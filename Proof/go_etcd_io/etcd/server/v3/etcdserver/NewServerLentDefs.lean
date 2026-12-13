@@ -40,6 +40,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRO
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvNodeStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStore
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStoreM
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedServer__Close
 
@@ -133,7 +134,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `Close` leaves the file in the open's commit invariant, `bClosedM … (some i0)`). `srvStopChans` is `t = none`
 (`srvStopChansM_none`). -/
 def srvStopChansM (t : Option Fs.Ino) (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) : IProp GF :=
-  iprop(backend.isBackend d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be ∗
+  -- (D11 (b) layer 2) the backend at its hooks' held resources (`newPostKM`'s), for the stop commit's request
+  iprop(backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P))
+      (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) iprop(True) d.be ∗
     backend.isStopChansM d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be t)
 
 instance srvStopChansM_persistent (t : Option Fs.Ino) (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) :
@@ -315,7 +318,9 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- (D5; another helper proves it) **`BootStore.boot_storage` at the backend's mode tag `t`**: the same statement with
 the constructor's post `newPostKM … t` in place of `newPostK` and the stop channels `isStopChansM … t` in place of
 `isStopChans` (the tag `none` is `boot_storage`). A named hypothesis of `NewServer.wp_proofLent` until the theorem
-`boot_storageM` (from `hfresh`, `hopen`, `hrest`, as `boot_storage`) lands, then passed by the `Link`. -/
+`boot_storageM` (from `hfresh`, `hopen`, `hrest`, as `boot_storage`) lands, then passed by the `Link`. (D11 (b) layer 2,
+ledger 2026-12-11) The backend in the post at its hooks' held resources (`isBackendS … Pk True`, `newPostKM`'s); discharged
+by `boot_storageM_law_holds`. -/
 abbrev boot_storageM.law : Prop :=
   ∀ (N : Nat) (bk : mvcc.KBReal) (Pk : backend.BNames → IProp GF) (D : backend.Data)
     (E₁ : apply.AEnv GF) (γbe : GName) (t : Option Fs.Ino),
@@ -330,7 +335,7 @@ abbrev boot_storageM.law : Prop :=
       dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗ srvWTStockInv γp.cnt bk ∗
       mvcc.api.mvccStorageFor (mvcc.api.etcdStorage bk) (Pk bk.γB) mvcc.api.mvccStart.log
         mvcc.api.mvccStart.crev false ∗
-      backend.isBackend bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be ∗
+      backend.isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pk bk.γB) iprop(True) bk.be ∗
       backend.isStopChansM bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be t ∗
       backend.plHook bk.γB func.nil ∗ backend.rbOwn bk.γB (backend.rbData bk.P D) ∗
       backend.bkRPool bk.γB bk.P bk.be ∗ backend.bOpen bk.γB backend.rdOpen ∗
@@ -338,6 +343,19 @@ abbrev boot_storageM.law : Prop :=
       backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk ∗
       -- (claim tie step 4, G1(a) part 2) the client's half of the open-value keys' flag, with the open's record
       backend.okCl bk.γB bk.P D)
+
+
+/-- (D11 (b) layer 2, ledger 2026-12-11) **`boot_storageM.law` holds** (`BootStoreM.boot_storageM`, over mvcc's three open
+laws, each proved: `mvccApi_mvccImage_fresh_law_holds`, `mvccApi_etcdStorage_openM_law_holds`,
+`mvccApi_backendRestM_open_law_holds`): no open hypothesis of `NewServer.wp_proofLent`. It formalizes the developer's
+invariant that the boot's backend is the one `backend.New` made, whose pre-commit hook returns the lock's resource whole. -/
+theorem boot_storageM_law_holds
+    (hfresh : mvcc.api.mvccImage_fresh.law (GF := GF))
+    (hopen : mvcc.api.etcdStorage_openM.law (GF := GF))
+    (hrest : mvcc.api.backendRestM_open.law (GF := GF)) :
+    boot_storageM.law (GF := GF) := by
+  intro N bk Pk D E₁ γbe t hT hrb hbp hlp hcm hk hnc
+  exact boot_storageM hfresh hopen hrest hT N hrb bk Pk D E₁ γbe hbp hlp hcm hk hnc t
 
 end laws
 
@@ -354,12 +372,12 @@ stop channels `isStopChansM … t` (a lent first start's error paths close a cra
 `bootstrappedBackend.Close.spec` is already at any tag (hNS H7, N4); `bootstrappedServer.Close.spec` is `t = none`. -/
 abbrev bootstrappedServer.Close.specTag : Prop :=
   ∀ (b : Loc) (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
-    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (be : Loc) (t : Option Fs.Ino),
+    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (be : Loc) (t : Option Fs.Ino),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       b ↦□ bs ∗ bs.storage' ↦□ sto ∗ sto.backend' ↦□ bk ∗
       ⌜bk.be' = interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
-      backend.isBackend γ P W Pk be ∗ backend.isStopChansM γ P W Pk be t ∗ backend.bOpen γ 1 }}
+      backend.isBackend γ P W Pk be Pr ∗ backend.isStopChansM γ P W Pk be t Pr ∗ backend.bOpen γ 1 }}
     (App (Val (b @!! go.GoType.PointerType bootstrappedServer.ty @!! go!"Close")) (Val #()))
   {{ RET #(); True }}
 

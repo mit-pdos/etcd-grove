@@ -75,12 +75,12 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       rnBootPost γr nn K bv cv ps ctxs bt ∗ Q K ∗
       -- (P5) the crash-aware durability, allocated once the node is started
       ∃ νk : WalNamesK GF, ⌜νk.ν.h = hw ∧ νk.sd = sdK⌝ ∗
-        rnDurInvK γr cv.ID' νk hw ∗ nodeArm nn γr.cl νk.x ∗ token νk.ν.app ∗ walCommitLb νk.ν (bt.view γr).l ∗
+        rnDurInvK γr cv.ID' νk hw ∗ □ νk.bc ∗ nodeArm nn γr.cl νk.x ∗ token νk.ν.app ∗ walCommitLb νk.ν (bt.view γr).l ∗
         -- (hNS H4) the view's half, the stop's token and (CS-5) at a first start the crash tokens, or the lend's
         -- closings
         rnBootOwn γr cv.ID' νk bt ln)
     at next with [n terms b configB peersB storageB Hc Hpeers Hboot Hwal] as ⟨%nn, %K, %view, terms, #Hseed, n, b, configB, storageB, peersB, Hpeers,
-      #Hnode, Hrun, #Hpin, Hbpost, HQ, %νk, %Hνk, #Hdur, #Harm, Hwap, #Hwlb, Hown⟩
+      #Hnode, Hrun, #Hpin, Hbpost, HQ, %νk, %Hνk, #Hdur, #Hbcν, #Harm, Hwap, #Hwlb, Hown⟩
   · cases bt with
     | fresh =>
       cases ln with
@@ -118,9 +118,13 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         -- the allocation, at the step's crash token: the lend's second part
         iintro Hnc
         imod Hlend $$ Hqr Hnc with ⟨Hnc, HrS, Hwh, Hclose⟩
-        imod rnDurK_alloc_freshE ∅ γr cv.ID' l.x sdK hw $$ Hwh HrS
+        imod rnDurK_alloc_freshE ∅ γr cv.ID' l.x sdK hw iprop(True) $$ Hwh HrS
           with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk⟩
-        imod Hclose $$ %νk %Hνk Hdur Hwv Htk Hwst with Hqa
+        have Hνk3 : νk.x = l.x ∧ νk.sd = sdK ∧ νk.ν.h = hw := ⟨Hνk.1, Hνk.2.1, Hνk.2.2.1⟩
+        imod Hclose $$ %νk %Hνk3 Hdur Hwv Htk Hwst with Hqa
+        -- (I-W; v6 §2.2 step 2 phase 2) the boot-bit guard, `True` here
+        ihave #Hbcν : □ νk.bc $$ []
+        · rw [Hνk.2.2.2.1]; imodintro; itrivial
         imodintro
         iframe Hnc
         isplitr
@@ -135,9 +139,9 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
           iExactEq Hdrv; rfl
         iexists νk
         simp only [RNBoot.view, rnBootOwn]
-        iframe Hdur Hwap Hwlb Hqa
+        iframe Hdur Hbcν Hwap Hwlb Hqa
         isplitr
-        · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
+        · ipureintro; exact ⟨Hνk.2.2.1, Hνk.2.1⟩
         isplitr
         · rw [Hνk.1]; iexact Harm
         ipureintro; exact Hνk.1
@@ -198,8 +202,11 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         subst Hnd
         -- (P5) the crash-aware durability over the fresh records, at raft's initial state
         iunfold rnBootWal at Hwal
-        imod rnDurK_alloc_fresh γr cv.ID' x sdK hw $$ Hwal Hrst
+        imod rnDurK_alloc_fresh γr cv.ID' x sdK hw iprop(True) $$ Hwal Hrst
           with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Htk⟩
+        -- (I-W; v6 §2.2 step 2 phase 2) the boot-bit guard, `True` here
+        ihave #Hbcν : □ νk.bc $$ []
+        · rw [Hνk.2.2.2.1]; imodintro; itrivial
         imodintro
         (try wp_auto)
         isplitr
@@ -214,9 +221,9 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
           iExactEq Hdrv; rfl
         iexists νk
         simp only [RNBoot.view, RNBoot.isFresh, rnBootOwn]
-        iframe Hdur Hwv Hwst Hwap Hwlb
+        iframe Hdur Hbcν Hwv Hwst Hwap Hwlb
         isplitr
-        · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
+        · ipureintro; exact ⟨Hνk.2.2.1, Hνk.2.1⟩
         simp only [rnBootKeep]
         rw [Hνk.1]
         iframe Harm Htk Hct
@@ -294,9 +301,13 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         icases Hrst with ⟨Hrst, %HSS⟩
         subst HSS
         iunfold rnBootWal at Hwal
-        icases Hwal with ⟨Hwr, %Hvw, #Hwc, #Hwl0, #Hwd⟩
-        imod hRestartAlloc γr cv.ID' x sdK hw σ S' _ Hvw $$ Hwr Hwc Hwd Hwl0 Hrst
-          with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, Hwtk⟩
+        icases Hwal with ⟨⟨%γsh, %γwa, %md, %krd, Hwr, #Hacc⟩, %Hvw, #Hwc, #Hwl0, #Hwd⟩
+        imod hRestartAlloc γr cv.ID' x sdK hw σ S' _ γsh γwa md iprop(True) krd Hvw $$ Hwr Hacc [] Hwc Hwd Hwl0 Hrst
+          with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, -, Hwtk⟩
+        · imodintro; itrivial
+        -- (I-W; v6 §2.2 step 2 phase 2) the boot-bit guard, `True` here
+        ihave #Hbcν : □ νk.bc $$ []
+        · rw [Hνk.2.2.2.2.2.1]; imodintro; itrivial
         imodintro
         (try wp_auto)
         isplitr
@@ -317,9 +328,9 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
           rfl
         iexists νk
         simp only [RNBoot.view, RNBoot.isFresh, rnBootOwn]
-        iframe Hdur Hwv Hwst Hwap Hwlb
+        iframe Hdur Hbcν Hwv Hwst Hwap Hwlb
         isplitr
-        · ipureintro; exact ⟨Hνk.2.2, Hνk.2.1⟩
+        · ipureintro; exact ⟨Hνk.2.2.1, Hνk.2.1⟩
         rw [Hνk.1]
         simp only [rnBootKeep]
         iframe Hwtk Harm
@@ -392,12 +403,14 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
   · rw [hwal]; iexact Hdur
   ihave #Harm' : nodeArm nn γr.cl γw.walK.x $$ []
   · rw [hwal]; iexact Harm
+  ihave #Hbc' : □ γw.walK.bc $$ []
+  · rw [hwal]; iexact Hbcν
   ihave Hwtok : token γw.wal.app ∗ walCommitLb γw.wal (bt.view γr).l $$ [Hwap]
   · simp only [RNNames.wal]; rw [hwal]; iframe Hwap Hwlb
   icases Hwtok with ⟨Hwap', #Hwlb'⟩
   ihave Hown' : rnBootOwn γr cv.ID' γw.walK bt ln $$ [Hown]
   · rw [hwal]; iexact Hown
-  iframe Hseed Hnode Hst' Hrd1' Hrd2' Hbuilt Hb Hpeers HQ Hrun Hpin Hbpost Hdur' Harm' Hwap' Hwlb' Hown'
+  iframe Hseed Hnode Hst' Hrd1' Hrd2' Hbuilt Hb Hpeers HQ Hrun Hpin Hbpost Hdur' Hbc' Harm' Hwap' Hwlb' Hown'
   -- the closure meets `isRNIDRemoved`
   iunfold isRNIDRemoved
   iintro !> %id' %Φ' !> - HΦ'

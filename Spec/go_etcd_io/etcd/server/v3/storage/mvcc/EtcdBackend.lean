@@ -18,7 +18,6 @@ import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Snapshot
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Close
 import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapImage
-import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ImageDet
 
 @[expose] public section
 
@@ -56,13 +55,6 @@ theorem mvccImageOk_fresh (D : backend.Data)
     (hf : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go!"finishedCompactRev" = none) :
     mvccImageOk D mvccStart.log mvccStart.crev false :=
   snap.imageOk_fresh D hk hs hf
-
-/-- **A backend's bytes determine what `restore()` rebuilds** (I-B, crash-dev B8; `kvstore.go:330-423`): two histories
-a backend is an image of have the same compaction revision, the same length and the same final state. -/
-theorem mvccImageOk_det {D : backend.Data} {L L' : Log} {c c' : Int} {u u' : Bool}
-    (h : mvccImageOk D L c u) (h' : mvccImageOk D L' c' u') :
-    c = c' ∧ L.length = L'.length ∧ stateAfter L = stateAfter L' :=
-  ⟨(imageOk_crev_len h h').1, (imageOk_crev_len h h').2, imageOk_stateAfter_det h h'⟩
 
 end imageOk
 
@@ -128,10 +120,38 @@ theorem etcdStorage_hookIs (bk : KBReal) (f : GoFunc) :
     hookIs (GF := GF) (etcdStorage bk) f = backend.plHookRO bk.γB f := by rfl
 
 theorem etcdStorage_req (bk : KBReal) (Pk X Y : IProp GF) :
-    storageReq (etcdStorage bk) Pk X Y = backend.commitReq bk.γB bk.P Pk bk.be X Y := by rfl
+    storageReq (etcdStorage bk) Pk X Y =
+      iprop(□ (X -∗ Y) ∨ ∃ (W Pkh Sv : IProp GF) (Hk : backend.Data → IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+        backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr Hk ∗ backend.commitReq bk.γB bk.P Pk Pkh Sv bk.be X Y Pr Hk) := by
+  rfl
 
 theorem etcdStorage_reqD (bk : KBReal) (Pk X : IProp GF) (Y : backend.Data → IProp GF) :
-    storageReqD (etcdStorage bk) Pk X Y = backend.commitReqD bk.γB bk.P Pk bk.be X Y := by rfl
+    storageReqD (etcdStorage bk) Pk X Y =
+      iprop(□ (X -∗ ∀ D, Y D) ∨ ∃ (W Pkh Sv : IProp GF) (Hk : backend.Data → IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+        backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr Hk ∗ backend.commitReqD bk.γB bk.P Pk Pkh Sv bk.be X Y Pr Hk) := by
+  rfl
+
+/-- (D11 (b) layer 2) **The backend's request at its held resources is the storage's.** -/
+theorem storageReq_of_commitReq (bk : KBReal) (W Pk Pkh Sv X Y : IProp GF)
+    (Pr : GMap GoString backend.BktData → IProp GF) {Hk : backend.Data → IProp GF} :
+    backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr Hk ∗ backend.commitReq bk.γB bk.P Pk Pkh Sv bk.be X Y Pr Hk ⊢
+      storageReq (GF := GF) (etcdStorage bk) Pk X Y := by
+  rw [etcdStorage_req]
+  iintro ⟨#Hb, #Hr⟩
+  iright
+  iexists W, Pkh, Sv, Hk, Pr
+  iframe Hb Hr
+
+/-- (D11 (b) layer 2) **The backend's relational request at its held resources is the storage's.** -/
+theorem storageReqD_of_commitReqD (bk : KBReal) (W Pk Pkh Sv X : IProp GF) (Y : backend.Data → IProp GF)
+    (Pr : GMap GoString backend.BktData → IProp GF) {Hk : backend.Data → IProp GF} :
+    backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr Hk ∗ backend.commitReqD bk.γB bk.P Pk Pkh Sv bk.be X Y Pr Hk ⊢
+      storageReqD (GF := GF) (etcdStorage bk) Pk X Y := by
+  rw [etcdStorage_reqD]
+  iintro ⟨#Hb, #Hr⟩
+  iright
+  iexists W, Pkh, Sv, Hk, Pr
+  iframe Hb Hr
 
 theorem etcdStorage_synced (bk : KBReal) (D : backend.Data) :
     storageSynced (GF := GF) (etcdStorage bk) D = backend.bSynced bk.γB D := by rfl

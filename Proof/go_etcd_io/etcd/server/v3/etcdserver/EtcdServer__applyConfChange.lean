@@ -355,9 +355,12 @@ local macro "succ_tail" : tactic => `(tactic| (
         (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) $$ []
   · iunfold membership.beSaveOk
     iintro !> %Φ' !> ⟨⟨Hp, Hu, Hw, Ht, Hb⟩, Hmm⟩ HΦ'
-    wp_apply (hSave mbl lgm d (E.Pk d) E.f Pre Q Post membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W (Or.inl (Or.inl rfl)) Hmem Hmbt)
-      $$ [Hp Hu Hw Ht Hb Hmm] as ⟨Hpo, Ht, Hb, Hmm⟩
-    · iframe #; iframe
+    ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts rs.bk
+      (apply.bkPut rs.bk go!"members" (apply.memberKey (membership.ccMemberAt m).id)
+        (apply.memberEnc (membership.ccMemberAt m)))
+    wp_apply (hSave mbl lgm d (E.Pk d) E.f Pre Q Post membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W (fun _ => iprop(True)) (Or.inl (Or.inl rfl)) Hmem Hmbt)
+      $$ [Hp Hu Hw Ht Hb Hmm HU0] as ⟨Hpo, Ht, Hb, Hmm⟩
+    · iframe HU0; iframe #; iframe
       isplitr
       · ipureintro; exact Hlgmnn
       isplitr
@@ -817,7 +820,7 @@ theorem EtcdServer.applyConfChange.wp_proof
   -- (2026-11-02, the backend-auth-split stage) the members' buckets idle, for the read
   icases (clusterBkts_split d.γB rs.bk).1 $$ Hcl with ⟨Hmb, Hcv⟩
   iunfold srvBeRO at HbeRO
-  icases HbeRO with ⟨%gx, %Pk, #HisB, -, -, #HnoCl, %Hmhas⟩
+  icases HbeRO with ⟨%gx, %Pk, %Pr, #HisB, -, -, #HnoCl, %Hmhas⟩
   ihave #Pmem : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -831,7 +834,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       (membership.membersOfBk rs.bk).1 (membership.membersOfBk rs.bk).2 $$ []
   · iunfold membership.beReadOk
     iintro !> %Φ' !> ⟨Hmb, Hpl, Htk⟩ HΦ'
-    wp_apply (hRead mbl lgm d (mvcc.api.mvccW gx) Pk rs.bk HmD Hmhas.1 Hmhas.2) $$ [Hmb Hpl Htk]
+    wp_apply (hRead mbl lgm d (mvcc.api.mvccW gx) Pk Pr rs.bk HmD Hmhas.1 Hmhas.2) $$ [Hmb Hpl Htk]
       as %mp %rp ⟨Hpl, Htk, Hmb, Hmr, Hrm⟩
     · iframe #; iframe; ipureintro; exact Hlgmnn
     ihave Hmr := membership.membersReadT_read mp rs.bk $$ Hmr

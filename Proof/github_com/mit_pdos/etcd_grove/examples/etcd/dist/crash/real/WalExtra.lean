@@ -9,7 +9,7 @@ they meet on their own.
   (`memberRH`), which holds no rows, so `skel/RaftProto.lean`'s `RaftProtoR` (whose `rh` sets `RH := rows`) does not
   apply. The WAL keep's crash law gives them from its persistent keep.
 * `realProtoI`: the protocol state at an image (`raftProtoP` at `.image`: I-R at the image, `raftDurAt`, with the rows).
-* `RecRel := recRelSkel` (B11), `CodeR` at an image `raftDurAt` (E5: what `RestartNode`'s caller takes).
+* `RecRel := recRelSkel` (B11), `CodeR` at an image the armed vacancy and crash image (E5: what `RestartNode`'s caller takes).
 * `CrI`: the issuer's share of a running member's crash, `idIssueCrashStart` (ruling (A)).
 * `realSD`: the certificates of the WAL's snapshot records, `SDK (srvSnapSd γd γf)` at the deployment's context (C9,
   coordinator ruling 2026-12-11: the per-open backend floor `γf`); `realExtra` takes it at the member's snapshot names
@@ -24,8 +24,10 @@ row `BuiltR` (restart walk G3).
 Defs tier: definitions and lemmas, no proof of a Go function. -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.BootFixTie
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FacadeInst
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalKeepBorn
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalPinF
 
 @[expose] public section
 
@@ -68,12 +70,11 @@ instance realSD_persistent (L : GooseLocalGS GF) (γd γf : GName) (j : Nat) :
   unfold realSD; infer_instance
 
 /-- **The restart's raft input for the code** (`ImgR.CodeR` at an image; E5, I-R; 1b (a), ledger 2026-12-11;
-`bootstrap.go:646-675` → raft `RestartNode`): raft's durable state `S` of the image, the **armed** vacancy (`raftOpen`
-arms it, giving its crash token to raft's mark) and the image's records' facts (`crashImageR`): what the restart's
-allocation of raft's durability takes. -/
+`bootstrap.go:646-675` → raft `RestartNode`): the armed vacancy and the image's records. The WAL store owns the
+durable state until the handoff to raft. -/
 def realCodeR (cl : Cluster) (id : w64) (L : GooseLocalGS GF) (x : DiskImage) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  iprop(∃ xc : CrashNames, raftState cl id x.S ∗ nodeVacantA cl id xc ∗
+  iprop(∃ xc : CrashNames, nodeVacantA cl id xc ∗
     Perennial.EtcdGrove.wal.crashImageR cl x.S x.σ)
 
 /-- **The real realization's extra families** (see the module's docstring), at member `i`'s cluster, id and rows,
@@ -100,6 +101,7 @@ def realExtra [HasExt idIssueExt] (c : ClusterNames) (d : Deployment) (bl : List
   CrI := fun L L' => idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L'))
   WLb := WLb
   WB := WB
+  PinT := fun _ γf => walPinPend γf
 
 /-- The realization's protocol state is `raftProtoP` at the rows (E1). -/
 theorem realE_protoP (cl : Cluster) (id : w64) (rows : IProp GF) (L : GooseLocalGS GF) (ds : MemberDur) :
@@ -213,34 +215,35 @@ theorem realE_protoRestS :
     iapply (show realProtoI (G := G) (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i) L0 x ⊢
       realProtoI (G := G) (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i) L' x from .rfl) $$ HP
 
-/-- **E5, the raft half of `ImgR.Specs.walOpen` (ledger K1), at the real parts** (I-R; 1b, ledger 2026-12-11, (a) and (c2); `bootstrap.go:646-675`
-`bootstrapRaftFromWAL` → raft `node.go:281` `RestartNode`): at an image, the vacancy is armed (`nodeVacant_arm`); its
-crash token and a fresh one-shot token `γr` are raft's restart mark (`memberRH`'s second arm), the armed vacancy with
-raft's state and the records' facts the code's input (`realCodeR`). The rows stay in the protocol state's copy the
-crash law carries (`realProtoX`), so they are dropped here. -/
-theorem realE_raftOpenS :
-    ∀ (L : GooseLocalGS GF) (E : CoPset) (x : DiskImage) (γw : GName),
+/-- I-R. W33 arms the vacancy once. The WAL receives the state and the crash token.
+The one-shot mark is independent of the WAL name allocated by the store later. -/
+theorem realE_raftOpenS (L : GooseLocalGS GF) (E : CoPset) (x : DiskImage) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).ProtoP L (.image x) ={E}=∗
-      ∃ γr, (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).RH L γw γr ∗
-        (ImgR.ofParts (memberParts c d bl i img p lim (realExtra c d bl i CodeW CodeD CodeWF CodeDF BuiltR WLb WB)) c d bl i).CodeR L (.image x) := by
-  intro L E x γw
+    let cl := (memberClD c d bl).γ.cl;
+    let id := memberIdD d i;
+    ⊢ realProtoI (G := G) cl id (memberRowsD c d bl i) L x ={E}=∗
+      ∃ (γr : GName) (xc : CrashNames), raftState cl id x.S ∗ nodeCrashTok cl id xc ∗
+        memberRowsD c d bl i ∗ (□ Perennial.EtcdGrove.wal.crashImageR cl x.S x.σ) ∗
+        realCodeR (G := G) cl id L x ∗
+        (∀ γw, memberRH (G := G) (memberWalLoc (memberNameD d i)) cl id L γw γr) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
-  dsimp only [ImgR.ofParts, memberParts, realExtra, realProtoI, raftProtoP, raftDurAt]
-  iintro ⟨⟨HS, HV, HI⟩, -⟩
+  dsimp only [realProtoI, raftProtoP, raftDurAt]
+  iintro ⟨⟨HS, HV, #HI⟩, HR⟩
   imod nodeVacant_arm (memberClD c d bl).γ.cl (memberIdD d i) E $$ HV with ⟨%xc, HA, Hct⟩
   imod token_alloc (GF := GF) with ⟨%γr, Ht⟩
   imodintro
-  iexists γr
-  isplitl [Ht Hct]
-  · unfold memberRH
-    iright
-    iframe Ht
-    iexists xc
-    iexact Hct
+  iexists γr, xc
+  iframe HS Hct HR
+  isplitr
+  · imodintro; iexact HI
+  isplitl [HA]
   · unfold realCodeR
     iexists xc
-    iframe HS HA HI
+    iframe HA HI
+  · iintro %γw
+    unfold memberRH
+    iright
+    iexact Ht
 
 end fields
 

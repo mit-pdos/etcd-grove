@@ -28,11 +28,11 @@ bbolt's transaction and no open share (as `readTx.UnsafeRange`): `baseReadTx.Uns
 embedded base, the visitor, on the `i`-th entry `e` of `rtForEach rv bi`, getting the share `p` at the
 readers' view (given back at the same view) and the slices as `UnsafeRange` returns them (`rdB`). -/
 abbrev backend.readTx.UnsafeForEach.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (rt : Loc) (rtx : Loc) (rv : RView)
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (rt : Loc) (rtx : Loc) (rv : RView)
     (p : Qp) (bk : GoInterface) (bi : BucketInfo) (fn : GoFunc) (I : Nat → IProp GF)
     (E : Nat → GoInterface → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isBackend γ P W Pk b ∗ bF go!"readTx" b ↦□ rt ∗ rtHeldF γ P b rtx rv p ∗ isBucket bk bi ∗ I 0 ∗
+      isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rtHeldF γ P b rtx rv p ∗ isBucket bk bi ∗ I 0 ∗
       □ (∀ (i : Nat) (e : Ent) (k v : GoSlice), ⌜(rtForEach rv bi)[i]? = some e⌝ →
           {{ I i ∗ txLive rtx γ.db p (bbolt.TxView.ro rv.1) ∗ rdB γ.db rtx k e.1 ∗ rdB γ.db rtx v e.2 }}
             (App (App (Val #fn) (Val #k)) (Val #v))

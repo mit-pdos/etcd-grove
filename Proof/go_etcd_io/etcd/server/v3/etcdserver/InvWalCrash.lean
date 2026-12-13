@@ -371,6 +371,20 @@ structure WalNamesK (GF : BundledGFunctors) where
   body holds (`walCommitK`), frozen at the crash; its lower bounds (`rnCommitLb`) are the WAL's durable-commit lower
   bounds the data store receives (`rnSnapSent1`, `WLb`'s instance) -/
   γc : GName
+  /-- (I-W; v6 §2.2 step 2, ledger de7961be73d) **the history share's name**: the body holds `walHistShK γs ½ Hs`, the
+  WAL's owner the other half beside the history's authority `walHistH` (the owner's access law `walHistAccK`) -/
+  γs : GName
+  /-- (I-W; v6 §2.2 step 2) **the share's companion**: what the durability lends the owner with its share at each
+  append and gets back at the longer history, at the abstract synced count `c` the append keeps (`walHistAccK`). The
+  restart store's is the slot's half of the WAL's abstract state (`walAbsPartK`), every other owner's `True` -/
+  ab : WalHist → Nat → IProp GF
+  /-- (I-W; v6 §2.2 step 2, the data track's boot-bit guard) **the guard of the first writing record**: the body
+  holds `□ bc` once its history has a record that writes (`walBcK`); the laws that append one take it -/
+  bc : IProp GF
+  /-- (I-W; ledger 5fcb33bfa0e, option (b)) **the reads' mark**: the body's history has every read of a prefix at or
+  above `rk` committed (`walReadsCommitted … rk`); `0` at a first start, at the handed restart (`rnDurK_allocH`) and
+  at the dist's restart, the restarted history's length at the solo restart (its only read, raft's state's) -/
+  rk : Nat
 
 /-- **Every snapshot record of the history `Hs` is certified** (persistent): valid in the cluster
 `cl` (`snapshotValid` of the snapshot of no data, as `walSnapCert`) and its index durable in the
@@ -520,6 +534,31 @@ theorem rnDurKN_sub_walAuMask : (↑rnDurKN : CoPset) ⊆ WalFs.walAuMask := by
     ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h1 p ⟨hp, hn⟩⟩, fun hn => h2 p ⟨hp, hn⟩⟩,
     fun hn => h3 p ⟨hp, hn⟩⟩
 
+/-- (I-W; v6 §2.2 step 2) The namespace of the generic owner of a WAL's history (`walHistInvK`). -/
+def walHistKN : Namespace := nroot.@"walHistK"
+
+/-- The generic owner's namespace is in the WAL's client update mask. -/
+theorem walHistKN_sub_walAuMask : (↑walHistKN : CoPset) ⊆ WalFs.walAuMask := by
+  have h1 : (↑walHistKN : CoPset) ## ↑Fs.osN := ndot_ne_disjoint nroot (by decide)
+  have h2 : (↑walHistKN : CoPset) ## ↑Fs.osShN := ndot_ne_disjoint nroot (by decide)
+  have h3 : (↑walHistKN : CoPset) ## ↑WalFs.walN := ndot_ne_disjoint nroot (by decide)
+  intro p hp
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2
+    ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h1 p ⟨hp, hn⟩⟩, fun hn => h2 p ⟨hp, hn⟩⟩,
+    fun hn => h3 p ⟨hp, hn⟩⟩
+
+/-- The durability's namespace is disjoint from the generic owner's. -/
+theorem rnDurKN_walHistKN : (↑rnDurKN : CoPset) ## ↑walHistKN := ndot_ne_disjoint nroot (by decide)
+
+/-- The generic owner's namespace, outside the durability's (the crash laws' premise at `⊤`). -/
+theorem walHistKN_sub_top_rnDurKN : (↑walHistKN : CoPset) ⊆ ⊤ \ ↑rnDurKN := fun p hp =>
+  Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => rnDurKN_walHistKN p ⟨hn, hp⟩⟩
+
+/-- The durability's namespace is in the client update mask with the generic owner's taken out. -/
+theorem rnDurKN_sub_walAuMask_walHistKN : (↑rnDurKN : CoPset) ⊆ WalFs.walAuMask \ ↑walHistKN := by
+  intro p hp
+  exact Iris.Std.LawfulSet.mem_diff.2 ⟨rnDurKN_sub_walAuMask p hp, fun hn => rnDurKN_walHistKN p ⟨hp, hn⟩⟩
+
 /-- (R3-37, 2026-11-29) **The snapshot at index `i` has its `.snap.db` saved in the member's directory
 `sl`** (persistent; `snapSaved`, the transport's), when the member has one. -/
 def snapSavedAt (sl : Option GName) (i : w64) : IProp GF :=
@@ -650,9 +689,10 @@ instance walReadOk_persistent (cl : Cluster) (sd : w64 → IProp GF) (σ : StorC
 committed log `l` with the read's base at most its commit, its commit within `l`, and the entries between them `l`'s
 (the dist skeleton's `walOk` of `rsOf σ`). A `Save` adds one read, of a state raft has committed through its commit
 (`durCommitted`); a snapshot record's prefix reads as the one before or at a base within the handed log. The new
-read's certificate is the history's (`walHistCertsK_snapCert`); a restart's older prefixes bring theirs (C9). -/
+read's certificate is the history's (`walHistCertsK_snapCert`); a restart's older prefixes bring theirs (C9).
+(I-W; ledger 5fcb33bfa0e) The mark `k` is within the history, so its last read is one of them. -/
 def walReadsCommitted (cl : Cluster) (sd : w64 → IProp GF) (k : Nat) (Hs : WalHist) : IProp GF :=
-  iprop(□ ∀ (j : Nat) (σ : StorContents), ⌜k ≤ j ∧ j ≤ Hs.length ∧ walRead (Hs.take j) = some σ⌝ -∗
+  iprop(⌜k ≤ Hs.length⌝ ∗ □ ∀ (j : Nat) (σ : StorContents), ⌜k ≤ j ∧ j ≤ Hs.length ∧ walRead (Hs.take j) = some σ⌝ -∗
     walReadOk cl sd σ)
 
 instance walReadsCommitted_persistent (cl : Cluster) (sd : w64 → IProp GF) (k : Nat) (Hs : WalHist) :
@@ -671,18 +711,6 @@ instance walHandedK_persistent (νk : WalNamesK GF) (γw : GName) (md : Robust.W
 instance walHandedK_timeless (νk : WalNamesK GF) (γw : GName) (md : Robust.WalMeta) :
     Timeless (walHandedK (GF := GF) νk γw md) := by
   unfold walHandedK; infer_instance
-
-/-- (C11, 2026-12-11; ledger "the WAL's live representation is `rnDurInvK` with a WAL slot"; design §3) **The WAL
-slot** of the body at the history `Hs` and synced lower bound `n`: unhanded (a first start before `Start`, and every
-user that never hands over), never to be handed (the mark discarded unhanded, at a history past the fresh one: the
-crash's, so that the slot's facts are persistent, `walSlotK_facts`; a handover needs the fresh flag, hence `Hs = []`),
-or handed at `γw`, `md`: the WAL's whole abstract state, recomputed from the history
-(`walAbsOfHist`: no second copy), and I-W of every read of the history (`walReadsCommitted`). -/
-def walSlotK (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) : IProp GF :=
-  iprop(dghostVar νk.γu (DFrac.own 1) (none : Option (GName × Robust.WalMeta)) ∨
-    (⌜Hs ≠ []⌝ ∗ dghostVar νk.γu DFrac.discard (none : Option (GName × Robust.WalMeta))) ∨
-    (∃ (γw : GName) (md : Robust.WalMeta), walHandedK νk γw md ∗
-      ghostVar γw 1 (Robust.walAbsOfHist md Hs n) ∗ walReadsCommitted cl νk.sd 0 Hs))
 
 /-- (C11) **A `SaveSnap` at or below the commit keeps a read committed** in the same log. -/
 theorem ReadCmt.saveSnap {τ : StorContents} {l : List LogEntry} (m : SnapshotMetadataM)
@@ -722,11 +750,12 @@ theorem ReadCmt.of_holds {S : RaftState} {σ : StorContents} {fp : List EntryM} 
 
 open Iris.ProofMode in
 /-- (C11) **The last read of `Hs` is committed** (`walReadsCommitted` at `j = |Hs|`). -/
-theorem walReadsCommitted_last (cl : Cluster) (sd : w64 → IProp GF) (k : Nat) (Hs : WalHist) (hk : k ≤ Hs.length)
+theorem walReadsCommitted_last (cl : Cluster) (sd : w64 → IProp GF) (k : Nat) (Hs : WalHist)
     (σ : StorContents) (hr : walRead Hs = some σ) :
     walReadsCommitted (GF := GF) cl sd k Hs ⊢ walReadOk cl sd σ := by
   iintro #H
   iunfold walReadsCommitted at H
+  icases H with ⟨%hk, #H⟩
   iapply H
   ipureintro
   exact ⟨hk, Nat.le_refl _, by rw [List.take_length]; exact hr⟩
@@ -739,7 +768,10 @@ theorem walReadsCommitted_snoc (cl : Cluster) (sd : w64 → IProp GF) (k : Nat) 
       walReadsCommitted cl sd k (Hs ++ [o]) := by
   iintro #H #Hn
   iunfold walReadsCommitted at H
+  icases H with ⟨%hk, #H⟩
   iunfold walReadsCommitted
+  isplitr
+  · ipureintro; simp; omega
   imodintro
   iintro %j %σ %hj
   obtain ⟨hkj, hjl, hr⟩ := hj
@@ -752,7 +784,6 @@ theorem walReadsCommitted_snoc (cl : Cluster) (sd : w64 → IProp GF) (k : Nat) 
 open Iris.ProofMode in
 /-- (C11) **A record appended that reads as `f` of the last read** (`f` keeping committed reads committed). -/
 theorem walReadsCommitted_snoc_map (cl : Cluster) (sd : w64 → IProp GF) (k : Nat) (Hs : WalHist) (o : WalOp)
-    (hk : k ≤ Hs.length)
     (f : StorContents → StorContents) (hf : ∀ σ, walRead (Hs ++ [o]) = some σ → ∃ τ, walRead Hs = some τ ∧ σ = f τ)
     (hc : ∀ τ l, walRead Hs = some τ → ReadCmt τ l → ReadCmt (f τ) l) :
     ⊢ walReadsCommitted (GF := GF) cl sd k Hs -∗ (□ ∀ σ, ⌜walRead (Hs ++ [o]) = some σ⌝ -∗ walSnapDur sd σ) -∗
@@ -763,32 +794,463 @@ theorem walReadsCommitted_snoc_map (cl : Cluster) (sd : w64 → IProp GF) (k : N
   iintro %σ %hr
   ihave #Hdσ := Hd $$ %σ %hr
   obtain ⟨τ, hτ, rfl⟩ := hf σ hr
-  ihave Hl := walReadsCommitted_last cl sd k Hs hk τ hτ $$ H
+  ihave Hl := walReadsCommitted_last cl sd k Hs τ hτ $$ H
   iunfold walReadOk at Hl
   icases Hl with ⟨⟨%l, Hl, %hl⟩, -⟩
   iunfold walReadOk
   iframe Hdσ
   iexists l; iframe Hl; ipureintro; exact hc τ l hτ hl
 
+/-! ### The history share and the owner's access law (I-W; v6 §2.2 step 2, ledgers e94cceb856f, de7961be73d) -/
+
+/-- (I-W) **A share `q` of the WAL history's agreement** at `Hs` (a fractional mono-list authority: the WAL's owner
+holds one half beside the history's authority `walHistH`, raft's durability the other; both halves move at one append,
+inside the owner's access law `walHistAccK`). A mono-list so that the durability's lower bounds of its own history
+(`walHistShLbK`, `monoListIdxOwn`) are checked against its half (the *enter*'s unsynced case, `rnDurK_commitLb.law`). -/
+def walHistShK (γs : GName) (q : Qp) (Hs : WalHist) : IProp GF := monoListAuthOwn γs q Hs
+
+instance walHistShK_timeless (γs : GName) (q : Qp) (Hs : WalHist) : Timeless (walHistShK (GF := GF) γs q Hs) := by
+  unfold walHistShK; infer_instance
+
+/-- (I-W) **A lower bound of the shared history** (persistent). -/
+def walHistShLbK (γs : GName) (Hp : WalHist) : IProp GF := monoListLbOwn γs Hp
+
+instance walHistShLbK_persistent (γs : GName) (Hp : WalHist) : Persistent (walHistShLbK (GF := GF) γs Hp) := by
+  unfold walHistShLbK; infer_instance
+
+instance walHistShLbK_timeless (γs : GName) (Hp : WalHist) : Timeless (walHistShLbK (GF := GF) γs Hp) := by
+  unfold walHistShLbK; infer_instance
+
+/-- The share's two halves are the whole. -/
+theorem walHistShK_split_half (γs : GName) (Hs : WalHist) :
+    walHistShK (GF := GF) γs 1 Hs ⊣⊢ walHistShK γs (1 : Qp).half Hs ∗ walHistShK γs (1 : Qp).half Hs := by
+  unfold walHistShK
+  conv => lhs; rw [← Qp.half_add_half (1 : Qp)]
+  exact (monoListAuthOwn_fractional γs Hs).fractional _ _
+
 open Iris.ProofMode in
-/-- (C11) **The slot moved to a new history and synced bound**, the reads' facts carried by `Hw`; under the
-invariant's later (the certificates `sd` need not be timeless), the abstract state's ghost variable updated. -/
-theorem walSlotK_update (E : CoPset) (cl : Cluster) (νk : WalNamesK GF) (Hs Hs' : WalHist) (n n' : Nat)
-    (hne : Hs ≠ [] → Hs' ≠ []) :
-    ⊢ ▷ walSlotK cl νk Hs n -∗ ▷ (walReadsCommitted cl νk.sd 0 Hs -∗ walReadsCommitted cl νk.sd 0 Hs') ={E}=∗
-      ▷ walSlotK cl νk Hs' n' := by
-  iintro Hs Hw
-  iunfold walSlotK at Hs
-  icases Hs with (>Hu | ⟨>%hne0, >#Hd⟩ | Hh)
-  · imodintro; inext; iunfold walSlotK; ileft; iexact Hu
-  · imodintro; inext; iunfold walSlotK; iright; ileft; iframe Hd; ipureintro; exact hne hne0
-  · imod (later_exists_except0 (PROP := IProp GF)) $$ Hh with ⟨%γw, Hh⟩
-    imod (later_exists_except0 (PROP := IProp GF)) $$ Hh with ⟨%md, Hh⟩
-    icases Hh with ⟨>#Hh, >Hg, Hr⟩
-    imod (ghostVar_update (Robust.walAbsOfHist md Hs' n') γw _) $$ Hg with Hg
-    imodintro; inext
-    iunfold walSlotK; iright; iright; iexists γw, md; iframe Hh Hg
-    iapply Hw; iexact Hr
+/-- **Both halves agree.** -/
+theorem walHistShK_agree (γs : GName) (q1 q2 : Qp) (Hs Hs' : WalHist) :
+    ⊢ walHistShK (GF := GF) γs q1 Hs -∗ walHistShK γs q2 Hs' -∗ ⌜Hs = Hs'⌝ := by
+  iintro H1 H2
+  unfold walHistShK
+  ihave %h := monoListAuthOwn_agree γs q1 q2 Hs Hs' $$ H1 H2
+  ipureintro; exact h.2
+
+open Iris.ProofMode in
+/-- **An append moves both halves.** -/
+theorem walHistShK_update_halves (γs : GName) (Hs Hs' : WalHist) (hp : Hs <+: Hs') :
+    ⊢ walHistShK (GF := GF) γs (1 : Qp).half Hs -∗ walHistShK γs (1 : Qp).half Hs ==∗
+      walHistShK γs (1 : Qp).half Hs' ∗ walHistShK γs (1 : Qp).half Hs' := by
+  iintro H1 H2
+  ihave H : walHistShK γs 1 Hs $$ [H1 H2]
+  · iapply (walHistShK_split_half (GF := GF) γs Hs).2; iframe H1 H2
+  iunfold walHistShK at H
+  imod monoListAuthOwn_update Hs' hp $$ H with ⟨H, -⟩
+  imodintro
+  iapply (walHistShK_split_half (GF := GF) γs Hs').1
+  iunfold walHistShK; iexact H
+
+open Iris.ProofMode in
+/-- **A share's lower bound of its history.** -/
+theorem walHistShK_lb (γs : GName) (q : Qp) (Hs : WalHist) :
+    walHistShK (GF := GF) γs q Hs ⊢ walHistShK γs q Hs ∗ walHistShLbK γs Hs := by
+  iintro H
+  unfold walHistShK walHistShLbK
+  ihave #Hl := monoListLbOwn_get γs q Hs $$ H
+  iframe H Hl
+
+open Iris.ProofMode in
+theorem walHistShK_idx_lookup (γs : GName) (q : Qp) (Hs : WalHist) (i : Nat) (o : WalOp) :
+    ⊢ walHistShK (GF := GF) γs q Hs -∗ monoListIdxOwn γs i o -∗ ⌜Hs[i]? = some o⌝ := by
+  unfold walHistShK
+  exact mono_list_auth_idx_lookup γs q Hs i o
+
+open Iris.ProofMode in
+/-- **A share's lower bound is a prefix of its history.** -/
+theorem walHistShK_lb_agree (γs : GName) (q : Qp) (Hs Hp : WalHist) :
+    ⊢ walHistShK (GF := GF) γs q Hs -∗ walHistShLbK γs Hp -∗ ⌜Hp <+: Hs⌝ := by
+  iintro H Hl
+  unfold walHistShK walHistShLbK
+  ihave %h := mono_list_auth_lb_valid γs q Hs Hp $$ H Hl
+  ipureintro; exact h.2
+
+/-- (I-W) **The pure facts of a history the owner keeps at each append**: its read defined, its reader's
+`committed ≤ lastIndex`, its saved commits monotone, its indices within raft's room and its snapshot records above
+index 0 (what the restart store's `walRestOkR_snoc` takes). -/
+def walAppendOkP (H : WalHist) : Prop :=
+  (walRead H).isSome ∧ walCommitLe H ∧ walCommitMono H ∧ walIdxLe (2 ^ 61 - 1) H ∧ SnapPos H
+
+/-- (I-W) **What the owner learns of the longer history at an append** (persistent): `walAppendOkP` and, under a
+later (the certificates `sd` need not be timeless: the owner keeps it in its invariant), every read of it committed
+(`walReadsCommitted`, what the store's `storeCertR` takes). -/
+def walAppendOkK (cl : Cluster) (sd : w64 → IProp GF) (k : Nat) (H : WalHist) : IProp GF :=
+  iprop(⌜walAppendOkP H⌝ ∗ ▷ walReadsCommitted cl sd k H)
+
+theorem walAppendOkP_of_histOk {vk : WalViewK} {Hs : WalHist} {n : Nat} (h : HistOkK vk Hs n) :
+    walAppendOkP Hs := by
+  obtain ⟨⟨hnl, -, hcr, hro, -, hcm⟩, -, hsp⟩ := h
+  obtain ⟨σ, hσ, -⟩ := hcr Hs.length hnl (Nat.le_refl _)
+  rw [List.take_length] at hσ
+  have hcl := hro.2 Hs.length hnl (Nat.le_refl _)
+  rw [List.take_length] at hcl
+  exact ⟨by rw [hσ]; rfl, hcl, hcm, hro.1, hsp⟩
+
+instance walAppendOkK_persistent (cl : Cluster) (sd : w64 → IProp GF) (k : Nat) (H : WalHist) :
+    Persistent (walAppendOkK (GF := GF) cl sd k H) := by
+  unfold walAppendOkK; infer_instance
+
+/-- (I-W, I-R) **The slot's half of the WAL's abstract state, the restart store's companion** (`WalNamesK.ab`): half
+of `walAbsU γw` at the history's abstract history (`walReadsOf`) and an abstract synced count `c` within the
+history's writing operations. `walAbsOfHist md Hs n` is its value at `c = |walNz (Hs.take n)|`. -/
+def walAbsPartK (γw : GName) (md : Robust.WalMeta) (Hs : WalHist) (c : Nat) : IProp GF :=
+  iprop(ghostVar γw (1 : Qp).half (Robust.WalAbs.made md (Robust.walReadsOf Hs) c) ∗
+    ⌜c ≤ (Robust.walNz Hs).length⌝)
+
+instance walAbsPartK_timeless (γw : GName) (md : Robust.WalMeta) (Hs : WalHist) (c : Nat) :
+    Timeless (walAbsPartK (GF := GF) γw md Hs c) := by
+  unfold walAbsPartK; infer_instance
+
+/-- (I-W; the data track's boot-bit guard) **The guard row**: a history with a record that writes has the guard. -/
+def walBcK (bc : IProp GF) (Hs : WalHist) : IProp GF := iprop(⌜Robust.walNz Hs = []⌝ ∨ □ bc)
+
+instance walBcK_persistent (bc : IProp GF) (Hs : WalHist) : Persistent (walBcK (GF := GF) bc Hs) := by
+  unfold walBcK; infer_instance
+
+/-- (I-W; v6 §2.2 step 2, ledger de7961be73d item 2 as built; ledger 2026-12-12 "the WAL's generic owner") **The
+owner's access law** (persistent; v6 §1's handle) of the open WAL `h`'s history, shared at `γs` with companion `ab`, in
+the cluster `cl` with certificates `sd`:
+- appends: a client update over the share (the durability's, `rnDurK_save.law` …), which lends the owner its half and
+  its companion at some abstract count `c` and gets them back at the longer history and the same `c`, and tells the
+  owner what it keeps at the longer history (`walAppendOkK`), is the WAL contract's crash-aware update over the
+  history (`walSaveH.law`'s), which also gives the client the WAL's lower bound through the new record;
+- reads: given the client's half by an identity update, the WAL contract's crash-aware read of the history
+  (`walRelease_spec`'s update);
+- the crash: given the client's half, the history read in place (the authority stays the owner's);
+- the take: the client's half, deposited, gives the history's authority (the generation's end: the stop's `Close`).
+The inner updates' mask is the durability's own namespace, so no owner's namespace is named here but in the masks of
+the last two clauses. -/
+def walHistAccK (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) (cl : Cluster)
+    (sd : w64 → IProp GF) (k : Nat) : IProp GF :=
+  iprop((□ ∀ (o : WalOp) (Q : WalHist → IProp GF),
+      (AU <{ ∃∃ (Hs : WalHist) (c : Nat), walHistShK γs (1 : Qp).half Hs ∗ ab Hs c }> @ ↑rnDurKN, ∅
+        <{ walHistShK γs (1 : Qp).half (Hs ++ [o]) ∗ ab (Hs ++ [o]) c,
+          COMM walAppendOkK cl sd k (Hs ++ [o]) ∗ Q Hs }>) -∗
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }>
+        @ WalFs.walAuMask, ∅
+        <{ walHistH h (Hs ++ [o]) true,
+          COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ walHistLb h (Hs ++ [o]) ∗ Q Hs }>)) ∗
+    (□ ∀ Q : IProp GF,
+      (AU <{ ∃∃ Hs : WalHist, walHistShK γs (1 : Qp).half Hs }> @ ↑rnDurKN, ∅
+        <{ walHistShK γs (1 : Qp).half Hs, COMM Q }>) -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+        <{ walHistH h Hs s, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q }>) ∗
+    (□ ∀ (E : CoPset) (Hs : WalHist) (R : IProp GF), ⌜↑walHistKN ⊆ E⌝ -∗ walHistShK γs (1 : Qp).half Hs -∗
+      (walHistH h Hs true ={E \ ↑walHistKN}=∗ walHistH h Hs true ∗ R) ={E}=∗ walHistShK γs (1 : Qp).half Hs ∗ R) ∗
+    (□ ∀ (E : CoPset) (Hs : WalHist), ⌜↑walHistKN ⊆ E⌝ -∗ walHistShK γs (1 : Qp).half Hs ={E}=∗
+      walHistH h Hs true))
+
+instance walHistAccK_persistent (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) (cl : Cluster)
+    (sd : w64 → IProp GF) (k : Nat) : Persistent (walHistAccK (GF := GF) h γs ab cl sd k) := by
+  unfold walHistAccK; infer_instance
+
+/-- (I-W; v6 §2.2 item 6; ledger 2026-12-12 "the WAL's generic owner") **The generic owner of an open WAL's history**:
+the history's authority `walHistH`, the owner's half of the share and its own companion `ab` (the other half of the
+abstract state, for a slot handed at `walAbsPartK`; `True` otherwise); or, the generation ended by a graceful stop,
+taken (the history handed to `Close`): both halves of the share deposited, so no client holds a half again. -/
+def walHistInvK (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) : IProp GF :=
+  inv walHistKN iprop((∃ (Hs : WalHist) (c : Nat), walHistH h Hs true ∗ walHistShK γs (1 : Qp).half Hs ∗ ab Hs c) ∨
+    (∃ Hs : WalHist, walHistShK γs 1 Hs))
+
+instance walHistInvK_persistent (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) :
+    Persistent (walHistInvK (GF := GF) h γs ab) := by
+  unfold walHistInvK; infer_instance
+
+/-- A half of the share refutes the taken owner. -/
+theorem walHistShK_half_full (γs : GName) (Hs Hs' : WalHist) :
+    ⊢ walHistShK (GF := GF) γs (1 : Qp).half Hs -∗ walHistShK γs 1 Hs' -∗ False := by
+  iintro H1 H2
+  unfold walHistShK
+  ihave %h := monoListAuthOwn_agree γs _ _ Hs' Hs $$ H2 H1
+  exact absurd h.1 (Qp_one_add_not_le _)
+
+/-- (I-W) **The two companions move together at one append** (the owner's at its count `c`, the durability's at its
+`c'`; for the abstract state's halves the two agree). -/
+def walAbPairOk (ab : WalHist → Nat → IProp GF) : Prop :=
+  ∀ (Hs : WalHist) (c c' : Nat) (o : WalOp),
+    ⊢ ab Hs c -∗ ab Hs c' ==∗ ab (Hs ++ [o]) c ∗ ab (Hs ++ [o]) c'
+
+open Iris.ProofMode in
+theorem walAbPairOk_true : walAbPairOk (GF := GF) (fun _ _ => iprop(True)) := by
+  intro Hs c c' o
+  iintro - -
+  imodintro
+  isplitl <;> itrivial
+
+open Iris.ProofMode in
+/-- The abstract state's halves agree (same history, so the same count) and move to the longer history. -/
+theorem walAbPairOk_part (γw : GName) (md : Robust.WalMeta) : walAbPairOk (GF := GF) (walAbsPartK γw md) := by
+  intro Hs c c' o
+  iintro H1 H2
+  iunfold walAbsPartK at H1 H2
+  icases H1 with ⟨H1, %h1⟩
+  icases H2 with ⟨H2, %h2⟩
+  icombine H1 H2 gives %Hag
+  have hcc : c = c' := (Robust.WalAbs.made.inj Hag.2).2.2
+  subst hcc
+  have hle : (Robust.walNz Hs).length ≤ (Robust.walNz (Hs ++ [o])).length :=
+    (Robust.walNz_prefix (List.prefix_append Hs [o])).length_le
+  imod (ghostVar_update_halves (Robust.WalAbs.made md (Robust.walReadsOf (Hs ++ [o])) c) γw _ _) $$ H1 H2
+    with ⟨H1, H2⟩
+  imodintro
+  iunfold walAbsPartK
+  isplitl [H1]
+  · iframe H1; ipureintro; omega
+  · iframe H2; ipureintro; omega
+
+open Iris.ProofMode in
+/-- (I-W; v6 §2.2 item 6) **Allocating the generic owner** at the history `Hs`, with its half of the share and its
+companion at `c`. -/
+theorem walHistInvK_alloc (E : CoPset) (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) (Hs : WalHist)
+    (c : Nat) :
+    ⊢ walHistH h Hs true -∗ walHistShK γs (1 : Qp).half Hs -∗ ab Hs c ={E}=∗ walHistInvK h γs ab := by
+  iintro Hr Hsh Hab
+  imod (inv_alloc walHistKN E iprop((∃ (Hs : WalHist) (c : Nat), walHistH h Hs true ∗
+      walHistShK γs (1 : Qp).half Hs ∗ ab Hs c) ∨ (∃ Hs : WalHist, walHistShK γs 1 Hs)))
+    $$ [Hr Hsh Hab] with #Hinv
+  · inext; ileft; iexists Hs, c; iframe Hr Hsh Hab
+  imodintro
+  iunfold walHistInvK
+  iexact Hinv
+
+open Iris.ProofMode in
+/-- (I-W; v6 §2.2 item 6; ledger 2026-12-12 "the WAL's generic owner") **The generic owner gives the access law**: an
+append opens the owner, refutes its taken side by peeking at the client's update (its half), lends the WAL contract the
+history's authority, and at the commit runs the client's update (the shares agree, move together, and the two
+companions move together by `walAbPairOk`); a read refutes the taken side the same way, lends the authority and takes
+it back; the crash and the take refute it with the given half; the crash runs its update in place; the take deposits
+the half with the owner's. -/
+theorem walHistInvK_acc (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF) (cl : Cluster)
+    (sd : w64 → IProp GF) (k : Nat) (hab : walAbPairOk ab) [hT : ∀ Hs c, Timeless (ab Hs c)] :
+    walHistInvK h γs ab ⊢ walHistAccK h γs ab cl sd k := by
+  iintro #Hinv
+  iunfold walHistInvK at Hinv
+  iunfold walHistAccK
+  isplit
+  · imodintro
+    iintro %o %Q Hin Hnc
+    ihave Hin := atomic_update_mask_weaken rnDurKN_sub_walAuMask_walHistKN $$ Hin
+    iauintro
+    unfold atomic_acc
+    iinv Hinv with Hi Hclose
+    all_goals first | exact walHistKN_sub_walAuMask | skip
+    icases Hi with (Hb | Ht)
+    rotate_left
+    · imod (later_exists_except0 (PROP := IProp GF)) $$ Ht with ⟨%Hf, >Ht⟩
+      ihave Hacc := aupd_aacc $$ Hin
+      unfold atomic_acc
+      imod Hacc with Hacc
+      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+      icases Hacc with ⟨%Hs2, %c2, ⟨Hsh2, -⟩, -⟩
+      iexfalso; iapply walHistShK_half_full γs Hs2 Hf $$ Hsh2 Ht
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs, Hb⟩
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%c, Hb⟩
+    icases Hb with ⟨>Hr, >Hsh, >Hab⟩
+    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+    iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+    iintro Hmask
+    iexists Hs
+    iframe Hr
+    isplit
+    · iintro Hr
+      imod Hmask with -
+      imod Hclose $$ [Hr Hsh Hab] with -
+      · inext; ileft; iexists Hs, c; iframe Hr Hsh Hab
+      imodintro
+      iframe Hnc; irevert Hin; isimp only [Std.Tele.app, ULift.down]; iintro Hin; iexact Hin
+    · iintro Hr
+      imod Hmask with -
+      ihave Hacc := aupd_aacc $$ Hin
+      unfold atomic_acc
+      imod Hacc with Hacc
+      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+      icases Hacc with ⟨%Hs2, %c2, ⟨Hsh2, Hab2⟩, Hcl⟩
+      ihave %Heq := walHistShK_agree γs _ _ Hs Hs2 $$ Hsh Hsh2
+      subst Heq
+      imod (walHistShK_update_halves γs Hs (Hs ++ [o]) (List.prefix_append _ _)) $$ Hsh Hsh2 with ⟨Hsh, Hsh2⟩
+      imod (hab Hs c c2 o) $$ Hab Hab2 with ⟨Hab, Hab2⟩
+      icases Hcl with ⟨-, Hco⟩
+      imod Hco $$ [Hsh2 Hab2] with ⟨-, HQ⟩
+      · iframe Hsh2 Hab2
+      icases walHistH_lb h (Hs ++ [o]) true $$ Hr with ⟨Hr, #Hlb⟩
+      imod Hclose $$ [Hr Hsh Hab] with -
+      · inext; ileft; iexists (Hs ++ [o]), c; iframe Hr Hsh Hab
+      imodintro
+      iframe Hnc HQ Hlb
+  isplit
+  · imodintro
+    iintro %Q Hin Hnc
+    ihave Hin := atomic_update_mask_weaken rnDurKN_sub_walAuMask_walHistKN $$ Hin
+    iauintro
+    unfold atomic_acc
+    iinv Hinv with Hi Hclose
+    all_goals first | exact walHistKN_sub_walAuMask | skip
+    icases Hi with (Hb | Ht)
+    rotate_left
+    · imod (later_exists_except0 (PROP := IProp GF)) $$ Ht with ⟨%Hf, >Ht⟩
+      ihave Hacc := aupd_aacc $$ Hin
+      unfold atomic_acc
+      imod Hacc with Hacc
+      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+      icases Hacc with ⟨%Hs2, Hsh2, -⟩
+      iexfalso; iapply walHistShK_half_full γs Hs2 Hf $$ Hsh2 Ht
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs, Hb⟩
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%c, Hb⟩
+    icases Hb with ⟨>Hr, >Hsh, >Hab⟩
+    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+    iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+    iintro Hmask
+    iexists Hs, true
+    iframe Hr
+    isplit
+    · iintro Hr
+      imod Hmask with -
+      imod Hclose $$ [Hr Hsh Hab] with -
+      · inext; ileft; iexists Hs, c; iframe Hr Hsh Hab
+      imodintro
+      iframe Hnc; irevert Hin; isimp only [Std.Tele.app, ULift.down]; iintro Hin; iexact Hin
+    · iintro Hr
+      imod Hmask with -
+      ihave Hacc := aupd_aacc $$ Hin
+      unfold atomic_acc
+      imod Hacc with Hacc
+      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+      icases Hacc with ⟨%Hs2, Hsh2, Hcl⟩
+      icases Hcl with ⟨-, Hco⟩
+      imod Hco $$ Hsh2 with HQ
+      imod Hclose $$ [Hr Hsh Hab] with -
+      · inext; ileft; iexists Hs, c; iframe Hr Hsh Hab
+      imodintro
+      iframe Hnc HQ
+  isplit
+  · imodintro
+    iintro %E %Hs %R %hE Hsh HR
+    iinv Hinv with Hi Hclose
+    all_goals first | exact hE | skip
+    icases Hi with (Hb | Ht)
+    rotate_left
+    · imod (later_exists_except0 (PROP := IProp GF)) $$ Ht with ⟨%Hf, >Ht⟩
+      iexfalso; iapply walHistShK_half_full γs Hs Hf $$ Hsh Ht
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs2, Hb⟩
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%c, Hb⟩
+    icases Hb with ⟨>Hr, >Hsh2, >Hab⟩
+    ihave %Heq := walHistShK_agree γs _ _ Hs Hs2 $$ Hsh Hsh2
+    subst Heq
+    imod HR $$ Hr with ⟨Hr, HR⟩
+    imod Hclose $$ [Hr Hsh2 Hab] with -
+    · inext; ileft; iexists Hs, c; iframe Hr Hsh2 Hab
+    imodintro
+    iframe Hsh HR
+  · imodintro
+    iintro %E %Hs %hE Hsh
+    iinv Hinv with Hi Hclose
+    all_goals first | exact hE | skip
+    icases Hi with (Hb | Ht)
+    rotate_left
+    · imod (later_exists_except0 (PROP := IProp GF)) $$ Ht with ⟨%Hf, >Ht⟩
+      iexfalso; iapply walHistShK_half_full γs Hs Hf $$ Hsh Ht
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%Hs2, Hb⟩
+    imod (later_exists_except0 (PROP := IProp GF)) $$ Hb with ⟨%c, Hb⟩
+    icases Hb with ⟨>Hr, >Hsh2, -⟩
+    ihave %Heq := walHistShK_agree γs _ _ Hs Hs2 $$ Hsh Hsh2
+    subst Heq
+    imod Hclose $$ [Hsh Hsh2] with -
+    · inext; iright; iexists Hs
+      iapply (walHistShK_split_half (GF := GF) γs Hs).2
+      iframe Hsh Hsh2
+    imodintro
+    iexact Hr
+
+/-- (C11, 2026-12-11; ledger "the WAL's live representation is `rnDurInvK` with a WAL slot"; design §3; v6 §2.2 step
+2, ledger de7961be73d item 4) **The WAL slot** of the body at the history `Hs` and synced lower bound `n`: unhanded (a
+first start, and every user that never hands over), never to be handed (the mark discarded unhanded, at a history past
+the fresh one), both with the generic companion; or handed at `γw`, `md`, the companion the abstract state's other half
+(`walAbsPartK`, the restart store's), and the slot's half of the WAL's abstract state at the history's abstract history
+and a count `c` at most the writing operations below the synced mark (`c` lags the body's mark: the raises of the mark
+without an append keep it; an append keeps it on both halves, inside the owner's access law). -/
+def walSlotK (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) : IProp GF :=
+  iprop((⌜νk.ab = fun _ _ => iprop(True)⌝ ∗ dghostVar νk.γu (DFrac.own 1) (none : Option (GName × Robust.WalMeta))) ∨
+    (⌜νk.ab = fun _ _ => iprop(True)⌝ ∗ ⌜Hs ≠ []⌝ ∗
+      dghostVar νk.γu DFrac.discard (none : Option (GName × Robust.WalMeta))) ∨
+    (∃ (γw : GName) (md : Robust.WalMeta), walHandedK νk γw md ∗ ⌜νk.ab = walAbsPartK γw md⌝ ∗
+      ∃ c : Nat, ⌜c ≤ (Robust.walNz (Hs.take n)).length⌝ ∗
+        ghostVar γw (1 : Qp).half (Robust.WalAbs.made md (Robust.walReadsOf Hs) c)))
+
+instance walSlotK_timeless (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) :
+    Timeless (walSlotK (GF := GF) cl νk Hs n) := by
+  unfold walSlotK; infer_instance
+
+theorem walNz_take_prefix_le {Hs Hs' : WalHist} {n n' : Nat} (hpre : Hs <+: Hs') (hn : n ≤ Hs.length)
+    (hnn : n ≤ n') : (Robust.walNz (Hs.take n)).length ≤ (Robust.walNz (Hs'.take n')).length := by
+  obtain ⟨t, rfl⟩ := hpre
+  have h1 : Hs.take n = (Hs ++ t).take n := (List.take_append_of_le_length hn).symm
+  rw [h1]
+  exact Robust.walNz_take_mono _ hnn
+
+theorem walNz_take_le (Hs : WalHist) (n : Nat) : (Robust.walNz (Hs.take n)).length ≤ (Robust.walNz Hs).length :=
+  (Robust.walNz_prefix (List.take_prefix n Hs)).length_le
+
+open Iris.ProofMode in
+/-- (v6 §2.2 step 2) **The slot's mark raised** without an append (the count kept). -/
+theorem walSlotK_raise (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) (n n' : Nat) (hnn : n ≤ n')
+    (hn : n ≤ Hs.length) :
+    walSlotK (GF := GF) cl νk Hs n ⊢ walSlotK cl νk Hs n' := by
+  iintro Hsl
+  iunfold walSlotK at Hsl
+  icases Hsl with (H | H | ⟨%γw, %md, #Hh, %hab, %c, %hc, Hg⟩)
+  · iunfold walSlotK; ileft; iexact H
+  · iunfold walSlotK; iright; ileft; iexact H
+  · iunfold walSlotK; iright; iright; iexists γw, md; iframe Hh
+    isplitr
+    · ipureintro; exact hab
+    iexists c; iframe Hg; ipureintro
+    exact Nat.le_trans hc (walNz_take_prefix_le (List.prefix_refl _) hn hnn)
+
+open Iris.ProofMode in
+/-- (v6 §2.2 step 2) **The slot lends its companion** for an append (`walHistAccK`'s inner update): `νk.ab Hs c` at
+some count `c`, and the slot back at a longer history and a raised mark from the companion there at the same `c`. -/
+theorem walSlotK_lend (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) :
+    walSlotK (GF := GF) cl νk Hs n ⊢ ∃ c : Nat, νk.ab Hs c ∗
+      (∀ (Hs' : WalHist) (n' : Nat), ⌜Hs <+: Hs' ∧ n ≤ n' ∧ n ≤ Hs.length ∧ (Hs ≠ [] → Hs' ≠ [])⌝ -∗
+        νk.ab Hs' c -∗ walSlotK cl νk Hs' n') := by
+  iintro Hsl
+  iunfold walSlotK at Hsl
+  icases Hsl with (⟨%hab, Hu⟩ | ⟨%hab, %hne, #Hd⟩ | ⟨%γw, %md, #Hh, %hab, %c, %hc, Hg⟩)
+  · iexists 0
+    rw [hab]
+    isplitr
+    · itrivial
+    iintro %Hs' %n' %_ -
+    iunfold walSlotK; ileft; iframe Hu; ipureintro; exact hab
+  · iexists 0
+    rw [hab]
+    isplitr
+    · itrivial
+    iintro %Hs' %n' %hh -
+    iunfold walSlotK; iright; ileft; iframe Hd; ipureintro; exact ⟨hab, hh.2.2.2 hne⟩
+  · iexists c
+    rw [hab]
+    isplitl [Hg]
+    · iunfold walAbsPartK; iframe Hg; ipureintro; exact Nat.le_trans hc (walNz_take_le Hs n)
+    iintro %Hs' %n' %hh Hab'
+    obtain ⟨hpre, hnn, hnl, -⟩ := hh
+    iunfold walAbsPartK at Hab'
+    icases Hab' with ⟨Hg', -⟩
+    iunfold walSlotK; iright; iright; iexists γw, md; iframe Hh
+    isplitr
+    · ipureintro; exact hab
+    iexists c; iframe Hg'; ipureintro
+    exact Nat.le_trans hc (walNz_take_prefix_le hpre hnl hnn)
 
 /-! ### The keep's commit bound (I-W; G5, ledger 5a7264a25f, amendment d772f26b3d) -/
 
@@ -897,23 +1359,28 @@ theorem walCommitK_freeze (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) :
     · iexists c; iframe Hf; ipureintro; exact hb
 
 /-- **The live body** (see the file header) at the WAL `h`: the crash-aware view `vk` (half; the
-other the loop's), the handed log's authority, the history `Hs` (`walHistH`) and the records `σ` it reads
+other the loop's), the handed log's authority, the history `Hs` (its share `walHistShK νk.γs ½`, v6 §2.2 step 2:
+the history's authority `walHistH` is the WAL's owner's, `walHistAccK`) and the records `σ` it reads
 as (`HistReadsK`, the view's `ViewOk` and the certificate of `recsOf`), a synced lower bound `n`, the
 history's certificates, the handed logs committed, (R3-37) the records' base within the handed log or
 its `.snap.db` saved (`rnBaseRowK`), the pure crash facts; and raft's side, or the crash's; (C11, 2026-12-11) and
-the WAL slot (`walSlotK`). (hF0e S3b, #84
+the WAL slot (`walSlotK`); (v6 §2.2 step 2) every read of the history committed (`walReadsCommitted`, I-W: what the
+owner learns at each append, `walAppendOkK`; until then the handed slot's only) and the boot-bit guard row
+(`walBcK`). (hF0e S3b, #84
 7471796484, (i) with a Bool flag) The view carries a fresh flag `f` beside it (`rnWalViewKF`, the loop's half): while
 it is `true`, nothing was saved and the view is the first start's (`rnViewK0`), so a first start's slot holding the
 loop's half at `true` finds the empty history here; a `Save`/`SaveSnap` sets it `false`. -/
 def rnDurBodyK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : IProp GF :=
   iprop(∃ (vk : WalViewK) (σ : StorContents) (Hs : WalHist) (n : Nat) (f : Bool),
     ghostVar νk.ν.view (1 : Qp).half (vk, f) ∗ monoListAuthOwn νk.ν.cm 1 vk.1.l ∗
-    dghostVar νk.tkn (DFrac.own 1) () ∗ walHistH h Hs true ∗ ⌜f = true → Hs = [] ∧ vk = (walView0, none)⌝ ∗
+    dghostVar νk.tkn (DFrac.own 1) () ∗ walHistShK νk.γs (1 : Qp).half Hs ∗ ⌜f = true → Hs = [] ∧ vk = (walView0, none)⌝ ∗
     walSnapCert γn.cl (recsOf vk.1 σ) ∗
     (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ∗ walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n ∗ rnLogLbsK γn.cl vk ∗
     rnBaseRowK (γn.snapLoc id) vk.1 σ ∗
     ⌜ViewOk vk.1 σ ∧ PendOkK vk ∧ HistOkK vk Hs n ∧ HistReadsK vk.1 σ Hs⌝ ∗
     ((raftState γn.cl id (durOf vk) ∗ rnPendK γn id νk.x vk) ∨ (crashed ∗ token νk.tk)) ∗
+    -- (I-W; v6 §2.2 step 2) every read of the history committed, its snapshot records certified; the guard row
+    walReadsCommitted γn.cl νk.sd νk.rk Hs ∗ walBcK νk.bc Hs ∗
     walSlotK γn.cl νk Hs n ∗
     -- (I-W; G5, ledger 5a7264a25f) the keep's commit bound at the history and the synced mark
     walCommitK νk Hs n)
@@ -921,10 +1388,13 @@ def rnDurBodyK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : I
 /-- **The crash-aware durability invariant** of the raft wrapper's WAL `h` for member `id` of the
 server's cluster `γn` (see the file header): the live body, or the stop's taken state
 (`rnDurInv`'s: the stop's claim, the apply thread's and the loop's tokens; and the stop's mark,
-persistent: `rnTakenK`). -/
+persistent: `rnTakenK`). (I-W; v6 §2.2 step 2 phase 2, 2026-12-12) With the WAL owner's access law at the
+durability's share and companion (`walHistAccK`): the handle every holder of the invariant (the loop, the apply
+thread, the crash) reaches the history through; the allocations give it. -/
 def rnDurInvK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : IProp GF :=
   iprop(⌜νk.ν.h = h⌝ ∗ inv rnDurKN iprop(rnDurBodyK γn id νk h ∨
-    (token νk.ν.stop ∗ token νk.ν.app ∗ token νk.ν.ok ∗ dghostVar νk.tkn DFrac.discard ())))
+    (token νk.ν.stop ∗ token νk.ν.app ∗ token νk.ν.ok ∗ dghostVar νk.tkn DFrac.discard ())) ∗
+    walHistAccK h νk.γs νk.ab γn.cl νk.sd νk.rk)
 
 /-- **The stop took the records** (persistent): the stop's mark discarded (`rnDurK_take.law`). It
 contradicts the live body. -/
@@ -963,9 +1433,10 @@ abbrev walSaveH.law : Prop :=
     isWalStorage st h ss ⊢
       {{ storage.walOpen h q ∗ walStorRd st h ∗ hsOptC hp hs ∗ sl ↦*□ esL ∗
           ([∗list] l; c ∈ esL; cs, entRoC l c) ∗ ⌜∀ c ∈ cs, walSaveEntOk sized c⌝ ∗
-          AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
             @ WalFs.walAuMask, ∅
-            <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized, COMM Q Hs }> }}
+            <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized,
+              COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) }}
         (App (App (Val #(methods si.ty go!"Save" si.v)) (Val #hp)) (Val #sl))
       {{ (err : GoInterface), RET #err;
           (⌜err = GoInterface.nil⌝ ∗ storage.walOpen h q ∗ walStorRd st h ∗ ∃ Hs : WalHist, Q Hs ∗ (letI := h.W; WalFs.walLenLb h.w h.dir h.γ.inc (Hs.length + 1)) ∗
@@ -973,9 +1444,10 @@ abbrev walSaveH.law : Prop :=
               (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (Hs.length + 1)))) ∨
           (⌜err ≠ GoInterface.nil ∧ maxSaveBatch < (cs.map (fun c => entrySize c + 64)).sum⌝ ∗
             storage.walOpen h q ∗ walStorRd st h ∗
-            AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+            (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
               @ WalFs.walAuMask, ∅
-              <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized, COMM Q Hs }>) }}
+              <{ walHistH h (Hs ++ [WalOpG.save hs (cs.map EntryC.model)]) sized,
+                COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>)) }}
 
 /-- **The contract's `SaveSnap`, with the history** (to be proved in the contract, as
 `walSaveH.law`): `walSaveSnapHist_spec`, the atomic update over the history (`walHistH`; the
@@ -990,9 +1462,10 @@ abbrev walSaveSnapH.law : Prop :=
           ⌜m.index.isSome ∧ m.term.isSome ∧ storage.metaWalC m = walSnapCanon m.model al⌝ ∗
           ⌜m.model.Index' = W64 0 ∨ m.confState.isSome = true⌝ ∗
           ⌜uint.nat m.model.Index' < 2 ^ 64 - 1 ∧ (walSrvMr.encSnap m.model al).length < 2 ^ 40⌝ ∗
-          AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ Hs : WalHist, walHistH h Hs sized }>
             @ WalFs.walAuMask, ∅
-            <{ walHistH h (Hs ++ [WalOpG.snap m.model al]) sized, COMM Q Hs }> }}
+            <{ walHistH h (Hs ++ [WalOpG.snap m.model al]) sized,
+              COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q Hs }>) }}
         (App (Val #(methods si.ty go!"SaveSnap" si.v)) (Val #sn))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗
@@ -1008,15 +1481,18 @@ complete prefix from the synced lower bound `n` reading records that hold the vi
 certificates, the handed
 log committed and raft's durable state at the view's, the invariant, the loop's half of the view
 (nothing pending) with its token, the stop's claim, the apply thread's token, the handed log's lower
-bound, and the crash token. -/
+bound, and the crash token. (v6 §2.2 step 2, item 6) The history's authority goes to a generic owner
+(`walHistInvK`, its companion `True`), the body holding the share, the invariant the owner's access law; the history's reads committed (`walReadsCommitted`) and the guard row at `bc` (`walBcK`) are inputs. -/
 abbrev rnDurK_alloc.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
-    (Hs : WalHist) (n : Nat) (v : WalView),
+    (Hs : WalHist) (n : Nat) (v : WalView) (bc : IProp GF),
     ViewOk v σ → σ.b ≤ v.l.length → v.pend = none → DurAgrees v.S v.l →
     HistOkK (v, none) Hs n → HistReads σ Hs →
     ⊢ walHistH h Hs true -∗ walSnapCert γn.cl σ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) -∗
-      walHistCertsK γn.cl (γn.snapLoc id) sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ raftState γn.cl id v.S ={⊤}=∗
-      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd⌝ ∗ rnDurInvK γn id νk h ∗ rnWalViewK νk (v, none) ∗
+      walHistCertsK γn.cl (γn.snapLoc id) sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ raftState γn.cl id v.S -∗
+      walReadsCommitted γn.cl sd 0 Hs -∗ walBcK bc Hs ={⊤}=∗
+      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.bc = bc ∧ νk.ab = (fun _ _ => iprop(True)) ∧ νk.rk = 0⌝ ∗
+        rnDurInvK γn id νk h ∗ rnWalViewK νk (v, none) ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk
 
 /-- (C9, 2026-12-11; ledger "skeleton restart side of ruling (B)") **The allocation at a restart, the WAL slot
@@ -1024,16 +1500,19 @@ handed** (design §3; `bootstrap.go:847-890`: `wal.Open`, `ReadAll`, the handove
 inputs, and the WAL's whole abstract state at the history `Open` read back, `ghostVar γw 1 (walAbsOfHist md Hs n)`,
 with every read of the history committed and its snapshot record certified by `sd` (`walReadsCommitted`, all prefixes:
 the image's `WOk`, `Clb` and record certificates give it, `walReadsCommitted_of_WOk`). The slot is allocated handed:
-the caller keeps `walHandedK νk γw md`, which the next crash's law (`rnDurK_crashW.law`'s `walSlotFacts`) needs. -/
+the caller keeps `walHandedK νk γw md`, which the next crash's law (`rnDurK_crashW.law`'s `walSlotFacts`) needs.
+(v6 §2.2 step 2, item 6) The history's authority and the abstract state's other half go to a generic owner
+(`walHistInvK`, companion `walAbsPartK γw md`), whose access law the invariant has. -/
 abbrev rnDurK_allocH.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
-    (Hs : WalHist) (n : Nat) (v : WalView) (γw : GName) (md : Robust.WalMeta) (c0 : Nat),
+    (Hs : WalHist) (n : Nat) (v : WalView) (γw : GName) (md : Robust.WalMeta) (c0 : Nat) (bc : IProp GF),
     ViewOk v σ → σ.b ≤ v.l.length → v.pend = none → DurAgrees v.S v.l →
     HistOkK (v, none) Hs n → HistReads σ Hs → CommitBndK Hs n c0 →
     ⊢ walHistH h Hs true -∗ walSnapCert γn.cl σ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) -∗
       walHistCertsK γn.cl (γn.snapLoc id) sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ raftState γn.cl id v.S -∗
-      walReadsCommitted γn.cl sd 0 Hs -∗ ghostVar γw 1 (Robust.walAbsOfHist md Hs n) ={⊤}=∗
-      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd⌝ ∗ rnDurInvK γn id νk h ∗ rnWalViewK νk (v, none) ∗
+      walReadsCommitted γn.cl sd 0 Hs -∗ ghostVar γw 1 (Robust.walAbsOfHist md Hs n) -∗ walBcK bc Hs ={⊤}=∗
+      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.bc = bc ∧ νk.ab = walAbsPartK γw md ∧ νk.rk = 0⌝ ∗
+        rnDurInvK γn id νk h ∗ rnWalViewK νk (v, none) ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk ∗ walHandedK νk γw md ∗
         -- (I-W; G5, ledger d772f26b3d) the keep's commit bound allocated at `c0` (piece 4's `walOpen`: the at-rest
         -- WAL's durable commit, from the boot pin)
@@ -1048,7 +1527,10 @@ handed log committed (`isCommittedLogLb`), and the history `Hs` the `Save` commi
 loop (`walSaveH.law`'s `Q`), with the handed log's lower bound; (P5) the last saved hard state before
 the `Save` the view's (`walLastHS Hs = v.hs`: what `raft.MustSync` compared, for a commit-only batch's
 *enter*). (P5 (b)) The update is the contract's, over the history: the invariant's reads give the
-new prefix's (`HistReadsK` at the `Save`'s commit). -/
+new prefix's (`HistReadsK` at the `Save`'s commit). (v6 §2.2 step 2) Over the history's share and the slot's
+companion (the inner update of the owner's access law `walHistAccK`): the commit tells the owner the longer history's
+facts (`walAppendOkK`); the record's position and the history through it are the share's lower bounds; the guard
+`□ νk.bc` taken (the record may write). -/
 abbrev rnDurK_save.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (v v' : WalView) (hs : HardStateM)
     (es : List EntryM) (γb : GName) (n : NodeH) (st st' : NodeDriverState) (ms : List QMsg) (q : Qp),
@@ -1062,17 +1544,16 @@ abbrev rnDurK_save.law : Prop :=
       rnPendRec γn id νk.x v.S v'.S n st st' ms q -∗
       -- (#92 D22, local form, E 7609771475) a pending received snapshot's record synced (its `SaveSnap`
       -- synced before returning, wal.go:1588)
-      (∀ m, ⌜v.pend = some m⌝ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1)) -∗
-      AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }>
-        @ WalFs.walAuMask, ∅
-        <{ walHistH h (Hs ++ [WalOpG.save hs es]) true,
-          COMM rnWalViewK νk (v', some (v, γb, Hs.length)) ∗ walCommitLb νk.ν v'.l ∗
+      (∀ m, ⌜v.pend = some m⌝ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1)) -∗ □ νk.bc -∗
+      AU <{ ∃∃ (Hs : WalHist) (c : Nat), walHistShK νk.γs (1 : Qp).half Hs ∗ νk.ab Hs c }> @ ↑rnDurKN, ∅
+        <{ walHistShK νk.γs (1 : Qp).half (Hs ++ [WalOpG.save hs es]) ∗ νk.ab (Hs ++ [WalOpG.save hs es]) c,
+          COMM walAppendOkK γn.cl νk.sd νk.rk (Hs ++ [WalOpG.save hs es]) ∗
+            (rnWalViewK νk (v', some (v, γb, Hs.length)) ∗ walCommitLb νk.ν v'.l ∗
             -- (#92 D22, E 7609929119) the `Save`'s record at its position, for the *enter*'s unsynced case
-            walOpAt h Hs.length (WalOpG.save hs es) ∗
-            -- (D14, ledger 2026-12-12) the history through the `Save`'s record, for the snapshot batch's `Sync`'s
-            -- commit lower bound (`Skel.walCommitLb_of_lb`)
-            walHistLb h (Hs ++ [WalOpG.save hs es]) ∗
-            ⌜(∃ σ', walRead (Hs ++ [WalOpG.save hs es]) = some σ') ∧ walLastHS Hs = v.hs⌝ }>
+            monoListIdxOwn νk.γs Hs.length (WalOpG.save hs es) ∗
+            -- (D14, ledger 2026-12-12) the history through the `Save`'s record, for `rnDurK_commitLb.law`
+            walHistShLbK νk.γs (Hs ++ [WalOpG.save hs es]) ∗
+            ⌜(∃ σ', walRead (Hs ++ [WalOpG.save hs es]) = some σ') ∧ walLastHS Hs = v.hs⌝) }>
 
 /-- **The received snapshot's `SaveSnap`** (`rnDur_saveSnap_au` with the crash side): the view's
 snapshot pending; the new prefix reads as the one before (its snapshot record is above the last
@@ -1085,10 +1566,11 @@ abbrev rnDurK_saveSnap.law : Prop :=
     ⊢ rnDurInvK γn id νk h -∗ rnWalViewK νk (v, none) -∗ snapshotValid γn.cl (SnapshotM.mk [] m) -∗
       □ νk.sd m.Index' -∗
       -- (R3-35, S1) its `.snap.db` saved in the member's directory (the transport's, `nodeSnapLocal`)
-      □ (∀ γd, ⌜γn.snapLoc id = some γd⌝ -∗ snapSaved γd m.Index') -∗
-      AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }> @ WalFs.walAuMask, ∅
-        <{ walHistH h (Hs ++ [WalOpG.snap m al]) true,
-          COMM rnWalViewK νk ({ v with pend := some m }, none) }>
+      □ (∀ γd, ⌜γn.snapLoc id = some γd⌝ -∗ snapSaved γd m.Index') -∗ □ νk.bc -∗
+      AU <{ ∃∃ (Hs : WalHist) (c : Nat), walHistShK νk.γs (1 : Qp).half Hs ∗ νk.ab Hs c }> @ ↑rnDurKN, ∅
+        <{ walHistShK νk.γs (1 : Qp).half (Hs ++ [WalOpG.snap m al]) ∗ νk.ab (Hs ++ [WalOpG.snap m al]) c,
+          COMM walAppendOkK γn.cl νk.sd νk.rk (Hs ++ [WalOpG.snap m al]) ∗
+            rnWalViewK νk ({ v with pend := some m }, none) }>
 
 /-- **The loop's *enter*, after its `Save` returned** (`rn_enter` with the crash side): with
 `notCrashed` (which refutes the crashed side), the loop's half at the pending view `(v', some (v,
@@ -1107,7 +1589,7 @@ abbrev rnDurK_enter.law : Prop :=
       savedPropOwn γb DFrac.discard (rnPendRec γn id νk.x v.S v'.S n st st' ms q) -∗
       ((letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (pos + 1)) ∨
         -- (#92 D22, E 7609929119) unsynced: the batch's record a `Save` of no entries (`¬ walMustSync`)
-        ((∃ hs0, walOpAt h pos (WalOpG.save hs0 [])) ∗
+        ((∃ hs0, monoListIdxOwn νk.γs pos (WalOpG.save hs0 [] : WalOp)) ∗
           ⌜∀ σ, ImgOk v.S v.l σ → σ.commit ≤ uint.nat v'.hs.Commit' → ImgOk v'.S v'.l σ⌝)) ={⊤}=∗
       notCrashed ∗ rnWalViewK νk (v', none) ∗ nodeDriver n γn.cl srvClusterN st' ∗
         readyMsgs γn.cl srvClusterN id ms ∗ nodeRunning n γn.cl srvClusterN q ∗
@@ -1128,10 +1610,10 @@ abbrev rnDurK_ownSnap.law : Prop :=
       snapshotValid γn.cl (SnapshotM.mk [] md) -∗ □ νk.sd md.Index' -∗
       -- (#92 D22, local form, E 7609771475) the history synced past its first record (the loop's `Save` of the
       -- batch that handed `l` synced, the notifyc payload)
-      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1) -∗
-      AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }> @ WalFs.walAuMask, ∅
-        <{ walHistH h (Hs ++ [WalOpG.snap md al]) true,
-          COMM token νk.ν.app }>
+      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1) -∗ □ νk.bc -∗
+      AU <{ ∃∃ (Hs : WalHist) (c : Nat), walHistShK νk.γs (1 : Qp).half Hs ∗ νk.ab Hs c }> @ ↑rnDurKN, ∅
+        <{ walHistShK νk.γs (1 : Qp).half (Hs ++ [WalOpG.snap md al]) ∗ νk.ab (Hs ++ [WalOpG.snap md al]) c,
+          COMM walAppendOkK γn.cl νk.sd νk.rk (Hs ++ [WalOpG.snap md al]) ∗ token νk.ν.app }>
 
 /-- **The stop takes the records and raft's state out** (`rnDur_take` with raft's state: the stop's
 image holds it), the loop idle at the view `(v, none)`, with `notCrashed` and a later credit (raft's
@@ -1170,11 +1652,13 @@ and (R3-38, item 3 closed) no dangling live snapshot record (`walNoDangling`: th
 one, `walNoDangling_restartHist`), so the reads above the last saved commit are the read (`HistReads`).
 (2026-12-12, ledger "SnapPos in the raft durability invariant's history row") Every snapshot record above index 0
 (`SnapPos`, the files' `walFilesFactsC`'s, kept by the drop record: `SnapPos_restartHist`), for `HistOkK`. -/
-def rnRestartWal (cl : Cluster) (sl : Option GName) (h : WalH GF) (σ : StorContents) : IProp GF :=
-  iprop(∃ Hs : WalHist, walHistH h Hs true ∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) ∗
+def rnRestartWal (cl : Cluster) (sl : Option GName) (h : WalH GF) (γs : GName) (ab : WalHist → Nat → IProp GF)
+    (sd : w64 → IProp GF) (σ : StorContents) (k : Nat) : IProp GF :=
+  iprop(∃ (Hs : WalHist) (c : Nat), walHistShK γs (1 : Qp).half Hs ∗ ab Hs c ∗
+    (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) ∗
     ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧
       walNoDangling Hs ∧ SnapPos Hs⌝ ∗
-    walDanglingValid cl sl Hs)
+    walDanglingValid cl sl Hs ∗ walReadsCommitted cl sd k Hs)
 
 /-- (P5) **The crash-aware durability's allocation at a restart** (the isolated restart step, pending
 the restart slot's decision on #50: `wal.restartOk` over the reader's fold): from the restart's handover
@@ -1185,21 +1669,28 @@ committed log `l₀` the restored view `⟨S, σ.hs, none, l₀⟩` is within (`
 certificate: the invariant's certificates start from it (`walHistCertsK` at the restarted history's
 length), not from the restarted history's snapshot records. (hF0e S3e, #84 7472439108: until then `rnWalViewK`,
 the flag hidden) The loop's half of the view at the fresh flag `false` (`rnDurK_allocF`'s), for `newRaftNode`'s
-post at `RNBoot.isFresh`. -/
+post at `RNBoot.isFresh`. (v6 §2.2 step 2, items 5 and 7) The handover holds the history's share at `γs` (the
+owner, the restart store, keeps the authority and the other half) and the code's half of the WAL's abstract state at
+`γw`, `md` (the companion `walAbsPartK γw md`) with every read of the history committed; with the owner's access law
+at that companion, the slot is allocated handed at `γw`, `md`. -/
 abbrev rnRestartAllocK.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
-    (S : RaftState) (l₀ : List LogEntry),
+    (S : RaftState) (l₀ : List LogEntry) (γs γw : GName) (md : Robust.WalMeta) (bc : IProp GF) (k : Nat),
     ViewOkB ⟨S, σ.hs, none, l₀⟩ σ →
-    ⊢ rnRestartWal γn.cl (γn.snapLoc id) h σ -∗ walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
+    ⊢ rnRestartWal γn.cl (γn.snapLoc id) h γs (walAbsPartK γw md) sd σ k -∗
+      walHistAccK h γs (walAbsPartK γw md) γn.cl sd k -∗ □ bc -∗
+      walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
       raftState γn.cl id S ={⊤}=∗
-      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗
+      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h ∧ νk.γs = γs ∧ νk.ab = walAbsPartK γw md ∧
+          νk.bc = bc ∧ νk.rk = k⌝ ∗ rnDurInvK γn id νk h ∗
         rnWalViewKF νk (⟨S, σ.hs, none, l₀⟩, none) false ∗
-        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ ∗ token νk.tk
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ ∗ walHandedK νk γw md ∗ token νk.tk
 
-/-- (#92 D22) A crash callback that takes no `SnapLoneK` fact takes it (`rnDurK_crash.law`'s callback premise). -/
-theorem rnDurK_cb_lift (φ : WalHist → Nat → Prop) (A : WalHist → Nat → IProp GF) :
-    (∀ Hs n, A Hs n) ⊢ ∀ Hs n, ⌜φ Hs n⌝ -∗ A Hs n := by
-  iintro H %Hs %n %_
+/-- (#92 D22) A crash callback that takes no `SnapLoneK` fact takes it (`rnDurK_crash.law`'s callback premise); (v6
+§2.2 step 2) nor the guard row `B` (`walBcK`). -/
+theorem rnDurK_cb_lift (φ : WalHist → Nat → Prop) (B : WalHist → IProp GF) (A : WalHist → Nat → IProp GF) :
+    (∀ Hs n, A Hs n) ⊢ ∀ Hs n, ⌜φ Hs n⌝ -∗ B Hs -∗ A Hs n := by
+  iintro H %Hs %n %_ _
   iapply H
 
 /-- **The crash** (the deliverable for T7, `notes/etcd-dist-d6.md` §10): after the crash of the
@@ -1228,14 +1719,16 @@ which `walHistH_crash`'s continuation asks since row 3's item 2. -/
 abbrev rnDurK_crash.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (E : CoPset)
     (Φ : WalHist → StorContents → IProp GF),
-    ↑rnDurKN ⊆ E → ↑srvClusterN ⊆ E \ ↑rnDurKN →
+    ↑rnDurKN ⊆ E → ↑srvClusterN ⊆ E \ ↑rnDurKN → ↑walHistKN ⊆ E \ ↑rnDurKN →
     letI := srvStor (GF := GF) γn;
     (⊢ rnDurInvK γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗ token νk.tk -∗
       nodeCrashTok γn.cl id νk.x -∗
       (∀ (Hs : WalHist) (n : Nat),
         -- (#92 D22, local form, E 7609771475) at synced mark 0, a lone snapshot record at most (`SnapLoneK`)
         ⌜n = 0 → snapLone Hs⌝ -∗
-        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E \ ↑rnDurKN}=∗
+        -- (v6 §2.2 step 2) the guard row, handed on
+        walBcK νk.bc Hs -∗
+        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={(E \ ↑rnDurKN) \ ↑walHistKN}=∗
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
             ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
@@ -1252,7 +1745,7 @@ abbrev rnDurK_crash.law : Prop :=
 /-- (C11, 2026-12-11) **The WAL slot's persistent facts at the history `Hs`**: if the WAL was handed (at `γw`, `md`),
 every read of `Hs` is committed (`walReadsCommitted`). -/
 def walSlotFacts (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) : IProp GF :=
-  iprop(□ ∀ (γw : GName) (md : Robust.WalMeta), walHandedK νk γw md -∗ walReadsCommitted cl νk.sd 0 Hs)
+  iprop(□ ∀ (γw : GName) (md : Robust.WalMeta), walHandedK νk γw md -∗ walReadsCommitted cl νk.sd νk.rk Hs)
 
 instance walSlotFacts_persistent (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) :
     Persistent (walSlotFacts (GF := GF) cl νk Hs) := by
@@ -1263,9 +1756,11 @@ theorem walRead_nil' : walRead [] = some walFresh := by
 
 open Iris.ProofMode in
 /-- (C11) **The fresh history's reads are committed** (in the empty log). -/
-theorem walReadsCommitted_nil (cl : Cluster) (sd : w64 → IProp GF) (k : Nat) :
-    ⊢ walReadsCommitted (GF := GF) cl sd k [] := by
+theorem walReadsCommitted_nil (cl : Cluster) (sd : w64 → IProp GF) :
+    ⊢ walReadsCommitted (GF := GF) cl sd 0 [] := by
   iunfold walReadsCommitted
+  isplitr
+  · ipureintro; exact Nat.le_refl _
   imodintro
   iintro %j %σ %hj
   obtain ⟨-, hj0, hr⟩ := hj
@@ -1282,39 +1777,11 @@ theorem walReadsCommitted_nil (cl : Cluster) (sd : w64 → IProp GF) (k : Nat) :
   · iunfold walSnapDur; ileft; ipureintro; rfl
 
 open Iris.ProofMode in
-/-- (C11) **The slot's facts** (`walSlotFacts`), the slot kept: an unhanded slot past the fresh history is marked
-never to be handed (its mark discarded), so that no handover contradicts the facts. -/
-theorem walSlotK_facts (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) (n : Nat) :
-    ⊢ walSlotK cl νk Hs n ==∗ walSlotK cl νk Hs n ∗ walSlotFacts cl νk Hs := by
-  iintro Hs
-  iunfold walSlotK at Hs
-  icases Hs with (Hu | ⟨%hne, #Hd⟩ | ⟨%γw, %md, #Hh, Hg, #Hr⟩)
-  · by_cases hne : Hs = []
-    · subst hne
-      imodintro
-      isplitl [Hu]
-      · iunfold walSlotK; ileft; iexact Hu
-      · iunfold walSlotFacts; imodintro; iintro %_ %_ _
-        iapply walReadsCommitted_nil
-    · imod (dghostVar_persist νk.γu 1 _) $$ Hu with #Hd
-      imodintro
-      isplitl
-      · iunfold walSlotK; iright; ileft; iframe Hd; ipureintro; exact hne
-      · iunfold walSlotFacts; imodintro; iintro %γw %md #Hh
-        iunfold walHandedK at Hh
-        icombine Hd Hh gives %H
-        cases H.2
-  · imodintro
-    isplitl
-    · iunfold walSlotK; iright; ileft; iframe Hd; ipureintro; exact hne
-    · iunfold walSlotFacts; imodintro; iintro %γw' %md' #Hh'
-      iunfold walHandedK at Hh'
-      icombine Hd Hh' gives %H
-      cases H.2
-  · imodintro
-    isplitl [Hg]
-    · iunfold walSlotK; iright; iright; iexists γw, md; iframe Hh Hg Hr
-    · iunfold walSlotFacts; imodintro; iintro %_ %_ _; iexact Hr
+/-- (C11; v6 §2.2 step 2: the body's reads row) **The slot's facts** (`walSlotFacts`) from the body's reads. -/
+theorem walSlotFacts_of (cl : Cluster) (νk : WalNamesK GF) (Hs : WalHist) :
+    walReadsCommitted (GF := GF) cl νk.sd νk.rk Hs ⊢ walSlotFacts cl νk Hs := by
+  iintro #Hr
+  iunfold walSlotFacts; imodintro; iintro %_ %_ _; iexact Hr
 
 /-- (C11, 2026-12-11; ledger "the WAL's live representation is `rnDurInvK` with a WAL slot", item 5, option (a))
 **The crash, with the WAL slot's facts** (`rnDurK_crash.law`, whose callback also gets `walSlotFacts` at the history
@@ -1323,7 +1790,7 @@ case of a callback that drops them. -/
 abbrev rnDurK_crashW.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (E : CoPset)
     (Φ : WalHist → StorContents → IProp GF),
-    ↑rnDurKN ⊆ E → ↑srvClusterN ⊆ E \ ↑rnDurKN →
+    ↑rnDurKN ⊆ E → ↑srvClusterN ⊆ E \ ↑rnDurKN → ↑walHistKN ⊆ E \ ↑rnDurKN →
     letI := srvStor (GF := GF) γn;
     (⊢ rnDurInvK γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗ token νk.tk -∗
       nodeCrashTok γn.cl id νk.x -∗
@@ -1336,7 +1803,8 @@ abbrev rnDurK_crashW.law : Prop :=
         -- `walDurCommitGe` of `walAbsOfHist md Hs n` (`HistOkK0`'s monotone commits, reads defined from `n` on)
         (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
           ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) -∗
-        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E \ ↑rnDurKN}=∗
+        walBcK νk.bc Hs -∗
+        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={(E \ ↑rnDurKN) \ ↑walHistKN}=∗
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
             ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
@@ -1359,24 +1827,9 @@ abbrev rnDurK_commitLb.law : Prop :=
     (σ : StorContents),
     walRead Hp = some σ →
     letI := srvStor (GF := GF) γn;
-    ⊢ rnDurInvK γn id νk h -∗ notCrashed -∗ £ 1 -∗ rnWalViewK νk vk -∗ walHistLb h Hp -∗
+    ⊢ rnDurInvK γn id νk h -∗ notCrashed -∗ £ 1 -∗ rnWalViewK νk vk -∗ walHistShLbK νk.γs Hp -∗
       (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hp.length) ={⊤}=∗
       notCrashed ∗ rnWalViewK νk vk ∗ rnCommitLb νk.γc σ.commit
-
-/-- (C11, 2026-12-11; ledger "the WAL's live representation is `rnDurInvK` with a WAL slot", item 4) **The handover
-at `Start`** (design §3; first start: `server.go:531`, before `go s.run()`): from the invariant and the loop's half of
-the view at the fresh flag `true` (nothing saved: the history empty), the WAL's whole abstract state at the unsaved
-WAL (`made md [] 0`, `walAbsOfHist md [] 0`) goes into the body's slot, which gives the persistent mark
-`walHandedK νk γw md`; or the slot was handed already (at some `γw'`, `md'`) and the state is given back. -/
-abbrev rnDurK_handover.law : Prop :=
-  ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (vk : WalViewK) (γw : GName) (md : Robust.WalMeta)
-    (E : CoPset),
-    ↑rnDurKN ⊆ E →
-    ⊢ rnDurInvK γn id νk h -∗ rnWalViewKF νk vk true -∗ ghostVar γw 1 (Robust.walAbsOfHist md [] 0) ={E}=∗
-      rnWalViewKF νk vk true ∗
-        (walHandedK νk γw md ∨
-          (∃ (γw' : GName) (md' : Robust.WalMeta), walHandedK νk γw' md' ∗
-            ghostVar γw 1 (Robust.walAbsOfHist md [] 0)))
 
 end defs
 

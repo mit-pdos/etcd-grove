@@ -566,14 +566,16 @@ environment's, `γr.kv.lm = E.lm`, and the raft prefix empty, `γr.raft.pre = []
 `γr.kv.lg = false`, a cluster that grants no lease: dropped once the apply thread's grant and revocation arms
 were proved.) (Auth-lease S4 item 7b F4, last conjunct) The lessor-window tie, as `srvKVInvsOff`'. (The `cmp`
 removal's Stage B, 2026-12-06, coordinator-E's OK #84 7453827298) The KV names' retention the environment's,
-`γr.kv.cret = E.cret`, as `srvKVInvsOff`': what the compactor with auth on moves its permit by (`CompactEnv`). -/
+`γr.kv.cret = E.cret`, as `srvKVInvsOff`': what the compactor with auth on moves its permit by (`CompactEnv`). (D11 (β′), ledger amendment 2, 2026-12-12)
+The environment's admin gate the KV names' auth flag, `E.adminGate = (γr.kv.au = true)` (I-L). -/
 def srvKVInvs (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(kvInv γr.raft γr.kv ∗ kvCertInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
     authHistTie E γr ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
     ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗
     ⌜E.Nx = kvNxOn γr.raft γr.kv⌝ ∗
     ⌜γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ γr.kv.cret = E.cret⌝ ∗
-    srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false))
+    srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ∗
+    ⌜E.adminGate = (γr.kv.au = true)⌝)
 
 instance srvKVInvsOn_persistent (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvKVInvs (GF := GF) E γr) := by

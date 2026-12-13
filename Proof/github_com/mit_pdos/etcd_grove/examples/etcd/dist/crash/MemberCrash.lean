@@ -273,7 +273,7 @@ theorem rnTakenK_stop (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH 
     letI := srvStor (GF := GF) γn;
     ⊢ rnDurInvK γn id νk h -∗ rnTakenK νk -∗ token νk.ν.stop ={E}=∗ False := by
   iintro #Hinv Htk Hst
-  iunfold rnDurInvK at Hinv; icases Hinv with ⟨-, #Hinv⟩
+  iunfold rnDurInvK at Hinv; icases Hinv with ⟨-, #Hinv, -⟩
   iinv Hinv with Hi Hclose
   -- (no credit: the contradiction is pure, under the later)
   ihave Hf : iprop(▷ ⌜False⌝) $$ [Hi Htk Hst]
@@ -358,7 +358,7 @@ holding its records (`walFilesC`). T2's callback runs T5's `walHistH_crash` at t
 (`walHistH_gen`); T2's stop case is refuted by the stop's token (`rnTakenK_stop`). -/
 theorem memberDur_crash (L L' : GooseLocalGS GF) (γn : SrvRaft) (id cid : w64) (νk : WalNamesK GF)
     (h : WalH GF) (W' : WalFs.WalGS GF) (hmd : h.md = walMetaEnc id cid) (E : CoPset)
-    (hE : ↑rnDurKN ⊆ E) (hE' : ↑srvClusterN ⊆ E \ ↑rnDurKN) :
+    (hE : ↑rnDurKN ⊆ E) (hE' : ↑srvClusterN ⊆ E \ ↑rnDurKN) (hE3 : ↑walHistKN ⊆ E \ ↑rnDurKN) :
     ⊢ srvDurKeep (hG := ⟨G, etcd_dist.atCtx L⟩) γn id νk h -∗
       isCluster γn.cl srvClusterN -∗ £ 1 -∗
       crashed (hC := (etcd_dist.atCtx L).goose_crashGS) -∗
@@ -371,9 +371,9 @@ theorem memberDur_crash (L L' : GooseLocalGS GF) (γn : SrvRaft) (id cid : w64) 
   iunfold srvDurKeep at Hk
   icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
   imod rnDurK_crash_law_holds (hG := ⟨G, etcd_dist.atCtx L⟩) γn id νk h E
-    (fun Hc σ => walFilesC (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } id cid σ Hc true) hE hE' $$
+    (fun Hc σ => walFilesC (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } id cid σ Hc true) hE hE' hE3 $$
     Hinv Hcl Hlc1 Hcr Htk Hx [Hw] with (⟨%S, %σ, %l, %Hc, Hf, HrS, Hvac, %hp, #Hsc, #Hsd, Hdg, #Hl⟩ | Htaken)
-  · iintro %Hs %n %_ Hr Hsy
+  · iintro %Hs %n %_ - Hr Hsy
     ihave Hr := (walHistH_gen (G := G) L L' h Hs true).1 $$ Hr
     iunfold memberWalCrash at Hw
     icases Hw with ⟨Hw, Hc⟩

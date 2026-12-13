@@ -84,3 +84,14 @@ The crash producers I checked (CompRealize, SlotRealize, RestartComp, CompFirst,
 - **b1** (the image's auth row tracks `kvAuth γk L`) comes after M1 lands. It has not started.
 - **b2** (theorem A with auth on, lifting S-AU) is its own milestone after M2.
 - Until then, B8 discharges the auth gap with `bkImg_kvImgIn_fold`'s `noAdminAbove`, from S-AU.
+
+## D11 (b) and S-AU (2026-12-12; ledger "the admin steps gated on S-AU's flag (β′)", E #92 7652279701)
+
+- D11's batch-lock invariant is `Pr := if γk.au then True else srvPr`. The server's store runs the admin steps gated on
+  `G := γr.kv.au = true`; at `au = false` they are vacuous, by `kvInv`'s `noAdminAbove` (S-AU), restart replay included.
+- **The `au = true` branch makes no crash claim**: it sits at `Pr = True`, so nothing about the rest buckets' image is
+  proved there. Lifting S-AU (b2) must move it to `srvPr`, and admin sessions write several keys, so per-write rights
+  cannot meet `restImg`'s decoded arm 1 between writes. b2 needs a session-level right: (a1) the state-indexed update
+  at `Unlock` in arm 1 (per-write rights kept for the boot arm), or (a2) an in-session disjunct in `restImg`; plus the
+  12 admin store specs generic in `RbA`, the uber chain carrying the rights, and the per-admin-step image lemma.
+  Estimate 1500-2500 lines. `isAuthStepsX_of_authInvT`'s callers at `G := True` keep their content meanwhile.

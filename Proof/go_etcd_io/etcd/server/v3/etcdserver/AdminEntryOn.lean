@@ -55,7 +55,7 @@ its token at the index `ConsistentIndex()` reads under what it borrows from `Pre
 (`apply.adminExtra`, H5: guarded by the check's verdict, `apply.adminExtraG`; an appending
 step's cap permission at the history `hs`), giving back the response (`adminAuthnAr`). -/
 abbrev adminEntryOn.spec : Prop :=
-  ∀ (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
+  ∀ (AG : Prop) (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
     (K G : Option GName → w64 → IProp GF) (ot : Option GName) (γa : auth.AuthNames)
     (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (st : auth.AuthState) (rs : apply.RestM)
@@ -64,12 +64,13 @@ abbrev adminEntryOn.spec : Prop :=
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         Perennial.EtcdGrove.apply.uberAdmC ua E Ch (adminWC stl bel γa Pk E.f T Wb)
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
-          (auth.latestResC stl (.on γa) T) ∗
+          (auth.latestResC stl (.on γa) T) AG ∗
         waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
         apply.bkToks v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post ∗ Pre ∗
         apply.applyKV E Ch ua x ∗ apply.applyTok E ∗
         ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
-          apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
+          apply.dispatchOk E.authOn rq ∧ receiptBound GF ≤ 2 ^ 48 ∧
+          (apply.needAdminPermission rq = true → AG)⌝ ∗
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗
         (auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗ ⌜hs.getLast? = some st⌝) ∗
         auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
@@ -140,10 +141,10 @@ theorem adminStateR_authn (rq : apply.IRRModel) (st : auth.AuthState)
 theorem apply_admin_entry_on
     (hAL : Perennial.EtcdGrove.apply.Apply.adminSpecL (GF := GF) (hG := hG)) :
     adminEntryOn.spec (GF := GF) (hG := hG) := by
-  intro lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL hM hns hPk
+  intro AG lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL hM hns hPk
   iintro %Φ ⟨#Hpkg, #Hsteps, #Hwok, HRD, HK, #Hlg, #He, Htoks, HPre, Hkv, Htt, %Hprem, %Hch,
     ⟨Hfu, Htie, %Hl⟩, HT, Htp, #Hwa, #Hro, HRO, Hrc, Hwb, Hx⟩ HΦ
-  obtain ⟨Hdec, Hid, Hadm, Hdk, Hrb⟩ := Hprem
+  obtain ⟨Hdec, Hid, Hadm, Hdk, Hrb, Hag⟩ := Hprem
   ihave #Pauth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
   · iPkgInit
   ihave Hai : (go_etcd_io.etcd.server.v3.etcdserver.apply.applyInit : IProp GF) $$ []
@@ -172,7 +173,7 @@ theorem apply_admin_entry_on
       apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post ∗ apply.cmpOwn E x.crev)
     $$ [Hown Hkp Hco]
   · iexists p; iframe Hown Hkp Hco; ipureintro; exact Hp
-  iapply (hAL lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot (adminWC stl bel γa Pk E.f T Wb) γa
+  iapply (hAL AG lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot (adminWC stl bel γa Pk E.f T Wb) γa
       hs (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
       (auth.latestResC stl (.on γa) T) TL (fun h => ownFuT_lendC stl bel γa Pk E.f T Wb h))
     $$ [HRD HK Hkv Htt Hfu Htie Hrc Hwb HW Hx]
@@ -180,7 +181,7 @@ theorem apply_admin_entry_on
     isplitr
     · iexact Hlg
     isplitr
-    · ipureintro; exact ⟨Hdec, Hid, Hadm, Hdk, hM, Hrb⟩
+    · ipureintro; exact ⟨Hdec, Hid, Hadm, Hdk, hM, Hrb, Hag⟩
     isplitr
     · ipureintro; exact Hch
     iframe Hfu Htie

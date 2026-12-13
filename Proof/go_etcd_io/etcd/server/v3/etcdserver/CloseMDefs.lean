@@ -31,12 +31,12 @@ the stop channels `isStopChansM … t` (its callee `bootstrappedBackend.Close.sp
 `backend.backend.Close.spec` is mode-generic); `bootstrappedStorage.Close.spec` is `t = none`. -/
 abbrev bootstrappedStorage.Close.specTag : Prop :=
   ∀ (s : Loc) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
-    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (be : Loc) (t : Option Fs.Ino),
+    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (be : Loc) (t : Option Fs.Ino),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       s ↦□ sto ∗ sto.backend' ↦□ bk ∗
       ⌜bk.be' = interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
-      backend.isBackend γ P W Pk be ∗ backend.isStopChansM γ P W Pk be t ∗ backend.bOpen γ 1 }}
+      backend.isBackend γ P W Pk be Pr ∗ backend.isStopChansM γ P W Pk be t Pr ∗ backend.bOpen γ 1 }}
     (App (Val (s @!! go.GoType.PointerType bootstrappedStorage.ty @!! go!"Close")) (Val #()))
   {{ RET #(); True }}
 
@@ -44,13 +44,13 @@ abbrev bootstrappedStorage.Close.specTag : Prop :=
 theorem bootstrappedStorage.Close.spec_of_specTag
     (h : bootstrappedStorage.Close.specTag (GF := GF) (hG := hG)) :
     bootstrappedStorage.Close.spec (GF := GF) (hG := hG) :=
-  fun s sto bk γ P W Pk be => h s sto bk γ P W Pk be none
+  fun s sto bk γ P W Pk Pr be => h s sto bk γ P W Pk Pr be none
 
 /-- The plain `bootstrappedServer.Close.spec` is the tagged one (`bootstrappedServer.Close.specTag`) at `none`. -/
 theorem bootstrappedServer.Close.spec_of_specTag
     (h : bootstrappedServer.Close.specTag (GF := GF) (hG := hG)) :
     bootstrappedServer.Close.spec (GF := GF) (hG := hG) :=
-  fun b bs sto bk γ P W Pk be => h b bs sto bk γ P W Pk be none
+  fun b bs sto bk γ P W Pk Pr be => h b bs sto bk γ P W Pk Pr be none
 
 end spec
 

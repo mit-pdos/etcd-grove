@@ -257,9 +257,11 @@ theorem clusterApplyRest_of
         iframe Hcs Hwt Hrt HrbP
         iunfold membership.beSaveVerOk
         iintro !> %Φ' !> ⟨⟨Hcs', Hwt', Hrt', HrbP'⟩, -⟩ HΦ'
-        wp_apply (hMSCV mbl kb Pk f Pre Q Post membership.clusterBkts r.bk v DFrac.discard x W
-            (Or.inr rfl) hcl Hhas.2) $$ [Hcs' Hwt' Hrt' HrbP'] as ⟨HPost, Hrt', HrbC', -⟩
-        · iframe Hcs' Hwt' Hrt' HrbP'
+        ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts r.bk
+          (apply.bkPut r.bk go!"cluster" apply.clusterVersionKey (semver.render x))
+        wp_apply (hMSCV mbl kb Pk f Pre Q Post membership.clusterBkts r.bk v DFrac.discard x W (fun _ => iprop(True))
+            (Or.inr rfl) hcl Hhas.2) $$ [Hcs' Hwt' Hrt' HrbP' HU0] as ⟨HPost, Hrt', HrbC', -⟩
+        · iframe HU0 Hcs' Hwt' Hrt' HrbP'
           iframe #
           try (ipureintro; exact Hfn)
         iapply HΦ'
@@ -365,9 +367,11 @@ theorem clusterApplyRest_of
         iintro %m
         iunfold membership.beSaveOk
         iintro !> %Φ' !> ⟨⟨Hcs', Hwt', Hrt', HrbP'⟩, Hm⟩ HΦ'
-        wp_apply (hMSM mbl lg' kb Pk f Pre Q Post membership.clusterBkts r.bk m (mm.withAttrs a) W
-            (Or.inl (Or.inl rfl)) hmb Hhas.1) $$ [Hcs' Hwt' Hrt' HrbP' Hm] as ⟨HPost, Hrt', HrbC', Hm⟩
-        · iframe Hcs' Hwt' Hrt' HrbP' Hm
+        ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts r.bk
+          (apply.bkPut r.bk go!"members" (apply.memberKey (mm.withAttrs a).id) (apply.memberEnc (mm.withAttrs a)))
+        wp_apply (hMSM mbl lg' kb Pk f Pre Q Post membership.clusterBkts r.bk m (mm.withAttrs a) W (fun _ => iprop(True))
+            (Or.inl (Or.inl rfl)) hmb Hhas.1) $$ [Hcs' Hwt' Hrt' HrbP' Hm HU0] as ⟨HPost, Hrt', HrbC', Hm⟩
+        · iframe HU0 Hcs' Hwt' Hrt' HrbP' Hm
           iframe #
           ipureintro; exact ⟨Hlg'nn, Hfn⟩
         iapply HΦ'
@@ -445,9 +449,11 @@ theorem clusterApplyRest_of
         iframe Hcs Hwt Hrt Hrb
         iunfold membership.beSaveDgOk
         iintro !> %Φ' !> ⟨⟨Hcs', Hwt', Hrt', Hrb'⟩, #Hd⟩ HΦ'
-        wp_apply (hMSD mbl kb Pk f Pre Q Post membership.clusterBkts rb dg DFrac.discard di W
-            (Or.inr rfl) hcl Hhas.2) $$ [Hcs' Hwt' Hrt' Hrb'] as ⟨HPost, Hrt', HrbC', -⟩
-        · iframe Hcs' Hwt' Hrt' Hrb'
+        ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts rb
+          (apply.bkPut rb go!"cluster" apply.clusterDowngradeKey (version.downgradeJson di))
+        wp_apply (hMSD mbl kb Pk f Pre Q Post membership.clusterBkts rb dg DFrac.discard di W (fun _ => iprop(True))
+            (Or.inr rfl) hcl Hhas.2) $$ [Hcs' Hwt' Hrt' Hrb' HU0] as ⟨HPost, Hrt', HrbC', -⟩
+        · iframe HU0 Hcs' Hwt' Hrt' Hrb'
           iframe #
           try (ipureintro; exact Hfn)
         iapply HΦ'

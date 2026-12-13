@@ -35,11 +35,16 @@ theorem lessorApplyOk_at (lp : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoF
       (backend.rbPart d.γB (· = go!"lease")) := by
   iintro ⟨#Hok, #Hb, #Hh, %Hf, #Hl⟩
   iunfold lessorApplyOk at Hok
-  iapply Hok $$ %d %W %Pk %f %RW %hlp
-  · iexact Hb
-  · iexact Hh
-  · ipureintro; exact Hf
-  · iexact Hl
+  -- (D11 (b) slice 4) at the default client resource, whose put right is `True`
+  iapply lease.lessorBackend_RbP_mono
+  isplitl
+  · iapply Hok $$ %d %W %Pk %f %RW %(fun _ => iprop(True)) %hlp
+    · iexact Hb
+    · iexact Hh
+    · ipureintro; exact Hf
+    · iexact Hl
+  iintro !> %r %kb %vb -
+  iapply backend.rbUpdS_true
 
 end laws
 

@@ -498,8 +498,8 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            -- discharged from d6's certificate law (R1-c1, `kbIcLaw_srvICF`). The lock's shape is the walk's today
            -- (`metaTMR … P`, its `Q` the default `True`)
            □ (∀ (π : ApplyPhys) (γB : backend.BNames) (gx : GName),
-             backend.kbIcLaw γB d.P (mvcc.api.mvccW gx)
-               (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB d.P)) S.cl.KBc S.cl.IC) ∗
+             backend.kbCmtLaw γB d.P (mvcc.api.mvccW gx)
+               (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB d.P)) S.cl.KBc) ∗
            (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
            -- (sweep repairs 1, B4) `ETCD_VERIFY` off (`OpenSnapshotBackend`'s `openPre`)
            ⌜EtcdVerifyOff (GF := GF)⌝ ∗

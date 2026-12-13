@@ -89,10 +89,12 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
       (∀ γB : backend.BNames, Ir γB) -∗
       -- (d6 4a′) the caller's index-indexed row at the image's stored index, at the backend's names
       (∀ γB : backend.BNames, Q γB π0.m0.1) -∗
+      -- (I-L, backend-il lead 13) the lock generation's floor `π0.q` at the image's stored index
+      srvLockQ π0.q π0.m0.1 -∗
       ∀ γB : backend.BNames, backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ={⊤}=∗
         W ∗ batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) ∗
         snapOpenK cl γA π0 P D Ir Q γB := by
-  iintro #HmS #Hpr #Hinv Hpend Hmt Hck HW HIr HQ %γB ⟨Hk, Hfr⟩
+  iintro #HmS #Hpr #Hinv Hpend Hmt Hck HW HIr HQ HL %γB ⟨Hk, Hfr⟩
   icases ck_halves π0.ck _ $$ Hck with ⟨Hck1, Hck2⟩
   ispecialize HIr $$ %γB
   ispecialize HQ $$ %γB
@@ -100,9 +102,9 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
       (futPhys π0 γB).bwb = γB.wb ∧ (futPhys π0 γB).bopn = γB.opn := ⟨hP, hm, hr, rfl, rfl⟩
   icases HmS $$ %(futPhys π0 γB) %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
   ispecialize HmB $$ %(Ir γB) %(Q γB)
-  ihave HTM : metaTMR (GF := GF) cl (futPhys π0 γB) γB P (Ir γB) (Q γB) (m := π0.m0) $$ [Hk HIr HQ Hck1]
+  ihave HTM : metaTMR (GF := GF) cl (futPhys π0 γB) γB P (Ir γB) (Q γB) (m := π0.m0) $$ [Hk HIr HQ HL Hck1]
   · iunfold metaTMR
-    iframe HIr HQ
+    iframe HIr HQ HL
     iexists D; iframe Hk Hck1
     isplitr; · ipureintro; exact hm
     isplitr; · iexact Hpr
@@ -137,6 +139,8 @@ theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P 
           go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ⊢
     (⌜γA.m0.1 = W64 0⌝ ∨ □ srvCIPair cl γA.m0.1 γA.m0.2) -∗
     token γA.pend -∗ ghostVar γA.mt (1 : Qp).half γA.m0.1 -∗ applyRegd γA -∗
+      -- (I-L, backend-il lead 13) the lock generation's floor at the opened stored index
+      srvLockQ γA.ph.q γA.m0.1 -∗
       -- (claim tie step 4) the batch lock's half of the backend's claim ghost, at the claim of `D`
       metaCk γA.ph P D -∗
       backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
@@ -145,7 +149,7 @@ theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P 
           backend.isBackend γB P W (batchLockInv γA (metaTMR cl γA.ph γB P)) b -∗ metaSlot γB P b -∗
           applyMetaAt γA γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) := by
-  iintro #HmS #Hpr Hpend Hmt #Hreg Hck Hk Hfr
+  iintro #HmS #Hpr Hpend Hmt #Hreg HL Hck Hk Hfr
   have hc : ciKeys P ∧ metaIs D γA.ph.m0 ∧ metaRaftTermOf D = γA.ph.rk0 ∧ γA.ph.bwb = γB.wb ∧
       γA.ph.bopn = γB.opn := ⟨hP, hm, hr, hwb, hopn⟩
   icases HmS $$ %γA.ph %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
@@ -154,11 +158,11 @@ theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P 
   iunfold batchLockInv
   iexists γA.m0
   iframe Hmt Hpend
-  isplitl [Hk Hck]
+  isplitl [Hk Hck HL]
   · iunfold metaTMR
     isplitl [Hk Hck]
     rotate_left
-    · itrivial
+    · iframe HL
     iexists D; iunfold metaCk at Hck; iframe Hk Hck
     isplitr; · ipureintro; exact hm
     isplitr; · iexact Hpr
@@ -220,17 +224,17 @@ theorem wp_ci_swapR (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG)
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
         isCI ci γ.ci CP ∗ inv applyN (consInv γ Rw) ∗ □ Rw.IR s'.eff s'.p ∗ bootEnded γ ∗ applyThread γ s ∗
         ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
-        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
+        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ lsOwn π' ∗ token γc ∗
         monoListIdxOwn γ.fut j (π', γc)) -∗
       (applyThread (γ.withPh π') s' ∗ applyRegd (γ.withPh π') ∗ futStash π' ∗ ciOwner ci be ∗ ciRaftTerm γ.ci rt -∗
         Φ #()) -∗
       WP (App (Val (ci @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty @!! go!"SetBackend"))
         (Val #be)) {{ Φ }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hir, #Hend, Hst, Hown, Hrt, Hmt, Hwr, Htc, #Hidx⟩ HΦ
-  iapply (hSB ci γ.ci CP b be rt) $$ [Hown Hrt] [HΦ Hst Hmt Hwr Htc]
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hir, #Hend, Hst, Hown, Hrt, Hmt, Hwr, Hls, Htc, #Hidx⟩ HΦ
+  iapply (hSB ci γ.ci CP b be rt) $$ [Hown Hrt] [HΦ Hst Hmt Hwr Hls Htc]
   · iframe Hpkg Hci Hown Hrt
   iapply ci_swap_auR γ s s' π' j γc (iprop(ciOwner ci be -∗ ciRaftTerm γ.ci rt -∗ Φ #())) hk' hps' hok hle
-    $$ Hinv Hir Hend Hst Hmt Hwr Htc Hidx
+    $$ Hinv Hir Hend Hst Hmt Hwr Hls Htc Hidx
   iintro Hst Hreg Hfs Hown Hrt
   iapply HΦ
   iframe
@@ -243,22 +247,22 @@ theorem wp_ci_swapBootR (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG :=
     (γ : ApplyNames) (ci : Loc) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat) (γc : GName)
     (b be : GoInterface) (rt x : w64)
     (hk' : s'.k = W64 0) (hps' : s'.pending = false) (hok : stOk (γ.withPh π') s')
-    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) (Lk : TLink GF := TLink.triv) :
+    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) (hp' : s'.p = π'.m0.1) (Lk : TLink GF := TLink.triv) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
         isCI ci γ.ci CP ∗ inv applyN (consInv γ Rw Lk) ∗ □ Rw.IR s'.eff s'.p ∗ bootTok γ ∗
         ghostVar γ.mt (1 : Qp).half x ∗ applyThread γ s ∗ ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
-        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
+        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ lsOwn π' ∗ token γc ∗
         monoListIdxOwn γ.fut j (π', γc)) -∗
       (applyThread (γ.withPh π') s' ∗ applyRegd (γ.withPh π') ∗ futStash π' ∗ bootTok γ ∗
         ciOwner ci be ∗ ciRaftTerm γ.ci rt -∗ Φ #()) -∗
       WP (App (Val (ci @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty @!! go!"SetBackend"))
         (Val #be)) {{ Φ }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hir, Htok, Hx, Hst, Hown, Hrt, Hmt, Hwr, Htc, #Hidx⟩ HΦ
-  iapply (hSB ci γ.ci CP b be rt) $$ [Hown Hrt] [HΦ Htok Hx Hst Hmt Hwr Htc]
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hir, Htok, Hx, Hst, Hown, Hrt, Hmt, Hwr, Hls, Htc, #Hidx⟩ HΦ
+  iapply (hSB ci γ.ci CP b be rt) $$ [Hown Hrt] [HΦ Htok Hx Hst Hmt Hwr Hls Htc]
   · iframe Hpkg Hci Hown Hrt
-  iapply ci_swap_bootR (Lk := Lk) γ s s' π' j γc (iprop(ciOwner ci be -∗ ciRaftTerm γ.ci rt -∗ Φ #())) x hk' hps' hok hle
-    $$ Hinv Hir Htok Hx Hst Hmt Hwr Htc Hidx
+  iapply ci_swap_bootR (Lk := Lk) γ s s' π' j γc (iprop(ciOwner ci be -∗ ciRaftTerm γ.ci rt -∗ Φ #())) x hk' hps' hok hle hp'
+    $$ Hinv Hir Htok Hx Hst Hmt Hwr Hls Htc Hidx
   iintro Hst Hreg Hfs Htok Hown Hrt
   iapply HΦ
   iframe
@@ -273,41 +277,41 @@ theorem wp_ci_swap (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
         isCI ci γ.ci CP ∗ inv applyN (consInv γ) ∗ bootEnded γ ∗ applyThread γ s ∗ ciOwner ci b ∗
         ciRaftTerm γ.ci rt ∗
-        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
+        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ lsOwn π' ∗ token γc ∗
         monoListIdxOwn γ.fut j (π', γc)) -∗
       (applyThread (γ.withPh π') s' ∗ applyRegd (γ.withPh π') ∗ futStash π' ∗ ciOwner ci be ∗ ciRaftTerm γ.ci rt -∗
         Φ #()) -∗
       WP (App (Val (ci @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty @!! go!"SetBackend"))
         (Val #be)) {{ Φ }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hend, Hst, Hown, Hrt, Hmt, Hwr, Htc, #Hidx⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hend, Hst, Hown, Hrt, Hmt, Hwr, Hls, Htc, #Hidx⟩ HΦ
   ihave #Ht : iprop(□ (True : IProp GF)) $$ []
   · imodintro; itrivial
   iapply (wp_ci_swapR (Rw := TRow.triv) hSB γ ci s s' π' j γc b be rt hk' hps' hok hle)
-    $$ [Hst Hown Hrt Hmt Hwr Htc] HΦ
-  iframe Hpkg Hci Hinv Ht Hend Hst Hown Hrt Hmt Hwr Htc Hidx
+    $$ [Hst Hown Hrt Hmt Hwr Hls Htc] HΦ
+  iframe Hpkg Hci Hinv Ht Hend Hst Hown Hrt Hmt Hwr Hls Htc Hidx
 
 /-- `wp_ci_swapBootR` at the trivial image row. -/
 theorem wp_ci_swapBoot (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (γ : ApplyNames) (ci : Loc) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat) (γc : GName)
     (b be : GoInterface) (rt x : w64)
     (hk' : s'.k = W64 0) (hps' : s'.pending = false) (hok : stOk (γ.withPh π') s')
-    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) (Lk : TLink GF := TLink.triv) :
+    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) (hp' : s'.p = π'.m0.1) (Lk : TLink GF := TLink.triv) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
         isCI ci γ.ci CP ∗ inv applyN (consInv γ TRow.triv Lk) ∗ bootTok γ ∗ ghostVar γ.mt (1 : Qp).half x ∗
         applyThread γ s ∗ ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
-        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ token γc ∗
+        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ dghostVar π'.wr (DFrac.own 1) false ∗ lsOwn π' ∗ token γc ∗
         monoListIdxOwn γ.fut j (π', γc)) -∗
       (applyThread (γ.withPh π') s' ∗ applyRegd (γ.withPh π') ∗ futStash π' ∗ bootTok γ ∗
         ciOwner ci be ∗ ciRaftTerm γ.ci rt -∗ Φ #()) -∗
       WP (App (Val (ci @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty @!! go!"SetBackend"))
         (Val #be)) {{ Φ }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Htok, Hx, Hst, Hown, Hrt, Hmt, Hwr, Htc, #Hidx⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Htok, Hx, Hst, Hown, Hrt, Hmt, Hwr, Hls, Htc, #Hidx⟩ HΦ
   ihave #Ht : iprop(□ (True : IProp GF)) $$ []
   · imodintro; itrivial
-  iapply (wp_ci_swapBootR (Rw := TRow.triv) hSB γ ci s s' π' j γc b be rt x hk' hps' hok hle Lk)
-    $$ [Htok Hx Hst Hown Hrt Hmt Hwr Htc] HΦ
-  iframe Hpkg Hci Hinv Ht Htok Hx Hst Hown Hrt Hmt Hwr Htc Hidx
+  iapply (wp_ci_swapBootR (Rw := TRow.triv) hSB γ ci s s' π' j γc b be rt x hk' hps' hok hle hp' Lk)
+    $$ [Htok Hx Hst Hown Hrt Hmt Hwr Hls Htc] HΦ
+  iframe Hpkg Hci Hinv Ht Htok Hx Hst Hown Hrt Hmt Hwr Hls Htc Hidx
 
 end swap
 

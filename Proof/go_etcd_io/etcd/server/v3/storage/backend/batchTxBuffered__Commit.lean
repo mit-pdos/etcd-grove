@@ -34,21 +34,22 @@ theorem backend.batchTxBuffered.Commit.wp_proofCnt
     (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
     (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t qo X Y n
-  wp_start as ⟨#Hb, #Ht, Ho, Htok, HX, #Hrq, #Hlb⟩
+  intro γ P W Pk Pkh Sv Pr Hk b t qo X Y n
+  wp_start as ⟨#HbS, #Ht, Ho, Htok, HX, #Hrq, #Hlb⟩
+  ihave #Hb := isBackendS_isBackend γ P W Pk Pkh Sv b Pr $$ HbS
   unfold bOpen
   icases Ho with ⟨Ho, Hcls⟩
-  icases isBackend_b γ P W Pk b $$ Hb with
+  icases isBackend_b γ P W Pk b Pr $$ Hb with
     ⟨%t2, %rt, %db1, %lg2, #Ht2, #Hrt, #-, #-, #Hmi, #-, #-, #Hrg, #-, #-, #Hci, %HP⟩
   wp_auto
   wp_method_call
   wp_call
-  wp_apply (hlock γ P W Pk b t qo.half) $$ [$Ho] as ⟨%st, Hl, %Hfo, ⟨HWv, HWR⟩, Ho⟩
+  wp_apply (hlock γ P W Pk Pr b t qo.half) $$ [$Ho] as ⟨%st, Hl, %Hfo, ⟨HWv, HWR, HPr⟩, Ho⟩
   · iframe #
   ihave Hl := batchLocked_W γ P b st $$ Hl
   ihave #Hacc0 := rbAcc_nil (hG := hG) γ (fun n _ v => v = bktOf st.S n) iprop(True) ⊤
-  wp_apply (hC γ P W Pk b t rt st false false 0 0 X Y (vData P (st.C, st.R)) false [] iprop(True) ⊤ n iprop(True)
-      CoPset.subseteq_top) $$ [$Hl $HWR Htok $HX HWv] as ⟨HY, -, HWR, -, Hpost, Hcnt⟩
+  wp_apply (hC γ P W Pk Pkh Sv Pr Hk b t rt st false false 0 0 X Y (vData P (st.C, st.R)) false [] iprop(True) ⊤ n iprop(True)
+      CoPset.subseteq_top) $$ [$Hl $HWR $HPr Htok $HX HWv] as ⟨HY, -, HWR, HPr, -, Hpost, Hcnt⟩
   · iframe #
     isplitr
     · ipureintro
@@ -82,11 +83,12 @@ theorem backend.batchTxBuffered.Commit.wp_proofCnt
   icases Hph2 with ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu⟩
   rw [Hfin.2.2.1]
   wp_auto
-  wp_apply (hBU γ P W Pk b t) $$ [$Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hg2 HWv HWR]
+  wp_apply (hBU γ P W Pk Pr b t) $$ [$Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hg2 HWv HWR HPr]
   · iframe #
     ileft
     iexists st2, db2
-    iframe HWv HWR Hg2
+    rw [Hfin.2.2.2]
+    iframe HWv HWR HPr Hg2
     isplitl
     · unfold batchPhys
       iexists hk
@@ -105,10 +107,10 @@ theorem backend.batchTxBuffered.Commit.wp_proof
     (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
     (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.Commit.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t qo X Y
+  intro γ P W Pk Pkh Sv Pr Hk b t qo X Y
   wp_start_folded as ⟨#Hb, #Ht, Ho, Htok, HX, #Hrq⟩
   ihave #Hlb := backend.cntLb_zero (GF := GF) γ
-  wp_apply (backend.batchTxBuffered.Commit.wp_proofCnt hlock hC hBU γ P W Pk b t qo X Y 0)
+  wp_apply (backend.batchTxBuffered.Commit.wp_proofCnt hlock hC hBU γ P W Pk Pkh Sv Pr Hk b t qo X Y 0)
       $$ [$Ho $Htok $HX] as ⟨Ho, HY, -⟩
   · iframe #
   iapply HΦ

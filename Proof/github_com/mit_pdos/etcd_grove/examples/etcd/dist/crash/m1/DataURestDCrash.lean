@@ -4,12 +4,13 @@ ledger 2026-12-11 "D10 (A)"): `RestDB` of generation `L`, the crash glue's data 
 issuer's crash rest give `RestDB` of `L'` at the **same** abstract state: the settled `db` file crosses settled
 (`fileHoldsMDurCI_crash`), the durable spine and the first start's probes cross as m1's idle rest's do
 (`dataIdleU_crash3G`), and the snapshot directory keeps its durably named files (`snapDirRawM_crash`: the names `E` kept,
-every file of `E` kept by `keepM`), so `d.snaps` is the same. This is the born arm of `restTransferD`
-(`restTransferD_split`'s `hB`) and the closed-backend case of the store's crash law.
+every file of `E` kept by `keepM`), so `d.snaps` is the same; the removal row crosses by the caller's map
+(`restDBR_crash`), the removal law beside the WAL's crash (`restDB_crash`: `rmLawW_crash`). This is the born arm of
+`restTransferD` (`restTransferD_split`'s `hB`) and the closed-backend case of the store's crash law.
 Defs tier: definitions and lemmas; no proof of a Go function. -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestD
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataURestW
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataUCrash
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.FileDur
 
@@ -43,22 +44,24 @@ theorem keepM_of_E {V' : Hist} {J : Ino} {E : GMap w64 Unit} {M : GMap w64 backe
   | none => rfl
   | some D => simp [snapCrash.keepP, hE]
 
-/-- **A born member's data directory at rest crosses a crash** (see the module docstring). As `restDU_crash`: the
-file system's configuration (`hfs`) and the data directory's length bound (`hdf`) are the deployment's. -/
-theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
+/-- **A born member's data directory at rest crosses a crash** (see the module docstring), its removal row along the
+caller's map (`HRm`). As `restDU_crash`: the file system's configuration (`hfs`) and the data directory's length bound
+(`hdf`) are the deployment's. -/
+theorem restDBR_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (r : Option Nat) (d : DA) (R : Roots)
+    (r : Option Nat) (Rm Rm' : w64 → IProp GF) (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
-    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDB c img eqD r L d -∗ dataInU L L' Q R c.dd V' -∗
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, Rm k -∗ Rm' k) -∗ RestDBR c img eqD r Rm L d -∗
+      dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      RestDB c img eqD r L' d := by
+      RestDBR c img eqD r Rm' L' d := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
   obtain rfl : okc = Of := Subsingleton.elim _ _
   obtain rfl : hasc = Hf := Subsingleton.elim _ _
-  iintro #Himg HR Hin Hic
-  iunfold RestDB at HR
+  iintro #Himg #HRm HR Hin Hic
+  iunfold RestDBR at HR
   icases HR with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i, %hd, %hm, %hs, %D, %M, %E,
     ⟨%hrd, %ssd, %ssm, %sss, %hln, %hdb, %hi, %hsn⟩, #Hsdm, #Hsm, #Hsp, Hcd, Htd, Hcm, Htm, -, Hdbn, Hf, #Hdc, Hraw,
     Hroot⟩, #Hid⟩
@@ -107,16 +110,16 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   imod crashRest_region' Q (atCtxD L) (atCtxD L') Dc true V' R0 _ 0 ⊤ (by simp) $$ Hsi Hr Hcl Hlb
     with ⟨%hRC, Hr, -⟩
   obtain ⟨K, -, -, hK3⟩ := hRC
-  have eD : V'.now.entry jd go!".touch" = hd.cur !! go!".touch" :=
-    (hK3 (jd, NameSet.except [go!"member"], hd) (by simp) _ touch_mem_exceptMember).trans (ssd K _)
-  have eM : V'.now.entry jm go!".touch" = hm.cur !! go!".touch" :=
-    (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) _ touch_mem_exceptSnap).trans (ssm K _)
+  have eD : V'.now.entry jd go!".touch" = hd.valAfter jd K go!".touch" :=
+    hK3 (jd, NameSet.except [go!"member"], hd) (by simp) _ touch_mem_exceptMember
+  have eM : V'.now.entry jm go!".touch" = hm.valAfter jm K go!".touch" :=
+    hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) _ touch_mem_exceptSnap
   have eDb : V'.now.entry js go!"db" = hs.cur !! go!"db" :=
     (hK3 (js, NameSet.only [go!"db"], hs) (by simp) go!"db" (by simp [NameSet.Mem])).trans (sss K go!"db")
   have htd : touchP (V'.now.entry jd) := by
-    have := htp.1; simp only [touchP] at this ⊢; rw [eD]; exact this
+    simp only [touchP]; rw [eD]; exact (ssd K).2
   have htm : touchP (V'.now.entry jm) := by
-    have := htp.2; simp only [touchP] at this ⊢; rw [eM]; exact this
+    simp only [touchP]; rw [eM]; exact (ssm K).2
   have hnms := dataLeftNamesU_entry (T := V'.now) K hln
     (fun b hb => (hK3 (jd, NameSet.except [go!"member"], hd) (by simp) b (mem_exceptOne hb)))
     (fun b hb => (hK3 (jm, NameSet.except [go!"snap"], hm) (by simp) b (mem_exceptOne hb)))
@@ -127,7 +130,7 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
       (bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i D)
       iprop(∃ M' : GMap w64 backend.Data, ⌜∀ k, M' !! k = snapCrash.keepM V' js E M k⌝ ∗
         snapCrash.snapDirRawM (hG := ⟨G, atCtxD L'⟩) R0 (config.snapDirOf c.dd) c.γsd (img L')
-          (bornRmD d) M' E)
+          Rm' M' E)
       hrd hfs hV2 hw h1m htd htm (hJs jd hrd) hsd hfit (hD jd hrd)
   simp only [DataNU.toN_R, DataNU.toN_dd] at h3
   imod h3 $$ Hr Hsi Hsi' HJs Hown Hsp Hf [] [Hraw]
@@ -148,10 +151,9 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
     · exact ⟨fun k => hDx x h _, hDx x h _⟩
   · iintro %Dx %hJ %hDx Hr #Hk Hdo Hslots
     imod snapCrash.snapDirRawM_crash (nec := nec) Q (atCtxD L) (atCtxD L') Dx true V' hV2 R0 js
-        (config.snapDirOf c.dd) c.γsd (img L) (img L') (bornRmD d) (bornRmD d) M E hJ
+        (config.snapDirOf c.dd) c.γsd (img L) (img L') Rm Rm' M E hJ
         (fun x hx => (hDx x hx).1) (fun x hx => (hDx x hx).2)
-        $$ Hraw Hsi [] Himg Hk Hr Hdo Hslots with ⟨%D4, %M', %hM', Hraw', Hr⟩
-    · iintro !> %j H; iexact H
+        $$ Hraw Hsi HRm Himg Hk Hr Hdo Hslots with ⟨%D4, %M', %hM', Hraw', Hr⟩
     imodintro
     iexists D4
     iframe Hr
@@ -162,37 +164,53 @@ theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF)
   imod idPfxInv_crash (atCtxD L) (atCtxD L') (semL := sem) (semL' := sem) c.gen c.pfx $$ Hid Hic with #Hid'
   ihave Hroot := dataRootU_of L' c R0 hRok $$ Hos Hab Hsi' Hpath [Hsp']
   · iright; iexists jd, js; iframe Hsp'; ipureintro; exact hrd
+  icases touchLeft_kindK L' _ $$ Ht1 with ⟨%ht1, Ht1⟩
+  icases touchLeft_kindK L' _ $$ Ht2 with ⟨%ht2, Ht2⟩
   imodintro
   ihave #Hdc' := (dbCertS_gen G L L' c.γ r D) $$ Hdc
-  iunfold RestDB
+  iunfold RestDBR
   isplitr; · ipureintro; exact hpr
   iframe Hid'
   iexists R0, jd, jm, js, i, namesOf V' jd (.except [go!"member"]), namesOf V' jm (.except [go!"snap"]),
     namesOf V' js (.only [go!"db"]), D, M', E
   isplitr
   · ipureintro
-    refine ⟨hrd, namesOf_nil_settled V' hV2 jd _, namesOf_nil_settled V' hV2 jm _, namesOf_nil_settled V' hV2 js _,
-      dataLeftNamesU_namesOf V' hV2 jd jm hnms.1 hnms.2, hdb, ?_, ?_, ?_⟩
+    refine ⟨hrd, probeSettled_namesOf V' hV2 jd _ ht1, probeSettled_namesOf V' hV2 jm _ ht2, namesOf_nil_settled V' hV2 js _,
+      dataLeftNamesU_namesOf V' hV2 jd jm hnms.1 hnms.2, hdb, ?_, ?_⟩
     · rw [memberCrash.namesOf_only_cur]; exact hdbV
     · intro j D'
       intro hj
-      obtain ⟨k, D'', hk, hE, hMk, heq⟩ := hsn.1 j D' hj
+      obtain ⟨k, D'', hk, hE, hMk, heq⟩ := hsn j D' hj
       exact ⟨k, D'', hk, hE, by rw [hM' k, keepM_of_E hE]; exact hMk, heq⟩
-    · intro k hE hMk
-      rw [hM' k, keepM_of_E hE] at hMk
-      exact hsn.2 k hE hMk
   iframe Hsdm' Hsm' Hsp' Hjd' Ht1 Hjm' Ht2 Hcall' HdbN Hf' Hdc' Hraw' Hroot
+
+/-- **A born member's data directory at rest beside the WAL crosses a crash with the WAL** (`restDBR_crash` at the
+removal law, `rmLawW_crash`): `RestDB` beside `w` at `L`, the WAL's crash `w` to `w'`, give `RestDB` beside `w'` at
+`L'`. -/
+theorem restDB_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
+    (r : Option Nat) (w w' : Robust.WalAbs) (hc : Robust.walAbsCrash w w') (d : DA) (R : Roots)
+    (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDB c img eqD r w L d -∗ dataInU L L' Q R c.dd V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
+      RestDB c img eqD r w' L' d := by
+  iintro #Himg HR Hin Hic
+  iunfold RestDB at HR
+  iunfold RestDB
+  iapply restDBR_crash Q L L' V' c img eqD r (rmLawW w d) (rmLawW w' d) d R hfs hdf $$ Himg [] HR Hin Hic
+  iintro !> %k Hk
+  iapply rmLawW_crash hc d k $$ Hk
 
 /-- **The born arm of `restTransferD`** (`restTransferD_split`'s `hB`): `restDB_crash` into theorem A's `RestD`. -/
 theorem restDB_crashR (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
-    (r : Option Nat) (d : DA) (R : Roots)
+    (r : Option Nat) (w w' : Robust.WalAbs) (hc : Robust.walAbsCrash w w') (d : DA) (R : Roots)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
-    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDB c img eqD r L d -∗ dataInU L L' Q R c.dd V' -∗
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDB c img eqD r w L d -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      RestDR c img eqD r L' d := by
+      RestDR c img eqD r w' L' d := by
   iintro #Himg HR Hin Hic
-  imod restDB_crash Q L L' V' c img eqD r d R hfs hdf $$ Himg HR Hin Hic with HR
+  imod restDB_crash Q L L' V' c img eqD r w w' hc d R hfs hdf $$ Himg HR Hin Hic with HR
   imodintro
   iunfold RestDR; iright; iexact HR
 

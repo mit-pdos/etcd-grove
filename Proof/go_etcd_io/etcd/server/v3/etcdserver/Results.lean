@@ -1546,7 +1546,7 @@ theorem server_uber_auth_steps_on [ExtSemantics clockExt] [ClockSemOk] [HasExt c
         srvAuthStoreAddr s ↦□ auth.authIface stl ∗
         EtcdGrove.apply.uberAuthStepsL ua E (srvApi.srvChan γA lw) (adminWC stl bel γa Pk E.f γc Wb)
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
-          (auth.latestResC stl (.on γa) γc) :=
+          (auth.latestResC stl (.on γa) γc) E.adminGate :=
   srv_uberAuthStepsL_on apply_UserAdd_fuelX apply_RoleAdd_fuelX apply_UserGrantRole_fuelX
     apply_RoleGrantPermission_fuelX apply_AuthEnable_fuelX apply_AuthDisable_fuelX apply_UserDelete_fuelX apply_UserChangePassword_fuelX apply_UserRevokeRole_fuelX apply_RoleDelete_fuelX apply_RoleRevokePermission_fuelX
     apply_Authenticate_specX

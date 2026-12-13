@@ -262,10 +262,12 @@ theorem borrowBR_realAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
   have Hbe1 := Hbe.1
   have HbeM := Hbe.2.2.2.2.2.2.2.2.2.2.2.1
   have HbeR := Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1
+  -- (D11 (b) layer 2) the creation's backend is at its hooks' held resources (`isBackendS`); `realBRAt` takes the plain one
+  ihave #HBp := backend.isBackendS_isBackend d.γB d.P _ _ _ _ d.be $$ HB
   iexists k
   isplitl [Hrd1 HO1 HRBm Hcm Hat Hrt]
   · iunfold realBRAt
-    iframe Hcons HB HRBm Hcm Hat Hrt
+    iframe Hcons HBp HRBm Hcm Hat Hrt
     isplitr
     · ipureintro; exact ⟨Hbe1, hbd, hm0, hk, hdec, HbeM, HbeR⟩
     · iunfold metaSlot; iframe Hrd1 HO1

@@ -1875,7 +1875,10 @@ def rnWalTokA (γ : RNNames GF) (r : Loc) (q : Qp) : IProp GF :=
     -- (d6 (3b) step 2, 2026-12-07: until then the T6 placeholder `γ.walK.sd = fun _ => True`) the own
     -- snapshot's hook: the server's evidence `γ.sdo j` gives the snapshot directory's durability `walK.sd j`;
     -- the evidence itself still trivial (`γ.sdo = fun _ => True`) until (3b)'s step 5 deposits it
-    □ (∀ j : w64, γ.sdo j -∗ γ.walK.sd j) ∗ ⌜γ.sdo = fun _ => iprop(True)⌝)
+    □ (∀ j : w64, γ.sdo j -∗ γ.walK.sd j) ∗ ⌜γ.sdo = fun _ => iprop(True)⌝ ∗
+    -- (I-W; v6 §2.2 step 2 phase 2) the durability's boot-bit guard, which the apply thread's own `SaveSnap` takes
+    -- (`rnDurK_ownSnap.law`)
+    □ γ.walK.bc)
 
 /-- (2026-11-03, R2b-1 stage 6) **The loop's share of the WAL**: half the open token, the stop's
 claim (`ν.stop`) and what `Close` takes besides the records (the member's metadata, the purge's
@@ -1883,6 +1886,9 @@ right), from `bootstrap` (`wal.bootOk_start`), kept until `onStop`. (wal-link L3
 token of the storage's lock (`walStorRd`, `NewStorage`'s first), which its `Save`, `SaveSnap` and `Sync` take. -/
 def rnWalTokL (γ : RNNames GF) (r : Loc) : IProp GF :=
   iprop(rnWalTok γ r (1 : Qp).half ∗ token γ.wal.stop ∗
+    -- (I-W; v6 §2.2 step 2 phase 2, the data track's boot-bit guard) the durability's guard, which the loop's
+    -- record writes take (`rnDurK_save.law`, `rnDurK_saveSnap.law`): made where the server hands the loop its share
+    □ γ.walK.bc ∗
     -- (2026-11-03, R2b-3b) the metadata naming the member `γ.id` (the stop image's `walFiles`)
     ∃ (st : GoInterface) (cid : w64), rnStorageAddr r ↦□ st ∗
       walMetaIs γ.wal.h γ.id cid ∗ walPurgeRight γ.wal.h ∗ walStorRd st γ.wal.h)
@@ -1891,15 +1897,15 @@ def rnWalTokL (γ : RNNames GF) (r : Loc) : IProp GF :=
 claim**: `rnWalTokL` without `token γ.wal.stop`, which the stop brings on `stopped` (`rnStopBag`): what
 `raftNode.start` takes. -/
 def rnWalTokLK (γ : RNNames GF) (r : Loc) : IProp GF :=
-  iprop(rnWalTok γ r (1 : Qp).half ∗
+  iprop(rnWalTok γ r (1 : Qp).half ∗ □ γ.walK.bc ∗
     ∃ (st : GoInterface) (cid : w64), rnStorageAddr r ↦□ st ∗
       walMetaIs γ.wal.h γ.id cid ∗ walPurgeRight γ.wal.h ∗ walStorRd st γ.wal.h)
 
 theorem rnWalTokL_keep (γ : RNNames GF) (r : Loc) :
     rnWalTokL γ r ⊢ token γ.wal.stop ∗ rnWalTokLK γ r := by
   unfold rnWalTokL rnWalTokLK
-  iintro ⟨H1, Hs, H2⟩
-  iframe Hs H1 H2
+  iintro ⟨H1, Hs, #Hbc, H2⟩
+  iframe Hs H1 Hbc H2
 
 /-- (G2 route (b) keep mode, 2026-12-02) **The loop's share at mode `K`**: in keep mode (`K = true`) without the
 stop's claim (`rnWalTokLK`: the stop request brings it, `srvStopReqK`), else `rnWalTokL`. -/

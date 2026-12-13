@@ -4,6 +4,7 @@ proved over the backend's specs, for `AlarmStore.Activate`). Lean-first (no Rocq
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Contracts
@@ -36,10 +37,13 @@ the `Alarm` bucket (`mustUnsafePutAlarm`: a hook's bucket, so nothing the reader
 deferred `Unlock()`, which gives the bucket's part back **idle** (`rbOwnIn`) at the put. The bucket is
 present (an `UnsafePut` on a missing bucket is fatal) and in the backend's table (`d.P.has`). The key is
 not empty (`c.alarm ≠ 0`: `{0, NONE}` encodes to the empty key, which bbolt refuses, fatal:
-`nonissues/etcd-alarm-activate-none-zero-fatal.md`) and short. -/
+`nonissues/etcd-alarm-activate-none-zero-fatal.md`) and short. (D11 (b) step (ii) slice 4, ledger R-bk `d797074fd69`, confirmed by E `bb4a76ab190`: at the batch
+lock's view-indexed client resource `Pr`, with the caller's one-shot update `rbUpdS Pr S bk bk'` to the part's
+end contents, spent under the lock just before the `Unlock`; callers at `Pr := True` take `rbUpdS_true`.) -/
 abbrev schema.alarmBackend.MustPutAlarm.spec : Prop :=
   ∀ (abl : Loc) (d : mvcc.KBReal) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
-    (bk : GMap GoString backend.BktData) (W : IProp GF) (m : Loc) (c : EtcdPb.AlarmMemC),
+    (bk : GMap GoString backend.BktData) (W : IProp GF) (m : Loc) (c : EtcdPb.AlarmMemC)
+    (Pr : GMap GoString backend.BktData → IProp GF),
   (bk.lookup go!"alarm").isSome → d.P.has mvcc.alarmBI → c.alarm ≠ W32 0 → c.uf = [] →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.schema.alarmBackend go!"be" abl ↦□
@@ -47,8 +51,8 @@ abbrev schema.alarmBackend.MustPutAlarm.spec : Prop :=
           #d.be : GoInterface) ∗
       backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ srvApi.csContractA P f Pre Q Post ∗
       apply.bkWT d ∗ apply.bkRT d ∗
-      backend.isBackend d.γB d.P W P d.be ∗ backend.rbPart d.γB (· = go!"alarm") bk ∗
-      EtcdPb.alarmMemRoC m c }}
+      backend.isBackend d.γB d.P W P d.be Pr ∗ backend.rbPart d.γB (· = go!"alarm") bk ∗
+      EtcdPb.alarmMemRoC m c ∗ backend.rbUpdS Pr (· = go!"alarm") bk (apply.bkPut bk go!"alarm" (EtcdPb.alarmMemEnc c) []) }}
     (App (Val (abl @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.schema.alarmBackend.ty @!! go!"MustPutAlarm")) (Val #m))
   {{ RET #(); Post ∗ apply.bkRT d ∗

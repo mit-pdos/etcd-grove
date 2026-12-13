@@ -4,6 +4,7 @@ lease-expiry plan's S1 (2026-11-04), for `Recover`.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorRecover
 
 @[expose] public section
@@ -33,11 +34,14 @@ order (`bktEnts`, `leaseRecEnc`: what `Grant` writes). `b.BatchTx()`, `LockOutsi
 `Unlock` (one token; the part idle after it), then one lease per record into the map, each with its
 TTL raised to `mt` (`recLease`), the notifier and the heap re-initialized, `ForceCommit` (one
 token). The map holds the recovered leases (`recMap`), one per record, with a time receipt of their
-number. -/
+number. (D11 (b) step (ii) slice 4, ledger R-bk `d797074fd69`, confirmed by E `bb4a76ab190`: at the batch
+lock's view-indexed client resource `Pr`, with the caller's one-shot update `rbUpdS Pr S bk bk'` to the part's
+end contents, spent under the lock just before the `Unlock`; callers at `Pr := True` take `rbUpdS_true`.) -/
 abbrev lease.lessor.initAndRecover.spec : Prop :=
   ∀ (lp lm np : Loc) (h : GoSlice) (hx : List (Loc × w64)) (mt : w64) (γB : backend.BNames)
     (P : backend.BParams) (W Pk : IProp GF) (be : Loc) (qo : Qp) (S : GoString → Prop)
-    (r : GMap GoString backend.BktData) (recs : List (w64 × w64 × w64)),
+    (r : GMap GoString backend.BktData) (recs : List (w64 × w64 × w64))
+    (Pr : GMap GoString backend.BktData → IProp GF),
   S mvcc.leaseName → mvcc.leaseParams P →
   backend.bktEnts ((r.lookup mvcc.leaseName).getD ∅) = recs.map leaseRecEnc →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
@@ -45,8 +49,9 @@ abbrev lease.lessor.initAndRecover.spec : Prop :=
       lF go!"leaseMap" lp ↦ lm ∗ lm ↦$ (∅ : GMap w64 Loc) ∗ lF go!"minLeaseTTL" lp ↦□ mt ∗
       lF go!"leaseExpiredNotifier" lp ↦ np ∗ notifierAt np 1 ∗
       lF go!"leaseCheckpointHeap" lp ↦ h ∗ queueAt h hx 1 ∗
-      backend.isBackend γB P W Pk be ∗ backend.bOpen γB qo ∗ ownToks γB.wb 2 ∗
-      backend.rbPart γB S r }}
+      backend.isBackend γB P W Pk be Pr ∗ backend.bOpen γB qo ∗ ownToks γB.wb 2 ∗
+      backend.rbPart γB S r ∗
+      backend.rbUpdS Pr S r (r.insert mvcc.leaseName ((r.lookup mvcc.leaseName).getD ∅)) }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"initAndRecover")) (Val #()))
   {{ RET #(); ∃ (ls : List Loc) (h' : GoSlice) (hx' : List (Loc × w64)),
       ⌜ls.length = recs.length⌝ ∗

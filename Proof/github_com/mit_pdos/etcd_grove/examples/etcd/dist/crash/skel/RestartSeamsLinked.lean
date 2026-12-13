@@ -1,0 +1,453 @@
+/- W27. The common member's restart seam at the WAL owner's generation. -/
+module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalOpenLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartDMB
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalKeepROpenR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReplaySeed
+public import Proof.go_etcd_io.raft.v3.BootFixFacts
+
+@[expose] public section
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+set_option maxHeartbeats 620000
+noncomputable section
+namespace Perennial.EtcdGrove.etcd_dist.Skel
+open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Robustness Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist
+open Perennial.EtcdGrove.Robust (MemberDur WalAbs DiskImage)
+open Perennial.EtcdGrove.Skel.Model (MOk WOk recover)
+variable [ExtSemantics clockExt] [ClockSemOk]
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
+  GooseGlobalGS.gooseInvGS etcdFsSemOk
+section member
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+  [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+  [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+  [G : GooseGlobalGS .hasLC etcdDistGF]
+
+namespace X04
+variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
+open WalKeepR
+attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
+
+/-- I-W. W24 at the model used by the integrated WAL. -/
+def seamLb (L : GooseLocalGS etcdDistGF) (γf : GName) (j : Nat) : IProp etcdDistGF :=
+  walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+    (skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).αw γf j
+
+/-- I-B, I-S. The same born store at bootstrap, at the node and at Start. -/
+def seamDM : GooseLocalGS etcdDistGF → RestartDM etcdDistGF :=
+  restartDMB (memberDataNU c d bl i) (image c d bl) sameImage (seamLb c d bl)
+
+/-- I-R, I-CU. The post-catch-up state is either unchanged or exactly
+the one selected by the live boot law. The crash image alone would not
+identify that state. -/
+def seamStart (L : GooseLocalGS etcdDistGF) (S0 S : RaftState) : IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop(⌜S0 = S⌝ ∨ ∃ (l : List LogEntry) (ci : Nat) (e : LogEntry) (rt k : w64),
+    ⌜0 < ci ∧ ci < 2 ^ 64 ∧ l[ci - 1]? = some e ∧ uint.Z S0.base.index' < ci ∧
+      (plogTermAt S0.base S0.ents (W64 ci) ≠ some e.term → uint.nat S0.commit < ci) ∧
+      ci ≤ uint.nat k ∧ rt ≠ W64 0 ∧ S = raftBootFix S0 ci e.term rt⌝ ∗
+    isCommittedLogLb c.γ.cl l ∗ committedAtTerm c.γ.cl srvClusterN rt k)
+
+/-- I-R, I-CU. At the handoff use the pending owner's real state and
+the armed vacancy, and return both resources at the chosen state. -/
+theorem seamStart_live (L : GooseLocalGS etcdDistGF) (S0 S : RaftState)
+    (xc : CrashNames) (E : CoPset) (he : ↑srvClusterN ⊆ E) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    letI : CrashGS etcdDistGF := L.goose_crashGS
+    letI := srvStor (GF := etcdDistGF) c.γ
+    seamStart c L S0 S ∗ notCrashed ∗ isCluster c.γ.cl srvClusterN ∗
+      nodeVacantA c.γ.cl (memberIdD d i) xc ∗ raftState c.γ.cl (memberIdD d i) S0 ⊢
+      |={E}=> notCrashed ∗ nodeVacantA c.γ.cl (memberIdD d i) xc ∗ raftState c.γ.cl (memberIdD d i) S := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  letI : CrashGS etcdDistGF := L.goose_crashGS
+  letI := srvStor (GF := etcdDistGF) c.γ
+  unfold seamStart
+  iintro ⟨Hstart, Hnc, #Hcl, Hvac, Hs⟩
+  icases Hstart with (%h | ⟨%l, %ci, %e, %rt, %k, %hf, #Hlb, #Hcat⟩)
+  · subst S
+    imodintro
+    iframe
+  obtain ⟨hi, h64, hl, hb, hm, hk, hr, rfl⟩ := hf
+  iapply raftBootFix_law c.γ.cl srvClusterN (memberIdD d i) xc S0 l ci e rt k E
+    he hi h64 hl hb hm hk hr $$ Hnc Hcl Hvac Hlb Hcat Hs
+
+/-- I-W, I-R, I-CU. The code side of the open WAL at its actual handle.
+The owner keeps raft state. The pending half prevents a second allocation.
+The durable state at the read may already incorporate a catch-up. -/
+def seamPending (L : GooseLocalGS etcdDistGF) (γw γf : GName) (h : WalH etcdDistGF)
+    (σ : StorContents) (S : RaftState) : IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop(∃ (Hs0 : WalHist) (S0 : RaftState) (γs : GName) (w : WalAbs),
+    storeInvR h.toWalA γw c.γ.cl (memberIdD d i) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) ∗
+    histSR γw Hs0 S0 ∗ histGsR γw γs ∗
+    (∃ g : GName, sdAtR γw g γf) ∗
+    (∃ (γb : GName) (xc : CrashNames), storeBindR γw γb xc) ∗ allocPendR γw (1 : Qp).half ∗
+    walHistInvK h γs (walAbsPartK γw h.md) ∗ walAbsU (GF := etcdDistGF) γw (1 : Qp).half w ∗
+    ghostVar (GF := etcdDistGF) (WalU.auxOf γw).2.1 (1 : Qp).half
+      ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) ∗
+    ⌜σ = walLastRead w⌝ ∗ wal.crashImageR c.γ.cl S σ ∗
+    seamStart c L S0 S)
+
+/-- I-R, I-W. A durable prefix observed before handing the owner to raft.
+The constructor compares this prefix with the *actual* backend log. -/
+def seamLog (L : GooseLocalGS etcdDistGF) (S : RaftState) : IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop(committedAtTerm c.γ.cl srvClusterN S.term S.commit ∗
+    ∃ fp : List EntryM, ⌜FullOk S.base fp ∧ PlogWf S.base S.ents ∧ uint.nat S.commit ≤ (fp ++ S.ents).length⌝ ∗
+      ⌜(fp ++ S.ents).Pairwise (fun a b => uint.nat a.Term' ≤ uint.nat b.Term' ∧ uint.nat a.Index' < uint.nat b.Index')⌝ ∗
+      isCommittedLogLb c.γ.cl (strip ((fp ++ S.ents).take (uint.nat S.commit))))
+
+/-- I-W, I-R. The WAL operations read the same record as the code handle.
+The success row fixes the pointer, read history and applied index. -/
+def seamWI (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    : RestartWI etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  { sdAt := fun γw _ γf => iprop(∃ g : GName, sdAtR (GF := etcdDistGF) γw g γf)
+    sdAt_persistent := by intros; infer_instance
+    recR := recRR
+    recR_persistent := by intros; infer_instance
+    WO := fun γw w pair => iprop(∃ (γf g γb : GName) (xc : CrashNames) (H : WalHist) (S : RaftState),
+      sdAtR γw g γf ∗ storeBindR γw γb xc ∗
+      (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ histSR γw H S ∗
+      ⌜Perennial.EtcdGrove.Robust.walNz H ≠ []⌝ ∗ wal.crashImageR c.γ.cl S ((walRead H).getD walFresh) ∗
+      allocPendR γw (1 : Qp).half ∗
+      walWOR (memberWalLoc (memberNameD d i)) c.γ.cl (memberIdD d i)
+      (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) cfg γw w pair)
+    readR := readRR
+    WOh := fun γw w h σ Hs j => iprop(∃ (S : RaftState) (γf : GName),
+      ⌜w = h.w ∧ walRead Hs = some σ ∧ uint.nat j ≤ σ.commit⌝ ∗
+      seamPending c d bl i L γw γf h σ S ∗ seamLog c L S ∗
+      WalU.walAreaKeepU (memberWalLoc (memberNameD d i)) h.toWalA)
+    snapsR := snapsRR
+    newestR := newestRR
+    tornR := tornRR
+    newestR_of_snaps := newestRR_of_snaps }
+
+/-- I-R, I-W. The armed vacancy joins the open WAL at node allocation. -/
+def seamPr (L : GooseLocalGS etcdDistGF) (γw : GName) (h : WalH etcdDistGF)
+    (σ : StorContents) (S : RaftState) : IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop((∃ xc : CrashNames, nodeVacantA c.γ.cl (memberIdD d i) xc) ∗
+    ∃ γf : GName, seamPending c d bl i L γw γf h σ S)
+
+/-- I-R, I-W. The receipt, binding and history owner of the allocated node. -/
+def seamQo (L : GooseLocalGS etcdDistGF) (γw : GName) (n : RNNames etcdDistGF) : IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop(allocatedR γw ∗ storeBindR γw n.walK.γc n.walK.x ∗ walHandedK n.walK γw n.wal.h.md)
+
+/-- I-S, I-W. Persistent evidence retained by the server for this store. -/
+def seamQs (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (_i0 : Fs.Ino)
+    (h : WalH etcdDistGF) : IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop((∃ g : GName, sdAtR (GF := etcdDistGF) γw g γf) ∗ WalU.walAreaKeepU (memberWalLoc (memberNameD d i)) h.toWalA)
+
+/-- I-R, I-W, I-B, I-S. W27 at this member. Spell out the two code
+families before tying BuiltR to the seam, to avoid a recursive definition
+of the member. The equality below checks the choice against KSwalk. -/
+def seams (G : GooseGlobalGS .hasLC etcdDistGF) (π : NetProtoGS) (bl : List LogEntry)
+    (c : ClusterNames) (d : Deployment) (i : Nat) : RestartSeams etcdDistGF :=
+  letI := G
+  fun L γw γd γf =>
+    letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
+    let γ := c.γ
+    let id := memberIdD d i
+    let cfg := memberCfgD d i
+    let W := seamWI c d bl i L cfg
+    let DM := seamDM c d bl i
+    letI : MemStorReg etcdDistGF := ⟨γ.reg⟩
+    { Pb := iprop(codeW c d bl i L γw γf ∗
+          CodeDB (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (seamLb c d bl L γf) ∗ W.sdAt γw γd γf ∗
+          memStorCells (∅ : GMap Loc MemStorNamesRec) ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩)
+      Qb := fun i0 h σ Hs i A D =>
+        iprop(⌜i = metaIdx D ∧ uint.nat i = A.length ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit⌝ ∗
+          srvRLogLb ⟨γ, [], W64 0⟩ A ∗ (∃ w : Loc, W.WOh γw w h σ Hs i) ∗
+          (DM L).Qd γd γf i0 D ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
+          ksSnapDir cfg.DataDir' γ id ((DM L).Rm γd γf) false)
+      Eb := iprop(True)
+      Pr := seamPr c d bl i L γw
+      Qo := seamQo L γw
+      RD := (DM L).RD γd γf
+      Tk := (DM L).Tk γd γf
+      TkS := (DM L).TkS γd γf
+      Mem := (DM L).Mem γd γf
+      Rm := (DM L).Rm γd γf
+      Qs := seamQs d i L γw γd γf }
+
+theorem seams_walk (π : NetProtoGS) (a : Inputs) (ha : a.lb = seamLb c d bl)
+    (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hc : cfg.DataDir' = (memberCfgD d i).DataDir') :
+    seams G π bl c d i L γw γd γf =
+      KSwalk (member c d bl i a) (seamWI c d bl i L cfg) (seamDM c d bl i)
+        (seamPr c d bl i) seamQo (seamQs d i) cfg { c.γ with reg := r } (memberIdD d i) L γw γd γf := by
+  cases a
+  simp only at ha
+  subst_vars
+  rw [KSwalk_member _ _ _ _ _ _ cfg (memberCfgD d i) c.γ _ r hc]
+  rfl
+
+/-- I-B, I-S. The run ticket already names the installed inode. Binding it
+does not depend on the server's location or on the starting commit. -/
+theorem seams_bind (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (dd : GoString) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    RestartSeam.bind.law (seams G π bl c d i L γw γd γf) dd := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro s c0 I J a
+  iintro ⟨-, H⟩
+  imodintro; iExactEq H; rfl
+
+theorem seams_tkMono (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    ∀ s c0, SrvLent.TkMono ((seams G π bl c d i L γw γd γf).modeAt s c0) := by
+  intro s c0 I J k k' _
+  exact .rfl
+
+/-- I-S. The same member row used on the first start pins the snapshot
+location across a restart, independently of its new storage registry. -/
+theorem seams_mem (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName)
+    (h : ∃ γs : GName, c.γ.snapLoc (memberIdD d i) = some γs) :
+    ∀ (s : Loc) (γr : ReadNames) (c0 : Nat), γr.raft.raft = { c.γ with reg := r } →
+      (seams G π bl c d i L γw γd γf).Mem s γr (memberIdD d i) c0 := by
+  intro s γr c0 hr
+  obtain ⟨γs, hs⟩ := h
+  change γr.raft.raft.snapLoc (memberIdD d i) = some ((c.γ.snapLoc (memberIdD d i)).getD 0)
+  rw [hr]; dsimp only; rw [hs]; rfl
+
+/-- I-R. Obtain the read's log facts with raft state still in the owner's
+hands. This runs inside the WAL invariant, before the durable handoff. -/
+theorem seamLog_observe (L : GooseLocalGS etcdDistGF) (S : RaftState)
+    (E : CoPset) (he : ↑srvClusterN ⊆ E) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    letI := srvStor (GF := etcdDistGF) c.γ
+    isCluster (GF := etcdDistGF) c.γ.cl srvClusterN ∗ raftState c.γ.cl (memberIdD d i) S ⊢
+      |={E}=> raftState c.γ.cl (memberIdD d i) S ∗ seamLog c L S := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  letI := srvStor (GF := etcdDistGF) c.γ
+  iintro ⟨#Hcl, Hs⟩
+  imod raftState_committedAtTerm c.γ.cl (memberIdD d i) S srvClusterN E he $$ [$Hcl $Hs] with ⟨Hs, Hc⟩
+  imod raftState_logViewE c.γ.cl (memberIdD d i) S srvClusterN E he $$ [$Hcl $Hs] with ⟨Hs, Hlog⟩
+  imodintro
+  iunfold seamLog
+  iframe Hs Hc Hlog
+
+/-- I-R, I-W. Compare the two committed prefixes *after* the backend has
+chosen its applied index. No assumption that the entire boot batch was applied. -/
+theorem seamLog_read (L : GooseLocalGS etcdDistGF) (S : RaftState) (σ : StorContents)
+    (j : w64) (A : List EntryModel) (hi : uint.nat j = A.length)
+    (hb : σ.b ≤ uint.nat j) (hc : uint.nat j ≤ σ.commit) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    letI := srvStor (GF := etcdDistGF) c.γ
+    seamLog c L S ∗ wal.crashImageR c.γ.cl S σ ∗ srvRLogLb ⟨c.γ, [], W64 0⟩ A ⊢
+      wal.stopImage c.γ.cl S σ j ∗
+      ⌜ViewOkB (restartView c.γ S σ A) σ ∧
+        (σ.ents.map EntryModel.ofM).Pairwise
+          (fun a b => uint.nat a.term ≤ uint.nat b.term ∧ uint.nat a.index < uint.nat b.index) ∧
+        PlogWf S.base S.ents ∧ DurAgrees S (A.map EntryModel.toLE)⌝ ∗
+      committedAtTerm c.γ.cl srvClusterN S.term S.commit := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  letI := srvStor (GF := etcdDistGF) c.γ
+  unfold seamLog wal.crashImageR srvRLogLb
+  iintro ⟨⟨Hcat, %fp, %hf, %ordered, #Hcommit⟩, ⟨%hh, Hcert, Hold⟩, ⟨#Hl, -⟩⟩
+  iframe Hcat
+  obtain ⟨holds, hr⟩ := hh
+  isplitl [Hcert Hold]
+  · iapply (wal.stopImage_intro c.γ.cl S σ j holds hc hr); iframe Hcert Hold
+  let l := A.map EntryModel.toLE
+  ihave #Hl' : isCommittedLogLb c.γ.cl l $$ []
+  · iExactEq Hl; rfl
+  ihave %hcmp := isCommittedLogLb_agree c.γ.cl l (strip ((fp ++ S.ents).take (uint.nat S.commit))) $$ [$Hl' $Hcommit]
+  ipureintro
+  have hle : l.length ≤ uint.nat S.commit := by
+    simp only [l, List.length_map]
+    rw [← hi]
+    exact Nat.le_trans hc holds.2.2.2.2.2.2.1
+  have hd : l <+: strip ((fp ++ S.ents).take (uint.nat S.commit)) := by
+    rcases hcmp with h | h
+    · exact h
+    · have hlen : (strip ((fp ++ S.ents).take (uint.nat S.commit))).length = uint.nat S.commit := by
+        simp only [strip, List.length_map, List.length_take, Nat.min_eq_left hf.2.2]
+      have hle' := h.length_le
+      rw [h.eq_of_length (by omega)]; exact List.prefix_refl _
+  have ha := replayDurAgrees S fp l hf.1 hf.2.1 hd
+  refine ⟨?_, ?_, hf.2.1, ha⟩
+  · have hl : (l.take σ.b).length = σ.b := by simp [l, Nat.min_eq_left (show σ.b ≤ A.length by omega)]
+    have hv := viewOk_restart S σ (l.take σ.b) holds (by omega) (by omega)
+      (durAgrees_prefix S _ l (List.take_prefix ..) ha)
+    simpa only [restartView, srvLE, List.nil_append, l, List.map_take] using hv
+  · have hs : σ.ents.Sublist (fp ++ S.ents) := by
+      rw [holds.2.2.1, RaftState.entsFrom]
+      exact (List.drop_sublist ..).trans (List.sublist_append_right ..)
+    exact List.pairwise_map.mpr (ordered.sublist hs)
+
+/-- I-W, I-S. The code handle still carries W33's persistent record.
+Equality of the data store's generation name is unnecessary here since
+the member fixes its snapshot-directory identity independently. -/
+theorem seam_open_record (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    codeW c d bl i L γw γf ⊢ codeW c d bl i L γw γf ∗ ∃ g : GName, sdAtR γw g γf := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  unfold codeW
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hcv, #Hrows, #Hrec⟩
+  isplitl
+  · iframe Hw Ha
+    iexists Hs, S, γb, xc
+    iframe Hr Hnz Hci Hb Hcv Hrows Hrec
+  iexact Hrec
+
+/-- I-W, I-R, I-S. Combine the exact success row of the walk with the
+armed vacancy kept by the caller. The backend path share is returned
+unchanged. Its open code provides the install ticket at the actual inode. -/
+theorem seams_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    (γw γd γf r : GName) (x : DiskImage) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hc : cfg.DataDir' = (memberCfgD d i).DataDir') :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    (member c d bl i a).CodeR L (.image x) ∗ codeW c d bl i L γw γf ⊢
+      codeW c d bl i L γw γf ∗
+      restartFactsLaw (seams G π bl c d i L γw γd γf) cfg { c.γ with reg := r } (memberIdD d i) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  letI := srvStor (GF := etcdDistGF) c.γ
+  iintro ⟨Hr, Hw⟩
+  icases seam_open_record c d bl i L γw γf $$ Hw with ⟨Hw, #Hrec⟩
+  iframe Hw
+  ihave Hvac : iprop(∃ xc : CrashNames, nodeVacantA c.γ.cl (memberIdD d i) xc) $$ [Hr]
+  · dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realCodeR]
+    icases Hr with ⟨%xc, Hv, -⟩
+    iexists xc
+    iExactEq Hv; rfl
+  iunfold restartFactsLaw
+  iintro %i0 %h %σ %Hs %j %A %D %db %J HQ Hp -
+  isimp only [seams, seamWI, seamDM, restartDMB] at HQ
+  icases HQ with ⟨%hidx, #HA, ⟨%w, %S, %γf', %_, Hpend, Hlog, Harea⟩, ⟨Hrun, -⟩, -, Hdir⟩
+  obtain ⟨-, hi, hb, hj⟩ := hidx
+  ihave ⟨Hpend, #Himg⟩ : iprop(seamPending c d bl i L γw γf' h σ S ∗ wal.crashImageR c.γ.cl S σ) $$ [Hpend]
+  · iunfold seamPending at Hpend
+    icases Hpend with ⟨%Hs0, %S0, %γs, %wa, Hi, Hr, Hg, Hsd, Hbind, Ha, Hinv, Hw', Hpin, He, #Himg, Hfix⟩
+    isplitl
+    · iunfold seamPending
+      iexists Hs0, S0, γs, wa
+      iframe Hi Hr Hg Hsd Hbind Ha Hinv Hw' Hpin He Himg Hfix
+    iexact Himg
+  icases seamLog_read c L S σ j A hi hb hj $$ [$Hlog $Himg $HA] with ⟨Hstop, %hs, Hcat⟩
+  imodintro
+  iexists S
+  isimp only [seams, seamPr, seamQs, seamDM, restartDMB]
+  iframe Hstop Hcat Hp Hrun Harea Hrec
+  isplitr
+  · ipureintro; exact hs
+  isplitl [Hvac Hpend]
+  · iframe Hvac
+    iexists γf'
+    iexact Hpend
+  iunfold ksSnapDir at Hdir
+  rw [hc]
+  iExactEq Hdir; rfl
+
+/-- I-R, I-S. W33's persistent member row reaches the restart walk. -/
+theorem seam_code_rows (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    codeW c d bl i L γw γf ⊢ codeW c d bl i L γw γf ∗ memberRowsD c d bl i := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  unfold codeW
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hcv, #Hrows, #Hrec⟩
+  isplitl
+  · iframe Hw Ha
+    iexists Hs, S, γb, xc
+    iframe Hr Hnz Hci Hb Hcv Hrows Hrec
+  iexact Hrows
+
+/-- I-W, I-B. Compare a recovered backend's provenance with the
+pending store's authority. The discarded binding identifies the counter,
+while W33's conversion accepts either arm of the WAL lower bound. -/
+theorem seamProvenance (L : GooseLocalGS etcdDistGF) (γw γb γf : GName) (xc : CrashNames)
+    (Hs : WalHist) (r : Option Nat) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    storePendingR γw Hs ∗ storeBindR γw γb xc ∗
+      (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗
+      (□ ∀ j, ⌜r = some j⌝ → seamLb c d bl L γf j) ⊢
+      storePendingR γw Hs ∗ ⌜∀ j, r = some j → j ≤ ((walRead Hs).getD walFresh).commit⌝ := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro ⟨Hp, #Hb, #Hcv, #Hlb⟩
+  cases r with
+  | none =>
+    iframe Hp
+    ipureintro; simp
+  | some j =>
+    iunfold storePendingR at Hp
+    icases Hp with ⟨Ha, %γb', %xc', #Hb', Hauth⟩
+    ihave %he := storeBindR_agree γw γb γb' xc xc' $$ Hb Hb'
+    obtain ⟨rfl, rfl⟩ := he
+    ihave #Hj : walLbF (P := skelP) walOf γf j $$ []
+    · ispecialize Hlb $$ %j %rfl
+      iExactEq Hlb; rfl
+    ihave #Hcommit := Hcv $$ %j Hj
+    iunfold rnCommitLb at Hcommit
+    ihave %hle := monoNatLbOwn_valid γb 1 _ j $$ Hauth Hcommit
+    isplitl
+    · iunfold storePendingR
+      iframe Ha
+      iexists γb, xc
+      iframe Hb Hauth
+    ipureintro
+    intro k hk
+    exact Option.some.inj hk ▸ hle.2
+
+/-- I-R, I-W. Observe the initial state from the actual pending store.
+The allocation half rules out the running owner. The live step rules
+out the crash branch and supplies one credit to open the store. -/
+theorem seamLog_pending (L : GooseLocalGS etcdDistGF) (γw : GName)
+    (a : WalA etcdDistGF) (sd : w64 → IProp etcdDistGF) (Hs : WalHist) (S : RaftState)
+    (E : CoPset) (hE : ↑srvClusterN ⊆ E) (hW : ↑walStoreRN ⊆ E) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    letI := srvStor (GF := etcdDistGF) c.γ
+    storeInvR a γw c.γ.cl (memberIdD d i) sd ∗ histSR γw Hs S ∗ allocPendR γw (1 : Qp).half ∗
+      notCrashed (hC := L.goose_crashGS) ∗ £ 1 ∗ isCluster c.γ.cl srvClusterN ⊢ |={E}=>
+        notCrashed (hC := L.goose_crashGS) ∗ allocPendR γw (1 : Qp).half ∗ seamLog c L S := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  letI := srvStor (GF := etcdDistGF) c.γ
+  iintro ⟨#Hinv, #Hhist, Hp, Hnc, Hlc, #Hcl⟩
+  have hC : (↑srvClusterN : CoPset) ⊆ E ∖ ↑walStoreRN := by
+    have hd : (↑srvRaftN : CoPset) ## ↑walStoreRN := ndot_ne_disjoint nroot (by decide)
+    intro p hp
+    exact Iris.Std.LawfulSet.mem_diff.2 ⟨hE p hp, fun hw => hd p ⟨srvClusterN_sub p hp, hw⟩⟩
+  iunfold storeInvR at Hinv
+  imod inv_acc hW $$ Hinv with ⟨Hi, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hi with (Hcore | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso
+    iapply notCrashed_crashed $$ Hnc Hcr
+  iunfold storeCoreR at Hcore
+  icases Hcore with ⟨%p, %Hs', %S', %γsh, %mid, %mcid, %Hcur, %m, Hbody, #Hown, Hraft⟩
+  iunfold storeCoreTR at Hbody
+  icases Hbody with ⟨Hrep, #Hsr, #Hgs, Hct, Hpin⟩
+  icases histSR_agree γw _ _ _ _ $$ Hhist Hsr with %he
+  obtain ⟨rfl, rfl⟩ := he
+  iunfold storeRaftR at Hraft
+  icases Hraft with (⟨Hrs, Hpend⟩ | ⟨-, Ha, -⟩)
+  rotate_left
+  ·
+    iexfalso
+    iapply allocPendR_allocatedR γw _ $$ Hp Ha
+  imod seamLog_observe c d i L S _ hC $$ [$Hcl $Hrs] with ⟨Hrs, Hlog⟩
+  imod Hclose $$ [Hrep Hct Hpin Hrs Hpend] with -
+  · inext
+    ileft
+    iunfold storeCoreR
+    iexists p, Hs, S, γsh, mid, mcid, Hcur, m
+    iframe Hown
+    isplitr [Hrs Hpend]
+    · iunfold storeCoreTR
+      iframe Hrep Hsr Hgs Hct Hpin
+    · iunfold storeRaftR
+      ileft
+      iframe
+  imodintro
+  iframe Hnc Hp Hlog
+
+end X04
+end member
+end Perennial.EtcdGrove.etcd_dist.Skel

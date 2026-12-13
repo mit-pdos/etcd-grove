@@ -34,7 +34,11 @@ theorem hooksOk_nil (P : BParams) (W Pk : BNames → IProp GF) :
   iunfold hooksOk
   iintro !> %γ %b %t _ _
   iunfold hooksSpec
-  ileft; ipureintro; rfl
+  ileft
+  isplitr
+  · ipureintro; rfl
+  iintro !> %_
+  itrivial
 
 end hooks
 

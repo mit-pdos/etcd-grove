@@ -45,50 +45,52 @@ def btW (γ : BNames) (t : Loc) (st : BSess) : IProp GF :=
 
 /-- What a batch transaction's method reads of its backend: the backend field, the logger (not
 nil), the batch limit, the hooks, the batch lock, bbolt's database. -/
-theorem isBackend_bt (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc) :
-    isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ⊢
-      ∃ (db lg : Loc) (h : GoInterface), beOf t ↦□ b ∗ bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
-        bF go!"batchLimit" b ↦□ P.limit ∗ bF go!"hooks" b ↦□ h ∗ hooksSpec γ P Pk b t h ∗
-        sync.isMutex (muOf t) (batchFree γ P W Pk b t) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
+theorem isBackend_bt (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ⊢
+      ∃ (db lg : Loc) (h : GoInterface) (Pkh Sv : IProp GF) (Hk : Data → IProp GF), beOf t ↦□ b ∗
+        bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
+        bF go!"batchLimit" b ↦□ P.limit ∗ bF go!"hooks" b ↦□ h ∗ hooksSpecH γ P Pk Pkh Sv b t h Pr Hk ∗
+        □ (Sv -∗ Pkh -∗ Pk) ∗
+        sync.isMutex (muOf t) (batchFree γ P W Pk b t Pr) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
   iintro ⟨#Hb, #Ht⟩
-  unfold isBackend isBackendX
-  icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, #Ht', #-, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-,
-    #Hhs, #Hm, #-, #-, #-, #-, #-, #-, #Hdb, %HP, -⟩
+  unfold isBackend isBackendXH
+  icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, #Ht', #-, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-, #Hhs, #Hgb, #Hm, #-, #-, #-, #-, #-, #-, #Hdb, %HP, -⟩
   icombine Ht Ht' gives %Heq
   subst Heq
-  iexists db, lg, h
+  iexists db, lg, h, Pkh, Sv, HkC
   iframe #
   ipureintro
   exact HP
 
 /-- (2026-11-04, R2b-3c) **The backend's bbolt database and its file**: the `db` field's guard
 (`Close` reads it under `b.mu`), the database, the ghost record of it and the file it is. -/
-theorem isBackend_dbFile (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackend γ P W Pk b ⊢
+theorem isBackend_dbFile (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isBackend γ P W Pk b Pr ⊢
       ∃ (db : Loc) (path : GoString),
         sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
         isDB db γ.db ∗ bDBAt γ db path ∗ dbFile db γ.db path := by
   iintro #Hb
-  unfold isBackend isBackendX
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu,
-    #Hdb, -, ⟨%path, #Hd, #Hf⟩, -⟩
+  unfold isBackend isBackendXH
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu, #Hdb, -, ⟨%path, #Hd, #Hf⟩, -⟩
   iexists db, path
   iframe #
 
 /-- What the backend's own methods read of it: the logger (not nil), the metrics, the batch
 transaction and the read transaction. -/
-theorem isBackend_b (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackend γ P W Pk b ⊢
+theorem isBackend_b (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isBackend γ P W Pk b Pr ⊢
       ∃ (t rt db lg : Loc), bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
         bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ metricsInv b ∗ beOf t ↦□ b ∗
-        sync.isMutex (muOf t) (batchFree γ P W Pk b t) ∗
+        sync.isMutex (muOf t) (batchFree γ P W Pk b t Pr) ∗
         sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
         sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
         isDB db γ.db ∗ cacheInv γ ∗ ⌜P.Wf⌝ := by
   iintro #Hb
-  unfold isBackend isBackendX
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, #Ht, #Hrt, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-,
-    #Hhs, #Hm, #Hrm, #-, #-, #Hci, #Hmi, #Hmu, #Hdb, %HP, -⟩
+  unfold isBackend isBackendXH
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, #Ht, #Hrt, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-, #Hhs, -, #Hm, #Hrm, #-, #-, #Hci, #Hmi, #Hmu, #Hdb, %HP, -⟩
   iexists t, rt, db, lg
   iframe #
   ipureintro
@@ -335,13 +337,23 @@ theorem fkHalf_mono (γ : BNames) (P : BParams) {st st' : BSess}
 /-- A reader's lower bounds of the flags, for a state `rv` of which the batch lock's state gives what
 they say (a write-back's or a commit's new readers' state). -/
 theorem fkHalf_rd (γ : BNames) (P : BParams) (st : BSess) (rv : RView)
-    (h : ∀ f g, fkOkG P f g st → fkOkRvG P f g rv) (hO : ∀ f g, okOkG P f g st → okOkRvG P f g rv) :
+    (h : ∀ f g, fkOkG P f g st → fkOkRvG P f g rv) (hO : ∀ f g, okOkG P f g st → okOkRvG P f g rv)
+    (hH : hkRdV P rv) :
     fkHalf (GF := GF) γ P st ⊢ fkHalf γ P st ∗ fkRd γ P rv := by
   unfold fkHalf fkRd
   iintro ⟨H1, H2⟩
   icases fkHalfF_rd γ P st rv h $$ H1 with ⟨H1, #Hr1⟩
   icases okHalf_rd γ P st rv hO $$ H2 with ⟨H2, #Hr2⟩
   iframe H1 H2 Hr1 Hr2
+  ipureintro; exact hH
+
+/-- (I-B, D67) A reader's state after a commit (the read buffer reset) sees the committed data on the hook keys. -/
+theorem hkRdV_reset (P : BParams) (C : Data) (R : RBuf) : hkRdV P (C, R.reset) := by
+  intro n k _ _; rw [vOf_resetC]
+
+/-- (I-B, D67) A reader's state over an empty read buffer sees the committed data. -/
+theorem hkRdV_empty (P : BParams) (C : Data) : hkRdV P (C, ⟨∅, W64 0⟩) := by
+  intro n k _ _; rw [vOf_emptyR]
 
 /-- `fkHalfF_put` with the open-value keys' flag (`okHalf_put`). -/
 theorem fkHalf_put (γ : BNames) (P : BParams) {st st' : BSess} (n k : GoString)

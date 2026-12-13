@@ -1,3 +1,7 @@
+**Retired 2026-12-12** (kveq-data, Data/K1 lead 10, the R1 retirement approved by the coordinator): the three axioms
+were deleted with their only consumers (`skel/MapsR.lean`, `mvcc/ImageDet.lean`); the review below is kept as the
+record.
+
 # Injectivity of the opaque protobuf encodings (2026-12-11)
 
 Axioms: `mvcc.kvEncode_injective` (`storage/mvcc/Model.lean`), `auth.userEncode_inj` (valid-UTF-8 roles) and
