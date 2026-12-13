@@ -465,7 +465,7 @@ private theorem cmt_syncM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
       iexists gout, Out
       iframe Hout
       iunfold cmtInvKcH at Hinv
-      icases Hinv with ⟨-, -, -, -, -, #Hg, #Hs, -⟩
+      icases Hinv with ⟨-, -, -, -, #Hg, #Hs, -⟩
       iframe Hg Hs
 
 theorem backend.batchTx.commit.wp_proof

@@ -183,12 +183,14 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
       iauintro
       unfold atomic_acc
       iunfold cmtInvKcH at Hinv
-      icases Hinv with ⟨-, -, -, -, -, -, -, #Hinv⟩
+      icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
+      iunfold cmtInvLastR at HlastInv
+      icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
       iinv Hinv with Hb Hclose
       try exact hE
       imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
-      iunfold cmtBodyK at Hb
-      icases Hb with (⟨%Dc, %Dl, Hk, HK, >#Hfk, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+      iunfold cmtBodyLast at Hb
+      icases Hb with (⟨%Dc, %Dl, Hk, HK, Hlast, >#Hfk, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
       rotate_left
       · iexfalso
         iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
@@ -214,13 +216,13 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
         obtain ⟨-, rfl⟩ := HD
         ihave Hh := (hq Dc ν').2 $$ [Hq1 Hq2]
         · iframe Hq1 Hq2
-        imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
+        imod Hclose $$ [Hh Hhole HK Hlast Hregs Hct] with -
         · inext
           ileft
-          iunfold cmtBodyK
+          iunfold cmtBodyLast
           ileft
           iexists Dc, Dl
-          iframe HK Hregs Hfk Hct
+          iframe HK Hlast Hregs Hfk Hct
           iapply dbCrashKeep_putSame γ.db i0 Dl Dc ν'
           iframe Hhole
           isimp only [backend.dbHalfV, onFs_some hfs]
@@ -236,13 +238,13 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
         ihave Hh := (hq Dc ν').2 $$ [Hq1 Hq2]
         · iframe Hq1 Hq2
         imod (reg_take γ P W Pk i n R Q Dc _) $$ [$Hrg $Hlb $Hlc1 $Hlc2 $Hregs] with ⟨Hregs, HR, %HQ⟩
-        imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
+        imod Hclose $$ [Hh Hhole HK Hlast Hregs Hct] with -
         · inext
           ileft
-          iunfold cmtBodyK
+          iunfold cmtBodyLast
           ileft
           iexists Dc, Dl
-          iframe HK Hregs Hfk Hct
+          iframe HK Hlast Hregs Hfk Hct
           iapply dbCrashKeep_putSame γ.db i0 Dl Dc ν'
           iframe Hhole
           isimp only [backend.dbHalfV, onFs_some hfs]

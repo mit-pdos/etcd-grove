@@ -2737,6 +2737,98 @@ def cmtBodyK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : D
     (bStopped γ ∗ ((∃ Dl Dn : Data, dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn ∗ recTok γ) ∨
       (∃ Dn : Data, recClosedAt γ Dn ∗ ((∃ Dl : Data, dbFileDurC i0 Dn ∗ KB Dl Dn) ∨ token γt)))))
 
+open Classical in
+/-- I-L, I-B. The live commit transforms the cell at Dn into the cell at S.
+The caller's KB and the backend's private Last are separate. The same
+Last is used at every commit in this generation. -/
+def cmtLastLawR (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (KB : Data → Data → IProp GF) (Hk Last : Data → IProp GF) : IProp GF :=
+  iprop(□ ∀ (Dl Dn S : Data) (X : VData), KB Dl Dn -∗ Last Dn -∗ obsInX γ P W Pk S X -∗
+    Pr (rbData P S) -∗ □ Hk S -∗ |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=>
+      KB (if S = Dn then Dl else Dn) S ∗ Last S ∗ obsInX γ P W Pk S X ∗ Pr (rbData P S))
+
+instance cmtLastLawR_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (KB : Data → Data → IProp GF) (Hk Last : Data → IProp GF) :
+    Persistent (cmtLastLawR γ P W Pk Pr KB Hk Last) := by
+  unfold cmtLastLawR; infer_instance
+
+/-- Existing clients select True. They need no private resource. -/
+theorem cmtLastLawR_of_kbCmtLawR (γ : BNames) (P : BParams) (W Pk : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (KB : Data → Data → IProp GF) (Hk : Data → IProp GF) :
+    kbCmtLawR γ P W Pk Pr KB Hk ⊢ cmtLastLawR γ P W Pk Pr KB Hk (fun _ => iprop(True)) := by
+  unfold kbCmtLawR cmtLastLawR
+  iintro #H !> %Dl %Dn %S %X HK - Ho Hr #Hh
+  imod H $$ %Dl %Dn %S %X HK Ho Hr Hh with ⟨HK, Ho, Hr⟩
+  imodintro
+  iframe HK Ho Hr
+
+/-- As in cmtInvKcH_Pk, a law needing no reader resource gives the held
+law at every reader resource, with the very same private certificate. -/
+theorem cmtLastLawR_frame (γ : BNames) (P : BParams) (W Pk : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (KB : Data → Data → IProp GF) (Hk Last : Data → IProp GF) :
+    cmtLastLawR γ P W Pk (fun _ => iprop(True)) KB Hk Last ⊢ cmtLastLawR γ P W Pk Pr KB Hk Last := by
+  unfold cmtLastLawR
+  iintro #H !> %Dl %Dn %S %X HK Hl Ho Hr #Hh
+  imod H $$ %Dl %Dn %S %X HK Hl Ho [] Hh with ⟨HK, Hl, Ho, -⟩
+  · itrivial
+  imodintro
+  iframe HK Hl Ho Hr
+
+/-! The commit invariant with the private row. This replaces the live record
+of cmtBodyK at the same namespace. The stopped, closed and crashed cases
+keep their original resources. -/
+
+/-- I-L. A live record has a certificate at its committed data, never
+at the fallback. Stop is the last possible update. -/
+def cmtBodyLast (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (γt : GName) (Last : Data → IProp GF) : IProp GF :=
+  iprop((∃ Dc Dl : Data, dbCrashKeep γ.db i0 Dl Dc ∗ KB Dl Dc ∗ Last Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗
+      cmtRegs γ P W Pk Dc ∗ recTokF γ) ∨
+    (bStopped γ ∗ ((∃ Dl Dn : Data, dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn ∗ recTok γ) ∨
+      (∃ Dn : Data, recClosedAt γ Dn ∗ ((∃ Dl : Data, dbFileDurC i0 Dn ∗ KB Dl Dn) ∨ token γt)))))
+
+/-- I-L. Exactly the live certificate's law and the commit invariant,
+as used by the atomic update. The existing saved predicates and mode
+claims stay with the client. -/
+def cmtInvLastR (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
+    (KB : Data → Data → IProp GF) (γt : GName) (Hk : Data → IProp GF) : IProp GF :=
+  iprop(∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗
+    cmtLastLawR γ P W Pkh Pr KB Hk Last ∗
+    inv cmtN iprop(cmtBodyLast γ P W Pk i0 KB γt Last ∨ (crashed ∗ token γt)))
+
+instance cmtInvLastR_persistent (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
+    (KB : Data → Data → IProp GF) (γt : GName) (Hk : Data → IProp GF) :
+    Persistent (cmtInvLastR γ P W Pk Pkh Pr i0 KB γt Hk) := by
+  unfold cmtInvLastR; infer_instance
+
+/-- Recover the held form without changing the witness under the
+commit invariant. -/
+theorem cmtInvLastR_frame (γ : BNames) (P : BParams) (W Pk : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
+    (KB : Data → Data → IProp GF) (γt : GName) (Hk : Data → IProp GF) :
+    cmtInvLastR γ P W Pk Pk (fun _ => iprop(True)) i0 KB γt Hk ⊢
+      cmtInvLastR γ P W Pk Pk Pr i0 KB γt Hk := by
+  unfold cmtInvLastR
+  iintro ⟨%Last, %ht, #Hl, #Hi⟩
+  iexists Last
+  iframe Hi
+  isplitr
+  · ipureintro; exact ht
+  iapply cmtLastLawR_frame γ P W Pk Pr KB Hk Last $$ Hl
+
+/-- On crash, the handler can take the original crash record without
+knowing the generation or retaining a certificate across generations. -/
+theorem cmtBodyLast_forget (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
+    (KB : Data → Data → IProp GF) (γt : GName) (Last : Data → IProp GF) :
+    cmtBodyLast γ P W Pk i0 KB γt Last ⊢ cmtBodyK γ P W Pk i0 KB γt := by
+  unfold cmtBodyLast cmtBodyK
+  iintro (⟨%Dc, %Dl, Hrec, HK, -, Hrd, Hregs, Hct⟩ | Hstop)
+  · ileft; iexists Dc, Dl; iframe
+  · iright; iexact Hstop
+
+
 /-- **The commit invariant in crash mode** (K-10, 2026-12-03): the content, or the crashed side `crashed ∗ token γt`
 (`srvKeepInv`'s P4-4 option 1): the generation's crash handler, which holds `token γt`, takes the content and closes
 the invariant on the crashed side; every opener in the generation refutes that side with `notCrashed` (the commit
@@ -2744,10 +2836,10 @@ points through bbolt's crash-aware updates, `ncAU true`; the ghost steps as `|NC
 def cmtInvKc (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName)
     (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ kbCmtLaw γ P W Pk KB Hk ∗
+  iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗
     bModeGic γ gic ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
     bModeGout γ gout ∗ savedPredOwn gout DFrac.discard Out ∗
-    inv cmtN iprop(cmtBodyK γ P W Pk i0 KB γt ∨ (crashed ∗ token γt)))
+    cmtInvLastR γ P W Pk Pk (fun _ => iprop(True)) i0 KB γt Hk)
 
 instance cmtInvKc_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino)
     (KB : Data → Data → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName)
@@ -2771,10 +2863,10 @@ def cmtInvKcH (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoStr
     (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout : GName) (γt : GName)
     (Hk : Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ kbCmtLawR γ P W Pkh Pr KB Hk ∗
+  iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗
     bModeGic γ gic ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
     bModeGout γ gout ∗ savedPredOwn gout DFrac.discard Out ∗
-    inv cmtN iprop(cmtBodyK γ P W Pk i0 KB γt ∨ (crashed ∗ token γt)))
+    cmtInvLastR γ P W Pk Pkh Pr i0 KB γt Hk)
 
 instance cmtInvKcH_persistent (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
@@ -2789,10 +2881,9 @@ theorem cmtInvKcH_Pk (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap Go
     cmtInvKc (GF := GF) γ P W Pk i0 KB IC Out gic gout γt Hk ⊢
       cmtInvKcH γ P W Pk Pk Pr i0 KB IC Out gic gout γt Hk := by
   unfold cmtInvKc cmtInvKcH
-  iintro ⟨#H1, #H2, #Hl, #H4⟩
-  iframe H1 H2 H4
-  iapply kbCmtLawR_of
-  iexact Hl
+  iintro ⟨#H1, #H2, #Hg, #Hs, #Hgo, #Hso, #Hi⟩
+  iframe H1 H2 Hg Hs Hgo Hso
+  iapply cmtInvLastR_frame γ P W Pk Pr i0 KB γt Hk $$ Hi
 
 /-- (D11 (b) layer 2) `cmtInvKcH_Pk`'s converse at the trivial `Pr` (`kbIcLaw_of_R_true`). -/
 theorem cmtInvKc_of_H_true (γ : BNames) (P : BParams) (W Pk : IProp GF)
@@ -2801,10 +2892,8 @@ theorem cmtInvKc_of_H_true (γ : BNames) (P : BParams) (W Pk : IProp GF)
     cmtInvKcH (GF := GF) γ P W Pk Pk (fun _ => iprop(True)) i0 KB IC Out gic gout γt Hk ⊢
       cmtInvKc γ P W Pk i0 KB IC Out gic gout γt Hk := by
   unfold cmtInvKc cmtInvKcH
-  iintro ⟨#H1, #H2, #Hl, #H4⟩
-  iframe H1 H2 H4
-  iapply kbCmtLaw_of_R_true
-  iexact Hl
+  iintro H
+  iexact H
 
 /-- (D11 probe, F1) **The commit invariant in the mode `md`, the law at `Pkh`**. -/
 def cmtInvMH (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
@@ -2887,6 +2976,35 @@ def certKR (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString Bkt
   iprop(∃ (X : VData) (R : IProp GF),
       ⌜(F ⊢ obsInX γ P W Pk S X ∗ Pr (rbData P S) ∗ R) ∧ (obsInX γ P W Pk S X ∗ Pr (rbData P S) ∗ R ⊢ F)⌝ ∗
       □ Hk S)
+
+open Classical in
+/-- I-L. One commit at CommitK's actual mask. Only the two record rows are
+under a later, as they come from opening cmtN. The new hook certificate
+comes from the live frame, so Hk needs no Timeless instance. -/
+theorem certKR_step_last (γ : BNames) (P : BParams) (W Pk : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (F : IProp GF) (KB : Data → Data → IProp GF)
+    (Dl Dn S : Data) {Hk Last : Data → IProp GF} [Timeless (KB Dl Dn)] [Timeless (Last Dn)] :
+    cmtLastLawR γ P W Pk Pr KB Hk Last ∗ certKR γ P W Pk Pr F S Hk ∗ ▷ KB Dl Dn ∗ ▷ Last Dn ∗ F
+      ={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=∗ KB (if S = Dn then Dl else Dn) S ∗ Last S ∗ F := by
+  unfold certKR cmtLastLawR
+  iintro ⟨#Hl, ⟨%X, %R, %Hs, #Hh⟩, >HK, >Hlast, HF⟩
+  icases Hs.1 $$ HF with ⟨Ho, HPr, HR⟩
+  imod Hl $$ %Dl %Dn %S %X HK Hlast Ho HPr Hh with ⟨HK, Hlast, Ho, HPr⟩
+  imodintro
+  iframe HK Hlast
+  iapply Hs.2
+  iframe Ho HPr HR
+
+/-- A sync changes only the fallback slot. The private certificate is
+framed, even if the caller's output has no information about the index. -/
+theorem cmtLast_sync (KB : Data → Data → IProp GF) (Out Last : Data → IProp GF)
+    (Dl Dn : Data) (E : CoPset) [Timeless (KB Dl Dn)] :
+    kbSyncI KB Out ∗ ▷ KB Dl Dn ∗ ▷ Last Dn ={E}=∗ KB Dn Dn ∗ ▷ Last Dn ∗ □ Out Dn := by
+  unfold kbSyncI
+  iintro ⟨#H, >HK, Hl⟩
+  imod H $$ %Dl %Dn HK with ⟨HK, #Ho⟩
+  imodintro
+  iframe HK Hl Ho
 
 open Classical in
 /-- (I-L; lead 12) `certK_step` at `Pr`. -/
