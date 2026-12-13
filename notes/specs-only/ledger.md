@@ -51094,3 +51094,18 @@ the trivial ones take `openPreR_of_openPre`.
 - **Polarity:** untrusted (intermediate invariants; no axiom, trusted model or final statement).
 - **Evidence:** the seam's producer (`skel/SeamHandoffLinked.lean`) and the post-handoff consumer (`walKeep_crashR_img`)
   compile with it.
+
+## 2026-12-13 — the restart store's handoff carries the member's snapshot location (WI-2 (c), WAL lead 12)
+
+- **Spec:** `storeDurR`'s anchor (`real/WalKeepR.lean`: it also sees the node's raft names `γn`), `storeAnchorR`,
+  `storeRaftR`/`storeRaftRL`/`storeCoreR`/`storeInvR` (a parameter `sl : Option GName` beside `sd`), and every statement
+  over them (the restart store's open, catch-up, handoff, crash, the seam).
+- **Defect:** after the handoff `storeDurR`'s `γn` is existential, so the post-handoff crash cannot convert the lent
+  history's certificates (`walHistCertsK γn.cl (γn.snapLoc id) …`) to the member's cross-generation form: `walPreKeepR`'s
+  snapLoc half needs `γn.snapLoc id` to be the member's. The seam has it (`γn = { c.γ with reg := r }`) and drops it.
+- **Change (carry, rule 2; the coordinator's ruling on lead 10's option (a)):** `storeAnchorR Hs0 id sl γn … :=
+  γn.snapLoc id = sl ∧` the old anchor; the store's invariant is stated at `sl`, filled in at the member
+  (`c.γ.snapLoc (memberIdD d i)`); the seam proves it by `rfl`. Not taken: the same premise over every `γn` with
+  `γn.cl = cl` (refutable).
+- **Polarity:** untrusted (intermediate invariants; no axiom, trusted model or final statement).
+- **Evidence:** the seam's producer (`skel/SeamHandoffLinked.lean`) and the post-handoff consumer compile with it.
