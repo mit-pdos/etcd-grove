@@ -293,7 +293,7 @@ theorem node_contract_ifc (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issued : G
       isRaftNodeIfc E γ (rnNodeIface γ) :=
   isRaftNodeIfc_of_isNode E γ s issued (srvApi_wp_Ready γ.node) (srvApi_wp_Advance γ.node)
     (srvApi_wp_Tick γ.node) (srvApi_wp_Stop γ.node) (srvApi_wp_ReadIndex γ.node)
-    (srvApi_wp_ApplyConfChange γ.node)
+    (srvApi_wp_ApplyConfChange γ.node) srvMemIds_pend_law_holds
 
 /-- **The node meets the request path's `raftPropose`** (stage R7b, D10): from raft's linked
 `node.wp_Propose` and, since audit phase B3 (2026-10-18), `node.wp_ApplyConfChange`

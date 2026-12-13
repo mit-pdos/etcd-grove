@@ -1811,11 +1811,40 @@ theorem ownRaftGhost_traceBound (γ : RaftNames) (id : w64) (s : PState) {md : B
   constructor <;> omega
 
 variable [CrashGS GF] in
+/-- I-R. A boot-window message cannot take the install exit. An index
+above the local commit in that window is present at the boot term. -/
+theorem ownRaftGhost_bootTerms (γ : RaftNames) (id : w64) (s : NState) (dyn : Bool) :
+    ownRaftGhost (GF := GF) γ id (toPState s) dyn ⊢
+      ⌜∀ i : w64, uint.Z s.logst.committed < uint.Z i → uint.Z i ≤ γ.reBoot.length →
+        plogTermAt s.logst.prev (s.logst.sents ++ s.logst.uents) i =
+          plogTermAt base0 γ.reBoot i⌝ ∗ ownRaftGhost γ id (toPState s) dyn := by
+  apply persistent_entails_right
+  iintro Hg
+  iunfold ownRaftGhost at Hg
+  icases Hg with ⟨%γv, %voted, %kl, H⟩
+  iNamed H
+  iunfold ownLogGhost at Hlg
+  icases Hlg with ⟨%γm, %terms, %fp, %γw, %wins, H⟩
+  iNamed H
+  ipureintro
+  intro i Hci Hib
+  have Hbl : uint.Z (toPState s).base.index' ≤ uint.Z (toPState s).commit := Hlog_ok.2.1
+  obtain ⟨t, Ht⟩ := Hboot.1
+  have Hfull' := full_term_at (toPState s).base fp (toPState s).log i Hfull.1
+    (by show uint.Z s.logst.prev.index' ≤ uint.Z i
+        have : uint.Z s.logst.prev.index' ≤ uint.Z s.logst.committed := Hbl
+        omega)
+  show plogTermAt (toPState s).base (toPState s).log i = _
+  rw [← Hfull', ← Ht]
+  apply plogTermAt_app_l
+  unfold plogLastIndexZ; rw [base0_index]; omega
+
+variable [CrashGS GF] in
 variable [CrashGS GF] in
 /-- A `MsgSnap` branch's step updates the mode's ghost state (2026-10-14, stage B8): statically
 `ownRaftGhost_stepC`, the configuration afterwards still the ghost state's (`GMode.SnapOkIf`);
 dynamically `ownRaftGhostR_stepR` at the snapshot's prefix `fp0`, the one the message shows
-(`isMessage_snap_prefix`), whose fold the `ConfState` denotes once it names the node (the
+(`isMessage_snap_prefix`), whose fold the `ConfState` denotes on the install exit (the
 certificate, `GMode.SnapOkIf`; 2026-10-28, stage U3c: a refused one is a frame step, `StepCDS`). -/
 theorem ghost_stepCDSM (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m : MessageM)
     (Hms : m.Type' = MsgSnap) (sv : SnapshotM) (scfg : CSLists) (s : NState) (recv : List Msg) (s' : NState)
@@ -1854,18 +1883,33 @@ theorem ghost_stepCDSM (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m
     iintro Hnc #Hrc #Hm Hrecv Hcr Htk Hlc #Hso Hg ⟨%Hdc, #HM0, #Hfr⟩
     obtain ⟨HD, HI0⟩ := Hdc
     have hc : g.cfg.cfg = c ∨ BootFol s := Ht
-    -- the snapshot's prefix, from the message, and A3 of it once the `ConfState` names the node
+    -- the snapshot's prefix, from the message, and A3 of it on the install exit
     -- (the certificate's dynamic clause); (2026-10-28, stage U3c) none needed otherwise
     icases isMessage_snap_prefix γ a Ha.1 $$ Hm with ⟨%fp0, %Hfp0, #Hr0, #Hc0⟩
     rw [Ha.2] at Hfp0
+    icases ownRaftGhost_bootTerms γ id s _ $$ Hg with ⟨%hbt,Hg⟩
+    ihave %hmsg := isMessage_snap_bootTerm γ a Ha.1 $$ Hm
+    let install := scfg.Has id ∧ uint.Z (toPState s).commit < uint.Z (snapId sv).index' ∧
+      ¬ PlogMatches (toPState s).base (toPState s).log (snapId sv)
+    have hpast : install → γ.reBoot.length ≤ fp0.length := by
+      rintro ⟨_,hcm,hnm⟩
+      have hlen : (fp0.length : Int) = uint.Z a.index := by rw [← Ha.2] at Hfp0; exact Hfp0.1
+      apply Nat.le_of_not_gt; intro h
+      apply hnm
+      unfold PlogMatches
+      rw [← Ha.2]
+      have hci : uint.Z s.logst.committed < uint.Z a.index := by rw [← Ha.2] at hcm; exact hcm
+      have hle : uint.Z a.index ≤ γ.reBoot.length := by omega
+      exact (hbt _ hci hle).trans (hmsg hle)
     unfold raftSnapCert
     icases Hso with ⟨-, -, #Hsd, -⟩
     -- (2026-10-28, the decision switch) the certificate's decisions join the node's
-    ihave #HMs : iprop(∃ Ms : DecMap, decLb γ Ms ∗ ⌜∃ cs, scfg.Has id →
+    ihave #HMs : iprop(∃ Ms : DecMap, decLb γ Ms ∗ ⌜∃ cs, install →
         cfgFold (effDec dec Ms) c0 fp0 = some cs ∧ cs.cfg = snapCfg sv scfg⌝) $$ []
-    · by_cases hid : scfg.Has id
+    · by_cases hid : install
       · -- the certificate's fold, over the decisions it recorded (`raftSnapCert`)
-        icases Hsd $$ %id %hid %_ %HD %fp0 Hr0 %Hfp0 with ⟨%Mc, #HMc, %Hf⟩
+        icases Hsd $$ %id %hid.1 %_ %HD %fp0 Hr0 %Hfp0 with ⟨%Mc, #HMc, %Hf⟩
+        specialize Hf (hpast hid)
         simp only [DynCfg.ofFold] at Hf
         obtain ⟨cs, h1, h2⟩ := Option.map_eq_some_iff.1 Hf
         iexists Mc
@@ -1882,7 +1926,7 @@ theorem ghost_stepCDSM (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m
     have HI : RInv (effDec dec ((g.decs) ∪ Ms)) c0 (rOf s g) :=
       HI0.mono_dec (effDec_mono dec (DecCompat.sub_left (g.decs) Ms))
     obtain ⟨cs, Hcs0'⟩ := Hsc
-    have Hcs0 : scfg.Has id → cfgFold (effDec dec ((g.decs) ∪ Ms)) c0 fp0 = some cs ∧
+    have Hcs0 : install → cfgFold (effDec dec ((g.decs) ∪ Ms)) c0 fp0 = some cs ∧
         cs.cfg = snapCfg sv scfg := fun h =>
       ⟨cfgFold_mono (effDec_mono dec (DecCompat.sub_right Hcm)) (Hcs0' h).1, (Hcs0' h).2⟩
     -- (2026-10-28, stage U3) the prefix and the node's committed prefix: both committed
@@ -1896,7 +1940,7 @@ theorem ghost_stepCDSM (γ : RaftNames) (md : GMode) (c c' : CfgM) (id : w64) (m
       rw [show (rOf s g).full = g.fp ++ (toPState s).log from rfl, ← toNat_uZ]; exact Hag0
     obtain ⟨g', hg', hgc', hgf', hgp', HR⟩ := Hstep.2 (AdmS (effDec dec ((g.decs) ∪ Ms)) c0
       (fun fp => fp = fp0)) (effDec dec ((g.decs) ∪ Ms)) g fp0 cs
-      hc Hfp0 Hag (fun hid => ⟨(Hcs0 hid).2, ⟨(Hcs0 hid).1, rfl⟩⟩)
+      hc Hfp0 Hag (fun hid hc hn => ⟨(Hcs0 ⟨hid,hc,hn⟩).2, ⟨(Hcs0 ⟨hid,hc,hn⟩).1, rfl⟩⟩)
     ihave Hown : ownRaftGhostR γ (effDec dec ((g.decs) ∪ Ms)) c0 id (rOf s g) $$ [Hg]
     · simp only [ownRaftGhostR, rOf.proj_p, rOf.proj_fp]
       iframe Hg Hfr

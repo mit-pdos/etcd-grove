@@ -121,7 +121,7 @@ theorem EtcdServer.snapshot.wp_proof
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hTP : srvTermPos_of_cluster.law (GF := GF)) :
     EtcdServer.snapshot.spec (GF := GF) (hG := hG) := by
-  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt rt Hloop Hci Hrel
+  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt rt k0 Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
   cases toDisk
   all_goals (
@@ -177,10 +177,10 @@ theorem EtcdServer.snapshot.wp_proof
     icombine Heood Hxs gives %Heq
     subst Heq
     (try wp_auto)
-    wp_apply (wp_srv_createSnapshot hCS ms γs γr nk ai at' cs _ Hpos Hsz) $$ [Hstor]
+    wp_apply (wp_srv_createSnapshot hCS ms γs γr nk ai at' cs _ k0 Hpos Hsz) $$ [Hstor]
       as %snap' %err ⟨#Hlbi, Hres⟩
     · iframe #; iframe Hstor
-    icases Hres with (⟨%Herr, %c, %Hcsc, Hsnap, #HsvS⟩ | %Herr)
+    icases Hres with (⟨%Herr, %c, %Vc, %HcscV, Hsnap, #HsvS⟩ | %Herr)
     rotate_left
     · -- `ErrSnapOutOfDate`: `errors.Is` is `true`, return
       obtain ⟨-, Herr⟩ := Herr
@@ -363,10 +363,10 @@ theorem EtcdServer.snapshot.wp_proof
     icombine Heood Hxs gives %Heq
     subst Heq
     (try wp_auto)
-    wp_apply (wp_srv_createSnapshot hCS ms γs γr nk ai at' cs _ Hpos Hsz) $$ [Hstor]
+    wp_apply (wp_srv_createSnapshot hCS ms γs γr nk ai at' cs _ k0 Hpos Hsz) $$ [Hstor]
       as %snap' %err ⟨#Hlbi, Hres⟩
     · iframe #; iframe Hstor
-    icases Hres with (⟨%Herr, %c, %Hcsc, Hsnap, #HsvS⟩ | %Herr)
+    icases Hres with (⟨%Herr, %c, %Vc, %HcscV, Hsnap, #HsvS⟩ | %Herr)
     rotate_left
     · -- `ErrSnapOutOfDate`: `errors.Is` is `true`, return
       obtain ⟨-, Herr⟩ := Herr
@@ -446,10 +446,12 @@ theorem EtcdServer.snapshot.wp_proof
       -- (wal-link L3, F2; Hm1 route (B)) the snapshot's metadata canonical at the presence bit `al` of its
       -- conf state's `AutoLeave` pointer (`srv_smPtsV_metaC`: `CreateSnapshot`'s clone sets every other pointer)
       ihave ⟨%al, %ufm, #Hm1⟩ := srv_smPtsV_metaC pm _ $$ HmV
-      -- (F2) the conf state the voters' (`Hcsc`): not the zero one, the record below layer 1's bound
+      -- (F2) the conf state the applied members' (`Hcsc`, among the voters; C2): not the zero one, the record below layer 1's bound
       -- (`srv_csF2`, the cluster's voters `srvRaftLogInv_cfg`); the index below `2^61` (the snapshot valid)
       ihave %Hcfg := srvRaftLogInv_cfg γr.raft $$ Hrli
-      obtain ⟨HF2z, HF2e⟩ := srv_csF2 c γr.raft.raft.cfg Hcsc Hcfg.1 Hcfg.2
+      obtain ⟨Hcsc, HVne, HVsub⟩ := HcscV
+      obtain ⟨HF2z, HF2e⟩ := srv_csF2 c Vc Hcsc HVne
+        (Nat.lt_of_le_of_lt (GMap.subseteq_size HVsub) Hcfg.2)
         (memSnapMade ai at' c []).Metadata' rfl
       ihave #HsvS2 := HsvS
       iunfold snapshotValid at HsvS2

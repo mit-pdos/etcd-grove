@@ -4,7 +4,7 @@ dynamic clause of a snapshot's configuration certificate (`raftSnapCert`, `Ghost
 a committed prefix.
 
 The dynamic clause says that every full-log prefix with records (`logRecs γ base0 fp`) ending at the
-snapshot's id (`FullOk k.sid fp`) folds to the snapshot's configuration (`D.fold fp = some
+snapshot's id (`FullOk k.sid fp`), from the end of bootstrap on, folds to the snapshot's configuration (`D.fold fp = some
 k.cfgM`). A committed prefix `L` of that length and last term is the only such prefix
 (`committedRecs_full`): a committed log is the bootstrap log's prefix or a commit fact's log, which
 has records (`isCommitted_recs`), and two full logs with records ending at one id are equal
@@ -108,12 +108,12 @@ theorem committedRecs_full (γ : RaftNames) (L fp : List EntryM) (b : entryID) :
 
 /-- **A dynamic snapshot certificate from a committed prefix** (stage U2): the snapshot `k` at the
 id of the committed prefix `L` (its length and last term), whose lists are well formed
-(`SnapListsOk`) and denote the mode's fold of `L` over decisions recorded (`decLb`), is certified. -/
+(`SnapListsOk`) and denote the mode's recorded fold from the end of bootstrap on, is certified. -/
 theorem raftSnapCert_make_dyn (γ : RaftNames) (E : CoPset) (L : List EntryM) (k : SnapTrip)
     (D : DynCfg) (M : DecMap) :
     ↑(raftLogN γ) ⊆ E → γ.dyn = some D →
     L.length = uint.nat k.sid.index' → L.getLast?.map EntryM.Term' = some k.sid.term' →
-    SnapListsOk k → D.fold M L = some k.cfgM →
+    SnapListsOk k → (∃ c, D.fold M L = some c ∧ (γ.reBoot.length ≤ L.length → c = k.cfgM)) →
     ⊢ raftCommitInv (GF := GF) γ -∗ isCommitted γ L -∗ decLb γ M ={E}=∗ raftSnapCert γ k := by
   intro HE HD HlenN Hlast Hok Hfold
   have Hlen : (L.length : Int) = uint.Z k.sid.index' := by rw [HlenN]
@@ -133,7 +133,10 @@ theorem raftSnapCert_make_dyn (γ : RaftNames) (E : CoPset) (L : List EntryM) (k
     cases HD'
     iexists M
     iframe HM
-    ipureintro; exact Hfold
+    ipureintro
+    obtain ⟨c,hs,hc⟩ := Hfold
+    intro hb
+    rw [hs,hc hb]
   unfold snapAtOk
   iright
   iexists L, M

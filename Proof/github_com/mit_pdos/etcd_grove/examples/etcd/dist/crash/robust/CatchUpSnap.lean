@@ -79,8 +79,8 @@ theorem catchUp_snapValid (γ : SrvRaft) (ci t : w64) (D : backend.Data) (c : Co
       iframe Hinv H2
     · exfalso; have := H3.1; omega
   imod Hcsm with %Hcsm
-  imod (srv_snap_cert_lb (GF := GF) ⟨γ, [], W64 0⟩ (l.take (uint.nat ci)) ci t c h61 (by have := Hcfg.2; omega)
-    hl' hlt (Hcsm c hv3)) $$ [Hinv Hl'] with #Hcert
+  imod (srv_snap_cert_lb (GF := GF) ⟨γ, [], W64 0⟩ (l.take (uint.nat ci)) ci t c γ.cfg h61 (by have := Hcfg.2; omega)
+    hl' hlt Hcfg.1 ((GMap.elem_of_subseteq _ _).2 fun _ h => h) (fun _ => rfl) (Hcsm c hv3)) $$ [Hinv Hl'] with #Hcert
   · iframe Hinv Hl'
   imodintro
   iapply snapshotCert_valid γ.cl srvClusterN (memSnapMade ci t c []) (by simp only [memSnapMade]; word) h61
