@@ -51108,3 +51108,26 @@ the trivial ones take `openPreR_of_openPre`.
 - **Status:** recorded; not coded (lead 46 stopped at the statement). Consumers: `bornROpen_crash`/`_revive`,
   `bornRun_crash`/`_revive`, `bornRen_crash`/`_revive`, `restDBX_crash`, `runB_crash`, and the destructs in `RecvBody`,
   `DataBornRmSup`, `RestartDataProbe`.
+
+## I-S, I-W. The fresh core starts raft at the seam's snapshot hook: `walK.sd := Sd`, the received row from the opened store (T1 lead 19, 2026-12-13)
+- **Spec:** `codeR_lend.law` (`skel/Specs/NewServerFresh.lean`) gives `rnFreshLendK … (fun _ => True) …`, and
+  `NewServer.wp_proofFreshCore` starts raft's node (`NodeStartSpec`) at `sdK := fun _ => True`, its `#Hsdr` row proved
+  trivially (`Hsdr0`). The node's WAL durability `γrn.walK.sd` is then `True`, not the seam's hook `K.Sd`.
+- **Defect:** the fresh WAL durability's snapshot hook carries no evidence: a snapshot saved by the apply thread or
+  received is durable at `True`, so nothing downstream can read the WAL's snapshot record back as the store's
+  `srvSnapSd γsd γf` (the restart reads it so, `walSnapDur (srvSnapSd …)`). HANDOFF.lead16 "Task 3".
+- **Change (decided):**
+  - `codeR_lend.law` quantifies the hook: `∀ … (sd : w64 → IProp GF), … rnFreshLendK γ id h x sd Qr Qa` (the producer
+    `codeR_lendR` is already generic; `facadeI_codeRLend_at` passes `sd`).
+  - `NewServer.specFreshK` gains one persistent premise `"#Hsdr"`: `□ (snapAvailR γma 0 -∗ (R.FD L).isDataStoreO γds -∗
+    (R.FD L).isDataStoreO γds ∗ <the received row at Sd>)` (the row is `seamRecvRow γ id Sd`, written out, as
+    `NodeStartSpec`'s `#Hsdr`). The core runs `NodeStartSpec` at `sdK := Sd`, `sdO := Sd`; `rnWalTokA`'s own-snapshot
+    conversion is then the identity.
+  - `newServerFresh_to_handover_of_core` takes `hRecv`: at the member's raft names `{c.γ with reg := r}` and snapshot
+    location `γsd`, the member invariant, the data store's pin `pinF γds γf` and `snapAvailR γma 0` and the opened store
+    give the row at `(KS L γw γds γf).Sd` (the store given back). It builds `#Hsdr` from `codeFresh`'s `#Hmi` and the
+    pin of `hDhP` at the floor `γf` it already passes as `Sd`'s.
+  - `X04.freshRecv` proves `hRecv` at `member … a` from `recv_row` (member-start lead 26, `crash/restart/RecvRow.lean`)
+    over `isDataStoreOB` (`bornPinD_agree`, `snapDirInvH_bare`), given `(a.seams L γw γd γf).Sd = srvSnapSd γsd γf`
+    (`rfl` at `X04.seams`, a new hypothesis `hsd` of `fresh_of_bootstrap`, `fresh_linked`, `fresh_linked_fdb`).
+- **Status:** coding.
