@@ -48008,3 +48008,19 @@ credit at the receive site. The live store can then certify the image or
 the removal floor before SaveSnap. The WAL consumes the persistent result
 at that exact index. A plain node can still supply its hook directly.
 No change to the storage law, the transport, or the final statement.
+
+## Member/Start lead 24b: the owner-held restart's node at a seam over one handoff law (2026-12-13)
+
+I-R, I-W, I-S, I-N. `NodeStartSpecRK γr id sdK Pr Qo` (W61, `codeR_restart.lawSeam`) is proved once, generic in the
+seam, by `raftNode_of_RestartNodeSeam` (new linking file `crash/restart/CodeRRestartSeamLinked.lean`), a copy of
+`raftNode_of_RestartNode` at `ln = some ⟨x, True, fun νk => ∀ n, ⌜n.walK = νk⌝ -∗ Qo n⟩`, over one hypothesis,
+`seamStart.law` (new defs module `crash/restart/RestartSeamStartDefs.lean`): from `Pr hw σ S`, `notCrashed` and the
+restart's facts (records' view, `StorageHoldsHF`, `σ.b ≤ |A₀| ≤ σ.commit`, cluster, snapshot certificate, both logs
+committed), an update at `⊤` giving `notCrashed` back and the owner-held row of `rnBootWal` (durability at `x`, hook
+`sdK`, history `hw`; the vacancy at `x`), `cmtBefore` and the replay seed's facts at `S` (taken by the store, which
+holds `raftState S` until the allocation), the seam's `Qo` as a one-shot wand at the node's names, and
+`isRaftNode`'s received-snapshot row at `sdK` (#92 7666584121). Its producer at X04's seam is the store's (codex-1's
+`seamHandoff`, #92 7666274921); the interface is lead 23b's 7666370735 with `Qo` linear instead of persistent and
+`A₀`'s bounds in place of `|A₀| ≤ S.commit`. Raft's view is passed as given: `RestartNode` at `(|A₀|, m)` with the
+premise's `confView` (no `min`, `|A₀| ≤ σ.commit`), `srvCfgOkN` from 23a's `m = simple (srvMemIds 0 boot k0 A₀)`.
+No trusted text, axiom or theorem A statement changes.
