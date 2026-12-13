@@ -1,0 +1,155 @@
+/- Lean-first (no Rocq counterpart).
+
+**The fresh WAL keep's crash after the handover, from raft's lender** (WAL lead 4, `ImgR.walHandover.spec` over WalU;
+the consumer half of codex-1's rule-1 test; I-W, I-R). After `Start`'s handover the WAL store keeps the deposit's
+crash tokens (`tk`, the stop) in its kit (`WalU.storeKitU`) until the crash. The keep holds:
+* the lend's persistent record at the deposit `νk` and the lent WAL `h` (`lendRecP`: the store's invariant, the area's
+  persistent part, the lend record discarded at `νk`'s deposit names, the lent marker at mark 0), what `Qa νk` carries
+  out of raft's lend (`codeR_lendR`'s give);
+* raft's lender `raftLendInv` and its crash token `γK`, with the store's crash token `preW γw`.
+
+At the crash the lender's arm `A` is refuted by the record (against `walUnlentU`), arm `C` by `γK`; arm `B`'s lent token
+gives the not-lent token `lendArm`, and the lender is closed crashed with `γK`. The store's lent arm then gives the kit's
+tokens and the residue at mark 0 (`walU_lentImgK0_of_lentP`, `walU_lentImgK0_of_lent`'s proof over `lendArm ∗ lendRecP`):
+exactly what `walKeep_crashK_img0`'s `tokW` takes.
+
+Defs tier: lemmas over hypotheses, no proof of a Go function. -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalULentProd
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FacadeRaft
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+namespace Skel
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+
+section lrec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+
+/-- **The lend's persistent record** (I-W, I-R): `WalU.walLentR`'s persistent part at the lent WAL `h` and the deposit
+`νk` (all of it but the not-lent token and the handed quarter): the store's invariant, the area's persistent part, the
+lend record discarded at `νk`'s deposit names, the lent marker at mark 0. -/
+def lendRecP (ℓ : WalU.WalLoc) (γw : GName) (h : WalH GF) (νk : WalNamesK GF) : IProp GF :=
+  iprop(WalU.storeInv h.toWalA γw ∗ WalU.walAreaKeepU ℓ h.toWalA ∗
+    dghostVar (GF := GF) (WalU.auxUOf γw).2.1 DFrac.discard (WalU.depNamesU νk) ∗
+    Perennial.EtcdGrove.Robust.walLentAt h h.md 0)
+
+instance lendRecP_persistent (ℓ : WalU.WalLoc) (γw : GName) (h : WalH GF) (νk : WalNamesK GF) :
+    Persistent (lendRecP ℓ γw h νk) := by
+  unfold lendRecP; infer_instance
+
+/-- The lent token is the not-lent token, the handed quarter and the persistent record. -/
+theorem walLentR_split (ℓ : WalU.WalLoc) (γw : GName) (h : WalH GF) (νk : WalNamesK GF) :
+    WalU.walLentR ℓ γw h νk ⊢ WalU.lendArm γw ∗ lendRecP ℓ γw h νk := by
+  iintro H
+  iunfold WalU.walLentR at H
+  icases H with ⟨Hn, -, #Hsi, #Hkp, #Hrec, #Hla⟩
+  iframe Hn
+  iunfold lendRecP
+  iframe Hsi Hkp Hrec Hla
+
+/-- The record refutes the WAL's unlent evidence (the lend record whole against discarded). -/
+theorem lendRecP_unlent (ℓ : WalU.WalLoc) (γw : GName) (h : WalH GF) (νk : WalNamesK GF) :
+    ⊢ lendRecP ℓ γw h νk -∗ WalU.walUnlentU γw -∗ False := by
+  iintro #Hr Hu
+  iunfold lendRecP at Hr
+  icases Hr with ⟨-, -, #Hrec, -⟩
+  iunfold WalU.walUnlentU at Hu
+  icases Hu with ⟨%v, Hu⟩
+  ihave %Hv := dghostVar_valid_2 (WalU.auxUOf γw).2.1 v (DFrac.own 1) _ DFrac.discard $$ Hu Hrec
+  exfalso
+  have h := (DFrac.valid_own_op_discard (q := 1)).1 Hv.1
+  exact absurd h (by simp)
+
+end lrec
+
+section ho
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [Sf : ExtSemantics Fs.fsExt] [Of : Fs.FsSemOk] [Hf : HasExt Fs.fsExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **The fresh keep's crash tokens from raft's lender** (I-W, I-R; see the module's docstring): the lender, its crash
+token `γK`, the lend's record at `(h, νk)`, the store's crash token and `crashed` give the deposit's crash and stop
+tokens and the store's lent residue at mark 0; the lender and the store are closed crashed. -/
+theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : SrvRaft) (id : w64) (γB γK γw : GName)
+    (h : WalH GF) (νk : WalNamesK GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+    ⊢ raftLendInv γn id γB γK (WalU.walUnlentU (GF := GF)) (WalU.walLentR ℓ) γw -∗ lendRecP ℓ γw h νk -∗
+      token (GF := GF) γK -∗ WalU.preW γw -∗ crashed (hC := (atCtx L).goose_crashGS) ={⊤}=∗
+      token νk.tk ∗ token νk.ν.stop ∗ walLentImgK0 L ℓ h 0 := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  iintro #Hinv #Hrp HK Hpre #Hcr
+  iunfold raftLendInv at Hinv
+  imod inv_acc (show (↑raftLendN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
+  ihave Hx : ▷ (WalU.lendArm (GF := GF) γw ∗ token (GF := GF) γK) $$ [Hi HK]
+  · inext
+    icases Hi with (⟨-, HU⟩ | ⟨%νk', %h', -, -, HL⟩ | ⟨-, HK2⟩)
+    · iexfalso; iapply lendRecP_unlent ℓ γw h νk $$ Hrp HU
+    · ihave ⟨Hn, -⟩ := walLentR_split ℓ γw h' νk' $$ HL
+      iframe Hn HK
+    · iexfalso; iapply token_exclusive $$ HK HK2
+  haveI : Timeless (WalU.lendArm (GF := GF) γw) := by unfold WalU.lendArm; infer_instance
+  imod Hx with ⟨Hn, HK⟩
+  imod Hclose $$ [HK] with -
+  · inext; iright; iright; iframe Hcr HK
+  -- the store's lent arm (`walU_lentImgK0_of_lent`'s proof over `lendArm ∗ lendRecP`)
+  iunfold lendRecP at Hrp
+  icases Hrp with ⟨#Hsi, #Hkp, #Hrec, #Hla⟩
+  ihave #Hsi' := Hsi
+  iunfold WalU.storeInv at Hsi'
+  imod inv_acc (show (↑WalU.walStoreUN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hsi' with ⟨Hi, Hclose⟩
+  iunfold WalU.preW at Hpre
+  imod Hi with (Hb | ⟨-, Ht2⟩)
+  rotate_left
+  · iexfalso; iapply token_exclusive $$ Hpre Ht2
+  iunfold WalU.storeBody at Hb
+  icases Hb with (⟨-, Hn2⟩ | ⟨Hl, Hkit⟩)
+  · iexfalso; iunfold WalU.lendArm at Hn Hn2; iapply token_exclusive $$ Hn Hn2
+  iunfold WalU.storeKitU at Hkit
+  icases Hkit with ⟨%tk, %st, %vw, %ok, Hr, Htk, Hst, -, -⟩
+  icases dghostVar_agree _ _ _ _ _ $$ Hrec Hr with %hrec
+  simp only [WalU.depNamesU, Prod.mk.injEq] at hrec
+  obtain ⟨rfl, rfl, -, -⟩ := hrec
+  iunfold WalU.storeLent at Hl
+  icases Hl with ⟨%i, %x, %h0, -, -, ⟨Hct, -⟩, -, -, -⟩
+  imod Hclose $$ [Hpre] with -
+  · inext; iright; iframe Hcr Hpre
+  ihave #Hsh : Fs.osSharedInv (L := atCtx L) h.R $$ []
+  · iapply Perennial.EtcdGrove.etcd_dist.Robust.walAreaInv_shared L h.toWalA
+      (h.toWalA.has.sem_eq.symm.trans Hf.sem_eq)
+    iunfold WalU.walAreaKeepU at Hkp
+    icases Hkp with ⟨-, #Hai⟩
+    iexact Hai
+  imodintro
+  iframe Htk Hst
+  iunfold walLentImgK0
+  isplitr
+  · iexact Hkp
+  isplitl [Hct]
+  · iexact Hct
+  isplitr
+  · iexact Hla
+  iexact Hsh
+
+end ho
+
+end Skel
+end etcd_dist
+end EtcdGrove
+end Perennial
