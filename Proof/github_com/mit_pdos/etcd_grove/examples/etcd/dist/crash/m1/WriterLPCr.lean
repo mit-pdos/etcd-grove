@@ -83,18 +83,18 @@ theorem lpPut_crOpt (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γw : 
     (hpA : uint.Z γr.raft.ai0 + A.length = uint.Z st.p)
     (hcS : kvClaim γr.kv (A ++ [m]) = c + W64 1) (hnw : c + W64 1 ≠ c) :
     iprop(inv applyN (consInv (GF := GF) γ TRow.triv (crLink γr γw k0 γil)) ∗ srvLatePub γw γr E ∗
-      srvRLogLb γr.raft (A ++ [m])) ⊢ lendHalf γw false -∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c -∗
+      srvRLogLb γr.raft (A ++ [m])) ⊢ lendRead γw false -∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c -∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c -∗
       applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
-      lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
+      lendRead γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) ∗
       applyThreadOpt γ qo { st with k := m.index, pending := true } := by
   iintro ⟨#Hinv, #Hp, #Hb⟩ Hl H1 H2 Hst
   rw [applyThreadOpt_eq_Q]
   imod (consInv_keepQ γ (qo.getD (1 : Qp).half) { st with k := m.index, pending := true } (crLink γr γw k0 γil)
-    iprop(lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c ∗
+    iprop(lendRead γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c ∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c ∗ srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]))
-    iprop(lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
+    iprop(lendRead γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1)) (by
       iintro ⟨⟨Hl, H1, H2, #Hp, #Hb⟩, HL, Hrel⟩
       ihave #Hq := Hp

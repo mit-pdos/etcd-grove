@@ -33,9 +33,18 @@ def SnapshotRow.timerOwn (p : GName) (γ : MvccName) (d : mvcc.KBReal) : IProp G
 abbrev SnapshotRow.installed (p : GName) (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG)) :
     SnapshotRow (GF := GF) where
   own := SnapshotRow.timerOwn p
+  carry := fun _ => iprop(True)
   be := fun s E lw => iprop(srvBeOwnLent s E lw ∗ ∃ d : mvcc.KBReal,
     ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ SnapshotRow.timerOwn p E.γ d)
-  view := by intros; exact ⟨.rfl, .rfl⟩
+  view := by
+    intro s E lw
+    refine ⟨?_, ?_⟩
+    · iintro ⟨Hbo, Hrow⟩
+      isplitl [Hbo]; · iexact Hbo
+      isplitr; · itrivial
+      iexact Hrow
+    iintro ⟨Hbo, -, Hrow⟩
+    iframe Hbo Hrow
   excl := by
     intro γ d P M hm
     iintro ⟨Hown, HB⟩
@@ -81,9 +90,20 @@ theorem SnapshotRow.packInstalled (p ρ g : GName) (γ : MvccName) (d : mvcc.KBR
         TimerSlot.observing γ d g ={N}=∗ srvShareQ γ d) ⊢ SnapshotRow.timerOwn p γ d := by
   iintro H; iunfold SnapshotRow.timerOwn; iexists ρ, g; iexact H
 
+/-- Startup can publish the timer from its backend quarter before the
+post-lock observer and apply thread split the lend flag. -/
+theorem SnapshotRow.publishQuarter (p : GName) (kv : GoInterface) (γ : MvccName)
+    (d : mvcc.KBReal) (ρ : GName) (M : CoPset) :
+    ghostVar (GF := GF) p (1 : Qp).half ρ ∗ isMvcc kv γ ∗ srvShareQ γ d ={M}=∗
+      □ SnapshotRow.timer γ d ρ ∗ SnapshotRow.timerOwn p γ d := by
+  iintro ⟨Hp, H⟩
+  imod SnapshotRow.publishShare kv γ d ρ M $$ H with ⟨%g, #Htimer, Hobs, Hret⟩
+  imodintro; iframe Htimer
+  iapply SnapshotRow.packInstalled p ρ g γ d $$ [$Hp $Hobs $Hret]
+
 /-- Publish from the backend share constructed at startup or after Restore.
-Keep the timer's read rule outside the apply row so the timer can run
-between entries. -/
+The timer's read rule and one quarter of the lend flag go to the commit
+observer. The other quarter stays with the apply thread. -/
 theorem SnapshotRow.publishInstalled (p : GName)
     (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
     (C : AuthC) (s : Loc) (A : apply.AEnv GF) (γw : GName) (γA : ApplyNames)
@@ -92,17 +112,16 @@ theorem SnapshotRow.publishInstalled (p : GName)
     ghostVar p (1 : Qp).half ρ ∗ isMvcc A.kv A.γ ∗
       srvApplyKVC C s A γw γA lw x st (Ch := Ch) ={M}=∗
     ∃ d : mvcc.KBReal, ⌜A.BkTie = srvBkTie d⌝ ∗ □ SnapshotRow.timer A.γ d ρ ∗
-      srvApplyKVC C s A γw γA lw x st ((SnapshotRow.installed p hSnap).be s A lw) Ch := by
-  iintro ⟨Hp, H⟩
-  imod SnapshotRow.publish hSnap C s A γw γA lw ρ x st M Ch $$ H with
-    ⟨%d, %g, %hd, #Htimer, HKV, Hret⟩
+      lendRead lw false ∗ srvApplyKVC C s A γw γA lw x st ((SnapshotRow.installed p hSnap).be s A lw) Ch := by
+  iintro ⟨Hp, Hmv, HKV⟩
   iunfold srvApplyKVC at HKV
   icases HKV with ⟨%ua, Hua, #Hap, Hkv, Hbo, Hra, Har, Hw, Hrd⟩
-  icases ((SnapshotRow.live g hSnap).view s A lw).1 $$ Hbo with ⟨Hbo, %b, %hb, #Hi, Hobs⟩
-  have hbd : b = d := srvBkTie_inj b d (hb.symm.trans hd)
-  subst b
+  icases srvBeOwn_share s A $$ Hbo with ⟨Hbo, %d, %hd, #Hi, Hq⟩
+  icases (srvBeOwnLentFull_split s A lw).1 $$ Hbo with ⟨Hbo, Hlend⟩
+  imod SnapshotRow.publishQuarter p A.kv A.γ d ρ M $$ [$Hp $Hmv $Hq] with ⟨#Htimer, Hown⟩
   imodintro; iexists d; iframe Htimer
   isplitr; · ipureintro; exact hd
+  isplitl [Hlend]; · iexact Hlend
   iunfold srvApplyKVC
   iexists ua
   isplitl [Hua]; · iexact Hua
@@ -115,9 +134,11 @@ theorem SnapshotRow.publishInstalled (p : GName)
     isplitl [Hw]; · iexact Hw
     iexact Hrd
   iapply ((SnapshotRow.installed p hSnap).view s A lw).2
-  iframe Hbo; iexists d; iframe Hi
+  isplitl [Hbo]; · iexact Hbo
+  isplitr; · itrivial
+  iexists d; iframe Hi
   isplitr; · ipureintro; exact hd
-  iapply SnapshotRow.packInstalled p ρ g A.γ d $$ [$Hp $Hobs $Hret]
+  iexact Hown
 
 /-- The old ticket and the row agree before the generation is advanced.
 The withdrawal uses that old retirement and returns the quarter to Restore.
@@ -135,6 +156,29 @@ theorem SnapshotRow.withdrawInstalled (p ρ ρ' : GName) (γ : MvccName) (d : mv
   imod Hret $$ %N %ht %hm Hretired Hobs with Hq
   imod ghostVar_update_halves ρ' p _ _ $$ Hp Ht with ⟨Hp, Ht⟩
   imodintro; iframe Hq Hp Ht
+
+/-- A successful replacement retires the same writer as the timer ticket.
+Return the flag half to SetBackend and the MVCC quarter to Restore.
+The two new pin halves go to the new ticket and the new timer. -/
+theorem SnapshotRow.retireInstalled (p ρ ρ' : GName)
+    (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (lw : GName) (d : mvcc.KBReal)
+    (htie : E.BkTie = srvBkTie d)
+    (N : CoPset) (ht : ↑SnapshotRow.timerN ⊆ N) (hm : ↑mvccN ⊆ N) :
+    (SnapshotRow.installed p hSnap).be s E lw ∗ ghostVar p (1 : Qp).half ρ ∗
+      srvRetired ρ ∗ lendRead lw false ={N}=∗
+    srvBeOwnLentFull s E lw ∗ inv shareN (srvShare E.γ d E.γl) ∗ srvShareQ E.γ d ∗
+      ghostVar p (1 : Qp).half ρ' ∗ ghostVar p (1 : Qp).half ρ' := by
+  iintro ⟨Hbo, Ht, #Hret, Hlend⟩
+  icases ((SnapshotRow.installed p hSnap).view s E lw).1 $$ Hbo with
+    ⟨Hbo, -, %b, %hb, #Hsh, Hown⟩
+  have hbd : b = d := srvBkTie_inj b d (hb.symm.trans htie)
+  subst b
+  imod SnapshotRow.withdrawInstalled p ρ ρ' E.γ d N ht hm $$ [$Hown $Ht $Hret] with H
+  imodintro
+  isplitl [Hbo Hlend]
+  · iapply (srvBeOwnLentFull_split s E lw).2 $$ [$Hbo $Hlend]
+  iframe Hsh H
 
 end timer
 end EtcdGrove

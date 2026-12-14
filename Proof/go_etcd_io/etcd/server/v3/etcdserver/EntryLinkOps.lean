@@ -65,10 +65,10 @@ structure EntryLinkOps
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-        applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
+        applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
       (bucketPred γr k0 γ.ph.ls) membership.clusterBkts bk bk'
 

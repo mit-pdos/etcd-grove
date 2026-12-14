@@ -63,8 +63,8 @@ structure NormalLinkOps (links : ReadNames → Nat → GName → TLink GF) (qo :
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
     (hlt : uint.Z st.p < uint.Z m.index),
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
-      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThreadOpt γ qo st ={⊤}=∗
-      lendHalf γw false ∗ applyThreadOpt γ qo st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m]))
+      srvRLogLb γr.raft (A ++ [m]) -∗ lendRead γw false -∗ applyThreadOpt γ qo st ={⊤}=∗
+      lendRead γw false ∗ applyThreadOpt γ qo st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m]))
   skip : ∀ (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
     (A : List EntryModel) (m : EntryModel) (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
     (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z i) (hk : keepsRestE m)
@@ -87,13 +87,13 @@ structure NormalLinkOps (links : ReadNames → Nat → GName → TLink GF) (qo :
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗
       (hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
         unbumpWit γw) -∗
       ∃ x : (srvApi.srvChan γ γw).X, (srvApi.srvChan (GF := GF) γ γw).I x ∗
         ((((srvApi.srvChan γ γw).I x ∗ ⌜apply.closeOk c rq log lg T X log⌝) ∨ ∃ pend,
           (srvApi.srvChan γ γw).O pend x ∗ ⌜apply.closeOk c rq log lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗
         batchLockInv γ TM ∗ (applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
-          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw))
+          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw))
   /-- (2026-12-14, #92 7705547907) a lease-primary entry's claim put: the batch lock's `½` and the thread's `⅜` of
   the claim at `c` join the link's slot and move to `c + 1` (`lpCl_link`'s `hput`). -/
   lpPut : ∀ (γ : ApplyNames) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
@@ -101,10 +101,10 @@ structure NormalLinkOps (links : ReadNames → Nat → GName → TLink GF) (qo :
     (hpA : uint.Z γr.raft.ai0 + A.length = uint.Z st.p)
     (hcS : kvClaim γr.kv (A ++ [m]) = c + W64 1) (hnw : c + W64 1 ≠ c),
     iprop(inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ∗ srvLatePub γw γr E ∗
-      srvRLogLb γr.raft (A ++ [m])) ⊢ lendHalf γw false -∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c -∗
+      srvRLogLb γr.raft (A ++ [m])) ⊢ lendRead γw false -∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c -∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c -∗
       applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
-      lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
+      lendRead γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) ∗
       applyThreadOpt γ qo { st with k := m.index, pending := true }
   /-- (2026-12-14, #92 7705547907) a lease-primary entry's close, the thread's `⅜` kept (`lpCl_link`'s `hclose`). -/
@@ -183,9 +183,9 @@ structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-        applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+        applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       (prs γr k0 γ.ph.ls) membership.clusterBkts
       (apply.restLeasesWith f ids (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))).bk
       (apply.restAfter rq true
@@ -223,12 +223,12 @@ def NormalCmpOps (links : ReadNames → Nat → GName → TLink GF) (qo : Option
     (hdec : apply.irrDecode m.data = some rq) (hcp : compactPropOk rq)
     (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A),
     let Pre := iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-      applyBackend γ ci b ∗ lendHalf lw false ∗
+      applyBackend γ ci b ∗ lendRead lw false ∗
       ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
         uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
       □ Tripc γr.raft.raft.cl m.index m.term rt ∗ unbumpWit lw)
     let Post := iprop(applyThreadOpt γ qo ⟨m.index,m.index,m.index,false⟩ ∗
-      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ unbumpWit lw)
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ unbumpWit lw)
     apply.bkWT d ∗ apply.bkRT d ∗ kvInv γr.raft γr.kv ∗ inv applyN (consInv γ TRow.triv (links γr k0 lw)) ∗
       srvLatePub lw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ HkS γ ci γr.raft.raft.cl TM lw #E.f ⊢
       |={⊤}=> ∃ Q : IProp GF, apply.bkToks true E (Chan γ lw) c rq log T (fun _ => True)

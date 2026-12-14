@@ -118,7 +118,7 @@ theorem writer_publish_applied (Hp : mvcc.api.persistent.law (GF := GF))
       latePub lw nm -∗ dghostVar (p bk) (DFrac.own (1 : Qp).half) false -∗ O
       ={(⊤ ∖ ↑bk.γB.db.ns) ∖ ↑cmtN}=∗
       kvApplied γr.raft γr.kv B x ∗ srvApplyKVW E Ch ua x ∗ srvRest E γr k0 B ∗
-      srvBeOwnLent srv E lw ∗ dghostVar (p bk) DFrac.discard true ∗ O ∗ hkSavedRows γr k0 S := by
+      srvBeOwnLentFull srv E lw ∗ dghostVar (p bk) DFrac.discard true ∗ O ∗ hkSavedRows γr k0 S := by
   intro I Pk O
   iintro #Hi Hkv Ha Hr Hb #Hpub Hflag Ho
   icases srvBeOwn_share srv E $$ Hb with ⟨Hb, %d, %hd, #Hsh, Hq⟩

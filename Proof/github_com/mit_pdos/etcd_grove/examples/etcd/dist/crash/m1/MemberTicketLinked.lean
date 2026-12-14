@@ -197,6 +197,7 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
       |==> ∃ (g : DataGB) (γt γc ρ gic gout : GName) (Qr : Ino → IProp etcdDistGF)
                (Qu Qo : Option (Nat × Nat × Ino) × Ino → IProp etcdDistGF),
         ⌜gnAtB g γf⌝ ∗ bootClosed g.γb ∗
+        ⌜∀ y, (Qo y ⊢ srvRetired ρ0)⌝ ∗
         renStep (snap.snapDBPath (config.snapDirOf C.dd) j) path γo
           (some (1 : Qp).half) (some srvRowShare) J F Qr ∗
         (∀ is : Ino, fileAtID path srvRowShare is J Qr -∗ £ 3 -∗
@@ -223,12 +224,13 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     (fun a b hab => walLbN_mono (memberNr c d i L) L γf a b hab)
     ρ0 g hg γ π j J old D γo F hlive rfl
   imod h $$ Hcl Hnz Hwr Hwl Hconf Htk with
-    ⟨%γt, %γc, %ρ, %gic, %gout, %Qr, %Qu, %Qo, Hren, Hnew, Hout⟩
+    ⟨%γt, %γc, %ρ, %gic, %gout, %Qr, %Qu, %Qo, %hRet, Hren, Hnew, Hout⟩
   imodintro
   iexists g, γt, γc, ρ, gic, gout, Qr, Qu, Qo
   iframe Hcl Hren Hnew
   isplitr
   · ipureintro; exact hg
+  isplitr; · ipureintro; exact hRet
   iintro %k %γB %P %W %Pk %Pr %Hk %Lk %st Hinv Hoo Hst Hnc
   imod Hout $$ %k %γB %P %W %Pk %Pr %Hk %Lk %st Hinv Hoo Hst Hnc with
     ⟨Hnc, #Hret, Hst, Hwr, Hclose⟩

@@ -1653,12 +1653,33 @@ def srvBeOwn (s : Loc) (E : apply.AEnv GF) (γw : GName) : IProp GF :=
 /-- (d6 step a2, 2026-12-08) **The apply thread's part of `s.be` with the row's quarter lent** (`srvBeOwn` without
 `srvShareQ`): what `Restore` leaves, having taken the old backend's share whole for good (`srvBeOwn_share`), until
 `s.be`'s swap (`srv_be_swap`). -/
-def srvBeOwnLent (s : Loc) (E : apply.AEnv GF) (γw : GName) : IProp GF :=
+def srvBeOwnLentFull (s : Loc) (E : apply.AEnv GF) (γw : GName) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
     srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false ∗
     inv shareN (srvShare E.γ d E.γl) ∗ lendHalf γw false ∗ unbumpWit γw)
+
+/-- The resource ordinary entries borrow while the caller keeps the other quarter. -/
+def srvBeOwnLent (s : Loc) (E : apply.AEnv GF) (γw : GName) : IProp GF :=
+  iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
+    srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
+    dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
+    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false ∗
+    inv shareN (srvShare E.γ d E.γl) ∗ lendRead γw false ∗ unbumpWit γw)
+
+theorem srvBeOwnLentFull_split (s : Loc) (E : apply.AEnv GF) (lw : GName) :
+    srvBeOwnLentFull (GF := GF) s E lw ⊣⊢ srvBeOwnLent s E lw ∗ lendRead lw false := by
+  unfold srvBeOwnLentFull srvBeOwnLent
+  constructor
+  · iintro ⟨%d, %hd, Hbe, Hg, Hro, Hpl, Hrt, Hlv, Hsh, Hlh, Hub⟩
+    ihave ⟨Ha, Hb⟩ := (lendHalf_split lw false).1 $$ Hlh
+    isplitr [Hb]
+    · iexists d; iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Ha Hub; ipureintro; exact hd
+    iexact Hb
+  iintro ⟨⟨%d, %hd, Hbe, Hg, Hro, Hpl, Hrt, Hlv, Hsh, Ha, Hub⟩, Hb⟩
+  ihave Hlh := (lendHalf_split lw false).2 $$ [$Ha $Hb]
+  iexists d; iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hlh Hub; ipureintro; exact hd
 
 /-- **The apply thread's applier state at its current lessor window** (auth-lease S4 item 7b F4, option (A)): the apply
 package's `applyKV` at a copy of `E` with the window `w` the apply thread holds open between entries (the server's base
@@ -2311,13 +2332,13 @@ theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
 (d6 step a2, 2026-12-08) the row's quarter taken out (`Restore`'s window: the old backend's share, whole for good),
 the part left lent (`srvBeOwnLent`). -/
 theorem srvBeOwn_share (s : Loc) (E : apply.AEnv GF) :
-    srvBeOwn (GF := GF) s E lw ⊢ srvBeOwnLent s E lw ∗ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
+    srvBeOwn (GF := GF) s E lw ⊢ srvBeOwnLentFull s E lw ∗ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
       inv shareN (srvShare E.γ d E.γl) ∗ srvShareQ E.γ d := by
   iintro H
   iunfold srvBeOwn at H
   icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ, Hlh, Hub⟩
   isplitl [Hbe Hg Hpl Hrt Hlv Hlh Hub]
-  · iunfold srvBeOwnLent
+  · iunfold srvBeOwnLentFull
     iexists d
     iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hlh Hub
     ipureintro; exact Hd
@@ -2748,11 +2769,11 @@ theorem hookSpec_runOpt (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI
     (qo : Option Qp) :
     hookSpec γ ci cl TM lw #f ⊢
       mvcc.api.hookRun (batchLockInv γ TM) f
-        iprop(applyThreadOpt γ qo st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+        iprop(applyThreadOpt γ qo st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗
           ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
             uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ srvCITriple0 cl i t rt ∗ U)
         iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := i, pending := true } ∗
-          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ U)
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ U)
         BL := by
   simp only [applyThreadOpt_eq_Q]
   cases hr : γ.rd
@@ -2798,11 +2819,11 @@ theorem hookSpec_run (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI �
     (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d) :
     hookSpec γ ci cl TM lw #f ⊢
       mvcc.api.hookRun (batchLockInv γ TM) f
-        iprop(applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+        iprop(applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗
           ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
             uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ srvCITriple0 cl i t rt ∗ U)
         iprop(hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
-          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ U)
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ U)
         BL :=
   hookSpec_runOpt γ ci cl TM lw f d st i t rt b U BL hf hrd none
 

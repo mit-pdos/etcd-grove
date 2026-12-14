@@ -14,33 +14,9 @@ noncomputable section
 
 namespace Perennial.EtcdGrove.etcd_dist.Skel
 open Iris Iris.BI Iris.ProofMode Fs backend storage
-open Perennial.EtcdGrove.Robust (atCtxD)
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors}
-
-section receipt
-variable [lctx : GoLocalContext]
-variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
-variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
-variable [G : GooseGlobalGS HasLC.hasLC GF]
-variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
-variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- The open operation has committed the replacement when it supplies Qo.
-The outgoing guard and the new running pin stay with that receipt. -/
-theorem selectedOpenQo_retired (L : GooseLocalGS GF) (g : DataGB) (γf : GName)
-    (WLb : Nat → IProp GF) (γt γc ρ ρ0 : GName) (γ : ApplyNames) (J : Ino)
-    (u : Nat) (path : GoString) :
-    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-    ∀ y, selectedOpenQo L g γf WLb γt γc ρ ρ0 γ J u path y ⊢ srvRetired ρ0 := by
-  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  intro y
-  unfold selectedOpenQo
-  iintro ⟨-, Hret, -⟩
-  iexact Hret
-
-end receipt
 
 section opened
 variable [hG : HeapGS HasLC.hasLC GF]

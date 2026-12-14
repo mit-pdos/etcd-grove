@@ -66,13 +66,13 @@ def latePublished (lw : GName) : IProp GF :=
 instance latePublished_persistent (lw : GName) : Persistent (latePublished (GF := GF) lw) := by
   unfold latePublished; infer_instance
 
-theorem lendHalf_latePublished (lw : GName) (b : Bool) :
-    lendHalf (GF := GF) lw b ⊢ lendHalf lw b ∗ latePublished lw := by
+theorem lendRead_latePublished (lw : GName) (b : Bool) :
+    lendRead (GF := GF) lw b ⊢ lendRead lw b ∗ latePublished lw := by
   iintro H
-  iunfold lendHalf at H
+  iunfold lendRead at H
   icases H with ⟨%nm, #Hp, Hg⟩
   isplitl [Hg]
-  · iunfold lendHalf; iexists nm; iframe Hp Hg
+  · iunfold lendRead; iexists nm; iframe Hp Hg
   · iunfold latePublished; iexists nm; iexact Hp
 
 /-- I-L, I-B. Persistent guarded marker for the fresh batch lock: either the `meta` bucket is still at
@@ -855,7 +855,7 @@ theorem wp_ci_advance_fresh (g lw : GName) [go_etcd_io.etcd.server.v3.etcdserver
   iframe Hpub Htrip
 
 /-- I-L, I-B. Real `EtcdServer.getTxPostLockInsideApplyHook` proof at `ciSavedFresh`: proves the exact
-untouched `savedHookQ q` spec by extracting `latePublished lw` from `lendHalf lw false` already in
+untouched `savedHookQ q` spec by extracting `latePublished lw` from `lendRead lw false` already in
 `savedHookQ`'s precondition. -/
 theorem wp_postlock_savedQ_fresh (g lw : GName) (q : Qp)
     [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
@@ -866,7 +866,7 @@ theorem wp_postlock_savedQ_fresh (g lw : GName) (q : Qp)
     (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (Lk : TLink GF)
     (hMove : lkMoveK γ Lk iprop(True))
     (hHook : ∀ (st : ApplyState) (i : w64), st.pending = false →
-      lendHalf lw false ∗ consLk γ Lk st ⊢ |==> (lendHalf lw false ∗ consLk γ Lk { st with k := i, pending := true })) :
+      lendRead lw false ∗ consLk γ Lk st ⊢ |==> (lendRead lw false ∗ consLk γ Lk { st with k := i, pending := true })) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerCI s γ ci cl TRow.triv Lk (fun _ _ => ciSavedFresh g lw cl γ) }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook"))
@@ -885,7 +885,7 @@ theorem wp_postlock_savedQ_fresh (g lw : GName) (q : Qp)
   iintro %st %i %t %rt %b %bl %rtx %rv
   wp_start as ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #HP, %Hb, Hrd⟩
   obtain ⟨hp, hi, hlt, hce, hld⟩ := Hpre
-  icases lendHalf_latePublished lw false $$ Hlh with ⟨Hlh, #Hpub⟩
+  icases lendRead_latePublished lw false $$ Hlh with ⟨Hlh, #Hpub⟩
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
   iunfold isServerCI at Hsrv
@@ -905,7 +905,7 @@ theorem wp_postlock_savedQ_fresh (g lw : GName) (q : Qp)
   · have hlst : (stLoaded γ st).pending = false ∧ i = (stLoaded γ st).p + 1 := by
       unfold stLoaded; split <;> exact ⟨hp, hi⟩
     wp_apply_core (wp_ci_hookSetQ (Rw := TRow.triv) hS (ciSavedFresh g lw cl γ) q γ ci (stLoaded γ st) i t rt hlst.1
-        hlst.2 (by unfold stLoaded; split <;> exact hlt) Lk (lendHalf lw false)
+        hlst.2 (by unfold stLoaded; split <;> exact hlt) Lk (lendRead lw false)
         (hHook (stLoaded γ st) i hlst.1)) $$ [Hst Htok Hrt Hlh] [HΦ Hmt HTM Happ Hbe Hrd]
     · iframe Hcipkg Hci Hinv Hst Htok Hrt Hlh
       iright; imodintro; iapply (next_entry_savedFresh g lw cl γ i t rt); iframe Hpub HP

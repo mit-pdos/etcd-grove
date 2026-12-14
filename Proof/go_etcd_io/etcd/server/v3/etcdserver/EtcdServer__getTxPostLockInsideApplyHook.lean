@@ -38,7 +38,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link
     (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (Lk : TLink GF) (γw : GName)
     (hMove : lkMoveK γ Lk iprop(True))
     (hHook : ∀ (st : ApplyState) (i : w64), st.pending = false →
-      lendHalf γw false ∗ consLk γ Lk st ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { st with k := i, pending := true })) :
+      lendRead γw false ∗ consLk γ Lk st ⊢ |==> (lendRead γw false ∗ consLk γ Lk { st with k := i, pending := true })) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerCI s γ ci cl TRow.triv Lk }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook"))
@@ -80,7 +80,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link
   · have hlst : (stLoaded γ st).pending = false ∧ i = (stLoaded γ st).p + 1 := by
       unfold stLoaded; split <;> exact ⟨hp, hi⟩
     wp_apply_core (wp_ci_hookSetQ (Rw := TRow.triv) hS (srvCIP cl γ.reg γ.dn) q γ ci (stLoaded γ st) i t rt hlst.1
-        hlst.2 (by unfold stLoaded; split <;> exact hlt) Lk (lendHalf γw false)
+        hlst.2 (by unfold stLoaded; split <;> exact hlt) Lk (lendRead γw false)
         (hHook (stLoaded γ st) i hlst.1)) $$ [Hst Htok Hrt Hlh] [HΦ Hmt HTM Happ Hbe Hrd]
     · iframe Hcipkg Hci Hinv Hst Htok Hrt Hlh
       -- (keepfix (c)) the applying triple's predicate, the caller's
