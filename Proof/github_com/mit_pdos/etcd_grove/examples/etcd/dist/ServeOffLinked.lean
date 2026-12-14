@@ -598,10 +598,8 @@ theorem leaseEnts_mono [EM : EtcdModel GF] (γl : GName) (ql : Loc) (ics sics : 
       (etcdLeaseGrantSpecV γl γk) (leaseRightPre γk' (etcdLeaseGrantSpec γl))
       (fun m Φ => by
         have h := etcdLeaseGrantSpecV_M (Gg := hG.goose_globalGS) γl γk γk' hk m Φ
-        unfold leaseRightPre at h
-        unfold etcdLeaseGrantSpec leaseRightPre
-        iintro ⟨-, H⟩
-        iapply h $$ H)))
+        refine Iris.BI.sep_elim_r.trans ?_
+        exact h)))
     iintro #⟨#Hlb, -, -, #H⟩
     iframe #
   split at he
@@ -649,10 +647,8 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
       (etcdLeaseGrantSpecLiveV γl γk) (leasePromisePre γk' (etcdLeaseGrantSpecLive γl))
       (fun m Φ => by
         have h := etcdLeaseGrantSpecLiveV_M (Gg := hG.goose_globalGS) γl γk γk' hk m Φ
-        unfold leasePromisePre at h
-        unfold etcdLeaseGrantSpecLive leasePromisePre
-        iintro ⟨-, H⟩
-        iapply h $$ H)))
+        refine Iris.BI.sep_elim_r.trans ?_
+        exact h)))
     iintro #⟨#Hlb, -, -, #H, -, -⟩
     iframe #
   split at he

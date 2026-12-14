@@ -36,7 +36,7 @@ group L, 2026-12-04: a theorem; until then an interim trust-boundary axiom). The
 caller's continuation is the success post. -/
 theorem Lease_Grant_dist.wp_proof (wp_Grant : lessor.Grant.spec (GF := GF) (hG := hG)) :
     Lease_Grant_dist.spec (GF := GF) (hG := hG) := by
-  intro π cl lp ep V Γ mid ctx cd ttl hlm hauth _
+  intro π cl lp ep V Γ mid ctx cd ttl hlm hauth _ hcap
   iintro %Φ ⟨#Pc, Hlt, #Hlc, #Hctx, #Hce, #HKR⟩ HΦ
   icases view.lessorRemote_of_leaseClientAt cl lp ep V Γ mid $$ Hlc with ⟨%conn, #Hrem⟩
   ihave #Hreg := view.leaseReg_of_leaseClientAt cl lp ep V Γ mid _ _
@@ -57,6 +57,8 @@ theorem Lease_Grant_dist.wp_proof (wp_Grant : lessor.Grant.spec (GF := GF) (hG :
     isplitr
     · unfold etcdLeaseGrantSpecV
       iframe HKR
+      isplitr
+      · ipureintro; intro h; simp only; rw [hcap h]; unfold leaseTTLCapNs; first | rfl | decide | simp
       iintro %m %hm Hg
       isplitl []
       · ipureintro

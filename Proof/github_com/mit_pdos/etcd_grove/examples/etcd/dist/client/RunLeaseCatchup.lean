@@ -144,7 +144,7 @@ theorem RunLeaseCatchup.wp_proof
   · iunfold memberCli; iframe #
   (try wp_auto)
   -- `g1, err := leaseGrant(c3, maxLeaseTTL)`: granted at the last member's lessor
-  wp_apply (wp_leaseGrant c3 x3 (Classical.choice hV) Γ mid3 _ hAs hauth hlm hinj) $$ [$Hlt] as %g1 %gerr ⟨Hlt, Hg⟩
+  wp_apply (wp_leaseGrant c3 x3 (Classical.choice hV) Γ mid3 (W64 946080000) hAs hauth hlm hinj (fun _ => by word)) $$ [$Hlt] as %g1 %gerr ⟨Hlt, Hg⟩
   · iframe #
   icases Hg with (⟨%Hgerr, %mg, #Hg1id, #Hg1ttl, %Hg1nz, %gi, #Hg1gr⟩ | %Hgfail)
   rotate_left
@@ -177,7 +177,7 @@ theorem RunLeaseCatchup.wp_proof
   wp_for IF
   wp_if_destruct
   · (try wp_auto)
-    wp_apply (wp_leaseGrant c1 x1 (Classical.choice hV) Γ mid1 _ hAs hauth hlm hinj) $$ [$Hlt]
+    wp_apply (wp_leaseGrant c1 x1 (Classical.choice hV) Γ mid1 (W64 946080000) hAs hauth hlm hinj (fun _ => by word)) $$ [$Hlt]
       as %f %ferr ⟨Hlt, Hf⟩
     · iframe #
     icases Hf with (⟨%Hferr, %mf, #Hfid, -, -, -⟩ | %Hffail)
