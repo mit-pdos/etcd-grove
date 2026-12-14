@@ -141,14 +141,15 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : 
     (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (MirK : RNNames GF → w64 → Nat → IProp GF := fun _ _ _ => iprop(True))
-    -- (I-L; D1b, 2026-12-14) the batch lock's data family (`isServerC`'s `TMs`; per generation once the snapshot arm is
-    -- generic, D1)
-    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _) : IProp GF :=
-  iprop(∃ (B : ApplyBe GF) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
+    -- (I-L; D1b, 2026-12-14; ledger "Amendment D1 run loop") the batch lock's data family of a backend generation by its
+    -- tag (`isServerC`'s `TMs`, and the snapshot path's stop channels `srvSnapOwnL`'s), at the row's current generation
+    -- `tag` (existential: a snapshot job moves it to `some j`, a batch keeps it; default `metaTMR cl` at every tag)
+    (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl) : IProp GF :=
+  iprop(∃ (B : ApplyBe GF) (tag : Option Nat) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
       (sa : auth.AuthState) (g : w64),
     -- (I-L; D67 lead 10) with the location tie `ci.be = s.be` at the current backend (`srvBeTie`)
     ⌜beSucc C.γ C.E B.γ B.E ∧ srvBeTie B.E B.b⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 B.γ.ph.ls)
-      (CIPc C.γr.raft.raft.cl) HkS (TMsc C.γr.raft.raft.cl) ∗
+      (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag) ∗
     epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗ epConfState C.ep cs ∗
     epCsAt C.ρ.raft C.rn.k0 (ghostOf rp A) cs ∗
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThreadOpt B.γ qo st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
@@ -160,7 +161,7 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : 
     rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
     (∃ w : Nat, srvWTTaken C.wt.cnt w ∗ ⌜clusterNoSnap C.γr.raft.raft.cl → uint.nat ai ≤ w⌝) ∗
     acTok K (ciEff B.γ st.k) ∗
-    srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g ∗ monoNatAuthOwn C.γr.cursor 1 A.length ∗ epReplayCfg C.ep C.γr.raft rp.A₀.length A.length ∗
+    srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g (TMt C.γr.raft.raft.cl tag) ∗ monoNatAuthOwn C.γr.cursor 1 A.length ∗ epReplayCfg C.ep C.γr.raft rp.A₀.length A.length ∗
     -- (C3) the load row at the mirror (`ciLoadSupC`), beside the mirror's rows
     (∃ rtm : w64, ciRaftTerm B.γ.ci rtm ∗ rnMirror C.rn rtm A.length ∗ MirK C.rn rtm A.length ∗
       ciLoadSupC (CIPc C.γr.raft.raft.cl B.γ.reg B.γ.dn) C.γr.raft.raft.cl B.γ st rtm) ∗
@@ -171,6 +172,21 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : 
       (∀ m ∈ rp.A₀, m.typ = W32 0 ∨ m.typ = W32 1) ∧
       uint.Z C.ai₀ + rp.A₀.length ≤ uint.Z (ciEff B.γ st.k) ∧
       uint.Z C.ai₀ + rp.A₀.length + 1 < 2 ^ 64⌝)
+
+/-- I-L. (ledger "Amendment D1 run loop") **The snapshot job's raft-term certificate** (`run_job_snapC`'s `hRtC`):
+the mirror after the job's `SetRaftTerm` (`rtMax rtm rt`, nonzero: a snapshot has a nonempty log), with its receipt
+`rnMirror` through the snapshot's index `j` and the mirror row `MirK` there, certifies the reloaded pair
+(`applyAll.specSnapM`'s `□ RtC cl j`). Trivial at the default `RtC = True` (`runRtCLaw_true`); the saved instance
+(`RtC := srvRtCert`, `MirK := savedMirK g`) from `rnMirror`'s committed arm. -/
+def runRtCLaw (MirK : RNNames GF → w64 → Nat → IProp GF) (RtC : Cluster → w64 → w64 → IProp GF) : Prop :=
+  ∀ (γn : RNNames GF) (rt j : w64), rt ≠ W64 0 →
+    rnMirror γn rt (uint.nat j) ∗ MirK γn rt (uint.nat j) ⊢ □ RtC γn.node.cl j rt
+
+theorem runRtCLaw_true (MirK : RNNames GF → w64 → Nat → IProp GF) :
+    runRtCLaw (GF := GF) MirK (fun _ _ _ => iprop(True)) := by
+  intro γn rt j _
+  iintro -
+  imodintro; ipureintro; trivial
 
 /-- **`applyAll.specSnapM lent`'s arms as one statement** (see the file header; `specSnapU_of_M`). -/
 abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
