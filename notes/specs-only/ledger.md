@@ -56472,6 +56472,11 @@ The swap must first rebind PrB as in 7687128068.
 - Decision (zeldovich-codex-1). Give the success continuation the existing retirement fact. Keep ρ0 from the taken ticket through selectedOpenQu and selectedOpenQo and return the fact at the swap. Keep the incoming writer name separate. Recovery can discard the fact. No change to the crash payload, directory protocol, or rollback case.
 - Reach before the change at 69f15835c1d. No hits for the two receipt predicates or the affected proof helpers from etcd_robust.spec, NewServer.wp_proofRCoreSel, newServer_law_imageSel, restartWalk_imgSel_of_hyps or the 191 imported Perennial axioms (types and definition bodies).
 
+### 2026-12-14 · I-L, I-S · Keep the installed name through the next snapshot (#92)
+
+- Evidence. The successful SetBackend continuation chooses the running ticket's writer from the very same name as pendingMd. Hiding the name immediately in selectedActive loses its connection to the next withdrawal.
+- Decision (zeldovich-codex-1). Expose the named form of the existing running ticket at the live swap. Specialize bornSrvStore_takeWith at a fixed owner so the next take preserves the name. The selected member can still forget it at the ordinary interface. The new predicates package existing resources and leave the original store, mode, target and trusted statements unchanged. The affected swap and install helpers have no reach from the roots checked above.
+
 ### 2026-12-14 · I-W, I-S · A fresh server can start with an empty WAL (#92)
 
 - Evidence. The selected fresh handover at zero returns an unsynced boot pin and the pending live pin. It cannot give floorNz. The snapshot branch of raftNode.start already proves hlenA and a positive snapshot index. rnDurK_enter returns the handed-log lower bound Hwlb before the first notify send. The receiving worker already owns the conversion from that same log to Hn in rnWalTokA. The local snapshot path receives Hn in srvRmSup. A pre-edit reach check found no rnSnapSent1 in etcd_robust.spec or the 191 imported Perennial axiom statements.
