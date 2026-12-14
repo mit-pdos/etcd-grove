@@ -56665,3 +56665,28 @@ The swap must first rebind PrB as in 7687128068.
   `SelInst{,G}`, `selInst{G,Def}`, `memberSelInst`: 0 of 202 axiom statements (scratch AxReach over the leaves
   `etcdserver.Results`, `AdequacyMember`, `ThmA`, `RealWalkLinked`, `InvWalCrashSteps`, `FreshSelHandoverLinked`,
   `RealRowsSelLinked`, `RestartWalkSelLinked`). Record only under 12-12.
+
+### 2026-12-14 · I-B, I-F, I-W · W02 hard-stop pre-image: a self-contained guarded boot, case 1 without the open certificate (#92 7700686168, 7700710647)
+
+- **Spec**: new `bootstrapBackend.specHardPre` (`BootstrapBackendHard.lean`, beside `specHard`); its proof
+  `bootstrapBackend.wp_proofHardPre`; the private `recoverSnapshot.wp_proofHard` generalised from `beExist = true` to any
+  `beE` (with `beE = false → m0.1 = 0`; its one old caller passes `true`); new defs `bkPrePk`, `bkPreSaveHk`, `bkPreGate`
+  and lemmas `bkPreSave_run`, `bkPreHooksOkG`, `bkPreCmtLaw`, `bkPreImage_create` (same file); new linking theorems
+  `walU_backendHard_FDBP` (`m1/DataBornBhLinked.lean`, at any `openCertU := OC`), `fresh_backend_hardPre`,
+  `fresh_bhPre` (`skel/BootHardPreLinked.lean`).
+- **Defect**: case 1 (`bkPreImageU D0`, newest WAL pair `(0, 0)`) went through `bootstrapBackend.specVse`, whose open law
+  `bootOpenLawR` asks for a persistent commit law (`openCertB_bootOpenLawL … $$ Hcert`), so the walk needed the ordinary
+  open certificate `hCert` (`bootCert.law`) for it. A self-contained pin from `obsInX` gives only `hardEqData`, not
+  `bkPreImageU S`, so `kbStageB`'s `n = 0` arm could not be stepped (#92 7700638925).
+- **Evidence**: the Go code (`bootstrap.go` `bootstrapBackend`/`recoverSnapshot`, `schema/cindex.go:70`): at a hard-stop
+  `(0, 0)` boot every commit of a pre-image is a pre-image (the empty meta bucket; the hook's save returns at index 0; no
+  `SetConfState`).
+- **Change**: the existing guarded backend path at a private gate `G S := ⌜bkImage.bkPreImage S⌝`, never released:
+  `NewBackendHooks.specG`/`OnPreCommitUnsafe.specG` at `R := False`, the hook's certificate `Hk S := ⌜bkPreImage S⌝`
+  (the commit, the timer's included, receives it), the last image `⌜bkPreImage⌝` seeded from `D0`, the caller's step
+  only on pre-images (`kbStageB_pre_step`), at either `Exist` result; `specInG`, `BatchTx`/`CreateMetaBucket`/
+  `SizeInUse`/`Close.specG`, the guarded readers. No shared ghost or backend change; `specVse`, `specHard`, case 2 and
+  `walU_backendHard_FDB` unchanged.
+- **Decision**: codex-1, #92 7700686168, 7700710647 (the guarded path, not options 1-3).
+- **Reach**: every changed or new name is new or private (`specHardPre`, `bkPre*`, the private `recoverSnapshot.wp_proofHard`,
+  `walU_backendHard_FDBP`, `fresh_*Pre`): no axiom statement can name them; 0 of 202. Record only under 12-12.

@@ -1206,6 +1206,224 @@ theorem walU_backendHard_FDB
       iframe Hbk Hsn
       ipureintro; rfl
 
+
+/-- **Discharge W02 `walU.backendHard.spec` at `WalU.FW ℓ L` and `FDB c img eqD p L` without the open certificate**
+(codex-1 #92 7700686168, 7700710647): `walU_backendHard_FDB` with Case 1 over the guarded pre-image boot.
+* Case 1 (`bkPreImageU D0`): `hCase1` (`bootstrapBackend.wp_proofHardPre`) + `kbStageB_pre_step`; the open
+  certificate (`D.openCertU`) is not used: the store's facade at any `openCertU := OC`.
+* Case 2 (`¬ bkPreImageU D0`): `hCase2` (`bootstrapBackend.wp_proofHard`) + `kbStageB_hard_step`.
+Both arms use `WalU.walHardU_vse` on `WalU.walHardU ℓ γw` and return `WalU.walHardBU ℓ γw bkl` on success. -/
+theorem walU_backendHard_FDBP
+    (ℓ : WalU.WalLoc) (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (hL : L.goose_go_local_context = lctx)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hdd : c.dd = cfg.DataDir') (hdir : cfg.DedicatedWALDir' = ℓ.dir) (hcl : p.cl = c.cl)
+    (hwb : p.N + 7 + bootWB ≤ backend.wbInit)
+    (hVseW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
+      wal.ValidSnapshotEntries.spec (GF := GF) (hG := ⟨G, atCtxD L⟩) walSrvMr)
+    (hTorn : WalU.walHardU_vse_torn.law (GF := GF) (hG := ⟨G, atCtxD L⟩) ℓ)
+    (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF))
+    (hCase1 : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ (WPre WPost : IProp GF),
+        ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ WPre }}
+          (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
+            (Val #cfg.DedicatedWALDir'))
+          {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+            WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
+              ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+                ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}) →
+        bootstrapBackend.specHardPre cfg WPre WPost)
+    (hCase2 : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ (WPre WPost : IProp GF),
+        ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ WPre }}
+          (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #cfg.Logger'))
+            (Val #cfg.DedicatedWALDir'))
+          {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+            WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
+              ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+                ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}) →
+        bootstrapBackend.specHard cfg WPre WPost)
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] (OC : GName → IProp GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    walU.backendHard.spec (WalU.FW ℓ L) { FDB c img eqD p L WLb with openCertU := OC } cfg := by
+  obtain ⟨L1, rfl⟩ : ∃ L1, L = atCtxD L1 := ⟨L, by cases L; subst hL; rfl⟩
+  letI : GooseLocalGS GF := atCtxD L1
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L1⟩
+  intro hT hR γw γd ss Q Lk γr k0 Ir
+  simp only [WalU.FW, FDB]
+  iintro %Φ ⟨#Hpkg, #Hz, %hcfgAll, Hfg, #Hvoff, #Htp, Hlc, Hwal, Hst, Hsn, -, Hau, #Hl, HLB, HIr⟩ HΦ
+  obtain ⟨hcfg, hlen, hwd, hdbo, -⟩ := hcfgAll
+  have hdne : cfg.DedicatedWALDir' ≠ [] := by rw [hwd]; simp [srvWalDirOf]
+  have hnf : cfg.UnsafeNoFsync' = false := hcfg.2.2.2.2.2.2.1
+  iunfold isDataStoreUB at Hst
+  icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, %pv, %hr0, Hpc⟩
+  obtain ⟨r, odb⟩ := pv
+  iunfold snapUB at Hsn
+  icases Hsn with ⟨%γf', %g', %w0, #Hpin', ⟨%hg', -⟩, -, Hh⟩
+  ihave %ef := bornPinD_agree γd γf γf' $$ Hpin Hpin'
+  subst ef
+  obtain rfl := gnAtB_agree hg hg'
+  iunfold snapHB at Hh
+  icases Hh with ⟨%R, %q, #HpR, Hq, -⟩
+  icases (osCallPerm_halves (callKey R c.dd) q).1 $$ Hq with ⟨Hq, -⟩
+  ihave #Hs' := Hs
+  iunfold dataStoreB at Hs'
+  icases Hs' with ⟨-, ⟨-, %hfs, %hfit⟩, #Hh, -⟩
+  iunfold dataHandB at Hh
+  icases Hh with ⟨#Hrest, -⟩
+  iunfold restHB at Hrest
+  icases Hrest with ⟨#Hos, #Hab, -, %R', %M0, #HpR', -, #Hsi, -⟩
+  ihave %eR := dataPin_agreeB g.γR R' R $$ HpR' HpR
+  subst R'
+  obtain ⟨cf, hcf⟩ := hfs
+  haveI hneF : FsNoErrAll := by
+    have hS : cf.S = (inferInstance : ExtSemantics fsExt) :=
+      cf.has.sem_eq.symm.trans (inferInstance : HasExt fsExt).sem_eq
+    have h1 := cf.ne; rw [hS] at h1; exact h1
+  iunfold openLinkB at Hl
+  icases Hl with ⟨%hf, #Hlog, #Hlb, #Hlk⟩
+  -- (I-L; D67 lead 17, as `dataU.bootstrapBackend_holdsB`) The open's names: the caller's, with the member's storage
+  -- registry. Neither `srvPr`, `srvRaftLogInv`, `srvRLogLb` nor `bootLinkCert` reads `reg`.
+  let γr' : ReadNames := { γr with raft := { γr.raft with raft := { γr.raft.raft with reg := c.γ.reg } } }
+  have hf' : γr'.raft.raft = c.γ ∧ γr'.raft.pre = [] ∧ γr'.raft.ai0 = W64 0 ∧ γr'.kv.c0 = W64 0 := hf
+  have eHlog : srvRaftLogInv (GF := GF) γr.raft ⊢ srvRaftLogInv (GF := GF) γr'.raft := BIBase.Entails.rfl
+  ihave #Hlog' := eHlog $$ Hlog
+  have eHlb : srvRLogLb (GF := GF) γr.raft [] ⊢ srvRLogLb (GF := GF) γr'.raft [] := BIBase.Entails.rfl
+  ihave #Hlb' := eHlb $$ Hlb
+  have eHlk : bootLinkCert (GF := GF) Lk γr k0 ⊢ bootLinkCert (GF := GF) Lk γr' k0 := BIBase.Entails.rfl
+  ihave #Hlk' := eHlk $$ Hlk
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  imod bornEntryHard c img eqD (atCtxD L1) g γd γf (WLb γf) R q.half r odb Q
+    $$ Hnc Hs Hv Hpc HpR Hq Hau
+    with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata⟩, #HpS, Hdbc, Hcp, Hcase⟩
+  imod empty_dsKB_bh (L := L1) γr'.raft r $$ Hlog' with #Hempty
+  imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
+  imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
+  let Out : Data → IProp GF := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))
+  imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
+    DFrac.discard DFrac.valid_discard with ⟨%gic, #Hgic⟩
+  imod saved_pred_alloc (GF := GF) Out DFrac.discard DFrac.valid_discard with ⟨%gout, #Hgout⟩
+  imodintro
+  iframe Hnc
+  have hnd : ∀ J, hs.cur !! go!"db" ≠ some (.dir J) := by
+    intro J hJ
+    rcases hfile with h | ⟨i, h⟩ <;> rw [h] at hJ <;> cases hJ
+  isimp only [hdd] at HpS Hcp
+  ihave HFx := existHalfPre_ofU cfg R js q.half hs (by rw [← hdd]; exact hfit) hnd $$ [Hcp Hdbc]
+  · iframe Hos Hsi HpS Hcp Hdbc
+  let md := openSeedMd c γc g.γb r (kbStageIC c g.γb) Out gic gout γo
+  ihave #HstK := kbStageB_stepI (GF := GF) c γc g.γb r
+  ihave #HsyK := syncCap_bh (L := L1) c γc g.γb r
+  have hVseU := WalU.walHardU_vse (GF := GF) (hG := hG) hVseW ℓ hTorn cfg.Logger' cfg.DedicatedWALDir' hdir γw
+  icases Hcase with (⟨%hpre, Hv⟩ | ⟨⟨%hdb, %hnb⟩, #HdbD0, #Hlb1, Hv⟩)
+  · -- **Case 1 (`bkPreImageU D0`, `n = 0`)**: the guarded pre-image boot `bootstrapBackend.wp_proofHardPre`; its
+    -- commits keep a pre-image, so `kbStageB`'s step on pre-images (`kbStageB_pre_step`) is the commit law.
+    ihave Hnew : iprop(bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs -∗
+        £ 1 -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
+        newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0 (fun _ => iprop(True)) (fun _ => iprop(True)) P W Pk
+          (.crash (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo rfl (fun _ _ => inferInstance)))
+        $$ [Hv Hpc Ho Hlc Hcap Hau]
+    · iintro Hpre Hlc1
+      ihave Hupd := bornOpenGlueHard cfg c img eqD (atCtxD L1) g γd γf (WLb γf) js hs r odb D0 γo γc Out
+        gic gout false Q hdata $$ [Hv Hpc Ho Hlc Hlc1 Hcap Hau]
+      · iframe Hs Hv Hpc Ho Hcap Hau
+        isplitl [Hlc Hlc1]
+        · iapply (lc_split (n := 3) (m := 1)).2; iframe Hlc Hlc1
+        isplitr
+        · iintro !> %hn
+          have he : D0 = ∅ := by
+            rcases hdata with h | ⟨-, h⟩
+            · rw [hn] at h; cases h
+            · exact h
+          rw [he, ← hf'.1]; iexact Hempty
+        · simp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; exact hpre
+      ihave Hn0 := existHalfPre_openU cfg js hs (fun _ => iprop(True)) hfile $$ [Hpre]
+      · isplitl [Hpre]; · iexact Hpre
+        imodintro; itrivial
+      iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
+        (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl
+        (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True))
+        (fun _ => by iintro -; itrivial) (fun _ => by iintro -; itrivial) (fun _ => iprop(True))
+      iframe Hn0 HstK HsyK Hgic Hgout Hupd
+    ihave #Hcmt := kbStageB_pre_step c γc g.γb r hr0 (storage.openLimit cfg)
+    have hS := hCase1 (WalU.walHardU ℓ γw) (WalU.walHardU ℓ γw) hVseU
+      D0 (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
+      (fun b => iprop(⌜(b = false → D0 = ∅) ∧ (b = true → odb ≠ none)⌝ ∗ (fun _ => iprop(True)) b))
+      (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo
+      (fun _ => iprop(True)) (fun _ => iprop(True))
+      hlen hdne hcfg hdbo hpre.2
+      (bornExistHalfT hEx cfg js hs odb D0 hname hdata)
+    wp_apply hS $$ [Hfg Hwal HFx Hnew] as %bkl %err Hr
+    · iframe Hfg Hwal HFx Hnew
+      iframe #
+      -- `bkPreImageU` is `bkImage.bkPreImage`
+      iintro !> %Dl %Dn %S %h HK
+      iapply Hcmt $$ %Dl %Dn %S [] HK
+      ipureintro; exact h
+    icases Hr with (%he | ⟨%he, Hwal, %bk, %co, Hbk, Hsn⟩)
+    · iapply HΦ; ileft; ipureintro; exact he
+    · iapply HΦ
+      iright
+      isplitr; · ipureintro; exact he
+      iunfold WalU.walHardBU
+      iframe Hwal
+      iexists DFrac.own 1, bk, DFrac.own 1, (some ⟨none, some ⟨co, some (W64 0), some (W64 0), []⟩, []⟩)
+      simp only [snapOptCC]
+      iframe Hbk Hsn
+      ipureintro; rfl
+  · -- **Case 2 (`¬ bkPreImageU D0`, `n = 1`)**: self-contained `bootstrapBackend.wp_proofHard`.
+    ihave %hm0 := metaIs_of_dbCert c.γ r D0 $$ HdbD0
+    ihave Hnew : iprop(bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs -∗
+        £ 1 -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
+        newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0 (fun _ => iprop(True)) (fun _ => iprop(True)) P W Pk
+          (.crash (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo rfl (fun _ _ => inferInstance)))
+        $$ [Hv Hpc Ho Hlc Hcap Hau]
+    · iintro Hpre Hlc1
+      ihave Hupd := bornOpenGlueHard cfg c img eqD (atCtxD L1) g γd γf (WLb γf) js hs r odb D0 γo γc Out
+        gic gout true Q hdata $$ [Hv Hpc Ho Hlc Hlc1 Hcap Hau]
+      · iframe Hs Hv Hpc Ho Hcap Hau
+        isplitl [Hlc Hlc1]
+        · iapply (lc_split (n := 3) (m := 1)).2; iframe Hlc Hlc1
+        isplitr
+        · iintro !> %hn; rw [hdb] at hn; cases hn
+        · simp only [↓reduceIte]; iframe Hlb1; ipureintro; exact hdb
+      ihave Hn0 := existHalfPre_openU cfg js hs (fun _ => iprop(True)) hfile $$ [Hpre]
+      · isplitl [Hpre]; · iexact Hpre
+        imodintro; itrivial
+      iapply dataOpen0KC cfg js hs D0 (kbStageB c γc g.γb r) (fun _ _ => inferInstance)
+        (kbStageIC c g.γb) Out gic gout γo (config.snapDirOf cfg.DataDir') hnf rfl
+        (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True))
+        (fun _ => by iintro -; itrivial) (fun _ => by iintro -; itrivial) (fun _ => iprop(True))
+      iframe Hn0 HstK HsyK Hgic Hgout Hupd
+    have hname' : hs.cur !! go!"db" = none ↔ (some D0 : Option backend.Data) = none := by rw [← hdb]; exact hname
+    ihave #Hcmt := kbStageB_hard_step c γc g.γb r hr0 (storage.openLimit cfg) D0 (metaIdx D0, metaTermOf D0) $$ Hlb1
+    have hS := hCase2 (WalU.walHardU ℓ γw) (WalU.walHardU ℓ γw) hVseU
+      D0 (metaIdx D0, metaTermOf D0)
+      (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
+      (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo
+      (fun _ => iprop(True)) (fun _ => iprop(True))
+      hlen hdne hcfg hdbo hm0
+      (bornExistHalf_true (L := L1) hEx cfg js hs D0 hname')
+    wp_apply hS $$ [Hfg Hwal HFx Hnew] as %bkl %err Hr
+    · iframe Hfg Hwal HFx Hnew
+      iframe #
+    icases Hr with (%he | ⟨%he, Hwal, %bk, %co, Hbk, Hsn⟩)
+    · iapply HΦ; ileft; ipureintro; exact he
+    · iapply HΦ
+      iright
+      isplitr; · ipureintro; exact he
+      iunfold WalU.walHardBU
+      iframe Hwal
+      iexists DFrac.own 1, bk, DFrac.own 1, (some ⟨none, some ⟨co, some (W64 0), some (W64 0), []⟩, []⟩)
+      simp only [snapOptCC]
+      iframe Hbk Hsn
+      ipureintro; rfl
+
 end bh
 
 end Skel
