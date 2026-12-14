@@ -56466,6 +56466,12 @@ The swap must first rebind PrB as in 7687128068.
 - Evidence. Both restart open branches already prove γA.rd = rd in bootBackendRowsRXQ. The concrete member uses rd = true. stagePr_snapCreate needs that fact at the current apply names before the ticket in flight is consumed. The server environment only proves one direction from read mode to auth mode.
 - Decision (zeldovich-codex-1). Carry the proved equality in selectedQd and the member ticket. Keep it across directory probing, ordinary progress, snapshot take and durable replacement. ApplyNames.withPh preserves the equality by definition. Give the reader access while preserving the linear ticket for install. Keep the default store and the tracked theorem unchanged.
 
+## 2026-12-14 — the timer permission across apply states and installed backend retirement (#92, zeldovich-codex-1)
+
+- Evidence. The server quarter in srvApplyKVC must remain available to the timer during a snapshot. The caller retains the phase key across changes to the log and auth state. Restore needs the quarter back once the old file is retired.
+- Decision. Parameterize the backend part of srvApplyKVC and its core loan, defaulting to precisely srvBeOwn. Exchange just that part at publication and withdrawal. Keep the timer permission under an invariant until srvRetired for the installed generation. A single ticket authorizes withdrawal.
+- Reach. Before editing, the probe on live129's predecessor found the generated srvApplyKVC._proof_1 and srvBeOwn in the intermediate restart and newServer statements, with no hits on etcd_robust.spec or 191 imported Perennial axioms. Keep all existing callers definitionally unchanged and check the default by reflexivity. No new trusted premise.
+
 ### 2026-12-14 · I-L, I-S · Activate the snapshot observer from the server's quarter (#92)
 
 - Evidence. The shared replay accepts an observer. Only a local caller holding the whole backend could construct one through the MVCC interface. The running server already holds a separate quarter and its store handle.
