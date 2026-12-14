@@ -1493,12 +1493,12 @@ theorem bornROpen_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
     (hrc : rcAtF γf g.γrc) (hlose : o ≠ 0 ∨ noRecord w') {js0 : Ino} {γo0 γc0 : GName} {odb : Option backend.Data}
-    (pw : Prop) :
+    {owner : Option GName} (pw : Prop) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
       rmCrashLaw WLb NR w' -∗
       skelClb c.γ.cl C -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
-      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.ropen js0 γo0 γc0 odb) -∗ recRowB g.γrc γf WLb d -∗
+      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.ropen js0 γo0 γc0 odb owner) -∗ recRowB g.γrc γf WLb d -∗
       (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorPw γf pw) -∗
@@ -1527,14 +1527,15 @@ theorem bornROpen_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
   iunfold rmCrashLaw at HrmF
   imod bornROpen_revive c img eqD L γf g WLb o d $$ Hh Hb with HF
   iunfold bornROpenF at HF
-  icases HF with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i0, %hd, %hm, %hs, %D, %M, %E, %IC, %Out, %gic, %gout, %γo, %γc, %P, %W,
-    %Pk, %nl, %hf, #Hcpy, H1, H2, H3, Hcd, Htd, Hcm, Htm, Hsc, Hdbn, Hnl, Hrec, Htok, Hl1, Hl2, #Hlb, Hraw, Hfr, Hroot⟩, #Hid⟩
+  icases HF with ⟨%hpr, ⟨%R0, %jd, %jm, %js, %i0, %hd, %hm, %hs, %D, %M, %E, %KB, %IC, %Out, %gic, %gout, %γo, %γc, %P, %W,
+    %Pk, %nl, %hf, #Hcpy, H1, H2, H3, Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hnl, Hrec, HkbW, Htok, Hl1, Hl2, #Hlb, Hraw, Hfr, Hroot⟩, #Hid⟩
   obtain ⟨a1, a2, a4, hdb, a7, a8, -⟩ := hf
   -- the directory with the open's record in place of the file
   ihave HX : RestDBX c img eqD L d (DFrac.own (1 : Qp).half) (o = 0) False (rmLiveB γf WLb) (some i0)
       (fun i => iprop(⌜i = i0⌝ ∗
-      bkRecAt (hG := ⟨G, atCtxD L⟩) i0 D (kbStageB c γc g.γb d.prov) IC Out gic gout γo P W Pk ∗ token (GF := GF) γo ∗
-      £ 1 ∗ £ 1)) $$ [H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hnl Hrec Htok Hl1 Hl2 Hraw Hroot]
+      bkRecAt (hG := ⟨G, atCtxD L⟩) i0 D KB IC Out gic gout γo P W Pk ∗
+      (∀ Dl Dn, KB Dl Dn -∗ kbStageB c γc g.γb d.prov Dl Dn) ∗ token (GF := GF) γo ∗
+      £ 1 ∗ £ 1)) $$ [H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hnl Hrec HkbW Htok Hl1 Hl2 Hraw Hroot]
   · iunfold RestDBX
     iframe Hid
     isplitr; · ipureintro; exact hpr
@@ -1544,16 +1545,17 @@ theorem bornROpen_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
     rw [orow_some]
     isplitr; · ipureintro; rfl
     isplitl [Hrec]; · iexact Hrec
-    iframe Htok Hl1 Hl2
+    iframe HkbW Htok Hl1 Hl2
   imod restDBX_crash Q L L' V' c img eqD d (rmLiveB γf WLb) _
       (fun i => iprop(∃ x : backend.Data × backend.Data × backend.Data,
         (⌜x.2.2 = x.1 ∨ x.2.2 = x.2.1⌝ ∗ kbStageB c γc g.γb d.prov x.1 x.2.1) ∗
         bbolt.fileHoldsMDurCI (hG := ⟨G, atCtxD L'⟩) i x.2.2)) R (DFrac.own (1 : Qp).half) (o = 0) False i0 hfs hdf
       $$ Himg HX Hin Hic [] with ⟨%oi, %hoi, HX⟩
-  · iintro %i %Dx %J %hiD %hent Hr ⟨%e, Hrec, Htok, Hl1, Hl2⟩
+  · iintro %i %Dx %J %hiD %hent Hr ⟨%e, Hrec, HkbW, Htok, Hl1, Hl2⟩
     subst e
-    imod bkRec_crashF Q L L' Dx true V' i J D (kbStageB c γc g.γb d.prov) IC Out gic gout γo P W Pk hQ nec hent hiD
+    imod bkRec_crashF Q L L' Dx true V' i J D KB IC Out gic gout γo P W Pk hQ nec hent hiD
       $$ Hl1 Hl2 Hcr Hrec Htok Hr with ⟨%Dl, %Dn, %D', %hD', HK, Hf, Hr⟩
+    ihave HK := HkbW $$ %Dl %Dn HK
     imodintro
     iframe Hr
     iexists (Dl, Dn, D')
@@ -1662,12 +1664,12 @@ theorem bornROpen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
     (hSD : ∀ j, SD j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
     (hrc : rcAtF γf g.γrc) (hlose : o ≠ 0 ∨ noRecord w') {js0 : Ino} {γo0 γc0 : GName} {odb : Option backend.Data}
-    (pw : Prop) :
+    {owner : Option GName} (pw : Prop) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗
       (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
       skelClb c.γ.cl C -∗ crashed (hC := (atCtxD L).goose_crashGS) -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(□ (⌜¬ noRecord w'⌝ → bootClosed g.γb))) -∗
-      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.ropen js0 γo0 γc0 odb) -∗ recRowB g.γrc γf WLb d -∗
+      dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.ropen js0 γo0 γc0 odb owner) -∗ recRowB g.γrc γf WLb d -∗
       (□ ∀ j, ⌜j ∈ A2⌝ → SD j) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) -∗
       (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorPw γf pw) -∗

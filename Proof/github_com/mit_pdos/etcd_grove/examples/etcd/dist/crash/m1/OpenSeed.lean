@@ -214,8 +214,11 @@ theorem openSeed_at (c : DataNU) (γf γb : GName) (r : Option Nat) (IC : Data �
   isplitr [Hpr]
   · isimp only [openSeedMd, BModeF.at, kbIcMR]
     iexists Last
-    iframe HL0 Hlaw
-    ipureintro; exact hLt
+    iframe HL0
+    isplitr
+    · ipureintro; exact hLt
+    iintro !> -
+    iexact Hlaw
   iunfold openSeedPr; iexact Hpr
 
 /-- I-L, I-B. **`bootstrapBackend`'s own fresh-names update fits `openSeed_at`'s `Hmk`**: `snap_create` at the

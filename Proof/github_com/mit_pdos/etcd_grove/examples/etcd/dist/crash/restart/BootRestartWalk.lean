@@ -410,6 +410,221 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
     iframe Hsn Hmeta Hst Hez
   ipureintro; exact Hσ
 
+open go_etcd_io.etcd.server.v3.etcdserver.cindex in
+/-- **`bootstrapWALFromSnapshot(cfg, backend)` at split-share `applyThreadQ ... q`**
+(selected-owner restart port: twin of `walFromSnapR_wp` consuming `bootBackendRowsRXQ ... q` and
+`bootMetaAtRT0Q ... q` via `borrowBR_realAtQ`, `mrReadTx_realAtQ`, `bcsBuild_realAtQ`, and returning
+`bootBackendRowsRAtXQ ... q`). -/
+theorem walFromSnapR_wpQ [inj : go.BasicIntoValInj]
+    [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions] (R : ImgR GF) (W : RestartWI GF)
+    (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF)
+    (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop) (CU : Robust.WalAbs → w64 → Prop)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64) (γ : SrvRaft)
+    (hOpen : walR.open.spec R W cfg) (hToC : walR.toC.law R W WOc γ.cl cfg id)
+    (hCU : ∀ (BR MR : GName → GoInterface → backend.Data → IProp GF),
+      Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R W WOc BR CR MR CU cfg γ)
+    (hRows : walR.rows.law W WOc CU cfg id γ.cl)
+    (hBCS : bcsSlotCallees (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hIDStrP : types.ID.String_ptr.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hGCh : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
+    (hGTh : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
+    (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG))
+    (hf : cfg.ForceNewCluster' = false) (hns : cfg.UnsafeNoFsync' = false)
+    (N : Nat) (bkl : Loc) (bk : bootstrappedBackend) (so : Option SnapC) (γw γd γf : GName) (r : Option Nat)
+    (γA : ApplyNames) (q : Qp) (cil : Loc) (d : mvcc.KBReal) (Dn : backend.Data) (i0 : Fs.Ino) (Hp : IProp GF) (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) {rd : Bool}
+    (hbd : bootBackendDataR γA Dn) (hm0 : γA.m0.1 = metaIdx Dn)
+    (hdec : membership.membersDecode (backend.rbData d.P Dn))
+    (hshape : recoveredSnapShape so) (hso : uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        bkl ↦ bk ∗ snapOptCC bk.snapshot' (DFrac.own 1) so ∗
+        □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) ∗
+        R.CodeW hG.goose_localGS γw γf ∗ □ W.sdAt γw γd γf ∗
+        bootBackendRowsRXQ cfg bk γA q cil d γ.cl Hp Lk rd ∗
+        bootBackendNewIn γ.cl N γA d Dn (some i0) (Ir := Ir) (Pr := Pr) (Hk := Hk) ∗
+        bootMetaAtRT0Q γA d.γB d.P d.be bk.be' ∗ □ RestartTmp.dbCert γ r Dn ∗
+        (□ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j ∨ ImgR.NRB R hG.goose_localGS γf) ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗
+        □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) }}
+      (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))
+    {{ (bw : Loc), RET (PairV #bw #(GoInterface.nil));
+        ∃ (v : bootstrappedWAL) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (cid : w64),
+          bw ↦ v ∗ ⌜v.lg' = cfg.Logger' ∧ v.haveWAL' = true⌝ ∗ bkl ↦ bk ∗
+          bootBackendRowsRAtXQ cfg bk γA q cil d γ.cl σ.hs.Term' Hp Lk rd ∗
+          bootBackendNewIn γ.cl N γA d Dn (some i0) (Ir := Ir) (Pr := Pr) (Hk := Hk) ∗
+          wal.restartOkL cfg id cid v.w' h σ Hs ∗ (∃ qp, walAreaHeld h.toWalA qp) ∗ walRecRows id cid σ v ∗
+          ⌜walReadFacts σ ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧ σ.b ≤ uint.nat (metaIdx Dn) ∧
+            uint.nat (metaIdx Dn) ≤ σ.commit ∧ (uint.nat (metaIdx Dn) = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
+            γ.cl.bootLen ≤ σ.commit⌝ ∗
+          W.WOh γw v.w' h σ Hs (metaIdx Dn) }} := by
+  wp_start as ⟨#Hlg, Hbp, Hsnap, Hcert, Hcw, #Hsdw, Hrows, Hnew, #HMR, #Hdb, #Hprov, #Hsrl, HSD⟩
+  ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
+  · iPkgInit
+  ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+  · iPkgInit
+  ihave #Htpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
+  · iPkgInit
+  ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
+  · iPkgInit
+  ihave #Hclu : isCluster γ.cl srvClusterN $$ []
+  · iunfold srvRaftLogInv at Hsrl
+    icases Hsrl with ⟨-, Hco, -⟩
+    iunfold srvClusterOk at Hco
+    icases Hco with ⟨#H, -⟩
+    iexact H
+  wp_auto_lc 2
+  icases typedPointsto_not_null_dup _ _ _ $$ Hbp with ⟨Hbp, %Hbpnn⟩
+  iStructNamedPrefix Hbp "B"
+  (try wp_auto)
+  ihave Hnr : iprop(∃ nr : Bool, (if nr then ImgR.NRB R hG.goose_localGS γf else True) ∗
+      □ (⌜nr = false⌝ → □ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j)) $$ []
+  · rcases r with _ | j
+    · iexists false
+      isplitr
+      · simp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
+      · iintro !> - !> %j %hj
+        cases hj
+    · icases Hprov $$ %j %rfl with (#Hw | #Hn)
+      · iexists false
+        isplitr
+        · simp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; trivial
+        · iintro !> - !> %j' %hj'
+          cases hj'
+          iexact Hw
+      · iexists true
+        isplitl
+        · simp only [↓reduceIte]; iexact Hn
+        · iintro !> %h
+          cases h
+  icases Hnr with ⟨%nr, Hnrw, #Hnri⟩
+  wp_apply (hOpen γw γf bk.snapshot' (DFrac.own 1) so nr hns) $$ [Hsnap Hcw Hcert Hnrw]
+    as %w %hp %esl %sp' %mp ⟨%Hsp, %Hnrf, Hsnap, %md, HWO, HrdR⟩
+  · iframe Hlg Hsnap Hcw Hcert Hnrw
+  subst Hsp
+  ihave #Hprov' := Hnri $$ %Hnrf
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  have hhist : (↑walHistKN : CoPset) ⊆ ⊤ ∖ ↑walStoreRN := by
+    have hd : (↑walHistKN : CoPset) ## ↑walStoreRN := ndot_ne_disjoint nroot (by decide)
+    exact fun p hp => Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => hd p ⟨hp, hn⟩⟩
+  imod (hToC ⊤ γw γd γf w hp esl bk.snapshot' mp so r md CoPset.subseteq_top CoPset.subseteq_top hhist hshape)
+      $$ [HWO HrdR Hsnap Hnc Hlc1] with ⟨Hnc, %wa, %S, %cid0, HWc, #Hmp, %hmd, %hboot, %hG3, #HcI, #HrO, %Hbase⟩
+  · iframe Hsdw HWO HrdR Hsnap Hnc Hlc1 Hclu Hprov'
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
+  (try wp_auto)
+  -- `bwal.catchUpWithBackend(cfg, be.be)`: borrow `realBRAtQ` from `Hrows ∗ Hnew`, get it back intact
+  icases borrowBR_realAtQ cfg γ.cl N γd bk γA q cil d Dn (some i0) Hp Lk Ir hbd hm0 hdec Pr Hk $$ [Hrows Hnew]
+    with ⟨%k0, HBR, HretBR⟩
+  · iframe Hrows Hnew
+  wp_apply (hCU (fun γd be D => realBRAtQ γA q d (mvcc.api.mvccW d.gx)
+        (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) k0 Lk γd be D Pr) (realMRAtQ γA d)
+      (mrReadTx_realAtQ γA q d _ _ k0 Lk Pr) (bcsBuild_realAtQ hBCS γA q d _ _ k0 Lk Pr)
+      «$r0_ptr» (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) γw γd γf wa S bk.be'
+      Dn r id cid0) $$ [«$r0» HWc HcI HrO Hsrl HBR HSD]
+    as %err ⟨%Herr, HBR, %v', %w', Hbw, HWc, #Hmp', %hmd', %Hcu, -⟩
+  · iframe «$r0» HWc HcI HrO Hsrl HBR Hlg Hdb HSD Hsdw
+    isplitr
+    · iexact Hmp
+    isplitr
+    · ipureintro; exact hmd
+    isplitr
+    · ipureintro; exact Nat.le_trans Hbase hso
+    isplitl
+    · iunfold realMRAtQ; iexact HMR
+    isplitr
+    · ipureintro; exact hns
+    isplitr
+    · ipureintro; exact hG3
+    ipureintro; exact hboot
+  subst Herr
+  obtain ⟨Hcu, Hvlg, Hvhw⟩ := Hcu
+  simp only at Hvlg Hvhw
+  icases HretBR $$ HBR with ⟨Hrows, Hnew⟩
+  iunfold bootBackendRowsRXQ at Hrows
+  iNamed Hrows
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  imod (hRows ⊤ γw v' w' S (metaIdx Dn) cid0 CoPset.subseteq_top CoPset.subseteq_top Hcu)
+    $$ [HWc Hnc Hlc2] with ⟨Hnc, %h, %σ, %Hs, %cid, HrOk, Harea, HRR, %Hσ, HWOh⟩
+  · iframe HWc Hmp' Hnc Hlc2 Hclu
+    ipureintro; exact hmd'
+  imodintro
+  isplitl [Hnc]
+  · iexact Hnc
+  (try wp_auto)
+  rw [hf]
+  (try wp_auto)
+  iStructNamedPrefix Hmp "M"
+  icases typedPointsto_not_null_dup _ _ _ $$ Hbw with ⟨Hbw, %Hbwnn⟩
+  iStructNamedPrefix Hbw "W"
+  iunfold walRecRows at HRR
+  icases HRR with ⟨Hsn, #Hmeta, #Hst, #Hez⟩
+  (try wp_auto)
+  wp_apply (hIDStrP _ DFrac.discard cid0) as %s1 -
+  · iframe MclusterID
+  wp_apply hStr as %f1 -
+  try (· iframe #)
+  try wp_auto
+  wp_apply (hIDStrP _ DFrac.discard id) as %s2 -
+  · iframe MnodeID
+  wp_apply hStr as %f2 -
+  try (· iframe #)
+  try wp_auto
+  wp_apply (walkR.getCommit_hsOpt hGCh v'.st' σ.hs) $$ []
+  · iexact Hst
+  try wp_auto
+  wp_apply hU64 as %f3 -
+  try (· iframe #)
+  wp_apply wp_slice_literal
+  isplitr
+  · ipureintro; rfl
+  iintro %fsl -
+  try wp_auto
+  wp_apply hInfo
+  try (· iframe #)
+  try wp_auto
+  wp_apply (walkR.getTerm_hsOpt hGTh v'.st' σ.hs) $$ []
+  · iexact Hst
+  try wp_auto
+  rw [Hci]
+  try wp_auto
+  ihave #Hmono : iprop(□ (∀ k : w64, ∀ t : w64, srvCIP (GF := GF) γ.cl γA.reg γA.dn k t (W64 0) -∗
+      srvCIP γ.cl γA.reg γA.dn k t (rtMax (W64 0) σ.hs.Term'))) $$ []
+  · iintro !> %k' %t Hp
+    iapply srvCIP_rt0_mono $$ Hp
+  wp_apply (hSRT cil γA.ci (srvCIP γ.cl γA.reg γA.dn) (W64 0) σ.hs.Term') $$ [Hrt] as Hrt
+  · iframe HisCI Hrt Hmono
+  try wp_auto
+  ihave Hrt : ciRaftTerm γA.ci σ.hs.Term' $$ [Hrt]
+  · rw [rtMax_zero_left]; iexact Hrt
+  ihave Hbw : («$r0_ptr» ↦ v' : IProp GF) $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
+  · iapply typedPointsto_combine _ _ _ Hbwnn
+    simp only [TypedPointsto.typedPointstoDef]
+    iframe
+  ihave Hbp : (bkl ↦ bk : IProp GF) $$ [BbeHooks Bbe Bci BbeExist Bsnapshot]
+  · iapply typedPointsto_combine _ _ _ Hbpnn
+    simp only [TypedPointsto.typedPointstoDef, Hci]
+    iframe
+  iapply HΦ
+  iexists v', h, σ, Hs, cid
+  iframe Hbw Hbp Hnew HrOk Harea HWOh
+  isplitr
+  · ipureintro; exact ⟨Hvlg, Hvhw⟩
+  isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
+  · iunfold bootBackendRowsRAtXQ
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HbootRT0 HmetaSnap HhkAt Hbfile
+    ipureintro; exact ⟨Hci, HγB, Hbe⟩
+  isplitl [Hsn]
+  · iunfold walRecRows
+    iframe Hsn Hmeta Hst Hez
+  ipureintro; exact Hσ
+
 end walk
 
 section walkMain
