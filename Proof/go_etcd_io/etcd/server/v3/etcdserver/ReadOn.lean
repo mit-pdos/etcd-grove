@@ -894,7 +894,7 @@ theorem readCompose_on (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 
 /-- The server's range check at a reader's lower bound, from the built part's store fact. -/
 theorem srvAuthLb_of_uberBase (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) :
-    srvUberBase (GF := GF) s ua E (srvApi.srvChan γA lw) ⊢ srvAuthLb s E := by
+    srvUberBase (GF := GF) s ua E Ch ⊢ srvAuthLb s E := by
   iintro #Hb
   iunfold srvUberBase at Hb
   icases Hb with ⟨%au, %le, #Hauf, -, -, #HLb, -⟩

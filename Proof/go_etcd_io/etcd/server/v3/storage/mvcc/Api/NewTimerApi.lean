@@ -135,33 +135,26 @@ theorem mvccStorageFor_split (bk : KBReal) (Pk : IProp GF) (L : Log) (c : Int) (
   iframe Hrc Hb Hrp Hsz Hcv2 Hcl2 Ho Hd1 Hx1 Hvr Hdl Hsr Hrs Hrg Hw1 Hw2 Hsup Hopen
   iunfold backend.bViewC; iframe Hv1 Hcv1 Hcl1
 
-/-- Open a tagged backend post (`newPostKPM`) directly into `preNewImageWit bk D` +
-`mvccStorageForPre bk Pk L c u D` + `backendRestM` + two client `rdTok`s. -/
-theorem etcdStorage_openM_split (bk : KBReal) (Pk K : backend.BNames → IProp GF) (D : backend.Data)
-    (L : Log) (c : Int) (u : Bool) (t : Option Fs.Ino)
-    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF)
-    (Hk : backend.BNames → backend.Data → IProp GF)
+/-- A snapshot installs the new backend before it obtains the write and reader tokens
+needed to open MVCC storage. Split the image while its data `D` is still named. The timer
+keeps its witness throughout the swap, and the caller can open the remaining storage
+afterwards without taking that witness back. -/
+theorem etcdStorage_openM.of_parts_pre (bk : KBReal) (Pk : IProp GF)
+    (D : backend.Data) (L : Log) (c : Int) (u : Bool)
+    (Pr : GMap GoString backend.BktData → IProp GF)
     (hP : bridgeParams bk.P) (hlp : leaseParams bk.P) (hcm : bk.cm = true) :
-    □ (∀ γ b', keySized (GF := GF) γ bk.P b') ∗ mvccImage D L c u ∗
-      backend.newPostKPM bk.γB bk.P (fun _ => mvccW bk.gx) Pk K bk.be D t Pr Hk ∗
-      mvccWReg bk.gx ∗ rbUpdAll (Pr bk.γB) ∗
-      backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗ □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗
-      ([∗list] _x ∈ List.replicate (backend.rdStockN - 2) (), backend.bOpen bk.γB backend.rdOpen) ={⊤}=∗
-      mvcc.preNewImageWit bk D ∗ mvccStorageForPre bk (Pk bk.γB) L c u D ∗
-      backendRestM bk.γB bk.P K bk.be D t ∗
-      backend.rdTok bk.γB bk.P bk.be ∗ backend.rdTok bk.γB bk.P bk.be := by
-  iintro ⟨#Hsz, Himg, Hpost, Hreg, #HU, Hw1, Hw2, #Hsup, Hops⟩
-  iunfold mvccImage at Himg
-  icases Himg with ⟨#Hrc, %Himg⟩
-  icases (backend.newPostKPM_named bk.γB bk.P (fun _ => mvccW bk.gx) Pk K bk.be D t Pr Hk) $$ Hpost with
-    ⟨#HnBS, #HnSC, HnK, HnV, HnH, HnRB, #HnPool, HnRA, HnRT, HnDl, HnFk, HnSr⟩
-  ihave #HnB := backend.isBackendS_isBackend _ _ _ _ _ _ bk.be (Pr bk.γB) $$ HnBS
-  iunfold backend.rdStock at HnRT
-  icases rep_sub _ 2 backend.rdStockN (by rw [backend.rdStockN_val]; omega) $$ HnRT
-    with ⟨HnRT, Hrt2⟩
-  simp only [List.replicate]
-  icases BigSepL.bigSepL_cons.1 $$ Hrt2 with ⟨Hrt1, Hrt2⟩
-  icases BigSepL.bigSepL_cons.1 $$ Hrt2 with ⟨Hrt2, -⟩
+    backend.bViewC (GF := GF) bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗
+      backend.fkCl bk.γB bk.P D ⊢
+    mvcc.preNewImageWit bk D ∗
+      (□ (∀ γ b', keySized γ bk.P b') ∗ mvccImage D L c u ∗
+        backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
+        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
+        mvccWReg bk.gx ∗ rbUpdAll Pr ∗ backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗
+        □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
+        mvccStorageForPre bk Pk L c u D ∗
+        backend.rdTok bk.γB bk.P bk.be ∗ backend.rdTok bk.γB bk.P bk.be) := by
+  rw [etcdStorage_rest]
+  iintro ⟨HnV, HnFk⟩
   have hvd : backend.vData bk.P (D, ⟨∅, W64 0⟩) = backend.sData bk.P D := rfl
   iunfold backend.bViewC at HnV
   isimp only [hvd] at HnV
@@ -187,25 +180,60 @@ theorem etcdStorage_openM_split (bk : KBReal) (Pk K : backend.BNames → IProp G
   simp only [Qp.half_add_half] at hds hxs
   icases hds.1 $$ Hd with ⟨Hd1, Hd2⟩
   icases hxs.1 $$ Hx with ⟨Hx1, Hx2⟩
-  imodintro
   isplitl [Hv2 Hx2 Hd2]
   · iunfold mvcc.preNewImageWit; iframe Hv2 Hx2 Hd2
+  iintro ⟨#Hsz, Himg, #HnB, #HnPool, HnRT, HnDl, HnSr, Hreg, #HU, Hw1, Hw2, #Hsup, Hops⟩
+  iunfold mvccImage at Himg
+  icases Himg with ⟨#Hrc, %Himg⟩
+  iunfold backend.rdStock at HnRT
+  icases rep_sub _ 2 backend.rdStockN (by rw [backend.rdStockN_val]; omega) $$ HnRT
+    with ⟨HnRT, Hrt2⟩
+  simp only [List.replicate]
+  icases BigSepL.bigSepL_cons.1 $$ Hrt2 with ⟨Hrt1, Hrt2⟩
+  icases BigSepL.bigSepL_cons.1 $$ Hrt2 with ⟨Hrt2, -⟩
+  imodintro
   iframe Hrt1 Hrt2
-  isplitr [HnK HnH HnRB HnPool HnRA]
-  · iunfold mvccStorageForPre
-    isplitr
-    · ipureintro; exact ⟨hP, hcm, Himg, hlp⟩
-    iunfold mvccW at HnB
-    iunfold mvccWReg at Hreg
-    iframe Hrc
-    isplitr
-    · iexists _; iframe HnB HU
-    iframe HnPool Hsz Hcv2 Hcl2 Ho Hd1 Hx1 Hvr HnDl HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
-    iunfold backend.bViewC; iframe Hv1 Hcv1 Hcl1
-  · iunfold backendRestM
-    iframe HnK HnH HnRB HnPool HnRA
-    iexists _, _, _
-    iframe HnB HnSC
+  iunfold mvccStorageForPre
+  isplitr
+  · ipureintro; exact ⟨hP, hcm, Himg, hlp⟩
+  iunfold mvccW at HnB
+  iunfold mvccWReg at Hreg
+  iframe Hrc
+  isplitr
+  · iexists Pr; iframe HnB HU
+  iframe HnPool Hsz Hcv2 Hcl2 Ho Hd1 Hx1 Hvr HnDl HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
+  iunfold backend.bViewC; iframe Hv1 Hcv1 Hcl1
+
+/-- Open a tagged backend post (`newPostKPM`) directly into `preNewImageWit bk D` +
+`mvccStorageForPre bk Pk L c u D` + `backendRestM` + two client `rdTok`s. -/
+theorem etcdStorage_openM_split (bk : KBReal) (Pk K : backend.BNames → IProp GF) (D : backend.Data)
+    (L : Log) (c : Int) (u : Bool) (t : Option Fs.Ino)
+    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF)
+    (Hk : backend.BNames → backend.Data → IProp GF)
+    (hP : bridgeParams bk.P) (hlp : leaseParams bk.P) (hcm : bk.cm = true) :
+    □ (∀ γ b', keySized (GF := GF) γ bk.P b') ∗ mvccImage D L c u ∗
+      backend.newPostKPM bk.γB bk.P (fun _ => mvccW bk.gx) Pk K bk.be D t Pr Hk ∗
+      mvccWReg bk.gx ∗ rbUpdAll (Pr bk.γB) ∗
+      backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗ □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗
+      ([∗list] _x ∈ List.replicate (backend.rdStockN - 2) (), backend.bOpen bk.γB backend.rdOpen) ={⊤}=∗
+      mvcc.preNewImageWit bk D ∗ mvccStorageForPre bk (Pk bk.γB) L c u D ∗
+      backendRestM bk.γB bk.P K bk.be D t ∗
+      backend.rdTok bk.γB bk.P bk.be ∗ backend.rdTok bk.γB bk.P bk.be := by
+  iintro ⟨#Hsz, Himg, Hpost, Hreg, #HU, Hw1, Hw2, #Hsup, Hops⟩
+  icases (backend.newPostKPM_named bk.γB bk.P (fun _ => mvccW bk.gx) Pk K bk.be D t Pr Hk) $$ Hpost with
+    ⟨#HnBS, #HnSC, HnK, HnV, HnH, HnRB, #HnPool, HnRA, HnRT, HnDl, HnFk, HnSr⟩
+  ihave #HnB := backend.isBackendS_isBackend _ _ _ _ _ _ bk.be (Pr bk.γB) $$ HnBS
+  icases etcdStorage_openM.of_parts_pre bk (Pk bk.γB) D L c u (Pr bk.γB) hP hlp hcm
+    $$ [$HnV $HnFk] with ⟨Hwit, Hopen⟩
+  isimp only [etcdStorage_rest] at Hopen
+  imod Hopen $$ [$Hsz $Himg $HnB $HnPool $HnRT $HnDl $HnSr $Hreg $HU $Hw1 $Hw2 $Hsup $Hops]
+    with ⟨Hstorage, Hrt1, Hrt2⟩
+  imodintro
+  iframe Hwit Hstorage Hrt1 Hrt2
+  iunfold backendRestM
+  iframe HnK HnH HnRB HnPool HnRA
+  iexists _, _, _
+  iframe HnB HnSC
 
 /-- Bridge `mvccStorageForPre` into the internal premises of `NewStore.specT` (replacing
 `restoreImageM` with `restoreImageSplitM`). -/

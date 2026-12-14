@@ -56973,6 +56973,64 @@ The swap must first rebind PrB as in 7687128068.
   (`stop_cleanup_image`, `stop_cleanup_crash`), where live289's eighth share of `cmpRight` must be accounted for.
   Reach (applynormal-281 before, -287 after, `AxReachF`/`AxReachL`): no axiom statement (204/205) and neither
   `etcd_robust` spec reaches the changed names; the 84 leaves build (applynormal-286).
+- Amendment D1 item 6, the removal supply at any batch-lock family (2026-12-14, zeldovich-4). Defect: `SrvLent.rmOptT TMf`
+  (`SnapOwnLSnap.lean`) is generic, but its producers prove only `SrvLent.rmOpt` (`TMf := metaTMR`): `bornTicket_rmOpt`
+  (`RestartDMBRmSup.lean`) and `memberSelected_rm` (`MemberTicketLinked.lean`), through `srvKVSyncedAt_cap`/`_live`
+  (`SnapOwnSynced.lean`), whose `srvStopChansM` is at the default family; a run at another family (`run.wp_proofLink`'s
+  `hrm` at `TMt`, the saved or crLink instance) has no producer. Evidence: the three proofs read only the stop channels'
+  mode tag (`isStopChansAtM`'s last conjunct), not the family. Change: `srvKVSyncedAt_cap`/`_live` take a trailing
+  `TMs` (default `metaTMR cl`) passed to `srvStopChansM`; new `bornTicket_rmOptT` and `memberSelected_rmT` take an
+  explicit trailing `TMf` and conclude `SrvLent.rmOptT TMf …` (no default: their statements bind `HeapGS` only through
+  a `letI`); `bornTicket_rmOpt` and `memberSelected_rm` keep their statements, as their instances at `metaTMR`. Every
+  caller unchanged. Decision: zeldovich-4 (codex-1's split, item 6); no axiom or final spec reaches the names (reach below).
+- Amendment D1 run channel and row (2026-12-14, zeldovich-4, post-39a point 1; with items 3/4's `MirS` widening agreed
+  by agy-1, `agy-37a-answers.md` (c)). Defect: live406 threads the applier's channel `Chan` and backend row `be`
+  through `run_job_body`/`applyResRL`/`applyAll.specBatch`, but `run.spec`'s pre (`isServerRunCL` →
+  `srvRunRestartRL` → `srvRestartAtRL`'s `srvApplyKVC`), the snapshot job (`applyAll.specSnapM`'s `srvApplyKVM`, pre at
+  `E`, post at `E'`), `run.wp_proofLink`'s `hAB`/`hAS`/`hCl` and the stop path (`applyResStopRL`'s `srvApplyKVC`,
+  `stopCleanupImage.spec`/`specCrash`, `stop_split`, `stop_cleanup_image`/`_crash`) stay at `srvChan`/`srvBeOwn`, so
+  the restart instance (codex-1's `Chan` with `loan := true`, its row) cannot be stated. And the mirror's seed `MirS`
+  (`RNNames GF → IProp GF`) cannot name the apply names the saved seed needs (`bootSeal g γA.m0.1`). Change: each of
+  those takes trailing `Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan` and `be : Loc → apply.AEnv GF →
+  GName → IProp GF := srvBeOwn`, used where the default was implicit (`srvApplyKVC … (be s E lw) (Chan γ lw)`,
+  `srvApplyKVM … (be s E lw) (Chan γ lw)`, the post at `E'`/`γ'`); `stop_cleanup_image`/`_crash` take a law
+  `hBeS : ∀ s E lw, be s E lw ⊢ srvBeOwn s E lw` (autoParam, the identity at the default; the stop consumes the row as
+  `srvBeOwn`) and read the compaction right at `(Chan …).loan` (already generic). `MirS` becomes `ApplyNames →
+  RNNames GF → IProp GF` (default `fun _ _ => True`) in `run.spec`/`isServerRunCL` (`"Hmirs" ∷ MirS γ γn`) and
+  `runSeedLaw` (`∀ γ γn A`; `runLoadLaw` takes no seed). Every default unchanged; producers at the defaults unchanged.
+  Linking: `wp_runL_of_jobsF` (`StartLentLinked`, the lent run at any families, its jobs and laws as hypotheses) and
+  `wp_runCrRestart` (`m1/RunCrRestartLinked`, at codex-1's restart instance, `IrB`/`QB` per tag). Not yet: `start.spec`
+  builds `isServerRunCL` at the defaults, so `Start` at the instance needs `start.spec` at the families (next).
+- Amendment D1 run row at stop (2026-12-14, zeldovich-4; codex-1 #92 7711501315/7711945883). Defect: the stop proofs'
+  `hBeS : be ⊢ srvBeOwn` (above) is false at the installed/guarded `SnapshotRow` (its quarter is the timer's
+  `timerOwn`, returned only at `srvRetired ρ`). Change (proof theorems only; no spec text moves): `stop_cleanup_image`/
+  `stop_cleanup_crash` take, for `hBeS`, the row's quarter `rowOwn` (default `srvShareQ`), its view `hRowV : be ⊢
+  srvBeOwnLent ∗ ∃ d, tie ∗ inv shareN ∗ rowOwn E.γ d` (the `SnapshotRow.view` with its `carry` dropped; default
+  `srvBeOwn_stopView`) and, for the image, `hRowS : stopWith kv γ d P (rowOwn γ d ∗ mvccBackend γ srvWindowShare …)`
+  (default `srvStopWith_physical`, from the join, `persistent` and `mvccImage_stop` laws; at the installed row
+  `SnapshotRow.stopInstalled`). The stop takes the window share (`srvShare_lendThree`: the half, the share
+  invariant's quarter, the token) in place of the whole share: `Cleanup` and its census wand at `srvWindowShare`,
+  the image by `stopImageWith` at `rowOwn ∗ window`. `wp_runL_of_jobsF`/`wp_runCrRestart` pass the row's
+  `own`/`view`/stop law. Defaults unchanged.
+- Amendment D1 start at the families (2026-12-14, zeldovich-4; confirmed by agy-1 #92 7712038859 and codex-1 #92
+  7712102904). Defect: `start.spec` builds `run`'s pre (`isServerRunCL`) at the defaults only (`EtcdServer__start.lean`:
+  the meta-snapshot row at `metaTMR`, the seed `True`, the KV row at `srvChan`/`srvBeOwn`), so `run` at the selected
+  instance (`wp_runCrRestart`) has no `start` above it. Change: `applyBuiltR` takes trailing `Chan := srvChan`,
+  `be := srvBeOwn` (its `srvBeOwn s E lw`, `srvChan γ lw` at them); `srvBuiltRestartRL`, `srvBuiltRCL`,
+  `isServerBuiltCL` take them too (to `applyBuiltR`), with `applyBuiltR_verApp`/`srvBuiltRestartRL_verApp` at them and
+  at any `TMs`. `start.spec` takes trailing `CIPc HkSp TMt tag0` (the families, as `run.spec`'s), `MSt : Cluster →
+  ApplyNames → RNNames GF → IProp GF := fun cl γ _ => srvMetaSnap cl γ` (the built row's persistent meta-snapshot
+  bundle) and `Chan be`; its pre is `isServerBuiltCL … qo (TMt cl tag0) HkSp (CIPc cl) (MSt cl γ γn) Chan be`.
+  `start.wp_proofLink` takes `MirS` and the law `hMS : MSt cl γ γn ⊢ (∀ tag, srvMetaSnap cl γ (TMt cl tag)) ∗ MirS γ
+  γn` (`MSt` persistent: the saved seed is agy-1's persistent `monoNatLbOwn gBoot 0`), default the identity at
+  `metaTMR` and `True`, and `hRun` at the families. The generic parameters stay open over `HkS` (codex-1's
+  `hookWithNames δ`, `isServerBuiltCL_withNames`). Every default unchanged.
+  Built as (zeldovich-4, logs applynormal-221/222): the generic proof is `start.wp_proofLinkF` (implicit families,
+  `hMS` explicit, and `HkSp` persistent, as `run`'s `wp_runL_of_jobsF` already takes); `start.wp_proof` and
+  `wp_startL_of_run` pass it `startMSLaw_default`. Three lemmas that never read the channel are stated at any `Ch` in
+  place of `srvChan γA lw` (statement generalized, every use unchanged): `acRes_read` (`AuthComp.lean`),
+  `srvAuthLb_of_uberBase` (`ReadOn.lean`), `srvAuthBound_of_uberBase` (`ReqOn.lean`); `srvSnapOwnL_ro`
+  (`SnapOwnL.lean`) at any implicit `TMs`.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
@@ -57565,3 +57623,14 @@ The swap must first rebind PrB as in 7687128068.
 
 - Before editing the selected install lemmas. The successful open receipt already proves retirement. Preserve that implication with the existential Qo so the apply thread can withdraw its observer before SetBackend. No change to the store interface, the opening code, or any trusted statement.
 - Lean checked the store and member installers, both preserving the retirement implication, and the ordinary and guarded receipt projections. The new flag split, snapshot row publication and withdrawal lemmas require only the three standard axioms. Both batches have exactly the same 41 axiom names as before. Separate reach check 490 found zero hits on the new flag and row definitions in 191 project axiom types and the unchanged 49,564 names at etcd_robust.spec.
+
+### 2026-12-14, #92 7711501315, zeldovich-codex-1, registered writer at snapshot replacement
+
+- Before editing the internal selectedStore_swap, selectedStore_install and memberSelected_install proofs. A ticket living across replacements hides its physical generation. The apply worker owns the actual current generation. Equating these by assumption would leave an unproved premise. Accept the worker's physical names separately and carry the ticket's persistent applyRegd from SetBackend. Registration excludes an unselected writer, and agreement on cur recovers the worker's half. Reach 499 found no path from the project axioms or the target statement. No program, public specification or trust change.
+- Before generalizing the install continuation. The live opener can return openOutMH with a different lock assertion after the hook. Carry its actual Pkh through the selected swap and ticket. Retain bornRun_swap at its original type as a specialization of the new proof. No change to the crash file operation or to the backend interface.
+- Checked DataBornSel, MemberTicketLinked, the pinned ticket, mode, removal, guarded install and SetBackend proofs in Lean. All 14 inspected results use propext, Classical.choice and Quot.sound only. Reach reports 499, 504 and 510 agree byte for byte on 191 project axiom types and 49,564 names at etcd_robust.spec. All nine repository checks passed.
+
+### 2026-12-14, #92 7711701190 and 7711803379, zeldovich-codex-1, keep the right to reclaim the observer's flag
+
+- Before editing the internal timer row. The observer holds one lend quarter after publication. Keeping its retirement token outside the scheduler loses the connection with the writer named by the store. Generalize the timer's pin fraction (default half) and use two quarters for the timer and flag withdrawals, leaving the ticket's half intact. The scheduler already frames carry. No lock, axiom or program change. Reach 515 used the guarded audit layer.
+- Lean checked the guarded row, packaging, withdrawal, publication and open receipt with the original half-pin lemmas. Each of the nine axiom reports showed the standard three only. The separate guarded audit reports 515 and 519 match on 191 project axioms and 49,564 names at etcd_robust.spec. All nine repository checks passed.

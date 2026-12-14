@@ -64,9 +64,9 @@ theorem crSwapRight (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) 
   icases crAssemble nm c d $$ [$Happly $Hcr] with ⟨-,Hfull⟩
   rw [← hn.1]; iexact Hfull
 
-/-- At the incoming generation put the restored mirror and one eighth
-back in the link. Apply keeps the other eighth on return. -/
-theorem crRelinkRightQ (γ : ApplyNames) (q : Qp) (s : ApplyState) (γr : ReadNames)
+/-- Relink while the caller holds the snapshot handoff invariant open. -/
+theorem crRelinkRightQE (M : CoPset) (hM : ↑applyN ⊆ M)
+    (γ : ApplyNames) (q : Qp) (s : ApplyState) (γr : ReadNames)
     (lw : GName) (k0 : Nat) (γil : GName) (E : apply.AEnv GF) (nm : SrvLate)
     (n : Nat) (A : List EntryModel) (pd : Option (List mvcc.Change))
     (hnm : nm.γs = E.γs ∧ nm.γk = γr.kv ∧ nm.pre = γr.raft.pre ∧ nm.ai0 = γr.raft.ai0)
@@ -74,7 +74,7 @@ theorem crRelinkRightQ (γ : ApplyNames) (q : Qp) (s : ApplyState) (γr : ReadNa
     inv applyN (consInv γ TRow.triv (crLink γr lw k0 γil)) ⊢ lentOut lw nm n -∗
       ghostVar E.γs.st (1 : Qp).half.half.half (kvModel γr.kv A, pd) -∗ srvRLogLb γr.raft A -∗
       crOwn E.γs (crevOf γr.kv A) -∗ lpSlotN γr.raft.raft nm γ.ph s -∗
-      applyThreadQ γ q s ={⊤}=∗ applyThreadQ γ q s ∗ lendHalf lw false ∗
+      applyThreadQ γ q s ={M}=∗ applyThreadQ γ q s ∗ lendHalf lw false ∗
         apply.cmpRight true E (crevOf γr.kv A) := by
   obtain ⟨hγs,hγk,hpre,hai⟩ := hnm
   have hbase : γr.raft = lateRN γr.raft.raft nm := by unfold lateRN; rw [hpre,hai]
@@ -84,7 +84,7 @@ theorem crRelinkRightQ (γ : ApplyNames) (q : Qp) (s : ApplyState) (γr : ReadNa
   · rw [hγs,hγk]; iexact Hm
   ihave Hcr : crOwn (GF := GF) nm.γs (crevOf γr.kv A) $$ [Hcr]
   · rw [hγs]; iexact Hcr
-  iinv Hinv with Hi Hclose
+  imod inv_acc hM $$ Hinv with ⟨Hi,Hclose⟩
   imod Hi with Hi
   iunfold applyThreadQ at Hst
   icases Hst with ⟨Hst,Hcu⟩
@@ -112,5 +112,19 @@ theorem crRelinkRightQ (γ : ApplyNames) (q : Qp) (s : ApplyState) (γr : ReadNa
   isplitl [Hst Hcu]; · iunfold applyThreadQ; iframe Hst Hcu
   isplitl [Hlh]; · iexact Hlh
   iExactEq Happly; unfold apply.cmpRight apply.cmpShare; rw [hγs]; rfl
+
+/-- At the incoming generation put the restored mirror and one eighth
+back in the link. Apply keeps the other eighth on return. -/
+theorem crRelinkRightQ (γ : ApplyNames) (q : Qp) (s : ApplyState) (γr : ReadNames)
+    (lw : GName) (k0 : Nat) (γil : GName) (E : apply.AEnv GF) (nm : SrvLate)
+    (n : Nat) (A : List EntryModel) (pd : Option (List mvcc.Change))
+    (hnm : nm.γs = E.γs ∧ nm.γk = γr.kv ∧ nm.pre = γr.raft.pre ∧ nm.ai0 = γr.raft.ai0)
+    (hn : n ≤ uint.nat s.p) (he : s.eff = s.p) (ha : uint.Z s.p = uint.Z γr.raft.ai0 + A.length) :
+    inv applyN (consInv γ TRow.triv (crLink γr lw k0 γil)) ⊢ lentOut lw nm n -∗
+      ghostVar E.γs.st (1 : Qp).half.half.half (kvModel γr.kv A, pd) -∗ srvRLogLb γr.raft A -∗
+      crOwn E.γs (crevOf γr.kv A) -∗ lpSlotN γr.raft.raft nm γ.ph s -∗
+      applyThreadQ γ q s ={⊤}=∗ applyThreadQ γ q s ∗ lendHalf lw false ∗
+        apply.cmpRight true E (crevOf γr.kv A) :=
+  crRelinkRightQE ⊤ CoPset.subseteq_top γ q s γr lw k0 γil E nm n A pd hnm hn he ha
 
 end Perennial.EtcdGrove.etcd_dist.Skel

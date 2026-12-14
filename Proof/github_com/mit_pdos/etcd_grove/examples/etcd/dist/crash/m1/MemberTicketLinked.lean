@@ -204,14 +204,14 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
           ∀ (P : BParams) (W Pk : BNames → IProp etcdDistGF),
           newFileM path false D Qu Qo P W Pk
             (pendingMd C γc g.γb ρ (some (uint.nat j)) γ π (1 : Qp).half.half gic gout γt)) ∗
-        (∀ (i : Ino) (γB : BNames) (P : BParams) (W Pk : BNames → IProp etcdDistGF)
+        (∀ (i : Ino) (γB : BNames) (P : BParams) (W Pk Pkh : BNames → IProp etcdDistGF)
             (Pr : BNames → GMap GoString BktData → IProp etcdDistGF) (Hk : BNames → Data → IProp etcdDistGF)
-            (Lk : TLink etcdDistGF) (s : ApplyState),
-          inv applyN (consInv γ TRow.triv Lk) -∗
-          openOutM path γB P W Pk false Qo i
+            (ψ : ApplyPhys) (Lk : TLink etcdDistGF) (s : ApplyState),
+          applyRegd γ -∗ inv applyN (consInv (γ.withPh ψ) TRow.triv Lk) -∗
+          openOutMH path γB P W Pk Pkh false Qo i
             (pendingMd C γc g.γb ρ (some (uint.nat j)) γ π (1 : Qp).half.half gic gout γt) Pr Hk -∗
-          applyThreadQ γ (1 : Qp).half.half s -∗
-          |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread γ s ∗ dghostVar π.wr (DFrac.own 1) false ∗
+          applyThreadQ (γ.withPh ψ) (1 : Qp).half.half s -∗
+          |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
               (T (γ.withPh (futPhys π γB)) ρ).Tk γB i J j ∗
               onFs (nameAtFQJ path srvRowShare i J) ∗
@@ -231,8 +231,8 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   isplitr
   · ipureintro; exact hg
   isplitr; · ipureintro; exact hRet
-  iintro %k %γB %P %W %Pk %Pr %Hk %Lk %st Hinv Hoo Hst Hnc
-  imod Hout $$ %k %γB %P %W %Pk %Pr %Hk %Lk %st Hinv Hoo Hst Hnc with
+  iintro %k %γB %P %W %Pk %Pkh %Pr %Hk %ψ %Lk %st Hreg Hinv Hoo Hst Hnc
+  imod Hout $$ %k %γB %P %W %Pk %Pkh %Pr %Hk %ψ %Lk %st Hreg Hinv Hoo Hst Hnc with
     ⟨Hnc, #Hret, Hst, Hwr, Hclose⟩
   imodintro
   iframe Hnc Hret Hst Hwr
@@ -248,10 +248,13 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
 
 /-- I-W. Sync gives the receipt at the current backend. Raise the floor
 under the data invariant while retaining the writer at the same owner. -/
-theorem memberSelected_rm (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
-    (δ : ApplyNames) (s0 : Loc) (c0 : Nat) :
+theorem memberSelected_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
+    (δ : ApplyNames) (s0 : Loc) (c0 : Nat)
+    -- (ledger "Amendment D1 item 6") at any batch-lock family: the sync reads only the stop channels' tag
+    (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
+      IProp etcdDistGF) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvLent.rmOpt (some ((memberSelectedSeam c d bl i π a L γw γd γf δ).modeAt s0 c0)) := by
+    SrvLent.rmOptT TMf (some ((memberSelectedSeam c d bl i π a L γw γd γf δ).modeAt s0 c0)) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro s E γA cl idx ai hle
   iunfold srvRmSup
@@ -274,7 +277,7 @@ theorem memberSelected_rm (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdD
   iunfold cmtInvKcH at Hci
   icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
   iunfold pendingOut at Hsv
-  imod srvKVSyncedAt_live E ai b I cl γA ρ r.2.2.2 gout hbk ⊤ $$ [$Hsync $Hst $Hg $Hsv] with #Hlb
+  imod srvKVSyncedAt_live E ai b I cl γA ρ r.2.2.2 gout hbk ⊤ (TMf cl) $$ [$Hsync $Hst $Hg $Hsv] with #Hlb
   -- Update the running half at this owner and retain the same writer.
   ihave #Hs2 := Hs
   iunfold dataStoreB at Hs2
@@ -320,6 +323,16 @@ theorem memberSelected_rm (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdD
   have := uint_nat_eq j
   have := uint_nat_eq ai
   omega
+
+
+/-- `memberSelected_rmT` at the default batch-lock family (`SrvLent.rmOpt`, the statement before ledger "Amendment D1
+item 6"). -/
+theorem memberSelected_rm (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
+    (δ : ApplyNames) (s0 : Loc) (c0 : Nat) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    SrvLent.rmOpt (some ((memberSelectedSeam c d bl i π a L γw γd γf δ).modeAt s0 c0)) :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  memberSelected_rmT c d bl i π a L γw γd γf δ s0 c0 (@metaTMR _ _ _ _ _)
 
 /-- I-S, I-B (ledger "W02 selected member guarantee: the install obligation as a parameter"; codex-1 #92 7697480468).
 **The selected owner's install obligation**: the store is the member's selected store at the open's apply names `γA`
