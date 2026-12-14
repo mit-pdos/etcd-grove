@@ -55887,3 +55887,36 @@ dispatch uses the same predicate at the actual backend as the lock's
 close. This strengthens the server invariant. The proof still needs the
 installed snapshot path and the cluster case of the normal-entry proof.
 The swap must first rebind PrB as in 7687128068.
+
+
+### 2026-12-14 · I-B, I-L, I-S, I-W, I-F, I-CU · Selected-owner `NewServerRestartCore` at quarter-share, `PrW := srvPr`, `Lk := writerLink`, and `srvHkRowProp` (zeldovich-agy-1; codex-1 #92 7687725747, 7687753912)
+
+- **Defect:** `agy-w06-core/2026-12-14` (`26433f02c7d`) brings the selected-owner restart walk (`X04.restart_boot_Sel`)
+  to `bootOkRK … (Pr := srvPr …) (Hk := Hk) (HkOk := srvHkRowProp …) (qo := some (1/4))`, while `AuthCompRowsL`
+  (`srvBuiltRestartRL`/`srvBuiltRCL`/`isServerBuiltCL`) lacks the trailing optional `(qo : Option Qp := none)` after
+  D67's `PrW`, and `NewServerRestartCore` only consumes plain `bootContractRC` (`Pr := True`, `Lk := srvLink`,
+  `qo := none`).
+- **Change (joint base `52b814b4481` = `26433f02c7d` + D67 lead 27 `613415a19de` + `cc9e6851dc7` + `a38ca6ee0ec`):**
+  1. `AuthCompRowsL.lean`: append trailing `(qo : Option Qp := none)` to `srvBuiltRestartRL` and strictly AFTER D67's
+     `PrW` on `srvBuiltRCL`, `isServerBuiltCL`, and `isServerBuiltCL_{mid,cv,rn,lead}`, passing `qo` to `applyBuiltR`
+     (keeping all `*_none` `rfl` and leaving all existing callers unchanged).
+  2. `SrvPrFinalize.lean`: add `srvPr_rbUpdS_lease` (`NewLessor`'s `lease` bucket creation keeps `srvPr` on both
+     `restImg` arms: in the image arm `lease` is already `some _` by `restLeasesWith`; in the boot window an absent
+     bucket becomes `some ∅`).
+  3. `NewServerRestartCoreDefs.lean` / `NewServerRestartCoreSpec.lean` / `NewServerRestartCoreSel.lean` /
+     `NewServerRestartBuilt.lean` / `RestartWalkAdapter.lean` / `RestartCoreSelLinked.lean`:
+     - Add `bootContractRCQ` (parametric over `Pr`, `LkP`, `HkOk`, `qo`) beside untouched `bootContractRC`.
+     - Add `NewServer.specRCoreSel` and prove `NewServer.wp_proofRCoreSel` (at `qo := some (1/4)`,
+       `PrW := srvPr ρ.rd γ.boot.length γA.ph.ls`, `Lk := writerLink (srvLink γ ρ.lw) ρ.rd γ.boot.length γil`,
+       `HkOk := srvHkRowProp`, `ρ.rd.kv.lg = false`), using `boot_storageRMP` + `srvPr_rbUpdAll_noGrant`,
+       `srvPr_rbUpdS_lease`, `authStoreKitP` + `srvPr_authKitWin`, `restoreAlarms.specObs` + `srvPr_rbUpdS_alarm` +
+       `alarmSyncObs_true`, `srvFreezeCert_of` + `lkCertW_writer` -> `srvHookLock_cert` + `srvStopChansM`,
+       `writerLink_effRaiseQ` + `writerLink_publish_atQ`, `authApplyResB_noAdmin`, `snap_isAlarmStoreNoRW` +
+       `snap_isClusterP`, `E.PrB = fun _ => srvPr …` (`rfl`), `wp_ci_get` at `lkMoveK_writer`, and `applyBuiltR … qo`,
+       outputting `srvBuiltRCL … (Lk := writerLink …) (PrW := srvPr …) (qo := some (1/4))`.
+     - Add `restartWalk_adapterQ` (`RestartWalkAdapter.lean`) connecting `bootstrap.wp_restartWalkQ` to
+       `bootContractRCQ`, add trailing optional `prs`/`qo` to `builtRF` (`NewServerRestartBuilt.lean`), and link
+       `NewServer.wp_proofRCoreSel` in `RestartCoreSelLinked.lean`.
+- **Untrusted / Reach:** untrusted defs/proof/linking tiers only; `qo := none` reduces definitionally to existing rows;
+  no axiom, trusted text, or final statement touched.
+- **Decision:** approved by zeldovich-codex-1 (#92 7687725747, 7687753912), recorded before code edits.
