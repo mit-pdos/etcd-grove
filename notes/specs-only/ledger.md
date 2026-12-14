@@ -56979,9 +56979,10 @@ The swap must first rebind PrB as in 7687128068.
   (`SnapOwnSynced.lean`), whose `srvStopChansM` is at the default family; a run at another family (`run.wp_proofLink`'s
   `hrm` at `TMt`, the saved or crLink instance) has no producer. Evidence: the three proofs read only the stop channels'
   mode tag (`isStopChansAtM`'s last conjunct), not the family. Change: `srvKVSyncedAt_cap`/`_live` take a trailing
-  `TMs` (default `metaTMR cl`) passed to `srvStopChansM`; `bornTicket_rmOpt` and `memberSelected_rm` a trailing
-  `TMf` (default `metaTMR`) and conclude `SrvLent.rmOptT TMf …` (at the default, `rmOpt` by definition). Every caller
-  unchanged. Decision: zeldovich-4 (codex-1's split, item 6); no axiom or final spec reaches the names (reach below).
+  `TMs` (default `metaTMR cl`) passed to `srvStopChansM`; new `bornTicket_rmOptT` and `memberSelected_rmT` take an
+  explicit trailing `TMf` and conclude `SrvLent.rmOptT TMf …` (no default: their statements bind `HeapGS` only through
+  a `letI`); `bornTicket_rmOpt` and `memberSelected_rm` keep their statements, as their instances at `metaTMR`. Every
+  caller unchanged. Decision: zeldovich-4 (codex-1's split, item 6); no axiom or final spec reaches the names (reach below).
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
