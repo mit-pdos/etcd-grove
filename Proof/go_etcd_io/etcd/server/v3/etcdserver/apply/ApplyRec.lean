@@ -115,7 +115,7 @@ abbrev apply.Apply.specRec : Prop :=
       apply.resultErrOk ar ∗ apply.resTrace ar ∗
       ⌜id' = id⌝ ∗
       ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV E Ch ua x' ∗
-        apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
+        apply.cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.applyNoEff rq v3 x x' T rs out) ∗
         apply.ltHalf E (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
         apply.everOwn E (apply.grantIdsA rq v3 out U) ∗ apply.revokeOwn E rq ∗
         (∃ t : w64, ⌜apply.grantTTLOk rq t ∧
@@ -229,7 +229,7 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
         apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 ∗ apply.grantEv E rq cl T v3)
       (fun sk ar => iprop(apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
         apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
-        apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
+        apply.cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.applyNoEff rq v3 x x' T rs out) ∗
         apply.ltHalf E (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
         apply.everOwn E (apply.grantIdsA rq v3 out U) ∗ apply.revokeOwn E rq ∗
         (∃ t : w64, ⌜apply.grantTTLOk rq t ∧
@@ -300,7 +300,8 @@ theorem apply.Apply.spec_rec (hA : apply.Apply.spec (GF := GF) (hG := hG))
     · iunfold apply.applyKV; iexists p; iframe Hown Hkv Hco; ipureintro; rfl
     isplitl [HPre]
     · iapply (apply.cPost_of_pre _ _ _ _
-        (apply.applyNoEff_skipped (T := T) (rs := rs) (by simp [apply.applyStep, hns])))
+        (And.intro (apply.not_leasePrimary_noSide Hrq hns)
+          (apply.applyNoEff_skipped (T := T) (rs := rs) (by simp [apply.applyStep, hns]))))
       iexact HPre
     isplitl [HRO]
     · iexists (apply.grantTTLW rq)

@@ -28,6 +28,7 @@ theorem restLink_of_opened (γr : ReadNames) (k0 : Nat) (π : ApplyPhys) (s : Ap
   iexists s.eff
   isplitr
   · ipureintro; exact Int.le_refl _
+  isplitr; · rw [he]; iapply batchMetaRows_at
   iunfold ilLk
   iexists (uint.nat π.m0.1)
   iframe Hls

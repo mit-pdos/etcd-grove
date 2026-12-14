@@ -128,10 +128,10 @@ def kvAuthM (s : Loc) (E : apply.AEnv GF) (Ch : apply.KChan GF) (ua : GoInterfac
 
 /-- **The applier row with its auth part named** (both directions). -/
 theorem srvApplyKVM_open (s : Loc) (E : apply.AEnv GF) (γw : GName)
-    (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvApplyKVM (GF := GF) s E γw γA lw x st ⊣⊢
+    (x : apply.ApplyKV) (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) :
+    srvApplyKVM (GF := GF) s E γw γA lw x st B ⊣⊢
       iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
-        srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ srvBeOwn s E lw ∗ revAuth E x.log ∗ kvAuthM s E (srvApi.srvChan γA lw) ua st ∗
+        srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ B ∗ revAuth E x.log ∗ kvAuthM s E (srvApi.srvChan γA lw) ua st ∗
         (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
           waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
         (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ)) := by

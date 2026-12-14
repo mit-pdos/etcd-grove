@@ -1074,13 +1074,13 @@ theorem lkCertW_writerI (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 :
   · iunfold writerLink at HL
     icases HL with ⟨HL0, Hrest⟩
     iunfold restLinkAt at Hrest
-    icases Hrest with ⟨%e, %he, Hl⟩
+    icases Hrest with ⟨%e, %he, #Hmeta, Hl⟩
     have hm : commitOk { s with eff := e } m := ⟨Int.le_trans he hok.1, hok.2⟩
     icases il_commitI γr k0 γ.ph.ls { s with eff := e } m hpd hm v $$ [$Hinv $Hpr $Hl] with ⟨Hpr, Hl, #Hc⟩
     imodintro
     isplitl [HL0 Hl]
     · iunfold consLk; iright; iframe Hbe; simp only [writerLink]; iframe HL0
-      iunfold restLinkAt; iexists e; iframe Hl; ipureintro; exact he
+      iunfold restLinkAt; iexists e; iframe Hl Hmeta; ipureintro; exact he
     isplitl [Hpr]
     · iexact Hpr
     imodintro; iunfold ilCertI; ileft; iexact Hc

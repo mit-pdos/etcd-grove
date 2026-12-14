@@ -56466,6 +56466,24 @@ The swap must first rebind PrB as in 7687128068.
 - Evidence. Both restart open branches already prove γA.rd = rd in bootBackendRowsRXQ. The concrete member uses rd = true. stagePr_snapCreate needs that fact at the current apply names before the ticket in flight is consumed. The server environment only proves one direction from read mode to auth mode.
 - Decision (zeldovich-codex-1). Carry the proved equality in selectedQd and the member ticket. Keep it across directory probing, ordinary progress, snapshot take and durable replacement. ApplyNames.withPh preserves the equality by definition. Give the reader access while preserving the linear ticket for install. Keep the default store and the tracked theorem unchanged.
 
+## 2026-12-14 — carry the observation through the entire ordinary batch (#92, zeldovich-codex-1)
+
+- Evidence. The local snapshot calls KV.Commit with the store's own half. Taking its extra write token only needs the backend identity fragment. The observer's quarter can stay in the timer across both the entry loop and snapshotIfNeededAndCompactRaftLog.
+- Decision. Use the reduced backend for the local snapshot and snapshotIfNeeded. Give applyAll.specBatch a backend family defaulting to srvBeOwn. In its proof take a SnapshotRow, restore its view at both exits, and pass it to both merged snapshot windows. Specialize the checked writer at the actual timer key.
+- Reach. Before this edit the batch and snapshot predicates and the row were absent from the 49,564 dependencies of etcd_robust.spec. The first probe included 44 imported Perennial axioms with no hits. Recheck the full import set and intermediate statements after both builds. No change to the trusted program or crash guarantee.
+
+## 2026-12-14 — normal entries while a timer owns the observer (#92, zeldovich-codex-1)
+
+- Evidence. A batch can run after publication. The reader pool, write token stock, and link loans use the backend identity fragment and the link halves. They do not need the MVCC quarter held for the observer. Asking for that quarter across an entry prevents the timer from helping.
+- Decision. Give applyEntryNormal, apply and applyEntries the smaller srvBeOwnLent on entry and return. Frame the rest of the caller's SnapshotRow around the batch, allowing its log and auth state to change. Retain the full default outside the batch. Neither the abstract entry transition nor the crash postcondition changes.
+- Reach before editing on 58e6a82c870. The proposed row and spec changes have no hits on etcd_robust.spec or the 191 imported Perennial axioms. The generated implementation of applyEntryNormal remains in both. The restart and newServer statement checks also see srvApplyKVC._proof_1. Recheck after integration.
+
+## 2026-12-14 — the timer permission across apply states and installed backend retirement (#92, zeldovich-codex-1)
+
+- Evidence. The server quarter in srvApplyKVC must remain available to the timer during a snapshot. The caller retains the phase key across changes to the log and auth state. Restore needs the quarter back once the old file is retired.
+- Decision. Parameterize the backend part of srvApplyKVC and its core loan, defaulting to precisely srvBeOwn. Exchange just that part at publication and withdrawal. Keep the timer permission under an invariant until srvRetired for the installed generation. A single ticket authorizes withdrawal.
+- Reach. Before editing, the probe on live129's predecessor found the generated srvApplyKVC._proof_1 and srvBeOwn in the intermediate restart and newServer statements, with no hits on etcd_robust.spec or 191 imported Perennial axioms. Keep all existing callers definitionally unchanged and check the default by reflexivity. No new trusted premise.
+
 ### 2026-12-14 · I-L, I-S · Activate the snapshot observer from the server's quarter (#92)
 
 - Evidence. The shared replay accepts an observer. Only a local caller holding the whole backend could construct one through the MVCC interface. The running server already holds a separate quarter and its store handle.
@@ -56769,6 +56787,14 @@ The swap must first rebind PrB as in 7687128068.
   takes `∀ tag, srvMetaSnap cl γA (TMs cl tag …)` (producers: `metaSnap_rdTrue_TM`, `metaSnap_rdTrueG_TM`), used at the
   actual incoming and installed tags. The selected caller (`run_job_snapC`) takes `memberSelected_install` at `ρ0` with
   `srvRetired ρ0`, the next ticket from `pendingMd`.
+- Amendment D1b (2026-12-14, found starting the walk; post-34a). Defect: `srvFieldsAtM` passes `srvBeHooked` without its
+  `TMs`, so `isServerM`/`isServerC` force the server's batch lock to `metaTMR cl`, while the saved producers give
+  `srvBeHooked … (TMs := rtMeta cl tag …)` (`NewServerFreshCoreLinked` @127–141; the restart's `rtMeta γ.cl r`): C3's
+  saved `run` could not be fed. Change (defaults unchanged, a constant default as `srvBeHooked`'s): a trailing
+  `TMs : TMFam GF := @metaTMR _ _ _ _ _ cl` on `srvFieldsAtM` (passed to `srvBeHooked`), `isServerM`, `isServerC`,
+  `srvStopChans` (at `True`/`True`, as `srvStopChansM`). The consumers of `metaTMR`'s content in the run cone (the send
+  freeze's `metaTMR_agree`, the stop commit, the walk's `snap_create`/`hooksOk_server_fut`) take laws, proposed in
+  post-34a, pending answers.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
@@ -56999,3 +57025,11 @@ The swap must first rebind PrB as in 7687128068.
 - **Reach**: `FDBSel` and the changed theorems are this session's (`FDBSel`, `fresh_*Sel`, `fresh_bhPre`) or linking
   (`SelInputs`); no axiom statement names them (no module that mentions them declares an axiom); 0 of 202. Record only
   under 12-12.
+### 2026-12-14 · I-L · A skipped entry preserves the lease-primary claim (#92, zeldovich-codex-1)
+
+- Defect. The returned Pre branch of cPost true for dispatch and recorded Apply tracks the log, compaction revision, leases and rest buckets but omits the claim. LeasePrimary leaves all four unchanged yet increments the claim in the backend. Treating that branch as a skip would allow the timer to pair the new claim with an earlier index.
+- Evidence. uberApplier__dispatch calls ApplyLeasePrimary under the batch lock and returns Post. The early rejection and no-side-effect paths exclude this request by rqOk. The two other metadata cases are compaction (use applyNoEff's revision equality) and ordinary non-primary entries (claimStep is the identity).
+- Change and decision. Require dispatchKind rq ≠ .leasePrimary alongside the existing no-effect fact on the returned Pre branch of the recorded dispatch/Apply path. Preserve the KV-only contract. Give NormalLinkOps.skip both model equalities for compaction and claim at a skipped entry. Use the existing request facts at each call. No new premise on callers of Apply.
+- Reach before edits at ad753653f98. applyNoEff is reached by four axioms (leaseTimeToLive, rangeStream, Serve_dist, NewPeerHandler_dist), so leave its definition unchanged. The separate probe for uberApplier.Apply.spec, uberApplier.dispatch.spec, dispatchNoEff, Apply.specRec and NormalLinkOps had no hits from the 191 imported Perennial axioms, etcd_robust.spec, wp_proofRCoreSel, newServer_law_imageSel or restartWalk_imgSel_of_hyps. Recheck after building.
+- Storage in the live link. Keep a persistent equality of (compaction revision, lease claim) for all committed prefixes between eff and p in restLinkAt. Each skip extends it. A write or publication resets the interval to a singleton. The rest buckets still use their own earlier cutoff. Before this edit restLinkAt and writerLink occur in the three intermediate restart statements above, with no hits from etcd_robust.spec or the 191 imported axioms.
+- Verification. The 32,403-job target build passed. The dependency check found batchMetaRows in the same three intermediate restart statements and no hits in etcd_robust.spec or the 191 imported Perennial axioms. The live and default selected batch proofs have the same 41 axiom names as before. batchMetaRows_at, batchMetaRows_skip and SnapshotRow.readLocked depend only on propext, Classical.choice and Quot.sound.

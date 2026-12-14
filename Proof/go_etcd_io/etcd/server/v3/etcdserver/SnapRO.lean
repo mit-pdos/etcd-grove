@@ -622,14 +622,16 @@ batch lock's client resource at the apply thread's names `γA` (`batchLockInv γ
 keepfix (c): at the server's cluster `cl`, the resource `srvBeHooked` names; until then `metaTM d.γB d.P`),
 what `NewServer` and the snapshot walk open it with. `Cleanup`'s `backend.Close` gives the stopped
 lock's view at them (`bStopView`), which the apply thread's halves observe (the stop image). -/
-def srvStopChans (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) : IProp GF :=
+def srvStopChans (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal)
+    -- (D1b, 2026-12-14; ledger) the batch-lock data family, at `True`/`True` (default `metaTMR cl`)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ cl) : IProp GF :=
   -- (D11 (b) layer 2) the backend at its hooks' held resources (`newPostKM`'s), for the stop commit's request
-  iprop(backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P))
-      (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) iprop(True) d.be ∗
-    backend.isStopChans d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be)
+  iprop(backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
+      (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) iprop(True) d.be ∗
+    backend.isStopChans d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) d.be)
 
-instance srvStopChans_persistent (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) :
-    Persistent (srvStopChans (GF := GF) cl γA d) := by
+instance srvStopChans_persistent (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) (TMs : TMFam GF) :
+    Persistent (srvStopChans (GF := GF) cl γA d TMs) := by
   unfold srvStopChans; infer_instance
 
 /-- **The snapshot path's own resources at the current backend** (D22 J1b, 2026-10-31; spatial):

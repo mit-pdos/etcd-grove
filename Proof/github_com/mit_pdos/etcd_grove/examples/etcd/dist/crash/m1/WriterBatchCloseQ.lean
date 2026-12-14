@@ -23,6 +23,7 @@ theorem skip_done_writerQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (i : w64) 
     (A : List EntryModel) (m : EntryModel) (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
     (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z i)
     (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hmeta : crevOf γr.kv (A ++ [m]) = crevOf γr.kv A ∧ kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A)
     (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗ applyThreadQ γ q s ={⊤}=∗ applyThreadQ γ q { s with p := i } := by
@@ -57,13 +58,14 @@ theorem skip_done_writerQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (i : w64) 
       iframe HB
       ipureintro; simp; omega
     iunfold restLinkAt at Hil
-    icases Hil with ⟨%e, %he, Hil⟩
+    icases Hil with ⟨%e, %he, #Hmeta, Hil⟩
+    ihave #Hnext := batchMetaRows_skip γr s.eff s.p i A m hi' hlen hmeta $$ [$Hmeta $HB]
     imod il_skip γr k0 γ.ph.ls {s with eff := e} {s with eff := e, p := i} i hp hi' rfl rfl hp
       $$ [$Hid $Hreach $Hil] with Hil
     ihave Hil : restLinkAt γr k0 γ.ph.ls {s with p := i} $$ [Hil]
     · iunfold restLinkAt
       iexists e
-      iframe Hil
+      iframe Hil Hnext
       ipureintro; exact he
     imodintro
     iapply writerLink_close_opened γ γr γw k0 γil _ nm $$ [$Hp $HL $Hil]
@@ -185,11 +187,12 @@ theorem skip_done_writerOpt (qo : Option Qp) (γ : ApplyNames) (s : ApplyState) 
     (A : List EntryModel) (m : EntryModel) (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
     (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z i)
     (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hmeta : crevOf γr.kv (A ++ [m]) = crevOf γr.kv A ∧ kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A)
     (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗ applyThreadOpt γ qo s ={⊤}=∗ applyThreadOpt γ qo { s with p := i } := by
   simp only [applyThreadOpt_eq_Q]
-  exact skip_done_writerQ (qo.getD (1 : Qp).half) γ s i γr γw E k0 γil A m hp hi hlt hlen hid hiI
+  exact skip_done_writerQ (qo.getD (1 : Qp).half) γ s i γr γw E k0 γil A m hp hi hlt hlen hid hmeta hiI
 
 /-- `closeId_writer` at `applyThreadOpt γ qo` (`closeId_writerQ` at `qo.getD (1/2)`). -/
 theorem closeId_writerOpt (qo : Option Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)

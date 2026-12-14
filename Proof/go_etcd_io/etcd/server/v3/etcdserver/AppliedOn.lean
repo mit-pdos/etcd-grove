@@ -276,10 +276,12 @@ def isServerM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
-    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec) :
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    -- (D1b, 2026-12-14; ledger) the batch-lock data family (`srvFieldsAtM`'s)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
     IProp GF :=
   iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk CIP ∗
-    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v Pf PrW HkS) ∗
+    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v Pf PrW HkS TMs) ∗
     srvAtomicsM s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     -- (the backend-auth-split stage, 2026-11-02) `isServer`'s thread bound
     ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
@@ -291,8 +293,8 @@ instance isServerM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc)
     (Lk : TLink GF) (PrW : GMap GoString backend.BktData → IProp GF)
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
-    [∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
-    Persistent (isServerM s γ ci TM E ρ γr Pf Lk PrW CIP HkS) := by
+    [∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] (TMs : TMFam GF) :
+    Persistent (isServerM s γ ci TM E ρ γr Pf Lk PrW CIP HkS TMs) := by
   unfold isServerM; infer_instance
 
 /-- (no-mode N3 m5a) **A server runs with auth on.** -/
@@ -425,9 +427,9 @@ they are used rather than carried (until E3o this row named them, for families t
 did not yet fix); `applyBuiltOn` holds the same parts; (2026-11-04) the range deleter, as
 `srvApplyKV`'s. -/
 def srvApplyKVOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) : IProp GF :=
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) : IProp GF :=
   iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E (srvApi.srvChan γA lw) ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
-    srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ srvBeOwn s E lw ∗ revAuth E x.log ∗ srvAuthApplyResB s E st ∗
+    srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ B ∗ revAuth E x.log ∗ srvAuthApplyResB s E st ∗
     (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
       waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ))
@@ -435,12 +437,13 @@ def srvApplyKVOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) 
 /-- **The apply thread's applier state in the mode `on`** (the auth-mode merge's step 1,
 2026-10-29): `srvApplyKV` off (the auth state `st` unused), `srvApplyKVOn` on. -/
 def srvApplyKVM (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) : IProp GF :=
-  srvApplyKVOn s E γw γA lw x st
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) : IProp GF :=
+  srvApplyKVOn s E γw γA lw x st B
 
 
 theorem srvApplyKVM_true (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) : srvApplyKVM (GF := GF) s E γw γA lw x st = srvApplyKVOn s E γw γA lw x st :=
+    (st : auth.AuthState) (B : IProp GF) :
+    srvApplyKVM (GF := GF) s E γw γA lw x st B = srvApplyKVOn s E γw γA lw x st B :=
   rfl
 
 /-- **The KV model's applied state in the mode `on`** (step 1): `kvApplied` off (the start's auth

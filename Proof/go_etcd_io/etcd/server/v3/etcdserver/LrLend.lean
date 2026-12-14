@@ -3,7 +3,7 @@
 ghost, piece 1, ledger 2026-12-07): `applyEntryNormal` lends `apply.Apply` the environment's lease-primary resource
 `apply.lrOwn E` (the server's `srvLR`, `srvLpFix`): the claim and confirmation invariants and the lessor's facts
 (`isServerM`'s fields and `srvGoResLp`'s `srvLeaseConfInv`), the apply thread's reader slot of `s.bemu` and thread
-token (`srvGoResLp`) and the quarter of `E.γbe` its part of `s.be` holds (`srvBeOwn_frag`); and takes them back.
+token (`srvGoResLp`) and the quarter of `E.γbe` its part of `s.be` holds (`srvBeOwnLent_frag`); and takes them back.
 -/
 module
 
@@ -106,25 +106,25 @@ theorem srvLrOwn_lendOff (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI →
   iframe Hcl Hlp Hlok Hmid Hlead
 
 /-- **The apply thread's pool of readers, reader token, link halves and quarter of `E.γbe`, lent from its part of
-`s.be`** (`srvBeOwn_poolL` with `srvBeOwn_frag`'s quarter; the link halves, the lend flag's half and the unbumped
+`s.be`** (`srvBeOwnLent_poolL` with `srvBeOwnLent_frag`'s quarter; the link halves, the lend flag's half and the unbumped
 witness, are d6 round (B)'s). -/
-theorem srvBeOwn_poolQ (s : Loc) (E : apply.AEnv GF) :
-    srvBeOwn (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗
+theorem srvBeOwnLent_poolQ (s : Loc) (E : apply.AEnv GF) :
+    srvBeOwnLent (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗
       backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ lendHalf lw false ∗ unbumpWit lw ∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
       (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ lendHalf lw false -∗ unbumpWit lw -∗
-        dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwn s E lw) := by
+        dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwnLent s E lw) := by
   iintro H
-  iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ, Hlh, Hub⟩
+  iunfold srvBeOwnLent at H
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, Hlh, Hub⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
   iframe Hro Hpl Hrt Hg Hlh Hub
   iintro Hpl Hrt Hlh Hub Hg
-  iunfold srvBeOwn
+  iunfold srvBeOwnLent
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh HrQ Hlh Hub
+  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hlh Hub
   ipureintro; exact Hd
 
 end lend
