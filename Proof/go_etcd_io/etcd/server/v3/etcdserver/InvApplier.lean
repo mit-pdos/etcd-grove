@@ -1440,8 +1440,9 @@ theorem srvBeHookedAny_of {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} 
 /-- **The current backend's open-token names are the protocol's** (2026-11-29, the meta-read fix):
 what a `Close` of the backend needs to take the meta reader's share back (`applyMeta_share`). -/
 theorem srvBeHooked_names (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
-    (Pf : backend.Data → IProp GF := fun _ => iprop(True)) :
-    srvBeHooked (GF := GF) s γ ci cl E Pf ⊢ ∃ B : mvcc.KBReal,
+    (Pf : backend.Data → IProp GF := fun _ => iprop(True))
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    srvBeHooked (GF := GF) s γ ci cl E Pf PrW ⊢ ∃ B : mvcc.KBReal,
       ⌜E.BkTie = srvBkTie B ∧ γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ := by
   iintro #H
   iunfold srvBeHooked at H

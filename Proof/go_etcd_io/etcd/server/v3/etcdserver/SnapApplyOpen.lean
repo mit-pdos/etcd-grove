@@ -303,87 +303,6 @@ def snapOpenK (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.B
         go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
     ∃ (j : Nat) (γc : GName), token γc ∗ monoListIdxOwn γA.fut j (futPhys π0 γB, γc))
 
-/-- **The creation step of the backend `applySnapshot` opens** (`openPre`'s wand): the fresh
-backend's own keys (at the image `D`, whose meta keys are `π0.m0`) and payment rights give the
-open's write invariant `W` back (strict M1: the store's `mvccW gx`; until then `lateW gx`), the batch lock's resource at the announced names
-(`ci_announce`: the payment rights deposited in the futures) and the announcement; (J8a-4,
-2026-11-01) with `applySnapshot.specSnapM`'s meta premise `HmS`, applied to the fresh keys and
-payment rights before they go, the new backend's meta reads. -/
-theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams)
-    (D : backend.Data) (W : IProp GF) (hm : metaIs D π0.m0) (hr : metaRaftTermOf D = π0.rk0)
-    (hP : ciKeys P)
-    -- (I-CU; W68) the new names' history cell is the protocol's consistent index's
-    (hrs : π0.rs = γA.ci.rs) (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
-    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
-    □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
-      ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
-      backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
-      backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-      ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
-        backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
-        applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
-          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ⊢
-    -- (keepfix (c), S5) the image's stored pair committed, or its index 0
-    (⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair cl π0.m0.1 π0.m0.2) -∗
-    inv applyN (consInv (GF := GF) γA Rw Lk) -∗ token π0.pend -∗ ghostVar π0.mt (1 : Qp).half π0.m0.1 -∗
-      -- (claim tie step 4) the backend's claim ghost, fresh, at the claim of `D`
-      dghostVar π0.ck (DFrac.own 1) (claimOfP P D) -∗
-      W -∗
-      -- (d6 §13.10, D2) the caller's row, at the backend's names: the batch lock's resource carries it
-      (∀ γB : backend.BNames, Ir γB) -∗
-      -- (d6 4a′) the caller's index-indexed row at the image's stored index, at the backend's names
-      (∀ γB : backend.BNames, Q γB π0.m0.1) -∗
-      -- (I-L, backend-il lead 13) the lock generation's floor `π0.q` at the image's stored index
-      srvLockQ π0.q π0.m0.1 -∗
-      -- (I-L; D67 step 2c) the client's half of the committed hook keys, the protocol's; the law back (`srvHkcLaw`)
-      ∀ γB : backend.BNames, backend.hkOwn γB (backend.hkData P D) ∗ backend.hkcOwn γB (backend.hkData P D) ∗
-          backend.bFresh γB ={⊤}=∗
-        W ∗ batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) ∗
-        snapOpenK cl γA π0 P D Ir Q γB ∗
-        backend.hkcLaw γB P W (batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB))) := by
-  iintro #HmS #Hpr #Hinv Hpend Hmt Hck HW HIr HQ HL %γB ⟨Hk, Hc, Hfr⟩
-  -- (D67 step 2c) the protocol's half at the opened index: the opened data's hook keys hold the opened pair
-  ihave Hhc : hkcP (GF := GF) (futPhys π0 γB) π0.m0.1 $$ [Hc]
-  · iunfold hkcP
-    iunfold backend.hkcOwn at Hc
-    iexists backend.hkData P D
-    iframe Hc
-    isplitr
-    · ipureintro
-      exact ⟨π0.m0, hkMetaIs_of_metaIs hP hm, Int.le_refl _, Int.le_refl _, fun _ => rfl⟩
-    -- (I-CU; W68) the opened data's raft-term key is the opened one
-    iunfold hkcRt; ileft; ipureintro; rw [hkRk_hkData hP]; exact hr
-  ihave #HinvF : inv applyN (consInv (GF := GF) (γA.withPh (futPhys π0 γB)) Rw Lk) $$ []
-  · rw [show consInv (GF := GF) (γA.withPh (futPhys π0 γB)) Rw Lk = consInv γA Rw Lk from rfl]; iexact Hinv
-  ihave #Hlaw : backend.hkcLaw (GF := GF) γB P W (batchLockInv (γA.withPh (futPhys π0 γB))
-      (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB))) $$ []
-  · iapply srvHkcLaw (Rw := Rw) cl (γA.withPh (futPhys π0 γB)) γB P W (Ir γB) (Q γB) hP rfl rfl rfl (Lk := Lk)
-      $$ HinvF Hpr
-  icases ck_halves π0.ck _ $$ Hck with ⟨Hck1, Hck2⟩
-  ispecialize HIr $$ %γB
-  ispecialize HQ $$ %γB
-  have hc : ciKeys P ∧ metaIs D (futPhys π0 γB).m0 ∧ metaRaftTermOf D = (futPhys π0 γB).rk0 ∧
-      (futPhys π0 γB).bwb = γB.wb ∧ (futPhys π0 γB).bopn = γB.opn ∧ (futPhys π0 γB).hkc = γB.hkc :=
-    ⟨hP, hm, hr, rfl, rfl, rfl⟩
-  icases HmS $$ %(futPhys π0 γB) %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
-  ispecialize HmB $$ %(Ir γB) %(Q γB)
-  ihave HTM : metaTMR (GF := GF) cl (futPhys π0 γB) γB P (Ir γB) (Q γB) (m := π0.m0) $$ [Hk HIr HQ HL Hck1]
-  · iunfold metaTMR
-    iframe HIr HQ HL
-    iexists D; iframe Hk Hck1
-    isplitr; · ipureintro; exact hm
-    isplitr; · iexact Hpr
-    ileft; ipureintro; exact ⟨rfl, hr⟩
-  imod ci_announce (Lk := Lk) γA (futPhys π0 γB) γB (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) π0.m0 rfl rfl rfl hrs
-    $$ Hinv Hfr Hpend Hmt HTM Hhc with ⟨Hbl, Hcls, %j, %γc, Htc, #Hidx⟩
-  imodintro
-  iframe HW Hbl Hlaw
-  iunfold snapOpenK
-  iframe Hcls HmB Hck2
-  iexists j, γc
-  iframe Htc Hidx
-
 /-- (I-L, Track (ii)) **`snapOpenK` at a caller's batch-lock resource `Pr`**: the meta-read wand accepts `isBackend` at
 `Pr γB` (`snapOpenK` is its instance at `Pr := fun _ _ => iprop(True)`, definitionally). -/
 def snapOpenKR (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams) (D : backend.Data)
@@ -477,6 +396,47 @@ theorem snap_createR (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : ba
   iframe Hcls HmB Hck2
   iexists j, γc
   iframe Htc Hidx
+
+/-- **The creation step of the backend `applySnapshot` opens** (`openPre`'s wand): the fresh
+backend's own keys (at the image `D`, whose meta keys are `π0.m0`) and payment rights give the
+open's write invariant `W` back (strict M1: the store's `mvccW gx`; until then `lateW gx`), the batch lock's resource at the announced names
+(`ci_announce`: the payment rights deposited in the futures) and the announcement; (J8a-4,
+2026-11-01) with `applySnapshot.specSnapM`'s meta premise `HmS`, applied to the fresh keys and
+payment rights before they go, the new backend's meta reads. -/
+theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams)
+    (D : backend.Data) (W : IProp GF) (hm : metaIs D π0.m0) (hr : metaRaftTermOf D = π0.rk0)
+    (hP : ciKeys P)
+    -- (I-CU; W68) the new names' history cell is the protocol's consistent index's
+    (hrs : π0.rs = γA.ci.rs) (Lk : TLink GF := TLink.triv)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
+    □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+      ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
+      backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+      backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+      ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+        backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
+        applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ⊢
+    -- (keepfix (c), S5) the image's stored pair committed, or its index 0
+    (⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair cl π0.m0.1 π0.m0.2) -∗
+    inv applyN (consInv (GF := GF) γA Rw Lk) -∗ token π0.pend -∗ ghostVar π0.mt (1 : Qp).half π0.m0.1 -∗
+      -- (claim tie step 4) the backend's claim ghost, fresh, at the claim of `D`
+      dghostVar π0.ck (DFrac.own 1) (claimOfP P D) -∗
+      W -∗
+      -- (d6 §13.10, D2) the caller's row, at the backend's names: the batch lock's resource carries it
+      (∀ γB : backend.BNames, Ir γB) -∗
+      -- (d6 4a′) the caller's index-indexed row at the image's stored index, at the backend's names
+      (∀ γB : backend.BNames, Q γB π0.m0.1) -∗
+      -- (I-L, backend-il lead 13) the lock generation's floor `π0.q` at the image's stored index
+      srvLockQ π0.q π0.m0.1 -∗
+      -- (I-L; D67 step 2c) the client's half of the committed hook keys, the protocol's; the law back (`srvHkcLaw`)
+      ∀ γB : backend.BNames, backend.hkOwn γB (backend.hkData P D) ∗ backend.hkcOwn γB (backend.hkData P D) ∗
+          backend.bFresh γB ={⊤}=∗
+        W ∗ batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) ∗
+        snapOpenK cl γA π0 P D Ir Q γB ∗
+        backend.hkcLaw γB P W (batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB))) :=
+  snap_createR (Rw := Rw) cl γA π0 P D W hm hr hP hrs Lk Ir Q (fun _ _ => iprop(True))
 
 /-- **The boot open's creation step** (2026-11-01, the user's decision, `notes/decisions.md`,
 "bootOk's boot metadata"): `snap_create` without the announcement (the boot backend's names are the
