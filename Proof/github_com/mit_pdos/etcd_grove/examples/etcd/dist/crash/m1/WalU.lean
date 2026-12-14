@@ -40,6 +40,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateFree
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Srv
 public import Perennial.Ghost.DGhostVar
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PreLone
 
 @[expose] public section
 
@@ -177,12 +178,40 @@ leaves, `wal.go:1521-1533`) `walRepC`'s saved arm without its code-held part `wa
 directory's half call permission, which `walAreaFreshAK`'s unlocked token and root call permission hold: the WAL
 directory's call key is the root's, `memberCrash.walDir_callKey`): its closed files `walFilesK` at a history `Hs` the
 abstract one describes (`walReadsOf`), synced to `|Hs|`, so at rest (`walRestRep_rest`). -/
+def walNoneL (a : WalA GF) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (i : Nat) (o : Option WalDur), WalFs.walDirIsI a.dir i o ∗ ⌜∀ d, o = some d → walNoWriteD d⌝ ∗
+    (⌜o = none⌝ ∨ (WalFs.walCleanI a.dir i ∗ ⌜∀ d, o = some d → walNoSaveD d⌝) ∨
+      (⌜∀ d, o = some d → d.named = false⌝ ∗ WalFs.walPreLone a.W a.dir)))
+
+instance walNoneL_timeless (a : WalA GF) : Timeless (walNoneL a) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walNoneL; infer_instance
+
+/-- `walNoneL` is `Robust.walNoneT` with the pre-crash histories' shape (`WalFs.walPreLone`) in its unnamed arm. -/
+theorem walNoneL_T (a : WalA GF) : walNoneL a ⊢ Robust.walNoneT a := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walNoneL Robust.walNoneT
+  iintro ⟨%i, %o, Hd, %ho, Hc⟩
+  iexists i, o
+  iframe Hd
+  isplitr
+  · ipureintro; exact ho
+  icases Hc with (%hn | ⟨#Hcl, %hs⟩ | ⟨%hu, -⟩)
+  · ileft; ipureintro; exact hn
+  · iright; ileft; iframe Hcl; ipureintro; exact hs
+  · iright; iright; ipureintro; exact hu
+
+/-- (W02 `hVseTorn`, #92; ledger 2026-12-14 "I-W · W02") The torn blank arm and the unnamed arm (`walNoneL`) carry
+`WalFs.walPreLone a.W a.dir`: every pre-crash history element of the WAL's directory this generation is `snapLone`, so
+`ValidSnapshotEntries`' torn disjunct reads `(0, 0)` (`walHardU_vse`). -/
 def walRestRep (a : WalA GF) : WalAbs → IProp GF
-  | .none => let _ := hG; Robust.walNoneT a
+  | .none => let _ := hG; walNoneL a
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0⌝ ∗ ((∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md⌝) ∨
-        (∃ (i : Nat) (σ : StorContents) (id cid : w64), Robust.walFilesZ a id cid i σ ∗ ⌜md = walMetaEnc id cid⌝)))
+        (∃ (i : Nat) (σ : StorContents) (id cid : w64), Robust.walFilesZ a id cid i σ ∗ ⌜md = walMetaEnc id cid⌝ ∗
+          WalFs.walPreLone a.W a.dir)))
   | .made md (c :: H) m =>
       iprop(∃ (i : Nat) (σ : StorContents) (id cid : w64) (Hs : WalHist), walFilesK a id cid i σ Hs false ∗
         ⌜md = walMetaEnc id cid ∧ m = (walNz Hs).length ∧ c :: H = walReadsOf Hs⌝)
@@ -191,8 +220,9 @@ def walRestRep (a : WalA GF) : WalAbs → IProp GF
 incarnation `i`, the files `walFilesZ`, or, once `Exist`'s probe set the pin's `x`, with the view raised to named
 (`walFilesKN`, `walFilesK_raise`). -/
 def walTornRun (a : WalA GF) (i : Nat) (x : Option (List w8)) (md : List w8) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (σ : StorContents) (id cid : w64), ⌜md = walMetaEnc id cid⌝ ∗
-    ((⌜x = none⌝ ∗ Robust.walFilesZ a id cid i σ) ∨ Robust.walFilesKN a id cid i σ))
+    ((⌜x = none⌝ ∗ Robust.walFilesZ a id cid i σ) ∨ Robust.walFilesKN a id cid i σ) ∗ WalFs.walPreLone a.W a.dir)
 
 instance walTornRun_timeless (a : WalA GF) (i : Nat) (x : Option (List w8)) (md : List w8) :
     Timeless (walTornRun a i x md) := by
@@ -210,7 +240,7 @@ def walRunRep (a : WalA GF) (i : Nat) (p : Bool) (c : HandV) (x : Option (List w
       iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗ ⌜(∀ d, o = some d → walNoWriteD d) ∧ o.isSome = p ∧
         ∀ md, x = some md → ∃ d, o = some d ∧ d.metadata = md⌝ ∗
         (⌜o = none⌝ ∨ (WalFs.walCleanI a.dir i ∗ (⌜x = none⌝ ∨ WalFs.walPreZ a.dir) ∗ ⌜∀ d, o = some d → walNoSaveD d⌝) ∨
-          ⌜x = none ∧ ∀ d, o = some d → d.named = false⌝))
+          (⌜x = none ∧ ∀ d, o = some d → d.named = false⌝ ∗ WalFs.walPreLone a.W a.dir)))
   | .made md [] m => letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(⌜m = 0 ∧ p = true⌝ ∗ ((⌜c = none⌝ ∗ ((∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗ WalFs.walCleanI a.dir i ∗
           WalFs.walNamed a.dir i ∗ ⌜walNoSaveD d ∧ d.metadata = md ∧ (x.isSome = true → d.named = true)⌝) ∨
@@ -221,7 +251,7 @@ def walRunRep (a : WalA GF) (i : Nat) (p : Bool) (c : HandV) (x : Option (List w
 
 instance walRestRep_timeless (a : WalA GF) (w : WalAbs) : Timeless (walRestRep a w) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRestRep, Robust.walNoneT] <;> infer_instance
+  rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩ <;> simp only [walRestRep] <;> infer_instance
 
 instance walRunRep_timeless (a : WalA GF) (i : Nat) (p : Bool) (c : HandV) (x : Option (List w8)) (w : WalAbs) :
     Timeless (walRunRep a i p c x w) := by
@@ -235,21 +265,21 @@ theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) (hu : w = .none ∨ ∃ md 
     walRestRep a w ⊢ ∃ i p, walRunRep a i p (none : HandV) none w := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
-  · simp only [walRestRep, walRunRep, Robust.walNoneT]
+  · simp only [walRestRep, walRunRep, walNoneL]
     iintro ⟨%i, %o, Hd, %ho, Hc⟩
     iexists i, o.isSome, o
     iframe Hd
     isplitr
     · ipureintro; exact ⟨ho, rfl, fun _ h => by cases h⟩
-    icases Hc with (%hn | ⟨#Hcl, %hs⟩ | %hu)
+    icases Hc with (%hn | ⟨#Hcl, %hs⟩ | ⟨%hu, #Hl⟩)
     · ileft; ipureintro; exact hn
     · iright; ileft; iframe Hcl
       isplitr
       · ileft; ipureintro; first | rfl | trivial
       ipureintro; exact hs
-    · iright; iright; ipureintro; exact ⟨by trivial, hu⟩
+    · iright; iright; iframe Hl; ipureintro; exact ⟨by trivial, hu⟩
   · simp only [walRestRep, walRunRep]
-    iintro ⟨%hm, (⟨%i, %d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%i, %σ, %id, %cid, HZ, %hmd⟩)⟩
+    iintro ⟨%hm, (⟨%i, %d, Hd, #Hcl, #Hn, %hd⟩ | ⟨%i, %σ, %id, %cid, HZ, %hmd, #Hl⟩)⟩
     · iexists i, true
       isplitr
       · ipureintro; exact ⟨hm, rfl⟩
@@ -261,6 +291,7 @@ theorem walRunRep_of_rest (a : WalA GF) (w : WalAbs) (hu : w = .none ∨ ∃ md 
       ileft; isplitr; ipureintro; trivial; iright
       iunfold walTornRun
       iexists σ, id, cid
+      iframe Hl
       isplitr
       · ipureintro; exact hmd
       ileft; iframe HZ; ipureintro; rfl
@@ -568,7 +599,8 @@ def walHardU (ℓ : WalLoc) (γw : GName) : IProp GF :=
     storeInv a γw ∗ walAreaInv a ∗ walAreaFreshAK a ℓ.dir ∗ ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, m, x) ∗
     ghostVar (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-     iprop(WalFs.walTornI a.dir i ∨ WalFs.walDecStopI a.dir i)))
+     iprop((WalFs.walTornI a.dir i ∨ WalFs.walDecStopI a.dir i) ∗
+       □ (WalFs.walTornI a.dir i -∗ WalFs.walPreLone a.W a.dir))))
 
 section bk
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
@@ -926,21 +958,21 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
     · ihave Hd : WalFs.walAbsentI (W := a.W) a.dir i $$ [Hd]
       · iunfold WalFs.walAbsentI; iexact Hd
       icases WalFs.walAbsent_crash_keep a.W W' a.dir i $$ Hcs Hd with ⟨-, Ha⟩
-      unfold Robust.walNoneT
+      unfold walNoneL
       iexists 0, none
       isplitl [Ha]
       · iunfold WalFs.walAbsentI at Ha; iexact Ha
       isplitr
       · ipureintro; intro d hd; cases hd
       ileft; ipureintro; rfl
-    · icases Hcl with (%he | ⟨#Hcl, -, %hns⟩ | %hu)
+    · icases Hcl with (%he | ⟨#Hcl, -, %hns⟩ | ⟨%hu, #Hl⟩)
       · cases he
       · have hd := hns d rfl
         ihave Hd : WalFs.walDiskAtI (W := a.W) a.dir i d $$ [Hd]
         · iunfold WalFs.walDiskAtI; iexact Hd
         icases WalFs.walDiskAt_crash_clean_keep0 a.W W' a.dir i d hd.1 $$ Hcs Hd Hcl with
           ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, %hIk, Hd', #Hcl'⟩)⟩
-        · unfold Robust.walNoneT
+        · unfold walNoneL
           iexists 0, none
           isplitl [Ha]
           · iunfold WalFs.walAbsentI at Ha; iexact Ha
@@ -948,7 +980,7 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
           · ipureintro; intro d hd; cases hd
           ileft; ipureintro; rfl
         · obtain ⟨hI0, hns'⟩ := walNoSaveD_crash d hd I k hIk.1 hIk.2
-          unfold Robust.walNoneT
+          unfold walNoneL
           iexists 0, some { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length }
           isplitl [Hd']
           · iunfold WalFs.walDiskAtI at Hd'; iexact Hd'
@@ -956,8 +988,37 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
           · ipureintro; intro d' hd'; cases hd'; exact hns'.toW
           iright; ileft; iframe Hcl'
           ipureintro; intro d' hd'; cases hd'; exact hns'
-      · iapply Robust.walUnn_crash_none a W' i d (hD.1 d rfl) (hu.2 d rfl)
-        iframe Hcs Hd
+      · -- (W02) the unnamed WAL, kept with the new generation's element (`walDiskAt_crash_any_keep0P`)
+        have hd := hD.1 d rfl
+        have hn := hu.2 d rfl
+        ihave Hd : WalFs.walDiskAtI (W := a.W) a.dir i d $$ [Hd]
+        · iunfold WalFs.walDiskAtI; iexact Hd
+        icases WalFs.walDiskAt_crash_any_keep0P a.W W' a.dir i d $$ Hcs Hd with
+          ⟨-, (⟨Ha, -⟩ | ⟨%I, %k, %hIk, Hd', Hpre⟩)⟩
+        · unfold walNoneL
+          iexists 0, none
+          isplitl [Ha]
+          · iunfold WalFs.walAbsentI at Ha; iexact Ha
+          isplitr
+          · ipureintro; intro d hd; cases hd
+          ileft; ipureintro; rfl
+        · obtain ⟨hI, hk⟩ := hIk
+          have hIz := WalFs.walImg_nzH hI hd.1
+          ihave #Hl' := WalFs.walPreLone_crash a.W W' a.dir d.H (WalFs.snapLone_of_nzH_nil hd.1) $$ Hl Hpre
+          unfold walNoneL
+          iexists 0, some { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length }
+          isplitl [Hd']
+          · iunfold WalFs.walDiskAtI at Hd'; iexact Hd'
+          isplitr
+          · ipureintro
+            intro d' hd'
+            cases hd'
+            obtain ⟨-, hc0, hm, hs, hp0⟩ := hd
+            have hk0 : k = 0 := Nat.le_zero.mp (Nat.le_trans hk (by rw [hp0]; exact Nat.min_le_left _ _))
+            exact ⟨hIz, hk0, hm, hs, by rw [hp0]; exact Nat.zero_min _⟩
+          iright; iright; iframe Hl'
+          ipureintro
+          intro d' hd'; cases hd'; exact hn
   · -- `made md [] m`
     simp only [walRunRep]
     icases Hr with ⟨%hm, Hr⟩
@@ -982,13 +1043,24 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
     · -- torn (G1): the closed files, synced to their history, cross unchanged
       iright
       iunfold walTornRun at HT
-      icases HT with ⟨%σ, %id, %cid, %hmd, HT⟩
+      icases HT with ⟨%σ, %id, %cid, %hmd, HT, #Hl⟩
       ihave HZ : Robust.walFilesZ a id cid i σ $$ [HT]
       · icases HT with (⟨-, HZ⟩ | HN)
         · iexact HZ
         · iapply Robust.walFilesKN_K; iexact HN
       iunfold Robust.walFilesZ at HZ
       icases HZ with ⟨%Hs, HK, %hz⟩
+      -- (W02) the new generation's element (`walPreH_crash`: the WAL is named), so its `walPreLone`
+      iunfold walFilesK at HK
+      icases HK with ⟨%d0, Hd0, #Hn0, Hsy0, %hf0⟩
+      simp only [Bool.false_eq_true, ↓reduceIte] at hf0
+      icases WalFs.walPreH_crash a.W W' a.dir i d0 $$ Hcs Hd0 Hn0 with ⟨Hcs, Hd0, Hpre⟩
+      have hl0 : snapLone d0.H :=
+        WalFs.snapLone_of_nzH_nil (Robust.walNzH_of_srvHist (by rw [hf0.1.1]; exact hz))
+      ihave #Hl' := WalFs.walPreLone_crash a.W W' a.dir d0.H hl0 $$ Hl Hpre
+      ihave HK : walFilesK a id cid i σ Hs false $$ [Hd0 Hsy0]
+      · iunfold walFilesK; iexists d0; iframe Hd0 Hn0 Hsy0; ipureintro
+        simp only [Bool.false_eq_true, ↓reduceIte]; exact hf0
       iexists 0, σ, id, cid
       isplitl [Hcs HK]
       · iunfold Robust.walFilesZ
@@ -997,7 +1069,9 @@ theorem walRunRep_crash (L2 : GooseLocalGS GF) (a : WalA GF) (W' : WalFs.WalGS G
         · iapply walFilesK_rest_crash L2 a W' id cid i σ Hs
           iframe Hcs HK
         ipureintro; exact hz
-      ipureintro; exact hmd
+      isplitr
+      · ipureintro; exact hmd
+      iexact Hl'
     · -- open as `h` at `Create`'s empty history
       ileft
       obtain ⟨ha, -, hmd, id, cid, hid⟩ := hh
