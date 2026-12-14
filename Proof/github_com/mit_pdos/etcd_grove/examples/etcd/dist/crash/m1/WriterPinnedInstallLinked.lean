@@ -82,6 +82,23 @@ namespace X04
 open WalKeepR
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 
+/-- The ticket taken by applyAll carries the image certificate needed by
+the new batch lock. Reading it leaves the ticket intact for rename. -/
+theorem memberPinned_image (L : GooseLocalGS etcdDistGF) (γd γf : GName)
+    (ic : Cluster → Prop) (p : GName) (γ : ApplyNames) (old J : Ino) (j : w64) (D : Data) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    let T := memberPinnedStore c d bl i L γd γf γ ic p
+    T.Tkn old J j D ⊢ srvImageM (memberClD c d bl).γ j D ∗ T.Tkn old J j D := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  simp only [memberPinnedStore, memberSelectedStoreAt, selectedTakenAt, bornTakenAt]
+  iintro ⟨%φ,%ρ,Hpin,#Hreg,⟨%g,%u,%r,%γB,%h,Hstore,Hv,Hmember,Hwriter,Hip,Hmap,#Himg,Hrest⟩,HB⟩
+  isplitr; · iExactEq Himg; rfl
+  iexists φ,ρ
+  iframe Hpin Hreg HB
+  iexists g,u,r,γB
+  iframe Hstore Hv Hmember Hwriter Hip Hmap Himg Hrest
+  ipureintro; exact h
+
 /-- I-S, I-L. Take the pin out before the rename. The successful open gives
 retirement for precisely that pin. At SetBackend, registration of the
 replacement and the updated half issue a ticket of the original store type. -/
