@@ -57533,3 +57533,12 @@ The swap must first rebind PrB as in 7687128068.
     - `Perennial.EtcdGrove.wp_bootstrapRestartContract` (`etcdserver/Link.lean:4894`): std3 + the exact 20 existing `etc/tcb-baseline.txt` axioms (0 `sorryAx`, 0 new axioms).
   - **Backend core lemmas:** `cmtLastLawRLC_of_cmtLastLawR`, `cmtK_commitAU`, `cmtK_stopAU`, `backend.batchTx.commit.wp_proofG`, `backend.batchTx.commit.wp_proof`: `[propext, Classical.choice, Quot.sound]`.
   - **Source gates:** `tier-check`, `import-all-check`, `api-check` (`backend.txt`, `mvcc.txt`), `iris-premise-check`, `bounds-check --check`, `mode-check`, `dist-axiom-diff`: all passed.
+
+### 2026-12-14, #92 7710463203, zeldovich-codex-1, guarded backend construction
+
+- Before editing. The idle lock holds Pk and the commit observer sees the hook's Pkh. The current constructor equates them. Keep the free predicate at Pk, expose the post-hook family through the guarded constructors, the returned commit invariant and opening wrappers, and hide the post-hook predicate in the crash record where recovery does not inspect it. Keep existing callers at Pkh = Pk. No change to the trusted bbolt commit, durability or deployment conclusions. Check reach before applying a change to a trusted statement.
+- The same addition covers the snapshot recovery path (bmJ). The replacement uses the guarded post-hook predicate. The old backend still closes with its original commit request. The existing Spec modules and their exported statements remain unchanged.
+
+### 2026-12-14, #92 7710483507, zeldovich-codex-1, snapshot freeze at the real hook keys
+
+- Before editing tmFreezeLaw and tmFreezeDLaw. The fresh marker needs the hook's observation of the claim key in its zero case. ciKeys alone does not mention this key. At all four consumers the backend is a KBReal and KBReal_claimHk proves the bit. Take the fact after ciKeys, derive it at both snapshot paths and both stops. The ordinary and restart laws ignore it. The pre-check reports zero hits in 191 imported axioms and the same 49,564 names at etcd_robust.spec.

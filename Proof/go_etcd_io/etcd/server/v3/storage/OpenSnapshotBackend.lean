@@ -4,7 +4,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.GuardedSnapshotSpecs
 public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndexCC
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__DBFilePath
 public import Spec.fmt.Errorf
@@ -83,9 +83,9 @@ private theorem snapHeldQ_name (p : GoString) (c1 : Qp) (js : Fs.Ino) (F : Fs.In
       iframe Hp Hcp Hn Hinv Hsh
       ipureintro; exact hp
 
+/-- The rename identifies the inode used to open the backend. The opener's
+precondition and both parts of its result pass through at that inode. -/
 private theorem storage.OpenSnapshotBackend.wp_proofAt
-    (NP : BNames → BParams → (BNames → IProp GF) → (BNames → IProp GF) → (BNames → IProp GF) →
-      Loc → Data → Option Fs.Ino → (BNames → GMap GoString BktData → IProp GF) → (BNames → Data → IProp GF) → IProp GF)
     (wp_GetIndex : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
     (wp_DBFilePath : snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG))
     (wp_Errorf : EtcdGrove.fmt.Errorf.spec (GF := GF) (hG := hG))
@@ -93,27 +93,23 @@ private theorem storage.OpenSnapshotBackend.wp_proofAt
     (wp_BackendPath : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (wp_Dir : filepath.Dir.spec (GF := GF) (hG := hG))
     (wp_syncDir : storage.syncDir.spec (GF := GF) (hG := hG))
-    (wp_OpenBackend : ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-        (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
-        (D : Data) (W Pk K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF)
-        (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
-        (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF),
+    [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss sn mp hk : Loc) (dq dq' : DFrac)
+    (md : SnapshotMetadataM) (o : Option SnapMetaC) (P : BParams) (D : Data) (W Pk : BNames → IProp GF) (γo : DBNames)
+    (R' : IProp GF) (c1 : Qp) (s1 : Option Qp) (js : Fs.Ino) (F : Fs.Ino → IProp GF) (c2 : Qp) (s2 : Option Qp) (J : Fs.Ino)
+    (bm : Fs.Ino → BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    (Qr : Fs.Ino → IProp GF)
+    (Pre : GoInterface → Fs.Ino → IProp GF)
+    (NP : BNames → Loc → Fs.Ino → Fs.Ino → IProp GF)
+    (Out : BNames → Fs.Ino → Fs.Ino → IProp GF)
+    (wp_OpenBackend : ∀ (h : GoInterface) (is : Fs.Ino),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
-          newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
-          openPreR cfg h P D W Pk K md Pr Hk }}
+          newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk (bm is) ∗
+          Pre h is }}
         (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenBackend)) (Val #cfg)) (Val #h))
       {{ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
           RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
-          NP γ P W Pk K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b h ∗
-          bFile γ (config.backendPathOf cfg.DataDir') ∗
-          openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 md Pr Hk }}) :
-    ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-      (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss sn mp hk : Loc) (dq dq' : DFrac)
-      (md : SnapshotMetadataM) (o : Option SnapMetaC) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γo : DBNames)
-      (R' : IProp GF) (c1 : Qp) (s1 : Option Qp) (js : Fs.Ino) (F : Fs.Ino → IProp GF) (c2 : Qp) (s2 : Option Qp) (J : Fs.Ino)
-      (bm : Fs.Ino → BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
-      (Qr : Fs.Ino → IProp GF)
-      (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF),
+          NP γ b is i0 ∗ hooksAt b h ∗ bFile γ (config.backendPathOf cfg.DataDir') ∗ Out γ is i0 }}) :
     cfg.DataDir'.length < 2 ^ 60 →
     (o.map SnapMetaC.model).getD metaZero = md →
     fracRest c1 s1 →
@@ -121,8 +117,7 @@ private theorem storage.OpenSnapshotBackend.wp_proofAt
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
         sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
         snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R' ∗ bPathQ γo (config.backendPathOf cfg.DataDir') c2 J ∗
-        (∀ is : Fs.Ino, openPreR cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
-          P D W Pk K (bm is) Pr Hk) ∗
+        (∀ is : Fs.Ino, Pre (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) is) ∗
         (⌜js = J⌝ -∗ renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γo
           s1 s2 J F Qr) ∗
         (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
@@ -134,9 +129,9 @@ private theorem storage.OpenSnapshotBackend.wp_proofAt
         sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (is : Fs.Ino) (b : Loc) (γ : BNames) (i0 : Fs.Ino),
             ⌜be = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b⌝ ∗
-            NP γ P W Pk K b D ((bm is).at i0).tagOf Pr Hk ∗
+            NP γ b is i0 ∗
             hooksAt b (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
-            openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk ∗ R' ∗
+            Out γ is i0 ∗ R' ∗
             bFile γ (config.backendPathOf cfg.DataDir') ∗
             renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
               (config.backendPathOf cfg.DataDir')) ∨
@@ -144,7 +139,7 @@ private theorem storage.OpenSnapshotBackend.wp_proofAt
             ¬ (snap.dirReadOk ss ∧
               renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir'))⌝ ∗
             snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R' ∗ bPathQ γo (config.backendPathOf cfg.DataDir') c2 J)) }} := by
-  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' c1 s1 js F c2 s2 J bm Qc Qo Qr Pr Hk hdd hmo hc1 hc2
+  intro hdd hmo hc1 hc2
   wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre, Hst, Hkn⟩
   -- ((α), the durable take, 2026-12-05; M′) the snapshot file's name claim, at code's `c1`, lent to `DBFilePath`;
   -- its crash promise and what the caller lends of the file stay here
@@ -276,7 +271,7 @@ private theorem storage.OpenSnapshotBackend.wp_proofAt
     ihave Hnf := Hkn $$ %is Hf Hdur2
     -- ((M1)) the open at the renamed inode's mode
     ihave Hpre := Hpre $$ %is
-    wp_apply (wp_OpenBackend cfg _ P D W Pk K (bm is) Qc Qo Pr Hk)
+    wp_apply (wp_OpenBackend _ is)
       $$ [$Hpkg $Hnf $Hpre] as %b %γ %i0 ⟨Hnew, #Hhka, #Hbf, Hout⟩
     iapply HΦ
     iframe Hmdp Hsm
@@ -323,9 +318,15 @@ theorem storage.OpenSnapshotBackend.wp_proof
     (wp_Dir : filepath.Dir.spec (GF := GF) (hG := hG))
     (wp_syncDir : storage.syncDir.spec (GF := GF) (hG := hG))
     (wp_OpenBackend : storage.OpenBackend.spec (GF := GF) (hG := hG)) :
-    storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) :=
-  storage.OpenSnapshotBackend.wp_proofAt (fun γ P W Pk K b D t Pr Hk => newPostKM γ P W Pk K b D t Pr Hk)
-    wp_GetIndex wp_DBFilePath wp_Errorf wp_Rename wp_BackendPath wp_Dir wp_syncDir wp_OpenBackend
+    storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) := by
+  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' c1 s1 js F c2 s2 J bm Qc Qo Qr Pr Hk
+  exact storage.OpenSnapshotBackend.wp_proofAt
+    wp_GetIndex wp_DBFilePath wp_Errorf wp_Rename wp_BackendPath wp_Dir wp_syncDir
+    cfg ss sn mp hk dq dq' md o P D W Pk γo R' c1 s1 js F c2 s2 J bm Qc Qo Qr
+    (fun h is => openPreR cfg h P D W Pk K (bm is) Pr Hk)
+    (fun γ b is i0 => newPostKM γ P W Pk K b D ((bm is).at i0).tagOf Pr Hk)
+    (fun γ is i0 => openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk)
+    (fun h is => wp_OpenBackend cfg h P D W Pk K (bm is) Qc Qo Pr Hk)
 
 /-- (I-B, W06) Proof of `storage.OpenSnapshotBackend.specIn` preserving idle `rbOwnIn`. -/
 theorem storage.OpenSnapshotBackend.wp_proofIn
@@ -337,9 +338,35 @@ theorem storage.OpenSnapshotBackend.wp_proofIn
     (wp_Dir : filepath.Dir.spec (GF := GF) (hG := hG))
     (wp_syncDir : storage.syncDir.spec (GF := GF) (hG := hG))
     (wp_OpenBackend : storage.OpenBackend.specIn (GF := GF) (hG := hG)) :
-    storage.OpenSnapshotBackend.specIn (GF := GF) (hG := hG) :=
-  storage.OpenSnapshotBackend.wp_proofAt (fun γ P W Pk K b D t Pr Hk => newPostKMIn γ P W Pk K b D t Pr Hk)
-    wp_GetIndex wp_DBFilePath wp_Errorf wp_Rename wp_BackendPath wp_Dir wp_syncDir wp_OpenBackend
+    storage.OpenSnapshotBackend.specIn (GF := GF) (hG := hG) := by
+  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' c1 s1 js F c2 s2 J bm Qc Qo Qr Pr Hk
+  exact storage.OpenSnapshotBackend.wp_proofAt
+    wp_GetIndex wp_DBFilePath wp_Errorf wp_Rename wp_BackendPath wp_Dir wp_syncDir
+    cfg ss sn mp hk dq dq' md o P D W Pk γo R' c1 s1 js F c2 s2 J bm Qc Qo Qr
+    (fun h is => openPreR cfg h P D W Pk K (bm is) Pr Hk)
+    (fun γ b is i0 => newPostKMIn γ P W Pk K b D ((bm is).at i0).tagOf Pr Hk)
+    (fun γ is i0 => openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk)
+    (fun h is => wp_OpenBackend cfg h P D W Pk K (bm is) Qc Qo Pr Hk)
+
+/-- Keep the guarded backend handle and the held commit law at the renamed inode. -/
+theorem storage.OpenSnapshotBackend.wp_proofInGH
+    (wp_GetIndex : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (wp_DBFilePath : snap.Snapshotter.DBFilePath.spec (GF := GF) (hG := hG))
+    (wp_Errorf : EtcdGrove.fmt.Errorf.spec (GF := GF) (hG := hG))
+    (wp_Rename : os.Rename.spec (GF := GF) (hG := hG))
+    (wp_BackendPath : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (wp_Dir : filepath.Dir.spec (GF := GF) (hG := hG))
+    (wp_syncDir : storage.syncDir.spec (GF := GF) (hG := hG))
+    (wp_OpenBackend : storage.OpenBackend.specInGH (GF := GF) (hG := hG)) :
+    storage.OpenSnapshotBackend.specInGH (GF := GF) (hG := hG) := by
+  intro _ _ G cfg ss sn mp hk dq dq' md o P D W Pk Pkh K γo R' c1 s1 js F c2 s2 J bm Qc Qo Qr Pr Hk hrel
+  exact storage.OpenSnapshotBackend.wp_proofAt
+    wp_GetIndex wp_DBFilePath wp_Errorf wp_Rename wp_BackendPath wp_Dir wp_syncDir
+    cfg ss sn mp hk dq dq' md o P D W Pk γo R' c1 s1 js F c2 s2 J bm Qc Qo Qr
+    (fun h is => openPreRGH G cfg h P D W Pk Pkh K (bm is) Pr Hk)
+    (fun γ b is i0 => newPostKMGInH G γ P W Pk Pkh K b D ((bm is).at i0).tagOf Pr Hk)
+    (fun γ is i0 => openOutMH (config.backendPathOf cfg.DataDir') γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk)
+    (fun h is => wp_OpenBackend G cfg h P D W Pk Pkh K (bm is) Qc Qo Pr Hk hrel)
 
 end proof
 

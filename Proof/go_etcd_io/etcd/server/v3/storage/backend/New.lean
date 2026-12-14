@@ -101,6 +101,31 @@ theorem backend.New.wp_proofInG
     iright
     ipureintro; exact ⟨Hno, _, rfl⟩
 
+/-- Forward the held hook resource through the public backend constructor. -/
+theorem backend.New.wp_proofInGH
+    (hNB : backend.newBackend.specInGH (GF := GF) (hG := hG)) :
+    backend.New.specInGH (GF := GF) (hG := hG) := by
+  intro _ _ G cfg P D W Pk Pkh K md Qc Qo Pr Hk hrel
+  wp_start as ⟨#Hzl, Hfile, %HP, #Hhk, #Hvoff, Hmk, Htok⟩
+  wp_auto
+  wp_apply (hNB G cfg P D W Pk Pkh K md Qc Qo Pr Hk hrel) $$ [Hfile Hmk Htok] as %r Hr
+  · iframe
+    iframe #
+    ipureintro; exact HP
+  icases Hr with (⟨%b, %γ, %i0, %Hr, Hp, #Hhka, #Hbf, Htok, Hout⟩ | %Hpan)
+  · subst Hr
+    wp_auto
+    iapply HΦ
+    ileft
+    iexists b, γ, i0
+    iframe Hp Hhka Hbf Htok Hout
+    ipureintro; rfl
+  · obtain ⟨Hno, pv, rfl⟩ := Hpan
+    wp_auto
+    iapply HΦ
+    iright
+    ipureintro; exact ⟨Hno, _, rfl⟩
+
 end proof
 
 end EtcdGrove

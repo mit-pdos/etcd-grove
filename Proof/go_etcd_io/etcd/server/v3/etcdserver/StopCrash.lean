@@ -293,7 +293,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- (ledger "Amendment D1 stop path") at the generation's lock and the server's CI predicate (`tmFreezeLaw`)
   ihave #Hreq := hFz C.γr.raft.raft.cl tag hOn hSave hPut hUR hID hName hSafe TRow.triv B.γ C.ci
     d.γB d.P
-    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (links C.γr k0 C.ρ.lw) PrS HkC qo
+    (mvcc.api.mvccW d.gx) d.be bh lgh hcK (KBReal_claimHk d) hhP st hp.1.1 (links C.γr k0 C.ρ.lw) PrS HkC qo
     $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk HhkAt HB HfzS Hci Htp Hinv]
   · iframe #
   icases Hkv with ⟨%kv, #Hkva, #HisKV, %HkvE⟩

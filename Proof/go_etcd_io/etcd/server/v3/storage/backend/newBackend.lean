@@ -537,8 +537,8 @@ private theorem bbolt.kvGlue_OpenC
         obtain ⟨hns, hci⟩ := hg
         icases Hcl with ⟨-, Hcommit⟩
         imod inv_alloc (bN.@"rec") ∅ iprop((dbCrashKeep γ i D D ∗ KB D D) ∨
-            (ghostVar gh 1 () ∗ ∃ (γ' : BNames) (Hk' : Data → IProp GF) (Pr' : GMap GoString BktData → IProp GF),
-              ⌜γ'.db = γ⌝ ∗ cmtInvKc γ' P (W γ') (Pk γ') i KB IC Out gic gout γt Hk' Pr') ∨
+            (ghostVar gh 1 () ∗ ∃ (γ' : BNames) (Hk' : Data → IProp GF) (Pr' : GMap GoString BktData → IProp GF)
+              (Pkh : IProp GF), ⌜γ'.db = γ⌝ ∗ cmtInvKcH γ' P (W γ') (Pk γ') Pkh Pr' i KB IC Out gic gout γt Hk') ∨
             (crashed ∗ token γt))
           $$ [Hrec HKB] with #Hri
         · inext
@@ -713,8 +713,8 @@ theorem backend.newBackend.wp_proof
 
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
-/-- Guarded twin of `backend.newBackend.wp_core` using `backend_initGuardedIn` and `backend.run.specG`. -/
-theorem backend.newBackend.wp_coreG
+/-- The hook returns `Pkh` while the timer and the idle batch use `Pk`. -/
+theorem backend.newBackend.wp_coreGH
     (hLog : backend.newBoltLoggerZap.spec (GF := GF) (hG := hG))
     (hMmap : backend.BackendConfig.mmapSize.spec (GF := GF) (hG := hG))
     (hNop : zap.NewNop.spec (GF := GF) (hG := hG))
@@ -726,7 +726,7 @@ theorem backend.newBackend.wp_coreG
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (G : BNames → Data → IProp GF)
     (cfg : BackendConfig) (P : BParams)
-    (D : Data) (W Pk K : BNames → IProp GF)
+    (D : Data) (W Pk Pkh K : BNames → IProp GF)
     (md : BModeF HasLC.hasLC GF) (X : IProp GF) (Y Cs : Fs.Ino → DBNames → IProp GF)
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
     (hOpen : ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM), mode &&& W32 0o600 = W32 0o600 →
@@ -739,21 +739,22 @@ theorem backend.newBackend.wp_coreG
           ⌜err = GoInterface.nil⌝ ∗ ∃ (γ : DBNames) (i0 : Fs.Ino), ownDB db γ D ∗ Cs i0 γ ∗
             tagIno γ (md.at i0).tagOf ∗ wrTok γ ∗ isDB db γ ∗ dbFile db γ cfg.Path' ∗ Y i0 γ }})
     (hmk : ∀ (i0 : Fs.Ino) (γ : BNames) (g : GName), γ.db.ns = dbNs cfg.Path' → Cs i0 γ.db ∗ cmtFresh γ P D ∗
-      kbIcMR P W Pk (md.at i0) γ D (Pr γ) (Hk γ) ∗
+      kbIcMRH P W Pk Pkh (md.at i0) γ D (Pr γ) (Hk γ) ∗
       bModeGic γ ((md.at i0).gicOr g) ∗ bModeGout γ ((md.at i0).goutOr g) ⊢
-        |={⊤}=> cmtInvM γ P (W γ) (Pk γ) (md.at i0) (Hk γ) (Pr γ)) :
+        |={⊤}=> cmtInvMH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) (md.at i0) (Hk γ))
+    (hrel : ∀ γ, Pkh γ ⊢ Pk γ) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       zapLoggerOrNil cfg.Logger' ∗ X ∗
       ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
         sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
-      hooksOkG G P W Pk cfg.Hooks' Pr Hk ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+      hooksOkGH G P W Pk Pkh cfg.Hooks' Pr Hk ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
-        kbIcMR P W Pk (md.at i0) γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗ G γ D ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
+        kbIcMRH P W Pk Pkh (md.at i0) γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗ G γ D ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
       threadTok }}
     (App (Val (@! newBackend)) (Val #cfg))
   {{ (r : val), RET r; (∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino), ⌜r = #b⌝ ∗
-        newPostKMGIn G γ P W Pk K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ threadTok ∗
-        cmtInvM γ P (W γ) (Pk γ) (md.at i0) (Hk γ) (Pr γ) ∗ Y i0 γ.db) ∨
+        newPostKMGInH G γ P W Pk Pkh K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ threadTok ∗
+        cmtInvMH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) (md.at i0) (Hk γ) ∗ Y i0 γ.db) ∨
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }} := by
   wp_start as ⟨#Hzl, Hfile, %HP, #Hhk, #Hvoff, Hmk, Htok⟩
   ihave #Hboo : (boltOpenOptionsOk : IProp GF) $$ []
@@ -885,9 +886,9 @@ theorem backend.newBackend.wp_coreG
   try wp_auto
   ipersist batchTx
   ipersist hooks
-  imod backend_initGuardedIn G P W Pk K cfg.Hooks' «$r0_ptr» t «$v5_ptr» «$v3_ptr» «$v2_ptr» db lg wtx rtx m cm γd
+  imod backend_initGuardedInH G P W Pk Pkh K cfg.Hooks' «$r0_ptr» t «$v5_ptr» «$v3_ptr» «$v2_ptr» db lg wtx rtx m cm γd
     cfg.Path'
-    γrw D sc dc γsc γdc HP.1 (ReceiptBoundLe.le (2 ^ 60)) (md.at i0) (Cs i0 γd) Pr Hk
+    γrw D sc dc γsc γdc HP.1 (ReceiptBoundLe.le (2 ^ 60)) (md.at i0) (Cs i0 γd) Pr Hk hrel
     (fun γ g hγ => by
       have hns : γ.db.ns = dbNs cfg.Path' := by rw [hγ]; exact hnsd
       rw [← hγ]; exact hmk i0 γ g hns) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
@@ -897,9 +898,9 @@ theorem backend.newBackend.wp_coreG
   · rw [HP.2.1]
     iframe
     iframe #
-  iunfold newPostKMGIn at Hpost
+  iunfold newPostKMGInH at Hpost
   icases Hpost with ⟨#HbS, Hpost⟩
-  ihave #Hb := isBackendSG_isBackendG (G γ) γ P (W γ) (Pk γ) (Pk γ) iprop(True) «$r0_ptr» (Pr γ) $$ HbS
+  ihave #Hb := isBackendSG_isBackendG (G γ) γ P (W γ) (Pk γ) (Pkh γ) iprop(True) «$r0_ptr» (Pr γ) $$ HbS
   wp_apply wp_fork_tok_self $$ [Hdcp Hrtok Hopnr Husedr] as Htok
   · wp_apply (hRun (G γ) γ P (W γ) (Pk γ) (Pr γ) «$r0_ptr» sc dc γsc γdc 0 cfg.BatchInterval' (md.at i0).tagOf) $$
       [Hdcp Hrtok Hopnr Husedr] as Htok
@@ -913,7 +914,7 @@ theorem backend.newBackend.wp_coreG
   isplitr
   · ipureintro; rfl
   isplitl [Hpost]
-  · unfold newPostKMGIn
+  · unfold newPostKMGInH
     iframe HbS
     iexact Hpost
   iframe Hbfile Htok Hcmt
@@ -921,6 +922,131 @@ theorem backend.newBackend.wp_coreG
   · unfold hooksAt
     iexact hooks
   · rw [Hγd]; iexact HY
+
+set_option maxHeartbeats 0 in
+set_option maxRecDepth 100000 in
+/-- Specialize the held resource in `wp_coreGH` to the released resource. -/
+theorem backend.newBackend.wp_coreG
+    (hLog : backend.newBoltLoggerZap.spec (GF := GF) (hG := hG))
+    (hMmap : backend.BackendConfig.mmapSize.spec (GF := GF) (hG := hG))
+    (hNop : zap.NewNop.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hErr : zap.Error.spec (GF := GF) (hG := hG))
+    (hPanic : zap.Logger.Panic.spec (GF := GF) (hG := hG))
+    (hNew : backend.newBatchTxBuffered.spec (GF := GF) (hG := hG))
+    (hRun : backend.backend.run.specG (GF := GF) (hG := hG))
+    [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (G : BNames → Data → IProp GF)
+    (cfg : BackendConfig) (P : BParams)
+    (D : Data) (W Pk K : BNames → IProp GF)
+    (md : BModeF HasLC.hasLC GF) (X : IProp GF) (Y Cs : Fs.Ino → DBNames → IProp GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
+    (hOpen : ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM), mode &&& W32 0o600 = W32 0o600 →
+      {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ X ∗
+          backend.optsAtS opts dq o cfg.UnsafeNoFsync' cfg.UnsafeNoFsync' ∗ ⌜o.ok ∧ o.noErr⌝ ∗
+          (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
+        (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #cfg.Path')) (Val #mode)) (Val #opts))
+      {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
+          (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
+          ⌜err = GoInterface.nil⌝ ∗ ∃ (γ : DBNames) (i0 : Fs.Ino), ownDB db γ D ∗ Cs i0 γ ∗
+            tagIno γ (md.at i0).tagOf ∗ wrTok γ ∗ isDB db γ ∗ dbFile db γ cfg.Path' ∗ Y i0 γ }})
+    (hmk : ∀ (i0 : Fs.Ino) (γ : BNames) (g : GName), γ.db.ns = dbNs cfg.Path' → Cs i0 γ.db ∗ cmtFresh γ P D ∗
+      kbIcMR P W Pk (md.at i0) γ D (Pr γ) (Hk γ) ∗
+      bModeGic γ ((md.at i0).gicOr g) ∗ bModeGout γ ((md.at i0).goutOr g) ⊢
+        |={⊤}=> cmtInvM γ P (W γ) (Pk γ) (md.at i0) (Hk γ) (Pr γ)) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      zapLoggerOrNil cfg.Logger' ∗ X ∗
+      ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
+        sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
+      hooksOkG G P W Pk cfg.Hooks' Pr Hk ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
+        kbIcMR P W Pk (md.at i0) γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗ G γ D ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
+      threadTok }}
+    (App (Val (@! newBackend)) (Val #cfg))
+  {{ (r : val), RET r; (∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino), ⌜r = #b⌝ ∗
+        newPostKMGIn G γ P W Pk K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ threadTok ∗
+        cmtInvM γ P (W γ) (Pk γ) (md.at i0) (Hk γ) (Pr γ) ∗ Y i0 γ.db) ∨
+      ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }} := by
+  have core := backend.newBackend.wp_coreGH hLog hMmap hNop hStr hErr hPanic hNew hRun
+    G cfg P D W Pk Pk K md X Y Cs Pr Hk hOpen
+  cases md <;> exact core hmk (fun _ => .rfl)
+
+/-- Allocate the crash certificate law at the resource held after the hook. -/
+theorem backend.newBackend.wp_proofInGH
+    (hLog : backend.newBoltLoggerZap.spec (GF := GF) (hG := hG))
+    (hMmap : backend.BackendConfig.mmapSize.spec (GF := GF) (hG := hG))
+    (hNop : zap.NewNop.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hErr : zap.Error.spec (GF := GF) (hG := hG))
+    (hPanic : zap.Logger.Panic.spec (GF := GF) (hG := hG))
+    (hNew : backend.newBatchTxBuffered.spec (GF := GF) (hG := hG))
+    (hRun : backend.backend.run.specG (GF := GF) (hG := hG))
+    (hOpen : bbolt.Open.spec (GF := GF) (hG := hG)) :
+    backend.newBackend.specInGH (GF := GF) (hG := hG) := by
+  intro _ _ G cfg P D W Pk Pkh K md Qc Qo Pr Hk hrel
+  cases md with
+  | plain =>
+    simp only [newFileM, newOutMH]
+    iintro %Φ Hpre HΦ
+    iapply (backend.newBackend.wp_coreGH hLog hMmap hNop hStr hErr hPanic hNew hRun G cfg P D W Pk Pkh K .plain
+      (fileHolds cfg.Path' D)
+      (fun _ γd => iprop(bPath γd cfg.Path' ∗ (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOpts γd)))
+      (fun _ γd => dbHalf γd D) Pr Hk (bbolt.kvGlue_OpenP hOpen cfg D)
+      (fun _ γ _ _ => by
+        simp only [BModeF.at]
+        iintro ⟨Hh, Hf, -, -, -⟩
+        rw [show cmtInvMH (GF := GF) γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) .plain (Hk γ) =
+          cmtInvM γ P (W γ) (Pk γ) .plain (Hk γ) (Pr γ) from rfl]
+        iapply cmt_alloc_plain γ P (W γ) (Pk γ) D (Hk γ) (Pr γ)
+        iframe Hh Hf) hrel) $$ Hpre
+    inext
+    iintro %r Hr
+    iapply HΦ
+    icases Hr with (⟨%b, %γ, %i0, %Hr, Hpost, Hh, Hbf, Ht, -, Hsy⟩ | Hbad)
+    · ileft
+      iexists b, γ, i0
+      iframe Hh Hbf Ht Hpost
+      isplitr
+      · ipureintro; exact Hr
+      iexact Hsy
+    · iright; iexact Hbad
+  | crash KB IC Out gic gout γt hh hKBt =>
+    simp only [newFileM, newOutMH]
+    iintro %Φ ⟨#Hpkg, #Hzl, ⟨%hu, Hau, #Hks, #Hsy, #Hsp, #Hso⟩, %HP, #Hhk, #Hvoff, Hmk, Htok⟩ HΦ
+    iapply (backend.newBackend.wp_coreGH hLog hMmap hNop hStr hErr hPanic hNew hRun G cfg P D W Pk Pkh K
+      (BModeF.crash KB IC Out gic gout γt hh hKBt) _ _ _ Pr Hk
+      (bbolt.kvGlue_OpenC hOpen cfg.Path' cfg.UnsafeNoFsync' hu D KB hKBt P W Pk IC Out gic gout γt Qc Qo
+        iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
+        savedPredOwn gout DFrac.discard Out))
+      (fun i0 γ g hns => by
+        simp only [kbIcMRH, kbIcMR, BModeF.at, BMode.gicOr, BMode.goutOr]
+        iintro ⟨⟨⟨%gh, #Hri, Hgh⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo⟩
+        ihave #Hlaw' := Hlaw $$ %(⟨cfg.Path', hns⟩ : ∃ p : GoString, γ.db.ns = dbNs p)
+        iapply cmt_alloc_crash_lastH γ P W Pk Pkh D i0 KB IC Out gic gout γt hKBt gh (Pr γ) (Hk γ)
+        iframe Hri Hgh Hks' Hsy' Hsp' Hso' Hg Hgo
+        isplitl [HL]
+        · iexists Last
+          isplitr
+          · ipureintro; exact hLt
+          isplitl [HL]
+          · iexact HL
+          iexact Hlaw'
+        iexact Hf) hrel) $$ [Hau Hmk Htok]
+    · iframe Hpkg Hzl Hau Hhk Hvoff Hmk Htok Hks Hsy Hsp Hso
+      ipureintro; exact HP
+    inext
+    iintro %r Hr
+    iapply HΦ
+    icases Hr with (⟨%b, %γ, %i0, %Hr, Hpost, Hh, Hbf, Ht, #Hcm, HQo⟩ | Hbad)
+    · ileft
+      iexists b, γ, i0
+      iframe Hh Hbf Ht Hpost
+      isplitr
+      · ipureintro; exact Hr
+      simp only [BModeF.at, cmtInvMH]
+      iframe Hcm
+      iexact HQo
+    · iright; iexact Hbad
 
 /-- Guarded twin of `backend.newBackend.wp_proofIn` returning `newPostKMGIn G`. -/
 theorem backend.newBackend.wp_proofInG
@@ -935,67 +1061,9 @@ theorem backend.newBackend.wp_proofInG
     (hOpen : bbolt.Open.spec (GF := GF) (hG := hG)) :
     backend.newBackend.specInG (GF := GF) (hG := hG) := by
   intro _ _ G cfg P D W Pk K md Qc Qo Pr Hk
-  cases md with
-  | plain =>
-    simp only [newFileM, newOutM]
-    iintro %Φ Hpre HΦ
-    iapply (backend.newBackend.wp_coreG hLog hMmap hNop hStr hErr hPanic hNew hRun G cfg P D W Pk K .plain
-      (fileHolds cfg.Path' D)
-      (fun _ γd => iprop(bPath γd cfg.Path' ∗ (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOpts γd)))
-      (fun _ γd => dbHalf γd D) Pr Hk (bbolt.kvGlue_OpenP hOpen cfg D)
-      (fun _ γ _ _ => by
-        simp only [BModeF.at]
-        iintro ⟨Hh, Hf, -, -, -⟩
-        iapply cmt_alloc_plain γ P (W γ) (Pk γ) D (Hk γ) (Pr γ)
-        iframe Hh Hf)) $$ Hpre
-    inext
-    iintro %r Hr
-    iapply HΦ
-    icases Hr with (⟨%b, %γ, %i0, %Hr, Hpost, Hh, Hbf, Ht, -, Hsy⟩ | Hbad)
-    · ileft
-      iexists b, γ, i0
-      iframe Hh Hbf Ht Hpost
-      isplitr
-      · ipureintro; exact Hr
-      iexact Hsy
-    · iright; iexact Hbad
-  | crash KB IC Out gic gout γt hh hKBt =>
-    simp only [newFileM, newOutM]
-    iintro %Φ ⟨#Hpkg, #Hzl, ⟨%hu, Hau, #Hks, #Hsy, #Hsp, #Hso⟩, %HP, #Hhk, #Hvoff, Hmk, Htok⟩ HΦ
-    iapply (backend.newBackend.wp_coreG hLog hMmap hNop hStr hErr hPanic hNew hRun G cfg P D W Pk K
-      (BModeF.crash KB IC Out gic gout γt hh hKBt) _ _ _ Pr Hk
-      (bbolt.kvGlue_OpenC hOpen cfg.Path' cfg.UnsafeNoFsync' hu D KB hKBt P W Pk IC Out gic gout γt Qc Qo
-        iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
-        savedPredOwn gout DFrac.discard Out))
-      (fun i0 γ g hns => by
-        simp only [kbIcMR, BModeF.at, BMode.gicOr, BMode.goutOr]
-        iintro ⟨⟨⟨%gh, #Hri, Hgh⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo⟩
-        ihave #Hlaw' := Hlaw $$ %(⟨cfg.Path', hns⟩ : ∃ p : GoString, γ.db.ns = dbNs p)
-        iapply cmt_alloc_crash_last γ P W Pk D i0 KB IC Out gic gout γt hKBt gh (Pr γ) (Hk γ)
-        iframe Hri Hgh Hks' Hsy' Hsp' Hso' Hg Hgo
-        isplitl [HL]
-        · iexists Last
-          isplitr
-          · ipureintro; exact hLt
-          isplitl [HL]
-          · iexact HL
-          iexact Hlaw'
-        iexact Hf)) $$ [Hau Hmk Htok]
-    · iframe Hpkg Hzl Hau Hhk Hvoff Hmk Htok Hks Hsy Hsp Hso
-      ipureintro; exact HP
-    inext
-    iintro %r Hr
-    iapply HΦ
-    icases Hr with (⟨%b, %γ, %i0, %Hr, Hpost, Hh, Hbf, Ht, #Hcm, HQo⟩ | Hbad)
-    · ileft
-      iexists b, γ, i0
-      iframe Hh Hbf Ht Hpost
-      isplitr
-      · ipureintro; exact Hr
-      simp only [BModeF.at, cmtInvM]
-      iframe Hcm
-      iexact HQo
-    · iright; iexact Hbad
+  have ctor := backend.newBackend.wp_proofInGH hLog hMmap hNop hStr hErr hPanic hNew hRun hOpen
+    G cfg P D W Pk Pk K md Qc Qo Pr Hk (fun _ => .rfl)
+  cases md <;> exact ctor
 
 end proof
 

@@ -72,7 +72,7 @@ theorem freshClaimRow_obs : tmObsLaw (GF := GF) cl (freshClaimRow cl r lw IrB QB
 theorem rtClaimRow_freeze (g : GName)
     (hQ : ∀ γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB γ a ==∗ QB γ b)) :
     tmFreezeLaw (GF := GF) (hG := hG) cl (rtClaimRow cl r lw IrB QB) (ciSavedAt g cl) := by
-  intro hOn hSave hPut hUR hID hName hSafe Rw γA ci γ P W b bh lgh hP hH st hps Lk Pr Hk qo
+  intro hOn hSave hPut hUR hID hName hSafe Rw γA ci γ P W b bh lgh hP _hc hH st hps Lk Pr Hk qo
   exact commitReq_freezeAt_rt (Rw := Rw) cl r _ (ciSavedAt_rtProj g cl)
     hOn hSave hPut hUR hID hName hSafe γA ci γ P W b bh lgh hP hH st hps Lk Pr Hk
     iprop(IrB γ ∗ batchWrites lw γA.ph.q γA.ph.m0.1) (QB γ) (hQ γ) qo
@@ -80,7 +80,7 @@ theorem rtClaimRow_freeze (g : GName)
 theorem rtClaimRow_freezeD (g : GName)
     (hQ : ∀ γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB γ a ==∗ QB γ b)) :
     tmFreezeDLaw (GF := GF) (hG := hG) cl (rtClaimRow cl r lw IrB QB) (ciSavedAt g cl) := by
-  intro hOn hSave hPut hUR hID hName hSafe Rw γA ci γ P W b bh lgh hP hH st hps Lk Pr Hk qo
+  intro hOn hSave hPut hUR hID hName hSafe Rw γA ci γ P W b bh lgh hP _hc hH st hps Lk Pr Hk qo
   exact commitReqD_freezeAt_rt (Rw := Rw) cl r _ (ciSavedAt_rtProj g cl)
     hOn hSave hPut hUR hID hName hSafe γA ci γ P W b bh lgh hP hH st hps Lk Pr Hk
     iprop(IrB γ ∗ batchWrites lw γA.ph.q γA.ph.m0.1) (QB γ) (hQ γ) qo

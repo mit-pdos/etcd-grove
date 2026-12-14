@@ -218,6 +218,17 @@ def openOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IP
   | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt (Hk γ) (Pr γ) ∗ (∃ oc, Qo (oc, i0)) ∗
       onFs iprop(∃ (j : Fs.Ino) (b : GoString), backend.nameDirF path j b))
 
+/-- The crash-mode commit invariant gets the post-hook lock resource `Pkh`.
+The caller takes the same file and directory resources as for `openOutM`. -/
+def openOutMH (path : GoString) (γ : BNames) (P : BParams) (W Pk Pkh : BNames → IProp GF) (noFsync : Bool)
+    (Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (i0 : Fs.Ino) (md : BModeF HasLC.hasLC GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  match md with
+  | .plain => iprop(backend.bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ backend.dbOpts γ.db))
+  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKcH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) i0 KB IC Out gic gout γt (Hk γ) ∗ (∃ oc, Qo (oc, i0)) ∗
+      onFs iprop(∃ (j : Fs.Ino) (b : GoString), backend.nameDirF path j b))
+
 end preds
 
 end storage
