@@ -53725,3 +53725,31 @@ slice to `restAfter`, frames other buckets, and closes the unchanged KV
 log and the writer counter at that same entry. A normal save cannot be the
 first boot entry. No new premise on the server, new trusted text, or new
 writer state. The D67 consumer still needs to pass this close through dispatch.
+
+### 2026-12-13 • I-L • the cluster saver and `isCluster` take the installed writer's close (D67 lead 24, #92 7684357581)
+
+- **Spec:** `schema.membershipBackend.MustSaveClusterVersionToBackend`, `apply.isCluster`/`isClusterRest`'s
+  `SetVersion` and `UpdateAttributes` rows, `clusterApplyOk`/`clusterApplyRest`, `snap_isCluster`.
+- **Defect:** the fresh core's backend contract is at `srvPr` (`HBs`), and the cluster's rows reach the savers only
+  at `Pr := True` (`rbUpdS_true` in `clusterApplyRest_of`). The installed writer has no `Q ={⊤}=∗ P ∗ Post`, only
+  `writerCluster_pre`'s one `rbCloseS` (codex-1, 29a8920a792). So no row can be met at `srvPr`.
+- **Change:**
+  1. `MustSaveClusterVersionToBackend` gets `specPlain` (today's) and `specClose` (the hook's `Pre ∗ hookRun` and ONE
+     `backend.rbCloseS d.γB P Q Post Pr S bk (bkPut bk "cluster" …)`, as `MustSaveMemberToBackend.specClose`);
+     `spec := specPlain ∧ specClose`, `ofClose` derives the plain one. `backend.batchLocked_rb_split` moves from the
+     member saver's proof to `schema/MemberBkts` (defs), unchanged, so that both savers use it.
+  2. `apply.cPreC b P f Pre Q Post BL CL` (`if b then Pre ∗ hookRun P f Pre Q BL ∗ CL else Pre`), `cPre_cPreC` (the
+     `Q` path, `CL := Q ={⊤}=∗ P ∗ Post`), `backend.rbCloseS_of_close` (the `Q` close gives `rbCloseS` at `True`).
+  3. `isCluster`/`isClusterRest` gain `Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF` (last, default
+     `fun _ _ => True`); the `SetVersion`/`UpdateAttributes` rows take `cPreC b (Pk B) f Pre Q Post rt (rbCloseS B.γB
+     (Pk B) Q Post (Pr B) membership.clusterBkts r.bk (restSetVersion b s r).bk)` (resp. `restUpdateAttrs`) in place
+     of `cPre`. The callers at `Pr = True` (the appliers' cluster methods) convert by (2).
+  4. `clusterApplyOk`/`clusterApplyRest` quantify the backend contract's `Pr` (`isBackend … Pr`) and give `isCluster
+     … (fun _ => Pr)`; the `SetDowngradeInfo` row's saver then needs `rbUpdS Pr`, so its `RW` lens is asked only at
+     `Pr`'s trivial instance: `clusterApplyOk` keeps its `True` statement, and `clusterApplyOkP` (new) gives `isCluster
+     … (fun _ => Pr)` at `RW := False`. `snap_isClusterP` at `isBackend … Pr`, `RW := False`, for the fresh core.
+- **Polarity:** all untrusted (`isCluster`'s rows are proved since 2026-12-08). If a tcb row moves, PolClos68 on both
+  sides before landing; no trust update.
+- **Not in this entry:** the boundary at `uberApplier.Apply` (`kvOwnPre`'s cluster close, `AEnv.PrB`): proposed on #92
+  7684357581, pending 4's lead.
+Decision: as above (D67 lead 24; codex-1 7684243340 assigns this lane).
