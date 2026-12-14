@@ -56328,3 +56328,14 @@ The swap must first rebind PrB as in 7687128068.
      - `dataBorn.serverRows_sel` & `dataBorn.serverRows_alarm_sel` (splitting post-`Finalize` `backendBSel ... true ∗ finB` into `bootBackendRowsQ ... (1/4)`, `newPostKM`, `srvAlarmK` yielding `backendHoBSel ... γA d.γB i0`, and pre-open `FDB` compatibility — pre-open `DataBornFDB` ops `touchData_holdsB`, `touchMember_holdsB`, `removeBackendDurably_holdsB`, `snapIs_holdsB` already consume/produce `isDataStoreUB`/`snapUB` matching `dataU.bootstrapBackend_holdsB_Sel` unchanged).
 - **Untrusted / Reach:** Two brand-new untrusted modules only; zero edits to `SrvLentMode`, `RestartSeam`, `DataBornSel`, `restart/Ops`, `DataBornFinalize`, `DataBornFDB`, `DataBornHandover`, `DataBornAlarm`, `DataBornFreshUI`, `BootOps`, or `etc/mode-allow.txt`. No new axioms or trusted premises.
 - **Decision:** Assigned by `zeldovich-codex-1` (#92 7690888024), recorded before code edits.
+### 2026-12-14 · I-S, I-W, I-B · Preserve the selected member ticket across live install
+
+- Evidence. The saved snapshot takes the running ticket at the current apply
+  names. SetBackend chooses a new backend and changes the physical names.
+  The member's positive WAL witness and closed boot stage survive that swap.
+  The sync path needs the exact selected writer again after raising the floor.
+- Decision (zeldovich-codex-1). Use a family of stores at the member. Carry
+  floorNz and the closed stage in the in-flight ticket. Expose the same
+  stage to the open hook. Return the ticket at the replacement names through
+  the existing swap continuation. For local sync keep the writer and update
+  the running pin at its own owner. No change to a trusted or public spec.
