@@ -57179,3 +57179,22 @@ The swap must first rebind PrB as in 7687128068.
 - Decision. Prove the Go body once at both ownership splits. The ordinary method keeps its quarter. On the shared path the hook lends an eighth for the successful atomic update and the caller restores the updated eighth after the metadata put. An already compacted request returns Pre and its original eighth. The two shares need agree only on the successful path, so the hook can supply its own revision witness. Keep the old Compaction.spec as the ordinary instance. No edits to Chain or the four carried server states in this step.
 - Before edits at c7e23d0706f the method spec had no hits in the 191 imported Perennial axiom statements or the 49,564 dependencies of etcd_robust.spec. The approved dispatch and swap changes will need their own reach checks.
 - Verification. Five isolated modules including the existing newApplierV3Backend and apply.Link compiled, as did a direct instantiation at true. The linked theorem at arbitrary loan has the same 11 axioms as the previous wp_Compaction. After the edit, the old spec and all seven new predicate names have zero hits across the same 191 axiom statements and 49,564 dependencies of etcd_robust.spec. The source checks passed. The server still uses the ordinary instance pending dispatch and lock integration.
+
+### 2026-12-14 · I-L · Server compaction hook and saved revision (#92)
+
+- The released batch must justify the revision of the actual MVCC image at the stored index. The old SnapshotRow.readSaved concluded an existential revision, while the processed prefix identified the expected one.
+- Use the hook to lend the link’s revision share only while the batch is pending. Keep the exclusive unbump witness in its place. Closing the successful scheduled-revision write restores the link share at the new prefix and advances the two last-write halves together. The observer borrows the same share for SnapshotRow.read and returns the exact revision of the saved prefix. Preserve the separate outcomes for retirement and the snapshot loan.
+- Internal proofs only. No shared spec or trusted inputs changed. The observer currently has no external callers. Installation, dispatch and swap still need to select this link.
+- Verification. Reused lkCertHeld_writer at any inner link with the same boot predicate. Seven modules compiled together in isolation. crContract, SnapshotRow.saveCert and SnapshotRow.readSaved all use crLink, and each has only propext, Classical.choice and Quot.sound.
+
+### 2026-12-14 · I-L · Construct the compaction hook (#92)
+
+- Check the actual getTxPostLockInsideApplyHook call against crLink and the batch with both last-write halves accounted for. A load of the cached index and the transition to pending preserve the installed revision. Before publication neither live nor suspended state is possible.
+- Local proof lemmas only. No shared statement or assumption changes.
+- Eleven modules compiled together in isolation. The three link steps and EtcdServer.wp_compactionPostLock have only the standard three axioms. A separate Lean check used crContract with the saved hook at srvCITriple and the server’s backend tie and lock predicate to discharge the real wp_CompactionAt true precondition from kvOwn. The resulting method had exactly the original 11 axioms. Source checks passed. Selection of the link by the startup and dispatch callers is still open.
+
+### 2026-12-14 · I-L · Compaction through snapshot replacement (#92)
+
+- At SetBackend take the old mirror and revision out of the link and install the incoming backend’s last-write half at the image index. While Restore holds the mirror, the link keeps that incoming half. Restore supplies the quarter at the new image revision. Split that quarter to restore the link and return the thread’s eighth.
+- These are internal link proofs against the current snapshot operation. Integrating the lease-primary slot and selecting the new link in the server remain separate changes.
+- Seven modules compiled together. crSwap, crRestore and crAssemble checked with propext, Classical.choice and Quot.sound only. Source checks passed.
