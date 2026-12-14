@@ -56997,7 +56997,10 @@ The swap must first rebind PrB as in 7687128068.
   `hBeS : ∀ s E lw, be s E lw ⊢ srvBeOwn s E lw` (autoParam, the identity at the default; the stop consumes the row as
   `srvBeOwn`) and read the compaction right at `(Chan …).loan` (already generic). `MirS` becomes `ApplyNames →
   RNNames GF → IProp GF` (default `fun _ _ => True`) in `run.spec`/`isServerRunCL` (`"Hmirs" ∷ MirS γ γn`) and
-  `runSeedLaw`/`runLoadLaw`'s seed argument. Every default unchanged; producers at the defaults unchanged.
+  `runSeedLaw` (`∀ γ γn A`; `runLoadLaw` takes no seed). Every default unchanged; producers at the defaults unchanged.
+  Linking: `wp_runL_of_jobsF` (`StartLentLinked`, the lent run at any families, its jobs and laws as hypotheses) and
+  `wp_runCrRestart` (`m1/RunCrRestartLinked`, at codex-1's restart instance, `IrB`/`QB` per tag). Not yet: `start.spec`
+  builds `isServerRunCL` at the defaults, so `Start` at the instance needs `start.spec` at the families (next).
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 

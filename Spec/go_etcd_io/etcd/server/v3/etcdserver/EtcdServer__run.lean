@@ -103,7 +103,7 @@ lacks it (`rnWalTokLM`); at `K = false`, the spec before. (I-L) The caller selec
 The same link stays in the apply invariant through startup and the run loop. (Ledger "Amendment D1 run.spec",
 2026-12-14) Generic in the server's CI predicate `CIPc`, hook predicate `HkSp`, the batch lock's data family of each
 backend generation `TMt` (the server starts at the generation `tag0`; the meta-snapshot row is given at every
-generation's family) and the seed `MirS γn` of the loop's mirror row; at the defaults the spec before, but for a
+generation's family) and the seed `MirS γ γn` of the loop's mirror row; at the defaults the spec before, but for a
 `True` conjunct (the seed) and the meta-snapshot row read at every tag. -/
 abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none)
     (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone)
@@ -117,7 +117,10 @@ abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none)
     (HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
     (tag0 : Option Nat := none)
-    (MirS : RNNames GF → IProp GF := fun _ => iprop(True)) : Prop :=
+    -- (ledger "Amendment D1 run channel and row") the seed at the apply names; the applier's channel and backend row
+    (MirS : ApplyNames → RNNames GF → IProp GF := fun _ _ => iprop(True))
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn) : Prop :=
   ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (Er : RNEnv GF) (γn : RNNames GF) (γg : GoNames)
     (γcx : context.ContextNames) (γd : ChanNames) (v : RunFields) (b : GoInterface)
@@ -126,7 +129,7 @@ abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none)
       ⌜E.authMode = C.mode ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
       isServerRunCL lent C s γ ci TM E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ (srvStopReqK K s E ρ dd γn.wal.stop)
         (srvDoneInvG (srvStopImgL IL lent ρ γn dd) c) (rnWalTokLM K γn (srvRAddr s))
-        (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) qo CIPc HkSp TMt tag0 MirS ∗ threadTok }}
+        (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) qo CIPc HkSp TMt tag0 MirS Chan be ∗ threadTok }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"run")) (Val #()))
   {{ RET #(); threadTok }}
 

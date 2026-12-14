@@ -151,14 +151,17 @@ def srvRestartAtRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Appl
     (A₀ : List EntryModel) (ai : w64) (rt₀ : w64) (lw : GName) (qo : Option Qp := none)
     -- (ledger "Amendment D1 run.spec") the starting generation's batch-lock family (`srvSnapOwnL`'s)
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
-      @metaTMR _ _ _ _ _ γr.raft.raft.cl) : IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    -- (ledger "Amendment D1 run channel and row") the applier's channel and backend row (`applyResRL`'s)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn) : IProp GF :=
   iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool) (g₀ : w64) (sa₀ : auth.AuthState),
     applyThreadOpt γ qo st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
     applyBackend γ ci b ∗ ⌜srvBeTie E b⌝ ∗ ciApplying ci a t ∗
     ciRaftTerm γ.ci rt₀ ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-    srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVC C s E γw γ lw x₀ sa₀ ∗
+    srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVC C s E γw γ lw x₀ sa₀ (be s E lw) (Chan γ lw) ∗
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗
     srvRestM E γr k0 A₀ ∗ srvApRes s γr k0 A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k) ∗
     srvSnapOwnL lent s ci E γr γ g₀ TMs ∗
@@ -170,7 +173,10 @@ def srvRunRestartRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : App
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (γw : GName) (qo : Option Qp := none)
     -- (ledger "Amendment D1 run.spec") the starting generation's batch-lock family (`srvRestartAtRL`'s)
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
-      @metaTMR _ _ _ _ _ γr.raft.raft.cl) : IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    -- (ledger "Amendment D1 run channel and row") the applier's channel and backend row (`applyResRL`'s)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn) : IProp GF :=
   iprop(∃ (A₀ P : List EntryModel),
     ⌜Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧
       (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0) ∧
@@ -180,7 +186,7 @@ def srvRunRestartRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : App
       (clusterNoSnap γn.node.cl → A₀ = [])⌝ ∗
     (∃ ms : Loc, rnRaftStorageAddr (srvRAddr s) ↦□ ms ∗
       rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft γn.k0 A₀ γr.cursor γn.nl γn.snap0) ∗
-    srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw A₀ (W64 P.length) γn.t0 ρ.lw qo TMs ∗
+    srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw A₀ (W64 P.length) γn.t0 ρ.lw qo TMs Chan be ∗
     rnLoopTok γn P ∗ rnApplyTok γn P)
 
 /-- **What `run` needs, at the start mode**: `HRr` and the stop's slot at the mode. (Ledger "Amendment D1 run.spec":
@@ -202,15 +208,19 @@ def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
     (tag0 : Option Nat := none)
-    (MirS : RNNames GF → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    -- (ledger "Amendment D1 run channel and row") the seed at the apply names too
+    (MirS : ApplyNames → RNNames GF → IProp GF := fun _ _ => iprop(True))
+    -- (ledger "Amendment D1 run channel and row") the applier's channel and backend row (`applyResRL`'s)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn) : IProp GF :=
   iprop("#Hsrv" ∷ isServerC C s γ ci TM E ρ γr Lk PrW (CIPc γr.raft.raft.cl) HkS (TMt γr.raft.raft.cl tag0) ∗
     "#Hsa" ∷ isServerApplyAll s γr ∗
     "#Hmid" ∷ srvMemberIDAddr s ↦□ γn.id ∗
     -- (ledger "Amendment D1 run.spec") at every generation's family (the snapshot job's at `some j`)
     "#HmetaSnap" ∷ (∀ tag : Option Nat, srvMetaSnap γr.raft.raft.cl γ (TMt γr.raft.raft.cl tag)) ∗
-    "Hmirs" ∷ MirS γn ∗
+    "Hmirs" ∷ MirS γ γn ∗
     "#Hrn" ∷ isRaftNode Er γn (srvRAddr s) ∗
-    "HRr" ∷ srvRunRestartRL lent C s γ ci b E ρ γr k0 Er γn ai₀ at₀ c₀ x₀ ρ.wait qo (TMt γr.raft.raft.cl tag0) ∗
+    "HRr" ∷ srvRunRestartRL lent C s γ ci b E ρ γr k0 Er γn ai₀ at₀ c₀ x₀ ρ.wait qo (TMt γr.raft.raft.cl tag0) Chan be ∗
     "Hrunh" ∷ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half) ∗
     "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗ "Hwtl" ∷ LW ∗
     "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗

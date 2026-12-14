@@ -215,16 +215,17 @@ theorem runNextLaw_default : runNextLaw (GF := GF) (fun _ _ _ => iprop(True)) :=
 
 /-- I-L. (ledger "Amendment D1 run.spec") **The mirror row's seed** (`run.wp_proofLink`'s `hSeed`): before the
 Ready loop starts, the loop token at Go's start log `A` (a prefix of the backend's ghost log `γn.a0`) and the
-caller's seed resource `MirS γn` (`run.spec`'s) give the row at the restored term `γn.t0`. Default
+caller's seed resource `MirS γ γn` (`run.spec`'s, at the apply names `γ`: ledger "Amendment D1 run channel and
+row") give the row at the restored term `γn.t0`. Default
 `runSeedLaw_true` (`MirK`, `MirS` both `True`); the saved instance from `savedMirK_seed` (`MirS γn` the boot's
 committed fact and seal, with `0 < |γn.a0| → γn.t0 ≠ 0`). -/
-def runSeedLaw (MirK : RNNames GF → w64 → Nat → IProp GF) (MirS : RNNames GF → IProp GF) : Prop :=
-  ∀ (γn : RNNames GF) (A : List EntryModel), A <+: γn.a0 →
-    rnLoopTok γn A ∗ MirS γn ⊢ rnLoopTok γn A ∗ MirK γn γn.t0 A.length
+def runSeedLaw (MirK : RNNames GF → w64 → Nat → IProp GF) (MirS : ApplyNames → RNNames GF → IProp GF) : Prop :=
+  ∀ (γ : ApplyNames) (γn : RNNames GF) (A : List EntryModel), A <+: γn.a0 →
+    rnLoopTok γn A ∗ MirS γ γn ⊢ rnLoopTok γn A ∗ MirK γn γn.t0 A.length
 
-theorem runSeedLaw_true : runSeedLaw (GF := GF) (fun _ _ _ => iprop(True)) (fun _ => iprop(True)) := by
+theorem runSeedLaw_true : runSeedLaw (GF := GF) (fun _ _ _ => iprop(True)) (fun _ _ => iprop(True)) := by
   unfold runSeedLaw
-  intro γn A _
+  intro γ γn A _
   iintro ⟨H, -⟩
   isplitl [H]
   · iexact H
@@ -285,7 +286,10 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
     (tag0 : Option Nat := none)
-    (RtC : Cluster → w64 → w64 → IProp GF := fun _ _ _ => iprop(True)) : Prop :=
+    (RtC : Cluster → w64 → w64 → IProp GF := fun _ _ _ => iprop(True))
+    -- (ledger "Amendment D1 run channel and row") `specSnapM`'s
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (b : GoInterface) (ep ap : Loc) (es : GoSlice) (sn : Loc)
     (sv : SnapshotM) (rac nc : GoChan) (st : ApplyState) (ai at0 a t : w64) (cs : Loc)
@@ -330,7 +334,7 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epConfState ep cs ∗
       srvSnapState s ep mst γs ai (W64 0) ∗ applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗
       ciApplying ci a t ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-      srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvAppliedOwn γr g ∗ appliedLogAt γr g x.log ∗
+      srvApplyKVM s E ρ.wait γ ρ.lw x sa (be s E ρ.lw) (Chan γ ρ.lw) ∗ srvAppliedOwn γr g ∗ appliedLogAt γr g x.log ∗
       srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ kvAppliedM γr.raft γr.kv A x sa ∗ srvRestRpM E γr A r0 ∗
       srvApRes s γr k0 A ∗ (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗
       rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
@@ -363,7 +367,7 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
         srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗
         srvAppliedOwn γr sv.Metadata'.Index' ∗ appliedAtLeast γr sv.Metadata'.Index' ∗
         srvWTTaken γp.cnt w ∗
-        (∃ x' : apply.ApplyKV, srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') ∗
+        (∃ x' : apply.ApplyKV, srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') (be s E' ρ.lw) (Chan γ' ρ.lw) ∗
           appliedLogAt γr sv.Metadata'.Index' x'.log ∗
           kvAppliedM γr.raft γr.kv A' x' (kvAuth γr.kv A') ∗ srvRestM E' γr k0 A') ∗
         (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
@@ -380,8 +384,9 @@ theorem EtcdServer.applyAll.specSnapU_of_M (lent : Option (SrvLent GF))
     {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
     {HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
     {TMt : Cluster → Option Nat → TMFam GF} {tag0 : Option Nat} {RtC : Cluster → w64 → w64 → IProp GF}
-    (h : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent links prs qo CIPc HkS TMt tag0 RtC) :
-    EtcdServer.applyAll.specSnapU (hG := hG) lent links prs qo CIPc HkS TMt tag0 RtC := by
+    {be : Loc → apply.AEnv GF → GName → IProp GF} {Chan : ApplyNames → GName → apply.KChan GF}
+    (h : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent links prs qo CIPc HkS TMt tag0 RtC be Chan) :
+    EtcdServer.applyAll.specSnapU (hG := hG) lent links prs qo CIPc HkS TMt tag0 RtC be Chan := by
   cases lent with
   | none =>
     intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm

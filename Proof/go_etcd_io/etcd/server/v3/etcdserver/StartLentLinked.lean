@@ -96,6 +96,46 @@ theorem EtcdServer.wp_runL_of_jobs [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     EtcdServer.wp_setCommittedIndex raftNode.wp_start raftNode.wp_apply schedule.wp_NewJob
     schedule.Scheduler.wp_Schedule
 
+/-- I-L. (ledger "Amendment D1 run channel and row") **The run loop at a lent mode, at any families**: `wp_runL_of_jobs`
+with `run.wp_proofLink`'s families (the server's CI predicate, the hook's triple and predicate, the batch-lock family
+per generation, the starting generation, the mirror row, the reload's certificate and the row's seed, the applier's
+channel and backend row) and its laws as hypotheses, the stop's cleanup `stop_cleanup_crash` at them (its freeze law
+`hFz` and the row's law `hBeS`). The selected restart's instance (codex-1's `wp_applyEntryNormalCrRestart`) states its
+`hAB`/`hAS` at its families and passes them here. -/
+theorem EtcdServer.wp_runL_of_jobsF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF)
+    (qo : Option Qp)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
+    (HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
+    (TMt : Cluster → Option Nat → TMFam GF) (tag0 : Option Nat)
+    (MirK : RNNames GF → w64 → Nat → IProp GF) (RtC : Cluster → w64 → w64 → IProp GF)
+    (MirS : ApplyNames → RNNames GF → IProp GF)
+    (Chan : ApplyNames → GName → apply.KChan GF) (be : Loc → apply.AEnv GF → GName → IProp GF)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)] [hMP : ∀ γn rt n, Persistent (MirK γn rt n)]
+    (hAB : ∀ tag : Option Nat, EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) links prs qo CIPc Tripc HkSp
+      (TMsc := fun cl => TMt cl tag) (be := be) (Chan := Chan))
+    (hAS : ∀ tag : Option Nat,
+      EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prs qo CIPc HkSp TMt tag RtC be Chan)
+    (hKit : runKitLaw MirK Tripc CIPc) (hNext : runNextLaw MirK) (hRtC : runRtCLaw MirK RtC)
+    (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw CIPc) (hRevL : runRevokeLaw (hG := hG) HkSp TMt)
+    (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl))
+    (hBeS : ∀ s E lw, be s E lw ⊢ srvBeOwn (GF := GF) s E lw) :
+    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MirS Chan be :=
+  EtcdServer.run.wp_proofLink links prs qo (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
+    EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm
+    schedule.wp_NewFIFOScheduler EtcdServer.wp_getLead EtcdServer.wp_setLead EtcdServer.wp_isLeader
+    notify.Notifier.wp_Notify v2stats.ServerStats.wp_BecomeLeader EtcdServer.wp_leaseDemote EtcdServer.wp_kickLeasePrimary EtcdServer.wp_getCommittedIndex
+    EtcdServer.wp_setCommittedIndex raftNode.wp_start raftNode.wp_apply schedule.wp_NewJob
+    schedule.Scheduler.wp_Schedule CIPc Tripc HkSp TMt tag0 MirK RtC MirS Chan be hAB hAS
+    (hCl := (stop_cleanup_crash EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
+      backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
+      schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccReaders_split_law_holds
+      mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
+      srvTermPos_of_cluster_holds auth.authStore.wp_Close links prs qo CIPc HkSp TMt hFz Chan be hBeS :
+        stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs qo CIPc HkSp TMt Chan be) L)
+    hKit hNext hRtC hSeed hLS hRevL
+
 /-- I-L. The ordinary batch is the only missing job once the selected
 link implements snapshot swap, restore and the new backend's hooks. -/
 theorem EtcdServer.wp_runL_of_batch [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
