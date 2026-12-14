@@ -61,7 +61,8 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 /-- **Selected-owner restart walk conclusion** (`imgRestart.law` at `bootContractRCQ`, `Pr := srvPr`,
 `Lk := writerLink`, `HkOk := srvHkRowProp`, and quarter-share `qo := some (1/4)`). -/
 abbrev imgRestartSel.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
-    (c : ClusterNames) (d : Deployment) (i : Nat) : Prop :=
+    (c : ClusterNames) (d : Deployment) (i : Nat)
+    (tickets : ApplyNames → RestartSeams etcdDistGF := fun _ => KS) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (x : Robust.DiskImage) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (E : CoPset),
     L.goose_go_local_context = lctx →
@@ -76,8 +77,9 @@ abbrev imgRestartSel.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       etcdstart.clusterFacts c.γ c.γk c.issued c.cnt c.wn c.fs c.gen ∗ codeImg R L (.image x) ⊢
     |={E}=> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (Rf : IProp etcdDistGF),
       ⌜kvCongr ρo.rd.kv c.γk ∧ ρo.ids.gen = c.γk.ids.gen ∧
-        (∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)) ∧
-        RestartSeam.bind.law (KS L γw γd γf) cfg.DataDir' ∧ RestartSeam.cb.law (KS L γw γd γf) ∧
+        (∀ (γA : ApplyNames) (s : Loc) (c0 : Nat),
+          SrvLent.startOk (((KS L γw γd γf).withTickets (tickets γA L γw γd γf)).modeAt s c0)) ∧
+        (∀ γA, RestartSeam.bind.law ((KS L γw γd γf).withTickets (tickets γA L γw γd γf)) cfg.DataDir') ∧ RestartSeam.cb.law (KS L γw γd γf) ∧
         RestartSeam.hn.law (KS L γw γd γf) ∧
         (∀ (s : Loc) (γr : ReadNames) (c0 : Nat), γr.raft.raft = { c.γ with reg := r } →
           (KS L γw γd γf).Mem s γr (memberIdD d i) c0)⌝ ∗
@@ -87,15 +89,18 @@ abbrev imgRestartSel.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
         (fun γA => srvPr { ρo.rd with raft := ⟨{ c.γ with reg := r }, [], W64 0⟩ } c.γ.boot.length γA.ph.ls)
         (fun Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 { ρo.rd with raft := ⟨{ c.γ with reg := r }, [], W64 0⟩ } c.γ.boot.length γl⌝))
         (fun γA P Hk => srvHkRowProp P { ρo.rd with raft := ⟨{ c.γ with reg := r }, [], W64 0⟩ } c.γ.boot.length γA.m0.1 Hk)
-        (some (1 : Qp).half.half) ∗
-      Rf ∗ (KS L γw γd γf).Pb ∗ restartFactsLaw (KS L γw γd γf) cfg { c.γ with reg := r } (memberIdD d i)
+        (some (1 : Qp).half.half) (fun γA => tickets γA L γw γd γf) ∗
+      Rf ∗ (KS L γw γd γf).Pb ∗
+        ∀ γA : ApplyNames, restartFactsLaw ((KS L γw γd γf).withTickets (tickets γA L γw γd γf))
+          cfg { c.γ with reg := r } (memberIdD d i)
 
 /-- **Selected-owner built-row handoff law** (`builtR.linkLaw` at `writerLink`, `srvPr`, and `qo := some (1/4)`):
 receives the restart core's discarded writer-link installation flag `dghostVar γil DFrac.discard true` and
 `builtRF … links prs (some (1/4))` at the actual `writerLink` and `srvPr` selectors (ignoring `k0` and using
 `γr.raft.raft.boot.length`, matching both restart `k0 = min (uint.nat γA.m0.1) γ.boot.length` and fresh
 `k0 = γ.boot.length`). -/
-abbrev builtR.selLaw (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) : Prop :=
+abbrev builtR.selLaw (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
+    (tickets : ApplyNames → RestartSeams etcdDistGF := fun _ => KS) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     srv ρ E₀ lg γn idm lm γl,
@@ -104,9 +109,11 @@ abbrev builtR.selLaw (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) : Prop
       fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil
     let prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp etcdDistGF :=
       fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls
-    ⌜startCfgOk cfg ∧ ∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)⌝ ∗
+    ⌜startCfgOk cfg ∧ ∀ (γA : ApplyNames) (s : Loc) (c0 : Nat),
+          SrvLent.startOk (((KS L γw γd γf).withTickets (tickets γA L γw γd γf)).modeAt s c0)⌝ ∗
       dghostVar γil DFrac.discard true ∗
-      builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs (some (1 : Qp).half.half) ⊢
+      builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs (some (1 : Qp).half.half)
+        (fun γA => ((KS L γw γd γf).withTickets (tickets γA L γw γd γf)).modeAt) ⊢
     R.BuiltR L srv ρ E₀ lg γn idm lm γl
 
 set_option maxHeartbeats 800000 in
@@ -140,10 +147,11 @@ theorem restartWalk_imgSel_of_hyps
     letI : MemStorReg etcdDistGF := ⟨r⟩
     ∀ (hC : walkR.callees (GF := etcdDistGF) (hG := hG))
       (hFinPr : bootstrappedCluster.Finalize.specPr (GF := etcdDistGF) (hG := hG))
+      (QdAt : ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp etcdDistGF)
       (H : RestartHypsPrQ R W (DM L) WOc CU cfg γ (memberIdD d i) true (1 : Qp).half.half
         (fun ρ γA => srvPr { ρ.rd with raft := ⟨γ, [], W64 0⟩ } c.γ.boot.length γA.ph.ls)
         (fun ρ Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 { ρ.rd with raft := ⟨γ, [], W64 0⟩ } c.γ.boot.length γl⌝))
-        (fun ρ γA P Hk => srvHkRowProp P { ρ.rd with raft := ⟨γ, [], W64 0⟩ } c.γ.boot.length γA.m0.1 Hk))
+        (fun ρ γA P Hk => srvHkRowProp P { ρ.rd with raft := ⟨γ, [], W64 0⟩ } c.γ.boot.length γA.m0.1 Hk) QdAt)
       (hCU : ∀ (BR MR : GName → GoInterface → backend.Data → IProp etcdDistGF),
         Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R W WOc BR CR MR CU cfg γ),
     let K := KSwalk R W DM PrR Qo Qs Sd Hn cfg γ (memberIdD d i) L γw γd γf
@@ -154,11 +162,13 @@ theorem restartWalk_imgSel_of_hyps
         (fun γA => srvPr γro c.γ.boot.length γA.ph.ls)
         (fun Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 γro c.γ.boot.length γl⌝))
         (fun γA P Hk => srvHkRowProp P γro c.γ.boot.length γA.m0.1 Hk)
-        (some (1 : Qp).half.half) := by
+        (some (1 : Qp).half.half)
+        (fun γA => KSwalk R W (fun L => { (DM L) with Qd := QdAt γA }) PrR Qo Qs Sd Hn
+          cfg γ (memberIdD d i) L γw γd γf) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI : MemStorReg etcdDistGF := ⟨r⟩
-  intro γ hC hFinPr H hCU
+  intro γ hC hFinPr QdAt H hCU
   have hidd : memberIdD d i ∈ d.ids := by
     unfold memberIdD
     cases h : d.ids[i]? with
@@ -207,7 +217,7 @@ theorem restartWalk_imgSel_of_hyps
     (fun ρ γA => srvPr { ρ.rd with raft := ⟨γ, [], W64 0⟩ } c.γ.boot.length γA.ph.ls)
     (fun ρ Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 { ρ.rd with raft := ⟨γ, [], W64 0⟩ } c.γ.boot.length γl⌝))
     (fun ρ γA P Hk => srvHkRowProp P { ρ.rd with raft := ⟨γ, [], W64 0⟩ } c.γ.boot.length γA.m0.1 Hk)
-    (fun ρ γA rB => srvPr_rbUpdS_memBkts { ρ.rd with raft := ⟨γ, [], W64 0⟩ } c.γ.boot.length γA.ph.ls rB)
+    QdAt (fun ρ γA rB => srvPr_rbUpdS_memBkts { ρ.rd with raft := ⟨γ, [], W64 0⟩ } c.γ.boot.length γA.ph.ls rB)
     H hCU
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
@@ -229,8 +239,9 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
         (KS L γw γd γf).Sd (KS L γw γd γf).Pr (KS L γw γd γf).Qo)
-    (hImgSel : imgRestartSel.law R KS c d i)
-    (hBuiltSel : builtR.selLaw R KS)
+    (tickets : ApplyNames → RestartSeams etcdDistGF)
+    (hImgSel : imgRestartSel.law R KS c d i tickets)
+    (hBuiltSel : builtR.selLaw R KS tickets)
     (hClId : clId.law R c.γ.cl (memberIdD d i))
     (hCfg : cfgOk.law R d i)
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :
@@ -388,6 +399,7 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := r } (memberIdD d i)
       ρ ρo E₀ (2 ^ 48 - 1) Φs (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) .none γl γa Rf
       (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
+      (fun γA => tickets γA ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
       hraft Hrn (by show c.γ.rule = _; exact Hγb.2) Hnsn hc0' hch' hau' hlgρ
       (by rw [hlmρ]; exact fun h => nomatch h) hlog'
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
@@ -502,15 +514,20 @@ theorem builtR_selLaw_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   intro L γw γd γf γil cfg srv ρ E₀ lg γn idm lm γl
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro ⟨%Hok, -, Hb⟩
+  iunfold builtRF at Hb
+  icases Hb with ⟨%γa, %γA, Hb⟩
+  have hOk : ∀ s c0, SrvLent.startOk ((KS L γw γd γf).modeAt s c0) := Hok.2 γA
   iapply (builtR_selLinkLaw_of_E R KS hR L γw γd γf cfg srv ρ E₀ lg γn idm lm γl
     (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
     (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls)
     (some (1 : Qp).half.half))
   isplitr
-  · ipureintro; exact Hok
+  · ipureintro; exact ⟨Hok.1, hOk⟩
   isplitr
-  · ipureintro; exact fun s c0 => hStartSel L γw γd γf γil s c0 (Hok.2 s c0)
-  iexact Hb
+  · ipureintro; exact fun s c0 => hStartSel L γw γd γf γil s c0 (hOk s c0)
+  iunfold builtRF
+  iexists γa, γA
+  iExactEq Hb; rfl
 
 /-- **Law (4) at an image for a realization with `R.BuiltR = builtRE KS`**, taking a single
 `EtcdServer.Start.spec` at the actual `(writerLink … γil, srvPr, some (1/4))` triple. -/
@@ -541,7 +558,7 @@ theorem newServer_law_imageSel_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etc
     (hCfg : cfgOk.law R d i)
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :
     Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i :=
-  newServer_law_imageSel R KS c d bl i Hd Hcls hb Henv hSO hnn hCoreSel hNS hImgSel
+  newServer_law_imageSel R KS c d bl i Hd Hcls hb Henv hSO hnn hCoreSel hNS (fun _ => KS) hImgSel
     (builtR_selLaw_of_E R KS hR hStartSel) hClId hCfg hFresh
 
 end law4Sel

@@ -52,7 +52,8 @@ def builtRF (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (γl : GName)
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
-    (qo : Option Qp := none) : IProp GF :=
+    (qo : Option Qp := none)
+    (mode : ApplyNames → Loc → Nat → SrvLent GF := fun _ => K.modeAt) : IProp GF :=
   iprop(∃ (γa : auth.AuthNames)
       (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
       (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
@@ -62,7 +63,7 @@ def builtRF (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     K.Qo γrn ∗ K.Qs i0 h ∗
     srvServeStock srv E ∗
     srvWatchBuilt srv E ∗
-    srvBuiltRCL (some (K.modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
+    srvBuiltRCL (some (mode γA srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
       γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLK γrn (srvRAddr srv))
       (links ρ.rd k0 ρ.lw) (prs ρ.rd k0 γA.ph.ls) qo ∗
