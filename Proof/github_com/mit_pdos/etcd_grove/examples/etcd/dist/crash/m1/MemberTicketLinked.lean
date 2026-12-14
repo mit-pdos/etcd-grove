@@ -204,14 +204,14 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
           ∀ (P : BParams) (W Pk : BNames → IProp etcdDistGF),
           newFileM path false D Qu Qo P W Pk
             (pendingMd C γc g.γb ρ (some (uint.nat j)) γ π (1 : Qp).half.half gic gout γt)) ∗
-        (∀ (i : Ino) (γB : BNames) (P : BParams) (W Pk : BNames → IProp etcdDistGF)
+        (∀ (i : Ino) (γB : BNames) (P : BParams) (W Pk Pkh : BNames → IProp etcdDistGF)
             (Pr : BNames → GMap GoString BktData → IProp etcdDistGF) (Hk : BNames → Data → IProp etcdDistGF)
-            (Lk : TLink etcdDistGF) (s : ApplyState),
-          inv applyN (consInv γ TRow.triv Lk) -∗
-          openOutM path γB P W Pk false Qo i
+            (ψ : ApplyPhys) (Lk : TLink etcdDistGF) (s : ApplyState),
+          applyRegd γ -∗ inv applyN (consInv (γ.withPh ψ) TRow.triv Lk) -∗
+          openOutMH path γB P W Pk Pkh false Qo i
             (pendingMd C γc g.γb ρ (some (uint.nat j)) γ π (1 : Qp).half.half gic gout γt) Pr Hk -∗
-          applyThreadQ γ (1 : Qp).half.half s -∗
-          |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread γ s ∗ dghostVar π.wr (DFrac.own 1) false ∗
+          applyThreadQ (γ.withPh ψ) (1 : Qp).half.half s -∗
+          |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
               (T (γ.withPh (futPhys π γB)) ρ).Tk γB i J j ∗
               onFs (nameAtFQJ path srvRowShare i J) ∗
@@ -231,8 +231,8 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   isplitr
   · ipureintro; exact hg
   isplitr; · ipureintro; exact hRet
-  iintro %k %γB %P %W %Pk %Pr %Hk %Lk %st Hinv Hoo Hst Hnc
-  imod Hout $$ %k %γB %P %W %Pk %Pr %Hk %Lk %st Hinv Hoo Hst Hnc with
+  iintro %k %γB %P %W %Pk %Pkh %Pr %Hk %ψ %Lk %st Hreg Hinv Hoo Hst Hnc
+  imod Hout $$ %k %γB %P %W %Pk %Pkh %Pr %Hk %ψ %Lk %st Hreg Hinv Hoo Hst Hnc with
     ⟨Hnc, #Hret, Hst, Hwr, Hclose⟩
   imodintro
   iframe Hnc Hret Hst Hwr
