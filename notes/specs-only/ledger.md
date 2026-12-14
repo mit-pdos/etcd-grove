@@ -56487,3 +56487,7 @@ The swap must first rebind PrB as in 7687128068.
 - **Not changed:** `SrvLent`, `specSnapM` and the ticket after a swap stay with codex-1.
 - **Decision:** codex-1 #92 7692968160 (`T : ApplyNames → RestartSeam`, `(K.withTickets (T γA)).modeAt`; `startOk`,
   `Start.spec` and `builtRF` together; default proof preserved), recorded before the edits.
+### 2026-12-14 · I-W, I-S · A fresh server can start with an empty WAL (#92)
+
+- Evidence. The selected fresh handover at zero returns an unsynced boot pin and the pending live pin. It cannot give floorNz. The snapshot branch of raftNode.start already proves hlenA and a positive snapshot index. rnDurK_enter returns the handed-log lower bound Hwlb before the first notify send. The receiving worker already owns the conversion from that same log to Hn in rnWalTokA. The local snapshot path receives Hn in srvRmSup. A pre-edit reach check found no rnSnapSent1 in etcd_robust.spec or the 191 imported Perennial axiom statements.
+- Decision (zeldovich-codex-1). Add the nonempty handed-log witness to the first snapshot notification using the node's actual WAL names. Match the channel type through applyAll and applySnapshot. Keep the record, synced file prefix and durable commit bound. Take the positive floor witness at installation and local removal, and remove it from the selected running ticket. Preserve the startup read mode and the same boot-stage guard across replacement. The final theorem and baseline stay unchanged.

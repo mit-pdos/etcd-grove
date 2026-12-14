@@ -492,7 +492,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         · ipureintro; decide
         -- (sweep repairs 1, W2) the first send's payload: the WAL's records at or above the
         -- snapshot's index, from its `SaveSnap` (`rnApSnap`'s)
-        imod start_notify2 (rnSnapSent1 γ.wal.h γ.walK.γc l.snap.Metadata'.Index') iprop(True) nc γnc0
+        imod start_notify2 (rnSnapSent1 γ.wal γ.walK.γc l.snap.Metadata'.Index') iprop(True) nc γnc0
           (by rw [Hncap]; rfl) $$ Hncch Hncown with
           ⟨%γnc, %Hγnc, #Hncb, Hnsnd, Hnrcv⟩
         wp_apply chan.wp_make2 (V := Unit) $$ [] as %ac %γac ⟨#Hacch, -, Hacown⟩
@@ -852,7 +852,17 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           icases Hdur2 with ⟨%Hwloc, -⟩
           wp_apply wp_notify2_send1 γnc nc _ _ $$ [$Hncb $Hnsnd] as Hnsnd
           · iunfold rnSnapSent1
-            iframe HcLb HkLb
+            ihave #Hnz : walHandedNz (GF := GF) γ.wal $$ []
+            · iunfold walHandedNz
+              iexists (srvLE γ.srv A')
+              iframe Hwlb
+              ipureintro
+              intro he
+              have he' := congrArg List.length he
+              simp only [srvLE, RNNames.srv, List.length_map, List.length_nil] at he'
+              have := uint_nat_eq l.snap.Metadata'.Index'
+              omega
+            iframe HcLb HkLb Hnz
             iexists Hs0.length, l.snap.Metadata'; iframe Hwrec; ipureintro; rfl
           (try wp_auto)
           -- `r.raftStorage.ApplySnapshot(raftSnap)`: at node `id`'s justifications
