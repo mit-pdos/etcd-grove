@@ -235,7 +235,7 @@ theorem srvRestM_floor (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : Lis
   iunfold srvRestM at HR
   icases HR with ⟨HB, Hch⟩
   iunfold apply.claimHalf at Hch
-  icases Hch with ⟨Hq, Hck, Hpk, Hok, Hle⟩
+  icases Hch with ⟨Hq, Hck, Hok, Hle⟩
   iframe Hq
   isplitr
   · iapply claimFloor_of_log γr i (srvClaimM γr A) A hi hs (by unfold srvClaimM; exact Int.le_refl _) $$ HA
@@ -243,7 +243,7 @@ theorem srvRestM_floor (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : Lis
   iunfold srvRestM
   iframe HB
   iunfold apply.claimHalf
-  iframe Hq Hck Hpk Hok Hle
+  iframe Hq Hck Hok Hle
 
 end applied
 

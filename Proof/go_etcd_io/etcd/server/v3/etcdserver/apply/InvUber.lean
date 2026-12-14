@@ -462,17 +462,18 @@ applied lease-primary claim** `c` (`E.γcl`; the other half the server's claim i
 apply thread's half of the backend's claim-key ghost (`E.γck`); (G1(a) part 2, ledger 2026-12-08) the client's half
 of the backend's open-value keys' flag, at some value (`E.γok`, the backend's `okOwn`): what the claim key's put
 takes and gives back raised. (Lease timing stage B step 4, #84 7519754546, ledger 2026-12-08) The `γck` share is
-`⅜` (`claimFrac38`) and the parked `⅛` (`claimPark`), a separate conjunct; `claimHalf_split` reads them as the
-old `½`. (Lease stage B, #90 ruling 1, ledger 2026-12-08) And the environment's lessor-epoch resource `E.LE` (the
+`⅜` (`claimFrac38`); (2026-12-14, coordinator-E #84 7703922381, ledger 2026-12-14 "the physical lease-primary claim at
+the processed prefix") the parked `⅛` (`claimPark`) is no longer here: it is the writer link's claim slot's
+(`claimHalf_of_half` splits it off the old `½`). (Lease stage B, #90 ruling 1, ledger 2026-12-08) And the environment's lessor-epoch resource `E.LE` (the
 server's half of its lessor's epoch, `srvLessorEpoch`), which the promotion moves; (#90 r47, ledger 2026-12-09 r47) at the
 claim `c` (the server's: the epoch at most `c`). (#90 S7b, pg34, coordinator-E #84 7600276006) Its share of `γcl` is `¼`: the
 other `¼` is T3′'s floor's, in the applied index's invariant (`appliedFloor`). -/
 def claimHalf (E : AEnv GF) (c : w64) : IProp GF :=
   iprop(dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ dghostVar E.γck (DFrac.own claimFrac38) c ∗
-    claimPark E c ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE c)
+    (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE c)
 
 instance claimHalf_timeless (E : AEnv GF) (c : w64) [Timeless (E.LE c)] : Timeless (claimHalf E c) := by
-  unfold claimHalf claimPark; infer_instance
+  unfold claimHalf; infer_instance
 
 /-- `⅜ + ⅛ = ½`. -/
 theorem claimFrac_sum : claimFrac38 + (1 : Qp).half.half.half = (1 : Qp).half := by
@@ -495,19 +496,21 @@ theorem claimPark_join (E : AEnv GF) (c : w64) :
     iapply dghostVar_split (GF := GF) E.γck c (DFrac.own claimFrac38) (DFrac.own (1 : Qp).half.half.half)
     rw [DFrac.op_own, claimFrac_sum]; iexact Hck
 
-/-- **`claimHalf` at the old `½` of `γck`**: the `⅜` and the parked `⅛` together. -/
+/-- **`claimHalf`'s parts** (2026-12-14: the `⅜` alone; before, with the parked `⅛`, the old `½`). -/
 theorem claimHalf_split (E : AEnv GF) (c : w64) :
     claimHalf E c ⊣⊢ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗
-      dghostVar E.γck (DFrac.own (1 : Qp).half) c ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE c := by
+      dghostVar E.γck (DFrac.own claimFrac38) c ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE c := by
+  unfold claimHalf; exact .rfl
+
+/-- (2026-12-14) **The old `½` of `γck` gives `claimHalf` and the parked `⅛`** (`claimPark`, the writer link's claim
+slot's). -/
+theorem claimHalf_of_half (E : AEnv GF) (c : w64) :
+    dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗ dghostVar (GF := GF) E.γck (DFrac.own (1 : Qp).half) c ∗
+      (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ E.LE c ⊢ claimHalf E c ∗ claimPark E c := by
+  iintro ⟨Hcl, Hck, Hok, Hle⟩
+  ihave ⟨Hck, Hpk⟩ := (claimPark_join E c).2 $$ Hck
   unfold claimHalf
-  constructor
-  · iintro ⟨Hcl, Hck, Hpk, Hok, Hle⟩
-    ihave Hck := (claimPark_join E c).1 $$ [Hck Hpk]
-    · iframe Hck Hpk
-    iframe Hcl Hck Hok Hle
-  · iintro ⟨Hcl, Hck, Hok, Hle⟩
-    ihave ⟨Hck, Hpk⟩ := (claimPark_join E c).2 $$ Hck
-    iframe Hcl Hck Hpk Hok Hle
+  iframe Hcl Hck Hok Hle Hpk
 
 /-- (the claim tie's ghost) **What the `LeasePrimaryApplier`'s methods borrow beside the claim**: the environment's
 lease-primary resource `E.LR` at a backend the tie names (the server's: its reader slot of `s.bemu`, a thread token,
@@ -538,7 +541,7 @@ def lpOk (E : AEnv GF) (lp : GoInterface) : IProp GF :=
     □ (∀ (member cl : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF) (q : Qp) (L T : List w64),
       {{ ⌜uint.Z cl + 1 < 2 ^ 64⌝ ∗ claimHalf E cl ∗ lrOwn E ∗ E.BkTie B ∗ mvcc.api.hookIs B E.f ∗ bkWT B ∗ bkWT B ∗ bkRT B ∗
           -- (2026-12-14, #84 7703922381) the lease-primary write's contract: the claim put before the close
-          cPreLP (E.Pk B) E.f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) B E.γck ∗
+          cPreLP (E.Pk B) E.f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) B E.γck cl ∗
           lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
           -- (S5c, pg19) the claim's evidence at the image's live set `T`, which is the lent share's in a cluster
           -- that grants leases

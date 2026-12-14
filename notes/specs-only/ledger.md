@@ -56992,3 +56992,18 @@ The swap must first rebind PrB as in 7687128068.
   some `Qd` whose close takes the thread's `⅜` at `c + 1` and gives back `P ∗ Post` and the share), `apply.cPreLP` (`Pre ∗
   hookRun ∗ lpCl`), `apply.cPreKL` (the selection: `cPreLP` at `v3 ∧ LeasePrimary`, else `cPreK`); `kvOwnPre` holds
   `cPreKL`, `bkToks` the same selection of its close; `lpOk`'s `ApplyLeasePrimary` triple takes `cPreLP`.
+- **Revised (option (P), codex-1 #92 7705547907; coordinator-E #84 7705473862: covered by 7703922381 under the same
+  conditions)**: the LP precondition is indexed by the claim `cl` the apply thread already holds (`apply.claimHalf E cl`):
+  `apply.lpCl P Q Post B ck cl` (the accessor takes the thread's `⅜` at `cl` and returns `claimOfP st.S = cl`; the
+  continuation, after the put of claim `cl + 1`, takes the hook keys and `⅜` at `cl` and returns `⅜` at `cl + 1` and the
+  close), `cPreLP`/`cPreKL`/`kvOwnPre`/`kvOwnPreO`/`bkToks`/`bkToksO` take `cl` after `Post`; `claimFrac58` and
+  `claimFrac_38_58` removed. The admin and dispatch specs (`dispatch.adminSpec`, `uberApplier.Apply.adminSpec(L)`,
+  `Apply.adminSpec(L)`, `uberAdmC`, `adminEntryOn.spec`) quantify `cl` (an admin request is never lease-primary: `cl` unused).
+- **The claim slot** (SrvLink.lean, 2026-12-14): `srvLink`'s live arm holds `lpSlotN γ nm π s`, the `⅛` of the current
+  backend's `π.ck` at `kvClaim nm.γk D` for a committed `D` ending at `s.p` (or at `s.p + 1` while pending: the LP put
+  moved it). Moves: p-preserving steps need `pending → pending` (`srvLink_IL_mono`/`_step`, `lkStep_srvLink`); a step to
+  `p + 1` (`doneBumped`, `skipId`, `closeId`/`relink`) takes `lpAdv … Rc` (the entry's claim identity, `lpAdv_id`, or a
+  share at the claim through `p + 1`, `lpAdv_share`); `srvLink_publish(_at)` takes the slot's first `⅛` at a prefix ending at
+  `p`; `srvLink_lend(Core/U)` gives back the OLD backend's slot; `srvLink_relink_restore` takes the incoming backend's. The
+  non-LP closes (`skip_done_srv*`, `closeId_srv*`, `hookClose_srv*`) take `kvClaim (A ++ [m]) = kvClaim A`.
+  Reach: `srvLink`, `lpSlotN`, `lpAdv` and the close lemmas: 0 (live175 `6fe95f7a7b0`, claim-axreach8). A record.

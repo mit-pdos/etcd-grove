@@ -180,10 +180,10 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     isplitr
     · ipureintro; exact hfnn
     iexact Hrun
-  -- (2026-12-14, #84 7703922381) the contract's accessor on `Q` (`apply.lpCl`): the claim is `c`, the hook keys'
-  -- client half at `st` and the other `⅝` of `γck`, lent until the put
+  -- (2026-12-14, #84 7703922381) the contract's accessor on `Q` (`apply.lpCl`, at the claim `c` the thread holds):
+  -- the claim the hook keys see is `c`, and their client half at `st`, lent until the put
   iunfold apply.lpCl at Hacc
-  imod Hacc $$ %st %c Hlk HQ Hck with ⟨%Hc, Hlk, Hhk, Hck, H58, Hcont⟩
+  imod Hacc $$ %st Hlk HQ Hck with ⟨%Hc, Hlk, Hhk, Hck, Hcont⟩
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
   icases backend.isBackend_b d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be PrW $$ HBd with ⟨%t', %rt, %db, %lg', -, -, -, -, -,
     -, -, -, -, -, -, %HPw⟩
@@ -282,15 +282,13 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   -- (G1(a) part 2) the flag back to the environment's name
   ihave Hok : (∃ n : Nat, monoNatAuthOwn (GF := GF) E.γok (1 : Qp).half n) $$ [Hok]
   · iexists nok'; unfold backend.okOwn; rw [hγok]; iexact Hok
-  -- (2026-12-14) the claim ghost moves to the claim put: the thread's `⅜` and the lent `⅝`, all of `γck`
-  imod (dghostVar_update_2 (prev + W64 1) E.γck prev (DFrac.own apply.claimFrac38) prev (DFrac.own apply.claimFrac58)
-    (by rw [DFrac.op_own, apply.claimFrac_38_58])) $$ Hck H58 with ⟨Hck, H58⟩
-  -- the accessor's continuation, at the put's bytes (whose claim is `prev + 1`), and the close with the thread's share
+  -- (2026-12-14) the accessor's continuation, at the put's bytes (whose claim is `prev + 1`): the claim ghost moves to
+  -- the claim put (the thread's `⅜` back at `prev + 1`); then the close with the thread's share
   ihave Hhk : backend.hkOwn d.γB (backend.hkData d.P
       (claimPutS st.S (u64Be (prev + W64 1) ++ u64Be member))) $$ [Hhk]
   · have hS1 : st1.S = claimPutS st.S (u64Be (prev + W64 1) ++ u64Be member) := rfl
     rw [← hS1]; iexact Hhk
-  imod Hcont $$ %(u64Be (prev + W64 1) ++ u64Be member) %(claimNum_enc _ _) Hhk H58 with ⟨%Qd, HQd, Hclose⟩
+  imod Hcont $$ %(u64Be (prev + W64 1) ++ u64Be member) %(claimNum_enc _ _) Hhk Hck with ⟨Hck, %Qd, HQd, Hclose⟩
   imod Hclose $$ HQd Hck with ⟨HPk', HPost, Hck⟩
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
   -- `tx.Unlock()`: a write into a hook bucket, nothing the readers see changed; one write-back

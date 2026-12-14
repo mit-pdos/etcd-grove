@@ -79,7 +79,7 @@ abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
       (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
       srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ) c ∗ ⌜uint.Z c + 1 < 2 ^ 64⌝ ∗ E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkWT d ∗ apply.bkRT d ∗
       -- (2026-12-14, #84 7703922381) the lease-primary write's contract: the claim put before the close
-      apply.cPreLP (E.Pk d) E.f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) d E.γck ∗ lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
+      apply.cPreLP (E.Pk d) E.f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) d E.γck c ∗ lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
       -- (S5c, pg19) the claim's evidence (`E.LPEv`, the server's): its spend, its prefix, the live list in its table
       srvLPEv γk E.lg member (c + W64 1) L }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ApplyLeasePrimary")) (Val #member))

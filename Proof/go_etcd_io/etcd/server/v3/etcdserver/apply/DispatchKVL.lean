@@ -261,7 +261,7 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
-      apply.kvOwnPre v3 E Ch c rq log T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T) Pre Q Post apply.bkRd ∗
+      apply.kvOwnPre v3 E Ch c rq log T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T) Pre Q Post cl apply.bkRd ∗
       apply.certPreVW v3 E c rq log (fun oc => And (Not (apply.claimSkips cl rq v3))
         (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T oc)) ∗
       ⌜apply.rqOk E.lm log rq ∧ apply.dispatchOk E.authOn rq⌝ ∗

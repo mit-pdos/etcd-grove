@@ -806,7 +806,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     ihave Hmp := apply.kvOwnPre_mPreW E _ c _ info _ log _ Pre Q Post (apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide)) (by rw [hk]; decide) $$ [$Hkv $Hres]
     -- (lease stage B, ruling 1 (b)) the lessor-epoch resource `E.LE` lent out of `claimHalf` for the grant
     iunfold apply.claimHalf at Hcl
-    icases Hcl with ⟨Hcl1, Hck, Hpk, Hokn, HLE⟩
+    icases Hcl with ⟨Hcl1, Hck, Hokn, HLE⟩
     -- (#90 S8c, 5e text 3) the grant's evidence, for the request's grant (`grantEv`)
     iunfold apply.grantEv at Hge
     rw [if_pos (show dispatchKind rq = .leaseGrant ∧ true = true from ⟨hk, rfl⟩)]
@@ -821,8 +821,8 @@ theorem apply.uberApplier.dispatch.wp_proof
       iapply Hgr $$ %x %hs
     iunfold apply.grantPost at Hpost
     icases Hpost with ⟨Hmp, #HeI, HlE, %Hst, HLt, HRO, HEv, Hans, HLE⟩
-    ihave Hcl : apply.claimHalf E cl $$ [Hcl1 Hck Hpk Hokn HLE]
-    · iunfold apply.claimHalf; iframe Hcl1 Hck Hpk Hokn HLE
+    ihave Hcl : apply.claimHalf E cl $$ [Hcl1 Hck Hokn HLE]
+    · iunfold apply.claimHalf; iframe Hcl1 Hck Hokn HLE
     iunfold apply.mPostW at Hmp
     icases Hmp with ⟨Hmp, Hrt⟩
     iunfold apply.mPost at Hmp
