@@ -89,6 +89,69 @@ def pendingMd (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
 
 end pendingDefs
 
+section selectedWriter
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- I-B, I-L. The running writer as selected at SetBackend. Keep the exact
+guard of this generation until the next durable replacement. -/
+def selectedWriterB (c : DataNU) (γb : GName) (r : GName × Ino × Option Nat × GName)
+    (γB : BNames) (ρ : GName) (γ : ApplyNames) : IProp GF :=
+  iprop(∃ (P : BParams) (W Pk Pkh : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (IC : Data → Data → IProp GF) (Hk : Data → IProp GF) (gic gout : GName),
+    cmtInvKcH γB P W Pk Pkh Pr r.2.1
+      (pendingKB c r.2.2.2 γb ρ r.2.2.1 γ γ.ph (1 : Qp).half.half)
+      IC (pendingOut ρ r.2.2.2) gic gout r.1 Hk)
+
+instance (c : DataNU) (γb : GName) (r : GName × Ino × Option Nat × GName)
+    (γB : BNames) (ρ : GName) (γ : ApplyNames) :
+    Persistent (selectedWriterB (GF := GF) c γb r γB ρ γ) := by
+  unfold selectedWriterB; infer_instance
+
+/-- I-S, I-L. With the matching running pin, retirement returns both
+quarters of the old generation to the apply worker. -/
+theorem selectedWriterB_sync (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : Option Nat)
+    (γ : ApplyNames) (s : ApplyState) (Rw : TRow GF) (Lk : TLink GF)
+    (γB : BNames) (i0 : Fs.Ino) (γt : GName)
+    (D : Data) (u j : Nat) (hu : u ≤ j) (hj : uint.nat (metaIdx D) = j) :
+    inv applyN (consInv γ Rw Lk) ∗ applyThreadQ γ (1 : Qp).half.half s ∗
+      selectedWriterB c γb (γt, i0, r, γc) γB ρ γ ∗ token γt ∗ notCrashed ∗
+      srvLive ρ ∗ floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ∗
+      srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗ □ (⌜0 < j⌝ → floorNz γf) ⊢
+      |={Fs.osAuMask ∖ ↑dataBN}=> token γt ∗ notCrashed ∗ applyThread γ s ∗ srvRetired ρ ∗
+        ⌜ρ ≠ ρ'⌝ ∗ srvLive ρ' ∗ kbStageB c γc' γb (some j) D D ∗
+          floorCeilB γf γc' j ∗ monoNatLbOwn γf j := by
+  iintro ⟨Hi, Hs, Hc, Hr⟩
+  iunfold selectedWriterB at Hc
+  icases Hc with ⟨%P, %W, %Pk, %Pkh, %Pr, %IC, %Hk, %gic, %gout, Hc⟩
+  iunfold applyThreadQ at Hs
+  iapply writer_pending_sync c γf γc γb ρ ρ' γc' r γ s Rw Lk γB P W Pk Pkh Pr i0
+    IC (pendingOut ρ γc) gic gout γt Hk D u j hu hj $$ [$Hi $Hs Hc $Hr]
+  iExactEq Hc; rfl
+end selectedWriter
+
+/-- I-B. Directory-only consumers do not inspect the guard. -/
+theorem selectedWriterB_forget [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+    {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF]
+    [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [raftAsm : go_etcd_io.raft.v3.Assumptions]
+    (c : DataNU) (L : GooseLocalGS GF) (γf γb : GName) (r : GName × Ino × Option Nat × GName)
+    (γB : BNames) (ρ : GName) (γ : ApplyNames) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    selectedWriterB c γb r γB ρ γ ⊢ runWriterB c L γf γb r γB (some ρ) := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  iintro Hc
+  iunfold selectedWriterB at Hc
+  icases Hc with ⟨%P, %W, %Pk, %Pkh, %Pr, %IC, %Hk, %gic, %gout, Hc⟩
+  isimp only [runWriterB]
+  iexists P, W, Pk, Pkh, pendingGuard γ γ.ph (1 : Qp).half.half, Pr, IC, Hk, gic, gout
+  isplitr; · ipureintro; infer_instance
+  iExactEq Hc; rfl
+
+
 /-! ### Part 2: Mask disjointness and `token γt`-based `cmtInvLastR` access -/
 
 section masksAndAccess
@@ -1788,6 +1851,70 @@ theorem restartDMBSel_snapDir (c : DataNU) (img : GooseLocalGS GF → w64 → ba
   iintro ⟨Hc, #Hlb, #Hsd⟩
   iframe Hc Hlb Hsd
   ipureintro; exact hP
+
+
+variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- I-B, I-L. The running pin and the writer for that exact pin. -/
+def selectedRunCode (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
+    (γB : BNames) (i : Ino) (a : w64) (γ : ApplyNames) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  iprop(∃ (ρ : GName) (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName),
+    ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (some ρ)) ∗
+    selectedWriterB c g.γb r γB ρ γ)
+
+/-- I-S. The member and its selected writer between replacements. -/
+def selectedActive (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
+    (γB : BNames) (i : Ino) (a : w64) (γ : ApplyNames) : IProp GF :=
+  iprop(selectedRunCode c img eqD L γd γf WLb γB i a γ ∗ bornMember c L γd)
+
+/-- I-S. An ordinary batch raises the bound without changing the selected writer. -/
+theorem selectedActive_mono (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
+    (γB : BNames) (i : Ino) (a a' : w64) (γ : ApplyNames) (hle : uint.Z a ≤ uint.Z a') :
+    selectedActive c img eqD L γd γf WLb γB i a γ ⊢ selectedActive c img eqD L γd γf WLb γB i a' γ := by
+  unfold selectedActive selectedRunCode
+  iintro ⟨⟨%ρ, %g, %u, %r, %hx, Hs, Hv, Hw⟩, Hm⟩
+  iframe Hm
+  iexists ρ, g, u, r
+  iframe Hs Hv Hw
+  ipureintro
+  refine ⟨hx.1, hx.2.1, Nat.le_trans hx.2.2 ?_⟩
+  have := uint_nat_eq a
+  have := uint_nat_eq a'
+  omega
+
+/-- I-S, I-L. The receipt, including the same retirement name and token in
+the running phase and the commit invariant. The apply names are those
+returned by bootstrap, including the physical names filled in by open. -/
+def selectedQd (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
+    (L : GooseLocalGS GF) (γ : ApplyNames) (γd γf : GName) (γB : BNames) (i : Ino) (D : Data) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  iprop(selectedRunCode c img eqD L γd γf (WLb L γf) γB i (metaIdx D) γ ∗
+    monoNatLbOwn γf (uint.nat (metaIdx D)) ∗
+    snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
+
+/-- I-S. The existing restart walk takes just the directory receipt. -/
+theorem selectedQd_forget (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
+    (γ0 : SrvRaft) (L : GooseLocalGS GF) (γ : ApplyNames) (γd γf : GName)
+    (γB : BNames) (i : Ino) (D : Data) :
+    selectedQd c img eqD WLb L γ γd γf γB i D ⊢ (restartDMBSel c img eqD WLb γ0 L).Qd γd γf γB i D := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  unfold selectedQd selectedRunCode
+  iintro ⟨⟨%ρ, %g, %u, %r, %hx, Hs, Hv, Hrun⟩, Hfl, Hdir⟩
+  simp only [restartDMBSel]
+  iframe Hfl Hdir
+  iexists some ρ
+  iunfold bornRunCode
+  iexists g, u, r
+  iframe Hs Hv
+  isplitr; · ipureintro; exact hx
+  iapply selectedWriterB_forget c L γf g.γb r γB ρ γ $$ Hrun
 
 end modeSel
 
