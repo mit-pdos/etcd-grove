@@ -103,17 +103,17 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
-/-- **The batch transaction's read of the claim key, at its bytes** (`ApplyLeasePrimary.bt_claimRange` with the
+/-- I-L. **The batch transaction's read of the claim key, at its bytes** (`ApplyLeasePrimary.bt_claimRange` with the
 value): holding the lock at `st` (the token, unchanged), the read returns `dget st.S Meta claimKey`. -/
 theorem bt_claimRangeV [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (b t : Loc) (st : backend.BSess) :
+    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (PrW : GMap GoString backend.BktData → IProp GF) (b t : Loc) (st : backend.BSess) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      backend.isBackend γ P W Pk b ∗ backend.bF go!"batchTx" b ↦□ t ⊢
+      backend.isBackend γ P W Pk b PrW ∗ backend.bF go!"batchTx" b ↦□ t ⊢
       □ claimRangeSpecV ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #t⟩
         (backend.batchLocked γ P b st)
         (backend.dget st.S mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) := by
@@ -125,7 +125,7 @@ theorem bt_claimRangeV [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
   ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
   iapply wp_fupd
-  wp_apply (hUR γ P W Pk (fun _ => iprop(True)) b t st bk mvcc.metaBI key slice.nil go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes [] DFrac.discard
+  wp_apply (hUR γ P W Pk PrW b t st bk mvcc.metaBI key slice.nil go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes [] DFrac.discard
       DFrac.discard (W64 0) (by simp) false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hnil] as %ks %vs ⟨Hl, -, -, Hout, #Hcap⟩
   irevert Hout
