@@ -219,12 +219,12 @@ theorem hoExtract (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γ : SrvRaft) (id :
   icases Hb with (⟨-, Hn2⟩ | ⟨Hl, Hkit⟩)
   · iexfalso; iunfold WalU.lendArm at Hn Hn2; iapply token_exclusive $$ Hn Hn2
   iunfold WalU.storeKitU at Hkit
-  icases Hkit with ⟨%tk, %st, %vw, %ok, #Hr2, Htk, Hst, (⟨Hv, Hok⟩ | Hrel2)⟩
+  icases Hkit with ⟨%tk, %st, %vw, %ok, %cm, #Hr2, Htk, Hst, (⟨Hv, Hok⟩ | Hrel2)⟩
   rotate_left
   · iexfalso; iunfold WalU.relArm at Hrel Hrel2; iapply token_exclusive $$ Hrel Hrel2
   icases dghostVar_agree _ _ _ _ _ $$ Hrec Hr2 with %hrec
   simp only [WalU.depNamesU, Prod.mk.injEq, List.cons.injEq, and_true] at hrec
-  obtain ⟨rfl, rfl, rfl, rfl⟩ := hrec
+  obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := hrec
   imod Hclose2 $$ [Hl Htk Hst Hrel] with -
   · inext; ileft; iunfold WalU.storeBody; iright; iframe Hl
     iunfold WalU.storeKitU
@@ -265,7 +265,7 @@ theorem lendRecP_view (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γw : GName) (h
   obtain ⟨-, -, hv, hok⟩ := hrec
   iunfold rnWalViewKF at Hv
   iunfold rnWalViewKF
-  rw [← hv, ← hok]
+  rw [← hv, ← hok.1]
   iexact Hv
 
 
