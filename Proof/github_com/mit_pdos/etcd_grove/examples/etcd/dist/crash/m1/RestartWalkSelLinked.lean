@@ -3,8 +3,9 @@
 `RestartWalkLinked.restart_linked`. The walk is `restart_boot_Sel`'s hypotheses (`RestartHypsPrQ` at
 `memberSelectedQd`, built here from the same producers) through `restartWalk_imgSel_of_hyps`; the facts are
 `memberSelected_facts`, the ticket laws `memberSelected_mono`/`_rm`/`_bind`. Its inputs: `hso` (W06's
-`storage.snapOpensOk`, `he.disk.2` at `Stage1.Ctx`), `hOpenCertSel` (`⊢ openCertBRSel`, the first unproved producer)
-and `hmemSel` (the selected modes' `memOkS`, the install side). -/
+`storage.snapOpensOk`, `he.disk.2` at `Stage1.Ctx`) and `hOpenCertSel` (`⊢ openCertBRSel`, the first unproved
+producer); the selected modes' member guarantee is `memberSelected_memOkSI`, at the install obligation `memberSelInst`
+(the store's identity; its install is paid by the snapshot arm). -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalkLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4Sel
@@ -77,12 +78,9 @@ set_option maxHeartbeats 3200000 in
 theorem restart_linkedSel (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk)
     (hOpenCertSel : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      ⊢ openCertBRSel (memberDataNU c d bl i) L)
-    (hmemSel : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (γA : ApplyNames) (s : Loc) (j : Nat),
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      ((memberSelectedSeam c d bl i π a L γw γd γf γA).modeAt s j).memOkS) :
+      ⊢ openCertBRSel (memberDataNU c d bl i) L) :
     imgRestartSel.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i
-      (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) := by
+      (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) (memberSelInst c d bl i) := by
   intro L x cfg U E hL ht
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -173,7 +171,8 @@ theorem restart_linkedSel (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDi
   isplit
   · ipureintro
     exact ⟨hk.1, hk.2, fun γA s j => ⟨memberSelected_mono c d bl i π a L γw γd γf γA s j,
-        memberSelected_rm c d bl i π a L γw γd γf γA s j, hmemSel L γw γd γf γA s j⟩,
+        memberSelected_rm c d bl i π a L γw γd γf γA s j,
+        memberSelected_memOkSI c d bl i π a L γw γd γf γA s j⟩,
       fun γA => memberSelected_bind c d bl i π a L γw γd γf γA _ hc.1,
       seams_cb c d bl i π L γw γd γf, seams_hn c d bl i π L γw γd γf,
       seams_mem c d bl i π L γw γd γf r hrow.1⟩
@@ -202,8 +201,8 @@ theorem restart_linkedSel (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDi
   · iapply memStorCells_empty
   iexact Hrl
 /-- I-M. **`hypsSel` with its walk input discharged** (`himg := restart_linkedSel`, W06's `hso := he.disk.2`), at the
-member's pinned inputs: the selected instance's `ImgR.Hyps` over `hOpenCertSel` (the first unproved producer),
-`hmemSel` (the selected modes' `memOkS`) and `hSnapSel` (codex-1's snapshot input). -/
+member's pinned inputs: the selected instance's `ImgR.Hyps` over `hOpenCertSel` (the first unproved producer) and
+`hSnapSel` (codex-1's snapshot input); the selected modes' member guarantee is `memberSelected_memOkSI`. -/
 theorem hypsSelW (a : Inputs) (hKS : a.seams = seams G π bl c d i) (Hd : d.WellFormed)
     (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
@@ -216,15 +215,12 @@ theorem hypsSelW (a : Inputs) (hKS : a.seams = seams G π bl c d i) (Hd : d.Well
         ((pinInputs a).seams L γw γd γf).Qo)
     (hOpenCertSel : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       ⊢ openCertBRSel (memberDataNU c d bl i) L)
-    (hmemSel : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (γA : ApplyNames) (s : Loc) (j : Nat),
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      ((memberSelectedSeam c d bl i π a L γw γd γf γA).modeAt s j).memOkS)
-    (hSnapSel : snapSel.law (pinInputs a).seams (memberTickets c d bl i (pinInputs a)))
+    (hSnapSel : snapSel.law (pinInputs a).seams (memberTickets c d bl i (pinInputs a)) (memberSelInst c d bl i))
     (hf : newServerFresh.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i)
     (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i (pinInputs a))) c d bl i)
     (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
     ImgR.Hyps (member c d bl i (pinInputs a)) c d bl i := by
-  have himg := restart_linkedSel c d bl i a Hd hs hb he.disk.2 hOpenCertSel hmemSel
+  have himg := restart_linkedSel c d bl i a Hd hs hb he.disk.2 hOpenCertSel
   rw [← hKS] at himg
   exact hypsSel c d bl i (pinInputs a) Hd Hcls hb he hs h hns himg hSnapSel hf hst hcU hcR
 

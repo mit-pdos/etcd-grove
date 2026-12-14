@@ -64,7 +64,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 `Lk := writerLink`, `HkOk := srvHkRowProp`, and quarter-share `qo := some (1/4)`). -/
 abbrev imgRestartSel.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (c : ClusterNames) (d : Deployment) (i : Nat)
-    (tickets : ApplyNames → RestartSeams etcdDistGF := fun _ => KS) : Prop :=
+    (tickets : ApplyNames → RestartSeams etcdDistGF := fun _ => KS) (Inst : SelInst (GF := etcdDistGF) := selInstDef) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (x : Robust.DiskImage) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (E : CoPset),
     L.goose_go_local_context = lctx →
@@ -80,7 +80,7 @@ abbrev imgRestartSel.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     |={E}=> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (Rf : IProp etcdDistGF),
       ⌜kvCongr ρo.rd.kv c.γk ∧ ρo.ids.gen = c.γk.ids.gen ∧
         (∀ (γA : ApplyNames) (s : Loc) (c0 : Nat),
-          SrvLent.startOk (((KS L γw γd γf).withTickets (tickets γA L γw γd γf)).modeAt s c0)) ∧
+          SrvLent.startOkI (Inst γA L γw γd γf) (((KS L γw γd γf).withTickets (tickets γA L γw γd γf)).modeAt s c0)) ∧
         (∀ γA, RestartSeam.bind.law ((KS L γw γd γf).withTickets (tickets γA L γw γd γf)) cfg.DataDir') ∧ RestartSeam.cb.law (KS L γw γd γf) ∧
         RestartSeam.hn.law (KS L γw γd γf) ∧
         (∀ (s : Loc) (γr : ReadNames) (c0 : Nat), γr.raft.raft = { c.γ with reg := r } →
@@ -100,13 +100,13 @@ abbrev imgRestartSel.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
 and `qo := some (1/4)`): receives the restart core's discarded writer-link installation flag
 `dghostVar γil DFrac.discard true` and `builtRF … (stageLink γil) stagePr (some (1/4))`. -/
 abbrev builtR.selLaw (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
-    (tickets : ApplyNames → RestartSeams etcdDistGF := fun _ => KS) : Prop :=
+    (tickets : ApplyNames → RestartSeams etcdDistGF := fun _ => KS) (Inst : SelInst (GF := etcdDistGF) := selInstDef) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     srv ρ E₀ lg γn idm lm γl,
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     ⌜startCfgOk cfg ∧ ∀ (γA : ApplyNames) (s : Loc) (c0 : Nat),
-          SrvLent.startOk (((KS L γw γd γf).withTickets (tickets γA L γw γd γf)).modeAt s c0)⌝ ∗
+          SrvLent.startOkI (Inst γA L γw γd γf) (((KS L γw γd γf).withTickets (tickets γA L γw γd γf)).modeAt s c0)⌝ ∗
       dghostVar γil DFrac.discard true ∗
       builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl (stageLink γil) stagePr (some (1 : Qp).half.half)
         (fun γA => ((KS L γw γd γf).withTickets (tickets γA L γw γd γf)).modeAt) ⊢
@@ -235,9 +235,9 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
         (KS L γw γd γf).Sd (KS L γw γd γf).Pr (KS L γw γd γf).Qo)
-    (tickets : ApplyNames → RestartSeams etcdDistGF)
-    (hImgSel : imgRestartSel.law R KS c d i tickets)
-    (hBuiltSel : builtR.selLaw R KS tickets)
+    (tickets : ApplyNames → RestartSeams etcdDistGF) (Inst : SelInst (GF := etcdDistGF))
+    (hImgSel : imgRestartSel.law R KS c d i tickets Inst)
+    (hBuiltSel : builtR.selLaw R KS tickets Inst)
     (hClId : clId.law R c.γ.cl (memberIdD d i))
     (hCfg : cfgOk.law R d i)
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :
@@ -548,7 +548,7 @@ theorem newServer_law_imageSel_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etc
     (hCfg : cfgOk.law R d i)
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :
     Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i :=
-  newServer_law_imageSel R KS c d bl i Hd Hcls hb Henv hSO hnn hCoreSel hNS (fun _ => KS) hImgSel
+  newServer_law_imageSel R KS c d bl i Hd Hcls hb Henv hSO hnn hCoreSel hNS (fun _ => KS) selInstDef hImgSel
     (builtR_selLaw_of_E R KS hR hStartSel) hClId hCfg hFresh
 
 end law4Sel

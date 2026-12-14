@@ -40,8 +40,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The facts of a crash-mode start's mode that `Start` at it reads** (I-B, I-S, I-L; see the file header): the
 ticket monotone, the store's floor raise, the member guarantee's content. -/
-def SrvLent.startOk (L : SrvLent GF) : Prop :=
-  L.TkMono ∧ SrvLent.rmOpt (GF := GF) (some L) ∧ L.memOkS
+def SrvLent.startOkI (Inst : SrvStore GF → Prop) (L : SrvLent GF) : Prop :=
+  L.TkMono ∧ SrvLent.rmOpt (GF := GF) (some L) ∧ L.memOkSI Inst
+
+/-- `startOkI` at the static install law (the ordinary start's facts). -/
+abbrev SrvLent.startOk (L : SrvLent GF) : Prop := L.startOkI SrvStore.install.law
 
 end defs
 
