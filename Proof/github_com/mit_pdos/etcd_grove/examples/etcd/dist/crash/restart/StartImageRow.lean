@@ -51,16 +51,19 @@ member's keep mode `K = true`): `EtcdServer.Start.spec` at the seam's mode at ev
 `memberUpLK true …` (the stop right at `Start`'s escrow `srvStopImgL IL (some (K.modeAt srv γrn.commit0))`), the ready
 channel's receiver share, the member's network entry and its `srvServeSlots`. The configuration's pure facts are the
 deployment's (`startCfgOk`), the lease mode `.none` (the lessor's row is `builtRF`'s `lease.srvInvAt`, `srvLeaseRd`'s
-second arm). -/
+second arm). The mode is the seam's at the ticket seam `T γA` (`(K.withTickets (T γA)).modeAt`, `builtRE`'s `T`, ledger
+2026-12-14 "The restart built row binds its ticket seam"; `T := fun _ => K` is `K.modeAt`). -/
 theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF)
     {links : ReadNames → Nat → GName → TLink GF}
     {prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF}
-    {qo : Option Qp}
-    (wp_Start : ∀ (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG) (some (K.modeAt s c0)) IL links prs qo)
+    {qo : Option Qp} {T : ApplyNames → RestartSeam GF}
+    (wp_Start : ∀ (γA : ApplyNames) (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
+      (some ((K.withTickets (T γA)).modeAt s c0)) IL links prs qo)
     (Hrb48 : receiptBound GF ≤ 2 ^ 48)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hcfg : startCfgOk cfg)
     (lg : Loc) (γn : NetNames GF) (idm : w64) :
-    server.MainLogger.startB (fun srv ρ E₀ γl => builtRF K cfg srv ρ E₀ lg γn idm .none γl links prs qo) true lg γn idm .none := by
+    server.MainLogger.startB (fun srv ρ E₀ γl => builtRF K cfg srv ρ E₀ lg γn idm .none γl links prs qo
+      (fun γA => (K.withTickets (T γA)).modeAt)) true lg γn idm .none := by
   obtain ⟨hct, hcw, hmto, hcca⟩ := hcfg
   intro srv ρ E₀ γl
   iintro %Φ ⟨#Psrv, Hb, Htok⟩ HΦ
@@ -77,12 +80,12 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
   icases Hrc with ⟨Hrch, Hrc⟩
   icases srvReadyCh_recv srv $$ Hrch with ⟨Hrch, #Hrr⟩
   -- the stop's slot at the seam's mode at the server and raft's restart commit, from the keep and G1
-  have hslot : srvStop.keepL srv cfg E γrn γk K.RD ⊢ srvStop.slotL (some (K.modeAt srv γrn.commit0)) srv E γrn
+  have hslot : srvStop.keepL srv cfg E γrn γk K.RD ⊢ srvStop.slotL (some ((K.withTickets (T γA)).modeAt srv γrn.commit0)) srv E γrn
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk)) :=
-    srvStop.slot_introL (K.modeAt srv γrn.commit0) srv cfg E γrn γk
+    srvStop.slot_introL ((K.withTickets (T γA)).modeAt srv γrn.commit0) srv cfg E γrn γk
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk)) rfl ⟨rfl, rfl, hMem⟩
   ihave Hslot := hslot $$ Hkeep
-  ihave Hsb : isServerBuiltCL (some (K.modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
+  ihave Hsb : isServerBuiltCL (some ((K.withTickets (T γA)).modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
       γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
       (links ρ.rd k0 ρ.lw) (prs ρ.rd k0 γA.ph.ls) qo
@@ -91,12 +94,12 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
     simp only [rnWalTokLM, Bool.cond_true]
     iframe Hsb Hslot
   -- (#85 h36) the server's `ClusterVersion()` contract
-  icases isServerBuiltCL_cv (some (K.modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd
+  icases isServerBuiltCL_cv (some ((K.withTickets (T γA)).modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
     (links ρ.rd k0 ρ.lw) (prs ρ.rd k0 γA.ph.ls) qo
     $$ Hsb with ⟨Hsb, #Hcvo⟩
-  have h' := wp_Start srv γrn.commit0 true srv γA ci TM γa E ρ ρ.rd k0
+  have h' := wp_Start γA srv γrn.commit0 true srv γA ci TM γa E ρ ρ.rd k0
     (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
   iapply wp_fupd
@@ -162,8 +165,8 @@ theorem startB_builtRF_of (K : RestartSeam GF)
     (lg : Loc) (γn : NetNames GF) (idm : w64) :
     server.MainLogger.startB (fun srv ρ E₀ γl => builtRF K cfg srv ρ E₀ lg γn idm .none γl) true lg γn idm .none :=
   startB_builtRF K srvStopLeft (links := fun γr _ lw => srvLink γr.raft.raft lw)
-    (prs := fun _ _ _ _ => iprop(True)) (qo := none)
-    (fun s c0 => wpL (K.modeAt s c0) (hok s c0)) Hrb48 cfg hcfg lg γn idm
+    (prs := fun _ _ _ _ => iprop(True)) (qo := none) (T := fun _ => K)
+    (fun _ s c0 => wpL (K.modeAt s c0) (hok s c0)) Hrb48 cfg hcfg lg γn idm
 
 end start
 
@@ -194,8 +197,8 @@ theorem start_of_E (R : ImgR GF) (KS : RestartSeams GF)
   simp only [Robust.MemberDiskI.built, ImgR.IB, builtI]
   rw [hR]
   iunfold builtRE at Hb
-  icases Hb with ⟨%γw, %γd, %γf, %cfg, %links, %prs, %qo, %Hok, %Hstart, Hb⟩
-  iapply (startB_builtRF (KS L γw γd γf) srvStopLeft (links := links) (prs := prs) (qo := qo) Hstart Hrb48 cfg Hok.1 lg γn idm
+  icases Hb with ⟨%γw, %γd, %γf, %cfg, %links, %prs, %qo, %T, %Hok, %Hstart, Hb⟩
+  iapply (startB_builtRF (KS L γw γd γf) srvStopLeft (links := links) (prs := prs) (qo := qo) (T := T) Hstart Hrb48 cfg Hok.1 lg γn idm
     srv ρ E₀ γl) $$ [Hb Htok] HΦ
   iframe Hpkg Hb Htok
 

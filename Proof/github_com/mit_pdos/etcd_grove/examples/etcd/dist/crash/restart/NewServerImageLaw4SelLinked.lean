@@ -5,8 +5,9 @@ the selected link. `run` takes the two `applyAll` jobs at its link, raw-map pred
 (`StartLentLinked.wp_runL_of_jobs`'s `hAB`/`hAS`); at `(stageLink γil, stagePr, some (1/4))` the batch is
 `selectedBatchWQ` (no assumed `hNormal`) and the snapshot arm `selectedSnapWQ` over the crash arm of `applySnapshot` at
 the same instance, the one input still missing (`hSnapSel`, codex-1's selected producer: stated as a hypothesis here).
-That gives `Start.spec` at the selected instance (`wp_StartL_of_run`), which is `hStartSel` of
-`NewServerImageLaw4Sel.newServer_law_imageSel_of_E`, and so `Robust.MemberDiskI.newServer.law` (the parent).
+That gives `Start.spec` at the selected instance (`wp_StartL_of_run`) at every mode of the ticket seam the backend open
+chose (`builtRE`'s `T`, ledger 2026-12-14 "The restart built row binds its ticket seam"), and so, through
+`NewServerImageLaw4Sel.newServer_law_imageSel` at those `tickets`, `Robust.MemberDiskI.newServer.law` (the parent).
 The default path (`wp_StartL`, `newServer_law_image`) is untouched. -/
 module
 
@@ -67,26 +68,61 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
   [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
 
-/-- **`newServer_law_imageSel_of_E`'s `hStartSel`, linked**: `Start` at `(stageLink γil, stagePr, some (1/4))` at every
-mode of the seams, from the crash arm of `applySnapshot` at that instance (`hSnapSel`, the one assumed input). -/
-theorem startSel_of_snapSel (KS : RestartSeams etcdDistGF)
-    (hSnapSel : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
-      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      SrvLent.startOk (hG := hG) ((KS L γw γd γf).modeAt s c0) →
-        EtcdServer.applySnapshot.specSnapM (GF := etcdDistGF) (hG := hG)
-          (some ((KS L γw γd γf).modeAt s c0)) (stageLink γil) (some (1 : Qp).half.half) stagePr) :
-    ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
-      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      SrvLent.startOk (hG := hG) ((KS L γw γd γf).modeAt s c0) →
-        EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
-          (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft
-          (stageLink γil) stagePr (some (1 : Qp).half.half) :=
-  fun L γw γd γf γil s c0 hok =>
-    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    EtcdServer.wp_StartSelWQ γil _ hok (hSnapSel L γw γd γf γil s c0 hok)
+/-- The selected restart's mode at the ticket seam `tickets γA` the backend open chose (`builtRE`'s `T`). -/
+abbrev selMode (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → RestartSeams etcdDistGF)
+    (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (γA : ApplyNames) (s : Loc) (c0 : Nat) : SrvLent etcdDistGF :=
+  ((KS L γw γd γf).withTickets (tickets γA L γw γd γf)).modeAt s c0
 
-/-- **Law (4) at an image at the selected instance, linked**: `newServer_law_imageSel_of_E` with its `Start` from
-`startSel_of_snapSel`; in place of `hStartSel`, only the crash arm of `applySnapshot` at the instance (`hSnapSel`). -/
+/-- **The crash arm of `applySnapshot` at the selected instance, at every ticket mode** (`hSnapSel`, the one assumed
+input; codex-1's selected producer). -/
+abbrev snapSel.law (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → RestartSeams etcdDistGF) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (γA : ApplyNames) (s : Loc) (c0 : Nat),
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+    SrvLent.startOk (hG := hG) (selMode KS tickets L γw γd γf γA s c0) →
+      EtcdServer.applySnapshot.specSnapM (GF := etcdDistGF) (hG := hG)
+        (some (selMode KS tickets L γw γd γf γA s c0)) (stageLink γil) (some (1 : Qp).half.half) stagePr
+
+/-- **`Start` at `(stageLink γil, stagePr, some (1/4))` at every ticket mode**, from `snapSel.law`. -/
+theorem startSel_of_snapSel (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → RestartSeams etcdDistGF)
+    (hSnapSel : snapSel.law KS tickets) :
+    ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (γA : ApplyNames) (s : Loc) (c0 : Nat),
+      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      SrvLent.startOk (hG := hG) (selMode KS tickets L γw γd γf γA s c0) →
+        EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
+          (some (selMode KS tickets L γw γd γf γA s c0)) srvStopLeft
+          (stageLink γil) stagePr (some (1 : Qp).half.half) :=
+  fun L γw γd γf γil γA s c0 hok =>
+    letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    EtcdServer.wp_StartSelWQ γil _ hok (hSnapSel L γw γd γf γil γA s c0 hok)
+
+/-- **`builtR.selLaw` at the ticket seam, into `builtRE KS`** (ledger 2026-12-14 "The restart built row binds its ticket
+seam"): `builtR_selLinkLawT_of_E` at `(stageLink γil, stagePr, some (1/4))` and `T := fun γA => tickets γA L γw γd γf`,
+with `Start` at every ticket mode. At `tickets := fun _ => KS` it is `builtR_selLaw_of_E`. -/
+theorem builtR_selLawT_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
+    (hR : ∀ L srv ρ E₀ lg γn idm lm γl,
+      R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl)
+    (tickets : ApplyNames → RestartSeams etcdDistGF)
+    (hStartSel : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (γA : ApplyNames) (s : Loc) (c0 : Nat),
+      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      SrvLent.startOk (hG := hG) (selMode KS tickets L γw γd γf γA s c0) →
+        EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
+          (some (selMode KS tickets L γw γd γf γA s c0)) srvStopLeft
+          (stageLink γil) stagePr (some (1 : Qp).half.half)) :
+    builtR.selLaw R KS tickets := by
+  intro L γw γd γf γil cfg srv ρ E₀ lg γn idm lm γl
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro ⟨%Hok, -, Hb⟩
+  iapply (builtR_selLinkLawT_of_E R KS hR L γw γd γf cfg srv ρ E₀ lg γn idm lm γl
+    (stageLink γil) stagePr (some (1 : Qp).half.half) (fun γA => tickets γA L γw γd γf))
+  isplitr
+  · ipureintro; exact Hok
+  isplitr
+  · ipureintro; exact fun γA s c0 => hStartSel L γw γd γf γil γA s c0 (Hok.2 γA s c0)
+  iexact Hb
+
+/-- **Law (4) at an image at the selected instance and its ticket seam, linked**: `newServer_law_imageSel` at
+`tickets`, its built-row law `builtR_selLawT_of_E` with `Start` from `startSel_of_snapSel`; the one assumed input is
+`snapSel.law KS tickets`. -/
 theorem newServer_law_imageSel_linked (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
@@ -99,20 +135,17 @@ theorem newServer_law_imageSel_linked (R : ImgR etcdDistGF) (KS : RestartSeams e
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
         (KS L γw γd γf).Sd (KS L γw γd γf).Pr (KS L γw γd γf).Qo)
-    (hImgSel : imgRestartSel.law R KS c d i)
+    (tickets : ApplyNames → RestartSeams etcdDistGF)
+    (hImgSel : imgRestartSel.law R KS c d i tickets)
     (hR : ∀ L srv ρ E₀ lg γn idm lm γl,
       R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl)
-    (hSnapSel : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (s : Loc) (c0 : Nat),
-      letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      SrvLent.startOk (hG := hG) ((KS L γw γd γf).modeAt s c0) →
-        EtcdServer.applySnapshot.specSnapM (GF := etcdDistGF) (hG := hG)
-          (some ((KS L γw γd γf).modeAt s c0)) (stageLink γil) (some (1 : Qp).half.half) stagePr)
+    (hSnapSel : snapSel.law KS tickets)
     (hClId : clId.law R c.γ.cl (memberIdD d i))
     (hCfg : cfgOk.law R d i)
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :
     Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i :=
-  newServer_law_imageSel_of_E R KS c d bl i Hd Hcls hb Henv hSO hnn hCoreSel hNS hImgSel hR
-    (startSel_of_snapSel KS hSnapSel) hClId hCfg hFresh
+  newServer_law_imageSel R KS c d bl i Hd Hcls hb Henv hSO hnn hCoreSel hNS tickets hImgSel
+    (builtR_selLawT_of_E R KS hR tickets (startSel_of_snapSel KS tickets hSnapSel)) hClId hCfg hFresh
 
 end law4SelLinked
 

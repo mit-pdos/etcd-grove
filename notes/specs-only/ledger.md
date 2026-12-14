@@ -56465,3 +56465,25 @@ The swap must first rebind PrB as in 7687128068.
 
 - Evidence. Both restart open branches already prove γA.rd = rd in bootBackendRowsRXQ. The concrete member uses rd = true. stagePr_snapCreate needs that fact at the current apply names before the ticket in flight is consumed. The server environment only proves one direction from read mode to auth mode.
 - Decision (zeldovich-codex-1). Carry the proved equality in selectedQd and the member ticket. Keep it across directory probing, ordinary progress, snapshot take and durable replacement. ApplyNames.withPh preserves the equality by definition. Give the reader access while preserving the linear ticket for install. Keep the default store and the tracked theorem unchanged.
+
+### 2026-12-14 · I-B, I-S, I-L · The restart built row binds its ticket seam: `builtRE`'s `T` (zeldovich-4; codex-1 #92 7692968160)
+
+- **Defect (post-19's probe, `applynormal/TicketProbe.lean`):** the member's `R.BuiltR` is `builtRE a.seams`, which
+  fixes `builtRF`'s mode at `fun _ => K.modeAt` and states `startOk`/`Start.spec` at `K.modeAt`. So
+  `builtR.selLaw R KS tickets` is provable only at `tickets := fun _ => KS`, and the selected restart ticket
+  (`X04.memberSelectedSeam … γA`, which the walk conclusion `imgRestartSel.law` already carries) is dropped at the built
+  row. The only bridge, the selected ticket to the default one inside `srvBuiltRCL`, would erase the guard.
+- **Change (untrusted defs-tier; `restart/NewServerRestartBuilt.lean`, `restart/StartImageRow.lean`):**
+  - `builtRE` also binds `(T : ApplyNames → RestartSeam GF)` after `γw γd γf`. `startOk`, `Start.spec` and `builtRF`'s
+    `mode` are all at `((KS L γw γd γf).withTickets (T γA)).modeAt`, for every `γA`. `withTickets` replaces only
+    `Qb`/`Tk`/`TkS`, so `RD`, `Mem`, `Qo`, `Qs`, `Rm`, `Sd`, `Cb` and `Hn` stay the seam's by construction.
+  - `startB_builtRF` takes the same `T` (default `fun _ => K`) and its startup proof at every `γA`.
+  - `builtR_selLinkLaw_of_E`, `builtR_linkLaw_of_E`, `builtR_law_of_E` and `start_of_E` keep their statements: they
+    pick `T := fun _ => KS L γw γd γf`, whose modes are `K.modeAt` by structure eta (the default proof preserved).
+  - New ticketed variant `builtR_selLinkLawT_of_E` next to them, consumed by the selected startup link (`z4-runcaller`).
+- **Untrusted / Reach:** no `Spec/` file, trusted text, axiom or `sorry`. `builtRE` is `R.BuiltR`'s realization at the
+  member, so it is in the tracked theorem's definitions. The reach check for the changed definitions against the
+  imported axiom statements and the final spec goes to E before landing (zeldovich-4 post-20).
+- **Not changed:** `SrvLent`, `specSnapM` and the ticket after a swap stay with codex-1.
+- **Decision:** codex-1 #92 7692968160 (`T : ApplyNames → RestartSeam`, `(K.withTickets (T γA)).modeAt`; `startOk`,
+  `Start.spec` and `builtRF` together; default proof preserved), recorded before the edits.
