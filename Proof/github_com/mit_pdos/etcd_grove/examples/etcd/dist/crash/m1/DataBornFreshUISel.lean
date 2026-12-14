@@ -72,6 +72,42 @@ def FDBSel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPro
     openLinkU := openLinkSel c L
     openLinkU_persistent := openLinkSel_persistent c L }
 
+/-- I-L. Selected open's link requirement pinned to the caller's exact `lw` (`FDBSelFreshRt.openLinkU`). -/
+def openLinkSelAt (lw : GName) (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) :
+    IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(openLinkB c L Lk γr k0 ∗ ⌜∃ γl : GName, Lk = writerLink (srvLink γr.raft.raft lw) γr k0 γl⌝)
+
+instance openLinkSelAt_persistent (lw : GName) (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF)
+    (γr : ReadNames) (k0 : Nat) : Persistent (openLinkSelAt (G := G) lw c L Lk γr k0) := by
+  unfold openLinkSelAt; infer_instance
+
+/-- I-B, I-F, I-L. Selected handle of the open backend at `ciSavedFresh` + `bootSeal gBoot 0` + `freshRtMeta`,
+pinned to the caller's exact `lw` (ignores `Ir` internally, fixing `freshRtMeta`'s `Ir` to `True` to match
+`NewServer.wp_specFreshKFreshRt`'s default). -/
+def backendUSelFreshRt (lw : GName) (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (WLb : GName → Nat → IProp GF)
+    (γd : GName) (bkl : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (_Ir : BNames → IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Bool → IProp GF
+  | true => backendBSelFreshRt c img eqD p L γd bkl lw Lk γr k0 (fun _ => iprop(True)) cfg true WLb
+  | false =>
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+    iprop(∃ γl : GName, ⌜Lk = writerLink (srvLink γr.raft.raft lw) γr k0 γl⌝ ∗
+      backendBSelGFreshRt c img eqD p L γd bkl lw γl γr k0 (fun _ => iprop(True)) cfg WLb)
+
+/-- I-B, I-F, I-L. Born data store's selected fresh `DataUI` at `ciSavedFresh` + `bootSeal gBoot 0` + `freshRtMeta`,
+pinned to the caller's exact `lw`. -/
+def FDBSelFreshRt (lw : GName) (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf) :
+    DataUI GF :=
+  { FDB c img eqD p L WLb with
+    backendU := fun γd bkl Lk γr k0 Ir cfg fin => backendUSelFreshRt lw c img eqD p L WLb γd bkl Lk γr k0 Ir cfg fin
+    openCertU := fun γd => iprop(openCertB c L γd ∗ openCertBSelGFreshRt c L γd)
+    openLinkU := openLinkSelAt lw c L
+    openLinkU_persistent := openLinkSelAt_persistent lw c L }
+
 end fdbSel
 
 end Perennial.EtcdGrove.etcd_dist.Skel

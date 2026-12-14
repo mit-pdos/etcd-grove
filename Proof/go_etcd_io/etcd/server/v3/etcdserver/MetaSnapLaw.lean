@@ -590,6 +590,117 @@ theorem bootstrapBackend.metaSnap_rdTrueG
   · iapply metaReader_rdTrueG hURB hID hName hSafe G (γA.withPh π) hrdπ γB P hci hhkc W _ Pr b rt rtxL rvL
       $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
 
+/-! ### Guarded TM-generic meta-snap law (`isBackendG`, arbitrary lock-data predicate `TM`) -/
+
+/-- Guarded TM-generic twin of `bootstrapBackend.metaSnap.lawAtG` accepting any lock-data predicate `TM`. -/
+abbrev bootstrapBackend.metaSnap.lawAtG_TM (rd : Bool) : Prop :=
+  ∀ (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (γA : ApplyNames) (Rw : TRow GF) (Lk : TLink GF), γA.rd = rd →
+    inv applyN (consInv (GF := GF) γA Rw Lk) ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+    □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧
+          π.hkc = γB.hkc⌝ -∗
+        backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+        backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+        ∀ (G : backend.Data → IProp GF) (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc)
+          (Pr : GMap GoString backend.BktData → IProp GF),
+          backend.isBackendG G γB P W (batchLockInv (γA.withPh π) (TM π γB P Ir' Q')) b Pr -∗
+          bootMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b))
+
+theorem bootstrapBackend.metaSnap.rowsAtG_TM {rd : Bool}
+    (hMS : bootstrapBackend.metaSnap.lawAtG_TM (GF := GF) rd)
+    (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (γA : ApplyNames) (hrd : γA.rd = rd) (Lk : TLink GF := TLink.triv)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    inv applyN (consInv (GF := GF) γA TRow.triv Lk) ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+    □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧
+          π.hkc = γB.hkc⌝ -∗
+        backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+        backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+        ∀ (G : backend.Data → IProp GF) (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackendG G γB P W (batchLockInv (γA.withPh π) (TM π γB P Ir' Q')) b Pr -∗
+          metaSlot γB P b -∗
+          applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) := by
+  iintro ⟨#Hinv, #Hpkg⟩
+  ihave #H := hMS TM γA TRow.triv Lk hrd $$ [$Hinv $Hpkg]
+  iintro !> %π %γB %P %D %Hp Hk Hf
+  icases H $$ %π %γB %P %D %Hp Hk Hf with ⟨Hk, Hf, HW⟩
+  iframe Hk Hf
+  iintro %G %Ir' %Q' %W %b Hb Hsl
+  iapply applyMetaAt_of_boot
+  iframe Hsl
+  iapply HW $$ %G %Ir' %Q' %W %b %Pr Hb
+
+/-- Guarded TM-generic twin of `bootstrapBackend.metaSnap_rdTrueG`. -/
+theorem bootstrapBackend.metaSnap_rdTrueG_TM
+    (hRT : backend.backend.ReadTx.specG (GF := GF) (hG := hG))
+    (hRL : backend.readTx.RLock.specG (GF := GF) (hG := hG))
+    (hRU : backend.readTx.RUnlock.specG (GF := GF) (hG := hG))
+    (hUR : backend.readTx.UnsafeRange.specG (GF := GF) (hG := hG))
+    (hURB : backend.readTx.UnsafeRange.specBLG (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
+    bootstrapBackend.metaSnap.lawAtG_TM (GF := GF) true := by
+  intro TM γA Rw Lk hrd
+  iintro ⟨#Hinv, #Hepkg⟩
+  iintro !> %π %γB %P %D %Hp Hk Hf
+  have hci := Hp.1
+  have hhkc : (γA.withPh π).ph.hkc = γB.hkc := Hp.2.2.2.2.2
+  have hrdπ : (γA.withPh π).rd = true := hrd
+  iframe Hk Hf
+  iintro %G %Ir' %Q' %W %b %Pr #Hb
+  ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
+  · iPkgInit
+  ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
+  · iPkgInit
+  iunfold bootMetaAt
+  isplitr
+  · ipureintro; rfl
+  iintro !> %rtxL %rvL
+  iunfold isMetaBackend
+  iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩
+  isplitr
+  · ipureintro; rfl
+  iintro !> %Φ !> - HΦ
+  wp_apply (hRT G γB P W _ Pr b) $$ [$Hbpkg $Hb] as %rt #Hrtf
+  iapply HΦ
+  isplitr
+  · iunfold metaReadTx
+    iintro !> %Φ' !> HRT HΦ'
+    iunfold metaSlot at HRT
+    icases HRT with ⟨Hrd, Ho⟩
+    wp_apply (hRL G γB P W _ Pr b rt rdOpen) $$ [$Hbpkg $Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+    iapply HΦ'
+    iexists iprop(mvcc.rtTok γB P b rtx rv rdOpen ∗ True)
+    isplitl [Hh Ho]
+    · iunfold mvcc.rtTok; iframe
+    isplitr
+    · iunfold metaReader
+      isplitr
+      · iintro !>
+        iapply rt_metaViewG hUR hID hName hSafe G (γA.withPh π) γB P hci hhkc W _ Pr b rt rtx rv rdOpen _ Prod.fst
+          (Or.inl ⟨rfl, rfl⟩) (⊤ \ ↑applyN) (fun _ => iprop(True)) iprop(True) $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
+      · iintro !>
+        iapply rt_metaViewG hUR hID hName hSafe G (γA.withPh π) γB P hci hhkc W _ Pr b rt rtx rv rdOpen _ Prod.snd
+          (Or.inr ⟨rfl, rfl⟩) (⊤ \ ↑applyN) (fun _ => iprop(True)) iprop(True) $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
+    isplitr
+    · iintro !>
+      iapply svRangeSpec_frame
+      iapply rt_svRangePG hUR hID hName hSafe G γB P hci W _ b rt rtx rv rdOpen Pr $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
+    · iintro !> %Φ'' !> ⟨Ht, -⟩ HΦ''
+      iunfold mvcc.rtTok at Ht
+      icases Ht with ⟨Hh, Ho⟩
+      wp_apply (hRU G γB P W _ Pr b rt rtx rv) $$ [$Hbpkg $Hb $Hrtf $Hh] as Hrd
+      iapply HΦ''
+      iunfold metaSlot
+      iframe Hrd Ho
+  · iapply metaReader_rdTrueG hURB hID hName hSafe G (γA.withPh π) hrdπ γB P hci hhkc W _ Pr b rt rtxL rvL
+      $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
+
 end laws
 
 end EtcdGrove
