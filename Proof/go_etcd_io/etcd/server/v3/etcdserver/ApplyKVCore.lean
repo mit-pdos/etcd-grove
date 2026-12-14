@@ -35,8 +35,9 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 without the auth store's apply-side resource). The snapshot window
 can carry a timer observer in the backend resource `B`. -/
 def srvApplyKVCore (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
-    (ua : GoInterface) (B : IProp GF := srvBeOwn s E lw) : IProp GF :=
-  iprop(srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗ srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗
+    (ua : GoInterface) (B : IProp GF := srvBeOwn s E lw)
+    (Ch : apply.KChan GF := srvApi.srvChan γA lw) : IProp GF :=
+  iprop(srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E Ch ∗ srvApplyKVW E Ch ua x ∗
     B ∗
     revAuth E x.log ∗
     ∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
@@ -124,10 +125,10 @@ the environment's tie (lent with it), and a write-back token of it from the budg
 (Strict M1, 2026-11-06: over mvcc's API, `KV.Commit.contract`'s `mvccBackend`; until then the store
 writer's fragment and reader token, `txn.kvWriter`'s, and mvcc's `storeWT`.) -/
 theorem srvApplyKVCore_commit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (ua : GoInterface) (γp : WTNames) :
-    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) ={⊤}=∗
+    (ua : GoInterface) (γp : WTNames) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) Ch ={⊤}=∗
       ∃ B : mvcc.KBReal, mvcc.api.mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ E.BkTie B ∗ srvWT E ∗
-      (mvcc.api.mvccBackend E.γ (1 : Qp).half B (E.Pk B) -∗ E.BkTie B -∗ srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw)) := by
+      (mvcc.api.mvccBackend E.γ (1 : Qp).half B (E.Pk B) -∗ E.BkTie B -∗ srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) Ch) := by
   iintro #Hp Hr Hlc Hc
   iunfold srvApplyKVCore at Hc
   icases Hc with ⟨Hua, #Hap, Hkv, Hbo, Hra, Hw⟩
@@ -144,7 +145,7 @@ theorem srvApplyKVCore_commit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   iexists B
   iframe Hmb Hwt Htie
   iintro Hmb Htie
-  ihave Hkv : srvApplyKVW E (srvApi.srvChan γA lw) ua x $$ [Huo Hsw Hmb Htk Htie Hll Hrd Hcmp]
+  ihave Hkv : srvApplyKVW E Ch ua x $$ [Huo Hsw Hmb Htk Htie Hll Hrd Hcmp]
   · iunfold srvApplyKVW
     iexists wn
     isplitr

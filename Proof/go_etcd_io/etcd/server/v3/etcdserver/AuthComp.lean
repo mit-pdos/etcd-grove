@@ -250,7 +250,7 @@ theorem acSnapKit_apply (C : AuthC) (ast : Loc) (RD : IProp GF) :
 
 /-- (no-mode N3 m5a) The row is the server's in both arms. -/
 theorem acRes_any (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthState) :
-    acRes C s E (srvApi.srvChan γA lw) ua st ⊣⊢ srvUberBase s ua E (srvApi.srvChan γA lw) ∗ srvAuthApplyResB s E st := .rfl
+    acRes C s E Ch ua st ⊣⊢ srvUberBase s ua E Ch ∗ srvAuthApplyResB s E st := .rfl
 
 theorem acRes_on (C : AuthC) (γa : auth.AuthNames) (hM : C = .on γa) (s : Loc)
     (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthState) :
@@ -349,7 +349,7 @@ theorem acRes_publish (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterfac
 
 theorem acRes_lend (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
     (st : auth.AuthState) (hC : E.authMode = C.mode) (hrev : C.isOn = true → 1 ≤ st.revision) :
-    acRes C s E (srvApi.srvChan γA lw) ua st ⊢ bkLendW E (acBkts C) (acImg C st) (acRes C s E (srvApi.srvChan γA lw) ua st) := by
+    acRes C s E Ch ua st ⊢ bkLendW E (acBkts C) (acImg C st) (acRes C s E Ch ua st) := by
   cases C with
   | off =>
     simp only [acBkts, acImg]
