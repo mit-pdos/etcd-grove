@@ -193,6 +193,13 @@ def authWRxB (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp
   iprop((aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb (BL := BL)) ∗
     T ∗ flagAt st M b ∗ enabledVerdict M b ∗ cacheAt st M sc ∗ authSnap M sc)
 
+/-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **`authWRxB` with only the backend's `GetUser`**
+(`authGetUserOk`): what `Authenticate` reads of the write resource (`Authenticate.specTB`), so that its
+caller needs no write contract (the server's apply thread, whose write contract is under the admin gate). -/
+def authWRxU (st : Loc) (M : AuthMode) (T : IProp GF) (b : Bool) (sc : AuthState) (be : AuthBackend) : IProp GF :=
+  iprop((aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authGetUserOk be M T) ∗
+    T ∗ flagAt st M b ∗ enabledVerdict M b ∗ cacheAt st M sc ∗ authSnap M sc)
+
 theorem authWRx_B (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF) (b : Bool)
     (sc : AuthState) (BL : Loc → backend.RView → IProp GF) :
     authWRx (GF := GF) st M P f T Wb b sc BL ⊢ ∃ be, authWRxB st M P f T Wb b sc be BL := by
@@ -581,17 +588,18 @@ reader slot (`enabledRd`), given back; its error is one of the package's (`ErrAu
 `ErrAuthFailed`, or the provider's `assign`'s, `tokenProviderOk`). (The margin: the tie makes the flag `IsAuthEnabled`
 reads the latest state's, `b0`; `authenticated` says only that some recorded state is enabled.) (D67, 2026-12-13) With
 the no-write continuation: the caller's `Pre` alone, given back (no hook run, no close: ledger, "D67 4b+3c: the mode
-is the request restriction `au`"). -/
+is the request restriction `au`"). (zeldovich-4, codex-1 #92 7688440732) Over `authWRxU`: of the backend's
+contract only `GetUser` (`authGetUserOk`), so that the apply thread's `Authenticate` needs no write contract. -/
 abbrev auth.authStore.Authenticate.specTB : Prop :=
-  ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
+  ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (T : IProp GF)
     (hs : List AuthState) (Pre : IProp GF) (ctx : GoInterface) (username password : GoString)
     (b0 : Bool) (sc0 : AuthState) (be : AuthBackend),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      enabledRd st M ∗ authOwn M hs ∗ authWRxB st M P f T Wb b0 sc0 be ∗ Pre ∗ authnCtx M ctx }}
+      enabledRd st M ∗ authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ Pre ∗ authnCtx M ctx }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"Authenticate"))
       (Val #ctx)) (Val #username)) (Val #password))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); Pre ∗ enabledRd st M ∗
-      authOwn M hs ∗ authWRxB st M P f T Wb b0 sc0 be ∗ authenticated M hs username resp err ∗
+      authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ authenticated M hs username resp err ∗
       (⌜err = GoInterface.nil⌝ ∨ ∃ e : AuthErr, authErrOf e err) }}
 
 end spec
