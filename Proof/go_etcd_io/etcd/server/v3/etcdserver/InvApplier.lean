@@ -1392,7 +1392,9 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
       E.γok = B.γB.okf ∧
       -- (I-L; D67 layer 4, ledger 472857eec67) the physical names' backend is the server's: the apply thread's meta
       -- reader (`applyMeta`) and the post-lock hook's lent read are at the server's backend's names and parameters
-      γ.ph.bn = B.γB ∧ γ.ph.bP = B.P⌝ ∗
+      γ.ph.bn = B.γB ∧ γ.ph.bP = B.P ∧
+      -- I-L. The cluster close uses this generation's installed writer, including after a swap.
+      E.PrB = fun _ => PrW⌝ ∗
     structFieldRef EtcdServer go!"beHooks" s ↦□ bh ∗
     storage.isBackendHooks bh
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩
@@ -1407,6 +1409,15 @@ instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Clu
     (Pf : backend.Data → IProp GF) (PrW : GMap GoString backend.BktData → IProp GF) :
     Persistent (srvBeHooked (GF := GF) s γ ci cl E Pf PrW) := by
   unfold srvBeHooked; infer_instance
+
+/-- I-L. The cluster dispatch reads the same writer as the current backend hook. -/
+theorem srvBeHooked_prB {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E : apply.AEnv GF}
+    {Pf : backend.Data → IProp GF} {PrW : GMap GoString backend.BktData → IProp GF} :
+    srvBeHooked (GF := GF) s γ ci cl E Pf PrW ⊢ ⌜E.PrB = fun _ => PrW⌝ := by
+  iunfold srvBeHooked
+  iintro ⟨%B, %bh, %lgh, %gx, %hp, -⟩
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hpr⟩ := hp
+  ipureintro; exact hpr
 
 /-- **The current backend's open-token names are the protocol's** (2026-11-29, the meta-read fix):
 what a `Close` of the backend needs to take the meta reader's share back (`applyMeta_share`). -/
