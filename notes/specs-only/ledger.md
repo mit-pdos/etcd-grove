@@ -53433,3 +53433,22 @@ existing signature. No Go assumption or change to the stop or run contracts.
     server; their dispatch is already excluded (`rqOk` makes `reqFacts`/`mPreW` `False` for those requests;
     the auth admin clauses by `adminAdmitted`). `srvRestRW`, `srvRestRWH` and the generic store contracts kept.
   - **Alarm:** `isAlarmStore_noRW_of`: the real store's `Get` gives `isAlarmStore … False` at any backend (no `Pr`).
+- **Amendment (2026-12-13, D67 lead 23, before the edit; codex-1 #92 7681585391, 7681693064): `dataU.serverRows.law`
+  carries the hook's certificate and the alarm observation (h32's continuation).**
+  - **Defect:** the fresh core's `srvBeHooked` needs `srvHookLock` at the installed `srvPr` and the open's hook
+    certificate `Hk`; `srvHookLock_plain` gives it only at `Hk := True`, and the law hides `Hk` (`∃ Hk`) with no fact on
+    it. And the core called `restoreAlarms.specObs` at `Q := True`, so the born store's alarm-time observation
+    (`dataBorn_alarm_obs`: `bootClosed`, which its handover needs) had no carrier.
+  - **Change (open law, premise side of W02's `BornOpsOpen.rows`):** inside `∃ Hk`, `srvHkRow γA d.P γr k0 Hk` (new,
+    I-L): `□ (∀ S mm, metaIs S mm → □ ilCert γr k0 (uint.nat γA.ph.m0.1) (rbData P S) mm.1 -∗ □ Hk S)` and the hook's
+    last step keeping `Hk` (`srvFreezeCert_of`'s two inputs; the core builds `srvFreezeCert` from them with the
+    installed link, `lkCertW_writer`). The handover part `backendHoU` is no longer handed out directly: a one-use
+    `srvAlarmK` (new, I-B/I-F) takes the raft log's empty LB and the core's `authApplyResPre (.on γa) stl (bump
+    bootState) d RD` and gives `alarmSyncObs … (srvPr …) … (kitSet (.on γa)) restBootBk (authApplyResPre … ∗
+    backendHoU …)`; the core passes it to `restoreAlarms.specObs` as `Q`. Carried by `bootOkKP` (a new row parameter
+    `X`, default `True`, inside its `∃ Hk`) and `bootFreshK.law` (its `∃ hl bkl` keeps the WAL handover and `bkl`; the
+    backend part comes from `X`).
+  - **Producer:** none yet (the law is open, `BornOpsOpen.rows`). Not refutable: the born open's certificate is
+    `openSeedHk`, for which `openSeed_hHs` (left arm) and `openSeed_hHk` are the two facts; `dataBorn_alarm_obs` is the
+    observation, `dataBorn.backendHo_narrow`'s handover rebuilt from its `bootClosed`. `openCertB` will have to expose
+    the two facts of its `Hk` (producer work, not here).
