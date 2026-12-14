@@ -119,7 +119,7 @@ theorem authSrvTPAtP_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
     (rCABs : schema.authBackend.CreateAuthBuckets.spec (GF := GF) (hG := hG))
     (rLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (rCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := GF) (hG := hG)) :
-    authSrvTPAtP (GF := GF) true := by
+    authSrvTPBuiltP (GF := GF) := by
   intro lg opts iw ttl γy γa
   iintro %Φ ⟨#Hpkg, #Hlg, %Hon, #Hiw, %Hy, Hfr⟩ HΦ
   obtain ⟨hopts, httl⟩ := Hon rfl
@@ -255,7 +255,7 @@ theorem authSrvTPAt_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (h
     (rCABs : schema.authBackend.CreateAuthBuckets.spec (GF := GF) (hG := hG))
     (rLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
     (rCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := GF) (hG := hG)) :
-    authSrvTPAt (GF := GF) true :=
+    authSrvTPBuilt (GF := GF) :=
   authSrvTPAt_of_P true (authSrvTPAtP_on h25 h_Debug h_String h_GTP h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hCP hGT rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb rGARs rBT rFC rRT rRL rRU rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe rRTs rRLs rRUs rGUt rGRt rEnt rRevt rGAt rCABs rLO rCB)
 
 end proof

@@ -1868,7 +1868,7 @@ vacuous: `apply.adminAdmitted`), its backend's contracts `authSchemaSrv`'s, prov
 caller's, once the server has started (`auth.tpShot`; auth-schema-fix S1 option A, 2026-11-12: no
 longer `isValidSimpleToken`'s spec for any context, `auth.ValidSpec`, which was false). What `NewServer`'s proof takes with auth on (`notes/decisions.md`, "E2i
 of the auth plan"). -/
-theorem srv_auth_tp_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : authSrvTPAt (GF := GF) (hG := hG) true :=
+theorem srv_auth_tp_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : authSrvTPBuilt (GF := GF) (hG := hG) :=
   authSrvTPAt_on auth.wp_NewTokenProviderAt zap.Logger.wp_Debug zap.String.wp_proof
     auth.tokenSimple.wp_genTokenPrefix
     zap.Logger.wp_Warn zap.Int'.wp_proof auth.authStore.wp_Revision auth.authStore.wp_commitRevision
@@ -1931,7 +1931,7 @@ theorem srv_auth_tp_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : 
 
 /-- **`srv_auth_tp_on` at the lock's `Pr`** (D67 lead 22; ledger 2026-12-13): the kit `authStoreKitP`, whose
 `NewAuthStore` triple holds at any `Pr` its writes keep (`authKitWin`). -/
-theorem srv_auth_tp_onP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : authSrvTPAtP (GF := GF) (hG := hG) true :=
+theorem srv_auth_tp_onP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : authSrvTPBuiltP (GF := GF) (hG := hG) :=
   authSrvTPAtP_on auth.wp_NewTokenProviderAt zap.Logger.wp_Debug zap.String.wp_proof
     auth.tokenSimple.wp_genTokenPrefix
     zap.Logger.wp_Warn zap.Int'.wp_proof auth.authStore.wp_Revision auth.authStore.wp_commitRevision
