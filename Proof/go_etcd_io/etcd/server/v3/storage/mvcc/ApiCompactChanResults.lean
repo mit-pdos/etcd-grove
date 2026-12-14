@@ -35,6 +35,11 @@ theorem mvccApi_compactChan_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasE
     mvcc.store.wp_checkPrevCompactionCompleted mvcc.store.wp_updateCompactRev traceutil.Trace.wp_Step
     mvcc.store.wp_compact)
 
+theorem mvccApi_compactLoan_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : compactLoan.law (GF := GF) :=
+  compactLoan.law_holds (mvcc.store.Compact.loanCore_proof
+    mvcc.store.wp_checkPrevCompactionCompleted mvcc.store.wp_updateCompactRev.2 traceutil.Trace.wp_Step
+    mvcc.store.wp_compact)
+
 end results
 
 end api
@@ -44,3 +49,4 @@ end EtcdGrove
 end Perennial
 
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_compactChan_law_holds
+#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_compactLoan_law_holds

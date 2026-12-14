@@ -66,7 +66,7 @@ The revision is past `0` (`KV.Compact.contract`'s premise; the resumed compactio
 `muInvAt s γ 1 c` is `cp = c`, `muInvLag_at`): `restore()`'s resumed compaction, after `restore()`
 stored the finished record, at a revision `rev` at least `c`; the success case's then, with the
 lag's token back (`lagTok`), the error cases' not. -/
-abbrev mvcc.store.updateCompactRev.spec : Prop :=
+abbrev mvcc.store.updateCompactRev.plain : Prop :=
   ∀ (s : Loc) (γ : mvcc.StoreNames) (rev : w64) (c cp : Int) (P : IProp GF) (hk : Option val)
     (dq : DFrac) (Pre Q Post S Fok Fce Ffr X Y : IProp GF),
   mvcc.storeCmp γ → (cp < c → c ≤ sint.Z rev) → 1 ≤ sint.Z rev →
@@ -89,6 +89,36 @@ abbrev mvcc.store.updateCompactRev.spec : Prop :=
       (⌜ch = chan.nil ∧ prev = W64 0⌝ ∗
         (∃ ef : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok ef ∗ ⌜err = GoInterface.ok ef⌝) ∗
         mvcc.muInvLag s γ c cp ∗ mvcc.compactRightR s γ c ∗ Pre ∗ Ffr ∗ X)) }}
+
+/-- The hook can lend a resource to the successful metadata write.
+The lock invariant must be returned after the write and before Unlock. -/
+abbrev mvcc.store.updateCompactRev.loan : Prop :=
+  ∀ (s : Loc) (γ : mvcc.StoreNames) (rev : w64) (c cp : Int) (P : IProp GF) (hk : Option val)
+    (dq : DFrac) (Pre Q Post S U Fok Fce Ffr X Y : IProp GF),
+  mvcc.storeCmp γ → (cp < c → c ≤ sint.Z rev) → 1 ≤ sint.Z rev →
+  (mvcc.slotF γ ∗ S ⊢ False) → (ghostVar γ.wr 1 () ∗ mvcc.slotFr γ ∗ S ⊢ False) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+      mvcc.isStore s γ ∗ mvcc.muInvLag s γ c cp ∗ mvcc.compactRightR s γ c ∗
+      mvcc.crevPermAt γ (sint.Z rev) ∗
+      mvcc.lockCtxLoan γ P hk Pre Q Post U Fok dq ∗ mvcc.storeRT γ ∗ mvcc.kbWTSupplyM γ.kb ∗ S ∗
+      mvcc.cmpCbLoan γ c cp (sint.Z rev) Q U Fce Ffr ∗ X ∗ mvcc.storeReq γ X (fun _ => Y) }}
+    (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"updateCompactRev")) (Val #rev))
+  {{ (ch : GoChan) (prev : w64) (err : GoInterface), RET (PairV (PairV #ch #prev) #err);
+      mvcc.storeRT γ ∗ mvcc.lockBackM γ P hk dq ∗ S ∗
+      ((⌜err = GoInterface.nil ∧ ch = chan.nil ∧ prev = W64 cp ∧ cp < sint.Z rev ∧ c ≤ sint.Z rev⌝ ∗
+        mvcc.muInvAt s γ 1 (sint.Z rev) ∗ mvcc.compactRightR s γ (sint.Z rev) ∗ Post ∗
+        mvcc.compactJobPre s γ rev ∗ mvcc.lagTok γ c cp ∗ Fok ∗ Y) ∨
+      (⌜sint.Z rev ≤ c ∧ cp = c ∧ prev = W64 0⌝ ∗
+        (∃ ec : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ GoInterface.ok ec ∗ ⌜err = GoInterface.ok ec⌝) ∗
+        mvcc.muInvAt s γ 1 c ∗ mvcc.compactRightR s γ c ∗ Pre ∗ mvcc.compactChan ch iprop(True) ∗ Fce ∗
+        X) ∨
+      (⌜ch = chan.nil ∧ prev = W64 0⌝ ∗
+        (∃ ef : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok ef ∗ ⌜err = GoInterface.ok ef⌝) ∗
+        mvcc.muInvLag s γ c cp ∗ mvcc.compactRightR s γ c ∗ Pre ∗ Ffr ∗ X)) }}
+
+abbrev mvcc.store.updateCompactRev.spec : Prop :=
+  mvcc.store.updateCompactRev.plain (GF := GF) (hG := hG) ∧
+  mvcc.store.updateCompactRev.loan (GF := GF) (hG := hG)
 
 end spec
 
