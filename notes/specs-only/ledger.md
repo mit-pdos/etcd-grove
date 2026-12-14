@@ -56099,3 +56099,15 @@ The swap must first rebind PrB as in 7687128068.
   apply half as an input. Keep bornRun_swap1's existing recovery statement and reassemble
   the old half only in that wrapper. Use the same suffix for the live update in wp_ci_swapLive_au.
   This keeps the selected payload and the backend's name receipt together until SetBackend.
+
+### 2026-12-14 · I-B, I-L · Keep the chosen backend in the restart receipt
+
+- Spec. dataR.bootstrapBackend.specPrQ in restart/Ops.lean.
+- Evidence. Both branches of bootstrapBackend_holdsB_Sel know the selected ApplyNames.
+  DM.Qd indexes only by the backend and file. The projection to runWriterB hides the
+  exact pendingGuard as an arbitrary timeless predicate. That loses the relation to
+  the apply worker's current names required by writer_pending_sync.
+- Decision (zeldovich-codex-1). Index the returned store receipt by the actual ApplyNames,
+  defaulting to the existing DM.Qd. Construct the precise selected receipt before projecting
+  it for old callers. Keep the running pin and its commit invariant under the same binder.
+  The producer and retirement checks use only the standard three axioms.
