@@ -63,7 +63,9 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none)
     -- (I-L; D1b, 2026-12-14; ledger) the server's batch-lock data family (`isServerM`'s `TMs`)
     (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
     (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
-    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) : Prop :=
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family (framed by the batch)
+    (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (b : GoInterface) (ep ap : Loc) (es : GoSlice)
     (ents : List Loc) (ms : List EntryModel) (f0 : w64) (rac nc : GoChan) (st : ApplyState)
@@ -137,7 +139,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none)
       -- (`srvSnapOwn`), passed through the batch; (restart S6, CP2 route (C), 2026-11-13) at the
       -- ghost applied index `g` (until then Go's `ai`)
       -- (ledger "Amendment D1 run loop") with its stop channels at the batch lock's family `TMsc`
-      srvSnapOwnL lent s ci E γr γ g (TMsc γr.raft.raft.cl) ∗
+      srvSnapOwnL lent s ci E γr γ g (TMsc γr.raft.raft.cl) (TMsch γr.raft.raft.cl) ∗
       -- the rights to issue tokens at the consistent index
       acTok C (ciEff γ st.k) ∗
       -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk` (`applyEntries`')
@@ -171,7 +173,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none)
           srvRestRM E' γr k0 rp (A ++ unapplied ai ms)) ∗
         (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
         -- (D22 J1b) the snapshot resources, at the batch's end (route (C): at the ghost index `g'`)
-        srvSnapOwnL lent s ci E' γr γ' g' (TMsc γr.raft.raft.cl) ∗
+        srvSnapOwnL lent s ci E' γr γ' g' (TMsc γr.raft.raft.cl) (TMsch γr.raft.raft.cl) ∗
         ciLoadSupC (CIPc γr.raft.raft.cl γ'.reg γ'.dn) γr.raft.raft.cl γ' st' (if ms.isEmpty then rtm else rtMax rtm rt) ∗
         ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ unapplied ai ms)).length ∧ loopOk γ' st' ai' ∧
           uint.Z ai' = max (uint.Z ai) (((ms.getLast?).map (fun m => uint.Z m.index)).getD 0) ∧
@@ -249,7 +251,9 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
     (RtC : Cluster → w64 → w64 → IProp GF := fun _ _ _ => iprop(True))
     -- The two jobs share the same families. Replacement returns them at the new names.
     (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
-    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) : Prop :=
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family, by tag (default `TMt`'s)
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF := fun cl tag _ => TMt cl tag) : Prop :=
   match lent with
   | none =>
       ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
@@ -457,7 +461,7 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
           -- (auth on: the store's invariant and snapshot clause are `srvSnapRO`'s row
           -- `authSnapKitM`); (restart S6, CP2 route (C)) at the ghost index `g`
           -- (M6b-6) at the mode
-          srvSnapOwnL (some L) s ci E γr γ g (TMt γr.raft.raft.cl tag0) ∗
+          srvSnapOwnL (some L) s ci E γr γ g (TMt γr.raft.raft.cl tag0) (TMht γr.raft.raft.cl tag0) ∗
           -- (J8a-4's, 2026-11-01) `applySnapshot.specSnapM`'s meta reads of the backend it opens, at
           -- the apply names `γ` (`bootOk`'s `#HmetaSnap`, which `run` carries; keepfix (c), S2: `srvMetaSnap`'s
           -- text, at the lock resource `metaTMR` of the server's cluster)
@@ -496,7 +500,8 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
               appliedLogAt γr sv.Metadata'.Index' x'.log ∗
               kvAppliedM γr.raft γr.kv A' x' (kvAuth γr.kv A') ∗ srvRestM E' γr k0 A') ∗
             (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q L.Own L.Cb L.Hn ∗
-            srvSnapOwnL (some L) s ci E' γr γ' sv.Metadata'.Index' (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
+            srvSnapOwnL (some L) s ci E' γr γ' sv.Metadata'.Index' (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
+              (TMht γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
             -- (AR-9, 2026-12-02) loaded (`loopOkL`: the swap's load, `snapSt`)
             ⌜loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
               A <+: A' ∧ (γr.raft.pre ++ A').length = uint.nat sv.Metadata'.Index' ∧

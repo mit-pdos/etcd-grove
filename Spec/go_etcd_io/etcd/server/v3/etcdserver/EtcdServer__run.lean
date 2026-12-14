@@ -120,7 +120,9 @@ abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none)
     -- (ledger "Amendment D1 run channel and row") the seed at the apply names; the applier's channel and backend row
     (MirS : ApplyNames → RNNames GF → IProp GF := fun _ _ => iprop(True))
     (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
-    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn) : Prop :=
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family, by tag (default `TMt`'s)
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF := fun cl tag _ => TMt cl tag) : Prop :=
   ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (Er : RNEnv GF) (γn : RNNames GF) (γg : GoNames)
     (γcx : context.ContextNames) (γd : ChanNames) (v : RunFields) (b : GoInterface)
@@ -129,7 +131,7 @@ abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none)
       ⌜E.authMode = C.mode ∧ receiptBound GF ≤ 2 ^ 48⌝ ∗
       isServerRunCL lent C s γ ci TM E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ (srvStopReqK K s E ρ dd γn.wal.stop)
         (srvDoneInvG (srvStopImgL IL lent ρ γn dd) c) (rnWalTokLM K γn (srvRAddr s))
-        (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) qo CIPc HkSp TMt tag0 MirS Chan be ∗ threadTok }}
+        (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) qo CIPc HkSp TMt tag0 MirS Chan be TMht ∗ threadTok }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"run")) (Val #()))
   {{ RET #(); threadTok }}
 

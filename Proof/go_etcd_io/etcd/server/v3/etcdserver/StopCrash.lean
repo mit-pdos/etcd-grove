@@ -105,8 +105,11 @@ abbrev stopCleanupImage.specCrash
     (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
     -- (ledger "Amendment D1 run channel and row") the applier's channel and backend row (`applyResStopRL`'s)
     (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
-    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn) : Prop :=
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family, by tag (default `TMt`'s)
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF := fun cl tag _ => TMt cl tag) : Prop :=
   ∀ L : SrvLent GF, stopCleanupImage.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkS TMt Chan be
+    TMht
 
 /-- `stopCleanupImage.specCrash`'s proof: `stop_cleanup_image`'s steps up to `Cleanup` (the census, the stop commit's
 request, the auth store closed off) at the crash tag, then the leftovers, with none of the image's steps (no
@@ -136,7 +139,9 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
-    (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) := by
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family, the freeze law at it
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF := fun cl tag _ => TMt cl tag)
+    (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) (TMht cl tag) := by
       exact fun cl _ => tmFreezeLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H))
     -- (ledger "Amendment D1 run channel and row") the applier's channel and backend row (`applyResStopRL`'s)
     (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
@@ -147,7 +152,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (hRowV : ∀ s E lw, be s E lw ⊢ srvBeOwnLent (GF := GF) s E lw ∗ ∃ d : mvcc.KBReal,
       ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ rowOwn E.γ d := by
       exact fun s E lw => srvBeOwn_stopView s E lw) :
-    stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs qo CIPc HkS TMt Chan be := by
+    stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs qo CIPc HkS TMt Chan be TMht := by
   intro L K C k0 rp A Er γg γcx v SP TM cfg dd tag0 hM hoff hEr hdisk
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hrest, #Hdd, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
@@ -314,7 +319,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iapply wp_fupd
   wp_apply hCl C.s lp kv C.E.γ srvWindowShare (B.E.Pk d) stl (auth.tpAdmin stl (.on γa)) C.E.γbe C.E.γlv d
       (DFrac.own (1 : Qp).half.half.half) (mvcc.api.mvccW d.gx)
-      (batchLockInv B.γ (TMt C.γr.raft.raft.cl tag B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) PrS HkC (batchLockInv B.γ (TMt C.γr.raft.raft.cl tag B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) iprop(True) v.compactor (applyThreadOpt B.γ qo st) (freezeYOpt B.γ qo st)
+      (batchLockInv B.γ (TMt C.γr.raft.raft.cl tag B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) PrS HkC (batchLockInv B.γ (TMht C.γr.raft.raft.cl tag B.γ B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) iprop(True) v.compactor (applyThreadOpt B.γ qo st) (freezeYOpt B.γ qo st)
       (some i0)
     $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Htpa]
     as ⟨-, -, -, -, -, -, %D, -, Hfile⟩

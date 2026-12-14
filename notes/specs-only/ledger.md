@@ -57031,6 +57031,32 @@ The swap must first rebind PrB as in 7687128068.
   place of `srvChan γA lw` (statement generalized, every use unchanged): `acRes_read` (`AuthComp.lean`),
   `srvAuthLb_of_uberBase` (`ReadOn.lean`), `srvAuthBound_of_uberBase` (`ReqOn.lean`); `srvSnapOwnL_ro`
   (`SnapOwnL.lean`) at any implicit `TMs`.
+- Amendment D1 held family (2026-12-14, zeldovich-4; codex-1 #92 7712591188, `post-41a`). Defect: the stop and the
+  freeze force the backend's held-lock predicate `Pkh` equal to its lock `Pk`: `srvHookLock` (`FreezeLink.lean`),
+  `srvStopChansM` (`NewServerLentDefs.lean`), `srvStopChans` (`SnapRO.lean`) and `tmFreezeLaw` (`SnapSendBranch.lean`)
+  state `isBackendS … Pk Pk True …` (and `tmFreezeLaw` `commitReq … Pk Pk True …`). The selected writer's held lock is
+  `batchLockInv α (heldClaimRow T lw Ir Q α α.ph γB P True True)` (codex-1's `m1/WriterIncomingHooks`), not its `Pk`,
+  so its stop channels and its freeze law are not statable. Change (every default the current text):
+  `srvHookLock … (Pkh : IProp GF := Pk)`; a held family `TMh : ApplyNames → TMFam GF := fun _ => TMs` on
+  `srvStopChansM`, `srvSnapResM`, `srvSnapResL`, `srvSnapOwnL` (the lent mode only: at `none` `srvSnapRes`/`srvStopChans`
+  keep the lock's), `srvSnapAppliedCrash`, `snapWalkPostCrash` (`TMnh`, its `srvHookLock`) and `tmFreezeLaw`, the
+  held lock `batchLockInv γA (TMh γA γA.ph γB P True True)` in `isBackendS`'s held argument (and `commitReq`'s);
+  `isStopChansM` (the lock only) unchanged. Above them, a held twin `TMht : Cluster → Option Nat → ApplyNames → TMFam
+  GF := fun cl tag _ => TMt cl tag` beside `TMt`, threaded where `TMt` reaches the stop channels: `applyResStopRL`,
+  `stopCleanupImage.spec(Crash)` and their proofs (`hFz` at `TMht cl tag`, `Cleanup`'s `Pkh` read off the stop
+  channels), `srvRestartAtRL`, `isServerRunCL`, `applyResRL`, `run.spec`, `applyAll.specSnapM`,
+  `applySnapshot.specSnapM` (the `srvStopChansM` of its pre at :587), `start.spec` and the linking theorems. The ordinary
+  batch proofs are unchanged: `applyAll.specBatch` takes a trailing `TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ =>
+  TMsc cl` (the stop channels it frames), its proofs at the default. Built as (zeldovich-4, logs applynormal-228..231):
+  `srvBuiltRCL`, `isServerBuiltCL`, `srvBuiltRestartRL`, `srvRestartAtRL`, `srvRunRestartRL` take `TMh` (trailing);
+  `isServerRunCL`, `applyResRL`, `applyResStopRL`, `applyAll.specSnapU`, `stopCleanupImage.spec(Crash)`, `run.spec`,
+  `start.spec` take `TMht` (trailing); `stop_cleanup_crash`'s `TMht` precedes `hFz` (`hFz : tmFreezeLaw cl (TMt cl
+  tag) (CIPc cl) (TMht cl tag)`, `Cleanup`'s `Pkh` at `TMht cl tag B.γ`); `srvBuiltRestartRL_verApp` and
+  `srvSnapOwnL_ro` at any `TMh`; `wp_runL_of_jobsF` takes `TMht` after `be`; the selected instance
+  (`wp_runCrRestart`) passes the default (the lock's) until it takes `heldClaimRow`. Reach before (log 227) and after
+  (log 231): AxReachF 204 / AxReachL 205 axioms, 0 hits, `etcd_robust(_nocrash).spec` hit [], with `srvHookLock`,
+  `srvStopChansM`, `srvSnapResM`, `tmFreezeLaw`, `run.spec`, `applyAll.specSnapM`/`specBatch`,
+  `applySnapshot.specSnapM` and `heldClaimRow` in the probes.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 

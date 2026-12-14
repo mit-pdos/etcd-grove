@@ -900,7 +900,9 @@ abbrev SnapshotRow.physical [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
 /-- I-L. (D1b, 2026-12-14, codex-1 #92 7701216670; ledger) **The send window's freeze law at the batch lock's data
 family `TMs`**: `commitReq_freezeAt`'s statement with the server's lock at `TMs γA.ph γ P True True` in place of
 `metaTMR cl γA.ph γ P` (default `tmFreezeLaw_default`; the saved instance, `rtMeta cl tag`, agy-1's). -/
-def tmFreezeLaw (cl : Cluster) (TMs : TMFam GF) (CIP : GName → GName → w64 → w64 → w64 → IProp GF) : Prop :=
+def tmFreezeLaw (cl : Cluster) (TMs : TMFam GF) (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
+    -- (ledger "Amendment D1 held family") the held lock's family (default the lock's)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : Prop :=
   storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG) →
   consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG) →
   backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG) →
@@ -924,11 +926,11 @@ def tmFreezeLaw (cl : Cluster) (TMs : TMFam GF) (CIP : GName → GName → w64 �
           #ci⟩ lgh ∗
       backend.hooksAt b (storage.hooksIface bh) ∗
       backend.isBackendS γ P W (batchLockInv γA (TMs γA.ph γ P iprop(True) (fun _ => iprop(True))))
-        (batchLockInv γA (TMs γA.ph γ P iprop(True) (fun _ => iprop(True)))) iprop(True) b Pr Hk ∗
+        (batchLockInv γA (TMh γA γA.ph γ P iprop(True) (fun _ => iprop(True)))) iprop(True) b Pr Hk ∗
       srvFreezeCert γA P Pr Hk ∗
       isCI ci γA.ci (CIP γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       backend.commitReq γ P (batchLockInv γA (TMs γA.ph γ P iprop(True) (fun _ => iprop(True))))
-        (batchLockInv γA (TMs γA.ph γ P iprop(True) (fun _ => iprop(True))))
+        (batchLockInv γA (TMh γA γA.ph γ P iprop(True) (fun _ => iprop(True))))
         iprop(True) b (applyThreadOpt γA qo s) (freezeYOpt γA qo s) Pr Hk
 
 theorem tmFreezeLaw_default (cl : Cluster) (CIP : GName → GName → w64 → w64 → w64 → IProp GF)

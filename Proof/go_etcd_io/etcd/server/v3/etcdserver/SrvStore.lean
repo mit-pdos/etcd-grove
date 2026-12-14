@@ -209,7 +209,9 @@ def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
     (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
-    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) :
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    -- (ledger "Amendment D1 held family") the new backend's held-lock family (`srvStopChansM`'s)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
     IProp GF :=
   iprop(∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
       (st' : ApplyState) (d' : mvcc.KBReal) (x' : apply.ApplyKV) (cs' : Loc) (L : List w64) (is J' : Fs.Ino),
@@ -228,7 +230,7 @@ def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
     applyThreadOpt γ' qo st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') (be s E' ρ.lw) (Chan γ' ρ.lw) ∗ srvRestM E' γr k0 A' ∗
     -- the new backend at the crash mode, at its inode `is`
-    srvStopChansM (some is) γr.raft.raft.cl γ' d' TMs ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗
+    srvStopChansM (some is) γr.raft.raft.cl γ' d' TMs TMh ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗
     backend.bPathQ d'.γB.db (config.backendPathOf dd) srvRowShare J' ∗ backend.bFile d'.γB (config.backendPathOf dd) ∗
     -- the ticket back, at the image's index
     S.Tk d'.γB is J' sv.Metadata'.Index' ∗
@@ -251,7 +253,9 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     -- generation's batch-lock data family (defaults: `srvCIP`, `hookSpec`, `metaTMR`; `applySnapshot_walkCrash`'s)
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
-    (TMn : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) : IProp GF :=
+    (TMn : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    -- (ledger "Amendment D1 held family") the new backend's held-lock family (`srvHookLock`'s `Pkh`)
+    (TMnh : ApplyNames → TMFam GF := fun _ => TMn) : IProp GF :=
   iprop(∃ (d' : mvcc.KBReal) (π0 : ApplyPhys) (g : GoFunc) (up' : Loc)
       (opts' : apply.ApplierOptions) (L : List w64) (spc : Loc) (jf : Nat)
       (γcf : GName) (w0 : GoInterface) (RD0 : IProp GF) (up : Loc) (lg : Loc) (ua : GoInterface)
@@ -269,7 +273,9 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     -- The hook lock and stop channels use the same installed writer at the replacement's names.
     srvHookLock (γ.withPh (futPhys π0 d'.γB)) d'.γB d'.P (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))))
-      d'.be (PrNew (futPhys π0 d'.γB).ls) ∗
+      d'.be (PrNew (futPhys π0 d'.γB).ls)
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMnh (γ.withPh (futPhys π0 d'.γB)) (futPhys π0 d'.γB) d'.γB d.P
+        iprop(True) (fun _ => iprop(True)))) ∗
     -- (2026-11-02, branch `snap-window`) its hooks the server's `s.beHooks` (`OpenSnapshotBackend`'s)
     backend.hooksAt d'.be (storage.hooksIface hk) ∗ structFieldRef EtcdServer go!"beHooks" s ↦□ hk ∗
     backend.isStopChansM d'.γB d'.P (mvcc.api.mvccW d'.gx)

@@ -67,7 +67,10 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     {TMt : Cluster → Option Nat → TMFam GF} {tag0 : Option Nat} {RtC : Cluster → w64 → w64 → IProp GF}
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
     {be : Loc → apply.AEnv GF → GName → IProp GF} {Chan : ApplyNames → GName → apply.KChan GF}
-    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) links qo prsW Inst CIPc HkS TMt tag0 RtC be Chan)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family, passed through
+    {TMht : Cluster → Option Nat → ApplyNames → TMFam GF}
+    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) links qo prsW Inst CIPc HkS TMt tag0 RtC be Chan
+      TMht)
     (hAE : EtcdServer.applyEntries.specNil (GF := GF) (hG := hG))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
@@ -105,7 +108,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     (hOb : ∀ cl tag, tmObsLaw (GF := GF) cl (TMt cl tag) := by exact fun cl _ => tmObsLaw_default cl)
     (row : SnapshotRow (GF := GF) := SnapshotRow.physical hPers hImg hj hx hSnap)
     (hbe : be = row.be := by rfl) :
-    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prsW qo CIPc HkS TMt tag0 RtC be Chan := by
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prsW qo CIPc HkS TMt tag0 RtC be Chan TMht := by
   subst be
   intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
     sa ag r0 rtm hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
@@ -481,7 +484,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   -- the snapshot path's resources at the mode, the ticket back at the new backend's inode `is` and directory `J'`
   ihave Hso' : srvSnapROL L.Rm s ci E' γr ∗ (∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E'.BkTie = srvBkTie d⌝ ∗
-      srvStopChansM (some i) γr.raft.raft.cl γ' d (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
+      srvStopChansM (some i) γr.raft.raft.cl γ' d (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
+        (TMht γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
       backend.bOpen d.γB (srvOpenQ E'.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗

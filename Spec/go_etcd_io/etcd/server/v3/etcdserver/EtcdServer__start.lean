@@ -69,7 +69,9 @@ abbrev EtcdServer.start.spec (lent : Option (SrvLent GF) := none)
     (tag0 : Option Nat := none)
     (MSt : Cluster → ApplyNames → RNNames GF → IProp GF := fun cl γ _ => srvMetaSnap cl γ)
     (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
-    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn) : Prop :=
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family, by tag (default `TMt`'s)
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF := fun cl tag _ => TMt cl tag) : Prop :=
   ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (γa : auth.AuthNames) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat),
@@ -77,7 +79,7 @@ abbrev EtcdServer.start.spec (lent : Option (SrvLent GF) := none)
       ⌜E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧ receiptBound GF ≤ N + 1 ∧ ai₀ = W64 0⌝ ∗
       isServerBuiltCL lent (.on γa) s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM K γn (srvRAddr s))
         (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) qo (TMt γr.raft.raft.cl tag0) HkSp (CIPc γr.raft.raft.cl)
-        (MSt γr.raft.raft.cl γ γn) Chan be }}
+        (MSt γr.raft.raft.cl γ γn) Chan be (TMht γr.raft.raft.cl tag0) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"start")) (Val #()))
   {{ RET #(); ∃ γw : GName, isServerReqM γr.kv.au s E { ρ with wait := γw } ∗
       isServerReadM γr.kv.au s E γr ∗ srvAuthLb s E ∗

@@ -86,12 +86,15 @@ def srvSnapResL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA 
     (ai : w64)
     -- (ledger "D1b item 1") the old generation's batch-lock family, at its stop channels
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
-      @metaTMR _ _ _ _ _ cl) : IProp GF :=
+      @metaTMR _ _ _ _ _ cl)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : IProp GF :=
   match lent with
+  -- (the start mode `none` keeps the lock's: `srvStopChans`, `srvSnapRes` have no held family)
   | none => srvSnapRes s E γA cl TMs
   | some L => iprop(∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E.BkTie = srvBkTie d⌝ ∗
-      srvStopChansM (some i) cl γA d TMs ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+      srvStopChansM (some i) cl γA d TMs TMh ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
       backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J ai)
@@ -105,11 +108,13 @@ with no server removal counter (the store's `γrm` counts). -/
 def srvSnapOwnL (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames)
     (ai : w64)
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
-      @metaTMR _ _ _ _ _ γr.raft.raft.cl) : IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : IProp GF :=
   match lent with
   | none => iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
-      monoNatAuthOwn γm 1 c ∗ srvSnapResL none s E γA γr.raft.raft.cl ai TMs)
-  | some L => iprop(srvSnapROL L.Rm s ci E γr ∗ srvSnapResL (some L) s E γA γr.raft.raft.cl ai TMs)
+      monoNatAuthOwn γm 1 c ∗ srvSnapResL none s E γA γr.raft.raft.cl ai TMs TMh)
+  | some L => iprop(srvSnapROL L.Rm s ci E γr ∗ srvSnapResL (some L) s E γA γr.raft.raft.cl ai TMs TMh)
 
 theorem srvSnapOwnL_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :
     srvSnapOwnL (GF := GF) none s ci E γr γA ai = srvSnapOwn s ci E γr γA ai := rfl

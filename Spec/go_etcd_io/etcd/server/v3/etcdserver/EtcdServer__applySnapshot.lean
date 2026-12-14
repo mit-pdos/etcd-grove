@@ -127,7 +127,9 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
     (RtC : Cluster → w64 → w64 → IProp GF := fun _ _ _ => iprop(True))
     -- The crash arm transfers the selected apply resources across backend replacement.
     (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
-    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) : Prop :=
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    -- (ledger "Amendment D1 held family") the crash arm's stop channels' held-lock family, by tag (default `TMt`'s)
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF := fun cl tag _ => TMt cl tag) : Prop :=
   -- (M6b-6, hoisted from both arms' binders after `γp`) `OpenSnapshotBackend`'s receipt bound (`backend.New`'s)
   receiptBound GF ≤ 2 ^ 60 →
   match lent with
@@ -584,7 +586,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            srvCfgFieldAddr s go!"WarningApplyDuration" ↦□ wad ∗
            -- (review R1's F1, decision 5) the apply thread's quarter
            -- (M6b-6) the old backend at the crash mode, at its inode `i0`
-           srvStopChansM (some i0) γr.raft.raft.cl γ d (TMt γr.raft.raft.cl tag0) ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+           srvStopChansM (some i0) γr.raft.raft.cl γ d (TMt γr.raft.raft.cl tag0) (TMht γr.raft.raft.cl tag0) ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
            -- (F9) the auth store's `Recover` facts by the mode (`off`: `authRecoverOk`; `on`, Q2's
            -- candidate (ii): the store's invariant at the server's `E.RD` with the snapshot clause,
            -- and the image's committed log)
@@ -614,7 +616,8 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
           (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
             (Val #ap))
         {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl (links γr k0 ρ.lw) qo prs
-            (CIPc γr.raft.raft.cl) HkS (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) be Chan ∗
+            (CIPc γr.raft.raft.cl) HkS (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) be Chan
+            (TMht γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
           notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q L.Own L.Cb L.Hn }}
 
 /-- **`applySnapshot`'s spec** (J8b, 2026-11-01): the cases, the empty snapshot (`specEmpty`), a

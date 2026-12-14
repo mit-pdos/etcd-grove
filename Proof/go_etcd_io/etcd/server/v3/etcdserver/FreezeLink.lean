@@ -39,11 +39,13 @@ instance srvFreezeCert_persistent (γ : ApplyNames) (P : BParams) (Pr : GMap GoS
 /-- I-L. Retain the hook's actual certificate predicate, abstracted with the operations
 required to serve a stored-index window. -/
 def srvHookLock (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
-    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(∃ Hk : Data → IProp GF, isBackendS γB P W Pk Pk iprop(True) b Pr Hk ∗ srvFreezeCert γ P Pr Hk)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
+    -- (ledger "Amendment D1 held family") the backend's held-lock predicate (default the lock's)
+    (Pkh : IProp GF := Pk) : IProp GF :=
+  iprop(∃ Hk : Data → IProp GF, isBackendS γB P W Pk Pkh iprop(True) b Pr Hk ∗ srvFreezeCert γ P Pr Hk)
 
 instance srvHookLock_persistent (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
-    (Pr : GMap GoString BktData → IProp GF) : Persistent (srvHookLock γ γB P W Pk b Pr) := by
+    (Pr : GMap GoString BktData → IProp GF) (Pkh : IProp GF) : Persistent (srvHookLock γ γB P W Pk b Pr Pkh) := by
   unfold srvHookLock; infer_instance
 
 /-- I-L. The trivial hook certificate (`Hk := True`) at any `Pr`. -/
@@ -79,20 +81,20 @@ theorem srvHookLock_plain (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk :
 /-- I-L. The hook lock at the installed `Pr` and the hook's actual certificate `Hk` (D67 lead 18, G1, codex-1 #92
 7680836469). -/
 theorem srvHookLock_cert (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
-    (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) :
-    isBackendS γB P W Pk Pk iprop(True) b Pr Hk ∗ srvFreezeCert γ P Pr Hk ⊢ srvHookLock γ γB P W Pk b Pr := by
+    (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (Pkh : IProp GF := Pk) :
+    isBackendS γB P W Pk Pkh iprop(True) b Pr Hk ∗ srvFreezeCert γ P Pr Hk ⊢ srvHookLock γ γB P W Pk b Pr Pkh := by
   iintro ⟨#Hb, #Hc⟩
   iunfold srvHookLock
   iexists Hk
   iframe Hb Hc
 
 theorem srvHookLock_backend (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
-    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
-    srvHookLock γ γB P W Pk b Pr ⊢ isBackend γB P W Pk b Pr := by
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) (Pkh : IProp GF := Pk) :
+    srvHookLock γ γB P W Pk b Pr Pkh ⊢ isBackend γB P W Pk b Pr := by
   iintro #Hb
   iunfold srvHookLock at Hb
   icases Hb with ⟨%Hk, #Hb, -⟩
-  iapply isBackendS_isBackend γB P W Pk Pk iprop(True) b Pr $$ Hb
+  iapply isBackendS_isBackend γB P W Pk Pkh iprop(True) b Pr $$ Hb
 
 /-- I-L. During the stored-index window at arbitrary fraction `q` of `γ.cur`, the frozen link
 certifies the same raw map at the exact frozen index. It remains frozen after this read. -/

@@ -219,9 +219,10 @@ theorem srvSnapOwnL_of_boot (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply
 /-- `srvSnapOwn_ro` at the mode (and at any batch-lock family `TMs`: ledger "Amendment D1 start at the families"). -/
 theorem srvSnapOwnL_ro (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (γA : ApplyNames) (ai : w64)
-    {TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF} :
-    srvSnapOwnL (GF := GF) lent s ci E γr γA ai TMs ⊢
-      srvSnapOwnL lent s ci E γr γA ai TMs ∗ srvSnapROM lent s ci E γr := by
+    {TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF}
+    {TMh : ApplyNames → TMFam GF} :
+    srvSnapOwnL (GF := GF) lent s ci E γr γA ai TMs TMh ⊢
+      srvSnapOwnL lent s ci E γr γA ai TMs TMh ∗ srvSnapROM lent s ci E γr := by
   cases lent with
   | none =>
     unfold srvSnapOwnL srvSnapROM
