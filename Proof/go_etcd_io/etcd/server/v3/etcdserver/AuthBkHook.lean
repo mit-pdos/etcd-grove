@@ -48,15 +48,27 @@ def ablOn (abl : Loc) (be lg : Loc) : IProp GF :=
 instance ablOn_persistent (abl be lg : Loc) : Persistent (ablOn (GF := GF) abl be lg) := by
   unfold ablOn; infer_instance
 
+/-- I-A. Any schema auth backend on this database can read the latest user
+with the apply thread's token, regardless of the admin gate. -/
+def authGetUserAt (bel : Loc) (M : auth.AuthMode) (T : IProp GF) : IProp GF :=
+  iprop(□ ∀ (abl lg : Loc), ablOn abl bel lg -∗ auth.authGetUserOk (authBkIface abl) M T)
+
+instance authGetUserAt_persistent (bel : Loc) (M : auth.AuthMode) (T : IProp GF) :
+    Persistent (authGetUserAt (GF := GF) bel M T) := by
+  unfold authGetUserAt; infer_instance
+
 /-- **The write contract at every schema auth backend on `d`'s backend, at its frozen hook**
 (`authSchemaSrv`'s E3l/E3n clause), at the backend `γc`'s write token. (I-A, I-B; D67 step 3b, ledger
 4ca16693ab7/5b4bcc60623) The contract lends its hook `d`'s batch-lock read (`backend.rtHeldBL`), which
-`LockInsideApply` gives the hook and takes back. -/
+`LockInsideApply` gives the hook and takes back. I-A, I-L. The separate GetUser clause works at any
+installed batch-lock predicate. Its read transaction never invokes the write hook. -/
 def authWAtHook (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) : IProp GF :=
-  iprop(□ ∀ (abl' lg' : Loc) (W' Pk' : IProp GF) (f' : GoFunc),
+  iprop((□ ∀ (abl' lg' : Loc) (W' Pk' : IProp GF) (f' : GoFunc),
     ablOn abl' d.be lg' -∗ backend.isBackend d.γB d.P W' Pk' d.be -∗ backend.plHookRO d.γB f' -∗
     ⌜f' ≠ func.nil⌝ -∗ auth.authWBackendOkR (authBkIface abl') (.on γa) Pk' f' (auth.authWTok γc)
-      (backend.wbTok d.γB) (BL := backend.rtHeldBL d.γB d.P d.be))
+      (backend.wbTok d.γB) (BL := backend.rtHeldBL d.γB d.P d.be)) ∗
+    □ ∀ (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+      backend.isBackend d.γB d.P W Pk d.be Pr -∗ authGetUserAt d.be (.on γa) (auth.authWTok γc))
 
 instance authWAtHook_persistent (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) :
     Persistent (authWAtHook (GF := GF) γa d γc) := by

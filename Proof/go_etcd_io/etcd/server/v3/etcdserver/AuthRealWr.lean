@@ -2883,6 +2883,24 @@ theorem real_wAtHook
       realInv γ d s0 q0 ⊢ authWAtHook γ.γa d γ.γc := by
   iintro ⟨#Hp1, #Hp2, #Hinv⟩
   iunfold authWAtHook
+  isplitr
+  rotate_left
+  · iintro !> %W %Pk %Pr #Hb
+    iunfold authGetUserAt
+    iintro !> %abl %lg #Habl
+    ihave ⟨#Hgu, -, -⟩ := real_reads3 hRT hRL hRU hURr hFEr hID hName hSafe hGUb hGRb hGAb
+      γ d s0 q0 W Pk hP iprop(emp) abl lg (Pr := Pr) $$ [$Hp1 $Hp2 $Hb $Hinv $Habl]
+    iunfold auth.authGetUserOk
+    iexists (ablIface abl)
+    isplitr
+    · ipureintro; rfl
+    iintro !> %hs %name %Φ !> ⟨HT, Ho⟩ HΦ
+    iapply Hgu $$ %hs %name [HT Ho]
+    · iframe HT Ho
+    inext
+    iintro %u ⟨⟨HT, -⟩, Ho, Hu⟩
+    iapply HΦ
+    iframe HT Ho Hu
   iintro !> %abl' %lg' %W' %Pk' %f' #Habl #Hb #Hpl %-
   icases isBackend_b d.γB d.P W' Pk' d.be $$ Hb with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -, -, -, -, %HPw⟩
   iapply real_wbackendOkR hLk hUn hPU hDU hPR hDR hSE hSR hGU hGR hEn hRev hGA hBTs hFCs hGUb hGRb hGAb hGARs hBT hFC hRT hRL hRU hURr hFEr hLI hUL hCm hUP hDel hUR hFE hID hName hSafe hRB γ d s0 q0 W' Pk' iprop(emp) (fun _ => iprop(True)) HPw hP abl' lg' DFrac.discard f'

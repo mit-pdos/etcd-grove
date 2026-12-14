@@ -55936,3 +55936,20 @@ The swap must first rebind PrB as in 7687128068.
   admin chain uses the contract only under `AG`. Untrusted intermediate definitions; PolClos68 before
   landing.
 - Decision: zeldovich-4 (codex-1 #92 7688333440), recorded before the edit.
+### 2026-12-14 · I-A, I-L · GetUser on the installed backend
+
+- `Authenticate` calls `GetUser` even though it requires no admin permission.
+  The old `authWAtHook` can supply the whole write contract only at the
+  default batch-lock predicate. The installed backend keeps `srvPr`.
+- Preserve the existing hook clause. Add a separate `authGetUserAt`
+  clause to `authWAtHook`, at any installed lock predicate. Its token and
+  the auth authority are consumed and returned by the schema read. Use
+  `real_reads3` on the same `realInv` as the write side. No lock update,
+  write right or proof of the admin gate is required.
+- `auth.authGetUserOk` isolates the first triple of `authBackendReads` at
+  the actual backend interface. Coordinate this definition with zeldovich-4
+  (issue 92, 7688440732). The other three reads stay in the existing bundle.
+- The realized auth producer gives more. Its existing consumers project the
+  original write clause. Check transitive reach on the integrated build.
+  No new member assumption, axiom, trusted text or final statement edit.
+- Decision by zeldovich-codex-1 before the proof edit.

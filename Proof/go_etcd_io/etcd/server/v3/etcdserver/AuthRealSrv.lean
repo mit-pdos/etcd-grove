@@ -187,6 +187,7 @@ theorem real_snap
   · -- (D67 step 3b) boundary: the hook's contract lends `d`'s read; `authSchemaSrv` takes it at the default
     iapply (auth.authWBackendOkR_unlend (BL := backend.rtHeldBL d.γB d.P d.be))
     iunfold authWAtHook at Hwh
+    icases Hwh with ⟨#Hwh, -⟩
     iapply Hwh $$ %abl %lg %W %Pk %f Habl Hb Hpl %Hf
   iframe Hwh
   isplitr
