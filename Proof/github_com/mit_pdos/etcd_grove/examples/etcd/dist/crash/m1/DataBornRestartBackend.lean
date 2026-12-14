@@ -763,6 +763,8 @@ theorem bornRestartRec_open [HasExt idIssueExt]
       dbCertS c.γ (some (uint.nat j)) Dj -∗
       snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       □ WLb (uint.nat j) -∗
+      -- (I-S; WAL lead 90) the floor's witness at the restart (the member's `codeW`): the install raises the floor
+      floorNz γf -∗
       (∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
         osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J) -∗
       token γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
@@ -774,7 +776,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
       newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' Dj Qu Qc P W Pk bm := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro Out' bm Qu Qc Qr
-  iintro #Hs #HclB #Hpin #Hlit #Hi #HcertJ #Hdir #Hw0 ⟨%R0, #HpR0, %hok0, #HR0, #Hpath0⟩
+  iintro #Hs #HclB #Hpin #Hlit #Hi #HcertJ #Hdir #Hw0 #Hfnz ⟨%R0, #HpR0, %hok0, #HR0, #Hpath0⟩
     Htok' Hcap' #HcapLb' #Hgic' #Hgout' Hlc1 Hlc2 Hfid
   ihave #HimgJ : srvImageM c.γ j Dj $$ []
   · rw [← hImg]; iexact Hi
@@ -973,8 +975,9 @@ theorem bornRestartRec_open [HasExt idIssueExt]
     have ey2 : y.2 = is := hy2
     subst ey2
     isimp only at Hhalf Hq
-    imod floorCeilB_install γf γc γc' u (uint.nat j) (Nat.le_of_lt hu) $$ Hfr [HcapLb'] with ⟨Hfr', #Hfl1⟩
+    imod floorCeilB_install γf γc γc' u (uint.nat j) (Nat.le_of_lt hu) $$ Hfr [HcapLb'] [] with ⟨Hfr', #Hfl1⟩
     · rw [← hj_meta]; iexact HcapLb'
+    · iintro !> -; iexact Hfnz
     icases bornInstall_rows g γf WLb hW j (by omega) Dj d $$ [$Htr $Hrow $Hfl1 $Hw]
       with ⟨Htr', Hrow', #Hlp', -⟩
     imod bornOpen_runPin c img L g γf WLb y.2 (some (uint.nat j)) Dj γo' γc' Out' gic' gout'
@@ -1076,6 +1079,8 @@ theorem bornRestartRec_bundle [HasExt idIssueExt]
       snapSaved c.γsd j -∗ dbCertS c.γ (some (uint.nat j)) Dj -∗
       snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       □ WLb (uint.nat j) -∗
+      -- (I-S; WAL lead 90) the floor's witness, for the open's install (`bornRestartRec_open`)
+      floorNz γf -∗
       token γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
       monoNatLbOwn γc' (uint.nat (metaIdx Dj)) -∗
       savedPredOwn gic' DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
@@ -1086,7 +1091,7 @@ theorem bornRestartRec_bundle [HasExt idIssueExt]
           srvRowShare (some (1 : Qp).half) bm Qu Qc Qr P W Pk := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro Out' bm Qu Qc Qr
-  iintro #Hs #HclB Hv #Hmem #Hrun0 Hbp #Hpin #Hlit #Hi #Hsv #HcertJ #Hdir #Hw0
+  iintro #Hs #HclB Hv #Hmem #Hrun0 Hbp #Hpin #Hlit #Hi #Hsv #HcertJ #Hdir #Hw0 #Hfnz
     Htok' Hcap' #HcapLb' #Hgic' #Hgout' Hlc1 Hlc2
   imod bornTake_directory c img eqD L γd γf WLb g γoB js $$ [Hbp] with ⟨Hbp, %R0, #HpR0, %hok0, #HR0, #Hpath0⟩
   · iframe Hs; rw [hdd]; iexact Hbp
@@ -1144,7 +1149,7 @@ theorem bornRestartRec_bundle [HasExt idIssueExt]
   · iintro %is Hfid -
     iapply bornRestartRec_open c img eqD L cfg g γd γf WLb hW hdd hnf hImg
         γo γc r0 u γo' γc' gic' gout' j Dj is js hlive hu hg P W Pk
-      $$ Hs HclB Hpin Hlit Hi HcertJ Hdir Hw0 [] Htok' Hcap' HcapLb' Hgic' Hgout' Hlc1 Hlc2 Hfid
+      $$ Hs HclB Hpin Hlit Hi HcertJ Hdir Hw0 Hfnz [] Htok' Hcap' HcapLb' Hgic' Hgout' Hlc1 Hlc2 Hfid
     iexists R0; iframe HpR0 HR0 Hpath0; ipureintro; exact hok0
 
 end premises

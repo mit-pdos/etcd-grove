@@ -195,6 +195,20 @@ theorem codeW_tornNR (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
   iexists w0
   iframe Hbp Hlb
 
+/-- (I-S; WAL lead 90) **The code's WAL handle carries the floor's witness** (lead 84's `floorNz γf` conjunct of
+`codeW`): what the restart's recovery install raises the floor with (`bornRestartRec_open`). -/
+theorem codeW_floorNz (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    codeW c d bl i L γw γf ⊢ codeW c d bl i L γw γf ∗ □ floorNz γf := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  unfold codeW
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcm, #Hcv, #Hrows, #Hrec, #Hfz, #Hnm, #Hbp⟩
+  isplitl
+  · iframe Hw Ha
+    iexists Hs, S, γb, xc
+    iframe Hr Hnz Hci Hb Hpn Hcm Hcv Hrows Hrec Hfz Hnm Hbp
+  iexact Hfz
+
 /-- The early crashes' images have no `Save`. -/
 theorem unsaved_of {w : WalAbs} (h : w = .none ∨ ∃ md, w = .made md [] 0) : ¬ WalKeepR.walSavedAbs w := by
   rcases h with rfl | ⟨md, rfl⟩ <;> intro h <;> exact h

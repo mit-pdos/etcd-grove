@@ -179,6 +179,9 @@ theorem dataR.bootstrapBackend_holdsB
     (hWlbPost : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       ∀ γw γf, R.CodeW (atCtxD L) γw γf ⊢ R.CodeW (atCtxD L) γw γf ∗
         □ (∀ p : w64 × w64, (W.newestR γw p ∨ W.tornR γw) -∗ WLb L γf (uint.nat p.1)))
+    -- (I-S; WAL lead 90) the code's WAL handle carries the floor's witness (the restart's install raises the floor)
+    (hNzPost : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ γw γf, R.CodeW (atCtxD L) γw γf ⊢ R.CodeW (atCtxD L) γw γf ∗ □ floorNz γf)
     (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C)
     (hso : storage.snapOpensOk)
     (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ThreadBoundLe GF (2 ^ 29))
@@ -211,6 +214,7 @@ theorem dataR.bootstrapBackend_holdsB
   ihave #Hmem : bornMember c L γd $$ [Hrcpt]
   · iapply hMem γw γd $$ Hrcpt
   icases hWlbPost γw γf $$ Hcw with ⟨Hcw, #HwlPost⟩
+  icases hNzPost γw γf $$ Hcw with ⟨Hcw, #Hfnz⟩
   icases HS with ⟨%g, %ss, #Hs, #HclB, Hv, ⟨%pv, Hpc⟩, Hsnap⟩
   obtain ⟨r, odb⟩ := pv
   iunfold snapHB at Hsnap
@@ -407,7 +411,7 @@ theorem dataR.bootstrapBackend_holdsB
       imod bornRestartRec_bundle c img eqD L cfg g γd γf (WLb L γf) (hWlbMono γf) hdd hnf hImgEq
           γo γc r i0 js js' isrc (uint.nat (metaIdx D0)) γoB γo' γc' gic' gout' p.1 Dj
           hliveJ hltN hg
-        $$ Hs HclB Hv Hmem Hrun Hbp Hip Hlit HimgJ HsvJ HcertJ HdirJ HwlJ
+        $$ Hs HclB Hv Hmem Hrun Hbp Hip Hlit HimgJ HsvJ HcertJ HdirJ HwlJ Hfnz
           Ho' Hcap' HcapLb' Hgic' Hgout' Hlc4 Hlc5 with HbkRec
       ihave #HlawJ : bootOpenLawRF c.cl (bootP (storage.openLimit cfg)) (bmJ p.1 Dj) Dj Lk Ir
           (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun Hk => Hk = fun _ _ => iprop(True)) $$ []
@@ -577,7 +581,7 @@ theorem dataR.bootstrapBackend_holdsB
     isplitr
     · iintro !> %j %hrj
       cases hrj
-      iapply hWLb; ileft; iexact Hwl1
+      iapply hWLb; iexact Hwl1
     isplitr
     · rw [hSD]
       iintro !>
@@ -714,7 +718,13 @@ theorem restart_backend (a : Inputs) (L : GooseLocalGS etcdDistGF)
       iintro (H | H)
       · ileft; iapply walLbF_mono walOf γf a0 b hab $$ H
       · iright; iexact H)
-    rfl hMem hWlbPost
+    rfl hMem hWlbPost (fun γw γf => by
+      iintro Hcw
+      ihave Hcw' : codeW c d bl i L γw γf $$ [Hcw]
+      · iExactEq Hcw; rfl
+      icases codeW_floorNz c d bl i L γw γf $$ Hcw' with ⟨Hcw', #Hfz⟩
+      iframe Hfz
+      iExactEq Hcw'; rfl)
     (fun _ _ _ h1 h2 => h1.trans h2) hso hT hR hSpecVse (fresh_exist_half L) hBootOpen
 
 variable [π : NetProtoGS]
