@@ -56153,3 +56153,14 @@ The swap must first rebind PrB as in 7687128068.
   same retirement name for the durable open. Return a single pair of file predicates
   for newFileM and the SetBackend continuation, with the incoming guard allocated
   before opening. Keep the boot and WAL facts explicit and the hook law separate.
+
+### 2026-12-14 · I-S, I-L, I-B · Preserve the selected writer across the member probe
+
+- Evidence. X04.restart_backend_Sel projects away the guard before the directory
+  probe. The probe changes the directory but preserves the running pin. A second
+  existential for apply names outside bootOkRK would lose the link to applyThreadQ.
+- Decision (zeldovich-codex-1). Index the restart walk's file receipt and probe by
+  bootstrapBackend's apply names. At bootOkRK construction record equality to those
+  names alongside the hook fact. The generic adapter can ignore the index. Return
+  the member, closed boot and positive WAL floor already held by both open arms.
+  No change to the default bootOkRK definition or the trusted boundary.
