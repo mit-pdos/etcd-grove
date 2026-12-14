@@ -56671,6 +56671,16 @@ The swap must first rebind PrB as in 7687128068.
   take the laws `ciKitOk (qo.getD ½) CIPc Tripc HkS` (autoParam `ciKitOk_default`) and `HkS`'s persistence. `isServerM`'s
   lemmas (`_isOn`, `_off`, `_names`, `_mt`, `_termPos`, `_ciPair`) and `srvLrOwn_lend` take `CIP HkS`. Default caller
   (`apply`) supplies `ciTripAt_zero`. Reach after (applynormal-123): 0/204, final specs no hits; all leaves green.
+- Amendment B2 (2026-12-14, `apply`, proposed before the edit; coordinator #92 after post-27: "Continue with B2").
+  `apply.specAt`/`spec` take `CIPc Tripc HkS` (same defaults); `isServerM … (CIP := CIPc cl) (HkS := HkS)`; the pre gains
+  the batch supply `ciTripSup (Tripc cl) cl rt γ st ms` (`HookAt.lean`: `∃ B, ⌜every batch index ≤ B, and, the batch
+  non-empty, an unloaded non-zero boot index m0.1 ≤ B⌝ ∗ □ ∀ i ≤ B, ciTripAt (Tripc cl) cl rt i`), which also feeds the
+  consistent index's load (`ciLoadSupC`, the loop's row: `ciLoadSup` and, unloaded, `□ CIPc … m0 rt`). Evidence: the saved
+  load needs `ciSaved` at m0 (`ciLoadSup_get_saved`'s `hle`), the entries their triple at `rt` (B1). Default: `B := 2^64`
+  (`ciTripSup_zero`, from `rt ≠ 0`). `applyEntries` carries the same supply (at `unapplied ai ms`; `ciTripSup_nil` when
+  empty). `applyAll` (layer C) takes it from a kit over raft's term (`rnRtOk γn rt n`), with `B := max n γn.a0.length`:
+  checked before stating, its pre has `uint.Z ai = A.length` and `(A ++ unapplied ai ms).length = n`, so every applied
+  index is `≤ n`.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 

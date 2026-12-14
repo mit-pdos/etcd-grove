@@ -12,6 +12,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CISaved
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HookAt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyTripKit
 
 @[expose] public section
 
@@ -117,6 +118,26 @@ theorem saved_triple_ready (γn : RNNames GF) (old r : w64) (m n : Nat) (i t : w
 theorem savedHookQ_eq_hookAt (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (γw : GName) (f : val) :
     savedHookQ (GF := GF) q γ ci cl TM γw f = hookAt (srvCITriple cl) q γ ci cl TM γw f := rfl
+
+/-- I-L. (layer C) **The saved kit**: `applyAll`'s triple kit at `srvCITriple`, from the restart mirror
+(`rnMirrorA0`, `B0 := |γn.a0|`; each batch through `saved_triple_ready`). -/
+theorem ciTripKit_saved (γn : RNNames GF) (γ : ApplyNames) (st : ApplyState) (rtm : w64) (m : Nat)
+    (hle : st.k = W64 0 → γ.m0.1 ≠ W64 0 → uint.Z γ.m0.1 ≤ (γn.a0.length : Int)) :
+    rnMirrorA0 γn rtm m ⊢ ciTripKit (srvCITriple γn.node.cl) γn.node.cl γ st γn rtm := by
+  iintro #Hmir
+  iunfold ciTripKit
+  iexists (γn.a0.length : Int)
+  isplitr
+  · ipureintro; exact hle
+  imodintro
+  iintro %rt %n #Hr %_
+  iunfold ciTripUpTo
+  imodintro
+  iintro %i %hi
+  iunfold ciTripAt
+  iintro %t #Hp
+  ihave ⟨-, #Ht⟩ := saved_triple_ready γn rtm rt m n i t (by push_cast; omega) $$ [$Hmir $Hr $Hp]
+  iexact Ht
 
 end savedRun
 
