@@ -1482,7 +1482,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 abbrev dataR.bootstrapBackend.specRtWired
     (R : ImgR GF) (W : RestartWI GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (γ : SrvRaft) (k0 : Nat) (S : GName → GName → IProp GF) (rd : Bool) (q : Qp)
-    (Qd : ApplyNames → GName → GName → BNames → Fs.Ino → backend.Data → IProp GF) : Prop :=
+    (Qd : GName → ApplyNames → GName → GName → BNames → Fs.Ino → backend.Data → IProp GF) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ (ρo : ReqNames) (N : Nat) (γw γd γf lw γil : GName) (Ir : backend.BNames → IProp GF),
     N + 7 + bootWB ≤ backend.wbInit →
@@ -1554,7 +1554,7 @@ abbrev dataR.bootstrapBackend.specRtWired
             mvcc.api.mvccImage Dn (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜metaIdx Dn = W64 0⌝ ∨ srvCIPair γ.cl (metaIdx Dn) (metaTermOf Dn)) ∗
             (∃ mb, confAt γ.cl (uint.nat (metaIdx Dn)) mb ∗ confRowW γ.cl (metaIdx Dn) Dn mb) ∗
-            Qd γA γd γf d.γB i0 Dn) }}
+            Qd ρ γA γd γf d.γB i0 Dn) }}
 
 end specRtWiredSec
 
@@ -1570,13 +1570,38 @@ variable [go.BasicIntoValInj] [HasExt idIssueExt] [HasExt reflectExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
+/-- The writer selected by the boot transaction is the writer of the release gate.
+Keep that name available until the running server has installed its snapshot row. -/
+def selectedRestartActiveAt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
+    (γB : BNames) (i : Fs.Ino) (a : w64) (γ : ApplyNames) (ρ : GName) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  iprop((∃ (g : DataGB) (u : Nat) (r : GName × Fs.Ino × Option Nat × GName),
+    ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (some ρ)) ∗
+    selectedRestartWriterB c g.γb r γB ρ γ) ∗ bornMember c L γd)
+
+theorem selectedRestartActiveAt_forget (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
+    (γB : BNames) (i : Fs.Ino) (a : w64) (γ : ApplyNames) (ρ : GName) :
+    selectedRestartActiveAt c img eqD L γd γf WLb γB i a γ ρ ⊢
+      selectedRestartActive c img eqD L γd γf WLb γB i a γ := by
+  iintro H
+  iunfold selectedRestartActiveAt at H
+  icases H with ⟨Hrun, Hmem⟩
+  iunfold selectedRestartActive
+  iframe Hmem
+  iunfold selectedRestartRunCode
+  iexists ρ
+  iexact Hrun
+
 /-- Selected restart writer ticket bundle (twin of `selectedQd` using `selectedRestartActive`). -/
 def selectedRestartQd (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
-    (L : GooseLocalGS GF) (rd : Bool) (γA : ApplyNames) (γd γf : GName) (γB : BNames)
+    (L : GooseLocalGS GF) (rd : Bool) (ρ : GName) (γA : ApplyNames) (γd γf : GName) (γB : BNames)
     (i0 : Fs.Ino) (Dn : backend.Data) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(selectedRestartActive c img eqD L γd γf (WLb L γf) γB i0 (metaIdx Dn) γA ∗
+  iprop(selectedRestartActiveAt c img eqD L γd γf (WLb L γf) γB i0 (metaIdx Dn) γA ρ ∗
     ⌜γA.rd = rd⌝ ∗ floorNz γf ∗
     (∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) ∗
     monoNatLbOwn γf (uint.nat (metaIdx Dn)) ∗
@@ -2400,10 +2425,9 @@ theorem dataR.bootstrapBackend_holdsB_RtWired
     · ipureintro; exact HγB.2.2.2.2
     iframe Hrd Hfz Hfl Hdir
     isplitl [Hv]
-    · iunfold selectedRestartActive
+    · iunfold selectedRestartActiveAt
       iframe Hmem
-      iunfold selectedRestartRunCode
-      iexists ρ0, g, uint.nat (metaIdx D0), (γo, i0, r, γc)
+      iexists g, uint.nat (metaIdx D0), (γo, i0, r, γc)
       iframe Hs Hv Hguard
       ipureintro; exact ⟨hg, rfl, Nat.le_refl _⟩
     · iexists g; iframe HclB; ipureintro; exact hg
@@ -2495,11 +2519,10 @@ theorem dataR.bootstrapBackend_holdsB_RtWired
     · ipureintro; exact HγB.2.2.2.2
     iframe Hrd Hfz Hdir1
     isplitl [Hv1]
-    · iunfold selectedRestartActive
+    · iunfold selectedRestartActiveAt
       iframe Hmem
-      iunfold selectedRestartRunCode
       rw [hidx1]
-      iexists ρ1, g, uint.nat p.1, (γo', i1, some (uint.nat p.1), γc')
+      iexists g, uint.nat p.1, (γo', i1, some (uint.nat p.1), γc')
       iframe Hs Hv1 Hguard
       ipureintro; exact ⟨hg, rfl, Nat.le_refl _⟩
     isplitr
@@ -2531,7 +2554,7 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 
 /-- Member-level `selectedRestartQd` bundle. -/
 abbrev memberSelectedRestartQd (a : Inputs) (L : GooseLocalGS etcdDistGF) :
-    ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp etcdDistGF :=
+    GName → ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp etcdDistGF :=
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   selectedRestartQd (memberDataNU c d bl i) (image c d bl) sameImage
     (codeLbStar c d i (pinInputs a)) L true

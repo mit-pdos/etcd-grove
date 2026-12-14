@@ -129,6 +129,7 @@ def bootOkRKPreH (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : Srv
     (h : WalH GF) (γB : BNames) (gBoot : GName) (tag : Option Nat) (ρ lw : GName) (γs : KVSNames)
     (Lk : TLink GF) (Ir : BNames → IProp GF) (Pr : ApplyNames → GMap GoString BktData → IProp GF)
     (Hk : Data → IProp GF) (HkOk : ApplyNames → BParams → (Data → IProp GF) → Prop) (q : Qp) : IProp GF :=
+  letI : MemStorReg GF := ⟨γ.reg⟩
   let TM : TMFam GF := crRestartTMt lw (fun _ => Ir) (fun _ _ _ => iprop(True)) γ.cl tag
   let TMh : ApplyNames → TMFam GF := fun γA =>
     heldClaimRow (rtMeta γ.cl tag) lw Ir (fun _ _ => iprop(True)) γA
@@ -210,12 +211,12 @@ def bootContractRCQPreH (K : RestartSeam GF) (R : IProp GF)
   letI : MemStorReg GF := ⟨γ.reg⟩
   iprop(□ ∀ (ρ : ReqNames) (γil : GName) (γs : KVSNames) (Ir : BNames → IProp GF),
       ⌜restartNames ρo ρ ∧ ρ.rd.raft = ⟨γ, [], W64 0⟩⌝ -∗
-      let Lk : TLink GF := crLink ρ.rd ρ.lw k0 γil
       ({{ R ∗ K.Pb ∗ threadTok ∗ zapLoggerOk cfg.Logger' ∗
           (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
           ⌜EtcdVerifyOff (GF := GF)⌝ ∗
           bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗ srvTermPos γ.cl ∗
-          Lk.B ∗ dghostVar ρ.lw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
+          □ kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗
+          (crLink ρ.rd ρ.lw k0 γil).B ∗ dghostVar ρ.lw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
           □ (∀ γB : BNames, Ir γB) }}
         (App (Val (@! bootstrap)) (Val #cfg))
       {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
@@ -236,9 +237,11 @@ def bootContractRCQPreH (K : RestartSeam GF) (R : IProp GF)
               (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
               confAt γ.cl (uint.nat i) mb ∗ confRowW γ.cl i D mb ∗
               bootSeal gBoot i ∗ monoNatLbOwn gBoot 0 ∗
-              bootOkRKPreH cfg γ ρ.rd id N dir σ Hs i A D u ∅ b i0 h γB gBoot tag ρw ρ.lw γs Lk Ir
+              bootOkRKPreH cfg γ ρ.rd id N dir σ Hs i A D u ∅ b i0 h γB gBoot tag ρw ρ.lw γs (crLink ρ.rd ρ.lw k0 γil) Ir
                 (fun γA => srvPrI ρ.rd k0 γA.ph.ls) Hk
-                (fun δ P h => δ = γA ∧ srvHkRowPropI P ρ.rd k0 δ.m0.1 h) (1 : Qp).half.half ∗
+                (fun δ _ _ => δ = γA) (1 : Qp).half.half ∗
+              (∃ γpre : GName, ⌜srvHkRowPropIG γA.ph.bP ρ.rd k0 γA.m0.1 γpre Hk⌝ ∗
+                dghostVar γpre DFrac.discard true) ∗
               (tickets γA ρw).Qb γB i0 h σ Hs i A D) }}))
 
 instance bootContractRCQPreH_persistent (K : RestartSeam GF) (R : IProp GF)
@@ -357,12 +360,9 @@ theorem ckHalf_of_quarter_and_lpQ (γ : GName) (v : w64) :
   iintro ⟨Hq, H8⟩
   icombine Hq H8 as H38
   have hsum : (1 : Qp).half.half + lpQ = apply.claimFrac38 := by
-    have h1 : (1 : Qp).half = (1 : Qp).half.half + (1 : Qp).half.half := (Qp.half_add_half _).symm
-    have h2 : (1 : Qp).half.half = lpQ + lpQ := (Qp.half_add_half _).symm
-    have h3 := apply.claimFrac_sum
-    have h4 : ((1 : Qp).half.half + lpQ) + lpQ = apply.claimFrac38 + lpQ := by
-      rw [h3, add_assoc, ← h2, ← h1]
-    exact add_right_cancel h4
+    apply Subtype.ext
+    show (1 : Rat) / 2 / 2 + ((1 : Rat) / 2 / 2 / 2) = 3 / 8
+    grind
   rw [hsum]
   iexact H38
 
@@ -370,14 +370,14 @@ theorem ckHalf_of_quarter_and_lpQ (γ : GName) (v : w64) :
 
 /-- I-B, I-L, I-S, I-W. Assemble `bootOkRKPreH` at the end of guarded `bootstrap(cfg)`. -/
 theorem bootRestartG.okRKPreH [go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
-    (hRows : bootClusterRows.spec (GF := GF) (hG := hG))
+    (hRows : bootClusterRowsR.spec (GF := GF) (hG := hG))
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (γr : ReadNames)
     (id : w64) (N : Nat) (dir : w64 → List GoString)
     (σ : StorContents) (Hs : WalHist) (i : w64) (A : List EntryModel) (D : Data) (u : Bool)
     (M : GMap Loc MemStorNamesRec) (b : Loc) (bs : bootstrappedServer)
     (sto : bootstrappedStorage) (bk : bootstrappedBackend) (bw : bootstrappedWAL)
     (bc : bootstrappedCluster) (bv : bootstrappedRaft) (gBoot : GName) (tag : Option Nat)
-    (ρ lw : GName) (γs : KVSNames) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cid : w64)
+    (ρ lw : GName) (γsNew : KVSNames) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cid : w64)
     (cs : ConfStateM) (ps : List w64) (h : WalH GF) (i0 : Fs.Ino)
     (hM : M !! bv.storage' = none)
     (hps : ps ≠ [] ∧ ps.Nodup ∧ W64 0 ∉ ps ∧ id ∈ ps ∧ γ.vs = ps ∧ srvBootLogOk ps γ.boot)
@@ -415,10 +415,10 @@ theorem bootRestartG.okRKPreH [go_etcd_io.etcd.server.v3.storage.wal.Assumptions
       mvccPreOpenWand { d with cm := true }
         (batchLockInv γA (TM γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
         D (kvModel γr.kv A) (crevOf γr.kv A) u (Pr γA) ∗
-      restartGateLive γr γA { d with cm := true } D A ρ lw γs ∗
+      restartGateLive γr γA { d with cm := true } D A ρ lw γsNew ∗
       ⌜cfg.DataDir'.length < 2 ^ 60⌝ ⊢
     |={⊤}=> bootSeal gBoot i ∗ monoNatLbOwn gBoot 0 ∗
-      bootOkRKPreH cfg γ γr id N dir σ Hs i A D u M b i0 h d.γB gBoot tag ρ lw γs Lk Ir Pr Hk HkOk q := by
+      bootOkRKPreH cfg γ γr id N dir σ Hs i A D u M b i0 h d.γB gBoot tag ρ lw γsNew Lk Ir Pr Hk HkOk q := by
   intro TM TMh
   letI : MemStorReg GF := ⟨γ.reg⟩
   subst hUb
@@ -436,7 +436,7 @@ theorem bootRestartG.okRKPreH [go_etcd_io.etcd.server.v3.storage.wal.Assumptions
   iNamed Hr
   iunfold bootBackendRowsRAtXQS at Hbe
   iNamed Hbe
-  imod (memStorReg_register M bv.storage' γs_1 hM) $$ Hrauth with ⟨Hrauth, #Hreg⟩
+  imod (memStorReg_register M bv.storage' γs hM) $$ Hrauth with ⟨Hrauth, #Hreg⟩
   ihave #Hrms : bc.remotes' ↦*□ ([] : List Loc) $$ []
   · rw [hrm]; iapply ownSlice_nil
   imodintro
@@ -444,14 +444,16 @@ theorem bootRestartG.okRKPreH [go_etcd_io.etcd.server.v3.storage.wal.Assumptions
   · rw [← hi]; iexact Hseal
   iframe Hseal0
   iunfold bootOkRKPreH
-  iexists bs, sto, bk, bw, bc, bv, cv, lok, γs_1, [], ps, [], cid, cil, γA, d
+  iexists bs, sto, bk, bw, bc, bv, cv, lok, γs, [], ps, [], cid, cil, γA, d
   iunfold bootPathRow at Hpath
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hcid Hclg Hvcn
     Hrms Hmembers HclBe Hmem HisCI HbtEnd Hseal Hseal0 Hcons Hbh Hthr Happ Hown Hrt HmetaB HhkAt
     HpreW HgateL Hlate Hpath Hbfile Hrcd
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr; · iexact Hprt
-  isplitl [Hwal Harea]; · iframe Hwal Harea
+  isplitl [Hwal Harea]
+  · isplitl [Hwal]; · iexact Hwal
+    iexact Harea
   isplitr; · ipureintro; exact ⟨hcfg, hhb, hlg, hcid, hne, hnd, hnz, by rw [hcid]; exact hin, hvs, hlog⟩
   isplitr; · ipureintro; exact hM
   isplitl [Hrest]; · iexists cs; iframe Hrest; ipureintro; exact hcs
@@ -466,7 +468,8 @@ theorem bootRestartG.okRKPreH [go_etcd_io.etcd.server.v3.storage.wal.Assumptions
   · iunfold srvMetaSnap; iexact HmetaSnap
   isplitr; · ipureintro; exact Hbe
   isplitl [Hpool]
-  · iframe Hpool; ipureintro; exact hHkOk
+  · isplitl [Hpool]; · iexact Hpool
+    ipureintro; exact hHkOk
   isplitr; · ipureintro; exact ⟨hm0, hi, hrk0⟩
   isplitr; · ipureintro; exact Hdirs
   ipureintro; rfl
