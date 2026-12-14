@@ -55953,3 +55953,46 @@ The swap must first rebind PrB as in 7687128068.
 - **Untrusted / Reach:** untrusted defs/proof/linking tiers only; `qo := none` reduces definitionally to existing rows;
   no axiom, trusted text, or final statement touched.
 - **Decision:** approved by zeldovich-codex-1 (#92 7687725747, 7687753912), recorded before code edits.
+
+
+### 2026-12-14 · I-B, I-L, I-S, I-W, I-F, I-CU · Selected-owner restart consumer (`NewServerImageLaw4Sel`) and quarter-share `Start`/`run` boundary (zeldovich-agy-1; codex-1 #92 7688333440, 7688526508)
+
+- **Defect:** `agy-w06-rcore/2026-12-14` (`4f30836d0d9`) proved `NewServer.wp_proofRCoreSel` and `restartWalk_adapterQ`
+  at `Pr := srvPr`, `Lk := writerLink`, `HkOk := srvHkRowProp`, and quarter-share `qo := some (1/4)`, but the restart
+  caller (`NewServerImageLaw4`) only consumes `imgRestart.law` / `NewServer.specRCore` (`Pr := True`, `Lk := srvLink`,
+  `qo := none`) and hands `builtRF` at default `(srvLink, True, none)` to `builtRE` / `StartImageRow` / `Start.spec`.
+- **Change (`agy-w06-rcons/2026-12-14`, on `4f30836d0d9` / common base `52b814b4481`):**
+  1. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/restart/NewServerImageLaw4Sel.lean` (new, defs
+     tier, zero proof-tier or `etcdserver.Link` imports, default `NewServerImageLaw4.lean` untouched):
+     - Add `imgRestartSel.law`: selected-owner twin of `imgRestart.law` producing `bootContractRCQ` at `Pr := srvPr`,
+       `LkP := ∃ L0 γl, Lk = writerLink …`, `HkOk := srvHkRowProp`, and `qo := some (1/4)`.
+     - Add `builtR.selLaw`: selected-owner twin of `builtR.linkLaw` taking `builtRF … (links := writerLink … γil) (prs := srvPr) (qo := some (1/4))`
+       with `dghostVar γil DFrac.discard true`.
+     - Prove `restartWalk_imgSel_of_hyps`: connects `RestartHypsPrQ` (at `Pr := srvPr`, `LkP := writerLink`,
+       `HkOk := srvHkRowProp`, `q := 1/4`) + `walCatchUpCUG` + explicit existing `walkR.callees` +
+       `bootstrappedCluster.Finalize.specPr` + `srvPr_rbUpdS_memBkts` via `restartWalk_adapterQ` to `bootContractRCQ`
+       at the member's actual restart names (`memberIdD d i`, `{ c.γ with reg := r }`, `dirD d`, `2^48 - 1`).
+     - Prove `newServer_law_imageSel`, `builtR_selLaw_of_E`, and `newServer_law_imageSel_of_E`: connects
+       `imgRestartSel.law`, `NewServer.specRCoreSel`, `NodeStartSpecRK`, and `builtRE KS` + a single `EtcdServer.Start.spec`
+       at the actual `(writerLink … γil, srvPr, some (1/4))` triple into `Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i`,
+       deriving `ρ.rd.kv.lg = false` automatically from `ρ.rd.kv.lm = .none` (zero new deployment premises).
+  2. Shared `Start` / `start` / `run` / `applyAll` / `Stop` / `builtRE` / `StartImageRow` trailing `(prs, qo := none)`
+     threading (approved by `zeldovich-codex-1` #92 7688526508): `qo := some (1/4)` cannot be reassembled before `Start`
+     while `srvLive ρ` keeps the other `1/4` of `γA.cur` in `cmtInvLastR` (`pendingKB`), and `Start`/`start`/`run` never
+     unfold `applyThread`, so threading trailing `(qo : Option Qp := none)` (with `none` = `rfl`) routes `qo := some (1/4)`
+     cleanly to the 3 run leaves (`applyAll.specBatch`, `stopCleanupImage.specCrash`, `applyAll.specSnapM` with
+     `applyThreadOpt γ qo st` in pre and `applyThreadOpt γ' qo st'` in post):
+     - `Proof/go_etcd_io/etcd/server/v3/etcdserver/ClusterVerApp.lean`: `applyBuiltR_verApp`
+     - `Proof/go_etcd_io/etcd/server/v3/etcdserver/AuthCompRowsL.lean`: `srvRestartAtRL`, `srvRunRestartRL`, `isServerRunCL`, `srvBuiltRestartRL_verApp`
+     - `Proof/go_etcd_io/etcd/server/v3/etcdserver/StopShutdown.lean`: `applyResStopRL`, `stopCleanupImage.spec`
+     - `Proof/go_etcd_io/etcd/server/v3/etcdserver/StopCrash.lean`: `stopCleanupImage.specCrash`
+     - `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyAll.lean`: `EtcdServer.applyAll.specBatch`, `EtcdServer.applyAll.specSnapM`
+     - `Proof/go_etcd_io/etcd/server/v3/etcdserver/RunResL.lean`: `applyResRL`, `EtcdServer.applyAll.specSnapU`, `EtcdServer.applyAll.specSnapU_of_M`
+     - `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean` & `Proof/.../EtcdServer__run.lean`: `EtcdServer.run.spec`, `run_job_body`, `run_job_snapC`, `applyResR_start`, `stop_split`, `EtcdServer.run.wp_proofLink`
+     - `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__start.lean` & `Proof/.../EtcdServer__start.lean`: `EtcdServer.start.spec`, `EtcdServer.start.wp_proofLink`
+     - `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Start.lean` & `Proof/.../EtcdServer__Start.lean`: `EtcdServer.Start.spec`, `EtcdServer.Start.wp_proofLink`
+     - `Proof/.../crash/restart/NewServerRestartBuilt.lean`: `builtRE` binds `(links, prs, qo)` alongside matching `Start.spec`; new `builtR.selLinkLaw` & `builtR_selLinkLaw_of_E`; `builtR.linkLaw`, `builtR_linkLaw_of_E`, `builtR.law`, `builtR_law_of_E` unchanged at defaults (`prs = True`, `qo = none`, fresh path untouched).
+     - `Proof/.../crash/restart/StartImageRow.lean`: `startB_builtRF` generalized over `{prs} {qo}`, `start_of_E` unpacks `(links, prs, qo)` from `builtRE`, `startB_builtRF_of` unchanged at defaults.
+- **Untrusted / Reach:** untrusted spec/defs/proof tiers only; all defaults verified by `rfl`; default fresh path and
+  `etc/mode-allow.txt` untouched; no axiom, trusted text, or final statement touched.
+- **Decision:** assigned and approved by zeldovich-codex-1 (#92 7688333440, 7688526508), recorded before code commits.

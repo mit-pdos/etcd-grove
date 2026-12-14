@@ -54,11 +54,13 @@ deployment's (`startCfgOk`), the lease mode `.none` (the lessor's row is `builtR
 second arm). -/
 theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF)
     {links : ReadNames → Nat → GName → TLink GF}
-    (wp_Start : ∀ (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG) (some (K.modeAt s c0)) IL links)
+    {prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF}
+    {qo : Option Qp}
+    (wp_Start : ∀ (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG) (some (K.modeAt s c0)) IL links prs qo)
     (Hrb48 : receiptBound GF ≤ 2 ^ 48)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hcfg : startCfgOk cfg)
     (lg : Loc) (γn : NetNames GF) (idm : w64) :
-    server.MainLogger.startB (fun srv ρ E₀ γl => builtRF K cfg srv ρ E₀ lg γn idm .none γl links) true lg γn idm .none := by
+    server.MainLogger.startB (fun srv ρ E₀ γl => builtRF K cfg srv ρ E₀ lg γn idm .none γl links prs qo) true lg γn idm .none := by
   obtain ⟨hct, hcw, hmto, hcca⟩ := hcfg
   intro srv ρ E₀ γl
   iintro %Φ ⟨#Psrv, Hb, Htok⟩ HΦ
@@ -82,7 +84,8 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
   ihave Hslot := hslot $$ Hkeep
   ihave Hsb : isServerBuiltCL (some (K.modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
-      γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv)) (links ρ.rd k0 ρ.lw)
+      γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
+      (links ρ.rd k0 ρ.lw) (prs ρ.rd k0 γA.ph.ls) qo
       $$ [Hsb Hslot]
   · iunfold isServerBuiltCL
     simp only [rnWalTokLM, Bool.cond_true]
@@ -90,7 +93,8 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
   -- (#85 h36) the server's `ClusterVersion()` contract
   icases isServerBuiltCL_cv (some (K.modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
-    γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv)) (links ρ.rd k0 ρ.lw)
+    γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
+    (links ρ.rd k0 ρ.lw) (prs ρ.rd k0 γA.ph.ls) qo
     $$ Hsb with ⟨Hsb, #Hcvo⟩
   have h' := wp_Start srv γrn.commit0 true srv γA ci TM γa E ρ ρ.rd k0
     (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
@@ -157,7 +161,9 @@ theorem startB_builtRF_of (K : RestartSeam GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hcfg : startCfgOk cfg)
     (lg : Loc) (γn : NetNames GF) (idm : w64) :
     server.MainLogger.startB (fun srv ρ E₀ γl => builtRF K cfg srv ρ E₀ lg γn idm .none γl) true lg γn idm .none :=
-  startB_builtRF K srvStopLeft (links := fun γr _ lw => srvLink γr.raft.raft lw) (fun s c0 => wpL (K.modeAt s c0) (hok s c0)) Hrb48 cfg hcfg lg γn idm
+  startB_builtRF K srvStopLeft (links := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs := fun _ _ _ _ => iprop(True)) (qo := none)
+    (fun s c0 => wpL (K.modeAt s c0) (hok s c0)) Hrb48 cfg hcfg lg γn idm
 
 end start
 
@@ -188,8 +194,8 @@ theorem start_of_E (R : ImgR GF) (KS : RestartSeams GF)
   simp only [Robust.MemberDiskI.built, ImgR.IB, builtI]
   rw [hR]
   iunfold builtRE at Hb
-  icases Hb with ⟨%γw, %γd, %γf, %cfg, %links, %Hok, %Hstart, Hb⟩
-  iapply (startB_builtRF (KS L γw γd γf) srvStopLeft (links := links) Hstart Hrb48 cfg Hok.1 lg γn idm
+  icases Hb with ⟨%γw, %γd, %γf, %cfg, %links, %prs, %qo, %Hok, %Hstart, Hb⟩
+  iapply (startB_builtRF (KS L γw γd γf) srvStopLeft (links := links) (prs := prs) (qo := qo) Hstart Hrb48 cfg Hok.1 lg γn idm
     srv ρ E₀ γl) $$ [Hb Htok] HΦ
   iframe Hpkg Hb Htok
 

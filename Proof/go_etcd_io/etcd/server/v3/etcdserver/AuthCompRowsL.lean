@@ -129,9 +129,9 @@ def isServerBuiltCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : App
 /-- **`srvRestartAtR` at the start mode** (`srvRestartAtRL_none`): the snapshot path's resources `srvSnapOwnL lent`. -/
 def srvRestartAtRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (γw : GName)
-    (A₀ : List EntryModel) (ai : w64) (rt₀ : w64) (lw : GName) : IProp GF :=
+    (A₀ : List EntryModel) (ai : w64) (rt₀ : w64) (lw : GName) (qo : Option Qp := none) : IProp GF :=
   iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool) (g₀ : w64) (sa₀ : auth.AuthState),
-    applyThread γ st₀ ∗
+    applyThreadOpt γ qo st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
     applyBackend γ ci b ∗ ⌜srvBeTie E b⌝ ∗ ciApplying ci a t ∗
     ciRaftTerm γ.ci rt₀ ∗
@@ -145,7 +145,7 @@ def srvRestartAtRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Appl
 /-- **`srvRunRestartR` at the start mode** (`srvRunRestartRL_none`). -/
 def srvRunRestartRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (Er : RNEnv GF) (γn : RNNames GF)
-    (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (γw : GName) : IProp GF :=
+    (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (γw : GName) (qo : Option Qp := none) : IProp GF :=
   iprop(∃ (A₀ P : List EntryModel),
     ⌜Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧
       (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0) ∧
@@ -155,7 +155,7 @@ def srvRunRestartRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : App
       (clusterNoSnap γn.node.cl → A₀ = [])⌝ ∗
     (∃ ms : Loc, rnRaftStorageAddr (srvRAddr s) ↦□ ms ∗
       rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft γn.k0 A₀ γr.cursor γn.nl γn.snap0) ∗
-    srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw A₀ (W64 P.length) γn.t0 ρ.lw ∗
+    srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw A₀ (W64 P.length) γn.t0 ρ.lw qo ∗
     rnLoopTok γn P ∗ rnApplyTok γn P)
 
 /-- **What `run` needs, at the start mode** (`isServerRunCL_none`): `HRr` and the stop's slot at the mode. -/
@@ -166,13 +166,14 @@ def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     (SP : IProp GF := iprop(False)) (DQ : IProp GF := iprop(True))
     (LW : IProp GF := rnWalTokL γn (srvRAddr s))
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (qo : Option Qp := none) : IProp GF :=
   iprop("#Hsrv" ∷ isServerC C s γ ci TM E ρ γr Lk PrW ∗
     "#Hsa" ∷ isServerApplyAll s γr ∗
     "#Hmid" ∷ srvMemberIDAddr s ↦□ γn.id ∗
     "#HmetaSnap" ∷ srvMetaSnap γr.raft.raft.cl γ ∗
     "#Hrn" ∷ isRaftNode Er γn (srvRAddr s) ∗
-    "HRr" ∷ srvRunRestartRL lent C s γ ci b E ρ γr k0 Er γn ai₀ at₀ c₀ x₀ ρ.wait ∗
+    "HRr" ∷ srvRunRestartRL lent C s γ ci b E ρ γr k0 Er γn ai₀ at₀ c₀ x₀ ρ.wait qo ∗
     "Hrunh" ∷ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half) ∗
     "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗ "Hwtl" ∷ LW ∗
     "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
@@ -447,13 +448,14 @@ theorem isServerBuiltCL_lead (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) 
 /-- `srvBuiltRestartR_verApp` at the mode. -/
 theorem srvBuiltRestartRL_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
     (hE : srvEnvOk s γk γ ci E cl γr0 lw) (lent : Option (SrvLent GF)) (C : AuthC) (b : GoInterface)
-    (γr : ReadNames) {k0 : Nat} (γn : RNNames GF) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) :
-    srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ lw ⊢ ∃ γcv bv, membership.rcVerAppAt cl γcv bv ∗
-      (∀ b', membership.rcVerAppAt cl γcv b' -∗ srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ lw) := by
+    (γr : ReadNames) {k0 : Nat} (γn : RNNames GF) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV)
+    (qo : Option Qp := none) :
+    srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ lw qo ⊢ ∃ γcv bv, membership.rcVerAppAt cl γcv bv ∗
+      (∀ b', membership.rcVerAppAt cl γcv b' -∗ srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ lw qo) := by
   iintro H
   iunfold srvBuiltRestartRL at H
   icases H with ⟨%P, %HP, Hms, Hloop, Happ, Happly, Hso⟩
-  ihave ⟨%γcv, %bv, Hva, Hback⟩ := applyBuiltR_verApp hE C b γr ai₀ c₀ x₀ _ _ _ $$ Happly
+  ihave ⟨%γcv, %bv, Hva, Hback⟩ := applyBuiltR_verApp hE C b γr ai₀ c₀ x₀ _ _ _ qo $$ Happly
   iexists γcv, bv
   iframe Hva
   iintro %b' Hva

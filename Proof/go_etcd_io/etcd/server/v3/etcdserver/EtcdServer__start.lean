@@ -78,6 +78,7 @@ the read side from the component's row (`acRes_read`), the compactor's run with 
 theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
     (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
+    (qo : Option Qp := none)
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZS : zap.String.spec (GF := GF) (hG := hG))
@@ -95,7 +96,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     (hVS : semver.Version.String.spec (GF := GF) (hG := hG))
     (hVC : version.Cluster.spec (GF := GF) (hG := hG))
     (hGW : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG))
-    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) lent IL links prs)
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) lent IL links prs qo)
     (hAW : EtcdServer.ApplyWait.spec (GF := GF) (hG := hG))
     (hDone : EtcdServer.Done.spec (GF := GF) (hG := hG))
     (hStop : EtcdServer.Stopping.spec (GF := GF) (hG := hG))
@@ -108,7 +109,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     (hRI : raftNode.ReadIndex.spec (GF := GF) (hG := hG))
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
-    EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links prs := by
+    EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links prs qo := by
   intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
   let C : AuthC := .on γa
   wp_start as ⟨%hC, Hb⟩
@@ -347,7 +348,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
   subst Hclveq
   -- (AR-8) the apply thread's share of the cluster's version slot, borrowed from its built resources
   -- (the apply loop not started yet) for the three `ClusterVersion()` calls, given back after them
-  ihave ⟨%γv, %bv, Htok, HBrBack⟩ := srvBuiltRestartRL_verApp HenvF _ _ _ _ _ _ _ _ _ $$ HBr
+  ihave ⟨%γv, %bv, Htok, HBrBack⟩ := srvBuiltRestartRL_verApp HenvF _ _ _ _ _ _ _ _ _ qo $$ HBr
   ihave Htok : membership.rcVerTok (GF := GF) fv.cluster (some (γv, bv)) $$ [Htok]
   · rw [membership.rcVerTok_some]; iexact Htok
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
@@ -557,7 +558,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
   icases srvSnapOwnL_ro lent s ci E γr γ _ $$ Hso with ⟨Hso, #Hsnapb⟩
   have hg₀ : ai₀ + W64 γn.a0.length = g₀ := by obtain ⟨-, -, h⟩ := Hlo; word
   rw [hg₀]
-  ihave Hstart : srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw γn.a0 (W64 P.length) γn.t0 ρ.lw $$
+  ihave Hstart : srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw γn.a0 (W64 P.length) γn.t0 ρ.lw qo $$
       [Hth Hbe Hca Hrt Halg Hbm Hrdk Hbo Hua Hkv HRA Hres Hrdat Hao Hkr Hrest Hap Hfs Htok Hwg1 HRD Hso]
   · iunfold srvRestartAtRL
     iexists st₀, a, t, f, g₀, sa₀
@@ -744,7 +745,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
   -- ghost log `γn.a0`, rows 6 and 7 from row 8 in the raft node (Q38 (a), `srvRunRows_of_rn`)
   ihave %Hrows := srvRunRows_of_rn Er γn (srvRAddr s) $$ Hrn
   ihave %Hrmode := isRaftNode_mode Er γn (srvRAddr s) $$ Hrn
-  ihave HRr : srvRunRestartRL lent C s γ ci b E { ρ with wait := γw } γr k0 Er γn ai₀ at₀ c₀ x₀ γw
+  ihave HRr : srvRunRestartRL lent C s γ ci b E { ρ with wait := γw } γr k0 Er γn ai₀ at₀ c₀ x₀ γw qo
       $$ [Hsnap Hstart Hloop Happly]
   · iunfold srvRunRestartRL
     iexists γn.a0, P
@@ -882,7 +883,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
     EtcdServer.start.spec (GF := GF) (hG := hG) lent IL :=
-  EtcdServer.start.wp_proofLink (lent := lent) (IL := IL) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True))
+  EtcdServer.start.wp_proofLink (lent := lent) (IL := IL) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) none
     hLg hInfo hZS hZU hWN hTL hTLW hTLT hNR hNN
     hMID hCl hRCID hIDS hVS hVC hGW hRun hAW hDone
     hStop hLC hFC hNRID hRT hAI hRSt hRI hSt

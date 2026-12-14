@@ -120,9 +120,9 @@ theorem srvRestM_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv G
 /-- `roVerApp` through `applyBuiltR`. -/
 theorem applyBuiltR_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
     (hE : srvEnvOk s γk γ ci E cl γr0 lw) (C : AuthC) (b : GoInterface) (γr : ReadNames) {k0 : Nat} (ai₀ c₀ : w64)
-    (x₀ : apply.ApplyKV) (A₀ : List EntryModel) (ai rt₀ : w64) :
-    applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ A₀ ai rt₀ lw ⊢ ∃ γcv bv, membership.rcVerAppAt cl γcv bv ∗
-      (∀ b', membership.rcVerAppAt cl γcv b' -∗ applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ A₀ ai rt₀ lw) := by
+    (x₀ : apply.ApplyKV) (A₀ : List EntryModel) (ai rt₀ : w64) (qo : Option Qp := none) :
+    applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ A₀ ai rt₀ lw qo ⊢ ∃ γcv bv, membership.rcVerAppAt cl γcv bv ∗
+      (∀ b', membership.rcVerAppAt cl γcv b' -∗ applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ A₀ ai rt₀ lw qo) := by
   iintro H
   iunfold applyBuiltR at H
   icases H with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, H1, %H2, H3, %Hbt, H4, H5, H6, H7, H8, H9, H10, H11,
