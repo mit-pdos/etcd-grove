@@ -154,6 +154,29 @@ theorem ciRaiseKit_saved (g : GName) (γn : RNNames GF) (γ : ApplyNames) (rtm o
   ihave %hk := Hseal $$ %k Hbi
   ipureintro; omega
 
+/-- I-L. (D1 (b)) **The saved reload**: the installed image's pair at a nonzero mirror certified for its index. -/
+theorem ciSaved_reload (g : GName) (cl : Cluster) (greg gdn : GName) (j tI rt : w64) (hrt : rt ≠ W64 0) :
+    □ srvCIPair (GF := GF) cl j tI ∗ srvRtCert cl j rt ⊢ ciSavedAt g cl greg gdn j tI rt := by
+  iintro ⟨#Hp, #Hc⟩
+  iunfold ciSavedAt
+  isplitl
+  · iunfold srvCIP; iframe Hp; ileft; ipureintro; exact hrt
+  iright; iexact Hc
+
+/-- I-L. (D1 (b), codex-1's check) The saved reload from the batch's `rnRtOk` at a nonzero term covering the index. -/
+theorem ciSaved_reload_rtOk (g : GName) (γn : RNNames GF) (greg gdn : GName) (j tI rt : w64) (n : Nat)
+    (hrt : rt ≠ W64 0) (hj : uint.nat j ≤ n) :
+    □ srvCIPair (GF := GF) γn.node.cl j tI ∗ rnRtOk γn rt n ⊢ ciSavedAt g γn.node.cl greg gdn j tI rt := by
+  iintro ⟨#Hp, #Hr⟩
+  iapply (ciSaved_reload g γn.node.cl greg gdn j tI rt hrt)
+  iframe Hp
+  iunfold rnRtOk at Hr
+  icases Hr with ⟨-, (⟨%hz, -⟩ | ⟨%c, #Hc, %hn, -, -⟩)⟩
+  · exact absurd hz hrt
+  iunfold srvRtCert
+  iexists c; iframe Hc; ipureintro
+  have := uint_nat_eq j; omega
+
 /-- I-L. (layer C, C3) **The saved mirror row** (`applyResRL`'s `MirK` for the saved instance): the restart mirror
 `rnMirrorA0` and a boot seal at an index within the boot log. -/
 def savedMirK (g : GName) (γn : RNNames GF) (rt : w64) (n : Nat) : IProp GF :=

@@ -56756,6 +56756,19 @@ The swap must first rebind PrB as in 7687128068.
   instance: `MirK := rnMirrorA0 ∗ ∃ opened ≤ |a0|, bootSeal g opened`, its laws from `ciTripKit_saved`,
   `raise_saved` (`wp_ready_set`'s argument) and `rnMirrorA0_next`. The run's other arms (the snapshot payload, start,
   stop) stay at the defaults until D.
+- Amendment D1 (2026-12-14, the snapshot replacement walk at the CI/hook predicates and a tag-indexed batch-lock
+  family; proposed in post-32a, approved by codex-1 #92 7700552442 with details, agy-1 #92 7700599149 (the family's
+  producer), codex-1 #92 7700650506 (the fresh reload)). `applySnapshot_walk`, `applySnapshot.specSnapM` (both arms)
+  and `applyAll.specSnapM` take `CIPc` (default `srvCIP`), `HkS` (default `hookSpec`) and a family `TMs cl tag π γB P Ir Q`
+  (default `metaTMR`, tag ignored; `Ir`/`Q` explicit as in `rtMeta`/`srvMetaSnap`). The old generation keeps its incoming
+  tag; the new backend gets `some (uint.nat j)`, `j` the installed image's `Metadata.Index`. Laws: (a) the new backend's
+  hook, `h34`-shaped at `isServerCI … (CIPc cl …)` giving `HkS` (default `hGTP`; saved `wp_postlock_savedQ_ci`); (b) the
+  reload's pair, `rt ≠ 0 → □ srvCIPair cl j tI ∗ srvRtCert cl j rt ∗ srvLatePub lw γr E ⊢ CIPc cl greg gdn j tI rt`
+  (default and restart discard the certificate and the publication; fresh uses `srvLatePub_latePublished`; the walk
+  copies `#HlpS` from `#Hsrv` before its unfold; the certificate at the mirror from the caller's mirror row); (c) the pre
+  takes `∀ tag, srvMetaSnap cl γA (TMs cl tag …)` (producers: `metaSnap_rdTrue_TM`, `metaSnap_rdTrueG_TM`), used at the
+  actual incoming and installed tags. The selected caller (`run_job_snapC`) takes `memberSelected_install` at `ρ0` with
+  `srvRetired ρ0`, the next ticket from `pendingMd`.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
