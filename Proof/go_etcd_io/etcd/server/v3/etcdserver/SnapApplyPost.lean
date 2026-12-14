@@ -326,7 +326,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   -- (claim tie step 4) the new backend's claim ghost's apply-thread half, at the claim the walk loaded
   have hA3 : claimOfP d.P D = srvClaimM γr A' := by
     rw [claimOfP_KB d D]; exact hcl
-  ihave HckN : dghostVar (GF := GF) π0.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A') $$ [HckN]
+  ihave HckN : dghostVar (GF := GF) π0.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A') $$ [HckN]
   · rw [← hA3]; iexact HckN
   ihave HRest : srvRestM (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)
       ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL) γr k0 A' $$ [HRest Hclh HckN HokN Hle]

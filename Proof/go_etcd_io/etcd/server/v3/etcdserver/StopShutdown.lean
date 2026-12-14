@@ -744,7 +744,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost, for the stop's observation
   ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
   icases Hclh with ⟨-, Hck, -⟩
-  ihave Hck : dghostVar (GF := GF) B.γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM C.γr G) $$ [Hck]
+  ihave Hck : dghostVar (GF := GF) B.γ.ph.ck (DFrac.own apply.claimFrac38) (srvClaimM C.γr G) $$ [Hck]
   · rw [← hγck]; iexact Hck
   ihave ⟨%f, %Hfb, HRs, -, -, -⟩ := srvRestRpMB_open B.E C.γr G rG $$ HRs
   rw [hRO]

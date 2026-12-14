@@ -69,6 +69,37 @@ theorem closeId_srvQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadName
       (lpAdv_id γw γ.ph γr E A m (uint.Z s.k) hlen.symm hcl))) $$ Hinv Ht [Hu] Hst
   iframe Hu Hp Hlb
 
+/-- (2026-12-14, #92 7705547907) **The lease-primary close at the server's link**: `closeId_srvQ` with the claim slot
+moved by the thread's `⅜` at the claim of `A ++ [m]` (`lpAdv_share`), given back. -/
+theorem closeIdLP_srvQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+    (A : List EntryModel) (m : EntryModel) (hp : s.pending = true) (hk : uint.Z s.k = uint.Z s.p + 1)
+    (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z s.k)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) :
+    inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
+      srvRLogLb γr.raft (A ++ [m]) -∗ unbumpWit γw -∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (kvClaim γr.kv (A ++ [m])) -∗ applyThreadQ γ q s ={⊤}=∗
+      applyThreadQ γ q { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend ∗ unbumpWit γw ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (kvClaim γr.kv (A ++ [m])) := by
+  iintro #Hinv #Hp #Hlb Hu Hck Hst
+  ihave #Ht : iprop(□ (True : IProp GF)) $$ []
+  · imodintro; itrivial
+  have hL : iprop(unbumpWit γw ∗ (srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗
+        dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (kvClaim γr.kv (A ++ [m]))) ∗
+        (srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]))) ∗ consLk γ (srvLink γr.raft.raft γw) s ⊢
+      |==> (iprop(unbumpWit γw ∗ (srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗
+        dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (kvClaim γr.kv (A ++ [m])))) ∗
+        consLk γ (srvLink γr.raft.raft γw) { k := s.k, p := s.k, eff := s.k, pending := false }) := by
+    iintro H
+    imod (lkStep_srvLink_closeIdK γ γr.raft.raft γw _ _ s hk
+      (fun nm => closeIdR_of_pub γw γr E A m s.k hlen hid nm)
+      (lpAdv_share γw γ.ph γr E (A ++ [m]) apply.claimFrac38 (uint.Z s.k)
+        (by simp only [List.length_append, List.length_singleton]; push_cast; omega))) $$ H with ⟨Hu, HR, HL⟩
+    imodintro; iframe Hu HR HL
+  imod (writes_doneRQ (Rw := TRow.triv) γ q s hp (srvLink γr.raft.raft γw) _ _ hL) $$ Hinv Ht [Hu Hck] Hst
+    with ⟨Hst, Htok, Hu, -, -, Hck⟩
+  · iframe Hu Hp Hlb Hck
+  imodintro; iframe Hst Htok Hu Hck
+
 /-- `skip_done_srv` at `applyThreadOpt γ qo` (`skip_done_srvQ` at `qo.getD (1/2)`). -/
 theorem skip_done_srvOpt (qo : Option Qp) (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
     (A : List EntryModel) (m : EntryModel) (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)

@@ -66,13 +66,13 @@ theorem snapLink_writer (γr : ReadNames) (γw : GName) (k0 : Nat) (γil : GName
     iframe Hu HX
     iapply writerLink_close_opened (γ.withPh π) γr γw k0 γil s' nm $$ [$Hp $HL $Hil]
   restore γ nm n s A pd hn hok he := by
-    iintro ⟨Ho, Hm, #HA, HL⟩
+    iintro ⟨Ho, Hm, #HA, HL, Hsl⟩
     iunfold lentOut at Ho
     icases Ho with ⟨#Hp, Ho⟩
     icases writerLink_opened γ γr γw k0 γil s nm $$ [$Hp $HL] with ⟨HL, Hil⟩
     ihave Ho' : lentOut (GF := GF) γw nm n $$ [Ho]
     · iunfold lentOut; iframe Hp Ho
-    imod srvLink_relink_restore γ γr.raft.raft γw nm n s A pd hn hok he $$ [$Ho' $Hm $HA $HL] with ⟨HL, Hh⟩
+    imod srvLink_relink_restore γ γr.raft.raft γw nm n s A pd hn hok he $$ [$Ho' $Hm $HA $HL $Hsl] with ⟨HL, Hh⟩
     imodintro
     iframe Hh
     iapply writerLink_close_opened γ γr γw k0 γil s nm $$ [$Hp $HL $Hil]

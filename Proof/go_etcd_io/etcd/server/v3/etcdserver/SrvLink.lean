@@ -825,6 +825,83 @@ theorem lkStep_srvLink_relink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R
   · omega
   · rw [hpd] at h'; exact absurd h' (by decide)
 
+/-- (2026-12-14) `lkStep_srvLink_relink` with the claim slot's resource `R` given back (the row resource `Rh` apart):
+the lease-primary close's `⅜` (`lpAdv_share`). -/
+theorem lkStep_srvLink_relinkK (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R Rh : IProp GF)
+    (s s' : ApplyState) (hp : uint.nat s.p ≤ uint.nat s'.p)
+    (hpd : s'.pending = false)
+    -- (2026-12-14) the claim slot's move to `s'.p`, from `R` (given back)
+    (hj1 : uint.Z s'.p = uint.Z s.p + 1) (hc : lpAdv γ γw γ0.ph (uint.Z s'.p) R)
+    (h : ∀ (nm : SrvLate) (A : List EntryModel),
+      Rh ∗ latePub γw nm ∗ srvRLogLb (lateRN γ nm) A ∗ idRows γ nm (uint.Z s.eff) (uint.Z s.p) ∗
+        ⌜ixLinkOk s (uint.Z nm.ai0 + A.length) ∧ uint.Z nm.ai0 + A.length ≤ uint.Z s.p⌝ ⊢
+      ∃ A' : List EntryModel, srvRLogLb (lateRN γ nm) A' ∗ idRows γ nm (uint.Z s'.eff) (uint.Z s'.p) ∗
+        ⌜kvModel nm.γk A' = kvModel nm.γk A ∧ ixLinkOk s' (uint.Z nm.ai0 + A'.length)⌝) :
+    (unbumpWit (GF := GF) γw ∗ R ∗ Rh) ∗ consLk γ0 (srvLink γ γw) s ⊢
+      |==> (unbumpWit γw ∗ R ∗ consLk γ0 (srvLink γ γw) s') := by
+  iintro ⟨⟨Hu, HR, HRh⟩, HL⟩
+  iunfold consLk at HL
+  iunfold consLk
+  iunfold unbumpWit at Hu
+  icases Hu with ⟨%nm', #Hp', Hu⟩
+  icases HL with (HB | ⟨He, HI⟩)
+  · iexfalso; icases HB with ⟨HB, -⟩; iapply srvLink_B_pub γ γw nm' $$ [$Hp' $HB]
+  rw [srvLink_IL, srvLink_IL]
+  icases HI with ⟨%nm, #Hp, HL⟩
+  iunfold latePub at Hp Hp'
+  icombine Hp Hp' gives %Hn
+  obtain ⟨-, Hn⟩ := Hn
+  have Hn' := Option.some_inj.mp Hn
+  subst nm'
+  icases HL with (⟨HL, Hf, Hs⟩ | HL)
+  rotate_left
+  · imodintro
+    isplitl [Hu]
+    · iunfold unbumpWit; iexists nm; iunfold latePub; iframe Hp Hu
+    iframe HR
+    iright; iframe He; iexists nm; iunfold latePub; iframe Hp; iright
+    iunfold lentAt at HL
+    iunfold lentAt
+    icases HL with ⟨-, HL⟩
+    iframe HL
+    ipureintro; exact hpd
+  iunfold ixLinkAt at HL
+  icases HL with ⟨%pd, %A, Hm, #Hlb, Hc, %Hok, #Hr, Hb⟩
+  icases Hb with (⟨-, Hb⟩ | ⟨%Hle, Hb⟩)
+  · iexfalso
+    iapply (token_exclusive (GF := GF) nm.γu) $$ Hu Hb
+  ihave #Hp2 : latePub γw nm $$ []
+  · iunfold latePub; iexact Hp
+  icases lpSlotN_adv γ γw nm γ0.ph s s' R hj1 hc $$ [$HR $Hp2 $Hs] with ⟨HR, Hs⟩
+  icases h nm A $$ [$HRh $Hp2 $Hlb $Hr] with ⟨%A', #Hlb', #Hr', %Heq, %Hok'⟩
+  · ipureintro; exact ⟨Hok, Hle⟩
+  imod mono_nat_own_update (uint.nat s'.p) hp $$ Hc with ⟨Hc, -⟩
+  imodintro
+  isplitl [Hu]
+  · iunfold unbumpWit; iexists nm; iunfold latePub; iframe Hp Hu
+  iframe HR
+  iright
+  iframe He
+  iexists nm
+  iunfold latePub
+  iframe Hp
+  ileft
+  iframe Hf Hs
+  iunfold ixLinkAt
+  iexists pd, A'
+  rw [Heq]
+  iframe Hm Hlb' Hc Hr'
+  isplitr
+  · ipureintro
+    exact Hok'
+  iright
+  iframe Hb
+  ipureintro
+  unfold ixLinkOk at Hok'
+  rcases Hok' with h' | ⟨h', _⟩
+  · omega
+  · rw [hpd] at h'; exact absurd h' (by decide)
+
 /-- (d6 §13.5's Q3, option (a); d6 a5, gap (i)) **A skipped entry leaves an identity row** (`skip_doneR` at `R`:
 `p := i = p + 1`, nothing in flight): `R` (the skipped entry's "KV step is the identity" fact) gives the row of
 `i` at the published names, so the rows cover `(eff, i]`; the prefix stays, its end in `[eff, p] ⊆ [eff, i]`. A
@@ -884,6 +961,40 @@ theorem lkStep_srvLink_closeId (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (
     (unbumpWit (GF := GF) γw ∗ R) ∗ consLk γ0 (srvLink γ γw) s ⊢
       |==> (unbumpWit γw ∗ consLk γ0 (srvLink γ γw) { k := s.k, p := s.k, eff := s.k, pending := false }) :=
   lkStep_srvLink_relink γ0 γ γw R s _ (by dsimp only; word) rfl hk hc (fun nm A => by
+    iintro ⟨HR, #Hp, #Hlb, #Hr, %Hok2⟩
+    obtain ⟨Hok, he⟩ := Hok2
+    icases h nm $$ [$HR $Hp] with ⟨%Ak, #Hlk, #Hik, %Hend⟩
+    have hlo : uint.Z s.eff ≤ uint.Z nm.ai0 + A.length := by
+      unfold ixLinkOk at Hok; rcases Hok with Hok | ⟨_, Hok⟩ <;> omega
+    have hpos : 0 < Ak.length := by omega
+    iunfold idRow at Hik
+    ihave %Hid' := Hik $$ Hlk []
+    · ipureintro; exact Hend
+    ihave #Hlk' := srvRLogLb_mono (lateRN γ nm) Ak.dropLast Ak (List.dropLast_prefix Ak) $$ Hlk
+    ihave %Hag := idRows_agree γ nm (uint.Z s.eff) (uint.Z s.p) A Ak.dropLast ⟨hlo, he⟩
+      ⟨by rw [List.length_dropLast]; omega, by rw [List.length_dropLast]; omega⟩ $$ [$Hr $Hlb $Hlk']
+    iexists Ak
+    iframe Hlk
+    isplitl
+    · unfold idRows
+      imodintro
+      iintro %j %hj
+      exfalso; dsimp only at hj; omega
+    ipureintro
+    refine ⟨by rw [Hid', Hag], ?_⟩
+    unfold ixLinkOk
+    left; dsimp only; omega)
+
+/-- (2026-12-14) `lkStep_srvLink_closeId` with the claim slot's resource `R` given back (`lkStep_srvLink_relinkK`). -/
+theorem lkStep_srvLink_closeIdK (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R Rh : IProp GF) (s : ApplyState)
+    (hk : uint.Z s.k = uint.Z s.p + 1)
+    (h : ∀ nm : SrvLate, Rh ∗ latePub γw nm ⊢
+      ∃ Ak : List EntryModel, srvRLogLb (lateRN γ nm) Ak ∗ idRow γ nm (uint.Z s.k) ∗
+        ⌜uint.Z nm.ai0 + Ak.length = uint.Z s.k⌝)
+    (hc : lpAdv γ γw γ0.ph (uint.Z s.k) R) :
+    (unbumpWit (GF := GF) γw ∗ R ∗ Rh) ∗ consLk γ0 (srvLink γ γw) s ⊢
+      |==> (unbumpWit γw ∗ R ∗ consLk γ0 (srvLink γ γw) { k := s.k, p := s.k, eff := s.k, pending := false }) :=
+  lkStep_srvLink_relinkK γ0 γ γw R Rh s _ (by dsimp only; word) rfl hk hc (fun nm A => by
     iintro ⟨HR, #Hp, #Hlb, #Hr, %Hok2⟩
     obtain ⟨Hok, he⟩ := Hok2
     icases h nm $$ [$HR $Hp] with ⟨%Ak, #Hlk, #Hik, %Hend⟩

@@ -333,12 +333,25 @@ local macro "repack" : tactic => `(tactic| (
     iframe Hw Hwok' HRD
   iexact Hrdat))
 
+/-- (2026-12-14) An admitted admin request is not a lease-primary one. -/
+theorem adminKindOk_nonLP (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
+    apply.dispatchKind rq ≠ .leasePrimary := by
+  intro hk; unfold apply.adminKindOk at h; rw [hk] at h; first | exact h | simp at h
+
+/-- (2026-12-14) A request of `kvCover` is not a lease-primary one. -/
+theorem kvCover_nonLP (rq : apply.IRRModel) (h : kvCover rq) : apply.dispatchKind rq ≠ .leasePrimary := by
+  intro hk; unfold kvCover at h; rw [hk] at h; first | exact h | simp at h
+
 set_option hygiene false in
 /-- The hook's triple and the closing of `Q` (the premise `apply.Apply`'s triples take with `v3`), at the caller's
 verdict `X` (Finding 11's F11-a): the hook's triple with the unbumped witness framed, the close at the server's channel
 (`hookClose_srv`), whose identity case takes `hid` (the entry's KV step the identity, from the outcome fact at the log
 kept). -/
-local macro "hook_pre" X:term:max hid:term:max bl:term:max hbl:term:max : tactic => `(tactic| (
+local macro "hook_pre" X:term:max hid:term:max bl:term:max hbl:term:max hnl:term:max : tactic => `(tactic| (
+  -- (2026-12-14, #92 7705547907) not a lease-primary entry: it leaves the claim (`hclE`)
+  have hnlP : apply.dispatchKind rq ≠ .leasePrimary := $hnl
+  have hclE : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A :=
+    kvClaim_snoc_nonLP γr.kv A m (fun rq' hd' => by rw [hdec] at hd'; cases hd'; exact hnlP)
   icases srvBeOwnLent_poolQ s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hpl, Hrt, HlhB, HubB, Hq, Hbo⟩
   -- (the claim tie's ghost) the lease-primary applier's resource, lent (`srvLrOwn_lend`)
   ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lend s γ ci TM E ρ γr dB Hd (CIP := CIPc γr.raft.raft.cl) (HkS := HkSp) $$ HsrvL Hgr Hq
@@ -346,7 +359,7 @@ local macro "hook_pre" X:term:max hid:term:max bl:term:max hbl:term:max : tactic
   ihave #HnxE : iprop(□ E.NxT (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1) $$ []
   · rw [srvEnvOk_nxT HEo]; simp only [ReqNames.raft, Hrd]; rw [← hKm]; imodintro; iexact HnxT
   ihave Hwt := srvWT_at E dB Hd $$ Hwt
-  ihave Hhk := bkToks_srv (BLf := $bl) (Ch := srvApi.srvChan γ ρ.lw) (c := x.chain) (rq := rq) (log := x.log) true E dB Hd
+  ihave Hhk := bkToks_srv (BLf := $bl) (hnl := hnlP) (Ch := srvApi.srvChan γ ρ.lw) (c := x.chain) (rq := rq) (log := x.log) true E dB Hd
     (srvIds E (appliedTableM γr A).ids) $X
     iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
       ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
@@ -373,19 +386,76 @@ local macro "hook_pre" X:term:max hid:term:max bl:term:max hbl:term:max : tactic
         (fun hr => ⟨hbn, hbP, hbt dB Hd, $hbl hr⟩))
       iapply (hCIK.1 _ _ _ _ _ _); rw [← HEf]; iexact Hhook
     · rw [HEP]
-      iapply (hookClose_srvOpt qo γ TM γr ρ.lw E A m st ci b rt hiA hpre $hid) $$ Hinv Hlp HAm
+      iapply (hookClose_srvOpt qo γ TM γr ρ.lw E A m st ci b rt hiA hpre $hid hclE) $$ Hinv Hlp HAm
+  ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
+  · iunfold apply.applyTok; iexact Hmr))
+
+set_option hygiene false in
+/-- (2026-12-14, #92 7705547907) `hook_pre` at a lease-primary entry (`hl`): the tokens with the lease-primary close
+(`bkToks_srvLP`), at the claim `kvClaim γr.kv A` the thread holds, closed by `lpCl_link` at the server's link. -/
+local macro "hook_preLP" X:term:max bl:term:max hbl:term:max : tactic => `(tactic| (
+  have hcSL : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A + W64 1 :=
+    kvClaim_snoc_LP γr.kv A m rq Htyp hdata hv hdec hl.1
+  have hnwL : kvClaim γr.kv A + W64 1 ≠ kvClaim γr.kv A := by
+    intro h; have := congrArg (fun x : w64 => uint.Z x) h; simp only at this; word
+  icases srvBeOwnLent_poolQ s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hpl, Hrt, HlhB, HubB, Hq, Hbo⟩
+  ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lend s γ ci TM E ρ γr dB Hd (CIP := CIPc γr.raft.raft.cl) (HkS := HkSp) $$ HsrvL Hgr Hq
+  imod srvNxT_entryOpt qo γ st γr ρ.lw E A m hiA hpre.2.1 hpre.2.2.1 $$ Hinv Hlp HAm HlhB Hst with ⟨HlhB, Hst, #HnxT⟩
+  ihave #HnxE : iprop(□ E.NxT (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1) $$ []
+  · rw [srvEnvOk_nxT HEo]; simp only [ReqNames.raft, Hrd]; rw [← hKm]; imodintro; iexact HnxT
+  ihave Hwt := srvWT_at E dB Hd $$ Hwt
+  ihave #HbhB : srvBeHooked s γ ci γr.raft.raft.cl E $$ []
+  · icases Halm with ⟨-, #Hbh, -⟩; iexact Hbh
+  iunfold srvBeHooked at HbhB
+  icases HbhB with ⟨%Bh, %bhh, %lghh, %gxh, %Hbhp, -⟩
+  obtain ⟨HtieB, hKB, -, hPkB, -, -, hγckB, -, hbn, hbP, -⟩ := Hbhp
+  have hBh : Bh = dB := (srvBkTie_inj dB Bh (Hd.symm.trans HtieB)).symm
+  subst Bh
+  have hTMe : batchLockInv (GF := GF) γ TM =
+      batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True))) :=
+    (congrFun HEP dB).symm.trans hPkB
+  ihave Hhk := bkToks_srvLP (BLf := $bl) (hl := hl.1) (Ch := srvApi.srvChan γ ρ.lw) (c := x.chain) (rq := rq) (log := x.log)
+    (cl := kvClaim γr.kv A) true E dB Hd
+    (srvIds E (appliedTableM γr A).ids) $X
+    iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
+      ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+        uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
+            □ Tripc γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+    iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw)
+    iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
+      applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw) $$ [Hwt Hrt]
+  · iframe Hwt Hrt
+    simp only [↓reduceIte]
+    isplitr
+    · rw [HEP]
+      iapply (hookAt_runOpt (Tripc γr.raft.raft.cl) _ qo rfl γ ci γr.raft.raft.cl TM ρ.lw E.f dB st m.index m.term rt b (unbumpWit ρ.lw) ($bl dB) HEnn
+        (fun hr => ⟨hbn, hbP, hbt dB Hd, $hbl hr⟩))
+      iapply (hCIK.1 _ _ _ _ _ _); rw [← HEf]; iexact Hhook
+    · rw [HEP, hγckB]
+      iapply (lpCl_link qo γ TM (srvLink γr.raft.raft ρ.lw) ρ.lw m st ci b rt dB γr.raft.raft.cl (kvClaim γr.kv A) hTMe hKB
+        iprop(inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft ρ.lw)) ∗ srvLatePub ρ.lw γr E ∗
+          srvRLogLb γr.raft (A ++ [m]))
+        (by iintro ⟨#H, -, -⟩; iexact H)
+        (lpPut_srvOpt qo γ γr ρ.lw E A m st (kvClaim γr.kv A) (by have h1 := hpre.2.1; have h2 := hpre.2.2.1; have h3 := hiA; rw [h1] at h2 h3; word) hcSL hnwL)
+        (lpClose_srvOpt qo γ γr ρ.lw E A m st (kvClaim γr.kv A) hiA hpre (hidE (by rw [hkeepM])) hcSL))
+      iframe Hinv Hlp HAm
   ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
   · iunfold apply.applyTok; iexact Hmr))
 
 set_option hygiene false in
 /-- `hook_pre` without the entry's target witness `HnxE` (the claim-skipped revocation's arm: no commit, the KV model kept). -/
-local macro "hook_pre_nonx" X:term:max hid:term:max bl:term:max hbl:term:max : tactic => `(tactic| (
+local macro "hook_pre_nonx" X:term:max hid:term:max bl:term:max hbl:term:max hnl:term:max : tactic => `(tactic| (
+  -- (2026-12-14, #92 7705547907) not a lease-primary entry: it leaves the claim (`hclE`)
+  have hnlP : apply.dispatchKind rq ≠ .leasePrimary := $hnl
+  have hclE : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A :=
+    kvClaim_snoc_nonLP γr.kv A m (fun rq' hd' => by rw [hdec] at hd'; cases hd'; exact hnlP)
   icases srvBeOwnLent_poolQ s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hpl, Hrt, HlhB, HubB, Hq, Hbo⟩
   -- (the claim tie's ghost) the lease-primary applier's resource, lent (`srvLrOwn_lend`)
   ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lend s γ ci TM E ρ γr dB Hd (CIP := CIPc γr.raft.raft.cl) (HkS := HkSp) $$ HsrvL Hgr Hq
   imod srvNxT_entryOpt qo γ st γr ρ.lw E A m hiA hpre.2.1 hpre.2.2.1 $$ Hinv Hlp HAm HlhB Hst with ⟨HlhB, Hst, #HnxT⟩
   ihave Hwt := srvWT_at E dB Hd $$ Hwt
-  ihave Hhk := bkToks_srv (BLf := $bl) (Ch := srvApi.srvChan γ ρ.lw) (c := x.chain) (rq := rq) (log := x.log) true E dB Hd
+  ihave Hhk := bkToks_srv (BLf := $bl) (hnl := hnlP) (Ch := srvApi.srvChan γ ρ.lw) (c := x.chain) (rq := rq) (log := x.log) true E dB Hd
     (srvIds E (appliedTableM γr A).ids) $X
     iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
       ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
@@ -412,7 +482,7 @@ local macro "hook_pre_nonx" X:term:max hid:term:max bl:term:max hbl:term:max : t
         (fun hr => ⟨hbn, hbP, hbt dB Hd, $hbl hr⟩))
       iapply (hCIK.1 _ _ _ _ _ _); rw [← HEf]; iexact Hhook
     · rw [HEP]
-      iapply (hookClose_srvOpt qo γ TM γr ρ.lw E A m st ci b rt hiA hpre $hid) $$ Hinv Hlp HAm
+      iapply (hookClose_srvOpt qo γ TM γr ρ.lw E A m st ci b rt hiA hpre $hid hclE) $$ Hinv Hlp HAm
   ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
   · iunfold apply.applyTok; iexact Hmr))
 
@@ -481,7 +551,7 @@ local macro "tail_on" sa':term:max lt':term:max hidS:term:max : tactic => `(tact
   · ihave Hout := cPost_true_cases _ _ _ $$ Hout
     icases Hout with (⟨Hst, Happ, Hrtm, Hbe, Hlh, Hub⟩ | ⟨⟨Hst, Happ, Hrtm, Hbe, Hlh, -, -, Hub⟩, %Hne⟩)
     · imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; left; rfl
-    · imod skip_done_srvOpt qo γ st m.index γr ρ.lw E A m Hp hi hlt hiA.symm $hidS $$ Hinv Hlp HAm Hst with Hst
+    · imod skip_done_srvOpt qo γ st m.index γr ρ.lw E A m Hp hi hlt hiA.symm $hidS hclE $$ Hinv Hlp HAm Hst with Hst
       imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; right; rfl
   imod Hj with ⟨%st1, Hst, Happ, Hrtm, Hbe, Hlh, Hub, %hst1⟩
   ihave ⟨Hgr, Hq⟩ := Hlrb $$ Hlro
@@ -744,7 +814,7 @@ of the tie's backend `d` (`srvWT_at`), the apply thread's reader token of it (`s
 with `v3`, the hook's run at `d`'s batch lock with the caller's update. -/
 theorem bkToks_srv {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (v3 : Bool) (E : apply.AEnv GF) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d)
     {c : apply.Chain} {rq : apply.IRRModel} {log : mvcc.Log} (T : List w64) (X : apply.Outcome → Prop)
-    (Pre Q Post : IProp GF) :
+    (Pre Q Post : IProp GF) {cl : w64} (hnl : apply.dispatchKind rq ≠ .leasePrimary) :
     apply.bkWT d ∗ apply.bkRT d ∗
       (if v3 then iprop(mvcc.api.hookRun (E.Pk d) E.f Pre Q (BLf d) ∗
         (Q -∗ ∃ x : Ch.X, Ch.I x ∗ (((Ch.I x ∗ ⌜apply.closeOk c rq log E.lg T X log⌝) ∨ ∃ pend, Ch.O pend x ∗
@@ -760,7 +830,219 @@ theorem bkToks_srv {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (v
   iframe Hw Hr
   isplitr [Hc]
   · iunfold srvBkTie; ipureintro; rfl
+  rw [if_neg hnl]
   iexact Hc
+
+/-- (2026-12-14, #92 7705547907) `bkToks_srv` at a lease-primary request: the hook's run and the lease-primary close
+(`apply.lpCl`). -/
+theorem bkToks_srvLP {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (v3 : Bool) (E : apply.AEnv GF) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d)
+    {c : apply.Chain} {rq : apply.IRRModel} {log : mvcc.Log} (T : List w64) (X : apply.Outcome → Prop)
+    (Pre Q Post : IProp GF) {cl : w64} (hl : apply.dispatchKind rq = .leasePrimary) :
+    apply.bkWT d ∗ apply.bkRT d ∗
+      (if v3 then iprop(mvcc.api.hookRun (E.Pk d) E.f Pre Q (BLf d) ∗ apply.lpCl (E.Pk d) Q Post d E.γck cl)
+       else iprop(True)) ⊢ apply.bkToks v3 E Ch c rq log T X Pre Q Post cl BLf := by
+  iintro ⟨Hw, Hr, Hc⟩
+  iunfold apply.bkToks
+  rw [hd]
+  iintro %B HT
+  iunfold srvBkTie at HT
+  icases HT with %hB
+  subst hB
+  iframe Hw Hr
+  isplitr [Hc]
+  · iunfold srvBkTie; ipureintro; rfl
+  rw [if_pos hl]
+  iexact Hc
+
+/-- (2026-12-14) **A step of the protocol's link and in-flight resources that keeps the state** (inside `consInv`, at
+the apply thread's state `s`). -/
+theorem consInv_keepQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (Lk : TLink GF) (R R' : IProp GF)
+    (hL : R ∗ consLk γ Lk s ∗ flightInv γ s ⊢ |==> (R' ∗ consLk γ Lk s ∗ flightInv γ s)) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ R -∗ applyThreadQ γ q s ={⊤}=∗ applyThreadQ γ q s ∗ R' := by
+  iintro #Hinv HR Hst
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  imod hL $$ [$HR $HL $Hrel] with ⟨HR', HL, Hrel⟩
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt Hrel] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL
+    ileft
+    iunfold consInvAt
+    iframe Hk Hs Hm Hw Hrel Hfzt
+    ipureintro; exact ⟨Hmk, Hk0, Hw0⟩
+  imodintro
+  iframe HR'
+  iunfold applyThreadQ
+  iframe Hst Hcu
+
+/-- (2026-12-14) **The hook's data at another family of the same batch-lock resource**: with an entry in flight the
+protocol holds the batch token (`flightInv`), with which `hookDone γ TM` is `batchLockInv γ TM`, hence `batchLockInv γ TM'`;
+its rows at `TM'` come out, the token goes back. -/
+theorem hookDone_convQ (γ : ApplyNames) (q : Qp) (s : ApplyState) (hp : s.pending = true) (Lk : TLink GF)
+    (TM TM' : MetaCI → IProp GF) (hTMe : batchLockInv (GF := GF) γ TM = batchLockInv γ TM') :
+    inv applyN (consInv (GF := GF) γ TRow.triv Lk) ⊢ hookDone γ TM -∗ applyThreadQ γ q s ={⊤}=∗
+      applyThreadQ γ q s ∗ ∃ mm : MetaCI, ghostVar γ.mt (1 : Qp).half mm.1 ∗ TM' mm ∗ applyRegdF γ ∗
+        (⌜mm.2 = γ.m0.2⌝ ∨ wrDone γ) := by
+  iintro #Hinv Hd Hst
+  iapply (consInv_keepQ γ q s Lk _ _ (by
+    iintro ⟨Hd, HL, Hrel⟩
+    iunfold flightInv at Hrel
+    rw [hp]
+    icases Hrel with ⟨Htok, Hpure⟩
+    iunfold hookDone at Hd
+    icases Hd with ⟨%mm, Hmt, HTM, Hreg, Hwd⟩
+    ihave Hb : batchLockInv (GF := GF) γ TM $$ [Hmt HTM Htok Hreg Hwd]
+    · iunfold batchLockInv; iexists mm; iframe Hmt HTM Htok Hreg Hwd
+    ihave Hb : batchLockInv (GF := GF) γ TM' $$ [Hb]
+    · rw [← hTMe]; iexact Hb
+    iunfold batchLockInv at Hb
+    icases Hb with ⟨%mm', Hmt, HTM, Htok, Hreg, Hwd⟩
+    imodintro
+    iframe HL
+    isplitl [Hmt HTM Hreg Hwd]
+    · iexists mm'; iframe Hmt HTM Hreg Hwd
+    iunfold flightInv
+    rw [hp]
+    iframe Htok Hpure)) $$ Hinv Hd Hst
+
+set_option maxHeartbeats 1000000 in
+/-- (2026-12-14, #92 7705547907, coordinator-E #84 7703922381) **The lease-primary close at the server's hook**
+(`apply.lpCl`, at the claim `c` the apply thread holds): the accessor reads the batch lock's claim row off the hook's
+data (at the backend's family `metaTMR`, `hookDone_convQ`), whose `½` agrees with the thread's `⅜` on `c`; after the put,
+the link's `hput` moves the claim ghost (the row's `½`, the thread's `⅜` and the link's slot) to `c + 1`, the row is
+rebuilt at the put's bytes, and `hclose` closes the entry with the thread's `⅜`. -/
+theorem lpCl_link (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (Lk : TLink GF) (γw : GName)
+    (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
+    (dB : mvcc.KBReal) (cl : Cluster) (c : w64)
+    (hTMe : batchLockInv (GF := GF) γ TM =
+      batchLockInv γ (metaTMR cl γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True))))
+    (hK : ciKeys dB.P)
+    (Ctx : IProp GF) [Persistent Ctx]
+    (hinv : Ctx ⊢ inv applyN (consInv (GF := GF) γ TRow.triv Lk))
+    (hput : Ctx ⊢ lendHalf γw false -∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c -∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c -∗
+      applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
+      lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) ∗
+      applyThreadOpt γ qo { st with k := m.index, pending := true })
+    (hclose : Ctx ⊢ unbumpWit γw -∗ dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) -∗
+      applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
+      applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗ unbumpWit γw ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1)) :
+    Ctx ⊢ apply.lpCl (batchLockInv γ TM)
+      iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+      iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
+        ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+      dB γ.ph.ck c := by
+  iintro #Hc
+  ihave #Hinv := hinv $$ Hc
+  iunfold apply.lpCl
+  iintro %stB Hlk ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, Hu⟩ H38
+  ihave Hst : applyThreadQ γ (qo.getD (1 : Qp).half) { st with k := m.index, pending := true } $$ [Hst]
+  · rw [← applyThreadOpt_eq_Q]; iexact Hst
+  imod (hookDone_convQ γ (qo.getD (1 : Qp).half) { st with k := m.index, pending := true } rfl Lk TM _ hTMe)
+    $$ Hinv Hdone Hst with ⟨Hst, %mm, Hmt, HTM, Hreg, Hwd⟩
+  ihave Hst : applyThreadOpt γ qo { st with k := m.index, pending := true } $$ [Hst]
+  · rw [applyThreadOpt_eq_Q]; iexact Hst
+  ihave #HT : iprop(True : IProp GF) $$ []
+  · itrivial
+  icases (metaTMR_claimLaw (GF := GF) cl γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True)) hK dB.be stB mm)
+    $$ [Hlk HTM] with ⟨Hlk, Hhk, %Hmm, HLck, Hrep⟩
+  · iframe Hlk HTM; imodintro; itrivial
+  iunfold metaCk at HLck
+  ihave %e := dghostVar_agree _ _ _ _ _ $$ HLck H38
+  imodintro
+  iframe Hlk Hhk H38
+  isplitr
+  · ipureintro; exact e
+  iintro %v %hv Hhk1 H38
+  ihave HLck : dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c $$ [HLck]
+  · rw [← e]; iexact HLck
+  imod (hput) $$ Hc Hl HLck H38 Hst with ⟨Hl, HLck, H38, Hst⟩
+  have hS1 : claimOfP dB.P (claimPutS stB.S v) = c + W64 1 := by
+    rw [claimOfP_KB]
+    unfold claimPutS
+    rw [backend.dget_put, if_pos ⟨rfl, rfl⟩]
+    exact hv
+  ihave HTM := Hrep $$ %(claimPutS stB.S v) Hhk1 %(metaIs_put_claim Hmm) %(metaRaftTermOf_put_claim _ _) [HLck]
+  · iunfold metaCk; rw [hS1]; iexact HLck
+  imodintro
+  iframe H38
+  iexists iprop(ghostVar γ.mt (1 : Qp).half mm.1 ∗
+    metaTMR cl γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True)) mm ∗ applyRegdF γ ∗
+    (⌜mm.2 = γ.m0.2⌝ ∨ wrDone γ) ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
+    ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+  isplitl [Hmt HTM Hreg Hwd Hst Happ Hrtm Hbe Hl Hu]
+  · iframe Hmt HTM Hreg Hwd Hst Happ Hrtm Hbe Hl Hu
+  iintro ⟨Hmt, HTM, Hreg, Hwd, Hst, Happ, Hrtm, Hbe, Hl, Hu⟩ H38
+  imod (hclose) $$ Hc Hu H38 Hst with ⟨Hst, Htok, Hu, H38⟩
+  imodintro
+  iframe Hst Happ Hrtm Hbe Hl Hu H38
+  rw [hTMe]
+  iunfold batchLockInv
+  iexists mm
+  iframe Hmt HTM Htok Hreg Hwd
+
+/-- (2026-12-14) `lpCl_link`'s put at the server's link (`srvLink_lpPut` inside `consInv`). -/
+theorem lpPut_srvOpt (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+    (A : List EntryModel) (m : EntryModel) (st : ApplyState) (c : w64)
+    (hpA : uint.Z γr.raft.ai0 + A.length = uint.Z st.p)
+    (hcS : kvClaim γr.kv (A ++ [m]) = c + W64 1) (hnw : c + W64 1 ≠ c) :
+    iprop(inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ∗ srvLatePub γw γr E ∗
+      srvRLogLb γr.raft (A ++ [m])) ⊢ lendHalf γw false -∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c -∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c -∗
+      applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
+      lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) ∗
+      applyThreadOpt γ qo { st with k := m.index, pending := true } := by
+  iintro ⟨#Hinv, #Hp, #Hb⟩ Hl H1 H2 Hst
+  rw [applyThreadOpt_eq_Q]
+  imod (consInv_keepQ γ (qo.getD (1 : Qp).half) { st with k := m.index, pending := true } (srvLink γr.raft.raft γw)
+    iprop(lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c)
+    iprop(lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1)) (by
+      iintro ⟨⟨Hl, H1, H2⟩, HL, Hrel⟩
+      imod (srvLink_lpPut γ γw γr E { st with k := m.index, pending := true } A m c rfl hpA hcS hnw)
+        $$ [$Hp $Hb $Hl $H1 $H2 $HL] with ⟨Hl, H1, H2, HL⟩
+      imodintro; iframe Hl H1 H2 HL Hrel)) $$ Hinv [Hl H1 H2] Hst with ⟨Hst, Hl, H1, H2⟩
+  · iframe Hl H1 H2
+  imodintro; iframe Hst Hl H1 H2
+
+/-- (2026-12-14) `lpCl_link`'s close at the server's link (`closeIdLP_srvQ`). -/
+theorem lpClose_srvOpt (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+    (A : List EntryModel) (m : EntryModel) (st : ApplyState) (c : w64)
+    (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
+    (hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+      uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) (hcS : kvClaim γr.kv (A ++ [m]) = c + W64 1) :
+    iprop(inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ∗ srvLatePub γw γr E ∗
+      srvRLogLb γr.raft (A ++ [m])) ⊢ unbumpWit γw -∗ dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) -∗
+      applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
+      applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗ unbumpWit γw ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) := by
+  obtain ⟨-, hi, hlt, -, -⟩ := hpre
+  have hk : uint.Z ({ st with k := m.index, pending := true } : ApplyState).k =
+      uint.Z ({ st with k := m.index, pending := true } : ApplyState).p + 1 := by
+    dsimp only; rw [hi] at hlt ⊢; word
+  have hlen' : uint.Z γr.raft.ai0 + A.length + 1 =
+      uint.Z ({ st with k := m.index, pending := true } : ApplyState).k := by dsimp only; omega
+  iintro ⟨#Hinv, #Hp, #Hb⟩ Hu H38 Hst
+  rw [applyThreadOpt_eq_Q, applyThreadOpt_eq_Q]
+  rw [← hcS]
+  iapply (closeIdLP_srvQ (qo.getD (1 : Qp).half) γ _ γr γw E A m rfl hk hlen' hid) $$ Hinv Hp Hb Hu H38 Hst
 
 /-- **The applier state with the tie's tokens, as `kvSpecL` takes it** (`apply.kvOwnPre_of_toks`). -/
 theorem applyKV_kvOwnPre {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (v3 : Bool) (E : apply.AEnv GF) (wn : Option lease.LWin) (ua : GoInterface)
@@ -1444,7 +1726,11 @@ local macro "tail_onC" sa':term:max lt':term:max hidS:term:max : tactic => `(tac
 set_option hygiene false in
 /-- `hook_pre` at the link `links` and the raw-map predicate `prs`: the entry's target `nops.nxT`, the close
 `nops.close` of an entry that leaves the rest image alone (`HKr : keepsRestE m` in scope). -/
-local macro "hook_preG" X:term:max hid:term:max bl:term:max hbl:term:max : tactic => `(tactic| (
+local macro "hook_preG" X:term:max hid:term:max bl:term:max hbl:term:max hnl:term:max : tactic => `(tactic| (
+  -- (2026-12-14, #92 7705547907) not a lease-primary entry: it leaves the claim (`hclE`)
+  have hnlP : apply.dispatchKind rq ≠ .leasePrimary := $hnl
+  have hclE : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A :=
+    kvClaim_snoc_nonLP γr.kv A m (fun rq' hd' => by rw [hdec] at hd'; cases hd'; exact hnlP)
   icases srvBeOwnLent_poolQ s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hpl, Hrt, HlhB, HubB, Hq, Hbo⟩
   -- (the claim tie's ghost) the lease-primary applier's resource, lent (`srvLrOwn_lend`)
   ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lend s γ ci TM E ρ γr dB Hd (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl) (HkS := HkSp) $$ HsrvL Hgr Hq
@@ -1452,7 +1738,7 @@ local macro "hook_preG" X:term:max hid:term:max bl:term:max hbl:term:max : tacti
   ihave #HnxE : iprop(□ E.NxT (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1) $$ []
   · rw [srvEnvOk_nxT HEo]; simp only [ReqNames.raft, Hrd]; rw [← hKm]; imodintro; iexact HnxT
   ihave Hwt := srvWT_at E dB Hd $$ Hwt
-  ihave Hhk := bkToks_srv (BLf := $bl) (Ch := srvApi.srvChan γ ρ.lw) (c := x.chain) (rq := rq) (log := x.log) true E dB Hd
+  ihave Hhk := bkToks_srv (BLf := $bl) (hnl := hnlP) (Ch := srvApi.srvChan γ ρ.lw) (c := x.chain) (rq := rq) (log := x.log) true E dB Hd
     (srvIds E (appliedTableM γr A).ids) $X
     iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
       ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
@@ -1479,7 +1765,7 @@ local macro "hook_preG" X:term:max hid:term:max bl:term:max hbl:term:max : tacti
         (fun hr => ⟨hbn, hbP, hbt dB Hd, $hbl hr⟩))
       iapply (hCIK.1 _ _ _ _ _ _); rw [← HEf]; iexact Hhook
     · rw [HEP]
-      iapply (nops.close γ TM γr ρ.lw E k0 A m st ci b rt hiA hpre HKr $hid) $$ Hinv Hlp HAm
+      iapply (nops.close γ TM γr ρ.lw E k0 A m st ci b rt hiA hpre HKr $hid hclE) $$ Hinv Hlp HAm
   ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
   · iunfold apply.applyTok; iexact Hmr))
 
@@ -2065,7 +2351,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           iintro !> %oc %h
           exact absurd hsk h.2.1
         -- (d6 round (B) merge) the hook at the KV verdict: the skip keeps the model (`hidK`)
-        hook_pre_nonx (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids)) (fun _ => hidK) apply.bkRd (fun _ => rfl)
+        hook_pre_nonx (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids)) (fun _ => hidK) apply.bkRd (fun _ => rfl) (by rw [hk]; decide)
         ihave HKV := applyKV_kvOwnPre true E wn ua x (srvIds E (appliedTableM γr A).ids)
             iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
@@ -2146,7 +2432,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           icases Hout with (⟨Hst, Happ, Hrtm, Hbe, Hlh, Hub⟩ | ⟨Hst, Happ, Hrtm, Hbe, Hlh, -, -, Hub⟩)
           · imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; left; rfl
           · -- the skip keeps the model (the fold masks it, `hidK`)
-            imod skip_done_srvOpt qo γ st m.index γr ρ.lw E A m Hp hi hlt hiA.symm hidK $$ Hinv Hlp HAm Hst with Hst
+            imod skip_done_srvOpt qo γ st m.index γr ρ.lw E A m Hp hi hlt hiA.symm hidK hclE $$ Hinv Hlp HAm Hst with Hst
             imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; right; rfl
         imod Hj with ⟨%st1, Hst, Happ, Hrtm, Hbe, Hlh, Hub, %hst1⟩
         ihave ⟨Hgr, Hq⟩ := Hlrb $$ Hlro
@@ -2356,6 +2642,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
       iunfold isServerCI at Hsci
       icases Hsci with ⟨#Hcif, #Hci, #Hinv, -⟩
       imod skip_done_srvOpt qo γ st m.index γr ρ.lw E A m Hp hi hlt hiA.symm (kvModel_snoc_nonwrite γr.kv A m (Or.inl hnil))
+        (by rw [kvClaim_snoc, (claimStep_of_noop (Or.inl hnil)).1])
         $$ Hinv Hlp HAm Hst with Hst
       (try wp_auto)
       tail_skip
@@ -2476,7 +2763,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         have hkeepM : kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m =
             (sa, x.log, kvTable γr.kv.c0 x.chain (kvLeases γr.kv A) m) :=
           kvEntryOn_grant _ _ _ m rq hdec hg
-        hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (fun _ => rfl)
+        hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (fun _ => rfl) (by rw [hg.1]; decide)
         ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
         · simp only [apply.certPreV, ↓reduceIte]
           iapply kv_certPre_grantOn E γr.raft γr.kv HNx x.chain rq x.log hg.1
@@ -2676,7 +2963,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           have h2 : oc.logAfter x.log = (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1 := by
             rw [Hch]; exact congrArg (fun s : OnState => s.2.1) (outcomeOn_eq γr.kv.c0 _ _ _ m Hdet ho)
           exact hidE (h2.symm.trans hl)
-        hook_pre (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids)) hidX apply.bkRd (fun _ => rfl)
+        hook_pre (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids)) hidX apply.bkRd (fun _ => rfl) (by rw [hk]; decide)
         ihave #HcpW : apply.certPreVW true E x.chain rq x.log
             (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend)
               rq x.log (srvIds E (appliedTableM γr A).ids)) $$ []
@@ -2823,7 +3110,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         have hkeepM : kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m =
             (sa, x.log, kvTable γr.kv.c0 x.chain (kvLeases γr.kv A) m) :=
           kvEntryOn_primary _ _ _ m rq hdec hl
-        hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (fun _ => rfl)
+        hook_preLP (fun _ : apply.Outcome => True) apply.bkRd (fun _ => rfl)
         ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
         · simp only [apply.certPreV, ↓reduceIte]
           iapply kv_certPre_primaryOn E γr.raft γr.kv HNx x.chain rq x.log hl
@@ -2999,7 +3286,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         · simp only [↓reduceIte]; iexact HSp
         have hkeepM : kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m = (sa, x.log, kvLeases γr.kv A) :=
           kvEntryOn_cmp _ _ _ m rq hdec hcp
-        hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (fun _ => rfl)
+        hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (fun _ => rfl) (by rw [hk]; decide)
         ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
         · simp only [apply.certPreV, ↓reduceIte]
           iapply kv_certPre_cmpOn E γr.raft γr.kv HNx x.chain rq x.log hcp
@@ -3154,7 +3441,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             have h2 : oc.logAfter x.log = (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1 := by
               rw [Hch]; exact congrArg (fun s : OnState => s.2.1) (outcomeOn_eq γr.kv.c0 _ _ _ m Hdet ho)
             exact hidE (h2.symm.trans hl)
-          hook_pre (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids)) hidX apply.bkRd (fun _ => rfl)
+          hook_pre (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids)) hidX apply.bkRd (fun _ => rfl) (fun h => by rw [h] at hkv; simp [apply.isKVKind] at hkv)
           ihave #HcpW : apply.certPreVW true E x.chain rq x.log
               (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend)
                 rq x.log (srvIds E (appliedTableM γr A).ids)) $$ []
@@ -3264,7 +3551,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             · exfalso; rcases h with h | h <;> rw [h] at hkv' <;> simp [apply.isKVKind] at hkv'
           obtain ⟨hw, hfl⟩ := putget_nonKV _ hpk hkv'
           have hkeepM := kvEntryOn_keep γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hna hw
-          hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (fun _ => rfl)
+          hook_pre (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (fun _ => rfl) (kvCover_nonLP rq hcv)
           ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
           · simp only [apply.certPreV, ↓reduceIte]
             iapply kv_certPre_keep E γr.raft γr.kv HNx x.chain rq x.log hp hw
@@ -3381,7 +3668,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             rw [kvEntryOn_keep γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hna
               (by rw [hka]; simp [writeKind])] <;> rfl)
           -- (D67 lead 5) `Authenticate`'s chain takes any lent read
-          hook_pre (fun _ : apply.Outcome => True) (fun _ => hidA) apply.bkRd (fun _ => rfl)
+          hook_pre (fun _ : apply.Outcome => True) (fun _ => hidA) apply.bkRd (fun _ => rfl) (adminKindOk_nonLP rq hadm)
           icases srvAuthApplyResB_open s E γa sa hM $$ HAR with ⟨%stl, %bel, %T, %Pk, %Wb, %hs, %HPk, #Hwbc, #Hasf, #Hlend,
             #Hwba, #Hsteps, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
           ihave Hx := apply.adminExtra_authenticate E γa rq hs _ am (ciEff γ st.k) hka ham Hcep.2 $$ [HSpA Hfr]
@@ -3466,7 +3753,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             have h := srvEnvOk_au HEo hr; simp only [ReqNames.kv, Hrd] at h; exact h
           have h1 := Hna0 hau m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec
           rw [adminDispatchKind_of_adminKindOk rq hadm hna] at h1
-          exact Bool.noConfusion h1)
+          exact Bool.noConfusion h1) (adminKindOk_nonLP rq hadm)
         icases srvAuthApplyResB_open s E γa sa hM $$ HAR with ⟨%stl, %bel, %T, %Pk, %Wb, %hs, %HPk, #Hwbc, #Hasf, #Hlend,
           #Hwba, #Hsteps, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
         ihave #HUA := srvUberOn_adm_win s E wn γa ua stl bel T Pk Wb hM HPk (G := E.adminGate) $$ []
@@ -4332,7 +4619,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
         have hkeepM : kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m = (sa, x.log, kvLeases γr.kv A) :=
           kvEntryOn_cmp _ _ _ m rq hdec hcp
         have HKr : keepsRestE m := keepsRestE_kind Htyp hdata hdec (Or.inr (Or.inl hk))
-        hook_preG (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (fun _ => rfl)
+        hook_preG (fun _ : apply.Outcome => True) (fun _ => hidE (by rw [hkeepM])) apply.bkRd (fun _ => rfl) (by rw [hk]; decide)
         ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
         · simp only [apply.certPreV, ↓reduceIte]
           iapply kv_certPre_cmpOn E γr.raft γr.kv HNx x.chain rq x.log hcp
@@ -4491,7 +4778,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
               rw [Hch]; exact congrArg (fun s : OnState => s.2.1) (outcomeOn_eq γr.kv.c0 _ _ _ m Hdet ho)
             exact hidE (h2.symm.trans hl)
           have HKr : keepsRestE m := keepsRestE_kind Htyp hdata hdec (Or.inr (Or.inr (Or.inr hkv)))
-          hook_preG (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids)) hidX apply.bkRd (fun _ => rfl)
+          hook_preG (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log (srvIds E (appliedTableM γr A).ids)) hidX apply.bkRd (fun _ => rfl) (fun h => by rw [h] at hkv; simp [apply.isKVKind] at hkv)
           ihave #HcpW : apply.certPreVW true E x.chain rq x.log
               (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend)
                 rq x.log (srvIds E (appliedTableM γr A).ids)) $$ []
@@ -4721,7 +5008,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
               (by rw [hka]; simp [writeKind])] <;> rfl)
           -- (D67 lead 5) `Authenticate`'s chain takes any lent read
           have HKr : keepsRestE m := keepsRestE_kind Htyp hdata hdec (Or.inr (Or.inr (Or.inl hka)))
-          hook_preG (fun _ : apply.Outcome => True) (fun _ => hidA) apply.bkRd (fun _ => rfl)
+          hook_preG (fun _ : apply.Outcome => True) (fun _ => hidA) apply.bkRd (fun _ => rfl) (adminKindOk_nonLP rq hadm)
           icases srvAuthApplyResB_open s E γa sa hM $$ HAR with ⟨%stl, %bel, %T, %Pk, %Wb, %hs, %HPk, #Hwbc, #Hasf, #Hlend,
             #Hwba, #Hsteps, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
           ihave Hx := apply.adminExtra_authenticate E γa rq hs _ am (ciEff γ st.k) hka ham Hcep.2 $$ [HSpA Hfr]

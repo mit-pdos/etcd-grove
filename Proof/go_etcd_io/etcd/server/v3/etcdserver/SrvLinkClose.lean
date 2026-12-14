@@ -76,6 +76,17 @@ theorem kvClaim_snoc_nonLP (γk : KVNames) (A : List EntryModel) (m : EntryModel
     | some rq => dsimp only; rw [if_neg (h rq hd)]
   · rw [if_neg hc]
 
+/-- (2026-12-14) **A lease-primary entry above the start moves the claim by one**. -/
+theorem kvClaim_snoc_LP (γk : KVNames) (A : List EntryModel) (m : EntryModel) (rq : apply.IRRModel)
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (hc0 : uint.Z γk.c0 < uint.Z m.index)
+    (hdec : apply.irrDecode m.data = some rq) (hl : apply.dispatchKind rq = .leasePrimary) :
+    kvClaim γk (A ++ [m]) = kvClaim γk A + W64 1 := by
+  rw [kvClaim_snoc]
+  unfold claimStep
+  rw [if_pos ⟨ht, hd, hc0⟩, hdec]
+  dsimp only
+  rw [if_pos hl]
+
 /-- (d6 round (B) B2, layer C) **An entry processed with no writes, at the server's link** (`skip_doneR` with
 `lkStep_srvLink_skipId`): its identity row from `idRow_of_pub`. -/
 theorem skip_done_srv (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
@@ -292,6 +303,89 @@ theorem closeId_srv (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw : 
       (lpAdv_id γw γ.ph γr E A m (uint.Z s.k) hlen.symm hcl))) $$ Hinv Ht [Hu] Hst
   iframe Hu Hp Hlb
 
+
+/-- (2026-12-14, #92 7705547907) **The lease-primary put, at the server's link**: with the entry `m` in flight after the
+processed prefix `A` (whose claim is `cl`), the batch lock's `½` and the thread's `⅜` of the claim-key ghost at `cl`
+join the link's claim slot `⅛` (at `A`'s claim: the slot cannot already be at `A ++ [m]`, whose claim is `cl + 1`);
+the whole moves to `cl + 1`, and the slot to `A ++ [m]` (its pending case). -/
+theorem srvLink_lpPut (γ0 : ApplyNames) (γw : GName) (γr : ReadNames) (E : apply.AEnv GF) (s : ApplyState)
+    (A : List EntryModel) (m : EntryModel) (cl : w64) (hp : s.pending = true)
+    (hpA : uint.Z γr.raft.ai0 + A.length = uint.Z s.p)
+    (hcS : kvClaim γr.kv (A ++ [m]) = cl + W64 1) (hnw : cl + W64 1 ≠ cl) :
+    srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ lendHalf γw false ∗
+      dghostVar γ0.ph.ck (DFrac.own (1 : Qp).half) cl ∗ dghostVar γ0.ph.ck (DFrac.own apply.claimFrac38) cl ∗
+      consLk γ0 (srvLink γr.raft.raft γw) s ⊢
+    |==> lendHalf γw false ∗ dghostVar γ0.ph.ck (DFrac.own (1 : Qp).half) (cl + W64 1) ∗
+      dghostVar γ0.ph.ck (DFrac.own apply.claimFrac38) (cl + W64 1) ∗ consLk γ0 (srvLink γr.raft.raft γw) s := by
+  iintro ⟨#Hl, #HAm, Hh, H1, H2, HL⟩
+  iunfold lendHalf at Hh
+  icases Hh with ⟨%nm', #Hp', Hh⟩
+  iunfold consLk at HL
+  icases HL with (⟨HB, -⟩ | ⟨#He, HI⟩)
+  · iexfalso; iapply srvLink_B_pub γr.raft.raft γw nm' $$ [$Hp' $HB]
+  rw [srvLink_IL]
+  icases HI with ⟨%nm, #Hp, HL⟩
+  ihave #Hpc := Hp
+  iunfold latePub at Hpc Hp'
+  icombine Hpc Hp' gives %Hn
+  obtain ⟨-, Hn⟩ := Hn
+  have Hn' := Option.some_inj.mp Hn
+  subst nm'
+  icases HL with (⟨HL, Hf, Hs⟩ | HL)
+  rotate_left
+  · iunfold lentAt at HL
+    icases HL with ⟨-, Ht⟩
+    iexfalso
+    icombine Hh Ht gives %Hc
+    obtain ⟨-, Hc⟩ := Hc
+    exact absurd Hc (by decide)
+  iunfold lpSlotN at Hs
+  icases Hs with ⟨%D, %v, #HD, Hv, %hv⟩
+  ihave %hn := srvLatePub_nm γw γr E nm $$ [$Hl $Hp]
+  obtain ⟨hrn, hk⟩ := hn
+  have hai : nm.ai0 = γr.raft.ai0 := by rw [← hrn]
+  ihave #HD' : srvRLogLb γr.raft D $$ [HD]
+  · rw [← hrn]; iexact HD
+  icases srvRLogLb_prefix γr.raft D (A ++ [m]) $$ [HD' HAm] with %hc
+  · iframe HD' HAm
+  ihave %e := dghostVar_agree _ _ _ _ _ $$ H2 Hv
+  have hv1 : v = kvClaim γr.kv D := by rw [← hk]; exact hv.1
+  have hDA : D = A := by
+    rcases hv.2 with hl | ⟨-, hl⟩
+    · exact prefix_snoc_len hc (by rw [hai] at hl; omega)
+    · exfalso
+      have hD : D = A ++ [m] := by
+        rcases hc with hc | hc
+        · exact hc.eq_of_length (by rw [hai] at hl; simp; omega)
+        · exact (hc.eq_of_length (by rw [hai] at hl; simp; omega)).symm
+      apply hnw
+      rw [← hcS, ← hD, ← hv1, ← e]
+  ihave Hv : dghostVar γ0.ph.ck (DFrac.own (1 : Qp).half.half.half) cl $$ [Hv]
+  · rw [e]; iexact Hv
+  ihave Hall := apply.ck_whole γ0.ph.ck cl $$ [H1 H2 Hv]
+  · iframe H1 H2 Hv
+  imod (dghostVar_update (GF := GF) (cl + W64 1) γ0.ph.ck cl) $$ Hall with Hall
+  ihave ⟨H1, H2, Hv⟩ := apply.ck_unwhole γ0.ph.ck (cl + W64 1) $$ Hall
+  imodintro
+  isplitl [Hh]
+  · iunfold lendHalf; iexists nm; iframe Hp Hh
+  iframe H1 H2
+  iunfold consLk
+  iright
+  iframe He
+  rw [srvLink_IL]
+  iexists nm
+  iframe Hp
+  ileft
+  iframe HL Hf
+  iunfold lpSlotN
+  iexists (A ++ [m]), (cl + W64 1)
+  iframe Hv
+  isplitr
+  · rw [hrn]; iexact HAm
+  ipureintro
+  refine ⟨by rw [hk, hcS], Or.inr ⟨hp, ?_⟩⟩
+  rw [hai]; simp only [List.length_append, List.length_singleton]; push_cast; omega
 
 /-- (d6 round (B) B2, layer C) **The hook's output, closed at the server's channel** (`srvApi.srvChan`): the input is
 the apply thread's state with the entry in flight and the unbumped witness; given back with no commit, or after a commit

@@ -617,7 +617,7 @@ theorem SnapshotRow.readLocked (Hp : mvcc.api.persistent.law (GF := GF))
   iintro ⟨Hkv,#Htimer,#Hraft,#Hpub,HL,HC,Hpr,Ho⟩
   icases writerLink_opened γ γr lw k0 γil s nm $$ [$Hpub $HL] with ⟨HL,Hrest⟩
   icases srvLink_open γ γr.raft.raft lw nm s $$ [$Hpub $HL] with ⟨Hix,Hclose⟩
-  icases Hix with (⟨Hix,Hf⟩ | Hlent)
+  icases Hix with (⟨Hix,Hf,Hsl⟩ | Hlent)
   rotate_left
   · imodintro
     isplitl [HC Hpr Ho]; · iframe HC Hpr Ho
@@ -678,7 +678,7 @@ theorem SnapshotRow.readLocked (Hp : mvcc.api.persistent.law (GF := GF))
   · iapply writerLink_close_opened γ γr lw k0 γil s nm
     iframe Hpub
     isplitr [Hil]
-    · iapply Hclose $$ %s; ileft; iframe Hix Hf
+    · iapply Hclose $$ %s; ileft; iframe Hix Hf Hsl
     iunfold restLinkAt; iexists e; iframe Hil Hmeta; ipureintro; exact he
   icases Hresult with (#Hret | ⟨%c,%hf',%u,#Himg⟩)
   · ileft; iexact Hret

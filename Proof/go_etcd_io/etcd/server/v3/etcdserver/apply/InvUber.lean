@@ -496,6 +496,35 @@ theorem claimPark_join (E : AEnv GF) (c : w64) :
     iapply dghostVar_split (GF := GF) E.γck c (DFrac.own claimFrac38) (DFrac.own (1 : Qp).half.half.half)
     rw [DFrac.op_own, claimFrac_sum]; iexact Hck
 
+/-- (2026-12-14) **A `½` of a claim-key ghost is its `⅜` and its `⅛`**, at any name (the new backend's, whose `⅛` is the
+writer link's claim slot). -/
+theorem ckHalf_split (γ : GName) (c : w64) :
+    dghostVar (GF := GF) γ (DFrac.own (1 : Qp).half) c ⊢
+      dghostVar γ (DFrac.own claimFrac38) c ∗ dghostVar γ (DFrac.own (1 : Qp).half.half.half) c := by
+  iintro Hck
+  iapply dghostVar_split (GF := GF) γ c (DFrac.own claimFrac38) (DFrac.own (1 : Qp).half.half.half)
+  rw [DFrac.op_own, claimFrac_sum]; iexact Hck
+
+/-- (2026-12-14) **The `½`, `⅜` and `⅛` of a claim-key ghost at one value are the whole**. -/
+theorem ck_whole (γ : GName) (c : w64) :
+    dghostVar (GF := GF) γ (DFrac.own (1 : Qp).half) c ∗ dghostVar γ (DFrac.own claimFrac38) c ∗
+      dghostVar γ (DFrac.own (1 : Qp).half.half.half) c ⊢ dghostVar γ (DFrac.own 1) c := by
+  iintro ⟨H1, H2, H3⟩
+  icombine H2 H3 as H2
+  rw [claimFrac_sum]
+  icombine H1 H2 as H1
+  iexact H1
+
+/-- (2026-12-14) **The whole of a claim-key ghost is its `½`, `⅜` and `⅛`**. -/
+theorem ck_unwhole (γ : GName) (c : w64) :
+    dghostVar (GF := GF) γ (DFrac.own 1) c ⊢ dghostVar γ (DFrac.own (1 : Qp).half) c ∗
+      dghostVar γ (DFrac.own claimFrac38) c ∗ dghostVar γ (DFrac.own (1 : Qp).half.half.half) c := by
+  iintro H
+  ihave ⟨H1, H2⟩ := dghostVar_split (GF := GF) γ c (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) $$ [H]
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact H
+  iframe H1
+  iapply ckHalf_split γ c $$ H2
+
 /-- **`claimHalf`'s parts** (2026-12-14: the `⅜` alone; before, with the parked `⅛`, the old `½`). -/
 theorem claimHalf_split (E : AEnv GF) (c : w64) :
     claimHalf E c ⊣⊢ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗

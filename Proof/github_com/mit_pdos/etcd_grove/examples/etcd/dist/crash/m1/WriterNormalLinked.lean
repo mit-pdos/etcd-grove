@@ -92,8 +92,8 @@ theorem writerNormalOps (γil : GName) :
     srvNxT_entry_at γ st γr γw E A m hlen hi hlt _ (writerLink_lbRead γil γ γr γw k0 st)
   skip γ s i γr γw E k0 A m hp hi hlt hlen hk hid hmeta :=
     skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid hmeta (ilModel_keepsRestE γr k0 A m hk)
-  close := fun γ TM γr γw E k0 A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid =>
-    hookClose_writer_unchanged k0 γil γ TM γr γw E A m st ci b rt hlen hpre (ilModel_keepsRestE γr k0 A m hk) hid
+  close := fun γ TM γr γw E k0 A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid hcl =>
+    hookClose_writer_unchanged k0 γil γ TM γr γw E A m st ci b rt hlen hpre (ilModel_keepsRestE γr k0 A m hk) hid hcl
 
 /-- I-L. A cluster save that changed no bucket of the rest image (`hbk`) leaves the writer's image alone: the leases and
 the auth state are a cluster save's to keep (`cluster_nonwrite`), the buckets `hbk`'s. -/
@@ -141,9 +141,9 @@ theorem writerNormalOpsBoot (γil : GName) :
   skip γ s i γr γw E _ A m hp hi hlt hlen hk hid hmeta :=
     skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid hmeta
       (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk)
-  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid =>
+  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid hcl =>
     hookClose_writer_unchanged γr.raft.raft.boot.length γil γ TM γr γw E A m st ci b rt hlen hpre
-      (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid
+      (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid hcl
 
 /-- I-L. Before any normal entry (`m.typ = 0`), the committed prefix `A` is past the boot log (`srvBootPast_normal_inv`
 at `k0 := 0`), so `restModelAt_catch_inv` equates the full `RestM` state at `k0` and at `boot.length`. -/
@@ -226,9 +226,9 @@ theorem writerNormalOpsBootOpt (γil : GName) (qo : Option Qp) :
   skip γ s i γr γw E _ A m hp hi hlt hlen hk hid hmeta :=
     skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid hmeta
       (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk)
-  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid =>
+  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid hcl =>
     hookClose_writer_unchangedOpt γr.raft.raft.boot.length γil qo γ TM γr γw E A m st ci b rt hlen hpre
-      (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid
+      (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid hcl
 
 theorem writerClusterOpsBootOpt (γil : GName) (qo : Option Qp) :
     NormalClusterOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
