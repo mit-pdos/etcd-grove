@@ -30,12 +30,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 `e`, `oe = some (dq, e)`, as `Lease.expired` does under `le.mu`), and holds, for `e`, an entry's anchor `b`
 (`xAnchor`, from `lease.xhistLb_ext`), the `startNano` `s`, the entry's TTL `t`, at the cap when the cluster's
 `cap` is set (`srv_xhist_ttl_nx`), and its monotonic value `m` past `b` by `t` (`xhistLb_ext`), tied to `e`'s words
-when `e` is set (the lessor's expiry tie `xTie`: a monotonic reading, `m = ext + s`). At `nx = false`, nothing. -/
+when `e` is set (the lessor's expiry tie `xTie`: a monotonic reading, `m = ext + s`), or, for a record without a
+monotonic reading, its wall past Go's window (`xWall`, `xTie_capped`'s second arm at `cap = true`: #90 D1 (a) P3a2f).
+The zero time (`forever`, which `Remaining` answers without reading the clock) needs no anchor (#90 D1 (a) P3a2f: a
+`forever` record may have no history). At `nx = false`, nothing. -/
 def remRunTie (cap nx : Bool) (oe : Option (DFrac × _root_.Perennial.time.Time)) : IProp GF :=
-  iprop(⌜nx = false⌝ ∨ ∃ (dq : DFrac) (e : _root_.Perennial.time.Time) (b : w64 × Nat) (s : w64) (t m : Int),
-    ⌜oe = some (dq, e)⌝ ∗ xAnchor b ∗ globalAddr _root_.Perennial.time.startNano ↦□ s ∗
-    ⌜cap = true → t = 946080000⌝ ∗ ⌜sint.Z b.1 + t * 1000000000 ≤ m⌝ ∗
-    ⌜¬ (e.wall' = W64 0 ∧ e.ext' = W64 0) → e.hasMono = true ∧ m = sint.Z e.ext' + sint.Z s⌝)
+  iprop(⌜nx = false⌝ ∨ ∃ (dq : DFrac) (e : _root_.Perennial.time.Time), ⌜oe = some (dq, e)⌝ ∗
+    (⌜e.wall' = W64 0 ∧ e.ext' = W64 0⌝ ∨
+      ∃ (b : w64 × Nat) (s : w64) (t m : Int), xAnchor b ∗ globalAddr _root_.Perennial.time.startNano ↦□ s ∗
+        ⌜cap = true → t = 946080000⌝ ∗ ⌜sint.Z b.1 + t * 1000000000 ≤ m⌝ ∗
+        ⌜(e.hasMono = true ∧ m = sint.Z e.ext' + sint.Z s) ∨ (e.hasMono = false ∧ xWall (xv e))⌝))
 
 
 /-- **`l.Remaining()` in a run of etcd-dist**: `Lease.Remaining.spec`, with the premise at `nx = true` the run's

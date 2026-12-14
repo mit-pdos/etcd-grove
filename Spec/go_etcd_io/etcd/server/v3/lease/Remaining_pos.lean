@@ -34,12 +34,14 @@ entry's deadline is past its anchor by its TTL: `extend ≥ 0`, `lease.xhistLb_e
 `MaxLeaseTTL` (the TTL tie, `srv_xhist_ttl_nx` at `cap = true`). Under the run's clock restriction
 `etcdLeaseRS start` (every reading at or after `start` and before `start + leaseRunSpan`, with S3's drift),
 `Until`'s reading `r` has `r.mono − b.mono < MaxLeaseTTL·10⁹` (`lease.remaining_pos_pair`), so the result is
-positive. -/
+positive. (#90 D1 (a) P3a2f) Or the expiry has no monotonic reading and its wall is past Go's window (`xWall`, past
+2157): `Until` is then `time.Until`'s wall branch, positive under S3 (`ReadingCond`'s readings before 2125, from
+`etcdLeaseRS start`; `xWallT_of_xWall`). -/
 abbrev lease.Remaining_pos.spec : Prop :=
   ∀ (start : Nat), ClockStepSat (etcdLeaseRS start) →
   ∀ (l : Loc) (dq : DFrac) (e : _root_.Perennial.time.Time) (b : w64 × Nat) (s : w64) (t m : Int),
   t = 946080000 → sint.Z b.1 + t * 1000000000 ≤ m →
-  e.hasMono = true → m = sint.Z e.ext' + sint.Z s →
+  (e.hasMono = true ∧ m = sint.Z e.ext' + sint.Z s) ∨ (e.hasMono = false ∧ xWall (xv e)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.time ∗ lsF go!"expiry" l ↦{dq} e ∗
       ⌜¬ (e.wall' = W64 0 ∧ e.ext' = W64 0)⌝ ∗ xAnchor b ∗ globalAddr _root_.Perennial.time.startNano ↦□ s }}
     (App (Val (@! time.Until)) (Val #e))

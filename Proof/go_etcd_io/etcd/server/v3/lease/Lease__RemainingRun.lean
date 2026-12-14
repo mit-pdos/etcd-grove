@@ -98,12 +98,13 @@ theorem lease.Lease.RemainingRun.wp_proof
       -- under the run bound: positive (`Remaining_pos`, at the anchor of `remRunTie`)
       obtain ⟨hS, hcap⟩ := hnx hNE
       iunfold remRunTie at Hrt
-      icases Hrt with (%Hf | ⟨%dq0, %e0, %b, %s, %t, %m, %Hoe, #Hxa, #Hsn, %Ht, %Hbm, %Htm⟩)
+      icases Hrt with (%Hf | ⟨%dq0, %e0, %Hoe, Hrt⟩)
       · cases Hf
       have He0 : e = e0 := (Htie _ Hoe).symm
       subst He0
-      obtain ⟨hmono, hm⟩ := Htm Hif
-      wp_apply (hPos start hS l _ e b s t m (Ht hcap) Hbm hmono hm) $$ [$Htime $He $Hxa $Hsn] as %d ⟨He, %Hd⟩
+      icases Hrt with (%Hz | ⟨%b, %s, %t, %m, #Hxa, #Hsn, %Ht, %Hbm, %Htm⟩)
+      · exact absurd Hz Hif
+      wp_apply (hPos start hS l _ e b s t m (Ht hcap) Hbm Htm) $$ [$Htime $He $Hxa $Hsn] as %d ⟨He, %Hd⟩
       · ipureintro; exact Hif
       iapply wp_fupd
       wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot

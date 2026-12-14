@@ -3,7 +3,8 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/lease/Remaining_pos.lean` (#90 lease ti
 clock read (`time.Until.atomicSpec`), its reading `r` and the expiry's anchor `b` both readings of this boot, so
 within the drift bound (`Clock.readingDrift`, S3's `ReadingCond` from `etcdLeaseRS start`); `start ≤ b.τ`
 (`bootReading_startLb`), `r.τ < start + leaseRunSpan` (`bootReading_runBound`); `lease.remaining_pos_pair` (with
-`extend = 0`, the anchor's `extend` folded into `b.mono + t·10⁹ ≤ m`) concludes. No axiom of this repository.
+`extend = 0`, the anchor's `extend` folded into `b.mono + t·10⁹ ≤ m`) concludes; an expiry without a monotonic
+reading, its wall past 2157 (`xWall`), by `Until`'s wall branch (`xWallT_of_xWall`). No axiom of this repository.
 -/
 module
 
@@ -34,7 +35,7 @@ variable [package_sem : time.Assumptions]
 theorem lease.Remaining_pos.wp_proof
     (hUntil : time.Until.atomicSpec (GF := GF) (hG := hG)) :
     lease.Remaining_pos.spec (GF := GF) (hG := hG) := by
-  intro start hS l dq e b s t m ht hbm hmono hm
+  intro start hS l dq e b s t m ht hbm hme
   have hL : ClockStepSat (etcdLeaseR start) := etcdLeaseRS_lease hS
   have hRC : ClockStepSat Clock.ReadingCond := etcdLeaseR_reading hL
   iintro %Φ ⟨#Htime, He, %Hnz, #Hxa, #Hs⟩ HΦ
@@ -52,7 +53,7 @@ theorem lease.Remaining_pos.wp_proof
   ihave ⟨%s0, %mono0, #Hs0, #Hlbs, %Hs0eq⟩ := _root_.Perennial.time.isPkgInit_startNano $$ Htime
   wp_apply (hUntil mono0 e
       (fun τ' mono => iprop(True ∗ Clock.bootReading (mono, τ') ∗ realTimeLb τ')))
-      $$ [$Htime $Hlbs] as %d ⟨%mono, %s', %τ', ⟨-, #Hb, #Hτ⟩, #Hlbm, %Hr, #Hs', %Hd, -⟩
+      $$ [$Htime $Hlbs] as %d ⟨%mono, %s', %τ', ⟨-, #Hb, #Hτ⟩, #Hlbm, %Hr, #Hs', %Hd, %Hdw⟩
   · iapply Clock.readAU_reading
     iapply Clock.readAU_true
   ihave %Hp := Clock.readingDrift b (mono, τ') $$ [Hba Hb]
@@ -84,6 +85,12 @@ theorem lease.Remaining_pos.wp_proof
   ipureintro
   subst Hss Hss0
   obtain ⟨hp, -⟩ := HS3 hRC
+  rcases hme with ⟨hmono, hm⟩ | ⟨hnm, hw⟩
+  rotate_left
+  · -- no monotonic reading: `Until`'s wall branch, the wall past 2157 against S3's readings before 2125
+    have hT := xWallT_of_xWall e hnm hw
+    unfold xWallT at hT
+    exact Hdw hnm hRC hT.1 hT.2
   obtain ⟨hs, hlt⟩ := startNano_lt_nanoOf Hs0eq (show sint.Z mono0 ≤ sint.Z mono by omega)
   have hpos := lease.remaining_pos_pair (extend := 0) (Hp hRC) (Ha0 hS) (Hrb hL) (Int.le_refl 0) ht
   have h9 : (10 : Int) ^ 9 = 1000000000 := by decide
