@@ -440,10 +440,11 @@ instance srvAtomicsM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) 
 /-- **The apply thread's view of the server in the mode `on`** (`isServer` at `false`): the
 fields with the wait in the mode (`srvFieldsAtM`) and the atomics in the mode (`srvAtomicsM`). -/
 def isServerM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF := fun _ => iprop(True)) :
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF := fun _ => iprop(True))
+    (NX : Prop := lease.leasesNoExpiry) :
     IProp GF :=
   iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
-    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v Pf) ∗
+    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v Pf NX) ∗
     srvAtomicsM s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     -- (the backend-auth-split stage, 2026-11-02) `isServer`'s thread bound
     ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
@@ -451,8 +452,8 @@ def isServerM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     ⌜E.authMode.isOn = true⌝)
 
 instance isServerM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF) :
-    Persistent (isServerM s γ ci TM E ρ γr Pf) := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF) (NX : Prop) :
+    Persistent (isServerM s γ ci TM E ρ γr Pf NX) := by
   unfold isServerM; infer_instance
 
 open Iris.ProofMode in

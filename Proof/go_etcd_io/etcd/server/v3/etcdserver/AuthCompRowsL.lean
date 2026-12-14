@@ -158,7 +158,7 @@ def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV)
     (SP : IProp GF := iprop(False)) (DQ : IProp GF := iprop(True))
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) (NX : Prop := lease.leasesNoExpiry) : IProp GF :=
-  iprop("#Hsrv" ∷ isServerC C s γ ci TM E ρ γr ∗
+  iprop("#Hsrv" ∷ isServerC C s γ ci TM E ρ γr NX ∗
     "#Hsa" ∷ isServerApplyAll s γr ∗
     "#Hmid" ∷ srvMemberIDAddr s ↦□ γn.id ∗
     "#HmetaSnap" ∷ srvMetaSnap γr.raft.raft.cl γ ∗

@@ -102,17 +102,17 @@ instance srvAtomicsC_persistent (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr :
 
 /-- **The apply thread's view of the server** (`isServerM`'s). -/
 def isServerC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) : IProp GF :=
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (NX : Prop := lease.leasesNoExpiry) : IProp GF :=
   iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
-    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v) ∗
+    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v (fun _ => iprop(True)) NX) ∗
     srvAtomicsC C s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
     -- (no-mode N3 m5a) `isServerM`'s: auth on
     ⌜E.authMode.isOn = true⌝)
 
 instance isServerC_persistent (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    Persistent (isServerC C s γ ci TM E ρ γr) := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (NX : Prop) :
+    Persistent (isServerC C s γ ci TM E ρ γr NX) := by
   unfold isServerC; infer_instance
 
 /-- **The apply thread's resources when `start` begins** (`applyBuilt` off, `applyBuiltOn` on,
@@ -383,7 +383,7 @@ def isServerRunC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV)
     (SP : IProp GF := iprop(False)) (DQ : IProp GF := iprop(True))
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) (NX : Prop := lease.leasesNoExpiry) : IProp GF :=
-  iprop("#Hsrv" ∷ isServerC C s γ ci TM E ρ γr ∗
+  iprop("#Hsrv" ∷ isServerC C s γ ci TM E ρ γr NX ∗
     "#Hsa" ∷ isServerApplyAll s γr ∗
     -- (J8b, 2026-11-01) the server's member id is the raft node's (`isServerBuilt`'s)
     "#Hmid" ∷ srvMemberIDAddr s ↦□ γn.id ∗
@@ -508,8 +508,8 @@ theorem srvAtomicsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
     iapply (srvKVInvsM_C C s E γr).2 $$ Hk
 
 theorem isServerM_C (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊣⊢ isServerC C s γ ci TM E ρ γr := by
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (NX : Prop := lease.leasesNoExpiry) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (fun _ => iprop(True)) NX ⊣⊢ isServerC C s γ ci TM E ρ γr NX := by
   unfold isServerM isServerC
   constructor
   · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb⟩
@@ -883,9 +883,9 @@ theorem kvRunM_true (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (
 /-- **The server's view's names** (`isServer_lg`'s): the request names' reads the view's, and off
 the KV names' lease mode the environment's. -/
 theorem isServerC_lm (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerC (GF := GF) K s γ ci TM E ρ γr ⊢ ⌜ρ.rd = γr ∧ γr.kv.lm = E.lm⌝ := by
-  refine (isServerM_C (GF := GF) K s γ ci TM E ρ γr).2.trans ?_
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (NX : Prop := lease.leasesNoExpiry) :
+    isServerC (GF := GF) K s γ ci TM E ρ γr NX ⊢ ⌜ρ.rd = γr ∧ γr.kv.lm = E.lm⌝ := by
+  refine (isServerM_C (GF := GF) K s γ ci TM E ρ γr NX).2.trans ?_
   -- (auth-lease S3a) `srvKVInvs`'s lease-mode row (no-mode N3 m5a: in either component)
   iintro H
   iunfold isServerM at H
@@ -898,9 +898,9 @@ theorem isServerC_lm (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Me
   ipureintro; exact ⟨h, Hrows.1⟩
 
 theorem isServerC_lg (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerC (GF := GF) K s γ ci TM E ρ γr ⊢ ⌜ρ.rd = γr ∧ (K.isOn = false → γr.kv.lg = E.lg)⌝ := by
-  refine (isServerC_lm K s γ ci TM E ρ γr).trans ?_
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (NX : Prop := lease.leasesNoExpiry) :
+    isServerC (GF := GF) K s γ ci TM E ρ γr NX ⊢ ⌜ρ.rd = γr ∧ (K.isOn = false → γr.kv.lg = E.lg)⌝ := by
+  refine (isServerC_lm K s γ ci TM E ρ γr NX).trans ?_
   iintro %h
   ipureintro
   exact ⟨h.1, fun _ => by simp only [KVNames.lg, apply.AEnv.lg, h.2]⟩
