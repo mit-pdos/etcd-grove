@@ -572,7 +572,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)
         (stageLink γil) stagePr
-        ((a.seams L γw γd γf).modeAt s c0) (hStart.2 L γw γd γf γil s c0 hok))
+        ((a.seams L γw γd γf).modeAt s c0) none (hStart.2 L γw γd γf γil s c0 hok))
 
 end X04
 end member
