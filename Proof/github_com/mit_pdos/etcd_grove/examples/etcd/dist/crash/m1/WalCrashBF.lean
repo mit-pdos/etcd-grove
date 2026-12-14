@@ -88,12 +88,12 @@ carries): the blank cut at its files' disjunct, the written one at its files. -/
 theorem walP1_cutRestH (a : WalA GF) (cl : Cluster) (id cid : w64) (md : Robust.WalMeta) (hmd : md = walMetaEnc id cid)
     (Hs : WalHist) (n b j : Nat) (σ : StorContents) (hf : walP1Fact cl id md Hs n b) (hnj : n ≤ j)
     (hj : j ≤ Hs.length) (hσ : walRead (Hs.take j) = some σ) :
-    walFilesK a id cid 0 σ (Hs.take j) false ⊢
+    walFilesK a id cid 0 σ (Hs.take j) false ∗ □ (⌜Robust.walNz (Hs.take j) = []⌝ -∗ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walPreLone a.W a.dir)) ⊢
       walRestRepH a (Hs.take j) (walAbsOfHist md (Hs.take j) j) ∗
         ⌜(walAbsOfHist md (Hs.take j) j = .made md [] 0 ∧ b = 0) ∨
           (WalKeepR.walSavedAbs (walAbsOfHist md (Hs.take j) j) ∧ (walAbsOfHist md (Hs.take j) j).contents? = some σ ∧
             savedBootR cl id (walAbsOfHist md (Hs.take j) j))⌝ := by
-  iintro HF
+  iintro ⟨HF, #Hlo⟩
   rcases walP1Fact_cut hf hnj hj hσ with ⟨hz, he, hb⟩ | ⟨hz, hs, hc, hsb⟩
   · rw [he]
     isplitl
@@ -103,7 +103,9 @@ theorem walP1_cutRestH (a : WalA GF) (cl : Cluster) (id cid : w64) (md : Robust.
       iright
       iexists 0, σ, id, cid
       iframe HF
-      ipureintro; exact ⟨hz, hmd⟩
+      isplitr
+      · ipureintro; exact ⟨hz, hmd⟩
+      iapply Hlo; ipureintro; exact hz
     · ipureintro; exact .inl ⟨rfl, hb⟩
   · obtain ⟨c, H', he⟩ := Robust.walAbsOfHist_cons md j hz
     have hr : c :: H' = Robust.walReadsOf (Hs.take j) := by
@@ -121,6 +123,26 @@ theorem walP1_cutRestH (a : WalA GF) (cl : Cluster) (id cid : w64) (md : Robust.
 
 end repsH
 end WalP1Gate
+
+/-- `snapLone` of a history's server records is `snapLone` of the history (the map keeps snapshot records and empty
+`Save`s). -/
+theorem snapLone_of_srvHist [GooseExts] {H0 : List (WalOpG WalEnt)} (h : snapLone (walSrvHist H0)) :
+    snapLone H0 := by
+  intro k m al hk
+  have hk' : (walSrvHist H0)[k]? = some (WalOpG.snap m al) := by
+    simp [walSrvHist, List.getElem?_map, hk, WalOpG.toM, walOpMapE]
+  obtain ⟨hl, hpos, hsv⟩ := h k m al hk'
+  refine ⟨by simpa [walSrvHist] using hl, hpos, fun o ho => ?_⟩
+  have hmem : walOpMapE walEntUnwrap o.toM ∈ (walSrvHist H0).take k := by
+    simp only [walSrvHist, ← List.map_take]; exact List.mem_map_of_mem (List.mem_map_of_mem ho)
+  obtain ⟨h', he, hc⟩ := hsv _ hmem
+  cases o with
+  | save hh es =>
+    simp [WalOpG.toM, walOpMapE] at he
+    obtain ⟨rfl, rfl⟩ := he
+    exact ⟨hh, rfl, hc⟩
+  | snap _ _ => simp [WalOpG.toM, walOpMapE] at he
+  | drop _ => simp [WalOpG.toM, walOpMapE] at he
 
 section bf
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -211,7 +233,7 @@ theorem walU_lentImg_restBFR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
   imodintro
   isplitl [Hin]
   · iexists h.R; iexact Hin
-  iintro %Hs %n %_ %_ %hbo #Hhc Hfz HH #Hn
+  iintro %Hs %n %_ %hbl %hbo #Hhc Hfz HH #Hn
   icases Hfz with ⟨%c, -, %hfz⟩
   obtain ⟨hcb, hmono, hnl, -⟩ := hfz
   iunfold walLentAt at Hl
@@ -286,8 +308,20 @@ theorem walU_lentImg_restBFR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
   iintro %σ %hσ
   ihave HF := Hf $$ %σ %hσ
   have hf := WalP1Gate.walBootOrAnchor_fact γn.cl id' h.md ⟨cid, hid⟩ Hs n c hbo hcb hmono hnl
+  -- (W02) at a blank cut the synced prefix is blank, so the history is `snapLone` (`snapLone_of_blank`), and so is
+  -- the new generation's pre-crash element (`walHistH_preCrashZ`: the history or `[]`)
+  ihave #Hlo : (□ (⌜Robust.walNz (Hs.take j) = []⌝ -∗ (letI := h.ext; letI := h.semOk; letI := h.has;
+      WalFs.walPreLone W' h.dir)) : IProp GF) $$ []
+  · iintro !> %hz
+    have hl : snapLone Hs := snapLone_of_blank hbl hnj hz
+    letI := h.ext; letI := h.semOk; letI := h.has
+    iapply WalFs.walPreLone_of_elem W' h.dir H0 _ $$ Hp0
+    rcases hor with hs | rfl
+    · exact snapLone_of_srvHist (hs ▸ hl)
+    · exact snapLone_nil
   icases WalP1Gate.walP1_cutRestH { h.toWalA with W := W' } γn.cl id' cid h.md hid Hs n c j σ hf hnj hj.2 hσ.1
-    $$ HF with ⟨Hrep, %hend⟩
+    $$ [HF Hlo] with ⟨Hrep, %hend⟩
+  · iframe HF; iexact Hlo
   isplitl [Har Hrep]
   · iunfold walRestWR
     iexists { h.toWalA with W := W' }, Hs.take j
