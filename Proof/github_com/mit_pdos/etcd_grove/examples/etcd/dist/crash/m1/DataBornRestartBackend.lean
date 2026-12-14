@@ -516,6 +516,59 @@ structure BornRestartRecData (c : DataNU) (img : GooseLocalGS GF → w64 → bac
           monoNatLbOwn γf (uint.nat (metaIdx Dj)) ∗
           snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb)
 
+/-- **Sub-premise 3 (`Pr`-general, existential `Hk` version of `BornRestartRecData`)**:
+parameterized by an arbitrary lock resource `Pr` and receiving the `openSeedMd` `bootOpenLawRF` factory
+(supplied by `openCertBR_bootOpenLawRF_fam` in `dataR.bootstrapBackend_holdsB_Pr`), so the recovery-arm
+proof never hardcodes `Pr = True, Hk = True` and never has to re-prove `bootOpenLawRF`. -/
+structure BornRestartRecDataPr (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γd γf : GName) (WLb : Nat → IProp GF) where
+  bmJ : w64 → Data → Fs.Ino → BModeF HasLC.hasLC GF
+  QuJ : w64 → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF
+  QcJ : w64 → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF
+  QrJ : w64 → Data → Fs.Ino → IProp GF
+  /-- Given the taken snapshot, old backend's path/handle, and the `openSeedMd` `bootOpenLawRF` factory
+  at the caller's `Pr` and `HkOk := fun _ => True`, supplies `bootOpenLawRF` for `bmJ j Dj` and `bkRecPartsQ`. -/
+  hRec :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+    ∀ (g : DataGB) (js i0 js' isrc : Ino) (γo γc : GName) (r : Option Nat) (D0 Dj : Data)
+      (j : w64) (γoB : BNames) (Lk : TLink GF) (Ir : BNames → IProp GF)
+      (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF),
+      uint.nat (metaIdx D0) < uint.nat j →
+      ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗
+        ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none (uint.nat (metaIdx D0)) (γo, i0, r, γc)) -∗
+        runHBAt c L γf g.γb (γo, i0, r, γc) γoB -∗
+        bPathQ γoB.db (config.backendPathOf cfg.DataDir') srvRowShare js -∗
+        imgPinB g j Dj -∗ ghostMapElem g.γT j DFrac.discard Dj -∗ □ img L j Dj -∗ snapSaved c.γsd j -∗
+        (∀ (γc' : Fs.Ino → GName) (r' : Option Nat)
+            (IC' : Fs.Ino → Data → Data → IProp GF) (Out' : Fs.Ino → Data → IProp GF)
+            (gic' gout' γt' : Fs.Ino → GName),
+          bootOpenLawRF c.cl (bootP (storage.openLimit cfg))
+            (fun is => openSeedMd c (γc' is) g.γb r' (IC' is) (Out' is) (gic' is) (gout' is) (γt' is))
+            Dj Lk Ir (fun _ _ => iprop(True)) Pr (fun _ => True)) -∗
+        |NC={⊤}=>
+          bootOpenLawRF c.cl (bootP (storage.openLimit cfg)) (bmJ j Dj) Dj Lk Ir (fun _ _ => iprop(True))
+            Pr (fun _ => True) ∗
+          ∀ (P : BParams) (W Pk : BNames → IProp GF),
+            bkRecPartsQ cfg j Dj γoB (some i0) (some (1 : Qp).half) js' (fun i' => iprop(⌜i' = isrc⌝))
+              srvRowShare (some (1 : Qp).half) (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk
+  /-- On recovery success, `openOutM` (at arbitrary `Pr` and existential `Hk`) yields the crash tag `some i1`,
+  path share, certificate + WAL provenance `□ WLb (uint.nat j)`, and `DM.Qd`. -/
+  hPost :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+    ∀ (j : w64) (Dj : Data) (is i1 : Fs.Ino) (γB : BNames) (P : BParams) (W Pk : BNames → IProp GF)
+      (Pr : BNames → GMap GoString backend.BktData → IProp GF)
+      (Hk : BNames → Data → IProp GF),
+      ⊢ openOutM (config.backendPathOf cfg.DataDir') γB P W Pk cfg.UnsafeNoFsync' (QcJ j) i1 (bmJ j Dj is)
+          Pr Hk -∗
+        |NC={⊤}=>
+          ⌜((bmJ j Dj is).at i1).tagOf = some i1⌝ ∗
+          (∃ J : Fs.Ino, bPathQ γB.db (config.backendPathOf cfg.DataDir') srvRowShare J) ∗
+          dbCertS c.γ (some (uint.nat j)) Dj ∗ □ WLb (uint.nat j) ∗
+          bornRunCode c img eqD L γd γf WLb γB i1 (metaIdx Dj) ∗
+          monoNatLbOwn γf (uint.nat (metaIdx Dj)) ∗
+          snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb)
+
 end premises
 
 end Skel

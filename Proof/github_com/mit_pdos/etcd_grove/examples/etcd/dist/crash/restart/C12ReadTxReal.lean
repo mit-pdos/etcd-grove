@@ -73,13 +73,14 @@ no ghost cell, no lent mode). Holds the borrowed reader slot (`metaSlot`), idle 
 ownership (`rbOwnIn`), member-bucket claim tokens (`rbClaimToks`), `applyThread` at boot-window
 state `k`, and `ciRaftTerm 0` (strictly pre-`SetRaftTerm`), plus persistent `consInv` and `isBackend`. -/
 def realBRAt (γA : ApplyNames) (d : mvcc.KBReal) (W Pk : IProp GF) (k : w64) (Lk : TLink GF)
-    (_γd : GName) (be : GoInterface) (D : backend.Data) : IProp GF :=
+    (_γd : GName) (be : GoInterface) (D : backend.Data)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(⌜be = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be ∧
       bootBackendDataR γA D ∧ γA.m0.1 = Skel.metaIdx D ∧ (k = γA.m0.1 ∨ k = W64 0) ∧
       membership.membersDecode (backend.rbData d.P D) ∧
       d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI⌝ ∗
     inv applyN (consInv γA TRow.triv Lk) ∗
-    backend.isBackend d.γB d.P W Pk d.be ∗
+    backend.isBackend d.γB d.P W Pk d.be Pr ∗
     metaSlot d.γB d.P d.be ∗
     backend.rbOwnIn d.γB membership.memberBkts (backend.rbData d.P D) ∗
     backend.rbClaimToks d.γB d.P membership.memberBkts ∗
@@ -118,15 +119,16 @@ private theorem m0_eq_of_metaIs {D : backend.Data} {m0 : MetaCI}
 uses `bootMetaAtRT0` at the window state (pre-`SetRaftTerm` observation, keeping `Model2.okKey` untouched for `hkSC`)
 and frames the extra linear reader resources (`rbOwnIn`, `rbClaimToks`) into `metaReadTxR` so
 `RT = realBRAt` directly and every linear resource is returned intact on `RUnlock`. -/
-theorem mrReadTx_realAt (γA : ApplyNames) (d : mvcc.KBReal) (W Pk : IProp GF) (k : w64) (Lk : TLink GF) :
-    Robust.mrReadTx.law (GF := GF) (realBRAt γA d W Pk k Lk) (realMRAt γA d) := by
+theorem mrReadTx_realAt (γA : ApplyNames) (d : mvcc.KBReal) (W Pk : IProp GF) (k : w64) (Lk : TLink GF)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    Robust.mrReadTx.law (GF := GF) (fun γd be D => realBRAt γA d W Pk k Lk γd be D Pr) (realMRAt γA d) := by
   constructor
   · intro γd be D
     iintro HBR
     iunfold realBRAt at HBR
     icases HBR with ⟨%Hp, #Hcons, #HB, Hslot, Hrb, Hcl, Hthr, Hrt⟩
     isplitl [Hslot Hrb Hcl Hthr Hrt]
-    · iunfold realBRAt
+    · dsimp only; iunfold realBRAt
       iframe Hcons HB Hslot Hrb Hcl Hthr Hrt
       ipureintro; exact Hp
     · ipureintro
@@ -158,7 +160,7 @@ theorem mrReadTx_realAt (γA : ApplyNames) (d : mvcc.KBReal) (W Pk : IProp GF) (
         backend.rbClaimToks d.γB d.P membership.memberBkts)
       (fun x => iprop(⌜x = γA.ph.rk0⌝)) $$ Htx
     ihave #HtxBR : metaReadTxR rt (⊤ \ ↑applyN) (pureMeta γA.m0)
-        (realBRAt γA d W Pk k Lk γd (GoInterface.ok bi) D) (fun x => iprop(⌜x = γA.ph.rk0⌝)) $$ []
+        (realBRAt γA d W Pk k Lk γd (GoInterface.ok bi) D Pr) (fun x => iprop(⌜x = γA.ph.rk0⌝)) $$ []
     · iunfold metaReadTxR at HtxF
       iunfold metaReadTxR
       iintro !> %Ψ !> HBR0 HΨ
@@ -177,7 +179,7 @@ theorem mrReadTx_realAt (γA : ApplyNames) (d : mvcc.KBReal) (W Pk : IProp GF) (
       ipureintro; exact ⟨Hbe, Hbd, Hm0i, Hk, Hdec, Hm, Hmr⟩
     iapply HΦ
     isplitl [Hslot Hrb Hcl Hthr Hrt]
-    · iunfold realBRAt
+    · dsimp only; iunfold realBRAt
       iframe Hcons HB Hslot Hrb Hcl Hthr Hrt
       ipureintro; exact ⟨Hbe, Hbd, Hm0i, Hk, Hdec, Hm, Hmr⟩
     isplitr
@@ -202,8 +204,9 @@ directly invokes `MetaReadRBackend.buildConfStateFromV3store_slot` using the bor
 reader slot (`metaSlot`), `rbOwnIn`, and `rbClaimToks`, returning `realBRAt` intact. -/
 theorem bcsBuild_realAt [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (hC : bcsSlotCallees (GF := GF) (hG := hG))
-    (γA : ApplyNames) (d : mvcc.KBReal) (W Pk : IProp GF) (k : w64) (Lk : TLink GF) :
-    Robust.bcsBuild.law (GF := GF) (realBRAt γA d W Pk k Lk) := by
+    (γA : ApplyNames) (d : mvcc.KBReal) (W Pk : IProp GF) (k : w64) (Lk : TLink GF)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    Robust.bcsBuild.law (GF := GF) (fun γd be D => realBRAt γA d W Pk k Lk γd be D Pr) := by
   intro γd bi D lg
   iintro %Φ ⟨#Hpkg, %Hlgnn, HBR⟩ HΦ
   iunfold realBRAt at HBR
@@ -216,13 +219,13 @@ theorem bcsBuild_realAt [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assum
   have hbe' := Hbe
   rw [Hbe]
   wp_apply (buildConfStateFromV3store_slot hC.hNMB hC.hRT hC.hRL hC.hRU hC.hFE hC.hURM hC.hP
-      hC.hID hC.hName hC.hSafe lg d W Pk backend.rdOpen D (backend.rbData d.P D) Hdec hDm Hm Hmr)
+      hC.hID hC.hName hC.hSafe lg d W Pk backend.rdOpen D (backend.rbData d.P D) Hdec hDm Hm Hmr Pr)
     $$ [Hrd Ho Hcl Hrb] as %cs ⟨Hrd, Ho, Hcl, Hrb, Hpost⟩
   · iframe Hrd Ho Hcl Hrb HB
     ipureintro; exact Hlgnn
   iapply HΦ
   iframe Hpost
-  iunfold realBRAt
+  dsimp only; iunfold realBRAt
   iframe Hcons HB Hrb Hcl Hthr Hrt
   isplitr
   · ipureintro; exact ⟨rfl, Hbd, Hm0i, Hk, Hdec, Hm, Hmr⟩
@@ -237,16 +240,18 @@ theorem borrowBR_realAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (d : mvcc.KBReal) (Dn : backend.Data) (tg : Option Fs.Ino) (Hp : IProp GF) (Lk : TLink GF) {rd : Bool}
     (Ir : backend.BNames → IProp GF)
     (hbd : bootBackendDataR γA Dn) (hm0 : γA.m0.1 = Skel.metaIdx Dn)
-    (hdec : membership.membersDecode (backend.rbData d.P Dn)) :
+    (hdec : membership.membersDecode (backend.rbData d.P Dn))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) :
     bootBackendRowsRX (GF := GF) cfg bk γA cil d cl Hp Lk rd ∗
-        bootBackendNewIn cl N γA d Dn tg (Ir := Ir) ⊢
+        bootBackendNewIn cl N γA d Dn tg (Ir := Ir) (Pr := Pr) (Hk := Hk) ⊢
       ∃ k : w64,
         realBRAt γA d (mvcc.api.mvccW d.gx)
-          (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB))) k Lk γd bk.be' Dn ∗
+          (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB))) k Lk γd bk.be' Dn Pr ∗
         (realBRAt γA d (mvcc.api.mvccW d.gx)
-            (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB))) k Lk γd bk.be' Dn -∗
+            (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB))) k Lk γd bk.be' Dn Pr -∗
           bootBackendRowsRX cfg bk γA cil d cl Hp Lk rd ∗
-          bootBackendNewIn cl N γA d Dn tg (Ir := Ir)) := by
+          bootBackendNewIn cl N γA d Dn tg (Ir := Ir) (Pr := Pr) (Hk := Hk)) := by
   iintro ⟨Hrows, Hnew⟩
   iunfold bootBackendRowsRX at Hrows
   iNamed Hrows
@@ -266,7 +271,7 @@ theorem borrowBR_realAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
   have HbeM := Hbe.2.2.2.2.2.2.2.2.2.2.2.1
   have HbeR := Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1
   -- (D11 (b) layer 2) the creation's backend is at its hooks' held resources (`isBackendS`); `realBRAt` takes the plain one
-  ihave #HBp := backend.isBackendS_isBackend d.γB d.P _ _ _ _ d.be $$ HB
+  ihave #HBp := backend.isBackendS_isBackend d.γB d.P _ _ _ _ d.be Pr $$ HB
   iexists k
   isplitl [Hrd1 HO1 HRBm Hcm Hat Hrt]
   · iunfold realBRAt

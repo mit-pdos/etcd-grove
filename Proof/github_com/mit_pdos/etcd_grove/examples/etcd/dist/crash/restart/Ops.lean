@@ -316,36 +316,44 @@ before weakening to `rbOwn`, so `catchUpWithBackend`'s `buildConfStateFromV3stor
 `bootBackendNewIn_to_M` converts it to `bootBackendNewM` via `bootNewPostIn_newPostK`. -/
 def bootBackendNewIn (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
     (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
-    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(bootNewPostIn d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D tg ∗
+      (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D tg
+      (fun _ => Pr) (fun _ => Hk) ∗
     backend.rbClaimToks d.γB d.P membership.memberBkts ∗
     dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D))
 
 /-- Converting `bootBackendNewIn` to `bootBackendNewM` (1-line wrapper around `bootNewPostIn_newPostK`). -/
 theorem bootBackendNewIn_to_M (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
     (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
-    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
-    bootBackendNewIn (GF := GF) cl N γA d D tg Ir Q ⊢ bootBackendNewM cl N γA d D tg Ir Q := by
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) :
+    bootBackendNewIn (GF := GF) cl N γA d D tg Ir Q Pr Hk ⊢ bootBackendNewM cl N γA d D tg Ir Q Pr Hk := by
   unfold bootBackendNewIn
   iintro ⟨Hn, Hcm, Hck⟩
   iunfold bootBackendNewM
   iframe Hck
-  iapply bootNewPostIn_newPostK
+  iapply (bootNewPostIn_newPostK (Pr := fun _ => Pr) (Hk := fun _ => Hk))
   iframe Hn Hcm
 
 /-- (I-B, W06) Converting `newPostKMIn` (preserving idle `rbOwnIn`) to `bootBackendNewIn`. -/
 theorem bootBackendNewIn_of_newPostKMIn (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
     (tg : Option Fs.Ino) (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
-    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) :
     backend.newPostKMIn (GF := GF) d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D tg ∗
+      (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D tg
+      (fun _ => Pr) (fun _ => Hk) ∗
       dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ⊢
-      bootBackendNewIn cl N γA d D tg Ir Q := by
+      bootBackendNewIn cl N γA d D tg Ir Q Pr Hk := by
   iintro ⟨Hn, Hck⟩
   iunfold bootBackendNewIn
   iframe Hck
-  iapply newPostKMIn_to_bootNewPostIn $$ Hn
+  iapply (newPostKMIn_to_bootNewPostIn (Pr := fun _ => Pr) (Hk := fun _ => Hk)) $$ Hn
 
 /-- I-S, I-W. Recovery constructs a concrete snapshot at its chosen pair. -/
 def recoveredSnapShape (so : Option SnapC) : Prop :=
@@ -418,6 +426,60 @@ abbrev dataR.bootstrapBackend.spec (R : ImgR GF) (W : RestartWI GF) (DM : Restar
             -- (walk port, 2026-12-11) the image's members (`wp_restartKeptG`'s `Hpure` image facts, F12): the applied
             -- boot prefix's peer URLs the boot members', every member a voter, the cluster version's log and the
             -- tracked buckets an image of the members, and the full model's peer URLs the boot's (`bootContractRC`'s)
+            (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem.lookup f).map
+                apply.MemberM.peerURLs =
+              ((memBoot (γ.boot.take (min (uint.nat (metaIdx Dn)) γ.boot.length))).lookup f).map
+                apply.MemberM.peerURLs) ∧
+            membership.allVoters (restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem ∧
+            clusterVerLogOk A ∧
+            membership.clusterImageOk (restModel (W64 0) γ.boot A).bk
+              (restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem ∧
+            (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
+              ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs)⌝ ∗
+          srvRLogLb ⟨γ, [], W64 0⟩ A ∗ mvcc.api.mvccImage Dn (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
+          (⌜metaIdx Dn = W64 0⌝ ∨ srvCIPair γ.cl (metaIdx Dn) (metaTermOf Dn)) ∗
+          (∃ mb : Membership, confAt γ.cl (uint.nat (metaIdx Dn)) mb ∗ confRowW γ.cl (metaIdx Dn) Dn mb) ∗
+          DM.Qd γd γf d.γB i Dn) }}
+
+/-- (I-B, I-L, I-S, I-W; W06 `hBootOpen`) **`dataR.bootstrapBackend.spec` at caller lock resource `Pr`,
+link certificate `LkP`, and existential hook certificate `Hk`**: replaces `Pr := True, Hk := True` with
+real `srvPr` + `openCertBR` (exact restart twin of `dataU.bootstrapBackend.spec`'s `openLinkU` + `openCertU`). -/
+abbrev dataR.bootstrapBackend.specPr (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
+    (S : GName → GName → IProp GF) (rd : Bool)
+    (Pr : ReqNames → ApplyNames → GMap GoString backend.BktData → IProp GF)
+    (LkP : ReqNames → TLink GF → IProp GF) : Prop :=
+  ∀ (ρo : ReqNames) (N : Nat) (γw γd γf : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  N + 7 + bootWB ≤ backend.wbInit →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+      ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos γ.cl ∗ ⌜RestartTmp.kvPin γ ρo.rd.kv⌝ ∗
+      □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗ □ kvInv ⟨γ, [], W64 0⟩ ρo.rd.kv ∗ £ 6 ∗
+      S γd γf ∗ R.CodeW hG.goose_localGS γw γf ∗ W.sdAt γw γd γf ∗
+      Lk.B ∗ □ LkP ρo Lk ∗ □ (∀ γB : backend.BNames, Ir γB) }}
+    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
+  {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+      ⌜err ≠ GoInterface.nil⌝ ∨
+      (⌜err = GoInterface.nil⌝ ∗ R.CodeW hG.goose_localGS γw γf ∗
+        ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (Dn : backend.Data)
+          (i : Fs.Ino) (r : Option Nat) (so : Option SnapC) (A : List EntryModel) (u : Bool)
+          (Hk : backend.Data → IProp GF),
+          bkl ↦ bk ∗ ⌜bk.beExist' = true ∧ bootBackendDataR γA Dn ∧ γA.m0.1 = metaIdx Dn⌝ ∗
+          snapOptCC bk.snapshot' (DFrac.own 1) so ∗ ⌜recoveredSnapShape so⌝ ∗
+          □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) ∗
+          ⌜uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn)⌝ ∗
+          backend.wbTok d.γB ∗
+          bootBackendRowsRX cfg bk γA cil d γ.cl
+            (∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J) (Lk := Lk)
+            (rd := rd) ∗
+          bootBackendNewIn γ.cl N γA d Dn (some i) (Ir := Ir) (Pr := Pr ρo γA) (Hk := Hk) ∗
+          □ RestartTmp.dbCert γ r Dn ∗ (□ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j ∨ ImgR.NRB R hG.goose_localGS γf) ∗
+          □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) ∗
+          bootMetaAtRT0 γA d.γB d.P d.be bk.be' ∗
+          ⌜uint.nat (metaIdx Dn) = A.length ∧
+            imageRestAtOn ρo.rd.kv γ.boot (metaIdx Dn) A A Dn ∧ imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
+            claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
+              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
             (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem.lookup f).map
                 apply.MemberM.peerURLs =
               ((memBoot (γ.boot.take (min (uint.nat (metaIdx Dn)) γ.boot.length))).lookup f).map
