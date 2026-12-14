@@ -462,7 +462,7 @@ theorem fresh_bbSelFreshRt (lw : GName) (L : GooseLocalGS etcdDistGF)
   have hR : ReceiptBoundLe etcdDistGF (2 ^ 60) := ⟨by unfold etcdSteps at hb; omega⟩
   intro cfg hc γd ss Q Lk γr k0 Ir
   simp only [memberSelFreshRt, FDBSelFreshRt, FDB, backendUSelFreshRt, openLinkSelAt]
-  iintro %Φ ⟨Hpkg, Hzap, Hcfg, Hfg, Hev, #Htp, Hlc, HUS, Hsn, ⟨-, #HcS⟩, ⟨#Hol, %hLk⟩, HLB, _, HAU⟩ HΦ
+  iintro %Φ ⟨Hpkg, Hzap, Hcfg, Hfg, Hev, #Htp, Hlc, HUS, Hsn, #HcS, ⟨#Hol, %hLk⟩, HLB, _, HAU⟩ HΦ
   obtain ⟨γl, rfl⟩ := hLk
   iapply (wp_dataU_bootstrapBackend_holdsB_SelGFreshRt (memberDataNU c d bl i) (image c d bl) sameImage
     ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L cfg hc.1.symm rfl (fun _ _ _ h1 h2 => Eq.trans h1 h2)
@@ -529,33 +529,29 @@ theorem fresh_closeSelFreshRt (lw : GName) (L : GooseLocalGS etcdDistGF) :
 
 theorem fresh_bhSelFreshRt (lw : GName) (W : WalUI etcdDistGF) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (h : walU.backendHard.spec (hG := ⟨G, atCtx L⟩) W ((member c d bl i a).FD L) cfg) :
+    (h : walU.backendHard.spec (hG := ⟨G, atCtx L⟩) W
+      { (member c d bl i a).FD L with openCertU := openCertBSelGFreshRt (memberDataNU c d bl i) L } cfg) :
     walU.backendHard.spec (hG := ⟨G, atCtx L⟩) W ((memberSelFreshRt c d bl i a lw).FD L) cfg := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro _ _ γw γd ss Q Lk γr k0 Ir
   simp only [member, ImgR.ofParts, parts, memberSelFreshRt, FDBSelFreshRt, FDB, openLinkSelAt] at h ⊢
-  iintro %Φ ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, ⟨H11, -⟩, H12, ⟨H13, -⟩, H14, H15⟩ HΦ
+  iintro %Φ ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, ⟨H13, -⟩, H14, H15⟩ HΦ
   iapply (h γw γd ss Q Lk γr k0 Ir) $$ [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15]
   · iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15
   iexact HΦ
 
 theorem fresh_certSelFreshRt (lw : GName) (L : GooseLocalGS etcdDistGF)
-    (hCert : bootCert.law ((member c d bl i a).FD L))
     (hCertSel : ∀ γd, ((member c d bl i a).FD L).isDataStoreUS γd ⊢
       ((member c d bl i a).FD L).isDataStoreUS γd ∗ openCertBSelGFreshRt (memberDataNU c d bl i) L γd) :
     bootCert.law ((memberSelFreshRt c d bl i a lw).FD L) := by
   intro γd
-  simp only [member, ImgR.ofParts, parts, memberSelFreshRt, FDBSelFreshRt, FDB] at hCert hCertSel ⊢
-  iintro H
-  icases hCert γd $$ H with ⟨H, #Hc⟩
-  icases hCertSel γd $$ H with ⟨H, #Hs⟩
-  iframe H Hc Hs
+  simp only [member, ImgR.ofParts, parts, memberSelFreshRt, FDBSelFreshRt, FDB] at hCertSel ⊢
+  exact hCertSel γd
 
 theorem fresh_walkSelFreshRt [π : NetProtoGS] (lw : GName) (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hCert : bootCert.law ((member c d bl i a).FD L))
     (hCertSel : ∀ γd, ((member c d bl i a).FD L).isDataStoreUS γd ⊢
       ((member c d bl i a).FD L).isDataStoreUS γd ∗ openCertBSelGFreshRt (memberDataNU c d bl i) L γd)
     (hCreate : ∀ cfg, (member c d bl i a).cfgOk cfg →
@@ -580,11 +576,7 @@ theorem fresh_walkSelFreshRt [π : NetProtoGS] (lw : GName) (L : GooseLocalGS et
     dis := fun cfg hc => WalU.walU_discard_spec ?_ ℓ L hL cfg hc.2
     cr := hCreate
     bh := fun cfg hc => fresh_bhSelFreshRt c d bl i a lw ((member c d bl i a).FW L) L cfg
-      (walU_backendHard_FDB (memberWalLoc (memberNameD d i)) u im sameImage p L hL cfg
-        hc.1.symm hc.2 rfl (by change 2^48 - 1 + 7 + bootWB ≤ backend.wbInit; decide)
-        srvWalVSE_linked (WalU.walHardU_vse_torn_law_holds srvWalVSE_linked _) (fresh_exist_half L)
-        (fun WPre WPost hVSE => fresh_backend_vse L hL cfg WPre WPost hVSE)
-        (fun WPre WPost hVSE => fresh_backend_hard L hL cfg WPre WPost hVSE) (seamLbStar c d i L))
+      (fresh_bhPre c d bl i a L hL (openCertBSelGFreshRt u L) cfg hc)
     dwh := fun cfg hc => WalU.walU_dirWHard_spec ?_ ℓ L hL cfg hc.2
     oh := fun cfg hc hU γw bkl =>
       WalU.walU_openHard config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error
@@ -611,7 +603,7 @@ theorem fresh_walkSelFreshRt [π : NetProtoGS] (lw : GName) (L : GooseLocalGS et
     op := skelK_IF_open cl
     pi := skelK_IF_preImage cl
     wn := WalU.walU_isNone ℓ L hL _ wal_dataB_mask
-    cert := fresh_certSelFreshRt c d bl i a lw L hCert hCertSel
+    cert := fresh_certSelFreshRt c d bl i a lw L hCertSel
     cmk := skelK_IF_createMOk cl
     mW := member_wal_mask
     mD := memberUN_sub_dataMB
@@ -640,7 +632,6 @@ theorem bootFreshK_selFreshRt [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hCert : bootCert.law ((member c d bl i a).FD L))
     (hCertSel : ∀ γd, ((member c d bl i a).FD L).isDataStoreUS γd ⊢
       ((member c d bl i a).FD L).isDataStoreUS γd ∗ openCertBSelGFreshRt (memberDataNU c d bl i) L γd)
     (hCreate : ∀ cfg, (member c d bl i a).cfgOk cfg →
@@ -658,7 +649,7 @@ theorem bootFreshK_selFreshRt [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
   have hWl := fresh_walRows c d bl i a L hL
   intro _ _ cfg U γ id ctxs N dir Lk γr k0 Ir img γsd γw γd γc γt γa γp γs d0 hcfg hdn hRcl hF hid hctx hdir hmem lw γl hLk
   have hW : bootstrap.specFresh (memberSelFreshRt c d bl i a lw) L :=
-    fresh_walkSelFreshRt c d bl i a lw L hL ht hb hCert hCertSel hCreate
+    fresh_walkSelFreshRt c d bl i a lw L hL ht hb hCertSel hCreate
   subst hid hctx hdir
   obtain ⟨hcl0, hN, himg, hsd⟩ := hdn
   subst hN himg hsd
@@ -771,7 +762,6 @@ theorem newServer_fresh_selFreshRt [π : NetProtoGS] (L : GooseLocalGS etcdDistG
     (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hCert : bootCert.law ((member c d bl i a).FD L))
     (hCertSel : ∀ γd, ((member c d bl i a).FD L).isDataStoreUS γd ⊢
       ((member c d bl i a).FD L).isDataStoreUS γd ∗ openCertBSelGFreshRt (memberDataNU c d bl i) L γd)
     (hCreate : ∀ cfg, (member c d bl i a).cfgOk cfg →
@@ -797,7 +787,7 @@ theorem newServer_fresh_selFreshRt [π : NetProtoGS] (L : GooseLocalGS etcdDistG
     (Ho := fun γA L0 γd bkl Lk Ir cfg γB i0 => backendHoBSel (memberDataNU c d bl i) (image c d bl) sameImage L0 γd bkl
       Lk Ir cfg γA γB i0 (seamLbStar c d i L0))
     (MSo := some (fun cl γA => iprop(∀ tag : Option Nat, srvMetaSnap cl γA (rtMeta cl tag))))
-    (bootFreshK_selFreshRt c d bl i a L hL ht hb hCert hCertSel hCreate)
+    (bootFreshK_selFreshRt c d bl i a L hL ht hb hCertSel hCreate)
     SdL Rc Rn hLend
 
 end X04

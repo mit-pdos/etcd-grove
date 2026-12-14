@@ -105,7 +105,7 @@ def FDBSelFreshRt (lw : GName) (c : DataNU) (img : GooseLocalGS GF → w64 → b
     DataUI GF :=
   { FDB c img eqD p L WLb with
     backendU := fun γd bkl Lk γr k0 Ir cfg fin => backendUSelFreshRt lw c img eqD p L WLb γd bkl Lk γr k0 Ir cfg fin
-    openCertU := fun γd => iprop(openCertB c L γd ∗ openCertBSelGFreshRt c L γd)
+    openCertU := openCertBSelGFreshRt c L
     openLinkU := openLinkSelAt lw c L
     openLinkU_persistent := openLinkSelAt_persistent lw c L }
 
