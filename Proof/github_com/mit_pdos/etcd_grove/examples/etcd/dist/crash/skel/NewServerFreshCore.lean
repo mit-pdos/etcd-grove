@@ -1582,7 +1582,7 @@ theorem NewServer.wp_proofFreshCore
     isplitr
     · iexact Hcinv
     isplitr
-    · iapply lkCertW_writer γA (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil $$ Hsrl
+    · iapply etcd_dist.Skel.lkCertW_writer γA (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil $$ Hsrl
     isplitr
     · iexact HkS
     iexact HkL
