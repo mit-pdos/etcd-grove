@@ -32,7 +32,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
 set_option maxHeartbeats 1000000 in
-theorem schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proof
+theorem schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proofClose
     (hStr : semver.Version.String.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
@@ -41,9 +41,9 @@ theorem schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proof
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
-    schema.membershipBackend.MustSaveClusterVersionToBackend.spec (GF := GF) (hG := hG) := by
+    schema.membershipBackend.MustSaveClusterVersionToBackend.specClose (GF := GF) (hG := hG) := by
   intro mb d P f Pre Q Post S bk ver dq x W Pr hS _hbc hc
-  wp_start as ⟨#Hbe, #Hhk, %Hf, Hcs, Hwt, Hrt, #HB, Hrb, Hver, HU⟩
+  wp_start as ⟨#Hbe, #Hhk, %Hf, Hpre, Hrun, Hwt, Hrt, #HB, Hrb, Hver, HU⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave #Hsvpkg : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
@@ -66,8 +66,6 @@ theorem schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proof
   wp_apply (hBT d.γB d.P W P Pr d.be) $$ [$Hbpkg $HB] as %t #Ht
   (try wp_auto)
   -- `LockInsideApply()`: the hook's triple from the caller's contract
-  iunfold srvApi.csContractA at Hcs
-  icases Hcs with ⟨Hpre, Hrun, Hcl⟩
   ihave Hrun := mvcc.api.hookRun_lent (GF := GF) P f Pre Q _ Hf $$ Hrun
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
@@ -77,8 +75,6 @@ theorem schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proof
     isplitr
     · ipureintro; exact Hf
     iexact Hrun
-  ihave HPP := Hcl $$ HQ
-  imod HPP with ⟨HP, HPost⟩
   (try wp_auto)
   -- `[]byte(ver.String())`
   wp_apply (hStr ver dq x) $$ [$Hsvpkg $Hver] as Hver
@@ -147,9 +143,12 @@ theorem schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proof
   -- the caller's update of `Pr`, from the session's start to its end (D11 (b) slice 4)
   have hmod := backend.rbAgree_modify (P := d.P) (S := S) (D := st.S) (bk := bk) (n := mvcc.clusterBI.name)
     (fun b => b.insert apply.clusterVersionKey (semver.render x)) HagS hRBc hS
-  imod (backend.rbUpdS_spend (P := d.P) (D0 := st.S) (D1 := st1.S)
-    (bk' := (apply.bkPut bk go!"cluster" apply.clusterVersionKey (semver.render x))) HagS hmod.1 hmod.2)
-    $$ [$HU $HPr] with HPr
+  -- (D67 lead 24) the installed writer's close, at the lock's raw half and `Pr` (as the member saver's)
+  icases backend.batchLocked_rb_split d.γB d.P d.be st1 $$ Hl with ⟨Hrb1, Hback1⟩
+  iunfold backend.rbCloseS at HU
+  imod HU $$ %(backend.rbData d.P st.S) %(backend.rbData d.P st1.S) %HagS %hmod.1 %hmod.2 HQ HPr Hrb1
+    with ⟨HP, HPost, HPr, Hrb1⟩
+  ihave Hl := Hback1 $$ Hrb1
   iunfold apply.bkWT at Hwt
   wp_apply (backend.batchTxBuffered.Unlock.spec_freeR hUL d.γB d.P W P Pr d.be t st1 Post S _
       Hfree.2.2.2.2.1 hroom) $$ [$Hbpkg $HB $Ht $Hl $Hwt $Hrb HW HP HPost HPr] as ⟨HPost, Hrb⟩
@@ -161,6 +160,37 @@ theorem schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proof
   · iunfold apply.bkRT; iframe Hrd Ho
   iExactEq Hrb
   rfl
+
+theorem schema.membershipBackend.MustSaveClusterVersionToBackend.ofClose
+    (h : schema.membershipBackend.MustSaveClusterVersionToBackend.specClose (GF := GF) (hG := hG)) :
+    schema.membershipBackend.MustSaveClusterVersionToBackend.specPlain (GF := GF) (hG := hG) := by
+  intro mb d P f Pre Q Post S bk ver dq x W Pr hS hbc hc
+  iintro %Φ ⟨#Hpkg, #Hbe, #Hhk, %Hf, Hcs, Hwt, Hrt, #HB, Hrb, Hver, HU⟩ HΦ
+  iunfold srvApi.csContractA at Hcs
+  icases Hcs with ⟨Hpre, Hrun, Hcl⟩
+  iapply (h mb d P f Pre Q Post S bk ver dq x W Pr hS hbc hc) $$ [Hpre Hrun Hcl Hwt Hrt Hrb Hver HU] HΦ
+  iframe Hpkg Hbe Hhk Hpre Hrun Hwt Hrt HB Hrb Hver
+  isplitr
+  · ipureintro; exact Hf
+  iunfold backend.rbCloseS
+  iintro %v0 %v1 %h0 %h1 %hoff HQ HPr Hrb1
+  imod Hcl $$ HQ with ⟨HP, HPost⟩
+  iframe HP HPost Hrb1
+  iunfold backend.rbUpdS at HU
+  iapply HU $$ %v0 %v1 %h0 %h1 %hoff HPr
+
+theorem schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proof
+    (hStr : semver.Version.String.spec (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
+    (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
+    schema.membershipBackend.MustSaveClusterVersionToBackend.spec (GF := GF) (hG := hG) := by
+  have h := schema.membershipBackend.MustSaveClusterVersionToBackend.wp_proofClose hStr hBT hLI hUP hUL hID hName hSafe
+  exact ⟨schema.membershipBackend.MustSaveClusterVersionToBackend.ofClose h, h⟩
 
 end proof
 

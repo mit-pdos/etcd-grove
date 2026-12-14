@@ -888,6 +888,10 @@ structure AEnv (GF : BundledGFunctors) where
   `AdminReq.gate`): `True` by default; the server's is `(KVNames.au = true)`, which `srvKVInvs` ties it to. Invariant
   I-L: with auth off at boot no admin write reaches the auth buckets. The apply package does not read it -/
   adminGate : Prop := True
+  /-- (I-L; D67 lead 24, ledger 2026-12-13) the batch lock's view resource the cluster's saves update (the backend
+  contract's `Pr`): `True` by default; the fresh server's is `srvPr` (the installed writer's), whose cluster writes come
+  with `writerCluster_pre`'s one close (`clusterCl`). The apply package passes it to `isCluster` and nothing else -/
+  PrB : mvcc.KBReal → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)
   /-- (the lease-grant stage, 2.0, 2026-11-03) the ghost variable of the lessor's live set, whose
   halves the apply thread's image (`srvRest`) and its KV resources (`kvOwn`'s `leasesLive`) hold in
   a cluster that grants leases (`ltHalf`); unused otherwise -/
@@ -2412,11 +2416,36 @@ def mPostW (E : AEnv GF) (c : Chain) (a : GoInterface) (log : mvcc.Log)
 `cPre v3`, the critical-section contract with `v3`, else `Pre` alone, with the backend's tokens. -/
 def mPreV (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (log : mvcc.Log)
-    (Pre Q Post : IProp GF) : IProp GF :=
+    (Pre Q Post : IProp GF)
+    -- (I-L; D67 lead 24) the close the writer spends (`cPreC`): by default the contract's own
+    (CL : mvcc.KBReal → IProp GF := fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)) : IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     chainRes c a info ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
-      cPre v3 (E.Pk B) E.f Pre Q Post (bkRd B))
+      cPreC v3 (E.Pk B) E.f Pre Q Post (bkRd B) (CL B))
+
+/-- I-L. (D67 lead 24) **The cluster writers' close at the rest model `rs` and the request `cr`**: the backend's
+`rbCloseS` at the environment's `PrB`, from the cluster's buckets at `rs` to their contents after `cr` (with `v3`);
+`DowngradeInfoSet` (written through `E.RW`, which the server does not issue) keeps the contract's own close. -/
+def clusterClV (v3 : Bool) (E : AEnv GF) (cr : ClusterReq) (rs : RestM) (Q Post : IProp GF) :
+    mvcc.KBReal → IProp GF :=
+  match cr with
+  | .dg _ => fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)
+  | cr => fun B => backend.rbCloseS B.γB (E.Pk B) Q Post (E.PrB B) membership.clusterBkts rs.bk (cr.eff v3 rs).bk
+
+/-- I-L. (D67 lead 24) `clusterClV`'s close at `ClusterVersionSet`, as `isCluster`'s row takes it. -/
+theorem cPreC_clusterClV_ver (v3 : Bool) (E : AEnv GF) (v : GoString) (rs : RestM) (P : IProp GF) (f : GoFunc)
+    (Pre Q Post : IProp GF) (BL : Loc → backend.RView → IProp GF) (B : mvcc.KBReal) :
+    cPreC v3 P f Pre Q Post BL (clusterClV v3 E (.ver v) rs Q Post B) ⊢
+      cPreC v3 P f Pre Q Post BL (backend.rbCloseS B.γB (E.Pk B) Q Post (E.PrB B) membership.clusterBkts rs.bk
+        (restSetVersion v3 v rs).bk) := .rfl
+
+/-- I-L. (D67 lead 24) `clusterClV`'s close at `ClusterMemberAttrSet`, as `isCluster`'s row takes it. -/
+theorem cPreC_clusterClV_attr (v3 : Bool) (E : AEnv GF) (a : MemberAttrModel) (rs : RestM) (P : IProp GF) (f : GoFunc)
+    (Pre Q Post : IProp GF) (BL : Loc → backend.RView → IProp GF) (B : mvcc.KBReal) :
+    cPreC v3 P f Pre Q Post BL (clusterClV v3 E (.attr a) rs Q Post B) ⊢
+      cPreC v3 P f Pre Q Post BL (backend.rbCloseS B.γB (E.Pk B) Q Post (E.PrB B) membership.clusterBkts rs.bk
+        (restUpdateAttrs v3 ⟨a.memberID, a.name, a.clientURLs⟩ rs).bk) := .rfl
 
 /-- Its postcondition: `cPost v3` (`Post ∨ (Pre ∗ ⌜φ⌝)` with `v3`, else `Pre`: no write; `φ` the
 no-lock outcome's model fact, T10 step 2), the reader token back. -/
@@ -2434,6 +2463,36 @@ def kvOwnPre (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRMode
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
       cPreK v3 Ch c rq log E.lg T X (E.Pk B) E.f Pre Q Post (BLf B))
+
+/-- I-L. (D67 lead 24, #92 7684477250) **A cluster save request** (`ClusterVersionSet`, `ClusterMemberAttrSet`): the
+kinds whose write the installed writer closes with `writerCluster_pre`'s one `rbCloseS`. -/
+def clusterRq (rq : IRRModel) : Prop :=
+  dispatchKind rq = .clusterVersionSet ∨ dispatchKind rq = .clusterMemberAttrSet
+
+/-- I-L. (D67 lead 24) **The installed writer's close of a cluster save** at the rest model `rs` (the `E.RO rs` of
+`Apply`): the backend's `rbCloseS` at `E.PrB`, from the cluster's buckets at `rs` to `restAfter rq true rs`. -/
+def clusterCl (E : AEnv GF) (rq : IRRModel) (rs : RestM) (Q Post : IProp GF) : mvcc.KBReal → IProp GF :=
+  fun B => backend.rbCloseS B.γB (E.Pk B) Q Post (E.PrB B) membership.clusterBkts rs.bk (restAfter rq true rs).bk
+
+/-- I-L. (D67 lead 24) **`kvOwnPre` with the installed writer's cluster close** in place of the KV writer's
+(`csContractK`): with `v3`, the hook's `Pre` and run and `clusterCl` for the tied backend; without, `Pre`. -/
+def kvOwnPreC (v3 : Bool) (E : AEnv GF) (rq : IRRModel) (log : mvcc.Log) (rs : RestM) (Pre Q Post : IProp GF)
+    (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF := noRd) : IProp GF :=
+  iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
+    ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
+      cPreC v3 (E.Pk B) E.f Pre Q Post (BLf B) (clusterCl E rq rs Q Post B))
+
+/-- I-L. (D67 lead 24) **`Apply`'s and `dispatch`'s write resources**: the installed writer's (`cc`, a cluster save
+only) or the ordinary `kvOwnPre`. -/
+def kvOwnPreO (cc v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
+    (T : List w64) (X : Outcome → Prop) (rs : RestM) (Pre Q Post : IProp GF)
+    (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF := noRd) : IProp GF :=
+  if cc then kvOwnPreC v3 E rq log rs Pre Q Post BLf else kvOwnPre v3 E Ch c rq log T X Pre Q Post BLf
+
+/-- I-L. (D67 lead 24, codex-1 7684378427) **Which close a write brings**: the installed writer's only for a cluster
+save, and the ordinary one for a cluster save with `v3` only where `E.PrB` is trivial. -/
+def ccOk (cc v3 : Bool) (E : AEnv GF) (rq : IRRModel) : Prop :=
+  (cc = true → clusterRq rq) ∧ (v3 = true → cc = false → clusterRq rq → E.PrB = fun _ _ => iprop(True))
 
 /-- The postcondition of a KV method on `rq`: an outcome of the chain, its answer `R`, the log
 it commits, and the request's class for the principal `info` (A3, `chainClass`) and its lease class
@@ -3037,7 +3096,7 @@ def applierTriples (E : AEnv GF) (Ch : KChan GF) (c : Chain) (ai : GoInterfaceOk
     □ (∀ (m : GoString) (r : Loc) (v3 : Bool) (log : mvcc.Log) (Pre Q Post : IProp GF)
         (cr : ClusterReq) (rs : RestM) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
       ⌜m ∈ clusterMethods⌝ -∗
-      {{ clusterFacts E m cr r rs ∗ mPreV v3 E c (.ok ai) info log Pre Q Post ∗ E.FS ∗
+      {{ clusterFacts E m cr r rs ∗ mPreV v3 E c (.ok ai) info log Pre Q Post (clusterClV v3 E cr rs Q Post) ∗ E.FS ∗
           E.RO rs }}
         (App (App (Val #(methods ai.ty m ai.v)) (Val #r)) (Val #v3))
       {{ RET #(); mPostV v3 E c (.ok ai) info log Pre Post (cr.eff v3 rs = rs) ∗ E.FS ∗
@@ -3101,7 +3160,7 @@ def backendOptsOk (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) : IProp 
     isApplyLessor opts.Lessor' E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW ∗
     isAuthStore opts.AuthStore' E.Pk E.f E.BkTie E.RD E.authMode E.RW ∗
     isAlarmStore opts.AlarmStore' E.Pk E.f E.BkTie E.RW ∗
-    isCluster opts.Cluster' E.Pk E.f E.BkTie E.RO E.RW ∗
+    isCluster opts.Cluster' E.Pk E.f E.BkTie E.RO E.RW E.PrB ∗
     isRaftStatus opts.RaftStatus' ∗ isSnapshotServer opts.SnapshotServer' E.FS ∗
     isConsistentIndexer opts.ConsistentIndex' E.ciC ∗ leLend E)
 

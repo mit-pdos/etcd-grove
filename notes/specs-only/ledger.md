@@ -53753,3 +53753,32 @@ writer state. The D67 consumer still needs to pass this close through dispatch.
 - **Not in this entry:** the boundary at `uberApplier.Apply` (`kvOwnPre`'s cluster close, `AEnv.PrB`): proposed on #92
   7684357581, pending 4's lead.
 Decision: as above (D67 lead 24; codex-1 7684243340 assigns this lane).
+
+### 2026-12-13 • I-L • `uberApplier.Apply`/`dispatch` take the installed writer's cluster close (D67 lead 24, #92 7684477250)
+
+- **Amends** the entry above, item 4: `clusterApplyOk`/`clusterApplyRest` quantify `Pr` with a premise
+  `□ (RW -∗ RW ∗ □ ∀ S bk bk', rbUpdS Pr S bk bk')` (the downgrade row's update at `Pr`), in place of a separate
+  `clusterApplyOkP`; at `RW := False` the premise is `ex falso`. `snap_isCluster` instantiates `Pr := True`
+  (`rbUpdS_true`); `snap_isClusterP` (new) any `Pr` at `RW := False`.
+- **Spec:** `AEnv`, `mPreV`, `applierTriples`' cluster clause, `kvOwnPre`'s callers, `uberApplier.dispatch.spec`,
+  `uberApplier.Apply.spec`, `apply.Apply.specRec`, `apply.bkToks`.
+- **Defect:** the installed writer gives one `rbCloseS` at the hook's backend Pr (`writerCluster_pre`), and
+  `Apply`/`dispatch` take only the KV writer's `csContractK`; nothing carries the close from the writer to the
+  cluster rows.
+- **Change** (the boundary agreed on #92, 7684477250 with codex-1's 7684378427 and 4's 7684489493):
+  1. `AEnv.PrB : mvcc.KBReal → GMap GoString backend.BktData → IProp GF` (default `fun _ _ => True`); `backendOptsOk`
+     asks `isCluster … E.PrB`.
+  2. `mPreV … (CL := the default Q close)` with `cPreC … (CL B)`; `clusterClV v3 E cr rs Q Post` (the `rbCloseS` at
+     `E.PrB B` from `rs.bk` to `(cr.eff v3 rs).bk`, the default close for `.dg`) in the `applierTriples` cluster clause
+     and the `ClusterVersionSet`/`ClusterMemberAttrSet` specs.
+  3. `clusterRq rq`, `clusterCl E rq rs Q Post`, `kvOwnPreC` (`kvOwnPre` with `cPreC … (clusterCl …)`),
+     `kvOwnPreO cc` (`if cc then kvOwnPreC else kvOwnPre`), `ccOk cc v3 E rq := (cc → clusterRq rq) ∧ (v3 → ¬cc →
+     clusterRq rq → E.PrB = True)`; `bkToksC`/`bkToksO` the same for `specRec`. (Spelled as a `Bool` switch between two
+     predicates rather than `kvOwnPre`'s `Option` argument: no proof of a non-cluster arm changes.)
+  4. `dispatch.spec`, `uberApplier.Apply.spec`, `Apply.specRec` quantify `cc : Bool`, take `kvOwnPreO cc …`
+     (`bkToksO`) and `⌜ccOk cc v3 E rq⌝`. Every other arm is at `cc = false` (`ccOk`'s first half).
+- **Callers to adapt** (4's lead, `EtcdServer__applyEntryNormal.lean`, not edited here): `Apply_specRec_win` and its
+  uses take `cc`; at the server's env with `PrB` default, `cc := false` and `⟨by simp, fun _ _ _ => rfl⟩`.
+- **Polarity:** untrusted (no axiom or trusted model states `AEnv` or these specs); the new `AEnv` field changes
+  `srvEnvOk`'s type only by its default. PolClos68 on both sides before landing.
+Decision: as above.

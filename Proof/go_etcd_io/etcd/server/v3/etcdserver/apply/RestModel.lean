@@ -162,5 +162,14 @@ def ClusterReq.method [GooseExts] : ClusterReq → GoString
   | .dg _ => go!"DowngradeInfoSet"
 
 end apply
+
+-- (D67 lead 24) moved here unchanged from `InvRest.lean`, so that `apply.isCluster` can name the cluster's buckets.
+/-- The membership buckets `MustReadMembersFromBackend` reads: `members`, `members_removed`. -/
+def membership.memberBkts [GooseExts] (n : GoString) : Prop :=
+  n = go!"members" ∨ n = go!"members_removed"
+/-- The buckets `RaftCluster.Recover` reads (`UnsafeLoad`): the members' and `cluster`. -/
+def membership.clusterBkts [GooseExts] (n : GoString) : Prop :=
+  membership.memberBkts n ∨ n = go!"cluster"
+
 end EtcdGrove
 end Perennial

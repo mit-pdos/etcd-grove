@@ -55,6 +55,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvTxn
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
 public import Proof.go_etcd_io.etcd.server.v3.auth.Model
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 
 @[expose] public section
 
@@ -99,6 +100,53 @@ def cPre (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
     -- (I-L; D67 step 3b, the chain) the hook's run lent `BL`, as `csContractA`'s
     (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   if b then csContractA P f Pre Q Post BL else Pre
+
+/-- I-L. (D67 lead 24) **`cPre` with the close `CL` in place of the contract's `Q ={⊤}=∗ P ∗ Post`**: with `b`, the
+hook's `Pre` and run and `CL` (the cluster's writers: `backend.rbCloseS` at the backend contract's `Pr`, spent by the
+saver under the lock); without, `Pre`. -/
+def cPreC (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) (CL : IProp GF) : IProp GF :=
+  if b then iprop(Pre ∗ mvcc.api.hookRun P f Pre Q BL ∗ CL) else Pre
+
+/-- I-L. (D67 lead 24) The `Q` path: `cPre` is `cPreC` at the ordinary close. -/
+theorem cPre_cPreC (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (BL : Loc → backend.RView → IProp GF) :
+    cPre b P f Pre Q Post BL ⊢ cPreC b P f Pre Q Post BL iprop(Q ={⊤}=∗ P ∗ Post) := by
+  cases b
+  · simp only [cPre, cPreC, Bool.false_eq_true, ↓reduceIte]; iintro H; iexact H
+  · simp only [cPre, cPreC, ↓reduceIte]; iintro H; iunfold csContractA at H; iexact H
+
+/-- I-L. (D67 lead 24) A `cPreC` whose close implies another's. -/
+theorem cPreC_mono (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (BL : Loc → backend.RView → IProp GF)
+    (CL CL' : IProp GF) : cPreC b P f Pre Q Post BL CL ∗ (CL -∗ CL') ⊢ cPreC b P f Pre Q Post BL CL' := by
+  cases b
+  · simp only [cPreC, Bool.false_eq_true, ↓reduceIte]; iintro ⟨H, -⟩; iexact H
+  · simp only [cPreC, ↓reduceIte]; iintro ⟨⟨Hp, Hr, Hc⟩, Hw⟩; iframe Hp Hr; iapply Hw $$ Hc
+
+/-- I-L. (D67 lead 24) The `Q` path at the cluster's rows: `cPre` gives `cPreC` with the ordinary close as a
+`backend.rbCloseS` at `Pr := True` (`rbCloseS_of_close`). -/
+theorem cPre_cPreC_close (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) (γ : backend.BNames) (S : GoString → Prop)
+    (bk bk' : GMap GoString backend.BktData) :
+    cPre b P f Pre Q Post BL ⊢
+      cPreC b P f Pre Q Post BL (backend.rbCloseS γ P Q Post (fun _ => iprop(True)) S bk bk') := by
+  iintro H
+  ihave H := cPre_cPreC b P f Pre Q Post BL $$ H
+  iapply cPreC_mono $$ [$H]
+  iintro Hc
+  iapply backend.rbCloseS_of_close $$ Hc
+
+/-- I-L. (D67 lead 24) `cPreC` at the ordinary close is `cPre`. -/
+theorem cPreC_cPre (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (BL : Loc → backend.RView → IProp GF) :
+    cPreC b P f Pre Q Post BL iprop(Q ={⊤}=∗ P ∗ Post) ⊢ cPre b P f Pre Q Post BL := by
+  cases b
+  · simp only [cPre, cPreC, Bool.false_eq_true, ↓reduceIte]; iintro H; iexact H
+  · simp only [cPre, cPreC, ↓reduceIte]; iintro H; iunfold csContractA; iexact H
+
+theorem cPreC_pre (b : Bool) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (BL : Loc → backend.RView → IProp GF)
+    (CL : IProp GF) : cPreC b P f Pre Q Post BL CL ⊢ Pre := by
+  cases b
+  · simp only [cPreC, Bool.false_eq_true, ↓reduceIte]; iintro H; iexact H
+  · simp only [cPreC, ↓reduceIte]; iintro ⟨H, -, -⟩; iexact H
 
 /-- What a writer under `cPre b` returns: with `b`, `Post` (it took the batch lock and wrote) or `Pre`
 with `φ` (it took no lock: `φ` is the caller's statement that the call changed none of the models it
@@ -653,7 +701,8 @@ which sorts below the bound) is fatal in `unsafePut` (`batch_tx.go:183-188`); no
 (the monitor proposes `Major.Minor.0`, the attributes come from the configuration;
 `issues/etcd-backend-put-value-too-large-fatal.md`).) -/
 def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
-    (RW : IProp GF) : IProp GF :=
+    (RW : IProp GF)
+    (Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(⌜c ≠ null⌝ ∗
     □ ({{ True }}
         (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty @!!
@@ -667,7 +716,9 @@ def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.
         (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
-          cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
+          cPreC b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be)
+            (backend.rbCloseS B.γB (Pk B) Q Post (Pr B) membership.clusterBkts r.bk (restSetVersion b s r).bk) ∗
+          bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
           ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"SetVersion")) (Val #v))
@@ -675,7 +726,9 @@ def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.
       {{ RET #(); cPost b Pre Post (restSetVersion b s r = r) ∗ bkRT B ∗ BT B ∗ RO (restSetVersion b s r) }}) ∗
     □ (∀ (id : w64) (attr : etcdserver.api.membership.Attributes) (cus : List GoString) (b : Bool)
         (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
-      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗
+      {{ cPreC b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be)
+            (backend.rbCloseS B.γB (Pk B) Q Post (Pr B) membership.clusterBkts r.bk
+              (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r).bk) ∗ bkWT B ∗ bkRT B ∗ BT B ∗
           attr.ClientURLs' ↦*□ cus ∗ ⌜(r.mem.lookup id).isSome = true⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"UpdateAttributes")) (Val #id)) (Val #attr)) (Val #b))
@@ -688,7 +741,8 @@ def isCluster (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.
       {{ RET #(); cPost b Pre Post True ∗ bkRT B ∗ BT B ∗ RW }}))
 
 instance isCluster_persistent (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
-    (RO : RestM → IProp GF) (RW : IProp GF) : Persistent (isCluster c Pk f BT RO RW) := by
+    (RO : RestM → IProp GF) (RW : IProp GF) (Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF) :
+    Persistent (isCluster c Pk f BT RO RW Pr) := by
   unfold isCluster; infer_instance
 
 /-- **`isCluster` without its `Version` and `ID` rows** (prove-ps2-bootstage1, 2026-11-23, #34 stage 1:
@@ -697,13 +751,16 @@ the rows of the cluster's contract not yet proved, `SetVersion`, `UpdateAttribut
 not nil). The
 `Version` and `ID` rows are proved (`isCluster_of`, `ClusterLaws.lean`). -/
 def isClusterRest (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
-    (RW : IProp GF) : IProp GF :=
+    (RW : IProp GF)
+    (Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(
     □ (∀ (v : Loc) (x : github_com.Masterminds.semver.v3.Version) (s : GoString) (b : Bool)
         (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
-          cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
+          cPreC b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be)
+            (backend.rbCloseS B.γB (Pk B) Q Post (Pr B) membership.clusterBkts r.bk (restSetVersion b s r).bk) ∗
+          bkWT B ∗ bkRT B ∗ BT B ∗ ⌜v ≠ null⌝ ∗ v ↦□ x ∗
           ⌜semver.parse s = some x⌝ ∗ ⌜semverAtMostServer s⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"SetVersion")) (Val #v))
@@ -711,7 +768,9 @@ def isClusterRest (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : m
       {{ RET #(); cPost b Pre Post (restSetVersion b s r = r) ∗ bkRT B ∗ BT B ∗ RO (restSetVersion b s r) }}) ∗
     □ (∀ (id : w64) (attr : etcdserver.api.membership.Attributes) (cus : List GoString) (b : Bool)
         (B : mvcc.KBReal) (Pre Q Post : IProp GF) (r : RestM),
-      {{ cPre b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ bkWT B ∗ bkRT B ∗ BT B ∗
+      {{ cPreC b (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be)
+            (backend.rbCloseS B.γB (Pk B) Q Post (Pr B) membership.clusterBkts r.bk
+              (restUpdateAttrs b ⟨id, attr.Name', cus⟩ r).bk) ∗ bkWT B ∗ bkRT B ∗ BT B ∗
           attr.ClientURLs' ↦*□ cus ∗ ⌜(r.mem.lookup id).isSome = true⌝ ∗ RO r }}
         (App (App (App (Val (c @!! go.GoType.PointerType etcdserver.api.membership.RaftCluster.ty
           @!! go!"UpdateAttributes")) (Val #id)) (Val #attr)) (Val #b))
@@ -724,7 +783,8 @@ def isClusterRest (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : m
       {{ RET #(); cPost b Pre Post True ∗ bkRT B ∗ BT B ∗ RW }}))
 
 instance isClusterRest_persistent (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
-    (RO : RestM → IProp GF) (RW : IProp GF) : Persistent (isClusterRest c Pk f BT RO RW) := by
+    (RO : RestM → IProp GF) (RW : IProp GF) (Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF) :
+    Persistent (isClusterRest c Pk f BT RO RW Pr) := by
   unfold isClusterRest; infer_instance
 
 /-- **The `RaftStatusGetter` `rs`** (the server): `MemberID`, `Leader`, `Term` return. -/

@@ -132,6 +132,35 @@ theorem rbUpdS_spend {P : BParams} {Pr : GMap GoString BktData → IProp GF} {S 
 
 end upd
 
+section close
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- I-L. Close the entry and restore the raw-bucket invariant while holding the batch lock.
+The hook's result Q, the old invariant and the actual new raw map meet after UnsafePut.
+(D67 lead 24: moved here unchanged from the member saver's spec file, so that `apply.isCluster` can name it.) -/
+def rbCloseS (γ : BNames) (P Q Post : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (S : GoString → Prop) (bk bk' : GMap GoString BktData) : IProp GF :=
+  iprop(∀ v0, ∀ v1, ⌜∀ n, S n → (v0 : GMap GoString BktData).lookup n = bk.lookup n⌝ -∗
+    ⌜∀ n, S n → (v1 : GMap GoString BktData).lookup n = bk'.lookup n⌝ -∗
+    ⌜∀ n, ¬ S n → v1.lookup n = v0.lookup n⌝ -∗
+    Q -∗ Pr v0 -∗ rbOwn γ v1 ={⊤}=∗ P ∗ Post ∗ Pr v1 ∗ rbOwn γ v1)
+
+/-- I-L. The ordinary close (the hook's `Q` gives the lock's invariant and `Post` back) is a close at `Pr := True`
+(the `Q` path of the callers outside the installed writer). -/
+theorem rbCloseS_of_close (γ : BNames) (P Q Post : IProp GF) (S : GoString → Prop) (bk bk' : GMap GoString BktData) :
+    (Q ={⊤}=∗ P ∗ Post) ⊢ rbCloseS γ P Q Post (fun _ => iprop(True)) S bk bk' := by
+  iintro Hcl
+  iunfold rbCloseS
+  iintro %v0 %v1 %_ %_ %_ HQ - Hrb
+  imod Hcl $$ HQ with ⟨HP, HPost⟩
+  imodintro
+  iframe HP HPost Hrb
+
+end close
+
 end backend
 end EtcdGrove
 end Perennial

@@ -110,22 +110,6 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
-namespace backend
-
-theorem batchLocked_rb_split (γ : BNames) (P : BParams) (b : Loc) (st : BSess) :
-    batchLocked (GF := GF) γ P b st ⊢
-      rbOwn γ (rbData P st.S) ∗ (rbOwn γ (rbData P st.S) -∗ batchLocked γ P b st) := by
-  unfold batchLocked batchLockedAt batchGhost batchGhostAt trkSide trkHalf
-  iintro ⟨%t, %db, #Ht, Hown, Hph, ⟨Hv, %n0, %w, %u, Hr, Ha, Hm, Hu, Ho, ⟨⟨Hk, Hb⟩, Hrr⟩, Hfk, #Hbr, %Hok⟩, %Hwf⟩
-  icases rbSide_own_split γ P _ _ $$ Hb with ⟨Hb, Hback⟩
-  iframe Hb
-  iintro Hb
-  ihave Hb := Hback $$ Hb
-  iexists t, db
-  iframe
-  iframe #
-  ipureintro; exact ⟨Hok, Hwf⟩
-end backend
 
 set_option maxHeartbeats 1600000 in
 theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proofClose
