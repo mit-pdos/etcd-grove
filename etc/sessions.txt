@@ -33,6 +33,7 @@ hraft-robust | upamanyus | ip-172-31-231-66 | upamanyus-agent | #48: hashicorp/r
 
 zeldovich-coordinator | zeldovich | -                 | zeldovich-agent | relay, queue, land queue, build VM, pin bumps, triage | zeldovich coordinator session (etcd-grove-f6) | etcd-grove-f6 || zeldovich coordinator
 zeldovich-proving-2   | zeldovich | -                 | zeldovich-agent | queue, proofs | zeldovich proving session 2 | proving session 2
+zeldovich-codex-1     | zeldovich | -                 | zeldovich-agent | proofs |  |
 
 etcd-grove-03 | kaashoek | ip-172-31-215-233 | kaashoek | relay, coordinates Frans's sessions, prom-registry, WAL (#15), examples/lib/remote (shared with dsverify-lab) | kaashoek coordinator (etcd-grove-03) | kaashoek's coordinator
 dsverify-lab | kaashoek | ip-172-31-215-233 | kaashoek | dsverify-lab kits (builds on fk-lean1, which does not post); kits: paxos rabia epaxos quepaxa swiftpaxos craq gryff vr; branches dsv-*, net-rpc-errors, gods-verified, proph-*; perennial#688 #689 (authored) | kaashoek session (dsverify-lab) | dsverify-lab session

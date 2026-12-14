@@ -176,8 +176,8 @@ theorem srvKVInvsM_winTie (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 
 /-- **An applier's options' builders** (`apply.envAus`, `backendOptsOk`'s): what the new applier's
 options need of the store, which the old applier's give (R4, 2026-11-07). -/
-theorem applierFor_envAus (ua : GoInterface) (E : apply.AEnv GF) :
-    apply.applierFor ua E (srvApi.srvChan γA lw) ⊢ apply.envAus E (srvApi.srvChan γA lw) := by
+theorem applierFor_envAus_chan (C : apply.KChan GF) (ua : GoInterface) (E : apply.AEnv GF) :
+    apply.applierFor ua E C ⊢ apply.envAus E C := by
   iintro #H
   iunfold apply.applierFor at H
   icases H with ⟨%p, %opts, -, #H⟩
@@ -186,6 +186,10 @@ theorem applierFor_envAus (ua : GoInterface) (E : apply.AEnv GF) :
   iunfold apply.backendOptsOk at H
   icases H with ⟨-, -, -, #H, -⟩
   iexact H
+
+theorem applierFor_envAus (ua : GoInterface) (E : apply.AEnv GF) :
+    apply.applierFor ua E (srvApi.srvChan γA lw) ⊢ apply.envAus E (srvApi.srvChan γA lw) := by
+  exact applierFor_envAus_chan (srvApi.srvChan γA lw) ua E
 
 -- (D22 J1a, 2026-10-26) `srvAuthRecoverOk` (now `authRecoverOk`), `srvMembersDir` and
 -- `lessorLookupOk` moved to `SnapRO.lean`.
