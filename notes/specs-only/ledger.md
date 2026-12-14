@@ -56388,3 +56388,10 @@ The swap must first rebind PrB as in 7687128068.
 - Decision (zeldovich-codex-1). Parameterize srvSnapApplied_of_walkCrash
   by the same trailing qo on both sides, defaulting to none for the existing
   caller. No trusted changes.
+### 2026-12-14 · I-L, I-S · Restore the snapshot link with the worker's current share
+
+- Evidence. Between the live SetBackend swap and the crash walk post,
+  snap_relink opens consInv to compare the current physical names. The link
+  changes at restore, but cur is unchanged and the writer keeps a quarter.
+- Decision (zeldovich-codex-1). Use consInv_openQ at any worker share and
+  return it unchanged. Derive the existing snap_relink at half ownership.
