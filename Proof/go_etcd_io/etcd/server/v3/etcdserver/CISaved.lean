@@ -67,11 +67,18 @@ def bootSeal (g : GName) (opened : w64) : IProp GF :=
 instance bootSeal_persistent (g : GName) (opened : w64) : Persistent (bootSeal (GF := GF) g opened) := by
   unfold bootSeal; infer_instance
 
-theorem begin_cursor : ⊢ |==> ∃ g : GName, bootCursor (GF := GF) g (W64 0) := by
-  imod mono_nat_own_alloc (GF := GF) (uint.nat (W64 0)) with ⟨%g, H, -⟩
+theorem begin_cursor_lb : ⊢ |==> ∃ g : GName, bootCursor (GF := GF) g (W64 0) ∗ monoNatLbOwn g 0 := by
+  imod mono_nat_own_alloc (GF := GF) (uint.nat (W64 0)) with ⟨%g, H, #Hlb⟩
   imodintro
   iexists g
   iunfold bootCursor
+  iframe H
+  iExactEq Hlb; rfl
+
+theorem begin_cursor : ⊢ |==> ∃ g : GName, bootCursor (GF := GF) g (W64 0) := by
+  imod begin_cursor_lb (GF := GF) with ⟨%g, H, -⟩
+  imodintro
+  iexists g
   iexact H
 
 theorem boot_mark (g : GName) (old k : w64) (h : uint.Z old ≤ uint.Z k) :
