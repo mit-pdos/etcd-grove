@@ -56460,3 +56460,8 @@ The swap must first rebind PrB as in 7687128068.
 
 - Evidence. The crash walk reads the old backend's names and the current configuration from isServerM. Neither projection uses the raw-map predicate. The new physical names already contain the new lock generation before snap_createR runs. At Stage 1 the read-mode fact and the apply invariant suffice for the replacement metadata reader. The KV and log invariants supply the MVCC update at the same generation.
 - Decision (zeldovich-codex-1). Generalize the incoming writer in the crash walk and its projections. Use the common snap_createR proof for creation and derive the selected opening at the new lock generation, keeping the default instance. Keep the read-mode fact explicit at the selected boundary. No changes to the default startup contract, trusted statements, or the ownership transfer at durable replacement.
+
+### 2026-12-14 · I-L, I-S · Keep the metadata read mode with the selected restart ticket (#92)
+
+- Evidence. Both restart open branches already prove γA.rd = rd in bootBackendRowsRXQ. The concrete member uses rd = true. stagePr_snapCreate needs that fact at the current apply names before the ticket in flight is consumed. The server environment only proves one direction from read mode to auth mode.
+- Decision (zeldovich-codex-1). Carry the proved equality in selectedQd and the member ticket. Keep it across directory probing, ordinary progress, snapshot take and durable replacement. ApplyNames.withPh preserves the equality by definition. Give the reader access while preserving the linear ticket for install. Keep the default store and the tracked theorem unchanged.

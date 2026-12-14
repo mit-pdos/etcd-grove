@@ -1823,13 +1823,14 @@ theorem selectedActive_mono (c : DataNU) (img : GooseLocalGS GF → w64 → Data
 
 /-- I-S, I-L. The receipt, including the same retirement name and token in
 the running phase and the commit invariant. The apply names are those
-returned by bootstrap, including the physical names filled in by open. -/
+returned by bootstrap, including the physical names filled in by open. The
+read mode stays available to the next snapshot opener. -/
 def selectedQd (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
-    (L : GooseLocalGS GF) (γ : ApplyNames) (γd γf : GName) (γB : BNames) (i : Ino) (D : Data) : IProp GF :=
+    (L : GooseLocalGS GF) (rd : Bool) (γ : ApplyNames) (γd γf : GName) (γB : BNames) (i : Ino) (D : Data) : IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iprop(selectedActive c img eqD L γd γf (WLb L γf) γB i (metaIdx D) γ ∗
-    floorNz γf ∗ (∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) ∗
+    ⌜γ.rd = rd⌝ ∗ floorNz γf ∗ (∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) ∗
     monoNatLbOwn γf (uint.nat (metaIdx D)) ∗
     snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
 
