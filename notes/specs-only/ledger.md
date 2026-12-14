@@ -55039,3 +55039,19 @@ Decision: recorded (lead rules: no approval for untrusted changes).
   and commit on r28. This changes the internal writer invariant and the projection
   used by its commit proof. No change to MVCC, the standalone I-L agreement, trust
   assumptions or the crash theorem.
+
+### 2026-12-14 · I-L · Keep the restored HardState receipt in the Ready job
+
+- The server can send a nonempty prefix with Go's raftTerm field still zero.
+  In that case the Raft receive already knows the restored term t0 and has
+  committedAtTerm covering the prefix. rnRtOk discarded the receipt when
+  constructing the job and retained only the implication that t0 is nonzero.
+- Keep the covering receipt in the zero arm of rnRtOk for a nonempty prefix.
+  The empty prefix requires no receipt. Preserve the nonzero arm, including
+  the separate bound for the initial backend. Both real senders use
+  rnRtOk_of_hsC with their existing inputs. The apply worker can raise the
+  receipt to the actual mirror term with a witness for that term.
+- This strengthens the internal payload produced by the Raft driver. It
+  introduces no extra boot, storage or Raft assumption. Check the intermediate
+  theorem A closure for the payload definition and verify unchanged trust
+  fingerprints and unchanged etcd_robust.spec.
