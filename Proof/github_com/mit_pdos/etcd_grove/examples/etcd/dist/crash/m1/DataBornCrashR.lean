@@ -338,8 +338,8 @@ theorem dataStoreB_crashCoreU_q (Q : OsState → OsState → Prop) (L L' : Goose
     iexists d', C
     iframe Hc0 HR Hfreg HFR
     ipureintro; exact ⟨List.prefix_refl C, .inl hcu⟩
-  | ropen js0 γo0 γc0 odb =>
-    icases dataBodyB_ropen_stage1 c eqD L γf g (fun j => iprop(WLb j ∨ NRw)) n d js0 γo0 γc0 odb $$ Hb with ⟨Hb, %hnot1⟩
+  | ropen js0 γo0 γc0 odb owner =>
+    icases dataBodyB_ropen_stage1 c eqD L γf g (fun j => iprop(WLb j ∨ NRw)) n d js0 γo0 γc0 odb owner $$ Hb with ⟨Hb, %hnot1⟩
     imod bornROpen_crashN Q L L' V' c img eqD γf g (fun j => iprop(WLb j ∨ NRw)) (fun _ => iprop(□ NRw)) w' d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw') (walSyncedIn (walOf w'))

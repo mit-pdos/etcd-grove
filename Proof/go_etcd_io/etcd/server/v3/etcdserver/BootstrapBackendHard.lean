@@ -1359,6 +1359,7 @@ theorem bootstrapBackend.wp_proofHard
       iexists (fun D => iprop(⌜hardEqData P D0 D m0⌝))
       isplitr; · ipureintro; intro _; infer_instance
       isplitr; · ipureintro; exact ⟨fun _ => rfl, rfl, rfl, hm0, rfl, rfl⟩
+      iintro !> -
       iunfold cmtLastLawR
       iintro !> %Dl %Dn %S %X HK %hDn Ho - #Hh
       imod hard_obsInX_eq γ P hciK hPSB hPHB hclP D0 S m0 X $$ Ho Hh with ⟨Ho, %heq⟩

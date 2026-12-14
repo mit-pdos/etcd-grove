@@ -362,10 +362,10 @@ theorem dataCrashCU_rest (d : DA) {Dl Dn D' : backend.Data} (hD' : D' = Dl ∨ D
 /-- Peek the stage-1 non-pre-`Create` tie from `dataBodyB` in the `ropen` arm. -/
 theorem dataBodyB_ropen_stage1 (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (d : DA)
-    (js0 : Ino) (γo0 γc0 : GName) (odb : Option backend.Data) :
+    (js0 : Ino) (γo0 γc0 : GName) (odb : Option backend.Data) (owner : Option GName) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataBodyB c eqD L γf g WLb n d (.ropen js0 γo0 γc0 odb) ⊢
-      dataBodyB c eqD L γf g WLb n d (.ropen js0 γo0 γc0 odb) ∗
+    dataBodyB c eqD L γf g WLb n d (.ropen js0 γo0 γc0 odb owner) ⊢
+      dataBodyB c eqD L γf g WLb n d (.ropen js0 γo0 γc0 odb owner) ∗
       ⌜n = 1 → ∃ D, d.db = some D ∧ ¬ bkPreImageU D⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hb
@@ -463,8 +463,8 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
     iexists d', C
     iframe Hc0 HR Hfreg
     ipureintro; exact ⟨List.prefix_refl C, .inl hcu⟩
-  | ropen js0 γo0 γc0 odb =>
-    icases dataBodyB_ropen_stage1 c eqD L γf g WLb n d js0 γo0 γc0 odb $$ Hb with ⟨Hb, %hnot1⟩
+  | ropen js0 γo0 γc0 odb owner =>
+    icases dataBodyB_ropen_stage1 c eqD L γf g WLb n d js0 γo0 γc0 odb owner $$ Hb with ⟨Hb, %hnot1⟩
     ihave #HpwT := floorPw_true (GF := GF) γf
     imod bornROpen_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)

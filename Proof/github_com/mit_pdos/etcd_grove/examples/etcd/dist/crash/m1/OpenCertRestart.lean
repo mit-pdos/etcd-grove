@@ -23,6 +23,8 @@ Defs tier. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertLaw
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSel
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterHooks
 
 @[expose] public section
 
@@ -181,6 +183,7 @@ theorem openCertBR_bootOpenLawRF_fam (c : DataNU) (L : GooseLocalGS GF) (γb : G
     · ipureintro; exact hLt
     isplitl [HL0]
     · iexact HL0
+    iintro !> -
     iExactEq Hlaw; rfl
   iintro !> %γB Hls
   have hmi : metaIdx D = π0.m0.1 := metaIdx_of_metaIs hm
@@ -251,6 +254,197 @@ theorem openCertBR_bootOpenLawRF (c : DataNU) (L : GooseLocalGS GF) (γc γb : G
     (fun _ => gic) (fun _ => gout) (fun _ => γt) cfg γr k0 Lk Ir Q D hlim hfacts
 
 end law
+
+section selLaw
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- I-B, I-L, I-F. **Selected-owner restart opener's certificate** (live-only `liveStageR` at `srvHk`):
+unlike `openCertBR`, asks neither for `hooksOk` (discharged by `WriterHooks.openSeed_hooksWriter`) nor for
+`applyRetired` (discharged by `SrvLentPending.writer_pending_commit` + `kbIcMR`'s `∃ path, γB.db.ns = dbNs path`
+guard). Only the live-commit `liveStageR` obligation at `srvHk` remains. -/
+def openCertBRSel (c : DataNU) (L : GooseLocalGS GF) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(□ ∀ (γb : GName)
+      (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+      (P : BParams) (W : IProp GF) (γA : ApplyNames) (π0 : ApplyPhys)
+      (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+      (bh ci lgh : Loc) (γr : ReadNames) (k0 : Nat) (L0 : TLink GF) (γl : GName) (D : backend.Data),
+    bootClosed γb -∗
+    ⌜ciKeys P ∧ storage.hooksParams P ∧ P.Wf ∧ P.limit = storage.openLimit cfg ∧
+      metaIs D π0.m0 ∧
+      γr.raft.raft = c.γ ∧ γr.raft.pre = [] ∧ γr.raft.ai0 = W64 0 ∧
+      γr.kv.c0 = W64 0 ∧ γr.kv.lt.mt = c.γ.mt⌝ -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex -∗
+    storage.isBackendHooks bh
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh -∗
+    isCI ci γA.ci (srvCIP c.cl γA.reg γA.dn) -∗
+    srvTermPos c.cl -∗
+    inv applyN (consInv γA TRow.triv (writerLink L0 γr k0 γl)) -∗
+    srvRaftLogInv (GF := GF) γr.raft -∗
+    kvInv (GF := GF) γr.raft γr.kv -∗
+    □ (∀ (γB : BNames) (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q γB a ==∗ Q γB b) ={⊤}=∗
+    □ (∀ γB : BNames,
+      ⌜∃ path : GoString, γB.db.ns = dbNs path⌝ -∗
+      liveStageR c γb γB P W
+        (openSeedPk c.cl γA π0 P Ir Q γB)
+        (openSeedPr γr k0 π0 γB)
+        (srvHk γr k0 (uint.nat π0.m0.1) P)))
+
+instance openCertBRSel_persistent (c : DataNU) (L : GooseLocalGS GF) :
+    Persistent (openCertBRSel (G := G) c L) := by
+  unfold openCertBRSel; infer_instance
+
+/-- I-B, I-L, I-F. **`openCertBRSel` gives `bootOpenLawRP` for `pendingMd`** at
+`Lk := writerLink L0 γr k0 γl`, `Pr := srvPr`, and `Hk := openSeedHk`:
+* `hooksOk`: directly from `hooksOk_server_futR` + `WriterHooks.bootLinkCert_writer`;
+* `kbIcMR`: `srvFloor_open` + `cmtLastLawR_stage` + `SrvLentPending.writer_pending_commit` using
+  `kbIcMR`'s `∃ path, γB.db.ns = dbNs path` guard;
+* `Pr` seed: `OpenSeed.srvPr_recv`. -/
+theorem openCertBRSel_bootOpenLawRP
+    (c : DataNU) (L : GooseLocalGS GF) (γc γb ρ : GName) (r : Option Nat) (q : Qp)
+    (gic gout γt : GName)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γr : ReadNames) (k0 : Nat) (L0 : TLink GF) (γl : GName)
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) (D : Data)
+    (hOn : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF))
+    (hSave : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; consistentIndex.UnsafeSave.spec (GF := GF))
+    (hPut : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; backend.batchTxBuffered.UnsafePut.spec (GF := GF))
+    (hUR : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; backend.batchTxBuffered.UnsafeRange.spec (GF := GF))
+    (hID : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.bucket.ID.spec (GF := GF))
+    (hName : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.bucket.Name.spec (GF := GF))
+    (hSafe : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.bucket.IsSafeRangeBucket.spec (GF := GF))
+    (hQ : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ γB : BNames, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q γB a ==∗ Q γB b))
+    (hlim : 0 < sint.Z (storage.openLimit cfg) ∧ sint.Z (storage.openLimit cfg) ≤ 2 ^ 57)
+    (hfacts : γr.raft.raft = c.γ ∧ γr.raft.pre = [] ∧ γr.raft.ai0 = W64 0 ∧ γr.kv.c0 = W64 0 ∧
+      γr.kv.ch0 = apply.alarmChain true false false ∧ γr.kv.log0 = [[], []] ∧ γr.kv.lt.mt = c.γ.mt) :
+    letI : GooseLocalGS GF := atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ openCertBRSel c L -∗ bootClosed γb -∗
+      srvImageM (GF := GF) γr.raft.raft (metaIdx D) D -∗
+      srvRaftLogInv (GF := GF) γr.raft -∗ kvInv (GF := GF) γr.raft γr.kv -∗
+      bootOpenLawRP c.cl (bootP (storage.openLimit cfg))
+        (fun γA π0 => pendingMd c γc γb ρ r γA π0 q gic gout γt) D
+        (writerLink L0 γr k0 γl) Ir Q
+        (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True) := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  obtain ⟨hraft, hpre, hai0, hc0, hch0, hlog0, hmt⟩ := hfacts
+  let kb0 : mvcc.KBReal := bootKB Classical.ofNonempty null 0 (storage.openLimit cfg)
+  have hkbP0 : kb0.P = bootP (storage.openLimit cfg) := bootKB_P_eq _ _ _ _
+  have hp0 := bootKB_P Classical.ofNonempty null 0 (storage.openLimit cfg) hlim.1 hlim.2
+  obtain ⟨_, hP, hH, hWf, hlimEq, _⟩ := hp0
+  rw [hkbP0] at hP hH hWf hlimEq
+  iintro #Hcert #Hcl #Himg #Hlog #Hkv
+  iunfold bootOpenLawRP
+  iintro !> %γA %π0 %gx %bh %ci %lgh %hm #Hp1 #Hp2 #Hp3 #Hp4 #Hbh #Hci #Htp #Hinv -
+  ihave #HQm : iprop(□ ∀ (γB : BNames) (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q γB a ==∗ Q γB b) $$ []
+  · iintro !> %γB; iapply hQ γB
+  iunfold openCertBRSel at Hcert
+  imod Hcert $$ %γb %cfg %(bootP (storage.openLimit cfg)) %(mvcc.api.mvccW gx) %γA %π0 %Ir %Q
+      %bh %ci %lgh %γr %k0 %L0 %γl %D Hcl [] Hp1 Hp2 Hp3 Hp4 Hbh Hci Htp Hinv Hlog Hkv HQm
+    with #Hlive
+  · ipureintro; exact ⟨hP, hH, hWf, hlimEq, hm, hraft, hpre, hai0, hc0, hmt⟩
+  imodintro
+  iexists openSeedHk γr k0 γA π0 (bootP (storage.openLimit cfg))
+  isplitr; · ipureintro; trivial
+  isplitr
+  · ihave #Hlc := bootLinkCert_writer L0 γr k0 γl $$ Hlog
+    iunfold bootLinkCert at Hlc
+    ihave #Hhk := hooksOk_server_futR (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe
+      c.cl γA π0 ci (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx) bh lgh hP hH
+      (openSeedPr γr k0 π0) (fun _ => ilCert γr k0 (uint.nat π0.m0.1))
+      (openSeedHk γr k0 γA π0 (bootP (storage.openLimit cfg)))
+      (openSeedHk γr k0 γA π0 (bootP (storage.openLimit cfg)))
+      (fun γB S m hm => openSeed_hHs γr k0 γA π0 (bootP (storage.openLimit cfg)) γB S m hm)
+      (fun γB st1 st' hs => openSeed_hHk γr k0 γA π0 (bootP (storage.openLimit cfg)) hH γB st1 st' hs)
+      (writerLink L0 γr k0 γl) Ir Q hQ
+      $$ [Hp1 Hp2 Hp3 Hp4 Hbh Hci Htp Hinv Hlc]
+    · iframe Hp1 Hp2 Hp3 Hp4 Hbh Hci Htp Hinv
+      iintro !> %γB; iapply Hlc $$ %γA %π0 %γB
+    iExactEq Hhk; rfl
+  isplitr
+  · iintro !> %i0 %γB Hq
+    imodintro
+    ihave ⟨Hq, #Hlast0⟩ := srvFloor_open π0.q D π0.m0 hm $$ Hq
+    iframe Hq
+    isimp only [pendingMd, BModeF.at, kbIcMR]
+    iexists srvFloorLast π0.q
+    isplitr; · ipureintro; intro _; infer_instance
+    isplitl; · iexact Hlast0
+    iintro !> ⟨%path, %hns⟩
+    ihave #Hst := Hlive $$ %γB []
+    · ipureintro; exact ⟨path, hns⟩
+    ihave #Hlaw0 := cmtLastLawR_stage c γc γb r γA (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) hP
+      (mvcc.api.mvccW gx) (Ir γB) (Q γB) (openSeedPr γr k0 π0 γB)
+      (srvHk γr k0 (uint.nat π0.m0.1) (bootP (storage.openLimit cfg))) $$ Hst
+    let bk : mvcc.KBReal := bootKB γB null gx (storage.openLimit cfg)
+    have hbkP : bk.P = bootP (storage.openLimit cfg) := bootKB_P_eq γB null gx (storage.openLimit cfg)
+    have hP' : ciKeys bk.P := by rw [hbkP]; exact hP
+    have hns' : bk.γB.db.ns = dbNs path := hns
+    ihave #Hinv' : inv applyN (consInv (GF := GF) (γA.withPh (futPhys π0 γB)) TRow.triv
+        (writerLink L0 γr k0 γl)) $$ []
+    · iExactEq Hinv; rfl
+    ihave #Hlaw0' : cmtLastLawR bk.γB bk.P (mvcc.api.mvccW bk.gx)
+        (batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR c.cl (futPhys π0 γB) bk.γB bk.P (Ir γB) (Q γB)))
+        (openSeedPr γr k0 π0 γB) (kbStageB c γc γb r)
+        (srvHk γr k0 (uint.nat π0.m0.1) bk.P) (srvFloorLast (futPhys π0 γB).q) $$ []
+    · rw [hbkP]; iExactEq Hlaw0; rfl
+    ihave #Hlaw1 := writer_pending_commit c γc γb ρ r γA (futPhys π0 γB) bk hP' (Ir γB) (Q γB)
+      (openSeedPr γr k0 π0 γB) (srvHk γr k0 (uint.nat π0.m0.1) bk.P)
+      (writerLink L0 γr k0 γl) q path hns' $$ [$Hinv' $Hlaw0']
+    rw [← hbkP]
+    iExactEq Hlaw1; rfl
+  · iintro !> %γB Hls
+    have hmi : metaIdx D = π0.m0.1 := metaIdx_of_metaIs hm
+    rw [← hkbP0]
+    iapply srvPr_recv γr k0 kb0 D π0.m0.1 π0.ls hpre hai0 hc0 hch0 hlog0
+    rw [← hmi]
+    iframe Himg Hlog Hkv Hls
+
+/-- I-B, I-L, I-F. **`openCertBRSel` gives `bootOpenLawRFP` for a constant `pendingMd` mode family**. -/
+theorem openCertBRSel_bootOpenLawRFP
+    (c : DataNU) (L : GooseLocalGS GF) (γc γb ρ : GName) (r : Option Nat) (q : Qp)
+    (gic gout γt : GName)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γr : ReadNames) (k0 : Nat) (L0 : TLink GF) (γl : GName)
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) (D : Data)
+    (hOn : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF))
+    (hSave : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; consistentIndex.UnsafeSave.spec (GF := GF))
+    (hPut : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; backend.batchTxBuffered.UnsafePut.spec (GF := GF))
+    (hUR : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; backend.batchTxBuffered.UnsafeRange.spec (GF := GF))
+    (hID : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.bucket.ID.spec (GF := GF))
+    (hName : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.bucket.Name.spec (GF := GF))
+    (hSafe : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.bucket.IsSafeRangeBucket.spec (GF := GF))
+    (hQ : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ γB : BNames, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q γB a ==∗ Q γB b))
+    (hlim : 0 < sint.Z (storage.openLimit cfg) ∧ sint.Z (storage.openLimit cfg) ≤ 2 ^ 57)
+    (hfacts : γr.raft.raft = c.γ ∧ γr.raft.pre = [] ∧ γr.raft.ai0 = W64 0 ∧ γr.kv.c0 = W64 0 ∧
+      γr.kv.ch0 = apply.alarmChain true false false ∧ γr.kv.log0 = [[], []] ∧ γr.kv.lt.mt = c.γ.mt) :
+    letI : GooseLocalGS GF := atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ openCertBRSel c L -∗ bootClosed γb -∗
+      srvImageM (GF := GF) γr.raft.raft (metaIdx D) D -∗
+      srvRaftLogInv (GF := GF) γr.raft -∗ kvInv (GF := GF) γr.raft γr.kv -∗
+      bootOpenLawRFP c.cl (bootP (storage.openLimit cfg))
+        (fun γA π0 _ => pendingMd c γc γb ρ r γA π0 q gic gout γt) D
+        (writerLink L0 γr k0 γl) Ir Q
+        (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True) := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro #Hcert #Hcl #Himg #Hlog #Hkv
+  iapply bootOpenLawRFP_of_RP
+  iapply openCertBRSel_bootOpenLawRP c L γc γb ρ r q gic gout γt cfg γr k0 L0 γl Ir Q D
+    hOn hSave hPut hUR hID hName hSafe hQ hlim hfacts $$ Hcert Hcl Himg Hlog Hkv
+
+end selLaw
 
 end Skel
 end etcd_dist

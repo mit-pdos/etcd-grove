@@ -64,7 +64,7 @@ open Iris Iris.BI Iris.ProofMode Iris.Std Fs backend
 inductive BornPh where
   | rest (v : Option (Ino × NamesH × NamesH)) (p : Option ProbeW) (k : Option LinkW := none)
       (s : Option (Ino × NamesH) := none) (hard : Bool := false)
-  | ropen (js : Ino) (γo γc : GName) (odb : Option backend.Data)
+  | ropen (js : Ino) (γo γc : GName) (odb : Option backend.Data) (owner : Option GName := none)
   | ren (j : Nat)
   /-- (ledger "the live install's lend", data-r5 lead 4; I-S, I-F/I-B) at the live install in flight `x` (the image a
   live take lent, `none` when none) and the member-directory probe `probe` (codex-1's W06): one arm, its install row
@@ -85,7 +85,7 @@ abbrev BornPh.run (u : Nat) (r : GName × Ino × Option Nat × GName) : BornPh :
 /-- The sub-state's code (odd for rename, disjoint even progressions for rest, open and run). -/
 def BornPh.code : BornPh → Nat
   | .rest v p k s hd => 4 * (1 + (Pos.Countable.encode (v, p, k, s, hd)).toNat)
-  | .ropen js γo γc odb => 2 + 8 * (Pos.Countable.encode (js, γo, γc, odb)).toNat
+  | .ropen js γo γc odb owner => 2 + 8 * (Pos.Countable.encode (js, γo, γc, odb, owner)).toNat
   | .running x p u r logged owner => 6 + 8 * (Pos.Countable.encode (x, p, u, r, logged, owner)).toNat
   | .ren j => 2 * j + 1
 
@@ -96,11 +96,11 @@ theorem BornPh.code_inj {p q : BornPh} (h : p.code = q.code) : p = q := by
     have h := Pos.encode_inj (Pos.Pos_toNat_inj e)
     simp only [Prod.mk.injEq] at h
     obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h; rfl
-  case ropen.ropen x p u r x' p' u' r' =>
-    have e : (Pos.Countable.encode (x, p, u, r)).toNat = (Pos.Countable.encode (x', p', u', r')).toNat := by omega
+  case ropen.ropen x p u r o x' p' u' r' o' =>
+    have e : (Pos.Countable.encode (x, p, u, r, o)).toNat = (Pos.Countable.encode (x', p', u', r', o')).toNat := by omega
     have h := Pos.encode_inj (Pos.Pos_toNat_inj e)
     simp only [Prod.mk.injEq] at h
-    obtain ⟨rfl, rfl, rfl, rfl⟩ := h; rfl
+    obtain ⟨rfl, rfl, rfl, rfl, rfl⟩ := h; rfl
   case running.running x p u r z o x' p' u' r' z' o' =>
     have e : (Pos.Countable.encode (x, p, u, r, z, o)).toNat = (Pos.Countable.encode (x', p', u', r', z', o')).toNat := by omega
     have h := Pos.encode_inj (Pos.Pos_toNat_inj e)
@@ -532,6 +532,19 @@ instance runPinB_timeless [HeapGS .hasLC GF] (g : DataGB) (γt : GName) (i : Ino
     Timeless (runPinB (GF := GF) g γt i p γc owner) := by
   cases owner <;> simp only [runPinB] <;> infer_instance
 
+/-- I-B, I-L. The `ropen` arm's record pin (at `owner = none`, definitionally equal to the plain `dataPinK`
+entry; at `owner = some ρ`, carries `srvLive ρ` beside the selected-owner `dataPinK`). -/
+abbrev ropenPinB [HeapGS .hasLC GF] (g : DataGB) (i0 : Ino) (D : backend.Data) (γo : GName)
+    (prov : Option Nat) (γc : GName) (owner : Option GName := none) : IProp GF :=
+  match owner with
+  | none => Robust.dataPinK g.γO ((none : Option GName), i0, D, γo, prov, γc)
+  | some ρ => iprop(srvLive ρ ∗ Robust.dataPinK g.γO (some ρ, i0, D, γo, prov, γc))
+
+instance ropenPinB_timeless [HeapGS .hasLC GF] (g : DataGB) (i0 : Ino) (D : backend.Data) (γo : GName)
+    (prov : Option Nat) (γc : GName) (owner : Option GName) :
+    Timeless (ropenPinB (GF := GF) g i0 D γo prov γc owner) := by
+  cases owner <;> simp only [ropenPinB] <;> infer_instance
+
 theorem runPinB_live [HeapGS .hasLC GF] (g : DataGB) (γt : GName) (i : Ino) (p : Option Nat)
     (γc ρ : GName) :
     runPinB (GF := GF) g γt i p γc (some ρ) ⊢
@@ -961,7 +974,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           (n = 1 → ∃ D, d.db = some D ∧ ¬ bkPreImageU D) ∧
           -- (I-W; WAL lead 79, codex-1 #92 7681107537) the pinned boot WAL at rest: a record is a synced record
           (¬ noRecord w0 → Skel.Model.walSyncedPos (walOf w0))⌝)
-  | .ropen js0 γo0 γc0 odb =>
+  | .ropen js0 γo0 γc0 odb owner =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
       iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
         (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (D : backend.Data) (M : GMap w64 backend.Data)
@@ -978,7 +991,7 @@ def dataBodyB (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : G
           osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
           snapCallCB L (c.toN R) ∗
           osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ commitLbOr L nl ∗
-          Robust.dataPinK g.γO ((none : Option GName), i0, D, γo, d.prov, γc) ∗ token γo ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
+          ropenPinB g i0 D γo d.prov γc owner ∗ token γo ∗ £ 1 ∗ £ 1 ∗ £ 1 ∗
           □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γc (uint.nat (metaIdx D0))) ∗
           -- (I-S; codex-1 #92 7682113143, WAL lead 88) past the boot (`3 ≤ n`, a restart's open) the open raised the
           -- floor to the opened index: its receipt on `γf`, what a closed restart's run row takes
@@ -1312,7 +1325,7 @@ def bornROpenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(⌜d.pend = .none ∧ d.ren = .none⌝ ∗
     (∃ (R : Roots) (jd jm js i0 : Ino) (hd hm hs : NamesH) (D : backend.Data) (M : GMap w64 backend.Data)
-        (E : GMap w64 Unit) (IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
+        (E : GMap w64 Unit) (KB IC : backend.Data → backend.Data → IProp GF) (Out : backend.Data → IProp GF)
         (gic gout γo γc : GName) (P : BParams) (W Pk : BNames → IProp GF) (nl : Nat),
       ⌜(c.dd, jd) ∈ R ∧ lvlOwnP jd hd go!"member" true ∧ dbPendB js hs nl (some i0) (o = 0) ∧
         d.db = some D ∧ hs.cur !! go!"db" = some (.file i0) ∧
@@ -1325,7 +1338,8 @@ def bornROpenF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → 
       osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own 1) hm ∗ touchLeft hm ∗
       Robust.dataSnapCall L (c.toN R) ∗
       osNames (L := Robust.atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs ∗ commitLbOr L nl ∗
-      bkRecAt i0 D (kbStageB c γc γs d.prov) IC Out gic gout γo P W Pk ∗ token γo ∗ £ 1 ∗ £ 1 ∗
+      bkRecAt i0 D KB IC Out gic gout γo P W Pk ∗
+      (∀ Dl Dn, KB Dl Dn -∗ kbStageB c γc γs d.prov Dl Dn) ∗ token γo ∗ £ 1 ∗ £ 1 ∗
       □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γc (uint.nat (metaIdx D0))) ∗
       snapCrash.snapDirRawM R (config.snapDirOf c.dd) c.γsd (img L) (rmLiveB γf WLb) M E ∗
       floorCeilB γf γc (uint.nat (metaIdx D)) ∗ dataRootU c L R) ∗
@@ -1559,8 +1573,9 @@ theorem bornRest_join (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
 open's record and the snapshot files' certificates). -/
 theorem bornROpen_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γf : GName) (g : DataGB) (WLb : Nat → IProp GF)
-    (o : Nat) (d : DA) {js0 : Ino} {γo0 γc0 : GName} {odb : Option backend.Data} :
-    ⊢ dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.ropen js0 γo0 γc0 odb) ={⊤}=∗ bornROpenF c img eqD L γf g.γb WLb o d := by
+    (o : Nat) (d : DA) {js0 : Ino} {γo0 γc0 : GName} {odb : Option backend.Data} {owner : Option GName} :
+    ⊢ dataHandB c img L γf WLb g -∗ dataBodyB c eqD L γf g WLb o d (.ropen js0 γo0 γc0 odb owner) ={⊤}=∗
+      bornROpenF c img eqD L γf g.γb WLb o d := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   simp only [dataBodyB]
   iintro #Hh H
@@ -1569,14 +1584,24 @@ theorem bornROpen_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   iunfold restHB at Hrest
   icases Hrest with ⟨#Hos, #Hab, #Hid, %R0, %M0, #HpR0, #HpM0, #Hsh, #Himgs⟩
   icases H with ⟨%hpr, %R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %D, %M, %E, %γo, %γc, %nl, %hf, #HpR, #Hpins, #Hcpy, #H1, #H2,
-    #H3, Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hnl, #Hpo, Htok, Hc1, Hc2, Hc3, #Hfl, -, Hraw, Hfr, Hroot⟩
+    #H3, Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hnl, Hpo, Htok, Hc1, Hc2, Hc3, #Hfl, -, Hraw, Hfr, Hroot⟩
   ihave %eR := dataPin_agreeB g.γR R R0 $$ HpR HpR0
   subst eR
+  ihave ⟨Hlive, #Hpo⟩ : iprop((match owner with | none => iprop(emp) | some ρ => srvLive ρ) ∗
+      Robust.dataPinK g.γO (owner, i0, D, γo, d.prov, γc)) $$ [Hpo]
+  · cases owner with
+    | none =>
+      isimp only [ropenPinB] at Hpo
+      iframe Hpo
+    | some ρ =>
+      isimp only [ropenPinB] at Hpo
+      icases Hpo with ⟨Hl, #Hp⟩
+      iframe Hl Hp
   iinv Hinv with Hrb Hclose
   imod lc_fupd_elim_later $$ Hc3 Hrb with Hrb
   iunfold dataHBB at Hrb
   icases Hrb with ⟨HrI, HrO, HrK⟩
-  ihave ⟨HrO, #Hrec⟩ := Robust.dataReg_lookup g.γO (recSlotB c L γf g.γb) (none, i0, D, γo, d.prov, γc) $$ [HrO]
+  ihave ⟨HrO, #Hrec⟩ := Robust.dataReg_lookup g.γO (recSlotB c L γf g.γb) (owner, i0, D, γo, d.prov, γc) $$ [HrO]
   · iframe HrO Hpo
   icases imgPinsB_read img L g M $$ [HrI Hpins] with ⟨Hrd, #Himg⟩
   · iunfold imgRdB
@@ -1598,19 +1623,43 @@ theorem bornROpen_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   · iframe Hsc Hos
   ihave Hroot := dataRootCB_join c L R $$ [Hroot]
   · iframe Hroot Hos Hab Hsh
-  isimp only [recSlotB] at Hrec
-  iunfold recHB at Hrec
-  icases Hrec with ⟨%Out, %gic, %gout, %P, %W, %Pk, #Hrec⟩
   iunfold bornROpenF
   iframe Hid
   isplitr; · ipureintro; exact hpr
-  iexists R, jd, jm, js, i0, hd, hm, hs, D, M, E, kbStageIC c g.γb, Out, gic, gout, γo, γc, P, W, Pk, nl
-  iframe Hcpy H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hnl Hrec Htok Hc1 Hc2 Hfl Hraw Hfr Hroot
-  ipureintro
-  obtain ⟨hR, hd0, hpend, hdb, hi, hsn, -, -, -, ho0, -⟩ := hf
-  refine ⟨hR, hd0, ?_, hdb, hi, hsn, ho0⟩
-  intro K hK
-  exact (hpend K hK).imp_right fun h => ⟨h.1.1, h.2⟩
+  cases owner with
+  | none =>
+    isimp only [recSlotB] at Hrec
+    iunfold recHB at Hrec
+    icases Hrec with ⟨%Out, %gic, %gout, %P, %W, %Pk, #Hrec⟩
+    iexists R, jd, jm, js, i0, hd, hm, hs, D, M, E, kbStageB c γc g.γb d.prov, kbStageIC c g.γb, Out, gic, gout, γo, γc, P, W, Pk, nl
+    iframe Hcpy H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hnl Hrec Htok Hc1 Hc2 Hfl Hraw Hfr Hroot
+    isplitr
+    · ipureintro
+      obtain ⟨hR, hd0, hpend, hdb, hi, hsn, -, -, -, ho0, -⟩ := hf
+      refine ⟨hR, hd0, ?_, hdb, hi, hsn, ho0⟩
+      intro K hK
+      exact (hpend K hK).imp_right fun h => ⟨h.1.1, h.2⟩
+    iintro %Dl %Dn HK; iexact HK
+  | some ρ =>
+    isimp only [recSlotB] at Hrec
+    icases Hrec with ⟨%A, %IC, %Out, %gic, %gout, %P, %W, %Pk, #Hrec⟩
+    iexists R, jd, jm, js, i0, hd, hm, hs, D, M, E,
+      (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c γc g.γb d.prov Dl Dn)),
+      IC, Out, gic, gout, γo, γc, P, W, Pk, nl
+    iframe Hcpy H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hnl Hrec Htok Hc1 Hc2 Hfl Hraw Hfr Hroot
+    isplitr
+    · ipureintro
+      obtain ⟨hR, hd0, hpend, hdb, hi, hsn, -, -, -, ho0, -⟩ := hf
+      refine ⟨hR, hd0, ?_, hdb, hi, hsn, ho0⟩
+      intro K hK
+      exact (hpend K hK).imp_right fun h => ⟨h.1.1, h.2⟩
+    iintro %Dl %Dn (Hr | ⟨-, HK⟩)
+    · iexfalso
+      iunfold srvLive at Hlive
+      iunfold srvRetired at Hr
+      icombine Hlive Hr gives %hv
+      exact absurd hv.2 (by decide)
+    · iexact HK
 
 /-- (β) **The `ren j` arm with the handles is its full form**: one of its later credits reads the registry (the
 snapshot files' and the image's certificates). -/

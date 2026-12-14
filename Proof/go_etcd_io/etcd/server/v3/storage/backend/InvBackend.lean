@@ -3131,7 +3131,7 @@ def kbIcMR (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (γ : 
   match md with
   | .plain => iprop(emp)
   | .crash _ KB _ _ _ _ _ _ _ => iprop(∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗
-      cmtLastLawR γ P (W γ) (Pk γ) Pr KB Hk Last)
+      □ (⌜∃ path : GoString, γ.db.ns = dbNs path⌝ -∗ cmtLastLawR γ P (W γ) (Pk γ) Pr KB Hk Last))
 
 /-- (backend-il item (i)) `kbIcM`'s law gives `kbIcMR` at every `Pr`, with the trivial private row. -/
 theorem kbIcM_R (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (γ : BNames) (D : Data)
@@ -3147,6 +3147,7 @@ theorem kbIcM_R (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (
     · ipureintro; intro D; infer_instance
     isplitr
     · itrivial
+    iintro !> -
     iapply cmtLastLawR_of_kbCmtLawR
     iapply kbCmtLawR_of
     iexact Hl

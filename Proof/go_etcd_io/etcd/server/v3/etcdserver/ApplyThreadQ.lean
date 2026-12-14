@@ -1,0 +1,843 @@
+/- Lean-first (no Rocq counterpart). I-L, I-B, I-CU.
+**Split apply-thread ownership `applyThreadQ γ q s` for agreement-only consumers**
+(codex-1 #92 7684815474, 7685082831):
+- Plain `applyThread γ s` (`curOwn γ` at `1/2`) and `bootView` stay 100% unchanged.
+- `applyThreadQ γ q s := ghostVar γ.st (1/2) s ∗ ghostVar γ.cur q γ.ph` (coinciding definitionally
+  with `applyThread γ s` at `q = 1/2`), with `consInv_openQ`, `boot_mintQ`, `ci_read_auQ`,
+  `read_boot_auQ`, `read_ci_boot_auQ`, `ci_load_store_auQ`, `ci_get_auQ`, `wp_ci_getAtQ`,
+  `ci_reset_auQ`, `vse_wp_ci_resetQ`, `bootLendQ`, `bootMetaAt_gateQ`, `rt_curQ`,
+  `bootMetaAtRT0Q` / `bootstrapBackend.metaRT0Q_real`, `ci_swap_bootR_E`, `bootBackendRowsRXQ`,
+  and `bootBackendRowsRAtXQ`.
+Defs tier. -/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApply
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootMetaView
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootMetaRT0
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaRT0Law
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyOpen
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendRestartAt
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__SetBackend
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option maxHeartbeats 1200000
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode Iris.Std backend go_etcd_io.etcd.server.v3.etcdserver
+  go_etcd_io.etcd.server.v3.etcdserver.cindex
+
+section coreQ
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **Split apply-thread ownership** at arbitrary fraction `q` of `γ.cur` (state half stays `1/2`;
+plain `applyThread` stays unchanged at `1/2`). -/
+def applyThreadQ (γ : ApplyNames) (q : Qp) (s : ApplyState) : IProp GF :=
+  iprop(ghostVar γ.st (1 : Qp).half s ∗ ghostVar γ.cur q γ.ph)
+
+instance applyThreadQ_timeless (γ : ApplyNames) (q : Qp) (s : ApplyState) :
+    Timeless (applyThreadQ (GF := GF) γ q s) := by
+  unfold applyThreadQ; infer_instance
+
+theorem applyThreadQ_half (γ : ApplyNames) (s : ApplyState) :
+    applyThread (GF := GF) γ s ⊣⊢ applyThreadQ γ (1 : Qp).half s :=
+  .rfl
+
+theorem applyThread_splitQ (γ : ApplyNames) (s : ApplyState) :
+    applyThread (GF := GF) γ s ⊣⊢
+      applyThreadQ γ (1 : Qp).half.half s ∗ ghostVar γ.cur (1 : Qp).half.half γ.ph := by
+  unfold applyThread applyThreadQ curOwn
+  constructor
+  · iintro ⟨Hs, Hcu⟩
+    icases (ghostVar_split_half γ.cur (1 : Qp).half γ.ph).1 $$ Hcu with ⟨Ha, Hb⟩
+    iframe Hs Ha Hb
+  · iintro ⟨⟨Hs, Ha⟩, Hb⟩
+    iframe Hs
+    iapply (ghostVar_split_half γ.cur (1 : Qp).half γ.ph).2 $$ [$Ha $Hb]
+
+theorem applyThreadQ_split (γ : ApplyNames) (q : Qp) (s : ApplyState) :
+    applyThreadQ (GF := GF) γ q s ⊣⊢
+      applyThreadQ γ q.half s ∗ ghostVar γ.cur q.half γ.ph := by
+  unfold applyThreadQ
+  constructor
+  · iintro ⟨Hs, Hcu⟩
+    icases (ghostVar_split_half γ.cur q γ.ph).1 $$ Hcu with ⟨Ha, Hb⟩
+    iframe Hs Ha Hb
+  · iintro ⟨⟨Hs, Ha⟩, Hb⟩
+    iframe Hs
+    iapply (ghostVar_split_half γ.cur q γ.ph).2 $$ [$Ha $Hb]
+
+theorem applyThread_of_Q18 (γ : ApplyNames) (s : ApplyState) :
+    applyThreadQ (GF := GF) γ (1 : Qp).half.half.half s ∗
+      ghostVar γ.cur (1 : Qp).half.half.half γ.ph ∗
+      ghostVar γ.cur (1 : Qp).half.half γ.ph ⊢ applyThread γ s := by
+  iintro ⟨H1, H2, H3⟩
+  ihave Hq := (applyThreadQ_split γ (1 : Qp).half.half s).2 $$ [$H1 $H2]
+  iapply (applyThread_splitQ γ s).2 $$ [$Hq $H3]
+
+/-- Opening `consInv` with ANY fraction `q` of `γ.cur` (agreement only, never mutates `γ.cur`). -/
+theorem consInv_openQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (Lk : TLink GF := TLink.triv) :
+    consInv (GF := GF) γ Rw Lk ∗ ghostVar γ.cur q γ.ph ⊢
+      ghostVar γ.cur q γ.ph ∗ curOwn γ ∗
+      ∃ (l : List ApplyPhys) (s : ApplyState) (mi : w64) (w : Bool),
+        (consInvAt γ s mi w ∨ consFrozen γ s mi w) ∗ consRest γ l (ciEff γ s.k) ∗
+        □ Rw.IR s.eff s.p ∗ consLk γ Lk s := by
+  iintro ⟨Hi, Hc⟩
+  iunfold consInv at Hi
+  icases Hi with ⟨%π, %l, %s, %mi, %w, Hc', Hi, Hr, #Hir, HL⟩
+  icombine Hc Hc' gives %Heq
+  obtain ⟨-, rfl⟩ := Heq
+  icases consParts_ph γ l s mi w $$ [$Hi $Hr] with ⟨Hi, Hr⟩
+  iunfold curOwn
+  iframe Hc Hc'
+  iexists l, s, mi, w
+  iframe Hi Hr Hir HL
+
+/-- `boot_mint` at any fraction `q` of `γ.cur`. -/
+theorem boot_mintQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ bootTok γ -∗ ghostVar γ.cur q γ.ph ={⊤}=∗
+      bootTok γ ∗ ghostVar γ.cur q γ.ph ∗ bootIdx γ.reg γ.dn γ.m0.1 := by
+  iintro #Hinv Htok Hcu
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  iunfold consRest at Hr
+  icases Hr with ⟨Ha, Hret, Hfut, Hbr⟩
+  iunfold bootRest at Hbr
+  icases Hbr with ⟨%Hsort, %nd, Hdn, %Hnd, Hdead, Hflag⟩
+  icases Hflag with (⟨Hh, %Hnl⟩ | #Hend)
+  rotate_left
+  · iexfalso; iapply bootTok_ended_false γ $$ [$Htok $Hend]
+  ihave #Hlb := monoListLbOwn_get γ.reg 1 (l ++ [γ.ph]) $$ Ha
+  ihave #Hnlb := monoNatLbOwn_get γ.dn 1 nd $$ Hdn
+  imod Hclose $$ [HL Hci Hi Ha Hret Hfut Hdn Hdead Hh] with -
+  · inext
+    iunfold consInv; iexists γ.ph, l, s0, mi, w
+    iunfold curOwn at Hci; iframe Hci Hi Hir HL
+    iunfold consRest; iframe Ha Hret Hfut
+    iunfold bootRest; isplitr; · ipureintro; exact Hsort
+    iexists nd; iframe Hdn Hdead; isplitr; · ipureintro; exact Hnd
+    ileft; iframe Hh; ipureintro; exact Hnl
+  imodintro; iframe Htok Hcu
+  iunfold bootIdx; iexists l, γ.ph; rw [← Hnl]; iframe Hlb Hnlb; ipureintro; rfl
+
+/-- `ci_read_au` at any fraction `q` of `γ.cur`. -/
+theorem ci_read_auQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (Ψ : w64 → IProp GF)
+    (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThreadQ γ q s -∗ (applyThreadQ γ q s -∗ Ψ s.k) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k : w64, ciIdx γ.ci k ∗ (ciIdx γ.ci k ={∅, ⊤ \ ↑ciN}=∗ Ψ k) := by
+  iintro #Hinv Hst HΨ
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  iexists s.k
+  iframe Hk
+  iintro Hk
+  imod Hmask with -
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hrel Hfzt] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL; ileft; iunfold consInvAt; iframe Hfzt; iframe
+    ipureintro; exact ⟨Hmk, Hk0, Hw0⟩
+  imodintro
+  iapply HΨ; iunfold applyThreadQ; iframe Hst Hcu
+
+/-- `read_boot_au` at any fraction `q` of `γ.cur`, preserving `bootView` untouched (since `bootView`
+lends the invariant's own `curOwn`, never the caller's share). -/
+theorem read_boot_auQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (hs : bootWinSt γ s)
+    (Ψ : MetaCI → IProp GF) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThreadQ γ q s -∗ (applyThreadQ γ q s -∗ Ψ γ.m0) -∗
+      readAU (⊤ \ ↑applyN) (bootView γ) Ψ := by
+  iintro #Hinv Hst HΨ
+  unfold readAU
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt, Hhc, %Hwm⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  have hmi : mi = γ.m0.1 := mi_win Hmk Hk0 Hw0 hs
+  iunfold hkcP at Hhc
+  icases Hhc with ⟨%d, Hd, %Hok, #Hrr⟩
+  rw [hmi] at Hok
+  imodintro
+  iexists γ.m0
+  isplitl [Hs Hci Hd]
+  · iunfold bootView
+    isplitl [Hs Hci]
+    · iexists s; iframe Hs Hci; ipureintro; exact ⟨hs, rfl⟩
+    iexists d; iframe Hd Hrr; ipureintro; exact hkcOk_win Hok
+  iintro Hbv
+  iunfold bootView at Hbv
+  icases Hbv with ⟨⟨%s1, Hs, Hci, %hs1⟩, %d1, Hd, %Hm', #Hrr'⟩
+  icombine Hst Hs gives %Heq1
+  obtain ⟨_, rfl⟩ := Heq1
+  imod Hclose $$ [Hci Hk Hs Hm Hw Hrel Hfzt Hd Hr HL] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL; ileft; iunfold consInvAt
+    iframe Hk Hs Hm Hw Hrel Hfzt
+    isplitr; · ipureintro; exact Hmk
+    isplitr; · ipureintro; exact Hk0
+    isplitr; · ipureintro; exact Hw0
+    isplitl [Hd]
+    · iunfold hkcP; iexists d1; iframe Hd Hrr'
+      ipureintro; rw [hmi]; exact ⟨γ.m0, Hm', Int.le_refl _, Int.le_refl _, fun _ => rfl⟩
+    ipureintro; exact Hwm
+  imodintro
+  iapply HΨ; iunfold applyThreadQ; iframe Hst Hcu
+
+/-- `read_ci_boot_au` at any fraction `q` of `γ.cur`. -/
+theorem read_ci_boot_auQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (hs : bootWinSt γ s)
+    (Ψ : MetaCI → IProp GF) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThreadQ γ q s -∗ (applyThreadQ γ q s -∗ Ψ (loadedMeta γ.m0)) -∗
+      readCIAU (⊤ \ ↑applyN) (bootView γ) Ψ := by
+  iintro #Hinv Hst HΨ
+  iunfold readCIAU
+  iapply read_boot_auQ (Lk := Lk) γ q s hs $$ Hinv Hst
+  iintro Hst
+  unfold loadedMeta
+  by_cases h0 : γ.m0.1 = W64 0
+  · simp only [h0, ↓reduceIte]
+    iapply HΨ $$ Hst
+  · simp only [h0, ↓reduceIte]
+    iapply read_boot_auQ (Lk := Lk) γ q s hs $$ Hinv Hst
+    iintro Hst
+    iapply HΨ $$ Hst
+
+/-- `ci_load_store_au` at any fraction `q` of `γ.cur`. -/
+theorem ci_load_store_auQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (hk : s.k = W64 0)
+    (hp : s.pending = false) (Φ : IProp GF) (Lk : TLink GF := TLink.triv)
+    (M : IProp GF := iprop(True)) (hM : lkMoveK γ Lk M := by exact lkMoveK_triv _) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThreadQ γ q s -∗ M -∗
+      (applyThreadQ γ q { s with k := γ.m0.1 } -∗ M -∗ Φ) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci γ.m0.1 ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
+  iintro #Hinv Hst Hbt HΦ
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  have hmi : mi = γ.m0.1 := Hk0 hk
+  subst hmi
+  iunfold flightInv at Hrel
+  rw [hp]
+  icases Hrel with %Hok
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  iexists s.k
+  iframe Hk
+  iintro Hk
+  imod Hmask with -
+  imod ghostVar_update_halves { s with k := γ.m0.1 } $$ Hst Hs with ⟨Hst, Hs⟩
+  icases hM _ γ.m0.1 $$ [$Hbt $HL] with ⟨Hbt, HL⟩
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γ l s { s with k := γ.m0.1 } γ.m0.1 w (ciEff_load_le γ s.k hk) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL; ileft; iunfold consInvAt; iframe Hfzt; iframe
+    iunfold flightInv; dsimp only; (try rw [hp])
+    ipureintro
+    unfold stOk ciEff at Hok ⊢
+    simp only [hk, ↓reduceIte] at Hok
+    refine ⟨fun _ => Int.le_refl _, fun _ => rfl, Int.le_refl _, ?_⟩
+    split <;> simp_all
+  imodintro
+  iapply HΦ $$ [Hst Hcu] Hbt
+  iunfold applyThreadQ; iframe Hcu; (try rw [hp]); iexact Hst
+
+/-- `ci_get_au` at any fraction `q` of `γ.cur`. -/
+theorem ci_get_auQ {Rw : TRow GF} (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (q : Qp)
+    (ci : Loc) (b : GoInterface) (rt : w64) (st : ApplyState) (hp : st.pending = false)
+    (Φ : val → IProp GF) (Lk : TLink GF := TLink.triv) (M : IProp GF := iprop(True))
+    (hM : lkMoveK γ Lk M := by exact lkMoveK_triv _) :
+    inv applyN (consInv γ Rw Lk) ⊢
+      (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) -∗ applyThreadQ γ q st -∗ M -∗
+      (applyThreadQ γ q (stLoaded γ st) -∗ M -∗ ciOwner ci b -∗ ciRaftTerm γ.ci rt -∗ Φ #(ciEff γ st.k)) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k : w64, ciIdx γ.ci k ∗ (ciIdx γ.ci k ={∅, ⊤ \ ↑ciN}=∗
+        if k = W64 0 then
+          readCIAU (⊤ \ ↑applyN) (bootView γ) (fun m => iprop((⌜m.1 = W64 0⌝ ∨ □ P m.1 m.2 rt) ∗
+            |={⊤ \ ↑ciN, ∅}=> ∃ k' : w64,
+            ciIdx γ.ci k' ∗ (ciIdx γ.ci m.1 ={∅, ⊤ \ ↑ciN}=∗ (ciOwner ci b -∗ ciRaftTerm γ.ci rt -∗ Φ #m.1))))
+        else (ciOwner ci b -∗ ciRaftTerm γ.ci rt -∗ Φ #k)) := by
+  iintro #Hinv #HP0 Hst HM HΦ
+  iapply ci_read_auQ (Lk := Lk) γ q st _ $$ Hinv Hst
+  iintro Hst
+  by_cases hk : st.k = W64 0
+  · ihave #HP1 : iprop(⌜γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) $$ []
+    · icases HP0 with (%h | #HP0)
+      · ileft; ipureintro; exact h hk
+      · iright; iexact HP0
+    iclear HP0
+    simp only [stLoaded, ciEff, hk, ↓reduceIte]
+    iapply read_ci_boot_auQ (Lk := Lk) γ q st ⟨hp, Or.inl hk⟩ $$ Hinv Hst
+    iintro Hst
+    rw [loadedMeta_fst]
+    isplitr
+    · unfold loadedMeta
+      by_cases h0 : γ.m0.1 = W64 0
+      · simp only [h0, ↓reduceIte]; ileft; ipureintro; simp
+      · icases HP1 with (%h | #HP1)
+        · exact absurd h h0
+        · simp only [h0, ↓reduceIte]; iright; imodintro; iexact HP1
+    iapply ci_load_store_auQ (Lk := Lk) (M := M) (hM := hM) γ q st hk hp $$ Hinv Hst HM
+    iintro Hst HM
+    iapply HΦ $$ Hst HM
+  · simp only [stLoaded, ciEff, hk, ↓reduceIte]
+    iapply HΦ $$ Hst HM
+
+/-- `wp_ci_getAt` at any fraction `q` of `γ.cur`. -/
+theorem wp_ci_getAtQ {Rw : TRow GF} [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
+    (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
+    (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (q : Qp) (ci : Loc) (γB : backend.BNames)
+    (Pb : backend.BParams) (bl : Loc) (b : GoInterface) (rt : w64) (st : ApplyState)
+    (hp : st.pending = false) (Lk : TLink GF := TLink.triv) (M : IProp GF := iprop(True))
+    (hM : lkMoveK γ Lk M := by exact lkMoveK_triv _) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThreadQ γ q st ∗ ciOwner ci b ∗
+      applyMetaAt γ γB Pb bl b ∗
+      ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) ∗ M) -∗
+      (applyThreadQ γ q (stLoaded γ st) ∗ ciOwner ci b ∗ applyMetaAt γ γB Pb bl b ∗
+        ciRaftTerm γ.ci rt ∗ M -∗ Φ #(ciEff γ st.k)) -∗
+      WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
+        (Val #())) {{ Φ }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hown, Hat, Hrt, #HP0, HM⟩ HΦ
+  iunfold applyMetaAt at Hat
+  icases Hat with ⟨%Hb, Hslot, #Hmb⟩
+  ihave #Hmb0 := Hmb $$ %Loc.null %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
+  iapply (hC ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) (metaSlot γB Pb bl)
+      (metaBL γ γB Pb bl Loc.null ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf)))) $$ [Hown Hrt Hslot] [HΦ Hst HM]
+  · iframe Hpkg Hci Hown Hmb0 Hrt Hslot
+  iapply ci_get_auQ (Lk := Lk) (M := M) (hM := hM) P γ q ci b rt st hp
+    (fun v => iprop(metaSlot γB Pb bl -∗ Φ v)) $$ Hinv HP0 Hst HM
+  iintro Hst HM Hown Hrt Hslot
+  iapply HΦ
+  iframe Hst Hown Hrt HM
+  iunfold applyMetaAt
+  isplitr; · ipureintro; exact Hb
+  iframe Hslot Hmb
+
+/-- `ci_reset_au` at any fraction `q` of `γ.cur`. -/
+theorem ci_reset_auQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (hs : bootWinSt γ s)
+    (Φ : IProp GF) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThreadQ γ q s -∗ bootTok γ -∗
+      (applyThreadQ γ q { s with k := W64 0 } -∗ bootTok γ -∗ Φ) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
+  iintro #Hinv Hst Hbt HΦ
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  have hp : s.pending = false := hs.1
+  have hmi : mi = γ.m0.1 := by
+    by_cases h0 : s.k = W64 0
+    · exact Hk0 h0
+    · have h1 : s.k = γ.m0.1 := hs.2.resolve_left h0
+      have := Hmk h0
+      rw [h1] at this
+      exact uint_Z_inj.mp (by omega)
+  subst hmi
+  have hce : ciEff γ s.k = γ.m0.1 := bootWinSt_ciEff hs
+  iunfold flightInv at Hrel
+  rw [hp]
+  icases Hrel with %Hok
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  iexists s.k
+  iframe Hk
+  iintro Hk
+  imod Hmask with -
+  imod ghostVar_update_halves { s with k := W64 0 } $$ Hst Hs with ⟨Hst, Hs⟩
+  icases consLk_move γ Lk s { s with k := W64 0 } rfl $$ [$Hbt $HL] with ⟨Hbt, HL⟩
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γ l s { s with k := W64 0 } γ.m0.1 w
+      (by rw [hce]; unfold ciEff; simp) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL; ileft; iunfold consInvAt; iframe Hfzt; iframe
+    iunfold flightInv; dsimp only; (try rw [hp])
+    ipureintro
+    unfold stOk at Hok ⊢
+    rw [hce] at Hok
+    refine ⟨fun h => absurd rfl h, fun _ => rfl, Int.le_refl _, ?_⟩
+    unfold ciEff; simp only [↓reduceIte]; exact Hok
+  imodintro
+  iapply HΦ $$ [Hst Hcu] Hbt
+  iunfold applyThreadQ; iframe Hcu; (try rw [hp]); iexact Hst
+
+/-- `vse_wp_ci_reset` at any fraction `q` of `γ.cur`. -/
+theorem vse_wp_ci_resetQ [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
+    (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (γ : ApplyNames) (q : Qp) (ci : Loc) (CP : w64 → w64 → w64 → IProp GF) (s : ApplyState)
+    (b be : GoInterface) (rt : w64) (hs : bootWinSt γ s) (Lk : TLink GF := TLink.triv) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+        isCI ci γ.ci CP ∗ inv applyN (consInv γ TRow.triv Lk) ∗ applyThreadQ γ q s ∗ ciOwner ci b ∗
+        ciRaftTerm γ.ci rt ∗ bootTok γ) -∗
+      (applyThreadQ γ q { s with k := W64 0 } ∗ ciOwner ci be ∗ ciRaftTerm γ.ci rt ∗ bootTok γ -∗ Φ #()) -∗
+      WP (App (Val (ci @!! go.GoType.PointerType
+          go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty @!! go!"SetBackend"))
+        (Val #be)) {{ Φ }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hown, Hrt, Hbt⟩ HΦ
+  iapply (hSB ci γ.ci CP b be rt) $$ [Hown Hrt] [HΦ Hst Hbt]
+  · iframe Hpkg Hci Hown Hrt
+  iapply ci_reset_auQ γ q s hs (iprop(ciOwner ci be -∗ ciRaftTerm γ.ci rt -∗ Φ #())) Lk $$ Hinv Hst Hbt
+  iintro Hst Hbt Hown Hrt
+  iapply HΦ; iframe
+
+/-- `bootLend` at any fraction `q` of `γ.cur` (preserving `bootView` unchanged). -/
+theorem bootLendQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (hs : bootWinSt γ s)
+    (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢
+      metaLend (⊤ \ ↑applyN) (pureMeta γ.m0) (bootView γ) (applyThreadQ γ q s) := by
+  iintro #Hinv
+  iunfold metaLend
+  iintro !> %Ψ Hst HAU
+  iapply readAU_fupd
+  iunfold readAU at HAU
+  imod HAU with ⟨%m, %hm, Hcl⟩
+  ihave HΨ := Hcl $$ %hm
+  imod HΨ with HΨ
+  imodintro
+  subst hm
+  iapply read_boot_auQ (Lk := Lk) γ q s hs (fun m => iprop(applyThreadQ γ q s ∗ Ψ m)) $$ Hinv Hst
+  iintro Hst
+  try dsimp only
+  iframe Hst HΨ
+
+/-- `bootMetaAt_gate` at any fraction `q` of `γ.cur`. -/
+theorem bootMetaAt_gateQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (γB : backend.BNames) (P : backend.BParams)
+    (bl : Loc) (b : GoInterface) (s : ApplyState) (hs : bootWinSt γ s) (Lk : TLink GF := TLink.triv)
+    (rtx : Loc := Loc.null) (rv : backend.RView := ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))) :
+    inv applyN (consInv γ Rw Lk) ⊢ bootMetaAt γ γB P bl b -∗
+      isMetaBackend b (⊤ \ ↑applyN) (pureMeta γ.m0) iprop(metaSlot γB P bl ∗ applyThreadQ γ q s)
+        iprop(metaBL γ γB P bl rtx rv ∗ applyThreadQ γ q s) := by
+  iintro #Hinv Hm
+  iunfold bootMetaAt at Hm
+  icases Hm with ⟨-, #Hmb⟩
+  ihave #Hmb0 := Hmb $$ %rtx %rv
+  ihave #HL := bootLendQ (Lk := Lk) γ q s hs $$ Hinv
+  iapply isMetaBackend_gate $$ HL Hmb0
+
+/-- `rt_cur` at any fraction `q` of `γ.cur`. -/
+theorem rt_curQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (γB : backend.BNames) (P : backend.BParams)
+    (D : backend.Data) (s : ApplyState) (hhkc : γ.ph.hkc = γB.hkc) (hrs : γ.ph.rs = γ.ci.rs)
+    (R : IProp GF)
+    (hR : ∀ d, R ∗ backend.hkcOwn γB d ⊢ R ∗ backend.hkcOwn γB d ∗ ⌜d = backend.hkData P D⌝)
+    (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThreadQ γ q s -∗ ciRaftTerm γ.ci (W64 0) -∗ R ={⊤}=∗
+      applyThreadQ γ q s ∗ ciRaftTerm γ.ci (W64 0) ∗ R ∗ ⌜hkRk (backend.hkData P D) = γ.ph.rk0⌝ := by
+  iintro #Hinv Hst Hrt HR
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt, Hhc, %Hwm⟩
+  iunfold hkcP at Hhc
+  icases Hhc with ⟨%d, Hd, %Hok, #Hrr⟩
+  ihave Hd : backend.hkcOwn γB d $$ [Hd]
+  · iunfold backend.hkcOwn; rw [← hhkc]; iexact Hd
+  icases (hR d) $$ [$HR $Hd] with ⟨HR, Hd, %Heq⟩
+  iunfold ciRaftTerm at Hrt
+  icases Hrt with ⟨Hrt, Hra⟩
+  iunfold rsA at Hra
+  icases Hra with (⟨-, Hp⟩ | ⟨%Hne, -⟩)
+  rotate_left
+  · exact absurd rfl Hne
+  ihave Hp : rsPend (GF := GF) γ.ph.rs $$ [Hp]
+  · rw [hrs]; iexact Hp
+  icases hkcRt_pend γ.ph d $$ [$Hp $Hrr] with ⟨Hp, %Hrk⟩
+  imod Hclose $$ [Hci Hr HL Hk Hs Hm Hw Hrel Hfzt Hd] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γ l s0 s0 mi w (Int.le_refl _) s0.eff s0.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL; ileft; iunfold consInvAt
+    iframe Hk Hs Hm Hw Hrel Hfzt
+    isplitr; · ipureintro; exact Hmk
+    isplitr; · ipureintro; exact Hk0
+    isplitr; · ipureintro; exact Hw0
+    isplitl [Hd]
+    · iunfold hkcP; iexists d; iunfold backend.hkcOwn at Hd; rw [← hhkc]; iframe Hd Hrr; ipureintro; exact Hok
+    ipureintro; exact Hwm
+  imodintro
+  iframe HR
+  isplitl [Hst Hcu]; · iunfold applyThreadQ; iframe Hst Hcu
+  isplitl [Hrt Hp]
+  · iunfold ciRaftTerm; iframe Hrt; iunfold rsA; ileft; isplitr; · ipureintro; rfl
+    rw [← hrs]; iexact Hp
+  ipureintro; rw [← Heq]; exact Hrk
+
+/-- **Pre-`SetRaftTerm` boot-window reads (`bootMetaAtRT0`) quantified over any `γ.cur` share `q`**:
+works for both plain `applyThread` (`q = 1/2`) and split `applyThreadQ γ (1/4) s`. -/
+def bootMetaAtRT0Q (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc)
+    (b : GoInterface) : IProp GF :=
+  iprop(⌜b = interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗
+    □ ∀ (q : Qp) (s : ApplyState), ⌜bootWinSt γ s⌝ -∗
+      isMetaBackendRL (interface.mkOk (go.GoType.PointerType
+          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl) (⊤ \ ↑applyN) (pureMeta γ.m0)
+        iprop(iprop(metaSlot γB P bl ∗ ciRaftTerm γ.ci (W64 0)) ∗ applyThreadQ γ q s)
+        (fun x => iprop(⌜x = γ.ph.rk0⌝)))
+
+instance bootMetaAtRT0Q_persistent (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams)
+    (bl : Loc) (b : GoInterface) : Persistent (bootMetaAtRT0Q (GF := GF) γ γB P bl b) := by
+  unfold bootMetaAtRT0Q; infer_instance
+
+theorem bootMetaAtRT0Q_be (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc)
+    (b b' : GoInterface) :
+    bootMetaAtRT0Q (GF := GF) γ γB P bl b ⊢ ⌜b' = interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ -∗ bootMetaAtRT0Q γ γB P bl b' := by
+  iintro #H %Hb
+  iunfold bootMetaAtRT0Q at H
+  icases H with ⟨%Hb0, #H⟩
+  subst Hb0 Hb
+  iunfold bootMetaAtRT0Q
+  isplitr; · ipureintro; rfl
+  iexact H
+
+/-- `bootMetaAtRT0Q` specializes to plain `bootMetaAtRT0` at `q = 1/2`. -/
+theorem bootMetaAtRT0Q_to_plain (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams)
+    (bl : Loc) (b : GoInterface) :
+    bootMetaAtRT0Q (GF := GF) γ γB P bl b ⊢ bootMetaAtRT0 γ γB P bl b := by
+  iintro #H
+  iunfold bootMetaAtRT0Q at H
+  icases H with ⟨%Hb, #H⟩
+  iunfold bootMetaAtRT0
+  isplitr; · ipureintro; exact Hb
+  iintro !> %s %hs
+  ihave #H1 := H $$ %(1 : Qp).half %s %hs
+  iExactEq H1; rfl
+
+/-- `bootstrapBackend.metaRT0.law` quantified over any `q` (`bootMetaAtRT0Q`). -/
+abbrev bootstrapBackend.metaRT0Q.law : Prop :=
+  ∀ (γA : ApplyNames) (Rw : TRow GF) (Lk : TLink GF),
+    inv applyN (consInv (GF := GF) γA Rw Lk) ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ⊢
+    □ (∀ (γB : backend.BNames) (P : backend.BParams),
+        ⌜ciKeys P ∧ γA.ph.hkc = γB.hkc ∧ γA.ph.rs = γA.ci.rs⌝ -∗
+        ∀ (W Pk : IProp GF) (b : Loc) (Pr : GMap GoString backend.BktData → IProp GF),
+          backend.isBackend γB P W Pk b Pr -∗
+          bootMetaAtRT0Q γA γB P b (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b))
+
+/-- `bootstrapBackend.metaRT0Q.law` proved from the exact same 7 real backend specs as `metaRT0_real`. -/
+theorem bootstrapBackend.metaRT0Q_real
+    (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
+    (hRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
+    (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
+    (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
+    bootstrapBackend.metaRT0Q.law (GF := GF) := by
+  intro γA Rw Lk
+  iintro ⟨#Hinv, #Hepkg⟩
+  iintro !> %γB %P %Hp %W %Pk %b %Pr #Hb
+  obtain ⟨hci, hhkc, hrs⟩ := Hp
+  ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
+  · iPkgInit
+  ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
+  · iPkgInit
+  iunfold bootMetaAtRT0Q
+  isplitr; · ipureintro; rfl
+  iintro !> %q %s %hs
+  iunfold isMetaBackendRL
+  iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩
+  isplitr; · ipureintro; rfl
+  iintro !> %Φ !> - HΦ
+  wp_apply (hRT γB P W Pk Pr b) $$ [$Hbpkg $Hb] as %rt #Hrtf
+  iapply HΦ
+  iunfold metaReadTxR
+  iintro !> %Φ' !> ⟨⟨Hsl, Hrt0⟩, Hthr⟩ HΦ'
+  iunfold metaSlot at Hsl
+  icases Hsl with ⟨Hrd, Ho⟩
+  iapply wp_fupd
+  wp_apply (hRL γB P W Pk Pr b rt rdOpen) $$ [$Hbpkg $Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  icases rtHeld_fkRd γB P b rtx rv $$ Hh with ⟨Hh, #Hfk⟩
+  ihave %HhR := fkRd_hkRdV γB P rv $$ Hfk
+  imod (rt_curQ (Rw := Rw) γA q γB P rv.1 s hhkc hrs (rtHeld γB P b rtx rv)
+      (fun d => rtHeld_hkc γB P b rtx rv d) Lk) $$ Hinv Hthr Hrt0 Hh with ⟨Hthr, Hrt0, Hh, %Hrk⟩
+  have hrk : metaRaftTermOf rv.1 = γA.ph.rk0 := by rw [← hkRk_hkData hci]; exact Hrk
+  have hv : vOf P rv mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes =
+      dget rv.1 go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes :=
+    HhR _ _ (ciKeys_hk_rt hci) (BParams.ok_of_not_okKey (by decide))
+  iapply HΦ'
+  iexists iprop(iprop(mvcc.rtTok γB P b rtx rv rdOpen ∗ ciRaftTerm γA.ci (W64 0)) ∗
+    applyThreadQ γA q s)
+  isplitl [Hh Ho Hrt0 Hthr]
+  · iunfold mvcc.rtTok; iframe Hh Ho Hrt0 Hthr
+  isplitr
+  · ihave #HL := bootLendQ (Lk := Lk) γA q s hs $$ Hinv
+    iapply metaReader_gate $$ HL
+    iunfold metaReader
+    isplitr
+    · repeat imodintro
+      iapply rt_metaView hUR hID hName hSafe γA γB P hci hhkc W Pk Pr b rt rtx rv rdOpen _ Prod.fst
+        (Or.inl ⟨rfl, rfl⟩) (⊤ \ ↑applyN) (fun _ => iprop(True)) (ciRaftTerm γA.ci (W64 0))
+        $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
+    · repeat imodintro
+      iapply rt_metaView hUR hID hName hSafe γA γB P hci hhkc W Pk Pr b rt rtx rv rdOpen _ Prod.snd
+        (Or.inr ⟨rfl, rfl⟩) (⊤ \ ↑applyN) (fun _ => iprop(True)) (ciRaftTerm γA.ci (W64 0))
+        $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
+  isplitr
+  · repeat imodintro
+    iapply svRangeSpec_frame
+    iapply svRangeSpec_frame
+    iapply rt_svRangeP hUR hID hName hSafe γB P hci W Pk b rt rtx rv rdOpen Pr $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
+  isplitr
+  · repeat imodintro
+    iapply metaRangeSpecR_frame
+    rw [← hrk]
+    iapply rt_metaRangeR hUR hID hName hSafe γB P hci W Pk Pr b rt rtx rv rdOpen rv.1
+      (ciRaftTerm γA.ci (W64 0)) hv $$ [$Hbpkg $Hschpkg $Hb $Hrtf]
+  · iintro !> %Φ'' !> !> ⟨⟨Ht, Hrt0⟩, Hthr⟩ HΦ''
+    iunfold mvcc.rtTok at Ht
+    icases Ht with ⟨Hh, Ho⟩
+    wp_apply (hRU γB P W Pk Pr b rt rtx rv) $$ [$Hbpkg $Hb $Hrtf $Hh] as Hrd
+    iapply HΦ''
+    iunfold metaSlot
+    iframe Hrd Ho Hrt0 Hthr
+
+/-- Mask-generalized `ci_swap_bootR` at any mask `E` with `↑applyN ⊆ E`. -/
+theorem ci_swap_bootR_E (E : CoPset) (hE : (↑applyN : CoPset) ⊆ E)
+    (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat) (γc : GName)
+    (Φ : IProp GF) (x : w64)
+    (hk' : s'.k = W64 0) (hps' : s'.pending = false) (hok : stOk (γ.withPh π') s')
+    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) (hp' : s'.p = π'.m0.1) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ TRow.triv Lk) ⊢ bootTok γ -∗ ghostVar γ.mt (1 : Qp).half x -∗
+      applyThread γ s -∗ ghostVar π'.mt (1 : Qp).half π'.m0.1 -∗
+      dghostVar π'.wr (DFrac.own 1) false -∗ lsOwn π' -∗ token γc -∗ monoListIdxOwn γ.fut j (π', γc) -∗
+      (applyThread (γ.withPh π') s' -∗ applyRegd (γ.withPh π') -∗ futStash π' -∗ bootTok γ -∗ Φ) -∗
+      |={E, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, E}=∗ Φ) := by
+  iintro #Hinv Htok Hx Hst Hm1 Hwr' Hls' Htc #Hjdx HΦ
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with Hi
+  iunfold applyThread at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, -, Hfzt, Hhco, -⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  have hmi : uint.Z mi ≤ uint.Z (ciEff γ s.k) := consInvAt_mi γ s mi Hmk Hk0
+  have hw0 : uint.Z γ.ph.m0.1 ≤ uint.Z mi := Hw0
+  have hlast : uint.Z γ.ph.m0.1 ≤ uint.Z π'.m0.1 := by omega
+  imod wrOwn_done γ w $$ Hw with #Hwd
+  iunfold consRest at Hr
+  icases Hr with ⟨Ha, Hret, Hfut, Hbr⟩
+  iunfold futInv at Hfut
+  icases Hfut with ⟨%M, HaM, HM⟩
+  iunfold bootRest at Hbr
+  icases Hbr with ⟨%Hsort, %nd, Hdn, %Hnd, Hdead, Hflag⟩
+  icases consLk_move_swap γ Lk π' _ s' hp' $$ [$Htok $Hls' $HL] with ⟨Htok, HL⟩
+  icases Hflag with (⟨Hh, %Hnl⟩ | #Hend)
+  rotate_left
+  · iexfalso; iapply bootTok_ended_false γ $$ [$Htok $Hend]
+  imod mono_nat_own_update (nd + 1) (by omega) $$ Hdn with ⟨Hdn, -⟩
+  have htk : (l ++ [γ.ph]).take (nd + 1) = l.take nd ++ [γ.ph] := by
+    subst Hnl
+    rw [List.take_of_length_le (by simp), List.take_of_length_le (Nat.le_refl _)]
+  ihave Hbr' : bootRest (GF := GF) (γ.withPh π') (l ++ [γ.ph]) $$ [Hdn Hdead Hx Hh]
+  · iunfold bootRest
+    isplitr; · ipureintro; exact regSorted_snoc Hsort hlast
+    iexists nd + 1
+    iframe Hdn
+    isplitr; · ipureintro; simp only [List.length_append, List.length_singleton]; omega
+    rw [htk]
+    isplitl [Hdead Hx]
+    · iunfold deadInv; iunfold deadInv at Hdead
+      iapply BigSepL.bigSepL_snoc.2; iframe Hdead; iexists x; iexact Hx
+    ileft; iframe Hh
+    ipureintro; simp only [List.length_append, List.length_singleton]; omega
+  icases fut_lookup γ.fut M j (π', γc) $$ [$HaM $Hjdx] with ⟨%HMj, HaM, -⟩
+  have hsub : ∀ π, π ∈ l ++ [γ.ph] → π ∈ (l ++ [γ.ph]) ++ [π'] := fun π h =>
+    List.mem_append_left _ h
+  ihave HM : [∗list] e ∈ M, ((⌜e.1 ∈ (l ++ [γ.ph]) ++ [π']⌝ ∗ token e.2) ∨ (futStash e.1 ∗ hkcP e.1 e.1.m0.1)) $$ [HM]
+  · iapply BigSepL.bigSepL_mono_of_forall (by
+      intro _ _
+      iintro (⟨%Hm, Ht⟩ | Hs)
+      · ileft; iframe Ht; ipureintro; exact hsub _ Hm
+      · iright; iexact Hs) $$ HM
+  icases (BigSepL.bigSepL_lookup_acc HMj).1 $$ HM with ⟨He, HMb⟩
+  icases He with (⟨-, Htc'⟩ | ⟨Hstash, Hhcn⟩)
+  · iexfalso; iapply token_exclusive $$ Htc Htc'
+  ihave HM := HMb $$ %(π', γc) [Htc]
+  · ileft; iframe Htc; ipureintro; simp
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  iexists s.k
+  iframe Hk
+  iintro Hk
+  imod Hmask with -
+  imod ghostVar_update_halves s' $$ Hst Hs with ⟨Hst, Hs⟩
+  iunfold curOwn at Hcu Hci
+  imod ghostVar_update_halves π' $$ Hcu Hci with ⟨Hcu, Hci⟩
+  imod monoListAuthOwn_update_app [π'] $$ Ha with ⟨Ha, #Hlb⟩
+  ihave #Hidx := monoListIdxOwn_get (l ++ [γ.ph]).length π' (by simp) $$ Hlb
+  ihave Hret := retiredInv_mono l _ π'.m0.1 hle $$ Hret
+  imod Hclose $$ [HL Hci Hk Hs Hm1 Hwr' Hfzt Ha Hret Hm HaM HM Hbr' Hhco Hhcn] with -
+  · inext
+    iunfold consInv
+    iexists π', l ++ [γ.ph], s', π'.m0.1, false
+    iframe Hci HL
+    isplitl [Hk Hs Hm1 Hwr' Hfzt Hhcn]
+    · ileft; iunfold consInvAt; rw [hk', wrOwn_false]
+      iframe Hk Hs Hm1 Hwr' Hfzt Hhcn
+      iunfold flightInv; rw [hps']
+      ipureintro
+      exact ⟨fun h => absurd rfl h, fun _ => rfl, Int.le_refl _, hok, fun h => absurd h (by decide)⟩
+    isplitl [Ha Hret Hm Hhco HaM HM Hbr']
+    · iunfold consRest
+      iframe Ha
+      isplitl [Hret Hm Hhco]
+      · iunfold retiredInv; iapply BigSepL.bigSepL_snoc.2; rw [hk']
+        have hc : ciEff (γ.withPh π') (W64 0) = π'.m0.1 := by unfold ciEff; rw [ite_eq_left rfl]
+        rw [hc]
+        iunfold retiredInv at Hret; iframe Hret
+        iexists mi; iframe Hm
+        isplit; · ipureintro; exact ⟨by omega, Hw0⟩
+        iunfold wrDone at Hwd; iframe Hwd
+        iunfold hkcP at Hhco; icases Hhco with ⟨%d, Hd, -, -⟩; iexists d; iexact Hd
+      isplitl [HaM HM]
+      · iunfold futInv; iexists M; iframe HaM; rw [futList_set_self HMj]; iexact HM
+      iexact Hbr'
+    · imodintro; itrivial
+  imodintro
+  iapply HΦ $$ [Hst Hcu] [] Hstash Htok
+  · iunfold applyThread; iunfold curOwn; iframe Hst Hcu
+  iunfold applyRegd; iexists (l ++ [γ.ph]).length; iexact Hidx
+
+/-- **`bootBackendRowsRX` at split `applyThreadQ γA q` and `bootMetaAtRT0Q`** (selected restart row only;
+plain `bootBackendRowsRX` stays unchanged at `applyThread`). -/
+def bootBackendRowsRXQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
+    (γA : ApplyNames) (q : Qp) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Hp : IProp GF)
+    (Lk : TLink GF := TLink.triv) (rd : Bool := false) : IProp GF :=
+  iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
+    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#Hcons" ∷ inv applyN (consInv γA TRow.triv Lk) ∗
+    "#Hbh" ∷ (∃ lgh : Loc, storage.isBackendHooks bk.beHooks'
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩
+      lgh) ∗
+    "Hthr" ∷ (∃ k : w64, applyThreadQ γA q ⟨k, γA.m0.1, W64 0, false⟩ ∗ ⌜k = γA.m0.1 ∨ k = W64 0⌝ ∗
+      ciLoadSup cl γA ⟨k, γA.m0.1, W64 0, false⟩) ∗
+    "Happ" ∷ ciApplying cil (W64 0) (W64 0) ∗ "Hown" ∷ ciOwner cil bk.be' ∗
+    "Hrt" ∷ ciRaftTerm γA.ci (W64 0) ∗
+    "HmetaB" ∷ (metaSlot d.γB d.P d.be -∗ applyMeta γA bk.be') ∗
+    "#HbootM" ∷ bootMetaAt γA d.γB d.P d.be bk.be' ∗
+    "#HbootRT0" ∷ bootMetaAtRT0Q γA d.γB d.P d.be bk.be' ∗
+    "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P ∧
+      γA.rd = rd⌝ ∗
+    "#HmetaSnap" ∷ □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
+        backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+        backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
+          applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
+    "%Hbe" ∷ ⌜bk.be' = interface.mkOk
+        (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be ∧
+      mvcc.bridgeParams d.P ∧ ciKeys d.P ∧ storage.hooksParams d.P ∧
+      d.P.Wf ∧ d.P.limit = storage.openLimit cfg ∧
+      mvcc.leaseParams d.P ∧
+      d.P.has mvcc.alarmBI ∧ d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧
+      d.P.has mvcc.authRolesBI ∧
+      d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI⌝ ∗
+    "#HhkAt" ∷ backend.hooksAt d.be (storage.hooksIface bk.beHooks') ∗
+    "Hlate" ∷ mvcc.api.mvccWReg d.gx ∗
+    "Hpath" ∷ Hp ∗
+    "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir'))
+
+/-- **`bootBackendRowsRAtX` at split `applyThreadQ γA q` and `bootMetaAtRT0Q`** (selected restart row
+after `SetRaftTerm`; plain `bootBackendRowsRAtX` stays unchanged at `applyThread`). -/
+def bootBackendRowsRAtXQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
+    (γA : ApplyNames) (q : Qp) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) (Hp : IProp GF)
+    (Lk : TLink GF := TLink.triv) (rd : Bool := false) : IProp GF :=
+  iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
+    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#Hcons" ∷ inv applyN (consInv γA TRow.triv Lk) ∗
+    "#Hbh" ∷ (∃ lgh : Loc, storage.isBackendHooks bk.beHooks'
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩
+      lgh) ∗
+    "Hthr" ∷ (∃ k : w64, applyThreadQ γA q ⟨k, γA.m0.1, W64 0, false⟩ ∗ ⌜k = γA.m0.1 ∨ k = W64 0⌝ ∗
+      ciLoadSup cl γA ⟨k, γA.m0.1, W64 0, false⟩) ∗
+    "Happ" ∷ ciApplying cil (W64 0) (W64 0) ∗ "Hown" ∷ ciOwner cil bk.be' ∗
+    "Hrt" ∷ ciRaftTerm γA.ci t ∗
+    "HmetaB" ∷ (metaSlot d.γB d.P d.be -∗ applyMeta γA bk.be') ∗
+    "#HbootM" ∷ bootMetaAt γA d.γB d.P d.be bk.be' ∗
+    "#HbootRT0" ∷ bootMetaAtRT0Q γA d.γB d.P d.be bk.be' ∗
+    "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P ∧
+      γA.rd = rd⌝ ∗
+    "#HmetaSnap" ∷ □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
+        backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+        backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
+          applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
+    "%Hbe" ∷ ⌜bk.be' = interface.mkOk
+        (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be ∧
+      mvcc.bridgeParams d.P ∧ ciKeys d.P ∧ storage.hooksParams d.P ∧
+      d.P.Wf ∧ d.P.limit = storage.openLimit cfg ∧
+      mvcc.leaseParams d.P ∧
+      d.P.has mvcc.alarmBI ∧ d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧
+      d.P.has mvcc.authRolesBI ∧
+      d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI⌝ ∗
+    "#HhkAt" ∷ backend.hooksAt d.be (storage.hooksIface bk.beHooks') ∗
+    "Hlate" ∷ mvcc.api.mvccWReg d.gx ∗
+    "Hpath" ∷ Hp ∗
+    "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir'))
+
+end coreQ
+
+end EtcdGrove
+end Perennial
