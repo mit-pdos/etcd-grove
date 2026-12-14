@@ -737,8 +737,8 @@ variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 sole writer's certificate of its log, `srvApplyKVOn_idxCert`; the writer's facts are
 `srvApplyKVOn_writer`'s.) -/
 theorem srvApplyKVOn_authOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) :
-    srvApplyKVOn (GF := GF) s E γw γA lw x st B ⊢ srvApplyKVOn s E γw γA lw x st B ∗
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVOn (GF := GF) s E γw γA lw x st B Ch ⊢ srvApplyKVOn s E γw γA lw x st B Ch ∗
       ⌜x.chain.authOn = E.authOn⌝ := by
   iintro H
   iunfold srvApplyKVOn at H
@@ -762,8 +762,8 @@ theorem srvApplyKVOn_authOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : app
 theorem srvApplyKVOn_writer [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γw : GName)
-    (x : apply.ApplyKV) (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) :
-    srvKVInvs E γr ⊢ srvApplyKVOn s E γw γA lw x st B ={⊤}=∗ srvApplyKVOn s E γw γA lw x st B ∗
+    (x : apply.ApplyKV) (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvKVInvs E γr ⊢ srvApplyKVOn s E γw γA lw x st B Ch ={⊤}=∗ srvApplyKVOn s E γw γA lw x st B Ch ∗
       srvApi.kvLogLb E.γs x.log ∗ E.Nx x.log ∗ ⧖ (mvcc.logCh x.log) ∗
       ⌜∃ c, MvccReachable (srvApi.stAt x.log c) ∧ x.log.length + 3 ≤ 2 ^ 63⌝ := by
   iintro #Hk H
