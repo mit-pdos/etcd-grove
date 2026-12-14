@@ -2282,7 +2282,8 @@ ended, `bootEnded`; `applySnapshot`'s), or in the boot (`bt = true`: the booting
 given back, and the old backend's batch-lock half of its mirror, which makes the old names dead,
 `deadInv`; the boot's `ci.SetBackend`s, after the old backend's `Close` or, for the never-opened
 placeholder, at once). -/
-theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat)
+theorem ci_swap_auG_E (E : CoPset) (hE : (↑applyN : CoPset) ⊆ E)
+    (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat)
     (γc : GName) (Φ : IProp GF)
     (hk' : s'.k = W64 0) (hps' : s'.pending = false) (hok : stOk (γ.withPh π') s')
     (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) (hpb : bt = true → s'.p = π'.m0.1)
@@ -2294,9 +2295,9 @@ theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : App
       (if bt then iprop(True) else iprop(lsOwn π' -∗ consLk γ Lk s ==∗ consLk (γ.withPh π') Lk s' ∗ X)) -∗
       (applyThread (γ.withPh π') s' -∗ applyRegd (γ.withPh π') -∗ futStash π' -∗
         (if bt then bootTok γ else X) -∗ Φ) -∗
-      |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
+      |={E, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, E}=∗ Φ) := by
   iintro #Hinv #Hir' Hst Hm1 Hwr' Hls' Htc #Hjdx HB HLs HΦ
-  iinv Hinv with Hi Hclose
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
@@ -2449,6 +2450,28 @@ theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : App
   iunfold applyRegd
   iexists (l ++ [γ.ph]).length
   iexact Hidx
+
+open Iris.Std in
+/-- (I-L) The usual swap with only the consistent-index lock already open. -/
+theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat)
+    (γc : GName) (Φ : IProp GF)
+    (hk' : s'.k = W64 0) (hps' : s'.pending = false) (hok : stOk (γ.withPh π') s')
+    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) (hpb : bt = true → s'.p = π'.m0.1)
+    (Lk : TLink GF := TLink.triv) (X : IProp GF := iprop(True)) :
+    inv applyN (consInv γ Rw Lk) ⊢ □ Rw.IR s'.eff s'.p -∗ applyThread γ s -∗
+      ghostVar π'.mt (1 : Qp).half π'.m0.1 -∗
+      dghostVar π'.wr (DFrac.own 1) false -∗ lsOwn π' -∗ token γc -∗ monoListIdxOwn γ.fut j (π', γc) -∗
+      (if bt then iprop(bootTok γ ∗ ∃ x : w64, ghostVar γ.mt (1 : Qp).half x) else bootEnded γ) -∗
+      (if bt then iprop(True) else iprop(lsOwn π' -∗ consLk γ Lk s ==∗ consLk (γ.withPh π') Lk s' ∗ X)) -∗
+      (applyThread (γ.withPh π') s' -∗ applyRegd (γ.withPh π') -∗ futStash π' -∗
+        (if bt then bootTok γ else X) -∗ Φ) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
+  apply ci_swap_auG_E _ _ bt γ s s' π' j γc Φ hk' hps' hok hle hpb Lk X
+  have h : (↑ciN : CoPset) ## ↑applyN := by
+    unfold ciN applyN
+    exact ndot_ne_disjoint nroot (by decide)
+  intro q hq
+  exact LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hc => h q ⟨hc, hq⟩⟩
 
 /-- `ci_swap_auG` out of the boot (`applySnapshot`'s swap). -/
 theorem ci_swap_auR (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat) (γc : GName)

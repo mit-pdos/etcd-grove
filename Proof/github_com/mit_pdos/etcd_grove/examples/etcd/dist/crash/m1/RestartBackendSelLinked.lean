@@ -178,7 +178,9 @@ theorem dataR.bootstrapBackend_holdsB_Sel
           (fun b => iprop(⌜b = true⌝)) rd)
     (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF))
-    (hOpenCertSel : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ⊢ openCertBRSel c L) :
+    (hOpenCertSel : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ⊢ openCertBRSel c L)
+    (QdAt : ApplyNames → GName → GName → BNames → Ino → Data → IProp GF)
+    (project : ∀ γA γd γf γB i D, selectedQd c img eqD WLb L γA γd γf γB i D ⊢ QdAt γA γd γf γB i D) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
       dataStoreB c img eqD L g γd γf (WLb L γf) ∗ □ bootClosed g.γb ∗
@@ -187,7 +189,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel
     dataR.bootstrapBackend.specPrQ R W (restartDMBSel c img eqD WLb γ0 L) cfg γ S rd (1 : Qp).half.half
       (fun ρo γA => srvPr (readNamesAt γ ρo) k0 γA.ph.ls)
       (fun ρo Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 (readNamesAt γ ρo) k0 γl⌝))
-      (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) k0 γA.m0.1 Hk) := by
+      (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) k0 γA.m0.1 Hk) QdAt := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   haveI := hT
@@ -665,15 +667,13 @@ theorem dataR.bootstrapBackend_holdsB_Sel
     icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, #Hrt0, H12, H13, H14, H15, H16, Hpath, H18⟩
     isimp only [hbeTrue, cond, storage.openOutM, md0, pendingMd] at Hpath
     icases Hpath with ⟨#Hci, ⟨%oc, Hv, Hpc, Hname⟩, -⟩
-    ihave #Hrun : runWriterB c L γf g.γb (γo, i0, r, γc) d.γB (some ρ0) $$ []
-    · isimp only [runWriterB]
+    ihave #Hguard : selectedWriterB c g.γb (γo, i0, r, γc) d.γB ρ0 γA $$ []
+    · iunfold selectedWriterB
       iexists d.P, mvcc.api.mvccW d.gx,
         batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)),
         batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)),
-        pendingGuard γ0 π0 (1 : Qp).half.half,
         PrA γA, kbStageIC c g.γb, Hk0 d.γB, gic, gout
-      isplitr; · ipureintro; infer_instance
-      iExactEq Hci; rfl
+      iExactEq Hci; rw [hγA.1]; rfl
     imod bornROpen_runName_closed_sel c img eqD L g γd γf (WLb L γf) js i0 γo γc ρ0 r (some D0) D0
         (config.snapDirOf cfg.DataDir') htrans
       $$ Hs HclB Hv Hpc Hlc1 HlcPin [Hname] Hnc with ⟨Hnc, Hname, #Hfl, #Hdir, Hv⟩
@@ -723,12 +723,13 @@ theorem dataR.bootstrapBackend_holdsB_Sel
       iintro !>; iunfold bkImage.srvSnapSd; iright; iexact Hfl
     isplitr
     · ipureintro; exact ⟨hLen0, hRest0, hSt0, hClm0, hAtP0, hAtV0, hCvl0, hCio0, hPurl0⟩
-    simp only [restartDMBSel]
+    iapply project γA γd γf d.γB i0 D0
+    iunfold selectedQd
+    iunfold selectedRunCode
     iframe Hfl Hdir
-    iexists some ρ0
-    iunfold bornRunCode
+    iexists ρ0
     iexists g, uint.nat (metaIdx D0), (γo, i0, r, γc)
-    iframe Hs Hv Hrun
+    iframe Hs Hv Hguard
     ipureintro; exact ⟨hg, rfl, Nat.le_refl _⟩
   · -- Recovery arm (`uint.Z (metaIdx D0) < uint.Z p.1`, `Dn = Dj`, `owner = some ρ1`)
     iintro Hnc
@@ -736,15 +737,13 @@ theorem dataR.bootstrapBackend_holdsB_Sel
     icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, #Hrt0, H12, H13, H14, H15, H16, Hpath, H18⟩
     isimp only [storage.openOutM, bmJ, pendingMd] at Hpath
     icases Hpath with ⟨#Hci1, ⟨%oc1, Hv1, #Hfl1, #Hdir1, #Hwl1, ⟨%J1, Hname1⟩⟩, -⟩
-    ihave #Hrun1 : runWriterB c L γf g.γb (γo', i1, some (uint.nat p.1), γc') d.γB (some ρ1) $$ []
-    · isimp only [runWriterB]
+    ihave #Hguard : selectedWriterB c g.γb (γo', i1, some (uint.nat p.1), γc') d.γB ρ1 γA $$ []
+    · iunfold selectedWriterB
       iexists d.P, mvcc.api.mvccW d.gx,
         batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)),
         batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB)),
-        pendingGuard γA0 πJ (1 : Qp).half.half,
         PrA γA, kbStageIC c g.γb, Hk1 d.γB, gic', gout'
-      isplitr; · ipureintro; infer_instance
-      iExactEq Hci1; rfl
+      iExactEq Hci1; rw [hγA.1]; rfl
     imod dbCertS_restartImgFacts c.γ γ ρo hγcl hγboot hγmt hPin (some (uint.nat p.1)) Dn
       $$ Hsrl Hkv Hcert1 with ⟨#Hdb1, %A1, %u1, %hImg1, #HLb1, #Hmv1, #Hpair1, #Hconf1⟩
     obtain ⟨-, hm1, hLen1, hRest1, hSt1, hClm1, hAtP1, hAtV1, hCvl1, hCio1, hPurl1⟩ := hImg1
@@ -791,13 +790,14 @@ theorem dataR.bootstrapBackend_holdsB_Sel
       iintro !>; iunfold bkImage.srvSnapSd; iright; rw [hidx1]; iexact Hfl1
     isplitr
     · ipureintro; exact ⟨hLen1, hRest1, hSt1, hClm1, hAtP1, hAtV1, hCvl1, hCio1, hPurl1⟩
-    simp only [restartDMBSel]
+    iapply project γA γd γf d.γB i1 Dn
+    iunfold selectedQd
+    iunfold selectedRunCode
     rw [hidx1]
     iframe Hfl1 Hdir1
-    iexists some ρ1
-    iunfold bornRunCode
+    iexists ρ1
     iexists g, uint.nat p.1, (γo', i1, some (uint.nat p.1), γc')
-    iframe Hs Hv1 Hrun1
+    iframe Hs Hv1 Hguard
     ipureintro; exact ⟨hg, rfl, Nat.le_refl _⟩
 
 end holdsBSel
@@ -941,6 +941,10 @@ theorem restart_backend_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
     backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
     hSpecVse (fresh_exist_half L) hOpenCertSel
+    (fun _ => (restartDMBSel (memberDataNU c d bl i) (image c d bl) sameImage
+      (codeLbStar c d i (pinInputs a)) c.γ L).Qd)
+    (selectedQd_forget (memberDataNU c d bl i) (image c d bl) sameImage
+      (codeLbStar c d i (pinInputs a)) c.γ L)
 
 /-- I-B, I-L, I-S, I-W, I-F, I-CU. **First integration boundary (`bootstrapBackend` → `BootRestartWalk`)**:
 composes `X04.restart_backend_Sel` directly into `walFromSnapR_wpQ` on WAL lead 91's combined member

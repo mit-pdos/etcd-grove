@@ -25,6 +25,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CommitSaveL
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BatchSyncObs
 public import Proof.go_etcd_io.etcd.server.v3.storage.HooksBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
 
 @[expose] public section
 
@@ -73,6 +74,29 @@ def srvSnapBootF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s ci : Loc) (E : a
     (γA : ApplyNames) : IProp GF :=
   iprop(srvSnapROL Rm s ci E γr ∗ srvSnapResM t s E γA γr.raft.raft.cl)
 
+/-- (I-L, W06) **`applyBuiltNAOn` at split `applyThreadQ γ q`**: identical to `applyBuiltNAOn` with
+`applyThreadQ γ q st₀` in place of `applyThread γ st₀`. -/
+def applyBuiltNAOnQ (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (E : apply.AEnv GF)
+    (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (lw : GName) (q : Qp) : IProp GF :=
+  iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool),
+    applyThreadQ γ q st₀ ∗ ⌜loopOkL γ st₀ ai₀ ∧ c₀ = ciEff γ st₀.k⌝ ∗ applyBackend γ ci b ∗ ⌜srvBeTie E b⌝ ∗
+    ciApplying ci a t ∗
+    ciRaftTerm γ.ci (W64 0) ∗
+    srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗
+    srvBeOwn s E lw ∗ revAuth E x₀.log ∗ srvAuthApplyResB s E srvAuthSt0 ∗
+    (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
+    srvAppliedOwn γr ai₀ ∗ appliedLogAt γr ai₀ x₀.log ∗ kvRun γr ai₀ c₀ [] x₀ ∗ srvRest E γr γr.raft.raft.boot.length [] ∗
+    srvApRes s γr γr.raft.raft.boot.length [] ∗ srvForceSnapAddr s ↦ f ∗ srvTokRights E (ciEff γ st₀.k))
+
+/-- (I-L, W06) **`applyBuiltNAM` parameterized by `qo : Option Qp`**: coincides definitionally with
+`applyBuiltNAM` at `qo = none` and uses `applyBuiltNAOnQ ... q` at `qo = some q`. -/
+abbrev applyBuiltNAMOpt (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
+    (E : apply.AEnv GF) (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (lw : GName)
+    (qo : Option Qp := none) : IProp GF :=
+  match qo with
+  | none => applyBuiltNAM s γ ci b E γr ai₀ c₀ x₀ lw
+  | some q => applyBuiltNAOnQ s γ ci b E γr ai₀ c₀ x₀ lw q
+
 /-- **`srvBuiltGL` with the snapshot rows at the removal facts `Rm`** (`srvSnapBootF`). -/
 def srvBuiltGF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
@@ -80,7 +104,8 @@ def srvBuiltGF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s : Loc) (γ : Apply
     (Own : w64 → IProp GF := fun _ => iprop(True))
     (Cb : Nat → IProp GF := fun _ => iprop(True)) (Hn : IProp GF := iprop(True))
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (qo : Option Qp := none) : IProp GF :=
   iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk ∗
     "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
     -- (I-L, D67 lead 25) the server's backend at the installed write protocol `PrW`
@@ -143,7 +168,7 @@ def srvBuiltGF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s : Loc) (γ : Apply
     "HwgMu" ∷ srvWgMuAddr s ↦ (zero_val sync.RWMutex) ∗
     "Hcomm" ∷ (∃ c : w64, srvCommittedOwn γr c) ∗
     "Hnot" ∷ (∃ x : Loc × NeedNames, ghostVar γr.notifier 1 x) ∗
-    "Happ" ∷ applyBuiltNAM s γ ci b E γr ai₀ c₀ x₀ ρ.lw ∗
+    "Happ" ∷ applyBuiltNAMOpt s γ ci b E γr ai₀ c₀ x₀ ρ.lw qo ∗
     "Hlr" ∷ srvLgReader s ∗
     "Hlrl" ∷ srvLgReader s ∗
     "Hfcr" ∷ (∃ n : Loc, srvFirstCommitAddr s ↦□ n ∗ notifyReader n) ∗

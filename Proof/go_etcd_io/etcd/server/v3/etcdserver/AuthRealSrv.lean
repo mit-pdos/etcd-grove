@@ -165,7 +165,7 @@ theorem real_snap
       authSchemaSnap γa (ownToks γt 1) := by
   iintro ⟨#Hp1, #Hp2, #Ht, #Hvi⟩
   iunfold authSchemaSnap
-  iintro !> %lg %abl %d %W %Pk %f %r %st %- %Hat %- #Habl %hT #Hb #Hpl %Hf Hro Hsl Hq HI Hs
+  iintro !> %lg %abl %d %W %Pk %f %r %st %Pr %- %Hat %- #Habl %hT #Hb #Hpl %Hf Hro Hsl Hq HI Hs
   iunfold auth.authLockI at HI
   icases HI with ⟨%hs, Hlq, %hl⟩
   ihave Hlq := (show auth.authLockShare (GF := GF) (.on γa) hs ⊢ auth.authLockQ γa hs from .rfl) $$ Hlq
@@ -176,20 +176,13 @@ theorem real_snap
     $$ [$Ht $Hpq $Hlv $Hq $Hsl $Hro $Hlq] with ⟨%γ, %hγ, #Hinv, HT, Hcur⟩
   obtain ⟨ha, ht, hv⟩ := hγ
   subst ha ht hv
-  ihave #Hbe := real_BE hRT hRL hRU hURr hFEr hID hName hSafe γ d s0 q0 W Pk hT $$ [$Hp1 $Hp2 $Hb $Hinv]
+  ihave #Hbe := real_BE hRT hRL hRU hURr hFEr hID hName hSafe γ d s0 q0 W Pk hT (Pr := Pr) $$ [$Hp1 $Hp2 $Hb $Hinv]
   ihave #Hwh := real_wAtHook hLk hUn hPU hDU hPR hDR hSE hSR hGU hGR hEn hRev hGA hBTs hFCs hGUb hGRb hGAb hGARs hBT hFC hRT hRL hRU hURr hFEr hLI hUL hCm hUP hDel hUR hFE hID hName hSafe hRB γ d s0 q0 hT $$ [$Hp1 $Hp2 $Hinv]
   imodintro
   iexists γ.γc
   isplitr
   · iapply real_backendOk hRTs hRLs hRUs hGUt hGRt hEnt hRevt hGAt γ d s0 q0 abl lg $$ [$Hp2 $Hinv $Habl $Hbe]
-  iframe Hcur HT
-  isplitr
-  · -- (D67 step 3b) boundary: the hook's contract lends `d`'s read; `authSchemaSrv` takes it at the default
-    iapply (auth.authWBackendOkR_unlend (BL := backend.rtHeldBL d.γB d.P d.be))
-    iunfold authWAtHook at Hwh
-    icases Hwh with ⟨#Hwh, -⟩
-    iapply Hwh $$ %abl %lg %W %Pk %f Habl Hb Hpl %Hf
-  iframe Hwh
+  iframe Hcur HT Hwh
   isplitr
   · iapply real_bkLend γ d s0 q0 $$ [$Hinv $Hvi]
   iapply real_life γ d s0 q0 hq $$ [$Hinv $Hvi]

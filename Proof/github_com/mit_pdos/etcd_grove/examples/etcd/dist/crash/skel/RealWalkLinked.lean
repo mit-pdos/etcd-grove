@@ -554,7 +554,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       SrvLent.startOk ((a.seams L γw γd γf).modeAt s c0) →
         EtcdServer.run.spec (GF := etcdDistGF) (some ((a.seams L γw γd γf).modeAt s c0)) srvStopLeft
-          (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil))
+          (stageLink γil) stagePr)
     -- (WAL lead 63) the main crash core's retired floor at the crashed WAL's evidence (W06's floor registry carry)
     (hcore : crashCoreF.law (GF := etcdDistGF)) :
     newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i :=
@@ -571,8 +571,8 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun L γw γd γf γil s c0 hok =>
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)
-        (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) (fun _ _ _ _ => iprop(True))
-        ((a.seams L γw γd γf).modeAt s c0) (hStart.2 L γw γd γf γil s c0 hok))
+        (stageLink γil) stagePr
+        ((a.seams L γw γd γf).modeAt s c0) none (hStart.2 L γw γd γf γil s c0 hok))
 
 end X04
 end member

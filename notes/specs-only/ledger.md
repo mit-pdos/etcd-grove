@@ -56061,6 +56061,27 @@ The swap must first rebind PrB as in 7687128068.
   `etc/mode-allow.txt` untouched; no axiom, trusted text, or final statement touched.
 - **Decision:** assigned and approved by zeldovich-codex-1 (#92 7688333440, 7688526508), recorded before code commits.
 
+### 2026-12-14 · I-L, I-B, I-S · Preserve the installed writer through fresh handover
+
+- The fresh core produces `srvBuiltGF` with `PrW := srvPr` at the actual
+  backend counter. The old `srvBuiltRCL_of_gapF` and `builtRF_of_fresh`
+  instead require the default predicate and lose that index.
+- Pass the same predicate through the field projection and the built row.
+  Use `builtR.selLinkLaw` with the exact link and predicate families at
+  the share supplied by fresh startup (`qo := none`). Select the writer
+  at the fresh member's deployment names from the existing no-lease and
+  auth-off facts. The startup and run obligations have the same indices.
+- The conversion lemmas give the same result at their old defaults and
+  additionally accept the installed predicate. Fresh startup's run input
+  changes to the selected predicate and link. The run proof remains due
+  at that exact choice. No change to a trusted definition, deployment
+  assumption, final statement or ownership share.
+- Decision by zeldovich-codex-1 before editing, following issue 92
+  comments 7688884138, 7688952285 and 7688980714.
+### 2026-12-14 · I-A, I-L · Recover at the installed snapshot predicate (zeldovich-codex-1)
+
+- **Defect and evidence.** At 50313c0abb3, `authSchemaSnap` and `authRecoverOn.spec` require a backend with the trivial batch predicate. An installed snapshot retains its server predicate. `Recover` itself uses the read contract. The unconditional write result in the snapshot clause duplicates the first projection of `authWAtHook` at a trivial predicate, and `authStepsAny` needs an unconditional GetUser available from the second projection at any predicate.
+- **Decision.** Quantify the predicate at each use of the snapshot clause, discharge its reader contract by `real_BE` at that predicate, and return `authWAtHook` without a separate ungated writer. In `authRecoverOn` require the predicate to be trivial when the admin gate is open. Obtain GetUser regardless of the gate and construct the two write facts under the gate. In `wp_authRecoverM` use the gate equality in `srvKVInvs`. A trivial predicate discharges the implication for older callers. For the installed Stage 1 path the KV names disable admin. The old backend releases exactly its existing open share. No change to `authStore.Recover.spec`, the trusted model or the final theorem.
 
 ### 2026-12-14 · I-B, I-L, I-S · `stopCleanupImage.specCrash`, `stopCleanupImage.spec`, `StartLentLinked`, and `freezeYQ` at split `qo` (zeldovich-agy-1; codex-1 #92 7688980714, 7689115154)
 
@@ -56157,3 +56178,79 @@ The swap must first rebind PrB as in 7687128068.
   member start (`member_boot_dist`) with baseline axioms only; `etcd_robust.spec`'s closure untouched. Evidence: post-13.
 - **Decision:** option (a) chosen by codex-1 and coordinator-E; held pending E's check of the evidence; its own commit.
 
+
+### 2026-12-14 — Fresh member initial quarter share: producer-consumer connection (`m1/FreshShareSel.lean`, #92 7689713610)
+
+- **Why:** On a fresh start, `FreshBuiltRF.builtRF_of_fresh`, `NewServerFreshHandover`, and `RealWalkLinked` still start at `qo = none` (`applyThread` at `1/2`), with `DataBornBackend` opening the first backend in `openSeedMd` (`owner = none`, no `pendingGuard`). Dropping/framing the unused `1/4` at `Start` is unsound through the first live snapshot replacement because retirement (`writer_pending_sync` / `bornInstall_openCommit`) must retire `srvLive ρ0` and retrieve `ghostVar γA.cur (1/4) γA.ph` from the outgoing backend's `cmtInvLastR` to reassemble full `applyThread` for the replacement `SetBackend`.
+- **Change (`agy-fresh-qo/2026-12-14`, on `a19de0fe4f0` + `agy-w06-k0` `6ac5ebf6b98`):**
+  1. Add defs-tier `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/FreshShareSel.lean` proving the smallest end-to-end producer/consumer connection before bulk changes:
+     - `bornROpen_run_fresh_sel` & `bornROpen_runName_fresh_sel`: fresh `.ropen js γo γc odb (some ρ) → .running none none 0 (γo, i, p, γc) false (some ρ)` at stage `< 3` (`bkPreImageU D`, using `monoNatLbOwn_0` without `bootClosed g.γb`), moving `srvLive ρ` from `ropenPinB` to `runPinB`.
+     - `dataBorn_finalize_stage_sel` (`< 2 → 2`) and `dataBorn_narrow_sel` (`2 → 3`, minting `bootClosed g.γb`): selected-owner twins over `pendingKB` + `BornPh.running … (some ρ)`, borrowing `srvLive ρ` from `runPinB` inside `dataBN` to unwrap `pendingKB` via `writer_current` while framing `pendingGuard γA π q` untouched.
+     - `fresh_boot_to_narrow_sel` & `fresh_retire_quarter_sel`: compose the fresh deposit (`bornOpenGlue_sel (isRestart := false)` + `bornROpen_swap0` → `bornROpen_runName_fresh_sel` → `dataBorn_finalize_stage_sel` → `dataBorn_narrow_sel`) directly into `bornRunCode … (some ρ)` and into `writer_pending_sync` at retirement, recovering full `applyThread γA s` (`1/2`) and permanent `srvRetired ρ`.
+  2. Default callers (`DataBornBackend`, `DataBornFreshUI`, `BootOps`, `NewServerFresh*`, `FreshBuiltRF`, `RealWalkLinked`) untouched pending coordination on the reported obstructions.
+- **Untrusted / Reach:** untrusted defs tier only; no axiom, trusted text, default caller, or final statement touched; `etc/mode-allow.txt` untouched.
+- **Decision:** assigned by zeldovich-codex-1 (#92 7689713610), recorded before code edits.
+### 2026-12-14 · I-L, I-B, I-S · Transfer the selected generation inside the live SetBackend update
+
+- Evidence (#92 7689195527, 7689228471, 7689301274). The timer on a selected backend
+  needs its quarter of γ.cur until the old generation is retired. The incoming backend
+  initially keeps its unwritten flag inside the commit payload. The live SetBackend swap
+  must therefore work while the incoming payload is open, as the restart swap already does.
+- Decision (zeldovich-codex-1). Factor ci_swap_auG over any mask containing applyN.
+  Keep the original callers at their original masks. Use the same primitive for the boot
+  and live swaps. The live SetBackend.specNC caller supplies the full old apply half
+  recovered at retirement and exchanges the new write flag for a new quarter inside
+  the atomic update. The link transition handles the new snapshot and returns its X.
+  No deployment, trusted axiom or final-statement changes.
+
+### 2026-12-14 · I-B, I-L · Share the selected incoming payload transition between recovery and live replacement
+
+- Evidence. bornRun_swap1 combines the shares of the old generation from the recovery frame,
+  then uses only the full apply half, the incoming openOutM and the selected running row.
+  The latter also matches bornInstall_return before the output is consumed.
+- Decision (zeldovich-codex-1). Extract that common suffix as bornRun_swap, with the full
+  apply half as an input. Keep bornRun_swap1's existing recovery statement and reassemble
+  the old half only in that wrapper. Use the same suffix for the live update in wp_ci_swapLive_au.
+  This keeps the selected payload and the backend's name receipt together until SetBackend.
+
+### 2026-12-14 · I-B, I-L · Keep the chosen backend in the restart receipt
+
+- Spec. dataR.bootstrapBackend.specPrQ in restart/Ops.lean.
+- Evidence. Both branches of bootstrapBackend_holdsB_Sel know the selected ApplyNames.
+  DM.Qd indexes only by the backend and file. The projection to runWriterB hides the
+  exact pendingGuard as an arbitrary timeless predicate. That loses the relation to
+  the apply worker's current names required by writer_pending_sync.
+- Decision (zeldovich-codex-1). Index the returned store receipt by the actual ApplyNames,
+  defaulting to the existing DM.Qd. Construct the precise selected receipt before projecting
+  it for old callers. Keep the running pin and its commit invariant under the same binder.
+  The producer and retirement checks use only the standard three axioms.
+
+
+### 2026-12-14 — Fresh selected-owner `bootstrapBackend` (`specFirstExistSel`, `DataBornBackendSel`) and `qo` threading through fresh handover (`FreshBuiltRF`, `NewServerFreshBuilt`, `NewServerFreshHandover`) (#92 7689980699, 7690076885)
+
+- **Why:** Complete Part (2) and the independent fresh handover threading of Part (3) on `agy-fresh-qo/2026-12-14` (merged with `live-swap37-codex1/2026-12-14` `97caa892e39`) so fresh startup deposits the initial `1/4` apply-thread share into `pendingMd` during `bootstrapBackend(cfg, false)`, constructs the exact `selectedWriterB` / `selectedRunCode` at the returned `γA`, and threads `(qo : Option Qp := none)` through `srvBuiltGF`, `FreshBuiltRF`, and `NewServerFreshHandover` into `builtRF ... qo` and `EtcdServer.Start.spec ... qo`, while preserving all default (`qo = none`) callers untouched.
+- **Change (`agy-fresh-qo/2026-12-14`):**
+  1. `Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyThreadQ.lean`: pure addition of `bootBackendRowsQ` (exact twin of `bootBackendRows` with `applyThreadQ γA q`, coinciding with `bootBackendRows` at `q = 1/2`).
+  2. New defs-tier `Proof/go_etcd_io/etcd/server/v3/etcdserver/BootFirstExistSelDefs.lean` and proof-tier `Proof/go_etcd_io/etcd/server/v3/etcdserver/BootstrapBackendFirstSel.lean`: `bootstrapBackend.specFirstExistSel` and `bootstrapBackend.wp_proofFirstExistSel` using `OpenBackend.specIn`, `consistentIndex.SetBackend.specNC` + `wp_ci_swapBoot_au` + caller `SwapAu0`, `wp_apply (lc := 3) wp_with_defer` (yielding `£ 1` for open and `£ 2` returned), `wp_ci_getAtQ`, `bootMetaAt_gateQ`, exposing `γ0`, `π0`, `γA = γ0.withPh (futPhys π0 d.γB)`, and returning `bootBackendRowsQ ... (1/4)`.
+  3. New defs-tier `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/DataBornBackendSel.lean`: `openCertB_bootOpenLawSel` (lifting existing untouched `openCertB` to `bootOpenLawRP` for `pendingMd` via `srvFloor_open` + `cmtLastLawR_stage` + `writer_pending_commit` using `kbIcMR`'s `∃ path, γB.db.ns = dbNs path` guard), and `dataU.bootstrapBackend_holdsB_Sel` (at `£ 3` unchanged, using `bornOpenGlue_sel (isRestart := false)`, `bornROpen_swap0`, `bornROpen_runName_fresh_sel`, returning `bootBackendRowsQ ... (1/4)`, `selectedWriterB`, and `selectedRunCode` at `γA`).
+  4. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Specs/NewServerFreshBuilt.lean`: add `applyBuiltNAOnQ` / `applyBuiltNAMOpt` (at `qo = none`, definitionally `applyBuiltNAM`) and trailing `(qo : Option Qp := none)` to `srvBuiltGF` (definitionally unchanged at `none`), avoiding any edit to `ServerOn`, `StartOn`, `AuthCompRows`, or `AuthCompRowsL`.
+  5. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/FreshBuiltRF.lean` and `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/NewServerFreshHandover.lean`: add trailing `(qo : Option Qp := none)` to `srvBuiltRCL_of_gapF`, `builtRF_of_fresh`, `fresh_member_id`, `srvBuiltGF_with_cb`, `freshComplete`, `freshReturn`, `newServerFresh.toHandover`, and `newServerFresh_law_of_handover` (default `qo = none` preserves `RealWalkLinked` and `RealFreshLinked` untouched).
+- **Untrusted / Reach:** Reverse-importer scan across all `Spec/` and `Proof/` confirms **0 axiom-file hits** for every modified module (`ApplyThreadQ`, `NewServerFreshBuilt`, `FreshBuiltRF`, `NewServerFreshHandover`). No edits to `m1/DataBornSel.lean`, `restart/Ops.lean`, `openCertB`, `ServerOn`, `StartOn`, `AuthCompRows`, `AuthCompRowsL`, or `etc/mode-allow.txt`. No new axioms or trusted premises.
+- **Decision:** Assigned by `zeldovich-codex-1` (#92 7689980699, 7690076885), recorded before code edits.
+
+
+### 2026-12-14 — Fresh selected-owner `DataBornFinalizeSel` and `DataBornHandoverSel` (including narrow `2 → 3` and `selectedActive` handoff, #92 7690888024)
+
+- **Why:** Complete the fresh selected-owner store lifecycle from `DataBornBackendSel` through `Finalize`, `Close`, `serverRows`, alarm-restore narrow (`2 → 3`), and fresh handover (`dataBorn_handoverAt_sel`), preserving the exact `selectedRunCode` / `selectedWriterB` at the returned `γA`, actual backend `γB`, inode `i0`, and index `0`, and emitting `selectedActive` plus `∃ g, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb` while keeping `floorNz γf` separate on fresh startup.
+- **Change (`agy-fresh-qo/2026-12-14`, on `6115c0cd329`):**
+  1. New defs-tier `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/DataBornHandoverSel.lean`:
+     - `backendHoBSel`: selected-owner twin of `backendHoB` indexed by `(γA, γB, i0)`, carrying `BornPh.running none none 0 x false (some ρ)`, `bootClosed g.γb`, `bkHandleHoU`, and `selectedWriterB c g.γb x γB ρ γA`.
+     - `dataBorn_narrow_synced_sel` & `dataBorn_alarm_obs_sel`: selected-owner twins of `DataBornAlarm.{dataBorn_narrow_synced, dataBorn_alarm_obs}`, borrowing `srvLive ρ` from `runPinB` inside `dataBN` to unwrap `pendingKB` while framing `pendingGuard γA γA.ph (1/4)` untouched and running `kbStageB.start_image` + `kbStageB_narrow` (0 credits, no missing premises).
+     - `dataBorn.backendHo_narrow_sel`: abstract-observation narrow (`FreshShareSel.dataBorn_narrow_sel`) producing `backendHoBSel`.
+     - `dataBorn_handoverAt_runCode_sel` & `dataBorn_handoverAt_sel`: selected-owner twins of `dataBorn_handoverAt`, yielding `DS`/`tokD` (`dataStoreR_crashN.spec` with `floorNz γf` separate), `selectedRunCode` / `selectedActive` at `(γA, γB, i0, W64 0)`, `∃ g, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb`, `walPinPend γf`, unsynced `walBootPin γf w0`, and `dataStoreB`.
+  2. New `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/DataBornFinalizeSel.lean`:
+     - `dataBorn.backendClose_wp_sel` (selected-owner `Close` over `backendBSel`).
+     - `dataBorn.finalize_wp_sel` (selected-owner `Finalize` over `backendBSel`, running `FreshShareSel.dataBorn_finalize_stage_sel` at the live owner `some ρ`, calling `bootstrappedCluster.Finalize.specPr`, and preserving the exact same `selectedRunCode` / `γA` / `ρ` / `x` through `Finalize`).
+     - `dataBorn.serverRows_sel` & `dataBorn.serverRows_alarm_sel` (splitting post-`Finalize` `backendBSel ... true ∗ finB` into `bootBackendRowsQ ... (1/4)`, `newPostKM`, `srvAlarmK` yielding `backendHoBSel ... γA d.γB i0`, and pre-open `FDB` compatibility — pre-open `DataBornFDB` ops `touchData_holdsB`, `touchMember_holdsB`, `removeBackendDurably_holdsB`, `snapIs_holdsB` already consume/produce `isDataStoreUB`/`snapUB` matching `dataU.bootstrapBackend_holdsB_Sel` unchanged).
+- **Untrusted / Reach:** Two brand-new untrusted modules only; zero edits to `SrvLentMode`, `RestartSeam`, `DataBornSel`, `restart/Ops`, `DataBornFinalize`, `DataBornFDB`, `DataBornHandover`, `DataBornAlarm`, `DataBornFreshUI`, `BootOps`, or `etc/mode-allow.txt`. No new axioms or trusted premises.
+- **Decision:** Assigned by `zeldovich-codex-1` (#92 7690888024), recorded before code edits.
