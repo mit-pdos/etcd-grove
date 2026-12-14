@@ -294,13 +294,13 @@ abbrev bootstrapBackend.specVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.S
     (N : Nat) (cl : Cluster) (lw : GName) (R : IProp GF) (D : backend.Data) (m0 : MetaCI) (Rk : IProp GF)
     (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF)
     (G0 : ApplyNames → ApplyPhys → BNames → Data → IProp GF)
-    (GJ : w64 → ApplyNames → ApplyPhys → BNames → Data → IProp GF)
+    (GJ : w64 → Data → ApplyNames → ApplyPhys → BNames → Data → IProp GF)
     (TM0 : ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
     (TM0h : ApplyNames → ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
     (TMJ : w64 → ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
     (TMJh : w64 → ApplyNames → ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
     (ExOut0 : ApplyNames → ApplyPhys → GName → BNames → IProp GF)
-    (ExOutJ : w64 → ApplyNames → ApplyPhys → GName → BNames → IProp GF)
+    (ExOutJ : w64 → Data → ApplyNames → ApplyPhys → GName → BNames → IProp GF)
     (Pr0 : ApplyNames → GMap GoString backend.BktData → IProp GF)
     (HkOk0 : (backend.BNames → backend.Data → IProp GF) → Prop)
     (Fx : IProp GF)
@@ -414,8 +414,8 @@ abbrev bootstrapBackend.specVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.S
             ghostVar πJ.mt (1 : Qp).half.half πJ.m0.1 -∗
             ghostVar γA.cur (1 : Qp).half.half.half γA.ph -∗
             |NC={⊤}=>
-              bootOpenLawRFPTMGH R cl (fun gBoot γA => ciSaved gBoot cl γA) (GJ p.1) (TMJ p.1) (TMJh p.1)
-                P0 (bmJ p.1 Dj) Dj Lk Ir Q Pr1 (HkOk1 p.1) (ExOutJ p.1) ∗
+              bootOpenLawRFPTMGH R cl (fun gBoot γA => ciSaved gBoot cl γA) (GJ p.1 Dj) (TMJ p.1) (TMJh p.1)
+                P0 (bmJ p.1 Dj) Dj Lk Ir Q Pr1 (HkOk1 p.1) (ExOutJ p.1 Dj) ∗
               (∀ (W : IProp GF),
                 batchWrites lw πJ.q πJ.m0.1 -∗
                 snapCreateLawTM cl (TMJ p.1) γA πJ P0 Dj W Lk Ir Q
@@ -494,14 +494,14 @@ abbrev bootstrapBackend.specVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.config.S
                 ∃ (γA0 : ApplyNames) (πJ : ApplyPhys) (Hk : backend.BNames → backend.Data → IProp GF) (is i1 : Fs.Ino),
                   ⌜γA = γA0.withPh (futPhys πJ d.γB) ∧ HkOk1 p.1 Hk⌝ ∗
                   lastWriteHalf γA.ph.q γA.ph.m0.1 ∗
-                  ExOutJ p.1 γA0 πJ d.gx d.γB ∗
+                  ExOutJ p.1 Dn γA0 πJ d.gx d.γB ∗
                   bootBackendRowsRXQSG R cfg bk gBoot (TMJ p.1) γA (1 : Qp).half.half cil d cl
                     (openOutMH (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
                       (fun γB => batchLockInv γA (TMJ p.1 γA.ph γB d.P (Ir γB) (Q γB)))
                       (fun γB => batchLockInv γA (TMJh p.1 γA γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
                       (QcJOut p.1 γA0 πJ) i1 (bmJ p.1 Dn γA0 πJ is) (fun _ => Pr1 γA) (fun _ => Hk d.γB))
                     (Lk := Lk) (rd := rd) ∗
-                  bootBackendNewInMSelTMGH (GJ p.1 γA0 πJ) (TMJ p.1) (TMJh p.1 γA) N γA d Dn
+                  bootBackendNewInMSelTMGH (GJ p.1 Dn γA0 πJ) (TMJ p.1) (TMJh p.1 γA) N γA d Dn
                     ((bmJ p.1 Dn γA0 πJ is).at i1).tagOf (Ir := Ir) (Q := Q)
                     (Pr := Pr1 γA) (Hk := Hk d.γB)))))) }}
 
@@ -1722,9 +1722,9 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
       (Pr1' : BNames → GMap GoString BktData → IProp GF) (Hk1 : BNames → Data → IProp GF) =>
     metaIs D1 (p.1, metaTermOf D1) ∧ π1.m0 = (p.1, metaTermOf D1) ∧ π1.rk0 = metaRaftTermOf D1 ∧
     π1.bP = bootP (storage.openLimit cfg) ∧ π1.rs = γA.ci.rs ∧
-    G1 = GJ p.1 γA π1 ∧
+    G1 = GJ p.1 D1 γA π1 ∧
     (∃ gxJ, W1 = (fun _ => mvcc.api.mvccW gxJ) ∧
-      Ex1 = ExOutJ p.1 γA π1 gxJ ∧
+      Ex1 = ExOutJ p.1 D1 γA π1 gxJ ∧
       K1 = iprop(mvcc.api.mvccWReg gxJ ∗ (⌜p.1 = W64 0⌝ ∨ □ srvCIPair cl p.1 (metaTermOf D1)) ∗
         bootCursor gBoot p.1 ∗ lastWriteHalf π1.q p.1)) ∧
     R1 = RecPost p.1 D1 ∧
@@ -1887,7 +1887,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
         (Pr := Pr0 (γ0.withPh (futPhys π0 γB))) (Hk := Hk0 γB)
       imodintro
       iframe Hnc Hpp
-      iexists πJ, Dj, (GJ p.1 γA πJ), (fun _ => mvcc.api.mvccW gxJ), (ExOutJ p.1 γA πJ gxJ), γB.db, (RecPost p.1 Dj),
+      iexists πJ, Dj, (GJ p.1 Dj γA πJ), (fun _ => mvcc.api.mvccW gxJ), (ExOutJ p.1 Dj γA πJ gxJ), γB.db, (RecPost p.1 Dj),
         iprop(mvcc.api.mvccWReg gxJ ∗ (⌜p.1 = W64 0⌝ ∨ □ srvCIPair cl p.1 (metaTermOf Dj)) ∗ bootCursor gBoot p.1 ∗ lastWriteHalf πJ.q p.1),
         c1R, s1R, FR, bmJ p.1 Dj γA πJ, QuJ p.1 γA πJ, QcJ p.1 γA πJ, QcJOut p.1 γA πJ, QrJ p.1 Dj, Ir, Q,
         (fun γB' => Pr1 (γA.withPh (futPhys πJ γB'))), HkJ
@@ -1911,15 +1911,15 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
       · iframe Hos HoM
       ihave Hop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
       · iframe Hoh Hop Hos
-      ihave HoPJ : iprop(∀ is : Fs.Ino, storage.openPreRGH (GF := GF) (GJ p.1 γA πJ) cfg (storage.hooksIface bh)
+      ihave HoPJ : iprop(∀ is : Fs.Ino, storage.openPreRGH (GF := GF) (GJ p.1 Dj γA πJ) cfg (storage.hooksIface bh)
           (bootP (storage.openLimit cfg)) Dj
           (fun _ => mvcc.api.mvccW gxJ)
           (fun γB' => batchLockInv (γA.withPh (futPhys πJ γB'))
             (TMJ p.1 (futPhys πJ γB') γB' (bootP (storage.openLimit cfg)) (Ir γB') (Q γB')))
           (fun γB' => batchLockInv (γA.withPh (futPhys πJ γB'))
             (TMJh p.1 (γA.withPh (futPhys πJ γB')) (futPhys πJ γB') γB' (bootP (storage.openLimit cfg)) (Ir γB') (Q γB')))
-          (snapOpenKR_TMGH (GJ p.1 γA πJ) (TMJ p.1) γA πJ (bootP (storage.openLimit cfg)) Dj Ir Q
-            (fun γB' => Pr1 (γA.withPh (futPhys πJ γB'))) (ExOutJ p.1 γA πJ gxJ))
+          (snapOpenKR_TMGH (GJ p.1 Dj γA πJ) (TMJ p.1) γA πJ (bootP (storage.openLimit cfg)) Dj Ir Q
+            (fun γB' => Pr1 (γA.withPh (futPhys πJ γB'))) (ExOutJ p.1 Dj γA πJ gxJ))
           (bmJ p.1 Dj γA πJ is) (fun γB' => Pr1 (γA.withPh (futPhys πJ γB'))) HkJ) $$ [HcertJ HcreateJ HqJ HlsJP]
       · iintro %is
         iunfold storage.openPreRGH
@@ -1940,7 +1940,7 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
         isplitl [HK]
         · iExactEq HK; rfl
         iintro %Ir' %Q' %W %b' Hb Hsl
-        iapply HmWJ $$ %(GJ p.1 γA πJ γ') %Ir' %Q' %W %b' Hb Hsl
+        iapply HmWJ $$ %(GJ p.1 Dj γA πJ γ') %Ir' %Q' %W %b' Hb Hsl
       iunfold recSnapPreMPrSelTMGH
       iunfold rsbRecPreMQPrGH
       rw [hmdI]
@@ -2512,11 +2512,11 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
       icases HrN with ⟨HrN, #HbmN, HnCk2⟩
       iunfold backend.newPostKMGInH at HrN
       icases HrN with ⟨#HnBS2, #HnSC2, ⟨Ho2, Hwb2a⟩, HnV2, HnH2, HnRB2, HnRd2, HnDl2, HnFk2, HnSr2, HnTok2, HnOk2⟩
-      ihave #HnB2 := backend.isBackendSG_isBackendG (GJ p.1 γA πJ γB2) _ _ _ _ _ _ _ (Pr1 γA2) $$ HnBS2
+      ihave #HnB2 := backend.isBackendSG_isBackendG (GJ p.1 Dj γA πJ γB2) _ _ _ _ _ _ _ (Pr1 γA2) $$ HnBS2
       ihave #HrtA2 := hRT0Q γA2 TRow.triv Lk $$ [$HinvA2 $HesPkgV4]
       have hHrtA2P : ciKeys (bootP (storage.openLimit cfg)) ∧ γA2.ph.hkc = γB2.hkc ∧ γA2.ph.rs = γA2.ci.rs :=
         ⟨hciK, rfl, hπJrs⟩
-      ihave #HrtA2 := HrtA2 $$ %(GJ p.1 γA πJ γB2) %γB2 %(bootP (storage.openLimit cfg)) %hHrtA2P HnB2
+      ihave #HrtA2 := HrtA2 $$ %(GJ p.1 Dj γA πJ γB2) %γB2 %(bootP (storage.openLimit cfg)) %hHrtA2P HnB2
       ihave #HrtA2x := HrtA2
       iunfold bootMetaAtRT0Q at HrtA2x
       icases HrtA2x with ⟨-, #HrtA2x⟩
@@ -2609,11 +2609,11 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
           rw [bootKB_P_eq]
           iframe HnBS2 HnSC2 HnV2 HnH2 HnRB2 HnRd2 HnDl2 HnFk2 HnSr2 HnTok2 HnOk2
           iunfold bootLeft; iframe HwbL2 HoAB
-      · ihave #HmSz := backend.metricsInv_of_isBackendG (GJ p.1 γA πJ γB2) γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gxJ)
+      · ihave #HmSz := backend.metricsInv_of_isBackendG (GJ p.1 Dj γA πJ γB2) γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gxJ)
           (batchLockInv γA2 (TMJ p.1 (futPhys πJ γB2) γB2 (bootP (storage.openLimit cfg)) (Ir γB2) (Q γB2))) b2
           (Pr1 γA2) $$ HnB2
         wp_apply (hSize b2) $$ [$Hbpkg $HmSz] as %s1 -
-        wp_apply (hSIU (GJ p.1 γA πJ γB2) γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gxJ)
+        wp_apply (hSIU (GJ p.1 Dj γA πJ γB2) γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gxJ)
           (batchLockInv γA2 (TMJ p.1 (futPhys πJ γB2) γB2 (bootP (storage.openLimit cfg)) (Ir γB2) (Q γB2)))
           (Pr1 γA2) b2) $$ [$Hbpkg $HnB2] as %s2 -
         (try wp_auto)
@@ -2665,11 +2665,11 @@ theorem bootstrapBackend.wp_proofVseSelTMGH (cfg : go_etcd_io.etcd.server.v3.con
           · iframe Hos2 HoM
           ihave Hop1 := (backend.bOpen_one_pool γB2).2 $$ [Hoh2 Hop2 Hos2]
           · iframe Hoh2 Hop2 Hos2
-          ihave #Hcr2 := backend.commitReq_trueG (GF := GF) (GJ p.1 γA πJ γB2) γB2 (bootP (storage.openLimit cfg))
+          ihave #Hcr2 := backend.commitReq_trueG (GF := GF) (GJ p.1 Dj γA πJ γB2) γB2 (bootP (storage.openLimit cfg))
             (batchLockInv γA2 (TMJ p.1 (futPhys πJ γB2) γB2 (bootP (storage.openLimit cfg)) (Ir γB2) (Q γB2)))
             (batchLockInv γA2 (TMJh p.1 γA2 (futPhys πJ γB2) γB2 (bootP (storage.openLimit cfg)) (Ir γB2) (Q γB2)))
             iprop(True) b2 (Pr := Pr1 γA2) (Hk := HkJ γB2)
-          wp_apply (hClose (GJ p.1 γA πJ γB2) γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gxJ)
+          wp_apply (hClose (GJ p.1 Dj γA πJ γB2) γB2 (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gxJ)
             (batchLockInv γA2 (TMJ p.1 (futPhys πJ γB2) γB2 (bootP (storage.openLimit cfg)) (Ir γB2) (Q γB2)))
             (batchLockInv γA2 (TMJh p.1 γA2 (futPhys πJ γB2) γB2 (bootP (storage.openLimit cfg)) (Ir γB2) (Q γB2)))
             iprop(True) (Pr1 γA2) (HkJ γB2) b2 iprop(True) iprop(True) ((bmJ p.1 Dj γA πJ is).at i1).tagOf) $$ [Hop1] as %ec2 -
