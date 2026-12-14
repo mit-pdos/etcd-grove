@@ -1,11 +1,12 @@
 /- I-L. The normal-entry handler at the installed writer and `srvPr`, at the Stage 1 names (`stageNames`), on every arm
-but a cluster save (zeldovich-4's applyNormal lead, 2026-12-13/14): the replay, an entry with no data, and with `v3` the
-requests that leave the rest image alone, through codex-1's `hookClose_writer_unchanged` (#92 7684963952); a grant, a
-revocation and any other admin step are not admitted at these names (codex-1's ruling, #92 7685089364). The cluster
-save's close (D67 lead 24's `cc`, #92 7684984760) is not merged here yet, so `hNormal` (`specOnStage`) is not closed. -/
+(zeldovich-4's applyNormal lead, 2026-12-13/14): the replay, an entry with no data, and with `v3` the requests that
+leave the rest image alone, through codex-1's `hookClose_writer_unchanged` (#92 7684963952), and a cluster save,
+through `writerCluster_close` (D67 lead 24's `cc`, #92 7684984760; its `PrB` by codex-1's `srvBeHooked_prB`); a
+grant, a revocation and any other admin step are not admitted at these names (codex-1's ruling, #92 7685089364). -/
 module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterBatchPhysical
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterCluster
 
 @[expose] public section
 
@@ -72,21 +73,57 @@ theorem writerNormalOps (γil : GName) :
   close := fun γ TM γr γw E k0 A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid =>
     hookClose_writer_unchanged k0 γil γ TM γr γw E A m st ci b rt hlen hpre (ilModel_keepsRestE γr k0 A m hk) hid
 
+/-- I-L. A cluster save that changed no bucket of the rest image (`hbk`) leaves the writer's image alone: the leases and
+the auth state are a cluster save's to keep (`cluster_nonwrite`), the buckets `hbk`'s. -/
+theorem ilModel_cluster_noEff (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (m : EntryModel)
+    (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
+    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
+    (hv : uint.Z γr.kv.c0 < uint.Z m.index)
+    (hbk : (apply.restAfter rq true (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))).bk =
+      (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk) :
+    ilModel γr k0 (A ++ [m]) = ilModel γr k0 A := by
+  have hnon : ∀ q, apply.irrDecode m.data = some q → ¬ writeKind (apply.dispatchKind q) := by
+    intro q heq
+    have he := Option.some.inj (heq.symm.trans hdec)
+    subst q
+    exact cluster_nonwrite rq hk
+  have hau (c : w64) (ch : apply.Chain) (s : OnState) : (kvEntryOn c ch s m).1 = s.1 := by
+    apply kvEntryOn_fst_of_not_adm
+    rintro ⟨-, -, q, hq, -, h, -⟩
+    have eq := Option.some.inj (hq.symm.trans hdec)
+    subst q
+    rcases hk with hkind | hkind <;> simp [hkind, adminDispatchKind] at h
+  have hlease : kvLeases γr.kv ((γr.raft.pre ++ A) ++ [m]) = kvLeases γr.kv (γr.raft.pre ++ A) :=
+    kvLeases_snoc_nonwrite _ _ m (.inr (.inr hnon))
+  unfold ilModel
+  rw [← List.append_assoc, hlease, restModelAt_append, restEntry_normal _ m rq _ ht hd hdec, decide_eq_true hv, hbk]
+  simp only [srvImgModelOn, kvRaftOfOn_snoc, hau]
+
+/-- I-L. (D67 lead 24) **The installed writer's cluster save** (`NormalClusterOps`): the close `writerCluster_close`,
+and the skip of a save that changed nothing, `skip_done_writer` at `ilModel_cluster_noEff`. -/
+theorem writerClusterOps (γil : GName) :
+    NormalClusterOps (GF := GF) (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)
+      (fun γr k0 ls => srvPr γr k0 ls) where
+  close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids :=
+    writerCluster_close γ TM γr γw E k0 γil A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids
+  skip γ s i γr γw E k0 A m rq hp hi hlt hlen ht hd hdec hk hv hbk hid :=
+    skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid
+      (ilModel_cluster_noEff γr k0 A m rq ht hd hdec hk hv hbk)
+
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
-/-- I-L. **`applyEntryNormal.specOnF` at the installed writer and `srvPr`, at the Stage 1 names, for every call but a
-cluster save** (`wp_proofOnG` at `writerEntryOps`, `writerNormalOps` and `skip_nodata_writer`). -/
+/-- I-L. **`applyEntryNormal.specOnStage` at the installed writer and `srvPr`** (`specOn` at the Stage 1 names:
+`wp_proofOnG` at `writerEntryOps`, `writerNormalOps`, `writerClusterOps` and `skip_nodata_writer`). -/
 theorem EtcdServer.wp_applyEntryNormalWriterPart (γil : GName) :
-    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG)
-      (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) (fun γr k0 ls => srvPr γr k0 ls)
-      stageNames noClusterF :=
+    EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+      (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) (fun γr k0 ls => srvPr γr k0 ls) :=
   EtcdServer.applyEntryNormal.wp_proofOnG raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm
     consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex notify.Notifier.wp_Notify
     EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is
     v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
     zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds
     mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
-    (writerEntryOps γil) (writerNormalOps γil)
+    (writerEntryOps γil) (writerNormalOps γil) (writerClusterOps γil)
     (fun γ s i γr γw E k0 A m hp hi hlt hlen ht hd => skip_nodata_writer γil γ s i γr γw E k0 A m hp hi hlt hlen ht hd)
 
 end linked

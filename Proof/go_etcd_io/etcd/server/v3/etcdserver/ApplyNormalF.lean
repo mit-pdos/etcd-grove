@@ -32,12 +32,6 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 caller gets them from the deployment (`memberClOk`), along the generation's names. -/
 def stageNames (γr : ReadNames) : Prop := γr.kv.lm = .none ∧ γr.kv.au = false
 
-/-- (I-L) **No cluster request with `v3`** (the cluster save's close at the installed writer is D67 lead 24's
-`cc`/`ccOk`, not merged here yet): the filter of `wp_proofOnG`'s calls until its cluster arm is ported. -/
-def noClusterF (v3 : Bool) (d : List w8) : Prop :=
-  v3 = true → ∀ rq, apply.irrDecode d = some rq →
-    apply.dispatchKind rq ≠ .clusterVersionSet ∧ apply.dispatchKind rq ≠ .clusterMemberAttrSet
-
 /-- (I-L) **A normal entry whose request leaves the rest image alone, by dispatch** (codex-1's `keepsRest`, stated on
 the entry, in this package: `m1/WriterBatchClose.noRestChange` turns it into the image identity): not a cluster save,
 grant, revocation or admin step. -/
@@ -91,6 +85,74 @@ structure NormalLinkOps (links : ReadNames → Nat → GName → TLink GF) : Pro
           (srvApi.srvChan γ γw).O pend x ∗ ⌜apply.closeOk c rq log lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗
         batchLockInv γ TM ∗ (applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
           ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw))
+
+/-- A cluster save leaves the lease bucket (its writes are to `cluster` and `members`). -/
+theorem restAfter_lookup_lease (rq : apply.IRRModel) (v3 : Bool) (r : apply.RestM) :
+    (apply.restAfter rq v3 r).bk.lookup mvcc.leaseName = r.bk.lookup mvcc.leaseName := by
+  have hc : go!"cluster" ≠ mvcc.leaseName := by decide
+  have hm : go!"members" ≠ mvcc.leaseName := by decide
+  unfold apply.restAfter
+  split
+  · unfold apply.restSetVersion; split
+    · simp only [apply.RestM.putIn]; rw [GMap.lookup_insert_ne _ _ hc]
+    · rfl
+  · split
+    · unfold apply.restUpdateAttrs; split
+      · rfl
+      · split
+        · simp only [apply.RestM.putIn]; rw [GMap.lookup_insert_ne _ _ hm]
+        · rfl
+    · rfl
+
+/-- (I-L) **A cluster save that changed nothing in the leased image changed no bucket** of the image under it:
+`restAfter` commutes with the lease records (`restAfter_restGrantT`) and leaves the lease bucket, which the records
+alone write (`restLeasesWith_lookup_other`). -/
+theorem restAfter_bk_of_leased {rq : apply.IRRModel} {v3 : Bool} {f : w64 → w64} {ids : List w64} {r : apply.RestM}
+    (h : apply.restAfter rq v3 (apply.restLeasesWith f ids r) = apply.restLeasesWith f ids r) :
+    (apply.restAfter rq v3 r).bk = r.bk := by
+  rw [apply.restLeasesWith_comm (apply.restAfter rq v3) (apply.restAfter_restGrantT rq v3) f ids r] at h
+  apply GMap.ext
+  intro n
+  by_cases hn : mvcc.leaseName = n
+  · subst hn; exact restAfter_lookup_lease rq v3 r
+  · rw [← restLeasesWith_lookup_other f ids _ n hn, h, restLeasesWith_lookup_other f ids _ n hn]
+
+/-- (I-L; D67 lead 24) **The cluster save of a normal entry at a link** (the installed writer's in
+`m1/WriterNormalLinked.lean`, `writerCluster_close`): the one close of the cluster buckets at the link's write
+protocol `prs`, and the skip of a save that changed nothing (its rest image's buckets unchanged). -/
+structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) : Prop where
+  close : ∀ (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
+    (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
+    (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
+    (hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+      uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
+    (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
+    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
+    (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64),
+    inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ∗
+      srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
+    backend.rbCloseS d.γB (batchLockInv γ TM)
+      iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+      iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
+        applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+      (prs γr k0 γ.ph.ls) membership.clusterBkts
+      (apply.restLeasesWith f ids (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))).bk
+      (apply.restAfter rq true
+        (apply.restLeasesWith f ids (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)))).bk
+  skip : ∀ (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
+    (A : List EntryModel) (m : EntryModel) (rq : apply.IRRModel)
+    (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
+    (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z i)
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
+    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
+    (hv : uint.Z γr.kv.c0 < uint.Z m.index)
+    (hbk : (apply.restAfter rq true (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))).bk =
+      (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A),
+    inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
+      srvRLogLb γr.raft (A ++ [m]) -∗ applyThread γ s ={⊤}=∗ applyThread γ { s with p := i }
 
 /-- (I-L) **`specOn` at the calls whose names meet `P` and whose `v3` and entry data meet `F`** (the module
 docstring). -/
