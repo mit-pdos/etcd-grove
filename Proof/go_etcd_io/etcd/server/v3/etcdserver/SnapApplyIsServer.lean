@@ -67,7 +67,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
     iframe HbhF Hbh HhkAt Hlock
     isplitr
     · ipureintro
-      exact ⟨rfl, hcK, hhP, rfl, rfl, rfl, rfl, rfl, rfl, hbP⟩
+      exact ⟨rfl, hcK, hhP, rfl, rfl, rfl, rfl, rfl, rfl, hbP, rfl⟩
     · iintro !> %D -
       inext
       itrivial

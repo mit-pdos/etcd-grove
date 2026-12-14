@@ -2748,7 +2748,7 @@ theorem NewServer.wp_proofFreshCore
     iexists ({ d with cm := true } : mvcc.KBReal), bk.beHooks', lgh0, d.gx
     iframe Hbh0 HhkAt beHooks
     isplitr
-    · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2.1, rfl, rfl, HγB.2.2.1, HγB.2.2.2.1⟩
+    · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2.1, rfl, rfl, HγB.2.2.1, HγB.2.2.2.1, rfl⟩
     isplitl
     -- (D67 lead 23, codex-1 #92 7681585391) at the open's hook certificate `Hk`: the freeze certificate from the
     -- installed writer link (`lkCertW_writer`) and the open's two facts on `Hk` (`HkR`, `srvHkRow`)
