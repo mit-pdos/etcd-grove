@@ -190,7 +190,7 @@ theorem walRunRep_named (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8)
       ileft; isplitr; ipureintro; trivial; ileft; iexists d; iframe Hd Hcl Hn; ipureintro; exact hd
     · -- (G1) the torn blank WAL's files are named
       iunfold walTornRun at HT
-      icases HT with ⟨%σ, %id, %cid, %hmd, (⟨%hx, HZ⟩ | HN)⟩
+      icases HT with ⟨%σ, %id, %cid, %hmd, (⟨%hx, HZ⟩ | HN), #Hlo⟩
       · iunfold Robust.walFilesZ at HZ
         icases HZ with ⟨%Hs, HK, %hz⟩
         iunfold walFilesK at HK
@@ -202,6 +202,7 @@ theorem walRunRep_named (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8)
         ileft; isplitr; ipureintro; trivial; iright
         iunfold walTornRun
         iexists σ, id, cid
+        iframe Hlo
         isplitr
         · ipureintro; exact hmd
         ileft
@@ -224,6 +225,7 @@ theorem walRunRep_named (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8)
         ileft; isplitr; ipureintro; trivial; iright
         iunfold walTornRun
         iexists σ, id, cid
+        iframe Hlo
         isplitr
         · ipureintro; exact hmd
         iright
@@ -360,7 +362,7 @@ theorem walRunRep_none_md (a : WalA GF) (i : Nat) (c : HandV) (md : List w8) :
   simp only [walRunRep]
   iintro ⟨%o, Hd, %ho, Hcl⟩
   obtain ⟨d, rfl, hdm⟩ := ho.2.2 md rfl
-  icases Hcl with (%hn | ⟨#Hcl, Hz, %hs⟩ | %hu)
+  icases Hcl with (%hn | ⟨#Hcl, Hz, %hs⟩ | ⟨%hu, -⟩)
   · cases hn
   · icases Hz with (%hx | #Hz)
     · cases hx
