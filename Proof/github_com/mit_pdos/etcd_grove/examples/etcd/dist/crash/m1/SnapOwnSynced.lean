@@ -58,8 +58,11 @@ the backend via its actual tie and the tag from its stop channels. The
 cap is backend-specific and may differ from the generation floor. -/
 theorem srvKVSyncedAt_cap (E : apply.AEnv GF) (ai : w64) (d : mvcc.KBReal)
     (i : Ino) (cl : Cluster) (γA : ApplyNames) (γc gout : GName)
-    (hbk : E.BkTie = srvBkTie d) (F : CoPset) :
-    srvKVSyncedAt E ai ∗ srvStopChansM (some i) cl γA d ∗ bModeGout d.γB gout ∗
+    (hbk : E.BkTie = srvBkTie d) (F : CoPset)
+    -- (ledger "Amendment D1 item 6") the stop channels' batch-lock family: only their mode tag is read
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ cl) :
+    srvKVSyncedAt E ai ∗ srvStopChansM (some i) cl γA d TMs ∗ bModeGout d.γB gout ∗
       savedPredOwn gout DFrac.discard (fun D => monoNatLbOwn (GF := GF) γc (uint.nat (metaIdx D))) ⊢
       |={F}=> monoNatLbOwn γc (uint.nat ai) := by
   iintro ⟨Hsync, Hstop, #Hg, #Hsaved⟩
@@ -85,8 +88,11 @@ theorem srvKVSyncedAt_cap (E : apply.AEnv GF) (ai : w64) (d : mvcc.KBReal)
 /-- I-B. The same sync read with a retirable backend. -/
 theorem srvKVSyncedAt_live (E : apply.AEnv GF) (ai : w64) (d : mvcc.KBReal)
     (i : Ino) (cl : Cluster) (γA : ApplyNames) (ρ γc gout : GName)
-    (hbk : E.BkTie = srvBkTie d) (F : CoPset) :
-    srvKVSyncedAt E ai ∗ srvStopChansM (some i) cl γA d ∗ bModeGout d.γB gout ∗
+    (hbk : E.BkTie = srvBkTie d) (F : CoPset)
+    -- (ledger "Amendment D1 item 6") as `srvKVSyncedAt_cap`'s
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ cl) :
+    srvKVSyncedAt E ai ∗ srvStopChansM (some i) cl γA d TMs ∗ bModeGout d.γB gout ∗
       savedPredOwn gout DFrac.discard (fun D => iprop(srvRetired (GF := GF) ρ ∨ monoNatLbOwn γc (uint.nat (metaIdx D)))) ⊢
       |={F}=> (srvRetired ρ ∨ monoNatLbOwn γc (uint.nat ai)) := by
   iintro ⟨Hsync, Hstop, #Hg, #Hsaved⟩
