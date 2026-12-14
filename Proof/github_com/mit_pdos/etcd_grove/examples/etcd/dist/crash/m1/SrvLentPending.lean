@@ -132,15 +132,14 @@ the outgoing guard and leaves its timer a permanent retirement receipt. -/
 theorem writer_install_open (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : Option Nat)
     (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
-    (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
-    (gic gout γt : GName) (Hk : Data → IProp GF)
+    (γt : GName) (Hk : Data → IProp GF)
     (G G' : IProp GF) [Timeless G] (D : Data) (u j : Nat) (hu : u ≤ j)
     (E : CoPset) (he : (↑cmtN : CoPset) ⊆ E) :
     let K := fun Dl Dn => iprop(srvRetired ρ ∨ G ∗ kbStageB c γc γb r Dl Dn)
     let K' := iprop(srvRetired ρ' ∨ G' ∗ kbStageB c γc' γb (some j) D D)
     let R := iprop(srvLive ρ ∗ floorCeilB γf γc u ∗
       srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗ G')
-    cmtInvKcH γB P W Pk Pkh Pr i0 K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
+    cmtInvLastR γB P W Pk Pkh Pr i0 K γt Hk ∗ token γt ∗ notCrashed ∗
       bootClosed γb ∗ □ (⌜0 < j⌝ → floorNz γf) ∗ R ⊢ |={E, E ∖ ↑cmtN}=> notCrashed ∗
         (⌜uint.nat (metaIdx D) = j⌝ -∗ dbCertS c.γ (some j) D -∗ K' ∗
           ((K' ={E ∖ ↑cmtN, E}=∗ token γt ∗ R) ∧
@@ -150,8 +149,6 @@ theorem writer_install_open (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : 
   haveI : ∀ Dl Dn, Timeless (K Dl Dn) := fun _ _ => by unfold K; infer_instance
   unfold R K'
   iintro ⟨#Hi, Ht, Hnc, #Hcl, #Hnz, Hl, Hf, Hl', Hcap', HG'⟩
-  iunfold cmtInvKcH at Hi
-  icases Hi with ⟨-, -, -, -, -, -, #Hi⟩
   imod writer_payload_access γB P W Pk Pkh Pr i0 K γt Hk E he $$ [$Hi $Ht $Hnc]
     with ⟨Hnc, %Dl, %Dn, HK, Hclose⟩
   unfold K

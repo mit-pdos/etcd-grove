@@ -377,9 +377,9 @@ theorem dataR.bootstrapBackend_holdsB_Sel
   let QuJ : w64 → ApplyNames → ApplyPhys → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF := fun j γA _ y =>
     iprop(⌜y.1 = none⌝ ∗
       ghostVar g.γv (1 : Qp).half (BornPh.running none none (uint.nat j) (γo', y.2, some (uint.nat j), γc') false (some ρ1)) ∗
-      ghostVar γA.cur (1 : Qp).half.half.half γA.ph ∗
+      (ghostVar γA.cur (1 : Qp).half.half.half γA.ph ∗
       ghostVar γA.cur (1 : Qp).half.half γA.ph ∗
-      monoNatLbOwn γf (uint.nat j) ∗
+      monoNatLbOwn γf (uint.nat j)) ∗
       onFs (iprop(∃ h : NamesH, ⌜h.cur !! go!"db" = some (.file y.2)⌝ ∗
         osNames (L := atCtxD L) js (.only [go!"db"]) (.own Qp.quarter) h)))
   let QcJ : w64 → ApplyNames → ApplyPhys → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF := fun j γA _ y =>
