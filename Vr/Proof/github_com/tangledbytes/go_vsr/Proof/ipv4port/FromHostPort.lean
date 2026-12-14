@@ -90,8 +90,10 @@ theorem ipv4port.octets_split [GooseExts] [GooseSemantics] [GooseInterp] [go_gct
 
 set_option hygiene false in
 /-- An octet's error return: `errors.New`, then `fhp a = none` (`octLoop_fail`, its condition
-from the branch's facts). -/
-local macro "oct_fail" : tactic => `(tactic| (
+from the branch's facts, by `t`). Each call site gives the five disjuncts with the one its goals
+need first (perf 2026-12-14: a failing `word` costs 0.3-1.9s, and the fixed order ran up to four
+of them per goal). -/
+local macro "oct_fail" " using " t:tactic : tactic => `(tactic| (
   wp_apply _root_.Perennial.errors.wp_New as %err ⟨%Herr, #_⟩
   try wp_auto
   wp_for_post
@@ -99,12 +101,7 @@ local macro "oct_fail" : tactic => `(tactic| (
   have Hnone : ipv4port.fhp a = none := by
     refine ipv4port.octLoop_fail a _ _ _ _ _ ?_ Hloop Hstop ?_
     · word
-    · first
-        | (left; left; word)
-        | (left; right; left; word)
-        | (left; right; right; constructor <;> word)
-        | (right; left; word)
-        | (right; right; split <;> first | assumption | (exfalso; word))
+    · ($t:tactic)
   iapply HΦ
   iexists v0
   iframe
@@ -215,9 +212,9 @@ theorem ipv4port.IPv4Port.FromHostPort.wp_proof_gen :
     all_goals try wp_auto
     all_goals wp_if_destruct
     all_goals try wp_auto
-    all_goals try (oct_fail; done)
+    all_goals try (oct_fail using (first | (left; left; word) | (left; right; left; word) | (left; right; right; constructor <;> word) | (right; left; word) | (right; right; split <;> first | assumption | (exfalso; word))); done)
     all_goals wp_if_destruct
-    all_goals try (oct_fail; done)
+    all_goals try (oct_fail using (first | (left; right; left; word) | (left; left; word) | (left; right; right; constructor <;> word) | (right; left; word) | (right; right; split <;> first | assumption | (exfalso; word))); done)
     all_goals try wp_auto
     all_goals wp_if_destruct
     all_goals try (
@@ -226,7 +223,7 @@ theorem ipv4port.IPv4Port.FromHostPort.wp_proof_gen :
       simp only [Hi0, ↓reduceIte, hgi]
       wp_auto
       wp_if_destruct)
-    all_goals try (oct_fail; done)
+    all_goals try (oct_fail using (first | (left; right; right; constructor <;> word) | (left; left; word) | (left; right; left; word) | (right; left; word) | (right; right; split <;> first | assumption | (exfalso; word))); done)
     all_goals try wp_auto
     all_goals
       rw [if_pos ⟨Hk0, by word⟩]
@@ -239,14 +236,14 @@ theorem ipv4port.IPv4Port.FromHostPort.wp_proof_gen :
       wp_if_destruct
     all_goals try wp_auto
     all_goals wp_if_destruct
-    all_goals try (oct_fail; done)
+    all_goals try (oct_fail using (first | (left; left; word) | (right; left; word) | (left; right; left; word) | (left; right; right; constructor <;> word) | (right; right; split <;> first | assumption | (exfalso; word))); done)
     all_goals
       have hgj : a[sint.nat j]? = some (ipv4port.hget a (sint.nat j)) :=
         ipv4port.hget_some a _ (by word)
       simp only [Hj0, ↓reduceIte, hgj]
       wp_auto
       wp_if_destruct
-    all_goals try (oct_fail; done)
+    all_goals try (oct_fail using (first | (right; right; split <;> first | assumption | (exfalso; word)) | (left; left; word) | (left; right; left; word) | (left; right; right; constructor <;> word) | (right; left; word)); done)
     all_goals wp_for_post
     all_goals
       iframe
