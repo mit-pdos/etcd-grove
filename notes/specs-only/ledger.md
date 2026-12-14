@@ -54010,3 +54010,22 @@ Decision: recorded (lead rules: no approval for untrusted changes).
 - Polarity: untrusted intermediate definitions. `beSucc` asks less of `E'` (one more existential).
   PolClos68 on the moved rows before landing.
 - Decision: D67 lead 27, recorded before the edit, following codex-1's design (7687128068).
+
+### 2026-12-14 · I-L · D67 lead 27: `prs` through the run loop; the snapshot job at `prs` is the swap producer's
+
+- Amends: "D67 lead 26: the installed rest predicate through the built rows and startup" (its "the proofs are
+  generic in `prs`").
+- Spec: `applyResRL`, `applyAll.specSnapU`/`specSnapU_of_M` (RunResL), `applyResStopRL`, `stopCleanupImage.spec`
+  (StopShutdown), `stopCleanupImage.specCrash` (StopCrash), `isServerC_lm`, `isServerC_ch0` (a trailing `PrW`), and
+  `run.wp_proofLink`, its helpers and `StartLentLinked`'s `wp_runL_of_jobs`/`wp_startL_of_run`/`wp_StartL_of_run`
+  (a `prs` after `links`). `applyAll.specSnapM` takes `prs`: its pre's `isServerM` at `prs γr k0 γ.ph.ls`, its
+  post's at `prs γr k0 γ'.ph.ls` (the new physical names).
+- Correction: `run`, `start`, `Start`, the stop and `specSnapU_of_M` are generic in `prs`, but `specSnapM`'s
+  proofs (`wp_applyAllSnapLink`, `wp_proofSnapCrash`) stay at the default: a snapshot restores the hooked backend
+  at the new backend's predicate only when the swap producer gives that backend at `prs` (codex-1 7687128068: the
+  new backend is opened at `True` today; no writer swap is claimed from the ordinary path). So `run.spec` at
+  `prs := srvPr` takes `specSnapM … srvPr` as a hypothesis: MOVED, not discharged. The fresh linking keeps the
+  default until that producer exists.
+- Polarity: untrusted intermediate definitions; every row at the default `prs` is the old one by definition.
+  `Start.spec` is in theorem A's closure: ClosureChk and PolClos68 before landing.
+- Decision: D67 lead 27, recorded before the code commit.
