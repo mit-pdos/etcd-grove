@@ -2478,12 +2478,15 @@ theorem NewServer.wp_proofFreshCore
   -- empty authority
   -- (D67 lead 26, codex-1 #92 7686840546) with the admin gate closed (`Hau`), no backend at the default `Pr`
   ihave HABfi := authApplyResB_noAdmin M astl srvAuthSt0 d
-      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) RD hook (ρ.rd.kv.au = true) (by simp [Hau]) $$ [HAres HRD]
+      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) RD hook (ρ.rd.kv.au = true) (by simp [Hau]) _ _ _ $$ [HAres HRD]
   · isplitl [HAres]
     · iExactEq HAres
       rfl
     -- (P6.2) the auth store's first reader ticket, the apply thread's (`Recover`'s at an install)
-    iapply authRdM_of $$ HRD
+    isplitl [HRD]
+    · iapply authRdM_of $$ HRD
+    -- (I-A, I-L; codex-1 #92 7688566399) the real backend, for the steps' `GetUser` (`authWAtHook`'s second clause)
+    iexact HB
   icases HABfi with ⟨HAresB, HFI⟩
   ihave HTR : srvTokRights (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF)
       (ciEff γA (⟨W64 0, W64 0, W64 0, false⟩ : ApplyState).k) $$ [HFI]

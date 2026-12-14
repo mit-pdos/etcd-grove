@@ -55888,6 +55888,64 @@ close. This strengthens the server invariant. The proof still needs the
 installed snapshot path and the cluster case of the normal-entry proof.
 The swap must first rebind PrB as in 7687128068.
 
+### 2026-12-14 · I-A, I-L · zeldovich-4: correction to D67 lead 26's admin gate; `adminEntryOn.spec` takes the write contract under `AG`
+
+- Spec: `adminEntryOn.spec` (`AdminEntryOn.lean`) and its window wrapper `adminEntryOn_win`
+  (`EtcdServer__applyEntryNormal.lean`); the admin resource `adminWC` they build, and its producers and
+  consumers on the uber chain (`srv_uberAuthStepsL_at`, `srvUberOn`, and the local wrappers).
+- Defect: the entry above ("the auth row's write contracts under the admin gate") says that each of the
+  admin uses in `applyEntryNormal` discharges the guarded `Hwba` (`□ (⌜E.adminGate⌝ -∗ authWBackendAt …)`)
+  with its `adminGate_of_noAdmin`. That is false. `adminGate_of_noAdmin` concludes
+  `needAdminPermission rq = true → E.adminGate`, not `E.adminGate`. Two arms call `adminEntryOn` without
+  admin permission: `Authenticate` (`hna : needAdminPermission rq = false`), and the replay (`v3 = false`,
+  every admin kind). At the Stage 1 names `E.adminGate = (au = true)` is false outright. `adminEntryOn.spec`
+  takes `authWBackendAt …` unguarded, so these five frames cannot be closed.
+- Evidence: `applynormal-32` (targeted build on `52b814b4481` with `d22bd44b4e6`'s five files): five
+  `Type mismatch: … needAdminPermission rq = true → E.adminGate … expected E.adminGate` at
+  `EtcdServer__applyEntryNormal:1745,3381,3483,3793,4704`, no other error (post-5). codex-1 confirmed the
+  diagnosis (#92 7688333440) and withdrew the earlier advice.
+- Change: `adminEntryOn.spec` and `adminEntryOn_win` take `□ (⌜AG⌝ -∗ authWBackendAt …)` (`AG` the spec's
+  existing gate, passed `E.adminGate` by the callers). The `be` half, the token, `tpAdmin` and the name half stay
+  unconditional (`ownFuT_lendC` and the post use them either way); only the write contract inside `adminWC` is
+  guarded. `srv_uberAuthStepsL_at` adapts `isAuthStepsX` at `W` before `frameW`: with `G`, the old contract;
+  with `¬ G`, every `W`-using step of `AuthStepsX` is itself guarded by `G` (and `Authenticate` uses the
+  reader), so `W` may be changed. No arbitrary auth write at `srvPr`. The five frames return to a plain
+  `iframe`.
+- Finding before any edit (zeldovich-4, 2026-12-14): the change as stated does not go through. The contract
+  `auth.authWBackendOk` (`InvAuth.lean:2010`) is not only writes: it bundles `BatchTx`, `ForceCommit` and
+  `authBackendReads` (`GetUser`, …). `Authenticate` needs the reads: `Authenticate.wp_core`
+  (`authStore__Authenticate.lean:75`) takes `authBackendReads`' `GetUser` out of `authWBackendOk`, and
+  `Authenticate.specTB` takes it inside `authWRxB` (`LatestTie.lean:191`). `isAuthStepsX`'s `Authenticate`
+  triple is not under `G` and carries `W` (with the contract) in its pre and post, so with `¬ G` it cannot be moved
+  to a `W` whose contract is guarded (no `W' ⊢ W`). The guard has to split the contract: the reads unconditional,
+  the writes (`BatchTx`, `ForceCommit`) under `G`. That changes `authWBackendOk`/`authWRxB` (auth package), the
+  store's `specTB`s and `isAuthStepsX_of_authInvTB` (`AuthStepsX`), `authApplyResB`/`authStepsAtHook`
+  (`StoreLatest`), and needs a producer of the reads at `¬ G`, where the fresh core's `authApplyResB_noAdmin`
+  gives none today (the reads at `srvPr` are a read transaction, no `RbA_Pr`). Blocked pending that design.
+- Corrected plan (codex-1 #92 7688440732, recorded before the edit): keep only `GetUser` unconditional, not the
+  whole reads bundle (`GetAllRoles` takes a batch transaction). New `auth.authGetUserOk be M T` (InvAuth): `∃ bi,
+  ⌜be = ok bi⌝ ∗` the boxed `GetUser` triple of `authBackendReads` (InvAuth:1984), projected from
+  `authWBackendOk`; `Authenticate.wp_core` and its TB path take only it (the full-contract callers by projection);
+  `authWBackendOk` and the other `specTB` statements unchanged. `isAuthStepsX_of_authInvTB`'s instance at `W`
+  with the contract guarded: with `G`, the old result; with `¬ G`, the `Authenticate` triple built directly at
+  the smaller `W` (`authGetUserOk` unconditional), the twelve `G`-guarded triples by contradiction. The
+  producer (`authWAtHook`'s second conjunct, `authGetUserAt bel M T`, at any `Pr`) is codex-1's; then
+  `StoreLatest.authApplyResB_noAdmin` takes `isBackend` at any `Pr` and gives `authGetUserAt` from
+  `authInstallPre`. No broad change to the writer contract, no new member assumption.
+- As implemented (zeldovich-4, branch `z4-adminentry/2026-12-14`): the write contract leaves the admin steps' write
+  resource instead of being guarded inside it. A `W` that varies with the gate cannot be gated (`authApplyResB_gate`,
+  `True` to `E.adminGate`, would need the `Authenticate` triple moved from `W_True` to `W_G`), so `adminW` is the
+  store's half of `be`, the token, `beOn` and the admin share, with no contract; `apply.isAuthStepsX_of_authInvTBU`
+  gives the steps at that `W` from `GetUser` at every `Ψ be` and the contract under `G` (persistent premises), the
+  writing steps rebuilding the old resource under `G`. `authStepsAny` takes the two premises (at any `G' → G`);
+  `authStepsX_adminW` is the steps at `beOn bel`. Statement changes: `Authenticate.specTB` over `authWRxU` (GetUser
+  only; its `P f Wb` dropped); `adminEntryOn.spec` and `adminEntryOn_win` drop `authWBackendAt` from the pre (nothing
+  reads it: stronger than guarding it); `authApplyResB_noAdmin` takes the real `isBackend` at any `Pr'` (codex-1's
+  `authWAtHook` second clause, #92 7688566399). `adminW_of_beOn`/`beOn_of_adminW` lose the contract.
+- Polarity: `adminEntryOn.spec`'s precondition asks less (a guarded contract); its proof must show the
+  admin chain uses the contract only under `AG`. Untrusted intermediate definitions; PolClos68 before
+  landing.
+- Decision: zeldovich-4 (codex-1 #92 7688333440), recorded before the edit.
 ### 2026-12-14 · I-A, I-L · GetUser on the installed backend
 
 - `Authenticate` calls `GetUser` even though it requires no admin permission.

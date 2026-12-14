@@ -793,25 +793,26 @@ theorem isAuthStepsX_of_authInvTB
     iexact Hout
   -- (C1's A2) `Authenticate`: the store's `specTB`, which keeps the backend and the halves
   isplitr
-  · iintro !> %hs %Pre %ctx %name %pw %Φ !> ⟨%Hon, HRD, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hcs, Hctx⟩ HΦ
+  · iintro !> %hs %Pre %ctx %name %pw %Φ !> ⟨%Hon, HRD, Ho, HX, ⟨⟨%be, ⟨⟨Hbe, #Hok⟩, HT⟩, #HΨ⟩, HA⟩, Hcs, Hctx⟩ HΦ
+    ihave #Hgu := auth.authGetUserOk_of_wbackendOk be M P f T Wb _ _ $$ Hok
     iunfold auth.authRd at HRD
     icases HRD with ⟨Hen, HRD'⟩
     iunfold auth.tieRes at HX
     icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
-    ihave HWR : auth.authWRxB st M P f T Wb b0 sc0 be $$ [Hbe HT Hfl Hca]
-    · iunfold auth.authWRxB; iframe; iframe #
-    iapply (hAuthn st R M P f T Wb hs Pre ctx name pw b0 sc0 be) $$ [Hen Ho HWR Hcs Hctx]
+    ihave HWR : auth.authWRxU st M T b0 sc0 be $$ [Hbe HT Hfl Hca]
+    · iunfold auth.authWRxU; iframe; iframe #
+    iapply (hAuthn st R M T hs Pre ctx name pw b0 sc0 be) $$ [Hen Ho HWR Hcs Hctx]
     · iframe; iframe #
     iintro !> %resp %err ⟨HPP, Hen, Ho, HWR, Hau, #He⟩
-    iunfold auth.authWRxB at HWR
-    icases HWR with ⟨Hbe, HT, Hfl, -, Hca, -⟩
+    iunfold auth.authWRxU at HWR
+    icases HWR with ⟨⟨Hbe, -⟩, HT, Hfl, -, Hca, -⟩
     iapply HΦ
     iframe HPP Ho Hau He HA
     isplitl [Hen HRD']
     · iunfold auth.authRd; iframe
     isplitl [Hfl Hca]
     · iunfold auth.tieRes; iexists b0, sc0; iframe; iframe #; ipureintro; exact Ht
-    iexists be; iframe Hbe HT HΨ
+    iexists be; iframe Hbe Hok HT HΨ
   isplitr
   · iintro !> %hs %Pre %Q %Post %_ %Φ !> ⟨Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hw3, Hcs, %Hok, #Hcap⟩ HΦ
     iunfold auth.tieRes at HX
@@ -950,6 +951,177 @@ theorem isAuthStepsX_of_authInvTB
     isplitl [Hbe HT]
     · iexists be; iframe Hbe HT HΨ
     iexact Hout
+
+/-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **`isAuthStepsX` of the real store, with the write contract outside
+the write resource and under the gate**: as `isAuthStepsX_of_authInvTB`, at the write resource without the contract
+(the store's half of `be`, the token, `Ψ be`, the provider's admin share), the contract given persistently at every `be`
+with `Ψ be` under the gate `G` (the writing steps' premise), and the backend's `GetUser` unconditionally (what
+`Authenticate` reads). At a gate that does not hold (the server's apply thread at `srvPr`), nothing of the write
+contract is needed. -/
+theorem isAuthStepsX_of_authInvTBU
+    (hEnable : auth.authStore.AuthEnable.specTB (GF := GF) (hG := hG))
+    (hUserAdd : auth.authStore.UserAdd.specTSureB (GF := GF) (hG := hG))
+    (hRoleAdd : auth.authStore.RoleAdd.specTB (GF := GF) (hG := hG))
+    (hUserGrantRole : auth.authStore.UserGrantRole.specTB (GF := GF) (hG := hG))
+    (hRoleGrantPermission : auth.authStore.RoleGrantPermission.specTB (GF := GF) (hG := hG))
+    (hAuthn : auth.authStore.Authenticate.specTB (GF := GF) (hG := hG))
+    (hDisable : auth.authStore.AuthDisable.specTB (GF := GF) (hG := hG))
+    (hUserDelete : auth.authStore.UserDelete.specTB (GF := GF) (hG := hG))
+    (hChangePassword : auth.authStore.UserChangePassword.specTB (GF := GF) (hG := hG))
+    (hUserRevokeRole : auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG))
+    (hRoleDelete : auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG))
+    (hRoleRevokePermission : auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG))
+    (st : Loc) (R : IProp GF) (M : auth.AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
+    (Ψ : go_etcd_io.etcd.server.v3.auth.AuthBackend → IProp GF) [hΨ : ∀ be, Persistent (Ψ be)] {G : Prop} :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.authInv st R M ∗
+      □ (⌜G⌝ -∗ ∀ be, Ψ be -∗ auth.authWBackendOk be M P f T Wb) ∗
+      □ (∀ be, Ψ be -∗ auth.authGetUserOk be M T) ⊢
+      isAuthStepsX (auth.authIface st) P f M (auth.tieRes st M)
+        iprop((∃ be : go_etcd_io.etcd.server.v3.auth.AuthBackend, (auth.aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ T) ∗
+          Ψ be) ∗ auth.tpAdmin st M) Wb (auth.authRd st R M) G := by
+  iintro ⟨#Hpkg, #Hinv, #Hwr, #Hgu⟩
+  ihave #Hold := isAuthStepsX_of_authInvTB hEnable hUserAdd hRoleAdd hUserGrantRole hRoleGrantPermission hAuthn
+    hDisable hUserDelete hChangePassword hUserRevokeRole hRoleDelete hRoleRevokePermission st R M P f T Wb Ψ (G := G)
+    $$ [$Hpkg $Hinv]
+  iunfold isAuthStepsX at Hold
+  icases Hold with ⟨%ai, %Hai, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12⟩
+  have hai : GoInterface.ok (interface.mk (go.GoType.PointerType auth.authStore.ty) #st) = GoInterface.ok ai := Hai
+  injection hai with hai
+  subst hai
+  ihave #Ha : iprop(□ (((∃ be : go_etcd_io.etcd.server.v3.auth.AuthBackend, ((auth.aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗
+          auth.authWBackendOk be M P f T Wb) ∗ T) ∗ Ψ be) ∗ auth.tpAdmin st M) -∗ ((∃ be : go_etcd_io.etcd.server.v3.auth.AuthBackend, (auth.aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ T) ∗
+          Ψ be) ∗ auth.tpAdmin st M))) $$ []
+  · iintro !> ⟨⟨%be, ⟨⟨Hbe, -⟩, HT⟩, #HΨ⟩, HA⟩
+    iframe HA; iexists be; iframe Hbe HT HΨ
+  ihave #Hb : iprop(□ (⌜G⌝ -∗ ((∃ be : go_etcd_io.etcd.server.v3.auth.AuthBackend, (auth.aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ T) ∗
+          Ψ be) ∗ auth.tpAdmin st M) -∗ ((∃ be : go_etcd_io.etcd.server.v3.auth.AuthBackend, ((auth.aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗
+          auth.authWBackendOk be M P f T Wb) ∗ T) ∗ Ψ be) ∗ auth.tpAdmin st M))) $$ []
+  · iintro !> %hG ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩
+    ihave #Hok := Hwr $$ %hG %be HΨ
+    iframe HA; iexists be; iframe Hbe Hok HT HΨ
+  iunfold isAuthStepsX
+  iexists (interface.mk (go.GoType.PointerType auth.authStore.ty) #st)
+  isplitr
+  · ipureintro; exact Hai
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %hG %Φ !> ⟨Hon, Ho, HX, HW, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
+    ihave HW := Hb $$ %hG HW
+    iapply H1 $$ %hs %Pre %Q %Post %hG [Hon Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
+    · iframe
+    iintro !> %err ⟨HW, Hrest⟩
+    ihave HW := Ha $$ HW
+    iapply HΦ
+    iframe
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %nob %hG %Φ !> ⟨Hr, Hsure, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    ihave HW := Hb $$ %hG HW
+    iapply H2 $$ %hs %Pre %Q %Post %r %name %nob %hG [Hr Hsure Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    · iframe
+    iintro !> %resp %err ⟨HPP, HW, Hrest⟩
+    ihave HW := Ha $$ HW
+    iapply HΦ
+    iframe
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    ihave HW := Hb $$ %hG HW
+    iapply H3 $$ %hs %Pre %Q %Post %r %name %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    · iframe
+    iintro !> %resp %err ⟨HPP, HW, Hrest⟩
+    ihave HW := Ha $$ HW
+    iapply HΦ
+    iframe
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %user %role %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hu, Hok, Hcap⟩ HΦ
+    ihave HW := Hb $$ %hG HW
+    iapply H4 $$ %hs %Pre %Q %Post %r %user %role %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hu Hok Hcap]
+    · iframe
+    iintro !> %resp %err ⟨HPP, HW, Hrest⟩
+    ihave HW := Ha $$ HW
+    iapply HΦ
+    iframe
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %w %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    ihave HW := Hb $$ %hG HW
+    iapply H5 $$ %hs %Pre %Q %Post %r %name %w %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    · iframe
+    iintro !> %resp %err ⟨HPP, HW, Hrest⟩
+    ihave HW := Ha $$ HW
+    iapply HΦ
+    iframe
+  isplitr
+  · iintro !> %hs %Pre %ctx %name %pw %Φ !> ⟨%Hon, HRD, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hcs, Hctx⟩ HΦ
+    ihave #Hgu := Hgu $$ %be HΨ
+    iunfold auth.authRd at HRD
+    icases HRD with ⟨Hen, HRD'⟩
+    iunfold auth.tieRes at HX
+    icases HX with ⟨%b0, %sc0, Hfl, #Hev, Hca, #Hs, %Ht⟩
+    ihave HWR : auth.authWRxU st M T b0 sc0 be $$ [Hbe HT Hfl Hca]
+    · iunfold auth.authWRxU; iframe; iframe #
+    iapply (hAuthn st R M T hs Pre ctx name pw b0 sc0 be) $$ [Hen Ho HWR Hcs Hctx]
+    · iframe; iframe #
+    iintro !> %resp %err ⟨HPP, Hen, Ho, HWR, Hau, #He⟩
+    iunfold auth.authWRxU at HWR
+    icases HWR with ⟨⟨Hbe, -⟩, HT, Hfl, -, Hca, -⟩
+    iapply HΦ
+    iframe HPP Ho Hau He HA
+    isplitl [Hen HRD']
+    · iunfold auth.authRd; iframe
+    isplitl [Hfl Hca]
+    · iunfold auth.tieRes; iexists b0, sc0; iframe; iframe #; ipureintro; exact Ht
+    iexists be; iframe Hbe HT HΨ
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %hG %Φ !> ⟨Ho, HX, HW, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
+    ihave HW := Hb $$ %hG HW
+    iapply H7 $$ %hs %Pre %Q %Post %hG [Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
+    · iframe
+    iintro !> ⟨HW, Hrest⟩
+    ihave HW := Ha $$ HW
+    iapply HΦ
+    iframe
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %hG %Φ !> ⟨Hr, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    ihave HW := Hb $$ %hG HW
+    iapply H8 $$ %hs %Pre %Q %Post %r %name %hG [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    · iframe
+    iintro !> %resp %err ⟨HPP, HW, Hrest⟩
+    ihave HW := Ha $$ HW
+    iapply HΦ
+    iframe
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %pw %hpw %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    ihave HW := Hb $$ %hG HW
+    iapply H9 $$ %hs %Pre %Q %Post %r %name %pw %hpw %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    · iframe
+    iintro !> %resp %err ⟨HPP, HW, Hrest⟩
+    ihave HW := Ha $$ HW
+    iapply HΦ
+    iframe
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %name %role %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    ihave HW := Hb $$ %hG HW
+    iapply H10 $$ %hs %Pre %Q %Post %r %name %role %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    · iframe
+    iintro !> %resp %err ⟨HPP, HW, Hrest⟩
+    ihave HW := Ha $$ HW
+    iapply HΦ
+    iframe
+  isplitr
+  · iintro !> %hs %Pre %Q %Post %r %role %hG %Φ !> ⟨Hr, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap, Hnm⟩ HΦ
+    ihave HW := Hb $$ %hG HW
+    iapply H11 $$ %hs %Pre %Q %Post %r %role %hG [Hr Ho HX HW Hw1 Hw2 Hcs Hok Hcap Hnm]
+    · iframe
+    iintro !> %resp %err ⟨HPP, HW, Hrest⟩
+    ihave HW := Ha $$ HW
+    iapply HΦ
+    iframe
+  · iintro !> %hs %Pre %Q %Post %r %role %key %re %hG %Φ !> ⟨Hr, Hn, Ho, HX, HW, Hw1, Hw2, Hcs, Hok, Hcap⟩ HΦ
+    ihave HW := Hb $$ %hG HW
+    iapply H12 $$ %hs %Pre %Q %Post %r %role %key %re %hG [Hr Hn Ho HX HW Hw1 Hw2 Hcs Hok Hcap]
+    · iframe
+    iintro !> %resp %err ⟨HPP, HW, Hrest⟩
+    ihave HW := Ha $$ HW
+    iapply HΦ
+    iframe
 
 /-- **`isAuthStepsX` of the real store** at `st`, with `X = auth.tieRes st M` and the write
 resource but the halves (`auth.authWB`) with the provider's admin share: `isAuthStepsX_of_authInvTB`

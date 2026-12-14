@@ -656,9 +656,8 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
   isplitr
   · ipureintro; exact hcl
   -- the hook facts at the new backend's frozen hook: its clause and the admin steps at any backend
-  isplitr
-  · iintro !> %_
-    iunfold authWBackendAt
+  ihave #Hwa : authWBackendAt dn.be (.on γa) Pk f (auth.authWTok γc) (backend.wbTok dn.γB) $$ []
+  · iunfold authWBackendAt
     iintro !> %abl' %lg' #Hb #Hl
     iapply auth.authWBackendOk_of_R
     -- (D67 step 3b) boundary: the hook's contract lends `dn`'s read; the admin steps take it at the default
@@ -669,8 +668,13 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
     · iunfold ablOn; iframe Hb Hl
     ipureintro; exact Hf
   isplitr
+  · iintro !> %_; iexact Hwa
+  -- (I-A, I-L) the admin steps with the contract outside their resource (`authStepsAny`'s premises)
+  isplitr
   · iunfold authStepsAny at Hsteps
-    iapply Hsteps
+    iapply Hsteps $$ %_ %dn.be %Pk %f %(auth.authWTok γc) %(backend.wbTok dn.γB) %(fun g => g) [] []
+    · iapply getUserAt_of_wbAt; iexact Hwa
+    iintro !> %_; iexact Hwa
   isplitr
   · iunfold authInstallPre; iframe Hlife' HwH Hsteps HLend Hcinv
   iunfold auth.authRd; iframe Hrd1 Hrd2 Hrd3 HR

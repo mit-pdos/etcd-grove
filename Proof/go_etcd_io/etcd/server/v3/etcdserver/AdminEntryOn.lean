@@ -53,7 +53,8 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 `Authenticate` entry too (`adminKindOk`; it needs no admin permission): with `v3`, the right to
 its token at the index `ConsistentIndex()` reads under what it borrows from `Pre`
 (`apply.adminExtra`, H5: guarded by the check's verdict, `apply.adminExtraG`; an appending
-step's cap permission at the history `hs`), giving back the response (`adminAuthnAr`). -/
+step's cap permission at the history `hs`), giving back the response (`adminAuthnAr`). (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) No write contract:
+the admin steps (`uberAdmC`'s) carry it under their gate, so the caller needs none at a closed gate. -/
 abbrev adminEntryOn.spec : Prop :=
   ∀ (AG : Prop) (lg e : Loc) (m : EntryModel) (ua w : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
@@ -74,7 +75,6 @@ abbrev adminEntryOn.spec : Prop :=
         ⌜x.chain = apply.baseChain E.authOn⌝ ∗
         (auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗ ⌜hs.getLast? = some st⌝) ∗
         auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
-        authWBackendAt bel (.on γa) Pk E.f (auth.authWTok T) Wb ∗
         roLendsAuthBe E.RO stl bel ∗ E.RO rs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True)) }}
       (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.Apply))
         (Val #lg)) (Val #e)) (Val #ua)) (Val #w)) (Val #v3))
@@ -143,7 +143,7 @@ theorem apply_admin_entry_on
     adminEntryOn.spec (GF := GF) (hG := hG) := by
   intro AG lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf hM hns hPk
   iintro %Φ ⟨#Hpkg, #Hsteps, #Hwok, HRD, HK, #Hlg, #He, Htoks, HPre, Hkv, Htt, %Hprem, %Hch,
-    ⟨Hfu, Htie, %Hl⟩, HT, Htp, #Hwa, #Hro, HRO, Hrc, Hwb, Hx⟩ HΦ
+    ⟨Hfu, Htie, %Hl⟩, HT, Htp, #Hro, HRO, Hrc, Hwb, Hx⟩ HΦ
   obtain ⟨Hdec, Hid, Hadm, Hdk, Hrb, Hag, Hbl⟩ := Hprem
   ihave #Pauth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
   · iPkgInit
@@ -161,8 +161,8 @@ theorem apply_admin_entry_on
     iframe Hbk
     iunfold adminW
     iframe Htp
-    iapply adminW_of_beOn stl bel (.on γa) Pk E.f (auth.authWTok T) Wb
-    iframe Hbe Hwa HT
+    iapply adminW_of_beOn stl bel (auth.authWTok T)
+    iframe Hbe HT
   -- the applier state with the tie's backend's tokens and the contract (`kvOwnPre`)
   iunfold apply.applyKV at Hkv
   icases Hkv with ⟨%p, %Hp, Hown, Hkv, Hco⟩
@@ -208,7 +208,7 @@ theorem apply_admin_entry_on
   icases HW with ⟨HW, Hbk⟩
   iunfold adminW at HW
   icases HW with ⟨⟨%be, HWbe⟩, Htp⟩
-  ihave ⟨Hbe, HT⟩ := beOn_of_adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb be $$ HWbe
+  ihave ⟨Hbe, HT⟩ := beOn_of_adminW stl bel (auth.authWTok T) be $$ HWbe
   ihave HT : auth.authWHeld γa T $$ [HT Hbk]
   · iunfold auth.authWHeld; iframe HT Hbk
   ihave HRO := Hback $$ Hbe

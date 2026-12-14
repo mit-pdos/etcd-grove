@@ -799,7 +799,7 @@ theorem authStoreKitP_on
     isplitr
     · iunfold authStepsAtHook
       iintro !> %W' %Pk' %f' #HB' #Hhk' %Hf'
-      isplitr
+      ihave #Hwa : authWBackendAt d.be (.on γa) Pk' f' (auth.authWTok γc) (backend.wbTok d.γB) $$ []
       · iunfold authWBackendAt
         iintro !> %abl' %lg' #Hb #Hl
         iapply auth.authWBackendOk_of_R
@@ -810,11 +810,14 @@ theorem authStoreKitP_on
         iapply HwAt $$ %abl' %lg' %W' %Pk' %f' [] HB' Hhk' []
         · iunfold ablOn; iframe Hb Hl
         ipureintro; exact Hf'
-      iunfold adminW
-      iapply apply.isAuthStepsX_of_authInvTB hEnableB hUserAddB hRoleAddB hUserGrantRoleB
-        hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB stp R (.on γa) Pk' f' (auth.authWTok γc) (backend.wbTok d.γB)
-        (beOn d.be)
-        $$ [$Hpkg $Hinv]
+      iframe Hwa
+      -- (I-A, I-L) the steps with the contract outside their resource (`authStepsX_adminW`)
+      iapply (authStepsX_adminW hEnableB hUserAddB hRoleAddB hUserGrantRoleB
+        hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB stp R (.on γa) d.be Pk' f' (auth.authWTok γc) (backend.wbTok d.γB))
+      iframe Hpkg Hinv
+      isplitr
+      · iapply getUserAt_of_wbAt; iexact Hwa
+      iintro !> %_; iexact Hwa
     -- (P6.2) what an install needs: the lifecycle at the backend's open share, the hook clause,
     -- the admin steps at any backend
     ihave #Htot' := Htot
@@ -823,11 +826,10 @@ theorem authStoreKitP_on
     iunfold authInstallPre
     iframe Hlife HwAt HLend Hci
     iunfold authStepsAny
-    iintro !> %bel %Pk' %f' %T' %Wb'
-    iunfold adminW
-    iapply apply.isAuthStepsX_of_authInvTB hEnableB hUserAddB hRoleAddB hUserGrantRoleB
-      hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB stp R (.on γa) Pk' f' T' Wb' (beOn bel)
-      $$ [$Hpkg $Hinv]
+    iintro !> %G' %bel %Pk' %f' %T' %Wb' %_ #Hgu #Hwr
+    iapply (authStepsX_adminW hEnableB hUserAddB hRoleAddB hUserGrantRoleB
+        hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB stp R (.on γa) bel Pk' f' T' Wb')
+    iframe Hpkg Hinv Hgu Hwr
   iapply HΦ
   iframe Hopen Hhook
   isplitr
