@@ -799,6 +799,45 @@ def bootBackendRowsRAtXQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     "Hpath" ∷ Hp ∗
     "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir'))
 
+/-- **`bootBackendRows` at split `applyThreadQ γA q`** (selected first-start row; plain `bootBackendRows`
+stays unchanged at `applyThread`, and `bootBackendRowsQ ... (1/2)` coincides with it). -/
+def bootBackendRowsQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
+    (γA : ApplyNames) (q : Qp) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster)
+    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
+    (Hp : IProp GF := backend.bPath d.γB.db (config.backendPathOf cfg.DataDir')) (rd : Bool := false) : IProp GF :=
+  iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
+    "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#Hcons" ∷ inv applyN (consInv γA Rw Lk) ∗
+    "#Hbh" ∷ (∃ lgh : Loc, storage.isBackendHooks bk.beHooks'
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩
+      lgh) ∗
+    "Hthr" ∷ applyThreadQ γA q ⟨γA.m0.1, γA.m0.1, W64 0, false⟩ ∗
+    "Happ" ∷ ciApplying cil (W64 0) (W64 0) ∗ "Hown" ∷ ciOwner cil bk.be' ∗
+    "Hrt" ∷ ciRaftTerm γA.ci (W64 0) ∗
+    "HmetaB" ∷ (metaSlot d.γB d.P d.be -∗ applyMeta γA bk.be') ∗
+    "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P ∧
+      γA.rd = rd⌝ ∗
+    "#HmetaSnap" ∷ □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
+        backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+        backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
+          applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
+    "%Hbe" ∷ ⌜bk.be' = interface.mkOk
+        (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be ∧
+      mvcc.bridgeParams d.P ∧ ciKeys d.P ∧ storage.hooksParams d.P ∧
+      d.P.Wf ∧ d.P.limit = storage.openLimit cfg ∧
+      mvcc.leaseParams d.P ∧
+      d.P.has mvcc.alarmBI ∧ d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧
+      d.P.has mvcc.authRolesBI ∧
+      d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI⌝ ∗
+    "#HhkAt" ∷ backend.hooksAt d.be (storage.hooksIface bk.beHooks') ∗
+    "Hlate" ∷ mvcc.api.mvccWReg d.gx ∗
+    "Hpath" ∷ Hp ∗
+    "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir'))
+
 end coreQ
 
 end EtcdGrove
