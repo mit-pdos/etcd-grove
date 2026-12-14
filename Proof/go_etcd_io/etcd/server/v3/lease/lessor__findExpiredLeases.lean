@@ -30,8 +30,8 @@ theorem lease.lessor.findExpiredLeases.wp_proof
     (hEE : lease.lessor.expireExists.spec (GF := GF) (hG := hG))
     (hExp : lease.Lease.expired.spec (GF := GF) (hG := hG)) :
     lease.lessor.findExpiredLeases.spec (GF := GF) (hG := hG) := by
-  intro start cap lp lm np γl dm dn q M ri limit
-  wp_start as ⟨Hlm, HM, Hnp, Hn, #Hri, #Hlos, Hmeta, Htt, %Htb, Hsrc⟩
+  intro start cap lp lm np γl dm dn q M dc ri limit
+  wp_start as ⟨Hlm, HM, Hnp, Hn, #Hri, #Hlos, Hmeta, Htt, %Htb, Hsrc, %Hdc, Htm⟩
   iunfold lease.runTieSrc at Hsrc
   icases Hsrc with #Hsrc
   -- (#90 D1a P3a1) the bit: the shared no-expiry condition, decided classically
@@ -45,8 +45,8 @@ theorem lease.lessor.findExpiredLeases.wp_proof
       "Hlm" ∷ lF go!"leaseMap" lp ↦{dm} lm ∗ "HM" ∷ lm ↦${dm} M ∗
       "Hnp" ∷ lF go!"leaseExpiredNotifier" lp ↦{dn} np ∗ "Hn" ∷ notifierAt np 1 ∗
       "Hmeta" ∷ ([∗map] id ↦ l ∈ M, leaseMeta γl id l q) ∗ "Htt" ∷ levelTok leaseLvl ∗
-      "%Hps" ∷ ⌜(ps ≠ [] → ¬ lease.noExpiryCond start cap) ∧ ∀ p ∈ ps, ∃ id, M.lookup id = some p⌝)
-    $$ [leases Hs0 Hc0 Hlm HM Hnp Hn Hmeta Htt]
+      "Htm" ∷ lessorTimeMuT γl M dc q ∗ "%Hps" ∷ ⌜(ps ≠ [] → ¬ lease.noExpiryCond start cap) ∧ ∀ p ∈ ps, ∃ id, M.lookup id = some p⌝)
+    $$ [leases Hs0 Hc0 Hlm HM Hnp Hn Hmeta Htt Htm]
   · iexists s0, (List.replicate (sint.nat (W64 0)) (zero_val Loc))
     iframe
     ipureintro; simp
@@ -86,7 +86,7 @@ theorem lease.lessor.findExpiredLeases.wp_proof
     (try iexists s, ps)
     (try iframe)
     ipureintro; exact Hps
-  (try wp_auto)
+  wp_auto_lc 2
   icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) γl i x q) hid).1 $$ Hmeta
     with ⟨Hml, Hmeta⟩
   ihave #Hlo := BigSepM.bigSepM_lookup (Φ := fun _ x => isLeaseObj (GF := GF) γl x) hid $$ Hlos
@@ -95,27 +95,30 @@ theorem lease.lessor.findExpiredLeases.wp_proof
   -- (nx, D1; #90 D1a P3a1) `expired()` at the condition's bit: its true answer refutes the condition. The tie, by
   -- the disjunct that holds: `leasesNoExpiry` (the single-member examples), the run bound (`runTieSrc`), or neither
   -- (the bit off)
-  ihave ⟨Htie, Hml⟩ : iprop(lease.remCondTie (GF := GF) cap nxb (some (DFrac.own q.half, e)) ∗
-      leaseMetaAt γl id l q e oa) $$ [Hml]
+  ihave Htie : iprop(|={⊤}=> lease.remCondTie (GF := GF) cap nxb (some (DFrac.own q.half, e)) ∗
+      lessorTimeMuT γl M dc q ∗ xexpFrag γl id q (xv e)) $$ [Hlc1 Hlc2 Htm Hxe]
   · by_cases hL : leasesNoExpiry
-    · isplitl []
-      · iapply (lease.remCondTie_simple (GF := GF) cap nxb _ (fun _ => hL))
-      · iexact Hml
+    · imodintro
+      iframe Htm Hxe
+      iapply (lease.remCondTie_simple (GF := GF) cap nxb _ (fun _ => hL))
     by_cases hR : ClockStepSat (etcdLeaseRS start) ∧ cap = true
     · have h1 : nxb = true := hnxb.2 (Or.inr hR)
       subst h1
-      icases Hsrc $$ %hR %hL %id %l %e %oa Hml with ⟨Hml, Hrt⟩
-      isplitl [Hrt]
-      · iunfold lease.remCondTie; iright; iexact Hrt
-      · iexact Hml
+      imod Hsrc $$ %hR %hL %M %dc %id %e %Hdc Htm Hxe with Hres
+      imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 Hres with Hres
+      imod lc_fupd_elim_later (E := ⊤) $$ Hlc2 Hres with ⟨Htm, Hxe, Hrt⟩
+      imodintro
+      iframe Htm Hxe
+      iunfold lease.remCondTie; iright; iexact Hrt
     · have h0 : nxb = false := by
         cases nxb
         · rfl
         · exact absurd (hnxb.1 rfl) (by unfold lease.noExpiryCond; exact fun h => h.elim hL hR)
       subst h0
-      isplitl []
-      · iapply (lease.remCondTie_simple (GF := GF) cap false _ (fun h => nomatch h))
-      · iexact Hml
+      imodintro
+      iframe Htm Hxe
+      iapply (lease.remCondTie_simple (GF := GF) cap false _ (fun h => nomatch h))
+  imod Htie with ⟨Htie, Htm, Hxe⟩
   wp_apply (hExp start cap nxb hnxb.1 γl l id q e oa clockMinReading _ (.inl rfl))
       $$ [$Hmin0 $Hpkg $Hlo $Hml $Htt $Htie] as %b ⟨Hml, Htt, %Hb, -⟩
   · ipureintro; exact Htb

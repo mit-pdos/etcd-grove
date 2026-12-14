@@ -49,6 +49,7 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 /-- **What a `Remaining` call at the bit `nx` needs**, by the disjunct of `noExpiryCond` that holds: nothing past
 `leasesNoExpiry` itself (left), or the run bound's anchor `remRunTie` (right, which is `⌜nx = false⌝` when the
@@ -66,16 +67,18 @@ theorem lease.remCondTie_simple (cap nx : Bool) (oe : Option (DFrac × _root_.Pe
   · ileft; ipureintro; exact h rfl
 
 /-- **The right disjunct's tie source** for a reader of the lessor's map at share `q` (the expiry loop's
-`findExpiredLeases`): under the run bound and the cap, and with `leasesNoExpiry` false, every lease's state
-`leaseMetaAt` (kept) gives `remRunTie` at the bit on, for the share `Lease.expired` lends.
-(#90 lease-timing, D1a G1) OPEN: addSec keeps mono under TTL ≤ cap and the wall clock ≤ 2125 (ReadingCond;
-packet §4, fix12); G2, the cap tie at the lessor (`lessorTtlPin`). P3a2 proves it from the lessor's invariant
-(`xhistLb_ext`, `xTie`); until then only `cap = false` supplies it (`runTieSrc_false`). -/
+`findExpiredLeases`): under the run bound and the cap, and with `leasesNoExpiry` false, a reader holding `le.mu`'s
+time share `lessorTimeMuT γl M dc q` while primary (`dc ≠ nil`) and a lease's record `xexpFrag γl id q (xv e)` (both
+given back) gets, after an update and two steps (the TTL record's saved predicate is under the invariant's later; #90 D1 (a) P3a2h), `remRunTie` at the bit on for the share `Lease.expired` lends (the
+anchor and TTL of the history's last entry, `xhistLb_ext_ttl`; its `m` by the expiry tie `xTie`, or the record's wall
+by `xMonoCap`). (#90 D1 (a) P3a2g) Made by `runTieSrc_of_mu` (`RunTieSrc.lean`) from the lessor's invariant, its TTL
+pin with the law at `cap` and `lessorCap γl cap`; at `cap = false` trivially (`runTieSrc_false`). -/
 def lease.runTieSrc (γl : GName) (q : Qp) (start : Nat) (cap : Bool) : IProp GF :=
   iprop(□ (⌜ClockStepSat (etcdLeaseRS start) ∧ cap = true⌝ -∗ ⌜¬ leasesNoExpiry⌝ -∗
-    ∀ (id : w64) (l : Loc) (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
-      leaseMetaAt γl id l q e oa -∗
-        leaseMetaAt γl id l q e oa ∗ remRunTie cap true (some (DFrac.own q.half, e))))
+    ∀ (M : GMap w64 Loc) (dc : GoChan) (id : w64) (e : _root_.Perennial.time.Time),
+      ⌜dc ≠ chan.nil⌝ -∗ lessorTimeMuT γl M dc q -∗ xexpFrag γl id q (xv e) -∗
+        |={⊤}=> ▷ ▷ (lessorTimeMuT γl M dc q ∗ xexpFrag γl id q (xv e) ∗
+          remRunTie cap true (some (DFrac.own q.half, e)))))
 
 theorem lease.runTieSrc_false (γl : GName) (q : Qp) (start : Nat) :
     ⊢ lease.runTieSrc (GF := GF) γl q start false := by

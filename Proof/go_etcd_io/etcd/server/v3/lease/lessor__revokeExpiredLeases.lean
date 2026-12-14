@@ -93,12 +93,14 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   imodintro
   -- (#90 lease-timing, D1a P3b) OPEN: the condition's left disjunct only (`cap = false`: `noExpiryCond` is
   -- `leasesNoExpiry`); P3b passes the boot's `start` and `γk.lt.cap`, with the lessor's `runTieSrc`
-  wp_apply (hFind 0 false lp lm np γl (DFrac.own sync.rfrac) (DFrac.own sync.rfrac.half) sync.rfrac M ri _)
-    $$ [$Hpkg $Hlm $HM $Hnp $Hn $Hri $Hls $Hmeta $Htt]
-    as %sl ⟨Hlm, HM, Hnp, Hn, Hmeta, Htt, %ps, Hsl, Hslc, %Hps⟩
+  wp_apply (hFind 0 false lp lm np γl (DFrac.own sync.rfrac) (DFrac.own sync.rfrac.half) sync.rfrac M dc ri _)
+    $$ [$Hpkg $Hlm $HM $Hnp $Hn $Hri $Hls $Hmeta $Htt $Htm]
+    as %sl ⟨Hlm, HM, Hnp, Hn, Hmeta, Htt, Htm, %ps, Hsl, Hslc, %Hps⟩
   · isplitr
     · ipureintro; exact Htb
-    iapply (lease.runTieSrc_false (GF := GF) γl sync.rfrac 0)
+    isplitl []
+    · iapply (lease.runTieSrc_false (GF := GF) γl sync.rfrac 0)
+    ipureintro; exact hdc
   iapply fupd_wp
   imod (notif_rclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hn $Hnp2 $Hntk] with ⟨Hns, Htok⟩
   imodintro

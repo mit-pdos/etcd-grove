@@ -3075,6 +3075,68 @@ theorem xhistLb_ext (γl : GName) (id : w64) (h : List XEntry) (x : XEntry) (E :
     ipureintro; exact HSlH
   imodintro
   iexact Hb
+
+/-- (#90 lease-timing, D1 (a) P3a2g) **`xhistLb_ext` with the entry's TTL** (`ttlRec_nx`, the pin's law at `nx`), in
+one opening of the time invariant: what `runTieSrc_of_mu` gives `remRunTie`. Two laters (P3a2h): the entry's `ttlRec` is
+under the invariant's, and `ttlRec_nx` adds its own (the saved predicates' agreement). -/
+theorem xhistLb_ext_ttl (γl : GName) (Wt : GName → w64 → Int → IProp GF) (nx : Bool) (id : w64) (h : List XEntry)
+    (x : XEntry) (E : CoPset) (hE : ↑lessorTimeN ⊆ E) (hx : x ∈ h) :
+    lessorRdInv (GF := GF) γl ∗ xhistLb γl id h ∗ lessorTtlPin γl Wt ∗
+      □ (∀ (id' : w64) (t' : Int), Wt γl id' t' -∗ ⌜nx = true → t' = 946080000⌝) ⊢
+      |={E}=> ▷ ▷ ∃ b : w64 × Nat, xAnchor b ∗ ⌜xS3 → sint.Z b.1 + x.t * 1000000000 ≤ x.m⌝ ∗
+        ⌜nx = true → x.t = 946080000⌝ := by
+  unfold lessorRdInv xhistLb
+  iintro ⟨⟨%γr, #HpR, -, -, #Hti⟩, ⟨%γt, %γh, #Hp, #He, #Hlb⟩, #HWp, #Hlaw⟩
+  ihave %Eγ := lessorPinR_T γl γr γt $$ [$HpR $Hp]
+  subst Eγ
+  iinv Hti with Hb Hclose
+  all_goals (try exact hE)
+  iunfold lessorTimeInv at Hb
+  icases Hb with ⟨%H, %Sl, %Ee, %Es, %f, >Hxh, >Hsl, >Hee, >Hes, >Hfz, Hbs, >%HSlH, Hsls, Hwss⟩
+  ihave %HH := ghost_map_lookup $$ Hxh He
+  ihave Hbs := (BigSepM.bigSepM_later (PROP := IProp GF)).1 $$ Hbs
+  icases (BigSepM.bigSepM_lookup_acc HH).1 $$ Hbs with ⟨Hb, Hacc⟩
+  icases Hb with ⟨%hc, >Hi, Hok, >%Hslf⟩
+  ihave %Hpre := mono_list_auth_lb_valid γh _ hc h $$ Hi Hlb
+  iunfold xhistOk at Hok
+  icases Hok with ⟨>%Hpure, #Hl, Hsa⟩
+  ihave Hx := (later_mono (BigSepL.bigSepL_mem_acc (Φ := fun y => iprop(⌜entryOk y⌝ ∗ xAnchor (GF := GF) y.a ∗
+      xPayload γl id y ∗ ttlRec γl id y.t)) (Hpre.2.subset hx))) $$ Hl
+  icases Hx with ⟨Hx0, -⟩
+  icases Hx0 with ⟨-, #Ha, #Hpl, #Hr⟩
+  ihave #Hb : ▷ ▷ (∃ b : w64 × Nat, xAnchor (GF := GF) b ∗ ⌜xS3 → sint.Z b.1 + x.t * 1000000000 ≤ x.m⌝ ∗
+      ⌜nx = true → x.t = 946080000⌝) $$ []
+  · inext
+    ihave ⟨%b, #Hab, %Hbx⟩ : iprop(∃ b : w64 × Nat, xAnchor (GF := GF) b ∗
+        ⌜xS3 → sint.Z b.1 + x.t * 1000000000 ≤ x.m⌝) $$ []
+    · iapply (xPayload_ext (GF := GF) γl id x); isplitl []
+      · iexact Ha
+      iexact Hpl
+    ihave #Ht := ttlRec_nx γl Wt nx id x.t $$ [$HWp $Hlaw $Hr]
+    inext
+    iexists b
+    iframe Hab
+    isplitr
+    · ipureintro; exact Hbx
+    iexact Ht
+  ihave Hbs := Hacc $$ [Hi Hsa]
+  · inext
+    iexists hc
+    iframe Hi
+    isplitl [Hsa]
+    · iunfold xhistOk
+      isplitr
+      · ipureintro; exact Hpure
+      iframe Hl Hsa
+    ipureintro; exact Hslf
+  imod Hclose $$ [Hxh Hsl Hee Hes Hfz Hbs Hsls Hwss] with -
+  · inext
+    iunfold lessorTimeInv
+    iexists H, Sl, Ee, Es, f
+    iframe Hxh Hsl Hee Hes Hfz Hbs Hsls Hwss
+    ipureintro; exact HSlH
+  imodintro
+  iexact Hb
 /-- (#90 r22) **A history's state during `Promote`'s appends**: once the lease is done (`dn`, its `.promote` entry
 appended), the tie at the new epoch `ε` and `promoteFacts`; before, no entry of `ε`. (#90 r25, r26) Once done, the
 last entry is a `.promote` entry of `ε` (`Promote`'s, the last append), whose anchor reading is at most `mb` under
