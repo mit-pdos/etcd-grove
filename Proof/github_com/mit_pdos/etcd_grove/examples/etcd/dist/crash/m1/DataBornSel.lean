@@ -1893,16 +1893,46 @@ theorem selectedStore_renStep [HasExt idIssueExt]
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
     (selectedStore c img eqD WLb L γd γf ic γ).Tkn old J j D ∗
       (∃ m : Membership, confAt c.γ.cl (uint.nat j) m ∗ confRowW c.γ.cl j D m) ∗ □ WLb L γf (uint.nat j) ⊢
-      ∃ ρ : GName, renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (config.backendPathOf c.dd)
+      ∃ (ρ : GName) (g : DataGB), ⌜gnAtB g γf⌝ ∗ dataStoreB c img eqD L g γd γf (WLb L γf) ∗
+        bornMember c L γd ∗ renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (config.backendPathOf c.dd)
         γo (some (1 : Qp).half) (some srvRowShare) J F
         (fun i => iprop(selectedTakenAt true c img eqD L γd γf (WLb L γf) old J j D ρ γ ∗
           bornInstallReceipt c L γd j ∗ F i)) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   simp only [selectedStore, bornSrvStore]
   iintro ⟨⟨%ρ, Htk⟩, Hconf, Hwl⟩
-  iexists ρ
+  isimp only [selectedTakenAt, bornTakenAt] at Htk
+  icases Htk with ⟨%g, %a, %r, %γB, %hx, #Hs, Hv, #Hm, Hrest⟩
+  iexists ρ, g
+  iframe Hs Hm
+  isplitr; · ipureintro; exact hx.1
   iapply bornInstall_renStepAt c img eqD L γd γf (WLb L γf) j J old D γo F dsn hdst hlive (some ρ)
-    (fun γb r γB => selectedWriterB c γb r γB ρ γ) hImg $$ [$Htk $Hconf $Hwl]
+    (fun γb r γB => selectedWriterB c γb r γB ρ γ) hImg $$ [Hv Hrest $Hconf $Hwl]
+  iunfold bornTakenAt
+  iexists g, a, r, γB
+  iframe Hs Hv Hm Hrest
+  ipureintro; exact hx
+
+/-- I-S. The open's internal output retains the old guard while the
+filesystem returns its remaining directory share. -/
+def selectedOpenQu (L : GooseLocalGS GF) (g : DataGB) (γf : GName) (WLb : Nat → IProp GF)
+    (γt γc ρ : GName) (γ : ApplyNames) (J : Ino) (u : Nat)
+    (y : Option (Nat × Nat × Ino) × Ino) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  iprop(⌜y.1 = none⌝ ∗ ghostVar g.γv (1 : Qp).half
+    (BornPh.running none none u (γt, y.2, some u, γc) false (some ρ)) ∗
+    (pendingGuard γ γ.ph (1 : Qp).half.half ∗ □ (∀ k : w64, ⌜uint.nat k ≤ u⌝ -∗ rmTB γf WLb k)) ∗
+    onFs (iprop(∃ h : NamesH, ⌜h.cur !! go!"db" = some (.file y.2)⌝ ∗
+      osNames (L := atCtxD L) J (.only [go!"db"]) (.own Qp.quarter) h)))
+
+/-- I-S, I-L. The same receipt with the reassembled path, ready for SetBackend. -/
+def selectedOpenQo (L : GooseLocalGS GF) (g : DataGB) (γf : GName) (WLb : Nat → IProp GF)
+    (γt γc ρ : GName) (γ : ApplyNames) (J : Ino) (u : Nat) (path : GoString)
+    (y : Option (Nat × Nat × Ino) × Ino) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  iprop(ghostVar g.γv (1 : Qp).half (BornPh.running none none u (γt, y.2, some u, γc) false (some ρ)) ∗
+    pendingGuard γ γ.ph (1 : Qp).half.half ∗ onFs (nameAtFQJ path srvRowShare y.2 J) ∗
+    □ (∀ k : w64, ⌜uint.nat k ≤ u⌝ -∗ rmTB γf WLb k))
 
 /-- I-B, I-L, I-S. Live SetBackend. On a successful durable open,
 bornInstall_openCommit gives the outgoing guard to the file receipt.
@@ -1921,10 +1951,7 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
     let md := pendingMd c γc g.γb ρ (some u) γ π (1 : Qp).half.half gic gout γt
     let R := fun i' => iprop(onFs (nameAtFQJ path srvRowShare i' J) ∗
       □ (∀ k : w64, ⌜uint.nat k ≤ u⌝ -∗ rmTB γf WLb k))
-    let Qo := fun x : Option (Nat × Nat × Ino) × Ino =>
-      iprop(ghostVar g.γv (1 : Qp).half
-          (BornPh.running none none u (γt, x.2, some u, γc) false (some ρ)) ∗
-        pendingGuard γ γ.ph (1 : Qp).half.half ∗ R x.2);
+    let Qo := selectedOpenQo L g γf WLb γt γc ρ γ J u path;
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bornMember c L γd -∗
       inv applyN (consInv γ TRow.triv Lk) -∗
       openOutM path γB P W Pk false Qo i md Pr Hk -∗
@@ -1938,6 +1965,7 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   iintro #Hs #Hmem #Hi Hout Hst Hnc
   iunfold openOutM at Hout
   isimp only [md, pendingMd] at Hout
+  isimp only [Qo, selectedOpenQo] at Hout
   icases Hout with ⟨#Hcmt, ⟨%oc, Hv, HG, HR⟩, Hdir⟩
   have he : (↑applyN : CoPset) ⊆ ⊤ ∖ ↑ciN := by
     intro q hq
@@ -1952,7 +1980,7 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
     dsimp only [pendingMd]
     iframe Hcmt Hdir
     iexists oc
-    iframe Hv HR
+    dsimp only [R]; iframe Hv HR
   imodintro
   iframe Hnc Hst Hwr
   iintro Hcu
@@ -1971,6 +1999,144 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   iunfold selectedWriterB
   iexists P, (W γB), (Pk γB), (Pk γB), (Pr γB), (kbStageIC c g.γb), (Hk γB), gic, gout
   iExactEq Hnew; rfl
+
+/-- I-S, I-B, I-L. The live file update starts with the logged rename.
+Its commit transfers the outgoing guard to the new open receipt. No
+apply-thread share is borrowed while the file operation can still retry. -/
+theorem selectedStore_open [HasExt idIssueExt]
+    (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (hW : ∀ a b, a ≤ b → (WLb b ⊢ WLb a))
+    (g : DataGB) (hg : gnAtB g γf) (γ : ApplyNames) (π : ApplyPhys)
+    (old J : Ino) (j : w64) (D : Data) (hlive : Robust.dbLive D)
+    (hImg : img L = srvImageM (hG := ⟨G, atCtxD L⟩) c.γ)
+    (ρ0 γt γc ρ gic gout : GName) (F : Ino → IProp GF) (is : Ino)
+    (P : BParams) (W Pk : BNames → IProp GF) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
+    let path := config.backendPathOf c.dd;
+    let u := uint.nat j;
+    let md := pendingMd c γc g.γb ρ (some u) γ π (1 : Qp).half.half gic gout γt;
+    let M := iprop(pendingGuard γ γ.ph (1 : Qp).half.half ∗
+      □ (∀ k : w64, ⌜uint.nat k ≤ u⌝ -∗ rmTB γf WLb k));
+    let Z := fun i => iprop(pendingGuard γ γ.ph (1 : Qp).half.half ∗
+      onFs (nameAtFQJ path srvRowShare i J) ∗ □ (∀ k : w64, ⌜uint.nat k ≤ u⌝ -∗ rmTB γf WLb k));
+    let Qr := fun i => iprop(selectedTakenAt true c img eqD L γd γf WLb old J j D ρ0 γ ∗
+      bornInstallReceipt c L γd j ∗ F i);
+    let Qu := selectedOpenQu L g γf WLb γt γc ρ γ J u;
+    let Qo := selectedOpenQo L g γf WLb γt γc ρ γ J u path;
+    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗ floorNz γf -∗
+      srvLive ρ -∗ dghostVar π.wr (DFrac.own 1) false -∗ token γt -∗
+      monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) -∗
+      savedPredOwn gic DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
+      savedPredOwn gout DFrac.discard (pendingOut ρ γc) -∗
+      fileAtID path srvRowShare is J Qr -∗ £ 3 -∗ newFileM path false D Qu Qo P W Pk md := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  intro path u md M Z Qr Qu Qo
+  iintro #Hs #Hcl #Hnz Hl Hwr Ht Hcap #Hic #Hout Hfile Hlc
+  ihave #Hstore := Hs
+  iunfold dataStoreB at Hs
+  icases Hs with ⟨-, %hsto, -⟩
+  obtain ⟨cf, hfs⟩ := hsto.2.1
+  haveI : FsNoErrAll := by
+    have hS : cf.S = (inferInstance : ExtSemantics fsExt) :=
+      cf.has.sem_eq.symm.trans (inferInstance : HasExt fsExt).sem_eq
+    have h1 := cf.ne; rw [hS] at h1; exact h1
+  iunfold fileAtID at Hfile
+  isimp only [onFs_eq, Qr, selectedTakenAt, bornTakenAt] at Hfile
+  icases Hfile with ⟨Hname, ⟨%g0, %a, %r, %γB, %hx, -, Hv, -, #Hwriter, -, #Hlit, #Himg, -, Hroots⟩, #Hrec, -⟩
+  have eg := gnAtB_agree hx.1 hg
+  subst g0
+  obtain ⟨γo, i0, r0, γc0⟩ := r
+  have ei : i0 = old := hx.2.1
+  subst i0
+  iunfold selectedWriterB at Hwriter
+  icases Hwriter with ⟨%P0, %W0, %Pk0, %Pkh0, %Pr0, %IC, %Hk0, %gic0, %gout0, #Hcmt⟩
+  iunfold cmtInvKcH at Hcmt
+  icases Hcmt with ⟨-, -, -, -, -, -, #Hlast⟩
+  icases (lc_split (n := 1) (m := 2)).1 $$ Hlc with ⟨-, Hlc⟩
+  icases (lc_split (n := 1) (m := 1)).1 $$ Hlc with ⟨H1, H2⟩
+  ihave Hlive := bornInstall_open_sel c img eqD L g γd γf WLb hW hImg γ π M Z γo γc0 ρ0 r0 old a
+    γB P0 W0 Pk0 Pkh0 Pr0 Hk0 γt γc ρ gic gout j D is J hlive hx.2.2 hg P W Pk
+    $$ Hstore Hcl [] [] Hlast Hl [Hwr] Hlit Himg [] Hroots Ht Hcap Hic Hout H1 H2 [Hname Hv]
+  · iintro HG - #Hrm; imodintro; dsimp only [M]; iframe HG Hrm
+  · iintro %i ⟨HG, #Hrm⟩ Hpath; dsimp only [Z]; iframe HG Hpath Hrm
+  · iunfold pendingGuard; ileft; iexact Hwr
+  · iintro !> -; iexact Hnz
+  · iunfold fileAtID
+    isimp only [onFs_eq]
+    iframe Hname Hv Hrec
+  iExactEq Hlive; rfl
+
+/-- I-S, I-B, I-L. Carry a taken ticket through the live install. Choose
+the replacement names once, before the rename. The same file predicates
+connect the rename to newFileM and its result to the SetBackend update.
+The backend lock and hook predicates remain parameters of the caller. -/
+theorem selectedStore_install [HasExt idIssueExt]
+    (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
+    (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
+    (hW : ∀ a b, a ≤ b → (WLb L γf b ⊢ WLb L γf a))
+    (ic : Cluster → Prop) (g : DataGB) (hg : gnAtB g γf)
+    (γ : ApplyNames) (π : ApplyPhys) (j : w64) (J old : Ino) (D : Data)
+    (γo : DBNames) (F : Ino → IProp GF) (hlive : Robust.dbLive D)
+    (hImg : img L = srvImageM (hG := ⟨G, atCtxD L⟩) c.γ) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
+    let path := config.backendPathOf c.dd;
+    let E := ((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN;
+    ⊢ bootClosed g.γb -∗ floorNz γf -∗ dghostVar π.wr (DFrac.own 1) false -∗
+      □ WLb L γf (uint.nat j) -∗
+      (∃ m : Membership, confAt c.γ.cl (uint.nat j) m ∗ confRowW c.γ.cl j D m) -∗
+      (selectedStore c img eqD WLb L γd γf ic γ).Tkn old J j D -∗
+      |==> ∃ (γt γc ρ gic gout : GName) (Qr : Ino → IProp GF)
+               (Qu Qo : Option (Nat × Nat × Ino) × Ino → IProp GF),
+        renStep (snap.snapDBPath (config.snapDirOf c.dd) j) path γo
+          (some (1 : Qp).half) (some srvRowShare) J F Qr ∗
+        (∀ is : Ino, fileAtID path srvRowShare is J Qr -∗ £ 3 -∗
+          ∀ (P : BParams) (W Pk : BNames → IProp GF),
+          newFileM path false D Qu Qo P W Pk
+            (pendingMd c γc g.γb ρ (some (uint.nat j)) γ π (1 : Qp).half.half gic gout γt)) ∗
+        (∀ (i : Ino) (γB : BNames) (P : BParams) (W Pk : BNames → IProp GF)
+            (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
+            (Lk : TLink GF) (s : ApplyState),
+          inv applyN (consInv γ TRow.triv Lk) -∗
+          openOutM path γB P W Pk false Qo i
+            (pendingMd c γc g.γb ρ (some (uint.nat j)) γ π (1 : Qp).half.half gic gout γt) Pr Hk -∗
+          applyThreadQ γ (1 : Qp).half.half s -∗
+          |NC={⊤ ∖ ↑ciN, E}=> applyThread γ s ∗ dghostVar π.wr (DFrac.own 1) false ∗
+            (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
+              (selectedStore c img eqD WLb L γd γf ic (γ.withPh (futPhys π γB))).Tk γB i J j ∗
+              onFs (nameAtFQJ path srvRowShare i J) ∗
+              □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf (WLb L γf) k))) := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  intro path E
+  iintro #Hcl #Hnz Hwr #Hwl Hconf Htk
+  icases selectedStore_renStep c img eqD WLb L γd γf ic γ j J old D γo F
+    (config.snapDirOf c.dd) rfl hlive hImg $$ [$Htk $Hconf $Hwl] with ⟨%ρ0, %g0, %hg0, #Hs, #Hmem, Hren⟩
+  have eg := gnAtB_agree hg0 hg
+  subst g0
+  imod dghostVar_alloc (GF := GF) false with ⟨%ρ, Hl⟩
+  imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
+  imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D)) with ⟨%γc, Hcap, -⟩
+  imod saved_pred_alloc (GF := GF) (fun x : Data × Data => kbStageIC c g.γb x.1 x.2)
+    DFrac.discard DFrac.valid_discard with ⟨%gic, #Hic⟩
+  imod saved_pred_alloc (GF := GF) (pendingOut ρ γc) DFrac.discard DFrac.valid_discard with ⟨%gout, #Hout⟩
+  let u := uint.nat j
+  let Qr := fun i => iprop(selectedTakenAt true c img eqD L γd γf (WLb L γf) old J j D ρ0 γ ∗
+      bornInstallReceipt c L γd j ∗ F i)
+  let Qu := selectedOpenQu L g γf (WLb L γf) γt γc ρ γ J u
+  let Qo := selectedOpenQo L g γf (WLb L γf) γt γc ρ γ J u path
+  imodintro
+  iexists γt, γc, ρ, gic, gout, Qr, Qu, Qo
+  isplitl [Hren]; · iExactEq Hren; rfl
+  isplitl [Hl Hwr Ht Hcap]
+  · iintro %is Hfile Hlc %P %W %Pk
+    iapply selectedStore_open c img eqD L γd γf (WLb L γf) hW g hg γ π old J j D hlive hImg
+      ρ0 γt γc ρ gic gout F is P W Pk $$ Hs Hcl Hnz [Hl] Hwr Ht Hcap Hic Hout Hfile Hlc
+    iunfold srvLive; iexact Hl
+  iintro %i %γB %P %W %Pk %Pr %Hk %Lk %s Hi Hopen Hst
+  ihave Hres := selectedStore_swap c img eqD L γd γf (WLb L γf) g hg j J γt γc ρ gic gout γ π
+    Lk s i γB P W Pk Pr Hk $$ Hs Hmem Hi Hopen Hst
+  iExactEq Hres; rfl
 
 end modeSel
 
