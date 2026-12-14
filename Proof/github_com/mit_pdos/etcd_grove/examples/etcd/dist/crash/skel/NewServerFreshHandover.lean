@@ -83,15 +83,22 @@ def freshTicket (K : RestartSeam GF) (γB : backend.BNames) (i0 : Fs.Ino) (L : G
   iprop(∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (srv : Loc) (c0 : Nat) (J : Fs.Ino),
     ⌜R.cfgOk cfg⌝ -∗ srvCfgFieldAddr srv go!"DataDir" ↦□ cfg.DataDir' -∗ K.TkS srv c0 γB i0 J (W64 0))
 
+/-- The evidence returned by a backend open and consumed once, at fresh handover.
+The selected instance closes over the apply names chosen by the open. -/
+abbrev FreshBackendHo (GF : BundledGFunctors) :=
+  GooseLocalGS GF → GName → Loc → TLink GF → (backend.BNames → IProp GF) →
+    go_etcd_io.etcd.server.v3.config.ServerConfig → backend.BNames → Fs.Ino → IProp GF
+
 /-- (I-B, I-S; W45 Addendum 7, P1.b′) **The data store's handover at a floor named before it**: `ImgR.dataHandover.spec`
 at the floor `γf` of a persistent pin `P L γd γf` (the pre-open handle's, `dataHandoverPin.spec`). -/
-abbrev ImgR.dataHandoverAt.spec (KS : RestartSeams GF) (P : GooseLocalGS GF → GName → GName → IProp GF) : Prop :=
+abbrev ImgR.dataHandoverAt.spec (KS : RestartSeams GF) (P : GooseLocalGS GF → GName → GName → IProp GF)
+    (Ho : FreshBackendHo GF := fun L => (R.FD L).backendHoU) : Prop :=
   ∀ (L : GooseLocalGS GF) (E : CoPset) (γd γf : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (γB : backend.BNames) (i0 : Fs.Ino),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ∀ (RH WH RU FU : IProp GF) (γc γt γa : GName),
     ⊢ memberInvU R.K RH WH RU FU R.cl R.id γw γd γc γt γa -∗
-      snapAvailR (GF := GF) γa 0 -∗ P L γd γf -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg γB i0 -∗ R.PreD L γd ={E}=∗
+      snapAvailR (GF := GF) γa 0 -∗ P L γd γf -∗ (R.FD L).isDataStoreO γd -∗ Ho L γd bk Lk Ir cfg γB i0 -∗ R.PreD L γd ={E}=∗
       ∃ (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) (R.HN L γf) DS tokD⌝ ∗
         DS ∗ tokD ∗ freshTicket R (KS L γw γd γf) γB i0 L ∗ R.PinT L γf ∗
         -- (I-W; WAL lead 19, ledger "W02's `hWh` realized at the member") the boot pin the pending slot freezes, at an
@@ -117,7 +124,8 @@ lender") It opens the member invariant (one credit): arm `U` is refuted by recei
 `memberRaftU ∗ U` by the persistent refutation of `U` (raft's lend's), so arm `R` holds the mark `RHf`; its `γp` refutes
 the cell's StartNode arm, so the cell holds `PreR ∗ γs`. The mark `RH` and `γs` go to the WAL's handover (with the
 second credit), and `RHf` is closed with the mark it returns. -/
-theorem fresh_handoverAt (KS : RestartSeams GF) (P : GooseLocalGS GF → GName → GName → IProp GF) (hDhA : ImgR.dataHandoverAt.spec R KS P)
+theorem fresh_handoverAt (KS : RestartSeams GF) (P : GooseLocalGS GF → GName → GName → IProp GF)
+    {Ho : FreshBackendHo GF} (hDhA : ImgR.dataHandoverAt.spec R KS P Ho)
     (Rc : GooseLocalGS GF → GName → GName → IProp GF)
     (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF) (hWh : ImgR.walHandover.spec R Rc Rn)
     [hTw : ∀ L γ, Timeless (R.PreW L γ)] [hTd : ∀ L γ, Timeless (R.PreD L γ)]
@@ -130,7 +138,7 @@ theorem fresh_handoverAt (KS : RestartSeams GF) (P : GooseLocalGS GF → GName �
       P L γd γf -∗ freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗
       notCrashed (hC := L.goose_crashGS) -∗
       snapAvailR (GF := GF) γa 0 -∗ R.K.Clb C -∗ (R.FW L).walHandleHoU γw h -∗
-      (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg γB i0 ={⊤}=∗
+      (R.FD L).isDataStoreO γd -∗ Ho L γd bk Lk Ir cfg γB i0 ={⊤}=∗
       notCrashed (hC := L.goose_crashGS) ∗ R.CodeWF L γw γf h ∗ freshTicket R (KS L γw γd γf) γB i0 L ∗
         (∀ (νk : WalNamesK GF) (wh : WalH GF), □ Rn L γw γf νk wh -∗ rnWalViewKF νk rnViewK0 true) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
