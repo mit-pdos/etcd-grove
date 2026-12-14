@@ -13,6 +13,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterCompact
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterClosesQ
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterApplyCrLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterHookBatchLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterClaimSnapLinked
 
 @[expose] public section
 
@@ -58,13 +60,15 @@ theorem SnapshotRow.stopView [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.A
 `wp_batchCrRestart` at the tag (#92 7710777909: `selCrLink γil`, `savedWriterPr.P` at `boot.length`, `ciSavedAt g`,
 `srvCITriple`, `crHookAt srvCITriple q`, `rtClaimRow cl tag lw (IrB tag) (QB tag)`, the row's `be`, the loan channel),
 with its removal supply `hrm` (`memberSelected_rmT` at the selected mode) and `hQ` per tag. Hypotheses: the snapshot
-job `hAS` at those families (codex-1's piece 3, with the observer generation's switch), the mirror row's laws
-(agy-1's saved instance) and the freeze law per generation. The stop runs over the row's view
+job `hAS` at those families (codex-1's piece 3, with the observer generation's switch) and the mirror row's laws
+(agy-1's saved instance). The hook is `hookWithNames δ (crHookAt …)` at the server's initial apply names `δ`
+(codex-1 #92 7712102904: it keeps the names `applySnapshot` identifies the store by); the batch job is wrapped by
+`wp_batch_withNames δ`, the revoke law is `runRevokeLaw_any`, the freeze law `rtClaimRow_freeze` per tag. The stop runs over the row's view
 (`SnapshotRow.stopView`, its `carry` dropped; ledger "Amendment D1 run row at stop"), taking the window share and
 leaving the row's quarter with the row. -/
 theorem EtcdServer.wp_runCrRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
-    (γil g lw : GName) (qo : Option Qp) (L : SrvLent GF)
+    (γil g lw : GName) (qo : Option Qp) (L : SrvLent GF) (δ : ApplyNames)
     (IrB : Option Nat → backend.BNames → IProp GF) (QB : Option Nat → backend.BNames → w64 → IProp GF)
     (row : SnapshotRow (GF := GF)) (tag0 : Option Nat)
     (MirK : RNNames GF → w64 → Nat → IProp GF) (RtC : Cluster → w64 → w64 → IProp GF)
@@ -74,18 +78,19 @@ theorem EtcdServer.wp_runCrRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
     (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
-      (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (crRestartTMt lw IrB QB) tag RtC row.be crRestartChan)
+      (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag RtC row.be crRestartChan)
     (hKit : runKitLaw MirK srvCITriple (ciSavedAt g)) (hNext : runNextLaw (GF := GF) MirK) (hRtC : runRtCLaw MirK RtC)
     (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw (GF := GF) (ciSavedAt g))
-    (hRevL : runRevokeLaw (hG := hG) (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (crRestartTMt lw IrB QB))
-    (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (crRestartTMt lw IrB QB cl tag) (ciSavedAt g cl)) :
+    :
     EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
-      (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (crRestartTMt lw IrB QB) tag0 MirS crRestartChan row.be :=
-  EtcdServer.wp_runL_of_jobsF _ _ L qo (ciSavedAt g) srvCITriple (crHookAt srvCITriple (qo.getD (1 : Qp).half))
+      (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag0 MirS crRestartChan row.be :=
+  EtcdServer.wp_runL_of_jobsF _ _ L qo (ciSavedAt g) srvCITriple (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half)))
     (crRestartTMt lw IrB QB) tag0 MirK RtC MirS crRestartChan row.be
-    (fun tag => EtcdServer.wp_batchCrRestart γil g lw qo tag (IrB tag) (QB tag) L hmono (hrm tag) (hQ tag) row)
-    hAS hKit hNext hRtC hSeed hLS hRevL hFz row.own (SnapshotRow.stopView row)
+    (fun tag => wp_batch_withNames δ
+      (EtcdServer.wp_batchCrRestart γil g lw qo tag (IrB tag) (QB tag) L hmono (hrm tag) (hQ tag) row))
+    hAS hKit hNext hRtC hSeed hLS (runRevokeLaw_any _ _)
+    (fun cl tag => rtClaimRow_freeze cl tag lw (IrB tag) (QB tag) g (hQ tag)) row.own (SnapshotRow.stopView row)
 
 end linked
 
