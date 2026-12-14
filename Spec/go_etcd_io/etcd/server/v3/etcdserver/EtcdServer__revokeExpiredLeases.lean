@@ -43,15 +43,20 @@ thread token (`srvRevokeLevels`), the revocation's persistent bundle (`srvRevoke
 goroutines borrow from, the request side's views, the server context) and the caller's thread
 token, which it returns (its goroutines' reader slots come from pools backed by it). (Review round 1,
 NIT 1.1–1.2, 2026-11-06: the premises a `⌜…⌝` conjunct, until then Lean implications, and the lease
-mode alone, until then `srvRevokesLeases E ρ`.) -/
+mode alone, until then `srvRevokesLeases E ρ`.) (2026-12-14, ledger "Amendment D1 revoke and reload certificate":
+the fields at any hook predicate `HkS` and batch-lock data family `TMs`, until then `hookSpec` and `metaTMR cl`, so that
+`run` at the saved restart's families takes it.) -/
 abbrev EtcdServer.revokeExpiredLeases.spec : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (v : SrvFields) (γr : ReadNames) (γg : GoNames)
     (γcx : context.ContextNames) (rv : RunFields) (SP : IProp GF) (ls : GoSlice)
     -- (I-L; D67 lead 27) the server's fields at its installed rest predicate, whichever it is
-    (PrW : GMap GoString backend.BktData → IProp GF),
+    (PrW : GMap GoString backend.BktData → IProp GF)
+    -- (I-L; ledger "Amendment D1 revoke and reload certificate") and at its hook predicate and batch-lock data
+    -- family, whichever they are (the proof reads neither)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF) (TMs : TMFam GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvFieldsAtM s γ ci cl TM E ρ v (PrW := PrW) ∗ srvRunFieldsAt s γr γg γcx rv SP ∗
+      srvFieldsAtM s γ ci cl TM E ρ v (PrW := PrW) (HkS := HkS) (TMs := TMs) ∗ srvRunFieldsAt s γr γg γcx rv SP ∗
       lease.expiredLeases (srvGrantGuard E.lg ρ.kv.au) ls ∗
       srvRevokeCtx s E ρ γr γg ∗ ⌜ρ.rd.kv.lm = .revocable ∧ srvRevokeLevels (GF := GF) ∧ ρ.kv.au = false⌝ ∗
       threadTok }}

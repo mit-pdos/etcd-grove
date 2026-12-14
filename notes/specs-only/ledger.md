@@ -56933,6 +56933,20 @@ The swap must first rebind PrB as in 7687128068.
   `specBatch` as a hypothesis). Not done: the stop path stays at the defaults (`runStopLaw`, not expected to hold at the
   saved instance: there `stop_split`/`applyResStopRL`/`stopCleanupImage.spec` must go generic), and `runRevokeLaw` at the
   saved families needs `revokeExpiredLeases`'s proof restated over any `HkS`/`TMs` (it reads neither field).
+- Amendment D1 revoke and reload certificate (2026-12-14, zeldovich-4's slice; supersedes the previous bullet's
+  "Not done" for `runRevokeLaw`). Defect: `EtcdServer.revokeExpiredLeases.spec` took the server's fields
+  `srvFieldsAtM` at the default hook predicate `hookSpec` and batch-lock family `metaTMR cl`, so `runRevokeLaw HkS TMt`
+  (through `srvRevokeOpen`, which is that spec) held only at the defaults, while the proof reads neither field. Change:
+  the spec quantifies `HkS` and `TMs : TMFam` after `PrW` (inside the triple's binders, not as defaulted parameters:
+  `srvRevokeOpen` is the spec itself and the linked `EtcdServer.wp_revokeExpiredLeases` is stated at the spec's
+  parameters, so a generic open case needs the generic statement; at the defaults the old statement is an instance),
+  `srvFieldsAtM … (HkS := HkS) (TMs := TMs)`; its proof introduces the fields non-persistently (no `Persistent (HkS …)`
+  premise) and takes their persistent conjuncts as before. `runRevokeLaw_any HkS TMt` (`RunResL.lean`) from
+  `srvRevokeOpen_spec`; `runRevokeLaw_default` is its instance. Callers unchanged (`srvRevokeOpen_intro
+  EtcdServer.wp_revokeExpiredLeases` in `AdequacyMember`, `leaseexpiry`/`authlease` `MainLinked`; `Link.lean`
+  regenerates the same). Reload certificate: `runRtCLaw_saved g : runRtCLaw (savedMirK g) (fun cl j rt => srvRtCert cl j
+  rt)` (`SavedHookRun.lean`): `rnMirror`'s committed arm (its zero arm excluded by `rt ≠ 0`) is `srvRtCert` at `j`; the
+  row `savedMirK` is not read. `runRtCLaw`'s shape unchanged.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
