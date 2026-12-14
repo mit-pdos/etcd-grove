@@ -1050,7 +1050,7 @@ theorem bootstrapBackend.metaSnap_rdTrue_TM
 
 /-- I-B, I-L. `bootOpenLawRP` parameterized over CI predicate `CP` (taking `gBoot` and `γA`)
 and lock-data predicate `TM` (generic in `TM`, avoiding any reverse import of `m1`). -/
-def bootOpenLawRPTM [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+def bootOpenLawRPTM
     (cl : Cluster)
     (CP : GName → ApplyNames → w64 → w64 → w64 → IProp GF)
     (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
@@ -1081,7 +1081,7 @@ def bootOpenLawRPTM [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
       □ (∀ γB : backend.BNames, monoNatAuthOwn π0.ls (1 : Qp).half (uint.nat π0.m0.1) -∗
         Pr (γA.withPh (futPhys π0 γB)) (backend.rbData P D)))
 
-instance bootOpenLawRPTM_persistent [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+instance bootOpenLawRPTM_persistent
     (cl : Cluster)
     (CP : GName → ApplyNames → w64 → w64 → w64 → IProp GF)
     (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
@@ -1093,7 +1093,7 @@ instance bootOpenLawRPTM_persistent [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt
   unfold bootOpenLawRPTM; infer_instance
 
 /-- I-B, I-L. `bootOpenLawRFP` parameterized over CI predicate `CP` and lock-data predicate `TM`. -/
-def bootOpenLawRFPTM [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+def bootOpenLawRFPTM
     (cl : Cluster)
     (CP : GName → ApplyNames → w64 → w64 → w64 → IProp GF)
     (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
@@ -1124,7 +1124,7 @@ def bootOpenLawRFPTM [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
       □ (∀ γB : backend.BNames, monoNatAuthOwn π0.ls (1 : Qp).half (uint.nat π0.m0.1) -∗
         Pr (γA.withPh (futPhys π0 γB)) (backend.rbData P D)))
 
-instance bootOpenLawRFPTM_persistent [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+instance bootOpenLawRFPTM_persistent
     (cl : Cluster)
     (CP : GName → ApplyNames → w64 → w64 → w64 → IProp GF)
     (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
