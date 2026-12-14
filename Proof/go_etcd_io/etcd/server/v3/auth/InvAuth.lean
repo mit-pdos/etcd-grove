@@ -2020,6 +2020,36 @@ instance authWBackendOk_persistent (be : GoInterface) (M : AuthMode) (P : IProp 
     (T Wb : IProp GF) (RbA : AuthState → AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) : Persistent (authWBackendOk be M P f T Wb RbA BL) := by
   unfold authWBackendOk; infer_instance
 
+/-- (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) **The auth backend's `GetUser`** `be` in the mode `M` at the write
+token `T`: `authBackendReads`' first triple alone. A read transaction: what `Authenticate` reads of the backend
+(`Authenticate.wp_core`), kept unconditional where the rest of the contract (`authWBackendOk`) is under the admin
+gate. -/
+def authGetUserOk (be : GoInterface) (M : AuthMode) (T : IProp GF) : IProp GF :=
+  iprop(∃ bi : GoInterfaceOk, ⌜be = GoInterface.ok bi⌝ ∗
+    □ (∀ (hs : List AuthState) (name : GoString),
+      {{ T ∗ authOwn M hs }} (App (Val #(methods bi.ty go!"GetUser" bi.v)) (Val #name))
+      {{ (u : Loc), RET #u; T ∗ authOwn M hs ∗
+          ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ userOut u sta name }}))
+
+instance authGetUserOk_persistent (be : GoInterface) (M : AuthMode) (T : IProp GF) :
+    Persistent (authGetUserOk (GF := GF) be M T) := by
+  unfold authGetUserOk; infer_instance
+
+open Iris.ProofMode in
+/-- The full contract gives its `GetUser` (`authBackendReads`' first triple). -/
+theorem authGetUserOk_of_wbackendOk (be : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
+    (RbA : AuthState → AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) :
+    authWBackendOk (GF := GF) be M P f T Wb RbA BL ⊢ authGetUserOk be M T := by
+  iintro #H
+  iunfold authWBackendOk at H
+  icases H with ⟨%bi, %Hbi, -, -, #HR⟩
+  iunfold authBackendReads at HR
+  icases HR with ⟨#HG, -⟩
+  iunfold authGetUserOk
+  iexists bi
+  iframe HG
+  ipureintro; exact Hbi
+
 /-- **The backend's batch transaction** `tx` as the backend states it (the auth plan's S4f): some
 lock token of the backend's contract (`authBatchTxLkR`). -/
 def authBatchTxOkR (tx : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
