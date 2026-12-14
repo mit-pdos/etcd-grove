@@ -55055,3 +55055,19 @@ Decision: recorded (lead rules: no approval for untrusted changes).
   introduces no extra boot, storage or Raft assumption. Check the intermediate
   theorem A closure for the payload definition and verify unchanged trust
   fingerprints and unchanged etcd_robust.spec.
+
+### 2026-12-14 · I-L · Preserve the term and prefix through the apply loop
+
+- At server construction keep the exact initial Raft term in applyBuiltR
+  and srvRestartAtR / srvRestartAtRL. Fresh startup already owns zero.
+  The restart paths already identify the mirror with the restored term.
+- Before giving the driver to its worker, read the initial committed prefix
+  from nodeDriver_hardStateCommitted and return the driver unchanged.
+  In applyResRL keep the floor t0 and evidence of a commit at the current
+  mirror covering the delivered prefix. An empty zero seed needs no receipt.
+- Raise the job receipt using rnRtOk_cover on normal and snapshot updates.
+  An empty ordinary job skips SetRaftTerm and retains the previous proof.
+  The bound is for the delivered log. It says nothing about the relative
+  order of a restored database and the last synced WAL commit.
+- No new external premise or trusted row intended. Compare theorem A,
+  the final theorem, and the existing trust fingerprints.
