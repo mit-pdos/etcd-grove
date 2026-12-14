@@ -23,6 +23,7 @@ public import Hraft.Proof.runtime.PkgInitDsv
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
 set_option linter.iris.dupNamespace false
+set_option linter.unusedVariables false
 
 noncomputable section
 

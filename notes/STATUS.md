@@ -6668,6 +6668,37 @@ own), so that the server's rebuild waits for the build or vice versa; or have `l
 a running `lake build` in the worktree and refuse (or only elaborate against the `.olean`s as
 they are, reporting the stale imports instead of rebuilding them).
 
+## Build performance (2026-12-14, branch `perf/2026-12-14`)
+
+Off lean `ed7284d32ed` (12-13's run landed). Targets from 12-13's build: the generated initializers (`etc/gen-init.py`,
+untrusted plumbing) and 12-13's lead in Vr. Three remedies:
+
+- **Rabia `message.Init`** (112s user): 90s was the `wp_auto` after `wp_slice_literal` on the 451-byte gogo file
+  descriptor, stepping the array literal's `ArraySet` chain one byte at a time. Now through
+  `EtcdGrove.wp_slice_literal_size` (the generator's `pre`; a copy of the lemma Perennial's `strconv` initializer
+  keeps private): with the size a numeral, `wp_pures` steps the literal in one step. 112s -> 31s. A scan of every
+  translation for slice literals of 40 or more elements found no other long one (51 in etcdserverpb's init, 40 in
+  textproto's, both cheap). Perennial could export its lemma (a proposal, not filed).
+- **`linter.unusedVariables false` in every generated init**: the linter walked the whole generated proof (rpctypes
+  `InitLinked`: 22.6s of 196s). rpctypes 163s -> 144s, v3rpc's `InitLinked` 73s -> 55s.
+- **Vr `ipv4port.FromHostPort`** (69s): `oct_fail` searched its five disjuncts in one order, each wrong one a failing
+  `word`; traced per call site, each site now passes all five with its own first (`oct_fail using t`). 69s -> 45s.
+
+Cold timed builds on the VM (`etc/timed-build.py`, 40 jobs, artifact cache off, `lake clean`), base then branch:
+wall 36m54s -> 36m50s, CPU 20h39m -> 20h51m; the 722 touched modules 1378s -> 1239s user, the untouched 1.0% more
+in the second build (the VM), so about -150s of user CPU a build from the branch; the wall follows the total CPU
+(40 slots busy). Fingerprint identical (149530 lines); `tcb-report --check` and the collections pass (gates).
+
+Findings, not changed:
+- rpctypes `InitLinked` (144s) is still the slowest generated module: ~1700 tactic steps of 40-450ms each in a
+  context of up to ~400 hypotheses (128 `wp_GlobalAlloc`s at 0.35-0.45s each over the whole initializer's term),
+  22s of kernel, 21s of `processPreDef`/sharing, and one `iframe #` of 10s at the end (`rpctypesInit`'s
+  conjuncts against every persistent hypothesis). A restructure of the generated proof, not a tweak.
+- `InternalRaftRequest.PbModelDecodeField` (233s user): its time is spread over hundreds of small steps (none over
+  300ms below the 52 field cases); 12-13's `word`/`omega` remedies do not apply directly.
+- `trace.profiler` with a 20ms threshold on an 1800-line proof did not finish in 15 minutes: profile at 100ms or
+  more, and keep outputs outside the vmlake sync dir (the next sync deletes untracked files absent locally).
+
 ## Build performance (2026-12-13, branch `perf/2026-12-13`)
 
 Off lean `878acde9a6`. One remedy in 68 codec proofs (`*.PbModelAppend`, `*.PbModelSize` of etcdserverpb,
