@@ -107,7 +107,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
     EtcdServer.start.spec (GF := GF) (hG := hG) lent IL := by
-  intro K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+  intro NX K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
   let C : AuthC := .on γa
   wp_start as ⟨%hC, Hb⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
@@ -771,7 +771,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   wp_apply wp_fork_tok_body $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh
       Hwth Hwtl Hskeep]
   · iintro Htok
-    wp_apply hRun K s γ ci TM C E { ρ with wait := γw } γr Er γn γg γcx γd
+    wp_apply hRun (NX := NX) K s γ ci TM C E { ρ with wait := γw } γr Er γn γg γcx γd
       ⟨vr.errorc, stc, dch, cancel, vr.compactor, vr.stats, lcn⟩ b ai₀ at₀ c₀ x₀ cfgk.DataDir' cs
       $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh Hwth Hwtl Hskeep Htok]
       as Htok

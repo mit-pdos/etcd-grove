@@ -308,9 +308,9 @@ at `P = []`), and strictly weaker since S4 (until then equivalent). -/
 def isServerBuiltC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) (NX : Prop := lease.leasesNoExpiry) :
     IProp GF :=
-  iprop(srvBuiltRC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗
+  iprop(srvBuiltRC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX ∗
     -- (2026-11-05, the restart plan's R2c-3) what `NewServer` kept for the stop, which `start`
     -- hands `run` (`srvStop.slot`)
     "Hskeep" ∷ srvStop.slot s E γn Er)
@@ -628,10 +628,10 @@ theorem isServerBuiltM_C (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci 
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s))
-    (hC : E.authMode = (AuthC.on γa).mode) :
-    isServerBuiltM (GF := GF) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗
+    (hC : E.authMode = (AuthC.on γa).mode) (NX : Prop := lease.leasesNoExpiry) :
+    isServerBuiltM (GF := GF) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX ∗
         srvStop.slot s E γn Er ⊢
-      isServerBuiltC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
+      isServerBuiltC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX := by
   have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
   have hA := applyBuiltOn_C (GF := GF) (lw := ρ.lw) γa s γ ci b E γr ai₀ c₀ x₀ hC
   try dsimp only [AuthC.isOn] at hK
@@ -653,9 +653,9 @@ theorem isServerBuiltM_C (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci 
 theorem isServerBuiltC_mid (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    isServerBuiltC (GF := GF) C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ⊢
-      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) (NX : Prop := lease.leasesNoExpiry) :
+    isServerBuiltC (GF := GF) C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX ⊢
+      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX ∗
         srvMemberIDAddr s ↦□ γn.id ∗ ⌜γn.id ∈ ρ.raft.raft.cfg⌝ := by
   iintro H
   iunfold isServerBuiltC at H
@@ -676,9 +676,9 @@ construction premise: what `Start`'s `leasePrimaryLoop` reads. -/
 theorem isServerBuiltC_lead (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    isServerBuiltC (GF := GF) C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ⊢
-      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗ srvLeadInv s := by
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) (NX : Prop := lease.leasesNoExpiry) :
+    isServerBuiltC (GF := GF) C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX ⊢
+      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX ∗ srvLeadInv s := by
   iintro H
   iunfold isServerBuiltC at H
   icases H with ⟨H, Hskeep⟩
@@ -700,9 +700,9 @@ theorem isServerBuiltC_lead (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
 theorem isServerBuiltC_cv (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    isServerBuiltC (GF := GF) C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ⊢
-      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗ clusterVersionOk s := by
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) (NX : Prop := lease.leasesNoExpiry) :
+    isServerBuiltC (GF := GF) C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX ⊢
+      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX ∗ clusterVersionOk s := by
   iintro H
   iunfold isServerBuiltC at H
   icases H with ⟨H, Hskeep⟩
@@ -719,9 +719,9 @@ premise (`adjustTicks`'s `advanceTicks`). -/
 theorem isServerBuiltC_rn (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    isServerBuiltC (GF := GF) C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ⊢
-      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) (NX : Prop := lease.leasesNoExpiry) :
+    isServerBuiltC (GF := GF) C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX ⊢
+      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX ∗
         isRaftNode Er γn (srvRAddr s) := by
   iintro H
   iunfold isServerBuiltC at H

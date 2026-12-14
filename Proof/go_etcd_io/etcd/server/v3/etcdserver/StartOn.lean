@@ -160,16 +160,16 @@ definition: `isServerBuiltM_false`), `isServerBuiltOn` at `on = true`. -/
 def isServerBuiltM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) : IProp GF :=
-  isServerBuiltOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) (NX : Prop := lease.leasesNoExpiry) : IProp GF :=
+  isServerBuiltOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX
 
 
 theorem isServerBuiltM_true (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    isServerBuiltM (GF := GF) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW =
-      isServerBuiltOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := rfl
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) (NX : Prop := lease.leasesNoExpiry) :
+    isServerBuiltM (GF := GF) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX =
+      isServerBuiltOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX := rfl
 
 end defs
 
@@ -201,9 +201,9 @@ residual** (`isServerBuilt_of_gap`'s; see the file header). -/
 theorem isServerBuilt_of_gapOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
-      isServerBuiltOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) (NX : Prop := lease.leasesNoExpiry) :
+    srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW NX ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
+      isServerBuiltOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX := by
   unfold srvBuiltG srvBuildGap isServerBuiltOn srvUberRowM
   iintro ⟨⟨#Hci, #Hlp, ⟨%v, #Hfb⟩, #Hreqb, ⟨%vr, #Hrdb⟩, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci',
       #Hrn, %HEr, Hrunh, Hwth, Hwtl, %Hdisk, %Hslg, %Hρrd, #Hmid, %Hmidc, #HmetaSnap, Hloop, Hsend, Happly, Hrdone, #Hcci, #Hwci, Hw, Haw, Htpp, Hdone, Hstop, Hstopping,
@@ -255,11 +255,11 @@ part** (`isServerBuilt_of_gap` at `on = false`, `isServerBuilt_of_gapOn` at `on 
 theorem isServerBuilt_of_gapM (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
-      isServerBuiltM s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
-  rw [isServerBuiltM_true (LW := LW)]
-  exact isServerBuilt_of_gapOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s)) (NX : Prop := lease.leasesNoExpiry) :
+    srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW NX ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
+      isServerBuiltM s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX := by
+  rw [isServerBuiltM_true (LW := LW) (NX := NX)]
+  exact isServerBuilt_of_gapOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW NX
 
 /-- **The server's member id field, a voter** (2026-11-02, the cluster-rows stage): what `Start`
 reads off its construction premise for the monitors' permission (`srvMonitorPermitM_of`). -/

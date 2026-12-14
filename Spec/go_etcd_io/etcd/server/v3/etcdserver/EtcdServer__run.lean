@@ -100,7 +100,7 @@ until 2026-11-20 and 2026-12-04, theorems since; through
 backed by it (`isServerRunC`'s `#Hrvk`). (G2 keep mode, 2026-12-02) At either stop mode `K`: in keep mode
 (`K = true`) the stop requests carry the WAL stop's claim `token γn.wal.stop` (`srvStopReqK`) and the loop's share
 lacks it (`rnWalTokLM`); at `K = false`, the spec before. -/
-abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone)
+abbrev EtcdServer.run.specAt (lent : Option (SrvLent GF) := none) (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone)
     (NX : Prop := lease.leasesNoExpiry) : Prop :=
   ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF) (γg : GoNames)
@@ -112,6 +112,11 @@ abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent GF
         (srvDoneInvG (srvStopImgL IL lent ρ γn dd) c) (rnWalTokLM K γn (srvRAddr s)) NX ∗ threadTok }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"run")) (Val #()))
   {{ RET #(); threadTok }}
+
+/-- **`run`'s spec at every lease premise `NX`** (#90 D1 (a) P3b C2l): `run.specAt` at each `NX`, so that `start`'s
+and `Start`'s specs, which quantify it, take the built server at the boot's `NX`. -/
+abbrev EtcdServer.run.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone) : Prop :=
+  ∀ {NX : Prop}, EtcdServer.run.specAt (GF := GF) (hG := hG) lent IL NX
 
 end spec
 

@@ -223,7 +223,7 @@ theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv G
 `mvcc.api.mvccLeases E.γ = γl` for its environment `E` (`NewServer.specGAt`'s post); `Start` turns it into
 `memberUpL` (`etcdstart.wp_Start_builtL`). -/
 def memberBuiltL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (N : Nat) (served : Bool) (m : lease.Mode) (γl : GName) : IProp GF :=
+    (id : w64) (N : Nat) (served : Bool) (m : lease.Mode) (γl : GName) (NX : Prop := lease.leasesNoExpiry) : IProp GF :=
   iprop(∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
       (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       (γk : GName) (τ : SrvTr GF) (γa : auth.AuthNames),
@@ -234,7 +234,7 @@ def memberBuiltL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γ
     srvWatchBuilt s E ∗
     isServerBuiltM s γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
-      γrn b (W64 0) (W64 0) (W64 0) bootKVOn N ∗
+      γrn b (W64 0) (W64 0) (W64 0) bootKVOn N (NX := NX) ∗
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗

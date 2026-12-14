@@ -455,7 +455,7 @@ theorem srvKeepRdN_total :
 (`commitReq_freeze`'s) and mvcc's laws (R6, 2026-11-07: the reader tokens' split, the closed store's
 rest, the stopped backend's image, persistence and reachability); one tail over the ghost log `G` (R2d'a swap batch 4: until then
 the frozen proof at Go's log and `StopR.lean`'s `stop_cleanup_imageR` inside the window). -/
-theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
+theorem stop_cleanup_image {NX : Prop} (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
     (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
     (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
@@ -475,9 +475,9 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     -- (no-mode N3 m5a, 2026-12-06) the auth store's `Close` (every server's auth applier is on)
     [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions]
     (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)) :
-    stopCleanupImage.spec (GF := GF) (hG := hG) := by
+    stopCleanupImage.spec (GF := GF) (hG := hG) none srvImgNone NX := by
   intro K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
-  rw [srvStop.restL_none, applyResStopRL_none, srvStopImgL_none]
+  rw [srvStop.restL_none, applyResStopRL_none (NX := NX), srvStopImgL_none]
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, ⟨Hclp, Hcsp, Himp⟩, #Hdd, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- (no-mode N3 m5a) every server's auth applier is on (`isServerC`'s), so the component is `on`

@@ -67,20 +67,20 @@ theorem EtcdServer.Start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG))
     (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG)) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL := by
-  intro K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+  intro NX K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
   wp_start as ⟨%hC, Hb, Htok, Hlg, Hlgm, Hsv, #Hoff, Hlgd, Hrc⟩
   -- (rdslot) `monitorDowngrade`'s `lgMu` slot; `adjustTicks`'s transport slot and switch
   iunfold srvMonitorRes at Hlgd
   icases Hlgd with ⟨Hlgd, HtrA, #Hie⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
   -- (2026-11-02, the cluster-rows stage) the member id field, a voter: the monitors' permission
-  icases isServerBuiltCL_mid lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HmidS, %HmidcS⟩
+  icases isServerBuiltCL_mid lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ NX $$ Hb with ⟨Hb, #HmidS, %HmidcS⟩
   -- (prove-ps2-srv) the raft wrapper's contract, for `adjustTicks`
-  icases isServerBuiltCL_rn lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HrnS⟩
+  icases isServerBuiltCL_rn lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ NX $$ Hb with ⟨Hb, #HrnS⟩
   -- (lease timing S5 stage B, 2026-12-07) the `lead` field's invariant, for `leasePrimaryLoop`
-  icases isServerBuiltCL_lead lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HleadI⟩
+  icases isServerBuiltCL_lead lent (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ NX $$ Hb with ⟨Hb, #HleadI⟩
   wp_auto
-  wp_apply hStart K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
+  wp_apply hStart (NX := NX) K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hst, %γp, %γg, #Hwp, #Hreg, Hgo, Hright⟩
   · iframe #; iframe Hb; ipureintro; exact ⟨hm, hRB, Hrb, Hai0⟩
   iunfold srvStarted at Hst

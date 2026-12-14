@@ -48,7 +48,7 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 form `isServerBuiltC (.on γa) … (rnWalTokLM K …)` (the deployment's auth setting off, `ρ.rd.kv.au = false`), no stop
 keep. -/
 def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (N : Nat) (served : Bool) (m : lease.Mode) (γl : GName) : IProp GF :=
+    (id : w64) (N : Nat) (served : Bool) (m : lease.Mode) (γl : GName) (NX : Prop := lease.leasesNoExpiry) : IProp GF :=
   iprop(∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
       (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       (τ : SrvTr GF) (Er : RNEnv GF) (at₀ c₀ : w64) (x₀ : apply.ApplyKV) (γa : auth.AuthNames),
@@ -57,7 +57,7 @@ def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
-    isServerBuiltC (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N (rnWalTokLM K γrn (srvRAddr s)) ∗
+    isServerBuiltC (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N (rnWalTokLM K γrn (srvRAddr s)) NX ∗
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
@@ -65,15 +65,15 @@ def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
 
 /-- `memberBuiltL` is `memberBuiltLK false`, after `isServerBuiltM_C` at the stop keep's slot. -/
 theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (N : Nat) (sv : Bool) (m : lease.Mode) (γl : GName) :
-    memberBuiltL (GF := GF) s ρ E₀ lg γn id N sv m γl ={⊤}=∗ memberBuiltLK false s ρ E₀ lg γn id N sv m γl := by
+    (id : w64) (N : Nat) (sv : Bool) (m : lease.Mode) (γl : GName) (NX : Prop := lease.leasesNoExpiry) :
+    memberBuiltL (GF := GF) s ρ E₀ lg γn id N sv m γl NX ={⊤}=∗ memberBuiltLK false s ρ E₀ lg γn id N sv m γl NX := by
   iintro Hmb
   iunfold memberBuiltL at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff,
     Hlgm, Hrc, Hnm, Htokp, Hps, Hlr, Hkeep, #Hcca⟩
   have hB := isServerBuiltM_C (GF := GF) γa s γA ci TM E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
-    (W64 0) (W64 0) (W64 0) bootKVOn N (hC := HE.2.1)
+    (W64 0) (W64 0) (W64 0) bootKVOn N (hC := HE.2.1) (NX := NX)
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk)
@@ -98,9 +98,9 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
 
 /-- **`memberBuiltL_split` at `K`**: the same split of `memberBuiltLK`. -/
 theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
-    (γn : NetNames GF) (id : w64) (N : Nat) (lm : lease.Mode) (γl : GName) :
-    memberBuiltLK (GF := GF) K s ρ E₀ lg γn id N false lm γl ⊢
-      memberBuiltLK K s ρ E₀ lg γn id N true lm γl ∗ srvReadyRecv s ∗
+    (γn : NetNames GF) (id : w64) (N : Nat) (lm : lease.Mode) (γl : GName) (NX : Prop := lease.leasesNoExpiry) :
+    memberBuiltLK (GF := GF) K s ρ E₀ lg γn id N false lm γl NX ⊢
+      memberBuiltLK K s ρ E₀ lg γn id N true lm γl NX ∗ srvReadyRecv s ∗
       ∃ τ : SrvTr GF, srvNetMember γn s id τ ∗
         [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ := by
   iintro H
@@ -155,9 +155,9 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
 theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)) (K : Bool)
     (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64)
     (N : Nat) (sv : Bool) (HrbN : receiptBound GF ≤ N + 1) (m : lease.Mode) (γl : GName)
-    (Hrb48 : receiptBound GF ≤ 2 ^ 48) :
+    (Hrb48 : receiptBound GF ≤ 2 ^ 48) (NX : Prop := lease.leasesNoExpiry) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        memberBuiltLK K s ρ E₀ lg γn id N sv m γl ∗ threadTok }}
+        memberBuiltLK K s ρ E₀ lg γn id N sv m γl NX ∗ threadTok }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
     {{ RET #(); memberUpLK K s ρ E₀ lg γn id m γl }} := by
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
@@ -167,15 +167,15 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   obtain ⟨hagree, hγa, hau, hcl, hct, hcw, hγl, hmto⟩ := HE
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
-  have h' := wp_Start K s γA ci TM γa E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
+  have h' := wp_Start (NX := NX) K s γA ci TM γa E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
-    (rnWalTokLM K γrn (srvRAddr s)) $$ Hsb with ⟨Hsb, #HmidS, -⟩
+    (rnWalTokLM K γrn (srvRAddr s)) NX $$ Hsb with ⟨Hsb, #HmidS, -⟩
   -- (#85 h36) the server's `ClusterVersion()` contract, kept for the peer `/version` route
   icases isServerBuiltC_cv (.on γa) s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
-    (rnWalTokLM K γrn (srvRAddr s)) $$ Hsb with ⟨Hsb, #Hcvo⟩
+    (rnWalTokLM K γrn (srvRAddr s)) NX $$ Hsb with ⟨Hsb, #Hcvo⟩
   ihave #Hnm' := Hnm
   iunfold srvNetMember at Hnm'
   icases Hnm' with ⟨⟨%γdp, #Hpok⟩, -⟩
