@@ -96,7 +96,8 @@ def isServerCI (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     bootEnded γ)
 
 instance isServerCI_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (Rw : TRow GF)
-    (Lk : TLink GF) : Persistent (isServerCI (GF := GF) s γ ci cl Rw Lk) := by
+    (Lk : TLink GF) (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP cl) :
+    Persistent (isServerCI (GF := GF) s γ ci cl Rw Lk CIP) := by
   unfold isServerCI; infer_instance
 
 /- (T10 session 10) The lemmas below are generic over the protocol's image row `Rw` (`consInv γ Rw`,

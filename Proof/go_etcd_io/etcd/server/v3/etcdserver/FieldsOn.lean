@@ -30,12 +30,13 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 (`waitInvM`, E3b: its results carry the auth layer's verdict). -/
 def srvFieldsAtM (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF := fun _ => iprop(True))
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec) :
     IProp GF :=
   iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
       srvWAddr s ↦□ v.w ∗ waitInvM v.w ρ E ∗
       ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s ρ.kv γ ci E v.cluster ρ.raft.raft ρ.lw⌝ ∗
-      hookSpec γ ci cl TM ρ.lw v.hook ∗
+      HkS γ ci cl TM ρ.lw v.hook ∗
       srvLessorAddr s ↦□ v.lessor ∗ lessorOk ρ.kv E.lg ρ.kv.au v.lessor ∗
       srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
       srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
@@ -48,8 +49,10 @@ def srvFieldsAtM (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Met
       srvLeaseClaimInv s E.γcl ρ.kv)
 
 instance srvFieldsAtM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) (PrW : GMap GoString backend.BktData → IProp GF) :
-    Persistent (srvFieldsAtM s γ ci cl TM E ρ v Pf PrW) := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) (PrW : GMap GoString backend.BktData → IProp GF)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
+    [∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
+    Persistent (srvFieldsAtM s γ ci cl TM E ρ v Pf PrW HkS) := by
   unfold srvFieldsAtM; infer_instance
 
 /-- **The server's claim fields** (lease timing S5 stage B: `srvFieldsAtM`'s last conjunct). -/

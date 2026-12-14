@@ -11,6 +11,7 @@ Defs tier. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CISaved
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HookAt
 
 @[expose] public section
 
@@ -111,6 +112,11 @@ theorem saved_triple_ready (γn : RNNames GF) (old r : w64) (m n : Nat) (i t : w
   ihave ⟨#Hmir', -⟩ := rnMirrorA0_next γn old r m n $$ [$Hmir $Hrdy]
   ihave #Htrip := rnMirrorA0_triple γn (rtMax old r) n i t hk $$ [$Hmir' $Hp]
   iframe Hmir' Htrip
+
+/-- I-L. agy-1's `savedHookQ` is `hookAt` at `srvCITriple` (the saved instance of the apply chain's `HkS` law). -/
+theorem savedHookQ_eq_hookAt (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
+    (γw : GName) (f : val) :
+    savedHookQ (GF := GF) q γ ci cl TM γw f = hookAt (srvCITriple cl) q γ ci cl TM γw f := rfl
 
 end savedRun
 

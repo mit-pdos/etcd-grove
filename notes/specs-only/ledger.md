@@ -56637,3 +56637,31 @@ The swap must first rebind PrB as in 7687128068.
   `srvBeHooked`, `srvBeHookedAny`, `srvFieldsBuilt`, `srvFieldsBuiltNA`, `srvMetaSnap`, `isServerCI` or `srvBuiltRCL`. All 108
   Lean leaves of the changed files' importers build unchanged at the defaults.
 - Decision (zeldovich-codex-1 #92 7694885888; zeldovich-4 owns the change and its selected restart and run consumers).
+
+### 2026-12-14 · I-L, I-S · The apply chain takes the CI, triple and hook predicates (saved run, option (b); #92 7696196499)
+
+- Defect. The saved-CI restart runs its apply loop at the CI `ciSaved gBoot` and the hook `savedHookQ q` (which takes
+  `□ srvCITriple`, with `srvRtCert`), but the apply chain fixes `srvCIP`, `srvCITriple0` and `hookSpec`:
+  `EtcdServer.applyEntryNormal.spec*` and `EtcdServer.apply.spec*` (the deferred `SetConsistentIndex` stores the triple
+  through `srvCIP_of_triple0`; the hook runs through `hookSpec_runOpt`), `EtcdServer.applyEntries.spec*`,
+  `EtcdServer.applyAll.spec*` and `EtcdServer.run.spec`, through `isServerM`/`isServerC`/`isServer` (`isServerCI` at the
+  default `CIP`) and `srvFieldsAtM`/`srvFieldsAt` (the row `hookSpec … v.hook`). The run loop keeps `rnMirror`, which bounds
+  only `n`, not `max n γn.a0.length` (`rnMirrorA0`), so it cannot certify the replay window's entries.
+- Change (layered, one apply proof):
+  - A. `srvFieldsAtM`/`srvFieldsAt` take `HkS` (default `hookSpec`, as `srvFieldsBuilt`); `isServerM`/`isServerC`/`isServer`
+    take `CIP` (default `srvCIP γr.raft.raft.cl`, passed to `isServerCI`) and `HkS`. New `hookAt Trip q` (`hookSpec`'s triple
+    at one share, at `□ Trip i t rt`): `hookSpec … ⊢ hookAt (srvCITriple0 cl) q …` and `savedHookQ q … = hookAt (srvCITriple
+    cl) q …`; `hookAt_runOpt` (the run of `hookSpec_runOpt`, generic in `Trip`).
+  - B. The specs from `applyEntryNormal` up take `CIP Trip HkS` (defaults `srvCIP cl`, `srvCITriple0 cl`, `hookSpec`), the
+    laws `HkS … ⊢ hookAt Trip (qo.getD ½) …` and `Trip i t rt ⊢ CIP γ.reg γ.dn i t rt` (defaults: `hookSpec_hookAt`,
+    `srvCIP_of_triple0`; saved: `rfl`, `next_entry_saved`), and the triple supply `□ ∀ i t, ⌜uint.Z i ≤ B⌝ -∗ srvCIPair cl i t
+    -∗ Trip i t rt` in place of building `srvCITriple0` from `rt ≠ 0` (the default caller proves it from `rt ≠ 0`).
+  - C. The run loop's mirror becomes a parameter (default `rnMirror`; saved `rnMirrorA0`), and the supply is produced per
+    Ready from it and `rnRtOk` (`saved_triple_ready`), with the bound `max n γn.a0.length`, so the concrete caller pays.
+  - D. The snapshot branch (`applyAll.specSnapM`, `SnapApplyDefs`, `SnapHook.spec`) re-installs the hook and the lock at
+    `metaTMR`: `SnapHook.spec` takes `CIP HkS` (instances: the existing proof; `wp_postlock_savedQ_ci`), and the lock after a
+    snapshot at the saved path needs its `TMs` (open: codex-1/agy-1's `snap_createR_rt`).
+- Reach. Before (applynormal-114, `AxReachF`): no axiom statement (204 checked) and neither `etcd_robust.spec` nor
+  `etcd_robust_nocrash.spec` reaches `hookSpec`, `srvFieldsAtM`, `srvFieldsAt`, `isServerM`, `isServer`, `isServerC`,
+  `srvCITriple0` or any `EtcdServer.{applyEntryNormal,apply,applyEntries,applyAll,run}.spec*`.
+- Decision (zeldovich-codex-1 #92 7696196499: option (b), defaults preserved, one apply proof; zeldovich-4 owns it).
