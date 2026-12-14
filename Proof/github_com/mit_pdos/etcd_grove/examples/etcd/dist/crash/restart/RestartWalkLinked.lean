@@ -90,9 +90,13 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
     change @ThreadGS.threadBound etcdDistGF L.goose_threadGS ≤ 2 ^ 28
     rw [ht]
     exact Nat.le_refl _
+  haveI : ∀ γw γd, Persistent (memberReceipt (member c d bl i (pinInputs a)) L γw γd) := fun _ _ => by
+    unfold memberReceipt memberInvU snapAvailR; infer_instance
+  have hLat : atCtx L = L := by
+    cases L; simp only [atCtx] at hL ⊢; subst hL; rfl
   iintro ⟨#Hpkg, #Hcf, Hcode⟩
   imod (restart_identity c d bl i (pinInputs a) L x E hs hI hpok) $$ [$Hcf $Hcode] with
-    ⟨%γw, %γd, %γf, %r, %ρ, %hk, #Hrf, Hreg, HW, HD, HR, Hrcpt⟩
+    ⟨%γw, %γd, %γf, %r, %ρ, %hk, #Hrf, Hreg, HW, HD, HR, #Hrcpt⟩
   imodintro
   iunfold etcdstart.clusterFacts at Hcf
   icases Hcf with ⟨#Hrl, -⟩
@@ -104,7 +108,7 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
   ihave ⟨HW, Hsd, -⟩ := seam_open_record c d bl i L γw γf $$ HW
   -- (WAL lead 72) the data store's floor registry, for `sdAt`
   ihave ⟨HD, #Hfl⟩ := codeDBc_floorInv (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
-    (seamLb c d bl L γf) $$ [HD]
+    (seamLbStar c d i L γf) $$ [HD]
   · iExactEq HD; rfl
   iunfold memberRowsD at Hrows
   icases Hrows with ⟨-, %hrow, -⟩
@@ -130,6 +134,7 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
     (fun L γf => letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩; bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf)
     (fun _ γf => floorNz γf)
     L hL (iprop(True)) Hbnd walkR.callees_linked true H hCU $$ [$Hpkg $Hrf]
+  · iExactEq Hrcpt; rw [hLat]
   iexists γw, γd, γf, r, ρ, (iprop(True) : IProp etcdDistGF)
   isplit
   · ipureintro

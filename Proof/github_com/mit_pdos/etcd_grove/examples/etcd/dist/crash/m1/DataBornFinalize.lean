@@ -166,7 +166,10 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hFin : letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-      bootstrappedCluster.Finalize.specPr (GF := GF)) :
+      bootstrappedCluster.Finalize.specPr (GF := GF))
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
     letI : GooseLocalGS GF := atCtxD L;
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ∀ (U : BootURLs) (c' s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
@@ -175,12 +178,12 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
     bootGo.initMapOk U cfg.InitialClusterToken' → bc.nodeID' = bootGo.id cfg U →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         c' ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗
-        isDataStoreOB c img eqD L γd ∗ backendB c img eqD p L γd bkl Lk γr k0 Ir cfg false ∗ preFinB_U γd }}
+        isDataStoreOB c img eqD L γd WLb ∗ backendB c img eqD p L γd bkl Lk γr k0 Ir cfg false WLb ∗ preFinB_U γd }}
       (App (App (Val (c' @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
     {{ (err : GoInterface), RET #err; c' ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗
-        isDataStoreOB c img eqD L γd ∗ finShotB_U γd ∗
-        ((⌜err ≠ GoInterface.nil⌝ ∗ backendB c img eqD p L γd bkl Lk γr k0 Ir cfg true) ∨
-         ⌜err = GoInterface.nil⌝ ∗ backendB c img eqD p L γd bkl Lk γr k0 Ir cfg true ∗
+        isDataStoreOB c img eqD L γd WLb ∗ finShotB_U γd ∗
+        ((⌜err ≠ GoInterface.nil⌝ ∗ backendB c img eqD p L γd bkl Lk γr k0 Ir cfg true WLb) ∨
+         ⌜err = GoInterface.nil⌝ ∗ backendB c img eqD p L γd bkl Lk γr k0 Ir cfg true WLb ∗
            ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ finB c p L γd bkl be Lk Ir cfg) }} := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -200,7 +203,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   -- bump `DataBorn`'s stage (below 2) → 2 via `wp_notCrashed_acc` (0 credits)
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
-  imod dataBorn.finalize_stage c img eqD L γd γf x.2.2.2 g 0 x (walLbF (P := skelP) walOf γf)
+  imod dataBorn.finalize_stage c img eqD L γd γf x.2.2.2 g 0 x (WLb γf)
       γB P0 W0 Pk0 x.2.1 x.2.2.1 gic0 gout0 x.1 Hk0 Pr0 1
       $$ HDS Hv Hci Hopen Hpf0 Hnc with ⟨Hv, Hopen, Hnc, #Hlb2⟩
   imodintro
@@ -232,7 +235,7 @@ theorem dataBorn.finalize_wp (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   icases bootNewPostIn_bootLeft_splitB _ _ _ _ _ _ _ _ (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1) $$ Hnew
     with ⟨Hnew, Hopen⟩
   -- rebuild `backendB … true`
-  ihave HbB : backendB c img eqD p L γd sto.backend' Lk γr k0 Ir cfg true $$ [Hv Hopen Hrows Hck Hhalf Hnew Htoks]
+  ihave HbB : backendB c img eqD p L γd sto.backend' Lk γr k0 Ir cfg true WLb $$ [Hv Hopen Hrows Hck Hhalf Hnew Htoks]
   · iunfold backendB
     iexists γf, g, x, d.γB, d.be, P0, W0, Pk0, gic0, gout0, Hk0, Pr0
     iframe Hbd HDS Hv Hx Hci
@@ -272,10 +275,12 @@ the rows and later uses the same open token at `dataBorn.backendHo_narrow`. -/
 theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (γd : GName) (bkl be : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf) :
     letI : GooseLocalGS GF := atCtxD L;
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    isDataStoreOB c img eqD L γd ∗ backendB c img eqD p L γd bkl Lk γr k0 Ir cfg true ∗ finB c p L γd bkl be Lk Ir cfg ⊢
+    isDataStoreOB c img eqD L γd WLb ∗ backendB c img eqD p L γd bkl Lk γr k0 Ir cfg true WLb ∗ finB c p L γd bkl be Lk Ir cfg ⊢
       ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
         (γf : GName) (g : DataGB) (x : GName × Ino × Option Nat × GName)
         (Hk : backend.Data → IProp GF) (gic gout γt : GName),
@@ -290,9 +295,9 @@ theorem dataBorn.serverRows (c : DataNU) (img : GooseLocalGS GF → w64 → back
           (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb)
           (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
-        □ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (walLbF (P := skelP) walOf γf)) ∗
-        isDataStoreOB c img eqD L γd ∗ bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
-        dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
+        □ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
+        isDataStoreOB c img eqD L γd WLb ∗ bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
+        dataStoreB c img eqD L g γd γf (WLb γf) ∗
         ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) ∗ Robust.dataPinK g.γK x ∗
         bkHandleHoU bkl d.γB ∗ monoNatLbOwn g.γb 2 ∗ runHBAt c L γf g.γb x d.γB := by
   letI : GooseLocalGS GF := atCtxD L
@@ -365,15 +370,18 @@ theorem dataBorn.backendHo_narrow (c : DataNU) (img : GooseLocalGS GF → w64 �
       letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       ⊢ kbStageB c x.2.2.2 g.γb x.2.2.1 Dl Dn -∗ R ={((⊤ \ ↑dataBN) \ ↑cmtN)}=∗
         kbStageB c x.2.2.2 g.γb x.2.2.1 Dl Dn ∗ R ∗
-        srvImageOn c.γ (metaIdx Dl) Dl ∗ srvImageOn c.γ (metaIdx Dn) Dn) :
+        srvImageOn c.γ (metaIdx Dl) Dl ∗ srvImageOn c.γ (metaIdx Dn) Dn)
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
     letI : GooseLocalGS GF := atCtxD L;
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ (bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
-        dataStoreB c img eqD L g γd γf (walLbF (P := skelP) walOf γf) ∗
+        dataStoreB c img eqD L g γd γf (WLb γf) ∗
         ghostVar g.γv (1 : Qp).half (BornPh.run 0 x) ∗ Robust.dataPinK g.γK x ∗
         bkHandleHoU bkl γB ∗ monoNatLbOwn g.γb 2 ∗ runHBAt c L γf g.γb x γB) -∗
       bOpen γB q -∗ notCrashed (hC := (atCtxD L).goose_crashGS) -∗ R ={⊤}=∗
-      backendHoB c img eqD L γd bkl Lk Ir cfg γB x.2.1 ∗
+      backendHoB c img eqD L γd bkl Lk Ir cfg γB x.2.1 WLb ∗
       bOpen γB q ∗ notCrashed (hC := (atCtxD L).goose_crashGS) ∗ R := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -381,7 +389,7 @@ theorem dataBorn.backendHo_narrow (c : DataNU) (img : GooseLocalGS GF → w64 �
   ihave #Hrun' := Hrun
   iunfold runHBAt at Hrun'
   icases Hrun' with ⟨%P, %W, %Pk, %gic, %gout, %Hk, %Pr, #Hci⟩
-  imod dataBorn_narrow c img eqD L γd γf x.2.2.2 g 0 x (walLbF (P := skelP) walOf γf)
+  imod dataBorn_narrow c img eqD L γd γf x.2.2.2 g 0 x (WLb γf)
     γB P W Pk x.2.1 x.2.2.1 gic gout x.1 Hk Pr q R hobs
     $$ HDS Hv Hlb Hci Hopen Hnc HR with ⟨Hv, Hopen, Hnc, HR, #Hcl⟩
   imodintro
@@ -417,11 +425,14 @@ theorem openCertB_openSeed_finalize_narrow_client
     (hcfg : storage.dbOpensOk ∧ storage.openMmapOk cfg ∧ P.Wf ∧ P.limit = storage.openLimit cfg ∧
       cfg.DataDir'.length < 2 ^ 60)
     (hopen : ciKeys P ∧ storage.hooksParams P ∧ metaIs D π0.m0 ∧ bkImage.bkPreImage D ∧
-      γr.raft.raft = c.γ ∧ γr.raft.pre = [] ∧ γr.raft.ai0 = W64 0 ∧ γr.kv.c0 = W64 0) :
+      γr.raft.raft = c.γ ∧ γr.raft.pre = [] ∧ γr.raft.ai0 = W64 0 ∧ γr.kv.c0 = W64 0)
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
     letI : GooseLocalGS GF := atCtxD L;
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ (FDB c img eqD p L).isDataStoreUS γd -∗
-      (FDB c img eqD p L).openCertU γd -∗
+    ⊢ (FDB c img eqD p L WLb).isDataStoreUS γd -∗
+      (FDB c img eqD p L WLb).openCertU γd -∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage -∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend -∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema -∗
@@ -496,10 +507,10 @@ theorem openCertB_openSeed_finalize_narrow_client
   iframe HLD Hnew
   isplitr; · ipureintro; exact hv
   iintro Hv Ho Hpf Hnc HR #Hobs
-  imod dataBorn.finalize_stage c img eqD L γd γf γc g u rp (walLbF (P := skelP) walOf γf)
+  imod dataBorn.finalize_stage c img eqD L γd γf γc g u rp (WLb γf)
       γ P W (openSeedPk c.cl γA π0 P Ir Q γ) i0 r gic gout γt (Hk γ) (openSeedPr γr k0 π0 γ) 1
       $$ HDS Hv Hcmt Ho Hpf Hnc with ⟨Hv, Ho, Hnc, #Hlb2⟩
-  imod dataBorn_narrow c img eqD L γd γf γc g u rp (walLbF (P := skelP) walOf γf)
+  imod dataBorn_narrow c img eqD L γd γf γc g u rp (WLb γf)
       γ P W (openSeedPk c.cl γA π0 P Ir Q γ) i0 r gic gout γt (Hk γ) (openSeedPr γr k0 π0 γ) 1
       iprop(R ∗ □ (∀ (Dl Dn : backend.Data),
         kbStageB c γc g.γb r Dl Dn -∗ R ={((⊤ \ ↑dataBN) \ ↑cmtN)}=∗

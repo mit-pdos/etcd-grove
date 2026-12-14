@@ -50,9 +50,11 @@ with the persistent `dataInvB` preserved. On an error, nothing but the error's p
 theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
-    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF)) :
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+    (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataU.touchData.spec (FDB c img eqD p L) cfg := by
+    dataU.touchData.spec (FDB c img eqD p L WLb) cfg := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro γd
@@ -60,7 +62,7 @@ theorem dataU.touchData_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → b
   iintro %Φ ⟨#Hpkg, #Hz, Hst, #Hdi⟩ HΦ
   iunfold isDataStoreUB at Hst
   icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
-  wp_apply (dataBornTouchData_wp_g L hT c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd g) $$ [Hv]
+  wp_apply (dataBornTouchData_wp_g L hT c img eqD γd γf (WLb γf) cfg hdd g) $$ [Hv]
     as %err ⟨Hv', Her⟩
   · try iframe Hpkg Hz
     try iframe #
@@ -343,14 +345,16 @@ theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
     (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
     (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (γd : GName) :
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir') (γd : GName)
+    (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
     letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk cfg.Logger' ∗
-        isDataStoreUB c img eqD L γd }}
+        isDataStoreUB c img eqD L γd WLb }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #cfg.Logger'))
         (Val #(path.joinModel [cfg.DataDir', go!"member"])))
     {{ (err : GoInterface), RET #err;
-        (⌜err = GoInterface.nil⌝ ∗ isDataStoreUB c img eqD L γd ∗
+        (⌜err = GoInterface.nil⌝ ∗ isDataStoreUB c img eqD L γd WLb ∗
           ∃ (γf : GName) (g : DataGB), bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗ memberMadeB c L g) ∨
         (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }} := by
   letI : GooseLocalGS GF := atCtxD L
@@ -358,7 +362,7 @@ theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
   iintro %Φ ⟨#Hpkg, #Hz, Hst⟩ HΦ
   iunfold isDataStoreUB at Hst
   icases Hst with ⟨%γf, %g, #Hpin, %hg, #Hs, Hv, Hpc⟩
-  wp_apply (dataBornTouchMember_wp L hT c img eqD γd γf (walLbF (P := skelP) walOf γf) cfg hdd g) $$ [Hv]
+  wp_apply (dataBornTouchMember_wp L hT c img eqD γd γf (WLb γf) cfg hdd g) $$ [Hv]
     as %err Her
   · try iframe Hpkg Hz
     try iframe #
@@ -384,15 +388,17 @@ theorem dataBornTouchMemberUB_wp (L : GooseLocalGS GF)
 theorem dataU.touchMember_holdsB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
-    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF)) :
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; fileutil.TouchDirAll.spec (GF := GF))
+    (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataU.touchMember.spec (FDB c img eqD p L) cfg := by
+    dataU.touchMember.spec (FDB c img eqD p L WLb) cfg := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro γd
   simp only [FDB]
   iintro %Φ ⟨#Hpkg, #Hz, Hst, #Hdi⟩ HΦ
-  wp_apply (dataBornTouchMemberUB_wp L hT c img eqD cfg hdd γd) $$ [Hst] as %err Her
+  wp_apply (dataBornTouchMemberUB_wp L hT c img eqD cfg hdd γd WLb) $$ [Hst] as %err Her
   · try iframe Hpkg Hz
     try iframe #
     iexact Hst
@@ -422,9 +428,11 @@ theorem dataU.removeBackendDurably_holdsB (c : DataNU)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (hdd : c.dd = cfg.DataDir')
     (hne : FsNoErrOn (backendPathsOf c.dd))
-    (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; EtcdGrove.removeBackendDurably.spec (GF := GF)) :
+    (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; EtcdGrove.removeBackendDurably.spec (GF := GF))
+    (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataU.removeBackendDurably.spec (FDB c img eqD p L) cfg := by
+    dataU.removeBackendDurably.spec (FDB c img eqD p L WLb) cfg := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro γd ss Q
@@ -439,7 +447,7 @@ theorem dataU.removeBackendDurably_holdsB (c : DataNU)
   obtain rfl := gnAtB_agree hg hg'
   iunfold snapHB at Hh
   icases Hh with ⟨%R, %q, #HpR, Hq, #Hss⟩
-  wp_apply (dataBornRemove_wp L hspec c img eqD g γd γf (walLbF (P := skelP) walOf γf) w0 hw0 cfg hdd hne dataMB
+  wp_apply (dataBornRemove_wp L hspec c img eqD g γd γf (WLb γf) w0 hw0 cfg hdd hne dataMB
       dataMB_sub Q) $$ [Hv Hpc Hq Hau] as %err ⟨%he, Hv, Hpc, ⟨%R', %q', #HpR', Hq'⟩, HQ⟩
   · try iframe #
     iframe Hv Hau

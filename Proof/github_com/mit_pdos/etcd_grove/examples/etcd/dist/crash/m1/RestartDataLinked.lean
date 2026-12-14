@@ -34,11 +34,16 @@ attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
 
 variable (a : Inputs) (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
 
-/-- I-W. Both ways to witness the restart floor are timeless. -/
+/-- I-W. Both ways to witness the restart floor are timeless, and so is `codeLbStar` at `pinInputs a`. -/
 theorem restartLb_timeless (γf : GName) (j : Nat) :
     Timeless ((pinInputs a).lb L γf j) := by
   simp only [pinInputs, walLbF, rnCommitLb]
   infer_instance
+
+theorem codeLbStar_timeless (γf : GName) (j : Nat) :
+    Timeless (codeLbStar c d i (pinInputs a) L γf j) := by
+  haveI := restartLb_timeless a L γf j
+  unfold codeLbStar; infer_instance
 
 /-- I-F. The initial data-directory probe uses the same code view that D61 receives. -/
 theorem restart_touchData (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (γd γf : GName) :
@@ -50,31 +55,31 @@ theorem restart_touchData (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (γd 
         (Val #cfg.DataDir'))
     {{ (err : GoInterface), RET #err; (member c d bl i (pinInputs a)).CodeD (atCtx L) γd γf ∗
         ((⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ ⌜err = GoInterface.nil⌝) }} := by
-  letI : ∀ j, Timeless ((pinInputs a).lb L γf j) := restartLb_timeless a L γf
+  letI : ∀ j, Timeless (codeLbStar c d i (pinInputs a) L γf j) := codeLbStar_timeless c d i a L γf
   exact dataBornTouchData_wpC L (G := G)
     (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF)))
-    (memberDataNU c d bl i) (image c d bl) sameImage γd γf ((pinInputs a).lb L γf) cfg hc.1.symm
+    (memberDataNU c d bl i) (image c d bl) sameImage γd γf (codeLbStar c d i (pinInputs a) L γf) cfg hc.1.symm
 
 /-- I-F. The post-open probe at the concrete member and the WAL generation chosen by W33. -/
 theorem restart_memberWritable (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
     dataR.memberWritable.spec (hG := ⟨G, atCtx L⟩)
-      (restartDMB (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb c.γ L) cfg := by
-  letI : ∀ γf j, Timeless ((pinInputs a).lb L γf j) := restartLb_timeless a L
+      (restartDMB (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L) cfg := by
+  letI : ∀ γf j, Timeless (codeLbStar c d i (pinInputs a) L γf j) := codeLbStar_timeless c d i a L
   exact restartDMB_memberWritable L (G := G)
     (walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF)))
-    (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb c.γ cfg hc.1.symm
+    (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ cfg hc.1.symm
 
 /-- I-S. The directory handle is at the same member for each new in-memory storage registry. -/
 theorem restart_snapDir (hc : (member c d bl i (pinInputs a)).cfgOk cfg) (r : GName)
     (hloc : c.γ.snapLoc (memberIdD d i) = some (memberDataNU c d bl i).γsd) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    let DM := restartDMB (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb c.γ L
+    let DM := restartDMB (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L
     ∀ (γd γf : GName) (γB : backend.BNames) (j : Fs.Ino) (D : backend.Data),
       DM.Qd γd γf γB j D ⊢ DM.Qd γd γf γB j D ∗
         ∃ γs : GName, ⌜c.γ.snapLoc (memberIdD d i) = some γs⌝ ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) :=
-  restartDMB_snapDir (memberDataNU c d bl i) (image c d bl) sameImage (pinInputs a).lb c.γ L
+  restartDMB_snapDir (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L
     (config.snapDirOf cfg.DataDir') (image c d bl L) (fun γs => c.γ.snapLoc (memberIdD d i) = some γs)
     (congrArg config.snapDirOf hc.1.symm) rfl hloc
 

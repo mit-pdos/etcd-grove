@@ -91,11 +91,11 @@ theorem freshRecv
     ImgR.freshRecv.spec (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c (memberIdD d i) := by
   intro L r γw γds γc γmt γma γp γst γf hloc
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  haveI : ∀ j, Timeless (walLbF (GF := etcdDistGF) (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf j) :=
-    fun j => walLbF_timeless (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf j
+  haveI : ∀ j, Timeless (seamLbStar c d i L γf j) :=
+    fun j => seamLbStar_timeless c d i L γf j
   rw [hsd]
   have hFD : (member c d bl i a).FD L =
-      FDB (memberDataNU c d bl i) (image c d bl) sameImage ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L := rfl
+      FDB (memberDataNU c d bl i) (image c d bl) sameImage ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L (seamLbStar c d i L) := rfl
   rw [hFD]
   dsimp only [FDB]
   iintro #Hmi #Hpin0 #Hav HO'
@@ -104,7 +104,7 @@ theorem freshRecv
   ihave %ef := bornPinD_agree (GF := etcdDistGF) γds γf γf' $$ Hpin0 Hpin'
   subst ef
   isplitr
-  · ihave HO2 : isDataStoreOB (memberDataNU c d bl i) (image c d bl) sameImage L γds $$ []
+  · ihave HO2 : isDataStoreOB (memberDataNU c d bl i) (image c d bl) sameImage L γds (seamLbStar c d i L) $$ []
     · iunfold isDataStoreOB
       iexists γf, g
       iframe Hpin' Hst Hdir
@@ -112,7 +112,7 @@ theorem freshRecv
     iexact HO2
   ihave #Hdir' := snapDirInvH_bare _ _ _ _ $$ Hdir
   ihave #Hr := recv_row (memberDataNU c d bl i) (image c d bl) sameImage L g γds γf
-    (walLbF (GF := etcdDistGF) (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf) { c.γ with reg := r }
+    (seamLbStar c d i L γf) { c.γ with reg := r }
     (RHf (G := G) (member c d bl i a) L γw γp γst) ((member c d bl i a).WH L γw) ((member c d bl i a).U L γw)
     (preFinB_U (GF := etcdDistGF) γds) (memberIdD d i) γw γc γmt γma 0 rfl hloc $$ [] Hav Hst Hdir'
   · iExactEq Hmi; rfl

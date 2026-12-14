@@ -312,18 +312,18 @@ theorem bornOps_at_FDB [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     ⟨Sio, hi, h1, h2, fun p _ => hp p⟩
   refine {
     tm := fun cfg hc => dataU.touchMember_holdsB u im sameImage p L cfg hc.1.symm
-      (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF)))
+      (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF))) (seamLbStar c d i L)
     sn := fresh_snapshot_fdb c d bl i a L
     rm := fun cfg hc => dataU.removeBackendDurably_holdsB u im sameImage p L cfg hc.1.symm
-      hne wp_removeBackendDurably
+      hne wp_removeBackendDurably (seamLbStar c d i L)
     bb := hbb
-    snapIs := fun cfg hc => dataU.snapIs_holdsB u im sameImage p L cfg hc.1.symm
+    snapIs := fun cfg hc => dataU.snapIs_holdsB u im sameImage p L cfg hc.1.symm (seamLbStar c d i L)
     rows := hOpen.rows
     bh := fun cfg hc => walU_backendHard_FDB (memberWalLoc (memberNameD d i)) u im sameImage p L hL cfg
       hc.1.symm hc.2 rfl (by change 2^48 - 1 + 7 + bootWB ≤ backend.wbInit; decide)
       srvWalVSE_linked hVseTorn (fresh_exist_half L)
       (fun WPre WPost hVSE => fresh_backend_vse L hL cfg WPre WPost hVSE)
-      (fun WPre WPost hVSE => fresh_backend_hard L hL cfg WPre WPost hVSE)
+      (fun WPre WPost hVSE => fresh_backend_hard L hL cfg WPre WPost hVSE) (seamLbStar c d i L)
     oh := fun cfg hc hU γw bkl =>
       WalU.walU_openHard config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error
         raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC srvWalOpen_linked
@@ -367,10 +367,10 @@ theorem fresh_walk [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     bb := hOps.bb ht
     sn := hOps.sn
     td := fun cfg hc => dataU.touchData_holdsB u im sameImage p L cfg hc.1.symm
-      (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF)))
+      (walfs.fileutil.wp_TouchDirAll (hG := (⟨G, atCtx L⟩ : HeapGS .hasLC etcdDistGF))) (seamLbStar c d i L)
     tm := hOps.tm
-    fin := fun cfg _ => dataBorn.finalize_wp u im sameImage p L cfg bootstrappedCluster.wp_FinalizePr
-    close := dataBorn.backendClose_wp u im sameImage p L bootstrappedBackend.wp_Close
+    fin := fun cfg _ => dataBorn.finalize_wp u im sameImage p L cfg bootstrappedCluster.wp_FinalizePr (seamLbStar c d i L)
+    close := dataBorn.backendClose_wp u im sameImage p L bootstrappedBackend.wp_Close (seamLbStar c d i L)
     snapIs := hOps.snapIs
     em := skelK_IF_removed cl
     di := skelK_IF_discard cl
@@ -511,7 +511,7 @@ theorem fresh_backend_fdb [_π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
   exact dataU.bootstrapBackend_holdsB (memberDataNU c d bl i) (image c d bl) sameImage
     ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L cfg hc.1.symm rfl
     (fun _ _ _ h1 h2 => Eq.trans h1 h2) (by change 2^48 - 1 + 7 + bootWB ≤ backend.wbInit; decide) (by trivial) hT hR
-    (fresh_backend_exist L) (fresh_exist_half L)
+    (fresh_backend_exist L) (fresh_exist_half L) (seamLbStar c d i L)
 
 /-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `tm`, `sn`, `rm`, `snapIs`, `fin`, `close`, and
 `hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs (the URL law `hAdv` is
