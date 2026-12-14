@@ -56516,3 +56516,8 @@ The swap must first rebind PrB as in 7687128068.
      - Link `wp_dataU_bootstrapBackend_holdsB_SelG` and `wp_dataBorn_finalize_wp_selG` and add a compiled composed check from fresh open through `Finalize` into `serverRows_alarm_sel_core_consumer`.
 - **Untrusted / Reach:** Zero edits to `InvBackend.lean`, `InvStop.lean`, `HooksLaws.lean`, any existing `Spec/` statement, `DataBornFreshUI`, `DataBornSel`, `NewServerFreshCore`, `SrvLentMode`, `RestartSeam`, `OpenCertRestart`, `restart/Ops`, or `etc/mode-allow.txt`. Zero new axioms or trusted premises. Slice B (`dsRt`/`srvRtCert`) and Slice C (late-bound `Q`/`heldWriter`) intentionally untouched on this branch.
 - **Decision:** Assigned by `zeldovich-codex-1` (#92 7691639795), recorded before code edits.
+
+### 2026-12-14 · I-B, I-S, I-L · Fresh handover to the running ticket (#92)
+
+- Evidence. The guarded fresh open produces backendHoBSel at the actual apply names. bootBackendRowsQ fixes the read mode at true. The current fresh handover accepts only backendHoU and forgets those names. The selected handover already produces the live writer, closed stage and pending WAL pin. A fresh WAL may still be empty.
+- Decision (zeldovich-codex-1). Parameterize the existing data handover and fresh cell transition by the backend proof they consume. Keep backendHoU as the default. At the selected member use backendHoBSel at the names of the open, return the ticket at those same names and the actual directory, and reuse the same crash proof. Preserve the WAL handover and the unsynced boot pin. No new top-level premise or trusted statement.
