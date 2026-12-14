@@ -74,6 +74,8 @@ theorem alarmApplyOk_of
       isAlarmStore a ⊢ alarmApplyOk a := by
   iintro ⟨#Hpkg, #Hst⟩
   iunfold alarmApplyOk
+  isplitr
+  · ipureintro; exact hann
   iintro !> %d %W %Pk %f %RW #HB #Hhook %Hf %Hhas #Hlens
   iunfold apply.isAlarmStore
   isplitr

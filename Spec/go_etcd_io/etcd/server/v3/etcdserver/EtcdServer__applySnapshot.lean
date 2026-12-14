@@ -514,6 +514,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- (S2–S4, review r1 F1) in either auth mode, the image's log committed (until then the `on`
            -- arm's alone, `snapAuthResM`)
            srvRLogLb γr.raft A' ∗
+           lease.lessorGuard (mvccLeases E.γ) (srvGrantGuard γr.kv.lg γr.kv.au) ∗
            lease.lessorInv lp (mvccLeases E.γ) ∗ srvLessorAddr s ↦□ lease.lessorIface lp ∗
            -- (the lease-grant plan's D2, 2026-11-02) the lessor's mode, `Recover`'s premise (the
            -- lease-expiry plan's S2–S4, Q-S5, 2026-11-05: the environment's, `srvSnapRO`'s; until then

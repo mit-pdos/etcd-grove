@@ -96,7 +96,8 @@ whose table has the alarm bucket (`d.P.has mvcc.alarmBI`: schema's `Alarm`, id 4
 puts and deletes take (`MustPutAlarm`/`MustDeleteAlarm`); every backend the server builds has it
 (`bootOk`'s, `applySnapshot`'s `halbi`). -/
 def alarmApplyOk (a : Loc) : IProp GF :=
-  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
+  -- The pointer survives replacement independently of the installed backend writer.
+  iprop(⌜a ≠ null⌝ ∗ □ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.alarmBI⌝ -∗ rwLens RW iprop(srvRestRW d.γB ∗ alarmBeOn a d.be) -∗
     apply.isAlarmStore a (fun _ => Pk) f (srvBkTie d) RW)
@@ -528,7 +529,9 @@ def srvSnapRO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
     -- (`KVNames.lg`); so revocable (what `Recover` takes) in a cluster that grants none. (Until
     -- then `lessorModeIs (mvcc.api.mvccLeases E.γ) γr.kv.lg`: false of the revocable mode.) (X7 option (iii),
     -- 2026-11-04: the mode is the environment's `E.lm`, the KV names' `γr.kv.lm`.)
-    (⌜E.lm = γr.kv.lm⌝ ∗ lease.lessorModeIs (mvccLeases E.γ) (decide (E.lm = .mono))) ∗
+    -- Recover keeps the original lessor, including the grant guard chosen at startup.
+    (⌜E.lm = γr.kv.lm⌝ ∗ lease.lessorModeIs (mvccLeases E.γ) (decide (E.lm = .mono)) ∗
+      lease.lessorGuard (mvccLeases E.γ) (srvGrantGuard γr.kv.lg γr.kv.au)) ∗
     (srvKVAddr s ↦□ E.kv ∗ □ isMvcc E.kv E.γ) ∗
     -- (J8a-3, 2026-11-01) **the configuration's rebuild**: the whole struct read-only at `cfg` but
     -- for the two fields `start` writes (`SnapshotCount`, `SnapshotCatchUpEntries`), from those
