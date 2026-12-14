@@ -53962,3 +53962,30 @@ Decision: recorded (lead rules: no approval for untrusted changes).
   A's closure (`start.law`), so a ClosureChk and PolClos68 run on the moved rows.
 - Decision: D67 lead 26, recorded before the edit. No new premise and no new law. The fresh
   path instantiates `prs := fun γr k0 ls => srvPr γr k0 ls`.
+
+### 2026-12-14 · I-A, I-L · D67 lead 26: the auth row's write contracts under the admin gate
+
+- Spec: `authApplyResB` (StoreLatest), and through it `srvAuthApplyResB`, `srvAuthApplyResB_open`
+  (ApplyNormalOn), `authApplyResAt_of_B` and `srvAuthApplyResAt_of_B`.
+- Defect: the fresh core (:2476) installs its backend at `srvPr`, while `authApplyResB_of_pre` needs
+  `isBackend` at the default `Pr` to instantiate `authStepsAtHook`'s write contract. That contract
+  (`real_wAtHook` → `real_wbackendOkR`) is sound only at a `Pr` whose arbitrary auth writes carry
+  `RbA_Pr Pr` (AuthRealWr:1193, :2887). `authKitWin` pays only for the two boot writes. So quantifying
+  over `Pr` is false, and stating the hook at `srvPr` has no producer.
+- Evidence: codex-1, #92 7686818668 and 7686840546. The conversion was checked standalone
+  (`hloan-codex1/AdminGate.lean`, `agcheck1.log`, the standard three axioms). Only the three admin
+  calls frame the write contract (`EtcdServer__applyEntryNormal:1215,2845,2945`), and each already
+  has `adminGate_of_noAdmin`.
+- Change:
+  - `authApplyResB` guards exactly its two write-contract facts (`authWBackendOk`, `authWBackendAt`)
+    by `□ (⌜G⌝ -∗ …)`.
+  - `authApplyResPre`, `authStepsAtHook` and `authInstallPre` are unchanged.
+  - New `authApplyResB_noAdmin` (`¬ G`): from `authApplyResPre` and the reader alone, no backend,
+    the steps from `authInstallPre`'s `authStepsAny`. The fresh core uses it at
+    `G := ρ.rd.kv.au = true`, refuted by `Hau`.
+  - `authApplyResAt_of_B`/`srvAuthApplyResAt_of_B` take the gate. `srvAuthApplyResB_open` returns
+    the guarded contract. The three admin uses in `applyEntryNormal` (zeldovich-4's proof lead's
+    file) discharge it with their `adminGate_of_noAdmin`, moved up.
+- Polarity: the definitions move toward the premise side (the row asks less). Check trusted
+  reachability with PolClos68 on `authApplyResB` before landing.
+- Decision: D67 lead 26, recorded before the edit, following codex-1's design.
