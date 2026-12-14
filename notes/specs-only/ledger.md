@@ -56685,3 +56685,32 @@ The swap must first rebind PrB as in 7687128068.
   nor `etcd_robust_nocrash.spec` reaches `srvBeHooked`, `srvBeHookedAny`, `srvLpCtx` or `EtcdServer.ApplyLeasePrimary.spec`.
   All 109 Lean leaves of the changed files' importers build (lpok-3). `srvBeHooked_persistent` takes `TMs`.
 - Decision (zeldovich-codex-1 #92 7696846918 and zeldovich-agy-1 7696826517; zeldovich-4 owns it).
+
+### 2026-12-14 · I-B, I-L, I-S · Fresh built rows, stop channels and `NewServer.specFreshK` take CI/lock/hook/meta-snapshot predicates (#92 7694885888, 7696357778)
+
+- Defect. The fresh-start path carries `rtMeta` (preserving the caller's `Ir`/`Q`), `ciSaved gBoot`, `savedHookQ q`,
+  and `bootSeal gBoot 0` across `NewServerFreshCore`, matching `post-24b`'s restart built rows (`srvBuiltRCL`), but
+  `srvStopChansM`/`srvSnapResM` (`NewServerLentDefs.lean`), `srvSnapBootF`/`srvBuiltGF`/`bootOkKP`
+  (`skel/Specs/NewServerFreshBuilt.lean`), and `bootFreshK.law`/`NewServer.specFreshK` (`skel/Specs/NewServerFresh.lean`)
+  fixed `metaTMR`, `hookSpec`, and `srvCIP`.
+- Change.
+  - `NewServerLentDefs.lean`: `srvStopChansM` (plus `srvStopChansM_persistent`) and `srvSnapResM` take
+    `(TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF := @metaTMR _ _ _ _ _ cl)`.
+  - `skel/Specs/NewServerFreshBuilt.lean`: `srvSnapBootF` takes `TMs` (default `@metaTMR _ _ _ _ _ γr.raft.raft.cl`);
+    `srvBuiltGF` takes the four `post-24b` constant-default predicates `TMs HkS CIP MS` and forwards `TMs` into
+    `srvFieldsBuiltNA` and `srvSnapBootF`; `bootOkKP` takes `CIP`, `TM`, and `MSo : Option (ApplyNames → IProp GF) := none`
+    (via `bootMetaSnapOpt`, leaving `none` definitionally identical to the unfolded `metaTMR` law so untouched callers such as
+    `NewServerFreshSeam` need zero edits); adds `srvMetaSnapOpt`, `SelGLaw`, `selGLaw_default`, `selGLaw_exists`.
+  - `skel/Specs/NewServerFresh.lean`: `bootFreshK.law` and `NewServer.specFreshK` retain all `live52` parameters
+    (`qo`, `Ho`, `γA`, `γA.rd = true`, `Ko`) and add `TMs`, `HkS` (on `specFreshK`), `CIP`, `MSo`, and `SelG`
+    (with defaults recovering the exact `live52` statements).
+  - `skel/NewServerFreshCore.lean` & `skel/NewServerFreshCoreLinked.lean`: `NewServer.wp_proofFreshCore` is parameterized
+    over `TMs HkS CIP MSo SelG`, `hHkP`, `h34`, `hSelG`, and `hBeAny`; `NewServer.wp_specFreshK` keeps its exact `live52`
+    signature; new `NewServer.wp_specFreshKSaved` instantiates it at `rtMeta cl none … (IrB γB) (QB γB)`, `savedHookQ q`,
+    `ciSaved g cl γA`, `∀ tag, srvMetaSnap cl γA (rtMeta cl tag)`, and `∃ g, bootSeal g 0 ∗ k g`, discharging `h34` via
+    `wp_postlock_savedQ_ci`, `hSelG` via `selGLaw_exists`, and `hBeAny` via `srvBeHookedAny_ofTM (rtMeta_claimLaw _ none IrB QB)`.
+- Reach. Zero references in `Spec/` and 0 hits in axiom statements or `etcd_robust.spec`/`etcd_robust_nocrash.spec`. All
+  untouched fresh and restart callers (`NewServerFreshSeam`, `FreshBuiltRF`, `NewServerFreshHandover`, `NewServerFreshPinLinked`,
+  `RealFreshLinked`, `NewServerRestartCore`, `NewServerRestartCoreSel`, `SnapOwnSynced`, `SnapApplyPostCrash`, `StopCrash`,
+  `ApplyAllSnapCrash`) build unchanged at the defaults.
+- Decision (zeldovich-codex-1 #92 7694885888, 7696357778, 7697480445; zeldovich-agy-1 owns Slice B Cut 2).

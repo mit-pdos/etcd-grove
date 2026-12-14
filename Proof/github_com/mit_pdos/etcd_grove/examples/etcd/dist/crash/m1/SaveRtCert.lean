@@ -75,6 +75,55 @@ theorem rtMeta_agree (cl : Cluster) (r : Option Nat) (π : ApplyPhys) (γ : BNam
   iframe Hck Hrk HIr
   ipureintro; exact hs
 
+/-- I-L, I-B. (`#92 7696826517`, `7696846918`) **`rtMeta` satisfies `tmClaimLaw`** for any tag `r` and fixed
+backend-indexed `IrB`/`QB` (preserving the caller's actual `IrB`/`QB` under `srvBeHookedAny_ofTM`). -/
+theorem rtMeta_claimLaw (cl : Cluster) (r : Option Nat)
+    (IrB : BNames → IProp GF := fun _ => iprop(True))
+    (QB : BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
+    tmClaimLaw (GF := GF) (fun π γB P _ _ => rtMeta cl r π γB P (IrB γB) (QB γB)) := by
+  intro π γB P Ir Q hP b st mm
+  iintro H
+  icases rtMeta_agree cl r π γB hP b st mm (IrB γB) (QB γB) $$ H
+    with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, #Hds, HIr, Hq, HQ⟩
+  iframe Hlk Hhk HLck
+  isplitr
+  · ipureintro; exact Hmm
+  iintro %S1 Hhk1 %Hm1 %Hr1 HLck1
+  have hi := (metaIdx_of_metaIs Hm1).trans (metaIdx_of_metaIs Hmm).symm
+  ihave #Hds1 := dsRt_move cl r st.S S1 hi Hr1 $$ Hds
+  iunfold rtMeta
+  isplitl [Hhk1 HLck1]
+  · iexists S1
+    iframe Hhk1 HLck1 Hds1
+    isplitr
+    · ipureintro; exact Hm1
+    rw [Hr1]
+    iexact Hrk
+  · iframe HIr Hq HQ
+
+/-- I-L, I-B. Direct 6-argument `tmClaimLaw (rtMeta cl r)` (forwarding caller's `Ir`/`Q`). -/
+theorem rtMeta_claimLaw_direct (cl : Cluster) (r : Option Nat) :
+    tmClaimLaw (GF := GF) (rtMeta cl r) := by
+  intro π γB P Ir Q hP b st mm
+  iintro H
+  icases rtMeta_agree cl r π γB hP b st mm Ir Q $$ H
+    with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, #Hds, HIr, Hq, HQ⟩
+  iframe Hlk Hhk HLck
+  isplitr
+  · ipureintro; exact Hmm
+  iintro %S1 Hhk1 %Hm1 %Hr1 HLck1
+  have hi := (metaIdx_of_metaIs Hm1).trans (metaIdx_of_metaIs Hmm).symm
+  ihave #Hds1 := dsRt_move cl r st.S S1 hi Hr1 $$ Hds
+  iunfold rtMeta
+  isplitl [Hhk1 HLck1]
+  · iexists S1
+    iframe Hhk1 HLck1 Hds1
+    isplitr
+    · ipureintro; exact Hm1
+    rw [Hr1]
+    iexact Hrk
+  · iframe HIr Hq HQ
+
 theorem rtMeta_pack (cl : Cluster) (r : Option Nat) (π : ApplyPhys) (γ : BNames) {P : BParams}
     (hP : ciKeys P) (b : Loc) (st : BSess) (m : MetaCI) (Ir : IProp GF) (Q : w64 → IProp GF) :
     batchLocked γ P b st ∗ metaTMR cl π γ P Ir Q m ∗ dsRt cl r st.S ⊢

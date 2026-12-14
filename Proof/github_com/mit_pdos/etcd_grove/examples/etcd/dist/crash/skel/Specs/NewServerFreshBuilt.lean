@@ -71,8 +71,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- (I-S, P0) **`srvSnapBootM` at the data store's removal facts `Rm`** (`srvSnapROL Rm`, no counter of its own: at a
 first start the snapshot directory's invariant is the data store's, at its floor, `dataU.serverRows.law`). -/
 def srvSnapBootF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
-    (γA : ApplyNames) : IProp GF :=
-  iprop(srvSnapROL Rm s ci E γr ∗ srvSnapResM t s E γA γr.raft.raft.cl)
+    (γA : ApplyNames)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl) : IProp GF :=
+  iprop(srvSnapROL Rm s ci E γr ∗ srvSnapResM t s E γA γr.raft.raft.cl TMs)
 
 /-- (I-L, W06) **`applyBuiltNAOn` at split `applyThreadQ γ q`**: identical to `applyBuiltNAOn` with
 `applyThreadQ γ q st₀` in place of `applyThread γ st₀`. -/
@@ -97,6 +99,50 @@ abbrev applyBuiltNAMOpt (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
   | none => applyBuiltNAM s γ ci b E γr ai₀ c₀ x₀ lw
   | some q => applyBuiltNAOnQ s γ ci b E γr ai₀ c₀ x₀ lw q
 
+/-- I-L. Meta-snapshot row for `bootOkKP`: at `none`, the exact unfolded `metaTMR` law (so default callers like
+`bootOkKP_of_partsF` require zero edits); at `some MS`, `□ MS γA` (always persistent even for abstract `MSo`). -/
+abbrev bootMetaSnapOpt (cl : Cluster) (γA : ApplyNames) (MSo : Option (ApplyNames → IProp GF)) : IProp GF :=
+  match MSo with
+  | none => iprop(□ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
+      ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
+      backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
+      backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
+      ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
+        backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
+        applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)))
+  | some MS => iprop(□ MS γA)
+
+instance bootMetaSnapOpt_persistent (cl : Cluster) (γA : ApplyNames) (MSo : Option (ApplyNames → IProp GF)) :
+    Persistent (bootMetaSnapOpt (GF := GF) cl γA MSo) := by
+  cases MSo <;> unfold bootMetaSnapOpt <;> infer_instance
+
+/-- I-L. Built-server meta-snapshot row: at `none`, `srvMetaSnap cl γA`; at `some MS`, `□ MS cl γA`. -/
+abbrev srvMetaSnapOpt (cl : Cluster) (γA : ApplyNames) (MSo : Option (Cluster → ApplyNames → IProp GF)) : IProp GF :=
+  match MSo with
+  | none => srvMetaSnap cl γA
+  | some MS => iprop(□ MS cl γA)
+
+/-- I-L. Higher-order binder law for threading a boot cursor `gBoot` (with its evidence, e.g. `bootSeal gBoot 0`)
+from `bootFreshK.law` through `NewServer.wp_proofFreshCore` into `NewServer.specFreshK` without adding an extra
+existential at the ordinary default `fun k => k 0`. -/
+def SelGLaw (SelG : (GName → IProp GF) → IProp GF) : Prop :=
+  ⊢ ∀ (k : GName → IProp GF) (P : IProp GF),
+    (∀ g, (∀ k', k' g -∗ SelG k') -∗ k g -∗ P) -∗ SelG k -∗ P
+
+theorem selGLaw_default : SelGLaw (GF := GF) (fun k => k 0) := by
+  unfold SelGLaw
+  iintro %k %P H Hk
+  iapply H $$ %0 [] Hk
+  iintro %k' Hk'; iexact Hk'
+
+theorem selGLaw_exists (E : GName → IProp GF) :
+    SelGLaw (GF := GF) (fun k => iprop(∃ g : GName, E g ∗ k g)) := by
+  unfold SelGLaw
+  iintro %k %P H ⟨%g, HE, Hk⟩
+  iapply H $$ %g [HE] Hk
+  iintro %k' Hk'; iexists g; iframe HE Hk'
+
 /-- **`srvBuiltGL` with the snapshot rows at the removal facts `Rm`** (`srvSnapBootF`). -/
 def srvBuiltGF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
@@ -105,11 +151,18 @@ def srvBuiltGF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s : Loc) (γ : Apply
     (Cb : Nat → IProp GF := fun _ => iprop(True)) (Hn : IProp GF := iprop(True))
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
-    (qo : Option Qp := none) : IProp GF :=
-  iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk ∗
+    (qo : Option Qp := none)
+    -- (2026-12-14, #92 7694885888, post-24b; ledger) the lock's hook data (`srvBeHooked`), stored hook's triple,
+    -- index's pair predicate (`isServerCI`) and meta-snapshot row; constant defaults matching `srvBuiltRCL`
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (MS : IProp GF := srvMetaSnap γr.raft.raft.cl γ) : IProp GF :=
+  iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk CIP ∗
     "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
     -- (I-L, D67 lead 25) the server's backend at the installed write protocol `PrW`
-    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuiltNA s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v PrW) ∗
+    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuiltNA s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v PrW TMs HkS) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuiltM s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuiltNK s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗
@@ -144,7 +197,7 @@ def srvBuiltGF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s : Loc) (γ : Apply
     -- `srvMonitorPermitM_of`: its attribute requests name it)
     "%Hmidc" ∷ ⌜γn.id ∈ γr.raft.raft.cfg⌝ ∗
     -- (J8b, 2026-11-01) the meta reads of the backends a snapshot opens (`bootOk`'s `#HmetaSnap`)
-    "#HmetaSnap" ∷ srvMetaSnap γr.raft.raft.cl γ ∗
+    "#HmetaSnap" ∷ MS ∗
     "Hloop" ∷ rnLoopTokPreK γn ∗ "Hsend" ∷ Er.S ∗ "Happly" ∷ rnApplyTok γn [] ∗ "Hrdone" ∷ rnWorkerStartTok γn (srvRAddr s) ∗
     "#Hcci" ∷ context.isClosedchanInit ∗
     "#Hwci" ∷ waitClosecInit ∗
@@ -184,7 +237,7 @@ def srvBuiltGF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s : Loc) (γ : Apply
     "Hua" ∷ srvUberRowM s E x₀ γ ρ.lw ∗
     "Hwtok" ∷ idWaitTok ρ.ids ∗
     -- (2026-10-26, D22 J1a) what the snapshot path takes of the construction (`SnapRO.lean`)
-    "Hsnapb" ∷ srvSnapBootF t Rm s ci E γr γ)
+    "Hsnapb" ∷ srvSnapBootF t Rm s ci E γr γ TMs)
 
 /-- **The crash-aware built member of a first start** (L8: `ImgR.BuiltC`'s realization, G2; DECISIONS.md "Law (4)'s
 post", option (1)): what `NewServer`'s constructors build at a first start over the skeleton (`etcdserver/server.go`
@@ -271,7 +324,12 @@ def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- (I-L, I-B; D67 lead 23) a row beside the open's `newPostKM`, at its hook certificate `Hk` (`bootFreshK.law`'s:
     -- `srvHkRow` and the alarm observation `srvAlarmK`)
     (X : ApplyNames → mvcc.KBReal → (backend.Data → IProp GF) → IProp GF := fun _ _ _ => iprop(True))
-    (q : Qp := (1 : Qp).half) : IProp GF :=
+    (q : Qp := (1 : Qp).half)
+    -- (2026-12-14, #92 7694885888, post-24b; ledger) CI pair predicate, lock metadata predicate, and meta-snapshot row
+    (CIP : ApplyNames → GName → GName → w64 → w64 → w64 → IProp GF := fun _ => srvCIP γ.cl)
+    (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γ.cl)
+    (MSo : Option (ApplyNames → IProp GF) := none) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -426,7 +484,7 @@ def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     "%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
     -- (keepfix (c), step 1) the certificate-free triple predicate (step 2: `srvCITriple`); (bootstrap restart
     -- S4-A, 2026-12-02) the pair predicate `srvCIP` (a boot index at raft term 0), the boot ended
-    "#HisCI" ∷ isCI cil γA.ci (srvCIP γ.cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#HisCI" ∷ isCI cil γA.ci (CIP γA γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
     "#Hcons" ∷ inv applyN (consInv γA Rw Lk) ∗
     -- (D43 M5e, 2026-10-26, the user's decision) the backend's hooks, as `NewBackendHooks(cfg.Logger,
     -- ci)` makes them (`bootstrapBackend`, `bootstrap.go:258`): the server's `s.beHooks`, whose
@@ -466,16 +524,7 @@ def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- backend the apply thread opens (`applySnapshot`'s `OpenSnapshotBackend`) at the protocol's
     -- names `π`, over an image whose meta keys are `π.m0`, at its fresh keys and payment rights
     -- (they come back): what `applySnapshot.specSnapM` takes
-    "#HmetaSnap" ∷ □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
-        -- (keepfix (c), R1f) and the raft-term key the one it was opened with
-        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
-        backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
-        backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
-          -- (keepfix (c), R1e) the server's meta-keys resource with the raft-term key
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
-          applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
-            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
+    "#HmetaSnap" ∷ bootMetaSnapOpt γ.cl γA MSo ∗
     -- the backend of the real instance, with the server's hooks (2026-11-01, J8a-1, approved: and
     -- its parameters `newBackend` configures, well-formed with the batch limit `openLimit cfg`, as
     -- `OpenSnapshotBackend`'s `openPre` requires of a snapshot's backend)
@@ -516,9 +565,9 @@ def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- (hNS H3) at the tag `t` (`newPostKM`; `newPostK` is the tag `none`'s, `backend.newPostK_eq`)
     "Hnew" ∷ (match t with
       | none => backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D
+          (fun γB => batchLockInv γA (TM γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D
       | some _ => ∃ Hk : backend.Data → IProp GF, backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D t
+          (fun γB => batchLockInv γA (TM γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D t
           (fun _ => Pr γA) (fun _ => Hk) ∗ X γA d Hk) ∗
     -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at no claim (a new
     -- cluster's backend: an empty `Meta` bucket; the batch lock's half is `metaTMR`'s row)
