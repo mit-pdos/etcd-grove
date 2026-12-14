@@ -140,6 +140,13 @@ theorem snapHeld_lend (p : GoString) (D : backend.Data) (R' : IProp GF) :
     iframe Hsh Hp Hn2 Hc Hf
     ipureintro; exact ⟨hp.1, hp.2.1, hp.2.2.1⟩
 
+/-- Frame an extra postcondition resource onto `snapHeldQ`. -/
+theorem snapHeldQ_frame (p : GoString) (c1 : Qp) (js : Fs.Ino) (F : Fs.Ino → IProp GF) (R' : IProp GF) :
+    snapHeldQ p c1 js F iprop(True) ∗ R' ⊢ snapHeldQ p c1 js F R' := by
+  unfold snapHeldQ
+  iintro ⟨⟨H, -⟩, HR⟩
+  iframe H HR
+
 end defs
 
 end storage
