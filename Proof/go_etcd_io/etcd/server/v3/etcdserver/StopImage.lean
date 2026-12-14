@@ -43,6 +43,52 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
+/-- MVCC returns the same backend resource after shutdown.
+The live caller pairs its fractional share with the timer observation. -/
+abbrev stopWith (kv : GoInterface) (γ : MvccName) (bk : mvcc.KBReal) (Pk B : IProp GF) : Prop :=
+  ∀ (D : backend.Data)
+    (Φ : MvccState → IProp GF),
+  isMvcc kv γ ∗ B ∗
+    backend.bStopView bk.γB bk.P (mvccW bk.gx) Pk D ∗
+    AU <{ ∃∃ (σ : MvccState), mvccState γ σ ∗ ⌜σ.pending = none⌝ }>
+      @ ⊤ \ ↑mvccN, ∅ <{ mvccState γ σ, COMM Φ σ }> ={⊤}=∗
+  B ∗ backend.bStopView bk.γB bk.P (mvccW bk.gx) Pk D ∗
+    ∃ (σ : MvccState) (u : Bool), Φ σ ∗ mvccImage D σ.log σ.crev u
+
+theorem stopImageWith (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
+    (B : IProp GF)
+    (Nx : mvcc.Log → IProp GF) (Cp : Int → IProp GF)
+    [∀ l, Persistent (Nx l)] [∀ l, Timeless (Nx l)] [∀ c, Persistent (Cp c)]
+    [∀ c, Timeless (Cp c)] (kv : GoInterface) (γ : MvccName)
+    (γs : KVSNames) {q : Qp} (log : mvcc.Log) (c : Int) (bk : mvcc.KBReal) (Pk : IProp GF)
+    (hStop : stopWith kv γ bk Pk B)
+    (D : backend.Data) :
+    kvStoreInvG kv γ Nx Cp γs ∗ wStQ γs q log c ∗ B ∗
+      backend.bStopView bk.γB bk.P (mvccW bk.gx) Pk D ⊢
+    |={⊤}=> wStQ γs q log c ∗ B ∗
+      backend.bStopView bk.γB bk.P (mvccW bk.gx) Pk D ∗ ⌜imageStOk log c⌝ ∗
+      ∃ u : Bool, mvccImage D log c u := by
+  haveI := kvStoreInvG_persistent Hp kv γ Nx Cp γs
+  iintro ⟨#Hk, Hw, HB, Hsv⟩
+  imod writer_facts Nx Cp Hp Hr kv γ γs log c $$ Hk Hw with ⟨Hw, -, -, -, %Hre⟩
+  ihave HAU := au_snap Nx Cp Hp kv γ γs log c (wStQ γs q log c) $$ Hk Hw []
+  · iintro H; iexact H
+  ihave #Hk' := Hk
+  iunfold kvStoreInvG at Hk'
+  icases Hk' with ⟨#Hm, -⟩
+  iunfold auSnap at HAU
+  imod (hStop D (fun σ => iprop(⌜σ = stAt log c⌝ ∗ wStQ γs q log c))) $$ [HB Hsv HAU]
+    with ⟨HB, Hsv, %σ, %u, ⟨%Hσ, Hw⟩, #Him⟩
+  · iframe Hm HB Hsv HAU
+  subst Hσ
+  imodintro
+  iframe Hw HB Hsv
+  isplitr
+  · ipureintro; exact Hre
+  iexists u
+  rw [show (stAt log c).log = log from rfl, show (stAt log c).crev = c from rfl]
+  iexact Him
+
 /-- **The stopped backend's image at the writer's state, generic** (`snapImageG`'s analogue for the
 stop): `mvccImage_stop.law` at the update the store invariant and the writer's half `wSt γs log c`
 make (`au_snap`, the half given back), with the whole share of the store's backend: the data `D`
@@ -60,26 +106,8 @@ theorem stopImageG (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.la
     |={⊤}=> wStQ γs q log c ∗ mvccBackend γ 1 (etcdStorage bk) Pk ∗
       backend.bStopView bk.γB bk.P (mvccW bk.gx) Pk D ∗ ⌜imageStOk log c⌝ ∗
       ∃ u : Bool, mvccImage D log c u := by
-  haveI := kvStoreInvG_persistent Hp kv γ Nx Cp γs
-  iintro ⟨#Hk, Hw, HB, Hsv⟩
-  imod writer_facts Nx Cp Hp Hr kv γ γs log c $$ Hk Hw with ⟨Hw, -, -, -, %Hre⟩
-  ihave HAU := au_snap Nx Cp Hp kv γ γs log c (wStQ γs q log c) $$ Hk Hw []
-  · iintro H; iexact H
-  ihave #Hk' := Hk
-  iunfold kvStoreInvG at Hk'
-  icases Hk' with ⟨#Hm, -⟩
-  iunfold auSnap at HAU
-  imod (hStop kv γ bk Pk D (fun σ => iprop(⌜σ = stAt log c⌝ ∗ wStQ γs q log c))) $$ [HB Hsv HAU]
-    with ⟨HB, Hsv, %σ, %u, ⟨%Hσ, Hw⟩, #Him⟩
-  · iframe Hm HB Hsv HAU
-  subst Hσ
-  imodintro
-  iframe Hw HB Hsv
-  isplitr
-  · ipureintro; exact Hre
-  iexists u
-  rw [show (stAt log c).log = log from rfl, show (stAt log c).crev = c from rfl]
-  iexact Him
+  exact stopImageWith Hp Hr (mvccBackend γ 1 (etcdStorage bk) Pk) Nx Cp kv γ γs log c bk Pk
+    (hStop kv γ bk Pk) D
 
 end stop
 

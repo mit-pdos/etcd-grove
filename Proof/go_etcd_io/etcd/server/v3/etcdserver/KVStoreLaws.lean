@@ -137,6 +137,76 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
+/-- MVCC returns the same backend resource after snapshot.
+The live caller pairs its fractional share with the timer observation. -/
+abbrev snapshotWith (kv : GoInterface) (γ : MvccName) (bk : mvcc.KBReal) (Pk B : IProp GF) : Prop :=
+  ∀ (qo : Qp) (R : IProp GF)
+    (Q : GMap (GoString × GoString) GoString → GMap GoString backend.BktData → Prop)
+    (Φ : MvccState → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isMvcc kv γ ∗ B ∗ backend.bOpen bk.γB qo ∗ backend.wbTok bk.γB ∗
+      threadTok ∗ backend.rdTok bk.γB bk.P bk.be ∗ R ∗
+      □ (∀ (d : GMap (GoString × GoString) GoString) (r : GMap GoString backend.BktData),
+        R -∗ Pk -∗ backend.hkOwn bk.γB d -∗ backend.rbOwn bk.γB r -∗ ⌜Q d r⌝) ∗
+      AU <{ ∃∃ (σ : MvccState), mvccState γ σ ∗ ⌜σ.pending = none⌝ }>
+        @ ⊤ \ ↑mvccN, ∅ <{ mvccState γ σ, COMM Φ σ }> }}
+    (App (Val (bk.be @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty
+      @!! go!"Snapshot")) (Val #()))
+  {{ (sp : Loc) (D : backend.Data),
+      RET #(interface.mkOk
+        (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.snapshot.ty) #sp);
+      backend.snapOpen sp D ∗ backend.bOpen bk.γB qo ∗ backend.rdTok bk.γB bk.P bk.be ∗ R ∗
+      B ∗ ⌜Q (backend.hkData bk.P D) (backend.rbData bk.P D)⌝ ∗
+      ∃ (σ : MvccState) (u : Bool), Φ σ ∗ mvccImage D σ.log σ.crev u }}
+
+theorem snapImageWith (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
+    (B : IProp GF)
+    (Nx : mvcc.Log → IProp GF) (Cp : Int → IProp GF)
+    [∀ l, Persistent (Nx l)] [∀ l, Timeless (Nx l)] [∀ c, Persistent (Cp c)]
+    [∀ c, Timeless (Cp c)] [ThreadBoundLe GF (2 ^ 29)] (kv : GoInterface) (γ : MvccName)
+    (γs : KVSNames) {q : Qp} (log : mvcc.Log) (c : Int) (bk : mvcc.KBReal) (Pk : IProp GF)
+    (hImg : snapshotWith kv γ bk Pk B)
+    (qo : Qp)
+    (R : IProp GF)
+    (Q : GMap (GoString × GoString) GoString → GMap GoString backend.BktData → Prop) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      kvStoreInvG kv γ Nx Cp γs ∗ wStQ γs q log c ∗ B ∗
+      backend.bOpen bk.γB qo ∗ backend.wbTok bk.γB ∗ threadTok ∗ backend.rdTok bk.γB bk.P bk.be ∗ R ∗
+      □ (∀ (d : GMap (GoString × GoString) GoString) (r : GMap GoString backend.BktData),
+        R -∗ Pk -∗ backend.hkOwn bk.γB d -∗ backend.rbOwn bk.γB r -∗ ⌜Q d r⌝) }}
+    (App (Val (bk.be @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty
+      @!! go!"Snapshot")) (Val #()))
+  {{ (sp : Loc) (D : backend.Data),
+      RET #(interface.mkOk
+        (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.snapshot.ty) #sp);
+      backend.snapOpen sp D ∗ backend.bOpen bk.γB qo ∗ backend.rdTok bk.γB bk.P bk.be ∗ R ∗
+      B ∗ wStQ γs q log c ∗ ⌜Q (backend.hkData bk.P D) (backend.rbData bk.P D)⌝ ∗
+      ⌜imageStOk log c⌝ ∗ ∃ u : Bool, mvccImage D log c u }} := by
+  haveI := kvStoreInvG_persistent Hp kv γ Nx Cp γs
+  iintro %Ψ ⟨#Hpkg, #Hk, Hw, HB, Ho, Hwb, Htok, Hrd, HR, #HQ⟩ HΨ
+  -- the writer's state reachable (the image certificate carries it to the receiver's `Restore`)
+  imod writer_facts Nx Cp Hp Hr kv γ γs log c $$ Hk Hw with ⟨Hw, -, -, -, %Hre⟩
+  ihave HAU := au_snap Nx Cp Hp kv γ γs log c (wStQ γs q log c) $$ Hk Hw []
+  · iintro H; iexact H
+  ihave #Hk' := Hk
+  iunfold kvStoreInvG at Hk'
+  icases Hk' with ⟨#Hm, -⟩
+  iunfold auSnap at HAU
+  iapply (hImg qo R Q (fun σ => iprop(⌜σ = stAt log c⌝ ∗ wStQ γs q log c)))
+    $$ [HB Ho Hwb Htok Hrd HR HAU]
+  · iframe #; iframe
+  iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, HB, %HQD, %σ, %u, ⟨%Hσ, Hw⟩, #Him⟩
+  subst Hσ
+  iapply HΨ
+  iframe
+  isplitr
+  · ipureintro; exact HQD
+  isplitr
+  · ipureintro; exact Hre
+  iexists u
+  rw [show (stAt log c).log = log from rfl, show (stAt log c).crev = c from rfl]
+  iexact Him
+
 /-- **The snapshot at the writer's state, generic** (§3b's composition): `mvccImage_snapshot.law`
 at the update `kvAus`' snapshot builder makes from the store invariant (`au_snap`) and the writer's
 half `wSt γs log c` (given back): the snapshot's data `D` is the image of `(log, c)`, the client's
@@ -164,30 +234,8 @@ theorem snapImageG (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.la
       backend.snapOpen sp D ∗ backend.bOpen bk.γB qo ∗ backend.rdTok bk.γB bk.P bk.be ∗ R ∗
       mvccBackend γ 1 (etcdStorage bk) Pk ∗ wStQ γs q log c ∗ ⌜Q (backend.hkData bk.P D) (backend.rbData bk.P D)⌝ ∗
       ⌜imageStOk log c⌝ ∗ ∃ u : Bool, mvccImage D log c u }} := by
-  haveI := kvStoreInvG_persistent Hp kv γ Nx Cp γs
-  iintro %Ψ ⟨#Hpkg, #Hk, Hw, HB, Ho, Hwb, Htok, Hrd, HR, #HQ⟩ HΨ
-  -- the writer's state reachable (the image certificate carries it to the receiver's `Restore`)
-  imod writer_facts Nx Cp Hp Hr kv γ γs log c $$ Hk Hw with ⟨Hw, -, -, -, %Hre⟩
-  ihave HAU := au_snap Nx Cp Hp kv γ γs log c (wStQ γs q log c) $$ Hk Hw []
-  · iintro H; iexact H
-  ihave #Hk' := Hk
-  iunfold kvStoreInvG at Hk'
-  icases Hk' with ⟨#Hm, -⟩
-  iunfold auSnap at HAU
-  iapply (hImg hSnap kv γ bk Pk qo R Q (fun σ => iprop(⌜σ = stAt log c⌝ ∗ wStQ γs q log c)))
-    $$ [HB Ho Hwb Htok Hrd HR HAU]
-  · iframe #; iframe
-  iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, HB, %HQD, %σ, %u, ⟨%Hσ, Hw⟩, #Him⟩
-  subst Hσ
-  iapply HΨ
-  iframe
-  isplitr
-  · ipureintro; exact HQD
-  isplitr
-  · ipureintro; exact Hre
-  iexists u
-  rw [show (stAt log c).log = log from rfl, show (stAt log c).crev = c from rfl]
-  iexact Him
+  exact snapImageWith Hp Hr (mvccBackend γ 1 (etcdStorage bk) Pk) Nx Cp kv γ γs log c bk Pk
+    (hImg hSnap kv γ bk Pk) qo R Q
 
 /-- **The merged snapshot's send** (`senderImage.law`, proved): `snapImageG` at the model's state
 `(kvModel A, crevOf A)`, the image certificate `dbImageA` from the client's observation

@@ -56466,6 +56466,12 @@ The swap must first rebind PrB as in 7687128068.
 - Evidence. Both restart open branches already prove γA.rd = rd in bootBackendRowsRXQ. The concrete member uses rd = true. stagePr_snapCreate needs that fact at the current apply names before the ticket in flight is consumed. The server environment only proves one direction from read mode to auth mode.
 - Decision (zeldovich-codex-1). Carry the proved equality in selectedQd and the member ticket. Keep it across directory probing, ordinary progress, snapshot take and durable replacement. ApplyNames.withPh preserves the equality by definition. Give the reader access while preserving the linear ticket for install. Keep the default store and the tracked theorem unchanged.
 
+### 2026-12-14 · I-L, I-S · Carry the timer observation through server image proofs (#92)
+
+- Evidence. The server's snapshot and shutdown proofs request a whole backend share even when the timer invariant holds a quarter. MVCC can now supply both images with the other three quarters and the observer's phase key.
+- Decision (zeldovich-codex-1). Parameterize the two server image proofs by the resource MVCC accepts and returns. Keep the whole-share corollaries. Use exclusion with the observer to return the borrowed quarter to the server invariant. Keep the public specs, tracked theorem and trust boundary unchanged.
+- Reach before the change at a0e5821f1f5. No hits for the affected proof helpers from etcd_robust.spec, NewServer.wp_proofRCoreSel, newServer_law_imageSel, restartWalk_imgSel_of_hyps or the 191 imported Perennial axioms.
+
 ### 2026-12-14 · I-L, I-S · Share the frozen writer with a concurrent commit (#92)
 
 - Evidence. The snapshot needs the whole backend token to freeze the writer. The live timer normally holds a quarter to inspect that writer. Holding the whole token across the call would leave the timer without its justification for a commit inside the call. A prototype checked the exchange on the snapshot WP and the timer read at the bbolt mask.
