@@ -57382,3 +57382,9 @@ The swap must first rebind PrB as in 7687128068.
 
 - Before edits at ef49da5ab4b. The isolated reach walk finds no axiom hits for srvApplyKVW_crOwn, bkToks_srv or bkToks_srvLP among 191 axioms and no hits in the 49,564 top-level dependencies. No one calls srvApplyKVW_crOwn.
 - Snapshot send and shutdown only compare the revision with wStQ. Preserve the share they actually have. Lend that same share through the window accessor. Lease-primary cannot be a compaction, so discharge that branch at the server's token constructor. For other requests distinguish the compaction-specific continuation from the ordinary hook at the caller. No changes to the trust boundary.
+
+### 2026-12-14 · I-L · Explicit compaction share in the apply channel (#84 7704015097, 7707875778)
+
+- Before edits at 333b39cd680. The original writerLink and the split crLink both use srvPr, so testing whether PrB is trivial cannot establish that the batch lock owns an eighth. Only the split writer can supply that eighth. Selecting a loan for writerLink strands the generic caller.
+- Carry the choice in apply.KChan, default false. Use the same choice for the thread's cmpOwn, the compaction case of kvOwnPre and bkToks, and the Apply and dispatch triples. The method already quantifies over this choice. Keep the ordinary quarter and the explicitly linked eighth separate even for identical backend predicates. No change to Go or the top-level spec.
+- Pre-edit KChan, KChan.mk and the existing compaction selector reach only NewPeerHandler_dist, Serve_dist, leaseTimeToLive and rangeStream among the audited axioms, zero top-level hits. Subject to the #84 post-edit polarity and producer checks. Do not integrate on a wider reach.
