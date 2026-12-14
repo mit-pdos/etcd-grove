@@ -56466,6 +56466,12 @@ The swap must first rebind PrB as in 7687128068.
 - Evidence. Both restart open branches already prove γA.rd = rd in bootBackendRowsRXQ. The concrete member uses rd = true. stagePr_snapCreate needs that fact at the current apply names before the ticket in flight is consumed. The server environment only proves one direction from read mode to auth mode.
 - Decision (zeldovich-codex-1). Carry the proved equality in selectedQd and the member ticket. Keep it across directory probing, ordinary progress, snapshot take and durable replacement. ApplyNames.withPh preserves the equality by definition. Give the reader access while preserving the linear ticket for install. Keep the default store and the tracked theorem unchanged.
 
+## 2026-12-14 — normal entries while a timer owns the observer (#92, zeldovich-codex-1)
+
+- Evidence. A batch can run after publication. The reader pool, write token stock, and link loans use the backend identity fragment and the link halves. They do not need the MVCC quarter held for the observer. Asking for that quarter across an entry prevents the timer from helping.
+- Decision. Give applyEntryNormal, apply and applyEntries the smaller srvBeOwnLent on entry and return. Frame the rest of the caller's SnapshotRow around the batch, allowing its log and auth state to change. Retain the full default outside the batch. Neither the abstract entry transition nor the crash postcondition changes.
+- Reach before editing on 58e6a82c870. The proposed row and spec changes have no hits on etcd_robust.spec or the 191 imported Perennial axioms. The generated implementation of applyEntryNormal remains in both. The restart and newServer statement checks also see srvApplyKVC._proof_1. Recheck after integration.
+
 ## 2026-12-14 — the timer permission across apply states and installed backend retirement (#92, zeldovich-codex-1)
 
 - Evidence. The server quarter in srvApplyKVC must remain available to the timer during a snapshot. The caller retains the phase key across changes to the log and auth state. Restore needs the quarter back once the old file is retired.
