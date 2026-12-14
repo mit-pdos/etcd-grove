@@ -54029,3 +54029,16 @@ Decision: recorded (lead rules: no approval for untrusted changes).
 - Polarity: untrusted intermediate definitions; every row at the default `prs` is the old one by definition.
   `Start.spec` is in theorem A's closure: ClosureChk and PolClos68 before landing.
 - Decision: D67 lead 27, recorded before the code commit.
+
+### 2026-12-14 · I-L · D67 lead 27: `revokeExpiredLeases.spec` takes the server's fields at any installed predicate
+
+- Spec: `EtcdServer.revokeExpiredLeases.spec` (and `srvRevokeOpen`, its sealed name).
+- Defect: `run` (at `prs`, entry above) holds `srvFieldsAtM … (PrW := prs γr k0 γ.ph.ls)`, while the revoke
+  loop's spec asks `srvFieldsAtM` at the default `PrW := True` (`EtcdServer__run.lean:1634`, `l27/t3`). The hooked
+  backend's `isBackendS` at a predicate cannot be weakened to `True` (lead 25), so the caller cannot meet it.
+- Evidence: the proof (`EtcdServer__revokeExpiredLeases.lean:83`) reads only the logger, lessor and member-id
+  fields of `srvFieldsAtM`; it never opens `srvBeHooked`.
+- Change: the spec quantifies `PrW` (after `ls`) and takes `srvFieldsAtM … (PrW := PrW)`. The proof intros it.
+- Polarity: the spec claims more (any `PrW`); its proof is unchanged, so `srvRevokeOpen` stays provable (Link's
+  `wp_revokeExpiredLeases`). At `PrW := True` it is the old statement. PolClos68 on it before landing.
+- Decision: D67 lead 27, recorded before the edit.
