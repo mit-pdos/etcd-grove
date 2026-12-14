@@ -132,7 +132,7 @@ def seamWI (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config
       WalU.walAreaKeepU (memberWalLoc (memberNameD d i)) h.toWalA)
     snapsR := snapsRR
     newestR := newestRR
-    tornR := tornRR
+    tornR := tornLbR
     newestR_of_snaps := newestRR_of_snaps }
 
 /-- I-R, I-W. The armed vacancy joins the open WAL at node allocation. (WAL lead 77) The restart rows' `0 < bootLen`
@@ -442,11 +442,11 @@ theorem seam_open_record (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
       (∃ (γb : GName) (xc : CrashNames), storeBindR γw γb xc ∗ walPinF γf (γw, γb)) ∗ floorNz γf := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   unfold codeW
-  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcv, #Hrows, #Hrec, #Hfz, #Hnm⟩
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcv, #Hrows, #Hrec, #Hfz, #Hnm, #Hbp⟩
   isplitl
   · iframe Hw Ha
     iexists Hs, S, γb, xc
-    iframe Hr Hnz Hci Hb Hpn Hcv Hrows Hrec Hfz Hnm
+    iframe Hr Hnz Hci Hb Hpn Hcv Hrows Hrec Hfz Hnm Hbp
   iframe Hrec Hfz
   iexists γb, xc
   iframe Hb Hpn

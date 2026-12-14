@@ -139,7 +139,7 @@ theorem walOpen (a : Inputs) :
   have hs := walSavedAbs_of_notBlank (w := w) hn
   dsimp only [R, member, ImgR.ofParts, parts, memberParts, extra, realExtra, WalU.RestW,
     skelK, pinInputs, realSD]
-  iintro ⟨Hrest, %hbootSaved⟩ HC Hsd Hboot ⟨Hpend, #Hfm⟩ Hproto
+  iintro ⟨Hrest, %hbootSaved⟩ HC Hsd #Hboot ⟨Hpend, #Hfm⟩ Hproto
   imod realE_raftOpenS c d bl i L E x $$ Hproto with
     ⟨%γr, %xc, HS, Hct, #Hrows, #Himg, Hcode, Hrh⟩
   ihave #Hcl : isCluster cl srvClusterN $$ []
@@ -291,7 +291,9 @@ theorem walOpen (a : Inputs) :
       iframe Hbind Hslot Hconvert Hrows Hfz
       isplitr
       · iexists γd; iexact HsdAt
-      iexists γm; iExactEq Hnm; rfl
+      isplitr
+      · iexists γm; iExactEq Hnm; rfl
+      iexists w; iexact Hboot
   · unfold realCodeR
     iexists γb, xc
     isplitr

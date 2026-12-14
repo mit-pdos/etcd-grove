@@ -54922,3 +54922,22 @@ constructor spec, allowance or baseline changes.
      (`floorNz_restart` at `WalOpenLinked`'s boot pin, carried in `codeW` → `seamBasePr` → `seamHandoff`).
 - Untrusted (defs tier, I-W). No axiom, trusted text or final statement moves (checked at the push).
 Decision: recorded (lead rules: no approval for untrusted changes).
+## I-W, I-S. The restart's torn result carries the flag's lower bound; `codeW` keeps the boot pin (WAL lead 85, 2026-12-13)
+
+- **Defect (codex-1 #92 7682322648, check first).** agy-1's `X04.restart_backend_Wstar` takes
+  `hTornNR : ∀ γw γf, WalKeepR.tornRR γw ⊢ NRw L γf`. This cannot be proved at `NRw := ImgR.NRB R` with the member's
+  `NR := monoNatLbOwn (c.tornF id) 1`, because `tornRR` (the store's saved torn fact) names neither the flag nor a boot
+  pin at `γf`. The only resource at its one use (`hWlbPost`) is `CodeW = codeW`. `codeW`'s `codeFlagR` is not persistent
+  (before the scan it holds the permit), and `codeW` has no `walBootPin`.
+- **Evidence.** The lower bound is minted by `walKeepR_vse`'s torn arm (`storeR_mint`) and returned in `tornScanR`. It is
+  dropped at the projections `scanResultR`'s `□ (snapsRR ∨ tornRR)` and `seamWI.tornR := tornRR`. The boot pin
+  `R.WB L γf w = walBootPin γf w` is taken by `walOpen` (the only producer of `CodeW`) and not kept.
+- **Change.**
+  - `tornLbR γw := tornRR γw ∗ ∃ γT γm, tornNmR γw γT γm ∗ monoNatLbOwn γT 1` (persistent). It is the torn disjunct of
+    `scanResultR` and the member's `seamWI.tornR`.
+  - `codeW` gains `∃ w0, walBootPin γf w0`, framed by `walOpen` from its `WB`.
+  - `codeW_tornNR`: `codeW γw γf ⊢ □ (tornLbR γw -∗ ∃ w0, □ walBootPin γf w0 ∗ monoNatLbOwn (c.tornF id) 1)`. After the
+    member `NR` switch this is `ImgR.NRB`, and it replaces `hTornNR`/`hNRw` at the caller. No parent assumption.
+- **Polarity.** Untrusted (I-W, I-S). No axiom, trusted model or final statement is touched; to be confirmed by tcb
+  `--check` and both closures.
+- **Decision.** Taken (untrusted; no approval needed).
