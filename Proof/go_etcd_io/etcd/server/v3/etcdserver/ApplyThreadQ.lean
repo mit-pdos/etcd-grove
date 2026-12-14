@@ -1224,6 +1224,88 @@ theorem wp_ci_advanceOpt {Rw : TRow GF} [go_etcd_io.etcd.server.v3.etcdserver.ci
   simp only [applyThreadOpt_eq_Q]
   exact wp_ci_advanceQ hS P (qo.getD (1 : Qp).half) γ ci st i t rt hp hle hlt Lk hL
 
+/-- `wp_ci_unsafeGet` at any fraction `q` of `γ.cur` (through `ci_get_auQ`). -/
+theorem wp_ci_unsafeGetQ {Rw : TRow GF} [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions] (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG))
+    (P : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (rt : w64)
+    (st : ApplyState) (hp : st.pending = false)
+    -- (D67 lead 8; the scratch's `wp_ci_unsafeGet3c`) the batch lock holder's lent read at the names' mode, of the
+    -- backend `b` is at
+    (blr rtx : Loc) (rv : backend.RView)
+    (hb : γ.rd = true → b = interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #blr)
+    (Lk : TLink GF := TLink.triv)
+    (hM : lkMoveK γ Lk iprop(True) := by exact lkMoveK_triv _) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThreadQ γ q st ∗ applyBackend γ ci b ∗
+      ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) ∗
+      token γ.pend ∗ rdHeld γ γ.ph.bn γ.ph.bP blr rtx rv) -∗
+      (applyThreadQ γ q (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ token γ.pend ∗
+        rdHeld γ γ.ph.bn γ.ph.bP blr rtx rv -∗ Φ #(ciEff γ st.k)) -∗
+      WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeConsistentIndex"))
+        (Val #())) {{ Φ }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hbe, Hrt, #HP0, Htok, Hrd⟩ HΦ
+  iunfold applyBackend at Hbe
+  icases Hbe with ⟨Hown, Hmb⟩
+  iunfold applyMeta at Hmb
+  icases Hmb with ⟨%γB, %Pb, %bl, %Hn, Hat⟩
+  iunfold applyMetaAt at Hat
+  icases Hat with ⟨%Hb, Hslot, #Hmb⟩
+  -- the same names (4a's pins) and, in the mode that reads, the same location (`b`'s)
+  obtain ⟨hn1, hn2, hγB, hPb⟩ := Hn
+  subst hγB hPb
+  have hbl : γ.rd = true → blr = bl := fun hr =>
+    go.intoVal_inj ((interface_mkOk_inj _ _ _ _).1 ((hb hr).symm.trans Hb)).2
+  rw [rdHeld_congr γ γ.ph.bn γ.ph.bP blr bl rtx rv hbl] at *
+  ihave #HmbR := Hmb $$ %rtx %rv
+  iapply (hU ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) (metaSlot γ.ph.bn γ.ph.bP bl)
+      (metaBL γ γ.ph.bn γ.ph.bP bl rtx rv)) $$ [Hown Hrt Htok Hslot Hrd] [HΦ Hst]
+  · iframe Hpkg Hci Hown HmbR Hrt
+    iunfold metaBL
+    iframe Htok Hslot Hrd
+  ihave HM : (iprop(True) : IProp GF) $$ []
+  · itrivial
+  iapply ci_get_auQ P γ q ci b rt st hp
+    (fun v => iprop(metaBL γ γ.ph.bn γ.ph.bP bl rtx rv -∗ Φ v)) Lk iprop(True) hM $$ Hinv HP0 Hst HM
+  iintro Hst - Hown Hrt HBL
+  iunfold metaBL at HBL
+  icases HBL with ⟨Htok, Hslot, Hrd⟩
+  iapply HΦ
+  iframe Hst Hrt Htok Hrd
+  iunfold applyBackend
+  iframe Hown
+  iunfold applyMeta
+  iexists γ.ph.bn, γ.ph.bP, bl
+  isplitr
+  · ipureintro; exact ⟨hn1, hn2, rfl, rfl⟩
+  iunfold applyMetaAt
+  isplitr
+  · ipureintro; exact Hb
+  iframe Hslot Hmb
+
+/-- `wp_ci_unsafeGet` at `applyThreadOpt γ qo` (`wp_ci_unsafeGetQ` at `qo.getD (1/2)`). -/
+theorem wp_ci_unsafeGetOpt {Rw : TRow GF} [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions] (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG))
+    (P : w64 → w64 → w64 → IProp GF) (qo : Option Qp) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (rt : w64)
+    (st : ApplyState) (hp : st.pending = false)
+    -- (D67 lead 8; the scratch's `wp_ci_unsafeGet3c`) the batch lock holder's lent read at the names' mode, of the
+    -- backend `b` is at
+    (blr rtx : Loc) (rv : backend.RView)
+    (hb : γ.rd = true → b = interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #blr)
+    (Lk : TLink GF := TLink.triv)
+    (hM : lkMoveK γ Lk iprop(True) := by exact lkMoveK_triv _) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗
+      ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) ∗
+      token γ.pend ∗ rdHeld γ γ.ph.bn γ.ph.bP blr rtx rv) -∗
+      (applyThreadOpt γ qo (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ token γ.pend ∗
+        rdHeld γ γ.ph.bn γ.ph.bP blr rtx rv -∗ Φ #(ciEff γ st.k)) -∗
+      WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeConsistentIndex"))
+        (Val #())) {{ Φ }} := by
+  simp only [applyThreadOpt_eq_Q]
+  exact wp_ci_unsafeGetQ hU P (qo.getD (1 : Qp).half) γ ci b rt st hp blr rtx rv hb Lk hM
+
 end coreQ
 
 end EtcdGrove

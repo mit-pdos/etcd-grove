@@ -46,9 +46,9 @@ variable (Nx : mvcc.Log → IProp GF) (Cp : Int → IProp GF)
 variable [hNxP : ∀ l, Persistent (Nx l)] [hNxT : ∀ l, Timeless (Nx l)]
 variable [hCpP : ∀ c, Persistent (Cp c)] [hCpT : ∀ c, Timeless (Cp c)]
 
-/-- I-L. Both write steps use the mirror at the pending state and
-restore it at that state. The link may contain other resources. -/
-theorem au_end_tie_link_at (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccName)
+/-- `au_end_tie_link_at` on the state half alone (zeldovich-4, codex-1 #92 7689827936): the end builder reads and
+updates only `ghostVar γA.st (1/2) sA` and `consInv`; the `cur` share is not its concern (`srvChan`, option (a)). -/
+theorem au_end_tie_link_atS (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccName)
     (γs : KVSNames) (Fr : Prop) (γl : GName) (γt : WTNames) (γA : ApplyNames) (Rw : TRow GF) (γr : SrvRaft)
     (γw : GName) (nm : SrvLate) (hnm : nm.γs = γs) (sA : ApplyState) (hpd : sA.pending = true)
     (log : mvcc.Log) (c : Int) (pend : List mvcc.Change) (w : Option LWin)
@@ -61,16 +61,14 @@ theorem au_end_tie_link_at (Hp : persistent.law (GF := GF)) (kv : GoInterface) (
       □ (⌜pend ≠ []⌝ -∗ srvNxT γr γw (mvcc.commitLog log pend)) -∗
       ⌜pend ≠ [] → ∀ (s : Nat) (T : GMap LeaseItem w64), w = some (s, T) →
         T = itemsOfLog (mvcc.commitLog log pend)⌝ -∗
-      winWit γl w (itemsOfLog (mvcc.commitLog log pend)) -∗ applyThread γA sA -∗ unbumpWit γw -∗
+      winWit γl w (itemsOfLog (mvcc.commitLog log pend)) -∗ ghostVar γA.st (1 : Qp).half sA -∗ unbumpWit γw -∗
         auEnd γ (stAt log c) pend
           iprop(wStQ γs (1 : Qp).half.half.half (mvcc.commitLog log pend) c ∗ winTok γt w ∗
-            applyThread γA sA ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw)) := by
+            ghostVar γA.st (1 : Qp).half sA ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw)) := by
   subst hnm
   haveI := fun σ => Hp.2.2.2.2.2.1 γ σ
   haveI := kvStoreInvG_persistent Hp kv γ Nx Cp nm.γs
-  iintro #Hk #Ht #HiA #Hpub Hw Hwt #Hnx #Hnt %HT #Hwit HsA Hu
-  iunfold applyThread at HsA
-  icases HsA with ⟨Hst1, Hcu⟩
+  iintro #Hk #Ht #HiA #Hpub Hw Hwt #Hnx #Hnt %HT #Hwit Hst1 Hu
   iunfold kvStoreInvG at Hk
   icases Hk with ⟨#Hm, #Hinv⟩
   iunfold winTieInv at Ht
@@ -106,7 +104,7 @@ theorem au_end_tie_link_at (Hp : persistent.law (GF := GF)) (kv : GoInterface) (
       iexists σ
       iframe Hs Hst Hcr Hsl Hnl Hnx1 Hnx2 Hrc Hco
     imodintro
-    iframe Hw1 Hw2 Hwt Hst1 Hcu Hu
+    iframe Hw1 Hw2 Hwt Hst1 Hu
   · iintro ⟨%Hσ, Hs, #Hrc'⟩
     imod Hclose2 with -
     subst Hσ
@@ -177,7 +175,7 @@ theorem au_end_tie_link_at (Hp : persistent.law (GF := GF)) (kv : GoInterface) (
         iexists σ2
         iframe Hs Hst Hcr Hsl Hnl Hnx1' Hnx2' Hrc2 Hco'
       imodintro
-      iframe Hw1 Hw2 Hwt Hst1 Hcu Hu
+      iframe Hw1 Hw2 Hwt Hst1 Hu
     · iintro ⟨%Hσ2, Hs⟩
       imod Hclose2 with -
       subst Hσ2
@@ -232,8 +230,38 @@ theorem au_end_tie_link_at (Hp : persistent.law (GF := GF)) (kv : GoInterface) (
       imodintro
       iunfold wStQ
       iunfold winTok
-      iunfold applyThread
-      iframe Hw1 Hw2 Hwt Hst1 Hcu Hbw
+      iframe Hw1 Hw2 Hwt Hst1 Hbw
+
+/-- I-L. Both write steps use the mirror at the pending state and
+restore it at that state. The link may contain other resources. -/
+theorem au_end_tie_link_at (Hp : persistent.law (GF := GF)) (kv : GoInterface) (γ : MvccName)
+    (γs : KVSNames) (Fr : Prop) (γl : GName) (γt : WTNames) (γA : ApplyNames) (Rw : TRow GF) (γr : SrvRaft)
+    (γw : GName) (nm : SrvLate) (hnm : nm.γs = γs) (sA : ApplyState) (hpd : sA.pending = true)
+    (log : mvcc.Log) (c : Int) (pend : List mvcc.Change) (w : Option LWin)
+    (Lk : TLink GF)
+    (hAt : latePub (GF := GF) γw nm ∗ consInv γA Rw Lk ∗ ghostVar γA.st (1 : Qp).half sA ⊢
+      ghostVar γA.st (1 : Qp).half sA ∗ ixLinkAt γr nm sA ∗ (ixLinkAt γr nm sA -∗ consInv γA Rw Lk)) :
+    kvStoreInvG (GF := GF) kv γ Nx Cp γs ⊢ winTieInv Nx Fr γl γs γt -∗
+      inv applyN (consInv γA Rw Lk) -∗ latePub γw nm -∗
+      wStQ γs (1 : Qp).half.half.half log c -∗ winTok γt w -∗ Nx (mvcc.commitLog log pend) -∗
+      □ (⌜pend ≠ []⌝ -∗ srvNxT γr γw (mvcc.commitLog log pend)) -∗
+      ⌜pend ≠ [] → ∀ (s : Nat) (T : GMap LeaseItem w64), w = some (s, T) →
+        T = itemsOfLog (mvcc.commitLog log pend)⌝ -∗
+      winWit γl w (itemsOfLog (mvcc.commitLog log pend)) -∗ applyThread γA sA -∗ unbumpWit γw -∗
+        auEnd γ (stAt log c) pend
+          iprop(wStQ γs (1 : Qp).half.half.half (mvcc.commitLog log pend) c ∗ winTok γt w ∗
+            applyThread γA sA ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw)) := by
+  haveI := kvStoreInvG_persistent Hp kv γ Nx Cp γs
+  iintro #Hk #Ht #HiA #Hpub Hw Hwt #Hnx #Hnt %HT #Hwit HsA Hu
+  iunfold applyThread at HsA
+  icases HsA with ⟨Hst1, Hcu⟩
+  ihave Hau := au_end_tie_link_atS Nx Cp Hp kv γ γs Fr γl γt γA Rw γr γw nm hnm sA hpd log c pend w Lk hAt
+    $$ Hk Ht HiA Hpub Hw Hwt Hnx Hnt [] Hwit Hst1 Hu
+  · ipureintro; exact HT
+  iapply (auEnd_wand γ (stAt log c) pend) $$ Hau
+  iintro ⟨Hw, Hwt, Hst1, Hr⟩
+  iunfold applyThread
+  iframe Hw Hwt Hst1 Hcu Hr
 
 /-- **A write's end at the server, with the link** (round 2, a5 part 2): `au_end_tie` at the apply thread's eighth
 of the mirror, with the link's eighth (the protocol invariant, the late slot published at `nm`, whose mirror is the

@@ -59,7 +59,8 @@ the apply thread's state as the old `spec` said; the storage's stored snapshot p
 The applier row is `spec`'s, `srvApplyKVCore` (E3p; merged onto lean 2026-10-27). -/
 abbrev EtcdServer.snapshot.spec
     (link : ReadNames → GName → TLink GF := fun γr lw => srvLink γr.raft.raft lw)
-    (raw : ReadNames → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ => iprop(True)) : Prop :=
+    (raw : ReadNames → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ => iprop(True))
+    (qo : Option Qp := none) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (γw : GName) (b : GoInterface) (ep : Loc)
     (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV) (toDisk : Bool)
@@ -90,7 +91,7 @@ abbrev EtcdServer.snapshot.spec
       epCsCfg γr k0 ai cs ∗ srvFrozenTerm γs ai at' ∗
       (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗ srvWTPool E γp ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
-      applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗
+      applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗
       srvApplyKVCore s E γw γ ρ.lw x ua ∗
       -- (2026-10-31) the WAL open (the apply thread's share of it); (2026-11-03, R2b-1 stage 5) with
       -- its token, and the log handed at the WAL's `Save`s at least `ai` long (`raftAdvancedC`'s)
@@ -104,7 +105,7 @@ abbrev EtcdServer.snapshot.spec
       (Val #toDisk))
   {{ RET #(); ciRaftTerm γ.ci rt ∗ Rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai ai ∗ srvSnapFrozen γs (uint.nat ai) ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
-      applyThread γ st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVCore s E γw γ ρ.lw x ua ∗
+      applyThreadOpt γ qo st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVCore s E γw γ ρ.lw x ua ∗
       rnWalTokA γn (srvRAddr s) q Own Cb Hn ∗ apply.applyTok E ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
       ⌜loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k⌝ }}
 

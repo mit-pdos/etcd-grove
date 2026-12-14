@@ -843,7 +843,7 @@ theorem EtcdServer.apply.wp_proofOnAt
           kvModel_snoc_nonwrite γr.kv _ m (Or.inr (Or.inl (by rw [h1]; decide)))
         ihave #Hhook2 := Hhook
         iunfold hookSpec at Hhook2
-        ihave #Hh := Hhook2 $$ %(stLoaded γ st') %m.index %m.term %rt %b
+        ihave #Hh := Hhook2 $$ %(1 : Qp).half %(stLoaded γ st') %m.index %m.term %rt %b
         -- (keepfix (c) step 1) the entry's triple at the mirror (the hook's, the skip's store)
         ihave #HcpT : srvCITriple0 γr.raft.raft.cl m.index m.term rt $$ []
         · iunfold srvCITriple0

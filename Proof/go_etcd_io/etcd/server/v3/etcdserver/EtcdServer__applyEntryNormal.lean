@@ -2005,7 +2005,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt), ciEff γ st.k
           iframe Hst' Hbe' Hrtm'
           isplitr
-          · ipureintro; rw [HEo.2.1]; exact ⟨st, b, rt, rfl, Hp, hld, rfl⟩
+          · ipureintro; rw [HEo.2.1]; exact ⟨(1 : Qp).half, st, b, rt, rfl, Hp, hld, rfl⟩
           iintro ⟨Hst', Hbe', Hrtm'⟩
           iframe Hst' Happ' Hrtm' Hbe' Hct' Hl' Hu'
           ipureintro; exact Hf'
@@ -2433,7 +2433,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt), ciEff γ st.k
           iframe Hst' Hbe' Hrtm'
           isplitr
-          · ipureintro; rw [HEo.2.1]; exact ⟨st, b, rt, rfl, Hp, hld, rfl⟩
+          · ipureintro; rw [HEo.2.1]; exact ⟨(1 : Qp).half, st, b, rt, rfl, Hp, hld, rfl⟩
           iintro ⟨Hst', Hbe', Hrtm'⟩
           iframe Hst' Happ' Hrtm' Hbe' Hct' Hl' Hu'
           ipureintro; exact Hf'
@@ -2600,7 +2600,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt), ciEff γ st.k
           iframe Hst' Hbe' Hrtm'
           isplitr
-          · ipureintro; rw [HEo.2.1]; exact ⟨st, b, rt, rfl, Hp, hld, rfl⟩
+          · ipureintro; rw [HEo.2.1]; exact ⟨(1 : Qp).half, st, b, rt, rfl, Hp, hld, rfl⟩
           iintro ⟨Hst', Hbe', Hrtm'⟩
           iframe Hst' Happ' Hrtm' Hbe' Hct' Hl' Hu'
           ipureintro; exact Hf'
@@ -2780,7 +2780,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt), ciEff γ st.k
           iframe Hst' Hbe' Hrtm'
           isplitr
-          · ipureintro; rw [HEo.2.1]; exact ⟨st, b, rt, rfl, Hp, hld, rfl⟩
+          · ipureintro; rw [HEo.2.1]; exact ⟨(1 : Qp).half, st, b, rt, rfl, Hp, hld, rfl⟩
           iintro ⟨Hst', Hbe', Hrtm'⟩
           iframe Hst' Happ' Hrtm' Hbe' Hct' Hl' Hu'
           ipureintro; exact Hf'
@@ -2957,7 +2957,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt), ciEff γ st.k
           iframe Hst' Hbe' Hrtm'
           isplitr
-          · ipureintro; rw [HEo.2.1]; exact ⟨st, b, rt, rfl, Hp, hld, rfl⟩
+          · ipureintro; rw [HEo.2.1]; exact ⟨(1 : Qp).half, st, b, rt, rfl, Hp, hld, rfl⟩
           iintro ⟨Hst', Hbe', Hrtm'⟩
           iframe Hst' Happ' Hrtm' Hbe' Hct' Hl' Hu'
           ipureintro; exact Hf'
@@ -3073,7 +3073,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt), ciEff γ st.k
           iframe Hst' Hbe' Hrtm'
           isplitr
-          · ipureintro; rw [HEo.2.1]; exact ⟨st, b, rt, rfl, Hp, hld, rfl⟩
+          · ipureintro; rw [HEo.2.1]; exact ⟨(1 : Qp).half, st, b, rt, rfl, Hp, hld, rfl⟩
           iintro ⟨Hst', Hbe', Hrtm'⟩
           iframe Hst' Happ' Hrtm' Hbe' Hct' Hl' Hu'
           ipureintro; exact Hf'
@@ -3342,7 +3342,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt)
             iframe Hst' Hbe' Hrtm'
             isplitr
-            · ipureintro; rw [HEo.2.1]; exact ⟨st, b, rt, rfl, Hp, hld, rfl⟩
+            · ipureintro; rw [HEo.2.1]; exact ⟨(1 : Qp).half, st, b, rt, rfl, Hp, hld, rfl⟩
             iintro ⟨Hst', Hbe', Hrtm'⟩
             iframe Hst' Happ' Hrtm' Hbe' Hct' Hl' Hu'
             ipureintro; exact Hf'
@@ -4105,7 +4105,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt), ciEff γ st.k
           iframe Hst' Hbe' Hrtm'
           isplitr
-          · ipureintro; rw [HEo.2.1]; exact ⟨st, b, rt, rfl, Hp, hld, rfl⟩
+          · ipureintro; rw [HEo.2.1]; exact ⟨(1 : Qp).half, st, b, rt, rfl, Hp, hld, rfl⟩
           iintro ⟨Hst', Hbe', Hrtm'⟩
           iframe Hst' Happ' Hrtm' Hbe' Hct' Hl' Hu'
           ipureintro; exact Hf'
@@ -4283,7 +4283,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt), ciEff γ st.k
           iframe Hst' Hbe' Hrtm'
           isplitr
-          · ipureintro; rw [HEo.2.1]; exact ⟨st, b, rt, rfl, Hp, hld, rfl⟩
+          · ipureintro; rw [HEo.2.1]; exact ⟨(1 : Qp).half, st, b, rt, rfl, Hp, hld, rfl⟩
           iintro ⟨Hst', Hbe', Hrtm'⟩
           iframe Hst' Happ' Hrtm' Hbe' Hct' Hl' Hu'
           ipureintro; exact Hf'
@@ -4400,7 +4400,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt), ciEff γ st.k
           iframe Hst' Hbe' Hrtm'
           isplitr
-          · ipureintro; rw [HEo.2.1]; exact ⟨st, b, rt, rfl, Hp, hld, rfl⟩
+          · ipureintro; rw [HEo.2.1]; exact ⟨(1 : Qp).half, st, b, rt, rfl, Hp, hld, rfl⟩
           iintro ⟨Hst', Hbe', Hrtm'⟩
           iframe Hst' Happ' Hrtm' Hbe' Hct' Hl' Hu'
           ipureintro; exact Hf'
@@ -4670,7 +4670,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
             iexists iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt)
             iframe Hst' Hbe' Hrtm'
             isplitr
-            · ipureintro; rw [HEo.2.1]; exact ⟨st, b, rt, rfl, Hp, hld, rfl⟩
+            · ipureintro; rw [HEo.2.1]; exact ⟨(1 : Qp).half, st, b, rt, rfl, Hp, hld, rfl⟩
             iintro ⟨Hst', Hbe', Hrtm'⟩
             iframe Hst' Happ' Hrtm' Hbe' Hct' Hl' Hu'
             ipureintro; exact Hf'

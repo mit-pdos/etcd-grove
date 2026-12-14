@@ -3,6 +3,7 @@ Proof of `Spec/EtcdServer__getTxPostLockInsideApplyHook.lean`. Lean-first (no Ro
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getTxPostLockInsideApplyHook
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__ConsistentApplyingIndex
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__UnsafeConsistentIndex
@@ -53,7 +54,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link
   isplitr
   · ipureintro; simp [func.nil]
   iunfold hookSpec
-  iintro %st %i %t %rt %b %bl %rtx %rv
+  iintro %q %st %i %t %rt %b %bl %rtx %rv
   wp_start as ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #HP, %Hb, Hrd⟩
   obtain ⟨hp, hi, hlt, hce, hld⟩ := Hpre
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
@@ -67,7 +68,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link
   iunfold batchLockInv at HL
   icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
   -- (D67 lead 8) with the lent read at the names' mode (`rdHeld`), which the unlocked read uses and gives back
-  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) γ ci b rt st hp bl rtx rv Hb Lk hMove)
+  wp_apply_core (wp_ci_unsafeGetQ (Rw := TRow.triv) hU (srvCIP cl γ.reg γ.dn) q γ ci b rt st hp bl rtx rv Hb Lk hMove)
       $$ [Hst Hbe Hrt Htok Hrd] [HΦ Hmt HTM Happ Hlh applyingIdx applyingTerm]
   · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok Hrd
     -- (keepfix, route (i)) the state is loaded: no load of a non-zero index
@@ -78,7 +79,7 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link
   wp_if_destruct
   · have hlst : (stLoaded γ st).pending = false ∧ i = (stLoaded γ st).p + 1 := by
       unfold stLoaded; split <;> exact ⟨hp, hi⟩
-    wp_apply_core (wp_ci_hookSet (Rw := TRow.triv) hS (srvCIP cl γ.reg γ.dn) γ ci (stLoaded γ st) i t rt hlst.1
+    wp_apply_core (wp_ci_hookSetQ (Rw := TRow.triv) hS (srvCIP cl γ.reg γ.dn) q γ ci (stLoaded γ st) i t rt hlst.1
         hlst.2 (by unfold stLoaded; split <;> exact hlt) Lk (lendHalf γw false)
         (hHook (stLoaded γ st) i hlst.1)) $$ [Hst Htok Hrt Hlh] [HΦ Hmt HTM Happ Hbe Hrd]
     · iframe Hcipkg Hci Hinv Hst Htok Hrt Hlh
