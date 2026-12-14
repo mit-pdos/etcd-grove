@@ -24,10 +24,11 @@ theorem lkMoveK_writer (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (γr : Re
       (fun _ h => h) (fun _ h => h) (fun h => h) $$ Hs
   iunfold restLinkAt at Hi
   iunfold restLinkAt
-  icases Hi with ⟨%e, %he, Hi⟩
+  icases Hi with ⟨%e, %he, #Hmeta, Hi⟩
   iexists e
   isplitr
   · ipureintro; exact he
+  isplitr; · iexact Hmeta
   iapply il_k γr k0 π.ls {s with eff := e} {s with eff := e, k := k} rfl rfl rfl $$ Hi
 
 /-- I-L. The hook marks the write pending without moving the writer's
@@ -59,10 +60,11 @@ theorem lkStepR_writer_hook (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (γr
   iframe He Hs
   iunfold restLinkAt at Hi
   iunfold restLinkAt
-  icases Hi with ⟨%e, %he, Hi⟩
+  icases Hi with ⟨%e, %he, #Hmeta, Hi⟩
   iexists e
   isplitr
   · ipureintro; exact he
+  isplitr; · iexact Hmeta
   iapply il_hook γr k0 γA.ph.ls {s with eff := e} {s with eff := e, k := i, pending := true} hp rfl rfl $$ Hi
 
 end Perennial.EtcdGrove.etcd_dist.Skel

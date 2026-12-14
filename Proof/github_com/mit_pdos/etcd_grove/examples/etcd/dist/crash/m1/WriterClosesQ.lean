@@ -58,12 +58,12 @@ theorem srvPr_write_ofQ {Rw : TRow GF} (q : Qp) (γ : ApplyNames) (L : TLink GF)
     iExactEq HB
     rfl
   iunfold restLinkAt at Hil
-  icases Hil with ⟨%e, %he, Hil⟩
+  icases Hil with ⟨%e, %he, #Hmeta, Hil⟩
   imod il_write γr k0 γ.ph.ls {s with eff := e} hp C hC v0 v1 hW hW' $$ [$Hlog $HC $Hpr $Hil] with ⟨Hpr, Hil, #Hlb⟩
   ihave Hil : restLinkAt γr k0 γ.ph.ls s $$ [Hil]
   · iunfold restLinkAt
     iexists e
-    iframe Hil
+    iframe Hil Hmeta
     ipureintro; exact he
   imod Hclose $$ [Hci Hr Hk Hs Hm Hw Htok Hfzt Hother Hil] with -
   · inext

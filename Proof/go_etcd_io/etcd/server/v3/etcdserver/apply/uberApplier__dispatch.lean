@@ -226,18 +226,18 @@ local macro "cpost_fin" : tactic => `(tactic| (
   | (simp only [apply.cPost, ↓reduceIte]
      icases HPP with (HP | ⟨HP, %hN⟩)
      · ileft; iexact HP
-     · iright; iframe HP; ipureintro; noeff)))
+     · iright; iframe HP; ipureintro; exact ⟨by simp [hk], by noeff⟩)))
 
 set_option hygiene false in
 /-- `HPP : cPost v3 Pre Post φ` restated at `dispatchNoEff` (a request that leaves the KV as it is). -/
 local macro "cpost_gen " φ:term : tactic => `(tactic| (
-  ihave HPP : iprop(apply.cPost v3 Pre Post (apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))) $$ [HPP]
+  ihave HPP : iprop(apply.cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))) $$ [HPP]
   · iapply (apply.cPost_mono v3 Pre Post $φ
-      (apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))
-      (fun h => apply.dispatchNoEff_rest _ _ _ _ _ _ _ _ rfl
+      (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))
+      (fun h => And.intro (by simp [hk]) (apply.dispatchNoEff_rest _ _ _ _ _ _ _ _ rfl
         (by first | (simp only [apply.restAfter, hs]; exact h)
                   | (simp only [apply.restAfter, zClusterVersionSet, hs]; exact h))
-        (by simp [hk]) (by simp [hk]) (by simp [hk])))
+        (by simp [hk]) (by simp [hk]) (by simp [hk]))))
     iexact HPP))
 
 set_option hygiene false in
@@ -552,8 +552,8 @@ theorem apply.uberApplier.dispatch.wp_proof
     claim_fin
     iframe HFS
     ihave ⟨Hkv, Hrt, HPP⟩ := apply.kvOwnPre_kvOwn v3 E _ _ _ log _ Pre Q Post $$ Hkv
-    ihave HPP : iprop(cPost v3 Pre Post (apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))) $$ [HPP]
-    · iapply (apply.cPost_of_pre v3 Pre Post (apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false)) (by noeff)); iexact HPP
+    ihave HPP : iprop(cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))) $$ [HPP]
+    · iapply (apply.cPost_of_pre v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false)) ⟨by simp [hk], by noeff⟩); iexact HPP
     fin_same
     ipureintro; exact ⟨rfl, rfl⟩
   have zDowngradeVersionTest : rq.downgradeVersionTest = false := nDT.1 (by simpa using Hif)
@@ -620,7 +620,7 @@ theorem apply.uberApplier.dispatch.wp_proof
           (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq true o t⌝ ∗ E.RO (apply.revokeRest T rq true o
             (apply.grantRest t rq true o (apply.restAfter rq true rs)))) ∗
           ⌜apply.grantOutOk c rq true T o⌝ ∗
-          apply.cPost true Pre Post (apply.dispatchNoEff c rq true log crev T rs o) ∗
+          apply.cPost true Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq true log crev T rs o) ∗
           ⌜apply.dispatchStepCl cl c rq true log o ∧ apply.chainAfter rq true c c' ∧
             apply.kvFloorOk rq true F log o ∧ a' = GoInterface.ok ai ∧ c' = c⌝ ∗
           (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗
@@ -942,6 +942,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         isplitl [HPre]
         · simp only [apply.cPost, ↓reduceIte]
           iright; iframe HPre; ipureintro
+          refine ⟨by simp [hk], ?_⟩
           exact ⟨by first | rfl | trivial, apply.dispatchCrev_nonCmp _ _ _ _ (by simp [hk]),
             by rw [apply.grantIds_rejected, apply.revokeIds_rejected],
             fun t => by
@@ -1039,6 +1040,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         icases HPP with (HP | ⟨HP, %hN⟩)
         · ileft; iexact HP
         · iright; iframe HP; ipureintro
+          refine ⟨by simp [hk], ?_⟩
           refine ⟨hN.1, apply.dispatchCrev_nonCmp _ _ _ _ (by simp [hk]), ?_, fun t => ?_⟩
           · rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk])]; exact hN.2.1
           · have h2 := hN.2.2
@@ -1124,7 +1126,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     · iapply applyErrIs_nil
     join_ar
     ihave HPP : apply.cPost true Pre Post
-        (apply.dispatchNoEff c rq true log crev T rs (Outcome.applied log false)) $$ [HP]
+        (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq true log crev T rs (Outcome.applied log false)) $$ [HP]
     · simp only [apply.cPost, ↓reduceIte]; ileft; iexact HP
     fin_same
     ipureintro; exact ⟨rfl, rfl⟩

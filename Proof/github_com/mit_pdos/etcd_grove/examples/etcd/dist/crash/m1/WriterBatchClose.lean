@@ -42,12 +42,18 @@ theorem lkStep_writer_advance (γ : ApplyNames) (γr : ReadNames) (γw : GName) 
   icases lkMoveK_writer γ γr.raft.raft γw γr k0 γil s i $$ H with ⟨-, HL⟩
   imodintro; iexact HL
 
+theorem batchMeta_nonNormal (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (ht : m.typ ≠ W32 0) :
+    crevOf γk (A ++ [m]) = crevOf γk A ∧ kvClaim γk (A ++ [m]) = kvClaim γk A := by
+  simp only [crevOf_snoc, kvCrevEntry, kvClaim_snoc, claimStep, ht, false_and, ite_false, and_self]
+
 /-- I-L. Close a skipped entry. Both models are unchanged and the committed prefix reaches its new index. -/
 theorem skip_done_writer (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
     (k0 : Nat) (γil : GName)
     (A : List EntryModel) (m : EntryModel) (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
     (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z i)
     (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hmeta : crevOf γr.kv (A ++ [m]) = crevOf γr.kv A ∧ kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A)
     (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗ applyThread γ s ={⊤}=∗ applyThread γ { s with p := i } := by
@@ -82,13 +88,14 @@ theorem skip_done_writer (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : Rea
       iframe HB
       ipureintro; simp; omega
     iunfold restLinkAt at Hil
-    icases Hil with ⟨%e, %he, Hil⟩
+    icases Hil with ⟨%e, %he, #Hmeta, Hil⟩
+    ihave #Hnext := batchMetaRows_skip γr s.eff s.p i A m hi' hlen hmeta $$ [$Hmeta $HB]
     imod il_skip γr k0 γ.ph.ls {s with eff := e} {s with eff := e, p := i} i hp hi' rfl rfl hp
       $$ [$Hid $Hreach $Hil] with Hil
     ihave Hil : restLinkAt γr k0 γ.ph.ls {s with p := i} $$ [Hil]
     · iunfold restLinkAt
       iexists e
-      iframe Hil
+      iframe Hil Hnext
       ipureintro; exact he
     imodintro
     iapply writerLink_close_opened γ γr γw k0 γil _ nm $$ [$Hp $HL $Hil]
@@ -192,7 +199,7 @@ theorem restLink_kv (γr : ReadNames) (k0 : Nat) (ls : GName) (s : ApplyState)
     ilIdRow (GF := GF) γr k0 (uint.Z s.k) ∗ ilReach γr (uint.Z s.k) ∗ restLinkAt γr k0 ls s ⊢
       |==> restLinkAt γr k0 ls ⟨s.k,s.k,s.k,false⟩ := by
   unfold restLinkAt ilLk
-  iintro ⟨#Hid, #Hrk, ⟨%e, %he, %n, Hn, %hok, #Hrows, #Hrp⟩⟩
+  iintro ⟨#Hid, #Hrk, ⟨%e, %he, -, %n, Hn, %hok, #Hrows, #Hrp⟩⟩
   simp only [ilBound] at hok
   by_cases hep : uint.Z e ≤ uint.Z s.p
   rotate_left
@@ -201,6 +208,7 @@ theorem restLink_kv (γr : ReadNames) (k0 : Nat) (ls : GName) (s : ApplyState)
     iexists s.k
     isplitr
     · ipureintro; exact Int.le_refl _
+    isplitr; · iapply batchMetaRows_at
     iexists n
     iframe Hn Hrk
     isplitr
@@ -211,6 +219,7 @@ theorem restLink_kv (γr : ReadNames) (k0 : Nat) (ls : GName) (s : ApplyState)
   iexists e
   isplitr
   · ipureintro; simp only; omega
+  isplitr; · iapply batchMetaRows_at
   iexists n
   iframe Hn Hrows' Hrk
   ipureintro

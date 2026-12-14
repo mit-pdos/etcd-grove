@@ -62,7 +62,7 @@ theorem apply.uberApplier.Apply.wp_proof
         (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRest T rq v3 o
           (apply.grantRest t rq v3 o (apply.restAfter rq v3 rs)))) ∗
         ⌜apply.grantOutOk x.chain rq v3 T o⌝ ∗
-        apply.cPost v3 Pre Post (apply.dispatchNoEff x.chain rq v3 x.log x.crev T rs o) ∗
+        apply.cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff x.chain rq v3 x.log x.crev T rs o) ∗
         ⌜apply.dispatchStepCl cl x.chain rq v3 x.log o ∧ apply.chainAfter rq v3 x.chain c' ∧
           apply.kvFloorOk rq v3 F x.log o ∧ a' = GoInterface.ok ai ∧ c' = x.chain⌝ ∗
         (∀ _ : v3 = true, apply.chainClass E.authMode (apply.principalOf rq) x.chain rq o) ∗
@@ -87,7 +87,7 @@ theorem apply.uberApplier.Apply.wp_proof
   · obtain ⟨-, -, -, ha, hc⟩ := id Hst
     subst ha hc
     ihave HPP := apply.cPost_mono v3 Pre Post _ _
-      (apply.applyNoEff_of_dispatchNoEff (T := T) (rs := rs) (sk := skip) (x := x) (rq := rq) (v3 := v3) (o := o))
+      (And.imp_right (apply.applyNoEff_of_dispatchNoEff (T := T) (rs := rs) (sk := skip) (x := x) (rq := rq) (v3 := v3) (o := o)))
       $$ HPP
     imodintro
     iapply HΦ
@@ -123,7 +123,8 @@ theorem apply.uberApplier.Apply.wp_proof
     isplitl [Ha]
     · iunfold apply.uberOwn; iexists _; iframe Ha HsW Hsh; ipureintro; exact HcE
     isplitl [HPre]
-    · iapply (apply.cPost_of_pre _ _ _ _ (apply.applyNoEff_rejected (T := T) (rs := rs) ⟨Hna, rfl⟩))
+    · iapply (apply.cPost_of_pre _ _ _ _ (And.intro (apply.not_leasePrimary_admin Hok.1 Hna)
+        (apply.applyNoEff_rejected (T := T) (rs := rs) ⟨Hna, rfl⟩)))
       iexact HPre
     isplitl [HRO]
     · iexists (apply.grantTTLW rq)
