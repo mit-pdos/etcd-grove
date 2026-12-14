@@ -106,9 +106,10 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop)
       dvView ρ.raft kv dv (ghostOf rp A) ∗ dvRes s ρ.raft dv (A ++ unapplied ai ms) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
       srvApRes s γr k0 (ghostOf rp A) ∗ srvTokRights E (ciEff γ st.k) ∗
       -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk` (`apply`'s)
-      ciLoadSup γr.raft.raft.cl γ st ∗
+      -- (I-L; option (b) C1, 2026-12-14) at the mirror (`ciLoadSupC`, `apply`'s)
+      ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st rt ∗
       -- (I-L; option (b) layer B2, 2026-12-14) the entries' triple supply at the mirror (`apply`'s)
-      ciTripSup (Tripc γr.raft.raft.cl) γr.raft.raft.cl rt γ st (unapplied ai ms) }}
+      ciTripSup (Tripc γr.raft.raft.cl) γr.raft.raft.cl rt (unapplied ai ms) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyEntries"))
       (Val #ep)) (Val #ap))
   {{ RET #(); srvFS s ∗ ciRaftTerm γ.ci rt ∗ dvView ρ.raft kv dv (ghostOf rp (A ++ unapplied ai ms)) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
@@ -122,7 +123,7 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop)
         (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVM s E ρ.wait γ ρ.lw x' sa' ∗
           ⌜entriesStep (ciEff γ st.k) (srvClaimsM γr A) (unapplied ai ms) x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
           kvAppliedM γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' ∗
-          srvRestRM E γr k0 rp (A ++ unapplied ai ms)) ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
+          srvRestRM E γr k0 rp (A ++ unapplied ai ms)) ∗ ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st' rt ∗
         ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ unapplied ai ms)).length ∧
           loopOk γ st' ai' ∧
           uint.Z ai' = max (uint.Z ai) (((ms.getLast?).map (fun m => uint.Z m.index)).getD 0) ∧

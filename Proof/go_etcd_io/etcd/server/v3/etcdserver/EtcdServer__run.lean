@@ -300,6 +300,12 @@ theorem run_job_body (links : ReadNames → Nat → GName → TLink GF)
     rw [hlenCursor, List.length_append]
     have := List.length_pos_iff.mpr hce
     omega
+  -- (I-L; option (b) C1) the load row at the mirror and the triples' kit, at the defaults
+  ihave #HsupC := ciLoadSupC_of_sup C.γr.raft.raft.cl B.γ st rtm $$ Hsup
+  ihave #Hkit0 : ciTripKit (srvCITriple0 C.γr.raft.raft.cl) C.γr.raft.raft.cl B.γ st γn rtm $$ []
+  · iapply ciTripKit_zero
+  ihave #Hraise0 : ciRaiseKit (srvCIP C.γr.raft.raft.cl B.γ.reg B.γ.dn) γn rtm $$ []
+  · iapply ciRaiseKit_srv
   iapply (hAA C.s B.γ C.ci B.TM K B.E C.ρ C.γr k0 B.b C.ep apL es ceL ce (ai + 1) rac nc st ai at' a t cs x sa A
       C.ms C.γs C.wt dv γnc w nk (1 : Qp).half γn rt (rnLogOf γn (A ++ ce)).length rp g rtm hmir Hbt)
     $$ [Hai Hat Hcs Hcv Hss Hst Hbe Happ Hlr Hwr Htok Hrdk Hbr HKV Hao Hka HRS Hnrc Hdv HAR HtokR Hrh Hwal Hso Hcursor HbootField Hrtm]
@@ -314,7 +320,7 @@ theorem run_job_body (links : ReadNames → Nat → GName → TLink GF)
         by have := uint_nat_eq C.ai₀; omega, Hlt, hdisk, Hci, hcia, by rw [Hkc.2]; exact Hg0, hγn, hpre,
         by rw [hun]; simp [rnLogOf, hprefix], by simp [rnLogOf, hprefix]; omega, hbootLog, Hnsw⟩
     rw [hun]
-    iframe Hsd Hmsinv HKVf Hwal Hrtf HreplayField Hrtok Hmerge Hsup Hlci
+    iframe Hsd Hmsinv HKVf Hwal Hrtf HreplayField Hrtok Hmerge HsupC Hkit0 Hraise0 Hlci
     iframe HWc' Hracc' Hcv Hkb Hbw' HWA Hlog Hsrv Hbc Hents Hesl Hncb Hnc Hsn Hrac Hes Hsa
     iframe
     iunfold srvGoRes
@@ -388,7 +394,7 @@ theorem run_job_body (links : ReadNames → Nat → GName → TLink GF)
     rw [hun]; rw [List.length_append] at h2
     have := uint_nat_eq ai; have := uint_nat_eq ai'; have := Hai0; omega
   isplitr
-  · iexact Hsup'
+  · iapply ciLoadSupC_sup; iexact Hsup'
   ipureintro
   rw [hun] at Hx'
   have hgl' := ghostOf_length rp (A ++ ce)

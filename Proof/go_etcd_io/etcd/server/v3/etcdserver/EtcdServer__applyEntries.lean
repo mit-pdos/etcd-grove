@@ -190,7 +190,7 @@ theorem EtcdServer.applyEntries.wp_proofBatchLink
     have hrt0 : rt ≠ W64 0 := Hrt0.resolve_left (by rw [hun]; exact hne')
     ihave #Hdvr2 : iprop(dvRes s ρ.raft dv (A ++ ms.drop k)) $$ []
     · rw [← hun]; iexact Hdvr
-    ihave #HtS' : iprop(ciTripSup (Tripc γr.raft.raft.cl) γr.raft.raft.cl rt γ st (ms.drop k)) $$ []
+    ihave #HtS' : iprop(ciTripSup (Tripc γr.raft.raft.cl) γr.raft.raft.cl rt (ms.drop k)) $$ []
     · rw [← hun]; iexact HtS
     ihave #Hkb' : iprop(kvBatchR γr (ciEff γ st.k) ai rp A (ms.drop k)) $$ []
     · rw [← hun]; iexact Hkb

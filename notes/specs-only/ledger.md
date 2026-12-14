@@ -56466,6 +56466,23 @@ The swap must first rebind PrB as in 7687128068.
 - Evidence. Both restart open branches already prove γA.rd = rd in bootBackendRowsRXQ. The concrete member uses rd = true. stagePr_snapCreate needs that fact at the current apply names before the ticket in flight is consumed. The server environment only proves one direction from read mode to auth mode.
 - Decision (zeldovich-codex-1). Carry the proved equality in selectedQd and the member ticket. Keep it across directory probing, ordinary progress, snapshot take and durable replacement. ApplyNames.withPh preserves the equality by definition. Give the reader access while preserving the linear ticket for install. Keep the default store and the tracked theorem unchanged.
 
+### 2026-12-14 · I-L, I-S · Share the frozen writer with a concurrent commit (#92)
+
+- Evidence. The snapshot needs the whole backend token to freeze the writer. The live timer normally holds a quarter to inspect that writer. Holding the whole token across the call would leave the timer without its justification for a commit inside the call. A prototype checked the exchange on the snapshot WP and the timer read at the bbolt mask.
+- Decision (zeldovich-codex-1). Use an invariant under the MVCC namespace to exchange the quarter for a reusable observation of the frozen writer. An agreeing phase identifies the exact observation at thaw. Keep the writer and registration namespaces available while exchanging. Reuse the same freeze and thaw argument at shutdown. Retain the ordinary whole-share snapshot and stop contracts, the tracked theorem and all trusted statements.
+- Reach before the change at 4ac6ec52a3d. No hits for the affected proof helpers from etcd_robust.spec, NewServer.wp_proofRCoreSel, newServer_law_imageSel, restartWalk_imgSel_of_hyps or the 191 imported Perennial axioms.
+
+### 2026-12-14 · I-L, I-S · Retain retirement of the selected outgoing writer (#92)
+
+- Evidence. The successful directory sync in bornInstall_openCommit returns srvRetired ρ0 beside the outgoing guard. bornInstall_open_sel discards it. Restore needs the old backend's whole share after SetBackend, and withdrawing the borrowed quarter requires retirement of that exact writer. The rollback arm still owns a live writer.
+- Decision (zeldovich-codex-1). Give the success continuation the existing retirement fact. Keep ρ0 from the taken ticket through selectedOpenQu and selectedOpenQo and return the fact at the swap. Keep the incoming writer name separate. Recovery can discard the fact. No change to the crash payload, directory protocol, or rollback case.
+- Reach before the change at 69f15835c1d. No hits for the two receipt predicates or the affected proof helpers from etcd_robust.spec, NewServer.wp_proofRCoreSel, newServer_law_imageSel, restartWalk_imgSel_of_hyps or the 191 imported Perennial axioms (types and definition bodies).
+
+### 2026-12-14 · I-L, I-S · Keep the installed name through the next snapshot (#92)
+
+- Evidence. The successful SetBackend continuation chooses the running ticket's writer from the very same name as pendingMd. Hiding the name immediately in selectedActive loses its connection to the next withdrawal.
+- Decision (zeldovich-codex-1). Expose the named form of the existing running ticket at the live swap. Specialize bornSrvStore_takeWith at a fixed owner so the next take preserves the name. The selected member can still forget it at the ordinary interface. The new predicates package existing resources and leave the original store, mode, target and trusted statements unchanged. The affected swap and install helpers have no reach from the roots checked above.
+
 ### 2026-12-14 · I-W, I-S · A fresh server can start with an empty WAL (#92)
 
 - Evidence. The selected fresh handover at zero returns an unsynced boot pin and the pending live pin. It cannot give floorNz. The snapshot branch of raftNode.start already proves hlenA and a positive snapshot index. rnDurK_enter returns the handed-log lower bound Hwlb before the first notify send. The receiving worker already owns the conversion from that same log to Hn in rnWalTokA. The local snapshot path receives Hn in srvRmSup. A pre-edit reach check found no rnSnapSent1 in etcd_robust.spec or the 191 imported Perennial axiom statements.
@@ -56681,6 +56698,32 @@ The swap must first rebind PrB as in 7687128068.
   empty). `applyAll` (layer C) takes it from a kit over raft's term (`rnRtOk γn rt n`), with `B := max n γn.a0.length`:
   checked before stating, its pre has `uint.Z ai = A.length` and `(A ++ unapplied ai ms).length = n`, so every applied
   index is `≤ n`.
+- Amendment C1 (2026-12-14, `applyAll`'s callees; coordinator after post-29, codex-1 #92 7698670605: "Proceed with the
+  four applyAll callees and layer C"; proposed before the edit). (i) The commit's save at the server's CI predicate:
+  `ci_hook_freeze_run`, `ci_saveFreeze`, `ci_saveFreezeReq`, `commitReq(D)_freezeAt` take `CIP` (default `srvCIP cl`) and
+  its projection law `CIP … ⊢ srvCIP cl …` (autoParam; saved: `ciSavedAt`'s first conjunct). (ii) `isServerM`'s users
+  `mergedCreate_window(_replay)`, `isServerM_kvStoreInv`, `merged_imageOn/C`, `isServerM_C` take `CIP HkS` (and the
+  window the law). (iii) **The load row at the mirror**: `snapshot` loads the consistent index (`ciLoadSup_get`) at a
+  state that may be unloaded; the saved instance needs `CIPc` at the boot pair at the mirror `rt`. So `apply`,
+  `applyEntries`, `applyAll.specBatch`, `snapshotIfNeededAndCompactRaftLog.specBatch` and `snapshot.spec` carry
+  `ciLoadSupC (CIPc cl γ.reg γ.dn) cl γ st rt` (`ciLoadSup` and, unloaded, `□ CIPc … m0 rt`) in place of `ciLoadSup`, in pre
+  and post (`ciTripSup` drops its boot-index clause: the load row carries it). Default callers convert both ways
+  (`ciLoadSupC_of_sup`: from `ciLoadSup` at any `rt`, through `ciLoadSup_get`; `ciLoadSupC_sup`). At `applyAll` a non-empty
+  batch moves the mirror to `rtMax rtm rt`; the row follows through the kit (`ciLoadSupC_bump`: the boot pair's triple at
+  the new mirror, `m0 ≤ B0`).
+- Amendment C2 (2026-12-14, `applyAll.specBatch`; same authorization as C1, proposed in post-29 as "pre
+  `ciTripKit (Tripc cl) cl γ st γn rtm`"). `applyAll.specBatch` takes `CIPc Tripc HkS` (defaults `srvCIP`, `srvCITriple0`,
+  `hookSpec`); `isServerC` (pre and post) at `CIPc cl`/`HkS`; the pre's `ciLoadSup` becomes the load row at the mirror
+  `rtm` and the kit, `ciLoadSupC (CIPc cl γ.reg γ.dn) cl γ st rtm ∗ ciTripKit (Tripc cl) cl γ st γn rtm`; the post's,
+  the row at the mirror after the batch (`if ms.isEmpty then rtm else rtMax rtm rt`, the post's `ciRaftTerm`). The
+  proof takes `hTC : Tripc ⊢ CIPc` and `hCP : CIPc ⊢ srvCIP` (autoParams: `srvCIP_of_triple0`, identity). Checked
+  bound (post-29): every applied index `≤ n` (`unapplied_index_le`), so the kit's `max n B0` covers the batch
+  (`ciTripKit_sup`) and the boot pair (`ciLoadSupC_batch`). The run loop (default) converts: `ciLoadSupC_of_sup`,
+  `ciTripKit_zero`, `ciLoadSupC_sup`. **Found at the build**: `SetRaftTerm` needs the CI predicate raised to the new
+  mirror for every stored `k` (`□ ∀ k t, P k t rtm -∗ P k t (rtMax rtm r)`), which the saved instance gives only with
+  the boot seal (`raise_saved`, `wp_ready_set`: at `rtm = 0` a stored `k` needs `k ≤` the cert's index). So the pre
+  also takes `ciRaiseKit (CIPc cl γ.reg γ.dn) γn rtm` (`□ ∀ r n, rnRtOk γn r n -∗ □ ∀ k t, …`, persistent); default
+  `ciRaiseKit_srv`; the saved one from `bootSeal` (run loop).
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 

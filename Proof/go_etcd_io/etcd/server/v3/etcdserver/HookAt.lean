@@ -161,41 +161,37 @@ instance ciTripUpTo_persistent (Trip : w64 → w64 → w64 → IProp GF) (cl : C
   unfold ciTripUpTo; infer_instance
 
 /-- I-L. (layer B2) **A batch's supply** (`apply`'s, `applyEntries`'): the supply up to a bound `B` above every
-index of the batch and, the batch non-empty, above an unloaded non-zero boot index (the consistent index's load). -/
-def ciTripSup (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (rt : w64) (γ : ApplyNames) (st : ApplyState)
-    (ms : List EntryModel) : IProp GF :=
-  iprop(∃ B : Int, ⌜(∀ m ∈ ms, uint.Z m.index ≤ B) ∧
-      (ms ≠ [] → st.k = W64 0 → γ.m0.1 ≠ W64 0 → uint.Z γ.m0.1 ≤ B)⌝ ∗ ciTripUpTo Trip cl rt B)
+index of the batch (the consistent index's load is the load row's, `ciLoadSupC`). -/
+def ciTripSup (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (rt : w64) (ms : List EntryModel) : IProp GF :=
+  iprop(∃ B : Int, ⌜∀ m ∈ ms, uint.Z m.index ≤ B⌝ ∗ ciTripUpTo Trip cl rt B)
 
-instance ciTripSup_persistent (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (rt : w64) (γ : ApplyNames)
-    (st : ApplyState) (ms : List EntryModel) : Persistent (ciTripSup (GF := GF) Trip cl rt γ st ms) := by
+instance ciTripSup_persistent (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (rt : w64)
+    (ms : List EntryModel) : Persistent (ciTripSup (GF := GF) Trip cl rt ms) := by
   unfold ciTripSup; infer_instance
 
 /-- I-L. The default supply, from a nonzero term (`B := 2^64`). -/
-theorem ciTripSup_zero (cl : Cluster) (rt : w64) (γ : ApplyNames) (st : ApplyState) (ms : List EntryModel)
-    (hrt : rt ≠ W64 0) : ⊢ ciTripSup (GF := GF) (srvCITriple0 cl) cl rt γ st ms := by
+theorem ciTripSup_zero (cl : Cluster) (rt : w64) (ms : List EntryModel)
+    (hrt : rt ≠ W64 0) : ⊢ ciTripSup (GF := GF) (srvCITriple0 cl) cl rt ms := by
   iunfold ciTripSup
   iexists (2 ^ 64 : Int)
   isplitr
   · ipureintro
-    refine ⟨fun m _ => ?_, fun _ _ _ => ?_⟩
-    · have : uint.Z m.index < 2 ^ 64 := by word
-      omega
-    · have : uint.Z γ.m0.1 < 2 ^ 64 := by word
-      omega
+    intro m _
+    have : uint.Z m.index < 2 ^ 64 := by word
+    omega
   iunfold ciTripUpTo
   imodintro
   iintro %i %_
   iapply (ciTripAt_zero cl rt i hrt)
 
 /-- I-L. An empty batch's supply (`B := -1`). -/
-theorem ciTripSup_nil (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (rt : w64) (γ : ApplyNames)
-    (st : ApplyState) : ⊢ ciTripSup (GF := GF) Trip cl rt γ st [] := by
+theorem ciTripSup_nil (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (rt : w64) :
+    ⊢ ciTripSup (GF := GF) Trip cl rt [] := by
   iunfold ciTripSup
   iexists (-1 : Int)
   isplitr
   · ipureintro
-    exact ⟨fun m hm => absurd hm (List.not_mem_nil), fun h => absurd rfl h⟩
+    exact fun m hm => absurd hm (List.not_mem_nil)
   iunfold ciTripUpTo
   imodintro
   iintro %i %hi
@@ -204,26 +200,26 @@ theorem ciTripSup_nil (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (
   omega
 
 /-- I-L. A sub-batch's supply (the cut of `applyEntries`). -/
-theorem ciTripSup_sub (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (rt : w64) (γ : ApplyNames)
-    (st : ApplyState) (ms ms' : List EntryModel) (h : ∀ m ∈ ms', m ∈ ms) (hne : ms' ≠ [] → ms ≠ []) :
-    ciTripSup (GF := GF) Trip cl rt γ st ms ⊢ ciTripSup Trip cl rt γ st ms' := by
+theorem ciTripSup_sub (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (rt : w64)
+    (ms ms' : List EntryModel) (h : ∀ m ∈ ms', m ∈ ms) :
+    ciTripSup (GF := GF) Trip cl rt ms ⊢ ciTripSup Trip cl rt ms' := by
   iunfold ciTripSup
   iintro ⟨%B, %hB, #Hu⟩
   iexists B
   iframe Hu
   ipureintro
-  exact ⟨fun m hm => hB.1 m (h m hm), fun h' => hB.2 (hne h')⟩
+  exact fun m hm => hB m (h m hm)
 
 /-- I-L. A batch entry's triple supply (`applyEntryNormal`'s pre). -/
-theorem ciTripSup_at (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (rt : w64) (γ : ApplyNames)
-    (st : ApplyState) (ms : List EntryModel) (m : EntryModel) (hm : m ∈ ms) :
-    ciTripSup (GF := GF) Trip cl rt γ st ms ⊢ □ ciTripAt Trip cl rt m.index := by
+theorem ciTripSup_at (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (rt : w64)
+    (ms : List EntryModel) (m : EntryModel) (hm : m ∈ ms) :
+    ciTripSup (GF := GF) Trip cl rt ms ⊢ □ ciTripAt Trip cl rt m.index := by
   iunfold ciTripSup
   iintro ⟨%B, %hB, #Hu⟩
   iunfold ciTripUpTo at Hu
   imodintro
   iapply Hu
-  ipureintro; exact hB.1 m hm
+  ipureintro; exact hB m hm
 
 /-- I-L. (layer B2) **The load row** of `apply`'s loop: the consistent index's load supply, and, unless loaded, the
 boot pair's CI predicate at the mirror (`wp_ci_getOpt`'s). -/
@@ -256,33 +252,16 @@ theorem ciLoadSupC_get (CIP : w64 → w64 → w64 → IProp GF) (cl : Cluster) (
   · ileft; ipureintro; exact stLoaded_self_k0 γ st h
   · iright; iexact H
 
-/-- I-L. The load row from the load supply and the batch's supply, through the CI law (`ciKitOk`'s second). -/
-theorem ciLoadSupC_intro (Trip : w64 → w64 → w64 → IProp GF) (CIP : w64 → w64 → w64 → IProp GF)
-    (hT : ∀ i t rt, Trip i t rt ⊢ CIP i t rt) (cl : Cluster) (γ : ApplyNames) (st : ApplyState)
-    (rt : w64) (ms : List EntryModel) (hne : ms ≠ []) :
-    ciLoadSup (GF := GF) cl γ st ∗ ciTripSup Trip cl rt γ st ms ⊢ ciLoadSupC CIP cl γ st rt := by
-  iintro ⟨#Hld, #Hs⟩
+/-- I-L. The default load row, at any mirror (`ciLoadSup_get`'s boot pair through `bootIdx`). -/
+theorem ciLoadSupC_of_sup (cl : Cluster) (γ : ApplyNames) (st : ApplyState) (rt : w64) :
+    ciLoadSup (GF := GF) cl γ st ⊢ ciLoadSupC (srvCIP cl γ.reg γ.dn) cl γ st rt := by
+  iintro #H
+  ihave #Hg := ciLoadSup_get cl γ st rt $$ H
   iunfold ciLoadSupC
-  iframe Hld
-  ihave #Hld2 := Hld
-  iunfold ciLoadSup at Hld2
-  icases Hld2 with (%hl | ⟨#Hp, -⟩)
-  · ileft; ipureintro; exact hl
-  by_cases h0 : st.k = W64 0 → γ.m0.1 = W64 0
-  · ileft; ipureintro; exact stLoaded_self_of_k0 γ st h0
-  have hk : st.k = W64 0 := by
-    by_cases hk : st.k = W64 0
-    · exact hk
-    · exact absurd (fun h => absurd h hk) h0
-  have hm0 : γ.m0.1 ≠ W64 0 := fun hz => h0 (fun _ => hz)
-  iunfold ciTripSup at Hs
-  icases Hs with ⟨%B, %hB, #Hu⟩
-  iunfold ciTripUpTo at Hu
-  ihave #Ht := Hu $$ %γ.m0.1 %(hB.2 hne hk hm0)
-  iunfold ciTripAt at Ht
-  iright; imodintro
-  iapply (hT _ _ _)
-  iapply Ht; iexact Hp
+  iframe H
+  icases Hg with (%h | #Hc)
+  · ileft; ipureintro; exact stLoaded_self_of_k0 γ st h
+  · iright; iexact Hc
 
 end hookAt
 
