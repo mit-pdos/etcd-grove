@@ -56769,6 +56769,14 @@ The swap must first rebind PrB as in 7687128068.
   takes `∀ tag, srvMetaSnap cl γA (TMs cl tag …)` (producers: `metaSnap_rdTrue_TM`, `metaSnap_rdTrueG_TM`), used at the
   actual incoming and installed tags. The selected caller (`run_job_snapC`) takes `memberSelected_install` at `ρ0` with
   `srvRetired ρ0`, the next ticket from `pendingMd`.
+- Amendment D1b (2026-12-14, found starting the walk; post-34a). Defect: `srvFieldsAtM` passes `srvBeHooked` without its
+  `TMs`, so `isServerM`/`isServerC` force the server's batch lock to `metaTMR cl`, while the saved producers give
+  `srvBeHooked … (TMs := rtMeta cl tag …)` (`NewServerFreshCoreLinked` @127–141; the restart's `rtMeta γ.cl r`): C3's
+  saved `run` could not be fed. Change (defaults unchanged, a constant default as `srvBeHooked`'s): a trailing
+  `TMs : TMFam GF := @metaTMR _ _ _ _ _ cl` on `srvFieldsAtM` (passed to `srvBeHooked`), `isServerM`, `isServerC`,
+  `srvStopChans` (at `True`/`True`, as `srvStopChansM`). The consumers of `metaTMR`'s content in the run cone (the send
+  freeze's `metaTMR_agree`, the stop commit, the walk's `snap_create`/`hooksOk_server_fut`) take laws, proposed in
+  post-34a, pending answers.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 

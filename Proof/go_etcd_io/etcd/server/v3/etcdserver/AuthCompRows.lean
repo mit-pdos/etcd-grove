@@ -108,9 +108,11 @@ def isServerC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI �
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
-    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec) : IProp GF :=
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    -- (D1b, 2026-12-14; ledger) the batch-lock data family (`srvFieldsAtM`'s)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) : IProp GF :=
   iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk CIP ∗
-    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v (PrW := PrW) (HkS := HkS)) ∗
+    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v (PrW := PrW) (HkS := HkS) (TMs := TMs)) ∗
     srvAtomicsC C s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
     -- (no-mode N3 m5a) `isServerM`'s: auth on
@@ -120,8 +122,8 @@ instance isServerC_persistent (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF) (PrW : GMap GoString backend.BktData → IProp GF)
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
-    [∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
-    Persistent (isServerC C s γ ci TM E ρ γr Lk PrW CIP HkS) := by
+    [∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] (TMs : TMFam GF) :
+    Persistent (isServerC C s γ ci TM E ρ γr Lk PrW CIP HkS TMs) := by
   unfold isServerC; infer_instance
 
 /-- **The apply thread's resources when `start` begins** (`applyBuilt` off, `applyBuiltOn` on,
