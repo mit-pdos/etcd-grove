@@ -377,7 +377,7 @@ theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       Robust.MemberDiskI.Laws (I c i) c d boot i)
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanonOffNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
-      ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
+      ∃ c : ClusterNames, ⌜c.γk.lt.cap = false⌝ ∗ ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cret = cretOf d ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := etcdDistGF) c false ∗
         etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) ∗
         clientSvcFacts (cmsD d) (c.view false) ∗
@@ -398,7 +398,7 @@ theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     (nomatch ·) (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)
   simp only [ha, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false, decide_false] at hcs
   iintro #Hreg Hs
-  imod hcs $$ Hreg Hs with ⟨%c, -, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
+  imod hcs $$ Hreg Hs with ⟨%c, %Hcap0, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
   ihave Hms := memberShares_ok c .none d (distPs d) (distCtxs d) boot d.members $$ Hms
   icases Hms with ⟨Hms, %Hok⟩
   obtain ⟨cret', Hok⟩ := Hok hne
@@ -414,6 +414,8 @@ theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     ⟨Hok.2.2.1, by rw [Hok.2.2.1]; exact Hok.2.1⟩
   imodintro
   iexists c
+  isplitr
+  · ipureintro; exact Hcap0
   isplitr
   · ipureintro; exact ⟨hlog, hlmc, hcret, hinj⟩
   isplitr
