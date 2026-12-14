@@ -292,5 +292,31 @@ example (γil : GName) (L : SrvLent GF) (hLA : L.memOkS) :
   selectedSnapQ γil L hLA (EtcdServer.wp_applySnapshotSnapLink (stageLink γil) (selectedSnap γil) L)
 
 end linked
+
+section timer
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+
+/-- The installed writer's snapshot row. The slot stays available to
+the timer during KV.Commit. Its phase key comes back after Snapshot. -/
+abbrev SnapshotRow.live (g : GName) (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG)) :
+    SnapshotRow (GF := GF) where
+  own := fun γ d => mvcc.api.TimerSlot.observing γ d g
+  be := fun s E lw => iprop(srvBeOwnLent s E lw ∗ ∃ d : mvcc.KBReal,
+    ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ mvcc.api.TimerSlot.observing E.γ d g)
+  view := by intros; exact ⟨.rfl, .rfl⟩
+  excl := fun γ d P => mvcc.api.TimerSlot.observing_excl γ d g P
+  image := mvcc.api.TimerSlot.snapshotLive g hSnap
+
+/-- The stopped image accepts the same observation and backend share. -/
+theorem stopWith_live (g : GName) (kv : GoInterface) (γ : mvcc.api.MvccName)
+    (d : mvcc.KBReal) (P : IProp GF) :
+    srvApi.stopWith kv γ d P iprop(mvcc.api.TimerSlot.observing γ d g ∗
+      mvcc.api.mvccBackend γ srvWindowShare (mvcc.api.etcdStorage d) P) :=
+  mvcc.api.TimerSlot.stopLive g kv γ d P
+
+end timer
 end EtcdGrove
 end Perennial

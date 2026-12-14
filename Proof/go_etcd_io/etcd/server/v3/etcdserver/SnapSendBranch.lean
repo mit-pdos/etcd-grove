@@ -822,6 +822,70 @@ theorem isServerM_kvStoreInv (s : Loc) (γ : ApplyNames) (ci : Loc)
   iframe Hk
   ipureintro; exact Hw.1
 
+/-- The apply thread carries this resource across Commit. It excludes
+a full backend share and permits Snapshot with three quarters. A live
+timer supplies an observer here. The default caller owns the quarter. -/
+structure SnapshotRow [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions] where
+  own : mvcc.api.MvccName → mvcc.KBReal → IProp GF
+  be : Loc → apply.AEnv GF → GName → IProp GF
+  view : ∀ s E lw, be s E lw ⊣⊢ srvBeOwnLent s E lw ∗ ∃ d : mvcc.KBReal,
+    ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ own E.γ d
+  excl : ∀ γ d P (E : CoPset), ↑mvcc.api.mvccN ⊆ E →
+    own γ d ∗ mvcc.api.mvccBackend (GF := GF) γ 1 (mvcc.api.etcdStorage d) P ={E}=∗ False
+  image : ∀ [ThreadBoundLe GF (2 ^ 29)] kv γ d P,
+    srvApi.snapshotWith (GF := GF) kv γ d P
+      iprop(own γ d ∗ mvcc.api.mvccBackend γ srvWindowShare (mvcc.api.etcdStorage d) P)
+
+/-- Without a timer observer, join the row's quarter just before the
+ordinary snapshot and split it off again on return. -/
+abbrev SnapshotRow.physical [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    (hPers : mvcc.api.persistent.law (GF := GF))
+    (hImg : mvcc.api.mvccImage_snapshot.law (GF := GF) (hG := hG))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (hx : mvcc.api.mvccBackend_excl.law (GF := GF))
+    (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG)) :
+    SnapshotRow (GF := GF) where
+  own := srvShareQ
+  be := srvBeOwn
+  view := by
+    intro s E lw
+    refine ⟨srvBeOwn_share s E, ?_⟩
+    iintro ⟨Hbo, %d, %hd, -, HrQ⟩
+    iunfold srvBeOwnLent at Hbo
+    icases Hbo with ⟨%b, %hb, Hbe, Hg, Hro, Hpl, Hrt, Hlv, Hsh, Hlh, Hub⟩
+    have hbd : b = d := srvBkTie_inj b d (hb.symm.trans hd)
+    subst b
+    iunfold srvBeOwn; iexists d
+    iframe Hbe Hg Hro Hpl Hrt Hlv Hsh HrQ Hlh Hub
+    ipureintro; exact hd
+  excl := by
+    intro γ d P E _
+    iintro ⟨Hq, HB⟩
+    iunfold srvShareQ at Hq
+    icases Hq with ⟨%P', Hq⟩
+    imod hx γ (1 : Qp).half.half (mvcc.api.etcdStorage d) (mvcc.api.etcdStorage d) P P'
+      $$ [HB Hq] with HF
+    · iframe HB; inext; iexact Hq
+    iexfalso; iexact HF
+  image := by
+    intro _ kv γ d P qo R Q Φ
+    iintro %Ψ ⟨#Hpkg, Hm, ⟨Hq, HB⟩, Ho, Hwb, Htok, Hrd, HR, #HQ, HAU⟩ HΨ
+    iunfold srvShareQ at Hq
+    icases Hq with ⟨%P', Hq⟩
+    imod hj γ srvWindowShare (1 : Qp).half.half (mvcc.api.etcdStorage d) P P'
+      $$ [HB Hq] with HB
+    · iframe HB; inext; iexact Hq
+    isimp only [srvWindowShare_add] at HB
+    iapply hImg hSnap kv γ d P qo R Q Φ $$ [Hm HB Ho Hwb Htok Hrd HR HAU]
+    · iframe Hpkg Hm HB Ho Hwb Htok Hrd HR HQ HAU
+    iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, HB, HQD, Himg⟩
+    ihave HB : mvcc.api.mvccBackend γ (srvWindowShare + (1 : Qp).half.half)
+        (mvcc.api.etcdStorage d) P $$ [HB]
+    · rw [srvWindowShare_add]; iexact HB
+    icases ((hPers.2.2.2.2.2.2.2.2.2 γ (mvcc.api.etcdStorage d) P).fractional
+      srvWindowShare (1 : Qp).half.half).1 $$ HB with ⟨HB, Hq⟩
+    iapply HΨ; iframe Hsn Ho Hrd HR HB HQD Himg
+    iunfold srvShareQ; iexists P; iexact Hq
+
 /-- **(S2) The merged snapshot's window** (`createMergedSnapshotMessage`'s premise): with the
 apply thread at the applied index `ai`, its consistent index (`loopOk`, `ciEff γ st.k = ai`), its
 KV at the log `x.log` (the shared row, `srvApplyKVCore`, in either auth mode), the store invariant,
@@ -829,7 +893,7 @@ its tokens (`apply.applyTok`: the thread's and a reader token of the store, the 
 receipt and a later credit (the snapshot's write-back token), the buckets `SA` lent to it (`bkLendW`:
 #7-on, the auth buckets with auth on, none off), the contracts of `s.KV().Commit()`
 (`srvKVCommitOk`, over the API's `KV.Commit.contract`) and `s.be.Snapshot()` (`srvBeSnapOk`, over the
-API's `mvccImage_snapshot.law` at the writer's update, `snapImageG`) with the window's resources
+row's image proof at the writer's update, `snapImageWith`) with the window's resources
 (`RC`, the commit's `RC'` giving the snapshot's `RS`; D22 the stored-index window: `commitReq_freeze`,
 `snapObsA`); once the snapshot is taken (`RS'`, its observation `Qd D`, `s.be` back), the apply
 thread's resources again, at a state of the same consistent index, with the snapshot's image
@@ -875,11 +939,12 @@ theorem mergedCreate_window_replay
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
     (hCP : ∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP γr.raft.raft.cl greg gdn k tm rt := by
-      intros; iintro H; iexact H) :
+      intros; iintro H; iexact H)
+    (row : SnapshotRow (GF := GF) := SnapshotRow.physical hPers hImg hj hx hSnap) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
       srvWTPool E γp ∗ ⧗ 1 ∗ £ 1 ∗ apply.applyTok E ∗
-      applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw γA lw x ua ∗
+      applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw γA lw x ua (row.be s E lw) ∗
       srvRestRpM E γr A rest ∗ bkLendW E SA QA RA ∗
       □ (⌜ciEff γ st.k = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl (ciEff γ st.k) tk) ⊢
     |={⊤}=> ∃ (be : GoInterface) (dq : DFrac) (RC RC' RS RS' : IProp GF)
@@ -889,7 +954,7 @@ theorem mergedCreate_window_replay
         ⌜∃ term : w64, metaIs D (ciEff γ st.k, term)⌝)) ∗ (RC' -∗ RS) ∗
       (∀ D : backend.Data, RS' -∗ Qd D -∗ srvBeAddr s ↦{dq} be ={⊤}=∗ ∃ st' : ApplyState,
         apply.applyTok E ∗ applyThreadOpt γ qo st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗
-        srvApplyKVCore s E γw γA lw x ua ∗ srvRestRpM E γr A rest ∗
+        srvApplyKVCore s E γw γA lw x ua (row.be s E lw) ∗ srvRestRpM E γr A rest ∗
         mergedImgM E.authMode E.lg γr (ciEff γ st.k) A x.log x.crev D ∗
         RA ∗ ⌜(∃ r, QA r ∧ ∀ n, SA n → D.lookup n = r.lookup n) ∧
           loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k ∧
@@ -957,13 +1022,15 @@ theorem mergedCreate_window_replay
   subst hc
   ihave Hws : srvApi.wStQ (GF := GF) E.γs E.stq x.log x.crev $$ [Hws1 Hws2]
   · iunfold srvApi.wStQ; iframe Hws1 Hws2
-  iunfold srvBeOwn at Hbo
-  icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv, #Hsh, HrQ, HlhB, HubB⟩
+  icases (row.view s E lw).1 $$ Hbo with ⟨Hbo, %br, %hbr, -, HrQ⟩
+  iunfold srvBeOwnLent at Hbo
+  icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv, #Hsh, HlhB, HubB⟩
+  have hdr : d = br := srvBkTie_inj d br (hd.symm.trans hbr)
+  subst br
   have hdB : d = B' := srvBkTie_inj d B' (hd.symm.trans hBT)
   subst B'
-  -- (B3, d6 §13.12.1) the window takes the whole share: the share invariant's quarter, lent for the token, and
-  -- (d6 step a2) the row's quarter
-  imod srvShare_lend hj E.γ d E.γl (E.Pk d) $$ Hsh HmB HrQ Htk with HmB
+  -- The row stays with the caller across Commit. Only the server quarter is lent.
+  imod srvShare_lendThree hj E.γ d E.γl (E.Pk d) $$ Hsh HmB Htk with HmB
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrdt, Hopn⟩
   -- the lent buckets (#7-on: the auth buckets, with auth on)
@@ -1000,12 +1067,12 @@ theorem mergedCreate_window_replay
   imodintro
   iexists srvBeIface d.be, DFrac.own (1 : Qp).half
   iexists iprop(mvcc.api.mvccReaders E.γ 1 ∗
-      mvcc.api.mvccBackend E.γ 1 (mvcc.api.etcdStorage d) (E.Pk d) ∗ applyThreadOpt γ qo st ∗
-      mvcc.api.storageReq (mvcc.api.etcdStorage d) (E.Pk d) (applyThreadOpt γ qo st) (freezeYOpt γ qo st) ∗ emp)
+      mvcc.api.mvccBackend E.γ srvWindowShare (mvcc.api.etcdStorage d) (E.Pk d) ∗ applyThreadOpt γ qo st ∗
+      mvcc.api.storageReq (mvcc.api.etcdStorage d) (E.Pk d) (applyThreadOpt γ qo st) (freezeYOpt γ qo st) ∗ row.own E.γ d)
   iexists iprop(mvcc.api.mvccReaders E.γ 1 ∗
-      mvcc.api.mvccBackend E.γ 1 (mvcc.api.etcdStorage d) (E.Pk d) ∗ freezeYOpt γ qo st ∗ emp)
+      mvcc.api.mvccBackend E.γ srvWindowShare (mvcc.api.etcdStorage d) (E.Pk d) ∗ freezeYOpt γ qo st ∗ row.own E.γ d)
   iexists iprop(mvcc.api.mvccReaders E.γ 1 ∗
-      (mvcc.api.mvccBackend E.γ 1 (mvcc.api.etcdStorage d) (E.Pk d) ∗
+      ((row.own E.γ d ∗ mvcc.api.mvccBackend E.γ srvWindowShare (mvcc.api.etcdStorage d) (E.Pk d)) ∗
       backend.bOpen d.γB backend.rdOpen ∗ backend.wbTok d.γB ∗ backend.rdTok d.γB d.P d.be ∗
       (freezeYOpt γ qo st ∗ iprop(backend.rbOwnIn d.γB membership.clusterBkts
           (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
@@ -1023,33 +1090,36 @@ theorem mergedCreate_window_replay
           (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
         RL) ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A)) ∗
-      mvcc.api.mvccBackend E.γ 1 (mvcc.api.etcdStorage d) (E.Pk d)))
+      (row.own E.γ d ∗ mvcc.api.mvccBackend E.γ srvWindowShare (mvcc.api.etcdStorage d) (E.Pk d))))
   iexists (fun D : backend.Data =>
     iprop(srvApi.wStQ (GF := GF) E.γs E.stq x.log x.crev ∗
       mergedImgM E.authMode E.lg γr (ciEff γ st.k) A x.log x.crev D ∗
       ⌜∃ ra, QA ra ∧ ∀ n, SA n → D.lookup n = ra.lookup n⌝))
   isplitr
-  · iapply srvKVCommitOk_of_kv hsh kv E.γ 1 (mvcc.api.etcdStorage d) (E.Pk d)
-      (applyThreadOpt γ qo st) (freezeYOpt γ qo st) emp
+  · iapply srvKVCommitOk_of_kv hsh kv E.γ srvWindowShare (mvcc.api.etcdStorage d) (E.Pk d)
+      (applyThreadOpt γ qo st) (freezeYOpt γ qo st) (row.own E.γ d)
     iframe #
-  isplitl [Hmr HmB Hst]
+  isplitl [Hmr HmB Hst HrQ]
   · iframe Hmr HmB Hst
     rw [hPkd]
     -- (D11 (b) layer 2) the request at the server's backend (`srvBeHooked`'s, at its hooks' held resources)
     isplitl []
     · iapply mvcc.api.storageReq_of_commitReq
       iframe HB Hreq
-    itrivial
+    iexact HrQ
   isplitl [Hbe]
   · iexact Hbe
   isplitr
-  · -- the snapshot in the window, at the writer's update (`snapImageG`)
+  · -- the snapshot in the window, at the writer's update (`snapImageWith`)
     iunfold srvBeSnapOk
     iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #d.be⟩
     isplitr
     · ipureintro; rfl
     iintro %Φ !> ⟨⟨Hmr, HmB, Ho, Hwb, Hrd, HR, Hws⟩, Htok⟩ HΦ
-    wp_apply (srvApi.snapImageG hPers hReach hImg hSnap E.Nx E.Cp E.kv E.γ E.γs x.log x.crev d (E.Pk d)
+    wp_apply (srvApi.snapImageWith hPers hReach
+        iprop(row.own E.γ d ∗ mvcc.api.mvccBackend E.γ srvWindowShare (mvcc.api.etcdStorage d) (E.Pk d))
+        E.Nx E.Cp E.kv E.γ E.γs x.log x.crev d (E.Pk d)
+        (row.image E.kv E.γ d (E.Pk d))
         backend.rdOpen
         iprop(freezeYOpt γ qo st ∗ iprop(backend.rbOwnIn d.γB membership.clusterBkts
             (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
@@ -1115,13 +1185,14 @@ theorem mergedCreate_window_replay
       exact this
     ipureintro; exact ⟨t1, by simpa using hci1, by simpa using ht1⟩
   isplitl [Hopn Ht1 Hrdt Hrb Hws Hck]
-  · iintro ⟨Hmr, HmB, HY, -⟩
-    iframe Hmr HmB Hopn Ht1 Hrdt HY Hrb Hws Hck
-  · iintro %D ⟨Hmr, Hopn, Hrdt, ⟨HY, Hrb, Hck⟩, HmB⟩ ⟨Hws, #Hmi, %Hra'⟩ Hbe
+  · iintro ⟨Hmr, HmB, HY, HrQ⟩
+    iframe Hmr HrQ HmB Hopn Ht1 Hrdt HY Hrb Hws Hck
+  · iintro %D ⟨Hmr, Hopn, Hrdt, ⟨HY, Hrb, Hck⟩, ⟨HrQ, HmB⟩⟩ ⟨Hws, #Hmi, %Hra'⟩ Hbe
     ihave Hclh : apply.claimHalf (GF := GF) E (srvClaimM γr A) $$ [Hcl1 Hck Hokf]
     · iapply (apply.claimHalf_split _ _).2; iframe Hcl1 Hokf; rw [hγck]; iexact Hck
-    -- (B3) the half back to the share invariant, the lend token back
-    imod srvShare_return hPers hx E.γ d E.γl (E.Pk d) $$ Hsh HmB with ⟨HmB, HrQ, Htk⟩
+    -- Return the quarter to the share invariant and recover the lend token.
+    imod srvShare_returnThree hPers hj E.γ d E.γl (E.Pk d) (row.own E.γ d)
+      (row.excl E.γ d (E.Pk d)) $$ Hsh HrQ HmB with ⟨HmB, HrQ, Htk⟩
     icases Hrb with ⟨Hrc, Hrn, Hpa⟩
     imod Hlb $$ Hpa with HRA
     imod unfreezeOpt (Rw := TRow.triv) γ qo st Lk $$ Hinv HY with Hst
@@ -1149,13 +1220,16 @@ theorem mergedCreate_window_replay
         iunfold srvApi.crOwn
         iexact Hcr
       isplitl [Hbe Hg HbPl Hrdt Hopn Hlv HrQ HlhB HubB]
-      · iunfold srvBeOwn
+      · iapply (row.view s E lw).2
+        isplitr [HrQ]
+        · iunfold srvBeOwnLent
+          iexists d
+          iframe Hbe Hg HbRO HbPl Hlv Hsh HlhB HubB
+          isplitr; · ipureintro; exact hd
+          iunfold apply.bkRT; iframe Hrdt Hopn
         iexists d
-        iframe Hbe Hg HbRO HbPl
-        isplitr
-        · ipureintro; exact hd
-        iunfold apply.bkRT
-        iframe Hrdt Hopn Hlv Hsh HrQ HlhB HubB
+        iframe Hsh HrQ
+        ipureintro; exact hd
       isplitl [Hra]
       · iexact Hra
       iexact Hw
