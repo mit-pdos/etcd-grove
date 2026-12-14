@@ -31,7 +31,7 @@ def hookAt (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : ApplyNames) 
     (TM : MetaCI → IProp GF) (γw : GName) (f : val) : IProp GF :=
   iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (rv : backend.RView),
     {{ batchLockInv γ TM ∗ applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
-        lendHalf γw false ∗
+        lendRead γw false ∗
         ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
           uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗
         □ Trip i t rt ∗
@@ -39,7 +39,7 @@ def hookAt (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : ApplyNames) 
           go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }}
       (App (Val f) (Val #()))
     {{ RET #(); hookDone γ TM ∗ applyThreadQ γ q { st with k := i, pending := true } ∗
-        ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
+        ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
         rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }})
 
 instance hookAt_persistent (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
@@ -65,11 +65,11 @@ theorem hookAt_runQ (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : App
     (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d) :
     hookAt Trip q γ ci cl TM lw #f ⊢
       mvcc.api.hookRun (batchLockInv γ TM) f
-        iprop(applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+        iprop(applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗
           ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
             uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ Trip i t rt ∗ U)
         iprop(hookDone γ TM ∗ applyThreadQ γ q { st with k := i, pending := true } ∗
-          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ U)
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ U)
         BL := by
   cases hr : γ.rd
   · iintro #Hhook
@@ -116,11 +116,11 @@ theorem hookAt_runOpt (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (qo : O
     (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d) :
     hookAt Trip q γ ci cl TM lw #f ⊢
       mvcc.api.hookRun (batchLockInv γ TM) f
-        iprop(applyThreadOpt γ qo st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+        iprop(applyThreadOpt γ qo st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗
           ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
             uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ Trip i t rt ∗ U)
         iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := i, pending := true } ∗
-          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ U)
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ U)
         BL := by
   simp only [applyThreadOpt_eq_Q, hq]
   exact hookAt_runQ Trip q γ ci cl TM lw f d st i t rt b U BL hf hrd

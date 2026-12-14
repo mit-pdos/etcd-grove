@@ -137,14 +137,14 @@ theorem monoNat_auth_lbL (γ : GName) (q : Qp) (n : Nat) :
 `nm0`) and not lent (the apply thread's half of the lend flag at `false`), the link holds the counter's authority at
 `s.p`. -/
 theorem srvLink_lb (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState) (nm0 : SrvLate) :
-    latePub (GF := GF) γw nm0 ∗ lendHalf γw false ∗ consLk γ0 (srvLink γ γw) s ⊢
-      lendHalf γw false ∗ consLk γ0 (srvLink γ γw) s ∗ monoNatLbOwn nm0.γp (uint.nat s.p) := by
+    latePub (GF := GF) γw nm0 ∗ lendRead γw false ∗ consLk γ0 (srvLink γ γw) s ⊢
+      lendRead γw false ∗ consLk γ0 (srvLink γ γw) s ∗ monoNatLbOwn nm0.γp (uint.nat s.p) := by
   iintro ⟨#Hp0, Hh, HL⟩
   iunfold consLk at HL
   icases HL with (HB | ⟨#He, HI⟩)
   · iexfalso; icases HB with ⟨HB, -⟩; iapply srvLink_B_pub γ γw nm0 $$ [$Hp0 $HB]
   rw [srvLink_IL]
-  iunfold lendHalf at Hh
+  iunfold lendRead at Hh
   icases Hh with ⟨%nm', #Hp', Hh⟩
   icases HI with ⟨%nm, #Hp, HL⟩
   iunfold latePub at Hp Hp' Hp0
@@ -169,7 +169,7 @@ theorem srvLink_lb (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplySta
   icases monoNat_auth_lbL nm.γp 1 (uint.nat s.p) $$ Hc with ⟨#Hl, Hc⟩
   iframe Hl
   isplitl [Hh]
-  · iunfold lendHalf; iexists nm; iunfold latePub; iframe Hp Hh
+  · iunfold lendRead; iexists nm; iunfold latePub; iframe Hp Hh
   iunfold consLk
   iright
   iframe He
@@ -191,11 +191,11 @@ theorem srvNxT_entry_at (γ : ApplyNames) (st : ApplyState) (γr : ReadNames) (�
     (A : List EntryModel) (m : EntryModel)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
     (hlt : uint.Z st.p < uint.Z m.index) (Lk : TLink GF)
-    (hread : ∀ nm : SrvLate, latePub γw nm ∗ lendHalf γw false ∗ consLk γ Lk st ⊢
-      lendHalf γw false ∗ consLk γ Lk st ∗ monoNatLbOwn nm.γp (uint.nat st.p)) :
+    (hread : ∀ nm : SrvLate, latePub γw nm ∗ lendRead γw false ∗ consLk γ Lk st ⊢
+      lendRead γw false ∗ consLk γ Lk st ∗ monoNatLbOwn nm.γp (uint.nat st.p)) :
     inv applyN (consInv (GF := GF) γ TRow.triv Lk) ⊢ srvLatePub γw γr E -∗
-      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThread γ st ={⊤}=∗
-      lendHalf γw false ∗ applyThread γ st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
+      srvRLogLb γr.raft (A ++ [m]) -∗ lendRead γw false -∗ applyThread γ st ={⊤}=∗
+      lendRead γw false ∗ applyThread γ st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
   have hn : uint.nat γr.raft.ai0 + (A ++ [m]).length - 1 = uint.nat st.p := by
     have hZ : uint.Z st.p = uint.Z γr.raft.ai0 + A.length := by rw [hi] at hlt hlen; word
     have e1 : ((uint.nat γr.raft.ai0 : Nat) : Int) = uint.Z γr.raft.ai0 := by word
@@ -250,8 +250,8 @@ theorem srvNxT_entry (γ : ApplyNames) (st : ApplyState) (γr : ReadNames) (γw 
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
     (hlt : uint.Z st.p < uint.Z m.index) :
     inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
-      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThread γ st ={⊤}=∗
-      lendHalf γw false ∗ applyThread γ st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
+      srvRLogLb γr.raft (A ++ [m]) -∗ lendRead γw false -∗ applyThread γ st ={⊤}=∗
+      lendRead γw false ∗ applyThread γ st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
   exact srvNxT_entry_at γ st γr γw E A m hlen hi hlt (srvLink γr.raft.raft γw)
     (srvLink_lb γ γr.raft.raft γw st)
 
@@ -312,13 +312,13 @@ theorem srvLink_lpPut (γ0 : ApplyNames) (γw : GName) (γr : ReadNames) (E : ap
     (A : List EntryModel) (m : EntryModel) (cl : w64) (hp : s.pending = true)
     (hpA : uint.Z γr.raft.ai0 + A.length = uint.Z s.p)
     (hcS : kvClaim γr.kv (A ++ [m]) = cl + W64 1) (hnw : cl + W64 1 ≠ cl) :
-    srvLatePub (GF := GF) γw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ lendHalf γw false ∗
+    srvLatePub (GF := GF) γw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ lendRead γw false ∗
       dghostVar γ0.ph.ck (DFrac.own (1 : Qp).half) cl ∗ dghostVar γ0.ph.ck (DFrac.own apply.claimFrac38) cl ∗
       consLk γ0 (srvLink γr.raft.raft γw) s ⊢
-    |==> (lendHalf (GF := GF) γw false ∗ dghostVar γ0.ph.ck (DFrac.own (1 : Qp).half) (cl + W64 1) ∗
+    |==> (lendRead (GF := GF) γw false ∗ dghostVar γ0.ph.ck (DFrac.own (1 : Qp).half) (cl + W64 1) ∗
       dghostVar γ0.ph.ck (DFrac.own apply.claimFrac38) (cl + W64 1) ∗ consLk γ0 (srvLink γr.raft.raft γw) s) := by
   iintro ⟨#Hl, #HAm, Hh, H1, H2, HL⟩
-  iunfold lendHalf at Hh
+  iunfold lendRead at Hh
   icases Hh with ⟨%nm', #Hp', Hh⟩
   iunfold consLk at HL
   icases HL with (⟨HB, -⟩ | ⟨#He, HI⟩)
@@ -366,7 +366,7 @@ theorem srvLink_lpPut (γ0 : ApplyNames) (γw : GName) (γr : ReadNames) (E : ap
   · iframe H1 H2 Hv
   imodintro
   isplitl [Hh]
-  · iunfold lendHalf; iexists nm; iframe Hp Hh
+  · iunfold lendRead; iexists nm; iframe Hp Hh
   iframe H1 H2
   iunfold consLk
   iright
@@ -402,13 +402,13 @@ theorem hookClose_srv (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNa
     inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗
       (hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
         unbumpWit γw) -∗
       ∃ x : (srvApi.srvChan γ γw).X, (srvApi.srvChan (GF := GF) γ γw).I x ∗
         ((((srvApi.srvChan γ γw).I x ∗ ⌜apply.closeOk c rq log lg T X log⌝) ∨ ∃ pend,
           (srvApi.srvChan γ γw).O pend x ∗ ⌜apply.closeOk c rq log lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗
         batchLockInv γ TM ∗ (applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
-          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)) := by
+          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)) := by
   obtain ⟨-, hi, hlt, -, -⟩ := hpre
   have hk : uint.Z ({ st with k := m.index, pending := true } : ApplyState).k =
       uint.Z ({ st with k := m.index, pending := true } : ApplyState).p + 1 := by
@@ -467,8 +467,8 @@ theorem cPost_true_cases (Pre Post : IProp GF) (φ : Prop) :
 the hook's triple and the close take). -/
 theorem srvBeOwnLent_poolL (s : Loc) (E : apply.AEnv GF) :
     srvBeOwnLent (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗
-      backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ lendHalf lw false ∗ unbumpWit lw ∗
-      (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ lendHalf lw false -∗ unbumpWit lw -∗
+      backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ lendRead lw false ∗ unbumpWit lw ∗
+      (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ lendRead lw false -∗ unbumpWit lw -∗
         srvBeOwnLent s E lw) := by
   iintro H
   iunfold srvBeOwnLent at H

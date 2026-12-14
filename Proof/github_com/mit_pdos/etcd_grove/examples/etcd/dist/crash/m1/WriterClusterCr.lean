@@ -106,9 +106,9 @@ theorem writerClusterCr_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       iprop(applyThreadQ γ q ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-        applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+        applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       (W.P γr k0 γ.ph.ls) membership.clusterBkts rs.bk (apply.restAfter rq true rs).bk := by
   intro rs
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
@@ -192,9 +192,9 @@ theorem writerClusterCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-        applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+        applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       (W.P γr k0 γ.ph.ls) membership.clusterBkts rs.bk (apply.restAfter rq true rs).bk := by
   simp only [applyThreadOpt_eq_Q]
   exact writerClusterCr_closeQ (qo.getD (1 : Qp).half) γ TM γr γw E k0 γil A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids hTM W

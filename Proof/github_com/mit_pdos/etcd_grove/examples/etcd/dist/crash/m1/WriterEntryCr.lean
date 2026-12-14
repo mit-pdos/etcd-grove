@@ -40,10 +40,10 @@ theorem writerEntryCr_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp G
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
       iprop(applyThreadQ γ q ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-        applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
+        applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
       (W.P γr k0 γ.ph.ls) membership.clusterBkts bk bk' := by
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
@@ -107,10 +107,10 @@ theorem writerEntryCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI �
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-        applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
+        applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
       (W.P γr k0 γ.ph.ls) membership.clusterBkts bk bk' := by
   simp only [applyThreadOpt_eq_Q]
@@ -141,10 +141,10 @@ theorem writerEntryCr_closeBootOpt (qo : Option Qp) (γ : ApplyNames) (TM : Meta
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-        applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
+        applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
       (W.P γr γr.raft.raft.boot.length γ.ph.ls) membership.clusterBkts bk bk' := by
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩

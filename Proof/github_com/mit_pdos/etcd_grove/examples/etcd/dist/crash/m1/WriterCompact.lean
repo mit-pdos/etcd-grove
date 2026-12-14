@@ -222,11 +222,11 @@ theorem crHook (γr : ReadNames) (E : apply.AEnv GF) (k0 : Nat) (γil : GName)
     inv applyN (consInv (GF := GF) γ TRow.triv (crLink γr lw k0 γil)) ∗
       srvLatePub lw γr E ∗ srvRLogLb γr.raft A ∗ hookAt Trip q γ ci cl TM lw #f ⊢
       mvcc.api.hookRun (batchLockInv γ TM) f
-        iprop(applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+        iprop(applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗
           ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
             uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ Trip i t rt ∗ unbumpWit lw)
         iprop((hookDone γ TM ∗ applyThreadQ γ q { st with k := i, pending := true } ∗
-          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false  ) ∗ ghostVar E.γs.cr (1 : Qp).half.half.half (crevOf γr.kv A))
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false  ) ∗ ghostVar E.γs.cr (1 : Qp).half.half.half (crevOf γr.kv A))
 
         BL := by
   iintro ⟨#Hinv,#Hpub,#HA,#Hhook⟩
@@ -263,10 +263,10 @@ theorem crClose (γ : ApplyNames) (q : Qp) (γr : ReadNames) (E : apply.AEnv GF)
     inv applyN (consInv (GF := GF) γ TRow.triv (crLink γr lw k0 γil)) ∗
       srvLatePub lw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     (hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
-      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false) ∗
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false) ∗
       ghostVar E.γs.cr (1 : Qp).half.half.half (crevOf γr.kv (A ++ [m])) ={⊤}=∗
     batchLockInv γ TM ∗ (applyThreadQ γ q ⟨m.index,m.index,m.index,false⟩ ∗
-      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ unbumpWit lw) := by
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ unbumpWit lw) := by
   iintro ⟨#Hinv,#Hpub,#HB⟩ ⟨⟨Hdone,Hst,Happ,Hrtm,Hbe,Hl⟩,Hcr⟩
   iunfold hookDone at Hdone
   icases Hdone with ⟨%mm,Hmt,HTM,#Hreg⟩
@@ -291,13 +291,13 @@ theorem crContract (E : apply.AEnv GF)
     (hrev : crevOf γr.kv (A ++ [m]) = apply.cmpRevAfter (crevOf γr.kv A) rev)
     (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be)
     (hTM : ∀ mm, TM mm ⊢ batchWrites lw γ.ph.q γ.ph.m0.1 ∗ (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ TM mm)) :
-    let Pre := iprop(applyThreadQ γ q st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+    let Pre := iprop(applyThreadQ γ q st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗
           ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
             uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗ □ Trip m.index m.term rt ∗ unbumpWit lw)
     let Post := iprop(applyThreadQ γ q ⟨m.index,m.index,m.index,false⟩ ∗
-      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ unbumpWit lw)
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ unbumpWit lw)
     let Q := iprop(hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
-      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false)
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false)
     Pre ∗ inv applyN (consInv γ TRow.triv (crLink γr lw k0 γil)) ∗ srvLatePub lw γr E ∗
       srvRLogLb γr.raft (A ++ [m]) ∗ hookAt Trip q γ ci cl TM lw #E.f ⊢
       apply.cmpCS true E (batchLockInv γ TM) Pre Q Post (apply.bkRd d) rev := by
@@ -364,11 +364,11 @@ theorem crContractBkToks (E : apply.AEnv GF)
     (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (T : List w64)
     (X : apply.Outcome → Prop) (claim : w64)
     (hdec : apply.irrDecode m.data = some rq) (hcp : compactPropOk rq) :
-    let Pre := iprop(applyThreadQ γ q st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+    let Pre := iprop(applyThreadQ γ q st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗
           ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
             uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗ □ Trip m.index m.term rt ∗ unbumpWit lw)
     let Post := iprop(applyThreadQ γ q ⟨m.index,m.index,m.index,false⟩ ∗
-      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ unbumpWit lw)
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ unbumpWit lw)
     apply.bkWT d ∗ apply.bkRT d ∗ kvInv γr.raft γr.kv ∗ inv applyN (consInv γ TRow.triv (crLink γr lw k0 γil)) ∗
       srvLatePub lw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ hookAt Trip q γ ci cl TM lw #E.f ⊢
       |={⊤}=> ∃ Q : IProp GF, apply.bkToks true E Ch c rq log T X Pre Q Post claim apply.bkRd := by
@@ -388,7 +388,7 @@ theorem crContractBkToks (E : apply.AEnv GF)
     simp [apply.dispatchCrev, hkind, hch, hs, apply.alarmChain, apply.baseChain, apply.chainCompacts]
   imodintro
   let Q := iprop(hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
-    ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false)
+    ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false)
   iexists Q
   iapply crBkToks E Ch hloan d hd c rq log T X Pre Q Post claim rev hkind hs $$ [$Hwt $Hrt]
   iintro Hpre
@@ -594,10 +594,10 @@ theorem crMoveK (γA : ApplyNames) (γw : GName) (γr : ReadNames) (k0 : Nat) (�
 later, when it has the witness needed to recover the link. -/
 theorem crStepHook (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
     (s : ApplyState) (i : w64) (hp : s.pending = false) :
-    lendHalf (GF := GF) lw false ∗ consLk γ (crLink γr lw k0 γil) s ⊢
-      |==> (lendHalf lw false ∗ consLk γ (crLink γr lw k0 γil) { s with k := i, pending := true }) := by
+    lendRead (GF := GF) lw false ∗ consLk γ (crLink γr lw k0 γil) s ⊢
+      |==> (lendRead lw false ∗ consLk γ (crLink γr lw k0 γil) { s with k := i, pending := true }) := by
   iintro ⟨Hh,HL⟩
-  iunfold lendHalf at Hh
+  iunfold lendRead at Hh
   icases Hh with ⟨%nm,#Hp,Hf⟩
   icases crPeek γ γr lw k0 γil s nm $$ [$Hp $HL] with (⟨%h,-⟩ | ⟨HL,Hlast,%A,#HA,%ha,Hcr⟩ | ⟨Hlent,-⟩)
   · simp [hp] at h
@@ -606,7 +606,7 @@ theorem crStepHook (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (
     icases Hlent with ⟨-,Ht⟩
     iexfalso; icombine Hf Ht gives %hc; exact absurd hc.2 (by decide)
   imod lkStepR_writer_hook γ γr.raft.raft lw γr k0 γil s i hp $$ [Hf HL] with ⟨Hh,HL⟩
-  · iframe HL; iunfold lendHalf; iexists nm; iframe Hp Hf
+  · iframe HL; iunfold lendRead; iexists nm; iframe Hp Hf
   imodintro; iframe Hh
   iapply revPut γ γr lw k0 γil {s with k := i, pending := true} nm A ha
   iframe Hp HA HL Hlast; ileft; iexact Hcr

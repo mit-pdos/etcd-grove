@@ -196,8 +196,8 @@ theorem skip_crOpt (γil : GName) (qo : Option Qp) (γ : ApplyNames) (s : ApplyS
 refuted by the apply thread's lend half at `false`. -/
 theorem crLink_lbRead (γil : GName) (γ : ApplyNames) (γr : ReadNames) (γw : GName) (k0 : Nat) (st : ApplyState)
     (nm : SrvLate) :
-    latePub γw nm ∗ lendHalf γw false ∗ consLk γ (crLink (GF := GF) γr γw k0 γil) st ⊢
-      lendHalf γw false ∗ consLk γ (crLink γr γw k0 γil) st ∗ monoNatLbOwn nm.γp (uint.nat st.p) := by
+    latePub γw nm ∗ lendRead γw false ∗ consLk γ (crLink (GF := GF) γr γw k0 γil) st ⊢
+      lendRead γw false ∗ consLk γ (crLink γr γw k0 γil) st ∗ monoNatLbOwn nm.γp (uint.nat st.p) := by
   iintro ⟨#Hp, Hlh, HL⟩
   iunfold consLk at HL
   simp only [crLink, writerLink, writeLink, revisionLink]
@@ -221,7 +221,7 @@ theorem crLink_lbRead (γil : GName) (γ : ApplyNames) (γr : ReadNames) (γw : 
   · iexfalso
     iunfold lentAt at Hlent
     icases Hlent with ⟨-, Ht⟩
-    iunfold lendHalf at Hlh
+    iunfold lendRead at Hlh
     icases Hlh with ⟨%nm', #Hp', Hh⟩
     iunfold latePub at Hpub2 Hp'
     icombine Hpub2 Hp' gives %Hn
@@ -239,8 +239,8 @@ theorem nxT_crOpt (γil : GName) (qo : Option Qp) (γ : ApplyNames) (st : ApplyS
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
     (hlt : uint.Z st.p < uint.Z m.index) :
     inv applyN (consInv (GF := GF) γ TRow.triv (crLink γr γw k0 γil)) ⊢ srvLatePub γw γr E -∗
-      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThreadOpt γ qo st ={⊤}=∗
-      lendHalf γw false ∗ applyThreadOpt γ qo st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) :=
+      srvRLogLb γr.raft (A ++ [m]) -∗ lendRead γw false -∗ applyThreadOpt γ qo st ={⊤}=∗
+      lendRead γw false ∗ applyThreadOpt γ qo st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) :=
   srvNxT_entry_atOpt qo γ st γr γw E A m hlen hi hlt _ (crLink_lbRead γil γ γr γw k0 st)
 
 end Perennial.EtcdGrove.etcd_dist.Skel

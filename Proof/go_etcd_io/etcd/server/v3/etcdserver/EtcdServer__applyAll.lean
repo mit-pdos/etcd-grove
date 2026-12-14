@@ -64,14 +64,14 @@ theorem SnapshotRow.lendApply [go_etcd_io.etcd.server.v3.storage.mvcc.Assumption
   simp only [srvApplyKVM_true]
   iintro H
   icases srvApplyKVOn_beOwn s E γw x sa _ Ch $$ H with ⟨Hbe, Hback⟩
-  icases (R.view s E lw).1 $$ Hbe with ⟨Hbo, Hown⟩
+  icases (R.view s E lw).1 $$ Hbe with ⟨Hbo, Hcarry, Hown⟩
   isplitl [Hbo Hback]
   · iapply Hback $$ %(srvBeOwnLent s E lw) Hbo
   iintro %x' %sa' H
   icases srvApplyKVOn_beOwn s E γw x' sa' _ Ch $$ H with ⟨Hbo, Hback⟩
   iapply Hback $$ %(R.be s E lw)
   iapply (R.view s E lw).2
-  iframe Hbo Hown
+  iframe Hbo Hcarry Hown
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in

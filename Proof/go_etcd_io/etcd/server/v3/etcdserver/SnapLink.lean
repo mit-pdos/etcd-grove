@@ -21,7 +21,7 @@ These are the operations used by the snapshot walk and its new applier. -/
 structure SnapLink (γr : ReadNames) (γw : GName) (Lk : TLink GF) : Prop where
   move : ∀ γ : ApplyNames, lkMoveK γ Lk iprop(True)
   hook : ∀ (γ : ApplyNames) (s : ApplyState) (i : w64), s.pending = false →
-    lendHalf γw false ∗ consLk γ Lk s ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { s with k := i, pending := true })
+    lendRead γw false ∗ consLk γ Lk s ⊢ |==> (lendRead γw false ∗ consLk γ Lk { s with k := i, pending := true })
   mirror : ∀ (γ : ApplyNames) (nm : SrvLate) (s : ApplyState), s.pending = true →
     latePub γw nm ∗ consInv γ TRow.triv Lk ∗ ghostVar γ.st (1 : Qp).half s ⊢
       ghostVar γ.st (1 : Qp).half s ∗ ixLinkAt γr.raft.raft nm s ∗
@@ -60,7 +60,7 @@ abbrev SnapHook.spec : Prop :=
         (Lk : TLink GF) (γw : GName),
       lkMoveK γ Lk iprop(True) →
       (∀ (st : ApplyState) (i : w64), st.pending = false →
-        lendHalf γw false ∗ consLk γ Lk st ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { st with k := i, pending := true })) →
+        lendRead γw false ∗ consLk γ Lk st ⊢ |==> (lendRead γw false ∗ consLk γ Lk { st with k := i, pending := true })) →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
           isServerCI s γ ci cl TRow.triv Lk }}
         (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook")) (Val #()))

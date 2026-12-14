@@ -20,9 +20,9 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 budget used by srvShare_lend at Restore, snapshot send, and shutdown. -/
 theorem writer_rejoin (srv : Loc) (E : apply.AEnv GF) (lw : GName) (bk : mvcc.KBReal)
     (htie : E.BkTie = srvBkTie bk) :
-    srvBeOwnLent srv E lw ∗ srvShareQ E.γ bk ⊢ srvBeOwn srv E lw := by
+    srvBeOwnLentFull srv E lw ∗ srvShareQ E.γ bk ⊢ srvBeOwn srv E lw := by
   iintro ⟨Hb, Hq⟩
-  iunfold srvBeOwnLent at Hb
+  iunfold srvBeOwnLentFull at Hb
   icases Hb with ⟨%d, %hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, Hlh, Hub⟩
   have hb : d = bk := srvBkTie_inj d bk (hd.symm.trans htie)
   subst d
@@ -103,7 +103,7 @@ theorem writer_restore_take (hj : mvcc.api.mvccBackend_join.law (GF := GF))
     (srv : Loc) (E : apply.AEnv GF) (lw : GName) (bk : mvcc.KBReal)
     (htie : E.BkTie = srvBkTie bk) :
     srvBeOwn srv E lw ∗ apply.kvBk E ⊢ |={⊤}=>
-      srvBeOwnLent srv E lw ∗ mvcc.api.mvccBackend E.γ 1 (etcdStorage bk) (E.Pk bk) := by
+      srvBeOwnLentFull srv E lw ∗ mvcc.api.mvccBackend E.γ 1 (etcdStorage bk) (E.Pk bk) := by
   iintro ⟨Hb, Hkv⟩
   icases srvBeOwn_share srv E $$ Hb with ⟨Hb, %d, %hd, #Hsh, Hq⟩
   have hb : d = bk := srvBkTie_inj d bk (hd.symm.trans htie)

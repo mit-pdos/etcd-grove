@@ -41,11 +41,11 @@ theorem savedHookQ_runQ (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM
     (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d) :
     savedHookQ q γ ci cl TM lw #f ⊢
       mvcc.api.hookRun (batchLockInv γ TM) f
-        iprop(applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+        iprop(applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗
           ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
             uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ srvCITriple cl i t rt ∗ U)
         iprop(hookDone γ TM ∗ applyThreadQ γ q { st with k := i, pending := true } ∗
-          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ U)
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ U)
         BL := by
   cases hr : γ.rd
   · iintro #Hhook
@@ -92,11 +92,11 @@ theorem savedHookQ_runOpt (q : Qp) (qo : Option Qp) (hq : qo.getD (1 : Qp).half 
     (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d) :
     savedHookQ q γ ci cl TM lw #f ⊢
       mvcc.api.hookRun (batchLockInv γ TM) f
-        iprop(applyThreadOpt γ qo st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+        iprop(applyThreadOpt γ qo st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗
           ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
             uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ srvCITriple cl i t rt ∗ U)
         iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := i, pending := true } ∗
-          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ U)
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ U)
         BL := by
   simp only [applyThreadOpt_eq_Q, hq]
   exact savedHookQ_runQ q γ ci cl TM lw f d st i t rt b U BL hf hrd

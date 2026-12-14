@@ -75,16 +75,16 @@ theorem wp_ci_swapRL {CP : w64 → w64 → w64 → IProp GF} (hSB : consistentIn
   iapply HΦ
   iframe
 
-/-- (d6 round (B) B2, gap (ii)) **The lend halves out of `srvBeOwnLent`** (its last two conjuncts), and back. -/
+/-- (d6 round (B) B2, gap (ii)) **The lend halves out of `srvBeOwnLentFull`** (its last two conjuncts), and back. -/
 theorem srvBeOwnLent_lend (s : Loc) (E : apply.AEnv GF) (γw : GName) :
-    srvBeOwnLent (GF := GF) s E γw ⊢ lendHalf γw false ∗ unbumpWit γw ∗
-      (lendHalf γw false -∗ unbumpWit γw -∗ srvBeOwnLent s E γw) := by
+    srvBeOwnLentFull (GF := GF) s E γw ⊢ lendHalf γw false ∗ unbumpWit γw ∗
+      (lendHalf γw false -∗ unbumpWit γw -∗ srvBeOwnLentFull s E γw) := by
   iintro H
-  iunfold srvBeOwnLent at H
+  iunfold srvBeOwnLentFull at H
   icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, Hlh, Hub⟩
   iframe Hlh Hub
   iintro Hlh Hub
-  iunfold srvBeOwnLent
+  iunfold srvBeOwnLentFull
   iexists d
   iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hlh Hub
   ipureintro; exact Hd

@@ -830,7 +830,10 @@ timer supplies an observer here. The default caller owns the quarter. -/
 structure SnapshotRow [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions] where
   own : mvcc.api.MvccName → mvcc.KBReal → IProp GF
   be : Loc → apply.AEnv GF → GName → IProp GF
-  view : ∀ s E lw, be s E lw ⊣⊢ srvBeOwnLent s E lw ∗ ∃ d : mvcc.KBReal,
+  /-- The caller keeps this resource across every ordinary job. The physical
+  row carries the second lend quarter here until a backend swap. -/
+  carry : GName → IProp GF
+  view : ∀ s E lw, be s E lw ⊣⊢ srvBeOwnLent s E lw ∗ carry lw ∗ ∃ d : mvcc.KBReal,
     ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ own E.γ d
   excl : ∀ γ d P (E : CoPset), ↑mvcc.api.mvccN ⊆ E →
     own γ d ∗ mvcc.api.mvccBackend (GF := GF) γ 1 (mvcc.api.etcdStorage d) P ={E}=∗ False
@@ -848,11 +851,17 @@ abbrev SnapshotRow.physical [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
     SnapshotRow (GF := GF) where
   own := srvShareQ
   be := srvBeOwn
+  carry := fun lw => lendRead lw false
   view := by
     intro s E lw
-    refine ⟨srvBeOwn_share s E, ?_⟩
-    iintro ⟨Hbo, %d, %hd, -, HrQ⟩
-    iunfold srvBeOwnLent at Hbo
+    constructor
+    · iintro H
+      icases srvBeOwn_share s E $$ H with ⟨Hbo, Hown⟩
+      icases (srvBeOwnLentFull_split s E lw).1 $$ Hbo with ⟨Hbo, Hcarry⟩
+      iframe Hbo Hcarry Hown
+    iintro ⟨Hbo, Hcarry, %d, %hd, -, HrQ⟩
+    ihave Hbo := (srvBeOwnLentFull_split s E lw).2 $$ [$Hbo $Hcarry]
+    iunfold srvBeOwnLentFull at Hbo
     icases Hbo with ⟨%b, %hb, Hbe, Hg, Hro, Hpl, Hrt, Hlv, Hsh, Hlh, Hub⟩
     have hbd : b = d := srvBkTie_inj b d (hb.symm.trans hd)
     subst b
@@ -1129,7 +1138,7 @@ theorem mergedCreate_window_replay
   icases apply.cmpRight_agree Ch.loan E x.log c x.crev
     $$ [$Hws $Hcr] with ⟨%hc, Hws, Hcr⟩
   subst hc
-  icases (row.view s E lw).1 $$ Hbo with ⟨Hbo, %br, %hbr, -, HrQ⟩
+  icases (row.view s E lw).1 $$ Hbo with ⟨Hbo, Hcarry, %br, %hbr, -, HrQ⟩
   iunfold srvBeOwnLent at Hbo
   icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv, #Hsh, HlhB, HubB⟩
   have hdr : d = br := srvBkTie_inj d br (hd.symm.trans hbr)
@@ -1308,7 +1317,7 @@ theorem mergedCreate_window_replay
     iframe Hst Hab Hca Hmi
     isplitl [Hmr]
     · iunfold apply.applyTok; iframe Hmr
-    isplitl [Hua Hub Hop Hcr Hws Hakv HmB Htk Hrdt Hopn Hra Hw Hbe Hg HbPl Hlv HrQ HlhB HubB]
+    isplitl [Hua Hub Hop Hcr Hws Hakv HmB Htk Hrdt Hopn Hra Hw Hbe Hg HbPl Hlv HrQ HlhB HubB Hcarry]
     · iunfold srvApplyKVCore
       isplitl [Hua]
       · iexact Hua
@@ -1325,14 +1334,15 @@ theorem mergedCreate_window_replay
         iunfold apply.cmpOwn
         iframe Hop
         iexact Hcr
-      isplitl [Hbe Hg HbPl Hrdt Hopn Hlv HrQ HlhB HubB]
+      isplitl [Hbe Hg HbPl Hrdt Hopn Hlv HrQ HlhB HubB Hcarry]
       · iapply (row.view s E lw).2
-        isplitr [HrQ]
+        isplitr [Hcarry HrQ]
         · iunfold srvBeOwnLent
           iexists d
           iframe Hbe Hg HbRO HbPl Hlv Hsh HlhB HubB
           isplitr; · ipureintro; exact hd
           iunfold apply.bkRT; iframe Hrdt Hopn
+        isplitl [Hcarry]; · iexact Hcarry
         iexists d
         iframe Hsh HrQ
         ipureintro; exact hd

@@ -257,7 +257,7 @@ theorem NewServer.wp_proofRCoreSel
         (Lk : TLink GF) (γw : GName),
       lkMoveK γ Lk iprop(True) →
       (∀ (st : ApplyState) (i : w64), st.pending = false →
-        lendHalf γw false ∗ consLk γ Lk st ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { st with k := i, pending := true })) →
+        lendRead γw false ∗ consLk γ Lk st ⊢ |==> (lendRead γw false ∗ consLk γ Lk { st with k := i, pending := true })) →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
           isServerCI s γ ci cl TRow.triv Lk }}
         (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook")) (Val #()))

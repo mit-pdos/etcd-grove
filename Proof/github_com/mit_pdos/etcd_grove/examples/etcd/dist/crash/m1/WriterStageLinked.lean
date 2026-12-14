@@ -536,14 +536,25 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantic
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
+open Iris.ProofMode in
 /-- The installed writer's snapshot row. The slot stays available to
 the timer during KV.Commit. Its phase key comes back after Snapshot. -/
 abbrev SnapshotRow.live (g : GName) (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG)) :
     SnapshotRow (GF := GF) where
   own := fun γ d => mvcc.api.TimerSlot.observing γ d g
-  be := fun s E lw => iprop(srvBeOwnLent s E lw ∗ ∃ d : mvcc.KBReal,
+  carry := fun lw => lendRead lw false
+  be := fun s E lw => iprop(srvBeOwnLentFull s E lw ∗ ∃ d : mvcc.KBReal,
     ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ mvcc.api.TimerSlot.observing E.γ d g)
-  view := by intros; exact ⟨.rfl, .rfl⟩
+  view := by
+    intro s E lw
+    refine ⟨?_, ?_⟩
+    · iintro ⟨Hbo, Hrow⟩
+      icases (srvBeOwnLentFull_split s E lw).1 $$ Hbo with ⟨Hbo, Hlend⟩
+      iframe Hbo Hlend Hrow
+    iintro ⟨Hbo, Hlend, Hrow⟩
+    isplitr [Hrow]
+    · iapply (srvBeOwnLentFull_split s E lw).2 $$ [$Hbo $Hlend]
+    iexact Hrow
   excl := fun γ d P => mvcc.api.TimerSlot.observing_excl γ d g P
   image := mvcc.api.TimerSlot.snapshotLive g hSnap
 
@@ -575,8 +586,7 @@ private theorem activateKey (hSnap : backend.backend.Snapshot.spec (GF := GF) (h
   iexists d, r, g
   isplitr; · ipureintro; exact hd
   isplitl [Hbo Hobs]
-  · iapply ((SnapshotRow.live g hSnap).view s A lw).2
-    iframe Hbo
+  · isplitl [Hbo]; · iexact Hbo
     iexists d; iframe Hi Hobs; ipureintro; exact hd
   iframe Hr Hread
   iintro !> %N %hn Hr Hobs
@@ -594,14 +604,14 @@ theorem SnapshotRow.activate (hSnap : backend.backend.Snapshot.spec (GF := GF) (
         □ TimerSlot.readRule A.γ d r ∗
         □ (∀ N : CoPset, ⌜↑mvccN ⊆ N⌝ -∗ TimerSlot.live r -∗
           (SnapshotRow.live g hSnap).be s A lw ={N}=∗
-          srvBeOwnLent s A lw ∗ inv shareN (srvShare A.γ d A.γl) ∗ srvShareQ A.γ d) := by
+          srvBeOwnLentFull s A lw ∗ inv shareN (srvShare A.γ d A.γl) ∗ srvShareQ A.γ d) := by
   iintro H
   imod activateKey hSnap s A lw M $$ H with ⟨%d, %r, %g, %hd, Hbo, Hr, #Hread, #Hret⟩
   imodintro; iexists d, r, g
   isplitr; · ipureintro; exact hd
   iframe Hbo Hr Hread
   iintro !> %N %hn Hr Hbo
-  icases ((SnapshotRow.live g hSnap).view s A lw).1 $$ Hbo with ⟨Hbo, %b, %hb, #Hi, Hobs⟩
+  icases Hbo with ⟨Hbo, %b, %hb, #Hi, Hobs⟩
   have hbd : b = d := srvBkTie_inj b d (hb.symm.trans hd)
   subst b
   imod Hret $$ %N %hn Hr Hobs with Hq
@@ -685,6 +695,34 @@ private theorem applyBackendPart (C : AuthC) (s : Loc) (A : apply.AEnv GF)
   isplitl [Hw]; · iexact Hw
   iexact Hrd
 
+/-- Arm the observer before the apply row is assembled. The commit observer
+can be allocated while the caller still holds the backend quarter separately. -/
+theorem SnapshotRow.publishShare (kv : GoInterface) (γ : MvccName) (d : mvcc.KBReal)
+    (ρ : GName) (M : CoPset) :
+    isMvcc (GF := GF) kv γ ∗ srvShareQ γ d ={M}=∗
+      ∃ g : GName, □ SnapshotRow.timer γ d ρ ∗ TimerSlot.observing γ d g ∗
+        (∀ N : CoPset, ⌜↑SnapshotRow.timerN ⊆ N⌝ -∗ ⌜↑mvccN ⊆ N⌝ -∗ srvRetired ρ -∗
+          TimerSlot.observing γ d g ={N}=∗ srvShareQ γ d) := by
+  iintro ⟨Hmv, Hq⟩
+  iunfold srvShareQ at Hq
+  icases Hq with ⟨%Pk, Hq⟩
+  imod TimerSlot.activate kv γ d Pk M $$ [$Hmv $Hq] with ⟨%r, %g, Hobs, Hr, #Hread, #Hret⟩
+  imod (token_alloc (GF := GF)) with ⟨%t, Ht⟩
+  imod inv_alloc SnapshotRow.timerN M iprop(TimerSlot.live r ∨ srvRetired ρ ∗ token t) $$ [Hr] with #Hi
+  · inext; ileft; iexact Hr
+  imodintro; iexists g
+  isplitr
+  · iintro !>; iunfold SnapshotRow.timer; iexists r, t; iframe Hread Hi
+  isplitl [Hobs]; · iexact Hobs
+  iintro %N %hn %hm #Hretired Hobs
+  imod inv_acc hn $$ Hi with ⟨Hr, Hclose⟩
+  imod Hr with (Hr | ⟨-, Ht'⟩)
+  · imod Hclose $$ [Ht] with -
+    · inext; iright; iframe Hretired Ht
+    imod Hret $$ %N %hm Hr Hobs with Hq
+    imodintro; iunfold srvShareQ; iexists Pk; iexact Hq
+  iexfalso; icases token_exclusive t $$ Ht Ht' with ⟨⟩
+
 /-- Publish once for the installed generation. Snapshot replacement
 borrows the lend halves before the swap produces retirement evidence.
 The key alone suffices to reclaim the quarter at that later point. -/
@@ -699,24 +737,16 @@ theorem SnapshotRow.publish (hSnap : backend.backend.Snapshot.spec (GF := GF) (h
         TimerSlot.observing A.γ d g ={N}=∗ srvShareQ A.γ d) := by
   iintro ⟨Hmv, H⟩
   icases applyBackendPart C s A γw γA lw x st (srvBeOwn s A lw) Ch $$ H with ⟨Hbo, Hback⟩
-  imod activateKey hSnap s A lw M $$ [$Hmv $Hbo] with ⟨%d, %r, %g, %hd, Hbo, Hr, #Hread, #Hret⟩
-  let B := (SnapshotRow.live g hSnap).be s A lw
-  imod (token_alloc (GF := GF)) with ⟨%t, Ht⟩
-  imod inv_alloc SnapshotRow.timerN M iprop(TimerSlot.live r ∨ srvRetired ρ ∗ token t) $$ [Hr] with #Hi
-  · inext; ileft; iexact Hr
-  imodintro
-  iexists d, g
+  icases srvBeOwn_share s A $$ Hbo with ⟨Hbo, %d, %hd, #Hi, Hq⟩
+  imod SnapshotRow.publishShare A.kv A.γ d ρ M $$ [$Hmv $Hq] with ⟨%g, #Htimer, Hobs, Hret⟩
+  imodintro; iexists d, g
   isplitr; · ipureintro; exact hd
-  isplitr
-  · iintro !>; iunfold SnapshotRow.timer; iexists r, t; iframe Hread Hi
-  isplitl [Hbo Hback]; · iapply Hback $$ %B Hbo
-  iintro %N %hn %hm #Hretired Hobs
-  imod inv_acc hn $$ Hi with ⟨Hr, Hclose⟩
-  imod Hr with (Hr | ⟨-, Ht'⟩)
-  · imod Hclose $$ [Ht] with -
-    · inext; iright; iframe Hretired Ht
-    iapply Hret $$ %N %hm Hr Hobs
-  iexfalso; icases token_exclusive t $$ Ht Ht' with ⟨⟩
+  isplitr; · iintro !>; iexact Htimer
+  isplitr [Hret]
+  · iapply Hback $$ %((SnapshotRow.live g hSnap).be s A lw)
+    isplitl [Hbo]; · iexact Hbo
+    iexists d; iframe Hi Hobs; ipureintro; exact hd
+  iexact Hret
 
 /-- Read through the generation's published permission, returning the
 writer observation and the caller's compaction evidence even if the file retired. -/

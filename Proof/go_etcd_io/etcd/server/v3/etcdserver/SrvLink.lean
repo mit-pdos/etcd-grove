@@ -476,6 +476,33 @@ def lendHalf (γw : GName) (b : Bool) : IProp GF :=
 instance lendHalf_timeless (γw : GName) (b : Bool) : Timeless (lendHalf (GF := GF) γw b) := by
   unfold lendHalf; infer_instance
 
+/-- Ordinary apply and the timer only need agreement. Retirement returns the
+timer's quarter before the apply thread changes the flag. -/
+def lendRead (γw : GName) (b : Bool) : IProp GF :=
+  iprop(∃ nm : SrvLate, latePub γw nm ∗ ghostVar nm.γlend (1 : Qp).half.half b)
+
+instance lendRead_timeless (γw : GName) (b : Bool) : Timeless (lendRead (GF := GF) γw b) := by
+  unfold lendRead; infer_instance
+
+theorem lendHalf_split (lw : GName) (b : Bool) :
+    lendHalf (GF := GF) lw b ⊣⊢ lendRead lw b ∗ lendRead lw b := by
+  unfold lendHalf lendRead
+  constructor
+  · iintro ⟨%nm, #Hp, H⟩
+    ihave ⟨Ha, Hb⟩ := (ghostVar_split_half nm.γlend (1 : Qp).half b).1 $$ H
+    isplitl [Ha]
+    · iexists nm; iframe Hp Ha
+    iexists nm; iframe Hp Hb
+  iintro ⟨⟨%nm, #Hp, Ha⟩, %nm', #Hp', Hb⟩
+  iunfold latePub at Hp Hp'
+  icombine Hp Hp' gives %heq
+  have he := Option.some_inj.mp heq.2
+  subst nm'
+  iexists nm
+  isplitr
+  · iunfold latePub; iexact Hp
+  iapply (ghostVar_split_half nm.γlend (1 : Qp).half b).2 $$ [$Ha $Hb]
+
 /-- (B2, d6 §13.10.4 with the boot part of §13.10.7) **The server's link**: the boot part is half of the late
 slot `γw` at `none`, the live part the slot published at some names with the mirror linked at them (and the lend flag's
 half at `false`), or (d6 round (B) B2) lent (`lentAt`). -/
@@ -599,15 +626,15 @@ theorem lkMoveK_srvLink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) :
 flight the prefix's end is in `[eff, p]`, and the hook moves neither. (d6 round (B) B2, Finding 8b) The apply thread's half
 of the lend flag at `false` refutes the lent arm, and is given back. -/
 theorem lkStepR_srvLink_hook (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState) (i : w64) :
-    lendHalf (GF := GF) γw false ∗ consLk γ0 (srvLink γ γw) s ⊢
-      |==> (lendHalf γw false ∗ consLk γ0 (srvLink γ γw) { s with k := i, pending := true }) := by
+    lendRead (GF := GF) γw false ∗ consLk γ0 (srvLink γ γw) s ⊢
+      |==> (lendRead γw false ∗ consLk γ0 (srvLink γ γw) { s with k := i, pending := true }) := by
   iintro ⟨Hh, HL⟩
   iunfold consLk at HL
   iunfold consLk
   icases HL with (HB | ⟨He, HI⟩)
   · iframe Hh; imodintro; ileft; iexact HB
   rw [srvLink_IL, srvLink_IL]
-  iunfold lendHalf at Hh
+  iunfold lendRead at Hh
   icases Hh with ⟨%nm', #Hp', Hh⟩
   icases HI with ⟨%nm, #Hp, HL⟩
   iunfold latePub at Hp Hp'
@@ -631,7 +658,7 @@ theorem lkStepR_srvLink_hook (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s 
     · exact Or.inr ⟨rfl, h⟩) (fun _ h => h) (fun _ _ h => h)) $$ HL with HL
   imodintro
   isplitl [Hh]
-  · iunfold lendHalf; iexists nm; iunfold latePub; iframe Hp Hh
+  · iunfold lendRead; iexists nm; iunfold latePub; iframe Hp Hh
   iright
   iframe He
   try rw [srvLink_IL]
