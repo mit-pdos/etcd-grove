@@ -5,6 +5,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTx__Unlock
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedSpecs
 
 @[expose] public section
 
@@ -25,11 +26,11 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions] [_root_.Perennial.time.Assumptions]
 
-theorem backend.batchTx.Unlock.wp_proof :
-    backend.batchTx.Unlock.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk Pr b t
+theorem backend.batchTx.Unlock.wp_proofG :
+    backend.batchTx.Unlock.specG (GF := GF) (hG := hG) := by
+  intro G γ P W Pk Pr b t
   wp_start as ⟨#Hb, #Ht, Hown, Hfree⟩
-  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
+  icases isBackendG_bt G γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db0, %lg, %h, %Pkh, %Sv, %HkC, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb0, %HP⟩
   · iframe #
   icases Hfree with (⟨%st, %db, Hph, Hg, %Hfo, HWR⟩ | ⟨Hpend, #Hbs⟩)
@@ -42,7 +43,7 @@ theorem backend.batchTx.Unlock.wp_proof :
       omega
     wp_apply sync.Mutex.wp_Unlock $$ [$Hm $Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hg HWR]
     · inext
-      unfold batchFree
+      unfold batchFreeG
       ileft
       iexists st, db
       iframe Hg HWR
@@ -63,11 +64,23 @@ theorem backend.batchTx.Unlock.wp_proof :
       omega
     wp_apply sync.Mutex.wp_Unlock $$ [$Hm $Hown]
     · inext
-      unfold batchFree
+      unfold batchFreeG
       iright
       iexact Hbs
     iapply HΦ
     itrivial
+
+theorem backend.batchTx.Unlock.wp_proof :
+    backend.batchTx.Unlock.spec (GF := GF) (hG := hG) := by
+  intro γ P W Pk Pr b t
+  iintro %Φ ⟨#Hpkg, #Hb, #Ht, Hown, Hfree⟩ HΦ
+  iapply (backend.batchTx.Unlock.wp_proofG (fun _ => iprop(True)) γ P W Pk Pr b t) $$ [Hown Hfree] HΦ
+  iframe Hpkg Ht Hown
+  isplitr [Hfree]
+  · iapply isBackendG_of_true $$ Hb
+  · icases Hfree with (⟨%st, %db, Hph, Hg, %Hfo, HWR⟩ | Hst)
+    · ileft; iexists st, db; iframe Hph Hg HWR; ipureintro; exact Hfo
+    · iright; iexact Hst
 
 end proof
 

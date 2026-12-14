@@ -113,6 +113,57 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 namespace X04
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a : Inputs)
 
+/-- The crash result depends on the store's disk and WAL rows. Both forms
+of the live writer use this same conversion at the pinned floor. -/
+theorem dataCrash_of_born
+    (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
+    (L : GooseLocalGS etcdDistGF) (γd γf : GName) (DS tokD : IProp etcdDistGF)
+    (hDS : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+      Persistent DS ∧
+      ∀ (L' : GooseLocalGS etcdDistGF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist),
+        (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
+        dataStoreR_crashN.spec (skelK (memberDataNU c d bl i).γ.cl) γd
+          (Robust.SDK (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf))
+          (walLbF (P := skelP) walOf γf) (memberNr c d i L) (floorNz γf) DS tokD
+          iprop((∃ R, dataInU L L' Q R (memberDataNU c d bl i).dd V') ∗
+            idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
+          (fun w' d' => RestDBwFN (memberDataNU c d bl i) (image c d bl) sameImage (memberNr c d i L') w' L' d')) :
+    let R := member c d bl i a
+    Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) (R.HN L γf) DS tokD := by
+  intro R
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  have hlbEq : ∀ γf, a.lb L γf = walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf := by
+    intro γf; funext j; exact hlb L γf j
+  refine ⟨hDS.1, ?_⟩
+  intro L' Q V' hL' _ hQb
+  obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
+  simp only at hL'
+  subst lc'
+  let L0' : GooseLocalGS etcdDistGF := ⟨fl', lctx, nh', gs', th', cr'⟩
+  have hcr := hDS.2 L0' Q V' hQb
+  haveI : Persistent DS := hDS.1
+  intro w1 w' d1 C1 A1 A2 hM1 hcG
+  dsimp only [R, member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, skelK]
+  rw [hlbEq]
+  have hcr' := hcr w1 w' d1 C1 A1 A2 hM1 hcG
+  dsimp only [dataStoreR_crashN.spec, skelK] at hcr'
+  iintro #Hwlw #Hhn HC #Hds Hd1 #Hsd2 Htk Hcd #Hcr
+  imod hcr' $$ [] [] [HC] Hds [Hd1] [] Htk [Hcd] Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, Hdr⟩
+  · iintro !>; iexact Hwlw
+  · iintro !>; iexact Hhn
+  · iExactEq HC; simp only [memberDataNU]
+  · iunfold dataAbsU at Hd1; iunfold dataAbsU; iexact Hd1
+  · iintro !>; iExactEq Hsd2; rfl
+  · iExactEq Hcd; rfl
+  imodintro
+  iexists dcur, d', C'
+  iframe Hrp
+  isplitl [HC']
+  · iExactEq HC'; simp only [memberDataNU]
+  isplitr
+  · ipureintro; exact hok
+  iExactEq Hdr; rfl
+
 /-- I-B, I-L, I-S (W45 Addendum 7, P1.b′). **D59 at the member's pinned floor** (`ImgR.dataHandoverPin.spec` on `FDB`):
 the pin `bornPinD γd γf` (`isDataStoreUB`'s), and `dataBorn_handoverAt` at the member's snapshot names, image and lower
 bound. -/
@@ -131,8 +182,6 @@ theorem dataHandoverPin (hFl : bornStoreFloor.law (memberDataNU c d bl i))
     iexact Hp
   intro L E γd γf bk Lk Ir cfg γw γB i0 RH WH RU FU γc γt γa
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  have hlbEq : ∀ γf, a.lb L γf = walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf := by
-    intro γf; funext j; exact hlb L γf j
   dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, FDB]
   iintro #Hm #Hav #HP HO Hho Hpre
   imod dataBorn_handoverAt (memberDataNU c d bl i) (image c d bl) sameImage L E hcore
@@ -145,36 +194,7 @@ theorem dataHandoverPin (hFl : bornStoreFloor.law (memberDataNU c d bl i))
   imodintro
   iexists DS, tokD
   isplitr
-  · ipureintro
-    refine ⟨hDS.1, ?_⟩
-    intro L' Q V' hL' _ hQb
-    obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
-    simp only at hL'
-    subst lc'
-    let L0' : GooseLocalGS etcdDistGF := ⟨fl', lctx, nh', gs', th', cr'⟩
-    have hcr := hDS.2 L0' Q V' hQb
-    haveI : Persistent DS := hDS.1
-    intro w1 w' d1 C1 A1 A2 hM1 hcG
-    dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, skelK]
-    rw [hlbEq]
-    have hcr' := hcr w1 w' d1 C1 A1 A2 hM1 hcG
-    dsimp only [dataStoreR_crashN.spec, skelK] at hcr'
-    iintro #Hwlw #Hhn HC #Hds Hd1 #Hsd2 Htk Hcd #Hcr
-    imod hcr' $$ [] [] [HC] Hds [Hd1] [] Htk [Hcd] Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, Hdr⟩
-    · iintro !>; iexact Hwlw
-    · iintro !>; iexact Hhn
-    · iExactEq HC; simp only [memberDataNU]
-    · iunfold dataAbsU at Hd1; iunfold dataAbsU; iexact Hd1
-    · iintro !>; iExactEq Hsd2; rfl
-    · iExactEq Hcd; rfl
-    imodintro
-    iexists dcur, d', C'
-    iframe Hrp
-    isplitl [HC']
-    · iExactEq HC'; simp only [memberDataNU]
-    isplitr
-    · ipureintro; exact hok
-    iExactEq Hdr; rfl
+  · ipureintro; exact dataCrash_of_born c d bl i a hlb L γd γf DS tokD hDS
   icases Hwb with ⟨%w0, #Hb0, %hw0, %g, %WLb, #Hst⟩
   ihave #Hfm := hFl (image c d bl) sameImage L g γd γf WLb $$ Hst
   iframe HDS Htok

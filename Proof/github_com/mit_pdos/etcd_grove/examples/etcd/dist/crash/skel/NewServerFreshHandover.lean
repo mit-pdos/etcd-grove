@@ -85,13 +85,14 @@ def freshTicket (K : RestartSeam GF) (γB : backend.BNames) (i0 : Fs.Ino) (L : G
 
 /-- (I-B, I-S; W45 Addendum 7, P1.b′) **The data store's handover at a floor named before it**: `ImgR.dataHandover.spec`
 at the floor `γf` of a persistent pin `P L γd γf` (the pre-open handle's, `dataHandoverPin.spec`). -/
-abbrev ImgR.dataHandoverAt.spec (KS : RestartSeams GF) (P : GooseLocalGS GF → GName → GName → IProp GF) : Prop :=
+abbrev ImgR.dataHandoverAt.spec (KS : RestartSeams GF) (P : GooseLocalGS GF → GName → GName → IProp GF)
+    (Ho : FreshBackendHo GF := fun L => (R.FD L).backendHoU) : Prop :=
   ∀ (L : GooseLocalGS GF) (E : CoPset) (γd γf : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (γB : backend.BNames) (i0 : Fs.Ino),
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
     ∀ (RH WH RU FU : IProp GF) (γc γt γa : GName),
     ⊢ memberInvU R.K RH WH RU FU R.cl R.id γw γd γc γt γa -∗
-      snapAvailR (GF := GF) γa 0 -∗ P L γd γf -∗ (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg γB i0 -∗ R.PreD L γd ={E}=∗
+      snapAvailR (GF := GF) γa 0 -∗ P L γd γf -∗ (R.FD L).isDataStoreO γd -∗ Ho L γd bk Lk Ir cfg γB i0 -∗ R.PreD L γd ={E}=∗
       ∃ (DS tokD : IProp GF), ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) (R.HN L γf) DS tokD⌝ ∗
         DS ∗ tokD ∗ freshTicket R (KS L γw γd γf) γB i0 L ∗ R.PinT L γf ∗
         -- (I-W; WAL lead 19, ledger "W02's `hWh` realized at the member") the boot pin the pending slot freezes, at an
@@ -117,7 +118,8 @@ lender") It opens the member invariant (one credit): arm `U` is refuted by recei
 `memberRaftU ∗ U` by the persistent refutation of `U` (raft's lend's), so arm `R` holds the mark `RHf`; its `γp` refutes
 the cell's StartNode arm, so the cell holds `PreR ∗ γs`. The mark `RH` and `γs` go to the WAL's handover (with the
 second credit), and `RHf` is closed with the mark it returns. -/
-theorem fresh_handoverAt (KS : RestartSeams GF) (P : GooseLocalGS GF → GName → GName → IProp GF) (hDhA : ImgR.dataHandoverAt.spec R KS P)
+theorem fresh_handoverAt (KS : RestartSeams GF) (P : GooseLocalGS GF → GName → GName → IProp GF)
+    {Ho : FreshBackendHo GF} (hDhA : ImgR.dataHandoverAt.spec R KS P Ho)
     (Rc : GooseLocalGS GF → GName → GName → IProp GF)
     (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF) (hWh : ImgR.walHandover.spec R Rc Rn)
     [hTw : ∀ L γ, Timeless (R.PreW L γ)] [hTd : ∀ L γ, Timeless (R.PreD L γ)]
@@ -130,7 +132,7 @@ theorem fresh_handoverAt (KS : RestartSeams GF) (P : GooseLocalGS GF → GName �
       P L γd γf -∗ freshCell R L γw γd γa γh γp γl γs -∗ token (GF := GF) γh -∗
       notCrashed (hC := L.goose_crashGS) -∗
       snapAvailR (GF := GF) γa 0 -∗ R.K.Clb C -∗ (R.FW L).walHandleHoU γw h -∗
-      (R.FD L).isDataStoreO γd -∗ (R.FD L).backendHoU γd bk Lk Ir cfg γB i0 ={⊤}=∗
+      (R.FD L).isDataStoreO γd -∗ Ho L γd bk Lk Ir cfg γB i0 ={⊤}=∗
       notCrashed (hC := L.goose_crashGS) ∗ R.CodeWF L γw γf h ∗ freshTicket R (KS L γw γd γf) γB i0 L ∗
         (∀ (νk : WalNamesK GF) (wh : WalH GF), □ Rn L γw γf νk wh -∗ rnWalViewKF νk rnViewK0 true) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
@@ -582,7 +584,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       (distCtxs d) ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
       (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) γsd .none γl γa
       γw γds γc γmt γma γh γp γcl γst γil x dd0
-      (fun γB i0 => iprop(∃ hl : Loc, R.CodeWF ⟨fl, lctx, nh, gs, th, cr⟩ γw γf hl ∗
+      (fun _ γB i0 => iprop(∃ hl : Loc, R.CodeWF ⟨fl, lctx, nh, gs, th, cr⟩ γw γf hl ∗
         freshTicket R (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf) γB i0 ⟨fl, lctx, nh, gs, th, cr⟩ ∗
         (∀ (νk : WalNamesK etcdDistGF) (wh : WalH etcdDistGF), □ Rn ⟨fl, lctx, nh, gs, th, cr⟩ γw γf νk wh -∗
           rnWalViewKF νk rnViewK0 true)))
@@ -620,7 +622,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     · iExactEq Hflc; rfl
     isplitr
     · -- (W02, ledger 2026-12-12) the fresh keep's handover, which the core runs at its last step
-      iintro Hlc1 Hlc2 #HnU #HRc Hth' #H0' %γB %i0 Hhb HdsO' Hnc
+      iintro Hlc1 Hlc2 #HnU #HRc Hth' #H0' %γA %γB %i0 %_ Hhb HdsO' Hnc
       icases Hhb with ⟨%hl, %bkl, Hwh, Hbk⟩
       haveI : ∀ L γ, Timeless (R.PreW L γ) := fun L γ => (hPreT L γ γ).1
       haveI : ∀ L γ, Timeless (R.PreD L γ) := fun L γ => (hPreT L γ γ).2

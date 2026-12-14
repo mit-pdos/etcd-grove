@@ -11,6 +11,8 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFresh
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.BootFirstG
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
+
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -47,7 +49,8 @@ theorem bootOkKP_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (Ir : backend.BNames → IProp GF) {rd : Bool}
     -- (I-B, I-L; G1, D67 lead 18) the batch lock's installed resource, indexed by the apply names
     (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF)
-    (X : ApplyNames → mvcc.KBReal → (backend.Data → IProp GF) → IProp GF := fun _ _ _ => iprop(True)) :
+    (X : ApplyNames → mvcc.KBReal → (backend.Data → IProp GF) → IProp GF := fun _ _ _ => iprop(True))
+    (q : Qp := (1 : Qp).half) :
     (b ↦ bs : IProp GF) ∗ bs.storage' ↦ sto ∗ sto.backend' ↦□ bk ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗
       bs.raft' ↦ bv ∗
       transport.peerRtOk bs.prt' ∗
@@ -55,7 +58,7 @@ theorem bootOkKP_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       walAreaHeld h.toWalA 1 ∗
       snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
       bootRaftBuilt cfg U bv ∗ bootClusterDone U cfg bc.cl' d.be ∗
-      bootBackendRows cfg bk γA cil d γ.cl (Lk := Lk) (rd := rd)
+      bootBackendRowsQ cfg bk γA q cil d γ.cl (Lk := Lk) (rd := rd)
         (Hp := iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
       (∃ Hk : backend.Data → IProp GF, backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (fun _ => iprop(True)))) (bootLeft N) d.be
@@ -65,7 +68,7 @@ theorem bootOkKP_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       dataHalfKA cfg.DataDir' ⊢
     bootOkKP cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
       (bootGo.dir U cfg.InitialClusterToken') b (some i0) d.γB (Lk := Lk) (Ir := Ir) (hw := some h) (rd := rd)
-      (Pr := Pr) (X := X) := by
+      (Pr := Pr) (X := X) (q := q) := by
   obtain ⟨hm0, hrk0, hkv, hdr, hme⟩ := bootBackendData_withMemBkts γA d D hD
   obtain ⟨-, hnd, hnz, hin⟩ := hok
   iintro ⟨Hb, Hsto, #Hbk, Hbw, Hbc, Hbv, #Hprt, HwL, Harea, #Hss, Hr, Hcl, Hbe, Hnew, Hck, HrDirs⟩
@@ -73,7 +76,7 @@ theorem bootOkKP_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
   iNamed Hr
   iunfold bootClusterDone at Hcl
   iNamed Hcl
-  iunfold bootBackendRows at Hbe
+  iunfold bootBackendRowsQ at Hbe
   iNamed Hbe
   ihave #Hrms : bc.remotes' ↦*□ ([] : List Loc) $$ []
   · rw [hrm]; iapply ownSlice_nil
@@ -185,17 +188,19 @@ theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.s
   · iexists h; iframe Hho
   obtain ⟨-, -, Hw', -⟩ := Hwrec
   rw [← Hbkl, ← Hssq] at *
-  iapply (bootOkKP_of_partsF cfg U γ N b bs sto bk bw bc bv γA cil d D i0 hw Hvs hlog hmem hok Hnid Hrm HbD Lk Ir (rd := rd)
+  iapply (bootOkKP_of_partsF cfg U γ N b bs sto bk bw bc bv γA cil d D i0 hw Hvs hlog hmem hok Hnid Hrm HbD Lk Ir (rd := rd) (q := (none : Option Qp).getD (1 : Qp).half)
     (fun γA => srvPr γr k0 γA.ph.ls)
     (fun γA d Hk => iprop(srvHkRow γA d.P γr k0 Hk ∗ ∃ bkl : Loc,
       srvAlarmK γA d (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True)))) γr k0
         ((R.FD L).backendHoU γd bkl Lk Ir cfg d.γB i0))))
   rw [Hw']
-  iframe Hb Hsto Hbkpt Hbw Hbc Hbv Hprt HwL Harea Hss Hrb Hrows Hck HrDirs
-  isplitr [Hnew]
+  iframe Hb Hsto Hbkpt Hbw Hbc Hbv Hprt HwL Harea Hss Hrb Hck HrDirs
+  isplitr [Hrows Hnew]
   · iunfold bootClusterDone
     iframe Hcl Hrc Hrcd Hcid Hclg Hvcn Hmembers HclBe Hmem
     ipureintro; exact Hclnn
+  isplitl [Hrows]
+  · iExactEq Hrows; rfl
   icases Hnew with ⟨%Hk, Hnew, #HkR, HaK⟩
   iexists Hk
   iframe Hnew HkR
