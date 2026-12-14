@@ -125,8 +125,8 @@ theorem snap_confRows (Lk : TLink GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
-    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
-    ⊢ isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) -∗
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    ⊢ isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) -∗
       srvRLogLb γr.raft A' ={⊤}=∗
       ∃ m : Membership, confAt γr.raft.raft.cl (uint.nat j) m ∗ confRowW γr.raft.raft.cl j D m := by
   iintro #Hsrv #HA

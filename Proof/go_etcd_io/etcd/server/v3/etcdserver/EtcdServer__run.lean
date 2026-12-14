@@ -150,7 +150,7 @@ theorem run_job_body (links : ReadNames → Nat → GName → TLink GF)
     {TMht : Cluster → Option Nat → ApplyNames → TMFam GF}
     (hAA : ∀ tag : Option Nat,
       EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent links prs qo CIPc Tripc HkSp (TMsc := fun cl => TMt cl tag)
-        (be := be) (Chan := Chan) (TMsch := fun cl => TMht cl tag))
+        (be := be) (Chan := Chan) (TMsch := fun cl => SrvLent.tmhOpt lent (TMt cl tag) (TMht cl tag)))
     (hKit : ∀ (γ : ApplyNames) (γn : RNNames GF) (rtm : w64) (n : Nat),
       MirK γn rtm n ⊢ ciTripKit (Tripc γn.node.cl) γn.node.cl γn rtm ∗ ciRaiseKit (CIPc γn.node.cl γ.reg γ.dn) γn rtm)
     (hNext : ∀ (γn : RNNames GF) (old r : w64) (m n : Nat),
@@ -231,7 +231,7 @@ theorem run_job_body (links : ReadNames → Nat → GName → TLink GF)
       (uint.Z (ciEff B.γ st.k) < uint.Z m.index ↔ uint.Z C.c₀ < uint.Z m.index) :=
     fun m hm h => ciJ_iff _ _ _ HJ m (by have := habove m hm; omega)
   ihave %Hlgt := isServerC_lm K C.s B.γ C.ci B.TM B.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 B.γ.ph.ls)
-    (CIPc C.γr.raft.raft.cl) HkSp (TMt C.γr.raft.raft.cl tag) $$ Hsrv
+    (CIPc C.γr.raft.raft.cl) HkSp (TMt C.γr.raft.raft.cl tag) _ $$ Hsrv
   have hok' : logShapeM B.E.lm (unapplied ai ce) := by
     rw [hun, logShapeM_true, ← Hlgt.2, ← Hlgt.1]
     exact fun m hm => hok m (List.mem_append_right A hm)
@@ -327,6 +327,10 @@ theorem run_job_body (links : ReadNames → Nat → GName → TLink GF)
   · rw [← hγn]; iapply (hKit B.γ γn rtm A.length); iexact HmirN
   ihave #HmirNext := hNext γn rtm rt A.length (rnLogOf γn (A ++ ce)).length $$ [HmirN Hrtok]
   · iframe HmirN Hrtok
+  -- (ledger "Amendment D1 held family, layer 2") the stop channels' rows at the batch's held family
+  ihave Hso : srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g (TMt C.γr.raft.raft.cl tag)
+      (SrvLent.tmhOpt lent (TMt C.γr.raft.raft.cl tag) (TMht C.γr.raft.raft.cl tag)) $$ [Hso]
+  · rw [srvSnapOwnL_tmhOpt]; iexact Hso
   iapply (hAA tag C.s B.γ C.ci B.TM K B.E C.ρ C.γr k0 B.b C.ep apL es ceL ce (ai + 1) rac nc st ai at' a t cs x sa A
       C.ms C.γs C.wt dv γnc w nk (1 : Qp).half γn rt (rnLogOf γn (A ++ ce)).length rp g rtm hmir Hbt)
     $$ [Hai Hat Hcs Hcv Hss Hst Hbe Happ Hlr Hwr Htok Hrdk Hbr HKV Hao Hka HRS Hnrc Hdv HAR HtokR Hrh Hwal Hso Hcursor HbootField Hrtm]
@@ -352,6 +356,8 @@ theorem run_job_body (links : ReadNames → Nat → GName → TLink GF)
   inext
   iintro ⟨%γ', %TM', %E', %b', %st', %ai', %at'', %a', %t', %cs', %g', %HB', Hrtm', Hcursor, HbootField, Hrh, #Hsrv', HAR, Hai, Hat, Hcs, #Hcv', Hss, Hst, HtokR, Hbe, %Hbt', Happ, Hlr, Hgr, Hrdk, Hbr, Hao,
       #Hlb, #HWA', ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #HKVf', Hwal, Hso, #Hsup', %Hpost⟩
+  ihave Hso : srvSnapOwnL lent C.s C.ci E' C.γr γ' g' (TMt C.γr.raft.raft.cl tag) (TMht C.γr.raft.raft.cl tag) $$ [Hso]
+  · iExactEq Hso; rw [srvSnapOwnL_tmhOpt]
   ihave HcursorPost : monoNatAuthOwn C.γr.cursor 1 (A ++ ce).length $$ [Hcursor]
   · rw [← hlenCursor]; iexact Hcursor
   ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ rnMirror C.rn rtm' (A ++ ce).length ∗
@@ -520,11 +526,11 @@ theorem isServerC_ch0 (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
     -- (ledger "Amendment D1 run loop") at any CI/hook predicates and batch-lock family
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
-    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
-    isServerC K s γ ci TM E ρ γr Lk PrW CIP HkS TMs ⊢ |={⊤}=> ⌜γr.kv.ch0 = apply.alarmChain K.isOn false false⌝ := by
+    isServerC K s γ ci TM E ρ γr Lk PrW CIP HkS TMs TMh ⊢ |={⊤}=> ⌜γr.kv.ch0 = apply.alarmChain K.isOn false false⌝ := by
   iintro #H
-  ihave #H' := (isServerM_C K s γ ci TM E ρ γr Lk PrW CIP HkS TMs).2 $$ H
+  ihave #H' := (isServerM_C K s γ ci TM E ρ γr Lk PrW CIP HkS TMs TMh).2 $$ H
   iunfold isServerM at H'
   icases H' with ⟨-, -, -, -, #Hatm, -⟩
   iunfold srvAtomicsM at Hatm
@@ -532,8 +538,8 @@ theorem isServerC_ch0 (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
   cases K with
   | off =>
     -- (no-mode N3 m5a) no server runs with auth off
-    ihave #H'' := (isServerM_C .off s γ ci TM E ρ γr Lk PrW CIP HkS TMs).2 $$ H
-    iapply isServerM_off s γ ci TM E ρ γr _ (by rw [hM]; rfl) Lk PrW CIP HkS TMs $$ H''
+    ihave #H'' := (isServerM_C .off s γ ci TM E ρ γr Lk PrW CIP HkS TMs TMh).2 $$ H
+    iapply isServerM_off s γ ci TM E ρ γr _ (by rw [hM]; rfl) Lk PrW CIP HkS TMs TMh $$ H''
   | on γa =>
     ihave #Hki := (show srvKVInvsU (GF := GF) s E γr ⊢ srvKVInvs E γr
       from srvKVInvsM_true s E γr) $$ Hki
@@ -670,7 +676,7 @@ theorem run_job_snapC (links : ReadNames → Nat → GName → TLink GF)
     simp only [apply.AEnv.authOn, hMB, AuthC.mode_isOn]
   have hany : B.E.authMode ≠ .any := by rw [hMB]; cases K <;> simp [AuthC.mode]
   imod isServerC_ch0 K C.s B.γ C.ci B.TM B.E C.ρ C.γr hMB (links C.γr k0 C.ρ.lw) (prs C.γr k0 B.γ.ph.ls)
-    (CIPc C.γr.raft.raft.cl) HkSp (TMt C.γr.raft.raft.cl tag) $$ Hsrv with %hch
+    (CIPc C.γr.raft.raft.cl) HkSp (TMt C.γr.raft.raft.cl tag) _ $$ Hsrv with %hch
   -- (R2d'a task 4) the rest buckets at an image of the ghost log with the model's ids
   ihave %HpA := srvRLogLb_prefix C.γr.raft A rp.A₀ $$ [HlbA HlbA0]
   · rw [← hρ]; iframe HlbA HlbA0
@@ -705,9 +711,10 @@ theorem run_job_snapC (links : ReadNames → Nat → GName → TLink GF)
       nodeSnapLocal C.γr.raft.raft.cl γn.id sv.Metadata'.Index')) $$ []
   · rw [← hγn]; iexact Hcl
   ihave #HsrvM : isServerM C.s B.γ C.ci B.TM B.E C.ρ C.γr (Lk := (links C.γr k0 C.ρ.lw)) (PrW := prs C.γr k0 B.γ.ph.ls)
-      (CIP := CIPc C.γr.raft.raft.cl) (HkS := HkSp) (TMs := TMt C.γr.raft.raft.cl tag) $$ []
+      (CIP := CIPc C.γr.raft.raft.cl) (HkS := HkSp) (TMs := TMt C.γr.raft.raft.cl tag)
+      (TMh := SrvLent.tmhOpt lent (TMt C.γr.raft.raft.cl tag) (TMht C.γr.raft.raft.cl tag)) $$ []
   · iapply (isServerM_C K C.s B.γ C.ci B.TM B.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 B.γ.ph.ls)
-      (CIPc C.γr.raft.raft.cl) HkSp (TMt C.γr.raft.raft.cl tag)).2 $$ Hsrv
+      (CIPc C.γr.raft.raft.cl) HkSp (TMt C.γr.raft.raft.cl tag) _).2 $$ Hsrv
   ihave HKV : srvApplyKVM C.s B.E C.ρ.wait B.γ C.ρ.lw x sa (be C.s B.E C.ρ.lw) (Chan B.γ C.ρ.lw) $$ [HKV]
   · rw [← hγw]; iapply (srvApplyKVM_C K C.s B.E C.γw x sa (be C.s B.E C.ρ.lw) (Chan B.γ C.ρ.lw)).2 $$ HKV
   ihave HbootRaw : (∃ p : Loc, epReplayConfAddr C.ep ↦ p : IProp GF) $$ [HbootField]
@@ -791,9 +798,11 @@ theorem run_job_snapC (links : ReadNames → Nat → GName → TLink GF)
   have hon' : E'.authOn = K.isOn := by
     simp only [apply.AEnv.authOn, hMB', AuthC.mode_isOn]
   ihave #Hsrv3 : isServerC K C.s γ' C.ci TM' E' C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 γ'.ph.ls)
-      (CIPc C.γr.raft.raft.cl) HkSp (TMt C.γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) $$ []
+      (CIPc C.γr.raft.raft.cl) HkSp (TMt C.γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
+      (SrvLent.tmhOpt lent (TMt C.γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
+        (TMht C.γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))) $$ []
   · iapply (isServerM_C K C.s γ' C.ci TM' E' C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 γ'.ph.ls)
-      (CIPc C.γr.raft.raft.cl) HkSp (TMt C.γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))).1; iexact Hsrv''
+      (CIPc C.γr.raft.raft.cl) HkSp (TMt C.γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) _).1; iexact Hsrv''
   ihave HKV : srvApplyKVC K C.s E' C.γw γ' C.ρ.lw x' (kvAuth C.γr.kv A'') (be C.s E' C.ρ.lw) (Chan γ' C.ρ.lw) $$ [HKV]
   · iapply (srvApplyKVM_C K C.s E' C.γw x' _ (be C.s E' C.ρ.lw) (Chan γ' C.ρ.lw)).1; rw [hγw]; iexact HKV
   ihave Hkr : kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A'') x' (kvAuth C.γr.kv A'')
@@ -901,7 +910,8 @@ theorem applyResR_start (links : ReadNames → Nat → GName → TLink GF)
     (hbnd : uint.Z C.ai₀ + A₀.length + 1 < 2 ^ 64) (hρ : C.ρ.raft = C.γr.raft) :
     rnMirror C.rn C.rn.t0 P.length ∗ MirK C.rn C.rn.t0 P.length ∗
     isServerC (GF := GF) K C.s C.γ C.ci TM C.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 C.γ.ph.ls)
-      (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag0) ∗
+      (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag0)
+      (SrvLent.tmhOpt lent (TMt C.γr.raft.raft.cl tag0) (TMht C.γr.raft.raft.cl tag0)) ∗
       epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗
       epConfStateAddr C.ep ↦ cs ∗ epCsOk cs ∗ epCsAt C.ρ.raft C.rn.k0 A₀ cs ∗
       -- (I-N; member-start lead 18) the replay's boot configuration a certifiable membership at `A₀`'s end
@@ -1112,7 +1122,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     -- the batch and snapshot jobs' specs at every generation (until D1 run.spec `hAB`/`hAS` at the defaults,
     -- positional: the default callers' own, found by `assumption`)
     (hAB : ∀ tag : Option Nat, EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent links prs qo CIPc Tripc HkSp
-      (TMsc := fun cl => TMt cl tag) (be := be) (Chan := Chan) (TMsch := fun cl => TMht cl tag) := by intro _; assumption)
+      (TMsc := fun cl => TMt cl tag) (be := be) (Chan := Chan) (TMsch := fun cl => SrvLent.tmhOpt lent (TMt cl tag) (TMht cl tag)) := by intro _; assumption)
     (hAS : ∀ tag : Option Nat,
       EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent links prs qo CIPc HkSp TMt tag RtC be Chan TMht := by
       intro _; assumption)
@@ -1151,7 +1161,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
   icases HWB with ⟨%γp, #HWB, #HWA0, #HWreg⟩
   wp_apply wp_with_defer as %defer defer
   ihave #Hsrv' := (isServerM_C C s γ ci TM E ρ γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (CIPc γr.raft.raft.cl) HkSp
-    (TMt γr.raft.raft.cl tag0)).2 $$ Hsrv
+    (TMt γr.raft.raft.cl tag0) _).2 $$ Hsrv
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨%Hrd, #Hsci, -, ⟨%fv, #Hfv⟩, #Hat, -⟩
   ihave #Hfv' := Hfv
@@ -1768,7 +1778,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     ihave %Hg := srvGrantGuard_expired_off E.lg ρ.kv.au ls $$ []
     · iframe Hls; ipureintro; exact Hnx
     ihave %Hlgt := isServerC_lm C s γ ci TM E ρ γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (CIPc γr.raft.raft.cl) HkSp
-      (TMt γr.raft.raft.cl tag0) $$ Hsrv
+      (TMt γr.raft.raft.cl tag0) _ $$ Hsrv
     obtain ⟨mo, Hmo⟩ := Hslg
     cases mo with
     | none =>
@@ -1789,7 +1799,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
       ihave #Hpe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
       · iPkgInit
       (try wp_auto)
-      wp_apply hrev s γ ci γr.raft.raft.cl TM E ρ fv γr γg γcx v _ ls _ tag0 $$ [Htok] as Htok
+      wp_apply hrev s γ ci γr.raft.raft.cl TM E ρ fv γr γg γcx v _ ls _ tag0 _ $$ [Htok] as Htok
       · iframe #; iframe Htok
         ipureintro; exact ⟨hlm, hlev, Hg.2⟩
       (try wp_auto)
@@ -1967,6 +1977,8 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     EtcdServer.run.spec (GF := GF) (hG := hG) lent IL :=
   EtcdServer.run.wp_proofLink (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) none lent IL hSStop hRStop
     hLg hGI hGT hFifo hGL hSL hIL hN hBL hLD hKL hGCI hSCI hRS hRA hNJ hSch (hCl := hCl)
+    -- (ledger "Amendment D1 held family, layer 2") the lent mode's held family at the lock's is the lock's
+    (hAB := fun _ => by cases lent <;> exact hAB)
 
 /-- `run.spec`: `wp_proofG` over `Cleanup`'s and the image's callees (`stop_cleanup_image`). -/
 theorem EtcdServer.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]

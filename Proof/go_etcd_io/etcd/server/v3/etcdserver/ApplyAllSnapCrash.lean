@@ -103,8 +103,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     -- predicate's projection to `srvCIP` (the commit's save), the freeze and observation laws at the lock's family
     (hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
       intros; iintro H; iexact H)
-    (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) := by
-      exact fun cl _ => tmFreezeLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H))
+    (hFz : ∀ cl tag, tmFreezeLawH (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) (TMht cl tag) := by
+      exact fun cl _ => tmFreezeLawH_of (tmFreezeLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H)))
     (hOb : ∀ cl tag, tmObsLaw (GF := GF) cl (TMt cl tag) := by exact fun cl _ => tmObsLaw_default cl)
     (row : SnapshotRow (GF := GF) := SnapshotRow.physical hPers hImg hj hx hSnap)
     (hbe : be = row.be := by rfl) :
@@ -123,7 +123,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     -- (no-mode N3 m5a) no server runs with auth off
     wp_start as ⟨-, #Hsrv, -⟩
     iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hM, auth.AuthMode.isOn]) (links γr k0 ρ.lw) (prsW γr k0 γ.ph.ls)
-      (CIPc γr.raft.raft.cl) HkS (TMt γr.raft.raft.cl tag0)) $$ Hsrv
+      (CIPc γr.raft.raft.cl) HkS (TMt γr.raft.raft.cl tag0) (TMht γr.raft.raft.cl tag0)) $$ Hsrv
   | on γa =>
   have hon : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
   rw [hon] at hch
@@ -677,6 +677,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
               auth.authBkts (authBucketsAt (kvAuth γr.kv A'))
               (srvAuthApplyResB s E' (kvAuth γr.kv A')) authBkts_rest (links γr k0 ρ.lw) (prsW γr k0 γ'.ph.ls) (qo := qo)
               (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
+              (TMh := TMht γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
               (hCP := hCP γr.raft.raft.cl) (hFz := hFz γr.raft.raft.cl _) (hOb := hOb γr.raft.raft.cl _)
               (row := row) (Ch := Chan γ' ρ.lw)
             $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
@@ -737,7 +738,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
               □ (srvNet (GF := GF) γr.raft.raft).img sv.Metadata'.Index' Dm $$ [Hka]
           · iapply (merged_imageOn s γ' ci TM' E' ρ γr γa sv.Metadata'.Index' A' x' _ Dm hM'
               hlenZ ⟨hc0, hlog0⟩ (links γr k0 ρ.lw) (prsW γr k0 γ'.ph.ls) (CIPc γr.raft.raft.cl) HkS
-              (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))))
+              (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
+              (TMht γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))))
             iframe Hsrv1 Hka Hmimg; ipureintro
             obtain ⟨r0, hQ, hr⟩ := Hst3.1
             exact authBucketsAt_congr _ Dm r0 hr hQ

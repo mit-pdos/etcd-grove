@@ -63,10 +63,11 @@ abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
   ∀ (PrW : GMap GoString backend.BktData → IProp GF)
     -- (2026-12-14, #92 7696846918) the batch lock's data family, at the claim write's law (`srvBeHookedAny`'s)
     -- (codex-1 #92 7697480445) under its persistent premise `R`, given in the pre
-    (TMs : TMFam GF) (R : IProp GF), tmClaimLaw TMs R →
+    -- (ledger "Amendment D1 held family, layer 2") and the hook lock's held family, any
+    (TMs : TMFam GF) (TMh : ApplyNames → TMFam GF) (R : IProp GF), tmClaimLaw TMs R →
   ∀ (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (γr : ReadNames) (member : w64) (d : mvcc.KBReal)
     (dq : DFrac) (c : w64) (Pre Q Post : IProp GF) (q : Qp) (L : List w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E (PrW := PrW) (TMs := TMs) ∗ □ R ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E (PrW := PrW) (TMs := TMs) (TMh := TMh) ∗ □ R ∗
       ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s γk E.γcl E.lg ∗
       -- (#90 S7b, pg34, coordinator-E #84 7600057239, 7600276006) an applied index's invariant over `E`, whose
       -- floor (`appliedFloor`) holds a `¼` of `γcl`, the apply thread's share the other `¼`

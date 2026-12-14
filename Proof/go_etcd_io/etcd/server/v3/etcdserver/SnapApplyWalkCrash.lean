@@ -1425,7 +1425,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (try wp_auto)
     -- (R2b-3c part 2) the old backend with its stop channels, at their client resources
     iunfold srvStopChansM at HoSC
-    icases HoSC with ⟨%PrC, %HkC0, #HbC, -, #HsC⟩
+    icases HoSC with ⟨%PrC, %HkC0, #HbC, -, #HsC, -⟩
     ihave #HbC := backend.isBackendS_isBackend _ _ _ _ _ _ d.be PrC $$ HbC
     -- (D11 (b) layer 2) `Close` at the backend's held resources, the trivial request; (D67 lead 25) at the
     -- stop channels' installed `PrC`

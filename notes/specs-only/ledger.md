@@ -57057,6 +57057,52 @@ The swap must first rebind PrB as in 7687128068.
   (log 231): AxReachF 204 / AxReachL 205 axioms, 0 hits, `etcd_robust(_nocrash).spec` hit [], with `srvHookLock`,
   `srvStopChansM`, `srvSnapResM`, `tmFreezeLaw`, `run.spec`, `applyAll.specSnapM`/`specBatch`,
   `applySnapshot.specSnapM` and `heldClaimRow` in the probes.
+- Amendment D1 held family, layer 2: the server view (2026-12-14, zeldovich-4; codex-1 #92 7714422774,
+  `codex1-41b`, `post-42a`). Defect: the held family stops at the stop channels. The server view still forces the
+  hook lock's held predicate to equal its lock: `srvBeHooked` (`InvApplier.lean`) states `srvHookLock … Pr` at its
+  default `Pkh := Pk`, which is `isBackendS … Pk Pk True …`. A successful Open gives `isBackendS` at the held `Pkh`.
+  Its `cmtInvLastR` holds `cmtLastLawRLC`, which consumes an observation at `Pkh`, and `Pkh ⊢ Pk` cannot recover it.
+  So the selected server's `isServerM`/`isServerC`, `snap_isServer`'s result and `SnapSendBranch`'s freeze call
+  (which opens `srvBeHooked`) cannot be stated at the selected writer's held lock. The batch cannot frame the held
+  half locally: `applyEntryNormal` and `SnapSendBranch` read the hook lock out of `isServerC` itself. Change (every
+  default the current text): a trailing `TMh : ApplyNames → TMFam GF := fun _ => TMs` on `srvBeHooked` (its
+  `srvHookLock`'s `Pkh` at `batchLockInv γ (TMh γ γ.ph B.γB B.P True True)`), `srvFieldsAtM`, `srvFieldsBuilt`,
+  `srvFieldsBuiltNA`, `isServerM` and `isServerC`, passed through. `srvBeHookedAny` hides it beside `TMs`
+  (`∃ PrW TMs TMh R`), so `srvLpCtx` and `srv_lpOk` keep their text; `ApplyLeasePrimary.spec` quantifies `TMh` beside
+  `TMs` (its proof never reads the held half). The consumers take it
+  at their families: `applyAll.specBatch`'s `isServerC` at `TMsch cl`, and `specSnapM` (both) at `TMht cl tag`. So do
+  `srvSnapAppliedCrash`'s `isServerM`, `snap_isServer`, `applyResRL`, `applyResStopRL`, `isServerRunCL`,
+  `isServerBuiltCL`/`srvBuiltRCL`, `SnapSendBranch`'s window (`hFz` at the held family) and `run`. The producers at the
+  default are unchanged, including the `NewServer*` cores. The batch proofs only pass the held family on.
+  Refinements while building: the run, stop and `specSnapU` rows hold the server view at `SrvLent.tmhOpt lent (TMt cl
+  tag) (TMht cl tag)` (`SrvLentMode.lean`: the lock's at `none`, as `srvSnapResL`'s; `TMht` at a lent start), so the
+  plain `none` arm of `applyAll.specSnapM`/`applySnapshot.specSnapM` keeps the lock's family and `specSnapU_of_M` stays
+  by `cases lent`; `isServerBuiltCL`'s `srvFieldsBuilt` likewise. The batch specs (`applyEntryNormal.spec(On|OnF|
+  OnStage)`, `apply.spec(At)`, `applyEntries.specBatch(At)`, `snapshot.spec`, `snapshotIfNeededAndCompactRaftLog.
+  specBatch`) take a trailing `TMsch := fun cl _ => TMsc cl` (`applyAll.specBatch`'s), their proofs an implicit
+  `{TMsch}`. `run`'s batch premise (`hAA`/`hAB`) is at `TMsch := fun cl => SrvLent.tmhOpt lent (TMt cl tag)
+  (TMht cl tag)` (`run.wp_proofG` passes its default by `cases lent`); `applyResRL`'s `srvSnapOwnL` stays at `TMht`,
+  converted around the batch by `srvSnapOwnL_tmhOpt` (`cases lent`: the `none` rows have no held family).
+  `applyResR_start`'s and `stopCleanupImage.spec`'s `isServerC` premise is at the same `tmhOpt`. The floor-raise law
+  takes the held family: `SrvLent.rmOptTH TMf TMfh` (`SnapOwnLSnap.lean`), `rmOptT TMf` its instance at `fun cl _ =>
+  TMf cl` (text unchanged), `applyAll.wp_proof`'s `hrm` at `rmOptTH TMsc TMsch`. `EtcdServer.revokeExpiredLeases.spec`
+  and `runRevokeLaw` quantify `TMh` beside `TMs` (the proof reads neither; `runRevokeLaw_any` unchanged).
+- Amendment D1 held family, layer 2, the freeze conversion (2026-12-14, zeldovich-4; codex-1 #92 7714455571,
+  `codex1-freeze-lk`, `post-42b`). Defect: `tmFreezeLaw`/`tmFreezeDLaw` quantify over an arbitrary link `Lk`. After
+  `UnsafeSave` the window has the lock `Pk` and `freezeYOpt`, and building the held `Pkh` from them needs the writer's
+  actual link (to bound the pending writes), which the laws do not see. So the selected writer cannot prove the laws
+  at its held family. Change: `srvHeldConv γ Pk Pkh := □ ∀ qo s, freezeYOpt γ qo s ∗ Pk ={⊤}=∗ freezeYOpt γ qo s ∗ Pkh`
+  (`FreezeLink.lean`; `srvHeldConv_refl` at `Pkh = Pk`), carried as a third conjunct of `srvHookLock` and a fourth of
+  `srvStopChansM` (beside `isBackendS` and `srvFreezeCert`). `srvHookLock_cert` is now at `Pkh = Pk` only (every caller
+  passed the default), `srvHookLock_certH` takes the conversion. The held variants `tmFreezeLawH cl TMs CIP TMh` and
+  `tmFreezeDLawH cl TMs CIP TMh` (`SnapSendBranch.lean`) take `srvHeldConv γA lock held` as an extra (first) premise, and
+  `tmFreezeDLawH` is at a held family (its `isBackendS` and `commitReqD` at `TMh`). Every law gives its variant
+  (`tmFreezeLawH_of`, `tmFreezeDLawH_of`: drop the premise), so the existing producers are unchanged. The consumers
+  take the variants: `mergedCreate_window(_replay)` (at `TMh`), `applyAll`'s batch (at `TMsch cl`), `ApplyAllSnap`
+  (default), `ApplyAllSnapCrash`, `StopCrash` and `StartLentLinked` (at `TMht cl tag`), `StopShutdown` (default,
+  `srvHeldConv_refl`), `snapshot`'s `hFzD` (at `TMsch cl`); `WriterApplyCrLinked` wraps its laws with the `_of` lemmas.
+  The producers of `srvHookLock`/`srvStopChansM` at the default add `srvHeldConv_refl` (mechanical: `NewServerFreshCore`,
+  `NewServerRestartCoreSel(Rt)`, `WriterFreeze`, `srvHookLock_plain`, `srvStopChansM_triv`).
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 

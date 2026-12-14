@@ -76,9 +76,10 @@ private instance srvFieldsBuilt_persistentF (s : Loc) (γ : ApplyNames) (ci : Lo
     (PrW : GMap GoString backend.BktData → IProp GF)
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
-    [hHk : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
-    Persistent (srvFieldsBuilt s γ ci cl TM E γk γr0 lw v PrW TMs HkS) := by
+    [hHk : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] (TMh : ApplyNames → TMFam GF) :
+    Persistent (srvFieldsBuilt s γ ci cl TM E γk γr0 lw v PrW TMs HkS TMh) := by
   unfold srvFieldsBuilt; infer_instance
+  try dsimp only [SrvLent.tmhOpt]
 
 /-- (ledger "Amendment D1 start at the families") **`start`'s meta-snapshot law at the defaults**: the built row's
 meta-snapshot is `run`'s at every generation's family (one family) and the seed is `True`. -/
@@ -510,7 +511,8 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   -- the views `run` needs
   ihave #HkviM := (srvKVInvsM_C (GF := GF) C s E γr).2 $$ Hkvi
   ihave #Hsrv : isServerC C s γ ci TM E { ρ with wait := γw } γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls)
-      (CIPc γr.raft.raft.cl) HkSp (TMt γr.raft.raft.cl tag0) $$ []
+      (CIPc γr.raft.raft.cl) HkSp (TMt γr.raft.raft.cl tag0)
+      (SrvLent.tmhOpt lent (TMt γr.raft.raft.cl tag0) (TMht γr.raft.raft.cl tag0)) $$ []
   · iunfold isServerC
     iframe Hci
     isplitr

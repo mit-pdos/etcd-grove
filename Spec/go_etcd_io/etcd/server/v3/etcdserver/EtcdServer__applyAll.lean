@@ -97,7 +97,8 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none)
         -- (auth-lease S4, 2026-11-16, L1 option 1) in the cluster's no-snapshot mode, the applied
         -- index within the write tokens taken (`snapshotIfNeededAndCompactRaftLog`'s)
         (clusterNoSnap γr.raft.raft.cl → uint.nat ai ≤ w)⌝ ∗
-      isServerC C s γ ci TM E ρ γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (CIPc γr.raft.raft.cl) HkS (TMsc γr.raft.raft.cl) ∗ isServerApplyAll s γr ∗ batchWaitOk ρ E ms ∗
+      isServerC C s γ ci TM E ρ γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (CIPc γr.raft.raft.cl) HkS (TMsc γr.raft.raft.cl)
+        (TMsch γr.raft.raft.cl) ∗ isServerApplyAll s γr ∗ batchWaitOk ρ E ms ∗
       taEntriesAddr ap ↦□ es ∗ taRaftAdvancedCAddr ap ↦□ rac ∗
       -- (D19i part 1) closed once raft advanced past the batch: (2026-10-30, the repair) the
       -- the node's (on the storage of key `nk`) applied index past it (`nodeAppliedLb`, `Compact`'s `J.B`; until then the
@@ -161,7 +162,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none)
         (st' : ApplyState) (ai' at' a' t' : w64) (cs' : Loc) (g' : w64),
         ⌜beSucc γ E γ' E'⌝ ∗
         -- (keepfix (c) step 1) the mirror after `SetRaftTerm` (none for an empty batch)
-        ciRaftTerm γ'.ci (if ms.isEmpty then rtm else rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayCfg ep γr.raft rp.A₀.length (A ++ unapplied ai ms).length ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗ isServerC C s γ' ci TM' E' ρ γr (links γr k0 ρ.lw) (prs γr k0 γ'.ph.ls) (CIPc γr.raft.raft.cl) HkS (TMsc γr.raft.raft.cl) ∗ srvApRes s γr k0 (ghostOf rp (A ++ unapplied ai ms)) ∗
+        ciRaftTerm γ'.ci (if ms.isEmpty then rtm else rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayCfg ep γr.raft rp.A₀.length (A ++ unapplied ai ms).length ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗ isServerC C s γ' ci TM' E' ρ γr (links γr k0 ρ.lw) (prs γr k0 γ'.ph.ls) (CIPc γr.raft.raft.cl) HkS (TMsc γr.raft.raft.cl) (TMsch γr.raft.raft.cl) ∗ srvApRes s γr k0 (ghostOf rp (A ++ unapplied ai ms)) ∗
         epAppliedIAddr ep ↦ ai' ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs' ∗
         epCsAt ρ.raft γn.k0 (ghostOf rp (A ++ unapplied ai ms)) cs' ∗
         srvSnapState s ep mst γs ai' (W64 0) ∗ applyThreadOpt γ' qo st' ∗ acTok C (ciEff γ' st'.k) ∗ applyBackend γ' ci b' ∗ ⌜srvBeTie E' b'⌝ ∗ ciApplying ci a' t' ∗
@@ -429,7 +430,8 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
           -- (keepfix (c) step 1) the apply thread's mirror of the raft term field
           ciRaftTerm γ.ci rtm ∗
           isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl)
-            (HkS := HkS) (TMs := TMt γr.raft.raft.cl tag0) ∗ isServerApplyAll s γr ∗ srvMemberIDAddr s ↦□ nid ∗
+            (HkS := HkS) (TMs := TMt γr.raft.raft.cl tag0) (TMh := TMht γr.raft.raft.cl tag0) ∗ isServerApplyAll s γr ∗
+          srvMemberIDAddr s ↦□ nid ∗
           -- the payload (`rnApSnap`'s)
           taEntriesAddr ap ↦□ es ∗ es ↦*□ ([] : List Loc) ∗
           taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
@@ -487,7 +489,8 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
             ⌜beSucc γ E γ' E'⌝ ∗
             -- (keepfix (c) step 1) the mirror after `SetRaftTerm`
             ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ'.ph.ls)
-              (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗ srvApRes s γr k0 A' ∗
+              (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
+              (TMh := TMht γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗ srvApRes s γr k0 A' ∗
             srvRLogLb γr.raft A' ∗
             epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
             epConfState ep cs' ∗ epCsAt ρ.raft γn.k0 A' cs' ∗

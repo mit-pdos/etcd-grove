@@ -118,7 +118,8 @@ theorem EtcdServer.wp_batchCr (γil : GName) (qo : Option Qp) (W : WriterPr GF)
         schema.bucket.wp_ID schema.bucket.wp_Name
         schema.bucket.wp_IsSafeRangeBucket
         srvTermPos_of_cluster_holds qo CIPc (crHookAt Tripc (qo.getD (1 : Qp).half)) TMsc
-        hCP hFzD (Chan := fun γ w => { srvApi.srvChan γ w with loan := true })) EtcdServer.wp_compactRaftLog)
+        hCP (fun cl => tmFreezeDLawH_of (hFzD cl)) (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }))
+      EtcdServer.wp_compactRaftLog)
     raftpb.Message.wp_GetTerm EtcdServer.wp_createMergedSnapshotMessage EtcdServer.wp_sendMergedSnap
     raftpb.Message.wp_GetTo EtcdServer.wp_ReportSnapshot mvcc.api.mvccApi_shapes_law
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
@@ -128,7 +129,7 @@ theorem EtcdServer.wp_batchCr (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name
     schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
-    hCP hFz hOb row
+    hCP (fun cl => tmFreezeLawH_of (hFz cl)) hOb row
 
 /-- Fresh startup uses the zero-or-published guard on the saved index to freeze the batch. -/
 theorem EtcdServer.wp_batchCrFresh (γil g lw : GName) (qo : Option Qp)

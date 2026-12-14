@@ -2808,6 +2808,7 @@ theorem NewServer.wp_proofRG
     iexists ⟨cfg.Logger', GoInterface.nil, lease.lessorIface lp, #hook, fcn, alst, bc.cl',
       cfg.QuotaBackendBytes', «$v2_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
     unfold srvFieldsBuilt srvLeadInv
+    try dsimp only [SrvLent.tmhOpt]
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, fun h => by simpa using HγB.2.2.2.2.symm.trans h⟩, d.γB, _, rfl, rfl,

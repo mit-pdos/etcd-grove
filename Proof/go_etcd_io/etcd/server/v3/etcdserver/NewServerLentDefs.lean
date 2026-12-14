@@ -149,7 +149,10 @@ def srvStopChansM (t : Option Fs.Ino) (cl : Cluster) (γA : ApplyNames) (d : mvc
       (batchLockInv γA (TMh γA γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) iprop(True) d.be Pr Hk ∗
     srvFreezeCert γA d.P Pr Hk ∗
     backend.isStopChansM d.γB d.P (mvcc.api.mvccW d.gx)
-      (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) d.be t Pr)
+      (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) d.be t Pr ∗
+    -- (ledger "Amendment D1 held family, layer 2"; codex-1 #92 7714455571) the window's conversion to the held lock
+    srvHeldConv γA (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
+      (batchLockInv γA (TMh γA γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))))
 
 instance srvStopChansM_persistent (t : Option Fs.Ino) (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal)
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
@@ -168,7 +171,9 @@ theorem srvStopChansM_triv (t : Option Fs.Ino) (cl : Cluster) (γA : ApplyNames)
   iunfold srvStopChansM
   iexists Pr, (fun _ => iprop(True))
   iframe HB HSC
-  iapply srvFreezeCert_triv
+  isplitr
+  · iapply srvFreezeCert_triv
+  iapply srvHeldConv_refl
 
 theorem srvStopChansM_none (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) :
     srvStopChans (GF := GF) cl γA d ⊢ srvStopChansM none cl γA d := by

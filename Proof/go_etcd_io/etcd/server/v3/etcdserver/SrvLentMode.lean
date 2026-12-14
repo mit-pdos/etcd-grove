@@ -79,6 +79,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 open go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
 
+/-- (ledger "Amendment D1 held family, layer 2") **The hook lock's held family at the start mode**: the lock's at
+`none` (as `srvSnapResL`'s), `TMh` at a lent start. -/
+def SrvLent.tmhOpt (lent : Option (SrvLent GF)) (TMs : TMFam GF) (TMh : ApplyNames → TMFam GF) :
+    ApplyNames → TMFam GF :=
+  match lent with
+  | none => fun _ => TMs
+  | some _ => TMh
+
 /-- **`srvSnapRes` at the start mode and the applied index `ai`**: today's at `none` (`srvSnapResL_none`, `ai` unused);
 at a lent start `srvSnapResM (some i)`'s rows at the current backend's inode `i`, the directory `J` of code's share of
 the path exposed, and the ticket `L.Tk d.γB i J ai` at its names. -/
@@ -118,6 +126,14 @@ def srvSnapOwnL (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (�
 
 theorem srvSnapOwnL_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :
     srvSnapOwnL (GF := GF) none s ci E γr γA ai = srvSnapOwn s ci E γr γA ai := rfl
+
+/-- The stop channels' rows at the lent mode's held family (`SrvLent.tmhOpt`) are the rows at the held family: the
+mode `none` has none (ledger "Amendment D1 held family, layer 2"). -/
+theorem srvSnapOwnL_tmhOpt (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (γA : ApplyNames) (ai : w64) (TMs : TMFam GF) (TMh : ApplyNames → TMFam GF) :
+    srvSnapOwnL (GF := GF) lent s ci E γr γA ai TMs (SrvLent.tmhOpt lent TMs TMh) =
+      srvSnapOwnL lent s ci E γr γA ai TMs TMh := by
+  cases lent <;> rfl
 
 end snap
 

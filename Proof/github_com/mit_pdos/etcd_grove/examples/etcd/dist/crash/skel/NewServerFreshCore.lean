@@ -2441,7 +2441,9 @@ theorem NewServer.wp_proofFreshCore
       · iExactEq HBS; rfl
       isplitr
       · iExactEq HfzC; rfl
-      iExactEq HSC; rfl
+      isplitr
+      · iExactEq HSC; rfl
+      iapply srvHeldConv_refl
     -- (d4-hsc core) code's share of the path claim (`bootOkK`'s crash-mode `Hpath`)
     ihave Hpath : srvBkPathM (some i0) ({ d with cm := true } : mvcc.KBReal).γB.db
       (config.backendPathOf cfg.DataDir') $$ [Hpath]
