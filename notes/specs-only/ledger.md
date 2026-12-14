@@ -56905,6 +56905,34 @@ The swap must first rebind PrB as in 7687128068.
   (`stop_split`, `applyResStopRL`, `stopCleanupImage.spec`) is at the defaults; the saved instance needs those generic
   (and a seed law for `MirK`, `savedMirK_seed`) before `run` can be instantiated there. The saved `runRtCLaw (savedMirK
   g) srvRtCert` is `rnMirror`'s committed arm (`rt ≠ 0`), not proved here.
+- Amendment D1 run.spec (2026-12-14, zeldovich-4's slice; supersedes the previous bullet's "Not done"; every default
+  unchanged but two pre conjuncts). Defect: `run.spec` had no family parameters, so `run` could be instantiated only at
+  `srvCIP`/`hookSpec`/`metaTMR`: `isServerRunCL` fixed its `isServerC` there and `#HmetaSnap` at `metaTMR cl`,
+  `srvRunRestartRL`'s `srvRestartAtRL` fixed the start row's `srvSnapOwnL` at `metaTMR cl`, `applyResR_start` built the
+  row at the defaults, `tag = none`, and the stop path (`stop_split`, `applyResStopRL`, `stopCleanupImage.spec`) and
+  the expiry arm (`revokeExpiredLeases.spec`, through `srvRevokeOpen`) read the defaults. Change: `run.spec` takes
+  trailing `CIPc` (default `srvCIP`), `HkSp` (`hookSpec`), `TMt` (`fun cl _ => metaTMR cl`), `tag0` (`none`) and
+  `MirS : RNNames → IProp` (`fun _ => True`), passed to `isServerRunCL`, which takes the same: `isServerC … (CIPc cl)
+  HkS (TMt cl tag0)`, `#HmetaSnap ∷ ∀ tag, srvMetaSnap cl γ (TMt cl tag)` (the snapshot job reads it at `some j`; at
+  the default every tag is the one row, `start` gives it by `iintro %tag`), a new conjunct `Hmirs ∷ MirS γn` (the mirror
+  row's seed), and `srvRunRestartRL`/`srvRestartAtRL` a trailing `TMs` (default `metaTMR cl`) for the start row's
+  `srvSnapOwnL`, at `TMt cl tag0`. `isServerRunCL_none` (unused, no longer `rfl`) deleted. `applyResR_start` builds the
+  row at the families and `tag0` from `MirK γn γn.t0 |P|` and a load law. `run.wp_proofLink` takes trailing `CIPc
+  Tripc HkSp TMt tag0 MirK RtC MirS` (defaults those of `run_job_body`/`run_job_snapC`; `MirK`, `RtC`, `Tripc` are the
+  proof's only), `[hHkP]`, `[hMP]`, and as autoParams: `hAB : ∀ tag, specBatch … CIPc Tripc HkSp (TMsc := fun cl => TMt
+  cl tag)` and `hAS : ∀ tag, specSnapM … CIPc HkSp TMt tag RtC` (moved from the positional `hAB`/`hAS`, default `intro
+  _; assumption`: the two default callers, `wp_proofG` and `StartLentLinked`'s `wp_runL_of_jobs`, drop them from the
+  positional list), and the laws (`RunResL.lean`, `def`s; defaults name only globals): `runKitLaw MirK Tripc CIPc`
+  (`runKitLaw_default`), `runNextLaw MirK` (`runNextLaw_default`), `runRtCLaw MirK RtC` (`runRtCLaw_true`), `runSeedLaw
+  MirK MirS` (`∀ γn A, A <+: γn.a0 → rnLoopTok γn A ∗ MirS γn ⊢ rnLoopTok γn A ∗ MirK γn γn.t0 A.length`,
+  `runSeedLaw_true`), `runLoadLaw CIPc` (`ciLoadSup cl γ st ⊢ ciLoadSupC (CIPc cl γ.reg γ.dn) cl γ st rt`,
+  `runLoadLaw_srv`), `runStopLaw lent links prs qo CIPc HkSp TMt MirK` (the start's `isServerC` and the loop's row at the
+  families give them at the defaults; `runStopLaw_default`, the identity) and `runRevokeLaw HkSp TMt`
+  (`srvRevokeOpen →` `revokeExpiredLeases`'s triple over `srvFieldsAtM` at `HkSp`, `TMt cl tag`;
+  `runRevokeLaw_default` from `srvRevokeOpen_spec`). `wp_proofBatchLink`'s `hrm` is not in `run`'s chain (`run` takes
+  `specBatch` as a hypothesis). Not done: the stop path stays at the defaults (`runStopLaw`, not expected to hold at the
+  saved instance: there `stop_split`/`applyResStopRL`/`stopCleanupImage.spec` must go generic), and `runRevokeLaw` at the
+  saved families needs `revokeExpiredLeases`'s proof restated over any `HkS`/`TMs` (it reads neither field).
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 

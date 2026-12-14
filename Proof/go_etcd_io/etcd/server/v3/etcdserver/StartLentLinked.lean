@@ -89,7 +89,7 @@ theorem EtcdServer.wp_runL_of_jobs [ExtSemantics clockExt] [ClockSemOk] [HasExt 
       schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccReaders_split_law_holds
       mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
       srvTermPos_of_cluster_holds auth.authStore.wp_Close links prs qo L)
-    hAB hAS EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm
+    EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm
     schedule.wp_NewFIFOScheduler EtcdServer.wp_getLead EtcdServer.wp_setLead EtcdServer.wp_isLeader
     notify.Notifier.wp_Notify v2stats.ServerStats.wp_BecomeLeader EtcdServer.wp_leaseDemote EtcdServer.wp_kickLeasePrimary EtcdServer.wp_getCommittedIndex
     EtcdServer.wp_setCommittedIndex raftNode.wp_start raftNode.wp_apply schedule.wp_NewJob
