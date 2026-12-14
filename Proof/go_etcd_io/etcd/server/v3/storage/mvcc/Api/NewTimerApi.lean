@@ -24,7 +24,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackendM
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackendM
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.NewStoreTimerDefs
 import all Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.NewStoreTimerDefs
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.ImageBridge
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.RestoreStoragePre
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.Retire2
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.NewStoreApiLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.RdSupply
@@ -65,30 +65,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
-
-/-- `mvccStorageFor` on `bk` at opened data `D`, with `preNewImageWit bk D` (`1/4` each of
-`view`, `dls`, `fkd`) split out for the caller's pre-writer timer invariant. -/
-def mvccStorageForPre (bk : KBReal) (Pk : IProp GF) (L : Log) (c : Int) (u : Bool)
-    (D : backend.Data) : IProp GF :=
-  iprop(⌜bridgeParams bk.P ∧ bk.cm = true ∧ snap.imageOk D L c u ∧ leaseParams bk.P⌝ ∗
-    ⧖ (logCh L) ∗
-    □ (∃ Pr : GMap GoString backend.BktData → IProp GF,
-      backend.isBackend bk.γB bk.P (lateW bk.gx) Pk bk.be Pr ∗ rbUpdAll Pr) ∗
-    □ backend.rdPool bk.γB bk.P bk.be ∗
-    □ (∀ γ b', keySized γ bk.P b') ∗
-    backend.bViewC bk.γB (1 : Qp).half (backend.sData bk.P D) true ∗
-    ghostVar bk.γB.cvw (1 : Qp).half.half () ∗
-    ghostVar bk.γB.cln (1 : Qp).half.half true ∗
-    monoNatAuthOwn bk.γB.fk (1 : Qp).half (backend.fkInit D) ∗
-    ghostVar bk.γB.fkd (1 : Qp).half.half (backend.fkVals D) ∗
-    ghostVar bk.γB.dls (1 : Qp).half.half (∅ : backend.VData) ∗
-    backend.fkVR bk.γB ((backend.fkWInit bk.P D, backend.hvWInit bk.P D),
-      backend.fkInit D, backend.fkVals D) ∗
-    backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
-    ([∗list] _x ∈ List.replicate nReaders (), backend.rdTok bk.γB bk.P bk.be) ∗
-    lateReg bk.gx ∗
-    backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗ □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗
-    ([∗list] _x ∈ List.replicate nReaders (), backend.bOpen bk.γB backend.rdOpen))
 
 /-- Split `mvccStorageFor` into `preNewImageWit bk D` and `mvccStorageForPre bk Pk L c u D`. -/
 theorem mvccStorageFor_split (bk : KBReal) (Pk : IProp GF) (L : Log) (c : Int) (u : Bool) :
@@ -290,131 +266,16 @@ theorem newStore_of_storagePre
       ([∗list] _x ∈ List.replicate nReaders (), kbRT (some bk)) ∗
       □ (∃ Pr : GMap GoString backend.BktData → IProp GF, backend.isBackend bk.γB bk.P (lateW bk.gx) Pk bk.be Pr) ∗
       □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) := by
-  iintro ⟨#Hbpkg, #Hsch, Hfor⟩
-  iunfold mvccStorageForPre at Hfor
-  icases Hfor with ⟨%Hf, #Hrc, #Hb, #Hrp, #Hsz, Hv1, Hcv2, Hcl2, Ho, Hd1, Hx1, #Hvr,
-    Hdl, Hsr, Hrs, Hrg, Hw1, Hw2, #Hsup, Hopen⟩
-  icases Hb with ⟨%PrB, #Hb, #HU⟩
-  obtain ⟨hP, hcm, himg, hlp⟩ := Hf
-  obtain ⟨r, hkim, hrc, hru, -⟩ := snap.imageOk_keyImageM himg
-  have hkim' := hkim
-  unfold keyImageM at hkim'
-  simp only [↓reduceIte] at hkim'
-  obtain ⟨ents, hk, hfin, hsched, hok, hpos, hcut⟩ := hkim'
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hb, hwf', R, hR, hRne⟩ := himg
-  subst hR
-  ihave %Hlt := preceipt_lt _ $$ Hrc
-  have hch := restoreLog_ch R hRne
-  have hidx : IdxWf ([[], []] ++ R) [] :=
-    ⟨hwf'.append_nil (by simp), by omega, by simp, hb.2⟩
-  have hlok : restoreLogOk R := ⟨hRne, hidx⟩
-  have hsign : recsSign r := recsOk_sign _ r hok
-  have hwfD := imgFkWfD bk ([[], []] ++ R) r D hb hkim
-  have hfin' : backend.dget D go!"meta" go!"finishedCompactRev" = mvcc.recBytes r.fin := hfin
-  have hsched' : backend.dget D go!"meta" go!"scheduledCompactRev" = mvcc.recBytes r.sched := hsched
-  have hfv : backend.fkVals D = (mvcc.recBytes r.fin, mvcc.recBytes r.sched) := by
-    unfold backend.fkVals; rw [hfin', hsched']
-  have hvd : backend.vData bk.P (D, ⟨∅, W64 0⟩) = backend.sData bk.P D := rfl
-  have hkv : mvcc.keyView (backend.sData bk.P D) (mvcc.bucketOfEnts ents) := by
-    rw [← hvd]; exact mvcc.keyView_of_dget hP hk
-  have hds := (ghostVar_fractional (GF := GF) bk.γB.fkd (backend.fkVals D)).fractional
-    (1 : Qp).half.half (1 : Qp).half.half
-  have hxs := (ghostVar_fractional (GF := GF) bk.γB.dls (∅ : backend.VData)).fractional
-    (1 : Qp).half.half (1 : Qp).half.half
-  simp only [Qp.half_add_half] at hds hxs
-  ihave #Hfv : backend.fkV bk.γB true $$ []
-  · unfold backend.fkV; iexists _, _, _
-    isimp only [backend.fkWInit_of_wf hwfD] at Hvr
-    iunfold backend.fkVR at Hvr; iexact Hvr
-  ihave Himg : restoreImageSplitM bk γb ([[], []] ++ R) r D $$ [Hv1 Hcv2 Hcl2 Ho Hd1 Hx1]
-  · iunfold restoreImageSplitM
-    iexists ents
-    isplitl [Hv1]
-    · simp only [mvcc.kbViewC, mvcc.bkViewC]
-      iexists (backend.sData bk.P D)
-      iframe Hv1; ipureintro; exact hkv
-    isplitl [Hcv2 Hcl2 Hd1 Hx1]
-    · iintro Hpre
-      iunfold mvcc.preNewImageWit at Hpre
-      icases Hpre with ⟨Hv2, Hx2, Hd2⟩
-      isplitl [Hv2 Hcv2 Hcl2]
-      · simp only [mvcc.kbViewC, mvcc.bkViewC]
-        iexists (backend.sData bk.P D)
-        isplitl [Hv2 Hcv2 Hcl2]
-        · iunfold backend.bViewC; iframe Hv2 Hcv2 Hcl2
-        · ipureintro; exact hkv
-      · simp only [mvcc.kbVals]
-        rw [← hfv]
-        isplitl [Hd1 Hd2]
-        · iunfold backend.fkdOwn; iapply hds.2; iframe Hd1 Hd2
-        · iunfold backend.dlsOwn; iapply hxs.2; iframe Hx1 Hx2
-    isplitl [Ho]
-    · unfold mvcc.kbRecs
-      by_cases hr : r = mvcc.CmpRecs.empty
-      · have habs : backend.fkAbsD D := by
-          intro n k hk'
-          obtain ⟨rfl, hk'⟩ := hk'
-          subst hr
-          rcases hk' with rfl | rfl
-          · rw [hsched']; rfl
-          · rw [hfin']; rfl
-        simp only [hr, ↓reduceIte]
-        rw [mvcc.kbNoCmpF_some, backend.fkInit_of_abs habs]
-        unfold mvcc.bkNoCmpF backend.fkFlag; iexact Ho
-      · simp only [hr, ↓reduceIte]
-        iexists _; unfold backend.fkFlag; iframe Ho
-        unfold backend.fkOpenD backend.fkVD
-        isimp only [backend.fkWInit_of_wf hwfD] at Hvr
-        iexists (true, _); rw [← hfv]; iunfold backend.fkVR at Hvr; iexact Hvr
-    isplitr
-    · unfold backend.fkVM backend.fkVD
-      isimp only [backend.fkWInit_of_wf hwfD] at Hvr
-      iexists _, _, _; iunfold backend.fkVR at Hvr; iexact Hvr
-    ipureintro; exact ⟨hok, hpos, hcut⟩
-  ihave #Hsz1 := Hsz $$ %bk.γB %bk.be
-  ihave #Hkc := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe bk hP Pk γb r hsign (Pr := PrB)
-    $$ [$Hbpkg $Hsch $Hb $Hsz1]
-  ihave #Hsess := storeSessT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
-    hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi (Pr := PrB)
-    $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfv $HU]
-  ihave Hrts := imgRdToks bk.γB bk.P bk.be nReaders $$ [Hrs Hopen]
-  · iframe Hrs Hopen
-  rw [show (storageVal (etcdStorage bk) : GoInterface) = interface.mkOk
-    (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bk.be from rfl]
-  iexists r, R
-  isplitr
-  · ipureintro; exact ⟨hcm, rfl, hlok, hrc, hru, hlp, hok⟩
-  isplitr
-  · unfold restoreRcptM; simp only [hcm, ↓reduceIte]; iexact Hrc
-  iframe Hrc Hsess
-  isplitr
-  · iintro %s %γ %hγ
-    have hfx : restoreFixM (GF := GF) bk γ = storeDlReg bk.γB γi := by
-      unfold restoreFixM; simp [hcm, hγ.2.2]
-    rw [hfx]
-    iintro Hfix
-    ihave HbkTR := storeBackendTR_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
-      hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi r hsign PrB
-      $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfix $Hfv $HU]
-    iapply HbkTR $$ %s %γ; ipureintro; exact hγ
-  isplitr
-  · iintro %γ %hγ
-    ihave Hk := Hkc $$ %γ %(And.intro hγ.1 hγ.2.1)
-    unfold restoreRegM; simp only [hcm, ↓reduceIte, hγ.2.1, kbRecs_some]; iexact Hk
-  iframe Himg
-  isplitr
-  · unfold kbNoDelOff; simp only [kbCmpM, hcm, ↓reduceIte]; itrivial
-  isplitl [Hrg]; · simp only [kbRegRight]; iexact Hrg
-  isplitl [Hdl]; · unfold restoreRegM; simp only [hcm, ↓reduceIte]; iexact Hdl
-  isplitl [Hw1]; · simp only [kbWT]; iexact Hw1
-  isplitl [Hw2]; · simp only [kbWT]; iexact Hw2
-  isplitl [Hsr]; · unfold kbSRM; simp only [kbCmpM, hcm, kbSR, ↓reduceIte]; iexact Hsr
-  isplitr; · simp only [kbWTSupplyM, kbCmpM, hcm, kbWTSupply, ↓reduceIte]; iexact Hsup
-  isplitl [Hrts]
-  · have hkrt : kbRT (GF := GF) (some bk) = bkRTx bk.γB bk.P bk.be := by unfold kbRT bkRTx; rfl
-    rw [hkrt]; iexact Hrts
-  iframe Hsup
-  imodintro; iexists PrB; iexact Hb
+  iintro H
+  icases storagePre_views hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+      hrRLB hrRUB hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hrb bk Pk L c u D γb
+    $$ H with ⟨%r,%R,Hok,Hrc,Hch,Hsess,Htr,Hkc,Himg,Hnd,Hreg,Hdl,Hw1,Hw2,Hsr,Hsup,Hrts,Hb,Hwb⟩
+  iexists r,R
+  iunfold mvcc.restoreReads at Hrts
+  iframe Hok Hrc Hch Himg Hnd Hreg Hdl Hw1 Hw2 Hsr Hsup Hrts Hb Hwb
+  isplitl [Hsess]; · iapply Hsess $$ %γi
+  isplitl [Htr]; · iapply Htr $$ %γi
+  iapply Hkc $$ %γi
 
 end storage_pre
 
