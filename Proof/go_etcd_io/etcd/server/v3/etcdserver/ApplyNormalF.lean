@@ -88,6 +88,32 @@ structure NormalLinkOps (links : ReadNames → Nat → GName → TLink GF) (qo :
           (srvApi.srvChan γ γw).O pend x ∗ ⌜apply.closeOk c rq log lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗
         batchLockInv γ TM ∗ (applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
           ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw))
+  /-- (2026-12-14, #92 7705547907) a lease-primary entry's claim put: the batch lock's `½` and the thread's `⅜` of
+  the claim at `c` join the link's slot and move to `c + 1` (`lpCl_link`'s `hput`). -/
+  lpPut : ∀ (γ : ApplyNames) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
+    (A : List EntryModel) (m : EntryModel) (st : ApplyState) (c : w64)
+    (hpA : uint.Z γr.raft.ai0 + A.length = uint.Z st.p)
+    (hcS : kvClaim γr.kv (A ++ [m]) = c + W64 1) (hnw : c + W64 1 ≠ c),
+    iprop(inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ∗ srvLatePub γw γr E ∗
+      srvRLogLb γr.raft (A ++ [m])) ⊢ lendHalf γw false -∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c -∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c -∗
+      applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
+      lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) ∗
+      applyThreadOpt γ qo { st with k := m.index, pending := true }
+  /-- (2026-12-14, #92 7705547907) a lease-primary entry's close, the thread's `⅜` kept (`lpCl_link`'s `hclose`). -/
+  lpClose : ∀ (γ : ApplyNames) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
+    (A : List EntryModel) (m : EntryModel) (st : ApplyState) (c : w64)
+    (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
+    (hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+      uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
+    (hk : keepsRestE m)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) (hcS : kvClaim γr.kv (A ++ [m]) = c + W64 1),
+    iprop(inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ∗ srvLatePub γw γr E ∗
+      srvRLogLb γr.raft (A ++ [m])) ⊢ unbumpWit γw -∗ dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) -∗
+      applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
+      applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗ unbumpWit γw ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1)
 
 /-- A cluster save leaves the lease bucket (its writes are to `cluster` and `members`). -/
 theorem restAfter_lookup_lease (rq : apply.IRRModel) (v3 : Bool) (r : apply.RestM) :

@@ -525,6 +525,16 @@ theorem ck_unwhole (γ : GName) (c : w64) :
   iframe H1
   iapply ckHalf_split γ c $$ H2
 
+/-- (2026-12-14) **The claim-key ghost moved to `c'`**, its three shares (`½`, `⅜`, `⅛`) joined. -/
+theorem ck_bump (γ : GName) (c c' : w64) :
+    dghostVar (GF := GF) γ (DFrac.own (1 : Qp).half) c ∗ dghostVar γ (DFrac.own claimFrac38) c ∗
+      dghostVar γ (DFrac.own (1 : Qp).half.half.half) c ⊢
+    |==> (dghostVar γ (DFrac.own (1 : Qp).half) c' ∗ dghostVar γ (DFrac.own claimFrac38) c' ∗
+      dghostVar γ (DFrac.own (1 : Qp).half.half.half) c') := by
+  refine (ck_whole (GF := GF) γ c).trans ?_
+  refine (wand_entails (dghostVar_update (GF := GF) c' γ c)).trans ?_
+  exact BIUpdate.mono (ck_unwhole (GF := GF) γ c')
+
 /-- **`claimHalf`'s parts** (2026-12-14: the `⅜` alone; before, with the parked `⅛`, the old `½`). -/
 theorem claimHalf_split (E : AEnv GF) (c : w64) :
     claimHalf E c ⊣⊢ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗

@@ -100,6 +100,38 @@ theorem closeIdLP_srvQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNa
   · iframe Hu Hp Hlb Hck
   imodintro; iframe Hst Htok Hu Hck
 
+/-- (2026-12-14) **A step of the protocol's link and in-flight resources that keeps the state** (inside `consInv`, at
+the apply thread's state `s`). -/
+theorem consInv_keepQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (Lk : TLink GF) (R R' : IProp GF)
+    (hL : R ∗ consLk γ Lk s ∗ flightInv γ s ⊢ |==> (R' ∗ consLk γ Lk s ∗ flightInv γ s)) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ R -∗ applyThreadQ γ q s ={⊤}=∗ applyThreadQ γ q s ∗ R' := by
+  iintro #Hinv HR Hst
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  imod hL $$ [$HR $HL $Hrel] with ⟨HR', HL, Hrel⟩
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt Hrel] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL
+    ileft
+    iunfold consInvAt
+    iframe Hk Hs Hm Hw Hrel Hfzt
+    ipureintro; exact ⟨Hmk, Hk0, Hw0⟩
+  imodintro
+  iframe HR'
+  iunfold applyThreadQ
+  iframe Hst Hcu
+
 /-- `skip_done_srv` at `applyThreadOpt γ qo` (`skip_done_srvQ` at `qo.getD (1/2)`). -/
 theorem skip_done_srvOpt (qo : Option Qp) (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
     (A : List EntryModel) (m : EntryModel) (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)

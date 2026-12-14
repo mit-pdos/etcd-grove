@@ -312,11 +312,11 @@ theorem srvLink_lpPut (γ0 : ApplyNames) (γw : GName) (γr : ReadNames) (E : ap
     (A : List EntryModel) (m : EntryModel) (cl : w64) (hp : s.pending = true)
     (hpA : uint.Z γr.raft.ai0 + A.length = uint.Z s.p)
     (hcS : kvClaim γr.kv (A ++ [m]) = cl + W64 1) (hnw : cl + W64 1 ≠ cl) :
-    srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ lendHalf γw false ∗
+    srvLatePub (GF := GF) γw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ lendHalf γw false ∗
       dghostVar γ0.ph.ck (DFrac.own (1 : Qp).half) cl ∗ dghostVar γ0.ph.ck (DFrac.own apply.claimFrac38) cl ∗
       consLk γ0 (srvLink γr.raft.raft γw) s ⊢
-    |==> lendHalf γw false ∗ dghostVar γ0.ph.ck (DFrac.own (1 : Qp).half) (cl + W64 1) ∗
-      dghostVar γ0.ph.ck (DFrac.own apply.claimFrac38) (cl + W64 1) ∗ consLk γ0 (srvLink γr.raft.raft γw) s := by
+    |==> (lendHalf (GF := GF) γw false ∗ dghostVar γ0.ph.ck (DFrac.own (1 : Qp).half) (cl + W64 1) ∗
+      dghostVar γ0.ph.ck (DFrac.own apply.claimFrac38) (cl + W64 1) ∗ consLk γ0 (srvLink γr.raft.raft γw) s) := by
   iintro ⟨#Hl, #HAm, Hh, H1, H2, HL⟩
   iunfold lendHalf at Hh
   icases Hh with ⟨%nm', #Hp', Hh⟩
@@ -362,10 +362,8 @@ theorem srvLink_lpPut (γ0 : ApplyNames) (γw : GName) (γr : ReadNames) (E : ap
       rw [← hcS, ← hD, ← hv1, ← e]
   ihave Hv : dghostVar γ0.ph.ck (DFrac.own (1 : Qp).half.half.half) cl $$ [Hv]
   · rw [e]; iexact Hv
-  ihave Hall := apply.ck_whole γ0.ph.ck cl $$ [H1 H2 Hv]
+  imod apply.ck_bump γ0.ph.ck cl (cl + W64 1) $$ [H1 H2 Hv] with ⟨H1, H2, Hv⟩
   · iframe H1 H2 Hv
-  imod (dghostVar_update (GF := GF) (cl + W64 1) γ0.ph.ck cl) $$ Hall with Hall
-  ihave ⟨H1, H2, Hv⟩ := apply.ck_unwhole γ0.ph.ck (cl + W64 1) $$ Hall
   imodintro
   isplitl [Hh]
   · iunfold lendHalf; iexists nm; iframe Hp Hh
