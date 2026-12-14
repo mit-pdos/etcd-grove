@@ -56076,3 +56076,16 @@ The swap must first rebind PrB as in 7687128068.
 
 - **Defect and evidence.** At 50313c0abb3, `authSchemaSnap` and `authRecoverOn.spec` require a backend with the trivial batch predicate. An installed snapshot retains its server predicate. `Recover` itself uses the read contract. The unconditional write result in the snapshot clause duplicates the first projection of `authWAtHook` at a trivial predicate, and `authStepsAny` needs an unconditional GetUser available from the second projection at any predicate.
 - **Decision.** Quantify the predicate at each use of the snapshot clause, discharge its reader contract by `real_BE` at that predicate, and return `authWAtHook` without a separate ungated writer. In `authRecoverOn` require the predicate to be trivial when the admin gate is open. Obtain GetUser regardless of the gate and construct the two write facts under the gate. In `wp_authRecoverM` use the gate equality in `srvKVInvs`. A trivial predicate discharges the implication for older callers. For the installed Stage 1 path the KV names disable admin. The old backend releases exactly its existing open share. No change to `authStore.Recover.spec`, the trusted model or the final theorem.
+
+### 2026-12-14 · I-L, I-B, I-S · Transfer the selected generation inside the live SetBackend update
+
+- Evidence (#92 7689195527, 7689228471, 7689301274). The timer on a selected backend
+  needs its quarter of γ.cur until the old generation is retired. The incoming backend
+  initially keeps its unwritten flag inside the commit payload. The live SetBackend swap
+  must therefore work while the incoming payload is open, as the restart swap already does.
+- Decision (zeldovich-codex-1). Factor ci_swap_auG over any mask containing applyN.
+  Keep the original callers at their original masks. Use the same primitive for the boot
+  and live swaps. The live SetBackend.specNC caller supplies the full old apply half
+  recovered at retirement and exchanges the new write flag for a new quarter inside
+  the atomic update. The link transition handles the new snapshot and returns its X.
+  No deployment, trusted axiom or final-statement changes.
