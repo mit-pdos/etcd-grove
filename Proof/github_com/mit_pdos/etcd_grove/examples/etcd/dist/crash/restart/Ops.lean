@@ -684,7 +684,7 @@ abbrev walR.rows.law (W : RestartWI GF) (WOc : GName → bootstrappedWAL → Rob
         -- (ledger `cd060c2ad5`, I-W) the read's hard state commits the boot log (`Bootstrap` commits it; the first
         -- `Ready` saves `Commit = bootLen` with the boot entries in one `Save`)
         cl.bootLen ≤ σ.commit⌝ ∗
-      W.WOh γw v.w' h σ Hs i
+      W.WOh γw v.w' h σ Hs i ∗ srvRtCert cl i σ.hs.Term'
 
 /-! C12's handle laws (`CatchUpWI`, walcu's text of 2026-12-12; ledger `b366ee4bed`): the open WAL `WOc` split into
 the handle `WOw` and the record's rows at the WAL's last read, and the seven calls `catchUpWithBackend` makes on it. -/

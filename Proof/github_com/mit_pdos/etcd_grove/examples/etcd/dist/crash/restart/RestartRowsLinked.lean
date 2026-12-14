@@ -73,6 +73,7 @@ private theorem rows_pending (γw γf : GName) (h : WalH etcdDistGF) (σ : StorC
     seamPending c d bl i L γw γf h σ T ∗ notCrashed (hC := L.goose_crashGS) ∗ £ 1 ∗
       isCluster c.γ.cl srvClusterN ⊢ |={E}=> notCrashed (hC := L.goose_crashGS) ∗
         seamPending c d bl i L γw γf h σ T ∗ seamLog c L T ∗
+        (∃ tc : w64, committedAtTerm c.γ.cl srvClusterN σ.hs.Term' tc ∗ ⌜σ.commit ≤ uint.nat tc⌝) ∗
         ⌜(σ.b = 0 → σ.base.term' = W64 0) ∧ (0 < σ.commit → σ.hs.Term' ≠ W64 0)⌝ := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI := srvStor (GF := etcdDistGF) c.γ
@@ -90,19 +91,24 @@ private theorem rows_pending (γw γf : GName) (h : WalH etcdDistGF) (σ : StorC
     iexists Hs, S, γs, w
     iframe Hi Hr Hg Hsd Hbind Ha Hinv Hw Hpin He Himg Hst Hfull
   iunfold seamLog at Hlog
-  icases Hlog with ⟨Hcat, %fp, %hf, Ho, Hlb⟩
-  isplitl
+  icases Hlog with ⟨#Hcat, %fp, %hf, Ho, Hlb⟩
+  iunfold wal.crashImageR at Himg
+  icases Himg with ⟨%hs, -⟩
+  obtain ⟨-, -, -, hterm, -, -, hle, -⟩ := hs.1
+  isplitl [Ho Hlb]
   · iunfold seamLog
     iframe Hcat
     iexists fp
     iframe Ho Hlb
     ipureintro; exact hf
-  iunfold wal.crashImageR at Himg
-  icases Himg with ⟨%hs, -⟩
+  isplitr
+  · iexists T.commit
+    rw [hterm]
+    iframe Hcat
+    ipureintro; exact hle
   ipureintro
   refine ⟨rows_base_zero hf.1 hs.1, ?_⟩
   intro hpos
-  obtain ⟨-, -, -, hterm, -, -, hle, -⟩ := hs.1
   have ht' := ht (by word)
   rw [hterm]
   intro hz; rw [hz] at ht'; revert ht'; word
@@ -124,17 +130,22 @@ theorem restart_rows (hb : 0 < c.γ.cl.bootLen) :
   icases seam_rows_owner c d bl i L cfg γw v w S cid hm $$ [$Ho $Hm] with
     ⟨%h, %Hs, %γf, %T, Hok, Harea, Hrec, %hread, Hpend, Hkeep⟩
   imod rows_pending c d bl i L γw γf h (walLastRead w) T E hW hE hb $$ [$Hpend $Hnc $Hlc $Hcl] with
-    ⟨Hnc, Hpend, Hlog, %hf⟩
+    ⟨Hnc, Hpend, Hlog, ⟨%tc, #Htc, %hct⟩, %hf⟩
   imodintro
   iframe Hnc
   iexists h, walLastRead w, Hs, cid
   iframe Hok Harea Hrec
   isplitr
   · ipureintro; exact ⟨hread.2.2, hf.1, hbase, hcommit, Or.inr (hf.2 hp), hboot⟩
-  simp only [seamWI]
-  iexists T, γf
-  iframe Hpend Hlog Hkeep
-  ipureintro; exact ⟨hread.1, hread.2.1, hcommit, hb⟩
+  isplitl [Hpend Hlog Hkeep]
+  · simp only [seamWI]
+    iexists T, γf
+    iframe Hpend Hlog Hkeep
+    ipureintro; exact ⟨hread.1, hread.2.1, hcommit, hb⟩
+  iunfold srvRtCert
+  iexists tc
+  iframe Htc
+  ipureintro; word
 
 end X04
 end member
