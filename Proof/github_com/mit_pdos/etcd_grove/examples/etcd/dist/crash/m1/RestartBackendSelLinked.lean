@@ -1019,7 +1019,7 @@ theorem restart_walk_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
                   ⌜walReadFacts σ ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧ σ.b ≤ uint.nat (metaIdx Dn) ∧
                     uint.nat (metaIdx Dn) ≤ σ.commit ∧ (uint.nat (metaIdx Dn) = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
                     γ.cl.bootLen ≤ σ.commit⌝ ∗
-                  W.WOh γw v.w' h σ Hs (metaIdx Dn) }})) }} := by
+                  W.WOh γw v.w' h σ Hs (metaIdx Dn) ∗ srvRtCert γ.cl (metaIdx Dn) σ.hs.Term' }})) }} := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI : MemStorReg etcdDistGF := ⟨r⟩
@@ -1059,13 +1059,13 @@ theorem restart_walk_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
       Lk Ir hbd hm0 (walkR.on_membersDecode dB hRest) hshape hsoLe
       (srvPr (readNamesAt γ ρo) c.γ.boot.length γA.ph.ls) Hk)
     $$ [Hbk Hsnap Hcw Hrows Hnew]
-    as %bw ⟨%v, %h, %σ, %Hs, %cid, Hbw, %Hv, Hbk, Hrows, Hnew, HrOk, Harea, HRR, %Hσ, HWOh⟩
+    as %bw ⟨%v, %h, %σ, %Hs, %cid, Hbw, %Hv, Hbk, Hrows, Hnew, HrOk, Harea, HRR, %Hσ, HWOh, #HrtC⟩
   · iframe Hbk Hsnap Hcw Hrows Hnew; iframe #
     isplitr; · iintro !>; iExactEq Hrec; rfl
     isplitr; · iintro !>; iExactEq Hprov; rfl
     iintro !>; iExactEq HSD; rfl
   iexists bw, v, h, σ, Hs, cid
-  iframe Hbw Hbk Hrows Hnew HrOk Harea HRR HWOh
+  iframe Hbw Hbk Hrows Hnew HrOk Harea HRR HWOh HrtC
   ipureintro; exact ⟨rfl, Hv, Hσ⟩
 
 /-- I-F, I-B. Post-open member directory probe preserves the selected writer and the member receipt. -/
