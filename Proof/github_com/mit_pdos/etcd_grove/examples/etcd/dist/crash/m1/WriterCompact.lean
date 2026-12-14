@@ -9,6 +9,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BatchWrites
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.CompactArm
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyRec
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentHeld
 
 @[expose] public section
@@ -314,6 +315,71 @@ theorem crContract (E : apply.AEnv GF)
   rw [← he]
   iapply crClose γ q γr E lw k0 γil st A m ci TM rt b hlen hk hid (by omega) hiI
   iframe Hinv Hpub HL
+
+/-- The real rest-bucket predicate owns half the counter. If it were
+trivial, three copies would own more than the whole counter. -/
+private theorem srvPr_ne_trivial (γr : ReadNames) (k0 : Nat) (γls : GName) :
+    srvPr (GF := GF) γr k0 γls ≠ fun _ => iprop(True) := by
+  intro h
+  have ht : iprop(True : IProp GF) ⊢ srvPr γr k0 γls ∅ := by
+    rw [h]
+  apply Iris.pure_soundness (PROP := IProp GF)
+  refine (Iris.BI.pure_intro True.intro).trans ?_
+  iintro H
+  ihave HA := ht $$ []
+  · ipureintro; trivial
+  ihave HB := ht $$ []
+  · ipureintro; trivial
+  ihave HC := ht $$ H
+  iunfold srvPr at HA HB HC
+  icases HA with ⟨%A,-,Ha,-⟩
+  icases HB with ⟨%B,-,Hb,-⟩
+  icases HC with ⟨%C,-,Hc,-⟩
+  icases monoNatAuthOwn_agree γls _ _ _ _ $$ Ha Hb with %hag
+  have he := hag.2
+  rw [← he] at *
+  have hf := (monoNatAuthOwn_fractional (GF := GF) γls A.length).fractional (1 : Qp).half (1 : Qp).half
+  rw [Qp.half_add_half] at hf
+  ihave Hh := hf.2 $$ [$Ha $Hb]
+  icases monoNatAuthOwn_agree γls _ _ _ _ $$ Hh Hc with %hq
+  exfalso
+  have : (1 : Rat) + (1 : Qp).half.val ≤ 1 := hq.1
+  have := (1 : Qp).half.property
+  grind
+
+theorem cmpUseLoan_srv (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (γls : GName) (d : mvcc.KBReal)
+    (hpr : E.PrB d = srvPr γr k0 γls) : apply.cmpUseLoan E = true := by
+  unfold apply.cmpUseLoan
+  refine ite_eq_right fun he => srvPr_ne_trivial (GF := GF) γr k0 γls ?_
+  rw [← hpr, he]
+
+theorem cmpOwn_srv (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (γls : GName) (d : mvcc.KBReal)
+    (hpr : E.PrB d = srvPr γr k0 γls) (c : Int) :
+    apply.cmpOwn E c = iprop(mvccOpen E.γ ∗ ghostVar E.γs.cr (1 : Qp).half.half.half c) := by
+  unfold apply.cmpOwn apply.cmpRight
+  rw [cmpUseLoan_srv E γr k0 γls d hpr]
+  rfl
+
+/-- Apply owns Pre separately until the store backend is known. Its
+compaction hook is the one for that backend and that request revision. -/
+theorem crBkToks (E : apply.AEnv GF) (Ch : apply.KChan GF) (γr : ReadNames) (k0 : Nat)
+    (γls : GName) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d) (hpr : E.PrB d = srvPr γr k0 γls)
+    (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (T : List w64) (X : apply.Outcome → Prop)
+    (Pre Q Post : IProp GF) (cl rev : w64)
+    (hk : apply.dispatchKind rq = .compaction) (hs : rq.compaction = some rev) :
+    apply.bkWT d ∗ apply.bkRT d ∗
+      (Pre -∗ apply.cmpCS true E (E.Pk d) Pre Q Post (apply.bkRd d) rev) ⊢
+      apply.bkToks true E Ch c rq log T X Pre Q Post cl apply.bkRd := by
+  have hr : apply.cmpLoanRev true E rq = some rev := by
+    simp [apply.cmpLoanRev, hk, hs, cmpUseLoan_srv E γr k0 γls d hpr]
+  unfold apply.bkToks
+  simp only [hr, hd]
+  iintro ⟨Hwt,Hrt,Hcs⟩ %B HT
+  iunfold srvBkTie at HT
+  icases HT with %hB
+  subst B
+  iframe Hwt Hrt Hcs
+  iunfold srvBkTie; ipureintro; rfl
 
 /-- A released batch rules out the pending case. During replacement, the
 snapshot thread may hold the revision share along with the MVCC mirror. -/

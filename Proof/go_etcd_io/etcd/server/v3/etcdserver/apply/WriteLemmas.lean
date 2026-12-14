@@ -946,11 +946,12 @@ theorem cPreKL_pre {BL : Loc → backend.RView → IProp GF} (v3 : Bool) (Ch : K
 keeping the log). -/
 theorem kvOwnPre_rest (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
     (T : List w64) {X : Outcome → Prop} (Pre Q Post : IProp GF) (hkeep : v3 = true → closeOk c rq log E.lg T X log)
-    (hnl : dispatchKind rq ≠ .leasePrimary) :
+    (hnl : dispatchKind rq ≠ .leasePrimary) (hnc : dispatchKind rq ≠ .compaction) :
     kvOwnPre v3 E Ch c rq log T X Pre Q Post cl bkRd ⊢ mPreVRest v3 E log Pre Q Post := by
   iintro H
   iunfold kvOwnPre at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hwt, Hrt, Hc⟩
+  isimp only [cmpLoanRev_other _ E rq hnc] at Hc
   ihave Hc := cPreKL_nonLP_le hnl $$ Hc
   iunfold mPreVRest
   iframe Hw Hll Hrd
@@ -963,10 +964,10 @@ theorem kvOwnPre_rest (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq 
 theorem kvOwnPre_mPreV (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
     {X : Outcome → Prop} (Pre Q Post : IProp GF) (hkeep : v3 = true → closeOk c rq log E.lg T X log)
-    (hnl : dispatchKind rq ≠ .leasePrimary) :
+    (hnl : dispatchKind rq ≠ .leasePrimary) (hnc : dispatchKind rq ≠ .compaction) :
     kvOwnPre v3 E Ch c rq log T X Pre Q Post cl bkRd ∗ chainRes c a info ⊢ mPreV v3 E c a info log Pre Q Post := by
   iintro ⟨H, Hres⟩
-  ihave H := kvOwnPre_rest v3 E Ch c rq log T Pre Q Post hkeep hnl $$ H
+  ihave H := kvOwnPre_rest v3 E Ch c rq log T Pre Q Post hkeep hnl hnc $$ H
   iapply mPreV_of_rest v3 E c a info log Pre Q Post
   iframe
 
@@ -988,7 +989,14 @@ theorem kvOwnPre_kvOwn {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF
     iframe Hbk Htk Hhk Htie
   isplitl [Hrt]
   · iexact Hrt
-  iapply cPreKL_pre $$ Hc
+  cases he : cmpLoanRev v3 E rq with
+  | none =>
+    isimp only [he] at Hc
+    iapply cPreKL_pre $$ Hc
+  | some rev =>
+    isimp only [he, cmpCS, Bool.true_eq_false, ↓reduceIte] at Hc
+    icases Hc with ⟨Hpre,-⟩
+    iexact Hpre
 
 /-- **For a KV method that writes through the store** (`Put`, `DeleteRange`, `Txn`, `LeaseRevoke`; d6 round (B) B1,
 2026-12-08): `mPreKL` at the caller's live set from `kvOwnPre true` and the chain's resources, the reader token aside
@@ -996,12 +1004,13 @@ theorem kvOwnPre_kvOwn {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF
 theorem kvOwnPre_mPreK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
     {X : Outcome → Prop} (Pre Q Post : IProp GF)
-    (hnl : dispatchKind rq ≠ .leasePrimary) :
+    (hnl : dispatchKind rq ≠ .leasePrimary) (hnc : dispatchKind rq ≠ .compaction) :
     kvOwnPre true E Ch c rq log T X Pre Q Post cl bkRd ∗ chainRes c a info ⊢
       mPreKL E Ch c a info rq log E.lg T X Pre Q Post ∗ bkRTOf E := by
   iintro ⟨H, Hres⟩
   iunfold kvOwnPre at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, -, Hrt, Hc⟩
+  isimp only [cmpLoanRev_other _ E rq hnc] at Hc
   ihave Hc := cPreKL_nonLP_le hnl $$ Hc
   icases bkRTOf_intro E B $$ [$Htie $Hrt] with ⟨Htie, Hrt⟩
   isplitr [Hrt]
@@ -1013,18 +1022,48 @@ theorem kvOwnPre_mPreK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterfac
     iexact Hc
   iexact Hrt
 
-/-- **For `Compaction`**: `mPre` from `kvOwnPre true` and the chain's resources, the reader token aside (the
-write-back token dropped: the store's own write takes none; the KV writer's close fed its input,
-`csContractK_to_A`). -/
+/-- The compaction branch gives the method exactly the right contract for
+the current environment. Ordinary requests use the log-preserving close. -/
+theorem kvOwnPre_mPreCmp (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
+    {X : Outcome → Prop} (Pre Q Post : IProp GF) (rev : w64)
+    (hk : dispatchKind rq = .compaction) (hs : rq.compaction = some rev)
+    (hkeep : closeOk c rq log E.lg T X log) :
+    kvOwnPre true E Ch c rq log T X Pre Q Post cl bkRd ∗ chainRes c a info ⊢
+      mPreCmp (cmpUseLoan E) E c a info log rev Pre Q Post ∗ bkRTOf E := by
+  iintro ⟨H,Hres⟩
+  iunfold kvOwnPre at H
+  icases H with ⟨Hw,Hll,Hrd,%B,Hbk,Htk,Hhk,Htie,-,Hrt,Hc⟩
+  icases bkRTOf_intro E B $$ [$Htie $Hrt] with ⟨Htie,Hrt⟩
+  isplitr [Hrt]
+  · iunfold mPreCmp
+    iframe Hw Hll Hrd Hres
+    iexists B
+    iframe Hbk Htk Hhk Htie
+    cases he : cmpUseLoan E with
+    | true =>
+      isimp only [cmpLoanRev, hk, he, hs, and_self, ↓reduceIte] at Hc
+      iexact Hc
+    | false =>
+      isimp only [cmpLoanRev, he, Bool.false_eq_true, and_false, ↓reduceIte] at Hc
+      have hnl : dispatchKind rq ≠ .leasePrimary := by rw [hk]; decide
+      ihave Hc := cPreKL_nonLP_le hnl $$ Hc
+      simp only [cmpCS, ↓reduceIte]
+      iapply csContractK_to_A _ _ _ _ _ _ _ _ _ _ _ hkeep
+      iapply cPreK_true $$ Hc
+  iexact Hrt
+
+/-- Administrative methods retain the ordinary critical section. -/
 theorem kvOwnPre_mPre {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
     {X : Outcome → Prop} (Pre Q Post : IProp GF) (hkeep : closeOk c rq log E.lg T X log)
-    (hnl : dispatchKind rq ≠ .leasePrimary) :
+    (hnl : dispatchKind rq ≠ .leasePrimary) (hnc : dispatchKind rq ≠ .compaction) :
     kvOwnPre true E Ch c rq log T X Pre Q Post cl BLf ∗ chainRes c a info ⊢
       mPre E c a info log Pre Q Post BLf ∗ bkRTOf E := by
   iintro ⟨H, Hres⟩
   iunfold kvOwnPre at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, -, Hrt, Hc⟩
+  isimp only [cmpLoanRev_other _ E rq hnc] at Hc
   ihave Hc := cPreKL_nonLP_le hnl $$ Hc
   icases bkRTOf_intro E B $$ [$Htie $Hrt] with ⟨Htie, Hrt⟩
   isplitr [Hrt]
@@ -1041,11 +1080,12 @@ lessor's grant, `grantPre`): `mPreW` from `kvOwnPre true` and the chain's resour
 theorem kvOwnPre_mPreW {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (T : List w64)
     {X : Outcome → Prop} (Pre Q Post : IProp GF) (hkeep : closeOk c rq log E.lg T X log)
-    (hnl : dispatchKind rq ≠ .leasePrimary) :
+    (hnl : dispatchKind rq ≠ .leasePrimary) (hnc : dispatchKind rq ≠ .compaction) :
     kvOwnPre true E Ch c rq log T X Pre Q Post cl BLf ∗ chainRes c a info ⊢ mPreW E c a info log Pre Q Post BLf := by
   iintro ⟨H, Hres⟩
   iunfold kvOwnPre at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hwt, Hrt, Hc⟩
+  isimp only [cmpLoanRev_other _ E rq hnc] at Hc
   ihave Hc := cPreKL_nonLP_le hnl $$ Hc
   iunfold mPreW
   iframe Hw Hll Hrd Hres

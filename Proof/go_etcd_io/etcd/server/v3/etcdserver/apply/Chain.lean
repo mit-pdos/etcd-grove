@@ -2517,6 +2517,41 @@ def mPostV (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
     (Pre Post : IProp GF) (φ : Prop) : IProp GF :=
   iprop(kvOwn E log ∗ chainRes c a info ∗ cPost v3 Pre Post φ ∗ bkRTOf E)
 
+/-- I-L. Each half of the compaction right is an eighth of the revision. -/
+def cmpLoanHalf (E : AEnv GF) (c : Int) : IProp GF :=
+  ghostVar E.γs.cr (1 : Qp).half.half.half c
+
+def cmpShare (loan : Bool) : Qp :=
+  if loan = false then (1 : Qp).half.half else (1 : Qp).half.half.half
+
+def cmpRight (loan : Bool) (E : AEnv GF) (c : Int) : IProp GF :=
+  ghostVar E.γs.cr (cmpShare loan) c
+
+/-- I-L. With a shared writer, a successful Compact borrows the second half
+of the right from the hook. The caller puts the new revision back after the
+physical write. Errors leave the initial resource untouched. -/
+def cmpCS (loan : Bool) (E : AEnv GF) (P Pre Q Post : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) (rev : w64) : IProp GF :=
+  if loan = false then csContractA P E.f Pre Q Post BL
+  else iprop(Pre ∗ ⌜E.f ≠ func.nil⌝ ∗ ∃ c : Int,
+    mvcc.api.hookRun P E.f Pre iprop(Q ∗ cmpLoanHalf E c) BL ∗
+      (⌜c < sint.Z rev⌝ -∗ Q ∗ cmpLoanHalf E (sint.Z rev) ={⊤}=∗ P ∗ Post))
+
+open Classical in
+/-- The ordinary backend has no rest-bucket invariant. The installed writer
+keeps half of the compaction right at the batch lock. This is a proof choice
+from the environment and introduces no runtime test. -/
+def cmpUseLoan (E : AEnv GF) : Bool :=
+  if E.PrB = fun _ _ => iprop(True) then false else true
+
+/-- Only the dispatched v3 Compact can borrow the link's revision share. -/
+def cmpLoanRev (v3 : Bool) (E : AEnv GF) (rq : IRRModel) : Option w64 :=
+  if v3 = true ∧ dispatchKind rq = .compaction ∧ cmpUseLoan E = true then rq.compaction else none
+
+theorem cmpLoanRev_other (v3 : Bool) (E : AEnv GF) (rq : IRRModel)
+    (h : dispatchKind rq ≠ .compaction) : cmpLoanRev v3 E rq = none := by
+  simp [cmpLoanRev, h]
+
 /-- **The apply thread's resources at `log` with the contract of a write with `v3`**
 (`uberApplier.Apply`'s and `dispatch`'s, strict M1, 2026-11-05: `kvOwn` with the contract at the
 batch lock of the backend `kvBk` holds, and the backend's tokens for the components' writes). -/
@@ -2525,9 +2560,9 @@ def kvOwnPre (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRMode
     (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF := noRd) : IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
-      -- (2026-12-14, #84 7703922381) at `LeasePrimary` with `v3`, the lease-primary contract (`cPreKL`), at the
-      -- claim `cl` the apply thread holds (#92 7705547907)
-      cPreKL v3 Ch c rq log E.lg T X (E.Pk B) E.f Pre Q Post (BLf B) B E.γck cl)
+      (match cmpLoanRev v3 E rq with
+       | some rev => cmpCS true E (E.Pk B) Pre Q Post (BLf B) rev
+       | none => cPreKL v3 Ch c rq log E.lg T X (E.Pk B) E.f Pre Q Post (BLf B) B E.γck cl))
 
 /-- I-L. (D67 lead 24, #92 7684477250) **A cluster save request** (`ClusterVersionSet`, `ClusterMemberAttrSet`): the
 kinds whose write the installed writer closes with `writerCluster_pre`'s one `rbCloseS`. -/
@@ -2919,11 +2954,9 @@ theorem ciSplit_of_at (E : AEnv GF) (Pre : IProp GF) (x : w64) :
 
 /-! ## The apply thread's compaction resources -/
 
-/-- **The apply thread's compaction resources at `c`** (strict M1, 2026-11-05: the draft's
-`cmpOwnA`): the store's open token and the compaction right's quarter of the compaction
-revision. -/
+/-- The apply thread holds the open token and its part of the compaction right. -/
 def cmpOwn (E : AEnv GF) (c : Int) : IProp GF :=
-  iprop(mvccOpen E.γ ∗ crOwn E.γs c)
+  iprop(mvccOpen E.γ ∗ cmpRight (cmpUseLoan E) E c)
 
 /-- **A successful compaction's channel fact** for the requester's `<-physc` (the draft's
 `cmpChanA`). -/
@@ -2959,26 +2992,6 @@ def cmpAnswerIs (c : Chain) (crev : Int) (rev : w64) (resp : Loc) (ch : GoChan)
   else
     iprop(⌜resp = null ∧ ch = chan.nil ∧ trace = null⌝ ∗
       txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt err)
-
-/-- I-L. Each half of the compaction right is an eighth of the revision. -/
-def cmpLoanHalf (E : AEnv GF) (c : Int) : IProp GF :=
-  ghostVar E.γs.cr (1 : Qp).half.half.half c
-
-def cmpShare (loan : Bool) : Qp :=
-  if loan = false then (1 : Qp).half.half else (1 : Qp).half.half.half
-
-def cmpRight (loan : Bool) (E : AEnv GF) (c : Int) : IProp GF :=
-  ghostVar E.γs.cr (cmpShare loan) c
-
-/-- I-L. With a shared writer, a successful Compact borrows the second half
-of the right from the hook. The caller puts the new revision back after the
-physical write. Errors leave the initial resource untouched. -/
-def cmpCS (loan : Bool) (E : AEnv GF) (P Pre Q Post : IProp GF)
-    (BL : Loc → backend.RView → IProp GF) (rev : w64) : IProp GF :=
-  if loan = false then csContractA P E.f Pre Q Post BL
-  else iprop(Pre ∗ ⌜E.f ≠ func.nil⌝ ∗ ∃ c : Int,
-    mvcc.api.hookRun P E.f Pre iprop(Q ∗ cmpLoanHalf E c) BL ∗
-      (⌜c < sint.Z rev⌝ -∗ Q ∗ cmpLoanHalf E (sint.Z rev) ={⊤}=∗ P ∗ Post))
 
 def mPreCmp (loan : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (log : mvcc.Log) (rev : w64) (Pre Q Post : IProp GF) : IProp GF :=

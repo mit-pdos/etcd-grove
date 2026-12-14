@@ -43,8 +43,9 @@ def apply.bkToks (v3 : Bool) (E : AEnv GF) (Ch : apply.KChan GF) (c : apply.Chai
     (T : List w64) (X : Outcome → Prop) (Pre Q Post : IProp GF) (cl : w64)
     (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF := apply.noRd) : IProp GF :=
   iprop(∀ B : mvcc.KBReal, E.BkTie B -∗ E.BkTie B ∗ apply.bkWT B ∗ apply.bkRT B ∗
-    -- (I-L; D67 step 3b, the chain) the hook's run lent `B`'s read
-    (if v3 then iprop(mvcc.api.hookRun (E.Pk B) E.f Pre Q (BLf B) ∗
+    (match apply.cmpLoanRev v3 E rq with
+     | some rev => iprop(Pre -∗ apply.cmpCS true E (E.Pk B) Pre Q Post (BLf B) rev)
+     | none => if v3 then iprop(mvcc.api.hookRun (E.Pk B) E.f Pre Q (BLf B) ∗
        -- (2026-12-14, #84 7703922381) at `LeasePrimary`, the lease-primary write's close (`apply.lpCl`)
        (if apply.dispatchKind rq = .leasePrimary then apply.lpCl (E.Pk B) Q Post B E.γck cl else
        (Q -∗ ∃ x : Ch.X, Ch.I x ∗ (((Ch.I x ∗ ⌜apply.closeOk c rq log E.lg T X log⌝) ∨ ∃ pend, Ch.O pend x ∗
@@ -160,14 +161,22 @@ theorem apply.kvOwnPre_of_toks {BLf : mvcc.KBReal → Loc → backend.RView → 
   iframe Hw Hll Hrd
   iexists B
   iframe Hmb Htk Hhk Htie Hwt Hrt
-  cases v3
-  · simp only [apply.cPreKL, apply.cPreK, Bool.false_eq_true, false_and, ↓reduceIte]
-    iexact HPre
-  · by_cases hk : apply.dispatchKind rq = .leasePrimary
-    · simp only [apply.cPreKL, hk, and_self, ↓reduceIte, apply.cPreLP] at *
-      iframe HPre Hc
-    · simp only [apply.cPreKL, hk, and_false, ↓reduceIte, apply.cPreK, apply.csContractK] at *
-      iframe HPre Hc
+  cases he : apply.cmpLoanRev v3 E rq with
+  | some rev =>
+    isimp only [he] at Hc
+    simp only [he]
+    iapply Hc $$ HPre
+  | none =>
+    isimp only [he] at Hc
+    simp only [he]
+    cases v3
+    · simp only [apply.cPreKL, apply.cPreK, Bool.false_eq_true, false_and, ↓reduceIte]
+      iexact HPre
+    · by_cases hk : apply.dispatchKind rq = .leasePrimary
+      · simp only [apply.cPreKL, hk, and_self, ↓reduceIte, apply.cPreLP] at *
+        iframe HPre Hc
+      · simp only [apply.cPreKL, hk, and_false, ↓reduceIte, apply.cPreK, apply.csContractK] at *
+        iframe HPre Hc
 
 /-- I-L. (D67 lead 24) `kvOwnPre_of_toks` at either write. -/
 theorem apply.kvOwnPreO_of_toks {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (cc v3 : Bool) (E : AEnv GF)

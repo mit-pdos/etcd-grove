@@ -516,7 +516,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
     simp only [apply.adminDone, Bool.false_eq_true, ↓reduceIte]
     iexact Hown
   (try wp_auto)
-  icases apply.kvOwnPre_mPre E _ c (GoInterface.ok ai) info _ log _ Pre Q Post (apply.closeOk_admin _ _ _ _ _ Hadmk) (fun hk => by unfold apply.adminKindOk at Hadmk; rw [hk] at Hadmk; exact Hadmk) $$ [Hkv Hres] with ⟨Hm, Hrt⟩
+  icases apply.kvOwnPre_mPre E _ c (GoInterface.ok ai) info _ log _ Pre Q Post (apply.closeOk_admin _ _ _ _ _ Hadmk) (fun hk => by unfold apply.adminKindOk at Hadmk; rw [hk] at Hadmk; exact Hadmk) (fun hk => by unfold apply.adminKindOk at Hadmk; rw [hk] at Hadmk; exact Hadmk) $$ [Hkv Hres] with ⟨Hm, Hrt⟩
   · iframe Hkv Hres
   ihave Hx : apply.adminExtra E γa rq hh Pre $$ [Hx]
   · simp only [↓reduceIte]; iexact Hx
