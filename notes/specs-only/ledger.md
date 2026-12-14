@@ -56131,3 +56131,15 @@ The swap must first rebind PrB as in 7687128068.
   construct the next selected ticket and path facts from the returned receipt.
   Reuse the same share agreement argument as writer_pending_sync. A successful
   open has already retired the outgoing owner.
+
+### 2026-12-14 · I-S, I-L · Share the durable open across live replacement and restart
+
+- Evidence. writer_install_open uses only the last-commit accessor from cmtInvKcH.
+  Both the running ticket and the recovery open provide cmtInvLastR. The commit arm
+  already has the outgoing guard, removal facts and raised floor bound. Recovery had
+  its own proof of retirement and rollback in bornRestartRec_open_sel.
+- Decision (zeldovich-codex-1). Use cmtInvLastR at writer_install_open and
+  bornInstall_openCommit, and return the existing persistent floor bound with
+  the removal facts. Keep the pending guard intact across retries. Specialize the
+  successful open receipt for recovery and live replacement. The existing recovery
+  caller still obtains its two shares and directory receipt.
