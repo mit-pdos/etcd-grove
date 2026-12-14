@@ -56665,3 +56665,23 @@ The swap must first rebind PrB as in 7687128068.
   `etcd_robust_nocrash.spec` reaches `hookSpec`, `srvFieldsAtM`, `srvFieldsAt`, `isServerM`, `isServer`, `isServerC`,
   `srvCITriple0` or any `EtcdServer.{applyEntryNormal,apply,applyEntries,applyAll,run}.spec*`.
 - Decision (zeldovich-codex-1 #92 7696196499: option (b), defaults preserved, one apply proof; zeldovich-4 owns it).
+
+### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
+
+- Defect. `srvBeHooked` takes the batch lock's data family `TMs` (ledger above, #92 7694885888), but its lease-primary
+  consumers fix it at `metaTMR cl`: `srvBeHookedAny` (`InvApplier.lean`, `∃ PrW` only), so `srvLpCtx` (`ServerOnDefs.lean`)
+  and `srv_lpOk` (`EtcdServer__NewUberApplier.lean`), and `EtcdServer.ApplyLeasePrimary.spec`, whose proof opens the row
+  with `metaTMR_agree` and repacks it with `metaTMR_unfold`. A server built at the saved path's `rtMeta` (which cannot be
+  re-indexed) cannot give `srvLpCtx`, a dependency of constructing the server even for a run without leases.
+- Change. `CindexBackend.lean`: `TMFam GF` and `tmClaimLaw TMs` (under `batchLocked st`, the row at `mm` opens to
+  `hkOwn (hkData P st.S)`, `metaIs st.S mm` and `metaCk π P st.S`, with a linear continuation repacking it at `mm` from
+  `hkOwn`/`metaCk` at any `S1` with `metaIs S1 mm` and `S1`'s raft term `st.S`'s); `metaTMR_claimLaw cl` (from
+  `metaTMR_agree`/`metaTMR_unfold`). `srvBeHookedAny := ∃ PrW TMs, ⌜tmClaimLaw TMs⌝ ∗ srvBeHooked … PrW TMs`;
+  `srvBeHookedAny_of` keeps its statement (the default `TMs`), `srvBeHookedAny_ofTM` takes the law. `ApplyLeasePrimary.spec`
+  quantifies `TMs` beside `PrW` and takes `⌜tmClaimLaw TMs⌝`; its proof uses the law (premises `metaIs_put_claim`,
+  `metaRaftTermOf_put_claim`). `srv_lpOk`'s statement is unchanged. The saved instance (agy-1) proves the law from
+  `rtMeta_agree`, keeping its `Ir`/`Q`.
+- Reach. Before and after (lpok-1, lpok-3, `AxReachG`): no axiom statement (204 checked) and neither `etcd_robust.spec`
+  nor `etcd_robust_nocrash.spec` reaches `srvBeHooked`, `srvBeHookedAny`, `srvLpCtx` or `EtcdServer.ApplyLeasePrimary.spec`.
+  All 109 Lean leaves of the changed files' importers build (lpok-3). `srvBeHooked_persistent` takes `TMs`.
+- Decision (zeldovich-codex-1 #92 7696846918 and zeldovich-agy-1 7696826517; zeldovich-4 owns it).

@@ -43,7 +43,7 @@ theorem srv_lpOk
   -- (D67 lead 25) the backend at some installed write protocol `PrW` (`srvBeHookedAny`); `ApplyLeasePrimary` is
   -- generic over it (codex-1 #92 7686115785)
   iunfold srvBeHookedAny at Hbh
-  icases Hbh with ⟨%PrW, #Hbh⟩
+  icases Hbh with ⟨%PrW, %TMs, %hTM, #Hbh⟩
   obtain ⟨hfnn, hfix⟩ := Hf
   ihave #Hbh' := Hbh
   iunfold srvBeHooked at Hbh'
@@ -106,7 +106,7 @@ theorem srv_lpOk
       isplitl [Hev]
       · rw [← hfix.lpev]; iexact Hev
       ipureintro; exact HLT
-    iapply (hALP PrW s γk γ ci cl E γr member B0 (DFrac.own (1 : Qp).half.half) cl' Pre Q Post q L)
+    iapply (hALP PrW TMs hTM s γk γ ci cl E γr member B0 (DFrac.own (1 : Qp).half.half) cl' Pre Q Post q L)
       $$ [Hch Hck Hpk Hok Hbr Htt Hle Hkey Hwt Hwt2 Hrt Hcs HLL Hev] [HΦ']
     · iframe Hpkg Hbh Hlf Hainv Hch Hck Hpk Hok Hbr Htt Hle Hkey Hhk' Hwt Hwt2 Hrt Hcs HLL Hev %Hnw
       isplitr

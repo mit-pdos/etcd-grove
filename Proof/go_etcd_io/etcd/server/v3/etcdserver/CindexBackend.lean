@@ -478,6 +478,42 @@ theorem metaTMR_agree (cl : Cluster) (π : ApplyPhys) (γ : BNames) {P : BParams
   ipureintro
   exact metaIs_of_hkData hP Heq Hm
 
+/-- (2026-12-14, #92 7696846918; ledger "The lease-primary claim write is generic in the batch lock's data family") The
+batch lock's data family: `metaTMR cl`'s shape (`π γB P Ir Q mm`), what `srvBeHooked`'s `TMs` ranges over. -/
+abbrev TMFam (GF : BundledGFunctors) : Type :=
+  ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF
+
+/-- (2026-12-14, #92 7696846918) **The claim write's law of a data family `TMs`**: under the batch lock at `st`, the
+row at `mm` opens to the hook keys' client half at `st.S`, `mm` its meta keys and the batch lock's half of the claim
+ghost at `st.S`, with a continuation that repacks the row at `mm` from the hook keys and the claim ghost at any `S1`
+with the same meta keys and raft-term key (`ApplyLeasePrimary`'s claim put). -/
+def tmClaimLaw (TMs : TMFam GF) : Prop :=
+  ∀ (π : ApplyPhys) (γB : BNames) (P : BParams) (Ir : IProp GF) (Q : w64 → IProp GF), ciKeys P →
+  ∀ (b : Loc) (st : BSess) (mm : MetaCI),
+    batchLocked (GF := GF) γB P b st ∗ TMs π γB P Ir Q mm ⊢
+      iprop(batchLocked γB P b st ∗ hkOwn γB (hkData P st.S) ∗ ⌜metaIs st.S mm⌝ ∗ metaCk π P st.S ∗
+        (∀ S1 : Data, hkOwn γB (hkData P S1) -∗ ⌜metaIs S1 mm⌝ -∗
+          ⌜metaRaftTermOf S1 = metaRaftTermOf st.S⌝ -∗ metaCk π P S1 -∗ TMs π γB P Ir Q mm))
+
+/-- `metaTMR cl` (`srvBeHooked`'s default `TMs`) has the claim write's law (`metaTMR_agree`, `metaTMR_unfold`). -/
+theorem metaTMR_claimLaw (cl : Cluster) : tmClaimLaw (GF := GF) (@metaTMR _ _ _ _ _ cl) := by
+  intro π γB P Ir Q hP b st mm
+  iintro H
+  icases metaTMR_agree cl π γB hP b st mm Ir Q $$ H with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, HIrQ⟩
+  iframe Hlk Hhk HLck
+  isplitr
+  · ipureintro; exact Hmm
+  iintro %S1 Hhk1 %Hm1 %Hr1 HLck1
+  rw [metaTMR_unfold]
+  isplitl [Hhk1 HLck1]
+  · iexists S1
+    iframe Hhk1 HLck1
+    isplitr
+    · ipureintro; exact Hm1
+    rw [Hr1]
+    iexact Hrk
+  · iexact HIrQ
+
 /-- (d6 step 4a) The default `Q`'s mover. -/
 theorem metaTMR_Q_true :
     ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ (iprop(True) : IProp GF) ==∗ iprop(True)) := by
