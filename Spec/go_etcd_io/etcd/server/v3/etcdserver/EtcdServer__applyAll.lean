@@ -247,8 +247,7 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
     (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
     (tag0 : Option Nat := none)
     (RtC : Cluster → w64 → w64 → IProp GF := fun _ _ _ => iprop(True))
-    -- (ledger "Amendment D1 run channel and row") the applier's channel and backend row, before (at `E`, `γ`) and
-    -- after (at `E'`, `γ'`) the swap, as `specBatch`'s
+    -- The two jobs share the same families. Replacement returns them at the new names.
     (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
     (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) : Prop :=
   match lent with
