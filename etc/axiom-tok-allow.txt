@@ -513,26 +513,20 @@ entry Perennial.EtcdGrove.bootstrap.wp_proof_dist 3:R:produced2/consumed1,7:Last
 entry Perennial.EtcdGrove.etcd_dist.NewPeerHandler_dist.wp_proof 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF  as `leaseTimeToLive`'s entry above (`R`: `backend.hkcLaw`'s frame), inside the consumed `srvPeerServeOk`'s server handles
 entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 3:R:produced2/consumed1,7:Last:backend.Data→IPropGF  as `leaseTimeToLive`'s entry above (`R`: `backend.hkcLaw`'s frame), inside `memberUpL`/`memberUpOnL`'s server handles
 
-# --- (robust-int r16-r40 landing, 2026-12-14; PENDING coordinator-E's approval, #91 7705478640: not a ruling; proposed by zeldovich-4) the four server-view rows whose
+# --- (robust-int r16-r40 landing, 2026-12-14; approved by coordinator-E, #91 7708177814) the four server-view rows whose
 # statements reach the mvcc store's backend handle at the batch lock's installed bucket predicate (D67 lead 14/15, G1,
 # `0ffb9550ace`, merged in robust-int r20; ledger notes/specs-only/ledger.md "I-B, I-L. The fresh boot's storage keeps
 # the installed batch-lock hooks (W02 `rows`, G1)"): `mvccStorageFor`/the store's contracts hold
 # `□ ∃ Pr, backend.isBackend … Pr ∗ mvcc.rbUpdAll Pr`, and `mvccBackend_isBackend.law` returns `□ ∃ Pr, isBackend … Pr`.
-# One key, `7:Pr:GMapGoStringbackend.BktData→IPropGF`. Proposed reason, pending E's approval (#91 7705478640):
-# - `Pr` is the batch mutex's view of the rest buckets: the lock invariant `batchFree … Pr` holds `Pr (rbData P st.S)`,
-#   and the hook triple (`hooksSpecH`, `InvBackend.lean:1781-1912`) and the commit law (`cmtLastLawR`, :2797) take
-#   `Pr (rbData P st.S)` and give back `Pr (rbData P st'.S)`, one for one, at the same lock session. These are the
-#   walk's consumed/produced pairs; the rest are `Pr` passed as an argument to `isBackend`/`isBackendXH`/`cmtInvMH`/
-#   `cmtLastLawR`/`hooksSpecH`, cut at `--depth=14` (plain `def`s, not opaques: the "stuck term" findings).
-# - The `∃` is the producer's (the server instantiates it at its installed `srvPr`): the holder of the handle cannot
-#   choose `Pr` and learns of it only `rbUpdAll Pr` (`□ ∀ r k, Pr v0 ={⊤}=∗ Pr (rbDel v0 leaseName k)`), which the
-#   producer proved (`SrvPrNoGrant.srvPr_rbUpdAll_noGrant`). So a `Pr` instance can only come out of the lock (`Lock`
-#   gives the one the invariant held) and go back into it; no `Pr` is produced from nothing, and no other resource is
-#   obtained from one. As for `Pkh`/`Sv`/`Hk` (E 7666363213), the handle is a consumed persistent premise and the Go of
-#   these functions never calls the hook or takes the batch lock.
-# - Before G1 the same handle was at the fixed default `Pr := True` (no binder, no key); the existential claims less of
-#   the backend than a fixed `Pr` would (the tcb rows moved with it and were approved, E 7693014410/7693197170).
-entry Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.wp_proof 7:Pr:GMapGoStringbackend.BktData→IPropGF  pending E's approval (#91 7705478640), not a ruling; proposed reason (the section header above): the batch lock's installed bucket predicate, existential at the producer (`srvPr`), carried in and out of the lock one for one by the hook triple and `cmtLastLawR`; the holder knows only `rbUpdAll Pr`
-entry Perennial.EtcdGrove.EtcdServer.rangeStream.wp_proof 7:Pr:GMapGoStringbackend.BktData→IPropGF  as `leaseTimeToLive`'s entry above (pending E's approval, #91 7705478640)
-entry Perennial.EtcdGrove.etcd_dist.NewPeerHandler_dist.wp_proof 7:Pr:GMapGoStringbackend.BktData→IPropGF  as `leaseTimeToLive`'s entry above, inside the consumed `srvPeerServeOk`'s server handles (pending E's approval, #91 7705478640)
-entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 7:Pr:GMapGoStringbackend.BktData→IPropGF  as `leaseTimeToLive`'s entry above, inside `memberUpL`/`memberUpOnL`'s server handles (pending E's approval, #91 7705478640)
+# One key, `7:Pr:GMapGoStringbackend.BktData→IPropGF`. coordinator-E's reason (#91 7708177814), verbatim:
+# `Pr` is the batch mutex's view of the rest buckets: the lock invariant holds `Pr (rbData P st.S)`, and the hook
+# triples and `cmtLastLawR` take it and return `Pr (rbData P st'.S)` one for one within a lock session. The `∃ Pr` is
+# the producer's (`srvPr`); a holder knows only `rbUpdAll Pr`, proved by `srvPr_rbUpdAll_noGrant`. So a `Pr` comes out
+# of the lock and goes back into it, and nothing is minted or duplicated. The handle is a consumed persistent premise of
+# these four server-view axioms, whose Go never takes the batch lock or runs the hook (as for `Pkh`/`Sv`/`Hk`, E #84
+# 7666363213). Source: D67 G1 `0ffb9550ace`; ledger :54589; #92 7679662146. Approved by coordinator-E for Upamanyu, #91
+# (this post).
+entry Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.wp_proof 7:Pr:GMapGoStringbackend.BktData→IPropGF  `Pr` is the batch mutex's view of the rest buckets: the lock invariant holds `Pr (rbData P st.S)`, and the hook triples and `cmtLastLawR` take it and return `Pr (rbData P st'.S)` one for one within a lock session. The `∃ Pr` is the producer's (`srvPr`); a holder knows only `rbUpdAll Pr`, proved by `srvPr_rbUpdAll_noGrant`. So a `Pr` comes out of the lock and goes back into it, and nothing is minted or duplicated. The handle is a consumed persistent premise of these four server-view axioms, whose Go never takes the batch lock or runs the hook (as for `Pkh`/`Sv`/`Hk`, E #84 7666363213). Source: D67 G1 `0ffb9550ace`; ledger :54589; #92 7679662146. Approved by coordinator-E for Upamanyu, #91 (this post). (#91 7708177814)
+entry Perennial.EtcdGrove.EtcdServer.rangeStream.wp_proof 7:Pr:GMapGoStringbackend.BktData→IPropGF  as `leaseTimeToLive`'s entry above (E, #91 7708177814)
+entry Perennial.EtcdGrove.etcd_dist.NewPeerHandler_dist.wp_proof 7:Pr:GMapGoStringbackend.BktData→IPropGF  as `leaseTimeToLive`'s entry above, inside the consumed `srvPeerServeOk`'s server handles (E, #91 7708177814)
+entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 7:Pr:GMapGoStringbackend.BktData→IPropGF  as `leaseTimeToLive`'s entry above, inside `memberUpL`/`memberUpOnL`'s server handles (E, #91 7708177814)
