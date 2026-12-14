@@ -302,7 +302,7 @@ theorem run_job_body (links : ReadNames → Nat → GName → TLink GF)
     omega
   -- (I-L; option (b) C1) the load row at the mirror and the triples' kit, at the defaults
   ihave #HsupC := ciLoadSupC_of_sup C.γr.raft.raft.cl B.γ st rtm $$ Hsup
-  ihave #Hkit0 : ciTripKit (srvCITriple0 C.γr.raft.raft.cl) C.γr.raft.raft.cl B.γ st γn rtm $$ []
+  ihave #Hkit0 : ciTripKit (srvCITriple0 C.γr.raft.raft.cl) C.γr.raft.raft.cl γn rtm $$ []
   · iapply ciTripKit_zero
   ihave #Hraise0 : ciRaiseKit (srvCIP C.γr.raft.raft.cl B.γ.reg B.γ.dn) γn rtm $$ []
   · iapply ciRaiseKit_srv
