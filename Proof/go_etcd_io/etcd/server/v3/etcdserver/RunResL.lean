@@ -35,10 +35,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`applyResR` at the start mode**: the snapshot path's resources `srvSnapOwnL lent` (at `none` `applyResR`'s text, by
 `rfl`; stated there, `EtcdServer__run.lean` being a proof module). -/
-def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryModel) : IProp GF :=
+def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryModel)
+    (NX : Prop := lease.leasesNoExpiry) : IProp GF :=
   iprop(∃ (B : ApplyBe GF) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
       (sa : auth.AuthState) (g : w64),
-    ⌜beSucc C.γ C.E B.γ B.E⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr ∗
+    ⌜beSucc C.γ C.E B.γ B.E⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr NX ∗
     epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗ epConfState C.ep cs ∗
     epCsAt C.ρ.raft (ghostOf rp A) cs ∗
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThread B.γ st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
@@ -62,7 +63,7 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (rp : 
       uint.Z C.ai₀ + rp.A₀.length + 1 < 2 ^ 64⌝)
 
 /-- **`applyAll.specSnapM lent`'s arms as one statement** (see the file header; `specSnapU_of_M`). -/
-abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF)) : Prop :=
+abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF)) (NX : Prop := lease.leasesNoExpiry) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (b : GoInterface) (ep ap : Loc) (es : GoSlice) (sn : Loc)
     (sv : SnapshotM) (rac nc : GoChan) (st : ApplyState) (ai at0 a t : w64) (cs : Loc)
@@ -87,7 +88,7 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF)) : Prop :=
   ¬ clusterNoSnap γr.raft.raft.cl →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ciRaftTerm γ.ci rtm ∗
-      isServerM s γ ci TM E ρ γr ∗ isServerApplyAll s γr ∗ srvMemberIDAddr s ↦□ nid ∗
+      isServerM s γ ci TM E ρ γr (NX := NX) ∗ isServerApplyAll s γr ∗ srvMemberIDAddr s ↦□ nid ∗
       taEntriesAddr ap ↦□ es ∗ es ↦*□ ([] : List Loc) ∗
       taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
       (letI := srvStor (GF := GF) γr.raft.raft; iprop(snapshotCert γr.raft.raft.cl srvClusterN (snapTrip sv sv.Metadata'.ConfState'.lists) ∗
@@ -126,7 +127,7 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF)) : Prop :=
       ∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
         (st' : ApplyState) (A' : List EntryModel) (cs' : Loc),
         ⌜beSucc γ E γ' E'⌝ ∗
-        ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr ∗ srvApRes s γr A' ∗
+        ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr (NX := NX) ∗ srvApRes s γr A' ∗
         srvRLogLb γr.raft A' ∗
         epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
         epConfState ep cs' ∗ epCsAt ρ.raft A' cs' ∗
@@ -145,9 +146,9 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF)) : Prop :=
           lastTermIs A' sv.Metadata'.Term'⌝ }}
 
 /-- `applyAll.specSnapM lent` gives its uniform reading. -/
-theorem EtcdServer.applyAll.specSnapU_of_M (lent : Option (SrvLent GF))
-    (h : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent) :
-    EtcdServer.applyAll.specSnapU (hG := hG) lent := by
+theorem EtcdServer.applyAll.specSnapU_of_M (lent : Option (SrvLent GF)) {NX : Prop}
+    (h : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent NX) :
+    EtcdServer.applyAll.specSnapU (hG := hG) lent NX := by
   cases lent with
   | none =>
     intro s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm
