@@ -153,7 +153,8 @@ naming it, the backend's file there, the store's ticket back at the image's inde
 def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (A' : List EntryModel) (dd : GoString)
     (S : SrvStore GF) (γn : NetNames GF) (t : Loc) (c : TrN GF) (idm : w64) (lp al ast cl : Loc)
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) (qo : Option Qp := none) :
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) (qo : Option Qp := none)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) :
     IProp GF :=
   iprop(∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
       (st' : ApplyState) (d' : mvcc.KBReal) (x' : apply.ApplyKV) (cs' : Loc) (L : List w64) (is J' : Fs.Ino),
@@ -165,7 +166,7 @@ def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
       (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L) ∧
       -- (I-L; D67 lead 10) `ci.be = s.be` at the new backend (`ci.SetBackend(newbe)`, `s.be = newbe`)
       b' = srvBeIface d'.be⌝ ∗
-    isServerM s γ' ci TM' E' ρ γr (Lk := Lk) ∗
+    isServerM s γ' ci TM' E' ρ γr (Lk := Lk) (PrW := prs γr k0 γ'.ph.ls) ∗
     epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
