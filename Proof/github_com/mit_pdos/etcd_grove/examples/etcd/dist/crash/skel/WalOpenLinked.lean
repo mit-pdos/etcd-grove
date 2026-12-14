@@ -174,7 +174,16 @@ theorem walOpen (a : Inputs) :
         %n, Hpin, #Hhist, #Htorn, %ha, Hcf, %γm, #Hnm⟩
   ihave #Hlb0 : rnCommitLb γb x.σ.commit $$ []
   · iExactEq Hlb; rfl
-  imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot Hlb0 Hpend with ⟨#Hslot, #Hconvert, -⟩
+  ihave #Hboot' : walBootPin (GF := etcdDistGF) γf w $$ [Hboot]
+  · iExactEq Hboot; rfl
+  -- (I-W; WAL lead 84) the restart's floor-raise witness, by the boot arm at the open's full history
+  ihave #Hfz : floorNz (GF := etcdDistGF) γf $$ []
+  · obtain ⟨hnz0, -⟩ := original_read w Hs x.σ ha hr
+    obtain ⟨md, he⟩ := ha
+    iapply (floorNz_restart (GF := etcdDistGF) γf (md := md) hnz0)
+    rw [← he]
+    iexact Hboot'
+  imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot' Hlb0 Hpend with ⟨#Hslot, #Hconvert, -⟩
   -- (WAL lead 64) the member's conversions at this generation's floor `γf` (`floorMem` from `PinT`)
   ihave #Hcv : walPreConvR sd ((memberClD c d bl).γ.snapLoc id) (qfM c d bl i L) $$ []
   · iunfold walPreConvR
@@ -279,7 +288,7 @@ theorem walOpen (a : Inputs) :
       · ipureintro; exact hnz
       isplitr
       · rw [hσ]; iExactEq Hci; rfl
-      iframe Hbind Hslot Hconvert Hrows
+      iframe Hbind Hslot Hconvert Hrows Hfz
       isplitr
       · iexists γd; iexact HsdAt
       iexists γm; iExactEq Hnm; rfl

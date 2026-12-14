@@ -269,7 +269,8 @@ theorem facadeI_codeRLend_at (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF)
     iframe Hfr Hhd
     iunfold lendRecP at Hrp
     icases Hrp with ⟨-, #Hak, #Hrec, -⟩
-    iframe Hak Hrec
+    iframe Hak
+    iunfold WalU.depRecU; iexact Hrec
 
 /-- **`codeR_lend.law` at the boot-only realization of the member's parts** (E9; I-R, I-W; `bootstrap.go:677-681`), at
 the generation `L` the heap is at (`hG := ⟨G, atCtx L⟩`), at the deployment's local context (as `crashU`/`crashR`). See the module's docstring. -/

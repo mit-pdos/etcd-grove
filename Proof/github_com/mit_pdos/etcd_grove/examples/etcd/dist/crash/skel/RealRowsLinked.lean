@@ -93,6 +93,8 @@ def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
       walPinF γf (γw, γb) ∗
       (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ memberRowsD c d bl i ∗
       (∃ g : GName, WalKeepR.sdAtR γw g γf) ∗
+      -- (I-W; WAL lead 84) the restart's floor-raise witness, by the boot arm (`floorNz_restart`): the seam's `Hn`
+      floorNz γf ∗
       -- (WAL lead 81) the store's names of the member's torn flag (the restart's `nr` premise of `walKeepR_open`)
       ∃ γm : GName, WalKeepR.tornNmR γw (c.tornF (memberIdD d i)) γm)
 

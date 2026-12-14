@@ -292,7 +292,7 @@ theorem NewServer.wp_proofRCore
   haveI := Hp.1
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
-    Hdwd Hbwb Hbind Hcbw hNS
+    Hdwd Hbwb Hbind Hcbw Hhnl hNS
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   -- (m5a) the lease premise at the deployment's auth setting (`Hau`), the lessor's grant guard's key
   have HlbcOn : lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au := by rw [Hau]; exact Hlbc
@@ -1413,10 +1413,10 @@ theorem NewServer.wp_proofRCore
   -- (ledger "The restart mode's commit receipt is the generation's WAL bound") the node's WAL commit is the mode's `Cb`
   icases Hcbw i0 hw γrn $$ [HQs HQo] with ⟨HQs, HQo, #Hcbc⟩
   · iframe HQs HQo
-  -- (I-W; WAL lead 80) the floor raise's witness from a non-empty handed log: trivial here
-  ihave #Hhnw : □ (∀ l : List LogEntry, walCommitLb γrn.wal l -∗ ⌜l ≠ []⌝ -∗ (True : IProp GF)) $$ []
-  · iintro !> %l - -; itrivial
-  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half KL.Sd KL.Cb $$ [Hwth Hwapp Hrd2]
+  -- (I-W; WAL lead 84) the floor raise's witness from a non-empty handed log: the seam's `hn.law`
+  icases Hhnl i0 hw γrn $$ [HQs HQo] with ⟨HQs, HQo, #Hhnw⟩
+  · iframe HQs HQo
+  ihave Hwth : rnWalTokA γrn (srvRAddr s) (1 : Qp).half KL.Sd KL.Cb KL.Hn $$ [Hwth Hwapp Hrd2]
   · iunfold rnWalTok at Hwth
     icases Hwth with ⟨%st0, #Hst0, Hwo⟩
     iunfold rnWalTokA
@@ -2531,7 +2531,7 @@ theorem NewServer.wp_proofRCore
   unfold srvBuiltRCL
   rw [show SrvLent.ownOpt (some (KL.modeAt s γrn.commit0)) = KL.Sd from rfl,
     show SrvLent.cbOpt (some (KL.modeAt s γrn.commit0)) = KL.Cb from rfl,
-    show SrvLent.hnOpt (some (KL.modeAt s γrn.commit0)) = iprop(True) from rfl]
+    show SrvLent.hnOpt (some (KL.modeAt s γrn.commit0)) = KL.Hn from rfl]
   simp only [AuthC.isOn]
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (srvLink ρ.rd.raft.raft ρ.lw) $$ []
   · rw [HρRaft]; iexact HsCI

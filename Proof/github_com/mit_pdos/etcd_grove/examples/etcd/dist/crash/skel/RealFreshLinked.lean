@@ -298,7 +298,7 @@ theorem walHandover
   ihave Hpin2 : walPinPend (GF := etcdDistGF) γf ∗ floorMem (memberDataNU c d bl i).γr γf $$ [Hpin]
   · iExactEq Hpin; rfl
   icases Hpin2 with ⟨Hpin', #Hfm⟩
-  imod WalKeepR.walLbF_setFresh hns γf γw νk.ν.cm νk.γc $$ Hb0 H0' Hpin' with ⟨#Hpf, #Hconv, #HpK⟩
+  imod WalKeepR.walLbF_setFresh hns γf γw νk.ν.cm νk.γc $$ Hb0 H0' Hpin' with ⟨-, #Hconv, #HpK⟩
   ihave #Hnz := floorNz_fresh γf γw νk.γc νk.ν hns $$ Hb0 HpK
   have hk' := freshKeep_walCrash c d bl i a hlb L γd γf γn νk wh γB γK γw x hcl hsd' hmd hsl
   obtain ⟨hrk0, hrkx⟩ := hrk
@@ -333,10 +333,11 @@ theorem walHandover
       isplitl [Hho]
       · iExactEq Hho; rfl
       iexists νk, wh
-      iframe Hsd1 Hbind Halloc Hpf Hhd
+      iframe Hsd1 Hbind Halloc HpK Hhd
       iunfold lendRecP at Hrp
-      icases Hrp with ⟨-, #Hak, -⟩
-      iexact Hak
+      icases Hrp with ⟨-, #Hak, #Hrec, -⟩
+      iframe Hak
+      iunfold WalU.depRecU; iexact Hrec
     iExactEq Hcw
     show _ = a.codeWF L γw γf h
     rw [hcw]

@@ -84,6 +84,9 @@ structure RestartSeam (GF : BundledGFunctors) where
   Sd : w64 → IProp GF
   /-- I-W. The mode's durable WAL commit receipt (`modeAt`'s `Cb`; at the member the generation's WAL bound). -/
   Cb : Nat → IProp GF
+  /-- I-W (WAL lead 84). The mode's floor-raise witness (`modeAt`'s `Hn`, `SrvLent.Hn`; at the member `floorNz γf`),
+  which a non-empty handed log converts to (`hn.law`). -/
+  Hn : IProp GF
 
 /-- **The member's restart seams** (I-W, I-B, I-R): one per generation `L` and the stores' names `γw γd γf` that
 `codeImg` binds (the WAL keep's, the data store's, its floor), since the start mode's rows are the data store's at its
@@ -96,7 +99,7 @@ abbrev RestartSeams (GF : BundledGFunctors) : Type _ :=
 guarantee only at that server and commit (so that the mode's `memOk` can equate its ticket with the store's at them),
 and the local `SaveSnap` evidence the seam's snapshot hook `K.Sd` (member-start lead 22; I-S, I-W). -/
 def RestartSeam.modeAt (K : RestartSeam GF) (s : Loc) (c0 : Nat) : SrvLent GF :=
-  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm, K.Sd, K.Cb, iprop(True)⟩
+  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm, K.Sd, K.Cb, K.Hn⟩
 
 /-- **The ticket's bind at the server** (I-B, I-S; ledger 2026-12-12 (a) change 1, the coordinator's "law turning the
 pre-server ticket into `srvLiveTkS srv S c0`"): once `NewServer` has allocated `s` with its data directory field at
@@ -113,6 +116,14 @@ apply thread's `Release` reads). At the member: the WAL keep's pin `walPinF γf 
 abbrev RestartSeam.cb.law (K : RestartSeam GF) : Prop :=
   ∀ (i0 : Fs.Ino) (h : WalH GF) (γrn : RNNames GF),
     K.Qs i0 h ∗ K.Qo γrn ⊢ K.Qs i0 h ∗ K.Qo γrn ∗ □ (∀ j : Nat, rnCommitLb γrn.walK.γc j -∗ K.Cb j)
+
+/-- **The node's non-empty handed log is the mode's floor-raise witness** (I-W; WAL lead 84, ledger "The member's start
+modes carry `Hn := floorNz γf`"): what `restartFactsLaw` leaves (`Qs`) and what raft's start gives (`Qo`) convert a
+non-empty lower bound of the node's committed log to the seam's `Hn` (`rnWalTokA`'s last conjunct, which the snapshot's
+removal supply reads). At the member: a restart's boot arm (constant), a first start's live pin at the node's log. -/
+abbrev RestartSeam.hn.law (K : RestartSeam GF) : Prop :=
+  ∀ (i0 : Fs.Ino) (h : WalH GF) (γrn : RNNames GF),
+    K.Qs i0 h ∗ K.Qo γrn ⊢ K.Qs i0 h ∗ K.Qo γrn ∗ □ (∀ l : List LogEntry, walCommitLb γrn.wal l -∗ ⌜l ≠ []⌝ -∗ K.Hn)
 
 /-- **The WAL view raft's restart is at** (I-R, I-W; `NodeStartSpecR`'s): the durable state `S`, the records' hard
 state, no snapshot in progress, the committed log up to the records' base. -/

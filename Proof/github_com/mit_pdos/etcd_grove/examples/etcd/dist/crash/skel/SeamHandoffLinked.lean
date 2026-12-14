@@ -94,7 +94,7 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
         ⌜(σ.ents.map EntryModel.ofM).Pairwise
           (fun a b => uint.nat a.term ≤ uint.nat b.term ∧ uint.nat a.index < uint.nat b.index) ∧
           PlogWf S.base S.ents ∧ DurAgrees S (A₀.map EntryModel.toLE)⌝ ∗
-        □ (∀ n : RNNames etcdDistGF, ⌜n.walK = νk⌝ -∗ seamQo L γw n) := by
+        □ (∀ n : RNNames etcdDistGF, ⌜n.walK = νk⌝ -∗ seamQo L γw γf n) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI : CrashGS etcdDistGF := L.goose_crashGS
   letI := srvStor (GF := etcdDistGF) c.γ
@@ -105,7 +105,7 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
     infer_instance
   iintro Hpr Hnc #Hcl #Hsnap #Hl #Himg
   iunfold seamBasePr at Hpr
-  icases Hpr with ⟨⟨%γb, %xc, #Hbind, Hvac⟩, Hlc, Hp, %hb⟩
+  icases Hpr with ⟨⟨%γb, %xc, #Hbind, Hvac⟩, Hlc, Hp, %hb, #Hfz⟩
   icases (lc_split (n := 1) (m := 1)).1 $$ Hlc with ⟨Hl1, Hl2⟩
   iunfold seamPending at Hp
   icases Hp with ⟨%Hs0, %S0, %γs, %w, #Hinv, #Hsr, #Hgs, -, -, Hp, #Ho, Hw, Hpin,
@@ -191,6 +191,9 @@ theorem seamHandoff (L : GooseLocalGS etcdDistGF) (γw γf r : GName)
   unfold RNNames.wal
   rw [hn, hν.2.2]
   iframe Ha Hb Hhand
+  -- (I-W; WAL lead 84) a restart's witness is the boot arm: the conversion ignores the log
+  iintro !> %l - -
+  iexact Hfz
 
 /-- I-R, I-W, I-S. Consume both components of the chosen restart seam
 at the exact hook, member and generation required by node startup. -/

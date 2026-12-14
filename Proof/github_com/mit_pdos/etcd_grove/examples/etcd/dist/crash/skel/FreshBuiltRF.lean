@@ -163,7 +163,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
       srvServeStock srv E ∗ srvWatchBuilt srv E ∗
       srvBuiltGF (some i0) K.Rm srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn idm (srvTrKey γn γk) (srvTrStopK γk)) γrn b (W64 0) (W64 0) bootKVOn
-        (2 ^ 48 - 1) K.Sd K.Cb iprop(True) (links ρ.rd ρ.rd.raft.raft.boot.length ρ.lw) ∗
+        (2 ^ 48 - 1) K.Sd K.Cb K.Hn (links ρ.rd ρ.rd.raft.raft.boot.length ρ.lw) ∗
       srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
       rnWalViewKF γrn.walK rnViewK0 f ∗
       (∃ D : mvcc.KBReal, ⌜E.BkTie = srvBkTie D⌝ ∗ ∀ J : Fs.Ino, K.TkS srv γrn.commit0 D.γB i0 J (W64 0)) ∗
@@ -187,7 +187,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
     have hTk : (K.modeAt srv γrn.commit0).Tk = K.TkS srv γrn.commit0 := rfl
     have hOwn : (K.modeAt srv γrn.commit0).Own = K.Sd := rfl
     have hCb : (K.modeAt srv γrn.commit0).Cb = K.Cb := rfl
-    have hHn : (K.modeAt srv γrn.commit0).Hn = iprop(True) := rfl
+    have hHn : (K.modeAt srv γrn.commit0).Hn = K.Hn := rfl
     rw [hRm, hTk, hOwn, hCb, hHn]
     iframe Hsb Hgap Hview Htk
   ihave #Hli := lease.srvInv_srvInvAt srv E lm $$ Hls

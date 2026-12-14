@@ -51,7 +51,7 @@ theorem restart_wal_open
     unfold sd bkImage.srvSnapSd snapSaved
     infer_instance
   iintro %Φ ⟨#Hpkg, #Hzap, Hsnap, ⟨Hc, Hpend, %Hs, %S, %γb, %xc, #Hhist, Hnz, #Himg, #Hbind, -, #Hconvert, -,
-    ⟨%g, #Hsd⟩, %γm, #Hnm⟩, #Hor, Hnr⟩ HΦ
+    ⟨%g, #Hsd⟩, -, %γm, #Hnm⟩, #Hor, Hnr⟩ HΦ
   -- (I-S, I-W; ledger "T3 restart consumer", WAL lead 81) the non-return arm: the witness `NRB` at the boot pin is the
   -- member's torn flag's lower bound (`member_nrLb`), which with the store's names of the flag (`codeW`'s `tornNmR`) is
   -- `walKeepR_open`'s `nr` premise; the open refutes it (`⌜nr = false⌝`: the store holds the mint permit while the flag

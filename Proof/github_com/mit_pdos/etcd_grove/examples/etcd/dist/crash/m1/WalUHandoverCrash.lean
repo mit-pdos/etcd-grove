@@ -145,7 +145,7 @@ theorem walU_freshKeepCrash (L : GooseLocalGS GF) (ℓ : WalU.WalLoc) (γn : Srv
   icases Hb with (⟨-, Hn2⟩ | ⟨Hl, Hkit⟩)
   · iexfalso; iunfold WalU.lendArm at Hn Hn2; iapply token_exclusive $$ Hn Hn2
   iunfold WalU.storeKitU at Hkit
-  icases Hkit with ⟨%tk, %st, %vw, %ok, Hr, Htk, Hst, -⟩
+  icases Hkit with ⟨%tk, %st, %vw, %ok, %cm, Hr, Htk, Hst, -⟩
   icases dghostVar_agree _ _ _ _ _ $$ Hrec Hr with %hrec
   simp only [WalU.depNamesU, Prod.mk.injEq] at hrec
   obtain ⟨rfl, rfl, -, -⟩ := hrec
