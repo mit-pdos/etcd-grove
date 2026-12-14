@@ -120,16 +120,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- (I-W; W02, PROPOSED, ledger "W02 `hVseTorn`", pending E) **Every pre-crash history the area's generation names
-for its WAL directory holds a lone snapshot record at most** (persistent). -/
-def walPreLone (a : WalA GF) : IProp GF :=
-  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(□ ∀ H0 : List (WalOpG WalEnt), WalFs.walPreH a.dir H0 -∗ ⌜snapLone H0⌝)
-
-instance walPreLone_persistent (a : WalA GF) : Persistent (walPreLone a) := by
-  unfold walPreLone; infer_instance
-
-/-- (I-W, I-F; W02, PROPOSED) **`walHardU_vse_torn.law`'s triple with `walPreLone a` in its precondition, proved**:
+/-- (I-W, I-F; W02) **`walHardU_vse_torn.law`'s triple, proved**:
 `wp_filesLent` over `hardLent`/`hardRows_unl` (`walNoWriteD`), as `walHardU_vse_stop`; the torn arm's newest pair
 by `scan_lone_zero` from the record. -/
 theorem walHardU_vse_torn_lone
@@ -143,7 +134,7 @@ theorem walHardU_vse_torn_lone
         storeInv a γw ∗ Robust.walAreaInv a ∗ walAreaFreshAK a ℓ.dir ∗
         ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, m, x) ∗
         ghostVar (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗
-        WalFs.walTornI a.dir i ∗ walPreLone a }}
+        WalFs.walTornI a.dir i ∗ WalFs.walPreLone a.W a.dir }}
       (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #dir))
      {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
         walAreaFreshAK a ℓ.dir ∗
@@ -191,7 +182,7 @@ theorem walHardU_vse_torn_lone
   · obtain ⟨d0, hox1, hnw⟩ := hox
     rw [hox1] at hd'
     cases hd'
-    iunfold walPreLone at Hlone
+    iunfold WalFs.walPreLone at Hlone
     ihave %hl := Hlone $$ %H0 Hpre
     obtain ⟨hz, hcut, -, -, -⟩ := hnw
     have hpin : ∀ o ∈ os, WalKeepR.tornRowPin d.H H0 o := by
@@ -205,6 +196,14 @@ theorem walHardU_vse_torn_lone
     rw [hcut, WalKeepR.scan_lone_zero H0 d.H os hz hl hpin]
     refine ⟨?_, rfl⟩
     unfold walValidSnaps; simp
+
+
+/-- (W02 `hVseTorn`, #92) **`walHardU_vse_torn.law` holds** (`walHardU_vse_torn_lone`). -/
+theorem walHardU_vse_torn_law_holds
+    (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
+      wal.ValidSnapshotEntries.spec (GF := GF) walSrvMr)
+    (ℓ : WalLoc) : walHardU_vse_torn.law (GF := GF) ℓ :=
+  fun lg dir hdir a i m x γw hok hne => walHardU_vse_torn_lone hVSE ℓ lg dir hdir a i m x γw hok hne
 
 end vseLone
 

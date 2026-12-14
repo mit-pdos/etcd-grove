@@ -141,7 +141,9 @@ theorem walHardU_vse_stop
 
 /-- (I-W, I-F) **OPEN LAW (hypothesis, never an axiom): `wal.ValidSnapshotEntries` on `walHardU`'s torn arm**
 (the `WalU` twin of `wal.ValidSnapshotEntries.tornLawF.law`): on a torn blank first-start WAL (`walHardU` with
-`WalFs.walTornI`), `ValidSnapshotEntries` errs or returns a non-empty snapshot list whose newest pair is `(0, 0)`. -/
+`WalFs.walTornI`), `ValidSnapshotEntries` errs or returns a non-empty snapshot list whose newest pair is `(0, 0)`.
+(W02 `hVseTorn`, #92; ledger 2026-12-14 "I-W · W02") Given the pre-crash histories' shape (`WalFs.walPreLone`, which
+`walHardU`'s torn witness carries); proved, `WalUHardVseLone.walHardU_vse_torn_law_holds`. -/
 abbrev walHardU_vse_torn.law (ℓ : WalLoc) : Prop :=
   ∀ (lg : Loc) (dir : GoString), dir = ℓ.dir →
   ∀ (a : WalA GF) (i : Nat) (m : Bool) (x : Option (List w8)) (γw : GName),
@@ -151,7 +153,7 @@ abbrev walHardU_vse_torn.law (ℓ : WalLoc) : Prop :=
       storeInv a γw ∗ Robust.walAreaInv a ∗ walAreaFreshAK a ℓ.dir ∗
       ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, m, x) ∗
       ghostVar (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗
-      WalFs.walTornI a.dir i }}
+      WalFs.walTornI a.dir i ∗ WalFs.walPreLone a.W a.dir }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #dir))
    {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
       walAreaFreshAK a ℓ.dir ∗
@@ -180,16 +182,17 @@ theorem walHardU_vse
             ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }} := by
   iintro %Φ ⟨#Hpkg, #Hlg, Hh⟩ HΦ
   iunfold walHardU at Hh
-  icases Hh with ⟨%a, %i, %m, %x, %hp, #Hsi, #Hai, Hak, Hpin, Hhd, #Hwit⟩
+  icases Hh with ⟨%a, %i, %m, %x, %hp, #Hsi, #Hai, Hak, Hpin, Hhd, #Hwit, #Hlo⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   icases Hwit with (#Ht | #Hds)
-  · wp_apply (hTorn lg dir hdir a i m x γw hp.1 hp.2) $$ [Hak Hpin Hhd] as %sl %err ⟨Hak, Hpin, Hhd, Hres⟩
+  · ihave #Hl := Hlo $$ Ht
+    wp_apply (hTorn lg dir hdir a i m x γw hp.1 hp.2) $$ [Hak Hpin Hhd] as %sl %err ⟨Hak, Hpin, Hhd, Hres⟩
     · iframe Hak Hpin Hhd; iframe #
     iapply HΦ
     iframe Hres
     iunfold walHardU
     iexists a, i, m, x
-    iframe Hsi Hai Hak Hpin Hhd
+    iframe Hsi Hai Hak Hpin Hhd Hlo
     isplitr; · ipureintro; exact hp
     ileft; iexact Ht
   · wp_apply (walHardU_vse_stop hVSE ℓ lg dir hdir γw) $$ [Hak Hpin Hhd] as %sl %err ⟨Hs, Hres⟩
@@ -206,7 +209,12 @@ theorem walHardU_vse
     iexists a', i', m', x'
     iframe Hsi' Hai' Hak' Hpin' Hhd'
     isplitr; · ipureintro; exact hp'
-    iright; iexact Hds'
+    isplitr; · iright; iexact Hds'
+    letI := a'.ext; letI := a'.semOk; letI := a'.has; letI := a'.W
+    iintro !> #Ht'
+    iexfalso
+    icases WalFs.walTornI_not_hard _ _ $$ Ht' with #Hnh
+    iapply Hnh $$ Hds'
 
 end vse
 

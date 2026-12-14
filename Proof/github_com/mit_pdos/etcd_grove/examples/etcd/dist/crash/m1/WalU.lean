@@ -202,6 +202,17 @@ theorem walNoneL_T (a : WalA GF) : walNoneL a ⊢ Robust.walNoneT a := by
   · iright; ileft; iframe Hcl; ipureintro; exact hs
   · iright; iright; ipureintro; exact hu
 
+/-- `Robust.walRepC .none` (absent, or clean) is a `walNoneL` (its first two disjuncts). -/
+theorem walRepC_noneL (a : WalA GF) : Robust.walRepC a .none ⊢ walNoneL a := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  simp only [Robust.walRepC]
+  unfold walNoneL
+  iintro ⟨%i, %o, Hd, %ho, (%hn | #Hcl)⟩
+  · iexists i, o; iframe Hd; isplitr; · ipureintro; exact fun d hd => (ho d hd).toW
+    ileft; ipureintro; exact hn
+  · iexists i, o; iframe Hd; isplitr; · ipureintro; exact fun d hd => (ho d hd).toW
+    iright; ileft; iframe Hcl; ipureintro; exact ho
+
 /-- (W02 `hVseTorn`, #92; ledger 2026-12-14 "I-W · W02") The torn blank arm and the unnamed arm (`walNoneL`) carry
 `WalFs.walPreLone a.W a.dir`: every pre-crash history element of the WAL's directory this generation is `snapLone`, so
 `ValidSnapshotEntries`' torn disjunct reads `(0, 0)` (`walHardU_vse`). -/
