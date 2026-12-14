@@ -1828,27 +1828,10 @@ def selectedQd (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF
     (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
     (L : GooseLocalGS GF) (γ : ApplyNames) (γd γf : GName) (γB : BNames) (i : Ino) (D : Data) : IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  iprop(selectedRunCode c img eqD L γd γf (WLb L γf) γB i (metaIdx D) γ ∗
+  iprop(selectedActive c img eqD L γd γf (WLb L γf) γB i (metaIdx D) γ ∗
+    floorNz γf ∗ (∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) ∗
     monoNatLbOwn γf (uint.nat (metaIdx D)) ∗
     snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb L γf)))
-
-/-- I-S. The existing restart walk takes just the directory receipt. -/
-theorem selectedQd_forget (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
-    (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
-    (γ0 : SrvRaft) (L : GooseLocalGS GF) (γ : ApplyNames) (γd γf : GName)
-    (γB : BNames) (i : Ino) (D : Data) :
-    selectedQd c img eqD WLb L γ γd γf γB i D ⊢ (restartDMBSel c img eqD WLb γ0 L).Qd γd γf γB i D := by
-  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  unfold selectedQd selectedRunCode
-  iintro ⟨⟨%ρ, %g, %u, %r, %hx, Hs, Hv, Hrun⟩, Hfl, Hdir⟩
-  simp only [restartDMBSel]
-  iframe Hfl Hdir
-  iexists some ρ
-  iunfold bornRunCode
-  iexists g, u, r
-  iframe Hs Hv
-  isplitr; · ipureintro; exact hx
-  iapply selectedWriterB_forget c L γf g.γb r γB ρ γ $$ Hrun
 
 /-- I-S, I-L. The same outgoing writer stays pinned from take through rename.
 The phase changes to logged on success. Retirement waits for directory sync. -/

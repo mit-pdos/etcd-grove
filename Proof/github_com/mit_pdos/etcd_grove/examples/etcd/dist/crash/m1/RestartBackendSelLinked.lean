@@ -178,9 +178,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel
           (fun b => iprop(⌜b = true⌝)) rd)
     (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF))
-    (hOpenCertSel : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ⊢ openCertBRSel c L)
-    (QdAt : ApplyNames → GName → GName → BNames → Ino → Data → IProp GF)
-    (project : ∀ γA γd γf γB i D, selectedQd c img eqD WLb L γA γd γf γB i D ⊢ QdAt γA γd γf γB i D) :
+    (hOpenCertSel : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; ⊢ openCertBRSel c L) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
       dataStoreB c img eqD L g γd γf (WLb L γf) ∗ □ bootClosed g.γb ∗
@@ -189,7 +187,8 @@ theorem dataR.bootstrapBackend_holdsB_Sel
     dataR.bootstrapBackend.specPrQ R W (restartDMBSel c img eqD WLb γ0 L) cfg γ S rd (1 : Qp).half.half
       (fun ρo γA => srvPr (readNamesAt γ ρo) k0 γA.ph.ls)
       (fun ρo Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 (readNamesAt γ ρo) k0 γl⌝))
-      (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) k0 γA.m0.1 Hk) QdAt := by
+      (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) k0 γA.m0.1 Hk)
+      (selectedQd c img eqD WLb L) := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   haveI := hT
@@ -723,8 +722,11 @@ theorem dataR.bootstrapBackend_holdsB_Sel
       iintro !>; iunfold bkImage.srvSnapSd; iright; iexact Hfl
     isplitr
     · ipureintro; exact ⟨hLen0, hRest0, hSt0, hClm0, hAtP0, hAtV0, hCvl0, hCio0, hPurl0⟩
-    iapply project γA γd γf d.γB i0 D0
     iunfold selectedQd
+    iunfold selectedActive
+    ihave Hclosed : iprop(∃ g' : DataGB, ⌜gnAtB g' γf⌝ ∗ bootClosed g'.γb) $$ []
+    · iexists g; iframe HclB; ipureintro; exact hg
+    iframe Hmem Hfz Hclosed
     iunfold selectedRunCode
     iframe Hfl Hdir
     iexists ρ0
@@ -790,8 +792,11 @@ theorem dataR.bootstrapBackend_holdsB_Sel
       iintro !>; iunfold bkImage.srvSnapSd; iright; rw [hidx1]; iexact Hfl1
     isplitr
     · ipureintro; exact ⟨hLen1, hRest1, hSt1, hClm1, hAtP1, hAtV1, hCvl1, hCio1, hPurl1⟩
-    iapply project γA γd γf d.γB i1 Dn
     iunfold selectedQd
+    iunfold selectedActive
+    ihave Hclosed : iprop(∃ g' : DataGB, ⌜gnAtB g' γf⌝ ∗ bootClosed g'.γb) $$ []
+    · iexists g; iframe HclB; ipureintro; exact hg
+    iframe Hmem Hfz Hclosed
     iunfold selectedRunCode
     rw [hidx1]
     iframe Hfl1 Hdir1
@@ -825,6 +830,11 @@ namespace X04
 open WalKeepR
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 
+/-- I-S, I-L. Keep the exact writer returned by the member's backend open. -/
+abbrev memberSelectedQd (a : Inputs) (L : GooseLocalGS etcdDistGF) :=
+  selectedQd (GF := etcdDistGF) (memberDataNU c d bl i) (image c d bl) sameImage
+    (codeLbStar c d i (pinInputs a)) L
+
 /-- I-B, I-L, I-S, I-W, I-F. **Selected-owner restart backend at the member (`specPrQ` at `q = 1/4`)**:
 ports both `md0` and `bmJ` and `SetBackend.specNC` on WAL lead 91's combined base (`5605faadfc8`),
 retiring `ρ0` to recover full `applyThread` at `bmJ`'s mutating swap, discharging `hooksOk` and
@@ -851,7 +861,8 @@ theorem restart_backend_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
       (restartDMBSel C (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L) cfg γ S true (1 : Qp).half.half
       (fun ρo γA => srvPr (readNamesAt γ ρo) c.γ.boot.length γA.ph.ls)
       (fun ρo Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 (readNamesAt γ ρo) c.γ.boot.length γl⌝))
-      (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) c.γ.boot.length γA.m0.1 Hk) := by
+      (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) c.γ.boot.length γA.m0.1 Hk)
+      (memberSelectedQd c d bl i a L) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   have hT : ThreadBoundLe etcdDistGF (2 ^ 29) := ⟨by rw [ht]; unfold etcdThreads; omega⟩
@@ -941,10 +952,6 @@ theorem restart_backend_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
     backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
     hSpecVse (fresh_exist_half L) hOpenCertSel
-    (fun _ => (restartDMBSel (memberDataNU c d bl i) (image c d bl) sameImage
-      (codeLbStar c d i (pinInputs a)) c.γ L).Qd)
-    (selectedQd_forget (memberDataNU c d bl i) (image c d bl) sameImage
-      (codeLbStar c d i (pinInputs a)) c.γ L)
 
 /-- I-B, I-L, I-S, I-W, I-F, I-CU. **First integration boundary (`bootstrapBackend` → `BootRestartWalk`)**:
 composes `X04.restart_backend_Sel` directly into `walFromSnapR_wpQ` on WAL lead 91's combined member
@@ -988,7 +995,7 @@ theorem restart_walk_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
         (⌜err = GoInterface.nil⌝ ∗
           ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (dB : mvcc.KBReal) (Dn : backend.Data)
             (i0 : Fs.Ino) (Hk : backend.Data → IProp etcdDistGF),
-            DM.Qd γd γf dB.γB i0 Dn ∗
+            memberSelectedQd c d bl i a L γA γd γf dB.γB i0 Dn ∗
             ⌜srvHkRowProp dB.P (readNamesAt γ ρo) c.γ.boot.length γA.m0.1 Hk⌝ ∗
             (WP (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))
             {{ rv, ∃ (bw : Loc) (v : bootstrappedWAL) (h : WalH etcdDistGF) (σ : StorContents) (Hs : WalHist) (cid : w64),
@@ -1052,12 +1059,13 @@ theorem restart_walk_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
   iframe Hbw Hbk Hrows Hnew HrOk Harea HRR HWOh
   ipureintro; exact ⟨rfl, Hv, Hσ⟩
 
-/-- I-F, I-B. Post-open member directory probe at `restartDMBSel` (any `owner`). -/
+/-- I-F, I-B. Post-open member directory probe preserves the selected writer and the member receipt. -/
 theorem restartDMBSel_memberWritable (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
-    dataR.memberWritable.spec (hG := ⟨G, atCtx L⟩)
-      (restartDMBSel (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L) cfg := by
+    ∀ γA, dataR.memberWritable.spec (hG := ⟨G, atCtx L⟩)
+      { (restartDMBSel (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L)
+        with Qd := memberSelectedQd c d bl i a L γA } cfg := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI : ∀ γf j, Timeless (codeLbStar c d i (pinInputs a) L γf j) := codeLbStar_timeless c d i a L
@@ -1065,11 +1073,10 @@ theorem restartDMBSel_memberWritable (a : Inputs) (L : GooseLocalGS etcdDistGF)
   let lb := codeLbStar c d i (pinInputs a)
   have hdd : cD.dd = cfg.DataDir' := hc.1.symm
   have hWrite := walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable (hG := hG)
-  intro γd γf γB i0 D
-  simp only [restartDMBSel]
-  iintro %Φ ⟨#Hpkg, ⟨%owner, Hrun⟩, Hlb, Hsn⟩ HΦ
-  iunfold bornRunCode at Hrun
-  icases Hrun with ⟨%g, %u, %r, %hx, #Hs, Hv, #Hrh⟩
+  intro γA γd γf γB i0 D
+  simp only [memberSelectedQd, selectedQd, selectedActive, selectedRunCode]
+  iintro %Φ ⟨#Hpkg, ⟨⟨%ρ, %g, %u, %r, %hx, #Hs, Hv, #Hrh⟩, Hmem⟩, Hnz, HclB, Hlb, Hsn⟩ HΦ
+  let owner := some ρ
   ihave #Hh := dataStoreB_hand cD (image c d bl) sameImage L g γd γf (lb L γf) $$ Hs
   iunfold dataHandB at Hh
   icases Hh with ⟨#Hrest, -⟩
@@ -1124,10 +1131,8 @@ theorem restartDMBSel_memberWritable (a : Inputs) (L : GooseLocalGS etcdDistGF)
   imodintro
   iframe Hnc
   iapply HΦ
-  iframe He Hlb Hsn
-  iexists owner
-  iunfold bornRunCode
-  iexists g, u, r
+  iframe He Hmem Hnz HclB Hlb Hsn
+  iexists ρ, g, u, r
   iframe Hs Hv Hrh
   ipureintro; exact hx
 
@@ -1139,19 +1144,20 @@ theorem restartDMBSel_snapDir (a : Inputs) (L : GooseLocalGS etcdDistGF)
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let DM := restartDMBSel (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L
-    ∀ (γd γf : GName) (γB : backend.BNames) (j : Fs.Ino) (D : backend.Data),
-      DM.Qd γd γf γB j D ⊢ DM.Qd γd γf γB j D ∗
+    ∀ (γA : ApplyNames) (γd γf : GName) (γB : backend.BNames) (j : Fs.Ino) (D : backend.Data),
+      memberSelectedQd c d bl i a L γA γd γf γB j D ⊢
+        memberSelectedQd c d bl i a L γA γd γf γB j D ∗
         ∃ γs : GName, ⌜c.γ.snapLoc (memberIdD d i) = some γs⌝ ∗
           snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro DM γd γf γB j D
-  simp only [DM, restartDMBSel]
+  intro DM γA γd γf γB j D
+  simp only [memberSelectedQd, selectedQd, DM, restartDMBSel]
   have hsd : config.snapDirOf (memberDataNU c d bl i).dd = config.snapDirOf cfg.DataDir' :=
     congrArg config.snapDirOf hc.1.symm
   rw [← hsd]
-  iintro ⟨Hc, #Hlb, #Hsd⟩
-  iframe Hc Hlb Hsd
+  iintro ⟨Hc, Hnz, HclB, #Hlb, #Hsd⟩
+  iframe Hc Hnz HclB Hlb Hsd
   iexists (memberDataNU c d bl i).γsd
   isplitr; · ipureintro; exact hloc
   iExactEq Hsd; rfl
@@ -1205,7 +1211,7 @@ theorem restart_boot_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
           ∃ (γB : backend.BNames) (i0 : Fs.Ino) (h : WalH etcdDistGF) (σ : StorContents) (Hs : WalHist) (idx : w64)
             (A : List EntryModel) (D : backend.Data) (mb : Membership) (u : Bool)
-            (Hk : backend.Data → IProp etcdDistGF),
+            (Hk : backend.Data → IProp etcdDistGF) (γA : ApplyNames),
             ⌜σ.b ≤ uint.nat idx ∧ uint.nat idx ≤ σ.commit ∧ γ.cl.bootLen ≤ σ.commit ∧
               uint.nat idx = A.length ∧ imageRestAtOn ρo.rd.kv γ.boot idx A A D ∧
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
@@ -1221,9 +1227,9 @@ theorem restart_boot_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
               (hw := some h) (γo := some γB) (rd := true)
               (Pr := fun γA => srvPr (readNamesAt γ ρo) c.γ.boot.length γA.ph.ls)
               (Hk := Hk)
-              (HkOk := fun γA P Hk => srvHkRowProp P (readNamesAt γ ρo) c.γ.boot.length γA.m0.1 Hk)
+              (HkOk := fun δ P Hk => δ = γA ∧ srvHkRowProp P (readNamesAt γ ρo) c.γ.boot.length δ.m0.1 Hk)
               (qo := some (1 : Qp).half.half) ∗
-            ⌜idx = metaIdx D⌝ ∗ (∃ w : Loc, W.WOh γw w h σ Hs idx) ∗ DM.Qd γd γf γB i0 D ∗
+            ⌜idx = metaIdx D⌝ ∗ (∃ w : Loc, W.WOh γw w h σ Hs idx) ∗ memberSelectedQd c d bl i a L γA γd γf γB i0 D ∗
             memStorCells (∅ : GMap Loc MemStorNamesRec)) }} := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -1249,7 +1255,8 @@ theorem restart_boot_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
   have hH : RestartHypsPrQ R W DM WOc CU cfg γ (memberIdD d i) true (1 : Qp).half.half
       (fun ρo γA => srvPr (readNamesAt γ ρo) c.γ.boot.length γA.ph.ls)
       (fun ρo Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 (readNamesAt γ ρo) c.γ.boot.length γl⌝))
-      (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) c.γ.boot.length γA.m0.1 Hk) :=
+      (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) c.γ.boot.length γA.m0.1 Hk)
+      (memberSelectedQd c d bl i a L) :=
     ⟨restart_wal_exist c d bl i (pinInputs a) L cfg hc,
      restart_wal_unsaved c d bl i (pinInputs a) L cfg hc,
      restart_wal_dirW c d bl i (pinInputs a) L cfg hc,
@@ -1264,7 +1271,10 @@ theorem restart_boot_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
     R W DM WOc CU catchUpRelR cfg U γ (memberIdD d i) true (1 : Qp).half.half
     (fun ρo γA => srvPr (readNamesAt γ ρo) c.γ.boot.length γA.ph.ls)
     (fun ρo Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 (readNamesAt γ ρo) c.γ.boot.length γl⌝))
+    (memberSelectedQd c d bl i a L)
     (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) c.γ.boot.length γA.m0.1 Hk)
+    (fun ρo γA δ P Hk => δ = γA ∧ srvHkRowProp P (readNamesAt γ ρo) c.γ.boot.length δ.m0.1 Hk)
+    (fun _ _ _ _ h => ⟨rfl, h⟩)
     (fun ρo γA rB => srvPr_rbUpdS_memBkts (readNamesAt γ ρo) c.γ.boot.length γA.ph.ls rB)
     hH hCU ρo N dir ps γw γd γf
     (writerLink (srvLink (GF := etcdDistGF) γ lw) (readNamesAt γ ρo) c.γ.boot.length γl) Ir

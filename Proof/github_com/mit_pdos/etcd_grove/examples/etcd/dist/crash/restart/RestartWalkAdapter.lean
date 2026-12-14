@@ -225,14 +225,15 @@ theorem restartWalk_adapterQ [inj : go.BasicIntoValInj]
   icases HP with ⟨Hw, Hd, Hsd, Hm, #Hinv⟩
   iapply wp_fupd
   iapply (bootstrap.wp_restartWalkQ hC hFinPr R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id rd q
-    Pr LkP HkOk hUpd H hCU ρo N dir ps γw γd γf Lk Ir hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
+    Pr LkP (fun _ => (DM ⟨fl, lctx, nh, gs, th, cr⟩).Qd) HkOk
+    (fun ρ _ => HkOk ρ) (fun _ _ _ _ h => h) hUpd H hCU ρo N dir ps γw γd γf Lk Ir hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
     Hdir Hcok Hfnc Hns Hwd Hlen Hbnd HN) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI]
   · iframe Hpkg Hw Hd Hsd Hrcpt Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HLkP HI Hinv HkvG
   inext
   iintro %b %err ⟨Htok, Hres⟩
-  icases Hres with (Herr | ⟨He, %γB, %i0, %hw, %σ, %Hs, %i, %A, %D, %mb, %u, %Hk, %Hrows, #Hlb, Hmv, Hci, Hca, Hcw, Hboot, %hidx, Hwo, Hq, Hm⟩)
+  icases Hres with (Herr | ⟨He, %γB, %i0, %hw, %σ, %Hs, %i, %A, %D, %mb, %u, %Hk, %γA, %Hrows, #Hlb, Hmv, Hci, Hca, Hcw, Hboot, %hidx, Hwo, Hq, Hm⟩)
   · imodintro; iapply HΦ; iframe HF Htok; ileft; iframe Herr; done
-  icases H.dSnapDir γd γf γB i0 D $$ Hq with ⟨Hq, %sn, %hs, Hsn⟩
+  icases H.dSnapDir γA γd γf γB i0 D $$ Hq with ⟨Hq, %sn, %hs, Hsn⟩
   obtain ⟨h1, h2, h3, h4, himg, hst, hmem, hclaim⟩ := Hrows
   imod restartWalk_member_image γ ρo id i A D himg $$ [$Hrf $Hlb] with %hi
   imodintro
