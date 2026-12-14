@@ -323,7 +323,7 @@ theorem writerEntryOpsBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF :
     rw [hbk] at hc
     iapply skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid (batchMeta_nonNormal γr.kv A m ht)
       (ilModel_rejected γr γr.raft.raft.boot.length A m cm ht hd hc) $$ Hinv Hp Hlb Hst
-  close γ TM γr γw E k0 A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hc0 := by
+  close γ TM γr γw E k0 A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hc0 _ := by
     iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
     ihave #HlbA := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append A [m]) $$ Hlb
     ihave %hbk1 := restModelAt_bk_inv γr k0 A hc0 $$ [$Hlog $HlbA]

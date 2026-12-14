@@ -45,7 +45,8 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch
     (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     -- (I-L; D1b, 2026-12-14; ledger) the server's batch-lock data family (`isServerM`'s `TMs`)
-    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _) : Prop :=
+    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γw : GName) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (γr : ReadNames)
     (ep : Loc) (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV)
     (ms : Loc) (γs : MemStorNames) (nk : GName) (γp : WTNames) (w : Nat)
@@ -84,7 +85,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch
       -- applied index past the applied index (`raftAdvancedC`'s, `Compact`'s `J.B`)
       (letI := srvStor (GF := GF) γr.raft.raft; nodeAppliedLb γr.raft.raft.cl nk (uint.nat ai)) ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
-      applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVM s E γw γ ρ.lw x sa (srvBeOwnLent s E ρ.lw) ∗
+      applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVM s E γw γ ρ.lw x sa (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) ∗
       rnWalTokA γn (srvRAddr s) q Own Cb Hn ∗ rnWalHanded γn (uint.nat ai) ∗
       -- (strict M1, 2026-11-06) the thread's token (`snapshot`'s, for `KV.Commit.contract`)
       apply.applyTok E ∗
@@ -95,7 +96,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch
       (Val #ep))
   {{ RET #(); ciRaftTerm γ.ci rt ∗ Rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai (W64 0) ∗ srvSnapFrozen γs (uint.nat ai) ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
-      applyThreadOpt γ qo st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVM s E γw γ ρ.lw x sa (srvBeOwnLent s E ρ.lw) ∗ rnWalTokA γn (srvRAddr s) q Own Cb Hn ∗ apply.applyTok E ∗ ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st' rt ∗ ⌜loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k⌝ }}
+      applyThreadOpt γ qo st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVM s E γw γ ρ.lw x sa (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) ∗ rnWalTokA γn (srvRAddr s) q Own Cb Hn ∗ apply.applyTok E ∗ ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st' rt ∗ ⌜loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k⌝ }}
 
 /-- (2026-11-01, J8a-5) **Nothing due** (after a snapshot's install, `applyAll.specSnapM`): with the
 disk and in-memory snapshot indices at the applied index `ai` (and `ai + memorySnapshotCount` not

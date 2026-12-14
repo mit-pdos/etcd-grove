@@ -958,10 +958,10 @@ theorem srvApplyKVOn_ua_rt (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : appl
 /-- **The mode-`on` row lends its part shared with the mode-off row** (`srvApplyKV_core`'s; E3p, for
 `snapshot`). -/
 theorem srvApplyKVOn_core (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) :
-    srvApplyKVOn (GF := GF) s E γw γA lw x st (srvBeOwnLent s E lw) ⊢
-      ∃ ua, srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) ∗
-        (srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) -∗ srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw)) := by
+    (st : auth.AuthState) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVOn (GF := GF) s E γw γA lw x st (srvBeOwnLent s E lw) Ch ⊢
+      ∃ ua, srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) Ch ∗
+        (srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) Ch -∗ srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw) Ch) := by
   iintro H
   iunfold srvApplyKVOn at H
   icases H with ⟨%ua, Hua, #Hb, #Hap, Hkv, Hbo, Hra, Har, Hw, Hrd⟩
@@ -1053,11 +1053,11 @@ theorem srvApplyKVOn_coreA (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : appl
 
 /-- `srvApplyKVM`'s part shared by both modes (`srvApplyKV_core`, `srvApplyKVOn_core`). -/
 theorem srvApplyKVM_core (s : Loc) (E : apply.AEnv GF) (γw : GName)
-    (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvApplyKVM (GF := GF) s E γw γA lw x st (srvBeOwnLent s E lw) ⊢
-      ∃ ua, srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) ∗
-        (srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) -∗ srvApplyKVM s E γw γA lw x st (srvBeOwnLent s E lw)) := by
-  exact srvApplyKVOn_core s E γw x st
+    (x : apply.ApplyKV) (st : auth.AuthState) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVM (GF := GF) s E γw γA lw x st (srvBeOwnLent s E lw) Ch ⊢
+      ∃ ua, srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) Ch ∗
+        (srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) Ch -∗ srvApplyKVM s E γw γA lw x st (srvBeOwnLent s E lw) Ch) := by
+  exact srvApplyKVOn_core s E γw x st Ch
 
 end row
 

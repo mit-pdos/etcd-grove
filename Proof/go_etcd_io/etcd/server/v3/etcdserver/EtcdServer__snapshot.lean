@@ -134,8 +134,9 @@ theorem EtcdServer.snapshot.wp_proofLink
       intros; iintro H; iexact H)
     -- (I-L; D1b, 2026-12-14) the commit's relational freeze law at the batch lock's family
     (hFzD : ∀ cl, tmFreezeDLaw (GF := GF) (hG := hG) cl (TMsc cl) (CIPc cl) := by
-      exact fun cl => tmFreezeDLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H)) :
-    EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw qo CIPc HkSp (TMsc := TMsc) := by
+      exact fun cl => tmFreezeDLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H))
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) :
+    EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw qo CIPc HkSp (TMsc := TMsc) (Chan := Chan) := by
   intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt Own Cb Hn rt k0 Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
   cases toDisk
@@ -300,7 +301,7 @@ theorem EtcdServer.snapshot.wp_proofLink
     -- (S6) `Commit()`: the writer's tokens lent by the row, a write token from the budget
     -- (strict M1) `KV.Commit.contract` at the KV's dynamic type (`shapes.law`), at the store's
     -- backend share (lent by the row) and the trivial commit request; the budget's token unused
-    imod srvApplyKVCore_commit s E γw x ua γp $$ Hwp Hr Hlc HKV with ⟨%B, Hmb, Htie, -, HKVc⟩
+    imod srvApplyKVCore_commit s E γw x ua γp (Chan γ ρ.lw) $$ Hwp Hr Hlc HKV with ⟨%B, Hmb, Htie, -, HKVc⟩
     ihave #Hmpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
     · iPkgInit
     ihave %Hsh := hsh.1 kv E.γ $$ Hiskv

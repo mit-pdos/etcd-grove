@@ -1046,11 +1046,12 @@ theorem mergedCreate_window_replay
     -- (D1b) the window's freeze and observation laws at `TMs` and the server's `CIP`
     (hFz : tmFreezeLaw (GF := GF) (hG := hG) γr.raft.raft.cl TMs CIP := by exact tmFreezeLaw_default _ _ (fun _ _ _ _ _ => by iintro H; iexact H))
     (hOb : tmObsLaw (GF := GF) γr.raft.raft.cl TMs := by exact tmObsLaw_default _)
-    (row : SnapshotRow (GF := GF) := SnapshotRow.physical hPers hImg hj hx hSnap) :
+    (row : SnapshotRow (GF := GF) := SnapshotRow.physical hPers hImg hj hx hSnap)
+    (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
       srvWTPool E γp ∗ ⧗ 1 ∗ £ 1 ∗ apply.applyTok E ∗
-      applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw γA lw x ua (row.be s E lw) ∗
+      applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw γA lw x ua (row.be s E lw) Ch ∗
       srvRestRpM E γr A rest ∗ bkLendW E SA QA RA ∗
       □ (⌜ciEff γ st.k = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl (ciEff γ st.k) tk) ⊢
     |={⊤}=> ∃ (be : GoInterface) (dq : DFrac) (RC RC' RS RS' : IProp GF)
@@ -1060,7 +1061,7 @@ theorem mergedCreate_window_replay
         ⌜∃ term : w64, metaIs D (ciEff γ st.k, term)⌝)) ∗ (RC' -∗ RS) ∗
       (∀ D : backend.Data, RS' -∗ Qd D -∗ srvBeAddr s ↦{dq} be ={⊤}=∗ ∃ st' : ApplyState,
         apply.applyTok E ∗ applyThreadOpt γ qo st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗
-        srvApplyKVCore s E γw γA lw x ua (row.be s E lw) ∗ srvRestRpM E γr A rest ∗
+        srvApplyKVCore s E γw γA lw x ua (row.be s E lw) Ch ∗ srvRestRpM E γr A rest ∗
         mergedImgM E.authMode E.lg γr (ciEff γ st.k) A x.log x.crev D ∗
         RA ∗ ⌜(∃ r, QA r ∧ ∀ n, SA n → D.lookup n = r.lookup n) ∧
           loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k ∧
@@ -1119,7 +1120,7 @@ theorem mergedCreate_window_replay
   subst B2
   iunfold apply.cmpOwn at Hcmo
   icases Hcmo with ⟨Hop, Hcr⟩
-  icases apply.cmpRight_agree (srvApi.srvChan γA lw).loan E x.log c x.crev
+  icases apply.cmpRight_agree Ch.loan E x.log c x.crev
     $$ [$Hws $Hcr] with ⟨%hc, Hws, Hcr⟩
   subst hc
   icases (row.view s E lw).1 $$ Hbo with ⟨Hbo, %br, %hbr, -, HrQ⟩
@@ -1392,11 +1393,12 @@ theorem mergedCreate_window
     -- (D1b) the window's freeze and observation laws at `TMs` and the server's `CIP`
     (hFz : tmFreezeLaw (GF := GF) (hG := hG) γr.raft.raft.cl TMs CIP := by exact tmFreezeLaw_default _ _ (fun _ _ _ _ _ => by iintro H; iexact H))
     (hOb : tmObsLaw (GF := GF) γr.raft.raft.cl TMs := by exact tmObsLaw_default _)
-    (row : SnapshotRow (GF := GF) := SnapshotRow.physical hPers hImg hj hx hSnap) :
+    (row : SnapshotRow (GF := GF) := SnapshotRow.physical hPers hImg hj hx hSnap)
+    (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
       srvWTPool E γp ∗ ⧗ 1 ∗ £ 1 ∗ apply.applyTok E ∗
-      applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw γA lw x ua (row.be s E lw) ∗
+      applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw γA lw x ua (row.be s E lw) Ch ∗
       srvRestM E γr k0 A ∗ bkLendW E SA QA RA ∗
       □ (⌜ciEff γ st.k = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl (ciEff γ st.k) tk) ⊢
     |={⊤}=> ∃ (be : GoInterface) (dq : DFrac) (RC RC' RS RS' : IProp GF)
@@ -1406,7 +1408,7 @@ theorem mergedCreate_window
         ⌜∃ term : w64, metaIs D (ciEff γ st.k, term)⌝)) ∗ (RC' -∗ RS) ∗
       (∀ D : backend.Data, RS' -∗ Qd D -∗ srvBeAddr s ↦{dq} be ={⊤}=∗ ∃ st' : ApplyState,
         apply.applyTok E ∗ applyThreadOpt γ qo st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗
-        srvApplyKVCore s E γw γA lw x ua (row.be s E lw) ∗ srvRestM E γr k0 A ∗
+        srvApplyKVCore s E γw γA lw x ua (row.be s E lw) Ch ∗ srvRestM E γr k0 A ∗
         mergedImgM E.authMode E.lg γr (ciEff γ st.k) A x.log x.crev D ∗
         RA ∗ ⌜(∃ r, QA r ∧ ∀ n, SA n → D.lookup n = r.lookup n) ∧
           loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k ∧
@@ -1414,7 +1416,7 @@ theorem mergedCreate_window
           st' = st⌝) := by
   simpa only [srvRestRpM_model] using
     mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
-      s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ hbkAt hok hTP tk SA QA RA hSA Lk PrW qo CIP HkS TMs hCP hFz hOb row
+      s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ hbkAt hok hTP tk SA QA RA hSA Lk PrW qo CIP HkS TMs hCP hFz hOb row Ch
 
 /-- When the backend is at or below the apply cursor, the sender retains the
 caller's configuration, index and term. -/

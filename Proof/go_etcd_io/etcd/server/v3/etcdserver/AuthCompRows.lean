@@ -60,10 +60,11 @@ def kvRunM (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x : apply
 /-- **The apply thread's applier state** at `x` and the model's auth state `st` (`srvApplyKV`
 off, `srvApplyKVOn` on: `srvApplyKVM`'s, with the auth part the component's). -/
 def srvApplyKVC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) (lw : GName)
-    (x : apply.ApplyKV) (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) : IProp GF :=
-  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
-    srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗
-    B ∗ revAuth E x.log ∗ acRes C s E (srvApi.srvChan γA lw) ua st ∗
+    (x : apply.ApplyKV) (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw)
+    (Ch : apply.KChan GF := srvApi.srvChan γA lw) : IProp GF :=
+  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E Ch ∗
+    srvApplyKVW E Ch ua x ∗
+    B ∗ revAuth E x.log ∗ acRes C s E Ch ua st ∗
     (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
       waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
     -- (the lease-expiry merge) the lessor's range deleter (`srvApplyKV`'s, `srvApplyKVOn`'s)
@@ -469,12 +470,12 @@ theorem kvRunM_nil_on (γr : ReadNames) (ai₀ c₀ : w64) (x : apply.ApplyKV) :
     · ipureintro; exact h
 
 theorem srvApplyKVM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) :
-    srvApplyKVM (GF := GF) s E γw γA lw x st B ⊣⊢ srvApplyKVC C s E γw γA lw x st B := by
-  refine (srvApplyKVM_open s E γw x st B).trans ?_
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVM (GF := GF) s E γw γA lw x st B Ch ⊣⊢ srvApplyKVC C s E γw γA lw x st B Ch := by
+  refine (srvApplyKVM_open s E γw x st B Ch).trans ?_
   unfold srvApplyKVC
   exact exists_congr fun ua => sep_congr .rfl <| sep_congr .rfl <| sep_congr .rfl <| sep_congr .rfl <|
-    sep_congr .rfl <| sep_congr (acRes_any C s E ua st).symm .rfl
+    sep_congr .rfl <| sep_congr (acRes_any (Ch := Ch) C s E ua st).symm .rfl
 
 theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsU (GF := GF) s E γr ⊣⊢ srvKVInvsC C s E γr := by
@@ -818,11 +819,11 @@ theorem readCompose_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
 /-- **The applier row lends its core and the component's part** (`srvApplyKV_core` off,
 `srvApplyKVOn_coreA` on). -/
 theorem srvApplyKVC_coreA (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) :
-    srvApplyKVC (GF := GF) C s E γw γA lw x st B ⊢
-      ∃ ua, srvApplyKVCore s E γw γA lw x ua B ∗ acRes C s E (srvApi.srvChan γA lw) ua st ∗
-        (srvApplyKVCore s E γw γA lw x ua B -∗ acRes C s E (srvApi.srvChan γA lw) ua st -∗
-          srvApplyKVC C s E γw γA lw x st B) := by
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVC (GF := GF) C s E γw γA lw x st B Ch ⊢
+      ∃ ua, srvApplyKVCore s E γw γA lw x ua B Ch ∗ acRes C s E Ch ua st ∗
+        (srvApplyKVCore s E γw γA lw x ua B Ch -∗ acRes C s E Ch ua st -∗
+          srvApplyKVC C s E γw γA lw x st B Ch) := by
   iintro H
   iunfold srvApplyKVC at H
   icases H with ⟨%ua, Hua, #Hap, Hkv, Hbo, Hra, Har, Hw, Hrd⟩
