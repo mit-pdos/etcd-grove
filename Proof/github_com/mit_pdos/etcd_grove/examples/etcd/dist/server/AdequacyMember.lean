@@ -141,7 +141,7 @@ theorem member_boot_distX [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   iapply wp_deploymentLit
   iintro %v #Hrepr
   -- `MainDeployment(d, i)`, every callee plugged in
-  have hMD := MainDeployment.wp_proofX (GF := etcdDistGF) zap.NewNop.wp_proof
+  have hMD : MainDeployment.specX (GF := etcdDistGF) := MainDeployment.wp_proofX (GF := etcdDistGF) zap.NewNop.wp_proof
       (MainDeploymentLogger.wp_proofX wp_WellFormed ConfigOf.wp_proof
         (MainLogger.wp_proofX (proxyEnvSet.wp_proof os.Getenv.wp_linked) inCluster.wp_proof
           (serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
