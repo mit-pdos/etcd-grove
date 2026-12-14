@@ -10,6 +10,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4SelLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartNodeSelLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartBackendSelLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberTicketLinked
 @[expose] public section
 set_option linter.unusedSectionVars false
 set_option linter.unusedVariables false
@@ -55,9 +56,9 @@ theorem hypsSel (Hd : d.WellFormed)
       NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
         (a.seams L γw γd γf).Sd (a.seams L γw γd γf).Pr
         (a.seams L γw γd γf).Qo)
-    (himg : imgRestartSel.law (member c d bl i a) a.seams c d i (memberTickets c d bl i a))
+    (himg : imgRestartSel.law (member c d bl i a) a.seams c d i (memberTickets c d bl i a) (memberSelInst c d bl i))
     -- (the one assumed input) the crash arm of `applySnapshot` at the selected instance, at every ticket mode
-    (hSnapSel : snapSel.law a.seams (memberTickets c d bl i a))
+    (hSnapSel : snapSel.law a.seams (memberTickets c d bl i a) (memberSelInst c d bl i))
     (hf : newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i)
     (hst : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i)
     (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
@@ -67,7 +68,7 @@ theorem hypsSel (Hd : d.WellFormed)
   rel := fun x m hm => ⟨rsOf x.σ, dataOf x.D, hm⟩
   fr := fresh c d bl i a Hd Hcls.1 hb h hcU hcR
   newServer := newServer_law_imageSel_linked (member c d bl i a) a.seams c d bl i Hd Hcls hb he hs
-    mvcc.api.mvccApi_names_nonempty_law_holds (fun L => coreSel L) hns (memberTickets c d bl i a) himg
+    mvcc.api.mvccApi_names_nonempty_law_holds (fun L => coreSel L) hns (memberTickets c d bl i a) (memberSelInst c d bl i) himg
     (by intros; rfl) hSnapSel
     (by exact ⟨rfl, rfl⟩)
     (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a)) hf

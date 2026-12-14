@@ -276,6 +276,9 @@ abbrev bootFreshK.law (L : GooseLocalGS GF)
   dir = bootGo.dir U cfg.InitialClusterToken' →
   -- (`bootOkK_of_partsF`'s) the bootstrap log's members the initial cluster's, and the walk's post gives the initial cluster accepted (`membersOk`)
   memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
+  -- (I-L; W02 fresh walk, ledger "`bootFreshK.law` names the writer link") the caller's link is the server's writer link
+  -- at the read names (the core's `writerLink (srvLink γ ρ.lw) ρ.rd k0 γil`): the guarded selected opener is stated at it
+  (∃ lw γl : GName, Lk = writerLink (srvLink γr.raft.raft lw) γr k0 γl) →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
       (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ (R.FW L).walProbeU γw ∗ (R.FD L).isDataStoreU γd ∗

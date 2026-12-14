@@ -57,9 +57,11 @@ snapshot location the store's directory, the store's image certificate the serve
 index, the store's take and install laws; and its commit obligation at the cluster). The database's fsync (`hnf`) is the
 bundle's (`srvSnapROL`, #92 (H)). -/
 theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GName → TLink GF) (L : SrvLent GF)
-    (hLA : L.memOkS)
+    -- (ledger "W02 selected member guarantee: the install obligation as a parameter") the store's install obligation
+    -- `Inst`, only handed to the snapshot arm
+    {Inst : SrvStore GF → Prop} (hLA : L.memOkSI Inst)
     {qo : Option Qp} {prsW : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF}
-    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) links qo prsW)
+    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) links qo prsW Inst)
     (hAE : EtcdServer.applyEntries.specNil (GF := GF) (hG := hG))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))

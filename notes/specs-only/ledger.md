@@ -56726,3 +56726,74 @@ The swap must first rebind PrB as in 7687128068.
   codex-1 uses for `R := ∃ nm, latePub ρ.lw nm`. `EtcdServer.ApplyLeasePrimary.spec` quantifies `R` beside `TMs` and takes
   `□ R` in its pre. Reach before/after (lpok-4, lpok-6; `tmClaimLaw` added to the targets): 204 axioms, 0 hits; neither
   final spec reaches a target. All 109 importer leaves build (lpok-6).
+### 2026-12-14 · I-B, I-L · W02 fresh bootstrap walk: `bootFreshK.law` names the writer link (#92 7695590553, 7695697298, 7695710308)
+
+- Defect. `bootFreshK.law` (`skel/Specs/NewServerFresh.lean`) quantifies `∀ Lk γr k0 Ir`. Its only fact about `Lk` is `(R.FD L).openLinkU Lk γr k0`, which at the member is `openLinkB c L Lk γr k0` (`m1/DataBornFreshUI.lean`): the `γr` facts, `srvRaftLogInv`, `srvRLogLb []` and `bootLinkCert Lk γr k0`. The guarded fresh open, its pre-`Finalize` `Close` and `Finalize` (`m1/FreshBackendSelLinked`: `wp_dataU_bootstrapBackend_holdsB_SelG`, `wp_dataBorn_backendClose_wp_selG`, `wp_dataBorn_finalize_wp_selG`, over `backendBSelG`) are stated only at `Lk = writerLink (srvLink γr.raft.raft lw) γr k0 γl`. So the walk cannot open through them at the member's data facade.
+- Evidence. The only caller, `NewServer.wp_proofFreshCore`, calls `hBoot` at `writerLink (srvLink γ ρ.lw) ρ.rd k0 γil` with `ρ.rd.raft = ⟨γ, [], 0⟩` (`HρRaft`). `openLinkB` has a second producer at a bare `ilTLink` (`openLinkB_of_cert`, `m1/BootLinkLinked`), so `openLinkB` itself cannot carry the equation (route A, rejected by codex-1, 7695697298).
+- Decision (zeldovich-codex-1; agy-1 confirmed, 7695710308). `bootFreshK.law` gains the pure premise `∃ lw γl, Lk = writerLink (srvLink γr.raft.raft lw) γr k0 γl` right after the `memBoot` premise. `NewServer.wp_proofFreshCore` passes `⟨ρ.lw, γil, _⟩` from `HρRaft` after `Hmem0`. The ordinary seam `bootFreshK_of_walk` ignores it. `openLinkB` and its producers are unchanged. Only the new selected facade `FDBSel` (`m1/DataBornFreshUISel`) has `openLinkU := openLinkB ∗ ⌜that equation⌝`, which the seam builds from the law's `openLinkB` and the new premise. The torn path (`walU.backendHard.spec`) projects the old `openLinkB` and `openCertB` out of `FDBSel`'s. `FDBSel.openCertU := openCertB ∗ openCertBSelG`, with `openCertBSelG` an explicit input (codex-1's). No new axiom, trusted statement or top-level premise.
+- Reach (before the edit, live53 `53bb08ed1f4`, AxReach over the environment of `etcdserver.Results`, `AdequacyMember`, `ThmA`, `RealWalkLinked`, `InvWalCrashSteps`). Targets `bootFreshK.law`, `openLinkB`, `FDB`, `openLinkU_writer_reg`: 202 axioms checked, 0 reach. `FDBSel` is new. Untrusted, zero reach: a record under the 12-12 rule.
+
+### 2026-12-14 · I-B, I-S, I-F · W02 selected handover: the fresh seams at the open's apply names
+
+- **Spec**: `newServerFresh.toHandover`, `newServerFresh_to_handover_of_core`, `newServerFresh_law_of_handover`
+  (`skel/NewServerFreshHandover.lean`); new `ImgR.dataHandoverPinA.spec`.
+- **Defect**: the handover took `NewServer.specFreshK` only at `qo := none`, `Ho := backendHoU`, and one seam family
+  `KS L γw γd γf` independent of the open's apply names `γA`. The selected backend row (`backendHoBSel … γA`) has
+  one consumer at the member, `X04.dataHandoverAtSelected`, whose seam `memberSelectedSeam … γA` names `γA` (its `Tk`,
+  `Qb`); `γA` is chosen inside the core, after `KS`. So the selected row was dropped at `fresh_handoverAt … hDhA`
+  (`hDhP : dataHandoverPin.spec R KS`, default `Ho`).
+- **Evidence**: #92 7696368156 (the drop point); agy-1 7696422401 (the core returns `Ko γA` at the same `γA` as its
+  success post; no core change).
+- **Change**: `toHandover R KSA …` returns `∃ γA, ⌜γA.rd = true⌝ ∗ freshReturn R (KSA γA) …` (`freshReturn`,
+  `freshComplete` unchanged, at the chosen seam). `of_core` takes `qo`, `Ho`, the core and the boot law at them
+  (`hBoot` replaces `hW`/`hDs`/`hWs`/`hDataCl`, which only built the ordinary boot law), the base seam `KS` (raft's
+  snapshot hook, the received row) and `KSA` (ticket, built row: `hBuilt : ∀ γA, γA.rd = true → builtR.selLinkLaw R
+  (KSA γA)`, at `qo`), and `dataHandoverPinA.spec R KSA Ho` (the pin as before, the handover at every reading `γA`).
+  The core's `Ko` keeps the rd proof. `law_of_handover`'s seam laws and `hStart` are taken at every reading `γA`.
+  The ordinary instance is `KSA := fun _ => KS`, `none`, `backendHoU` (`dataHandoverPinA_of_pin`), proofs unchanged.
+  `of_core` also takes `hSdA : (KSA γA …).Sd = (KS …).Sd` (raft's snapshot hook is fixed before the open; the built
+  row reads it at the chosen seam): `rfl` for the ordinary instance, `rw [hKS]; rfl` for `memberSelectedSeam`.
+  Selected instance: `X04.fresh_of_bootstrap_sel` (`skel/FreshSelHandoverLinked.lean`).
+  Selected law (4) (#92 7696954467): `X04.fresh_law_sel`, no statement edited (a new linked theorem): the seam laws
+  from the base seam's (`freshSeamW`; `memberSelected_mono`/`_rm`, `seams_cb`/`_hn`), `hStart` from
+  `startSel_of_snapSel`; explicit inputs `hmemSel` (as `restart_linkedSel`'s) and `hSnapSel : snapSel.law a.seams
+  (memberSelectedSeam …)` (codex-1's). Reach: nothing new to check (no definition changed).
+- **Decision**: codex-1, #92 7696423135 (keep `KS` as base, carry `γA` with its rd fact in the return).
+- **Reach**: `newServerFresh.toHandover`, `freshReturn`, `freshComplete`, `ImgR.dataHandoverPin.spec`,
+  `ImgR.dataHandoverAt.spec`, `freshSeam{W,R,Mem}.law`, `builtR.selLinkLaw`, `freshTicket`: 0 of 202 axiom statements
+  (scratch AxReach over the leaves `etcdserver.Results`, `AdequacyMember`, `ThmA`, `RealWalkLinked`,
+  `InvWalCrashSteps`, `FreshTicketLinked`). Record only under 12-12.
+
+### 2026-12-14 · I-B, I-S, I-L · W02 selected member guarantee: the install obligation as a parameter (#92 7697258212, 7697480468)
+
+- **Spec**: `SrvLentAtS`, `SrvLent.memOkS` (`SrvStore.lean`), `SrvLent.startOk` (`SrvLentOk.lean`),
+  `EtcdServer.applySnapshot.specSnapM` (`Spec/.../EtcdServer__applySnapshot.lean`); the selected chain's `snapSel.law`,
+  `imgRestartSel.law`, `builtR.selLaw`, `builtR.selLinkLaw`, `builtRE`, `freshComplete`, `freshReturn`,
+  `newServerFresh.toHandover`, `freshSeamMem.law`; the theorems through them (`applyAll.wp_proofSnapCrash`,
+  `selectedSnap{Q,WQ}`, `selectedBatch*`, `wp_StartSelWQ`, `startSel_of_snapSel`, `builtR_sel{Link,}LawT_of_E`,
+  `newServer_law_imageSel*`, `newServerFresh_{to_handover_of_core,law_of_handover}`).
+- **Defect**: `SrvLentAtS` asked of the mode's store `SrvStore.install.law S`: the static install, returning the same
+  ticket `S.Tk γB i J j`. The selected owner's store `memberSelectedStore … γA ic` (its `Tk` is `memberSelectedTk γA`,
+  forced by `SrvLentAtEq`) installs by changing the ticket to the next generation's (`memberSelected_install`, with
+  `π.wr`, the WAL floor and the apply thread), so `hmemSel` (the selected modes' `memOkS`, an input of
+  `restart_linkedSel` and `fresh_law_sel`) was unprovable. Its only consumer, `applyAll.wp_proofSnapCrash`
+  (`ApplyAllSnapCrash.lean`), uses the equations, the take and `icLaw` itself and only forwards the install law to
+  `applySnapshot.specSnapM`'s crash premise (`hinst`); `builtRE`'s reader `start_of_E` reads only `TkMono`.
+- **Evidence**: #92 (first consumer and proposal, 2026-12-14); codex-1's scratch Evolve50/Swap50 (the changing post).
+- **Change**: the install obligation is a parameter `Inst : SrvStore GF → Prop` of `SrvLentAtSI`, `memOkSI`, `startOkI`
+  and `specSnapM` (default `SrvStore.install.law`; the old names are abbrevs at it, so every ordinary statement is
+  definitionally unchanged). The selected chain carries the family (`SelInst`/`SelInstG`, `NewServerRestartBuilt.lean`;
+  ordinary `selInstDef`/`selInstG`): `snapSel.law KS tickets Inst` gives `specSnapM … (Inst γA L γw γd γf)` from
+  `startOkI` at it; `builtRE` gains an existential `I` beside `T`. At the member, `memberSelInst γA L _ γd γf S :=
+  ∃ ic, S = memberSelectedStore c d bl i L γd γf γA ic` (the store's identity, as codex-1 asked: not `True`, since
+  `specSnapM`'s premise quantifies over `S` and does not identify `Tkn`), and `memberSelected_memOkSI` proves the
+  guarantee from `memberSelected_eq`/`_take` with witness `⟨_, rfl⟩`. `hmemSel` is gone from `restart_linkedSel`,
+  `hypsSelW` and `fresh_law_sel`; `hSnapSel` (codex-1's) is now at `memberSelInst`, where it pays the changing install.
+- **Decision**: codex-1, #92 7697480468 ((a) parameter with the ordinary default; (b) through `snapSel.law`, keeping the
+  store's identity; (c) the changing post stays codex-1's).
+- **Reach**: `SrvLentAtS{,I}`, `SrvLent.memOkS{,I}`, `SrvLent.startOk{,I}`, `SrvStore.install.law`,
+  `applySnapshot.specSnapM`, `applyAll.specSnapM`, `builtRE`, `snapSel.law`, `imgRestartSel.law`, `builtR.selLaw`,
+  `builtR.selLinkLaw`, `freshComplete`, `freshReturn`, `newServerFresh.toHandover`, `freshSeamMem.law`,
+  `SelInst{,G}`, `selInst{G,Def}`, `memberSelInst`: 0 of 202 axiom statements (scratch AxReach over the leaves
+  `etcdserver.Results`, `AdequacyMember`, `ThmA`, `RealWalkLinked`, `InvWalCrashSteps`, `FreshSelHandoverLinked`,
+  `RealRowsSelLinked`, `RestartWalkSelLinked`). Record only under 12-12.

@@ -253,6 +253,30 @@ theorem memberSelected_rm (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdD
   have := uint_nat_eq ai
   omega
 
+/-- I-S, I-B (ledger "W02 selected member guarantee: the install obligation as a parameter"; codex-1 #92 7697480468).
+**The selected owner's install obligation**: the store is the member's selected store at the open's apply names `γA`
+and the generation's store names (its install, which changes the ticket, is paid by the crash arm of `applySnapshot`). -/
+abbrev memberSelInst : SelInst (GF := etcdDistGF) :=
+  fun γA L _ γd γf S => ∃ ic : Cluster → Prop, S = memberSelectedStore c d bl i L γd γf γA ic
+
+/-- I-B, I-S, I-L. **The selected member guarantee** (`hmemSel` until 2026-12-14): at every selected mode, the member's
+selected store at `γA` (`memberSelected_eq`, `memberSelected_take`) with the cluster's commit obligation, at the
+install obligation `memberSelInst`. -/
+theorem memberSelected_memOkSI (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
+    (γA : ApplyNames) (s : Loc) (j : Nat) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    ((memberSelectedSeam c d bl i π a L γw γd γf γA).modeAt s j).memOkSI
+      (memberSelInst c d bl i γA L γw γd γf) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro s' γr nid c0 hM
+  have hM' := hM
+  obtain ⟨rfl, rfl, ⟨r, hr⟩, -⟩ := hM'
+  refine ⟨memberSelectedStore c d bl i L γd γf γA (fun cl => cl = c.γ.cl),
+    ⟨memberSelected_eq c d bl i π a L γw γd γf γA _ s' γr nid c0 hM,
+      memberSelected_take c d bl i L γd γf γA _ c0, _, rfl⟩, ?_⟩
+  show γr.raft.raft.cl = c.γ.cl
+  rw [hr]
+
 end X04
 end memberSel
 end Perennial.EtcdGrove.etcd_dist.Skel

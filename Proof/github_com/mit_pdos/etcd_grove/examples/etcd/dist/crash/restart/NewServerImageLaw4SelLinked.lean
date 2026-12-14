@@ -37,9 +37,10 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectE
 
 /-- **`Start` at the selected link, its raw-map predicate and a quarter of `cur`**: `run`'s jobs are `selectedBatchWQ`
 and `selectedSnapWQ`; the only assumption is the crash arm of `applySnapshot` at that instance (`hSnap`). -/
-theorem EtcdServer.wp_StartSelWQ (γil : GName) (L : SrvLent GF) (hok : L.startOk)
+theorem EtcdServer.wp_StartSelWQ (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop}
+    (hok : L.startOkI Inst)
     (hSnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil)
-      (some (1 : Qp).half.half) stagePr) :
+      (some (1 : Qp).half.half) stagePr Inst) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft (stageLink γil) stagePr
       (some (1 : Qp).half.half) :=
   EtcdServer.wp_StartL_of_run (stageLink γil) stagePr L (some (1 : Qp).half.half)
@@ -75,19 +76,21 @@ abbrev selMode (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → RestartS
 
 /-- **The crash arm of `applySnapshot` at the selected instance, at every ticket mode** (`hSnapSel`, the one assumed
 input; codex-1's selected producer). -/
-abbrev snapSel.law (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → RestartSeams etcdDistGF) : Prop :=
+abbrev snapSel.law (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → RestartSeams etcdDistGF)
+    (Inst : SelInst (GF := etcdDistGF) := selInstDef) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (γA : ApplyNames) (s : Loc) (c0 : Nat),
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    SrvLent.startOk (hG := hG) (selMode KS tickets L γw γd γf γA s c0) →
+    SrvLent.startOkI (hG := hG) (Inst γA L γw γd γf) (selMode KS tickets L γw γd γf γA s c0) →
       EtcdServer.applySnapshot.specSnapM (GF := etcdDistGF) (hG := hG)
         (some (selMode KS tickets L γw γd γf γA s c0)) (stageLink γil) (some (1 : Qp).half.half) stagePr
+        (Inst γA L γw γd γf)
 
 /-- **`Start` at `(stageLink γil, stagePr, some (1/4))` at every ticket mode**, from `snapSel.law`. -/
 theorem startSel_of_snapSel (KS : RestartSeams etcdDistGF) (tickets : ApplyNames → RestartSeams etcdDistGF)
-    (hSnapSel : snapSel.law KS tickets) :
+    {Inst : SelInst (GF := etcdDistGF)} (hSnapSel : snapSel.law KS tickets Inst) :
     ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (γA : ApplyNames) (s : Loc) (c0 : Nat),
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      SrvLent.startOk (hG := hG) (selMode KS tickets L γw γd γf γA s c0) →
+      SrvLent.startOkI (hG := hG) (Inst γA L γw γd γf) (selMode KS tickets L γw γd γf γA s c0) →
         EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
           (some (selMode KS tickets L γw γd γf γA s c0)) srvStopLeft
           (stageLink γil) stagePr (some (1 : Qp).half.half) :=
@@ -101,19 +104,20 @@ with `Start` at every ticket mode. At `tickets := fun _ => KS` it is `builtR_sel
 theorem builtR_selLawT_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (hR : ∀ L srv ρ E₀ lg γn idm lm γl,
       R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl)
-    (tickets : ApplyNames → RestartSeams etcdDistGF)
+    (tickets : ApplyNames → RestartSeams etcdDistGF) (Inst : SelInst (GF := etcdDistGF))
     (hStartSel : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName) (γA : ApplyNames) (s : Loc) (c0 : Nat),
       letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      SrvLent.startOk (hG := hG) (selMode KS tickets L γw γd γf γA s c0) →
+      SrvLent.startOkI (hG := hG) (Inst γA L γw γd γf) (selMode KS tickets L γw γd γf γA s c0) →
         EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
           (some (selMode KS tickets L γw γd γf γA s c0)) srvStopLeft
           (stageLink γil) stagePr (some (1 : Qp).half.half)) :
-    builtR.selLaw R KS tickets := by
+    builtR.selLaw R KS tickets Inst := by
   intro L γw γd γf γil cfg srv ρ E₀ lg γn idm lm γl
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro ⟨%Hok, -, Hb⟩
   iapply (builtR_selLinkLawT_of_E R KS hR L γw γd γf cfg srv ρ E₀ lg γn idm lm γl
-    (stageLink γil) stagePr (some (1 : Qp).half.half) (fun γA => tickets γA L γw γd γf))
+    (stageLink γil) stagePr (some (1 : Qp).half.half) (fun γA => tickets γA L γw γd γf)
+    (fun γA => Inst γA L γw γd γf))
   isplitr
   · ipureintro; exact Hok
   isplitr
@@ -135,17 +139,17 @@ theorem newServer_law_imageSel_linked (R : ImgR etcdDistGF) (KS : RestartSeams e
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       NodeStartSpecRK (GF := etcdDistGF) { c.γ with reg := r } (memberIdD d i)
         (KS L γw γd γf).Sd (KS L γw γd γf).Pr (KS L γw γd γf).Qo)
-    (tickets : ApplyNames → RestartSeams etcdDistGF)
-    (hImgSel : imgRestartSel.law R KS c d i tickets)
+    (tickets : ApplyNames → RestartSeams etcdDistGF) (Inst : SelInst (GF := etcdDistGF))
+    (hImgSel : imgRestartSel.law R KS c d i tickets Inst)
     (hR : ∀ L srv ρ E₀ lg γn idm lm γl,
       R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl)
-    (hSnapSel : snapSel.law KS tickets)
+    (hSnapSel : snapSel.law KS tickets Inst)
     (hClId : clId.law R c.γ.cl (memberIdD d i))
     (hCfg : cfgOk.law R d i)
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :
     Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i :=
-  newServer_law_imageSel R KS c d bl i Hd Hcls hb Henv hSO hnn hCoreSel hNS tickets hImgSel
-    (builtR_selLawT_of_E R KS hR tickets (startSel_of_snapSel KS tickets hSnapSel)) hClId hCfg hFresh
+  newServer_law_imageSel R KS c d bl i Hd Hcls hb Henv hSO hnn hCoreSel hNS tickets Inst hImgSel
+    (builtR_selLawT_of_E R KS hR tickets Inst (startSel_of_snapSel KS tickets hSnapSel)) hClId hCfg hFresh
 
 end law4SelLinked
 

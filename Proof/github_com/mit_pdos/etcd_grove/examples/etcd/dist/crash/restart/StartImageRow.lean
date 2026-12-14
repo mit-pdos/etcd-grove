@@ -197,7 +197,7 @@ theorem start_of_E (R : ImgR GF) (KS : RestartSeams GF)
   simp only [Robust.MemberDiskI.built, ImgR.IB, builtI]
   rw [hR]
   iunfold builtRE at Hb
-  icases Hb with ⟨%γw, %γd, %γf, %cfg, %links, %prs, %qo, %T, %Hok, %Hstart, Hb⟩
+  icases Hb with ⟨%γw, %γd, %γf, %cfg, %links, %prs, %qo, %T, %Inst, %Hok, %Hstart, Hb⟩
   iapply (startB_builtRF (KS L γw γd γf) srvStopLeft (links := links) (prs := prs) (qo := qo) (T := T) Hstart Hrb48 cfg Hok.1 lg γn idm
     srv ρ E₀ γl) $$ [Hb Htok] HΦ
   iframe Hpkg Hb Htok
