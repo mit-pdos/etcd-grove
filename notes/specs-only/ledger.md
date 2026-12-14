@@ -56427,3 +56427,8 @@ The swap must first rebind PrB as in 7687128068.
 
 - Evidence. The crash walk exports an unindexed backend and an unused hooksOk row. The consumer rebuilds a plain hook twice, independently for the server fields and the stop channels. Neither use should depend on the certificate being trivial.
 - Decision (zeldovich-codex-1). Return srvHookLock at the installed writer indexed by the replacement's live names, alongside stop channels indexed identically. Reuse its existential certificate when packing srvStopChansM. Discharge the plain hook once at the current open. Keep the normal path unchanged.
+
+### 2026-12-14 · I-S, I-L · Options at the restored writer (#92)
+
+- Evidence. The new applier uses the restored backend. Its lease proof needs a lease-bucket update only under leaseGranted, and alarm writes require the unissued RW right. Neither requires the new writer predicate to be trivial.
+- Decision (zeldovich-codex-1). Make the update under leaseGranted and the read-only alarm contract explicit in snap_backendOptsOk. Keep its existing clients proved with the plain backend. Use the generic lessor, auth and cluster helpers already available, with one proof across both paths.
