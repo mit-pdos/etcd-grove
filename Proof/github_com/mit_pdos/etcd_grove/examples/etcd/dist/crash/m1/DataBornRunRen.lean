@@ -271,14 +271,16 @@ theorem bornInstall_renStepAt [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (j : w64) (J old : Ino) (D : Data)
     (γo : DBNames) (F : Ino → IProp GF) (dsn : GoString)
-    (hdst : config.backendPathOf c.dd = child dsn go!"db") (hlive : Robust.dbLive D) (owner : Option GName) :
+    (hdst : config.backendPathOf c.dd = child dsn go!"db") (hlive : Robust.dbLive D) (owner : Option GName)
+    (writer : GName → (GName × Ino × Option Nat × GName) → BNames → IProp GF)
+    [∀ γb r γB, Persistent (writer γb r γB)] :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    let T := bornTakenAt false c img eqD L γd γf WLb old J j D owner;
+    let T := bornTakenAt false c img eqD L γd γf WLb old J j D owner writer;
     img L = srvImageM c.γ →
     T ∗ (∃ m : Membership, confAt c.γ.cl (uint.nat j) m ∗ confRowW c.γ.cl j D m) ∗ □ WLb (uint.nat j) ⊢
       renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (config.backendPathOf c.dd)
         γo (some (1 : Qp).half) (some srvRowShare) J F
-        (fun i => iprop(bornTakenAt true c img eqD L γd γf WLb old J j D owner ∗ bornInstallReceipt c L γd j ∗ F i)) := by
+        (fun i => iprop(bornTakenAt true c img eqD L γd γf WLb old J j D owner writer ∗ bornInstallReceipt c L γd j ∗ F i)) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro T hImg
   unfold T
@@ -378,6 +380,7 @@ theorem bornInstall_renStep [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
         γo (some (1 : Qp).half) (some srvRowShare) J F
         (fun i => iprop(bornTakenAt true c img eqD L γd γf WLb old J j D ∗ bornInstallReceipt c L γd j ∗ F i)) :=
   bornInstall_renStepAt c img eqD L γd γf WLb j J old D γo F dsn hdst hlive none
+    (fun γb r γB => runWriterB c L γf γb r γB none)
 
 /-- I-S, I-B, I-F. At directory sync the taken index fixes the exact
 payload, and agreement on the durable name fixes the inode. Join the

@@ -1916,6 +1916,60 @@ theorem selectedQd_forget (c : DataNU) (img : GooseLocalGS GF → w64 → Data �
   isplitr; · ipureintro; exact hx
   iapply selectedWriterB_forget c L γf g.γb r γB ρ γ $$ Hrun
 
+/-- I-S, I-L. The same outgoing writer stays pinned from take through rename.
+The phase changes to logged on success. Retirement waits for directory sync. -/
+abbrev selectedTakenAt (logged : Bool) (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
+    (i J : Ino) (j : w64) (D : Data) (ρ : GName) (γ : ApplyNames) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  bornTakenAt logged c img eqD L γd γf WLb i J j D (some ρ)
+    (fun γb r γB => selectedWriterB c γb r γB ρ γ)
+
+/-- I-S. The store at the current apply names. Both sides of take retain
+the owner, the running pin and the guard for this worker. -/
+def selectedStore (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
+    (L : GooseLocalGS GF) (γd γf : GName) (ic : Cluster → Prop) (γ : ApplyNames) : SrvStore GF :=
+  let taken := fun i J j D => iprop(∃ ρ : GName,
+    selectedTakenAt false c img eqD L γd γf (WLb L γf) i J j D ρ γ)
+  { bornSrvStore c img eqD WLb L γd γf (img L) taken ic with
+    Tk := fun γB i _ a => selectedActive c img eqD L γd γf (WLb L γf) γB i a γ }
+
+/-- I-S. The selected store uses the same ceiling and directory update. -/
+theorem selectedStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
+    (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
+    (ic : Cluster → Prop) (γ : ApplyNames) (c0 : Nat) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    SrvStore.take.law (selectedStore c img eqD WLb L γd γf ic γ) c0 := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  exact bornSrvStore_takeWith c img eqD WLb L γd γf ic c0 some
+    (fun ρ γb r γB => selectedWriterB c γb r γB ρ γ)
+
+/-- I-S, I-F. The in-flight ticket determines the retirement name before
+the rename. The logged ticket at that same name is available on success. -/
+theorem selectedStore_renStep [HasExt idIssueExt]
+    (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
+    (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
+    (ic : Cluster → Prop) (γ : ApplyNames) (j : w64) (J old : Ino) (D : Data)
+    (γo : DBNames) (F : Ino → IProp GF) (dsn : GoString)
+    (hdst : config.backendPathOf c.dd = child dsn go!"db") (hlive : Robust.dbLive D)
+    (hImg : letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩; img L = srvImageM c.γ) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    (selectedStore c img eqD WLb L γd γf ic γ).Tkn old J j D ∗
+      (∃ m : Membership, confAt c.γ.cl (uint.nat j) m ∗ confRowW c.γ.cl j D m) ∗ □ WLb L γf (uint.nat j) ⊢
+      ∃ ρ : GName, renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (config.backendPathOf c.dd)
+        γo (some (1 : Qp).half) (some srvRowShare) J F
+        (fun i => iprop(selectedTakenAt true c img eqD L γd γf (WLb L γf) old J j D ρ γ ∗
+          bornInstallReceipt c L γd j ∗ F i)) := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  simp only [selectedStore, bornSrvStore]
+  iintro ⟨⟨%ρ, Htk⟩, Hconf, Hwl⟩
+  iexists ρ
+  iapply bornInstall_renStepAt c img eqD L γd γf (WLb L γf) j J old D γo F dsn hdst hlive (some ρ)
+    (fun γb r γB => selectedWriterB c γb r γB ρ γ) hImg $$ [$Htk $Hconf $Hwl]
+
 end modeSel
 
 end Skel

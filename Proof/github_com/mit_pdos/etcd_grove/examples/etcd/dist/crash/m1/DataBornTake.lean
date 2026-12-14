@@ -266,12 +266,14 @@ theorem bornInstall_directory (c : DataNU) (L : GooseLocalGS GF) (R : Roots)
 the member receipt, the image and its pin, the directory path and the matching half of the store's new phase. -/
 def bornTakenAt (logged : Bool) (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    (i J : Ino) (j : w64) (D : Data) (owner : Option GName := none) : IProp GF :=
+    (i J : Ino) (j : w64) (D : Data) (owner : Option GName := none)
+    (writer : GName → (GName × Ino × Option Nat × GName) → BNames → IProp GF :=
+      fun γb r γB => runWriterB c L γf γb r γB owner) : IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName) (γB : BNames),
     ⌜gnAtB g γf ∧ r.2.1 = i ∧ u < uint.nat j⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r logged owner) ∗
-    bornMember c L γd ∗ runWriterB c L γf g.γb r γB owner ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗ snapSaved c.γsd j ∗
+    bornMember c L γd ∗ writer g.γb r γB ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗ snapSaved c.γsd j ∗
     ∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
       osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J)
 
@@ -280,6 +282,42 @@ abbrev bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp 
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF) :=
   fun i J j D => iprop(∃ owner : Option GName, bornTakenAt false c img eqD L γd γf WLb i J j D owner)
 
+/-- I-S, I-B. Taking a later image changes the directory view, but does
+not inspect the current writer. Pass its evidence through with the same
+pin and owner, whether or not the worker has selected a timer. -/
+theorem bornSrvStore_takeWith (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
+    (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
+    (ic : Cluster → Prop) (c0 : Nat) {ι : Type} (owner : ι → Option GName)
+    (writer : ι → GName → (GName × Ino × Option Nat × GName) → BNames → IProp GF) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    let taken := fun i J j D => iprop(∃ x : ι,
+      bornTakenAt false c img eqD L γd γf (WLb L γf) i J j D (owner x) (writer x))
+    SrvStore.take.law { bornSrvStore c img eqD WLb L γd γf (img L) taken ic with
+      Tk := fun γB i _ a => iprop((∃ (x : ι) (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName),
+        ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf (WLb L γf) ∗
+        ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (owner x)) ∗
+        writer x g.γb r γB) ∗ bornMember c L γd) } c0 := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  intro taken γB i J ai j haj _
+  simp only [bornSrvStore, taken]
+  iintro Hlc Hlc2 Htk #Hsv Hpath Hnc
+  icases Htk with ⟨⟨%x, Htk⟩, #Hmem⟩
+  icases Htk with ⟨%g, %u, %r, %hx, #Hs, Hv, Hrun⟩
+  have hj := Nat.lt_of_le_of_lt hx.2.2 haj
+  imod bornTake_directory c img eqD L γd γf (WLb L γf) g γB J $$ [$Hs $Hpath] with ⟨Hpath, Hdir⟩
+  imod bornTakeAtCeiling c img eqD L γd γf (WLb L γf) g u r j hj (owner x) $$ Hlc Hlc2 Hs Hv Hsv Hnc
+    with ⟨Hnc, %D, %js, %isrc, Hv, #Hip, #Hlit, #Himg, Hsrc⟩
+  imodintro
+  iframe Hnc Hpath
+  iexists D, js, isrc
+  iframe Himg Hsrc
+  iexists x
+  iunfold bornTakenAt
+  iexists g, u, r, γB
+  iframe Hs Hv Hmem Hrun Hip Hlit Himg Hsv Hdir
+  ipureintro; exact ⟨hx.1, hx.2.1, hj⟩
+
 /-- I-S, I-B. The live take at the store used by the running server. -/
 theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
@@ -287,26 +325,9 @@ theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data �
     (ic : Cluster → Prop) (c0 : Nat) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
     SrvStore.take.law (bornSrvStore c img eqD WLb L γd γf (img L)
-      (bornTaken c img eqD L γd γf (WLb L γf)) ic) c0 := by
-  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
-  intro γB i J ai j haj _
-  simp only [bornSrvStore, bornActive, bornRunCode, bornTaken]
-  iintro Hlc Hlc2 Htk #Hsv Hpath Hnc
-  icases Htk with ⟨⟨%owner, Htk⟩, #Hmem⟩
-  icases Htk with ⟨%g, %u, %r, %hx, #Hs, Hv, #Hrun⟩
-  have hj := Nat.lt_of_le_of_lt hx.2.2 haj
-  imod bornTake_directory c img eqD L γd γf (WLb L γf) g γB J $$ [$Hs $Hpath] with ⟨Hpath, Hdir⟩
-  imod bornTakeAtCeiling c img eqD L γd γf (WLb L γf) g u r j hj owner $$ Hlc Hlc2 Hs Hv Hsv Hnc
-    with ⟨Hnc, %D, %js, %isrc, Hv, #Hip, #Hlit, #Himg, Hsrc⟩
-  imodintro
-  iframe Hnc Hpath
-  iexists D, js, isrc
-  iframe Himg Hsrc
-  iexists owner
-  iunfold bornTakenAt
-  iexists g, u, r, γB
-  iframe Hs Hv Hmem Hrun Hip Hlit Himg Hsv Hdir
-  ipureintro; exact ⟨hx.1, hx.2.1, hj⟩
+      (bornTaken c img eqD L γd γf (WLb L γf)) ic) c0 :=
+  bornSrvStore_takeWith c img eqD WLb L γd γf ic c0 (id : Option GName → Option GName)
+    (fun owner γb r γB => runWriterB c L γf γb r γB owner)
 
 end take
 end Skel
