@@ -458,9 +458,9 @@ instance isServerM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc)
 
 open Iris.ProofMode in
 /-- (#90 LT, Part 14) **The lessor's certificate handle** (`srvFieldsAtM_ltPin`; moved from `SnapApplyOpts`, ledger Session 32). -/
-theorem isServerM_ltPin (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+theorem isServerM_ltPin {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi ρ.rd) := by
+    isServerM (GF := GF) s γ ci TM E ρ γr (NX := NX) ⊢ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi ρ.rd) := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨-, -, -, #Hv, -⟩
@@ -470,9 +470,9 @@ theorem isServerM_ltPin (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → 
 
 open Iris.ProofMode in
 /-- (#90 LT, ledger Session 29) **`isServerM_ltPin` at the server's read names** (`isServerM`'s `ρ.rd = γr`). -/
-theorem isServerM_ltPinR (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+theorem isServerM_ltPinR {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi γr) := by
+    isServerM (GF := GF) s γ ci TM E ρ γr (NX := NX) ⊢ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi γr) := by
   iintro #H
   ihave #H2 := H
   iunfold isServerM at H2
@@ -512,9 +512,9 @@ theorem isServerM_names (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → 
   iapply srvBeHooked_names $$ Hbh
 
 /-- (#90 pg64) **The server's minimum lease TTL is its KV names'** (`srvEnvOk`'s `srvLpFix.mt`). -/
-theorem isServerM_mt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem isServerM_mt {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ⌜E.mt = γr.kv.lt.mt⌝ := by
+    isServerM (GF := GF) s γ ci TM E ρ γr (NX := NX) ⊢ ⌜E.mt = γr.kv.lt.mt⌝ := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨%hρ, -, -, ⟨%v, #Hf⟩, -⟩
@@ -544,9 +544,9 @@ theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (s : Loc)
 /-- **A committed entry's pair, at the server's view** (keepfix-d, row 7h): the entry closing a committed
 prefix `L ++ [m]` of the server's log gives the consistent index's pair predicate of `(m.index, m.term)`
 (`srvRLogLb_ciPair`, the start index from the KV invariants' `srvRaftLogInv`). -/
-theorem isServerM_ciPair (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem isServerM_ciPair {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (L : List EntryModel) (m : EntryModel) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ srvRLogLb γr.raft (L ++ [m]) -∗
+    isServerM (GF := GF) s γ ci TM E ρ γr (NX := NX) ⊢ srvRLogLb γr.raft (L ++ [m]) -∗
       srvCIPair γr.raft.raft.cl m.index m.term := by
   iintro #Hsrv #HL
   iunfold isServerM at Hsrv

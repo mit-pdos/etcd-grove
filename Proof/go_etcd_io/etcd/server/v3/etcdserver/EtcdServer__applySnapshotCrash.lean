@@ -269,7 +269,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
       ihave #HLc : lease.ltCertAt (mvcc.api.mvccLeases E.γ) (uint.nat γr.raft.ai0 + A'.length, recs.map (·.1)) $$ []
       · iapply (lease.ltPsiPin_cert (mvcc.api.mvccLeases E.γ) (ltPsi γr))
         isplitl []
-        · iapply isServerM_ltPinRX
+        · iapply isServerM_ltPinR
           iexact Hsrv
         · iintro !>
           iapply (ltPsi_restart γr A' _ hpre0 (by first | exact hperm' | (rw [← appliedTableM_true]; exact hperm')))
@@ -297,7 +297,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
         obtain ⟨x, hx, hx1⟩ := List.mem_map.1 (hperm'.mem_iff.2 (List.mem_map.2 ⟨p, hp, rfl⟩))
         exact ⟨x, hx, hx1, by rw [hx1, tableReq_of_mem hnT' hp]⟩
       -- (#90 pg64) the server's minimum lease TTL its KV names' (`isServerM_mt`)
-      ihave %hmtE := isServerM_mtX s γ ci TM E ρ γr $$ Hsrv
+      ihave %hmtE := isServerM_mt s γ ci TM E ρ γr $$ Hsrv
       ihave Hpost := (srvSnapApplied_of_walkCrash hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg Hp Hr s ep sv hcsz γ ci TM E ρ γr cfg ss hk d D ⟨hP.2.2.1, hP.2.2.2⟩ hmbP.1 halbi.1 hmbP.2.2 al ast lp cl x A hlp γp S c0 memI γn t c rs idm quota wad A' hxA.1 hAA' (fun k id h => by rw [hsI]; exact hnlW k id h) hA'.2 hany hon hcl (srvIds E (appliedTableM γr A').ids) recs U
         (tableReq (appliedTableM γr A')) f rfl hUok' hbkG (fun _ => by rw [hmtE]; exact hfT) hreqT) $$ [Hw Hclh]
       · iframe #
@@ -383,7 +383,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
     ihave #HLc : lease.ltCertAt (mvcc.api.mvccLeases E.γ) (uint.nat γr.raft.ai0 + A'.length, ([] : List (w64 × w64 × w64)).map (·.1)) $$ []
     · iapply (lease.ltPsiPin_cert (mvcc.api.mvccLeases E.γ) (ltPsi γr))
       isplitl []
-      · iapply isServerM_ltPinRX
+      · iapply isServerM_ltPinR
         iexact Hsrv
       · iintro !>
         iapply (ltPsi_restart γr A' _ hpre0 (by rw [← appliedTableM_true, hTnilM]; simp))

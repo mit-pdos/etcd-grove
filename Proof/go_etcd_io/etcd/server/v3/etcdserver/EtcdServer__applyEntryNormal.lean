@@ -337,7 +337,7 @@ kept). -/
 local macro "hook_pre" X:term:max hid:term:max : tactic => `(tactic| (
   icases srvBeOwn_poolQ s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hpl, Hrt, HlhB, HubB, Hq, Hbo⟩
   -- (the claim tie's ghost) the lease-primary applier's resource, lent (`srvLrOwn_lend`)
-  ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lendX s γ ci TM E ρ γr dB Hd $$ HsrvL Hgr Hq
+  ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lend s γ ci TM E ρ γr dB Hd $$ HsrvL Hgr Hq
   imod srvNxT_entry γ st γr ρ.lw E A m hiA hpre.2.1 hpre.2.2.1 $$ Hinv Hlp HAm HlhB Hst with ⟨HlhB, Hst, #HnxT⟩
   ihave #HnxE : iprop(□ E.NxT (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1) $$ []
   · rw [srvEnvOk_nxT HEo]; simp only [ReqNames.raft, Hrd]; rw [← hKm]; imodintro; iexact HnxT
@@ -375,7 +375,7 @@ set_option hygiene false in
 local macro "hook_pre_nonx" X:term:max hid:term:max : tactic => `(tactic| (
   icases srvBeOwn_poolQ s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hpl, Hrt, HlhB, HubB, Hq, Hbo⟩
   -- (the claim tie's ghost) the lease-primary applier's resource, lent (`srvLrOwn_lend`)
-  ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lendX s γ ci TM E ρ γr dB Hd $$ HsrvL Hgr Hq
+  ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lend s γ ci TM E ρ γr dB Hd $$ HsrvL Hgr Hq
   imod srvNxT_entry γ st γr ρ.lw E A m hiA hpre.2.1 hpre.2.2.1 $$ Hinv Hlp HAm HlhB Hst with ⟨HlhB, Hst, #HnxT⟩
   ihave Hwt := srvWT_at E dB Hd $$ Hwt
   ihave Hhk := bkToks_srv (Ch := srvApi.srvChan γ ρ.lw) (c := x.chain) (rq := rq) (log := x.log) true E dB Hd
@@ -497,7 +497,7 @@ local macro "tail_on" sa':term:max lt':term:max hidS:term:max : tactic => `(tact
     rw [srvClaimM_snoc_req γr A m rq Htyp hdata hdec hv, srvClaimM_true]
     iframe HRS Hclh
   ihave %hpreK := srvKVInvs_pre E γr $$ Hkvi
-  ihave #HltP := isServerM_ltPinRX _ _ _ _ _ _ _ $$ HsrvL
+  ihave #HltP := isServerM_ltPinR _ _ _ _ _ _ _ $$ HsrvL
   imod srvRestM_floorLt E γr (A ++ [m]) v m.index (by rw [List.length_append, List.length_singleton]; push_cast; omega)
     (by word) hpreK $$ HRS HAm HltP with ⟨Hcq, #Hnf, Hmk⟩
   imod applied_predepositM s E γr v m.index x.log x'.log Hvi
@@ -1053,7 +1053,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
       -- (strict M1) the tie's backend's tokens, the thread's token
       icases srvBeOwn_poolQ s E $$ Hbo with ⟨%dB, %Hd, #Hbro, HplB, Hrt, HlhB0, HubB0, Hq, Hbo⟩
       -- (the claim tie's ghost) the lease-primary applier's resource, lent (`srvLrOwn_lend`)
-      ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lendX s γ ci TM E ρ γr dB Hd $$ HsrvL Hgr Hq
+      ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lend s γ ci TM E ρ γr dB Hd $$ HsrvL Hgr Hq
       ihave Hwt := srvWT_at E dB Hd $$ Hwt
       ihave Htk := bkToks_srv (Ch := srvApi.srvChan γ ρ.lw) (c := x.chain) (rq := rq) (log := x.log) false E dB Hd (srvIds E (appliedTableM γr A₀).ids) (fun _ => True) iprop(True) iprop(True) iprop(True)
         $$ [Hwt Hrt]
@@ -1218,7 +1218,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
   have hAuthOn : E.authOn = true := by rw [apply.AEnv.authOn_eq, hM]; rfl
   wp_apply wp_with_defer as %defer defer
   -- (keepfix-d) the entry's pair, for the consistent index's `SetConsistentIndex`
-  ihave #HcpM := isServerM_ciPairX _ _ _ _ _ _ _ A m $$ Hsrv HAm
+  ihave #HcpM := isServerM_ciPair _ _ _ _ _ _ _ A m $$ Hsrv HAm
   -- (keepfix (c) step 1) the triple at the mirror, for the hook and the deferred store
   ihave #HcpT : srvCITriple0 γr.raft.raft.cl m.index m.term rt $$ []
   · iunfold srvCITriple0; iframe HcpM; ipureintro; exact hrt0
@@ -1577,7 +1577,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           rw [srvClaimM_snoc_req γr A m rq Htyp hdata hdec hv, srvClaimM_true]
           iframe HRS Hclh
         ihave %hpreK := srvKVInvs_pre E γr $$ Hkvi
-        ihave #HltP := isServerM_ltPinRX _ _ _ _ _ _ _ $$ HsrvL
+        ihave #HltP := isServerM_ltPinR _ _ _ _ _ _ _ $$ HsrvL
         imod srvRestM_floorLt E γr (A ++ [m]) v m.index (by rw [List.length_append, List.length_singleton]; push_cast; omega)
           (by word) hpreK $$ HRS HAm HltP with ⟨Hcq, #Hnf, Hmk⟩
         imod applied_predepositM s E γr v m.index x.log x'.log Hvi
@@ -1746,7 +1746,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         rw [srvClaimM_snoc_noop γr A m (Or.inl hnil), srvClaimM_true]
         iframe HRS Hclh
       ihave %hpreK := srvKVInvs_pre E γr $$ Hkvi
-      ihave #HltP := isServerM_ltPinRX _ _ _ _ _ _ _ $$ HsrvL
+      ihave #HltP := isServerM_ltPinR _ _ _ _ _ _ _ $$ HsrvL
       imod srvRestM_floorLt E γr (A ++ [m]) v m.index (by rw [List.length_append, List.length_singleton]; push_cast; omega)
         (by word) hpreK $$ HRS HAm HltP with ⟨Hcq, #Hnf, Hmk⟩
       imod applied_predepositM s E γr v m.index x.log x.log Hvi (List.prefix_refl _) (srvClaimM γr (A ++ [m]))

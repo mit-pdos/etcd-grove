@@ -348,92 +348,6 @@ theorem stop_imageConf (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
   have h := restModel_confState γ.raft.vs γ.raft.boot R hvs.2 hvs.1 Hurl hbcc hcc D hD
   exact h
 
-/-- `isServerM_mt` at any `NX` (#90 D1 (a) P3b C2m; local, as `stop_imageAtNX`). -/
-private theorem isServerM_mtNX (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (NX : Prop) :
-    isServerM (GF := GF) s γ ci TM E ρ γr (fun _ => iprop(True)) NX ⊢ ⌜E.mt = γr.kv.lt.mt⌝ := by
-  iintro #H
-  iunfold isServerM at H
-  icases H with ⟨%hρ, -, -, ⟨%v, #Hf⟩, -⟩
-  iunfold srvFieldsAtM at Hf
-  icases Hf with ⟨-, -, -, -, -, %Henv, -⟩
-  ipureintro
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv
-  rw [srvLpFix.mt h, ← hρ]
-
-/-- `stop_imageAt` (`StopImage.lean`) at any `NX` (#90 D1 (a) P3b C2m): its proof never opens
-`srvFieldsAtM`, where `NX` is; local, so that `StopImage`'s ~2300-module cone is not rebuilt. -/
-private theorem stop_imageAtNX (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γa : auth.AuthNames) (ai : w64)
-    (A : List EntryModel) (x : apply.ApplyKV) (sa : auth.AuthState) (D : backend.Data)
-    (hM : E.authMode = .on γa) (hau : γr.kv.au = false)
-    (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) (NX : Prop) :
-    mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗ ⌜authBucketsAt sa D⌝ ∗
-      isServerM s γ ci TM E ρ γr (fun _ => iprop(True)) NX ∗ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ⊢
-      |={⊤}=> kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
-        ⌜imageRestAt γr.kv γr.raft.raft.boot ai (γr.raft.pre ++ A) D ∧
-          imageStOk (kvModel γr.kv A) (crevOf γr.kv A)⌝ ∗
-        (∃ u : Bool, mvcc.api.mvccImage D (kvModel γr.kv A) (crevOf γr.kv A) u) ∗
-        -- (keepfix (c) step 1) the stored pair's row (`mergedImgM`'s)
-        □ (⌜ai = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl ai (metaTermOf D)) := by
-  iintro ⟨#Hmi, %hab, #Hsrv, Hka⟩
-  iunfold mergedImgM at Hmi
-  icases Hmi with ⟨%hobs, ⟨%u, #Him⟩, #Hrow⟩
-  obtain ⟨hci, hterm, hrest, hre⟩ := hobs
-  iunfold isServerM at Hsrv
-  icases Hsrv with ⟨-, -, -, -, Hat, -, -⟩
-  iunfold srvAtomicsM at Hat
-  icases Hat with ⟨-, -, Hki⟩
-  ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hki
-  ihave #Hinvs := srvKVInvsM_true s E γr $$ Hki
-  iunfold srvKVInvs at Hinvs
-  icases Hinvs with ⟨#HkI, -, #HrI, -⟩
-  ihave %hraft := srvRaftLogInv_fresh γr.raft $$ HrI
-  iunfold kvAppliedOn at Hka
-  icases Hka with ⟨Hal, %Hch'⟩
-  iunfold kvAppliedLOn at Hal
-  icases Hal with ⟨#HA, Hhi, Hc, %Hl⟩
-  imod kv_log_plainOn γr.raft γr.kv A $$ HkI HrI HA with %Hpl
-  imod kvAuth_st0_of_lb γr.raft γr.kv A hau $$ HkI HrI HA with %hst0
-  have hlm : γr.kv.lm = E.lm := (Hrw rfl).1
-  imodintro
-  isplitl [Hhi Hc]
-  · iunfold kvAppliedOn
-    isplitl [Hhi Hc]
-    · iunfold kvAppliedLOn
-      iframe HA Hhi Hc
-      ipureintro; exact Hl
-    ipureintro; exact Hch'
-  have hxl : x.log = kvModel γr.kv A := by unfold kvModel; rw [← Hl]
-  have hsa : sa = kvAuth γr.kv A := by unfold kvAuth; rw [← Hl]
-  have hpre : γr.raft.pre = [] := by rw [hraft]
-  rw [hM] at hrest
-  have hT : (if E.lg then appliedTableM γr A else []) =
-      kvLeases γr.kv (γr.raft.pre ++ A) := by
-    cases hlg : E.lg
-    · have hl0 : γr.kv.lm = .none := hlm.trans (apply.AEnv.lm_of_lg_false hlg)
-      simp only [Bool.false_eq_true, ↓reduceIte]
-      rw [hpre, List.nil_append, kvLeasesOn_none _ A (hl0 ▸ Hpl)]
-    · simp only [↓reduceIte, auth.AuthMode.isOn, appliedTableM_true]
-  rw [hT] at hrest
-  obtain ⟨f, hf, hb⟩ := hrest
-  isplitr
-  · ipureintro
-    refine ⟨⟨hci, hterm, ⟨f, ?_, fun n hn hna => ?_⟩, ?_⟩, ?_⟩
-    · simpa [hpre] using hf
-    · have h := hb n hn (by
-        by_cases hc : membership.clusterBkts n
-        · exact Or.inl hc
-        · exact Or.inr ⟨hc, hna⟩)
-      simpa [hpre] using h
-    · rw [← hst0, ← hsa]; exact hab
-    · rw [← hxl, ← Hch'.2]; exact hre.1
-  isplitr
-  · iexists u
-    rw [← hxl, ← Hch'.2]
-    iexact Him
-  iexact Hrow
-
 /-- **`s.Cleanup()` at the stop, and the image** (see the file header; R2d'a swap batch 4,
 2026-11-07: one spec in restart form, the old text its first-start instance, `specFirst`, until the
 run swap, swap batch 5; until then also `StopR.lean`'s `stopCleanupImageR.spec`, inside the
@@ -832,7 +746,7 @@ theorem stop_cleanup_image {NX : Prop} (hCl : EtcdServer.Cleanup.spec (GF := GF)
   · iframe Hks Hws HmB Hsv
   -- the server's parts (the window's observation on the stopped lock's pieces)
   -- (#90 pg64) the server's minimum lease TTL its KV names' (`isServerM_mt`)
-  ihave %hmtB := isServerM_mtNX C.s B.γ C.ci B.TM B.E C.ρ C.γr NX $$ HsrvI
+  ihave %hmtB := isServerM_mt (NX := NX) C.s B.γ C.ci B.TM B.E C.ρ C.γr $$ HsrvI
   icases stop_obs C.γr.raft.raft.cl B.γ B.E C.γr ai G d f st (mvcc.api.mvccW d.gx) D hcK hRB hci Hfb
     (srvClaimM C.γr G) hmtB $$ [HY Hrc Hrn' Hsv Hck] with ⟨%hobs, #Hpo⟩
   · iframe HY Hrc Hrn' Hsv Hck
@@ -850,7 +764,7 @@ theorem stop_cleanup_image {NX : Prop} (hCl : EtcdServer.Cleanup.spec (GF := GF)
   iunfold isServerApplyAll at Hsa
   icases Hsa with ⟨%wt0, %msc, %sc, -, -, -, -, -, -, -, -, -, -, -, %Hlog0⟩
   have hc0' : C.γr.kv.c0 = W64 0 := hk0.1.trans hc00
-  imod stop_imageAtNX C.s B.γ C.ci B.TM B.E C.ρ C.γr γa ai G x sa D hBam hau ⟨hc0', Hlog0⟩ NX $$ [HsrvI Hka]
+  imod stop_imageAt (NX := NX) C.s B.γ C.ci B.TM B.E C.ρ C.γr γa ai G x sa D hBam hau ⟨hc0', Hlog0⟩ $$ [HsrvI Hka]
     with ⟨Hka, %himg, ⟨%u', #Him'⟩, #Hpair⟩
   · iframe HsrvI Hka Hmi
     ipureintro; exact habD

@@ -644,7 +644,7 @@ theorem EtcdServer.apply.wp_proofOn
         (try wp_auto)
         -- (linkv-txn stage B1) the entry's registration, for the member's own ids
         ihave ⟨%ot, #Hreg⟩ := entryRegd_of_wait ρ E m h0 $$ [Hewo]
-        · iframe Hewo; iapply isServerM_waitIsX $$ Hsrv0
+        · iframe Hewo; iapply isServerM_waitIs $$ Hsrv0
         ihave HtokR : srvTokRights E (ciEff γ (stLoaded γ st').k) $$ [HtokR]
         · rw [hlc]; iexact HtokR
         icases srvApRes_cover s γr (A ++ ms.take (sint.nat j)) $$ HAR with ⟨HAR, %Hmc⟩
@@ -793,7 +793,7 @@ theorem EtcdServer.apply.wp_proofOn
         ihave #HcpT : srvCITriple0 γr.raft.raft.cl m.index m.term rt $$ []
         · iunfold srvCITriple0
           isplitl
-          · iapply isServerM_ciPairX _ _ _ _ _ _ _ (A ++ ms.take (sint.nat j)) m $$ Hsrv0 HlbJ
+          · iapply isServerM_ciPair _ _ _ _ _ _ _ (A ++ ms.take (sint.nat j)) m $$ Hsrv0 HlbJ
           ipureintro; exact hrt0
         obtain ⟨HEP, HEf, HEnn⟩ := HE
         -- (R8, 2026-11-07) the backend at the batch lock `E.Pk dB` (`srvBeHooked`, in `Halm`) and its
@@ -1067,7 +1067,7 @@ theorem EtcdServer.apply.wp_proofOn
           ipureintro; exact Hfbt
         -- (B9) and LT's mark's step at `m.index` (`srvRestM_floorLt`)
         ihave %hpreK := srvKVInvs_pre E γr $$ Hkvi
-        ihave #HltP := isServerM_ltPinRX _ _ _ _ _ _ _ $$ Hsrv0
+        ihave #HltP := isServerM_ltPinR _ _ _ _ _ _ _ $$ Hsrv0
         imod srvRestM_floorLt E γr (A ++ ms.take (sint.nat j) ++ [m]) aw m.index
             (by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega)
             (by word) hpreK

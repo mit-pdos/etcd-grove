@@ -74,9 +74,9 @@ theorem srvFieldsAtM_ltFix (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
   ipureintro; exact h
 
 /-- (#90 LT, Part 14) **The lessor's certificate handle at the server's `ltPsi`** (`srvFieldsAtM`'s). -/
-theorem srvFieldsAtM_ltPin (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
+theorem srvFieldsAtM_ltPin {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :
-    srvFieldsAtM (GF := GF) s γ ci cl TM E ρ v Pf ⊢ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi ρ.rd) := by
+    srvFieldsAtM (GF := GF) s γ ci cl TM E ρ v Pf NX ⊢ lease.ltPsiPin (mvcc.api.mvccLeases E.γ) (ltPsi ρ.rd) := by
   iintro #Hf
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, #Hp⟩, -⟩

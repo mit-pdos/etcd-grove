@@ -506,9 +506,9 @@ theorem reqWaitRM_none (ρ : ReqNames) (E : apply.AEnv GF) (id : w64) :
   ipureintro; exact ⟨Hp.1, rfl, Hp.2.2⟩
 
 /-- The member's registry, from the server's view in the mode (`isServer_waitIs`'s). -/
-theorem isServerM_waitIs (s : Loc) (γ : ApplyNames) (ci : Loc)
+theorem isServerM_waitIs {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ idWaitIs ρ.ids ρ.ids.key ρ.wait := by
+    isServerM (GF := GF) s γ ci TM E ρ γr (NX := NX) ⊢ idWaitIs ρ.ids ρ.ids.key ρ.wait := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩

@@ -192,13 +192,13 @@ applied log `A` (`kvAppliedOn`, at the auth state `sa`), with the auth buckets a
 lent part), at the server with the KV's start values, is `srvDiskImage`'s backend clause at the KV
 names: the server's parts `imageRestAt` (the auth buckets at `srvAuthSt0`: `kvAuth_st0_of_lb`), the
 state reachable and short, and mvcc's image of the KV model's history at its compaction revision. -/
-theorem stop_imageAt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem stop_imageAt {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γa : auth.AuthNames) (ai : w64)
     (A : List EntryModel) (x : apply.ApplyKV) (sa : auth.AuthState) (D : backend.Data)
     (hM : E.authMode = .on γa) (hau : γr.kv.au = false)
     (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) :
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗ ⌜authBucketsAt sa D⌝ ∗
-      isServerM s γ ci TM E ρ γr ∗ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ⊢
+      isServerM s γ ci TM E ρ γr (NX := NX) ∗ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ⊢
       |={⊤}=> kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
         ⌜imageRestAt γr.kv γr.raft.raft.boot ai (γr.raft.pre ++ A) D ∧
           imageStOk (kvModel γr.kv A) (crevOf γr.kv A)⌝ ∗
