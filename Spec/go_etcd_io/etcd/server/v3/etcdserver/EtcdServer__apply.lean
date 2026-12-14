@@ -97,7 +97,8 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
     (Tripc : Cluster → w64 → w64 → w64 → IProp GF := srvCITriple0)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     -- (I-L; D1b, 2026-12-14; ledger) the server's batch-lock data family (`isServerM`'s `TMs`)
-    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _) : Prop :=
+    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (es : GoSlice) (ents : List Loc) (ms : List EntryModel) (f0 : w64) (ep : Loc) (cs : Loc)
     (rac : GoChan) (st : ApplyState) (a at0 : w64) (x : apply.ApplyKV) (γr : ReadNames) (k0 : Nat)
@@ -121,7 +122,7 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
       es ↦*□ ents ∗ entriesAt ents ms ∗
       applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a at0 ∗ epConfState ep cs ∗
       epCsAt ρ.raft kv (ghostOf rp A) cs ∗
-      srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa (srvBeOwnLent s E ρ.lw) ∗ srvAppliedOwn γr g ∗
+      srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) ∗ srvAppliedOwn γr g ∗
       appliedLogAt γr g x.log ∗ batchCommittedIdx γr ms ∗ srvWTPool E γp ∗
       srvWTTaken γp.cnt w ∗ srvFS s ∗
       kvAppliedM γr.raft γr.kv (ghostOf rp A) x sa ∗ srvRestRM E γr k0 rp A ∗
@@ -151,7 +152,7 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
           epConfState ep csl ∗ epCsAt ρ.raft kv (ghostOf rp (A ++ ms)) csl ∗ srvLgReader s ∗
           srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvAppliedOwn γr g' ∗
           srvWTTaken γp.cnt (w + ms.length) ∗
-          (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVM s E ρ.wait γ ρ.lw x' sa' (srvBeOwnLent s E ρ.lw) ∗
+          (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVM s E ρ.wait γ ρ.lw x' sa' (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) ∗
             ⌜entriesStep (ciEff γ st.k) (srvClaimsM γr A) ms x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
             kvAppliedM γr.raft γr.kv (ghostOf rp (A ++ ms)) x' sa' ∗
             srvRestRM E γr k0 rp (A ++ ms)) ∗ ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st' rt ∗
@@ -174,8 +175,9 @@ abbrev EtcdServer.apply.spec
     (Tripc : Cluster → w64 → w64 → w64 → IProp GF := srvCITriple0)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     -- (I-L; D1b, 2026-12-14; ledger) the server's batch-lock data family (`isServerM`'s `TMs`)
-    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _) : Prop :=
-  EtcdServer.apply.specAt (GF := GF) (hG := hG) (· ≠ .any) links prs qo CIPc Tripc HkS (TMsc := TMsc)
+    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) : Prop :=
+  EtcdServer.apply.specAt (GF := GF) (hG := hG) (· ≠ .any) links prs qo CIPc Tripc HkS (TMsc := TMsc) (Chan := Chan)
 
 end spec
 

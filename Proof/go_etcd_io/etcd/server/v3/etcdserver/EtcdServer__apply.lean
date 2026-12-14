@@ -115,7 +115,7 @@ local macro "cc_kv_appliedOn" : tactic => `(tactic| (
     (try wp_auto)
     wp_apply hGI $$ [He] as -
     · iframe He
-    imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait xj saj (srvBeOwnLent s E ρ.lw) $$ Hkvi HKV with
+    imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait xj saj (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) $$ Hkvi HKV with
       ⟨HKV, #Hcert, -, -, %Hwf⟩
     have Hlxj : xj.log.length < 2 ^ 63 := by obtain ⟨_, _, hw⟩ := Hwf; omega
     have hcc0 : kvEntryOn γr.kv.c0 xj.chain (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) m =
@@ -135,7 +135,7 @@ local macro "cc_kv_appliedOn" : tactic => `(tactic| (
     ihave HRS := HRSw $$ Hcq
     -- (E3u) the auth state at the log through `m.index` published, for the applied index
     imod srvApplyKVOn_appliedPub s E ρ.wait xj saj γa hM γr _ m.index
-      (by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega) (srvBeOwnLent s E ρ.lw) $$
+      (by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega) (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) $$
           HKV Hka
       with ⟨HKV, Hka, #HpubI⟩
     wp_apply (hSet1 s E γr aw m.index xj.log) $$ [Hpre] as ⟨Hao, -, #Hlog'⟩
@@ -202,13 +202,13 @@ theorem stLoaded_facts (γ : ApplyNames) (st : ApplyState) :
 /-- `srvApplyKVOn_ua_rt_pool` with the apply thread's link halves (`srvBeOwnLent_poolL`): the lend flag's half and the
 unbumped witness, which the conf change's hook triple and close take (d6 round (B) B2, layer C). -/
 theorem srvApplyKVOn_ua_rt_poolL (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) :
-    srvApplyKVOn (GF := GF) s E γw γA lw x st (srvBeOwnLent s E lw) ⊢ ∃ (ua : GoInterface) (d : mvcc.KBReal),
+    (st : auth.AuthState) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVOn (GF := GF) s E γw γA lw x st (srvBeOwnLent s E lw) Ch ⊢ ∃ (ua : GoInterface) (d : mvcc.KBReal),
       ⌜E.BkTie = srvBkTie d⌝ ∗
-      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗ apply.bkRT d ∗
+      srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E Ch ∗ apply.bkRT d ∗
       backend.bkRPool d.γB d.P d.be ∗ srvBeRO d ∗ lendHalf lw false ∗ unbumpWit lw ∗ srvAuthApplyResB s E st ∗
       (srvUberApplyAddr s ↦ ua -∗ apply.bkRT d -∗ backend.bkRPool d.γB d.P d.be -∗ lendHalf lw false -∗
-        unbumpWit lw -∗ srvAuthApplyResB s E st -∗ srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw)) := by
+        unbumpWit lw -∗ srvAuthApplyResB s E st -∗ srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw) Ch) := by
   iintro H
   iunfold srvApplyKVOn at H
   icases H with ⟨%ua, Hua, #Hb, #Hap, Hkv, Hbo, Hrev, Hau, Hrest⟩
@@ -298,6 +298,7 @@ theorem EtcdServer.apply.wp_proofOnAt
     {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
     {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
     {TMsc : Cluster → TMFam GF}
+    {Chan : ApplyNames → GName → apply.KChan GF}
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
     (hDebug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
@@ -309,7 +310,7 @@ theorem EtcdServer.apply.wp_proofOnAt
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
     (hGT : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG))
     (hGTy : raftpb.Entry.GetType.spec (GF := GF) (hG := hG))
-    (hAEN : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links bucketPred qo CIPc Tripc HkSp (TMsc := TMsc))
+    (hAEN : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links bucketPred qo CIPc Tripc HkSp (TMsc := TMsc) (Chan := Chan))
     (hSet1 : EtcdServer.setAppliedIndex.spec (GF := GF) (hG := hG))
     (hSet2 : EtcdServer.setTerm.spec (GF := GF) (hG := hG))
     (hMU : pbutil.MustUnmarshalMessage.spec (GF := GF) (hG := hG))
@@ -320,7 +321,7 @@ theorem EtcdServer.apply.wp_proofOnAt
     (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG))
     (hCIK : ciKitOk (qo.getD (1 : Qp).half) CIPc Tripc HkSp := by exact ciKitOk_default _) :
-    EtcdServer.apply.specAt (GF := GF) (hG := hG) (fun m => ∃ γa, m = .on γa) links bucketPred qo CIPc Tripc HkSp (TMsc := TMsc) := by
+    EtcdServer.apply.specAt (GF := GF) (hG := hG) (fun m => ∃ γa, m = .on γa) links bucketPred qo CIPc Tripc HkSp (TMsc := TMsc) (Chan := Chan) := by
   -- (R2d') `setAppliedIndex`'s replay case, for the window's replays
   have hSet1R := fun s E γr v v' L => hSet1 s E γr v v' L true
   simp only [↓reduceIte] at hSet1R
@@ -429,7 +430,7 @@ theorem EtcdServer.apply.wp_proofOnAt
       "Hst" ∷ applyThreadOpt γ qo st' ∗ "Hbe" ∷ applyBackend γ ci b ∗ "Happ" ∷ ciApplying ci a' t' ∗
       "Hrtm" ∷ ciRaftTerm γ.ci rt ∗
       "Hcs" ∷ epConfState ep csl ∗ "#Hcv" ∷ epCsAt ρ.raft kv Γ csl ∗ "Hlr" ∷ srvLgReader s ∗ "Hgr" ∷ srvGoResLp s ρ.kv E ∗ "Hrdk" ∷ mvcc.api.mvccReaders E.γ 1 ∗ "Hfs" ∷ srvFS s ∗
-      "HKV" ∷ srvApplyKVOn s E ρ.wait γ ρ.lw xj saj (srvBeOwnLent s E ρ.lw) ∗
+      "HKV" ∷ srvApplyKVOn s E ρ.wait γ ρ.lw xj saj (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) ∗
       "HtokR" ∷ srvTokRights E (ciEff γ st'.k) ∗
       "Hao" ∷ srvAppliedOwn γr aw ∗
       "#Hlog" ∷ appliedLogAt γr aw xj.log ∗
@@ -452,7 +453,7 @@ theorem EtcdServer.apply.wp_proofOnAt
           epConfState ep csl ∗ epCsAt ρ.raft kv (ghostOf rp (A ++ ms)) csl ∗ srvLgReader s ∗
           srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvAppliedOwn γr g' ∗
           srvWTTaken γp.cnt (w + ms.length) ∗
-          (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVOn s E ρ.wait γ ρ.lw x' sa' (srvBeOwnLent s E ρ.lw) ∗
+          (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVOn s E ρ.wait γ ρ.lw x' sa' (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) ∗
             ⌜entriesStep (ciEff γ st.k) (srvClaimsM γr A) ms x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
             kvAppliedOn γr.raft γr.kv (ghostOf rp (A ++ ms)) x' sa'
               (kvLeases γr.kv (ghostOf rp (A ++ ms))) ∗
@@ -501,8 +502,8 @@ theorem EtcdServer.apply.wp_proofOnAt
     -- the KV model (unit T1): the entry is the next of the committed raft log
     have hmem : m ∈ ms := List.mem_of_getElem? Hm_lookup
     -- the entry's premise at the KV's log, from its shape and the log's smallness (D19c's move)
-    imod srvApplyKVOn_small hPers hReach hRB s E γr ρ.wait xj saj $$ Hkvi HKV with ⟨%Hsmall, HKV⟩
-    icases srvApplyKVOn_authOn s E ρ.wait xj saj (srvBeOwnLent s E ρ.lw) $$ HKV with ⟨HKV, %HaOnj⟩
+    imod srvApplyKVOn_small hPers hReach hRB s E γr ρ.wait xj saj (Chan γ ρ.lw) $$ Hkvi HKV with ⟨%Hsmall, HKV⟩
+    icases srvApplyKVOn_authOn s E ρ.wait xj saj (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) $$ HKV with ⟨HKV, %HaOnj⟩
     have hOk1 : m.typ = W32 0 → entryOkOn E.lm xj m := fun ht =>
       entryOkOn_of_shape xj m (hEok m hmem) ht Hsmall.1 Hsmall.2 (HaOnj.trans hAuthOn) (hEpk m hmem)
     have hjn' : ((sint.nat j : Nat) : Int) = sint.Z j := by
@@ -591,7 +592,7 @@ theorem EtcdServer.apply.wp_proofOnAt
     iintro Hr Hlc
     iapply wp_value'
     -- (2026-10-19, D21 M3) the token's count, past the entry's index
-    imod srvWTPool_take_nOn s E γp ρ.wait xj saj (w + sint.nat j) $$ HWP Hr Hlc HWA HKV
+    imod srvWTPool_take_nOn s E γp ρ.wait xj saj (w + sint.nat j) (Chan γ ρ.lw) $$ HWP Hr Hlc HWA HKV
       with ⟨Hwt, #HWA1, HKV⟩
     ihave #HWA2 : srvWTTaken γp.cnt (w + sint.nat (j + W64 1)) $$ []
     · rw [hjs, ← Nat.add_assoc]
@@ -613,7 +614,7 @@ theorem EtcdServer.apply.wp_proofOnAt
     inext
     iintro Hrx1 Hlx1
     iapply wp_value'
-    imod srvWTPool_take_extraOn s E γp ρ.wait xj saj $$ HWP Hrx1 Hlx1 HKV with ⟨Hwx1, HKV⟩
+    imod srvWTPool_take_extraOn s E γp ρ.wait xj saj (Chan γ ρ.lw) $$ HWP Hrx1 Hlx1 HKV with ⟨Hwx1, HKV⟩
     wp_apply +noauto hGT $$ [He] as -
     · iframe He
     wp_to_resolve
@@ -625,7 +626,7 @@ theorem EtcdServer.apply.wp_proofOnAt
     inext
     iintro Hrx2 Hlx2
     iapply wp_value'
-    imod srvWTPool_take_extraOn s E γp ρ.wait xj saj $$ HWP Hrx2 Hlx2 HKV with ⟨Hwx2, HKV⟩
+    imod srvWTPool_take_extraOn s E γp ρ.wait xj saj (Chan γ ρ.lw) $$ HWP Hrx2 Hlx2 HKV with ⟨Hwx2, HKV⟩
     wp_apply +noauto hU64 as %fl4 -
     wp_to_resolve
     first
@@ -636,7 +637,7 @@ theorem EtcdServer.apply.wp_proofOnAt
     inext
     iintro Hrx3 Hlx3
     iapply wp_value'
-    imod srvWTPool_take_extraOn s E γp ρ.wait xj saj $$ HWP Hrx3 Hlx3 HKV with ⟨Hwx3, HKV⟩
+    imod srvWTPool_take_extraOn s E γp ρ.wait xj saj (Chan γ ρ.lw) $$ HWP Hrx3 Hlx3 HKV with ⟨Hwx3, HKV⟩
     wp_apply hGTy $$ [He] as -
     · iframe He
     ihave Hawt : apply.adminWTs E $$ [Hwx1 Hwx2 Hwx3]
@@ -757,11 +758,11 @@ theorem EtcdServer.apply.wp_proofOnAt
         (try wp_auto)
         wp_apply hGI $$ [He] as -
         · iframe He
-        imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait x1 sa1 (srvBeOwnLent s E ρ.lw) $$ Hkvi HKV with
+        imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait x1 sa1 (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) $$ Hkvi HKV with
           ⟨HKV, #Hcert, -, -, -⟩
         -- (E3u) the auth state at the log through `m.index` published, for the applied index
         imod srvApplyKVOn_appliedPub s E ρ.wait x1 sa1 γa hM γr _ m.index
-          (by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega) (srvBeOwnLent s E ρ.lw) $$
+          (by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega) (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) $$
           HKV Hka
           with ⟨HKV, Hka, #HpubI⟩
         wp_apply (hSet1 s E γr aw m.index x1.log) $$ [Hpre] as ⟨Hao, -, #Hlog'⟩
@@ -866,7 +867,7 @@ theorem EtcdServer.apply.wp_proofOnAt
         obtain ⟨HEP, HEf, HEnn⟩ := HE
         -- (R8, 2026-11-07) the backend at the batch lock `E.Pk dB` (`srvBeHooked`, in `Halm`) and its
         -- frozen hook (the KV resources'), for `applyConfChange`'s restated member writes
-        ihave ⟨HKV, #HplhB⟩ := srvApplyKVOn_hookRO s E ρ.wait xj saj dB hkbB $$ HKV
+        ihave ⟨HKV, #HplhB⟩ := srvApplyKVOn_hookRO s E ρ.wait xj saj dB hkbB (Chan γ ρ.lw) $$ HKV
         ihave #HbhB : srvBeHooked s γ ci γr.raft.raft.cl E (PrW := bucketPred γr k0 γ.ph.ls) (TMs := TMsc γr.raft.raft.cl) $$ []
         · icases Halm with ⟨-, #Hbh, -⟩; iexact Hbh
         iunfold srvBeHooked at HbhB
@@ -876,7 +877,7 @@ theorem EtcdServer.apply.wp_proofOnAt
         subst Bh
         ihave #HisBkE : backend.isBackend dB.γB dB.P (mvcc.api.mvccW gxh) (E.Pk dB) dB.be (bucketPred γr k0 γ.ph.ls) $$ []
         · rw [HPkB]; iapply (srvHookLock_backend γ _ _ _ _ _ (bucketPred γr k0 γ.ph.ls)); iexact HisBh
-        icases srvApplyKVOn_ua_rt_poolL s E ρ.wait xj saj $$ HKV with
+        icases srvApplyKVOn_ua_rt_poolL s E ρ.wait xj saj (Chan γ ρ.lw) $$ HKV with
           ⟨%ua, %dP, %HdP, Hua, #Happlier, Hrt, HplP, #HbeRO, HlhB, HubB, Hauth, HKVk⟩
         ihave ⟨Hka, %hsaJ⟩ := kvAppliedOn_sa γr (A ++ ms.take (sint.nat j)) xj saj $$ Hka
         -- (2026-11-02, the backend-auth-split stage) the current backend's reader pool, for
@@ -991,7 +992,7 @@ theorem EtcdServer.apply.wp_proofOnAt
             (A ++ ms.take (sint.nat j))).ids) (restModelAt γr.kv.c0 γr.raft.raft.boot k0
             (γr.raft.pre ++ (A ++ ms.take (sint.nat j))))).mem
           (fun ps dir hd => by rw [apply.restLeasesWith_mem]; exact hd) $$ Hmr
-        wp_apply (hACC (bucketPred γr k0 γ.ph.ls) s cc_ptr ep cm csl ci ua E (srvApi.srvChan γ ρ.lw) ρ.raft
+        wp_apply (hACC (bucketPred γr k0 γ.ph.ls) s cc_ptr ep cm csl ci ua E (Chan γ ρ.lw) ρ.raft
           iprop(applyThreadOpt γ qo (stLoaded γ st') ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
             applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
             ⌜(stLoaded γ st').pending = false ∧ m.index = (stLoaded γ st').p + 1 ∧
@@ -1344,7 +1345,7 @@ theorem EtcdServer.apply.wp_proofOnAt
             rw [restReplay_memKeys]; exact Hmc HGA k hk
           have hx1 : x1 = xj := entryStep_false_eq m xj x1 out1 Hstep1
           have hS : entryStep (W64 0) m false xj xj out1 := hx1 ▸ Hstep1
-          ihave HKV : srvApplyKVOn s E ρ.wait γ ρ.lw xj saj (srvBeOwnLent s E ρ.lw) $$ [HKV]
+          ihave HKV : srvApplyKVOn s E ρ.wait γ ρ.lw xj saj (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) $$ [HKV]
           · rw [← hx1]; iexact HKV
           have hb1 : batchStep (ciEff γ st.k) (srvClaimsM γr A (ms.take (sint.nat j))) m xj xj := by
             unfold batchStep; rw [ite_eq_left h0]
@@ -1535,6 +1536,7 @@ theorem EtcdServer.apply.wp_proofAt
     {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
     {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
     {TMsc : Cluster → TMFam GF}
+    {Chan : ApplyNames → GName → apply.KChan GF}
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
     (hDebug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
@@ -1546,7 +1548,7 @@ theorem EtcdServer.apply.wp_proofAt
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
     (hGT : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG))
     (hGTy : raftpb.Entry.GetType.spec (GF := GF) (hG := hG))
-    (hAEN : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links bucketPred qo CIPc Tripc HkSp (TMsc := TMsc))
+    (hAEN : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links bucketPred qo CIPc Tripc HkSp (TMsc := TMsc) (Chan := Chan))
     (hSet1 : EtcdServer.setAppliedIndex.spec (GF := GF) (hG := hG))
     (hSet2 : EtcdServer.setTerm.spec (GF := GF) (hG := hG))
     (hMU : pbutil.MustUnmarshalMessage.spec (GF := GF) (hG := hG))
@@ -1557,7 +1559,7 @@ theorem EtcdServer.apply.wp_proofAt
     (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG))
     (hCIK : ciKitOk (qo.getD (1 : Qp).half) CIPc Tripc HkSp := by exact ciKitOk_default _) :
-    EtcdServer.apply.spec (GF := GF) (hG := hG) links bucketPred qo CIPc Tripc HkSp (TMsc := TMsc) := by
+    EtcdServer.apply.spec (GF := GF) (hG := hG) links bucketPred qo CIPc Tripc HkSp (TMsc := TMsc) (Chan := Chan) := by
   have hOn := EtcdServer.apply.wp_proofOnAt links bucketPred ops hDebug hInt hU64 hStr hCI hSAI hSCI hGI hGT hGTy hAEN hSet1 hSet2 hMU hACC hId hMem hPers hReach hCIK
   intro s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr k0 kv rp A γp dv w g sa rt hany
   cases hm : E.authMode with

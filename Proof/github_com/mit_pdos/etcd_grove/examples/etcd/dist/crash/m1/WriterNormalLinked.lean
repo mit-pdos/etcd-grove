@@ -4,10 +4,16 @@ leave the rest image alone, through codex-1's `hookClose_writer_unchanged` (#92 
 through `writerCluster_close` (D67 lead 24's `cc`, #92 7684984760; its `PrB` by codex-1's `srvBeHooked_prB`); a
 grant, a revocation and any other admin step are not admitted at these names (codex-1's ruling, #92 7685089364). -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Results
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterBatchPhysical
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterCluster
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterClosesQ
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterClaimRows
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSkipCr
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterKVcloseCr
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterLPCr
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterClusterCr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkCloseQ
 
 @[expose] public section
@@ -198,14 +204,16 @@ the skip `skip_done_writer` and the close `hookClose_writer_unchanged` (codex-1)
 `ilModel_keepsRestE`. -/
 theorem writerNormalOps (γil : GName) :
     NormalLinkOps (GF := GF) (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) where
+  move γ γr k0 lw := lkMoveK_writer γ γr.raft.raft lw γr k0 γil
   nxT γ st γr γw E k0 A m hlen hi hlt :=
     srvNxT_entry_at γ st γr γw E A m hlen hi hlt _ (writerLink_lbRead γil γ γr γw k0 st)
   skip γ s i γr γw E k0 A m hp hi hlt hlen hk hid hmeta :=
     skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid hmeta (ilModel_keepsRestE γr k0 A m hk)
-  close := fun γ TM γr γw E k0 A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid hcl =>
+  close := fun γ TM γr γw E k0 A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid hcl _ _ =>
     hookClose_writer_unchanged k0 γil γ TM γr γw E A m st ci b rt hlen hpre (ilModel_keepsRestE γr k0 A m hk) hid hcl
   lpPut γ γr γw E k0 A m st c hpA hcS hnw := lpPut_writerOpt _ γ γr γw E k0 γil A m st c hpA hcS hnw
-  lpClose γ γr γw E k0 A m st c hlen hpre hk hid hcS := lpClose_writerOpt _ γ γr γw E k0 γil A m st c hlen hpre hk hid hcS
+  lpClose γ γr γw E k0 A m st c hlen hpre hk hid hcS _ _ _ :=
+    lpClose_frameRow (lpClose_writerOpt _ γ γr γw E k0 γil A m st c hlen hpre hk hid hcS)
 
 /-- I-L. A cluster save that changed no bucket of the rest image (`hbk`) leaves the writer's image alone: the leases and
 the auth state are a cluster save's to keep (`cluster_nonwrite`), the buckets `hbk`'s. -/
@@ -238,7 +246,7 @@ and the skip of a save that changed nothing, `skip_done_writer` at `ilModel_clus
 theorem writerClusterOps (γil : GName) :
     NormalClusterOps (GF := GF) (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)
       (fun γr k0 ls => srvPr γr k0 ls) where
-  close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids _ :=
+  close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids _ _ :=
     writerCluster_close γ TM γr γw E k0 γil A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids
   skip γ s i γr γw E k0 A m rq hp hi hlt hlen ht hd hdec hk hv hbk hid _ := by
     iintro #Hinv #Hp - #Hlb Hst
@@ -248,16 +256,18 @@ theorem writerClusterOps (γil : GName) :
 /-- I-L. **The installed writer's normal-entry steps pinned at `γr.raft.raft.boot.length`**. -/
 theorem writerNormalOpsBoot (γil : GName) :
     NormalLinkOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil) where
+  move γ γr _ lw := lkMoveK_writer γ γr.raft.raft lw γr γr.raft.raft.boot.length γil
   nxT γ st γr γw E _ A m hlen hi hlt :=
     srvNxT_entry_at γ st γr γw E A m hlen hi hlt _ (writerLink_lbRead γil γ γr γw γr.raft.raft.boot.length st)
   skip γ s i γr γw E _ A m hp hi hlt hlen hk hid hmeta :=
     skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid hmeta
       (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk)
-  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid hcl =>
+  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid hcl _ _ =>
     hookClose_writer_unchanged γr.raft.raft.boot.length γil γ TM γr γw E A m st ci b rt hlen hpre
       (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid hcl
   lpPut γ γr γw E _ A m st c hpA hcS hnw := lpPut_writerOpt _ γ γr γw E γr.raft.raft.boot.length γil A m st c hpA hcS hnw
-  lpClose γ γr γw E _ A m st c hlen hpre hk hid hcS := lpClose_writerOpt _ γ γr γw E γr.raft.raft.boot.length γil A m st c hlen hpre hk hid hcS
+  lpClose γ γr γw E _ A m st c hlen hpre hk hid hcS _ _ _ :=
+    lpClose_frameRow (lpClose_writerOpt _ γ γr γw E γr.raft.raft.boot.length γil A m st c hlen hpre hk hid hcS)
 
 /-- I-L. Before any normal entry (`m.typ = 0`), the committed prefix `A` is past the boot log (`srvBootPast_normal_inv`
 at `k0 := 0`), so `restModelAt_catch_inv` equates the full `RestM` state at `k0` and at `boot.length`. -/
@@ -283,7 +293,7 @@ private theorem restModelAt_eq_boot_of_normal (γr : ReadNames) (k0 : Nat) (A : 
 theorem writerClusterOpsBoot (γil : GName) :
     NormalClusterOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
       (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) where
-  close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids hc0 := by
+  close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids hc0 _ := by
     iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
     ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
     rw [hrest]
@@ -335,21 +345,23 @@ theorem writerEntryOpsBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF :
 
 theorem writerNormalOpsBootOpt (γil : GName) (qo : Option Qp) :
     NormalLinkOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil) qo where
+  move γ γr _ lw := lkMoveK_writer γ γr.raft.raft lw γr γr.raft.raft.boot.length γil
   nxT γ st γr γw E _ A m hlen hi hlt :=
     srvNxT_entry_atOpt qo γ st γr γw E A m hlen hi hlt _ (writerLink_lbRead γil γ γr γw γr.raft.raft.boot.length st)
   skip γ s i γr γw E _ A m hp hi hlt hlen hk hid hmeta :=
     skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid hmeta
       (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk)
-  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid hcl =>
+  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid hcl _ _ =>
     hookClose_writer_unchangedOpt γr.raft.raft.boot.length γil qo γ TM γr γw E A m st ci b rt hlen hpre
       (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid hcl
   lpPut γ γr γw E _ A m st c hpA hcS hnw := lpPut_writerOpt _ γ γr γw E γr.raft.raft.boot.length γil A m st c hpA hcS hnw
-  lpClose γ γr γw E _ A m st c hlen hpre hk hid hcS := lpClose_writerOpt _ γ γr γw E γr.raft.raft.boot.length γil A m st c hlen hpre hk hid hcS
+  lpClose γ γr γw E _ A m st c hlen hpre hk hid hcS _ _ _ :=
+    lpClose_frameRow (lpClose_writerOpt _ γ γr γw E γr.raft.raft.boot.length γil A m st c hlen hpre hk hid hcS)
 
 theorem writerClusterOpsBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF := .ordinary) :
     NormalClusterOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo where
-  close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids hc0 := by
+  close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids hc0 _ := by
     iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
     ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
     rw [hrest]
@@ -360,6 +372,39 @@ theorem writerClusterOpsBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF
     ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
     rw [hrest] at hbk
     iapply skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid (batchMeta_cluster γr.kv A m rq ht hd hdec hk)
+      (ilModel_cluster_noEff γr γr.raft.raft.boot.length A m rq ht hd hdec hk hv hbk) $$ Hinv Hp Hlb Hst
+
+/-- Normal entries at the combined writer link, with the batch row available at close. -/
+theorem writerNormalOpsCrBootOpt (γil : GName) (qo : Option Qp) :
+    NormalLinkOps (GF := GF) (fun γr _ lw => crLink γr lw γr.raft.raft.boot.length γil) qo true where
+  move γ γr _ lw := crMoveK γ lw γr γr.raft.raft.boot.length γil
+  nxT γ st γr γw E _ A m hlen hi hlt :=
+    nxT_crOpt γil qo γ st γr γw E γr.raft.raft.boot.length A m hlen hi hlt
+  skip γ s i γr γw E _ A m hp hi hlt hlen hk hid hmeta :=
+    skip_crOpt γil qo γ s i γr γw E γr.raft.raft.boot.length A m hp hi hlt hlen hk hid hmeta
+  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid hcl hrev hTM =>
+    hookClose_cr_unchangedOpt γr.raft.raft.boot.length γil qo γ TM γr γw E A m st ci b rt hlen hpre
+      (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid hcl (hrev rfl) (hTM rfl)
+  lpPut γ γr γw E _ A m st c hpA hcS hnw :=
+    lpPut_crOpt qo γ γr γw E γr.raft.raft.boot.length γil A m st c hpA hcS hnw
+  lpClose γ γr γw E _ A m st c hlen hpre hk hid hcS row hrev hTM :=
+    lpClose_crAcc qo γ γr γw E γr.raft.raft.boot.length γil row (hTM rfl) A m st c hlen hpre hk hid hcS (hrev rfl)
+
+/-- Cluster saves at the same combined link, transporting the boot prefix as in `writerClusterOpsBootOpt`. -/
+theorem writerClusterOpsCrBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF := .ordinary) :
+    NormalClusterOps (GF := GF) (fun γr _ lw => crLink γr lw γr.raft.raft.boot.length γil)
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo true where
+  close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids hc0 hTM := by
+    iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
+    ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
+    rw [hrest]
+    iapply writerClusterCr_closeOpt qo γ TM γr γw E γr.raft.raft.boot.length γil A m st ci b rt hlen hpre rq ht hd hdec hk hv
+      d f ids (hTM rfl) W $$ [$Hinv $Hp $Hlog $Hlb]
+  skip γ s i γr γw E k0 A m rq hp hi hlt hlen ht hd hdec hk hv hbk hid hc0 := by
+    iintro #Hinv #Hp #Hlog #Hlb Hst
+    ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
+    rw [hrest] at hbk
+    iapply skip_done_crOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid (batchMeta_cluster γr.kv A m rq ht hd hdec hk)
       (ilModel_cluster_noEff γr γr.raft.raft.boot.length A m rq ht hd hdec hk hv hbk) $$ Hinv Hp Hlb Hst
 
 theorem skip_nodata_writerOpt (γil : GName) (qo : Option Qp) (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName)
@@ -374,7 +419,7 @@ theorem skip_nodata_writerOpt (γil : GName) (qo : Option Qp) (γ : ApplyNames) 
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
 /-- I-L. **`applyEntryNormal.specOnStage` at the installed writer and `srvPr`** (`specOn` at the Stage 1 names:
-`wp_proofOnG` at `writerEntryOps`, `writerNormalOps`, `writerClusterOps` and `skip_nodata_writer`). -/
+`wp_proofOnG` at `writerNormalOps`, `writerClusterOps` and `skip_nodata_writer`). -/
 theorem EtcdServer.wp_applyEntryNormalWriterPart (γil : GName) :
     EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
       (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) (fun γr k0 ls => srvPr γr k0 ls) :=
@@ -384,8 +429,9 @@ theorem EtcdServer.wp_applyEntryNormalWriterPart (γil : GName) :
     v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
     zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds
     mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
-    (writerEntryOps γil) (writerNormalOps γil) (writerClusterOps γil)
+    (writerNormalOps γil) (writerClusterOps γil)
     (fun γ s i γr γw E k0 A m hp hi hlt hlen ht hd => skip_nodata_writer γil γ s i γr γw E k0 A m hp hi hlt hlen ht hd)
+    (hcmp := normalCmpOps_plain (writerNormalOps γil) (ciKitOk_default _))
 
 /-- I-L. **`applyEntryNormal.specOnStage` at the installed writer and `srvPr` pinned at `γr.raft.raft.boot.length`**
 (matches `stageLink γil` and `stagePr` on `stageNames γr`, transporting arbitrary `k0`). -/
@@ -399,9 +445,10 @@ theorem EtcdServer.wp_applyEntryNormalWriterBoot (γil : GName) :
     v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
     zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds
     mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
-    (writerEntryOpsBoot γil) (writerNormalOpsBoot γil) (writerClusterOpsBoot γil)
+    (writerNormalOpsBoot γil) (writerClusterOpsBoot γil)
     (fun γ s i γr γw E _ A m hp hi hlt hlen ht hd =>
       skip_nodata_writer γil γ s i γr γw E γr.raft.raft.boot.length A m hp hi hlt hlen ht hd)
+    (hcmp := normalCmpOps_plain (writerNormalOpsBoot γil) (ciKitOk_default _))
 
 
 /-- I-L (zeldovich-4, the qo port). **`wp_applyEntryNormalWriterBoot` at any share `qo` of `cur`**: `wp_proofOnG` at the
@@ -416,9 +463,102 @@ theorem EtcdServer.wp_applyEntryNormalWriterBootOpt (γil : GName) (qo : Option 
     v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
     zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds
     mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
-    (writerEntryOpsBootOpt γil qo W) (writerNormalOpsBootOpt γil qo) (writerClusterOpsBootOpt γil qo W)
+    (writerNormalOpsBootOpt γil qo) (writerClusterOpsBootOpt γil qo W)
     (fun γ s i γr γw E _ A m hp hi hlt hlen ht hd =>
       skip_nodata_writerOpt γil qo γ s i γr γw E γr.raft.raft.boot.length A m hp hi hlt hlen ht hd)
+    (hcmp := normalCmpOps_plain (writerNormalOpsBootOpt γil qo) (ciKitOk_default _))
+
+/-- All normal entries at the combined link. The same installed hook supplies the metadata
+accessor to the KV, lease-primary, cluster and compaction writers. -/
+theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
+    (TMsc : Cluster → TMFam GF)
+    (hci : ∀ cl greg gdn i t rt, Tripc cl i t rt ⊢ CIPc cl greg gdn i t rt)
+    (claimGuard : IProp GF)
+    (hguard : ∀ cl i t rt, iprop(□ Tripc cl i t rt) ⊢ □ claimGuard)
+    (hTMc : ∀ cl, tmClaimLaw (GF := GF) (TMsc cl) claimGuard) :
+    EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+      (fun γr _ lw => crLink γr lw γr.raft.raft.boot.length γil)
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc
+      (crHookAt Tripc (qo.getD (1 : Qp).half)) (TMsc := TMsc)
+      (Chan := fun γ lw => { srvApi.srvChan γ lw with loan := true }) :=
+  EtcdServer.applyEntryNormal.wp_proofOnG raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm
+    consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex notify.Notifier.wp_Notify
+    EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is
+    v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
+    zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds
+    mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
+    (writerNormalOpsCrBootOpt γil qo) (writerClusterOpsCrBootOpt γil qo W)
+    (fun γ s i γr γw E _ A m hp hi hlt hlen ht hd =>
+      skip_nodata_crOpt γil qo γ s i γr γw E γr.raft.raft.boot.length A m hp hi hlt hlen ht hd)
+    CIPc Tripc (crHookAt Tripc (qo.getD (1 : Qp).half)) TMsc (crHookAt_kit _ CIPc Tripc hci) claimGuard hguard hTMc
+    (by
+      intro γ ci cl TM lw f
+      unfold crHookAt
+      iintro ⟨-, %h⟩
+      ipureintro; exact fun _ => h)
+    (normalCmpOps_cr γil qo Tripc (fun γr _ => γr.raft.raft.boot.length)) (fun _ => srv_uber_kit_on)
+
+/-- Restart uses the saved index and the claim row held by the pre-save lock. -/
+theorem EtcdServer.wp_applyEntryNormalCrRestart (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
+    (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF) :
+    EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+      (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g) srvCITriple
+      (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (TMsc := fun cl => rtClaimRow cl r lw IrB QB)
+      (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) := by
+  refine EtcdServer.wp_applyEntryNormalCrBootOpt γil qo W (ciSavedAt g) srvCITriple
+    (fun cl => rtClaimRow cl r lw IrB QB) ?_ iprop(True) ?_ (fun cl => rtClaimRow_claimLaw cl r lw IrB QB)
+  · intro cl greg gdn i t rt
+    unfold srvCITriple ciSavedAt srvCIP
+    iintro ⟨Hp, %hn, Hr⟩
+    isplitl [Hp]
+    · iframe Hp; ileft; ipureintro; exact hn
+    iright; iexact Hr
+  · intros; iintro -; imodintro; itrivial
+
+/-- On fresh boot the incoming entry already carries the publication guard
+needed to change the lease-primary claim. -/
+theorem EtcdServer.wp_applyEntryNormalCrFresh (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
+    (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF) :
+    EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+      (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw) (freshCITriple lw)
+      (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half)) (TMsc := fun cl => freshClaimRow cl r lw IrB QB)
+      (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) := by
+  refine EtcdServer.wp_applyEntryNormalCrBootOpt γil qo W (ciSavedFreshAt g lw) (freshCITriple lw)
+    (fun cl => freshClaimRow cl r lw IrB QB) (ciKitOk_savedFresh g lw (qo.getD (1 : Qp).half)).2
+    (latePublished lw) ?_ (fun cl => freshClaimRow_claimLaw cl r lw IrB QB)
+  intro cl i t rt
+  iintro #Ht
+  iunfold freshCITriple at Ht
+  icases Ht with ⟨-, #Hp⟩
+  imodintro; iexact Hp
+
+/-- The fresh startup hook supplies the lock accessor before publication. -/
+theorem EtcdServer.wp_compactionPostLockFresh (g : GName) (q : Qp)
+    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
+    (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
+    (hTM : ∀ mm, TM mm ⊢ batchWrites lw γ.ph.q γ.ph.m0.1 ∗ (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ TM mm)) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerCI s γ ci cl TRow.triv (crLink γr lw k0 γil) (fun _ _ => ciSavedFresh g lw cl γ) }}
+      (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook"))
+        (Val #()))
+    {{ (fn : GoFunc), RET #fn; ⌜fn ≠ func.nil⌝ ∗ crHookAt (freshCITriple lw) q γ ci cl TM lw #fn }} := by
+  iintro %Φ ⟨#Hpkg,#Hci⟩ HΦ
+  iapply (wp_postlock_savedQ_fresh g lw q consistentIndex.wp_ConsistentApplyingIndex
+    consistentIndex.wp_UnsafeConsistentIndex consistentIndex.wp_SetConsistentIndex
+    s γ ci cl TM (crLink γr lw k0 γil)
+    (crMoveK γ lw γr k0 γil) (crStepHook γ γr lw k0 γil)) $$ [$Hpkg $Hci]
+  iintro !> %fn ⟨%hne,#Hhook⟩
+  iapply HΦ
+  isplitr; · ipureintro; exact hne
+  iunfold crHookAt
+  isplitr
+  · iapply ((ciKitOk_savedFresh g lw q).1 γ ci cl TM lw #fn)
+    iexact Hhook
+  ipureintro; exact hTM
 
 end linked
 end EtcdGrove
