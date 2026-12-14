@@ -183,9 +183,13 @@ the pending batch's `Save` last, or the view's pending received snapshot last, a
 a history nothing of which is synced can hold (`SaveSnapshot` syncs before returning, wal.go:1588; a `Save` of
 entries syncs, wal.go:1513/1540; a pending received snapshot's next `Save`, and the apply thread's own snapshot,
 come after a sync, `rnDurK_save.law`/`rnDurK_ownSnap.law`), so that a crash at mark 0 leaves a lone snapshot
-record at most (`snapLone`, `snapLone_of_histOk`: what `ValidSnapshotEntries`' torn read needs). -/
+record at most (`snapLone`, `snapLone_of_histOk`: what `ValidSnapshotEntries`' torn read needs). (W02 the mark,
+ledger "W02 `hVseTorn`", item 4, 2026-12-14) Not only at mark 0: whenever the synced prefix writes no record
+(`walNz (Hs.take n) = []`), so that a blank crash cut at or above the mark leaves a lone snapshot record at most
+(`snapLone_of_blank`). A raise of the mark keeps it (the synced prefix of a raised blank mark is blank too); the
+transitions whose history would break it raise the mark over a synced prefix that writes (`walSyncedNzK`). -/
 def SnapLoneK (vk : WalViewK) (Hs : WalHist) (n : Nat) : Prop :=
-  n = 0 → ∀ k o, Hs[k]? = some o →
+  Robust.walNz (Hs.take n) = [] → ∀ k o, Hs[k]? = some o →
     (∃ h, o = WalOpG.save h []) ∨
     (k + 1 = Hs.length ∧ (∃ v0 γb, vk.2 = some (v0, γb, k)) ∧ ∃ h es, o = WalOpG.save h es) ∨
     (∃ m al, o = WalOpG.snap m al ∧ vk.1.pend = some m ∧ k + 1 = Hs.length ∧ 0 < uint.nat m.Index' ∧
@@ -393,14 +397,79 @@ theorem commitBndK_mono {Hs Hs' : WalHist} {n n' c : Nat} (h : CommitBndK Hs n c
 theorem commitBndK_read {Hs : WalHist} {n : Nat} {σ : StorContents} (h : walRead (Hs.take n) = some σ) :
     CommitBndK Hs n σ.commit := Or.inr ⟨σ, h, Nat.le_refl _⟩
 
+/-- (I-W; moved from `InvWalCrashTail` for `histOk_restart`) Every operation of a history that writes nothing is a `Save` of no entries. -/
+theorem save_of_walNz_nil {U : WalHist} (h : Robust.walNz U = []) {o : WalOp} (ho : o ∈ U) :
+    ∃ hs, o = WalOpG.save hs [] := by
+  have hw : Robust.walWrites o = false := by
+    cases hwo : Robust.walWrites o
+    · rfl
+    · have : o ∈ Robust.walNz U := by unfold Robust.walNz; exact List.mem_filter.2 ⟨ho, hwo⟩
+      rw [h] at this; cases this
+  rcases o with ⟨hs, es⟩ | ⟨m, al⟩ | hs
+  · simp only [Robust.walWrites, Bool.not_eq_false', Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq] at hw
+    exact ⟨hs, by rw [hw.1]⟩
+  · simp [Robust.walWrites] at hw
+  · simp [Robust.walWrites] at hw
+
+/-- (W02 the mark) A history ending in a record that writes writes. -/
+theorem walNz_snoc_ne {H : WalHist} {o : WalOp} (ho : Robust.walWrites o = true) : Robust.walNz (H ++ [o]) ≠ [] := by
+  intro h
+  have hm : o ∈ Robust.walNz (H ++ [o]) := by
+    unfold Robust.walNz; exact List.mem_filter.2 ⟨by simp, ho⟩
+  rw [h] at hm; cases hm
+
+/-- (W02 the mark) A `Save` of a non-empty hard state writes a record. -/
+theorem walWrites_save_of_ne {h : HardStateM} {es : List EntryM} (hm : ¬ hsEmptyP h) :
+    Robust.walWrites (WalOpG.save h es) = true := by
+  show (!(es.isEmpty && decide (h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0))) = true
+  have hd : decide (h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0) = false := decide_eq_false hm
+  rw [hd, Bool.and_false]; rfl
+
+/-- (W02 the mark) A `Save` that must sync writes a record (`wal.go`'s `Save` returns early only on an empty hard
+state with no entries, which `walMustSync` excludes). -/
+theorem walWrites_of_mustSync {H : WalHist} {h : HardStateM} {es : List EntryM} (hm : walMustSync H h es) :
+    Robust.walWrites (WalOpG.save h es) = true := by
+  rcases hm with hm | ⟨hm, -⟩
+  · unfold Robust.walWrites
+    cases es with
+    | nil => exact absurd rfl hm
+    | cons e es => rfl
+  · exact walWrites_save_of_ne hm
+
+/-- (W02 the mark) A prefix of a prefix that writes no record writes none. -/
+theorem walNz_take_nil_of_le {Hs : WalHist} {a b : Nat} (hab : a ≤ b) (h : Robust.walNz (Hs.take b) = []) :
+    Robust.walNz (Hs.take a) = [] := by
+  have hp : Hs.take a <+: Hs.take b := by
+    rw [show Hs.take a = (Hs.take b).take a by rw [List.take_take, Nat.min_eq_left hab]]
+    exact List.take_prefix _ _
+  have h2 := hp.filter Robust.walWrites
+  unfold Robust.walNz at h ⊢
+  rw [h] at h2
+  exact List.prefix_nil.1 h2
+
+/-- (W02 the mark) A prefix of the history at least as long as a writing prefix `Hp` of it writes. -/
+theorem walNz_take_ne_of_prefix {Hs Hp : WalHist} {b : Nat} (hp : Hp <+: Hs) (hb : Hp.length ≤ b)
+    (h : Robust.walNz Hp ≠ []) : Robust.walNz (Hs.take b) ≠ [] := by
+  intro h0
+  have h1 := walNz_take_nil_of_le hb h0
+  rw [← List.prefix_iff_eq_take.1 hp] at h1
+  exact h h1
+
+/-- (W02 the mark) **A blank crash cut at or above the synced mark leaves a lone snapshot record at most**: the
+crash callback's fact (`rnDurK_crashWF.law`, `SnapLoneK` at a blank synced prefix) at a cut `j ≥ n` that writes
+nothing. -/
+theorem snapLone_of_blank {Hs : WalHist} {n j : Nat} (h : Robust.walNz (Hs.take n) = [] → snapLone Hs)
+    (hnj : n ≤ j) (hb : Robust.walNz (Hs.take j) = []) : snapLone Hs :=
+  h (walNz_take_nil_of_le hnj hb)
+
 /-- **Raising the synced mark** within the history: every crash fact holds from the mark on, and the lone-snapshot
-row only at mark 0, which a raise from a positive mark never reaches. -/
+row at a blank synced prefix, which a raised blank mark's prefix is too. -/
 theorem histOk_raise {vk : WalViewK} {Hs : WalHist} {n n' : Nat} (h : HistOkK vk Hs n) (hnn : n ≤ n')
     (hn' : n' ≤ Hs.length) : HistOkK vk Hs n' := by
   obtain ⟨⟨_, hpos, hcr, ⟨hidx, hle⟩, hcm, hmono⟩, hsl, hsp⟩ := h
   refine ⟨⟨hn', hpos, fun j h1 h2 => hcr j (Nat.le_trans hnn h1) h2,
     ⟨hidx, fun j h1 h2 => hle j (Nat.le_trans hnn h1) h2⟩,
-    fun j h1 h2 => hcm j (Nat.le_trans hnn h1) h2, hmono⟩, fun hz => hsl (by omega), hsp⟩
+    fun j h1 h2 => hcm j (Nat.le_trans hnn h1) h2, hmono⟩, fun hz => hsl (walNz_take_nil_of_le hnn hz), hsp⟩
 
 /-- `CommitBndK` across a step of the body: the history grown, the mark raised, both histories' crash facts. -/
 theorem commitBndK_step {vk vk' : WalViewK} {Hs Hs' : WalHist} {n n' : Nat} (hok : HistOkK vk Hs n)
@@ -892,6 +961,17 @@ instance walHistShLbK_persistent (γs : GName) (Hp : WalHist) : Persistent (walH
 
 instance walHistShLbK_timeless (γs : GName) (Hp : WalHist) : Timeless (walHistShLbK (GF := GF) γs Hp) := by
   unfold walHistShLbK; infer_instance
+
+/-- (W02 the mark, ledger "W02 `hVseTorn`", item 4) **A synced prefix of the shared history that writes a record**
+(persistent): a lower bound `Hp` of the history, synced to its length, with a record that writes (`walNz Hp ≠ []`).
+What raises the durability's synced mark over a prefix that writes (`rnDurK_save.law`'s pending snapshot,
+`rnDurK_ownSnap.law`, `rnDurK_enter.law`'s synced case), so that a blank synced prefix keeps `SnapLoneK`. -/
+def walSyncedNzK (γs : GName) (h : WalH GF) : IProp GF :=
+  iprop(∃ Hp : WalHist, walHistShLbK γs Hp ∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hp.length) ∗
+    ⌜Robust.walNz Hp ≠ []⌝)
+
+instance walSyncedNzK_persistent (γs : GName) (h : WalH GF) : Persistent (walSyncedNzK (GF := GF) γs h) := by
+  unfold walSyncedNzK; infer_instance
 
 /-- The share's two halves are the whole. -/
 theorem walHistShK_split_half (γs : GName) (Hs : WalHist) :
@@ -1696,8 +1776,8 @@ abbrev rnDurK_save.law : Prop :=
       savedPropOwn γb DFrac.discard (rnPendRec γn id νk.x v.S v'.S n st st' ms q) -∗
       rnPendRec γn id νk.x v.S v'.S n st st' ms q -∗
       -- (#92 D22, local form, E 7609771475) a pending received snapshot's record synced (its `SaveSnap`
-      -- synced before returning, wal.go:1588)
-      (∀ m, ⌜v.pend = some m⌝ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1)) -∗ □ νk.bc -∗
+      -- synced before returning, wal.go:1588); (W02 the mark) as a synced prefix that writes (the record's)
+      (∀ m, ⌜v.pend = some m⌝ -∗ walSyncedNzK νk.γs h) -∗ □ νk.bc -∗
       AU <{ ∃∃ (Hs : WalHist) (c : Nat), walHistShK νk.γs (1 : Qp).half Hs ∗ νk.ab Hs c }> @ ↑rnDurKN, ∅
         <{ walHistShK νk.γs (1 : Qp).half (Hs ++ [WalOpG.save hs es]) ∗ νk.ab (Hs ++ [WalOpG.save hs es]) c,
           COMM walAppendOkK γn.cl νk.sd νk.rk (Hs ++ [WalOpG.save hs es]) ∗
@@ -1723,7 +1803,9 @@ abbrev rnDurK_saveSnap.law : Prop :=
       AU <{ ∃∃ (Hs : WalHist) (c : Nat), walHistShK νk.γs (1 : Qp).half Hs ∗ νk.ab Hs c }> @ ↑rnDurKN, ∅
         <{ walHistShK νk.γs (1 : Qp).half (Hs ++ [WalOpG.snap m al]) ∗ νk.ab (Hs ++ [WalOpG.snap m al]) c,
           COMM walAppendOkK γn.cl νk.sd νk.rk (Hs ++ [WalOpG.snap m al]) ∗
-            rnWalViewK νk ({ v with pend := some m }, none) }>
+            rnWalViewK νk ({ v with pend := some m }, none) ∗
+            -- (W02 the mark) the history through the record, for the next `Save`'s synced prefix that writes
+            walHistShLbK νk.γs (Hs ++ [WalOpG.snap m al]) }>
 
 /-- **The loop's *enter*, after its `Save` returned** (`rn_enter` with the crash side): with
 `notCrashed` (which refutes the crashed side), the loop's half at the pending view `(v', some (v,
@@ -1740,15 +1822,16 @@ abbrev rnDurK_enter.law : Prop :=
     letI := srvStor (GF := GF) γn;
     (⊢ rnDurInvK γn id νk h -∗ notCrashed -∗ £ 1 -∗ £ 1 -∗ rnWalViewK νk (v', some (v, γb, pos)) -∗
       savedPropOwn γb DFrac.discard (rnPendRec γn id νk.x v.S v'.S n st st' ms q) -∗
-      ((letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (pos + 1)) ∨
+      -- (W02 the mark) synced: with a synced prefix that writes (the batch's record, or an earlier synced snapshot's)
+      (((letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (pos + 1)) ∗ walSyncedNzK νk.γs h) ∨
         -- (#92 D22, E 7609929119) unsynced: the batch's record a `Save` of no entries (`¬ walMustSync`)
         ((∃ hs0, monoListIdxOwn νk.γs pos (WalOpG.save hs0 [] : WalOp)) ∗
           ⌜∀ σ, ImgOk v.S v.l σ → σ.commit ≤ uint.nat v'.hs.Commit' → ImgOk v'.S v'.l σ⌝)) ={⊤}=∗
       notCrashed ∗ rnWalViewK νk (v', none) ∗ nodeDriver n γn.cl srvClusterN st' ∗
         readyMsgs γn.cl srvClusterN id ms ∗ nodeRunning n γn.cl srvClusterN q ∗
         -- (#92 D22, local form) a non-empty handed log has the first record synced (`histOk_idle_nil`): the
-        -- notifyc payload (`rnWalHanded`)
-        (⌜v'.l = []⌝ ∨ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1)) ∗
+        -- notifyc payload (`rnWalHanded`); (W02 the mark) a synced prefix that writes (`histOk_idle_nz`)
+        (⌜v'.l = []⌝ ∨ walSyncedNzK νk.γs h) ∗
         -- (WAL lead 59, #92 7679058312) the handed log's lower bound, from the *enter* on (the body's authority
         -- at the entered log, `entL`; until 2026-12-13 the `Save`'s)
         walCommitLb νk.ν v'.l)
@@ -1766,8 +1849,8 @@ abbrev rnDurK_ownSnap.law : Prop :=
     ⊢ rnDurInvK γn id νk h -∗ token νk.ν.app -∗ walCommitLb νk.ν l -∗
       snapshotValid γn.cl (SnapshotM.mk [] md) -∗ □ νk.sd md.Index' -∗
       -- (#92 D22, local form, E 7609771475) the history synced past its first record (the loop's `Save` of the
-      -- batch that handed `l` synced, the notifyc payload)
-      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1) -∗ □ νk.bc -∗
+      -- batch that handed `l` synced, the notifyc payload); (W02 the mark) a synced prefix that writes
+      walSyncedNzK νk.γs h -∗ □ νk.bc -∗
       AU <{ ∃∃ (Hs : WalHist) (c : Nat), walHistShK νk.γs (1 : Qp).half Hs ∗ νk.ab Hs c }> @ ↑rnDurKN, ∅
         <{ walHistShK νk.γs (1 : Qp).half (Hs ++ [WalOpG.snap md al]) ∗ νk.ab (Hs ++ [WalOpG.snap md al]) c,
           COMM walAppendOkK γn.cl νk.sd νk.rk (Hs ++ [WalOpG.snap md al]) ∗ token νk.ν.app ∗
@@ -2024,6 +2107,8 @@ abbrev rnDurK_crashWF.law : Prop :=
       (∀ (Hs : WalHist) (n : Nat),
         -- (#92 D22, local form, E 7609771475) at synced mark 0, a lone snapshot record at most (`SnapLoneK`)
         ⌜n = 0 → snapLone Hs⌝ -∗
+        -- (W02 the mark) and at any synced prefix that writes nothing (`SnapLoneK`; `snapLone_of_blank`)
+        ⌜Robust.walNz (Hs.take n) = [] → snapLone Hs⌝ -∗
         -- (C11) the WAL slot's facts at `Hs`: once handed, every read of `Hs` committed
         walSlotFacts γn.cl νk Hs -∗ ⌜walBootOrAnchor γn.cl.bootLen Hs n⌝ -∗
         walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n -∗

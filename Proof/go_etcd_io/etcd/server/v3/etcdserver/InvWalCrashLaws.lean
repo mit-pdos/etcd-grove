@@ -343,7 +343,7 @@ theorem rnDurK_crashWF_law_holds : rnDurK_crashWF.law (GF := GF) := by
     with ⟨Hr, %j, %Hj, HΦ⟩
   · ipureintro; exact hE3
   · iintro Hh
-    iapply Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) Hfacts %Hfloor Hhc Hcb Hnz Hbc Hh Hsy
+    iapply Hwal $$ %Hs %n %(fun hz => snapLone_of_histOk (hz ▸ Hho)) %(fun hz => snapLone_of_histOk_blank Hho hz) Hfacts %Hfloor Hhc Hcb Hnz Hbc Hh Hsy
   obtain ⟨hnj, hjl⟩ := Hj
   obtain ⟨σ'', hrd, hok⟩ := Hcrh j hnj hjl
   -- (row 3's F1, R3-31 2026-11-29) the crash prefix's reader commit-le, `HistReadOk`'s at `j`
@@ -428,7 +428,7 @@ theorem rnDurK_crashW_law_holds : rnDurK_crashW.law (GF := GF) := by
   intro γn id νk h E Φ hE hE2 hE3
   iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
   iapply (rnDurK_crashWF_law_holds γn id νk h E Φ hE hE2 hE3) $$ Hinv Hcl Hlc Hcr Htk Hct
-  iintro %Hs %n %hz Hfacts - Hhc Hcb Hnz Hbc Hr Hsy
+  iintro %Hs %n %hz %_ Hfacts - Hhc Hcb Hnz Hbc Hr Hsy
   iapply Hwal $$ %Hs %n %hz Hfacts Hhc Hcb Hnz Hbc Hr Hsy
 
 /-- **The crash** (`rnDurK_crash.law`; see its statement): `rnDurK_crashW.law`'s, the slot's facts unused. -/

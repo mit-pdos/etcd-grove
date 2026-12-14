@@ -75,7 +75,7 @@ theorem walTornRun_unl (a : WalA GF) (i : Nat) (x : Option (List w8)) (md : List
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro HT
   iunfold walTornRun at HT
-  icases HT with ⟨%σ, %id, %cid, %hmd, (⟨%hx, HZ⟩ | HN)⟩
+  icases HT with ⟨%σ, %id, %cid, %hmd, (⟨%hx, HZ⟩ | HN), #Hlo⟩
   · iunfold Robust.walFilesZ at HZ
     icases HZ with ⟨%Hs, HK, %hz⟩
     iunfold walFilesK at HK
@@ -91,6 +91,7 @@ theorem walTornRun_unl (a : WalA GF) (i : Nat) (x : Option (List w8)) (md : List
     iintro %u Hd
     iunfold walTornRun
     iexists σ, id, cid
+    iframe Hlo
     isplitr
     · ipureintro; exact hmd
     ileft
@@ -116,6 +117,7 @@ theorem walTornRun_unl (a : WalA GF) (i : Nat) (x : Option (List w8)) (md : List
     iintro %u Hd
     iunfold walTornRun
     iexists σ, id, cid
+    iframe Hlo
     isplitr
     · ipureintro; exact hmd
     iright
@@ -154,10 +156,10 @@ theorem walRunRep_unl (a : WalA GF) (i : Nat) (x : Option (List w8)) (w : Perenn
       · obtain ⟨d', h1, h2⟩ := hx md h
         cases h1
         exact ⟨_, rfl, h2⟩
-    icases Hcl with (%hn | ⟨#Hc, #Hz, %hs'⟩ | %hu)
+    icases Hcl with (%hn | ⟨#Hc, #Hz, %hs'⟩ | ⟨%hu, #Hlo⟩)
     · cases hn
     · iright; ileft; iframe Hc Hz; ipureintro; intro d' h; cases h; exact hs' d rfl
-    · iright; iright; ipureintro; exact ⟨hu.1, fun d' h => by cases h; exact hu.2 d rfl⟩
+    · iright; iright; iframe Hlo; ipureintro; exact ⟨hu.1, fun d' h => by cases h; exact hu.2 d rfl⟩
   · simp only [walRunRep]
     iintro ⟨%hm, (⟨-, (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | HT)⟩ | ⟨%h, %hc, -⟩)⟩
     · iexists d
@@ -297,7 +299,7 @@ theorem walHardU_lend (ℓ : WalLoc) (γw : GName) :
       (walFilesH a -∗ walAreaHeld a 1 -∗ ∀ o : WalPh, hardWt (GF := GF) γw i m x o -∗ walHardU ℓ γw) := by
   iintro Hh
   iunfold walHardU at Hh
-  icases Hh with ⟨%a, %i, %m, %x, %hp, #Hsi, #Hai, Hak, Hpin, Hhd, #Hwit⟩
+  icases Hh with ⟨%a, %i, %m, %x, %hp, #Hsi, #Hai, Hak, Hpin, Hhd, #Hwit, #Hlo⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   icases Robust.walAreaFreshAK_split a _ $$ Hak with ⟨Hfh, Hheld, Hakb⟩
   ihave #Hlent := hardLent a γw i m x $$ Hsi
@@ -314,7 +316,7 @@ theorem walHardU_lend (ℓ : WalLoc) (γw : GName) :
   ihave Hak := Hakb $$ Hfh Hheld
   iunfold walHardU
   iexists a, i, m, x
-  iframe Hsi Hai Hak Hpin Hhd Hwit
+  iframe Hsi Hai Hak Hpin Hhd Hwit Hlo
   ipureintro; exact hp
 
 end lens
@@ -406,7 +408,7 @@ theorem walU_openHard
   iunfold walHardBU at Hh
   icases Hh with ⟨Hh, Hbk⟩
   iunfold walHardU at Hh
-  icases Hh with ⟨%a, %i, %m, %x, %hp, #Hsi, #Hai, Hak, Hpin, Hhd, #Hwit⟩
+  icases Hh with ⟨%a, %i, %m, %x, %hp, #Hsi, #Hai, Hak, Hpin, Hhd, #Hwit, #Hlo⟩
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   icases Hwit with (#Ht | #Hds)
   rotate_left

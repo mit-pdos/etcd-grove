@@ -149,7 +149,7 @@ theorem facade_files_split (d : Deployment) (i : Nat) (Hd : d.WellFormed)
       · rw [hℓd]; exact hdir
       · rw [hℓdd]; exact hdR
     · simp only [walRestRep]
-      iapply Robust.walRepC_noneT
+      iapply WalU.walRepC_noneL
       iexact Hrc
   · iunfold RD0U
     iexists a.R, jd, hn

@@ -56521,3 +56521,75 @@ The swap must first rebind PrB as in 7687128068.
 
 - Evidence. The guarded fresh open produces backendHoBSel at the actual apply names. bootBackendRowsQ fixes the read mode at true. The current fresh handover accepts only backendHoU and forgets those names. The selected handover already produces the live writer, closed stage and pending WAL pin. A fresh WAL may still be empty.
 - Decision (zeldovich-codex-1). Parameterize the existing data handover and fresh cell transition by the backend proof they consume. Keep backendHoU as the default. At the selected member use backendHoBSel at the names of the open, return the ticket at those same names and the actual directory, and reuse the same crash proof. Preserve the WAL handover and the unsynced boot pin. No new top-level premise or trusted statement.
+
+### 2026-12-14 · I-B, I-L, I-S · Fresh core preserves the open's apply names and share (#92)
+
+- Evidence. The guarded open leaves one quarter of the physical backend token with the apply thread and another quarter with the writer. The fresh core currently asks for a half and indexes its continuation only by backend and inode. Its boot row already records the apply names and read mode.
+- Decision (zeldovich-codex-1). Pass the actual apply names, read mode and backend handover evidence to the continuation at the last step of NewServer. Keep the same share through bootstrap, writer publication and the built server. Preserve the ordinary half and backendHoU as defaults. No new trusted premise. The pre-change dependency check found no reference to these definitions in etcd_robust.spec or the 191 imported Perennial axiom statements.
+### 2026-12-14 · I-W · W02 `hVseTorn`: the torn blank WAL carries its pre-crash history's shape (#92)
+
+- Defect. `walHardU_vse_torn.law` (`m1/WalUHardVse.lean:145`) takes only the store's resources: `storeInv`, `walAreaInv`, `walAreaFreshAK`, the two pins and `walTornI`. `ValidSnapshotEntries`' torn arm (`vseOutL`) may return any pre-crash history `H0` that the WAL's ghost map names. Nothing on the fresh store's path constrains it: the member's `RestW = WalU.walRestW`, `walRestRep`'s torn arm `walFilesZ`, `walTornRun`, `walHardU`. As stated, the law can't be proved.
+- Defect (the mark, #92 7693471749). At a blank crash cut `j` (`walNz (Hs.take j) = []`, `max n p ≤ j`, `WalCrashBF`) the callback's `n = 0 → snapLone Hs` says nothing when `n > 0`. Two transitions raise `n` to `1` from `walSyncedLb 1` even when `Hs[0]` writes nothing: a zero `Save`, which the model appends, `WAL__Save.lean`.
+  - `rnDurK_save.law`'s pending-snapshot premise (`InvWalCrashSteps` `n' = max n 1`, e.g. `Hs = [save hsZero [], snap m]`).
+  - `rnDurK_ownSnap.law`'s `walSyncedLb 1` (`histOk_ownSnap` at `max n 1`).
+  - Consequence: with `p = 0`, a cut at `j = 1` is blank. Its pre-crash history then holds `snap m` and a later state record, and `SnapLoneK` no longer constrains them.
+  - In Go the record is synced (`SaveSnapshot` syncs, wal.go:1588), so the WAL is not blank. The proof just loses that, because the invariant keeps only the weakened lower bound.
+- Evidence. `scan_lone_zero` (`m1/WalUHardVseLone.lean`, `1a375201150`) proves the newest pair `(0, 0)` from `walNzH dH = []`, `snapLone H0` and the pinned torn rows.
+  - Go at `8b012706e`: `SaveSnapshot` and a `Save` of entries both sync, and a state-only `Save` that doesn't sync commits below a later snapshot record (`SnapLoneK`). No Go counterexample.
+  - `(0, 0)` is load-bearing: in this fork `recoverSnapshot` builds the snapshot from the WAL record, and `RecoverSnapshotBackend` panics without its `.snap.db`.
+- Proposed change (route (a), #92 7693471749; no trusted statement, no top-level hypothesis, the consumer's genesis pair unchanged):
+  1. **The record.** Add `walPreLone a := □ ∀ H0, walPreH a.dir H0 -∗ ⌜snapLone H0⌝` (I-W defs, persistent).
+     - It sits beside the torn witness, at the same area, in: `walRestRep`'s `made md [] 0` torn arm (`walFilesZ`), `walRunRep`'s `walTornRun`, and `walHardU`'s torn disjunct (`walTornI a.dir i ∗ walPreLone a`).
+     - The decode-stop arm is unchanged.
+  2. **The law.** `walHardU_vse_torn.law`'s precondition gains `walPreLone a`. The law is then proved from `vseOutL` and `scan_lone_zero`.
+  3. **Its producer at each crash**, along `walPreH_crash`'s arms:
+     - `H0 = d.H`: needs `snapLone` at the cut; see 4.
+     - `H0 = []`: `snapLone_nil`.
+     - The inherited element (a NoAppend generation): carried from the old generation's `walPreLone`.
+     - Pre-handoff (`walPreH_crashZ`): the store's own history, which writes nothing, or `[]`.
+  4. **The mark.**
+     - `HistOkK` gains `0 < n → walNz (Hs.take n) ≠ []`.
+     - The two premises above become a lower bound at a prefix that writes: `∃ Hp, walHistShLbK νk.γs Hp ∗ walSyncedLb Hp.length ∗ ⌜walNz Hp ≠ []⌝`. The producers are `SaveSnap`'s post (the record's own lower bound) and the first notification's handed-log lower bound (live49).
+     - `walKeep_crashKBF.law`'s callback passes the conjunct.
+     - At a blank cut, `n ≤ j` then forces `n = 0`, so `snapLone Hs`.
+     - (Amended after checking the producers.) The raises that need the evidence are:
+       - `rnDurK_save.law`'s pending-snapshot premise.
+       - `rnDurK_enter.law`'s synced arm (`walSyncedLb (pos + 1)`, together with the batch's `walMustSync`, which the loop already case-splits on).
+       - `rnDurK_enter.law`'s post (`v'.l = [] ∨ walSyncedLb 1`). It reaches `rnDurK_ownSnap.law`'s premise through `rnWalHanded`'s disjunct (the notifyc payload), which becomes the same lower bound at a writing prefix.
+       - The restart allocation (`histOk_restart_tail` at `n`, `walNz (Hs.drop n) = []`): `0 < n` needs a history that writes, which a restart on a saved WAL has. To be taken from its caller, or added as a premise.
+     - Reach of these too: 0 hits (`rnWalHanded`, `rnDurK_enter.law`, `rnRestartAllocKS.law`, `walHandedNz`, `rnDurK_saveSnap.law`).
+- Reach. No axiom statement reaches any of the 24 definitions and laws this change would touch: 0 hits over all 202 axioms in the environment of `etcdserver.Results`, `AdequacyMember`, `robust.ThmA`, `skel.RealWalkLinked` and `InvWalCrashSteps`, by closure through types and definition bodies (zeldovich-4's `AxReach`). The 24: `walHardU`, `walRestRep`, `walRunRep`, `walTornRun`, `walFilesZ`, `walHardU_vse_torn.law`, `walRestW`, `RestW`, `walSeenU`, `walStoreAt(F)`, `storeInv`, `storeBody`, `walHardBU`, `walProbeU`, `isWalStoreU`, `HistOkK(0)`, `SnapLoneK`, `rnDurBodyK`, `rnDurInvK`, `walKeep_crashKBF.law`, `rnDurK_save.law`, `rnDurK_ownSnap.law`. `walFilesZ` itself stays unchanged: the restart's `walRepC` uses it.
+- Decision. No review needed (coordinator-E, #84 7693694729: untrusted, reaches none of the 202 axioms; this entry is a
+  record; rows to #84 only if a later change reaches an axiom's statement). codex-1 (#92 7693471749, 7693714171) chose route
+  (a) and asked zeldovich proving session 2 to own the WAL changes and the Raft caller edits.
+- Amendment 2 (2026-12-14, the mark as built, p2-w02-mark). The invariant's new fact is `SnapLoneK`'s guard generalized, not a
+  separate `0 < n → walNz (Hs.take n) ≠ []` conjunct: `SnapLoneK vk Hs n` now reads `walNz (Hs.take n) = [] → …` (was `n = 0 → …`).
+  The two give the crash the same thing (a blank cut `j ≥ n` has a blank synced prefix, so `snapLone Hs`: `snapLone_of_blank`), but
+  the generalized guard holds at a restart without a premise (a restart's mark over a history that writes nothing has every record
+  a `Save` of no entries, `histOk_restart`, `histOk_restart_tail`), and a raise of the mark keeps it (`histOk_raise`: a raised
+  blank mark's prefix is blank), so `rnDurK_commitLb.law` and the restart allocations are unchanged. The changed statements:
+  - `walSyncedNzK γs h := ∃ Hp, walHistShLbK γs Hp ∗ walSyncedLb Hp.length ∗ ⌜walNz Hp ≠ []⌝` (new, persistent).
+  - `rnDurK_save.law`: the pending snapshot's premise `∀ m, ⌜v.pend = some m⌝ -∗ walSyncedNzK νk.γs h` (was `walSyncedLb 1`).
+  - `rnDurK_saveSnap.law`: COMM adds `walHistShLbK νk.γs (Hs ++ [snap m al])` (the record's prefix, for the next `Save`).
+  - `rnDurK_enter.law`: synced arm `walSyncedLb (pos + 1) ∗ walSyncedNzK νk.γs h`; post `⌜v'.l = []⌝ ∨ walSyncedNzK νk.γs h`.
+  - `rnDurK_ownSnap.law`: premise `walSyncedNzK νk.γs h` (was `walSyncedLb 1`); `rnWalHanded`'s disjunct likewise.
+  - `rnDurK_crashWF.law`, `Robust.walKeep_crashK_floor`'s `hRest`, `walKeep_crashKBF.law`: the callback also takes
+    `⌜walNz (Hs.take n) = [] → snapLone Hs⌝` (beside `⌜n = 0 → snapLone Hs⌝`).
+  Producers at raftNode__start: the received snapshot's record (`SaveSnap`'s synced lower bound with the new COMM lower bound) for
+  the next `Save` and the snapshot batch's *enter*; the ordinary batch's record when it must sync (`walWrites_of_mustSync`).
+- Amendment 3 (2026-12-14, the WAL side as built, p2-w02-vsetorn). `WalFs.walPreLone W dir := □ ∀ H0, walPreH dir H0 -∗
+  ⌜snapLone H0⌝` (`wal/PreLone.lean`, keyed by the WAL generation and directory, not the area). Where it sits:
+  - `walRestRep`'s torn arm (`walFilesZ … ∗ ⌜md = …⌝ ∗ walPreLone`) and its `.none` arm, now `WalU.walNoneL` (`Robust.walNoneT`
+    with `walPreLone` in its unnamed disjunct; `walNoneT` itself and the comp world's `walRepC`/`walRepCF` unchanged); the same
+    arms of `walRestRepH`/`walRestRepHI` (`real/WalPreRec`); `walTornRun`; `walRunRep`'s unnamed `.none` disjunct.
+  - `walHardU`: its witness `(walTornI ∨ walDecStopI)` gains `□ (walTornI a.dir i -∗ walPreLone a.W a.dir)`, not a torn-arm
+    conjunct, so that `walHardU_lend` and the hard-stop consumers keep their shape. `Unsaved` produces it from the view
+    (`viewQ` gains `⌜o = none⌝ ∨ walCleanI ∨ walPreLone`; a clean incarnation is never torn, `walCleanI_not_torn`).
+  - `walHardU_vse_torn.law`'s precondition gains `WalFs.walPreLone a.W a.dir`; proved (`walHardU_vse_torn_law_holds`,
+    `m1/WalUHardVseLone`), and `bornOps_at_FDB`/`fresh_linked_fdb` (`skel/RealWalkLinked`) lose their `hVseTorn` hypothesis.
+  - `walP1_cutRest`, `walP1_cutRestH`, `walP1_cutRest_cb`, `P1Iface.crash`: take `□ (⌜walNz (Hs.take j) = []⌝ -∗ walPreLone)`.
+  Producers: `walRunRep_crash` (the torn arm by `walPreH_crash`, the unnamed arm by the new `walDiskAt_crash_any_keep0P`;
+  `walPreLone_crash` over the three arms: the history writes nothing, `[]`, or the old generation's `walPreLone`); Discard
+  (torn to unnamed, same generation) carries it; the lent crash (`walU_lentImg_restBFR`) from `walHistH_preCrashZ` and the
+  mark's blank-prefix fact (`snapLone_of_blank`, `snapLone_of_srvHist`). `walU_lentImg_rest0`/`walKeep_crashK_img0` (unused)
+  removed: `walKeep_crashK`'s callback has no blank-prefix fact.

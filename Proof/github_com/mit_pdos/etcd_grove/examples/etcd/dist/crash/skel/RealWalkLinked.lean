@@ -23,6 +23,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaSnapLaw
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornBackend
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornBhLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUHardVseLone
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -292,12 +293,10 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a :
 (`dataU.removeBackendDurably_holdsB` over `FDB.snapU := snapUB` and `etcdFsNoErr.on`), `snapIs`
 (`dataU.snapIs_holdsB`), `tm` (`dataU.touchMember_holdsB` over `fileutil.wp_TouchDirAll`), `sn`
 (`X04.fresh_snapshot_fdb`), `oh` (`WalU.walU_openHard` + `WalU.walU_openHardStop`), and `bh` (`walU_backendHard_FDB`
-over `hVseTorn`, the meta reads at `rd = true`), leaving only `BornOpsOpen` (`rows`) and `bb` (`hbb`, `fresh_backend_fdb`'s). -/
+over `WalU.walHardU_vse_torn_law_holds`, W02 `hVseTorn` proved, the meta reads at `rd = true`), leaving only `BornOpsOpen` (`rows`) and `bb` (`hbb`, `fresh_backend_fdb`'s). -/
 theorem bornOps_at_FDB [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
     (hOpen : BornOpsOpen (member c d bl i a) L)
-    (hVseTorn : WalU.walHardU_vse_torn.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-      (memberWalLoc (memberNameD d i)))
     (hbb : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       ∀ cfg, (member c d bl i a).cfgOk cfg →
         dataU.bootstrapBackend.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FD L) cfg) :
@@ -321,7 +320,7 @@ theorem bornOps_at_FDB [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     rows := hOpen.rows
     bh := fun cfg hc => walU_backendHard_FDB (memberWalLoc (memberNameD d i)) u im sameImage p L hL cfg
       hc.1.symm hc.2 rfl (by change 2^48 - 1 + 7 + bootWB ≤ backend.wbInit; decide)
-      srvWalVSE_linked hVseTorn (fresh_exist_half L)
+      srvWalVSE_linked (WalU.walHardU_vse_torn_law_holds srvWalVSE_linked _) (fresh_exist_half L)
       (fun WPre WPost hVSE => fresh_backend_vse L hL cfg WPre WPost hVSE)
       (fun WPre WPost hVSE => fresh_backend_hard L hL cfg WPre WPost hVSE) (seamLbStar c d i L)
     oh := fun cfg hc hU γw bkl =>
@@ -516,7 +515,7 @@ theorem fresh_backend_fdb [_π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
 /-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `tm`, `sn`, `rm`, `snapIs`, `fin`, `close`, and
 `hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs (the URL law `hAdv` is
 proved, `config.ServerConfig.wp_advertiseMatchesCluster`, link-holes-adv on lean `8dacde408de`; osmodel's `hWE`/`hRA` are proved): `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`rows`,
-at `rd = true`), `hVseTorn` (`WalU.walHardU_vse_torn.law`, the residual of `bh`, `walU_backendHard_FDB`), `bb`'s inputs
+at `rd = true`), `bb`'s inputs (W02 `hVseTorn` proved: `WalU.walHardU_vse_torn_law_holds`)
 proved (W02 `hMS` at `rd = true`, `metaSnap_rdTrue`, D67 lead 11; `bornOpenGlue_holds`), W18' (`hcw`; W02's `hWh` is realized over it, `X04.walHandover`, WAL lead 19, and
 `walKeep_crashKBF_law_holds`, WAL lead 37: `hBF` proved, WAL lead 83), and the
 startup obligations `hStart` (the shared install step and the run proof at the installed writer link). The ticket
@@ -539,9 +538,6 @@ theorem fresh_linked_fdb [π : NetProtoGS]
       bootCert.law ((member c d bl i a).FD L))
     (hOpsOpen : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       BornOpsOpen (member c d bl i a) L)
-    (hVseTorn : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      WalU.walHardU_vse_torn.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-        (memberWalLoc (memberNameD d i)))
     -- (W02's `hWh`, WAL lead 19) realized (`X04.walHandover`) over codex-1's `walKeep_crashKBF.law` (proved,
     -- `walKeep_crashKBF_law_holds`, WAL lead 37) and W18' (`hcw`)
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
@@ -563,7 +559,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
       (fun L _ _ =>
         letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
         config.ServerConfig.wp_advertiseMatchesCluster) hCert
-      (fun L hl => bornOps_at_FDB c d bl i a L hl (hOpsOpen L hl) (hVseTorn L hl)
+      (fun L hl => bornOps_at_FDB c d bl i a L hl (hOpsOpen L hl)
         (fun ht => fresh_backend_fdb c d bl i a L ht hb))
       (fun L hl _ => hCreate L hl) (walHandover c d bl i a hlb hcw) (dataHandoverPin c d bl i a (X04.bornStoreFloor_holds (memberDataNU c d bl i)) hlb π hKS hcore) hsd)
     (freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)

@@ -157,7 +157,7 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
 
 open Perennial.EtcdGrove.etcd_dist.Skel (writerLink lkMoveK_writer lkStepR_writer_hook
-  consInv_writerLink_at writerLink_publish_at)
+  consInv_writerLink_at writerLink_publish_atQ)
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -200,6 +200,14 @@ private theorem post_frame {α β : Type} (R : IProp GF) (Q Ψ : α → β → I
   iintro HR HΦ %a %b HQ
   iapply HΦ
   iframe
+
+private theorem freshApplyBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
+    (E : apply.AEnv GF) (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (qo : Option Qp) :
+    etcd_dist.Skel.applyBuiltNAOnQ s γ ci b E γr ai₀ c₀ x₀ lw (qo.getD (1 : Qp).half) ⊢
+      etcd_dist.Skel.applyBuiltNAMOpt s γ ci b E γr ai₀ c₀ x₀ lw qo := by
+  cases qo with
+  | none => exact applyBuiltNAM_of_On s γ ci b E γr ai₀ c₀ x₀
+  | some _ => exact .rfl
 
 -- (2026-10-22) the unused-variables linter walks the proof's info tree: 30s of this module's
 -- CPU (on the build's critical path)
@@ -373,7 +381,8 @@ theorem NewServer.wp_proofFreshCore
     -- (G2) the skeleton: the generation `L` the heap is at, the realization `R`, the WAL's lend `WL` and the stop image's
     -- directory row `RD`, and the three named laws (`skel/Specs/NewServerFresh.lean`)
     (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF)
-    (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L true)
+    {qo : Option Qp} {Ho : ApplyNames → Perennial.EtcdGrove.etcd_dist.Skel.FreshBackendHo GF}
+    (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L true qo Ho)
     (SdL : GooseLocalGS GF → GName → w64 → IProp GF) (Rc : GooseLocalGS GF → GName → GName → IProp GF)
     (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF)
     (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R SdL Rc Rn L) :
@@ -395,7 +404,7 @@ theorem NewServer.wp_proofFreshCore
       -- the vacancy's arm, the boot share's data state
       (γw γds γc γmt γma γh γp γcl γst γil : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA)
       -- (W02, ledger 2026-12-12 "the fresh keep's handover at NewServer's last step") what the handover gives
-      (Ko : backend.BNames → Fs.Ino → IProp GF)
+      (Ko : ApplyNames → backend.BNames → Fs.Ino → IProp GF)
       -- (I-S, I-W; W45 Addendum 7, P1.b′) the server's own-snapshot hook (`RNNames.sdo`, `newRaftNode`'s `sdO`), the
       -- caller's: the seam's `K.Sd` at the floor the data store pinned
       (Sd : w64 → IProp GF)
@@ -456,13 +465,13 @@ theorem NewServer.wp_proofFreshCore
         -- unlent evidence (from raft's lend's take-back `Qa`)
         "Hho" ∷ (£ 1 -∗ £ 1 -∗ □ (R.U L γw -∗ False) -∗ □ Rc L γw γf -∗
           token (GF := GF) γh -∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗
-          ∀ (γB : backend.BNames) (i0 : Fs.Ino),
+          ∀ (γA : ApplyNames) (γB : backend.BNames) (i0 : Fs.Ino), ⌜γA.rd = true⌝ -∗
           (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
-            (R.FD L).backendHoU γds bkl (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) cfg γB i0) -∗
+            Ho γA L γds bkl (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) cfg γB i0) -∗
           -- (ruling (C), WAL lead 6, 2026-12-13: until then the code's half of the WAL's abstract state, which raft's
           -- lend now takes, `codeR_lend.law`)
           (R.FD L).isDataStoreO γds -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
-          notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Ko γB i0) ∗
+          notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Ko γA γB i0) ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
         "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
@@ -510,7 +519,7 @@ theorem NewServer.wp_proofFreshCore
               γrn.wal.h = h ∧ γrn.walK.x = x ∧ E.BkTie = srvBkTie d⌝ ∗
             srvCfgFieldAddr srv go!"DataDir" ↦□ cfg.DataDir' ∗
             -- (W02, ledger 2026-12-12) what the fresh keep's handover `Hho` gave at the last step
-            Ko d.γB i0 ∗
+            Ko γA d.γB i0 ∗
             -- (I-W, I-R; WAL lead 23) the node's own WAL rows, from raft's lend's take-back
             □ Rn L γw γf γrn.walK h ∗
             srvServeStock srv E ∗
@@ -520,7 +529,7 @@ theorem NewServer.wp_proofFreshCore
             Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
               (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
-              (PrW := srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)) ∗
+              (PrW := srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (qo := qo)) ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗
@@ -654,7 +663,7 @@ theorem NewServer.wp_proofFreshCore
   -- compaction recorded, the apply thread at `0`
   replace Hci : bk.ci' = ciIface cil ∧ γA.m0 = (W64 0, W64 0) := ⟨Hci, m0_of_metaEmpty HmEmpty Hm0.1⟩
   have HnoCmp : mvcc.noCmpData D := noCmpData_of_metaEmpty HmEmpty
-  ihave Hthr := thr_fresh γA Hci.2 $$ Hthr
+  isimp only [Hci.2] at Hthr
   iStructNamed Hbc
   -- (WAL lead 11) three credits: raft's lend's (the mark's crash token) and the fresh keep's handover's two (`Hho`:
   -- the member invariant, raft's lender)
@@ -1428,7 +1437,7 @@ theorem NewServer.wp_proofFreshCore
         go!"authUsers" ∅).insert go!"authRoles" ∅)
       (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)
       iprop(authApplyResPre (.on γa) astl (auth.bump auth.bootState) d RD ∗
-        (R.FD L).backendHoU γds bkl0 (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil)
+        Ho γA L γds bkl0 (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil)
           (fun _ => iprop(True)) cfg d.γB i0)
       (kitSet_of M _ (by simp [authBkts, auth.authBkts])) HalB)
     $$ [Hopen Hwal Hwal2 HtokAl alarmStore be Hrbo HbkP Htok HaK]
@@ -2029,7 +2038,7 @@ theorem NewServer.wp_proofFreshCore
       · iexact Hs1
       iexact Hc
     iexact Hs2
-  imod (writerLink_publish_at γA TRow.triv γ ρ.lw ρ.rd ρ.rd.raft.raft.boot.length γil
+  imod (writerLink_publish_atQ γA (qo.getD (1 : Qp).half) TRow.triv γ ρ.lw ρ.rd ρ.rd.raft.raft.boot.length γil
       ⟨E₀.γs, ρ.rd.kv, [], W64 0, ρ.lw, ρ.lw, ρ.lw, ρ.lw⟩
       ⟨W64 0, W64 0, W64 0, false⟩ [] none HρRaft (by rw [HρRaft]) rfl (by simp))
       $$ [HlwK HilK Hthr Hst8] with ⟨%nmP, #HpubP, %HnmP, HlhP, HubP, #HilInst, Hthr⟩
@@ -2705,7 +2714,8 @@ theorem NewServer.wp_proofFreshCore
   iintro Hnc
   -- (D67 lead 23) the backend handle's handover part, from the alarm observation (`HkHo`), beside the WAL's
   icases HkW with ⟨%hl0, HkW⟩
-  imod Hho $$ HkT H0 %d.γB %i0 [HkW HkHo] HkD Hnc with ⟨Hnc, HKo⟩
+  imod Hho $$ HkT H0 %γA %d.γB %i0 [] [HkW HkHo] HkD Hnc with ⟨Hnc, HKo⟩
+  · ipureintro; exact HγB.2.2.2.2
   · iexists hl0, bkl0
     iframe HkW HkHo
   imodintro
@@ -3014,8 +3024,8 @@ theorem NewServer.wp_proofFreshCore
   · iexact Hnot
   isplitl [Hthr Happ Hrt Hown HmetaB HrtX Hlr5 Hbmr HrdApp beA HγbA HbkP HrtA Hlv HlhP HubP Hrev HAR Hrdat Haown Hkhi2 forceDiskSnapshot Hrbo Hmem HalOn HauthOn HleOn HclBe Htlive HltS HlEv HTR HrQS HclA Hck HokO Hleh Hspw]
   · -- `Happ` (E3c: the mode-`on` row, the auth resource at the store's start state)
-    iapply applyBuiltNAM_of_On
-    unfold applyBuiltNAOn srvBemuReaderAt
+    iapply freshApplyBuilt
+    unfold etcd_dist.Skel.applyBuiltNAOnQ srvBemuReaderAt
     iexists ⟨W64 0, W64 0, W64 0, false⟩, W64 0, W64 0, false
     iframe Hthr Happ Hrt Hlr5 Hbmr HrdApp Haown forceDiskSnapshot HTR
     isplitr

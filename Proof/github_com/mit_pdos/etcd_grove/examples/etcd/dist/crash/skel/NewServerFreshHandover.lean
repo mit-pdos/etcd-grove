@@ -83,12 +83,6 @@ def freshTicket (K : RestartSeam GF) (γB : backend.BNames) (i0 : Fs.Ino) (L : G
   iprop(∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (srv : Loc) (c0 : Nat) (J : Fs.Ino),
     ⌜R.cfgOk cfg⌝ -∗ srvCfgFieldAddr srv go!"DataDir" ↦□ cfg.DataDir' -∗ K.TkS srv c0 γB i0 J (W64 0))
 
-/-- The evidence returned by a backend open and consumed once, at fresh handover.
-The selected instance closes over the apply names chosen by the open. -/
-abbrev FreshBackendHo (GF : BundledGFunctors) :=
-  GooseLocalGS GF → GName → Loc → TLink GF → (backend.BNames → IProp GF) →
-    go_etcd_io.etcd.server.v3.config.ServerConfig → backend.BNames → Fs.Ino → IProp GF
-
 /-- (I-B, I-S; W45 Addendum 7, P1.b′) **The data store's handover at a floor named before it**: `ImgR.dataHandover.spec`
 at the floor `γf` of a persistent pin `P L γd γf` (the pre-open handle's, `dataHandoverPin.spec`). -/
 abbrev ImgR.dataHandoverAt.spec (KS : RestartSeams GF) (P : GooseLocalGS GF → GName → GName → IProp GF)
@@ -590,7 +584,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       (distCtxs d) ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
       (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) γsd .none γl γa
       γw γds γc γmt γma γh γp γcl γst γil x dd0
-      (fun γB i0 => iprop(∃ hl : Loc, R.CodeWF ⟨fl, lctx, nh, gs, th, cr⟩ γw γf hl ∗
+      (fun _ γB i0 => iprop(∃ hl : Loc, R.CodeWF ⟨fl, lctx, nh, gs, th, cr⟩ γw γf hl ∗
         freshTicket R (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf) γB i0 ⟨fl, lctx, nh, gs, th, cr⟩ ∗
         (∀ (νk : WalNamesK etcdDistGF) (wh : WalH etcdDistGF), □ Rn ⟨fl, lctx, nh, gs, th, cr⟩ γw γf νk wh -∗
           rnWalViewKF νk rnViewK0 true)))
@@ -628,7 +622,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     · iExactEq Hflc; rfl
     isplitr
     · -- (W02, ledger 2026-12-12) the fresh keep's handover, which the core runs at its last step
-      iintro Hlc1 Hlc2 #HnU #HRc Hth' #H0' %γB %i0 Hhb HdsO' Hnc
+      iintro Hlc1 Hlc2 #HnU #HRc Hth' #H0' %γA %γB %i0 %_ Hhb HdsO' Hnc
       icases Hhb with ⟨%hl, %bkl, Hwh, Hbk⟩
       haveI : ∀ L γ, Timeless (R.PreW L γ) := fun L γ => (hPreT L γ γ).1
       haveI : ∀ L γ, Timeless (R.PreD L γ) := fun L γ => (hPreT L γ γ).2

@@ -59,6 +59,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable (R : ImgR GF)
 
+/-- The evidence returned by a backend open and consumed once, at fresh handover.
+The selected instance closes over the apply names chosen by the open. -/
+abbrev FreshBackendHo (GF : BundledGFunctors) :=
+  GooseLocalGS GF → GName → Loc → TLink GF → (backend.BNames → IProp GF) →
+    go_etcd_io.etcd.server.v3.config.ServerConfig → backend.BNames → Fs.Ino → IProp GF
+
 /-- **`NewServer(cfg)` at a first start, the core's triple** (G2; `NewServer.wp_proofFreshCore`'s conclusion, verbatim,
 `NewServerFreshCore.lean`, at its seam and lend laws): from `codeFresh`'s pieces, the run's request/KV parts at `ρ`
 and the start's facts, `NewServer(cfg)` (`server.go:296-441`) fails with the thread token, or builds the crash-aware
@@ -69,7 +75,9 @@ boot-only realization's law (4), `NewServerFreshLaw4.lean`, deleted then, took t
 `NewServerFreshCoreLinked.lean` proves it. -/
 abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp GF)
     (Rc : GooseLocalGS GF → GName → GName → IProp GF)
-    (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF) (L : GooseLocalGS GF) : Prop :=
+    (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF) (L : GooseLocalGS GF)
+    (qo : Option Qp := none)
+    (Ho : ApplyNames → FreshBackendHo GF := fun _ L => (R.FD L).backendHoU) : Prop :=
     -- (G2) `L` is a local instance (its type is a class): the heap's local state shadows it, so that the triple is at
     -- `hG`'s, not at `L`
     letI : GooseLocalGS GF := hG.goose_localGS
@@ -88,7 +96,7 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
       -- the vacancy's arm, the boot share's data state
       (γw γds γc γmt γma γh γp γcl γst γil : GName) (x : CrashNames) (dd0 : Perennial.EtcdGrove.etcd_dist.Skel.DA)
       -- (W02, ledger 2026-12-12 "the fresh keep's handover at NewServer's last step") what the handover gives
-      (Ko : backend.BNames → Fs.Ino → IProp GF)
+      (Ko : ApplyNames → backend.BNames → Fs.Ino → IProp GF)
       -- (I-S, I-W; W45 Addendum 7, P1.b′) the server's own-snapshot hook (`RNNames.sdo`, `newRaftNode`'s `sdO`), the
       -- caller's: the seam's `K.Sd` at the floor the data store pinned
       (Sd : w64 → IProp GF)
@@ -150,13 +158,13 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
         -- invariant and raft's lender) and the refutation of the WAL's unlent evidence (from raft's lend's take-back `Qa`)
         "Hho" ∷ (£ 1 -∗ £ 1 -∗ □ (R.U L γw -∗ False) -∗ □ Rc L γw γf -∗
           token (GF := GF) γh -∗ Perennial.EtcdGrove.etcd_dist.Skel.snapAvailR (GF := GF) γma 0 -∗
-          ∀ (γB : backend.BNames) (i0 : Fs.Ino),
+          ∀ (γA : ApplyNames) (γB : backend.BNames) (i0 : Fs.Ino), ⌜γA.rd = true⌝ -∗
           (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗
-            (R.FD L).backendHoU γds bkl (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) cfg γB i0) -∗
+            Ho γA L γds bkl (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (fun _ => iprop(True)) cfg γB i0) -∗
           -- (ruling (C), WAL lead 6, 2026-12-13: until then the code's WAL half, which raft's lend now takes,
           -- `codeR_lend.law`)
           (R.FD L).isDataStoreO γds -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
-          notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Ko γB i0) ∗
+          notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Ko γA γB i0) ∗
         "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
         "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
         "#Hcfgro" ∷ bootCfgRO cfg U ∗ "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
@@ -204,7 +212,7 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
               γrn.wal.h = h ∧ γrn.walK.x = x ∧ E.BkTie = srvBkTie d⌝ ∗
             srvCfgFieldAddr srv go!"DataDir" ↦□ cfg.DataDir' ∗
             -- (W02, ledger 2026-12-12) what the fresh keep's handover `Hho` gave at the last step
-            Ko d.γB i0 ∗
+            Ko γA d.γB i0 ∗
             -- (I-W, I-R; WAL lead 23, ledger "W02's `freshSeam.law`: the node's WAL rows carried from the give") the
             -- node's own WAL rows, from raft's lend's take-back at the started node's deposit and lent WAL
             □ Rn L γw γf γrn.walK h ∗
@@ -215,7 +223,7 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
             Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
               (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
-              (PrW := srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)) ∗
+              (PrW := srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (qo := qo)) ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗
@@ -236,7 +244,8 @@ backend open's crash tag `some i0` and the created WAL `h`, the WAL's lend `(R.F
 back, the code's WAL half at `made`, and receipt 0. Proof-internal: no statement law (4) exposes names it. -/
 abbrev bootFreshK.law (L : GooseLocalGS GF)
     -- (I-R; D67 lead 12) the boot's meta-read mode (the core's `!au`; theorem A's first start: `true`)
-    (rd : Bool := false) : Prop :=
+    (rd : Bool := false) (qo : Option Qp := none)
+    (Ho : ApplyNames → FreshBackendHo GF := fun _ L => (R.FD L).backendHoU) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
@@ -266,13 +275,13 @@ abbrev bootFreshK.law (L : GooseLocalGS GF)
        -- program step supplies it (`wp_notCrashed_acc`)
        (notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
        ∃ (i0 : Fs.Ino) (h : WalH GF) (cid : w64) (γB : backend.BNames),
-        bootOkKP cfg γ id ctxs N dir b (some i0) γB (Lk := Lk) (Ir := Ir) (hw := some h) (rd := rd)
+        bootOkKP cfg γ id ctxs N dir b (some i0) γB (q := qo.getD (1 : Qp).half) (Lk := Lk) (Ir := Ir) (hw := some h) (rd := rd)
           (Pr := fun γA => srvPr γr k0 γA.ph.ls)
           -- (I-L, I-B; D67 lead 23, ledger) the open's hook certificate and its alarm observation, which gives the
           -- backend handle's handover part (`dataU.serverRows.law`'s)
           (X := fun γA d Hk => iprop(srvHkRow γA d.P γr k0 Hk ∗ ∃ bkl : Loc,
             srvAlarmK γA d (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True)))) γr k0
-              ((R.FD L).backendHoU γd bkl Lk Ir cfg d.γB i0))) ∗
+              (Ho γA L γd bkl Lk Ir cfg d.γB i0))) ∗
         (R.FW L).walHistLendU γw h ∗ (R.FD L).isDataStoreO γd ∗
         -- (L6, L7: the vacuity audit) the WAL handle's handover part and the backend handle, for the handover at `Start`
         -- (D67 lead 23) the backend handle's part is `bootOkKP`'s row `X`, after the alarm observation
