@@ -56705,6 +56705,19 @@ The swap must first rebind PrB as in 7687128068.
   (`ciLoadSupC_of_sup`: from `ciLoadSup` at any `rt`, through `ciLoadSup_get`; `ciLoadSupC_sup`). At `applyAll` a non-empty
   batch moves the mirror to `rtMax rtm rt`; the row follows through the kit (`ciLoadSupC_bump`: the boot pair's triple at
   the new mirror, `m0 ≤ B0`).
+- Amendment C2 (2026-12-14, `applyAll.specBatch`; same authorization as C1, proposed in post-29 as "pre
+  `ciTripKit (Tripc cl) cl γ st γn rtm`"). `applyAll.specBatch` takes `CIPc Tripc HkS` (defaults `srvCIP`, `srvCITriple0`,
+  `hookSpec`); `isServerC` (pre and post) at `CIPc cl`/`HkS`; the pre's `ciLoadSup` becomes the load row at the mirror
+  `rtm` and the kit, `ciLoadSupC (CIPc cl γ.reg γ.dn) cl γ st rtm ∗ ciTripKit (Tripc cl) cl γ st γn rtm`; the post's,
+  the row at the mirror after the batch (`if ms.isEmpty then rtm else rtMax rtm rt`, the post's `ciRaftTerm`). The
+  proof takes `hTC : Tripc ⊢ CIPc` and `hCP : CIPc ⊢ srvCIP` (autoParams: `srvCIP_of_triple0`, identity). Checked
+  bound (post-29): every applied index `≤ n` (`unapplied_index_le`), so the kit's `max n B0` covers the batch
+  (`ciTripKit_sup`) and the boot pair (`ciLoadSupC_batch`). The run loop (default) converts: `ciLoadSupC_of_sup`,
+  `ciTripKit_zero`, `ciLoadSupC_sup`. **Found at the build**: `SetRaftTerm` needs the CI predicate raised to the new
+  mirror for every stored `k` (`□ ∀ k t, P k t rtm -∗ P k t (rtMax rtm r)`), which the saved instance gives only with
+  the boot seal (`raise_saved`, `wp_ready_set`: at `rtm = 0` a stored `k` needs `k ≤` the cert's index). So the pre
+  also takes `ciRaiseKit (CIPc cl γ.reg γ.dn) γn rtm` (`□ ∀ r n, rnRtOk γn r n -∗ □ ∀ k t, …`, persistent); default
+  `ciRaiseKit_srv`; the saved one from `bootSeal` (run loop).
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
