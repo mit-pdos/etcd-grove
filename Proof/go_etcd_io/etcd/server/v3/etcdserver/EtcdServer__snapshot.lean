@@ -133,7 +133,8 @@ theorem EtcdServer.snapshot.wp_proofLink
     (hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
       intros; iintro H; iexact H)
     -- (I-L; D1b, 2026-12-14) the commit's relational freeze law at the batch lock's family
-    (hFzD : ∀ cl, tmFreezeDLaw (GF := GF) (hG := hG) cl (TMsc cl) := by exact fun cl => tmFreezeDLaw_default cl) :
+    (hFzD : ∀ cl, tmFreezeDLaw (GF := GF) (hG := hG) cl (TMsc cl) (CIPc cl) := by
+      exact fun cl => tmFreezeDLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H)) :
     EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw qo CIPc HkSp (TMsc := TMsc) := by
   intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt Own Cb Hn rt k0 Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
@@ -328,7 +329,6 @@ theorem EtcdServer.snapshot.wp_proofLink
     ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
     ihave #Hreq := hFzD γr.raft.raft.cl hOn hSave hPut hUR hID hName hSafe TRow.triv γ ci
       B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK hhP st Hloop.1 (link γr ρ.lw) (raw γr γ.ph.ls) Hk qo
-      (CIPc γr.raft.raft.cl) (hCP γr.raft.raft.cl)
       $$ [Hspkg Hbpkg Hschpkg Pcix Hbhk HhkAt HbeB0 Hcap Hcii Htp Hcinv]
     · iframe #
     ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) (applyThreadOpt γ qo st)

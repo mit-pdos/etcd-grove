@@ -890,7 +890,7 @@ abbrev SnapshotRow.physical [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
 /-- I-L. (D1b, 2026-12-14, codex-1 #92 7701216670; ledger) **The send window's freeze law at the batch lock's data
 family `TMs`**: `commitReq_freezeAt`'s statement with the server's lock at `TMs γA.ph γ P True True` in place of
 `metaTMR cl γA.ph γ P` (default `tmFreezeLaw_default`; the saved instance, `rtMeta cl tag`, agy-1's). -/
-def tmFreezeLaw (cl : Cluster) (TMs : TMFam GF) : Prop :=
+def tmFreezeLaw (cl : Cluster) (TMs : TMFam GF) (CIP : GName → GName → w64 → w64 → w64 → IProp GF) : Prop :=
   storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG) →
   consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG) →
   backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG) →
@@ -901,8 +901,7 @@ def tmFreezeLaw (cl : Cluster) (TMs : TMFam GF) : Prop :=
   ∀ (Rw : TRow GF) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams) (W : IProp GF)
     (b bh lgh : Loc), ciKeys P → storage.hooksParams P → ∀ (s : ApplyState), s.pending = false →
   ∀ (Lk : TLink GF) (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF)
-    (qo : Option Qp) (CIP : GName → GName → w64 → w64 → w64 → IProp GF),
-    (∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt) →
+    (qo : Option Qp),
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -919,15 +918,17 @@ def tmFreezeLaw (cl : Cluster) (TMs : TMFam GF) : Prop :=
         (batchLockInv γA (TMs γA.ph γ P iprop(True) (fun _ => iprop(True))))
         iprop(True) b (applyThreadOpt γA qo s) (freezeYOpt γA qo s) Pr Hk
 
-theorem tmFreezeLaw_default (cl : Cluster) : tmFreezeLaw (GF := GF) (hG := hG) cl (@metaTMR _ _ _ _ _ cl) :=
-  fun hOn hSave hPut hUR hID hName hSafe Rw γA ci γ P W b bh lgh hP hH s hps Lk Pr Hk qo CIP hCP =>
+theorem tmFreezeLaw_default (cl : Cluster) (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
+    (hCP : ∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt) :
+    tmFreezeLaw (GF := GF) (hG := hG) cl (@metaTMR _ _ _ _ _ cl) CIP :=
+  fun hOn hSave hPut hUR hID hName hSafe Rw γA ci γ P W b bh lgh hP hH s hps Lk Pr Hk qo =>
     commitReq_freezeAt (Rw := Rw) hOn hSave hPut hUR hID hName hSafe cl γA ci γ P W b bh lgh hP hH s hps Lk Pr Hk qo
       CIP hCP
 
 /-- I-L. (D1b) **The commit's relational freeze law at `TMs`** (`snapshot`'s commit): `commitReqD_freezeAt`'s statement
 with the lock at `TMs` (default `tmFreezeDLaw_default`; saved: an agreement read returning the unchanged `TM` and
 `metaIs`, agy-1's). -/
-def tmFreezeDLaw (cl : Cluster) (TMs : TMFam GF) : Prop :=
+def tmFreezeDLaw (cl : Cluster) (TMs : TMFam GF) (CIP : GName → GName → w64 → w64 → w64 → IProp GF) : Prop :=
   storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG) →
   consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG) →
   backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG) →
@@ -938,8 +939,7 @@ def tmFreezeDLaw (cl : Cluster) (TMs : TMFam GF) : Prop :=
   ∀ (Rw : TRow GF) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams) (W : IProp GF)
     (b bh lgh : Loc), ciKeys P → storage.hooksParams P → ∀ (s : ApplyState), s.pending = false →
   ∀ (Lk : TLink GF) (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF)
-    (qo : Option Qp) (CIP : GName → GName → w64 → w64 → w64 → IProp GF),
-    (∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt) →
+    (qo : Option Qp),
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -957,8 +957,10 @@ def tmFreezeDLaw (cl : Cluster) (TMs : TMFam GF) : Prop :=
         iprop(True) b (applyThreadOpt γA qo s)
         (fun D => iprop(freezeYOpt γA qo s ∗ ⌜∃ t : w64, metaIs D (ciEff γA s.k, t)⌝)) Pr Hk
 
-theorem tmFreezeDLaw_default (cl : Cluster) : tmFreezeDLaw (GF := GF) (hG := hG) cl (@metaTMR _ _ _ _ _ cl) :=
-  fun hOn hSave hPut hUR hID hName hSafe Rw γA ci γ P W b bh lgh hP hH s hps Lk Pr Hk qo CIP hCP =>
+theorem tmFreezeDLaw_default (cl : Cluster) (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
+    (hCP : ∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt) :
+    tmFreezeDLaw (GF := GF) (hG := hG) cl (@metaTMR _ _ _ _ _ cl) CIP :=
+  fun hOn hSave hPut hUR hID hName hSafe Rw γA ci γ P W b bh lgh hP hH s hps Lk Pr Hk qo =>
     commitReqD_freezeAt (Rw := Rw) hOn hSave hPut hUR hID hName hSafe cl γA ci γ P W b bh lgh hP hH s hps Lk Pr Hk qo
       CIP hCP
 
@@ -1036,12 +1038,12 @@ theorem mergedCreate_window_replay
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
-    -- (D1b) the window's freeze and observation laws at `TMs`
-    (hFz : tmFreezeLaw (GF := GF) (hG := hG) γr.raft.raft.cl TMs := by exact tmFreezeLaw_default _)
-    (hOb : tmObsLaw (GF := GF) γr.raft.raft.cl TMs := by exact tmObsLaw_default _)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
     (hCP : ∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP γr.raft.raft.cl greg gdn k tm rt := by
       intros; iintro H; iexact H)
+    -- (D1b) the window's freeze and observation laws at `TMs` and the server's `CIP`
+    (hFz : tmFreezeLaw (GF := GF) (hG := hG) γr.raft.raft.cl TMs CIP := by exact tmFreezeLaw_default _ _ (fun _ _ _ _ _ => by iintro H; iexact H))
+    (hOb : tmObsLaw (GF := GF) γr.raft.raft.cl TMs := by exact tmObsLaw_default _)
     (row : SnapshotRow (GF := GF) := SnapshotRow.physical hPers hImg hj hx hSnap) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
@@ -1101,7 +1103,7 @@ theorem mergedCreate_window_replay
   icases HB with ⟨%Hk, #HB, #Hcap⟩
   -- the commit's request: the window opened (`commitReq_freeze`)
   ihave #Hreq := hFz hOn hSave hPut hUR hID hName hSafe TRow.triv γ ci B'.γB B'.P
-    (mvcc.api.mvccW gx) B'.be bh lgh hcK hhP st hok.1 Lk PrW Hk qo CIP hCP
+    (mvcc.api.mvccW gx) B'.be bh lgh hcK hhP st hok.1 Lk PrW Hk qo
     $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk HhkAt HB Hcap Hci Htp Hinv]
   · iframe #
   -- the apply thread's KV resources
@@ -1389,12 +1391,12 @@ theorem mergedCreate_window
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
-    -- (D1b) the window's freeze and observation laws at `TMs`
-    (hFz : tmFreezeLaw (GF := GF) (hG := hG) γr.raft.raft.cl TMs := by exact tmFreezeLaw_default _)
-    (hOb : tmObsLaw (GF := GF) γr.raft.raft.cl TMs := by exact tmObsLaw_default _)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
     (hCP : ∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP γr.raft.raft.cl greg gdn k tm rt := by
       intros; iintro H; iexact H)
+    -- (D1b) the window's freeze and observation laws at `TMs` and the server's `CIP`
+    (hFz : tmFreezeLaw (GF := GF) (hG := hG) γr.raft.raft.cl TMs CIP := by exact tmFreezeLaw_default _ _ (fun _ _ _ _ _ => by iintro H; iexact H))
+    (hOb : tmObsLaw (GF := GF) γr.raft.raft.cl TMs := by exact tmObsLaw_default _)
     (row : SnapshotRow (GF := GF) := SnapshotRow.physical hPers hImg hj hx hSnap) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
@@ -1417,7 +1419,7 @@ theorem mergedCreate_window
           st' = st⌝) := by
   simpa only [srvRestRpM_model] using
     mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
-      s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ hbkAt hok hTP tk SA QA RA hSA Lk PrW qo CIP HkS TMs hFz hOb hCP row
+      s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ hbkAt hok hTP tk SA QA RA hSA Lk PrW qo CIP HkS TMs hCP hFz hOb row
 
 /-- When the backend is at or below the apply cursor, the sender retains the
 caller's configuration, index and term. -/

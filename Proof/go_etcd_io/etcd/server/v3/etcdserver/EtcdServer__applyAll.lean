@@ -127,7 +127,8 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     (hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
       intros; iintro H; iexact H)
     -- (I-L; D1b, 2026-12-14) the send window's freeze and observation laws at the batch lock's family
-    (hFz : ∀ cl, tmFreezeLaw (GF := GF) (hG := hG) cl (TMsc cl) := by exact fun cl => tmFreezeLaw_default cl)
+    (hFz : ∀ cl, tmFreezeLaw (GF := GF) (hG := hG) cl (TMsc cl) (CIPc cl) := by
+      exact fun cl => tmFreezeLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H))
     (hOb : ∀ cl, tmObsLaw (GF := GF) cl (TMsc cl) := by exact fun cl => tmObsLaw_default cl)
     (row : SnapshotRow (GF := GF) := SnapshotRow.physical hPers hImg hj hx hSnap) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent links prs qo CIPc Tripc HkSp (TMsc := TMsc) (be := row.be) := by
