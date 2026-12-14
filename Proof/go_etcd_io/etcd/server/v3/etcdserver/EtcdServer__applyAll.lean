@@ -64,12 +64,12 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
     (hrm : SrvLent.rmOpt lent)
     (hASnap : EtcdServer.applySnapshot.spec (GF := GF) (hG := hG))
-    (hAE : EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs)
+    {qo : Option Qp} (hAE : EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs qo)
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hV : backend.VerifyBackendConsistency.spec (GF := GF) (hG := hG))
     (hSINC : ∀ k0 : Nat, EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch
-      (GF := GF) (hG := hG) (fun γr lw => links γr k0 lw) (fun γr ls => prs γr k0 ls))
+      (GF := GF) (hG := hG) (fun γr lw => links γr k0 lw) (fun γr ls => prs γr k0 ls) qo)
     -- (2026-10-31, S1) the merge branch: the message's getters, the merge, the send, and what
     -- the snapshot window takes (`mergedCreate_window`)
     (hGT : raftpb.Message.GetTerm.spec (GF := GF) (hG := hG))
@@ -96,7 +96,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     -- and `s.consistIndex.SetRaftTerm(apply.raftTerm)`
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
-    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent links prs := by
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent links prs qo := by
   have hCMpast := EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec hCM
   intro s γ ci TM C E ρ γr k0 b ep ap es ents ms f0 rac nc st ai at0 a t cs x sa A mst γs γp dv γnc w nk
     q γn rt n rp g rtm hrtP hbt
@@ -458,7 +458,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     -- `stF` of the same consistent index
     ihave Hfin : iprop(∀ stF : ApplyState, ⌜loopOk γ stF ai' ∧ ciEff γ stF.k = ciEff γ st'.k⌝ -∗
         ciLoadSup γr.raft.raft.cl γ stF -∗ epAppliedIAddr ep ↦ ai' -∗ epAppliedTAddr ep ↦ at' -∗ epConfStateAddr ep ↦ cs' -∗
-        applyThread γ stF -∗ applyBackend γ ci b -∗ ciApplying ci a' t' -∗ srvLgReader s -∗
+        applyThreadOpt γ qo stF -∗ applyBackend γ ci b -∗ ciApplying ci a' t' -∗ srvLgReader s -∗
         srvGoRes s -∗ mvcc.api.mvccReaders E.γ 1 -∗ srvApplyKVC C s E ρ.wait γ ρ.lw x' sa' -∗
         kvAppliedM γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' -∗
         srvRestRM E γr k0 rp (A ++ unapplied ai ms) -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ boot -∗ srvAppliedOwn γr g' -∗ Φ #()) $$ [HΦ Hss Hbr HAR Hrun HwalT HtokR Hso Hrtm]
@@ -618,7 +618,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
               · iframe Hrli' HlbB
               imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
                   s γ ci TM E ρ γr b st'' ai' a' t' (A ++ unapplied ai ms) x' ρ.wait γp ua kv hbkAt Hst''.1 srvTermPos_of_cluster_holds tk
-                  (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C) (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls)
+                  (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C) (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (qo := qo)
                 $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
                 with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
               · iframe Hpkg Hsrv Hkvf Hkvi HW Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL Hpair
@@ -741,7 +741,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
                 $$ HlbDisk
               imod mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
                   s γ ci TM E ρ γr b st'' ai' a' t' rp.A₀ x' ρ.wait γp ua kv _
-                  ((restReplay_bk γr rp _).trans hbkA0) Hst''.1 srvTermPos_of_cluster_holds tk (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C) (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls)
+                  ((restReplay_bk γr rp _).trans hbkA0) Hst''.1 srvTermPos_of_cluster_holds tk (acBkts C) (acImg C sa') (acRes C s E (srvApi.srvChan γ ρ.lw) ua sa') (acBkts_rest C) (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (qo := qo)
                 $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
                 with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
               · iframe Hpkg Hsrv Hkvf Hkvi HW Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL Hpair

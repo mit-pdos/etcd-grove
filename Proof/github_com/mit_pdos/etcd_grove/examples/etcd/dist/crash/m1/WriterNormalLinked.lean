@@ -7,6 +7,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterBatchPhysical
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterCluster
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterClosesQ
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkCloseQ
 
 @[expose] public section
 
@@ -160,6 +162,79 @@ theorem writerClusterOpsBoot (γil : GName) :
     iapply skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
       (ilModel_cluster_noEff γr γr.raft.raft.boot.length A m rq ht hd hdec hk hv hbk) $$ Hinv Hp Hlb Hst
 
+/-- (zeldovich-4, the qo port) **The installed writer's link operations at any share `qo` of `cur`**: the pinned
+operations above over the `Opt` closes (`WriterClosesQ`, `WriterBatchCloseQ`, `SrvLinkCloseQ`). -/
+theorem writerEntryOpsBootOpt (γil : GName) (qo : Option Qp) :
+    EntryLinkOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo where
+  move γ γr _ lw := lkMoveK_writer γ γr.raft.raft lw γr γr.raft.raft.boot.length γil
+  advance γ γr _ lw := lkStep_writer_advance γ γr lw γr.raft.raft.boot.length γil
+  skip γ s i γr γw E k0 A m hp hi hlt hlen hid cm ht hd hc hc0 := by
+    iintro #Hinv #Hp #Hlog #Hlb Hst
+    ihave #HlbA := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append A [m]) $$ Hlb
+    ihave %hbk1 := restModelAt_bk_inv γr k0 A hc0 $$ [$Hlog $HlbA]
+    have hbk : (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk =
+        (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ A)).bk := by
+      rw [hbk1, restModelAt_full _ _ _ _ (Nat.le_refl _)]
+    rw [hbk] at hc
+    iapply skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
+      (ilModel_rejected γr γr.raft.raft.boot.length A m cm ht hd hc) $$ Hinv Hp Hlb Hst
+  close γ TM γr γw E k0 A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hc0 := by
+    iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
+    ihave #HlbA := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append A [m]) $$ Hlb
+    ihave %hbk1 := restModelAt_bk_inv γr k0 A hc0 $$ [$Hlog $HlbA]
+    ihave %hbk2 := restModelAt_bk_inv γr k0 (A ++ [m]) hc0 $$ [$Hlog $Hlb]
+    have hA : (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk =
+        (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ A)).bk := by
+      rw [hbk1, restModelAt_full _ _ _ _ (Nat.le_refl _)]
+    have hAm : (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).bk =
+        (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ (A ++ [m]))).bk := by
+      rw [hbk2, restModelAt_full _ _ _ _ (Nat.le_refl _)]
+    have hbkB : bk = (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
+        (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ A))).bk :=
+      hbk.trans (restLeasesWith_bk_congrIL f _ _ _ hA)
+    have hbk'B : ∀ n, membership.clusterBkts n → bk'.lookup n =
+        (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ (A ++ [m]))).bk.lookup n :=
+      fun n hn => (hbk' n hn).trans (by rw [hAm])
+    iapply writerEntry_closeOpt qo γ TM γr γw E γr.raft.raft.boot.length γil A m st ci b rt hlen hpre hid cm ht hd
+      s γa hm d hb f bk bk' hbkB hbk'B $$ [$Hinv $Hp $Hlog $Hlb]
+
+theorem writerNormalOpsBootOpt (γil : GName) (qo : Option Qp) :
+    NormalLinkOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil) qo where
+  nxT γ st γr γw E _ A m hlen hi hlt :=
+    srvNxT_entry_atOpt qo γ st γr γw E A m hlen hi hlt _ (writerLink_lbRead γil γ γr γw γr.raft.raft.boot.length st)
+  skip γ s i γr γw E _ A m hp hi hlt hlen hk hid :=
+    skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
+      (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk)
+  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid =>
+    hookClose_writer_unchangedOpt γr.raft.raft.boot.length γil qo γ TM γr γw E A m st ci b rt hlen hpre
+      (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid
+
+theorem writerClusterOpsBootOpt (γil : GName) (qo : Option Qp) :
+    NormalClusterOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo where
+  close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids hc0 := by
+    iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
+    ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
+    rw [hrest]
+    iapply writerCluster_closeOpt qo γ TM γr γw E γr.raft.raft.boot.length γil A m st ci b rt hlen hpre rq ht hd hdec hk hv
+      d f ids $$ [$Hinv $Hp $Hlog $Hlb]
+  skip γ s i γr γw E k0 A m rq hp hi hlt hlen ht hd hdec hk hv hbk hid hc0 := by
+    iintro #Hinv #Hp #Hlog #Hlb Hst
+    ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
+    rw [hrest] at hbk
+    iapply skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
+      (ilModel_cluster_noEff γr γr.raft.raft.boot.length A m rq ht hd hdec hk hv hbk) $$ Hinv Hp Hlb Hst
+
+theorem skip_nodata_writerOpt (γil : GName) (qo : Option Qp) (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName)
+    (E : apply.AEnv GF) (k0 : Nat) (A : List EntryModel) (m : EntryModel) (hp : s.pending = false)
+    (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i) (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z i)
+    (ht : m.typ = W32 0) (hd : m.data = []) :
+    inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢
+      srvLatePub γw γr E -∗ srvRLogLb γr.raft (A ++ [m]) -∗ applyThreadOpt γ qo s ={⊤}=∗ applyThreadOpt γ qo { s with p := i } :=
+  skip_done_writerOpt qo γ s i γr γw E k0 γil A m hp hi hlt hlen (kvModel_snoc_nonwrite γr.kv A m (Or.inl hd))
+    (ilModel_nodata γr k0 A m ht hd)
+
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
 /-- I-L. **`applyEntryNormal.specOnStage` at the installed writer and `srvPr`** (`specOn` at the Stage 1 names:
@@ -191,6 +266,23 @@ theorem EtcdServer.wp_applyEntryNormalWriterBoot (γil : GName) :
     (writerEntryOpsBoot γil) (writerNormalOpsBoot γil) (writerClusterOpsBoot γil)
     (fun γ s i γr γw E _ A m hp hi hlt hlen ht hd =>
       skip_nodata_writer γil γ s i γr γw E γr.raft.raft.boot.length A m hp hi hlt hlen ht hd)
+
+
+/-- I-L (zeldovich-4, the qo port). **`wp_applyEntryNormalWriterBoot` at any share `qo` of `cur`**: `wp_proofOnG` at the
+pinned writer operations over the `Opt` closes. -/
+theorem EtcdServer.wp_applyEntryNormalWriterBootOpt (γil : GName) (qo : Option Qp) :
+    EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo :=
+  EtcdServer.applyEntryNormal.wp_proofOnG raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm
+    consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex notify.Notifier.wp_Notify
+    EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is
+    v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
+    zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds
+    mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
+    (writerEntryOpsBootOpt γil qo) (writerNormalOpsBootOpt γil qo) (writerClusterOpsBootOpt γil qo)
+    (fun γ s i γr γw E _ A m hp hi hlt hlen ht hd =>
+      skip_nodata_writerOpt γil qo γ s i γr γw E γr.raft.raft.boot.length A m hp hi hlt hlen ht hd)
 
 end linked
 end EtcdGrove

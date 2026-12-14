@@ -25,7 +25,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 The membership hook restores the batch lock together with the actual raw map. -/
 structure EntryLinkOps
     (links : ReadNames → Nat → GName → TLink GF)
-    (bucketPred : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) : Prop where
+    (bucketPred : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
+    (qo : Option Qp := none) : Prop where
   move : ∀ (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (lw : GName),
     lkMoveK γ (links γr k0 lw) iprop(True)
   advance : ∀ (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (lw : GName) (s : ApplyState) (i : w64),
@@ -40,7 +41,7 @@ structure EntryLinkOps
       (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk cm = false)
     (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0),
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
-      srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft (A ++ [m]) -∗ applyThread γ s ={⊤}=∗ applyThread γ { s with p := i }
+      srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft (A ++ [m]) -∗ applyThreadOpt γ qo s ={⊤}=∗ applyThreadOpt γ qo { s with p := i }
   close : ∀ (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
     (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
     (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
@@ -60,10 +61,10 @@ structure EntryLinkOps
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ∗
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
-      iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
+      iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
-      iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
+      iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
       (bucketPred γr k0 γ.ph.ls) membership.clusterBkts bk bk'
