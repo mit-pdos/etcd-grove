@@ -444,13 +444,14 @@ def srvApplyKVOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) 
 /-- **The apply thread's applier state in the mode `on`** (the auth-mode merge's step 1,
 2026-10-29): `srvApplyKV` off (the auth state `st` unused), `srvApplyKVOn` on. -/
 def srvApplyKVM (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) : IProp GF :=
-  srvApplyKVOn s E γw γA lw x st B
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw)
+    (Ch : apply.KChan GF := srvApi.srvChan γA lw) : IProp GF :=
+  srvApplyKVOn s E γw γA lw x st B Ch
 
 
 theorem srvApplyKVM_true (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) (B : IProp GF) :
-    srvApplyKVM (GF := GF) s E γw γA lw x st B = srvApplyKVOn s E γw γA lw x st B :=
+    (st : auth.AuthState) (B : IProp GF) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVM (GF := GF) s E γw γA lw x st B Ch = srvApplyKVOn s E γw γA lw x st B Ch :=
   rfl
 
 /-- **The KV model's applied state in the mode `on`** (step 1): `kvApplied` off (the start's auth

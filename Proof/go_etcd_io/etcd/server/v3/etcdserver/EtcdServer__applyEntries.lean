@@ -72,9 +72,10 @@ theorem EtcdServer.applyEntries.wp_proofBatchLink
     {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
     {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
     {TMsc : Cluster → TMFam GF}
+    {Chan : ApplyNames → GName → apply.KChan GF}
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
-    (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc)) :
-    EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc) := by
+    (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (Chan := Chan)) :
+    EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (Chan := Chan) := by
   have hGI := wp_entryAt_GetIndex hGI
   intro s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr k0 kv rp A γp dv w g sa rt hM hRB Hms
     Hai1 Hok Hci hEok hEpk hdv Hg0 Hrt0 hbt
