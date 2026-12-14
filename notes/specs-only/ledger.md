@@ -55500,3 +55500,17 @@ Decision: recorded (lead rules: no approval for untrusted changes).
   order of a restored database and the last synced WAL commit.
 - No new external premise or trusted row intended. Compare theorem A,
   the final theorem, and the existing trust fingerprints.
+
+### 2026-12-14 · I-L · Keep the installed predicate through ApplyLeasePrimary
+
+- The lease-primary context in the fresh server receives a hooked backend
+  at the installed rest-bucket predicate. ApplyLeasePrimary.spec fixed
+  that predicate to True, which cannot be obtained by weakening isBackendS.
+- The claim read and write are on Meta, outside the rest buckets by ciKeys.
+  The method can return the same rest-bucket resource at unlock. Its
+  ForceCommit call can use the installed predicate too.
+- Quantify over PrW in ApplyLeasePrimary.spec and its claim-range helper.
+  Keep the existing NewUberApplier caller at the default until the selected
+  context supplies its own predicate. No change to the claim or lease mode.
+- Decision recorded for W02, #92 comments 7686091467, 7686152043 and
+  7686172083. Check the ordinary caller, generated link and trust reports.

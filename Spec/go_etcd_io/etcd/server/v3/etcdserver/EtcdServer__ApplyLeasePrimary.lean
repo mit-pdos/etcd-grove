@@ -35,7 +35,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.ApplyLeasePrimary(member)`**, the apply thread (lease timing S5 stage B, the claim tie's ghost, ledger
 2026-12-07: what `dispatch` lends the `LeasePrimaryApplier`, `apply.lpOk`): the server's current backend with its
-hooks (`srvBeHooked`, its post-lock hook `E.f` not nil), its lease-primary facts (`srvLeaseFacts`: the claim fields
+hooks (`srvBeHooked` at the installed `PrW`, its post-lock hook `E.f` not nil), its lease-primary facts (`srvLeaseFacts`: the claim fields
 at the claim ghost `E.γcl`, the wake-up channel, the lessor, the member id), the apply thread's half of the claim
 ghost at `c`, a reader slot of `bemu` (`s.Backend()`) with a share of the current backend's ghost variable `E.γbe` at
 `d`'s key (which ties `s.Backend()`'s backend to `d`) and the thread's token (the lessor's `Promote`); and (ledger
@@ -58,9 +58,10 @@ applied index's invariant over `E` (`srvAppliedInvM`), whose T3′ floor the new
 apply thread's share of `γcl` a `¼` (the floor holds the other `¼`). (I-B; D67 step 3b, ledger 4ca16693ab7/5b4bcc60623) The contract's hook
 is lent `d`'s batch-lock read (`rtHeldBL`), which `LockInsideApply` gives it and takes back. -/
 abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
-  ∀ (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (γr : ReadNames) (member : w64) (d : mvcc.KBReal)
+  ∀ (PrW : GMap GoString backend.BktData → IProp GF)
+    (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (γr : ReadNames) (member : w64) (d : mvcc.KBReal)
     (dq : DFrac) (c : w64) (Pre Q Post : IProp GF) (q : Qp) (L : List w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E (PrW := PrW) ∗
       ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s γk E.γcl E.lg ∗
       -- (#90 S7b, pg34, coordinator-E #84 7600057239, 7600276006) an applied index's invariant over `E`, whose
       -- floor (`appliedFloor`) holds a `¼` of `γcl`, the apply thread's share the other `¼`
