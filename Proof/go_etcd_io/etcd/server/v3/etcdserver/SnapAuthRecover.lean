@@ -664,6 +664,7 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
     -- (D67 step 3b) boundary: the hook's contract lends `dn`'s read; the admin steps take it at the default
     iapply (auth.authWBackendOkR_unlend (BL := backend.rtHeldBL dn.γB dn.P dn.be))
     iunfold authWAtHook at HwH
+    icases HwH with ⟨#HwH, -⟩
     iapply HwH $$ %abl' %lg' %W %Pk %f [] HisB Hhk []
     · iunfold ablOn; iframe Hb Hl
     ipureintro; exact Hf
