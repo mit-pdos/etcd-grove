@@ -106,7 +106,7 @@ theorem srv_lpOk
       isplitl [Hev]
       · rw [← hfix.lpev]; iexact Hev
       ipureintro; exact HLT
-    iapply (hALP s γk γ ci cl E γr member B0 (DFrac.own (1 : Qp).half.half) cl' Pre Q Post q L)
+    iapply (hALP (fun _ => iprop(True)) s γk γ ci cl E γr member B0 (DFrac.own (1 : Qp).half.half) cl' Pre Q Post q L)
       $$ [Hch Hck Hpk Hok Hbr Htt Hle Hkey Hwt Hwt2 Hrt Hcs HLL Hev] [HΦ']
     · iframe Hpkg Hbh Hlf Hainv Hch Hck Hpk Hok Hbr Htt Hle Hkey Hhk' Hwt Hwt2 Hrt Hcs HLL Hev %Hnw
       isplitr

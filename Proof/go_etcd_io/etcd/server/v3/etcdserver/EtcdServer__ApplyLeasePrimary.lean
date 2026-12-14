@@ -133,7 +133,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
-  intro s γk γ ci cl E γr member d dq c Pre Q Post q L
+  intro PrW s γk γ ci cl E γr member d dq c Pre Q Post q L
   wp_start as ⟨#Hbh, %hfnn, #Hlf, #Hainv, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, #Hev⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
@@ -149,8 +149,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   · rw [HBp.1]; iunfold srvBkTie at Htie; iexact Htie
   subst HdB
   obtain ⟨hTie, hKeys, -, hPkd, -, -, hγck, hγok, -⟩ := HBp
-  ihave #HBd : backend.isBackend d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ []
-  · rw [hPkd]; iapply srvHookLock_backend; iexact HBe
+  ihave #HBd : backend.isBackend d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be PrW $$ []
+  · rw [hPkd]; iapply (srvHookLock_backend _ _ _ _ _ _ PrW); iexact HBe
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave #Psc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
@@ -166,7 +166,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   subst Hb
   rw [hbe]
   (try wp_auto)
-  wp_apply (hBT d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) (fun _ => iprop(True)) d.be) $$ [] as %tx #Htx
+  wp_apply (hBT d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) PrW d.be) $$ [] as %tx #Htx
   · iframe #
   -- the basic steps only (`wp_auto` would go into `LockInsideApply`'s body)
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
@@ -174,15 +174,15 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   ihave Hrun := mvcc.api.hookRun_lent (GF := GF) (E.Pk d) E.f Pre Q _ hfnn $$ Hrun
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrd, Ho⟩
-  wp_apply (hLI d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) (fun _ => iprop(True)) d.be tx backend.rdOpen DFrac.discard E.f Pre Q)
-    $$ [$Pbe $HBd $Htx $Ho $Hhk $HPre Hrun] as ⟨%st, Hlk, %Hfree, HW, HQ, -, Ho, -⟩
+  wp_apply (hLI d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) PrW d.be tx backend.rdOpen DFrac.discard E.f Pre Q)
+    $$ [$Pbe $HBd $Htx $Ho $Hhk $HPre Hrun] as ⟨%st, Hlk, %Hfree, HW, HQ, HprW, Ho, -⟩
   · iright
     isplitr
     · ipureintro; exact hfnn
     iexact Hrun
   imod Hcl $$ HQ with ⟨HPk', HPost⟩
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
-  icases backend.isBackend_b d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ HBd with ⟨%t', %rt, %db, %lg', -, -, -, -, -,
+  icases backend.isBackend_b d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be PrW $$ HBd with ⟨%t', %rt, %db, %lg', -, -, -, -, -,
     -, -, -, -, -, -, %HPw⟩
   have hlim := HPw.2.2.1
   have hp0 := Hfree.2.1
@@ -230,7 +230,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     exfalso
     rcases h with h | h <;> revert h <;> decide
   -- `schema.UnsafeReadLeasePrimaryClaim(tx)`: the previous claim, under the lock, the bytes at `st` (`bt_claimRangeV`)
-  ihave #Hcr := bt_claimRangeV hRg hID hName hSafe d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be tx st
+  ihave #Hcr := bt_claimRangeV hRg hID hName hSafe d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) PrW d.be tx st
     $$ [$Pbe $Psc $HBd $Htx]
   -- (claim tie step 4) the previous claim is the ghost's `c`: the batch lock's half of the backend's claim ghost
   -- (`metaTMR`'s row) and the apply thread's (`srvClaimKey_tie`)
@@ -264,7 +264,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     ihave Hfkp := backend.fkPut_other (GF := GF) d.γB mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes hfk
     ihave Hrbp : backend.rbPut d.γB d.P mvcc.metaBI.name st.S $$ []
     · simp only [backend.rbPut, hRB, Bool.false_eq_true, ↓reduceIte]; itrivial
-    wp_apply (hUP d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) (fun _ => iprop(True)) d.be tx st bk mvcc.metaBI key val
+    wp_apply (hUP d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) PrW d.be tx st bk mvcc.metaBI key val
         go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes (u64Be (prev + W64 1) ++ u64Be member) hhas hlen0 hlen1 (by omega)
         (fun h => absurd h (by rw [hSB]; decide)) (fun h => absurd h hfk) (hhv _)
         (fun _ h => by rw [ho] at h; cases h) false false
@@ -333,9 +333,14 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     omega
   ihave ⟨#Hth, %Hnw⟩ := backend.viewSame_thin d.γB d.P _ hvs
   iunfold apply.bkWT at Hwt
-  wp_apply (backend.batchTxBuffered.Unlock.bare hUL d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be tx st1 Post
-      Hfree.2.2.2.2.1 hroom) $$ [$Pbe $HBd $Htx $Hlk $Hwt HW HPk' HPost] as HPost
-  · ileft; iframe HW HPk' HPost Hth; ipureintro; exact Hnw
+  -- I-L. This put only touches Meta. Return the rest resource unchanged.
+  ihave HprW1 : PrW (backend.rbData d.P st1.S) $$ [HprW]
+  · unfold st1
+    rw [backend.rbData_put_other _ _ _ _ _ hRB]
+    iexact HprW
+  wp_apply (backend.batchTxBuffered.Unlock.bareR hUL d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) PrW d.be tx st1 Post
+      Hfree.2.2.2.2.1 hroom) $$ [$Pbe $HBd $Htx $Hlk $Hwt HW HPk' HprW1 HPost] as HPost
+  · ileft; iframe HW HPk' HprW1 HPost Hth; ipureintro; exact Hnw
   -- `wp_auto` allocates the claim (`«$a0_ptr»`)
   (try wp_auto)
   ipersist «$a0»
@@ -358,8 +363,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     rw [hbe2]
     (try wp_auto)
     iunfold apply.bkWT at Hwt2
-    icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be $$ HBd with ⟨%Pkh, %Sv, %HkC, #HbS⟩
-    wp_apply (hFC d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) Pkh Sv (fun _ => iprop(True)) HkC d.be backend.rdOpen iprop(True)
+    icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be PrW $$ HBd with ⟨%Pkh, %Sv, %HkC, #HbS⟩
+    wp_apply (hFC d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) Pkh Sv PrW HkC d.be backend.rdOpen iprop(True)
         (fun _ => iprop(True))) $$ [$Pbe $HbS $Ho $Hwt2] as ⟨Ho, -⟩
     · isplitr
       · itrivial
