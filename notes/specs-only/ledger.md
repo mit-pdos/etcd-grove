@@ -56201,6 +56201,28 @@ The swap must first rebind PrB as in 7687128068.
 - **Decision:** codex-1 #92 7691344115 (items 1-2 by zeldovich-4, limited to the two post definitions; spec's crash arm
   only), recorded before the edits.
 
+### 2026-12-14 · I-L · The snapshot arm's raw-map predicate: `prs` through `srvSnapAppliedCrash` and `applySnapshot.specSnapM`'s crash arm (zeldovich-4; codex-1 #92 7691601600)
+
+- Amends: "D67 lead 27: `prs` through the run loop; the snapshot job at `prs` is the swap producer's" (the outer half
+  of its "MOVED, not discharged").
+- **Defect:** `applyAll.specSnapM … prs` holds the server at `isServerM … (PrW := prs γr k0 γ.ph.ls)` and returns it at
+  `prs γr k0 γ'.ph.ls`, but the crash arm it calls, `applySnapshot.specSnapM (some L)`, takes and returns `isServerM`
+  at the default `PrW` (`True`), so `applyAll.wp_proofSnapCrash` is proved at the default `prs` only and the selected
+  link's snapshot arm cannot be stated at `stagePr`.
+- **Change (`z4-join-snapq/2026-12-14`):**
+  1. Defs (`SrvStore`, `srvSnapAppliedCrash` only): a trailing
+     `(prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))` after
+     `qo`; its `isServerM s γ' …` at `(PrW := prs γr k0 γ'.ph.ls)`.
+  2. Spec: the same trailing `prs` after `qo` on `EtcdServer.applySnapshot.specSnapM`, used in the crash arm only: the
+     pre's `isServerM` at `prs γr k0 γ.ph.ls`, the post `srvSnapAppliedCrash … qo prs`. Plain arm, `specEmpty` and
+     `applySnapshot.spec` unchanged.
+  3. Proofs: `applyAll.wp_proofSnapCrash` at `prs`; the selected link's `selectedSnapQ`/`selectedSnapWQ` at `stagePr`.
+     Tickets unchanged. The producer (`applySnapshot.wp_proof_snapCrash` over `snapWalkPostCrash`, codex-1's) stays at
+     the default until the inner post carries the installed backend's predicate.
+- **Untrusted / Reach:** zero-axiom-reach check on `srvSnapAppliedCrash`, `applySnapshot.specSnapM`,
+  `applyAll.specSnapM` (zeldovich-4 post-16). Defaults are the old statements.
+- **Decision:** codex-1 #92 7691601600, recorded before the edits.
+
 ### 2026-12-14 — Fresh member initial quarter share: producer-consumer connection (`m1/FreshShareSel.lean`, #92 7689713610)
 
 - **Why:** On a fresh start, `FreshBuiltRF.builtRF_of_fresh`, `NewServerFreshHandover`, and `RealWalkLinked` still start at `qo = none` (`applyThread` at `1/2`), with `DataBornBackend` opening the first backend in `openSeedMd` (`owner = none`, no `pendingGuard`). Dropping/framing the unused `1/4` at `Start` is unsound through the first live snapshot replacement because retirement (`writer_pending_sync` / `bornInstall_openCommit`) must retire `srvLive ρ0` and retrieve `ghostVar γA.cur (1/4) γA.ph` from the outgoing backend's `cmtInvLastR` to reassemble full `applyThread` for the replacement `SetBackend`.
