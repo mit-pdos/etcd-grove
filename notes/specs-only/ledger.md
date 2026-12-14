@@ -56829,6 +56829,20 @@ The swap must first rebind PrB as in 7687128068.
   then `srvBuiltRCL` (`rfl`). Reach before (applynormal-174, `AxReachL`: AxReachF's imports plus every axiom module
   importing `SrvLentMode`/`AuthCompRowsL`): 0/205 axioms, neither `etcd_robust.spec` nor `etcd_robust_nocrash.spec`
   reaches the four; the 26 axioms importing the modules do not state them.
+- Amendment D1b item 2 (writer stage over the raw-map predicate; 2026-12-14, zeldovich-4's slice; defaults unchanged).
+  Defect: `WriterStageLinked`'s selected batch and snapshot theorems are stated at `stagePr` only (`srvPr` at the Stage 1
+  names), while agy-1's saved restart installs `PrW := srvPrI` (`stagePrI`, `m1/SrvPrI.lean`). Change: `stagePrW Pw`
+  (`WriterStage.lean`: `Pw γr ls` at `stageNames γr`, else `True`), `stagePr_eq_W : stagePr = stagePrW (srvPr at
+  boot.length)` by `rfl`; generic `stageOpsW`, `selectedNormalW`, `wp_applySelectedW`, `selectedBatchQW` (the writer's
+  `EntryLinkOps` at `Pw` and `applyEntryNormal.specOnStage` at `Pw` as premises), `stagePrW_snapCreate` (premise: the
+  no-grant `rbUpdAll` at `Pw`), `stagePrW_leaseUpdate` (no premise); every existing name keeps its statement as the
+  instance at `srvPr`. At `srvPrI`: `stagePrI_eq_W` (`rfl`), `stagePrI_snapCreate` (`srvPrI_rbUpdAll_noGrant`),
+  `stagePrI_leaseUpdate`, `selectedSnapWQI`, and `selectedBatchQI` with the two writer inputs at `srvPrI` as premises:
+  no proof of them exists at `srvPrI` (`writerEntryOpsBootOpt`/`wp_applyEntryNormalWriterBootOpt`,
+  `WriterNormalLinked.lean`, are at `srvPr`; their closes go through `srvPr_write_ofQ`/`il_write` and
+  `restImg_member_step`/`restImg_cluster_step`, all at `srvPr`/`restImg`, so the `srvPrI` versions need `restImgI`
+  twins of those steps and of `il_write`). Builds: WriterStageLinked (applynormal-200, 26913 jobs), leaves (applynormal-202,
+  32501 jobs). Reach (applynormal-204): 0/204 axioms, neither `etcd_robust` spec reaches `stagePrW`.
 - Amendment D1 specSnapM (2026-12-14, zeldovich-4's slice, the walk's amendment one level up; every default unchanged).
   (1) The crash walk `applySnapshot_walkCrash` takes what the plain walk took (`CIP`, `HkS` with `[hHkP]`, `TMo`, `TMn`,
   `RtC`, the pre conjunct `□ RtC j rt`; codex-1's row arguments, `srvShare_lend`/`srvBeOwnLent_lend`, unchanged) and
