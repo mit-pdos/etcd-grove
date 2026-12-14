@@ -185,6 +185,29 @@ theorem selectedSnap (γil : GName) (γr : ReadNames) (k0 : Nat) (lw : GName) :
   · exact snapLink_writer γr lw γr.raft.raft.boot.length γil
   · exact snapLink_srvLink γr lw
 
+/-- I-L (zeldovich-4, the qo port's snapshot arm; codex-1 #92 7691049321, 7691344115). **`applyAll`'s crash snapshot arm
+at the selected link and any share `qo` of `cur`**, over the crash arm of `applySnapshot` at the same share (`hASnap`:
+codex-1's selected producer, to be instantiated at `some ¼` through `wp_ci_swapLive_au`); the other callees
+`wp_applyAllSnapLink`'s. At the default raw-map predicate: the snapshot job at `stagePr` is the swap producer's (ledger,
+"D67 lead 27: `prs` through the run loop"), not claimed here. -/
+theorem selectedSnapQ (γil : GName) (L : SrvLent GF) (hLA : L.memOkS) {qo : Option Qp}
+    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil) qo) :
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil) (qo := qo) :=
+  EtcdServer.applyAll.wp_proofSnapCrash (stageLink γil) L hLA hASnap EtcdServer.wp_applyEntries.2 EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency EtcdServer.wp_snapshotIfNeededAndCompactRaftLog.2 raftpb.Message.wp_GetTerm (EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec EtcdServer.wp_createMergedSnapshotMessage) EtcdServer.wp_sendMergedSnap raftpb.Message.wp_GetTo EtcdServer.wp_ReportSnapshot mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccBackend_excl_law_holds backend.backend.wp_Snapshot storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
+
+/-- I-L. `selectedSnapQ` at a quarter of `cur`. -/
+theorem selectedSnapWQ (γil : GName) (L : SrvLent GF) (hLA : L.memOkS)
+    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil)
+      (some (1 : Qp).half.half)) :
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil) (qo := some (1 : Qp).half.half) :=
+  selectedSnapQ γil L hLA hASnap
+
+/-- I-L. The default share: `selectedSnapQ` at `none` over the linked crash arm is `wp_applyAllSnapLink` at the
+selected link. -/
+example (γil : GName) (L : SrvLent GF) (hLA : L.memOkS) :
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil) :=
+  selectedSnapQ γil L hLA (EtcdServer.wp_applySnapshotSnapLink (stageLink γil) (selectedSnap γil) L)
+
 end linked
 end EtcdGrove
 end Perennial
