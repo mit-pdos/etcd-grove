@@ -55439,3 +55439,18 @@ Decision: recorded (lead rules: no approval for untrusted changes).
   `X04.restart_backend`. No parent binder: `X04.restart_backend`/`restart_after_backend` keep their statements.
 - Untrusted (defs/linking tiers). No axiom, trusted text or final statement moves.
 Decision: recorded (lead rules: no approval for untrusted changes).
+
+### 2026-12-13 · I-S, I-W · `X04.restart_backend_Pr` at the actual member (WAL lead 91)
+
+- **Defect:** agy-1's `hRec` discharge (`e9d81f757e1`) states `X04.restart_backend_Pr` at `memberWstar` (`member` with
+  `NR` overridden to `monoNatLbOwn (c.tornF id) 1`) and the bound `wstarLb`, takes `hClean` (the clean arm's
+  `newestRR -∗ walLbF` from `codeW`) as a binder, and declares its own `X04.codeW_floorNz`, which collides with WAL
+  lead 90's (RealRowsLinked, `□ floorNz`). Both sides of the merge also add `bornRestartRec_renStep/_open/_bundle`.
+- **Change:** since lead 89/90 the member's `NR` is `memberNr` (the same torn-flag lower bound), so `memberWstar` and
+  `wstarLb` go: `restart_backend_Pr` is stated at `member c d bl i (pinInputs a)` and `codeLbStar c d i (pinInputs a)`,
+  as `X04.restart_backend` is. `hClean` is discharged by `codeW_newest_walLbF` (RestartSeamsLinked, rule 2: the fact
+  `codeW` carries). One `codeW_floorNz` (RealRowsLinked's) and one copy of the three recovery lemmas (WAL's argument
+  order); the unused `BornRestartRecData`/`BornRestartRecDataPr` structures go.
+- Untrusted (linking tier). Binders of `restart_backend_Pr`: `hso`, `hOpenCert` (was also `hClean`). No axiom,
+  trusted text or final statement moves.
+Decision: recorded (lead rules: no approval for untrusted changes).
