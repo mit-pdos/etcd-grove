@@ -202,7 +202,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     rw [hraft]; have := hAL; word
   imod snapRecv_imageOnR γr.raft.raft γr E sv.Metadata'.Index' ag D d A x cl _ _ hkb hraft hc0 hch
       hlog0 hai0 hgi hboot hRO r0 k0 hpeers $$ Hkvi Himg Hka HRS Hrc
-    with ⟨Hka, HRS, %A', %u, #HA', %Hif, %Hpeer, %Hvot, #Him0, #HCp0⟩
+    with ⟨Hka, HRS, %A', %u, #HA', %hcatch, %_hrestImg, %Hif, %Hpeer, %Hvot, #Him0, #HCp0⟩
   -- the applied log's model and compaction revision (`kvAppliedOn`'s, N3 m3a-ii)
   iunfold kvAppliedOn at Hka
   icases Hka with ⟨HkaL0, %Hch0⟩
@@ -280,10 +280,6 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   icases Hgr with ⟨HgrW, HthT⟩
   have hposS : 0 < uint.Z sv.Metadata'.Index' := by have := hai; word
   imod snap_csIdCount γr.raft sv hposS hi61 hsz20 hboot $$ Hrli Hcert with %hcsz
-  -- (k0) the snapshot's entries hold the boot log: the recovered members are the model's (`restModelAt_catch_inv`)
-  ihave %hcatch := restModelAt_catch_inv γr k0 A' (by rw [hc0, hraft]; simp)
-    (by have := Hif.len; have := hboot; omega) $$ [Hrli HA']
-  · iframe Hrli HA'
   have hS := hASnap hrb s ep ap sn sv γ ci TM E ρ γr k0 ai at0 sd0 nc
       { cfg with SnapshotCount' := sc, SnapshotCatchUpEntries' := scu } ss hk hai hcsz d D lgh hkb
       hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega) (by omega)
