@@ -56395,3 +56395,8 @@ The swap must first rebind PrB as in 7687128068.
   changes at restore, but cur is unchanged and the writer keeps a quarter.
 - Decision (zeldovich-codex-1). Use consInv_openQ at any worker share and
   return it unchanged. Derive the existing snap_relink at half ownership.
+
+### 2026-12-14 · I-S, I-L · Preserve the installed writer across snapshot replacement (#92)
+
+- Evidence. The backend post already exposes its installed predicate and hook certificate. Reader pooling and inode lookup specialize them away, and the server reconstruction assumes trivial hooks even though the replacement may have a distinct writer. The option projections only inspect the old server fields.
+- Decision (zeldovich-codex-1). Quantify those projections over the incoming predicate, retain the backend parameters through pooling and inode lookup, and rebuild the view from the replacement's own hook lock. Instantiate the plain lock only at the existing plain call sites. Keep the crash theorem and trusted interfaces unchanged.
