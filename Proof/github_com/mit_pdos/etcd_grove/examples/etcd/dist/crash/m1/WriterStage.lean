@@ -29,20 +29,24 @@ variable [sem : go.Semantics]
 open etcd_dist.Skel
 
 open Classical in
-/-- The link at the read names `γr`: at the Stage 1 names (`stageNames`) the installed writer's, else the server's. -/
-def stageLink (γil : GName) (γr : ReadNames) (k0 : Nat) (lw : GName) : TLink GF :=
-  if stageNames γr then writerLink (srvLink γr.raft.raft lw) γr k0 γil else srvLink γr.raft.raft lw
+/-- The link at the read names `γr`: at the Stage 1 names (`stageNames`) the installed writer's (at
+`γr.raft.raft.boot.length`, matching both fresh start and restart `bootstrapBackend`), else the server's. -/
+def stageLink (γil : GName) (γr : ReadNames) (_k0 : Nat) (lw : GName) : TLink GF :=
+  if stageNames γr then writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil
+  else srvLink γr.raft.raft lw
 
 open Classical in
-/-- The raw-map predicate at the read names `γr`: at the Stage 1 names `srvPr`, else `True`. -/
-def stagePr (γr : ReadNames) (k0 : Nat) (ls : GName) : GMap GoString backend.BktData → IProp GF :=
-  if stageNames γr then srvPr γr k0 ls else fun _ => iprop(True)
+/-- The raw-map predicate at the read names `γr`: at the Stage 1 names `srvPr` (at `γr.raft.raft.boot.length`),
+else `True`. -/
+def stagePr (γr : ReadNames) (_k0 : Nat) (ls : GName) : GMap GoString backend.BktData → IProp GF :=
+  if stageNames γr then srvPr γr γr.raft.raft.boot.length ls else fun _ => iprop(True)
 
-/-- At the names a no-lease, no-auth server is built at, the selection is the installed writer's. -/
+/-- At the names a no-lease, no-auth server is built at, the selection is the installed writer's
+(at `γr.raft.raft.boot.length`, independent of `k0`). -/
 theorem installedSelection (γil : GName) (γr : ReadNames) (k0 : Nat) (lw ls : GName)
     (hlm : γr.kv.lm = .none) (hau : γr.kv.au = false) :
-    stageLink (GF := GF) γil γr k0 lw = writerLink (srvLink γr.raft.raft lw) γr k0 γil ∧
-      stagePr (GF := GF) γr k0 ls = srvPr γr k0 ls := by
+    stageLink (GF := GF) γil γr k0 lw = writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil ∧
+      stagePr (GF := GF) γr k0 ls = srvPr γr γr.raft.raft.boot.length ls := by
   simp only [stageLink, stagePr, ite_eq_left (show stageNames γr from ⟨hlm, hau⟩), and_self]
 
 end defs

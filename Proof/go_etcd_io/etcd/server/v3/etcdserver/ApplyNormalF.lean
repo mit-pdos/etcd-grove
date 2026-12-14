@@ -129,7 +129,8 @@ structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
       uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
-    (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64),
+    (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64)
+    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0),
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ∗
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
@@ -150,9 +151,10 @@ structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
     (hv : uint.Z γr.kv.c0 < uint.Z m.index)
     (hbk : (apply.restAfter rq true (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))).bk =
       (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk)
-    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A),
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0),
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
-      srvRLogLb γr.raft (A ++ [m]) -∗ applyThread γ s ={⊤}=∗ applyThread γ { s with p := i }
+      srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft (A ++ [m]) -∗ applyThread γ s ={⊤}=∗ applyThread γ { s with p := i }
 
 /-- (I-L) **`specOn` at the calls whose names meet `P` and whose `v3` and entry data meet `F`** (the module
 docstring). -/
