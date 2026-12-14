@@ -56492,5 +56492,11 @@ The swap must first rebind PrB as in 7687128068.
      - The two premises above become a lower bound at a prefix that writes: `∃ Hp, walHistShLbK νk.γs Hp ∗ walSyncedLb Hp.length ∗ ⌜walNz Hp ≠ []⌝`. The producers are `SaveSnap`'s post (the record's own lower bound) and the first notification's handed-log lower bound (live49).
      - `walKeep_crashKBF.law`'s callback passes the conjunct.
      - At a blank cut, `n ≤ j` then forces `n = 0`, so `snapLone Hs`.
+     - (Amended after checking the producers.) The raises that need the evidence are:
+       - `rnDurK_save.law`'s pending-snapshot premise.
+       - `rnDurK_enter.law`'s synced arm (`walSyncedLb (pos + 1)`, together with the batch's `walMustSync`, which the loop already case-splits on).
+       - `rnDurK_enter.law`'s post (`v'.l = [] ∨ walSyncedLb 1`). It reaches `rnDurK_ownSnap.law`'s premise through `rnWalHanded`'s disjunct (the notifyc payload), which becomes the same lower bound at a writing prefix.
+       - The restart allocation (`histOk_restart_tail` at `n`, `walNz (Hs.drop n) = []`): `0 < n` needs a history that writes, which a restart on a saved WAL has. To be taken from its caller, or added as a premise.
+     - Reach of these too: 0 hits (`rnWalHanded`, `rnDurK_enter.law`, `rnRestartAllocKS.law`, `walHandedNz`, `rnDurK_saveSnap.law`).
 - Reach. No axiom statement reaches any of the 24 definitions and laws this change would touch: 0 hits over all 202 axioms in the environment of `etcdserver.Results`, `AdequacyMember`, `robust.ThmA`, `skel.RealWalkLinked` and `InvWalCrashSteps`, by closure through types and definition bodies (zeldovich-4's `AxReach`). The 24: `walHardU`, `walRestRep`, `walRunRep`, `walTornRun`, `walFilesZ`, `walHardU_vse_torn.law`, `walRestW`, `RestW`, `walSeenU`, `walStoreAt(F)`, `storeInv`, `storeBody`, `walHardBU`, `walProbeU`, `isWalStoreU`, `HistOkK(0)`, `SnapLoneK`, `rnDurBodyK`, `rnDurInvK`, `walKeep_crashKBF.law`, `rnDurK_save.law`, `rnDurK_ownSnap.law`. `walFilesZ` itself stays unchanged: the restart's `walRepC` uses it.
 - Decision. Pending (coordinator-E, #84).
