@@ -550,20 +550,30 @@ theorem crPublishQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (lw : GName)
 
 /-- Before publication, the boot token rules out both the ordinary link
 and the loan to Restore. Initializing the effective index uses neither share. -/
+theorem crEffRaiseShares (γA : ApplyNames) (q qw : Qp) (γw : GName)
+    (γr : ReadNames) (k0 : Nat) (γi : GName) (s : ApplyState) (e : w64)
+    (hp : s.pending = false) (he : uint.Z e ≤ uint.Z (ciEff γA s.k)) :
+    inv applyN (consInv (GF := GF) γA TRow.triv (crLink γr γw k0 γi)) ∗
+      dghostVar γw (DFrac.own qw) (none : Option SrvLate) ∗ applyThreadQ γA q s ⊢
+      |={⊤}=> dghostVar γw (DFrac.own qw) (none : Option SrvLate) ∗
+        applyThreadQ γA q { s with eff := e } := by
+  refine srvLink_effRaise_atShares γA q qw γw (crLink γr γw k0 γi) ?_ s e hp he
+  intro π t
+  simp only [crLink, writerLink, writeLink, revisionLink, srvLink_IL]
+  iintro ⟨Hw, ⟨(⟨⟨%nm, Hp, -⟩, -⟩ | ⟨%nm, Hp, -⟩), -⟩, -⟩
+  all_goals
+    iunfold latePub at Hp
+    icombine Hw Hp gives %Hc
+    exact absurd Hc.2 (by simp)
+
 theorem crEffRaiseQ (γA : ApplyNames) (q : Qp) (γw : GName)
     (γr : ReadNames) (k0 : Nat) (γi : GName) (s : ApplyState) (e : w64)
     (hp : s.pending = false) (he : uint.Z e ≤ uint.Z (ciEff γA s.k)) :
     inv applyN (consInv (GF := GF) γA TRow.triv (crLink γr γw k0 γi)) ∗
       dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q s ⊢
       |={⊤}=> dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
-        applyThreadQ γA q { s with eff := e } := by
-  exact srvLink_effRaise_atQ γA q γw (crLink γr γw k0 γi)
-    (fun π t => by
-      iintro ⟨Hw, HI⟩
-      isimp only [crLink, writerLink] at HI
-      icases HI with ⟨Hrev,-⟩
-      iapply revision_unpublished γr γw π t $$ [$Hw $Hrev])
-    s e hp he
+        applyThreadQ γA q { s with eff := e } :=
+  crEffRaiseShares γA q (1 : Qp).half γw γr k0 γi s e hp he
 
 /-- Loading the cached index preserves the last physical write and the
 compaction revision, including while Restore holds the mirror. -/

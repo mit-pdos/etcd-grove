@@ -57674,3 +57674,7 @@ Before editing the unbuilt internal draft at ba6ea1f87fe. Supply the registry at
 Before strengthening the internal guarded backend postcondition in RestartCallerLinked. Keep the winning writer name that the gate returns as an index of the ticket as well. Both branches already construct the corresponding witness. The only importer is RestartStartBridgeLinked, which does not apply the affected definitions. Add a projection to the unindexed active writer for downstream reuse. No trusted statement changes.
 
 The unconsumed bootContractRCQPreH draft also needs the restarted kvInv already at the call and must pass through the guard evidence from the winning branch. Carry the persistent release fact alongside its guarded hook rule. A context-dependent Iris fact cannot justify an unconditional Lean entailment. The only affected declaration outside this draft definition is its persistence instance.
+
+### 2026-12-14, #92 7715602388, zeldovich-codex-1, unpublished writer agreement
+
+Before factoring the existing internal proofs in SrvLinkClose and WriterCompact. Raising the effective index uses the unpublished slot only for agreement. Generalize the proof to any positive share so the restart caller can use its remaining eighth. Preserve the signatures and half-share corollaries used by WriterPublish, WriterCompact and the server callers. No runtime, spec or trusted changes.

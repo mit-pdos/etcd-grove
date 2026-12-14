@@ -798,14 +798,14 @@ theorem srvLink_publish_atQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : Srv
   · iunfold unbumpWit; iexists nm; iframe Hp Hu
   iunfold applyThreadQ; iframe Hst Hcu
 
-/-- `srvLink_effRaise_at` at any fraction `q` of `γA.cur` (agreement only, never mutates `γA.cur`). -/
-theorem srvLink_effRaise_atQ (γA : ApplyNames) (q : Qp) (γw : GName) (Lk : TLink GF)
-    (hpre : ∀ π t, dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ Lk.IL π t ⊢ False)
+/-- Both shares are read only. The caller keeps its entire unpublished share. -/
+theorem srvLink_effRaise_atShares (γA : ApplyNames) (q qw : Qp) (γw : GName) (Lk : TLink GF)
+    (hpre : ∀ π t, dghostVar γw (DFrac.own qw) (none : Option SrvLate) ∗ Lk.IL π t ⊢ False)
     (s : ApplyState) (e : w64)
     (hp : s.pending = false) (he : uint.Z e ≤ uint.Z (ciEff γA s.k)) :
     inv applyN (consInv (GF := GF) γA TRow.triv Lk) ∗
-      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q s ⊢
-      |={⊤}=> dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q { s with eff := e } := by
+      dghostVar γw (DFrac.own qw) (none : Option SrvLate) ∗ applyThreadQ γA q s ⊢
+      |={⊤}=> dghostVar γw (DFrac.own qw) (none : Option SrvLate) ∗ applyThreadQ γA q { s with eff := e } := by
   iintro ⟨#Hinv, Hw, Hst⟩
   iinv Hinv with Hi Hclose
   imod Hi with Hi
@@ -823,7 +823,7 @@ theorem srvLink_effRaise_atQ (γA : ApplyNames) (q : Qp) (γw : GName) (Lk : TLi
   rw [hp]
   icases Hrel with %Hok
   ihave HL : consLk (GF := GF) γA Lk { s with eff := e } ∗
-      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) $$ [HL Hw]
+      dghostVar γw (DFrac.own qw) (none : Option SrvLate) $$ [HL Hw]
   · iunfold consLk at HL
     icases HL with (HB | ⟨-, HI⟩)
     · iframe Hw; iunfold consLk; ileft; iexact HB
@@ -845,6 +845,16 @@ theorem srvLink_effRaise_atQ (γA : ApplyNames) (q : Qp) (γw : GName) (Lk : TLi
   imodintro
   iframe Hw
   iunfold applyThreadQ; iframe Hcu; (try rw [hp]); iexact Hst
+
+/-- `srvLink_effRaise_at` at any fraction `q` of `γA.cur` (agreement only, never mutates `γA.cur`). -/
+theorem srvLink_effRaise_atQ (γA : ApplyNames) (q : Qp) (γw : GName) (Lk : TLink GF)
+    (hpre : ∀ π t, dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ Lk.IL π t ⊢ False)
+    (s : ApplyState) (e : w64)
+    (hp : s.pending = false) (he : uint.Z e ≤ uint.Z (ciEff γA s.k)) :
+    inv applyN (consInv (GF := GF) γA TRow.triv Lk) ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q s ⊢
+      |={⊤}=> dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q { s with eff := e } :=
+  srvLink_effRaise_atShares γA q (1 : Qp).half γw Lk hpre s e hp he
 
 /-- `srvLink_effRaise` at any fraction `q` of `γA.cur`. -/
 theorem srvLink_effRaiseQ (γA : ApplyNames) (q : Qp) (γ : SrvRaft) (γw : GName) (s : ApplyState) (e : w64)
