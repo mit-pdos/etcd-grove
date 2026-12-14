@@ -456,6 +456,104 @@ theorem vd_of_cut (P : backend.BParams) (hsb : P.SB keyName = true) (hhb : P.HB 
         rw [hLv, hm] at this
         exact this.symm ▸ rfl
 
+section observers
+open backend
+
+/-- I-L. Both observers can check the read buffer and the compaction records.
+Only split the three ghost variables that pin these physical observations.
+The remaining resources stay with the continuation that thaws the writer. -/
+private theorem snapObs_writerRes_split (s : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb = some d)
+    (hc : d.cm = true) (L : Log) (c : Int) (frac : Qp) :
+    writerRes (GF := GF) s γ ∗ ghostVar γ.wv frac L ∗ rcvW γ frac c ⊢
+    ∃ P : IProp GF, ⌜Timeless P ∧ ∀ (vd X : VData) (v : FkVals),
+      P ∗ viewAtD d.γB d.P vd X ∗ dlsOwn d.γB X ∗ fkdOwn d.γB v ⊢ ⌜snapObsOk L c vd v⌝⌝ ∗ P ∗ P ∗
+      (P -∗ P -∗ writerRes s γ ∗ ghostVar γ.wv frac L ∗ rcvW γ frac c) := by
+  iintro ⟨HW, Hwv, Hrc⟩
+  iunfold writerRes at HW
+  icases HW with ⟨%L', Hwk, Hwv', HB, #Hcert, %hne, %hsh, Hcres, Hpin⟩
+  ihave %HL := ghostVar_agree γ.wv _ _ _ _ $$ Hwv Hwv'
+  subst L'
+  iunfold compactRes at Hcres
+  icases Hcres with ⟨%sched, %fin, %n, %m, Hm, Hn, %hn, Hmw, Hbv, Htr⟩
+  icases (cmpTrack_some γ d hk hc L m _).1 $$ Htr with ⟨Hfk, Hrc', Hrl, %X, %jc, Hdl, Hj, %Hok⟩
+  ihave Hrc := (rcvW_some γ d hk hc _ c).1 $$ Hrc
+  ihave %Hcr := ghostVar_agree γ.rcv _ _ _ _ $$ Hrc Hrc'
+  ihave Hbv := (bucketView_some γ d hk _ m).1 $$ Hbv
+  iunfold bkView at Hbv
+  icases Hbv with ⟨%lv, Hbv, %hkv⟩
+  iunfold bView at Hbv
+  icases Hbv with ⟨%cc, Hbv⟩
+  iunfold bViewC at Hbv
+  icases Hbv with ⟨Hbv, Hcv, Hcl⟩
+  iunfold fkdOwn at Hfk
+  iunfold dlsOwn at Hdl
+  let f : FkVals := (recBytes fin, recBytes sched)
+  -- The view is an eighth of bView, hence a sixteenth of its ghost.
+  let q := (1 : Qp).half.half.half.half
+  let P : IProp GF := iprop(ghostVar d.γB.view q.half lv ∗
+    ghostVar d.γB.fkd (1 : Qp).half.half f ∗ ghostVar d.γB.dls (1 : Qp).half.half X)
+  iexists P
+  isplitr
+  · ipureintro
+    refine ⟨by unfold P; infer_instance, ?_⟩
+    intro vd X' v
+    unfold P
+    iintro ⟨⟨Hb, Hf, Hd⟩, Hva, Hdl, Hfk⟩
+    iunfold viewAtD at Hva
+    icases Hva with ⟨%lv', Hq, %hdl⟩
+    iunfold viewQ at Hq
+    icases Hq with ⟨Hq, #Hth⟩
+    ihave %he := ghostVar_agree d.γB.view _ _ _ _ $$ Hq Hb
+    subst lv'
+    iunfold fkdOwn at Hfk
+    iunfold dlsOwn at Hdl
+    ihave %hf := ghostVar_agree d.γB.fkd _ _ _ _ $$ Hfk Hf
+    ihave %hx := ghostVar_agree d.γB.dls _ _ _ _ $$ Hdl Hd
+    subst X'
+    iunfold thinV at Hth
+    icases Hth with ⟨%hsub, -⟩
+    ipureintro
+    obtain ⟨ents, hcut, hB, hrec, hpos, -, -⟩ := Hok
+    refine ⟨⟨fin, sched⟩, ents, ?_, hf, hrec, hpos, Hcr ▸ hcut, Hcr.symm⟩
+    refine vd_of_cut d.P (by simp [KBReal.P]) (by simp [KBReal.P]) vd lv X m ents ?_ hsub hdl hB
+    intro k; rw [hkv keyName k]; simp
+  icases (ghostVar_split_half (GF := GF) d.γB.view q lv).1 $$ Hbv with ⟨Hv1, Hv2⟩
+  icases (ghostVar_split_half (GF := GF) d.γB.fkd (1 : Qp).half f).1 $$ Hfk with ⟨Hf1, Hf2⟩
+  icases (ghostVar_split_half (GF := GF) d.γB.dls (1 : Qp).half X).1 $$ Hdl with ⟨Hd1, Hd2⟩
+  isimp only [P]
+  isplitl [Hv1 Hf1 Hd1]; · iframe Hv1 Hf1 Hd1
+  isplitl [Hv2 Hf2 Hd2]; · iframe Hv2 Hf2 Hd2
+  -- Reassembly keeps the writer key and the compaction authority linear.
+  iintro ⟨Hv1, Hf1, Hd1⟩ ⟨Hv2, Hf2, Hd2⟩
+  iframe Hwv
+  isplitr [Hrc]; rotate_left
+  · iapply (rcvW_some γ d hk hc _ c).2; iexact Hrc
+  iunfold writerRes
+  iexists L; iframe Hwk Hwv' HB Hcert Hpin
+  isplitr; · ipureintro; exact hne
+  isplitr; · ipureintro; exact hsh
+  iunfold compactRes
+  iexists sched, fin, n, m; iframe Hm Hn Hmw
+  isplitr; · ipureintro; exact hn
+  isplitl [Hv1 Hv2 Hcv Hcl]
+  · iapply (bucketView_some γ d hk _ m).2
+    iunfold bkView; iexists lv
+    isplitl; rotate_left
+    · ipureintro; exact hkv
+    iunfold bView; iexists cc
+    iunfold bViewC; iframe Hcv Hcl
+    iapply (ghostVar_split_half (GF := GF) d.γB.view q lv).2; iframe Hv1 Hv2
+  iapply (cmpTrack_some γ d hk hc L m _).2
+  iframe Hrc' Hrl
+  isplitl [Hf1 Hf2]
+  · iunfold fkdOwn
+    iapply (ghostVar_split_half (GF := GF) d.γB.fkd (1 : Qp).half f).2; iframe Hf1 Hf2
+  iexists X, jc; iframe Hj
+  isplitl; rotate_left
+  · ipureintro; exact Hok
+  iunfold dlsOwn
+  iapply (ghostVar_split_half (GF := GF) d.γB.dls (1 : Qp).half X).2; iframe Hd1 Hd2
+
 /-- **The batch lock's writer's resource gives the observation** (at a commit, the freezer's view
 of the log `L = σ.log` and its half of the records' compaction revision at `σ.crev`): the batch
 lock's halves of the compaction keys' values and the deleted entries agree with the tracked
@@ -466,39 +564,114 @@ theorem snapObs_writerRes (s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb 
       backend.viewAtD d.γB d.P vd X ∗ backend.dlsOwn d.γB X ∗ backend.fkdOwn d.γB v ⊢
       ⌜snapObsOk L c vd v⌝ := by
   iintro ⟨HW, Hwv, Hrc, Hva, Hdl, Hfk⟩
-  iunfold writerRes at HW
-  icases HW with ⟨%L', -, Hwv', -, -, -, -, Hcres, -⟩
-  ihave %HL := ghostVar_agree γ.wv _ _ _ _ $$ Hwv Hwv'
-  subst HL
-  iunfold compactRes at Hcres
-  icases Hcres with ⟨%sched, %fin, %n, %m, -, -, -, -, Hbv, Htr⟩
-  icases (cmpTrack_some γ d hk hc L m _).1 $$ Htr with ⟨Hfk', Hrc', -, %X', %jc, Hdl', -, %Hok⟩
-  ihave Hrc := (rcvW_some γ d hk hc _ c).1 $$ Hrc
-  iunfold backend.fkdOwn at Hfk Hfk'
-  iunfold backend.dlsOwn at Hdl Hdl'
-  ihave %Hv := ghostVar_agree d.γB.fkd _ _ _ _ $$ Hfk Hfk'
-  ihave %HX := ghostVar_agree d.γB.dls _ _ _ _ $$ Hdl Hdl'
-  ihave %Hcr := ghostVar_agree γ.rcv _ _ _ _ $$ Hrc Hrc'
-  subst HX
-  ihave Hbv := (bucketView_some γ d hk _ m).1 $$ Hbv
-  iunfold bkView at Hbv
-  icases Hbv with ⟨%vd', Hbv, %Hkv⟩
-  iunfold backend.viewAtD at Hva
-  icases Hva with ⟨%Lv, Hq, %Hdlv⟩
-  iunfold backend.viewQ at Hq
-  icases Hq with ⟨Hq, #Hthin⟩
-  iunfold backend.bView at Hbv
-  iunfold backend.bViewC at Hbv
-  icases Hbv with ⟨%cc, Hbv, -, -⟩
-  ihave %HLv := ghostVar_agree d.γB.view _ _ _ _ $$ Hq Hbv
-  subst HLv
-  iunfold backend.thinV at Hthin
-  icases Hthin with ⟨%Hsub, -⟩
-  ipureintro
-  obtain ⟨ents, hcut, hB, hrec, hpos, -, -⟩ := Hok
-  refine ⟨⟨fin, sched⟩, ents, ?_, Hv, hrec, hpos, Hcr ▸ hcut, Hcr.symm⟩
-  refine vd_of_cut d.P (by simp [KBReal.P]) (by simp [KBReal.P]) vd Lv X m ents ?_ Hsub Hdlv hB
-  intro k; rw [Hkv keyName k]; simp
+  icases snapObs_writerRes_split s' γ d hk hc L c (1 : Qp).half $$ [$HW $Hwv $Hrc] with ⟨%P, %hP, Hp, -⟩
+  iapply hP.2 vd X v $$ [$Hp $Hva $Hdl $Hfk]
+
+/-- I-L. Two independent observations of the frozen writer, with a
+continuation that restores its original resources. Keep the abstract
+state share separate for agreement with the server during the freeze. -/
+theorem snapFrozen_split (s s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb = some d)
+    (hc : d.cm = true) (σ : api.MvccState) (b : Bool) :
+    let A := if b then iprop(api.absPart (GF := GF) γ.api (1 : Qp).half.half σ.log σ.crev ∗
+      idxCert γ.idx σ.log) else iprop(emp)
+    snapFrozen (GF := GF) s s' γ σ b ⊢
+      ∃ P : IProp GF, ⌜Timeless P ∧ ∀ (vd X : VData) (v : FkVals),
+        P ∗ lateW d.gx ∗ viewAtD d.γB d.P vd X ∗ dlsOwn d.γB X ∗ fkdOwn d.γB v ⊢
+          ⌜b = true ∧ snapObsOk σ.log σ.crev vd v⌝⌝ ∗
+        P ∗ P ∗ A ∗ (P -∗ P -∗ A -∗ snapFrozen s s' γ σ b) := by
+  cases b with
+  | false =>
+    -- An open transaction keeps the key that a commit would need.
+    simp only [snapFrozen, Bool.false_eq_true, ↓reduceIte]
+    iintro ⟨Hfz, Hwk, Hd, #Hr⟩
+    iunfold writerKey at Hwk
+    ihave #Hreg := (storeRegd_some γ d hk s).1 $$ Hr
+    let P := iprop(ghostVar (GF := GF) γ.wk (1 : Qp).half () ∗
+      dghostVar d.gx DFrac.discard (some (s, γ)))
+    iexists P
+    isplitr
+    · ipureintro
+      refine ⟨by unfold P; infer_instance, ?_⟩
+      intro vd X v
+      unfold P lateW
+      iintro ⟨⟨Hwk, #Hreg⟩, Hw, -⟩
+      icases Hw with (Hu | ⟨%s2, %γ2, #He, Hwr⟩)
+      · ihave %he := dghostVar_agree d.gx _ _ _ _ $$ Hreg Hu
+        cases he
+      ihave %he := dghostVar_agree d.gx _ _ _ _ $$ Hreg He
+      cases he
+      iunfold writerRes at Hwr
+      icases Hwr with ⟨%L, Hwk', -⟩
+      iunfold writerKey at Hwk'
+      ihave %hv := ghostVar_valid_2 γ.wk () 1 () _ $$ Hwk' Hwk
+      exact absurd hv.1 (Qp_one_add_not_le _)
+    icases (ghostVar_split_half (GF := GF) γ.wk 1 ()).1 $$ Hwk with ⟨H1, H2⟩
+    isimp only [P]
+    isplitl [H1]; · iframe H1 Hreg
+    isplitl [H2]; · iframe H2 Hreg
+    isplitr; · itrivial
+    iintro ⟨H1, -⟩ ⟨H2, -⟩ -
+    iframe Hfz Hd Hr
+    iunfold writerKey
+    iapply (ghostVar_split_half (GF := GF) γ.wk 1 ()).2; iframe H1 H2
+  | true =>
+    simp only [snapFrozen, ↓reduceIte]
+    iintro ⟨Hw, Ha, Hp, Hr, Hwc, #Hcert, HL, HR, Hf, Hreg⟩
+    icases Hreg with (⟨#Hreg, Hf'⟩ | ⟨Ht, Hwr⟩)
+    -- Registered. The batch lock supplies writerRes at observation time.
+    · ihave #Hid := (storeRegd_some γ d hk s').1 $$ Hreg
+      let q := (1 : Qp).half.half
+      let P := iprop(ghostVar (GF := GF) γ.wv q σ.log ∗ ghostVar γ.rcv q σ.crev ∗
+        dghostVar d.gx DFrac.discard (some (s', γ)))
+      iexists P
+      isplitr
+      · ipureintro
+        refine ⟨by unfold P; infer_instance, ?_⟩
+        intro vd X v
+        unfold P lateW
+        iintro ⟨⟨Hw, Hr, #Hid⟩, HW, Hva, Hdl, Hfk⟩
+        icases HW with (Hu | ⟨%s2, %γ2, #He, Hwr⟩)
+        · ihave %he := dghostVar_agree d.gx _ _ _ _ $$ Hid Hu
+          cases he
+        ihave %he := dghostVar_agree d.gx _ _ _ _ $$ Hid He
+        cases he
+        ihave Hrc := (rcvW_some γ d hk hc q σ.crev).2 $$ Hr
+        icases snapObs_writerRes_split s' γ d hk hc σ.log σ.crev q $$ [$Hwr $Hw $Hrc]
+          with ⟨%Q, %hQ, Hq, -⟩
+        ihave %ho := hQ.2 vd X v $$ [$Hq $Hva $Hdl $Hfk]
+        ipureintro; exact ⟨trivial, ho⟩
+      ihave Hr := (rcvW_some γ d hk hc _ σ.crev).1 $$ Hr
+      icases (ghostVar_split_half (GF := GF) γ.wv (1 : Qp).half σ.log).1 $$ Hw with ⟨Hw1, Hw2⟩
+      icases (ghostVar_split_half (GF := GF) γ.rcv (1 : Qp).half σ.crev).1 $$ Hr with ⟨Hr1, Hr2⟩
+      isimp only [P]
+      isplitl [Hw1 Hr1]; · iframe Hw1 Hr1 Hid
+      isplitl [Hw2 Hr2]; · iframe Hw2 Hr2 Hid
+      isplitl [Ha]; · iframe Ha Hcert
+      iintro ⟨Hw1, Hr1, -⟩ ⟨Hw2, Hr2, -⟩ ⟨Ha, -⟩
+      iframe Ha Hp Hwc Hcert HL HR Hf
+      isplitl [Hw1 Hw2]
+      · iapply (ghostVar_split_half (GF := GF) γ.wv (1 : Qp).half σ.log).2; iframe Hw1 Hw2
+      isplitl [Hr1 Hr2]
+      · iapply (rcvW_some γ d hk hc _ σ.crev).2
+        iapply (ghostVar_split_half (GF := GF) γ.rcv (1 : Qp).half σ.crev).2; iframe Hr1 Hr2
+      ileft; iframe Hreg Hf'
+    -- Pending. The freezer itself holds writerRes until thaw.
+    · icases snapObs_writerRes_split s' γ d hk hc σ.log σ.crev (1 : Qp).half $$ [$Hwr $Hw $Hr] with ⟨%P, %hP, H1, H2, Hback⟩
+      iexists P
+      isplitr
+      · ipureintro
+        refine ⟨hP.1, ?_⟩
+        intro vd X v
+        iintro ⟨Hp, -, Hva, Hdl, Hfk⟩
+        ihave %ho := hP.2 vd X v $$ [$Hp $Hva $Hdl $Hfk]
+        ipureintro; exact ⟨trivial, ho⟩
+      isplitl [H1]; · iexact H1
+      isplitl [H2]; · iexact H2
+      isplitl [Ha]; · iframe Ha Hcert
+      iintro H1 H2 ⟨Ha, -⟩
+      icases Hback $$ H1 H2 with ⟨Hwr, Hw, Hr⟩
+      iframe Hw Ha Hp Hr Hwc Hcert HL HR Hf
+      iright; iframe Ht Hwr
 
 /-- **The frozen store's part of a snapshot's observation** (the snapshot image's (a)-(e),
 2026-11-05; in place of the placeholder `snapObs_M1`): at a commit of the batch lock (its client
@@ -513,46 +686,10 @@ theorem snapObs (s s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb = some d
     snapFrozen (GF := GF) s s' γ σ b ∗ lateW d.gx ∗ backend.viewAtD d.γB d.P vd X ∗
       backend.dlsOwn d.γB X ∗ backend.fkdOwn d.γB v ⊢ ⌜b = true ∧ snapObsOk σ.log σ.crev vd v⌝ := by
   iintro ⟨HFR, HW, Hva, Hdl, Hfk⟩
-  unfold lateW
-  iunfold snapFrozen at HFR
-  cases b with
-  | false =>
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    iexfalso
-    icases HFR with ⟨-, Hk, -, #Hreg⟩
-    ihave #Hreg := (storeRegd_some γ d hk s).1 $$ Hreg
-    icases HW with (Hu | ⟨%s'', %γ'', #Hr, HWr⟩)
-    · ihave %Hc := dghostVar_agree d.gx _ _ _ _ $$ Hreg Hu
-      cases Hc
-    · ihave %Hc := dghostVar_agree d.gx _ _ _ _ $$ Hreg Hr
-      cases Hc
-      iunfold writerRes at HWr
-      icases HWr with ⟨%L, Hk', -⟩
-      iunfold writerKey at Hk Hk'
-      ihave %Hv := ghostVar_valid_2 γ.wk () 1 () 1 $$ Hk Hk'
-      exact absurd Hv.1 (Qp_one_add_not_le 1)
-  | true =>
-    simp only [↓reduceIte]
-    icases HFR with ⟨Hwv, -, -, Hrc, -, -, -, -, -, HRg⟩
-    ihave %H : ⌜snapObsOk σ.log σ.crev vd v⌝ $$ [HRg HW Hwv Hrc Hva Hdl Hfk]
-    · icases HRg with (⟨#Hreg, -⟩ | ⟨Ht, HWr⟩)
-      · ihave #Hreg := (storeRegd_some γ d hk s').1 $$ Hreg
-        icases HW with (Hu | ⟨%s'', %γ'', #Hr, HWr⟩)
-        · iexfalso
-          ihave %Hc := dghostVar_agree d.gx _ _ _ _ $$ Hreg Hu
-          cases Hc
-        · ihave %Hc := dghostVar_agree d.gx _ _ _ _ $$ Hreg Hr
-          cases Hc
-          iapply snapObs_writerRes s' γ d hk hc σ.log σ.crev vd X v
-          iframe HWr Hwv Hrc Hva Hdl Hfk
-      · ihave Ht := (regTaken_some γ d hk).1 $$ Ht
-        icases HW with (Hu | ⟨%s'', %γ'', #Hr, -⟩)
-        · iapply snapObs_writerRes s' γ d hk hc σ.log σ.crev vd X v
-          iframe HWr Hwv Hrc Hva Hdl Hfk
-        · iexfalso
-          ihave %Hc := dghostVar_agree d.gx _ _ _ _ $$ Hr Ht
-          cases Hc
-    ipureintro; exact ⟨by simp, H⟩
+  icases snapFrozen_split s s' γ d hk hc σ b $$ HFR with ⟨%P, %hP, Hp, -⟩
+  iapply hP.2 vd X v $$ [$Hp $HW $Hva $Hdl $Hfk]
+
+end observers
 
 /-- **The batch lock's writer's resource gives the observation at its own history** (2026-12-05,
 `mvccImage_commit.law`; `snapObs_writerRes` without a freezer): the writer's history `L`, of the
