@@ -31,11 +31,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`newPostK_bootNewPool` at the mode tag `t`**. -/
+/-- **`newPostK_bootNewPool` at the mode tag `t`**, carrying installed `(Pr, Hk)`. -/
 theorem newPostKM_bootNewPoolM (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPset)
     (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc)
-    (D : backend.Data) (t : Option Fs.Ino) :
-    backend.newPostKM (GF := GF) γ P W Pk K b D t ⊢ |={E}=> bootNewPoolM γ P W Pk K b D t := by
+    (D : backend.Data) (t : Option Fs.Ino)
+    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : backend.BNames → backend.Data → IProp GF := fun _ _ => iprop(True)) :
+    backend.newPostKM (GF := GF) γ P W Pk K b D t Pr Hk ⊢ |={E}=> bootNewPoolM γ P W Pk K b D t (Pr γ) (Hk γ) := by
   iunfold backend.newPostKM
   iintro ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
   imod bootRdToks_split hT E γ P b $$ HnRd with ⟨HnPool, HrtM, HnRA, HnRT⟩
@@ -243,6 +245,84 @@ theorem boot_storageRM
     with ⟨Hsto, Hrest, HrtA, HrtX⟩
   · rw [mvcc.api.etcdStorage_rest]
     ihave #HU := mvcc.rbUpdAll_true (GF := GF)
+    iframe Hsz Him HPKP Hreg HU Hsup Hos
+    unfold backend.wbTok
+    iframe Hwa Hwb
+  ihave ⟨-, -, HnH, HnRB, #HnPool, HnRA⟩ := hrest d0.γB d0.P _ d0.be D t $$ Hrest
+  ihave ⟨HbkP, HoX, HoB⟩ := backend.bkRPool_intro d0.γB d0.P d0.be $$ [$HnPool $Hop]
+  imodintro
+  iexists γp
+  iframe Hat0 Hrg Hstock Hsto HnB HnSC HnH HnRB HbkP HoB HnRA HnTok HnNC Ho Hw5
+  isplitr
+  · iintro !> %E %hE
+    rw [srvWTPool_congr E E₂ γp hE]
+    iexact Hpool
+  iunfold apply.bkRT; iframe HrtA HoA HrtX HoX HnOk
+
+/-- **`boot_storageRM` at installed `(Pr, Hk)`** (taking `mvcc.rbUpdAll (Pr bk.γB)`, restart twin of `boot_storageM`). -/
+theorem boot_storageRMP
+    (hopen : mvcc.api.etcdStorage_openM.law (GF := GF))
+    (hrest : mvcc.api.backendRestM_open.law (GF := GF))
+    (hT : threadBound GF ≤ backend.rdPoolN) (N : Nat) (hrb : receiptBound GF ≤ N + 1)
+    (bk : mvcc.KBReal) (Pk : backend.BNames → IProp GF) (D : backend.Data)
+    (E₁ : apply.AEnv GF) (γbe : GName)
+    (hbp : mvcc.bridgeParams bk.P) (hlp : mvcc.leaseParams bk.P) (hcm : bk.cm = true)
+    (L : mvcc.Log) (c : Int) (u : Bool) (t : Option Fs.Ino)
+    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : backend.BNames → backend.Data → IProp GF := fun _ _ => iprop(True)) :
+    mvcc.api.mvccImage D L c u ∗
+    bootNewPoolM bk.γB bk.P (fun _ => mvcc.api.mvccW bk.gx) Pk (bootLeft N) bk.be D t (Pr bk.γB) (Hk bk.γB) ∗
+      mvcc.api.mvccWReg bk.gx ∗ mvcc.rbUpdAll (Pr bk.γB) ∗
+      □ (∀ (γ' : backend.BNames) (b' : Loc), mvcc.keySized γ' bk.P b') ∗
+      dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey bk) ⊢ |={⊤}=>
+    ∃ γp : WTNames,
+      □ (∀ E : apply.AEnv GF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) ∗ srvWTAt γp.cnt (W64 0) ∗
+      dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗ srvWTStockInv γp.cnt bk ∗
+      mvcc.api.mvccStorageFor (mvcc.api.etcdStorage bk) (Pk bk.γB) L c u ∗
+      backend.isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pk bk.γB) iprop(True) bk.be (Pr bk.γB) (Hk bk.γB) ∗
+      backend.isStopChansM bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be t (Pr bk.γB) ∗
+      backend.plHook bk.γB func.nil ∗ backend.rbOwn bk.γB (backend.rbData bk.P D) ∗
+      backend.bkRPool bk.γB bk.P bk.be ∗ backend.bOpen bk.γB backend.rdOpen ∗
+      (backend.rdAuth bk.γB bk.P bk.be ∗ backend.rbClaimToks bk.γB bk.P (fun n => ¬ membership.memberBkts n) ∗
+        backend.rbNoClaim bk.γB bk.P membership.memberBkts) ∗
+      backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk ∗
+      backend.okCl bk.γB bk.P D := by
+  iintro ⟨Him, Hnew, Hreg, #HU, #Hsz, Hq⟩
+  iunfold bootNewPoolM at Hnew
+  icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnPool, HrtM, HnRA, HnRT, HnDl, HnFk, HnSr, HnTok, #HnNC, HnOk⟩
+  iunfold bootLeft at HK
+  icases HK with ⟨HnWb, Ho⟩
+  icases (backend.bOpen_one_pool bk.γB).1 $$ Ho with ⟨Ho, Hop, Hos⟩
+  have hS := backend.rdStockN_val
+  rw [show backend.rdStockN = ((backend.rdStockN - 2) + 1) + 1 by omega]
+  icases (backend.bigSepL_replicate_add _ ((backend.rdStockN - 2) + 1) 1).1 $$ Hos with ⟨Hos, HoA⟩
+  icases (backend.bigSepL_replicate_add _ (backend.rdStockN - 2) 1).1 $$ Hos with ⟨Hos, HoM⟩
+  rw [List.replicate_one]
+  icases BigSepL.bigSepL_cons.1 $$ HoA with ⟨HoA, -⟩
+  icases BigSepL.bigSepL_cons.1 $$ HoM with ⟨HoM, -⟩
+  rw [show N + 7 = N + (2 + 5) by omega]
+  icases (ownToks_add (2 + 5) N bk.γB.wb).1 $$ HnWb with ⟨HwN, Hw7⟩
+  icases (ownToks_add 5 2 bk.γB.wb).1 $$ Hw7 with ⟨Hw2, Hw5⟩
+  icases (ownToks_add 1 1 bk.γB.wb).1 $$ Hw2 with ⟨Hwa, Hwb⟩
+  let E₂ : apply.AEnv GF := { E₁ with γbe := γbe, BkTie := srvBkTie bk }
+  imod srvWTPool_alloc E₂ N ⊤ hrb $$ [Hq HwN HrtM HoM] with
+    ⟨%γp, #Hpool, #Hat0, ⟨%d0, %Hd0, #Hstock⟩, Hrg⟩
+  · iunfold srvWTStock
+    iexists bk
+    iframe Hq HwN
+    isplitr
+    · ipureintro; rfl
+    iunfold apply.bkRT; iframe HrtM HoM
+  have hd0 : d0 = bk := (srvBkTie_inj d0 bk Hd0.symm)
+  subst hd0
+  ihave #Hsup := wbSupply_of_stock E₂ γp d0 $$ [$Hpool $Hstock]
+  ihave HPKP : backend.newPostKPM d0.γB d0.P (fun _ => mvcc.api.mvccW d0.gx) Pk
+      (fun _ => iprop(True)) d0.be D t Pr Hk $$ [HnV HnH HnRB HnPool HnRA HnRT HnDl HnFk HnSr]
+  · unfold backend.newPostKPM
+    iframe HnB HnSC HnV HnH HnRB HnPool HnRA HnRT HnDl HnFk HnSr
+  imod (hopen d0 Pk (fun _ => iprop(True)) D L c u t Pr Hk hbp hlp hcm) $$ [Hsz Him HPKP Hreg Hwa Hwb Hsup Hos]
+    with ⟨Hsto, Hrest, HrtA, HrtX⟩
+  · rw [mvcc.api.etcdStorage_rest]
     iframe Hsz Him HPKP Hreg HU Hsup Hos
     unfold backend.wbTok
     iframe Hwa Hwb

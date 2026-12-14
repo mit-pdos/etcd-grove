@@ -377,6 +377,7 @@ theorem NewServer.wp_proofRCore
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM ρ.rd A := by
     rw [HclD, ← restartNames_kvClaim HrN, srvClaimM_pre_nil _ _ (by rw [HρRaft])]
   iNamed Hb
+  icases Hnew with ⟨Hnew, -⟩
   -- (ledger "The install ticket indexed by the backend's names") the seam's rows are at the opened backend's names
   obtain rfl : d.γB = γB := HγBo γB rfl
   -- (member-start lead 23a, step D) the recovered members are the first `min i bootLen` boot members' (`bootOkRK`'s

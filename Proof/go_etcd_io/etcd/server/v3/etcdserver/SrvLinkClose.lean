@@ -596,6 +596,129 @@ theorem srvLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (s : Ap
       |={⊤}=> dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThread γA { s with eff := e } := by
   exact srvLink_effRaise_at γA γw (srvLink γ γw) (srvLink_unpublished γ γw) s e hp he
 
+/-- `srvLink_publish_at` at any fraction `q` of `γA.cur` (agreement only, never mutates `γA.cur`). -/
+theorem srvLink_publish_atQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : SrvRaft) (γw : GName) (nm0 : SrvLate)
+    (s : ApplyState) (A : List EntryModel) (pd : Option (List mvcc.Change))
+    (hA : uint.Z s.eff ≤ uint.Z nm0.ai0 + A.length ∧ uint.Z nm0.ai0 + A.length ≤ uint.Z s.p) :
+    inv applyN (consInv (GF := GF) γA Rw (srvLink γ γw)) ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q s ∗ bootEnded γA ∗
+      ghostVar nm0.γs.st (1 : Qp).half.half.half (kvModel nm0.γk A, pd) ∗ srvRLogLb (lateRN γ nm0) A ∗
+      idRows γ nm0 (uint.Z s.eff) (uint.Z s.p) ⊢
+      |={⊤}=> ∃ nm : SrvLate, latePub γw nm ∗
+        ⌜nm.γs = nm0.γs ∧ nm.γk = nm0.γk ∧ nm.pre = nm0.pre ∧ nm.ai0 = nm0.ai0⌝ ∗
+        lendHalf γw false ∗ unbumpWit γw ∗ applyThreadQ γA q s := by
+  iintro ⟨#Hinv, Hw, Hst, #He, Hm, #Hlb, #Hr⟩
+  imod (mono_nat_own_alloc (GF := GF) (uint.nat s.p)) with ⟨%γp, Hc, -⟩
+  imod (token_alloc (GF := GF)) with ⟨%γb, Hb⟩
+  imod (token_alloc (GF := GF)) with ⟨%γu, Hu⟩
+  imod (ghostVar_alloc (GF := GF) false) with ⟨%γl, Hl⟩
+  ihave ⟨Hl1, Hl2⟩ := (ghostVar_split_half γl (1 : Qp) false).1 $$ Hl
+  let nm : SrvLate := ⟨nm0.γs, nm0.γk, nm0.pre, nm0.ai0, γp, γb, γl, γu⟩
+  have hR : idRows (GF := GF) γ nm (uint.Z s.eff) (uint.Z s.p) = idRows γ nm0 (uint.Z s.eff) (uint.Z s.p) :=
+    idRows_congr γ nm0 nm _ _ rfl rfl rfl
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := srvLink γ γw) γA q $$ [$Hi $Hcu] with
+    ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hrst, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hrest⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  ihave Hix : ixLinkAt (GF := GF) γ nm s $$ [Hm Hc Hb]
+  · iunfold ixLinkAt
+    iexists pd, A
+    iframe Hm Hlb Hc
+    isplitr
+    · ipureintro; left; exact hA
+    isplitr
+    · rw [hR]; iexact Hr
+    iright
+    iframe Hb
+    ipureintro; exact hA.2
+  imod (srvLink_publish _ γA γ γw nm s) $$ [$Hw $HL $He $Hix $Hl1] with ⟨HL, #Hp⟩
+  imod Hclose $$ [Hci Hrst HL Hk Hs Hrest] with -
+  · inext
+    iapply consInv_close (Lk := srvLink γ γw) γA l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hrst Hir HL
+    ileft
+    iunfold consInvAt
+    isplitl [Hk]
+    · iexact Hk
+    isplitl [Hs]
+    · iexact Hs
+    iexact Hrest
+  imodintro
+  iexists nm
+  iframe Hp
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+  isplitl [Hl2]
+  · iunfold lendHalf; iexists nm; iframe Hp Hl2
+  isplitl [Hu]
+  · iunfold unbumpWit; iexists nm; iframe Hp Hu
+  iunfold applyThreadQ; iframe Hst Hcu
+
+/-- `srvLink_effRaise_at` at any fraction `q` of `γA.cur` (agreement only, never mutates `γA.cur`). -/
+theorem srvLink_effRaise_atQ (γA : ApplyNames) (q : Qp) (γw : GName) (Lk : TLink GF)
+    (hpre : ∀ π t, dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ Lk.IL π t ⊢ False)
+    (s : ApplyState) (e : w64)
+    (hp : s.pending = false) (he : uint.Z e ≤ uint.Z (ciEff γA s.k)) :
+    inv applyN (consInv (GF := GF) γA TRow.triv Lk) ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q s ⊢
+      |={⊤}=> dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q { s with eff := e } := by
+  iintro ⟨#Hinv, Hw, Hst⟩
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := Lk) γA q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hwr, %Hmk, %Hk0, %Hw0, Hrel, Hfzt, Hhc, %Hwm⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  iunfold flightInv at Hrel
+  rw [hp]
+  icases Hrel with %Hok
+  ihave HL : consLk (GF := GF) γA Lk { s with eff := e } ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) $$ [HL Hw]
+  · iunfold consLk at HL
+    icases HL with (HB | ⟨-, HI⟩)
+    · iframe Hw; iunfold consLk; ileft; iexact HB
+    · iexfalso; iapply hpre γA.ph s $$ [$Hw $HI]
+  icases HL with ⟨HL, Hw⟩
+  imod ghostVar_update_halves { s with eff := e } $$ Hst Hs with ⟨Hst, Hs⟩
+  ihave #Hir' : iprop(□ (TRow.triv (GF := GF)).IR e s.p) $$ []
+  · imodintro; itrivial
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hwr Hfzt Hhc] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γA l s ({ s with eff := e }) mi w (Int.le_refl _) e s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir'
+    isplitl [HL]; · iexact HL
+    ileft; iunfold consInvAt; iframe Hfzt Hhc; iframe
+    iunfold flightInv; dsimp only; (try rw [hp])
+    ipureintro
+    refine ⟨Hmk, Hk0, Hw0, ?_, Hwm⟩
+    unfold stOk at Hok ⊢; dsimp only; omega
+  imodintro
+  iframe Hw
+  iunfold applyThreadQ; iframe Hcu; (try rw [hp]); iexact Hst
+
+/-- `srvLink_effRaise` at any fraction `q` of `γA.cur`. -/
+theorem srvLink_effRaiseQ (γA : ApplyNames) (q : Qp) (γ : SrvRaft) (γw : GName) (s : ApplyState) (e : w64)
+    (hp : s.pending = false) (he : uint.Z e ≤ uint.Z (ciEff γA s.k)) :
+    inv applyN (consInv (GF := GF) γA TRow.triv (srvLink γ γw)) ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q s ⊢
+      |={⊤}=> dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q { s with eff := e } := by
+  exact srvLink_effRaise_atQ γA q γw (srvLink γ γw) (srvLink_unpublished γ γw) s e hp he
+
 /-- The consistent index's load supply reads only the state's `k`: it holds at any `eff`. -/
 theorem ciLoadSup_eff (cl : Cluster) (γ : ApplyNames) (st : ApplyState) (e : w64) :
     ciLoadSup (GF := GF) cl γ st ⊢ ciLoadSup cl γ { st with eff := e } := by

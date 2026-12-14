@@ -255,6 +255,35 @@ theorem openCertBR_bootOpenLawRF (c : DataNU) (L : GooseLocalGS GF) (γc γb : G
 
 end law
 
+section hkRow
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- I-L. Pure two-operation freeze-certificate producer property for `Hk` at `(P, γr, k0, m0)`
+(giving both halves of `srvHkRow` / `srvFreezeCert_of` / `freezeCert_all` at `m0 = γA.ph.m0.1`,
+so callers can specialize `srvFreezeCertQ` at any fraction `q` without hardwiring `openSeedHk`). -/
+def srvHkRowProp (P : BParams) (γr : ReadNames) (k0 : Nat) (m0 : w64) (Hk : Data → IProp GF) : Prop :=
+  (⊢ iprop(□ (∀ (S : Data) (mm : MetaCI), ⌜metaIs S mm⌝ -∗
+      □ ilCert γr k0 (uint.nat m0) (rbData P S) mm.1 -∗ □ Hk S))) ∧
+  (⊢ iprop(□ (∀ (st1 st' : BSess), ⌜hookLastStep st1 st'⌝ -∗ □ Hk st1.S -∗ □ Hk st'.S)))
+
+theorem srvHkRowProp_openSeed [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+    (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams)
+    (hH : storage.hooksParams P) (m0 : w64) (hm0 : m0 = π0.m0.1) (γB : BNames) :
+    srvHkRowProp (GF := GF) P γr k0 m0 (openSeedHk γr k0 γA π0 P γB) := by
+  subst hm0
+  refine ⟨?_, ?_⟩
+  · iintro !> %S %mm %hm #Hc
+    iapply openSeed_hHs γr k0 γA π0 P γB S mm hm
+    iintro !>; ileft; iexact Hc
+  · iintro !> %st1 %st' %hs #H
+    iapply openSeed_hHk γr k0 γA π0 P hH γB st1 st' hs $$ H
+
+end hkRow
+
 section selLaw
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
@@ -334,7 +363,8 @@ theorem openCertBRSel_bootOpenLawRP
       bootOpenLawRP c.cl (bootP (storage.openLimit cfg))
         (fun γA π0 => pendingMd c γc γb ρ r γA π0 q gic gout γt) D
         (writerLink L0 γr k0 γl) Ir Q
-        (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True) := by
+        (fun γ => srvPr γr k0 γ.ph.ls)
+        (fun Hk => ∀ γB, srvHkRowProp (GF := GF) (bootP (storage.openLimit cfg)) γr k0 (metaIdx D) (Hk γB)) := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   obtain ⟨hraft, hpre, hai0, hc0, hch0, hlog0, hmt⟩ := hfacts
@@ -355,7 +385,10 @@ theorem openCertBRSel_bootOpenLawRP
   · ipureintro; exact ⟨hP, hH, hWf, hlimEq, hm, hraft, hpre, hai0, hc0, hmt⟩
   imodintro
   iexists openSeedHk γr k0 γA π0 (bootP (storage.openLimit cfg))
-  isplitr; · ipureintro; trivial
+  isplitr
+  · ipureintro
+    exact fun γB => srvHkRowProp_openSeed γr k0 γA π0 (bootP (storage.openLimit cfg)) hH
+      (metaIdx D) (metaIdx_of_metaIs hm) γB
   isplitr
   · ihave #Hlc := bootLinkCert_writer L0 γr k0 γl $$ Hlog
     iunfold bootLinkCert at Hlc
@@ -436,7 +469,8 @@ theorem openCertBRSel_bootOpenLawRFP
       bootOpenLawRFP c.cl (bootP (storage.openLimit cfg))
         (fun γA π0 _ => pendingMd c γc γb ρ r γA π0 q gic gout γt) D
         (writerLink L0 γr k0 γl) Ir Q
-        (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True) := by
+        (fun γ => srvPr γr k0 γ.ph.ls)
+        (fun Hk => ∀ γB, srvHkRowProp (GF := GF) (bootP (storage.openLimit cfg)) γr k0 (metaIdx D) (Hk γB)) := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hcert #Hcl #Himg #Hlog #Hkv
