@@ -263,14 +263,14 @@ theorem EtcdServer.apply.wp_proofOn
   -- (R2d-4) `setAppliedIndex`'s first case: not a replay
   have hSet1 := fun s E γr v v' L => hSet1 s E γr v v' L false
   simp only [Bool.false_eq_true, ↓reduceIte] at hSet1
-  have hAEN := EtcdServer.applyEntryNormal.spec_on hAEN
+  have hAEN : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) := EtcdServer.applyEntryNormal.spec_on hAEN
   -- (R2d'a, Q23 (a)) `applyEntryNormal.spec`'s two cases: the replay (`v3 = false`) inside the
   -- window, the application (`v3`) past it
-  have hAENR := fun s γ ci TM E ρ b e m st x γr A₀ r γa sa rt h hr =>
-    hAEN s γ ci TM E ρ b e m st false x γr none (W64 0) [] γa sa A₀ r rt h hr
+  have hAENR := fun {NX : Prop} s γ ci TM E ρ b e m st x γr A₀ r γa sa rt h hr =>
+    hAEN (NX := NX) s γ ci TM E ρ b e m st false x γr none (W64 0) [] γa sa A₀ r rt h hr
   simp only [Bool.false_eq_true, ↓reduceIte] at hAENR
-  have hAEN := fun s γ ci TM E ρ b e m st x γr ot v A γa sa A₀ r rt h hr =>
-    hAEN s γ ci TM E ρ b e m st true x γr ot v A γa sa A₀ r rt h hr
+  have hAEN := fun {NX : Prop} s γ ci TM E ρ b e m st x γr ot v A γa sa A₀ r rt h hr =>
+    hAEN (NX := NX) s γ ci TM E ρ b e m st true x γr ot v A γa sa A₀ r rt h hr
   simp only [↓reduceIte] at hAEN
   -- (R2d'a, swap batch 1) `applyConfChange.spec`'s replay case (`v3 = false`), for the window's
   -- replayed conf changes (the binders only the `v3` case reads at placeholders)
@@ -290,7 +290,7 @@ theorem EtcdServer.apply.wp_proofOn
   have hGI := wp_entryAt_GetIndex hGI
   have hGT := wp_entryAt_GetTerm hGT
   have hGTy := wp_entryAt_GetType hGTy
-  intro s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt hP hRB hne hfrom
+  intro NX s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt hP hRB hne hfrom
     hok hciF hEok hEpk hdv hrt0
   obtain ⟨γa, hM⟩ := hP
   have hAuthOn : E.authOn = true := by rw [apply.AEnv.authOn_eq, hM]; rfl
@@ -644,11 +644,11 @@ theorem EtcdServer.apply.wp_proofOn
         (try wp_auto)
         -- (linkv-txn stage B1) the entry's registration, for the member's own ids
         ihave ⟨%ot, #Hreg⟩ := entryRegd_of_wait ρ E m h0 $$ [Hewo]
-        · iframe Hewo; iapply isServerM_waitIs $$ Hsrv0
+        · iframe Hewo; iapply isServerM_waitIsX $$ Hsrv0
         ihave HtokR : srvTokRights E (ciEff γ (stLoaded γ st').k) $$ [HtokR]
         · rw [hlc]; iexact HtokR
         icases srvApRes_cover s γr (A ++ ms.take (sint.nat j)) $$ HAR with ⟨HAR, %Hmc⟩
-        wp_apply (hAEN s γ ci TM E ρ b e m (stLoaded γ st') xj γr ot aw
+        wp_apply (hAEN (NX := NX) s γ ci TM E ρ b e m (stLoaded γ st') xj γr ot aw
             (A ++ ms.take (sint.nat j)) γa saj [] (restModel γr.kv.c0 γr.raft.raft.boot []) rt hM hrt0)
             $$ [Hst Hbe Hrtm Happ Hlr Hgr Hrdk Hfs HKV Hwt Hao Hka HRS Hr2 Hawt HtokR]
           as ⟨Hbe, Hrtm, Hlr, Hgr, Hrdk, Hfs, ⟨%x1, %out1, %sa1, HKV, %Hstep1, -, Hpre, Hka, HRS⟩, Hpost, HtokR⟩
@@ -793,7 +793,7 @@ theorem EtcdServer.apply.wp_proofOn
         ihave #HcpT : srvCITriple0 γr.raft.raft.cl m.index m.term rt $$ []
         · iunfold srvCITriple0
           isplitl
-          · iapply isServerM_ciPair _ _ _ _ _ _ _ (A ++ ms.take (sint.nat j)) m $$ Hsrv0 HlbJ
+          · iapply isServerM_ciPairX _ _ _ _ _ _ _ (A ++ ms.take (sint.nat j)) m $$ Hsrv0 HlbJ
           ipureintro; exact hrt0
         obtain ⟨HEP, HEf, HEnn⟩ := HE
         -- (R8, 2026-11-07) the backend at the batch lock `E.Pk dB` (`srvBeHooked`, in `Halm`) and its
@@ -1067,7 +1067,7 @@ theorem EtcdServer.apply.wp_proofOn
           ipureintro; exact Hfbt
         -- (B9) and LT's mark's step at `m.index` (`srvRestM_floorLt`)
         ihave %hpreK := srvKVInvs_pre E γr $$ Hkvi
-        ihave #HltP := isServerM_ltPinR _ _ _ _ _ _ _ $$ Hsrv0
+        ihave #HltP := isServerM_ltPinRX _ _ _ _ _ _ _ $$ Hsrv0
         imod srvRestM_floorLt E γr (A ++ ms.take (sint.nat j) ++ [m]) aw m.index
             (by have := hiA; simp only [List.length_append, List.length_singleton] at this ⊢; omega)
             (by word) hpreK
@@ -1411,8 +1411,8 @@ theorem EtcdServer.apply.wp_proof
     (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG)) :
     EtcdServer.apply.spec (GF := GF) (hG := hG) := by
-  have hOn := EtcdServer.apply.wp_proofOn hDebug hInt hU64 hStr hCI hSAI hSCI hGI hGT hGTy hAEN hSet1 hSet2 hMU hACC hId hMem hPers hReach
-  intro s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt hany
+  have hOn : EtcdServer.apply.specAt (GF := GF) (hG := hG) (fun m => ∃ γa, m = .on γa) := EtcdServer.apply.wp_proofOn hDebug hInt hU64 hStr hCI hSAI hSCI hGI hGT hGTy hAEN hSet1 hSet2 hMU hACC hId hMem hPers hReach
+  intro NX s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt hany
   cases hm : E.authMode with
   | any => exact absurd hm hany
   | offN γo =>
@@ -1421,7 +1421,7 @@ theorem EtcdServer.apply.wp_proof
     intro _ _ _ _ _ _ _ _ _
     iintro %Φ ⟨-, -, #Hsrv, -⟩ -
     iapply (isServerM_off s γ ci TM E ρ γr _ hio) $$ Hsrv
-  | on γa => exact hOn s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt ⟨γa, hm⟩
+  | on γa => exact hOn (NX := NX) s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt ⟨γa, hm⟩
 
 end proof
 

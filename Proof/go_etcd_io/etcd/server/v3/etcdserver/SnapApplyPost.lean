@@ -106,7 +106,7 @@ of the post) is framed here. (R4, 2026-11-07: over mvcc's API, the store restore
 mode, `kvModel γr.kv A'`; until then the watchable store's sole writer at the restored
 physical names, the restored log `[[], []] ++ R`, its records `r`, the KV's closer
 (`snap_kvCloserW`, `SnapApplyCloser.lean`, deleted with the closer).) -/
-theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] {NX : Prop}
     (hGL : lease.lessor.GetLease.spec (GF := GF) (hG := hG))
     (hAt : lease.lessor.Attach.spec (GF := GF) (hG := hG))
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
@@ -163,7 +163,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f ∧ leaseTTLsMt E.mt (appliedTableM γr A') f)
     (hreqT : E.lg = true → ∀ p ∈ appliedTableM γr A', ∃ x ∈ recs, x.1 = p.1 ∧ reqOf x.1 = p.2) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr ∗
+      isServerM s γ ci TM E ρ γr (NX := NX) ∗
       alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
       lease.lessorCfg lp ∗
       -- (#90 pg57 (3)) the lessor's minimum TTL, the cluster's (`snap_backendOptsOk`'s)
@@ -178,7 +178,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
       -- (the claim tie's ghost, ledger 2026-12-07) the apply thread's half at the image's log's claim
       -- (`loadLeaseClaim`'s, the walk's)
       (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) ⊢
-    |={⊤}=> srvSnapAppliedG s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl := by
+    |={⊤}=> srvSnapAppliedG s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl NX := by
   iintro ⟨#Hpkg, #Hsrv, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn, #Hlinv, #Hlpf, #Half,
     #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, Hw, ⟨Hclh, Hle⟩⟩
   subst hLr

@@ -74,7 +74,7 @@ each restart's replay of `A₀` consumes `|A₀|` receipts again against the fix
 bound itself, and the chain the start's (`x.chain = γr.kv.ch0`: an admin request runs `adminEntryOn`
 at `v3 = false`, which takes it). -/
 abbrev EtcdServer.applyEntryNormal.spec : Prop :=
-  ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
+  ∀ {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (e : Loc) (m : EntryModel) (st : ApplyState) (v3 : Bool) (x : apply.ApplyKV)
     (γr : ReadNames) (ot : Option GName) (v : w64) (A : List EntryModel) (sa : auth.AuthState)
     (A₀ : List EntryModel) (r : apply.RestM) (rt : w64),
@@ -89,7 +89,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
       (if E.authOn then iprop(⧗ 1 ∗ apply.adminWTs E) else iprop(True)) ∗
       ⌜E.authOn = true → receiptBound GF ≤ 2 ^ 48⌝ ∗
       (if v3 then iprop(
-        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗
+        isServerM s γ ci TM E ρ γr (NX := NX) ∗ entryWaitOk ρ E m ∗
         entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThread γ st ∗ applyBackend γ ci b ∗
         srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvWT E ∗
         srvFS s ∗ srvAppliedOwn γr v ∗
@@ -106,7 +106,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
           ⌜uint.Z (ciEff γ st.k) + 1 = uint.Z m.index ∧ 1 ≤ uint.Z (ciEff γ st.k)⌝) ∗
         srvTokRights E (ciEff γ st.k))
       else iprop(
-        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
+        isServerM s γ ci TM E ρ γr (NX := NX) ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
         applyBackend γ ci b ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗
         srvWT E ∗ srvFS s ∗
         committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗ srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗

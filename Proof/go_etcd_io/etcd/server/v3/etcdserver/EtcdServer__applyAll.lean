@@ -189,7 +189,7 @@ theorem EtcdServer.applyAll.wp_proofBatch {NX : Prop}
     icases Hss with ⟨%sd0, %sm0, %sf0, Hsd0, Hsm0, Hsf0, %Hdm0, #Hmst, #Hslb0⟩
     ihave Hfs : srvFS s $$ [Hsf0]
     · iunfold srvFS; iexists _; iexact Hsf0
-    have hAE1 := hAE s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr rp A γp dv w g sa
+    have hAE1 := hAE (NX := NX) s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr rp A γp dv w g sa
       (if ms.isEmpty then rtm else rtMax rtm rt)
       (by rw [hM]; cases C <;> simp [AuthC.mode])
       hRB Hms Hai1 Hok
@@ -413,7 +413,7 @@ theorem EtcdServer.applyAll.wp_proofBatch {NX : Prop}
       · iright; iunfold epCsCfg; rw [← hρr]
         iapply epCsAt_ne _ _ _ (by unfold ghostOf; exact List.append_ne_nil_of_left_ne_nil hL _) $$ Hcv'
     -- `s.snapshotIfNeededAndCompactRaftLog(ep)`
-    have hS1 := hSINC.1 s E ρ.wait γ ci b γr ep st' ai' at' cs' a' t' x' mst γs nk γp
+    have hS1 := hSINC.1 (NX := NX) s E ρ.wait γ ci b γr ep st' ai' at' cs' a' t' x' mst γs nk γp
       (w + (unapplied ai ms).length) TM ρ sa' q γn γm (if ms.isEmpty then rtm else rtMax rtm rt)
     (try rw [hon] at hS1)
     -- the apply thread's tokens (`apply.applyTok`: its reader token of the store)

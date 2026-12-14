@@ -231,7 +231,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM {NX : Prop}
   icases Hgr with ⟨HgrW, HthT⟩
   have hposS : 0 < uint.Z sv.Metadata'.Index' := by have := hai; word
   imod snap_csIdCount γr.raft sv hposS hi61 hsz20 $$ Hrli Hcert with %hcsz
-  have hS := hASnap hrb s ep ap sn sv γ ci TM E ρ γr ai at0 sd0 nc
+  have hS := hASnap (NX := NX) hrb s ep ap sn sv γ ci TM E ρ γr ai at0 sd0 nc
       { cfg with SnapshotCount' := sc, SnapshotCatchUpEntries' := scu } ss hk hai hcsz d D lgh hkb
       hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega) (by omega)
       al ast lp cl x A r0 hRO A' u HxA Hif.hst

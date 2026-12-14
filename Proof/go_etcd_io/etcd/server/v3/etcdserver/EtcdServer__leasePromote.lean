@@ -36,7 +36,7 @@ theorem EtcdServer.leasePromote.wp_proof
     (hD : config.ServerConfig.LeasePromoteExtensionOrDefault.spec (GF := GF) (hG := hG))
     (hK : EtcdServer.kickLeasePrimary.spec (GF := GF) (hG := hG)) :
     EtcdServer.leasePromote.spec (GF := GF) (hG := hG) := by
-  intro s γk γcl lg on l index γl ε q L mid γa f
+  intro NX s γk γcl lg on l index γl ε q L mid γa f
   wp_start as ⟨#Hci, #Hcf, #Hlf, #Hlok, Htk, Hep, %Hn0, #Hpool, HLL, #Hev, Hrow⟩
   -- (S5c of the promise ghost, ledger 2026-12-10 pg19) in a revocable deployment, the spend first: the claim's spend
   -- (`claimSpend`, the evidence's) takes the member's row below the claim to the row at it and the claim's promote

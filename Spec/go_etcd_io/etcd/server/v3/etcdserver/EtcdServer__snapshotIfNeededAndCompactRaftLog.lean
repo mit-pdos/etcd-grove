@@ -38,7 +38,7 @@ spec, whose proof closed the snapshot branch with SNAPSHOT-SORRY #11, and this o
 2026-10-31, #11: `applyAll` uses this one, the other is gone. The snapshot track's S6: until then
 the KV commit contract with `RC`, post `RC ∨ RC'`.) -/
 abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (γw : GName) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (γr : ReadNames)
+  ∀ {NX : Prop} (s : Loc) (E : apply.AEnv GF) (γw : GName) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (γr : ReadNames)
     (ep : Loc) (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV)
     (ms : Loc) (γs : MemStorNames) (nk : GName) (γp : WTNames) (w : Nat)
     (TM : MetaCI → IProp GF) (ρ : ReqNames)
@@ -60,7 +60,7 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       -- (keepfix (c) step 1) the apply thread's mirror of the raft term field, given back (`ConsistentIndex`'s)
       ciRaftTerm γ.ci rt ∗
-      isServerM s γ ci TM E ρ γr ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
+      isServerM s γ ci TM E ρ γr (NX := NX) ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
       -- (restart S6a) `snapshot`'s `Release`'s directory, its removal counter at least `ai`
       srvSnapDir s γm ∗ monoNatLbOwn γm (uint.nat ai) ∗
       (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗ srvSnapStor ms γs γr nk ai at' ∗

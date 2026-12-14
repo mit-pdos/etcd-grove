@@ -332,8 +332,8 @@ after its log `A'`), the apply thread's share of the new backend's open token by
 the mode, `kvModel γr.kv A'`, and its compaction revision, no closer, the KV `□ isMvcc`.) -/
 def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
-    (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc) :
-    IProp GF :=
+    (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
+    (NX : Prop := lease.leasesNoExpiry) : IProp GF :=
   iprop(∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
       (st' : ApplyState) (d' : mvcc.KBReal) (x' : apply.ApplyKV) (cs' : Loc) (L : List w64),
     ⌜beSucc γ E γ' E' ∧ E'.BkTie = srvBkTie d' ∧ d'.P = d.P ∧
@@ -342,7 +342,7 @@ def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
       x'.log = kvModel γr.kv A' ∧ x'.crev = crevOf γr.kv A' ∧
       x'.chain = apply.alarmChain E.authOn false false ∧
       (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L)⌝ ∗
-    isServerM s γ' ci TM' E' ρ γr ∗
+    isServerM s γ' ci TM' E' ρ γr (NX := NX) ∗
     epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
@@ -363,26 +363,26 @@ def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
 auth state (the state after `A'`). -/
 abbrev srvSnapAppliedOn (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
-    (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc) :
-    IProp GF :=
-  srvSnapAppliedG s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl
+    (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
+    (NX : Prop := lease.leasesNoExpiry) : IProp GF :=
+  srvSnapAppliedG s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl NX
 
 /-- **`specSnapM`'s post, by the mode** (F9): lean's `srvSnapApplied` off, `srvSnapAppliedOn`
 on. -/
 def srvSnapAppliedM (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
-    (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc) :
-    IProp GF :=
-  srvSnapAppliedOn s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl
+    (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
+    (NX : Prop := lease.leasesNoExpiry) : IProp GF :=
+  srvSnapAppliedOn s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl NX
 
 /-- **`srvSnapAppliedG` is `srvSnapAppliedM` in a mode the server runs in.** -/
-theorem srvSnapAppliedM_of_G (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
+theorem srvSnapAppliedM_of_G {NX : Prop} (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
     (hany : E.authMode ≠ .any) :
     srvSnapAppliedG (GF := GF) s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al
-        ast cl ⊢
-      srvSnapAppliedM s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl := by
+        ast cl NX ⊢
+      srvSnapAppliedM s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl NX := by
   -- (no-mode N3 m5a) the mode index is unused
   exact .rfl
 

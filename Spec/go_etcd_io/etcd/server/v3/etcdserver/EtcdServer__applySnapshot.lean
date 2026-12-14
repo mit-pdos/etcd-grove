@@ -106,7 +106,7 @@ place of `bPath`; the client's payload at the image `S.cl.KBc D D`; the old back
 share, the ticket `srvLiveTk` back at the image's index) in place of `srvSnapAppliedM`. -/
 abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) : Prop :=
   -- (M6b-6, hoisted from both arms' binders after `γp`) `OpenSnapshotBackend`'s receipt bound (`backend.New`'s)
-  receiptBound GF ≤ 2 ^ 60 →
+  ∀ {NX : Prop}, receiptBound GF ≤ 2 ^ 60 →
   match lent with
   | none =>
       ∀
@@ -228,7 +228,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            -- (keepfix (c) step 1, #50) the image's stored pair is committed (its image certificate's term row,
            -- `srvImage`): the reload's `ConsistentIndex()` stores it at the mirror
            □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
-           isServerM s γ ci TM E ρ γr ∗
+           isServerM s γ ci TM E ρ γr (NX := NX) ∗
            taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
            -- (sweep repairs 1, W2) the first receive's payload: the storage's WAL records at or
            -- above the snapshot's index (what `Release` takes)
@@ -329,7 +329,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
                  go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
           (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
             (Val #ap))
-        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedM s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl ∗
+        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedM s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl NX ∗
           notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q }}
   | some _ =>
     ∀ [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [ExtSemantics Fs.fsExt] [Fs.FsSemOk]
@@ -461,7 +461,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
            -- (keepfix (c) step 1, #50) the image's stored pair is committed (its image certificate's term row,
            -- `srvImage`): the reload's `ConsistentIndex()` stores it at the mirror
            □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
-           isServerM s γ ci TM E ρ γr ∗
+           isServerM s γ ci TM E ρ γr (NX := NX) ∗
            taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
            -- (sweep repairs 1, W2) the first receive's payload: the storage's WAL records at or
            -- above the snapshot's index (what `Release` takes)
@@ -576,7 +576,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none) :
                  go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
           (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
             (Val #ap))
-        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr d A' cfg.DataDir' S c0 γn t c idm lp al ast cl ∗
+        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr d A' cfg.DataDir' S c0 γn t c idm lp al ast cl NX ∗
           notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q }}
 
 /-- **`applySnapshot`'s spec** (J8b, 2026-11-01): the cases, the empty snapshot (`specEmpty`), a
