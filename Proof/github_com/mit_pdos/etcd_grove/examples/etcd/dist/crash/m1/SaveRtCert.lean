@@ -355,17 +355,18 @@ instance lkCertHeld_persistent (γ : ApplyNames) (Lk : TLink GF) (Pr : GMap GoSt
     Persistent (lkCertHeld γ Lk Pr Hc I J) := by
   unfold lkCertHeld; infer_instance
 
-/-- I-L. Reuse the writer certificate for the log. At the same opening of the
-link, capture the lower bound needed by the observer after the hook. -/
-theorem lkCertHeld_writer (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
-    (base : TLink GF) (hB : base.B = (srvLink γr.raft.raft lw).B) :
+/-- The lock and the link hold matching last-write shares. Combine their
+bound with the log certificate at the same opening of the writer link.
+This works for both the initial boot window and initialized images. -/
+theorem lkCertHeld_of_writer (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
+    (base : TLink GF) (hB : base.B = (srvLink γr.raft.raft lw).B)
+    (Pr : Data → IProp GF) (Hc : Data → w64 → IProp GF) :
     let L := writeLink base
-    srvRaftLogInv γr.raft ⊢
-      lkCertHeld γ (writerLink L γr k0 γil) (srvPr γr k0 γ.ph.ls) (ilCert γr k0 (uint.nat γ.ph.m0.1))
+    lkCertW γ (writerLink L γr k0 γil) Pr Hc ⊢
+      lkCertHeld γ (writerLink L γr k0 γil) Pr Hc
         (batchWrites lw γ.ph.q γ.ph.m0.1) (savedWrites lw γ.ph.q γ.ph.m0.1) := by
   intro L
-  iintro #Hlog
-  ihave #HW := lkCertW_writer γ L γr k0 γil $$ Hlog
+  iintro #HW
   iunfold lkCertW at HW
   unfold lkCertHeld batchWrites savedWrites
   iintro !> %v ⟨HPr, %e, Hf, Hguard⟩
@@ -389,6 +390,17 @@ theorem lkCertHeld_writer (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 :
   isplitr; · iexact HC
   iexists e; iframe Hf Hguard
   ipureintro; exact hle
+
+theorem lkCertHeld_writer (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
+    (base : TLink GF) (hB : base.B = (srvLink γr.raft.raft lw).B) :
+    let L := writeLink base
+    srvRaftLogInv γr.raft ⊢
+      lkCertHeld γ (writerLink L γr k0 γil) (srvPr γr k0 γ.ph.ls) (ilCert γr k0 (uint.nat γ.ph.m0.1))
+        (batchWrites lw γ.ph.q γ.ph.m0.1) (savedWrites lw γ.ph.q γ.ph.m0.1) := by
+  intro L
+  iintro #Hlog
+  iapply lkCertHeld_of_writer γ γr lw k0 γil base hB
+  iapply lkCertW_writer γ L γr k0 γil $$ Hlog
 
 def heldAt (γ : ApplyNames) (I : IProp GF) (J : w64 → IProp GF) (m : w64) : IProp GF :=
   iprop(J m ∨ (I ∗ applyRetired γ))
