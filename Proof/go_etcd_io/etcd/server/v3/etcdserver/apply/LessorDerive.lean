@@ -253,8 +253,9 @@ write, its half of `le.b` on `B` lent (`lessorBeOn lp B.be`), the reader token `
 `RO` through the revocation's lens (`revokeLens`) and gives them back at the record put;
 `Checkpoint` from the write right `RW`, given back at any buckets keeping `lease` present (R4,
 2026-11-07: until then at any buckets, which the server's `srvRestRWH` does not meet: its rest
-buckets present, `restPresent`; the checkpoint puts into `lease`). -/
-theorem isApplyLessor_of_lessorInv
+buckets present, `restPresent`; the checkpoint puts into `lease`). (I-L; G1, D67 lead 21) At the backend clause's put right `RbP B`: `Grant`'s from
+the lease's grant (`leaseGranted`), `Checkpoint`'s from the write right's lens. -/
+theorem isApplyLessor_of_lessorInvP
     (hGL : lease.lessor.GetLease.spec (GF := GF) (hG := hG))
     (hAt : lease.lessor.Attach.spec (GF := GF) (hG := hG))
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
@@ -265,7 +266,8 @@ theorem isApplyLessor_of_lessorInv
     (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
     (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
     (lp : Loc) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
-    (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) :
+    (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF)
+    (RbP : mvcc.KBReal → GMap GoString backend.BktData → GoString → GoString → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       revokeLens lp BT RO ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
@@ -274,13 +276,14 @@ theorem isApplyLessor_of_lessorInv
       lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
       □ (∀ B : mvcc.KBReal, BT B -∗ BT B ∗
         lease.lessorBackend lp (Pk B) #f (bkWT B) (lease.lessorBeOn lp B.be) (bkRT B)
-          (backend.rbPart B.γB (· = mvcc.leaseName)) (fun _ _ _ => iprop(True)) (backend.rtHeldBL B.γB B.P B.be)) ∗
-      □ (∀ B : mvcc.KBReal, BT B -∗ RW -∗ BT B ∗ lease.lessorBeOn lp B.be ∗
+          (backend.rbPart B.γB (· = mvcc.leaseName)) (RbP B) (backend.rtHeldBL B.γB B.P B.be)) ∗
+      □ (∀ (B : mvcc.KBReal) (id : w64) r kb vb, lease.leaseGranted (mvccLeases γ) id -∗ RbP B r kb vb) ∗
+      □ (∀ B : mvcc.KBReal, BT B -∗ RW -∗ BT B ∗ lease.lessorBeOn lp B.be ∗ (∀ r0 kb vb, RbP B r0 kb vb) ∗
         ∃ r, backend.rbPart B.γB (· = mvcc.leaseName) r ∗
           (∀ r', ⌜(r.lookup mvcc.leaseName).isSome → (r'.lookup mvcc.leaseName).isSome⌝ -∗
             lease.lessorBeOn lp B.be -∗ backend.rbPart B.γB (· = mvcc.leaseName) r' -∗ RW)) ⊢
       isApplyLessor (lease.lessorIface lp) γ mt Pk f BT RO RW := by
-  iintro ⟨#Hmpkg, #Hlens, #Hpkg, #Hinv, #Hcfg, #Hmtc, #Hbe0, #HRW⟩
+  iintro ⟨#Hmpkg, #Hlens, #Hpkg, #Hinv, #Hcfg, #Hmtc, #Hbe0, #HgrP, #HRW⟩
   iunfold isApplyLessor
   isplitl []
   · iapply lease.isTxnLessor_of_lessorInv hGL hAt hDt hSRD hLk lp (mvccLeases γ) $$ [$Hpkg $Hinv]
@@ -302,12 +305,12 @@ theorem isApplyLessor_of_lessorInv
     icases Hlens $$ %B %rs HBT HRO with ⟨HBT, Hrb, %hlp, Hbe, Hcl⟩
     icases Hbe0 $$ %B HBT with ⟨HBT, #Hbd⟩
     iapply (hGrant lp (mvccLeases γ) id ttl L I (Pk B) f (bkWT B) (lease.lessorBeOn lp B.be)
-      (bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName)) (fun _ _ _ => iprop(True)) rs.bk
+      (bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName)) (RbP B) rs.bk
       Pre Q Post U w ε τ0 (backend.rtHeldBL B.γB B.P B.be)) $$ [Hcs Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg]
     · iframe; iframe #
-      -- (D11 (b) slice 4) the put right, `True` here
+      -- (D11 (b) slice 4; G1, D67 lead 21) the put right, from the lease's grant
       iintro - %_ -
-      itrivial
+      iapply HgrP $$ Hgr
     iintro !> %l %err ⟨Hrt, Hbe, Heh, (⟨%Hne, #Herr, Hown, Hrvk, HPre, Hrb, HU⟩ |
       ⟨%Hok, Hown, Hrvk, HPost, #HID, #Hlive, ⟨%mtg, #Hmt, #Ht, Hrb, HU, #Hreq⟩⟩)⟩
     · iapply HΦ
@@ -369,15 +372,15 @@ theorem isApplyLessor_of_lessorInv
     iapply revokeClause_of_lessorInv hRv lp γ Pk f BT RO
     iframe Hpkg Hmpkg Hinv Hlens
   · iintro !> %id %rem %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBT, Hrw, %Hrem0⟩ HΦ
-    icases HRW $$ %B HBT Hrw with ⟨HBT, Hbe, %r, HRb, Hcl⟩
+    icases HRW $$ %B HBT Hrw with ⟨HBT, Hbe, HRbP, %r, HRb, Hcl⟩
     icases Hbe0 $$ %B HBT with ⟨HBT, #Hbd⟩
     iapply (hCk lp (mvccLeases γ) id rem (Pk B) f (bkWT B) (lease.lessorBeOn lp B.be) (bkRT B)
-      (backend.rbPart B.γB (· = mvcc.leaseName)) (fun _ _ _ => iprop(True)) r Pre Q Post
+      (backend.rbPart B.γB (· = mvcc.leaseName)) (RbP B) r Pre Q Post
       (backend.rtHeldBL B.γB B.P B.be))
-      $$ [Hcs Hwt Hrt Hbe HRb]
+      $$ [Hcs Hwt Hrt Hbe HRb HRbP]
     · iframe; iframe #
-      isplitr
-      · iintro %_; itrivial
+      isplitl [HRbP]
+      · iintro %_; iapply HRbP
       ipureintro; exact Hrem0
     iintro !> %err ⟨Hrt, Hbe, %He, HPP⟩
     subst He
@@ -392,6 +395,46 @@ theorem isApplyLessor_of_lessorInv
       iframe Hrw Hnil
       iright; iexact HPre
 
+
+/-- `isApplyLessor_of_lessorInvP` at the put right `True` (the backend's default `Pr`). -/
+theorem isApplyLessor_of_lessorInv
+    (hGL : lease.lessor.GetLease.spec (GF := GF) (hG := hG))
+    (hAt : lease.lessor.Attach.spec (GF := GF) (hG := hG))
+    (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
+    (hSRD : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
+    (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
+    (hGrant : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (hCk : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
+    (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
+    (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (lp : Loc) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
+    (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) (RW : IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+      revokeLens lp BT RO ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
+      lease.lessorInv lp (mvccLeases γ) ∗ lease.lessorCfg lp ∗
+      lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
+      □ (∀ B : mvcc.KBReal, BT B -∗ BT B ∗
+        lease.lessorBackend lp (Pk B) #f (bkWT B) (lease.lessorBeOn lp B.be) (bkRT B)
+          (backend.rbPart B.γB (· = mvcc.leaseName)) (fun _ _ _ => iprop(True)) (backend.rtHeldBL B.γB B.P B.be)) ∗
+      □ (∀ B : mvcc.KBReal, BT B -∗ RW -∗ BT B ∗ lease.lessorBeOn lp B.be ∗
+        ∃ r, backend.rbPart B.γB (· = mvcc.leaseName) r ∗
+          (∀ r', ⌜(r.lookup mvcc.leaseName).isSome → (r'.lookup mvcc.leaseName).isSome⌝ -∗
+            lease.lessorBeOn lp B.be -∗ backend.rbPart B.γB (· = mvcc.leaseName) r' -∗ RW)) ⊢
+      isApplyLessor (lease.lessorIface lp) γ mt Pk f BT RO RW := by
+  iintro ⟨#Hmpkg, #Hlens, #Hpkg, #Hinv, #Hcfg, #Hmtc, #Hbe0, #HRW⟩
+  iapply isApplyLessor_of_lessorInvP hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv lp γ mt Pk f BT RO RW
+    (fun _ _ _ _ => iprop(True))
+  iframe Hmpkg Hlens Hpkg Hinv Hcfg Hmtc Hbe0
+  isplitr
+  · iintro !> %_ %_ %_ %_ %_ -; itrivial
+  iintro !> %B HBT Hrw
+  icases HRW $$ %B HBT Hrw with ⟨HBT, Hbe, %r, HRb, Hcl⟩
+  iframe HBT Hbe
+  isplitr
+  · iintro %_ %_ %_; itrivial
+  iexists r
+  iframe HRb Hcl
 end proof
 
 end apply

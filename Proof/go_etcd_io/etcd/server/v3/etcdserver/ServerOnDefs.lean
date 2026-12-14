@@ -331,11 +331,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- (the claim tie's ghost) **What `NewUberApplier`'s wand takes to make the server the uber applier's
 `LeasePrimaryApplier`** (`apply.lpOk`; persistent): the package, the server's current backend with its hooks
-(`srvBeHooked`), the post-lock hook not nil, and the environment's lease-primary resource the server's
+(`srvBeHooked`, at some installed write protocol: `srvBeHookedAny`, D67 lead 25), the post-lock hook not nil, and the environment's lease-primary resource the server's
 (`srvLpFix`); (#90 S7b, pg34, coordinator-E #84 7600057239) an applied index's invariant over `E` (`ApplyLeasePrimary`
 raises T3′'s floor in it, `appliedFloor`). -/
 def srvLpCtx (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E ∗
+  iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHookedAny s γ ci cl E ∗
     ⌜E.f ≠ func.nil ∧ srvLpFix s γk E⌝ ∗ ∃ γr : ReadNames, srvAppliedInvM s E γr)
 
 instance srvLpCtx_persistent (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :

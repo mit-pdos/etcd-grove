@@ -896,9 +896,10 @@ theorem kvRunM_true (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (
 the KV names' lease mode the environment's. -/
 theorem isServerC_lm (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
-    isServerC (GF := GF) K s γ ci TM E ρ γr Lk ⊢ ⌜ρ.rd = γr ∧ γr.kv.lm = E.lm⌝ := by
-  refine (isServerM_C (GF := GF) K s γ ci TM E ρ γr Lk).2.trans ?_
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    isServerC (GF := GF) K s γ ci TM E ρ γr Lk PrW ⊢ ⌜ρ.rd = γr ∧ γr.kv.lm = E.lm⌝ := by
+  refine (isServerM_C (GF := GF) K s γ ci TM E ρ γr Lk PrW).2.trans ?_
   -- (auth-lease S3a) `srvKVInvs`'s lease-mode row (no-mode N3 m5a: in either component)
   iintro H
   iunfold isServerM at H

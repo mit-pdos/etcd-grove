@@ -1352,13 +1352,14 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (try wp_auto)
     -- (R2b-3c part 2) the old backend with its stop channels, at their client resources
     iunfold srvStopChansM at HoSC
-    icases HoSC with ⟨#HbC, #HsC⟩
-    ihave #HbC := backend.isBackendS_isBackend _ _ _ _ _ _ d.be $$ HbC
-    -- (D11 (b) layer 2) `Close` at the backend's held resources, the trivial request
+    icases HoSC with ⟨%PrC, %HkC0, #HbC, -, #HsC⟩
+    ihave #HbC := backend.isBackendS_isBackend _ _ _ _ _ _ d.be PrC $$ HbC
+    -- (D11 (b) layer 2) `Close` at the backend's held resources, the trivial request; (D67 lead 25) at the
+    -- stop channels' installed `PrC`
     icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P))
-      d.be $$ HbC with ⟨%Pkh, %Sv, %HkC, #HbS⟩
+      d.be PrC $$ HbC with ⟨%Pkh, %Sv, %HkC, #HbS⟩
     wp_apply hClose d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P)) Pkh Sv
-      (fun _ => iprop(True)) HkC d.be iprop(True) iprop(True) $$ [HoO1] as %cerr ⟨-, Hcerr⟩
+      PrC HkC d.be iprop(True) iprop(True) $$ [HoO1] as %cerr ⟨-, Hcerr⟩
     · iframe #; iframe HoO1
       isplitr
       · itrivial

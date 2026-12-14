@@ -66,6 +66,8 @@ theorem apply.applierV3backend.ClusterVersionSet.wp_proof
   · iPkgInit
   ihave #Hpapi : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api $$ []
   · iPkgInit
+  -- (I-L; D67 lead 24) the environment's close at `E.PrB` (`clusterClV`), as the row takes it
+  ihave Hcs := apply.cPreC_clusterClV_ver _ _ _ _ _ _ _ _ _ _ _ $$ Hcs
   wp_apply HSV $$ %nv %nx %ver [$Hpmb $Hpapi $Hcs $Hwt $Hrt $Htie $Hnx $HRO] as ⟨HPP, Hrt, Htie, HRO⟩
   · isplitr
     · ipureintro; exact Hnv

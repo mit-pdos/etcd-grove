@@ -36,8 +36,9 @@ private theorem fresh_member_id [GooseExts] [GooseSemantics] [GooseInterp]
     [go.Semantics] [go_etcd_io.raft.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (t : Option Fs.Ino) (q : w64 → IProp GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
-    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) (Own : w64 → IProp GF) (Lk : TLink GF) :
-    srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own (Lk := Lk) ⊢ srvMemberIDAddr s ↦□ γn.id := by
+    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) (Own : w64 → IProp GF) (Lk : TLink GF)
+    (PrW : GMap GoString backend.BktData → IProp GF) :
+    srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own (Lk := Lk) (PrW := PrW) ⊢ srvMemberIDAddr s ↦□ γn.id := by
   iintro H
   iunfold srvBuiltGF at H
   iNamedPrefix H "F"
@@ -52,11 +53,11 @@ private theorem srvBuiltGF_with_cb [GooseExts] [GooseSemantics] [GooseInterp]
     (t : Option Fs.Ino) (q : w64 → IProp GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) (Own : w64 → IProp GF)
-    (Lk : TLink GF) (Cb : Nat → IProp GF) (Hn : IProp GF) :
-    srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own (Lk := Lk) ⊢
+    (Lk : TLink GF) (Cb : Nat → IProp GF) (Hn : IProp GF) (PrW : GMap GoString backend.BktData → IProp GF) :
+    srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own (Lk := Lk) (PrW := PrW) ⊢
       □ (∀ j : Nat, rnCommitLb γn.walK.γc j -∗ Cb j) -∗
       □ (∀ l : List LogEntry, Perennial.EtcdGrove.walCommitLb γn.wal l -∗ ⌜l ≠ []⌝ -∗ Hn) -∗
-      srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own Cb Hn (Lk := Lk) := by
+      srvBuiltGF t q s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N Own Cb Hn (Lk := Lk) (PrW := PrW) := by
   unfold srvBuiltGF
   iintro ⟨Hci, Hlp, Hfb, Hreqb, Hrdb, Hrunb, Hcrun, Hsab, Hai, Hkvi, Hti, Hci', Hrn, HEr,
     Hrunh, Hwth, Hrest⟩ #Hcb #Hhn
@@ -299,8 +300,8 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d) (Hfips : crypto.fips140.GodebugFips140Off)
     (hSO : Robust.MemberDiskI.StartOk c d bl)
-    (hCore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      bootFreshK.law R L true → codeR_lend.law R SdL Rc Rn L → NewServer.specFreshK R SdL Rc Rn L)
+    (hCore : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; bootFreshK.law R L true → codeR_lend.law R SdL Rc Rn L → NewServer.specFreshK R SdL Rc Rn L)
     (hOpen : ∀ (L : GooseLocalGS etcdDistGF) (ρ : ReqNames) (γil r : GName),
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       ρ.rd.raft = ⟨{ c.γ with reg := r }, [], W64 0⟩ → ρ.rd.kv.c0 = W64 0 →
@@ -534,7 +535,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   -- the core's triple, at the seam's law and raft's lend
   have hB := bootFreshK_of_walk R ⟨fl, lctx, nh, gs, th, cr⟩ (hW _ rfl h3) true (hDs _ rfl) (hWs _ rfl)
     ((hDataCl _).trans hClId.1.symm)
-  have hNS := hCore ⟨fl, lctx, nh, gs, th, cr⟩ hB (hLend _ rfl)
+  have hNS := hCore ⟨fl, lctx, nh, gs, th, cr⟩ rfl hB (hLend _ rfl)
   have HbFok : bootFreshOk (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := γr } := by
@@ -584,6 +585,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Sd γf (hSdL _ _ _ _)
       hraft (by show c.γ.rule = _; exact Hγb.2) (fun h => absurd h hns)
       (by rw [hc0', hc0]) (by rw [hch', hch]) (by rw [hlog', hlog]) (hau'.trans hcau)
+      (by simp [KVNames.lg_eq, hlmρ])
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
       (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
@@ -685,7 +687,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   subst γf'
   ihave ⟨Hbg, #Hrid⟩ := BI.persistent_entails_left
     (fresh_member_id _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      (writerLink (srvLink { c.γ with reg := γr } ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil)) $$ Hbg
+      (writerLink (srvLink { c.γ with reg := γr } ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) _) $$ Hbg
   ihave #Hnm0 := Hnm
   iunfold srvNetMember at Hnm0
   icases Hnm0 with ⟨⟨%γsd', #Hproc⟩, -⟩
@@ -742,7 +744,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     iExactEq Hmw; rfl
 
   ihave Hbg := srvBuiltGF_with_cb _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-    (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Cb (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Hn $$ Hbg Hcb Hhn
+    (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Cb (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf).Hn _ $$ Hbg Hcb Hhn
   isimp only [← hk.2.2, ← hγ] at Hbg
   iapply (builtRF_of_fresh (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf)
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu

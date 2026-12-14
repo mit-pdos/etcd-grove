@@ -46,8 +46,23 @@ instance srvHookLock_persistent (γ : ApplyNames) (γB : BNames) (P : BParams) (
     (Pr : GMap GoString BktData → IProp GF) : Persistent (srvHookLock γ γB P W Pk b Pr) := by
   unfold srvHookLock; infer_instance
 
-theorem srvHookLock_plain (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackendS γB P W Pk Pk iprop(True) b ⊢ srvHookLock γ γB P W Pk b := by
+/-- I-L. The trivial hook certificate (`Hk := True`) at any `Pr`. -/
+theorem srvFreezeCert_triv (γ : ApplyNames) (P : BParams) (Pr : GMap GoString BktData → IProp GF) :
+    ⊢ srvFreezeCert γ P Pr (fun _ => iprop(True)) := by
+  iunfold srvFreezeCert
+  isplitr
+  · iintro !> %s %S %m %_ HY HP
+    imodintro
+    iframe HY HP
+    imodintro; itrivial
+  iintro !> %st1 %st' %_ #H
+  iexact H
+
+/-- I-L. The hook lock at any installed `Pr` whose hook certificate is trivial (`Hk := True`; D67 lead 18, G1,
+codex-1 #92 7680836469: generic over `Pr`, the default `True` the old statement). -/
+theorem srvHookLock_plain (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isBackendS γB P W Pk Pk iprop(True) b Pr ⊢ srvHookLock γ γB P W Pk b Pr := by
   iintro #Hb
   iunfold srvHookLock
   iexists (fun _ => iprop(True))
@@ -60,6 +75,16 @@ theorem srvHookLock_plain (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk :
     imodintro; itrivial
   iintro !> %st1 %st' %_ #H
   iexact H
+
+/-- I-L. The hook lock at the installed `Pr` and the hook's actual certificate `Hk` (D67 lead 18, G1, codex-1 #92
+7680836469). -/
+theorem srvHookLock_cert (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) :
+    isBackendS γB P W Pk Pk iprop(True) b Pr Hk ∗ srvFreezeCert γ P Pr Hk ⊢ srvHookLock γ γB P W Pk b Pr := by
+  iintro ⟨#Hb, #Hc⟩
+  iunfold srvHookLock
+  iexists Hk
+  iframe Hb Hc
 
 theorem srvHookLock_backend (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :

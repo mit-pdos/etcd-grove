@@ -205,9 +205,11 @@ theorem auth.authStore.UserDelete.wp_tieB
   ihave #Hcap1 := Hcap
   ihave #Hcn := capNextM_step M hs (userDeleteF en name) st0 (bump (delUser st0 name)) Hl0
     (by rw [hstep]; try simp_all) $$ Hcap1
-  wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (delUser st0 name) Post hs st0 BL)
+  wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (delUser st0 name) Post hs st0 BL (fun _ _ => iprop(True)))
     $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-  · ipureintro
+  · isplitr
+    · iapply saveRevRb_true
+    ipureintro
     refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_delUser _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
     intro hM; exact absurd hM (by simp [HMon])
   have Hl1 := histLast_after M hs (delUser st0 name) rev (fun h => absurd h (by simp [HMon])) Hrev

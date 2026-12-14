@@ -15,6 +15,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ForceSnapsho
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__ConsistentIndex
 
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Revoke
+public import Proof.go_etcd_io.etcd.server.v3.lease.GuardLaws
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__Get
 
 @[expose] public section
 
@@ -163,15 +165,43 @@ theorem snap_isAlarmStore (al ast lp cl : Loc) (d' : mvcc.KBReal) (W Pk : IProp 
   · ipureintro; exact halb
   · iapply srvRestRWH_lens_alarm
 
+/-- (I-R; G1, D67 lead 21, codex-1 #92 7682774174) **The alarm store at the unissued write right** (`RW := False`, the
+server's `srvEnvOk`): its writes vacuous, so at any batch lock, hook, tie and backend `Pr`, from the proved `Get` alone
+(the alarm reads kept). -/
+theorem snap_isAlarmStoreNoRW
+    (hGet : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG)) (a : Loc) (hann : a ≠ null)
+    (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm ∗
+      EtcdGrove.isAlarmStore a ⊢ apply.isAlarmStore a Pk f BT iprop(False) := by
+  iintro ⟨#Hpkg, #Hst⟩
+  iunfold apply.isAlarmStore
+  isplitr
+  · ipureintro; exact hann
+  isplitr
+  · iintro !> %at' %Φ !> - HΦ
+    iapply hGet a at' none $$ [] [HΦ]
+    · iframe #
+      (try itrivial)
+    inext
+    iintro %sl -
+    iapply HΦ
+    (try itrivial)
+  isplitr
+  · iintro !> %id %at' %B %Pre %Q %Post %Φ !> ⟨%Hat, Hcs, Hwt, Hrt, HBt, HRW⟩ HΦ
+    iexfalso; iexact HRW
+  · iintro !> %id %at' %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBt, HRW⟩ HΦ
+    iexfalso; iexact HRW
+
 theorem snap_isAuthStore (M : auth.AuthMode) (al ast lp cl : Loc) (RD : IProp GF) (d' : mvcc.KBReal)
     {U : w64 → Option (List GoString)}
-    (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil) :
-    authApplyOkM M ast RD ∗ backend.isBackend d'.γB d'.P W Pk d'.be ∗ backend.plHookRO d'.γB g ⊢
+    (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    authApplyOkM M ast RD ∗ backend.isBackend d'.γB d'.P W Pk d'.be Pr ∗ backend.plHookRO d'.γB g ⊢
     apply.isAuthStore (auth.authIface ast) (fun _ => Pk) g (srvBkTie d') RD M
       (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) := by
   iintro ⟨#HisAuth, #HB, #Hhook⟩
   iunfold authApplyOkM at HisAuth
-  iapply HisAuth $$ %d' %W %Pk %g %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) HB Hhook [] []
+  iapply HisAuth $$ %d' %W %Pk %g %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) %Pr HB Hhook [] []
   · ipureintro; exact hgnn
   · iapply srvRestRWH_lens_auth
 
@@ -186,12 +216,33 @@ theorem snap_isCluster (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBRea
   iintro ⟨#Hisc, #HB, #Hhook, #Hvcn⟩
   iunfold clusterApplyOk at Hisc
   iapply Hisc $$ %M %d' %W %Pk %g %(srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be U))
-    %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) %U HB Hhook [] [] [] [] []
+    %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) %U %(fun _ => iprop(True)) HB Hhook [] [] [] [] [] []
   · ipureintro; exact hgnn
   · ipureintro; exact hclb
   · iexact Hvcn
   · iapply srvRestOwnH_lens_cluster
   · iapply srvRestRWH_lens_cluster
+  · iintro !> H; iframe H; iintro !> %S %bk %bk'; iapply backend.rbUpdS_true
+
+/-- I-L. (D67 lead 24) **`snap_isCluster` at the backend contract's `Pr`**, the write right unissued (`RW := False`,
+the server's `srvEnvOk`): the rows' saves spend the installed writer's close at `Pr`. -/
+theorem snap_isClusterP (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBReal) (W Pk : IProp GF)
+    {U : w64 → Option (List GoString)} (Pr : GMap GoString backend.BktData → IProp GF)
+    (g : GoFunc) (hgnn : g ≠ func.nil) (hclb : d'.P.has mvcc.membersBI ∧ d'.P.has mvcc.clusterBI) :
+    clusterApplyOk cl ∗ backend.isBackend d'.γB d'.P W Pk d'.be Pr ∗
+      backend.plHookRO d'.γB g ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ⊢
+    apply.isCluster cl (fun _ => Pk) g (srvBkTie d')
+      (srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be U)) iprop(False) (fun _ => Pr) := by
+  iintro ⟨#Hisc, #HB, #Hhook, #Hvcn⟩
+  iunfold clusterApplyOk at Hisc
+  iapply Hisc $$ %M %d' %W %Pk %g %(srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be U))
+    %(iprop(False)) %U %Pr HB Hhook [] [] [] [] [] []
+  · ipureintro; exact hgnn
+  · ipureintro; exact hclb
+  · iexact Hvcn
+  · iapply srvRestOwnH_lens_cluster
+  · iapply rwLens_false
+  · iintro !> H; iexfalso; iexact H
 
 /-- **The server's write right lends the lessor's checkpoint its put right** (`apply.isApplyLessor_of_lessorInv`'s
 `RW` premise): the lessor's half of `le.b` and the `Lease` bucket's part of the write right's
@@ -225,6 +276,22 @@ theorem srvRestRWH_lessorLens [go_etcd_io.etcd.server.v3.storage.backend.Assumpt
   iapply Hback $$ %r' [] Hl'
   ipureintro
   intro n hn; subst hn; exact hr' hlr
+
+/-- (I-L; G1, D67 lead 20, codex-1's #92 7682680713 test) **At a cluster that grants no lease, a granted lease's put
+keeps any `Pr`**: the lessor's guard is `srvGrantGuard false on` (`NewLessor`'s `lessorGuard`), so a lease granted
+(`leaseGranted`, `Grant`'s precondition in `isApplyLessor`) gives `▷ False` (`guard_of_granted`), and `rbUpdS`'s update
+is under a fancy update, which takes the later off the pure fact. What `Grant`'s put right at the server's `srvPr` needs
+in place of `rbUpdS_true`. -/
+theorem rbUpdS_of_granted_noGrant (γl : GName) (on : Bool) (id : w64)
+    (Pr : GMap GoString backend.BktData → IProp GF) (S : GoString → Prop) (r r' : GMap GoString backend.BktData) :
+    lease.lessorGuard γl (srvGrantGuard false on) ∗ lease.leaseGranted γl id ⊢ backend.rbUpdS Pr S r r' := by
+  iintro ⟨#Hg, #Hgr⟩
+  ihave Hl := lease.guard_of_granted γl _ id $$ [$Hg $Hgr]
+  iunfold srvGrantGuard at Hl
+  iunfold backend.rbUpdS
+  iintro %v0 %v1 %_ %_ %_ -
+  imod Hl with %h
+  exact absurd h.1 (by decide)
 
 /-- **The new options' lessor** (R4, 2026-11-07: over mvcc's API, `apply.isApplyLessor_of_lessorInv`
 as restated by R2, at the store's name `γ`, the tie `srvBkTie d'`, the batch lock `Pk` and hook `g`;
@@ -303,6 +370,135 @@ theorem snap_isApplyLessor [go_etcd_io.etcd.server.v3.storage.backend.Assumption
     · iunfold srvBkTie; ipureintro; rfl
     ihave #Hl := srvRestRWH_lessorLens (GF := GF) B.γB al ast lp cl B.be
     iapply Hl $$ Hrw
+
+/-- (I-L, I-R; G1, D67 lead 21, codex-1 #92 7682774174) **The lessor at the installed batch-lock `Pr`**, the server's
+restricted path: the write right unissued (`RW := False`, `srvEnvOk`), so `Checkpoint` is vacuous; `Grant`'s put right
+`rbUpdS Pr` from the grant (the law `Hgl`: at the default `Pr` `rbUpdS_true`; at the fresh server's `srvPr`, a cluster
+that grants no lease, `rbUpdS_of_granted_noGrant`); the backend clause at `Pr` (`lessorApplyOk` quantifies over it). -/
+theorem snap_isApplyLessorP [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] {U : w64 → Option (List GoString)}
+    (hGL : lease.lessor.GetLease.spec (GF := GF) (hG := hG))
+    (hAt : lease.lessor.Attach.spec (GF := GF) (hG := hG))
+    (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
+    (hSRD : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
+    (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
+    (hGrant : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (hCk : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
+    (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
+    (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBReal) (γ : mvcc.api.MvccName)
+    (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil) (hlp : mvcc.leaseParams d'.P) {mt : w64}
+    (Pr : GMap GoString backend.BktData → IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      lessorApplyOk lp ∗ lease.lessorCfg lp ∗
+      lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
+      lease.lessorInv lp (mvcc.api.mvccLeases γ) ∗
+      □ (∀ (id : w64) (r r' : GMap GoString backend.BktData),
+        lease.leaseGranted (mvcc.api.mvccLeases γ) id -∗ backend.rbUpdS Pr (· = go!"lease") r r') ∗
+      backend.isBackend d'.γB d'.P W Pk d'.be Pr ∗ backend.plHookRO d'.γB g ⊢
+    apply.isApplyLessor (lease.lessorIface lp) γ mt (fun _ => Pk) g (srvBkTie d')
+      (srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be U)) iprop(False) := by
+  iintro ⟨#Hpkg, #Hlbe, #Hlcfg, #Hmtc, #Hlinv, #Hgd, #HB, #Hhook⟩
+  ihave #Hlspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
+  · iPkgInit
+  ihave #Hmvpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
+  · iPkgInit
+  iapply apply.isApplyLessor_of_lessorInvP hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv lp γ mt
+    (fun _ => Pk) g (srvBkTie d') (srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be U)) iprop(False)
+    (fun _ r kb vb => backend.rbUpdS Pr (· = go!"lease") r (mvcc.rbSet r go!"lease" kb vb))
+  iframe Hmvpkg Hlspkg Hlinv Hlcfg Hmtc
+  isplitr
+  · -- the revocation's lens, at the tie's backend
+    iunfold apply.revokeLens
+    iintro !> %B %rs HBT HRO
+    iunfold srvBkTie at HBT
+    icases HBT with %hB
+    subst hB
+    ihave #Hl := srvRestOwnH_lens_revoke (GF := GF) B hlp M al ast lp cl
+    icases Hl $$ %rs HRO with ⟨Hrb, %hlp', Hbe, Hcl⟩
+    iframe Hrb Hbe Hcl
+    isplitr
+    · iunfold srvBkTie; ipureintro; rfl
+    ipureintro; exact hlp'
+  isplitr
+  · -- the lessor's backend contract on the tie's backend, at `Pr`
+    iintro !> %B HBT
+    iunfold srvBkTie at HBT
+    icases HBT with %hB
+    subst hB
+    isplitr
+    · iunfold srvBkTie; ipureintro; rfl
+    unfold apply.bkWT
+    rw [show mvcc.leaseName = go!"lease" from rfl]
+    iunfold lessorApplyOk at Hlbe
+    iapply Hlbe $$ %B %W %Pk %g %(lease.lessorBeOn lp B.be) %Pr %hlp HB Hhook [] []
+    · ipureintro; exact hgnn
+    · iapply lessorBeOn_lens
+  isplitr
+  · -- `Grant`'s put right: no lease is granted
+    iintro !> %B %id %r %kb %vb #Hgr
+    iapply Hgd $$ Hgr
+  · -- `Checkpoint`: the write right is never issued
+    iintro !> %B HBT Hf
+    iexfalso; iexact Hf
+
+/-! (I-R; G1, D67 lead 21, codex-1 #92 7682774174) **The stores' contracts at the unissued write right** (`RW := False`,
+the server's `srvEnvOk`): each clause that takes `RW` is vacuous, the others do not name it. -/
+
+theorem isApplyLessor_noRW (le : GoInterface) (γ : mvcc.api.MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF)
+    (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : apply.RestM → IProp GF) (RW : IProp GF) :
+    apply.isApplyLessor (GF := GF) le γ mt Pk f BT RO RW ⊢ apply.isApplyLessor le γ mt Pk f BT RO iprop(False) := by
+  iintro #H
+  iunfold apply.isApplyLessor at H
+  icases H with ⟨#Htxn, %li, %Hli, #Hg, #Hrv, -⟩
+  iunfold apply.isApplyLessor
+  iframe Htxn
+  iexists li
+  iframe Hg Hrv
+  isplitr
+  · ipureintro; exact Hli
+  iintro !> %id %rem %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBT, Hf, %_⟩ HΦ
+  iexfalso; iexact Hf
+
+theorem isAlarmStore_noRW (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
+    (RW : IProp GF) : apply.isAlarmStore (GF := GF) st Pk f BT RW ⊢ apply.isAlarmStore st Pk f BT iprop(False) := by
+  iintro #H
+  iunfold apply.isAlarmStore at H
+  icases H with ⟨%Hn, #Hget, -, -⟩
+  iunfold apply.isAlarmStore
+  iframe Hget
+  isplitr
+  · ipureintro; exact Hn
+  isplitr
+  · iintro !> %id %at' %B %Pre %Q %Post %Φ !> ⟨%Hat, Hcs, Hwt, Hrt, HBt, HRW⟩ HΦ
+    iexfalso; iexact HRW
+  · iintro !> %id %at' %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBt, HRW⟩ HΦ
+    iexfalso; iexact HRW
+
+theorem isCluster_noRW (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
+    (RO : apply.RestM → IProp GF) (RW : IProp GF)
+    (Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) :
+    apply.isCluster (GF := GF) c Pk f BT RO RW Pr ⊢ apply.isCluster c Pk f BT RO iprop(False) Pr := by
+  iintro #H
+  iunfold apply.isCluster at H
+  icases H with ⟨%Hn, #Hv, #Hid, #Hsv, #Hua, -⟩
+  iunfold apply.isCluster
+  iframe Hv Hid Hsv Hua
+  isplitr
+  · ipureintro; exact Hn
+  iintro !> %d %di %b %B %Pre %Q %Post %Φ !> ⟨Hcs, Hwt, Hrt, HBt, Hd, HRW⟩ HΦ
+  iexfalso; iexact HRW
+
+/-- The auth store's contract at the unissued write right, at any backend `Pr` (`authApplyOkM` quantifies over it). -/
+theorem snap_isAuthStoreNoRW (M : auth.AuthMode) (ast : Loc) (RD : IProp GF) (d' : mvcc.KBReal)
+    (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    authApplyOkM M ast RD ∗ backend.isBackend d'.γB d'.P W Pk d'.be Pr ∗ backend.plHookRO d'.γB g ⊢
+    apply.isAuthStore (auth.authIface ast) (fun _ => Pk) g (srvBkTie d') RD M iprop(False) := by
+  iintro ⟨#HisAuth, #HB, #Hhook⟩
+  iunfold authApplyOkM at HisAuth
+  iapply HisAuth $$ %d' %W %Pk %g %(iprop(False)) %Pr HB Hhook [] []
+  · ipureintro; exact hgnn
+  · iapply rwLens_false
 
 /-! (R4, 2026-11-07) `snap_isApplyKV` and `snap_hookOk` deleted: the options' KV is `isApplyKV`'s
 `□ isMvcc` of the store's handle, kept by the restore; the hook is the environment's `f`. -/

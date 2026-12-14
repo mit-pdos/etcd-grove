@@ -344,9 +344,9 @@ theorem apply.uberApplier.dispatch.wp_proof
     (hAlarm : apply.uberApplier.Alarm.spec (GF := GF) (hG := hG))
     (hWL : apply.warnLend.law (GF := GF) (hG := hG)) :
     apply.uberApplier.dispatch.spec (GF := GF) (hG := hG) := by
-  intro E Ch p opts c a r rq skip v3 log F Pre Q Post rs info crev T U cl
+  intro E Ch p opts c a r rq skip v3 cc log F Pre Q Post rs info crev T U cl
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, #Hcpr, #Hgp, HLt, HEv, #HGf, Hrv, %HcE, #HF,
-    Htt, HFS, HSp, %Hrr, HRO, Hco, Hcl, Hlr, Hlw, Hle, Hge⟩
+    Htt, HFS, HSp, %Hrr, %Hcc, HRO, Hco, Hcl, Hlr, Hlw, Hle, Hge⟩
   imod machineClockLb_min with #Hmclk
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
@@ -443,8 +443,21 @@ theorem apply.uberApplier.dispatch.wp_proof
         iframe HR
         ipureintro; exact hsv
       iframe HFS HRO
-      iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
-      iframe Hkv Hres
+      -- (I-L; D67 lead 24) the installed writer's close (`cc`), or the ordinary one where `E.PrB` is trivial
+      have hcl : ∀ B, apply.clusterCl E rq rs Q Post B = apply.clusterClV true E (apply.ClusterReq.ver x) rs Q Post B := fun B => by
+        simp [apply.clusterCl, apply.clusterClV, apply.restAfter, apply.ClusterReq.eff, hs]
+      cases cc
+      · ihave Hkv := apply.kvOwnPreO_false _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
+        iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)) _ (fun hv B => by
+          have hP := Hcc.2 hv rfl (by unfold apply.clusterRq; rw [hk]; simp)
+          simp only [apply.clusterClV]; rw [hP]; exact backend.rbCloseS_of_close _ _ _ _ _ _ _)
+        iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
+        iframe Hkv Hres
+      · ihave Hkv := apply.kvOwnPreO_true _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
+        iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (apply.clusterCl E rq rs Q Post) _ (fun hv B => by
+          subst hv; rw [hcl B]; try exact .rfl)
+        iapply apply.kvOwnPreC_mPreV
+        iframe Hkv Hres
     persist_ar
     ok_path_nil
     ihave HRO : iprop(E.RO (apply.restAfter rq v3 rs)) $$ [HRO]
@@ -476,8 +489,21 @@ theorem apply.uberApplier.dispatch.wp_proof
         iframe HR
         ipureintro; exact apply.restReqOk_attr rq rs x Hrr hk hs
       iframe HFS HRO
-      iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
-      iframe Hkv Hres
+      -- (I-L; D67 lead 24) the installed writer's close (`cc`), or the ordinary one where `E.PrB` is trivial
+      have hcl : ∀ B, apply.clusterCl E rq rs Q Post B = apply.clusterClV true E (apply.ClusterReq.attr x) rs Q Post B := fun B => by
+        simp [apply.clusterCl, apply.clusterClV, apply.restAfter, apply.ClusterReq.eff, zClusterVersionSet, hs]
+      cases cc
+      · ihave Hkv := apply.kvOwnPreO_false _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
+        iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)) _ (fun hv B => by
+          have hP := Hcc.2 hv rfl (by unfold apply.clusterRq; rw [hk]; simp)
+          simp only [apply.clusterClV]; rw [hP]; exact backend.rbCloseS_of_close _ _ _ _ _ _ _)
+        iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
+        iframe Hkv Hres
+      · ihave Hkv := apply.kvOwnPreO_true _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
+        iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (apply.clusterCl E rq rs Q Post) _ (fun hv B => by
+          subst hv; rw [hcl B]; try exact .rfl)
+        iapply apply.kvOwnPreC_mPreV
+        iframe Hkv Hres
     persist_ar
     ok_path_nil
     ihave HRO : iprop(E.RO (apply.restAfter rq v3 rs)) $$ [HRO]
@@ -493,6 +519,13 @@ theorem apply.uberApplier.dispatch.wp_proof
     fin_same
     ipureintro; exact ⟨rfl, rfl⟩
   have zClusterMemberAttrSet : rq.clusterMemberAttrSet = none := nCM.1 (by simpa using Hif)
+  -- (I-L; D67 lead 24) no cluster save: the ordinary write resources (`ccOk`)
+  have hcc : cc = false := by
+    cases cc
+    · rfl
+    · exact absurd (Hcc.1 rfl) (apply.not_clusterRq rq zClusterVersionSet zClusterMemberAttrSet)
+  subst hcc
+  ihave Hkv := apply.kvOwnPreO_false _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
   -- (D22, 2026-10-23) no other request changes the rest buckets
   ihave HRO : iprop(E.RO (apply.restAfter rq v3 rs)) $$ [HRO]
   · rw [apply.restAfter_other rq v3 rs zClusterVersionSet zClusterMemberAttrSet]; iexact HRO

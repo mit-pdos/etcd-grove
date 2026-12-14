@@ -366,10 +366,11 @@ theorem rt_claimRangeV (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := 
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) (qo : Qp)
     (R : IProp GF) (v : Option GoString)
-    (hv : vOf d.P rv mvcc.metaBI.name schema.leasePrimaryClaimKeyBytes = v) :
+    (hv : vOf d.P rv mvcc.metaBI.name schema.leasePrimaryClaimKeyBytes = v)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ⊢
+      isBackend d.γB d.P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ⊢
       claimRangeSpecV (GF := GF) ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
         iprop(mvcc.rtTok d.γB d.P b rtx rv qo ∗ R) v := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrt⟩
@@ -383,7 +384,7 @@ theorem rt_claimRangeV (hUR : backend.readTx.UnsafeRange.spec (GF := GF) (hG := 
   iapply wp_fupd
   wp_apply (mvcc.rtUR_held hUR d.γB d.P W Pk b rt rtx rv qo bk mvcc.metaBI key slice.nil
       schema.leasePrimaryClaimKeyBytes [] DFrac.discard DFrac.discard (W64 0) (by simp) (Or.inl (by simp [rangeLimit]))
-      hci.1) $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
+      hci.1 Pr) $$ [$Hb $Hrt $Hh $Ho $Hbk $Hkey $Hnil] as %ks %vs ⟨Hh, Ho, -, -, Hout⟩
   icases rtHeld_wf d.γB d.P b rtx rv $$ Hh with ⟨Hh, %HrW⟩
   irevert Hout
   rw [rtRange_single d.P rv mvcc.metaBI schema.leasePrimaryClaimKeyBytes (W64 0) hci.1 HrW]
@@ -439,10 +440,11 @@ theorem bk_claimReadTxV (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt : Loc) (D : backend.Data) :
+    (d : mvcc.KBReal) (hci : ciKeys d.P) (W Pk : IProp GF) (b rt : Loc) (D : backend.Data)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P W Pk b ∗ bF go!"readTx" b ↦□ rt ∗ okOpen d.γB 0 (okData d.P D) ⊢
+      isBackend d.γB d.P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ okOpen d.γB 0 (okData d.P D) ⊢
       claimReadTxV (GF := GF) ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty, #rt⟩
         iprop(mvcc.bkRTx d.γB d.P b ∗ okOwn d.γB 0)
         (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
@@ -452,7 +454,7 @@ theorem bk_claimReadTxV (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
   iintro !> %Φ' !> ⟨HL, Hfl⟩ HΦ'
   iunfold mvcc.bkRTx at HL
   icases HL with ⟨Hrd, Ho⟩
-  wp_apply (hrRL d.γB d.P W Pk (fun _ => iprop(True)) b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hrRL d.γB d.P W Pk Pr b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   icases rtHeld_okRd d.γB d.P b rtx rv $$ Hh with ⟨Hh, #Hokr⟩
   icases okRd_open d.γB d.P rv 0 (okData d.P D) $$ [$Hfl $Hok $Hokr] with ⟨Hfl, %Hval⟩
   have hok : d.P.ok mvcc.metaBI.name schema.leasePrimaryClaimKeyBytes = true := by
@@ -469,12 +471,12 @@ theorem bk_claimReadTxV (hrRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
   · iunfold mvcc.rtTok; iframe
   isplitr
   · iintro !>
-    iapply rt_claimRangeV hUR hID hName hSafe d hci W Pk b rt rtx rv rdOpen (okOwn d.γB 0) _ hv
+    iapply rt_claimRangeV hUR hID hName hSafe d hci W Pk b rt rtx rv rdOpen (okOwn d.γB 0) _ hv Pr
       $$ [$Hpkg $Hsch $Hb $Hrtf]
   iintro !> %Φ'' !> ⟨Ht, Hfl⟩ HΦ''
   iunfold mvcc.rtTok at Ht
   icases Ht with ⟨Hh, Ho⟩
-  wp_apply (hrRU d.γB d.P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
+  wp_apply (hrRU d.γB d.P W Pk Pr b rt rtx rv) $$ [$Hb $Hrtf $Hh] as Hrd
   iapply HΦ''
   iunfold mvcc.bkRTx
   iframe Hrd Ho Hfl

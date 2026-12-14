@@ -77,6 +77,7 @@ the read side from the component's row (`acRes_read`), the compactor's run with 
 (`compactorRun`), `run` from `isServerRunC C`. -/
 theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
     (links : ReadNames → Nat → GName → TLink GF)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZS : zap.String.spec (GF := GF) (hG := hG))
@@ -94,7 +95,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     (hVS : semver.Version.String.spec (GF := GF) (hG := hG))
     (hVC : version.Cluster.spec (GF := GF) (hG := hG))
     (hGW : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG))
-    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) lent IL links)
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) lent IL links prs)
     (hAW : EtcdServer.ApplyWait.spec (GF := GF) (hG := hG))
     (hDone : EtcdServer.Done.spec (GF := GF) (hG := hG))
     (hStop : EtcdServer.Stopping.spec (GF := GF) (hG := hG))
@@ -107,7 +108,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     (hRI : raftNode.ReadIndex.spec (GF := GF) (hG := hG))
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
-    EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links := by
+    EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links prs := by
   intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
   let C : AuthC := .on γa
   wp_start as ⟨%hC, Hb⟩
@@ -475,7 +476,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     iexact Hslot
   -- the views `run` needs
   ihave #HkviM := (srvKVInvsM_C (GF := GF) C s E γr).2 $$ Hkvi
-  ihave #Hsrv : isServerC C s γ ci TM E { ρ with wait := γw } γr (links γr k0 ρ.lw) $$ []
+  ihave #Hsrv : isServerC C s γ ci TM E { ρ with wait := γw } γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) $$ []
   · iunfold isServerC
     iframe Hci
     isplitr
@@ -881,7 +882,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
     EtcdServer.start.spec (GF := GF) (hG := hG) lent IL :=
-  EtcdServer.start.wp_proofLink (lent := lent) (IL := IL) (fun γr _ lw => srvLink γr.raft.raft lw)
+  EtcdServer.start.wp_proofLink (lent := lent) (IL := IL) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True))
     hLg hInfo hZS hZU hWN hTL hTLW hTLT hNR hNN
     hMID hCl hRCID hIDS hVS hVC hGW hRun hAW hDone
     hStop hLC hFC hNRID hRT hAI hRSt hRI hSt

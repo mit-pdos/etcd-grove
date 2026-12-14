@@ -645,7 +645,10 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
     rw [hcl] at hx
     cases hx
     exact ⟨by (try simp only [srvAuthSt0] at *); omega, hsmall⟩
-  iframe Htr Hw Hpub Htp
+  iframe Htr Hpub Htp
+  -- (D67 lead 26) the write contracts under the admin gate (`authApplyResB`'s)
+  isplitr
+  · iintro !> %_; iexact Hw
   isplitl [HT' Hbk']
   · iunfold auth.authWHeld; iframe HT' Hbk'
   isplitr
@@ -654,7 +657,8 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
   · ipureintro; exact hcl
   -- the hook facts at the new backend's frozen hook: its clause and the admin steps at any backend
   isplitr
-  · iunfold authWBackendAt
+  · iintro !> %_
+    iunfold authWBackendAt
     iintro !> %abl' %lg' #Hb #Hl
     iapply auth.authWBackendOk_of_R
     -- (D67 step 3b) boundary: the hook's contract lends `dn`'s read; the admin steps take it at the default
