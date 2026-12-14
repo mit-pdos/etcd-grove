@@ -56111,3 +56111,13 @@ The swap must first rebind PrB as in 7687128068.
   defaulting to the existing DM.Qd. Construct the precise selected receipt before projecting
   it for old callers. Keep the running pin and its commit invariant under the same binder.
   The producer and retirement checks use only the standard three axioms.
+
+### 2026-12-14 · I-S, I-L · Preserve the outgoing writer through snapshot take and rename
+
+- Evidence. bornTakenAt currently fixes runWriterB. Its existential guard loses the
+  connection between the file's retirement name and the apply worker before sync.
+  Neither bornSrvStore_take nor bornInstall_renStepAt needs to inspect that guard.
+- Decision (zeldovich-codex-1). Pass the same writer predicate through both transitions,
+  indexed by the running pin and owner. Instantiate it with selectedWriterB at the
+  actual ApplyNames, retaining the prior take law and ordinary rename as specializations.
+  Do not assume a new operation on the store or return the timer share before sync.
