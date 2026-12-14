@@ -504,7 +504,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
     -- (#90 pg26, S7a) the start's guarded clock mirror at `clk` (`clusterAllocNC`'s)
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗
       regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
-      ∃ c : ClusterNames, ⌜c.γk.clk = clk⌝ ∗ ⌜c.γk.lt.D = lt.D ∧ c.γk.lt.mt = lt.mt⌝ ∗ ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
+      ∃ c : ClusterNames, ⌜c.γk.clk = clk⌝ ∗ ⌜c.γk.lt.D = lt.D ∧ c.γk.lt.mt = lt.mt ∧ c.γk.lt.cap = lt.cap⌝ ∗ ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
         -- (F7 S13) with auth on, the KV names' raft log raft's, the client's `etcdKV` and auth history view at
         -- the start (`clusterAllocN`'s auth arm)
@@ -550,7 +550,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
   isplitr
   · ipureintro; exact Hclk
   isplitr
-  · ipureintro; exact Hlt
+  · ipureintro; exact ⟨Hlt.1, Hlt.2, Hcap⟩
   isplitr
   · ipureintro
     exact ⟨Hγ.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.1, Hinj⟩

@@ -42299,3 +42299,9 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   (`examples/etcd/dist/deployment/deployment.go:206-234`): with a no-expiry workload every lease is granted by kind 6
   (alone) or kind 8 (nothing beside it writes keys; LeaseExpiry excluded), at TTL 946080000. Supersedes Session 63's
   `kvInv` conjunct `cap → au` (and `kvInv_capAu`, every `hcapau`), which goes.
+  (Round 4-5, untrusted.) `leaseRightPre`/`leasePromisePre` stay generic in the request type `Q` (fixing it to
+  `w64 × w64` broke unification with `GrpcSpec ?Req ?Rep`): their conjunct is `⌜γk.lt.cap = true → leaseTTLOk q⌝`,
+  `leaseTTLOk {Q} (q : Q) := ∀ h : Q = (w64 × w64), sint.Z (cast h q).1 = 946080000` (LeaseReqOn), read at the grant's
+  type by `leaseTTLOk_iff`. The dist clients' views are uncapped: `clusterStartDCK` exposes `c.γk.lt.cap = lt.cap`,
+  `clusterStartDC_tie` `c.γk.lt.cap = false`; `ltViewOk` and the kind-9 share carry `Γ.kv.lt.cap = false`;
+  `Lease_GrantLive_dist.spec`, `grantPromise.law` and `leaseGrant.spec` take `Γ.kv.lt.cap = true → sint.Z ttl = 946080000`.

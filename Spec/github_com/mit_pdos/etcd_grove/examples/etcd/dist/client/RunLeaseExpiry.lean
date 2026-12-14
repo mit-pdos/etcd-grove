@@ -54,6 +54,8 @@ abbrev RunLeaseExpiry.spec : Prop :=
   Γ.kv.lm = .revocable →
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (the lessor axioms' premise)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
+  -- (#90 D1 (a) P3b) the cluster uncapped: the workload's TTL is free
+  Γ.kv.lt.cap = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ eps ↦*□ addrs ∗ ([∗list] a ∈ addrs, leaseMember (Gg := hG.goose_globalGS) Γ a) ∗
       -- (#90, ledger 2026-12-08) the client's lease right at the view's KV names (its grants')

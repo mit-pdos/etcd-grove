@@ -49,7 +49,9 @@ variable [GooseExts] [GoLocalContext] [GoGlobalContext] [GoSemanticsFunctions]
 /-- **The view's premises** of the client laws (`ClientLaws.lean`) and the client's calls. -/
 def ltViewOk (Γ : DistView) : Prop :=
   Γ.auth = false ∧ Γ.kv.lm = .revocable ∧ (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) ∧
-    errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty
+    errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty ∧
+    -- (#90 D1 (a) P3b) the cluster uncapped (the start's `c.γk.lt.cap = false`): `Grant`'s TTL is free
+    Γ.kv.lt.cap = false
 
 end view
 

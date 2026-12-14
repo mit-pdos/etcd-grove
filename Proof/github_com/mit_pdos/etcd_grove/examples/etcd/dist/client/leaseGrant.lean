@@ -46,7 +46,7 @@ theorem leaseGrant.wp_proof
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
     (wp_Grant_dist : Lease_GrantLive_dist.spec (GF := GF) (hG := hG)) :
     leaseGrant.spec (GF := GF) (hG := hG) := by
-  intro π cl ep V Γ mid ttl hAs hauth hlm hinj
+  intro π cl ep V Γ mid ttl hAs hauth hlm hinj hcap
   wp_start as ⟨Hlt, #Hmc, #HKR⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
@@ -65,7 +65,7 @@ theorem leaseGrant.wp_proof
   ihave #HlcL := leaseClientAtL_of_one cl lp ep V Γ mid $$ Hlc
   ihave #Hτ0 : realTimeLbKO (GF := GF) Γ.kv none $$ []
   · rw [realTimeLbKO_none]; itrivial
-  wp_apply (wp_Grant_dist cl lp [ep] V Γ (· = mid) ctx cd ttl none hlm hauth hinj) $$ [$Hlt]
+  wp_apply (wp_Grant_dist cl lp [ep] V Γ (· = mid) ctx cd ttl none hlm hauth hinj hcap) $$ [$Hlt]
     as %resp %err ⟨Hlt, Hres⟩
   · iframe #
   (try wp_auto)

@@ -107,6 +107,9 @@ abbrev grantPromise.law : Prop :=
   Γ.kv.lm = .revocable →
   Γ.auth = false →
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
+  -- (#90 D1 (a) P3b) at a capped cluster the cap TTL (`leaseGrantLiveM`'s, from the trusted
+  -- `etcdLeaseGrantSpecLiveV`'s `leaseRightPre`)
+  (Γ.kv.lt.cap = true → sint.Z ttl = 946080000) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ realTimeLbO oτ ∗ clockTieInv Γ.kv ∗
       -- (#90, ledger 2026-12-08) the client's lease right at the view's KV names (`Lease_GrantLive_dist`'s): grants,

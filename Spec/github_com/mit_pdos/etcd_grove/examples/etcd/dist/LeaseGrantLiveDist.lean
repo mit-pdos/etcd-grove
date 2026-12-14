@@ -57,6 +57,9 @@ abbrev Lease_GrantLive_dist.spec : Prop :=
   Γ.auth = false →
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (see the docstring)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
+  -- (#90 D1 (a) P3b) at a capped cluster the cap TTL (`leaseGrantLiveM`'s, from the trusted
+  -- `etcdLeaseGrantSpecLiveV`'s `leaseRightPre`)
+  (Γ.kv.lt.cap = true → sint.Z ttl = 946080000) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       leaseClientAtL cl lp eps V Γ M ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗ kvLeaseRight Γ.kv ∗
       realTimeLbKO Γ.kv oτ }}

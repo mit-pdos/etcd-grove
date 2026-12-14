@@ -50,7 +50,7 @@ theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List Log
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
     (Hon : d.cfg.auth = true → cret = 0) :
     ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
-      ∃ c : ClusterNames, clockTieInv (Gg := G) c.γk ∗
+      ∃ c : ClusterNames, ⌜c.γk.lt.cap = false⌝ ∗ clockTieInv (Gg := G) c.γk ∗
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
         (if d.cfg.auth then
@@ -68,9 +68,11 @@ theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List Log
   · iintro %_
     iapply (clockTieXc_intro (Gg := G) k)
     iexact Hm
-  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon k) $$ Htie Hreg Hs with ⟨%c, %hclk, -, H⟩
+  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon k) $$ Htie Hreg Hs with ⟨%c, %hclk, %hlt, H⟩
   imodintro
   iexists c
+  isplitr
+  · ipureintro; exact hlt.2.2
   iframe H
   unfold clockTieInv
   rw [hclk]

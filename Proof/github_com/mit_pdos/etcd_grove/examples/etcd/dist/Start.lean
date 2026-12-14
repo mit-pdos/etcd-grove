@@ -364,7 +364,8 @@ lease right at the view's KV names. -/
 theorem lease_arm [ρ : RemoteGS] {w : Workload} {eps ns : List GoString} (Γ : DistView)
     (hk : w.kind = W64 7 ∨ w.kind = W64 8 ∨ w.kind = W64 9)
     (h8 : w.kind = W64 8 → Γ.kv.lm = .mono) (h9 : w.kind = W64 9 → Γ.kv.lm = .revocable)
-    (hinj : ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) (hauth : Γ.auth = false) :
+    (hinj : ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) (hauth : Γ.auth = false)
+    (hcap : Γ.kv.lt.cap = false) :
     ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ∗
       □ (⌜w.kind = W64 8 ∨ w.kind = W64 9⌝ → kvLeaseRight Γ.kv) ⊢ wlShare (Gg := Gg) w eps ns := by
   rcases hk with h | h | h
@@ -389,7 +390,7 @@ theorem lease_arm [ρ : RemoteGS] {w : Workload} {eps ns : List GoString} (Γ : 
     iintro ⟨#H, #HR⟩
     iexists Γ
     isplitr
-    · ipureintro; exact ⟨hauth, h9 h, hinj⟩
+    · ipureintro; exact ⟨hauth, h9 h, hinj, hcap⟩
     isplitr
     · iapply HR; ipureintro; exact Or.inr h
     · iexact H
@@ -636,7 +637,8 @@ address unset, the remote library's names `ρ` and the orchestrators' and the cl
 theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
-    (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
+    (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj)
+    (Hcap : c.γk.lt.cap = false) :
     ⊢ regCtx (Gg := Gg) -∗ (⌜lmOf d = .revocable⌝ -∗ EtcdGrove.leasetiming.clockTieInv (Gg := Gg) c.γk) -∗
       clusterFactsOf (GF := GF) c false -∗
       etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) -∗
@@ -679,7 +681,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     exact lease_arm c.view hk
       (fun h8 => by show c.γk.lm = _; rw [hlm]; exact lmOf_catchup Hd ⟨w, List.mem_of_getElem? hj, h8⟩)
       (fun h9 => by show c.γk.lm = _; rw [hlm]; exact lmOf_expiry ⟨w, List.mem_of_getElem? hj, h9⟩)
-      hinj.1 rfl
+      hinj.1 rfl Hcap
   -- a lease read's (kind 7) share needs no lease right
   have hlease7 : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w → w.kind = W64 7 →
       ([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a) ⊢
@@ -943,7 +945,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       · rfl
       rw [if_neg (by rw [h8]; decide), if_pos ((d.hasKind_iff _).2 ⟨s, List.mem_of_getElem? hj, hsk⟩)]
     have hΓ : EtcdGrove.leasetiming.ltViewOk c.view :=
-      ⟨rfl, by show c.γk.lm = _; rw [hlm]; exact hlmT, hinj.1, hAs⟩
+      ⟨rfl, by show c.γk.lm = _; rw [hlm]; exact hlmT, hinj.1, hAs, Hcap⟩
     imod (EtcdGrove.leasetiming.lt_alloc (Gg := Gg) ⊤) with ⟨%γ, #Hctx, Hlib, Hb⟩
     -- the nodes' invariant: the clients' KV half at the boot state (no key) and the base's other half
     have hleases : (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))).leases = [] := by
@@ -1035,9 +1037,9 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   imod (EtcdGrove.leasetiming.clusterStartDC_tie (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd)
       (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)) $$ Hreg Hm
-    with ⟨%c, #Htie, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
+    with ⟨%c, %Hcap, #Htie, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
   simp only [ha, Bool.false_eq_true, ↓reduceIte]
-  imod (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg [] Hcf Hetcd Hcs Hsl Hn with ⟨%ρ, HO, HN⟩
+  imod (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc Hcap) $$ Hreg [] Hcf Hetcd Hcs Hsl Hn with ⟨%ρ, HO, HN⟩
   · iintro -
     iexact Htie
   imodintro
