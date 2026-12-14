@@ -364,7 +364,8 @@ theorem lease.lessor.Grant.wp_proof
             hM hdcP (fun hS => hw5 hS ht0) (by by_cases hv : xvMono (xv e) <;> simp [hv])
             (sint.Z (grantTTL mt ttl)) ht0 ht1 hs0 (fun hS hn hsum => hw6 hS ht0 hn hsum)
             (fun _ => ⟨ht0, ht1⟩) τ0 hτa
-            (fun hS => by obtain ⟨hm7, he7⟩ := hw7 hS ht0 ht1; rw [if_pos hm7]; omega))
+            (fun hS => by obtain ⟨hm7, he7⟩ := hw7 hS ht0 ht1; rw [if_pos hm7]; omega)
+            (fun hS => (hw7 hS ht0 ht1).1))
           $$ [$Hrd $Htm $Heh $Hwg $Httl $Hanc $HttlG $Hwit] with ⟨Htm, Hxe, Heh, -⟩
         imodintro; iframe
     iapply fupd_wp

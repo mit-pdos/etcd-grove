@@ -628,7 +628,7 @@ theorem lease.lessor.Renew.wp_proof
             imod (lessorTimeMuT_renewMint (GF := GF) γl M dc id l' t (xv e)
                 (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) ra
                 (sint.Z (if _root_.Perennial.time.Time.after ne e then ne else e).ext' + sint.Z ra.s) ⊤
-                (fun _ _ => CoPset.mem_full) hM' hdc hS (fun h => absurd hem h) hw hlater
+                (fun _ _ => CoPset.mem_full) hM' hdc hS (fun h => absurd hem h) hw hwm hlater
                 (by rw [if_pos hwm]; rfl) (sint.Z t) Htc.1 Htc.2 hs0 (fun _ h => absurd hwm h) c hnw)
               $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc $HtR] with ⟨Htm, Hxe, Hmint⟩
             imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint $HtR] with Hmint
@@ -649,7 +649,7 @@ theorem lease.lessor.Renew.wp_proof
               imod (lessorTimeMuT_renewMint (GF := GF) γl M dc id l' t (xv e)
                   (xv (if _root_.Perennial.time.Time.after ne e then ne else e)) ra
                   (sint.Z (if _root_.Perennial.time.Time.after ne e then ne else e).ext' + sint.Z ra.s) ⊤
-                  (fun _ _ => CoPset.mem_full) hM' hdc hS (fun _ => hW) hw (fun h => absurd h hem)
+                  (fun _ _ => CoPset.mem_full) hM' hdc hS (fun _ => hW) hw hwm (fun h => absurd h hem)
                   (by rw [if_pos hwm]; rfl) (sint.Z t) Htc.1 Htc.2 hs0 (fun _ h => absurd hwm h) c hnw)
                 $$ [$Hrdi $Hf $Hxe $Httl $Hra $Hc $HtR] with ⟨Htm, Hxe, Hmint⟩
               imod (renew_mintPost (GF := GF) γl id oτ0 c t ra.τ Hτ) $$ [$Hlc $Hmint $HtR] with Hmint

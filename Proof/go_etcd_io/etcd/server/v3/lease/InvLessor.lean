@@ -1710,7 +1710,7 @@ def lessorTimeMuX (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) (Z : w
       (xTieAt (sint.Z s) ε (dc ≠ chan.nil) ((T.lookup id).getD 0) (X.lookup id)) id γh q) ∗
     ⌜∀ (id : w64) (v : w64 × w64), X.lookup id = some v → v ≠ xvForever → (H.lookup id).isSome⌝ ∗
     ⌜(xS3 → dc ≠ chan.nil → ∀ (id : w64) (v : w64 × w64), X.lookup id = some v → ¬ Z id → v ≠ xvForever) ∧
-      xTtlCap dc M T⌝ ∗
+      xTtlCap dc M T ∧ xMonoCap γt.cap (dc ≠ chan.nil) Z X⌝ ∗
     xTtlTie M T ∗
     globalAddr _root_.Perennial.time.startNano ↦□ s ∗ primTie γt ε dc q ∗
     dghostVar γt.fz (DFrac.own q.half) (none : Option w64) ∗
