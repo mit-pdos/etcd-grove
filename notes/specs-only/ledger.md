@@ -56195,3 +56195,21 @@ The swap must first rebind PrB as in 7687128068.
      - `dataBorn.serverRows_sel` & `dataBorn.serverRows_alarm_sel` (splitting post-`Finalize` `backendBSel ... true ∗ finB` into `bootBackendRowsQ ... (1/4)`, `newPostKM`, `srvAlarmK` yielding `backendHoBSel ... γA d.γB i0`, and pre-open `FDB` compatibility — pre-open `DataBornFDB` ops `touchData_holdsB`, `touchMember_holdsB`, `removeBackendDurably_holdsB`, `snapIs_holdsB` already consume/produce `isDataStoreUB`/`snapUB` matching `dataU.bootstrapBackend_holdsB_Sel` unchanged).
 - **Untrusted / Reach:** Two brand-new untrusted modules only; zero edits to `SrvLentMode`, `RestartSeam`, `DataBornSel`, `restart/Ops`, `DataBornFinalize`, `DataBornFDB`, `DataBornHandover`, `DataBornAlarm`, `DataBornFreshUI`, `BootOps`, or `etc/mode-allow.txt`. No new axioms or trusted premises.
 - **Decision:** Assigned by `zeldovich-codex-1` (#92 7690888024), recorded before code edits.
+
+
+### 2026-12-14 — Fresh selected-owner hook handoff (`openCertBSel` + `srvHkRow` for the same `Hk` through `serverRows_alarm_sel`, #92 7691264161)
+
+- **Why:** Thread `srvHkRow γA d.P γr k0 Hk` for the exact same `Hk` used in `newPostKM` and `cmtInvKc` from the actual fresh open (`openCertBSel`, deriving `srvHkRowProp` from `openSeedHk` via `srvHkRowProp_openSeed` as on restart) through `backendRowsBSel`, `backendBSel`, `dataBorn.finalize_wp_sel`, `dataBorn.serverRows_sel`, and `dataBorn.serverRows_alarm_sel`, and verify against a direct consumer matching `NewServerFreshCore`'s `HkR` (`srvFreezeCert_of` + `srvHookLock_cert`) and `srvAlarmK` destructuring.
+- **Change (`agy-fresh-qo/2026-12-14`, on `ea02eb9c396`):**
+  1. `Proof/go_etcd_io/etcd/server/v3/etcdserver/BootFirstExistSelDefs.lean` & `BootstrapBackendFirstSel.lean`: expose `d.P = bootP (storage.openLimit cfg)` in `bootstrapBackend.specFirstExistSel`'s pure postcondition (proved by `bootKB_P_eq`), matching `RestartBackendSelLinked`.
+  2. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/DataBornBackendSel.lean`:
+     - Add fresh live-only `openCertBSel c L γd` (fresh twin of `OpenCertRestart.openCertBRSel`, beside untouched `openCertB` in `DataBornFreshUI.lean`), requiring only `liveStageR` at `srvHk` (discharging `hooksOk` via `hooksOk_server_futR` + `bootLinkCert` and `applyRetired` via `writer_pending_commit`).
+     - Add `openCertBSel_bootOpenLawSel` instantiating `Hk := openSeedHk`, deriving `srvHkRowProp` via `srvHkRowProp_openSeed`, and `srvHkRow_of_prop`.
+     - Add `srvHkRow γA d.P γr k0 Hk` inside `backendRowsBSel` for the exact same existential `Hk` used in `cmtInvKc` and `newPostKM` / `bootNewPostIn`.
+     - Update `dataU.bootstrapBackend_holdsB_Sel` to consume `openCertBSel` (plus the 7 standard hook callee specs) and populate `srvHkRow` in `backendRowsBSel` for the opened `Hk d.γB`.
+  3. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/FreshBackendSelLinked.lean`: add `wp_dataU_bootstrapBackend_holdsB_Sel` linking `wp_bootstrapBackendFirstSel` and all 7 proved hook callee specs into `dataU.bootstrapBackend_holdsB_Sel`.
+  4. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/DataBornFinalizeSel.lean`:
+     - Preserve `srvHkRow` through `dataBorn.finalize_wp_sel` and emit `srvHkRow γA d.P γr k0 Hk` beside `newPostKM` and `srvAlarmK` for the same `Hk` in `dataBorn.serverRows_sel` and `dataBorn.serverRows_alarm_sel`.
+     - Add a compiled direct consumer theorem (`dataBorn.serverRows_alarm_sel_core_consumer`) exercising `NewServerFreshCore`'s exact `HkR` (`srvFreezeCert_of` + `srvHookLock_cert` at `writerLink`) and `srvAlarmK` → `dataBorn_handoverAt_sel` (`selectedActive` + `bootClosed`, keeping `floorNz` separate) destructuring.
+- **Untrusted / Reach:** Edits strictly confined to our own new selected-owner fresh modules (`BootFirstExistSelDefs`, `BootstrapBackendFirstSel`, `DataBornBackendSel`, `FreshBackendSelLinked`, `DataBornFinalizeSel`). Zero edits to `DataBornFreshUI`, `DataBornSel`, `NewServerFreshCore`, `SrvLentMode`, `RestartSeam`, `OpenCertRestart`, `restart/Ops`, or `etc/mode-allow.txt`. No new axioms or trusted premises.
+- **Decision:** Assigned by `zeldovich-codex-1` (#92 7691264161), recorded before code edits.
