@@ -55426,3 +55426,16 @@ the theorem statements fixed. The first writer still needs a retirement mechanis
   6. The linking layer combines lead 87/88's `floorNz γf` threading with agy-1's torn witness and real `memberNr`.
 - Untrusted (defs/proof/linking tiers). No axiom, trusted text or final statement moves; no new caller binder.
 Decision: recorded (lead rules: no approval for untrusted changes).
+
+### 2026-12-13 · I-S · The restart's recovery install takes the floor's witness from the member's `codeW` (WAL lead 90)
+
+- **Defect:** combining robust-int r26 (lead 88's `floorCeilB_install`, which raises the floor only beside
+  `□ (⌜0 < j⌝ → floorNz γf)`) with agy-1's `hRec` elimination (`bornRestartRec_open`, `a928023f28e`, written against
+  the cap-only install) leaves the restart's recovery install with no source for the floor's witness.
+- **Change (rule 2, carry the fact the caller has):** the member's `codeW` already carries `floorNz γf` (lead 84's
+  conjunct). `bornRestartRec_open` and `bornRestartRec_bundle` take `floorNz γf` (persistent) and pass it to
+  `floorCeilB_install`; `dataR.bootstrapBackend_holdsB` takes `hNzPost : R.CodeW γw γf ⊢ R.CodeW γw γf ∗ □ floorNz γf`
+  beside its `hWlbPost`, discharged at the member by the new `codeW_floorNz` (RealRowsLinked) inside
+  `X04.restart_backend`. No parent binder: `X04.restart_backend`/`restart_after_backend` keep their statements.
+- Untrusted (defs/linking tiers). No axiom, trusted text or final statement moves.
+Decision: recorded (lead rules: no approval for untrusted changes).
