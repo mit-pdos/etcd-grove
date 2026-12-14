@@ -345,22 +345,22 @@ theorem cPost_true_cases (Pre Post : IProp GF) (φ : Prop) :
 /-- (d6 round (B) B2, layer C) **The apply thread's backend facts, pool and link halves, lent from its part of
 `s.be`** (`srvBeOwn_pool` with `srvBeOwn`'s last two conjuncts, the lend flag's half and the unbumped witness, which
 the hook's triple and the close take). -/
-theorem srvBeOwn_poolL (s : Loc) (E : apply.AEnv GF) :
-    srvBeOwn (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗
+theorem srvBeOwnLent_poolL (s : Loc) (E : apply.AEnv GF) :
+    srvBeOwnLent (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗
       backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ lendHalf lw false ∗ unbumpWit lw ∗
       (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ lendHalf lw false -∗ unbumpWit lw -∗
-        srvBeOwn s E lw) := by
+        srvBeOwnLent s E lw) := by
   iintro H
-  iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ, Hlh, Hub⟩
+  iunfold srvBeOwnLent at H
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, Hlh, Hub⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
   iframe Hro Hpl Hrt Hlh Hub
   iintro Hpl Hrt Hlh Hub
-  iunfold srvBeOwn
+  iunfold srvBeOwnLent
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh HrQ Hlh Hub
+  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hlh Hub
   ipureintro; exact Hd
 
 

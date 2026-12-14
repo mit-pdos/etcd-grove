@@ -51,6 +51,28 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
+/-- Entries can change both the log and the auth state. The backend and its
+observer stay with this generation for the whole batch. -/
+theorem SnapshotRow.lendApply [go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    (R : SnapshotRow (GF := GF)) (s : Loc) (E : apply.AEnv GF) (γw : GName)
+    (x : apply.ApplyKV) (sa : auth.AuthState) :
+    srvApplyKVM s E γw γA lw x sa (R.be s E lw) ⊢
+      srvApplyKVM s E γw γA lw x sa (srvBeOwnLent s E lw) ∗
+      (∀ (x' : apply.ApplyKV) (sa' : auth.AuthState),
+        srvApplyKVM s E γw γA lw x' sa' (srvBeOwnLent s E lw) -∗
+        srvApplyKVM s E γw γA lw x' sa' (R.be s E lw)) := by
+  simp only [srvApplyKVM_true]
+  iintro H
+  icases srvApplyKVOn_beOwn s E γw x sa _ $$ H with ⟨Hbe, Hback⟩
+  icases (R.view s E lw).1 $$ Hbe with ⟨Hbo, Hown⟩
+  isplitl [Hbo Hback]
+  · iapply Hback $$ %(srvBeOwnLent s E lw) Hbo
+  iintro %x' %sa' H
+  icases srvApplyKVOn_beOwn s E γw x' sa' _ $$ H with ⟨Hbo, Hback⟩
+  iapply Hback $$ %(R.be s E lw)
+  iapply (R.view s E lw).2
+  iframe Hbo Hown
+
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
 /-- **`applyAll.specBatch`**, at a restart point (R2d'a swap batch 3, 2026-11-06: the restart form,
@@ -220,11 +242,13 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     ihave #HsupC := ciLoadSupC_batch (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st γn rtm rt n ms
       $$ [Hsup Hraise Hrt]
     · iframe Hsup Hraise Hrt
+    icases (SnapshotRow.physical hPers hImg hj hx hSnap).lendApply s E ρ.wait x sa $$ HKV with ⟨HKV, Hrow⟩
     wp_apply hAE1
       $$ [Hrtm Hai Hat Hcs Hcv Hst Hbe Happ Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
       as ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %ai', %at', %a', %t', %cs', %g', Hai, Hat, Hcs, #Hcv', Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hmr, Hao, #HWA',
         ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #HsupC', %Hpost⟩
     · iframe #; iframe
+    ihave HKV := Hrow $$ %x' %sa' HKV
     iunfold srvGoResLp at Hgr
     icases Hgr with ⟨Hgr, Hbr, -⟩
     iunfold srvFS at Hfs
