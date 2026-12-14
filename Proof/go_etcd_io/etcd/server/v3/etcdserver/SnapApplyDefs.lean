@@ -335,7 +335,12 @@ after its log `A'`), the apply thread's share of the new backend's open token by
 the mode, `kvModel γr.kv A'`, and its compaction revision, no closer, the KV `□ isMvcc`.) -/
 def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
-    (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc) :
+    (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
+    -- (D1, 2026-12-14; ledger "Amendment D1 specSnapM") the new generation's CI pair predicate, hook predicate and
+    -- batch-lock data family (`isServerM`'s, `srvStopChans`'s; defaults `srvCIP`, `hookSpec`, `metaTMR`)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
     IProp GF :=
   iprop(∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
       (st' : ApplyState) (d' : mvcc.KBReal) (x' : apply.ApplyKV) (cs' : Loc) (L : List w64),
@@ -347,7 +352,7 @@ def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
       (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L) ∧
       -- (I-L; D67 lead 10) `ci.be = s.be` at the new backend (`ci.SetBackend(newbe)`, `s.be = newbe`)
       b' = srvBeIface d'.be⌝ ∗
-    isServerM s γ' ci TM' E' ρ γr ∗
+    isServerM s γ' ci TM' E' ρ γr (CIP := CIP) (HkS := HkS) (TMs := TMs) ∗
     epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
@@ -355,7 +360,7 @@ def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') ∗ srvRestM E' γr k0 A' ∗
     -- (the mvcc merge) `lean`'s `srvKVCloserW s E'` was here: over the API the close right is the
     -- apply thread's `mvccOpen` (`srvApplyKVM`'s `cmpOwn`)
-    srvStopChans γr.raft.raft.cl γ' d' ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗
+    srvStopChans γr.raft.raft.cl γ' d' TMs ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗
     monoNatAuthOwn γt 1 (uint.nat sv.Metadata'.Index' + 1) ∗
     backend.bPath d'.γB.db bp ∗ backend.bFile d'.γB bp ∗
     trLive γn t c L ∗
@@ -366,26 +371,39 @@ def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
 auth state (the state after `A'`). -/
 abbrev srvSnapAppliedOn (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
-    (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc) :
+    (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
+    -- (D1, 2026-12-14; ledger "Amendment D1 specSnapM") the new generation's CI pair predicate, hook predicate and
+    -- batch-lock data family (`isServerM`'s, `srvStopChans`'s; defaults `srvCIP`, `hookSpec`, `metaTMR`)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
     IProp GF :=
-  srvSnapAppliedG s ep sv γ ci E ρ γr k0 d A' ss bp γt γn t c rs idm lp al ast cl
+  srvSnapAppliedG s ep sv γ ci E ρ γr k0 d A' ss bp γt γn t c rs idm lp al ast cl CIP HkS TMs
 
 /-- **`specSnapM`'s post, by the mode** (F9): lean's `srvSnapApplied` off, `srvSnapAppliedOn`
 on. -/
 def srvSnapAppliedM (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
-    (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc) :
+    (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
+    -- (D1, 2026-12-14; ledger "Amendment D1 specSnapM") the new generation's CI pair predicate, hook predicate and
+    -- batch-lock data family (`isServerM`'s, `srvStopChans`'s; defaults `srvCIP`, `hookSpec`, `metaTMR`)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
     IProp GF :=
-  srvSnapAppliedOn s ep sv γ ci E ρ γr k0 d A' ss bp γt γn t c rs idm lp al ast cl
+  srvSnapAppliedOn s ep sv γ ci E ρ γr k0 d A' ss bp γt γn t c rs idm lp al ast cl CIP HkS TMs
 
 /-- **`srvSnapAppliedG` is `srvSnapAppliedM` in a mode the server runs in.** -/
 theorem srvSnapAppliedM_of_G (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) {k0 : Nat} (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
-    (hany : E.authMode ≠ .any) :
+    (hany : E.authMode ≠ .any)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
     srvSnapAppliedG (GF := GF) s ep sv γ ci E ρ γr k0 d A' ss bp γt γn t c rs idm lp al
-        ast cl ⊢
-      srvSnapAppliedM s ep sv γ ci E ρ γr k0 d A' ss bp γt γn t c rs idm lp al ast cl := by
+        ast cl CIP HkS TMs ⊢
+      srvSnapAppliedM s ep sv γ ci E ρ γr k0 d A' ss bp γt γn t c rs idm lp al ast cl CIP HkS TMs := by
   -- (no-mode N3 m5a) the mode index is unused
   exact .rfl
 
