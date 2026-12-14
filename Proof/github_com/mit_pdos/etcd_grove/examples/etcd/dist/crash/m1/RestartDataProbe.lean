@@ -23,20 +23,20 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.storage.b
 variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
-variable {u : Nat} {r : GName × Ino × Option Nat × GName}
+variable {u : Nat} {r : GName × Ino × Option Nat × GName} {owner : Option GName}
 
 /-- I-F. Start the member probe, leaving the running store its half at the same history. -/
 theorem bornRunProbe_open (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.run u r) ⊢ |==>
+    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false owner) ⊢ |==>
       ∃ (R : Roots) (jd jm : Ino) (hm : NamesH) (q : Qp), ⌜(c.dd, jd) ∈ R ∧ RootsOk R⌝ ∗
         Robust.dataPin g.γR R ∗ osPathS (L := Robust.atCtxD L) R (child c.dd go!"member") DFrac.discard jm ∗
         osNames (L := Robust.atCtxD L) jm (.except [go!"snap"]) (DFrac.own (1 : Qp).half) hm ∗
         WalFs.tmpEnt (hG := ⟨G, Robust.atCtxD L⟩) (hm.cur !! go!".touch") ∗
         osCallPerm (L := Robust.atCtxD L) (callKey R c.dd) q ∗
         dataRepB c eqD L g γd γf WLb ∗
-        ghostVar g.γv (1 : Qp).half (BornPh.running none (some (jm, hm)) u r) := by
+        ghostVar g.γv (1 : Qp).half (BornPh.running none (some (jm, hm)) u r false owner) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
@@ -50,7 +50,7 @@ theorem bornRunProbe_open (c : DataNU) (eqD : backend.Data → backend.Data → 
   icases snapCallCB_lend c L R jd hf.1 $$ Hsc with ⟨%q, Hq, Hsc, %hR⟩
   ihave Ht := touchLeft_tmpB L hm $$ Htm
   ihave #Hm := memberPathB L R c.dd jd jm hR hf.1 $$ H1
-  imod ghostVar_update_halves (BornPh.running none (some (jm, hm)) u r) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod ghostVar_update_halves (BornPh.running none (some (jm, hm)) u r false owner) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imodintro
   iexists R, jd, jm, hm, q
   iframe HpR Hm Hh Ht Hq Hv
@@ -60,7 +60,7 @@ theorem bornRunProbe_open (c : DataNU) (eqD : backend.Data → backend.Data → 
   iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
-  iexists (BornPh.running none (some (jm, hm)) u r)
+  iexists (BornPh.running none (some (jm, hm)) u r false owner)
   iframe Hv'
   isimp only [BornPh.run, BornPh.inst]
   iframe Htr
@@ -77,11 +77,11 @@ theorem bornRunProbe_open (c : DataNU) (eqD : backend.Data → backend.Data → 
 theorem bornRunProbe_step (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) (J : Ino) (h : NamesH) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h)) u r) ⊢
+    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h)) u r false owner) ⊢
       osNames (L := Robust.atCtxD L) J (.except [go!"snap"]) (DFrac.own (1 : Qp).half) h ∗
       ∀ h' : NamesH, ⌜touchOk J h h'⌝ -∗
         osNames (L := Robust.atCtxD L) J (.except [go!"snap"]) (DFrac.own (1 : Qp).half) h' ==∗
-        dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h')) u r) := by
+        dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h')) u r false owner) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv⟩
   iunfold dataRepB at Hrep
@@ -96,7 +96,7 @@ theorem bornRunProbe_step (c : DataNU) (eqD : backend.Data → backend.Data → 
   subst jm; subst hm
   isplitl [Hcm]; · iexact Hcm
   iintro %h' %hok Hcm
-  imod ghostVar_update_halves (BornPh.running none (some (J, h')) u r) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod ghostVar_update_halves (BornPh.running none (some (J, h')) u r false owner) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imodintro
   iframe Hv
   iunfold dataRepB
@@ -104,7 +104,7 @@ theorem bornRunProbe_step (c : DataNU) (eqD : backend.Data → backend.Data → 
   iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
-  iexists (BornPh.running none (some (J, h')) u r)
+  iexists (BornPh.running none (some (J, h')) u r false owner)
   iframe Hv'
   isimp only [BornPh.run, BornPh.inst]
   iframe Htr
@@ -131,11 +131,11 @@ theorem bornRunProbe_step (c : DataNU) (eqD : backend.Data → backend.Data → 
 theorem bornRunProbe_close (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) (J : Ino) (h : NamesH) (R0 : Roots) (q : Qp) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h)) u r) ∗
+    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h)) u r false owner) ∗
       Robust.dataPin g.γR R0 ∗ osNames (L := Robust.atCtxD L) J (.except [go!"snap"]) (DFrac.own (1 : Qp).half) h ∗
       WalFs.tmpEnt (hG := ⟨G, Robust.atCtxD L⟩) (h.cur !! go!".touch") ∗
       osCallPerm (L := Robust.atCtxD L) (callKey R0 c.dd) q ⊢ |==>
-      (dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.run u r)) := by
+      (dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false owner)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro ⟨Hrep, Hv, #Hp0, Hh, Ht, Hq⟩
   iunfold dataRepB at Hrep
@@ -153,7 +153,7 @@ theorem bornRunProbe_close (c : DataNU) (eqD : backend.Data → backend.Data →
   ihave Hsc := snapCallCB_close c L R jd hf.1 q $$ [Hsc Hq]
   · iframe Hsc Hq
   ihave Htm := tmp_touchLeftB L h $$ Ht
-  imod ghostVar_update_halves (BornPh.run u r) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod ghostVar_update_halves (BornPh.running none none u r false owner) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imodintro
   iframe Hv
   iunfold dataRepB
@@ -161,7 +161,7 @@ theorem bornRunProbe_close (c : DataNU) (eqD : backend.Data → backend.Data →
   iframe Hd Hl1 Hl2 Hpv Hrow
   iexists n
   iframe Hn Hpf
-  iexists (BornPh.run u r)
+  iexists (BornPh.running none none u r false owner)
   iframe Hv'
   isimp only [BornPh.run, BornPh.inst]
   iframe Htr
@@ -181,7 +181,7 @@ theorem bornRunProbe_lend (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     letI : GooseLocalGS GF := Robust.atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     dataStoreB c img eqD L g γd γf WLb ⊢
       osNamesLend J (.except [go!"snap"]) (1 : Qp).half (touchOk J)
-        (fun h => ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h)) u r)) := by
+        (fun h => ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h)) u r false owner)) := by
   letI : GooseLocalGS GF := Robust.atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro #Hs
@@ -189,7 +189,7 @@ theorem bornRunProbe_lend (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   icases Hs with ⟨#Hinv, -, -⟩
   unfold osNamesLend
   iintro !> %A %h %β %β' %hn %hsplit Hv
-  iapply osAUnc_coiter _ _ _ (ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h)) u r)) osAuMask
+  iapply osAUnc_coiter _ _ _ (ghostVar g.γv (1 : Qp).half (BornPh.running none (some (J, h)) u r false owner)) osAuMask
     $$ [] [Hv]
   rotate_left
   · iexact Hv

@@ -503,7 +503,8 @@ abbrev dataR.bootstrapBackend.specPrQ (R : ImgR GF) (W : RestartWI GF) (DM : Res
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     (S : GName → GName → IProp GF) (rd : Bool) (q : Qp)
     (Pr : ReqNames → ApplyNames → GMap GoString backend.BktData → IProp GF)
-    (LkP : ReqNames → TLink GF → IProp GF) : Prop :=
+    (LkP : ReqNames → TLink GF → IProp GF)
+    (HkOk : ReqNames → ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop := fun _ _ _ _ => True) : Prop :=
   ∀ (ρo : ReqNames) (N : Nat) (γw γd γf : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   N + 7 + bootWB ≤ backend.wbInit →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
@@ -528,6 +529,7 @@ abbrev dataR.bootstrapBackend.specPrQ (R : ImgR GF) (W : RestartWI GF) (DM : Res
             (∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J) (Lk := Lk)
             (rd := rd) ∗
           bootBackendNewIn γ.cl N γA d Dn (some i) (Ir := Ir) (Pr := Pr ρo γA) (Hk := Hk) ∗
+          ⌜HkOk ρo γA d.P Hk⌝ ∗
           □ RestartTmp.dbCert γ r Dn ∗ (□ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j ∨ ImgR.NRB R hG.goose_localGS γf) ∗
           □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) ∗
           bootMetaAtRT0Q γA d.γB d.P d.be bk.be' ∗
@@ -858,6 +860,29 @@ structure RestartHyps (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
       dataR.bootstrapBackend.spec R W DM cfg γ S rd
   dProbe : dataR.memberWritable.spec DM cfg
   /-- I-S. D61 establishes the live snapshot directory handle when the store begins running. -/
+  dSnapDir : ∀ (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
+    DM.Qd γd γf γB i D ⊢ DM.Qd γd γf γB i D ∗
+      ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
+        snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
+
+/-- **The restart walk's hypotheses at split-share `q`, installed `Pr`, link cert `LkP`, and hook-cert law `HkOk`**
+(selected-owner restart port; exact twin of `RestartHyps` using `dataR.bootstrapBackend.specPrQ`). -/
+structure RestartHypsPrQ (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
+    (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) (rd : Bool) (q : Qp)
+    (Pr : ReqNames → ApplyNames → GMap GoString backend.BktData → IProp GF)
+    (LkP : ReqNames → TLink GF → IProp GF)
+    (HkOk : ReqNames → ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop := fun _ _ _ _ => True) : Prop where
+  wExist : walR.Exist.spec R cfg
+  wUnsaved : walR.Unsaved.spec R cfg
+  wDirW : walR.dirW.spec R cfg
+  wOpen : walR.open.spec R W cfg
+  wToC : walR.toC.law R W WOc γ.cl cfg id
+  wRows : walR.rows.law W WOc CU cfg id γ.cl
+  dDirs : ∃ (M S : GName → GName → IProp GF),
+    dataR.touchDir.spec R cfg M ∧ dataR.bootstrapSnapshot.spec cfg M S ∧
+      dataR.bootstrapBackend.specPrQ R W DM cfg γ S rd q Pr LkP HkOk
+  dProbe : dataR.memberWritable.spec DM cfg
   dSnapDir : ∀ (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
     DM.Qd γd γf γB i D ⊢ DM.Qd γd γf γB i D ∗
       ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗

@@ -849,6 +849,30 @@ instance curOwn_timeless (γ : ApplyNames) : Timeless (curOwn (GF := GF) γ) := 
 def applyThread (γ : ApplyNames) (s : ApplyState) : IProp GF :=
   iprop(ghostVar γ.st (1 : Qp).half s ∗ curOwn γ)
 
+/-- **Split apply-thread ownership** at arbitrary fraction `q` of `γ.cur` (state half stays `1/2`;
+plain `applyThread` stays unchanged at `1/2`, coinciding definitionally at `q = 1/2` via `applyThreadQ_half`). -/
+def applyThreadQ (γ : ApplyNames) (q : Qp) (s : ApplyState) : IProp GF :=
+  iprop(ghostVar γ.st (1 : Qp).half s ∗ ghostVar γ.cur q γ.ph)
+
+instance applyThreadQ_timeless (γ : ApplyNames) (q : Qp) (s : ApplyState) :
+    Timeless (applyThreadQ (GF := GF) γ q s) := by
+  unfold applyThreadQ; infer_instance
+
+theorem applyThreadQ_half (γ : ApplyNames) (s : ApplyState) :
+    applyThread (GF := GF) γ s ⊣⊢ applyThreadQ γ (1 : Qp).half s :=
+  .rfl
+
+/-- Optional split apply-thread ownership: `none` reduces definitionally to plain `applyThread`
+(preserving syntactic `iframe` matching on all existing callers), while `some q` is `applyThreadQ γ q`. -/
+abbrev applyThreadOpt (γ : ApplyNames) (qo : Option Qp) (s : ApplyState) : IProp GF :=
+  match qo with
+  | none => applyThread γ s
+  | some q => applyThreadQ γ q s
+
+theorem applyThreadOpt_eq_Q (γ : ApplyNames) (qo : Option Qp) (s : ApplyState) :
+    applyThreadOpt (GF := GF) γ qo s = applyThreadQ γ (qo.getD (1 : Qp).half) s := by
+  cases qo <;> rfl
+
 /-- **A batch lock's registration** (persistent; S7f): the physical names `γ.ph` are in the
 protocol's registry. -/
 def applyRegd (γ : ApplyNames) : IProp GF :=
@@ -907,6 +931,24 @@ theorem consInv_open (γ : ApplyNames) (Lk : TLink GF := TLink.triv) :
   iunfold consInv at Hi
   icases Hi with ⟨%π, %l, %s, %mi, %w, Hc', Hi, Hr, #Hir, HL⟩
   iunfold curOwn at Hc
+  icombine Hc Hc' gives %Heq
+  obtain ⟨-, rfl⟩ := Heq
+  icases consParts_ph γ l s mi w $$ [$Hi $Hr] with ⟨Hi, Hr⟩
+  iunfold curOwn
+  iframe Hc Hc'
+  iexists l, s, mi, w
+  iframe Hi Hr Hir HL
+
+/-- Opening `consInv` with ANY fraction `q` of `γ.cur` (agreement only, never mutates `γ.cur`). -/
+theorem consInv_openQ (γ : ApplyNames) (q : Qp) (Lk : TLink GF := TLink.triv) :
+    consInv (GF := GF) γ Rw Lk ∗ ghostVar γ.cur q γ.ph ⊢
+      ghostVar γ.cur q γ.ph ∗ curOwn γ ∗
+      ∃ (l : List ApplyPhys) (s : ApplyState) (mi : w64) (w : Bool),
+        (consInvAt γ s mi w ∨ consFrozen γ s mi w) ∗ consRest γ l (ciEff γ s.k) ∗
+        □ Rw.IR s.eff s.p ∗ consLk γ Lk s := by
+  iintro ⟨Hi, Hc⟩
+  iunfold consInv at Hi
+  icases Hi with ⟨%π, %l, %s, %mi, %w, Hc', Hi, Hr, #Hir, HL⟩
   icombine Hc Hc' gives %Heq
   obtain ⟨-, rfl⟩ := Heq
   icases consParts_ph γ l s mi w $$ [$Hi $Hr] with ⟨Hi, Hr⟩

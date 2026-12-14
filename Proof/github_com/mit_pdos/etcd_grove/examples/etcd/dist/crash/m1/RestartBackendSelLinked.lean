@@ -29,7 +29,9 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertRestart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartBackendPrLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartSnapshotLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartHypsLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPrFinalize
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartRowsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWalLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartToCLinked
@@ -184,7 +186,8 @@ theorem dataR.bootstrapBackend_holdsB_Sel
       (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB c L g ss)
     dataR.bootstrapBackend.specPrQ R W (restartDMBSel c img eqD WLb γ0 L) cfg γ S rd (1 : Qp).half.half
       (fun ρo γA => srvPr (readNamesAt γ ρo) k0 γA.ph.ls)
-      (fun ρo Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 (readNamesAt γ ρo) k0 γl⌝)) := by
+      (fun ρo Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 (readNamesAt γ ρo) k0 γl⌝))
+      (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) k0 γA.m0.1 Hk) := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   haveI := hT
@@ -359,9 +362,11 @@ theorem dataR.bootstrapBackend_holdsB_Sel
     HopenC HclB Himg0M Hsrl' Hkv'
   let PrA : ApplyNames → GMap GoString backend.BktData → IProp GF := fun γA => srvPr γr k0 γA.ph.ls
   have eLaw0 : bootOpenLawRP c.cl (bootP (storage.openLimit cfg)) md0 D0 (writerLink L0 γr' k0 γl) Ir
-      (fun _ _ => iprop(True)) (fun γA => srvPr (GF := GF) γr' k0 γA.ph.ls) (fun _ => True) ⊢
+      (fun _ _ => iprop(True)) (fun γA => srvPr (GF := GF) γr' k0 γA.ph.ls)
+      (fun Hk => ∀ γB, srvHkRowProp (GF := GF) (bootP (storage.openLimit cfg)) γr' k0 (metaIdx D0) (Hk γB)) ⊢
     bootOpenLawRP c.cl (bootP (storage.openLimit cfg)) md0 D0 Lk Ir
-      (fun _ _ => iprop(True)) PrA (fun _ => True) :=
+      (fun _ _ => iprop(True)) PrA
+      (fun Hk => ∀ γB, srvHkRowProp (GF := GF) (bootP (storage.openLimit cfg)) γr k0 (metaIdx D0) (Hk γB)) :=
     BIBase.Entails.rfl
   ihave #Hlaw0 := eLaw0 $$ Hlaw0'
   -- Concrete recovery mode family & frames over `pendingMd`
@@ -396,11 +401,14 @@ theorem dataR.bootstrapBackend_holdsB_Sel
   let Rk : IProp GF := iprop(£ 1 ∗ £ 1 ∗ £ 1 ∗ £ 1)
   let Kp : IProp GF := iprop(srvLive ρ1 ∗ ghostVar γi0 1 (0 : Ino) ∗ token γo' ∗ monoNatAuthOwn γc' 1 0 ∗ £ 1)
   have hS := hSpecVse γw γd γf N γ.cl D0 (metaIdx D0, metaTermOf D0) Rk Lk Ir
-    (fun _ _ => iprop(True)) PrA (fun _ => True)
+    (fun _ _ => iprop(True)) PrA
+    (fun Hk => ∀ γB, srvHkRowProp (GF := GF) (bootP (storage.openLimit cfg)) γr k0 (metaIdx D0) (Hk γB))
     (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
     md0 Qu0 Qc0 QcS Qc0Out QcSOut Qs Kp ((some D0 : Option Data) ≠ none)
     srvRowShare (some (1 : Qp).half)
-    bmJ QuJ QcJ QcJOut QrJ PrA (fun _ => True) (fun j D => dbCertS c.γ (some (uint.nat j)) D)
+    bmJ QuJ QcJ QcJOut QrJ PrA
+    (fun j Hk => ∀ γB, srvHkRowProp (GF := GF) (bootP (storage.openLimit cfg)) γr k0 j (Hk γB))
+    (fun j D => dbCertS c.γ (some (uint.nat j)) D)
     hlen hwne hcfg hwb trivial (by unfold fracRest srvRowShare; exact Qp.half_add_half 1) bootQMono_true
     (bornExistHalf_trueR hEx cfg js hs D0 hname)
   iapply wp_ncfupd_post _ _ rfl
@@ -514,10 +522,12 @@ theorem dataR.bootstrapBackend_holdsB_Sel
         hOn hSave hPut hUR hID hName hSafe hQtrue hlim hfacts $$
         HopenC HclB HimgJM Hsrl' Hkv'
       have eLawJ : bootOpenLawRFP c.cl (bootP (storage.openLimit cfg)) (bmJ p.1 Dj) Dj (writerLink L0 γr' k0 γl) Ir
-          (fun _ _ => iprop(True)) (fun γA => srvPr (GF := GF) γr' k0 γA.ph.ls) (fun _ => True) ⊢
+          (fun _ _ => iprop(True)) (fun γA => srvPr (GF := GF) γr' k0 γA.ph.ls)
+          (fun Hk => ∀ γB, srvHkRowProp (GF := GF) (bootP (storage.openLimit cfg)) γr' k0 (metaIdx Dj) (Hk γB)) ⊢
         bootOpenLawRFP c.cl (bootP (storage.openLimit cfg)) (bmJ p.1 Dj) Dj Lk Ir
-          (fun _ _ => iprop(True)) PrA (fun _ => True) :=
-        BIBase.Entails.rfl
+          (fun _ _ => iprop(True)) PrA
+          (fun Hk => ∀ γB, srvHkRowProp (GF := GF) (bootP (storage.openLimit cfg)) γr k0 p.1 (Hk γB)) := by
+        rw [hmiJ]; exact BIBase.Entails.rfl
       ihave #HlawJ := eLawJ $$ HlawJ'
       isimp only [hdd] at Hheld
       ihave Hheld' := storage.snapHeldQ_frame (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1)
@@ -635,7 +645,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel
   icases Hr with (%herr | ⟨%herr, Hcw, (⟨Hfalse, -⟩ | ⟨%p, #Hpp, %bk, %γA, %cil, %d, %Dn, Hbk, %hpp, ⟨%co, Hsn⟩, Hwb, Hbranch⟩)⟩)
   · iintro Hnc; imodintro; iframe Hnc; iapply HΦ; ileft; ipureintro; exact herr
   · iintro Hnc; iexfalso; iexact Hfalse
-  obtain ⟨hbeF, hbeT, hbd⟩ := hpp
+  obtain ⟨hbeF, hbeT, hbd, hdP⟩ := hpp
   have hbeTrue : bk.beExist' = true := by
     cases h : bk.beExist' with
     | false => exact absurd (hbeF h) hD0ne
@@ -698,6 +708,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel
     · iunfold bootBackendRowsRXQ
       iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 Hrt0 H12 H13 H14 H15 H16 H18
       iexists js; iexact Hbp
+    isplitr; · ipureintro; dsimp only; rw [hdP, hγm0]; exact hγA.2.2 d.γB
     isplitr
     · iintro !> %j %hrj
       isimp only [hrj] at HprovLb
@@ -766,6 +777,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel
     · iunfold bootBackendRowsRXQ
       iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 Hrt0 H12 H13 H14 H15 H16 H18
       iexists J1; iexact Hbp
+    isplitr; · ipureintro; dsimp only; rw [hdP, hγm0]; exact hγA.2 d.γB
     isplitr
     · iintro !> %j %hrj
       cases hrj
@@ -838,7 +850,8 @@ theorem restart_backend_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
     dataR.bootstrapBackend.specPrQ R (seamWI c d bl i L cfg)
       (restartDMBSel C (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L) cfg γ S true (1 : Qp).half.half
       (fun ρo γA => srvPr (readNamesAt γ ρo) c.γ.boot.length γA.ph.ls)
-      (fun ρo Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 (readNamesAt γ ρo) c.γ.boot.length γl⌝)) := by
+      (fun ρo Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 (readNamesAt γ ρo) c.γ.boot.length γl⌝))
+      (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) c.γ.boot.length γA.m0.1 Hk) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   have hT : ThreadBoundLe etcdDistGF (2 ^ 29) := ⟨by rw [ht]; unfold etcdThreads; omega⟩
@@ -972,6 +985,7 @@ theorem restart_walk_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
           ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (dB : mvcc.KBReal) (Dn : backend.Data)
             (i0 : Fs.Ino) (Hk : backend.Data → IProp etcdDistGF),
             DM.Qd γd γf dB.γB i0 Dn ∗
+            ⌜srvHkRowProp dB.P (readNamesAt γ ρo) c.γ.boot.length γA.m0.1 Hk⌝ ∗
             (WP (App (App (Val (@! bootstrapWALFromSnapshot)) (Val #cfg)) (Val #bkl))
             {{ rv, ∃ (bw : Loc) (v : bootstrappedWAL) (h : WalH etcdDistGF) (σ : StorContents) (Hs : WalHist) (cid : w64),
                   ⌜rv = PairV #bw #(GoInterface.nil)⌝ ∗
@@ -999,7 +1013,7 @@ theorem restart_walk_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
   · iframe Hfg Hlc HS Hcw Hrcpt HLB; iframe #
     ipureintro; exact ⟨hcfg, hPin, srvLink γ lw, γl, rfl⟩
   icases Hr with (%hne | ⟨%heq, Hcw, %bk, %γA, %cil, %dB, %Dn, %i0, %r0, %so, %A, %u, %Hk,
-      Hbk, ⟨%hbeT, %hbd, %hm0⟩, Hsnap, %hshape, #Hrec, %hsoLe, -, Hrows, Hnew, #Hdb, #Hprov, #HSD, #HMR,
+      Hbk, ⟨%hbeT, %hbd, %hm0⟩, Hsnap, %hshape, #Hrec, %hsoLe, -, Hrows, Hnew, %hHkOk, #Hdb, #Hprov, #HSD, #HMR,
       ⟨%hLen, %hRest, -⟩, -, -, -, -, HQd⟩)
   · iapply HΦ; ileft; ipureintro; exact hne
   iapply HΦ
@@ -1007,6 +1021,7 @@ theorem restart_walk_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
   isplitr; · ipureintro; exact heq
   iexists bk, γA, cil, dB, Dn, i0, Hk
   isplitl [HQd]; · iExactEq HQd; rfl
+  isplitr; · ipureintro; exact hHkOk
   let Cw := catchUpStore (seamCatch c d bl i L cfg) c.γ.cl (memberIdD d i)
   let WOc := catchUpRecord Cw
   have hOpen := restart_wal_open c d bl i (pinInputs a) L cfg hc
@@ -1032,6 +1047,229 @@ theorem restart_walk_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
   iexists bw, v, h, σ, Hs, cid
   iframe Hbw Hbk Hrows Hnew HrOk Harea HRR HWOh
   ipureintro; exact ⟨rfl, Hv, Hσ⟩
+
+/-- I-F, I-B. Post-open member directory probe at `restartDMBSel` (any `owner`). -/
+theorem restartDMBSel_memberWritable (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
+    dataR.memberWritable.spec (hG := ⟨G, atCtx L⟩)
+      (restartDMBSel (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L) cfg := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  letI : ∀ γf j, Timeless (codeLbStar c d i (pinInputs a) L γf j) := codeLbStar_timeless c d i a L
+  let cD := memberDataNU c d bl i
+  let lb := codeLbStar c d i (pinInputs a)
+  have hdd : cD.dd = cfg.DataDir' := hc.1.symm
+  have hWrite := walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable (hG := hG)
+  intro γd γf γB i0 D
+  simp only [restartDMBSel]
+  iintro %Φ ⟨#Hpkg, ⟨%owner, Hrun⟩, Hlb, Hsn⟩ HΦ
+  iunfold bornRunCode at Hrun
+  icases Hrun with ⟨%g, %u, %r, %hx, #Hs, Hv, #Hrh⟩
+  ihave #Hh := dataStoreB_hand cD (image c d bl) sameImage L g γd γf (lb L γf) $$ Hs
+  iunfold dataHandB at Hh
+  icases Hh with ⟨#Hrest, -⟩
+  iunfold restHB at Hrest
+  icases Hrest with ⟨#Hos, -, -, %R0, %M0, #Hp0, -, #Hsi, -⟩
+  ihave #Hs2 := Hs
+  iunfold dataStoreB at Hs2
+  icases Hs2 with ⟨#Hinv, %hst, -⟩
+  have hlen : (Fs.child cD.dd go!"member").length < 2 ^ 60 := by
+    have h6 : (go!"member" : GoString).length = 6 := by decide
+    have hddLen : cD.dd.length < 3800 := hst.2.2.1
+    simp only [Fs.child, List.length_append, List.length_cons, h6]
+    omega
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (Hrep | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  imod bornRunProbe_open (owner := owner) cD sameImage L g γd γf (lb L γf) $$ [Hrep Hv]
+    with ⟨%R, %jd, %jm, %h, %q, %hr, #HpR, #Hm, Hh, Ht, Hq, Hrep, Hv⟩
+  · iframe Hrep Hv
+  imod Hclose $$ [Hrep] with -
+  · inext; ileft; iexact Hrep
+  ihave %eR := dataPin_agreeB g.γR R0 R $$ Hp0 HpR
+  subst R0
+  ihave #Hp := rootPathB L R cD.dd jd hr.2 hr.1
+  icases Robust.osPathS_cleanAbsT R cD.dd _ jd $$ Hp with ⟨-, %hcl⟩
+  icases Fs.osPathS_callKey R cD.dd _ jd $$ Hp with ⟨-, %hkey⟩
+  ihave Hq := Fs.osCallPerm_congr q (hkey go!"member").symm $$ Hq
+  ihave #HL := bornRunProbe_lend (owner := owner) cD (image c d bl) sameImage L g γd γf (lb L γf) jm $$ Hs
+  imodintro
+  iframe Hnc
+  iapply wp_ncfupd_post _ _ rfl
+  rw [← hdd, WalFs.join_child hcl Robust.nameOk_memberT]
+  have hw := hWrite (Fs.child cD.dd go!"member") R jm DFrac.discard (.except [go!"snap"])
+    (1 : Qp).half (1 : Qp).half q h (fun h => ghostVar g.γv (1 : Qp).half (BornPh.running none (some (jm, h)) u r false owner))
+    hlen (by simp [Fs.NameSet.Mem]) (Qp.half_add_half 1)
+  wp_apply hw $$ [Hq Hh Hv Ht] as %err ⟨#He, -, Hq, %h', Hh, Hv, Ht, -⟩
+  · iframe Hq Hh Hv Ht
+    iframe #
+  iintro Hnc
+  ihave Hq := Fs.osCallPerm_congr q (hkey go!"member") $$ Hq
+  imod inv_acc CoPset.subseteq_top $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi with (Hrep | ⟨#Hcr, -⟩)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
+  imod bornRunProbe_close (owner := owner) cD sameImage L g γd γf (lb L γf) jm h' R q $$ [Hrep Hv Hh Ht Hq] with ⟨Hrep, Hv⟩
+  · iframe Hrep Hv HpR Hh Ht Hq
+  imod Hclose $$ [Hrep] with -
+  · inext; ileft; iexact Hrep
+  imodintro
+  iframe Hnc
+  iapply HΦ
+  iframe He Hlb Hsn
+  iexists owner
+  iunfold bornRunCode
+  iexists g, u, r
+  iframe Hs Hv Hrh
+  ipureintro; exact hx
+
+/-- I-S. Snapshot directory handle at `restartDMBSel`. -/
+theorem restartDMBSel_snapDir (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
+    (hc : (member c d bl i (pinInputs a)).cfgOk cfg)
+    (hloc : c.γ.snapLoc (memberIdD d i) = some (memberDataNU c d bl i).γsd) :
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    let DM := restartDMBSel (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L
+    ∀ (γd γf : GName) (γB : backend.BNames) (j : Fs.Ino) (D : backend.Data),
+      DM.Qd γd γf γB j D ⊢ DM.Qd γd γf γB j D ∗
+        ∃ γs : GName, ⌜c.γ.snapLoc (memberIdD d i) = some γs⌝ ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM { c.γ with reg := r }) (DM.Rm γd γf) := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro DM γd γf γB j D
+  simp only [DM, restartDMBSel]
+  have hsd : config.snapDirOf (memberDataNU c d bl i).dd = config.snapDirOf cfg.DataDir' :=
+    congrArg config.snapDirOf hc.1.symm
+  rw [← hsd]
+  iintro ⟨Hc, #Hlb, #Hsd⟩
+  iframe Hc Hlb Hsd
+  iexists (memberDataNU c d bl i).γsd
+  isplitr; · ipureintro; exact hloc
+  iExactEq Hsd; rfl
+
+/-- I-B, I-L, I-S, I-W, I-F, I-CU. **Full selected-owner `bootstrap(cfg)` linked end-to-end through `bootOkRK`**
+at quarter-share (`qo := some (1/4)`), `Pr := srvPr`, `Lk := writerLink`, and `HkOk := srvHkRowProp`
+(using `bootstrap.wp_restartWalkQ`, `bootstrappedCluster.Finalize.wp_proofPr`, `srvPr_rbUpdS_memBkts`,
+`bootRestartG.confState_wp`, and `bootRestartG.okRKQ`), leaving only `hso` and live-only `hOpenCertSel`. -/
+theorem restart_boot_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (r : GName)
+    (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
+    (hbl : 0 < c.γ.cl.bootLen)
+    (hc : (member c d bl i (pinInputs a)).cfgOk cfg)
+    (hloc : c.γ.snapLoc (memberIdD d i) = some (memberDataNU c d bl i).γsd)
+    (hso : storage.snapOpensOk)
+    (hOpenCertSel : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      ⊢ openCertBRSel (memberDataNU c d bl i) L)
+    (ρo : ReqNames) (N : Nat) (dir : w64 → List GoString) (ps : List w64)
+    (γw γd γf lw γl : GName) (Ir : backend.BNames → IProp etcdDistGF)
+    (hPin : RestartTmp.kvPin { c.γ with reg := r } ρo.rd.kv)
+    (Hvs : c.γ.vs = ps) (Hvsb : c.γ.vs = bootGo.ps U cfg.InitialClusterToken')
+    (Hpsne : ps ≠ []) (Hpsnd : ps.Nodup) (Hps0 : W64 0 ∉ ps) (Hidps : memberIdD d i ∈ ps)
+    (Hlog : srvBootLogOk ps c.γ.boot)
+    (Hid : memberIdD d i = bootGo.id cfg U) (HidOk : bootGo.idRaftOk cfg U)
+    (Hdir : ∀ f ∈ ps, ((memBoot c.γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))
+    (Hcok : bootCfgOk cfg) (Hfnc : cfg.ForceNewCluster' = false) (Hns : cfg.UnsafeNoFsync' = false)
+    (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (Hlen : cfg.DataDir'.length < 2 ^ 60)
+    (HN : N + 7 + bootWB ≤ backend.wbInit) :
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    letI : MemStorReg etcdDistGF := ⟨r⟩
+    let R := member c d bl i (pinInputs a)
+    let W := seamWI c d bl i L cfg
+    let C := memberDataNU c d bl i
+    let DM := restartDMBSel C (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L
+    let γ := { c.γ with reg := r }
+    let Lk : TLink etcdDistGF := writerLink (srvLink (GF := etcdDistGF) γ lw) (readNamesAt γ ρo) c.γ.boot.length γl
+    {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        R.CodeW (atCtx L) γw γf ∗ R.CodeD (atCtx L) γd γf ∗ W.sdAt γw γd γf ∗
+        memberReceipt R (atCtx L) γw γd ∗
+        threadTok ∗ zapLoggerOk cfg.Logger' ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := etcdDistGF)⌝ ∗
+        bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗ memStorCells (∅ : GMap Loc MemStorNamesRec) ∗
+        srvTermPos γ.cl ∗
+        Lk.B ∗ □ (∀ γB : backend.BNames, Ir γB) ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗
+        □ kvInv ⟨γ, [], W64 0⟩ ρo.rd.kv }}
+      (App (Val (@! bootstrap)) (Val #cfg))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+          ∃ (γB : backend.BNames) (i0 : Fs.Ino) (h : WalH etcdDistGF) (σ : StorContents) (Hs : WalHist) (idx : w64)
+            (A : List EntryModel) (D : backend.Data) (mb : Membership) (u : Bool)
+            (Hk : backend.Data → IProp etcdDistGF),
+            ⌜σ.b ≤ uint.nat idx ∧ uint.nat idx ≤ σ.commit ∧ γ.cl.bootLen ≤ σ.commit ∧
+              uint.nat idx = A.length ∧ imageRestAtOn ρo.rd.kv γ.boot idx A A D ∧
+              imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
+              (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
+                ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+              claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
+            srvRLogLb ⟨γ, [], W64 0⟩ A ∗
+            mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
+            (⌜idx = W64 0⌝ ∨ srvCIPair γ.cl idx (metaTermOf D)) ∗
+            confAt γ.cl (uint.nat idx) mb ∗ confRowW γ.cl idx D mb ∗
+            bootOkRK cfg γ (memberIdD d i) N dir σ Hs idx A D ∅ b (some i0) (Lk := Lk) (Ir := Ir)
+              (hw := some h) (γo := some γB) (rd := true)
+              (Pr := fun γA => srvPr (readNamesAt γ ρo) c.γ.boot.length γA.ph.ls)
+              (Hk := Hk)
+              (HkOk := fun γA P Hk => srvHkRowProp P (readNamesAt γ ρo) c.γ.boot.length γA.m0.1 Hk)
+              (qo := some (1 : Qp).half.half) ∗
+            ⌜idx = metaIdx D⌝ ∗ (∃ w : Loc, W.WOh γw w h σ Hs idx) ∗ DM.Qd γd γf γB i0 D ∗
+            memStorCells (∅ : GMap Loc MemStorNamesRec)) }} := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  letI : MemStorReg etcdDistGF := ⟨r⟩
+  let R := member c d bl i (pinInputs a)
+  let W := seamWI c d bl i L cfg
+  let C := memberDataNU c d bl i
+  let DM := restartDMBSel C (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L
+  let γ := { c.γ with reg := r }
+  let Cw := catchUpStore (seamCatch c d bl i L cfg) c.γ.cl (memberIdD d i)
+  let WOc := catchUpRecord Cw
+  let CU := fun (w : WalAbs) (j : w64) => catchUpCommitGe w (uint.nat j) ∧ γ.cl.bootLen ≤ (walLastRead w).commit
+  have Hbnd : threadBound etcdDistGF ≤ backend.rdPoolN := by
+    change @ThreadGS.threadBound etcdDistGF (atCtx L).goose_threadGS ≤ 2 ^ 28
+    have : (atCtx L).goose_threadGS = L.goose_threadGS := rfl
+    rw [this, ht]; exact Nat.le_refl _
+  obtain ⟨M, hTouchM, hSnap⟩ := restart_data_prefix c d bl i a L cfg hc
+  let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
+    dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
+    (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
+  have hBoot := restart_backend_Sel c d bl i a L cfg r ht hb hc hso hOpenCertSel
+  have hH : RestartHypsPrQ R W DM WOc CU cfg γ (memberIdD d i) true (1 : Qp).half.half
+      (fun ρo γA => srvPr (readNamesAt γ ρo) c.γ.boot.length γA.ph.ls)
+      (fun ρo Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 (readNamesAt γ ρo) c.γ.boot.length γl⌝))
+      (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) c.γ.boot.length γA.m0.1 Hk) :=
+    ⟨restart_wal_exist c d bl i (pinInputs a) L cfg hc,
+     restart_wal_unsaved c d bl i (pinInputs a) L cfg hc,
+     restart_wal_dirW c d bl i (pinInputs a) L cfg hc,
+     restart_wal_open c d bl i (pinInputs a) L cfg hc,
+     restart_toC c d bl i L cfg (pinInputs a) rfl,
+     restart_rows c d bl i L cfg hbl,
+     ⟨M, S, restart_touch c d bl i a L cfg hc M hTouchM, hSnap, hBoot⟩,
+     restartDMBSel_memberWritable c d bl i a L cfg hc,
+     restartDMBSel_snapDir c d bl i a L cfg r hc hloc⟩
+  have hCU := walCatchUpCUG_linked R W Cw WOc cfg γ (restart_catch_laws c d bl i L cfg (pinInputs a))
+  have hWalk := bootstrap.wp_restartWalkQ walkR.callees_linked bootstrappedCluster.wp_FinalizePr
+    R W DM WOc CU catchUpRelR cfg U γ (memberIdD d i) true (1 : Qp).half.half
+    (fun ρo γA => srvPr (readNamesAt γ ρo) c.γ.boot.length γA.ph.ls)
+    (fun ρo Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 (readNamesAt γ ρo) c.γ.boot.length γl⌝))
+    (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) c.γ.boot.length γA.m0.1 Hk)
+    (fun ρo γA rB => srvPr_rbUpdS_memBkts (readNamesAt γ ρo) c.γ.boot.length γA.ph.ls rB)
+    hH hCU ρo N dir ps γw γd γf
+    (writerLink (srvLink (GF := etcdDistGF) γ lw) (readNamesAt γ ρo) c.γ.boot.length γl) Ir
+    hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk Hdir Hcok Hfnc Hns Hwd Hlen Hbnd HN
+  iintro %Φ Hpre HΦ
+  iapply hWalk $$ [Hpre] HΦ
+  icases Hpre with ⟨#Hpkg, Hcw, Hcd, Hsd, Hrcpt, Htok, #Hzlg, Hfg, #Hvoff, #Hro, Hrauth, HMc, #Htp, HLB, #HIr, #Hsrl, #Hkv⟩
+  iframe Hpkg Hcw Hcd Hsd Hrcpt Htok Hzlg Hfg Hvoff Hro Hrauth HMc Htp HLB HIr Hsrl Hkv
+  iintro !>; ipureintro; exact ⟨srvLink γ lw, γl, rfl⟩
 
 end X04
 end memberSel

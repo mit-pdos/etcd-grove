@@ -754,7 +754,11 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none)
     (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
-    (γo : Option backend.BNames := none) (rd : Bool := false) : IProp GF :=
+    (γo : Option backend.BNames := none) (rd : Bool := false)
+    (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True))
+    (HkOk : ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop := fun _ _ _ => True)
+    (qo : Option Qp := none) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -915,7 +919,7 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- loads nothing before the apply loop; with the load's supply (`ciLoadSup`: the stored pair a
     -- committed entry and the boot index, `boot_mint`'s), which the loaded state has outright. Until then
     -- `applyThread γA ⟨γA.m0.1, γA.m0.1, W64 0, false⟩`, false of that recovery
-    "Hthr" ∷ (∃ k : w64, applyThread γA ⟨k, γA.m0.1, W64 0, false⟩ ∗ ⌜k = γA.m0.1 ∨ k = W64 0⌝ ∗
+    "Hthr" ∷ (∃ k : w64, applyThreadOpt γA qo ⟨k, γA.m0.1, W64 0, false⟩ ∗ ⌜k = γA.m0.1 ∨ k = W64 0⌝ ∗
       ciLoadSup γ.cl γA ⟨k, γA.m0.1, W64 0, false⟩) ∗
     -- (R2c review, F1: the applying index and term are the apply loop's own fields, which
     -- `NewConsistentIndex` leaves at 0 and `SetBackend` does not set: as on a first start)
@@ -991,8 +995,12 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- backend's reader pool itself, for `buildConfStateFromV3store`'s read; until then the raw slots
     -- (`backend.newPostK`), from which `NewServer` built the pool (`boot_storageR`)
     -- (B4-R R4 point 3, Q4) at the open's mode tag `t` (`none` plain, `bootOkR`; `some i0` the crash-mode open's)
-    "Hnew" ∷ bootNewPoolM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D t ∗
+    "Hnew" ∷ (match t with
+      | none => bootNewPoolM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D none
+      | some _ => bootNewPoolM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D t (Pr γA) Hk ∗
+          ⌜HkOk γA d.P Hk⌝) ∗
     -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at `D`'s claim
     "Hck" ∷ dghostVar γA.ph.ck (DFrac.own (1 : Qp).half)
       (claimOfP d.P D) ∗

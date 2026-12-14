@@ -286,7 +286,7 @@ abbrev bootstrapBackend.specVseSel (cfg : go_etcd_io.etcd.server.v3.config.Serve
     (QuJ QcJ QcJOut : w64 → ApplyNames → ApplyPhys → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (QrJ : w64 → Data → Fs.Ino → IProp GF)
     (Pr1 : ApplyNames → GMap GoString backend.BktData → IProp GF)
-    (HkOk1 : (backend.BNames → backend.Data → IProp GF) → Prop)
+    (HkOk1 : w64 → (backend.BNames → backend.Data → IProp GF) → Prop)
     (RecPost : w64 → Data → IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   cfg.DedicatedWALDir' ≠ [] →
@@ -355,7 +355,7 @@ abbrev bootstrapBackend.specVseSel (cfg : go_etcd_io.etcd.server.v3.config.Serve
             dghostVar πJ.wr (DFrac.own 1) false -∗
             ghostVar γA.cur (1 : Qp).half.half.half γA.ph -∗
             |NC={⊤}=>
-              bootOpenLawRFP cl (bootP (storage.openLimit cfg)) (bmJ p.1 Dj) Dj Lk Ir Q Pr1 HkOk1 ∗
+              bootOpenLawRFP cl (bootP (storage.openLimit cfg)) (bmJ p.1 Dj) Dj Lk Ir Q Pr1 (HkOk1 p.1) ∗
               (∀ (P : BParams) (W Pk : BNames → IProp GF),
                 bkRecPartsQ cfg p.1 Dj γo ((md0 γ0 π0).at i0).tagOf s1R js FR c2 s2
                   (bmJ p.1 Dj γA πJ) (QuJ p.1 γA πJ) (QcJ p.1 γA πJ) (QrJ p.1 Dj) P W Pk) ∗
@@ -396,7 +396,8 @@ abbrev bootstrapBackend.specVseSel (cfg : go_etcd_io.etcd.server.v3.config.Serve
             bootBackendNewInMSel cl N γA d D ((md0 γ0 π0).at i0).tagOf (Ir := Ir) (Q := Q) (Pr := Pr0 γA) (Hk := Hk d.γB)))) ∨
          (∃ p : w64 × w64, PostPair p ∗
           ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (Dn : backend.Data),
-            bkl ↦ bk ∗ ⌜(bk.beExist' = false → D = ∅) ∧ (bk.beExist' = true → xb) ∧ bootBackendDataR γA Dn⌝ ∗
+            bkl ↦ bk ∗ ⌜(bk.beExist' = false → D = ∅) ∧ (bk.beExist' = true → xb) ∧ bootBackendDataR γA Dn ∧
+              d.P = bootP (storage.openLimit cfg)⌝ ∗
             (∃ co : Option CSC, ownSnapCC bk.snapshot' (DFrac.own 1)
               ⟨none, some ⟨co, some p.1, some p.2, []⟩, []⟩) ∗
             backend.wbTok d.γB ∗
@@ -413,7 +414,7 @@ abbrev bootstrapBackend.specVseSel (cfg : go_etcd_io.etcd.server.v3.config.Serve
                 renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1)
                   (config.backendPathOf cfg.DataDir') ∗
                 ∃ (γA0 : ApplyNames) (πJ : ApplyPhys) (Hk : backend.BNames → backend.Data → IProp GF) (is i1 : Fs.Ino),
-                  ⌜γA = γA0.withPh (futPhys πJ d.γB) ∧ HkOk1 Hk⌝ ∗
+                  ⌜γA = γA0.withPh (futPhys πJ d.γB) ∧ HkOk1 p.1 Hk⌝ ∗
                   bootBackendRowsRXQ cfg bk γA (1 : Qp).half.half cil d cl
                     (openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
                       (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
@@ -1602,7 +1603,7 @@ theorem bootstrapBackend.wp_proofVseSel (cfg : go_etcd_io.etcd.server.v3.config.
     R1 = RecPost p.1 D1 ∧
     bm1 = bmJ p.1 D1 γA π1 ∧ Qc1 = QuJ p.1 γA π1 ∧ Qo1' = QcJOut p.1 γA π1 ∧ Qr1 = QrJ p.1 D1 ∧
     Ir = Ir1 ∧ Q = Qm1 ∧
-    Pr1' = (fun γB' => Pr1 (γA.withPh (futPhys π1 γB'))) ∧ HkOk1 Hk1
+    Pr1' = (fun γB' => Pr1 (γA.withPh (futPhys π1 γB'))) ∧ HkOk1 p.1 Hk1
   ihave HWpre : iprop(WPre ∗ XE beE) $$ [HWpre HXE]
   · iframe HWpre HXE
   wp_apply (hRS b bh cil beE (srvCIP cl γ0.reg γ0.dn) γA ⟨m0.1, m0.1, W64 0, false⟩ (W64 0) γB
@@ -2113,7 +2114,7 @@ theorem bootstrapBackend.wp_proofVseSel (cfg : go_etcd_io.etcd.server.v3.config.
         iframe Hpp
         iexists _, γA, cil, bootKB γB b gx (storage.openLimit cfg), D
         iframe «$r0» Hsn
-        isplitr; · ipureintro; exact ⟨hbeE.1, hbeE.2, hm0, rfl⟩
+        isplitr; · ipureintro; exact ⟨hbeE.1, hbeE.2, ⟨hm0, rfl⟩, bootKB_P_eq γB b gx (storage.openLimit cfg)⟩
         isplitl [Hwb2]; · iunfold backend.wbTok; iexact Hwb2
         ileft
         iframe HRk HKp
@@ -2258,7 +2259,7 @@ theorem bootstrapBackend.wp_proofVseSel (cfg : go_etcd_io.etcd.server.v3.config.
           iframe Hpp
           iexists _, γA, cil, bootKB γB b gx (storage.openLimit cfg), D
           iframe «$r0» Hsn
-          isplitr; · ipureintro; exact ⟨hbeE.1, hbeE.2, hm0, rfl⟩
+          isplitr; · ipureintro; exact ⟨hbeE.1, hbeE.2, ⟨hm0, rfl⟩, bootKB_P_eq γB b gx (storage.openLimit cfg)⟩
           isplitl [Hwb2]; · iunfold backend.wbTok; iexact Hwb2
           ileft
           iframe HRk HKp
@@ -2395,7 +2396,7 @@ theorem bootstrapBackend.wp_proofVseSel (cfg : go_etcd_io.etcd.server.v3.config.
         iframe Hpp
         iexists _, γA2, cil, bootKB γB2 b2 gxJ (storage.openLimit cfg), Dj
         iframe «$r0» Hsn
-        isplitr; · ipureintro; exact ⟨hbeE.1, hbeE.2, by rw [hγA2m]; exact hmJ, hπJrk.symm⟩
+        isplitr; · ipureintro; exact ⟨hbeE.1, hbeE.2, ⟨by rw [hγA2m]; exact hmJ, hπJrk.symm⟩, bootKB_P_eq γB2 b2 gxJ (storage.openLimit cfg)⟩
         isplitl [Hwb1N]; · iunfold backend.wbTok; iexact Hwb1N
         iright
         iframe HRJ Hren
@@ -2539,7 +2540,7 @@ theorem bootstrapBackend.wp_proofVseSel (cfg : go_etcd_io.etcd.server.v3.config.
           iframe Hpp
           iexists _, γA2, cil, bootKB γB2 b2 gxJ (storage.openLimit cfg), Dj
           iframe «$r0» Hsn
-          isplitr; · ipureintro; exact ⟨hbeE.1, hbeE.2, by rw [hγA2m]; exact hmJ, hπJrk.symm⟩
+          isplitr; · ipureintro; exact ⟨hbeE.1, hbeE.2, ⟨by rw [hγA2m]; exact hmJ, hπJrk.symm⟩, bootKB_P_eq γB2 b2 gxJ (storage.openLimit cfg)⟩
           isplitl [Hwb1N]; · iunfold backend.wbTok; iexact Hwb1N
           iright
           iframe HRJ Hren

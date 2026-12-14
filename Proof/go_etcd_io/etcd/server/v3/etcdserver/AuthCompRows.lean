@@ -168,9 +168,10 @@ snapshot path's `srvSnapOwn`). A first start's `applyBuiltC` is its instance `A�
 (`applyBuiltR_first`). -/
 def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV)
-    (A₀ : List EntryModel) (ai : w64) (rt₀ : w64) (lw : GName) : IProp GF :=
+    (A₀ : List EntryModel) (ai : w64) (rt₀ : w64) (lw : GName)
+    (qo : Option Qp := none) : IProp GF :=
   iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool) (g₀ : w64) (sa₀ : auth.AuthState),
-    applyThread γ st₀ ∗
+    applyThreadOpt γ qo st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
     applyBackend γ ci b ∗ ⌜srvBeTie E b⌝ ∗ ciApplying ci a t ∗
     -- I-L. Keep the exact term of the restored HardState until run starts.

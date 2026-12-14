@@ -39,19 +39,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **Split apply-thread ownership** at arbitrary fraction `q` of `γ.cur` (state half stays `1/2`;
-plain `applyThread` stays unchanged at `1/2`). -/
-def applyThreadQ (γ : ApplyNames) (q : Qp) (s : ApplyState) : IProp GF :=
-  iprop(ghostVar γ.st (1 : Qp).half s ∗ ghostVar γ.cur q γ.ph)
-
-instance applyThreadQ_timeless (γ : ApplyNames) (q : Qp) (s : ApplyState) :
-    Timeless (applyThreadQ (GF := GF) γ q s) := by
-  unfold applyThreadQ; infer_instance
-
-theorem applyThreadQ_half (γ : ApplyNames) (s : ApplyState) :
-    applyThread (GF := GF) γ s ⊣⊢ applyThreadQ γ (1 : Qp).half s :=
-  .rfl
-
 theorem applyThread_splitQ (γ : ApplyNames) (s : ApplyState) :
     applyThread (GF := GF) γ s ⊣⊢
       applyThreadQ γ (1 : Qp).half.half s ∗ ghostVar γ.cur (1 : Qp).half.half γ.ph := by
@@ -83,24 +70,6 @@ theorem applyThread_of_Q18 (γ : ApplyNames) (s : ApplyState) :
   iintro ⟨H1, H2, H3⟩
   ihave Hq := (applyThreadQ_split γ (1 : Qp).half.half s).2 $$ [$H1 $H2]
   iapply (applyThread_splitQ γ s).2 $$ [$Hq $H3]
-
-/-- Opening `consInv` with ANY fraction `q` of `γ.cur` (agreement only, never mutates `γ.cur`). -/
-theorem consInv_openQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (Lk : TLink GF := TLink.triv) :
-    consInv (GF := GF) γ Rw Lk ∗ ghostVar γ.cur q γ.ph ⊢
-      ghostVar γ.cur q γ.ph ∗ curOwn γ ∗
-      ∃ (l : List ApplyPhys) (s : ApplyState) (mi : w64) (w : Bool),
-        (consInvAt γ s mi w ∨ consFrozen γ s mi w) ∗ consRest γ l (ciEff γ s.k) ∗
-        □ Rw.IR s.eff s.p ∗ consLk γ Lk s := by
-  iintro ⟨Hi, Hc⟩
-  iunfold consInv at Hi
-  icases Hi with ⟨%π, %l, %s, %mi, %w, Hc', Hi, Hr, #Hir, HL⟩
-  icombine Hc Hc' gives %Heq
-  obtain ⟨-, rfl⟩ := Heq
-  icases consParts_ph γ l s mi w $$ [$Hi $Hr] with ⟨Hi, Hr⟩
-  iunfold curOwn
-  iframe Hc Hc'
-  iexists l, s, mi, w
-  iframe Hi Hr Hir HL
 
 /-- `boot_mint` at any fraction `q` of `γ.cur`. -/
 theorem boot_mintQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (Lk : TLink GF := TLink.triv) :
@@ -349,6 +318,33 @@ theorem wp_ci_getAtQ {Rw : TRow GF} [go_etcd_io.etcd.server.v3.etcdserver.cindex
   iunfold applyMetaAt
   isplitr; · ipureintro; exact Hb
   iframe Hslot Hmb
+
+/-- `wp_ci_get` at any fraction `q` of `γ.cur`. -/
+theorem wp_ci_getQ {Rw : TRow GF} (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
+    (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (q : Qp) (ci : Loc) (b : GoInterface) (rt : w64)
+    (st : ApplyState) (hp : st.pending = false) (Lk : TLink GF := TLink.triv)
+    (hM : lkMoveK γ Lk iprop(True) := by exact lkMoveK_triv _) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThreadQ γ q st ∗ applyBackend γ ci b ∗
+      ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt)) -∗
+      (applyThreadQ γ q (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt -∗ Φ #(ciEff γ st.k)) -∗
+      WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
+        (Val #())) {{ Φ }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hbe, Hrt, #HP0⟩ HΦ
+  iunfold applyBackend at Hbe
+  icases Hbe with ⟨Hown, Hmb⟩
+  iunfold applyMeta at Hmb
+  icases Hmb with ⟨%γB, %Pb, %bl, %Hn, Hat⟩
+  iapply wp_ci_getAtQ (Lk := Lk) (M := iprop(True)) (hM := hM) hC P γ q ci γB Pb bl b rt st hp $$
+      [Hst Hown Hat Hrt] [HΦ]
+  · iframe Hpkg Hci Hinv Hst Hown Hat Hrt HP0
+  iintro ⟨Hst, Hown, Hat, Hrt, -⟩
+  iapply HΦ
+  iframe Hst Hrt
+  iunfold applyBackend; iframe Hown
+  iunfold applyMeta; iexists γB, Pb, bl; isplitr; · ipureintro; exact Hn
+  iexact Hat
 
 /-- `ci_reset_au` at any fraction `q` of `γ.cur`. -/
 theorem ci_reset_auQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (hs : bootWinSt γ s)

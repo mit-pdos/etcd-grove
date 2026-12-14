@@ -162,10 +162,13 @@ having built the pool itself for `buildConfStateFromV3store`'s read (`bootstrap.
 2026-12-05, coordinator-E #50 7433436655) The claim tokens but the members buckets', whose are permanent
 (`rbNoClaim`, made by the restart's `Finalize`, for `buildConfStateFromV3store`'s read and the server's backend facts). -/
 def bootNewPoolM [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : backend.BNames)
-    (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) (t : Option Fs.Ino) :
+    (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) (t : Option Fs.Ino)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) :
     IProp GF :=
   -- (D11 (b) layer 2, ledger 2026-12-11) the backend at its hooks' held resources (`newPostKM`'s)
-  iprop(backend.isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ backend.isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
+  iprop(backend.isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b Pr Hk ∗
+    backend.isStopChansM γ P (W γ) (Pk γ) b t Pr ∗ K γ ∗
     backend.bViewC γ 1 (backend.vData P (D, ⟨∅, W64 0⟩)) true ∗ backend.plHook γ func.nil ∗
     backend.rbOwn γ (backend.rbData P D) ∗ backend.rdPool γ P b ∗ backend.rdTok γ P b ∗
     backend.rdAuth γ P b ∗ backend.rdStock γ P b ∗

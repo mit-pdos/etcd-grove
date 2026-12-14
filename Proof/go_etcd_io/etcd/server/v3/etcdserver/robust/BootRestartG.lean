@@ -55,6 +55,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootParts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalProbeLent
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.WalRestartBoot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
 
 @[expose] public section
 
@@ -325,6 +326,24 @@ theorem bootBackendRowsRAtX_pure (cfg : go_etcd_io.etcd.server.v3.config.ServerC
   · ipureintro
     exact ⟨Hbe.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
 
+/-- `bootBackendRowsRAtXQ`'s pure part (split-share twin of `bootBackendRowsRAtX_pure`). -/
+theorem bootBackendRowsRAtXQ_pure (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
+    (γA : ApplyNames) (q : Qp) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) (Hp : IProp GF) (Lk : TLink GF) {rd : Bool} :
+    bootBackendRowsRAtXQ (GF := GF) cfg bk γA q cil d cl t Hp Lk rd ⊢
+      bootBackendRowsRAtXQ cfg bk γA q cil d cl t Hp Lk rd ∗
+      ⌜bk.be' = interface.mkOk
+          (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be ∧
+        d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI⌝ := by
+  iintro H
+  iunfold bootBackendRowsRAtXQ at H
+  iNamed H
+  isplitl
+  · iunfold bootBackendRowsRAtXQ
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HbootRT0 HmetaSnap HhkAt Hbfile
+    ipureintro; exact ⟨Hci, HγB, Hbe⟩
+  · ipureintro
+    exact ⟨Hbe.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
+
 /-- `bootBackendRowsRAtX` is monotone in its path row. -/
 theorem bootBackendRowsRAtX_mono (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
     (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) (Hp Hp' : IProp GF) (Lk : TLink GF) {rd : Bool} :
@@ -527,13 +546,15 @@ theorem bootRestartG.confState_wp [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
     (hBCS : buildConfStateFromV3store.spec (GF := GF) (hG := hG))
     (hT : threadBound GF ≤ backend.rdPoolN) (lg : Loc) (d : mvcc.KBReal) (W Pk : backend.BNames → IProp GF)
     (N : Nat) (D : backend.Data) (tg : Option Fs.Ino) (hdec : membership.membersDecode (backend.rbData d.P D))
-    (hm : d.P.has mvcc.membersBI) (hmr : d.P.has mvcc.membersRemovedBI) :
+    (hm : d.P.has mvcc.membersBI) (hmr : d.P.has mvcc.membersRemovedBI)
+    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : backend.BNames → backend.Data → IProp GF := fun _ _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜lg ≠ null⌝ ∗ threadTok ∗
-        bootNewPostIn d.γB d.P W Pk (bootLeft N) d.be D tg ∗ backend.rbNoClaim d.γB d.P membership.memberBkts }}
+        bootNewPostIn d.γB d.P W Pk (bootLeft N) d.be D tg Pr Hk ∗ backend.rbNoClaim d.γB d.P membership.memberBkts }}
       (App (App (Val (@! buildConfStateFromV3store)) (Val #lg))
         (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface)))
-    {{ (cs : raftpb.ConfState), RET #cs; threadTok ∗ bootNewPoolM d.γB d.P W Pk (bootLeft N) d.be D tg ∗
+    {{ (cs : raftpb.ConfState), RET #cs; threadTok ∗ bootNewPoolM d.γB d.P W Pk (bootLeft N) d.be D tg (Pr d.γB) (Hk d.γB) ∗
         ∃ keys : List w64,
           ⌜(∀ k, k ∈ keys ↔ ((membership.membersOfBk (backend.rbData d.P D)).1 !! k).isSome) ∧ keys.Nodup ∧
             cs = { (zero_val raftpb.ConfState) with Voters' := cs.Voters', Learners' := cs.Learners' }⌝ ∗
@@ -542,7 +563,7 @@ theorem bootRestartG.confState_wp [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
   iintro %Φ ⟨#Hpkg, %Hlg, Htok, Hn, #HnNC⟩ HΦ
   iunfold bootNewPostIn at Hn
   icases Hn with ⟨#HBS, HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HCl, HOk⟩
-  ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HBS
+  ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ (Pr d.γB) $$ HBS
   icases (backend.rbOwnIn_split_compl d.γB membership.memberBkts (backend.rbData d.P D)).1 $$ HRB
     with ⟨HRm, HRo⟩
   iapply wp_fupd
@@ -552,7 +573,7 @@ theorem bootRestartG.confState_wp [mvcc_sem : go_etcd_io.etcd.server.v3.storage.
   icases (backend.bOpen_one_pool d.γB).1 $$ HO with ⟨HOh, HOp, HOs⟩
   icases backend.bkRPool_intro d.γB d.P d.be $$ [HPool HOp] with ⟨HkP, HO1, HO2⟩
   · iframe HOp; iexact HPool
-  wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (fun _ => iprop(True)) (backend.rbData d.P D) hdec hm hmr) $$ [Htok HkP HRm]
+  wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (Pr d.γB) (backend.rbData d.P D) hdec hm hmr) $$ [Htok HkP HRm]
     as %cs ⟨HkP, Htok, HRm, Hcs⟩
   · iframe HkP Htok HRm HB HnNC
     ipureintro; exact Hlg
@@ -646,7 +667,7 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
   iunfold bootPathRow at Hpath
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hcid Hclg Hvcn
     Hrms Hmembers HclBe Hmem HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt
-    Hnew Hck Hlate Hpath Hbfile Hdirs Hrcd
+    Hck Hlate Hpath Hbfile Hdirs Hrcd
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr
   · iexact Hprt
@@ -679,8 +700,97 @@ theorem bootRestartG.okRK [inj : go.BasicIntoValInj]
   · ipureintro; exact HγB
   isplitr
   · ipureintro; exact Hbe
+  isplitl [Hnew]
+  · isplitl [Hnew]; · iexact Hnew
+    ipureintro; trivial
   isplitr
   · ipureintro; exact ⟨hm0, hi, hrk0⟩
+  ipureintro; exact hγo
+
+/-- **`bootRestartG.okRK` at split-share `applyThreadQ … q` and installed `(Pr, Hk)`**
+(selected-owner restart port; trailing optional `Pr`, `Hk`, `q := (1 : Qp).half`). -/
+theorem bootRestartG.okRKQ [inj : go.BasicIntoValInj]
+    (hRows : bootClusterRowsR.spec (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
+    (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
+    (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc) (bs : bootstrappedServer)
+    (sto : bootstrappedStorage) (bk : bootstrappedBackend) (bw : bootstrappedWAL) (bc : bootstrappedCluster)
+    (bv : bootstrappedRaft) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cid : w64) (cs : ConfStateM)
+    (ps : List w64) (h : WalH GF) (i0 : Fs.Ino)
+    (hM : M.lookup bv.storage' = none)
+    (hps : ps ≠ [] ∧ ps.Nodup ∧ W64 0 ∉ ps ∧ id ∈ ps ∧ γ.vs = ps ∧ srvBootLogOk ps γ.boot)
+    (hsort : membership.idsSorted (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem (ps.take (min (uint.nat i) γ.boot.length)))
+    (hdir : ∀ f ∈ ps.take (min (uint.nat i) γ.boot.length),
+      ((restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem.lookup f).map apply.MemberM.peerURLs = some (dir f))
+    {U : w64 → Option (List GoString)} (hU : ∀ k us, U k = some us → us = dir k)
+    (hUb : U = membership.memUrls (memBoot γ.boot))
+    (hid : bc.nodeID' = id) (hrm : bc.remotes' = slice.nil) (hcs : v3ConfStateIs D cs)
+    (hD : bootBackendDataR γA D) (hi : γA.m0.1 = i) (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) {rd : Bool} (γo : Option backend.BNames := none)
+    (hγo : ∀ γ' : backend.BNames, γo = some γ' → d.γB = γ' := by intro _ h; cases h)
+    (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True))
+    (HkOk : ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop := fun _ _ _ => True)
+    (hHkOk : HkOk γA d.P Hk := by trivial)
+    (q : Qp := (1 : Qp).half) :
+    (b ↦ bs : IProp GF) ∗ bs.storage' ↦ sto ∗ sto.backend' ↦ bk ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗
+      bs.raft' ↦ bv ∗
+      transport.peerRtOk bs.prt' ∗
+      wal.restartOkL cfg id cid bw.w' h σ Hs ∗ (∃ qp, walAreaHeld h.toWalA qp) ∗
+      snap.isSnapshotter bs.ss' (config.snapDirOf cfg.DataDir') ∗
+      bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
+      bootClusterDoneR bc.cl' d.be cid (restModelAt (W64 0) γ.boot (min (uint.nat i) γ.boot.length) L).mem U ∗
+      bootBackendRowsRAtXQ cfg bk γA q cil d γ.cl σ.hs.Term' (bootPathRow cfg d.γB.db (some i0)) Lk rd ∗
+      bootNewPoolM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+        (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D (some i0)
+        (Pr γA) Hk ∗
+      dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ∗
+      ⌜cfg.DataDir'.length < 2 ^ 60⌝ ⊢
+    |={⊤}=> bootOkRK cfg γ id N dir σ Hs i L D M b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h) (γo := γo)
+      (rd := rd) (Pr := Pr) (Hk := Hk) (HkOk := HkOk) (qo := some q) := by
+  subst hUb
+  obtain ⟨hne, hnd, hnz, hin, hvs, hlog⟩ := hps
+  obtain ⟨hm0, hrk0⟩ := hD
+  iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, #Hprt, Hwal, Harea, #Hss, Hr, Hrauth, Hcl, Hbe, Hnew, Hck, Hdirs⟩
+  iunfold bootClusterDoneR at Hcl
+  iNamed Hcl
+  ihave ⟨Hmem, #Hmembers⟩ := hRows bc.cl' cid _ _ dir hsort (restModelAt_memIdsOk _ _ _ _) hdir $$ [Hmem]
+  · iframe Hmem; iframe #
+  ihave #Hrcd : srvClusterDir (GF := GF) bc.cl' dir $$ []
+  · iunfold srvClusterDir; iexists _; iframe Hrcu; ipureintro; exact hU
+  iunfold bootRaftBuiltR at Hr
+  iNamed Hr
+  iunfold bootBackendRowsRAtXQ at Hbe
+  iNamed Hbe
+  imod (memStorReg_register M bv.storage' γs hM) $$ Hrauth with ⟨Hrauth, #Hreg⟩
+  ihave #Hrms : bc.remotes' ↦*□ ([] : List Loc) $$ []
+  · rw [hrm]; iapply ownSlice_nil
+  imodintro
+  iunfold bootOkRK
+  iexists bs, sto, bk, bw, bc, bv, cv, lok, γs, [], ps, [], cid, cil, γA, d
+  iunfold bootPathRow at Hpath
+  iframe Hb Hsto Hbk Hbw Hbc Hbv Hss Hc Hlok Hreg Hrauth Hmlock Hpeers Hcl Hrc Hcid Hclg Hvcn
+    Hrms Hmembers HclBe Hmem HisCI HbtEnd Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt
+    Hck Hlate Hpath Hbfile Hdirs Hrcd
+  obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
+  isplitr; · iexact Hprt
+  isplitl [Hwal Harea]
+  · iexists h; iframe Hwal Harea; ipureintro; right; rfl
+  isplitr; · ipureintro; exact ⟨hcfg, hhb, hlg, hcid, hne, hnd, hnz, by rw [hcid]; exact hin, hvs, hlog⟩
+  isplitr; · ipureintro; exact hM
+  isplitl [Hrest]; · iexists cs; iframe Hrest; ipureintro; exact hcs
+  isplitr; · ipureintro; exact Hγsz
+  isplitr; · ipureintro; exact hid
+  isplitr; · iapply BigSepL.bigSepL_nil.2; itrivial
+  isplitr; · ipureintro; rfl
+  isplitr; · ipureintro; exact Hclnn
+  isplitr; · ipureintro; exact Hci
+  isplitr; · ipureintro; exact HγB
+  isplitr; · ipureintro; exact Hbe
+  isplitl [Hnew]
+  · isplitl [Hnew]; · iexact Hnew
+    ipureintro; exact hHkOk
+  isplitr; · ipureintro; exact ⟨hm0, hi, hrk0⟩
   ipureintro; exact hγo
 
 include wal_sem os_sem ioutil_sem walpb_sem raftpb_sem in
