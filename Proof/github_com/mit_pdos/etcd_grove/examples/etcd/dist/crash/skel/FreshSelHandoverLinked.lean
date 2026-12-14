@@ -12,8 +12,9 @@ Inputs left: `hCert`, `hCertSel` (codex-1's `openCertBSelG`), `hCreate`, as `X04
 
 `X04.fresh_law_sel`: law (4) at a first start at the selected owner (`newServerFresh_law_of_handover` at the seam
 `memberSelectedSeam … γA`): its WAL rows and own rows are the base seam's (`X04.freshSeamW`; `memberSelected_mono`,
-`memberSelected_rm`, `seams_cb`, `seams_hn`), `Start` at `some ¼` is `startSel_of_snapSel`. Further inputs: `hmemSel` (the
-selected modes' `memOkS`, as `restart_linkedSel`'s) and `hSnapSel` (`snapSel.law`, codex-1's). Linking tier. -/
+`memberSelected_rm`, `seams_cb`, `seams_hn`), the member guarantee `memberSelected_memOkSI` (at the install obligation
+`memberSelInst`, the selected store's identity), `Start` at `some ¼` is `startSel_of_snapSel`. Further input: `hSnapSel`
+(`snapSel.law` at `memberSelInst`, codex-1's). Linking tier. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.BootFreshSelLinked
@@ -78,7 +79,7 @@ theorem fresh_of_bootstrap_sel [π : NetProtoGS]
     newServerFresh.toHandover (member c d bl i a)
       (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) (memberDataNU c d bl i).γsd
       (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) c d bl i
-      (some (1 : Qp).half.half) := by
+      (some (1 : Qp).half.half) (memberSelInst c d bl i) := by
   let im := image c d bl
   let p : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
   let x := extra c d bl i a
@@ -98,13 +99,14 @@ theorem fresh_of_bootstrap_sel [π : NetProtoGS]
     iexists γf
     iexact Hp
   have hBuilt : ∀ γA : ApplyNames, γA.rd = true → builtR.selLinkLaw (member c d bl i a)
-      (fun L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) := by
+      (fun L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) (memberSelInst c d bl i γA) := by
     -- the member's built row at the base seam, with the selected ticket seam at `γA`
     intro γA _ L γw γd γf cfg srv ρ E₀ lg γn idm lm γl links prs qo
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     iintro ⟨%Hok, %Hst, Hb⟩
     iapply (builtR_selLinkLawT_of_E (member c d bl i a) a.seams (by intros; rfl) L γw γd γf cfg srv ρ E₀ lg γn
-      idm lm γl links prs qo (fun _ => memberSelectedSeam c d bl i π a L γw γd γf γA))
+      idm lm γl links prs qo (fun _ => memberSelectedSeam c d bl i π a L γw γd γf γA)
+      (fun _ => memberSelInst c d bl i γA L γw γd γf))
     rw [hKS]
     isplitr
     · ipureintro; exact ⟨Hok.1, fun _ s c0 => Hok.2 s c0⟩
@@ -133,7 +135,7 @@ theorem fresh_of_bootstrap_sel [π : NetProtoGS]
     (facadeL_rowsSnap c d bl i im p (W64 0) x)
     (dataPfxB c d bl i a)
     (facadeL_clId c d bl i im p (W64 0) x)
-    a.seams (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA)
+    a.seams (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) (memberSelInst c d bl i)
     hBuilt hSdA
     (facadeL_clbNil c d bl i im p (W64 0) x)
     walOf_madeNil
@@ -176,18 +178,15 @@ theorem fresh_law_sel [π : NetProtoGS]
         bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf))
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
       codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h)
-    -- (as `restart_linkedSel`'s) the selected modes' member guarantee
-    (hmemSel : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (γA : ApplyNames) (s : Loc) (j : Nat),
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-      ((memberSelectedSeam c d bl i π a L γw γd γf γA).modeAt s j).memOkS)
-    -- (codex-1's) the crash arm of `applySnapshot` at the selected modes
-    (hSnapSel : snapSel.law a.seams (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA)) :
+    -- (codex-1's) the crash arm of `applySnapshot` at the selected modes, at the selected store's identity
+    (hSnapSel : snapSel.law a.seams (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA)
+      (memberSelInst c d bl i)) :
     newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i := by
   have hW := freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw
   refine newServerFresh_law_of_handover _ (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) _
     c d bl i _
     (fresh_of_bootstrap_sel c d bl i a Hd Hcls hb he hfips hs hCert hCertSel hCreate hWh hlb hKS hcore hsd)
-    (fun γA _ => ?_) (fun γA _ => ?_) (fun γA _ L _ γw γd γf s c0 => hmemSel L γw γd γf γA s c0) ?_
+    (fun γA _ => ?_) (fun γA _ => ?_) (fun γA _ L _ γw γd γf s c0 => memberSelected_memOkSI c d bl i π a L γw γd γf γA s c0) ?_
   · -- the WAL rows: the selected seam's `Qo`, `Qs` are the base seam's
     intro L hL γw γd γf wh γrn i0
     have hQ : (memberSelectedSeam c d bl i π a L γw γd γf γA).Qo = (a.seams L γw γd γf).Qo ∧

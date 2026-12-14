@@ -56631,3 +56631,37 @@ The swap must first rebind PrB as in 7687128068.
   `ImgR.dataHandoverAt.spec`, `freshSeam{W,R,Mem}.law`, `builtR.selLinkLaw`, `freshTicket`: 0 of 202 axiom statements
   (scratch AxReach over the leaves `etcdserver.Results`, `AdequacyMember`, `ThmA`, `RealWalkLinked`,
   `InvWalCrashSteps`, `FreshTicketLinked`). Record only under 12-12.
+
+### 2026-12-14 · I-B, I-S, I-L · W02 selected member guarantee: the install obligation as a parameter (#92 7697258212, 7697480468)
+
+- **Spec**: `SrvLentAtS`, `SrvLent.memOkS` (`SrvStore.lean`), `SrvLent.startOk` (`SrvLentOk.lean`),
+  `EtcdServer.applySnapshot.specSnapM` (`Spec/.../EtcdServer__applySnapshot.lean`); the selected chain's `snapSel.law`,
+  `imgRestartSel.law`, `builtR.selLaw`, `builtR.selLinkLaw`, `builtRE`, `freshComplete`, `freshReturn`,
+  `newServerFresh.toHandover`, `freshSeamMem.law`; the theorems through them (`applyAll.wp_proofSnapCrash`,
+  `selectedSnap{Q,WQ}`, `selectedBatch*`, `wp_StartSelWQ`, `startSel_of_snapSel`, `builtR_sel{Link,}LawT_of_E`,
+  `newServer_law_imageSel*`, `newServerFresh_{to_handover_of_core,law_of_handover}`).
+- **Defect**: `SrvLentAtS` asked of the mode's store `SrvStore.install.law S`: the static install, returning the same
+  ticket `S.Tk γB i J j`. The selected owner's store `memberSelectedStore … γA ic` (its `Tk` is `memberSelectedTk γA`,
+  forced by `SrvLentAtEq`) installs by changing the ticket to the next generation's (`memberSelected_install`, with
+  `π.wr`, the WAL floor and the apply thread), so `hmemSel` (the selected modes' `memOkS`, an input of
+  `restart_linkedSel` and `fresh_law_sel`) was unprovable. Its only consumer, `applyAll.wp_proofSnapCrash`
+  (`ApplyAllSnapCrash.lean`), uses the equations, the take and `icLaw` itself and only forwards the install law to
+  `applySnapshot.specSnapM`'s crash premise (`hinst`); `builtRE`'s reader `start_of_E` reads only `TkMono`.
+- **Evidence**: #92 (first consumer and proposal, 2026-12-14); codex-1's scratch Evolve50/Swap50 (the changing post).
+- **Change**: the install obligation is a parameter `Inst : SrvStore GF → Prop` of `SrvLentAtSI`, `memOkSI`, `startOkI`
+  and `specSnapM` (default `SrvStore.install.law`; the old names are abbrevs at it, so every ordinary statement is
+  definitionally unchanged). The selected chain carries the family (`SelInst`/`SelInstG`, `NewServerRestartBuilt.lean`;
+  ordinary `selInstDef`/`selInstG`): `snapSel.law KS tickets Inst` gives `specSnapM … (Inst γA L γw γd γf)` from
+  `startOkI` at it; `builtRE` gains an existential `I` beside `T`. At the member, `memberSelInst γA L _ γd γf S :=
+  ∃ ic, S = memberSelectedStore c d bl i L γd γf γA ic` (the store's identity, as codex-1 asked: not `True`, since
+  `specSnapM`'s premise quantifies over `S` and does not identify `Tkn`), and `memberSelected_memOkSI` proves the
+  guarantee from `memberSelected_eq`/`_take` with witness `⟨_, rfl⟩`. `hmemSel` is gone from `restart_linkedSel`,
+  `hypsSelW` and `fresh_law_sel`; `hSnapSel` (codex-1's) is now at `memberSelInst`, where it pays the changing install.
+- **Decision**: codex-1, #92 7697480468 ((a) parameter with the ordinary default; (b) through `snapSel.law`, keeping the
+  store's identity; (c) the changing post stays codex-1's).
+- **Reach**: `SrvLentAtS{,I}`, `SrvLent.memOkS{,I}`, `SrvLent.startOk{,I}`, `SrvStore.install.law`,
+  `applySnapshot.specSnapM`, `applyAll.specSnapM`, `builtRE`, `snapSel.law`, `imgRestartSel.law`, `builtR.selLaw`,
+  `builtR.selLinkLaw`, `freshComplete`, `freshReturn`, `newServerFresh.toHandover`, `freshSeamMem.law`,
+  `SelInst{,G}`, `selInst{G,Def}`, `memberSelInst`: 0 of 202 axiom statements (scratch AxReach over the leaves
+  `etcdserver.Results`, `AdequacyMember`, `ThmA`, `RealWalkLinked`, `InvWalCrashSteps`, `FreshSelHandoverLinked`,
+  `RealRowsSelLinked`, `RestartWalkSelLinked`). Record only under 12-12.

@@ -391,7 +391,7 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
     (facadeL_rowsSnap c d bl i im p (W64 0) x)
     (dataPfxB c d bl i a)
     (facadeL_clId c d bl i im p (W64 0) x)
-    a.seams (fun _ => a.seams) (fun _ _ => builtR_selLinkLaw_of_E (member c d bl i a) a.seams (by intros; rfl))
+    a.seams (fun _ => a.seams) selInstDef (fun _ _ => builtR_selLinkLaw_of_E (member c d bl i a) a.seams (by intros; rfl))
     (fun _ _ _ _ _ => rfl)
     (facadeL_clbNil c d bl i im p (W64 0) x)
     walOf_madeNil

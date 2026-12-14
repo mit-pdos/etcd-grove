@@ -128,16 +128,27 @@ def SrvLentAtEq (Tk : BNames → Fs.Ino → Fs.Ino → w64 → IProp GF) (Rm : w
 
 /-- (I-S, I-B, I-L) **A lent start's ticket is the member's data store `S`'s** (`SrvLentAt` over the store's interface):
 the equations (`SrvLentAtEq`) and the store's two laws at raft's restart commit `c0`. -/
-def SrvLentAtS (Tk : BNames → Fs.Ino → Fs.Ino → w64 → IProp GF) (Rm : w64 → IProp GF) (Cb : Nat → IProp GF)
+def SrvLentAtSI (Inst : SrvStore GF → Prop) (Tk : BNames → Fs.Ino → Fs.Ino → w64 → IProp GF) (Rm : w64 → IProp GF)
+    (Cb : Nat → IProp GF) (s : Loc) (γr : ReadNames) (nid : w64) (c0 : Nat) (S : SrvStore GF) : Prop :=
+  SrvLentAtEq Tk Rm Cb s γr nid S ∧ SrvStore.take.law S c0 ∧ Inst S
+
+/-- (I-S, I-B, I-L; ledger "W02 selected member guarantee: the install obligation as a parameter") `SrvLentAtSI` at the
+store's static install law, the ordinary instance. A selected owner whose install changes the ticket passes its own
+obligation (`Inst`, e.g. the store's identity), and its snapshot arm pays the install. -/
+abbrev SrvLentAtS (Tk : BNames → Fs.Ino → Fs.Ino → w64 → IProp GF) (Rm : w64 → IProp GF) (Cb : Nat → IProp GF)
     (s : Loc) (γr : ReadNames) (nid : w64) (c0 : Nat) (S : SrvStore GF) : Prop :=
-  SrvLentAtEq Tk Rm Cb s γr nid S ∧ SrvStore.take.law S c0 ∧ SrvStore.install.law S
+  SrvLentAtSI SrvStore.install.law Tk Rm Cb s γr nid c0 S
 
 /-- (I-B, I-S, I-L) **The member guarantee's content over the store's interface** (`SrvLent.memOk`'s replacement):
-wherever the mode's `Mem` holds, a data store `S` with `SrvLentAtS` at the mode's ticket, removal facts and receipt,
-and its commit obligation at the cluster. -/
-def SrvLent.memOkS (L : SrvLent GF) : Prop :=
+wherever the mode's `Mem` holds, a data store `S` with `SrvLentAtSI Inst` at the mode's ticket, removal facts and
+receipt (the install obligation `Inst`: `SrvStore.install.law` for the ordinary member, `memOkS`), and its commit
+obligation at the cluster. -/
+def SrvLent.memOkSI (Inst : SrvStore GF → Prop) (L : SrvLent GF) : Prop :=
   ∀ (s : Loc) (γr : ReadNames) (nid : w64) (c0 : Nat), L.Mem s γr nid c0 →
-    ∃ S : SrvStore GF, SrvLentAtS L.Tk L.Rm L.Cb s γr nid c0 S ∧ S.icLaw γr.raft.raft.cl
+    ∃ S : SrvStore GF, SrvLentAtSI Inst L.Tk L.Rm L.Cb s γr nid c0 S ∧ S.icLaw γr.raft.raft.cl
+
+/-- `memOkSI` at the static install law (the ordinary member guarantee). -/
+abbrev SrvLent.memOkS (L : SrvLent GF) : Prop := L.memOkSI SrvStore.install.law
 
 /-! The walk's and `applySnapshot.specSnapM (some _)`'s crash posts, over the store's interface (until data-r5 lead 13
 in `SnapLiveDefs.lean`, over `SrvData`). -/
