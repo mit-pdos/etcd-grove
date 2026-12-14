@@ -509,6 +509,11 @@ theorem rep_one (n : Nat) (hn : 0 < n) (A : IProp GF) :
 theorem actualMaxReaders_pos' : 0 < Int.toNat sync.rwmutex.actualMaxReaders := by
   rw [sync.rwmutex.actualMaxReaders_unseal]; omega
 
+/-- I-B. The allocator bundles one backend reader token per slot. Both guarded
+constructors return this stock at `rdSlotsN`, independently of bucket ownership. -/
+abbrev backendReaderTokens (n : Nat) (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
+  iprop([∗list] _x ∈ List.replicate n (), rdTok γ P b)
+
 /-- Reader tokens from the slots and the readers' budget tokens. -/
 theorem rep_rdTok (n : Nat) (γ : BNames) (P : BParams) (b rt tm db : Loc) :
     bDB γ db ∗ bF go!"readTx" b ↦□ rt ∗ rtmuOf (baseOf rt) ↦□ tm ∗
@@ -516,7 +521,8 @@ theorem rep_rdTok (n : Nat) (γ : BNames) (P : BParams) (b rt tm db : Loc) :
         iprop((sync.ownRWMutex (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
             sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db)) ∗
           sync.ownRWMutex tm (fun q => tmTok γ q) ∗ ownToks γ.rdt 1)) ⊢
-      [∗list] _x ∈ List.replicate n (), rdTok (GF := GF) γ P b := by
+      backendReaderTokens (GF := GF) n γ P b := by
+  unfold backendReaderTokens
   induction n with
   | zero =>
     simp only [List.replicate]
@@ -769,7 +775,7 @@ def newPostKMG (G : BNames → Data → IProp GF) (γ : BNames) (P : BParams) (W
     (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(isBackendSG (G γ) γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
-    rbOwn γ (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
+    rbOwn γ (rbData P D) ∗ backendReaderTokens rdSlotsN γ P b ∗
     dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True) ∗
     -- (claim tie step 4, G1(a) part 2, ledger 2026-12-08) the client's half of the open-value keys' flag, at `0`,
     -- with the open's record
@@ -792,7 +798,7 @@ def newPostKMGIn (G : BNames → Data → IProp GF) (γ : BNames) (P : BParams) 
     (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(isBackendSG (G γ) γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
-    rbOwnIn γ (fun _ => True) (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
+    rbOwnIn γ (fun _ => True) (rbData P D) ∗ backendReaderTokens rdSlotsN γ P b ∗
     dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True) ∗
     okCl γ P D)
 
@@ -1265,8 +1271,7 @@ theorem backend_initGuarded (G : BNames → Data → IProp GF) (P : BParams) (W 
     ownDB db γd D ∗ Cs ∗ ownWTx wtx γd D D ∗ txDB wtx γd db ∗
     sync.rwmutex.isRWMutex (rmuOf (baseOf rt)) γrw (nroot.@"rw") ∗
     sync.rwmutex.ownRWMutex γrw (rwmutex.RLocked 0) ∗
-    ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
-      sync.rwmutex.ownRLockToken γrw) ∗
+    initialReaderTokens γrw ∗
     rtxOf (baseOf rt) ↦ rtx ∗ txLive rtx γd 1 (bbolt.TxView.ro D) ∗ rdRest γd ∗
     rwgOf (baseOf rt) ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
     structFieldRef txReadBuffer go!"txBuffer" (rbufOf (baseOf rt)) ↦
@@ -1315,8 +1320,7 @@ theorem backend_initGIn (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInte
     ownDB db γd D ∗ Cs ∗ ownWTx wtx γd D D ∗ txDB wtx γd db ∗
     sync.rwmutex.isRWMutex (rmuOf (baseOf rt)) γrw (nroot.@"rw") ∗
     sync.rwmutex.ownRWMutex γrw (rwmutex.RLocked 0) ∗
-    ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
-      sync.rwmutex.ownRLockToken γrw) ∗
+    initialReaderTokens γrw ∗
     rtxOf (baseOf rt) ↦ rtx ∗ txLive rtx γd 1 (bbolt.TxView.ro D) ∗ rdRest γd ∗
     rwgOf (baseOf rt) ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
     structFieldRef txReadBuffer go!"txBuffer" (rbufOf (baseOf rt)) ↦
