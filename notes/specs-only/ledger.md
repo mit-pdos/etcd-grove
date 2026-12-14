@@ -54096,3 +54096,23 @@ Decision: recorded (lead rules: no approval for untrusted changes).
   6. `crashCoreUF_law_holds`, `crashCoreRF_law_holds`; `Holes.floorCore` is deleted and `realR_hyps` passes them.
 - Untrusted (defs/proof tier, I-S). No axiom, trusted text or final statement moves; theorem A loses a premise.
 Decision: recorded (lead rules: no approval for untrusted changes).
+
+### 2026-12-13 · I-S · The `ropen` row keeps the raised floor's receipt past the boot (WAL lead 88; codex-1 #92 7682113143)
+
+- **Defect:** since lead 82 (codex-1 7681996502) the open leaves the floor where it is and the `ropen` row's receipt is on
+  the cap `γc`. robust-int r21's `bornROpen_run_closed` (agy-1, `6e0ae835a35`: a closed restart's run row, which can
+  start at a positive floor) reads that receipt as one on the floor `γf` at the opened index: it no longer holds.
+- **Change (codex-1's correction):**
+  1. `bornOpen_floor` takes `□ (⌜3 ≤ n⌝ → floorNz γf)` and, at `3 ≤ n`, raises the floor to the opened index `a`
+     (`mono_nat_own_update`; the raised `floorAuth` from the witness) and returns `□ (⌜3 ≤ n⌝ → monoNatLbOwn γf a)`;
+     below the boot (`n < 3`, the torn hard open at `n = 1` included) the floor is unchanged. The cap receipt stays at
+     every open.
+  2. `bornOpen_restFloor` and `bornOpen_spine` thread the witness and the conditional receipt; the two opens
+     (`bornOpenGlue_holds`, DataBornBhLinked's hard open) get the witness from the rest row's boot pin: `3 ≤ n` excludes
+     `noRecord w0` (the row's first conjunct), so the row's `¬ noRecord w0 → walSyncedPos` gives `floorNz_boot`.
+  3. `dataBodyB`'s `ropen` arm gains `□ (⌜3 ≤ n⌝ → ∀ D0, ⌜d.db = some D0⌝ → monoNatLbOwn γf (idx D0))` (I-S).
+  4. `bornROpen_run_closed`/`bornROpen_runName_closed` (agy-1's statements) are proved at this row: `bootClosed`
+     gives `3 ≤ n`, hence the receipt.
+- The hard crash still reads the cap (`bornROpen_crash`, `kbStageB_capLb`). Untrusted (defs/proof tier). No axiom,
+  trusted text or final statement moves.
+Decision: recorded (lead rules: no approval for untrusted changes).
