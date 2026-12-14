@@ -26,14 +26,14 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 
-theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proofG
+theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proofGH
     (hCS : schema.MustUnsafeSaveConfStateToBackend.spec (GF := GF) (hG := hG))
     (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
-    storage.BackendHooks.OnPreCommitUnsafe.specG (GF := GF) (hG := hG) := by
-  intro R γ P W Pk Pr Pl Hk b t bh ix lg st X Y stop m u hP
+    storage.BackendHooks.OnPreCommitUnsafe.specGH (GF := GF) (hG := hG) := by
+  intro R γ P W Pk Pa Pr Pl Hk b t bh ix lg st X Y stop m u hP
   wp_start as ⟨#Hh, #Hsave, #Hb, #Ht, Hl, HPk, HX, HPl, %Hpre, Hpay⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -118,6 +118,16 @@ theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proofG
       isplitr; · iright; iexact HR
       ipureintro; exact Or.inr ⟨vb2, hst2⟩
     ipureintro; exact Hs2
+
+theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proofG
+    (hCS : schema.MustUnsafeSaveConfStateToBackend.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
+    storage.BackendHooks.OnPreCommitUnsafe.specG (GF := GF) (hG := hG) := by
+  intro R γ P W Pk
+  exact storage.BackendHooks.OnPreCommitUnsafe.wp_proofGH hCS hPut hID hName hSafe R γ P W Pk Pk
 
 theorem storage.BackendHooks.OnPreCommitUnsafe.wp_proof
     (hCS : schema.MustUnsafeSaveConfStateToBackend.spec (GF := GF) (hG := hG))

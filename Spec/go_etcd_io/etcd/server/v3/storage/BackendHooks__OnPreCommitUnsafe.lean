@@ -72,6 +72,28 @@ abbrev storage.BackendHooks.OnPreCommitUnsafe.specG : Prop :=
         ⌜st' = st1 ∨ ∃ vb : GoString, st' = st1.put mvcc.metaBI schema.confStateKeyBytes vb false⌝) ∗
       payIn γ st stop m u ∗ ⌜hookStep P st st'⌝ }}
 
+/-- I-L. The backend uses Pk for UnsafePut. The save can frame Pa and transform X into Y
+while the mutex is held. In particular X can be the ordinary lock resource and Y the form
+held between the save and commit. Taking Pa = Pk recovers specG. -/
+abbrev storage.BackendHooks.OnPreCommitUnsafe.specGH : Prop :=
+  ∀ (R : IProp GF) (γ : BNames) (P : BParams) (W Pk Pa : IProp GF) (Pr Pl : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF)
+    (b t bh : Loc) (ix : GoInterfaceOk) (lg : Loc)
+    (st : BSess) (X Y : IProp GF) (stop : Bool) (m u : Nat),
+  hooksParams P →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackendHooksG R bh ix lg ∗ ▷ saveReq γ P Pa b t ix X Y Pl Hk ∗ ▷ □ (□ R -∗ isBackend γ P W Pk b Pr) ∗
+      bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st ∗ Pa ∗ X ∗ Pl (rbData P st.S) ∗ ⌜hookPre P st⌝ ∗
+      payIn γ st stop m u }}
+    (App (Val (bh @!! go.GoType.PointerType BackendHooks.ty @!! go!"OnPreCommitUnsafe"))
+      (Val #(interface.mkOk (go.GoType.PointerType
+        go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) #t)))
+  {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pa ∗ Y ∗ Pl (rbData P st'.S) ∗
+      (∃ st1 : BSess, □ Hk st1.S ∗ ⌜saveAtZero st st1⌝ ∗ (⌜st' = st1⌝ ∨ □ R) ∗
+        ⌜st' = st1 ∨ ∃ vb : GoString, st' = st1.put mvcc.metaBI schema.confStateKeyBytes vb false⌝) ∗
+      payIn γ st stop m u ∗ ⌜hookStep P st st'⌝ }}
+
 end spec
 
 end EtcdGrove
