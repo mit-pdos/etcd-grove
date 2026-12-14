@@ -18,6 +18,7 @@ I-L, I-B, I-F. **`rtMeta`, real `UnsafeSave` (unchanged-index & raised-term), an
 Defs tier. -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BatchWrites
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CISaved
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertRestart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.BornHkReal
@@ -353,6 +354,40 @@ instance lkCertHeld_persistent (γ : ApplyNames) (Lk : TLink GF) (Pr : GMap GoSt
     (Hc : GMap GoString BktData → w64 → IProp GF) (I : IProp GF) (J : w64 → IProp GF) :
     Persistent (lkCertHeld γ Lk Pr Hc I J) := by
   unfold lkCertHeld; infer_instance
+
+/-- I-L. Reuse the writer certificate for the log. At the same opening of the
+link, capture the lower bound needed by the observer after the hook. -/
+theorem lkCertHeld_writer (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName) :
+    let L := writeLink (srvLink (GF := GF) γr.raft.raft lw)
+    srvRaftLogInv γr.raft ⊢
+      lkCertHeld γ (writerLink L γr k0 γil) (srvPr γr k0 γ.ph.ls) (ilCert γr k0 (uint.nat γ.ph.m0.1))
+        (batchWrites lw γ.ph.q γ.ph.m0.1) (savedWrites lw γ.ph.q γ.ph.m0.1) := by
+  intro L
+  iintro #Hlog
+  ihave #HW := lkCertW_writer γ L γr k0 γil $$ Hlog
+  iunfold lkCertW at HW
+  unfold lkCertHeld batchWrites savedWrites
+  iintro !> %v ⟨HPr, %e, Hf, Hguard⟩
+  ihave Hc := HW $$ %v HPr
+  iunfold commitLkW at Hc
+  iunfold commitLkW
+  iintro %s %m %hpd %hok %hge HL
+  ihave %hle : ⌜uint.Z e ≤ uint.Z m⌝ $$ [HL Hguard Hf]
+  · iunfold consLk at HL
+    isimp only [writerLink, L, writeLink] at HL
+    icases HL with (⟨⟨HB,-⟩,-⟩ | ⟨-,⟨-,He⟩,-⟩)
+    · icases Hguard with (%h | ⟨%nm,#Hn⟩)
+      · ipureintro; exact Int.le_trans h hge
+      · iexfalso; iapply srvLink_B_pub γr.raft.raft lw nm $$ [$Hn $HB]
+    iunfold lastWriteHalf at Hf He
+    icombine Hf He gives %hag
+    ipureintro; rw [hag.2]; exact hok.1
+  imod Hc $$ %s %m %hpd %hok %hge HL with ⟨HL,HPr,#HC⟩
+  imodintro; isplitl [HL]; · iexact HL
+  isplitl [HPr]; · iexact HPr
+  isplitr; · iexact HC
+  iexists e; iframe Hf Hguard
+  ipureintro; exact hle
 
 def heldAt (γ : ApplyNames) (I : IProp GF) (J : w64 → IProp GF) (m : w64) : IProp GF :=
   iprop(J m ∨ (I ∗ applyRetired γ))

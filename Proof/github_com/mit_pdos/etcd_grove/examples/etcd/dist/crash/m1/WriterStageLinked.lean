@@ -5,6 +5,7 @@
 `specOnStage` (`ApplyNormalF.lean`: `specOn` with `stageNames γr`), and the mode restriction stays out of the generic
 apply, applyEntries and applyAll proofs (`selectedBatch`). -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SaveRtCert
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackendLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaSnapLaw
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyOpen
@@ -754,39 +755,89 @@ theorem batchLockInv_ready (γ : ApplyNames) (TM : MetaCI → IProp GF) (s : App
   · iright; iunfold consFrozen; iframe Hci Hs Hq Hm Hw Hend; ipureintro; exact hf
   ipureintro; exact hf.2.2.2
 
-/-- Read the active batch at the effective in-memory index, before the
-hook writes the metadata. The rest buckets and the MVCC image use the
-same committed prefix. Its compaction revision and lease claim agree
-with the last processed prefix, even if the deferred CI update is still
-outstanding. During a snapshot swap
-the link can instead be lent to Restore. In that case the caller gets
-the loan flag and the continuation that restores the link. -/
-theorem SnapshotRow.readLocked (Hp : mvcc.api.persistent.law (GF := GF))
+/-- A hook can be followed by a cached index advance for a skipped entry.
+Read the window at the index the hook saved, even when the cache is ahead.
+The stored index comes from the two halves of the batch metadata mirror. -/
+theorem batchLockInv_saved (γ : ApplyNames) (TM : MetaCI → IProp GF) (lw : GName)
+    (s : ApplyState) (mi : w64) (w : Bool) :
+    let T := fun mm : MetaCI => iprop(TM mm ∗ etcd_dist.Skel.heldAt γ
+      (batchWrites lw γ.ph.q γ.ph.m0.1) (savedWrites lw γ.ph.q γ.ph.m0.1) mm.1)
+    let R := iprop(batchLockInv γ T ∗ (consInvAt γ s mi w ∨ consFrozen γ s mi w) ∗ lastWriteHalf γ.ph.q s.eff)
+    R ⊢ (applyRetired γ ∨ ⌜s.pending = false ∧ commitOk s mi⌝) ∗ R := by
+  intro T R
+  apply persistent_entails_right
+  unfold R
+  iintro ⟨Hb,HC,Hs⟩
+  icases batchLockInv_ready γ T s mi w $$ [$Hb $HC] with ⟨Hb,HC,%hpd,%hok⟩
+  iunfold batchLockInv at Hb
+  icases Hb with ⟨%mm,Hm,Htm,-⟩
+  isimp only [T] at Htm
+  icases Htm with ⟨-,Hheld⟩
+  iunfold etcd_dist.Skel.heldAt at Hheld
+  icases Hheld with (Hsaved | ⟨-,#Hret⟩)
+  rotate_left
+  · ileft; iexact Hret
+  icases savedWrites_read lw γ.ph.q γ.ph.m0.1 mm.1 s.eff $$ [$Hsaved $Hs] with ⟨-,-,%hl⟩
+  iright
+  icases HC with (H|H)
+  · iunfold consInvAt at H
+    icases H with ⟨-,-,Hmt,-,%h1,%h2,-⟩
+    icombine Hm Hmt gives %heq
+    rw [heq.2] at hl
+    ipureintro; exact ⟨hpd, hl, Int.le_trans (consInvAt_mi γ s mi h1 h2) hok.2⟩
+  iunfold consFrozen at H
+  icases H with ⟨-,-,-,Hmt,-,%hf,-⟩
+  icombine Hm Hmt gives %heq
+  rw [heq.2] at hl
+  ipureintro; exact ⟨hpd, hl, Int.le_trans (Int.le_of_eq (congrArg uint.Z hf.1)) hok.2⟩
+
+/-- Observe the saved batch at mi. Skipped entries may have advanced the cache after
+the save. The rest buckets and MVCC image use one committed prefix at mi. Its
+compaction revision and lease claim agree with the last processed prefix.
+Restore can instead hold the mirror, in which case return its loan. -/
+theorem SnapshotRow.readSaved (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvccState_reachable.law (GF := GF))
     (E : CoPset) (ht : ↑SnapshotRow.timerN ⊆ E) (hk : ↑kvsN ⊆ E ∖ ↑SnapshotRow.timerN)
     (hm : ↑mvccN ⊆ (E ∖ ↑SnapshotRow.timerN) ∖ ↑kvsN)
     (kv : GoInterface) (γm : MvccName) (γr : ReadNames) (on : Bool) (nm : SrvLate)
     (hbase : γr.raft = lateRN γr.raft.raft nm) (hkv : nm.γk = γr.kv)
-    (d : mvcc.KBReal) (ρ : GName) (γ : ApplyNames) (TM : MetaCI → IProp GF)
+    (d : mvcc.KBReal) (ρ : GName) (γ : ApplyNames) (base : MetaCI → IProp GF)
     (S : backend.Data) (X : backend.VData) (s : ApplyState) (mi : w64) (w : Bool)
     (lw γil : GName) (k0 : Nat) :
+    let TM := fun mm : MetaCI => iprop(base mm ∗ etcd_dist.Skel.heldAt γ
+      (batchWrites lw γ.ph.q γ.ph.m0.1) (savedWrites lw γ.ph.q γ.ph.m0.1) mm.1)
     let O := backend.obsInX d.γB d.P (mvccW d.gx) (batchLockInv γ TM) S X
     let C := iprop(consInvAt γ s mi w ∨ consFrozen γ s mi w)
     let v := backend.rbData d.P S
-    let L := consLk γ (writerLink (srvLink γr.raft.raft lw) γr k0 γil) s
+    let L := consLk γ (writerLink (writeLink (srvLink γr.raft.raft lw)) γr k0 γil) s
     let R := iprop(C ∗ srvPr γr k0 γ.ph.ls v ∗ O)
     let I := iprop(∃ (B D : List EntryModel) (c : Int) (u : Bool), srvRLogLb γr.raft B ∗ srvRLogLb γr.raft D ∗
-        ⌜uint.Z (ciEff γ s.k) = uint.Z γr.raft.ai0 + B.length ∧ restImg γr k0 B v ∧
+        ⌜uint.Z mi = uint.Z γr.raft.ai0 + B.length ∧ restImg γr k0 B v ∧
           uint.Z s.p = uint.Z γr.raft.ai0 + D.length ∧
           crevOf γr.kv B = crevOf γr.kv D ∧ kvClaim γr.kv B = kvClaim γr.kv D ∧
           imageStOk (kvModel γr.kv B) c⌝ ∗ □ mvccImage S (kvModel γr.kv B) c u)
     kvStoreInv kv γm γr on nm.γs ∗ □ SnapshotRow.timer γm d ρ ∗ srvRaftLogInv γr.raft ∗
       latePub lw nm ∗ L ∗ R
-      ={E}=∗ R ∗ ((L ∗ (srvRetired ρ ∨ I)) ∨ (lentAt nm s ∗ (lentAt nm s -∗ L))) := by
-  intro O C v L R I
+      ={E}=∗ R ∗ ((L ∗ (applyRetired γ ∨ srvRetired ρ ∨ I)) ∨ (lentAt nm s ∗ (lentAt nm s -∗ L))) := by
+  intro TM O C v L R I
   unfold R C O L I
   iintro ⟨Hkv,#Htimer,#Hraft,#Hpub,HL,HC,Hpr,Ho⟩
-  icases writerLink_opened γ γr lw k0 γil s nm $$ [$Hpub $HL] with ⟨HL,Hrest⟩
+  iunfold consLk at HL
+  isimp only [writerLink, writeLink] at HL
+  icases HL with (⟨⟨HB,-⟩,-⟩ | ⟨#He,Hleft,Hrest⟩)
+  · iexfalso; iapply srvLink_B_pub γr.raft.raft lw nm $$ [$Hpub $HB]
+  icases writeLink_take γ γr.raft.raft lw s nm $$ [Hleft] with ⟨HL,Hlast⟩
+  · iframe Hpub; iunfold consLk; iright; isimp only [writeLink]; iframe He Hleft
+  ihave #Hreclose : iprop(□ (lastWriteHalf γ.ph.q s.eff ∗ consLk γ (srvLink γr.raft.raft lw) s ∗
+      restLinkAt γr k0 γ.ph.ls s -∗ L)) $$ []
+  · iintro !> ⟨Hlast,HL,Hrest⟩
+    unfold L; iunfold consLk; iright
+    isimp only [writerLink]
+    iframe He Hrest
+    iunfold consLk at HL
+    icases HL with (⟨HB,-⟩ | ⟨-,HI⟩)
+    · iexfalso; iapply srvLink_B_pub γr.raft.raft lw nm $$ [$Hpub $HB]
+    isimp only [writeLink]; iframe HI Hlast
   icases srvLink_open γ γr.raft.raft lw nm s $$ [$Hpub $HL] with ⟨Hix,Hclose⟩
   icases Hix with (⟨Hix,Hf⟩ | Hlent)
   rotate_left
@@ -794,22 +845,30 @@ theorem SnapshotRow.readLocked (Hp : mvcc.api.persistent.law (GF := GF))
     isplitl [HC Hpr Ho]; · iframe HC Hpr Ho
     iright; iframe Hlent
     iintro Hlent
-    iapply writerLink_close_opened γ γr lw k0 γil s nm
-    iframe Hpub Hrest
+    iapply Hreclose
+    iframe Hlast Hrest
     iapply Hclose $$ %s
     iright; iexact Hlent
   iunfold backend.obsInX at Ho
   icases Ho with ⟨HW,Hb,Htail⟩
-  icases batchLockInv_ready γ TM s mi w $$ [$Hb $HC] with ⟨Hb,HC,%hpd,%hok⟩
+  icases batchLockInv_saved γ base lw s mi w $$ [$Hb $HC $Hlast] with ⟨Hsaved,Hb,HC,Hlast⟩
   ihave Ho : O $$ [HW Hb Htail]
   · unfold O; iunfold backend.obsInX
     isplitl [HW]; · iexact HW
     isplitl [Hb]; · iexact Hb
     iexact Htail
+  icases Hsaved with (#Hret | ⟨%hpd,%hok⟩)
+  · imodintro
+    isplitl [HC Hpr Ho]; · iframe HC Hpr Ho
+    ileft; isplitl
+    · iapply Hreclose
+      iframe Hlast Hrest
+      iapply Hclose $$ %s; ileft; iframe Hix Hf
+    ileft; iexact Hret
   iunfold restLinkAt at Hrest
   icases Hrest with ⟨%e,%he,#Hmeta,Hil⟩
-  have ok : commitOk {s with eff := e} (ciEff γ s.k) := ⟨Int.le_trans he hok.1,hok.2⟩
-  icases il_commit γr k0 γ.ph.ls {s with eff := e} (ciEff γ s.k) hpd ok v
+  have ok : commitOk {s with eff := e} mi := ⟨Int.le_trans he hok.1,hok.2⟩
+  icases il_commit γr k0 γ.ph.ls {s with eff := e} mi hpd ok v
     $$ [$Hraft $Hpr $Hil] with ⟨Hpr,Hil,%B,#HB,%hf⟩
   iunfold ilLk at Hil
   icases Hil with ⟨%n,Hn,%hbound,#Hrows,#Hreach⟩
@@ -823,7 +882,7 @@ theorem SnapshotRow.readLocked (Hp : mvcc.api.persistent.law (GF := GF))
   ihave %hmeta := HrowsM $$ %B %D HB HD
   have hmBD := hmeta (by rw [← hf.1]; exact hok.1)
     (by have := hok.2; have := hf.1; omega) (Int.le_of_eq hp.symm)
-  have hi : uint.Z nm.ai0 + B.length = uint.Z (ciEff γ s.k) := by
+  have hi : uint.Z nm.ai0 + B.length = uint.Z mi := by
     have hh : γr.raft.ai0 = nm.ai0 := congrArg ServerRaftNames.ai0 hbase
     rw [hf.1,hh]
   ihave #HB' : srvRLogLb (GF := GF) (lateRN γr.raft.raft nm) B $$ []
@@ -846,11 +905,12 @@ theorem SnapshotRow.readLocked (Hp : mvcc.api.persistent.law (GF := GF))
   isplitl [HC Hpr Ho]; · iframe HC Hpr Ho
   ileft
   isplitr [Hresult]
-  · iapply writerLink_close_opened γ γr lw k0 γil s nm
-    iframe Hpub
+  · iapply Hreclose
+    iframe Hlast
     isplitr [Hil]
     · iapply Hclose $$ %s; ileft; iframe Hix Hf
     iunfold restLinkAt; iexists e; iframe Hil Hmeta; ipureintro; exact he
+  iright
   icases Hresult with (#Hret | ⟨%c,%hf',%u,#Himg⟩)
   · ileft; iexact Hret
   iright; iexists B,D,c,u
