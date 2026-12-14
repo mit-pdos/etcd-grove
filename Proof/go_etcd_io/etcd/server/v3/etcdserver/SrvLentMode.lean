@@ -88,7 +88,7 @@ def srvSnapResL (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA 
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
       @metaTMR _ _ _ _ _ cl) : IProp GF :=
   match lent with
-  | none => srvSnapRes s E γA cl
+  | none => srvSnapRes s E γA cl TMs
   | some L => iprop(∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E.BkTie = srvBkTie d⌝ ∗
       srvStopChansM (some i) cl γA d TMs ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗

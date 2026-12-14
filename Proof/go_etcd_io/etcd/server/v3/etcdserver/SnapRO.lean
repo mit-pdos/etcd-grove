@@ -646,11 +646,13 @@ backend's `Close` goroutine takes them), the alarm store's field (until 2026-11-
 (2026-11-04, the restart plan's R2b-3d) the backend's file there. (Until strict M1, 2026-11-06,
 also the KV's closer, `srvKVCloserW`, for `store.Restore`: over the API, `Restore` takes mvcc's
 open token, the apply thread's `apply.cmpOwn`.) -/
-def srvSnapRes (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) : IProp GF :=
+def srvSnapRes (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster)
+    -- (2026-12-14, ledger "Amendment D1 applyAll.specSnapM") the stop channels' batch-lock family (default `metaTMR cl`)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ cl) : IProp GF :=
   iprop(∃ (d : mvcc.KBReal) (al : Loc) (dd : GoString),
     ⌜E.BkTie = srvBkTie d⌝ ∗
     -- (2026-11-04, the restart plan's R2b-3d stage 3) at the server's own resources (`srvStopChans`)
-    srvStopChans cl γA d ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+    srvStopChans cl γA d TMs ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
     srvAlarmStoreAddr s ↦□ al ∗
     -- MERGE-TODO(close): `lean`'s `srvKVCloserW s E` was here (see above)
     srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPath d.γB.db (config.backendPathOf dd) ∗
@@ -674,10 +676,12 @@ raise stays below it (`applySnapshot(j)` at `j > g`, `snapshot`'s `Release(ai')`
 (`srvSnapRes`; until J8a-6, 2026-11-01, also the reader-slot stock for the installs'
 `AddPeer`s). `run`'s loop invariant holds it (`applyRes`), at the current backend's environment
 `E`; `applyAll` passes it through a batch. The transport's live state is `srvApRes`'s (J-T). -/
-def srvSnapOwn (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :
+def srvSnapOwn (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64)
+    -- (2026-12-14, ledger "Amendment D1 applyAll.specSnapM") the stop channels' batch-lock family (default `metaTMR cl`)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
     IProp GF :=
   iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
-    monoNatAuthOwn γm 1 c ∗ srvSnapRes s E γA γr.raft.raft.cl)
+    monoNatAuthOwn γm 1 c ∗ srvSnapRes s E γA γr.raft.raft.cl TMs)
 
 /-- The resources hold at any larger applied index. -/
 theorem srvSnapOwn_mono (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames)
