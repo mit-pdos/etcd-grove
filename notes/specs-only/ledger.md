@@ -56622,6 +56622,10 @@ The swap must first rebind PrB as in 7687128068.
   `of_core` also takes `hSdA : (KSA γA …).Sd = (KS …).Sd` (raft's snapshot hook is fixed before the open; the built
   row reads it at the chosen seam): `rfl` for the ordinary instance, `rw [hKS]; rfl` for `memberSelectedSeam`.
   Selected instance: `X04.fresh_of_bootstrap_sel` (`skel/FreshSelHandoverLinked.lean`).
+  Selected law (4) (#92 7696954467): `X04.fresh_law_sel`, no statement edited (a new linked theorem): the seam laws
+  from the base seam's (`freshSeamW`; `memberSelected_mono`/`_rm`, `seams_cb`/`_hn`), `hStart` from
+  `startSel_of_snapSel`; explicit inputs `hmemSel` (as `restart_linkedSel`'s) and `hSnapSel : snapSel.law a.seams
+  (memberSelectedSeam …)` (codex-1's). Reach: nothing new to check (no definition changed).
 - **Decision**: codex-1, #92 7696423135 (keep `KS` as base, carry `γA` with its rd fact in the return).
 - **Reach**: `newServerFresh.toHandover`, `freshReturn`, `freshComplete`, `ImgR.dataHandoverPin.spec`,
   `ImgR.dataHandoverAt.spec`, `freshSeam{W,R,Mem}.law`, `builtR.selLinkLaw`, `freshTicket`: 0 of 202 axiom statements

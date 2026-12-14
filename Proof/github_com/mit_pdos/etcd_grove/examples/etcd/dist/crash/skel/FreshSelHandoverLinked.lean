@@ -8,12 +8,20 @@ handover part `backendHoBSel` indexed by the open's apply names `γA` (`X04.fres
 * the store's handover at `γA` is `X04.dataHandoverAtSelected` (the pin `bornPinD`, as `X04.dataHandoverPin`);
 * the built row is the member's `builtRE` at the base seam with the ticket seam `fun _ => memberSelectedSeam … γA`
   (`builtR_selLinkLawT_of_E`).
-Inputs left: `hCert`, `hCertSel` (codex-1's `openCertBSelG`), `hCreate`, as `X04.bootFreshK_sel`. Linking tier. -/
+Inputs left: `hCert`, `hCertSel` (codex-1's `openCertBSelG`), `hCreate`, as `X04.bootFreshK_sel`.
+
+`X04.fresh_law_sel`: law (4) at a first start at the selected owner (`newServerFresh_law_of_handover` at the seam
+`memberSelectedSeam … γA`): its WAL rows and own rows are the base seam's (`X04.freshSeamW`; `memberSelected_mono`,
+`memberSelected_rm`, `seams_cb`, `seams_hn`), `Start` at `some ¼` is `startSel_of_snapSel`. Further inputs: `hmemSel` (the
+selected modes' `memOkS`, as `restart_linkedSel`'s) and `hSnapSel` (`snapSel.law`, codex-1's). Linking tier. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.BootFreshSelLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FreshTicketLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealFreshLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealWalkLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberTicketLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4SelLinked
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -140,6 +148,69 @@ theorem fresh_of_bootstrap_sel [π : NetProtoGS]
       simp only [member, ImgR.ofParts, parts]
       exact memberRowsD_persistent c d bl i)
     (freshRecv c d bl i a hsd)
+
+
+/-- I-F, I-M, I-B, I-S. **Law (4) at a first start, at the selected owner**: `newServerFresh_law_of_handover` at
+`X04.fresh_of_bootstrap_sel`'s seam `memberSelectedSeam … γA` and share `some ¼`. -/
+theorem fresh_law_sel [π : NetProtoGS]
+    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
+    (hfips : crypto.fips140.GodebugFips140Off) (hs : Robust.MemberDiskI.StartOk c d bl)
+    (hCert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      bootCert.law ((member c d bl i a).FD L))
+    (hCertSel : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      ∀ γd, ((member c d bl i a).FD L).isDataStoreUS γd ⊢
+        ((member c d bl i a).FD L).isDataStoreUS γd ∗ openCertBSelG (memberDataNU c d bl i) L γd)
+    (hCreate : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      ∀ cfg, (member c d bl i a).cfgOk cfg →
+        walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
+    (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd)
+      (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd))
+    (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
+    (hKS : a.seams = seams G π bl c d i) (hcore : crashCoreF.law (GF := etcdDistGF))
+    (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
+      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf))
+    (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
+      codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h)
+    -- (as `restart_linkedSel`'s) the selected modes' member guarantee
+    (hmemSel : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) (γA : ApplyNames) (s : Loc) (j : Nat),
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+      ((memberSelectedSeam c d bl i π a L γw γd γf γA).modeAt s j).memOkS)
+    -- (codex-1's) the crash arm of `applySnapshot` at the selected modes
+    (hSnapSel : snapSel.law a.seams (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA)) :
+    newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i := by
+  have hW := freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw
+  refine newServerFresh_law_of_handover _ (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) _
+    c d bl i _
+    (fresh_of_bootstrap_sel c d bl i a Hd Hcls hb he hfips hs hCert hCertSel hCreate hWh hlb hKS hcore hsd)
+    (fun γA _ => ?_) (fun γA _ => ?_) (fun γA _ L _ γw γd γf s c0 => hmemSel L γw γd γf γA s c0) ?_
+  · -- the WAL rows: the selected seam's `Qo`, `Qs` are the base seam's
+    intro L hL γw γd γf wh γrn i0
+    have hQ : (memberSelectedSeam c d bl i π a L γw γd γf γA).Qo = (a.seams L γw γd γf).Qo ∧
+        (memberSelectedSeam c d bl i π a L γw γd γf γA).Qs = (a.seams L γw γd γf).Qs := by
+      rw [hKS]; exact ⟨rfl, rfl⟩
+    rw [hQ.1, hQ.2]
+    exact hW L hL γw γd γf wh γrn i0
+  · -- the own rows: the selected ticket's monotonicity and removal; the rest the base seam's
+    intro L hL
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    intro srv ρ γw γd γf γrn r hr hsl
+    refine ⟨fun s c0 => ⟨memberSelected_mono c d bl i π a L γw γd γf γA s c0,
+        memberSelected_rm c d bl i π a L γw γd γf γA s c0⟩,
+      ⟨⟨r, hr⟩, ?_⟩, rfl, seams_cb c d bl i π L γw γd γf, seams_hn c d bl i π L γw γd γf, ?_⟩
+    · rw [hr] at hsl; exact hsl
+    · show ⊢ (iprop(True) : IProp etcdDistGF)
+      ipureintro; trivial
+  · -- `Start` at `some ¼` at the selected modes, from codex-1's `snapSel.law`
+    intro γA L γw γd γf γil s c0 _ hok
+    have h := startSel_of_snapSel a.seams (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) hSnapSel L γw γd γf γil γA s c0
+    rw [hKS] at h
+    -- `(seams …).withTickets (memberSelectedSeam … γA)` is `memberSelectedSeam … γA` (`seams_withTickets_sel`, `rfl`)
+    exact h hok
 
 end X04
 end member
