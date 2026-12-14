@@ -50,14 +50,14 @@ before the applied index's invariant exists, with the apply thread's half as abo
 (`srvAppliedInvM s E γr`, `appliedFloor`), raised with the claim, which only moves forward
 (`c ≤ srvClaimM γr A₀`). -/
 abbrev EtcdServer.loadLeaseClaim.spec : Prop :=
-  ∀ (inst : Option (apply.AEnv GF)) (s : Loc) (γk : KVNames) (γcl : GName) (lg on : Bool) (l : GoInterface) (bi : GoInterfaceOk) (RT : IProp GF) (c : w64)
+  ∀ {NX : Prop} (inst : Option (apply.AEnv GF)) (s : Loc) (γk : KVNames) (γcl : GName) (lg on : Bool) (l : GoInterface) (bi : GoInterfaceOk) (RT : IProp GF) (c : w64)
     (γr : ReadNames) (A₀ : List EntryModel) (v : Option GoString) (γl0 : GName),
   claimNum v = srvClaimM γr A₀ →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeaseClaimInv s γcl γk γl0 ∗
       (match inst with
         | none => dghostVar γcl (DFrac.own (1 : Qp).half) c
         | some E => ⌜γcl = E.γcl ∧ uint.Z c ≤ uint.Z (srvClaimM γr A₀)⌝ ∗
-            dghostVar γcl (DFrac.own (1 : Qp).half.half) c ∗ srvAppliedInvM s E γr) ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l ∗ RT ∗
+            dghostVar γcl (DFrac.own (1 : Qp).half.half) c ∗ srvAppliedInvM s E γr) ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk lg on l NX ∗ RT ∗
       □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
         {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); claimReadTxV rt RT v }}) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"loadLeaseClaim")) (Val #(GoInterface.ok bi)))
