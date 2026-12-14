@@ -500,9 +500,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
     -- (#90, the promise ghost's S3b) the KV names' lease timing names and constants (`KVNames.lt`), the caller's
     (lt : LeaseTimeNames := {})
     -- (pg4) at every deployment's constants (`ClusterOk`'s `kvLtOk`)
-    (Hltd : lt.D = ({} : LeaseTimeNames).D ∧ lt.mt = ({} : LeaseTimeNames).mt := by exact ⟨rfl, rfl⟩)
-    -- (#90 lease-timing, ttl-cap) a cap deployment has auth on (`kvInv`'s last conjunct)
-    (hcapau : lt.cap = true → d.cfg.auth = true := by first | (intro h; simp at h; done) | assumption) :
+    (Hltd : lt.D = ({} : LeaseTimeNames).D ∧ lt.mt = ({} : LeaseTimeNames).mt := by exact ⟨rfl, rfl⟩) :
     -- (#90 pg26, S7a) the start's guarded clock mirror at `clk` (`clusterAllocNC`'s)
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗
       regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
@@ -540,7 +538,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
   ihave Hc := clients_cms d $$ Hc
   imod (clusterAllocNC (GF := GF) d.ids (distPs d) hperm _ hid0 (distCtxs d) boot Hbc (by omega) (by omega)
       lm hap cret d.cfg.auth Hon clk lt (by rw [Hltd.1]; decide)
-      (hcapmt := fun _ => by rw [Hltd.2]; decide) (hcapau := hcapau)) $$ Htie
+      (hcapmt := fun _ => by rw [Hltd.2]; decide)) $$ Htie
     with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hclk, %Hlt, %Hcap, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   imod (memberNames_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%ls, %au, %Hinj, Hnm⟩
   imod (peersAt_start (dirD d) γ (cmsD d)) $$ Hreg Hp with ⟨%gr, #Hpf⟩

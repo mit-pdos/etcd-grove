@@ -111,7 +111,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   imod (etcdstart.alloc1W hne id ctxs boot Hbf (leasekvDir id) (dirOne_member id _)
       (by omega) (by omega) 0 .none .none lease.runCfg_none) $$ Htie Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, #Hrnw, -⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlg0⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlg0, -⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
   -- `StartServer("leasekv", peerAddr, clientAddr, lg)`

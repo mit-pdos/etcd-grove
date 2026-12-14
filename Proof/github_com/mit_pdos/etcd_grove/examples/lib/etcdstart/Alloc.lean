@@ -57,7 +57,9 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
       kvWlIs ρ.kv none ∗
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧
-        ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm⌝ ∗
+        ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm ∧
+        -- (#90 P3b packet B) a single-process server does not cap its TTLs
+        ρ.rd.kv.lt.cap = false⌝ ∗
       memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗ leasehttp.renewRegInv γn.rnw ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   have Hlow : uint.Z id % 2 ^ 16 ≠ 0 := Hbc.lowNz id (List.mem_singleton_self id)
@@ -76,7 +78,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
       $$ Htie Hmarsh
     with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, #Hsrl, #Hkv, #Hpin, #Hkvp, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Hpis, Hspr⟩
-  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau, hlt⟩ := Hγ
+  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkr, hklg, hgp, hgps, hau, hlt, hcapk⟩ := Hγ
   icases BigSepL.bigSepL_cons.1 $$ Hspr with ⟨Hspr, -⟩
   icases BigSepL.bigSepL_cons.1 $$ Hpis with ⟨#Hpi, -⟩
   have HnoSnap : ¬ clusterNoSnap γ.cl := fun h => Bool.false_ne_true (HnoSnap.1 h)
@@ -117,7 +119,8 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
   isplitr
   · ipureintro
     exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, by rw [hlog', hlog],
-      by rw [hkr', hkr], by rw [hklg', hklg]⟩
+      by rw [hkr', hkr], by rw [hklg', hklg],
+      by first | (rw [hkcg.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, hcapk]; rfl) | (rw [← hkcg.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, hcapk]; rfl)⟩
   -- (#90 pg13) the member's registration right, the cluster's
   ihave Hspr := spWand_of_kvCongr id hkcg $$ Hspr
   -- (#90 R2) the member's tie to the cluster's KV-names pin
@@ -156,7 +159,7 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
         (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF),
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧
-        ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm⌝ ∗
+        ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm ∧ ρ.rd.kv.lt.cap = false⌝ ∗
       memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗ leasehttp.renewRegInv γn.rnw ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   iintro #Htie #Hmarsh

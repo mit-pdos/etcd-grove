@@ -227,9 +227,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
     (hD : 0 ≤ lt.D := by decide)
     -- (#90 lease-timing, ledger Session 63) in a cap deployment the minimum TTL at most `MaxLeaseTTL` (`kvInv`'s
     -- last conjunct); every deployment so far has `cap = false`
-    (hcapmt : lt.cap = true → sint.Z lt.mt ≤ 946080000 := by first | (intro h; simp at h; done) | assumption)
-    -- (#90 lease-timing, ttl-cap) a cap deployment has auth on (`kvInv`'s last conjunct)
-    (hcapau : lt.cap = true → false = true := by first | (intro h; simp at h; done) | assumption) :
+    (hcapmt : lt.cap = true → sint.Z lt.mt ≤ 946080000 := by first | (intro h; simp at h; done) | assumption) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         kvWlIs γk wl ∗
         -- (#90 R2, design (d)) the cluster's KV-names pin
@@ -419,7 +417,7 @@ theorem srvClusterBoot_allocGW (ps : List w64) (ctxs : List (List w8)) (boot : L
       (hwl := fun w _ cs hcs => by
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
-      (hwlau := fun h => nomatch h) (hmt := hmtγ.symm) (hD := hD) (hcapmt := hcapmt) (hcapau := hcapau))
+      (hwlau := fun h => nomatch h) (hmt := hmtγ.symm) (hD := hD) (hcapmt := hcapmt))
     $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp Hgs Hgo Hrt with ⟨#Hkv, Hetcd, -⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv
@@ -576,9 +574,7 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
     (hD : 0 ≤ lt.D := by decide)
     -- (#90 lease-timing, ledger Session 63) in a cap deployment the minimum TTL at most `MaxLeaseTTL` (`kvInv`'s
     -- last conjunct); every deployment so far has `cap = false`
-    (hcapmt : lt.cap = true → sint.Z lt.mt ≤ 946080000 := by first | (intro h; simp at h; done) | assumption)
-    -- (#90 lease-timing, ttl-cap) a cap deployment has auth on (`kvInv`'s last conjunct)
-    (hcapau : lt.cap = true → false = true := by first | (intro h; simp at h; done) | assumption) :
+    (hcapmt : lt.cap = true → sint.Z lt.mt ≤ 946080000 := by first | (intro h; simp at h; done) | assumption) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
@@ -586,7 +582,9 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
           γk.ids.issued = issued ∧ γk.ids.cnt = cnt ∧ γk.ids.wn = wn ∧ γk.ids.fs = fs ∧ γk.ids.gen = gen ∧
           γk.cret = cret ∧ γk.lm = lm ∧ γk.ids.pfx = gp ∧ γk.gps = gps ∧
           -- (no-mode N3 m5a) the deployment's auth setting off; (#90 pg3) the lease timing names the caller's
-          γk.au = false ∧ (γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt)⌝ ∗
+          γk.au = false ∧ (γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt) ∧
+          -- (#90 P3b packet B) the KV names' cap the caller's
+          γk.lt.cap = lt.cap⌝ ∗
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s;
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
@@ -631,7 +629,7 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
       Hγ.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.1,
       Hγ.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
       Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1,
-      Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
+      Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hγ.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
   isplitr
   · ipureintro; exact Hns
   iapply BigSepL.bigSepL_impl $$ Hms

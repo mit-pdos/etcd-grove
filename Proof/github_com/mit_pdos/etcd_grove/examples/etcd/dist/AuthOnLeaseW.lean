@@ -52,16 +52,16 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 whose names are tied to the view and whose lessor is `Γ.ls mid`. -/
 theorem etcdLeaseGrantSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (γl : GName)
     (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv)
-    (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog) (hl : γl = Γ.ls mid)
-    -- (#90 lease-timing, ttl-cap) OPEN, marked: dist's names grant any TTL; dist 6/8's clients grant 946080000 (the statement session's)
-    (hcap : ρ.kv.lt.cap = false) :
+    (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog) (hl : γl = Γ.ls mid) :
     ∀ md req Φ Ψe, memberWV T Γ mid ∗ etcdLeaseGrantSpecVOn Γ mid md req Φ Ψe ⊢
       client.etcdLeaseGrantSpecOnW T E ρ γl md req Φ Ψe := by
   intro md req Φ Ψe
   subst hl
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hM]; rfl
   unfold etcdLeaseGrantSpecVOn client.etcdLeaseGrantSpecOnW
-  iintro ⟨#HM, #HΨe, %Hz, %n, #Hn, %Q, %L₀, #HL0, Hau, Hk⟩
+  have hlt : ρ.kv.lt = Γ.kv.lt := hk.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hcs : ((leaseTTLCapNs / 10 ^ 9 : Nat) : Int) = 946080000 := by unfold leaseTTLCapNs; norm_num
+  iintro ⟨#HM, #HΨe, %Hz, %hcT, %n, #Hn, %Q, %L₀, #HL0, Hau, Hk⟩
   isplitr
   · iexact HΨe
   isplitr
@@ -73,7 +73,7 @@ theorem etcdLeaseGrantSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF
   isplitl [Hau]
   · rw [hon]; simp only [leaseGrantPermitM]
     isplitr
-    · ipureintro; intro h; rw [hcap] at h; cases h
+    · ipureintro; intro h; rw [hlt] at h; rw [hcT h, hcs]
     iintro %id
     iexists L₀
     isplitr
@@ -140,7 +140,8 @@ def grantPostD (Γ : DistView) (mid : w64) (P : Option GoString) (n₀ : Nat) (t
 fact give the entry's precondition at member `mid`; its reply gives the axiom's post there. -/
 theorem etcdLeaseGrantSpecVOn_D (Γ : DistView) (mid : w64) (γR : ServerRaftNames) (hr : γR.raft.log = Γ.kv.rlog)
     (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (md : GrpcMd) (ttl : w64) (L₀ : List EntryModel)
-    (n₀ : Nat) (Q : w64 → KVState → IProp GF) (Ψe : GoString → IProp GF) :
+    (n₀ : Nat) (Q : w64 → KVState → IProp GF) (Ψe : GoString → IProp GF)
+    (hcapD : Γ.kv.lt.cap = true → sint.Z ttl = (leaseTTLCapNs / 10 ^ 9 : Nat)) :
     (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
         auth.authPubLbM (.on (Γ.au mid)) n₀ ∗ □ (∀ id : w64, writeAuD Γ.kv P (.leaseGrant id ttl) L₀ (Q id)) ⊢
       etcdLeaseGrantSpecVOn Γ mid md (ttl, W64 0) (grantPostD Γ mid P n₀ ttl Q) Ψe := by
@@ -150,6 +151,8 @@ theorem etcdLeaseGrantSpecVOn_D (Γ : DistView) (mid : w64) (γR : ServerRaftNam
   · iexact HΨe
   isplitr
   · ipureintro; rfl
+  isplitr
+  · ipureintro; exact hcapD
   iexists n₀
   iframe Hn
   iexists (fun id σ => iprop(Q id σ ∗

@@ -468,15 +468,15 @@ the caller chooses `oτ` and hands `realTimeLbKO γk oτ`; a reply's continuatio
 token (`grantedOnceK`), its revoke right (`revokeTokK`) and, at `oτ = some τ0`, the lease valid until
 `promiseUntilK τ0` of the reply's TTL (`validUntilK`). What the auth-off revocable member's `LeaseGrant` handler
 gives (`etcd_leaseGrantHandlerOkPromise`), from `EtcdServer.LeaseGrant.spec`'s revocable post. -/
-def leasePromisePre {Q : Type} (γk : KVNames) (S : Q → (LeaseGrantRespM → IProp GF) → IProp GF) :
-    Q → (LeaseGrantRespM → IProp GF) → IProp GF :=
-  fun q Φ => iprop(kvLeaseRight γk ∗ ∃ oτ : Option Nat, realTimeLbKO γk oτ ∗
+def leasePromisePre (γk : KVNames) (S : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF) :
+    w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
+  fun q Φ => iprop(kvLeaseRight γk ∗ ⌜γk.lt.cap = true → sint.Z q.1 = 946080000⌝ ∗ ∃ oτ : Option Nat, realTimeLbKO γk oτ ∗
     S q (fun m => iprop(grantedOnceK γk m.id -∗ revokeTokK γk m.id -∗
       (∀ τ0 : Nat, ⌜oτ = some τ0⌝ -∗ validUntilK γk m.id (promiseUntilK ((τ0 : Nat) : Rat) m.ttl)) -∗ Φ m)))
 
 /-- `leasePromisePre` at names `kvCongr` relates (as `kvLeaseRight_kvCongr`). -/
-theorem leasePromisePre_kvCongr {Q : Type} {γk γk' : KVNames} (h : kvCongr γk γk')
-    (S : Q → (LeaseGrantRespM → IProp GF) → IProp GF) :
+theorem leasePromisePre_kvCongr {γk γk' : KVNames} (h : kvCongr γk γk')
+    (S : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF) :
     leasePromisePre (GF := GF) γk S = leasePromisePre γk' S := by
   have hr := kvLeaseRight_kvCongr (GF := GF) h
   obtain ⟨hst, hc0, hch, hlg, his, hwn, hrl, hcr, hlm, hgps, hwlg, -, hdep, hlp, hrt, hclk, hlt⟩ := h

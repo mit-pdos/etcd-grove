@@ -33,6 +33,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvLease
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ClockEnv
 
 @[expose] public section
 
@@ -349,7 +350,8 @@ the update told C2's grant at whichever id the member fixes). -/
 def etcdLeaseGrantSpecVOn (Γ : DistView) (mid : w64) :
     GrpcMd → w64 × w64 → (LeaseGrantRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ⌜req.2 = W64 0⌝ ∗ ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
+    iprop((□ ∀ d, Ψe d) ∗ ⌜req.2 = W64 0⌝ ∗ ⌜Γ.kv.lt.cap = true → sint.Z req.1 = (leaseTTLCapNs / 10 ^ 9 : Nat)⌝ ∗
+      ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
       ∃ (Q : w64 → KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
       (∀ id : w64, kvAu1G Γ.kv (kvOpStep (.leaseGrant id req.1))
         (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrLeaseGrant id req.1) L₀) (Q id)) ∗

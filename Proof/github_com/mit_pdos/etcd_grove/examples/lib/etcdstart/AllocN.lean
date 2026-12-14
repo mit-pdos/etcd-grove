@@ -304,9 +304,7 @@ theorem clusterAllocNC (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hi
     (hD : 0 ≤ lt.D := by decide)
     -- (#90 lease-timing, ledger Session 63) in a cap deployment the minimum TTL at most `MaxLeaseTTL` (`kvInv`'s
     -- last conjunct); every deployment so far has `cap = false`
-    (hcapmt : lt.cap = true → sint.Z lt.mt ≤ 946080000 := by first | (intro h; simp at h; done) | assumption)
-    -- (#90 lease-timing, ttl-cap) a cap deployment has auth on (`kvInv`'s last conjunct)
-    (hcapau : lt.cap = true → on = true := by first | (intro h; simp at h; done) | assumption) :
+    (hcapmt : lt.cap = true → sint.Z lt.mt ≤ 946080000 := by first | (intro h; simp at h; done) | assumption) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
         (idx : w64 → srvApi.KVSNames) (cok rev reg : w64 → GName),
       ⌜γk.clk = clk⌝ ∗ ⌜γk.lt.D = lt.D ∧ γk.lt.mt = lt.mt⌝ ∗

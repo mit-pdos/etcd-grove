@@ -79,9 +79,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
     (hD : 0 ≤ lt.D := by decide)
     -- (#90 lease-timing, ledger Session 63) in a cap deployment the minimum TTL at most `MaxLeaseTTL` (`kvInv`'s
     -- last conjunct); every deployment so far has `cap = false`
-    (hcapmt : lt.cap = true → sint.Z lt.mt ≤ 946080000 := by first | (intro h; simp at h; done) | assumption)
-    -- (#90 lease-timing, ttl-cap) a cap deployment has auth on (`kvInv`'s last conjunct)
-    (hcapau : lt.cap = true → au = true := by first | (intro h; simp at h; done) | assumption) :
+    (hcapmt : lt.cap = true → sint.Z lt.mt ≤ 946080000 := by first | (intro h; simp at h; done) | assumption) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ bootMarshal (GF := GF) ps ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
@@ -282,7 +280,7 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
       (hwl := fun w _ cs hcs => by
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
-      (hwlau := hwlau) (hmt := hmtγ.symm) (hD := hD) (hcapmt := hcapmt) (hcapau := hcapau))
+      (hwlau := hwlau) (hmt := hmtγ.symm) (hD := hD) (hcapmt := hcapmt))
     $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp Hgs Hgo Hrt with ⟨#Hkv, Hetcd, Hhv⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv
@@ -444,9 +442,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
     (hD : 0 ≤ lt.D := by decide)
     -- (#90 lease-timing, ledger Session 63) in a cap deployment the minimum TTL at most `MaxLeaseTTL` (`kvInv`'s
     -- last conjunct); every deployment so far has `cap = false`
-    (hcapmt : lt.cap = true → sint.Z lt.mt ≤ 946080000 := by first | (intro h; simp at h; done) | assumption)
-    -- (#90 lease-timing, ttl-cap) a cap deployment has auth on (`kvInv`'s last conjunct)
-    (hcapau : lt.cap = true → au = true := by first | (intro h; simp at h; done) | assumption) :
+    (hcapmt : lt.cap = true → sint.Z lt.mt ≤ 946080000 := by first | (intro h; simp at h; done) | assumption) :
     ⊢ (⌜lm = .revocable⌝ -∗ leasetiming.clockTieXc clk) -∗ |={⊤}=> ∃ (γ : SrvRaft) (issued cnt wn fs gen : GName) (γk : KVNames),
         ⌜γ.vs = ps ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧ γ.reg = reg ∧
           γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧ γk.log0 = [[], []] ∧
@@ -645,7 +641,7 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
       (hwl := fun w _ cs hcs => by
         simp only [γk, γk0, γk00, List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
         rcases hcs with rfl | rfl <;> (intro k v l h; simp at h))
-      (hwlau := hwlau) (hmt := hmtγ.symm) (hD := hD) (hcapmt := hcapmt) (hcapau := hcapau))
+      (hwlau := hwlau) (hmt := hmtγ.symm) (hD := hD) (hcapmt := hcapmt))
     $$ [HL] [Hstv] Hh Hpin Hdepv Hlti Heo Hsp Hgs Hgo Hrt with ⟨#Hkv, Hetcd, Hhv⟩
   · simp only [hbt]; iexact HL
   · rw [hm]; iexact Hstv

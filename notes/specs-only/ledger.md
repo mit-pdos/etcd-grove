@@ -42289,3 +42289,13 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   gain `ttlCapReq γk.lt.cap rq`. Left: the permit's TTL fact (`leaseGrant_ttlCap`, a marked `sorry` at the two grant
   producers, to move into `leaseGrantPermitM`) and the pure `ttlNxLog_of_opsPrefix`. Decision: approved by the
   coordinator's brief; WIP, unbuilt (`scratch/ltttl4-handoff.md`).
+- **Session 64 (2026-12-14): the grant entries carry the client's TTL promise (#90 D1 (a) P3b packet B; trusted edit
+  approved, coordinator-E #84 7688504238).** Change: `etcdLeaseGrantSpecV`, `etcdLeaseGrantSpecLiveV`
+  (`dist/S2Interim.lean`) and `SvcOnDefs.etcdLeaseGrantSpecVOn` gain `⌜γk.lt.cap = true → sint.Z req.1 =
+  (leaseTTLCapNs / 10 ^ 9 : Nat)⌝`; the off permit carries it as the on one; `leaseRightPre`/`leasePromisePre` become
+  grant-specific (`w64 × w64`) and carry it, the handlers hand it to the permit; single-process servers expose
+  `ρ.rd.kv.lt.cap = false` (`alloc1W`'s post) and their clients discharge it by `absurd`. Why sound for every
+  deployment: `Compatible` (`dist/DeploymentDefs.lean:177-184`) matches Go's `compatible`
+  (`examples/etcd/dist/deployment/deployment.go:206-234`): with a no-expiry workload every lease is granted by kind 6
+  (alone) or kind 8 (nothing beside it writes keys; LeaseExpiry excluded), at TTL 946080000. Supersedes Session 63's
+  `kvInv` conjunct `cap → au` (and `kvInv_capAu`, every `hcapau`), which goes.
