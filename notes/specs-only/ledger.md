@@ -56665,6 +56665,12 @@ The swap must first rebind PrB as in 7687128068.
   `etcd_robust_nocrash.spec` reaches `hookSpec`, `srvFieldsAtM`, `srvFieldsAt`, `isServerM`, `isServer`, `isServerC`,
   `srvCITriple0` or any `EtcdServer.{applyEntryNormal,apply,applyEntries,applyAll,run}.spec*`.
 - Decision (zeldovich-codex-1 #92 7696196499: option (b), defaults preserved, one apply proof; zeldovich-4 owns it).
+- Amendment B1 (2026-12-14, `applyEntryNormal`). `spec`, `specOn`, `specOnF`, `specOnStage` take `CIPc Tripc HkS` (defaults
+  `srvCIP`, `srvCITriple0`, `hookSpec`; saved: `ciSavedAt g`, `srvCITriple`, `savedHookQ q`, per codex-1 7696846918) and
+  the pre `□ ciTripAt (Tripc cl) cl rt m.index` after `ciRaftTerm`; the proofs (`wp_proofOn`, `wp_proofOnG`, `wp_proof`)
+  take the laws `ciKitOk (qo.getD ½) CIPc Tripc HkS` (autoParam `ciKitOk_default`) and `HkS`'s persistence. `isServerM`'s
+  lemmas (`_isOn`, `_off`, `_names`, `_mt`, `_termPos`, `_ciPair`) and `srvLrOwn_lend` take `CIP HkS`. Default caller
+  (`apply`) supplies `ciTripAt_zero`. Reach after (applynormal-123): 0/204, final specs no hits; all leaves green.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
@@ -56714,3 +56720,9 @@ The swap must first rebind PrB as in 7687128068.
   `RealFreshLinked`, `NewServerRestartCore`, `NewServerRestartCoreSel`, `SnapOwnSynced`, `SnapApplyPostCrash`, `StopCrash`,
   `ApplyAllSnapCrash`) build unchanged at the defaults.
 - Decision (zeldovich-codex-1 #92 7694885888, 7696357778, 7697480445; zeldovich-agy-1 owns Slice B Cut 2).
+- Amendment (2026-12-14, codex-1 #92 7697480445): the law takes a persistent premise `□ R` (default `True`), which
+  `srvBeHookedAny` hides and carries; guarded intro `srvBeHookedAny_ofTMR`. First consumer at fresh startup:
+  `NewServerFreshCore.lean:3379` (`srvBeHookedAny_of $$ HbeHk`), after `#HpubP` at :2044 (`writerLink_publish_atQ`), which
+  codex-1 uses for `R := ∃ nm, latePub ρ.lw nm`. `EtcdServer.ApplyLeasePrimary.spec` quantifies `R` beside `TMs` and takes
+  `□ R` in its pre. Reach before/after (lpok-4, lpok-6; `tmClaimLaw` added to the targets): 204 axioms, 0 hits; neither
+  final spec reaches a target. All 109 importer leaves build (lpok-6).

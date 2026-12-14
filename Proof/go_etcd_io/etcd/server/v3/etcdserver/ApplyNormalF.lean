@@ -162,15 +162,19 @@ def EtcdServer.applyEntryNormal.specOnF
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
     (P : ReadNames → Prop := fun _ => True)
-    (F : Bool → List w8 → Prop := fun _ _ => True) (qo : Option Qp := none) : Prop :=
+    (F : Bool → List w8 → Prop := fun _ _ => True) (qo : Option Qp := none)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF := srvCITriple0)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (e : Loc) (m : EntryModel) (st : ApplyState) (v3 : Bool) (x : apply.ApplyKV)
     (γr : ReadNames) (k0 : Nat) (ot : Option GName) (v : w64) (A : List EntryModel) (γa : auth.AuthNames)
     (sa : auth.AuthState) (A₀ : List EntryModel) (r : apply.RestM) (rt : w64),
   E.authMode = .on γa → rt ≠ W64 0 → srvBeTie E b → P γr → F v3 m.data →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
+      □ ciTripAt (Tripc γr.raft.raft.cl) γr.raft.raft.cl rt m.index ∗
       (if v3 then iprop(
-        isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ entryWaitOk ρ E m ∗
+        isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) ∗ entryWaitOk ρ E m ∗
         entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗
         srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVOn s E ρ.wait γ ρ.lw x sa ∗ srvWT E ∗ srvFS s ∗
         ⧗ 1 ∗ apply.adminWTs E ∗ srvAppliedOwn γr v ∗ appliedLogAt γr v x.log ∗ committedAtLeast γr m.index ∗
@@ -186,7 +190,7 @@ def EtcdServer.applyEntryNormal.specOnF
         -- (C1's A1, 2026-10-28) the rights to issue tokens at the consistent index
         srvTokRights E (ciEff γ st.k))
       else iprop(
-        isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThreadOpt γ qo st ∗
+        isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThreadOpt γ qo st ∗
         applyBackend γ ci b ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVOn s E ρ.wait γ ρ.lw x sa ∗
         srvWT E ∗ srvFS s ∗ ⧗ 1 ∗ apply.adminWTs E ∗ committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗
         srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
@@ -213,9 +217,12 @@ def EtcdServer.applyEntryNormal.specOnF
 theorem EtcdServer.applyEntryNormal.specOnF_or
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (P : ReadNames → Prop) (F G : Bool → List w8 → Prop)
-    {qo : Option Qp} (hF : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P F qo)
-    (hG' : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P G qo) :
-    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P (fun v3 d => F v3 d ∨ G v3 d) qo := by
+    {qo : Option Qp}
+    {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF} {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
+    {HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
+    (hF : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P F qo CIPc Tripc HkS)
+    (hG' : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P G qo CIPc Tripc HkS) :
+    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P (fun v3 d => F v3 d ∨ G v3 d) qo CIPc Tripc HkS := by
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt hP hfg
   rcases hfg with h | h
   · exact hF s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt hP h
@@ -225,8 +232,11 @@ theorem EtcdServer.applyEntryNormal.specOnF_or
 theorem EtcdServer.applyEntryNormal.specOn_of_specOnF
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (F : Bool → List w8 → Prop) (hall : ∀ v3 d, F v3 d)
-    {qo : Option Qp} (h : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs (fun _ => True) F qo) :
-    EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links prs qo := by
+    {qo : Option Qp}
+    {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF} {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
+    {HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
+    (h : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs (fun _ => True) F qo CIPc Tripc HkS) :
+    EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links prs qo CIPc Tripc HkS := by
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt
   exact h s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt trivial (hall v3 m.data)
 
@@ -234,8 +244,11 @@ theorem EtcdServer.applyEntryNormal.specOn_of_specOnF
 theorem EtcdServer.applyEntryNormal.specOnF_of_specOn
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (P : ReadNames → Prop) (F : Bool → List w8 → Prop)
-    {qo : Option Qp} (h : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links prs qo) :
-    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P F qo := by
+    {qo : Option Qp}
+    {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF} {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
+    {HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
+    (h : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links prs qo CIPc Tripc HkS) :
+    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P F qo CIPc Tripc HkS := by
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt _ _
   exact h s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt
 
@@ -244,8 +257,11 @@ installed writer's `hNormal` target, `specOnF` with `stageNames` and no filter o
 abbrev EtcdServer.applyEntryNormal.specOnStage
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
-    (qo : Option Qp := none) : Prop :=
-  EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs stageNames (fun _ _ => True) qo
+    (qo : Option Qp := none)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF := srvCITriple0)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec) : Prop :=
+  EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs stageNames (fun _ _ => True) qo CIPc Tripc HkS
 
 end variants
 
