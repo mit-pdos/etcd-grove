@@ -56881,6 +56881,30 @@ The swap must first rebind PrB as in 7687128068.
   backend rows `srvSnapRes` fixed the stop channels at `metaTMR cl`, and `srvSnapResL none` dropped its `TMs`; both take a
   trailing `TMs` (default `metaTMR cl`), `srvSnapResL none` passes it (D1b item 1's pattern). `applyAll.specSnapU`
   (`RunResL.lean`) takes the five as `specSnapM`; `run_job_snapC` (the default caller) gives the kit by `ciRaiseKit_srv`.
+- Amendment D1 run loop (per-generation TMt) (2026-12-14, zeldovich-4's slice; codex-1's ruling: per-generation lock
+  families, defaults unchanged). Defect: the run loop's row `applyResRL` fixed one batch-lock family `TMsc : Cluster →
+  TMFam` at `isServerC` and passed none to `srvSnapOwnL` (so its stop channels were at `metaTMR cl` whatever the
+  server's family), while the snapshot job moves the server from the generation `tag0` to `some j`; and
+  `applyAll.specBatch`'s `srvSnapOwnL` (pre and post) was at `metaTMR cl` whatever its `TMsc`. Change: `applyResRL`
+  takes `TMt : Cluster → Option Nat → TMFam` (default `fun cl _ => metaTMR cl`) and an existential generation `tag`
+  beside `B`, `isServerC … (TMt cl tag)` and `srvSnapOwnL … (TMt cl tag)` (`applyResR_start` gives `none`).
+  `applyAll.specBatch`'s `srvSnapOwnL` takes `TMsc cl`; for its proof `SrvLent.rmOptT TMf lent` (the floor raise at a
+  family; `rmOpt lent := rmOptT metaTMR lent`, its statement unchanged), `srvSnapOwnL_snap` takes `hrm : rmOptT TMf
+  lent`, `srvSnapResL_mono`/`srvSnapOwnL_mono`/`srvSnapOwnL_advance` a trailing `TMs`, and `wp_proofBatchLink`'s `hrm`
+  is `rmOptT TMsc lent` (`rmOpt lent` at the default, by unfolding). `run_job_body` takes `hAA : ∀ tag, specBatch …
+  (TMsc := fun cl => TMt cl tag)` and keeps the row's tag. `run_job_snapC` takes `CIPc Tripc HkSp TMt RtC MirK`
+  (`[hHkP]`, `[hMP]`), `hAA : ∀ tag0, specSnapM … CIPc HkSp TMt tag0 RtC` (at the row's tag), `run_job_body`'s
+  `hKit`/`hNext` (the raise kit from the row's `MirK`, in place of `ciRaiseKit_srv`; the row moved by `hNext`), a new
+  law `runRtCLaw MirK RtC` (`RunResL.lean`: `rt ≠ 0 → rnMirror γn rt (uint.nat j) ∗ MirK γn rt (uint.nat j) ⊢ □ RtC
+  γn.node.cl j rt`; default `runRtCLaw_true`), and the meta-snapshot clause at `TMt cl (some (uint.nat j))`; the
+  post's row is at `some (uint.nat j)`. `isServerC_ch0`, `srvMetaSnap_withPh` and `srvMetaSnap_persistent` take the
+  families (defaults unchanged). `run.wp_proofLink` passes the defaults (`runKit_default`, `runNext_default`,
+  `runRtCLaw_true`). Not done: `run.wp_proofLink`/`run.spec` stay at the defaults: `isServerRunCL`
+  (`AuthCompRowsL.lean`) fixes `isServerC` at `srvCIP`/`hookSpec`/`metaTMR`, `srvMetaSnap` at `metaTMR`, and
+  `srvRunRestartRL`'s `srvRestartAtRL` the rows `applyResR_start` builds the row from, and the stop path
+  (`stop_split`, `applyResStopRL`, `stopCleanupImage.spec`) is at the defaults; the saved instance needs those generic
+  (and a seed law for `MirK`, `savedMirK_seed`) before `run` can be instantiated there. The saved `runRtCLaw (savedMirK
+  g) srvRtCert` is `rnMirror`'s committed arm (`rt ≠ 0`), not proved here.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 

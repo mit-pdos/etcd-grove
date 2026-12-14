@@ -135,7 +135,8 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none)
       -- (D22 J1b, 2026-10-31; the user's decision) what each snapshot install takes and gives back
       -- (`srvSnapOwn`), passed through the batch; (restart S6, CP2 route (C), 2026-11-13) at the
       -- ghost applied index `g` (until then Go's `ai`)
-      srvSnapOwnL lent s ci E γr γ g ∗
+      -- (ledger "Amendment D1 run loop") with its stop channels at the batch lock's family `TMsc`
+      srvSnapOwnL lent s ci E γr γ g (TMsc γr.raft.raft.cl) ∗
       -- the rights to issue tokens at the consistent index
       acTok C (ciEff γ st.k) ∗
       -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk` (`applyEntries`')
@@ -169,7 +170,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none)
           srvRestRM E' γr k0 rp (A ++ unapplied ai ms)) ∗
         (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
         -- (D22 J1b) the snapshot resources, at the batch's end (route (C): at the ghost index `g'`)
-        srvSnapOwnL lent s ci E' γr γ' g' ∗
+        srvSnapOwnL lent s ci E' γr γ' g' (TMsc γr.raft.raft.cl) ∗
         ciLoadSupC (CIPc γr.raft.raft.cl γ'.reg γ'.dn) γr.raft.raft.cl γ' st' (if ms.isEmpty then rtm else rtMax rtm rt) ∗
         ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ unapplied ai ms)).length ∧ loopOk γ' st' ai' ∧
           uint.Z ai' = max (uint.Z ai) (((ms.getLast?).map (fun m => uint.Z m.index)).getD 0) ∧

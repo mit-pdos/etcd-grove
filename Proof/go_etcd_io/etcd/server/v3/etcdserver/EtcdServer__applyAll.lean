@@ -84,12 +84,13 @@ frozen backend at its durable index, including during replay. -/
 theorem EtcdServer.applyAll.wp_proofBatchLink
     (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent)
-    (hrm : SrvLent.rmOpt lent)
+    {TMsc : Cluster → TMFam GF}
+    -- (ledger "Amendment D1 run loop") the floor raise at the batch lock's family (`rmOpt` at the default)
+    (hrm : SrvLent.rmOptT TMsc lent)
     (hASnap : EtcdServer.applySnapshot.spec (GF := GF) (hG := hG))
     {qo : Option Qp}
     {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF} {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
     {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
-    {TMsc : Cluster → TMFam GF}
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
     (hAE : EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))

@@ -427,13 +427,16 @@ def srvMetaSnap (cl : Cluster) (γ : ApplyNames)
           applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)))
 
-instance srvMetaSnap_persistent (cl : Cluster) (γ : ApplyNames) : Persistent (srvMetaSnap (GF := GF) cl γ) := by
+instance srvMetaSnap_persistent (cl : Cluster) (γ : ApplyNames)
+    (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF := @metaTMR _ _ _ _ _ cl) :
+    Persistent (srvMetaSnap (GF := GF) cl γ TM) := by
   unfold srvMetaSnap; infer_instance
 
 /-- `srvMetaSnap` at the next backend's names: `beSucc` keeps the logical names, and the premise
 names only `γ.withPh π`. -/
-theorem srvMetaSnap_withPh (cl : Cluster) (γ : ApplyNames) (ph : ApplyPhys) :
-    srvMetaSnap (GF := GF) cl (γ.withPh ph) = srvMetaSnap cl γ := by
+theorem srvMetaSnap_withPh (cl : Cluster) (γ : ApplyNames) (ph : ApplyPhys)
+    (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF := @metaTMR _ _ _ _ _ cl) :
+    srvMetaSnap (GF := GF) cl (γ.withPh ph) TM = srvMetaSnap cl γ TM := by
   unfold srvMetaSnap; rfl
 
 end defs

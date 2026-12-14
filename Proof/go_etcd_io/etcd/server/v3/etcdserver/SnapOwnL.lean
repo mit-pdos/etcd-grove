@@ -121,8 +121,11 @@ theorem srvSnapBootL_of_M (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply
 
 /-- The ticket's rows at a larger applied index (`SrvLent.monoOpt`). -/
 theorem srvSnapResL_mono (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent) (s : Loc)
-    (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (ai ai' : w64) (h : uint.Z ai ≤ uint.Z ai') :
-    srvSnapResL (GF := GF) lent s E γA cl ai ⊢ srvSnapResL lent s E γA cl ai' := by
+    (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) (ai ai' : w64) (h : uint.Z ai ≤ uint.Z ai')
+    -- (ledger "Amendment D1 run loop") the old generation's batch-lock family, carried
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ cl) :
+    srvSnapResL (GF := GF) lent s E γA cl ai TMs ⊢ srvSnapResL lent s E γA cl ai' TMs := by
   cases lent with
   | none => exact .rfl
   | some L =>
@@ -145,9 +148,11 @@ theorem srvSnapOwnL_none_of (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (
 
 /-- `srvSnapOwn_mono` at the mode, the ticket monotone (`SrvLent.monoOpt`). -/
 theorem srvSnapOwnL_mono (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent) (s ci : Loc)
-    (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai ai' : w64) (h : uint.Z ai ≤ uint.Z ai') :
-    srvSnapOwnL (GF := GF) lent s ci E γr γA ai ⊢ srvSnapOwnL lent s ci E γr γA ai' := by
-  have hres := srvSnapResL_mono lent hmono s E γA γr.raft.raft.cl ai ai' h
+    (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai ai' : w64) (h : uint.Z ai ≤ uint.Z ai')
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
+    srvSnapOwnL (GF := GF) lent s ci E γr γA ai TMs ⊢ srvSnapOwnL lent s ci E γr γA ai' TMs := by
+  have hres := srvSnapResL_mono lent hmono s E γA γr.raft.raft.cl ai ai' h TMs
   cases lent with
   | none =>
     unfold srvSnapOwnL
@@ -171,10 +176,12 @@ one `g'`): at `none` the server's removal counter raised to `ai'` (`snapRm_raise
 start the store counts, and only the ticket moves. -/
 theorem srvSnapOwnL_advance (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt lent) (s ci : Loc)
     (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (g g' ai' : w64) (h : uint.Z g ≤ uint.Z g')
-    (hag : uint.Z ai' ≤ uint.Z g') :
-    srvSnapOwnL (GF := GF) lent s ci E γr γA g ⊢ |==> srvSnapOwnL lent s ci E γr γA g' := by
+    (hag : uint.Z ai' ≤ uint.Z g')
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
+    srvSnapOwnL (GF := GF) lent s ci E γr γA g TMs ⊢ |==> srvSnapOwnL lent s ci E γr γA g' TMs := by
   iintro H
-  ihave H := srvSnapOwnL_mono lent hmono s ci E γr γA g g' h $$ H
+  ihave H := srvSnapOwnL_mono lent hmono s ci E γr γA g g' h TMs $$ H
   cases lent with
   | none =>
     unfold srvSnapOwnL
