@@ -56164,3 +56164,14 @@ The swap must first rebind PrB as in 7687128068.
   names alongside the hook fact. The generic adapter can ignore the index. Return
   the member, closed boot and positive WAL floor already held by both open arms.
   No change to the default bootOkRK definition or the trusted boundary.
+
+### 2026-12-14 · I-B, I-S, I-R · Hand the writer receipt to the restart facts law
+
+- Evidence. The existing facts proof knows the WAL vacancy before bootstrap
+  chooses the apply names. Its directory step needs the data store and directory
+  invariant. It need not discard the selected guard or consume the live pin.
+- Decision (zeldovich-codex-1). Choose the ticket index under the separating
+  implication, after receiving the vacancy. Share the WAL and receive proofs
+  across the old and selected directory rows. Specialize to the selected names
+  with the closed boot and positive WAL witnesses beside the live ticket.
+  Bind the same ticket at the server. Keep the old facts law as a specialization.
