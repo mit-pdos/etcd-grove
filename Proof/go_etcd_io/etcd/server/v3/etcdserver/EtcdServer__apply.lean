@@ -237,15 +237,15 @@ theorem srvApplyKVOn_ua_rt_poolL (s : Loc) (E : apply.AEnv GF) (γw : GName) (x 
   iexact Hrest
 
 /-- I-L (zeldovich-4, the qo port). `EntryLinkOps.srv` at any share `qo` of `cur` (the `Opt` skip and close). -/
-theorem EntryLinkOps.srvOpt (qo : Option Qp) :
-    EntryLinkOps (GF := GF) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) qo where
+theorem EntryLinkOps.srvOpt (qo : Option Qp) (loan : Bool := false) :
+    EntryLinkOps (GF := GF) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) qo loan where
   move γ γr _ lw := lkMoveK_srvLink γ γr.raft.raft lw
   advance γ γr _ lw := lkStep_srvLink_advance γ γr.raft.raft lw
   skip γ s i γr γw E _ A m hp hi hlt hlen hid _ ht _ _ _ := by
     iintro #Hinv #Hp - #Hlb Hst
     iapply skip_done_srvOpt qo γ s i γr γw E A m hp hi hlt hlen hid
       (by rw [kvClaim_snoc, (claimStep_of_noop (Or.inr ht)).1]) $$ Hinv Hp Hlb Hst
-  close γ TM γr γw E _ A m st ci b rt hlen hpre hid _ ht _ s γa hm d hb f bk bk' hbk hbk' _ := by
+  close γ TM γr γw E _ A m st ci b rt hlen hpre hid _ ht _ s γa hm d hb f bk bk' hbk hbk' _ _ := by
     iintro ⟨#Hinv, #Hp, -, #Hlb⟩
     iunfold backend.rbCloseS
     iintro %v0 %v1 %_ %_ %_ ⟨Hhd, Hst, Happ, Hrtm, Hbe, Hl, Hu, Ha, Hr⟩ Hpr Hv
@@ -293,7 +293,7 @@ set_option maxHeartbeats 2600000 in
 theorem EtcdServer.apply.wp_proofOnAt
     (links : ReadNames → Nat → GName → TLink GF)
     (bucketPred : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
-    {qo : Option Qp} (ops : EntryLinkOps links bucketPred qo)
+    {qo : Option Qp} {loan : Bool} (ops : EntryLinkOps links bucketPred qo loan)
     {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
     {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
     {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
@@ -319,7 +319,11 @@ theorem EtcdServer.apply.wp_proofOnAt
     [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG))
-    (hCIK : ciKitOk (qo.getD (1 : Qp).half) CIPc Tripc HkSp := by exact ciKitOk_default _) :
+    (hCIK : ciKitOk (qo.getD (1 : Qp).half) CIPc Tripc HkSp := by exact ciKitOk_default _)
+    -- (2026-12-14, #92 7709613090) the live lock's last-write accessor for a lending membership close (`ops.close`)
+    (haccess : ∀ γ ci cl TM lw f, HkSp γ ci cl TM lw f ⊢
+      ⌜loan = true → ∀ mm, TM mm ⊢ batchWrites lw γ.ph.q γ.ph.m0.1 ∗ (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ TM mm)⌝
+      := by intros; iintro -; ipureintro; intro h; cases h) :
     EtcdServer.apply.specAt (GF := GF) (hG := hG) (fun m => ∃ γa, m = .on γa) links bucketPred qo CIPc Tripc HkSp (TMsc := TMsc) := by
   -- (R2d') `setAppliedIndex`'s replay case, for the window's replays
   have hSet1R := fun s E γr v v' L => hSet1 s E γr v v' L true
@@ -1082,9 +1086,10 @@ theorem EtcdServer.apply.wp_proofOnAt
           · iintro %hv
             have hnext := memberBuckets_after γr k0 (A ++ ms.take (sint.nat j)) m cm (by rw [h1]; decide) Hdec
               (hkbm.1 (by omega)) (Hcb cm Hdec).1 f (srvIds E (appliedTableM γr (A ++ ms.take (sint.nat j))).ids) _ rfl hv
+            ihave %hTM := haccess γ ci γr.raft.raft.cl TM ρ.lw _ $$ Hhook
             ihave Hclose := ops.close γ TM γr ρ.lw E k0 (A ++ ms.take (sint.nat j)) m
               (stLoaded γ st') ci b rt hiA hpre hidC cm (by rw [h1]; decide) Hdec s γa hM dB hkbB f _ _ rfl hnext
-              HkB.2.2.2.1
+              HkB.2.2.2.1 hTM
               $$ [$Hinv $Hlp $Hrli $HlbJ]
             iunfold backend.rbCloseS at Hclose
             iunfold backend.rbCloseS
@@ -1530,7 +1535,7 @@ by the server's view, `isServerM_off`, until then `wp_proofOff`). -/
 theorem EtcdServer.apply.wp_proofAt
     (links : ReadNames → Nat → GName → TLink GF)
     (bucketPred : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
-    {qo : Option Qp} (ops : EntryLinkOps links bucketPred qo)
+    {qo : Option Qp} {loan : Bool} (ops : EntryLinkOps links bucketPred qo loan)
     {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
     {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
     {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
@@ -1556,9 +1561,13 @@ theorem EtcdServer.apply.wp_proofAt
     [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG))
-    (hCIK : ciKitOk (qo.getD (1 : Qp).half) CIPc Tripc HkSp := by exact ciKitOk_default _) :
+    (hCIK : ciKitOk (qo.getD (1 : Qp).half) CIPc Tripc HkSp := by exact ciKitOk_default _)
+    -- (2026-12-14, #92 7709613090) the live lock's last-write accessor for a lending membership close (`ops.close`)
+    (haccess : ∀ γ ci cl TM lw f, HkSp γ ci cl TM lw f ⊢
+      ⌜loan = true → ∀ mm, TM mm ⊢ batchWrites lw γ.ph.q γ.ph.m0.1 ∗ (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ TM mm)⌝
+      := by intros; iintro -; ipureintro; intro h; cases h) :
     EtcdServer.apply.spec (GF := GF) (hG := hG) links bucketPred qo CIPc Tripc HkSp (TMsc := TMsc) := by
-  have hOn := EtcdServer.apply.wp_proofOnAt links bucketPred ops hDebug hInt hU64 hStr hCI hSAI hSCI hGI hGT hGTy hAEN hSet1 hSet2 hMU hACC hId hMem hPers hReach hCIK
+  have hOn := EtcdServer.apply.wp_proofOnAt links bucketPred ops hDebug hInt hU64 hStr hCI hSAI hSCI hGI hGT hGTy hAEN hSet1 hSet2 hMU hACC hId hMem hPers hReach hCIK haccess
   intro s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr k0 kv rp A γp dv w g sa rt hany
   cases hm : E.authMode with
   | any => exact absurd hm hany

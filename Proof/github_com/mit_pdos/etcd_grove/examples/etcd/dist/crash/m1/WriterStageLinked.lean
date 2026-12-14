@@ -71,33 +71,33 @@ theorem EtcdServer.wp_compactionPostLock (g : GName) (q : Qp)
 /-- I-L (zeldovich-4, D1b item 2). **`stageOpsOpt` over the writer's raw-map predicate `Pw`**: at the Stage 1 names the
 writer's operations at `Pw` (`hW`), elsewhere the server's (`EntryLinkOps.srvOpt`). -/
 theorem stageOpsW (γil : GName) (qo : Option Qp)
-    (Pw : ReadNames → GName → GMap GoString backend.BktData → IProp GF)
+    (Pw : ReadNames → GName → GMap GoString backend.BktData → IProp GF) {loan : Bool}
     (hW : EntryLinkOps (GF := GF)
       (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
-      (fun γr _ ls => Pw γr ls) qo) :
-    EntryLinkOps (GF := GF) (stageLink γil) (stagePrW Pw) qo where
+      (fun γr _ ls => Pw γr ls) qo loan) :
+    EntryLinkOps (GF := GF) (stageLink γil) (stagePrW Pw) qo loan where
   move γ γr k0 lw := by
     unfold stageLink
     split
     · exact hW.move γ γr k0 lw
-    · exact (EntryLinkOps.srvOpt qo).move γ γr k0 lw
+    · exact (EntryLinkOps.srvOpt qo loan).move γ γr k0 lw
   advance γ γr k0 lw := by
     unfold stageLink
     split
     · exact hW.advance γ γr k0 lw
-    · exact (EntryLinkOps.srvOpt qo).advance γ γr k0 lw
+    · exact (EntryLinkOps.srvOpt qo loan).advance γ γr k0 lw
   skip γ s i γr lw E k0 := by
     unfold stageLink
     split
     · exact hW.skip γ s i γr lw E k0
-    · exact (EntryLinkOps.srvOpt qo).skip γ s i γr lw E k0
+    · exact (EntryLinkOps.srvOpt qo loan).skip γ s i γr lw E k0
   close γ TM γr lw E k0 := by
     unfold stageLink stagePrW
     by_cases h : stageNames γr
     · rw [ite_eq_left h, ite_eq_left h]
       exact hW.close γ TM γr lw E k0
     · rw [ite_eq_right h, ite_eq_right h]
-      exact (EntryLinkOps.srvOpt qo).close γ TM γr lw E k0
+      exact (EntryLinkOps.srvOpt qo loan).close γ TM γr lw E k0
 
 /-- I-L (zeldovich-4, the qo port). `stageOps` at any share `qo` of `cur`: `stageOpsW` at `srvPr`. -/
 theorem stageOpsOpt (γil : GName) (qo : Option Qp) : EntryLinkOps (GF := GF) (stageLink γil) stagePr qo :=
