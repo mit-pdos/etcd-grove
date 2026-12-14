@@ -292,5 +292,111 @@ example (γil : GName) (L : SrvLent GF) (hLA : L.memOkS) :
   selectedSnapQ γil L hLA (EtcdServer.wp_applySnapshotSnapLink (stageLink γil) (selectedSnap γil) L)
 
 end linked
+
+section timer
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+
+/-- The installed writer's snapshot row. The slot stays available to
+the timer during KV.Commit. Its phase key comes back after Snapshot. -/
+abbrev SnapshotRow.live (g : GName) (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG)) :
+    SnapshotRow (GF := GF) where
+  own := fun γ d => mvcc.api.TimerSlot.observing γ d g
+  be := fun s E lw => iprop(srvBeOwnLent s E lw ∗ ∃ d : mvcc.KBReal,
+    ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ mvcc.api.TimerSlot.observing E.γ d g)
+  view := by intros; exact ⟨.rfl, .rfl⟩
+  excl := fun γ d P => mvcc.api.TimerSlot.observing_excl γ d g P
+  image := mvcc.api.TimerSlot.snapshotLive g hSnap
+
+/-- The stopped image accepts the same observation and backend share. -/
+theorem stopWith_live (g : GName) (kv : GoInterface) (γ : mvcc.api.MvccName)
+    (d : mvcc.KBReal) (P : IProp GF) :
+    srvApi.stopWith kv γ d P iprop(mvcc.api.TimerSlot.observing γ d g ∗
+      mvcc.api.mvccBackend γ srvWindowShare (mvcc.api.etcdStorage d) P) :=
+  mvcc.api.TimerSlot.stopLive g kv γ d P
+
+open Iris.ProofMode mvcc.api
+
+/-- The existing server row pays for the observer with its own quarter.
+The timer's permission and the row must meet again to retire the slot.
+Retirement yields exactly the split that Restore uses. -/
+theorem SnapshotRow.activate (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
+    (s : Loc) (A : apply.AEnv GF) (lw : GName) (M : CoPset) :
+    isMvcc A.kv A.γ ∗ srvBeOwn s A lw ={M}=∗
+      ∃ (d : mvcc.KBReal) (r g : GName), ⌜A.BkTie = srvBkTie d⌝ ∗
+        (SnapshotRow.live g hSnap).be s A lw ∗ TimerSlot.live r ∗
+        □ TimerSlot.readRule A.γ d r ∗
+        □ (∀ N : CoPset, ⌜↑mvccN ⊆ N⌝ -∗ TimerSlot.live r -∗
+          (SnapshotRow.live g hSnap).be s A lw ={N}=∗
+          srvBeOwnLent s A lw ∗ inv shareN (srvShare A.γ d A.γl) ∗ srvShareQ A.γ d) := by
+  iintro ⟨Hmv, Hbo⟩
+  icases srvBeOwn_share s A $$ Hbo with ⟨Hbo, %d, %hd, #Hi, Hq⟩
+  iunfold srvShareQ at Hq
+  icases Hq with ⟨%Pk, Hq⟩
+  imod TimerSlot.activate A.kv A.γ d Pk M $$ [$Hmv $Hq] with ⟨%r, %g, Hobs, Hr, #Hread, #Hret⟩
+  imodintro
+  iexists d, r, g
+  isplitr; · ipureintro; exact hd
+  isplitl [Hbo Hobs]
+  · iapply ((SnapshotRow.live g hSnap).view s A lw).2
+    iframe Hbo
+    iexists d; iframe Hi Hobs; ipureintro; exact hd
+  iframe Hr Hread
+  iintro !> %N %hn Hr Hbo
+  icases ((SnapshotRow.live g hSnap).view s A lw).1 $$ Hbo with ⟨Hbo, %b, %hb, -, Hobs⟩
+  have hbd : b = d := srvBkTie_inj b d (hb.symm.trans hd)
+  subst b
+  imod Hret $$ %N %hn Hr Hobs with Hq
+  imodintro; iframe Hbo Hi
+  iunfold srvShareQ; iexists Pk; iexact Hq
+
+open srvApi
+
+private theorem imageState_reachable (σ : MvccState) (h : MvccReachable σ) :
+    MvccReachable (stAt σ.log σ.crev) := by
+  induction h with
+  | start => exact MvccReachable.start
+  | notify _ _ _ _ _ _ ih => exact ih
+  | commit σ h _ => exact MvccReachable.commit σ h
+  | compact σ r _ _ hl hc hr ih => exact MvccReachable.compact _ _ ih rfl hl hc hr
+
+/-- Read the current writer under the commit mask, including when a
+snapshot owns the frozen writer. Neither mirror nor the permission is
+consumed. The returned image describes the committed log, independent
+of any notification in progress. -/
+theorem SnapshotRow.timerImage (Hp : mvcc.api.persistent.law (GF := GF))
+    (Hr : mvccState_reachable.law (GF := GF))
+    (E : CoPset) (hk : ↑kvsN ⊆ E) (hm : ↑mvccN ⊆ E ∖ ↑kvsN)
+    (kv : GoInterface) (γ : MvccName) (γr : ReadNames) (on : Bool) (γs : KVSNames)
+    (d : mvcc.KBReal) (r : GName) (P : IProp GF) (S : backend.Data) (X : backend.VData)
+    (ql qc : Qp) (L : mvcc.Log) (pd : Option (List mvcc.Change)) (c : Int) :
+    let O := backend.obsInX d.γB d.P (mvccW d.gx) P S X
+    kvStoreInv kv γ γr on γs ∗ □ TimerSlot.readRule γ d r ∗ TimerSlot.live r ∗
+      ghostVar γs.st ql (L, pd) ∗ ghostVar γs.cr qc c ∗ O ={E}=∗
+    TimerSlot.live r ∗ ghostVar γs.st ql (L, pd) ∗ ghostVar γs.cr qc c ∗ O ∗
+      ⌜imageStOk L c⌝ ∗ ∃ u : Bool, □ mvccImage S L c u := by
+  intro O
+  haveI := fun σ => Hp.2.2.2.2.2.1 γ σ
+  haveI := Hp.1 kv γ
+  iintro ⟨Hkv, #Hread, Hr, Hl, Hc, Ho⟩
+  iunfold kvStoreInv at Hkv
+  icases Hkv with ⟨#Hmv, #Hi⟩
+  imod inv_acc hk $$ Hi with ⟨⟨%σ, >Hs, >Hst, >Hcr, >Hsl, >Hnl, >#Hnx, >#Hnn, >#Hrc, >#Hco⟩, Hclose⟩
+  icombine Hst Hl gives %hlog
+  icombine Hcr Hc gives %hcrev
+  ihave ⟨Hs, %hf⟩ := mvccState_facts Hr kv γ σ $$ [$Hmv $Hs]
+  iunfold TimerSlot.readRule at Hread
+  imod Hread $$ %σ %P %S %X %(E ∖ ↑kvsN) %hm [$Hr $Hs $Ho] with ⟨Himg, Hr, Hs, Ho⟩
+  imod Hclose $$ [Hs Hst Hcr Hsl Hnl] with -
+  · inext; iexists σ; iframe Hs Hst Hcr Hsl Hnl Hnx Hnn Hrc Hco
+  imodintro; iframe Hr Hl Hc Ho
+  rw [← (Prod.mk.inj hlog.2).1, ← hcrev.2]
+  isplitr
+  · ipureintro; exact ⟨imageState_reachable σ hf.1, hf.2.1⟩
+  iexact Himg
+
+end timer
 end EtcdGrove
 end Perennial

@@ -909,9 +909,12 @@ the KV names' lease mode the environment's. -/
 theorem isServerC_lm (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
-    isServerC (GF := GF) K s γ ci TM E ρ γr Lk PrW ⊢ ⌜ρ.rd = γr ∧ γr.kv.lm = E.lm⌝ := by
-  refine (isServerM_C (GF := GF) K s γ ci TM E ρ γr Lk PrW).2.trans ?_
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
+    isServerC (GF := GF) K s γ ci TM E ρ γr Lk PrW CIP HkS ⊢ ⌜ρ.rd = γr ∧ γr.kv.lm = E.lm⌝ := by
+  refine (isServerM_C (GF := GF) K s γ ci TM E ρ γr Lk PrW CIP HkS).2.trans ?_
   -- (auth-lease S3a) `srvKVInvs`'s lease-mode row (no-mode N3 m5a: in either component)
   iintro H
   iunfold isServerM at H

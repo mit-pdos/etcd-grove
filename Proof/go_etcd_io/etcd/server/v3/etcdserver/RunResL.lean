@@ -135,11 +135,17 @@ theorem rnMirror_next (γ : RNNames GF) (old rt : w64) (m n : Nat) :
 def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : Nat) (rp : RestartPt) (A : List EntryModel)
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
-    (qo : Option Qp := none) : IProp GF :=
+    (qo : Option Qp := none)
+    -- (I-L; option (b) C3, 2026-12-14) the server's CI and hook predicates, and the persistent mirror row the batch's
+    -- kits come from (`run_job_body`'s `hKit`/`hNext`; default none)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (MirK : RNNames GF → w64 → Nat → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
   iprop(∃ (B : ApplyBe GF) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
       (sa : auth.AuthState) (g : w64),
     -- (I-L; D67 lead 10) with the location tie `ci.be = s.be` at the current backend (`srvBeTie`)
-    ⌜beSucc C.γ C.E B.γ B.E ∧ srvBeTie B.E B.b⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 B.γ.ph.ls) ∗
+    ⌜beSucc C.γ C.E B.γ B.E ∧ srvBeTie B.E B.b⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 B.γ.ph.ls)
+      (CIPc C.γr.raft.raft.cl) HkS ∗
     epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗ epConfState C.ep cs ∗
     epCsAt C.ρ.raft C.rn.k0 (ghostOf rp A) cs ∗
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThreadOpt B.γ qo st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
@@ -152,8 +158,9 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : 
     (∃ w : Nat, srvWTTaken C.wt.cnt w ∗ ⌜clusterNoSnap C.γr.raft.raft.cl → uint.nat ai ≤ w⌝) ∗
     acTok K (ciEff B.γ st.k) ∗
     srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g ∗ monoNatAuthOwn C.γr.cursor 1 A.length ∗ epReplayCfg C.ep C.γr.raft rp.A₀.length A.length ∗
-    (∃ rtm : w64, ciRaftTerm B.γ.ci rtm ∗ rnMirror C.rn rtm A.length) ∗
-    ciLoadSup C.γr.raft.raft.cl B.γ st ∗
+    -- (C3) the load row at the mirror (`ciLoadSupC`), beside the mirror's rows
+    (∃ rtm : w64, ciRaftTerm B.γ.ci rtm ∗ rnMirror C.rn rtm A.length ∗ MirK C.rn rtm A.length ∗
+      ciLoadSupC (CIPc C.γr.raft.raft.cl B.γ.reg B.γ.dn) C.γr.raft.raft.cl B.γ st rtm) ∗
     ⌜loopOk B.γ st ai ∧ uint.Z ai = uint.Z C.ai₀ + A.length ∧ ciJ (ciEff B.γ st.k) C.c₀ g ∧
       uint.Z g ≤ uint.Z (ciEff B.γ st.k) ∧
       lastTermIs A at' ∧

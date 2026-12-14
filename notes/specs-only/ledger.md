@@ -56466,6 +56466,24 @@ The swap must first rebind PrB as in 7687128068.
 - Evidence. Both restart open branches already prove γA.rd = rd in bootBackendRowsRXQ. The concrete member uses rd = true. stagePr_snapCreate needs that fact at the current apply names before the ticket in flight is consumed. The server environment only proves one direction from read mode to auth mode.
 - Decision (zeldovich-codex-1). Carry the proved equality in selectedQd and the member ticket. Keep it across directory probing, ordinary progress, snapshot take and durable replacement. ApplyNames.withPh preserves the equality by definition. Give the reader access while preserving the linear ticket for install. Keep the default store and the tracked theorem unchanged.
 
+### 2026-12-14 · I-L, I-S · Activate the snapshot observer from the server's quarter (#92)
+
+- Evidence. The shared replay accepts an observer. Only a local caller holding the whole backend could construct one through the MVCC interface. The running server already holds a separate quarter and its store handle.
+- Decision (zeldovich-codex-1). Let that quarter fund the observer. Give the timer a reusable read rule and a linear permission, and the server the phase key. Recover the same quarter only with both resources. Make the local snapshot and shutdown proofs use the same exchange. Keep the actual commit's lock predicate independent of the quarter's registration predicate.
+- Reach before the change at 0149977d318. No hits for TimerSlot or SnapshotRow from etcd_robust.spec, NewServer.wp_proofRCoreSel, newServer_law_imageSel, restartWalk_imgSel_of_hyps or the 191 imported Perennial axioms.
+
+### 2026-12-14 · I-L, I-S · Carry the observer across the merged snapshot commit (#92)
+
+- Evidence. The merged replay borrowed the whole backend before KV.Commit. The timer can keep its quarter during that call. The apply thread needs the remaining three quarters and the resource that lets it take the snapshot after the commit.
+- Decision (zeldovich-codex-1). Keep srvBeOwn unchanged. Parameterize the local srvApplyKVCore backend resource and the replay proof. Carry the row across Commit, then use it with the three quarters for Snapshot. The ordinary caller joins its physical quarter only there. Keep the default caller and both public specs intact.
+- Reach before the change at fb2b8a83af7. srvBeOwn occurs in NewServer.wp_proofRCoreSel and newServer_law_imageSel. No hits for srvApplyKVCore or mergedCreate_window in those statements, etcd_robust.spec, restartWalk_imgSel_of_hyps or the 191 imported Perennial axioms.
+
+### 2026-12-14 · I-L, I-S · Carry the timer observation through server image proofs (#92)
+
+- Evidence. The server's snapshot and shutdown proofs request a whole backend share even when the timer invariant holds a quarter. MVCC can now supply both images with the other three quarters and the observer's phase key.
+- Decision (zeldovich-codex-1). Parameterize the two server image proofs by the resource MVCC accepts and returns. Keep the whole-share corollaries. Use exclusion with the observer to return the borrowed quarter to the server invariant. Keep the public specs, tracked theorem and trust boundary unchanged.
+- Reach before the change at a0e5821f1f5. No hits for the affected proof helpers from etcd_robust.spec, NewServer.wp_proofRCoreSel, newServer_law_imageSel, restartWalk_imgSel_of_hyps or the 191 imported Perennial axioms.
+
 ### 2026-12-14 · I-L, I-S · Share the frozen writer with a concurrent commit (#92)
 
 - Evidence. The snapshot needs the whole backend token to freeze the writer. The live timer normally holds a quarter to inspect that writer. Holding the whole token across the call would leave the timer without its justification for a commit inside the call. A prototype checked the exchange on the snapshot WP and the timer read at the bbolt mask.
@@ -56724,6 +56742,33 @@ The swap must first rebind PrB as in 7687128068.
   the boot seal (`raise_saved`, `wp_ready_set`: at `rtm = 0` a stored `k` needs `k ≤` the cert's index). So the pre
   also takes `ciRaiseKit (CIPc cl γ.reg γ.dn) γn rtm` (`□ ∀ r n, rnRtOk γn r n -∗ □ ∀ k t, …`, persistent); default
   `ciRaiseKit_srv`; the saved one from `bootSeal` (run loop).
+- Amendment C3 (2026-12-14, the run loop's batch step at the CI/triple/hook predicates; coordinator after post-30:
+  "Proceed with the run loop at the saved instance as you proposed, with the ledger entry first"). (i) `ciTripKit`
+  drops `γ st` and its boot bound `B0` (`ciTripKit Trip cl γn rtm := □ ∀ rt n, rnRtOk γn rt n -∗ ⌜rtMax rtm rt ≠ 0⌝ -∗
+  ciTripUpTo Trip cl (rtMax rtm rt) n`): the load row's boot pair moves to the new mirror through the raise kit
+  (`ciLoadSupC_batch` takes `ciRaiseKit`, which raises every stored `k`, the boot index too), so the saved kit needs
+  no `m0 ≤ |a0|` fact. `applyAll.specBatch`'s pre changes accordingly (C2's text otherwise). (ii) The run loop's
+  invariant `applyResRL` takes `CIPc Tripc HkS` and a persistent mirror row `MirK γn rtm n` (default `True`) beside
+  `rnMirror`, and carries the load row at its mirror (`∃ rtm, ciRaftTerm … rtm ∗ rnMirror … ∗ MirK … ∗ ciLoadSupC (CIPc cl
+  γ.reg γ.dn) cl γ st rtm`) in place of `ciLoadSup`. (iii) `run_job_body` (the batch arm) takes them and two laws:
+  `hKit : MirK γn rtm n ⊢ ciTripKit (Tripc cl) cl γn rtm ∗ ciRaiseKit (CIPc cl greg gdn) γn rtm` and `hNext : MirK γn rtm m
+  ∗ rnRtOk γn r n ⊢ MirK γn (rtMax rtm r) n`; at the defaults `ciTripKit_zero`, `ciRaiseKit_srv`, trivial. The saved
+  instance: `MirK := rnMirrorA0 ∗ ∃ opened ≤ |a0|, bootSeal g opened`, its laws from `ciTripKit_saved`,
+  `raise_saved` (`wp_ready_set`'s argument) and `rnMirrorA0_next`. The run's other arms (the snapshot payload, start,
+  stop) stay at the defaults until D.
+- Amendment D1 (2026-12-14, the snapshot replacement walk at the CI/hook predicates and a tag-indexed batch-lock
+  family; proposed in post-32a, approved by codex-1 #92 7700552442 with details, agy-1 #92 7700599149 (the family's
+  producer), codex-1 #92 7700650506 (the fresh reload)). `applySnapshot_walk`, `applySnapshot.specSnapM` (both arms)
+  and `applyAll.specSnapM` take `CIPc` (default `srvCIP`), `HkS` (default `hookSpec`) and a family `TMs cl tag π γB P Ir Q`
+  (default `metaTMR`, tag ignored; `Ir`/`Q` explicit as in `rtMeta`/`srvMetaSnap`). The old generation keeps its incoming
+  tag; the new backend gets `some (uint.nat j)`, `j` the installed image's `Metadata.Index`. Laws: (a) the new backend's
+  hook, `h34`-shaped at `isServerCI … (CIPc cl …)` giving `HkS` (default `hGTP`; saved `wp_postlock_savedQ_ci`); (b) the
+  reload's pair, `rt ≠ 0 → □ srvCIPair cl j tI ∗ srvRtCert cl j rt ∗ srvLatePub lw γr E ⊢ CIPc cl greg gdn j tI rt`
+  (default and restart discard the certificate and the publication; fresh uses `srvLatePub_latePublished`; the walk
+  copies `#HlpS` from `#Hsrv` before its unfold; the certificate at the mirror from the caller's mirror row); (c) the pre
+  takes `∀ tag, srvMetaSnap cl γA (TMs cl tag …)` (producers: `metaSnap_rdTrue_TM`, `metaSnap_rdTrueG_TM`), used at the
+  actual incoming and installed tags. The selected caller (`run_job_snapC`) takes `memberSelected_install` at `ρ0` with
+  `srvRetired ρ0`, the next ticket from `pendingMd`.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
