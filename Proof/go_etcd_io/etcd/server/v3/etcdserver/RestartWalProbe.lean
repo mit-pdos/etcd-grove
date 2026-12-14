@@ -87,7 +87,7 @@ theorem wal.Exist.wp_filesFw
       rcases hb rfl with h0 | ⟨d', hd', hH, -⟩
       · rw [ho] at h0; cases h0
       · rw [ho] at hd'; cases hd'
-        exact walFilesFactsC_not_blank hf.1 hc (by rw [hH]; intro o ho'; simp at ho')
+        exact walFilesFactsC_not_blank hf.1 hc (WalFs.walBlank_of_nzH hH)
   isplitl [Hdisk Htok Hcp1 Hcl]
   · iapply Hcl $$ Hdisk Htok Hcp1
   iunfold walAreaHeld

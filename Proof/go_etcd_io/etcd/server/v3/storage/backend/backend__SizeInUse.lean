@@ -25,12 +25,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 theorem backend.backend.SizeInUse.wp_proof : backend.backend.SizeInUse.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b
+  intro γ P W Pk Pr b
   wp_start as #Hb
   ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
-  unfold isBackend isBackendX
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hm, -⟩
+  unfold isBackend isBackendXH
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hm, -⟩
   wp_auto
   wp_apply_core sync.atomic.wp_LoadInt64 _ (DFrac.own 1) $$ [] [HΦ «$res0»]
   · iexact Hat

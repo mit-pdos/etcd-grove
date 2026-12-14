@@ -208,7 +208,7 @@ theorem wp_osDirSyncS' (R : Roots) (fd : w64) (j : Ino) (ph : DirPhS) (n : Nat) 
   cases go.intoVal_inj hv
   rcases hres with ⟨rfl, rfl⟩ | ⟨e, he, rfl, hst⟩
   · -- success: the whole log committed
-    have hw' : FsTreeWf st.commitAll := ⟨hw.roots, hw.hist, hw.dfds, hw.disj, hw.files_lt⟩
+    have hw' : FsTreeWf st.commitAll := ⟨hw.roots, hw.hist, hw.dfds, hw.disj, hw.files_lt, hw.fits⟩
     have hc' : TreeCohS st.commitAll Γdf Γc Γg := hc.congr rfl rfl rfl rfl rfl
     imod osWorld_filesSame (st := st) (st' := st.commitAll) ⟨rfl, rfl, rfl, rfl, rfl⟩ Hr Hfr
       $$ [HAb HAm HAf HAt Htok Hcells Hσ] with Hw

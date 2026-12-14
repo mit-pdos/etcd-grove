@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`c.UnsafeLoad()` on the caller's reader slot**: as `UnsafeLoad.spec` (see its docstring), its three
 read transactions on the slot `rdTok` with the open share `bOpen d.γB qo`, both given back. -/
 abbrev membership.RaftCluster.UnsafeLoad.specTok : Prop :=
-  ∀ (c : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (r : GMap GoString backend.BktData)
+  ∀ (c : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (r : GMap GoString backend.BktData)
     (mem' : GMap w64 apply.MemberM) (mp0 rp0 vp0 dp0 : Loc) (qo : Qp),
   membership.clusterImageOk r mem' →
   d.P.has mvcc.clusterBI →
@@ -40,7 +40,7 @@ abbrev membership.RaftCluster.UnsafeLoad.specTok : Prop :=
   d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      clusterBeField c d.be ∗ backend.isBackend d.γB d.P W Pk d.be ∗ backend.rdTok d.γB d.P d.be ∗
+      clusterBeField c d.be ∗ backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.rdTok d.γB d.P d.be ∗
       backend.bOpen d.γB qo ∗ backend.rbOwnIn d.γB membership.clusterBkts r ∗
       backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗ backend.rbNoClaim d.γB d.P membership.memberBkts ∗
       membership.rcMembersAddr c ↦ mp0 ∗ membership.rcRemovedAddr c ↦ rp0 ∗

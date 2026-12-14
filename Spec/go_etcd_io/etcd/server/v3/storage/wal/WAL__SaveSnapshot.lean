@@ -13,6 +13,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandleShared
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__SaveSnapshotPre
 public import GooseLang.Ext.Fs.FilteredSem
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.AuFrame
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshotOwn
 
 @[expose] public section
@@ -41,7 +42,8 @@ variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)] [FsStepSat (NoMapLockErr Sio)]
 syncs).
 
 *`shared γ q`* (an open WAL): the index below `2^64-1`, the encoding below `2^40` bytes (ledger 2026-11-14); the
-update commits after `w.mu.Lock()`, before the record is encoded. *Success*: the share, `Q d`, the history
+update (crash-aware, as `Save`'s: `WAL.SaveSnapshot.au_nc`; 2026-12-12, v6 §2.2) commits after `w.mu.Lock()`,
+before the record is encoded. *Success*: the share, `Q d`, the history
 written and synced to its new length. *Error* (only when `Sio` misses an inode, and then the caller holds the
 whole share: the encode's write, the flush, a `Seek`, the fdatasync, the cut): committed (`Q d`), the handle
 lost, as `Save`'s. When `Sio` covers every inode, the WAL directory fits and its children's paths are in
@@ -63,8 +65,10 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.spec (P : WalPbIn 
           walSnapAt Mr sp md al cs ∗
           ⌜md.Index' = W64 0 ∨ cs = true⌝ ∗ ⌜uint.nat md.Index' < 2 ^ 64 - 1⌝ ∗
           ⌜(Mr.encSnap md al).length < 2 ^ 40⌝ ∗
-          AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
-            <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [WalOpG.snap md al] }, COMM Q d }>)
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+            AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+              <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [WalOpG.snap md al] },
+                COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>))
       | .pre lg mds mdb e lt f snapi enti Wr Br Sr lim out pend c => iprop(
           ⌜md.Index' = W64 0 ∨ cs = true⌝ ∗ ⌜(out ++ pend ++ snapFrame Mr c md al).length ≤ lim⌝ ∗
           ⌜lim < 2 ^ 47⌝ ∗ ⌜walPreSyncOk f Wr Sr⌝ ∗ ⌜walPreSeekOk f Wr lim⌝ ∗
@@ -109,8 +113,10 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specS (P : WalPbIn
           Sv sp md al cs ∗
           ⌜md.Index' = W64 0 ∨ cs = true⌝ ∗ ⌜uint.nat md.Index' < 2 ^ 64 - 1⌝ ∗
           ⌜(Mr.encSnap md al).length < 2 ^ 40⌝ ∗
-          AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
-            <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [WalOpG.snap md al] }, COMM Q d }>)
+          (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+            AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+              <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [WalOpG.snap md al] },
+                COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>))
       | .pre lg mds mdb e lt f snapi enti Wr Br Sr lim out pend c => iprop(
           ⌜md.Index' = W64 0 ∨ cs = true⌝ ∗ ⌜(out ++ pend ++ snapFrame Mr c md al).length ≤ lim⌝ ∗
           ⌜lim < 2 ^ 47⌝ ∗ ⌜walPreSyncOk f Wr Sr⌝ ∗ ⌜walPreSeekOk f Wr lim⌝ ∗
@@ -154,6 +160,21 @@ existential form. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specOwnedAt (P : WalPbIn GF) (Mr : WalMarshal) : Prop :=
   ∀ pc : Loc,
   go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.specS (Sio := Sio) (W := W) P Mr (walSnapOwnAtP Mr pc)
+open Iris.ProofMode in
+/-- **A plain update is `WAL.SaveSnapshot.spec`'s crash-aware one** (`.shared` arm; `au_frameComm` at
+`R := notCrashed`, as `wal.Exist.au_nc`): what a plain client passes (2026-12-12, v6 §2.2,
+`notes/specs-only/ledger.md`). -/
+theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.au_nc (dir : GoString) (i : Nat) (sized : Bool)
+    (md : SnapshotMetadataM) (al : Bool) (Q : WalDur → IProp GF) :
+    (AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+        <{ WalFs.walDiskAtI dir i { d with H := d.H ++ [WalOpG.snap md al] }, COMM Q d }>) ⊢
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+          <{ WalFs.walDiskAtI dir i { d with H := d.H ++ [WalOpG.snap md al] },
+            COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) := by
+  iintro Hau
+  iapply au_frameComm
+  iexact Hau
 end spec
 
 end EtcdGrove

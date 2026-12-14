@@ -10,12 +10,16 @@ variable).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
+public import Perennial.Proof.context.Link
 public import Perennial.Proof.fmt.Link
+public import Perennial.Proof.sort.Link
+public import Perennial.Proof.strings.Link
 public import Perennial.Proof.time.Link
 public import Proof.go_etcd_io.bbolt.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Init
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.Init
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.Init
+public import Proof.go_etcd_io.etcd.pkg.v3.netutil.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discovery.Init
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.Init
 public import Proof.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.Init

@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- **`newPostKP` at the mode tag `t`**: its stop channels at `t` (`isStopChansM`). -/
 def newPostKPM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
     (t : Option Fs.Ino) : IProp GF :=
-  iprop(isBackend γ P (W γ) (Pk γ) b ∗ isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
+  iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwn γ (rbData P D) ∗ rdPool γ P b ∗ rdAuth γ P b ∗ rdStock γ P b ∗
     dlInit γ ∗ fkCl γ P D ∗ srSlot b)
@@ -45,7 +45,7 @@ theorem newPostKP_eq_M (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF
 theorem newPostKPM_named (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc)
     (D : Data) (t : Option Fs.Ino) :
     newPostKPM (GF := GF) γ P W Pk K b D t ⊢
-      iprop("#HnB" ∷ isBackend γ P (W γ) (Pk γ) b ∗ "#HnSC" ∷ isStopChansM γ P (W γ) (Pk γ) b t ∗
+      iprop("#HnB" ∷ isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ "#HnSC" ∷ isStopChansM γ P (W γ) (Pk γ) b t ∗
         "HnK" ∷ K γ ∗
         "HnV" ∷ bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ "HnH" ∷ plHook γ func.nil ∗
         "HnRB" ∷ rbOwn γ (rbData P D) ∗ "#HnPool" ∷ rdPool γ P b ∗ "HnRA" ∷ rdAuth γ P b ∗

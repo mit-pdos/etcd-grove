@@ -1,11 +1,11 @@
 //go:build linux && amd64
 
-// Command walcrash measures, on the target configuration C (env_config.go), what etcd's first start
+// Command walcrash measures, on the target stock-ext4 configuration (env_config.go), what etcd's first start
 // does over the WAL states the B4 widening of the trust-boundary axiom bootstrap.wp_proof_dist admits
 // (wal.bootResLeftD's three cases: walAreaFreshA, walAreaBlankA, walAreaUnnamedA), and over the two
 // states it must keep excluding (WN-1: walNamed dropped; WT-1: the never-torn wand dropped). The
 // scenarios, their outcomes and the Lean names are in ../doc.go ("etcd's first start over a crashed
-// WAL"); run-on-c.sh runs them on a filesystem of C and results.md records a run.
+// WAL"); run-on-stock-ext4.sh runs them on a filesystem of the stock-ext4 configuration and results.md records a run.
 //
 // The program is a set of steps, each one process (a crash or a restart is a new process):
 //

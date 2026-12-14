@@ -23,6 +23,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.FacadeFresh
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Maps
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.WalBootPin
 
 @[expose] public section
 
@@ -83,41 +84,6 @@ theorem DataGU.code_inj {g g' : DataGU} (h : g.code = g'.code) : g = g' := by
   have h' := Pos.encode_inj (Pos.Pos_toNat_inj h)
   simp only [Prod.mk.injEq] at h'
   exact DataGU.toList_inj h'.1 h'.2
-
-/-- `2^k * (2c + 1)`: every positive number in exactly one way. -/
-def gnEnc (c k : Nat) : Nat := 2 ^ k * (2 * c + 1)
-
-theorem gnEnc_inj : ∀ (k k' c c' : Nat), gnEnc c k = gnEnc c' k' → k = k' ∧ c = c'
-  | 0, 0, c, c', h => by simp [gnEnc] at h; omega
-  | 0, k' + 1, c, c', h => by
-      exfalso
-      have e : 2 ^ (k' + 1) * (2 * c' + 1) = 2 * (2 ^ k' * (2 * c' + 1)) := by
-        rw [Nat.pow_succ, Nat.mul_comm (2 ^ k') 2, Nat.mul_assoc]
-      simp only [gnEnc, Nat.pow_zero, Nat.one_mul] at h
-      rw [e] at h
-      omega
-  | k + 1, 0, c, c', h => by
-      exfalso
-      have e : 2 ^ (k + 1) * (2 * c + 1) = 2 * (2 ^ k * (2 * c + 1)) := by
-        rw [Nat.pow_succ, Nat.mul_comm (2 ^ k) 2, Nat.mul_assoc]
-      simp only [gnEnc, Nat.pow_zero, Nat.one_mul] at h
-      rw [e] at h
-      omega
-  | k + 1, k' + 1, c, c', h => by
-      have e1 : 2 ^ (k + 1) * (2 * c + 1) = 2 * (2 ^ k * (2 * c + 1)) := by
-        rw [Nat.pow_succ, Nat.mul_comm (2 ^ k) 2, Nat.mul_assoc]
-      have e2 : 2 ^ (k' + 1) * (2 * c' + 1) = 2 * (2 ^ k' * (2 * c' + 1)) := by
-        rw [Nat.pow_succ, Nat.mul_comm (2 ^ k') 2, Nat.mul_assoc]
-      simp only [gnEnc] at h
-      rw [e1, e2] at h
-      have h' : gnEnc c k = gnEnc c' k' := by simp only [gnEnc]; omega
-      obtain ⟨h1, h2⟩ := gnEnc_inj k k' c c' h'
-      exact ⟨by omega, h2⟩
-
-theorem gnEnc_ge (c k : Nat) : k < gnEnc c k := by
-  have h1 : k < 2 ^ k := Nat.lt_pow_self (by decide)
-  have h2 : 2 ^ k ≤ 2 ^ k * (2 * c + 1) := Nat.le_mul_of_pos_right _ (by omega)
-  simp only [gnEnc]; omega
 
 /-- **`γd` carries the generation's names `g`**: it is `gnEnc g.code k` for some `k`. -/
 def gnAt (g : DataGU) (γd : GName) : Prop := ∃ k, γd = gnEnc g.code k
@@ -298,7 +264,7 @@ def DA.dbOut (d : DA) (D : Data) : Prop := d.db = some D ∨ d.pend = some D
 rename in flight, and every backend left is a boot stage (a commit of the boot-stage payload) or one the frozen state
 holds. `dataCrashP` through the maps (`dataCrashP_of.law`). -/
 def dataCrashC (d d' : DA) : Prop :=
-  d'.snaps = d.snaps ∧ d'.ren = .none ∧ ∀ D, d'.dbOut D → bootStageB D ∨ d.dbOut D
+  d'.snaps = d.snaps ∧ d'.ren = .none ∧ d'.prov = .none ∧ ∀ D, d'.dbOut D → bootStageB D ∨ d.dbOut D
 
 /-- (B8, the maps helper's; through `αd`) **The concrete crash relation is the skeleton's**: the maps take boot stages to
 K1's (`bootStage`: index 0 and `kv ≈ kv0`), durable outcomes to durable outcomes, and keep `snaps` and `ren`. -/
@@ -309,10 +275,10 @@ abbrev dataCrashP_of.law {GF : BundledGFunctors} (K : SkelK GF) : Prop :=
 `dataCrashC`, but every backend left that the frozen state does not hold is a boot stage and a pre-`Create` image
 (`bkPreImageU`: `∅` or the meta bucket alone). `dataCrashPU` through the maps (`dataCrashPU_of.law`). -/
 def dataCrashCU (d d' : DA) : Prop :=
-  d'.snaps = d.snaps ∧ d'.ren = .none ∧ ∀ D, d'.dbOut D → (bootStageB D ∧ bkPreImageU D) ∨ d.dbOut D
+  d'.snaps = d.snaps ∧ d'.ren = .none ∧ d'.prov = .none ∧ ∀ D, d'.dbOut D → (bootStageB D ∧ bkPreImageU D) ∨ d.dbOut D
 
 theorem dataCrashCU_C {d d' : DA} (h : dataCrashCU d d') : dataCrashC d d' :=
-  ⟨h.1, h.2.1, fun D hD => (h.2.2 D hD).imp_left And.left⟩
+  ⟨h.1, h.2.1, h.2.2.1, fun D hD => (h.2.2.2 D hD).imp_left And.left⟩
 
 /-- (B8, through `αd`; D3-16) **The concrete crash relation before `Finalize` is the skeleton's `dataCrashPU`**. -/
 abbrev dataCrashPU_of.law {GF : BundledGFunctors} (K : SkelK GF) : Prop :=

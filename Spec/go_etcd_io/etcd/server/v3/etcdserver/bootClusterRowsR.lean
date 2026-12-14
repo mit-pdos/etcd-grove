@@ -1,8 +1,9 @@
 /-
-**The cluster rows of `bootOkR` that the restart does not prove** (bootstrap restart S5, R1, 2026-12-03, the
-coordinator's decision, option (a)): the restart's analogue of `bootClusterRows.spec`, a law that `bootstrap`'s
-`haveWAL` branch takes, specified here and not proved, a hypothesis of the results that reach it (`?` in the server's
-link). Not a Go function. Lean-first.
+**The cluster rows of `bootOkR` at a restart** (bootstrap restart S5, R1, 2026-12-03, the coordinator's decision,
+option (a)): the restart's analogue of `bootClusterRows.spec`, a law that `bootstrap`'s `haveWAL` branch takes. Proved
+since 2026-12-12 (`Proof/go_etcd_io/etcd/server/v3/etcdserver/bootClusterRowsR.lean`; ledger "rowsR: …"), over the
+premise `membership.memIdsOk mem` its callers have of the rest model's members (`restModelAt_memIdsOk`). Not a Go
+function. Lean-first.
 -/
 module
 
@@ -38,12 +39,13 @@ Why Go meets it: `Recover` fills `c.members` from the bucket and nothing after `
 member of a static cluster (the plan's scope), so every later `Members()` copies those records, sorted by id; the
 URLs are the ones the boot log's conf changes recorded, which Go parsed when it first booted the cluster.
 (cluster-writers, 2026-12-08: until then also `clusterApplyRest c`, now proved, `clusterApplyRest_of`; as
-`bootClusterRows.spec`.) Why it is open: nothing here says each recovered member is under its own id
-(`membership.memIdsOk mem`; `Recover` keys `c.members` by `m.ID`), which `membersDirOk` needs. (Until 2026-12-11 also
-the opaque `membership.peerURLsOk`, deleted: ledger "`membership.peerURLsOk` …"; `bootClusterRows.spec` is proved.) -/
+`bootClusterRows.spec`.) (2026-12-12, ledger "rowsR: …") Each recovered member is under its own id
+(`membership.memIdsOk mem`, the developer invariant I-M): `readMembersFromBackend` keys the map by `m.ID`, and the rest
+model inserts each member at its own id; until then not a premise, and the law unprovable. (Until 2026-12-11 also the
+opaque `membership.peerURLsOk`, deleted: ledger "`membership.peerURLsOk` …".) -/
 abbrev bootClusterRowsR.spec : Prop :=
   ∀ (c : Loc) (cid : w64) (mem : GMap w64 apply.MemberM) (ps : List w64) (dir : w64 → List GoString),
-  membership.idsSorted mem ps →
+  membership.idsSorted mem ps → membership.memIdsOk mem →
   (∀ f ∈ ps, (mem.lookup f).map apply.MemberM.peerURLs = some (dir f)) →
   membership.isRaftCluster (GF := GF) c ∗ membership.clusterCid c cid ∗ membership.clusterMem c mem ⊢
   membership.clusterMem c mem ∗ ⌜membersDirOk mem ps dir⌝

@@ -853,7 +853,7 @@ Sorries:
     `.opened → .moved` step's durable name (and the commit step's create entry) is **from ffcd2bf's syncBackendDir**
     (pin bump pending): an explicit `member/snap` directory fsync after `OpenBackend`, (D)'s shape with Go doing the sync: fork
     `upamanyus/etcd` `goose-lean-unsaved-crc/2026-12-09` @ `ffcd2bf`, `bootstrapBackend`'s `syncBackendDir` right after
-    `OpenBackend` when `!beExist`. Not from `wal.Create`'s parent sync (`member/`), nor from config C's "DirSync commits all"
+    `OpenBackend` when `!beExist`. Not from `wal.Create`'s parent sync (`member/`), nor from the stock-ext4 configuration's "DirSync commits all"
     (allowed by the model, not used: coordinator 2026-12-09). Ties stay exact; no new work builds on `commitCreated`.
   - (M2, 2026-12-09) `dataBody_crash_first`, `_moved`, `_run` proved. Shared lemmas (DataCrash.lean, all proved):
     `dataClA`/`dataClA_claims` (route (A)'s halves before the move: on `js` only `db`), `dataClM`/`dataClM_claims`

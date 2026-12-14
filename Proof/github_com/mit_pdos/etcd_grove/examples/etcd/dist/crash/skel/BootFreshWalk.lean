@@ -112,20 +112,21 @@ theorem bootstrapBackend_member (D : DataUI GF) (W : WalUI GF) (cfg : go_etcd_io
         ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos D.cl ∗ £ 3 ∗
         D.isDataStoreUS γd ∗ D.snapU γd ss ∗ memberInvU K RH WH RU FU cl id γw γd γc γt γa ∗ bootPreU γd γc d0 ∗
-        W.isWalStoreU γw ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
+        W.isWalStoreU γw ∗ D.openLinkU Lk ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
     {{ (bk : Loc) (err : GoInterface), RET (PairV #bk #err);
         (⌜err = GoInterface.nil⌝ ∗ D.isDataStoreO γd ∗ D.snapU γd ss ∗ D.backendU γd bk Lk Ir cfg false ∗
           bootPreU γd γc (openStep d0) ∗ W.isWalStoreU γw) ∨
         ⌜err ≠ GoInterface.nil⌝ }} := by
-  iintro %Φ ⟨#Hpkg, #Hz, %Hcfg, #Hfg, %Hev, #Htp, Hlc, Hs, Hsn, #Hmi, Hb, Hws, HLk, HIr⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hz, %Hcfg, #Hfg, %Hev, #Htp, Hlc, Hs, Hsn, #Hmi, Hb, Hws, #Hol, HLk, HIr⟩ HΦ
+  ihave ⟨Hs, Hcert⟩ := (hcert γd) $$ Hs
   iapply (hS γd ss (fun _ _ => iprop(bootPreU (GF := GF) γd γc (openStep d0) ∗ W.isWalStoreU γw)) Lk Ir)
-    $$ [Hs Hsn Hb Hws HLk HIr Hlc]
-  · iframe Hpkg Hz Hfg Htp Hs Hsn HLk HIr Hlc
+    $$ [Hs Hsn Hb Hws HLk HIr Hlc Hcert]
+  · iframe Hpkg Hz Hfg Htp Hs Hsn HLk HIr Hlc Hol
     isplitr; · ipureintro; exact Hcfg
     isplitr; · ipureintro; exact Hev
     isplitr [Hb Hws]
-    · iapply (hcert γd)
+    · iexact Hcert
     iapply memberU_dataUpdPre K RH WH RU FU (W.isWalStoreU γw) cl id γw γd γc γt γa d0 openStep hop
       (fun d => ∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0) hpi D.M hM (fun w => hwn γw w) $$ Hmi Hb Hws
   · inext

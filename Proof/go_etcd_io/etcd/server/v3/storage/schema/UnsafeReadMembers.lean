@@ -31,7 +31,7 @@ theorem schema.UnsafeReadMembers.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     schema.UnsafeReadMembers.spec (GF := GF) (hG := hG) := by
-  intro lg γ P W Pk b rt rtx rv p bk hhas hwf hrv hdec
+  intro lg γ P W Pk Pr b rt rtx rv p bk hhas hwf hrv hdec
   wp_start as ⟨#HB, #Hrt, Hh⟩
   ihave #Hspkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta $$ []
@@ -41,7 +41,7 @@ theorem schema.UnsafeReadMembers.wp_proof
   icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%bm, #HM, -⟩, -, -, -⟩
   ihave #Hbm := schema.members_isBucket hID hName hSafe bm $$ [$Hpkg $HM]
   wp_auto
-  wp_apply (hRM lg γ P W Pk b rt rtx rv p bm bk hhas hwf hrv hdec) $$ [$Hspkg $HB $Hrt $Hh $Hbm]
+  wp_apply (hRM lg γ P W Pk Pr b rt rtx rv p bm bk hhas hwf hrv hdec) $$ [$Hspkg $HB $Hrt $Hh $Hbm]
     as %mp %err ⟨%Herr, Hh, Hmr⟩
   iapply HΦ
   iframe Hh Hmr

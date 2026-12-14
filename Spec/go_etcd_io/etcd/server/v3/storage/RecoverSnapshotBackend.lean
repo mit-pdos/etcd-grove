@@ -62,8 +62,11 @@ file's data `D`, with the hooks `hk`. -/
 def rsbRecPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF) : IProp GF :=
-  iprop(isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
-    commitReq γo P0 Pk0 bo X Y ∗
+  -- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain") the old backend at the stop request's held
+  -- resources `Pkh0 Sv0` (`backend.Close.spec`'s)
+  iprop(∃ (Pkh0 Sv0 : IProp GF) (Hk0 : Data → IProp GF), isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) Hk0 ∗
+    isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
+    commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y (fun _ => iprop(True)) Hk0 ∗
     snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
     bPath γd (config.backendPathOf cfg.DataDir') ∗
     openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
@@ -91,8 +94,11 @@ def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Lo
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) : IProp GF :=
-  iprop(isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
-    commitReq γo P0 Pk0 bo X Y ∗
+  -- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain") the old backend at the stop request's held
+  -- resources `Pkh0 Sv0` (`backend.Close.spec`'s)
+  iprop(∃ (Pkh0 Sv0 : IProp GF) (Hk0 : Data → IProp GF), isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) Hk0 ∗
+    isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
+    commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y (fun _ => iprop(True)) Hk0 ∗
     snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
     (∀ is : Fs.Ino, openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
       P D W Pk K (bm is)) ∗
@@ -120,8 +126,11 @@ def rsbRecPreMQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : L
     (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
     (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop) :
     IProp GF :=
-  iprop(isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
-    commitReq γo P0 Pk0 bo X Y ∗
+  -- (D11 (b) layer 2, ledger 2026-12-11 "the backend's commit chain") the old backend at the stop request's held
+  -- resources `Pkh0 Sv0` (`backend.Close.spec`'s)
+  iprop(∃ (Pkh0 Sv0 : IProp GF) (Hk0 : Data → IProp GF), isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo (fun _ => iprop(True)) Hk0 ∗
+    isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
+    commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y (fun _ => iprop(True)) Hk0 ∗
     (∀ is : Fs.Ino, openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
       P D W Pk K (bm is)) ∗
     ∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R' ∗
@@ -143,8 +152,9 @@ theorem rsbRecPreM_Q (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo h
       rsbRecPreMQ cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' 1 none (fun i => onFs (bbolt.fileHoldsMDurS i D))
         c2 s2 bm Qc Qo Qr Tie := by
   unfold rsbRecPreM rsbRecPreMQ
-  iintro ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hopre, %J, Hpath, Hupd, Hcont⟩
+  iintro ⟨%Pkh0, %Sv0, %HkC0, #HB, HSC, Hopen, HX, Hreq, Hheld, Hopre, %J, Hpath, Hupd, Hcont⟩
   icases (snapHeldQ_one _ _ _).2 $$ Hheld with ⟨%js, Hheld⟩
+  iexists Pkh0, Sv0
   iframe HB HSC Hopen HX Hreq Hopre
   iexists js
   iframe Hheld
@@ -163,7 +173,8 @@ theorem rsbRecPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk
       rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' 1 none (fun _ => .plain) (fun _ => iprop(True)) (fun _ => iprop(True))
         (fun i => onFs (bbolt.fileHoldsMDurS i D)) := by
   unfold rsbRecPre rsbRecPreM
-  iintro ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre⟩
+  iintro ⟨%Pkh0, %Sv0, %HkC0, #HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre⟩
+  iexists Pkh0, Sv0
   iframe HB HSC Hopen HX Hreq Hheld
   isplitl [Hopre]
   · iintro %_
@@ -263,6 +274,126 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
                 (config.backendPathOf cfg.DataDir'))⌝ ∗
               (∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R') ∗
               ∃ J : Fs.Ino, bPathQ γd (config.backendPathOf cfg.DataDir') c2 J)))) }}
+
+/-- (I-B, I-L, Track (ii), 2026-12-13) **`rsbRecPreMQ` at the old backend's lock resource `Pr0` and the new backend's
+opener `(Pr, Hk)`**: `isBackendS`, `isStopChansM`, and `commitReq` at `Pr0`, and `openPreR` at `Pr Hk`. `rsbRecPreMQ`
+gives it at the trivial ones (`rsbRecPreMQ_Pr`, via `openPreR_of_openPre`). -/
+def rsbRecPreMQPr (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
+    (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
+    (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
+    (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop)
+    (Pr0 : GMap GoString BktData → IProp GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) :
+    IProp GF :=
+  iprop(∃ (Pkh0 Sv0 : IProp GF) (Hk0 : Data → IProp GF), isBackendS γo P0 W0 Pk0 Pkh0 Sv0 bo Pr0 Hk0 ∗
+    isStopChansM γo P0 W0 Pk0 bo t Pr0 ∗ bOpen γo 1 ∗ X ∗
+    commitReq γo P0 Pk0 Pkh0 Sv0 bo X Y Pr0 Hk0 ∗
+    (∀ is : Fs.Ino, openPreR cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
+      P D W Pk K (bm is) Pr Hk) ∗
+    ∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R' ∗
+    ∃ J : Fs.Ino, bPathQ γd (config.backendPathOf cfg.DataDir') c2 J ∗
+    (∀ D0 : Data, recClosedAtM γo t D0 -∗ ⌜Tie D0⌝ -∗ ⌜js = J⌝ -∗
+      renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd s1 s2 J
+        F Qr) ∗
+    (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
+      renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk (bm is)))
+
+/-- (I-B, I-L, Track (ii)) **`rsbRecPreMQ` gives `rsbRecPreMQPr` at the trivial `Pr0`, `Pr`, `Hk`** (`openPreR_of_openPre`). -/
+theorem rsbRecPreMQ_Pr (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
+    (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
+    (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
+    (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop) :
+    rsbRecPreMQ (GF := GF) cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' c1 s1 F c2 s2 bm Qc Qo Qr Tie ⊢
+      rsbRecPreMQPr cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' c1 s1 F c2 s2 bm Qc Qo Qr Tie
+        (fun _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) := by
+  unfold rsbRecPreMQ rsbRecPreMQPr
+  iintro ⟨%Pkh0, %Sv0, %HkC0, #HB, HSC, Hopen, HX, Hreq, Hopre, %js, Hheld, %J, Hpath, Hupd, Hcont⟩
+  iexists Pkh0, Sv0, HkC0
+  iframe HB HSC Hopen HX Hreq
+  isplitl [Hopre]
+  · iintro %is
+    iapply openPreR_of_openPre
+    iapply Hopre
+  iexists js
+  iframe Hheld
+  iexists J
+  iframe Hpath Hupd Hcont
+
+/-- (I-B, I-L, Track (ii), 2026-12-13) **`RecoverSnapshotBackend` at the old backend's lock resource `Pr0` and the new
+backend's `(Pr, Hk)`**: `RecoverSnapshotBackend.spec` with `rsbRecPreMQPr … Pr0 Pr Hk` in the recovery wand, and
+`newPostKM … Pr Hk` and `openOutM … Pr Hk` in the recovery success post. `RecoverSnapshotBackend.spec` is its corollary
+at `Pr0 := True, Pr := True, Hk := True` (`spec_of_Pr`). -/
+abbrev storage.RecoverSnapshotBackend.specPr : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo sn mp hk : Loc) (dq dq' : DFrac)
+    (md : SnapshotMetadataM) (o : Option SnapMetaC) (beExist : Bool) (c : w64)
+    (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
+    (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF)
+    (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
+    (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop)
+    (Pr0 : GMap GoString BktData → IProp GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF),
+  cfg.DataDir'.length < 2 ^ 60 →
+  (o.map SnapMetaC.model).getD metaZero = md →
+  fracRest c1 s1 →
+  fracRest c2 s2 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ zapLoggerOk cfg.Logger' ∗
+      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
+      (if beExist then
+        iprop(isMetaBackend (rsbBe bo) E View RT BL ∗ RT ∗
+          □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜m.1 = c⌝ ∗ (View m ={E,⊤}=∗ True)))
+       else iprop(⌜c = W64 0⌝)) ∗ Rh ∗
+      (⌜uint.Z c < uint.Z md.Index'⌝ -∗ (if beExist then RT else iprop(True)) -∗ Rh -∗
+        rsbRecPreMQPr cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0 Pr Hk ∗ Kr) ∗
+      □ (∀ D0 : Data, ⌜uint.Z c < uint.Z md.Index'⌝ -∗ bStopView γo P0 W0 Pk0 D0 ∗ Kr ={⊤}=∗
+          bStopView γo P0 W0 Pk0 D0 ∗ Kr ∗ ⌜Tie D0⌝) }}
+    (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackend))
+      (Val #cfg)) (Val #(rsbBe bo))) (Val #sn)) (Val #beExist)) (Val #hk))
+  {{ (be err : GoInterface), RET (PairV #be #err);
+      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
+      ((⌜uint.Z md.Index' ≤ uint.Z c ∧ be = rsbBe bo ∧ err = GoInterface.nil⌝ ∗
+          (if beExist then RT else iprop(True)) ∗ Rh) ∨
+       (⌜uint.Z c < uint.Z md.Index'⌝ ∗ Y ∗ Kr ∗
+          (∃ D0 : Data, bStopView γo P0 W0 Pk0 D0 ∗ (bClosedM γo t D0 ∨ ⌜¬ dbCloseOk⌝)) ∗
+          ((⌜err = GoInterface.nil⌝ ∗ ∃ (is : Fs.Ino) (b : Loc) (γ : BNames) (i0 : Fs.Ino),
+              ⌜be = rsbBe b⌝ ∗ newPostKM γ P W Pk K b D ((bm is).at i0).tagOf Pr Hk ∗
+              hooksAt b (interface.mkOk (go.GoType.PointerType
+                go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
+              openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk ∗ R' ∗
+              bFile γ (config.backendPathOf cfg.DataDir') ∗
+              renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
+                (config.backendPathOf cfg.DataDir')) ∨
+           (⌜err ≠ GoInterface.nil ∧ be = GoInterface.nil ∧ ∃ ss : Loc,
+              ¬ (snap.dirReadOk ss ∧ renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
+                (config.backendPathOf cfg.DataDir'))⌝ ∗
+              (∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R') ∗
+              ∃ J : Fs.Ino, bPathQ γd (config.backendPathOf cfg.DataDir') c2 J)))) }}
+
+open Iris.ProofMode in
+/-- (I-B, I-L, Track (ii)) **`RecoverSnapshotBackend.spec` is `specPr`'s corollary** at `Pr0 := True, Pr := True, Hk := True`. -/
+theorem storage.RecoverSnapshotBackend.spec_of_Pr
+    (h : storage.RecoverSnapshotBackend.specPr (GF := GF) (hG := hG)) :
+    storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG) := by
+  intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh
+    c1 s1 F c2 s2 bm Qc Qo Qr Tie hdd hmo hc1 hc2
+  iintro %Φ ⟨Hpkg, Hlg, Hmdp, Hsm, Hbe, HRh, Hwand, Htie⟩ HΦ
+  wp_apply (h cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh
+      c1 s1 F c2 s2 bm Qc Qo Qr Tie (fun _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ => iprop(True))
+      hdd hmo hc1 hc2) $$ [Hpkg Hlg Hmdp Hsm Hbe HRh Hwand Htie] as %be %err Hpost
+  · iframe Hpkg Hlg Hmdp Hsm Hbe HRh Htie
+    iintro %hlt HRT HRh
+    icases Hwand $$ %hlt HRT HRh with ⟨Hpre, HKr⟩
+    iframe HKr
+    iapply rsbRecPreMQ_Pr $$ Hpre
+  iapply HΦ
+  iexact Hpost
 
 end spec
 

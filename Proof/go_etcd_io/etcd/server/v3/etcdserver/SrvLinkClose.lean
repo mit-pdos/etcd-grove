@@ -77,7 +77,12 @@ theorem skip_done_srv (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNa
   iapply (skip_doneR (Rw := TRow.triv) γ s i hp hi hlt (srvLink γr.raft.raft γw)
     iprop(srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]))
     (lkStep_srvLink_skipId γ γr.raft.raft γw _ s i hp hi'
-      (fun nm => idRow_of_pub γw γr E A m i hlen hid nm))) $$ Hinv Hw [Hp Hlb] Hst
+      (fun nm => idRow_of_pub γw γr E A m i hlen hid nm)
+      (by
+        iintro ⟨⟨Hp, -⟩, HB⟩
+        iunfold srvLatePub at Hp
+        icases Hp with ⟨%nm, Hp, -⟩
+        iapply srvLink_B_pub γr.raft.raft γw nm $$ [$Hp $HB]))) $$ Hinv Hw [Hp Hlb] Hst
   iframe Hp Hlb
 
 
@@ -110,7 +115,7 @@ theorem srvLink_lb (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplySta
   iintro ⟨#Hp0, Hh, HL⟩
   iunfold consLk at HL
   icases HL with (HB | ⟨#He, HI⟩)
-  · iexfalso; iapply srvLink_B_pub γ γw nm0 $$ [$Hp0 $HB]
+  · iexfalso; icases HB with ⟨HB, -⟩; iapply srvLink_B_pub γ γw nm0 $$ [$Hp0 $HB]
   rw [srvLink_IL]
   iunfold lendHalf at Hh
   icases Hh with ⟨%nm', #Hp', Hh⟩
@@ -344,10 +349,10 @@ theorem srvBeOwn_poolL (s : Loc) (E : apply.AEnv GF) :
 /-- (d6 round (B) B2, gap (ii)) **`srvLink_lend` with the unbumped witness in place of `s.pending = false`**: the apply
 thread's γu token (`unbumpWit`, given back) refutes the link's bumped arm, so the link holds the bump witness's token,
 which goes into `lentOut`. What the snapshot's swap takes (`applySnapshot` does not know the state's `pending`). -/
-theorem srvLink_lendU (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s s' : ApplyState)
+theorem srvLink_lendCore (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (π' : ApplyPhys) (s s' : ApplyState)
     (hps' : s'.pending = false) :
     lendHalf (GF := GF) γw false ∗ unbumpWit γw ∗ consLk γ0 (srvLink γ γw) s ⊢
-      |==> (unbumpWit γw ∗ consLk γ0 (srvLink γ γw) s' ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
+      |==> (unbumpWit γw ∗ consLk (γ0.withPh π') (srvLink γ γw) s' ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
         ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut γw nm (uint.nat s.p)) := by
   iintro ⟨Hh, Hu, HL⟩
   iunfold lendHalf at Hh
@@ -356,7 +361,7 @@ theorem srvLink_lendU (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s s' : Ap
   icases Hu with ⟨%nmu, #Hpu, Hu⟩
   iunfold consLk at HL
   icases HL with (HB | ⟨#He, HI⟩)
-  · iexfalso; iapply srvLink_B_pub γ γw nm $$ [$Hp $HB]
+  · iexfalso; icases HB with ⟨HB, -⟩; iapply srvLink_B_pub γ γw nm $$ [$Hp $HB]
   rw [srvLink_IL] at *
   icases HI with ⟨%nm', #Hp', HL⟩
   iunfold latePub at Hp Hp' Hpu
@@ -387,7 +392,8 @@ theorem srvLink_lendU (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s s' : Ap
   isplitl [Hf]
   · iunfold consLk
     iright
-    iframe He
+    isplitr
+    · iapply bootEnded_toPh γ0 π' $$ He
     rw [srvLink_IL]
     iexists nm
     iunfold latePub
@@ -401,6 +407,16 @@ theorem srvLink_lendU (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s s' : Ap
   iunfold lentOut
   iunfold latePub
   iframe Hp Hc Hb Hh
+
+/-- I-L. The plain link has no writer counter. The server operation
+can leave the new counter half to a combined writer instead. -/
+theorem srvLink_lendU (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (π' : ApplyPhys) (s s' : ApplyState)
+    (hps' : s'.pending = false) :
+    lendHalf (GF := GF) γw false ∗ unbumpWit γw ∗ lsOwn π' ∗ consLk γ0 (srvLink γ γw) s ⊢
+      |==> (unbumpWit γw ∗ consLk (γ0.withPh π') (srvLink γ γw) s' ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
+        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut γw nm (uint.nat s.p)) := by
+  iintro ⟨Hh, Hu, -, HL⟩
+  iapply srvLink_lendCore γ0 γ γw π' s s' hps' $$ [$Hh $Hu $HL]
 
 /-- The identity rows read only the late slot's KV names, log start and raft names: two slots agreeing on those have the
 same rows. -/
@@ -480,13 +496,27 @@ theorem srvLink_publish_at (γA : ApplyNames) (Rw : TRow GF) (γ : SrvRaft) (γw
   · iunfold unbumpWit; iexists nm; iframe Hp Hu
   iunfold applyThread; iframe Hst Hcu
 
+/-- I-L. An unpublished late slot rules out the live server component. -/
+theorem srvLink_unpublished (γ : SrvRaft) (γw : GName) (π : ApplyPhys) (s : ApplyState) :
+    dghostVar (GF := GF) γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
+      (srvLink γ γw).IL π s ⊢ False := by
+  iintro ⟨Hw, HI⟩
+  try rw [srvLink_IL] at *
+  icases HI with ⟨%nm, Hp, -⟩
+  iunfold latePub at Hp
+  icombine Hw Hp gives %Hc
+  obtain ⟨-, h⟩ := Hc
+  exact absurd h (by simp)
+
 /-- (d6 round (B) B2, part 1, a restart) **Before the publication the apply thread raises the protocol's `eff`** to any `e`
 up to the stored index (`stOk` allows it, nothing is in flight): the link is still in its boot part (the slot's other half at
 `none` refutes the live part), which no state names. What lets a restart, whose boot leaves `eff = 0 < p`, publish at
 `eff = p` with no identity row. -/
-theorem srvLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState) (e : w64)
+theorem srvLink_effRaise_at (γA : ApplyNames) (γw : GName) (Lk : TLink GF)
+    (hpre : ∀ π t, dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ Lk.IL π t ⊢ False)
+    (s : ApplyState) (e : w64)
     (hp : s.pending = false) (he : uint.Z e ≤ uint.Z (ciEff γA s.k)) :
-    inv applyN (consInv (GF := GF) γA TRow.triv (srvLink γ γw)) ∗
+    inv applyN (consInv (GF := GF) γA TRow.triv Lk) ∗
       dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThread γA s ⊢
       |={⊤}=> dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThread γA { s with eff := e } := by
   iintro ⟨#Hinv, Hw, Hst⟩
@@ -494,19 +524,19 @@ theorem srvLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (s : Ap
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open (Lk := srvLink γ γw) γA $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases consInv_open (Lk := Lk) γA $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
   iunfold consInvAt at Hi
-  icases Hi with ⟨Hk, Hs, Hm, Hwr, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icases Hi with ⟨Hk, Hs, Hm, Hwr, %Hmk, %Hk0, %Hw0, Hrel, Hfzt, Hhc, %Hwm⟩
   icombine Hst Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
   iunfold flightInv at Hrel
   rw [hp]
   icases Hrel with %Hok
   -- the link: in its boot part (the published part is refuted by the slot's half at `none`)
-  ihave HL : consLk (GF := GF) γA (srvLink γ γw) { s with eff := e } ∗
+  ihave HL : consLk (GF := GF) γA Lk { s with eff := e } ∗
       dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) $$ [HL Hw]
   · iunfold consLk at HL
     icases HL with (HB | ⟨-, HI⟩)
@@ -515,31 +545,26 @@ theorem srvLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (s : Ap
       ileft
       iexact HB
     · iexfalso
-      try rw [srvLink_IL] at *
-      icases HI with ⟨%nm', Hp, -⟩
-      iunfold latePub at Hp
-      icombine Hw Hp gives %Hc
-      obtain ⟨-, h⟩ := Hc
-      exact absurd h (by simp)
+      iapply hpre γA.ph s $$ [$Hw $HI]
   icases HL with ⟨HL, Hw⟩
   imod ghostVar_update_halves { s with eff := e } $$ Hst Hs with ⟨Hst, Hs⟩
   ihave #Hir' : iprop(□ (TRow.triv (GF := GF)).IR e s.p) $$ []
   · imodintro; itrivial
-  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hwr Hfzt] with -
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hwr Hfzt Hhc] with -
   · inext
-    iapply consInv_close (Lk := srvLink γ γw) γA l s ({ s with eff := e }) mi w (Int.le_refl _) e s.p ⟨rfl, rfl⟩
+    iapply consInv_close (Lk := Lk) γA l s ({ s with eff := e }) mi w (Int.le_refl _) e s.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir'
     isplitl [HL]
     · iexact HL
     ileft
     iunfold consInvAt
-    iframe Hfzt
+    iframe Hfzt Hhc
     iframe
     iunfold flightInv
     dsimp only
     (try rw [hp])
     ipureintro
-    refine ⟨Hmk, Hk0, Hw0, ?_⟩
+    refine ⟨Hmk, Hk0, Hw0, ?_, Hwm⟩
     unfold stOk at Hok ⊢
     dsimp only
     omega
@@ -549,6 +574,14 @@ theorem srvLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (s : Ap
   iframe Hcu
   (try rw [hp])
   iexact Hst
+
+/-- I-L. Pre-publication raise at the ordinary server link. -/
+theorem srvLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState) (e : w64)
+    (hp : s.pending = false) (he : uint.Z e ≤ uint.Z (ciEff γA s.k)) :
+    inv applyN (consInv (GF := GF) γA TRow.triv (srvLink γ γw)) ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThread γA s ⊢
+      |={⊤}=> dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThread γA { s with eff := e } := by
+  exact srvLink_effRaise_at γA γw (srvLink γ γw) (srvLink_unpublished γ γw) s e hp he
 
 /-- The consistent index's load supply reads only the state's `k`: it holds at any `eff`. -/
 theorem ciLoadSup_eff (cl : Cluster) (γ : ApplyNames) (st : ApplyState) (e : w64) :

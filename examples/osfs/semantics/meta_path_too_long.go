@@ -45,8 +45,8 @@ import (
 // Excluded: a success on such a path (an fd, a created file or directory, a
 // rename, a removal), and a failure with an effect.
 //
-// Why: measured on C (2026-12-06: Linux 7.0.0-1018-gcp, check.sh passed, Go
-// 1.27.3, run-models-on-c.sh -run 'TestPathTooLong|TestNoIoErrNameTooLong':
+// Why: measured on the stock-ext4 configuration (2026-12-06: Linux 7.0.0-1018-gcp, check.sh passed, Go
+// 1.27.3, run-models-on-stock-ext4.sh -run 'TestPathTooLong|TestNoIoErrNameTooLong':
 // PASS; meta_path_too_long_test.go, TestPathTooLong): for nine paths that do not fit (a
 // 256-byte name, absent, under the test directory and in an existing
 // directory; a 256-byte directory component; absent paths of 4096 bytes, with

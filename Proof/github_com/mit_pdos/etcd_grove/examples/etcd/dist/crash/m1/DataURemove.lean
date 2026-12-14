@@ -1098,7 +1098,7 @@ theorem dataFx_finalU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g 
     iunfold dataRestU
     isplitr
     · ipureintro
-      refine ⟨fun D hD => ?_, hok.2.1, rfl⟩
+      refine ⟨fun D hD => ?_, hok.2.1, rfl, rfl⟩
       simp [DA.dbOut, DA.removed] at hD
     isplitl [Hrm]; · iexact Hrm
     iexists DataPh.first; iapply dataBodyU_of_first0; iexact Hb
@@ -1425,7 +1425,7 @@ theorem dataFS_finalU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g 
     iunfold dataRestU
     isplitr
     · ipureintro
-      refine ⟨fun D hD => ?_, hok.2.1, rfl⟩
+      refine ⟨fun D hD => ?_, hok.2.1, rfl, rfl⟩
       simp [DA.dbOut, DA.removed] at hD
     isplitl [Hrm]; · iexact Hrm
     iexists DataPh.first

@@ -22,7 +22,7 @@ while proving the WAL's crash behavior, in a model where every
 byte of an unsynced write survives a power loss on its own. On real hardware bytes 8 and 9 are in
 one aligned 8-byte word (frames are 8-byte aligned: the encoder pads every record to a multiple of
 8 and the length word is 8 bytes), within one 512-byte sector, so the tear needs a write torn inside
-a machine word; not seen on configuration C (Linux 7.0, ext4 defaults) and not tested. No
+a machine word; not seen on the stock-ext4 configuration (Linux 7.0, ext4 defaults) and not tested. No
 acknowledged write is lost (the record lies above the last fsync, so the `Save` it belongs to was
 never acknowledged), and the member does not serve wrong data: the member exits, `Logger.Fatal`
 ("failed to read WAL, cannot be repaired", error "unexpected block type 0") from `openWALFromSnapshot`
@@ -34,7 +34,7 @@ three restarts (`embed.StartEtcd`: the last entry frame torn; the last frame, a 
 entry frame below the newest snapshot record torn, `SnapshotCount=5`, where the restart takes the
 snapshot `ValidSnapshotEntries` picks and skips `RecoverSnapshotBackend` as the consistent index is
 above it), all `Logger.Fatal`, exit 1; `recoverSnapshot`'s `Logger.Panic` (fork `bootstrap.go:535`)
-never fired. An earlier run on configuration C with the byte set by hand recorded a `Logger.Panic`
+never fired. An earlier run on the stock-ext4 configuration with the byte set by hand recorded a `Logger.Panic`
 ("failed to recover v3 backend from snapshot", exit 2: `notes/axiom-review/b4-walcrash/results.md:26,59`;
 `examples/osfs/semantics/doc.go:187-191`); it is under reconciliation by etcd-grove-03, unresolved.
 This is WT-1. (Corrected 2026-12-08: this file said the member "exits" until coordinator-E #84
@@ -50,7 +50,7 @@ the only source of it is `walCleanI`, which a crash mints only for a WAL with th
 torn `Save`/`SaveSnapshot` of a non-empty history nothing gives it, so the restart law's crashed case must carry the
 torn incarnation and show it ends in `openWALFromSnapshot`'s `Logger.Fatal` (an exit, which `Robust` allows), not in
 `recoverSnapshot`'s `Logger.Panic` (`bootstrap.go:535`), which it does not. It is a tear the per-byte model of theorem A allows: `SectorWhole`, which would exclude it, is not
-assumed (theorem A's crash filter `etcdCQ` does not take it), and is known false on configuration C; W1 exempts
+assumed (theorem A's crash filter `etcdCQ` does not take it), and is known false on the stock-ext4 configuration; W1 exempts
 bytes 8-9 on purpose (`W1.lean:205`, landed: `W1Bytes`). So nothing excludes the case. (H7's first start is unaffected: its `.first`
 phase writes no WAL, so its incarnation is clean, `walCleanI_not_torn`.)
 
@@ -71,3 +71,13 @@ Fork-side alternative (UNTESTED, an inference of the 2026-12-09 torn-first-Save 
 `/shared/tmp/zeldovich-coordinator/nomode-n3/logs/h7/tornfatal/report.md`): the fork's `wal.Unsaved` could return
 `(true, nil)` when a type-0 record (or a decode error) follows only entries, so that bootstrap sends this case to
 `Discard` instead of reaching `ReadAll`'s `Fatal` (`bootstrap.go:866`).
+
+Fork-side alternative, TESTED 2026-12-11 (raftcrash; `nonissues/etcd-fork-unsaved-type0-after-entries.md`, tests
+`TestUnsavedType0RecordAfterEntries` and the sweep `TestTornFirstSaveSweep` at the fork's `8b012706e`): at the fork's
+`Unsaved`, a `Type`-0 record after an entry record answers `(false, nil)`, and the restart then `Fatal`s.
+- A candidate for later, not done (coordinator ruling (B), 2026-12-11: liveness only, off M2's critical path): check the
+  record type before `entries && type != EntryType`, so that an unknown type (or, more broadly, any decode failure
+  after Create's records in a WAL with no complete `Save`) is a torn tail, `(true, nil)`.
+- Trade-off of the broad form: bit rot in a complete, acknowledged first `Save`'s state record reads the same as a
+  torn one, so the member would discard acknowledged state. The current answer (error, then exit) is the conservative
+  one.

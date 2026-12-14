@@ -39,7 +39,7 @@ premise), the `lg.Panic` on another count unreachable; the deferred `RUnlock()`.
 the caller's image says of the stored version (`membership.memBucketsOk`'s cluster clause: the string
 `semverNorm v` saved for an accepted `v`, which parses by B7's `parse_render`). -/
 abbrev schema.membershipBackend.ClusterVersionFromBackend.spec : Prop :=
-  ∀ (mb : Loc) (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (be : Loc) (qo : Qp)
+  ∀ (mb : Loc) (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (be : Loc) (qo : Qp)
     (r : GMap GoString backend.BktData),
   P.RB go!"cluster" = true → P.has mvcc.clusterBI →
   (∀ s, (backend.bktOf r go!"cluster").lookup go!"clusterVersion" = some s →
@@ -48,7 +48,7 @@ abbrev schema.membershipBackend.ClusterVersionFromBackend.spec : Prop :=
       structFieldRef go_etcd_io.etcd.server.v3.storage.schema.membershipBackend go!"be" mb ↦□
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #be : GoInterface) ∗
-      backend.isBackend γ P W Pk be ∗ backend.bOpen γ qo ∗ backend.rdTok γ P be ∗
+      backend.isBackend γ P W Pk be Pr ∗ backend.bOpen γ qo ∗ backend.rdTok γ P be ∗
       backend.rbOwnIn γ (· = go!"cluster") r ∗ backend.rbClaimToks γ P (· = go!"cluster") }}
     (App (Val (mb @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty @!! go!"ClusterVersionFromBackend"))

@@ -96,6 +96,54 @@ theorem membersDirOk_vals (mem : GMap w64 apply.MemberM) (ps : List w64) (dir : 
     rw [(hkv k hk').1]
     exact (hkv k hk').2
 
+/-- (2026-12-12, restartwalk) **Distinct ids, in ascending order**: any list of distinct ids has an ascending
+arrangement (`mergeSort`). -/
+theorem w64_sorted_of_nodup (l : List w64) (hnd : l.Nodup) :
+    ∃ ps : List w64, ps.Pairwise (fun a b => uint.Z a < uint.Z b) ∧ ∀ x, x ∈ ps ↔ x ∈ l := by
+  let le := fun a b : w64 => decide (a.toNat ≤ b.toNat)
+  refine ⟨l.mergeSort le, ?_, fun x => List.mem_mergeSort⟩
+  have hs := List.pairwise_mergeSort (le := le)
+    (fun a b c hab hbc => by simp only [le, decide_eq_true_eq] at hab hbc ⊢; omega)
+    (fun a b => by
+      by_cases hab : a.toNat ≤ b.toNat
+      · simp [le, hab]
+      · have : b.toNat ≤ a.toNat := by omega
+        simp [le, this]) l
+  have hnd' : (l.mergeSort le).Nodup := (List.mergeSort_perm l le).nodup_iff.2 hnd
+  refine hs.imp₂ (fun a b hab hne => ?_) hnd'
+  have hne' : a.toNat ≠ b.toNat := fun e => hne (BitVec.eq_of_toNat_eq e)
+  simp only [le, decide_eq_true_eq] at hab
+  simp only [uint.Z]
+  omega
+
+/-- (2026-12-12, restartwalk) **Some ids list the members `mem`**, each stored under its id at the directory's URLs:
+`membersDirOk` of the ascending list of `mem`'s keys. -/
+theorem membersDirOk_exists (mem : GMap w64 apply.MemberM) (dir : w64 → List GoString)
+    (h : ∀ k mm, mem !! k = some mm → mm.id = k ∧ mm.peerURLs = dir k) :
+    ∃ ps, membersDirOk mem ps dir := by
+  obtain ⟨ps, hs, hm⟩ := w64_sorted_of_nodup mem.domList (GMap.nodup_dom_list mem)
+  exact ⟨ps, hs, fun k => by rw [hm, GMap.mem_dom_list], h⟩
+
+/-- (2026-12-12, restartwalk; ledger `4d3ef33b1ec`) **A fresh member inserted**: `membersDirOk` of the members with
+`k` added at the directory's URLs, the ids `ps` and `k`. -/
+theorem membersDirOk_insert_fresh (mem : GMap w64 apply.MemberM) (ps : List w64) (dir : w64 → List GoString)
+    (h : membersDirOk mem ps dir) (k : w64) (mm : apply.MemberM) (hid : mm.id = k) (hd : mm.peerURLs = dir k) :
+    ∃ ps', membersDirOk (mem.insert k mm) ps' dir ∧ ∀ f, f ∈ ps' ↔ f = k ∨ f ∈ ps := by
+  obtain ⟨ps', hmd⟩ := membersDirOk_exists (mem.insert k mm) dir (fun f mm' hf => by
+    by_cases hkf : k = f
+    · subst hkf; rw [GMap.lookup_insert] at hf; cases hf; exact ⟨hid, hd⟩
+    · rw [GMap.lookup_insert_ne _ _ hkf] at hf; exact h.2.2 f mm' hf)
+  refine ⟨ps', hmd, fun f => ?_⟩
+  rw [hmd.2.1, h.2.1]
+  by_cases hkf : k = f
+  · subst hkf; simp [GMap.lookup_insert]
+  · rw [GMap.lookup_insert_ne _ _ hkf]
+    constructor
+    · exact Or.inr
+    · rintro (e | e)
+      · exact absurd e.symm hkf
+      · exact e
+
 end pure
 
 section defs

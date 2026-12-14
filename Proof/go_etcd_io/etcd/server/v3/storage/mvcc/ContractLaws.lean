@@ -67,14 +67,14 @@ theorem keyReadSnap_monoDel (View : Qp → Bucket → IProp GF) (RT NC : IProp G
 
 /-- A batch transaction with compaction over `Del` is one without compaction over any `Del'` that
 `Del` implies, at any right `MW'` (it occurs only under `⌜Cmp⌝`). -/
-theorem batchTxSpecG_weaken (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT : IProp GF)
+theorem batchTxSpecG_weaken {BL : Loc → backend.RView → IProp GF} (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT : IProp GF)
     (PutOk : Bucket → Puts → GoString → GoString → Prop) (Del Del' : GoString → IProp GF)
     (W Dep : IProp GF) (Cmp Cmp' : Prop) (Locked : Puts → IProp GF) (P : IProp GF)
     (HF : val → IProp GF) (Rb : GMap GoString backend.BktData → IProp GF) (MW MW' : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF)
     (hC : ¬ Cmp') :
-    batchTxSpecG (GF := GF) bt View RT WT PutOk Del W Dep Cmp Locked P HF Rb MW HN ∗
+    batchTxSpecG (GF := GF) bt View RT WT PutOk Del W Dep Cmp Locked P HF Rb MW HN (BL := BL) ∗
       □ (∀ k, Del k -∗ Del' k) ⊢
-    batchTxSpecG bt View RT WT PutOk Del' W Dep Cmp' Locked P HF Rb MW' HN := by
+    batchTxSpecG bt View RT WT PutOk Del' W Dep Cmp' Locked P HF Rb MW' HN (BL := BL) := by
   iintro ⟨#H, #Hd⟩
   iunfold batchTxSpecG at H
   iunfold batchTxSpecG
@@ -98,14 +98,14 @@ theorem batchTxSpecG_weaken (bt : GoInterfaceOk) (View : Qp → Bucket → IProp
   iintro !> %hc; exact (hC hc).elim
 
 /-- `batchTxSpecG_weaken` for the batch transaction with its init clauses. -/
-theorem isBatchTxG_weaken (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT : IProp GF)
+theorem isBatchTxG_weaken {BL : Loc → backend.RView → IProp GF} (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT : IProp GF)
     (PutOk : Bucket → Puts → GoString → GoString → Prop) (Del Del' : GoString → IProp GF)
     (W Wi Dep : IProp GF) (Cmp Cmp' : Prop) (P : IProp GF) (HF : val → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (MW MW' : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) (hC : ¬ Cmp') :
-    isBatchTxG (GF := GF) bt View RT WT PutOk Del W Wi Dep Cmp P HF Rb Bt MW HN ∗
+    isBatchTxG (GF := GF) bt View RT WT PutOk Del W Wi Dep Cmp P HF Rb Bt MW HN (BL := BL) ∗
       □ (∀ k, Del k -∗ Del' k) ⊢
-    isBatchTxG bt View RT WT PutOk Del' W Wi Dep Cmp' P HF Rb Bt MW' HN := by
+    isBatchTxG bt View RT WT PutOk Del' W Wi Dep Cmp' P HF Rb Bt MW' HN (BL := BL) := by
   iintro ⟨#H, #Hd⟩
   iunfold isBatchTxG at H
   iunfold isBatchTxG
@@ -121,14 +121,14 @@ theorem isBatchTxG_weaken (bt : GoInterfaceOk) (View : Qp → Bucket → IProp G
 /-- **The contract without compaction** (review round 14's F7; R4-4 with R5-3): a backend contract
 with compaction over `Del` is one without compaction (`¬ Cmp'`) over any `Del'` that `Del` implies,
 at any safe-range slots and right (`SR'`, `SRh'`, `MW'`: they occur only under `⌜Cmp⌝`). -/
-theorem isKeyBackendG_weaken {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT NC : IProp GF)
+theorem isKeyBackendG_weaken {BL : Loc → backend.RView → IProp GF} {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT NC : IProp GF)
     (PutOk : Bucket → Puts → GoString → GoString → Prop) (Del Del' : GoString → IProp GF)
     (W Wi Dep : IProp GF) (Cmp Cmp' : Prop) (P : IProp GF) (HF : val → IProp GF)
     (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
     (Bt : GoInterfaceOk → IProp GF) (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (SR' SRh' : IProp GF) (MW' : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) (hC : ¬ Cmp') :
-    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO ∗
+    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO (BL := BL) ∗
       □ (∀ k, Del k -∗ Del' k) ⊢
-    isKeyBackendG b View RT WT NC PutOk Del' W Wi Dep Cmp' P HF Req Syn Rb Bt SR' SRh' MW' HN RO := by
+    isKeyBackendG b View RT WT NC PutOk Del' W Wi Dep Cmp' P HF Req Syn Rb Bt SR' SRh' MW' HN RO (BL := BL) := by
   iintro ⟨#H, #Hd⟩
   iunfold isKeyBackendG at H
   iunfold isKeyBackendG
@@ -180,15 +180,15 @@ theorem isKeyBackendG_weaken {RO : IProp GF} (b : GoInterface) (View : Qp → Bu
 
 /-- **The old bridge's law** (`isKeyBackendG_weaken` with no deletable key: the backend's
 `dlNoDel`, review round 14's F7). -/
-theorem isKeyBackendG_weaken_noDel {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
+theorem isKeyBackendG_weaken_noDel {BL : Loc → backend.RView → IProp GF} {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del Del' : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp Cmp' : Prop) (P : IProp GF)
     (HF : val → IProp GF) (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (SR' SRh' : IProp GF) (MW' : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) (hC : ¬ Cmp') :
-    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO ∗
+    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO (BL := BL) ∗
       □ (∀ k, Del k -∗ False) ⊢
-    isKeyBackendG b View RT WT NC PutOk Del' W Wi Dep Cmp' P HF Req Syn Rb Bt SR' SRh' MW' HN RO := by
+    isKeyBackendG b View RT WT NC PutOk Del' W Wi Dep Cmp' P HF Req Syn Rb Bt SR' SRh' MW' HN RO (BL := BL) := by
   iintro ⟨#H, #Hd⟩
   iapply isKeyBackendG_weaken b View RT WT NC PutOk Del Del' W Wi Dep Cmp Cmp' P HF Req Syn Rb Bt
     SR SRh MW SR' SRh' MW' HN hC
@@ -263,14 +263,14 @@ theorem keyReadSnap_congrDel (View : Qp → Bucket → IProp GF) (RT NC : IProp 
 
 /-- A batch transaction over `Del` is one over any `Del'` that each `Del k` gives up to `◇`, and that
 gives `Del k` back where the compaction deletes (`Cmp`; review round 17). -/
-theorem batchTxSpecG_congrDel (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF)
+theorem batchTxSpecG_congrDel {BL : Loc → backend.RView → IProp GF} (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF)
     (RT WT : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del Del' : GoString → IProp GF) (W Dep : IProp GF) (Cmp : Prop) (Locked : Puts → IProp GF)
     (P : IProp GF) (HF : val → IProp GF) (Rb : GMap GoString backend.BktData → IProp GF)
     (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    batchTxSpecG (GF := GF) bt View RT WT PutOk Del W Dep Cmp Locked P HF Rb MW HN ∗
+    batchTxSpecG (GF := GF) bt View RT WT PutOk Del W Dep Cmp Locked P HF Rb MW HN (BL := BL) ∗
       □ (∀ k, Del k -∗ ◇ Del' k) ∗ □ (⌜Cmp⌝ -∗ ∀ k, Del' k -∗ Del k) ⊢
-    batchTxSpecG bt View RT WT PutOk Del' W Dep Cmp Locked P HF Rb MW HN := by
+    batchTxSpecG bt View RT WT PutOk Del' W Dep Cmp Locked P HF Rb MW HN (BL := BL) := by
   iintro ⟨#H, #Hf, #Hb⟩
   iunfold batchTxSpecG at H
   iunfold batchTxSpecG
@@ -321,14 +321,14 @@ theorem batchTxSpecG_congrDel (bt : GoInterfaceOk) (View : Qp → Bucket → IPr
   ipureintro; exact Hm
 
 /-- `batchTxSpecG_congrDel` for the batch transaction with its init clauses. -/
-theorem isBatchTxG_congrDel (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT : IProp GF)
+theorem isBatchTxG_congrDel {BL : Loc → backend.RView → IProp GF} (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT : IProp GF)
     (PutOk : Bucket → Puts → GoString → GoString → Prop) (Del Del' : GoString → IProp GF)
     (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF) (HF : val → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    isBatchTxG (GF := GF) bt View RT WT PutOk Del W Wi Dep Cmp P HF Rb Bt MW HN ∗
+    isBatchTxG (GF := GF) bt View RT WT PutOk Del W Wi Dep Cmp P HF Rb Bt MW HN (BL := BL) ∗
       □ (∀ k, Del k -∗ ◇ Del' k) ∗ □ (⌜Cmp⌝ -∗ ∀ k, Del' k -∗ Del k) ⊢
-    isBatchTxG bt View RT WT PutOk Del' W Wi Dep Cmp P HF Rb Bt MW HN := by
+    isBatchTxG bt View RT WT PutOk Del' W Wi Dep Cmp P HF Rb Bt MW HN (BL := BL) := by
   iintro ⟨#H, #Hf, #Hb⟩
   iunfold isBatchTxG at H
   iunfold isBatchTxG
@@ -344,15 +344,15 @@ Draft's `isKeyBackendG_congrDel.stmt`): a contract over `Del` is one over any `D
 the compaction deletes (`Cmp`: the job's delete takes `Del'`). Review round 17's repair: not an
 equivalence, whose backward direction `◇ Del' k ⊢ Del k` the backend's registration (a saved
 predicate, `bkDel`) cannot meet against the store's `delKey`. -/
-theorem isKeyBackendG_congrDel {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
+theorem isKeyBackendG_congrDel {BL : Loc → backend.RView → IProp GF} {RO : IProp GF} (b : GoInterface) (View : Qp → Bucket → IProp GF)
     (RT WT NC : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del Del' : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF)
     (HF : val → IProp GF) (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
-    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO ∗
+    isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO (BL := BL) ∗
       □ (∀ k, Del k -∗ ◇ Del' k) ∗ □ (⌜Cmp⌝ -∗ ∀ k, Del' k -∗ Del k) ⊢
-    isKeyBackendG b View RT WT NC PutOk Del' W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO := by
+    isKeyBackendG b View RT WT NC PutOk Del' W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO (BL := BL) := by
   iintro ⟨#H, #Hf, #Hb⟩
   iunfold isKeyBackendG at H
   iunfold isKeyBackendG

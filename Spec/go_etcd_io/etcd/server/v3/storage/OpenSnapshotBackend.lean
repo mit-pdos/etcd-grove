@@ -98,7 +98,7 @@ was taken whole before the call (`snapHeld`, `renStep … none s2`), so a caller
 removed before the rename was durable. A caller whose crash law keeps the snapshot's file and the rest of the claim
 (the robust revival's lend, `F := True`) resolves a crash inside the call from the crashed tree. That resolution
 rests on one environment assumption beyond the man pages: a crash keeps or loses the rename as a whole, never the
-source gone with `db` still the old backend (configuration C's journal-order assumption,
+source gone with `db` still the old backend (the stock-ext4 configuration's journal-order assumption,
 `examples/osfs/semantics/env_journal_order.go`: a rename is one logged metadata operation, kept or lost whole by a
 crash; rename(2) promises atomicity to concurrent observers only, and fsync(2)'s NOTES only that the entry is not
 durable before the directory's fsync; `nonissues/etcd-rename-crash-atomic-journal-order.md`: what Go relies on). The
@@ -114,7 +114,10 @@ abbrev storage.OpenSnapshotBackend.spec : Prop :=
     (md : SnapshotMetadataM) (o : Option SnapMetaC) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γo : DBNames)
     (R' : IProp GF) (c1 : Qp) (s1 : Option Qp) (js : Fs.Ino) (F : Fs.Ino → IProp GF) (c2 : Qp) (s2 : Option Qp) (J : Fs.Ino)
     (bm : Fs.Ino → BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
-    (Qr : Fs.Ino → IProp GF),
+    (Qr : Fs.Ino → IProp GF)
+    -- (data-r5 lead 14, ledger (7); I-B, I-L) the batch lock's view-indexed resource `Pr` and the hooks' certificate `Hk`,
+    -- functions of the backend's names (`OpenBackend.spec`'s, backend-il item (i); `openPreR_of_openPre` at the trivial ones)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF),
   -- (bkarea, 2026-11-22) a data directory shorter than `2^60` bytes (`BackendPath`'s, proved:
   -- `filepath.Join`'s premise)
   cfg.DataDir'.length < 2 ^ 60 →
@@ -128,8 +131,8 @@ abbrev storage.OpenSnapshotBackend.spec : Prop :=
       sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
       snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R' ∗ bPathQ γo (config.backendPathOf cfg.DataDir') c2 J ∗
       -- ((M1)) the open's pre at every mode of the family (the caller's at the renamed inode)
-      (∀ is : Fs.Ino, openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
-        P D W Pk K (bm is)) ∗
+      (∀ is : Fs.Ino, openPreR cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
+        P D W Pk K (bm is) Pr Hk) ∗
       -- (B4-R R4 point 3) the caller's update at the rename's commit (M′ (a‴): once the snapshot file's directory `js`
       -- is known to be the backend path's `J`), and the new open's file input after it
       (⌜js = J⌝ -∗ renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γo
@@ -143,11 +146,11 @@ abbrev storage.OpenSnapshotBackend.spec : Prop :=
       sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (is : Fs.Ino) (b : Loc) (γ : BNames) (i0 : Fs.Ino),
           ⌜be = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b⌝ ∗
-          newPostKM γ P W Pk K b D ((bm is).at i0).tagOf ∗
+          newPostKM γ P W Pk K b D ((bm is).at i0).tagOf Pr Hk ∗
           hooksAt b (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
           -- (B4-R R4 point 3) the open's mode's output (plain: the claim on the name and `dbOpts`; until then
           -- `bPath γ.db` alone)
-          openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 (bm is) ∗ R' ∗
+          openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk ∗ R' ∗
           -- (2026-11-04, R2b-3c part 2) the backend's file is the backend path (`OpenBackend`'s)
           bFile γ (config.backendPathOf cfg.DataDir') ∗
           -- (pin e94f33b50, 2026-11-25) the rename onto the backend path is durable (the directory

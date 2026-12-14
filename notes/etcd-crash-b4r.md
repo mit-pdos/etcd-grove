@@ -489,7 +489,7 @@ used as they stand.
 
 | Stage | Content | Class | Sessions |
 |---|---|---|---|
-| R1 | Texts of §3.1–3.3. Checks c1 (raft-term key in the image predicate and `bkPayload`), c2 (`walRead (walRestartHist Hs) = walRead Hs` and `walFilesFactsC`/newest pair kept), c3 (masks; the crash-mode open's `Qc` and the flip to `o = true`), c4 (`durNamed` after the non-synced rename: ext4 config C commits it with the next journal commit; the `Closed` cut of `crashShared`). Post §3.3 on #50 | (a) + review | 1 |
+| R1 | Texts of §3.1–3.3. Checks c1 (raft-term key in the image predicate and `bkPayload`), c2 (`walRead (walRestartHist Hs) = walRead Hs` and `walFilesFactsC`/newest pair kept), c3 (masks; the crash-mode open's `Qc` and the flip to `o = true`), c4 (`durNamed` after the non-synced rename: ext4 the stock-ext4 configuration commits it with the next journal commit; the `Closed` cut of `crashShared`). Post §3.3 on #50 | (a) + review | 1 |
 | R4 | The contract's lent form: S5/S6's core over `srvFilesLent` (`Exist`, `Unsaved`, `IsDirWriteable`, `ValidSnapshotEntries`, `Open`, `ReadAll`, `Repair`, `RecordSnapshotDrop` fed from the provider; the backend in crash mode; the rename's slot step); `openWALFromSnapshot`/`wal.restartOk` handle lent; `srvFilesLent_own` for the graceful instance | (a) | 3–5 |
 | R2 | `srvImageK_crash` (with t7's `walBootCrash` row work: one stage); B4-R's closed case and the pre-boot restart case | (a) | 2–3 |
 | R3 | Producers: the crash laws return keep form; `memberRestart` restated; P3's slot allocation with the rows; `srvCrashImageRest` shrunk; `Kw := emp` | (a) | 1–2 |

@@ -163,7 +163,7 @@ theorem srv_uberAuthStepsL_on
         srvAuthStoreAddr s ↦□ auth.authIface stl ∗
         apply.uberAuthStepsL ua E Ch (adminWC stl bel γa Pk E.f γc Wb)
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
-          (auth.latestResC stl (.on γa) γc) := by
+          (auth.latestResC stl (.on γa) γc) E.adminGate := by
   iintro ⟨#Hpkg, #Hb, HR⟩
   iunfold srvUberBase at Hb
   icases Hb with ⟨%au, %le, #Hauf, #Hlef, #Hub, #HLb, %stl, %Hau, #HPub, #HL, #HbB⟩
@@ -174,8 +174,8 @@ theorem srv_uberAuthStepsL_on
   icombine Hauf Hf gives %Hst
   have Hst' := apply.mkOk_ptr_inj _ _ _ Hst
   subst Hst'
-  have hB : authApplyResB (GF := GF) E.authMode stl st d Pk E.f E.RD =
-      authApplyResB (GF := GF) (.on γa) stl st d Pk E.f E.RD := by rw [hM]
+  have hB : authApplyResB (GF := GF) E.authMode stl st d Pk E.f E.RD E.adminGate =
+      authApplyResB (GF := GF) (.on γa) stl st d Pk E.f E.RD E.adminGate := by rw [hM]
   irevert HB
   rw [hB]
   unfold authApplyResB

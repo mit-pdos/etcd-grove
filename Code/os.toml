@@ -70,7 +70,7 @@ translate = ["!*", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_APPEND", "O_CREATE", "O_
   "Getenv",
   # the model's own declarations (its Go, translated)
   "modelCloseFd", "modelCopyFileRangeRound", "modelCreatePerm", "modelErrno", "modelGcErrno",
-  "modelHandleCopyFileRangeErr", "modelMaxRW", "modelMode", "modelOffMax", "modelOpenFlags",
+  "modelHandleCopyFileRangeErr", "modelMaxRW", "modelReqSize", "modelMode", "modelOffMax", "modelOpenFlags",
   "modelOpenLoop", "modelOtherBits", "modelPathError", "modelPathErrorPtr",
   "modelPollCopyFileRange", "modelPrefixPath", "modelRemoveAllFrom", "modelRmdirLoop",
   "modelSeekMax", "modelStat", "modelStatAbove", "modelUnlinkLoop", "modelWrapErrno",
@@ -92,7 +92,7 @@ imports = ["!*", "errors", "io", "io/fs", "syscall", "sync", "internal/poll", "s
 # fsExt each (models/os/stubs.go; GooseLang/Ext/Fs/Impl.lean), with their GooseLang models in
 # TrustedCode/os.lean. Until then `file`, `fileStat` and the functions were hand-written GooseLang
 # (TrustedCode/os.lean), the layouts with hand-stated field facts (`os.file.FieldAssumptions`).
-trusted = ["fsOpen", "fsPRead", "fsPWrite", "fsFdKind", "fsClose", "fsDirClose", "fsOutClose",
+trusted = ["fsOpen", "fsPRead", "fsPWrite", "fsWriteEmpty", "fsFdKind", "fsClose", "fsDirClose", "fsOutClose",
   "fsFstat", "fsFtruncate", "fsFsync", "fsDirSync", "fsOutSync", "fsLstatDir", "fsRename",
   "fsUnlink", "fsRmdir", "fsDirReadNext", "fsPathKind", "fsWithCall",
   # (2026-12-06, #88) the calls relative to a directory fd, for RemoveAll's model

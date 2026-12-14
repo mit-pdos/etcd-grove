@@ -1,3 +1,4 @@
+
 /-
 `(*EtcdServer).applyEntries(ep, apply)` (server.go): the committed entries of a `toApply`,
 from the next unapplied one. Lean-first (no Rocq counterpart); see `InvApplier.lean`,
@@ -66,11 +67,15 @@ every write transaction's `Unlock` may write back, costing one of the backend's 
 tokens, `backend.wbTok`). **The KV model** (2026-10-14, unit T1): the apply thread at the committed
 raft log `A` through `ai` (`kvApplied`), the entries above `ai` committed after it (`kvBatch`), at
 `A` and those entries after. -/
-abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop) : Prop :=
+abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop)
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (ep ap : Loc) (es : GoSlice) (ents : List Loc) (ms : List EntryModel) (f0 : w64)
     (rac : GoChan) (st : ApplyState) (ai at0 a t : w64) (cs : Loc)
-    (x : apply.ApplyKV) (γr : ReadNames) (rp : RestartPt) (A : List EntryModel) (γp : WTNames)
+    (x : apply.ApplyKV) (γr : ReadNames) (k0 : Nat)
+    -- (I-N; member-start lead 13) the driver's view's recovered boot members (`RNNames.k0`, the view row's)
+    (kv : Nat) (rp : RestartPt) (A : List EntryModel) (γp : WTNames)
     (dv : Option NodeH) (w : Nat) (g : w64) (sa : auth.AuthState) (rt : w64),
   P E.authMode → receiptBound GF ≤ 2 ^ 48 →
   (ms = [] ∨ (entriesFrom f0 ms ∧ uint.Z f0 ≤ uint.Z ai + 1)) → uint.Z ai + 1 < 2 ^ 64 →
@@ -81,33 +86,33 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop) : Prop :
   -- is applied (`apply`'s)
   (unapplied ai ms = [] ∨ rt ≠ W64 0) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
-      isServerM s γ ci TM E ρ γr ∗ batchWaitOk ρ E ms ∗
+      isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ batchWaitOk ρ E ms ∗
       taEntriesAddr ap ↦□ es ∗ taRaftAdvancedCAddr ap ↦□ rac ∗ es ↦*□ ents ∗ entriesAt ents ms ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epConfState ep cs ∗
-      epCsAt ρ.raft (ghostOf rp A) cs ∗
+      epCsAt ρ.raft kv (ghostOf rp A) cs ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗
       srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvAppliedOwn γr g ∗ appliedLogAt γr g x.log ∗
       batchCommittedIdx γr ms ∗ srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ srvFS s ∗
-      kvAppliedM γr.raft γr.kv (ghostOf rp A) x sa ∗ srvRestRM E γr rp A ∗
+      kvAppliedM γr.raft γr.kv (ghostOf rp A) x sa ∗ srvRestRM E γr k0 rp A ∗
       kvBatchR γr (ciEff γ st.k) ai rp A (unapplied ai ms) ∗
-      dvView ρ.raft dv (ghostOf rp A) ∗ dvRes s ρ.raft dv (A ++ unapplied ai ms) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
-      srvApRes s γr (ghostOf rp A) ∗ srvTokRights E (ciEff γ st.k) ∗
+      dvView ρ.raft kv dv (ghostOf rp A) ∗ dvRes s ρ.raft dv (A ++ unapplied ai ms) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
+      srvApRes s γr k0 (ghostOf rp A) ∗ srvTokRights E (ciEff γ st.k) ∗
       -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk` (`apply`'s)
       ciLoadSup γr.raft.raft.cl γ st }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyEntries"))
       (Val #ep)) (Val #ap))
-  {{ RET #(); srvFS s ∗ ciRaftTerm γ.ci rt ∗ dvView ρ.raft dv (ghostOf rp (A ++ unapplied ai ms)) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
-      srvApRes s γr (ghostOf rp (A ++ unapplied ai ms)) ∗
+  {{ RET #(); srvFS s ∗ ciRaftTerm γ.ci rt ∗ dvView ρ.raft kv dv (ghostOf rp (A ++ unapplied ai ms)) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) ρ.raft.raft; nodeRunning n ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
+      srvApRes s γr k0 (ghostOf rp (A ++ unapplied ai ms)) ∗
       ∃ (st' : ApplyState) (ai' at' a' t' : w64) (cs' : Loc) (g' : w64),
         epAppliedIAddr ep ↦ ai' ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs' ∗
-        epCsAt ρ.raft (ghostOf rp (A ++ unapplied ai ms)) cs' ∗
+        epCsAt ρ.raft kv (ghostOf rp (A ++ unapplied ai ms)) cs' ∗
         applyThread γ st' ∗ srvTokRights E (ciEff γ st'.k) ∗ applyBackend γ ci b ∗
         ciApplying ci a' t' ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗
         srvAppliedOwn γr g' ∗ srvWTTaken γp.cnt (w + (unapplied ai ms).length) ∗
         (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVM s E ρ.wait γ ρ.lw x' sa' ∗
           ⌜entriesStep (ciEff γ st.k) (srvClaimsM γr A) (unapplied ai ms) x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
           kvAppliedM γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' ∗
-          srvRestRM E γr rp (A ++ unapplied ai ms)) ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
+          srvRestRM E γr k0 rp (A ++ unapplied ai ms)) ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
         ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ unapplied ai ms)).length ∧
           loopOk γ st' ai' ∧
           uint.Z ai' = max (uint.Z ai) (((ms.getLast?).map (fun m => uint.Z m.index)).getD 0) ∧
@@ -120,8 +125,10 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop) : Prop :
 (`specBatchAt`; R2d'a swap batch 3, 2026-11-06: the restart form, which replaces the first-start
 form, its instance at `rp = RestartPt.first`, `g = ai`; stronger than it at every caller with
 `ai0 ≤ ciEff`, which every existing caller has: `applyAll` supplies `ai ≤ ciEff`). -/
-abbrev EtcdServer.applyEntries.specBatch : Prop :=
-  EtcdServer.applyEntries.specBatchAt (GF := GF) (hG := hG) (· ≠ .any)
+abbrev EtcdServer.applyEntries.specBatch
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
+  EtcdServer.applyEntries.specBatchAt (GF := GF) (hG := hG) (· ≠ .any) links prs
 
 /-- (2026-11-01, J8a-5) **No entries** (a snapshot batch's, `rnApSnap`: raft hands out no committed
 entries with a snapshot): `applyEntries` returns at once (its `len(apply.entries) == 0` check). -/

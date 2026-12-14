@@ -109,7 +109,7 @@ theorem coh_meta {st : OsState} {Γb Γm Γf Γt} (hcoh : OsCoh st Γb Γm Γf �
   obtain ⟨f, hf, hm⟩ := hcoh.meta_some p m h
   exact ⟨f, hf, hm⟩
 
-/-- **No file is larger than `maxBytes`** (the model's bound, `Impl.lean`: ext4's `s_maxbytes` on C;
+/-- **No file is larger than `maxBytes`** (the model's bound, `Impl.lean`: ext4's `s_maxbytes` on the stock-ext4 configuration;
 the invariant `OsWf.sizes`): before any step of a non-value `e`, an update that reaches an `OsMeta`
 (opening invariants, mask `E`) learns that its size is at most `maxBytes`, and gives it back. -/
 theorem wp_osMeta_sizeU (e : Expr) (Φ : val → IProp GF) (h : toVal e = none) :

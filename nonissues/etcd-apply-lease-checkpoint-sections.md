@@ -29,6 +29,11 @@ premise etcd does not meet (the lessor batches up to 1000); today the workload h
 
 ## Notes
 
+- **Superseded** (2026-12-12): the same bug is `issues/etcd-lease-checkpoint-entry-half-applied.md`, with a failing
+  integration test at upstream main; persisted checkpoints exist to keep the remaining TTL across a restart, which the
+  entry's split breaks, so "not a guarantee etcd makes" no longer holds. This file stays only until the Lean docstrings
+  that cite it (`applierV3backend__LeaseCheckpoint.lean`, `apply/Chain.lean`) move to the issue; its unit test and fix
+  branch below belong with the issue.
 - The test,
   [`nonissues/etcd-apply-lease-checkpoint-sections/checkpoint_index_test.go`](etcd-apply-lease-checkpoint-sections/checkpoint_index_test.go)
   (`server/etcdserver/apply`, through `newApplierV3Backend` with the server's post-lock hook and a

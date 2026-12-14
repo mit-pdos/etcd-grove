@@ -293,7 +293,7 @@ theorem node_contract_ifc (E : RNEnv GF) (γ : RNNames GF) (s : Loc) (issued : G
       isRaftNodeIfc E γ (rnNodeIface γ) :=
   isRaftNodeIfc_of_isNode E γ s issued (srvApi_wp_Ready γ.node) (srvApi_wp_Advance γ.node)
     (srvApi_wp_Tick γ.node) (srvApi_wp_Stop γ.node) (srvApi_wp_ReadIndex γ.node)
-    (srvApi_wp_ApplyConfChange γ.node)
+    (srvApi_wp_ApplyConfChange γ.node) srvMemIds_pend_law_holds
 
 /-- **The node meets the request path's `raftPropose`** (stage R7b, D10): from raft's linked
 `node.wp_Propose` and, since audit phase B3 (2026-10-18), `node.wp_ApplyConfChange`
@@ -913,7 +913,8 @@ theorem lessor_apply_contract [ExtSemantics clockExt] [ClockSemOk] [HasExt clock
       lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
       □ (∀ B : mvcc.KBReal, BT B -∗ BT B ∗
         lease.lessorBackend lp (Pk B) #f (EtcdGrove.apply.bkWT B) (lease.lessorBeOn lp B.be)
-          (EtcdGrove.apply.bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName))) ∗
+          (EtcdGrove.apply.bkRT B) (backend.rbPart B.γB (· = mvcc.leaseName)) (fun _ _ _ => iprop(True))
+          (backend.rtHeldBL B.γB B.P B.be)) ∗
       □ (∀ B : mvcc.KBReal, BT B -∗ RW -∗ BT B ∗ lease.lessorBeOn lp B.be ∗
         ∃ r, backend.rbPart B.γB (· = mvcc.leaseName) r ∗
           (∀ r', ⌜(r.lookup mvcc.leaseName).isSome → (r'.lookup mvcc.leaseName).isSome⌝ -∗
@@ -1546,7 +1547,7 @@ theorem server_uber_auth_steps_on [ExtSemantics clockExt] [ClockSemOk] [HasExt c
         srvAuthStoreAddr s ↦□ auth.authIface stl ∗
         EtcdGrove.apply.uberAuthStepsL ua E (srvApi.srvChan γA lw) (adminWC stl bel γa Pk E.f γc Wb)
           (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
-          (auth.latestResC stl (.on γa) γc) :=
+          (auth.latestResC stl (.on γa) γc) E.adminGate :=
   srv_uberAuthStepsL_on apply_UserAdd_fuelX apply_RoleAdd_fuelX apply_UserGrantRole_fuelX
     apply_RoleGrantPermission_fuelX apply_AuthEnable_fuelX apply_AuthDisable_fuelX apply_UserDelete_fuelX apply_UserChangePassword_fuelX apply_UserRevokeRole_fuelX apply_RoleDelete_fuelX apply_RoleRevokePermission_fuelX
     apply_Authenticate_specX

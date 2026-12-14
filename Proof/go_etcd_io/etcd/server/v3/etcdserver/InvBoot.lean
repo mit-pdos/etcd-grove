@@ -520,7 +520,7 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- (cluster-writers, 2026-12-08, coordinator-E #84 7525570448) the rows themselves no longer here:
     -- proved (`clusterApplyRest_of`, `ClusterLaws.lean`, of the writers' specs); only the cluster not nil
     "%Hclnn" ∷ ⌜bc.cl' ≠ null⌝ ∗
-    "HclBe" ∷ clusterBeOn bc.cl' d.be ∗
+    "HclBe" ∷ clusterBeOnU bc.cl' d.be (membership.memUrls (memBoot γ.boot)) ∗
     -- (D22, 2026-10-23; option (i) of "D22c decided") the cluster's in-memory members, as
     -- `bootstrap` made them: the boot log's (`memBoot`, the members whose JSON the bootstrap
     -- entries' contexts are, each with its entry's node as its id: `ccMemberAt`, 2026-11-02, the
@@ -565,14 +565,14 @@ def bootOkK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- token's names (`bootstrap` makes `γA` as `γ0.withPh (futPhys π0 γB)`, `bootstrapBackend.lean`,
     -- and `futPhys` sets them from `γB`): what a `Close` of the backend needs to take the meta
     -- reader's open share back (`applyMeta_share`)
-    "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls⌝ ∗
+    "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P⌝ ∗
     -- (J8a-4, 2026-11-01, the user's decision: `notes/decisions.md`, "J8a-4") the meta reads of a
     -- backend the apply thread opens (`applySnapshot`'s `OpenSnapshotBackend`) at the protocol's
     -- names `π`, over an image whose meta keys are `π.m0`, at its fresh keys and payment rights
     -- (they come back): what `applySnapshot.specSnapM` takes
     "#HmetaSnap" ∷ □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
         -- (keepfix (c), R1f) and the raft-term key the one it was opened with
-        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
         ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
@@ -725,14 +725,17 @@ def bootCfgFresh (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
 /-- **The configuration's URLs, read-only** (persistent; D19r (F)): what `bootstrap` reads of the
 configuration beyond its scalar fields (`VerifyBootstrap`, `NewClusterFromURLsMap`, the member's
 id from its peer URLs and the cluster token). (pending-callees, 2026-12-11, ledger "advertiseMatchesCluster: the
-in-place sort"; I-B) Each entry of the initial cluster in `URL.String()` order (`config.urlsSorted`): `VerifyBootstrap`'s
-`advertiseMatchesCluster` sorts the configuration's own entry in place (`config.go:263`), which stores nothing on a
-sorted list, so the slices stay read-only; etcd's `types.NewURLs` sorts every entry (`types/urls.go:56`), and each
-deployment here gives a member one URL (`config.urlsSorted_of_length_le_one`). -/
+in-place sort"; m1-adv, 2026-12-11, ledger "advertiseMatchesCluster: unprovable over the real code"; I-B) The member
+advertises exactly its entry of the initial cluster, one plain `http://host:port` URL (`config.advOk`):
+`VerifyBootstrap`'s `advertiseMatchesCluster` sorts that entry in place (`config.go:263`, storing nothing on one
+element, so the slices stay read-only) and compares it with the advertised URLs by `netutil.URLStringsEqual`, which
+resolves hosts by DNS unless the lists are equal. The deployments check it in Go (`examples/etcd/dist/server`'s
+`inCluster`, the names distinct by `WellFormed`). It replaces "every entry sorted" (`config.urlsSorted`): the other entries are
+never sorted in place (`member.go:65` and `cluster.go`'s sorts are on copies). -/
 def bootCfgRO (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) : IProp GF :=
   iprop(cfg.PeerURLs' ↦*□ U.peer ∗ cfg.ClientURLs' ↦*□ U.client ∗
     cfg.InitialPeerURLsMap' ↦$□ U.initMap ∗ ([∗map] k ↦ sl ∈ U.initMap, sl ↦*□ U.initURLs k) ∗
-    ⌜∀ k, (U.initMap.lookup k).isSome → config.urlsSorted (U.initURLs k)⌝)
+    ⌜(U.initMap.lookup cfg.Name').isSome → config.advOk U.peer (U.initURLs cfg.Name')⌝)
 
 instance bootCfgRO_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) : Persistent (bootCfgRO (GF := GF) cfg U) := by

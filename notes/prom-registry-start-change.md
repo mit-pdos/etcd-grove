@@ -64,7 +64,7 @@ registrations leave in the (empty) default registry, written directly into its m
 names and collector IDs are all new, which the two built-in collectors' are on the empty registry, takes
 none of its error paths and ends by inserting exactly these keys (the collector ID, each new descriptor ID,
 each new name with its dim hash); `MustRegister` then returns. So the maps' keys and the dim hashes are what
-Go's `init()` leaves. The constants are those of configuration C (Linux, amd64, the pinned toolchain
+Go's `init()` leaves. The constants are those of the stock-ext4 configuration (Linux, amd64, the pinned toolchain
 `go1.27.3`, `etc/goose.py`'s `GO_TOOLCHAIN`: `go_info` carries the runtime's version as a const label, so its
 descriptor ID, and the Go collector's ID, depend on it), measured against client_golang v1.24.1 and
 re-checked by `examples/lib/prombuiltins`'s test (`TestSeedConstants`), which reads them from this file and
@@ -94,7 +94,7 @@ namespace github_com.prometheus.client_golang.prometheus
 noncomputable section
 variable [GooseExts] [GoGlobalContext]
 
-/-- The descriptor IDs the process and Go collectors describe (configuration C). -/
+/-- The descriptor IDs the process and Go collectors describe (the stock-ext4 configuration). -/
 def seed.descIDs : List w64 :=
   [0x512fd998710995b, 0x1656dbe17be56c8e, 0x25ecb62222d45656, 0x262eac1a08329894,
    0x27c54efad053ac38, 0x3344a85f7b6c8e8f, 0x370d8b8ba9508228, 0x3ae6afd8564ad088,
@@ -107,7 +107,7 @@ def seed.descIDs : List w64 :=
    0xd9589318aee2aa20, 0xdb617cf0bc600144, 0xe39410b0b2ace77d, 0xe6efe65b451f2f19,
    0xe7d1a41eea0bc77a, 0xe98ebbd01e4f623a]
 
-/-- Their fully-qualified names (sorted), each with its dimension hash (configuration C). -/
+/-- Their fully-qualified names (sorted), each with its dimension hash (the stock-ext4 configuration). -/
 def seed.dims : List (GoString × w64) :=
   [(go!"go_gc_duration_seconds", 0xf26f282174a16582),
    (go!"go_gc_gogc_percent", 0x6f193a898d82b57e),
@@ -148,7 +148,7 @@ def seed.dims : List (GoString × w64) :=
    (go!"process_virtual_memory_bytes", 0xecb155a0ecaa6d63),
    (go!"process_virtual_memory_max_bytes", 0x59c47110ce47128e)]
 
-/-- The two collectors' IDs (`*goCollector`, `*processCollector`; configuration C). -/
+/-- The two collectors' IDs (`*goCollector`, `*processCollector`; the stock-ext4 configuration). -/
 def seed.collectorIDs : List w64 :=
   [0x2af17207bfef49d7, 0x3c6db576c524bad7]
 

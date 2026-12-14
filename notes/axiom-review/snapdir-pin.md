@@ -5,7 +5,7 @@ A review by the `axiom` skill of the two snapshot axioms whose *meaning* (not te
 `snapDirInvH`, whose invariant `snapDirInvK` now has a pin arm and a name-length fact. It builds on the
 F1 review (`snapdirown-nodir.md`, the no-directory fact) and does not redo it. The worktree was only
 read. Nothing was built and no Lean counterexample was attempted, because no attack reached a provable
-triple. The Go facts used were measured on configuration C (below).
+triple. The Go facts used were measured on the stock-ext4 configuration (below).
 
 ## Axioms reviewed
 
@@ -177,7 +177,7 @@ call:
 This is `shortAt_log_remove`/`shortAt_log`'s argument in `SnapDirSteps.lean`, applied to the axioms'
 steps. A crash that reverts an uncommitted removal brings back a name that the old fact already covered.
 
-### Measured on configuration C
+### Measured on the stock-ext4 configuration
 
 Test: `pin/pin_test.go` in the scratch module of `snapdirown-nodir` (a copy of `examples/go.mod` with
 the fork at `d60ae05955c4`). The source is in the appendix. It was run with go1.27.3 on an image made by
@@ -199,7 +199,7 @@ ok  	axrevf1/pin	5.921s
 | test | what it shows |
 |---|---|
 | `TestClaimNamesShort` | 50 concurrent `SaveDBFrom`s on 10 indices were held mid-copy by a gated reader, half of which then fail. Every claimed name is `tmp<1-10 digits>`, the longest 13 bytes, with no leftover after the saves. 200 sequential saves and a `ReleaseSnapDBs(150)` then keep the same property after each call. |
-| `TestNameMaxC` | In the snapshot directory on C, a 255-byte name is created and a 256-byte one is refused with `ENAMETOOLONG`, as is `CreateTemp` with a 250-byte prefix. No longer name can exist there, whatever program writes. This matches `TestNoIoErrNameTooLong` (`examples/osfs/semantics/premise_no_io_err.go` (renamed 2026-12-05: `examples/osfs/semantics/assumption_no_io_err.go`)). |
+| `TestNameMaxC` | In the snapshot directory on the stock-ext4 configuration, a 255-byte name is created and a 256-byte one is refused with `ENAMETOOLONG`, as is `CreateTemp` with a 250-byte prefix. No longer name can exist there, whatever program writes. This matches `TestNoIoErrNameTooLong` (`examples/osfs/semantics/premise_no_io_err.go` (renamed 2026-12-05: `examples/osfs/semantics/assumption_no_io_err.go`)). |
 | `TestLongNameAttack` | The attack shape "save, release, list, panic on a name over 255 bytes" does not panic. |
 
 ### Can the fact yield a false Go-level conclusion?
@@ -210,7 +210,7 @@ ok  	axrevf1/pin	5.921s
   so the `crossWorld` shape does not apply.
 - What a client can derive from it is that every claimed name holding something has at most 255 bytes.
   The derivation goes through the proved `snapPin_cur` (pinned) or by opening the sealed invariant,
-  which `etc/import-all.txt` gates. That is true of C for any program, and for etcd's own writes (13
+  which `etc/import-all.txt` gates. That is true of the stock-ext4 configuration for any program, and for etcd's own writes (13
   bytes and `.touch`) by a wide margin.
 - Its one use is to fit `RemoveMatchFile`'s `filepath.Join(sd, name)` within `filepath.Join.spec`'s
   bound. That consequence is true in Go: `Join` of such names does not panic in any case.
@@ -233,7 +233,7 @@ None was found. Candidates tried, each with why no triple exists:
    half to agree with (1b). **No triple.**
 3. **A long claimed name.** A program would make a name over 255 bytes in `member/snap`, then call
    `ReleaseSnapDBs` or a prefix, whose model would wrongly assume the name is short. Go refuses the name
-   on C (`ENAMETOOLONG`), and no Go panic follows from a long name in any case. In the logic, creating it
+   on the stock-ext4 configuration (`ENAMETOOLONG`), and no Go panic follows from a long name in any case. In the logic, creating it
    needs the claim at `own 1` (the invariant's), and the fact itself forbids closing over it. **No
    triple, and no panic.**
 4. **Recovering a pin after opening**, to block the axioms. `DFrac.discard` cannot return to `own 1`,
@@ -270,7 +270,7 @@ invariant they preserve. Suggested sentences (not applied):
   The graceful route, where openers do run concurrently in Go, is the separate `?` law
   `bootstrapSnapDirCleanOpen.spec`, outside these axioms.
 - The name-length fact holds of the bodies: only `tmp` plus at most 10 digits is created (measured on
-  C: 13 bytes at most). It is true of the real directory for any program, since C refuses names over 255
+  the stock-ext4 configuration: 13 bytes at most). It is true of the real directory for any program, since the stock-ext4 configuration refuses names over 255
   bytes. It is per execution, and no false Go conclusion follows from it.
 - Not tried: a Lean counterexample (no attack reached a triple), and building the branch (not allowed
   in this task).
@@ -281,10 +281,10 @@ invariant they preserve. Suggested sentences (not applied):
 
 ```go
 // Package pin checks, on the real etcd fork at the pin (d60ae05) and the target file-system
-// configuration C, the Go facts the review of the snapshot directory's history pin and name-length
+// the stock-ext4 configuration, the Go facts the review of the snapshot directory's history pin and name-length
 // fact (snapdir-pin, 2026-12-04) rests on.
 //
-// AXREV_DIR names a directory on configuration C (default: t.TempDir()).
+// AXREV_DIR names a directory on the stock-ext4 configuration (default: t.TempDir()).
 package pin
 
 import (
@@ -420,7 +420,7 @@ func TestClaimNamesShort(t *testing.T) {
 	}
 }
 
-// TestNameMaxC: on C a name of 255 bytes is created, one of 256 is refused (ENAMETOOLONG), in the
+// TestNameMaxC: on the stock-ext4 configuration a name of 255 bytes is created, one of 256 is refused (ENAMETOOLONG), in the
 // snapshot directory itself; also through os.CreateTemp with a long prefix.
 func TestNameMaxC(t *testing.T) {
 	sd := snapDir(t)

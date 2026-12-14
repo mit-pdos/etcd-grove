@@ -21,7 +21,7 @@ start is durable before the first `Ready`'s `Save`).
   `raftDurAt`), with the member's rows generation-stable and `RecRel` compatible with `recover` (`ProtoRel`);
 * E2 `raftProto_protoOut`/`raftProto_protoIn` (`FreshSpecs.protoOut`/`protoIn`), E3 `raftProto_protoCrash`
   (`ImgR.Specs.protoCrash`), E4 `raftProto_protoRest` (`ImgR.Specs.protoRest`), E5 `raftProto_raftOpen`
-  (`ImgR.Specs.raftOpen`);
+  (the raft half of `ImgR.Specs.walOpen` since ledger K1; until then the field `raftOpen`);
 * `protoRel_skelK`: `ProtoRel` for the skeleton's maps (`skelK`) at the candidate `RecRel` `recRelSkel` (B11's).
 
 Defs tier: definitions and lemmas, no proof of a Go function. -/
@@ -32,6 +32,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
 public import Proof.go_etcd_io.raft.v3.RaftStateExcl
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.RaftInitFresh
 
 @[expose] public section
 
@@ -82,6 +83,17 @@ def raftProtoX (cl : Cluster) (id : w64) (w : WalAbs) : IProp GF :=
   | none => iprop(raftState cl id RaftState.init ∗ nodeVacant cl id)
   | some σ => iprop(∃ S, raftDurAt cl id S σ)
 
+/-- **I-R at the blank records is raft's initial state** (`raftState_init_of_fresh`: durable state held by `walFresh`;
+ledger 2026-12-11, "K1 reads an all-blank WAL history as fresh"). -/
+theorem raftDurAt_fresh (cl : Cluster) (id : w64) (S : RaftState) :
+    raftDurAt (GF := GF) cl id S walFresh ⊢ raftState cl id RaftState.init ∗ nodeVacant cl id := by
+  unfold raftDurAt Perennial.EtcdGrove.wal.crashImageR
+  iintro ⟨HS, Hv, %hf, -⟩
+  ihave HS' := raftState_init_of_fresh cl id S hf.1 $$ HS
+  icases HS' with ⟨HS, %hS⟩
+  subst hS
+  iframe HS Hv
+
 /-- Both arms of `raftProtoX` hold a `raftState` of `id` (for `raftState_excl_top`). -/
 theorem raftProtoX_raftState (cl : Cluster) (id : w64) (w : WalAbs) :
     raftProtoX (GF := GF) cl id w ⊢ ∃ S, raftState cl id S ∗ True := by
@@ -102,7 +114,8 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 /-- **`RecRel` reads K1's recovered state as the facade's** (B11, the part E3 needs; K1's `recover`, design §1): where
 the crashed WAL kept no `Save`, K1's recovered state is the facade's `.fresh`; where it kept one, read as `σ`, it is
 the facade's image at `σ`, for any raft state and some backend (K1's `recoverD`: the backend `RecoverSnapshotBackend`
-opens, `backend.go:109-125`). -/
+opens, `backend.go:109-125`). (Option 4's `walFresh` disjunct went with its amendment (A), ledger 2026-12-11: K1 is
+fresh only at an empty abstract history, which reads no contents.) -/
 def ProtoRel (K : SkelK GF) (RecRel : MemberDur → Skel.Model.MemberDur K.P → Prop) : Prop :=
   ∀ (w : WalAbs) (d : DA) (m : Skel.Model.MemberDur K.P), recover K.P (K.αw w) (K.αd d) = some m →
     match w.contents? with
@@ -119,7 +132,7 @@ structure RaftProtoR (R : ImgR GF) : Prop where
   protoP : ∀ L ds, R.ProtoP L ds = raftProtoP (hG := ⟨G, L⟩) R.cl R.id (R.rows L) ds
   protoX : ∀ L w, R.ProtoX L w = raftProtoX (hG := ⟨G, L⟩) R.cl R.id w
   rh : ∀ L γw γr, R.RH L γw γr = R.rows L
-  codeR : ∀ L x, R.CodeR L (.image x) = raftDurAt (hG := ⟨G, L⟩) R.cl R.id x.S x.σ
+  codeR : ∀ L γw x, R.CodeR L γw (.image x) = raftDurAt (hG := ⟨G, L⟩) R.cl R.id x.S x.σ
   rowsGen : ∀ L L', R.rows L ⊢ R.rows L'
   rel : ProtoRel R.K R.RecRel
 
@@ -154,13 +167,13 @@ theorem raftProto_protoRest (h : RaftProtoR R) (L0 L L' : GooseLocalGS GF) (ds :
   imodintro
   iapply raftProtoP_gen L0 L' R.cl R.id (R.rows L0) (R.rows L') ds (h.rowsGen L0 L') $$ HP
 
-/-- **E5, `ImgR.Specs.raftOpen`** (I-R; `bootstrap.go:646-675` `bootstrapRaftFromWAL` → raft `node.go:281`
+/-- **E5, the raft half of `ImgR.Specs.walOpen`** (ledger K1; until then the field `raftOpen`; I-R; `bootstrap.go:646-675` `bootstrapRaftFromWAL` → raft `node.go:281`
 `RestartNode`): at an image, the protocol state splits into the restart's raft input for the code (`CodeR`, I-R at the
 image) and raft's handover mark (the rows). Arming the vacancy and allocating `rnDurInvK` (`rnRestartAllocK.law`) are
 the code's, inside `newServer` at the image (G3). -/
 theorem raftProto_raftOpen (h : RaftProtoR R) (L : GooseLocalGS GF) (E : CoPset) (x : DiskImage) (γw : GName) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ R.ProtoP L (.image x) ={E}=∗ ∃ γr, R.RH L γw γr ∗ R.CodeR L (.image x) := by
+    ⊢ R.ProtoP L (.image x) ={E}=∗ ∃ γr, R.RH L γw γr ∗ R.CodeR L γw (.image x) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩
   rw [h.protoP, h.codeR]
   simp only [h.rh, raftProtoP]
@@ -229,12 +242,12 @@ variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 
-/-- E3-E5 are `ImgR.Specs`' fields `protoCrash`, `protoRest`, `raftOpen` at a realization whose raft side is E1's. -/
+/-- E3-E4 are `ImgR.Specs`' fields `protoCrash`, `protoRest` at a realization whose raft side is E1's (E5 is the raft
+half of `walOpen`, ledger K1). -/
 theorem imgR_specs_raft (R : ImgR GF) (h : RaftProtoR R) (hS : R.Specs) : R.Specs :=
   { hS with
     protoCrash := fun L L' w d m γw γr hm => raftProto_protoCrash R h L L' w d m γw γr hm
-    protoRest := fun L0 L L' ds => raftProto_protoRest R h L0 L L' ds
-    raftOpen := fun L E x γw => raftProto_raftOpen R h L E x γw }
+    protoRest := fun L0 L L' ds => raftProto_protoRest R h L0 L L' ds }
 
 end fields
 
@@ -261,21 +274,30 @@ theorem protoRel_skelK (cl : Cluster) : ProtoRel (skelK (GF := GF) cl) recRelSke
     simp only [skelK, walOf, recover] at hm
     cases hm; rfl
   | made md H n =>
+    have hm' : recover skelP (.made md (H.map rsOf) n) (dataAOf d) = some m := hm
     simp only [Robust.WalAbs.contents?]
+    by_cases hb : Skel.Model.allBlank skelP (H.map rsOf)
+    · have e := (Skel.Model.recover_made_of_blank (P := skelP) (md := md) (m := n) (d := dataAOf d) hb).symm.trans hm'
+      cases e
+      have hH : H = [] := List.map_eq_nil_iff.1 hb
+      subst hH; rfl
+    have e := (Skel.Model.recover_made_of_notBlank (P := skelP) (md := md) (m := n) (d := dataAOf d) hb).symm.trans hm'
+    rw [List.getLast?_map] at e
     rcases hl : H.getLast? with _ | σ
-    · simp only [skelK, walOf, recover, List.getLast?_map, hl, Option.map_none] at hm
-      cases hm; rfl
-    · intro S
-      simp only [skelK, walOf, recover, List.getLast?_map, hl, Option.map_some] at hm
-      obtain ⟨Dk, hD, rfl⟩ := Option.map_eq_some_iff.1 hm
-      unfold recoverD at hD
-      simp only [dataAOf_db, dataAOf_snaps] at hD
-      rcases hdb : d.db with _ | D0
-      · simp [hdb] at hD
-      · simp only [hdb, Option.map_some] at hD
-        split at hD
-        · cases hD; exact ⟨D0, rfl⟩
-        · obtain ⟨D1, -, rfl⟩ := Option.map_eq_some_iff.1 hD; exact ⟨D1, rfl⟩
+    · rw [hl] at e
+      cases e; rfl
+    intro S
+    rw [hl] at e
+    simp only [Option.map_some] at e
+    obtain ⟨Dk, hD, rfl⟩ := Option.map_eq_some_iff.1 e
+    unfold recoverD at hD
+    simp only [dataAOf_db, dataAOf_snaps] at hD
+    rcases hdb : d.db with _ | D0
+    · simp [hdb] at hD
+    · simp only [hdb, Option.map_some] at hD
+      split at hD
+      · cases hD; exact ⟨D0, rfl⟩
+      · obtain ⟨D1, -, rfl⟩ := Option.map_eq_some_iff.1 hD; exact ⟨D1, rfl⟩
 
 end skelRel
 
@@ -308,24 +330,25 @@ theorem raftProtoX_of_durAt {cl : Cluster} {id : w64} {S : RaftState} {σ : Stor
 records' validity), or the stop's take. -/
 theorem rnDurK_crash_raftDurAt (hlaw : rnDurK_crash.law (GF := GF)) (γn : SrvRaft) (id : w64) (νk : WalNamesK GF)
     (h : WalH GF) (E : CoPset) (Φ : WalHist → StorContents → IProp GF)
-    (hE : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN) :
+    (hE : ↑rnDurKN ⊆ E) (hE2 : ↑srvClusterN ⊆ E \ ↑rnDurKN)
+    (hE3 : ↑walHistKN ⊆ E \ ↑rnDurKN) :
     letI := srvStor (GF := GF) γn;
     ⊢ rnDurInvK γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗ token νk.tk -∗
       nodeCrashTok γn.cl id νk.x -∗
       (∀ (Hs : WalHist) (n : Nat),
-        ⌜n = 0 → snapLone Hs⌝ -∗
-        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E \ ↑rnDurKN}=∗
+        ⌜n = 0 → snapLone Hs⌝ -∗ walBcK νk.bc Hs -∗
+        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={(E \ ↑rnDurKN) \ ↑walHistKN}=∗
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
             ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
-                walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
+                walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
               Φ (Hs.take j) σ) ={E}=∗
       (∃ (S : RaftState) (σ : StorContents) (Hc : WalHist), Φ Hc σ ∗ raftDurAt γn.cl id S σ ∗
         ⌜walRead Hc = some σ⌝ ∗ walSnapDur νk.sd σ ∗ walDanglingValid γn.cl (γn.snapLoc id) Hc) ∨
       rnTakenK νk := by
   letI := srvStor (GF := GF) γn
   iintro #Hinv #Hcl Hlc #Hcr Htk Hct Hwal
-  imod hlaw γn id νk h E Φ hE hE2 $$ Hinv Hcl Hlc Hcr Htk Hct Hwal with
+  imod hlaw γn id νk h E Φ hE hE2 hE3 $$ Hinv Hcl Hlc Hcr Htk Hct Hwal with
     (⟨%S, %σ, %l, %Hc, HΦ, HS, Hv, %hf, #Hsc, Hsd, Hdv, #Hl⟩ | Ht)
   · imodintro
     ileft

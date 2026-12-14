@@ -527,7 +527,7 @@ model's history at `A'` and its compaction revision (`dbImageOn`'s) and that rev
 (`E.Cp`: `crevOf_cpOk_on`, N3 3a-ii; until then `-1`, at `γr.kv.cmp = false`), `kvAppliedOn` and `srvRest`
 given back. (R4, 2026-11-07, as `snapRecv_image`'s strict M1 restatement: over the restated
 `dbImageOn`; until then the restored log's receipt `restoreRcptM` and the permits `crevPermAt`.) -/
-theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i ai : w64)
+theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) {k0 : Nat} (E : apply.AEnv GF) (i ai : w64)
     (D : backend.Data) (d : mvcc.KBReal) (A : List EntryModel) (x : apply.ApplyKV) (cl : Loc)
     (H : IProp GF) (sa : auth.AuthState) (_hkb : E.BkTie = srvBkTie d)
     (hraft : γr.raft = ⟨γ, [], W64 0⟩) (hc0 : γr.kv.c0 = W64 0)
@@ -536,9 +536,9 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
     (hboot : (γ.boot.length : Int) ≤ uint.Z i)
     (hRO : E.RO = srvRestOwnH E.authMode d.γB cl H) :
     ⊢ srvKVInvs E γr -∗ srvImageOn γ i D -∗
-      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) -∗ srvRestM E γr A -∗
+      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) -∗ srvRestM E γr k0 A -∗
       membership.isRaftCluster cl ={⊤}=∗
-      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ srvRestM E γr A ∗
+      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ srvRestM E γr k0 A ∗
       ∃ (A' : List EntryModel) (u : Bool), srvRLogLb γr.raft A' ∗
         ⌜SnapImageFactsOn γr d D cl i A A'
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem⌝ ∗
@@ -617,7 +617,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
   · iframe HrI HA''
   ihave Hax := membership.clusterImageOk_restModel_holds cl γr.raft γr.kv.c0
     (γr.raft.pre ++ A) (γr.raft.pre ++ A') hpre0 hc0 hLL hbl hcc' hbcc'
-    (by rw [hpre0, List.nil_append]; exact Hver) _ (fun _ => by rw [apply.restLeasesWith_mem]) $$ Hrc HrI HA'' Hmem
+    (by rw [hpre0, List.nil_append]; exact Hver) k0 _ (fun _ => by rw [apply.restLeasesWith_mem]) $$ Hrc HrI HA'' Hmem
   icases Hax with ⟨Hmem, %Himg⟩
   -- the image's clauses at the member's names
   obtain ⟨hci, htm, hrest, hauth⟩ := himA

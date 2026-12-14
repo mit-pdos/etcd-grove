@@ -102,9 +102,10 @@ theorem storeSessT_of_backendC
     funext dq; unfold kbHookNilAt; rw [hk]
   have hro : storeOpen (GF := GF) γ = backend.bOpen d.γB backend.rdOpen := by
     unfold storeOpen kbOpen; rw [hk]
+  have hbl : kbBL (GF := GF) γ.kb = backend.rtHeldBL d.γB d.P d.be := by rw [hk]; rfl
   iunfold mvcc.storeSessT
   iexists bkDel d.γB
-  rw [hv, hrt, hwt, hpo, hw, hhf, hrq, hsy, hrb, hbt, hsr, hsrh, hmw, hnc, hwi, hhn, hro]
+  rw [hv, hrt, hwt, hpo, hw, hhf, hrq, hsy, hrb, hbt, hsr, hsrh, hmw, hnc, hwi, hhn, hro, hbl]
   iapply isKeyBackendG_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe (storeCmp γ) (fun _ => hLSR) (fun _ => hUSR)
     (fun _ => hUP) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be

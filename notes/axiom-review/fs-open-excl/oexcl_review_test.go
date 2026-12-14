@@ -17,7 +17,7 @@ import (
 
 func dir(t *testing.T) string {
 	t.Helper()
-	base := os.Getenv("SEMANTICS_C_DIR")
+	base := os.Getenv("SEMANTICS_STOCK_EXT4_DIR")
 	if base == "" {
 		base = "."
 	}
@@ -190,7 +190,7 @@ func TestRaceRenameUnlink(t *testing.T) {
 }
 
 // Signals delivered to the process during O_CREAT|O_EXCL opens (raw open(2),
-// no retry): EINTR is never observed on C (Go installs its handlers with
+// no retry): EINTR is never observed on the stock-ext4 configuration (Go installs its handlers with
 // SA_RESTART; ext4's open does not sleep interruptibly).
 func TestSignalsNoEintr(t *testing.T) {
 	d := dir(t)

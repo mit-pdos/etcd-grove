@@ -32418,7 +32418,7 @@ Client-specific guarantees beyond that are premises the client's theorem states 
 `SectorWhole` for etcd's WAL, a known limitation; bbolt's P1), never rules of the semantics.
 
 **Why:** the sector-level rule (`notes/fs-semantics-v2.md`, V5) and the NoTear premise were refuted on
-configuration C by an end-to-end crash test (`notes/axiom-review/fs-v2-r6/e2e/`). The user asked for a
+the stock-ext4 configuration by an end-to-end crash test (`notes/axiom-review/fs-v2-r6/e2e/`). The user asked for a
 general semantics without sector-level assumptions, the WAL's sector assumption stated only for the
 WAL, and a final artifact that makes sense on its own rather than one shaped by earlier temporary
 decisions. Per-byte lists stamped by change numbers keep one uniform crash rule and still let a premise
@@ -40181,7 +40181,7 @@ report: upstream shows no wrong result (both files are valid snapshots of the in
 ## One file semantics, `fsExt`; power loss only (2026-11-13 · the user's decision)
 
 **Decision** (the user, 2026-11-12/13): every file-system proof runs over one trusted semantics, the
-per-byte Linux extension `fsExt` (`GooseLang/Ext/Fs`, configuration C), and the crashes covered are
+per-byte Linux extension `fsExt` (`GooseLang/Ext/Fs`, the stock-ext4 configuration), and the crashes covered are
 **power losses only**: no process kill, no kill followed by a power loss. A program generation starts
 under `fsExt`'s "Restarts" assumption (`GooseLang/Ext/Fs/Impl.lean`): after a machine restart, or after
 the old process exited and a `sync(2)` completed (`notes/restart-vs-crash.md`). This is an environment
@@ -40198,7 +40198,7 @@ assumption of every crash theorem; `fsExt` needs no change for it.
   its steps (`AbsDiskStep`) and its world-assumption list go. Plan: `notes/wal-fsext-plan.md`.
 - **`durableExt`** (`GooseLang/Ext/Durable`) goes: `examples/lib/durable` is reimplemented over `os`
   (write a temporary file, fsync, rename, fsync the directory) and its specs proved over `fsExt`.
-- The WAL's world assumptions become `fsExt`'s configuration C plus "no CRC32-Castagnoli collision on
+- The WAL's world assumptions become `fsExt`'s the stock-ext4 configuration plus "no CRC32-Castagnoli collision on
   torn data" (a premise of the WAL's theorems). Whether `SectorWhole` (`GooseLang/Ext/Fs/Premises.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Assumptions.lean`))
   is needed is decided by the proof; the target is to need it for no safety statement (a read of a
   crash image outside `walImg` may fail, which every read spec allows).
@@ -40386,7 +40386,7 @@ meet both `authBucketsAre` and `UnmarshalUser.spec` (MAJ-2). Go tests:
 
 ## `fsExt`: bytes past an unaligned EOF — a soundness gap (P1) and a precision gap (P2) (2026-11-13 · found by the WAL track; fixes pending the user's review)
 
-`notes/axiom-review/eof-page.md` (Linux v7.0 ext4 source and 15 scenarios measured on configuration C):
+`notes/axiom-review/eof-page.md` (Linux v7.0 ext4 source and 15 scenarios measured on the stock-ext4 configuration):
 **P1, soundness:** writeback zeroes the EOF page past the size, in the page cache and on disk
 (`fs/ext4/page-io.c:476-483`); a power loss can leave `00` where `GooseLang/Ext/Fs/Impl.lean`'s crash rule
 allows only the stale byte or the written one (measured: `pl-wb-zero`). The model excludes a real outcome,
@@ -40594,7 +40594,7 @@ only for a removed directory, as Linux does, and a premise excluding it there wo
 Not covered, though named in the approval: `LstatDir` (its outcome `isDir = 0` is both a non-directory and a
 failed `lstat` of a directory, so there is no success to name; the WAL never reaches it on a directory) and
 the queries `PathKind`, `FdKind` (one answer from each state; "covering" them would add text and exclude
-nothing). Go example: `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`) (assumed; measured as support on C:
+nothing). Go example: `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`) (assumed; measured as support on the stock-ext4 configuration:
 `premise_no_io_err_test.go` (renamed 2026-12-05: `assumption_no_io_err_test.go`)).
 
 **Not an I/O error: `EFBIG` at `maxBytes`** (unit `noioerr`, second session). A write that reaches ext4's

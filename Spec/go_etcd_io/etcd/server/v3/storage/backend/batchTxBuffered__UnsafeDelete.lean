@@ -43,13 +43,13 @@ committed data returned). (A1.4 of `auth-schema-srv`, 2026-11-17) In either mode
 session's), with the part of either kind (`k`: the claimed part `rbPutR`, only in a claimed session, the
 write recorded as the bucket's claimed write `st.cw`); `c = k = false` is the statement until A1.4. -/
 abbrev backend.batchTxBuffered.UnsafeDelete.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Loc) (st : BSess)
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (t : Loc) (st : BSess)
     (bk : GoInterface) (bi : BucketInfo) (key : GoSlice) (kb : GoString) (dk : DFrac) (own : Bool),
   P.has bi → sint.Z st.pend + 1 < 2 ^ 58 → P.hk bi.name kb = false → ¬ fkKey bi.name kb →
   (P.SB bi.name = true → (sData P st.S).lookup (bi.name, kb) ≠ none →
     (vData P (st.C, st.R)).lookup (bi.name, kb) ≠ none) →
   ∀ (c k : Bool) {_hkc : k ≤ c},
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗
       bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗
       (if own then key ↦*{dk} kb else txBytes st.tx γ.db key kb) ∗
       rbPut γ P bi.name st.S k ∗ dlPut γ P bi.name }}

@@ -38,7 +38,7 @@ open (`ReadAvail`'s second clause), and no outcome adds bytes to such a directio
 appends only into an open one; a read's cut keeps a prefix of nothing); `closed` needs
 `NetEnd.closed`, which nothing clears. Only `sys` is not.
 
-## Evidence (configuration C: Linux 7.0.0-38-generic, Go 1.27.3, 2026-11-23)
+## Evidence (the stock-ext4 configuration: Linux 7.0.0-38-generic, Go 1.27.3, 2026-11-23)
 
 Every test reads on past the first error and records the unread count (`SIOCINQ`) when the error
 came. Counts: `go test -run Sticky -count=100` (loopback tests, 100/100 each, in parallel) and
@@ -244,7 +244,7 @@ relation (only the pattern fixes in `Stream`/`Decide`).
 
 * **Trusted**: one conjunct in `ReadAvail`, which only removes behaviours; the risk is that it
   removes one Linux has. The evidence above covers every source of a `sys` read error on a connected
-  socket in configuration C; the recorded real runs are still admitted.
+  socket in the stock-ext4 configuration; the recorded real runs are still admitted.
 * **Proofs that may break**: in the semantics' own files only: `Stream.lean` (three `rcases`),
   `Decide.lean` (`readAvailB_iff`, `cut_unique`), `Tests.lean` (examples that unfold `ReadAvail`:
   checked by reading, none states a `sys` read with bytes unread). No proof outside

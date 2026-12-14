@@ -57,8 +57,8 @@ package semantics
 // Excluded: a success or an effect with a name of 256 bytes or more; an effect
 // on any other entry than b of the fd's directory.
 //
-// Why: measured on C (2026-12-06: Linux 7.0.0-1018-gcp, check.sh passed, Go
-// 1.27.3, run-models-on-c.sh -v -run 'TestAtCalls|TestAtRemoveAllModel|
+// Why: measured on the stock-ext4 configuration (2026-12-06: Linux 7.0.0-1018-gcp, check.sh passed, Go
+// 1.27.3, run-models-on-stock-ext4.sh -v -run 'TestAtCalls|TestAtRemoveAllModel|
 // TestPathTooLongRemoveAll|TestPathTooLong$': PASS; meta_at_calls_test.go): in a chain of
 // directories whose path passes 4096 bytes, unlinkat of a file, openat of a
 // directory and unlinkat(AT_REMOVEDIR) of an empty directory succeed, through
@@ -76,7 +76,7 @@ package semantics
 // TestAtRemoveAllChunks: Go's RemoveAll of a directory of 2000 files, with
 // another thread creating x as soon as f0 is gone, removes x while old names
 // are still there in some trials (those where f0 was in the first 1024-name
-// chunk): the run the chunked passes allow (measured on C 2026-12-06, same
+// chunk): the run the chunked passes allow (measured on the stock-ext4 configuration 2026-12-06, same
 // configuration: 32 of 40 trials, x removed while 485 to 755 old names were
 // still there; 1 after every old name; 6 with x left, created after the last
 // read; notes/axiom-review/fs-r2-pathfits/measure-chunks-dirread.txt).

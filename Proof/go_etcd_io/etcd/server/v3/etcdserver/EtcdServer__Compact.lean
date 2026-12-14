@@ -112,7 +112,7 @@ theorem compactResultIs_of (E : apply.AEnv GF) (γr : ReadNames) (rq rq' : apply
     · ipureintro; exact Hnn
     iexists v
     iframe Hv
-    icases Hc with (⟨%He, Hok⟩ | ⟨%Hrr, -⟩)
+    icases Hc with (⟨%He, Hok⟩ | ⟨%Hrr, #HcId⟩)
     · iunfold apply.resTrace at Htr
       icases Htr with (%h | ⟨%v', #Hv', Ht⟩)
       · exact absurd h Hnn
@@ -134,7 +134,11 @@ theorem compactResultIs_of (E : apply.AEnv GF) (γr : ReadNames) (rq rq' : apply
       · iapply apply.traceRes_null
       iright
       iframe HeI
-      ipureintro; exact hne
+      isplitr
+      · ipureintro; exact hne
+      icases HcId with (#H | ⟨-, #H⟩)
+      · ileft; iexact H
+      · iright; iexact H
 
 /-- **The result of a compaction the request path reports, in either auth mode** (`compactResultIs_of`
 over the proposer's post `resPostM`). -/
@@ -465,7 +469,7 @@ theorem EtcdServer.Compact.wp_proof
   · iframe # Hlt Hrd Hprop
     iexists _; iexact Header
   (try wp_auto)
-  icases Hres with (⟨%Herr, %hm, %rq', %Hw, Htrr0, %L, -, Hres0, -⟩ | ⟨⟨%Hrn, %Hne⟩, #HaE, -⟩)
+  icases Hres with (⟨%Herr, %hm, %rq', %Hw, Htrr0, %L, -, Hres0, -⟩ | ⟨⟨%Hrn, %Hne⟩, #HaE, -, #HpF, -⟩)
   · -- proposed: the apply thread's result, with its trace
     subst Herr
     ihave Hcr := compactResultIs_ofM ρ.kv.au E ρ (irrCompaction rv.Revision') rq' hm [] res L hcp Hw
@@ -480,7 +484,7 @@ theorem EtcdServer.Compact.wp_proof
     · -- no trace from the apply thread: the request's own (`EnsureTrace`'s)
       rw [Hrv.2]
       (try wp_auto)
-      icases Hbr with (⟨%Haerr, Hresp⟩ | ⟨%Haerr, #HaE⟩)
+      icases Hbr with (⟨%Haerr, Hresp⟩ | ⟨%Haerr, #HaE, #HcId⟩)
       · -- the compaction's response
         icases Hresp with ⟨%rp, %Hrp, Hresp⟩
         rw [Haerr, Hrp]
@@ -506,7 +510,13 @@ theorem EtcdServer.Compact.wp_proof
           iright
           isplitr
           · ipureintro; exact ⟨rfl, by simp⟩
-          iexact HaEi
+          iframe HaEi
+          -- (hServe G4) the apply's error, identified
+          iunfold cmpErrIs
+          rw [← hae]
+          icases HcId with (#H | #H)
+          · iright; ileft; iexact H
+          · iright; iright; iright; iexact H
         · exact absurd hae Haerr
     · -- the apply thread's trace: the request's from here on (`EnsureTrace`'s dropped), its log
       -- deferred
@@ -525,7 +535,7 @@ theorem EtcdServer.Compact.wp_proof
       irename : (traceutil.ownTrace av.Trace' te : IProp GF) => Hown0
       rw [Hrv.2]
       (try wp_auto)
-      icases Hbr with (⟨%Haerr, Hresp⟩ | ⟨%Haerr, #HaE⟩)
+      icases Hbr with (⟨%Haerr, Hresp⟩ | ⟨%Haerr, #HaE, #HcId⟩)
       · -- the compaction's response
         icases Hresp with ⟨%rp, %Hrp, Hresp⟩
         rw [Haerr, Hrp]
@@ -555,7 +565,13 @@ theorem EtcdServer.Compact.wp_proof
           iright
           isplitr
           · ipureintro; exact ⟨rfl, by simp⟩
-          iexact HaEi
+          iframe HaEi
+          -- (hServe G4) the apply's error, identified
+          iunfold cmpErrIs
+          rw [← hae]
+          icases HcId with (#H | #H)
+          · iright; ileft; iexact H
+          · iright; iright; iright; iexact H
         · exact absurd hae Haerr
   · -- not proposed, or no result: the error
     subst Hrn
@@ -571,7 +587,9 @@ theorem EtcdServer.Compact.wp_proof
       iright
       isplitr
       · ipureintro; exact ⟨rfl, by simp⟩
-      iexact HaE
+      iframe HaE
+      -- (hServe G4) the proposal's failure
+      iunfold cmpErrIs; ileft; iexact HpF
     · exact absurd rfl Hne
 end proof
 

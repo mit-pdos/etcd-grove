@@ -3,10 +3,10 @@ package semantics
 import "os"
 
 // The owner's permissions of what the program creates (etcd-grove#88, coordinator-E
-// 7460073313 option (a) and 7460198442 option (i); measured on configuration C, 2026-12-06,
+// 7460073313 option (a) and 7460198442 option (i); measured on the stock-ext4 configuration, 2026-12-06,
 // meta_perm_owner_test.go, as a non-root user: nobody, uid 65534).
 //
-// Decision. Configuration C's permissions clause (env_config.go, "permissions";
+// Decision. The stock-ext4 configuration's permissions clause (env_config.go, "permissions";
 // GooseLang/Ext/Fs/Assumptions.lean's NoIoErr) says the process may read and write every file
 // and search and write every directory of the roots' trees. A non-root program can falsify it
 // by its own action: a file it creates with a perm lacking owner read or write, or a directory it
@@ -51,8 +51,8 @@ import "os"
 //   - root (the control: why the earlier measurements, all as root, did not see this): a file
 //     created with perm 0 is reopened O_RDWR (CAP_DAC_OVERRIDE).
 //
-// Evidence: measured (Linux 7.0, ext4, configuration C: run-models-on-c.sh -run TestPermOwner,
-// go1.27.3, 2026-12-06; all five tests pass, the helper as uid/gid 65534; the C mount has acl).
+// Evidence: measured (Linux 7.0, ext4, the stock-ext4 configuration: run-models-on-stock-ext4.sh -run TestPermOwner,
+// go1.27.3, 2026-12-06; all five tests pass, the helper as uid/gid 65534; the stock-ext4 mount has acl).
 func permOwnerExample(dir string) {
 	f, _ := os.OpenFile(dir+"/f", os.O_RDWR|os.O_CREATE, 0o400) // the model: stuck
 	f.Close()

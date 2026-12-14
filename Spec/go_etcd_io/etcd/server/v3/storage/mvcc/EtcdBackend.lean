@@ -38,6 +38,26 @@ open Iris Iris.BI go_etcd_io.etcd.server.v3.storage.mvcc
 
 theorem etcdStorage_inj {bk bk' : KBReal} (h : etcdStorage bk = etcdStorage bk') : bk = bk' := h
 
+section imageOk
+variable [GooseExts]
+
+/-- **The backend data `D`'s buckets are the mvcc restore image of the history `L` compacted at `c`, recording an
+unfinished compaction iff `u`** (I-B: what `restore()` reads back, `kvstore.go:330-423`): `mvccImage`'s pure part,
+without the receipt (ledger 2026-12-11, "kveq skel reaches mvcc's internals"). Sealed; what a client may use of it
+are the laws below. -/
+@[no_expose] def mvccImageOk (D : backend.Data) (L : Log) (c : Int) (u : Bool) : Prop := snap.imageOk D L c u
+
+/-- **A fresh backend's buckets are the image of the empty history** (no `Key` entry, no compaction record:
+`restore()` of a new store, `kvstore.go:330-345`). -/
+theorem mvccImageOk_fresh (D : backend.Data)
+    (hk : ∀ k, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.keyName k = none)
+    (hs : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go!"scheduledCompactRev" = none)
+    (hf : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go!"finishedCompactRev" = none) :
+    mvccImageOk D mvccStart.log mvccStart.crev false :=
+  snap.imageOk_fresh D hk hs hf
+
+end imageOk
+
 section vocabG
 variable [GooseExts] [GooseInterp]
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
@@ -69,6 +89,14 @@ instance mvccImage_timeless (D : backend.Data) (L : Log) (c : Int) (u : Bool) :
     Timeless (mvccImage (GF := GF) D L c u) := by
   unfold mvccImage; infer_instance
 
+/-- **An image's pure part** (`mvccImage` without its receipt). -/
+theorem mvccImage_imageOk (D : backend.Data) (L : Log) (c : Int) (u : Bool) :
+    mvccImage (GF := GF) D L c u ⊢ ⌜mvccImageOk D L c u⌝ := by
+  unfold mvccImage mvccImageOk
+  iintro ⟨-, %h⟩
+  ipureintro
+  exact h
+
 end vocabG
 
 section vocab
@@ -92,10 +120,38 @@ theorem etcdStorage_hookIs (bk : KBReal) (f : GoFunc) :
     hookIs (GF := GF) (etcdStorage bk) f = backend.plHookRO bk.γB f := by rfl
 
 theorem etcdStorage_req (bk : KBReal) (Pk X Y : IProp GF) :
-    storageReq (etcdStorage bk) Pk X Y = backend.commitReq bk.γB bk.P Pk bk.be X Y := by rfl
+    storageReq (etcdStorage bk) Pk X Y =
+      iprop(□ (X -∗ Y) ∨ ∃ (W Pkh Sv : IProp GF) (Hk : backend.Data → IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+        backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr Hk ∗ backend.commitReq bk.γB bk.P Pk Pkh Sv bk.be X Y Pr Hk) := by
+  rfl
 
 theorem etcdStorage_reqD (bk : KBReal) (Pk X : IProp GF) (Y : backend.Data → IProp GF) :
-    storageReqD (etcdStorage bk) Pk X Y = backend.commitReqD bk.γB bk.P Pk bk.be X Y := by rfl
+    storageReqD (etcdStorage bk) Pk X Y =
+      iprop(□ (X -∗ ∀ D, Y D) ∨ ∃ (W Pkh Sv : IProp GF) (Hk : backend.Data → IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+        backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr Hk ∗ backend.commitReqD bk.γB bk.P Pk Pkh Sv bk.be X Y Pr Hk) := by
+  rfl
+
+/-- (D11 (b) layer 2) **The backend's request at its held resources is the storage's.** -/
+theorem storageReq_of_commitReq (bk : KBReal) (W Pk Pkh Sv X Y : IProp GF)
+    (Pr : GMap GoString backend.BktData → IProp GF) {Hk : backend.Data → IProp GF} :
+    backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr Hk ∗ backend.commitReq bk.γB bk.P Pk Pkh Sv bk.be X Y Pr Hk ⊢
+      storageReq (GF := GF) (etcdStorage bk) Pk X Y := by
+  rw [etcdStorage_req]
+  iintro ⟨#Hb, #Hr⟩
+  iright
+  iexists W, Pkh, Sv, Hk, Pr
+  iframe Hb Hr
+
+/-- (D11 (b) layer 2) **The backend's relational request at its held resources is the storage's.** -/
+theorem storageReqD_of_commitReqD (bk : KBReal) (W Pk Pkh Sv X : IProp GF) (Y : backend.Data → IProp GF)
+    (Pr : GMap GoString backend.BktData → IProp GF) {Hk : backend.Data → IProp GF} :
+    backend.isBackendS bk.γB bk.P W Pk Pkh Sv bk.be Pr Hk ∗ backend.commitReqD bk.γB bk.P Pk Pkh Sv bk.be X Y Pr Hk ⊢
+      storageReqD (GF := GF) (etcdStorage bk) Pk X Y := by
+  rw [etcdStorage_reqD]
+  iintro ⟨#Hb, #Hr⟩
+  iright
+  iexists W, Pkh, Sv, Hk, Pr
+  iframe Hb Hr
 
 theorem etcdStorage_synced (bk : KBReal) (D : backend.Data) :
     storageSynced (GF := GF) (etcdStorage bk) D = backend.bSynced bk.γB D := by rfl
@@ -155,6 +211,11 @@ then opaque at `True`, which left the client no hook to set, no lessor and no `K
     (b : Loc) (D : backend.Data) : IProp GF :=
   iprop(backend.isStopChansE γB P b ∗ K γB ∗ backend.plHook γB func.nil ∗
     backend.rbOwn γB (backend.rbData P D) ∗ backend.rdPool γB P b ∗ backend.rdAuth γB P b)
+
+/-- (D67 step 3b) **The read the real backend's storage lends its hook** is its batch-lock read (`rtHeldBL`). -/
+theorem storageBL_etcd (bk : KBReal) :
+    storageBL (GF := GF) (etcdStorage bk) = backend.rtHeldBL bk.γB bk.P bk.be := by
+  unfold storageBL etcdStorage; rfl
 
 end vocab
 

@@ -52,7 +52,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem bootstrappedCluster.Finalize.wp_proof
+/-- `bootstrappedCluster.Finalize.specPr`: at the batch lock's `Pr` and the hook's `Hk` (`SetBackend.specFresh` and
+`Recover.specFolded` at `Pr d.γB`; the caller's update spent by `SetBackend`). -/
+theorem bootstrappedCluster.Finalize.wp_proofPr
     (hID : membership.RaftCluster.ID.specO (GF := GF) (hG := hG))
     (hSetID : membership.RaftCluster.SetID.spec (GF := GF) (hG := hG))
     (hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG))
@@ -64,13 +66,13 @@ theorem bootstrappedCluster.Finalize.wp_proof
     (hRec : membership.RaftCluster.Recover.specFolded (GF := GF) (hG := hG))
     (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
     (hDFM : bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG)) :
-    bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG) := by
-  intro cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw id cid mem' Ur tg Hf Hr Hbe Hm Hmr Hcl
+    bootstrappedCluster.Finalize.specPr (GF := GF) (hG := hG) := by
+  intro cfg U c s bc sto bk bw d W Pk N D dq dqs dqb dqw id cid mem' Ur tg Pr Hk Hf Hr Hbe Hm Hmr Hcl
   cases Hhw : bw.haveWAL'
   · -- a first start
     obtain ⟨Hok, HiOk, Hid⟩ := Hf Hhw
     simp only [Bool.false_eq_true, ↓reduceIte]
-    wp_start as ⟨#Hzlg, Hc, Hs, Hbk, Hbw, Hcb, Hnew, Hwbt⟩
+    wp_start as ⟨#Hzlg, Hc, Hs, Hbk, Hbw, Hcb, Hnew, Hwbt, Hupd⟩
     ihave %Hlgnn := zapLoggerOk_ne_null $$ Hzlg
     iunfold clusterBuilt at Hcb
     icases Hcb with ⟨%ms, %lgc, %rp, %dp, %Hclnn, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
@@ -137,14 +139,15 @@ theorem bootstrappedCluster.Finalize.wp_proof
           #d.be : GoInterface) : IProp GF) $$ []
     · rw [← Hbe]; iexact Hmblb
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok, HOk⟩
+    icases Hnew with ⟨#HBS, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok, HOk⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at HK
     icases HK with ⟨Htoks, Ho⟩
     iunfold backend.rbOwn at HRB
     (try wp_auto)
     wp_apply (hSB bc.cl' GoInterface.nil mbl cfg.Logger' d (W d.γB) (Pk d.γB) 1 (fun _ => True)
-        (backend.rbData d.P D) (fun _ _ => trivial) Hm Hmr Hcl)
-      $$ [$Hmpkg $Hspkg $Hcbe $Hmblb' $Hmblg $HB $Ho $Hwbt $HRB] as ⟨HclBe, Ho, HRB⟩
+        (backend.rbData d.P D) (Pr d.γB) (fun _ _ => trivial) Hm Hmr Hcl)
+      $$ [$Hmpkg $Hspkg $Hcbe $Hmblb' $Hmblg $HB $Ho $Hwbt $HRB $Hupd] as ⟨HclBe, Ho, HRB⟩
     · ipureintro; exact Hlgnn
     (try wp_auto)
     -- the cluster's lock, from its fields (it is not shared before)
@@ -194,14 +197,13 @@ theorem bootstrappedCluster.Finalize.wp_proof
         iexact Hmtx
       · ipureintro; exact bootGo.memUrls_memMap_dir U _ Hok.2.1
     -- (AR-8) the cluster's `be` field with the apply thread's half of the version slot
-    ihave HclBe : clusterBeOn (GF := GF) bc.cl' d.be $$ [HclBe Hhalf]
-    · iunfold clusterBeOn
+    -- (k0, ledger 2026-12-12, (a′)) at the lock's own URL map (`clusterBeOnU`)
+    ihave HclBe : clusterBeOnU (GF := GF) bc.cl' d.be
+        (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) $$ [HclBe Hhalf]
+    · iunfold clusterBeOnU
       iframe HclBe
-      iunfold membership.rcVerApp
       iexists γcv, false
-      iunfold membership.rcVerAppAt
       iframe Hhalf
-      iexists _
       iunfold membership.isRaftClusterV
       iexact Hmtx
     -- `membership.ValidateMaxLearnerConfig(cfg.MaxLearners, c.cl.Members(), false)`
@@ -244,7 +246,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok HOk]
     · iunfold bootNewPostIn
       isplitr
-      · iexact HB
+      · iexact HBS
       isplitr
       · iexact HSC
       isplitl [Htoks Ho]
@@ -326,7 +328,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     have hRecO := hRec false
     simp only [Bool.false_eq_true, ↓reduceIte] at hRecO
     simp only [↓reduceIte]
-    wp_start as ⟨#Hzlg, Hc, Hs, Hbk, Hbw, Hcb, Hnew, Hwbt⟩
+    wp_start as ⟨#Hzlg, Hc, Hs, Hbk, Hbw, Hcb, Hnew, Hwbt, Hupd⟩
     ihave %Hlgnn := zapLoggerOk_ne_null $$ Hzlg
     iunfold clusterBuiltR at Hcb
     icases Hcb with ⟨%ms, %lgc, %rp, %dp, %Hclnn0, Hclg, #Hlgok, Hlid, Hcid, Hcbe, Hmu, Hver, Hmem0, Hrm,
@@ -367,14 +369,15 @@ theorem bootstrappedCluster.Finalize.wp_proof
           #d.be : GoInterface) : IProp GF) $$ []
     · rw [← Hbe]; iexact Hmblb
     iunfold backend.newPostKM at Hnew
-    icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok, HOk⟩
+    icases Hnew with ⟨#HBS, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok, HOk⟩
+    ihave #HB := backend.isBackendS_isBackend _ _ _ _ _ _ _ _ $$ HBS
     iunfold bootLeft at HK
     icases HK with ⟨Htoks, Ho⟩
     iunfold backend.rbOwn at HRB
     (try wp_auto)
     wp_apply (hSB bc.cl' GoInterface.nil mbl cfg.Logger' d (W d.γB) (Pk d.γB) 1 (fun _ => True)
-        (backend.rbData d.P D) (fun _ _ => trivial) Hm Hmr Hcl)
-      $$ [$Hmpkg $Hspkg $Hcbe $Hmblb' $Hmblg $HB $Ho $Hwbt $HRB] as ⟨HclBe, Ho, HRB⟩
+        (backend.rbData d.P D) (Pr d.γB) (fun _ _ => trivial) Hm Hmr Hcl)
+      $$ [$Hmpkg $Hspkg $Hcbe $Hmblb' $Hmblg $HB $Ho $Hwbt $HRB $Hupd] as ⟨HclBe, Ho, HRB⟩
     · ipureintro; exact Hlgnn
     (try wp_auto)
     -- `if s.wal.haveWAL { c.cl.Recover(api.UpdateCapability); ... }`
@@ -402,7 +405,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       with ⟨HTokC, HTokO⟩
     ihave Hcnn0 : (⌜bc.cl' ≠ null⌝ : IProp GF) $$ []
     · ipureintro; exact Hclnn0
-    wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Himg Hloc Hcl Hm Hmr)
+    wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) (Pr d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Ur Himg Hloc Hcl Hm Hmr)
       $$ [$Hmpkg $Hapkg $Hcnn0 $Hmu $Hlid $Hcc $Hclg $Hlgok $Hmem0 $Hrm $Hrmm $Hver $Hdg $HclBe $HB $Hslot $Ho
         $HRBc $HTokC $HnNC]
       as ⟨HclBe, HRBc, HTokC, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx,
@@ -448,10 +451,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · iunfold membership.isRaftClusterV
       iexact Hmtx
     -- (AR-8) the apply thread's half of the version slot
-    ihave Hva : membership.rcVerApp (GF := GF) bc.cl' $$ [Hhalf]
-    · iunfold membership.rcVerApp
-      iexists γcv, nv
-      iunfold membership.rcVerAppAt
+    ihave Hva : membership.rcVerAppAt (GF := GF) bc.cl' γcv nv $$ [Hhalf]
+    · iunfold membership.rcVerAppAt
       iframe Hhalf
       iexists _
       iexact HrcV
@@ -474,12 +475,17 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · iapply typedPointsto_combine _ _ _ Hbknn
       simp only [TypedPointsto.typedPointstoDef]
       iframe
-    wp_apply (hDFM c s bc sto bk dq dqs dqb) $$ [Hc Hs Hbk Hva] as %b ⟨Hc, Hs, Hbk, Hva, %Hb⟩
+    wp_apply (hDFM c s bc sto bk dq dqs dqb γcv nv) $$ [Hc Hs Hbk Hva] as %b ⟨Hc, Hs, Hbk, Hva, %Hb⟩
     · iframe Hc Hs Hbk Hva; iframe #
     -- (AR-8) the cluster's `be` field with the apply thread's half of the version slot
-    ihave HclBe : clusterBeOn (GF := GF) bc.cl' d.be $$ [HclBe Hva]
-    · iunfold clusterBeOn
-      iframe HclBe Hva
+    -- (k0, ledger 2026-12-12, (a′)) at the lock's own URL map `Ur` (`clusterBeOnU`)
+    ihave HclBe : clusterBeOnU (GF := GF) bc.cl' d.be Ur $$ [HclBe Hva]
+    · iunfold clusterBeOnU
+      iframe HclBe
+      iunfold membership.rcVerAppAt at Hva
+      icases Hva with ⟨-, Hhalf⟩
+      iexists γcv, nv
+      iframe Hhalf HrcV
     rw [Hb Hbx]
     (try wp_auto)
     -- `membership.ValidateMaxLearnerConfig(cfg.MaxLearners, c.cl.Members(), false)`
@@ -511,7 +517,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok HOk]
     · iunfold bootNewPostIn
       isplitr
-      · iexact HB
+      · iexact HBS
       isplitr
       · iexact HSC
       isplitl [Htoks Ho]
@@ -577,6 +583,23 @@ theorem bootstrappedCluster.Finalize.wp_proof
       ipureintro; exact Hclnn0
     · ileft
       ipureintro; exact herr
+
+/-- `bootstrappedCluster.Finalize.spec`, `wp_proofPr` at `Pr := True`, `Hk := True`. -/
+theorem bootstrappedCluster.Finalize.wp_proof
+    (hID : membership.RaftCluster.ID.specO (GF := GF) (hG := hG))
+    (hSetID : membership.RaftCluster.SetID.spec (GF := GF) (hG := hG))
+    (hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG))
+    (hSB : membership.RaftCluster.SetBackend.specFresh (GF := GF) (hG := hG))
+    (hMembers : membership.RaftCluster.Members.spec (GF := GF) (hG := hG))
+    (hVMLC : membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG))
+    (hIIR : membership.RaftCluster.IsIDRemoved.spec (GF := GF) (hG := hG))
+    (hRows : bootClusterRows.spec (GF := GF) (hG := hG))
+    (hRec : membership.RaftCluster.Recover.specFolded (GF := GF) (hG := hG))
+    (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
+    (hDFM : bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG)) :
+    bootstrappedCluster.Finalize.spec (GF := GF) (hG := hG) :=
+  bootstrappedCluster.Finalize.spec_of_specPr
+    (bootstrappedCluster.Finalize.wp_proofPr hID hSetID hNMB hSB hMembers hVMLC hIIR hRows hRec hV hDFM)
 
 end proof
 

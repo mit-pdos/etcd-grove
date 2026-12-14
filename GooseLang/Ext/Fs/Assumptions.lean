@@ -55,14 +55,14 @@ all it announced*. A change that landed short (a short `pwrite`, or one that fai
 leaves the page cache in a state that is no stamp's, and this assumption excludes a crash that keeps
 such a state in a covered sector, as it excludes a sector torn by writeback.
 
-An assumption on executions, not a property of Linux: on configuration C one `pwrite` can reach disk
+An assumption on executions, not a property of Linux: on the stock-ext4 configuration one `pwrite` can reach disk
 torn mid-sector (`notes/axiom-review/fs-v2-r6/e2e/`, mechanisms A and B). It is assumed only where
 a client relies on it, etcd's WAL (`decoder.go`'s `isTornEntry` takes a torn tail to leave whole
 sectors of zeros), as a known limitation (`notes/STATUS.md`, "Known limitations";
 `nonissues/etcd-wal-torn-tail-mid-sector.md`; `examples/osfs/semantics/assumption_sector_whole.go`).
 For the WAL (one appender, each `pwrite` over preallocated zeros, a short write retried by Go's
 loop) it says what `isTornEntry` needs: a torn tail sector is a sector of zeros or one write's.
-Evidence: none that it holds; the WAL test on C (`notes/axiom-review/fs-v2-r6/wal/`) caught no
+Evidence: none that it holds; the WAL test on the stock-ext4 configuration (`notes/axiom-review/fs-v2-r6/wal/`) caught no
 tail torn mid-sector on disk in 202 crash images, but the mechanisms that would tear one are
 present in the WAL's code. A crash that keeps every covered byte as of its last sync satisfies it
 (`m = 0`), so it never leaves a state without a crash. -/
@@ -90,7 +90,8 @@ other operation is: not the first steps of a change (which make no system call a
 `mmap`/`munmap`, `fallocate(KEEP_SIZE)`, `lstat` (`LstatDir`: its outcome does not tell a failed
 `lstat` of a directory from a non-directory, so there is no success to name), the model's queries
 (`PathKind`, `FdKind`: one answer from each state, nothing to exclude), or the calls on a directory
-outside the roots' trees. The OFD lock requests (`OfdLock`) and the directory reads (`DirReadNext`)
+outside the roots' trees. A zero-byte `write(2)` (`WriteEmpty`, 2026-12-11, etcd-grove#92, pending
+review) is covered on a writable fd of a covered inode only: on a read-only one Linux answers `EBADF`. The OFD lock requests (`OfdLock`) and the directory reads (`DirReadNext`)
 are covered on an fd of a covered inode (since 2026-11-19), a lock call only when it is blocking
 (`fcntl(F_OFD_SETLKW)`): a non-blocking one may fail with `EAGAIN` whatever the model's locks
 (`LockStep`, `locks_spurious_eagain.go`); a covered blocking one ends with errno 0 or waits (its wait, a
@@ -105,6 +106,7 @@ def IoCovers (S : IoSet) (o : String) (v : val) (st : OsState) : Prop :=
   | "Fsync" | "Close" | "Fstat" =>
       ∃ (fd : w64) (d : OsFd), v = #fd ∧ FdOpen st fd d ∧ S.ino st d.ino
   | "PRead" => ∃ (fd : w64) (d : OsFd) (w : val), v = PairV (#fd) w ∧ FdOpen st fd d ∧ S.ino st d.ino
+  | "WriteEmpty" => ∃ (fd : w64) (d : OsFd), v = #fd ∧ FdOpen st fd d ∧ d.writable ∧ S.ino st d.ino
   | "PWriteFinish" | "FtruncateFinish" | "FallocFinish" =>
       ∃ (t : Nat) (c : OsChange), v = osTokV t ∧ st.proc.inflight !! t = some c ∧ S.ino st c.ino
   | "DirSync" | "DirClose" =>
@@ -191,7 +193,10 @@ end noIoErr
 `S` covers (`IoCovers`) has errno 0 whenever the semantics has an outcome with errno 0 for that call
 from that state (`ErrnoZero`). It excludes, on those files: a failing `fsync`/`fdatasync` (`EIO`,
 `ENOSPC`, `EDQUOT`); a `pwrite` ending with an errno (`EIO`, `ENOSPC`, `EDQUOT`, `EINTR`) where a write
-of at least one byte could land (its offset below `maxBytes`, or no data); a failing `ftruncate` or
+of at least one byte could land (its offset below `maxBytes`, or no data); a failing zero-byte `write(2)`
+on a writable fd of a covered file (`WriteEmpty`, since 2026-12-11, etcd-grove#92, pending review: the
+errors `write(2)` may detect for it are this assumption's (`EIO`, `ENOSPC`, `EDQUOT`, `EINTR`, `EPERM`)
+or `EBADF` on an fd not open for writing, which is not covered; measured, `model_os_writefile.go`); a failing `ftruncate` or
 `fallocate` of a size up to `maxBytes`; a failing `fstat`, `pread` or `close` of a covered file, or
 `fsync`/`close` of a covered directory; a failing `open`, `rename`, `mkdir`, `unlink` or `rmdir`
 on a covered path that fits (`PathFits`), and (since 2026-12-06, #88, pending review) a failing
@@ -227,7 +232,7 @@ error, the filesystem has room for these files, the kernel has memory for their 
 no signal interrupts these calls; and no other process locks or unlocks them, through any description
 (its own open, or a copy of the program's: `pidfd_getfd`, `SCM_RIGHTS`) (as the semantics' lock rule
 already takes the roots' files to be the process's own, `examples/osfs/semantics/locks_ofd.go`)
-(`examples/osfs/semantics/assumption_no_io_err.go`). **Permissions** (configuration C's environment,
+(`examples/osfs/semantics/assumption_no_io_err.go`). **Permissions** (the stock-ext4 configuration's environment,
 `Impl.lean`'s "Environment"; 2026-11-19, the user's approvals via etcd-grove-03): the process may search
 every ancestor of a root and search, read and write every covered directory, and read and write every
 covered file (no `EACCES`, on the walk, on an `open` for writing, or on an `open`/`openat` of a directory,
@@ -259,7 +264,7 @@ initial state: no translated code can set an ACL (`syscall.Setxattr`, `syscall.R
 `unix.Setxattr`, `unix.Lsetxattr`, `unix.Fsetxattr` and the raw `syscall.Syscall`/`Syscall6`/`RawSyscall`
 are names only: `Code/syscall/chunk0.lean`, `Code/golang_org/x/sys/unix/chunk0.lean`; Perennial's own
 `syscall` translation too, `Perennial/Code/syscall/chunk0.lean`).
-**Fds and locks** (configuration C's environment too; 2026-11-19, the user's decisions on the attack's
+**Fds and locks** (the stock-ext4 configuration's environment too; 2026-11-19, the user's decisions on the attack's
 findings F2' and F1'): at every `open` and `openat` (`os.RemoveAll` holding one fd per directory level,
 this bounds the depth of the trees it removes) the process holds fewer fds than its `RLIMIT_NOFILE` soft limit
 and the system's open files are below `fs.file-max` (no `EMFILE`/`ENFILE`; measured as a contrast:

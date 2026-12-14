@@ -1743,6 +1743,17 @@ structure AuthSess where
 /-- A session that has written nothing. -/
 def AuthSess.init : AuthSess := ⟨.idle, .idle⟩
 
+/-- **One write of an auth session** (D11 (b) slice 4, 2026-12-12, ledger "the auth session's per-write right
+`RbA`", (A′)): what each write clause of the backend's batch transaction puts or deletes, at the store's level;
+the realization reads each as the one key of the auth buckets it writes (`authReal.authWrEff`). -/
+inductive AuthWr where
+  | putUser (ur : UserRec)
+  | delUser (name : GoString)
+  | putRole (name : GoString) (rr : RoleRec)
+  | delRole (name : GoString)
+  | saveEnabled (b : Bool)
+  | saveRev (rev : w64)
+
 /-- **The batch transaction's lock token** `Lk st X`: the backend's auth buckets hold the state
 `st` (pending: the transaction's writes change it), `X` is given back at `Unlock`. The batch
 transaction `ti` (an `AuthBatchTx`; a contract, as the lessor's `leaseBatchTx`) with the hook `P
@@ -1788,40 +1799,42 @@ bound is fatal (`lg.Fatal`, an exit: the call does not return,
 (`real_batchTxLkR`) shows needs no premise. (#89, 2026-12-04: until then `NewAuthStore`'s axiom took the
 opaque premise `authRecordsFit` for it, which no proof used.) -/
 def authBatchTxLk (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF) : IProp GF :=
+    (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF)
+    (RbA : AuthWr → IProp GF := fun _ => iprop(True))
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(□ (∀ (hs : List AuthState) (Pre Q Post : IProp GF),
-      {{ srvApi.csContractA P f Pre Q Post ∗ T ∗ authOwn M hs }}
+      {{ srvApi.csContractA P f Pre Q Post BL ∗ T ∗ authOwn M hs }}
         (App (Val #(methods ti.ty go!"Lock" ti.v)) (Val #()))
       {{ RET #(); ∃ st : AuthState, Lk st Post ∗ Sw AuthSess.init ∗ authOwnF M hs ∗
           ⌜histLast M hs st⌝ }}) ∗
     □ (∀ X : IProp GF, authReaderOk ti (fun st => Lk st X)) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (u : Loc) (ur : UserRec) (w : AuthSess),
-      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownUser u ur ∗
+      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownUser u ur ∗ RbA (.putUser ur) ∗
           ⌜w.users ≠ .dels ∧ ur.roles.Pairwise go.GoStringLt ∧ 0 < ur.name.length ∧
             ur.name.length ≤ backend.maxKeySize ∧ ∀ x ∈ ur.roles, utf8Valid x⌝ }}
         (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #u))
       {{ RET #(); Lk (putUserRec st ur) X ∗ Sw { w with users := .puts } ∗
           ownUser u ur }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (name : GoString) (w : AuthSess),
-      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ⌜w.users ≠ .puts⌝ }}
+      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ RbA (.delUser name) ∗ ⌜w.users ≠ .puts⌝ }}
         (App (Val #(methods ti.ty go!"UnsafeDeleteUser" ti.v)) (Val #name))
       {{ RET #(); Lk (delUser st name) X ∗ Sw { w with users := .dels } }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (r : Loc) (rr : RoleRec) (ps : Role) (w : AuthSess),
-      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownRole r rr ∗
+      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownRole r rr ∗ RbA (.putRole rr.name rr) ∗
           ⌜w.roles ≠ .dels ∧ 0 < rr.name.length ∧ rr.name.length ≤ backend.maxKeySize ∧
             rr.toRole = ps ∧ ps.Pairwise permLt⌝ }}
         (App (Val #(methods ti.ty go!"UnsafePutRole" ti.v)) (Val #r))
       {{ RET #(); Lk (putRole st rr.name ps) X ∗ Sw { w with roles := .puts } ∗ ownRole r rr }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (name : GoString) (w : AuthSess),
-      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ⌜w.roles ≠ .puts⌝ }}
+      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ RbA (.delRole name) ∗ ⌜w.roles ≠ .puts⌝ }}
         (App (Val #(methods ti.ty go!"UnsafeDeleteRole" ti.v)) (Val #name))
       {{ RET #(); Lk { st with roles := GMap.delete name st.roles } X ∗
           Sw { w with roles := .dels } }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (b : Bool),
-      {{ Lk st X ∗ ⧗ 1 }} (App (Val #(methods ti.ty go!"UnsafeSaveAuthEnabled" ti.v)) (Val #b))
+      {{ Lk st X ∗ ⧗ 1 ∗ RbA (.saveEnabled b) }} (App (Val #(methods ti.ty go!"UnsafeSaveAuthEnabled" ti.v)) (Val #b))
       {{ RET #(); Lk { st with enabled := b } X }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (rev : w64),
-      {{ Lk st X ∗ ⧗ 1 }} (App (Val #(methods ti.ty go!"UnsafeSaveAuthRevision" ti.v)) (Val #rev))
+      {{ Lk st X ∗ ⧗ 1 ∗ RbA (.saveRev rev) }} (App (Val #(methods ti.ty go!"UnsafeSaveAuthRevision" ti.v)) (Val #rev))
       {{ RET #(); Lk { st with revision := uint.nat rev } X }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (hs : List AuthState) (w : AuthSess),
       {{ Lk st X ∗ Sw w ∗ authOwnF M hs ∗ ⌜histLast M hs st⌝ ∗ Wb ∗ Wb }}
@@ -1839,8 +1852,8 @@ def authBatchTxLk (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc
       {{ (r : Loc), RET #r; Lk st X ∗ roleOutX r st name }}))
 
 instance authBatchTxLk_persistent (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc)
-    (T Wb : IProp GF) (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF) :
-    Persistent (authBatchTxLk ti M P f T Wb Lk Sw) := by
+    (T Wb : IProp GF) (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF)
+    (RbA : AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) : Persistent (authBatchTxLk ti M P f T Wb Lk Sw RbA BL) := by
   unfold authBatchTxLk; infer_instance
 
 /-- **The backend's batch transaction's lock** (the auth plan's S4f, 2026-10-25; what the real
@@ -1851,39 +1864,41 @@ state. A real backend meets it with `∃ st, buckets(st) ∗ authLockI M st` amo
 lock protects; the store's view (`authBatchTxLk`) follows by joining the share with the admin
 side's authority (`authBatchTxLk_of_R`). -/
 def authBatchTxLkR (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
-    (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF) : IProp GF :=
+    (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF)
+    (RbA : AuthWr → IProp GF := fun _ => iprop(True))
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(□ (∀ (Pre Q Post : IProp GF),
-      {{ srvApi.csContractA P f Pre Q Post ∗ T }}
+      {{ srvApi.csContractA P f Pre Q Post BL ∗ T }}
         (App (Val #(methods ti.ty go!"Lock" ti.v)) (Val #()))
       {{ RET #(); ∃ st : AuthState, Lk st Post ∗ Sw AuthSess.init ∗ authLockI M st }}) ∗
     □ (∀ X : IProp GF, authReaderOk ti (fun st => Lk st X)) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (u : Loc) (ur : UserRec) (w : AuthSess),
-      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownUser u ur ∗
+      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownUser u ur ∗ RbA (.putUser ur) ∗
           ⌜w.users ≠ .dels ∧ ur.roles.Pairwise go.GoStringLt ∧ 0 < ur.name.length ∧
             ur.name.length ≤ backend.maxKeySize ∧ ∀ x ∈ ur.roles, utf8Valid x⌝ }}
         (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #u))
       {{ RET #(); Lk (putUserRec st ur) X ∗ Sw { w with users := .puts } ∗
           ownUser u ur }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (name : GoString) (w : AuthSess),
-      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ⌜w.users ≠ .puts⌝ }}
+      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ RbA (.delUser name) ∗ ⌜w.users ≠ .puts⌝ }}
         (App (Val #(methods ti.ty go!"UnsafeDeleteUser" ti.v)) (Val #name))
       {{ RET #(); Lk (delUser st name) X ∗ Sw { w with users := .dels } }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (r : Loc) (rr : RoleRec) (ps : Role) (w : AuthSess),
-      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownRole r rr ∗
+      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownRole r rr ∗ RbA (.putRole rr.name rr) ∗
           ⌜w.roles ≠ .dels ∧ 0 < rr.name.length ∧ rr.name.length ≤ backend.maxKeySize ∧
             rr.toRole = ps ∧ ps.Pairwise permLt⌝ }}
         (App (Val #(methods ti.ty go!"UnsafePutRole" ti.v)) (Val #r))
       {{ RET #(); Lk (putRole st rr.name ps) X ∗ Sw { w with roles := .puts } ∗ ownRole r rr }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (name : GoString) (w : AuthSess),
-      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ⌜w.roles ≠ .puts⌝ }}
+      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ RbA (.delRole name) ∗ ⌜w.roles ≠ .puts⌝ }}
         (App (Val #(methods ti.ty go!"UnsafeDeleteRole" ti.v)) (Val #name))
       {{ RET #(); Lk { st with roles := GMap.delete name st.roles } X ∗
           Sw { w with roles := .dels } }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (b : Bool),
-      {{ Lk st X ∗ ⧗ 1 }} (App (Val #(methods ti.ty go!"UnsafeSaveAuthEnabled" ti.v)) (Val #b))
+      {{ Lk st X ∗ ⧗ 1 ∗ RbA (.saveEnabled b) }} (App (Val #(methods ti.ty go!"UnsafeSaveAuthEnabled" ti.v)) (Val #b))
       {{ RET #(); Lk { st with enabled := b } X }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (rev : w64),
-      {{ Lk st X ∗ ⧗ 1 }} (App (Val #(methods ti.ty go!"UnsafeSaveAuthRevision" ti.v)) (Val #rev))
+      {{ Lk st X ∗ ⧗ 1 ∗ RbA (.saveRev rev) }} (App (Val #(methods ti.ty go!"UnsafeSaveAuthRevision" ti.v)) (Val #rev))
       {{ RET #(); Lk { st with revision := uint.nat rev } X }}) ∗
     □ (∀ (st : AuthState) (X : IProp GF) (w : AuthSess),
       {{ Lk st X ∗ Sw w ∗ authLockI M st ∗ Wb ∗ Wb }}
@@ -1901,19 +1916,20 @@ def authBatchTxLkR (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFun
       {{ (r : Loc), RET #r; Lk st X ∗ roleOutX r st name }}))
 
 instance authBatchTxLkR_persistent (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc)
-    (T Wb : IProp GF) (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF) :
-    Persistent (authBatchTxLkR ti M P f T Wb Lk Sw) := by
+    (T Wb : IProp GF) (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF)
+    (RbA : AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) : Persistent (authBatchTxLkR ti M P f T Wb Lk Sw RbA BL) := by
   unfold authBatchTxLkR; infer_instance
 
 /-- **The backend's batch transaction** `tx` (a contract): some lock token (`authBatchTxLk`). -/
-def authBatchTxOk (tx : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF) :
-    IProp GF :=
+def authBatchTxOk (tx : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
+    (RbA : AuthWr → IProp GF := fun _ => iprop(True))
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(∃ ti : GoInterfaceOk, ⌜tx = GoInterface.ok ti⌝ ∗
     ∃ (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF),
-      authBatchTxLk ti M P f T Wb Lk Sw)
+      authBatchTxLk ti M P f T Wb Lk Sw RbA BL)
 
 instance authBatchTxOk_persistent (tx : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc)
-    (T Wb : IProp GF) : Persistent (authBatchTxOk tx M P f T Wb) := by
+    (T Wb : IProp GF) (RbA : AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) : Persistent (authBatchTxOk tx M P f T Wb RbA BL) := by
   unfold authBatchTxOk; infer_instance
 
 /-- What `GetAllUsers()` returns of the state `st` (the auth plan's E2j): a slice of messages, one
@@ -1962,8 +1978,8 @@ keeps the token and the authority.
   `Unlock()`: `LockInsideApply` runs the hook, so the hook's post `Post`): its read
   transaction's twin panics (`nonissues/etcd-auth-readtx-getallroles-panics.md`), the batch
   transaction's range of the roles' bucket does not. -/
-def authBackendReads (bi : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF) :
-    IProp GF :=
+def authBackendReads (bi : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(□ (∀ (hs : List AuthState) (name : GoString),
       {{ T ∗ authOwn M hs }} (App (Val #(methods bi.ty go!"GetUser" bi.v)) (Val #name))
       {{ (u : Loc), RET #u; T ∗ authOwn M hs ∗
@@ -1977,13 +1993,13 @@ def authBackendReads (bi : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoF
       {{ (s : GoSlice), RET #s; T ∗ authOwn M hs ∗
           ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ usersOut s sta }}) ∗
     □ (∀ (hs : List AuthState) (Pre Q Post : IProp GF),
-      {{ srvApi.csContractA P f Pre Q Post ∗ T ∗ Wb ∗ Wb ∗ authOwn M hs }}
+      {{ srvApi.csContractA P f Pre Q Post BL ∗ T ∗ Wb ∗ Wb ∗ authOwn M hs }}
         (App (Val #(methods bi.ty go!"GetAllRoles" bi.v)) (Val #()))
       {{ (s : GoSlice), RET #s; Post ∗ T ∗ authOwn M hs ∗
           ∃ sta : AuthState, ⌜histLast M hs sta⌝ ∗ rolesOut s sta }}))
 
 instance authBackendReads_persistent (bi : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc)
-    (T Wb : IProp GF) : Persistent (authBackendReads (GF := GF) bi M P f T Wb) := by
+    (T Wb : IProp GF) (BL : Loc → backend.RView → IProp GF) : Persistent (authBackendReads (GF := GF) bi M P f T Wb BL) := by
   unfold authBackendReads; infer_instance
 
 /-- **The auth backend's write side** `be` (an `AuthBackend`; a contract, as the lessor's
@@ -1991,28 +2007,30 @@ instance authBackendReads_persistent (bi : GoInterfaceOk) (M : AuthMode) (P : IP
 batch transaction (`authBatchTxOk`), `ForceCommit()` keeps the token and spends a write-back token
 `Wb` (auth-schema-fix F1: the backend's `ForceCommit` commits, which writes back), and its reads
 (`authBackendReads`; `GetAllRoles`, a batch transaction, spends two, as `Unlock`). -/
-def authWBackendOk (be : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF) :
-    IProp GF :=
+def authWBackendOk (be : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
+    (RbA : AuthWr → IProp GF := fun _ => iprop(True))
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(∃ bi : GoInterfaceOk, ⌜be = GoInterface.ok bi⌝ ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"BatchTx" bi.v)) (Val #()))
-      {{ (tx : GoInterface), RET #tx; authBatchTxOk tx M P f T Wb }}) ∗
+      {{ (tx : GoInterface), RET #tx; authBatchTxOk tx M P f T Wb RbA BL }}) ∗
     □ ({{ T ∗ Wb }} (App (Val #(methods bi.ty go!"ForceCommit" bi.v)) (Val #())) {{ RET #(); T }}) ∗
-    authBackendReads bi M P f T Wb)
+    authBackendReads bi M P f T Wb BL)
 
 instance authWBackendOk_persistent (be : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc)
-    (T Wb : IProp GF) : Persistent (authWBackendOk be M P f T Wb) := by
+    (T Wb : IProp GF) (RbA : AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) : Persistent (authWBackendOk be M P f T Wb RbA BL) := by
   unfold authWBackendOk; infer_instance
 
 /-- **The backend's batch transaction** `tx` as the backend states it (the auth plan's S4f): some
 lock token of the backend's contract (`authBatchTxLkR`). -/
-def authBatchTxOkR (tx : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF) :
-    IProp GF :=
+def authBatchTxOkR (tx : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
+    (RbA : AuthWr → IProp GF := fun _ => iprop(True))
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(∃ ti : GoInterfaceOk, ⌜tx = GoInterface.ok ti⌝ ∗
     ∃ (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF),
-      authBatchTxLkR ti M P f T Wb Lk Sw)
+      authBatchTxLkR ti M P f T Wb Lk Sw RbA BL)
 
 instance authBatchTxOkR_persistent (tx : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc)
-    (T Wb : IProp GF) : Persistent (authBatchTxOkR tx M P f T Wb) := by
+    (T Wb : IProp GF) (RbA : AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) : Persistent (authBatchTxOkR tx M P f T Wb RbA BL) := by
   unfold authBatchTxOkR; infer_instance
 
 /-- **The auth backend's write side as the backend states it** (the auth plan's S4f, 2026-10-25;
@@ -2021,23 +2039,25 @@ the provisional boundary D22 discharges, `notes/decisions.md`, "S4f of the auth 
 history's lock share under its lock); its reads (`authBackendReads`) as the store's view's. (Until
 E2j this said `GetUser` was schema's batch transaction, `Lock()`, `UnsafeGetUser`, `Unlock()`; it
 is the read transaction, `schema/auth_users.go`.) -/
-def authWBackendOkR (be : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF) :
-    IProp GF :=
+def authWBackendOkR (be : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
+    (RbA : AuthWr → IProp GF := fun _ => iprop(True))
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(∃ bi : GoInterfaceOk, ⌜be = GoInterface.ok bi⌝ ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"BatchTx" bi.v)) (Val #()))
-      {{ (tx : GoInterface), RET #tx; authBatchTxOkR tx M P f T Wb }}) ∗
+      {{ (tx : GoInterface), RET #tx; authBatchTxOkR tx M P f T Wb RbA BL }}) ∗
     □ ({{ T ∗ Wb }} (App (Val #(methods bi.ty go!"ForceCommit" bi.v)) (Val #())) {{ RET #(); T }}) ∗
-    authBackendReads bi M P f T Wb)
+    authBackendReads bi M P f T Wb BL)
 
 instance authWBackendOkR_persistent (be : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc)
-    (T Wb : IProp GF) : Persistent (authWBackendOkR be M P f T Wb) := by
+    (T Wb : IProp GF) (RbA : AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) : Persistent (authWBackendOkR be M P f T Wb RbA BL) := by
   unfold authWBackendOkR; infer_instance
 
 /-- **The store's view of the backend's lock** (the auth plan's S4f): `Lock()` joins the lock's
 share with the admin side's authority, `Unlock()` splits it off again. -/
 theorem authBatchTxLk_of_R (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc)
-    (T Wb : IProp GF) (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF) :
-    authBatchTxLkR (GF := GF) ti M P f T Wb Lk Sw ⊢ authBatchTxLk ti M P f T Wb Lk Sw := by
+    (T Wb : IProp GF) (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF)
+    (RbA : AuthWr → IProp GF := fun _ => iprop(True)) (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) :
+    authBatchTxLkR (GF := GF) ti M P f T Wb Lk Sw RbA BL ⊢ authBatchTxLk ti M P f T Wb Lk Sw RbA BL := by
   iintro #H
   iunfold authBatchTxLkR at H
   icases H with ⟨#HL, #HRd, #H1, #H2, #H3, #H4, #H5, #H6, #HU, #H7, #H8⟩
@@ -2060,7 +2080,8 @@ theorem authBatchTxLk_of_R (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f
   iframe HX HT Hown
 
 theorem authBatchTxOk_of_R (tx : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc)
-    (T Wb : IProp GF) : authBatchTxOkR (GF := GF) tx M P f T Wb ⊢ authBatchTxOk tx M P f T Wb := by
+    (T Wb : IProp GF) (RbA : AuthWr → IProp GF := fun _ => iprop(True)) (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) :
+    authBatchTxOkR (GF := GF) tx M P f T Wb RbA BL ⊢ authBatchTxOk tx M P f T Wb RbA BL := by
   iintro H
   iunfold authBatchTxOkR at H
   icases H with ⟨%ti, %Hti, %Lk, %Sw, #H⟩
@@ -2069,12 +2090,13 @@ theorem authBatchTxOk_of_R (tx : GoInterface) (M : AuthMode) (P : IProp GF) (f :
   isplitr
   · ipureintro; exact Hti
   iexists Lk, Sw
-  iapply authBatchTxLk_of_R $$ H
+  iapply (authBatchTxLk_of_R (RbA := RbA) (BL := BL)) $$ H
 
 /-- **The store's view of the backend's write side** (the auth plan's S4f): its transactions
 seen through `authBatchTxOk_of_R`. -/
 theorem authWBackendOk_of_R (be : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc)
-    (T Wb : IProp GF) : authWBackendOkR (GF := GF) be M P f T Wb ⊢ authWBackendOk be M P f T Wb := by
+    (T Wb : IProp GF) (RbA : AuthWr → IProp GF := fun _ => iprop(True)) (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) :
+    authWBackendOkR (GF := GF) be M P f T Wb RbA BL ⊢ authWBackendOk be M P f T Wb RbA BL := by
   iintro H
   iunfold authWBackendOkR at H
   icases H with ⟨%bi, %Hbi, #HB, #HFC, #HGU⟩
@@ -2089,28 +2111,156 @@ theorem authWBackendOk_of_R (be : GoInterface) (M : AuthMode) (P : IProp GF) (f 
   inext
   iintro %tx Htx
   iapply HΦ
-  iapply authBatchTxOk_of_R $$ Htx
+  iapply (authBatchTxOk_of_R (RbA := RbA) (BL := BL)) $$ Htx
+
+/-- (D67 step 3b) **A batch transaction's lock at a lent read is one at the default**: its `Lock()` takes a contract
+at `BL`, which the default contract lends (`srvApi.csContractA_lend`, the hook does not read). For the boundary of a
+caller not yet ported to the real read. -/
+theorem authBatchTxLk_unlend (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc)
+    (T Wb : IProp GF) (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF)
+    (RbA : AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) :
+    authBatchTxLk (GF := GF) ti M P f T Wb Lk Sw RbA BL ⊢ authBatchTxLk ti M P f T Wb Lk Sw RbA := by
+  iintro #H
+  iunfold authBatchTxLk at H
+  icases H with ⟨#HL, #Hr⟩
+  iunfold authBatchTxLk
+  isplitl []
+  · iintro !> %hs %Pre %Q %Post %Φ !> ⟨Hcs, HT, Hown⟩ HΦ
+    ihave Hcs := srvApi.csContractA_lend P f Pre Q Post BL $$ Hcs
+    iapply HL $$ %hs %Pre %Q %Post [$Hcs $HT $Hown]
+    iexact HΦ
+  iexact Hr
+
+theorem authBatchTxOk_unlend (tx : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc)
+    (T Wb : IProp GF) (RbA : AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) :
+    authBatchTxOk (GF := GF) tx M P f T Wb RbA BL ⊢ authBatchTxOk tx M P f T Wb RbA := by
+  iintro H
+  iunfold authBatchTxOk at H
+  icases H with ⟨%ti, %Hti, %Lk, %Sw, #H⟩
+  iunfold authBatchTxOk
+  iexists ti
+  isplitr
+  · ipureintro; exact Hti
+  iexists Lk, Sw
+  iapply authBatchTxLk_unlend $$ H
+
+/-- (D67 step 3b) **The backend's reads at a lent read are ones at the default** (`GetAllRoles`' contract lent). -/
+theorem authBackendReads_unlend (bi : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc)
+    (T Wb : IProp GF) (BL : Loc → backend.RView → IProp GF) :
+    authBackendReads (GF := GF) bi M P f T Wb BL ⊢ authBackendReads bi M P f T Wb := by
+  iintro #H
+  iunfold authBackendReads at H
+  icases H with ⟨#H1, #H2, #H3, #H4⟩
+  iunfold authBackendReads
+  isplitr
+  · iexact H1
+  isplitr
+  · iexact H2
+  isplitr
+  · iexact H3
+  iintro !> %hs %Pre %Q %Post %Φ !> ⟨Hcs, HT, Hw1, Hw2, Hown⟩ HΦ
+  ihave Hcs := srvApi.csContractA_lend P f Pre Q Post BL $$ Hcs
+  iapply H4 $$ %hs %Pre %Q %Post [$Hcs $HT $Hw1 $Hw2 $Hown]
+  iexact HΦ
+
+/-- (D67 step 3b) **The auth backend's write side at a lent read is one at the default** (`authBatchTxOk_unlend`,
+`authBackendReads_unlend`). -/
+theorem authWBackendOk_unlend (be : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc)
+    (T Wb : IProp GF) (RbA : AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) :
+    authWBackendOk (GF := GF) be M P f T Wb RbA BL ⊢ authWBackendOk be M P f T Wb RbA := by
+  iintro H
+  iunfold authWBackendOk at H
+  icases H with ⟨%bi, %Hbi, #HB, #HFC, #HGU⟩
+  iunfold authWBackendOk
+  iexists bi
+  isplitr
+  · ipureintro; exact Hbi
+  isplitr
+  · iintro !> %Φ !> - HΦ
+    iapply HB $$ []
+    · itrivial
+    inext
+    iintro %tx Htx
+    iapply HΦ
+    iapply authBatchTxOk_unlend $$ Htx
+  iframe HFC
+  iapply authBackendReads_unlend $$ HGU
+
+/-- (D67 step 3b) `authBatchTxLk_unlend` for the backend's statement (`authBatchTxLkR`). -/
+theorem authBatchTxLkR_unlend (ti : GoInterfaceOk) (M : AuthMode) (P : IProp GF) (f : GoFunc)
+    (T Wb : IProp GF) (Lk : AuthState → IProp GF → IProp GF) (Sw : AuthSess → IProp GF)
+    (RbA : AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) :
+    authBatchTxLkR (GF := GF) ti M P f T Wb Lk Sw RbA BL ⊢ authBatchTxLkR ti M P f T Wb Lk Sw RbA := by
+  iintro #H
+  iunfold authBatchTxLkR at H
+  icases H with ⟨#HL, #Hr⟩
+  iunfold authBatchTxLkR
+  isplitl []
+  · iintro !> %Pre %Q %Post %Φ !> ⟨Hcs, HT⟩ HΦ
+    ihave Hcs := srvApi.csContractA_lend P f Pre Q Post BL $$ Hcs
+    iapply HL $$ %Pre %Q %Post [$Hcs $HT]
+    iexact HΦ
+  iexact Hr
+
+theorem authBatchTxOkR_unlend (tx : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc)
+    (T Wb : IProp GF) (RbA : AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) :
+    authBatchTxOkR (GF := GF) tx M P f T Wb RbA BL ⊢ authBatchTxOkR tx M P f T Wb RbA := by
+  iintro H
+  iunfold authBatchTxOkR at H
+  icases H with ⟨%ti, %Hti, %Lk, %Sw, #H⟩
+  iunfold authBatchTxOkR
+  iexists ti
+  isplitr
+  · ipureintro; exact Hti
+  iexists Lk, Sw
+  iapply authBatchTxLkR_unlend $$ H
+
+/-- (D67 step 3b) `authWBackendOk_unlend` for the backend's statement (`authWBackendOkR`). -/
+theorem authWBackendOkR_unlend (be : GoInterface) (M : AuthMode) (P : IProp GF) (f : GoFunc)
+    (T Wb : IProp GF) (RbA : AuthWr → IProp GF) (BL : Loc → backend.RView → IProp GF) :
+    authWBackendOkR (GF := GF) be M P f T Wb RbA BL ⊢ authWBackendOkR be M P f T Wb RbA := by
+  iintro H
+  iunfold authWBackendOkR at H
+  icases H with ⟨%bi, %Hbi, #HB, #HFC, #HGU⟩
+  iunfold authWBackendOkR
+  iexists bi
+  isplitr
+  · ipureintro; exact Hbi
+  isplitr
+  · iintro !> %Φ !> - HΦ
+    iapply HB $$ []
+    · itrivial
+    inext
+    iintro %tx Htx
+    iapply HΦ
+    iapply authBatchTxOkR_unlend $$ Htx
+  iframe HFC
+  iapply authBackendReads_unlend $$ HGU
 
 /-- **The admin side's write resource** of the store `st` (what the apply package's write right
 `RW` lends its writes, `apply/AuthDerive.lean`): the store's user's half of `be` (the other half
 is `beMu`'s, `beP`; `Recover` takes both) with the backend's write side, the write token, and the
 admin side's halves of `enabled` (`enabledHalf`) and of the permission cache (`cacheHalf`, the
-auth plan's E2r). -/
-def authWR (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF) : IProp GF :=
-  iprop((∃ be : AuthBackend, aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb) ∗
+auth plan's E2r). (I-A, I-B; D67 step 3b, ledger 4ca16693ab7/5b4bcc60623) `BL`, carried down to the batch
+transaction's `Lock()` and `GetAllRoles()`: the read the batch lock lends the critical-section contract's hook
+(`srvApi.csContractA … BL`), the server's backend's `backend.rtHeldBL`; the default `True` only where no hook reads. -/
+def authWR (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
+    (RbA : AuthWr → IProp GF := fun _ => iprop(True)) (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop((∃ be : AuthBackend, aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb RbA BL) ∗
     T ∗ enabledHalf st M ∗ cacheHalf st M)
 
 /-- A writer that did not write gives the caller's resources back. -/
-theorem csContract_noWrite (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) :
-    srvApi.csContractA P f Pre Q Post ⊢ Post ∨ Pre := by
+theorem csContract_noWrite (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) {BL : Loc → backend.RView → IProp GF} :
+    srvApi.csContractA P f Pre Q Post BL ⊢ Post ∨ Pre := by
   unfold srvApi.csContractA
   iintro ⟨HPre, -, -⟩
   iright; iexact HPre
 
 /-- `csContract_noWrite` with the fact `φ` of the return that did not write (its `Pre` disjunct
 `Pre ∗ ⌜φ⌝`: the admin methods' returns before the batch lock, T10 step 2). -/
-theorem csContract_noWriteF (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) {φ : Prop} (h : φ) :
-    srvApi.csContractA P f Pre Q Post ⊢ Post ∨ (Pre ∗ ⌜φ⌝) := by
+theorem csContract_noWriteF (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) {BL : Loc → backend.RView → IProp GF}
+    {φ : Prop} (h : φ) :
+    srvApi.csContractA P f Pre Q Post BL ⊢ Post ∨ (Pre ∗ ⌜φ⌝) := by
   unfold srvApi.csContractA
   iintro ⟨HPre, -, -⟩
   iright; iframe HPre; ipureintro; exact h

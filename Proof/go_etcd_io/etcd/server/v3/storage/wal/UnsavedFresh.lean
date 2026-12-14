@@ -3,7 +3,7 @@
 # A fresh WAL as `wal.Unsaved` reads it (pure; hNS H7, N1's option (c) pieces)
 
 The pure facts `Unsaved`'s `(true, nil)` on a WAL `Create` wrote and no `Save` touched rests on
-(`notes/n3/h7-specs.md` §N1, proof plan; ledger "hNS H7 N1 rev. 6"): with an empty history (`d.H = []`)
+(`notes/n3/h7-specs.md` §N1, proof plan; ledger "hNS H7 N1 rev. 6"): with a history that wrote nothing (`walNzH d.H = []`: empty, or `Save`s of nothing)
 the layout has no cut (`fresh_cuts_nil`: every cut is a position past the history's start, `cutPos`), so
 one segment, sequence 0 (`fresh_one_seg`, `fresh_seq0`), which `isValidSeq` accepts (`walSeqOk_single`);
 with its tail zeroed (`TailZeros`, F-Z, what the clean token gives at the pin: `walTailsRes_cleanLook`) and
@@ -36,28 +36,83 @@ variable [GooseExts]
 theorem walSeqOk_single (s : w64) : walSeqOk 0 [s] = true := by
   simp [walSeqOk]
 
-/-- An empty history as written is empty. -/
-theorem histM_nil {d : WalDur} (hH : d.H = []) : histM d = [] := by
-  have h : (histM d).length = 0 := by simp [histM, histN_length, hH]
-  exact List.length_eq_zero_iff.1 h
+/-- An operation that writes no record (a `Save` of no entries and an empty state, wal.go:1501-1504). -/
+def ZeroOp (o : WalOp) : Prop := ∃ h, o = .save h [] ∧ hsEmptyP h
 
-/-- **An empty history has no cut.** -/
+theorem normFrom_zero : ∀ (p : HardStateM) (L : WalHist), (∀ o ∈ L, ZeroOp o) → normFrom p L = L
+  | _, [], _ => rfl
+  | p, o :: L, hL => by
+    obtain ⟨h, rfl, -⟩ := hL o List.mem_cons_self
+    simp only [normFrom, normOp, ne_eq, not_true_eq_false, false_and, ite_false]
+    rw [normFrom_zero _ L (fun o' ho' => hL o' (List.mem_cons_of_mem _ ho'))]
+
+/-- **A history of operations that wrote nothing is, as written, operations that write nothing** (ledger
+2026-12-11, "wal.Unsaved.spec's (true, nil) guarantee at a history of Saves that wrote nothing"). -/
+theorem histM_zero {d : WalDur} (hH : walNzH d.H = []) : ∀ o ∈ histM d, ZeroOp o := by
+  have hall : ∀ o ∈ d.H, walZeroB o = true := by
+    intro o ho
+    have := List.filter_eq_nil_iff.1 hH o ho
+    simpa using this
+  have hm : ∀ o ∈ d.H.map WalOpG.toM, ZeroOp o := by
+    intro o ho
+    obtain ⟨o', ho', rfl⟩ := List.mem_map.1 ho
+    have hz := hall o' ho'
+    cases o' with
+    | save h es =>
+      simp only [walZeroB, Bool.and_eq_true, List.isEmpty_iff, decide_eq_true_eq] at hz
+      obtain ⟨rfl, hz⟩ := hz
+      exact ⟨h, rfl, hz⟩
+    | snap m al => simp [walZeroB] at hz
+    | drop h => simp [walZeroB] at hz
+  unfold histM histN normH
+  rw [normFrom_zero _ _ hm]
+  exact hm
+
+theorem opDs_zero (Mr : WalMarshal) {o : WalOp} (h : ZeroOp o) : opDs Mr o = [] := by
+  obtain ⟨hs, rfl, hz⟩ := h
+  simp [opDs, hz]
+
+theorem flatMap_opDs_zero (Mr : WalMarshal) {L : WalHist} (h : ∀ o ∈ L, ZeroOp o) : L.flatMap (opDs Mr) = [] := by
+  rw [List.flatMap_eq_nil_iff]
+  exact fun o ho => opDs_zero Mr (h o ho)
+
+/-- **`Create`'s records, after operations that wrote nothing**: `Create`'s three. -/
+theorem recsOf_zero (C : WalCodec) (Mr : WalMarshal) (md : List w8) {L : WalHist} (h : ∀ o ∈ L, ZeroOp o) :
+    recsOf C Mr md L = recsOf C Mr md [] := by
+  simp [recsOf, flatMap_opDs_zero Mr h]
+
+/-- **An empty history has no cut** (nor a history that wrote nothing: a cut follows a record). -/
 theorem fresh_cuts_nil {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
-    (hab : WalAbsD C Mr d lay ents) (hH : d.H = []) : lay.cuts = [] := by
+    (hab : WalAbsD C Mr d lay ents) (hH : walNzH d.H = []) : lay.cuts = [] := by
   cases hc : lay.cuts with
   | nil => rfl
   | cons b bs =>
     exfalso
     have hb : b ∈ lay.cuts := by rw [hc]; exact List.mem_cons_self ..
     have h1 := hab.cutPos b hb
-    have h2 := cut_le_length (hab.cuts.1 b hb)
-    rw [histM_nil hH] at h2
-    simp only [List.length_nil] at h2
-    omega
+    have h2 := hab.cuts.1 b hb
+    rcases h2 with h0 | ⟨h, es, he, hne⟩ | ⟨m, al, he⟩
+    · omega
+    · obtain ⟨h', ho, hz⟩ := histM_zero hH _ (List.mem_of_getElem? he)
+      cases ho
+      exact hne ⟨hz, rfl⟩
+    · obtain ⟨h', ho, -⟩ := histM_zero hH _ (List.mem_of_getElem? he)
+      cases ho
+
+/-- The segments of a history that wrote nothing: itself. -/
+theorem fresh_segsOf {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
+    (hab : WalAbsD C Mr d lay ents) (hH : walNzH d.H = []) : segsOf (histM d) lay.cuts = [histM d] := by
+  rw [fresh_cuts_nil hab hH]; simp [segsOf]
+
+/-- The records of a history that wrote nothing, segmented: `Create`'s three. -/
+theorem fresh_recsOfSegs {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
+    (hab : WalAbsD C Mr d lay ents) (hH : walNzH d.H = []) :
+    recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts) = recsOf C Mr d.metadata [] := by
+  rw [fresh_segsOf hab hH, recsOfSegs_single, recsOf_zero C Mr _ (histM_zero hH)]
 
 /-- **An empty history has one segment, the first** (sequence 0: nothing purged). -/
 theorem fresh_one_seg {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
-    (hab : WalAbsD C Mr d lay ents) (hH : d.H = []) : lay.first = 0 ∧ ∃ g, lay.segs = [g] := by
+    (hab : WalAbsD C Mr d lay ents) (hH : walNzH d.H = []) : lay.first = 0 ∧ ∃ g, lay.segs = [g] := by
   have h3 := hab.cuts.2.2
   rw [fresh_cuts_nil hab hH] at h3
   have hne := hab.nonempty
@@ -71,7 +126,7 @@ theorem fresh_one_seg {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLa
 
 /-- **The one segment is named with sequence 0.** -/
 theorem fresh_seq0 {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
-    (hab : WalAbsD C Mr d lay ents) (hH : d.H = []) :
+    (hab : WalAbsD C Mr d lay ents) (hH : walNzH d.H = []) :
     ∃ g ix, lay.segs = [g] ∧ g.name = walFileName 0 ix := by
   obtain ⟨h0, g, hg⟩ := fresh_one_seg hab hH
   obtain ⟨ix, hix⟩ := hab.seqName 0 g (by rw [hg]; rfl)
@@ -80,15 +135,20 @@ theorem fresh_seq0 {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} 
 
 /-- The one segment's stream is `Create`'s three records' frames. -/
 theorem fresh_stream {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
-    (hab : WalAbsD C Mr d lay ents) (hH : d.H = []) :
+    (hab : WalAbsD C Mr d lay ents) (hH : walNzH d.H = []) :
     segStream C Mr d lay.cuts lay.cuts.length = streamOf C Mr d.metadata [] := by
-  rw [fresh_cuts_nil hab hH]
-  simp [segStream, segRecs, histM_nil hH, segsOf, segsDs, segHdrDs, chainSegs, streamOf, recsOf]
+  have e2 := fresh_segsOf hab hH
+  have e := fresh_recsOfSegs hab hH
+  rw [e2, recsOfSegs_single] at e
+  rw [fresh_cuts_nil hab hH] at e2 ⊢
+  simp only [segStream, segRecs, e2, List.length_nil, streamOf]
+  rw [← e]
+  simp [recsOf, segsDs, segHdrDs, chainSegs]
 
 /-- **The one segment's image: `Create`'s three records' frames, then zeros** (its tail idle and zeroed). -/
 theorem fresh_img {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
-    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hz : TailZeros lay) (hH : d.H = []) :
+    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hz : TailZeros lay) (hH : walNzH d.H = []) :
     ∃ g n, lay.segs = [g] ∧ segImg g = streamOf C Mr d.metadata [] ++ List.replicate n (0#8) := by
   obtain ⟨-, g, hg⟩ := fresh_one_seg hab hH
   have hl : lay.segs.getLast? = some g := by rw [hg]; rfl
@@ -133,15 +193,15 @@ theorem fresh_decode_img {C : WalCodec} (hC : C.Ok) (Mr : WalMarshal) (md : List
 the end (`io.EOF`) or a short length word (`io.ErrUnexpectedEOF`). -/
 theorem fresh_decode {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
-    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hz : TailZeros lay) (hH : d.H = []) :
+    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hz : TailZeros lay) (hH : walNzH d.H = []) :
     (walDecodeFiles C (lay.segs.map segImg) 0#32).recs = recsOf C Mr d.metadata [] ∧
     ((walDecodeFiles C (lay.segs.map segImg) 0#32).stop = .eof ∨
       (walDecodeFiles C (lay.segs.map segImg) 0#32).stop = .shortLen) := by
   obtain ⟨g, n, hg, himg⟩ := fresh_img hab hex hwr hz hH
   have hfit : RecsFit C (recsOf C Mr d.metadata []) := by
     have h := hab.fit
-    rw [fresh_cuts_nil hab hH, histM_nil hH] at h
-    simpa [segsOf, recsOfSegs_single] using h
+    rw [fresh_recsOfSegs hab hH] at h
+    exact h
   rw [hg, List.map_singleton, himg]
   exact fresh_decode_img hC Mr d.metadata n hfit
 

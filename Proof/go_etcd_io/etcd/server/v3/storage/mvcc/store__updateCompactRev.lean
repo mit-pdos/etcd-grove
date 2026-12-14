@@ -324,12 +324,13 @@ theorem mvcc.store.updateCompactRev.wp_proof
           ihave #HhookC' := HhookC
           iunfold mvcc.hookOk at HhookC'
           icases HhookC' with ⟨-, #Hhf⟩
-          iunfold mvcc.csContract at Hcs
+          iunfold mvcc.csContractL at Hcs
           icases Hcs with ⟨HPre, #Htriple, Hupd⟩
-          ihave #Htr0 : □ ({{ Ph ∗ Pre }} (App (Val f) (Val #())) {{ RET #(); Q }}) $$ []
-          · iintro !> %Φ' !> ⟨HP0, Hpre⟩ HΦ'
-            iapply Htriple $$ %Φ' [HP0 Hpre] HΦ'
-            iframe Hpre
+          ihave #Htr0 : □ (∀ (rtx : Loc) (rv : backend.RView), {{ Ph ∗ Pre ∗ mvcc.kbBL γ.kb rtx rv }}
+              (App (Val f) (Val #())) {{ RET #(); Q ∗ mvcc.kbBL γ.kb rtx rv }}) $$ []
+          · iintro !> %rtx %rv %Φ' !> ⟨HP0, Hpre, HBL⟩ HΦ'
+            iapply Htriple $$ %rtx %rv %Φ' [HP0 Hpre HBL] HΦ'
+            iframe Hpre HBL
             iapply HP0P
             iexact HP0
 
@@ -340,7 +341,7 @@ theorem mvcc.store.updateCompactRev.wp_proof
               iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
                 mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩ ∗
                 mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ Fok)
-              hrev0) $$ [HPre Hupd HRTok Hwt1 Hsw]
+              (mvcc.kbBL γ.kb) hrev0) $$ [HPre Hupd HRTok Hwt1 Hsw]
           · rw [mvcc.lockArmS_some]
             iframe #
             iframe HPre HRTok Hwt1 Hsw
@@ -370,7 +371,7 @@ theorem mvcc.store.updateCompactRev.wp_proof
               iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
                 mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩ ∗
                 mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ Fok)
-              hrev0)
+              (mvcc.kbBL γ.kb) hrev0)
               $$ [HPre Hupd HRTok Hwt1 Hnil Hsw]
           · rw [mvcc.lockArmS_none]
             iframe #

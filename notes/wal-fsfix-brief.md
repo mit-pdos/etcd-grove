@@ -19,7 +19,7 @@ kept as the premise it is, and with no new trusted file-model text; this branch 
    — read its result, fix what it finds, re-attack if trusted text changes. Open lead: Go's `poll.FD` defers
    `close(2)` while another goroutine is inside a syscall on the same file (a second way a description outlives the
    model's `Close`).
-2. **A2** (C's permissions: search/write, no sticky, immutable, append-only or LSM denial): done in 9017eb196d
+2. **A2** (the stock-ext4 configuration's permissions: search/write, no sticky, immutable, append-only or LSM denial): done in 9017eb196d
    (texts + `TestNoIoErrPermissions`); covered by the same attack.
 3. **A1** (ENAMETOOLONG): the approved "stuck" form puts a length premise on every path WP spec and every caller;
    NOT implemented. Ask the coordinator/user whether to take the cheaper sound form: such paths are not covered by
@@ -27,8 +27,8 @@ kept as the premise it is, and with no new trusted file-model text; this branch 
    (`TestNoIoErrNameTooLong`).
 4. **NoIoErr (a) and `PathErrno`** (3778c95957, a50580df93: approved; `PathErrno`'s guarded form accepted by 03):
    re-apply after L3; their attack is done (noioerr.md).
-5. **The configuration-C run** of every new measurement, by the user, from a named commit:
-   `examples/osfs/semantics/run-models-on-c.sh -run 'TestLocksMmapKeepsDescription|TestNoIoErrLocks|TestNoIoErrReaddir|TestNoIoErrPathErrno|TestNoIoErrPermissions|TestNoIoErrPermHelper|TestNoIoErrNameTooLong|TestLocks'`
+5. **The stock-ext4 run** of every new measurement, by the user, from a named commit:
+   `examples/osfs/semantics/run-models-on-stock-ext4.sh -run 'TestLocksMmapKeepsDescription|TestNoIoErrLocks|TestNoIoErrReaddir|TestNoIoErrPathErrno|TestNoIoErrPermissions|TestNoIoErrPermHelper|TestNoIoErrNameTooLong|TestLocks'`
    (as root, so that the permission contrast runs).
 6. **`WAL.cut.specNoErr`** (flag-parametrized proof; callee NE specs: Truncate, sync.specCut, fp.Open, Rename, dir
    Fsync, Close, LockFile — its no-conflict now also needs "no held description of the inode", Seek), then
@@ -62,5 +62,5 @@ kept as the premise it is, and with no new trusted file-model text; this branch 
 ## Rules
 
 Common rules (`/shared/tmp/coord-81/common-rules.md`); CLAUDE.md's extension rules (every trusted decision has a
-Go example in `examples/osfs/semantics/`, indexed in `doc.go`; configuration C only). Trusted text: STOP for the
+Go example in `examples/osfs/semantics/`, indexed in `doc.go`; the stock-ext4 configuration only). Trusted text: STOP for the
 coordinator before any proof uses it, after an independent attack.

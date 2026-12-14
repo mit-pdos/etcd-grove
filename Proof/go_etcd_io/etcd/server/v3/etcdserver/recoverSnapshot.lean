@@ -588,7 +588,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       (fun γB => batchLockInv (γA.withPh (futPhys π1 γB)) (metaTMR cl (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
       (snapOpenK cl γA π1 Pn D1 Ir1 Qm1) γd1 R1
       -- (T+B1) the apply thread's state in the recovery's frame in both cases (the tie law lends it)
-      iprop((ghostVar π1.mt (1 : Qp).half π1.m0.1 ∗ dghostVar π1.wr (DFrac.own 1) false ∗
+      iprop((ghostVar π1.mt (1 : Qp).half π1.m0.1 ∗ dghostVar π1.wr (DFrac.own 1) false ∗ lsOwn π1 ∗
           □ (bootIdx γA.reg γA.dn π1.m0.1 -∗ ⌜π1.m0.1 = W64 0⌝ ∨ □ CP π1.m0.1 π1.m0.2 rt) ∗ K1) ∗
         applyThread γA s)
       iprop(Rh1 ∗ (if beExist then iprop(True) else applyThread γA s))
@@ -608,8 +608,8 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
         · simp only [↓reduceIte]; iexact HRT
       ihave Hp := Hwand1 $$ %hlt HsB HRh
       iunfold recSnapPreM at Hp
-      icases Hp with ⟨Hrec, Hmt, Hwr, #Hsp, HKr⟩
-      iframe Hrec Hmt Hwr HKr HstB Hsp
+      icases Hp with ⟨Hrec, Hmt, Hwr, Hls, #Hsp, HKr⟩
+      iframe Hrec Hmt Hwr Hls HKr HstB Hsp
     -- (T+B1) RecoverSnapshotBackend's tie law, from the caller's, the apply thread's state lent from the frame
     iintro !> %D0 %hlt ⟨Hsv, HK, HstK⟩
     imod Htie $$ %(SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)).Index' %D0 %hlt [Hsv HstK]
@@ -623,7 +623,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
   · icases Hsup with (%h | #h)
     · ileft; ipureintro; intro _; exact h
     · iright; iexact h
-  icases Hr with (⟨%hsk, HRT, HRh1, HstF⟩ | ⟨%hlt, HY, ⟨⟨Hmt, Hwr, #Hsp, HK1⟩, Hst⟩, ⟨%D0, Hsv, Hcl⟩, Hres⟩)
+  icases Hr with (⟨%hsk, HRT, HRh1, HstF⟩ | ⟨%hlt, HY, ⟨⟨Hmt, Hwr, Hls, #Hsp, HK1⟩, Hst⟩, ⟨%D0, Hsv, Hcl⟩, Hres⟩)
   · -- the skip: the old backend kept
     obtain ⟨hle, rfl, rfl⟩ := hsk
     have hlep : uint.Z p.1 ≤ uint.Z γA.m0.1 := by simpa [SnapMetaC.model] using hle
@@ -769,10 +769,12 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
     ihave Hsv : bStopView (GF := GF) γo P0 W0 iprop(True) D0 $$ [HWv Hsv]
     · iunfold bStopView; iframe HWv Hsv
     ihave ⟨%x, Hx⟩ := HW0 $$ HPk0v
+    ihave Hls : lsOwn (GF := GF) (futPhys π1 γB) $$ [Hls]
+    · iunfold lsOwn; iunfold lsOwn at Hls; iexact Hls
     wp_apply (wp_ci_swapBoot hSB γA cil s ⟨W64 0, π1.m0.1, W64 0, false⟩ (futPhys π1 γB) jf γcf
-        (rsbBe bo) (rsbBe b) rt x rfl rfl hok hle' Lk)
-      $$ [Hst Hown Hrt Hmt Hwr Htcf Htok Hx] as ⟨Hst, #Hreg', Hfs', Htok, Hown, Hrt⟩
-    · iframe Hst Hown Hrt Hmt Hwr Htcf Htok Hx; iframe #
+        (rsbBe bo) (rsbBe b) rt x rfl rfl hok hle' (by first | rfl | simp [futPhys]) Lk)
+      $$ [Hst Hown Hrt Hmt Hwr Hls Htcf Htok Hx] as ⟨Hst, #Hreg', Hfs', Htok, Hown, Hrt⟩
+    · iframe Hst Hown Hrt Hmt Hwr Hls Htcf Htok Hx; iframe #
     -- the open token and the write-back tokens back from the futures; a reader slot borrowed for the meta reads
     iunfold futStash at Hfs'
     icases Hfs' with ⟨Hnwb, Hnop⟩
@@ -784,7 +786,8 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
     icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HnRd with ⟨HnRd, HrdM⟩
     ihave Hsl : metaSlot (GF := GF) γB Pn b $$ [HrdM HoM]
     · iunfold metaSlot; iframe HrdM HoM
-    ihave HmB := HmetaN $$ HnB Hsl
+    ihave #HnBi := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HnB
+    ihave HmB := HmetaN $$ HnBi Hsl
     cases beExist
     · -- no backend file: no load
       try wp_auto
@@ -989,8 +992,8 @@ theorem recSnapPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo h
         1 none (fun i => onFs (bbolt.fileHoldsMDurS i D)) 1 none (fun _ => .plain)
         (fun _ => iprop(True)) (fun _ => iprop(True)) (fun i => onFs (bbolt.fileHoldsMDurS i D)) Ir Qm := by
   unfold recSnapPre recSnapPreM
-  iintro ⟨Hp, Hmt, Hwr, #Hsp, HKr⟩
-  iframe Hmt Hwr Hsp HKr
+  iintro ⟨Hp, Hmt, Hwr, Hls, #Hsp, HKr⟩
+  iframe Hmt Hwr Hls Hsp HKr
   iapply rsbRecPreM_Q
   iapply rsbRecPre_M $$ Hp
 
@@ -1007,10 +1010,12 @@ theorem recSnapPreM_plain (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
         Qc Qo Qr Ir Qm ⊢
       recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr Ir Qm := by
   unfold recSnapPre recSnapPreM rsbRecPre rsbRecPreMQ
-  iintro ⟨⟨#HB, HSC, Hopen, HX, Hreq, Hopre, %js, Hheld, %J, Hpath, -, -⟩, Hmt, Hwr, #Hsp, HKr⟩
+  iintro ⟨⟨%Pkh0, %Sv0, %HkC0, #HB, HSC, Hopen, HX, Hreq, Hopre, %js, Hheld, %J, Hpath, -, -⟩, Hmt, Hwr, Hls, #Hsp, HKr⟩
   ihave Hheld := (snapHeldQ_one _ _ _).1 $$ [Hheld]
   · iexists js; iexact Hheld
-  iframe HB HSC Hopen HX Hreq Hheld Hmt Hwr Hsp HKr
+  iframe Hmt Hwr Hls Hsp HKr
+  iexists Pkh0, Sv0, HkC0
+  iframe HB HSC Hopen HX Hreq Hheld
   isplitl [Hpath]
   · iapply (bPath_bPathQ _ _).2
     iexists J
@@ -1192,6 +1197,822 @@ theorem recoverSnapshot.wp_proofT
   recoverSnapshot.wp_proofAtM false (fun _ => walFilesRT) walFilesTorn
     (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) hWALDir (wal.ValidSnapshotEntries.specFilesAt_T hT γd img Rm) hNSE
     hGT hGI hClone hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hCIg
+
+/-! ### Proof of `recoverSnapshot.specAtMPr` (Track (ii), 2026-12-13) -/
+
+/-- (Track (ii)) **`specFilesR`'s instance of `specFilesAtB`** (the non-torn case). -/
+theorem wal.ValidSnapshotEntries.specFilesAtB_R (h : wal.ValidSnapshotEntries.specFilesR (GF := GF) (hG := hG)) :
+    wal.ValidSnapshotEntries.specFilesAtB (GF := GF) (hG := hG) true (fun _ => walFilesR) walFilesTorn
+      (fun _ => iprop(True)) (fun _ => iprop(False)) := by
+  intro _inj lg a id cid σ Hs qp dd beExist γA γB P bl be Q _ hia hca hpf
+  iintro %Φ ⟨#Hpkg, Hzap, Hfiles, HQ, Harea, -, -⟩ HΦ
+  wp_apply (h lg a id cid σ Hs qp hia hca hpf) $$ [$Hpkg $Hzap $Hfiles $Harea]
+    as %sl %err ⟨Harea, Hfiles, Hr⟩
+  iapply HΦ
+  iframe Harea HQ
+  icases Hr with (%hne | ⟨%ps, %snaps, #Hsl, #Hsn, %hs⟩)
+  · ileft; iframe Hfiles; ipureintro; exact hne
+  · iright
+    iexists ps, snaps
+    iframe Hsl Hsn
+    isplitr
+    · ipureintro; exact hs.1
+    ileft
+    iframe Hfiles
+    ipureintro; exact hs.2
+
+set_option maxHeartbeats 1600000 in
+set_option maxRecDepth 100000 in
+/-- (I-B, I-L, Track (ii), 2026-12-13) **`recoverSnapshot` at caller's `(Pr0, PrR, HkR)` and without `nt = false →
+beExist = true`**, proved over `wal.ValidSnapshotEntries.specFilesAtB` and `storage.RecoverSnapshotBackend.specPr`. -/
+theorem recoverSnapshot.wp_proofAtMPr (nt : Bool)
+    (Fw : IProp GF → WalA GF → w64 → w64 → StorContents → WalHist → IProp GF)
+    (FwT : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) (Ph : GoString → IProp GF)
+    (Tk : w64 → IProp GF)
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hVSE : wal.ValidSnapshotEntries.specFilesAtB (GF := GF) (hG := hG) nt Fw FwT Ph Tk)
+    (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
+    (hGT : ∀ [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
+    (hGI : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG))
+    (hClone : proto.CloneWalCs.spec (GF := GF) (hG := hG))
+    (hMGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hSize : proto.SizeSnapshot.spec (GF := GF) (hG := hG))
+    (hCSS : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hRSB : storage.RecoverSnapshotBackend.specPr (GF := GF) (hG := hG))
+    (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
+    recoverSnapshot.specAtMPr (GF := GF) (hG := hG) nt Fw FwT Ph Tk := by
+  intro _ _ _inj cfg bo hk cil beExist a id cid σ Hs qp CP γA s rt γo Po P0 W0 Pk0 X Y t cl π0 Pn D W γd R' Kr Rh Lk Ir
+    Qm Q c1 s1 F c2 s2 bm Qc Qo Qr bmR QcR QoR QrR Tie Pr0 PrR HkR RevOk hdd hdir hdne hia hca hpf hws hbe hsok hntb hπ0 hc1 hc2
+  wp_start as ⟨#Hzlg, Hfiles, Harea, #HisCI, #Hinv, Hst, Hown, Hrt, Htok, #HW0, #Hsup, Hslot, HRh, HQl, Hwand, #HPh,
+    Hrev, #Htie⟩
+  ihave ⟨Hslot, #HbM⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗
+      □ (if beExist then bootMetaAt γA γo Po bo (rsbBe bo) else iprop(⌜γA.m0.1 = W64 0⌝))) $$ [Hslot]
+  · cases beExist
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      isplitl
+      · itrivial
+      · imodintro; ipureintro; exact hbe rfl
+    · simp only [↓reduceIte]
+      icases Hslot with ⟨Hsl, #Hb⟩
+      iframe Hsl
+      imodintro; iexact Hb
+  ihave #Hcfgpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
+  · iPkgInit
+  ihave #Hwpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal $$ []
+  · iPkgInit
+  ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+  · iPkgInit
+  ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
+  · iPkgInit
+  ihave #Hppkg : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
+  · iPkgInit
+  ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
+  · iPkgInit
+  ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
+  · iPkgInit
+  wp_auto_lc 1
+  ipersist cfg
+  ihave #Hcf := cfg
+  iStructNamedSuffix Hcf "F"
+  wp_apply (hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' (by rw [← hdir]; exact hdne))
+    $$ [$Hcfgpkg $DedicatedWALDirF] as -
+  rw [← hdir]
+  ihave ⟨HQ, HRhb⟩ := HQl $$ HRh
+  wp_apply (hVSE cfg.Logger' a id cid σ Hs qp cfg.DataDir' beExist γA γo Po bo (rsbBe bo) Q
+      (fun h => (hntb h).1) hia hca hpf) $$ [Hfiles HQ Harea]
+    as %sl %err ⟨Harea, HQ, Hr⟩
+  · iframe Hfiles HQ Harea
+    iframe #
+  ihave HRh := HRhb $$ HQ
+  cases err with
+  | ok ti =>
+    wp_auto
+    ihave Hfe : iprop(Fw Q a id cid σ Hs ∨ ⌜nt = false⌝ ∗ FwT a id cid σ Hs) $$ [Hr]
+    · icases Hr with (⟨-, Hf⟩ | ⟨%ps, %snaps, -, -, -, Hr⟩)
+      · ileft; iexact Hf
+      icases Hr with (⟨-, Hf⟩ | ⟨%p, %hp, Hf, -⟩)
+      · ileft; iexact Hf
+      · iright
+        isplitr
+        · ipureintro; exact hp.1
+        iexact Hf
+    iapply HΦ
+    iframe Harea Htok
+    ileft
+    iframe Hfe Hst Hown Hrt Hslot HRh Hwand
+    ipureintro
+    exact ⟨nofun, rfl, rfl⟩
+  | nil =>
+  icases Hr with (⟨%hne, -⟩ | ⟨%ps, %snaps, #Hsl, #Hsn, %hsne, Hr⟩)
+  · exact absurd rfl hne
+  ihave ⟨%p, %hsnp, Hfin⟩ : iprop(∃ p : w64 × w64, ⌜walNewestPair snaps = some p⌝ ∗
+      ((⌜p = basePair σ⌝ ∗ Fw Q a id cid σ Hs) ∨
+       (⌜nt = false ∧ uint.Z σ.base.index' < uint.Z p.1⌝ ∗ FwT a id cid σ Hs ∗
+         (Tk p.1 ∨ ⌜uint.Z p.1 ≤ uint.Z γA.m0.1⌝)))) $$ [Hr]
+  · icases Hr with (⟨%hb, Hf⟩ | ⟨%p, %hp, Hf, HT⟩)
+    · iexists basePair σ
+      isplitr
+      · ipureintro; exact hb
+      ileft
+      isplitr
+      · ipureintro; rfl
+      iexact Hf
+    · iexists p
+      isplitr
+      · ipureintro; exact hp.2.1
+      iright
+      isplitr
+      · ipureintro; exact ⟨hp.1, hp.2.2⟩
+      iframe Hf HT
+  ihave %hl : ⌜ps.length = snaps.length⌝ $$ []
+  · unfold walSnapsAt; iapply BigSepL2.bigSepL2_length $$ Hsn
+  ihave %Hsll := ownSlice_len $$ Hsl
+  have hlpos : 0 < ps.length := by rw [hl]; exact List.length_pos_iff.2 hsne
+  try wp_auto
+  wp_if_destruct
+  rotate_left
+  · exfalso; apply Hif; word
+  wp_apply (hNSE sl ps snaps) $$ [Hsl Hsn]
+  · iframe #
+  try wp_auto
+  have hmx := newestSnapIdx_max snaps hsne
+  have hpair := newestSnapIdx_pair snaps hsne
+  rw [hsnp] at hpair
+  injection hpair with hpair
+  generalize hf : newestSnapIdx snaps = f at hmx hpair ⊢
+  have hfl : f < ps.length := by omega
+  obtain ⟨y, hy⟩ : ∃ y, ps[f]? = some y := ⟨_, List.getElem?_eq_getElem hfl⟩
+  ihave #Hy : walSnapIdTerm (GF := GF) y p $$ []
+  · rw [hpair]; iapply rs_walSnapsAt_lookup ps snaps f y hy $$ Hsn
+  have hf0 : 0 ≤ sint.Z (W64 (f : Int)) := by word
+  have hfs : (sint.Z (W64 (f : Int))).toNat = f := by word
+  have hfb : 0 ≤ sint.Z (W64 (f : Int)) ∧ sint.Z (W64 (f : Int)) < sint.Z sl.len := by
+    obtain ⟨h1, h2⟩ := Hsll; constructor <;> word
+  simp only [hfb, _root_.and_self, ↓reduceIte]
+  wp_apply (wp_load_slice_index (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)
+    sl (sint.Z (W64 (f : Int))) ps DFrac.discard y hf0) $$ [Hsl] as -
+  · iframe #; ipureintro; rw [hfs]; exact hy
+  wp_apply (hGT y p) $$ [Hy]
+  · iexact Hy
+  try wp_auto
+  irename «$v0» => HTc
+  generalize «$v0_ptr» = ptT
+  simp only [hfb, _root_.and_self, ↓reduceIte]
+  wp_apply (wp_load_slice_index (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)
+    sl (sint.Z (W64 (f : Int))) ps DFrac.discard y hf0) $$ [Hsl] as -
+  · iframe #; ipureintro; rw [hfs]; exact hy
+  wp_apply (hGI y p) $$ [Hy]
+  · iexact Hy
+  try wp_auto
+  irename «$v1» => HIc
+  generalize «$v1_ptr» = ptI
+  irename «$v0» => Hmd
+  generalize «$v0_ptr» = pm
+  irename «$r0» => Hsnp
+  generalize «$r0_ptr» = sn
+  ipersist HTc
+  ipersist HIc
+  ihave %Hpmn := typedPointsto_not_null $$ Hmd
+  ihave %Hsnn := typedPointsto_not_null $$ Hsnp
+  icases typedPointsto_split _ _ _ $$ Hmd with Hmd
+  icases typedPointsto_split _ _ _ $$ Hsnp with Hsnp
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hmd with ⟨mstate, mCS, mIdx, mTerm, muf, msc, -⟩
+  icases Hsnp with ⟨sstate, sData, sMeta, suf, ssc, -⟩
+  ihave #Hy' := Hy
+  iunfold walSnapIdTerm at Hy'
+  icases Hy' with ⟨%c, #Hroc, %hc⟩
+  iunfold walSnapRoC at Hroc
+  icases Hroc with ⟨%rpi, %rpt, %rpc, %hyn, #HyI, #HyIc, #HyT, #HyTc, #HyC, #HyCc, #Hyh⟩
+  ihave %hpcn := walCsOptRoC_null rpc c.confState $$ HyCc
+  try wp_auto
+  simp only [hfb, _root_.and_self, ↓reduceIte]
+  wp_apply (wp_load_slice_index (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)
+    sl (sint.Z (W64 (f : Int))) ps DFrac.discard y hf0) $$ [Hsl] as -
+  · iframe #; ipureintro; rw [hfs]; exact hy
+  try wp_auto
+  wp_join iprop(∃ (pcs : Loc) (co : Option CSC),
+      pm.[raftpb.SnapshotMetadata, go!"ConfState"] ↦ pcs ∗ csOptCC pcs (DFrac.own 1) co ∗
+      walSnaps_ptr ↦ sl ∗ idx_ptr ↦ W64 (f : Int) ∗ snapshot_ptr ↦ sn ∗
+      sn.[raftpb.Snapshot, go!"Metadata"] ↦ pm) with [mCS walSnaps idx snapshot sMeta]
+    as ⟨%pcs, %co, mCS, Hcs, walSnaps, idx, snapshot, sMeta⟩
+  · iexists null, none
+    iframe
+    simp only [csOptCC]
+    try (ipureintro; trivial)
+  · try wp_auto
+    try simp only [hfb, _root_.and_self, ↓reduceIte]
+    wp_apply (wp_load_slice_index (t := go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)
+      sl (sint.Z (W64 (f : Int))) ps DFrac.discard y hf0) $$ [Hsl] as -
+    · iframe #; ipureintro; rw [hfs]; exact hy
+    try wp_auto
+    obtain ⟨cs0, hcs0⟩ : ∃ cs0, c.confState = some cs0 := by
+      cases h : c.confState with
+      | none => exact absurd (hpcn.2 h) Hif
+      | some cs0 => exact ⟨cs0, rfl⟩
+    ihave #Hcs0 : walCsRoC (GF := GF) rpc cs0 $$ []
+    · have e : walCsOptRoC (GF := GF) rpc (some cs0) = walCsRoC rpc cs0 := rfl
+      rw [← e, ← hcs0]; iexact HyCc
+    wp_apply (hClone rpc cs0) $$ [Hcs0] as %p' Hp'
+    · iframe #
+    try wp_auto
+    wp_join_done
+    iexists p', some cs0.csc
+    iframe
+    simp only [csOptCC]
+    ileft; iexact Hp'
+  ihave Hnil1 : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  imod pbMsg_alloc raftpb.SnapshotMetadata pm _ _ slice.nil [] ⊤ (ufWire_nil _)
+    $$ [mstate msc muf Hnil1] with #Hpbm
+  · iframe
+  ihave Hsm : smOptCC (GF := GF) pm (DFrac.own 1) (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) $$ [mCS Hcs mIdx mTerm]
+  · simp only [smOptCC, smPtsCC, optCell]
+    iexists pcs, ptI, ptT
+    isplitr
+    · ipureintro; exact Hpmn
+    iframe
+    iframe #
+  ihave Hnil2 : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  imod pbMsg_alloc raftpb.Snapshot sn _ _ slice.nil [] ⊤ (ufWire_nil _)
+    $$ [sstate ssc suf Hnil2] with #Hpbs
+  · iframe
+  wp_apply hMGI $$ [$Hrpb $Hsm] as Hsm
+  wp_apply hU64 as %f1 -
+  try (· iframe #)
+  ihave Hsa : ownSnapCC (GF := GF) sn (DFrac.own 1) (⟨none, some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC), []⟩ : SnapC) $$ [sData sMeta Hsm]
+  · simp only [ownSnapCC, bytesCC, smOptCC]
+    iexists slice.nil, pm
+    isplitr
+    · ipureintro; exact Hsnn
+    iframe; iframe #
+    try (ipureintro; rfl)
+  try wp_auto
+  wp_apply hSize $$ [$Hppkg $Hsa] as %n Hsa
+  wp_apply hInt as %f2 -
+  try (· iframe #)
+  isimp only [ownSnapCC, bytesCC, smOptCC, smPtsCC] at Hsa
+  icases Hsa with ⟨%ds', %pm', %-, sData, %Hds', sMeta, ⟨%pc', %pi', %pt', %Hpmn', HC', Hc', HI', #cI', HT', #cT', #Hpb'⟩, -⟩
+  try wp_auto
+  wp_apply hCSS $$ [$Hrpb $Hc'] as %str Hc'
+  wp_apply hStr as %f3 -
+  try (· iframe #)
+  try wp_auto
+  wp_apply hInt as %f4 -
+  try (· iframe #)
+  wp_apply wp_slice_literal
+  isplitr
+  · ipureintro; rfl
+  iintro %fsl -
+  try wp_auto
+  wp_apply hInfo
+  try (· iframe #)
+  try wp_auto
+  wp_if_destruct
+  · exfalso; simp_all
+  ihave Hsm : smOptCC (GF := GF) pm' (DFrac.own 1) (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) $$ [HC' Hc' HI' HT']
+  · simp only [smOptCC, smPtsCC]
+    iexists pc', pi', pt'
+    isplitr
+    · ipureintro; exact Hpmn'
+    iframe
+    iframe #
+  ihave #Hview := pureMeta_open_eq (GF := GF) γA.m0 (⊤ \ ↑applyN)
+  ihave ⟨HRpre, HstF⟩ : iprop((if beExist then
+        iprop(isMetaBackend (rsbBe bo) (⊤ \ ↑applyN) (pureMeta γA.m0)
+            iprop(metaSlot γo Po bo ∗ applyThread γA s)
+            iprop(iprop(token γA.pend ∗ metaSlot γo Po bo) ∗ applyThread γA s) ∗
+          iprop(metaSlot γo Po bo ∗ applyThread γA s) ∗
+          □ (|={⊤, ⊤ \ ↑applyN}=> ∃ m : MetaCI, pureMeta γA.m0 m ∗ ⌜m.1 = γA.m0.1⌝ ∗
+            (pureMeta γA.m0 m ={⊤ \ ↑applyN, ⊤}=∗ True)))
+       else iprop(⌜γA.m0.1 = W64 0⌝)) ∗
+      (if beExist then iprop(True) else applyThread γA s)) $$ [Hslot Hst]
+  · cases beExist
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      iframe Hst
+      ipureintro; exact hbe rfl
+    · simp only [↓reduceIte]
+      ihave #Hg := bootMetaAt_gate γA γo Po bo (rsbBe bo) s hws (Lk := Lk) $$ Hinv HbM
+      iframe Hg Hslot Hst Hview
+  ihave Hrd : iprop(|NC={⊤}=> ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF)
+      (γd1 : DBNames) (R1 K1 Rh1 : IProp GF) (Ir1 : BNames → IProp GF) (Qm1 : BNames → w64 → IProp GF)
+      (bm1 : Fs.Ino → BModeF HasLC.hasLC GF) (Qc1 Qo1 : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr1 : Fs.Ino → IProp GF)
+      (c1' : Qp) (s1' : Option Qp) (F1 : Fs.Ino → IProp GF)
+      (Pr1 : BNames → GMap GoString BktData → IProp GF) (Hk1 : BNames → Data → IProp GF),
+      ⌜(uint.Z γA.m0.1 < uint.Z p.1 → π1.m0.1 = p.1) ∧ (p = basePair σ ∨ nt = false)⌝ ∗ ⌜fracRest c1' s1'⌝ ∗
+      ((⌜p = basePair σ ∧ π1 = π0 ∧ D1 = D ∧ W1 = W ∧ γd1 = γd ∧ R1 = R' ∧ K1 = Kr ∧ Rh1 = Rh ∧ Ir1 = Ir ∧
+            Qm1 = Qm ∧ bm1 = bm ∧ Qc1 = Qc ∧ Qo1 = Qo ∧ Qr1 = Qr ∧ Pr1 = PrR ∧ Hk1 = HkR⌝ ∗
+          Fw Q a id cid σ Hs) ∨
+        (⌜nt = false ∧ uint.Z σ.base.index' < uint.Z p.1 ∧ (uint.Z p.1 ≤ uint.Z γA.m0.1 → Rh1 = Rh) ∧
+            (Ir1 = fun _ => iprop(True)) ∧ (Qm1 = fun _ _ => iprop(True)) ∧ bm1 = bmR p D1 ∧ Qc1 = QcR p ∧
+            Qo1 = QoR p ∧ Qr1 = QrR p D1 ∧ (uint.Z γA.m0.1 < uint.Z p.1 → RevOk Pr1 Hk1)⌝ ∗
+          FwT a id cid σ Hs)) ∗
+      Rh1 ∗
+      (⌜uint.Z γA.m0.1 < uint.Z p.1⌝ -∗ (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh1 -∗
+        recSnapPreMPr cfg bo hk (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) γo P0 W0 Pk0 X Y t
+          cl γA π1 Pn D1 W1 γd1 R1 CP rt K1 c1' s1' F1 c2 s2 bm1 Qc1 Qo1 Qr1 Ir1 Qm1
+          (Tie (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)).Index') Pr0 Pr1 Hk1)) $$ [Hfin HRh Hwand Hrev Hlc1]
+  · icases Hfin with (⟨%hp, Hf⟩ | ⟨%hp, Hf, HT⟩)
+    · subst hp
+      iintro Hnc
+      imodintro
+      iframe Hnc
+      iexists π0, D, W, γd, R', Kr, Rh, Ir, Qm, bm, Qc, Qo, Qr, c1, s1, F, PrR, HkR
+      isplitr
+      · ipureintro
+        exact ⟨fun _ => hπ0, Or.inl rfl⟩
+      isplitr
+      · ipureintro; exact hc1
+      isplitl [Hf]
+      · ileft
+        isplitr
+        · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+        iexact Hf
+      isplitl [HRh]
+      · iexact HRh
+      iintro %hlt Hsl HRh
+      ihave Hp := Hwand $$ %hlt Hsl HRh
+        %(SnapMetaC.model (⟨co, some (basePair σ).1, some (basePair σ).2, []⟩ : SnapMetaC)) %rfl
+      iexact Hp
+    · by_cases hltp : uint.Z γA.m0.1 < uint.Z p.1
+      · icases HT with (HT | %hle)
+        rotate_left
+        · exfalso; omega
+        have hmdI : (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)).Index' = p.1 := rfl
+        iintro Hnc
+        imod Hrev $$ %p %(SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) %(⟨hmdI, hltp, hp.2⟩ : _ ∧ _ ∧ _)
+          HT HRh Hlc1 Hnc with ⟨Hnc, %π1, %D1, %W1, %γd1, %R1, %K1, %c1R, %s1R, %FR, %PrRev, %HkRev, %hπ1, HW⟩
+        imodintro
+        iframe Hnc
+        iexists π1, D1, W1, γd1, R1, K1, iprop(True), (fun _ => iprop(True)), (fun _ _ => iprop(True)), bmR p D1,
+          QcR p, QoR p, QrR p D1, c1R, s1R, FR, PrRev, HkRev
+        isplitr
+        · ipureintro; exact ⟨fun _ => hπ1.1, Or.inr hp.1⟩
+        isplitr
+        · ipureintro; exact hπ1.2.1
+        isplitl [Hf]
+        · iright
+          isplitr
+          · ipureintro; exact ⟨hp.1, hp.2, fun h => absurd h (by omega), rfl, rfl, rfl, rfl, rfl, rfl, fun _ => hπ1.2.2⟩
+          iexact Hf
+        isplitr
+        · itrivial
+        iintro %hlt' Hsl -
+        iapply HW $$ Hsl
+      · iintro Hnc
+        imodintro
+        iframe Hnc
+        iexists π0, D, W, γd, R', Kr, Rh, (fun _ => iprop(True)), (fun _ _ => iprop(True)), bmR p D, QcR p, QoR p,
+          QrR p D, (1 : Qp), (none : Option Qp), (fun _ => iprop(True)), (fun _ _ => iprop(True)), (fun _ _ => iprop(True))
+        isplitr
+        · ipureintro; exact ⟨fun h => absurd h hltp, Or.inr hp.1⟩
+        isplitr
+        · ipureintro; rfl
+        isplitl [Hf]
+        · iright
+          isplitr
+          · ipureintro; exact ⟨hp.1, hp.2, fun _ => rfl, rfl, rfl, rfl, rfl, rfl, rfl, fun h => absurd h hltp⟩
+          iexact Hf
+        isplitl [HRh]
+        · iexact HRh
+        iintro %h
+        exfalso; exact hltp h
+  iapply (wp_ncfupd _ _ rfl)
+  iintro Hnc
+  imod Hrd $$ Hnc with ⟨Hnc, %π1, %D1, %W1, %γd1, %R1, %K1, %Rh1, %Ir1, %Qm1, %bm1, %Qc1, %Qo1, %Qr1, %c1', %s1', %F1,
+    %Pr1, %Hk1, %hπ1i, %hfr1, Hfs, HRh1, Hwand1⟩
+  imodintro
+  iframe Hnc
+  wp_apply (hRSB cfg bo sn pm' hk (DFrac.own 1) (DFrac.own 1)
+      (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)) beExist γA.m0.1 (⊤ \ ↑applyN) (pureMeta γA.m0)
+      iprop(metaSlot γo Po bo ∗ applyThread γA s)
+      iprop(iprop(token γA.pend ∗ metaSlot γo Po bo) ∗ applyThread γA s)
+      γo P0 W0 Pk0 X Y t Pn D1 W1
+      (fun γB => batchLockInv (γA.withPh (futPhys π1 γB)) (metaTMR cl (futPhys π1 γB) γB Pn (Ir1 γB) (Qm1 γB)))
+      (snapOpenKR cl γA π1 Pn D1 Ir1 Qm1 Pr1) γd1 R1
+      iprop((ghostVar π1.mt (1 : Qp).half π1.m0.1 ∗ dghostVar π1.wr (DFrac.own 1) false ∗ lsOwn π1 ∗
+          □ (bootIdx γA.reg γA.dn π1.m0.1 -∗ ⌜π1.m0.1 = W64 0⌝ ∨ □ CP π1.m0.1 π1.m0.2 rt) ∗ K1) ∗
+        applyThread γA s)
+      iprop(Rh1 ∗ (if beExist then iprop(True) else applyThread γA s))
+      c1' s1' F1 c2 s2 bm1 Qc1 Qo1 Qr1 (Tie (SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)).Index')
+      Pr0 Pr1 Hk1 hdd rfl hfr1 hc2)
+    $$ [sMeta Hsm HRpre HRh1 HstF Hwand1] as %be' %err' ⟨sMeta, Hsm, Hr⟩
+  · iframe sMeta Hsm HRpre HRh1 HstF; iframe #
+    isplitl [Hwand1]
+    · iintro %hlt HRT ⟨HRh, HstF⟩
+      ihave ⟨HsB, HstB⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗ applyThread γA s)
+        $$ [HRT HstF]
+      · cases beExist
+        · simp only [Bool.false_eq_true, ↓reduceIte]
+          isplitr
+          · itrivial
+          · iexact HstF
+        · simp only [↓reduceIte]; iexact HRT
+      ihave Hp := Hwand1 $$ %hlt HsB HRh
+      iunfold recSnapPreMPr at Hp
+      icases Hp with ⟨Hrec, Hmt, Hwr, Hls, #Hsp, HKr⟩
+      iframe Hrec Hmt Hwr Hls HKr HstB Hsp
+    iintro !> %D0 %hlt ⟨Hsv, HK, HstK⟩
+    imod Htie $$ %(SnapMetaC.model (⟨co, some p.1, some p.2, []⟩ : SnapMetaC)).Index' %D0 %hlt [Hsv HstK]
+      with ⟨Hsv, HstK, %ht⟩
+    · iframe Hsv HstK
+    imodintro
+    iframe Hsv HK HstK
+    ipureintro; exact ht
+  try dsimp only at *
+  ihave #Hsup' : iprop(⌜W64 0 = W64 0 → γA.m0.1 = W64 0⌝ ∨ □ CP γA.m0.1 γA.m0.2 rt) $$ []
+  · icases Hsup with (%h | #h)
+    · ileft; ipureintro; intro _; exact h
+    · iright; iexact h
+  icases Hr with (⟨%hsk, HRT, HRh1, HstF⟩ | ⟨%hlt, HY, ⟨⟨Hmt, Hwr, Hls, #Hsp, HK1⟩, Hst⟩, ⟨%D0, Hsv, Hcl⟩, Hres⟩)
+  · obtain ⟨hle, rfl, rfl⟩ := hsk
+    have hlep : uint.Z p.1 ≤ uint.Z γA.m0.1 := by simpa [SnapMetaC.model] using hle
+    ihave ⟨Hslot, Hst⟩ : iprop((if beExist then metaSlot γo Po bo else iprop(True)) ∗ applyThread γA s)
+      $$ [HRT HstF]
+    · cases beExist
+      · simp only [Bool.false_eq_true, ↓reduceIte]
+        iframe HstF
+      · simp only [↓reduceIte]
+        iexact HRT
+    try wp_auto
+    wp_apply (rs_wp_ci_reset hSB γA cil CP s (rsbBe bo) (rsbBe bo) rt hws Lk) $$ [Hst Hown Hrt Htok]
+      as ⟨Hst, Hown, Hrt, Htok⟩
+    · iframe Hst Hown Hrt Htok; iframe #
+    cases beExist
+    · have h0 : γA.m0.1 = W64 0 := hbe rfl
+      try wp_auto
+      ihave Hsnap : iprop(∃ co' : Option CSC, ownSnapCC sn (DFrac.own 1)
+          ⟨none, some ⟨co', some p.1, some p.2, []⟩, []⟩) $$ [sData sMeta Hsm]
+      · iexists co
+        iunfold ownSnapCC
+        iexists ds', pm'
+        isplitr
+        · ipureintro; exact Hsnn
+        iframe sData sMeta Hsm Hpbs
+        simp only [bytesCC]
+        ipureintro; exact Hds'
+      icases Hfs with (⟨%heq, Hfiles⟩ | ⟨%hnt, -⟩)
+      rotate_left
+      · exfalso
+        have hgt := hnt.2.1
+        rw [h0] at hlep
+        word
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+      iapply HΦ
+      iframe Harea Htok
+      iright; ileft
+      isplitr
+      · ipureintro; rfl
+      iframe Hfiles
+      isplitl [Hsnap]
+      · iexact Hsnap
+      ileft
+      rw [h0]
+      iframe Hst Hown Hrt Hslot HRh1
+      ipureintro
+      rw [← h0]; exact ⟨hle, rfl⟩
+    · simp only [↓reduceIte]
+      ihave Hat := applyMetaAt_of_boot γA γo Po bo (rsbBe bo) $$ [Hslot HbM]
+      · iframe Hslot HbM
+      try wp_auto
+      wp_apply (wp_ci_getAt hCIg CP γA cil γo Po bo (rsbBe bo) rt { s with k := W64 0 } hws.1 Lk
+          (bootTok γA) (lkMoveK_boot γA Lk))
+        $$ [Hst Hown Hat Hrt Htok] as ⟨Hst, Hown, Hat, Hrt, Htok⟩
+      · iframe Hst Hown Hat Hrt Htok; iframe #
+        icases Hsup with (%h | #h)
+        · ileft; ipureintro; intro _; exact h
+        · iright; iexact h
+      try wp_auto
+      wp_apply hMGI $$ [$Hrpb $Hsm] as Hsm
+      try rw [show ((Option.map SnapMetaC.model (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC))).getD metaZero).Index' = p.1 from rfl]
+      try wp_auto
+      have hc : ¬ (uint.Z (ciEff γA (W64 0)) < uint.Z p.1) := by
+        simp only [ciEff, ↓reduceIte]; word
+      rw [show decide (uint.Z (ciEff γA (W64 0)) < uint.Z p.1) = false from decide_eq_false hc]
+      try wp_auto
+      have hsl : stLoaded γA { k := W64 0, p := s.p, eff := s.eff, pending := s.pending } =
+          { s with k := γA.m0.1 } := by simp [stLoaded]
+      rw [hsl]
+      iunfold applyMetaAt at Hat
+      icases Hat with ⟨-, Hslot, -⟩
+      ihave Hsnap : iprop(∃ co' : Option CSC, ownSnapCC sn (DFrac.own 1)
+          ⟨none, some ⟨co', some p.1, some p.2, []⟩, []⟩) $$ [sData sMeta Hsm]
+      · iexists co
+        iunfold ownSnapCC
+        iexists ds', pm'
+        isplitr
+        · ipureintro; exact Hsnn
+        iframe sData sMeta Hsm Hpbs
+        simp only [bytesCC]
+        ipureintro; exact Hds'
+      icases Hfs with (⟨%heq, Hfiles⟩ | ⟨%hnt, Hft⟩)
+      · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+        iapply HΦ
+        iframe Harea Htok
+        iright; ileft
+        isplitr
+        · ipureintro; rfl
+        iframe Hfiles
+        isplitl [Hsnap]
+        · iexact Hsnap
+        ileft
+        iframe Hst Hown Hrt Hslot HRh1
+        ipureintro
+        exact ⟨hle, rfl⟩
+      · obtain rfl := hnt.2.2.1 hlep
+        iapply HΦ
+        iframe Harea Htok
+        iright; iright
+        isplitr
+        · ipureintro; exact ⟨rfl, hnt.1⟩
+        iframe Hft
+        iexists p
+        isplitr
+        · ipureintro; exact hnt.2.1
+        isplitl [Hsnap]
+        · iexact Hsnap
+        ileft
+        iframe Hst Hown Hrt Hslot HRh1
+        ipureintro
+        exact ⟨hlep, rfl⟩
+  · have hltp : uint.Z γA.m0.1 < uint.Z p.1 := by simpa [SnapMetaC.model] using hlt
+    have hπ1 : π1.m0.1 = p.1 := hπ1i.1 hltp
+    have hsok' : storage.snapOpensOk := by
+      rcases hπ1i.2 with h | h
+      · subst h; exact hsok hltp
+      · exact (hntb h).2
+    icases Hcl with (Hcl | %hcl)
+    rotate_left
+    · exact absurd hsok'.2.2 hcl
+    icases Hres with (⟨%herr, %is, %b, %γB, %i0, %hbe', Hnew, #HhkAt, Hpath, HR', #Hbfile, Hren⟩ | ⟨%herr, -, -⟩)
+    rotate_left
+    · obtain ⟨-, -, ss, hss⟩ := herr
+      exact absurd ⟨hsok'.1 ss, hsok'.2.1 _ _⟩ hss
+    subst herr hbe'
+    try wp_auto
+    iunfold newPostKM at Hnew
+    icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
+    iunfold snapOpenKR at HnK
+    icases HnK with ⟨HnCls, HnCk, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
+    have hok : stOk (γA.withPh (futPhys π1 γB)) ⟨W64 0, π1.m0.1, W64 0, false⟩ := by
+      refine ⟨?_, ?_⟩ <;> simp only [ciEff, ↓reduceIte] <;> word
+    have hle' : uint.Z (ciEff γA s.k) ≤ uint.Z (futPhys π1 γB).m0.1 := by
+      rw [bootWinSt_ciEff hws]
+      show uint.Z γA.m0.1 ≤ uint.Z π1.m0.1
+      rw [hπ1]; word
+    iunfold bStopView at Hsv
+    icases Hsv with ⟨HWv, HPk0v, Hsv⟩
+    ihave Hsv : bStopView (GF := GF) γo P0 W0 iprop(True) D0 $$ [HWv Hsv]
+    · iunfold bStopView; iframe HWv Hsv
+    ihave ⟨%x, Hx⟩ := HW0 $$ HPk0v
+    ihave Hls : lsOwn (GF := GF) (futPhys π1 γB) $$ [Hls]
+    · iunfold lsOwn; iunfold lsOwn at Hls; iexact Hls
+    wp_apply (wp_ci_swapBoot hSB γA cil s ⟨W64 0, π1.m0.1, W64 0, false⟩ (futPhys π1 γB) jf γcf
+        (rsbBe bo) (rsbBe b) rt x rfl rfl hok hle' (by first | rfl | simp [futPhys]) Lk)
+      $$ [Hst Hown Hrt Hmt Hwr Hls Htcf Htok Hx] as ⟨Hst, #Hreg', Hfs', Htok, Hown, Hrt⟩
+    · iframe Hst Hown Hrt Hmt Hwr Hls Htcf Htok Hx; iframe #
+    iunfold futStash at Hfs'
+    icases Hfs' with ⟨Hnwb, Hnop⟩
+    ihave Hnop1 : backend.bOpen (GF := GF) γB 1 $$ [Hnop HnCls]
+    · iunfold backend.bOpen; iframe Hnop HnCls
+    icases (backend.bOpen_one_pool γB).1 $$ Hnop1 with ⟨Hoh, Hop, Hos⟩
+    have hstk : 1 ≤ backend.rdStockN := by have := backend.rdStockN_val; omega
+    icases (backend.bigSepL_replicate_pred _ _ hstk).1 $$ Hos with ⟨Hos, HoM⟩
+    icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HnRd with ⟨HnRd, HrdM⟩
+    ihave Hsl : metaSlot (GF := GF) γB Pn b $$ [HrdM HoM]
+    · iunfold metaSlot; iframe HrdM HoM
+    ihave #HnBi := backend.isBackendS_isBackend _ _ _ _ _ _ _ (Pr1 γB) $$ HnB
+    ihave HmB := HmetaN $$ HnBi Hsl
+    cases beExist
+    · try wp_auto
+      ihave Hsnap : iprop(∃ co' : Option CSC, ownSnapCC sn (DFrac.own 1)
+          ⟨none, some ⟨co', some p.1, some p.2, []⟩, []⟩) $$ [sData sMeta Hsm]
+      · iexists co
+        iunfold ownSnapCC
+        iexists ds', pm'
+        isplitr
+        · ipureintro; exact Hsnn
+        iframe sData sMeta Hsm Hpbs
+        simp only [bytesCC]
+        ipureintro; exact Hds'
+      iunfold applyMetaAt at HmB
+      icases HmB with ⟨%Hbq, Hsl, #Hmeta⟩
+      iunfold metaSlot at Hsl
+      icases Hsl with ⟨HrdM, HoM⟩
+      ihave HnRd := (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).2 $$ [HnRd HrdM]
+      · iframe HnRd HrdM
+      ihave Hos := (backend.bigSepL_replicate_pred _ _ hstk).2 $$ [Hos HoM]
+      · iframe Hos HoM
+      ihave Hnop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
+      · iframe Hoh Hop Hos
+      icases Hfs with (⟨%heq, Hfiles⟩ | ⟨%hnt, Hft⟩)
+      · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        iapply HΦ
+        iframe Harea Htok
+        iright; ileft
+        isplitr
+        · ipureintro; rfl
+        iframe Hfiles
+        isplitl [Hsnap]
+        · iexact Hsnap
+        iright
+        iframe HY HK1
+        isplitr
+        · ipureintro; exact hlt
+        isplitl [Hsv Hcl]
+        · iexists D0; iframe Hsv Hcl
+        iexists is, b, γB, i0
+        isplitr
+        · ipureintro; rfl
+        iframe Hst Hreg' Hown Hrt HhkAt Hpath HR' Hbfile Hren
+        iunfold recSnapNewMPr
+        isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb]
+        · iunfold newPostKM
+          dsimp only
+          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb
+        isplitr [HnCk]
+        · iunfold bootMetaAt
+          isplitr
+          · ipureintro; exact Hbq
+          iexact Hmeta
+        iexact HnCk
+      · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, hRevOk⟩ := hnt.2.2.2
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        iapply HΦ
+        iframe Harea Htok
+        iright; iright
+        isplitr
+        · ipureintro; exact ⟨rfl, hnt.1⟩
+        iframe Hft
+        iexists p
+        isplitr
+        · ipureintro; exact hnt.2.1
+        isplitl [Hsnap]
+        · iexact Hsnap
+        iright
+        isplitr
+        · ipureintro; exact hltp
+        iexists π1, D1, W1, γd1, R1, K1, Pr1, Hk1
+        isplitr
+        · ipureintro; exact ⟨hπ1, hRevOk hltp⟩
+        iframe HY HK1
+        isplitl [Hsv Hcl]
+        · iexists D0; iframe Hsv Hcl
+        iexists is, b, γB, i0
+        isplitr
+        · ipureintro; rfl
+        iframe Hst Hreg' Hown Hrt HhkAt Hpath HR' Hbfile Hren
+        iunfold recSnapNewMPr
+        isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb]
+        · iunfold newPostKM
+          dsimp only
+          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb
+        isplitr [HnCk]
+        · iunfold bootMetaAt
+          isplitr
+          · ipureintro; exact Hbq
+          iexact Hmeta
+        iexact HnCk
+    · simp only [↓reduceIte]
+      try wp_auto
+      ihave #Hinv' : inv applyN (consInv (GF := GF) (γA.withPh (futPhys π1 γB)) TRow.triv Lk) $$ []
+      · rw [show consInv (GF := GF) (γA.withPh (futPhys π1 γB)) TRow.triv Lk = consInv γA TRow.triv Lk
+          from rfl]; iexact Hinv
+      iunfold applyThread at Hst
+      icases Hst with ⟨Hst, Hcu⟩
+      rw [show bootTok (GF := GF) γA = bootTok (γA.withPh (futPhys π1 γB)) from rfl]
+      imod boot_mint (Rw := TRow.triv) (γA.withPh (futPhys π1 γB)) Lk $$ Hinv' Htok Hcu
+        with ⟨Htok, Hcu, #Hbi⟩
+      ihave Hst : applyThread (GF := GF) (γA.withPh (futPhys π1 γB)) ⟨W64 0, π1.m0.1, W64 0, false⟩
+        $$ [Hst Hcu]
+      · iunfold applyThread; iframe Hst Hcu
+      ihave #Hsp' : iprop(⌜π1.m0.1 = W64 0⌝ ∨ □ CP π1.m0.1 π1.m0.2 rt) $$ []
+      · iapply Hsp; iexact Hbi
+      wp_apply (wp_ci_getAt hCIg CP (γA.withPh (futPhys π1 γB)) cil γB Pn b (rsbBe b) rt
+          ⟨W64 0, π1.m0.1, W64 0, false⟩ rfl Lk (bootTok (γA.withPh (futPhys π1 γB)))
+          (lkMoveK_boot (γA.withPh (futPhys π1 γB)) Lk))
+        $$ [Hst Hown HmB Hrt Htok] as ⟨Hst, Hown, HmB, Hrt, Htok⟩
+      · iframe Hst Hown HmB Hrt Htok
+        isplitr
+        · iexact HisCI
+        isplitr
+        · iexact Hinv'
+        icases Hsp' with (%h | #h)
+        · ileft; ipureintro; intro _; exact h
+        · iright; iexact h
+      try wp_auto
+      wp_apply hMGI $$ [$Hrpb $Hsm] as Hsm
+      try rw [show ((Option.map SnapMetaC.model (some (⟨co, some p.1, some p.2, []⟩ : SnapMetaC))).getD metaZero).Index' = p.1 from rfl]
+      try wp_auto
+      have hc : ¬ (uint.Z (ciEff (γA.withPh (futPhys π1 γB)) (W64 0)) < uint.Z p.1) := by
+        simp only [ciEff, ↓reduceIte]
+        show ¬ (uint.Z π1.m0.1 < uint.Z p.1)
+        rw [hπ1]; word
+      rw [show decide (uint.Z (ciEff (γA.withPh (futPhys π1 γB)) (W64 0)) < uint.Z p.1) = false
+        from decide_eq_false hc]
+      try wp_auto
+      have hsl : stLoaded (γA.withPh (futPhys π1 γB)) ⟨W64 0, π1.m0.1, W64 0, false⟩ =
+          ⟨π1.m0.1, π1.m0.1, W64 0, false⟩ := by simp [stLoaded]
+      rw [hsl]
+      iunfold applyMetaAt at HmB
+      icases HmB with ⟨%Hbq, Hsl, #Hmeta⟩
+      iunfold metaSlot at Hsl
+      icases Hsl with ⟨HrdM, HoM⟩
+      ihave HnRd := (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).2 $$ [HnRd HrdM]
+      · iframe HnRd HrdM
+      ihave Hos := (backend.bigSepL_replicate_pred _ _ hstk).2 $$ [Hos HoM]
+      · iframe Hos HoM
+      ihave Hnop1 := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
+      · iframe Hoh Hop Hos
+      icases Hfs with (⟨%heq, Hfiles⟩ | ⟨%hnt, Hft⟩)
+      · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := heq
+        iapply HΦ
+        iframe Harea Htok
+        iright; ileft
+        isplitr
+        · ipureintro; rfl
+        iframe Hfiles
+        isplitl [sData sMeta Hsm]
+        · iexists co
+          iunfold ownSnapCC
+          iexists ds', pm'
+          isplitr
+          · ipureintro; exact Hsnn
+          iframe sData sMeta Hsm Hpbs
+          simp only [bytesCC]
+          ipureintro; exact Hds'
+        iright
+        iframe HY HK1
+        isplitr
+        · ipureintro; exact hlt
+        isplitl [Hsv Hcl]
+        · iexists D0; iframe Hsv Hcl
+        iexists is, b, γB, i0
+        isplitr
+        · ipureintro; rfl
+        iframe Hst Hreg' Hown Hrt HhkAt Hpath HR' Hbfile Hren
+        iunfold recSnapNewMPr
+        isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb]
+        · iunfold newPostKM
+          dsimp only
+          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb
+        isplitr [HnCk]
+        · iunfold bootMetaAt
+          isplitr
+          · ipureintro; exact Hbq
+          iexact Hmeta
+        iexact HnCk
+      · obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, hRevOk⟩ := hnt.2.2.2
+        iapply HΦ
+        iframe Harea Htok
+        iright; iright
+        isplitr
+        · ipureintro; exact ⟨rfl, hnt.1⟩
+        iframe Hft
+        iexists p
+        isplitr
+        · ipureintro; exact hnt.2.1
+        isplitl [sData sMeta Hsm]
+        · iexists co
+          iunfold ownSnapCC
+          iexists ds', pm'
+          isplitr
+          · ipureintro; exact Hsnn
+          iframe sData sMeta Hsm Hpbs
+          simp only [bytesCC]
+          ipureintro; exact Hds'
+        iright
+        isplitr
+        · ipureintro; exact hltp
+        iexists π1, D1, W1, γd1, R1, K1, Pr1, Hk1
+        isplitr
+        · ipureintro; exact ⟨hπ1, hRevOk hltp⟩
+        iframe HY HK1
+        isplitl [Hsv Hcl]
+        · iexists D0; iframe Hsv Hcl
+        iexists is, b, γB, i0
+        isplitr
+        · ipureintro; rfl
+        iframe Hst Hreg' Hown Hrt HhkAt Hpath HR' Hbfile Hren
+        iunfold recSnapNewMPr
+        isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb]
+        · iunfold newPostKM
+          dsimp only
+          iframe HnB HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk Hnop1 Hnwb
+        isplitr [HnCk]
+        · iunfold bootMetaAt
+          isplitr
+          · ipureintro; exact Hbq
+          iexact Hmeta
+        iexact HnCk
 
 end proof
 

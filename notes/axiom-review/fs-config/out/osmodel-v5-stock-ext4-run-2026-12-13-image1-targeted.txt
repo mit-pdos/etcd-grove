@@ -1,0 +1,98 @@
+# 2026-12-13T19:29:47Z
+# uname -a: Linux ip-172-31-231-66 7.0.0-1014-aws #14-Ubuntu SMP PREEMPT Thu Sep 17 19:08:36 UTC 2026 x86_64 GNU/Linux
+# go version go1.27.3 linux/amd64
+# tree: osmodel-int/2026-12-12 at 34b510d1575bb64a1a87a503b745fc2967d9b40d (+ TestReaddirChunksFreshFd, models_test.go)
+# device: /dev/loop4 backed by /home/ubuntu/.claude-B/jobs/ca522f3a/tmp/cfgc/c.img
+# check.sh /tmp/cfgc-kakE1K/mnt
+check: /tmp/cfgc-kakE1K/mnt is C (kernel 7.0.0-1014-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+# check.sh exit 0
+# SEMANTICS_C_DIR=/tmp/cfgc-kakE1K/mnt go test -count=1 -v -run ^(TestNamesFitAtFirstStart|TestRemoveAllChunkSizes|TestReaddirChunksFreshFd|TestEmptyWrite|TestAtRemoveAllChunks|TestAtRemoveAllModel|TestPathTooLongRemoveAll|TestRemoveAbsentOrDir|TestNoIoErrReaddir|TestNoIoErrNameTooLong|TestMkdirAllRemoveAll|TestDirOffset)$ .
+=== RUN   TestNoIoErrReaddir
+--- PASS: TestNoIoErrReaddir (0.04s)
+=== RUN   TestNoIoErrNameTooLong
+--- PASS: TestNoIoErrNameTooLong (0.00s)
+=== RUN   TestNamesFitAtFirstStart
+--- PASS: TestNamesFitAtFirstStart (0.00s)
+=== RUN   TestAtRemoveAllModel
+    meta_at_calls_test.go:252: the model's RemoveAll of /cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc (a file at 4113 bytes below it) returned nil and removed it
+--- PASS: TestAtRemoveAllModel (0.00s)
+=== RUN   TestAtRemoveAllChunks
+    meta_at_calls_test.go:325: trial 0: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t0: directory not empty
+    meta_at_calls_test.go:325: trial 1: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t1: directory not empty
+    meta_at_calls_test.go:325: trial 2: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t2: directory not empty
+    meta_at_calls_test.go:325: trial 3: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t3: directory not empty
+    meta_at_calls_test.go:325: trial 4: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t4: directory not empty
+    meta_at_calls_test.go:325: trial 5: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t5: directory not empty
+    meta_at_calls_test.go:325: trial 6: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t6: directory not empty
+    meta_at_calls_test.go:325: trial 7: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t7: directory not empty
+    meta_at_calls_test.go:325: trial 8: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t8: directory not empty
+    meta_at_calls_test.go:325: trial 9: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t9: directory not empty
+    meta_at_calls_test.go:325: trial 10: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t10: directory not empty
+    meta_at_calls_test.go:325: trial 11: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t11: directory not empty
+    meta_at_calls_test.go:325: trial 12: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t12: directory not empty
+    meta_at_calls_test.go:325: trial 13: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t13: directory not empty
+    meta_at_calls_test.go:325: trial 14: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t14: directory not empty
+    meta_at_calls_test.go:325: trial 15: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t15: directory not empty
+    meta_at_calls_test.go:325: trial 16: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t16: directory not empty
+    meta_at_calls_test.go:325: trial 17: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t17: directory not empty
+    meta_at_calls_test.go:325: trial 18: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t18: directory not empty
+    meta_at_calls_test.go:325: trial 19: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t19: directory not empty
+    meta_at_calls_test.go:325: trial 20: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t20: directory not empty
+    meta_at_calls_test.go:325: trial 21: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t21: directory not empty
+    meta_at_calls_test.go:325: trial 22: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t22: directory not empty
+    meta_at_calls_test.go:325: trial 23: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t23: directory not empty
+    meta_at_calls_test.go:325: trial 24: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t24: directory not empty
+    meta_at_calls_test.go:325: trial 25: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t25: directory not empty
+    meta_at_calls_test.go:325: trial 26: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t26: directory not empty
+    meta_at_calls_test.go:325: trial 27: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t27: directory not empty
+    meta_at_calls_test.go:325: trial 28: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t28: directory not empty
+    meta_at_calls_test.go:325: trial 29: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t29: directory not empty
+    meta_at_calls_test.go:325: trial 30: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t30: directory not empty
+    meta_at_calls_test.go:325: trial 31: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t31: directory not empty
+    meta_at_calls_test.go:325: trial 32: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t32: directory not empty
+    meta_at_calls_test.go:325: trial 33: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t33: directory not empty
+    meta_at_calls_test.go:325: trial 34: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t34: directory not empty
+    meta_at_calls_test.go:325: trial 35: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t35: directory not empty
+    meta_at_calls_test.go:325: trial 36: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t36: directory not empty
+    meta_at_calls_test.go:325: trial 37: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t37: directory not empty
+    meta_at_calls_test.go:325: trial 38: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t38: directory not empty
+    meta_at_calls_test.go:325: trial 39: x created after the last read; RemoveAll: unlinkat /tmp/cfgc-kakE1K/mnt/models-test-2254530467/t39: directory not empty
+    meta_at_calls_test.go:354: 40 trials of 2000 files: x removed before an old name 0, after every old name 0, left (x created after the last read) 40, d gone before x 0
+    meta_at_calls_test.go:357: no trial removed x before an old name
+--- FAIL: TestAtRemoveAllChunks (3.42s)
+=== RUN   TestRemoveAbsentOrDir
+    meta_open_excl_test.go:187: Remove(absent): remove /tmp/cfgc-kakE1K/mnt/models-test-1079133581/absent: no such file or directory
+    meta_open_excl_test.go:197: Remove(empty dir): removed
+    meta_open_excl_test.go:205: Remove(non-empty dir): remove /tmp/cfgc-kakE1K/mnt/models-test-1079133581/full: directory not empty
+--- PASS: TestRemoveAbsentOrDir (0.00s)
+=== RUN   TestPathTooLongRemoveAll
+    meta_path_too_long_test.go:289: RemoveAll of /cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc (a file at 4112 bytes below it) returned nil and removed it
+--- PASS: TestPathTooLongRemoveAll (0.00s)
+=== RUN   TestEmptyWrite
+--- PASS: TestEmptyWrite (0.00s)
+=== RUN   TestMkdirAllRemoveAll
+--- PASS: TestMkdirAllRemoveAll (0.00s)
+=== RUN   TestRemoveAllChunkSizes
+--- PASS: TestRemoveAllChunkSizes (0.59s)
+=== RUN   TestReaddirChunksFreshFd
+    models_test.go:404: 1 files: chunks [1 0]; after removing the first chunk a fresh fd reads 0
+    models_test.go:404: 2 files: chunks [2 0]; after removing the first chunk a fresh fd reads 0
+    models_test.go:404: 1023 files: chunks [1023 0]; after removing the first chunk a fresh fd reads 0
+    models_test.go:404: 1024 files: chunks [1024 0]; after removing the first chunk a fresh fd reads 0
+    models_test.go:404: 1025 files: chunks [1024 1 0]; after removing the first chunk a fresh fd reads 1
+    models_test.go:404: 2047 files: chunks [1024 1023 0]; after removing the first chunk a fresh fd reads 1023
+    models_test.go:404: 2048 files: chunks [1024 1024 0]; after removing the first chunk a fresh fd reads 1024
+    models_test.go:404: 2049 files: chunks [1024 1024 1 0]; after removing the first chunk a fresh fd reads 1025
+    models_test.go:404: 3000 files: chunks [1024 1024 952 0]; after removing the first chunk a fresh fd reads 1976
+    models_test.go:452: unlinkat, unlinkat(AT_REMOVEDIR), openat of an absent and of a stale name: ENOENT, nothing changed
+--- PASS: TestReaddirChunksFreshFd (0.54s)
+=== RUN   TestDirOffset
+    models_test.go:915: offset after Readdirnames(-1): 9223372036854775807
+    models_test.go:921: SEEK_END of the directory: 9223372036854775807, <nil> (size 4096)
+--- PASS: TestDirOffset (0.00s)
+FAIL
+FAIL	github.com/mit-pdos/etcd-grove/examples/osfs/semantics	4.587s
+FAIL
+# go test exit 1
+Directory Hash Seed:      f670b1c4-84e3-4967-adca-fcd546d17157
+# probe: f0 at position 1926 of 2000 in this image's readdir (hash) order

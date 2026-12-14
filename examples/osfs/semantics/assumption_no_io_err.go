@@ -80,7 +80,7 @@ import (
 // assumption excluding them. "No panic at these sites" would assume the
 // conclusion; this premise assumes only what the environment does: the device
 // returns no I/O error and the filesystem has room for these files.
-// Evidence: assumed (no claim that Linux on configuration C behaves so; a full
+// Evidence: assumed (no claim that Linux on the stock-ext4 configuration behaves so; a full
 // disk or a failing device violates it, and then etcd does panic). For the lock
 // requests and the reads, the further assumptions: the kernel has memory for a
 // lock record (fs/locks.c: posix_lock_inode and flock_lock_inode allocate it,
@@ -94,7 +94,7 @@ import (
 // can interrupt it (fs/locks.c: the wait is only on a conflict; a blocking
 // request that meets a description another process keeps alive past close
 // waits, uninterrupted, for its last reference: a moment for a /proc reader,
-// as long as the other process keeps it for a pidfd_getfd copy). And configuration C's
+// as long as the other process keeps it for a pidfd_getfd copy). And the stock-ext4 configuration's
 // permissions (Impl.lean's "Environment", 2026-11-19, the user's approvals
 // after the attack A2 on PathErrno and the attack on its fix): the process may
 // search every ancestor of a root, search, read and write every covered
@@ -111,7 +111,7 @@ import (
 // sticky world-writable directories, the latter even for root); an idmapped
 // mount, if the filesystem is reached through one, maps the process's fsuid
 // and fsgid (may_create: EOVERFLOW otherwise; measured by the attack on this
-// host's idmapped /shared as nobody, not on C, which has no idmapped mount);
+// host's idmapped /shared as nobody, not on the stock-ext4 configuration, which has no idmapped mount);
 // and no Linux security module, seccomp filter or fanotify permission event
 // denies or fails a call on them (security_path_*/security_inode_* hooks;
 // SECCOMP_RET_ERRNO, kernel/seccomp.c; FAN_DENY, fs/notify/fanotify: from the
@@ -129,7 +129,7 @@ import (
 // sysctl is set), TestNoIoErrProtectedRegular (EACCES for root's O_CREAT open
 // of another user's file in a sticky world-writable directory, where the
 // sysctl is set; skipped where it is 0). Measured on
-// C, as support only (assumption_no_io_err_test.go, run by run-models-on-c.sh):
+// the stock-ext4 configuration, as support only (assumption_no_io_err_test.go, run by run-models-on-stock-ext4.sh):
 // uncontended OFD (F_OFD_SETLKW) locks and their unlocks, and the Readdirnames
 // of a small directory, succeed every time over many rounds; so do flock's
 // (LOCK_EX), which since 2026-11-20 support NoMapLockErr's MapLockOk "Flock",
@@ -152,7 +152,7 @@ import (
 // renameWAL starts with RemoveAll(w.dir) of a directory that does not exist at
 // a first start, and RemoveAll of a crash's leftover dir.tmp meets EISDIR and
 // ENOTEMPTY: with any errno allowed, Create's error (on which etcd panics) was
-// not excluded. Evidence: measured on C as support (assumption_no_io_err_test.go,
+// not excluded. Evidence: measured on the stock-ext4 configuration as support (assumption_no_io_err_test.go,
 // TestNoIoErrPathErrno); the further assumptions are the premise's (the
 // permissions above: a permission check comes before the lookup's ENOENT,
 // EACCES/EPERM; no memory pressure, no I/O error on the directory's blocks).
@@ -181,7 +181,7 @@ import (
 // os.Open of dir, and answers false only when errors.Is(err, os.ErrNotExist),
 // true on any other error; with any errno allowed, Exist of an absent WAL
 // directory could answer true and bootstrap would take a fresh member for a
-// restart. Evidence: measured on C as support (assumption_no_io_err_test.go,
+// restart. Evidence: measured on the stock-ext4 configuration as support (assumption_no_io_err_test.go,
 // TestNoIoErrOpenAbsent, with its contrasts: ENOTDIR under a file, an O_CREAT
 // open's success, EMFILE at RLIMIT_NOFILE); the further assumptions are the
 // premise's (the permissions above: a search denied on the walk is EACCES).

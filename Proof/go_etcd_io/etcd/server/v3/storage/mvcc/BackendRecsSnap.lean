@@ -41,20 +41,20 @@ theorem keyReadSnapR_false (View : Qp → Bucket → IProp GF) (RT NC NC' : IPro
 
 /-- **The contract with the records from today's and the records' `ReadTx`** (a backend's
 `isKeyBackendG` at any no-compaction resource `NC'`, with its `ReadTx` at the records). -/
-theorem isKeyBackendGR_of_G {RO : IProp GF} (bi : GoInterfaceOk) (View : Qp → Bucket → IProp GF)
+theorem isKeyBackendGR_of_G {BL : Loc → backend.RView → IProp GF} {RO : IProp GF} (bi : GoInterfaceOk) (View : Qp → Bucket → IProp GF)
     (RT WT NC NC' : IProp GF) (r : CmpRecs) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF)
     (HF : val → IProp GF) (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF) :
     isKeyBackendG (GF := GF) (GoInterface.ok bi) View RT WT NC' PutOk Del W Wi Dep Cmp P HF Req Syn
-        Rb Bt SR SRh MW HN RO ∗
+        Rb Bt SR SRh MW HN RO (BL := BL) ∗
       □ (∀ (q : Qp) (m : Bucket),
         {{ View q m ∗ RT }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
         {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); View q m ∗
             ∃ L : IProp GF, L ∗ keyReadSnapR View RT NC r Del true rt m L }}) ⊢
     isKeyBackendGR (GoInterface.ok bi) View RT WT NC r PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR
-      SRh MW HN RO := by
+      SRh MW HN RO (BL := BL) := by
   iintro ⟨#H, #HR⟩
   iunfold isKeyBackendG at H
   icases H with ⟨%bi', %hb, #HC, -, #HB, #HFC, #HS, #HSU, #HWk, #HCmp, #Hbare⟩
@@ -130,7 +130,7 @@ theorem bridge_rtCR [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Ass
         {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); bkView γ q m ∗
             ∃ L : IProp GF, L ∗ keyReadSnapR (bkView γ) (bkRTx γ P b) (bkRecs γ r) r Del' true rt m L }}) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hsafe, #Hd⟩ !> %q %m %Φ !> ⟨Hv, Hrt⟩ HΦ
-  wp_apply (hRT γ P W Pk b) $$ [$Hb] as %rt #Hrtf
+  wp_apply (hRT γ P W Pk (fun _ => iprop(True)) b) $$ [$Hb] as %rt #Hrtf
   iapply HΦ
   iframe Hv
   iexists (bkRTx γ P b)
@@ -140,7 +140,7 @@ theorem bridge_rtCR [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Ass
   iapply wp_fupd
   iunfold bkRTx at HL
   icases HL with ⟨Hrd, Ho⟩
-  wp_apply (hRL γ P W Pk b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hRL γ P W Pk (fun _ => iprop(True)) b rt rdOpen) $$ [$Hb $Hrtf $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   iunfold bkView at Hv'
   icases Hv' with ⟨%vd, Hv', %Hvd⟩
   icases rtHeld_view γ P b rtx rv q' vd $$ [$Hh $Hv'] with ⟨Hh, Hv', #Hth⟩

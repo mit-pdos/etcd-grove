@@ -182,13 +182,13 @@ private theorem bootVoters_of_strip (γ : Cluster) {ps : List w64}
     rw [hd]
     rfl
 
-/-- (2026-12-04, session bp9: `bootVoters_bootLog` over `BootIds`) **The cluster's bootstrap voters
-are the peers** a committed log of the bootstrap log's length adds. -/
-theorem bootVoters_ids (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w64)
+/-- (2026-12-11, restartwalk) **A committed log of the bootstrap log's length is the bootstrap log**,
+stripped of its indices: what `bootVoters_ids` and `bootConf_of_types` read off it. -/
+private theorem strip_reBoot_of_lb (γ : Cluster) (N : Namespace) (E : CoPset)
     (boot : List LogEntry) (HE : ↑N ⊆ E) :
-    BootIds ps boot → boot.length = γ.bootLen →
-    ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot ={E}=∗ ⌜γ.bootVoters = ps⌝ := by
-  intro hB hlen
+    boot.length = γ.bootLen →
+    ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot ={E}=∗ ⌜strip γ.raft.reBoot = boot⌝ := by
+  intro hlen
   unfold Cluster.bootLen at hlen
   unfold isCluster ApiImpl.isClusterU isCommittedLogLb
   haveI := ApiImpl.clusterInv_persistent (GF := GF) γ N
@@ -197,7 +197,6 @@ theorem bootVoters_ids (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w6
   ihave Hc := ApiImpl.api_committed_cert γ N E HE boot $$ Hci Hlb
   imod Hc with (%Hnil | ⟨%P, %HP, -, Hj⟩)
   · imodintro; ipureintro
-    apply bootVoters_of_strip γ hB
     subst Hnil
     have h0 : γ.raft.reBoot = [] := by
       cases h : γ.raft.reBoot with
@@ -206,13 +205,11 @@ theorem bootVoters_ids (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w6
     rw [h0]; rfl
   · icases Hj with (%Hb | ⟨%t, %n, %G, %ldr, #Hcq, %HG, -⟩)
     · imodintro; ipureintro
-      apply bootVoters_of_strip γ hB
       obtain ⟨Hpre, -⟩ := HP
       rw [Hb.1] at Hpre
       exact (Hpre.eq_of_length (by rw [ApiImpl.strip_length]; exact hlen)).symm
     · ihave %Hbt := cq_boot γ.raft t n G $$ Hcq
       imodintro; ipureintro
-      apply bootVoters_of_strip γ hB
       obtain ⟨Hpre, -⟩ := HP
       subst HG
       have hle := Hpre.length_le
@@ -225,6 +222,40 @@ theorem bootVoters_ids (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w6
       have h4 : strip γ.raft.reBoot <+: boot :=
         List.prefix_of_prefix_length_le h3 Hpre (by rw [ApiImpl.strip_length]; omega)
       exact h4.eq_of_length (by rw [ApiImpl.strip_length]; omega)
+
+
+/-- (2026-12-04, session bp9: `bootVoters_bootLog` over `BootIds`) **The cluster's bootstrap voters
+are the peers** a committed log of the bootstrap log's length adds. -/
+theorem bootVoters_ids (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w64)
+    (boot : List LogEntry) (HE : ↑N ⊆ E) :
+    BootIds ps boot → boot.length = γ.bootLen →
+    ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot ={E}=∗ ⌜γ.bootVoters = ps⌝ := by
+  intro hB hlen
+  iintro Hc Hlb
+  ihave Hs := strip_reBoot_of_lb γ N E boot HE hlen $$ Hc Hlb
+  imod Hs with %hs
+  imodintro; ipureintro
+  exact bootVoters_of_strip γ hB hs
+
+/-- (2026-12-11, restartwalk; ledger entry "the restart contract at a backend below the boot log")
+**The bootstrap log is conf entries** (`Cluster.bootConf`, sealed) when a committed log of its length
+has only `EntryConfChange` entries: the etcd server's bootstrap log (`srvBootLogOk`, `Type' = 1`).
+What a client needs to state `bootPend` of its restart view. -/
+theorem bootConf_of_types (γ : Cluster) (N : Namespace) (E : CoPset)
+    (boot : List LogEntry) (HE : ↑N ⊆ E) :
+    (∀ e ∈ boot, e.type = W32 1) → boot.length = γ.bootLen →
+    ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ boot ={E}=∗ ⌜γ.bootConf⌝ := by
+  intro hT hlen
+  iintro Hc Hlb
+  ihave Hs := strip_reBoot_of_lb γ N E boot HE hlen $$ Hc Hlb
+  imod Hs with %hs
+  imodintro; ipureintro
+  unfold Cluster.bootConf
+  intro e he
+  left
+  have hm : LogEntry.ofEntryM e ∈ boot := by
+    rw [← hs]; unfold strip; exact List.mem_map_of_mem he
+  exact hT _ hm
 
 theorem bootVoters_bootLog (γ : Cluster) (N : Namespace) (E : CoPset) (ps : List w64)
     (ctxs : List (List w8)) (boot : List LogEntry) (HE : ↑N ⊆ E) :
@@ -548,6 +579,14 @@ at the bootstrap log `bl`: what a deployment's start, which has no heap, allocat
 instance nodeBootG_persistent (γ : Cluster) (N : Namespace) (vs : List w64) (ctxs : List (List w8))
     (id : w64) (bl : List EntryM) : Persistent (nodeBootG (GF := GF) γ N vs ctxs id bl) := by
   unfold nodeBootG; haveI := ApiImpl.nodeBootUG_persistent (GF := GF) γ N vs ctxs id; infer_instance
+
+/-- I-R. The persistent founder row retains the cluster through every restart. -/
+theorem nodeBootG_cluster (γ : Cluster) (N : Namespace) (vs : List w64) (ctxs : List (List w8))
+    (id : w64) (bl : List EntryM) :
+    nodeBootG (GF := GF) γ N vs ctxs id bl ⊢ isCluster γ N := by
+  unfold nodeBootG ApiImpl.nodeBootUG isCluster
+  iintro ⟨⟨Hcl, -⟩, -⟩
+  iexact Hcl
 
 /-- (etcd-dist D7, 2026-11-23) **`cluster_alloc_ns` with a bootstrap log, over the global ghost state**:
 the same cluster, without `bootMarshal` (a WP at the holder's heap), each voter's `nodeBootG` at the
@@ -888,10 +927,24 @@ theorem snapMade_elem (γ : Cluster) (S : List SnapRec) (s : SnapRec) :
   unfold ownSnapsMade snapMade; exact ApiImpl.snapMade_elem_impl γ S s
 
 /-- **Certifying a snapshot of a committed prefix** `l` (its length `i`, last term `t`) at the
-membership `m` after it (`confAt`), its `ConfState` `cs` reporting `m`, its data `d` anything: the
+membership `m` after it (`confAt`), its `ConfState` `cs` reporting `m` from the end of
+bootstrap on, its data `d` anything: the
 snapshot is recorded as made. A fancy update inside `N` (it opens raft's commit invariant); the
 lists' well-formedness raft's `restore` needs (`SnapListsOk`: ids nonzero, at most `2^62` entries in
 all, the index below `2^61`) a premise (`notes/decisions.md`, "Stages U2, U3"). -/
+theorem snapshotCert_make_boot (γ : Cluster) (N : Namespace) (E : CoPset) (l : List LogEntry) (i t : w64)
+    (d : List w8) (m : Membership) (cs : ConfStateM) (S : List SnapRec) :
+    ↑N ⊆ E → l.length = uint.nat i → Option.map LogEntry.term l.getLast? = some t →
+    SnapListsOk ⟨⟨t, i⟩, cs.lists, cs.AutoLeave', d⟩ → (γ.bootLen ≤ l.length → confStateIs cs m) →
+    ⊢ isCluster (GF := GF) γ N -∗ isCommittedLogLb γ l -∗ confAt γ l.length m -∗
+      ownSnapsMade γ S ={E}=∗
+      ownSnapsMade γ (S ++ [⟨l.length, m, d⟩]) ∗
+      snapshotCert γ N ⟨⟨t, i⟩, cs.lists, cs.AutoLeave', d⟩ := by
+  intro HE Hlen Hlast Hok Hcs
+  unfold isCluster isCommittedLogLb confAt ownSnapsMade snapshotCert
+  exact ApiImpl.snapshotCert_make_impl γ N E HE l i t d m cs S Hlen Hlast Hok Hcs
+
+/-- I-R. The ordinary maker for a complete reported membership. -/
 theorem snapshotCert_make (γ : Cluster) (N : Namespace) (E : CoPset) (l : List LogEntry) (i t : w64)
     (d : List w8) (m : Membership) (cs : ConfStateM) (S : List SnapRec) :
     ↑N ⊆ E → l.length = uint.nat i → Option.map LogEntry.term l.getLast? = some t →
@@ -901,8 +954,11 @@ theorem snapshotCert_make (γ : Cluster) (N : Namespace) (E : CoPset) (l : List 
       ownSnapsMade γ (S ++ [⟨l.length, m, d⟩]) ∗
       snapshotCert γ N ⟨⟨t, i⟩, cs.lists, m.autoLeave, d⟩ := by
   intro HE Hlen Hlast Hok Hcs
-  unfold isCluster isCommittedLogLb confAt ownSnapsMade snapshotCert
-  exact ApiImpl.snapshotCert_make_impl γ N E HE l i t d m cs S Hlen Hlast Hok Hcs
+  have he := Hcs.2.2.2.2
+  have result := snapshotCert_make_boot (GF := GF) γ N E l i t d m cs S HE Hlen Hlast
+    (by rw [he]; exact Hok) (fun _ => Hcs)
+  rw [he] at result
+  exact result
 
 end api
 
@@ -1094,19 +1150,21 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
 
 /-- **What a certificate says**: the snapshot is of a committed prefix of its length and last term,
-at the membership after it (which its lists and auto-leave flag report), and was made. -/
+at the membership after it, and was made. Its lists and auto-leave flag report
+that membership from the end of bootstrap on. -/
 theorem snapshotCert_made (γ : Cluster) (N : Namespace) (k : SnapTrip) :
     isCluster (GF := GF) γ N ∗ snapshotCert γ N k ⊢
       ∃ (l : List LogEntry) (m : Membership), isCommittedLogLb γ l ∗ confAt γ l.length m ∗
         snapMade γ ⟨l.length, m, k.dat⟩ ∗
         ⌜l.length = uint.nat k.sid.index' ∧ Option.map LogEntry.term l.getLast? = some k.sid.term' ∧
-          k.cl.Is m ∧ k.al = m.autoLeave⌝ := by
+          (γ.bootLen ≤ l.length → k.cl.Is m ∧ k.al = m.autoLeave)⌝ := by
   unfold isCluster isCommittedLogLb confAt snapMade snapshotCert
   exact ApiImpl.snapshotCert_made_impl γ N k
 
 /-- **The snapshot `sv` is valid** for the cluster (persistent; U8 v2, candidate 17 rev 3 §2,
 `notes/spec-first-study/raft-storage-spec.md`): it is of a non-empty committed prefix `l` of its
-index and last term, its `ConfState` reports the membership `m` after `l` (`confAt`), and it was made
+index and last term. Its lists are well formed, its `ConfState` reports the membership
+`m` after `l` (`confAt`) from the end of bootstrap on, and it was made
 (`snapMade`, with its data). Exposed: what a client's `Storage.Snapshot` promises of a non-empty
 snapshot (`isStorageD`), replacing the certificate registry (`snapshotCert` with `storCert`). -/
 def snapshotValid (γ : Cluster) (sv : SnapshotM) : IProp GF :=
@@ -1114,7 +1172,8 @@ def snapshotValid (γ : Cluster) (sv : SnapshotM) : IProp GF :=
     snapMade γ ⟨l.length, m, sv.Data'⟩ ∗
     ⌜l.length = uint.nat sv.Metadata'.Index' ∧ 0 < l.length ∧
       Option.map LogEntry.term l.getLast? = some sv.Metadata'.Term' ∧
-      confStateIs sv.Metadata'.ConfState' m ∧
+      (SnapListsOk (snapTrip sv sv.Metadata'.ConfState'.lists) ∧
+        (γ.bootLen ≤ l.length → confStateIs sv.Metadata'.ConfState' m)) ∧
       -- (U8 v2, 2026-10-29) the bounds raft's certificate needs (`SnapListsOk`), which nothing
       -- above gives (a joint configuration may list `2^62 + 2` ids)
       l.length < 2 ^ 61 ∧
@@ -1542,7 +1601,7 @@ theorem snapshotCert_valid (γ : Cluster) (N : Namespace) (sv : SnapshotM) :
     icases Hat with (%Hn | ⟨%L, %M, -, -, %Hp⟩)
     · exact absurd Hn Hreg
     ipureintro; exact Hp.2.2.1
-  obtain ⟨Hlen, Hlast, ⟨h1, h2, h3, h4⟩, hal⟩ := Hf
+  obtain ⟨Hlen, Hlast, Hrep⟩ := Hf
   unfold snapshotValid
   iexists l, m
   isplitr; · iexact Hlb
@@ -1552,8 +1611,10 @@ theorem snapshotCert_valid (γ : Cluster) (N : Namespace) (sv : SnapshotM) :
   ipureintro
   have u := uint_nat_eq sv.Metadata'.Index'
   have Hlen' : l.length = uint.nat sv.Metadata'.Index' := Hlen
-  refine ⟨Hlen', by omega, Hlast, ⟨h1, h2, h3, h4, hal⟩, by omega, ?_⟩
-  exact Hsl.2.2.2.2.2.1
+  refine ⟨Hlen', by omega, Hlast, ⟨Hsl, ?_⟩, by omega, Hsl.2.2.2.2.2.1⟩
+  intro hb
+  obtain ⟨⟨h1,h2,h3,h4⟩,hal⟩ := Hrep hb
+  exact ⟨h1,h2,h3,h4,hal⟩
 
 end api
 

@@ -158,7 +158,9 @@ def walFilesVS (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-    ⌜walFilesFactsC id cid σ Hs d⌝ ∗
+    -- `walFilesFactsC`'s conjuncts before `SnapPos` (2026-12-12), which `walFilesC` does not carry
+    ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧
+      walIdxLe (2 ^ 61 - 1) Hs ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧ walEntsSized d.H⌝ ∗
     (⌜snaps = walValidSnaps (d.H.map WalOpG.toM) d.cut⌝ ∨ WalFs.walTornI a.dir i))
 
 -- (AR-10 graceful rows, 2026-12-03) `walFilesVS_snapT`, `walFilesVS_newestIdx` (unused) are gone: `walFilesSnapT`
@@ -183,7 +185,7 @@ theorem walFilesSnapT_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents)
   iexists i, d
   iframe Hd Hn Hu Hc
   ipureintro
-  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8⟩, -⟩ := hf
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩, -⟩ := hf
   exact ⟨h1, h2, h3, h4, h5, h6, h7, fun _ => h8⟩
 
 theorem walFilesTorn_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) :
@@ -193,7 +195,7 @@ theorem walFilesTorn_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) 
   iexists i, d
   iframe Hd Hn Hu Hc
   ipureintro
-  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8⟩, -⟩ := hf
+  obtain ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩, -⟩ := hf
   exact ⟨h1, h2, h3, h4, h5, h6, h7, fun _ => h8⟩
 
 -- `walFilesR` (a restart's files, nothing purged and not torn): moved to `OpenWalDefs.lean` (bootstrap restart
@@ -217,7 +219,7 @@ theorem walFilesR_walFilesSnap (a : WalA GF) (id cid : w64) (σ : StorContents) 
     rw [walNewestPair_none, hcut] at hs
     simp [walValidSnaps] at hs
   | some s =>
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hfc
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩ := hfc
     have hb := walFilesFacts_base_cut0 (s := s) ⟨h1, h2, h3, h4, h5, h6, h7, h8, hs.symm⟩ hcut
     have hs' : s = basePair σ := by
       unfold basePair; rw [hb]
@@ -338,7 +340,9 @@ theorem wal.ValidSnapshotEntries.specFiles_of_spec
   · rw [ho] at hd'
     cases hd'
     obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hf
-    have hfc : walFilesFactsC id cid σ Hs d := ⟨h1, h2, h3, h4, h5, h6, h7, h8 rfl⟩
+    have hfc : walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧
+        walIdxLe (2 ^ 61 - 1) Hs ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧ walEntsSized d.H :=
+      ⟨h1, h2, h3, h4, h5, h6, h7, h8 rfl⟩
     iright
     icases Hs with (Hs | ⟨#Ht, %H0, %os, -, -, Hs⟩)
     · iexists ps, walValidSnaps (d.H.map WalOpG.toM) d.cut
@@ -439,7 +443,7 @@ theorem wal.ValidSnapshotEntries.specFilesR_of_spec
     ipureintro
     -- the newest pair of the files' valid pairs at their read position `0` is `σ`'s base
     obtain ⟨hfc, hcut, hpur⟩ := hf
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := hfc
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩ := hfc
     cases hsn : walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) with
     | none =>
       exfalso

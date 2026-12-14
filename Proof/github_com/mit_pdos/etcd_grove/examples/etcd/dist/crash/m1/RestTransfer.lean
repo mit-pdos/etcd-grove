@@ -1,10 +1,10 @@
 /- Lean-first (no Rocq counterpart).
 
 **Milestone 1, the stores at rest across a crash** (rows C8/D8, `BootRest.restTransfer` at the facade's realization;
-etcd-grove-d4 hSC, WAL r5, 2026-12-11; I-W, I-B, I-F). A member whose server is not running has its WAL closed with
-no `Save` (none, or created and unsaved: `wal.go:131-287`, `walRestRep`) and its data directory idle (`RestDU`). One
-crash of the file system is split between the two: the WAL area's (`WalU.walU_crashArea`, with the closed WAL's
-representation crashing to itself, `walRunRep_crash` and `walAbsCrash_unsaved`), whose leftover `dataIn` is the data
+etcd-grove-d4 hSC, WAL r5, 2026-12-11; I-W, I-B, I-F). A member whose server is not running has its WAL closed and
+at rest (`walRestRep`: none, created and unsaved, `wal.go:131-287`, or with `Save`s, synced) and its data directory idle
+(`RestDU`). One crash of the file system is split between the two: the WAL area's (`WalU.walU_crashArea`, with the
+closed WAL's representation crashing to itself, `walRestRep_crash` and `walAbsCrash_of_rest`), whose leftover `dataIn` is the data
 directory's input to its rest crash (`restDU_crash`, row D8). No later credit.
 
 The statement is `BootRest.restTransfer`'s with the three premises of the WAL r5 finding (accepted by the hSC lead
@@ -73,12 +73,12 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200)
       Perennial.EtcdGrove.Skel.Model.hist ((ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).K.αw w) = [] →
       letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
       ⊢ (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestW L0 w -∗
-        (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestD L0 dd -∗
+        (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestD L0 w dd -∗
         crashed (hC := L.goose_crashGS) -∗
         Fs.crashRest Qc (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
         (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestW L' w ∗
-        (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestD L' dd := by
+        (ImgR.ofParts (memberParts c d bl i img p lim X) c d bl i).RestD L' w dd := by
   intro L0 L L' Qc V' w dd hL0 hL' hQ hh
   subst hL0
   obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
@@ -103,7 +103,7 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200)
   icases Har with ⟨%hp, #Hai, Hak, Hct⟩
   icases WalU.walAreaFreshAK_facts a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hfa, Hak⟩
   icases WalU.walAreaFreshAK_rb a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hrb, -⟩
-  ihave %hu := WalU.walRestRep_unsaved (sem := sem) (wal_sem := wal_sem) a w $$ Hrep
+  ihave %hr := WalU.walRestRep_rest (sem := sem) (wal_sem := wal_sem) a w $$ Hrep
   -- the machine's roots, from the data directory at rest
   iunfold RestDU at Hd
   iunfold RestDUi at Hd
@@ -117,12 +117,13 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200)
     iframe Hai
     ipureintro; exact ⟨hp.1, hp.2, hfa, hrb⟩
   · iintro %W' Hcw
-    ihave Hr := WalU.walRunRep_of_rest a w $$ Hrep
-    icases Hr with ⟨%i0, %p0, Hr⟩
     imodintro
-    iapply WalU.walRunRep_crash (sem := sem) (wal_sem := wal_sem) (atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) a W' i0 p0 (none : WalU.HandV) none w
-    iframe Hcw Hr
-  have e := WalU.walAbsCrash_unsaved hu hwc
+    iexists w
+    isplitr
+    · ipureintro; exact WalU.walAbsCrash_refl_rest hr
+    iapply WalU.walRestRep_crash (sem := sem) (wal_sem := wal_sem) (atCtx ⟨fl', lctx, nh', gs', th', cr'⟩) a W' w
+    iframe Hcw Hrep
+  have e := Perennial.EtcdGrove.Robust.walAbsCrash_of_rest hr hwc
   subst e
   -- the data directory's crash
   imod restDU_crash Qc (atCtx L) ⟨fl', lctx, nh', gs', th', cr'⟩ V' (memberDataNU c d bl i) img dd R0 etcd_theFs hdf

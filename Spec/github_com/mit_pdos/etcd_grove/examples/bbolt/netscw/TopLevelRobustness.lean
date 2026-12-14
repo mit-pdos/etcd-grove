@@ -57,7 +57,7 @@ them, `netscwSemantics`, #50): no file operation returns an I/O error where it c
 `flock`/`mmap`/`munmap` error (`etcdSQ`: `NoIoErr`, `NoMapLockErr`), and every crash keeps bbolt's crash
 condition `bbolt.BoltCrashDb` (a validating meta page of a file named `db` is not torn). Their environment, in prose: one server per file system, nothing else
 touches its tree, and a crashed server's file system is synced before it restarts or loses power
-(configuration C: Linux 7.0, ext4 with its defaults); the net extension's closed world (no process
+(the stock-ext4 configuration: Linux 7.0, ext4 with its defaults); the net extension's closed world (no process
 outside the deployment listens at or dials the server's address).
 
 **Trusted** beyond Lean's axioms and these extensions' semantics: the Goose translations of the programs

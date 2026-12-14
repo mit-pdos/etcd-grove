@@ -34,7 +34,8 @@ theorem schema.UnsafeUpdateConsistentIndexForce.wp_proof
   wp_bind (App (App (App (App (Val (@! schema.unsafeUpdateConsistentIndex)) (Val #(GoInterface.ok tx)))
       (Val #index)) (Val #term)) (Val #true))
   iapply (hu tx TM PTi PTt m index term true) $$ [HTM HPi HPt]
-  · iframe Hpkg Hw HTM HPi HPt
+  · iframe Hpkg HTM HPi HPt
+    isplitr; · iintro !> %_; iexact Hw
     ipureintro; intro h; cases h
   inext
   iintro HTM

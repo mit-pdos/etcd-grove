@@ -11,7 +11,7 @@ I compared the rung-3 bbolt arm with the LinuxFs per-byte model (GooseLang/Ext/F
 - "Synced bytes survive a write elsewhere" holds in both.
 - The arm uses only the fsync(2) contract and assumes nothing specific to ext4.
 
-(2) Which assumptions are stronger. On byte values the arm's world is weaker (P4: anything) than per-byte (each byte old or new). On directories it is weaker: POSIX directory fsync with durable ancestors, against ext4's commitAll and journal order. It is not tied to configuration C. On kills it is much weaker: LinuxFs assumes a supervisor sync before any restart, which assumes away §1.6's kill-then-power bug, while the arm models it. So the arm's claims are stronger than any LinuxFs result on that axis. The arm rests on P5 just as minibolt rests on P1.
+(2) Which assumptions are stronger. On byte values the arm's world is weaker (P4: anything) than per-byte (each byte old or new). On directories it is weaker: POSIX directory fsync with durable ancestors, against ext4's commitAll and journal order. It is not tied to the stock-ext4 configuration. On kills it is much weaker: LinuxFs assumes a supervisor sync before any restart, which assumes away §1.6's kill-then-power bug, while the arm models it. So the arm's claims are stronger than any LinuxFs result on that axis. The arm rests on P5 just as minibolt rests on P1.
 
 (3) Path to replacing the arm with a proof, with estimates:
 - (a) fsExt gets a process-kill crash (trusted Impl change, semantics example, review, CacheOk) and its clients are re-proved under it, or the kill is made a selectable filter. About 1-2 weeks. minibolt will probably need bbolt's Open sync.
@@ -39,7 +39,7 @@ The only file I wrote is the scratch test /shared/tmp/coord-81/rung3-review/linu
 
 ### M1 (MAJOR)
 
-Evidence gap (questions 1 and 2). crashsim (examples/etcd/mvcccrash/crashtest/crashsim/model.go:12, 465-532) keeps whole 512-byte sectors: old, new, a prefix tear, or random garbage with probability `-garbage`. It never produces the per-byte rule's crash images: an unsynced sector whose bytes are each old or new, independently. Those images are the realistic ones, measured on configuration C (mechanisms A and B in notes/fs-semantics-v2.md). They are also the ones that defeat structural checks such as the magic number (B1). Random garbage almost never reproduces a structure, so the tester's 0-violation rows say nothing about this class.
+Evidence gap (questions 1 and 2). crashsim (examples/etcd/mvcccrash/crashtest/crashsim/model.go:12, 465-532) keeps whole 512-byte sectors: old, new, a prefix tear, or random garbage with probability `-garbage`. It never produces the per-byte rule's crash images: an unsynced sector whose bytes are each old or new, independently. Those images are the realistic ones, measured on the stock-ext4 configuration (mechanisms A and B in notes/fs-semantics-v2.md). They are also the ones that defeat structural checks such as the magic number (B1). Random garbage almost never reproduces a structure, so the tester's 0-violation rows say nothing about this class.
 
 **Evidence:** crashsim model.go: `mode := 0 // 0 new, 1 old, 2 random per sector, 3 prefix tear`; garbage is `make([]byte, sector)` plus random bytes. Freeze §5.1-5.2 counts no byte-mix images. The fs-v2 measurements are in notes/fs-semantics-v2.md ("Byte-level crash candidates").
 
@@ -63,7 +63,7 @@ Evidence gap (questions 1 and 2). crashsim (examples/etcd/mvcccrash/crashtest/cr
 
 ### m2 (MINOR)
 
-P4's justification says "(sector-atomic writes, no read-modify-write corruption)". The C measurements refuted sector atomicity, and the per-byte model dropped it. The claim P4 makes (a synced byte not rewritten keeps its value) still holds under the per-byte model, through its device assumption that every byte is old or new and never garbage. Only the stated reason is wrong. P5 under "arbitrary" bytes should also exclude garbage that reproduces a stale well-formed meta, not only torn ones; minibolt's P1 shape (a validating slot is the slot as of one change, `valAt`) says this exactly.
+P4's justification says "(sector-atomic writes, no read-modify-write corruption)". The stock-ext4 measurements refuted sector atomicity, and the per-byte model dropped it. The claim P4 makes (a synced byte not rewritten keeps its value) still holds under the per-byte model, through its device assumption that every byte is old or new and never garbage. Only the stated reason is wrong. P5 under "arbitrary" bytes should also exclude garbage that reproduces a stale well-formed meta, not only torn ones; minibolt's P1 shape (a validating slot is the slot as of one change, `valAt`) says this exactly.
 
 **Evidence:** /shared/tmp/restart-scope/crash-design-powerloss.md:334-335; notes/fs-semantics-v2.md "Byte-level crash candidates" and the environment's superseded "Sector atomicity"; LinuxFs bboltfs BootP1.lean.
 

@@ -1,4 +1,4 @@
-# fs-link: SaveDBFrom's link assumptions measured on C (2026-11-28)
+# fs-link: SaveDBFrom's link assumptions measured on the stock-ext4 configuration (2026-11-28)
 
 The assumptions (i)-(iii) of the axiom `snap.Snapshotter.SaveDBFrom.wp_proof`, stated and argued
 in `examples/osfs/semantics/meta_link_no_replace.go` (i), `meta_link_crash.go` (ii) and
@@ -8,12 +8,12 @@ examples allow.
 **Host.** fk-lean2 (AWS, x86_64), kernel `7.0.0-1017-aws`, go1.27.3. `check.sh` on every
 filesystem used: "is C (kernel 7.0.0-1017-aws, ext4, block size 4096, options rw, ..., dioread_nolock,
 nodiscard, delalloc, journal_checksum, barrier, auto_da_alloc, ..., data=ordered, ...)", with
-`commit=5` (the default) for the live tests and `commit=1` (which C allows) under dm-log-writes.
+`commit=5` (the default) for the live tests and `commit=1` (which the stock-ext4 configuration allows) under dm-log-writes.
 Filesystems made by `fs-config/mkfs-mount.sh` on loop devices (1 GiB images, `mkfs.ext4` defaults).
 
-## (i) link never replaces: live, on C
+## (i) link never replaces: live, on the stock-ext4 configuration
 
-`examples/osfs/semantics/run-models-on-c.sh -run TestLink -v`:
+`examples/osfs/semantics/run-models-on-stock-ext4.sh -run TestLink -v`:
 
 - `TestLinkNeverReplaces`: PASS (EEXIST; the existing name's inode, nlink 1 and bytes unchanged).
 - `TestLinkRaceOneWins`: PASS, 5000 rounds of two concurrent links to one free name: first link

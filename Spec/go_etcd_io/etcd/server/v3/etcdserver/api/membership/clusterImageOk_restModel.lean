@@ -147,9 +147,10 @@ abbrev membership.clusterImageOk_restModel.spec : Prop :=
       ccBootOk γ.raft.cfg m.data) →
     -- (sweep repairs 1, S4) the normal entries' cluster requests: the KV invariant's per-entry fact
     clusterVerLogOk L' →
-    -- (2026-11-06, the ids form) any in-memory members with the model's ids
-    ∀ (mem : GMap w64 apply.MemberM),
-      (∀ k, (mem !! k).isSome = ((restModel c0 γ.raft.boot L).mem !! k).isSome) →
+    -- (2026-11-06, the ids form) any in-memory members with the model's ids; (k0, ledger 2026-12-12) from the
+    -- recovered members of any start index `k0` (`restModelAt`; at `k0 = bootLen` the model's, `restModelAt_full`)
+    ∀ (k0 : Nat) (mem : GMap w64 apply.MemberM),
+      (∀ k, (mem !! k).isSome = ((restModelAt c0 γ.raft.boot k0 L).mem !! k).isSome) →
     -- (crk-noax, 2026-12-05) the server's raft log invariant: the committed log starts with the
     -- boot log, whose conf changes are `AddNode`s of distinct voters with disjoint valid peer URLs
     ⊢ membership.isRaftCluster (GF := GF) c -∗ srvRaftLogInv γ -∗ srvRLogLb γ L' -∗

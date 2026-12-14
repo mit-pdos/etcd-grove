@@ -1,7 +1,7 @@
 # Review of #88 R2 in the Linux file extension: `PathFits`, the `*at` calls, `os.RemoveAll` over them, `NoIoErr`'s extension (worktree i88w-r2fs, 07e01d9b29)
 
 Reviewer: a fresh reviewer who is not an author (`axiom` skill; read-only apart from this report and its
-index row), 2026-12-06. No Lean was run. No Go test was run: configuration C was out of reach, and the
+index row), 2026-12-06. No Lean was run. No Go test was run: the stock-ext4 configuration was out of reach, and the
 author's raw measurements (`/shared/tmp/zeldovich-coordinator/issue88w/h51/measure-*.txt`) did not
 exist when this review was written. That directory held only `IOCOVERS.md`, `LOG.md` and `build1.txt`.
 The claims below are argued from Go 1.27.3's source, from Linux `fs/namei.c` and ext4 semantics, and
@@ -66,7 +66,7 @@ The caveats C1–C5 below are sound but worth stating. Every attack on items 1�
 
 ## Attacks on the semantics (items 1–3)
 
-| # | Attack | Linux on C (argued) | Model | Result |
+| # | Attack | Linux on the stock-ext4 configuration (argued) | Model | Result |
 |---|---|---|---|---|
 | A1 | A path of 4095 bytes, then 4096 | `getname` copies at most `PATH_MAX` with the NUL. 4095 bytes pass; 4096 or more give `ENAMETOOLONG` before any walk | `p.length < 4096` | exact |
 | A2 | A 255-byte and a 256-byte component, anywhere in the path | `ext4_lookup` rejects more than `EXT4_NAME_LEN` (255) with `ENAMETOOLONG`, before any change. Such a name is never in the dcache, so the RCU walk cannot bypass the check. An earlier missing or non-directory component gives `ENOENT`/`ENOTDIR` first | no success, no effect, any errno | contained |
@@ -163,7 +163,7 @@ func Main(dir string) {
 resolves. Nothing else needs `NoIoErr` beyond `Unlinkat` (forced success in pass 1) and `DirReadNext`
 (no early error).
 
-**Expected in Go on C:** a panic in about half the runs, when `f0` falls in the first chunk. (On a
+**Expected in Go on the stock-ext4 configuration:** a panic in about half the runs, when `f0` falls in the first chunk. (On a
 filesystem whose `readdir` returns new names last, such as tmpfs' offset maps, it would not fire.)
 
 **Proposed fix (not applied).** Make the model's pass read **any prefix** of the directory: a
@@ -198,7 +198,7 @@ non-root uid. The program is `if os.RemoveAll(d+"/b") != nil { panic("x") }`, un
 since 2026-11-19. The branch makes it reach every directory by inode.
 
 **Fix.** Add "read" for directories to the environment ("search, read and write every directory of
-the roots' trees"), in all three places. This is a statement about C's environment; the process
+the roots' trees"), in all three places. This is a statement about the stock-ext4 configuration's environment; the process
 creating every directory with mode `0o700` or more is the companion that the `perm` finding of
 `fs-open-excl.md` (caveat 2) already covers.
 
@@ -214,7 +214,7 @@ creating every directory with mode `0o700` or more is the companion that the `pe
   `RemoveAll` can therefore return `nil` with its target still present (a spurious `ENOENT` from
   `openat`). That is a superset, and the example `model_os_removeall.go` says so ("may return nil
   having removed nothing"). Adding the premise (Linux: `ENOENT` only for no entry or a dead
-  directory) would match `Open` and is true on C, but it is not needed for soundness.
+  directory) would match `Open` and is true on the stock-ext4 configuration, but it is not needed for soundness.
 - **C4. A file parent is now stuck.** Before the branch, `RemoveAll` with a parent that is a file
   returned Go's `ENOTDIR` error (`modelCloseFd`). It is now stuck (`fsFdKind != 1`). This is
   conservative, but a proof must now rule it out (the specs take `d` a directory).
@@ -231,14 +231,14 @@ creating every directory with mode `0o700` or more is the companion that the `pe
 - Lean: neither counter-model was translated or proved. Both rest on reading `IsFsStep` and
   `NoIoErr`. The F1 argument uses the `done` premise of `DirReadNext`, `OsDirRead.cur` (`idle` starts
   `u = present`), and the read/remove split of `modelRemoveAllFrom`.
-- Go: neither program was run. F1 needs ext4's hash order (C), and F2 needs a non-root uid.
+- Go: neither program was run. F1 needs ext4's hash order (the stock-ext4 configuration), and F2 needs a non-root uid.
 - Crashes in the middle of a `RemoveAll` over the `*at` calls: the log entries are the same
   `.remove j b n` as before, with `j = df.ino`.
 
 ## Re-review (2026-12-06): the chunked passes (101c4af339) and the directory-read text (e92fdf5473)
 
 Reviewer: a fresh reviewer who is not an author (`axiom` skill; read-only apart from this section and
-its index row). No Lean was run, no Go test was run (configuration C was not used). The raw
+its index row). No Lean was run, no Go test was run (the stock-ext4 configuration was not used). The raw
 measurements of this round are absent: `/shared/tmp/zeldovich-coordinator/issue88w/h52/` holds only
 `LOG.md` (no `measure-*.txt`), so the "measured" claims of `TestAtRemoveAllChunks` and
 `TestNoIoErrPermDirRead` are unchecked here; the tests were read and their logic is right (below).
@@ -255,7 +255,7 @@ of `os.RemoveAll`/`removeAllFrom`), against go1.27.3 `src/os/removeall_at.go` (`
 **The model change is sound, and F1 is resolved. The held text `e92fdf5473` fixes F2 and C1, but its
 argument that the read clause concerns only the boot tree is wrong on this branch (R1).**
 
-- Q1, every run of Go's `removeAllFrom` (on C, under `NoIoErr` with every inode covered): **yes**.
+- Q1, every run of Go's `removeAllFrom` (on the stock-ext4 configuration, under `NoIoErr` with every inode covered): **yes**.
   The model's run for each case is below.
 - RemoveAll's exits are **unchanged**. `RemoveAll` itself is untouched by the diff. In
   `modelRemoveAllFrom` the returns are the same, in the same conditions: unlinkat's
@@ -319,7 +319,7 @@ argument that the read clause concerns only the boot tree is wrong on this branc
      `Rmdirat` of an empty one;
    - `EISDIR`/`ENOTEMPTY` where Linux gives them.
 
-   Go's runs in C's environment have the same outcomes. An absent name (removed by another thread)
+   Go's runs in the stock-ext4 configuration's environment have the same outcomes. An absent name (removed by another thread)
    has no success, so any errno, `ENOENT` included, is allowed: Go's `IsNotExist` path. The
    inner-loop case (`numErr == 1024`) under `NoIoErr` needs 1024 failed recursive removals, for
    example of subdirectories that other threads keep filling. The model has those runs.
@@ -346,7 +346,7 @@ the "load-bearing" sentence is gone from `model.go`, from `Code/os.lean`'s docst
 - it fails only if no trial in 40 shows the run. At about 1/2 per trial (`f0` in the first chunk),
   a false failure has probability about 2^-40.
 
-Its output on C was not available to check.
+Its output on the stock-ext4 configuration was not available to check.
 
 ### R1 (unsound relative to the stated environment on this branch): mkdirs give the owner read only with an umask clause the branch does not have
 
@@ -401,7 +401,7 @@ the clause of every directory of the roots' trees at every step. Until then the 
   holds fewer fds than its `RLIMIT_NOFILE` soft limit" now has to hold inside `RemoveAll`. Go's
   `removeAllFrom` keeps one directory fd open per level of recursion, plus the parent's. A tree
   deeper than the soft limit makes a covered `openat` give `EMFILE`, which `NoIoErr` excludes.
-  - `mkdir` alone, with `PathFits`, cannot build a tree deeper than about 2048 levels, below C's
+  - `mkdir` alone, with `PathFits`, cannot build a tree deeper than about 2048 levels, below the stock-ext4 configuration's
     raised limit.
   - Repeated `rename`s of a directory into a deeper one can build any depth.
   - The clause is "the deployment's" (a premise on the program as much as on the environment). It
@@ -411,7 +411,7 @@ the clause of every directory of the roots' trees at every step. Until then the 
   because every `FsNoErrOn`/`FsNoErr` covers every inode. Better: "under `FsNoErrOn` with the path
   and its parent in `Ps`".
 - **R4. `doc.go`'s fd-limit row.** `e92fdf5473` inserts "(open and openat)" as a line of its own in
-  the left column, between "+ C's fd limits: no EMFILE/ENFILE" and "(assumed; contrast:", which
+  the left column, between "+ the stock-ext4 configuration's fd limits: no EMFILE/ENFILE" and "(assumed; contrast:", which
   splits the right column's "NoIoErr's docstring, Impl.lean's" / "\"Environment\"
   (env_config.go)". Cosmetic.
 - **R5. Still open from the previous review.** C3 (`Openat` has no `ENOENT` premise; now stated in
@@ -423,7 +423,7 @@ the clause of every directory of the roots' trees at every step. Until then the 
 
 - Lean: the R1 program was neither translated nor proved. The argument rests on `IoCovers "Openat"`
   and `ErrnoZero` with every inode covered, as in F2.
-- Go: nothing was run. R1 needs a non-root uid and umask 0o400 on C.
+- Go: nothing was run. R1 needs a non-root uid and umask 0o400 on the stock-ext4 configuration.
 - The older `DirReadNext` claims on ext4 htree under concurrent change (completeness at the end, no
   duplicate without a touch), including a directory that becomes indexed during a read.
 
@@ -436,5 +436,5 @@ the clause of every directory of the roots' trees at every step. Until then the 
   held).
 - R3: `model_os_removeall.go` says "with every inode covered (`FsNoErrOn`)" (`ec3f1e5a1c`).
 - R4: the `doc.go` row re-laid (`1824e3e71b`).
-- The raw output of the C runs (`TestAtRemoveAllChunks`, `TestNoIoErrPermDirRead`, and H51's
+- The raw output of the stock-ext4 runs (`TestAtRemoveAllChunks`, `TestNoIoErrPermDirRead`, and H51's
   `TestAtCalls` etc.) is in `notes/axiom-review/fs-r2-pathfits/`.

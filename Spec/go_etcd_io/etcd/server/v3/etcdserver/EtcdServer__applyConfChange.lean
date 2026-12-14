@@ -4,6 +4,8 @@ writes (D43 M5e, 2026-10-26: proved; until then the trust boundary). Lean-first 
 -/
 module
 
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustSaveMemberToBackend
+
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApRes
 
 @[expose] public section
@@ -40,28 +42,32 @@ from the uber applier, the caller's `isBackend` of `d` at `E.Pk d` and the froze
 `srvRaftNodeDyn`), to `ep.confState` and the backend hooks' conf state (`s.beHooks`,
 `isBackendHooks`), and to the transport (`s.r.transport`, `ccMembRes`). Its backend write happens
 in one critical section of the batch lock, after the hook (the
-caller's hook triple and update, a write session's token spent), or, if the validation fails,
+caller's hook triple and joint raw-map close on successful validation, a write session's token spent), or, if the validation fails,
 there is none and it stores the applying index `(i, t)` into the consistent index (read from
 `ciApplying`, which the caller's `Pre` lends; T10 session 10: the caller's wand for it is told the
 validation failed, `ccValidOn rs.bk m = false`, the entry's no-lock model fact). It may change `cc` (`NodeId` on a failed
 validation), but not its `Id`, and hands it to raft read-only. (2026-10-31, the snapshot track's
-S5) `ep.confState` after it is raft's answer, which reports the voters (`epCsVoters`: the cluster's
-membership is the voters' at every committed index, `srv_confAt_simple`), or, if the validation
-fails, as before.
+S5) `ep.confState` after it is raft's answer, which reports the membership after the change (`epCsIs` of `m'`;
+I-N, member-start lead 14, 2026-12-12: until then the voters, `epCsVoters`, false inside the bootstrap batch at a
+restart), or, if the validation fails, as before. With the view, the server's facts raft's boot-pending law takes
+(`srvCCBoot`), and `m'` a simple membership within the backend hooks' bound.
 
 **Scope** (`ccApplyOkM`): an `AddNode` of a member of raft's configuration whose context
 unmarshals to it, not a promotion (the boot entries', `ccAddOk`) or (route B, 2026-11-25) a
 promotion (`ccApplyOk`'s second disjunct: with `v3` refused, the premise that it does not validate;
 without, `PromoteMember(id, false)`, a log line under the cluster's lock, and no `AddPeer`), and, in raft's dynamic mode
 (D43 M5d, the user's decision), a `RemoveNode` of a member of the configuration other than the
-local one (`lid`; the stopping server is M6's), so it returns `removed = false`. An `AddNode`'s
+local one (`lid`; the stopping server is M6's), so it returns `removed = false`. A replayed `AddNode`'s
 node is the local member or one of the transport's peers (`prs`: `AddPeer` of a known peer
-returns at once, `AddPeer_known`); the members map stays within its bound.
+returns at once, `AddPeer_known`); (2026-12-12, ledger 4d3ef33b1ec; member-start lead 10) with `v3` a valid change's
+node is a known peer or a new one (`AddPeer` of a new id at its boot peer URLs, `AddPeer.spec`: the boot batch's
+entries past the backend's index at a restart inside it), and an invalid one calls no `AddPeer`; the members map stays
+within its bound.
 
 **Its effect on the rest buckets and the members**: `E.RO` (`srvRestOwnH γB cl H`, the cluster's
 `be` field among `H`, `clusterBeOn`) at `rs` goes to `ccRest true m rs` (the member saved and added
 or deleted and recorded removed, when the change validates, `ccValidOn rs.bk m`); the
-transport's peers to `ccPeersAfter true m rs.bk prs`; the cluster's removed map in the dynamic mode
+transport's peers to `ccPeersAfter true lid m rs.bk prs`; the cluster's removed map in the dynamic mode
 with them (`ccMembRes`), which (2026-12-11, `notes/specs-only/ledger.md`, "`bootClusterRows.spec` …") is at
 the members the apply thread holds, `rs.mem` and then `(ccRest true m rs).mem` (its `membersDirOk` kept: a
 validated `AddNode` re-adds a present member with its peer URLs, the T4 premise).
@@ -89,27 +95,36 @@ known peer: `AddPeer_known`). It returns `removed = false`, writes no backend bu
 memory (`E.RO rs` back, `ccRest false` being the identity), and keeps `ep.confState` and the
 transport's peers; it takes none of the `v3` case's resources but those. -/
 abbrev EtcdServer.applyConfChange.spec : Prop :=
+  ∀ (PrW : GMap GoString backend.BktData → IProp GF),
   ∀ (s cc ep : Loc) (m : ConfChangeM) (cs : Loc) (v3 : Bool) (ci : Loc) (ua : GoInterface)
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (γs : ServerRaftNames) (Pre Q Post Adv : IProp GF) (i t : w64)
     (γB : backend.BNames) (cl : Loc) (rs : apply.RestM) (d : mvcc.KBReal) (al st lp : Loc)
     (dv : Option NodeH) (ds : List LogEntry) (v : ConfigView) (k : Nat)
     (m' : Membership) (e : LogEntry)
     (lg bh : Loc) (ix : GoInterfaceOk) (lgh tl : Loc) (lid : w64) (prs : trIds) (lgc : Loc)
-    (cid : w64),
+    (cid : w64)
+    -- (2026-12-12, ledger d8152dcf9a) the applied log and the start index `ccMembRes`'s directory guard is at (kept)
+    (k0 : Nat) (A : List EntryModel)
+    -- (k0, ledger 2026-12-12, (a′)) the cluster's lock's URL map (`srvObjsOn`'s), any
+    {U : w64 → Option (List GoString)},
   ccApplyOkM γs m →
   -- (route B, 2026-11-25) with `v3`, a promotion does not validate on the tracked buckets (its
   -- caller's rest model holds voters only, `ccValidOn_restModel_promote`), so the validated branch
   -- never reaches `PromoteMember(id, true)`
   (v3 = true → membership.ccIsPromote m.context = true → membership.ccValidOn rs.bk m = false) →
-  E.RO = srvRestOwnH E.authMode γB cl (srvObjsOn al st lp cl d.be) →
-  (m.type = W32 0 → m.nodeId ≠ lid → m.nodeId ∈ prs) →
+  E.RO = srvRestOwnH E.authMode γB cl (srvObjsOn al st lp cl d.be U) →
+  -- (2026-12-12, member-start lead 10) a replayed `AddNode`'s node a peer unless the local member (`AddPeer` of a known
+  -- id); with `v3` nothing (an invalid change returns before `AddPeer`, a valid one adds its node, known or new)
+  (v3 = false → m.type = W32 0 → m.nodeId ≠ lid → m.nodeId ∈ prs) →
   (m.type = W32 1 → m.nodeId ≠ lid) →
   (m.type = W32 0 →
     GMap.size (GMap.insert m.nodeId (membership.ccMemberAt m) rs.mem) ≤ 2 ^ 62) →
-  -- (T4 of `notes/ttlhttp-plan.md`, 2026-12-05) with `v3`, an `AddNode` re-adds a member with its peer URLs
-  -- (a static cluster: `committed_peerURLs`), what the cluster's lock keeps (`AddMember`'s premise)
+  -- (T4 of `notes/ttlhttp-plan.md`, 2026-12-05) with `v3`, a validated `AddNode` adds a boot member at its boot peer
+  -- URLs, which the cluster's lock's URL map `U` gives it (`AddMember`'s premise); (2026-12-12, ledger 4d3ef33b1ec)
+  -- until then "re-adds a member already present", false inside the boot batch at a restart
   (v3 = true → m.type = W32 0 → membership.ccValidOn rs.bk m = true →
-    (rs.mem !! m.nodeId).map apply.MemberM.peerURLs = some (membership.ccMemberAt m).peerURLs) →
+    ((memBoot γs.raft.boot) !! m.nodeId).map apply.MemberM.peerURLs = some (membership.ccMemberAt m).peerURLs ∧
+    U m.nodeId = some (membership.ccMemberAt m).peerURLs) →
   -- (S1b, 2026-11-17) at most `2 ^ 20` voters (`srvMemOk`'s bound): the conf state it hands the
   -- backend hooks fits their bound (`SetConfState`'s `csOkN`)
   GMap.size γs.raft.cfg ≤ 2 ^ 20 →
@@ -117,7 +132,9 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
   -- entry's batch hands the view over; until then, without a view, a static cluster) and the
   -- members' buckets
   (v3 = true → E.BkTie = srvBkTie d ∧ d.γB = γB ∧ dv ≠ none ∧
-    (∀ n, dv = some n → srvCCPre γs.raft.rule ds v (.v1 (membership.ccRaftEff rs.bk m)) k e m') ∧
+    (∀ n, dv = some n → srvCCPre γs.raft.rule ds v (.v1 (membership.ccRaftEff rs.bk m)) k e m' ∧
+      srvCCBoot γs.raft.rule γs.raft.vs ds v k e (membership.ccRaftEff rs.bk m) ∧
+      ∃ W : GSet w64, m' = Membership.simple W ∧ GMap.size W ≤ 2 ^ 20) ∧
     (rs.bk.lookup go!"members").isSome ∧ (rs.bk.lookup go!"members_removed").isSome ∧
     d.P.has mvcc.membersBI) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -130,13 +147,14 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
         ownConfChange cc (DFrac.own 1) m ∗ epConfState ep cs ∗
         srvBeHooksAddr s ↦□ bh ∗ storage.isBackendHooks bh ix lgh ∗
         srvTransportAddr s ↦□ srvTrIface tl ∗
-        srvMemberIDAddr s ↦□ lid ∗ ccMembRes γs cl tl lid prs rs.mem ∗ apply.bkRT d ∗
+        srvMemberIDAddr s ↦□ lid ∗ ccMembRes γs cl tl lid prs k0 A rs.mem ∗ apply.bkRT d ∗
         ⌜membership.membersDecode rs.bk⌝ ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗ srvBeRO d ∗
         apply.bkWT d ∗
-        (∃ W : IProp GF, backend.isBackend d.γB d.P W (E.Pk d) d.be) ∗
+        (∃ W : IProp GF, backend.isBackend d.γB d.P W (E.Pk d) d.be PrW) ∗
         backend.plHookRO d.γB E.f ∗ ⌜E.f ≠ func.nil⌝ ∗
         mvcc.api.hookRun (E.Pk d) E.f Pre Q ∗
-        (Q ={⊤}=∗ E.Pk d ∗ Post) ∗
+        (⌜membership.ccValidOn rs.bk m = true⌝ -∗ backend.rbCloseS d.γB (E.Pk d) iprop(Q ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) iprop(Post ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) PrW membership.clusterBkts rs.bk
+          (apply.bkPut rs.bk go!"members" (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) ∗
         (Pre -∗ ciApplying ci i t ∗ (ciApplying ci i t -∗ Pre)) ∗
         (Pre -∗ ⌜membership.ccValidOn rs.bk m = false⌝ -∗
           WP (App (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!!
@@ -149,23 +167,22 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
         ownConfChange cc (DFrac.own 1) m ∗ epConfState ep cs ∗
         srvBeHooksAddr s ↦□ bh ∗ storage.isBackendHooks bh ix lgh ∗
         srvTransportAddr s ↦□ srvTrIface tl ∗ srvMemberIDAddr s ↦□ lid ∗
-        ccMembRes γs cl tl lid prs rs.mem ∗ E.RO rs)) }}
+        ccMembRes γs cl tl lid prs k0 A rs.mem ∗ E.RO rs)) }}
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyConfChange"))
       (Val #cc)) (Val #ep)) (Val #v3))
   {{ (removed : Bool) (err : GoInterface), RET (PairV #removed #err);
       ⌜removed = false⌝ ∗ srvLgReader s ∗
       (if v3 then iprop(
         srvUberApplyAddr s ↦ ua ∗
-        (∃ (m' : ConfChangeM) (csl : Loc), ownConfChange cc DFrac.discard m' ∗ ⌜m'.id = m.id⌝ ∗
+        (∃ (mc : ConfChangeM) (csl : Loc), ownConfChange cc DFrac.discard mc ∗ ⌜mc.id = m.id⌝ ∗
           epConfState ep csl ∗
-          (epCsVoters γs csl ∨ ⌜membership.ccValidOn rs.bk m = false ∧ csl = cs⌝)) ∗
+          (epCsIs csl m' ∨ ⌜membership.ccValidOn rs.bk m = false ∧ csl = cs⌝)) ∗
         E.RO (ccRest true m rs) ∗ (Post ∨ Adv) ∗
-        dvCCPost γs dv k m' ∗ ccMembRes γs cl tl lid (ccPeersAfter true m rs.bk prs) (ccRest true m rs).mem ∗
+        dvCCPost γs dv k m' ∗ ccMembRes γs cl tl lid (ccPeersAfter true lid m rs.bk prs) k0 A (ccRest true m rs).mem ∗
         apply.bkRT d ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok)
       else iprop(
         (∃ m' : ConfChangeM, ownConfChange cc DFrac.discard m' ∗ ⌜m'.id = m.id⌝) ∗
-        epConfState ep cs ∗ ccMembRes γs cl tl lid prs rs.mem ∗ E.RO rs)) }}
-
+        epConfState ep cs ∗ ccMembRes γs cl tl lid prs k0 A rs.mem ∗ E.RO rs)) }}
 end spec
 
 end EtcdGrove

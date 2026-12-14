@@ -133,17 +133,26 @@ def _sha_text(data):
 class KeyContext:
     """What every run's key shares: the library directories, the toolchain, the scripts."""
 
-    def __init__(self, env, version, scripts, env_prefixes, hashes_path):
+    def __init__(self, env, version, scripts, env_prefixes, hashes_path, lean_path=None):
         self.hasher = Hasher(hashes_path)
 
-        def out(*cmd):
-            r = subprocess.run(proof_roots.lake("env", *cmd), cwd=ROOT, env=env,
+        def out(*cmd, use_lake=True):
+            full = proof_roots.lake("env", *cmd) if use_lake else list(cmd)
+            r = subprocess.run(full, cwd=ROOT, env=env,
                                capture_output=True, text=True, check=False)
             if r.returncode != 0:
-                raise NoCache(f"`lake env {' '.join(cmd)}` failed: {r.stderr.strip()[:300]}")
+                raise NoCache(f"`{' '.join(full)}` failed: {r.stderr.strip()[:300]}")
             return r.stdout.strip()
-        self.lean_path = [d for d in out("printenv", "LEAN_PATH").split(os.pathsep) if d]
-        prefix = out("lean", "--print-prefix")
+
+        def lean_out(*args):
+            try:
+                return out("lean", *args, use_lake=False)
+            except NoCache:
+                return out("lean", *args, use_lake=True)
+
+        lp = lean_path if lean_path is not None else out("printenv", "LEAN_PATH")
+        self.lean_path = [d for d in lp.split(os.pathsep) if d]
+        prefix = lean_out("--print-prefix")
         self.core_lib = os.path.join(prefix, "lib", "lean")
         lean_bin = os.path.join(prefix, "bin", "lean")
         core = sorted(os.path.join(dp, f) for dp, _, fs in os.walk(self.core_lib) for f in fs
@@ -165,7 +174,7 @@ class KeyContext:
                                         capture_output=True, text=True).stdout.strip() or "?"
         self.common = {
             "version": version,
-            "lean --version": out("lean", "--version"),
+            "lean --version": lean_out("--version"),
             "lean binary": hashes[lean_bin],
             "core olean": _sha_text("\n".join(
                 f"{os.path.relpath(p, self.core_lib)} {hashes[p]}" for p in core)),

@@ -1,7 +1,7 @@
 #!/bin/bash
 # fs-v2-r6 (b): build addr (main.go: BootMinibolt as a plain main) with go1.27.3, print the
 # compiler's escape decisions for minibolt's write buffers, run it BOOTS times on a filesystem of
-# configuration C under strace, and tabulate every pwrite64 by (length, offset % 4096,
+# the stock-ext4 configuration under strace, and tabulate every pwrite64 by (length, offset % 4096,
 # buffer address % 4096).
 # Usage: addr.sh WORKDIR [BOOTS]
 set -u
@@ -10,9 +10,9 @@ H=$(cd "$(dirname "$0")" && pwd)
 D=${1:?workdir}; N=${2:-200}
 mkdir -p "$D"
 sudo umount "$D/mnt" 2>/dev/null
-L=$(c_mkfs "$D/c.img")
-c_mount "$L" "$D/mnt"
-c_check "$D/mnt" || exit 1
+L=$(stock_mkfs "$D/c.img")
+stock_mount "$L" "$D/mnt"
+stock_check "$D/mnt" || exit 1
 (cd "$H" && GOTOOLCHAIN=go1.27.3 GOFLAGS=-mod=mod GOPROXY=off go build -o "$D/addr" .) || exit 1
 (cd "$H/../../../../examples" && GOTOOLCHAIN=go1.27.3 go build -gcflags=-m ./osfs/bboltfs/ 2>&1 \
   | grep -E 'minibolt.go:[0-9]+:[0-9]+: make\(\[\]byte')

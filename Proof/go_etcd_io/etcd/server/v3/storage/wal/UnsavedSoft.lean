@@ -32,9 +32,9 @@ open Iris Fs WalEnc
 section pure
 variable [GooseExts]
 
-/-- **A soft blank WAL**: empty history, the tail neither torn nor hard. -/
+/-- **A soft blank WAL**: a history that wrote nothing, the tail neither torn nor hard. -/
 abbrev UnsSoft (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
-  d.H = [] ∧ ¬ TailTorn C Mr d lay ∧ ¬ TailHard C Mr d lay
+  walNzH d.H = [] ∧ ¬ TailTorn C Mr d lay ∧ ¬ TailHard C Mr d lay
 
 /-- **A failed `proto.Unmarshal` is the reader's stop there** (`RecFail`: the codec's decoder fails on the same
 bytes, so `decRecStep` stops with the same `badRec`). -/
@@ -117,7 +117,7 @@ theorem unsaved_soft_read {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalD
       exact ⟨y, by rw [hlr]; simp, hY0 y rfl⟩
   subst hY
   have hX : recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts) = recsOf C Mr d.metadata [] := by
-    rw [fresh_cuts_nil hab hH, histM_nil hH]; simp [segsOf, recsOfSegs_single]
+    exact fresh_recsOfSegs hab hH
   rw [List.drop_zero, Nat.add_zero, h0, List.take_zero] at hrec
   have hz : (recsOfSegs C Mr d.metadata []).length = 0 := by simp [recsOfSegs, segsDs, chainRecs]
   rw [hz, List.drop_zero, hX, List.append_nil] at hrec
@@ -227,18 +227,18 @@ given that, on a blank WAL (`hD`, from the premise) neither torn nor hard, the a
 system failed (`F`). -/
 theorem unsaved_clause (dir : GoString) (ic : Nat) (Tt Th : Prop) (b : Bool) (err : GoInterface)
     (o : Option WalDur) (F hD : Prop)
-    (hfresh : (∃ dc : WalDur, o = some dc ∧ dc.H = [] ∧ dc.cut = 0 ∧ dc.pur = 0) → hD)
+    (hfresh : (∃ dc : WalDur, o = some dc ∧ walNzH dc.H = [] ∧ dc.cut = 0 ∧ dc.pur = 0) → hD)
     (h : hD → ¬ Tt → ¬ Th → (b = false ∨ err ≠ GoInterface.nil) → F) :
     ⊢ (⌜¬ Tt⌝ ∨ walTornI (W := W) dir ic) -∗ (⌜¬ Th ∨ Tt⌝ ∨ walDecStopI (W := W) dir ic) -∗
       (⌜¬ ((b = false ∨ err ≠ GoInterface.nil) ∧
-          ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0)⌝ ∨
+          ∃ d : WalDur, o = some d ∧ walNzH d.H = [] ∧ d.cut = 0 ∧ d.pur = 0)⌝ ∨
         walTornI (W := W) dir ic ∨ walDecStopI (W := W) dir ic ∨ ⌜F⌝ : IProp GF) := by
   iintro Ht Hh
   icases Ht with (%hnt | Ht)
   · icases Hh with (%hh | Hh)
     · have hnh : ¬ Th := fun h1 => hh.elim (fun h2 => h2 h1) hnt
       by_cases hA : (b = false ∨ err ≠ GoInterface.nil) ∧
-          ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0
+          ∃ d : WalDur, o = some d ∧ walNzH d.H = [] ∧ d.cut = 0 ∧ d.pur = 0
       · iright; iright; iright; ipureintro; exact h (hfresh hA.2) hnt hnh hA.1
       · ileft; ipureintro; exact hA
     · iright; iright; ileft; iexact Hh

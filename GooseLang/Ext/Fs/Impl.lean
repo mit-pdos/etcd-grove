@@ -11,7 +11,7 @@ The machine's part (`FsState`) survives the process; the process's part (`ProcSt
 And the environment the program is launched with (`OsState.env`), which `Getenv` reads and every
 restart keeps (#80: until 2026-12-04 part of core GooseLang's state).
 
-**Configuration C** (the one target; `notes/axiom-review/fs-config/README.md`, whose `check.sh`
+**The stock-ext4 configuration** (the one target; `notes/axiom-review/fs-config/README.md`, whose `check.sh`
 checks a machine against it and whose `mkfs-mount.sh` every experiment uses). Linux 7.0, x86-64,
 4 KiB pages, no swap; one local ext4 filesystem made by `mkfs.ext4` with its defaults (4 KiB
 blocks, extents, a journal; no `bigalloc`, `fast_commit`, `casefold` or `inline_data`), mounted
@@ -109,10 +109,10 @@ with no claim on what that makes durable, and closes).
   in each case may or may not have happened;
   a failed `pread` read a prefix; a failed `pwrite` wrote a prefix. **Page cuts**: whatever its
   errno, a `pwrite` (`PWriteFinish`) landed nothing, all of its data, or a prefix ending on a
-  4096-byte page boundary of the file. On C, a write's loop (`generic_perform_write`) stops only
+  4096-byte page boundary of the file. On the stock-ext4 configuration, a write's loop (`generic_perform_write`) stops only
   before a folio (`write_begin` failing: `ENOSPC`, `EDQUOT`; the cut at `s_maxbytes`, page-aligned
   with 4 KiB blocks), and folios are page-aligned. The ways to cut inside a page are excluded by
-  C and by the environment: a limited `RLIMIT_FSIZE` (C has it unlimited); a source page that
+  the stock-ext4 configuration and by the environment: a limited `RLIMIT_FSIZE` (unlimited there); a source page that
   cannot be faulted in (**every page of a `pwrite`'s source can be faulted in**, an environment
   assumption: a memory-cgroup OOM that fails a kernel-mode fault gives `EFAULT` after progress,
   mid-page; every client's source is a heap buffer, and a mapping's page needs a read that cannot
@@ -120,18 +120,18 @@ with no claim on what that makes durable, and closes).
   in the write path**, nor in a truncate's zeroing (below, "File bytes and crashes"), an
   environment assumption beside "no failed writeback": a short copy
   during a page migration followed by `ENOMEM` in the next `write_begin` stops mid-page with
-  errno 0; from the kernel source, not measured). Measured on C
+  errno 0; from the kernel source, not measured). Measured on the stock-ext4 configuration
   (`notes/axiom-review/bbolt-port-plan-review/`): 20 of 20 `pwrite(2)` errno returns landed
   nothing; 19 of 19 short counts ended on a page boundary; at the Go level, 19 `(0, err)` results
   of `WriteAt` had a page-cut prefix landed (`ENOSPC` swept over free-block counts, `EFBIG` at
-  `s_maxbytes`); both contrasts outside C (a limited `RLIMIT_FSIZE`, an unreadable source page)
+  `s_maxbytes`); both contrasts outside the stock-ext4 configuration (a limited `RLIMIT_FSIZE`, an unreadable source page)
   cut mid-page. It is a rule of the step's
   result only: a write in flight at a crash leaves, byte by byte, any candidates (the crash rule),
   as a process killed in mid-copy leaves a mid-page prefix in the page cache. **The largest file**
-  (`maxBytes`, ext4's `s_maxbytes` on C, `2^44 - 4096`; **pending the user's review**, 2026-11-14):
+  (`maxBytes`, ext4's `s_maxbytes` on the stock-ext4 configuration, `2^44 - 4096`; **pending the user's review**, 2026-11-14):
   a `pwrite` lands nothing at or past it (`EFBIG` at it, a page-aligned cut when crossing it), an
   `ftruncate` or `fallocate` past it fails with no change (`EFBIG`), and no crash or first start has a
-  larger file; so every file's sizes stay at most it (`OsWf.sizes`). Measured on C
+  larger file; so every file's sizes stay at most it (`OsWf.sizes`). Measured on the stock-ext4 configuration
   (`examples/osfs/semantics/data_maxbytes.go`).
 * *Races*: a change to a file's bytes or size (`pwrite`, `ftruncate`, `fallocate`, and `O_TRUNC`
   in one step) is two steps (`…Start`/`…Finish`, the change in flight between them,
@@ -139,9 +139,9 @@ with no claim on what that makes durable, and closes).
   stuck while another is in flight on the same file (a restriction on programs, sound by
   construction: every client writes each file from one thread; Linux serializes a buffered write
   and a truncate on `i_rwsem` anyway); an `open` with `O_TRUNC` is such a first step. An empty
-  `pwrite` is stuck too (Go's `WriteAt` never issues one; Go's `Write` does, and the `os` model's
-  empty `Write` makes no extension step, as a zero-byte `write(2)` of an ext4 file changes nothing:
-  `File.Write.impl`). A mapped load that could see a change in flight is stuck (a
+  `pwrite` is stuck too (Go's `WriteAt` never issues one; Go's `Write` does, a zero-byte `write(2)`,
+  which is `WriteEmpty`, a step of its own that changes nothing: `models/os/model.go`, `Write`). A
+  mapped load that could see a change in flight is stuck (a
   hole), and a racing `pread` or `fstat` returns any mix. Path calls
   (`CallBegin` … step) overlap, except that a rename of a directory is stuck while another path
   call in its root's tree is in flight, and a rename across roots is stuck: Linux walks a path a
@@ -202,18 +202,18 @@ independently**, or zero at or past a crash size (writeback's zeroing, below) (`
 is gone. Bytes are independent because
 Linux's are: one `pwrite` of a page can reach disk torn mid-sector, a prefix of it new (its source
 crossed a page that was migrated during the copy) or any mix of two writes (a page rewritten while
-its previous writeback was reading it, on a device without stable pages); both measured on C
+its previous writeback was reading it, on a device without stable pages); both measured on the stock-ext4 configuration
 (`notes/axiom-review/fs-v2-r6/e2e/`). Nothing groups bytes into sectors. **Durable zeros**: at
 every point where a file's size is durable (a successful sync, a boot, a crash), the bytes of each
 page wholly past that size are zeros (at a sync, those not under the change in flight, which keep
 their candidates): such a page has no block, or an unwritten one (`dioread_nolock`
 and `FALLOC_FL_KEEP_SIZE` allocate unwritten extents), which reads as zeros (`diskByte`). The page
 holding the end keeps whatever its bytes past the size hold, stale ones included; an extension
-(truncate-up, a write past the end, `fallocate`) reads zeros past the old size. All measured on C
+(truncate-up, a write past the end, `fallocate`) reads zeros past the old size. All measured on the stock-ext4 configuration
 (`notes/axiom-review/fs-config/crash.sh`, `fs-v2-f3/f3.sh`). **An `ftruncate` zeroes the rest of
 the page holding the old end**, to the same, a smaller or a larger size (`OsChange.ofResize`; ext4's
 `ext4_block_truncate_page`, in the page cache and, ordered before the truncate's commit, on disk;
-a growth's new last page past it is a hole; measured on C: `trunc-*`, `zerotoend`,
+a growth's new last page past it is a hole; measured on the stock-ext4 configuration: `trunc-*`, `zerotoend`,
 `pl-trunc-append` of `notes/axiom-review/eof-page.md`); a
 `fallocate` zeroes only up to its target (`falloc-in`). It rests on **no allocation failure in the
 write path** (above) widened to that zeroing: `__ext4_block_zero_page_range` gets the folio with
@@ -226,7 +226,7 @@ was past the size at some writeback since the last sync, so at or past one of th
 (a crash size, `crashSizes`: they hold every size the file had since), may come back zero whatever
 its candidates (`CrashFile`; a byte below every crash size was below the size throughout and is
 never zeroed so; after a sync the size is the one crash size, so the stale candidate a sync keeps
-past the size is covered too). Measured on C
+past the size is covered too). Measured on the stock-ext4 configuration
 (`notes/axiom-review/eof-page.md`, `pl-wb-zero`: size 5020 reading `00` at bytes 5010..5019, whose
 candidates were the stale `53` and the written `43`). **Pending the user's review** (P1 of
 `eof-page.md`, 2026-11-13).
@@ -275,9 +275,9 @@ structure OsFile where
   a `pwrite` or a `fallocate` (`OsFile.land`). ext4 sets the on-disk size (`i_disksize`) of a
   truncate to its target in one journal handle (`ext4_setattr`), but moves it through intermediate
   sizes for writes (delayed allocation's writeback, a range of pages at a time) and `fallocate`
-  (`ext4_alloc_file_blocks`, a chunk at a time). Claimed for configuration C only (ext4 with its
+  (`ext4_alloc_file_blocks`, a chunk at a time). Claimed for the stock-ext4 configuration only (ext4 with its
   defaults, `notes/axiom-review/fs-config/`): not with `fast_commit`, `inline_data`, `data=journal`
-  or `nodelalloc`. Evidence: 700 crashes on C, none outside this set
+  or `nodelalloc`. Evidence: 700 crashes on the stock-ext4 configuration, none outside this set
   (`notes/axiom-review/fs-szcrash-evidence.md`, raw output in `fs-config/out/`). -/
   crashSizes : Nat → Prop
 
@@ -378,7 +378,7 @@ and `flock` locks, go at the last reference's drop, `__fput` → `locks_remove_f
 was made through is open, that fd's (`live fd`: the fd's entry is the description, locks and all);
 once that fd is closed, the description as it was at the `close` (`held d`), which no step can change
 any more (no fd reaches it), whose locks still conflict (`LockConflict`) until the mapping goes.
-Several mappings of one description each hold it: its locks live until the last goes. Measured on C:
+Several mappings of one description each hold it: its locks live until the last goes. Measured on the stock-ext4 configuration:
 `examples/osfs/semantics/locks_mmap_close.go`, `locks_test.go`'s `TestLocksMmapKeepsDescription`. -/
 inductive MapDesc where
   | live (fd : w64)
@@ -495,11 +495,11 @@ def PROT_READ : Nat := 0x1
 def MAP_SHARED : Nat := 0x1
 def MAP_POPULATE : Nat := 0x8000
 def osPageSize : Nat := 4096
-/-- **Configuration C's largest file size**, ext4's `s_maxbytes` with 4 KiB blocks and extent-mapped
+/-- **The stock-ext4 configuration's largest file size**, ext4's `s_maxbytes` with 4 KiB blocks and extent-mapped
 files: `(2^32 - 1) << 12 = 2^44 - 4096` (`ext4_max_size`, `fs/ext4/super.c`). No step lands a byte at
 or past it, no resize reaches past it and no crash leaves a file larger (`PWriteFinish`,
 `FtruncateFinish`, `FallocFinish`, `CrashFile`; at the first start, `FsInit`), so every file's sizes
-stay at most it (`OsWf.sizes`). Measured on C: `examples/osfs/semantics/data_maxbytes.go`
+stay at most it (`OsWf.sizes`). Measured on the stock-ext4 configuration: `examples/osfs/semantics/data_maxbytes.go`
 (**pending the user's review**, 2026-11-14). It is page-aligned, so a write cut there is a page cut. -/
 def maxBytes : Nat := 0xffffffff000
 
@@ -536,7 +536,7 @@ page holding the old end (ext4 zeroes the block holding EOF to its end: `ext4_bl
 from `ext4_truncate`, shrinking or at the same size, and from `ext4_setattr`'s growth; the pages
 past it are freed or holes), and so to the end of the page holding the larger of the two ends (a
 growth's new last page, when past the old end's, is a hole: zeros), `fallocate` only up to its
-target (`ext4_zero_partial_blocks`). Measured on C (`notes/axiom-review/eof-page.md`: `trunc-*`,
+target (`ext4_zero_partial_blocks`). Measured on the stock-ext4 configuration (`notes/axiom-review/eof-page.md`: `trunc-*`,
 `trunc-up-past` reading zeros past its new end, `zerotoend`, `pl-trunc-append`; `falloc-in` keeps
 the stale tail past its target). **Pending the user's review** (P2 of `eof-page.md`,
 2026-11-13). -/
@@ -812,13 +812,20 @@ component, `ext4_lookup`'s check, unless an earlier component is missing or not 
 `ENOTDIR` first). A path call on a path that does not fit has no success and no effect (`IsFsStep`'s
 `Open`, `Rename`, `Mkdir`, `Unlink`, `Rmdir`; 2026-12-06, Upamanyu's decision R2 on #88, in its most
 conservative form: any nonzero errno, `ENAMETOOLONG` among them, nothing else assumed;
-`examples/osfs/semantics/meta_path_too_long.go`, measured on C: `TestPathTooLong`). Of a name (no `/`),
+`examples/osfs/semantics/meta_path_too_long.go`, measured on the stock-ext4 configuration: `TestPathTooLong`). Of a name (no `/`),
 at most 255 bytes: the check of the calls relative to a directory fd (`Unlinkat`, `Rmdirat`, `Openat`). Until then the
 semantics did not bound lengths (a longer path was given the outcomes of a short one). `NoIoErr` covers
 only the paths that fit (2026-11-19, the user's decision on the attack's finding A1), so it never
 excludes that failure (`examples/osfs/semantics/assumption_no_io_err.go`: `TestNoIoErrNameTooLong`). -/
 def PathFits (p : GoString) : Prop :=
   p.length < 4096 ∧ ∀ q : GoString, q <:+: p → q.length = 256 → slashB ∈ q
+
+/-- **Every name of the tree `m` fits** (`PathFits` of each entry's name: a name holding no `/`, at most
+255 bytes) (invariant I-F: a fresh boot's `wal.Create` removes a leftover `dir.tmp`). The tree a
+machine first starts with holds no longer name (`FsInit`): ext4 cannot store one
+(`examples/osfs/semantics/env_names_fit_at_first_start.go`), and no step adds one (each step that
+adds an entry has no success unless its path fits). -/
+def NamesFit (m : Tree) : Prop := ∀ j b n, m.entry j b = some n → PathFits b
 
 /-- The token of an in-flight change, an opaque value of the extension: a program cannot forge one,
 and there are always fresh ones. -/
@@ -899,7 +906,7 @@ only by the wait: a blocking request in conflict may also step to itself, `self`
   description the program closed may still hold its locks while another process holds a reference
   to it (briefly, a read of `/proc/<pid>/fdinfo/N` or `/proc/<pid>/fd/N`; for as long as it keeps
   it, a `pidfd_getfd` or ptrace copy;
-  measured on C: `examples/osfs/semantics/locks_spurious_eagain.go`, `locks_test.go`'s
+  measured on the stock-ext4 configuration: `examples/osfs/semantics/locks_spurious_eagain.go`, `locks_test.go`'s
   `TestLocksProcReaderEagain`; 2026-11-19, the user's decision, option (b)). A blocking request so
   takes no successful step while another description holds a conflicting lock: it waits, or fails (any
   errno, at any time: `ENOLCK`/`ENOMEM` from an allocation at its entry are not excluded). **Waiting is a
@@ -914,7 +921,7 @@ One step, which needs the fd open (`FdOpen`, in `IsFsStep`): on Linux the call h
 reference to the description and may take its lock after another thread's `close` of the fd
 returned; the environment excludes that (the header: no fd is closed while a lock call on it is in
 flight; `examples/osfs/semantics/env_no_close_during_lock.go`).
-Measured on C (`examples/osfs/semantics/locks_ofd.go`, `locks_flock.go`, `locks_blocking.go`,
+Measured on the stock-ext4 configuration (`examples/osfs/semantics/locks_ofd.go`, `locks_flock.go`, `locks_blocking.go`,
 `locks_test.go`); `fs/locks.c` (`posix_lock_inode`, `flock_lock_inode`: `-EAGAIN` only on a conflict
 with a lock some description holds, when the request may not sleep, the lock inserted only on success;
 `locks_remove_file` releases a description's locks only at its last reference's `__fput`). -/
@@ -1057,7 +1064,7 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
   not under an in-flight change durable (`OsFile.synced`), and nothing of the tree: no name, not even
   the file's own creation. fsync(2): "Calling fsync() does not necessarily ensure that the entry in
   the directory containing the file has also reached disk. For that an explicit fsync() on a file
-  descriptor for the directory is also needed" (`DirSync`). On C ext4 does commit the creation (its
+  descriptor for the directory is also needed" (`DirSync`). On the stock-ext4 configuration ext4 does commit the creation (its
   `i_datasync_tid`), but the model promises nothing the documentation disclaims (the PI, 2026-12-09).
   A failure changes nothing (no failed writeback, the header: whatever it wrote, a crash may keep
   anyway). A failure is never `EINTR`: `fsync(2)` on a local ext4 file does not return it, and Go's
@@ -1122,9 +1129,20 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
        st.proc.fds !! fd = none ∧ (∃ df, st.proc.dfds !! fd = some df) ∧ e' = Val (#(1 : w64)) ∨
        st.proc.fds !! fd = none ∧ st.proc.dfds !! fd = none ∧ st.proc.ofds !! fd = some () ∧
          e' = Val (#(2 : w64)))
+  /- **A zero-byte `write(2)`** (Go's `Write` of an empty slice issues one: `poll.FD.Write`): `#fd ↦
+  #errno`, any errno (`0` included), on any fd, nothing changing (2026-12-11, etcd-grove#92, pending
+  review). It is a step only so that `NoIoErr` can speak of it (`IoCovers`'s `WriteEmpty`: on a
+  writable fd of a covered file it has errno 0); the semantics itself allows every outcome, as the
+  `os` model's empty `Write` did before (a `gomodel.ChooseUint64` errno, which no assumption on steps
+  reaches). POSIX `write()`: "If nbyte is zero and the file is a regular file, the write() function may
+  detect and return errors as described below. In the absence of errors, or if error detection is not
+  performed, the write() function shall return zero and have no other results." Go example:
+  `examples/osfs/semantics/model_os_writefile.go` (measured, `TestEmptyWrite`: `(0, nil)` on a writable
+  fd, `EBADF` on a read-only one, the size unchanged). -/
+  | "WriteEmpty" => ∃ (fd e : w64), v = #fd ∧ st' = st ∧ e' = Val (#e)
   /- `fsync(fd)` of a directory outside the roots' trees (`ofds`, `Open`'s outside case):
   `#fd ↦ #errno`, any errno (`0` included), nothing changing: the model makes no claim about what
-  it makes durable (on C it commits the journal of the directory's filesystem, which is no less
+  it makes durable (on the stock-ext4 configuration it commits the journal of the directory's filesystem, which is no less
   than nothing). **Pending the user's review** (2026-11-13). Go example:
   `examples/osfs/semantics/model_os_open_above.go`. -/
   | "OutSync" => ∃ (fd e : w64), v = #fd ∧ st.proc.ofds !! fd = some () ∧ st' = st ∧
@@ -1246,7 +1264,7 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
             (st' = st0 ∨ st' = st0.metaDo (.remove j b (.dir j')) start))) ∨
        (∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧ st' = st0))
   /- **The calls relative to a directory fd** (2026-12-06, #88, coordinator-E's decision (a) on R2,
-  **pending review**; Go example `examples/osfs/semantics/meta_at_calls.go`, measured on C): Go's
+  **pending review**; Go example `examples/osfs/semantics/meta_at_calls.go`, measured on the stock-ext4 configuration): Go's
   `os.RemoveAll` below its top entry (`removeall_at.go`) names each entry by its name under an open
   fd of its directory, never by its path. Each acts on the entry `b` of the fd's directory itself
   (`df.ino`, which it follows across renames, and which is empty once removed), with no walk, so
@@ -1454,14 +1472,17 @@ def OsCrash (st st' : OsState) : Prop := MachineCrash st st'
 /-- A state a program may start in: the process has nothing open; nothing logged or committed; the
 roots and the tree well formed; every inode the tree names is a file, every file named (no orphan
 at boot) and all of it on disk (the environment's "durable at first start"), none larger than
-`maxBytes` (no file of C is, `data_maxbytes.go`); every inode in use below `nextIno`. -/
+`maxBytes` (no file of the stock-ext4 configuration is, `data_maxbytes.go`); every inode in use below `nextIno`; every name of
+the tree at most `NAME_MAX` (`NamesFit`: ext4 holds no longer one, `env_names_fit_at_first_start.go`;
+2026-12-12, #92). -/
 def FsInit (st : OsState) : Prop :=
   st.proc = ProcState.empty ∧ st.fs.metaLog = [] ∧ (∀ y, ¬ st.fs.committed y) ∧
   RootsOk st.fs.roots ∧ TreeWf st.fs.roots st.fs.treeDur ∧
   (∀ i, Named st.fs.treeDur i → st.fs.files !! i ≠ none) ∧
   (∀ i f, st.fs.files !! i = some f → Named st.fs.treeDur i ∧
     ∃ img sz, sz ≤ maxBytes ∧ f = OsFile.ofDisk img sz) ∧
-  (∀ i, i ∈ st.fs.files → i < st.fs.nextIno) ∧ (∀ j, j ∈ st.fs.treeDur → j < st.fs.nextIno)
+  (∀ i, i ∈ st.fs.files → i < st.fs.nextIno) ∧ (∀ j, j ∈ st.fs.treeDur → j < st.fs.nextIno) ∧
+  NamesFit st.fs.treeDur
 
 /-- The Linux file extension's semantics: its steps, its crashes (`OsCrash`), and the states a
 machine's first process starts in (`FsInit`, its `initLocal`, since 2026-11-22: the environment's

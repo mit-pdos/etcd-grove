@@ -176,7 +176,7 @@ theorem StartMembersAuth.wp_proof (wp_StartMemberAuth : StartMemberAuth.spec (GF
       wp_apply (wp_StartMemberAuth N xj.1.Name' xj.1.Peer' xj.1.Client' token snapCount catchUp sl pm
           lg M (iuOf (xs.map (·.1))) (urlsN (xs.map (·.1)) xj.1) ps bootLog ctxs dir xj.2.id xj.2.γ
           xj.2.ρ xj.2.E Φs γn m Htb Hrb48 HrbN HwbN h1 h2 h3 Hbl h4 Hγnd Hdok h5 Hbc
-          ⟨rfl, rfl, Hdom, rfl⟩ (fun k _ => etcdstart.iuOf_sorted _ k) (HaF xj hxj).1 (HaF xj hxj).2 hutf (HnL xj hxj) Hbuq Hdbo Hmux (Hcu xj hxj)) $$ [Htok Hmb Hfr] as %s %err Hr
+          ⟨rfl, rfl, Hdom, rfl⟩ (fun _ => etcdstart.advOk_iuOf_mem _ (by rw [List.map_map]; exact Hnd) _ (List.mem_map_of_mem hxj) (HaF xj hxj).1) (HaF xj hxj).1 (HaF xj hxj).2 hutf (HnL xj hxj) Hbuq Hdbo Hmux (Hcu xj hxj)) $$ [Htok Hmb Hfr] as %s %err Hr
       · iframe; iframe #
       icases Hr with (⟨%Herr, Htok⟩ | ⟨%Herr, %γa, Hup⟩)
       · cases err with

@@ -146,7 +146,7 @@ func FcntlFlock(fd uintptr, cmd int, lk *Flock_t) error {
 // this.) The mode matters only to a created directory's, which the extension does not model, except
 // that below a root a mode lacking owner read, write or search (mode&0o700 != 0o700) is stuck: such a
 // directory, once made, denies a non-root process its listing, its entries' creation or the walk
-// into it (EACCES), so the program itself would falsify configuration C's permissions clause (the
+// into it (EACCES), so the program itself would falsify the stock-ext4 configuration's permissions clause (the
 // process may search and write every directory of the roots' trees; env_config.go,
 // GooseLang/Ext/Fs/Assumptions.lean's NoIoErr); stuck, no theorem about it can be proved (etcd-grove#88,
 // coordinator-E 7460073313, option (a), extended to directories). Every translated mkdir passes

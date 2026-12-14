@@ -148,7 +148,7 @@ theorem wal.Exist.wp_filesLent
       rcases hb rfl with h0 | ⟨d', hd', hH, -⟩
       · cases h0
       · cases hd'
-        exact walHist_ne_nil_of_not_blank hd hH
+        exact hd (WalFs.walBlank_of_nzH hH)
   iframe Hw
   iunfold walFilesH
   iframe Htok Hcp1

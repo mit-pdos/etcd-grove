@@ -27,7 +27,7 @@ import (
 // Excluded: size 4096 with a byte that is neither the page's nor zero (stale
 // bytes of a freed block).
 //
-// Why: measured on configuration C (Linux 7.0, ext4 defaults, dioread_nolock)
+// Why: measured on the stock-ext4 configuration (Linux 7.0, ext4 defaults, dioread_nolock)
 // with notes/axiom-review/fs-config/crash.sh (the journal's writes on disk,
 // the data's held by dm-delay): empty-write recovers size 1 reading 00,
 // append-new size 4097 reading 00 at 4096 (the extent "Uninit"), keep-size
@@ -35,7 +35,7 @@ import (
 // an unwritten extent in the transaction that commits the size, and converts
 // it only when the data write completes; an unwritten extent reads zeros, so
 // stale bytes never appear (data=ordered's guarantee). With dioread_lock (not
-// C) the same run kept size 4096: the commit waited for the data.
+// the stock-ext4 configuration) the same run kept size 4096: the commit waited for the data.
 // shrink-grow: a file truncated to 100, synced, grown to 8192: the crash
 // recovered size 8192 with zeros from 100 on.
 //

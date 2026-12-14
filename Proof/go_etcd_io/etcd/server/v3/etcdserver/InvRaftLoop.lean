@@ -120,7 +120,7 @@ theorem rnApplyTok_recv (E : RNEnv GF) (γ : RNNames GF) (rcv : List toApply) (A
          snapshotCert γ.node.cl srvClusterN (snapTrip sv sv.Metadata'.ConfState'.lists)) ∗
         nodeSnapLocal γ.node.cl γ.id sv.Metadata'.Index' ∗
         □ E.C A' ∗ (∃ γnc : NotifyNames, isNotify2 γnc ap.notifyc'
-          iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γ.wal.h j m ∗ ⌜m.Index' = sv.Metadata'.Index'⌝) iprop(True) ∗ notifyRcvN γnc 0) ∗
+          (rnSnapSent1 γ.wal.h γ.walK.γc sv.Metadata'.Index') iprop(True) ∗ notifyRcvN γnc 0) ∗
         rnAdvChan ap.raftAdvancedC'
           (letI := srvStor (GF := GF) γ.node
            iprop(nodeAppliedLb γ.node.cl γ.key (γ.pre ++ A').length ∗ nodeCommitLb γ.node.cl γ.key (γ.pre ++ A').length ∗
@@ -166,30 +166,26 @@ theorem rnApplyTok_recv (E : RNEnv GF) (γ : RNNames GF) (rcv : List toApply) (A
   ipureintro; exact Hsnap
 
 /-- (D43 M3; R2d'a A6, 2026-11-06: over any log, at `pre = []`) A normal entry keeps a view. -/
-theorem srvCfgView_nil_normal1 (γs : ServerRaftNames) (n : NodeH) (X : List EntryModel)
+theorem srvCfgView_nil_normal1 (γs : ServerRaftNames) (k0 : Nat) (n : NodeH) (X : List EntryModel)
     (m : EntryModel) (hm : m.typ = W32 0) :
-    srvCfgView (GF := GF) γs n [] X ⊢ srvCfgView γs n [] (X ++ [m]) := by
+    srvCfgView (GF := GF) γs k0 n [] X ⊢ srvCfgView γs k0 n [] (X ++ [m]) := by
   unfold srvCfgView
   iintro ⟨%v, Hc, %Hok⟩
   iexists v
   iframe Hc
   ipureintro
   rw [List.nil_append] at Hok ⊢
-  refine srvCfgOk_snoc_noConf Hok _ ?_
-  unfold LogEntry.isConfChange
-  simp only [EntryModel.toLE, hm]
-  intro h
-  rcases h with h | h <;> simp at h
+  exact ⟨Hok.1, srvCfgOkN_snoc_normal Hok.2 _ hm⟩
 
 /-- (D43 M3; R2d'a A6) Normal entries keep a view over any log. -/
-theorem srvCfgView_nil_normal (γs : ServerRaftNames) (n : NodeH) (d : List EntryModel)
+theorem srvCfgView_nil_normal (γs : ServerRaftNames) (k0 : Nat) (n : NodeH) (d : List EntryModel)
     (h : ∀ m, m ∈ d → m.typ = W32 0) :
-    ∀ X, srvCfgView (GF := GF) γs n [] X ⊢ srvCfgView γs n [] (X ++ d) := by
+    ∀ X, srvCfgView (GF := GF) γs k0 n [] X ⊢ srvCfgView γs k0 n [] (X ++ d) := by
   induction d with
   | nil => intro X; rw [List.append_nil]
   | cons m d IH =>
     intro X
-    refine (srvCfgView_nil_normal1 γs n X m (h m List.mem_cons_self)).trans ?_
+    refine (srvCfgView_nil_normal1 γs k0 n X m (h m List.mem_cons_self)).trans ?_
     rw [show X ++ m :: d = (X ++ [m]) ++ d by simp]
     exact IH (fun m' hm' => h m' (List.mem_cons_of_mem _ hm')) _
 
@@ -234,7 +230,7 @@ theorem rnCfgAt_normal (γ : RNNames GF) (γs : ServerRaftNames) (L ce : List En
     rw [Ha.1]
     simp only [List.drop_nil, List.append_nil]
     rw [← List.append_assoc]
-    iapply srvCfgView_nil_normal γ.srv γ.nl ce h $$ Hv
+    iapply srvCfgView_nil_normal γ.srv γ.k0 γ.nl ce h $$ Hv
   · replace Hp := Hp.1
     have hγs : γs = γ.srv := by
       obtain ⟨h1, h2, h3⟩ := hnm
@@ -250,7 +246,7 @@ theorem rnCfgAt_normal (γ : RNNames GF) (γs : ServerRaftNames) (L ce : List En
     obtain ⟨d, hd, hdm⟩ := ghost_batch γ.a0 (γ.pre ++ L) ce hc
     unfold rnView rnGhost
     rw [← List.append_assoc, hd]
-    iapply srvCfgView_nil_normal γ.srv γ.nl d (fun m hm => h m (hdm m hm)) $$ Hv
+    iapply srvCfgView_nil_normal γ.srv γ.k0 γ.nl d (fun m hm => h m (hdm m hm)) $$ Hv
 
 /-- (D43 M3) A batch with no `ConfChange` entry (Go's scan) of the server's committed log
 (`srvIdxOkW`: normal entries and `ConfChange`s) is all normal entries. -/

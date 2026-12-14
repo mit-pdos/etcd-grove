@@ -2,7 +2,7 @@
 
 # The reader on an untouched, not torn WAL (U1 of the ledger's "hNS H7 vse-wo", pure)
 
-A WAL `Create` wrote and no `Save` touched (`d.H = []`) whose tail is not torn (`¬ TailTorn`) reads `Create`'s three
+A WAL `Create` wrote and no `Save` wrote a record to (`walNzH d.H = []`) whose tail is not torn (`¬ TailTorn`) reads `Create`'s three
 records, then a pending run of entry records, and nothing else (`walReadFiles_running_end_no0`, no record of type 0 by
 `readFiles_typ'`). So `Unsaved`'s `(false, nil)` arms (a state or drop record, a snapshot above index 0, a non-entry
 record the reader accepts after an entry record) cannot occur there: on an untouched WAL they need `TailTorn`.
@@ -46,7 +46,7 @@ theorem chainRecs_pend_typ (Mr : WalMarshal) (c : w32) (es : List EntryM) :
 theorem untouched_recs {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     (hab : WalAbsD walCodec Mr d lay ents) (hex : TailExact lay)
     (hwr : lay.wr = (segStream walCodec Mr d lay.cuts lay.cuts.length).length)
-    (hH : d.H = []) (hnt : ¬ TailTorn walCodec Mr d lay) (bss : List (List w8))
+    (hH : walNzH d.H = []) (hnt : ¬ TailTorn walCodec Mr d lay) (bss : List (List w8))
     (hbs : bss = lay.segs.map segImg) :
     UntRecs Mr d.metadata (rdRest walCodec bss 0 0#32).recs := by
   have h0 := readFiles_typ' walCodec_ok hab hex hwr 0 lay.segs List.drop_zero hab.nonempty bss hbs hnt
@@ -58,11 +58,10 @@ theorem untouched_recs {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ent
     rw [List.drop_zero] at hr
     exact hr)
   have hf0 := (fresh_one_seg hab hH).1
-  have e1 : segsOf (histM d) lay.cuts = [[]] := by
-    rw [fresh_cuts_nil hab hH, histM_nil hH]; rfl
+  have e1 : segsOf (histM d) lay.cuts = [histM d] := fresh_segsOf hab hH
   have e2 : recsOfSegs walCodec Mr d.metadata ([] : List WalHist) = [] := rfl
   rw [List.drop_zero, e1, hf0, Nat.add_zero, List.take_zero, e2, List.length_nil, List.drop_zero,
-    recsOfSegs_single] at hrec
+    recsOfSegs_single, recsOf_zero walCodec Mr _ (histM_zero hH)] at hrec
   rw [rdRest_start, hbs]
   exact ⟨_, es, hrec⟩
 

@@ -108,27 +108,39 @@ protocol state at an image `ProtoI`; the WAL's snapshot records' certificates `S
 `RecRel`, `ProtoX`, `SD` and the image cases.) -/
 structure ImgR.Parts (GF : BundledGFunctors) where
   RestW : GooseLocalGS GF → WalAbs → IProp GF
-  RestD : GooseLocalGS GF → DA → IProp GF
+  RestD : GooseLocalGS GF → WalAbs → DA → IProp GF
   ProtoI : GooseLocalGS GF → DiskImage → IProp GF
   ProtoX : GooseLocalGS GF → WalAbs → IProp GF
   RecRel : MemberDur → Skel.Model.MemberDur skelP → Prop
   RH : GooseLocalGS GF → GName → GName → IProp GF
-  CodeW : GooseLocalGS GF → GName → IProp GF
-  CodeD : GooseLocalGS GF → GName → IProp GF
-  CodeR : GooseLocalGS GF → MemberDur → IProp GF
-  CodeWF : GooseLocalGS GF → GName → Loc → IProp GF
-  CodeDF : GooseLocalGS GF → GName → Loc → IProp GF
+  CodeW : GooseLocalGS GF → GName → GName → IProp GF
+  CodeD : GooseLocalGS GF → GName → GName → IProp GF
+  CodeR : GooseLocalGS GF → GName → MemberDur → IProp GF
+  CodeWF : GooseLocalGS GF → GName → GName → Loc → IProp GF
+  CodeDF : GooseLocalGS GF → GName → GName → Loc → IProp GF
   FW : GooseLocalGS GF → WalUI GF
   FD : GooseLocalGS GF → DataUI GF
   PreW : GooseLocalGS GF → GName → IProp GF
   PreD : GooseLocalGS GF → GName → IProp GF
   PreR : GooseLocalGS GF → GName → IProp GF
   U : GooseLocalGS GF → GName → IProp GF
-  BuiltC : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
+  /-- The crash-aware built member's rows of a restart (`ImgR.BuiltR`; restart walk G3; I-R, I-W, I-B, I-S). -/
+  BuiltR : GooseLocalGS GF → Loc → ReqNames → apply.AEnv GF → Loc → NetNames GF → w64 → lease.Mode → GName → IProp GF
   cfgOk : go_etcd_io.etcd.server.v3.config.ServerConfig → Prop
   dataNamesOk : GooseLocalGS GF → Cluster → Nat → (w64 → backend.Data → IProp GF) → GName → Prop
   /-- The certificates of the WAL's snapshot records (`ImgR.SD`; I-S, C10's ruling (B)). -/
   SD : GooseLocalGS GF → GName → GName → Nat → IProp GF
+  /-- The crash's input to the running WAL's crash law, and the data directory's share it hands back (`ImgR.CrW`,
+  `ImgR.CrD`; R1). -/
+  CrW : GooseLocalGS GF → GooseLocalGS GF → (Fs.OsState → Fs.OsState → Prop) → Fs.Hist → IProp GF
+  CrD : GooseLocalGS GF → GooseLocalGS GF → (Fs.OsState → Fs.OsState → Prop) → Fs.Hist → IProp GF
+  /-- The issuer's share of the crash (`ImgR.CrI`; ruling (A)). -/
+  CrI : GooseLocalGS GF → GooseLocalGS GF → IProp GF
+  /-- The WAL's commit lower bounds and the at-rest WAL's boot pin (`ImgR.WLb`, `ImgR.WB`; I-W, G5). -/
+  WLb : GooseLocalGS GF → GName → Nat → IProp GF
+  WB : GooseLocalGS GF → GName → Robust.WalAbs → IProp GF
+  /-- The right to set `WLb`'s slot (`ImgR.PinT`; I-W, D25). -/
+  PinT : GooseLocalGS GF → GName → IProp GF
 
 /-- **The realization from the parts, with the facade's own families** for member `i` (F1: `cl`, `id`; F2:
 `rows`; E1: `ProtoP` at `.fresh`; F4: `WH`). -/
@@ -157,10 +169,16 @@ def ImgR.ofParts (Q : ImgR.Parts GF) (c : ClusterNames) (d : Deployment) (bl : L
   PreD := Q.PreD
   PreR := Q.PreR
   U := Q.U
-  BuiltC := Q.BuiltC
+  BuiltR := Q.BuiltR
   cfgOk := Q.cfgOk
   dataNamesOk := Q.dataNamesOk
   SD := Q.SD
+  CrW := Q.CrW
+  CrD := Q.CrD
+  CrI := Q.CrI
+  WLb := Q.WLb
+  WB := Q.WB
+  PinT := Q.PinT
   Run := fun L => runPartsD (hG := ⟨G, L⟩) c d bl i
   rows := fun _ => memberRowsD c d bl i
 
@@ -329,7 +347,7 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
         etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
           (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
         memberDistFacts c d bl i ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW (atCtx L) .none ∗
-        (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD (atCtx L) DA.fresh ∗
+        (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD (atCtx L) .none DA.fresh ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K.Clb [] ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).ProtoP (atCtx L) .fresh) := by
   intro L m σ hL hm Hσ
@@ -341,7 +359,7 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
       memberDistFacts c d bl i ∗ iprop(⌜Perennial.EtcdGrove.Skel.Model.hist
           ((skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).αw .none) = []⌝ ∗
         Q.RestW (atCtx L) .none) ∗
-      Q.RestD (atCtx L) DA.fresh ∗ (skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).Clb [] ∗
+      Q.RestD (atCtx L) .none DA.fresh ∗ (skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).Clb [] ∗
       protoFresh (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i)
   unfold memberShareD memberDistFacts memberSliceOf
   rw [Hauth]
@@ -402,7 +420,7 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
     (hIfFirst : (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K.armU [] .none DA.fresh)
     (hAlloc : ∀ (L : GooseLocalGS etcdDistGF) (w : WalAbs) (dd : DA) (E : CoPset), (↑Fs.osShN : CoPset) ⊆ E →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
-      (⊢ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW L w -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD L dd ={E}=∗
+      (⊢ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW L w -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD L w dd ={E}=∗
         ∃ γw γd : GName, walAbsU γw (1 : Qp).half w ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FW L).walProbeU γw ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FW L).walInvU γw ∗
           dataAbsU γd (1 : Qp).half dd ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FD L).isDataStoreU γd ∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FD L).dataInvU γd ∗
           (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreW L γw ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreD L γd ∗
@@ -418,7 +436,7 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
         Fs.osInv (L := L') ={⊤}=∗
         ∃ (w' : WalAbs) (d' : DA), ⌜Perennial.EtcdGrove.Robust.walAbsCrash w w' ∧ dataCrashPU (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K dd d'⌝ ∗
-          (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW L' w' ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD L' d'))
+          (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW L' w' ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD L' w' d'))
     (hCrashR : ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd : GName) (q : Qp) (dd : DA),
       L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
@@ -429,20 +447,20 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
         Fs.osInv (L := L') ={⊤}=∗
         ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA), ⌜dataCrashP (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K dd d'⌝ ∗
-          (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW L' (.made md [] 0) ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD L' d'))
+          (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW L' (.made md [] 0) ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD L' (.made md [] 0) d'))
     (hIfCrashU : IF_crashU.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K) (hIfCrashR : IF_crashR.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K)
     (hPreRT : ∀ L γs, Timeless ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreR L γs))
     (hCrashRS : ∀ (L L' : GooseLocalGS etcdDistGF) (V' : Fs.Hist) (γw γd γs : GName) (q : Qp) (dd : DA),
       L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩;
       (⊢ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FW L).walInvU γw -∗ ((ImgR.bootOnly (ImgR.ofParts Q c d bl i)).FD L).dataInvU γd -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreW L γw -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreD L γd -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).WH L γw -∗
-        dataAbsU γd q dd -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RH L γw γs -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreR L γs -∗ isCluster (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).cl srvClusterN -∗ £ 4 -∗
+        dataAbsU γd q dd -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RH L γw γs -∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).PreR L γs -∗ token (GF := etcdDistGF) γs -∗ isCluster (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).cl srvClusterN -∗ £ 4 -∗
         crashed (hC := L.goose_crashGS) -∗
         Fs.crashRest etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗
         Fs.osInv (L := L') ={⊤}=∗
         ∃ (md : Perennial.EtcdGrove.Robust.WalMeta) (d' : DA), ⌜dataCrashP (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K dd d'⌝ ∗
-          (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW L' (.made md [] 0) ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD L' d' ∗
+          (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW L' (.made md [] 0) ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD L' (.made md [] 0) d' ∗
           raftState (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).cl (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).id RaftState.init ∗ nodeVacant (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).cl (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).id)) :
     FreshSpecs (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i where
   rowsP := facade_rowsP Q c d bl i
@@ -454,14 +472,39 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
   ifFirst := hIfFirst
   protoOut := facade_protoOut Q c d bl i
   protoIn := facade_protoIn Q c d bl i
-  alloc := hAlloc
+  alloc := fun L w dd E hE _ _ => by
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+    iintro _ Hw Hd
+    iapply hAlloc L w dd E hE $$ Hw Hd
   preT := hPreT
-  crashU := hCrashU
-  crashR := hCrashR
+  crashU := fun L L' V' γw γd q w dd hL hL' C hU => by
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+    iintro #HC H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13
+    imod hCrashU L L' V' γw γd q w dd hL hL' $$ H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 with ⟨%w', %d', %hc, Hw, Hd⟩
+    imodintro
+    iexists w', d', C
+    iframe HC Hw Hd
+    ipureintro; exact hIfCrashU C w w' dd d' hU hc.1 hc.2
+  crashR := fun L L' V' γw γd q dd C A hL hL' hM => by
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+    iintro #HC H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12
+    imod hCrashR L L' V' γw γd q dd hL hL' $$ H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 with ⟨%md, %d', %hp, Hw, Hd⟩
+    imodintro
+    iexists md, d', C
+    iframe HC Hw Hd
+    ipureintro; exact hIfCrashR C A dd d' md hM hp
   ifCrashU := hIfCrashU
   ifCrashR := hIfCrashR
   preRT := hPreRT
-  crashRS := hCrashRS
+  crashRS := fun L L' V' γw γd γs q dd C A hL hL' hM => by
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
+    iintro #HC H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15
+    imod hCrashRS L L' V' γw γd γs q dd hL hL' $$ H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15
+      with ⟨%md, %d', %hp, Hw, Hd, Hrs, Hvac⟩
+    imodintro
+    iexists md, d', C
+    iframe HC Hw Hd Hrs Hvac
+    ipureintro; exact hIfCrashR C A dd d' md hM hp
   runAlloc := facade_runAlloc Q c d bl i
 
 /-- **The boot-only hypotheses, assembled** (`ImgR.BootHyps` over `ImgR.ofParts Q c d bl i`): the fresh path's
@@ -472,10 +515,10 @@ theorem facade_bootHyps [π : NetProtoGS]
       L0 = atCtx L → L'.goose_go_local_context = lctx → (∀ st st', Qc st st' → WalFs.W1 walCodec st st') →
       Perennial.EtcdGrove.Skel.Model.hist ((ImgR.ofParts Q c d bl i).K.αw w) = [] →
       letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
-      ⊢ (ImgR.ofParts Q c d bl i).RestW L0 w -∗ (ImgR.ofParts Q c d bl i).RestD L0 dd -∗
+      ⊢ (ImgR.ofParts Q c d bl i).RestW L0 w -∗ (ImgR.ofParts Q c d bl i).RestD L0 w dd -∗
         crashed (hC := L.goose_crashGS) -∗ Fs.crashRest Qc (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
         idIssueCrashStart (gooseIdIssueGS (L := L)) (gooseIdIssueGS (L := L')) -∗ Fs.osInv (L := L') ={⊤}=∗
-        (ImgR.ofParts Q c d bl i).RestW L' w ∗ (ImgR.ofParts Q c d bl i).RestD L' dd)
+        (ImgR.ofParts Q c d bl i).RestW L' w ∗ (ImgR.ofParts Q c d bl i).RestD L' w dd)
     (hfr : FreshSpecs (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i)
     (hNS : Robust.MemberDiskI.newServer.law (ImgR.IB (ImgR.bootOnly (ImgR.ofParts Q c d bl i))) c d bl i) :
     ImgR.BootHyps (ImgR.ofParts Q c d bl i) c d bl i where

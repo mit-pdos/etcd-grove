@@ -2,9 +2,9 @@
 
 package semantics
 
-// Measurements behind assumption_no_io_err.go's lock requests and directory reads, on configuration
-// C (env_config.go): run-models-on-c.sh runs them with the other models' tests. Support only: the
-// premise is an environment assumption (no ENOLCK, no I/O error); these show that on C, with no
+// Measurements behind assumption_no_io_err.go's lock requests and directory reads, on the
+// stock-ext4 configuration (env_config.go): run-models-on-stock-ext4.sh runs them with the other models' tests. Support only: the
+// premise is an environment assumption (no ENOLCK, no I/O error); these show that on the stock-ext4 configuration, with no
 // memory pressure and a healthy device, the calls it covers succeed whenever the semantics lets
 // them.
 
@@ -232,7 +232,7 @@ func TestNoIoErrOpenAbsent(t *testing.T) {
 	t.Logf("open of an absent name after %d more fds (soft limit 64): EMFILE", len(fds))
 }
 
-// Configuration C's permissions (assumption_no_io_err.go, Impl.lean's "Environment", 2026-11-19): the
+// The stock-ext4 configuration's permissions (assumption_no_io_err.go, Impl.lean's "Environment", 2026-11-19): the
 // premise assumes the process may search, read and write the covered directories, no sticky bit, no
 // immutable or append-only attribute and no security module denies a path call. The contrast,
 // why it is an assumption: with the immutable or the append-only attribute on a file, its unlink
@@ -254,7 +254,7 @@ func TestNoIoErrPermissions(t *testing.T) {
 		}
 		// set (on) or clear (off) attr's bit, keeping the file's other flags: ext4 refuses
 		// (EOPNOTSUPP) a FS_IOC_SETFLAGS that clears FS_EXTENT_FL, which a bare value would
-		// (2026-11-20's run on C: the append-only flag was refused that way, and the immutable
+		// (2026-11-20's run on the stock-ext4 configuration: the append-only flag was refused that way, and the immutable
 		// flag's clearing too, leaving it set)
 		setFlags := func(on bool) error {
 			g, err := os.Open(f)
@@ -408,9 +408,9 @@ func permDir(t *testing.T, m os.FileMode) string {
 		t.Fatal(err)
 	}
 	// the control every contrast below needs: nobody may reach base (every ancestor searchable;
-	// 2026-11-20's run on C failed here, run-models-on-c.sh's mktemp directory being 0700)
+	// 2026-11-20's run on the stock-ext4 configuration failed here, run-models-on-stock-ext4.sh's mktemp directory being 0700)
 	if e := asNobody(t, "open", base); e != 0 {
-		t.Fatalf("nobody cannot open %s: %v (an ancestor of SEMANTICS_C_DIR it may not search?)", base, e)
+		t.Fatalf("nobody cannot open %s: %v (an ancestor of SEMANTICS_STOCK_EXT4_DIR it may not search?)", base, e)
 	}
 	d := base + "/d"
 	if err := os.Mkdir(d, 0o700); err != nil {
@@ -566,8 +566,8 @@ func TestNoIoErrProtectedSymlinks(t *testing.T) {
 	}
 	if err := os.Lchown(link, 65533, 65533); err != nil {
 		if errors.Is(err, syscall.EOVERFLOW) {
-			// an idmapped mount that does not map uid 65533 (this host's /shared): run it on C
-			t.Skipf("lchown: %v (idmapped mount; set SEMANTICS_C_DIR to a directory on C)", err)
+			// an idmapped mount that does not map uid 65533 (this host's /shared): run it on the stock-ext4 configuration
+			t.Skipf("lchown: %v (idmapped mount; set SEMANTICS_STOCK_EXT4_DIR to a directory on the stock-ext4 configuration)", err)
 		}
 		t.Fatal(err)
 	}

@@ -18,7 +18,7 @@ the state `etcd-backend-name-lost-restart-panic.md` describes, which the fix was
 
 **Why not an issue:** it was found by code reading, in the fork's own durability change. Upstream syncs no
 directory for the backend at all. Reaching it needs a process exit without an OS crash inside a short window,
-then a power loss before the directory is synced for another reason. On configuration C the name survives
+then a power loss before the directory is synced for another reason. On the stock-ext4 configuration the name survives
 anyway, because ext4's `fdatasync` of the new file commits the journal transaction that created it (measured,
 `bbolt-create-dir-not-synced.md`). No test: dropping the name needs a fault-injecting block device (`/dev`).
 

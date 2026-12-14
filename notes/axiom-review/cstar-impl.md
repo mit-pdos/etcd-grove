@@ -14,7 +14,7 @@ This is a fresh `axiom`-skill review, independent of the author, of commit `7eb8
 
 ## Verdict: SOUND WITH FIXES (documentation, and a guard note), applied
 
-No crash image that a real etcd member on configuration C can produce is excluded by `etcdCQ`.
+No crash image that a real etcd member on the stock-ext4 configuration can produce is excluded by `etcdCQ`.
 
 **Every way a meta slot is written.**
 - **One write in flight over a whole meta, `init`'s bytes or a poisoned page:** a torn image equals one change by value, or validates only by an FNV-64a coincidence.

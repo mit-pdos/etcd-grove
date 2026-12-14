@@ -259,16 +259,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 the backend's pool, `RLock`s with an open share it gets back at once, and holds the live read and
 the loan, no open share. -/
 theorem reader_RLock (hRL : Perennial.EtcdGrove.backend.readTx.RLock.spec (GF := GF) (hG := hG))
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt : Loc) (qo : Qp) :
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt : Loc) (qo : Qp)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-        isBackend γ P W Pk b ∗ bF go!"readTx" b ↦□ rt ∗ rdPool γ P b ∗
+        isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rdPool γ P b ∗
         threadTok ∗ £ 1 ∗ bOpen γ qo }}
       (App (Val (rt @!! go.GoType.PointerType readTx.ty @!! go!"RLock")) (Val #()))
     {{ RET #(); ∃ (rtx : Loc) (rv : RView), rtHeld γ P b rtx rv ∗ rdLoan γ P b ∗ bOpen γ qo }} := by
   iintro %Φ ⟨#Hpkg, #Hb, #Hrt, #Hp, Ht, Hlc, Ho⟩ HΦ
   imod rdTok_borrow γ P b ⊤ (fun _ _ => CoPset.mem_full) $$ [$Hp $Ht] with ⟨Hr, Hl⟩
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc Hr with Hr
-  iapply (hRL γ P W Pk b rt qo) $$ %Φ [Hr Ho]
+  iapply (hRL γ P W Pk Pr b rt qo) $$ %Φ [Hr Ho]
   · iframe Hr Ho; iframe #
   inext
   iintro ⟨%rtx, %rv, Hh, Ho⟩
@@ -279,14 +280,15 @@ theorem reader_RLock (hRL : Perennial.EtcdGrove.backend.readTx.RLock.spec (GF :=
 /-- **The reader ends its read** (glue): `RUnlock` gives the slot back, the pool the thread token. -/
 theorem reader_RUnlock
     (hRU : Perennial.EtcdGrove.backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
-    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView) :
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt rtx : Loc) (rv : RView)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-        isBackend γ P W Pk b ∗ bF go!"readTx" b ↦□ rt ∗ rtHeld γ P b rtx rv ∗ rdLoan γ P b }}
+        isBackend γ P W Pk b Pr ∗ bF go!"readTx" b ↦□ rt ∗ rtHeld γ P b rtx rv ∗ rdLoan γ P b }}
       (App (Val (rt @!! go.GoType.PointerType readTx.ty @!! go!"RUnlock")) (Val #()))
     {{ RET #(); threadTok }} := by
   iintro %Φ ⟨#Hpkg, #Hb, #Hrt, Hh, Hl⟩ HΦ
   iapply wp_fupd
-  iapply (hRU γ P W Pk b rt rtx rv) $$ %(fun v => iprop(|={⊤}=> Φ v)) [Hh]
+  iapply (hRU γ P W Pk Pr b rt rtx rv) $$ %(fun v => iprop(|={⊤}=> Φ v)) [Hh]
   · iframe Hh; iframe #
   inext
   iintro Hr
@@ -301,7 +303,7 @@ shares) and the counted stock (`rdStock`), and the whole open token `bOpen γ 1`
 shares: the constructors' half and the stock's shares. -/
 def newPostP (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (b : Loc) (D : Data) :
     IProp GF :=
-  iprop(isBackend γ P (W γ) (Pk γ) b ∗ isStopChans γ P (W γ) (Pk γ) b ∗ bOpen γ (1 : Qp).half ∗
+  iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ isStopChans γ P (W γ) (Pk γ) b ∗ bOpen γ (1 : Qp).half ∗
     ([∗list] _x ∈ List.replicate rdStockN (), bOpen γ rdOpen) ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗ ownToks γ.wb wbInit ∗
     rbOwn γ (rbData P D) ∗ bkRPool γ P b ∗ rdAuth γ P b ∗ rdStock γ P b ∗
@@ -313,7 +315,7 @@ here: `newPostK` holds no open token (its `K γ` took `bFresh γ`); whoever gets
 splits them off (`bOpen_one_pool`) and builds `bkRPool` (`bkRPool_intro`). -/
 def newPostKP (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
     IProp GF :=
-  iprop(isBackend γ P (W γ) (Pk γ) b ∗ isStopChans γ P (W γ) (Pk γ) b ∗ K γ ∗
+  iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ isStopChans γ P (W γ) (Pk γ) b ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwn γ (rbData P D) ∗ rdPool γ P b ∗ rdAuth γ P b ∗ rdStock γ P b ∗
     dlInit γ ∗ fkCl γ P D ∗ srSlot b)
@@ -323,7 +325,7 @@ def newPostKP (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Lo
 theorem newPostKP_named (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc)
     (D : Data) :
     newPostKP γ P W Pk K b D ⊢
-      iprop("#HnB" ∷ isBackend γ P (W γ) (Pk γ) b ∗ "#HnSC" ∷ isStopChans γ P (W γ) (Pk γ) b ∗ "HnK" ∷ K γ ∗
+      iprop("#HnB" ∷ isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ "#HnSC" ∷ isStopChans γ P (W γ) (Pk γ) b ∗ "HnK" ∷ K γ ∗
         "HnV" ∷ bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ "HnH" ∷ plHook γ func.nil ∗
         "HnRB" ∷ rbOwn γ (rbData P D) ∗ "#HnPool" ∷ rdPool γ P b ∗ "HnRA" ∷ rdAuth γ P b ∗
         "HnRT" ∷ ([∗list] _x ∈ List.replicate rdStockN (), rdTok γ P b) ∗

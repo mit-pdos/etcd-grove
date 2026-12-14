@@ -595,7 +595,7 @@ workload is an instance and the natural intermediate check.
     five fingerprints above move. Not costed line by line: perhaps 300-1000 lines.
   - **(b) Sector atomicity as a world premise**: a W1-style crash filter in which each 512-byte sector comes back
     all-old or all-new.
-    - It needs a Go example in `examples/osfs/semantics/`, evidence on configuration C, and review.
+    - It needs a Go example in `examples/osfs/semantics/`, evidence on the stock-ext4 configuration, and review.
     - With it, a torn frame always has an all-zero sector chunk, so it reads as `isTornEntry`, hence
       `ErrUnexpectedEOF`, hence `(true, nil)`, and the error arm is unreachable from a crash of a WAL the code wrote.
     - It does not cover an initially corrupt WAL. But `etcd_robust`'s deployment starts every machine on an empty disk
@@ -665,6 +665,17 @@ exactly one component. (iii) M1 tests the one uncertain mechanism in a week, on 
 - **R7. Migration cost of M0.** Realizing the facade by today's slot needs `srvMemberDir`'s two `gen`
   arms under one statement of `NewServer`; if the one-spec work makes that awkward, M0 can state (4) as
   two lemmas privately and still export one law.
+- **R9. `WalAbs.born` is believed, not proved** (found 2026-12-11, raftcrash helper; a defect in our own proof's
+  docs). `WalAbs.born` (`robust/Abs.lean:298`, F12 T5) says a `made` state whose synced reads are all blank "Go never
+  reaches", but nothing proves it. `walAbsOfHist_born` (`robust/WalReads.lean:100`) has no callers,
+  `walFresh_birth` takes no pure fact, and `compWalLife`'s born arm carries `⌜w.born⌝` from whoever builds it. The
+  state is reachable in the model: raft's first `Save` can be blank (an empty `HardState` and no entries; the model
+  appends `save hsZero []`, Go writes nothing), and a crash keeps any prefix `j ≥ m`, so `made md [blank] 1` is a
+  crash image. Proving it from raft needs "raft's first `Save` is non-blank", which is unproved for both the first
+  start (`StartNode`) and the join (`RestartNode` on an empty log). The raftcrash branch is sizing the alternative:
+  align the abstraction with Go's own rule (an all-blank history is unsaved, and `bootstrap` discards it), so that no
+  raft fact is needed. Whichever is chosen, the robust store's `compWalLife` and `walAbsCrash_pending`'s third arm
+  need the same decision.
 - **R8. Not on this path but on the theorem's:** D4b's issue record (the statement's header says the
   crash statement is not provable over the extension before it), the interim axioms listed above, and
   the peer transport placeholder (`peerRequests := True`).

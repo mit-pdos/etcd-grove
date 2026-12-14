@@ -1,6 +1,6 @@
 #!/bin/bash
 # The bytes of the block holding EOF past the size (notes/axiom-review/eof-page.md): what ext4 on
-# configuration C (../fs-config/README.md) does with them in the page cache and on disk.
+# the stock-ext4 configuration (../fs-config/README.md) does with them in the page cache and on disk.
 #
 # Usage: eof.sh WORKDIR SCENARIO
 #
@@ -42,8 +42,8 @@ sudo umount "$D/mnt" "$D/mnt2" 2>/dev/null; sudo dmsetup remove cdelay 2>/dev/nu
 SZ=5000; [ "$SC" = zerotoend ] && SZ=9000
 END=$(( (SZ + 4095) / 4096 * 4096 ))
 K=$(( SZ / 4096 ))   # the block holding EOF
-L=$(c_mkfs "$IMG")
-c_mount "$L" "$D/mnt"
+L=$(stock_mkfs "$IMG")
+stock_mount "$L" "$D/mnt"
 F=$D/mnt/f
 xfs_io -f -c "pwrite -S 0x41 0 $SZ" -c "pwrite -S 0x53 $SZ $((END - SZ))" -c fsync "$F" >/dev/null
 sudo umount "$D/mnt"
@@ -59,8 +59,8 @@ raw() {
     "| @end-2 $(sudo dd if="$1" bs=4096 skip="$b" count=1 2>/dev/null | od -An -tx1 -j4094 -N2)"
 }
 case $SC in pl-*) ;; *)
-  c_mount "$L" "$D/mnt"
-  c_check "$D/mnt" >/dev/null || { c_check "$D/mnt"; exit 1; }
+  stock_mount "$L" "$D/mnt"
+  stock_check "$D/mnt" >/dev/null || { stock_check "$D/mnt"; exit 1; }
   echo "$SC: start: size $(stat -c %s "$F"); page cache past EOF (mapping) @SZ: $(mread "$F" $SZ 4)"
   case $SC in
     none) ;;
@@ -97,8 +97,8 @@ sudo dmsetup create cdelay <<EOF
 $S0 $((S1-S0)) linear $L $S0
 $S1 $((TOT-S1)) delay $L $S1 0 $L $S1 $DELAY $L $S1 0
 EOF
-c_mount /dev/mapper/cdelay "$D/mnt" commit=1
-c_check "$D/mnt" >/dev/null || { c_check "$D/mnt"; exit 1; }
+stock_mount /dev/mapper/cdelay "$D/mnt" commit=1
+stock_check "$D/mnt" >/dev/null || { stock_check "$D/mnt"; exit 1; }
 echo "$SC: start: size $(stat -c %s "$F"); mapping @SZ: $(mread "$F" $SZ 4)"
 OLD=$(cat /proc/sys/vm/dirty_writeback_centisecs)
 sudo sysctl -q vm.dirty_writeback_centisecs=0
@@ -118,9 +118,9 @@ sudo sysctl -q vm.dirty_writeback_centisecs="$OLD"
 sudo sync; sudo umount "$D/mnt" || { sleep 5; sudo umount "$D/mnt"; }; sudo dmsetup remove cdelay; sudo losetup -d "$L"
 for c in 1 2; do
   L2=$(sudo losetup --find --show "$IMG.crash$c")
-  c_recover "$L2"
+  stock_recover "$L2"
   echo "$SC: crash image $c ($( [ $c = 1 ] && echo 4 s || echo "$((DELAY/1000+6)) s")): size $(sudo debugfs -R 'stat /f' "$L2" 2>/dev/null | awk '/Size:/ {print $NF; exit}'); $(raw "$IMG.crash$c" "$L2")"
-  c_mount "$L2" "$D/mnt2"
+  stock_mount "$L2" "$D/mnt2"
   echo "$SC: crash image $c after recovery: size $(stat -c %s "$D/mnt2/f"); read @SZ-2: $(od -An -tx1 -j$((SZ-2)) -N24 "$D/mnt2/f")"
   sudo umount "$D/mnt2"; sudo losetup -d "$L2"
 done

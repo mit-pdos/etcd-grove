@@ -32,14 +32,14 @@ import (
 // is the whole write.
 //
 // Why: documented (read(2), write(2): "the number of bytes ... may be less
-// than count"). Page cuts: measured on configuration C
+// than count"). Page cuts: measured on the stock-ext4 configuration
 // (notes/axiom-review/bbolt-port-plan-review/: under ENOSPC on a nearly full
 // filesystem, swept over free-block counts, and EFBIG at s_maxbytes, 19 of 19
 // short counts ended on a page boundary, 20 of 20 errno returns landed
 // nothing, and 19 Go-level (0, err) results had a page-cut prefix landed);
 // from the source, ext4's write loop stops only before a folio, and folios
 // are page-aligned. What cuts inside a page is excluded: a limited
-// RLIMIT_FSIZE (C: unlimited; measured mid-page), a source page that cannot
+// RLIMIT_FSIZE (the stock-ext4 configuration: unlimited; measured mid-page), a source page that cannot
 // be faulted in (assumed: every page of the source can be faulted in; a
 // memory-cgroup OOM gives EFAULT after progress, measured mid-page with an
 // unreadable source page; every client's source is a heap buffer), and an

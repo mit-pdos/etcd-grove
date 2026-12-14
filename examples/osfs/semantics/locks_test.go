@@ -2,8 +2,8 @@
 
 package semantics
 
-// Measurements behind the lock semantics (locks_*.go), on configuration C (env_config.go):
-// run-models-on-c.sh runs them with the other models' tests. Each test says the decision it
+// Measurements behind the lock semantics (locks_*.go), on the stock-ext4 configuration (env_config.go):
+// run-models-on-stock-ext4.sh runs them with the other models' tests. Each test says the decision it
 // backs.
 
 import (
@@ -266,7 +266,7 @@ func TestLocksFlock(t *testing.T) {
 	}
 }
 
-// locks_flock_vs_ofd.go: flock locks and OFD locks are independent on C: an exclusive flock lock
+// locks_flock_vs_ofd.go: flock locks and OFD locks are independent on the stock-ext4 configuration: an exclusive flock lock
 // through one description and an exclusive OFD lock through another, on one file, both succeed;
 // so do both kinds through one description.
 func TestLocksFlockVsOFD(t *testing.T) {

@@ -878,6 +878,9 @@ PROJECTS = [
             # with bodies (pkg/v3/wait.toml, pkg/v3/idutil.toml): the wait registry and the
             # request id generator of the request path
             "go.etcd.io/etcd/pkg/v3/wait",
+            # (m1-adv, 2026-12-11) with bodies for `URLStringsEqual` on equal URLs (pkg/v3/netutil.toml):
+            # `advertiseMatchesCluster`'s comparison
+            "go.etcd.io/etcd/pkg/v3/netutil",
             "go.etcd.io/etcd/client/pkg/v3/types",
             "go.etcd.io/etcd/client/pkg/v3/verify",
             # names only: what the raft wrapper's construction names (stage R8b of the raft

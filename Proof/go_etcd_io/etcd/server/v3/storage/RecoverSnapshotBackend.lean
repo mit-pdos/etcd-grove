@@ -44,7 +44,7 @@ instance (priority := high) rsb_serverConfig_typeRepr_u :
       go_etcd_io.etcd.server.v3.config.ServerConfig :=
   go.type_repr_underlying (u := go_etcd_io.etcd.server.v3.config.ServerConfig.underlying)
 
-theorem storage.RecoverSnapshotBackend.wp_proof
+theorem storage.RecoverSnapshotBackend.wp_proofPr
     (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
     (hGetIndex : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
@@ -53,8 +53,8 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
     (hNew : snap.New.spec (GF := GF) (hG := hG))
     (hOSB : storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG)) :
-    storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh c1 s1 F c2 s2 bm Qc Qo Qr Tie hdd hmo hc1 hc2
+    storage.RecoverSnapshotBackend.specPr (GF := GF) (hG := hG) := by
+  intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0 Pr Hk hdd hmo hc1 hc2
   subst hmo
   wp_start as ⟨#Hlg, Hmdp, Hsm, Hbe, HRh, Hwand, #Htie⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
@@ -163,9 +163,9 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     try wp_auto
     ispecialize Hwand $$ %hlt HRTo HRh
     icases Hwand with ⟨Hpre, HKr⟩
-    iunfold rsbRecPreMQ at Hpre
-    icases Hpre with ⟨#HB, HSC, Hopen, HX, Hreq, Hopre, %js, Hheld, %J, Hpath, Hst, Hkn⟩
-    wp_apply hClose γo P0 W0 Pk0 bo X Y t $$ [HSC Hopen HX Hreq] as %cerr ⟨HY, Hstop⟩
+    iunfold rsbRecPreMQPr at Hpre
+    icases Hpre with ⟨%Pkh0, %Sv0, %HkC0, #HB, HSC, Hopen, HX, Hreq, Hopre, %js, Hheld, %J, Hpath, Hst, Hkn⟩
+    wp_apply hClose γo P0 W0 Pk0 Pkh0 Sv0 Pr0 HkC0 bo X Y t $$ [HSC Hopen HX Hreq] as %cerr ⟨HY, Hstop⟩
     · iframe HSC Hopen HX Hreq; iframe #
     -- (T1, 2026-12-05) `Close`'s commit witness to the caller's update (`Close` succeeds: `dbCloseOk` holds)
     icases Hstop with ⟨%D0, Hsv, Hc⟩
@@ -183,7 +183,8 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     · iapply zapLoggerOk_orNil
       iexact Hlg
     try wp_auto
-    wp_apply (hOSB cfg ss sn mp hk dq dq' _ o P D W Pk K γd R' c1 s1 js F c2 s2 J bm Qc Qo Qr hdd rfl hc1 hc2)
+    wp_apply (hOSB cfg ss sn mp hk dq dq' _ o P D W Pk K γd R' c1 s1 js F c2 s2 J bm Qc Qo Qr
+        Pr Hk hdd rfl hc1 hc2)
       $$ [$Hpkg $Hss $Hmdp $Hsm $Hheld $Hpath $Hopre $Hst $Hkn] as %be %err ⟨Hmdp, Hsm, Hres⟩
     try wp_auto
     iapply HΦ
@@ -206,6 +207,19 @@ theorem storage.RecoverSnapshotBackend.wp_proof
       · iexists js; iexact H1
       iexists J
       iexact H2
+
+theorem storage.RecoverSnapshotBackend.wp_proof
+    (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
+    (hGetIndex : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
+    (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
+    (hNew : snap.New.spec (GF := GF) (hG := hG))
+    (hOSB : storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG)) :
+    storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG) :=
+  storage.RecoverSnapshotBackend.spec_of_Pr
+    (storage.RecoverSnapshotBackend.wp_proofPr hRCI hGetIndex hU64 hInfo hClose hSnapDir hNew hOSB)
 
 end proof
 

@@ -10,7 +10,7 @@ import (
 // No byte at or past ext4's s_maxbytes (model decision, 2026-11-14; pending
 // the user's review).
 //
-// Decision: configuration C's largest file size is s_maxbytes = 2^44 - 4096
+// Decision: the stock-ext4 configuration's largest file size is s_maxbytes = 2^44 - 4096
 // = 0xffffffff000 (ext4 with 4 KiB blocks and extent-mapped files). A pwrite
 // never lands a byte at or past it: one that starts there lands nothing (on
 // Linux, EFBIG), one that crosses it lands at most up to it (on Linux, a short
@@ -34,8 +34,8 @@ import (
 // Excluded: a byte landed at or past maxBytes; a size past it, after a call,
 // a failed call, or a crash.
 //
-// Why: measured on configuration C (models_test.go TestMaxBytes, run by
-// run-models-on-c.sh, 2026-11-14, kernel 7.0.0-38: pwrite(100 bytes at
+// Why: measured on the stock-ext4 configuration (models_test.go TestMaxBytes, run by
+// run-models-on-stock-ext4.sh, 2026-11-14, kernel 7.0.0-38: pwrite(100 bytes at
 // maxBytes-1) = 1, size maxBytes; pwrite at maxBytes = EFBIG, nothing landed;
 // WriteAt(8192 bytes at maxBytes-4196) = (0, EFBIG) with the size maxBytes;
 // ftruncate(maxBytes) ok, ftruncate(maxBytes+1) = EFBIG with the size

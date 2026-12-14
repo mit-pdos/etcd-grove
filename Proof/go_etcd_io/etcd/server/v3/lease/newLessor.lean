@@ -43,8 +43,8 @@ theorem lease.newLessor.wp_proofAt
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     lease.newLessor.specAt (GF := GF) (hG := hG) := by
-  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg Wt Ws hS hlp hrecs hrq hLr hrem hcap Hmtb
-  wp_start as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, #HWt, %Htb, Hhalf, #Hslot⟩
+  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg Wt Ws Pr hS hlp hrecs hrq hLr hrem hcap Hmtb
+  wp_start as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, #HWt, %Htb, Hhalf, #Hslot, HU⟩
   ihave Hli : (leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hli with ⟨-, -, -, ⟨#Hfor, #Hdrr, -, -, ⟨%dci, #Hdci⟩, ⟨%dri, #Hdri⟩⟩, -⟩
@@ -93,9 +93,11 @@ theorem lease.newLessor.wp_proofAt
     iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
   have hS' : S mvcc.leaseName := hS
   have hrecs' : backend.bktEnts ((r.lookup mvcc.leaseName).getD ∅) = recs.map leaseRecEnc := hrecs
-  wp_apply (hIR lp lm np h [] cfg.MinLeaseTTL' d.γB d.P W Pk d.be qo S r recs hS' hlp hrecs')
+  ihave HU : backend.rbUpdS Pr S r (r.insert mvcc.leaseName ((r.lookup mvcc.leaseName).getD ∅)) $$ [HU]
+  · rw [show mvcc.leaseName = (go!"lease" : GoString) from rfl]; iexact HU
+  wp_apply (hIR lp lm np h [] cfg.MinLeaseTTL' d.γB d.P W Pk d.be qo S r recs Pr hS' hlp hrecs')
     $$ [$Hpkg $b $leaseMap $HM $minLeaseTTL $leaseExpiredNotifier $Hnp $leaseCheckpointHeap $Hq $HB $Ho
-      $Htoks $Hrb]
+      $Htoks $Hrb $HU]
     as ⟨%ls, %h', %hx', %Hlen, Hb, Hlm, HM, Hrl, #Hr, Hnp, Hnot, Hh, Hhq, Ho, Hrb⟩
   -- the ghost state, `le.mu`, the channels' idioms
   have hnd : (recs.map (·.1)).Nodup := leaseRecs_nodup _ recs hrecs
@@ -183,8 +185,8 @@ theorem lease.newLessor.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     lease.newLessor.spec (GF := GF) (hG := hG) := by
-  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg Wt Ws hS hlp hrecs hrq hLr hrem hcap Hmtb
-  wp_start_folded as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, #HWt, %Htb⟩
+  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg Wt Ws Pr hS hlp hrecs hrq hLr hrem hcap Hmtb
+  wp_start_folded as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, #HWt, %Htb, HU⟩
   -- a fresh lessor name, its slot holding half of its authority at `∅`
   imod (ghost_map_alloc_empty (GF := GF) (K := Bool) (V := LessorGV)) with ⟨%γl, Ha⟩
   icases (ghostMapAuth_halves γl (∅ : GMap Bool LessorGV)).1 $$ Ha with ⟨Ha1, Ha2⟩
@@ -193,8 +195,8 @@ theorem lease.newLessor.wp_proof
   · inext; ileft; iexact Ha2
   ihave #Hslot : lessorSlot (GF := GF) γl $$ []
   · iunfold lessorSlot; iexact Hs
-  wp_apply (lease.newLessor.wp_proofAt hNE hIR hRun hBT hLI hUP hUL hID hName hSafe lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg Wt Ws
-      hS hlp hrecs hrq hLr hrem hcap Hmtb) $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $HWt $Ha1 $Hslot]
+  wp_apply (lease.newLessor.wp_proofAt hNE hIR hRun hBT hLI hUP hUL hID hName hSafe lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg Wt Ws Pr
+      hS hlp hrecs hrq hLr hrem hcap Hmtb) $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $HWt $Ha1 $Hslot $HU]
     as %lp Hpost
   · ipureintro; exact ⟨Hrate, Htb⟩
   icases Hpost with ⟨Ho, Hrb, Hpost⟩

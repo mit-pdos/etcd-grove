@@ -31,13 +31,13 @@ Removed: per-sector versions (`Sector`, `SecCand`, `Landed`, the dirty bit, `syn
 sectors), `NoTear.lean` and its premise, the "no mixed writeback" assumption, and device sector
 atomicity (kept: a device write leaves each byte old or new, never garbage, SQLite's "linear" model).
 
-**Why.** Measured on configuration C (`notes/axiom-review/fs-v2-r6/e2e/`): one aligned 4096-byte
+**Why.** Measured on the stock-ext4 configuration (`notes/axiom-review/fs-v2-r6/e2e/`): one aligned 4096-byte
 `pwrite` reaches disk torn mid-sector in two ways. (A) Its source crosses a page that compaction is
 migrating: the copy stops there, the prefix is committed, writeback takes it (49 torn images in 5
 runs). (B) A page rewritten while its previous writeback is in flight: without stable pages the
 device reads a mix (1.3-2.2 % of such writebacks, aligned buffers, no compaction). Every guarantee
 that grouped bytes (V5's "a crash leaves each sector one whole version", NoTear's page cuts, no
-mixed writeback) was false of C. The user: "The general semantics should avoid making sector-level
+mixed writeback) was false of the stock-ext4 configuration. The user: "The general semantics should avoid making sector-level
 assumptions, and we could do the byte-level thing in general" (2026-11-11); per-byte version lists
 over sector versions, with the stamps, so that the clients' premises can name "one state" of a
 range without the semantics grouping bytes.
@@ -51,7 +51,7 @@ keeps the failure (an errno) and makes it change nothing.
 **Client premises** (`Premises.lean` (renamed 2026-12-05: `Assumptions.lean`); a theorem states them on its executions, as crash filters of
 `fsSemWithS`): `valAt l n` is a byte's value right after change `n` (its candidate of largest stamp
 up to `n`); `SectorWhole covers`: each 512-byte sector below the crash size of a covered file comes
-back as one state `valAt · m` of that sector. False of C in general (A, B); assumed only for etcd's
+back as one state `valAt · m` of that sector. False of the stock-ext4 configuration in general (A, B); assumed only for etcd's
 WAL, whose `isTornEntry` relies on it: a known limitation (`notes/STATUS.md`;
 `nonissues/etcd-wal-torn-tail-mid-sector.md`). bbolt's P1 (a validating meta slot is one state of
 its sector, `valAt · m`) is stated in bbolt's statement file the same way
@@ -120,12 +120,12 @@ crash model at the granularity of 512-byte sectors, which is what etcd's WAL nee
   Names keep a base and a log, where file contents do not, because a crash keeps a prefix of one
   global order. A directory `fsync` commits through the last operation that changed its entries
   (`dirCommitLen`); a file `fsync` commits no name (as before; weaker than ext4). *Superseded
-  2026-12-04*: a file `fsync` commits the file's own creation (`OsState.commitCreated`), measured on C
+  2026-12-04*: a file `fsync` commits the file's own creation (`OsState.commitCreated`), measured on the stock-ext4 configuration
   (`notes/axiom-review/fs-newname/results.md`, `examples/osfs/semantics/meta_file_fsync.go`). *Withdrawn
   2026-12-09* (PI: no promise fsync(2) disclaims): a file `fsync` commits no name again, not even its own
   creation (`meta_file_fsync.go` rewritten; ledger 2026-12-09); a client syncs the directory.
 - **V5, file contents by 512-byte sectors.** *Superseded 2026-11-11* by "Byte-level crash
-  candidates" above (a crash leaving each sector one whole version is false on C). A file is a map from sector numbers to sectors. A
+  candidates" above (a crash leaving each sector one whole version is false on the stock-ext4 configuration). A file is a map from sector numbers to sectors. A
   sector holds every version it had since the last successful sync (the last one is the page
   cache's), and the kernel's dirty bit. A crash leaves one of the versions. There is no separate
   page cache (`cur`) or disk image (`durable`): the page cache is the last version of each sector,
@@ -174,9 +174,9 @@ The three stuck cases of the first design ("After the soundness audit", `notes/f
   keeps only its first clause (an entry that took effect before another's call began is kept with
   it); the lock and cross-rename clauses (`MetaOp.locks`, `crossRename`), which no proof used, are
   gone: Linux orders those pairs too, so dropping them only allows more crashes. A successful
-  directory `fsync` commits every logged entry (`OsState.commitAll`: ext4 on C commits the whole
+  directory `fsync` commits every logged entry (`OsState.commitAll`: ext4 on the stock-ext4 configuration commits the whole
   journal for a file that is not regular, `ext4_force_commit`); `MetaOp.dirs`, `lastTouch`,
-  `Needed` and `commitThrough` are gone. The journal order was measured on C (B1).
+  `Needed` and `commitThrough` are gone. The journal order was measured on the stock-ext4 configuration (B1).
 
 - `TreeWf` (2026-11-06, during the port) allows removed directories: unreachable, empty, named by
   no entry (an `rmdir`, or a rename onto an empty directory, leaves its inode in the tree so that an
@@ -198,14 +198,14 @@ restart is the machine crash that keeps everything. The per-sector lost tracking
 
 ## Environment assumptions (hypotheses of the adequacy statement)
 
-**The target configuration C** (2026-11-09, the user's decision: one configuration, a reasonable
+**The target stock-ext4 configuration** (2026-11-09, the user's decision: one configuration, a reasonable
 etcd deployment, every claim tested on it): Linux 7.0, x86-64, 4 KiB pages, no swap; one local
 ext4 made by `mkfs.ext4` with its defaults (4 KiB blocks), mounted with ext4's default options
 (`data=ordered`, `delalloc`, `dioread_nolock`, barriers); `RLIMIT_FSIZE` unlimited; Go 1.27.3.
 `notes/axiom-review/fs-config/` (README, `check.sh`, `mkfs-mount.sh`, `crash.sh`). xfs,
 `data=journal`, other block sizes and kernels are outside the claim until tested on their own.
 
-On C, for the roots: regular files and directories only, no hard links, no other process changes
+On the stock-ext4 configuration, for the roots: regular files and directories only, no hard links, no other process changes
 the trees, no read-only or error event; the device honours flushes, has no media errors. For
 sectors:
 
@@ -217,7 +217,7 @@ sectors:
 - **No failed writeback** (new, F1): no writeback of a file in the roots' trees fails.
 - **Durable at first start** (new, F2): when the program first starts, the roots' trees and their
   files are durable.
-- **No mixed writeback.** *Superseded 2026-11-11* (refuted on C, mechanism B; the per-byte rule
+- **No mixed writeback.** *Superseded 2026-11-11* (refuted on the stock-ext4 configuration, mechanism B; the per-byte rule
   models the mix, and etcd's WAL's need is the client premise `SectorWhole`). Originally: the data a writeback sends never mixes a page's contents before
   and after a concurrent write into it. ext4 does not promise it: without stable
   pages (`BDI_CAP_STABLE_WRITES`), a write may change a page during its DMA. The alternative is to

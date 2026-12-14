@@ -807,6 +807,8 @@ EXTRA_IMPORTS["--etcdapi"] = EXTRA_IMPORTS.get("--etcdapi", []) + ["Net.Proof.ne
 EXTS["--etcdapi"] = "[HasExt Net.netExt]"
 PKG_ASMS["--etcdapi"] = "[π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]"
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
+# (m1-adv, 2026-12-11) `netutil.stringsToURLs`' `url.Parse` (`=_root_.Perennial.net.url.Parse.wp`)
+EXTRA_IMPORTS["--server"] += ["Proof.net.url.Results"]
 # (S5 stage A, 2026-12-06; S2 swap, §12) the atomic clock reads (S2's, with the interim drift law) and the
 # trust boundary of `leasesNoExpiry`, which the lease's `refresh` and `Remaining` take (`=` callees;
 # `notes/lease-timing-s5.md` §11-§12)

@@ -30,11 +30,11 @@ token and an open share: the batch transaction committed (`backend.ForceCommit`,
 `commitReq_true`); the open share back. Go: `s.be.ForceCommit()`. -/
 abbrev schema.alarmBackend.ForceCommit.spec : Prop :=
   ∀ (ab : go_etcd_io.etcd.server.v3.storage.schema.alarmBackend) (γ : backend.BNames) (P : backend.BParams)
-    (W Pk : IProp GF) (be : Loc) (qo : Qp),
+    (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (be : Loc) (qo : Qp),
   ab.be' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
     #be →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      backend.isBackend γ P W Pk be ∗ backend.bOpen γ qo ∗ backend.wbTok γ }}
+      backend.isBackend γ P W Pk be Pr ∗ backend.bOpen γ qo ∗ backend.wbTok γ }}
     (App (Val (ab @!! go_etcd_io.etcd.server.v3.storage.schema.alarmBackend.ty @!! go!"ForceCommit"))
       (Val #()))
   {{ RET #(); backend.bOpen γ qo }}

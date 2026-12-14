@@ -77,7 +77,9 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_EntryIndex : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
     (wp_EntryTerm : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG))
-    (wp_after : replayTerms.after.spec (GF := GF) (hG := hG)) :
+    (wp_after : replayTerms.after.spec (GF := GF) (hG := hG))
+    -- (I-N; member-start lead 13) the applied members' ids at a committed log past the boot log are the voters
+    (hMemIds : srvMemIds_cfg.law (GF := GF)) :
     raftNode.start.spec (GF := GF) (hG := hG) := by
   have wp_IsEmptySnapG := wp_IsEmptySnap
   have wp_IsEmptySnap := wp_IsEmptySnap_nil wp_IsEmptySnap
@@ -89,7 +91,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
   letI := srvStor (GF := GF) γ.node
   wp_start as ⟨#Hr, #Hrh, HR, Htok, Hdone, HS, Hwt, #Hmsinv, #Hslb0⟩
   iunfold rnWalTokLK at Hwt
-  icases Hwt with ⟨Hwt, Hwl⟩
+  icases Hwt with ⟨Hwt, #Hbc, Hwl⟩
   ihave #Hr' := Hr
   iunfold isRaftNode at Hr'
   iNamed Hr'
@@ -489,8 +491,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         · ipureintro; decide
         -- (sweep repairs 1, W2) the first send's payload: the WAL's records at or above the
         -- snapshot's index, from its `SaveSnap` (`rnApSnap`'s)
-        imod start_notify2 (iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γ.wal.h j m ∗
-            ⌜m.Index' = l.snap.Metadata'.Index'⌝)) iprop(True) nc γnc0
+        imod start_notify2 (rnSnapSent1 γ.wal.h γ.walK.γc l.snap.Metadata'.Index') iprop(True) nc γnc0
           (by rw [Hncap]; rfl) $$ Hncch Hncown with
           ⟨%γnc, %Hγnc, #Hncb, Hnsnd, Hnrcv⟩
         wp_apply chan.wp_make2 (V := Unit) $$ [] as %ac %γac ⟨#Hacch, -, Hacown⟩
@@ -645,7 +646,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           · simp only [snapOpt]; iexact Hc1M
           simp only [Option.elim, hidx0] at Hb0
           subst Hb0
-          wp_auto
+          wp_auto_lc 1
           -- `r.storage.SaveSnap(raftSnap)` (its metadata's pointers set: `ownSnapS`), `lg.Fatal` on an
           -- error
           ihave ⟨%pm1, %uf1, #HM1, #Hm1⟩ := srv_ownSnapS_metaC _ _ $$ Hc1
@@ -674,15 +675,20 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               first | (rw [HEnR] at h; rw [h]; exact Hd) | (rw [← HEnR] at h; rw [h]; exact Hd)
             iapply (nodeSnapLocal_elem γ.node.cl γ.id γd hsl)
             iexact HsnLoc
-          -- (P5; d6 (3b) step 2: until then by the T6 placeholder `walK.sd = True`) the snapshot directory's
-          -- durability at the index, by `isRaftNode`'s received-snapshot hook
-          ihave #Hsdi : □ γ.walK.sd l.snap.Metadata'.Index' $$ []
-          · iintro !>; iapply Hsd; iexact Hss
+          -- I-S. The file is saved. Let the live store record it before
+          -- the WAL update. Its persistent receipt belongs to this generation.
+          iapply wp_ncfupd _ _ rfl
+          iintro HncS
+          imod Hsd $$ %l.snap.Metadata'.Index' Hss Hlc1 HncS with ⟨HncS, #Hsdi⟩
+          imodintro
+          iframe HncS
           ihave HAU := rnDurK_saveSnap_law_holds γ.node γ.id γ.walK γ.wal.h _ l.snap.Metadata' true HwSnap
-            (by have h := Hb61; have := uint_nat_eq l.snap.Metadata'.Index'; omega) $$ Hdur Hwv HsvW Hsdi Hss
+            (by have h := Hb61; have := uint_nat_eq l.snap.Metadata'.Index'; omega) $$ Hdur Hwv HsvW Hsdi Hss Hbc
+          ihave HAU := rnDurK_au_hist γ.node γ.id γ.walK γ.wal.h _ _ $$ Hdur HAU
           -- (wal-link L3, F2) the received snapshot's metadata canonical: its conf state the voters'
           -- (`srv_snapshotValid_F2`: not the zero one, its record below layer 1's bound)
-          imod srv_snapshotValid_F2 E.γr.raft γ.node.cl (by rw [HEnR]) l.snap $$ [$HRL $HsvV]
+          imod srv_snapshotValid_F2 E.γr.raft γ.node.cl (by rw [HEnR]) l.snap
+            (by rw [HEnR]; word) $$ [$HRL $HsvV]
             with ⟨%HF2z, %HF2e⟩
           have HF2i : uint.nat l.snap.Metadata'.Index' < 2 ^ 64 - 1 := by
             have h := Hb61
@@ -690,7 +696,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             omega
           ihave #HSaveSnap := walSaveSnapCH_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ true uf1 _ true HF2z
             HF2i (HF2e true) $$ Hsti
-          wp_apply HSaveSnap $$ [$Hwo $Hrd $HM1 $Hm1 $HAU] as %err ⟨%Herr, Hwo, Hrd, -, %Hs0, Hwv, #HsyS, #Hwrec⟩
+          wp_apply HSaveSnap $$ [$Hwo $Hrd $HM1 $Hm1 $HAU] as %err ⟨%Herr, Hwo, Hrd, -, %Hs0, ⟨-, Hwv⟩, #HsyS, #Hwrec⟩
           subst Herr
           ihave Hwt : rnWalTok γ r (1 : Qp).half $$ [Hwo]
           · iunfold rnWalTok; iexists _; iframe Hst Hwo
@@ -718,18 +724,25 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             ipureintro; exact ⟨rfl, rfl⟩
           ihave #HcLS : isCommittedLogLb γ.node.cl (srvLE γ.srv A') $$ []
           · rw [HbA]; iexact HcL
+          -- I-W. Bind both commit bounds to the physical hard state passed to Save.
+          have HsaveCommit : uint.nat p.Commit' ≤ uint.nat (phsNext p hs.toM).Commit' ∧
+              γ.node.cl.bootLen ≤ uint.nat (phsNext p hs.toM).Commit' := by
+            rw [← Hp']; exact Hcm
           ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
-              HwSave HσvOk.2.2.2.2.1 (walSaveOk_idx HsOk Hfit) HScl (by rw [← Hp']; exact Hcm)
-              $$ Hdur Hwv HcLS Hdc Hsp Hrec []
+              HwSave HσvOk.2.2.2.2.1 (walSaveOk_idx HsOk Hfit) HScl HsaveCommit.1
+              $$ Hdur Hwv HcLS Hdc Hsp Hrec [] Hbc
           · -- (#92 D22) the received snapshot's record synced by its `SaveSnap` (wal.go:1588)
             iintro %m0 %_
             ihave H1 := WalFs.walSyncedLb_mono (W := γ.wal.h.W) γ.wal.h.dir γ.wal.h.γ.inc (Hs0.length + 1) 1
               (by omega) $$ HsyS
             iexact H1
+          -- (v6 §2.2 step 2) over the history, through the owner's access law (`rnDurK_au_hist`)
+          ihave HAU := rnDurK_au_hist γ.node γ.id γ.walK γ.wal.h _ _ $$ Hdur HAU
           -- (R2b-1 stage 4) the `Save` as the WAL contract's atomic update (`walSaveRn_spec`)
           ihave #HSave := walSaveRn_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ _ _ $$ Hsti
           wp_apply HSave $$ [$Hwo $Hrd $HhsC $Hes $Hesw $HAU] as %err Hres
-          icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨Hwv, #Hwlb, -⟩, #HlenS, -⟩ | ⟨%Herr, -, -⟩)
+          icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨#HhLbP, Hwv, #Hwlb, -, #HhLb, %Hsv⟩, #HlenS, -⟩ |
+            ⟨%Herr, -, -⟩)
           rotate_left
           · -- (fork fix 0009) a refused oversized batch: `lg.Fatal`
             rcases err with ei | _
@@ -774,6 +787,29 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           wp_apply HSync $$ [$Hwo $Hrd $HlenS] as %err ⟨Hwo, Hrd, #Hsynced⟩
           ihave Hwt : rnWalTok γ r (1 : Qp).half $$ [Hwo]
           · iunfold rnWalTok; iexists _; iframe Hst Hwo
+          -- (D14, ledger 2026-12-12) the batch's hard state synced: the WAL's commit lower bound at the snapshot's
+          -- index (its `Save`'s prefix read, whose commit covers the snapshot just applied: `WalSaveStep`'s `ViewOk`)
+          obtain ⟨⟨σs, hσs⟩, hlastHs⟩ := Hsv
+          have hge : uint.nat l.snap.Metadata'.Index' ≤ σs.commit := by
+            have hV := (HwSave.2.2 σv HσvOk).2.2
+            have hb : ¬ uint.nat l.snap.Metadata'.Index' < σv.b := by
+              have h1 := HσvOk.1.2.2.2.2.2.1
+              have h2 := HσvOk.2.2.2.2.2 l.snap.Metadata' rfl
+              omega
+            have hsn := hV.1.2.2.2.2.2.2.2.1 (SnapshotM.mk [] l.snap.Metadata')
+              (by simp [walSave, recsOf, walSaveSnap, hb])
+            have h3 := hsn.2
+            have hhs : σs.hs = phsNext σv.hs hs.toM := by
+              rw [walReadCut_hs (k := 0) (by rw [walReadCut_zero]; exact hσs), walLastHS_snoc_saveP, hlastHs,
+                HσvOk.2.1]
+            simp only [StorContents.commit, walSave, recsOf, walSaveSnap, hb, if_false] at h3 ⊢
+            rw [hhs]; exact h3
+          ihave #HcLb0 := Perennial.EtcdGrove.etcd_dist.Skel.walCommitLb_of_lb γ.wal.h
+              (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]) σs (by simp) hσs $$ [HhLbP Hsynced]
+          · iframe HhLbP
+            iExactEq Hsynced
+            simp
+          ihave #HcLb := Perennial.EtcdGrove.etcd_dist.Skel.walCommitLb_le γ.wal.h hge $$ HcLb0
           rcases err with ei | _
           · wp_auto
             wp_apply wp_Error $$ [$Hzap] as %f -
@@ -789,7 +825,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             iintro %v Hf
             iexfalso
             iexact Hf
-          wp_auto_lc 2
+          wp_auto_lc 3
           -- (2026-11-03, R2b-3) *enter*, after the `Save`; (P5) after the `Sync`, the batch's record synced
           -- (`rnDurK_enter.law`: a snapshot batch need not be commit-only)
           iapply (wp_ncfupd _ _ (by rfl))
@@ -798,6 +834,12 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           imod rnDurK_enter_law_holds γ.node γ.id γ.walK γ.wal.h _ _ γb Hs.length γ.nl _ _ qms (1 : Qp).half
               $$ Hdur Hnc Hlc1 Hlc2 Hwv Hsp [Hsynced] with ⟨Hnc, Hwv, Hbdrv, #Hsent, Hrun, #HhSy⟩
           · ileft; iexact Hsynced
+          -- (I-W; G5, ledger d772f26b3d) the keep's commit bound raised to the synced prefix's commit
+          -- (`rnDurK_commitLb.law`), at least the snapshot's index
+          imod rnDurK_commitLb_law_holds γ.node γ.id γ.walK γ.wal.h _ (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)])
+              σs hσs $$ Hdur Hnc Hlc3 Hwv HhLb [Hsynced] with ⟨Hnc, Hwv, #HkLb0⟩
+          · iExactEq Hsynced; simp
+          ihave #HkLb := rnCommitLb_le γ.walK.γc hge $$ HkLb0
           ihave Hwv : rnWalView γ _ $$ [Hwv]
           · iunfold rnWalView; iexact Hwv
           imodintro
@@ -807,7 +849,9 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           iunfold rnDurInvK at Hdur2
           icases Hdur2 with ⟨%Hwloc, -⟩
           wp_apply wp_notify2_send1 γnc nc _ _ $$ [$Hncb $Hnsnd] as Hnsnd
-          · iexists Hs0.length, l.snap.Metadata'; iframe Hwrec; ipureintro; rfl
+          · iunfold rnSnapSent1
+            iframe HcLb HkLb
+            iexists Hs0.length, l.snap.Metadata'; iframe Hwrec; ipureintro; rfl
           (try wp_auto)
           -- `r.raftStorage.ApplySnapshot(raftSnap)`: at node `id`'s justifications
           ihave #Hinit := isInitialized_access $$ Hrpkg
@@ -897,8 +941,18 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           · iapply srvFrozenTerms_snap γ.γs (γ.pre.length + 1) A' l.snap
               (by simp only [List.length_append] at hlenA; omega) Hlast
             iframe HcpS Hdum
+          -- (I-N; member-start lead 13) the applied members' ids at the snapshot's log are the voters: the
+          -- snapshot is past the boot log (`rnReadySnap_bootLen`)
+          have hbs : γ.node.boot.length ≤ uint.nat l.snap.Metadata'.Index' := by word
+          icases rnEnvOk_logInv E γ $$ Henv with ⟨-, #HRLi⟩
+          ihave ⟨#HCl', -⟩ := HCback $$ %A' HC
+          imod hMemIds E.γr.raft γ.k0 A' ⊤ (by simp) (by
+              rw [HEn.1, HEn.2.1, hlenA]; exact Nat.le_trans hbs (Nat.le_max_right _ _))
+            $$ [HRLi HCl'] with %Hids
+          · iframe HRLi HCl'
+          rw [HEn.1, HEn.2.1] at Hids
           ihave Hbusy : rnBusyS γ L' A' es p' l S' r' $$ [Hbdrv Hbcv]
-          · iunfold rnBusyS; iframe Hbdrv Hbcv; ipureintro; exact ⟨HbA, HbPre, HbD, HbPos, Hb61, Hbwa, Hbc0⟩
+          · iunfold rnBusyS; iframe Hbdrv Hbcv; ipureintro; exact ⟨HbA, HbPre, HbD, HbPos, Hb61, Hbwa, Hbc0, Hids⟩
           -- the confChange scan (`confChanged` only decides an extra `notifyc` send)
           ihave %Hcelen := ownSlice_len _ _ _ $$ Hce
           ihave #Hcea' := Hcea
@@ -1559,23 +1613,32 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           ipureintro; exact ⟨rfl, rfl⟩
         ihave #HcLv' : isCommittedLogLb γ.node.cl (srvLE γ.srv (L' ++ ce)) $$ []
         · iapply deliveredLogLb_committed $$ Hdlb
+        -- I-W. Bind both commit bounds to the physical hard state passed to Save.
+        have HsaveCommit : uint.nat p.Commit' ≤ uint.nat (phsNext p hs.toM).Commit' ∧
+            γ.node.cl.bootLen ≤ uint.nat (phsNext p hs.toM).Commit' := by
+          rw [← Hp']; exact Hcm
         ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
-            HwStep HσvOk.2.2.2.2.1 (rnFits_idx HappF.1 HappF.2) HScl (by rw [← Hp']; exact Hcm)
-            $$ Hdur Hwv HcLv' Hdc Hsp Hrec []
+            HwStep HσvOk.2.2.2.2.1 (rnFits_idx HappF.1 HappF.2) HScl HsaveCommit.1
+            $$ Hdur Hwv HcLv' Hdc Hsp Hrec [] Hbc
         · -- (#92 D22) no received snapshot pending
           iintro %m0 %hm0
           simp at hm0
+        -- (v6 §2.2 step 2) the durability's update over the share, as the WAL contract's over the history (the
+        -- owner's access law, `rnDurK_au_hist`)
+        ihave HAU := rnDurK_au_hist γ.node γ.id γ.walK γ.wal.h _ _ $$ Hdur HAU
         -- (R2b-1 stage 4) the `Save` as the WAL contract's atomic update; (P5) over the records with their
         -- history, the sync's lower bound when the batch must sync (`walSaveRn_spec`)
         ihave #HSave := walSaveRn_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ _
-            (fun Hs => iprop(rnWalViewK γ.walK ((⟨S', p', none, srvLE γ.srv (L' ++ ce)⟩ : WalView),
+            (fun Hs => iprop(walHistLb γ.wal.h (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]) ∗
+              (rnWalViewK γ.walK ((⟨S', p', none, srvLE γ.srv (L' ++ ce)⟩ : WalView),
                 some ((⟨S, p, none, srvLE γ.srv L'⟩ : WalView), γb, Hs.length)) ∗
               walCommitLb γ.walK.ν (srvLE γ.srv (L' ++ ce)) ∗
-              walOpAt γ.wal.h Hs.length (WalOpG.save hs.toM (es.map EntryModel.toM)) ∗
+              monoListIdxOwn γ.walK.γs Hs.length (WalOpG.save hs.toM (es.map EntryModel.toM)) ∗
+              walHistShLbK γ.walK.γs (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]) ∗
               ⌜(∃ σ', walRead (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]) = some σ') ∧
-                walLastHS Hs = p⌝)) $$ Hsti
+                walLastHS Hs = p⌝))) $$ Hsti
         wp_apply HSave $$ [$Hwo $Hrd $HhsC $Hes $Hesw $HAU] as %err Hres
-        icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨Hwv, #Hwlb, #Hop, %Hsv⟩, -, Hsync⟩ | ⟨%Herr, -, -⟩)
+        icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨-, Hwv, #Hwlb, #Hop, -, %Hsv⟩, -, Hsync⟩ | ⟨%Herr, -, -⟩)
         rotate_left
         · -- (fork fix 0009) a refused oversized batch: `lg.Fatal`
           rcases err with ei | _
@@ -1603,7 +1666,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         unfold ncfupd
         iintro Hnc
         ihave Hcase : (letI := γ.wal.h.W; WalFs.walSyncedLb γ.wal.h.dir γ.wal.h.γ.inc (Hs.length + 1)) ∨
-            ((∃ hs0, walOpAt γ.wal.h Hs.length (WalOpG.save hs0 [])) ∗
+            ((∃ hs0, monoListIdxOwn γ.walK.γs Hs.length (WalOpG.save hs0 [] : WalOp)) ∗
             ⌜∀ σ, ImgOk S (srvLE γ.srv L') σ → σ.commit ≤ uint.nat p'.Commit' →
               ImgOk S' (srvLE γ.srv (L' ++ ce)) σ⌝) $$ [Hsync]
         · by_cases hms : walMustSync Hs hs.toM (es.map EntryModel.toM)
@@ -1782,7 +1845,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             -- (D43 M3) the view after the batch: no conf entry, the loop's own
             ihave Hcv' := rnCfgAt_back_false γ E.γr.raft _ L' ce Hnm HidxOk.2 Hcc.symm $$ [$Hrok $HLb $Hkeep]
             ihave HAdv' := HAdv $$ %L' %ce %es %p'
-            wp_apply HAdv' $$ [$Hbusy $Hcv' $Hrcpt $Hrun] as ⟨Hdrv, Hrun, #Hfl⟩
+            wp_apply HAdv' $$ [$Hbusy $Hcv' $Hrcpt $Hrun $Hrok $HLb] as ⟨Hdrv, Hrun, #Hfl⟩
             ihave ⟨Hdrv, #HcA⟩ := rn_storDL γ (L' ++ ce) p' _ _ $$ Hdrv
             -- `close(raftAdvancedC)`, with the floor's witness
             -- (R2b-1 stage 5) the batch's log handed at the `Save`
@@ -1848,7 +1911,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               -- (D43 M3) the view after the batch: the second send's, or the loop's own (static)
               ihave Hcv' := rnCfgAt_back_true γ L' ce Hcc.symm $$ [$Hkeep $HRr]
               ihave HAdv' := HAdv $$ %L' %ce %es %p'
-              wp_apply HAdv' $$ [$Hbusy $Hcv' $Hrcpt $Hrun] as ⟨Hdrv, Hrun, #Hfl⟩
+              wp_apply HAdv' $$ [$Hbusy $Hcv' $Hrcpt $Hrun $Hrok $HLb] as ⟨Hdrv, Hrun, #Hfl⟩
               ihave ⟨Hdrv, #HcA⟩ := rn_storDL γ (L' ++ ce) p' _ _ $$ Hdrv
               -- `close(raftAdvancedC)`, with the floor's witness
               -- (R2b-1 stage 5) the batch's log handed at the `Save`
@@ -1928,7 +1991,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             -- (D43 M3) the view after the batch: no conf entry, the loop's own
             ihave Hcv' := rnCfgAt_back_false γ E.γr.raft _ L' ce Hnm HidxOk.2 Hcc.symm $$ [$Hrok $HLb $Hkeep]
             ihave HAdv' := HAdv $$ %L' %ce %es %p'
-            wp_apply HAdv' $$ [$Hbusy $Hcv' $Hrcpt $Hrun] as ⟨Hdrv, Hrun, #Hfl⟩
+            wp_apply HAdv' $$ [$Hbusy $Hcv' $Hrcpt $Hrun $Hrok $HLb] as ⟨Hdrv, Hrun, #Hfl⟩
             ihave ⟨Hdrv, #HcA⟩ := rn_storDL γ (L' ++ ce) p' _ _ $$ Hdrv
             -- `close(raftAdvancedC)`, with the floor's witness
             -- (R2b-1 stage 5) the batch's log handed at the `Save`
@@ -1988,7 +2051,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               -- (D43 M3) the view after the batch: the second send's, or the loop's own (static)
               ihave Hcv' := rnCfgAt_back_true γ L' ce Hcc.symm $$ [$Hkeep $HRr]
               ihave HAdv' := HAdv $$ %L' %ce %es %p'
-              wp_apply HAdv' $$ [$Hbusy $Hcv' $Hrcpt $Hrun] as ⟨Hdrv, Hrun, #Hfl⟩
+              wp_apply HAdv' $$ [$Hbusy $Hcv' $Hrcpt $Hrun $Hrok $HLb] as ⟨Hdrv, Hrun, #Hfl⟩
               ihave ⟨Hdrv, #HcA⟩ := rn_storDL γ (L' ++ ce) p' _ _ $$ Hdrv
               -- `close(raftAdvancedC)`, with the floor's witness
               -- (R2b-1 stage 5) the batch's log handed at the `Save`

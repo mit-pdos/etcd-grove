@@ -48,14 +48,16 @@ back). Its other reads are of read-only fields: the logger (a zap logger), the c
 id. -/
 abbrev membership.RaftCluster.AddMember.spec : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF) (mem : GMap w64 apply.MemberM) (m : Loc) (dqb : DFrac)
-    (mm : apply.MemberM) (v3 : Bool) (lg : Loc) (cid : w64) (bi : GoInterfaceOk) (Ps Qs : IProp GF),
+    (mm : apply.MemberM) (v3 : Bool) (lg : Loc) (cid : w64) (bi : GoInterfaceOk) (Ps Qs : IProp GF)
+    (U : w64 → Option (List GoString)),
   (∀ lid ms mem₀ rm, RM lid ms mem₀ rm ⊢ RM lid (GMap.insert mm.id m ms) (GMap.insert mm.id mm mem₀) rm) →
   GMap.size (GMap.insert mm.id mm mem) ≤ 2 ^ 62 →
-  -- (T4 of `notes/ttlhttp-plan.md`, 2026-12-05) with `v3`, the member at `mm.id` has `mm`'s peer URLs (a
-  -- static cluster's `AddNode` re-adds a boot member: `committed_peerURLs`), so the lock's URL clause holds
-  (v3 = true → (mem !! mm.id).map apply.MemberM.peerURLs = some mm.peerURLs) →
+  -- (T4 of `notes/ttlhttp-plan.md`, 2026-12-05) with `v3`, the lock's URL map `U` gives `mm.id` `mm`'s peer URLs, so
+  -- the lock's URL clause holds after the insert; (2026-12-12, ledger 4d3ef33b1ec) at `U`, not "the member already at
+  -- `mm.id` with those URLs": inside the boot batch at a restart the replay adds a boot member not yet recovered
+  (v3 = true → U mm.id = some mm.peerURLs) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
-      membership.isRaftClusterG c RM ∗ membership.clusterMem c mem ∗ membership.memberAt m 1 mm ∗
+      membership.isRaftClusterGU c RM U ∗ membership.clusterMem c mem ∗ membership.memberAt m 1 mm ∗
       membership.rcLgAddr c ↦□ lg ∗ zapLoggerOk lg ∗ membership.rcCidAddr c ↦□ cid ∗
       membership.rcBeAddr c ↦{dqb} GoInterface.ok bi ∗
       (if v3 then iprop(membership.beSaveOk bi m mm Ps Qs ∗ Ps) else iprop(True)) }}

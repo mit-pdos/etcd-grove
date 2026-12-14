@@ -146,19 +146,69 @@ theorem safeSt_S_nonSB {P : BParams} {st st' : BSess} {name : GoString}
   refine ⟨by rw [hC, hR]; exact hs.1, fun n i hn hsbn => ?_⟩
   rw [hC, hW]; exact hs.2 n i hn hsbn
 
+/-! ## The hook's own keys (`hkData`) across a session's operations -/
+
+theorem hkData_put_other {P : BParams} (st : BSess) (bi : BucketInfo) (kb vb : GoString)
+    (seq : Bool) (h : P.hk bi.name kb = false) :
+    hkData P (st.put bi kb vb seq).S = hkData P st.S := by
+  apply hkData_eq
+  intro n k hk
+  show dget (st.S.insert bi.name ((bktOf st.S bi.name).insert kb vb)) n k = dget st.S n k
+  rw [dget_put]
+  split
+  · rename_i he
+    obtain ⟨rfl, rfl⟩ := he
+    rw [h] at hk; cases hk
+  · rfl
+
+theorem hkData_create {P : BParams} (st : BSess) (bi : BucketInfo) :
+    hkData P (st.create bi).S = hkData P st.S := by
+  apply hkData_eq
+  intro n k _
+  show dget (if st.S.lookup bi.name = none then st.S.insert bi.name ∅ else st.S) n k = dget st.S n k
+  rw [dget_create]
+
+theorem hkData_del {P : BParams} (st : BSess) (bi : BucketInfo) (kb : GoString)
+    (h : P.hk bi.name kb = false) :
+    hkData P (st.del bi kb).S = hkData P st.S := by
+  apply hkData_eq
+  intro n k hk
+  show dget (st.S.insert bi.name ((bktOf st.S bi.name).delete kb)) n k = dget st.S n k
+  rw [dget_eq_bktOf, dget_eq_bktOf]
+  by_cases hn : bi.name = n
+  · subst hn
+    have hne : kb ≠ k := fun he => by subst he; rw [h] at hk; cases hk
+    unfold bktOf
+    simp only [GMap.lookup_insert_eq_iff, ↓reduceIte, Option.getD_some]
+    rw [GMap.lookup_delete_ne _ hne]
+  · rw [bktOf_insert_ne _ _ _ _ hn]
+
+theorem hkData_delBucket {P : BParams} (st : BSess) (bi : BucketInfo)
+    (h : ∀ k, P.hk bi.name k = false) :
+    hkData P (st.delBucket bi).S = hkData P st.S := by
+  apply hkData_eq
+  intro n k hk
+  show dget (st.S.delete bi.name) n k = dget st.S n k
+  rw [dget_eq_bktOf, dget_eq_bktOf]
+  by_cases hn : bi.name = n
+  · subst hn
+    rw [h k] at hk; cases hk
+  · rw [bktOf_delete_ne _ _ _ hn]
+
 theorem sessWf_put {P : BParams} {st : BSess} {bi : BucketInfo} {kb vb : GoString} {seq : Bool}
     (hP : P.Wf) (hst : sessWf P st) (hb : P.has bi)
     (hW : seq = true → ∀ e ∈ bkOf st.W.bks bi.id, strLt e.1 kb)
     (hp : sint.Z st.pend + 1 < 2 ^ 58)
-    (hSB : P.SB bi.name = true → ∀ kc vc, (bktOf st.C bi.name).lookup kc = some vc → strLt kc kb) :
+    (hSB : P.SB bi.name = true → ∀ kc vc, (bktOf st.C bi.name).lookup kc = some vc → strLt kc kb)
+    (hhw : P.hk bi.name kb = true → P.ok bi.name kb = false → st.cnt.hw = true) :
     sessWf P (st.put bi kb vb seq) := by
-  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc⟩ := hst
+  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc, hrd⟩ := hst
   have hWbks : (if seq then st.W.putSeq bi.id (kb, vb) else st.W.put bi.id (kb, vb)).bks =
       wbAdd st.W.bks bi.id (kb, vb) := by
     cases seq <;> rfl
   have hpz : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
   refine ⟨?_, hRf, ?_, hRi, ?_, ?_, hn0, ?_, ?_, ?_, safeSt_put hP hb hsf hSB,
-    fun h => absurd h (pend_add_one_ne hp0 hp1)⟩
+    fun h => absurd h (pend_add_one_ne hp0 hp1), ?_, ?_, hrd⟩
   · show (if seq then st.W.putSeq bi.id (kb, vb) else st.W.put bi.id (kb, vb)).Wf
     cases seq
     · exact WBuf.put_wf hWf
@@ -205,18 +255,61 @@ theorem sessWf_put {P : BParams} {st : BSess} {bi : BucketInfo} {kb vb : GoStrin
           rw [lastVal_append_single]
           simp [hk]
         · rfl
+  · -- (I-L) `hkWS`: the put writes the writer's contents and the write buffer at once
+    intro n k hk i hi v hv
+    have hb' : P.BT.lookup bi.name = some bi.id := hb
+    change lastVal (bkOf (if seq then st.W.putSeq bi.id (kb, vb) else st.W.put bi.id (kb, vb)).bks i) k =
+      some v at hv
+    show dget (st.S.insert bi.name ((bktOf st.S bi.name).insert kb vb)) n k = some v
+    rw [hWbks, bkOf_wbAdd] at hv
+    rw [dget_put]
+    split at hv
+    · rename_i hid
+      subst hid
+      have hn : bi.name = n := hP.1 _ _ _ hb hi
+      subst hn
+      rw [lastVal_append_single] at hv
+      by_cases hkk : kb = k
+      · subst hkk
+        simp at hv
+        simp [hv]
+      · simp only [hkk, ↓reduceIte] at hv
+        simp only [hkk, and_false, ↓reduceIte]
+        exact hws _ _ hk _ hi v hv
+    · rename_i hid
+      have hn : bi.name ≠ n := fun e => by
+        subst e
+        rw [hb'] at hi
+        exact hid (Option.some.inj hi)
+      simp only [hn, false_and, ↓reduceIte]
+      exact hws _ _ hk _ hi v hv
+  · -- (I-L) `hkSC`: a put of a non-open-value hook key only in the hook's window
+    intro n k hk hok hw
+    have hw' : st.cnt.hw = false := hw
+    show dget (st.S.insert bi.name ((bktOf st.S bi.name).insert kb vb)) n k = dget st.C n k
+    rw [dget_put]
+    split
+    · rename_i he
+      obtain ⟨rfl, rfl⟩ := he
+      rw [hhw hk hok] at hw'
+      cases hw'
+    · exact hsc n k hk hok hw'
 
 /-- A delete keeps the state's facts, in any bucket (`safeSt` does not mention the writer's
 contents since the thin-view Draft round; a safe-range delete is the compaction's: question 2,
 2026-10-29, `UnsafeDelete`'s one spec). -/
 theorem sessWf_del {P : BParams} {st : BSess} {bi : BucketInfo} {kb : GoString}
-    (hst : sessWf P st) (hp : sint.Z st.pend + 1 < 2 ^ 58) :
+    (hst : sessWf P st) (hp : sint.Z st.pend + 1 < 2 ^ 58) (hhk : P.hk bi.name kb = false) :
     sessWf P (st.del bi kb) := by
-  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc⟩ := hst
+  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc, hrd⟩ := hst
   have hpz : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
   have hnz : sint.Z (st.ndel + W64 1) = sint.Z st.ndel + 1 := by word
+  have hS : ∀ n k, P.hk n k = true → dget (st.del bi kb).S n k = dget st.S n k :=
+    fun _ _ hk => dget_of_hkData (hkData_del st bi kb hhk) hk
   refine ⟨hWf, hRf, hWi, hRi, ?_, ?_, ?_, ?_, ?_, ?_,
-    ⟨hsf.1, fun n i hn hsbn => hsf.2 n i hn hsbn⟩, fun h => absurd h (pend_add_one_ne hp0 hp1)⟩
+    ⟨hsf.1, fun n i hn hsbn => hsf.2 n i hn hsbn⟩, fun h => absurd h (pend_add_one_ne hp0 hp1),
+    fun n k hk i hi v hv => (hS n k hk).trans (hws n k hk i hi v hv),
+    fun n k hk hok hw => (hS n k hk).trans (hsc n k hk hok hw), hrd⟩
   · show 0 ≤ sint.Z (st.pend + W64 1); omega
   · show sint.Z (st.pend + W64 1) < 2 ^ 58; omega
   · show 0 ≤ sint.Z (st.ndel + W64 1); omega
@@ -231,14 +324,19 @@ theorem sessWf_del {P : BParams} {st : BSess} {bi : BucketInfo} {kb : GoString}
     omega
 
 theorem sessWf_delBucket {P : BParams} {st : BSess} {bi : BucketInfo}
-    (hst : sessWf P st) (hp : sint.Z st.pend + 1 < 2 ^ 58) (hSB : P.SB bi.name = false) :
+    (hst : sessWf P st) (hp : sint.Z st.pend + 1 < 2 ^ 58) (hSB : P.SB bi.name = false)
+    (hhk : ∀ k, P.hk bi.name k = false) :
     sessWf P (st.delBucket bi) := by
-  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc⟩ := hst
+  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc, hrd⟩ := hst
   have hpz : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
   have hnz : sint.Z (st.ndel + W64 1) = sint.Z st.ndel + 1 := by word
+  have hS : ∀ n k, P.hk n k = true → dget (st.delBucket bi).S n k = dget st.S n k :=
+    fun _ _ hk => dget_of_hkData (hkData_delBucket st bi hhk) hk
   refine ⟨hWf, hRf, hWi, hRi, ?_, ?_, ?_, ?_, ?_, ?_,
     safeSt_S_nonSB hsf hSB rfl rfl rfl (fun n hn => bktOf_delete_ne _ _ _ (Ne.symm hn)),
-    fun h => absurd h (pend_add_one_ne hp0 hp1)⟩
+    fun h => absurd h (pend_add_one_ne hp0 hp1),
+    fun n k hk i hi v hv => (hS n k hk).trans (hws n k hk i hi v hv),
+    fun n k hk hok hw => (hS n k hk).trans (hsc n k hk hok hw), hrd⟩
   · show 0 ≤ sint.Z (st.pend + W64 1); omega
   · show sint.Z (st.pend + W64 1) < 2 ^ 58; omega
   · show 0 ≤ sint.Z (st.ndel + W64 1); omega
@@ -255,11 +353,16 @@ theorem sessWf_delBucket {P : BParams} {st : BSess} {bi : BucketInfo}
 theorem sessWf_create {P : BParams} {st : BSess} {bi : BucketInfo}
     (hst : sessWf P st) (hp : sint.Z st.pend + 1 < 2 ^ 58) :
     sessWf P (st.create bi) := by
-  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc⟩ := hst
+  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc, hws, hsc, hrd⟩ := hst
   have hpz : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
   have hsf' : safeSt P (st.create bi) := ⟨hsf.1, fun n i hn hsbn => hsf.2 n i hn hsbn⟩
+  -- (I-L) a create changes no key's value (`dget_create`)
+  have hS : ∀ n k, dget (st.create bi).S n k = dget st.S n k := fun n k =>
+    congrFun (congrFun (dget_create st.S bi.name) n) k
   refine ⟨hWf, hRf, hWi, hRi, ?_, ?_, hn0, ?_, ?_, ?_, hsf',
-    fun h => absurd h (pend_add_one_ne hp0 hp1)⟩
+    fun h => absurd h (pend_add_one_ne hp0 hp1),
+    fun n k hk i hi v hv => (hS n k).trans (hws n k hk i hi v hv),
+    fun n k hk hok hw => (hS n k).trans (hsc n k hk hok hw), hrd⟩
   · show 0 ≤ sint.Z (st.pend + W64 1); omega
   · show sint.Z (st.pend + W64 1) < 2 ^ 58; omega
   · show sint.Z st.ndel ≤ sint.Z (st.pend + W64 1); omega
@@ -310,55 +413,6 @@ theorem pend_succ_nat {st : BSess} {P : BParams} (hst : sessWf P st)
     sint.nat (st.pend + W64 1) = sint.nat st.pend + 1 := by
   have := hst.2.2.2.2.1
   word
-
-/-! ## The hook's own keys (`hkData`) across a session's operations -/
-
-theorem hkData_put_other {P : BParams} (st : BSess) (bi : BucketInfo) (kb vb : GoString)
-    (seq : Bool) (h : P.hk bi.name kb = false) :
-    hkData P (st.put bi kb vb seq).S = hkData P st.S := by
-  apply hkData_eq
-  intro n k hk
-  show dget (st.S.insert bi.name ((bktOf st.S bi.name).insert kb vb)) n k = dget st.S n k
-  rw [dget_put]
-  split
-  · rename_i he
-    obtain ⟨rfl, rfl⟩ := he
-    rw [h] at hk; cases hk
-  · rfl
-
-theorem hkData_create {P : BParams} (st : BSess) (bi : BucketInfo) :
-    hkData P (st.create bi).S = hkData P st.S := by
-  apply hkData_eq
-  intro n k _
-  show dget (if st.S.lookup bi.name = none then st.S.insert bi.name ∅ else st.S) n k = dget st.S n k
-  rw [dget_create]
-
-theorem hkData_del {P : BParams} (st : BSess) (bi : BucketInfo) (kb : GoString)
-    (h : P.hk bi.name kb = false) :
-    hkData P (st.del bi kb).S = hkData P st.S := by
-  apply hkData_eq
-  intro n k hk
-  show dget (st.S.insert bi.name ((bktOf st.S bi.name).delete kb)) n k = dget st.S n k
-  rw [dget_eq_bktOf, dget_eq_bktOf]
-  by_cases hn : bi.name = n
-  · subst hn
-    have hne : kb ≠ k := fun he => by subst he; rw [h] at hk; cases hk
-    unfold bktOf
-    simp only [GMap.lookup_insert_eq_iff, ↓reduceIte, Option.getD_some]
-    rw [GMap.lookup_delete_ne _ hne]
-  · rw [bktOf_insert_ne _ _ _ _ hn]
-
-theorem hkData_delBucket {P : BParams} (st : BSess) (bi : BucketInfo)
-    (h : ∀ k, P.hk bi.name k = false) :
-    hkData P (st.delBucket bi).S = hkData P st.S := by
-  apply hkData_eq
-  intro n k hk
-  show dget (st.S.delete bi.name) n k = dget st.S n k
-  rw [dget_eq_bktOf, dget_eq_bktOf]
-  by_cases hn : bi.name = n
-  · subst hn
-    rw [h k] at hk; cases hk
-  · rw [bktOf_delete_ne _ _ _ hn]
 
 /-! ## The tracked buckets (`rbData`) across a session's operations (D22, 2026-10-23) -/
 

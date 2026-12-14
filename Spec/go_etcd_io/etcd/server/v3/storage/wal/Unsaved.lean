@@ -74,17 +74,17 @@ abbrev wal.Unsaved.spec (Mr : WalMarshal) : Prop :=
       osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗ WalFs.walUnlockedTok ∗
       ∃ o : Option WalDur, Q o ∗
       ⌜b = true → err = GoInterface.nil ∧ ∃ d : WalDur, o = some d ∧ walBlank (d.H.map WalOpG.toM)⌝ ∗
-      -- (hNS H7 N1, option 1) a WAL `Create` wrote and no `Save` touched, at a clean incarnation: `(true, nil)`,
+      -- (hNS H7 N1, option 1) a WAL `Create` wrote and no `Save` wrote a record to (ledger 2026-12-11), at a clean incarnation: `(true, nil)`,
       -- unless the file system failed on the directory
-      ⌜cl = true → (∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) →
+      ⌜cl = true → (∃ d : WalDur, o = some d ∧ walNzH d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) →
         (b = true ∧ err = GoInterface.nil) ∨ ¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝ ∗
       -- (F12 (D1)) the same WAL at any incarnation: `(true, nil)`, unless its tail meets a `Type`-0 record
       -- (`walTornI`), its reader ends at a hard stop (`walDecStopI`), or the file system failed on the directory
-      (⌜¬ ((b = false ∨ err ≠ GoInterface.nil) ∧ ∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0)⌝ ∨
+      (⌜¬ ((b = false ∨ err ≠ GoInterface.nil) ∧ ∃ d : WalDur, o = some d ∧ walNzH d.H = [] ∧ d.cut = 0 ∧ d.pur = 0)⌝ ∨
         WalFs.walTornI dir ic ∨ WalFs.walDecStopI dir ic ∨ ⌜¬ FsNoErrOn (fun p => p = dir ∨ IsUnder dir p)⌝) ∗
       -- (U1, ledger 2026-12-09 "hNS H7 vse-wo") `(false, nil)` on a WAL `Create` wrote and no `Save` touched only
       -- at an incarnation recorded torn
-      (⌜b = false → err = GoInterface.nil → (∃ d : WalDur, o = some d ∧ d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) →
+      (⌜b = false → err = GoInterface.nil → (∃ d : WalDur, o = some d ∧ walNzH d.H = [] ∧ d.cut = 0 ∧ d.pur = 0) →
         False⌝ ∨ WalFs.walTornI dir ic) }}
 
 end spec

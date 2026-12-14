@@ -24,15 +24,19 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : G
   [W : WalGS GF]
 
 /-- **An update raising the `unl` mark of the WAL in `dir`**, committed at a ghost step: the mark
-raised to `p d`, `d` the client's state (any premise `Pre d` of the client's). -/
+raised to `p d`, `d` the client's state (any premise `Pre d` of the client's); the update crash-aware (handed this
+step's `notCrashed`, which its commit gives back; 2026-12-12, `notes/specs-only/ledger.md`, crash-aware `Release`). -/
 theorem walInv_unlAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir : GoString) (p : WalDur → Nat) (Pre : WalDur → Prop) (Q : WalDur → IProp GF) (ic : Nat) :
     ⊢ walInv (L := L) (W := W) C Mr R jr r -∗ notCrashed (hC := L.goose_crashGS) -∗
-      (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d ∗ ⌜Pre d⌝ }> @ walAuMask, ∅
-        <{ walDiskAtI (W := W) dir ic { d with unl := max d.unl (p d) }, COMM Q d }>) ={⊤}=∗
+      (notCrashed (hC := L.goose_crashGS) -∗
+        AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d ∗ ⌜Pre d⌝ }> @ walAuMask, ∅
+          <{ walDiskAtI (W := W) dir ic { d with unl := max d.unl (p d) },
+            COMM notCrashed (hC := L.goose_crashGS) ∗ Q d }>) ={⊤}=∗
       notCrashed (hC := L.goose_crashGS) ∗ ∃ d, Q d := by
   iintro #Hinv Hnc Hau
   imod walInv_open C Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
+  ispecialize Hau $$ Hnc
   ihave Hau := atomic_update_mask_weaken walAuMask_sub_top' $$ Hau
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
@@ -52,7 +56,7 @@ theorem walInv_unlAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r 
     exact ⟨ds, hds, walDurLe_trans hle0 hle1⟩
   imod walInvBody_unl C Mr R jr r s dir (p dc) M $$ Hb HM with ⟨-, Hb, HM, -⟩
   have hsd' := unlSt_lookup_self s dir (p dc) ds hsd
-  imod Hcommit $$ [HM HI] with HQ
+  imod Hcommit $$ [HM HI] with ⟨Hnc, HQ⟩
   · iexists (unlSt s dir (p dc)).wal, I
     iframe HM HI
     ipureintro

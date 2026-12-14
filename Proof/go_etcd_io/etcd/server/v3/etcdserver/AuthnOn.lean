@@ -228,7 +228,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
         all_goals first | iexact Ha | (ipureintro; trivial) |
           (ipureintro; simp [irrAuthenticate, apply.irrEmpty])
       unfold authnErrIs
-      iright; iright; iexact HpF
+      iright; iright; iexists _; iexact HpF
 
 end lemmas
 

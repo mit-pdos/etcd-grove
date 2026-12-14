@@ -44,13 +44,13 @@ import (
 // d_instantiate (the name visible) and ext4_journal_stop; so the entry and
 // the count are in one jbd2 transaction, committed whole or not at all, no
 // earlier than the transactions of the calls that returned before it (the
-// journal order, measured on C for create/rename/unlink: fs-v2-r5.md, B1).
+// journal order, measured on the stock-ext4 configuration for create/rename/unlink: fs-v2-r5.md, B1).
 // The inode's data blocks and size were committed by the fsync of the
 // temporary file, which returned before the link began (ext4_sync_file
 // waits for the data and commits the inode's transaction), so a crash that
 // keeps the link's transaction keeps them. An fsync of the directory commits
 // the whole journal (ext4_force_commit, as in env_journal_order.go).
-// Measured on C (notes/axiom-review/fs-link/results.md): link.sh, scenario
+// Measured on the stock-ext4 configuration (notes/axiom-review/fs-link/results.md): link.sh, scenario
 // snapsave (SaveDBFrom's exact calls, a 64 KiB stream, under dm-log-writes,
 // every flush/FUA point replayed, recovered by a kernel mount and checked by
 // lreplay.py), five runs on fk-lean2 (Linux 7.0.0-1017-aws, check.sh: "is C",

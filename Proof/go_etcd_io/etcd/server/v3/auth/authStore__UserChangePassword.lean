@@ -41,7 +41,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
     (h_Strings : zap.Strings.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     auth.authStore.UserChangePassword.specT (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post r name pw hpw b0 sc0
+  intro st R M P f T Wb hs Pre Q Post r name pw hpw b0 sc0 BL
   wp_start as ⟨#Hinv, #Hr, %Hlen, Hown, HWR, Hw1, Hw2, Htpa, Hcs, %Hok, #Hcap⟩
   have HMon : M.isOn = true := by
     first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
@@ -212,7 +212,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
         · iexact Huo
       wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #«$r0_ptr»))
       iapply HPutU $$ %st0 %Post %«$r0_ptr» %urN %AuthSess.init [$HL $Hrc $Hsw $Hnu]
-      · ipureintro; exact ⟨by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
+      · ipureintro; exact ⟨trivial, by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
           List.length_pos_iff.2 (Hstep.2.2.2.1 name (by rw [Hur.1]; rfl)), Hlen st0 Hl0 name (by rw [Hur.1]; rfl),
           fun x hx => Hstep.2.2.1 name roles Hur.1 x (by simpa [urN, Hur.2.1] using hx)⟩
       inext
@@ -231,7 +231,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
       have Hfit' := (Hfit _ _ rfl hstep).1
       ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw)) st0 (bump st0) Hl0
         (by rw [hstep]; try simp_all) $$ Hcap
-      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0)
+      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL)
         $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
       · ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => Hpk st0 Hl0 h1 h2, ?_⟩
@@ -333,7 +333,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
       · iexact Huo
     wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #«$r0_ptr»))
     iapply HPutU $$ %st0 %Post %«$r0_ptr» %urN %AuthSess.init [$HL $Hrc $Hsw $Hnu]
-    · ipureintro; exact ⟨by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
+    · ipureintro; exact ⟨trivial, by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
           List.length_pos_iff.2 (Hstep.2.2.2.1 name (by rw [Hur.1]; rfl)), Hlen st0 Hl0 name (by rw [Hur.1]; rfl),
           fun x hx => Hstep.2.2.1 name roles Hur.1 x (by simpa [urN, Hur.2.1] using hx)⟩
     inext
@@ -353,7 +353,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
     have Hfit' := (Hfit _ _ rfl hstep).1
     ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw)) st0 (bump st0) Hl0
       (by rw [hstep]; try simp_all) $$ Hcap
-    wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0)
+    wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL)
       $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
     · ipureintro
       refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => Hpk st0 Hl0 h1 h2, ?_⟩
@@ -446,7 +446,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
     (h_Strings : zap.Strings.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     auth.authStore.UserChangePassword.specTB (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post r name pw hpw b0 sc0 be
+  intro st R M P f T Wb hs Pre Q Post r name pw hpw b0 sc0 be BL
   wp_start as ⟨#Hinv, #Hr, %Hlen, Hown, HWR, Hw1, Hw2, Htpa, Hcs, %Hok, #Hcap⟩
   have HMon : M.isOn = true := by
     first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
@@ -617,7 +617,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
         · iexact Huo
       wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #«$r0_ptr»))
       iapply HPutU $$ %st0 %Post %«$r0_ptr» %urN %AuthSess.init [$HL $Hrc $Hsw $Hnu]
-      · ipureintro; exact ⟨by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
+      · ipureintro; exact ⟨trivial, by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
           List.length_pos_iff.2 (Hstep.2.2.2.1 name (by rw [Hur.1]; rfl)), Hlen st0 Hl0 name (by rw [Hur.1]; rfl),
           fun x hx => Hstep.2.2.1 name roles Hur.1 x (by simpa [urN, Hur.2.1] using hx)⟩
       inext
@@ -636,7 +636,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
       have Hfit' := (Hfit _ _ rfl hstep).1
       ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw)) st0 (bump st0) Hl0
         (by rw [hstep]; try simp_all) $$ Hcap
-      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0)
+      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL)
         $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
       · ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => Hpk st0 Hl0 h1 h2, ?_⟩
@@ -738,7 +738,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
       · iexact Huo
     wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #«$r0_ptr»))
     iapply HPutU $$ %st0 %Post %«$r0_ptr» %urN %AuthSess.init [$HL $Hrc $Hsw $Hnu]
-    · ipureintro; exact ⟨by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
+    · ipureintro; exact ⟨trivial, by decide, by rw [Hur.2.1]; exact Hur.2.2.1,
           List.length_pos_iff.2 (Hstep.2.2.2.1 name (by rw [Hur.1]; rfl)), Hlen st0 Hl0 name (by rw [Hur.1]; rfl),
           fun x hx => Hstep.2.2.1 name roles Hur.1 x (by simpa [urN, Hur.2.1] using hx)⟩
     inext
@@ -758,7 +758,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
     have Hfit' := (Hfit _ _ rfl hstep).1
     ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw)) st0 (bump st0) Hl0
       (by rw [hstep]; try simp_all) $$ Hcap
-    wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0)
+    wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL)
       $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
     · ipureintro
       refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => Hpk st0 Hl0 h1 h2, ?_⟩

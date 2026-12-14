@@ -77,7 +77,7 @@ theorem backend.batchTx.UnsafeDeleteBucket.wp_proof
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG)) :
     backend.batchTx.UnsafeDeleteBucket.spec (GF := GF) (hG := hG) := by
   replace hDelBkt := bbolt.kvGlue_Tx__DeleteBucket_kv hDelBkt
-  intro γ P W Pk b t st bk bi Hne
+  intro γ P W Pk Pr b t st bk bi Hne
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk⟩
   ihave #Hep : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.errors $$ []
   · iPkgInit
@@ -85,8 +85,8 @@ theorem backend.batchTx.UnsafeDeleteBucket.wp_proof
   · iapply isPkgInit_access $$ Hep
   icases Hei with ⟨%e, #He, %Hel, -⟩
   obtain ⟨Hptr, Hleaf, HIs⟩ := Hel
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
-    ⟨%db, %lg, %h, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, %HP⟩
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
+    ⟨%db, %lg, %h, %Pkh, %Sv, %HkC, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
   unfold btW
   icases Hw with ⟨Htx, Hpend, ⟨%G, Hwtx, #Hwr⟩⟩

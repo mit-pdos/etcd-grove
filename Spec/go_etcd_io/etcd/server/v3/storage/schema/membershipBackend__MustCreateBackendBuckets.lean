@@ -4,6 +4,7 @@
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MemberBktsFresh
 
@@ -29,10 +30,12 @@ three membership buckets in its table (`d.P.has`) and present in a part of any b
 them (created again, unchanged), at one write-back token and an open share: the part comes back idle.
 Go: `be.BatchTx()`, `LockOutsideApply`, `UnsafeCreateBucket` of `Members`, `MembersRemoved`, `Cluster`
 (bbolt's `ErrBucketExists`, which the backend ignores: no change), the deferred `Unlock` (a write-back,
-which leaves the readers seeing the writer's contents on `S`). -/
+which leaves the readers seeing the writer's contents on `S`). (D11 (b) step (ii) slice 4, ledger R-bk `d797074fd69`, confirmed by E `bb4a76ab190`: at the batch
+lock's view-indexed client resource `Pr`, with the caller's one-shot update `rbUpdS Pr S bk bk'` to the part's
+end contents, spent under the lock just before the `Unlock`; callers at `Pr := True` take `rbUpdS_true`.) -/
 abbrev schema.membershipBackend.MustCreateBackendBuckets.spec : Prop :=
   ∀ (mbl : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
-    (S : GoString → Prop) (r : GMap GoString backend.BktData),
+    (S : GoString → Prop) (r : GMap GoString backend.BktData) (Pr : GMap GoString backend.BktData → IProp GF),
   (∀ n, membership.clusterBkts n → S n) →
   d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI → d.P.has mvcc.clusterBI →
   (r.lookup go!"members").isSome → (r.lookup go!"members_removed").isSome →
@@ -41,8 +44,8 @@ abbrev schema.membershipBackend.MustCreateBackendBuckets.spec : Prop :=
       structFieldRef go_etcd_io.etcd.server.v3.storage.schema.membershipBackend go!"be" mbl ↦□
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface) ∗
-      backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ backend.wbTok d.γB ∗
-      backend.rbPart d.γB S r }}
+      backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.bOpen d.γB qo ∗ backend.wbTok d.γB ∗
+      backend.rbPart d.γB S r ∗ backend.rbUpdS Pr S r r }}
     (App (Val (mbl @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty @!! go!"MustCreateBackendBuckets"))
       (Val #()))
@@ -50,18 +53,20 @@ abbrev schema.membershipBackend.MustCreateBackendBuckets.spec : Prop :=
 
 /-- **`mb.MustCreateBackendBuckets()` on a backend whose membership buckets may be absent** (claim
 #34, stage 2, 2026-11-25: `bootstrap`'s `Finalize` on a new backend): as `spec`, the buckets absent
-from the part created empty (`schema.withMemBkts`: bbolt's `CreateBucket`), present ones unchanged. -/
+from the part created empty (`schema.withMemBkts`: bbolt's `CreateBucket`), present ones unchanged. (D11 (b) step (ii) slice 4, ledger R-bk `d797074fd69`, confirmed by E `bb4a76ab190`: at the batch
+lock's view-indexed client resource `Pr`, with the caller's one-shot update `rbUpdS Pr S bk bk'` to the part's
+end contents, spent under the lock just before the `Unlock`; callers at `Pr := True` take `rbUpdS_true`.) -/
 abbrev schema.membershipBackend.MustCreateBackendBuckets.specFresh : Prop :=
   ∀ (mbl : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
-    (S : GoString → Prop) (r : GMap GoString backend.BktData),
+    (S : GoString → Prop) (r : GMap GoString backend.BktData) (Pr : GMap GoString backend.BktData → IProp GF),
   (∀ n, membership.clusterBkts n → S n) →
   d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI → d.P.has mvcc.clusterBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.schema.membershipBackend go!"be" mbl ↦□
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
           #d.be : GoInterface) ∗
-      backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ backend.wbTok d.γB ∗
-      backend.rbPart d.γB S r }}
+      backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.bOpen d.γB qo ∗ backend.wbTok d.γB ∗
+      backend.rbPart d.γB S r ∗ backend.rbUpdS Pr S r (schema.withMemBkts r) }}
     (App (Val (mbl @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty @!! go!"MustCreateBackendBuckets"))
       (Val #()))

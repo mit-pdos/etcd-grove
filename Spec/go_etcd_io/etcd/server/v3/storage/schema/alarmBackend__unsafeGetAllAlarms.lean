@@ -37,11 +37,11 @@ visitor)` walks the readers' entries of the bucket (`rtForEach`: exactly those o
 `alarmMemDecodeC_enc`) and appends it to `ms`. (#89 step 4, 2026-12-10; until then: the bucket empty, `ms`
 nil.) -/
 abbrev schema.alarmBackend.unsafeGetAllAlarms.spec : Prop :=
-  ∀ (abl : Loc) (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (be rt rtx : Loc)
+  ∀ (abl : Loc) (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (be rt rtx : Loc)
     (rv : backend.RView) (p : Qp) (Sb : AlarmSet),
   P.has mvcc.alarmBI → backend.rvBkt P rv go!"alarm" = alarmBk Sb → Sb.Nodup → rv.2.Wf →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      backend.isBackend γ P W Pk be ∗ backend.bF go!"readTx" be ↦□ rt ∗ backend.rtHeldF γ P be rtx rv p }}
+      backend.isBackend γ P W Pk be Pr ∗ backend.bF go!"readTx" be ↦□ rt ∗ backend.rtHeldF γ P be rtx rv p }}
     (App (Val (abl @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.schema.alarmBackend.ty @!! go!"unsafeGetAllAlarms"))
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty)

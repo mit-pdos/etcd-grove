@@ -122,9 +122,9 @@ invariants are the server's. -/
 theorem stop_authOpen [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions] (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNames)
     (hs : List auth.AuthState) (st : auth.AuthState) (stl : Loc) (T : auth.AuthBkNames) (d : mvcc.KBReal)
     (RD : IProp GF) (hγa : E.authMode = .on γa) (hau : γr.kv.au = false) (hl : hs.getLast? = some st)
-    (h1 : 1 ≤ st.revision) :
+    (h1 : 1 ≤ st.revision) (G : Prop := True) :
     srvRaftLogInv γr.raft ∗ kvInv γr.raft γr.kv ∗ authHistTie E γr ∗ auth.authOwn (.on γa) hs ∗
-        auth.authWHeld γa T ∗ auth.authPubTok γa ∗ authInstallPre stl γa T d RD
+        auth.authWHeld γa T ∗ auth.authPubTok γa ∗ authInstallPre stl γa T d RD G
       ={⊤}=∗ backend.bOpen d.γB authOpenQ ∗
         ∃ RL : IProp GF, RL ∗
           □ (∀ r : GMap GoString backend.BktData, RL -∗ backend.rbOwn d.γB r -∗

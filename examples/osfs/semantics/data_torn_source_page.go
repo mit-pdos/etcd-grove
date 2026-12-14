@@ -20,7 +20,7 @@ import (
 // [752,4096) old (1): sector 1 holds both values.
 // Excluded: nothing more specific; any byte-wise mix of 1 and 2 is allowed.
 //
-// Why: measured on C (notes/axiom-review/fs-v2-r6/e2e/: 49 torn images in 5
+// Why: measured on the stock-ext4 configuration (notes/axiom-review/fs-v2-r6/e2e/: 49 torn images in 5
 // runs; and fs-v2-r6/tear/). The copy into the page cache
 // (generic_perform_write) runs with page faults disabled; when the second
 // source page is being migrated (memory compaction), the copy stops where the

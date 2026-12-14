@@ -159,9 +159,10 @@ theorem create_present (hCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (G
     (bi : BucketInfo) (S : GoString → Prop) (r : GMap GoString BktData)
     (hS : S bi.name) (hRB : P.RB bi.name = true) (hhas : P.has bi) (hn0 : 0 < bi.name.length)
     (hn1 : bi.name.length ≤ maxKeySize) (hpend : sint.Z st.pend + 1 < 2 ^ 58)
-    (hr : (r.lookup bi.name).isSome) :
+    (hr : (r.lookup bi.name).isSome)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-        isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st ∗ isBucket bk bi ∗
+        isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st ∗ isBucket bk bi ∗
         rbPart γ S r }}
       (App (Val (t @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty @!! go!"UnsafeCreateBucket")) (Val #bk))
     {{ RET #(); batchLocked γ P b (st.create bi) ∗ rbPart γ S r ∗ ⌜(st.create bi).S = st.S⌝ }} := by
@@ -181,7 +182,7 @@ theorem create_present (hCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (G
   ihave Hn : rbPut γ P bi.name st.S $$ [Hn]
   · rw [rbPut_tracked γ P bi.name st.S hRB]
     iapply (rbPart_congr γ _ (rbData P st.S) r (fun n hn => Hag n hn)).2 $$ Hn
-  wp_apply (hCB γ P W Pk b t st bk bi hhas hn0 hn1 hpend false false (_hkc := by decide))
+  wp_apply (hCB γ P W Pk Pr b t st bk bi hhas hn0 hn1 hpend false false (_hkc := by decide))
     $$ [$Hpkg $HB $Ht $Hl $Hbk $Hn] as ⟨Hl, Hn⟩
   have hlk : ∀ n, n = bi.name → (rbData P st.S).lookup n =
       (r.insert bi.name ((r.lookup bi.name).getD ∅)).lookup n := by

@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// A Disk is one machine's disk, for power losses: an ext4 filesystem (configuration C of the
+// A Disk is one machine's disk, for power losses: an ext4 filesystem (the stock-ext4 configuration of the
 // Linux file extension, notes/axiom-review/fs-config/README.md: mkfs.ext4's defaults on a 1 GiB
 // sparse image, mounted with the default options) on a dm-flakey device over a loop device, so
 // that a power loss can be made the way xfstests makes one (_flakey_drop_and_remount): the device

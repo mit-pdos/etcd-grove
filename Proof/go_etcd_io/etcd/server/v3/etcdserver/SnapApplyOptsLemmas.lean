@@ -39,8 +39,8 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
 /-! ## The server's write right and rest resource lend each object's backend part -/
 
-theorem srvRestRWH_lens_alarm (γB : backend.BNames) (al ast lp cl be : Loc) :
-    ⊢ rwLens (GF := GF) (srvRestRWH γB (srvObjsOn al ast lp cl be))
+theorem srvRestRWH_lens_alarm (γB : backend.BNames) (al ast lp cl be : Loc) {U : w64 → Option (List GoString)} :
+    ⊢ rwLens (GF := GF) (srvRestRWH γB (srvObjsOn al ast lp cl be U))
       iprop(srvRestRW γB ∗ alarmBeOn al be) := by
   iunfold rwLens
   iintro !> Hrw
@@ -54,8 +54,8 @@ theorem srvRestRWH_lens_alarm (γB : backend.BNames) (al ast lp cl be : Loc) :
   iunfold srvObjsOn
   iframe Hrw Hal Hau Hle Hcb
 
-theorem srvRestRWH_lens_auth (γB : backend.BNames) (al ast lp cl be : Loc) :
-    ⊢ rwLens (GF := GF) (srvRestRWH γB (srvObjsOn al ast lp cl be))
+theorem srvRestRWH_lens_auth (γB : backend.BNames) (al ast lp cl be : Loc) {U : w64 → Option (List GoString)} :
+    ⊢ rwLens (GF := GF) (srvRestRWH γB (srvObjsOn al ast lp cl be U))
       iprop(srvRestRW γB ∗ authBeOn ast be) := by
   iunfold rwLens
   iintro !> Hrw
@@ -77,9 +77,9 @@ theorem clusterBkts_iff_mem (n : GoString) :
 
 /-- (#89 step 1c-A, 2026-12-05) The write right lends the cluster's buckets only (`srvClusterRW`),
 the auth buckets kept idle (`srvRestRW_lend`); until then the whole `srvRestRW`. -/
-theorem srvRestRWH_lens_cluster (γB : backend.BNames) (al ast lp cl be : Loc) :
-    ⊢ rwLens (GF := GF) (srvRestRWH γB (srvObjsOn al ast lp cl be))
-      iprop(srvClusterRW γB ∗ clusterBeOn cl be) := by
+theorem srvRestRWH_lens_cluster (γB : backend.BNames) (al ast lp cl be : Loc) {U : w64 → Option (List GoString)} :
+    ⊢ rwLens (GF := GF) (srvRestRWH γB (srvObjsOn al ast lp cl be U))
+      iprop(srvClusterRW γB ∗ clusterBeOnU cl be U) := by
   have hA : ∀ n, membership.clusterBkts n → ¬ auth.authBkts n := by
     intro n hn
     rw [clusterBkts_iff_mem] at hn
@@ -113,9 +113,10 @@ theorem srvRestRWH_lens_cluster (γB : backend.BNames) (al ast lp cl be : Loc) :
   iapply Hback $$ %r' [] Hc
   ipureintro; exact hr'
 
-theorem srvRestOwnH_lens_cluster (M : auth.AuthMode) (γB : backend.BNames) (al ast lp cl be : Loc) :
-    ⊢ roLens (GF := GF) (srvRestOwnH M γB cl (srvObjsOn al ast lp cl be))
-      (fun r => iprop(srvRestOwn M γB cl r ∗ clusterBeOn cl be)) := by
+theorem srvRestOwnH_lens_cluster (M : auth.AuthMode) (γB : backend.BNames) (al ast lp cl be : Loc)
+    {U : w64 → Option (List GoString)} :
+    ⊢ roLens (GF := GF) (srvRestOwnH M γB cl (srvObjsOn al ast lp cl be U))
+      (fun r => iprop(srvRestOwn M γB cl r ∗ clusterBeOnU cl be U)) := by
   iunfold roLens
   iintro !> %r Hro
   iunfold srvRestOwnH at Hro
@@ -134,8 +135,8 @@ theorem srvRestOwnH_lens_cluster (M : auth.AuthMode) (γB : backend.BNames) (al 
 /-- The new options' logger is the server's, a zap logger (`srvFieldsAt`'s; premise-fixes-6: until
 then only not `nil`). -/
 theorem snap_lg_nn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (lg : Loc) :
-    isServerM s γ ci TM E ρ γr ∗ srvLgAddr s ↦□ lg ⊢ zapLoggerOk lg := by
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (lg : Loc) (Lk : TLink GF) :
+    isServerM s γ ci TM E ρ γr (Lk := Lk) ∗ srvLgAddr s ↦□ lg ⊢ zapLoggerOk lg := by
   iintro ⟨#HS, #Hlg⟩
   iunfold isServerM at HS
   icases HS with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
@@ -150,40 +151,42 @@ theorem snap_lg_nn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp
 `W` (the store's `mvccW d'.gx`) and batch lock's `Pk`, its frozen hook `g`: the epoch's
 `fun _ => Pk`, `g`, `srvBkTie d'` (`snapE`'s). (The mvcc merge, 2026-11-06: the auth store's and the
 cluster's at any auth mode `M`, as `lean`'s P5/P6.2.) -/
-theorem snap_isAlarmStore (al ast lp cl : Loc) (d' : mvcc.KBReal) (W Pk : IProp GF) (g : GoFunc)
+theorem snap_isAlarmStore (al ast lp cl : Loc) (d' : mvcc.KBReal) (W Pk : IProp GF) (g : GoFunc) {U : w64 → Option (List GoString)}
     (hgnn : g ≠ func.nil) (halb : d'.P.has mvcc.alarmBI) :
     alarmApplyOk al ∗ backend.isBackend d'.γB d'.P W Pk d'.be ∗ backend.plHookRO d'.γB g ⊢
     apply.isAlarmStore al (fun _ => Pk) g (srvBkTie d')
-      (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be)) := by
+      (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) := by
   iintro ⟨#HalA, #HB, #Hhook⟩
   iunfold alarmApplyOk at HalA
-  iapply HalA $$ %d' %W %Pk %g %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be)) HB Hhook [] [] []
+  iapply HalA $$ %d' %W %Pk %g %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) HB Hhook [] [] []
   · ipureintro; exact hgnn
   · ipureintro; exact halb
   · iapply srvRestRWH_lens_alarm
 
 theorem snap_isAuthStore (M : auth.AuthMode) (al ast lp cl : Loc) (RD : IProp GF) (d' : mvcc.KBReal)
+    {U : w64 → Option (List GoString)}
     (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil) :
     authApplyOkM M ast RD ∗ backend.isBackend d'.γB d'.P W Pk d'.be ∗ backend.plHookRO d'.γB g ⊢
     apply.isAuthStore (auth.authIface ast) (fun _ => Pk) g (srvBkTie d') RD M
-      (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be)) := by
+      (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) := by
   iintro ⟨#HisAuth, #HB, #Hhook⟩
   iunfold authApplyOkM at HisAuth
-  iapply HisAuth $$ %d' %W %Pk %g %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be)) HB Hhook [] []
+  iapply HisAuth $$ %d' %W %Pk %g %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) HB Hhook [] []
   · ipureintro; exact hgnn
   · iapply srvRestRWH_lens_auth
 
 theorem snap_isCluster (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBReal) (W Pk : IProp GF)
+    {U : w64 → Option (List GoString)}
     (g : GoFunc) (hgnn : g ≠ func.nil) (hclb : d'.P.has mvcc.membersBI ∧ d'.P.has mvcc.clusterBI) :
     clusterApplyOk cl ∗ backend.isBackend d'.γB d'.P W Pk d'.be ∗
       backend.plHookRO d'.γB g ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ⊢
     apply.isCluster cl (fun _ => Pk) g (srvBkTie d')
-      (srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be))
-      (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be)) := by
+      (srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be U))
+      (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) := by
   iintro ⟨#Hisc, #HB, #Hhook, #Hvcn⟩
   iunfold clusterApplyOk at Hisc
-  iapply Hisc $$ %M %d' %W %Pk %g %(srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be))
-    %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be)) HB Hhook [] [] [] [] []
+  iapply Hisc $$ %M %d' %W %Pk %g %(srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be U))
+    %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) %U HB Hhook [] [] [] [] []
   · ipureintro; exact hgnn
   · ipureintro; exact hclb
   · iexact Hvcn
@@ -194,13 +197,13 @@ theorem snap_isCluster (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBRea
 `RW` premise): the lessor's half of `le.b` and the `Lease` bucket's part of the write right's
 buckets, given back at any buckets keeping `lease` present (the write right's buckets stay present,
 `restPresent`; R4, 2026-11-07: until then `srvRestRWH_lessor`, without the give-back). -/
-theorem srvRestRWH_lessorLens [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+theorem srvRestRWH_lessorLens [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] {U : w64 → Option (List GoString)}
     (γB : backend.BNames) (al ast lp cl be : Loc) :
-    ⊢ □ (srvRestRWH (GF := GF) γB (srvObjsOn al ast lp cl be) -∗
+    ⊢ □ (srvRestRWH (GF := GF) γB (srvObjsOn al ast lp cl be U) -∗
       lease.lessorBeOn lp be ∗ ∃ r, backend.rbPart γB (· = mvcc.leaseName) r ∗
         (∀ r', ⌜(r.lookup mvcc.leaseName).isSome → (r'.lookup mvcc.leaseName).isSome⌝ -∗
           lease.lessorBeOn lp be -∗ backend.rbPart γB (· = mvcc.leaseName) r' -∗
-          srvRestRWH γB (srvObjsOn al ast lp cl be))) := by
+          srvRestRWH γB (srvObjsOn al ast lp cl be U))) := by
   iintro !> Hrw
   iunfold srvRestRWH at Hrw
   iunfold srvObjsOn at Hrw
@@ -229,7 +232,7 @@ until then at mvcc's internal store names, `hookOk`, `storeWT`/`storeRT`): the r
 from the rest resource (`srvRestOwnH_lens_revoke`), the lessor's backend contract on `d'`
 (`lessorApplyOk`, its `le.b` half lent by itself, `lessorBeOn_lens`), the checkpoint's put right
 from the write right (`srvRestRWH_lessorLens`). -/
-theorem snap_isApplyLessor [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+theorem snap_isApplyLessor [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] {U : w64 → Option (List GoString)}
     (hGL : lease.lessor.GetLease.spec (GF := GF) (hG := hG))
     (hAt : lease.lessor.Attach.spec (GF := GF) (hG := hG))
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
@@ -248,16 +251,16 @@ theorem snap_isApplyLessor [go_etcd_io.etcd.server.v3.storage.backend.Assumption
       lease.lessorInv lp (mvcc.api.mvccLeases γ) ∗
       backend.isBackend d'.γB d'.P W Pk d'.be ∗ backend.plHookRO d'.γB g ⊢
     apply.isApplyLessor (lease.lessorIface lp) γ mt (fun _ => Pk) g (srvBkTie d')
-      (srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be))
-      (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be)) := by
+      (srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be U))
+      (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) := by
   iintro ⟨#Hpkg, #Hlbe, #Hlcfg, #Hmtc, #Hlinv, #HB, #Hhook⟩
   ihave #Hlspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
   ihave #Hmvpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
   · iPkgInit
   iapply apply.isApplyLessor_of_lessorInv hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv lp γ mt
-    (fun _ => Pk) g (srvBkTie d') (srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be))
-    (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be))
+    (fun _ => Pk) g (srvBkTie d') (srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be U))
+    (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U))
   iframe Hmvpkg Hlspkg Hlinv Hlcfg Hmtc
   isplitr
   · -- the revocation's lens, at the tie's backend
@@ -283,9 +286,14 @@ theorem snap_isApplyLessor [go_etcd_io.etcd.server.v3.storage.backend.Assumption
     unfold apply.bkWT
     rw [show mvcc.leaseName = go!"lease" from rfl]
     iunfold lessorApplyOk at Hlbe
-    iapply Hlbe $$ %B %W %Pk %g %(lease.lessorBeOn lp B.be) %hlp HB Hhook [] []
-    · ipureintro; exact hgnn
-    · iapply lessorBeOn_lens
+    -- (D11 (b) slice 4) at the default client resource, whose put right is `True`
+    iapply lease.lessorBackend_RbP_mono
+    isplitl
+    · iapply Hlbe $$ %B %W %Pk %g %(lease.lessorBeOn lp B.be) %(fun _ => iprop(True)) %hlp HB Hhook [] []
+      · ipureintro; exact hgnn
+      · iapply lessorBeOn_lens
+    iintro !> %r %kb %vb -
+    iapply backend.rbUpdS_true
   · -- the checkpoint's put right, from the write right
     iintro !> %B HBT Hrw
     iunfold srvBkTie at HBT
@@ -308,9 +316,9 @@ theorem snap_isRaftStatus
     (hLead : EtcdServer.Leader.spec (GF := GF) (hG := hG))
     (hTerm : EtcdServer.Term.spec (GF := GF) (hG := hG))
     (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
-    (ρ : ReqNames) (γr : ReadNames) :
+    (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr ⊢
+      isServerM s γ ci TM E ρ γr (Lk := Lk) ⊢
     apply.isRaftStatus (interface.mkOk EtcdServer.ty.PointerType #s) := by
   iintro ⟨#Hpkg, #HS⟩
   iunfold isServerM at HS
@@ -343,9 +351,9 @@ theorem snap_isRaftStatus
 theorem snap_isSnapshotServer
     (hFS : EtcdServer.ForceSnapshot.spec (GF := GF) (hG := hG))
     (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
-    (ρ : ReqNames) (γr : ReadNames) :
+    (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr ⊢
+      isServerM s γ ci TM E ρ γr (Lk := Lk) ⊢
     apply.isSnapshotServer (interface.mkOk EtcdServer.ty.PointerType #s) E.FS := by
   iintro ⟨#Hpkg, #HS⟩
   iunfold isServerM at HS
@@ -370,9 +378,9 @@ admitted unloaded states until then, over which the contract is false once `γ.m
 snapshot). -/
 theorem snap_isConsistentIndexer
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
-    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (γs : SrvRaft) (γw : GName) :
+    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (Lk : TLink GF) (hMove : lkMoveK γ Lk iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerCI s γ ci cl TRow.triv (srvLink γs γw) ⊢
+      isServerCI s γ ci cl TRow.triv Lk ⊢
     apply.isConsistentIndexer (ciIface ci) (srvCiC γ ci) := by
   iintro ⟨#Hpkg, #HCI⟩
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex
@@ -395,8 +403,8 @@ theorem snap_isConsistentIndexer
   · iapply (wp_frame_step_l' (by rfl) Std.LawfulSet.subset_refl)
     iframe HΦ'
     icases Hpre with ⟨Hcst, Hcb, Hcrt⟩
-    iapply (wp_ci_get (Rw := TRow.triv) hCIg (srvCIP cl γ.reg γ.dn) γ ci cb crt cst hcp (srvLink γs γw)
-      (lkMoveK_srvLink γ γs γw)) $$ [Hcst Hcb Hcrt]
+    iapply (wp_ci_get (Rw := TRow.triv) hCIg (srvCIP cl γ.reg γ.dn) γ ci cb crt cst hcp Lk
+      hMove) $$ [Hcst Hcb Hcrt]
     · iframe Hcipkg Hcons HisCI; iframe Hcst Hcb Hcrt
       ileft; ipureintro; exact stLoaded_self_k0 γ cst hld
     iintro ⟨Hcst, Hcb, Hcrt⟩

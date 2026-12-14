@@ -73,7 +73,7 @@ theorem isServerBuiltC_of_gapK (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames
     (hC : E.authMode = (AuthC.on γa).mode) :
     srvBuiltGK s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         srvStop.slot s E γn Er ⊢
-      isServerBuiltC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM true γn (srvRAddr s)) :=
+      isServerBuiltC (.on γa) s γ ci TM E ρ γr (γr.raft.raft.boot.length) Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM true γn (srvRAddr s)) :=
   isServerBuiltC_of_gap γa s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLK γn (srvRAddr s)) hC
 
 end bridge

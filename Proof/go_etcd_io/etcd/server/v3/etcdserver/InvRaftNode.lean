@@ -55,6 +55,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NotifyC2
 public import Proof.go_etcd_io.raft.v3.MemstorageApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalCommitLb
 
 @[expose] public section
 
@@ -127,6 +128,11 @@ structure RNNames [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] (
   -- at a first start (`newRaftNode`'s)
   commit0 : Nat
   snap0 : Nat
+  -- (invariant I-N; member-start lead 12, 2026-12-12, ledger "one membership row") the boot members the generation
+  -- recovered: the boot log's length at a first start (`NewClusterFromURLsMap`'s members), `min i bootLen` at a
+  -- restart from the backend's index `i` (`Recover`'s members bucket); the driver's view's membership row
+  -- (`srvCfgOkN`) is the applied members' from these (`srvMemIds`)
+  k0 : Nat
   -- (d6 (3b) step 2, 2026-12-07) the server's evidence for its own snapshots (the apply thread's
   -- `SaveSnap`): `rnWalTokA`'s own-snapshot law turns `sdo j` into the WAL hook's `walK.sd j`
   sdo : w64 → IProp GF
@@ -544,7 +550,7 @@ point `min |A₀| σ.commit` (2026-11-24, d6 step 3: until then the backend's co
 `RestartNode`, `bootstrap.go:597`; `notes/restart-plan.md`, R2d' finding 1), possibly past Go's log
 while the replay window is open; at a first start it is the view after `pre ++ L`. -/
 def rnView (γ : RNNames GF) (L : List EntryModel) : IProp GF :=
-  srvCfgView γ.srv γ.nl [] (rnGhost γ L)
+  srvCfgView γ.srv γ.k0 γ.nl [] (rnGhost γ L)
 
 /-- The driver's state at the committed log `L` handed out and the hard state `p`, idle, at the
 storage's key `γ.key`, the durable state `S` and the role `r` (2026-11-01, durability layer 4). -/
@@ -590,6 +596,46 @@ def rnRestartOk (γ : RNNames GF) : IProp GF :=
 
 instance rnRestartOk_persistent (γ : RNNames GF) : Persistent (rnRestartOk (GF := GF) γ) := by
   unfold rnRestartOk; infer_instance
+
+/-- (I-N; member-start lead 16) **The ghost log is committed**: at a first start it is the log handed out; at a
+restart (`pre = []`) the longer of that log and the backend's `a0`, two committed logs (`srvRLogLb_prefix`). -/
+theorem rnGhost_rlog (γ : RNNames GF) (γs : ServerRaftNames) (L : List EntryModel)
+    (hnm : γs.raft = γ.node ∧ γs.pre = γ.pre ∧ uint.Z γs.ai0 = γ.pre.length) :
+    rnRestartOk γ ∗ srvRLogLb γs L ⊢ ∃ G, srvRLogLb γs G ∗ ⌜γs.pre ++ G = rnGhost γ L⌝ := by
+  unfold rnRestartOk
+  iintro ⟨#Hr, #Hlb⟩
+  icases Hr with (%Ha | ⟨%Hp, #HA, -⟩)
+  · iexists L
+    iframe Hlb
+    ipureintro
+    unfold rnGhost
+    rw [Ha.1, hnm.2.1]
+    simp
+  · replace Hp := Hp.1
+    have hγs : γs = γ.srv := by
+      obtain ⟨h1, h2, h3⟩ := hnm
+      rw [Hp] at h2 h3
+      simp only [List.length_nil] at h3
+      have h0 : γs.ai0 = W64 0 := by word
+      cases γs; simp only at h1 h2 h0; subst h1 h2 h0
+      unfold RNNames.srv; rw [Hp]
+    subst hγs
+    ihave %Hc := srvRLogLb_prefix γ.srv γ.a0 L $$ [HA Hlb]
+    · iframe HA Hlb
+    have hpre : γ.srv.pre = [] := by rw [hnm.2.1, Hp]
+    unfold rnGhost
+    rw [Hp, hpre]
+    simp only [List.nil_append]
+    rcases Hc with h | h
+    · iexists L
+      iframe Hlb
+      ipureintro
+      rw [List.drop_eq_nil_of_le h.length_le, List.append_nil]
+    · iexists γ.a0
+      iframe HA
+      ipureintro
+      obtain ⟨R, hR⟩ := h
+      rw [← hR, List.drop_left]
 
 /-- (2026-11-24, D6 T4 option (a), item 1) **L1's mark at a restart**: a restarted node's backend log
 `a0` is marked committed before its campaigns up to the restart's term (raft's `cmtBefore`). -/
@@ -958,7 +1004,11 @@ def rnBusyS (γ : RNNames GF) (d A' es : List EntryModel) (p : HardStateM) (l : 
       -- (R2d'a task 4) the snapshot above the restart point (A8; S1: derived, `rnRestartOk_winAbove`)
       (γ.a0 = [] ∨ γ.a0.length < uint.nat l.snap.Metadata'.Index') ∧
       -- (M6b-6, #92 7608759900) above the restart point's WAL commit (`rnRestartOk_winAbove`'s first part)
-      γ.commit0 < uint.nat l.snap.Metadata'.Index'⌝)
+      γ.commit0 < uint.nat l.snap.Metadata'.Index' ∧
+      -- (I-N; member-start lead 13, 2026-12-12) the applied members' ids at the snapshot's log are the voters
+      -- (the snapshot past the boot log, `rnReadySnap_bootLen`, and `srvMemIds_cfg_inv`): the view's membership
+      -- row after `Advance`
+      srvMemIds (W64 0) γ.node.boot γ.k0 (γ.pre ++ A') = γ.node.cfg⌝)
 
 /-- (2026-11-03, R2b-3) The busy state after a snapshot `Ready`. -/
 abbrev rnBusyStS (γ : RNNames GF) (A' es : List EntryModel) (p : HardStateM) (l : SnapLoan) (S : RaftState)
@@ -1000,7 +1050,10 @@ def isRaftNodeIfc (E : RNEnv GF) (γ : RNNames GF) (n : GoInterface) : IProp GF 
       {{ (ch : Loc), RET #ch; isReadyChan γ.nl γ.node.cl srvClusterN ch }}) ∗
     -- (D43 M3) with the view after the batch, its conf entries applied
     □ (∀ (d ce es : List EntryModel) (p : HardStateM) (S : RaftState) (r : StateType),
-      {{ rnBusyN γ d ce es p S r ∗ rnCfgAt γ (d ++ ce) ∗ rnAdvReceipt γ d ce es ∗ (letI := srvStor (GF := GF) γ.node; nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half) }}
+      -- (I-N; member-start lead 16) the batch's log committed and the restart data: the ghost log committed
+      -- (`rnGhost_rlog`), for a boot-pending view's guard
+      {{ rnBusyN γ d ce es p S r ∗ rnCfgAt γ (d ++ ce) ∗ rnAdvReceipt γ d ce es ∗ (letI := srvStor (GF := GF) γ.node; nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half) ∗
+          rnRestartOk γ ∗ srvRLogLb E.γr.raft (d ++ ce) }}
         (App (Val #(methods ni.ty go!"Advance" ni.v)) (Val #()))
       -- (2026-10-30, the repair) and the node's applied index past the committed log handed out
       {{ RET #(); rnDrv γ (d ++ ce) p S r ∗ (letI := srvStor (GF := GF) γ.node; nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half) ∗
@@ -1312,20 +1365,21 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
         rnHsC γ p' (L ++ ce') ∗
         ⌜srvIdxOkW E.γr.raft.ai0 (L ++ ce')⌝ ∗
         -- (S1) raft's commit never drops (`readyRest_commit_mono`), for the loop's fact
-        ⌜uint.nat p.Commit' ≤ uint.nat p'.Commit'⌝) ∨
+        ⌜uint.nat p.Commit' ≤ uint.nat p'.Commit' ∧ γ.node.cl.bootLen ≤ uint.nat p'.Commit'⌝) ∨
       -- (2026-10-30, the repair: snapshots allowed) a `Ready` with a snapshot
       (∃ (es' A' : List EntryModel) (p' : HardStateM) (l : SnapLoan) (S' : RaftState)
           (r' : StateType) (ms : List QMsg),
         rnReadySnap E γ rd L es' A' p p' l S S' r r' ms ∗ rnBusySP γ L A' es' p p' l S S' r r' ms ∗
         rnHsC γ p' A' ∗
-        ⌜srvIdxOkW E.γr.raft.ai0 A'⌝ ∗ ⌜uint.nat p.Commit' ≤ uint.nat p'.Commit'⌝)) := by
+        ⌜srvIdxOkW E.γr.raft.ai0 A'⌝ ∗ ⌜uint.nat p.Commit' ≤ uint.nat p'.Commit' ∧ γ.node.cl.bootLen ≤ uint.nat p'.Commit'⌝)) := by
   letI := srvStor (GF := GF) γ.node
   iintro #Henv #Hbr #Hrok Hcfg Hgot
   iunfold readyGot at Hgot
   icases Hgot with ⟨%ce, %es, %h, %Lo, %ms, %ss, #Hsource, #Hce, #Hcom, ⟨%sts, #Hrs, #Hrsok⟩, Hrest, Hlead,
     Henter, #Hdlb0, #Hhsc⟩
-  -- (2026-11-29, #66) the server writes the batch in one write: *enter* at the write point
-  -- `WritePt.init`
+  -- I-W. Retain the boot commit before projecting the one-write enter capability.
+  ihave %HbootFloor := readyEnterAt_boot γ.nl γ.node.cl srvClusterN γ.id _ _ ms WritePt.init $$ Henter
+  -- (2026-11-29, #66) the server writes the batch in one write at `WritePt.init`.
   ihave Henter := readyEnterAt_init γ.nl γ.node.cl srvClusterN γ.id _ _ ms $$ Henter
   ihave #HmsgSrc : □ (∀ q : QMsg, ⌜q ∈ ms⌝ -∗ rnMessageSource γ q) $$ []
   · iintro !> %q %hq
@@ -1558,7 +1612,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
       · ileft; ipureintro; rw [hA']; simpa only [strip, List.length_map] using Hz
       · iright; iframe Hc; ipureintro; rw [hA']
         exact ⟨by simpa only [strip, List.length_map] using Hle.1, Hle.2 Hbpos⟩
-    ipureintro; exact ⟨HLiW, Hcm⟩
+    ipureintro; exact ⟨HLiW, Hcm, HbootFloor⟩
   | none =>
   simp only [NodeDriverState.afterReady]
   ihave #Hfits : readyFits γ.node.cl srvClusterN $$ []
@@ -1732,7 +1786,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
     · ileft; ipureintro; rw [Hdel]; simpa only [List.length_append] using Hz
     · iright; iframe Hc; ipureintro; rw [Hdel]
       exact ⟨by simpa only [List.length_append] using Hle.1, Hle.2 Hbpos⟩
-  ipureintro; exact ⟨HLiW, Hcm⟩
+  ipureintro; exact ⟨HLiW, Hcm, HbootFloor⟩
 
 /-! ## The other components -/
 
@@ -1815,14 +1869,20 @@ rules out the stop's taken state), and the durability invariant; `run` gives it 
 `raftNode.stop` (`rnStopBag`). (wal-link L3) With the apply thread's reader token of the storage's lock
 (`walStorRd`, `NewStorage`'s second), which its `SaveSnap` and `Release` take, and the storage's contract
 (`isRaftNode`'s, which the apply thread's snapshot path does not otherwise hold). -/
-def rnWalTokA (γ : RNNames GF) (r : Loc) (q : Qp) : IProp GF :=
+def rnWalTokA (γ : RNNames GF) (r : Loc) (q : Qp)
+    (Own : w64 → IProp GF := fun _ => iprop(True))
+    (Cb : Nat → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ st : GoInterface, rnStorageAddr r ↦□ st ∗ storage.walOpen γ.wal.h q ∗
     token γ.wal.app ∗ rnDurInvK γ.node γ.id γ.walK γ.wal.h ∗ walStorRd st γ.wal.h ∗
     isWalStorage st γ.wal.h γ.ss ∗
-    -- (d6 (3b) step 2, 2026-12-07: until then the T6 placeholder `γ.walK.sd = fun _ => True`) the own
-    -- snapshot's hook: the server's evidence `γ.sdo j` gives the snapshot directory's durability `walK.sd j`;
-    -- the evidence itself still trivial (`γ.sdo = fun _ => True`) until (3b)'s step 5 deposits it
-    □ (∀ j : w64, γ.sdo j -∗ γ.walK.sd j) ∗ ⌜γ.sdo = fun _ => iprop(True)⌝)
+    -- The synced local snapshot at the mode's index supplies the node's
+    -- own evidence. The apply thread converts it to WAL durability.
+    □ (∀ j : w64, γ.sdo j -∗ γ.walK.sd j) ∗ ⌜γ.sdo = Own⌝ ∗
+    -- I-W. Translate the durable commit learned at the WAL sync for Release.
+    □ (∀ j : Nat, rnCommitLb γ.walK.γc j -∗ Cb j) ∗
+    -- (I-W; v6 §2.2 step 2 phase 2) the durability's boot-bit guard, which the apply thread's own `SaveSnap` takes
+    -- (`rnDurK_ownSnap.law`)
+    □ γ.walK.bc)
 
 /-- (2026-11-03, R2b-1 stage 6) **The loop's share of the WAL**: half the open token, the stop's
 claim (`ν.stop`) and what `Close` takes besides the records (the member's metadata, the purge's
@@ -1830,6 +1890,9 @@ right), from `bootstrap` (`wal.bootOk_start`), kept until `onStop`. (wal-link L3
 token of the storage's lock (`walStorRd`, `NewStorage`'s first), which its `Save`, `SaveSnap` and `Sync` take. -/
 def rnWalTokL (γ : RNNames GF) (r : Loc) : IProp GF :=
   iprop(rnWalTok γ r (1 : Qp).half ∗ token γ.wal.stop ∗
+    -- (I-W; v6 §2.2 step 2 phase 2, the data track's boot-bit guard) the durability's guard, which the loop's
+    -- record writes take (`rnDurK_save.law`, `rnDurK_saveSnap.law`): made where the server hands the loop its share
+    □ γ.walK.bc ∗
     -- (2026-11-03, R2b-3b) the metadata naming the member `γ.id` (the stop image's `walFiles`)
     ∃ (st : GoInterface) (cid : w64), rnStorageAddr r ↦□ st ∗
       walMetaIs γ.wal.h γ.id cid ∗ walPurgeRight γ.wal.h ∗ walStorRd st γ.wal.h)
@@ -1838,15 +1901,15 @@ def rnWalTokL (γ : RNNames GF) (r : Loc) : IProp GF :=
 claim**: `rnWalTokL` without `token γ.wal.stop`, which the stop brings on `stopped` (`rnStopBag`): what
 `raftNode.start` takes. -/
 def rnWalTokLK (γ : RNNames GF) (r : Loc) : IProp GF :=
-  iprop(rnWalTok γ r (1 : Qp).half ∗
+  iprop(rnWalTok γ r (1 : Qp).half ∗ □ γ.walK.bc ∗
     ∃ (st : GoInterface) (cid : w64), rnStorageAddr r ↦□ st ∗
       walMetaIs γ.wal.h γ.id cid ∗ walPurgeRight γ.wal.h ∗ walStorRd st γ.wal.h)
 
 theorem rnWalTokL_keep (γ : RNNames GF) (r : Loc) :
     rnWalTokL γ r ⊢ token γ.wal.stop ∗ rnWalTokLK γ r := by
   unfold rnWalTokL rnWalTokLK
-  iintro ⟨H1, Hs, H2⟩
-  iframe Hs H1 H2
+  iintro ⟨H1, Hs, #Hbc, H2⟩
+  iframe Hs H1 Hbc H2
 
 /-- (G2 route (b) keep mode, 2026-12-02) **The loop's share at mode `K`**: in keep mode (`K = true`) without the
 stop's claim (`rnWalTokLK`: the stop request brings it, `srvStopReqK`), else `rnWalTokL`. -/
@@ -2204,21 +2267,21 @@ theorem NoConfChangeIn_prefix (l r : List LogEntry) (lo : Nat)
   exact h k e hk1 (by simp; omega) (by rw [List.getElem?_append_left hk2]; exact he)
 
 /-- (R2d'a A6, 2026-11-06) **At a first start (`a0 = []`) the view, what goes along with a batch and
-what comes back are today's texts** (until A6: `rnCfgAt γ L := srvCfgView γ.srv γ.nl γ.pre L`,
+what comes back are today's texts** (until A6: `rnCfgAt γ L := srvCfgView γ.srv γ.k0 γ.nl γ.pre L`,
 `rnApR`'s and `rnApGive`'s over it). (A10 item 5, Q28 (i)) The view's part takes the start term
 `t0 = 0` too (`rnRestartOk`'s first disjunct; S1: and `commit0 = snap0 = 0`). -/
 theorem rnView_first (γ : RNNames GF) (h : γ.a0 = []) :
     (γ.t0 = W64 0 ∧ γ.commit0 = 0 ∧ γ.snap0 = 0 →
-      ∀ L, rnCfgAt (GF := GF) γ L ⊣⊢ srvCfgView γ.srv γ.nl γ.pre L) ∧
+      ∀ L, rnCfgAt (GF := GF) γ L ⊣⊢ srvCfgView γ.srv γ.k0 γ.nl γ.pre L) ∧
     (∀ F ce, rnApR (GF := GF) γ F ce =
-      if rnHands γ ce then srvCfgView γ.srv γ.nl γ.pre (F ++ ce) else iprop(True)) ∧
+      if rnHands γ ce then srvCfgView γ.srv γ.k0 γ.nl γ.pre (F ++ ce) else iprop(True)) ∧
     (∀ F ce, rnApGive (GF := GF) γ F ce =
       letI := srvStor (GF := GF) γ.node
       if rnHands γ ce then
-        iprop(srvCfgView γ.srv γ.nl γ.pre F ∗
+        iprop(srvCfgView γ.srv γ.k0 γ.nl γ.pre F ∗
           deliveredLogLb γ.nl γ.node.cl srvClusterN (srvLE γ.srv (F ++ ce)))
       else iprop(True)) := by
-  have hv : ∀ L, rnView (GF := GF) γ L = srvCfgView γ.srv γ.nl γ.pre L := by
+  have hv : ∀ L, rnView (GF := GF) γ L = srvCfgView γ.srv γ.k0 γ.nl γ.pre L := by
     intro L
     unfold rnView rnGhost srvCfgView
     rw [h]
@@ -2291,6 +2354,21 @@ def rnApN (E : RNEnv GF) (γ : RNNames GF) (i : Int) (ap : toApply) : IProp GF :
     rnRtOk γ ap.raftTerm' (rnLogOf γ (F ++ ce)).length ∗
     rnReplayJob γ ap.replayTerms' ap.raftTerm' (rnLogOf γ (F ++ ce)).length)
 
+/-- (I-W; D14, ledger 2026-12-12) **The snapshot batch's first `notifyc` payload**, at the snapshot's index `i`:
+the snapshot's record in the WAL `h` (from its `SaveSnap`, raft.go:269; what `applySnapshot`'s `Release` takes), and
+the WAL synced through a prefix whose saved commit is at least `i` (`Skel.walCommitLb`, from raft.go:291's `Sync`
+after the `Save` of the batch's hard state, whose commit covers the snapshot: what the install's rename needs,
+kveq's `installStart`). (I-W; G5, ledger 5a7264a25f) And the keep's commit bound at least `i` (`rnCommitLb` at
+the keep's `γc`, minted after the same `Sync`, `rnDurK_commitLb.law`): what the keep's crash turns into K1's durable
+commit bound (`WLb`'s instance). -/
+def rnSnapSent1 (h : WalH GF) (γc : GName) (i : w64) : IProp GF :=
+  iprop((∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec h j m ∗ ⌜m.Index' = i⌝) ∗
+    etcd_dist.Skel.walCommitLb h (uint.nat i) ∗ rnCommitLb γc (uint.nat i))
+
+instance rnSnapSent1_persistent (h : WalH GF) (γc : GName) (i : w64) :
+    Persistent (rnSnapSent1 (GF := GF) h γc i) := by
+  unfold rnSnapSent1; infer_instance
+
 /-- (D22 J6a, 2026-10-26) **The `i`th payload on `applyc` with a snapshot** (raft's snapshot `Ready`,
 `readySnapData`; `raftNode.start` hands the apply thread its own clone of `rd.Snapshot`): the log
 `F` forwarded before it (`cum[i]`) and the committed log up to the snapshot `A'` it jumps to
@@ -2330,7 +2408,7 @@ def rnApSnap (E : RNEnv GF) (γ : RNNames GF) (i : Int) (ap : toApply) : IProp G
     -- W2) the first send after the snapshot's `SaveSnap` (raft.go:257), with the WAL's records
     -- starting at or above the snapshot's index (what `applySnapshot`'s `Release` takes)
     (∃ γnc : NotifyNames, isNotify2 γnc ap.notifyc'
-      iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γ.wal.h j m ∗ ⌜m.Index' = sv.Metadata'.Index'⌝)
+      (rnSnapSent1 γ.wal.h γ.walK.γc sv.Metadata'.Index')
       iprop(True) ∗ notifyRcvN γnc 0) ∗
     -- closed once `Advance` returned: the node's applied index at the snapshot
     rnAdvChan ap.raftAdvancedC' iprop(nodeAppliedLb γ.node.cl γ.key (γ.pre ++ A').length ∗ nodeCommitLb γ.node.cl γ.key (γ.pre ++ A').length ∗
@@ -2461,10 +2539,11 @@ invariant's `HistReadOk`, at `Close`), and (R3-31, 2026-11-29) its reader's fold
 `HistReadOk`'s at the whole history): what the stop image's `walFilesC` takes. (Item 3, 2026-11-28) Its
 dangling snapshot records valid snapshots of the cluster (`walDanglingValid`, the stop image's). (R3-38,
 2026-11-30) Its saved commits monotone (`walCommitMono`, the durability invariant's `HistOkK`), what the stop
-image's `walFilesC` takes. -/
+image's `walFilesC` takes. (2026-12-12, ledger "SnapPos carried at rest by `walFilesFactsC`") Every snapshot record
+above index 0 (`SnapPos`, `HistOkK`'s), what the stop image's `walFilesRT` takes. -/
 def rnWalClosedW (γ : RNNames GF) (σ : StorContents) : IProp GF :=
   iprop(∃ (cid : w64) (Hs : WalHist), walFilesAt γ.wal.h.toWalA γ.id cid σ Hs true ∗
-    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs ∧ walCommitMono Hs⌝ ∗
+    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs ∧ walCommitMono Hs ∧ SnapPos Hs⌝ ∗
     walDanglingValid γ.node.cl (γ.node.snapLoc γ.id) Hs)
 
 /-- **The wrapper `r`'s WAL, closed, its records `σ`** (`raftNode.stop.spec`'s): `rnWalClosedW` at
@@ -2534,9 +2613,10 @@ def isRaftNode (E : RNEnv GF) (γ : RNNames GF) (r : Loc) : IProp GF :=
     -- (P5) the node's arm (`StartNode`'s/`RestartNode`'s), which a pending batch's record names (`rnPendRec`)
     "#Harm" ∷ (letI := srvStor (GF := GF) γ.node; nodeArm γ.nl γ.node.cl γ.walK.x) ∗
     -- (d6 (3b) step 2, 2026-12-07: until then the T6 placeholder `γ.walK.sd = fun _ => True`) the received
-    -- snapshot's hook: a snapshot saved in the member's directory, if it has one (`snapSaved`, the
-    -- transport's; `nodeSnapLocal`'s shape), is durable at the WAL's hook (`WalNamesK.sd`)
-    "#Hsd" ∷ □ (∀ j : w64, (∀ γd : GName, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd j) -∗ γ.walK.sd j) ∗
+    -- snapshot's hook (I-S). The transport's saved file lets the running store record
+    -- the image, yielding the WAL evidence in this same generation.
+    "#Hsd" ∷ □ (∀ j : w64, □ (∀ γd : GName, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd j) -∗
+        £ 1 -∗ |NC={⊤}=> □ γ.walK.sd j) ∗
     "#Hhb" ∷ rnHeartbeatAddr r ↦□ hb ∗
     "#Htr" ∷ rnTransportAddr r ↦□ tr ∗ "#Htri" ∷ isRNTransport E tr ∗
     "#Hmsc" ∷ rnMsgSnapCAddr r ↦□ msc ∗

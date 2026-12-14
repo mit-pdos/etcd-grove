@@ -80,7 +80,7 @@ theorem snapRowB2_ofK (L L' : GooseLocalGS GF) (γ : SrvRaft) (dd : GoString) (�
     rw [hsn] at hm'
     cases hm'
     iunfold srvSnapSd at Hj
-    icases Hj with (#Hsv | #Hlbf)
+    icases Hj with (⟨-, #Hsv⟩ | #Hlbf)
     · by_cases hbi : σ.b ≤ uint.nat i
       · ileft; ipureintro; omega
       · iright

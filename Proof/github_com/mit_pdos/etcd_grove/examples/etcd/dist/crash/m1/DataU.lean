@@ -431,7 +431,7 @@ def dataBodyU (c : DataNU) (img : w64 → backend.Data → IProp GF) (g : DataGU
 /-- **The store's facts on the abstract state** (I-B, I-F; S2): every backend it holds is a boot stage; no received
 image, no rename. -/
 def dataAbsOkU [GooseExts] (d : DA) : Prop :=
-  (∀ D, d.dbOut D → bootStageB D) ∧ d.snaps = ∅ ∧ d.ren = .none
+  (∀ D, d.dbOut D → bootStageB D) ∧ d.snaps = ∅ ∧ d.ren = .none ∧ d.prov = .none
 
 /-- **The representation without the abstract state's half** (what an `os` step's resources rebuild, `dataStoreU_nest`),
 with half of the snapshot removal counter's authority at 0 (I-S: no `.snap.db` is removed before Start; code holds the
@@ -987,17 +987,20 @@ def backendU (c : DataNU) (img : w64 → backend.Data → IProp GF) (p : Backend
 /-- **The `Close` pieces without the open token** (`bkCloseU` but `bOpen`): what the handover keeps of the record and
 the backend's persistent handles once the server holds the open token (G2's `serverRows` lends it into `Hnew`). -/
 def bkHandleHoU (bkl : Loc) (γB : BNames) : IProp GF :=
-  iprop(∃ (bk : bootstrappedBackend) (P : BParams) (W Pk : IProp GF) (be : Loc) (t : Option Ino),
+  iprop(∃ (bk : bootstrappedBackend) (P : BParams) (W Pk : IProp GF)
+      (Pr : GMap GoString BktData → IProp GF) (be : Loc) (t : Option Ino),
     bkl ↦□ bk ∗
     ⌜bk.be' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
-    backend.isBackend γB P W Pk be ∗ backend.isStopChansM γB P W Pk be t)
+    backend.isBackend γB P W Pk be Pr ∗ backend.isStopChansM γB P W Pk be t Pr)
 
 /-- **`backendHoU`** (`DataUI`; the data helper's D3 finding, lead 2026-12-11): the open backend's handover part, what
 `dataU.serverRows.law` returns for `ImgR.dataHandover` at `Start`: the store's persistent part, code's half of the view
 at `opened` (D3-6), the backend file's one-shot shot, `Finalize`'s stage set, and the record and the backend's handles
-(`bkHandleHoU`, the open token gone to the server). -/
+(`bkHandleHoU`, the open token gone to the server). This ordinary instance leaves the public name and inode
+indices unused. The born instance ties them to the run pin. -/
 def backendHoU (c : DataNU) (img : w64 → backend.Data → IProp GF) (γd : GName) (bkl : Loc)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
+    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (_γB : backend.BNames) (_i0 : Ino) : IProp GF :=
   iprop(∃ (g : DataGU) (J i0 : Ino) (γB : BNames), ⌜gnAt g γd⌝ ∗ dataStoreInvU c img g γd ∗
     dataView g.toG (.opened, J, i0) ∗ dghostVar g.γk DFrac.discard (some i0) ∗
     ghostVar g.γfin (1 : Qp).half (true, some (bOpenNames γB)) ∗
@@ -1042,6 +1045,19 @@ def FDU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
     preFinU_timeless := preFinU_timeless
     finShotU := finShotU
     finShotU_persistent := finShotU_persistent
+    -- (P0) M1's removal counter `g.γrm` as the floor `γd` pins
+    pinF := fun γd γm => iprop(⌜∃ g : DataGU, gnAt g γd ∧ g.γrm = γm⌝)
+    pinF_persistent := fun _ _ => by infer_instance
+    pinF_agree := fun γd γ1 γ2 => by
+      iintro %h1 %h2
+      ipureintro
+      obtain ⟨g1, hg1, rfl⟩ := h1
+      obtain ⟨g2, hg2, rfl⟩ := h2
+      rw [gnAt_agree hg1 hg2]
+    Rm := fun _ γm => snapRmM γm
+    -- (Data/K1 lead 36) M1's open needs nothing of the link
+    openLinkU := fun _ => iprop(True)
+    openLinkU_persistent := fun _ => by infer_instance
     cl := p.cl
     finU := finU p
     M := dataMU }

@@ -75,6 +75,8 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
     EtcdServer.createMergedSnapshotMessage.spec (GF := GF) (hG := hG) := by
   intro s ml st snapt snapi ci backendTerm terms boot cs lg kv be dq RC RC' RS RS' Qd γs Hsz20 Hsh
   wp_start as ⟨#Hlgf, #Hlgnn, Hlr, #Hkvf, Hkc, HRC, Hbef, Hbs, HRS, Hm, #Huf, #Hcs, Htok⟩
+  -- (I-N, member-start lead 18) the voters are not empty (`confState`'s membership among them)
+  ihave %hcfgne := epCsSnap_cfg_ne γs _ cs $$ Hcs
   (try wp_auto)
   wp_apply hLg s lg $$ [Hlr] as ⟨-, Hlr⟩
   · iframe #; iframe Hlr
@@ -126,7 +128,8 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
   iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ backend.snapOpenQ sp D γd 1 ∗
     snapi_ptr ↦ (if uint.Z snapi < uint.Z ci then ci else snapi) ∗
     snapt_ptr ↦ (if uint.Z snapi < uint.Z ci then backendTerm else snapt) ∗
-    ∃ chosen : Loc, confState_ptr ↦ chosen ∗ epCsVoters γs chosen ∗
+    ∃ chosen : Loc, confState_ptr ↦ chosen ∗
+      epCsSnap γs (uint.nat (if uint.Z snapi < uint.Z ci then ci else snapi)) chosen ∗
       ⌜¬uint.Z snapi < uint.Z ci → chosen = cs⌝)))
     $$ [Hsn Hreplay snapi snapt confState]
   · wp_if_destruct
@@ -136,6 +139,7 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
       icases Hmeta with ⟨%useBoot, Hdecision, Hsource⟩
       have hnz : ci ≠ W64 0 := by word
       simp only [hnz, ahead, ↓reduceIte]
+      -- ahead of the apply cursor: the backend image's members (I-N: the replay's boot configuration, or the voters)
       (try wp_auto)
       wp_bind (If _ _ (Val #false))
       iapply (wp_wand (Φ := fun v => iprop(⌜v = #useBoot⌝))) $$ [Hdecision]
@@ -227,7 +231,8 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
           iframe Hsn snapi snapt
           isplitr; · ipureintro; rfl
           iexists cs_ptr
-          iframe confState Hnew
+          ihave #Hnew' := epCsSnap_of_voters γs (uint.nat ci) cs_ptr hcfgne $$ Hnew
+          iframe confState Hnew'
           ipureintro; intro hf; exact (hf True.intro).elim
         · have hn : cp ≠ null := by first | exact Hif | assumption
           simp only [hn, ↓reduceIte]
@@ -253,8 +258,11 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
   · iPkgInit
   -- `proto.Clone(confState)`: the clone holds `c`, owned (nil for nil)
   -- (raft-entsize [r3c]) the voters' conf state, of at most `2 ^ 20` ids
-  iunfold epCsVoters at Hchosen
-  icases Hchosen with ⟨%c, #Hc0, %Hci⟩
+  iunfold epCsSnap at Hchosen
+  icases Hchosen with ⟨%W, #HW, %hW⟩
+  iunfold epCsIs at HW
+  icases HW with ⟨%c, #Hc0, %Hci⟩
+  have hsV : GMap.size W ≤ 2 ^ 20 := Nat.le_trans (GMap.subseteq_size hW.2.1) Hsz20
   ihave #Hc : csOpt chosen DFrac.discard c $$ []
   · iunfold csOpt; iright; iexact Hc0
   have Hclen : (c.Voters' ++ c.Learners' ++ c.VotersOutgoing' ++ c.LearnersNext').length ≤ 2 ^ 20 := by
@@ -358,7 +366,7 @@ theorem EtcdServer.createMergedSnapshotMessage.wp_proof
     iframe Htsz Hcc Hccb
   isplitr
   · iintro %hno; rw [← hchosen hno]; iexact Hc
-  ipureintro; exact ⟨Hci, Hclen⟩
+  ipureintro; exact ⟨⟨W, Hci, hW⟩, Hclen⟩
 
 end proof
 

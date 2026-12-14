@@ -31,17 +31,17 @@ theorem backend.batchTx.LockInsideApply.wp_proof
     (hlock : backend.batchTx.lock.spec (GF := GF) (hG := hG))
     (hValidate : backend.ValidateCalledInsideApply.spec (GF := GF) (hG := hG)) :
     backend.batchTx.LockInsideApply.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b t qo dq f Pre Q
+  intro γ P W Pk Pr b t qo dq f Pre Q
   wp_start as ⟨#Hb, #Ht, Ho, Hpl, Hpre, Hf⟩
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, the backend's (what the lock check takes)
-  ihave #Hvoff := isBackend_etcdVerifyOff γ P W Pk b $$ Hb
+  ihave #Hvoff := isBackend_etcdVerifyOff γ P W Pk b Pr $$ Hb
   unfold bOpen
   icases Ho with ⟨Ho, Hcls⟩
-  icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
-    ⟨%db, %lg, %h, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #Hm, #Hdb, %HP⟩
+  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
+    ⟨%db, %lg, %h, %Pkh, %Sv, %HkC, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb, %HP⟩
   · iframe #
   wp_auto
-  wp_apply (hlock γ P W Pk b t qo.half) $$ [$Ho] as ⟨%st, Hl, %Hfo, ⟨HWv, HPk⟩, Ho⟩
+  wp_apply (hlock γ P W Pk Pr b t qo.half) $$ [$Ho] as ⟨%st, Hl, %Hfo, ⟨HWv, HPk, HPr⟩, Ho⟩
   · iframe #
   unfold batchLocked batchLockedAt batchPhys
   icases Hl with ⟨%t', %db', #Ht', Hown, ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb', Hwtx, #Htxdb, Hmu⟩, Hg, %Hwf⟩
@@ -75,20 +75,25 @@ theorem backend.batchTx.LockInsideApply.wp_proof
     wp_apply hValidate $$ []
     · iframe #
     wp_bind (App (Val #f) (Val #()))
-    iapply Hwp $$ [HPk Hpre]
+    -- (D67 step 3b) the hook lent the batch lock's view of the shared read transaction (`rtHeldBL`)
+    icases Hmu with ⟨Hmu, Hbdb, HrB⟩
+    iunfold rtBL at HrB
+    icases HrB with ⟨%rtx, HrB⟩
+    iapply Hwp $$ %rtx %(st.C, st.R) [HPk Hpre HrB]
     · iframe
     inext
-    iintro HQ
+    iintro ⟨HQ, HrB⟩
     wp_auto
     iapply HΦ
     iexists st
-    isplitl [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb' Hwtx Hmu Hg]
+    isplitl [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb' Hwtx Hmu Hbdb HrB Hg]
     · iexists t, db'
       iframe Ht' Hown Hg
-      isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb' Hwtx Hmu]
+      isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb' Hwtx Hmu Hbdb HrB]
       · iexists _
         iframe
         iframe #
+        try (iunfold rtBL; iexists rtx; iexact HrB)
       · ipureintro
         exact Hwf
     iframe

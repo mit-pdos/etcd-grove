@@ -141,7 +141,11 @@ def rnLendGive (γr : SrvRaft) (id : w64) (h : WalH GF) (x : CrashNames) (sd : w
     (Qa : WalNamesK GF → IProp GF) : IProp GF :=
   letI := srvStor (GF := GF) γr
   iprop(Rd -∗ |NC={⊤, ∅}=> ▷ raftState γr.cl id RaftState.init ∗ ▷ walHistH h [] true ∗
+      ∃ (γw : GName) (md : Perennial.EtcdGrove.Robust.WalMeta),
+        ghostVar γw (1 : Qp).half (Perennial.EtcdGrove.Robust.WalAbs.made md [] 0) ∗
+        ghostVar γw (1 : Qp).half (Perennial.EtcdGrove.Robust.WalAbs.made md [] 0) ∗
       ∀ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ -∗
+        ⌜νk.ab = walAbsPartK γw md ∧ νk.rk = 0⌝ -∗ walHandedK νk γw md -∗
         rnDurInvK γr id νk h -∗ rnWalViewKF νk rnViewK0 true -∗ token νk.tk -∗ token νk.ν.stop ={∅, ⊤}=∗ Qa νk)
 
 /-- **The generic lend**: a persistent read accessor and a give make `rnFreshLendK`, its `Qr` the lender's resources. -/
@@ -429,9 +433,14 @@ theorem compLendGive (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
       memberInvR (compX C id N.c n.g n.γrl) Cc KBn KBs N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γnm n.γds w ∗
           compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
+      -- (ruling (C), WAL lead 6, 2026-12-13) the two halves of the WAL's abstract state the handed allocation takes
+      (∃ (γw : GName) (md : Perennial.EtcdGrove.Robust.WalMeta),
+        ghostVar (GF := etcdDistGF) γw (1 : Qp).half (Perennial.EtcdGrove.Robust.WalAbs.made md [] 0) ∗
+        ghostVar (GF := etcdDistGF) γw (1 : Qp).half (Perennial.EtcdGrove.Robust.WalAbs.made md [] 0)) -∗
       rnLendGive γr id h x sd Ph (fun νk => iprop(rnWalViewKF νk rnViewK0 true ∗ Ph)) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iintro #Hsl #Hmi #Hws
+  iintro #Hsl #Hmi #Hws Hab
+  icases Hab with ⟨%γw, %md, Hab1, Hab2⟩
   iunfold rnLendGive
   iintro Hph Hnc
   unfold memberInvR compX s0SrvK
@@ -482,7 +491,9 @@ theorem compLendGive (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF �
       iframe Hnc
       rw [hγ]
       iframe Hr Hhist
-      iintro %νk %Hνk #Hdur Hwv Htk' Hstop
+      iexists γw, md
+      iframe Hab1 Hab2
+      iintro %νk %Hνk %- - #Hdur Hwv Htk' Hstop
       imod Hclm0 with -
       imod Hcls $$ [Hlc Htk Hhs Hwk Hr2 Htk' Hstop] with -
       · inext
@@ -545,12 +556,16 @@ theorem compLend (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDistGF → W
       memberInvR (compX C id N.c n.g n.γrl) Cc KBn KBs N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γnm n.γds w ∗
           compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
+      -- (ruling (C), WAL lead 6, 2026-12-13) the two halves of the WAL's abstract state the handed allocation takes
+      (∃ (γw : GName) (md : Perennial.EtcdGrove.Robust.WalMeta),
+        ghostVar (GF := etcdDistGF) γw (1 : Qp).half (Perennial.EtcdGrove.Robust.WalAbs.made md [] 0) ∗
+        ghostVar (GF := etcdDistGF) γw (1 : Qp).half (Perennial.EtcdGrove.Robust.WalAbs.made md [] 0)) -∗
       Ph -∗
       rnFreshLendK γr id h x sd Ph (fun νk => iprop(rnWalViewKF νk rnViewK0 true ∗ Ph)) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iintro #Hsl #Hmi #Hws Hph
+  iintro #Hsl #Hmi #Hws Hab Hph
   ihave #Hrd := compLendRead C id walA L N n Cc KBn KBs γtm γtw γr x h Ph hγ hPh $$ Hsl Hmi Hws
-  ihave Hgv := compLendGive C id walA L N n Cc KBn KBs γtm γtw γr x h sd Ph hγ hwa hPh $$ Hsl Hmi Hws
+  ihave Hgv := compLendGive C id walA L N n Cc KBn KBs γtm γtw γr x h sd Ph hγ hwa hPh $$ Hsl Hmi Hws Hab
   iapply rnFreshLendK_of γr id h x sd Ph _ $$ Hrd Hgv Hph
 
 /-- **`compLend` as `newRaftNode`'s WAL row** (`rnBootWal … (some (compRNLend L x Ph)) .fresh`). -/
@@ -564,6 +579,10 @@ theorem compLend_bootWal (C : MemberCl) (id : w64) (walA : GooseLocalGS etcdDist
       memberInvR (compX C id N.c n.g n.γrl) Cc KBn KBs N.γwf N.c.γf γtm n.γnm n.γhw n.γds -∗
       walStore (L := atCtx L) walStoreN n.γw (fun w => iprop(walRepR n.a n.γk n.γhw n.γnm n.γds w ∗
           compWalLife N.γwf n.γbn n.γpn n.g.γwt w)) (token (GF := etcdDistGF) γtw) -∗
+      -- (ruling (C), WAL lead 6, 2026-12-13) the two halves of the WAL's abstract state the handed allocation takes
+      (∃ (γw : GName) (md : Perennial.EtcdGrove.Robust.WalMeta),
+        ghostVar (GF := etcdDistGF) γw (1 : Qp).half (Perennial.EtcdGrove.Robust.WalAbs.made md [] 0) ∗
+        ghostVar (GF := etcdDistGF) γw (1 : Qp).half (Perennial.EtcdGrove.Robust.WalAbs.made md [] 0)) -∗
       Ph -∗ rnBootWal γr id h sd (some (compRNLend L x Ph)) .fresh :=
   compLend C id walA L N n Cc KBn KBs γtm γtw γr x h sd Ph hγ hwa hPh
 

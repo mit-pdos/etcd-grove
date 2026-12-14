@@ -30,6 +30,7 @@ soundness.)
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RbUpdS
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Recover
@@ -271,14 +272,17 @@ Why it is true of the Go code (`newLessor`, `initAndRecover`, `runLoop`, at the 
   readers' names' seventh, `γr.2.2.2.2.2.2.1`): `newLessor` leaves `demotec` nil (the struct literal
   names no `demotec`, `lessor.go:225-242`), so a ghost variable allocated at `chan.nil`, half in the
   lock's guard, half in the invariant `demoteOuter` (allocated here, at `nil`: its left disjunct).
-  Ghost state only; `Promote` and `Demote` (both proved) keep it. -/
+  Ghost state only; `Promote` and `Demote` (both proved) keep it. (D11 (b) step (ii) slice 4, ledger R-bk `d797074fd69`, confirmed by E `bb4a76ab190`: at the batch
+lock's view-indexed client resource `Pr`, with the caller's one-shot update `rbUpdS Pr S bk bk'` to the part's
+end contents, spent under the lock just before the `Unlock`; callers at `Pr := True` take `rbUpdS_true`.) -/
 abbrev lease.NewLessor.spec : Prop :=
   ∀ (lg : Loc) (cl : GoInterface) (cfg : go_etcd_io.etcd.server.v3.lease.LessorConfig)
     (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp) (GA : w64 → IProp GF)
     (S : GoString → Prop) (r : GMap GoString backend.BktData) (mono : Bool)
     (recs : List (w64 × w64 × w64)) (reqOf : w64 → w64) (Lr : List w64)
     (Wl : GName → List w64 → Nat → IProp GF) (Wlp : GName → w64 → Nat → IProp GF) (Wlg : GName → w64 → Nat → Rat → IProp GF)
-    (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF),
+    (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF)
+    (Pr : GMap GoString backend.BktData → IProp GF),
   S go!"lease" → mvcc.leaseParams d.P →
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →
   (∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) → Lr.Perm (recs.map (·.1)) → (∀ x ∈ recs, x.2.2 = W64 0) →
@@ -289,11 +293,12 @@ abbrev lease.NewLessor.spec : Prop :=
       ⌜sint.Z cfg.leaseRevokeRate' = 0 ∨
         (995 ≤ sint.Z cfg.leaseRevokeRate' ∧ sint.Z cfg.leaseRevokeRate' ≤ 1333333333)⌝ ∗
       lease.clusterOk cl ∗
-      backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ ownToks d.γB.wb 2 ∗
+      backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.bOpen d.γB qo ∗ ownToks d.γB.wb 2 ∗
       backend.rbPart d.γB S r ∗ □ ([∗list] id ∈ recs.map (·.1), GA id) ∗
       □ (∀ (γl : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
         Wt γl id (sint.Z (lease.grantTTL cfg.MinLeaseTTL' tr))) ∗
-      ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
+      ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
+      backend.rbUpdS Pr S r (r.insert go!"lease" ((r.lookup go!"lease").getD ∅)) }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.NewLessor)) (Val #lg))
       (Val #(interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be)))
@@ -327,7 +332,8 @@ abbrev lease.NewLessor.specAt : Prop :=
     (S : GoString → Prop) (r : GMap GoString backend.BktData) (mono : Bool)
     (recs : List (w64 × w64 × w64)) (reqOf : w64 → w64) (Lr : List w64) (γl : GName)
     (Wl : GName → List w64 → Nat → IProp GF) (Wlp : GName → w64 → Nat → IProp GF) (Wlg : GName → w64 → Nat → Rat → IProp GF)
-    (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF),
+    (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF)
+    (Pr : GMap GoString backend.BktData → IProp GF),
   S go!"lease" → mvcc.leaseParams d.P →
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →
   (∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) → Lr.Perm (recs.map (·.1)) → (∀ x ∈ recs, x.2.2 = W64 0) →
@@ -338,12 +344,13 @@ abbrev lease.NewLessor.specAt : Prop :=
       ⌜sint.Z cfg.leaseRevokeRate' = 0 ∨
         (995 ≤ sint.Z cfg.leaseRevokeRate' ∧ sint.Z cfg.leaseRevokeRate' ≤ 1333333333)⌝ ∗
       lease.clusterOk cl ∗
-      backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ ownToks d.γB.wb 2 ∗
+      backend.isBackend d.γB d.P W Pk d.be Pr ∗ backend.bOpen d.γB qo ∗ ownToks d.γB.wb 2 ∗
       backend.rbPart d.γB S r ∗ □ ([∗list] id ∈ recs.map (·.1), GA id) ∗
       □ (∀ (γl : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
         Wt γl id (sint.Z (lease.grantTTL cfg.MinLeaseTTL' tr))) ∗
       ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗
-      ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl }}
+      ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl ∗
+      backend.rbUpdS Pr S r (r.insert go!"lease" ((r.lookup go!"lease").getD ∅)) }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.lease.NewLessor)) (Val #lg))
       (Val #(interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be)))

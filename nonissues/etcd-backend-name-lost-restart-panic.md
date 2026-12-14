@@ -25,7 +25,7 @@ until an operator intervenes. Before the first local snapshot the restart replay
 index `0`, as `bbolt-create-dir-not-synced.md` says; after it, it does not.
 
 **Why not an issue:** it relies on what `fsync(2)` disclaims (a file's fsync making its directory entry
-durable); not observable on C (ext4's `fdatasync` of the new file commits the journal transaction that created
+durable); not observable on the stock-ext4 configuration (ext4's `fdatasync` of the new file commits the journal transaction that created
 its name: measured for bbolt's `Open`, `bbolt-create-dir-not-synced.md`), and a test that drops the entry
 needs a fault-injecting file system (`/dev`). Fixed in the goosed fork (2026-12-09, `upamanyus/etcd` `ffcd2bf`
 on `goose-lean-unsaved-crc/2026-12-09`, pending the pin bump): `bootstrapBackend` fsyncs `member/snap` right

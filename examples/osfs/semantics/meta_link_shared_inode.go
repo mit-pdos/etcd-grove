@@ -42,9 +42,9 @@ import (
 // order (fs-v2-r5.md, B1, for create/rename/unlink), so a crash can keep
 // the first and not the second, and never the second alone. Measured live
 // (meta_link_test.go, TestLinkSharedInode: after the link one inode, nlink 2
-// for both names; after the removal nlink 1, the bytes kept; PASS on C
-// through run-models-on-c.sh, fk-lean2, Linux 7.0.0-1017-aws, 2026-11-28).
-// The crash states, measured on C (notes/axiom-review/fs-link/results.md:
+// for both names; after the removal nlink 1, the bytes kept; PASS on the stock-ext4 configuration
+// through run-models-on-stock-ext4.sh, fk-lean2, Linux 7.0.0-1017-aws, 2026-11-28).
+// The crash states, measured on the stock-ext4 configuration (notes/axiom-review/fs-link/results.md:
 // link.sh snapsave, five runs, 134 crash points, 0 violations): {}, {tmp},
 // {tmp, fn} as one inode with nlink 2 and the stream (after the link's
 // commit, before the unlink's, in the four runs where they committed

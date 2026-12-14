@@ -1,9 +1,9 @@
-# Review, round 6: the trusted base of branch `fs-v2` on configuration C
+# Review, round 6: the trusted base of branch `fs-v2` on the stock-ext4 configuration
 
 **Date:** 2026-11-10. **Reviewed:** branch `fs-v2` at `cea8cc1430` (round 5's fixes `19a6667efc`
-and dispositions), on configuration C (`fs-config/README.md`; every experiment below made its
+and dispositions), on the stock-ext4 configuration (`fs-config/README.md`; every experiment below made its
 filesystem with `fs-config/mkfs-mount.sh` and passed `fs-config/check.sh`; crash images recovered
-with `c_recover`). In scope, as rounds 4-5: the top-level statements (`bboltfs/Results.lean`'s
+with `stock_recover`). In scope, as rounds 4-5: the top-level statements (`bboltfs/Results.lean`'s
 `bootCrashSafety` over `BootNoTear.lean`, `crashlog/Results.lean`,
 `walfs/{Results,SegLogResults,DirSwapResults}.lean`) and their Go programs; the semantics
 `GooseLang/Ext/Fs/{Impl,Tree,Paths,Lookup,FilteredSem,AdequacyS,NoTear}.lean`; the models
@@ -20,12 +20,12 @@ of the theorem (they narrow what it covers), not runs that a theorem's conclusio
 
 ## Verdict
 
-**No run on C found whose outcome a top-level theorem's conclusion excludes; but NoTear's
+**No run on the stock-ext4 configuration found whose outcome a top-level theorem's conclusion excludes; but NoTear's
 program assumption is false of minibolt, so `bootCrashSafety`'s premise is false of minibolt's
-real runs on C, and the machine assumption is not something Linux provides.** minibolt's write
+real runs on the stock-ext4 configuration, and the machine assumption is not something Linux provides.** minibolt's write
 buffers are not the heap objects round 5's argument is about: go1.27.3's escape analysis puts every
 one of them on the goroutine stack, where they sit at `addr % 4096 = 0xd10` (commit) and `0xda8`
-(init) in a plain `main` (A1, measured with `strace`). With that buffer offset, a pwrite on C under
+(init) in a plain `main` (A1, measured with `strace`). With that buffer offset, a pwrite on the stock-ext4 configuration under
 compaction commits a prefix ending 952 bytes into the file page (14 in 30 s, A1); every such commit
 violates `NoTearCrash` if a crash or a process kill finds it, and the window is not only
 microseconds (`balance_dirty_pages` can sleep inside it, and a fatal signal there ends the write at
@@ -39,11 +39,11 @@ device allows (C1, 13 scenarios, 867 images); readdir racing inserts and htree c
 
 | # | severity | finding | evidence |
 |---|---|---|---|
-| A1 | too-strong assumption (premise of `bootCrashSafety` false of minibolt's runs) | NoTear's program assumption "minibolt's buffers are size-class aligned" is false: all five write buffers are stack-allocated (`does not escape`), at `0xd10`/`0xda8` mod 4096; under compaction such a write commits a mid-page prefix (cut at 752/952 bytes) | **tested on C** (`addr/`, `tear/`), compiler output |
-| A2 | too-strong assumption (machine assumption ii: honestly labelled, frequency evidence only) and doc (`NoTear.lean`, `notear.go`) | (ii) not excluded by Linux, not observed in 7.1·10⁸ aligned pages; the torn window includes `balance_dirty_pages_ratelimited` (may sleep under dirty throttling, while writeback runs) and a fatal-signal check, so a SIGKILL there ends the write at a mid-page cut: "a fatal signal is checked between folios, never inside one" is false; the not-uptodate path also commits a mid-page prefix (retry with `bytes = copied`) | kernel source (`mm/filemap.c:4313-4381`, `fs/ext4/inode.c:3292`); **tested on C** (`tear/`, aligned: 0 mid-page cuts) |
+| A1 | too-strong assumption (premise of `bootCrashSafety` false of minibolt's runs) | NoTear's program assumption "minibolt's buffers are size-class aligned" is false: all five write buffers are stack-allocated (`does not escape`), at `0xd10`/`0xda8` mod 4096; under compaction such a write commits a mid-page prefix (cut at 752/952 bytes) | **tested on the stock-ext4 configuration** (`addr/`, `tear/`), compiler output |
+| A2 | too-strong assumption (machine assumption ii: honestly labelled, frequency evidence only) and doc (`NoTear.lean`, `notear.go`) | (ii) not excluded by Linux, not observed in 7.1·10⁸ aligned pages; the torn window includes `balance_dirty_pages_ratelimited` (may sleep under dirty throttling, while writeback runs) and a fatal-signal check, so a SIGKILL there ends the write at a mid-page cut: "a fatal signal is checked between folios, never inside one" is false; the not-uptodate path also commits a mid-page prefix (retry with `bytes = copied`) | kernel source (`mm/filemap.c:4313-4381`, `fs/ext4/inode.c:3292`); **tested on the stock-ext4 configuration** (`tear/`, aligned: 0 mid-page cuts) |
 | S1 | simplification (the proposed fix) | drop NoTear from `bootCrashSafety` and restore round 1's P1 (a torn meta slot does not validate), which minibolt's FNV checksum gives whatever the cut; or, keeping NoTear, make minibolt's buffers escape (heap, size-class aligned) and keep (ii) as an assumption | reasoned; Go source |
-| C1 | (no finding) journal order and `commitAll` under device reordering | round 5's 13 scenarios replayed with every write since the last flush kept or dropped at random (8 subsets per crash point): 0 violations in 867 images; no C behaviour outside the start-order rule found, and the rule's extra freedom only concerns overlapping calls, which no client makes | **tested on C** (`reorder/`), kernel source |
-| D1 | (no finding) readdir racing inserts | getdents64 through 512/2048-byte buffers while 200-5000 names are created (linear-to-htree conversion, leaf splits): no name returned twice, none missed (12 runs) | **tested on C** (`readdir/`) |
+| C1 | (no finding) journal order and `commitAll` under device reordering | round 5's 13 scenarios replayed with every write since the last flush kept or dropped at random (8 subsets per crash point): 0 violations in 867 images; no the stock-ext4 configuration behaviour outside the start-order rule found, and the rule's extra freedom only concerns overlapping calls, which no client makes | **tested on the stock-ext4 configuration** (`reorder/`), kernel source |
+| D1 | (no finding) readdir racing inserts | getdents64 through 512/2048-byte buffers while 200-5000 names are created (linear-to-htree conversion, leaf splits): no name returned twice, none missed (12 runs) | **tested on the stock-ext4 configuration** (`readdir/`) |
 | D2 | (no finding) `O_TRUNC` racing reads and maps | reasoned from `ext4_setattr` and `filemap_read`: a racing read returns a prefix of the old bytes or nothing, a racing mapped load is stuck in the model when after the step; no client opens with `O_TRUNC` | kernel source |
 | D3 | doc-only | `NoTear.lean`/`BootNoTear.lean`/`notear.go`: "size classes 44 and 59", "the 4096-byte second half of one" (it is the second page, `buf[pageSize:2*pageSize]`, and the first, `buf[:pageSize]`); "a fatal signal … never inside one"; `bboltfs/README.md` still states P1 as "the premise of the crash property", and "a killed process loses nothing" (A2: a SIGKILL can leave a torn page in the cache) | read |
 
@@ -76,7 +76,7 @@ frame layout gives it (8- or 16-byte aligned). `os.File.WriteAt` → `poll.FD.Pw
 `syscall.Pwrite` does not leak its slice. Goroutine stacks start on 8 KiB runtime pages and a frame's
 offset from the stack top is fixed per call path, so each write site has a fixed `addr % 4096`.
 Measured (`addr/addr.sh`: `BootMinibolt` called from a plain `main`, 200 boots under `strace -e
-raw=pwrite64`, on a C filesystem):
+raw=pwrite64`, on a stock-ext4 filesystem):
 
 ```
 pwrite64 len  4096  off%4096 0  addr%4096 0xd10  x399   (commit's data and meta pages)
@@ -88,7 +88,7 @@ pwrite64 len 16384  off%4096 0  addr%4096 0xda8  x1     (init's first)
 `0xce0`.) So the program assumption is false of minibolt: each write's source crosses a page
 boundary 752 bytes in (`4096 - 0xd10`), and init's at 600, 4696, 8792, 12888.
 
-**What C then does.** Round 5's A1 measured that program-written, misaligned source memory is
+**What the stock-ext4 configuration then does.** Round 5's A1 measured that program-written, misaligned source memory is
 absent now and then under compaction, and the copy commits the prefix up to the source boundary.
 Here with minibolt's own offset (`tear/run.sh /tmp/r6t 3144 4096 30`: `0xc48`, the test binary's
 commit offset; a 64 MiB cached file; a loop writing `/proc/sys/vm/compact_memory`):
@@ -99,7 +99,7 @@ skew 3144, wsize 4096: 3322880 writes (addr % 4096 = 0xc48)
 ```
 
 14 writes in 30 s committed a 952-byte prefix of a page (a cut inside sector 1) before the rest.
-Compaction runs on C without the loop (kcompactd, `vm.compaction_proactiveness = 20`, direct
+Compaction runs on the stock-ext4 configuration without the loop (kcompactd, `vm.compaction_proactiveness = 20`, direct
 compaction for any high-order allocation on the machine); the loop makes it frequent. Each such
 commit is a state `NoTearCrash` excludes: the folio is unlocked and dirty with bytes
 `[0, 952)` new and `[952, 4096)` old, writeback or another process's `sync` can write it (round 4,
@@ -107,8 +107,8 @@ N1), and a crash (or a kill, A2) before minibolt's `fdatasync` finishes leaves i
 
 **Consequence.** `bootCrashSafety` is not refuted: its premise is a hypothesis on the executions,
 and its conclusion holds of the runs satisfying it. But the claim made for it ("minibolt's real
-runs on C satisfy the no-tear premises", `BootNoTear.lean`) is false: a run of minibolt in which
-compaction hits a write's source and a crash follows within the window is a real run on C the
+runs on the stock-ext4 configuration satisfy the no-tear premises", `BootNoTear.lean`) is false: a run of minibolt in which
+compaction hits a write's source and a crash follows within the window is a real run on the stock-ext4 configuration the
 theorem says nothing about. minibolt itself survives these runs: its meta (bytes 16-80 of the page)
 and its data page's header and value (bytes 0-24) are in sector 0, which a source-boundary cut at
 752 or 952 leaves whole; but a mid-copy cut (A2) can fall inside sector 0, and then only the FNV
@@ -117,7 +117,7 @@ checksum protects the boot (P1).
 ### A2 (too-strong assumption, doc): the machine assumption, and how long the torn window lasts
 
 **The claim.** `NoTear.lean`: "Machine assumption: no source page is unmapped while the copy is
-inside it … Linux does not exclude it; on C it was not seen in 3·10⁶ aligned writes under forced
+inside it … Linux does not exclude it; on the stock-ext4 configuration it was not seen in 3·10⁶ aligned writes under forced
 compaction. Assumed." And: "A fatal signal is checked between folios, never inside one: it cuts a
 write at a page boundary."
 
@@ -167,7 +167,7 @@ without it.
 
 ### S1 (simplification, the proposed fix): drop NoTear; minibolt's checksum is enough
 
-NoTear now needs two assumptions beyond C, one false of minibolt (A1) and one Linux does not
+NoTear now needs two assumptions beyond the stock-ext4 configuration, one false of minibolt (A1) and one Linux does not
 provide (A2), to rule out a state that minibolt's design already tolerates: a meta slot whose
 sector is torn fails `Validate` (magic, version, FNV-64a of the first 56 bytes) unless the mixture
 collides, and then `Open` uses the other slot, which is durable (`Commit` writes slot `txid % 2`
@@ -195,7 +195,7 @@ after the previous commit's `fdatasync`). That is round 1's P1, still the premis
 **The rules.** `Tree.lean:107` (`Follows log x y := y < x ∧ ∃ ex, log[x]? = some ex ∧ y < ex.start`),
 `Impl.lean:502` (`commitAll`: every logged entry committed), `:707` (`DirSync`).
 
-**Reasoned.** (1) Does C keep a call `x` without a call `y` that took effect before `x` began? `y`'s
+**Reasoned.** (1) Does the stock-ext4 configuration keep a call `x` without a call `y` that took effect before `x` began? `y`'s
 handle joined a transaction `Ty` before `y` became visible (ext4 creates its handle before
 `d_instantiate_new`; `d_move` is after the rename's handle stops), `x`'s handle starts after `x`
 began, so in a transaction no earlier than `Ty`; jbd2 replays whole transactions in order. No. (2)
@@ -205,10 +205,10 @@ directory is `ext4_force_commit` (`fs/ext4/fsync.c:120-121`), which commits the 
 has its handle in that transaction or an earlier one. A call taking effect while the fsync waits
 may join the next transaction; the model's `DirSync` step can be placed at the point the
 transaction is locked, before that call's step, since `DirSync` changes nothing else a thread can
-observe. Sound. (3) What the rule permits that C forbids: two overlapping calls kept in either
-combination (C serializes same-directory calls by `i_rwsem`, and an `x` whose handle is in `T1` can
+observe. Sound. (3) What the rule permits that the stock-ext4 configuration forbids: two overlapping calls kept in either
+combination (the stock-ext4 configuration serializes same-directory calls by `i_rwsem`, and an `x` whose handle is in `T1` can
 be kept without a `y` that took effect first but whose handle opened after `T1` closed is also
-possible on C). The clients' metadata calls are on one thread (`Sequential`, `Crash.lean`'s
+possible on the stock-ext4 configuration). The clients' metadata calls are on one thread (`Sequential`, `Crash.lean`'s
 `follows_seq`), so the kept set is a prefix by the rule itself; no proof leans on another route.
 
 **Measured.** Round 5 replayed `dm-log-writes` logs in completion order only (its "Limits"). A
@@ -223,7 +223,7 @@ one), recovered by a kernel mount and checked with round 5's checkers:
 | `segdir`, `dirswap`, `crashlog`, `replace`, `overlap`, `xrename` (meta) | 27, 27, 24, 19, 31, 31 | 75, 75, 69, 53, 95, 95 | 0 |
 | `trunc-race`, `shrink`, `falloc0`, `keep-past`, `gap`, `seglog`, `grow-sync` (data) | 20, 19, 19, 23, 19, 24, 26 | 55, 53, 52, 64, 46, 71, 64 | 0 |
 
-Device reordering between flushes is inside C's device clause ("honours cache flushes": nothing
+Device reordering between flushes is inside the stock-ext4 configuration's device clause ("honours cache flushes": nothing
 more is promised between them), and the model holds under it.
 
 ### D1 (measured, no finding): readdir racing inserts
@@ -239,7 +239,7 @@ client that reads a directory (walfs's `readNames`) does not change it meanwhile
 
 ### D2 (reasoned, no finding): `O_TRUNC` racing reads and mappings
 
-`OpenEffect` truncates in the open's one step, without `FtruncateStart`'s `¬ BusyAt`. On C,
+`OpenEffect` truncates in the open's one step, without `FtruncateStart`'s `¬ BusyAt`. On the stock-ext4 configuration,
 `do_truncate` holds `i_rwsem`, so it serializes with a buffered write (whose two model steps can
 be placed on either side). `ext4_setattr` sets `i_size` to 0 and removes the folios under
 `invalidate_lock`; a racing `filemap_read` either copies folios it had already referenced (old
@@ -262,9 +262,9 @@ model; one before it reads the old byte in both. No client opens with `O_TRUNC`.
 
 - Journal order, `commitAll`, durable zeros under device reordering: C1.
 - Readdir under concurrent inserts: D1.
-- `NoTearStep`'s returned count: a successful `pwrite` on C returns the whole length after a short
+- `NoTearStep`'s returned count: a successful `pwrite` on the stock-ext4 configuration returns the whole length after a short
   copy (the loop faults the source in and finishes); a short return needs an error after something
-  was written, which on C is only the fatal signal of A2 (the process then never sees the count),
+  was written, which on the stock-ext4 configuration is only the fatal signal of A2 (the process then never sees the count),
   `ENOSPC`/`EDQUOT` from a later folio's `write_begin` (a page boundary), or `EFAULT` (no Go buffer).
   So the step premise holds of every return a Go program sees; only the crash premise fails (A1/A2).
 - Escape changes under the trusted models: Goose's `make` is a heap allocation of the model, whose
@@ -284,11 +284,11 @@ model; one before it reads the old byte in both. No client opens with `O_TRUNC`.
 
 | # | severity | what | evidence | fix |
 |---|---|---|---|---|
-| A1 | too-strong assumption | minibolt's buffers are stack-allocated, `addr % 4096` = `0xd10`/`0xda8`: the program assumption is false, and under compaction its writes commit a mid-page prefix (14 in 30 s at its offset) | tested on C; compiler output | S1 |
-| A2 | too-strong assumption, doc | (ii) not provided by Linux, not observed (0 in 7.1·10⁸ aligned pages); the torn window includes dirty throttling and a fatal-signal exit; the not-uptodate path tears too | kernel source; tested on C | S1; reword |
+| A1 | too-strong assumption | minibolt's buffers are stack-allocated, `addr % 4096` = `0xd10`/`0xda8`: the program assumption is false, and under compaction its writes commit a mid-page prefix (14 in 30 s at its offset) | tested on the stock-ext4 configuration; compiler output | S1 |
+| A2 | too-strong assumption, doc | (ii) not provided by Linux, not observed (0 in 7.1·10⁸ aligned pages); the torn window includes dirty throttling and a fatal-signal exit; the not-uptodate path tears too | kernel source; tested on the stock-ext4 configuration | S1; reword |
 | S1 | simplification | drop NoTear and use P1 (minibolt's checksum), or make the buffers heap-aligned and keep (ii) as a frequency claim | reasoned | — |
-| C1 | none | start-order rule and `commitAll` hold under device reordering: 867 images, 0 violations | tested on C | — |
-| D1 | none | readdir racing inserts/htree conversion: 0 duplicates in 12 runs | tested on C | — |
+| C1 | none | start-order rule and `commitAll` hold under device reordering: 867 images, 0 violations | tested on the stock-ext4 configuration | — |
+| D1 | none | readdir racing inserts/htree conversion: 0 duplicates in 12 runs | tested on the stock-ext4 configuration | — |
 | D2 | none | `O_TRUNC` races covered | kernel source | — |
 | D3 | doc-only | NoTear docs; README's P1 and "a killed process loses nothing" | read | reword |
 

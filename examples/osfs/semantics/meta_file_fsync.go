@@ -32,12 +32,12 @@ import (
 // a file descriptor for the directory is also needed." The trusted semantics
 // promise nothing the documentation disclaims (the PI, 2026-12-09: "if fsync
 // explicitly says that's not guaranteed, then our specs should not guarantee
-// it"). Configuration C does commit the creation (measured, 2026-12-04:
+// it"). The stock-ext4 configuration does commit the creation (measured, 2026-12-04:
 // notes/axiom-review/fs-newname/results.md, ext4's i_datasync_tid), and from
 // 2026-12-04 to 2026-12-09 the model promised it (OsState.commitCreated,
 // reviewed in notes/axiom-review/fs-fsync-newname-review.md); a measurement
-// of C is not enough to promise what the interface disclaims. The model is
-// weaker than C here, which is sound. Programs that relied on it: bbolt's
+// of the stock-ext4 configuration is not enough to promise what the interface disclaims. The model is
+// weaker than the stock-ext4 configuration here, which is sound. Programs that relied on it: bbolt's
 // Open (never syncs the directory: the caller's job,
 // nonissues/bbolt-create-dir-not-synced.md) and our examples
 // examples/bbolt/etcdapi and examples/bbolt/netscw, which now sync the

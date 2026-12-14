@@ -75,7 +75,8 @@ set_option maxHeartbeats 0 in
 component `C`; until then `wp_proofOff` and `wp_proofOn`, one per mode): the views at `C.isOn`,
 the read side from the component's row (`acRes_read`), the compactor's run with auth off only
 (`compactorRun`), `run` from `isServerRunC C`. -/
-theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
+theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
+    (links : ReadNames → Nat → GName → TLink GF)
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZS : zap.String.spec (GF := GF) (hG := hG))
@@ -93,7 +94,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     (hVS : semver.Version.String.spec (GF := GF) (hG := hG))
     (hVC : version.Cluster.spec (GF := GF) (hG := hG))
     (hGW : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG))
-    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) lent IL)
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) lent IL links)
     (hAW : EtcdServer.ApplyWait.spec (GF := GF) (hG := hG))
     (hDone : EtcdServer.Done.spec (GF := GF) (hG := hG))
     (hStop : EtcdServer.Stopping.spec (GF := GF) (hG := hG))
@@ -106,8 +107,8 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     (hRI : raftNode.ReadIndex.spec (GF := GF) (hG := hG))
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
-    EtcdServer.start.spec (GF := GF) (hG := hG) lent IL := by
-  intro K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+    EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links := by
+  intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
   let C : AuthC := .on γa
   wp_start as ⟨%hC, Hb⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
@@ -345,9 +346,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   subst Hclveq
   -- (AR-8) the apply thread's share of the cluster's version slot, borrowed from its built resources
   -- (the apply loop not started yet) for the three `ClusterVersion()` calls, given back after them
-  ihave ⟨Hva, HBrBack⟩ := srvBuiltRestartRL_verApp HenvF _ _ _ _ _ _ _ _ _ $$ HBr
-  iunfold membership.rcVerApp at Hva
-  icases Hva with ⟨%γv, %bv, Htok⟩
+  ihave ⟨%γv, %bv, Htok, HBrBack⟩ := srvBuiltRestartRL_verApp HenvF _ _ _ _ _ _ _ _ _ $$ HBr
   ihave Htok : membership.rcVerTok (GF := GF) fv.cluster (some (γv, bv)) $$ [Htok]
   · rw [membership.rcVerTok_some]; iexact Htok
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
@@ -454,8 +453,8 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     wp_auto
     wp_join_done
   -- (AR-8) the version share back to the apply thread's resources
-  ihave HBr := HBrBack $$ [Htok]
-  · iunfold membership.rcVerApp; iexists γv, bv; rw [← membership.rcVerTok_some]; iexact Htok
+  ihave HBr := HBrBack $$ %bv [Htok]
+  · rw [← membership.rcVerTok_some]; iexact Htok
   -- `GoAttach`'s protocol
   icases ownStopChan_pending_unknown _ _ _ $$ Hsg with ⟨Hsg, #HsgU⟩
   ihave #HrP := srvRevokeBuilt_raftPool s E $$ Hrvkb
@@ -476,7 +475,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     iexact Hslot
   -- the views `run` needs
   ihave #HkviM := (srvKVInvsM_C (GF := GF) C s E γr).2 $$ Hkvi
-  ihave #Hsrv : isServerC C s γ ci TM E { ρ with wait := γw } γr $$ []
+  ihave #Hsrv : isServerC C s γ ci TM E { ρ with wait := γw } γr (links γr k0 ρ.lw) $$ []
   · iunfold isServerC
     iframe Hci
     isplitr
@@ -557,7 +556,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   icases srvSnapOwnL_ro lent s ci E γr γ _ $$ Hso with ⟨Hso, #Hsnapb⟩
   have hg₀ : ai₀ + W64 γn.a0.length = g₀ := by obtain ⟨-, -, h⟩ := Hlo; word
   rw [hg₀]
-  ihave Hstart : srvRestartAtRL lent C s γ ci b E γr ai₀ c₀ x₀ γw γn.a0 (W64 P.length) γn.t0 ρ.lw $$
+  ihave Hstart : srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw γn.a0 (W64 P.length) γn.t0 ρ.lw $$
       [Hth Hbe Hca Hrt Halg Hbm Hrdk Hbo Hua Hkv HRA Hres Hrdat Hao Hkr Hrest Hap Hfs Htok Hwg1 HRD Hso]
   · iunfold srvRestartAtRL
     iexists st₀, a, t, f, g₀, sa₀
@@ -742,7 +741,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   -- ghost log `γn.a0`, rows 6 and 7 from row 8 in the raft node (Q38 (a), `srvRunRows_of_rn`)
   ihave %Hrows := srvRunRows_of_rn Er γn (srvRAddr s) $$ Hrn
   ihave %Hrmode := isRaftNode_mode Er γn (srvRAddr s) $$ Hrn
-  ihave HRr : srvRunRestartRL lent C s γ ci b E { ρ with wait := γw } γr Er γn ai₀ at₀ c₀ x₀ γw
+  ihave HRr : srvRunRestartRL lent C s γ ci b E { ρ with wait := γw } γr k0 Er γn ai₀ at₀ c₀ x₀ γw
       $$ [Hsnap Hstart Hloop Happly]
   · iunfold srvRunRestartRL
     iexists γn.a0, P
@@ -758,7 +757,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   wp_apply wp_fork_tok_body $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh
       Hwth Hwtl Hskeep]
   · iintro Htok
-    wp_apply hRun K s γ ci TM C E { ρ with wait := γw } γr Er γn γg γcx γd
+    wp_apply hRun K s γ ci TM C E { ρ with wait := γw } γr k0 Er γn γg γcx γd
       ⟨vr.errorc, stc, dch, cancel, vr.compactor, vr.stats, lcn⟩ b ai₀ at₀ c₀ x₀ cfgk.DataDir' cs
       $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh Hwth Hwtl Hskeep Htok]
       as Htok
@@ -846,6 +845,44 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
   iintro ⟨#Hl, Hslot⟩
   iexists lcn
   iframe Hl Hslot
+
+/-- I-L. The original start proof at the default server link. -/
+theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
+    (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hZS : zap.String.spec (GF := GF) (hG := hG))
+    (hZU : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hWN : wait.New.spec (GF := GF) (hG := hG))
+    (hTL : wait.NewTimeList.spec (GF := GF) (hG := hG))
+    (hTLW : wait.timeList.Wait.spec (GF := GF) (hG := hG))
+    (hTLT : wait.timeList.Trigger.spec (GF := GF) (hG := hG))
+    (hNR : read.NewRead.spec (GF := GF) (hG := hG))
+    (hNN : notify.NewNotifier.spec (GF := GF) (hG := hG))
+    (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
+    (hCl : EtcdServer.Cluster.spec (GF := GF) (hG := hG))
+    (hRCID : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
+    (hIDS : types.ID.String.spec (GF := GF) (hG := hG))
+    (hVS : semver.Version.String.spec (GF := GF) (hG := hG))
+    (hVC : version.Cluster.spec (GF := GF) (hG := hG))
+    (hGW : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG))
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) lent IL)
+    (hAW : EtcdServer.ApplyWait.spec (GF := GF) (hG := hG))
+    (hDone : EtcdServer.Done.spec (GF := GF) (hG := hG))
+    (hStop : EtcdServer.Stopping.spec (GF := GF) (hG := hG))
+    (hLC : EtcdServer.LeaderChanged.spec (GF := GF) (hG := hG))
+    (hFC : EtcdServer.FirstCommitInTermNotify.spec (GF := GF) (hG := hG))
+    (hNRID : EtcdServer.NextRequestID.spec (GF := GF) (hG := hG))
+    (hRT : EtcdServer.RequestTimeout.spec (GF := GF) (hG := hG))
+    (hAI : EtcdServer.AppliedIndex.spec (GF := GF) (hG := hG))
+    (hRSt : raftNode.ReadState.spec (GF := GF) (hG := hG))
+    (hRI : raftNode.ReadIndex.spec (GF := GF) (hG := hG))
+    -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
+    (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
+    EtcdServer.start.spec (GF := GF) (hG := hG) lent IL :=
+  EtcdServer.start.wp_proofLink (lent := lent) (IL := IL) (fun γr _ lw => srvLink γr.raft.raft lw)
+    hLg hInfo hZS hZU hWN hTL hTLW hTLT hNR hNN
+    hMID hCl hRCID hIDS hVS hVC hGW hRun hAW hDone
+    hStop hLC hFC hNRID hRT hAI hRSt hRI hSt
 
 end proof
 

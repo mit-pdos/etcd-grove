@@ -54,10 +54,9 @@ private theorem storeReq_of_storage (γ : StoreNames) (p : PhysNames) (d : KBRea
   iintro ⟨#Hbk, Hrq⟩
   unfold storeReq kbReq
   rw [StoreNames.withPhys_kb, hpk]
-  iapply bkReq_of_commitReqD d.γB d.P d.be (lateW d.gx) Pk X Y
-  iframe Hbk
+  -- (D11 (b) layer 2) the storage's request is the real backend's (`bkReq_of_reqD`)
   iunfold storageReqD at Hrq
-  iexact Hrq
+  iapply bkReq_of_reqD $$ Hrq
 
 /-- (d6 (3b) step 3) The store's synced data at the share's names is the storage's. -/
 private theorem storageSynced_of_store (γ : StoreNames) (p : PhysNames) (d : KBReal) (hpk : p.kb = some d)

@@ -228,6 +228,17 @@ theorem srvFilesRTA_pure {φ : Prop} (dd : GoString) (id : w64) (σ : StorConten
     iapply srvFilesRTA_CHA $$ H
   exact persistent_entails_left h1
 
+/-- (2026-12-12, ledger "SnapPos carried at rest by `walFilesFactsC`") **Every snapshot record of the kept files'
+history is above index 0** (`walFilesRT`'s `walFilesFactsC`). -/
+theorem srvFilesRTA_snapPos (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data)
+    (a : WalA GF) : srvFilesRTA (GF := GF) dd id σ Hs D a ⊢ srvFilesRTA dd id σ Hs D a ∗ ⌜SnapPos Hs⌝ := by
+  have h1 : srvFilesRTA (GF := GF) dd id σ Hs D a ⊢ ⌜SnapPos Hs⌝ := by
+    unfold srvFilesRTA walFilesRT
+    letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+    iintro ⟨⟨%cid, -, %i, %d, -, -, -, -, %hf⟩, -⟩
+    ipureintro; exact hf.1.2.2.2.2.2.2.2.2
+  exact persistent_entails_left h1
+
 /-- **The files of a member's data directory hold `σ` and `D`, as a crash or a stop leaves them**
 (`srvFiles` with the WAL's files `walFilesC`: without the WAL's synced mark at its whole history,
 which a crash keeps at the old mark (`walCrash`'s `m`); nothing on the restart path reads the mark).
@@ -742,7 +753,8 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc) (t : Option Fs.Ino)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none)
-    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (γo : Option backend.BNames := none) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -874,7 +886,7 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- (cluster-writers, 2026-12-08, coordinator-E #84 7525570448) the rows themselves no longer here:
     -- proved (`clusterApplyRest_of`, `ClusterLaws.lean`, of the writers' specs); only the cluster not nil
     "%Hclnn" ∷ ⌜bc.cl' ≠ null⌝ ∗
-    "HclBe" ∷ clusterBeOn bc.cl' d.be ∗
+    "HclBe" ∷ clusterBeOnU bc.cl' d.be (membership.memUrls (memBoot γ.boot)) ∗
     -- [R2c] the cluster's in-memory members, recovered from the backend's buckets (`Finalize`'s `cl.Recover`), the image's
     -- members at its committed log `L` (`bkRestAt`), in place of the boot log's
     -- (F12 (A3)) at the applied prefix's members (`restModelAt`; `restModel`'s at `bootLen ≤ i`, `restModelAt_full`)
@@ -924,14 +936,14 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- token's names (`bootstrap` makes `γA` as `γ0.withPh (futPhys π0 γB)`, `bootstrapBackend.lean`,
     -- and `futPhys` sets them from `γB`): what a `Close` of the backend needs to take the meta
     -- reader's open share back (`applyMeta_share`)
-    "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls⌝ ∗
+    "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P⌝ ∗
     -- (J8a-4, 2026-11-01, the user's decision: `notes/decisions.md`, "J8a-4") the meta reads of a
     -- backend the apply thread opens (`applySnapshot`'s `OpenSnapshotBackend`) at the protocol's
     -- names `π`, over an image whose meta keys are `π.m0`, at its fresh keys and payment rights
     -- (they come back): what `applySnapshot.specSnapM` takes
     "#HmetaSnap" ∷ □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
         -- (keepfix (c), R1f) and the raft-term key the one it was opened with
-        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
         ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
@@ -1011,8 +1023,13 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- the snapshot path's `srvSnapRes`
     "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir') ∗
     -- (AR-10 graceful rows, 2026-12-03; coordinator-E #50 7394149881) the data and member directories as a
-    -- restart's `TouchDirAll`s take them (`srvRestartDirs`), for the graceful image (restart: the restart core keeps the probe claims `TouchDirAll` returns)
-    "HrDirs" ∷ srvRestartDirs cfg.DataDir')
+    -- I-F. The crash store owns the directory names throughout. Plain restart returns the claims.
+    "HrDirs" ∷ (match hw with
+      | none => srvRestartDirs cfg.DataDir'
+      | some _ => ⌜cfg.DataDir'.length < 2 ^ 60⌝) ∗
+    -- (I-B; data-r5 lead 9, ledger "The install ticket indexed by the backend's names") the backend names `γo` names,
+    -- when given, are the opened backend's: the restart contract states its seam's rows at them
+    "%HγBo" ∷ ⌜∀ γ' : backend.BNames, γo = some γ' → d.γB = γ'⌝)
     -- (R-D1, 2026-11-04) no row for the error paths' close: `bootstrappedServer.Close` is
     -- translated and proved (`bootstrappedServer.Close.spec`, one-shot: it takes the backend's whole
     -- open token), and `NewServer`'s proof reassembles what it takes; until then the opaque

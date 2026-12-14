@@ -3,10 +3,10 @@
 package semantics
 
 // Measurements behind the trusted models' Go examples (model_*.go), on
-// configuration C (env_config.go): run-models-on-c.sh makes and mounts a C
+// the stock-ext4 configuration (env_config.go): run-models-on-stock-ext4.sh makes and mounts a stock-ext4
 // filesystem with notes/axiom-review/fs-config/mkfs-mount.sh, checks it with
 // check.sh (its output is the record) and runs these tests in it
-// ($SEMANTICS_C_DIR). Run with plain `go test`, they use a directory under the
+// ($SEMANTICS_STOCK_EXT4_DIR). Run with plain `go test`, they use a directory under the
 // working directory, not $TMPDIR (often a tmpfs).
 
 import (
@@ -24,11 +24,15 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// extDir is a fresh directory under $SEMANTICS_C_DIR (a configuration-C mount made by
-// run-models-on-c.sh) or, if unset, under the working directory, removed after the test.
+// extDir is a fresh directory under $SEMANTICS_STOCK_EXT4_DIR (a stock-ext4 mount made by
+// run-models-on-stock-ext4.sh; its name until 2026-12-13, $SEMANTICS_C_DIR, is still read) or, if
+// unset, under the working directory, removed after the test.
 func extDir(t *testing.T) string {
 	t.Helper()
-	base := os.Getenv("SEMANTICS_C_DIR")
+	base := os.Getenv("SEMANTICS_STOCK_EXT4_DIR")
+	if base == "" {
+		base = os.Getenv("SEMANTICS_C_DIR")
+	}
 	if base == "" {
 		base = "."
 	}
@@ -251,6 +255,207 @@ func TestMkdirAllRemoveAll(t *testing.T) {
 // model_os_mkdirall_above.go: at an existing directory (a root) and at its parent (an
 // ancestor), Stat succeeds with a directory, Mkdir fails with EEXIST and changes nothing, and
 // MkdirAll returns nil.
+// model_os_removeall.go: RemoveAll of a directory read in Go's chunks of 1024 names, with no
+// failure and nothing else touching it, removes everything, whatever its size around the chunk
+// size: the model's passes end only at a chunk that reached the directory's end (2026-12-11).
+func TestRemoveAllChunkSizes(t *testing.T) {
+	d := extDir(t)
+	for _, n := range []int{0, 1, 1023, 1024, 1025, 2048, 2049, 3000} {
+		top := fmt.Sprintf("%s/n%d", d, n)
+		if err := os.Mkdir(top, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < n; i++ {
+			f, err := os.OpenFile(fmt.Sprintf("%s/f%d", top, i), os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+		}
+		if err := os.RemoveAll(top); err != nil {
+			t.Fatalf("%d files: %v", n, err)
+		}
+		if _, err := os.Lstat(top); !errors.Is(err, syscall.ENOENT) {
+			t.Fatalf("%d files: after RemoveAll: %v", n, err)
+		}
+	}
+	top := d + "/nested"
+	if err := os.Mkdir(top, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 1500; i++ {
+		sub := fmt.Sprintf("%s/d%d", top, i)
+		if err := os.Mkdir(sub, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for j := 0; j < 2; j++ {
+			f, err := os.Create(fmt.Sprintf("%s/f%d", sub, j))
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+		}
+	}
+	if err := os.RemoveAll(top); err != nil {
+		t.Fatalf("nested: %v", err)
+	}
+	if _, err := os.Lstat(top); !errors.Is(err, syscall.ENOENT) {
+		t.Fatalf("nested: after RemoveAll: %v", err)
+	}
+}
+
+// model_os_removeall.go (the chunk claims of 2026-12-11, #92; added and passed on the stock-ext4 configuration 2026-12-13):
+// on a fresh directory fd (os.Open, as Go's openDirAt), Readdirnames(1024) returns exactly 1024
+// names while at least 1024 are left unread and every name left otherwise, so the first read of a
+// non-empty directory is never empty (DirReadNext from .idle: the end only once every present name
+// is read) and a chunk short of 1024 is the directory's end (the model: another chunk only after a
+// full one, another pass only after a full last chunk). A fresh fd opened after some names were
+// removed returns exactly the names left. unlinkat(dfd, b, 0) and unlinkat(dfd, b, AT_REMOVEDIR)
+// of an absent name, and of a name a chunk returned but another call removed since, fail with
+// ENOENT and change nothing (the model: an absent name's Unlinkat/Rmdirat fails with some
+// errno, nothing changing, never succeeds); openat of one fails with ENOENT.
+func TestReaddirChunksFreshFd(t *testing.T) {
+	d := extDir(t)
+	readAll := func(dir string) (chunks []int, names map[string]bool) {
+		t.Helper()
+		f, err := os.Open(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		names = map[string]bool{}
+		for {
+			ns, err := f.Readdirnames(1024)
+			chunks = append(chunks, len(ns))
+			for _, n := range ns {
+				names[n] = true
+			}
+			if err == io.EOF {
+				if len(ns) != 0 {
+					t.Fatalf("%s: io.EOF with %d names", dir, len(ns))
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(ns) < 1024 {
+				// Go's removeAllFrom stops at respSize < reqSize: check that the next read is the end
+				ns2, err2 := f.Readdirnames(1024)
+				if len(ns2) != 0 || err2 != io.EOF {
+					t.Fatalf("%s: after a chunk of %d, %d names, %v (want the end)", dir, len(ns), len(ns2), err2)
+				}
+				chunks = append(chunks, 0)
+				return
+			}
+		}
+	}
+	for _, n := range []int{1, 2, 1023, 1024, 1025, 2047, 2048, 2049, 3000} {
+		top := fmt.Sprintf("%s/n%d", d, n)
+		if err := os.Mkdir(top, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < n; i++ {
+			if err := os.WriteFile(fmt.Sprintf("%s/f%d", top, i), nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		chunks, names := readAll(top)
+		if len(names) != n {
+			t.Fatalf("%d files: read %d distinct names", n, len(names))
+		}
+		left := n
+		for k, c := range chunks {
+			want := left
+			if want > 1024 {
+				want = 1024
+			}
+			if k == len(chunks)-1 {
+				want = 0
+			}
+			if c != want {
+				t.Fatalf("%d files: chunks %v, chunk %d has %d names, want %d", n, chunks, k, c, want)
+			}
+			left -= c
+		}
+		if chunks[0] == 0 {
+			t.Fatalf("%d files: the first read of a fresh fd is empty", n)
+		}
+		// remove the names of the first chunk through another fd, then read through a fresh fd
+		f, err := os.Open(top)
+		if err != nil {
+			t.Fatal(err)
+		}
+		first, err := f.Readdirnames(1024)
+		f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, nm := range first {
+			if err := os.Remove(top + "/" + nm); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, rest := readAll(top)
+		if len(rest) != n-len(first) {
+			t.Fatalf("%d files: a fresh fd after removing %d read %d names", n, len(first), len(rest))
+		}
+		for _, nm := range first {
+			if rest[nm] {
+				t.Fatalf("%d files: a fresh fd returned the removed name %s", n, nm)
+			}
+		}
+		t.Logf("%d files: chunks %v; after removing the first chunk a fresh fd reads %d", n, chunks, len(rest))
+	}
+	// unlinkat/openat of absent names under a directory fd
+	top := d + "/absent"
+	if err := os.Mkdir(top, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(top+"/keep", []byte("k"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(top+"/stale", nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dfd, err := unix.Open(top, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(dfd)
+	f, err := os.Open(top)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := f.Readdirnames(1024)
+	f.Close()
+	if err != nil || len(read) != 2 {
+		t.Fatalf("read %v, %v", read, err)
+	}
+	if err := unix.Unlinkat(dfd, "stale", 0); err != nil {
+		t.Fatal(err)
+	}
+	for _, nm := range []string{"never", "stale"} {
+		if err := unix.Unlinkat(dfd, nm, 0); err != unix.ENOENT {
+			t.Fatalf("unlinkat(%s): %v, want ENOENT", nm, err)
+		}
+		if err := unix.Unlinkat(dfd, nm, unix.AT_REMOVEDIR); err != unix.ENOENT {
+			t.Fatalf("unlinkat(%s, AT_REMOVEDIR): %v, want ENOENT", nm, err)
+		}
+		if _, err := unix.Openat(dfd, nm, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0); err != unix.ENOENT {
+			t.Fatalf("openat(%s): %v, want ENOENT", nm, err)
+		}
+	}
+	ns, err := os.ReadDir(top)
+	if err != nil || len(ns) != 1 || ns[0].Name() != "keep" {
+		t.Fatalf("after the failed calls: %v, %v", ns, err)
+	}
+	if got, _ := os.ReadFile(top + "/keep"); string(got) != "k" {
+		t.Fatalf("keep: %q", got)
+	}
+	t.Logf("unlinkat, unlinkat(AT_REMOVEDIR), openat of an absent and of a stale name: ENOENT, nothing changed")
+}
+
 func TestMkdirAllAboveRoot(t *testing.T) {
 	d, err := filepath.Abs(extDir(t))
 	if err != nil {
@@ -285,7 +490,7 @@ func TestMkdirAllAboveRoot(t *testing.T) {
 }
 
 // model_os_stat_above.go and model_os_open_above.go: at "/" and at a root's parent (an
-// ancestor of a directory of C), Stat and Lstat succeed with a directory; a read-only open
+// ancestor of a directory of the stock-ext4 configuration), Stat and Lstat succeed with a directory; a read-only open
 // succeeds, its fsync and close return 0; the directory is unchanged; a writable open fails with
 // EISDIR. Lstat of a symlink to a directory sees a symlink, Stat a directory.
 func TestStatOpenAboveRoot(t *testing.T) {
@@ -439,7 +644,7 @@ func TestEnoent(t *testing.T) {
 		go churn(d, k)
 	}
 	// up to 3000 rounds, at least 200, within a time budget: each round reads the 2000-entry
-	// directory under eight churners, slow on C's ext4 (2026-11-20's run on C seemed to hang)
+	// directory under eight churners, slow on the stock-ext4 configuration's ext4 (2026-11-20's run on the stock-ext4 configuration seemed to hang)
 	const maxRounds, minRounds, budget = 3000, 200, 20 * time.Second
 	start := time.Now()
 	fails, rounds := 0, 0

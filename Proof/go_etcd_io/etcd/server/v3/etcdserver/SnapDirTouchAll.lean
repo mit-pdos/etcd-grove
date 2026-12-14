@@ -48,7 +48,7 @@ theorem fileutil.TouchDirAll.wp_gen
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable)) (Val #d))
       {{ (err : GoInterface), RET #err; Q err }}) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ zapLoggerOk (GF := GF) lg ∗
-        osAboveInv ∗ (£ 1 ={⊤}=∗ ∃ (R : Roots) (dq : DFrac) (qc : Qp) (n : Nat), osInv ∗ osSharedInv R ∗
+        osAboveInv ∗ (£ 1 -∗ |NC={⊤}=> ∃ (R : Roots) (dq : DFrac) (qc : Qp) (n : Nat), osInv ∗ osSharedInv R ∗
           osPathS R d dq J ∗ osCallPerm (callKey R d) qc ∗ osLogLb n ∗ T) }}
       (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.TouchDirAll)) (Val #lg)) (Val #d))
     {{ (err : GoInterface), RET #err; T ∨ Q err }} := by
@@ -57,7 +57,11 @@ theorem fileutil.TouchDirAll.wp_gen
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
   wp_auto_lc 1
-  imod Hsh $$ Hlc1 with ⟨%R, %dq, %qc, %nlb, #Hinv, #Hsi, Hp, Hperm, #Hlb, HT⟩
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  imod Hsh $$ Hlc1 Hnc with ⟨Hnc, %R, %dq, %qc, %nlb, #Hinv, #Hsi, Hp, Hperm, #Hlb, HT⟩
+  imodintro
+  iframe Hnc
   (try wp_auto)
   ihave %hlgnn := zapLoggerOk_ne_null lg $$ Hlg
   simp only [hlgnn, decide_false, Bool.not_false]

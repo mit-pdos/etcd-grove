@@ -39,10 +39,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem bootstrapClusterWithWAL.wp_proof
+theorem bootstrapClusterWithWAL.wp_run (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (Q : IProp GF)
     (hMD : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG))
-    (hIDW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG))
+    (hIDW : runProbe cfg Q)
     (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG))
     (hSD : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
@@ -53,16 +52,10 @@ theorem bootstrapClusterWithWAL.wp_proof
     (hMembers : membership.RaftCluster.Members.specOwned (GF := GF) (hG := hG))
     (hVMLC : membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG))
     (hSetID : membership.RaftCluster.SetID.spec (GF := GF) (hG := hG)) :
-    bootstrapClusterWithWAL.spec (GF := GF) (hG := hG) := by
-  intro cfg mp dqm mt
-  rcases hfs : backend.theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-  · simp only [bootFs.memberProbe, backend.onFs_none hfs]
-    wp_start as ⟨-, -, H, -⟩
-    iexfalso; iexact H
-  simp only [bootFs.memberProbe, backend.onFs_some hfs]
+    clusterWithRun cfg Q := by
+  intro mp dqm mt
   wp_start as ⟨%Hp, #Hzlg, Hpr, Hm⟩
   obtain ⟨hdl, hwd⟩ := Hp
-  icases Hpr with ⟨%R, %J, %dq, %hJ, %qc, ⟨%hlen, %hnone⟩, #Hinv, #Hsh, Hpath, Hperm, Hn⟩
   ihave #Hfpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil $$ []
   · iPkgInit
   ihave #Hcpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
@@ -82,21 +75,8 @@ theorem bootstrapClusterWithWAL.wp_proof
   -- `fileutil.IsDirWriteable(cfg.MemberDir())`
   wp_apply (hMD cfg_ptr DFrac.discard cfg.DataDir' hdl) as #HDD
   · iframe DataDirF
-  icases (Fs.osNames_join J (.only [go!".touch"]) _ _ hJ (Qp.half_add_half 1)).2 $$ Hn
-    with ⟨Hq, Hr⟩
-  ihave #HL := osNamesLend_own (GF := GF) (hG := hG) J (.only [go!".touch"]) (1 : Qp).half (touchOk J)
-  ihave Hte : WalFs.tmpEnt (GF := GF) (hJ.cur !! go!".touch") $$ []
-  · rw [hnone]; unfold WalFs.tmpEnt; iempintro
-  wp_apply (@hIDW Sx okx hasx (path.joinModel [cfg.DataDir', go!"member"]) R J dq (.only [go!".touch"])
-      (1 : Qp).half (1 : Qp).half qc hJ
-      (fun h' => Fs.osNames J (.only [go!".touch"]) (DFrac.own (1 : Qp).half) h') hlen
-      (by simp [Fs.NameSet.Mem]) (Qp.half_add_half 1))
-    $$ [Hpath Hperm Hq Hr Hte] as %err ⟨#Hfe, Hpath, Hperm, %hJ', Hq, Hr, -, %Hok2⟩
-  · iframe Hpath Hperm Hq Hr Hte; iframe #
-  have Hok := Hok2.1
-  ihave Hn := (Fs.osNames_join J (.only [go!".touch"]) _ _ hJ' (Qp.half_add_half 1)).1
-    $$ [Hq Hr]
-  · iframe
+  wp_apply hIDW $$ [Hpr] as %err ⟨#Hfe, Hrun⟩
+  · iframe Hpr; try iframe #
   rcases err with ei | _
   · -- `return nil, fmt.Errorf("cannot write to member directory: %w", err)`
     try wp_auto
@@ -118,7 +98,8 @@ theorem bootstrapClusterWithWAL.wp_proof
     iframe Hm
     ileft
     ipureintro; intro h; cases h
-  have hnone' := Hok rfl
+  icases Hrun with (%Hbad | Hpr)
+  · exact False.elim (Hbad rfl)
   try wp_auto
   -- `if cfg.ShouldDiscover() { cfg.Logger.Warn(...) }`
   wp_apply (hSD cfg_ptr cfg) $$ [] as %sd -
@@ -187,11 +168,7 @@ theorem bootstrapClusterWithWAL.wp_proof
     iright
     isplitr
     · ipureintro; rfl
-    isplitl [Hpath Hperm Hn]
-    · iexists R, J, dq, hJ', qc
-      iframe Hpath Hperm Hn
-      iframe #
-      ipureintro; exact ⟨hlen, hnone'⟩
+    iframe Hpr
     iexists bootstrappedCluster.mk slice.nil c mt.nodeID'
     iframe
     isplitr
@@ -202,6 +179,57 @@ theorem bootstrapClusterWithWAL.wp_proof
     · ipureintro; exact Hcnn
     iframe
     iframe #
+
+theorem bootstrapClusterWithWAL.wp_proof
+    (hMD : config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG))
+    (hIDW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+      go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.spec (GF := GF) (hG := hG))
+    (hErrorf : fmt.Errorf.spec (GF := GF) (hG := hG))
+    (hSD : config.ServerConfig.ShouldDiscover.spec (GF := GF) (hG := hG))
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (hWML : membership.WithMaxLearners.spec (GF := GF) (hG := hG))
+    (hNC : membership.NewCluster.spec (GF := GF) (hG := hG))
+    (hMembers : membership.RaftCluster.Members.specOwned (GF := GF) (hG := hG))
+    (hVMLC : membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG))
+    (hSetID : membership.RaftCluster.SetID.spec (GF := GF) (hG := hG)) :
+    bootstrapClusterWithWAL.spec (GF := GF) (hG := hG) := by
+  intro cfg
+  refine bootstrapClusterWithWAL.wp_run cfg _ hMD ?_ hErrorf hSD hWALDir hStr hWarn hWML hNC hMembers hVMLC hSetID
+  unfold runProbe
+  rcases hfs : backend.theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
+  · simp only [bootFs.memberProbe, backend.onFs_none hfs]
+    iintro %Φ ⟨-, Hpr⟩ -
+    iexfalso; iexact Hpr
+  simp only [bootFs.memberProbe, backend.onFs_some hfs]
+  iintro %Φ ⟨#Hpkg, Hpr⟩ HΦ
+  icases Hpr with ⟨%R, %J, %dq, %hJ, %qc, ⟨%hlen, %hnone⟩, #Hinv, #Hsh, Hpath, Hperm, Hn⟩
+  icases (Fs.osNames_join J (.only [go!".touch"]) _ _ hJ (Qp.half_add_half 1)).2 $$ Hn
+    with ⟨Hq, Hr⟩
+  ihave #HL := osNamesLend_own (GF := GF) (hG := hG) J (.only [go!".touch"]) (1 : Qp).half (touchOk J)
+  ihave Hte : WalFs.tmpEnt (GF := GF) (hJ.cur !! go!".touch") $$ []
+  · rw [hnone]; unfold WalFs.tmpEnt; iempintro
+  iapply (@hIDW Sx okx hasx (path.joinModel [cfg.DataDir', go!"member"]) R J dq (.only [go!".touch"])
+      (1 : Qp).half (1 : Qp).half qc hJ
+      (fun h' => Fs.osNames J (.only [go!".touch"]) (DFrac.own (1 : Qp).half) h') hlen
+      (by simp [Fs.NameSet.Mem]) (Qp.half_add_half 1))
+    $$ [Hpath Hperm Hq Hr Hte]
+  · iframe Hpath Hperm Hq Hr Hte; iframe #
+  inext
+  iintro %err ⟨#Hfe, Hpath, Hperm, %hJ', Hq, Hr, -, %Hok2⟩
+  iapply HΦ
+  iframe Hfe
+  by_cases he : err = GoInterface.nil
+  · iright
+    iexists R, J, dq, hJ', qc
+    iframe Hpath Hperm
+    iframe #
+    isplitr
+    · ipureintro; exact ⟨hlen, Hok2.1 he⟩
+    iapply (Fs.osNames_join J (.only [go!".touch"]) _ _ hJ' (Qp.half_add_half 1)).1
+    iframe
+  · ileft; ipureintro; exact he
 
 end proof
 

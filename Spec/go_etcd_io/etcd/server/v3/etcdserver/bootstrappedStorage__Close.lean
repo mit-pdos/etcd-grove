@@ -27,12 +27,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 the backend's whole open token: once (`bootstrappedServer.Close.spec`'s margin). -/
 abbrev bootstrappedStorage.Close.spec : Prop :=
   ∀ (s : Loc) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
-    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (be : Loc),
+    (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF) (be : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       s ↦□ sto ∗ sto.backend' ↦□ bk ∗
       ⌜bk.be' = interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be⌝ ∗
-      backend.isBackend γ P W Pk be ∗ backend.isStopChans γ P W Pk be ∗ backend.bOpen γ 1 }}
+      backend.isBackend γ P W Pk be Pr ∗ backend.isStopChans γ P W Pk be Pr ∗ backend.bOpen γ 1 }}
     (App (Val (s @!! go.GoType.PointerType bootstrappedStorage.ty @!! go!"Close")) (Val #()))
   {{ RET #(); True }}
 
