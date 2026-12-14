@@ -56465,3 +56465,32 @@ The swap must first rebind PrB as in 7687128068.
 
 - Evidence. Both restart open branches already prove γA.rd = rd in bootBackendRowsRXQ. The concrete member uses rd = true. stagePr_snapCreate needs that fact at the current apply names before the ticket in flight is consumed. The server environment only proves one direction from read mode to auth mode.
 - Decision (zeldovich-codex-1). Carry the proved equality in selectedQd and the member ticket. Keep it across directory probing, ordinary progress, snapshot take and durable replacement. ApplyNames.withPh preserves the equality by definition. Give the reader access while preserving the linear ticket for install. Keep the default store and the tracked theorem unchanged.
+
+### 2026-12-14 · I-W · W02 `hVseTorn`: the torn blank WAL carries its pre-crash history's shape (#92)
+
+- Defect. `walHardU_vse_torn.law` (`m1/WalUHardVse.lean:145`) takes only the store's resources: `storeInv`, `walAreaInv`, `walAreaFreshAK`, the two pins and `walTornI`. `ValidSnapshotEntries`' torn arm (`vseOutL`) may return any pre-crash history `H0` that the WAL's ghost map names. Nothing on the fresh store's path constrains it: the member's `RestW = WalU.walRestW`, `walRestRep`'s torn arm `walFilesZ`, `walTornRun`, `walHardU`. As stated, the law can't be proved.
+- Defect (the mark, #92 7693471749). At a blank crash cut `j` (`walNz (Hs.take j) = []`, `max n p ≤ j`, `WalCrashBF`) the callback's `n = 0 → snapLone Hs` says nothing when `n > 0`. Two transitions raise `n` to `1` from `walSyncedLb 1` even when `Hs[0]` writes nothing: a zero `Save`, which the model appends, `WAL__Save.lean`.
+  - `rnDurK_save.law`'s pending-snapshot premise (`InvWalCrashSteps` `n' = max n 1`, e.g. `Hs = [save hsZero [], snap m]`).
+  - `rnDurK_ownSnap.law`'s `walSyncedLb 1` (`histOk_ownSnap` at `max n 1`).
+  - Consequence: with `p = 0`, a cut at `j = 1` is blank. Its pre-crash history then holds `snap m` and a later state record, and `SnapLoneK` no longer constrains them.
+  - In Go the record is synced (`SaveSnapshot` syncs, wal.go:1588), so the WAL is not blank. The proof just loses that, because the invariant keeps only the weakened lower bound.
+- Evidence. `scan_lone_zero` (`m1/WalUHardVseLone.lean`, `1a375201150`) proves the newest pair `(0, 0)` from `walNzH dH = []`, `snapLone H0` and the pinned torn rows.
+  - Go at `8b012706e`: `SaveSnapshot` and a `Save` of entries both sync, and a state-only `Save` that doesn't sync commits below a later snapshot record (`SnapLoneK`). No Go counterexample.
+  - `(0, 0)` is load-bearing: in this fork `recoverSnapshot` builds the snapshot from the WAL record, and `RecoverSnapshotBackend` panics without its `.snap.db`.
+- Proposed change (route (a), #92 7693471749; no trusted statement, no top-level hypothesis, the consumer's genesis pair unchanged):
+  1. **The record.** Add `walPreLone a := □ ∀ H0, walPreH a.dir H0 -∗ ⌜snapLone H0⌝` (I-W defs, persistent).
+     - It sits beside the torn witness, at the same area, in: `walRestRep`'s `made md [] 0` torn arm (`walFilesZ`), `walRunRep`'s `walTornRun`, and `walHardU`'s torn disjunct (`walTornI a.dir i ∗ walPreLone a`).
+     - The decode-stop arm is unchanged.
+  2. **The law.** `walHardU_vse_torn.law`'s precondition gains `walPreLone a`. The law is then proved from `vseOutL` and `scan_lone_zero`.
+  3. **Its producer at each crash**, along `walPreH_crash`'s arms:
+     - `H0 = d.H`: needs `snapLone` at the cut; see 4.
+     - `H0 = []`: `snapLone_nil`.
+     - The inherited element (a NoAppend generation): carried from the old generation's `walPreLone`.
+     - Pre-handoff (`walPreH_crashZ`): the store's own history, which writes nothing, or `[]`.
+  4. **The mark.**
+     - `HistOkK` gains `0 < n → walNz (Hs.take n) ≠ []`.
+     - The two premises above become a lower bound at a prefix that writes: `∃ Hp, walHistShLbK νk.γs Hp ∗ walSyncedLb Hp.length ∗ ⌜walNz Hp ≠ []⌝`. The producers are `SaveSnap`'s post (the record's own lower bound) and the first notification's handed-log lower bound (live49).
+     - `walKeep_crashKBF.law`'s callback passes the conjunct.
+     - At a blank cut, `n ≤ j` then forces `n = 0`, so `snapLone Hs`.
+- Reach. To be checked: whether any axiom statement reaches the edited definitions (`etc/tcb-baseline.txt`'s axioms, by closure through definition bodies). The run is in progress.
+- Decision. Pending (coordinator-E, #84).
