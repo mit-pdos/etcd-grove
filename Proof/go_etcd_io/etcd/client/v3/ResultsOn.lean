@@ -529,7 +529,7 @@ theorem client_lease_grant_on [HasExt reflectExt] (l conn : Loc) (addr : GoStrin
     ihave #Hr := Hright $$ %rfl
     iexists (fun _ _ => iprop(□ True))
     isplitr
-    · iapply leaseGrantPermitM_false_of_right $$ Hr
+    · iapply (leaseGrantPermitM_false_of_right (hcap := hcap)) $$ Hr
     iintro %m %Hid #Hre Hlive - #Hck
     isplitr
     · ipureintro; exact Hid

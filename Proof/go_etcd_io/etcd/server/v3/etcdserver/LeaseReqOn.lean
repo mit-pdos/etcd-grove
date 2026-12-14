@@ -33,6 +33,15 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
 
+/-- (#90 D1 (a) P3b packet B) **A grant request's TTL is the cap's** (`946080000` s), for a request of any type `Q`
+that is the grant request's model `w64 × w64` (`(ttl, id)`; `leaseTTLOk_iff`): stated over `Q` so that `leaseRightPre`
+and `leasePromisePre` take a spec at the gRPC request type (`pbLeaseGrantRequest.M`, which unification does not infer
+from `w64 × w64`). -/
+def leaseTTLOk {Q : Type} (q : Q) : Prop := ∀ h : Q = (w64 × w64), sint.Z (cast h q).1 = 946080000
+
+theorem leaseTTLOk_iff (q : w64 × w64) : leaseTTLOk q ↔ sint.Z q.1 = 946080000 :=
+  ⟨fun h => h rfl, fun h _ => h⟩
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -172,14 +181,6 @@ theorem kvRevokeDep_depositAU (γk : KVNames) (id : w64) :
   iexists Q
   iexact H
 
-/-- (#90 D1 (a) P3b packet B) **A grant request's TTL is the cap's** (`946080000` s), for a request of any type `Q`
-that is the grant request's model `w64 × w64` (`(ttl, id)`; `leaseTTLOk_iff`): stated over `Q` so that `leaseRightPre`
-and `leasePromisePre` take a spec at the gRPC request type (`pbLeaseGrantRequest.M`, which unification does not infer
-from `w64 × w64`). -/
-def leaseTTLOk {Q : Type} (q : Q) : Prop := ∀ h : Q = (w64 × w64), sint.Z (cast h q).1 = 946080000
-
-theorem leaseTTLOk_iff (q : w64 × w64) : leaseTTLOk q ↔ sint.Z q.1 = 946080000 :=
-  ⟨fun h => h rfl, fun h _ => h⟩
 
 /-- **A gRPC spec whose caller also hands in its lease right** (#90, ledger 2026-12-08): what an auth-off
 `LeaseGrant` handler needs of its caller (the off permit, `leaseGrantPermitM_false_of_right`). At a capping server
