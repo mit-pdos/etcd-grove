@@ -106,11 +106,12 @@ theorem specOn_selCr (γil : GName) (W : WriterPr GF) {qo : Option Qp}
     {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF} {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
     {HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
     {TMsc : Cluster → TMFam GF}
+    {Chan : ApplyNames → GName → apply.KChan GF}
     (hS : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
       (fun γr _ lw => crLink γr lw γr.raft.raft.boot.length γil) (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls)
-      qo CIPc Tripc HkS (TMsc := TMsc)) :
+      qo CIPc Tripc HkS (TMsc := TMsc) (Chan := Chan)) :
     EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (selCrLink γil)
-      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc HkS (TMsc := TMsc) := by
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc HkS (TMsc := TMsc) (Chan := Chan) := by
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt
   by_cases h : stageNames γr
   · rw [selCrLink_on γil γr k0 ρ.lw h]
