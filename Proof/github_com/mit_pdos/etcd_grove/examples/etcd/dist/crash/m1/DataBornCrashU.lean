@@ -124,13 +124,28 @@ theorem bornRest_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
       dataBodyB c eqD L γf g WLb n d (.rest v p k sp hd) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
       ∃ d' : DA, ⌜dataCrashCU d d' ∧ (d' = { d with prov := none } ∨ (v ≠ none ∧ d' = d.removed))⌝ ∗
-        RestDBw c img eqD w' L' d' := by
+        RestDBw c img eqD w' L' d' ∗
+        -- (I-S; WAL lead 88) the floor the rest arm held, for the caller to retire
+        (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(∃ f, floorAuth γf f)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Himg #HL #Hh Hb Hin Hic
   ihave H := bornRest_join c img eqD L γf g WLb n v p d k sp hd $$ [Hb]
   · iframe Hh Hb
   iunfold bornRestF at H
-  icases H with ⟨HR, -⟩
+  icases H with ⟨HR, HK⟩
+  ihave Hfa : iprop(∃ f, floorAuth γf f) $$ [HK]
+  · cases hdb : d.db with
+    | none =>
+      isimp only [orow_none] at HK
+      icases HK with ⟨%f, Ha, -⟩
+      iexists f; iexact Ha
+    | some D =>
+      isimp only [orow_some] at HK
+      iunfold dsKBFZ at HK
+      icases HK with ⟨-, Hfl⟩
+      iunfold bornFloorZ at Hfl
+      icases Hfl with ⟨%f, Ha, -⟩
+      iexists f; iexact Ha
   icases restDBwP_pr c img eqD (n < 3) (bornWin v n) (rmLiveB γf WLb) L d $$ HR with ⟨HR, %hpr⟩
   ihave #HL2 : □ (∀ k, rmLiveB γf WLb k -∗ rmLawW (GF := GF) w' { d with prov := none } k) $$ []
   · iintro !> %k H
@@ -147,6 +162,9 @@ theorem bornRest_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     iexists { d with prov := none }
     isplitr
     · ipureintro; exact ⟨⟨rfl, hpr.2, rfl, fun D hD => .inr hD⟩, .inl rfl⟩
+    isplitr [Hfa]
+    rotate_left
+    · iexact Hfa
     iunfold RestDBw
     iapply restDBwP_unprov c img eqD (noRecord w') noWin (rmLawW w' { d with prov := none }) L' d hr $$ HR
   · imodintro
@@ -155,6 +173,7 @@ theorem bornRest_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     · ipureintro
       refine ⟨⟨rfl, rfl, rfl, fun D hD => ?_⟩, .inr ⟨hW.1.1, rfl⟩⟩
       simp [DA.dbOut, DA.removed] at hD
+    iframe Hfa
     iunfold RestDBw
     iexact HR
 
@@ -295,7 +314,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   | rest v p k sp hd =>
     ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw
     imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p k sp hd w' d R hfs hdf hw' hr $$ Himg HL Hh Hb Hin Hic
-      with ⟨%d', ⟨%hcu, -⟩, HR⟩
+      with ⟨%d', ⟨%hcu, -⟩, HR, -⟩
     imodintro
     iexists d', C
     iframe Hc0 HR Hfreg
@@ -307,7 +326,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw') (pw := True)
       $$ Himg Hwlw Hc0 Hcr Hgd Hh Hb Hrow HA2 Hin Hic HpwT
-      with (⟨%Dl, %Dn, %D', %C', #HC', %hok, #Hpre, -, HR⟩ | ⟨-, HR⟩)
+      with (⟨%Dl, %Dn, %D', %C', #HC', %hok, #Hpre, -, HR⟩ | ⟨-, HR, -⟩)
     rotate_left
     · imodintro
       iexists { d with db := none, pend := none, ren := none, prov := none }, C

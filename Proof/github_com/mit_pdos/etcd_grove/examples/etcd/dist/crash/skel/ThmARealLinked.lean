@@ -121,9 +121,6 @@ structure Holes where
   walk : W06.law seamsX
   /-- W02. -/
   fresh : W02.law seamsX
-  /-- W06's floor registry carry (WAL lead 63): the U and R crash cores with the retired floor at the crashed WAL's
-  positive-WAL evidence (the main core is `crashCoreF_law_holds`, WAL lead 87). Deleted when the cores prove it. -/
-  floorCore : crashCoreUF.law (GF := etcdDistGF) ∧ crashCoreRF.law (GF := etcdDistGF)
 
 /-- F33/X02. `ImgR.Hyps` of the realization at the holes (RealCheck's `realR_hyps`, with `Hfips` threaded to W02). -/
 theorem realR_hyps (H : Holes) (d : Deployment) (Hd : d.WellFormed)
@@ -142,7 +139,7 @@ theorem realR_hyps (H : Holes) (d : Deployment) (Hd : d.WellFormed)
      X04.alloc c d bl i (inputs seamsX π bl c d i) Hd⟩
     X04.core (fun L γw γd γf r => X04.lawSeam c d bl i π L γw γd γf r) (H.walk π bl c d i hx)
     (H.fresh π bl c d i hx (X04.create c d bl i (inputs seamsX π bl c d i)))
-    (X04.start c d bl i (inputs seamsX π bl c d i)) H.floorCore.1 H.floorCore.2
+    (X04.start c d bl i (inputs seamsX π bl c d i)) crashCoreUF_law_holds crashCoreRF_law_holds
 
 end Stage1
 end member

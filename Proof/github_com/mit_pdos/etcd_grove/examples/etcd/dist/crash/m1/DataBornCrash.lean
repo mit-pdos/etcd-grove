@@ -1398,7 +1398,9 @@ theorem bornROpen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
         (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; floorRet γf (daRest d Dl D') pw) ∗
         RestDBRP c img eqD (noRecord w') (daRest d Dl D').prov (rmLawW w' (daRest d Dl D')) L' (daRest d Dl D')) ∨
       (⌜o = 0 ∧ noRecord w'⌝ ∗
-        RestDBw c img eqD w' L' { d with db := none, pend := none, ren := none, prov := none }) := by
+        RestDBw c img eqD w' L' { d with db := none, pend := none, ren := none, prov := none } ∗
+        -- (I-S; WAL lead 88) the floor the lost open held, for the caller to retire
+        (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop((∃ f, floorAuth γf f) ∗ recRowB g.γrc γf WLb d))) := by
   obtain ⟨⟨Sc, okc, hasc, nec⟩, hcx⟩ := id hfs
   have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
   subst hSc
@@ -1446,9 +1448,15 @@ theorem bornROpen_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     have hw' : noRecord w' := hlose.resolve_left (fun h => h hl0)
     ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' { d with db := none, pend := none, ren := none, prov := none }
       $$ Hwlw
+    ihave Hfr := floorCeilB_row γf γc (uint.nat (metaIdx D)) $$ Hfr
+    iunfold floorRowB at Hfr
+    icases Hfr with ⟨%f, Ha, -⟩
     imodintro
     iright
     isplitr; · ipureintro; exact ⟨hl0, hw'⟩
+    isplitr [Ha Hrow]
+    rotate_left
+    · iframe Hrow; iexists f; iexact Ha
     iunfold RestDBw
     iapply restDBX_none c img eqD (noRecord w') noWin (fun _ => rfl) (o = 0) _ L' _ _ rfl
     iapply restDBX_mono c img eqD L' d { d with db := none, pend := none, ren := none, prov := none } (rmLiveB γf WLb)

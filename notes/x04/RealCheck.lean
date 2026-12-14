@@ -208,7 +208,7 @@ theorem realR_hyps (d : Deployment) (Hd : d.WellFormed)
     (W07_core bl c d Hd Hcls hb he hs π) (W61_lawSeam bl c d i Hd Hcls hb he hs) (W06_walk bl c d i Hd Hcls hb he hs)
     (W02_fresh bl c d i Hd Hcls hb he hs hfips
       (X04.create c d bl i (inputs π bl c d i)))
-    (W09_W10_start bl c d i Hd Hcls hb he hs) sorry sorry
+    (W09_W10_start bl c d i Hd Hcls hb he hs) crashCoreUF_law_holds crashCoreRF_law_holds
 
 end member
 
