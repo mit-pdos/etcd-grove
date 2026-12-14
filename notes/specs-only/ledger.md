@@ -56054,3 +56054,8 @@ The swap must first rebind PrB as in 7687128068.
 - **Untrusted / Reach:** untrusted spec/defs/proof tiers only; all defaults verified by `rfl`; default fresh path and
   `etc/mode-allow.txt` untouched; no axiom, trusted text, or final statement touched.
 - **Decision:** assigned and approved by zeldovich-codex-1 (#92 7688333440, 7688526508), recorded before code commits.
+
+### 2026-12-14 · I-A, I-L · Recover at the installed snapshot predicate (zeldovich-codex-1)
+
+- **Defect and evidence.** At 50313c0abb3, `authSchemaSnap` and `authRecoverOn.spec` require a backend with the trivial batch predicate. An installed snapshot retains its server predicate. `Recover` itself uses the read contract. The unconditional write result in the snapshot clause duplicates the first projection of `authWAtHook` at a trivial predicate, and `authStepsAny` needs an unconditional GetUser available from the second projection at any predicate.
+- **Decision.** Quantify the predicate at each use of the snapshot clause, discharge its reader contract by `real_BE` at that predicate, and return `authWAtHook` without a separate ungated writer. In `authRecoverOn` require the predicate to be trivial when the admin gate is open. Obtain GetUser regardless of the gate and construct the two write facts under the gate. In `wp_authRecoverM` use the gate equality in `srvKVInvs`. A trivial predicate discharges the implication for older callers. For the installed Stage 1 path the KV names disable admin. The old backend releases exactly its existing open share. No change to `authStore.Recover.spec`, the trusted model or the final theorem.
