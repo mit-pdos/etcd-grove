@@ -57011,3 +57011,9 @@ The swap must first rebind PrB as in 7687128068.
 - Check the actual getTxPostLockInsideApplyHook call against crLink and the batch with both last-write halves accounted for. A load of the cached index and the transition to pending preserve the installed revision. Before publication neither live nor suspended state is possible.
 - Local proof lemmas only. No shared statement or assumption changes.
 - Eleven modules compiled together in isolation. The three link steps and EtcdServer.wp_compactionPostLock have only the standard three axioms. A separate Lean check used crContract with the saved hook at srvCITriple and the server’s backend tie and lock predicate to discharge the real wp_CompactionAt true precondition from kvOwn. The resulting method had exactly the original 11 axioms. Source checks passed. Selection of the link by the startup and dispatch callers is still open.
+
+### 2026-12-14 · I-L · Compaction through snapshot replacement (#92)
+
+- At SetBackend take the old mirror and revision out of the link and install the incoming backend’s last-write half at the image index. While Restore holds the mirror, the link keeps that incoming half. Restore supplies the quarter at the new image revision. Split that quarter to restore the link and return the thread’s eighth.
+- These are internal link proofs against the current snapshot operation. Integrating the lease-primary slot and selecting the new link in the server remain separate changes.
+- Seven modules compiled together. crSwap, crRestore and crAssemble checked with propext, Classical.choice and Quot.sound only. Source checks passed.

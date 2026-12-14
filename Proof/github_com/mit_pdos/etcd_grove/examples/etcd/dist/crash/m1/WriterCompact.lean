@@ -406,4 +406,123 @@ theorem crStepHook (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (
   iapply revPut γ γr lw k0 γil {s with k := i, pending := true} nm A ha
   iframe Hp HA HL Hlast; ileft; iexact Hcr
 
+/-- Only the incoming backend supplies a last-write half for the new link.
+The revision and MVCC mirror stay with Restore until the new image is installed. -/
+private theorem crSuspend (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
+    (s : ApplyState) (nm : SrvLate) (n : Nat) :
+    lentOut lw nm n ∗ lastWriteHalf γ.ph.q s.eff ∗ consLk (GF := GF) γ (writerLink (srvLink γr.raft.raft lw) γr k0 γil) s ⊢
+    lentOut lw nm n ∗ consLk γ (crLink γr lw k0 γil) s := by
+  iintro ⟨Ho,Hlast,HL⟩
+  iunfold lentOut at Ho
+  icases Ho with ⟨#Hp,Hn,Hb,Ht⟩
+  icases writerLink_opened γ γr lw k0 γil s nm $$ [$Hp $HL] with ⟨HL,Hrest⟩
+
+  iunfold consLk at HL
+  icases HL with (⟨HB,-⟩ | ⟨#He,HI⟩)
+  · iexfalso; iapply srvLink_B_pub γr.raft.raft lw nm $$ [$Hp $HB]
+  icases srvLink_open γ γr.raft.raft lw nm s $$ [HI] with ⟨HI,-⟩
+  · iframe Hp; iunfold consLk; iright; iframe He HI
+  icases HI with (⟨-,Hf⟩ | Hlent)
+  · iexfalso; icombine Hf Ht gives %hc; exact absurd hc.2 (by decide)
+  isplitl [Hn Hb Ht]
+  · iunfold lentOut; iframe Hp Hn Hb Ht
+  simp only [consLk, crLink, writerLink, writeLink, revisionLink]
+  iright; iframe Hlast Hrest; isplitr
+  · iexact He
+  iright; iexists nm; iframe Hp Hlent
+
+/-- The swap hands the old backend's revision to Restore. It installs the
+incoming last-write half at the image index, with the mirror on loan. -/
+theorem crSwap (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
+    (π : ApplyPhys) (s s' : ApplyState) (A : List EntryModel)
+    (h0 : γr.raft.ai0 = W64 0) (hps : s'.pending = false)
+    (he : s'.eff = s'.p) (hp : s'.p = π.m0.1)
+    (hA : uint.Z s'.p = uint.Z γr.raft.ai0 + A.length) :
+    lendHalf lw false ∗ unbumpWit lw ∗ lsOwn π ∗ lastWriteHalf π.q π.m0.1 ∗
+      srvRLogLb γr.raft A ∗ consLk (GF := GF) γ (crLink γr lw k0 γil) s ⊢
+      |==> (consLk (γ.withPh π) (crLink γr lw k0 γil) s' ∗ unbumpWit lw ∗
+        ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)) (c : Int),
+          ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut lw nm (uint.nat s.p) ∗
+          ghostVar nm.γs.cr (1 : Qp).half.half.half c) := by
+  iintro ⟨Hh,Hu,Hls,Hin,#HA,HL⟩
+  iunfold lendHalf at Hh
+  icases Hh with ⟨%nm,#Hp,Hf⟩
+  icases crPeek γ γr lw k0 γil s nm $$ [$Hp $HL] with (⟨-,Hu'⟩ | ⟨HL,-,%D,-,-,Hcr⟩ | ⟨Hlent,-⟩)
+  · iexfalso
+    iunfold unbumpWit at Hu Hu'
+    icases Hu with ⟨%n,#Hpn,Hu⟩
+    icases Hu' with ⟨%n',#Hpn',Hu'⟩
+    iunfold latePub at Hpn Hpn'
+    icombine Hpn Hpn' gives %heq
+    have h := Option.some_inj.mp heq.2
+    subst n'
+    iapply token_exclusive n.γu $$ Hu Hu'
+  rotate_left
+  · iunfold lentAt at Hlent
+    icases Hlent with ⟨-,Ht⟩
+    iexfalso; icombine Hf Ht gives %hc; exact absurd hc.2 (by decide)
+  ihave Hh : lendHalf (GF := GF) lw false $$ [Hf]
+  · iunfold lendHalf; iexists nm; iframe Hp Hf
+  imod (snapLink_writer γr lw k0 γil).swap γ π s s' A h0 hps he hp hA
+    $$ [$Hh $Hu $Hls $HA $HL] with ⟨Hu,HL,%nm',%v,Hm,Ho⟩
+  icases crSuspend (γ.withPh π) γr lw k0 γil s' nm' (uint.nat s.p) $$ [Ho Hin HL] with ⟨Ho,HL⟩
+  · rw [he,hp]; iframe Ho Hin HL
+  iunfold lentOut at Ho
+  icases Ho with ⟨#Hp',Ho⟩
+  iunfold latePub at Hp Hp'
+  icombine Hp Hp' gives %heq
+  have hh := Option.some_inj.mp heq.2
+  subst nm'
+  imodintro; iframe Hu HL
+  iexists nm,v,(crevOf γr.kv D)
+  iframe Hm Hcr; iunfold lentOut; iunfold latePub; iframe Hp Ho
+
+/-- Restore leaves the incoming last-write half in place. It splits the
+restored revision right between the link and Apply. -/
+theorem crRestore (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
+    (nm : SrvLate) (n : Nat) (s : ApplyState) (A : List EntryModel) (pd : Option (List mvcc.Change))
+    (hbase : γr.raft = lateRN γr.raft.raft nm) (hn : n ≤ uint.nat s.p)
+    (hok : ixLinkOk s (uint.Z nm.ai0 + A.length)) (he : s.eff = s.p)
+    (ha : uint.Z s.p = uint.Z γr.raft.ai0 + A.length) :
+    lentOut lw nm n ∗ ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A, pd) ∗
+      srvRLogLb γr.raft A ∗ crOwn nm.γs (crevOf γr.kv A) ∗
+      consLk (GF := GF) γ (crLink γr lw k0 γil) s ⊢
+      |==> (consLk γ (crLink γr lw k0 γil) s ∗ lendHalf lw false ∗
+        ghostVar nm.γs.cr (1 : Qp).half.half.half (crevOf γr.kv A)) := by
+  iintro ⟨Ho,Hm,#HA,Hcr,HL⟩
+  iunfold crOwn at Hcr
+  ihave ⟨Hcr,Ht⟩ := (ghostVar_split_half nm.γs.cr (1 : Qp).half.half (crevOf γr.kv A)).1 $$ Hcr
+  iunfold lentOut at Ho
+  icases Ho with ⟨#Hp,Ho⟩
+  isimp only [consLk,crLink,writerLink,writeLink,revisionLink] at HL
+  icases HL with (⟨⟨HB,-⟩,-⟩ | ⟨#He,⟨HI,Hlast⟩,Hrest⟩)
+  · iexfalso; iapply srvLink_B_pub γr.raft.raft lw nm $$ [$Hp $HB]
+  ihave HL : consLk (GF := GF) γ (writerLink (srvLink γr.raft.raft lw) γr k0 γil) s $$ [HI Hrest]
+  · simp only [consLk,writerLink]
+    iright; iframe He Hrest
+    icases HI with (⟨Hs,-⟩ | ⟨%nm',#Hp',Hlt⟩)
+    · iexact Hs
+    rw [srvLink_IL]
+    iexists nm'; iframe Hp'; iright; iexact Hlt
+  ihave Ho : lentOut (GF := GF) lw nm n $$ [Ho]
+  · iunfold lentOut; iframe Hp Ho
+  ihave #HA' : srvRLogLb (GF := GF) (lateRN γr.raft.raft nm) A $$ []
+  · rw [← hbase]; iexact HA
+  imod (snapLink_writer γr lw k0 γil).restore γ nm n s A pd hn hok he $$ [$Ho $Hm $HA' $HL] with ⟨HL,Hh⟩
+  imodintro; iframe Hh Ht
+  iapply revPut γ γr lw k0 γil s nm A ha
+  iframe Hp HA HL Hlast; ileft; iexact Hcr
+
+/-- Reassemble the old right before updating the MVCC image. -/
+theorem crAssemble (nm : SrvLate) (c d : Int) :
+    ghostVar (GF := GF) nm.γs.cr (1 : Qp).half.half.half c ∗
+      ghostVar nm.γs.cr (1 : Qp).half.half.half d ⊢
+    ⌜c = d⌝ ∗ crOwn nm.γs c := by
+  iintro ⟨Ht,Hb⟩
+  icombine Ht Hb gives %heq
+  obtain ⟨_,rfl⟩ := heq
+  isplitr; · ipureintro; rfl
+  iunfold crOwn
+  iapply (ghostVar_split_half nm.γs.cr (1 : Qp).half.half c).2 $$ [$Ht $Hb]
+
 end Perennial.EtcdGrove.etcd_dist.Skel
