@@ -170,6 +170,30 @@ theorem EtcdServer.wp_startL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt
     EtcdServer.wp_LeaderChanged EtcdServer.wp_FirstCommitInTermNotify EtcdServer.wp_NextRequestID
     EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex srvApi_wp_Status
 
+/-- I-L. (ledger "Amendment D1 start at the families") **`start` at a lent mode, at any families**: `wp_startL_of_run`
+with `run` at the families (`wp_runL_of_jobsF`'s) and the built row's meta-snapshot bundle `MSt` with its law `hMS`
+(`run`'s meta-snapshot rows at every generation and the mirror row's seed off it). -/
+theorem EtcdServer.wp_startL_of_runF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF)
+    (qo : Option Qp)
+    {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
+    {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
+    {TMt : Cluster → Option Nat → TMFam GF} {tag0 : Option Nat}
+    {MirS : ApplyNames → RNNames GF → IProp GF}
+    {Chan : ApplyNames → GName → apply.KChan GF} {be : Loc → apply.AEnv GF → GName → IProp GF}
+    (MSt : Cluster → ApplyNames → RNNames GF → IProp GF) [hMSP : ∀ cl γ γn, Persistent (MSt cl γ γn)]
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MirS Chan be)
+    (hMS : ∀ cl γ γn, MSt cl γ γn ⊢ (∀ tag : Option Nat, srvMetaSnap (GF := GF) cl γ (TMt cl tag)) ∗ MirS γ γn) :
+    EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MSt Chan be :=
+  EtcdServer.start.wp_proofLink (lent := some L) (IL := srvStopLeft) links prs qo
+    EtcdServer.wp_Logger zap.Logger.wp_Info zap.wp_String zap.wp_Uint64 wait.wp_New wait.wp_NewTimeList
+    wait.timeList.wp_Wait wait.timeList.wp_Trigger read.wp_NewRead notify.wp_NewNotifier EtcdServer.wp_MemberID
+    EtcdServer.wp_Cluster membership.RaftCluster.wp_ID types.ID.wp_String semver.Version.wp_String version.wp_Cluster
+    prometheus.GaugeVec.wp_With hRun EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping
+    EtcdServer.wp_LeaderChanged EtcdServer.wp_FirstCommitInTermNotify EtcdServer.wp_NextRequestID
+    EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex srvApi_wp_Status
+    hMS
+
 /-- I-L. Link both startup calls to the running server at the selected link. -/
 theorem EtcdServer.wp_StartL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF)

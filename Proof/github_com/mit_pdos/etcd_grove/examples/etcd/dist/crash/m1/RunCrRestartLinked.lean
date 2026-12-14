@@ -92,6 +92,36 @@ theorem EtcdServer.wp_runCrRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     hAS hKit hNext hRtC hSeed hLS (runRevokeLaw_any _ _)
     (fun cl tag => rtClaimRow_freeze cl tag lw (IrB tag) (QB tag) g (hQ tag)) row.own (SnapshotRow.stopView row)
 
+/-- (ledger "Amendment D1 start at the families") **`start` at the selected restart's instance**: `wp_startL_of_runF`
+over `wp_runCrRestart`, with the built row's meta-snapshot bundle `MSt` and its law `hMS` (agy-1's selected core:
+`run`'s meta-snapshot rows at `rtClaimRow` per tag and the saved seed `MirS`, its `monoNatLbOwn gBoot 0`). -/
+theorem EtcdServer.wp_startCrRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    (γil g lw : GName) (qo : Option Qp) (L : SrvLent GF) (δ : ApplyNames)
+    (IrB : Option Nat → backend.BNames → IProp GF) (QB : Option Nat → backend.BNames → w64 → IProp GF)
+    (row : SnapshotRow (GF := GF)) (tag0 : Option Nat)
+    (MirK : RNNames GF → w64 → Nat → IProp GF) (RtC : Cluster → w64 → w64 → IProp GF)
+    (MirS : ApplyNames → RNNames GF → IProp GF) [hMP : ∀ γn rt n, Persistent (MirK γn rt n)]
+    (MSt : Cluster → ApplyNames → RNNames GF → IProp GF) [hMSP : ∀ cl γ γn, Persistent (MSt cl γ γn)]
+    (hmono : SrvLent.monoOpt (some L))
+    (hrm : ∀ tag : Option Nat, SrvLent.rmOptT (fun cl => crRestartTMt lw IrB QB cl tag) (some L))
+    (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
+    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
+      (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
+      (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag RtC row.be
+      crRestartChan)
+    (hKit : runKitLaw MirK srvCITriple (ciSavedAt g)) (hNext : runNextLaw (GF := GF) MirK) (hRtC : runRtCLaw MirK RtC)
+    (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw (GF := GF) (ciSavedAt g))
+    (hMS : ∀ cl γ γn, MSt cl γ γn ⊢
+      (∀ tag : Option Nat, srvMetaSnap (GF := GF) cl γ (crRestartTMt lw IrB QB cl tag)) ∗ MirS γ γn) :
+    EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft (selCrLink γil)
+      (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
+      (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag0 MSt
+      crRestartChan row.be :=
+  EtcdServer.wp_startL_of_runF _ _ L qo MSt
+    (EtcdServer.wp_runCrRestart γil g lw qo L δ IrB QB row tag0 MirK RtC MirS hmono hrm hQ hAS hKit hNext hRtC
+      hSeed hLS) hMS
+
 end linked
 
 end EtcdGrove

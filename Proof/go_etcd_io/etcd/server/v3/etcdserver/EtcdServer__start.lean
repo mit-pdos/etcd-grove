@@ -69,6 +69,17 @@ local macro "start_info" : tactic => `(tactic| (
   · iframe #
   (try wp_auto)))
 
+/-- (ledger "Amendment D1 start at the families") **`start`'s meta-snapshot law at the defaults**: the built row's
+meta-snapshot is `run`'s at every generation's family (one family) and the seed is `True`. -/
+theorem startMSLaw_default (cl : Cluster) (γ : ApplyNames) (γn : RNNames GF) :
+    srvMetaSnap (GF := GF) cl γ ⊢
+      (∀ tag : Option Nat, srvMetaSnap cl γ ((fun cl _ => @metaTMR _ _ _ _ _ cl) cl tag)) ∗
+        (fun (_ : ApplyNames) (_ : RNNames GF) => iprop(True)) γ γn := by
+  iintro #H
+  isplitr
+  · iintro %_; iexact H
+  ipureintro; trivial
+
 set_option maxHeartbeats 0 in
 
 /-- **`start.spec`**, in both auth modes (the auth component's 2c, 2026-11-04: one proof over the
@@ -76,6 +87,14 @@ component `C`; until then `wp_proofOff` and `wp_proofOn`, one per mode): the vie
 the read side from the component's row (`acRes_read`), the compactor's run with auth off only
 (`compactorRun`), `run` from `isServerRunC C`. -/
 theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
+    -- (ledger "Amendment D1 start at the families") the families, from `hRun` and the statement (implicit: the
+    -- callers pass the callees positionally); the law `hMS` last
+    {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
+    {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
+    {TMt : Cluster → Option Nat → TMFam GF} {tag0 : Option Nat}
+    {MSt : Cluster → ApplyNames → RNNames GF → IProp GF} {MirS : ApplyNames → RNNames GF → IProp GF}
+    {Chan : ApplyNames → GName → apply.KChan GF} {be : Loc → apply.AEnv GF → GName → IProp GF}
+    [hMSP : ∀ cl γ γn, Persistent (MSt cl γ γn)]
     (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
     (qo : Option Qp := none)
@@ -96,7 +115,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     (hVS : semver.Version.String.spec (GF := GF) (hG := hG))
     (hVC : version.Cluster.spec (GF := GF) (hG := hG))
     (hGW : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG))
-    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) lent IL links prs qo)
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MirS Chan be)
     (hAW : EtcdServer.ApplyWait.spec (GF := GF) (hG := hG))
     (hDone : EtcdServer.Done.spec (GF := GF) (hG := hG))
     (hStop : EtcdServer.Stopping.spec (GF := GF) (hG := hG))
@@ -108,8 +127,10 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     (hRSt : raftNode.ReadState.spec (GF := GF) (hG := hG))
     (hRI : raftNode.ReadIndex.spec (GF := GF) (hG := hG))
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
-    (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
-    EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links prs qo := by
+    (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG))
+    (hMS : ∀ cl γ γn, MSt cl γ γn ⊢ (∀ tag : Option Nat, srvMetaSnap (GF := GF) cl γ (TMt cl tag)) ∗ MirS γ γn := by
+      exact startMSLaw_default) :
+    EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MSt Chan be := by
   intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
   let C : AuthC := .on γa
   wp_start as ⟨%hC, Hb⟩
@@ -348,7 +369,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
   subst Hclveq
   -- (AR-8) the apply thread's share of the cluster's version slot, borrowed from its built resources
   -- (the apply loop not started yet) for the three `ClusterVersion()` calls, given back after them
-  ihave ⟨%γv, %bv, Htok, HBrBack⟩ := srvBuiltRestartRL_verApp HenvF _ _ _ _ _ _ _ _ _ qo $$ HBr
+  ihave ⟨%γv, %bv, Htok, HBrBack⟩ := srvBuiltRestartRL_verApp HenvF _ _ _ _ _ _ _ _ _ qo (TMt γr.raft.raft.cl tag0) Chan be $$ HBr
   ihave Htok : membership.rcVerTok (GF := GF) fv.cluster (some (γv, bv)) $$ [Htok]
   · rw [membership.rcVerTok_some]; iexact Htok
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
@@ -558,7 +579,8 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
   icases srvSnapOwnL_ro lent s ci E γr γ _ $$ Hso with ⟨Hso, #Hsnapb⟩
   have hg₀ : ai₀ + W64 γn.a0.length = g₀ := by obtain ⟨-, -, h⟩ := Hlo; word
   rw [hg₀]
-  ihave Hstart : srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw γn.a0 (W64 P.length) γn.t0 ρ.lw qo $$
+  ihave Hstart : srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw γn.a0 (W64 P.length) γn.t0 ρ.lw qo
+      (TMt γr.raft.raft.cl tag0) Chan be $$
       [Hth Hbe Hca Hrt Halg Hbm Hrdk Hbo Hua Hkv HRA Hres Hrdat Hao Hkr Hrest Hap Hfs Htok Hwg1 HRD Hso]
   · iunfold srvRestartAtRL
     iexists st₀, a, t, f, g₀, sa₀
@@ -746,6 +768,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
   ihave %Hrows := srvRunRows_of_rn Er γn (srvRAddr s) $$ Hrn
   ihave %Hrmode := isRaftNode_mode Er γn (srvRAddr s) $$ Hrn
   ihave HRr : srvRunRestartRL lent C s γ ci b E { ρ with wait := γw } γr k0 Er γn ai₀ at₀ c₀ x₀ γw qo
+      (TMt γr.raft.raft.cl tag0) Chan be
       $$ [Hsnap Hstart Hloop Happly]
   · iunfold srvRunRestartRL
     iexists γn.a0, P
@@ -759,11 +782,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     iframe Hms Hsnap
   -- (ledger "Amendment D1 run.spec") `run`'s meta-snapshot row at every generation (one family at the defaults) and
   -- its mirror row's seed (`True` at the defaults)
-  ihave #HmetaSnapT : iprop(∀ tag : Option Nat, srvMetaSnap γr.raft.raft.cl γ (@metaTMR _ _ _ _ _ γr.raft.raft.cl))
-      $$ []
-  · iintro %tag; iexact HmetaSnap
-  ihave Hmirs : iprop(True) $$ []
-  · itrivial
+  icases hMS γr.raft.raft.cl γ γn $$ HmetaSnap with ⟨#HmetaSnapT, Hmirs⟩
   -- (revoke-open Q8 (a)) `run` forked with the fresh thread token
   wp_apply wp_fork_tok_body $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh
       Hwth Hwtl Hskeep Hmirs]

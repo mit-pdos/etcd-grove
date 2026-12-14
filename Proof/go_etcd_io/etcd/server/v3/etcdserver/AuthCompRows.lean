@@ -177,7 +177,10 @@ snapshot path's `srvSnapOwn`). A first start's `applyBuiltC` is its instance `A�
 def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV)
     (A₀ : List EntryModel) (ai : w64) (rt₀ : w64) (lw : GName)
-    (qo : Option Qp := none) : IProp GF :=
+    (qo : Option Qp := none)
+    -- (ledger "Amendment D1 start at the families") the applier's channel and backend row
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn) : IProp GF :=
   iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool) (g₀ : w64) (sa₀ : auth.AuthState),
     applyThreadOpt γ qo st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
@@ -185,9 +188,9 @@ def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     -- I-L. Keep the exact term of the restored HardState until run starts.
     ciRaftTerm γ.ci rt₀ ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-    mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E lw ∗
-    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E (srvApi.srvChan γ lw) ua sa₀ ∗
-      apply.applierFor ua E (srvApi.srvChan γ lw) ∗ srvApplyKVW E (srvApi.srvChan γ lw) ua x₀) ∗
+    mvcc.api.mvccReaders E.γ 1 ∗ be s E lw ∗
+    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E (Chan γ lw) ua sa₀ ∗
+      apply.applierFor ua E (Chan γ lw) ∗ srvApplyKVW E (Chan γ lw) ua x₀) ∗
     revAuth E x₀.log ∗
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗
