@@ -77,18 +77,20 @@ theorem openWALFromSnapshot.wp_storeR
     [∀ x, Timeless (sd x)] (i : Nat) (md : Robust.WalMeta) (Hs0 : WalHist)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (sp : Loc) (dq : DFrac) (so : Option SnapC) (qp : Qp)
     (hnf : cfg.UnsafeNoFsync' = false) (hdir : a.dir = cfg.DedicatedWALDir') (hdne : a.dir ≠ [])
-    (hia : WalFs.InArea a.r a.dir go!"wal") (hca : cleanAbsPath a.r) (hpf : Fs.PathFits a.dir) :
+    (hia : WalFs.InArea a.r a.dir go!"wal") (hca : cleanAbsPath a.r) (hpf : Fs.PathFits a.dir) (bt : Bool) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         snapOptCC sp dq so ∗ walFilesH a ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
          iprop(□ (⌜∀ d : WalDur, storeFactsR md Hs0 false d →
             some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨
           WalFs.walTornI a.dir i))) ∗
-        storeWtR γw i md Hs0 false ∗ storeInvR a γw cl nid sd sloc ∗ histAtR γw Hs0 ∗ walAreaHeld a qp }}
+        storeWtR γw i md Hs0 false ∗ storeInvR a γw cl nid sd sloc ∗ histAtR γw Hs0 ∗ walAreaHeld a qp ∗
+        (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+         iprop(if bt then permR γw else □ WalFs.walTornI a.dir i)) }}
       (App (App (Val (@! openWALFromSnapshot)) (Val #cfg)) (Val #sp))
     {{ (w hp : Loc) (esl : GoSlice) (sp' mp : Loc),
         RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
-        ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗
+        ⌜sp' = sp⌝ ∗ ⌜bt = true⌝ ∗ snapOptCC sp dq so ∗
         ⌜some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps Hs0 0)⌝ ∗
         (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
          iprop(Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
@@ -107,8 +109,20 @@ theorem openWALFromSnapshot.wp_storeR
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   haveI := a.sat
   have hrow := storeRowsTR_unl a i md Hs0 false
-  wp_start as ⟨#Hzap, Hsnap, Hfh, #Hor, Hw, #Hsi, #Hhr, Harea⟩
-  ihave #Hlent := storeR_filesLent a γw cl nid sd i md Hs0 $$ Hsi Hhr
+  wp_start as ⟨#Hzap, Hsnap, Hfh, #Hor, Hw, #Hsi, #Hhr, Harea, Hbt⟩
+  ihave #Hlent := storeR_filesLentU a γw cl nid sd i md Hs0 $$ Hsi Hhr
+  ihave #HlentB := storeR_filesLent a γw cl nid sd i md Hs0 $$ Hsi Hhr
+  -- (WAL lead 78) `ReadAll`'s alternative: the newest snapshot with the permit held, or the torn files
+  ihave #Hor2 : □ (⌜(∀ d : WalDur, storeFactsR md Hs0 false d →
+      some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)) ∧
+      bt = true⌝ ∨ WalFs.walTornI a.dir i) $$ [Hbt]
+  · cases bt
+    · isimp only [Bool.false_eq_true, ↓reduceIte] at Hbt
+      icases Hbt with #Ht
+      imodintro; iright; iexact Ht
+    · icases Hor with (%hn | #Ht)
+      · imodintro; ileft; ipureintro; exact ⟨hn, rfl⟩
+      · imodintro; iright; iexact Ht
   iunfold walFilesH at Hfh
   icases Hfh with ⟨Htok, Hcp1⟩
   iunfold walAreaHeld at Harea
@@ -217,9 +231,9 @@ theorem openWALFromSnapshot.wp_storeR
   wp_apply hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' hwd $$ [] as -
   · iframe #
   rw [← hdir]
-  wp_apply (wal.Open.wp_filesLent hOpen walStoreRN (storeWtR γw i md Hs0) (storeRowsTR a i md Hs0) (fun _ => iprop(True)) cfg.Logger' a i
+  wp_apply (wal.Open.wp_filesLent hOpen walStoreRN (fun _ : Unit => storeWtR γw i md Hs0 false) (fun _ : Unit => storeRowsTR a i md Hs0 false) (fun _ => iprop(True)) cfg.Logger' a i
       (storeFactsR md Hs0 false) go!"wal" walsnap_ptr
-      (snapPairOf (so.map SnapC.model)) qp false hia hnm hca hpf walStoreRN_sub_walAuMask hrow)
+      (snapPairOf (so.map SnapC.model)) qp () hia hnm hca hpf walStoreRN_sub_walAuMask hrow)
     $$ [Hpath Hres Hcp Htok Hw] as %w %err ⟨Hpath, Hres, Hw, %x, %hx, Ho⟩
   · iframe; iframe #
   icases Ho with (⟨%hne, Htok, Hcp⟩ | ⟨%heq, -, Hop, Hcp⟩)
@@ -242,11 +256,12 @@ theorem openWALFromSnapshot.wp_storeR
   rw [hnf]
   wp_auto
   -- `ReadAll`
-  wp_apply (wal.WAL.ReadAll.wp_filesLentT hReadAll walStoreRN (storeWtR γw i md Hs0) (storeRowsTR a i md Hs0) (fun _ => iprop(True)) a i
+  wp_apply (wal.WAL.ReadAll.wp_filesLentT hReadAll walStoreRN (fun _ : Unit => storeWtR γw i md Hs0 false) (fun _ : Unit => storeRowsTR a i md Hs0 false) (fun _ => iprop(True)) a i
       (storeFactsR md Hs0 false) go!"wal" w
-      (snapPairOf (so.map SnapC.model)) qp (Qp.half 1) false
-      (∀ d : WalDur, storeFactsR md Hs0 false d →
-        some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut))
+      (snapPairOf (so.map SnapC.model)) qp (Qp.half 1) ()
+      ((∀ d : WalDur, storeFactsR md Hs0 false d →
+        some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)) ∧
+        bt = true)
       hia hca walStoreRN_sub_walAuMask hrow
       (storeFactsR_commitMono md Hs0 false))
     $$ [Hpath Hcp Hop Hw] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, Hw, %d2, %hd2, Hr⟩
@@ -318,8 +333,8 @@ theorem openWALFromSnapshot.wp_storeR
       iexfalso; iexact Hf
     ihave Hc2 := Fs.osCallPerm_congr _ hkw $$ Hc2
     ihave Hcp := WalFs.osCallPerm_halfJoin _ 1 $$ Hc2 Hcp
-    wp_apply (wal.Repair.wp_filesLent hRepair walStoreRN (storeWtR γw i md Hs0) (storeRowsTR a i md Hs0) (fun _ => iprop(True)) cfg.Logger' a
-        i (storeFactsR md Hs0 false) go!"wal" qp false
+    wp_apply (wal.Repair.wp_filesLent hRepair walStoreRN (fun _ : Unit => storeWtR γw i md Hs0 false) (fun _ : Unit => storeRowsTR a i md Hs0 false) (fun _ => iprop(True)) cfg.Logger' a
+        i (storeFactsR md Hs0 false) go!"wal" qp ()
         hia hnm hca hpf walStoreRN_sub_walAuMask hrow)
       $$ [Hpath Hres Hcp Htok Hw] as %brep ⟨Hpath, Hres, Hcp, Htok, Hw, %-⟩
     · iframe; iframe #
@@ -360,7 +375,7 @@ theorem openWALFromSnapshot.wp_storeR
   obtain ⟨σ2, id2, cid2, hmd2, hfc2, hcut2, -⟩ := hd2'
   -- the opened pair is the history at rest's newest (ledger piece 4 amendment 9)
   have hpair : some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps Hs0 0) := by
-    have h1 := hPt d2 hd2
+    have h1 := hPt.1 d2 hd2
     rw [hcut2] at h1
     have e : walSrvHist d2.H = Hs0 := by have := hfc2.1; simpa using this
     rw [h1, ← e]
@@ -371,9 +386,13 @@ theorem openWALFromSnapshot.wp_storeR
     rw [← walPendDrop_srvHist, hfc2.1]
   obtain ⟨pd, hpd'⟩ : ∃ pd, walPendDrop (d2.H.map WalOpG.toM) = pd := ⟨_, rfl⟩
   rw [hpd'] at hpd ⊢
-  wp_apply (wal.WAL.RecordSnapshotDrop.wp_filesLent hDrop walStoreRN (storeWtR γw i md Hs0) (storeRowsTR a i md Hs0) (fun _ => iprop(True)) a
+  -- (WAL lead 78) the read succeeded, so the code holds the permit: the drop's lens takes it
+  obtain ⟨-, rfl⟩ := hPt
+  isimp only [↓reduceIte] at Hbt
+  wp_apply (wal.WAL.RecordSnapshotDrop.wp_filesLent hDrop walStoreRN
+      (fun o => iprop(storeWtR γw i md Hs0 o ∗ permR γw)) (storeRowsTR a i md Hs0) (fun _ => iprop(True)) a
       i Hs0 w pd false true hpd (fun _ => rfl) walStoreRN_sub_walAuMask
-      (storeRowsTR_drop a i md Hs0) .rfl) $$ [Hwfd Hw] as %err3 ⟨Hw, Hdr⟩
+      (storeRowsTR_drop a i md Hs0) .rfl) $$ [Hwfd Hw Hbt] as %err3 ⟨⟨Hw, Hpm⟩, Hdr⟩
   · iframe; iframe #
   icases Hdr with (⟨%he3, Hwfi, %d3, %hd3, Hlb⟩ | %hne3)
   rotate_left
@@ -408,8 +427,8 @@ theorem openWALFromSnapshot.wp_storeR
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
   imod storeR_handleStep hStep a γw cl nid sd i md Hs0 cfg w qp ⊤ CoPset.subseteq_top hdir
-    $$ [Hw Hnc Hwfi Hpurge Hlen Hcp Hpath Hres] with ⟨Hnc, Hh, Hcp, Hpath, Hres⟩
-  · iframe Hsi Hhr Hw Hnc Hwfi Hpurge Hsy Hlen Harea Hcp Hpath Hres
+    $$ [Hw Hpm Hnc Hwfi Hpurge Hlen Hcp Hpath Hres] with ⟨Hnc, Hh, Hcp, Hpath, Hres⟩
+  · iframe Hsi Hhr Hw Hpm Hnc Hwfi Hpurge Hsy Hlen Harea Hcp Hpath Hres
   imodintro
   isplitl [Hnc]
   · iexact Hnc
@@ -423,6 +442,8 @@ theorem openWALFromSnapshot.wp_storeR
   try wp_auto
   iapply HΦ
   iframe
+  isplitr
+  · ipureintro; rfl
   isplitr
   · ipureintro; rfl
   isplitr

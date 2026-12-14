@@ -171,7 +171,7 @@ theorem restart_saveRaise (a : Inputs) :
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro γw γd γf wl w S σ p st hr
   simp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, seamWI]
-  iintro %Φ ⟨-, Hopen, #Hhs, Hbf, Hsd, Hr⟩ HΦ
+  iintro %Φ ⟨-, Hopen, #Hhs, Hbf, ⟨Hsd, -⟩, Hr⟩ HΦ
   isimp only [catchUpStore, seamCatch] at Hopen
   icases Hopen with ⟨%a', %sd, %sloc, %Hs, -, -, Hp, Ho, -⟩
   wp_apply (restart_save c d bl i L cfg γw γf wl p w S σ { σ with hs := st } st none hr rfl)
@@ -192,7 +192,7 @@ theorem restart_saveSnap (a : Inputs) :
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro γw γd γf wl w S σ p st sm hr hs σ'
   simp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, seamWI]
-  iintro %Φ ⟨-, Hopen, #Hhs, Hbf, Hsd, Hr⟩ HΦ
+  iintro %Φ ⟨-, Hopen, #Hhs, Hbf, ⟨Hsd, -⟩, Hr⟩ HΦ
   isimp only [catchUpStore, seamCatch] at Hopen
   icases Hopen with ⟨Hp, Ho⟩
   wp_apply (restart_save c d bl i L cfg γw γf wl p w S σ σ' st (some sm)
@@ -214,7 +214,7 @@ theorem restart_snap (a : Inputs) :
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro γw γd' γf' wl w S σ sp pc sm hrise hroom hsize
   simp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, seamWI]
-  iintro %Φ ⟨-, Hc, Hsp, #Hsv, ⟨%gd, #HsdL⟩, #HSD⟩ HΦ
+  iintro %Φ ⟨-, Hc, Hsp, #Hsv, ⟨⟨%gd, #HsdL⟩, -⟩, #HSD⟩ HΦ
   isimp only [catchUpStore, seamCatch] at Hc
   icases Hc with ⟨%a, %sd0, %sloc0, %Hs, -, -, Hp, Ho, -⟩
   iunfold seamOpen at Ho

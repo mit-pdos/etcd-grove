@@ -76,6 +76,20 @@ theorem walSyncedIn_of_pos_crash {w w' : Skel.Model.WalAbsG P.Md (Skel.Model.RS 
   obtain ⟨j, hmj, hj, rfl⟩ := hw
   exact ⟨md, _, j, rfl, by omega, by simp; omega⟩
 
+/-- **A non-blank crashed WAL has a synced record**: any crash `walAbsCrashG w w'` leaving a non-blank history
+(`¬ allBlank P (hist w')`, e.g. from `ImgR.Specs.nrBlank` on a torn WAL) necessarily kept a positive synced prefix
+`j ≥ 1` with `j ≤ |H.take j|`. -/
+theorem walSyncedIn_of_crash_not_allBlank {w w' : Skel.Model.WalAbsG P.Md (Skel.Model.RS P)}
+    (hw : Skel.Model.walAbsCrashG w w') (hnb : ¬ Skel.Model.allBlank P (Skel.Model.hist w')) :
+    walSyncedIn w' := by
+  cases w with
+  | none => cases hw; exact absurd Skel.Model.allBlank_nil hnb
+  | made md H m =>
+    obtain ⟨j, -, hj, rfl⟩ := hw
+    cases j with
+    | zero => exact absurd Skel.Model.allBlank_nil hnb
+    | succ k => exact ⟨md, _, k + 1, rfl, by omega, by simp; omega⟩
+
 end law
 
 section rmlaw
@@ -93,31 +107,71 @@ theorem rmAt_of_pos {k : w64} (h : 0 < uint.nat k) : rmAt k = uint.nat k := by u
 /-- Below a positive bound: `k < n` gives `rmAt k ≤ n`. -/
 theorem rmAt_le_of_lt {k : w64} {n : Nat} (h : uint.nat k < n) : rmAt k ≤ n := by unfold rmAt; omega
 
-/-- (ledger a2f99606a30 item 4, e3d5bc7d338; I-S, I-W) **The removal law at rest beside the WAL `w`**: a `.snap.db`
-index `k` saved whose file is gone has the WAL holding a well-formed synced record whose durable commit covers
-`rmAt k` (`k`, or `1` at `k = 0`), and the held `db` reaches `k` (`ReleaseSnapDBs` removes `<k>.snap.db` only below a snapshot index the durable `db`
-reached and after `SaveSnap`'s sync or cut, `storage.go:75-81`, `snapshotter.go:62`, `wal.go:1241, 1587-1590`). -/
-def rmLawW (w : Perennial.EtcdGrove.Robust.WalAbs) (d : DA) (k : w64) : IProp GF :=
-  iprop(⌜walSyncedIn (walOf w) ∧ Skel.Model.walDurCommitGe (walOf w) (rmAt k) ∧
-    ∀ D : backend.Data, d.db = some D → uint.nat k ≤ uint.nat (metaIdx D)⌝)
+/-- (I-S, I-W; codex-1 #92 7680952183, shape 1) **The removal law at rest beside the WAL `w` with non-return
+alternative `NR`**: a `.snap.db` index `k` saved whose file is gone has the WAL holding a well-formed synced record
+(`walSyncedIn (walOf w)`, unconditional), the held `db` reaching `k` (unconditional), and either `w`'s durable commit
+covers `rmAt k` or the WAL's non-return witness `NR w` holds (T3 torn restart above commit). -/
+def rmLawWN (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w : Perennial.EtcdGrove.Robust.WalAbs) (d : DA) (k : w64) : IProp GF :=
+  iprop(⌜∀ D : backend.Data, d.db = some D → uint.nat k ≤ uint.nat (metaIdx D)⌝ ∗
+    (⌜walSyncedIn (walOf w) ∧ Skel.Model.walDurCommitGe (walOf w) (rmAt k)⌝ ∨ NR w))
+
+instance rmLawWN_persistent (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w : Perennial.EtcdGrove.Robust.WalAbs) [Persistent (NR w)] (d : DA) (k : w64) :
+    Persistent (rmLawWN (GF := GF) NR w d k) := by
+  unfold rmLawWN; infer_instance
+
+/-- The removal law with `NR` crosses the WAL's crash (the data's `db` unchanged). -/
+theorem rmLawWN_crash (NR NR' : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    {w w' : Perennial.EtcdGrove.Robust.WalAbs} (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w')
+    (hnr : NR w ⊢ NR' w') (d : DA) (k : w64) :
+    rmLawWN (GF := GF) NR w d k ⊢ rmLawWN NR' w' d k := by
+  have hc' := walOf_crash hc
+  iintro H
+  iunfold rmLawWN at H
+  icases H with ⟨%hf, (⟨%hs, %hd⟩ | Hn)⟩
+  · iunfold rmLawWN
+    isplitr; · ipureintro; exact hf
+    ileft; ipureintro; exact ⟨walSyncedIn_crash hs hc', Skel.Model.walDurCommitGe_crashK hd hc'⟩
+  · iunfold rmLawWN
+    isplitr; · ipureintro; exact hf
+    iright; iapply hnr $$ Hn
+
+/-- The removal law with `NR` at another data state whose `db` keeps the floor (the WAL unchanged). -/
+theorem rmLawWN_mono (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w : Perennial.EtcdGrove.Robust.WalAbs) (d d' : DA)
+    (hfl : ∀ k : Nat, (∀ D : backend.Data, d.db = some D → k ≤ uint.nat (metaIdx D)) →
+      ∀ D : backend.Data, d'.db = some D → k ≤ uint.nat (metaIdx D)) (k : w64) :
+    rmLawWN (GF := GF) NR w d k ⊢ rmLawWN NR w d' k := by
+  iintro H
+  iunfold rmLawWN at H
+  icases H with ⟨%hf, Hc⟩
+  iunfold rmLawWN
+  isplitr; · ipureintro; exact hfl _ hf
+  iexact Hc
+
+/-- (ledger a2f99606a30 item 4, e3d5bc7d338; I-S, I-W) **The removal law at rest beside the WAL `w`** (clean specialization
+of `rmLawWN` at `NR := False`). -/
+abbrev rmLawW (w : Perennial.EtcdGrove.Robust.WalAbs) (d : DA) (k : w64) : IProp GF :=
+  rmLawWN (fun _ => iprop(False)) w d k
 
 instance rmLawW_persistent (w : Perennial.EtcdGrove.Robust.WalAbs) (d : DA) (k : w64) :
-    Persistent (rmLawW (GF := GF) w d k) := by
-  unfold rmLawW; infer_instance
+    Persistent (rmLawW (GF := GF) w d k) :=
+  rmLawWN_persistent (fun _ => iprop(False)) w d k
 
-/-- Beside a WAL with no record, nothing was removed. -/
+/-- Beside a WAL with no record, nothing was removed (on the clean removal law). -/
 theorem rmLawW_noRecord {w : Perennial.EtcdGrove.Robust.WalAbs} (hw : noRecord w) (d : DA) (k : w64) :
     rmLawW (GF := GF) w d k ⊢ False := by
-  unfold rmLawW
-  exact pure_elim' fun h => absurd h.1 (not_walSyncedIn_of_nil hw)
+  iintro H
+  iunfold rmLawW at H; iunfold rmLawWN at H
+  icases H with ⟨-, (⟨%hs, -⟩ | %hF)⟩
+  · exact absurd hs (not_walSyncedIn_of_nil hw)
+  · exact hF.elim
 
 /-- The removal law crosses the WAL's crash (the data's `db` unchanged). -/
 theorem rmLawW_crash {w w' : Perennial.EtcdGrove.Robust.WalAbs} (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w')
-    (d : DA) (k : w64) : rmLawW (GF := GF) w d k ⊢ rmLawW w' d k := by
-  have hc' := walOf_crash hc
-  unfold rmLawW
-  exact pure_mono fun ⟨hs, hd, hf⟩ =>
-    ⟨walSyncedIn_crash hs hc', Skel.Model.walDurCommitGe_crashK hd hc', hf⟩
+    (d : DA) (k : w64) : rmLawW (GF := GF) w d k ⊢ rmLawW w' d k :=
+  rmLawWN_crash (fun _ => iprop(False)) (fun _ => iprop(False)) hc .rfl d k
 
 /-- (coordinator 2026-12-12, option (A); I-S, I-W; unified across all 4 arms of the born store) **The removal law's
 live form, inside the born store**: for a `.snap.db` index `k` saved whose file is gone, the WAL's durable
@@ -158,6 +212,85 @@ theorem rmLiveB_to_liveF (γf : GName) (WLb : Nat → IProp GF) (f : Nat) (k : w
   iunfold rmLiveF
   iframe Hk; ipureintro; exact hle
 
+/-- **The floor-bounded live form with `W* := WLb ∨ NRw` becomes the rest form `rmLawWN NR` at a crash**:
+on the `WLb` arm `Hwlw` yields `walSyncedIn` and `walDurCommitGe`; on the `NRw` arm `Hnr` yields `NR w'` directly
+(no standalone `NR ⊢ ¬ allBlank` needed). -/
+theorem rmLawWN_of_liveF (WLb : Nat → IProp GF) (NRw : IProp GF)
+    (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    {w w' : Perennial.EtcdGrove.Robust.WalAbs} [Persistent (NR w')]
+    (hc : Skel.Model.walAbsCrashG (walOf w) (walOf w')) (f : Nat) (d' : DA)
+    (hfl : ∀ D : backend.Data, d'.db = some D → f ≤ uint.nat (metaIdx D)) :
+    ⊢ (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
+      □ (NRw -∗ NR w') -∗
+      □ ∀ k, rmLiveF (GF := GF) (fun j => iprop(WLb j ∨ NRw)) f k -∗ rmLawWN NR w' d' k := by
+  iintro #Hw #Hnr !> %k Hl
+  iunfold rmLiveF at Hl
+  icases Hl with ⟨#Hk, %hf⟩
+  icases Hk with (Hwl | Hn)
+  · ihave %hw := Hw $$ Hwl
+    iunfold rmLawWN
+    isplitr
+    · ipureintro; exact fun D hD => Nat.le_trans hf (hfl D hD)
+    · ileft; ipureintro; exact ⟨walSyncedIn_of_pos_crash (hw.2 (rmAt_pos k)) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc⟩
+  · ihave #Hn' := Hnr $$ Hn
+    iunfold rmLawWN
+    isplitr
+    · ipureintro; exact fun D hD => Nat.le_trans hf (hfl D hD)
+    · iright; iexact Hn'
+
+/-- **Crash-time conversion bundle for the removal law** (`rmLiveF W` -> `rmLawWN NR`):
+instantiated both for clean `WLb` (`rmCrashLaw_of_wlb`) and for `W* := WLb ∨ NRw` (`rmCrashLaw_of_NR`). -/
+def rmCrashLaw (W : Nat → IProp GF) (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w' : Perennial.EtcdGrove.Robust.WalAbs) : IProp GF :=
+  iprop(□ ∀ (f : Nat) (d' : DA), ⌜∀ D : backend.Data, d'.db = some D → f ≤ uint.nat (metaIdx D)⌝ →
+          ∀ k, rmLiveF (GF := GF) W f k -∗ rmLawWN NR w' d' k)
+
+instance rmCrashLaw_persistent (W : Nat → IProp GF) (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w' : Perennial.EtcdGrove.Robust.WalAbs) : Persistent (rmCrashLaw (GF := GF) W NR w') := by
+  unfold rmCrashLaw; infer_instance
+
+/-- Clean `WLb` instantiation of `rmCrashLaw` (at `NR := False`). -/
+theorem rmCrashLaw_of_wlb (WLb : Nat → IProp GF) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
+    (hc : Skel.Model.walAbsCrashG (walOf w) (walOf w')) :
+    (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) ⊢
+      rmCrashLaw (GF := GF) WLb (fun _ => iprop(False)) w' := by
+  iintro #Hw
+  iunfold rmCrashLaw
+  iintro !> %f %d' %hfl %k Hl
+  iunfold rmLiveF at Hl
+  icases Hl with ⟨#Hk, %hf⟩
+  ihave %hw := Hw $$ Hk
+  iunfold rmLawWN
+  isplitr
+  · ipureintro; exact fun D hD => Nat.le_trans hf (hfl D hD)
+  · ileft; ipureintro; exact ⟨walSyncedIn_of_pos_crash (hw.2 (rmAt_pos k)) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc⟩
+
+/-- `W* := WLb ∨ NRw` instantiation of `rmCrashLaw` for arbitrary `NR` (no standalone `hnb`). -/
+theorem rmCrashLaw_of_NR (WLb : Nat → IProp GF) (NRw : IProp GF)
+    (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
+    [Persistent (NR w')]
+    (hc : Skel.Model.walAbsCrashG (walOf w) (walOf w')) :
+    ⊢ (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
+      □ (NRw -∗ NR w') -∗
+      rmCrashLaw (GF := GF) (fun j => iprop(WLb j ∨ NRw)) NR w' := by
+  iintro #Hw #Hnr
+  iunfold rmCrashLaw
+  iintro !> %f %d' %hfl
+  iapply rmLawWN_of_liveF WLb NRw NR hc f d' hfl $$ Hw Hnr
+
+/-- From `rmCrashLaw`, `rmLiveB` converts to `rmLawWN` whenever `d'.db = none` (vacuous floor). -/
+theorem rmCrashLaw_db_none (γf : GName) (W : Nat → IProp GF)
+    (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF) (w' : Perennial.EtcdGrove.Robust.WalAbs)
+    {d' : DA} (hdb : d'.db = none) :
+    rmCrashLaw (GF := GF) W NR w' ⊢ □ ∀ k, rmLiveB (GF := GF) γf W k -∗ rmLawWN NR w' d' k := by
+  iintro #Hrc !> %k Hl
+  iunfold rmCrashLaw at Hrc
+  iunfold rmLiveB at Hl
+  icases Hl with ⟨#Hk, -⟩
+  iapply Hrc $$ %(uint.nat k) %d' %(fun D hD => by rw [hdb] at hD; cases hD) %k []
+  iunfold rmLiveF
+  iframe Hk; ipureintro; exact Nat.le_refl _
+
 /-- **The floor-bounded live form becomes the rest form at a crash**: the WAL crash's `WLb` wand (what
 `walKeep_crash.spec` gives) and the crash of the WAL `w` to `w'` give the removal law beside `w'`, at any `d'` whose
 `db` is at or above `f`. -/
@@ -170,10 +303,10 @@ theorem rmLawW_of_liveF (WLb : Nat → IProp GF) {w w' : Perennial.EtcdGrove.Rob
   iunfold rmLiveF at Hl
   icases Hl with ⟨#Hk, %hf⟩
   ihave %hw := Hw $$ Hk
-  unfold rmLawW
-  ipureintro
-  exact ⟨walSyncedIn_of_pos_crash (hw.2 (rmAt_pos k)) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc,
-    fun D hD => Nat.le_trans hf (hfl D hD)⟩
+  iunfold rmLawW; iunfold rmLawWN
+  isplitr
+  · ipureintro; exact fun D hD => Nat.le_trans hf (hfl D hD)
+  · ileft; ipureintro; exact ⟨walSyncedIn_of_pos_crash (hw.2 (rmAt_pos k)) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc⟩
 
 /-- **The live form becomes the rest form at a crash when `d'.db = none`** (no floor needed). -/
 theorem rmLawW_of_live_none (γf : GName) (WLb : Nat → IProp GF) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
@@ -184,10 +317,10 @@ theorem rmLawW_of_live_none (γf : GName) (WLb : Nat → IProp GF) {w w' : Peren
   iunfold rmLiveB at Hl
   icases Hl with ⟨#Hk, -⟩
   ihave %hw := Hw $$ Hk
-  unfold rmLawW
-  ipureintro
-  exact ⟨walSyncedIn_of_pos_crash (hw.2 (rmAt_pos k)) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc,
-    fun D hD => by simp [hdb] at hD⟩
+  iunfold rmLawW; iunfold rmLawWN
+  isplitr
+  · ipureintro; exact fun D hD => by simp [hdb] at hD
+  · ileft; ipureintro; exact ⟨walSyncedIn_of_pos_crash (hw.2 (rmAt_pos k)) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc⟩
 
 /-- **The live form is refuted beside a crashed WAL with no record** (`walSyncedIn` contradicts `noRecord w'`). -/
 theorem rmLawW_of_live_noRecord (γf : GName) (WLb : Nat → IProp GF) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
@@ -208,9 +341,10 @@ theorem rmLiveB_of_law (γf : GName) (WLb : Nat → IProp GF) (w : Perennial.Etc
     monoNatLbOwn (GF := GF) γf f0 ∗ (□ ∀ j, ⌜Skel.Model.walDurCommitGe (walOf w) j⌝ -∗ WLb j) ⊢
       □ ∀ k, rmLawW (GF := GF) w d k -∗ rmLiveB γf WLb k := by
   iintro ⟨#Hlb, #Hb⟩ !> %k Hl
-  unfold rmLawW
-  icases Hl with %hl
-  obtain ⟨hsy, hd, hf⟩ := hl
+  iunfold rmLawW at Hl; iunfold rmLawWN at Hl
+  icases Hl with ⟨%hf, (⟨%hsy, %hd⟩ | %hF)⟩
+  rotate_left
+  · exact hF.elim
   cases hdb : d.db with
   | none => exact absurd hsy (not_walSyncedIn_of_nil (hdbw hdb))
   | some D =>
@@ -224,9 +358,8 @@ theorem rmLiveB_of_law (γf : GName) (WLb : Nat → IProp GF) (w : Perennial.Etc
 theorem rmLawW_mono (w : Perennial.EtcdGrove.Robust.WalAbs) (d d' : DA)
     (hfl : ∀ k : Nat, (∀ D : backend.Data, d.db = some D → k ≤ uint.nat (metaIdx D)) →
       ∀ D : backend.Data, d'.db = some D → k ≤ uint.nat (metaIdx D)) (k : w64) :
-    rmLawW (GF := GF) w d k ⊢ rmLawW w d' k := by
-  unfold rmLawW
-  exact pure_mono fun ⟨hs, hd, hf⟩ => ⟨hs, hd, hfl _ hf⟩
+    rmLawW (GF := GF) w d k ⊢ rmLawW w d' k :=
+  rmLawWN_mono (fun _ => iprop(False)) w d d' hfl k
 
 /-- **The live form's floor against `monoNatAuthOwn γf 1 f`**: an index whose file is gone is at most `f`. -/
 theorem rmLiveB_floor (γf : GName) (WLb : Nat → IProp GF) (f : Nat) (k : w64) :
@@ -246,14 +379,25 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
+/-- (I-B, I-S, I-F, I-W; codex-1 #92 7680952183) **A born member's data directory at rest beside the WAL `w`
+with non-return alternative `NR`**: `RestDBR` at `rmLawWN NR w d`. -/
+def RestDBN (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (r : Option Nat)
+    (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF) (w : Perennial.EtcdGrove.Robust.WalAbs)
+    (L : GooseLocalGS GF) (d : DA) : IProp GF :=
+  RestDBR c img eqD r (rmLawWN NR w d) L d
+
 /-- (I-B, I-S, I-F, I-W; coordinator 2026-12-12 option (A), ledger a2f99606a30 as corrected by e3d5bc7d338) **A born
-member's data directory at rest beside the WAL `w`**: `RestDBR` at the removal law `rmLawW w d` (an index saved whose
-`.snap.db` is gone is positive, covered by `w`'s durable commit with a well-formed synced record, and at most the held
-`db`'s stored index). -/
+member's data directory at rest beside the WAL `w`**: `RestDBN` at `NR := False`. -/
 def RestDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (r : Option Nat) (w : Perennial.EtcdGrove.Robust.WalAbs)
     (L : GooseLocalGS GF) (d : DA) : IProp GF :=
   RestDBR c img eqD r (rmLawW w d) L d
+
+theorem RestDBN_false (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (r : Option Nat) (w : Perennial.EtcdGrove.Robust.WalAbs)
+    (L : GooseLocalGS GF) (d : DA) :
+    RestDBN (G := G) c img eqD r (fun _ => iprop(False)) w L d = RestDB c img eqD r w L d := rfl
 
 /-- **Theorem A's `RestD`** (I-B, I-S, I-F): milestone 1's (not born) or a born member's beside the WAL `w`. -/
 def RestDR (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
@@ -733,8 +877,16 @@ def RestDBwP (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
       dataRootW c L R os (winQ P K) (linkAt K false)) ∗
     idPfxInv (hG := ⟨G, Robust.atCtxD L⟩) c.gen c.pfx)
 
+/-- (I-F, I-B, I-S; codex-1 #92 7680952183) **The data directory at rest in generation `L`, beside the WAL `w`
+with non-return alternative `NR`**: `RestDBwP` at `noRecord w` and `rmLawWN NR w d`. -/
+def RestDBwN (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
+    IProp GF :=
+  RestDBwP c img eqD (noRecord w) noWin (rmLawWN NR w d) L d
+
 /-- (I-F, I-B, I-S; ledger a2f99606a30 as corrected by e3d5bc7d338) **The data directory at rest in generation `L`,
-beside the WAL `w`**: `RestDBwP` at the guard `noRecord w` and the removal law `rmLawW w d`. -/
+beside the WAL `w`**: `RestDBwN` at `NR := False`. -/
 def RestDBw (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
     IProp GF :=
@@ -747,12 +899,28 @@ def floorRestW [hG : HeapGS HasLC.hasLC GF] (c : DataNU) (w : Perennial.EtcdGrov
     IProp GF :=
   iprop(∃ γf0 : GName, floorRet γf0 d (walSyncedIn (walOf w)) ∗ floorReg c.γr c.γsd γf0)
 
-/-- (I-F, I-B, I-S; WAL lead 60) **The data directory at rest with the member's floor**: `RestDBw` and `floorRestW`. The
-member's rest form (`RealRowsLinked`'s `RestD`). -/
+/-- (I-S; T3 `NR` floor carry) **The member's floor at rest beside `w` with non-return alternative `NR`**:
+either the clean retired floor with `walSyncedIn (walOf w)`, or the retired floor at `True` backed by `NR w`
+(which at restart already accompanies `¬ noRecord w`, and on fresh paths is refuted by linear `Hfa`). -/
+def floorRestWN [hG : HeapGS HasLC.hasLC GF] (c : DataNU)
+    (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w : Perennial.EtcdGrove.Robust.WalAbs) (d : DA) : IProp GF :=
+  iprop(∃ γf0 : GName,
+    (floorRet γf0 d (walSyncedIn (walOf w)) ∨ (floorRet γf0 d True ∗ NR w)) ∗
+    floorReg c.γr c.γsd γf0)
+
+/-- (I-F, I-B, I-S; WAL lead 60) **The data directory at rest with the member's floor**: `RestDBw` and `floorRestW`. -/
 def RestDBwF (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
     IProp GF :=
   iprop(RestDBw c img eqD w L d ∗ floorRestW (hG := ⟨G, Robust.atCtxD L⟩) c w d)
+
+/-- (I-F, I-B, I-S; T3 `W*` + floor) **The data directory at rest with `NR` and the member's floor**:
+`RestDBwN ... NR` and `floorRestWN ... NR`. The member's rest form (`RealRowsLinked`'s `RestD`). -/
+def RestDBwFN (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) : IProp GF :=
+  iprop(RestDBwN c img eqD NR w L d ∗ floorRestWN (hG := ⟨G, Robust.atCtxD L⟩) c NR w d)
 
 /-- (I-S; WAL lead 60) **The crash results' packaging**: the data at rest in generation `L'`, the floor `γf` retired
 beside the crashed WAL `w'` (at its positive-WAL evidence), and the registry the crash law took back at `γf` (both
@@ -772,6 +940,142 @@ theorem restDBwF_pack (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
   iunfold floorRestW
   iexists γf
   iframe Hret Hreg
+
+/-- **`restDBwF_pack` for `RestDBwFN`**: packages `RestDBwN` with either the synced retired floor or
+`floorRet γf d' True ∗ NR w'` and the registry `floorReg`. -/
+theorem restDBwFN_pack (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w' : Perennial.EtcdGrove.Robust.WalAbs) (L L' : GooseLocalGS GF)
+    (d' : DA) (γf : GName) :
+    RestDBwN c img eqD NR w' L' d' ∗
+      (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+        iprop((floorRet γf d' (walSyncedIn (walOf w')) ∨ (floorRet γf d' True ∗ NR w')) ∗
+          floorReg c.γr c.γsd γf)) ⊢
+      RestDBwFN c img eqD NR w' L' d' := by
+  iintro ⟨HR, Hret, Hreg⟩
+  iunfold RestDBwFN
+  iframe HR
+  iapply (show (letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; floorRestWN c NR w' d') ⊢
+    floorRestWN (hG := ⟨G, Robust.atCtxD L'⟩) c NR w' d' from .rfl)
+  iunfold floorRestWN
+  iexists γf
+  iframe Hret Hreg
+
+theorem RestDBwN_false (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
+    RestDBwN (G := G) c img eqD (fun _ => iprop(False)) w L d = RestDBw c img eqD w L d := rfl
+
+/-- Lift clean `RestDBw` to `RestDBwN NR` for any `NR`. -/
+theorem RestDBw_to_N (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
+    RestDBw (G := G) c img eqD w L d ⊢ RestDBwN (G := G) c img eqD NR w L d := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro H
+  iunfold RestDBw at H; iunfold RestDBwN
+  iunfold RestDBwP at H; iunfold RestDBwP
+  icases H with ⟨%hpr, ⟨%R, %jd, %hd, %om, %os, %M, %E, %hf, Hl0, Hl1, Hos, Hroot⟩, #Hid⟩
+  isplitr; · ipureintro; exact hpr
+  iframe Hid
+  iexists R, jd, hd, om, os, M, E
+  isplitr; · ipureintro; exact hf
+  iframe Hl0 Hl1 Hroot
+  cases os with
+  | none =>
+    isimp only [orow_none] at Hos
+    isimp only [orow_none]
+    iexact Hos
+  | some s =>
+    isimp only [orow_some] at Hos
+    isimp only [orow_some]
+    icases Hos with ⟨%u, %n, %hW, Hcl, Hsp, Hsc, Hrm, Hdb, Hraw⟩
+    iexists u, n
+    isplitr; · ipureintro; exact hW
+    iframe Hcl Hsp Hsc Hrm Hdb
+    iapply snapCrash.rawRow_monoRm none R (config.snapDirOf c.dd) c.γsd (img L) (rmLawW w d) (rmLawWN NR w d) M E $$ [] Hraw
+    iintro !> %k Hk
+    iunfold rmLawW at Hk; iunfold rmLawWN at Hk; iunfold rmLawWN
+    icases Hk with ⟨%h1, (%h2 | %hF)⟩
+    · isplitr; · ipureintro; exact h1
+      ileft; ipureintro; exact h2
+    · exact hF.elim
+
+/-- Lift clean `RestDBwF` to `RestDBwFN NR` for any `NR`. -/
+theorem RestDBwF_to_N (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
+    RestDBwF (G := G) c img eqD w L d ⊢ RestDBwFN (G := G) c img eqD NR w L d := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro H
+  iunfold RestDBwF at H; iunfold RestDBwFN
+  icases H with ⟨Hr, Hfl⟩
+  isplitl [Hr]
+  · iapply RestDBw_to_N $$ Hr
+  iunfold floorRestW at Hfl; iunfold floorRestWN
+  icases Hfl with ⟨%γf0, Hret, Hreg⟩
+  iexists γf0; iframe Hreg; ileft; iexact Hret
+
+/-- Strip `NR` from `RestDBwFN` using any linear frame `P` that refutes `NR w` (e.g. `monoNatAuthOwn (c.tornF id) 1 0`
+on fresh paths), returning `P` intact alongside clean `RestDBwF`. -/
+theorem RestDBwFN_strip (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) (P : IProp GF)
+    (hRef : P ∗ NR w ⊢ False) :
+    P ∗ RestDBwFN (G := G) c img eqD NR w L d ⊢ P ∗ RestDBwF (G := G) c img eqD w L d := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro ⟨HP, H⟩
+  iunfold RestDBwFN at H
+  icases H with ⟨Hr, Hfl⟩
+  iunfold floorRestWN at Hfl
+  icases Hfl with ⟨%γf0, (Hret | ⟨-, Hnr⟩), Hreg⟩
+  rotate_left
+  · iexfalso; iapply hRef $$ [$HP $Hnr]
+  iunfold RestDBwN at Hr; iunfold RestDBwP at Hr
+  icases Hr with ⟨%hpr, ⟨%R, %jd, %hd, %om, %os, %M, %E, %hf, Hl0, Hl1, Hos, Hroot⟩, #Hid⟩
+  cases os with
+  | none =>
+    isimp only [orow_none] at Hos
+    iframe HP
+    iunfold RestDBwF
+    isplitr [Hret Hreg]
+    · iunfold RestDBw; iunfold RestDBwP
+      isplitr; · ipureintro; exact hpr
+      iframe Hid
+      iexists R, jd, hd, om, none, M, E
+      isplitr; · ipureintro; exact hf
+      iframe Hl0 Hl1 Hroot
+      isimp only [orow_none]
+      iexact Hos
+    · iunfold floorRestW
+      iexists γf0; iframe Hret Hreg
+  | some s =>
+    isimp only [orow_some] at Hos
+    icases Hos with ⟨%u, %n, %hW, Hcl, Hsp, Hsc, Hrm, Hdb, Hraw⟩
+    icases snapCrash.snapDirRawM_monoRmF R (config.snapDirOf c.dd) c.γsd (img L)
+        (rmLawWN NR w d) (rmLawW w d) M E P $$ [] HP Hraw with ⟨HP, Hraw⟩
+    · iintro !> %k HP Hk
+      iunfold rmLawWN at Hk
+      icases Hk with ⟨%h1, (%h2 | Hnr)⟩
+      · iframe HP
+        iunfold rmLawW; iunfold rmLawWN
+        isplitr; · ipureintro; exact h1
+        ileft; ipureintro; exact h2
+      · iexfalso; iapply hRef $$ [$HP $Hnr]
+    iframe HP
+    iunfold RestDBwF
+    isplitr [Hret Hreg]
+    · iunfold RestDBw; iunfold RestDBwP
+      isplitr; · ipureintro; exact hpr
+      iframe Hid
+      iexists R, jd, hd, om, some s, M, E
+      isplitr; · ipureintro; exact hf
+      iframe Hl0 Hl1 Hroot
+      isimp only [orow_some]
+      iexists u, n
+      isplitr; · ipureintro; exact hW
+      iframe Hcl Hsp Hsc Hrm Hdb Hraw
+    · iunfold floorRestW
+      iexists γf0; iframe Hret Hreg
 
 /-- (I-F) **Without a snapshot directory, the data holds no backend and no image.** -/
 theorem RestDBw_noSnap (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)

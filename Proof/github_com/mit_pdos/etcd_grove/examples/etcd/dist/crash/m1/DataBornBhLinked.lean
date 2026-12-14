@@ -827,6 +827,30 @@ private theorem bornExistHalf_true
   · exact absurd (h.mp rfl) (by simp)
   · rfl
 
+/-- I-F, I-B. `bornExistHalf` with no `Exist` evidence (`bootstrapBackend.specVse`'s `XE := fun _ => True`, W06
+C1.1): Case 1's scan does not depend on the `Exist` result. -/
+private theorem bornExistHalfT
+    (hEx : bootstrapBackend.existHalfIff.law (GF := GF) (hG := ⟨G, atCtxD L⟩))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (js : Ino) (hs : NamesH)
+    (odb : Option backend.Data) (D0 : backend.Data)
+    (hname : hs.cur !! go!"db" = none ↔ odb = none)
+    (hdata : odb = some D0 ∨ (odb = none ∧ D0 = ∅)) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+      bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
+    {{ (b : Bool), RET #b; bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs ∗
+      ⌜(b = false → D0 = ∅) ∧ (b = true → odb ≠ none)⌝ ∗ (fun _ => iprop(True)) b }} := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro %Φ Hp HΦ
+  wp_apply (bornExistHalf hEx cfg js hs odb D0 hname hdata) $$ [Hp] as %b ⟨Hf, %hb⟩
+  · iexact Hp
+  iapply HΦ
+  iframe Hf
+  isplitr
+  · ipureintro; exact hb
+  · itrivial
+
 private theorem syncLaw_triv (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (c : DataNU)
     (γc γb : GName) (r : Option Nat) (gic gout γo : GName) (hfs : ∃ cf, theFs GF = some cf) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
@@ -880,7 +904,7 @@ theorem walU_backendHard_FDB
               ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
                 ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}) →
         bootstrapBackend.specVse cfg WPre WPost iprop(False) (fun pr => iprop(⌜pr = (W64 0, W64 0)⌝)) (fun _ => iprop(True))
-          true)
+          (fun _ => iprop(True)) true)
     (hCase2 : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       ∀ (WPre WPost : IProp GF),
         ({{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk cfg.Logger' ∗ WPre }}
@@ -890,9 +914,12 @@ theorem walU_backendHard_FDB
             WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
               ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
                 ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}) →
-        bootstrapBackend.specHard cfg WPre WPost) :
+        bootstrapBackend.specHard cfg WPre WPost)
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    walU.backendHard.spec (WalU.FW ℓ L) (FDB c img eqD p L) cfg := by
+    walU.backendHard.spec (WalU.FW ℓ L) (FDB c img eqD p L WLb) cfg := by
   obtain ⟨L1, rfl⟩ : ∃ L1, L = atCtxD L1 := ⟨L, by cases L; subst hL; rfl⟩
   letI : GooseLocalGS GF := atCtxD L1
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L1⟩
@@ -931,7 +958,7 @@ theorem walU_backendHard_FDB
   icases Hl with ⟨%γr, %k0, %hf, #Hlog, #Hlb, #Hlk⟩
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
-  imod bornEntryHard c img eqD (atCtxD L1) g γd γf (walLbF (P := skelP) walOf γf) R q.half r odb Q
+  imod bornEntryHard c img eqD (atCtxD L1) g γd γf (WLb γf) R q.half r odb Q
     $$ Hnc Hs Hv Hpc HpR Hq Hau
     with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata⟩, #HpS, Hdbc, Hcp, Hcase⟩
   imod empty_dsKB_bh (L := L1) γr.raft r $$ Hlog with #Hempty
@@ -960,7 +987,7 @@ theorem walU_backendHard_FDB
         newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D0 (fun _ => iprop(True)) (fun _ => iprop(True)) P W Pk md)
         $$ [Hv Hpc Ho Hlc Hcap Hau]
     · iintro Hpre Hlc1
-      ihave Hupd := bornOpenGlueHard cfg c img eqD (atCtxD L1) g γd γf (walLbF (P := skelP) walOf γf) js hs r odb D0 γo γc Out
+      ihave Hupd := bornOpenGlueHard cfg c img eqD (atCtxD L1) g γd γf (WLb γf) js hs r odb D0 γo γc Out
         gic gout false Q hdata $$ [Hv Hpc Ho Hlc Hlc1 Hcap Hau]
       · iframe Hs Hv Hpc Ho Hcap Hau
         isplitl [Hlc Hlc1]
@@ -995,23 +1022,23 @@ theorem walU_backendHard_FDB
     have hS := hCase1 (WalU.walHardU ℓ γw) (WalU.walHardU ℓ γw) hVseU
       p.N c.cl D0 (W64 0, W64 0) iprop(True) Lk Ir BQ (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True)
       (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
-      md (fun _ => iprop(True)) iprop(True) iprop(True) iprop(True) iprop(True) (odb ≠ none)
+      md (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) iprop(True) (odb ≠ none)
       1 none (fun _ _ _ => .plain) (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ _ => iprop(True))
       (fun _ _ => iprop(True)) (fun _ => True) (fun _ _ => iprop(True))
       hlen hdne hcfg hwb hdbo rfl bootQMono_true
-      (bornExistHalf hEx cfg js hs odb D0 hname hdata)
+      (bornExistHalfT hEx cfg js hs odb D0 hname hdata)
     isimp only [hcl] at Htp
     wp_apply hS $$ [Hfg Hwal HFx Hnew HLB HIr] as %bkl %err Hr
     · iframe Hfg Hwal HFx Hnew
       iframe #
       isplitr; · ipureintro; exact hm00
-      isplitr; · iintro !> _ Hnc; imodintro; iframe Hnc
-      isplitr; · iintro !> _ Hnc; imodintro; iframe Hnc
+      isplitr; · iintro !> %_ _ Hnc; imodintro; iframe Hnc
+      isplitr; · iintro !> %_ _ Hnc; imodintro; iframe Hnc
       isplitr; · itrivial
       isplitr; · ileft; ipureintro; rfl
       isplitr; · itrivial
       isplitr
-      · iintro %pr %hlt - %hpr - -
+      · iintro %pr %_ %_ %_ %_ %_ %_ %_ %_ ⟨%hlt, -⟩ - %hpr - - - - - -
         subst hpr; exfalso; word
       isplitl [HLB]; · iexact HLB
       isplitl [HIr]; · iexact HIr
@@ -1037,7 +1064,7 @@ theorem walU_backendHard_FDB
           (.crash (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo rfl (fun _ _ => inferInstance)))
         $$ [Hv Hpc Ho Hlc Hcap Hau]
     · iintro Hpre Hlc1
-      ihave Hupd := bornOpenGlueHard cfg c img eqD (atCtxD L1) g γd γf (walLbF (P := skelP) walOf γf) js hs r odb D0 γo γc Out
+      ihave Hupd := bornOpenGlueHard cfg c img eqD (atCtxD L1) g γd γf (WLb γf) js hs r odb D0 γo γc Out
         gic gout true Q hdata $$ [Hv Hpc Ho Hlc Hlc1 Hcap Hau]
       · iframe Hs Hv Hpc Ho Hcap Hau
         isplitl [Hlc Hlc1]

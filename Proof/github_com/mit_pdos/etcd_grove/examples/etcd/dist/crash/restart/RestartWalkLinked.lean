@@ -53,6 +53,8 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
       letI : GooseLocalGS etcdDistGF := atCtx L
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       let R := member c d bl i (pinInputs a)
+      -- (W06 C2, as `BornOps.bb`) the generation's thread bound, `imgRestart.law`'s premise
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       R.cfgOk cfg →
       (∃ (M S : GName → GName → IProp etcdDistGF),
       (∀ (γd γf : GName),
@@ -91,9 +93,13 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
     change @ThreadGS.threadBound etcdDistGF L.goose_threadGS ≤ 2 ^ 28
     rw [ht]
     exact Nat.le_refl _
+  haveI : ∀ γw γd, Persistent (memberReceipt (member c d bl i (pinInputs a)) L γw γd) := fun _ _ => by
+    unfold memberReceipt memberInvU snapAvailR; infer_instance
+  have hLat : atCtx L = L := by
+    cases L; simp only [atCtx] at hL ⊢; subst hL; rfl
   iintro ⟨#Hpkg, #Hcf, Hcode⟩
   imod (restart_identity c d bl i (pinInputs a) L x E hs hI hpok) $$ [$Hcf $Hcode] with
-    ⟨%γw, %γd, %γf, %r, %ρ, %hk, #Hrf, Hreg, HW, HD, HR, Hrcpt⟩
+    ⟨%γw, %γd, %γf, %r, %ρ, %hk, #Hrf, Hreg, HW, HD, HR, #Hrcpt⟩
   imodintro
   iunfold etcdstart.clusterFacts at Hcf
   icases Hcf with ⟨#Hrl, -⟩
@@ -103,6 +109,10 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
   ihave ⟨HW, Hfacts⟩ := seams_facts c d bl i π (pinInputs a) L γw γd γf r x cfg hc.1 $$ [$HR $HW' $Hrcpt]
   ihave ⟨HW, Hrows⟩ := seam_code_rows c d bl i L γw γf $$ HW
   ihave ⟨HW, Hsd, -⟩ := seam_open_record c d bl i L γw γf $$ HW
+  -- (WAL lead 72) the data store's floor registry, for `sdAt`
+  ihave ⟨HD, #Hfl⟩ := codeDBc_floorInv (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
+    (seamLbStar c d i L γf) $$ [HD]
+  · iExactEq HD; rfl
   iunfold memberRowsD at Hrows
   icases Hrows with ⟨-, %hrow, -⟩
   have hloc : c.γ.snapLoc (memberIdD d i) = some (memberDataNU c d bl i).γsd := by
@@ -118,14 +128,16 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
   let γ := {c.γ with reg := r}
   let CU := fun (w : WalAbs) (j : w64) => catchUpCommitGe w (uint.nat j) ∧ c.γ.cl.bootLen ≤ (walLastRead w).commit
   let WOc := catchUpRecord C
-  have H := restart_hyps c d bl i L cfg a r hWE hc hb hloc (hdata L cfg r hc)
+  have H := restart_hyps c d bl i L cfg a r hWE hc hb hloc (hdata L cfg r ht hc)
   have hCU := walCatchUpCUG_linked R W C WOc cfg γ (restart_catch_laws c d bl i L cfg (pinInputs a))
   ihave Hboot := restartWalk_adapter R W DM WOc CU catchUpRelR cfg U γ (memberIdD d i) ρ (2 ^ 48 - 1)
     (dirD d) (distPs d) γw γd γf Hvs Hvsb Hp0 Hpid Hid HidOk Hdir Hcok Hfnc Hns Hwd Hlen
+    (by change 2 ^ 48 - 1 + 7 + bootWB ≤ backend.wbInit; decide)
     (fun L γw => seamPr c d bl i L γw γf) (fun L γw => seamQo L γw γf) (seamQs d i)
     (fun L γf => letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩; bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf)
     (fun _ γf => floorNz γf)
     L hL (iprop(True)) Hbnd walkR.callees_linked true H hCU $$ [$Hpkg $Hrf]
+  · iExactEq Hrcpt; rw [hLat]
   iexists γw, γd, γf, r, ρ, (iprop(True) : IProp etcdDistGF)
   isplit
   · ipureintro
@@ -143,7 +155,10 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
   isplitl [HD]
   · iExactEq HD; rfl
   isplitl [Hsd]
-  · iExactEq Hsd; rfl
+  · dsimp only [seamWI]
+    isplitl [Hsd]
+    · iExactEq Hsd; rfl
+    · iExactEq Hfl; rfl
   isplitr
   · iapply memStorCells_empty
   iexact Hrl

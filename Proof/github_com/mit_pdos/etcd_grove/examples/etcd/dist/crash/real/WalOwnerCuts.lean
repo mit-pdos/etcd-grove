@@ -319,6 +319,8 @@ theorem storeR_crash [StorageModel GF] [go_etcd_io.raft.v3.Assumptions] [CrashGS
   icases Hb with ⟨%p, %Hs0, %S, %γs, %id, %cid, %H, %m, Hb, #Hown, HR⟩
   iunfold storeCoreTR at Hb
   icases Hb with ⟨Hrep, #Hsr, -, Hct, -⟩
+  iunfold storeCtR at Hct
+  icases Hct with ⟨Hct, -⟩
   imodintro
   iframe Hct
   iunfold storeRaftR at HR

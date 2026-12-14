@@ -54,6 +54,65 @@ theorem dbCertP_unprov (γ : SrvRaft) (o : Prop) (r : Option Nat) (hr : ∀ j, r
 
 end certs
 
+section refute
+variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
+
+/-- (I-S, I-W; WAL lead 89) **Every removal receipt is refuted beside a crashed WAL with no record**, at any frame `U`:
+a receipt's bound `WLb (rmAt k)` gives a synced record of `w`, which survives the crash and contradicts `noRecord w'`. -/
+theorem rmLiveB_refute_noRecord (γf : GName) (WLb : Nat → IProp GF) (U : IProp GF)
+    {w w' : Perennial.EtcdGrove.Robust.WalAbs}
+    (hc : Skel.Model.walAbsCrashG (walOf w) (walOf w')) (hw' : noRecord w') :
+    (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) ⊢
+      □ ∀ k, U -∗ rmLiveB (GF := GF) γf WLb k -∗ False := by
+  iintro #Hw !> %k - Hl
+  iunfold rmLiveB at Hl
+  icases Hl with ⟨#Hk, -⟩
+  ihave %hw := Hw $$ Hk
+  exact absurd (walSyncedIn_of_pos_crash (hw.2 (rmAt_pos k)) hc) (not_walSyncedIn_of_nil hw')
+
+/-- (I-S, I-W; WAL lead 89, agy-1 #92 7683710385) **At `W* := WLb ∨ NRw` every removal receipt is refuted by a frame
+refuting `NRw`** beside a crashed WAL with no record: the `WLb` side as `rmLiveB_refute_noRecord`, the `NRw` side by
+`hRef`. -/
+theorem rmLiveB_refute_wstar (γf : GName) (WLb : Nat → IProp GF) (NRw U : IProp GF) (hRef : U ∗ NRw ⊢ False)
+    {w w' : Perennial.EtcdGrove.Robust.WalAbs}
+    (hc : Skel.Model.walAbsCrashG (walOf w) (walOf w')) (hw' : noRecord w') :
+    (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) ⊢
+      □ ∀ k, U -∗ rmLiveB (GF := GF) γf (fun j => iprop(WLb j ∨ NRw)) k -∗ False := by
+  iintro #Hw !> %k HU Hl
+  iunfold rmLiveB at Hl
+  icases Hl with ⟨#Hk, -⟩
+  icases Hk with (#Hk | #Hn)
+  · ihave %hw := Hw $$ Hk
+    exact absurd (walSyncedIn_of_pos_crash (hw.2 (rmAt_pos k)) hc) (not_walSyncedIn_of_nil hw')
+  · iapply hRef $$ [$HU $Hn]
+
+/-- (I-S; WAL lead 89) A frame refuting `NRw` refutes `□ NRw`. -/
+theorem frame_refute_pers (U NRw : IProp GF) (h : U ∗ NRw ⊢ False) : U ∗ □ NRw ⊢ False := by
+  iintro ⟨HU, #Hn⟩
+  iapply h $$ [$HU $Hn]
+
+/-- (I-S, I-W; WAL lead 89, agy-1 #92 7683710385) **The removal crash law at `W* := WLb ∨ NRw`**, with alternative
+`□ NRw`: a receipt's `WLb` side gives the synced record (`rmCrashLaw_of_wlb`), its `NRw` side the alternative. -/
+theorem rmCrashLaw_wstar (WLb : Nat → IProp GF) (NRw : IProp GF) {w w' : Perennial.EtcdGrove.Robust.WalAbs}
+    (hc : Skel.Model.walAbsCrashG (walOf w) (walOf w')) :
+    (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) ⊢
+      rmCrashLaw (GF := GF) (fun j => iprop(WLb j ∨ NRw)) (fun _ => iprop(□ NRw)) w' := by
+  iintro #Hw
+  iunfold rmCrashLaw
+  iintro !> %f %d' %hfl %k Hl
+  iunfold rmLiveF at Hl
+  icases Hl with ⟨#Hk, %hf⟩
+  iunfold rmLawWN
+  isplitr
+  · ipureintro; exact fun D hD => Nat.le_trans hf (hfl D hD)
+  icases Hk with (#Hk | #Hn)
+  · ihave %hw := Hw $$ Hk
+    ileft; ipureintro
+    exact ⟨walSyncedIn_of_pos_crash (hw.2 (rmAt_pos k)) hc, Skel.Model.walDurCommitGe_crashK hw.1 hc⟩
+  · iright; imodintro; iexact Hn
+
+end refute
+
 section rest
 open Iris Iris.BI Iris.ProofMode Fs backend
 open Perennial.EtcdGrove.Robust (atCtxD)
@@ -79,6 +138,59 @@ theorem dbRowP_unprov (c : DataNU) (o : Prop) (L : GooseLocalGS GF) (hs : NamesH
     iframe Hf
     isplitr; · ipureintro; exact hi
     iapply dbCertP_unprov c.γ o prov hr D $$ Hc
+
+/-- (I-S; WAL lead 89, codex-1 #92 7683729970 `RestDBwN_noRecord_frame`) **A rest directory's removal law exchanged
+under a refuting frame**: when the frame `U` refutes every missing file's law (`Rm`), the raw directory has no missing
+file (`snapDirRawM_refuteRm`), so the law is any `Rm'`; `U` comes back. -/
+theorem RestDBwP_refute_frame (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino × NamesH → Option NamesH → Prop)
+    (Rm Rm' : w64 → IProp GF) (U : IProp GF) (L : GooseLocalGS GF) (d : DA) :
+    ⊢ □ (∀ k, U -∗ Rm k -∗ False) -∗ U ∗ RestDBwP c img eqD o W Rm L d -∗ U ∗ RestDBwP c img eqD o W Rm' L d := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro #Href ⟨HU, H⟩
+  iunfold RestDBwP at H; iunfold RestDBwP
+  icases H with ⟨%hpr, ⟨%R, %jd, %hd, %om, %os, %M, %E, %hf, Hl0, Hl1, Hos, Hroot⟩, #Hid⟩
+  cases os with
+  | none =>
+    iframe HU Hid
+    isplitr; · ipureintro; exact hpr
+    iexists R, jd, hd, om, none, M, E
+    isplitr; · ipureintro; exact hf
+    iframe Hl0 Hl1 Hroot
+    isimp only [orow_none] at Hos
+    isimp only [orow_none]
+    iexact Hos
+  | some s =>
+    isimp only [orow_some] at Hos
+    icases Hos with ⟨%u, %n, %hW, Hcl, Hsp, Hsc, Hrm, Hdb, Hraw⟩
+    ihave ⟨Hraw, HU⟩ := snapCrash.snapDirRawM_refuteRm R (config.snapDirOf c.dd) c.γsd (img L) Rm Rm' U M E
+      $$ Href HU Hraw
+    iframe HU Hid
+    isplitr; · ipureintro; exact hpr
+    iexists R, jd, hd, om, some s, M, E
+    isplitr; · ipureintro; exact hf
+    iframe Hl0 Hl1 Hroot
+    isimp only [orow_some]
+    iexists u, n
+    isplitr; · ipureintro; exact hW
+    iframe Hcl Hsp Hsc Hrm Hdb Hraw
+
+/-- (I-S; WAL lead 89, codex-1 #92 7683729970) **`RestDBwN` beside a WAL with no record is `RestDBw` under a frame
+refuting `NR`**: the law's synced side contradicts `noRecord w`, its `NR` side the frame (`RestDBwP_refute_frame`). -/
+theorem RestDBwN_noRecord_frame (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA)
+    (U : IProp GF) (hw : noRecord w) (hRef : U ∗ NR w ⊢ False) :
+    U ∗ RestDBwN (G := G) c img eqD NR w L d ⊢ U ∗ RestDBw c img eqD w L d := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  iintro H
+  iunfold RestDBwN at H; iunfold RestDBw
+  iapply RestDBwP_refute_frame c img eqD (noRecord w) noWin (rmLawWN NR w d) (rmLawW w d) U L d $$ [] H
+  iintro !> %k HU Hk
+  iunfold rmLawWN at Hk
+  icases Hk with ⟨-, (⟨%hs, -⟩ | Hnr)⟩
+  · exact absurd hs (not_walSyncedIn_of_nil hw)
+  · iapply hRef $$ [$HU $Hnr]
 
 /-- (I-F) **The directory at rest without provenance** (the fields `RestDBwP` reads otherwise unchanged). -/
 theorem restDBwP_unprov (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
@@ -117,18 +229,20 @@ theorem bornRest_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (v : Option (Ino × NamesH × NamesH)) (p : Option ProbeW)
     (k : Option LinkW) (sp : Option (Ino × NamesH)) (hd : Bool := false)
     (w' : Robust.WalAbs) (d : DA) (R : Roots)
+    -- (I-S; WAL lead 89, codex-1 #92 7683729970) a linear frame refuting every removal receipt (`W* := WLb ∨ NRw`)
+    (U : IProp GF)
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) (hw' : noRecord w')
     (hr : ∀ j, d.prov = some j → j = 0) :
-    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, rmLiveB γf WLb k -∗ rmLawW w' d k) -∗
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ □ (∀ k, U -∗ rmLiveB γf WLb k -∗ False) -∗ U -∗
       dataHandB c img L γf WLb g -∗
       dataBodyB c eqD L γf g WLb n d (.rest v p k sp hd) -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      ∃ d' : DA, ⌜dataCrashCU d d' ∧ (d' = { d with prov := none } ∨ (v ≠ none ∧ d' = d.removed))⌝ ∗
+      U ∗ ∃ d' : DA, ⌜dataCrashCU d d' ∧ (d' = { d with prov := none } ∨ (v ≠ none ∧ d' = d.removed))⌝ ∗
         RestDBw c img eqD w' L' d' ∗
         -- (I-S; WAL lead 88) the floor the rest arm held, for the caller to retire
         (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; iprop(∃ f, floorAuth γf f)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro #Himg #HL #Hh Hb Hin Hic
+  iintro #Himg #HL HU #Hh Hb Hin Hic
   ihave H := bornRest_join c img eqD L γf g WLb n v p d k sp hd $$ [Hb]
   · iframe Hh Hb
   iunfold bornRestF at H
@@ -147,18 +261,21 @@ theorem bornRest_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
       icases Hfl with ⟨%f, Ha, -⟩
       iexists f; iexact Ha
   icases restDBwP_pr c img eqD (n < 3) (bornWin v n) (rmLiveB γf WLb) L d $$ HR with ⟨HR, %hpr⟩
-  ihave #HL2 : □ (∀ k, rmLiveB γf WLb k -∗ rmLawW (GF := GF) w' { d with prov := none } k) $$ []
-  · iintro !> %k H
-    ihave H := HL $$ %k H
-    iapply rmLawW_mono w' d { d with prov := none } (fun _ h => h) k $$ H
+  -- (I-S; WAL lead 89) every removal receipt refuted by the frame: the missing files' law dropped before the crash
+  ihave ⟨HU, HR⟩ := RestDBwP_refute_frame c img eqD (n < 3) (bornWin v n) (rmLiveB γf WLb) (fun _ => iprop(False))
+    U L d $$ HL [HU HR]
+  · iframe HU HR
+  ihave #HL2 : □ (∀ k, iprop(False) -∗ rmLawW (GF := GF) w' { d with prov := none } k) $$ []
+  · iintro !> %k %hF; exact hF.elim
   ihave #HL' : □ (∀ k, rmLawW (GF := GF) w' { d with prov := none } k -∗ rmLawW w' d.removed k) $$ []
   · iintro !> %k H
     iapply rmLawW_mono w' { d with prov := none } d.removed (fun _ _ D hD => by simp [DA.removed] at hD) k $$ H
   imod restDBwP_crash Q L L' V' c img eqD (o := n < 3) (o' := noRecord w') (fun _ => hw') (bornWin v n) noWin
-      (v ≠ none ∧ n = 0) (fun _ _ h hu => bornWin_open h hu) (fun _ => rfl) (rmLiveB γf WLb)
+      (v ≠ none ∧ n = 0) (fun _ _ h hu => bornWin_open h hu) (fun _ => rfl) (fun _ => iprop(False))
       (rmLawW w' { d with prov := none }) (rmLawW w' d.removed) d R hfs hdf $$ Himg HL2 HL' HR Hin Hic
       with (HR | ⟨%hW, HR⟩)
   · imodintro
+    iframe HU
     iexists { d with prov := none }
     isplitr
     · ipureintro; exact ⟨⟨rfl, hpr.2, rfl, fun D hD => .inr hD⟩, .inl rfl⟩
@@ -168,6 +285,7 @@ theorem bornRest_crashU (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     iunfold RestDBw
     iapply restDBwP_unprov c img eqD (noRecord w') noWin (rmLawW w' { d with prov := none }) L' d hr $$ HR
   · imodintro
+    iframe HU
     iexists d.removed
     isplitr
     · ipureintro
@@ -197,6 +315,28 @@ theorem optLb_noRecord (WLb : Nat → IProp GF) {w w' : Robust.WalAbs}
     rcases Nat.eq_zero_or_pos j with h0 | h0
     · exact h0
     · exact absurd (walSyncedIn_of_pos_crash (hw.2 h0) hc) (not_walSyncedIn_of_nil hw')
+
+/-- (I-S, I-W; WAL lead 89) **`optLb_noRecord` at `W* := WLb ∨ NRw`**, the `NRw` side refuted by a frame `U`
+(`hRef`), which comes back. -/
+theorem optLb_noRecord_wstar (WLb : Nat → IProp GF) (NRw U : IProp GF) (hRef : U ∗ NRw ⊢ False)
+    {w w' : Robust.WalAbs}
+    (hc : Skel.Model.walAbsCrashG (walOf w) (walOf w')) (hw' : noRecord w') (p : Option Nat) :
+    ⊢ (□ ∀ j, WLb j -∗ ⌜Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w))⌝) -∗
+      optLb (fun j => iprop(WLb j ∨ NRw)) p -∗ U -∗ U ∗ ⌜∀ j, p = some j → j = 0⌝ := by
+  iintro #Hw #Hp HU
+  cases p with
+  | none => iframe HU; ipureintro; intro j h; cases h
+  | some j =>
+    ihave #Hj := optLb_some (fun j => iprop(WLb j ∨ NRw)) j $$ Hp
+    icases Hj with (#Hj | #Hn)
+    · ihave %hw := Hw $$ Hj
+      iframe HU; ipureintro
+      intro j' h
+      cases h
+      rcases Nat.eq_zero_or_pos j with h0 | h0
+      · exact h0
+      · exact absurd (walSyncedIn_of_pos_crash (hw.2 h0) hc) (not_walSyncedIn_of_nil hw')
+    · iexfalso; iapply hRef $$ [$HU $Hn]
 
 /-- The removal law reads only the held backend. -/
 theorem rmLawW_unprov (w : Robust.WalAbs) (d : DA) :
@@ -240,10 +380,10 @@ theorem dataBodyB_ropen_stage1 (c : DataNU) (eqD : backend.Data → backend.Data
 /-- Peek `n ≠ 1` from `dataBodyB` in the `running` arm. -/
 theorem dataBodyB_running_ne1 (c : DataNU) (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (γf : GName) (g : DataGB) (WLb : Nat → IProp GF) (n : Nat) (d : DA)
-    (x : Option w64) (p : Option (Ino × NamesH)) (u : Nat) (r : GName × Ino × Option Nat × GName) (logged : Bool) :
+    (x : Option w64) (p : Option (Ino × NamesH)) (u : Nat) (r : GName × Ino × Option Nat × GName) (logged : Bool) (owner : Option GName) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataBodyB c eqD L γf g WLb n d (.running x p u r logged) ⊢
-      dataBodyB c eqD L γf g WLb n d (.running x p u r logged) ∗ ⌜n ≠ 1⌝ := by
+    dataBodyB c eqD L γf g WLb n d (.running x p u r logged owner) ⊢
+      dataBodyB c eqD L γf g WLb n d (.running x p u r logged owner) ∗ ⌜n ≠ 1⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro Hb
   isimp only [dataBodyB] at Hb
@@ -312,16 +452,17 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
   · iintro !> %j %hj; cases hj
   cases ph with
   | rest v p k sp hd =>
-    ihave #HL := rmLawW_of_live_noRecord γf WLb hcG hw' d $$ Hwlw
-    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p k sp hd w' d R hfs hdf hw' hr $$ Himg HL Hh Hb Hin Hic
-      with ⟨%d', ⟨%hcu, -⟩, HR, -⟩
+    ihave #HL := rmLiveB_refute_noRecord γf WLb iprop(True) hcG hw' $$ Hwlw
+    imod bornRest_crashU Q L L' V' c img eqD γf g WLb n v p k sp hd w' d R iprop(True) hfs hdf hw' hr
+      $$ Himg HL [] Hh Hb Hin Hic with ⟨-, %d', ⟨%hcu, -⟩, HR, -⟩
+    · ipureintro; trivial
     imodintro
     iexists d', C
     iframe Hc0 HR Hfreg
     ipureintro; exact ⟨List.prefix_refl C, .inl hcu⟩
   | ropen js0 γo0 γc0 odb =>
     icases dataBodyB_ropen_stage1 c eqD L γf g WLb n d js0 γo0 γc0 odb $$ Hb with ⟨Hb, %hnot1⟩
-    ihave #HpwT := floorPw_true (GF := GF) γf WLb
+    ihave #HpwT := floorPw_true (GF := GF) γf
     imod bornROpen_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
         hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) (.inr hw') (pw := True)
@@ -372,14 +513,14 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
     isimp only [dataBodyB] at Hb
     icases Hb with ⟨%Dn, %Ds, %hds, -⟩
     exact absurd (hren.symm.trans hds.2.1) (by simp)
-  | running x p u r logged =>
-    icases dataBodyB_running_ne1 c eqD L γf g WLb n d x p u r logged $$ Hb with ⟨Hb, %hne1⟩
+  | running x p u r logged owner =>
+    icases dataBodyB_running_ne1 c eqD L γf g WLb n d x p u r logged owner $$ Hb with ⟨Hb, %hne1⟩
     isimp only [BornPh.inst] at Htr
-    ihave #HpwT := floorPw_true (GF := GF) γf WLb
+    ihave #HpwT := floorPw_true (GF := GF) γf
     imod bornRun_crash Q L L' V' c img eqD γf g WLb w w' hcG d R C [] []
         (fun j => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j)
-        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r logged hren True
-        (fun _ _ _ => trivial)
+        hfs hdf hQ (fun _ => .rfl) (gnAtB_rcAtF hgn) hgn (fun _ _ => True) (fun _ _ h => absurd trivial h) x p u r logged owner hren True
+        (fun _ _ _ => .inr trivial)
       $$ Himg Hdet Hwlw Hc0 Hcr Hgd Hh Hb Hrow Htr [] HA2 Hin Hic HpwT
       with ⟨%Dl, %Dn, %D', %C', -, %hok, #Hpre, -, HR⟩
     · iintro !> %γc %k %Dl %Dn %_ %_ - - Hrm

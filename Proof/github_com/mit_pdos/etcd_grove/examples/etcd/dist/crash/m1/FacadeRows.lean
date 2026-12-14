@@ -340,8 +340,9 @@ member `i`'s share of the start gives:
 * the protocol state at `.fresh`: raft's initial state, the vacancy and the rows.
 The WAL at rest is unsaved (B7: `walOf none = none`). The slice's per-run exclusive names are dropped, as the
 facade rows review decided ("DROP: allocate per run"): key 0's entry and wait token, the store's fresh names, the
-`cok`/`rev`/`reg` maps. -/
-theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth = false)
+`cok`/`rev`/`reg` maps. (WAL lead 81) With the member's torn flag's authority, clear (`memberShareD`'s last
+conjunct), which the member's realization keeps in its at-rest WAL (`walRestWM`); `facade_first` drops it. -/
+theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth = false)
     (RD0 : GooseLocalGS etcdDistGF → IProp etcdDistGF) (hFiles : facade_files.law (Q := Q) (d := d) (i := i) RD0)
     (hRest : facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i RD0) :
     ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
@@ -354,7 +355,8 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
         memberDistFacts c d bl i ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW (atCtx L) .none ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD (atCtx L) .none DA.fresh ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K.Clb [] ∗
-        (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).ProtoP (atCtx L) .fresh) := by
+        (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).ProtoP (atCtx L) .fresh ∗
+        monoNatAuthOwn (c.tornF (memberIdD d i)) 1 0) := by
   intro L m σ hL hm Hσ
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   show ⊢ memberShareD c .none d (distPs d) (distCtxs d) bl i -∗
@@ -365,11 +367,12 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
           ((skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).αw .none) = []⌝ ∗
         Q.RestW (atCtx L) .none) ∗
       Q.RestD (atCtx L) .none DA.fresh ∗ (skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).Clb [] ∗
-      protoFresh (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i)
+      protoFresh (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i) ∗
+      monoNatAuthOwn (c.tornF (memberIdD d i)) 1 0
   unfold memberShareD memberDistFacts memberSliceOf
   rw [Hauth]
   iintro Hshare Hfs
-  icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -, Hfr, -⟩
+  icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -, Hfr, Hfa⟩
   -- (#90 pg13) the slice's registration right dropped (a crash first start runs at the mode `none`)
   icases Hslice with ⟨Hslice, -⟩
   iunfold etcdstart.memberSlice at Hslice
@@ -395,7 +398,7 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
   ihave #HC := skelClb_nil (GF := etcdDistGF) (memberClD c d bl).γ.cl
   imodintro
   simp only [memberClD, memberClOf, memberIdD]
-  iframe Hcf Hpeers Haddr Hnbg Hw HdR HC
+  iframe Hcf Hpeers Haddr Hnbg Hw HdR HC Hfa
   isplitr
   · ipureintro; rfl
   iunfold protoFresh
@@ -410,6 +413,28 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
   iframe Hkf
   iexists γip
   iexact Hgp
+
+/-- `FreshSpecs.first` at the boot-only realization: `facade_firstT` without the member's clear torn flag. -/
+theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth = false)
+    (RD0 : GooseLocalGS etcdDistGF → IProp etcdDistGF) (hFiles : facade_files.law (Q := Q) (d := d) (i := i) RD0)
+    (hRest : facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i RD0) :
+    ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
+      L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+      (⊢ memberShareD c .none d (distPs d) (distCtxs d) bl i -∗
+        Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
+        etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
+          (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
+        memberDistFacts c d bl i ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW (atCtx L) .none ∗
+        (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD (atCtx L) .none DA.fresh ∗
+        (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K.Clb [] ∗
+        (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).ProtoP (atCtx L) .fresh) := by
+  intro L m σ hL hm Hσ
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iintro Hs Hf
+  imod facade_firstT Q c d bl i Hd Hauth RD0 hFiles hRest L m σ hL hm Hσ $$ Hs Hf with ⟨H1, H2, H3, H4, H5, H6, -⟩
+  imodintro
+  iframe H1 H2 H3 H4 H5 H6
 
 /-- **The fresh path's hypotheses, assembled** (`FreshSpecs` at the boot-only realization over
 `ImgR.ofParts Q c d bl i`; the integration point). Discharged here: `rowsP`, `relFresh`, `clEq`, `idEq`, `whEq`,
@@ -470,7 +495,7 @@ theorem facade_freshSpecs [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.a
     FreshSpecs (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i where
   rowsP := facade_rowsP Q c d bl i
   relFresh := facade_relFresh Q c d bl i
-  nrBlank := fun _ _ => by show iprop(False) ⊢ _; iintro %hF; exact hF.elim
+  nrBlank := fun _ _ => by show _ ∗ iprop(False) ⊢ _; iintro ⟨-, %hF⟩; exact hF.elim
   clEq := facade_clEq Q c d bl i
   idEq := facade_idEq Q c d bl i
   whEq := facade_whEq Q c d bl i

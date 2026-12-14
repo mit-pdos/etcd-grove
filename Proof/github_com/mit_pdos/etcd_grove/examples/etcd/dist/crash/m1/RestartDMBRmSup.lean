@@ -66,22 +66,31 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   · rw [← hTk d.γB i J a]; iexact Htk
   icases Htk with ⟨Htk, #Hpx⟩
   iunfold bornActive at Htk
-  icases Htk with ⟨Htk, #Hmem⟩
+  icases Htk with ⟨⟨%owner, Htk⟩, #Hmem⟩
   -- the cap's receipt at `ai`, from the server's sync at the ticket's own backend `d.γB`
-  ihave Hcap : iprop(∀ (γs : GName) (r : GName × Ino × Option Nat × GName), runHBAt c L γf γs r d.γB -∗
-      |={⊤}=> monoNatLbOwn r.2.2.2 (uint.nat ai)) $$ []
+  ihave Hcap : iprop(∀ (γs : GName) (r : GName × Ino × Option Nat × GName), runWriterB c L γf γs r d.γB owner -∗
+      |={⊤}=> runCapB owner r.2.2.2 (uint.nat ai)) $$ []
   · iintro %γs %r #Hrh
-    iunfold runHBAt at Hrh
-    icases Hrh with ⟨%P, %W, %Pk, %gic, %gout, %Hk, %Pr, #Hci⟩
-    iunfold cmtInvKc at Hci
-    icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
-    iapply (srvKVSyncedAt_cap E ai d i cl γA r.2.2.2 gout hbk ⊤) $$ [Hsync Hst Hg Hsv]
-    iframe Hsync Hst Hg Hsv
+    cases owner with
+    | none =>
+      isimp only [runWriterB, runHBAt] at Hrh
+      icases Hrh with ⟨%P, %W, %Pk, %gic, %gout, %Hk, %Pr, #Hci⟩
+      iunfold cmtInvKc at Hci
+      icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
+      isimp only [runCapB]
+      iapply (srvKVSyncedAt_cap E ai d i cl γA r.2.2.2 gout hbk ⊤) $$ [$Hsync $Hst $Hg $Hsv]
+    | some ρ =>
+      isimp only [runWriterB] at Hrh
+      icases Hrh with ⟨%P, %W, %Pk, %Pkh, %A, %Pr, %IC, %Hk, %gic, %gout, -, #Hci⟩
+      iunfold cmtInvKcH at Hci
+      icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
+      isimp only [runCapB]
+      iapply (srvKVSyncedAt_live E ai d i cl γA ρ r.2.2.2 gout hbk ⊤) $$ [$Hsync $Hst $Hg $Hsv]
   have ha : uint.nat ai ≤ uint.nat a := by
     have := uint_nat_eq ai
     have := uint_nat_eq a
     omega
-  imod (bornRunCode_rmSup c img eqD L γd γf WLb hW d.γB i (uint.nat ai) a ha) $$ [Htk Hcap] Hnc with
+  imod (bornRunCode_rmSup c img eqD L γd γf WLb hW d.γB i (uint.nat ai) a ha owner) $$ [Htk Hcap] Hnc with
     ⟨Hnc, Htk, #Hlb, #Hrm⟩
   · iframe Htk Hcap Hnz
   imodintro
@@ -93,7 +102,8 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     · ipureintro; exact hbk
     rw [hTk d.γB i J a]
     iunfold bornActive
-    iframe Htk Hmem Hpx
+    iframe Hmem Hpx
+    iexists owner; iexact Htk
   isplitr
   · iintro !>
     iapply (hOwn ai) $$ Hlb

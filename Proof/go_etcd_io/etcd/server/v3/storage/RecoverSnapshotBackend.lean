@@ -44,7 +44,9 @@ instance (priority := high) rsb_serverConfig_typeRepr_u :
       go_etcd_io.etcd.server.v3.config.ServerConfig :=
   go.type_repr_underlying (u := go_etcd_io.etcd.server.v3.config.ServerConfig.underlying)
 
-theorem storage.RecoverSnapshotBackend.wp_proofPr
+private theorem storage.RecoverSnapshotBackend.wp_proofPrAt
+    (NP : BNames → BParams → (BNames → IProp GF) → (BNames → IProp GF) → (BNames → IProp GF) →
+      Loc → Data → Option Fs.Ino → (BNames → GMap GoString BktData → IProp GF) → (BNames → Data → IProp GF) → IProp GF)
     (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
     (hGetIndex : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
@@ -52,8 +54,89 @@ theorem storage.RecoverSnapshotBackend.wp_proofPr
     (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
     (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
     (hNew : snap.New.spec (GF := GF) (hG := hG))
-    (hOSB : storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG)) :
-    storage.RecoverSnapshotBackend.specPr (GF := GF) (hG := hG) := by
+    (hOSB : ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+        (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss sn mp hk : Loc) (dq dq' : DFrac)
+        (md : SnapshotMetadataM) (o : Option SnapMetaC) (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γo : DBNames)
+        (R' : IProp GF) (c1 : Qp) (s1 : Option Qp) (js : Fs.Ino) (F : Fs.Ino → IProp GF) (c2 : Qp) (s2 : Option Qp) (J : Fs.Ino)
+        (bm : Fs.Ino → BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+        (Qr : Fs.Ino → IProp GF)
+        (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF),
+      cfg.DataDir'.length < 2 ^ 60 →
+      (o.map SnapMetaC.model).getD metaZero = md →
+      fracRest c1 s1 →
+      fracRest c2 s2 →
+      {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
+          sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
+          snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R' ∗ bPathQ γo (config.backendPathOf cfg.DataDir') c2 J ∗
+          (∀ is : Fs.Ino, openPreR cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
+            P D W Pk K (bm is) Pr Hk) ∗
+          (⌜js = J⌝ -∗ renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γo
+            s1 s2 J F Qr) ∗
+          (∀ is : Fs.Ino, fileAtID (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
+            renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
+            newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk (bm is)) }}
+        (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend)) (Val #cfg))
+          (Val #ss)) (Val #sn)) (Val #hk))
+      {{ (be err : GoInterface), RET (PairV #be #err);
+          sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
+          ((⌜err = GoInterface.nil⌝ ∗ ∃ (is : Fs.Ino) (b : Loc) (γ : BNames) (i0 : Fs.Ino),
+              ⌜be = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b⌝ ∗
+              NP γ P W Pk K b D ((bm is).at i0).tagOf Pr Hk ∗
+              hooksAt b (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
+              openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk ∗ R' ∗
+              bFile γ (config.backendPathOf cfg.DataDir') ∗
+              renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
+                (config.backendPathOf cfg.DataDir')) ∨
+           (⌜err ≠ GoInterface.nil ∧ be = GoInterface.nil ∧
+              ¬ (snap.dirReadOk ss ∧
+                renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir'))⌝ ∗
+              snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R' ∗ bPathQ γo (config.backendPathOf cfg.DataDir') c2 J)) }}) :
+    ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+      (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo sn mp hk : Loc) (dq dq' : DFrac)
+      (md : SnapshotMetadataM) (o : Option SnapMetaC) (beExist : Bool) (c : w64)
+      (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
+      (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
+      (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF)
+      (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
+      (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
+      (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop)
+      (Pr0 : GMap GoString BktData → IProp GF)
+      (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF),
+    cfg.DataDir'.length < 2 ^ 60 →
+    (o.map SnapMetaC.model).getD metaZero = md →
+    fracRest c1 s1 →
+    fracRest c2 s2 →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ zapLoggerOk cfg.Logger' ∗
+        sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
+        (if beExist then
+          iprop(isMetaBackend (rsbBe bo) E View RT BL ∗ RT ∗
+            □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜m.1 = c⌝ ∗ (View m ={E,⊤}=∗ True)))
+         else iprop(⌜c = W64 0⌝)) ∗ Rh ∗
+        (⌜uint.Z c < uint.Z md.Index'⌝ -∗ (if beExist then RT else iprop(True)) -∗ Rh -∗
+          rsbRecPreMQPr cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0 Pr Hk ∗ Kr) ∗
+        □ (∀ D0 : Data, ⌜uint.Z c < uint.Z md.Index'⌝ -∗ bStopView γo P0 W0 Pk0 D0 ∗ Kr ={⊤}=∗
+            bStopView γo P0 W0 Pk0 D0 ∗ Kr ∗ ⌜Tie D0⌝) }}
+      (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackend))
+        (Val #cfg)) (Val #(rsbBe bo))) (Val #sn)) (Val #beExist)) (Val #hk))
+    {{ (be err : GoInterface), RET (PairV #be #err);
+        sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
+        ((⌜uint.Z md.Index' ≤ uint.Z c ∧ be = rsbBe bo ∧ err = GoInterface.nil⌝ ∗
+            (if beExist then RT else iprop(True)) ∗ Rh) ∨
+         (⌜uint.Z c < uint.Z md.Index'⌝ ∗ Y ∗ Kr ∗
+            (∃ D0 : Data, bStopView γo P0 W0 Pk0 D0 ∗ (bClosedM γo t D0 ∨ ⌜¬ dbCloseOk⌝)) ∗
+            ((⌜err = GoInterface.nil⌝ ∗ ∃ (is : Fs.Ino) (b : Loc) (γ : BNames) (i0 : Fs.Ino),
+                ⌜be = rsbBe b⌝ ∗ NP γ P W Pk K b D ((bm is).at i0).tagOf Pr Hk ∗
+                hooksAt b (interface.mkOk (go.GoType.PointerType
+                  go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
+                openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk ∗ R' ∗
+                bFile γ (config.backendPathOf cfg.DataDir') ∗
+                renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
+                  (config.backendPathOf cfg.DataDir')) ∨
+             (⌜err ≠ GoInterface.nil ∧ be = GoInterface.nil ∧ ∃ ss : Loc,
+                ¬ (snap.dirReadOk ss ∧ renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
+                  (config.backendPathOf cfg.DataDir'))⌝ ∗
+                (∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R') ∗
+                ∃ J : Fs.Ino, bPathQ γd (config.backendPathOf cfg.DataDir') c2 J)))) }} := by
   intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0 Pr Hk hdd hmo hc1 hc2
   subst hmo
   wp_start as ⟨#Hlg, Hmdp, Hsm, Hbe, HRh, Hwand, #Htie⟩
@@ -207,6 +290,33 @@ theorem storage.RecoverSnapshotBackend.wp_proofPr
       · iexists js; iexact H1
       iexists J
       iexact H2
+
+theorem storage.RecoverSnapshotBackend.wp_proofPr
+    (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
+    (hGetIndex : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
+    (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
+    (hNew : snap.New.spec (GF := GF) (hG := hG))
+    (hOSB : storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG)) :
+    storage.RecoverSnapshotBackend.specPr (GF := GF) (hG := hG) :=
+  storage.RecoverSnapshotBackend.wp_proofPrAt (fun γ P W Pk K b D t Pr Hk => newPostKM γ P W Pk K b D t Pr Hk)
+    hRCI hGetIndex hU64 hInfo hClose hSnapDir hNew hOSB
+
+/-- (I-B, W06) Proof of `storage.RecoverSnapshotBackend.specPrIn` preserving idle `rbOwnIn`. -/
+theorem storage.RecoverSnapshotBackend.wp_proofPrIn
+    (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))
+    (hGetIndex : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hClose : backend.backend.Close.spec (GF := GF) (hG := hG))
+    (hSnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
+    (hNew : snap.New.spec (GF := GF) (hG := hG))
+    (hOSB : storage.OpenSnapshotBackend.specIn (GF := GF) (hG := hG)) :
+    storage.RecoverSnapshotBackend.specPrIn (GF := GF) (hG := hG) :=
+  storage.RecoverSnapshotBackend.wp_proofPrAt (fun γ P W Pk K b D t Pr Hk => newPostKMIn γ P W Pk K b D t Pr Hk)
+    hRCI hGetIndex hU64 hInfo hClose hSnapDir hNew hOSB
 
 theorem storage.RecoverSnapshotBackend.wp_proof
     (hRCI : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG))

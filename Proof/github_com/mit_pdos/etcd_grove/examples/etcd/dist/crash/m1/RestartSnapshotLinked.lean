@@ -93,7 +93,7 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
     let C := memberDataNU c d bl i
     let R := member c d bl i (pinInputs a)
     let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
-      dataStoreB C (image c d bl) sameImage L g γd γf ((pinInputs a).lb L γf) ∗ □ bootClosed g.γb ∗
+      dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
       ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
       (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
     ∃ M : GName → GName → IProp etcdDistGF,
@@ -110,20 +110,20 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
   intro C R S
   have hdd : C.dd = cfg.DataDir' := hc.1.symm
   let M := fun (γd γf : GName) => iprop(∃ g : DataGB,
-    dataStoreB C (image c d bl) sameImage L g γd γf ((pinInputs a).lb L γf) ∗ □ bootClosed g.γb ∗
+    dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
     ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
     (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ memberMadeB C L g)
   refine ⟨M, ?_, ?_⟩
   · intro γd γf
-    letI : ∀ j, Timeless ((pinInputs a).lb L γf j) := restartLb_timeless a L γf
+    letI : ∀ j, Timeless (codeLbStar c d i (pinInputs a) L γf j) := codeLbStar_timeless c d i a L γf
     have heq : R.CodeD (atCtx L) γd γf =
-        CodeDBc C (image c d bl) sameImage L γd γf ((pinInputs a).lb L γf) := rfl
+        CodeDBc C (image c d bl) sameImage L γd γf (codeLbStar c d i (pinInputs a) L γf) := rfl
     rw [heq]
     iintro %Φ ⟨#Hpkg, #Hz, Hcode⟩ HΦ
     iunfold CodeDBc at Hcode
     icases Hcode with ⟨%g, #Hs, #Hb, Hv, Hpv⟩
     wp_apply (dataBornTouchMember_wp L (G := G) (walfs.fileutil.wp_TouchDirAll (hG := hG))
-      C (image c d bl) sameImage γd γf ((pinInputs a).lb L γf) cfg hdd g) $$ [Hv] as %err Herr
+      C (image c d bl) sameImage γd γf (codeLbStar c d i (pinInputs a) L γf) cfg hdd g) $$ [Hv] as %err Herr
     · try iframe Hpkg Hz
       try iframe #
       iexact Hv
@@ -134,12 +134,12 @@ theorem restart_data_prefix (hc : (member c d bl i (pinInputs a)).cfgOk cfg) :
       iexists g; iframe Hs Hb Hv Hpv Hm
     ileft; iframe Hfe; ipureintro; exact he
   · intro γd γf
-    letI : ∀ j, Timeless ((pinInputs a).lb L γf j) := restartLb_timeless a L γf
+    letI : ∀ j, Timeless (codeLbStar c d i (pinInputs a) L γf j) := codeLbStar_timeless c d i a L γf
     unfold M S
     iintro %Φ ⟨#Hpkg, #Hz, %g, #Hs, #Hb, Hv, Hpv, #Hm⟩ HΦ
     wp_apply (dataBornSnapshot_modes L (G := G) (wp_bootstrapSnapshotPre (hG := hG)).1
       (restart_held_snapshot L) (restart_clean_pin L) C (image c d bl) sameImage γd γf
-      ((pinInputs a).lb L γf) cfg hdd g) $$ [Hv] as %ss ⟨Hv, Hh⟩
+      (codeLbStar c d i (pinInputs a) L γf) cfg hdd g) $$ [Hv] as %ss ⟨Hv, Hh⟩
     · try iframe Hpkg Hz
       try iframe #
       iexact Hv
@@ -159,6 +159,7 @@ variable [π : NetProtoGS]
 receives the actual output of the snapshot call. Neither prefix call
 is required of the backend producer. -/
 theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (hWE : ∀ (L0 : GooseLocalGS etcdDistGF),
       ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
       os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
@@ -168,9 +169,13 @@ theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.Mem
       let R := member c d bl i (pinInputs a)
       let C := memberDataNU c d bl i
       let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
-        dataStoreB C (image c d bl) sameImage L g γd γf ((pinInputs a).lb L γf) ∗ □ bootClosed g.γb ∗
+        dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
         ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
         (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
+      -- (W06 C2, as `BornOps.bb`/`fresh_backend_fdb`) the generation's thread bound (`imgRestart.law`'s premise)
+      -- and the receipt bound (`hb`, `Stage1.Ctx`'s at the caller): `bootstrapBackend`'s instances
+      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
+      receiptBound etcdDistGF ≤ etcdSteps →
       R.cfgOk cfg →
       dataR.bootstrapBackend.spec R (seamWI c d bl i L cfg) (seamDM c d bl i L) cfg { c.γ with reg := r } S true)
     (hInstall : bornInstall c d bl i) :
@@ -180,9 +185,9 @@ theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.Mem
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   dsimp only
-  intro hc
+  intro ht hc
   obtain ⟨M, hM, hS⟩ := restart_data_prefix c d bl i a L cfg hc
-  exact ⟨M, _, hM, hS, hBackend L cfg r hc⟩
+  exact ⟨M, _, hM, hS, hBackend L cfg r ht hb hc⟩
 
 end X04
 end member

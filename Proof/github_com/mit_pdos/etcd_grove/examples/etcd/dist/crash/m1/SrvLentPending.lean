@@ -88,14 +88,15 @@ theorem writer_pending_laws (c : DataNU) (γc γb ρ : GName) (r : Option Nat)
 
 /-- I-B. Borrow exactly the current pair's payload for an atomic
 operation and return it at the same pair before the operation closes.
-The commit invariant stays open at the smaller mask. -/
+The commit invariant stays open at the smaller mask. Return notCrashed
+immediately so the filesystem and member updates can use it. -/
 theorem writer_payload_access (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
     (KB : Data → Data → IProp GF) [∀ Dl Dn, Timeless (KB Dl Dn)]
     (γt : GName) (Hk : Data → IProp GF) (E : CoPset) (he : (↑cmtN : CoPset) ⊆ E) :
     cmtInvLastR γB P W Pk Pkh Pr i0 KB γt Hk ∗ token γt ∗ notCrashed ⊢
-      |={E, E ∖ ↑cmtN}=> ∃ Dl Dn : Data, KB Dl Dn ∗
-        (KB Dl Dn ={E ∖ ↑cmtN, E}=∗ token γt ∗ notCrashed) := by
+      |={E, E ∖ ↑cmtN}=> notCrashed ∗ ∃ Dl Dn : Data, KB Dl Dn ∗
+        (KB Dl Dn ={E ∖ ↑cmtN, E}=∗ token γt) := by
   iintro ⟨#Hi, Ht, Hnc⟩
   iunfold cmtInvLastR at Hi
   icases Hi with ⟨%Last, -, -, #Hinv⟩
@@ -103,26 +104,94 @@ theorem writer_payload_access (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
   icases Hb with (⟨%Dn, %Dl, Hdb, >HK, Hlast, Hfk, Hregs, Hct⟩ | ⟨Hst, Hb⟩)
-  · imodintro; iexists Dl, Dn; iframe HK; iintro HK
+  · imodintro; iframe Hnc; iexists Dl, Dn; iframe HK; iintro HK
     imod Hclose $$ [Hdb HK Hlast Hfk Hregs Hct] with -
     · inext; ileft; iunfold cmtBodyLast; ileft
       iexists Dn, Dl
       iframe Hdb HK Hlast Hfk Hregs Hct
-    imodintro; iframe Ht Hnc
+    imodintro; iexact Ht
   icases Hb with (⟨%Dl, %Dn, Hdb, >HK, Hct⟩ | ⟨%Dn, Hra, Hb⟩)
-  · imodintro; iexists Dl, Dn; iframe HK; iintro HK
+  · imodintro; iframe Hnc; iexists Dl, Dn; iframe HK; iintro HK
     imod Hclose $$ [Hst Hdb HK Hct] with -
     · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst
       ileft; iexists Dl, Dn; iframe Hdb HK Hct
-    imodintro; iframe Ht Hnc
+    imodintro; iexact Ht
   icases Hb with (⟨%Dl, Hfd, >HK⟩ | >Htaken)
-  · imodintro; iexists Dl, Dn; iframe HK; iintro HK
+  · imodintro; iframe Hnc; iexists Dl, Dn; iframe HK; iintro HK
     imod Hclose $$ [Hst Hra Hfd HK] with -
     · inext; ileft; iunfold cmtBodyLast; iright; iframe Hst
       iright; iexists Dn; iframe Hra
       ileft; iexists Dl; iframe Hfd HK
-    imodintro; iframe Ht Hnc
+    imodintro; iexact Ht
   · iexfalso; iapply token_exclusive γt $$ Ht Htaken
+
+/-- I-B, I-L. Supply the new payload to the file open at the reserved
+names. Keep the old commit invariant open while the member and the
+filesystem decide. Retry restores the exact old pair. Success returns
+the outgoing guard and leaves its timer a permanent retirement receipt. -/
+theorem writer_install_open (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : Option Nat)
+    (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
+    (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
+    (gic gout γt : GName) (Hk : Data → IProp GF)
+    (G G' : IProp GF) [Timeless G] (D : Data) (u j : Nat) (hu : u ≤ j)
+    (E : CoPset) (he : (↑cmtN : CoPset) ⊆ E) :
+    let K := fun Dl Dn => iprop(srvRetired ρ ∨ G ∗ kbStageB c γc γb r Dl Dn)
+    let K' := iprop(srvRetired ρ' ∨ G' ∗ kbStageB c γc' γb (some j) D D)
+    let R := iprop(srvLive ρ ∗ floorCeilB γf γc u ∗
+      srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗ G')
+    cmtInvKcH γB P W Pk Pkh Pr i0 K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
+      bootClosed γb ∗ R ⊢ |={E, E ∖ ↑cmtN}=> notCrashed ∗
+        (⌜uint.nat (metaIdx D) = j⌝ -∗ dbCertS c.γ (some j) D -∗ K' ∗
+          ((K' ={E ∖ ↑cmtN, E}=∗ token γt ∗ R) ∧
+           (|={E ∖ ↑cmtN, E}=> token γt ∗ srvRetired ρ ∗ G ∗ srvLive ρ' ∗
+             floorCeilB γf γc' j ∗ monoNatLbOwn γf j))) := by
+  intro K K' R
+  haveI : ∀ Dl Dn, Timeless (K Dl Dn) := fun _ _ => by unfold K; infer_instance
+  unfold R K'
+  iintro ⟨#Hi, Ht, Hnc, #Hcl, Hl, Hf, Hl', Hcap', HG'⟩
+  iunfold cmtInvKcH at Hi
+  icases Hi with ⟨-, -, -, -, -, -, #Hi⟩
+  imod writer_payload_access γB P W Pk Pkh Pr i0 K γt Hk E he $$ [$Hi $Ht $Hnc]
+    with ⟨Hnc, %Dl, %Dn, HK, Hclose⟩
+  unfold K
+  icases writer_current ρ (iprop(G ∗ kbStageB c γc γb r Dl Dn)) $$ [$Hl $HK] with ⟨Hl, HG, HK⟩
+  iunfold kbStageB at HK
+  icases HK with ⟨%n, Ha, Hpair, -, Hcap⟩
+  iunfold bootClosed at Hcl
+  ihave %hn := monoNatLbOwn_valid γb (1 : Qp).half n 3 $$ Ha Hcl
+  ihave #Hlb := monoNatLbOwn_get γc' 1 (uint.nat (metaIdx D)) $$ Hcap'
+  imodintro; iframe Hnc
+  iintro %hj #Hd
+  isplitl [Ha Hcap' HG']
+  · iright; iframe HG'
+    iunfold kbStageB
+    iexists n
+    ihave Hnew := writer_snapshot_pair c.γ (n < 3) j D $$ Hd
+    iframe Ha Hnew Hcap'
+    ipureintro; omega
+  isplit
+  · iintro HK
+    icases writer_current ρ' (iprop(G' ∗ kbStageB c γc' γb (some j) D D)) $$ [$Hl' $HK]
+      with ⟨Hl', HG', HK⟩
+    iunfold kbStageB at HK
+    icases HK with ⟨%m, Ha, -, -, Hcap'⟩
+    ihave %hm := monoNatLbOwn_valid γb (1 : Qp).half m 3 $$ Ha Hcl
+    imod Hclose $$ [HG Ha Hpair Hcap] with Ht
+    · iright; iframe HG
+      iunfold kbStageB
+      iexists m
+      ihave Hpair := dsKBP_mono c.γ (o := n < 3) (o' := m < 3) (by omega) r Dl Dn $$ Hpair
+      iframe Ha Hpair Hcap
+      ipureintro; omega
+    imodintro; iframe Ht Hl Hf Hl' Hcap' HG'
+  imod srvLive_retire ρ $$ Hl with #Hret
+  ihave #Hj : monoNatLbOwn γc' j $$ []
+  · rw [← hj]; iexact Hlb
+  imod floorCeilB_install γf γc γc' u j hu $$ Hf Hj with ⟨Hf, #Hj'⟩
+  imod Hclose $$ [] with Ht
+  · ileft; iexact Hret
+  imodintro; iframe Ht Hret HG Hl' Hf Hj'
 
 /-- I-L, I-B. Before SetBackend, the applier has recovered its whole
 half of cur from the outgoing directory sync. Together with consInv
@@ -146,14 +215,14 @@ theorem writer_pending_access (γ : ApplyNames) (s : ApplyState) (π : ApplyPhys
   haveI : ∀ Dl Dn, Timeless (K Dl Dn) := fun _ _ => by unfold K; infer_instance
   iintro ⟨#Hi, Hst, Hl, #Hc, Ht, Hnc⟩
   imod writer_payload_access γB P W Pk Pkh Pr i0 K γt Hk E he $$ [$Hc $Ht $Hnc]
-    with ⟨%Dl, %Dn, HK, Hback⟩
+    with ⟨Hnc, %Dl, %Dn, HK, Hback⟩
   unfold K
   icases HK with (#Hr | ⟨HG, HK⟩)
   · iexfalso; iapply srvLive_retired ρ $$ [$Hl $Hr]
   icases HG with (Hw | Hsel)
   · imodintro; iframe Hst Hw
     iintro Hsel
-    imod Hback $$ [Hsel HK] with ⟨Ht, Hnc⟩
+    imod Hback $$ [Hsel HK] with Ht
     · iright; iframe HK; iright; iexists π; iframe Hsel; ipureintro; rfl
     imodintro; iframe Hl Ht Hnc
   icases Hsel with ⟨%πs, -, Hsel⟩
@@ -238,7 +307,7 @@ theorem writer_pending_sync (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : 
   iunfold cmtInvKcH at Hc
   icases Hc with ⟨-, -, -, -, -, -, #Hc⟩
   imod writer_payload_access γB P W Pk Pkh Pr i0 K γt Hk _ writer_install_mask $$ [$Hc $Ht $Hnc]
-    with ⟨%Dl, %Dn, HK, Hback⟩
+    with ⟨Hnc, %Dl, %Dn, HK, Hback⟩
   unfold K
   icases HK with (#Hr | ⟨HG, HK⟩)
   · iexfalso; iapply srvLive_retired ρ $$ [$Hl $Hr]
@@ -253,7 +322,7 @@ theorem writer_pending_sync (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : 
   imod writer_install_reserved c γf γc γb ρ ρ' γc' r Dl Dn D u j hu hj
     $$ [Hl HK Hfloor Hcl Hd Hl' Hc'] with ⟨#Hret, Hnew⟩
   · iframe Hl Hfloor Hcl Hd Hl' Hc' Hnz; iright; iexact HK
-  imod Hback $$ [] with ⟨Ht, Hnc⟩
+  imod Hback $$ [] with Ht
   · ileft; iexact Hret
   imodintro; iframe Ht Hnc Hthread Hret Hnew
 

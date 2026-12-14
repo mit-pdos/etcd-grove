@@ -98,9 +98,9 @@ theorem freshRecU_recs (L : GooseLocalGS GF) (γw γsd γf : GName) (νk : WalNa
   iunfold WalU.freshRecU at H
   icases H with ⟨#Hb, %γt, %γa, #Hh, #Ha⟩
   isplitr
-  · iunfold sdAtR; iexists νk.γc, νk.x.toList; iexact Hb
+  · iunfold sdAtR; iexists νk.γc, (0 : GName) :: (0 : GName) :: νk.x.toList; iexact Hb
   isplitr
-  · iunfold storeBindR; iexists γsd, γf; iexact Hb
+  · iunfold storeBindR; iexists γsd, γf, 0, 0; iexact Hb
   iunfold allocatedR
   iexists [], RaftState.init, γt, γa, νk.γs
   iunfold histRecR

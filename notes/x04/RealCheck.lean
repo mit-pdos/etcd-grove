@@ -111,8 +111,13 @@ theorem D29_dataOpen :
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
     ⊢ (⌜Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d)⌝ ∨ R.NR L w) -∗ R.RestW L w -∗ R.RestD L w d -∗ R.K.Clb C -∗ dataAbsU (GF := etcdDistGF) γd (1 : Qp).half d ={E}=∗
       R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗ R.PinT L γf ∗
+<<<<<<< HEAD
       ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) (R.HN L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf :=
   X04.dataOpen c d bl i (inputs π bl c d i) (memberNameD_len d i Hd) (fun _ _ _ => rfl) crashCoreF_law_holds
+=======
+      ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf :=
+  X04.dataOpen c d bl i (inputs π bl c d i) (memberNameD_len d i Hd) (X04.bornStoreFloor_holds _) (fun _ _ _ => rfl) sorry
+>>>>>>> a928023f28e
 
 /-- W33. Filled at the actual member by X04.walOpen. -/
 theorem W33_walOpen :

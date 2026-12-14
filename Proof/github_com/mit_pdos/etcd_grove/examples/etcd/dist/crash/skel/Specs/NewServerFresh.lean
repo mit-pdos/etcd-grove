@@ -295,8 +295,11 @@ abbrev codeR_lend.law (SdL : GooseLocalGS GF → GName → w64 → IProp GF)
     -- fails …", A) the floor the data store pinned: the durability's snapshot hook is the realization's `SdL L γf`
     (γf : GName)
     -- (I-W; ruling (C), WAL lead 6, 2026-12-13) the cluster id of the code's half of the WAL's abstract state
-    (cid : w64),
-    R.cl = γ.cl → R.id = id →
+    (cid : w64)
+    -- (WAL lead 57; codex-1 #92 7679218227) the data names the core opened at (`Hdn0`) and the node's snapshot location
+    -- at them (`Hsloc`), which the realization's mark keeps for the fresh crash's conversions
+    (N : Nat) (img : w64 → backend.Data → IProp GF) (γsd : GName),
+    R.cl = γ.cl → R.id = id → R.dataNamesOk L γ.cl N img γsd → γ.snapLoc id = some γsd →
     ⊢ memberInvU R.K (RHf (G := hG.goose_globalGS) R L γw γp γs) (R.WH L γw) (R.U L γw) ((R.FD L).preFinU γd) R.cl R.id γw γd γc γt γa -∗
       freshCell (G := hG.goose_globalGS) R L γw γd γa γh γp γcl γs -∗ token (GF := GF) γh -∗ token (GF := GF) γs -∗
       snapAvailR (GF := GF) γa 0 -∗ (R.FW L).walHistLendU γw h -∗

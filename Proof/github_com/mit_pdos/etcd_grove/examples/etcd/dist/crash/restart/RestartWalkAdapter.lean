@@ -71,7 +71,8 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
     -- the configuration
     (Hcok : bootCfgOk cfg) (Hfnc : cfg.ForceNewCluster' = false) (Hns : cfg.UnsafeNoFsync' = false)
     (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (Hlen : cfg.DataDir'.length < 2 ^ 60)
-
+    -- (W06 C2) the backend's write-buffer budget at `N`, for D1
+    (HN : N + 7 + bootWB ≤ backend.wbInit)
     (Pr : GooseLocalGS GF → GName → WalH GF → StorContents → RaftState → IProp GF)
     (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
@@ -87,7 +88,7 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
       Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R W WOc BR CR MR CU cfg γ),
     let K := KSwalk R W DM Pr Qo Qs Sd Hn cfg γ id L γw γd γf
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      etcdstart.memberRestartFacts γ ρo id ⊢
+      etcdstart.memberRestartFacts γ ρo id ∗ memberReceipt R (atCtx L) γw γd ⊢
       bootContractRC K F cfg U γ id N dir ρo rd := by
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
@@ -96,9 +97,12 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩
   letI : MemStorReg GF := ⟨γ.reg⟩
   intro Hbnd hC rd H hCU
+  haveI : Persistent (memberReceipt R (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) γw γd) := by
+    unfold memberReceipt memberInvU snapAvailR; infer_instance
   simp only [bootContractRC, KSwalk, ksSnapDir, Bool.false_eq_true, ↓reduceIte]
-  iintro ⟨#Hpkg, #Hrf⟩
-  ihave %Hinputs : iprop(⌜RestartTmp.kvPin γ ρo.rd.kv ∧ ps ≠ [] ∧ ps.Nodup ∧ srvBootLogOk ps γ.boot⌝) $$ []
+  iintro ⟨#Hpkg, #Hrf, #Hrcpt⟩
+  ihave ⟨%Hinputs, #HkvG⟩ : iprop(⌜RestartTmp.kvPin γ ρo.rd.kv ∧ ps ≠ [] ∧ ps.Nodup ∧ srvBootLogOk ps γ.boot⌝ ∗
+      □ kvInv ⟨γ, [], W64 0⟩ ρo.rd.kv) $$ []
   · iunfold etcdstart.memberRestartFacts at Hrf
     icases Hrf with ⟨%Hρ, -, #Hsrl, -, -, -, -, -, #Hkv, -⟩
     obtain ⟨hr, h0, hch, hlog, -⟩ := Hρ
@@ -106,9 +110,11 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
     iunfold srvRaftLogInv at Hsrl
     icases Hsrl with ⟨-, -, -, -, -, -, %hv⟩
     rw [hr] at hv hmt
-    ipureintro
-    rw [← Hvs]
-    exact ⟨⟨h0, hch, hlog, hmt⟩, hv.1, hv.2.1, hv.2.2.1⟩
+    isplitr
+    · ipureintro
+      rw [← Hvs]
+      exact ⟨⟨h0, hch, hlog, hmt⟩, hv.1, hv.2.1, hv.2.2.1⟩
+    · rw [← hr]; iexact Hkv
   obtain ⟨hPin, Hpsne, Hpsnd, Hlog⟩ := Hinputs
   imodintro
   iintro %Lk %Ir
@@ -118,8 +124,8 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
   iapply wp_fupd
   iapply (bootstrap.wp_restartWalk hC R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id rd H hCU ρo N dir ps γw γd γf
     Lk Ir hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
-    Hdir Hcok Hfnc Hns Hwd Hlen Hbnd) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI]
-  · iframe Hpkg Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI Hinv
+    Hdir Hcok Hfnc Hns Hwd Hlen Hbnd HN) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI]
+  · iframe Hpkg Hw Hd Hsd Hrcpt Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI Hinv HkvG
   inext
   iintro %b %err ⟨Htok, Hres⟩
   icases Hres with (Herr | ⟨He, %γB, %i0, %hw, %σ, %Hs, %i, %A, %D, %mb, %u, %Hrows, #Hlb, Hmv, Hci, Hca, Hcw, Hboot, %hidx, Hwo, Hq, Hm⟩)

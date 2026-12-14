@@ -44,36 +44,55 @@ theorem restart_wal_open
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro γw γf sp dq so nr hnf
-  -- (I-S; ledger "T3 restart consumer", "The open's flag") the non-return arm: m1's `NR` is `False` until the torn
-  -- flag lands (its real proof is `ReadAll` at `Pt := nr = false ∧ newest`), so the arm is refuted before the call
-  cases nr
-  case true =>
-    iintro %Φ ⟨-, -, -, -, -, Hn⟩ -
-    simp only [↓reduceIte]
-    iunfold ImgR.NRB at Hn
-    icases Hn with ⟨%w0, -, HF⟩
-    simp only [member, ImgR.ofParts]
-    iexfalso; iexact HF
   simp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, seamWI, codeW]
   let sd := bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf
   letI : ∀ x, Timeless (sd x) := by
     intro x
     unfold sd bkImage.srvSnapSd snapSaved
     infer_instance
+<<<<<<< HEAD
   iintro %Φ ⟨#Hpkg, #Hzap, Hsnap, ⟨Hc, Hpend, %Hs, %S, %γb, %xc, #Hhist, Hnz, #Himg, #Hbind, -, #Hconvert, -, ⟨%g, #Hsd⟩, -⟩, #Hor, -⟩ HΦ
   wp_apply (walKeepR_open (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error
+=======
+  iintro %Φ ⟨#Hpkg, #Hzap, Hsnap, ⟨Hc, Hpend, %Hs, %S, %γb, %xc, #Hhist, Hnz, #Himg, #Hbind, -, -, #Hconvert, -,
+    ⟨%g, #Hsd⟩, ⟨%γm, #Hnm⟩, -⟩, #Hor, Hnr⟩ HΦ
+  -- (I-S, I-W; ledger "T3 restart consumer", WAL lead 81) the non-return arm: the witness `NRB` at the boot pin is the
+  -- member's torn flag's lower bound (`member_nrLb`), which with the store's names of the flag (`codeW`'s `tornNmR`) is
+  -- `walKeepR_open`'s `nr` premise; the open refutes it (`⌜nr = false⌝`: the store holds the mint permit while the flag
+  -- is set, and a returning `ReadAll` takes the permit)
+  ihave Hnr : (if nr then iprop(∃ γT γm : GName, tornNmR γw γT γm ∗ monoNatLbOwn γT 1) else iprop(True)) $$ [Hnr]
+  · cases nr
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      ipureintro; trivial
+    · simp only [↓reduceIte] at *
+      iunfold ImgR.NRB at Hnr
+      icases Hnr with ⟨%w0, -, Hn⟩
+      iexists (c.tornF (memberIdD d i)), γm
+      iframe Hnm
+      iapply member_nrLb c d bl i a (atCtx L) w0
+      iExactEq Hn; rfl
+  -- (WAL lead 85) the open reads only the saved torn fact of the restart's torn result
+  ihave #Hor' : iprop(□ (newestRR γw (snapPairOf (so.map SnapC.model)) ∨ tornRR γw)) $$ []
+  · imodintro
+    icases Hor with (#H | #H)
+    · ileft; iexact H
+    · iright; iunfold tornLbR at H; icases H with ⟨#H, -⟩; iexact H
+  wp_apply (walKeepR_open (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (QF := qfM c d bl i (atCtx L)) config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error
+>>>>>>> a928023f28e
       raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC srvWalOpen_linked
       srvWalReadAll_linked srvWalClose_linked srvWalRepair_linked srvWalRepairHeld_linked srvWalDrop_linked
       wp_unmarshalWALMetadata bootstrap.walHandleStepK.law_holds (memberWalLoc (memberNameD d i))
-      (memberClD c d bl).γ.cl (memberIdD d i) sd cfg hc.2.symm γw sp dq so hnf)
-    $$ [Hsnap Hc] as %w %hp %esl %sp' %mp ⟨%hsp, Hsnap, %md, HW, Hrd⟩
-  · iframe Hzap Hsnap Hor
+      (memberClD c d bl).γ.cl (memberIdD d i) sd cfg hc.2.symm γw sp dq so hnf nr)
+    $$ [Hsnap Hc Hnr] as %w %hp %esl %sp' %mp ⟨%hsp, %hnr0, Hsnap, %md, HW, Hrd⟩
+  · iframe Hzap Hsnap Hor' Hnr
     iunfold walCodeR
     iexact Hc
   iapply HΦ
   iframe Hsnap
   isplitr
   · ipureintro; exact hsp
+  isplitr
+  · ipureintro; exact hnr0
   iexists md
   iframe Hrd
   iexists γf, g, γb, xc, Hs, S

@@ -117,7 +117,7 @@ others from `BootRest` (at a WAL with no `Save`, at `.fresh`). -/
 theorem bootOnly_specs [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (R : ImgR GF)
     (h : BootRest R) : (ImgR.bootOnly R).Specs where
   nrPers := fun _ _ => by show Persistent iprop(False); infer_instance
-  nrBlank := fun _ _ => by show iprop(False) ⊢ _; iintro %hF; exact hF.elim
+  nrBlank := fun _ _ => by show _ ∗ iprop(False) ⊢ _; iintro ⟨-, %hF⟩; exact hF.elim
   nrCrash := by
     intro L L' w w' _ _
     show ⊢ iprop(False) -∗ _

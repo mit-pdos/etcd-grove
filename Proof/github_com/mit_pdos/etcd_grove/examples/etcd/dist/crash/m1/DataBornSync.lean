@@ -46,6 +46,34 @@ theorem bornExistHalf
   · intro ht hn
     exact Bool.noConfusion (ht.symm.trans (h.mpr hn))
 
+open Perennial.EtcdGrove.Robust (dataBkPath) in
+/-- I-F, I-B. Restart variant of `bornExistHalf`: when `odb = some D0`, `fileutil.Exist`
+always returns `true` (`XE b := ⌜b = true⌝`). -/
+theorem bornExistHalf_trueR
+    (hEx : bootstrapBackend.existHalfIff.law (GF := GF) (hG := hG))
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (js : Ino) (hs : NamesH)
+    (D0 : backend.Data)
+    (hname : hs.cur !! go!"db" = none ↔ (some D0 : Option backend.Data) = none) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗
+      bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs }}
+      (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Exist)) (Val #(config.backendPathOf cfg.DataDir')))
+    {{ (b : Bool), RET #b; bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs ∗
+      ⌜(b = false → D0 = ∅) ∧ (b = true → (some D0 : Option backend.Data) ≠ none)⌝ ∗ ⌜b = true⌝ }} := by
+  iintro %Φ Hp HΦ
+  wp_apply (hEx (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs) $$ [Hp] as %b ⟨Hf, %hb⟩
+  · iexact Hp
+  iapply HΦ
+  iframe Hf
+  have h := (hb (config.snapDirOf cfg.DataDir') go!"db" rfl (by unfold NameOk; decide)).trans hname
+  have hbt : b = true := by
+    cases b with
+    | false => exact absurd (h.mp rfl) (by simp)
+    | true => rfl
+  isplitr
+  · ipureintro
+    refine ⟨fun hf => absurd (hf.symm.trans hbt) (by decide), fun _ => by simp⟩
+  · ipureintro; exact hbt
+
 end check
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
@@ -248,7 +276,9 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     isplitr; · ipureintro; exact ⟨hpr.1, hpr.2, (fun _ h => by cases h), by simp [hpr.2]⟩
     iexists R, jd, jm, js, i, hd, hm, hs, γo, γk, γl, γh, γc, m
     isimp only [runMemberRest, hpr.2, runDbB, runLendB, lendBB]
-    iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hcm' Htm Hsc Hdbn Hlb Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hroot
+    ihave Hpin : runPinB g γo i d.prov γc $$ []
+    · iunfold runPinB; ileft; iexact Hpk
+    iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hcm' Htm Hsc Hdbn Hlb Hpin Hps Htok Htk Hc1 Hc2 Hc3 Hroot
     isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, trivial, fun h => hn1 h hpre⟩
     iframe Hfr
     iexists (d.prov, some D); iexact Hpv
@@ -397,7 +427,9 @@ theorem bornROpen_run_closed (c : DataNU) (img : GooseLocalGS GF → w64 → bac
     isplitr; · ipureintro; exact ⟨hpr.1, hpr.2, (fun _ h => by cases h), by simp [hpr.2]⟩
     iexists R, jd, jm, js, i, hd, hm, hs, γo, γk, γl, γh, γc, m
     isimp only [runMemberRest, hpr.2, runDbB, runLendB, lendBB]
-    iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hcm' Htm Hsc Hdbn Hlb Hpk Hps Htok Htk Hc1 Hc2 Hc3 Hroot
+    ihave Hpin : runPinB g γo i d.prov γc $$ []
+    · iunfold runPinB; ileft; iexact Hpk
+    iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hcm' Htm Hsc Hdbn Hlb Hpin Hps Htok Htk Hc1 Hc2 Hc3 Hroot
     isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, trivial, fun h => by have := h3.2; omega⟩
     iframe Hfr
     iexists (d.prov, some D); iexact Hpv

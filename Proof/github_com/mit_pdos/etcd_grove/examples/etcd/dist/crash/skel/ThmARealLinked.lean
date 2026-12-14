@@ -134,7 +134,8 @@ theorem realR_hyps (H : Holes) (d : Deployment) (Hd : d.WellFormed)
   exact X04.hyps c d bl i (inputs seamsX π bl c d i) Hd Hcls hb he hs
     ⟨X04.restTransfer c d bl i (inputs seamsX π bl c d i) hname,
      X04.restTransferD c d bl i (inputs seamsX π bl c d i) hname,
-     X04.dataOpen c d bl i (inputs seamsX π bl c d i) hname (fun _ _ _ => rfl) crashCoreF_law_holds,
+     X04.dataOpen c d bl i (inputs seamsX π bl c d i) hname (X04.bornStoreFloor_holds (memberDataNU c d bl i))
+       (fun _ _ _ => rfl) crashCoreF_law_holds,
      X04.walOpen c d bl i (inputs seamsX π bl c d i),
      X04.alloc c d bl i (inputs seamsX π bl c d i) Hd⟩
     X04.core (fun L γw γd γf r => X04.lawSeam c d bl i π L γw γd γf r) (H.walk π bl c d i hx)

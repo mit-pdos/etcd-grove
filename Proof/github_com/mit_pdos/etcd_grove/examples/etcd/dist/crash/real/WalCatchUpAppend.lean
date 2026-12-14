@@ -139,6 +139,8 @@ theorem storeR_appendAU (h : WalH GF) (γs γw : GName) (cl : Cluster) (nid : w6
     · iapply storeBody_intro h.toWalA γw cl nid sd
         ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) Hs0 S γs id cid (H ++ [o]) m
       iframe Hprev
+      ihave Hct := storeCtR_handed h.toWalA γw ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR)
+        ((h.γ.inc, some (h.γ.inc, h.γh, h.md)) : PinR) Hs0 H (H ++ [o]) (by simp) $$ Hct
       isplitl [Hct Hs]
       · iunfold storeCoreTR; iframe Hct Hs Hsr Hgs
         iunfold walRepRS; iright; isplitr

@@ -57,6 +57,25 @@ variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
+/-- I-L. The take ticket keeps the installed handle at the same
+retirement name as the running view, including the actual writer guard. -/
+def runWriterB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
+    (r : GName × Ino × Option Nat × GName) (γB : BNames) (owner : Option GName) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, Robust.atCtxD L⟩
+  match owner with
+  | none => runHBAt c L γf γs r γB
+  | some ρ =>
+    iprop(∃ (P : BParams) (W Pk Pkh A : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+      (IC : Data → Data → IProp GF) (Hk : Data → IProp GF) (gic gout : GName),
+      ⌜Timeless A⌝ ∗ cmtInvKcH γB P W Pk Pkh Pr r.2.1
+        (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c r.2.2.2 γs r.2.2.1 Dl Dn))
+        IC (fun D => iprop(srvRetired ρ ∨ monoNatLbOwn r.2.2.2 (uint.nat (metaIdx D)))) gic gout r.1 Hk)
+
+instance runWriterB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
+    (r : GName × Ino × Option Nat × GName) (γB : BNames) (owner : Option GName) :
+    Persistent (runWriterB c L γf γs r γB owner) := by
+  cases owner <;> simp only [runWriterB] <;> infer_instance
+
 /-- (I-B, I-L) **Code's side of the born store running a backend at the inode `i`** (`RestartDM.Qd`, `Tk`'s rows):
 the store's names `g` carried by `γf`, its invariant, code's half of the view at `run` (at a ceiling `u ≤ uint.nat a`, ledger
 "P2": code's bound on it is the server ticket's, step D) at the running backend's pin `r` at the inode `i` (ledger
@@ -66,17 +85,17 @@ invariant, whose sync output is the cap's receipt), read without the registry (l
 backend's names"). -/
 def bornRunCode (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    (γB : BNames) (i : Ino) (a : w64) : IProp GF :=
+    (γB : BNames) (i : Ino) (a : w64) (owner : Option GName := none) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iprop(∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName),
     ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.run u r) ∗ runHBAt c L γf g.γb r γB)
+    ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false owner) ∗ runWriterB c L γf g.γb r γB owner)
 
 /-- I-S. Raising the applied index preserves the same run ceiling. -/
 theorem bornRunCode_mono (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    (γB : BNames) (i : Ino) (a a' : w64) (hle : uint.Z a ≤ uint.Z a') :
-    bornRunCode c img eqD L γd γf WLb γB i a ⊢ bornRunCode c img eqD L γd γf WLb γB i a' := by
+    (γB : BNames) (i : Ino) (a a' : w64) (hle : uint.Z a ≤ uint.Z a') (owner : Option GName) :
+    bornRunCode c img eqD L γd γf WLb γB i a owner ⊢ bornRunCode c img eqD L γd γf WLb γB i a' owner := by
   unfold bornRunCode
   iintro ⟨%g, %u, %r, %hx, Hs, Hv, Hrh⟩
   iexists g, u, r
@@ -104,16 +123,17 @@ linear backend ticket. The initial open only produces the backend. -/
 def bornActive (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     (γB : BNames) (i : Ino) (a : w64) : IProp GF :=
-  iprop(bornRunCode c img eqD L γd γf WLb γB i a ∗ bornMember c L γd)
+  iprop((∃ owner : Option GName, bornRunCode c img eqD L γd γf WLb γB i a owner) ∗ bornMember c L γd)
 
 theorem bornActive_mono (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     (γB : BNames) (i : Ino) (a a' : w64) (hle : uint.Z a ≤ uint.Z a') :
     bornActive c img eqD L γd γf WLb γB i a ⊢ bornActive c img eqD L γd γf WLb γB i a' := by
   unfold bornActive
-  iintro ⟨H, #Hm⟩
+  iintro ⟨⟨%owner, H⟩, #Hm⟩
   iframe Hm
-  iapply bornRunCode_mono c img eqD L γd γf WLb γB i a a' hle $$ H
+  iexists owner
+  iapply bornRunCode_mono c img eqD L γd γf WLb γB i a a' hle owner $$ H
 
 /-- (I-B, I-S, I-L) **The born store's restart mode** at the generation `L` (see the module docstring). -/
 def restartDMB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
