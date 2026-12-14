@@ -18,6 +18,7 @@ public import Net.Spec.models_lab.pbcodec.AppendString
 public import Net.Spec.models_lab.pbcodec.ValidString
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
 public import Net.Proof.models_lab.pbcodec.WireDefs
+public import Proof.github_com.mit_pdos.etcd_grove.ClearPropsLenient
 
 @[expose] public section
 
@@ -120,9 +121,9 @@ theorem AuthUserGetResponse.PbModelAppend.wp_proof
        have hlen : (hdrEnc h).length = hdrSize h := by first | exact hdrEnc_length _ | exact kvEnc_length _
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except? [Hwf, Hbl, hbnd, Hsl, hk1, hlen, Hb2l, Hb3l, Hif]; word))
+       all_goals (try wp_auto))
   -- `Roles`
   all_goals
     ihave HI : (∃ (j : Nat) (bc : GoSlice) (ev : GoString), "i" ∷ i_ptr ↦ W64 j ∗ "b" ∷ b_ptr ↦ bc ∗

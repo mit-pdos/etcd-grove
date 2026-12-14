@@ -632,7 +632,7 @@ nor the file is requested again. -/
 theorem cmtInvLastR_alloc (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
     (KB : Data → Data → IProp GF) (γt : GName) (Hk : Data → IProp GF) (D : Data) :
-    (∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗ cmtLastLawR γ P W Pkh Pr KB Hk Last) ∗
+    (∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗ cmtLastLawRLC γ P W Pkh Pr KB Hk Last) ∗
     cmtFresh γ P D ∗ (▷ (dbCrashKeep γ.db i0 D D ∗ KB D D) ∨ ▷ (crashed ∗ token γt)) ⊢
       |={⊤ \ ↑(bN.@"rec")}=> cmtInvLastR γ P W Pk Pkh Pr i0 KB γt Hk := by
   iintro ⟨⟨%Last, %Ht, HL, #Hlaw⟩, Hf, Hb⟩
@@ -681,7 +681,7 @@ theorem cmt_alloc_crash_last (γ : BNames) (P : BParams) (W Pk : BNames → IPro
       (kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
         savedPredOwn gout DFrac.discard Out) ∗
       (∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗
-        cmtLastLawR γ P (W γ) (Pk γ) Pr KB Hk Last) ∗ bModeGic γ gic ∗ bModeGout γ gout ∗ cmtFresh γ P D ⊢
+        cmtLastLawRLC γ P (W γ) (Pk γ) Pr KB Hk Last) ∗ bModeGic γ gic ∗ bModeGout γ gout ∗ cmtFresh γ P D ⊢
       |={⊤}=> cmtInvM γ P (W γ) (Pk γ)
         (BMode.crash i0 KB IC Out gic gout γt rfl hKBt : BMode HasLC.hasLC GF) Hk Pr := by
   iintro ⟨⟨#Hri, Htok⟩, ⟨#Hks, #Hsy, #Hsp, #Hso⟩, Hl, #Hg, #Hgo, Hf⟩
@@ -746,6 +746,7 @@ theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF)
   · ipureintro; intro D; infer_instance
   isplitr
   · itrivial
+  iapply cmtLastLawRLC_of_cmtLastLawR
   iapply cmtLastLawR_of_kbCmtLawR
   iapply kbCmtLawR_of
   iexact Hl

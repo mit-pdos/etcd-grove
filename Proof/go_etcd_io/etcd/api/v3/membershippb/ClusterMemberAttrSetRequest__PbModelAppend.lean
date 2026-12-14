@@ -14,6 +14,7 @@ public import Net.Spec.models_lab.pbcodec.AppendTag
 public import Net.Spec.models_lab.pbcodec.AppendVarint
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Net.Proof.models_lab.pbcodec.WireDefs
+public import Proof.github_com.mit_pdos.etcd_grove.ClearPropsLenient
 
 @[expose] public section
 
@@ -115,9 +116,9 @@ theorem ClusterMemberAttrSetRequest.PbModelAppend.wp_proof
        have hlen : (attrsEnc h).length = attrsSize h := by exact attrsEnc_length _
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except? [Hwf, Hbl, hbnd, hk1, hlen, Hb2l, Hb3l, Hif]; word))
+       all_goals (try wp_auto))
   -- the unknown fields, then the result
   all_goals
     wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩

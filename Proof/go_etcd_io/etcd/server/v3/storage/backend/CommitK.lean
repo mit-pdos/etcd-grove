@@ -47,12 +47,12 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     (gic gout : GName) (γt : GName) (D S : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F S n)
     (hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns) :
     cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
-        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ∗ certKR γ P W Pkh Pr F S Hk ⊢
+        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ∗ certKR γ P W Pkh Pr F S Hk ∗ £ 1 ⊢
       notCrashed -∗ AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
         <{ ⌜D' = D⌝ ∗ bbolt.boltSynced γ.db ν ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
            COMM notCrashed ∗ bbolt.boltState γ.db (1 : Qp).half S ∗
              dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) }> := by
-  iintro ⟨#Hinv, #Hfk, Hs, Hopn, Hi, #Hlb, Hcert⟩ Hnc
+  iintro ⟨#Hinv, #Hfk, Hs, Hopn, Hi, #Hlb, Hcert, Hlc⟩ Hnc
   iauintro
   unfold atomic_acc
   iunfold cmtInvKcH at Hinv
@@ -108,7 +108,7 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
       isimp only [backend.dbHalfV, onFs_some hfs]
       iexact Hh
     imodintro
-    iframe Hopn Hi Hnc Hcert
+    iframe Hopn Hi Hnc Hcert Hlc
     iapply (bbolt.boltState_eq_V γ.db (1 : Qp).half D).2
     iexists ν'
     iexact Hs
@@ -117,7 +117,7 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     iintro ⟨-, -, Hw⟩
     imod Hcl with -
     imod (hA D) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
-    imod certKR_step_last γ P W Pkh Pr F KB Dl D S $$ [$Hlaw $Hcert $HK $Hlast $Hi] with ⟨HK, Hlast, Hi⟩
+    imod certKR_step_last γ P W Pkh Pr F KB Dl D S $$ [$Hlaw $Hcert $Hlc $HK $Hlast $Hi] with ⟨HK, Hlast, Hi⟩
     icases (hfr S (ν' + 1)).1 $$ Hw with ⟨Hs, Hh⟩
     imod Hclose $$ [Hh Hhole HK Hlast Hregs Hct] with -
     · inext
@@ -279,11 +279,11 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     (gic gout : GName) (γt : GName) (D S : Data)
     (F : IProp GF) (hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns) :
     cmtInvKcH γ P W Pk Pkh Pr i0 KB IC Out gic gout γt Hk ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
-        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ stopPay γ ∗ F ∗ certKR γ P W Pkh Pr F S Hk ⊢
+        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ stopPay γ ∗ F ∗ certKR γ P W Pkh Pr F S Hk ∗ £ 1 ⊢
       notCrashed -∗ AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
         <{ ⌜D' = D⌝ ∗ bbolt.boltSynced γ.db ν ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
            COMM notCrashed ∗ bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ ∗ F }> := by
-  iintro ⟨#Hinv, Hs, Hopn, Hsp, HF, Hcert⟩ Hnc
+  iintro ⟨#Hinv, Hs, Hopn, Hsp, HF, Hcert, Hlc⟩ Hnc
   iauintro
   unfold atomic_acc
   iunfold cmtInvKcH at Hinv
@@ -339,7 +339,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
       isimp only [backend.dbHalfV, onFs_some hfs]
       iexact Hh
     imodintro
-    iframe Hopn Hsp Hnc HF Hcert
+    iframe Hopn Hsp Hnc HF Hcert Hlc
     iapply (bbolt.boltState_eq_V γ.db (1 : Qp).half D).2
     iexists ν'
     iexact Hs
@@ -347,7 +347,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     iintro ⟨-, -, Hw⟩
     imod Hcl with -
     imod opn_stop_cmt γ $$ [$Hopn $Hsp] with #Hbs
-    imod certKR_step_last γ P W Pkh Pr F KB Dl D S $$ [$Hlaw $Hcert $HK $Hlast $HF] with ⟨HK, -, HF⟩
+    imod certKR_step_last γ P W Pkh Pr F KB Dl D S $$ [$Hlaw $Hcert $Hlc $HK $Hlast $HF] with ⟨HK, -, HF⟩
     icases (hfr S (ν' + 1)).1 $$ Hw with ⟨Hs, Hh⟩
     icases recTokF_halves γ $$ Hct with ⟨Hct, Hct2⟩
     imod Hclose $$ [Hh Hhole HK Hct2] with -

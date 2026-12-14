@@ -17,6 +17,7 @@ public import Net.Proof.models_lab.pbcodec.WireDefs
 public import QuePaxa.Spec.raxos.replica.src.DecideResponse_ClientBatch_SingleMessage__PbModelSize
 public import QuePaxa.Spec.raxos.replica.src.DecideResponse_ClientBatch_SingleMessage__PbModelAppend
 public import Proof.go_etcd_io.raft.v3.PbEncLoop
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -166,9 +167,8 @@ theorem QpxDecideResponse_ClientBatch.PbModelAppend.wp_proof
       simp only [List.length_append, hlen] at Hb2l Hb3l
       rw [qpDrBatch_uint_nat_of_sint _ _ hkw]
       wp_if_destruct
-      all_goals first
-        | (exfalso; word)
-        | skip
+      rotate_left
+      · (exfalso; (clear_props_except [Hwf, hc, h0, hkb, hkw, hlen, Hb2l, Hb3l, Hif]; word))
       try wp_auto
       wp_for_post
       iframe
@@ -210,11 +210,11 @@ theorem QpxDecideResponse_ClientBatch.PbModelAppend.wp_proof
         rw [qpDrBatchEnc_unfold]
         simp only [qpDrBatchPreB]
         try (have he : ¬ e = [] := by
-               have : e.length ≠ 0 := by word
+               have : e.length ≠ 0 := by (clear_props_except [Hsl0, Hif]; word)
                intro h; rw [h] at this; exact this rfl
              rw [if_neg he])
         try (have he : e = [] := by
-               have : e.length = 0 := by word
+               have : e.length = 0 := by (clear_props_except [Hsl0, Hif]; word)
                exact List.eq_nil_of_length_eq_zero this
              rw [if_pos he])
         try simp only [Wire.FVal.payload, List.append_assoc, List.nil_append, List.append_nil,
@@ -323,9 +323,8 @@ theorem QpxDecideResponse_ClientBatch.PbModelAppend.wp_proofFail
         simp only [List.length_append, hlen] at Hb2l Hb3l
         rw [qpDrBatch_uint_nat_of_sint _ _ hkw]
         wp_if_destruct
-        all_goals first
-          | (exfalso; word)
-          | skip
+        rotate_left
+        · (exfalso; (clear_props_except [Hwf, hc, h0, hkb, hkw, hlen, Hb2l, Hb3l, Hif]; word))
         try wp_auto
         wp_for_post
         iframe

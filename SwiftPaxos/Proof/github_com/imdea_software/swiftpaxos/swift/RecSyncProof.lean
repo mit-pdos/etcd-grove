@@ -14,6 +14,7 @@ public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.RecKep
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.HandleSync
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.RecSyncPure3
 public import SwiftPaxos.Proof.github_com.imdea_software.swiftpaxos.swift.DepHashPure
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -459,7 +460,7 @@ theorem swift.Replica.recoveredSync.wp_proof
             have htk : (q.2.2.entries.take (sint.nat (ii + W64 1))).foldl (swift.rec.r1e oldL q.2) k =
                 swift.rec.r1e oldL q.2 ((q.2.2.entries.take (sint.nat ii)).foldl
                   (swift.rec.r1e oldL q.2) k) e := by
-              rw [show sint.nat (ii + W64 1) = sint.nat ii + 1 by word]
+              rw [show sint.nat (ii + W64 1) = sint.nat ii + 1 by (clear_props_except [hmc, hmaxC, hoLd, hN, hoL, Hj, Hif, Hqf, hphb]; word)]
               exact swift.rec.foldl_take_succ _ _ _ _ _ he
             cases hok : sp.okPhase oldL q.2 e
             · -- not kept by rule 1
@@ -785,7 +786,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                     have htk : (r0.2.2.entries.take (sint.nat (ii + W64 1))).foldl (swift.rec.r2e rsS) k =
                         swift.rec.r2e rsS ((r0.2.2.entries.take (sint.nat ii)).foldl
                           (swift.rec.r2e rsS) k) e := by
-                      rw [show sint.nat (ii + W64 1) = sint.nat ii + 1 by word]
+                      rw [show sint.nat (ii + W64 1) = sint.nat ii + 1 by (clear_props_except [hmc, hmaxC, hoLd, hN, hoL, Hif, Hj, Hqf0, hphb]; word)]
                       exact swift.rec.foldl_take_succ _ _ _ _ _ he
                     wp_if_destruct
                     · have hph1 : e.phase.toNat = 1 := by rw [Hif]; rfl
@@ -942,7 +943,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                                         rw [show e'.id = ⟨e'.id.cl, e'.id.seq⟩ from rfl,
                                           show e.id = ⟨e.id.cl, e.id.seq⟩ from rfl, hcl, hseq]
                                       have hphk : 0 ≤ sint.Z kk ∧ sint.Z kk < sint.Z ph.len := by
-                                        constructor <;> word
+                                        constructor <;> (clear_props_except [hN, Hif, Hk, Hqf, Hdpl', Hidsl, Hphl, hkl]; word)
                                       rw [ite_eq_left hphk]
                                       wp_apply (wp_load_slice_index (V := w64) ph (sint.Z kk) _ _ e'.phase Hk.1)
                                         $$ [Hph] as -
@@ -957,7 +958,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                                         iunfold swift.repEntryObj at He'
                                         icases He' with ⟨%vs', %hc', #Hvs', #Hsd'⟩
                                         have hdpk : 0 ≤ sint.Z kk ∧ sint.Z kk < sint.Z dp.len := by
-                                          constructor <;> word
+                                          constructor <;> (clear_props_except [hN, Hif, Hk, Hqf, Hdpl', Hidsl, Hphl, hkl, hphk]; word)
                                         rw [ite_eq_left hdpk]
                                         icases ownSlice_elem_acc (V := swift.SDep) (sint.Z kk) sd' dp _ dpL hdpk.1
                                           (by rw [show (sint.Z kk).toNat = sint.nat kk by word]; exact hcsd'.2)
@@ -1014,7 +1015,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                                   rw [hany]
                                   iframe
                                   try (ipureintro; trivial)
-                              · have hkk : sint.nat kk = q.2.2.entries.length := by rw [Hidsl.1]; word
+                              · have hkk : sint.nat kk = q.2.2.entries.length := by rw [Hidsl.1]; (clear_props_except [Hi, Hif, hN, Hj, Hqf, Hdpl', Hidsl, Hphl, Hk]; word)
                                 rw [hkk, List.take_length] at Hk
                                 rw [Hk.2.2]
                                 iframe
@@ -1703,7 +1704,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                                     rw [show decide (bv' = null) = false from decide_eq_false Hbn]
                                     wp_auto
                                     have hphb : 0 ≤ sint.Z ii ∧ sint.Z ii < sint.Z ph.len := by
-                                      constructor <;> word
+                                      constructor <;> (clear_props_except [hN, Hi3, Hqf, Hidsl, hil, Hphl]; word)
                                     rw [ite_eq_left hphb]
                                     wp_apply (wp_load_slice_index (V := w64) ph (sint.Z ii) _ _ e.phase Hi3.1)
                                       $$ [Hph] as -
@@ -1748,7 +1749,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                                   ihave %Hphl := ownSlice_len $$ Hph
                                   simp only [List.length_map] at Hphl
                                   have hphb : 0 ≤ sint.Z ii ∧ sint.Z ii < sint.Z ph.len := by
-                                    constructor <;> word
+                                    constructor <;> (clear_props_except [hN, Hi3, Hqf, Hidsl, hil, Hphl]; word)
                                   rw [ite_eq_left hphb]
                                   wp_apply (wp_load_slice_index (V := w64) ph (sint.Z ii) _ _ e.phase Hi3.1)
                                     $$ [Hph] as -
@@ -1762,7 +1763,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                                   icases He with ⟨%vs, %hc, #Hvs, #Hsd⟩
                                   ihave %Hcml := ownSlice_len $$ Hcm
                                   have hcmb : 0 ≤ sint.Z ii ∧ sint.Z ii < sint.Z cm.len := by
-                                    constructor <;> word
+                                    constructor <;> (clear_props_except [hN, Hi3, Hqf, Hidsl, hil, Hphl, hphb, Hcml]; word)
                                   rw [ite_eq_left hcmb]
                                   wp_apply (wp_load_slice_index (V := state.Command) cm (sint.Z ii) cmL _ cx
                                     hcmb.1) $$ [Hcm] as -
@@ -1770,7 +1771,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                                     rw [show (sint.Z ii).toNat = sint.nat ii by word]; exact hcsd.1
                                   ihave %Hdpl := ownSlice_len $$ Hdp
                                   have hdpb : 0 ≤ sint.Z ii ∧ sint.Z ii < sint.Z dp.len := by
-                                    constructor <;> word
+                                    constructor <;> (clear_props_except [hN, Hi3, Hqf, Hidsl, hil, Hphl, hphb, Hcml, Hdpl]; word)
                                   rw [ite_eq_left hdpb]
                                   icases ownSlice_elem_acc (V := swift.SDep) (sint.Z ii) sd dp _ dpL hdpb.1
                                     (by rw [show (sint.Z ii).toNat = sint.nat ii by word]; exact hcsd.2) $$ Hdp
@@ -1803,7 +1804,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                                 ipureintro
                                 refine ⟨by word, by word, ?_⟩
                                 rw [htk3, swift.rec.pickStep_ne hid]
-                            · have hii : sint.nat ii = q.2.2.entries.length := by rw [Hidsl.1]; word
+                            · have hii : sint.nat ii = q.2.2.entries.length := by rw [Hidsl.1]; (clear_props_except [Hi, Hif, hN, Hlsll, Ht, ht2, Hlsl', Hm, Hidsl, Hi3]; word)
                               rw [hii, List.take_length] at Hi3
                               wp_for_post
                               iframe
@@ -1812,7 +1813,7 @@ theorem swift.Replica.recoveredSync.wp_proof
                               ipureintro
                               refine ⟨by word, by word, ?_⟩
                               rw [htkm, Hi3.2.2]
-                          · have hjj : sint.nat jj = Lp.length := by rw [Hlsl'.1]; word
+                          · have hjj : sint.nat jj = Lp.length := by rw [Hlsl'.1]; (clear_props_except [Hi, Hif, hN, Hlsll, Ht, ht2, Hlsl', Hm]; word)
                             rw [hjj, List.take_length, ← swift.rec.recPick_pr] at Hm
                             have hbB : ∀ b0, sp.recPick (Lp.map Prod.snd) dd = some b0 → B dd = some b0 := by
                               intro b0

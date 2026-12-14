@@ -316,7 +316,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ownDB db γ.db D ∗ backend.txDB tx γ.db db ∗
       ownWTx tx γ.db D S ∗ cmtInvMH γ P W Pk Pkh Pr md Hk ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
-      (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗ cmtCertR γ P W Pkh Pr F D S md Hk }}
+      (if stop then iprop(stopPay γ ∗ F) else iprop(F ∗ cntLb γ n)) ∗ cmtCertR γ P W Pkh Pr F D S md Hk ∗ £ 1 }}
     (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"Commit")) (Val #()))
   {{ (err : GoInterface), RET #err; backend.txDone tx ∗
       ((⌜err = GoInterface.nil⌝ ∗ ownDB db γ.db S ∗ wrTok γ.db ∗
@@ -328,7 +328,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
   | plain =>
     simp only [cmtInvMH, stopOutM, BMode.tagOf, cmtCertR]
     intro db tx γ P W Pk Pkh Pr Hk path stop D S n F hA hns
-    iintro %Φ ⟨Hpkg, Hown, Htxdb, Hwtx, Hinv, Hfk, Hopn, Hsp, -⟩ HΦ
+    iintro %Φ ⟨Hpkg, Hown, Htxdb, Hwtx, Hinv, Hfk, Hopn, Hsp, -, -⟩ HΦ
     cases stop
     · simp only [Bool.false_eq_true, ↓reduceIte]
       have h0 := bbolt.kvGlue_Tx__Commit_kv h db tx γ P W Pk path false D S n F hA hns
@@ -365,13 +365,13 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
     · simp only [backend.ownDB, backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx,
         backend.ownWTxG, backend.wTxWr, backend.wrTok, backend.wBkt, backend.ownCur, backend.txDone, backend.txDB, backend.curAt_eq,
         backend.bktEnts_eq, backend.seekIdx_eq, onFs_some hfs]
-      iintro %Φ ⟨-, ⟨#Hdb, Hs, Hrest⟩, #Hd, ⟨%G, Hl, #Hw1⟩, #Hinv, #Hfk, Hopn, Hsp, Hcert⟩ HΦ
+      iintro %Φ ⟨-, ⟨#Hdb, Hs, Hrest⟩, #Hd, ⟨%G, Hl, #Hw1⟩, #Hinv, #Hfk, Hopn, Hsp, Hcert, Hlc⟩ HΦ
       cases stop
       · -- an ordinary commit: through the record
         simp only [Bool.false_eq_true, ↓reduceIte]
         icases Hsp with ⟨Hi, #Hlb⟩
         ihave Hau := cmtK_commitAU nex hfs γ P W Pk Pkh Pr Hk i0 KB hKBt IC Out gic gout γt D S n F hA hE $$
-          [$Hinv $Hfk $Hs $Hopn $Hi $Hlb $Hcert]
+          [$Hinv $Hfk $Hs $Hopn $Hi $Hlb $Hcert $Hlc]
         have h' := bbolt.Tx.Commit.spec_upd h true tx γ.db (wView D S G)
           (fun _ => iprop(bbolt.boltState γ.db (1 : Qp).half S ∗
             dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1)))
@@ -387,7 +387,7 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
       · -- the stop's commit: the backend stopped there, the record kept in the invariant
         simp only [↓reduceIte]
         icases Hsp with ⟨Hsp, HF⟩
-        ihave Hau := cmtK_stopAU nex hfs γ P W Pk Pkh Pr Hk i0 KB hKBt IC Out gic gout γt D S F hE $$ [$Hinv $Hs $Hopn $Hsp $HF $Hcert]
+        ihave Hau := cmtK_stopAU nex hfs γ P W Pk Pkh Pr Hk i0 KB hKBt IC Out gic gout γt D S F hE $$ [$Hinv $Hs $Hopn $Hsp $HF $Hcert $Hlc]
         have h' := bbolt.Tx.Commit.spec_upd h true tx γ.db (wView D S G)
           (fun _ => iprop(bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ ∗ F))
         try simp only [bbolt.ncAUd, wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
@@ -501,7 +501,8 @@ theorem backend.batchTx.commit.wp_proofG
   ihave Hwtx := Hback $$ Hlive
   wp_auto
   rw [decide_eq_false Hnn]
-  wp_auto
+  wp_auto_lc 1
+  irename Hlc1 => Hlc
   by_cases hA : st.pend = W64 0 ∧ stop = false
   · obtain ⟨hA1, rfl⟩ := hA
     simp only [Bool.false_eq_true, ↓reduceIte]
@@ -529,7 +530,7 @@ theorem backend.batchTx.commit.wp_proofG
     · exact absurd ⟨Hif, rfl⟩ hA
     try wp_auto
     wp_apply (time.wp_Now _) $$ [$Hmclk] as %start -
-    wp_apply (hCommit db st.tx γ P W Pk Pkh Pr Hk path true st.C st.S n F hArm hns) $$ [$Hown $Htxdb $Hwtx $Hcmt $HfkS $Hopn $Hsp $Hcert]
+    wp_apply (hCommit db st.tx γ P W Pk Pkh Pr Hk path true st.C st.S n F hArm hns) $$ [$Hown $Htxdb $Hwtx $Hcmt $HfkS $Hopn $Hsp $Hcert $Hlc]
       as %err ⟨#Hdone, Hr⟩
     wp_apply (hStats st.tx) $$ [$Hdone] as %s1 -
     wp_apply hSeconds as %f1 -
@@ -575,7 +576,7 @@ theorem backend.batchTx.commit.wp_proofG
       · exact absurd rfl Herr
   · try wp_auto
     wp_apply (time.wp_Now _) $$ [$Hmclk] as %start -
-    wp_apply (hCommit db st.tx γ P W Pk Pkh Pr Hk path stop st.C st.S n F hArm hns) $$ [$Hown $Htxdb $Hwtx $Hcmt $HfkS $Hopn $Hsp $Hcert]
+    wp_apply (hCommit db st.tx γ P W Pk Pkh Pr Hk path stop st.C st.S n F hArm hns) $$ [$Hown $Htxdb $Hwtx $Hcmt $HfkS $Hopn $Hsp $Hcert $Hlc]
       as %err ⟨#Hdone, Hr⟩
     wp_apply (hStats st.tx) $$ [$Hdone] as %s1 -
     wp_apply hSeconds as %f1 -

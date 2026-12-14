@@ -278,9 +278,7 @@ theorem AuthUserAddRequest.PbModelSize.wp_proof
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : nm.length ≠ 0 := (by word); exact authUserAddReq_nameX rc nv0 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl0 Hn0)
-             | exact authUserAddReq_name0 rc nv0 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hn0)
+           exact authUserAddReq_name0 rc nv0 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hn0)
         | (isplitr
            · ipureintro; rfl
            iexists _
@@ -322,9 +320,7 @@ theorem AuthUserAddRequest.PbModelSize.wp_proof
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : pw.length ≠ 0 := (by word); exact authUserAddReq_pwX rc nv1 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl1 Hnv1)
-             | exact authUserAddReq_pw0 rc nv1 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv1)
+           exact authUserAddReq_pw0 rc nv1 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv1)
         | (isplitr
            · ipureintro; rfl
            iexists _
@@ -392,9 +388,7 @@ theorem AuthUserAddRequest.PbModelSize.wp_proof
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : e.length ≠ 0 := (by word); exact authUserAddReq_hpX rc nv3 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl2 Hnv3)
-             | exact authUserAddReq_hp0 rc nv3 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv3)
+           exact authUserAddReq_hp0 rc nv3 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv3)
         | (isplitr
            · ipureintro; rfl
            iexists _
@@ -582,9 +576,7 @@ theorem AuthUserAddRequest.PbModelSize.wp_proofOwned
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : nm.length ≠ 0 := (by word); exact authUserAddReq_nameX rc nv0 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl0 Hn0)
-             | exact authUserAddReq_name0 rc nv0 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hn0)
+           exact authUserAddReq_name0 rc nv0 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hn0)
         | (isplitr
            · ipureintro; rfl
            iexists _
@@ -627,9 +619,7 @@ theorem AuthUserAddRequest.PbModelSize.wp_proofOwned
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : pw.length ≠ 0 := (by word); exact authUserAddReq_pwX rc nv1 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl1 Hnv1)
-             | exact authUserAddReq_pw0 rc nv1 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv1)
+           exact authUserAddReq_pw0 rc nv1 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv1)
         | (isplitr
            · ipureintro; rfl
            iexists _
@@ -701,9 +691,7 @@ theorem AuthUserAddRequest.PbModelSize.wp_proofOwned
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : e.length ≠ 0 := (by word); exact authUserAddReq_hpX rc nv3 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl2 Hnv3)
-             | exact authUserAddReq_hp0 rc nv3 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv3)
+           exact authUserAddReq_hp0 rc nv3 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv3)
         | (isplitr
            · ipureintro; rfl
            iexists _

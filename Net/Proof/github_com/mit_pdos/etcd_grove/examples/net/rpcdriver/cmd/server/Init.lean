@@ -17,6 +17,7 @@ public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.net.rpcdriver.In
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
 set_option linter.iris.dupNamespace false
+set_option linter.unusedVariables false
 
 noncomputable section
 
