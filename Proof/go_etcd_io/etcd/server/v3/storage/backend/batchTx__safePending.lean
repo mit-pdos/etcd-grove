@@ -5,6 +5,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTx__safePending
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedSpecs
 
 @[expose] public section
 
@@ -25,18 +26,18 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions] [_root_.Perennial.time.Assumptions]
 
-theorem backend.batchTx.safePending.wp_proof :
-    backend.batchTx.safePending.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk Pr b t u
+theorem backend.batchTx.safePending.wp_proofG :
+    backend.batchTx.safePending.specG (GF := GF) (hG := hG) := by
+  intro G γ P W Pk Pr b t u
   wp_start as ⟨#Hb, #Ht, Hopn, Hu⟩
-  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
+  icases isBackendG_bt G γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db0, %lg, %h, %Pkh, %Sv, %HkC, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb0, %HP⟩
   · iframe #
   wp_auto
   wp_apply wp_with_defer as %defer defer
   try wp_auto
   wp_apply sync.Mutex.wp_Lock $$ [$Hm] as ⟨Hown, Hfree⟩
-  unfold batchFree
+  unfold batchFreeG
   icases Hfree with (⟨%st, %db, Hph, Hg, %Hfo, HWR⟩ | #Hbs)
   · unfold batchPhys batchGhostAt
     icases Hph with ⟨%hk, Htxf, Hpend, Hdel, HW, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu⟩
@@ -75,6 +76,14 @@ theorem backend.batchTx.safePending.wp_proof :
   · unfold bStopped
     icombine Hopn Hbs gives %Hcb
     exact absurd Hcb.2 (by decide)
+
+theorem backend.batchTx.safePending.wp_proof :
+    backend.batchTx.safePending.spec (GF := GF) (hG := hG) := by
+  intro γ P W Pk Pr b t u
+  iintro %Φ ⟨#Hpkg, #Hb, #Ht, Hopn, Hu⟩ HΦ
+  iapply (backend.batchTx.safePending.wp_proofG (fun _ => iprop(True)) γ P W Pk Pr b t u) $$ [Hopn Hu] HΦ
+  iframe Hpkg Ht Hopn Hu
+  iapply isBackendG_of_true $$ Hb
 
 end proof
 

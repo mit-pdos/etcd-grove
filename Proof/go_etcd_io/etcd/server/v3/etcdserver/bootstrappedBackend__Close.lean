@@ -6,6 +6,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedBackend__Close
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Close
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFirstExistSelDefs
 
 @[expose] public section
 
@@ -45,6 +46,28 @@ theorem bootstrappedBackend.Close.wp_proof
     isplitr
     · itrivial
     iapply backend.commitReq_true
+  iapply HΦ
+  itrivial
+
+/-- Guarded twin of `bootstrappedBackend.Close.wp_proof` over `backend.backend.Close.specG`. -/
+theorem bootstrappedBackend.Close.wp_proofG
+    (hClose : backend.backend.Close.specG (GF := GF) (hG := hG)) :
+    bootstrappedBackend.Close.specG (GF := GF) (hG := hG) := by
+  intro G s bk γ P W Pk Pr be t
+  wp_start as ⟨Hs, %Hbe, #HB, #HSC, Hopen⟩
+  ihave #Hbpkg : isPkgInit (PROP := IProp GF)
+    pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
+  · iPkgInit
+  iStructNamed Hs
+  wp_auto
+  rw [Hbe]
+  wp_auto
+  icases backend.isBackendG_S G γ P W Pk be Pr $$ HB with ⟨%Pkh, %Sv, %HkC, #HbS⟩
+  wp_apply hClose G γ P W Pk Pkh Sv Pr HkC be iprop(True) iprop(True) t $$ [Hopen] as %err -
+  · iframe Hopen; iframe #
+    isplitr
+    · itrivial
+    iapply backend.commitReq_trueG
   iapply HΦ
   itrivial
 

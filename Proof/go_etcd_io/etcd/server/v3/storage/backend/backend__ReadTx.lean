@@ -5,6 +5,7 @@ counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ReadTx
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedSpecs
 
 @[expose] public section
 
@@ -24,14 +25,23 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-theorem backend.backend.ReadTx.wp_proof : backend.backend.ReadTx.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk Pr b
+theorem backend.backend.ReadTx.wp_proofG : backend.backend.ReadTx.specG (GF := GF) (hG := hG) := by
+  intro G γ P W Pk Pr b
   wp_start as #Hb
-  unfold isBackend isBackendXH
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, -, #Hrt, -⟩
+  iunfold isBackendG at Hb
+  icases Hb with ⟨%Pkh, %Sv, %HkC, #Hb⟩
+  iunfold isBackendSG at Hb
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, #Hrt, -⟩
   wp_auto
   iapply HΦ
   iframe #
+
+theorem backend.backend.ReadTx.wp_proof : backend.backend.ReadTx.spec (GF := GF) (hG := hG) := by
+  intro γ P W Pk Pr b
+  iintro %Φ ⟨#Hpkg, #Hb⟩ HΦ
+  iapply (backend.backend.ReadTx.wp_proofG (fun _ => iprop(True)) γ P W Pk Pr b) $$ [] HΦ
+  iframe Hpkg
+  iapply isBackendG_of_true $$ Hb
 
 
 end proof
