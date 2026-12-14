@@ -53989,3 +53989,24 @@ Decision: recorded (lead rules: no approval for untrusted changes).
 - Polarity: the definitions move toward the premise side (the row asks less). Check trusted
   reachability with PolClos68 on `authApplyResB` before landing.
 - Decision: D67 lead 26, recorded before the edit, following codex-1's design.
+
+### 2026-12-14 · I-L · D67 lead 27: the swap rebinds `PrB` to the new backend's predicate
+
+- Spec: `apply.AEnv.onBe` and `beSucc` (InvApplyAll), `snapE` (SnapApplyNames).
+- Defect: `snapE` (= `E.onBe …`) inherits the old environment's `PrB`. On the fresh path that is
+  `srvPr ρ.rd k0 γA.ph.ls`, at the OLD physical names' counter, while `snap_backendOptsOk` has the new
+  backend's contract only at `Pr := True` (`SnapApplyOpts.lean:163`, `l26/t3`). Inheriting is wrong even
+  when both backends are at `srvPr` (the counter name moves with the physical names).
+- Evidence: codex-1, #92 7687128068 (checked on `1f070aa29e0`).
+- Change:
+  - `AEnv.onBe` takes the backend contract's predicate `PrB` as a physical field (last argument), as it
+    takes `Pk`; `beSucc` quantifies it. `beSucc_refl` keeps `E.PrB`, `beSucc_trans` takes the last one.
+  - `snapE` takes a trailing `Pr` (default `fun _ => True`) and sets `PrB := fun _ => Pr`
+    (`snapE_PrB`, `rfl`). The existing (uninstalled) snapshot path, whose new backend is opened at
+    `True`, instantiates the default: `snap_backendOptsOk` unchanged in its premises.
+  - The installed path, when its swap producer gives the new backend at the writer's predicate, passes
+    `prs γr k0 (futPhys π0 γB).ls` and uses `snap_isClusterP`. Not in this entry: no writer swap is
+    claimed from the ordinary path, and the installed path is not reset to `True`.
+- Polarity: untrusted intermediate definitions. `beSucc` asks less of `E'` (one more existential).
+  PolClos68 on the moved rows before landing.
+- Decision: D67 lead 27, recorded before the edit, following codex-1's design (7687128068).
