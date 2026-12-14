@@ -2304,11 +2304,67 @@ theorem srvShare_alloc (hP : mvcc.api.persistent.law (GF := GF)) (γm : mvcc.api
   iframe HmB Hi
   iunfold srvShareQ; iexists P; iexact HmR
 
-/-- **The whole share for a window** (B3, d6 §13.12.1; the apply thread's whole-share windows: `Restore`, the merged
-snapshot's freeze and the stop): the apply thread's half and lend token, (d6 step a2) the row's quarter, and the
-backend's share invariant give the whole share, the token left in the invariant. The shares are at different
-batch-lock invariants (the invariant's is some `Pk'`, the row's some `Pk''`), so they join by
-`mvccBackend_join.law`: the two quarters first, then the apply thread's half (its `P` kept). -/
+/-- The apply half plus the quarter borrowed from the server. The timer
+can keep the remaining quarter, including across a backend call. -/
+abbrev srvWindowShare : Qp := (1 : Qp).half + (1 : Qp).half.half
+
+theorem srvWindowShare_add : srvWindowShare + (1 : Qp).half.half = 1 := by
+  unfold srvWindowShare
+  rw [show (1 : Qp).half + (1 : Qp).half.half + (1 : Qp).half.half =
+    (1 : Qp).half + ((1 : Qp).half.half + (1 : Qp).half.half) from Subtype.ext (Rat.add_assoc _ _ _)]
+  rw [Qp.half_add_half, Qp.half_add_half]
+
+theorem srvShare_lendThree (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (γm : mvcc.api.MvccName) (bk : mvcc.KBReal)
+    (γl : GName) (P : IProp GF) :
+    inv shareN (srvShare γm bk γl) ⊢ mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) P -∗
+      token γl -∗ |={⊤}=> mvcc.api.mvccBackend γm srvWindowShare (mvcc.api.etcdStorage bk) P := by
+  iintro #Hi HmB Htk
+  iinv Hi with Hs Hclose
+  iunfold srvShare at Hs
+  icases Hs with (Hs | Htk2)
+  · imod later_exists_except0 $$ Hs with ⟨%Pk', HmS⟩
+    imod (hj γm (1 : Qp).half (1 : Qp).half.half (mvcc.api.etcdStorage bk) P Pk') $$ [HmB HmS] with HmB
+    · iframe HmB HmS
+    imod Hclose $$ [Htk] with -
+    · inext; iunfold srvShare; iright; iexact Htk
+    imodintro; iexact HmB
+  · imod Htk2
+    iexfalso
+    icases token_exclusive γl $$ Htk Htk2 with ⟨⟩
+
+/-- Return the server quarter while retaining the observer. A second
+quarter in the server invariant would give us the whole backend, which
+the observer excludes. Hence the invariant must contain the token. -/
+theorem srvShare_returnThree (hP : mvcc.api.persistent.law (GF := GF))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (γ : mvcc.api.MvccName) (d : mvcc.KBReal)
+    (γl : GName) (P R : IProp GF)
+    (hx : ∀ E : CoPset, ↑mvcc.api.mvccN ⊆ E →
+      R ∗ mvcc.api.mvccBackend γ 1 (mvcc.api.etcdStorage d) P ={E}=∗ False) :
+    inv shareN (srvShare γ d γl) ⊢ R -∗
+      mvcc.api.mvccBackend γ srvWindowShare (mvcc.api.etcdStorage d) P -∗
+      |={⊤}=> mvcc.api.mvccBackend γ (1 : Qp).half (mvcc.api.etcdStorage d) P ∗ R ∗ token γl := by
+  iintro #Hi HR Hm
+  iinv Hi with H Hclose
+  iunfold srvShare at H
+  icases H with (H | Htk)
+  · imod later_exists_except0 $$ H with ⟨%P', Hq⟩
+    imod hj γ srvWindowShare (1 : Qp).half.half (mvcc.api.etcdStorage d) P P'
+      $$ [$Hm $Hq] with Hwhole
+    isimp only [srvWindowShare_add] at Hwhole
+    have he : (↑mvcc.api.mvccN : CoPset) ⊆ ⊤ ∖ ↑shareN := by
+      have hd : (↑mvcc.api.mvccN : CoPset) ## ↑shareN := ndot_ne_disjoint nroot (by decide)
+      exact fun p h => CoPset.in_diff.2 ⟨CoPset.mem_full, fun e => hd p ⟨h, e⟩⟩
+    imod hx _ he $$ [$HR $Hwhole] with HF
+    iexfalso; iexact HF
+  imod Htk
+  icases ((hP.2.2.2.2.2.2.2.2.2 γ (mvcc.api.etcdStorage d) P).fractional
+    (1 : Qp).half (1 : Qp).half.half).1 $$ Hm with ⟨Hm, Hq⟩
+  imod Hclose $$ [Hq] with -
+  · inext; iunfold srvShare; ileft; iexists P; iexact Hq
+  imodintro; iframe Hm HR Htk
+
+/-- When the row's quarter is also available, as for Restore, join it
+last to obtain the whole backend at the apply thread's invariant. -/
 theorem srvShare_lend (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (γm : mvcc.api.MvccName) (bk : mvcc.KBReal)
     (γl : GName) (P : IProp GF) :
     inv shareN (srvShare γm bk γl) ⊢ mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) P -∗
@@ -2316,23 +2372,11 @@ theorem srvShare_lend (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (γm : mvc
   iintro #Hi HmB HmR Htk
   iunfold srvShareQ at HmR
   icases HmR with ⟨%Pk'', HmR⟩
-  iinv Hi with Hs Hclose
-  iunfold srvShare at Hs
-  icases Hs with (Hs | Htk2)
-  · imod later_exists_except0 $$ Hs with ⟨%Pk', HmS⟩
-    imod (hj γm (1 : Qp).half.half (1 : Qp).half.half (mvcc.api.etcdStorage bk) Pk'' Pk') $$ [HmR HmS] with HmR
-    · iframe HmR HmS
-    imod (hj γm (1 : Qp).half ((1 : Qp).half.half + (1 : Qp).half.half) (mvcc.api.etcdStorage bk) P Pk'')
-      $$ [HmB HmR] with HmB
-    · iframe HmB; inext; iexact HmR
-    imod Hclose $$ [Htk] with -
-    · inext; iunfold srvShare; iright; iexact Htk
-    imodintro
-    iExactEq HmB
-    rw [Qp.half_add_half, Qp.half_add_half]
-  · imod Htk2
-    iexfalso
-    icases token_exclusive γl $$ Htk Htk2 with ⟨⟩
+  imod srvShare_lendThree hj γm bk γl P $$ Hi HmB Htk with HmB
+  imod hj γm srvWindowShare (1 : Qp).half.half (mvcc.api.etcdStorage bk) P Pk''
+    $$ [HmB HmR] with HmB
+  · iframe HmB; inext; iexact HmR
+  imodintro; iExactEq HmB; rw [srvWindowShare_add]
 
 /-- **The shares back after a window that keeps the backend** (B3, d6 §13.12.1; the merged snapshot's freeze): the
 whole share, with the backend's share invariant (lent: the whole share excludes its quarter,

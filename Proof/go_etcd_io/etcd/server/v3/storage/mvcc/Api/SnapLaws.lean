@@ -529,6 +529,22 @@ separate, so a commit needs no resources from the snapshot thread. -/
     ⌜usable C (γ : StoreNames).api d (active γ p o)⌝ ∗
     slot C (resources γ p o d) (γ : StoreNames).api d r g ∗ key g (none : Tag))
 
+/-- A live observer accounts for a quarter even while the server is
+returning its loan. The server cannot simultaneously hold a full share. -/
+theorem observing_excl (γ : MvccName) (d : KBReal) (g : GName) (P : IProp GF)
+    (E : CoPset) (he : ↑mvccN ⊆ E) :
+    observing γ d g ∗ mvccBackend γ 1 (etcdStorage d) P ={E}=∗ False := by
+  iintro ⟨Hobs, HB⟩
+  iunfold observing at Hobs
+  icases Hobs with ⟨%p, %o, %r, %C, -, #Hi, Hkey⟩
+  iunfold mvccBackend at HB
+  icases HB with ⟨HF, -⟩
+  imod openSlot C (resources γ p o d) (γ : StoreNames).api d r g none E
+    (nclose_subseteq' "timer" he) $$ [$Hi $Hkey] with ⟨Ha, -⟩
+  isimp only [resources, active] at Ha
+  icases Ha with ⟨Ht, -⟩
+  iexfalso; iapply shareTok_excl (γ : StoreNames).api quarter $$ [$HF $Ht]
+
 /-- The snapshot borrows the last quarter only while the timer invariant
 is open. During the backend call the timer owns the frozen observation. -/
 theorem snapshotLive (g : GName) :
@@ -538,7 +554,7 @@ theorem snapshotLive (g : GName) :
     (Q : GMap (GoString × GoString) GoString → GMap GoString backend.BktData → Prop)
     (Φ : MvccState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isMvcc kv γ ∗ observing γ bk g ∗ mvccBackend γ callerShare (etcdStorage bk) Pk ∗
+      isMvcc kv γ ∗ (observing γ bk g ∗ mvccBackend γ callerShare (etcdStorage bk) Pk) ∗
       backend.bOpen bk.γB qo ∗ backend.wbTok bk.γB ∗
       threadTok ∗ backend.rdTok bk.γB bk.P bk.be ∗ R ∗
       □ (∀ (d : GMap (GoString × GoString) GoString) (r : GMap GoString backend.BktData),
@@ -551,13 +567,13 @@ theorem snapshotLive (g : GName) :
       RET #(interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.snapshot.ty) #sp);
       backend.snapOpen sp D ∗ backend.bOpen bk.γB qo ∗ backend.rdTok bk.γB bk.P bk.be ∗ R ∗
-      observing γ bk g ∗ mvccBackend γ callerShare (etcdStorage bk) Pk ∗
+      (observing γ bk g ∗ mvccBackend γ callerShare (etcdStorage bk) Pk) ∗
       ⌜Q (backend.hkData bk.P D) (backend.rbData bk.P D)⌝ ∗
       ∃ (σ : MvccState) (u : Bool), Φ σ ∗ mvccImage D σ.log σ.crev u }} := by
   intro hSnap _ kv
   intro (γ : StoreNames)
   intro d Pk qo R Q Φ
-  iintro %Ψ ⟨#Hpkg, Hmv, Hobs, HB, Ho, Hwb, Htok, Hrd, HR, #HQ, HAU⟩ HΨ
+  iintro %Ψ ⟨#Hpkg, Hmv, ⟨Hobs, HB⟩, Ho, Hwb, Htok, Hrd, HR, #HQ, HAU⟩ HΨ
   iunfold observing at Hobs
   icases Hobs with ⟨%p₀, %o₀, %r, %C, %ha, #Hi, Hg⟩
   imod freezeForRead C p₀ o₀ r g kv γ d Pk Φ ha $$ [$Hmv $Hi $Hg $HB $HAU]
@@ -592,15 +608,15 @@ private theorem keepStop {P : IProp GF} {φ : Prop} (h : P ⊢ ⌜φ⌝) : P ⊢
 theorem stopLive (g : GName) :
   ∀ (kv : GoInterface) (γ : MvccName) (bk : KBReal) (Pk : IProp GF) (D : backend.Data)
     (Φ : MvccState → IProp GF),
-  isMvcc kv γ ∗ observing γ bk g ∗ mvccBackend γ callerShare (etcdStorage bk) Pk ∗
+  isMvcc kv γ ∗ (observing γ bk g ∗ mvccBackend γ callerShare (etcdStorage bk) Pk) ∗
     backend.bStopView bk.γB bk.P (mvccW bk.gx) Pk D ∗
     AU <{ ∃∃ (σ : MvccState), mvccState γ σ ∗ ⌜σ.pending = none⌝ }>
       @ ⊤ \ ↑mvccN, ∅ <{ mvccState γ σ, COMM Φ σ }> ={⊤}=∗
-  observing γ bk g ∗ mvccBackend γ callerShare (etcdStorage bk) Pk ∗
+  (observing γ bk g ∗ mvccBackend γ callerShare (etcdStorage bk) Pk) ∗
     backend.bStopView bk.γB bk.P (mvccW bk.gx) Pk D ∗
     ∃ (σ : MvccState) (u : Bool), Φ σ ∗ mvccImage D σ.log σ.crev u := by
   intro kv (γ : StoreNames) d Pk D Φ
-  iintro ⟨Hmv, Hobs, HB, Hsv, HAU⟩
+  iintro ⟨Hmv, ⟨Hobs, HB⟩, Hsv, HAU⟩
   iunfold observing at Hobs
   icases Hobs with ⟨%p₀, %o₀, %r, %C, %ha, #Hi, Hg⟩
   imod freezeForRead C p₀ o₀ r g kv γ d Pk Φ ha $$ [$Hmv $Hi $Hg $HB $HAU]
@@ -678,7 +694,7 @@ theorem mvccImage_snapshot.law_holds : mvccImage_snapshot.law (GF := GF) := by
   iapply TimerSlot.snapshotLive g hSnap kv γ d Pk qo R Q Φ $$
     [Hobs HB Ho Hwb Htok Hrd HR HAU]
   · iframe Hpkg Hmv Hobs HB Ho Hwb Htok Hrd HR HQ HAU
-  iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, Hkey, HB, HQd, Himg⟩
+  iintro !> %sp %D ⟨Hsn, Ho, Hrd, HR, ⟨Hkey, HB⟩, HQd, Himg⟩
   imod Hback $$ Hkey HB with HB
   imodintro; iapply HΨ; iframe Hsn Ho Hrd HR HB HQd Himg
 
@@ -690,7 +706,7 @@ theorem mvccImage_stop.law_holds : mvccImage_stop.law (GF := GF) := by
   imod TimerSlot.localObserver kv γ d Pk $$ [$Hmv $HB] with
     ⟨%g, Hobs, HB, Hback⟩
   imod TimerSlot.stopLive g kv γ d Pk D Φ $$ [$Hmv $Hobs $HB $Hsv $HAU]
-    with ⟨Hkey, HB, Hsv, Himg⟩
+    with ⟨⟨Hkey, HB⟩, Hsv, Himg⟩
   imod Hback $$ Hkey HB with HB
   imodintro; iframe HB Hsv Himg
 
