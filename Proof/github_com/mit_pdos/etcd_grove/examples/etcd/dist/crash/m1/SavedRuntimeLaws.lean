@@ -1056,7 +1056,7 @@ theorem commitReq_freeze_rt (cl : Cluster) (r : Option Nat)
 
 /-- Change only what the hook hands to the committing thread. This runs
 under the batch lock after the final hook write and before commit. -/
-private theorem hooksReqD_hold (γ : BNames) (P : BParams) (Pk Pkh : IProp GF)
+theorem hooksReqD_hold (γ : BNames) (P : BParams) (Pk Pkh : IProp GF)
     (b t : Loc) (h : GoInterface) (X Y : IProp GF) (F : Data → Prop)
     (Pr Hk : Data → IProp GF) :
     (□ (Y ∗ Pk ={⊤}=∗ Y ∗ Pkh)) ∗
