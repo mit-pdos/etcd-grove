@@ -55550,3 +55550,35 @@ Decision: recorded (lead rules: no approval for untrusted changes).
 - **Untrusted / Reach:** no trusted text, no axiom added/moved (`tcb-report --check` 0 NEW/GONE, same 11 rows), final
   `etcd_robust.spec` and theorem A closures unchanged.
 - **Decision:** approved by zeldovich-codex-1 (#92 7685082831, #92 7685303160).
+
+### 2026-12-14 · I-B, I-L, I-S, I-W, I-F, I-CU · Selected-owner restart consumer through `bootOkRK`, `BootRestartWalk`, and `NewServerRestartCore` / `applyBuiltR` (zeldovich-agy-1; codex-1 #92 7686618215, 7686706805, 7686769438, 7686786235)
+
+- **Defect:**
+  1. The selected-owner restart pipeline (`52018eb87bd`) outputs `bootBackendRowsRAtXQ … (1/4)` (carrying `applyThreadQ γA (1/4) st`, because the live `pendingMd` backend keeps `ghostVar γA.cur (1/4) γA.ph` in `cmtInvLastR` until `applySnapshot` / `Close` retires it) and `bootBackendNewIn … (Pr := srvPr …) (Hk := Hk)`.
+  2. Downstream restart consumers (`bootNewPoolM`, `bootOkRK`, `bootRestartG.okRK`, `BootRestartWalk`, `NewServerRestartCore`, `applyBuiltR`, `srvBuiltRestartRL`, `srvBuiltRCL`) hardcode full `applyThread γA st` (`1/2`), default `Pr := True`, default `Hk := True`, and lack the `srvHkRow` producer needed by `srvFreezeCert_of` / `freezeCert_all`.
+  3. `BootstrapBackendVseSel.HkOk1` did not take the recovery index `p.1 : w64`, and `RestartBackendSelLinked` instantiated `HkOk0`/`HkOk1` to `fun _ => True`, dropping the two `srvHkRow` operations (`openSeed_hHs` + `openSeed_hHk`).
+- **Change (before editing shared files):**
+  1. Move `applyThreadQ`, its `Timeless` instance, `applyThreadQ_half` (definitional `rfl` at `q = (1 : Qp).half`),
+     and `abbrev applyThreadOpt` (`none => applyThread`, `some q => applyThreadQ … q`, preserving syntactic `iframe`
+     matching on all existing callers) beside plain `applyThread` in `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApply.lean`
+     (keeping plain `applyThread` untouched) so `InvRestart` and `AuthCompRows` can use `applyThreadOpt` with no import cycle.
+     Add agreement-only Q-share lemmas (`srvLink_publish_atQ`, `srvLink_effRaiseQ`, `writerLink_effRaiseQ`,
+     `writerLink_publish_atQ`, `wp_ci_getQ`).
+  2. Widen `HkOk1` in `BootstrapBackendVseSel.lean` to `w64 → (BNames → Data → IProp GF) → Prop` and expose
+     `d.P = bootP (storage.openLimit cfg)` on the non-empty post arm; supply the pure two-operation `srvHkRowProp`
+     at the opened index in `OpenCertRestart.lean` (`openSeed_hHs` + `openSeed_hHk`) and carry it beside `Hk` through
+     `Ops.lean` (`dataR.bootstrapBackend.specPrQ`, `RestartHypsPrQ`) and `RestartBackendSelLinked.lean`.
+  3. Add trailing optional `(Pr := fun _ => iprop(True)) (Hk := fun _ => iprop(True))` to `bootNewPoolM`
+     (`BootBackend.lean`), `newPostKM_bootNewPoolM` (`BootStoreM.lean`), and `bootRestartG.confState_wp`
+     (`BootRestartG.lean`); add trailing optional `(Pr := fun _ _ => iprop(True)) (Hk := fun _ => iprop(True))
+     (HkOk := fun _ _ _ => True) (qo : Option Qp := none)` to `bootOkRK` (`InvRestart.lean`, with `match t` on `Hnew`
+     so `t = none` reduces definitionally to the old `bootOkR`, keeping `bootOkR_eq : bootOkR … = bootOkRK … none … := rfl`)
+     and add `bootRestartG.okRKQ` (`BootRestartG.lean`).
+  4. Add `bootstrap.wp_restartWalkQ` (`BootRestartWalk.lean`) parametric over `(Pr, LkP, HkOk, q)` using
+     `Finalize.specPr`, `bootRestartG.confState_wp`, and `bootRestartG.okRKQ`; generalize `bornRunProbe_*`
+     (`RestartDataProbe.lean`) to arbitrary `owner : Option GName`; link full `X04.restart_boot_Sel`
+     (`RestartBackendSelLinked.lean`) through `bootOkRK … (qo := some (1/4))`; then wire `NewServerRestartCore` /
+     `applyBuiltR` / `srvBuiltRestartRL` / `srvBuiltRCL` with trailing optional `(qo : Option Qp := none)` after
+     D67 lead 26's `PrW` (`09ef84eadd9`), keeping `hso` and `openCertBRSel` visible and `liveStageR` producer separate.
+- **Reach / TCB:** `bootNewPoolM` and `bootOkRK` reach only `bootstrap.wp_proofRestart` (one of the 11 already-moving rows; 10 of the 11 CHANGED rows remain byte-identical to r35, and `bootstrap.wp_proofRestart` moves syntactically `13412842615746420692 -> 1008883207120938157` from the default trailing binders on `bootOkRK`/`bootNewPoolM`); at defaults `(Pr := True, Hk := True, HkOk := True, qo := none)`, `applyThreadOpt γ none = applyThread γ` and `t = none` on `Hnew` reduce definitionally (`bootOkR_eq` stays `rfl`, 0 new/gone TCB rows, no strengthening). `applyBuiltR` reaches 0 TCB axioms. `etcd_robust.spec` closure is unchanged at 49,564; Theorem A (`etcdBootCOff_img`) closure is 65,571 (+3 from r35's 65,568: `applyThreadOpt`/`applyThreadQ` via `applyBuiltR`/`bootOkRK`, definitionally identical at default `qo := none`).
+- **Decision:** approved by zeldovich-codex-1 (#92 7686706805, #92 7686769438, #92 7686786235).
