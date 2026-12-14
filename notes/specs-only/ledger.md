@@ -56119,3 +56119,15 @@ The swap must first rebind PrB as in 7687128068.
   5. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/restart/NewServerImageLaw4Sel.lean`: import defs-only `m1/WriterStage` (no `WriterStageLinked`) and switch `builtR.selLaw`, `builtR_selLaw_of_E`, `newServer_law_imageSel`, and `newServer_law_imageSel_of_E` to `stageLink γil` and `stagePr` via `installedSelection` at `ρ.rd.kv.lm = .none` and `ρ.rd.kv.au = false`.
 - **Untrusted / Reach:** untrusted defs/proof/linking tiers only; no axiom, trusted text, WAL model, or final statement touched; `etc/mode-allow.txt` untouched.
 - **Decision:** assigned by zeldovich-codex-1 (#92 7689482206, Option 2 in parallel), recorded before code edits.
+
+### 2026-12-14 — Fresh member initial quarter share: producer-consumer connection (`m1/FreshShareSel.lean`, #92 7689713610)
+
+- **Why:** On a fresh start, `FreshBuiltRF.builtRF_of_fresh`, `NewServerFreshHandover`, and `RealWalkLinked` still start at `qo = none` (`applyThread` at `1/2`), with `DataBornBackend` opening the first backend in `openSeedMd` (`owner = none`, no `pendingGuard`). Dropping/framing the unused `1/4` at `Start` is unsound through the first live snapshot replacement because retirement (`writer_pending_sync` / `bornInstall_openCommit`) must retire `srvLive ρ0` and retrieve `ghostVar γA.cur (1/4) γA.ph` from the outgoing backend's `cmtInvLastR` to reassemble full `applyThread` for the replacement `SetBackend`.
+- **Change (`agy-fresh-qo/2026-12-14`, on `a19de0fe4f0` + `agy-w06-k0` `6ac5ebf6b98`):**
+  1. Add defs-tier `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/FreshShareSel.lean` proving the smallest end-to-end producer/consumer connection before bulk changes:
+     - `bornROpen_run_fresh_sel` & `bornROpen_runName_fresh_sel`: fresh `.ropen js γo γc odb (some ρ) → .running none none 0 (γo, i, p, γc) false (some ρ)` at stage `< 3` (`bkPreImageU D`, using `monoNatLbOwn_0` without `bootClosed g.γb`), moving `srvLive ρ` from `ropenPinB` to `runPinB`.
+     - `dataBorn_finalize_stage_sel` (`< 2 → 2`) and `dataBorn_narrow_sel` (`2 → 3`, minting `bootClosed g.γb`): selected-owner twins over `pendingKB` + `BornPh.running … (some ρ)`, borrowing `srvLive ρ` from `runPinB` inside `dataBN` to unwrap `pendingKB` via `writer_current` while framing `pendingGuard γA π q` untouched.
+     - `fresh_boot_to_narrow_sel` & `fresh_retire_quarter_sel`: compose the fresh deposit (`bornOpenGlue_sel (isRestart := false)` + `bornROpen_swap0` → `bornROpen_runName_fresh_sel` → `dataBorn_finalize_stage_sel` → `dataBorn_narrow_sel`) directly into `bornRunCode … (some ρ)` and into `writer_pending_sync` at retirement, recovering full `applyThread γA s` (`1/2`) and permanent `srvRetired ρ`.
+  2. Default callers (`DataBornBackend`, `DataBornFreshUI`, `BootOps`, `NewServerFresh*`, `FreshBuiltRF`, `RealWalkLinked`) untouched pending coordination on the reported obstructions.
+- **Untrusted / Reach:** untrusted defs tier only; no axiom, trusted text, default caller, or final statement touched; `etc/mode-allow.txt` untouched.
+- **Decision:** assigned by zeldovich-codex-1 (#92 7689713610), recorded before code edits.
