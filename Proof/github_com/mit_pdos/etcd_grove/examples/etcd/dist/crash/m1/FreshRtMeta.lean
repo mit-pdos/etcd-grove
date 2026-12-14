@@ -23,6 +23,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SaveRtCert
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentStartup
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SavedHookRun
 
 @[expose] public section
 
@@ -554,27 +555,164 @@ end saveFresh
 
 /-! ### Variant 2: `ciSavedFresh` (unconditional `UnsafeSave` + `hooksOk` + `wp_postlock_savedQ_fresh`) -/
 
-/-- I-L, I-B. Fresh certified consistent-index predicate: `ciSaved g cl γ` paired with
-`(⌜k = W64 0⌝ ∨ latePublished lw)`. Closes BOTH active and retired `UnsafeSave` on `freshRtMeta`
-unconditionally without touching `consInv`, `bootRest`, `CommitSaveAuL`, or `savedHookQ`. -/
-def ciSavedFresh (g lw : GName) (cl : Cluster) (γ : ApplyNames) (k tm rt : w64) : IProp GF :=
-  iprop(ciSaved g cl γ k tm rt ∗ (⌜k = W64 0⌝ ∨ latePublished lw))
+/-- I-L, I-B. Fresh certified consistent-index predicate at registry/done names `(greg, gdn)`, matching
+z4's `HookAt.ciKitOk` `CIPc` shape (`Cluster → GName → GName → w64 → w64 → w64 → IProp GF`):
+`ciSavedAt g cl greg gdn` paired with `(⌜k = W64 0⌝ ∨ latePublished lw)`. -/
+def ciSavedFreshAt (g lw : GName) (cl : Cluster) (greg gdn : GName) (k tm rt : w64) : IProp GF :=
+  iprop(ciSavedAt g cl greg gdn k tm rt ∗ (⌜k = W64 0⌝ ∨ latePublished lw))
 
-instance ciSavedFresh_persistent (g lw : GName) (cl : Cluster) (γ : ApplyNames) (k tm rt : w64) :
-    Persistent (ciSavedFresh (GF := GF) g lw cl γ k tm rt) := by
-  unfold ciSavedFresh; infer_instance
+instance ciSavedFreshAt_persistent (g lw : GName) (cl : Cluster) (greg gdn : GName) (k tm rt : w64) :
+    Persistent (ciSavedFreshAt (GF := GF) g lw cl greg gdn k tm rt) := by
+  unfold ciSavedFreshAt; infer_instance
+
+/-- I-L, I-B. Fresh certified consistent-index predicate at `ApplyNames` `γ` (definitionally equal to
+`ciSavedFreshAt g lw cl γ.reg γ.dn`). Closes BOTH active and retired `UnsafeSave` on `freshRtMeta`
+unconditionally without touching `consInv`, `bootRest`, `CommitSaveAuL`, or `savedHookQ`. -/
+abbrev ciSavedFresh (g lw : GName) (cl : Cluster) (γ : ApplyNames) (k tm rt : w64) : IProp GF :=
+  ciSavedFreshAt g lw cl γ.reg γ.dn k tm rt
 
 theorem ciSavedFresh_withPh (g lw : GName) (cl : Cluster) (γ : ApplyNames) (π : ApplyPhys) :
-    ciSavedFresh (GF := GF) g lw cl (γ.withPh π) = ciSavedFresh g lw cl γ := by
-  funext k tm rt; unfold ciSavedFresh; rw [ciSaved_withPh]
+    ciSavedFresh (GF := GF) g lw cl (γ.withPh π) = ciSavedFresh g lw cl γ := rfl
+
+theorem next_entry_savedFreshAt (g lw : GName) (cl : Cluster) (greg gdn : GName) (i t rt : w64) :
+    latePublished (GF := GF) lw ∗ srvCITriple cl i t rt ⊢ ciSavedFreshAt g lw cl greg gdn i t rt := by
+  iintro ⟨#Hp, #Ht⟩
+  iunfold ciSavedFreshAt
+  iunfold ciSavedAt
+  iunfold srvCITriple at Ht
+  icases Ht with ⟨#Hpair, %hrt, #Hrt⟩
+  isplitr
+  · isplitr
+    · iapply srvCIP_of_triple0 cl greg gdn i t rt
+      iunfold srvCITriple0; iframe Hpair; ipureintro; exact hrt
+    · iright; iexact Hrt
+  · iright; iexact Hp
 
 theorem next_entry_savedFresh (g lw : GName) (cl : Cluster) (γ : ApplyNames) (i t rt : w64) :
-    latePublished (GF := GF) lw ∗ srvCITriple cl i t rt ⊢ ciSavedFresh g lw cl γ i t rt := by
-  iintro ⟨#Hp, #Ht⟩
-  iunfold ciSavedFresh
+    latePublished (GF := GF) lw ∗ srvCITriple cl i t rt ⊢ ciSavedFresh g lw cl γ i t rt :=
+  next_entry_savedFreshAt g lw cl γ.reg γ.dn i t rt
+
+/-- I-L, I-B. Post-publication triple predicate for z4's `applyEntryNormal`/`apply`/`applyEntries`/`applyAll`
+chain at `ciSavedFreshAt`: pairs `srvCITriple` with `latePublished lw`. -/
+def freshCITriple (lw : GName) (cl : Cluster) (i t rt : w64) : IProp GF :=
+  iprop(srvCITriple cl i t rt ∗ latePublished lw)
+
+instance freshCITriple_persistent (lw : GName) (cl : Cluster) (i t rt : w64) :
+    Persistent (freshCITriple (GF := GF) lw cl i t rt) := by
+  unfold freshCITriple; infer_instance
+
+/-- I-L, I-B. `srvLatePub` (already persistent in `srvBuiltGF` and `isServerM`) yields `latePublished`. -/
+theorem srvLatePub_latePublished (lw : GName) (γr : ReadNames) (E : apply.AEnv GF) :
+    srvLatePub (GF := GF) lw γr E ⊢ latePublished lw := by
+  iintro #H
+  iunfold srvLatePub at H
+  icases H with ⟨%nm, #Hp, -⟩
+  iunfold latePublished; iexists nm; iexact Hp
+
+/-- I-L, I-B. `ciKitOk` for z4's `applyEntryNormal`/`apply`/`applyEntries` chain (`d07ea98deb3`) at
+`ciSavedFreshAt g lw`, `freshCITriple lw`, and untouched `savedHookQ q`: zero edits to `savedHookQ` or `HookAt`. -/
+theorem ciKitOk_savedFresh (g lw : GName) (q : Qp) :
+    ciKitOk (GF := GF) q (ciSavedFreshAt g lw) (freshCITriple lw) (savedHookQ q) := by
+  constructor
+  · intro γ ci cl TM lw' f
+    iintro #H
+    iunfold savedHookQ at H
+    iunfold hookAt
+    iintro %st %i %t %rt %b %bl %rtx %rv %Φ !> ⟨HL, Hst, Happ, Hrt, Hbe, Hlh, %Hpre, #Htrip, %Hb, Hrd⟩ HΦ
+    iunfold freshCITriple at Htrip
+    icases Htrip with ⟨#Htr, -⟩
+    ihave #Hh := H $$ %st %i %t %rt %b %bl %rtx %rv
+    iapply Hh $$ [HL Hst Happ Hrt Hbe Hlh Hrd] HΦ
+    iframe HL Hst Happ Hrt Hbe Hlh Htr Hrd
+    ipureintro; exact ⟨Hpre, Hb⟩
+  · intro cl greg gdn i t rt
+    iintro #H
+    iunfold freshCITriple at H
+    icases H with ⟨#Ht, #Hp⟩
+    iapply next_entry_savedFreshAt g lw cl greg gdn i t rt
+    iframe Hp Ht
+
+/-- I-L, I-B. Post-publication `ciTripKit` for z4's `applyAll` (`d07ea98deb3`) at `freshCITriple lw`:
+combines `ciTripKit_saved` (from `rnMirrorA0`) with `srvLatePub lw γr E` (already `#Hlp` in `srvBuiltGF`/`isServerM`). -/
+theorem ciTripKit_savedFresh (γn : RNNames GF) (γ : ApplyNames) (st : ApplyState) (rtm : w64) (m : Nat)
+    (lw : GName) (γr : ReadNames) (E : apply.AEnv GF)
+    (hle : st.k = W64 0 → γ.m0.1 ≠ W64 0 → uint.Z γ.m0.1 ≤ (γn.a0.length : Int)) :
+    rnMirrorA0 γn rtm m ∗ srvLatePub lw γr E ⊢
+      ciTripKit (freshCITriple lw γn.node.cl) γn.node.cl γ st γn rtm := by
+  iintro ⟨#Hmir, #Hlp⟩
+  ihave #Hpub := srvLatePub_latePublished lw γr E $$ Hlp
+  ihave #Hkit := ciTripKit_saved γn γ st rtm m hle $$ Hmir
+  iunfold ciTripKit at Hkit
+  icases Hkit with ⟨%B0, %hB0, #Hup⟩
+  iunfold ciTripKit
+  iexists B0
   isplitr
-  · iapply next_entry_saved g cl γ i t rt; iexact Ht
-  · iright; iexact Hp
+  · ipureintro; exact hB0
+  imodintro
+  iintro %rt %n #Hr %hrt
+  ihave #Hup' := Hup $$ %rt %n Hr %hrt
+  iunfold ciTripUpTo at Hup'
+  iunfold ciTripUpTo
+  imodintro
+  iintro %i %hi
+  ihave #Hat := Hup' $$ %i %hi
+  iunfold ciTripAt at Hat
+  iunfold ciTripAt
+  iintro %t #Hp
+  ihave #Ht := Hat $$ %t Hp
+  iunfold freshCITriple
+  iframe Ht Hpub
+
+/-- I-L, I-B. Loading an initial zero (`γ.m0.1 = 0`, unloaded `st.k = 0`) under `ciSavedFresh g lw cl γ`:
+connects directly without requiring `latePublished lw`. -/
+theorem wp_ci_get_unloaded_freshZero (g lw : GName) [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
+    (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG))
+    (qo : Option Qp) (γ : ApplyNames) (cl : Cluster) (ci : Loc) (b : GoInterface) (rt : w64) (st : ApplyState)
+    (hp : st.pending = false) (hz : γ.m0.1 = W64 0) (hk0 : st.k = W64 0)
+    (bl rtx : Loc) (rv : backend.RView)
+    (hb : γ.rd = true → b = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl)
+    (Lk : TLink GF) (hM : lkMoveK γ Lk iprop(True)) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      isCI ci γ.ci (ciSavedFresh g lw cl γ) ∗ inv applyN (consInv γ TRow.triv Lk) ∗
+      applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗
+      token γ.pend ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv) -∗
+      (applyThreadOpt γ qo (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗
+        token γ.pend ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv -∗ Φ #(ciEff γ st.k)) -∗
+      WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeConsistentIndex"))
+        (Val #())) {{ Φ }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hbe, Hrt, Htok, Hrd⟩ HΦ
+  iapply (wp_ci_unsafeGetOpt (Rw := TRow.triv) hU (ciSavedFresh g lw cl γ) qo γ ci b rt st hp bl rtx rv hb Lk hM)
+    $$ [Hst Hbe Hrt Htok Hrd] HΦ
+  iframe Hpkg Hci Hinv Hst Hbe Hrt Htok Hrd
+  ileft; ipureintro; exact fun _ => hz
+
+/-- I-L, I-B. First nonzero (and subsequent) `SetConsistentIndex` advance under `ciSavedFresh g lw cl γ`,
+connecting `rnMirrorA0` + `srvLatePub` directly to `ciSavedFresh`. -/
+theorem wp_ci_advance_fresh (g lw : GName) [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
+    (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG))
+    (γn : RNNames GF) (qo : Option Qp) (γ : ApplyNames) (ci : Loc) (st : ApplyState) (i t rt : w64) (n : Nat)
+    (hp : st.pending = false) (hle : uint.Z i ≤ uint.Z st.p) (hlt : uint.Z (ciEff γ st.k) < uint.Z i)
+    (hk : uint.Z i ≤ (max n γn.a0.length : Int))
+    (γr : ReadNames) (E : apply.AEnv GF)
+    (Lk : TLink GF) (hL : lkStep γ Lk iprop(True) st { st with k := i }) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      isCI ci γ.ci (ciSavedFresh g lw γn.node.cl γ) ∗ inv applyN (consInv γ TRow.triv Lk) ∗
+      applyThreadOpt γ qo st ∗ ciRaftTerm γ.ci rt ∗
+      rnMirrorA0 γn rt n ∗ srvCIPair γn.node.cl i t ∗ srvLatePub lw γr E) -∗
+      (applyThreadOpt γ qo { st with k := i } -∗ ciRaftTerm γ.ci rt -∗ Φ #()) -∗
+      WP (App (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"SetConsistentIndex"))
+        (Val #i)) (Val #t)) {{ Φ }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hrt, #Hmir, #Hp, #Hlp⟩ HΦ
+  ihave #Htrip := rnMirrorA0_triple γn rt n i t hk $$ [$Hmir $Hp]
+  ihave #Hpub := srvLatePub_latePublished lw γr E $$ Hlp
+  iapply (wp_ci_advanceOpt (Rw := TRow.triv) hS (ciSavedFresh g lw γn.node.cl γ) qo γ ci st i t rt hp hle hlt Lk hL)
+    $$ [Hst Hrt] HΦ
+  iframe Hpkg Hci Hinv Hst Hrt
+  iright; imodintro
+  iapply next_entry_savedFresh g lw γn.node.cl γ i t rt
+  iframe Hpub Htrip
 
 /-- I-L, I-B. Real `EtcdServer.getTxPostLockInsideApplyHook` proof at `ciSavedFresh`: proves the exact
 untouched `savedHookQ q` spec by extracting `latePublished lw` from `lendHalf lw false` already in
@@ -736,8 +874,8 @@ theorem ci_hook_runFresh_ci (hSave : consistentIndex.UnsafeSave.spec (GF := GF) 
   · icases HP with (%hz | #Hp)
     · ileft; ipureintro; exact hz
     iunfold ciSavedFresh at Hp
+    iunfold ciSavedFreshAt at Hp
     icases Hp with ⟨#Hp, -⟩
-    iunfold ciSaved at Hp
     iunfold ciSavedAt at Hp
     icases Hp with ⟨#Hp, -⟩
     iright; iintro !>; iexact Hp
@@ -747,8 +885,8 @@ theorem ci_hook_runFresh_ci (hSave : consistentIndex.UnsafeSave.spec (GF := GF) 
     icases HP with (%hz | #Hp)
     · ileft; ipureintro; exact Or.inl hz
     iunfold ciSavedFresh at Hp
+    iunfold ciSavedFreshAt at Hp
     icases Hp with ⟨#Hp, -⟩
-    iunfold ciSaved at Hp
     iunfold ciSavedAt at Hp
     icases Hp with ⟨-, (⟨%hz, -⟩ | #Hc)⟩
     · ileft; ipureintro; exact Or.inr hz
@@ -770,6 +908,7 @@ theorem ci_hook_runFresh_ci (hSave : consistentIndex.UnsafeSave.spec (GF := GF) 
       icases HP with (%hz | #Hp)
       · exfalso; exact hk hz
       · iunfold ciSavedFresh at Hp
+        iunfold ciSavedFreshAt at Hp
         icases Hp with ⟨-, (%hz | #Hpub)⟩
         · exfalso; exact hk hz
         · iright; iexact Hpub
