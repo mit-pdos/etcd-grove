@@ -88,7 +88,7 @@ lease-expiry plan's `Recover` of the image's records; R2b-3c/3d's stop channels 
 strict M1's store part over the API; R4, 2026-11-07: checked, the store restored at `Recover`'s
 live set `Lr` (the image's history attaching no lease, `hnl`), the deleter rebuilt from
 `KV.Write.contract`.) -/
-theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem applySnapshot_walkCrash {NX : Prop} [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [ExtSemantics Fs.fsExt] [Fs.FsSemOk]
     [HasExt Fs.fsExt]
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
@@ -238,7 +238,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
        (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) cw ∗ E.LE cw) ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
        ciRaftTerm γ.ci rt ∗ □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
-       isServerM s γ ci TM E ρ γr ∗
+       isServerM s (NX := NX) γ ci TM E ρ γr ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
        taNotifycAddr ap ↦□ nc ∗ isNotify2 γnc nc
          iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γw.wal.h j m ∗

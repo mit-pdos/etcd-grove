@@ -93,7 +93,7 @@ theorem EtcdServer.applyAll.wp_proofBatch {NX : Prop}
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) none NX := by
   have hCMpast := EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec hCM
-  have hAE := hAE.1
+  have hAE := (hAE (NX := NX)).1
   intro s γ ci TM C E ρ γr b ep ap es ents ms f0 rac nc st ai at0 a t cs x sa A mst γs γp dv γnc w nk
     q γn rt n rp g rtm hrtP
   simp only [srvRunH_applyAll_specBatch]
