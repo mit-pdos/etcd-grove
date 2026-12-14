@@ -120,15 +120,11 @@ theorem savedHookQ_eq_hookAt (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster
     savedHookQ (GF := GF) q γ ci cl TM γw f = hookAt (srvCITriple cl) q γ ci cl TM γw f := rfl
 
 /-- I-L. (layer C) **The saved kit**: `applyAll`'s triple kit at `srvCITriple`, from the restart mirror
-(`rnMirrorA0`, `B0 := |γn.a0|`; each batch through `saved_triple_ready`). -/
-theorem ciTripKit_saved (γn : RNNames GF) (γ : ApplyNames) (st : ApplyState) (rtm : w64) (m : Nat)
-    (hle : st.k = W64 0 → γ.m0.1 ≠ W64 0 → uint.Z γ.m0.1 ≤ (γn.a0.length : Int)) :
-    rnMirrorA0 γn rtm m ⊢ ciTripKit (srvCITriple γn.node.cl) γn.node.cl γ st γn rtm := by
+(`rnMirrorA0`; each batch through `saved_triple_ready`). -/
+theorem ciTripKit_saved (γn : RNNames GF) (rtm : w64) (m : Nat) :
+    rnMirrorA0 γn rtm m ⊢ ciTripKit (srvCITriple γn.node.cl) γn.node.cl γn rtm := by
   iintro #Hmir
   iunfold ciTripKit
-  iexists (γn.a0.length : Int)
-  isplitr
-  · ipureintro; exact hle
   imodintro
   iintro %rt %n #Hr %_
   iunfold ciTripUpTo
@@ -138,6 +134,25 @@ theorem ciTripKit_saved (γn : RNNames GF) (γ : ApplyNames) (st : ApplyState) (
   iintro %t #Hp
   ihave ⟨-, #Ht⟩ := saved_triple_ready γn rtm rt m n i t (by push_cast; omega) $$ [$Hmir $Hr $Hp]
   iexact Ht
+
+/-- I-L. (layer C) **The saved raise kit**: from the boot seal at `opened ≤ |γn.a0|` (`wp_ready_set`'s argument,
+`raise_saved`). -/
+theorem ciRaiseKit_saved (g : GName) (γn : RNNames GF) (γ : ApplyNames) (rtm opened : w64)
+    (ha0 : uint.Z opened ≤ (γn.a0.length : Int)) :
+    bootSeal g opened ⊢ ciRaiseKit (ciSaved g γn.node.cl γ) γn rtm := by
+  iintro #Hseal
+  iunfold ciRaiseKit
+  imodintro
+  iintro %r %n #Hready
+  iapply raise_saved g γn.node.cl γ rtm r
+  iunfold rnRtOk at Hready
+  icases Hready with ⟨-, (⟨%hz, -⟩ | ⟨%c, #Hc, -, %ha, -⟩)⟩
+  · ileft; ipureintro; word
+  iright; iexists c; iframe Hc
+  iintro !> - %k Hbi
+  iunfold bootSeal at Hseal
+  ihave %hk := Hseal $$ %k Hbi
+  ipureintro; omega
 
 end savedRun
 

@@ -140,7 +140,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none)
       -- and the triples' kit (`ciTripKit`: the supply at the mirror after the batch's `SetRaftTerm`, up to the
       -- committed bound `rnRtOk` gives, the run loop's from `rnMirrorA0`)
       ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st rtm ∗
-      ciTripKit (Tripc γr.raft.raft.cl) γr.raft.raft.cl γ st γn rtm ∗
+      ciTripKit (Tripc γr.raft.raft.cl) γr.raft.raft.cl γn rtm ∗
       -- and the CI predicate's raise kit (`ciRaiseKit`: `SetRaftTerm`'s move of the mirror)
       ciRaiseKit (CIPc γr.raft.raft.cl γ.reg γ.dn) γn rtm }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyAll")) (Val #ep))

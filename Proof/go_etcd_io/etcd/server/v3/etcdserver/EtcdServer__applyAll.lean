@@ -100,10 +100,7 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     -- and `s.consistIndex.SetRaftTerm(apply.raftTerm)`
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG))
-    -- (I-L; option (b) C1, 2026-12-14) the triple's CI predicate (the load row's move to the new mirror) and the
-    -- CI predicate's projection to `srvCIP` (the merged window's commit)
-    (hTC : ∀ cl greg gdn i t rt, Tripc cl i t rt ⊢ CIPc cl greg gdn i t rt := by
-      exact fun cl greg gdn i t rt => srvCIP_of_triple0 cl greg gdn i t rt)
+    -- (I-L; option (b) C1, 2026-12-14) the CI predicate's projection to `srvCIP` (the merged window's commit)
     (hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
       intros; iintro H; iexact H) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent links prs qo CIPc Tripc HkSp := by
@@ -217,12 +214,12 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     ihave Hgr : srvGoResLp s ρ.kv E $$ [Hgr Hbr]
     · iunfold srvGoResLp; iframe Hgr Hbr Hlci
     -- (I-L; option (b) layers B2, C1) the entries' triple supply from the kit, and the load row at the new mirror
-    ihave #HtS := ciTripKit_sup (Tripc γr.raft.raft.cl) γr.raft.raft.cl γ st γn rtm rt n ai f0 ms A Hms hAL hnA hrtE
+    ihave #HtS := ciTripKit_sup (Tripc γr.raft.raft.cl) γr.raft.raft.cl γn rtm rt n ai f0 ms A Hms hAL hnA hrtE
       $$ [Hkit Hrt]
     · iframe Hkit Hrt
-    ihave #HsupC := ciLoadSupC_batch (Tripc γr.raft.raft.cl) (CIPc γr.raft.raft.cl γ.reg γ.dn)
-      (fun i t r => hTC _ _ _ i t r) γr.raft.raft.cl γ st γn rtm rt n ms $$ [Hsup Hkit Hrt]
-    · iframe Hsup Hkit Hrt
+    ihave #HsupC := ciLoadSupC_batch (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st γn rtm rt n ms
+      $$ [Hsup Hraise Hrt]
+    · iframe Hsup Hraise Hrt
     wp_apply hAE1
       $$ [Hrtm Hai Hat Hcs Hcv Hst Hbe Happ Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
       as ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %ai', %at', %a', %t', %cs', %g', Hai, Hat, Hcs, #Hcv', Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hmr, Hao, #HWA',

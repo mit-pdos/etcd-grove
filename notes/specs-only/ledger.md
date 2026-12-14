@@ -56742,6 +56742,20 @@ The swap must first rebind PrB as in 7687128068.
   the boot seal (`raise_saved`, `wp_ready_set`: at `rtm = 0` a stored `k` needs `k ≤` the cert's index). So the pre
   also takes `ciRaiseKit (CIPc cl γ.reg γ.dn) γn rtm` (`□ ∀ r n, rnRtOk γn r n -∗ □ ∀ k t, …`, persistent); default
   `ciRaiseKit_srv`; the saved one from `bootSeal` (run loop).
+- Amendment C3 (2026-12-14, the run loop's batch step at the CI/triple/hook predicates; coordinator after post-30:
+  "Proceed with the run loop at the saved instance as you proposed, with the ledger entry first"). (i) `ciTripKit`
+  drops `γ st` and its boot bound `B0` (`ciTripKit Trip cl γn rtm := □ ∀ rt n, rnRtOk γn rt n -∗ ⌜rtMax rtm rt ≠ 0⌝ -∗
+  ciTripUpTo Trip cl (rtMax rtm rt) n`): the load row's boot pair moves to the new mirror through the raise kit
+  (`ciLoadSupC_batch` takes `ciRaiseKit`, which raises every stored `k`, the boot index too), so the saved kit needs
+  no `m0 ≤ |a0|` fact. `applyAll.specBatch`'s pre changes accordingly (C2's text otherwise). (ii) The run loop's
+  invariant `applyResRL` takes `CIPc Tripc HkS` and a persistent mirror row `MirK γn rtm n` (default `True`) beside
+  `rnMirror`, and carries the load row at its mirror (`∃ rtm, ciRaftTerm … rtm ∗ rnMirror … ∗ MirK … ∗ ciLoadSupC (CIPc cl
+  γ.reg γ.dn) cl γ st rtm`) in place of `ciLoadSup`. (iii) `run_job_body` (the batch arm) takes them and two laws:
+  `hKit : MirK γn rtm n ⊢ ciTripKit (Tripc cl) cl γn rtm ∗ ciRaiseKit (CIPc cl greg gdn) γn rtm` and `hNext : MirK γn rtm m
+  ∗ rnRtOk γn r n ⊢ MirK γn (rtMax rtm r) n`; at the defaults `ciTripKit_zero`, `ciRaiseKit_srv`, trivial. The saved
+  instance: `MirK := rnMirrorA0 ∗ ∃ opened ≤ |a0|, bootSeal g opened`, its laws from `ciTripKit_saved`,
+  `raise_saved` (`wp_ready_set`'s argument) and `rnMirrorA0_next`. The run's other arms (the snapshot payload, start,
+  stop) stay at the defaults until D.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
