@@ -158,4 +158,75 @@ theorem writerCluster_close (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : 
   iframe
   iexact Hreg
 
+/-- I-L. Build the committed-prefix witness and linear cluster close from
+    the resources available at a normal entry, at the installed writer. -/
+theorem writerCluster_pre (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
+    (γw : GName) (E : apply.AEnv GF) (k0 : Nat) (γil : GName)
+    (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
+    (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
+    (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
+    (hdec : apply.irrDecode m.data = some rq)
+    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
+    (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64)
+    (srv : Loc) (hdB : E.BkTie = srvBkTie d) (hf : E.f ≠ func.nil)
+    (hpk : E.Pk d = batchLockInv γ TM) (hb : γ.rd = true → b = srvBeIface d.be) :
+    let rs := apply.restLeasesWith f ids
+      (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))
+    let Pre : IProp GF := iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
+      applyBackend γ ci b ∗ lendHalf γw false ∗
+      ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+        uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
+      □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit γw)
+    let Q : IProp GF := iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+    let Post : IProp GF := iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+    let Pr := srvPr (GF := GF) γr k0 γ.ph.ls
+    inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ∗
+      srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ∗
+      srvBeHooked srv γ ci γr.raft.raft.cl E (PrW := Pr) ∗
+      hookSpec γ ci γr.raft.raft.cl TM γw #E.f ∗ Pre ∗ apply.bkWT d ∗ apply.bkRT d ⊢
+      |={⊤}=> srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) ∗ Pre ∗
+        (∀ B, E.BkTie B -∗ E.BkTie B ∗ apply.bkWT B ∗ apply.bkRT B ∗
+          mvcc.api.hookRun (E.Pk B) E.f Pre Q (apply.bkRd B) ∗
+          backend.rbCloseS B.γB (E.Pk B) Q Post Pr membership.clusterBkts rs.bk (apply.restAfter rq true rs).bk) := by
+  intro rs Pre Q Post Pr
+  let Lk := writerLink (srvLink (GF := GF) γr.raft.raft γw) γr k0 γil
+  have hread : ∀ nm : SrvLate, latePub γw nm ∗ lendHalf γw false ∗ consLk γ Lk st ⊢
+      lendHalf γw false ∗ consLk γ Lk st ∗ monoNatLbOwn nm.γp (uint.nat st.p) := by
+    intro nm
+    iintro ⟨#Hp, Hlh, HL⟩
+    icases writerLink_opened γ γr γw k0 γil st nm $$ [$Hp $HL] with ⟨HL, Hil⟩
+    icases srvLink_lb γ γr.raft.raft γw st nm $$ [$Hp $Hlh $HL] with ⟨Hlh, HL, #Hlb⟩
+    iframe Hlh Hlb
+    iapply writerLink_close_opened γ γr γw k0 γil st nm $$ [$Hp $HL $Hil]
+  iintro ⟨#Hinv, #Hp, #Hlog, #Hlb, #Hbh, #Hhook, Hpre, Hwt, Hrt⟩
+  iunfold srvBeHooked at Hbh
+  icases Hbh with ⟨%B0, %bh, %lgh, %gx, %Hbp, -⟩
+  obtain ⟨hTie, -, -, -, -, -, -, -, hbn, hbP⟩ := Hbp
+  have heq : B0 = d := (srvBkTie_inj d B0 (hdB.symm.trans hTie)).symm
+  subst B0
+  iunfold Pre at Hpre
+  icases Hpre with ⟨Hst, Happ, Hrtm, Hbe, Hlh, %hpre, #Hct, Hu⟩
+  imod srvNxT_entry_at γ st γr γw E A m hlen hpre.2.1 hpre.2.2.1 Lk hread $$
+    Hinv Hp Hlb Hlh Hst with ⟨Hlh, Hst, #Hnx⟩
+  imodintro
+  iframe Hnx
+  isplitl [Hst Happ Hrtm Hbe Hlh Hu]
+  · iunfold Pre; iframe Hst Happ Hrtm Hbe Hlh Hct Hu; ipureintro; exact hpre
+  rw [hdB]
+  iintro %B Htie
+  iunfold srvBkTie at Htie
+  icases Htie with %hB
+  subst B
+  iframe Hwt Hrt
+  isplitr
+  · iunfold srvBkTie; ipureintro; rfl
+  rw [hpk]
+  isplitr
+  · iapply (hookSpec_run γ ci γr.raft.raft.cl TM γw E.f d st m.index m.term rt b (unbumpWit γw)
+      (apply.bkRd d) hf (fun hr => ⟨hbn, hbP, hb hr, rfl⟩)) $$ Hhook
+  iapply (writerCluster_close γ TM γr γw E k0 γil A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids)
+    $$ [$Hinv $Hp $Hlog $Hlb]
+
 end Perennial.EtcdGrove.etcd_dist.Skel
