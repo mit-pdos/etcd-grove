@@ -663,6 +663,72 @@ theorem ciTripKit_savedFresh (γn : RNNames GF) (γ : ApplyNames) (st : ApplySta
   iunfold freshCITriple
   iframe Ht Hpub
 
+/-- I-L, I-B. Projection from `ciSavedFreshAt` to `srvCIP` (discharges `hCP` for z4's C1/C2 callers). -/
+theorem ciSavedFreshAt_srvCIP (g lw : GName) (cl : Cluster) (greg gdn : GName) (k t rt : w64) :
+    ciSavedFreshAt (GF := GF) g lw cl greg gdn k t rt ⊢ srvCIP cl greg gdn k t rt := by
+  iunfold ciSavedFreshAt
+  iunfold ciSavedAt
+  iintro ⟨⟨#H, -⟩, -⟩
+  iexact H
+
+/-- I-L, I-B. Fresh boot (`γ.m0.1 = 0`) load row for z4's C1/C2 `applyAll`/`run`: holds unconditionally for
+any `st` and `rt` since `stLoaded γ st = st` when `γ.m0.1 = 0` (no `latePublished` needed). -/
+theorem ciLoadSupC_savedFresh_zero (g lw : GName) (cl : Cluster) (γ : ApplyNames) (st : ApplyState)
+    (rt : w64) (hz : γ.m0.1 = W64 0) :
+    ⊢ ciLoadSupC (GF := GF) (ciSavedFreshAt g lw cl γ.reg γ.dn) cl γ st rt := by
+  iapply (ciLoadSupC_of_loaded (ciSavedFreshAt g lw cl γ.reg γ.dn) cl γ st rt
+    (stLoaded_self_of_k0 γ st (fun _ => hz)))
+
+/-- I-L, I-B. `ciRaiseKit` for z4's C2 `applyAll`/`run` at `ciSavedFreshAt`: lifts `raise_saved` through the
+`rtm`-independent `(⌜k = 0⌝ ∨ latePublished lw)` conjunct, consuming `bootSeal g opened`. -/
+theorem ciRaiseKit_savedFresh (g lw : GName) (greg gdn : GName) (γn : RNNames GF)
+    (rtm opened : w64) (ha0 : uint.Z opened ≤ (γn.a0.length : Int)) :
+    bootSeal (GF := GF) g opened ⊢
+      ciRaiseKit (GF := GF) (ciSavedFreshAt g lw γn.node.cl greg gdn) γn rtm := by
+  iintro #Hseal
+  iunfold ciRaiseKit
+  imodintro
+  iintro %r %n #Hready !> %k %t #Hp
+  iunfold ciSavedFreshAt at Hp
+  icases Hp with ⟨#Hsaved, #Hlp⟩
+  iunfold ciSavedFreshAt
+  iframe Hlp
+  unfold rtMax; split
+  · next hl =>
+    iunfold rnRtOk at Hready
+    icases Hready with ⟨-, (⟨%hz, -⟩ | ⟨%c, #Hc, -, %ha, -⟩)⟩
+    · exfalso; have : 0 ≤ uint.Z rtm := by word
+      have : uint.Z (W64 0) = 0 := by word
+      rw [hz] at hl; omega
+    have hr : r ≠ W64 0 := by word
+    iunfold ciSavedAt at Hsaved
+    icases Hsaved with ⟨#Hci, #Hr⟩
+    iunfold srvCIP at Hci
+    icases Hci with ⟨#Hpair, #Hboot⟩
+    iunfold ciSavedAt
+    isplitr
+    · iunfold srvCIP; iframe Hpair; ileft; ipureintro; exact hr
+    iright
+    icases Hr with (⟨%hz, #Hlb⟩ | #Hr)
+    · icases Hboot with (%hn | -)
+      · exact False.elim (hn hz)
+      iunfold bootSeal at Hseal
+      ihave %hk := Hseal $$ %k Hlb
+      iunfold srvRtCert; iexists c; iframe Hc; ipureintro; omega
+    iunfold srvRtCert at Hr
+    icases Hr with ⟨%j, #Hj, %hle⟩
+    ihave #Hnew := committedAtTerm_mono_term γn.node.cl srvClusterN rtm r j c (by omega) $$ Hj Hc
+    iunfold srvRtCert; iexists j; iframe Hnew; ipureintro; exact hle
+  · iexact Hsaved
+
+/-- I-L, I-B. Fresh-boot specialization of `ciRaiseKit_savedFresh` at `opened = 0` (no `ha0` side condition). -/
+theorem ciRaiseKit_savedFresh_zero (g lw : GName) (greg gdn : GName) (γn : RNNames GF) (rtm : w64) :
+    bootSeal (GF := GF) g (W64 0) ⊢
+      ciRaiseKit (GF := GF) (ciSavedFreshAt g lw γn.node.cl greg gdn) γn rtm := by
+  apply ciRaiseKit_savedFresh g lw greg gdn γn rtm (W64 0)
+  have h0 : uint.Z (W64 0) = 0 := by word
+  omega
+
 /-- I-L, I-B. Loading an initial zero (`γ.m0.1 = 0`, unloaded `st.k = 0`) under `ciSavedFresh g lw cl γ`:
 connects directly without requiring `latePublished lw`. -/
 theorem wp_ci_get_unloaded_freshZero (g lw : GName) [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
