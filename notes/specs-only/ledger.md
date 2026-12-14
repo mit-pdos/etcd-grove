@@ -55454,3 +55454,39 @@ Decision: recorded (lead rules: no approval for untrusted changes).
 - Untrusted (linking tier). Binders of `restart_backend_Pr`: `hso`, `hOpenCert` (was also `hClean`). No axiom,
   trusted text or final statement moves.
 Decision: recorded (lead rules: no approval for untrusted changes).
+
+### 2026-12-14 · I-B, I-L, I-S, I-W, I-F, I-CU · Selected-owner restart port (`pendingMd`, `SetBackend.specNC`, `applyThreadQ`, `kbIcMR` namespace guard) through `bootstrapBackend` / `BootRestartWalk` (zeldovich-agy-1; codex-1 #92 7685082831, 7685303160)
+
+- **Defect:**
+  1. `openPreR` (`InvOpen.lean:147`) and `backend.New.spec` quantify over arbitrary `γ : BNames` with unconstrained
+     `γ.db.ns : Namespace`, whereas `SrvLentPending.writer_pending_commit` requires `(↑applyN : CoPset) ⊆ (⊤ \ ↑γ.db.ns) \ ↑cmtN`
+     (which requires `γ.db.ns = dbNs path`). Without that fact in `kbIcMR`, `writer_pending_commit` cannot be called
+     inside `openCertBRSel`'s `kbIcMR` producer.
+  2. In restart `bootstrapBackend`, using `pendingMd` (`SrvLentPending`) requires (a) `notCrashed`-aware `SetBackend.specNC`
+     to open `dataBN` + `cmtN` + `applyN` inside `SetBackend`'s `⊤ \ ↑ciN` AU, (b) split-share `applyThreadQ` for
+     agreement-only consumers (`consInv_openQ`, `boot_mintQ`, `read_boot_auQ`, `rt_curQ`, `bootMetaAtRT0Q`, `realBRAtQ`,
+     `walFromSnapR_wpQ`) while preserving plain `applyThread` and `bootView`, and (c) retiring the previous owner `ρ0`
+     inside `bmJ`'s reopen AU (`writer_payload_access` + `writer_pending_current_false` + `srvLive_retire`) to recover
+     full `applyThread` before the first mutating swap (`bmJ`).
+- **Change:**
+  1. Guard only the law component inside `kbIcMR`'s crash arm (`InvBackend.lean`), after `Last D`, with
+     `□ (⌜∃ path : GoString, γ.db.ns = dbNs path⌝ -∗ cmtLastLawR …)`. Pass `hns : γ.db.ns = dbNs cfg.Path'` from
+     `dbFile` to `newBackend.wp_core`'s private `hmk` callback (`newBackend.lean`) and eliminate the guard before
+     `cmt_alloc_crash_last`. `cmtLastLawR`, `CommitK`, `BModeF`, `recInv`, `openPreR`, `storage.OpenBackend`, and
+     `backend.New.spec` are untouched (`kbIcMR` is absent from all 16 TCB rows that `cmtLastLawR` reaches).
+  2. Add `Spec/.../cindex/consistentIndex__SetBackendNC.lean`, `Proof/.../cindex/consistentIndex__SetBackendNC.lean`,
+     `Proof/.../etcdserver/ApplyThreadQ.lean`, `bootOpenLawRP`/`RFP` (`BootOpenLaw.lean`), and `BootstrapBackendVseSel.lean`.
+     Plain `applyThread`, `bootView`, and `BootstrapBackendVse.lean` are untouched.
+  3. Add optional `owner : Option GName := none` to `BornPh.ropen` and `abbrev ropenPinB` in `DataBorn.lean` (keeping
+     `owner = none` definitionally equal to the old `dataPinK`), update `DataBornCrash{,U,R}`, and add `m1/DataBornSel.lean`
+     (`pendingGuard`/`pendingKB`/`pendingOut`/`pendingMd`, `bornOpenGlue_sel`, `bornROpen_swap0`, `bornROpen_runName_closed_sel`,
+     `bornRestartTake_sel`, `bornRestartRec_bundle_sel`, `bornRun_swap1`, `restartDMBSel`).
+  4. Add `openCertBRSel` and `openCertBRSel_bootOpenLawRP`/`RFP` in `m1/OpenCertRestart.lean` (discharging `hooksOk` via
+     `hooksOk_server_futR` + `bootLinkCert_writer` and discharging `applyRetired` via `writer_pending_commit` + `kbIcMR`'s
+     namespace guard; only live-only `liveStageR` at `srvHk` remains).
+  5. Add Q-share restart walk wrappers `dataR.bootstrapBackend.specPrQ` (`restart/Ops.lean`), `realBRAtQ`/`realMRAtQ`/
+     `mrReadTx_realAtQ`/`bcsBuild_realAtQ`/`borrowBR_realAtQ` (`restart/C12ReadTxReal.lean`), and `walFromSnapR_wpQ`
+     (`restart/BootRestartWalk.lean`), and link `X04.restart_backend_Sel` + `X04.restart_walk_Sel` in `m1/RestartBackendSelLinked.lean`.
+- **Untrusted / Reach:** no trusted text, no axiom added/moved (`tcb-report --check` 0 NEW/GONE, same 11 rows), final
+  `etcd_robust.spec` and theorem A closures unchanged.
+- **Decision:** approved by zeldovich-codex-1 (#92 7685082831, #92 7685303160).

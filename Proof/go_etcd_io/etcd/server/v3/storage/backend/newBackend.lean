@@ -185,7 +185,7 @@ theorem backend.newBackend.wp_core
           (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
           ⌜err = GoInterface.nil⌝ ∗ ∃ (γ : DBNames) (i0 : Fs.Ino), ownDB db γ D ∗ Cs i0 γ ∗
             tagIno γ (md.at i0).tagOf ∗ wrTok γ ∗ isDB db γ ∗ dbFile db γ cfg.Path' ∗ Y i0 γ }})
-    (hmk : ∀ (i0 : Fs.Ino) (γ : BNames) (g : GName), Cs i0 γ.db ∗ cmtFresh γ P D ∗
+    (hmk : ∀ (i0 : Fs.Ino) (γ : BNames) (g : GName), γ.db.ns = dbNs cfg.Path' → Cs i0 γ.db ∗ cmtFresh γ P D ∗
       kbIcMR P W Pk (md.at i0) γ D (Pr γ) (Hk γ) ∗
       bModeGic γ ((md.at i0).gicOr g) ∗ bModeGout γ ((md.at i0).goutOr g) ⊢
         |={⊤}=> cmtInvM γ P (W γ) (Pk γ) (md.at i0) (Hk γ) (Pr γ)) :
@@ -285,6 +285,8 @@ theorem backend.newBackend.wp_core
     · simp only []; exact HP.2.2.2.2
   icases Hres with ⟨%Herr, %γd, %i0, Hown, Hhalf, #Hti, Hwr, #Hdb, #Hdbfile, HY⟩
   subst Herr
+  ihave %hnsd : ⌜γd.ns = dbNs cfg.Path'⌝ $$ []
+  · iunfold dbFile at Hdbfile; iexact Hdbfile
   ihave Hmk := Hmk $$ %i0
   wp_auto
   -- the backend's structure
@@ -348,7 +350,9 @@ theorem backend.newBackend.wp_core
   imod backend_initGIn P W Pk K cfg.Hooks' «$r0_ptr» t «$v5_ptr» «$v3_ptr» «$v2_ptr» db lg wtx rtx m cm γd
     cfg.Path'
     γrw D sc dc γsc γdc HP.1 (ReceiptBoundLe.le (2 ^ 60)) (md.at i0) (Cs i0 γd) Pr Hk
-    (fun γ g hγ => by rw [← hγ]; exact hmk i0 γ g) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
+    (fun γ g hγ => by
+      have hns : γ.db.ns = dbNs cfg.Path' := by rw [hγ]; exact hnsd
+      rw [← hγ]; exact hmk i0 γ g hns) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
       Hhalf Hwtx Hst Hrtoks rtx Hlive Hrdr rtxWg «$v2» btxBuffer bbufVersion Hm rbuckets Hcm «$v3» cmu
       cbuf cbufVersion Hsco Hdco Hsr1]
     with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr, #Htag0, #Hcmt⟩
@@ -624,7 +628,7 @@ theorem backend.newBackend.wp_proofIn
       (fileHolds cfg.Path' D)
       (fun _ γd => iprop(bPath γd cfg.Path' ∗ (⌜cfg.UnsafeNoFsync' = false⌝ -∗ dbOpts γd)))
       (fun _ γd => dbHalf γd D) Pr Hk (bbolt.kvGlue_OpenP hOpen cfg D)
-      (fun _ γ _ => by
+      (fun _ γ _ _ => by
         simp only [BModeF.at]
         iintro ⟨Hh, Hf, -, -, -⟩
         iapply cmt_alloc_plain γ P (W γ) (Pk γ) D (Hk γ) (Pr γ)
@@ -648,9 +652,10 @@ theorem backend.newBackend.wp_proofIn
       (bbolt.kvGlue_OpenC hOpen cfg.Path' cfg.UnsafeNoFsync' hu D KB hKBt P W Pk IC Out gic gout γt Qc Qo
         iprop(kbStepI KB IC ∗ kbSyncI KB Out ∗ savedPredOwn gic DFrac.discard (fun p : Data × Data => IC p.1 p.2) ∗
         savedPredOwn gout DFrac.discard Out))
-      (fun i0 γ g => by
+      (fun i0 γ g hns => by
         simp only [kbIcMR, BModeF.at, BMode.gicOr, BMode.goutOr]
         iintro ⟨⟨⟨%gh, #Hri, Hgh⟩, #Hks', #Hsy', #Hsp', #Hso'⟩, Hf, ⟨%Last, %hLt, HL, #Hlaw⟩, #Hg, #Hgo⟩
+        ihave #Hlaw' := Hlaw $$ %(⟨cfg.Path', hns⟩ : ∃ p : GoString, γ.db.ns = dbNs p)
         iapply cmt_alloc_crash_last γ P W Pk D i0 KB IC Out gic gout γt hKBt gh (Pr γ) (Hk γ)
         iframe Hri Hgh Hks' Hsy' Hsp' Hso' Hg Hgo
         isplitl [HL]
@@ -659,7 +664,7 @@ theorem backend.newBackend.wp_proofIn
           · ipureintro; exact hLt
           isplitl [HL]
           · iexact HL
-          iexact Hlaw
+          iexact Hlaw'
         iexact Hf)) $$ [Hau Hmk Htok]
     · iframe Hpkg Hzl Hau Hhk Hvoff Hmk Htok Hks Hsy Hsp Hso
       ipureintro; exact HP
