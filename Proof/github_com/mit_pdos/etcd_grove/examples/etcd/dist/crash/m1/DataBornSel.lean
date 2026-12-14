@@ -1970,6 +1970,74 @@ theorem selectedStore_renStep [HasExt idIssueExt]
   iapply bornInstall_renStepAt c img eqD L γd γf (WLb L γf) j J old D γo F dsn hdst hlive (some ρ)
     (fun γb r γB => selectedWriterB c γb r γB ρ γ) hImg $$ [$Htk $Hconf $Hwl]
 
+/-- I-B, I-L, I-S. Live SetBackend. On a successful durable open,
+bornInstall_openCommit gives the outgoing guard to the file receipt.
+Combine it with the worker's quarter. Use the incoming open's own commit
+invariant to select the new generation and return its ticket. -/
+theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName)
+    (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (g : DataGB) (hg : gnAtB g γf)
+    (j : w64) (J : Ino) (γt γc ρ gic gout : GName) (γ : ApplyNames) (π : ApplyPhys)
+    (Lk : TLink GF) (s : ApplyState) (i : Ino) (γB : BNames)
+    (P : BParams) (W Pk : BNames → IProp GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    let path := config.backendPathOf c.dd
+    let u := uint.nat j
+    let md := pendingMd c γc g.γb ρ (some u) γ π (1 : Qp).half.half gic gout γt
+    let R := fun i' => iprop(onFs (nameAtFQJ path srvRowShare i' J) ∗
+      □ (∀ k : w64, ⌜uint.nat k ≤ u⌝ -∗ rmTB γf WLb k))
+    let Qo := fun x : Option (Nat × Nat × Ino) × Ino =>
+      iprop(ghostVar g.γv (1 : Qp).half
+          (BornPh.running none none u (γt, x.2, some u, γc) false (some ρ)) ∗
+        pendingGuard γ γ.ph (1 : Qp).half.half ∗ R x.2);
+    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bornMember c L γd -∗
+      inv applyN (consInv γ TRow.triv Lk) -∗
+      openOutM path γB P W Pk false Qo i md Pr Hk -∗
+      applyThreadQ γ (1 : Qp).half.half s -∗
+      |NC={⊤ ∖ ↑ciN, ((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN}=>
+        applyThread γ s ∗ dghostVar π.wr (DFrac.own 1) false ∗
+        (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN, ⊤ ∖ ↑ciN}=∗
+          selectedActive c img eqD L γd γf WLb γB i j (γ.withPh (futPhys π γB)) ∗ R i) := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  intro path u md R Qo
+  iintro #Hs #Hmem #Hi Hout Hst Hnc
+  iunfold openOutM at Hout
+  isimp only [md, pendingMd] at Hout
+  icases Hout with ⟨#Hcmt, ⟨%oc, Hv, HG, HR⟩, Hdir⟩
+  have he : (↑applyN : CoPset) ⊆ ⊤ ∖ ↑ciN := by
+    intro q hq
+    exact LawfulSet.mem_diff.1 (LawfulSet.mem_diff.1 (setBackend_masks.2.2 q hq)).1 |>.1
+  iunfold applyThreadQ at Hst
+  iunfold pendingGuard at HG
+  imod writer_pending_rejoin γ s TRow.triv Lk _ he $$ [$Hi $Hst $HG] with Hst
+  imod bornRun_swap c img eqD L g γd γf WLb u γt γc ρ gic gout (some u)
+    γ π Lk s path γB P W Pk false (fun x => R x.2) i Pr Hk
+    $$ Hs Hi [Hv HR Hdir] Hst Hnc with ⟨Hnc, Hst, Hwr, Hclose⟩
+  · iunfold openOutM
+    dsimp only [pendingMd]
+    iframe Hcmt Hdir
+    iexists oc
+    iframe Hv HR
+  imodintro
+  iframe Hnc Hst Hwr
+  iintro Hcu
+  imod Hclose $$ Hcu with Hout
+  iunfold openOutM at Hout
+  isimp only [pendingMd] at Hout
+  icases Hout with ⟨#Hnew, ⟨%oc', Hv, HR⟩, -⟩
+  imodintro
+  iframe HR
+  iunfold selectedActive
+  iframe Hmem
+  iunfold selectedRunCode
+  iexists ρ, g, u, (γt, i, some u, γc)
+  iframe Hs Hv
+  isplitr; · ipureintro; exact ⟨hg, rfl, Nat.le_refl _⟩
+  iunfold selectedWriterB
+  iexists P, (W γB), (Pk γB), (Pk γB), (Pr γB), (kbStageIC c g.γb), (Hk γB), gic, gout
+  iExactEq Hnew; rfl
+
 end modeSel
 
 end Skel
