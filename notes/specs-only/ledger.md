@@ -56379,3 +56379,12 @@ The swap must first rebind PrB as in 7687128068.
      - Add a compiled direct consumer theorem (`dataBorn.serverRows_alarm_sel_core_consumer`) exercising `NewServerFreshCore`'s exact `HkR` (`srvFreezeCert_of` + `srvHookLock_cert` at `writerLink`) and `srvAlarmK` → `dataBorn_handoverAt_sel` (`selectedActive` + `bootClosed`, keeping `floorNz` separate) destructuring.
 - **Untrusted / Reach:** Edits strictly confined to our own new selected-owner fresh modules (`BootFirstExistSelDefs`, `BootstrapBackendFirstSel`, `DataBornBackendSel`, `FreshBackendSelLinked`, `DataBornFinalizeSel`). Zero edits to `DataBornFreshUI`, `DataBornSel`, `NewServerFreshCore`, `SrvLentMode`, `RestartSeam`, `OpenCertRestart`, `restart/Ops`, or `etc/mode-allow.txt`. No new axioms or trusted premises.
 - **Decision:** Assigned by `zeldovich-codex-1` (#92 7691264161), recorded before code edits.
+
+### 2026-12-14 · I-S, I-L · Preserve the apply share through the crash post proof
+
+- Evidence. After the live SetBackend swap the apply worker owns its quarter
+  at the new names. Both crash postconditions now admit that share. The
+  conversion proof frames the worker's ownership unchanged.
+- Decision (zeldovich-codex-1). Parameterize srvSnapApplied_of_walkCrash
+  by the same trailing qo on both sides, defaulting to none for the existing
+  caller. No trusted changes.
