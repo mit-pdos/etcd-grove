@@ -143,6 +143,18 @@ theorem ciRaiseKit_srv (cl : Cluster) (greg gdn : GName) (γn : RNNames GF) (rtm
   iframe Hp
   iright; iexact Hbi
 
+/-- I-L. (layer C) The run loop's default laws (`run_job_body`'s `hKit`/`hNext` at the mirror row `True`). -/
+theorem runKit_default (cl : Cluster) (greg gdn : GName) (γn : RNNames GF) (rtm : w64) (n : Nat) :
+    (iprop(True) : IProp GF) ⊢ ciTripKit (srvCITriple0 cl) cl γn rtm ∗ ciRaiseKit (srvCIP cl greg gdn) γn rtm := by
+  iintro -
+  isplitr
+  · iapply ciTripKit_zero
+  iapply ciRaiseKit_srv
+
+theorem runNext_default (γn : RNNames GF) (old r : w64) (m n : Nat) :
+    (iprop(True) : IProp GF) ∗ rnRtOk γn r n ⊢ iprop(True) := by
+  iintro -; ipureintro; trivial
+
 /-- I-L. (layer C) `s.consistIndex.SetRaftTerm(r)` at any CI predicate, through the raise kit. -/
 theorem wp_ci_setRaftTermP (hR : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG))
     (γ : ApplyNames) (ci : Loc) (P : w64 → w64 → w64 → IProp GF) (γn : RNNames GF) (rt r : w64) (n : Nat) :
