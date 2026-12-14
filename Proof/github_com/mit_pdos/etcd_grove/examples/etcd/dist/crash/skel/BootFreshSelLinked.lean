@@ -9,14 +9,16 @@ evidence `backendHoBSel` indexed by the open's apply names `γA` (`X04.bootFresh
   (`wp_dataBorn_finalize_wp_selG`), all of `m1/FreshBackendSelLinked`, at the same `γA` and the actual writer link;
 * its post goes through `dataBorn.serverRows_alarm_sel` (in place of `dataU.serverRows.law`) and the WAL's rows
   (`fresh_walRows`) into `bootOkKP` (`bootOkKP_of_partsF`).
-Inputs left: `hCert` (`bootCert.law` at `FDB`, as `fresh_linked_fdb`), `hCertSel` (the guarded opener's certificate
-`openCertBSelG`, its stages `1 ≤ n`: zeldovich-codex-1's) and `hCreate` (as `fresh_linked_fdb`). Linking tier. -/
+Inputs left: `hCertSel` (the guarded opener's certificate `openCertBSelG`, its stages `1 ≤ n`: zeldovich-codex-1's) and
+`hCreate` (as `fresh_linked_fdb`); the torn path's open needs no `FDB` certificate (`fresh_bhPre`, case 1 over the
+self-contained guarded boot). Linking tier. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealWalkLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshSeam
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshBackendSelLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFreshUISel
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.BootHardPreLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 
 @[expose] public section
@@ -65,7 +67,7 @@ theorem fresh_bbSel (L : GooseLocalGS etcdDistGF)
   have hR : ReceiptBoundLe etcdDistGF (2 ^ 60) := ⟨by unfold etcdSteps at hb; omega⟩
   intro cfg hc γd ss Q Lk γr k0 Ir
   simp only [memberSel, FDBSel, FDB, backendUSel, openLinkSel]
-  iintro %Φ ⟨Hpkg, Hzap, Hcfg, Hfg, Hev, #Htp, Hlc, HUS, Hsn, ⟨-, #HcS⟩, ⟨#Hol, %hLk⟩, HLB, HIr, HAU⟩ HΦ
+  iintro %Φ ⟨Hpkg, Hzap, Hcfg, Hfg, Hev, #Htp, Hlc, HUS, Hsn, #HcS, ⟨#Hol, %hLk⟩, HLB, HIr, HAU⟩ HΦ
   obtain ⟨lw, γl, rfl⟩ := hLk
   iapply (wp_dataU_bootstrapBackend_holdsB_SelG (memberDataNU c d bl i) (image c d bl) sameImage
     ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L cfg hc.1.symm rfl (fun _ _ _ h1 h2 => Eq.trans h1 h2)
@@ -118,30 +120,28 @@ theorem fresh_closeSel (L : GooseLocalGS etcdDistGF) :
       ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L (bootstrappedBackend.wp_Close (hG := ⟨G, atCtx L⟩))
       (seamLbStar c d i L) γd bk Lk γr k0 Ir cfg true
 
-/-- I-F, I-B. **The torn first `Save`'s open at `FDBSel`** projects `FDB`'s certificate and link out of `FDBSel`'s. -/
+/-- I-F, I-B. **The torn first `Save`'s open at `FDBSel`**: from the open at `FDB` with `FDBSel`'s certificate
+(`openCertBSelG`, passed through), projecting `FDB`'s link out of `FDBSel`'s. -/
 theorem fresh_bhSel (W : WalUI etcdDistGF) (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (h : walU.backendHard.spec (hG := ⟨G, atCtx L⟩) W ((member c d bl i a).FD L) cfg) :
+    (h : walU.backendHard.spec (hG := ⟨G, atCtx L⟩) W
+      { (member c d bl i a).FD L with openCertU := openCertBSelG (memberDataNU c d bl i) L } cfg) :
     walU.backendHard.spec (hG := ⟨G, atCtx L⟩) W ((memberSel c d bl i a).FD L) cfg := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro _ _ γw γd ss Q Lk γr k0 Ir
   simp only [member, ImgR.ofParts, parts, memberSel, FDBSel, FDB, openLinkSel] at h ⊢
-  iintro %Φ ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, ⟨H11, -⟩, H12, ⟨H13, -⟩, H14, H15⟩ HΦ
+  iintro %Φ ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, ⟨H13, -⟩, H14, H15⟩ HΦ
   iapply (h γw γd ss Q Lk γr k0 Ir) $$ [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15]
   · iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15
   iexact HΦ
 
-/-- I-B, I-L. **The open's certificate at `FDBSel`**: `FDB`'s (`hCert`) with the guarded opener's (`hCertSel`). -/
+/-- I-B, I-L. **The open's certificate at `FDBSel`**: the guarded opener's (`hCertSel`). -/
 theorem fresh_certSel (L : GooseLocalGS etcdDistGF)
-    (hCert : bootCert.law ((member c d bl i a).FD L))
     (hCertSel : ∀ γd, ((member c d bl i a).FD L).isDataStoreUS γd ⊢
       ((member c d bl i a).FD L).isDataStoreUS γd ∗ openCertBSelG (memberDataNU c d bl i) L γd) :
     bootCert.law ((memberSel c d bl i a).FD L) := by
   intro γd
-  simp only [member, ImgR.ofParts, parts, memberSel, FDBSel, FDB] at hCert hCertSel ⊢
-  iintro H
-  icases hCert γd $$ H with ⟨H, #Hc⟩
-  icases hCertSel γd $$ H with ⟨H, #Hs⟩
-  iframe H Hc Hs
+  simp only [member, ImgR.ofParts, parts, memberSel, FDBSel, FDB] at hCertSel ⊢
+  exact hCertSel γd
 
 /-- I-F, I-W, I-B. **The G1 walk at `memberSel`** (`fresh_walk`'s, with the selected opener, `Finalize`, `Close`,
 the certificate and the torn path's open at `FDBSel`). -/
@@ -149,7 +149,6 @@ theorem fresh_walkSel [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hCert : bootCert.law ((member c d bl i a).FD L))
     (hCertSel : ∀ γd, ((member c d bl i a).FD L).isDataStoreUS γd ⊢
       ((member c d bl i a).FD L).isDataStoreUS γd ∗ openCertBSelG (memberDataNU c d bl i) L γd)
     (hCreate : ∀ cfg, (member c d bl i a).cfgOk cfg →
@@ -174,11 +173,7 @@ theorem fresh_walkSel [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     dis := fun cfg hc => WalU.walU_discard_spec ?_ ℓ L hL cfg hc.2
     cr := hCreate
     bh := fun cfg hc => fresh_bhSel c d bl i a ((member c d bl i a).FW L) L cfg
-      (walU_backendHard_FDB (memberWalLoc (memberNameD d i)) u im sameImage p L hL cfg
-        hc.1.symm hc.2 rfl (by change 2^48 - 1 + 7 + bootWB ≤ backend.wbInit; decide)
-        srvWalVSE_linked (WalU.walHardU_vse_torn_law_holds srvWalVSE_linked _) (fresh_exist_half L)
-        (fun WPre WPost hVSE => fresh_backend_vse L hL cfg WPre WPost hVSE)
-        (fun WPre WPost hVSE => fresh_backend_hard L hL cfg WPre WPost hVSE) (seamLbStar c d i L))
+      (fresh_bhPre c d bl i a L hL (openCertBSelG u L) cfg hc)
     dwh := fun cfg hc => WalU.walU_dirWHard_spec ?_ ℓ L hL cfg hc.2
     oh := fun cfg hc hU γw bkl =>
       WalU.walU_openHard config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error
@@ -205,7 +200,7 @@ theorem fresh_walkSel [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     op := skelK_IF_open cl
     pi := skelK_IF_preImage cl
     wn := WalU.walU_isNone ℓ L hL _ wal_dataB_mask
-    cert := fresh_certSel c d bl i a L hCert hCertSel
+    cert := fresh_certSel c d bl i a L hCertSel
     cmk := skelK_IF_createMOk cl
     mW := member_wal_mask
     mD := memberUN_sub_dataMB
@@ -235,7 +230,6 @@ theorem bootFreshK_sel [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hCert : bootCert.law ((member c d bl i a).FD L))
     (hCertSel : ∀ γd, ((member c d bl i a).FD L).isDataStoreUS γd ⊢
       ((member c d bl i a).FD L).isDataStoreUS γd ∗ openCertBSelG (memberDataNU c d bl i) L γd)
     (hCreate : ∀ cfg, (member c d bl i a).cfgOk cfg →
@@ -246,7 +240,7 @@ theorem bootFreshK_sel [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
         Lk Ir cfg γA γB i0 (seamLbStar c d i L0)) := by
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   letI : GooseLocalGS etcdDistGF := atCtx L
-  have hW : bootstrap.specFresh (memberSel c d bl i a) L := fresh_walkSel c d bl i a L hL ht hb hCert hCertSel hCreate
+  have hW : bootstrap.specFresh (memberSel c d bl i a) L := fresh_walkSel c d bl i a L hL ht hb hCertSel hCreate
   have hWl := fresh_walRows c d bl i a L hL
   intro _ _ cfg U γ id ctxs N dir Lk γr k0 Ir img γsd γw γd γc γt γa γp γs d0 hcfg hdn hRcl hF hid hctx hdir hmem hLk
   subst hid hctx hdir

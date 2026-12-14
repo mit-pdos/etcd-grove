@@ -11,13 +11,13 @@ fields of `Stage1.SelInputs`:
 
 | field         | what it is                                                                  | owner        |
 |---------------|-----------------------------------------------------------------------------|--------------|
-| `cert`        | `bootCert.law` at the fresh data store (`hCert`, as in `fresh_linked_fdb`)   | open (W02)   |
 | `certSel`     | the selected open certificate beside the fresh store (`hCertSel`)            | codex-1      |
 | `openCertSel` | the selected restart open certificate (`hOpenCertSel`)                       | open (W06)   |
 | `snapSel`     | the crash arm of `applySnapshot` at the selected modes (`hSnapSel`)          | codex-1      |
 
 The ordinary target `etcdBootCOff_realOf` takes `Stage1.Holes` (the restart walk `W06.law` and the fresh walk
-`W02.law` as whole laws); here both walks are proved, down to these four inputs. `etcdBootCOff_realSelOf` is
+`W02.law` as whole laws); here both walks are proved, down to these three inputs (the fresh store's `FDB` certificate `hCert` is gone: the torn path's open
+runs over the self-contained guarded boot, `X04.fresh_bhPre`). `etcdBootCOff_realSelOf` is
 theorem A's conclusion, the same statement as `etcdBootCOff_realOf`'s, over `∀ [G], Stage1.SelInputs` in place of
 `∀ [G], Stage1.Holes`. Nothing here changes a definition or a statement it imports. Linking (a `*Linked` module). -/
 module
@@ -57,11 +57,6 @@ namespace Stage1
 /-- **The selected instance's open inputs** (see the file header), each at RealCheck's context and the member
 `realR seamsX`. -/
 structure SelInputs where
-  /-- W02's open certificate at the fresh data store. -/
-  cert : ∀ (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat), Ctx bl c d →
-    ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
-      bootCert.law ((realR seamsX d π bl c i).FD L)
   /-- codex-1's: the selected open certificate beside the fresh data store. -/
   certSel : ∀ (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat), Ctx bl c d →
     ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
@@ -94,7 +89,7 @@ theorem realR_hypsSel (H : SelInputs) (d : Deployment) (Hd : d.WellFormed)
   have hname := memberNameD_len d i Hd
   let a := inputs seamsX π bl c d i
   have hf : newServerFresh.law (ImgR.IB (X04.member c d bl i a)) c d bl i :=
-    X04.fresh_law_sel c d bl i a Hd Hcls hb he hfips hs (H.cert π bl c d i hx) (H.certSel π bl c d i hx)
+    X04.fresh_law_sel c d bl i a Hd Hcls hb he hfips hs (H.certSel π bl c d i hx)
       (fun L hl _ => X04.create c d bl i a L hl)
       (X04.walHandover c d bl i a (fun _ _ _ => rfl) (fun _ _ _ _ => rfl))
       (fun _ _ _ => rfl) rfl crashCoreF_law_holds (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl)

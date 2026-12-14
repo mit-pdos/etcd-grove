@@ -69,19 +69,21 @@ theorem fresh_backend_hardPre (L : GooseLocalGS etcdDistGF)
 
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a : Inputs)
 
-/-- I-F, I-B. **The member's `bh` without the open certificate**: `walU_backendHard_FDBP` at the actual `FDB`, Case 1
-over `fresh_backend_hardPre`, Case 2 over `fresh_backend_hard` (as `bornOps_at_FDB`'s `bh`). -/
+/-- I-F, I-B. **The member's `bh` without the open certificate**: `walU_backendHard_FDBP` at the actual `FDB` with any
+certificate `OC` (the selected walk passes `FDBSel`'s, `openCertBSelG`), Case 1 over `fresh_backend_hardPre`, Case 2
+over `fresh_backend_hard` (as `bornOps_at_FDB`'s `bh`). -/
 theorem fresh_bhPre [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
-    (hL : L.goose_go_local_context = lctx) :
+    (hL : L.goose_go_local_context = lctx) (OC : GName → IProp etcdDistGF) :
     ∀ cfg, (member c d bl i a).cfgOk cfg →
-      walU.backendHard.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) ((member c d bl i a).FD L) cfg := by
+      walU.backendHard.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L)
+        { (member c d bl i a).FD L with openCertU := OC } cfg := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   exact fun cfg hc => walU_backendHard_FDBP (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i) (image c d bl)
     sameImage (⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ : BackendPU etcdDistGF) L hL cfg
     hc.1.symm hc.2 rfl (by change 2^48 - 1 + 7 + bootWB ≤ backend.wbInit; decide)
     srvWalVSE_linked (WalU.walHardU_vse_torn_law_holds srvWalVSE_linked _) (fresh_exist_half L)
     (fun WPre WPost hVSE => fresh_backend_hardPre L hL cfg WPre WPost hVSE)
-    (fun WPre WPost hVSE => fresh_backend_hard L hL cfg WPre WPost hVSE) (seamLbStar c d i L) _
+    (fun WPre WPost hVSE => fresh_backend_hard L hL cfg WPre WPost hVSE) (seamLbStar c d i L) OC
 
 end X04
 end member

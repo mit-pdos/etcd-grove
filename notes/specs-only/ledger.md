@@ -56690,3 +56690,22 @@ The swap must first rebind PrB as in 7687128068.
 - **Decision**: codex-1, #92 7700686168, 7700710647 (the guarded path, not options 1-3).
 - **Reach**: every changed or new name is new or private (`specHardPre`, `bkPre*`, the private `recoverSnapshot.wp_proofHard`,
   `walU_backendHard_FDBP`, `fresh_*Pre`): no axiom statement can name them; 0 of 202. Record only under 12-12.
+
+### 2026-12-14 · I-B, I-F · W02 cert cut: the selected walk without the fresh store's `FDB` certificate (#92 7702204239, 7702261720)
+
+- **Spec**: `FDBSel.openCertU` (`m1/DataBornFreshUISel.lean`) from `openCertB c L γd ∗ openCertBSelG c L γd` to
+  `openCertBSelG c L` alone; `fresh_bhPre` (`skel/BootHardPreLinked.lean`) takes the certificate `OC` and concludes at
+  `{ FD with openCertU := OC }`; `fresh_bhSel`'s premise at `{ FD with openCertU := openCertBSelG … }`; `hCert` dropped
+  from `fresh_certSel`, `fresh_walkSel`, `bootFreshK_sel` (`skel/BootFreshSelLinked.lean`), `fresh_of_bootstrap_sel`,
+  `fresh_law_sel` (`skel/FreshSelHandoverLinked.lean`) and the field `cert` from `Stage1.SelInputs`
+  (`skel/ThmASelLinked.lean`).
+- **Defect**: after the hard-stop pre-image (entry above) the ordinary certificate `openCertB` was read only by the torn
+  path's open through `fresh_bhSel`; keeping it in `FDBSel` made the selected top theorem take `hCert` as an input.
+- **Evidence**: `walU_backendHard_FDBP` already holds at any `openCertU` (case 1 over `specHardPre`, case 2 over
+  `specHard`, neither reads it).
+- **Change**: the walk's `bh` is `fresh_bhSel (fresh_bhPre … (openCertBSelG u L))`, `OC` passed through; `certSel`
+  stays explicit (`fresh_certSel` from `hCertSel` alone).
+- **Decision**: codex-1 #92 7702204239, agy-1 7702261720.
+- **Reach**: `FDBSel` and the changed theorems are this session's (`FDBSel`, `fresh_*Sel`, `fresh_bhPre`) or linking
+  (`SelInputs`); no axiom statement names them (no module that mentions them declares an axiom); 0 of 202. Record only
+  under 12-12.
