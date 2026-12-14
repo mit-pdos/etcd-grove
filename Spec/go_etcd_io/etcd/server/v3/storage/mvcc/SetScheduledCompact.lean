@@ -38,7 +38,7 @@ the right at its values from the lock's resource, for the put (`mwLend W MW`, th
 values cannot give back), gives the right for the `Meta` put and takes it back at the put's values
 (`fkPutV`), with the loan's `Ql` (the store's lower bound of its records' compaction revision, for
 the job: 2026-11-06), returned. -/
-abbrev mvcc.SetScheduledCompact.spec : Prop :=
+abbrev mvcc.SetScheduledCompact.plain : Prop :=
   ∀ (bt : GoInterfaceOk) (View : Qp → mvcc.Bucket → IProp GF) (RT WT : IProp GF)
     (PutOk : mvcc.Bucket → mvcc.Puts → GoString → GoString → Prop) (Del : GoString → IProp GF)
     (W Dep : IProp GF) (Locked : mvcc.Puts → IProp GF) (P : IProp GF) (HF : val → IProp GF)
@@ -52,6 +52,27 @@ abbrev mvcc.SetScheduledCompact.spec : Prop :=
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.mvcc.SetScheduledCompact)) (Val #(GoInterface.ok bt)))
       (Val #value))
   {{ RET #(); RT ∗ Post ∗ Ql }}
+
+/-- The hook can lend a resource to the successful metadata write.
+The lock invariant must be returned after the write and before Unlock. -/
+abbrev mvcc.SetScheduledCompact.loan : Prop :=
+  ∀ (bt : GoInterfaceOk) (View : Qp → mvcc.Bucket → IProp GF) (RT WT : IProp GF)
+    (PutOk : mvcc.Bucket → mvcc.Puts → GoString → GoString → Prop) (Del : GoString → IProp GF)
+    (W Dep : IProp GF) (Locked : mvcc.Puts → IProp GF) (P : IProp GF) (HF : val → IProp GF)
+    (Rb : GMap GoString backend.BktData → IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : IProp GF) (hk : Option val)
+    (value : w64) (Pre Q Post Qi Ql : IProp GF) (BL : Loc → backend.RView → IProp GF),
+  0 ≤ sint.Z value →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+      mvcc.batchTxSpecG bt View RT WT PutOk Del W Dep True Locked P HF Rb MW (BL := BL) ∗
+      (Q -∗ mvcc.mwLend W MW (fun w => mvcc.fkPutV w mvcc.schedKeyBytes (mvcc.revBytes ⟨value, W64 0⟩ false)) Qi) ∗
+      RT ∗ WT ∗ Pre ∗ mvcc.lockArmLoan bt RT WT W P HF Locked HN hk Pre Q Post Qi Ql BL }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.mvcc.SetScheduledCompact)) (Val #(GoInterface.ok bt)))
+      (Val #value))
+  {{ RET #(); RT ∗ Post ∗ Ql }}
+
+abbrev mvcc.SetScheduledCompact.spec : Prop :=
+  mvcc.SetScheduledCompact.plain (GF := GF) (hG := hG) ∧
+  mvcc.SetScheduledCompact.loan (GF := GF) (hG := hG)
 
 end spec
 
