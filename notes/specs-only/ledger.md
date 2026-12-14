@@ -56500,3 +56500,18 @@ The swap must first rebind PrB as in 7687128068.
      - Reach of these too: 0 hits (`rnWalHanded`, `rnDurK_enter.law`, `rnRestartAllocKS.law`, `walHandedNz`, `rnDurK_saveSnap.law`).
 - Reach. No axiom statement reaches any of the 24 definitions and laws this change would touch: 0 hits over all 202 axioms in the environment of `etcdserver.Results`, `AdequacyMember`, `robust.ThmA`, `skel.RealWalkLinked` and `InvWalCrashSteps`, by closure through types and definition bodies (zeldovich-4's `AxReach`). The 24: `walHardU`, `walRestRep`, `walRunRep`, `walTornRun`, `walFilesZ`, `walHardU_vse_torn.law`, `walRestW`, `RestW`, `walSeenU`, `walStoreAt(F)`, `storeInv`, `storeBody`, `walHardBU`, `walProbeU`, `isWalStoreU`, `HistOkK(0)`, `SnapLoneK`, `rnDurBodyK`, `rnDurInvK`, `walKeep_crashKBF.law`, `rnDurK_save.law`, `rnDurK_ownSnap.law`. `walFilesZ` itself stays unchanged: the restart's `walRepC` uses it.
 - Decision. Pending (coordinator-E, #84).
+- Amendment 2 (2026-12-14, the mark as built, p2-w02-mark). The invariant's new fact is `SnapLoneK`'s guard generalized, not a
+  separate `0 < n → walNz (Hs.take n) ≠ []` conjunct: `SnapLoneK vk Hs n` now reads `walNz (Hs.take n) = [] → …` (was `n = 0 → …`).
+  The two give the crash the same thing (a blank cut `j ≥ n` has a blank synced prefix, so `snapLone Hs`: `snapLone_of_blank`), but
+  the generalized guard holds at a restart without a premise (a restart's mark over a history that writes nothing has every record
+  a `Save` of no entries, `histOk_restart`, `histOk_restart_tail`), and a raise of the mark keeps it (`histOk_raise`: a raised
+  blank mark's prefix is blank), so `rnDurK_commitLb.law` and the restart allocations are unchanged. The changed statements:
+  - `walSyncedNzK γs h := ∃ Hp, walHistShLbK γs Hp ∗ walSyncedLb Hp.length ∗ ⌜walNz Hp ≠ []⌝` (new, persistent).
+  - `rnDurK_save.law`: the pending snapshot's premise `∀ m, ⌜v.pend = some m⌝ -∗ walSyncedNzK νk.γs h` (was `walSyncedLb 1`).
+  - `rnDurK_saveSnap.law`: COMM adds `walHistShLbK νk.γs (Hs ++ [snap m al])` (the record's prefix, for the next `Save`).
+  - `rnDurK_enter.law`: synced arm `walSyncedLb (pos + 1) ∗ walSyncedNzK νk.γs h`; post `⌜v'.l = []⌝ ∨ walSyncedNzK νk.γs h`.
+  - `rnDurK_ownSnap.law`: premise `walSyncedNzK νk.γs h` (was `walSyncedLb 1`); `rnWalHanded`'s disjunct likewise.
+  - `rnDurK_crashWF.law`, `Robust.walKeep_crashK_floor`'s `hRest`, `walKeep_crashKBF.law`: the callback also takes
+    `⌜walNz (Hs.take n) = [] → snapLone Hs⌝` (beside `⌜n = 0 → snapLone Hs⌝`).
+  Producers at raftNode__start: the received snapshot's record (`SaveSnap`'s synced lower bound with the new COMM lower bound) for
+  the next `Save` and the snapshot batch's *enter*; the ordinary batch's record when it must sync (`walWrites_of_mustSync`).

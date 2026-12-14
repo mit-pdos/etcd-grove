@@ -143,7 +143,8 @@ abbrev walKeep_crashKBF.law : Prop :=
     letI := srvStor (GF := GF) γn;
     (∀ j, WLb j ⊢ rnCommitLb νk.γc j) →
     (⊢ WS -∗ CW -∗ crashed ={⊤}=∗ CD ∗ ∀ (Hs : WalHist) (n : Nat),
-        ⌜n = 0 → snapLone Hs⌝ -∗ ⌜WalP1Gate.walBootOrAnchor γn.cl.bootLen Hs n⌝ -∗
+        ⌜n = 0 → snapLone Hs⌝ -∗ ⌜Robust.walNz (Hs.take n) = [] → snapLone Hs⌝ -∗
+        ⌜WalP1Gate.walBootOrAnchor γn.cl.bootLen Hs n⌝ -∗
         walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n -∗
         (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
           ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) -∗
@@ -186,7 +187,8 @@ theorem walU_lentImg_restBFR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
         Fs.osInv (L := atCtx L')) -∗
       crashed (hC := (atCtx L).goose_crashGS) ={⊤}=∗
       iprop(∃ Rd : Fs.Roots, WalU.dataIn L L' Q Rd ℓ.dd V') ∗ ∀ (Hs : WalHist) (n : Nat),
-        ⌜n = 0 → snapLone Hs⌝ -∗ ⌜WalP1Gate.walBootOrAnchor γn.cl.bootLen Hs n⌝ -∗
+        ⌜n = 0 → snapLone Hs⌝ -∗ ⌜Robust.walNz (Hs.take n) = [] → snapLone Hs⌝ -∗
+        ⌜WalP1Gate.walBootOrAnchor γn.cl.bootLen Hs n⌝ -∗
         walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n -∗
         (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
           ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) -∗
@@ -209,7 +211,7 @@ theorem walU_lentImg_restBFR (L L' : GooseLocalGS GF) (ℓ : WalU.WalLoc) (Q : F
   imodintro
   isplitl [Hin]
   · iexists h.R; iexact Hin
-  iintro %Hs %n %_ %hbo #Hhc Hfz HH #Hn
+  iintro %Hs %n %_ %_ %hbo #Hhc Hfz HH #Hn
   icases Hfz with ⟨%c, -, %hfz⟩
   obtain ⟨hcb, hmono, hnl, -⟩ := hfz
   iunfold walLentAt at Hl

@@ -698,8 +698,16 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             omega
           ihave #HSaveSnap := walSaveSnapCH_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ true uf1 _ true HF2z
             HF2i (HF2e true) $$ Hsti
-          wp_apply HSaveSnap $$ [$Hwo $Hrd $HM1 $Hm1 $HAU] as %err ⟨%Herr, Hwo, Hrd, -, %Hs0, ⟨-, Hwv⟩, #HsyS, #Hwrec⟩
+          wp_apply HSaveSnap $$ [$Hwo $Hrd $HM1 $Hm1 $HAU] as %err ⟨%Herr, Hwo, Hrd, -, %Hs0, ⟨-, Hwv, #HsLbS⟩, #HsyS, #Hwrec⟩
           subst Herr
+          -- (W02 the mark) the snapshot's record: a synced prefix that writes
+          ihave #HnzS : walSyncedNzK γ.walK.γs γ.wal.h $$ []
+          · iunfold walSyncedNzK
+            iexists Hs0 ++ [WalOpG.snap l.snap.Metadata' true]
+            iframe HsLbS
+            isplitr
+            · iExactEq HsyS; simp
+            · ipureintro; exact walNz_snoc_ne rfl
           ihave Hwt : rnWalTok γ r (1 : Qp).half $$ [Hwo]
           · iunfold rnWalTok; iexists _; iframe Hst Hwo
           wp_auto
@@ -735,9 +743,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               $$ Hdur Hwv HcLS Hdc Hsp Hrec [] Hbc
           · -- (#92 D22) the received snapshot's record synced by its `SaveSnap` (wal.go:1588)
             iintro %m0 %_
-            ihave H1 := WalFs.walSyncedLb_mono (W := γ.wal.h.W) γ.wal.h.dir γ.wal.h.γ.inc (Hs0.length + 1) 1
-              (by omega) $$ HsyS
-            iexact H1
+            iexact HnzS
           -- (v6 §2.2 step 2) over the history, through the owner's access law (`rnDurK_au_hist`)
           ihave HAU := rnDurK_au_hist γ.node γ.id γ.walK γ.wal.h _ _ $$ Hdur HAU
           -- (R2b-1 stage 4) the `Save` as the WAL contract's atomic update (`walSaveRn_spec`)
@@ -835,7 +841,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           iintro Hnc
           imod rnDurK_enter_law_holds γ.node γ.id γ.walK γ.wal.h _ _ γb Hs.length γ.nl _ _ qms (1 : Qp).half
               $$ Hdur Hnc Hlc1 Hlc2 Hwv Hsp [Hsynced] with ⟨Hnc, Hwv, Hbdrv, #Hsent, Hrun, #HhSy, #Hwlb⟩
-          · ileft; iexact Hsynced
+          · ileft; iframe Hsynced HnzS
           -- (I-W; G5, ledger d772f26b3d) the keep's commit bound raised to the synced prefix's commit
           -- (`rnDurK_commitLb.law`), at least the snapshot's index
           imod rnDurK_commitLb_law_holds γ.node γ.id γ.walK γ.wal.h _ (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)])
@@ -1639,7 +1645,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
               ⌜(∃ σ', walRead (Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]) = some σ') ∧
                 walLastHS Hs = p⌝))) $$ Hsti
         wp_apply HSave $$ [$Hwo $Hrd $HhsC $Hes $Hesw $HAU] as %err Hres
-        icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨-, Hwv, #Hop, -, %Hsv⟩, -, Hsync⟩ | ⟨%Herr, -, -⟩)
+        icases Hres with (⟨%Herr, Hwo, Hrd, %Hs, ⟨-, Hwv, #Hop, #HhLbB, %Hsv⟩, -, Hsync⟩ | ⟨%Herr, -, -⟩)
         rotate_left
         · -- (fork fix 0009) a refused oversized batch: `lg.Fatal`
           rcases err with ei | _
@@ -1666,12 +1672,22 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
         iapply (wp_ncfupd _ _ (by rfl))
         unfold ncfupd
         iintro Hnc
-        ihave Hcase : (letI := γ.wal.h.W; WalFs.walSyncedLb γ.wal.h.dir γ.wal.h.γ.inc (Hs.length + 1)) ∨
+        ihave Hcase : ((letI := γ.wal.h.W; WalFs.walSyncedLb γ.wal.h.dir γ.wal.h.γ.inc (Hs.length + 1)) ∗
+              walSyncedNzK γ.walK.γs γ.wal.h) ∨
             ((∃ hs0, monoListIdxOwn γ.walK.γs Hs.length (WalOpG.save hs0 [] : WalOp)) ∗
             ⌜∀ σ, ImgOk S (srvLE γ.srv L') σ → σ.commit ≤ uint.nat p'.Commit' →
               ImgOk S' (srvLE γ.srv (L' ++ ce)) σ⌝) $$ [Hsync]
         · by_cases hms : walMustSync Hs hs.toM (es.map EntryModel.toM)
-          · ileft; iapply Hsync; ipureintro; exact hms
+          · -- (W02 the mark) the batch's record must sync, so it writes: a synced prefix that writes
+            ihave #Hsy2 := Hsync $$ %hms
+            ileft
+            iframe Hsy2
+            iunfold walSyncedNzK
+            iexists Hs ++ [WalOpG.save hs.toM (es.map EntryModel.toM)]
+            iframe HhLbB
+            isplitr
+            · iExactEq Hsy2; simp
+            · ipureintro; exact walNz_snoc_ne (walWrites_of_mustSync hms)
           · iright
             have hes : es.map EntryModel.toM = [] :=
               Classical.byContradiction fun hne => hms (Or.inl hne)
