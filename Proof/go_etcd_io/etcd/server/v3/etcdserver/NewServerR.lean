@@ -158,7 +158,7 @@ theorem NewServer.wp_proofRG
     (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
-    (hTP : authSrvTPAt (GF := GF) (hG := hG) true)
+    (hTP : authSrvTPBuilt (GF := GF) (hG := hG))
     -- (step 6 of the auth-mode merge) what the uber-applier's contracts with auth on are built from
     (hKit : uberKitM (GF := GF) (hG := hG))
     (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
@@ -3507,7 +3507,7 @@ theorem NewServer.wp_proofRAt
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     -- (m5a) the token provider and auth store with auth on (`srv_auth_tp_on`, linked in `Results`)
-    (hTP : authSrvTPAt (GF := GF) (hG := hG) true)
+    (hTP : authSrvTPBuilt (GF := GF) (hG := hG))
     (hKit : uberKitM (GF := GF) (hG := hG))
     (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
     -- (R6, 2026-11-07, the `lean` merge) mvcc's API laws the boot uses (the store over its
@@ -3662,7 +3662,7 @@ theorem NewServer.wp_proofR
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     -- (m5a) the token provider and auth store with auth on (`srv_auth_tp_on`, linked in `Results`)
-    (hTP : authSrvTPAt (GF := GF) (hG := hG) true)
+    (hTP : authSrvTPBuilt (GF := GF) (hG := hG))
     (hKit : uberKitM (GF := GF) (hG := hG))
     (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
     -- (R6, 2026-11-07, the `lean` merge) mvcc's API laws the boot uses (the store over its

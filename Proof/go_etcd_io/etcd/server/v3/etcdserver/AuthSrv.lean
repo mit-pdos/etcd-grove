@@ -392,6 +392,13 @@ abbrev authSrvTPAtP (on : Bool) : Prop :=
           (∀ γa' : auth.AuthNames, M = .on γa' → γa'.rdy = γy) ∧ (on = false → M = .off)⌝ ∗
           authStoreKitP M tp) }}
 
+/-- Built servers use the simple token provider. The ordinary and lock-indexed
+kits make the same mode choice at fresh startup and restart. -/
+abbrev authSrvTPBuilt : Prop := authSrvTPAt (GF := GF) (hG := hG) true
+
+/-- The built-server provider with the store kit at the lock's `Pr`. -/
+abbrev authSrvTPBuiltP : Prop := authSrvTPAtP (GF := GF) (hG := hG) true
+
 end defs
 
 section proof

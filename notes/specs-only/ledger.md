@@ -56491,3 +56491,7 @@ The swap must first rebind PrB as in 7687128068.
 - **Not changed:** `SrvLent`, `specSnapM` and the ticket after a swap stay with codex-1.
 - **Decision:** codex-1 #92 7692968160 (`T : ApplyNames → RestartSeam`, `(K.withTickets (T γA)).modeAt`; `startOk`,
   `Start.spec` and `builtRF` together; default proof preserved), recorded before the edits.
+### 2026-12-14 · I-L · One token-provider premise per kit for built servers (#92)
+
+- Evidence. Every built-server constructor uses the same simple provider. The fresh and selected restart cores require the kit at Pr, while the older constructors take its specialization. The repeated literal mode choices in their signatures exceed the mode baseline.
+- Decision (zeldovich-codex-1). Define the two built-server premises together in AuthSrv. Use them at both the linked proofs and the consumers, keeping the underlying statements definitionally equal. Preserve the generic mode and off proofs and the checker's baseline.
