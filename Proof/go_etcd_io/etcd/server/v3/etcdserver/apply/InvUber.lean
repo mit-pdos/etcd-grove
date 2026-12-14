@@ -448,9 +448,7 @@ instance baseAuth_persistent (E : AEnv GF) (Ch : apply.KChan GF) (opts : Applier
     Persistent (baseAuth E Ch opts a) := by
   unfold baseAuth; infer_instance
 
-/-- `⅜`: the apply thread's share of the backend's claim-key ghost `γck` (lease timing stage B step 4, #84
-7519754546; `claimHalf`). -/
-def claimFrac38 : Qp := ⟨3 / 8, by grind⟩
+-- `claimFrac38`: `Chain.lean` (2026-12-14).
 
 /-- **The parked `⅛` of the backend's claim-key ghost** `E.γck` at the claim `c` (lease timing stage B step 4,
 #84 7519754546, ledger 2026-12-08): the five allocations' apply-thread `½` is split `⅜ + ⅛` where it becomes
@@ -539,7 +537,8 @@ def lpOk (E : AEnv GF) (lp : GoInterface) : IProp GF :=
       {{ (b : Bool), RET #b; ⌜claim ≠ W64 0 → b = decide (claim = cl)⌝ ∗ claimHalf E cl ∗ lrOwn E }}) ∗
     □ (∀ (member cl : w64) (B : mvcc.KBReal) (Pre Q Post : IProp GF) (q : Qp) (L T : List w64),
       {{ ⌜uint.Z cl + 1 < 2 ^ 64⌝ ∗ claimHalf E cl ∗ lrOwn E ∗ E.BkTie B ∗ mvcc.api.hookIs B E.f ∗ bkWT B ∗ bkWT B ∗ bkRT B ∗
-          srvApi.csContractA (E.Pk B) E.f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗
+          -- (2026-12-14, #84 7703922381) the lease-primary write's contract: the claim put before the close
+          cPreLP (E.Pk B) E.f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) B E.γck ∗
           lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
           -- (S5c, pg19) the claim's evidence at the image's live set `T`, which is the lent share's in a cluster
           -- that grants leases

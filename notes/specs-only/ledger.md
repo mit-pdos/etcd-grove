@@ -56982,4 +56982,13 @@ The swap must first rebind PrB as in 7687128068.
   `apply.claimHalf`, `apply.lpOk`, `apply.kvOwnPre`, `apply.kvOwnPreO`/`cPreK`: 4 each (`NewPeerHandler_dist`,
   `Serve_dist`, `rangeStream`, `leaseTimeToLive` `wp_proof`s, through `isServerReadM → srvReadFieldsAtM → srvKVInvsU →
   srvUberOn → apply.uberKVC`). A new `apply.AEnv` field: 13. These go to coordinator-E (#84) before any edit.
-- **Decision**: pending (codex-1 for the shape, coordinator-E for the reaching definitions).
+- **Decision**: approved, coordinator-E #84 7703922381 (codex-1 for the shape, 7703717656): items (1) `claimHalf` drops
+  `claimPark`, (2) `kvOwnPre`/`kvOwnPreO` carry the LP contract, (3) `lpOk` takes it; conditions: a `PolClos` pre/post split
+  on the four axioms shows the changed definitions only in preconditions; the producer (`srv_uber_kit_on`/`member_boot_dist`)
+  stays proved with baseline axioms; `etcd_robust.spec`'s closure unchanged. The `AEnv` fallback is not accepted.
+- **As built** (p2-claim): `claimNum`/`claimOfP` moved unchanged to `etcdserver/ClaimNum.lean` (with `claimPutS`, new);
+  `claimFrac38` moved to `apply/Chain.lean`; new `apply.lpCl` (the accessor on `Q`: under the lock at `st`, from the
+  thread's `⅜` at `c`, `claimOfP st.S = c`, the hook keys' half and the other `⅝`; after a put of bytes with claim `c + 1`,
+  some `Qd` whose close takes the thread's `⅜` at `c + 1` and gives back `P ∗ Post` and the share), `apply.cPreLP` (`Pre ∗
+  hookRun ∗ lpCl`), `apply.cPreKL` (the selection: `cPreLP` at `v3 ∧ LeasePrimary`, else `cPreK`); `kvOwnPre` holds
+  `cPreKL`, `bkToks` the same selection of its close; `lpOk`'s `ApplyLeasePrimary` triple takes `cPreLP`.
