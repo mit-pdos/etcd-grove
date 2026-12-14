@@ -7,6 +7,7 @@ Restore can temporarily carry the MVCC mirror and the revision together. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterBatchClose
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSnapshot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyCmpArmOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BatchWrites
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.CompactArm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyRec
@@ -350,29 +351,40 @@ theorem crContractBkToks (E : apply.AEnv GF)
     (γ : ApplyNames) (q : Qp) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
     (st : ApplyState) (A : List EntryModel) (m : EntryModel)
     (ci : Loc) (TM : MetaCI → IProp GF) (rt : w64) (b : GoInterface)
-    (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (d : mvcc.KBReal) (rev : w64) (hf : E.f ≠ func.nil)
+    (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (d : mvcc.KBReal) (hf : E.f ≠ func.nil)
     (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z m.index)
     (hk : uint.Z m.index = uint.Z st.p + 1)
-    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
-    (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A)
-    (hrev : crevOf γr.kv (A ++ [m]) = apply.cmpRevAfter (crevOf γr.kv A) rev)
+    (ht : m.typ = W32 0) (hne : m.data ≠ []) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
     (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be)
     (hd : E.BkTie = srvBkTie d) (hpk : E.Pk d = batchLockInv γ (withWrites γ lw TM))
     (Ch : apply.KChan GF) (hloan : Ch.loan = true)
     (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (T : List w64)
     (X : apply.Outcome → Prop) (claim : w64)
-    (hkind : apply.dispatchKind rq = .compaction) (hs : rq.compaction = some rev) :
+    (hdec : apply.irrDecode m.data = some rq) (hcp : compactPropOk rq) :
     let Pre := iprop(applyThreadQ γ q st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
           ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
             uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗ □ Trip m.index m.term rt ∗ unbumpWit lw)
     let Post := iprop(applyThreadQ γ q ⟨m.index,m.index,m.index,false⟩ ∗
       ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ unbumpWit lw)
     let M := withWrites γ lw TM
-    apply.bkWT d ∗ apply.bkRT d ∗ inv applyN (consInv γ TRow.triv (crLink γr lw k0 γil)) ∗
+    apply.bkWT d ∗ apply.bkRT d ∗ kvInv γr.raft γr.kv ∗ inv applyN (consInv γ TRow.triv (crLink γr lw k0 γil)) ∗
       srvLatePub lw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ hookAt Trip q γ ci cl M lw #E.f ⊢
-      ∃ Q : IProp GF, apply.bkToks true E Ch c rq log T X Pre Q Post claim apply.bkRd := by
+      |={⊤}=> ∃ Q : IProp GF, apply.bkToks true E Ch c rq log T X Pre Q Post claim apply.bkRd := by
   intro Pre Post M
-  iintro ⟨Hwt,Hrt,#Hinv,#Hpub,#HL,#Hhook⟩
+  iintro ⟨Hwt,Hrt,#Hkv,#Hinv,#Hpub,#HL,#Hhook⟩
+  have hkind := hcp.1.1
+  obtain ⟨rev, hs, -⟩ := hcp.1.2
+  have hid := kvModel_snoc_cmp γr.kv A m rq hdec hcp
+  have hiI := noRestChange γr k0 A m rq ht hne hdec (by rw [hkind]; unfold keepsRest; decide)
+  -- The log fold dispatches through the initial chain. The KV invariant
+  -- excludes a corrupt wrapper, which would stop before the backend.
+  imod kvInvOn_ch0 γr.raft γr.kv $$ Hkv with %hch
+  have hrev : crevOf γr.kv (A ++ [m]) = apply.cmpRevAfter (crevOf γr.kv A) rev := by
+    rw [crevOf_snoc]
+    unfold kvCrevEntry
+    rw [ite_eq_left ht, ite_eq_right hne, hdec, decide_eq_true hv]
+    simp [apply.dispatchCrev, hkind, hch, hs, apply.alarmChain, apply.baseChain, apply.chainCompacts]
+  imodintro
   let Q := iprop(hookDone γ M ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
     ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false)
   iexists Q
