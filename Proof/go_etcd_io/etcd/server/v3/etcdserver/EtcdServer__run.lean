@@ -1558,7 +1558,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   -- `leases := <-expiredLeaseC` (the lease-expiry plan's X1, 2026-11-04; until then dead in every
   -- mode): a slice of expired leases under the server's grant guard (`lessorOk`), so the cluster
   -- grants leases and the deployment never enables auth (`ρ.kv.au = false`); by the lease mode (`lease.runCfg`): `none` grants none (dead),
-  -- `mono` lets none expire (dead: `leasesNoExpiry`), `revocable` revokes them
+  -- `mono` lets none expire (dead: the payload's `¬ N` against `runCfg`'s `N`), `revocable` revokes them
   -- (`revokeExpiredLeases`, through the open premise `srvRevokeOpen`)
   iapply BigAndL.bigAndL_cons.2
   isplit
@@ -1572,10 +1572,11 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     inext
     iintro %ls ⟨%Hnx, #Hls⟩
     -- (auth-lease S3c; no-mode N3 m5a: keyed on the deployment's auth setting `ρ.kv.au`, the fields' grant
-    -- guard `lessorOk E.lg ρ.kv.au`) the deployment never enables auth, from the payload's `¬ leasesNoExpiry`
-    -- and the slice's guard
-    ihave %Hg := srvGrantGuard_expired_off E.lg ρ.kv.au ls (N := lease.leasesNoExpiry) $$ []
-    · iframe Hls; ipureintro; exact Hnx
+    -- guard `lessorOk E.lg ρ.kv.au`) the deployment never enables auth, from the payload's `¬ N`
+    -- and the slice's guard (generic in the lessor's no-expiry condition `N`, #90 D1 (a) P3b C2b)
+    ihave %Hg : ⌜E.lg = true ∧ ρ.kv.au = false⌝ $$ []
+    · iapply srvGrantGuard_expired_off E.lg ρ.kv.au ls
+      iframe Hls; ipureintro; exact Hnx
     ihave %Hlgt := isServerC_lm C s γ ci TM E ρ γr $$ Hsrv
     obtain ⟨mo, Hmo⟩ := Hslg
     cases mo with
