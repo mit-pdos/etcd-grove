@@ -53936,3 +53936,29 @@ Decision: recorded (lead rules: no approval for untrusted changes).
   context supplies its own predicate. No change to the claim or lease mode.
 - Decision recorded for W02, #92 comments 7686091467, 7686152043 and
   7686172083. Check the ordinary caller, generated link and trust reports.
+
+### 2026-12-14 · I-L · D67 lead 26: the installed rest predicate through the built rows and startup
+
+- Spec: `srvBuiltRCL`, `isServerBuiltCL` and `isServerRunCL` (AuthCompRowsL), and
+  `EtcdServer.Start.spec`, `start.spec`, `run.spec` and `applyAll.specSnapM`.
+- Defect: the fresh core now builds `srvBuiltGF` with the backend at the installed predicate
+  `srvPr ρ.rd k0 γA.ph.ls` (`PrW`, lead 25). The restart's built row, the startup specs and
+  the run loop fix `srvFieldsBuilt`/`isServerC` at the default `PrW := True`. `isBackendS`
+  cannot be weakened to `True`, so `FreshBuiltRF` cannot reach `Start`.
+- Evidence: `FreshBuiltRF.srvBuiltRCL_of_gapF` gets `srvBuiltGF … (PrW := srvPr …)`.
+  `EtcdServer__start:125,488` converts `srvFieldsBuilt` into `srvFieldsAtM`, which already
+  takes `PrW`. The apply specs already take `prs` beside `links`: `apply.specAt`,
+  `applyEntries.specBatchAt` and `applyAll.specBatch` (77e70a3d93f).
+- Change:
+  - `srvBuiltRCL`/`isServerBuiltCL`/`isServerRunCL` take a trailing `(PrW := fun _ => True)`
+    after `Lk`. It goes into `srvFieldsBuilt` and `isServerC`.
+  - agy-1 then appends `(q : Qp := 1/2)` after it (agreed on #92 7686830212).
+  - `run.spec`, `start.spec`, `Start.spec` and `applyAll.specSnapM` take
+    `prs : ReadNames → Nat → GName → GMap GoString BktData → IProp GF`, defaulting to
+    `fun _ _ _ _ => True`, after `links`, as `applyAll.specBatch` does. Each instantiates
+    `PrW := prs γr k0 γ.ph.ls`.
+  - The proofs are generic in `prs`. The existing callers and Links stay at the default.
+- Polarity: at the default every row is unchanged by definition. `Start.spec` is in theorem
+  A's closure (`start.law`), so a ClosureChk and PolClos68 run on the moved rows.
+- Decision: D67 lead 26, recorded before the edit. No new premise and no new law. The fresh
+  path instantiates `prs := fun γr k0 ls => srvPr γr k0 ls`.
