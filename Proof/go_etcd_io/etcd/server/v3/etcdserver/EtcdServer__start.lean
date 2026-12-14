@@ -476,7 +476,7 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     iexact Hslot
   -- the views `run` needs
   ihave #HkviM := (srvKVInvsM_C (GF := GF) C s E γr).2 $$ Hkvi
-  ihave #Hsrv : isServerC C s γ ci TM E { ρ with wait := γw } γr $$ []
+  ihave #Hsrv : isServerC C s γ ci TM E { ρ with wait := γw } γr NX $$ []
   · iunfold isServerC
     iframe Hci
     isplitr

@@ -43,7 +43,7 @@ set_option maxHeartbeats 4000000 in
 /-- **`applyAll.specSnapM`** (F9; P6.3; R2d'a task 4 and swap batch 2, 2026-11-06): both auth
 modes, at the split index (until the swap two proofs, `wp_proofSnap` off and `wp_proofSnapM` on,
 over the first-start statement). -/
-theorem EtcdServer.applyAll.wp_proofSnapM
+theorem EtcdServer.applyAll.wp_proofSnapM {NX : Prop}
     (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) none)
     (hAE : EtcdServer.applyEntries.specNil (GF := GF) (hG := hG))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
@@ -73,7 +73,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     -- (keepfix (c) step 1) the raft term's guard and `SetRaftTerm`
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
-    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) none := by
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) none NX := by
   intro s γ ci TM E ρ γr b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
     sa ag r0 rtm hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega

@@ -1788,10 +1788,10 @@ theorem EtcdServer.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     -- (no-mode N3 m5a, 2026-12-06) the auth store's `Close` (the stop closes it at `.on γa`)
     [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions]
     (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)) :
-    EtcdServer.run.spec (GF := GF) (hG := hG) :=
-  EtcdServer.run.wp_proofG none srvImgNone hSStop hRStop
-    (stop_cleanup_image hCl hOn hSave hPut hUR hID hName hSafe hRdS hCR hStop hj Hp Hr hTP hAC) hAA.1
-    hAA.2
+    EtcdServer.run.spec (GF := GF) (hG := hG) := fun {NX} =>
+  EtcdServer.run.wp_proofG (NX := NX) none srvImgNone hSStop hRStop
+    (stop_cleanup_image (NX := NX) hCl hOn hSave hPut hUR hID hName hSafe hRdS hCR hStop hj Hp Hr hTP hAC)
+    (hAA (NX := NX)).1 (hAA (NX := NX)).2
     hLg hGI hGT hFifo
     hGL hSL hIL hN hBL hLD hKL hGCI hSCI hRS hRA hNJ hSch
 

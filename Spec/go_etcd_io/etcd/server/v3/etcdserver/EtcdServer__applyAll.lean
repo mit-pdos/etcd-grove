@@ -450,10 +450,10 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none) (NX : 
 /-- **`applyAll`'s spec** (J8b, 2026-11-01): both cases, a batch of entries (`specBatch`) and a
 snapshot payload, for the link; (the auth component's stage 2, 2026-11-04) both in the server's auth
 mode (`specSnapM`; until then `specSnap`, the off case, deleted with the run swap, R2d'a swap
-batch 5). -/
+batch 5); (#90 D1 (a) P3b C2n) at every lease premise `NX`, as `run.spec`. -/
 abbrev EtcdServer.applyAll.spec : Prop :=
-  EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) ∧
-    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) none
+  ∀ {NX : Prop}, EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) none NX ∧
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) none NX
 
 end spec
 
