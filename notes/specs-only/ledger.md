@@ -57394,3 +57394,8 @@ The swap must first rebind PrB as in 7687128068.
 
 - Before edits at 8af5480a02d. crContractBkToks currently asks the server for the log, rest image and compaction revision equalities. The hook caller has the decoded normal entry and kvInv. Use those to derive the equalities before entering Apply. In particular dispatchCrev requires that the chain reaches the backend. A corrupt chain cannot be assumed to do so.
 - Change only the untrusted producer proof in WriterCompact. No uses elsewhere, no Go, Spec, shared invariant or trusted statement edits. Keep crContract parametric and use the actual caller's evidence at crContractBkToks.
+
+### 2026-12-14 · I-L · Thread the writer choice through the server's Apply window (#92 7708093108)
+
+- Before edits at cc56250a980. The previous proof passed a fixed ordinary channel to Apply_specRec_win even though Apply.spec_rec quantifies over the channel. Allow the caller to supply the same channel for its revision share and tokens. Keep srvUberBase and applierFor unchanged as both ignore the loan choice.
+- Add a default-false proof parameter to srvApplyKVOn and its Stage 1 normal-entry contract. Preserve the original server path and its callers at false. No edit to the Go program, Spec tree, trust assumptions or top-level theorem. Pre-edit srvApplyKVOn and applyKV have zero hits among 191 axioms. Check the producer and reach again before integration.
