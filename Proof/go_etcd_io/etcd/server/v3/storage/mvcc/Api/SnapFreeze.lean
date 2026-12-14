@@ -223,16 +223,17 @@ theorem writerInv_freezeNL (s : Loc) (γ : StoreNames) (a : api.AbsNames) (h : �
 
 /-- **Thawing the writer without a later credit** (`writerInv_thaw`'s, the taken state given back
 under the later). -/
-theorem writerInv_thawNL (s : Loc) (γ : StoreNames) (a : api.AbsNames) (h : γ.api = a)
+theorem writerInv_thawNLAt (E : CoPset) (hw : ↑writerN ⊆ E)
+    (s : Loc) (γ : StoreNames) (a : api.AbsNames) (h : γ.api = a)
     (dq : DFrac) (o : StoreObjs) :
     ⊢ writerInv (GF := GF) s γ -∗ ▷ writerTaken s γ -∗ ghostVar a.frz (1 : Qp).half true -∗
-      curAt γ dq o ={⊤}=∗ api.shareTok a 1 ∗ curAt γ dq o := by
+      curAt γ dq o ={E}=∗ api.shareTok a 1 ∗ curAt γ dq o := by
   have : Inhabited PhysNames := ⟨γ.phys⟩
   have : Inhabited StoreObjs := ⟨o⟩
   iintro #Hi HT Hfz Hpin
   iunfold writerInv at Hi
-  imod inv_acc (E := ⊤) (N := writerN) (P := writerInvBody (GF := GF) s γ)
-    (by exact CoPset.subseteq_top) $$ Hi with ⟨HP, Hclose⟩
+  imod inv_acc (E := E) (N := writerN) (P := writerInvBody (GF := GF) s γ)
+    hw $$ Hi with ⟨HP, Hclose⟩
   iunfold writerInvBody at HP
   icases HP with (⟨%p, %o', >Hc, HP⟩ | ⟨-, -, -, >Hfz'⟩)
   rotate_left 1
@@ -259,6 +260,12 @@ theorem writerInv_thawNL (s : Loc) (γ : StoreNames) (a : api.AbsNames) (h : γ.
     · iapply (slotFl_some h 1 false).2; iexact Hfz
     iunfold writerTaken at HT; iexact HT
   imodintro; iframe HF Hpin
+
+theorem writerInv_thawNL (s : Loc) (γ : StoreNames) (a : api.AbsNames) (h : γ.api = a)
+    (dq : DFrac) (o : StoreObjs) :
+    ⊢ writerInv (GF := GF) s γ -∗ ▷ writerTaken s γ -∗ ghostVar a.frz (1 : Qp).half true -∗
+      curAt γ dq o ={⊤}=∗ api.shareTok a 1 ∗ curAt γ dq o :=
+  writerInv_thawNLAt ⊤ CoPset.subseteq_top s γ a h dq o
 
 section realKb
 variable (γ : StoreNames) (d : KBReal) (hk : γ.kb = some d)
@@ -307,9 +314,10 @@ theorem kbRegRight_quarters (γ : StoreNames) (d : KBReal) (hk : γ.kb = some d)
 is: lent already is excluded by the unfrozen flag). The checked-in state's registration, done or
 pending: pending, its writer's resource taken out with a quarter of the right to register, the
 invariant left lent (`regLent`). No later credit. -/
-theorem writerInv_freezeR (s s' : Loc) (γ : StoreNames) (a : api.AbsNames) (h : γ.api = a)
+theorem writerInv_freezeRAt (E : CoPset) (hw : ↑writerN ⊆ E) (hr : ↑regN ⊆ E ∖ ↑writerN)
+    (s s' : Loc) (γ : StoreNames) (a : api.AbsNames) (h : γ.api = a)
     (d : KBReal) (hk : γ.kb = some d) (dq : DFrac) (o : StoreObjs) :
-    ⊢ writerInv (GF := GF) s γ -∗ writerReg s' γ -∗ api.shareTok a 1 -∗ curAt γ dq o ={⊤}=∗
+    ⊢ writerInv (GF := GF) s γ -∗ writerReg s' γ -∗ api.shareTok a 1 -∗ curAt γ dq o ={E}=∗
       curAt γ dq o ∗
       ((▷ (writerL s γ ∗ writerReg s γ) ∗ ghostVar a.frz (1 : Qp).half.half true ∗
           (storeRegd s' γ ∗ ghostVar a.frz (1 : Qp).half.half true ∨ regTaken γ ∗ writerRes s' γ)) ∨
@@ -318,8 +326,8 @@ theorem writerInv_freezeR (s s' : Loc) (γ : StoreNames) (a : api.AbsNames) (h :
   have : Inhabited StoreObjs := ⟨o⟩
   iintro #Hi #Hrg HF Hpin
   iunfold writerInv at Hi
-  imod inv_acc (E := ⊤) (N := writerN) (P := writerInvBody (GF := GF) s γ)
-    (by exact CoPset.subseteq_top) $$ Hi with ⟨HP, Hclose⟩
+  imod inv_acc (E := E) (N := writerN) (P := writerInvBody (GF := GF) s γ)
+    hw $$ Hi with ⟨HP, Hclose⟩
   iunfold writerInvBody at HP
   icases HP with (⟨%p, %o', >Hc, HP⟩ | ⟨-, -, >HFr, -⟩)
   rotate_left 1
@@ -352,8 +360,8 @@ theorem writerInv_freezeR (s s' : Loc) (γ : StoreNames) (a : api.AbsNames) (h :
     imodintro; iframe Hpin; iright; iframe Hfz2 HK
   -- checked in: the registration's invariant, while the flag is down
   iunfold writerReg at Hrg
-  imod inv_acc (E := ⊤ \ ↑writerN) (N := regN) (P := iprop(storeRegd (GF := GF) s' γ ∨
-    kbRegRight γ.kb ∗ writerRes s' γ ∨ regLent γ)) (by solve_ndisj) $$ Hrg with ⟨HR, HRclose⟩
+  imod inv_acc (E := E \ ↑writerN) (N := regN) (P := iprop(storeRegd (GF := GF) s' γ ∨
+    kbRegRight γ.kb ∗ writerRes s' γ ∨ regLent γ)) hr $$ Hrg with ⟨HR, HRclose⟩
   ihave HR : ◇ iprop(storeRegd (GF := GF) s' γ ∨ kbRegRight γ.kb ∗ writerRes s' γ ∨ regLent γ) $$ [HR]
   · iapply Timeless.timeless; iexact HR
   imod HR with HR
@@ -388,6 +396,15 @@ theorem writerInv_freezeR (s s' : Loc) (γ : StoreNames) (a : api.AbsNames) (h :
     · iapply (ghostVar_split_half (GF := GF) a.frz 1 true).2; iframe Hfz1
       iapply (ghostVar_split_half (GF := GF) a.frz (1 : Qp).half true).2; iframe Hfz2 Hfz3
     exact absurd Hv.1 (Qp_one_add_not_le _)
+
+theorem writerInv_freezeR (s s' : Loc) (γ : StoreNames) (a : api.AbsNames) (h : γ.api = a)
+    (d : KBReal) (hk : γ.kb = some d) (dq : DFrac) (o : StoreObjs) :
+    ⊢ writerInv (GF := GF) s γ -∗ writerReg s' γ -∗ api.shareTok a 1 -∗ curAt γ dq o ={⊤}=∗
+      curAt γ dq o ∗
+      ((▷ (writerL s γ ∗ writerReg s γ) ∗ ghostVar a.frz (1 : Qp).half.half true ∗
+          (storeRegd s' γ ∗ ghostVar a.frz (1 : Qp).half.half true ∨ regTaken γ ∗ writerRes s' γ)) ∨
+        ghostVar a.frz (1 : Qp).half true ∗ ▷ (writerKey γ ∗ wDep γ ∗ storeRegd s γ)) :=
+  writerInv_freezeRAt ⊤ CoPset.subseteq_top (by solve_ndisj) s s' γ a h d hk dq o
 
 /-- **The lent registration given back** (the thaw's first step): the freezer's quarter of the
 right to register and the writer's resource it took make the registration pending again, the
@@ -459,13 +476,34 @@ theorem vd_of_cut (P : backend.BParams) (hsb : P.SB keyName = true) (hhb : P.HB 
 section observers
 open backend
 
+
+/-- The timer needs to recover the same linear resources at thaw, without
+a later credit. A discrete index suffices. An open transaction owns the
+writer key. A checked-in writer pins the log and revision and, while its
+registration is pending, the physical view and compaction records. -/
+abbrev FrozenIndex := Option (Log × Int × Option (backend.VData × backend.FkVals × backend.VData))
+
+abbrev PendingView := VData × FkVals × VData
+def pendingRead (d : KBReal) (v : PendingView) : IProp GF :=
+  iprop(ghostVar d.γB.view (1 : Qp).half.half.half.half.half v.1 ∗
+    ghostVar d.γB.fkd (1 : Qp).half.half v.2.1 ∗ ghostVar d.γB.dls (1 : Qp).half.half v.2.2)
+def frozenRead (s s' : Loc) (γ : StoreNames) (d : KBReal) (p : FrozenIndex) : IProp GF :=
+  match p with
+  | none => iprop((ghostVar γ.wk (1 : Qp).half () ∗ dghostVar d.gx DFrac.discard (some (s,γ))) ∗ emp)
+  | some (L,c,u) =>
+    let P := match u with
+      | none => iprop(ghostVar (GF := GF) γ.wv (1 : Qp).half.half L ∗
+          ghostVar γ.rcv (1 : Qp).half.half c ∗ dghostVar d.gx DFrac.discard (some (s',γ)))
+      | some v => pendingRead d v
+    iprop(P ∗ (api.absPart γ.api (1 : Qp).half.half L c ∗ idxCert γ.idx L))
+
 /-- I-L. Both observers can check the read buffer and the compaction records.
 Only split the three ghost variables that pin these physical observations.
 The remaining resources stay with the continuation that thaws the writer. -/
 private theorem snapObs_writerRes_split (s : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb = some d)
     (hc : d.cm = true) (L : Log) (c : Int) (frac : Qp) :
     writerRes (GF := GF) s γ ∗ ghostVar γ.wv frac L ∗ rcvW γ frac c ⊢
-    ∃ P : IProp GF, ⌜Timeless P ∧ ∀ (vd X : VData) (v : FkVals),
+    ∃ P : IProp GF, ⌜(∃ v, P = pendingRead d v) ∧ Timeless P ∧ ∀ (vd X : VData) (v : FkVals),
       P ∗ viewAtD d.γB d.P vd X ∗ dlsOwn d.γB X ∗ fkdOwn d.γB v ⊢ ⌜snapObsOk L c vd v⌝⌝ ∗ P ∗ P ∗
       (P -∗ P -∗ writerRes s γ ∗ ghostVar γ.wv frac L ∗ rcvW γ frac c) := by
   iintro ⟨HW, Hwv, Hrc⟩
@@ -495,7 +533,7 @@ private theorem snapObs_writerRes_split (s : Loc) (γ : StoreNames) (d : KBReal)
   iexists P
   isplitr
   · ipureintro
-    refine ⟨by unfold P; infer_instance, ?_⟩
+    refine ⟨⟨(lv,f,X),rfl⟩, by unfold P; infer_instance, ?_⟩
     intro vd X' v
     unfold P
     iintro ⟨⟨Hb, Hf, Hd⟩, Hva, Hdl, Hfk⟩
@@ -565,7 +603,7 @@ theorem snapObs_writerRes (s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb 
       ⌜snapObsOk L c vd v⌝ := by
   iintro ⟨HW, Hwv, Hrc, Hva, Hdl, Hfk⟩
   icases snapObs_writerRes_split s' γ d hk hc L c (1 : Qp).half $$ [$HW $Hwv $Hrc] with ⟨%P, %hP, Hp, -⟩
-  iapply hP.2 vd X v $$ [$Hp $Hva $Hdl $Hfk]
+  iapply hP.2.2 vd X v $$ [$Hp $Hva $Hdl $Hfk]
 
 /-- I-L. Two independent observations of the frozen writer, with a
 continuation that restores its original resources. Keep the abstract
@@ -575,7 +613,7 @@ theorem snapFrozen_split (s s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb
     let A := if b then iprop(api.absPart (GF := GF) γ.api (1 : Qp).half.half σ.log σ.crev ∗
       idxCert γ.idx σ.log) else iprop(emp)
     snapFrozen (GF := GF) s s' γ σ b ⊢
-      ∃ P : IProp GF, ⌜Timeless P ∧ ∀ (vd X : VData) (v : FkVals),
+      ∃ P : IProp GF, ⌜(∃ i, iprop(P ∗ A) = frozenRead s s' γ d i) ∧ Timeless P ∧ ∀ (vd X : VData) (v : FkVals),
         P ∗ lateW d.gx ∗ viewAtD d.γB d.P vd X ∗ dlsOwn d.γB X ∗ fkdOwn d.γB v ⊢
           ⌜b = true ∧ snapObsOk σ.log σ.crev vd v⌝⌝ ∗
         P ∗ P ∗ A ∗ (P -∗ P -∗ A -∗ snapFrozen s s' γ σ b) := by
@@ -591,7 +629,7 @@ theorem snapFrozen_split (s s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb
     iexists P
     isplitr
     · ipureintro
-      refine ⟨by unfold P; infer_instance, ?_⟩
+      refine ⟨⟨none, rfl⟩, by unfold P; infer_instance, ?_⟩
       intro vd X v
       unfold P lateW
       iintro ⟨⟨Hwk, #Hreg⟩, Hw, -⟩
@@ -626,7 +664,7 @@ theorem snapFrozen_split (s s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb
       iexists P
       isplitr
       · ipureintro
-        refine ⟨by unfold P; infer_instance, ?_⟩
+        refine ⟨⟨some (σ.log,σ.crev,none),rfl⟩, by unfold P; infer_instance, ?_⟩
         intro vd X v
         unfold P lateW
         iintro ⟨⟨Hw, Hr, #Hid⟩, HW, Hva, Hdl, Hfk⟩
@@ -638,7 +676,7 @@ theorem snapFrozen_split (s s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb
         ihave Hrc := (rcvW_some γ d hk hc q σ.crev).2 $$ Hr
         icases snapObs_writerRes_split s' γ d hk hc σ.log σ.crev q $$ [$Hwr $Hw $Hrc]
           with ⟨%Q, %hQ, Hq, -⟩
-        ihave %ho := hQ.2 vd X v $$ [$Hq $Hva $Hdl $Hfk]
+        ihave %ho := hQ.2.2 vd X v $$ [$Hq $Hva $Hdl $Hfk]
         ipureintro; exact ⟨trivial, ho⟩
       ihave Hr := (rcvW_some γ d hk hc _ σ.crev).1 $$ Hr
       icases (ghostVar_split_half (GF := GF) γ.wv (1 : Qp).half σ.log).1 $$ Hw with ⟨Hw1, Hw2⟩
@@ -660,10 +698,11 @@ theorem snapFrozen_split (s s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb
       iexists P
       isplitr
       · ipureintro
-        refine ⟨hP.1, ?_⟩
+        obtain ⟨⟨v,rfl⟩,ht,ho⟩ := hP
+        refine ⟨⟨some (σ.log,σ.crev,some v),rfl⟩,ht,?_⟩
         intro vd X v
         iintro ⟨Hp, -, Hva, Hdl, Hfk⟩
-        ihave %ho := hP.2 vd X v $$ [$Hp $Hva $Hdl $Hfk]
+        ihave %ho := ho vd X v $$ [$Hp $Hva $Hdl $Hfk]
         ipureintro; exact ⟨trivial, ho⟩
       isplitl [H1]; · iexact H1
       isplitl [H2]; · iexact H2
@@ -687,7 +726,7 @@ theorem snapObs (s s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb = some d
       backend.dlsOwn d.γB X ∗ backend.fkdOwn d.γB v ⊢ ⌜b = true ∧ snapObsOk σ.log σ.crev vd v⌝ := by
   iintro ⟨HFR, HW, Hva, Hdl, Hfk⟩
   icases snapFrozen_split s s' γ d hk hc σ b $$ HFR with ⟨%P, %hP, Hp, -⟩
-  iapply hP.2 vd X v $$ [$Hp $HW $Hva $Hdl $Hfk]
+  iapply hP.2.2 vd X v $$ [$Hp $HW $Hva $Hdl $Hfk]
 
 end observers
 

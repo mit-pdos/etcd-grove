@@ -56466,6 +56466,12 @@ The swap must first rebind PrB as in 7687128068.
 - Evidence. Both restart open branches already prove γA.rd = rd in bootBackendRowsRXQ. The concrete member uses rd = true. stagePr_snapCreate needs that fact at the current apply names before the ticket in flight is consumed. The server environment only proves one direction from read mode to auth mode.
 - Decision (zeldovich-codex-1). Carry the proved equality in selectedQd and the member ticket. Keep it across directory probing, ordinary progress, snapshot take and durable replacement. ApplyNames.withPh preserves the equality by definition. Give the reader access while preserving the linear ticket for install. Keep the default store and the tracked theorem unchanged.
 
+### 2026-12-14 · I-L, I-S · Share the frozen writer with a concurrent commit (#92)
+
+- Evidence. The snapshot needs the whole backend token to freeze the writer. The live timer normally holds a quarter to inspect that writer. Holding the whole token across the call would leave the timer without its justification for a commit inside the call. A prototype checked the exchange on the snapshot WP and the timer read at the bbolt mask.
+- Decision (zeldovich-codex-1). Use an invariant under the MVCC namespace to exchange the quarter for a reusable observation of the frozen writer. An agreeing phase identifies the exact observation at thaw. Keep the writer and registration namespaces available while exchanging. Reuse the same freeze and thaw argument at shutdown. Retain the ordinary whole-share snapshot and stop contracts, the tracked theorem and all trusted statements.
+- Reach before the change at 4ac6ec52a3d. No hits for the affected proof helpers from etcd_robust.spec, NewServer.wp_proofRCoreSel, newServer_law_imageSel, restartWalk_imgSel_of_hyps or the 191 imported Perennial axioms.
+
 ### 2026-12-14 · I-L, I-S · Retain retirement of the selected outgoing writer (#92)
 
 - Evidence. The successful directory sync in bornInstall_openCommit returns srvRetired ρ0 beside the outgoing guard. bornInstall_open_sel discards it. Restore needs the old backend's whole share after SetBackend, and withdrawing the borrowed quarter requires retirement of that exact writer. The rollback arm still owns a live writer.
