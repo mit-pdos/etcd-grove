@@ -69,12 +69,22 @@ local macro "start_info" : tactic => `(tactic| (
   · iframe #
   (try wp_auto)))
 
+/-- (ledger "Amendment D1 start at the families") `srvFieldsBuilt_persistent` at any meta family `TMs` and any
+persistent hook triple `HkS` (local: `start.wp_proofLinkF`'s `#Hfb`). -/
+private instance srvFieldsBuilt_persistentF (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γk : KVNames) (γr0 : SrvRaft) (lw : GName) (v : SrvFields)
+    (PrW : GMap GoString backend.BktData → IProp GF)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
+    [hHk : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
+    Persistent (srvFieldsBuilt s γ ci cl TM E γk γr0 lw v PrW TMs HkS) := by
+  unfold srvFieldsBuilt; infer_instance
+
 /-- (ledger "Amendment D1 start at the families") **`start`'s meta-snapshot law at the defaults**: the built row's
 meta-snapshot is `run`'s at every generation's family (one family) and the seed is `True`. -/
 theorem startMSLaw_default (cl : Cluster) (γ : ApplyNames) (γn : RNNames GF) :
     srvMetaSnap (GF := GF) cl γ ⊢
-      (∀ tag : Option Nat, srvMetaSnap cl γ ((fun cl _ => @metaTMR _ _ _ _ _ cl) cl tag)) ∗
-        (fun (_ : ApplyNames) (_ : RNNames GF) => iprop(True)) γ γn := by
+      (∀ _tag : Option Nat, srvMetaSnap (GF := GF) cl γ (@metaTMR _ _ _ _ _ cl)) ∗ iprop(True) := by
   iintro #H
   isplitr
   · iintro %_; iexact H
@@ -86,15 +96,15 @@ set_option maxHeartbeats 0 in
 component `C`; until then `wp_proofOff` and `wp_proofOn`, one per mode): the views at `C.isOn`,
 the read side from the component's row (`acRes_read`), the compactor's run with auth off only
 (`compactorRun`), `run` from `isServerRunC C`. -/
-theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
+theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF}
     -- (ledger "Amendment D1 start at the families") the families, from `hRun` and the statement (implicit: the
-    -- callers pass the callees positionally); the law `hMS` last
+    -- callees are passed positionally); the law `hMS` last (`wp_proofLink`: the defaults)
     {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
     {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
     {TMt : Cluster → Option Nat → TMFam GF} {tag0 : Option Nat}
     {MSt : Cluster → ApplyNames → RNNames GF → IProp GF} {MirS : ApplyNames → RNNames GF → IProp GF}
     {Chan : ApplyNames → GName → apply.KChan GF} {be : Loc → apply.AEnv GF → GName → IProp GF}
-    [hMSP : ∀ cl γ γn, Persistent (MSt cl γ γn)]
+    [hMSP : ∀ cl γ γn, Persistent (MSt cl γ γn)] [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
     (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
     (qo : Option Qp := none)
@@ -128,8 +138,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     (hRI : raftNode.ReadIndex.spec (GF := GF) (hG := hG))
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG))
-    (hMS : ∀ cl γ γn, MSt cl γ γn ⊢ (∀ tag : Option Nat, srvMetaSnap (GF := GF) cl γ (TMt cl tag)) ∗ MirS γ γn := by
-      exact startMSLaw_default) :
+    (hMS : ∀ cl γ γn, MSt cl γ γn ⊢ (∀ tag : Option Nat, srvMetaSnap (GF := GF) cl γ (TMt cl tag)) ∗ MirS γ γn) :
     EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MSt Chan be := by
   intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
   let C : AuthC := .on γa
@@ -498,7 +507,8 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     iexact Hslot
   -- the views `run` needs
   ihave #HkviM := (srvKVInvsM_C (GF := GF) C s E γr).2 $$ Hkvi
-  ihave #Hsrv : isServerC C s γ ci TM E { ρ with wait := γw } γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) $$ []
+  ihave #Hsrv : isServerC C s γ ci TM E { ρ with wait := γw } γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls)
+      (CIPc γr.raft.raft.cl) HkSp (TMt γr.raft.raft.cl tag0) $$ []
   · iunfold isServerC
     iframe Hci
     isplitr
@@ -795,7 +805,7 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
       iframe Htok
       iunfold isServerRunCL
       iframe
-      iframe Hrf Hrvk Hsa Hsrv Hrn Hmid HmetaSnapT
+      iframe Hrf Hrvk Hsa Hsrv Hrn Hmid HmetaSnapT Hmirs
       isplitr
       · ipureintro; exact ⟨hm, hRB⟩
       isplitr
@@ -909,10 +919,10 @@ theorem EtcdServer.start.wp_proof {lent : Option (SrvLent GF)} {IL : SrvLent GF 
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG)) :
     EtcdServer.start.spec (GF := GF) (hG := hG) lent IL :=
-  EtcdServer.start.wp_proofLink (lent := lent) (IL := IL) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) none
+  EtcdServer.start.wp_proofLinkF (lent := lent) (IL := IL) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) none
     hLg hInfo hZS hZU hWN hTL hTLW hTLT hNR hNN
     hMID hCl hRCID hIDS hVS hVC hGW hRun hAW hDone
-    hStop hLC hFC hNRID hRT hAI hRSt hRI hSt
+    hStop hLC hFC hNRID hRT hAI hRSt hRI hSt startMSLaw_default
 
 end proof
 

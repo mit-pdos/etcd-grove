@@ -438,7 +438,7 @@ theorem acRead_of_res (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterfac
 row it hands the apply thread). -/
 theorem acRes_read (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
     (st : auth.AuthState) (hC : E.authMode = C.mode) :
-    acRes C s E (srvApi.srvChan γA lw) ua st ⊢ acRes C s E (srvApi.srvChan γA lw) ua st ∗ acRead C s E := by
+    acRes C s E Ch ua st ⊢ acRes C s E Ch ua st ∗ acRead C s E := by
   cases C with
   | off =>
     dsimp only [acRes, acRead]

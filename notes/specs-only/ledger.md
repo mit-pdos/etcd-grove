@@ -57025,6 +57025,12 @@ The swap must first rebind PrB as in 7687128068.
   γn` (`MSt` persistent: the saved seed is agy-1's persistent `monoNatLbOwn gBoot 0`), default the identity at
   `metaTMR` and `True`, and `hRun` at the families. The generic parameters stay open over `HkS` (codex-1's
   `hookWithNames δ`, `isServerBuiltCL_withNames`). Every default unchanged.
+  Built as (zeldovich-4, logs applynormal-221/222): the generic proof is `start.wp_proofLinkF` (implicit families,
+  `hMS` explicit, and `HkSp` persistent, as `run`'s `wp_runL_of_jobsF` already takes); `start.wp_proof` and
+  `wp_startL_of_run` pass it `startMSLaw_default`. Three lemmas that never read the channel are stated at any `Ch` in
+  place of `srvChan γA lw` (statement generalized, every use unchanged): `acRes_read` (`AuthComp.lean`),
+  `srvAuthLb_of_uberBase` (`ReadOn.lean`), `srvAuthBound_of_uberBase` (`ReqOn.lean`); `srvSnapOwnL_ro`
+  (`SnapOwnL.lean`) at any implicit `TMs`.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
