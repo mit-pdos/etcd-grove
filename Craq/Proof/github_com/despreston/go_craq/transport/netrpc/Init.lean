@@ -17,6 +17,7 @@ public import Craq.Proof.github_com.despreston.go_craq.transport.Init
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
 set_option linter.iris.dupNamespace false
+set_option linter.unusedVariables false
 
 noncomputable section
 

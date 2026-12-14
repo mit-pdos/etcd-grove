@@ -23,6 +23,7 @@ public import Net.Proof.runtime.PkgInitNet
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
 set_option linter.iris.dupNamespace false
+set_option linter.unusedVariables false
 
 noncomputable section
 
