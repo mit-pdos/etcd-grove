@@ -357,8 +357,9 @@ instance lkCertHeld_persistent (γ : ApplyNames) (Lk : TLink GF) (Pr : GMap GoSt
 
 /-- I-L. Reuse the writer certificate for the log. At the same opening of the
 link, capture the lower bound needed by the observer after the hook. -/
-theorem lkCertHeld_writer (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName) :
-    let L := writeLink (srvLink (GF := GF) γr.raft.raft lw)
+theorem lkCertHeld_writer (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
+    (base : TLink GF) (hB : base.B = (srvLink γr.raft.raft lw).B) :
+    let L := writeLink base
     srvRaftLogInv γr.raft ⊢
       lkCertHeld γ (writerLink L γr k0 γil) (srvPr γr k0 γ.ph.ls) (ilCert γr k0 (uint.nat γ.ph.m0.1))
         (batchWrites lw γ.ph.q γ.ph.m0.1) (savedWrites lw γ.ph.q γ.ph.m0.1) := by
@@ -374,7 +375,7 @@ theorem lkCertHeld_writer (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 :
   iintro %s %m %hpd %hok %hge HL
   ihave %hle : ⌜uint.Z e ≤ uint.Z m⌝ $$ [HL Hguard Hf]
   · iunfold consLk at HL
-    isimp only [writerLink, L, writeLink] at HL
+    isimp only [writerLink, L, writeLink, hB] at HL
     icases HL with (⟨⟨HB,-⟩,-⟩ | ⟨-,⟨-,He⟩,-⟩)
     · icases Hguard with (%h | ⟨%nm,#Hn⟩)
       · ipureintro; exact Int.le_trans h hge
