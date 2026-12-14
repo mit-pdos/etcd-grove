@@ -110,6 +110,10 @@ def lease.runTieSrc (γl : GName) (q : Qp) (start : Nat) (cap : Bool) : IProp GF
         |={⊤}=> ▷ ▷ (lessorTimeMuT γl M dc q ∗ xexpFrag γl id q (xv e) ∗
           remRunTie cap true (some (DFrac.own q.half, e)))))
 
+instance lease.runTieSrc_persistent (γl : GName) (q : Qp) (start : Nat) (cap : Bool) :
+    Persistent (lease.runTieSrc (GF := GF) γl q start cap) := by
+  unfold lease.runTieSrc; infer_instance
+
 theorem lease.runTieSrc_false (γl : GName) (q : Qp) (start : Nat) :
     ⊢ lease.runTieSrc (GF := GF) γl q start false := by
   unfold lease.runTieSrc
