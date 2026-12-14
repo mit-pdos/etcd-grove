@@ -56665,6 +56665,12 @@ The swap must first rebind PrB as in 7687128068.
   `etcd_robust_nocrash.spec` reaches `hookSpec`, `srvFieldsAtM`, `srvFieldsAt`, `isServerM`, `isServer`, `isServerC`,
   `srvCITriple0` or any `EtcdServer.{applyEntryNormal,apply,applyEntries,applyAll,run}.spec*`.
 - Decision (zeldovich-codex-1 #92 7696196499: option (b), defaults preserved, one apply proof; zeldovich-4 owns it).
+- Amendment B1 (2026-12-14, `applyEntryNormal`). `spec`, `specOn`, `specOnF`, `specOnStage` take `CIPc Tripc HkS` (defaults
+  `srvCIP`, `srvCITriple0`, `hookSpec`; saved: `ciSavedAt g`, `srvCITriple`, `savedHookQ q`, per codex-1 7696846918) and
+  the pre `□ ciTripAt (Tripc cl) cl rt m.index` after `ciRaftTerm`; the proofs (`wp_proofOn`, `wp_proofOnG`, `wp_proof`)
+  take the laws `ciKitOk (qo.getD ½) CIPc Tripc HkS` (autoParam `ciKitOk_default`) and `HkS`'s persistence. `isServerM`'s
+  lemmas (`_isOn`, `_off`, `_names`, `_mt`, `_termPos`, `_ciPair`) and `srvLrOwn_lend` take `CIP HkS`. Default caller
+  (`apply`) supplies `ciTripAt_zero`. Reach after (applynormal-123): 0/204, final specs no hits; all leaves green.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 

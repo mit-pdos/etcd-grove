@@ -125,6 +125,33 @@ theorem hookAt_runOpt (Trip : w64 → w64 → w64 → IProp GF) (q : Qp) (qo : O
   simp only [applyThreadOpt_eq_Q, hq]
   exact hookAt_runQ Trip q γ ci cl TM lw f d st i t rt b U BL hf hrd
 
+/-- I-L. (layer B) **The triple supply at an entry**: the triple predicate `Trip` at the raft term `rt` for the
+committed pair of index `i` (the apply chain's pre; the run loop pays for it from its mirror). -/
+def ciTripAt (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (rt i : w64) : IProp GF :=
+  iprop(∀ t : w64, srvCIPair cl i t -∗ Trip i t rt)
+
+/-- I-L. The default supply: `srvCITriple0` from a nonzero term. -/
+theorem ciTripAt_zero (cl : Cluster) (rt i : w64) (hrt : rt ≠ W64 0) :
+    ⊢ ciTripAt (GF := GF) (srvCITriple0 cl) cl rt i := by
+  iunfold ciTripAt
+  iintro %t #Hp
+  iunfold srvCITriple0
+  iframe Hp
+  ipureintro; exact hrt
+
+/-- I-L. (layer B) **The apply chain's laws on its CI, triple and hook predicates**: the stored hook runs at
+`hookAt (Tripc cl) q`, and a triple is the index's pair predicate (the deferred `SetConsistentIndex`'s store). -/
+def ciKitOk (q : Qp) (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF) : Prop :=
+  (∀ γ ci cl TM lw f, HkS γ ci cl TM lw f ⊢ hookAt (Tripc cl) q γ ci cl TM lw f) ∧
+  (∀ cl greg gdn i t rt, Tripc cl i t rt ⊢ CIPc cl greg gdn i t rt)
+
+/-- I-L. The defaults' laws (`hookSpec_hookAt`, `srvCIP_of_triple0`). -/
+theorem ciKitOk_default (q : Qp) : ciKitOk (GF := GF) q srvCIP srvCITriple0 hookSpec :=
+  ⟨fun γ ci cl TM lw f => hookSpec_hookAt q γ ci cl TM lw f,
+   fun cl greg gdn i t rt => srvCIP_of_triple0 cl greg gdn i t rt⟩
+
 end hookAt
 
 end EtcdGrove
