@@ -57,13 +57,13 @@ then `mergedObsM`'s key image at the store's mode, off with auth on, and the rec
 2026-12-06: the compaction revision `crevOf γr.kv A`, read off `kvAppliedOn`; from R6, 2026-11-07, until
 then a premise `x.crev = -1`, which the caller read off the store's permit in a cluster that never
 compacts.) -/
-theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem merged_imageOn {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γa : auth.AuthNames) (ai : w64)
     (A : List EntryModel) (x : apply.ApplyKV) (sa : auth.AuthState) (D : backend.Data)
     (hM : E.authMode = .on γa) (hlen : uint.Z ai = A.length)
     (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) :
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗ ⌜authBucketsAt sa D⌝ ∗
-      isServerM s γ ci TM E ρ γr ∗
+      isServerM s (NX := NX) γ ci TM E ρ γr ∗
       kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ⊢
       |={⊤}=> kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
         □ (srvNet (GF := GF) γr.raft.raft).img ai D := by
