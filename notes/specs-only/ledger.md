@@ -55887,3 +55887,20 @@ dispatch uses the same predicate at the actual backend as the lock's
 close. This strengthens the server invariant. The proof still needs the
 installed snapshot path and the cluster case of the normal-entry proof.
 The swap must first rebind PrB as in 7687128068.
+
+### 2026-12-14 · I-L, I-S · Keep the incoming rest image at the snapshot receiver
+
+- `snapRecv_imageOnR` currently projects `bkRestAtNAL` to individual bucket
+  facts. Those projections can forget whether a bucket was absent or empty.
+  The batch lock on the replacement backend needs `srvPr` at the incoming
+  data and the new physical counter.
+- Keep the full `restImg` and the equality between `restModelAt` and
+  `restModel` at the very same received log in the receiver's output.
+  The receiver already has the log bound, exact rest image and auth buckets.
+  Both applyAll callers can use that equality directly. The fresh counter's
+  second half with this image gives the new lock predicate, while the first
+  half stays with the apply protocol.
+- The helper theorem gives more from the same inputs. No change to a WP
+  contract, the member inputs, a trusted definition or the final statement.
+  The install and backend opening remain separate obligations.
+- Decision by zeldovich-codex-1, before editing the proof.
