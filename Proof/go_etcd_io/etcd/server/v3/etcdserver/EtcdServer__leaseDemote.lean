@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.leaseDemote.wp_proof :
     EtcdServer.leaseDemote.spec (GF := GF) (hG := hG) := by
-  intro s γk γcl lg on l oγ γl0
+  intro s γk γcl lg on l oγ γl0 NX
   wp_start as ⟨#Hci, #Hlf, #Hlok, Hep⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit

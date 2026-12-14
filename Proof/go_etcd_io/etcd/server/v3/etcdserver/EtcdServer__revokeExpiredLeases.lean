@@ -65,7 +65,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
     (hW : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     EtcdServer.revokeExpiredLeases.spec (GF := GF) (hG := hG) := by
-  intro s γ ci cl TM E ρ v γr γg γcx rv SP ls
+  intro s γ ci cl TM E ρ v γr γg γcx rv SP ls NX
   wp_start as ⟨#Hf, #Hrf, #Hexp, #Hrvk, %Hpre, Htok⟩
   obtain ⟨hlm, hlev, hoff⟩ := Hpre
   have hlevK : srvRevokeK ≤ threadBound GF := hlev
@@ -237,7 +237,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           iapply fupd_wp
           imod goAttach_lend0 s γg $$ [$Hgok $Irun $I1] with ⟨Ipend, I0⟩
           imodintro
-          wp_apply (hREL s E ρ _ _ _ ctx cd tok id) $$ [Ilt IRD I0]
+          wp_apply (hREL s E ρ _ _ _ ctx cd tok id _) $$ [Ilt IRD I0]
             as %err ⟨Ilt, IRD, I0, Hres⟩
           · isplitr
             · ipureintro; exact ⟨hRL, hoff⟩

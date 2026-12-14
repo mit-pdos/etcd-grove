@@ -45,7 +45,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
     (hExp : lease.lessor.Expired.spec (GF := GF) (hG := hG))
     (hRR0 : EtcdServer.raftRequest.spec (GF := GF) (hG := hG)) :
     EtcdServer.revokeExpiredLease.spec (GF := GF) (hG := hG) := by
-  intro s E ρ lg on l ctx cd tok lid
+  intro s E ρ lg on l ctx cd tok lid NX
   have hRR := hRR0 s E ρ
   wp_start as ⟨%Hpre, #Hreq, #Hci, #Hla, #Hlok, Hltr, HRD, #Hid, Htok, Hctx, Hlib, Htk, Hspan, Hst⟩
   ihave #Hlp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []

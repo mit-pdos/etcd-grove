@@ -47,10 +47,10 @@ mode alone, until then `srvRevokesLeases E ρ`.) -/
 abbrev EtcdServer.revokeExpiredLeases.spec : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (v : SrvFields) (γr : ReadNames) (γg : GoNames)
-    (γcx : context.ContextNames) (rv : RunFields) (SP : IProp GF) (ls : GoSlice),
+    (γcx : context.ContextNames) (rv : RunFields) (SP : IProp GF) (ls : GoSlice) (NX : Prop),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvFieldsAtM s γ ci cl TM E ρ v ∗ srvRunFieldsAt s γr γg γcx rv SP ∗
-      lease.expiredLeases (srvGrantGuard E.lg ρ.kv.au) ls ∗
+      srvFieldsAtM s γ ci cl TM E ρ v (NX := NX) ∗ srvRunFieldsAt s γr γg γcx rv SP ∗
+      lease.expiredLeases (srvGrantGuard E.lg ρ.kv.au NX) ls ∗
       srvRevokeCtx s E ρ γr γg ∗ ⌜ρ.rd.kv.lm = .revocable ∧ srvRevokeLevels (GF := GF) ∧ ρ.kv.au = false⌝ ∗
       threadTok }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"revokeExpiredLeases")) (Val #ls))

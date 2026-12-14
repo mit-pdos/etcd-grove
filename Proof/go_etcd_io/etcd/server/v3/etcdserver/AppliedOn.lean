@@ -482,9 +482,9 @@ theorem isServerM_ltPinR (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI →
   iexact H
 
 /-- (no-mode N3 m5a) **A server runs with auth on.** -/
-theorem isServerM_isOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem isServerM_isOn {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ⌜E.authMode.isOn = true⌝ := by
+    isServerM (GF := GF) s γ ci TM E ρ γr (NX := NX) ⊢ ⌜E.authMode.isOn = true⌝ := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨-, -, -, -, -, -, -, -, %h⟩
@@ -492,9 +492,9 @@ theorem isServerM_isOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
 
 /-- (no-mode N3 m5a) **No server runs with auth off**: an `isServerM` at a mode-off environment is
 absurd (the `AuthC.off` arms). -/
-theorem isServerM_off (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem isServerM_off {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (P : IProp GF) (h : E.authMode.isOn = false) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ P := by
+    isServerM (GF := GF) s γ ci TM E ρ γr (NX := NX) ⊢ P := by
   iintro #H
   ihave %h' := isServerM_isOn s γ ci TM E ρ γr $$ H
   rw [h] at h'; cases h'

@@ -422,7 +422,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     -- the epoch (`epochEnded`, `srvLessorEpoch`'s S5 arm); the row kept (its floor at most the old claim)
     ihave HepO : lessorEpochO (GF := GF) γk l (some (mvcc.api.mvccLeases E.γ, ε)) $$ [Hep]
     · iExactEq Hep; rfl
-    wp_apply (hD s γk E.γcl E.lg lon l (some (mvcc.api.mvccLeases E.γ, ε)) _) $$ [HepO] as ⟨HepO, Hend⟩
+    wp_apply (hD s γk E.γcl E.lg lon l (some (mvcc.api.mvccLeases E.γ, ε)) _ _) $$ [HepO] as ⟨HepO, Hend⟩
     · iframe #; iexact HepO
     (try wp_auto)
     ihave #Hee := Hend $$ %(mvcc.api.mvccLeases E.γ) %ε %rfl

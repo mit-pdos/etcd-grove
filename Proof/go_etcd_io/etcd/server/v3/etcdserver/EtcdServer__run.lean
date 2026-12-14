@@ -1117,7 +1117,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
           simp only [Bool.not_false]
           (try wp_auto)
           -- (lease timing S5 stage B, 2026-12-06) `s.leaseDemote()`
-          wp_apply (hLD s _ _ _ _ _ none _) $$ [] as -
+          wp_apply (hLD s _ _ _ _ _ none _ _) $$ [] as -
           all_goals try (first | (iframe #; done) | (iframe #; simp only [lessorEpochO]; itrivial) | (simp only [lessorEpochO]; itrivial))
           (try wp_auto)
           -- `if s.compactor != nil { s.compactor.Pause() }` (M2, S4: a compactor's `Pause`)
@@ -1597,7 +1597,7 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
       ihave #Hpe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
       · iPkgInit
       (try wp_auto)
-      wp_apply hrev s γ ci γr.raft.raft.cl TM E ρ fv γr γg γcx v _ ls $$ [Htok] as Htok
+      wp_apply hrev s γ ci γr.raft.raft.cl TM E ρ fv γr γg γcx v _ ls _ $$ [Htok] as Htok
       · iframe #; iframe Htok
         ipureintro; exact ⟨hlm, hlev, Hg.2⟩
       (try wp_auto)

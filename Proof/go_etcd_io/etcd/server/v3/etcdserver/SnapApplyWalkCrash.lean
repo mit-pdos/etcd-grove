@@ -774,7 +774,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   subst HlEq
   ihave HepE : lessorEpochO ρ.kv (lease.lessorIface lp) (some (mvcc.api.mvccLeases E.γ, εE)) $$ [HepE]
   · iExactEq HepE; rfl
-  wp_apply (hLD s ρ.kv E.γcl E.lg ρ.kv.au (lease.lessorIface lp) (some (mvcc.api.mvccLeases E.γ, εE)) _) $$ [HepE]
+  wp_apply (hLD s ρ.kv E.γcl E.lg ρ.kv.au (lease.lessorIface lp) (some (mvcc.api.mvccLeases E.γ, εE)) _ _) $$ [HepE]
     as ⟨HepE, HendE⟩
   · iframe HlciC Hlpf HlokL HepE
   ihave #HeeE : lease.epochEnded (GF := GF) (mvcc.api.mvccLeases E.γ) εE $$ [HendE]

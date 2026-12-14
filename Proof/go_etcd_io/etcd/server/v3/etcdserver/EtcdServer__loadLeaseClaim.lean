@@ -37,7 +37,7 @@ set_option hygiene false in
 /-- The demotion check's leaves: `leaseDemote()`, or nothing; then the return. -/
 local macro "load_demote" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply (hD s γk γcl lg on l none γl0) $$ [] as -
+  wp_apply (hD s γk γcl lg on l none γl0 _) $$ [] as -
   all_goals try (first | (iframe #; done) | (iframe #; simp only [lessorEpochO]; itrivial) | (simp only [lessorEpochO]; itrivial))
   (try wp_auto)
   iapply HΦ
