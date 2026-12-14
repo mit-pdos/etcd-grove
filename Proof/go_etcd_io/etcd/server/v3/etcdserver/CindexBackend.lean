@@ -486,11 +486,13 @@ abbrev TMFam (GF : BundledGFunctors) : Type :=
 /-- (2026-12-14, #92 7696846918) **The claim write's law of a data family `TMs`**: under the batch lock at `st`, the
 row at `mm` opens to the hook keys' client half at `st.S`, `mm` its meta keys and the batch lock's half of the claim
 ghost at `st.S`, with a continuation that repacks the row at `mm` from the hook keys and the claim ghost at any `S1`
-with the same meta keys and raft-term key (`ApplyLeasePrimary`'s claim put). -/
-def tmClaimLaw (TMs : TMFam GF) : Prop :=
+with the same meta keys and raft-term key (`ApplyLeasePrimary`'s claim put). (codex-1 #92 7697480445) Under a
+persistent premise `□ R` (default `True`) that `srvBeHookedAny` carries: e.g. publication, before which a fresh
+startup's family keeps the claim key absent. -/
+def tmClaimLaw (TMs : TMFam GF) (R : IProp GF := iprop(True)) : Prop :=
   ∀ (π : ApplyPhys) (γB : BNames) (P : BParams) (Ir : IProp GF) (Q : w64 → IProp GF), ciKeys P →
   ∀ (b : Loc) (st : BSess) (mm : MetaCI),
-    batchLocked (GF := GF) γB P b st ∗ TMs π γB P Ir Q mm ⊢
+    iprop(□ R ∗ batchLocked (GF := GF) γB P b st ∗ TMs π γB P Ir Q mm) ⊢
       iprop(batchLocked γB P b st ∗ hkOwn γB (hkData P st.S) ∗ ⌜metaIs st.S mm⌝ ∗ metaCk π P st.S ∗
         (∀ S1 : Data, hkOwn γB (hkData P S1) -∗ ⌜metaIs S1 mm⌝ -∗
           ⌜metaRaftTermOf S1 = metaRaftTermOf st.S⌝ -∗ metaCk π P S1 -∗ TMs π γB P Ir Q mm))
@@ -498,7 +500,7 @@ def tmClaimLaw (TMs : TMFam GF) : Prop :=
 /-- `metaTMR cl` (`srvBeHooked`'s default `TMs`) has the claim write's law (`metaTMR_agree`, `metaTMR_unfold`). -/
 theorem metaTMR_claimLaw (cl : Cluster) : tmClaimLaw (GF := GF) (@metaTMR _ _ _ _ _ cl) := by
   intro π γB P Ir Q hP b st mm
-  iintro H
+  iintro ⟨-, H⟩
   icases metaTMR_agree cl π γB hP b st mm Ir Q $$ H with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, HIrQ⟩
   iframe Hlk Hhk HLck
   isplitr
