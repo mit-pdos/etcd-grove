@@ -195,7 +195,7 @@ theorem writerEntryOps (γil : GName) :
   advance γ γr k0 lw := lkStep_writer_advance γ γr lw k0 γil
   skip γ s i γr γw E k0 A m hp hi hlt hlen hid cm ht hd hc _ := by
     iintro #Hinv #Hp - #Hlb Hst
-    iapply skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid (ilModel_rejected γr k0 A m cm ht hd hc)
+    iapply skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid (batchMeta_nonNormal γr.kv A m ht) (ilModel_rejected γr k0 A m cm ht hd hc)
       $$ Hinv Hp Hlb Hst
   close γ TM γr γw E k0 A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' _ :=
     writerEntry_close γ TM γr γw E k0 γil A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk'
@@ -215,7 +215,7 @@ theorem writerEntryOpsBoot (γil : GName) :
         (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ A)).bk := by
       rw [hbk1, restModelAt_full _ _ _ _ (Nat.le_refl _)]
     rw [hbk] at hc
-    iapply skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
+    iapply skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid (batchMeta_nonNormal γr.kv A m ht)
       (ilModel_rejected γr γr.raft.raft.boot.length A m cm ht hd hc) $$ Hinv Hp Hlb Hst
   close γ TM γr γw E k0 A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hc0 := by
     iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩

@@ -32,6 +32,26 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 open etcd_dist.Skel
 
+private theorem batchMeta_nodata (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (ht : m.typ = W32 0) (hd : m.data = []) :
+    crevOf γk (A ++ [m]) = crevOf γk A ∧ kvClaim γk (A ++ [m]) = kvClaim γk A := by
+  constructor
+  · rw [crevOf_snoc]; unfold kvCrevEntry; rw [ite_eq_left ht, ite_eq_left hd]
+  · rw [kvClaim_snoc]; unfold claimStep; rw [ite_eq_right (fun h => h.2.1 hd)]
+
+private theorem batchMeta_cluster (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
+    (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet) :
+    crevOf γk (A ++ [m]) = crevOf γk A ∧ kvClaim γk (A ++ [m]) = kvClaim γk A := by
+  constructor
+  · rw [crevOf_snoc]; unfold kvCrevEntry
+    rw [ite_eq_left ht, ite_eq_right hd, hdec]
+    exact apply.dispatchCrev_nonCmp _ _ _ _ (by rcases hk with h | h <;> rw [h] <;> decide)
+  · rw [kvClaim_snoc]; unfold claimStep
+    split
+    · rcases hk with h | h <;> simp [hdec, h]
+    · rfl
+
 /-- I-L. An empty normal entry's skip at the installed writer: both models unchanged (`kvModel_snoc_nonwrite`,
 `ilModel_nodata`), `skip_done_writer`. -/
 theorem skip_nodata_writer (γil : GName) (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName)
@@ -40,7 +60,7 @@ theorem skip_nodata_writer (γil : GName) (γ : ApplyNames) (s : ApplyState) (i 
     (ht : m.typ = W32 0) (hd : m.data = []) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢
       srvLatePub γw γr E -∗ srvRLogLb γr.raft (A ++ [m]) -∗ applyThread γ s ={⊤}=∗ applyThread γ { s with p := i } :=
-  skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen (kvModel_snoc_nonwrite γr.kv A m (Or.inl hd))
+  skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen (kvModel_snoc_nonwrite γr.kv A m (Or.inl hd)) (batchMeta_nodata γr.kv A m ht hd)
     (ilModel_nodata γr k0 A m ht hd)
 
 /-- I-L. The writer link reads the published prefix's lower bound as the server link does (`writerLink_opened`,
@@ -70,8 +90,8 @@ theorem writerNormalOps (γil : GName) :
     NormalLinkOps (GF := GF) (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) where
   nxT γ st γr γw E k0 A m hlen hi hlt :=
     srvNxT_entry_at γ st γr γw E A m hlen hi hlt _ (writerLink_lbRead γil γ γr γw k0 st)
-  skip γ s i γr γw E k0 A m hp hi hlt hlen hk hid :=
-    skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid (ilModel_keepsRestE γr k0 A m hk)
+  skip γ s i γr γw E k0 A m hp hi hlt hlen hk hid hmeta :=
+    skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid hmeta (ilModel_keepsRestE γr k0 A m hk)
   close := fun γ TM γr γw E k0 A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid =>
     hookClose_writer_unchanged k0 γil γ TM γr γw E A m st ci b rt hlen hpre (ilModel_keepsRestE γr k0 A m hk) hid
 
@@ -110,7 +130,7 @@ theorem writerClusterOps (γil : GName) :
     writerCluster_close γ TM γr γw E k0 γil A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids
   skip γ s i γr γw E k0 A m rq hp hi hlt hlen ht hd hdec hk hv hbk hid _ := by
     iintro #Hinv #Hp - #Hlb Hst
-    iapply skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid
+    iapply skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid (batchMeta_cluster γr.kv A m rq ht hd hdec hk)
       (ilModel_cluster_noEff γr k0 A m rq ht hd hdec hk hv hbk) $$ Hinv Hp Hlb Hst
 
 /-- I-L. **The installed writer's normal-entry steps pinned at `γr.raft.raft.boot.length`**. -/
@@ -118,8 +138,8 @@ theorem writerNormalOpsBoot (γil : GName) :
     NormalLinkOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil) where
   nxT γ st γr γw E _ A m hlen hi hlt :=
     srvNxT_entry_at γ st γr γw E A m hlen hi hlt _ (writerLink_lbRead γil γ γr γw γr.raft.raft.boot.length st)
-  skip γ s i γr γw E _ A m hp hi hlt hlen hk hid :=
-    skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
+  skip γ s i γr γw E _ A m hp hi hlt hlen hk hid hmeta :=
+    skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid hmeta
       (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk)
   close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid =>
     hookClose_writer_unchanged γr.raft.raft.boot.length γil γ TM γr γw E A m st ci b rt hlen hpre
@@ -159,7 +179,7 @@ theorem writerClusterOpsBoot (γil : GName) :
     iintro #Hinv #Hp #Hlog #Hlb Hst
     ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
     rw [hrest] at hbk
-    iapply skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
+    iapply skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid (batchMeta_cluster γr.kv A m rq ht hd hdec hk)
       (ilModel_cluster_noEff γr γr.raft.raft.boot.length A m rq ht hd hdec hk hv hbk) $$ Hinv Hp Hlb Hst
 
 /-- (zeldovich-4, the qo port) **The installed writer's link operations at any share `qo` of `cur`**: the pinned
@@ -177,7 +197,7 @@ theorem writerEntryOpsBootOpt (γil : GName) (qo : Option Qp) :
         (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ A)).bk := by
       rw [hbk1, restModelAt_full _ _ _ _ (Nat.le_refl _)]
     rw [hbk] at hc
-    iapply skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
+    iapply skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid (batchMeta_nonNormal γr.kv A m ht)
       (ilModel_rejected γr γr.raft.raft.boot.length A m cm ht hd hc) $$ Hinv Hp Hlb Hst
   close γ TM γr γw E k0 A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hc0 := by
     iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
@@ -203,8 +223,8 @@ theorem writerNormalOpsBootOpt (γil : GName) (qo : Option Qp) :
     NormalLinkOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil) qo where
   nxT γ st γr γw E _ A m hlen hi hlt :=
     srvNxT_entry_atOpt qo γ st γr γw E A m hlen hi hlt _ (writerLink_lbRead γil γ γr γw γr.raft.raft.boot.length st)
-  skip γ s i γr γw E _ A m hp hi hlt hlen hk hid :=
-    skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
+  skip γ s i γr γw E _ A m hp hi hlt hlen hk hid hmeta :=
+    skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid hmeta
       (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk)
   close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid =>
     hookClose_writer_unchangedOpt γr.raft.raft.boot.length γil qo γ TM γr γw E A m st ci b rt hlen hpre
@@ -223,7 +243,7 @@ theorem writerClusterOpsBootOpt (γil : GName) (qo : Option Qp) :
     iintro #Hinv #Hp #Hlog #Hlb Hst
     ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
     rw [hrest] at hbk
-    iapply skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
+    iapply skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid (batchMeta_cluster γr.kv A m rq ht hd hdec hk)
       (ilModel_cluster_noEff γr γr.raft.raft.boot.length A m rq ht hd hdec hk hv hbk) $$ Hinv Hp Hlb Hst
 
 theorem skip_nodata_writerOpt (γil : GName) (qo : Option Qp) (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName)
@@ -232,7 +252,7 @@ theorem skip_nodata_writerOpt (γil : GName) (qo : Option Qp) (γ : ApplyNames) 
     (ht : m.typ = W32 0) (hd : m.data = []) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢
       srvLatePub γw γr E -∗ srvRLogLb γr.raft (A ++ [m]) -∗ applyThreadOpt γ qo s ={⊤}=∗ applyThreadOpt γ qo { s with p := i } :=
-  skip_done_writerOpt qo γ s i γr γw E k0 γil A m hp hi hlt hlen (kvModel_snoc_nonwrite γr.kv A m (Or.inl hd))
+  skip_done_writerOpt qo γ s i γr γw E k0 γil A m hp hi hlt hlen (kvModel_snoc_nonwrite γr.kv A m (Or.inl hd)) (batchMeta_nodata γr.kv A m ht hd)
     (ilModel_nodata γr k0 A m ht hd)
 
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]

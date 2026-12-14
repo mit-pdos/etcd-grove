@@ -43,7 +43,7 @@ ever had `U` with an applied grant's id added (`everOwn`, `grantFresh`: the leas
 record's TTL `t` at least the grant's request (`grantTTLOk`). (Auth-lease S4 item 7b, 2026-11-17)
 In a cluster that grants leases, the lessor window's target for the request (`winTgt`), asked only with `v3`
 (without it nothing reaches the backend). (T10 step 2) Its no-lock outcome changed nothing the server's
-models track (`applyNoEff`). (Lease timing S5 stage B, ledger 2026-12-07) `dispatch`'s claim half and lease-primary
+models track, including the lease-primary claim (`applyNoEff`). (Lease timing S5 stage B, ledger 2026-12-07) `dispatch`'s claim half and lease-primary
 resource (`claimHalf`, `lrOwn`), the claim unchanged by the admin rejection (no `LeasePrimary` request needs admin
 permission, `leasePrimaryKindOk`). (S5c of the promise ghost, ledger 2026-12-10 pg19) `dispatch`'s claim evidence
 (`lpEv`). -/
@@ -66,7 +66,7 @@ abbrev apply.uberApplier.Apply.spec : Prop :=
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),
       apply.uberOwn E Ch p x'.chain ∗ apply.kvOwn E x'.log ∗
-      apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
+      apply.cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.applyNoEff rq v3 x x' T rs out) ∗
       apply.ltHalf E (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
       apply.everOwn E (apply.grantIdsA rq v3 out U) ∗ apply.revokeOwn E rq ∗
       (∃ t : w64, ⌜apply.grantTTLOk rq t ∧

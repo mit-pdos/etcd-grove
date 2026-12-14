@@ -833,7 +833,7 @@ theorem Apply_specRec_win (h : apply.Apply.specRec (GF := GF) (hG := hG)) :
       apply.resultErrOk ar ∗ apply.resTrace ar ∗
       ⌜id' = id⌝ ∗
       ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV { E with win := wn } (srvApi.srvChan γA lw) ua x' ∗
-        apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
+        apply.cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.applyNoEff rq v3 x x' T rs out) ∗
         apply.ltHalf E (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
         apply.everOwn E (apply.grantIdsA rq v3 out U) ∗ apply.revokeOwn E rq ∗
         (∃ t : w64, ⌜apply.grantTTLOk rq t ∧
@@ -891,7 +891,7 @@ theorem Apply_specRec_winC (h : apply.Apply.specRec (GF := GF) (hG := hG)) :
       apply.resultErrOk ar ∗ apply.resTrace ar ∗
       ⌜id' = id⌝ ∗
       ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV { E with win := wn } (srvApi.srvChan γA lw) ua x' ∗
-        apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
+        apply.cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.applyNoEff rq v3 x x' T rs out) ∗
         apply.ltHalf E (apply.revokeIdsA rq v3 out (apply.grantIdsA rq v3 out T)) ∗
         apply.everOwn E (apply.grantIdsA rq v3 out U) ∗ apply.revokeOwn E rq ∗
         (∃ t : w64, ⌜apply.grantTTLOk rq t ∧
@@ -1162,17 +1162,41 @@ local macro "tail_anyG" : tactic => `(tactic| (
   · tail_doneG
   · tail_skipG))
 
+/-- Only an entry that took no batch lock can leave the processed index
+ahead of the last writer. Its compaction revision and claim must both
+agree with the preceding prefix. -/
+private theorem skip_metadata (γk : KVNames) (A : List EntryModel) (m : EntryModel) (rq : apply.IRRModel)
+    (hd : apply.irrDecode m.data = some rq) (hc : crevOf γk (A ++ [m]) = crevOf γk A)
+    (hp : apply.dispatchKind rq ≠ .leasePrimary) :
+    crevOf γk (A ++ [m]) = crevOf γk A ∧ kvClaim γk (A ++ [m]) = kvClaim γk A := by
+  refine ⟨hc, ?_⟩
+  rw [kvClaim_snoc]
+  unfold claimStep
+  split <;> simp [hd, hp]
+
+private theorem skip_crev_nonCmp (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (rq : apply.IRRModel) (hd : apply.irrDecode m.data = some rq) (hc : apply.dispatchKind rq ≠ .compaction) :
+    crevOf γk (A ++ [m]) = crevOf γk A := by
+  rw [crevOf_snoc]
+  unfold kvCrevEntry
+  split
+  · split
+    · rfl
+    rw [hd]
+    exact apply.dispatchCrev_nonCmp _ _ _ _ hc
+  · rfl
+
 set_option hygiene false in
 /-- `tail_on` at the link `links`: the skip of an entry that leaves the rest image alone (`nops.skip`, `HKr :
 keepsRestE m` in scope). -/
-local macro "tail_onG" sa':term:max lt':term:max hidS:term:max : tactic => `(tactic| (
+local macro "tail_onG" sa':term:max lt':term:max hidS:term:max hmeta:term:max : tactic => `(tactic| (
   ihave Hj : iprop(|={⊤}=> ∃ st1 : ApplyState, applyThreadOpt γ qo st1 ∗
       ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
       unbumpWit ρ.lw ∗ ⌜st1 = ⟨m.index, m.index, m.index, false⟩ ∨ st1 = { st with p := m.index }⌝) $$ [Hout]
   · ihave Hout := cPost_true_cases _ _ _ $$ Hout
     icases Hout with (⟨Hst, Happ, Hrtm, Hbe, Hlh, Hub⟩ | ⟨⟨Hst, Happ, Hrtm, Hbe, Hlh, -, -, Hub⟩, %Hne⟩)
     · imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; left; rfl
-    · imod nops.skip γ st m.index γr ρ.lw E k0 A m Hp hi hlt hiA.symm HKr $hidS $$ Hinv Hlp HAm Hst with Hst
+    · imod nops.skip γ st m.index γr ρ.lw E k0 A m Hp hi hlt hiA.symm HKr $hidS $hmeta $$ Hinv Hlp HAm Hst with Hst
       imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; right; rfl
   imod Hj with ⟨%st1, Hst, Happ, Hrtm, Hbe, Hlh, Hub, %hst1⟩
   ihave ⟨Hgr, Hq⟩ := Hlrb $$ Hlro
@@ -1297,7 +1321,7 @@ local macro "tail_onC" sa':term:max lt':term:max hidS:term:max : tactic => `(tac
     · imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; left; rfl
     · have hbk : (apply.restAfter rq true (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))).bk =
           (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk := by
-        have h := Hne.2.2.2 0
+        have h := Hne.2.2.2.2 0
         rw [apply.revokeRestA_nonRevoke _ _ _ _ _ (by rcases hkC with h | h <;> rw [h] <;> decide),
           apply.grantRestA_nonGrant _ _ _ _ _ (by rcases hkC with h | h <;> rw [h] <;> decide),
           restOut_plainOrCmp rq true x x' out _ (Or.inl hp) Hstep0.1] at h
@@ -4264,6 +4288,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
         ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
         ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
         tail_onG sa (kvTable γr.kv.c0 x.chain (kvLeases γr.kv A) m) (hidE (by rw [hkeepM]))
+          (False.elim (Hne.1 hl.1))
       rotate_left
       · -- (N3 3a-ii) a compaction in the cluster's compaction mode (`plainEntryOn`'s last disjunct):
         -- `apply.Apply` (the auth layer checks no permission of a compaction), the log and the model's
@@ -4387,7 +4412,10 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
         ihave HAu := authnArM_of_ne true E ar rq out (by rw [hk]; decide)
         ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
         ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
+        have hcrStep := crevOf_applyStepOn γr.kv A m rq true x x' out (fun hk => plainEntryOn_cmpOk Hpe Htyp hdata rq hdec hk)
+          Htyp hdata hdec (decide_eq_true hv) Hstep0.1 Hxch Hxcr
         tail_onG sa (kvLeases γr.kv A) (hidE (by rw [hkeepM]))
+          (skip_metadata γr.kv A m rq hdec (hcrStep.symm.trans (Hne.2.2.1.trans Hxcr)) Hne.1)
       · -- (auth-lease S3a2 §4) a request of the auth-on log at the lease mode: plain, or a leased put or
         -- transaction (`plainReqL`); the arms read only `kvCover`'s facts
         obtain ⟨-, hna, hpk⟩ := plainReqL_facts _ rq hpL
@@ -4565,6 +4593,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           ihave HGA0 := grantArM_not_grantW E ar rq out hnl.1
           ihave HVA0 := revokeArM_not_revokeW E ar rq out hnl.2
           tail_onG sa (kvLeases γr.kv A) (hidE (by rw [← hmod]; exact Hne.1))
+            (skip_metadata γr.kv A m rq hdec (skip_crev_nonCmp γr.kv A m rq hdec
+              (fun he => by rw [he] at hkv; cases hkv)) (fun he => by rw [he] at hkv; cases hkv))
         · -- a cluster request: `apply.Apply` at the link's cluster save (`cc := true`, `bkToksC`: the hook's run and the
           -- link's one close, `cops.close`), the log kept
           have hkv' : apply.isKVKind (apply.dispatchKind rq) = false := by simpa using hkv
@@ -4763,6 +4793,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           ihave Hclh : apply.claimHalf E (apply.claimNext (kvClaim γr.kv A) rq true) $$ [Hclh]
           · rw [apply.claimNext_other (adminKindOk_nonPrimary rq hadm)]; iexact Hclh
           tail_onG sa (kvLeases γr.kv A) hidA
+            (skip_metadata γr.kv A m rq hdec (skip_crev_nonCmp γr.kv A m rq hdec
+              (by rw [hka]; decide)) (adminKindOk_nonPrimary rq hadm))
         -- (codex-1's ruling) no other admin step at the Stage 1 names (`au = false`, `Hna0`)
         exfalso
         have hna := adminKindOk_needAdmin rq hadm hka
