@@ -124,7 +124,10 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
     (tag0 : Option Nat := none)
-    (RtC : Cluster → w64 → w64 → IProp GF := fun _ _ _ => iprop(True)) : Prop :=
+    (RtC : Cluster → w64 → w64 → IProp GF := fun _ _ _ => iprop(True))
+    -- The crash arm transfers the selected apply resources across backend replacement.
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) : Prop :=
   -- (M6b-6, hoisted from both arms' binders after `γp`) `OpenSnapshotBackend`'s receipt bound (`backend.New`'s)
   receiptBound GF ≤ 2 ^ 60 →
   match lent with
@@ -533,7 +536,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            storage.isBackendHooks hk
              ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh ∗
            applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗
-           srvApplyKVM s E ρ.wait γ ρ.lw x (kvAuth γr.kv A) ∗ srvRestRpM E γr A r0 ∗
+           srvApplyKVM s E ρ.wait γ ρ.lw x (kvAuth γr.kv A) (be s E ρ.lw) (Chan γ ρ.lw) ∗ srvRestRpM E γr A r0 ∗
            -- (S2–S4, review r1 F1) in either auth mode, the image's log committed (until then the `on`
            -- arm's alone, `snapAuthResM`)
            srvRLogLb γr.raft A' ∗
@@ -611,7 +614,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
           (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
             (Val #ap))
         {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl (links γr k0 ρ.lw) qo prs
-            (CIPc γr.raft.raft.cl) HkS (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
+            (CIPc γr.raft.raft.cl) HkS (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) be Chan ∗
           notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q L.Own L.Cb L.Hn }}
 
 /-- **`applySnapshot`'s spec** (J8b, 2026-11-01): the cases, the empty snapshot (`specEmpty`), a
