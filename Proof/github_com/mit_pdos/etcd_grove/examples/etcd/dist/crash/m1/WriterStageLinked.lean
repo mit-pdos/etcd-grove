@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPrNoGrant
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterBatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterNormalLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStage
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvPrI
 
 @[expose] public section
 
@@ -57,47 +58,67 @@ theorem EtcdServer.wp_compactionPostLock (g : GName) (q : Qp)
     s γ ci cl (withWrites γ lw TM) (crLink γr lw k0 γil) lw
     (crMoveK γ lw γr k0 γil) (crStepHook γ γr lw k0 γil)
 
-/-- I-L (zeldovich-4, the qo port). `stageOps` at any share `qo` of `cur`. -/
-theorem stageOpsOpt (γil : GName) (qo : Option Qp) : EntryLinkOps (GF := GF) (stageLink γil) stagePr qo where
+/-- I-L (zeldovich-4, D1b item 2). **`stageOpsOpt` over the writer's raw-map predicate `Pw`**: at the Stage 1 names the
+writer's operations at `Pw` (`hW`), elsewhere the server's (`EntryLinkOps.srvOpt`). -/
+theorem stageOpsW (γil : GName) (qo : Option Qp)
+    (Pw : ReadNames → GName → GMap GoString backend.BktData → IProp GF)
+    (hW : EntryLinkOps (GF := GF)
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => Pw γr ls) qo) :
+    EntryLinkOps (GF := GF) (stageLink γil) (stagePrW Pw) qo where
   move γ γr k0 lw := by
     unfold stageLink
     split
-    · exact (writerEntryOpsBootOpt γil qo).move γ γr k0 lw
+    · exact hW.move γ γr k0 lw
     · exact (EntryLinkOps.srvOpt qo).move γ γr k0 lw
   advance γ γr k0 lw := by
     unfold stageLink
     split
-    · exact (writerEntryOpsBootOpt γil qo).advance γ γr k0 lw
+    · exact hW.advance γ γr k0 lw
     · exact (EntryLinkOps.srvOpt qo).advance γ γr k0 lw
   skip γ s i γr lw E k0 := by
     unfold stageLink
     split
-    · exact (writerEntryOpsBootOpt γil qo).skip γ s i γr lw E k0
+    · exact hW.skip γ s i γr lw E k0
     · exact (EntryLinkOps.srvOpt qo).skip γ s i γr lw E k0
   close γ TM γr lw E k0 := by
-    unfold stageLink stagePr
+    unfold stageLink stagePrW
     by_cases h : stageNames γr
     · rw [ite_eq_left h, ite_eq_left h]
-      exact (writerEntryOpsBootOpt γil qo).close γ TM γr lw E k0
+      exact hW.close γ TM γr lw E k0
     · rw [ite_eq_right h, ite_eq_right h]
       exact (EntryLinkOps.srvOpt qo).close γ TM γr lw E k0
+
+/-- I-L (zeldovich-4, the qo port). `stageOps` at any share `qo` of `cur`: `stageOpsW` at `srvPr`. -/
+theorem stageOpsOpt (γil : GName) (qo : Option Qp) : EntryLinkOps (GF := GF) (stageLink γil) stagePr qo :=
+  stageOpsW γil qo _ (writerEntryOpsBootOpt γil qo)
 
 theorem stageOps (γil : GName) : EntryLinkOps (GF := GF) (stageLink γil) stagePr :=
   stageOpsOpt γil none
 
-/-- I-L (zeldovich-4, the qo port). `selectedNormal` at any share `qo` of `cur`. -/
+/-- I-L (zeldovich-4, D1b item 2). **`selectedNormalOpt` over the writer's raw-map predicate `Pw`**. -/
+theorem selectedNormalW (γil : GName) (qo : Option Qp)
+    (Pw : ReadNames → GName → GMap GoString backend.BktData → IProp GF)
+    (hd : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (qo := qo))
+    (hw : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => Pw γr ls) qo) :
+    EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (stageLink γil) (stagePrW Pw) qo := by
+  intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hm hrt hb
+  by_cases h : stageNames γr
+  · simp only [stageLink, stagePrW, ite_eq_left h]
+    exact hw s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hm hrt hb h trivial
+  · simp only [stageLink, stagePrW, ite_eq_right h]
+    exact hd s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hm hrt hb
+
+/-- I-L (zeldovich-4, the qo port). `selectedNormal` at any share `qo` of `cur`: `selectedNormalW` at `srvPr`. -/
 theorem selectedNormalOpt (γil : GName) (qo : Option Qp)
     (hd : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (qo := qo))
     (hw : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
       (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
       (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo) :
-    EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (stageLink γil) stagePr qo := by
-  intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hm hrt hb
-  by_cases h : stageNames γr
-  · simp only [stageLink, stagePr, ite_eq_left h]
-    exact hw s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hm hrt hb h trivial
-  · simp only [stageLink, stagePr, ite_eq_right h]
-    exact hd s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hm hrt hb
+    EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (stageLink γil) stagePr qo :=
+  selectedNormalW γil qo _ hd hw
 
 theorem selectedNormal (γil : GName)
     (hd : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG))
@@ -107,19 +128,32 @@ theorem selectedNormal (γil : GName)
     EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (stageLink γil) stagePr :=
   selectedNormalOpt γil none hd hw
 
-/-- I-L (zeldovich-4, the qo port). `wp_applySelected` at any share `qo` of `cur`. -/
-theorem EtcdServer.wp_applySelectedOpt (γil : GName) (qo : Option Qp)
+/-- I-L (zeldovich-4, D1b item 2). **`wp_applySelectedOpt` over the writer's raw-map predicate `Pw`**, its writer
+operations at `Pw` (`hW`). -/
+theorem EtcdServer.wp_applySelectedW (γil : GName) (qo : Option Qp)
+    (Pw : ReadNames → GName → GMap GoString backend.BktData → IProp GF)
+    (hW : EntryLinkOps (GF := GF)
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => Pw γr ls) qo)
     (hNormal : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG)
-      (stageLink γil) stagePr qo) :
+      (stageLink γil) (stagePrW Pw) qo) :
     EtcdServer.apply.spec (GF := GF) (hG := hG)
-      (stageLink γil) stagePr qo :=
-  EtcdServer.apply.wp_proofAt _ _ (stageOpsOpt γil qo)
+      (stageLink γil) (stagePrW Pw) qo :=
+  EtcdServer.apply.wp_proofAt _ _ (stageOpsW γil qo Pw hW)
     zap.Logger.wp_Debug zap.wp_Int' zap.wp_Uint64 zap.wp_Stringer consistentIndex.wp_ConsistentIndex
     consistentIndex.wp_SetConsistentApplyingIndex consistentIndex.wp_SetConsistentIndex
     raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm raftpb.Entry.wp_GetType hNormal
     EtcdServer.wp_setAppliedIndex EtcdServer.wp_setTerm pbutil.wp_MustUnmarshalMessage
     EtcdServer.wp_applyConfChange raftpb.ConfChange.wp_GetId membership.RaftCluster.wp_Members
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+
+/-- I-L (zeldovich-4, the qo port). `wp_applySelected` at any share `qo` of `cur`: `wp_applySelectedW` at `srvPr`. -/
+theorem EtcdServer.wp_applySelectedOpt (γil : GName) (qo : Option Qp)
+    (hNormal : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG)
+      (stageLink γil) stagePr qo) :
+    EtcdServer.apply.spec (GF := GF) (hG := hG)
+      (stageLink γil) stagePr qo :=
+  EtcdServer.wp_applySelectedW γil qo _ (writerEntryOpsBootOpt γil qo) hNormal
 theorem EtcdServer.wp_applySelected (γil : GName)
     (hNormal : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG)
       (stageLink γil) stagePr) :
@@ -184,22 +218,36 @@ theorem selectedBatchW (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → P
   selectedBatch γil L hok (EtcdServer.wp_applyEntryNormalWriterBoot γil)
 
 
-/-- I-L (zeldovich-4, the qo port; codex-1 #92 7689827936). **`selectedBatch` at any share `qo` of `cur`**: the batch's
-apply, applyEntries and applyAll proofs, the snapshot's, the server's `applyEntryNormal` (`wp_proof` at `qo`) and the
-writer's `hw`, all at `applyThreadOpt γ qo`. -/
-theorem selectedBatchQ (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop} (hok : L.startOkI Inst) (qo : Option Qp)
+/-- I-L (zeldovich-4, D1b item 2). **`selectedBatchQ` over the writer's raw-map predicate `Pw`**: its writer inputs at
+`Pw`, the link operations (`hW`) and the normal-entry handler (`hw`). -/
+theorem selectedBatchQW (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop} (hok : L.startOkI Inst) (qo : Option Qp)
+    (Pw : ReadNames → GName → GMap GoString backend.BktData → IProp GF)
+    (hW : EntryLinkOps (GF := GF)
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => Pw γr ls) qo)
     (hw : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
       (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
-      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo)
+      (fun γr _ ls => Pw γr ls) qo)
     (row : SnapshotRow (GF := GF) := SnapshotRow.ordinary) :
-    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr qo (be := row.be) :=
-  EtcdServer.wp_selectedBatchAtOpt γil _ L hok qo (EtcdServer.wp_applySelectedOpt γil qo (selectedNormalOpt γil qo
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) (stagePrW Pw) qo (be := row.be) :=
+  EtcdServer.wp_selectedBatchAtOpt γil _ L hok qo (EtcdServer.wp_applySelectedW γil qo Pw hW (selectedNormalW γil qo Pw
     (EtcdServer.applyEntryNormal.spec_on (EtcdServer.applyEntryNormal.wp_proof raftpb.Entry.wp_GetIndex
       raftpb.Entry.wp_GetTerm consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex
       notify.Notifier.wp_Notify EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply
       apply.uberApplier.wp_Apply errors.wp_Is v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String
       zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID
       mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds qo)) hw)) (row := row)
+
+/-- I-L (zeldovich-4, the qo port; codex-1 #92 7689827936). **`selectedBatch` at any share `qo` of `cur`**: the batch's
+apply, applyEntries and applyAll proofs, the snapshot's, the server's `applyEntryNormal` (`wp_proof` at `qo`) and the
+writer's `hw`, all at `applyThreadOpt γ qo` (`selectedBatchQW` at `srvPr`). -/
+theorem selectedBatchQ (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop} (hok : L.startOkI Inst) (qo : Option Qp)
+    (hw : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo)
+    (row : SnapshotRow (GF := GF) := SnapshotRow.ordinary) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr qo (be := row.be) :=
+  selectedBatchQW γil L hok qo _ (writerEntryOpsBootOpt γil qo) hw (row := row)
 
 /-- I-L (zeldovich-4, the qo port; codex-1 #92 7689827936). **The selected batch at a quarter of `cur`, with no
 `hNormal`**: `selectedBatchQ` at `some ¼`, the writer's input `wp_applyEntryNormalWriterBootOpt`. -/
@@ -229,7 +277,90 @@ theorem selectedSnapQ (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Pr
 open Iris.ProofMode Iris.Std in
 /-- I-L. Create the replacement lock and supply MVCC's updates at the same fresh generation.
 The selected arm uses the read mode retained from startup. Other names use the original
-metadata reader. The replacement's physical names preserve π0.ls independently of γB. -/
+metadata reader. The replacement's physical names preserve π0.ls independently of γB.
+(zeldovich-4, D1b item 2: over the writer's raw-map predicate `Pw`, its lessor deletes with no grant at `Pw`
+(`hupd`).) -/
+theorem stagePrW_snapCreate (Pw : ReadNames → GName → GMap GoString backend.BktData → IProp GF)
+    (hupd : ∀ (γr : ReadNames) (ls : GName), γr.raft.pre = [] → γr.kv.lg = false →
+      kvInv (GF := GF) γr.raft γr.kv ∗ srvRaftLogInv γr.raft ⊢ mvcc.rbUpdAll (Pw γr ls))
+    (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys)
+    (P : backend.BParams) (D : backend.Data) (W : IProp GF) (hm : metaIs D π0.m0)
+    (hr : metaRaftTermOf D = π0.rk0) (hP : ciKeys P) (hrs : π0.rs = γA.ci.rs)
+    (hrd : stageNames γr → γA.rd = true) (Lk : TLink GF)
+    (s ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
+    (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF) :
+    let cl := γr.raft.raft.cl
+    let Pr := stagePrW (GF := GF) Pw γr k0 π0.ls
+    srvMetaSnap cl γA ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+    isServerM s γA ci TM E ρ γr (Lk := Lk) (PrW := stagePrW Pw γr k0 γA.ph.ls) ⊢
+    mvcc.rbUpdAll Pr ∗
+    ((⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair cl π0.m0.1 π0.m0.2) -∗
+      token π0.pend -∗ ghostVar π0.mt (1 : Qp).half π0.m0.1 -∗
+      dghostVar π0.ck (DFrac.own 1) (claimOfP P D) -∗ W -∗
+      (∀ γB : backend.BNames, Ir γB) -∗ (∀ γB : backend.BNames, Q γB π0.m0.1) -∗
+      srvLockQ π0.q π0.m0.1 -∗
+      ∀ γB : backend.BNames, backend.hkOwn γB (backend.hkData P D) ∗ backend.hkcOwn γB (backend.hkData P D) ∗
+          backend.bFresh γB ={⊤}=∗
+        W ∗ batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) ∗
+        snapOpenKR cl γA π0 P D Ir Q (fun _ => Pr) γB ∗
+        backend.hkcLaw γB P W (batchLockInv (γA.withPh (futPhys π0 γB))
+          (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)))) := by
+  iintro ⟨#Hplain, #Hpkg, #Hsrv⟩
+  iunfold isServerM at Hsrv
+  icases Hsrv with ⟨-, #HCI, -, -, #Hat, -⟩
+  iunfold isServerCI at HCI
+  icases HCI with ⟨-, -, #Hinv, -⟩
+  isplitr
+  · unfold stagePrW
+    split
+    · rename_i h
+      iunfold srvAtomicsM at Hat
+      icases Hat with ⟨-, -, #Hkvi⟩
+      ihave #Hparts : srvKVInvs E γr $$ []
+      · iapply srvKVInvsM_true; iexact Hkvi
+      iunfold srvKVInvs at Hparts
+      icases Hparts with ⟨#Hkv, -, #Hlog, -⟩
+      ihave #Hlog' := Hlog
+      iunfold srvRaftLogInv at Hlog'
+      icases Hlog' with ⟨-, -, -, -, %hp, -⟩
+      iapply hupd γr π0.ls hp (by simp [h.1]) $$ [$Hkv $Hlog]
+    · iapply mvcc.rbUpdAll_true
+  iintro #Hpair
+  iapply snap_createR (Rw := TRow.triv) γr.raft.raft.cl γA π0 P D W hm hr hP hrs Lk Ir Q
+    (fun _ => stagePrW Pw γr k0 π0.ls) $$ [] Hpair Hinv
+  by_cases hs : stageNames γr
+  · have hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) true :=
+      bootstrapBackend.metaSnap_rdTrue backend.backend.wp_ReadTx backend.readTx.wp_RLock
+        backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange
+        (backend.readTx.UnsafeRange.wp_proofBL backend.baseReadTx.wp_UnsafeRange)
+        schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+    iapply bootstrapBackend.metaSnap.rowsAt hMS γr.raft.raft.cl γA (hrd hs) Lk
+      (stagePrW Pw γr k0 π0.ls) $$ [$Hinv $Hpkg]
+  · simp only [stagePrW, ite_eq_right hs]
+    iunfold srvMetaSnap at Hplain
+    iexact Hplain
+
+open Iris.ProofMode in
+/-- At the selected writer, a lease grant contradicts the startup guard. At all other names the
+writer is trivial. Both cases give the restored lessor its update at any new backend name. (zeldovich-4, D1b item 2:
+at any writer raw-map predicate `Pw`.) -/
+theorem stagePrW_leaseUpdate (Pw : ReadNames → GName → GMap GoString backend.BktData → IProp GF)
+    (γr : ReadNames) (k0 : Nat) (γl : GName) :
+    lease.lessorGuard (GF := GF) γl (srvGrantGuard γr.kv.lg γr.kv.au) ⊢
+    □ (∀ (ls : GName) (id : w64) (r r' : GMap GoString backend.BktData),
+      lease.leaseGranted γl id -∗ backend.rbUpdS (stagePrW Pw γr k0 ls) (· = go!"lease") r r') := by
+  iintro #Hguard !> %ls %id %r %r' #Hgr
+  unfold stagePrW
+  split
+  · rename_i h
+    have hlg : γr.kv.lg = false := by simp [h.1]
+    rw [hlg]
+    iapply rbUpdS_of_granted_noGrant γl γr.kv.au id $$ [$Hguard $Hgr]
+  · iapply backend.rbUpdS_true
+
+
+/-- `stagePrW_snapCreate` at `srvPr` (`srvPr_rbUpdAll_noGrant`). -/
 theorem stagePr_snapCreate (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys)
     (P : backend.BParams) (D : backend.Data) (W : IProp GF) (hm : metaIs D π0.m0)
     (hr : metaRaftTermOf D = π0.rk0) (hP : ciKeys P) (hrs : π0.rs = γA.ci.rs)
@@ -252,57 +383,17 @@ theorem stagePr_snapCreate (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 
         W ∗ batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) ∗
         snapOpenKR cl γA π0 P D Ir Q (fun _ => Pr) γB ∗
         backend.hkcLaw γB P W (batchLockInv (γA.withPh (futPhys π0 γB))
-          (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)))) := by
-  iintro ⟨#Hplain, #Hpkg, #Hsrv⟩
-  iunfold isServerM at Hsrv
-  icases Hsrv with ⟨-, #HCI, -, -, #Hat, -⟩
-  iunfold isServerCI at HCI
-  icases HCI with ⟨-, -, #Hinv, -⟩
-  isplitr
-  · unfold stagePr
-    split
-    · rename_i h
-      iunfold srvAtomicsM at Hat
-      icases Hat with ⟨-, -, #Hkvi⟩
-      ihave #Hparts : srvKVInvs E γr $$ []
-      · iapply srvKVInvsM_true; iexact Hkvi
-      iunfold srvKVInvs at Hparts
-      icases Hparts with ⟨#Hkv, -, #Hlog, -⟩
-      ihave #Hlog' := Hlog
-      iunfold srvRaftLogInv at Hlog'
-      icases Hlog' with ⟨-, -, -, -, %hp, -⟩
-      iapply srvPr_rbUpdAll_noGrant γr _ π0.ls hp (by simp [h.1]) $$ [$Hkv $Hlog]
-    · iapply mvcc.rbUpdAll_true
-  iintro #Hpair
-  iapply snap_createR (Rw := TRow.triv) γr.raft.raft.cl γA π0 P D W hm hr hP hrs Lk Ir Q
-    (fun _ => stagePr γr k0 π0.ls) $$ [] Hpair Hinv
-  by_cases hs : stageNames γr
-  · have hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) true :=
-      bootstrapBackend.metaSnap_rdTrue backend.backend.wp_ReadTx backend.readTx.wp_RLock
-        backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange
-        (backend.readTx.UnsafeRange.wp_proofBL backend.baseReadTx.wp_UnsafeRange)
-        schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-    iapply bootstrapBackend.metaSnap.rowsAt hMS γr.raft.raft.cl γA (hrd hs) Lk
-      (stagePr γr k0 π0.ls) $$ [$Hinv $Hpkg]
-  · simp only [stagePr, ite_eq_right hs]
-    iunfold srvMetaSnap at Hplain
-    iexact Hplain
+          (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)))) :=
+  stagePrW_snapCreate (fun γr ls => srvPr γr γr.raft.raft.boot.length ls)
+    (fun γr ls hp hlg => srvPr_rbUpdAll_noGrant γr _ ls hp hlg)
+    γr k0 γA π0 P D W hm hr hP hrs hrd Lk s ci TM E ρ Ir Q
 
-open Iris.ProofMode in
-/-- At the selected writer, a lease grant contradicts the startup guard. At all other names the
-writer is trivial. Both cases give the restored lessor its update at any new backend name. -/
+/-- `stagePrW_leaseUpdate` at `srvPr`. -/
 theorem stagePr_leaseUpdate (γr : ReadNames) (k0 : Nat) (γl : GName) :
     lease.lessorGuard (GF := GF) γl (srvGrantGuard γr.kv.lg γr.kv.au) ⊢
     □ (∀ (ls : GName) (id : w64) (r r' : GMap GoString backend.BktData),
-      lease.leaseGranted γl id -∗ backend.rbUpdS (stagePr γr k0 ls) (· = go!"lease") r r') := by
-  iintro #Hguard !> %ls %id %r %r' #Hgr
-  unfold stagePr
-  split
-  · rename_i h
-    have hlg : γr.kv.lg = false := by simp [h.1]
-    rw [hlg]
-    iapply rbUpdS_of_granted_noGrant γl γr.kv.au id $$ [$Hguard $Hgr]
-  · iapply backend.rbUpdS_true
+      lease.leaseGranted γl id -∗ backend.rbUpdS (stagePr γr k0 ls) (· = go!"lease") r r') :=
+  stagePrW_leaseUpdate (fun γr ls => srvPr γr γr.raft.raft.boot.length ls) γr k0 γl
 
 /-- I-L. `selectedSnapQ` at the selected batch's instance (`selectedBatchWQ`'s): the link `stageLink γil`, the raw-map
 predicate `stagePr`, a quarter of `cur`. -/
@@ -319,6 +410,86 @@ example (γil : GName) (L : SrvLent GF) (hLA : L.memOkS) :
   selectedSnapQ γil L hLA (EtcdServer.wp_applySnapshotSnapLink (stageLink γil) (selectedSnap γil) L)
 
 end linked
+
+/-! ### The saved restart's raw-map predicate (zeldovich-4, D1b item 2)
+
+`stagePrI` (`SrvPrI`: `srvPrI` at the Stage 1 names, the saved restart's `PrW`) is `stagePrW` at `srvPrI`
+(`stagePrI_eq_W`). The snapshot's create and the lessor's update hold at it (`srvPrI_rbUpdAll_noGrant`), the crash
+snapshot arm is `selectedSnapQ`'s; the batch is `selectedBatchQW` at `srvPrI`, with the writer's two inputs at `srvPrI`
+(its `EntryLinkOps` and `applyEntryNormal.specOnStage`) as premises: they have no proof at `srvPrI` yet. -/
+section savedRestart
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+open etcd_dist.Skel
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+
+open go_etcd_io.etcd.api.v3
+
+/-- `stagePrI` is `stagePrW` at `srvPrI` (at `γr.raft.raft.boot.length`). -/
+theorem stagePrI_eq_W :
+    stagePrI (GF := GF) = stagePrW (fun γr ls => srvPrI γr γr.raft.raft.boot.length ls) := rfl
+
+/-- `stagePrW_snapCreate` at `srvPrI` (`srvPrI_rbUpdAll_noGrant`). -/
+theorem stagePrI_snapCreate (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys)
+    (P : backend.BParams) (D : backend.Data) (W : IProp GF) (hm : metaIs D π0.m0)
+    (hr : metaRaftTermOf D = π0.rk0) (hP : ciKeys P) (hrs : π0.rs = γA.ci.rs)
+    (hrd : stageNames γr → γA.rd = true) (Lk : TLink GF)
+    (s ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
+    (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF) :
+    let cl := γr.raft.raft.cl
+    let Pr := stagePrI (GF := GF) γr k0 π0.ls
+    srvMetaSnap cl γA ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+    isServerM s γA ci TM E ρ γr (Lk := Lk) (PrW := stagePrI γr k0 γA.ph.ls) ⊢
+    mvcc.rbUpdAll Pr ∗
+    ((⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair cl π0.m0.1 π0.m0.2) -∗
+      token π0.pend -∗ ghostVar π0.mt (1 : Qp).half π0.m0.1 -∗
+      dghostVar π0.ck (DFrac.own 1) (claimOfP P D) -∗ W -∗
+      (∀ γB : backend.BNames, Ir γB) -∗ (∀ γB : backend.BNames, Q γB π0.m0.1) -∗
+      srvLockQ π0.q π0.m0.1 -∗
+      ∀ γB : backend.BNames, backend.hkOwn γB (backend.hkData P D) ∗ backend.hkcOwn γB (backend.hkData P D) ∗
+          backend.bFresh γB ={⊤}=∗
+        W ∗ batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) ∗
+        snapOpenKR cl γA π0 P D Ir Q (fun _ => Pr) γB ∗
+        backend.hkcLaw γB P W (batchLockInv (γA.withPh (futPhys π0 γB))
+          (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)))) :=
+  stagePrW_snapCreate (fun γr ls => srvPrI γr γr.raft.raft.boot.length ls)
+    (fun γr ls hp hlg => srvPrI_rbUpdAll_noGrant γr _ ls hp hlg)
+    γr k0 γA π0 P D W hm hr hP hrs hrd Lk s ci TM E ρ Ir Q
+
+/-- `stagePrW_leaseUpdate` at `srvPrI`. -/
+theorem stagePrI_leaseUpdate (γr : ReadNames) (k0 : Nat) (γl : GName) :
+    lease.lessorGuard (GF := GF) γl (srvGrantGuard γr.kv.lg γr.kv.au) ⊢
+    □ (∀ (ls : GName) (id : w64) (r r' : GMap GoString backend.BktData),
+      lease.leaseGranted γl id -∗ backend.rbUpdS (stagePrI γr k0 ls) (· = go!"lease") r r') :=
+  stagePrW_leaseUpdate (fun γr ls => srvPrI γr γr.raft.raft.boot.length ls) γr k0 γl
+
+/-- `selectedSnapWQ` at `stagePrI`: `selectedSnapQ` at the selected link, `stagePrI` and a quarter of `cur`. -/
+theorem selectedSnapWQI (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop} (hLA : L.memOkSI Inst)
+    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil)
+      (some (1 : Qp).half.half) stagePrI Inst) :
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil) stagePrI (some (1 : Qp).half.half) :=
+  selectedSnapQ γil L hLA hASnap
+
+/-- `selectedBatchQW` at `srvPrI`: the selected batch at `stagePrI` and any share `qo` of `cur`, over the writer's link
+operations (`hW`) and normal-entry handler (`hw`) at `srvPrI`. -/
+theorem selectedBatchQI (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop} (hok : L.startOkI Inst) (qo : Option Qp)
+    (hW : EntryLinkOps (GF := GF)
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPrI γr γr.raft.raft.boot.length ls) qo)
+    (hw : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPrI γr γr.raft.raft.boot.length ls) qo)
+    (row : SnapshotRow (GF := GF) := SnapshotRow.ordinary) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePrI qo (be := row.be) :=
+  selectedBatchQW γil L hok qo _ hW hw (row := row)
+
+end savedRestart
 
 section timer
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]

@@ -273,7 +273,7 @@ theorem NewServer.wp_proofFreshCore
     (h33 : EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG))
     {TMs : Cluster → GName → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF}
     {HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
-    {CIP : Cluster → GName → ApplyNames → GName → GName → w64 → w64 → w64 → IProp GF}
+    {CIP : Cluster → GName → GName → ApplyNames → GName → GName → w64 → w64 → w64 → IProp GF}
     {MSo : Option (Cluster → ApplyNames → IProp GF)}
     {SelG : (GName → IProp GF) → IProp GF}
     (hHkP : ∀ γ ci cl TM γw f, Persistent (HkS γ ci cl TM γw f))
@@ -283,7 +283,7 @@ theorem NewServer.wp_proofFreshCore
       (∀ (st : ApplyState) (i : w64), st.pending = false →
         lendHalf γw false ∗ consLk γ Lk st ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { st with k := i, pending := true })) →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-          isServerCI s γ ci cl TRow.triv Lk (CIP cl gBoot γ) }}
+          isServerCI s γ ci cl TRow.triv Lk (CIP cl gBoot γw γ) }}
         (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook")) (Val #()))
       {{ (g : GoFunc), RET #g; ⌜g ≠ func.nil⌝ ∗ HkS γ ci cl TM γw #g }})
     (hLLC : EtcdServer.loadLeaseClaim.spec (GF := GF) (hG := hG))
@@ -542,7 +542,7 @@ theorem NewServer.wp_proofFreshCore
                 γrn b (W64 0)
                 (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
                 (PrW := srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (qo := qo)
-                (TMs := TMs ρ.rd.raft.raft.cl ρ.lw) (HkS := HkS) (CIP := CIP ρ.rd.raft.raft.cl gBoot γA)
+                (TMs := TMs ρ.rd.raft.raft.cl ρ.lw) (HkS := HkS) (CIP := CIP ρ.rd.raft.raft.cl gBoot ρ.lw γA)
                 (MS := Perennial.EtcdGrove.etcd_dist.Skel.srvMetaSnapOpt ρ.rd.raft.raft.cl γA MSo))) ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
@@ -1591,7 +1591,7 @@ theorem NewServer.wp_proofFreshCore
   obtain rfl := Hfe false rfl
   (try wp_auto)
   -- the post-lock hook: `srv.be.SetTxPostLockInsideApplyHook(srv.getTxPostLockInsideApplyHook())`
-  ihave #HsCI : isServerCI s γA cil γ.cl TRow.triv (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (CIP γ.cl gBoot γA) $$ []
+  ihave #HsCI : isServerCI s γA cil γ.cl TRow.triv (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (CIP γ.cl gBoot ρ.lw γA) $$ []
   · iunfold isServerCI
     rw [← Hci.1]
     iframe consistIndex Hcons HisCI HbtEnd
@@ -2809,7 +2809,7 @@ theorem NewServer.wp_proofFreshCore
   rw [hRmD]
   iapply Hwrap
   unfold Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF
-  ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (CIP ρ.rd.raft.raft.cl gBoot γA) $$ []
+  ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) (CIP ρ.rd.raft.raft.cl gBoot ρ.lw γA) $$ []
   · rw [HρRaft]; iexact HsCI
   iframe Htpp' HsCIρ Hloop Happly Hrdone Hcci Hwci Hai Hti Hcmi Hrn Hrvkb
   isplitr

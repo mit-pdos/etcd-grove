@@ -280,6 +280,25 @@ theorem wp_bootstrapBackendFirstSelG :
     go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
     backend.backend.wp_CloseG wp_syncBackendDir
 
+/-- Linked `bootstrapBackend.specFirstExistSelGTM` at `E_swap = ((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN` and `rd = true`. -/
+theorem wp_bootstrapBackendFirstSelGTM :
+    bootstrapBackend.specFirstExistSelGTM (GF := GF) (hG := hG)
+      (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN) true := by
+  intro _ _
+  have hE : (↑applyN : CoPset) ⊆ ((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN :=
+    etcd_dist.Skel.setBackend_masks.2.2
+  have hMS : bootstrapBackend.metaSnap.lawAtG_TM (GF := GF) true :=
+    bootstrapBackend.metaSnap_rdTrueG_TM backend.backend.wp_ReadTxG backend.readTx.wp_RLockG
+      backend.readTx.wp_RUnlockG backend.readTx.wp_UnsafeRangeG backend.readTx.wp_UnsafeRangeBLG
+      schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+  exact bootstrapBackend.wp_proofFirstExistSelGTM (((⊤ \ ↑ciN) \ ↑etcd_dist.Skel.dataBN) \ ↑cmtN) hE true
+    config.ServerConfig.wp_BackendPath wp_NewConsistentIndex storage.wp_NewBackendHooksG
+    storage.wp_OpenBackendInG consistentIndex.SetBackend.wp_proofNC backend.backend.wp_BatchTxG
+    schema.wp_CreateMetaBucketG consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64
+    mvcc.api.mvccApi_mvccW_alloc_law_holds hMS backend.backend.wp_Size backend.backend.wp_SizeInUseG
+    go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
+    backend.backend.wp_CloseG wp_syncBackendDir
+
 end linkedGuardedFirstSel
 
 section linkedGuardedDataBornSel
@@ -396,6 +415,107 @@ theorem wp_dataBorn_finalize_wp_selG
            ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ etcd_dist.Skel.finB c p L γd bkl be Lk Ir cfg) }} :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   etcd_dist.Skel.dataBorn.finalize_wp_selG c img eqD p L cfg
+    (bootstrappedCluster.wp_FinalizePr (hG := ⟨G, Robust.atCtxD L⟩)) WLb
+
+/-- I-B, I-F, I-L. Linked `dataU.bootstrapBackend_holdsB_SelGFreshRt` (`threshold := 2`, `ciSavedFresh` +
+`bootSeal gBoot 0` + `freshRtMeta`). -/
+theorem wp_dataU_bootstrapBackend_holdsB_SelGFreshRt
+    (c : etcd_dist.Skel.DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : etcd_dist.Skel.BackendPU GF) (L : GooseLocalGS GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hdd : c.dd = cfg.DataDir') (hcl : p.cl = c.cl)
+    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C)
+    (hwb : p.N + 7 + bootWB ≤ backend.wbInit) (hdbo : storage.dbOpensOk)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; ThreadBoundLe GF (2 ^ 29))
+    (hR : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; ReceiptBoundLe GF (2 ^ 60))
+    (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+      EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF))
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+      etcd_dist.Skel.walLbF (P := etcd_dist.Skel.skelP) etcd_dist.Skel.walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
+    letI : GooseLocalGS GF := Robust.atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    ∀ (γd : GName) (ss : Loc) (Q : etcd_dist.Skel.DA → Unit → IProp GF) (lw γl : GName)
+      (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        zapLoggerOk cfg.Logger' ∗ ⌜bootCfgOk cfg⌝ ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos p.cl ∗ £ 3 ∗
+        etcd_dist.Skel.isDataStoreUB c img eqD L γd WLb ∗ etcd_dist.Skel.snapUB c L γd ss ∗
+        etcd_dist.Skel.openCertBSelGFreshRt c L γd ∗
+        etcd_dist.Skel.openLinkB c L (etcd_dist.Skel.writerLink (srvLink γr.raft.raft lw) γr k0 γl) γr k0 ∗
+        (etcd_dist.Skel.writerLink (srvLink γr.raft.raft lw) γr k0 γl).B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+        Fs.osAUncX (L := Robust.atCtxD L) (fun d => iprop(etcd_dist.Skel.dataAbsU (GF := GF) γd (1 : Qp).half d ∗
+          ⌜∀ D0, (d.db = some D0 ∨ d.pend = some D0) → etcd_dist.Skel.bkPreImageU D0⌝))
+          (fun d _ => etcd_dist.Skel.dataAbsU (GF := GF) γd (1 : Qp).half (etcd_dist.Skel.openStep d)) Q
+          etcd_dist.Skel.dataMB }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend)) (Val #cfg)) (Val #false))
+    {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+        (⌜err = GoInterface.nil⌝ ∗ (∃ d, Q d ()) ∗ etcd_dist.Skel.isDataStoreOB c img eqD L γd WLb ∗
+          etcd_dist.Skel.snapUB c L γd ss ∗
+          etcd_dist.Skel.backendBSelGFreshRt c img eqD p L γd bkl lw γl γr k0 Ir cfg WLb) ∨
+        ⌜err ≠ GoInterface.nil⌝ }} :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  etcd_dist.Skel.dataU.bootstrapBackend_holdsB_SelGFreshRt c img eqD p L cfg hdd hcl htrans hwb hdbo hT hR
+    (wp_bootstrapBackendFirstSelGTM (hG := ⟨G, Robust.atCtxD L⟩)) hEx
+    (storage.BackendHooks.wp_OnPreCommitUnsafeG (hG := ⟨G, Robust.atCtxD L⟩))
+    (consistentIndex.wp_UnsafeSave (hG := ⟨G, Robust.atCtxD L⟩))
+    (backend.batchTxBuffered.wp_UnsafePut (hG := ⟨G, Robust.atCtxD L⟩))
+    (backend.batchTxBuffered.wp_UnsafeRange (hG := ⟨G, Robust.atCtxD L⟩))
+    (schema.bucket.wp_ID (hG := ⟨G, Robust.atCtxD L⟩))
+    (schema.bucket.wp_Name (hG := ⟨G, Robust.atCtxD L⟩))
+    (schema.bucket.wp_IsSafeRangeBucket (hG := ⟨G, Robust.atCtxD L⟩)) WLb
+
+/-- Linked pre-`Finalize` error-path `Close` over `backendBSelGFreshRt`. -/
+theorem wp_dataBorn_backendClose_wp_selGFreshRt
+    (c : etcd_dist.Skel.DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : etcd_dist.Skel.BackendPU GF) (L : GooseLocalGS GF)
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+      etcd_dist.Skel.walLbF (P := etcd_dist.Skel.skelP) etcd_dist.Skel.walOf γf) :
+    letI : GooseLocalGS GF := Robust.atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    ∀ (γd : GName) (bkl : Loc) (lw γl : GName) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
+      (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        etcd_dist.Skel.isDataStoreOB c img eqD L γd WLb ∗
+        etcd_dist.Skel.backendBSelGFreshRt c img eqD p L γd bkl lw γl γr k0 Ir cfg WLb }}
+      (App (Val (bkl @!! go.GoType.PointerType bootstrappedBackend.ty @!! go!"Close")) (Val #()))
+    {{ RET #(); etcd_dist.Skel.isDataStoreOB c img eqD L γd WLb }} :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  etcd_dist.Skel.dataBorn.backendClose_wp_selGFreshRt c img eqD p L
+    (bootstrappedBackend.wp_CloseG (hG := ⟨G, Robust.atCtxD L⟩)) WLb
+
+/-- Linked `dataBorn.finalize_wp_selGFreshRt` releasing `backendBSelGFreshRt` → `backendBSelFreshRt`. -/
+theorem wp_dataBorn_finalize_wp_selGFreshRt
+    (c : etcd_dist.Skel.DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : etcd_dist.Skel.BackendPU GF) (L : GooseLocalGS GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+      etcd_dist.Skel.walLbF (P := etcd_dist.Skel.skelP) etcd_dist.Skel.walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
+    letI : GooseLocalGS GF := Robust.atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    ∀ (U : BootURLs) (c' s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
+      (γd : GName) (bkl : Loc) (lw γl : GName) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF),
+    let Lk := etcd_dist.Skel.writerLink (srvLink γr.raft.raft lw) γr k0 γl;
+    sto.backend' = bkl → bw.haveWAL' = false → bootGo.membersOk cfg U →
+    bootGo.initMapOk U cfg.InitialClusterToken' → bc.nodeID' = bootGo.id cfg U →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        c' ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗
+        etcd_dist.Skel.isDataStoreOB c img eqD L γd WLb ∗
+        etcd_dist.Skel.backendBSelGFreshRt c img eqD p L γd bkl lw γl γr k0 Ir cfg WLb ∗
+        etcd_dist.Skel.preFinB_U γd }}
+      (App (App (Val (c' @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
+    {{ (err : GoInterface), RET #err; c' ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗
+        etcd_dist.Skel.isDataStoreOB c img eqD L γd WLb ∗ etcd_dist.Skel.finShotB_U γd ∗
+        ((⌜err ≠ GoInterface.nil⌝ ∗ etcd_dist.Skel.backendBSelFreshRt c img eqD p L γd bkl lw Lk γr k0 Ir cfg true WLb) ∨
+         ⌜err = GoInterface.nil⌝ ∗ etcd_dist.Skel.backendBSelFreshRt c img eqD p L γd bkl lw Lk γr k0 Ir cfg true WLb ∗
+           ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ etcd_dist.Skel.finB c p L γd bkl be Lk Ir cfg) }} :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  etcd_dist.Skel.dataBorn.finalize_wp_selGFreshRt c img eqD p L cfg
     (bootstrappedCluster.wp_FinalizePr (hG := ⟨G, Robust.atCtxD L⟩)) WLb
 
 end linkedGuardedDataBornSel

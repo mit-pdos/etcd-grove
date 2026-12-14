@@ -75,8 +75,9 @@ theorem srvLrOwn_lend (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
-    isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) ⊢ srvGoResLp s ρ.kv E -∗
+    isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) ⊢ srvGoResLp s ρ.kv E -∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗
       apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s ρ.kv E ∗
         dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d)) := by

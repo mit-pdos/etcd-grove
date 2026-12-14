@@ -497,10 +497,18 @@ abbrev dataR.bootstrapBackend.specRtQ
             □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) ∗
             ⌜uint.nat (metaIdx Dn) = A.length ∧ imageRestAtOn ρo.rd.kv γ.boot (metaIdx Dn) A A Dn ∧
               imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
-              (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
-                ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
               claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
-                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A⌝ ∗
+                go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+              (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem.lookup f).map
+                  apply.MemberM.peerURLs =
+                ((memBoot (γ.boot.take (min (uint.nat (metaIdx Dn)) γ.boot.length))).lookup f).map
+                  apply.MemberM.peerURLs) ∧
+              membership.allVoters (restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem ∧
+              clusterVerLogOk A ∧
+              membership.clusterImageOk (restModel (W64 0) γ.boot A).bk
+                (restModelAt (W64 0) γ.boot (min (uint.nat (metaIdx Dn)) γ.boot.length) A).mem ∧
+              (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
+                ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs)⌝ ∗
             srvRLogLb ⟨γ, [], W64 0⟩ A ∗
             mvcc.api.mvccImage Dn (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
             (⌜metaIdx Dn = W64 0⌝ ∨ srvCIPair γ.cl (metaIdx Dn) (metaTermOf Dn)) ∗
@@ -1119,7 +1127,7 @@ theorem dataR.bootstrapBackend_holdsB_Rt
       isplitr; · ipureintro; rfl
       iintro !>; iunfold bkImage.srvSnapSd; iright; iexact Hfl
     isplitr
-    · ipureintro; exact ⟨hLen0, hRest0, hSt0, hPurl0, hClm0⟩
+    · ipureintro; exact ⟨hLen0, hRest0, hSt0, hClm0, hAtP0, hAtV0, hCvl0, hCio0, hPurl0⟩
     iunfold selectedQd
     ihave %hbackend := H12
     ihave Hrd : ⌜γA.rd = rd⌝ $$ []
@@ -1193,7 +1201,7 @@ theorem dataR.bootstrapBackend_holdsB_Rt
       isplitr; · ipureintro; rfl
       iintro !>; iunfold bkImage.srvSnapSd; iright; rw [hidx1]; iexact Hfl1
     isplitr
-    · ipureintro; exact ⟨hLen1, hRest1, hSt1, hPurl1, hClm1⟩
+    · ipureintro; exact ⟨hLen1, hRest1, hSt1, hClm1, hAtP1, hAtV1, hCvl1, hCio1, hPurl1⟩
     iunfold selectedQd
     ihave %hbackend := H12
     ihave Hrd : ⌜γA.rd = rd⌝ $$ []
@@ -1585,6 +1593,43 @@ theorem restart_replay_and_first_save_Rt
   iframe Hloop Hrt Hbl HPk HPr Hds Hc
   iunfold applyThreadOpt at Hat
   iexact Hat
+
+/-- I-B, I-L, I-S, I-W. Lift `dataR.bootstrapBackend.specRtQ` into `dataR.bootstrapBackend.specPrQTM`
+(for `RestartHypsPrQTM` / `bootstrap.wp_restartWalkQS`) by unpacking `LkP : ∃ lw γl, Lk = writerLink (srvLink γ lw) ...`. -/
+theorem dataR.bootstrapBackend.specRtQ_to_specPrQTM
+    (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (k0 : Nat)
+    (S : GName → GName → IProp GF) (rd : Bool) (q : Qp)
+    (Qd : ApplyNames → GName → GName → BNames → Fs.Ino → backend.Data → IProp GF)
+    (hns : cfg.UnsafeNoFsync' = false)
+    (hRt : dataR.bootstrapBackend.specRtQ R W cfg γ k0 S rd q Qd) :
+    dataR.bootstrapBackend.specPrQTM R W DM cfg γ S rd q (rtMeta γ.cl)
+      (fun ρo γA => srvPrI { ρo.rd with raft := ⟨γ, [], W64 0⟩ } k0 γA.ph.ls)
+      (fun ρo Lk => iprop(⌜∃ lw γl, Lk = writerLink (srvLink γ lw) { ρo.rd with raft := ⟨γ, [], W64 0⟩ } k0 γl⌝))
+      (fun ρo γA P Hk => srvHkRowPropI P { ρo.rd with raft := ⟨γ, [], W64 0⟩ } k0 γA.m0.1 Hk) Qd := by
+  intro ρo N γw γd γf Lk Ir HN
+  haveI : Persistent (W.sdAt γw γd γf) := W.sdAt_persistent γw γd γf
+  iintro %Φ ⟨#Hpkg, #Hz, %Hcok, Hfg, #Hvoff, #Htp, %Hpin, #Hsrl, #Hkv, Hlc, HS, Hcw, #Hsd, Hrcpt, HLB, #HLkP, #HIr⟩ HΦ
+  icases HLkP with %hLk
+  obtain ⟨lw, γl, rfl⟩ := hLk
+  iapply (hRt ρo N γw γd γf lw γl Ir HN) $$ [Hfg Hlc HS Hcw Hrcpt HLB] [HΦ]
+  · iframe Hpkg Hz Hfg Hvoff Htp Hsrl Hkv Hlc HS Hcw Hsd Hrcpt HLB HIr
+    isplitr; · ipureintro; exact ⟨Hcok, hns, trivial⟩
+    ipureintro; exact Hpin
+  inext
+  iintro %bkl %err Hres
+  iapply HΦ
+  icases Hres with (Herr | ⟨%heq, Hcw, %gBoot, %bk, %γA, %cil, %d, %Dn, %i0, %r, %so, %A, %u, %Hk,
+    Hbkl, %hbinfo, Hsnap, %hshape, #HnewW, %hsoLe, Hwb, Hrows, Hnew, %hHk, #Hrt0, #Hdb, #Hprov, #HSD,
+    %hImg, #HLb, Hmv, #Hpair, Hconf, HQd⟩)
+  · ileft; iexact Herr
+  · iright
+    isplitr; · ipureintro; exact heq
+    iframe Hcw
+    iexists gBoot, bk, γA, cil, d, Dn, i0, r, so, A, u, Hk
+    iframe Hbkl Hsnap HnewW Hwb Hrows Hnew Hdb Hprov HSD Hrt0 HLb Hmv Hpair Hconf HQd
+    ipureintro
+    exact ⟨hbinfo, hshape, hsoLe, hHk, hImg⟩
 
 end X04
 end replayRt

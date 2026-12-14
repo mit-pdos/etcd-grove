@@ -124,11 +124,32 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     (hRest : mvcc.api.backendRest_open.law (GF := GF))
     (hj : mvcc.api.mvccBackend_join.law (GF := GF))
     -- (d6 round (B) B2) the new applier's builders at the new names' channel (`envAus_tie_link`)
-    (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) :
-    EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) none := by
+    (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
+    -- (D1, 2026-12-14; ledger "Amendment D1 specSnapM") `specSnapM`'s CI pair predicate, hook predicate, per-generation
+    -- lock family, incoming tag and raft-term certificate, and the walk's laws over them at every cluster and tag
+    -- (`applySnapshot_walk`'s; defaults: their `metaTMR`/`srvCIP`/`hookSpec` instances)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
+    (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
+    (tag0 : Option Nat := none)
+    (RtC : Cluster → w64 → w64 → IProp GF := fun _ _ _ => iprop(True))
+    (hHk : ∀ (cl : Cluster) (tag : Option Nat), snapHookLaw (GF := GF) (hG := hG) cl (CIPc cl) HkS (TMt cl tag) := by
+      exact fun cl _ => snapHookLaw_default cl)
+    (hHks : ∀ (cl : Cluster) (tag : Option Nat), snapHooksLaw (GF := GF) (hG := hG) cl (CIPc cl) (TMt cl tag) := by
+      exact fun cl _ => snapHooksLaw_default cl)
+    (hRl : ∀ (cl : Cluster) (lw : GName) (γr : ReadNames) (E : apply.AEnv GF),
+      snapReloadLaw (GF := GF) cl (CIPc cl) (RtC cl) lw γr E := by
+      exact fun cl lw γr E => snapReloadLaw_default cl _ lw γr E)
+    (hCr : ∀ (cl : Cluster) (tag : Option Nat), snapCreateLaw (GF := GF) cl (TMt cl tag) := by
+      exact fun cl _ => snapCreateLaw_default cl)
+    (hTMc : ∀ (cl : Cluster) (tag : Option Nat), tmClaimLaw (GF := GF) (TMt cl tag) := by
+      exact fun cl _ => metaTMR_claimLaw cl) :
+    EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) none (CIPc := CIPc) (HkS := HkS) (TMt := TMt) (tag0 := tag0)
+      (RtC := RtC) := by
   · intro hrbw s ep ap sn sv γ ci TM E ρ γr k0 ai at0 dsi nc cfg ss hk hi hcsz d D lgh hkb hdbo hsop hP hmmap hdd tI hmeta st b hle hp al ast lp cl x A r0 hRO A' u hxA hst hnl hbr hlp γp stp γd γt img nt hnt halarm halbi hmbP hmemb memI himg hurl hmsz hvoters γn t c rs dir ps idm hdir hdok hps hlid msi cs0 fg quota wad hbuq hAA' hiA hcl hA' hcatch hleaseI hpre0 hlmk hany hauthI γnc γw q hns rt hrt
     iintro %Φ Hpre HΦ
-    icases Hpre with ⟨#Hpkg, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, Htk, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, #HAlb, #Hlinv, #Hlpf, #Hlrev, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, Hboot, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HauR, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn, #HmetaB⟩
+    icases Hpre with ⟨#Hpkg, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, Htk, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, #HAlb, #Hlinv, #Hlpf, #Hlrev, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, Hboot, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HauR, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn, #HmetaB⟩
     -- (the claim tie's ghost, ledger 2026-12-07) the rows of the replay arm, and the apply thread's half of the
     -- claim ghost (at the backend's log's claim), lent to the walk's `loadLeaseClaim`
     iunfold srvRestRpM at HRS
@@ -138,7 +159,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     icases Hclh with ⟨Hclh, -, -, Hle⟩
     -- (ruling 1) the lessor-epoch half rides with it (the walk's)
     icombine Hclh Hle as Hclh
-    ihave %hon := isServerM_isOn s γ ci TM E ρ γr $$ Hsrv
+    ihave %hon := isServerM_isOn s γ ci TM E ρ γr (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMt γr.raft.raft.cl tag0) $$ Hsrv
     -- (the lease-expiry plan's S2–S4, 2026-11-05) a cluster that grants leases restores the image's
     -- records (`Recover` at the lessor's mode, the records `imageLeasesAt_recs`)
     cases hlgE : E.lg
@@ -290,9 +311,13 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         (srvIds E (appliedTableM γr A).ids) hbe hrmono hrUL (fun _ => hlgE) hreq hperm hrem0 hrecB
         (fun h => by rw [hlgE] at h; cases h)
         (apply.restLeasesWith f0 (srvIds E (appliedTableM γr A).ids) r0) u hxA hbr hGTP hSTP hCIg γp hrbw stp γd γt img nt hnt hNAB hAR halarm halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst (fun k id h => by rw [hsI]; exact hnlW k id h) hNMB hCSB hmemb hClose hCRec memI himg
-        hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q hAG hTODO hns rt hrt _ hiA hcl rfl) $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr Hfile Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
+        hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q hAG hTODO hns rt hrt _ hiA hcl rfl (CIP := CIPc γr.raft.raft.cl) (HkS := HkS)
+        (TMo := TMt γr.raft.raft.cl tag0) (TMn := (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))))
+        (RtC := RtC γr.raft.raft.cl) (hHk := hHk _ _) (hHks := hHks _ _) (hRl := hRl _ _ _ _) (hCr := hCr _ _)) $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr Hfile Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
       · iframe #
         iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr Hfile Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
+        -- (D1 (b)) the walk's raft-term certificate, the spec's
+        all_goals first | iexact HrtC | (iintro !>; iexact HrtC)
       iintro !> ⟨Hw, Hrcv, Htk, Hboot, HwT, Hrtm, Hclh⟩
       have hUok' : srvEverOk E A' (U ++ recs.map (·.1)) := by
         refine ⟨fun h => (by rw [hlgE] at h; cases h), fun hr u hu => ?_⟩
@@ -307,16 +332,18 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         obtain ⟨x, hx, hx1⟩ := List.mem_map.1 (hperm'.mem_iff.2 (List.mem_map.2 ⟨p, hp, rfl⟩))
         exact ⟨x, hx, hx1, by rw [hx1, tableReq_of_mem hnT' hp]⟩
       -- (#90 pg64) the server's minimum lease TTL its KV names' (`isServerM_mt`)
-      ihave %hmtE := isServerM_mt s γ ci TM E ρ γr $$ Hsrv
+      ihave %hmtE := isServerM_mt s γ ci TM E ρ γr (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMt γr.raft.raft.cl tag0) $$ Hsrv
       ihave Hpost := (srvSnapApplied_of_walk hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg Hp Hr s ep sv hcsz γ ci TM E ρ γr cfg ss hk d D ⟨hP.2.2.1, hP.2.2.2⟩ hmbP.1 halbi.1 hmbP.2.2 al ast lp cl x A hlp γp γt memI γn t c rs idm quota wad A' hxA.1 hAA' (fun k id h => by rw [hsI]; exact hnlW k id h) hA'.2 hcatch hany hon hcl (srvIds E (appliedTableM γr A').ids) recs U
-        (tableReq (appliedTableM γr A')) f rfl hUok' hbkG (fun _ => by rw [hmtE]; exact hfT) hreqT) $$ [Hw Hclh]
+        (tableReq (appliedTableM γr A')) f rfl hUok' hbkG (fun _ => by rw [hmtE]; exact hfT) hreqT (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMo := TMt γr.raft.raft.cl tag0)
+        (TMn := (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))) (hTMc := hTMc _ _)) $$ [Hw Hclh]
       · iframe #
         iframe Hw Hclh
       imod Hpost
       imodintro
       iapply HΦ
       iframe Hrtm Hrcv Htk Hboot HwT
-      iapply (srvSnapAppliedM_of_G s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl hany)
+      iapply (srvSnapAppliedM_of_G s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl hany
+        (CIPc γr.raft.raft.cl) HkS (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))))
       iexact Hpost
     -- a cluster that grants none (`specSnapM`'s premise until S2–S4): the image's lease bucket
     -- empty, the lessor revocable
@@ -393,18 +420,23 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     iapply wp_fupd
     iapply (applySnapshot_walk hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe Hp hsh hWA hOpen hRest hj s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi d D lgh hkb hdbo hsop hP hmmap hdd tI hmeta hSB st b hle hp hLR al ast lp cl x A hRO hany hon (fun _ => authRecoverOn_glue hRec) false [] [] (fun _ => 0) [] []
       hbe0 (fun h => by cases h) (by simp) (fun h => by cases h) (by simp) List.Perm.nil (by simp) (by simp)
-      (fun _ => ⟨rfl, rfl⟩) r0 u hxA hbr hGTP hSTP hCIg γp hrbw stp γd γt img nt hnt hNAB hAR halarm halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst hnlE hNMB hCSB hmemb hClose hCRec memI himg hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q hAG hTODO hns rt hrt _ hiA hcl rfl) $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr Hfile Hpath Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
+      (fun _ => ⟨rfl, rfl⟩) r0 u hxA hbr hGTP hSTP hCIg γp hrbw stp γd γt img nt hnt hNAB hAR halarm halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst hnlE hNMB hCSB hmemb hClose hCRec memI himg hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q hAG hTODO hns rt hrt _ hiA hcl rfl (CIP := CIPc γr.raft.raft.cl) (HkS := HkS)
+        (TMo := TMt γr.raft.raft.cl tag0) (TMn := (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))))
+        (RtC := RtC γr.raft.raft.cl) (hHk := hHk _ _) (hHks := hHks _ _) (hRl := hRl _ _ _ _) (hCr := hCr _ _)) $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr Hfile Hpath Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
     · iframe #
       iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr Hfile Hpath Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
       rw [apply.ltHalf_false E [] hlgE, apply.everOwn_false E [] hlgE]
       simp only [List.map_nil]
+      -- (D1 (b)) the walk's raft-term certificate, the spec's (when `iframe #` left it)
+      try (isplitr; · first | iexact HrtC | (iintro !>; iexact HrtC))
       isplitr; · itrivial
       isplitr; · itrivial
       isplitr; · iintro !> -; iapply BigSepL.bigSepL_nil; iempintro
       iintro !>; iapply BigSepL.bigSepL_nil; iempintro
     iintro !> ⟨Hw, Hrcv, Htk, Hboot, HwT, Hrtm, Hclh⟩
     ihave Hpost := (srvSnapApplied_of_walk hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg Hp Hr s ep sv hcsz γ ci TM E ρ γr cfg ss hk d D ⟨hP.2.2.1, hP.2.2.2⟩ hmbP.1 halbi.1 hmbP.2.2 al ast lp cl x A hlp γp γt memI γn t c rs idm quota wad A' hxA.1 hAA' (fun k id h => by rw [hids]; exact hnlE k id h) hA'.2 hcatch hany hon hcl [] [] [] (fun _ => 0) (fun _ => 0) hLr hUok hbkG
-      (fun h => by rw [hlgE] at h; cases h) (fun h => by rw [hlgE] at h; cases h)) $$ [Hw Hclh]
+      (fun h => by rw [hlgE] at h; cases h) (fun h => by rw [hlgE] at h; cases h) (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMo := TMt γr.raft.raft.cl tag0)
+        (TMn := (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))) (hTMc := hTMc _ _)) $$ [Hw Hclh]
     · iframe #
       iframe Hw Hclh
       unfold srvGrantIf; rw [hlgE]; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
@@ -412,7 +444,8 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     imodintro
     iapply HΦ
     iframe Hrtm Hrcv Htk Hboot HwT
-    iapply (srvSnapAppliedM_of_G s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl hany)
+    iapply (srvSnapAppliedM_of_G s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl hany
+        (CIPc γr.raft.raft.cl) HkS (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))))
     iexact Hpost
 
 /-- **`applySnapshot.spec`** (J8b, 2026-11-01): `wp_proofEmpty`, `wp_proof_snapM` (since

@@ -8,7 +8,7 @@ handover part `backendHoBSel` indexed by the open's apply names `γA` (`X04.fres
 * the store's handover at `γA` is `X04.dataHandoverAtSelected` (the pin `bornPinD`, as `X04.dataHandoverPin`);
 * the built row is the member's `builtRE` at the base seam with the ticket seam `fun _ => memberSelectedSeam … γA`
   (`builtR_selLinkLawT_of_E`).
-Inputs left: `hCert`, `hCertSel` (codex-1's `openCertBSelG`), `hCreate`, as `X04.bootFreshK_sel`.
+Inputs left: `hCertSel` (codex-1's `openCertBSelG`), `hCreate`, as `X04.bootFreshK_sel`.
 
 `X04.fresh_law_sel`: law (4) at a first start at the selected owner (`newServerFresh_law_of_handover` at the seam
 `memberSelectedSeam … γA`): its WAL rows and own rows are the base seam's (`X04.freshSeamW`; `memberSelected_mono`,
@@ -58,9 +58,6 @@ theorem fresh_of_bootstrap_sel [π : NetProtoGS]
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
     (hfips : crypto.fips140.GodebugFips140Off) (hs : Robust.MemberDiskI.StartOk c d bl)
-    (hCert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
-      bootCert.law ((member c d bl i a).FD L))
     (hCertSel : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       ∀ γd, ((member c d bl i a).FD L).isDataStoreUS γd ⊢
@@ -127,7 +124,7 @@ theorem fresh_of_bootstrap_sel [π : NetProtoGS]
         Lk Ir cfg γA γB i0 (seamLbStar c d i L0))) hB _ _ _ hL)
     (fun L ρ γil r hρ hc => openLinkU_writer_reg c d bl i im sameImage p L ρ ρ.rd.raft.raft.boot.length γil
       (srvLink (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) { c.γ with reg := r } ρ.lw) r hρ hc)
-    (fun L hl h3 => bootFreshK_sel c d bl i a L hl h3 hb (hCert L hl h3) (hCertSel L hl h3) (hCreate L hl h3))
+    (fun L hl h3 => bootFreshK_sel c d bl i a L hl h3 hb (hCertSel L hl h3) (hCreate L hl h3))
     (fun L hl => facadeI_codeRLend_at c d bl i im p (W64 0) x (member c d bl i a) L hl)
     (fun L => proto.wp_MarshalBootConfChange (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     mvcc.api.mvccApi_names_nonempty_law_holds
@@ -158,9 +155,6 @@ theorem fresh_law_sel [π : NetProtoGS]
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
     (hfips : crypto.fips140.GodebugFips140Off) (hs : Robust.MemberDiskI.StartOk c d bl)
-    (hCert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
-      bootCert.law ((member c d bl i a).FD L))
     (hCertSel : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       ∀ γd, ((member c d bl i a).FD L).isDataStoreUS γd ⊢
@@ -185,7 +179,7 @@ theorem fresh_law_sel [π : NetProtoGS]
   have hW := freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw
   refine newServerFresh_law_of_handover _ (fun γA L γw γd γf => memberSelectedSeam c d bl i π a L γw γd γf γA) _
     c d bl i _
-    (fresh_of_bootstrap_sel c d bl i a Hd Hcls hb he hfips hs hCert hCertSel hCreate hWh hlb hKS hcore hsd)
+    (fresh_of_bootstrap_sel c d bl i a Hd Hcls hb he hfips hs hCertSel hCreate hWh hlb hKS hcore hsd)
     (fun γA _ => ?_) (fun γA _ => ?_) (fun γA _ L _ γw γd γf s c0 => memberSelected_memOkSI c d bl i π a L γw γd γf γA s c0) ?_
   · -- the WAL rows: the selected seam's `Qo`, `Qs` are the base seam's
     intro L hL γw γd γf wh γrn i0

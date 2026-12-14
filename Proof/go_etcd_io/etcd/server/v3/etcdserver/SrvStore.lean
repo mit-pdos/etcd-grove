@@ -112,6 +112,43 @@ abbrev SrvStore.install.law (S : SrvStore GF) : Prop :=
             onFs (nameAtFQJ (config.backendPathOf S.dd) srvRowShare i J) ∗
             □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ S.Rm k))
 
+/-- (D1, 2026-12-14; ledger "Amendment D1 specSnapM") **The live install at the new generation's batch-lock data family
+`TMn`** (`SrvStore.install.law` at the cluster `cl`, its mode's commit law and the open's output at `TMn`'s lock in place
+of `metaTMR cl`'s), from the store's install law. Default (`TMn = metaTMR cl`): the install law itself
+(`SrvStore.installTM_default`). `applySnapshot_walkCrash` takes it as an autoParam. -/
+def SrvStore.installTM.law (S : SrvStore GF) (cl : Cluster) (TMn : TMFam GF) : Prop :=
+  SrvStore.install.law S →
+  ∀ (γ : ApplyNames) (π0 : ApplyPhys) (P : BParams) (gx : GName) (i0 J : Fs.Ino) (j : w64)
+    (D : Data) (γo : DBNames) (F : Fs.Ino → IProp GF) (dsn : GoString),
+    S.icLaw cl → Robust.dbLive D → 0 < uint.nat j → uint.nat j = S.idx D → ciKeys P →
+    config.backendPathOf S.dd = Fs.child dsn go!"db" →
+    ⊢ □ S.Cb (uint.nat j) -∗
+      (∃ m : Membership, confAt cl (uint.nat j) m ∗ confRowW cl j D m) -∗ S.Tkn i0 J j D -∗
+      |==> ∃ (bm : BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+          (Qr : Fs.Ino → IProp GF),
+        ⌜∀ i : Fs.Ino, (bm.at i).tagOf = some i⌝ ∗
+        renStep (snap.snapDBPath (config.snapDirOf S.dd) j) (config.backendPathOf S.dd) γo
+          (some (1 : Qp).half) (some srvRowShare) J F Qr ∗
+        (∀ is : Fs.Ino, fileAtID (config.backendPathOf S.dd) srvRowShare is J Qr -∗ £ 3 -∗
+          ∀ (P' : BParams) (W Pk : BNames → IProp GF),
+            newFileM (config.backendPathOf S.dd) false D Qc Qo P' W Pk bm) ∗
+        □ (∀ (i : Fs.Ino) (γB : BNames),
+          kbIcM P (fun _ => mvcc.api.mvccW gx)
+            (fun γB' => batchLockInv (γ.withPh (futPhys π0 γB')) (TMn (futPhys π0 γB') γB' P iprop(True) (fun _ => iprop(True))))
+            (bm.at i) γB) ∗
+        (∀ (i : Fs.Ino) (γB : BNames),
+          storage.openOutM (config.backendPathOf S.dd) γB P (fun _ => mvcc.api.mvccW gx)
+            (fun γB' => batchLockInv (γ.withPh (futPhys π0 γB')) (TMn (futPhys π0 γB') γB' P iprop(True) (fun _ => iprop(True))))
+            false Qo i bm -∗
+          £ 2 -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
+            notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ S.Tk γB i J j ∗
+            onFs (nameAtFQJ (config.backendPathOf S.dd) srvRowShare i J) ∗
+            □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ S.Rm k))
+
+theorem SrvStore.installTM_default (S : SrvStore GF) (cl : Cluster) :
+    SrvStore.installTM.law S cl (@metaTMR _ _ _ _ _ cl) :=
+  fun h => h cl
+
 /-- (I-S, I-B) **The mode is the member's data store `S`'s** (the equations of `SrvLentAt` over the store's interface):
 the mode's ticket is the store's beside the server's DataDir field (at every backend's names; the field second, as
 `restartDMB.TkS` holds it), its removal facts and commit receipt the store's, the raft node's snapshot location for
@@ -165,7 +202,12 @@ def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (A' : List EntryModel) (dd : GoString)
     (S : SrvStore GF) (γn : NetNames GF) (t : Loc) (c : TrN GF) (idm : w64) (lp al ast cl : Loc)
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) (qo : Option Qp := none)
-    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) :
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
+    -- (D1, 2026-12-14; ledger "Amendment D1 specSnapM") the new generation's CI pair predicate, hook predicate and
+    -- batch-lock data family (`isServerM`'s, `srvStopChansM`'s; defaults `srvCIP`, `hookSpec`, `metaTMR`)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
     IProp GF :=
   iprop(∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
       (st' : ApplyState) (d' : mvcc.KBReal) (x' : apply.ApplyKV) (cs' : Loc) (L : List w64) (is J' : Fs.Ino),
@@ -177,14 +219,14 @@ def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
       (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L) ∧
       -- (I-L; D67 lead 10) `ci.be = s.be` at the new backend (`ci.SetBackend(newbe)`, `s.be = newbe`)
       b' = srvBeIface d'.be⌝ ∗
-    isServerM s γ' ci TM' E' ρ γr (Lk := Lk) (PrW := prs γr k0 γ'.ph.ls) ∗
+    isServerM s γ' ci TM' E' ρ γr (Lk := Lk) (PrW := prs γr k0 γ'.ph.ls) (CIP := CIP) (HkS := HkS) (TMs := TMs) ∗
     epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
     applyThreadOpt γ' qo st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') ∗ srvRestM E' γr k0 A' ∗
     -- the new backend at the crash mode, at its inode `is`
-    srvStopChansM (some is) γr.raft.raft.cl γ' d' ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗
+    srvStopChansM (some is) γr.raft.raft.cl γ' d' TMs ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗
     backend.bPathQ d'.γB.db (config.backendPathOf dd) srvRowShare J' ∗ backend.bFile d'.γB (config.backendPathOf dd) ∗
     -- the ticket back, at the image's index
     S.Tk d'.γB is J' sv.Metadata'.Index' ∗
@@ -202,7 +244,12 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (memI : GMap w64 apply.MemberM) (quota : w64) (wad : time.Duration) (Lr : List w64)
     (recs : List (w64 × w64 × w64)) (U : List w64) (reqOf : w64 → w64)
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) (qo : Option Qp := none)
-    (PrNew : GName → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+    (PrNew : GName → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
+    -- (D1, 2026-12-14; ledger "Amendment D1 specSnapM") the server's CI pair predicate, hook predicate and the new
+    -- generation's batch-lock data family (defaults: `srvCIP`, `hookSpec`, `metaTMR`; `applySnapshot_walkCrash`'s)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMn : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) : IProp GF :=
   iprop(∃ (d' : mvcc.KBReal) (π0 : ApplyPhys) (g : GoFunc) (up' : Loc)
       (opts' : apply.ApplierOptions) (L : List w64) (spc : Loc) (jf : Nat)
       (γcf : GName) (w0 : GoInterface) (RD0 : IProp GF) (up : Loc) (lg : Loc) (ua : GoInterface)
@@ -219,16 +266,16 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     -- the snapshot's backend and what reads and writes it (persistent)
     -- The hook lock and stop channels use the same installed writer at the replacement's names.
     srvHookLock (γ.withPh (futPhys π0 d'.γB)) d'.γB d'.P (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))))
       d'.be (PrNew (futPhys π0 d'.γB).ls) ∗
     -- (2026-11-02, branch `snap-window`) its hooks the server's `s.beHooks` (`OpenSnapshotBackend`'s)
     backend.hooksAt d'.be (storage.hooksIface hk) ∗ structFieldRef EtcdServer go!"beHooks" s ↦□ hk ∗
     backend.isStopChansM d'.γB d'.P (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be (some isN)
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) d'.be (some isN)
       (PrNew (futPhys π0 d'.γB).ls) ∗
     mvcc.keySized d'.γB d'.P d'.be ∗
-    isServerCI s (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl TRow.triv Lk ∗
-    hookSpec (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ρ.lw #g ∗
+    isServerCI s (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl TRow.triv Lk CIP ∗
+    HkS (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))) ρ.lw #g ∗
     monoListIdxOwn γ.fut jf (futPhys π0 d'.γB, γcf) ∗ applyRegd (γ.withPh (futPhys π0 d'.γB)) ∗
     srvBeRO d' ∗
     srvWAddr s ↦□ w0 ∗ srvLgAddr s ↦□ lg ∗
@@ -277,7 +324,7 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     -- (strict M1) the store, restored: its open token, its backend's whole share, the apply thread's
     -- halves at the image's committed log (the mvcc merge: its model, `kvModel`)
     mvcc.api.mvccOpen E.γ ∗
-    mvcc.api.mvccBackend E.γ 1 d' (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) ∗
+    mvcc.api.mvccBackend E.γ 1 d' (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) ∗
     srvApi.wStQ E.γs E.stq (kvModel γr.kv A') (crevOf γr.kv A') ∗ srvApi.crOwn E.γs (crevOf γr.kv A') ∗
     -- (item 7b F4) the apply thread's window token at no window (the walk freed it)
     E.Wt none ∗
@@ -299,7 +346,7 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     -- `srvAuthApplyRes`, and the old backend's buckets, which nothing used)
     revAuth E x.log ∗
     snapAuthRowM E.authMode s E (srvApi.srvChan γ ρ.lw) ua ast γr A' d'
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) g ∗
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) g ∗
     -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the new backend's claim ghost, at the image's
     -- claim
     dghostVar π0.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ∗

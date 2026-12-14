@@ -6,8 +6,9 @@ fresh walk (`bootstrap.wp_freshWalk`, generic in its `DataUI`) opens through `m1
 * `backendU … false`: the guarded handle `backendBSelG` at the writer link `Lk` (`⌜∃ lw γl, Lk = writerLink
   (srvLink γr.raft.raft lw) γr k0 γl⌝`, also in `openLinkU`); `backendU … true`: `backendBSel … true`, what
   `Finalize` releases the guard into (the guard ends at `Finalize`);
-* `openCertU`: `openCertB` (the torn first `Save`'s `bootstrapBackend(cfg, true)`, `walU.backendHard.spec`, opens through
-  it) with `openCertBSelG` (the guarded opener's certificate, for its stages `1 ≤ n`, an explicit input);
+* `openCertU`: `openCertBSelG` alone (the guarded opener's certificate, for its stages `1 ≤ n`, an explicit input; the
+  torn first `Save`'s `bootstrapBackend(cfg, true)` opens without `FDB`'s `openCertB`, over the self-contained guarded
+  boot, `X04.fresh_bhPre`);
 * `openLinkU`: `openLinkB` with the link the writer link at the read names (ledger "`bootFreshK.law` names the writer
   link": the law's premise, so the selected seam builds it from the law's `openLinkB`).
 Every other field is `FDB`'s.
@@ -68,9 +69,45 @@ def FDBSel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPro
     DataUI GF :=
   { FDB c img eqD p L WLb with
     backendU := fun γd bkl Lk γr k0 Ir cfg fin => backendUSel c img eqD p L WLb γd bkl Lk γr k0 Ir cfg fin
-    openCertU := fun γd => iprop(openCertB c L γd ∗ openCertBSelG c L γd)
+    openCertU := openCertBSelG c L
     openLinkU := openLinkSel c L
     openLinkU_persistent := openLinkSel_persistent c L }
+
+/-- I-L. Selected open's link requirement pinned to the caller's exact `lw` (`FDBSelFreshRt.openLinkU`). -/
+def openLinkSelAt (lw : GName) (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) :
+    IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(openLinkB c L Lk γr k0 ∗ ⌜∃ γl : GName, Lk = writerLink (srvLink γr.raft.raft lw) γr k0 γl⌝)
+
+instance openLinkSelAt_persistent (lw : GName) (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF)
+    (γr : ReadNames) (k0 : Nat) : Persistent (openLinkSelAt (G := G) lw c L Lk γr k0) := by
+  unfold openLinkSelAt; infer_instance
+
+/-- I-B, I-F, I-L. Selected handle of the open backend at `ciSavedFresh` + `bootSeal gBoot 0` + `freshRtMeta`,
+pinned to the caller's exact `lw` (ignores `Ir` internally, fixing `freshRtMeta`'s `Ir` to `True` to match
+`NewServer.wp_specFreshKFreshRt`'s default). -/
+def backendUSelFreshRt (lw : GName) (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (WLb : GName → Nat → IProp GF)
+    (γd : GName) (bkl : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (_Ir : BNames → IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Bool → IProp GF
+  | true => backendBSelFreshRt c img eqD p L γd bkl lw Lk γr k0 (fun _ => iprop(True)) cfg true WLb
+  | false =>
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+    iprop(∃ γl : GName, ⌜Lk = writerLink (srvLink γr.raft.raft lw) γr k0 γl⌝ ∗
+      backendBSelGFreshRt c img eqD p L γd bkl lw γl γr k0 (fun _ => iprop(True)) cfg WLb)
+
+/-- I-B, I-F, I-L. Born data store's selected fresh `DataUI` at `ciSavedFresh` + `bootSeal gBoot 0` + `freshRtMeta`,
+pinned to the caller's exact `lw`. -/
+def FDBSelFreshRt (lw : GName) (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf) :
+    DataUI GF :=
+  { FDB c img eqD p L WLb with
+    backendU := fun γd bkl Lk γr k0 Ir cfg fin => backendUSelFreshRt lw c img eqD p L WLb γd bkl Lk γr k0 Ir cfg fin
+    openCertU := openCertBSelGFreshRt c L
+    openLinkU := openLinkSelAt lw c L
+    openLinkU_persistent := openLinkSelAt_persistent lw c L }
 
 end fdbSel
 

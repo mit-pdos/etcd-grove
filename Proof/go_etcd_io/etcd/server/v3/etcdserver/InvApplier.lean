@@ -1419,8 +1419,8 @@ instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Clu
 
 /-- I-L. The cluster dispatch reads the same writer as the current backend hook. -/
 theorem srvBeHooked_prB {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E : apply.AEnv GF}
-    {Pf : backend.Data → IProp GF} {PrW : GMap GoString backend.BktData → IProp GF} :
-    srvBeHooked (GF := GF) s γ ci cl E Pf PrW ⊢ ⌜E.PrB = fun _ => PrW⌝ := by
+    {Pf : backend.Data → IProp GF} {PrW : GMap GoString backend.BktData → IProp GF} {TMs : TMFam GF} :
+    srvBeHooked (GF := GF) s γ ci cl E Pf PrW TMs ⊢ ⌜E.PrB = fun _ => PrW⌝ := by
   iunfold srvBeHooked
   iintro ⟨%B, %bh, %lgh, %gx, %hp, -⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hpr⟩ := hp
@@ -1482,8 +1482,9 @@ theorem srvBeHookedAny_ofTMR {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluste
 what a `Close` of the backend needs to take the meta reader's share back (`applyMeta_share`). -/
 theorem srvBeHooked_names (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
     (Pf : backend.Data → IProp GF := fun _ => iprop(True))
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
-    srvBeHooked (GF := GF) s γ ci cl E Pf PrW ⊢ ∃ B : mvcc.KBReal,
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ cl) :
+    srvBeHooked (GF := GF) s γ ci cl E Pf PrW TMs ⊢ ∃ B : mvcc.KBReal,
       ⌜E.BkTie = srvBkTie B ∧ γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ := by
   iintro #H
   iunfold srvBeHooked at H

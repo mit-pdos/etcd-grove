@@ -82,8 +82,8 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
     (TMs : Cluster → GName → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
       fun cl _ => @metaTMR _ _ _ _ _ cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
-    (CIP : Cluster → GName → ApplyNames → GName → GName → w64 → w64 → w64 → IProp GF :=
-      fun cl _ _ => srvCIP cl)
+    (CIP : Cluster → GName → GName → ApplyNames → GName → GName → w64 → w64 → w64 → IProp GF :=
+      fun cl _ _ _ => srvCIP cl)
     (MSo : Option (Cluster → ApplyNames → IProp GF) := none)
     (SelG : (GName → IProp GF) → IProp GF := fun k => k 0) : Prop :=
     -- (G2) `L` is a local instance (its type is a class): the heap's local state shadows it, so that the triple is at
@@ -233,7 +233,7 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
                 γrn b (W64 0)
                 (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
                 (PrW := srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (qo := qo)
-                (TMs := TMs ρ.rd.raft.raft.cl ρ.lw) (HkS := HkS) (CIP := CIP ρ.rd.raft.raft.cl gBoot γA)
+                (TMs := TMs ρ.rd.raft.raft.cl ρ.lw) (HkS := HkS) (CIP := CIP ρ.rd.raft.raft.cl gBoot ρ.lw γA)
                 (MS := srvMetaSnapOpt ρ.rd.raft.raft.cl γA MSo))) ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
@@ -260,8 +260,8 @@ abbrev bootFreshK.law (L : GooseLocalGS GF)
     -- (2026-12-14, #92 7694885888, 7698274624; ledger) lock (indexed by cluster and `lw`), CI, meta-snapshot, and boot-cursor binder
     (TMs : Cluster → GName → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
       fun cl _ => @metaTMR _ _ _ _ _ cl)
-    (CIP : Cluster → GName → ApplyNames → GName → GName → w64 → w64 → w64 → IProp GF :=
-      fun cl _ _ => srvCIP cl)
+    (CIP : Cluster → GName → GName → ApplyNames → GName → GName → w64 → w64 → w64 → IProp GF :=
+      fun cl _ _ _ => srvCIP cl)
     (MSo : Option (Cluster → ApplyNames → IProp GF) := none)
     (SelG : (GName → IProp GF) → IProp GF := fun k => k 0) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
@@ -305,7 +305,7 @@ abbrev bootFreshK.law (L : GooseLocalGS GF)
             (X := fun γA d Hk => iprop(srvHkRow γA d.P γr k0 Hk ∗ ∃ bkl : Loc,
               srvAlarmK γA d (batchLockInv γA (TMs γ.cl lw γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True)))) γr k0
                 (Ho γA L γd bkl Lk Ir cfg d.γB i0)))
-            (CIP := CIP γ.cl gBoot) (TM := TMs γ.cl lw)
+            (CIP := CIP γ.cl gBoot lw) (TM := TMs γ.cl lw)
             (MSo := match MSo with | none => none | some MS => some (MS γ.cl))) ∗
         (R.FW L).walHistLendU γw h ∗ (R.FD L).isDataStoreO γd ∗
         -- (L6, L7: the vacuity audit) the WAL handle's handover part and the backend handle, for the handover at `Start`

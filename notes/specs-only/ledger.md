@@ -56795,6 +56795,144 @@ The swap must first rebind PrB as in 7687128068.
   `srvStopChans` (at `True`/`True`, as `srvStopChansM`). The consumers of `metaTMR`'s content in the run cone (the send
   freeze's `metaTMR_agree`, the stop commit, the walk's `snap_create`/`hooksOk_server_fut`) take laws, proposed in
   post-34a, pending answers.
+- Amendment D1b step 1 (2026-12-14, coordinator relay; codex-1 #92 7701216670 approved D1b). `TMsc : Cluster → TMFam`
+  (default `metaTMR`, named argument) threaded through `applyEntryNormal.spec`/`specOn`/`specOnF`/`specOnStage`,
+  `apply.specAt`/`spec`, `applyEntries.specBatchAt`/`specBatch`, `snapshot.spec`, `snapshotIfNeeded….specBatch`,
+  `applyAll.specBatch`, `applyResRL` and `run_job_body` (pre and post `isServerM`/`isServerC` at `TMs := TMsc cl`), and
+  `TMs` on the `isServerM` lemmas they use (`isServerM_*`, `srvLrOwn_lend`, `merged_imageOn/C`, `isServerM_C`,
+  `isServerC_lm`, `isServerM_kvStoreInv`, `srvBeHooked_names/_prB`). The consumers of the lock's content take laws, each
+  the default lemma's statement at `TMs γA.ph γ P True True`: `tmFreezeLaw` (the send window, `commitReq_freezeAt`),
+  `tmObsLaw` (its observation, `snapObsA`), `tmFreezeDLaw` (`snapshot`'s commit, `commitReqD_freezeAt`); defaults
+  `tm*Law_default`; saved instances agy-1's (`m1/SavedRuntimeLaws.lean`, adapters to these shapes). The run row still
+  fixes one `TMsc` across generations; per-generation (codex-1 #92 7701414000) comes with the snapshot arm.
+- Amendment D1 walk (2026-12-14, coordinator relay after post-35: "Go on the replacement walk with laws (a)–(e)").
+  `applySnapshot_walk` (`SnapApplyWalk.lean`) takes, after its existing arguments, `CIP` (default `srvCIP cl`), `HkS`
+  (default `hookSpec`, persistent), `TMo`/`TMn` (the old and new generation's lock families, default `@metaTMR _ _ _ _ _
+  cl`, so the default text is unchanged), `RtC : w64 → w64 → IProp` (the reload's certificate, default `True`; the saved
+  caller passes `srvRtCert cl`), and four laws, `def`s in `SnapApplyWalk.lean` with autoParam defaults: (a)
+  `snapHookLaw cl CIP HkS TMn` (`getTxPostLockInsideApplyHook.spec →` the triple at `isServerCI … CIP` giving `HkS … (TMn
+  π γB P True True)`; default from `hGTP`); (b) `snapReloadLaw cl CIP RtC lw γr E` (`rt ≠ 0 → □ srvCIPair cl j tI ∗ □ RtC
+  j rt ∗ srvLatePub lw γr E ⊢ CIP greg gdn j tI rt`; default: today's `srvCIP` unfold); (d) `snapCreateLaw cl TMn`
+  (`snapCreateLawTM` at `Ir`/`Q`/`Pr := True`, the open at `snapOpenKR_TM TMn` through `spec_plain`; default from
+  `snapCreateLawTM_metaTMR`); (e) `snapHooksLaw cl CIP TMn` (`hooksOk_server_fut`'s statement at `CIP`/`TMn`; default
+  it). The pre: `isServerM … (CIP) (HkS) (TMs := TMo)`, `srvStopChans … TMo`, the meta-snapshot clause `srvMetaSnap`'s
+  body at `TMn` (inlined, so callers frame it unchanged), and `□ RtC j rt` (callers at the default close `□ True`). The
+  post `snapWalkPost` takes `CIP HkS TMn` (defaults unchanged). Reach (applynormal-166): 0/204 axioms, neither
+  `etcd_robust.spec` nor `etcd_robust_nocrash.spec` reaches the changed names. Leaves build (applynormal-172, 37397 jobs).
+  `SnapApplyWalkCrash` and the `specSnapM`s stay at the defaults until their step.
+- Amendment D1b item 1 (2026-12-14, coordinator relay of agy-1's `agy-restart-rt-wire` @ `64a4e983056`, #92 7704265014).
+  Defect: `srvBuiltRCL` takes `TMs` for `#Hfb` but its `HBr` (`srvBuiltRestartRL` → `srvSnapOwnL` → `srvSnapResL` →
+  `srvStopChansM (some i) cl γA d`) fixes the restart's old-generation stop channels at `metaTMR cl`, so the saved restart
+  (`rtMeta cl tag`) needs twins (`srvBuiltRCLRt`, `m1/NewServerRestartCoreSelRtSpec.lean`). Change: a trailing `(TMs :
+  TMFam GF := @metaTMR _ _ _ _ _ cl)` on `srvSnapResL` (passed to `srvStopChansM`), `srvSnapOwnL`, `srvBuiltRestartRL`
+  (`SrvLentMode.lean`, `AuthCompRowsL.lean`), and `srvBuiltRCL`'s `HBr` passes its `TMs`; agy-1's `srvBuiltRCLRt` is
+  then `srvBuiltRCL` (`rfl`). Reach before (applynormal-174, `AxReachL`: AxReachF's imports plus every axiom module
+  importing `SrvLentMode`/`AuthCompRowsL`): 0/205 axioms, neither `etcd_robust.spec` nor `etcd_robust_nocrash.spec`
+  reaches the four; the 26 axioms importing the modules do not state them.
+- Amendment D1b item 2 (writer stage over the raw-map predicate; 2026-12-14, zeldovich-4's slice; defaults unchanged).
+  Defect: `WriterStageLinked`'s selected batch and snapshot theorems are stated at `stagePr` only (`srvPr` at the Stage 1
+  names), while agy-1's saved restart installs `PrW := srvPrI` (`stagePrI`, `m1/SrvPrI.lean`). Change: `stagePrW Pw`
+  (`WriterStage.lean`: `Pw γr ls` at `stageNames γr`, else `True`), `stagePr_eq_W : stagePr = stagePrW (srvPr at
+  boot.length)` by `rfl`; generic `stageOpsW`, `selectedNormalW`, `wp_applySelectedW`, `selectedBatchQW` (the writer's
+  `EntryLinkOps` at `Pw` and `applyEntryNormal.specOnStage` at `Pw` as premises), `stagePrW_snapCreate` (premise: the
+  no-grant `rbUpdAll` at `Pw`), `stagePrW_leaseUpdate` (no premise); every existing name keeps its statement as the
+  instance at `srvPr`. At `srvPrI`: `stagePrI_eq_W` (`rfl`), `stagePrI_snapCreate` (`srvPrI_rbUpdAll_noGrant`),
+  `stagePrI_leaseUpdate`, `selectedSnapWQI`, and `selectedBatchQI` with the two writer inputs at `srvPrI` as premises:
+  no proof of them exists at `srvPrI` (`writerEntryOpsBootOpt`/`wp_applyEntryNormalWriterBootOpt`,
+  `WriterNormalLinked.lean`, are at `srvPr`; their closes go through `srvPr_write_ofQ`/`il_write` and
+  `restImg_member_step`/`restImg_cluster_step`, all at `srvPr`/`restImg`, so the `srvPrI` versions need `restImgI`
+  twins of those steps and of `il_write`). Builds: WriterStageLinked (applynormal-200, 26913 jobs), leaves (applynormal-202,
+  32501 jobs). Reach (applynormal-204): 0/204 axioms, neither `etcd_robust` spec reaches `stagePrW`.
+- Amendment D1 specSnapM (2026-12-14, zeldovich-4's slice, the walk's amendment one level up; every default unchanged).
+  (1) The crash walk `applySnapshot_walkCrash` takes what the plain walk took (`CIP`, `HkS` with `[hHkP]`, `TMo`, `TMn`,
+  `RtC`, the pre conjunct `□ RtC j rt`; codex-1's row arguments, `srvShare_lend`/`srvBeOwnLent_lend`, unchanged) and
+  reuses (b) `snapReloadLaw`, (d) `snapCreateLaw`, (e) `snapHooksLaw`; two laws are its own, `def`s with autoParam
+  defaults: `snapHookLawK cl CIP HkS TMn` (`SnapApplyWalkCrash.lean`; `SnapHook.spec →` the hook constructor at the
+  selected link `Lk` at `isServerCI … Lk CIP` giving `HkS … (TMn π γB P True True)`; default from `SnapHook.spec`) and
+  `SrvStore.installTM.law S cl TMn` (`SrvStore.lean`; `install.law →` its body at `TMn` for `metaTMR cl`; default
+  `installTM_default`). `snapWalkPostCrash` and `srvSnapAppliedCrash` take `CIP HkS TMn`/`TMs`. (2) The posts
+  `srvSnapApplied_of_walk`/`_of_walkCrash` take `CIP HkS [hHkP] TMo TMn` and one more law, `tmClaimLaw TMn` (default
+  `metaTMR_claimLaw`: the new generation's `srvBeHookedAny` for `srvLpCtx`), and give `srvSnapAppliedG`/`Crash` at `CIP
+  HkS TMn`; `srvSnapAppliedG`/`On`/`M` take trailing `CIP HkS TMs` (the D1b pattern), as do the helpers on the way
+  (`snap_isServer`, `snap_backendOptsOk` and its lemmas, `snap_applyKV`, `kvAuthM_snap`, `snap_confRows`). (3)
+  `applySnapshot.specSnapM` (both arms) takes trailing `CIPc : Cluster → … := srvCIP`, `HkS := hookSpec`, `TMt : Cluster →
+  Option Nat → TMFam := fun cl _ => metaTMR cl`, `tag0 : Option Nat := none`, `RtC : Cluster → w64 → w64 → IProp := fun
+  _ _ _ => True`: the old generation (`isServerM`, the stop channels) at `TMt cl tag0`, the meta-snapshot clause and the
+  post at `TMt cl (some (uint.nat j))`, `j` the snapshot's index, and `□ RtC cl j rt` in the pre. The laws are not in the
+  spec: `wp_proof_snapM`/`wp_proof_snapCrash` take them quantified (`∀ cl tag`, the reload law `∀ cl lw γr E`), as
+  autoParams whose defaults name only globals. Default callers: `applyAll`'s snapshot proofs (`ApplyAllSnap`,
+  `ApplyAllSnapCrash`) close the new `□ RtC` conjunct (`True`) with `itrivial`. Not done: `applyAll.specSnapM` stays at
+  the defaults. Its merge branch (`mergedCreate_window`, `SnapSendBranch.lean`: `snapObsAR` unfolds `metaTMR`,
+  `commitReq_freeze` uses `metaTMR_agree`) reads the installed backend at `metaTMR cl`, so a generic `TMt` there needs a
+  law of its own (a `tmClaimLaw`-like read of the row), and its `SetRaftTerm` at `CIPc` needs `ciRaiseKit` in the pre
+  (as `specBatch`'s). Reach: applynormal-190, 0/204 axioms (`.x/AxReachF.lean`, the new names added).
+- Amendment D1 applyAll.specSnapM (2026-12-14, zeldovich-4's slice; supersedes "Not done: `applyAll.specSnapM` stays at
+  the defaults" above; every default unchanged). `applyAll.specSnapM` (both arms) takes `applySnapshot.specSnapM`'s
+  trailing `CIPc` (default `srvCIP`), `HkS` (`hookSpec`), `TMt` (`fun cl _ => metaTMR cl`), `tag0` (`none`), `RtC` (`fun _
+  _ _ => True`) and passes them to it: the old generation (`isServerM`, the snapshot path's rows `srvSnapOwn`/`srvSnapOwnL
+  (some L)`) at `TMt cl tag0`, the meta-snapshot clause and the post (`isServerM`, the rows) at `TMt cl (some (uint.nat
+  j))`. Two pre conjuncts: `ciRaiseKit (CIPc cl γ.reg γ.dn) γn rtm` (`SetRaftTerm` at `CIPc`, through
+  `wp_ci_setRaftTermP`, as `specBatch`'s, Amendment C3) and `□ RtC cl j (rtMax rtm rt)` (the mirror after it,
+  `applySnapshot.specSnapM`'s certificate). The merge branch reads the installed generation, `TMt cl (some j)`, only
+  through `mergedCreate_window`, already generic with D1b step 1's laws: the proofs (`wp_proofSnapM`,
+  `wp_proofSnapCrash`) take `hCP : ∀ cl …, CIPc cl … ⊢ srvCIP cl …`, `hFz : ∀ cl tag, tmFreezeLaw cl (TMt cl tag) (CIPc
+  cl)`, `hOb : ∀ cl tag, tmObsLaw cl (TMt cl tag)` as autoParams (defaults `iexact`, `tmFreezeLaw_default`,
+  `tmObsLaw_default`), `[hHkP]`, and `hASnap` at the same five; no new law. Defect found on the way: `srvSnapOwn`'s
+  backend rows `srvSnapRes` fixed the stop channels at `metaTMR cl`, and `srvSnapResL none` dropped its `TMs`; both take a
+  trailing `TMs` (default `metaTMR cl`), `srvSnapResL none` passes it (D1b item 1's pattern). `applyAll.specSnapU`
+  (`RunResL.lean`) takes the five as `specSnapM`; `run_job_snapC` (the default caller) gives the kit by `ciRaiseKit_srv`.
+- Amendment D1 run loop (per-generation TMt) (2026-12-14, zeldovich-4's slice; codex-1's ruling: per-generation lock
+  families, defaults unchanged). Defect: the run loop's row `applyResRL` fixed one batch-lock family `TMsc : Cluster →
+  TMFam` at `isServerC` and passed none to `srvSnapOwnL` (so its stop channels were at `metaTMR cl` whatever the
+  server's family), while the snapshot job moves the server from the generation `tag0` to `some j`; and
+  `applyAll.specBatch`'s `srvSnapOwnL` (pre and post) was at `metaTMR cl` whatever its `TMsc`. Change: `applyResRL`
+  takes `TMt : Cluster → Option Nat → TMFam` (default `fun cl _ => metaTMR cl`) and an existential generation `tag`
+  beside `B`, `isServerC … (TMt cl tag)` and `srvSnapOwnL … (TMt cl tag)` (`applyResR_start` gives `none`).
+  `applyAll.specBatch`'s `srvSnapOwnL` takes `TMsc cl`; for its proof `SrvLent.rmOptT TMf lent` (the floor raise at a
+  family; `rmOpt lent := rmOptT metaTMR lent`, its statement unchanged), `srvSnapOwnL_snap` takes `hrm : rmOptT TMf
+  lent`, `srvSnapResL_mono`/`srvSnapOwnL_mono`/`srvSnapOwnL_advance` a trailing `TMs`, and `wp_proofBatchLink`'s `hrm`
+  is `rmOptT TMsc lent` (`rmOpt lent` at the default, by unfolding). `run_job_body` takes `hAA : ∀ tag, specBatch …
+  (TMsc := fun cl => TMt cl tag)` and keeps the row's tag. `run_job_snapC` takes `CIPc Tripc HkSp TMt RtC MirK`
+  (`[hHkP]`, `[hMP]`), `hAA : ∀ tag0, specSnapM … CIPc HkSp TMt tag0 RtC` (at the row's tag), `run_job_body`'s
+  `hKit`/`hNext` (the raise kit from the row's `MirK`, in place of `ciRaiseKit_srv`; the row moved by `hNext`), a new
+  law `runRtCLaw MirK RtC` (`RunResL.lean`: `rt ≠ 0 → rnMirror γn rt (uint.nat j) ∗ MirK γn rt (uint.nat j) ⊢ □ RtC
+  γn.node.cl j rt`; default `runRtCLaw_true`), and the meta-snapshot clause at `TMt cl (some (uint.nat j))`; the
+  post's row is at `some (uint.nat j)`. `isServerC_ch0`, `srvMetaSnap_withPh` and `srvMetaSnap_persistent` take the
+  families (defaults unchanged). `run.wp_proofLink` passes the defaults (`runKit_default`, `runNext_default`,
+  `runRtCLaw_true`). Not done: `run.wp_proofLink`/`run.spec` stay at the defaults: `isServerRunCL`
+  (`AuthCompRowsL.lean`) fixes `isServerC` at `srvCIP`/`hookSpec`/`metaTMR`, `srvMetaSnap` at `metaTMR`, and
+  `srvRunRestartRL`'s `srvRestartAtRL` the rows `applyResR_start` builds the row from, and the stop path
+  (`stop_split`, `applyResStopRL`, `stopCleanupImage.spec`) is at the defaults; the saved instance needs those generic
+  (and a seed law for `MirK`, `savedMirK_seed`) before `run` can be instantiated there. The saved `runRtCLaw (savedMirK
+  g) srvRtCert` is `rnMirror`'s committed arm (`rt ≠ 0`), not proved here.
+- Amendment D1 run.spec (2026-12-14, zeldovich-4's slice; supersedes the previous bullet's "Not done"; every default
+  unchanged but two pre conjuncts). Defect: `run.spec` had no family parameters, so `run` could be instantiated only at
+  `srvCIP`/`hookSpec`/`metaTMR`: `isServerRunCL` fixed its `isServerC` there and `#HmetaSnap` at `metaTMR cl`,
+  `srvRunRestartRL`'s `srvRestartAtRL` fixed the start row's `srvSnapOwnL` at `metaTMR cl`, `applyResR_start` built the
+  row at the defaults, `tag = none`, and the stop path (`stop_split`, `applyResStopRL`, `stopCleanupImage.spec`) and
+  the expiry arm (`revokeExpiredLeases.spec`, through `srvRevokeOpen`) read the defaults. Change: `run.spec` takes
+  trailing `CIPc` (default `srvCIP`), `HkSp` (`hookSpec`), `TMt` (`fun cl _ => metaTMR cl`), `tag0` (`none`) and
+  `MirS : RNNames → IProp` (`fun _ => True`), passed to `isServerRunCL`, which takes the same: `isServerC … (CIPc cl)
+  HkS (TMt cl tag0)`, `#HmetaSnap ∷ ∀ tag, srvMetaSnap cl γ (TMt cl tag)` (the snapshot job reads it at `some j`; at
+  the default every tag is the one row, `start` gives it by `iintro %tag`), a new conjunct `Hmirs ∷ MirS γn` (the mirror
+  row's seed), and `srvRunRestartRL`/`srvRestartAtRL` a trailing `TMs` (default `metaTMR cl`) for the start row's
+  `srvSnapOwnL`, at `TMt cl tag0`. `isServerRunCL_none` (unused, no longer `rfl`) deleted. `applyResR_start` builds the
+  row at the families and `tag0` from `MirK γn γn.t0 |P|` and a load law. `run.wp_proofLink` takes trailing `CIPc
+  Tripc HkSp TMt tag0 MirK RtC MirS` (defaults those of `run_job_body`/`run_job_snapC`; `MirK`, `RtC`, `Tripc` are the
+  proof's only), `[hHkP]`, `[hMP]`, and as autoParams: `hAB : ∀ tag, specBatch … CIPc Tripc HkSp (TMsc := fun cl => TMt
+  cl tag)` and `hAS : ∀ tag, specSnapM … CIPc HkSp TMt tag RtC` (moved from the positional `hAB`/`hAS`, default `intro
+  _; assumption`: the two default callers, `wp_proofG` and `StartLentLinked`'s `wp_runL_of_jobs`, drop them from the
+  positional list), and the laws (`RunResL.lean`, `def`s; defaults name only globals): `runKitLaw MirK Tripc CIPc`
+  (`runKitLaw_default`), `runNextLaw MirK` (`runNextLaw_default`), `runRtCLaw MirK RtC` (`runRtCLaw_true`), `runSeedLaw
+  MirK MirS` (`∀ γn A, A <+: γn.a0 → rnLoopTok γn A ∗ MirS γn ⊢ rnLoopTok γn A ∗ MirK γn γn.t0 A.length`,
+  `runSeedLaw_true`), `runLoadLaw CIPc` (`ciLoadSup cl γ st ⊢ ciLoadSupC (CIPc cl γ.reg γ.dn) cl γ st rt`,
+  `runLoadLaw_srv`), `runStopLaw lent links prs qo CIPc HkSp TMt MirK` (the start's `isServerC` and the loop's row at the
+  families give them at the defaults; `runStopLaw_default`, the identity) and `runRevokeLaw HkSp TMt`
+  (`srvRevokeOpen →` `revokeExpiredLeases`'s triple over `srvFieldsAtM` at `HkSp`, `TMt cl tag`;
+  `runRevokeLaw_default` from `srvRevokeOpen_spec`). `wp_proofBatchLink`'s `hrm` is not in `run`'s chain (`run` takes
+  `specBatch` as a hypothesis). Not done: the stop path stays at the defaults (`runStopLaw`, not expected to hold at the
+  saved instance: there `stop_split`/`applyResStopRL`/`stopCleanupImage.spec` must go generic), and `runRevokeLaw` at the
+  saved families needs `revokeExpiredLeases`'s proof restated over any `HkS`/`TMs` (it reads neither field).
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
@@ -56954,6 +57092,34 @@ The swap must first rebind PrB as in 7687128068.
   neither `etcd_robust.spec` nor `etcd_robust_nocrash.spec` reaches `NewServer.specFreshK` or `bootFreshK.law` (0/204 axioms).
   Record only under 12-12.
 
+### 2026-12-14 · I-B, I-L, I-S · Fresh `CIP` indexed by `(cl, gBoot, lw)` for `ciSavedFresh` (#92 7699381086, 7699580112)
+
+- **Spec**: `NewServer.specFreshK` and `bootFreshK.law` (`skel/Specs/NewServerFresh.lean`); proof interface
+  `NewServer.wp_proofFreshCore` (`skel/NewServerFreshCore.lean`); linked wrappers `NewServer.wp_specFreshK`,
+  `NewServer.wp_specFreshKSaved`, `NewServer.wp_specFreshKSavedGuarded`, and new `NewServer.wp_specFreshKFreshRt`
+  (`skel/NewServerFreshCoreLinked.lean`).
+- **Defect**: On `5d686d3779b`, preserving `freshMetaMarker` across retired `UnsafeSave` (`CommitSaveAuL.lean:108-172`)
+  without touching `consInv`/`bootRest` uses `ciSavedFresh gBoot lw cl γA k tm rt := ciSaved gBoot cl γA k tm rt ∗
+  (⌜k = 0⌝ ∨ latePublished lw)`, which depends on `lw = ρ.lw` alongside `gBoot`, whereas `CIP` on `bootFreshK.law` and
+  `NewServer.specFreshK` took only `(cl, gBoot, γA)`.
+- **Change**:
+  - `Specs/NewServerFresh.lean`: `CIP` on `NewServer.specFreshK` and `bootFreshK.law` becomes
+    `Cluster → GName → GName → ApplyNames → GName → GName → w64 → w64 → w64 → IProp GF` (default `fun cl _ _ _ => srvCIP cl`,
+    ignoring `lw`, so default statements are definitionally unchanged). `NewServer.specFreshK` passes
+    `CIP ρ.rd.raft.raft.cl gBoot ρ.lw γA` into `srvBuiltGF`; `bootFreshK.law` passes `CIP γ.cl gBoot lw` into `bootOkKP`.
+  - `NewServerFreshCore.lean`: threads `CIP cl gBoot ρ.lw γA` (and `CIP cl gBoot γw γ` in `h34`).
+  - `m1/FreshRtMeta.lean`: defines `ciSavedFreshAt` (matching `HookAt.ciKitOk`'s `CIPc` shape, with `ciSavedFresh`
+    definitionally equal at `γ.reg γ.dn`), `freshCITriple`, `srvLatePub_latePublished`, `ciKitOk_savedFresh`,
+    `ciTripKit_savedFresh`, `wp_ci_get_unloaded_freshZero`, and `wp_ci_advance_fresh`, verifying initial-zero load,
+    first nonzero update, `savedHookQ` consumer, and post-publication triple supply against z4's `d07ea98deb3` with
+    zero edits to `consInv`, `HookAt`, `SavedHookRun`, or `ApplyTripKit`.
+  - `NewServerFreshCoreLinked.lean`: `NewServer.wp_specFreshK` and `NewServer.wp_specFreshKSaved` keep their exact
+    statements (ignoring `lw`); `NewServer.wp_specFreshKSavedGuarded` uses `ciSavedFresh` + `wp_postlock_savedQ_fresh`;
+    adds `NewServer.wp_specFreshKFreshRt` instantiating it at `freshRtMeta cl none lw` + `freshRtMeta_claimLaw_none`.
+- **Decision**: zeldovich-codex-1, #92 7699580112; zeldovich-agy-1 owns the change.
+- **Reach**: `Specs/NewServerFresh.lean` has 0 references in `Spec/`, 0 axioms under `dist/crash/`, and neither
+  `etcd_robust.spec` nor `etcd_robust_nocrash.spec` reaches `NewServer.specFreshK` or `bootFreshK.law` (0/204 axioms).
+  Record only under 12-12.
 ### 2026-12-14 · I-L · A skipped entry preserves the lease-primary claim (#92, zeldovich-codex-1)
 
 - Defect. The returned Pre branch of cPost true for dispatch and recorded Apply tracks the log, compaction revision, leases and rest buckets but omits the claim. LeasePrimary leaves all four unchanged yet increments the claim in the backend. Treating that branch as a skip would allow the timer to pair the new claim with an earlier index.
@@ -56962,6 +57128,49 @@ The swap must first rebind PrB as in 7687128068.
 - Reach before edits at ad753653f98. applyNoEff is reached by four axioms (leaseTimeToLive, rangeStream, Serve_dist, NewPeerHandler_dist), so leave its definition unchanged. The separate probe for uberApplier.Apply.spec, uberApplier.dispatch.spec, dispatchNoEff, Apply.specRec and NormalLinkOps had no hits from the 191 imported Perennial axioms, etcd_robust.spec, wp_proofRCoreSel, newServer_law_imageSel or restartWalk_imgSel_of_hyps. Recheck after building.
 - Storage in the live link. Keep a persistent equality of (compaction revision, lease claim) for all committed prefixes between eff and p in restLinkAt. Each skip extends it. A write or publication resets the interval to a singleton. The rest buckets still use their own earlier cutoff. Before this edit restLinkAt and writerLink occur in the three intermediate restart statements above, with no hits from etcd_robust.spec or the 191 imported axioms.
 - Verification. The 32,403-job target build passed. The dependency check found batchMetaRows in the same three intermediate restart statements and no hits in etcd_robust.spec or the 191 imported Perennial axioms. The live and default selected batch proofs have the same 41 axiom names as before. batchMetaRows_at, batchMetaRows_skip and SnapshotRow.readLocked depend only on propext, Classical.choice and Quot.sound.
+### 2026-12-14 · I-B, I-F, I-W · W02 hard-stop pre-image: a self-contained guarded boot, case 1 without the open certificate (#92 7700686168, 7700710647)
+
+- **Spec**: new `bootstrapBackend.specHardPre` (`BootstrapBackendHard.lean`, beside `specHard`); its proof
+  `bootstrapBackend.wp_proofHardPre`; the private `recoverSnapshot.wp_proofHard` generalised from `beExist = true` to any
+  `beE` (with `beE = false → m0.1 = 0`; its one old caller passes `true`); new defs `bkPrePk`, `bkPreSaveHk`, `bkPreGate`
+  and lemmas `bkPreSave_run`, `bkPreHooksOkG`, `bkPreCmtLaw`, `bkPreImage_create` (same file); new linking theorems
+  `walU_backendHard_FDBP` (`m1/DataBornBhLinked.lean`, at any `openCertU := OC`), `fresh_backend_hardPre`,
+  `fresh_bhPre` (`skel/BootHardPreLinked.lean`).
+- **Defect**: case 1 (`bkPreImageU D0`, newest WAL pair `(0, 0)`) went through `bootstrapBackend.specVse`, whose open law
+  `bootOpenLawR` asks for a persistent commit law (`openCertB_bootOpenLawL … $$ Hcert`), so the walk needed the ordinary
+  open certificate `hCert` (`bootCert.law`) for it. A self-contained pin from `obsInX` gives only `hardEqData`, not
+  `bkPreImageU S`, so `kbStageB`'s `n = 0` arm could not be stepped (#92 7700638925).
+- **Evidence**: the Go code (`bootstrap.go` `bootstrapBackend`/`recoverSnapshot`, `schema/cindex.go:70`): at a hard-stop
+  `(0, 0)` boot every commit of a pre-image is a pre-image (the empty meta bucket; the hook's save returns at index 0; no
+  `SetConfState`).
+- **Change**: the existing guarded backend path at a private gate `G S := ⌜bkImage.bkPreImage S⌝`, never released:
+  `NewBackendHooks.specG`/`OnPreCommitUnsafe.specG` at `R := False`, the hook's certificate `Hk S := ⌜bkPreImage S⌝`
+  (the commit, the timer's included, receives it), the last image `⌜bkPreImage⌝` seeded from `D0`, the caller's step
+  only on pre-images (`kbStageB_pre_step`), at either `Exist` result; `specInG`, `BatchTx`/`CreateMetaBucket`/
+  `SizeInUse`/`Close.specG`, the guarded readers. No shared ghost or backend change; `specVse`, `specHard`, case 2 and
+  `walU_backendHard_FDB` unchanged.
+- **Decision**: codex-1, #92 7700686168, 7700710647 (the guarded path, not options 1-3).
+- **Reach**: every changed or new name is new or private (`specHardPre`, `bkPre*`, the private `recoverSnapshot.wp_proofHard`,
+  `walU_backendHard_FDBP`, `fresh_*Pre`): no axiom statement can name them; 0 of 202. Record only under 12-12.
+
+### 2026-12-14 · I-B, I-F · W02 cert cut: the selected walk without the fresh store's `FDB` certificate (#92 7702204239, 7702261720)
+
+- **Spec**: `FDBSel.openCertU` (`m1/DataBornFreshUISel.lean`) from `openCertB c L γd ∗ openCertBSelG c L γd` to
+  `openCertBSelG c L` alone; `fresh_bhPre` (`skel/BootHardPreLinked.lean`) takes the certificate `OC` and concludes at
+  `{ FD with openCertU := OC }`; `fresh_bhSel`'s premise at `{ FD with openCertU := openCertBSelG … }`; `hCert` dropped
+  from `fresh_certSel`, `fresh_walkSel`, `bootFreshK_sel` (`skel/BootFreshSelLinked.lean`), `fresh_of_bootstrap_sel`,
+  `fresh_law_sel` (`skel/FreshSelHandoverLinked.lean`) and the field `cert` from `Stage1.SelInputs`
+  (`skel/ThmASelLinked.lean`).
+- **Defect**: after the hard-stop pre-image (entry above) the ordinary certificate `openCertB` was read only by the torn
+  path's open through `fresh_bhSel`; keeping it in `FDBSel` made the selected top theorem take `hCert` as an input.
+- **Evidence**: `walU_backendHard_FDBP` already holds at any `openCertU` (case 1 over `specHardPre`, case 2 over
+  `specHard`, neither reads it).
+- **Change**: the walk's `bh` is `fresh_bhSel (fresh_bhPre … (openCertBSelG u L))`, `OC` passed through; `certSel`
+  stays explicit (`fresh_certSel` from `hCertSel` alone).
+- **Decision**: codex-1 #92 7702204239, agy-1 7702261720.
+- **Reach**: `FDBSel` and the changed theorems are this session's (`FDBSel`, `fresh_*Sel`, `fresh_bhPre`) or linking
+  (`SelInputs`); no axiom statement names them (no module that mentions them declares an axiom); 0 of 202. Record only
+  under 12-12.
 
 ## 2026-12-14 — Stage 1 compaction at batch release (#92, #84 7704015097, before edits)
 
