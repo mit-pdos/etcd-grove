@@ -21,7 +21,7 @@ the server component and the writer agreement at that view. -/
 theorem writerLink_opened (γ : ApplyNames) (γr : ReadNames) (γw : GName) (k0 : Nat)
     (γil : GName) (s : ApplyState) (nm : SrvLate) :
     latePub (GF := GF) γw nm ∗ consLk γ (writerLink (srvLink γr.raft.raft γw) γr k0 γil) s ⊢
-      consLk γ (srvLink γr.raft.raft γw) s ∗ ilLk γr k0 γ.ph.ls s := by
+      consLk γ (srvLink γr.raft.raft γw) s ∗ restLinkAt γr k0 γ.ph.ls s := by
   iintro ⟨#Hp, HL⟩
   iunfold consLk at HL
   isimp only [writerLink] at HL
@@ -35,7 +35,7 @@ theorem writerLink_opened (γ : ApplyNames) (γr : ReadNames) (γw : GName) (k0 
 /-- I-L. Reassemble the writer at the server link's current physical view. -/
 theorem writerLink_close_opened (γ : ApplyNames) (γr : ReadNames) (γw : GName) (k0 : Nat)
     (γil : GName) (s : ApplyState) (nm : SrvLate) :
-    latePub (GF := GF) γw nm ∗ consLk γ (srvLink γr.raft.raft γw) s ∗ ilLk γr k0 γ.ph.ls s ⊢
+    latePub (GF := GF) γw nm ∗ consLk γ (srvLink γr.raft.raft γw) s ∗ restLinkAt γr k0 γ.ph.ls s ⊢
       consLk γ (writerLink (srvLink γr.raft.raft γw) γr k0 γil) s := by
   iintro ⟨#Hp, HL, Hil⟩
   iunfold consLk at HL
@@ -61,7 +61,7 @@ theorem snapLink_writer (γr : ReadNames) (γw : GName) (k0 : Nat) (γil : GName
     ihave Hhh : lendHalf (GF := GF) γw false $$ [Hh]
     · iunfold lendHalf; iexists nm; iframe Hp Hh
     imod srvLink_lendCore γ γr.raft.raft γw π s s' hps $$ [$Hhh $Hu $HL] with ⟨Hu, HL, HX⟩
-    ihave Hil := ilLk_of_opened γr k0 π s' A h0 he hp hA $$ [$Hls $HA]
+    ihave Hil := restLink_of_opened γr k0 π s' A h0 he hp hA $$ [$Hls $HA]
     imodintro
     iframe Hu HX
     iapply writerLink_close_opened (γ.withPh π) γr γw k0 γil s' nm $$ [$Hp $HL $Hil]

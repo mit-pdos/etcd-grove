@@ -55100,3 +55100,18 @@ Decision: recorded (lead rules: no approval for untrusted changes).
     server; their dispatch is already excluded (`rqOk` makes `reqFacts`/`mPreW` `False` for those requests;
     the auth admin clauses by `adminAdmitted`). `srvRestRW`, `srvRestRWH` and the generic store contracts kept.
   - **Alarm:** `isAlarmStore_noRW_of`: the real store's `Get` gives `isAlarmStore … False` at any backend (no `Pr`).
+
+### 2026-12-14 · I-L · Let the writer record the last rest change separately from the KV effect
+
+- The combined writer link puts the rest counter above the last KV effect even for
+  a put that changes no tracked bucket. The MVCC channel close has no access to
+  the lock's counter half. The rejected close is recorded in #92, comment 7684489493.
+- Store the existing rest agreement at an effective index e at most the actual
+  effective index. Keep the KV link at the actual state. Extend the identity rows
+  across an entry only with a proof that its entire rest model is unchanged.
+  For a rest change use both halves as before. At commit the saved index m still
+  satisfies e ≤ eff ≤ m ≤ p, so the ordinary rest agreement proves the same image.
+- Decision recorded in #92, comment 7684619858 after checking the channel close
+  and commit on r28. This changes the internal writer invariant and the projection
+  used by its commit proof. No change to MVCC, the standalone I-L agreement, trust
+  assumptions or the crash theorem.
