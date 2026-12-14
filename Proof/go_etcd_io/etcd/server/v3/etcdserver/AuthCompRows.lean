@@ -173,9 +173,8 @@ def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     applyThread γ st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
     applyBackend γ ci b ∗ ⌜srvBeTie E b⌝ ∗ ciApplying ci a t ∗
-    -- (keepfix (c), step 1, (i)) the apply thread's mirror of the raft term field (the boot seed; step 2 adds
-    -- its certificate); (T3, 2026-11-28) not `0` when the restored raft term `rt₀` is not
-    (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝) ∗
+    -- I-L. Keep the exact term of the restored HardState until run starts.
+    ciRaftTerm γ.ci rt₀ ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E lw ∗
     (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E (srvApi.srvChan γ lw) ua sa₀ ∗
@@ -326,7 +325,7 @@ the consistent index `ciEff` at `g₀`, `bootstrap.go:255-273`), Go's at `ai` (`
 resources). The auth state `sa₀` is the one after `A₀` (`kvRunM`'s, with auth on the state
 `A₀`'s admin entries leave, which Go's auth store recovers from the backend at the consistent
 index), existential so that an auth-on restart whose log changed auth meets it; a first start's is
-`srvAuthSt0`. (keepfix (c) step 1) The raft term's mirror, not `0` when the restored term `rt₀` is not. -/
+`srvAuthSt0`. (keepfix (c) step 1) The raft term's mirror starts at the restored term `rt₀`. -/
 def srvRestartAtR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (γw : GName)
     (A₀ : List EntryModel) (ai : w64) (rt₀ : w64) (lw : GName) : IProp GF :=
@@ -334,7 +333,7 @@ def srvRestartAtR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInte
     applyThread γ st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
     applyBackend γ ci b ∗ ⌜srvBeTie E b⌝ ∗ ciApplying ci a t ∗
-    (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝) ∗
+    ciRaftTerm γ.ci rt₀ ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVC C s E γw γ lw x₀ sa₀ ∗
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗
@@ -596,9 +595,7 @@ theorem applyBuiltR_first (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b 
     Hal, Hkr, Hrest, Hap, Hfs, Htok⟩
   iunfold applyBuiltR
   iexists st₀, a, t, f, ai₀, srvAuthSt0
-  ihave Hrt' : iprop(∃ rt : w64, ciRaftTerm (GF := GF) γ.ci rt ∗ ⌜W64 0 ≠ W64 0 → rt ≠ W64 0⌝) $$ [Hrt]
-  · iexists _; iframe Hrt; ipureintro; intro h; exact absurd rfl h
-  iframe Hth Hbe Hca Hrt' Hlg Hbm Hrdk Hbo Hua Hra Hrd Hao Hal Hkr Hrest Hap Hfs Htok
+  iframe Hth Hbe Hca Hrt Hlg Hbm Hrdk Hbo Hua Hra Hrd Hao Hal Hkr Hrest Hap Hfs Htok
   isplitr
   · ipureintro
     exact ⟨loopOk_of_L Hok.1, by rw [← hc]; exact Hok.2, by simp⟩

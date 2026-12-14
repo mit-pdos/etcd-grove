@@ -2744,9 +2744,8 @@ theorem NewServer.wp_proofRCore
       · rw [if_pos h]; exact Hm0.2.1
     iexists ⟨kth, γA.m0.1, γA.m0.1, false⟩, W64 0, W64 0, false, i, srvAuthSt0
     -- (keepfix (c)) the apply thread's mirror, `bootOkR`'s seed
-    -- (T3) nonzero when the restored term `γrn.t0` (the same `σ.hs.Term'`) is
-    ihave Hrt' : iprop(∃ rt : w64, ciRaftTerm (GF := GF) γA.ci rt ∗ ⌜γrn.t0 ≠ W64 0 → rt ≠ W64 0⌝) $$ [Hrt]
-    · iexists _; iframe Hrt; ipureintro; intro h; rw [Hrnt0] at h; exact h
+    ihave Hrt' : ciRaftTerm (GF := GF) γA.ci γrn.t0 $$ [Hrt]
+    · rw [Hrnt0]; iexact Hrt
     iframe Hthr Happ Hrt' Hlr5 HrdApp Haown forceDiskSnapshot HsupT'
     isplitr
     · ipureintro

@@ -55468,3 +55468,35 @@ Decision: recorded (lead rules: no approval for untrusted changes).
   and commit on r28. This changes the internal writer invariant and the projection
   used by its commit proof. No change to MVCC, the standalone I-L agreement, trust
   assumptions or the crash theorem.
+
+### 2026-12-14 · I-L · Keep the restored HardState receipt in the Ready job
+
+- The server can send a nonempty prefix with Go's raftTerm field still zero.
+  In that case the Raft receive already knows the restored term t0 and has
+  committedAtTerm covering the prefix. rnRtOk discarded the receipt when
+  constructing the job and retained only the implication that t0 is nonzero.
+- Keep the covering receipt in the zero arm of rnRtOk for a nonempty prefix.
+  The empty prefix requires no receipt. Preserve the nonzero arm, including
+  the separate bound for the initial backend. Both real senders use
+  rnRtOk_of_hsC with their existing inputs. The apply worker can raise the
+  receipt to the actual mirror term with a witness for that term.
+- This strengthens the internal payload produced by the Raft driver. It
+  introduces no extra boot, storage or Raft assumption. Check the intermediate
+  theorem A closure for the payload definition and verify unchanged trust
+  fingerprints and unchanged etcd_robust.spec.
+
+### 2026-12-14 · I-L · Preserve the term and prefix through the apply loop
+
+- At server construction keep the exact initial Raft term in applyBuiltR
+  and srvRestartAtR / srvRestartAtRL. Fresh startup already owns zero.
+  The restart paths already identify the mirror with the restored term.
+- Before giving the driver to its worker, read the initial committed prefix
+  from nodeDriver_hardStateCommitted and return the driver unchanged.
+  In applyResRL keep the floor t0 and evidence of a commit at the current
+  mirror covering the delivered prefix. An empty zero seed needs no receipt.
+- Raise the job receipt using rnRtOk_cover on normal and snapshot updates.
+  An empty ordinary job skips SetRaftTerm and retains the previous proof.
+  The bound is for the delivered log. It says nothing about the relative
+  order of a restored database and the last synced WAL commit.
+- No new external premise or trusted row intended. Compare theorem A,
+  the final theorem, and the existing trust fingerprints.

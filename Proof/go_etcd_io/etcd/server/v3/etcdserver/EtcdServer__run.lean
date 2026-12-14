@@ -190,7 +190,7 @@ theorem run_job_body (links : ReadNames → Nat → GName → TLink GF)
   iunfold applyResRL at HR
   icases HR with ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, ⟨%HB, %Hbt⟩, #Hsrv, Hai, Hat, Hcs, #Hcv, Hss, Hst, Hbe, Happ, Hlr, Hbr,
     Hwr, Hrdk, HKV, Hao, #Hlog, Hkr, HRS, HAR, #HlbA0, #HKVf, Hwal, ⟨%w, #HWA, %Hnsw⟩, HtokR, Hso, Hcursor, HbootField,
-    ⟨%rtm, Hrtm, %Hrtm⟩, #Hsup, %Hpure⟩
+    ⟨%rtm, Hrtm, #Hprev⟩, #Hsup, %Hpure⟩
   ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) $$ [Hwal]
   · rw [← hrn]; iexact Hwal
   ihave #Hcv : epCsAt C.ρ.raft γn.k0 (ghostOf rp A) cs $$ []
@@ -284,26 +284,20 @@ theorem run_job_body (links : ReadNames → Nat → GName → TLink GF)
   have hlenCursor : (rnLogOf γn (A ++ ce)).length = (A ++ ce).length := by simp [rnLogOf, hprefix]
   imod mono_nat_own_update (rnLogOf γn (A ++ ce)).length (by rw [hlenCursor, List.length_append]; omega)
     $$ Hcursor with ⟨Hcursor, -⟩
-  -- (keepfix (c) step 1, sub-goal 2) the mirror nonzero after a non-empty batch: the batch's term,
-  -- or (a zero term) the restart's, which the mirror is nonzero with
-  ihave #Hrtok' := Hrtok
-  iunfold rnRtOk at Hrtok'
-  icases Hrtok' with ⟨%Hz, -⟩
+  -- I-L. Use the actual Ready receipt and retain the old proof on an empty job.
+  ihave #HprevN : rnMirror γn rtm A.length $$ []
+  · rw [← hrn]; iexact Hprev
+  icases rnMirror_next γn rtm rt A.length (rnLogOf γn (A ++ ce)).length $$ [$HprevN $Hrtok]
+    with ⟨#Hnext, %hnz⟩
   have hmir : unapplied ai ce = [] ∨ rtMax rtm rt ≠ W64 0 := by
     rw [hun]
     by_cases hce : ce = []
     · exact Or.inl hce
-    · right
-      apply rtMax_ne0
-      by_cases hr0 : rt = W64 0
-      · left
-        rcases Hz hr0 with hn | ht
-        · exfalso; apply hce
-          have h2 : (rnLogOf γn (A ++ ce)).length = (A ++ ce).length := by simp [rnLogOf, hprefix]
-          rw [h2, List.length_append] at hn
-          exact List.eq_nil_of_length_eq_zero (by omega)
-        · exact Hrtm (by rw [hrn]; exact ht)
-      · exact Or.inr hr0
+    right
+    apply hnz
+    rw [hlenCursor, List.length_append]
+    have := List.length_pos_iff.mpr hce
+    omega
   iapply (hAA C.s B.γ C.ci B.TM K B.E C.ρ C.γr k0 B.b C.ep apL es ceL ce (ai + 1) rac nc st ai at' a t cs x sa A
       C.ms C.γs C.wt dv γnc w nk (1 : Qp).half γn rt (rnLogOf γn (A ++ ce)).length rp g rtm hmir Hbt)
     $$ [Hai Hat Hcs Hcv Hss Hst Hbe Happ Hlr Hwr Htok Hrdk Hbr HKV Hao Hka HRS Hnrc Hdv HAR HtokR Hrh Hwal Hso Hcursor HbootField Hrtm]
@@ -331,12 +325,15 @@ theorem run_job_body (links : ReadNames → Nat → GName → TLink GF)
       #Hlb, #HWA', ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #HKVf', Hwal, Hso, #Hsup', %Hpost⟩
   ihave HcursorPost : monoNatAuthOwn C.γr.cursor 1 (A ++ ce).length $$ [Hcursor]
   · rw [← hlenCursor]; iexact Hcursor
-  ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ ⌜C.rn.t0 ≠ W64 0 → rtm' ≠ W64 0⌝) $$ [Hrtm']
-  · iexists _; iframe Hrtm'; ipureintro; intro ht
-    have h := Hrtm ht
+  ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ rnMirror C.rn rtm' (A ++ ce).length) $$ [Hrtm']
+  · iexists _; iframe Hrtm'
+    rw [hrn]
     split
-    · exact h
-    · exact rtMax_ne0 (Or.inl h)
+    · next he =>
+      have hempty := List.isEmpty_iff.mp he
+      rw [hempty, List.append_nil]
+      iexact HprevN
+    · rw [← hlenCursor]; iexact Hnext
   ihave Hwal : rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) $$ [Hwal]
   · rw [hrn]; iexact Hwal
   obtain ⟨hg', hloop', hai', hci', hciN, hat'⟩ := Hpost
@@ -572,7 +569,7 @@ theorem run_job_snapC (links : ReadNames → Nat → GName → TLink GF)
   iunfold applyResRL at HR
   icases HR with ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, ⟨%HB, %Hbt⟩, #Hsrv, Hai, Hat, Hcs, #Hcv, Hss,
     Hst, Hbe, Happ, Hlr, Hbr, Hwr, Hrdk, HKV, Hao, #Hlog, Hkr, HRS, HAR, #HlbA0, #HKVf, Hwal, ⟨%w, #HWA, -⟩,
-    HtokR, Hso, Hcursor, HbootField, ⟨%rtm, Hrtm, %Hrtm⟩, -, %Hpure⟩
+    HtokR, Hso, Hcursor, HbootField, ⟨%rtm, Hrtm, #Hprev⟩, -, %Hpure⟩
   ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) $$ [Hwal]
   · rw [← hrn]; iexact Hwal
   ihave #Hcv : epCsAt C.ρ.raft γn.k0 (ghostOf rp A) cs $$ []
@@ -652,21 +649,15 @@ theorem run_job_snapC (links : ReadNames → Nat → GName → TLink GF)
   ihave HbootRaw : (∃ p : Loc, epReplayConfAddr C.ep ↦ p : IProp GF) $$ [HbootField]
   · iunfold epReplayCfg at HbootField
     icases HbootField with ⟨%p, Hpt, -⟩; iexists p; iexact Hpt
-  -- (keepfix (c) step 1, sub-goal 2) the mirror nonzero after the payload's `SetRaftTerm`: the
-  -- snapshot's log is non-empty, so a zero term comes with a nonzero restart term
-  ihave #Hrtok' := Hrtok
-  iunfold rnRtOk at Hrtok'
-  icases Hrtok' with ⟨%Hz, -⟩
+  -- I-L. A snapshot always updates the term and has a nonempty log.
+  ihave #HprevN : rnMirror γn rtm A.length $$ []
+  · rw [← hrn]; iexact Hprev
+  icases rnMirror_next γn rtm rt A.length (rnLogOf γn A').length $$ [$HprevN $Hrtok]
+    with ⟨#Hnext, %hnz⟩
   have hmir : rtMax rtm rt ≠ W64 0 := by
-    apply rtMax_ne0
-    by_cases hr0 : rt = W64 0
-    · left
-      rcases Hz hr0 with hn | ht
-      · exfalso
-        have hl : (rnLogOf γn A').length = A'.length := by simp [rnLogOf, hpre]
-        omega
-      · exact Hrtm (by rw [hrn]; exact ht)
-    · exact Or.inr hr0
+    apply hnz
+    have hl : (rnLogOf γn A').length = A'.length := by simp [rnLogOf, hpre]
+    omega
   have hS := EtcdServer.applyAll.specSnapU_of_M lent links hAA C.s B.γ C.ci B.TM B.E C.ρ C.γr k0 B.b C.ep apL es sn sv rac nc
     st ai at' a t cs x
     (ghostOf rp A) C.ms C.γs C.wt γnc w γn.id γn.key (1 : Qp).half γn rt (rnLogOf γn A').length sa
@@ -687,8 +678,9 @@ theorem run_job_snapC (links : ReadNames → Nat → GName → TLink GF)
     #HKVf', Hwal, Hso, %Hpost⟩
   ihave HcursorPost : monoNatAuthOwn C.γr.cursor 1 A'.length $$ [Hcursor]
   · rw [← hlenCursor]; iexact Hcursor
-  ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ ⌜C.rn.t0 ≠ W64 0 → rtm' ≠ W64 0⌝) $$ [Hrtm']
-  · iexists _; iframe Hrtm'; ipureintro; intro _; exact hmir
+  ihave Hmir : iprop(∃ rtm' : w64, ciRaftTerm γ'.ci rtm' ∗ rnMirror C.rn rtm' A'.length) $$ [Hrtm']
+  · iexists _; iframe Hrtm'
+    rw [hrn, ← hlenCursor]; iexact Hnext
   ihave Hwal : rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) $$ [Hwal]
   · rw [hrn]; iexact Hwal
   obtain ⟨hloop', hci', -, hlen'', hlast⟩ := Hpost
@@ -809,6 +801,7 @@ theorem applyResR_start (links : ReadNames → Nat → GName → TLink GF)
     (hP : P <+: A₀) (hai : uint.Z ai = uint.Z C.ai₀ + P.length) (hlt : lastTermIs P at')
     (hc₀ : uint.Z C.c₀ ≤ uint.Z C.ai₀) (hty : ∀ m ∈ A₀, m.typ = W32 0 ∨ m.typ = W32 1)
     (hbnd : uint.Z C.ai₀ + A₀.length + 1 < 2 ^ 64) (hρ : C.ρ.raft = C.γr.raft) :
+    rnMirror C.rn C.rn.t0 P.length ∗
     isServerC (GF := GF) K C.s C.γ C.ci TM C.E C.ρ C.γr (links C.γr k0 C.ρ.lw) ∗
       epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗
       epConfStateAddr C.ep ↦ cs ∗ epCsOk cs ∗ epCsAt C.ρ.raft C.rn.k0 A₀ cs ∗
@@ -822,7 +815,7 @@ theorem applyResR_start (links : ReadNames → Nat → GName → TLink GF)
       (∃ w : Nat, srvWTTaken C.wt.cnt w ∗ ⌜clusterNoSnap C.γr.raft.raft.cl → uint.nat ai ≤ w⌝) ∗
       monoNatAuthOwn C.γr.cursor 1 P.length ∗ srvRestartAtRL lent K C.s C.γ C.ci C.b C.E C.γr k0 C.ai₀ C.c₀ C.x₀ C.γw A₀ ai C.rn.t0 C.ρ.lw ⊢
     applyResRL (links := links) lent K C k0 ⟨P.length, A₀⟩ P := by
-  iintro ⟨#Hsrv, Hai, Hat, Hcsa, #Hcsok, #Hcsat, #Hcsnap, HbootRaw, Hdsi, Hmsi, #Hms, #Hslb, Hkvf, Hwt, Hwtt, Hcursor, Hrs⟩
+  iintro ⟨#Hseed, #Hsrv, Hai, Hat, Hcsa, #Hcsok, #Hcsat, #Hcsnap, HbootRaw, Hdsi, Hmsi, #Hms, #Hslb, Hkvf, Hwt, Hwtt, Hcursor, Hrs⟩
   iunfold srvRestartAtRL at Hrs
   icases Hrs with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, Hth, %Hok, Hbe, %Hbt, Hca, Hrt, Hlg, Hbm, Hwg, Hrdk, Hkv, Hao, Hal, Hkr,
     Hrest, Hap, Hfs, Htok, Hso, #Hsup⟩
@@ -856,7 +849,9 @@ theorem applyResR_start (links : ReadNames → Nat → GName → TLink GF)
       icases Hcsnap with (%h | #H)
       · exact absurd h hzero
       · iexact H
-  iframe Hcursor HbootField Hwtt Htok Hso Hrt Hsup
+  ihave Hinitial : iprop(∃ rt : w64, ciRaftTerm C.γ.ci rt ∗ rnMirror C.rn rt P.length) $$ [Hrt]
+  · iexists C.rn.t0; iframe Hrt Hseed
+  iframe Hcursor HbootField Hwtt Htok Hso Hinitial Hsup
   ipureintro
   have hl := hP.length_le
   refine ⟨Hloop, hai, Or.inr ⟨?_, ?_⟩, ?_, hlt, Hg, Nat.le_refl _, hty, ?_, hbnd⟩
@@ -987,6 +982,8 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
   -- (R2d'a A9) the restart's conjuncts: the backend's ghost log `A₀ = γn.a0`
   iunfold srvRunRestartRL at HRr
   icases HRr with ⟨%A₀, %P, %HEr, Hsnap, Hstart, Hloop, Happly⟩
+  -- Read the driver's receipt before handing the token to the Ready goroutine.
+  icases rnMirror_seed γn P $$ Hloop with ⟨Hloop, #Hseed⟩
   obtain ⟨HEC, HEγr, Hc0a, Ha0, HPA, HPt, Hty0, Hbnd0, Hmode0⟩ := HEr
   -- (P10) the member's guarantee at the mode, off the stop's slot (`srvStop.slotL_mem`)
   icases srvStop.slotL_mem lent s E γn Er $$ Hskeep with ⟨%hmemE, Hskeep⟩
@@ -1304,7 +1301,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
       [appliedi appliedt confState replayConf diskSnapshotIndex memorySnapshotIndex Hstart Hwth Hcursor]
   · iapply (applyResR_start links C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ TM P A₀ (W64 P.length) at₀ cs HPA
       (goIdx_P ai₀ P A₀ HPA Hc0a.2.2 Hbnd0) HPt Hc0a.1 Hty0 Hbnd0 hρr0)
-    iframe Hcursor Hsrv appliedi appliedt confState replayConf Hcsok diskSnapshotIndex memorySnapshotIndex Hkvf Hwth Hstart
+    iframe Hseed Hcursor Hsrv appliedi appliedt confState replayConf Hcsok diskSnapshotIndex memorySnapshotIndex Hkvf Hwth Hstart
     isplitr
     · rw [hρr0]; iexact HcsA0
     isplitr
