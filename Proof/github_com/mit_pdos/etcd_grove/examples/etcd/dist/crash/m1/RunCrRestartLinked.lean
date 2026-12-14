@@ -87,6 +87,8 @@ theorem EtcdServer.wp_runCrRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt 
       (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag0 MirS crRestartChan row.be :=
   EtcdServer.wp_runL_of_jobsF _ _ L qo (ciSavedAt g) srvCITriple (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half)))
     (crRestartTMt lw IrB QB) tag0 MirK RtC MirS crRestartChan row.be
+    -- (ledger "Amendment D1 held family") the held family at the lock's, until the instance takes `heldClaimRow`
+    (fun cl tag _ => crRestartTMt lw IrB QB cl tag)
     (fun tag => wp_batch_withNames δ
       (EtcdServer.wp_batchCrRestart γil g lw qo tag (IrB tag) (QB tag) L hmono (hrm tag) (hQ tag) row))
     hAS hKit hNext hRtC hSeed hLS (runRevokeLaw_any _ _)

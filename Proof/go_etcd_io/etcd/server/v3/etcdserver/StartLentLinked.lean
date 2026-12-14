@@ -112,30 +112,32 @@ theorem EtcdServer.wp_runL_of_jobsF [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (MirK : RNNames GF → w64 → Nat → IProp GF) (RtC : Cluster → w64 → w64 → IProp GF)
     (MirS : ApplyNames → RNNames GF → IProp GF)
     (Chan : ApplyNames → GName → apply.KChan GF) (be : Loc → apply.AEnv GF → GName → IProp GF)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family, by tag
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)] [hMP : ∀ γn rt n, Persistent (MirK γn rt n)]
     (hAB : ∀ tag : Option Nat, EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) links prs qo CIPc Tripc HkSp
-      (TMsc := fun cl => TMt cl tag) (be := be) (Chan := Chan))
+      (TMsc := fun cl => TMt cl tag) (be := be) (Chan := Chan) (TMsch := fun cl => TMht cl tag))
     (hAS : ∀ tag : Option Nat,
-      EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prs qo CIPc HkSp TMt tag RtC be Chan)
+      EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prs qo CIPc HkSp TMt tag RtC be Chan TMht)
     (hKit : runKitLaw MirK Tripc CIPc) (hNext : runNextLaw MirK) (hRtC : runRtCLaw MirK RtC)
     (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw CIPc) (hRevL : runRevokeLaw (hG := hG) HkSp TMt)
-    (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl))
+    (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) (TMht cl tag))
     (rowOwn : mvcc.api.MvccName → mvcc.KBReal → IProp GF)
     (hRowV : ∀ s E lw, be s E lw ⊢ srvBeOwnLent (GF := GF) s E lw ∗ ∃ d : mvcc.KBReal,
       ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ rowOwn E.γ d) :
-    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MirS Chan be :=
+    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MirS Chan be TMht :=
   EtcdServer.run.wp_proofLink links prs qo (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
     EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm
     schedule.wp_NewFIFOScheduler EtcdServer.wp_getLead EtcdServer.wp_setLead EtcdServer.wp_isLeader
     notify.Notifier.wp_Notify v2stats.ServerStats.wp_BecomeLeader EtcdServer.wp_leaseDemote EtcdServer.wp_kickLeasePrimary EtcdServer.wp_getCommittedIndex
     EtcdServer.wp_setCommittedIndex raftNode.wp_start raftNode.wp_apply schedule.wp_NewJob
-    schedule.Scheduler.wp_Schedule CIPc Tripc HkSp TMt tag0 MirK RtC MirS Chan be hAB hAS
+    schedule.Scheduler.wp_Schedule CIPc Tripc HkSp TMt tag0 MirK RtC MirS Chan be TMht hAB hAS
     (hCl := (stop_cleanup_crash EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
       backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
       schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccReaders_split_law_holds
       mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
-      srvTermPos_of_cluster_holds auth.authStore.wp_Close links prs qo CIPc HkSp TMt hFz Chan be rowOwn hRowV :
-        stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs qo CIPc HkSp TMt Chan be) L)
+      srvTermPos_of_cluster_holds auth.authStore.wp_Close links prs qo CIPc HkSp TMt TMht hFz Chan be rowOwn hRowV :
+        stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs qo CIPc HkSp TMt Chan be TMht) L)
     hKit hNext hRtC hSeed hLS hRevL
 
 /-- I-L. The ordinary batch is the only missing job once the selected
@@ -182,11 +184,13 @@ theorem EtcdServer.wp_startL_of_runF [ExtSemantics clockExt] [ClockSemOk] [HasEx
     {TMt : Cluster → Option Nat → TMFam GF} {tag0 : Option Nat}
     {MirS : ApplyNames → RNNames GF → IProp GF}
     {Chan : ApplyNames → GName → apply.KChan GF} {be : Loc → apply.AEnv GF → GName → IProp GF}
+    {TMht : Cluster → Option Nat → ApplyNames → TMFam GF}
     (MSt : Cluster → ApplyNames → RNNames GF → IProp GF) [hMSP : ∀ cl γ γn, Persistent (MSt cl γ γn)]
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
-    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MirS Chan be)
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MirS Chan be
+      TMht)
     (hMS : ∀ cl γ γn, MSt cl γ γn ⊢ (∀ tag : Option Nat, srvMetaSnap (GF := GF) cl γ (TMt cl tag)) ∗ MirS γ γn) :
-    EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MSt Chan be :=
+    EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MSt Chan be TMht :=
   EtcdServer.start.wp_proofLinkF (lent := some L) (IL := srvStopLeft) links prs qo
     EtcdServer.wp_Logger zap.Logger.wp_Info zap.wp_String zap.wp_Uint64 wait.wp_New wait.wp_NewTimeList
     wait.timeList.wp_Wait wait.timeList.wp_Trigger read.wp_NewRead notify.wp_NewNotifier EtcdServer.wp_MemberID

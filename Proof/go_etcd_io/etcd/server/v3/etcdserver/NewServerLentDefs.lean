@@ -137,21 +137,24 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 (`srvStopChansM_none`). -/
 def srvStopChansM (t : Option Fs.Ino) (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal)
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
-      @metaTMR _ _ _ _ _ cl) : IProp GF :=
+      @metaTMR _ _ _ _ _ cl)
+    -- (ledger "Amendment D1 held family") the held lock's family (default the lock's)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : IProp GF :=
   -- (D11 (b) layer 2) the backend at its hooks' held resources (`newPostKM`'s), for the stop commit's request;
   -- (I-L, D67 lead 25) at the installed protocol `Pr` and the hook's certificate `Hk`, with the freeze certificate
   -- that serves the stop commit's request (`commitReq_freezeAt`)
   iprop(∃ (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF),
     backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx)
       (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
-      (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) iprop(True) d.be Pr Hk ∗
+      (batchLockInv γA (TMh γA γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) iprop(True) d.be Pr Hk ∗
     srvFreezeCert γA d.P Pr Hk ∗
     backend.isStopChansM d.γB d.P (mvcc.api.mvccW d.gx)
       (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) d.be t Pr)
 
 instance srvStopChansM_persistent (t : Option Fs.Ino) (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal)
-    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF) :
-    Persistent (srvStopChansM (GF := GF) t cl γA d TMs) := by
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (TMh : ApplyNames → TMFam GF) :
+    Persistent (srvStopChansM (GF := GF) t cl γA d TMs TMh) := by
   unfold srvStopChansM; infer_instance
 
 /-- I-L. `srvStopChansM` from the backend at a protocol `Pr` with the trivial hook certificate (`Hk := True`). -/
@@ -185,10 +188,12 @@ def srvBkPathM (t : Option Fs.Ino) (db : backend.DBNames) (p : GoString) : IProp
 `t = none` (but for the stop channels' installed `Pr`, D67 lead 25). -/
 def srvSnapResM (t : Option Fs.Ino) (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster)
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
-      @metaTMR _ _ _ _ _ cl) : IProp GF :=
+      @metaTMR _ _ _ _ _ cl)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : IProp GF :=
   iprop(∃ (d : mvcc.KBReal) (al : Loc) (dd : GoString),
     ⌜E.BkTie = srvBkTie d⌝ ∗
-    srvStopChansM t cl γA d TMs ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+    srvStopChansM t cl γA d TMs TMh ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
     srvAlarmStoreAddr s ↦□ al ∗
     srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ srvBkPathM t d.γB.db (config.backendPathOf dd) ∗
     backend.bFile d.γB (config.backendPathOf dd))

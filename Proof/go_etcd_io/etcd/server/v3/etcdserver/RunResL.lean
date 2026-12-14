@@ -146,7 +146,9 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : 
     -- `tag` (existential: a snapshot job moves it to `some j`, a batch keeps it; default `metaTMR cl` at every tag)
     (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
     (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
-    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn) : IProp GF :=
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family, by tag (default `TMt`'s)
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF := fun cl tag _ => TMt cl tag) : IProp GF :=
   iprop(∃ (B : ApplyBe GF) (tag : Option Nat) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
       (sa : auth.AuthState) (g : w64),
     -- (I-L; D67 lead 10) with the location tie `ci.be = s.be` at the current backend (`srvBeTie`)
@@ -163,7 +165,7 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : 
     rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
     (∃ w : Nat, srvWTTaken C.wt.cnt w ∗ ⌜clusterNoSnap C.γr.raft.raft.cl → uint.nat ai ≤ w⌝) ∗
     acTok K (ciEff B.γ st.k) ∗
-    srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g (TMt C.γr.raft.raft.cl tag) ∗ monoNatAuthOwn C.γr.cursor 1 A.length ∗ epReplayCfg C.ep C.γr.raft rp.A₀.length A.length ∗
+    srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g (TMt C.γr.raft.raft.cl tag) (TMht C.γr.raft.raft.cl tag) ∗ monoNatAuthOwn C.γr.cursor 1 A.length ∗ epReplayCfg C.ep C.γr.raft rp.A₀.length A.length ∗
     -- (C3) the load row at the mirror (`ciLoadSupC`), beside the mirror's rows
     (∃ rtm : w64, ciRaftTerm B.γ.ci rtm ∗ rnMirror C.rn rtm A.length ∗ MirK C.rn rtm A.length ∗
       ciLoadSupC (CIPc C.γr.raft.raft.cl B.γ.reg B.γ.dn) C.γr.raft.raft.cl B.γ st rtm) ∗
@@ -289,7 +291,9 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
     (RtC : Cluster → w64 → w64 → IProp GF := fun _ _ _ => iprop(True))
     -- (ledger "Amendment D1 run channel and row") `specSnapM`'s
     (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
-    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) : Prop :=
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family, by tag (default `TMt`'s)
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF := fun cl tag _ => TMt cl tag) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (b : GoInterface) (ep ap : Loc) (es : GoSlice) (sn : Loc)
     (sv : SnapshotM) (rac nc : GoChan) (st : ApplyState) (ai at0 a t : w64) (cs : Loc)
@@ -338,7 +342,7 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
       srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗ kvAppliedM γr.raft γr.kv A x sa ∗ srvRestRpM E γr A r0 ∗
       srvApRes s γr k0 A ∗ (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗
       rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
-      srvSnapOwnL lent s ci E γr γ g (TMt γr.raft.raft.cl tag0) ∗
+      srvSnapOwnL lent s ci E γr γ g (TMt γr.raft.raft.cl tag0) (TMht γr.raft.raft.cl tag0) ∗
       □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
@@ -371,7 +375,8 @@ abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
           appliedLogAt γr sv.Metadata'.Index' x'.log ∗
           kvAppliedM γr.raft γr.kv A' x' (kvAuth γr.kv A') ∗ srvRestM E' γr k0 A') ∗
         (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
-        srvSnapOwnL lent s ci E' γr γ' sv.Metadata'.Index' (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
+        srvSnapOwnL lent s ci E' γr γ' sv.Metadata'.Index' (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
+          (TMht γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
         ⌜loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
           A <+: A' ∧ (γr.raft.pre ++ A').length = uint.nat sv.Metadata'.Index' ∧
           lastTermIs A' sv.Metadata'.Term'⌝ }}
@@ -385,8 +390,9 @@ theorem EtcdServer.applyAll.specSnapU_of_M (lent : Option (SrvLent GF))
     {HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
     {TMt : Cluster → Option Nat → TMFam GF} {tag0 : Option Nat} {RtC : Cluster → w64 → w64 → IProp GF}
     {be : Loc → apply.AEnv GF → GName → IProp GF} {Chan : ApplyNames → GName → apply.KChan GF}
-    (h : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent links prs qo CIPc HkS TMt tag0 RtC be Chan) :
-    EtcdServer.applyAll.specSnapU (hG := hG) lent links prs qo CIPc HkS TMt tag0 RtC be Chan := by
+    {TMht : Cluster → Option Nat → ApplyNames → TMFam GF}
+    (h : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent links prs qo CIPc HkS TMt tag0 RtC be Chan TMht) :
+    EtcdServer.applyAll.specSnapU (hG := hG) lent links prs qo CIPc HkS TMt tag0 RtC be Chan TMht := by
   cases lent with
   | none =>
     intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa g r0 rtm

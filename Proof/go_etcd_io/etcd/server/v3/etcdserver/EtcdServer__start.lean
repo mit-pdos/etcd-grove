@@ -104,6 +104,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     {TMt : Cluster → Option Nat → TMFam GF} {tag0 : Option Nat}
     {MSt : Cluster → ApplyNames → RNNames GF → IProp GF} {MirS : ApplyNames → RNNames GF → IProp GF}
     {Chan : ApplyNames → GName → apply.KChan GF} {be : Loc → apply.AEnv GF → GName → IProp GF}
+    {TMht : Cluster → Option Nat → ApplyNames → TMFam GF}
     [hMSP : ∀ cl γ γn, Persistent (MSt cl γ γn)] [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
     (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
@@ -125,7 +126,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     (hVS : semver.Version.String.spec (GF := GF) (hG := hG))
     (hVC : version.Cluster.spec (GF := GF) (hG := hG))
     (hGW : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG))
-    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MirS Chan be)
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MirS Chan be TMht)
     (hAW : EtcdServer.ApplyWait.spec (GF := GF) (hG := hG))
     (hDone : EtcdServer.Done.spec (GF := GF) (hG := hG))
     (hStop : EtcdServer.Stopping.spec (GF := GF) (hG := hG))
@@ -139,7 +140,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     -- (srvloops2, 2026-11-21) raft's `node.Status`, for the leadership check's view (`srvLeadCheckOk`)
     (hSt : ∀ γr : SrvRaft, letI := srvStor (GF := GF) γr; node.Status.spec (GF := GF) (hG := hG))
     (hMS : ∀ cl γ γn, MSt cl γ γn ⊢ (∀ tag : Option Nat, srvMetaSnap (GF := GF) cl γ (TMt cl tag)) ∗ MirS γ γn) :
-    EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MSt Chan be := by
+    EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MSt Chan be TMht := by
   intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
   let C : AuthC := .on γa
   wp_start as ⟨%hC, Hb⟩
@@ -378,7 +379,8 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   subst Hclveq
   -- (AR-8) the apply thread's share of the cluster's version slot, borrowed from its built resources
   -- (the apply loop not started yet) for the three `ClusterVersion()` calls, given back after them
-  ihave ⟨%γv, %bv, Htok, HBrBack⟩ := srvBuiltRestartRL_verApp HenvF _ _ _ _ _ _ _ _ _ qo (TMt γr.raft.raft.cl tag0) Chan be $$ HBr
+  ihave ⟨%γv, %bv, Htok, HBrBack⟩ := srvBuiltRestartRL_verApp HenvF _ _ _ _ _ _ _ _ _ qo (TMt γr.raft.raft.cl tag0) Chan be
+    (TMht γr.raft.raft.cl tag0) $$ HBr
   ihave Htok : membership.rcVerTok (GF := GF) fv.cluster (some (γv, bv)) $$ [Htok]
   · rw [membership.rcVerTok_some]; iexact Htok
   ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
@@ -590,7 +592,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   have hg₀ : ai₀ + W64 γn.a0.length = g₀ := by obtain ⟨-, -, h⟩ := Hlo; word
   rw [hg₀]
   ihave Hstart : srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw γn.a0 (W64 P.length) γn.t0 ρ.lw qo
-      (TMt γr.raft.raft.cl tag0) Chan be $$
+      (TMt γr.raft.raft.cl tag0) Chan be (TMht γr.raft.raft.cl tag0) $$
       [Hth Hbe Hca Hrt Halg Hbm Hrdk Hbo Hua Hkv HRA Hres Hrdat Hao Hkr Hrest Hap Hfs Htok Hwg1 HRD Hso]
   · iunfold srvRestartAtRL
     iexists st₀, a, t, f, g₀, sa₀
@@ -778,7 +780,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   ihave %Hrows := srvRunRows_of_rn Er γn (srvRAddr s) $$ Hrn
   ihave %Hrmode := isRaftNode_mode Er γn (srvRAddr s) $$ Hrn
   ihave HRr : srvRunRestartRL lent C s γ ci b E { ρ with wait := γw } γr k0 Er γn ai₀ at₀ c₀ x₀ γw qo
-      (TMt γr.raft.raft.cl tag0) Chan be
+      (TMt γr.raft.raft.cl tag0) Chan be (TMht γr.raft.raft.cl tag0)
       $$ [Hsnap Hstart Hloop Happly]
   · iunfold srvRunRestartRL
     iexists γn.a0, P

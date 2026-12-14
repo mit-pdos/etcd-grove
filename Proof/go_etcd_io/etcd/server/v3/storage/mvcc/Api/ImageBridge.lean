@@ -45,6 +45,31 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+
+/-- `mvccStorageFor` on `bk` at opened data `D`, with `preNewImageWit bk D` (`1/4` each of
+`view`, `dls`, `fkd`) split out for the caller's pre-writer timer invariant. -/
+def mvccStorageForPre (bk : KBReal) (Pk : IProp GF) (L : Log) (c : Int) (u : Bool)
+    (D : backend.Data) : IProp GF :=
+  iprop(⌜bridgeParams bk.P ∧ bk.cm = true ∧ snap.imageOk D L c u ∧ leaseParams bk.P⌝ ∗
+    ⧖ (logCh L) ∗
+    □ (∃ Pr : GMap GoString backend.BktData → IProp GF,
+      backend.isBackend bk.γB bk.P (lateW bk.gx) Pk bk.be Pr ∗ rbUpdAll Pr) ∗
+    □ backend.rdPool bk.γB bk.P bk.be ∗
+    □ (∀ γ b', keySized γ bk.P b') ∗
+    backend.bViewC bk.γB (1 : Qp).half (backend.sData bk.P D) true ∗
+    ghostVar bk.γB.cvw (1 : Qp).half.half () ∗
+    ghostVar bk.γB.cln (1 : Qp).half.half true ∗
+    monoNatAuthOwn bk.γB.fk (1 : Qp).half (backend.fkInit D) ∗
+    ghostVar bk.γB.fkd (1 : Qp).half.half (backend.fkVals D) ∗
+    ghostVar bk.γB.dls (1 : Qp).half.half (∅ : backend.VData) ∗
+    backend.fkVR bk.γB ((backend.fkWInit bk.P D, backend.hvWInit bk.P D),
+      backend.fkInit D, backend.fkVals D) ∗
+    backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
+    ([∗list] _x ∈ List.replicate nReaders (), backend.rdTok bk.γB bk.P bk.be) ∗
+    lateReg bk.gx ∗
+    backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗ □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗
+    ([∗list] _x ∈ List.replicate nReaders (), backend.bOpen bk.γB backend.rdOpen))
+
 variable [backend_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
