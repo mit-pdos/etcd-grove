@@ -289,4 +289,41 @@ theorem obsInX_hkSavedRows_eff (γr : ReadNames) (k0 : Nat) (γ : ApplyNames) (�
 #print axioms obsInX_hkSavedRows_frozen
 #print axioms obsInX_hkSavedRows_eff
 
+/-- The lock holder reads the real claim key using the current backend's
+claim slot. At release the pending (p + 1) alternative is impossible.
+Return both resources so the observer can put them back unchanged. -/
+theorem obsInX_hkSavedRows_slot (γr : ReadNames) (k0 : Nat) (γ : ApplyNames) (π : ApplyPhys)
+    (bk : mvcc.KBReal) (hP : ciKeys bk.P) (Ir : IProp GF) (Q : w64 → IProp GF)
+    (S : Data) (X : VData) (v : GMap GoString BktData) (s : ApplyState) (mi : w64) (w : Bool)
+    (nm : SrvLate) (hbase : γr.raft = lateRN γr.raft.raft nm) (hkv : nm.γk = γr.kv)
+    (hpd : s.pending = false) (hz : γr.raft.ai0 = W64 0)
+    (hi0 : uint.nat (metaIdx S) = 0 → restImgI γr k0 [] S) :
+    let O := obsInX (GF := GF) bk.γB bk.P (mvccW bk.gx)
+      (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π bk.γB bk.P Ir Q)) S X
+    let C := iprop(consInvAt (γ.withPh π) s mi w ∨ consFrozen (γ.withPh π) s mi w)
+    O ∗ C ∗ crActive γr k0 v S mi s.p ∗ lpSlotN γr.raft.raft nm π s ⊢
+      O ∗ C ∗ lpSlotN γr.raft.raft nm π s ∗ hkSavedRows γr k0 S := by
+  intro O C
+  iintro ⟨Ho, HC, Himg, Hslot⟩
+  iunfold lpSlotN at Hslot
+  icases Hslot with ⟨%D,%a,#HD,Hck,%ha⟩
+  icases obsInX_metaClaim γr.raft.raft.cl γ π bk hP Ir Q S X a lpQ $$ [$Ho $Hck] with ⟨Ho,Hck,%hm⟩
+  ihave Hclaim : lpClaimAt (GF := GF) γr S s.p $$ []
+  · iunfold lpClaimAt
+    iexists D
+    isplitr
+    · rw [hbase]; iexact HD
+    ipureintro
+    have h0 : γr.raft.ai0 = nm.ai0 := congrArg ServerRaftNames.ai0 hbase
+    rw [h0, ← hkv]
+    refine ⟨?_, hm.2.trans ha.1⟩
+    exact ha.2.resolve_right (fun h => by simp [hpd] at h)
+  icases obsInX_hkSavedRows_saved γr k0 γ π bk.γB bk.P hP (mvccW bk.gx) Ir Q S X v s mi w hz hi0
+    $$ [$Ho $HC $Himg $Hclaim] with ⟨Ho,HC,Hrows⟩
+  iframe Ho HC Hrows
+  iunfold lpSlotN
+  iexists D,a; iframe HD Hck; ipureintro; exact ha
+
+#print axioms obsInX_hkSavedRows_slot
+
 end Perennial.EtcdGrove.etcd_dist.Skel

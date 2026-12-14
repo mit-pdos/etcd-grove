@@ -57061,3 +57061,9 @@ The swap must first rebind PrB as in 7687128068.
   `p`; `srvLink_lend(Core/U)` gives back the OLD backend's slot; `srvLink_relink_restore` takes the incoming backend's. The
   non-LP closes (`skip_done_srv*`, `closeId_srv*`, `hookClose_srv*`) take `kvClaim (A ++ [m]) = kvClaim A`.
   Reach: `srvLink`, `lpSlotN`, `lpAdv` and the close lemmas: 0 (live175 `6fe95f7a7b0`, claim-axreach8). A record.
+
+### 2026-12-14 · I-L · Claim slot at compaction and snapshot replacement (#92 7706056643, 7706127246)
+
+- Use the already-proved claim identity for a non-lease-primary write. The link advances with lpAdv_id. Preserve the claim slot on cached reads and carry it back out of the old generation at swap. Accept only the incoming backend's slot for restore.
+- Join the physical claim read to the MVCC and rest-bucket evidence at the actual saved index. The batch token rules out the pending case. No shared statement or trusted assumption changes in this adaptation.
+- Verification. A strict increase in crevOf rules out dispatchKind.leasePrimary, so crContract needs no separate claim premise. Isolated Lean check (ClaimRevision270, including the working p2-claim WriterHook, WriterMirror and WriterSnapshot bodies) reports only propext, Classical.choice and Quot.sound for crContract, crSwap, crRestore, obsInX_hkSavedRows_slot and SnapshotRow.readSaved. Source gates pass. The full caller build remains open.

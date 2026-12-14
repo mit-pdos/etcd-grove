@@ -132,6 +132,15 @@ theorem crTake (γ : ApplyNames) (q : Qp) (γr : ReadNames) (lw : GName) (k0 : N
   iframe Hcr
   iunfold applyThreadQ; iframe Hst Hcu
 
+-- A lease-primary entry cannot change the compaction revision.
+private theorem claim_unchanged_of_compaction (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (hchange : crevOf γk A < crevOf γk (A ++ [m])) :
+    kvClaim γk (A ++ [m]) = kvClaim γk A := by
+  apply kvClaim_snoc_nonLP
+  intro rq hd hkind
+  rw [crevOf_snoc] at hchange
+  simp [kvCrevEntry, hd, apply.dispatchCrev, hkind] at hchange
+
 /-- Close the pending entry and advance its last real write in one update. -/
 theorem crRelease (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
     (k0 : Nat) (γil : GName)
@@ -165,6 +174,8 @@ theorem crRelease (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) 
         $$ [Hu HL]
     · iapply lkStep_srvLink_closeId γ γr.raft.raft γw _ s hk
         (fun nm => closeIdR_of_pub γw γr E A m s.k hlen hid nm)
+        (lpAdv_id γw γ.ph γr E A m (uint.Z s.k) hlen.symm
+          (claim_unchanged_of_compaction γr.kv A m hchange))
       iframe Hu HP HB HL
     imod Hstep with ⟨Hu, HL⟩
     have hc : uint.Z γr.raft.ai0 + (A ++ [m]).length = uint.Z s.k := by simp; omega
@@ -373,7 +384,7 @@ theorem crMoveK (γA : ApplyNames) (γw : GName) (γr : ReadNames) (k0 : Nat) (�
   · icases Hr with (⟨Hs,Hrev⟩ | ⟨%nm,#Hp,Hlt⟩)
     · ileft; iframe Hrev
       iapply srvLink_IL_mono γr.raft.raft γw (π := π) s { s with k := k } rfl
-        (fun _ h => h) (fun _ h => h) (fun h => h) $$ Hs
+        (fun _ h => h) (fun _ h => h) (fun h => h) (fun h => h) $$ Hs
     iright; iexists nm; iframe Hp
     iapply lentAt_mono nm s {s with k := k} (fun h => h) $$ Hlt
   iunfold restLinkAt at Hi
@@ -422,7 +433,7 @@ private theorem crSuspend (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 :
   · iexfalso; iapply srvLink_B_pub γr.raft.raft lw nm $$ [$Hp $HB]
   icases srvLink_open γ γr.raft.raft lw nm s $$ [HI] with ⟨HI,-⟩
   · iframe Hp; iunfold consLk; iright; iframe He HI
-  icases HI with (⟨-,Hf⟩ | Hlent)
+  icases HI with (⟨-,Hf,-⟩ | Hlent)
   · iexfalso; icombine Hf Ht gives %hc; exact absurd hc.2 (by decide)
   isplitl [Hn Hb Ht]
   · iunfold lentOut; iframe Hp Hn Hb Ht
@@ -443,7 +454,7 @@ theorem crSwap (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil
       |==> (consLk (γ.withPh π) (crLink γr lw k0 γil) s' ∗ unbumpWit lw ∗
         ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)) (c : Int),
           ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut lw nm (uint.nat s.p) ∗
-          ghostVar nm.γs.cr (1 : Qp).half.half.half c) := by
+          ghostVar nm.γs.cr (1 : Qp).half.half.half c ∗ lpSlotN γr.raft.raft nm γ.ph s) := by
   iintro ⟨Hh,Hu,Hls,Hin,#HA,HL⟩
   iunfold lendHalf at Hh
   icases Hh with ⟨%nm,#Hp,Hf⟩
@@ -464,7 +475,7 @@ theorem crSwap (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil
   ihave Hh : lendHalf (GF := GF) lw false $$ [Hf]
   · iunfold lendHalf; iexists nm; iframe Hp Hf
   imod (snapLink_writer γr lw k0 γil).swap γ π s s' A h0 hps he hp hA
-    $$ [$Hh $Hu $Hls $HA $HL] with ⟨Hu,HL,%nm',%v,Hm,Ho⟩
+    $$ [$Hh $Hu $Hls $HA $HL] with ⟨Hu,HL,%nm',%v,Hm,Ho,Hslot⟩
   icases crSuspend (γ.withPh π) γr lw k0 γil s' nm' (uint.nat s.p) $$ [Ho Hin HL] with ⟨Ho,HL⟩
   · rw [he,hp]; iframe Ho Hin HL
   iunfold lentOut at Ho
@@ -475,7 +486,7 @@ theorem crSwap (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil
   subst nm'
   imodintro; iframe Hu HL
   iexists nm,v,(crevOf γr.kv D)
-  iframe Hm Hcr; iunfold lentOut; iunfold latePub; iframe Hp Ho
+  iframe Hm Hcr Hslot; iunfold lentOut; iunfold latePub; iframe Hp Ho
 
 /-- Restore leaves the incoming last-write half in place. It splits the
 restored revision right between the link and Apply. -/
@@ -485,11 +496,11 @@ theorem crRestore (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (�
     (hok : ixLinkOk s (uint.Z nm.ai0 + A.length)) (he : s.eff = s.p)
     (ha : uint.Z s.p = uint.Z γr.raft.ai0 + A.length) :
     lentOut lw nm n ∗ ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A, pd) ∗
-      srvRLogLb γr.raft A ∗ crOwn nm.γs (crevOf γr.kv A) ∗
+      srvRLogLb γr.raft A ∗ crOwn nm.γs (crevOf γr.kv A) ∗ lpSlotN γr.raft.raft nm γ.ph s ∗
       consLk (GF := GF) γ (crLink γr lw k0 γil) s ⊢
       |==> (consLk γ (crLink γr lw k0 γil) s ∗ lendHalf lw false ∗
         ghostVar nm.γs.cr (1 : Qp).half.half.half (crevOf γr.kv A)) := by
-  iintro ⟨Ho,Hm,#HA,Hcr,HL⟩
+  iintro ⟨Ho,Hm,#HA,Hcr,Hslot,HL⟩
   iunfold crOwn at Hcr
   ihave ⟨Hcr,Ht⟩ := (ghostVar_split_half nm.γs.cr (1 : Qp).half.half (crevOf γr.kv A)).1 $$ Hcr
   iunfold lentOut at Ho
@@ -508,7 +519,7 @@ theorem crRestore (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (�
   · iunfold lentOut; iframe Hp Ho
   ihave #HA' : srvRLogLb (GF := GF) (lateRN γr.raft.raft nm) A $$ []
   · rw [← hbase]; iexact HA
-  imod (snapLink_writer γr lw k0 γil).restore γ nm n s A pd hn hok he $$ [$Ho $Hm $HA' $HL] with ⟨HL,Hh⟩
+  imod (snapLink_writer γr lw k0 γil).restore γ nm n s A pd hn hok he $$ [$Ho $Hm $HA' $HL $Hslot] with ⟨HL,Hh⟩
   imodintro; iframe Hh Ht
   iapply revPut γ γr lw k0 γil s nm A ha
   iframe Hp HA HL Hlast; ileft; iexact Hcr
