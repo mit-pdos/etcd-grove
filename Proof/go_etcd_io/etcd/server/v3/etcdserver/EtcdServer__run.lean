@@ -143,8 +143,8 @@ theorem run_job_body (links : ReadNames → Nat → GName → TLink GF)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
     {MirK : RNNames GF → w64 → Nat → IProp GF} [hMP : ∀ γn rt n, Persistent (MirK γn rt n)]
     (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) lent links prs qo CIPc Tripc HkSp)
-    (hKit : ∀ (cl : Cluster) (greg gdn : GName) (γn : RNNames GF) (rtm : w64) (n : Nat),
-      MirK γn rtm n ⊢ ciTripKit (Tripc cl) cl γn rtm ∗ ciRaiseKit (CIPc cl greg gdn) γn rtm)
+    (hKit : ∀ (γ : ApplyNames) (γn : RNNames GF) (rtm : w64) (n : Nat),
+      MirK γn rtm n ⊢ ciTripKit (Tripc γn.node.cl) γn.node.cl γn rtm ∗ ciRaiseKit (CIPc γn.node.cl γ.reg γ.dn) γn rtm)
     (hNext : ∀ (γn : RNNames GF) (old r : w64) (m n : Nat),
       MirK γn old m ∗ rnRtOk γn r n ⊢ MirK γn (rtMax old r) n)
     (C : ApplyCtx GF) {k0 : Nat} (rp : RestartPt) (A ce : List EntryModel)
@@ -314,7 +314,9 @@ theorem run_job_body (links : ReadNames → Nat → GName → TLink GF)
   -- (I-L; option (b) C3) the batch's kits from the mirror row (`hKit`)
   ihave #HmirN : MirK γn rtm A.length $$ []
   · rw [← hrn]; iexact HmirK
-  ihave ⟨#Hkit0, #Hraise0⟩ := hKit C.γr.raft.raft.cl B.γ.reg B.γ.dn γn rtm A.length $$ HmirN
+  ihave ⟨#Hkit0, #Hraise0⟩ : iprop(ciTripKit (Tripc C.γr.raft.raft.cl) C.γr.raft.raft.cl γn rtm ∗
+      ciRaiseKit (CIPc C.γr.raft.raft.cl B.γ.reg B.γ.dn) γn rtm) $$ [HmirN]
+  · rw [← hγn]; iapply (hKit B.γ γn rtm A.length); iexact HmirN
   ihave #HmirNext := hNext γn rtm rt A.length (rnLogOf γn (A ++ ce)).length $$ [HmirN Hrtok]
   · iframe HmirN Hrtok
   iapply (hAA C.s B.γ C.ci B.TM K B.E C.ρ C.γr k0 B.b C.ep apL es ceL ce (ai + 1) rac nc st ai at' a t cs x sa A
@@ -1575,7 +1577,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
       ihave #Hlpc' : srvLeaseConfInv (GF := GF) ρ.kv s $$ []
       · rw [show ρ.kv = γr.kv by simp only [ReqNames.kv, Hrd]]; iexact Hlpc
       have hJ := run_job_body links prs qo (k0 := k0) (MirK := fun _ _ _ => iprop(True)) hAB
-        (fun cl greg gdn γn rtm n => runKit_default cl greg gdn γn rtm n)
+        (fun γA γn rtm n => runKit_default γn.node.cl γA.reg γA.dn γn rtm n)
         (fun γn old r m n => runNext_default γn old r m n) ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩
         ⟨P.length, A₀⟩ A ce C hM hRB ap_ptr
         apv.entries' ceL apv.raftAdvancedC' apv.notifyc' γs (rnDv γn ce) γnc hidx hok hpk rfl hdvn hdvs

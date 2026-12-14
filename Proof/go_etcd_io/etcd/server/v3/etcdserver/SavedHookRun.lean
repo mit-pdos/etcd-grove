@@ -154,6 +154,54 @@ theorem ciRaiseKit_saved (g : GName) (γn : RNNames GF) (γ : ApplyNames) (rtm o
   ihave %hk := Hseal $$ %k Hbi
   ipureintro; omega
 
+/-- I-L. (layer C, C3) **The saved mirror row** (`applyResRL`'s `MirK` for the saved instance): the restart mirror
+`rnMirrorA0` and a boot seal at an index within the boot log. -/
+def savedMirK (g : GName) (γn : RNNames GF) (rt : w64) (n : Nat) : IProp GF :=
+  iprop(rnMirrorA0 γn rt n ∗ ∃ opened : w64, ⌜uint.Z opened ≤ (γn.a0.length : Int)⌝ ∗ bootSeal g opened)
+
+instance savedMirK_persistent (g : GName) (γn : RNNames GF) (rt : w64) (n : Nat) :
+    Persistent (savedMirK (GF := GF) g γn rt n) := by
+  unfold savedMirK; infer_instance
+
+/-- I-L. (C3) **The saved row's seed**, before the Ready loop: `rnMirrorA0_seed` and the boot's seal. -/
+theorem savedMirK_seed (g : GName) (γ : RNNames GF) (A : List EntryModel) (opened : w64)
+    (hpos : 0 < max A.length γ.a0.length → γ.t0 ≠ W64 0) (ha0 : uint.Z opened ≤ (γ.a0.length : Int)) :
+    rnLoopTok γ A ∗
+      (⌜γ.a0.length = 0⌝ ∨ ∃ c : w64, committedAtTerm γ.node.cl srvClusterN γ.t0 c ∗
+        ⌜(γ.a0.length : Int) ≤ uint.Z c⌝) ∗ bootSeal g opened ⊢
+      rnLoopTok γ A ∗ savedMirK g γ γ.t0 A.length := by
+  iintro ⟨Hloop, #Hboot, #Hseal⟩
+  icases rnMirrorA0_seed γ A hpos $$ [$Hloop $Hboot] with ⟨Hloop, #Hmir⟩
+  iframe Hloop
+  iunfold savedMirK
+  iframe Hmir
+  iexists opened; iframe Hseal; ipureintro; exact ha0
+
+/-- I-L. (C3) **The saved row's kits** (`run_job_body`'s `hKit` at `CIPc := ciSavedAt g`, `Tripc := srvCITriple`). -/
+theorem savedMirK_kit (g : GName) (γ : ApplyNames) (γn : RNNames GF) (rtm : w64) (n : Nat) :
+    savedMirK (GF := GF) g γn rtm n ⊢
+      ciTripKit (srvCITriple γn.node.cl) γn.node.cl γn rtm ∗
+      ciRaiseKit (ciSavedAt g γn.node.cl γ.reg γ.dn) γn rtm := by
+  iintro #H
+  iunfold savedMirK at H
+  icases H with ⟨#Hmir, %opened, %ha0, #Hseal⟩
+  isplitr
+  · iapply (ciTripKit_saved γn rtm n); iexact Hmir
+  have heq : ciSavedAt (GF := GF) g γn.node.cl γ.reg γ.dn = ciSaved g γn.node.cl γ := by
+    funext k tm rt; rfl
+  rw [heq]
+  iapply (ciRaiseKit_saved g γn γ rtm opened ha0); iexact Hseal
+
+/-- I-L. (C3) **The saved row after a batch** (`run_job_body`'s `hNext`): `rnMirrorA0_next`, the seal kept. -/
+theorem savedMirK_next (g : GName) (γn : RNNames GF) (old r : w64) (m n : Nat) :
+    savedMirK (GF := GF) g γn old m ∗ rnRtOk γn r n ⊢ savedMirK g γn (rtMax old r) n := by
+  iintro ⟨#H, #Hr⟩
+  iunfold savedMirK at H
+  icases H with ⟨#Hmir, #Hs⟩
+  ihave ⟨#Hmir', -⟩ := rnMirrorA0_next γn old r m n $$ [$Hmir $Hr]
+  iunfold savedMirK
+  iframe Hmir' Hs
+
 end savedRun
 
 end EtcdGrove
