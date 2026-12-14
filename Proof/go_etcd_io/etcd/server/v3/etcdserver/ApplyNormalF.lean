@@ -1,12 +1,13 @@
 /- Lean-first (no Rocq counterpart). I-L.
 
-**`applyEntryNormal.specOn` restricted to some entries** (zeldovich-4's applyNormal lead, 2026-12-13): `specOnF links prs F`
-is `specOn links prs`'s triple for the calls with `F v3 m.data` only (the same text, one more premise). It lets a proof
+**`applyEntryNormal.specOn` restricted to some entries** (zeldovich-4's applyNormal lead, 2026-12-13): `specOnF links prs P F`
+is `specOn links prs`'s triple for the calls with `P γr` and `F v3 m.data` only (the same text, two more premises). It lets a proof
 at a link that does not yet cover every arm (the installed writer, `writerLink`/`srvPr`) state the arms it covers, and
 the pieces combine (`specOnF_or`) into `specOn` (`specOn_of_specOnF`). Defs tier: a definition and pure lemmas. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EntryLinkOps
 
 @[expose] public section
 
@@ -26,16 +27,83 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- (I-L) **`specOn` at the calls whose `v3` and entry data meet `F`** (the module docstring). -/
+/-- (I-L) **The Stage 1 deployment's names** (codex-1's ruling, #92 7685089364): a cluster that grants no lease
+(`lm = .none`) and runs without auth (`au = false`). The installed writer's normal-entry proof is at these names; the
+caller gets them from the deployment (`memberClOk`), along the generation's names. -/
+def stageNames (γr : ReadNames) : Prop := γr.kv.lm = .none ∧ γr.kv.au = false
+
+/-- (I-L) **No cluster request with `v3`** (the cluster save's close at the installed writer is D67 lead 24's
+`cc`/`ccOk`, not merged here yet): the filter of `wp_proofOnG`'s calls until its cluster arm is ported. -/
+def noClusterF (v3 : Bool) (d : List w8) : Prop :=
+  v3 = true → ∀ rq, apply.irrDecode d = some rq →
+    apply.dispatchKind rq ≠ .clusterVersionSet ∧ apply.dispatchKind rq ≠ .clusterMemberAttrSet
+
+/-- (I-L) **A normal entry whose request leaves the rest image alone, by dispatch** (codex-1's `keepsRest`, stated on
+the entry, in this package: `m1/WriterBatchClose.noRestChange` turns it into the image identity): not a cluster save,
+grant, revocation or admin step. -/
+def keepsRestE (m : EntryModel) : Prop :=
+  m.typ = W32 0 ∧ m.data ≠ [] ∧ ∃ rq, apply.irrDecode m.data = some rq ∧
+    apply.dispatchKind rq ≠ .clusterVersionSet ∧ apply.dispatchKind rq ≠ .clusterMemberAttrSet ∧
+    apply.dispatchKind rq ≠ .leaseGrant ∧ apply.dispatchKind rq ≠ .leaseRevoke ∧
+    adminDispatchKind (apply.dispatchKind rq) ≠ true
+
+theorem keepsRestE_kind {m : EntryModel} {rq : apply.IRRModel} (ht : m.typ = W32 0) (hd : m.data ≠ [])
+    (hdec : apply.irrDecode m.data = some rq)
+    (hk : apply.dispatchKind rq = .leasePrimary ∨ apply.dispatchKind rq = .compaction ∨
+      apply.dispatchKind rq = .authenticate ∨ apply.isKVKind (apply.dispatchKind rq) = true) :
+    keepsRestE m := by
+  refine ⟨ht, hd, rq, hdec, ?_⟩
+  generalize apply.dispatchKind rq = k at hk ⊢
+  cases k <;> simp [apply.isKVKind, adminDispatchKind] at hk ⊢
+
+/-- (I-L) **The steps of a normal entry at a link** (the installed writer's in `m1/WriterNormalLinked.lean`): the
+entry's KV target read at the link (`srvNxT_entry`'s), and, for an entry that leaves the rest image alone
+(`keepsRestE`), the skip (`skip_done_srv`'s) and the hook's close (`hookClose_srv`'s). -/
+structure NormalLinkOps (links : ReadNames → Nat → GName → TLink GF) : Prop where
+  nxT : ∀ (γ : ApplyNames) (st : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
+    (A : List EntryModel) (m : EntryModel)
+    (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
+    (hlt : uint.Z st.p < uint.Z m.index),
+    inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
+      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThread γ st ={⊤}=∗
+      lendHalf γw false ∗ applyThread γ st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m]))
+  skip : ∀ (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
+    (A : List EntryModel) (m : EntryModel) (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
+    (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z i) (hk : keepsRestE m)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A),
+    inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
+      srvRLogLb γr.raft (A ++ [m]) -∗ applyThread γ s ={⊤}=∗ applyThread γ { s with p := i }
+  close : ∀ (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
+    (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
+    (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
+    (hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+      uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
+    {c : apply.Chain} {rq : apply.IRRModel} {log : mvcc.Log} {lg : Bool} {T : List w64} {X : apply.Outcome → Prop}
+    (hk : keepsRestE m)
+    (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A),
+    inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
+      srvRLogLb γr.raft (A ++ [m]) -∗
+      (hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
+        unbumpWit γw) -∗
+      ∃ x : (srvApi.srvChan γ γw).X, (srvApi.srvChan (GF := GF) γ γw).I x ∗
+        ((((srvApi.srvChan γ γw).I x ∗ ⌜apply.closeOk c rq log lg T X log⌝) ∨ ∃ pend,
+          (srvApi.srvChan γ γw).O pend x ∗ ⌜apply.closeOk c rq log lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗
+        batchLockInv γ TM ∗ (applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
+          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw))
+
+/-- (I-L) **`specOn` at the calls whose names meet `P` and whose `v3` and entry data meet `F`** (the module
+docstring). -/
 def EtcdServer.applyEntryNormal.specOnF
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
-    (F : Bool → List w8 → Prop) : Prop :=
+    (P : ReadNames → Prop := fun _ => True)
+    (F : Bool → List w8 → Prop := fun _ _ => True) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (e : Loc) (m : EntryModel) (st : ApplyState) (v3 : Bool) (x : apply.ApplyKV)
     (γr : ReadNames) (k0 : Nat) (ot : Option GName) (v : w64) (A : List EntryModel) (γa : auth.AuthNames)
     (sa : auth.AuthState) (A₀ : List EntryModel) (r : apply.RestM) (rt : w64),
-  E.authMode = .on γa → rt ≠ W64 0 → srvBeTie E b → F v3 m.data →
+  E.authMode = .on γa → rt ≠ W64 0 → srvBeTie E b → P γr → F v3 m.data →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
       (if v3 then iprop(
         isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ entryWaitOk ρ E m ∗
@@ -80,32 +148,39 @@ def EtcdServer.applyEntryNormal.specOnF
 /-- (I-L) The calls of two filters are the calls of their disjunction. -/
 theorem EtcdServer.applyEntryNormal.specOnF_or
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
-    (F G : Bool → List w8 → Prop)
-    (hF : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs F)
-    (hG' : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs G) :
-    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs (fun v3 d => F v3 d ∨ G v3 d) := by
-  intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt hfg
+    (P : ReadNames → Prop) (F G : Bool → List w8 → Prop)
+    (hF : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P F)
+    (hG' : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P G) :
+    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P (fun v3 d => F v3 d ∨ G v3 d) := by
+  intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt hP hfg
   rcases hfg with h | h
-  · exact hF s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt h
-  · exact hG' s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt h
+  · exact hF s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt hP h
+  · exact hG' s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt hP h
 
 /-- (I-L) **`specOn` from a filter every call meets.** -/
 theorem EtcdServer.applyEntryNormal.specOn_of_specOnF
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (F : Bool → List w8 → Prop) (hall : ∀ v3 d, F v3 d)
-    (h : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs F) :
+    (h : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs (fun _ => True) F) :
     EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links prs := by
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt
-  exact h s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt (hall v3 m.data)
+  exact h s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt trivial (hall v3 m.data)
 
 /-- (I-L) **`specOnF` from `specOn`**, at any filter. -/
 theorem EtcdServer.applyEntryNormal.specOnF_of_specOn
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
-    (F : Bool → List w8 → Prop)
+    (P : ReadNames → Prop) (F : Bool → List w8 → Prop)
     (h : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links prs) :
-    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs F := by
-  intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt _
+    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P F := by
+  intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt _ _
   exact h s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt
+
+/-- (I-L) **`specOn` at the Stage 1 deployment's names** (codex-1's `specOnStage`, `m1/WriterStageLinked.lean`): the
+installed writer's `hNormal` target, `specOnF` with `stageNames` and no filter on the entry. -/
+abbrev EtcdServer.applyEntryNormal.specOnStage
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
+  EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs stageNames (fun _ _ => True)
 
 end variants
 
