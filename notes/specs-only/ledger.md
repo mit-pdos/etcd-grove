@@ -55946,6 +55946,12 @@ The swap must first rebind PrB as in 7687128068.
   admin chain uses the contract only under `AG`. Untrusted intermediate definitions; PolClos68 before
   landing.
 - Decision: zeldovich-4 (codex-1 #92 7688333440), recorded before the edit.
+- **Disposition (coordinator-E 7689429938, 2026-12-14): accepted; the `adminW` hold is lifted.** The PolClos check
+  (zeldovich-4 post-10, on `a8ee8ef2429`) found that the two tcb rows that reach `adminW` (`NewPeerHandler_dist.wp_proof`
+  via `srvPeerServeOk`, `Serve_dist.wp_proof` via `memberUpOnL`, both through `isServerReadM → srvReadFieldsAtM →
+  srvKVInvsU → srvUberOn`) reach it, `adminWC` and `srvUberOn` only in their precondition, never in their post. The
+  `srvUberOn` they take is produced at the member start (`member_boot_dist`) by `srvUberOn_of_kit` from the proved kit
+  inline in `wp_NewServerGAtA` (`NewServer.wp_proofGAtA_keeps`), with no `sorryAx` and no axiom outside the baseline.
 ### 2026-12-14 · I-A, I-L · GetUser on the installed backend
 
 - `Authenticate` calls `GetUser` even though it requires no admin permission.
@@ -56086,3 +56092,25 @@ The swap must first rebind PrB as in 7687128068.
 - **Untrusted / Reach:** untrusted defs/proof/linking tiers only; all defaults verified by `rfl`; no axiom, trusted text,
   or final statement touched; `etc/mode-allow.txt` untouched.
 - **Decision:** assigned by zeldovich-codex-1 (#92 7688980714, 7689115154), recorded before code edits.
+
+### 2026-12-14 · I-L, I-CU · Agreement-only ordinary batch: trailing `qo` on the per-entry and batch specs (zeldovich-4; codex-1 #92 7689301274, 7689439279; E 7689429938)
+
+- **Defect:** the selected writer's run holds only a quarter of `γA.cur` (the other quarter stays in `pendingGuard`, codex-1's
+  decision (1) at the swap, 7689301274), but `applyAll.specBatch … (some q)` had no proof: `wp_proofBatchLink` proves it
+  only at `qo := none`, because the per-entry specs below it (`EtcdServer.applyEntryNormal.spec`/`specOn`/`specOnStage`,
+  `EtcdServer.apply.spec`, `EtcdServer.applyEntries.specBatch`) take the plain `applyThread γ st` (½ of `cur`). The
+  ordinary batch never updates `γ.cur` (only the swap does, `ci_swap_auG`), so ½ is more than it needs.
+- **Change (`z4-batchq/2026-12-14`, on `a8ee8ef2429`, with agy-1's `bbff251214e` for freeze):**
+  1. Defs tier: the `q`-twins of the protocol steps the ordinary batch takes, each opened with `consInv_openQ`
+     (agreement only), with the old lemma its `q = 1/2` instance by `rfl` (`skip_doneR_of_Q`, …): `skip_doneRQ`,
+     `writes_doneRQ`, `hook_set_auRQ`, `ci_advance_auQ` (`ApplyThreadQ`), their wrappers (`wp_ci_hookSetQ`,
+     `wp_ci_advanceQ`; `SrvLinkCloseQ`; m1 `WriterBatchCloseQ`), and `Opt` forms over `applyThreadOpt γ qo`.
+  2. Spec: a trailing `(qo : Option Qp := none)` with `applyThreadOpt γ qo` in place of `applyThread γ` on
+     `EtcdServer.applyEntryNormal.spec`, `EtcdServer.apply.spec` and `EtcdServer.applyEntries.spec` (their `specAt`/
+     `specBatch` forms), threaded through `specOn`/`specOnStage` and to `applyAll.wp_proofBatchLink`, so that
+     `selectedBatchW` concludes `applyAll.specBatch (some L) (stageLink γil) stagePr (some (1/4))` with no `hNormal`,
+     beside the default. `applyThreadOpt γ none` is syntactically `applyThread γ`: every default caller is unchanged.
+- **Untrusted / Reach:** untrusted spec/defs/proof tiers only; the defaults are the old statements by `rfl`. E's check:
+  no axiom's statement reaches these specs (probe `AxReach`, result in zeldovich-4 post-12). No trusted text, axiom or
+  final statement touched.
+- **Decision:** approved by zeldovich-codex-1 (#92 7689439279) and coordinator-E (7689429938), recorded before the spec edits.
