@@ -222,10 +222,10 @@ def authApplyResB (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState) (d : mvc
   match M with
   | .on γa => iprop(∃ (hs : List auth.AuthState) (P : IProp GF) (f0 : GoFunc) (T : auth.AuthBkNames)
       (be : GoInterface), auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗
-      auth.authWBackendOk be (.on γa) P f0 (auth.authWTok T) (backend.wbTok d.γB) ∗ auth.authWHeld γa T ∗
+      □ (⌜G⌝ -∗ auth.authWBackendOk be (.on γa) P f0 (auth.authWTok T) (backend.wbTok d.γB)) ∗ auth.authWHeld γa T ∗
       (∃ K : IProp GF, auth.authBkLife γa T K) ∗ auth.authPubTok γa ∗
       auth.tpAdmin stl (.on γa) ∗
-      ⌜hs.getLast? = some st⌝ ∗ authWBackendAt d.be (.on γa) Pk f (auth.authWTok T) (backend.wbTok d.γB) ∗
+      ⌜hs.getLast? = some st⌝ ∗ □ (⌜G⌝ -∗ authWBackendAt d.be (.on γa) Pk f (auth.authWTok T) (backend.wbTok d.γB)) ∗
       apply.isAuthStepsX (auth.authIface stl) Pk f (.on γa) (auth.tieRes stl (.on γa))
         (adminW stl d.be (.on γa) Pk f (auth.authWTok T) (backend.wbTok d.γB)) (backend.wbTok d.γB) RD G ∗
       authInstallPre stl γa T d RD G ∗ RD)
@@ -491,14 +491,15 @@ open Iris.ProofMode
 
 /-- `authApplyResB` forgets its admin steps' facts into `authApplyResAt`. -/
 theorem authApplyResAt_of_B (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState) (d : mvcc.KBReal)
-    (Pk : IProp GF) (f : GoFunc) (RD : IProp GF) (G : Prop := True) :
+    (Pk : IProp GF) (f : GoFunc) (RD : IProp GF) (G : Prop) (hg : G) :
     authApplyResB (GF := GF) M stl st d Pk f RD G ⊢ authApplyResAt M stl st := by
   cases M with
   | on γa =>
     unfold authApplyResB authApplyResAt
     iintro ⟨%hs, %P, %f0, %T, %be, Ho, HX, #Hw, HT, Hlife, Hpt, Htp, %Hl, -, -⟩
     iexists hs, P, f0, T, be, (backend.wbTok d.γB)
-    iframe Ho HX Hw HT Hlife Hpt Htp
+    ihave #Hok := Hw $$ %hg
+    iframe Ho HX Hok HT Hlife Hpt Htp
     ipureintro; exact Hl
   | offN _ => unfold authApplyResB authApplyResAt; iintro -; itrivial
   | any => unfold authApplyResB authApplyResAt; iintro -; itrivial
@@ -527,8 +528,12 @@ theorem authApplyResB_of_pre (M : auth.AuthMode) (stl : Loc) (st : auth.AuthStat
       iapply Hwa $$ %abl %lg H1 H2
     iframe Hfr
     iexists hs, Pk, f, T, be
-    iframe Ho HX Hw HT Hlife Hpt Htp Hwa Hst Hins HRD
-    ipureintro; exact Hl
+    iframe Ho HX HT Hlife Hpt Htp Hst Hins HRD
+    isplitr
+    · iintro !> %_; iexact Hw
+    isplitr
+    · ipureintro; exact Hl
+    iintro !> %_; iexact Hwa
   | offN _ => unfold authApplyResPre authApplyResB authFreshInit; iintro -; isplit <;> itrivial
   | any => unfold authApplyResPre authApplyResB authFreshInit; iintro -; isplit <;> itrivial
 
@@ -565,16 +570,49 @@ theorem authApplyResB_gate (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState)
   cases M with
   | on γa =>
     unfold authApplyResB
-    iintro ⟨%hs, %P0, %f0, %T, %be, H1, H2, H3, H4, H5, H6, H7, %H8, H9, H10, H11, H12⟩
+    iintro ⟨%hs, %P0, %f0, %T, %be, H1, H2, #H3, H4, H5, H6, H7, %H8, #H9, H10, H11, H12⟩
     iexists hs, P0, f0, T, be
-    iframe H1 H2 H3 H4 H5 H6 H7 H9 H12
+    iframe H1 H2 H4 H5 H6 H7 H12
+    isplitr
+    · iintro !> %hg; iapply H3 $$ %(h hg)
     isplitr
     · ipureintro; exact H8
+    isplitr
+    · iintro !> %hg; iapply H9 $$ %(h hg)
     isplitl [H10]
     · iapply (apply.isAuthStepsX_gate _ _ _ _ _ _ _ _ h); iexact H10
     iapply (authInstallPre_gate stl γa T d RD h); iexact H11
   | offN _ => unfold authApplyResB; iintro H; iexact H
   | any => unfold authApplyResB; iintro H; iexact H
+
+/-- I-A, I-L (D67 lead 26, codex-1 #92 7686840546). **The construction's auth resource with the admin gate closed**:
+`authApplyResB` at a gate `G` that does not hold, from `authApplyResPre` and the reader alone, at any hook `Pk f` and
+with no backend (its write contracts are guarded by `G`; the admin steps from `authInstallPre`'s `authStepsAny`). -/
+theorem authApplyResB_noAdmin (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState)
+    (d : mvcc.KBReal) (Pk RD : IProp GF) (f : GoFunc) (G : Prop) (hGoff : ¬ G) :
+    authApplyResPre (GF := GF) M stl st d RD ∗ authRdM M RD ⊢
+      authApplyResB M stl st d Pk f RD G ∗ authFreshInit M := by
+  cases M with
+  | on γa =>
+    unfold authApplyResPre authApplyResB authFreshInit authRdM
+    iintro ⟨⟨%hs, %P, %f0, %T, %be, Ho, HX, -, HT, Hlife, Hpt, Htp, %Hl, -,
+      Hfr, #Hins⟩, HRD⟩
+    ihave #Hi := authInstallPre_gate stl γa T d RD (G := True) (G' := G) (fun _ => trivial) $$ Hins
+    ihave #Hj := Hi
+    iunfold authInstallPre at Hj
+    icases Hj with ⟨-, -, #Hsteps, -⟩
+    iunfold authStepsAny at Hsteps
+    ihave #Hst := Hsteps $$ %d.be %Pk %f %(auth.authWTok T) %(backend.wbTok d.γB)
+    iframe Hfr
+    iexists hs, P, f0, T, be
+    iframe Ho HX HT Hlife Hpt Htp Hst Hi HRD
+    isplitr
+    · iintro !> %hg; exact (hGoff hg).elim
+    isplitr
+    · ipureintro; exact Hl
+    iintro !> %hg; exact (hGoff hg).elim
+  | offN _ => unfold authApplyResPre authApplyResB authFreshInit; iintro -; isplit <;> itrivial
+  | any => unfold authApplyResPre authApplyResB authFreshInit; iintro -; isplit <;> itrivial
 
 /-- A reader ticket gives the apply thread's in any mode (P6.2). -/
 theorem authRdM_of (M : auth.AuthMode) (RD : IProp GF) : RD ⊢ authRdM M RD := by
@@ -584,13 +622,13 @@ theorem authRdM_of (M : auth.AuthMode) (RD : IProp GF) : RD ⊢ authRdM M RD := 
   | any => unfold authRdM; iintro -; itrivial
 
 /-- `srvAuthApplyResB` forgets into `srvAuthApplyResAt`. -/
-theorem srvAuthApplyResAt_of_B (s : Loc) (E : apply.AEnv GF) (st : auth.AuthState) :
+theorem srvAuthApplyResAt_of_B (s : Loc) (E : apply.AEnv GF) (st : auth.AuthState) (hg : E.adminGate) :
     srvAuthApplyResB (GF := GF) s E st ⊢ srvAuthApplyResAt s E st := by
   unfold srvAuthApplyResB srvAuthApplyResAt
   iintro ⟨%stl, %d, %Pk, -, #Hf, H, -, -⟩
   iexists stl
   iframe Hf
-  iapply (authApplyResAt_of_B (G := E.adminGate)) $$ H
+  iapply (authApplyResAt_of_B (G := E.adminGate) (hg := hg)) $$ H
 
 /-- **The rest's half of the store's `be` field, as the admin steps' write resource** (E3l):
 with the write contract at every schema auth backend on `bel` and the write token. -/

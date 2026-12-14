@@ -2473,14 +2473,12 @@ theorem NewServer.wp_proofFreshCore
     iframe Hrdb
   -- (E3n) the construction's resource at the server's frozen hook, and (C1's A1) the token rights'
   -- empty authority
-  ihave HABfi := authApplyResB_of_pre M astl srvAuthSt0 d (mvcc.api.mvccW d.gx)
-      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) RD hook $$ [HAres HRD]
-  · iframe HB Hhook
-    isplitl [HAres]
+  -- (D67 lead 26, codex-1 #92 7686840546) with the admin gate closed (`Hau`), no backend at the default `Pr`
+  ihave HABfi := authApplyResB_noAdmin M astl srvAuthSt0 d
+      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) RD hook (ρ.rd.kv.au = true) (by simp [Hau]) $$ [HAres HRD]
+  · isplitl [HAres]
     · iExactEq HAres
       rfl
-    isplitr
-    · ipureintro; exact Hhknn
     -- (P6.2) the auth store's first reader ticket, the apply thread's (`Recover`'s at an install)
     iapply authRdM_of $$ HRD
   icases HABfi with ⟨HAresB, HFI⟩
@@ -2498,8 +2496,7 @@ theorem NewServer.wp_proofFreshCore
     rw [← Hastl]
     iframe authStore
     isplitl [HAresB]
-    · -- (D11 (b) amendment 2) the store's steps at `True`, the server's row at its gate
-      iapply (authApplyResB_gate (G := True) _ _ _ _ _ _ _ (fun _ => trivial))
+    · -- (D67 lead 26) the row already at the server's gate (`authApplyResB_noAdmin`)
       rw [authApplyResB_kb_congr _ _ _ d ({ d with cm := true } : mvcc.KBReal)
         _ _ _ rfl rfl rfl]
       iexact HAresB
@@ -2786,7 +2783,9 @@ theorem NewServer.wp_proofFreshCore
     iexists ⟨cfg.Logger', GoInterface.nil, lease.lessorIface lp, #hook, fcn, alst, bc.cl',
       cfg.QuotaBackendBytes', «$v2_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
     unfold srvFieldsBuiltNA srvLeadInv
-    -- (D67 lead 25) the backend at the installed `srvPr` first, explicitly (before the rewrite of `ρ.rd.raft.raft`)
+    -- (D67 lead 25/26) the backend at the installed `srvPr` first, explicitly (before the rewrite of `ρ.rd.raft.raft`):
+    -- the row's cluster is `ρ.rd.raft.raft.cl`, `HbeHk`'s `γ.cl` (as `HsCIρ`); `PrW`'s `boot.length` left as is
+    rw [show ρ.rd.raft.raft.cl = γ.cl by rw [HρRaft]]
     iframe HbeHk
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
