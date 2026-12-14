@@ -191,12 +191,13 @@ theorem readMembersFromBackend_slot
     (mb lg : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
     (bk : GMap GoString backend.BktData)
     (hdec : membership.membersDecode bk)
-    (hm : d.P.has mvcc.membersBI) (hmr : d.P.has mvcc.membersRemovedBI) :
+    (hm : d.P.has mvcc.membersBI) (hmr : d.P.has mvcc.membersRemovedBI)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
         schema.mbF go!"be" mb ↦□ (interface.mkOk
           (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be : GoInterface) ∗
         schema.mbF go!"lg" mb ↦□ lg ∗
-        backend.isBackend d.γB d.P W Pk d.be ∗
+        backend.isBackend d.γB d.P W Pk d.be Pr ∗
         backend.rdTok d.γB d.P d.be ∗ backend.bOpen d.γB qo ∗
         backend.rbClaimToks d.γB d.P membership.memberBkts ∗
         backend.rbOwnIn d.γB membership.memberBkts bk }}
@@ -230,10 +231,10 @@ theorem readMembersFromBackend_slot
   (try wp_auto)
   wp_apply (wp_map_make1 (K := w64) (V := Bool)) as %rp Hrp
   (try wp_auto)
-  wp_apply +noauto (hRT d.γB d.P W Pk (fun _ => iprop(True)) d.be) $$ [$Hbpkg $HB] as %rt #Hrt
+  wp_apply +noauto (hRT d.γB d.P W Pk Pr d.be) $$ [$Hbpkg $HB] as %rt #Hrt
   wp_auto
   -- `tx.RLock()` directly with the single reader slot `Hrd ∗ Ho` (no `rdPool`, no `threadTok`!)
-  wp_apply (hRL d.γB d.P W Pk (fun _ => iprop(True)) d.be rt qo) $$ [$Hbpkg $HB $Hrt $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
+  wp_apply (hRL d.γB d.P W Pk Pr d.be rt qo) $$ [$Hbpkg $HB $Hrt $Hrd $Ho] as ⟨%rtx, %rv, Hh, Ho⟩
   -- Both membership buckets read as `bk`'s via `rtHeld_rbOwnIn_idle` (returns `Hclm`/`Hclr` intact!)
   iapply fupd_wp
   imod (backend.rtHeld_rbOwnIn_idle d.γB d.P d.be rtx rv go!"members" bk ⟨_, hm⟩
@@ -245,7 +246,7 @@ theorem readMembersFromBackend_slot
   rw [backend.rtHeld_eq]
   (try wp_auto)
   -- `UnsafeReadMembers(s.lg, tx)`: no error
-  wp_apply (hURM lg d.γB d.P W Pk (fun _ => iprop(True)) d.be rt rtx rv _ bk hm Hwf (by rw [Hrvm]; rfl) hdec)
+  wp_apply (hURM lg d.γB d.P W Pk Pr d.be rt rtx rv _ bk hm Hwf (by rw [Hrvm]; rfl) hdec)
     $$ [$Hpkg $HB $Hrt $Hh] as %mp %err ⟨%Herr, Hh, Hmr⟩
   subst Herr
   (try wp_auto)
@@ -261,7 +262,7 @@ theorem readMembersFromBackend_slot
     ∃ m : GMap w64 Bool, rp ↦$ m ∗
       ⌜∀ id, m !! id = if apply.memberKey id ∈
         ((backend.rtForEach rv mvcc.membersRemovedBI).take i).map Prod.fst then some true else none⌝)
-  wp_apply (hFE d.γB d.P W Pk (fun _ => iprop(True)) d.be rt rtx rv _ bmr mvcc.membersRemovedBI _ J (fun _ _ => iprop(False)))
+  wp_apply (hFE d.γB d.P W Pk Pr d.be rt rtx rv _ bmr mvcc.membersRemovedBI _ J (fun _ _ => iprop(False)))
     $$ [Hh s removed Hrp] as %err ⟨Hh, Hcase⟩
   · iframe Hh; iframe #
     isplitl [s removed Hrp]
@@ -344,7 +345,7 @@ theorem readMembersFromBackend_slot
   subst hmeq
   wp_auto
   rw [← backend.rtHeld_eq]
-  wp_apply (hRU d.γB d.P W Pk (fun _ => iprop(True)) d.be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh] as Hrd
+  wp_apply (hRU d.γB d.P W Pk Pr d.be rt rtx rv) $$ [$Hbpkg $HB $Hrt $Hh] as Hrd
   (try wp_auto)
   iapply HΦ
   isplitr
@@ -370,12 +371,13 @@ theorem MustReadMembersFromBackend_slot
     (mb lg : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
     (bk : GMap GoString backend.BktData)
     (hdec : membership.membersDecode bk)
-    (hm : d.P.has mvcc.membersBI) (hmr : d.P.has mvcc.membersRemovedBI) :
+    (hm : d.P.has mvcc.membersBI) (hmr : d.P.has mvcc.membersRemovedBI)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
         schema.mbF go!"be" mb ↦□ (interface.mkOk
           (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be : GoInterface) ∗
         schema.mbF go!"lg" mb ↦□ lg ∗ ⌜lg ≠ null⌝ ∗
-        backend.isBackend d.γB d.P W Pk d.be ∗
+        backend.isBackend d.γB d.P W Pk d.be Pr ∗
         backend.rdTok d.γB d.P d.be ∗ backend.bOpen d.γB qo ∗
         backend.rbClaimToks d.γB d.P membership.memberBkts ∗
         backend.rbOwnIn d.γB membership.memberBkts bk }}
@@ -390,7 +392,7 @@ theorem MustReadMembersFromBackend_slot
   wp_start as ⟨#Hbe, #Hlgf, %Hlg, #HB, Hrd, Ho, Hcl, HRB⟩
   wp_auto
   wp_apply (readMembersFromBackend_slot hRT hRL hRU hFE hURM hP hID hName hSafe
-      mb lg d W Pk qo bk hdec hm hmr) $$ [Hrd Ho Hcl HRB]
+      mb lg d W Pk qo bk hdec hm hmr Pr) $$ [Hrd Ho Hcl HRB]
     as %mp %rp %err ⟨%Herr, Hrd, Ho, Hcl, HRB, Hmr, Hrm⟩
   · iframe Hrd Ho Hcl HRB; iframe #
   subst Herr
@@ -419,9 +421,10 @@ theorem buildConfStateFromV3store_slot
     (D : backend.Data) (bk : GMap GoString backend.BktData)
     (hdec : membership.membersDecode bk)
     (hDm : (D.lookup go!"members").getD ∅ = (bk.lookup go!"members").getD ∅)
-    (hm : d.P.has mvcc.membersBI) (hmr : d.P.has mvcc.membersRemovedBI) :
+    (hm : d.P.has mvcc.membersBI) (hmr : d.P.has mvcc.membersRemovedBI)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜lg ≠ null⌝ ∗
-        backend.isBackend d.γB d.P W Pk d.be ∗
+        backend.isBackend d.γB d.P W Pk d.be Pr ∗
         backend.rdTok d.γB d.P d.be ∗ backend.bOpen d.γB qo ∗
         backend.rbClaimToks d.γB d.P membership.memberBkts ∗
         backend.rbOwnIn d.γB membership.memberBkts bk }}
@@ -443,7 +446,7 @@ theorem buildConfStateFromV3store_slot
   wp_apply hNMB as %mbl ⟨#Hmblg, #Hmblb⟩
   (try wp_auto)
   wp_apply (MustReadMembersFromBackend_slot hRT hRL hRU hFE hURM hP hID hName hSafe
-      mbl lg d W Pk qo bk hdec hm hmr) $$ [Hrd Ho Hcl Hrb] as %mp %rp ⟨Hrd, Ho, Hcl, Hrb, Hmr, -⟩
+      mbl lg d W Pk qo bk hdec hm hmr Pr) $$ [Hrd Ho Hcl Hrb] as %mp %rp ⟨Hrd, Ho, Hcl, Hrb, Hmr, -⟩
   · iframe #; iframe; ipureintro; exact hlg
   ihave Hmr := membership.membersReadT_read mp bk $$ Hmr
   imod membersRead_persist mp bk $$ Hmr with ⟨%ml, Hmp, %hdom, #Hmembers⟩
