@@ -972,9 +972,16 @@ takes. -/
 theorem stop_split (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (qo : Option Qp := none)
-    (K : AuthC) (C : ApplyCtx GF) {k0 : Nat} (rp : RestartPt) (A : List EntryModel) :
-    applyResRL (links := links) (prs := prs) (qo := qo) lent K C k0 rp A ⊢
-      rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗ srvTrStop C.s ∗ applyResStopRL (links := links) (prs := prs) (qo := qo) lent K C k0 rp A := by
+    (K : AuthC) (C : ApplyCtx GF) {k0 : Nat} (rp : RestartPt) (A : List EntryModel)
+    -- (ledger "Amendment D1 stop path") the server's families, through to the stop's row (the mirror row dropped)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (MirK : RNNames GF → w64 → Nat → IProp GF := fun _ _ _ => iprop(True))
+    (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl) :
+    applyResRL (links := links) (prs := prs) (qo := qo) (CIPc := CIPc) (HkS := HkS) (MirK := MirK) (TMt := TMt)
+        lent K C k0 rp A ⊢
+      rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗ srvTrStop C.s ∗
+        applyResStopRL (links := links) (prs := prs) (qo := qo) (CIPc := CIPc) (HkS := HkS) (TMt := TMt) lent K C k0 rp A := by
   unfold applyResRL applyResStopRL
   iintro ⟨%B, %tag, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, ⟨%hB, -⟩, H1, H2, H3, H4, H5, H6, H7, H8, H9,
     H10, H11, H12, Hrdk, H13, H14, H15, H16, H17, Hap, Hlb, H18, Hwt, ⟨%w, H19, -⟩, H20, H21, -, -, -, %hp⟩
@@ -983,7 +990,7 @@ theorem stop_split (links : ReadNames → Nat → GName → TLink GF)
   iframe Hwt
   isplitl [Hap]
   · iapply srvApRes_trStop $$ Hap
-  iexists B, st, ai, at', a, t, cs, x, sa, g
+  iexists B, tag, st, ai, at', a, t, cs, x, sa, g
   iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 Hrdk H13 H14 H15 H16 H17 Hlb H18 H19 H20 H21
   ipureintro; exact ⟨hB, hp⟩
 
@@ -1048,7 +1055,6 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (lent : Option (SrvLent GF)) (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF)
     (hSStop : schedule.Scheduler.Stop.spec (GF := GF) (hG := hG))
     (hRStop : raftNode.stop.spec (GF := GF) (hG := hG))
-    (hCl : stopCleanupImage.spec (GF := GF) (hG := hG) lent IL links prs qo)
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hGI : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
     (hGT : raftpb.SnapshotMetadata.GetTerm.spec (GF := GF) (hG := hG))
@@ -1085,13 +1091,15 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (hAS : ∀ tag : Option Nat,
       EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) lent links prs qo CIPc HkSp TMt tag RtC := by
       intro _; assumption)
+    -- (ledger "Amendment D1 stop path") the stop's cleanup at the families (until then positional, at the defaults
+    -- through `runStopLaw`; callers pass it by name)
+    (hCl : stopCleanupImage.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt := by assumption)
     -- the laws (`RunResL.lean`)
     (hKit : runKitLaw MirK Tripc CIPc := by exact runKitLaw_default)
     (hNext : runNextLaw MirK := by exact runNextLaw_default)
     (hRtC : runRtCLaw MirK RtC := by exact runRtCLaw_true _)
     (hSeed : runSeedLaw MirK MirS := by exact runSeedLaw_true)
     (hLS : runLoadLaw CIPc := by exact runLoadLaw_srv)
-    (hStopL : runStopLaw lent links prs qo CIPc HkSp TMt MirK := by exact runStopLaw_default _ _ _ _)
     (hRevL : runRevokeLaw (hG := hG) HkSp TMt := by exact runRevokeLaw_default) :
     EtcdServer.run.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MirS := by
   intro K s γ ci TM C E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ dd c
@@ -1855,11 +1863,8 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     -- (R2d'a A10 item 3; swap batch 4) the stop in restart form (`stopCleanupImage.spec` over the
     -- ghost log, inside the replay window and past it)
     -- `s.r.stop()`: the WAL's apply half, the transport's stop right (`Er.ST`), the stop claim
-    -- (ledger "Amendment D1 run.spec") the stop at the default families (`runStopLaw`)
-    icases (hStopL C (⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ : ApplyCtx GF) k0
-        ⟨P.length, A₀⟩ A TM tag0) $$ [Hres] with ⟨#HsrvD, Hres⟩
-    · iframe Hsrv Hres
-    icases stop_split links prs qo C _ ⟨P.length, A₀⟩ A $$ Hres with ⟨Hwta, Htrs, Hres⟩
+    -- (ledger "Amendment D1 stop path") the stop at the server's families
+    icases stop_split links prs qo C _ ⟨P.length, A₀⟩ A CIPc HkSp MirK TMt $$ Hres with ⟨Hwta, Htrs, Hres⟩
     icases (srvStop.keepML_split lent s cfg E γn γk _) $$ Hkeep with ⟨Hrp, Hrest⟩
     icases Hrp $$ Htrs with ⟨Hsc, HST⟩
     rw [← hST]
@@ -1889,8 +1894,8 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (try wp_auto)
     wp_apply hCl C
         (⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ : ApplyCtx GF) k0
-        ⟨P.length, A₀⟩ A Er γg γcx v _ TM cfg dd hM hoff ⟨HEC, HEγr, Hc0a⟩ Hdisk
-      $$ [$Hpkg $HsrvD $Hrn $HmidN $Hrf $Hres $Hrest $Hdd $Hrds $HSP $Hvac $Hrst $HWB $Hsa
+        ⟨P.length, A₀⟩ A Er γg γcx v _ TM cfg dd tag0 hM hoff ⟨HEC, HEγr, Hc0a⟩ Hdisk
+      $$ [$Hpkg $Hsrv $Hrn $HmidN $Hrf $Hres $Hrest $Hdd $Hrds $HSP $Hvac $Hrst $HWB $Hsa
         Hlc2 Hlc3 $HWreg $Hgw] as Himg
     · iapply (lc_split (n := 1) (m := 1)).2; iframe Hlc2 Hlc3
     -- `close(s.done)`, the image escrowed (`srvDoneInv`)
@@ -1934,8 +1939,8 @@ theorem EtcdServer.run.wp_proofG [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     (hNJ : schedule.NewJob.spec (GF := GF) (hG := hG))
     (hSch : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG)) :
     EtcdServer.run.spec (GF := GF) (hG := hG) lent IL :=
-  EtcdServer.run.wp_proofLink (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) none lent IL hSStop hRStop hCl
-    hLg hGI hGT hFifo hGL hSL hIL hN hBL hLD hKL hGCI hSCI hRS hRA hNJ hSch
+  EtcdServer.run.wp_proofLink (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) none lent IL hSStop hRStop
+    hLg hGI hGT hFifo hGL hSL hIL hN hBL hLD hKL hGCI hSCI hRS hRA hNJ hSch (hCl := hCl)
 
 /-- `run.spec`: `wp_proofG` over `Cleanup`'s and the image's callees (`stop_cleanup_image`). -/
 theorem EtcdServer.run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]

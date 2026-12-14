@@ -128,14 +128,21 @@ def applyResStopR (K : AuthC) (C : ApplyCtx GF) (k0 : Nat) (rp : RestartPt) (A :
       uint.Z C.ai₀ + rp.A₀.length ≤ uint.Z (ciEff B.γ st.k) ∧
       uint.Z C.ai₀ + rp.A₀.length + 1 < 2 ^ 64⌝)
 
-/-- **`applyResStopR` at the start mode** (`applyResStopRL_none`). -/
+/-- **`applyResStopR` at the start mode** (at `none` and the default families `applyResStopR`'s rows, with the
+generation `tag` existential). (ledger "Amendment D1 stop path") At the server's families, as `applyResRL`: the
+CI predicate `CIPc`, the hook predicate `HkS` and the batch lock's data family of the row's current generation
+`TMt cl tag` (`isServerC`'s and the stop channels' `srvSnapOwnL`'s). -/
 def applyResStopRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : Nat) (rp : RestartPt) (A : List EntryModel)
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
-    (qo : Option Qp := none) : IProp GF :=
-  iprop(∃ (B : ApplyBe GF) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
+    (qo : Option Qp := none)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl) : IProp GF :=
+  iprop(∃ (B : ApplyBe GF) (tag : Option Nat) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
       (sa : auth.AuthState) (g : w64),
-    ⌜beSucc C.γ C.E B.γ B.E⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 B.γ.ph.ls) ∗
+    ⌜beSucc C.γ C.E B.γ B.E⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 B.γ.ph.ls)
+      (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag) ∗
     epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗ epConfState C.ep cs ∗
     epCsAt C.ρ.raft C.rn.k0 (ghostOf rp A) cs ∗
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThreadOpt B.γ qo st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
@@ -145,7 +152,7 @@ def applyResStopRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k
     srvRestRM B.E C.γr k0 rp A ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
     (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv B.E.γ ∗ ⌜kv = B.E.kv⌝) ∗
     (∃ w : Nat, srvWTTaken C.wt.cnt w) ∗ acTok K (ciEff B.γ st.k) ∗
-    srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g ∗
+    srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g (TMt C.γr.raft.raft.cl tag) ∗
     ⌜loopOk B.γ st ai ∧ uint.Z ai = uint.Z C.ai₀ + A.length ∧ ciJ (ciEff B.γ st.k) C.c₀ g ∧
       uint.Z g ≤ uint.Z (ciEff B.γ st.k) ∧
       lastTermIs A at' ∧
@@ -153,9 +160,6 @@ def applyResStopRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k
       (∀ m ∈ rp.A₀, m.typ = W32 0 ∨ m.typ = W32 1) ∧
       uint.Z C.ai₀ + rp.A₀.length ≤ uint.Z (ciEff B.γ st.k) ∧
       uint.Z C.ai₀ + rp.A₀.length + 1 < 2 ^ 64⌝)
-
-theorem applyResStopRL_none (K : AuthC) (C : ApplyCtx GF) {k0 : Nat} (rp : RestartPt) (A : List EntryModel) :
-    applyResStopRL (GF := GF) none K C k0 rp A = applyResStopR K C k0 rp A := rfl
 
 /-- `kvRunM`'s log is committed (`r2d-prime`'s `kvRunM_lb`, `RunWindow.lean:212`). -/
 theorem kvRunM_lbR (on : Bool) (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel)
@@ -381,23 +385,29 @@ rule the monitor's open session out). A `Prop`, so that `run`'s proof takes it a
 abbrev stopCleanupImage.spec (lent : Option (SrvLent GF) := none) (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone)
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
-    (qo : Option Qp := none) : Prop :=
+    (qo : Option Qp := none)
+    -- (ledger "Amendment D1 stop path") the server's families, as `run.spec`'s; the start's server view at its
+    -- generation `tag0` (the last ∀)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl) : Prop :=
   ∀ (K : AuthC) (C : ApplyCtx GF) (k0 : Nat) (rp : RestartPt) (A : List EntryModel) (Er : RNEnv GF)
     (γg : GoNames) (γcx : context.ContextNames) (v : RunFields) (SP : IProp GF)
     (TM : MetaCI → IProp GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dd : GoString),
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dd : GoString) (tag0 : Option Nat),
     C.E.authMode = K.mode → C.ρ.rd.kv.au = false →
     (Er.C = srvCM C.ρ C.E C.ai₀ C.c₀ C.x₀ ∧ Er.γr = C.γr ∧
       (uint.Z C.c₀ ≤ uint.Z C.ai₀ ∧ C.rn.pre = [] ∧ C.ai₀ = W64 0)) →
     storage.diskOk →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerC K C.s C.γ C.ci TM C.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 C.γ.ph.ls) ∗
+        isServerC K C.s C.γ C.ci TM C.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 C.γ.ph.ls)
+          (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag0) ∗
         isRaftNode Er C.rn (srvRAddr C.s) ∗
         -- (restart S6a) the member id is the raft node's (`isServerRunC`'s `Hmid`): the image's
         -- snapshot directory is at raft's names for it
         srvMemberIDAddr C.s ↦□ C.rn.id ∗
         srvRunFieldsAt C.s C.γr γg γcx v SP ∗
-        applyResStopRL lent K C k0 rp A links prs qo ∗
+        applyResStopRL lent K C k0 rp A links prs qo CIPc HkS TMt ∗
         -- (P10, 2026-12-11) the stop's slot past `raftNode.stop`'s claim, at the mode (`srvStop.restL_none`: at the
         -- plain mode the cleanup, census and image parts)
         srvStop.restL lent C.s cfg C.E C.rn ∗
@@ -485,10 +495,20 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     -- (no-mode N3 m5a, 2026-12-06) the auth store's `Close` (every server's auth applier is on)
     [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions]
     (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG))
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none)
+    -- (ledger "Amendment D1 stop path") the server's families, and the laws the stop reads them through: the stop
+    -- commit's request at the generation's lock and the CI predicate (`tmFreezeLaw`, at the trivial `Pr`/`Hk` of
+    -- `srvStopChans`), and the stopped lock's observation (`tmStopObsLaw`)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
+    (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) := by
+      exact fun cl _ => tmFreezeLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H))
+    (hOb : ∀ cl tag, tmStopObsLaw (GF := GF) cl (TMt cl tag) := by exact fun cl _ => tmStopObsLaw_default cl) :
     stopCleanupImage.spec (GF := GF) (hG := hG) none srvImgNone
-      (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) qo := by
-  intro K C k0 rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
+      (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) qo CIPc HkS TMt := by
+  intro K C k0 rp A Er γg γcx v SP TM cfg dd tag0 hM hoff hEr hdisk
   rw [srvStop.restL_none, srvStopImgL_none]
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, ⟨Hclp, Hcsp, Himp⟩, #Hdd, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
@@ -504,8 +524,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   | on γa => ?_
   have hM' : C.E.authMode = .on γa := hM
   unfold applyResStopRL
-  simp only [srvSnapOwnL_none]
-  icases Hres with ⟨%B, %st, %ai0g, %at', %a, %t, %cs, %x, %sa, %ai, %hB, #Hsrv, -, -, -, -, -, Hst,
+  simp only [srvSnapOwnL.eq_1, srvSnapResL.eq_1]
+  icases Hres with ⟨%B, %tag, %st, %ai0g, %at', %a, %t, %cs, %x, %sa, %ai, %hB, #Hsrv, -, -, -, -, -, Hst,
     Hab, -, -, Hbr, -, Hrdk, HKV, Hao, #Hlog, Hkr, HRs, #HlbA0, #Hkv, -, -, Hso, %hp⟩
   obtain ⟨hc0a, hpre, hai0⟩ := hEr.2.2
   have hc00 : C.c₀ = W64 0 := by rw [hai0] at hc0a; word
@@ -516,7 +536,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   have hBam : B.E.authMode = .on γa := by rw [hEB]; exact hM'
   have hBγ : B.E.γ = C.E.γ := by rw [hEB]; rfl
   -- the apply thread's view of the server: its backend `d`, with its hooks
-  ihave #HsrvI := (isServerM_C (AuthC.on γa) C.s B.γ C.ci B.TM B.E C.ρ C.γr).2 $$ Hsrv
+  ihave #HsrvI := (isServerM_C (AuthC.on γa) C.s B.γ C.ci B.TM B.E C.ρ C.γr (CIP := CIPc C.γr.raft.raft.cl)
+    (HkS := HkS) (TMs := TMt C.γr.raft.raft.cl tag)).2 $$ Hsrv
   ihave #Hsrv' := Hsrv
   iunfold isServerC at Hsrv'
   icases Hsrv' with ⟨%hρ, #HCI, -, ⟨%vf, #Hf⟩, -⟩
@@ -586,7 +607,6 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave #Hacl := authCloser_of_inv hAC stl R (.on γa) $$ HaInv
   -- the snapshot path's resources at the current backend: its stop channels at the store's write
   -- invariant, the constructors' half of the open token, the backend's file and its directory entry
-  iunfold srvSnapOwn at Hso
   icases Hso with ⟨%γm, %cm, #Hsro, %hcm, Hγm, Hsr⟩
   -- (restart S6a) the member's snapshot directory, at raft's names for the member
   iunfold srvSnapRO at Hsro
@@ -707,15 +727,15 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · iPkgInit
   iunfold srvStopChans at Hsch
   icases Hsch with ⟨#HB, #HSC⟩
-  ihave #Hnh := isBackendNH_of_hooksAt d.γB d.P (mvcc.api.mvccW d.gx)
-    (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) d.be (storage.hooksIface bh) $$ [HB HhkAt]
-  · iframe #
   iunfold isServerCI at HCI
   icases HCI with ⟨-, #Hci, #Hinv, -⟩
-  ihave #Hreq := commitReq_freeze (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe C.γr.raft.raft.cl B.γ C.ci
-    d.γB d.P
-    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (srvLink C.γr.raft.raft C.ρ.lw) qo
-    $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk Hnh HB Hci Htp Hinv]
+  -- (ledger "Amendment D1 stop path") the stop commit's request at the generation's lock and the server's CI
+  -- predicate (`tmFreezeLaw`, at `srvStopChans`' trivial `Pr`/`Hk`, whose freeze certificate is `srvFreezeCert_triv`)
+  ihave #Hfc0 := srvFreezeCert_triv (GF := GF) B.γ d.P (fun _ => iprop(True))
+  ihave #Hreq := hFz C.γr.raft.raft.cl tag hOn hSave hPut hUR hID hName hSafe TRow.triv B.γ C.ci
+    d.γB d.P (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (srvLink C.γr.raft.raft C.ρ.lw)
+    (fun _ => iprop(True)) (fun _ => iprop(True)) qo
+    $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk HhkAt HB Hfc0 Hci Htp Hinv]
   · iframe #
   -- the KV at the store's handle
   icases Hkv with ⟨%kv, #Hkva, #HisKV, %HkvE⟩
@@ -723,13 +743,13 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iapply wp_fupd
   wp_apply hCl C.s lp kv C.E.γ 1 (B.E.Pk d) stl (auth.tpAdmin stl (.on γa)) C.E.γbe C.E.γlv d
       (DFrac.own (1 : Qp).half.half.half) (mvcc.api.mvccW d.gx)
-      (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) (fun _ => iprop(True)) (fun _ => iprop(True)) (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) iprop(True) v.compactor (applyThreadOpt B.γ qo st) (freezeYOpt B.γ qo st)
+      (batchLockInv B.γ (TMt C.γr.raft.raft.cl tag B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) (fun _ => iprop(True)) (fun _ => iprop(True)) (batchLockInv B.γ (TMt C.γr.raft.raft.cl tag B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) iprop(True) v.compactor (applyThreadOpt B.γ qo st) (freezeYOpt B.γ qo st)
     $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Htpa]
     as ⟨-, HmB, -, -, -, HY, %D, Hsv, Hfile⟩
   · iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Htpa Hbr Hbe Hg Hlv HB HSC Hwand Hst Hreq Hcpa Hcpok
   -- the image's auth buckets: the observation on the stopped lock's buckets
   ihave ⟨Hsv, %habD⟩ := stop_authObs d (mvcc.api.mvccW d.gx)
-    (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) RL D sa $$ [Hsv HRL]
+    (batchLockInv B.γ (TMt C.γr.raft.raft.cl tag B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) RL D sa $$ [Hsv HRL]
   · iframe Hsv HRL Hlaw
   -- the stopped backend's data: the image of the applied log at `ai`
   have hci : ciEff B.γ st.k = ai := by
@@ -758,17 +778,18 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (restModel C.γr.kv.c0 C.γr.raft.raft.boot (C.γr.raft.pre ++ G)) hbk]
   -- the store's part (`mvccImage_stop.law`, with the apply thread's whole share)
   ihave HmB : mvcc.api.mvccBackend C.E.γ 1 (mvcc.api.etcdStorage d)
-      (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) $$ [HmB]
+      (batchLockInv B.γ (TMt C.γr.raft.raft.cl tag B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) $$ [HmB]
   · rw [← hPk]; iexact HmB
   imod srvApi.stopImageG Hp Hr hStop B.E.Nx B.E.Cp B.E.kv C.E.γ B.E.γs x.log x.crev d
-    (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) D
+    (batchLockInv B.γ (TMt C.γr.raft.raft.cl tag B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) D
     $$ [Hks Hws HmB Hsv] with ⟨-, -, Hsv, %Hre, %u, #Him⟩
   · iframe Hks Hws HmB Hsv
   -- the server's parts (the window's observation on the stopped lock's pieces)
   -- (#90 pg64) the server's minimum lease TTL its KV names' (`isServerM_mt`)
-  ihave %hmtB := isServerM_mt C.s B.γ C.ci B.TM B.E C.ρ C.γr $$ HsrvI
+  ihave %hmtB := isServerM_mt C.s B.γ C.ci B.TM B.E C.ρ C.γr (CIP := CIPc C.γr.raft.raft.cl) (HkS := HkS)
+    (TMs := TMt C.γr.raft.raft.cl tag) $$ HsrvI
   icases stop_obs C.γr.raft.raft.cl B.γ B.E C.γr ai G d f st (mvcc.api.mvccW d.gx) D hcK hRB hci Hfb
-    (srvClaimM C.γr G) hmtB qo $$ [HY Hrc Hrn' Hsv Hck] with ⟨%hobs, #Hpo⟩
+    (srvClaimM C.γr G) hmtB qo (TMt C.γr.raft.raft.cl tag) (hOb _ tag) $$ [HY Hrc Hrn' Hsv Hck] with ⟨%hobs, #Hpo⟩
   · iframe HY Hrc Hrn' Hsv Hck
   ihave #Hmi : mergedImgM (GF := GF) B.E.authMode B.E.lg C.γr ai G x.log x.crev D $$ []
   · iunfold mergedImgM
@@ -784,7 +805,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold isServerApplyAll at Hsa
   icases Hsa with ⟨%wt0, %msc, %sc, -, -, -, -, -, -, -, -, -, -, -, %Hlog0⟩
   have hc0' : C.γr.kv.c0 = W64 0 := hk0.1.trans hc00
-  imod stop_imageAt C.s B.γ C.ci B.TM B.E C.ρ C.γr γa ai G x sa D hBam hau ⟨hc0', Hlog0⟩ $$ [HsrvI Hka]
+  imod stop_imageAt C.s B.γ C.ci B.TM B.E C.ρ C.γr γa ai G x sa D hBam hau ⟨hc0', Hlog0⟩
+    (CIP := CIPc C.γr.raft.raft.cl) (HkS := HkS) (TMs := TMt C.γr.raft.raft.cl tag) $$ [HsrvI Hka]
     with ⟨Hka, %himg, ⟨%u', #Him'⟩, #Hpair⟩
   · iframe HsrvI Hka Hmi
     ipureintro; exact habD
