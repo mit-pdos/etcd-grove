@@ -54941,3 +54941,13 @@ Decision: recorded (lead rules: no approval for untrusted changes).
 - **Polarity.** Untrusted (I-W, I-S). No axiom, trusted model or final statement is touched; to be confirmed by tcb
   `--check` and both closures.
 - **Decision.** Taken (untrusted; no approval needed).
+
+### 2026-12-13 • I-L • normal cluster saves at the installed writer (zeldovich-codex-1, #92 7683516125)
+
+Add a proof of the existing single-use `backend.rbCloseS` for a decoded
+ClusterVersionSet or ClusterMemberAttrSet above the boot index. The caller
+supplies the current request and rest model. The save updates the cluster
+slice to `restAfter`, frames other buckets, and closes the unchanged KV
+log and the writer counter at that same entry. A normal save cannot be the
+first boot entry. No new premise on the server, new trusted text, or new
+writer state. The D67 consumer still needs to pass this close through dispatch.
