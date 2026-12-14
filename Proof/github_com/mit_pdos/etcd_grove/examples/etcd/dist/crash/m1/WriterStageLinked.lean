@@ -489,6 +489,35 @@ theorem selectedBatchQI (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → 
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePrI qo (be := row.be) :=
   selectedBatchQW γil L hok qo _ hW hw (row := row)
 
+open Iris.ProofMode in
+/-- The lower bound returned by the writer rules out the empty boot window,
+even if the batch lock's witness has advanced beyond this entry. -/
+theorem srvPrI_of_snoc (γr : ReadNames) (k0 : Nat) (γls : GName)
+    (A : List EntryModel) (m : EntryModel) (v : GMap GoString backend.BktData) :
+    monoNatLbOwn γls (A ++ [m]).length ∗ srvPr (GF := GF) γr k0 γls v ⊢ srvPrI γr k0 γls v := by
+  unfold srvPr srvPrI
+  iintro ⟨#Hlb, %B, #HB, Hn, %hv⟩
+  ihave %hle := monoNatLbOwn_valid γls _ B.length (A ++ [m]).length $$ Hn Hlb
+  iexists B
+  iframe HB Hn
+  ipureintro
+  rcases hv with hI | ⟨hB, _⟩
+  · exact hI
+  simp [hB] at hle
+
+/-- The saved restart always has an initialized image, including at prefix zero. -/
+def savedWriterPr : WriterPr GF where
+  P := srvPrI
+  forget := srvPrI_to_srvPr
+  restore := srvPrI_of_snoc
+
+/-- Both writer obligations of the saved batch, for any current share and snapshot row. -/
+theorem selectedBatchSaved (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop}
+    (hok : L.startOkI Inst) (qo : Option Qp) (row : SnapshotRow (GF := GF) := SnapshotRow.ordinary) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePrI qo (be := row.be) :=
+  selectedBatchQI γil L hok qo (writerEntryOpsBootOpt γil qo savedWriterPr)
+    (EtcdServer.wp_applyEntryNormalWriterBootOpt γil qo savedWriterPr) (row := row)
+
 end savedRestart
 
 section timer

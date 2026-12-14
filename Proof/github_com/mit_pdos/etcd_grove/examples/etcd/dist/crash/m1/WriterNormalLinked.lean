@@ -184,9 +184,9 @@ theorem writerClusterOpsBoot (γil : GName) :
 
 /-- (zeldovich-4, the qo port) **The installed writer's link operations at any share `qo` of `cur`**: the pinned
 operations above over the `Opt` closes (`WriterClosesQ`, `WriterBatchCloseQ`, `SrvLinkCloseQ`). -/
-theorem writerEntryOpsBootOpt (γil : GName) (qo : Option Qp) :
+theorem writerEntryOpsBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF := .ordinary) :
     EntryLinkOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
-      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo where
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo where
   move γ γr _ lw := lkMoveK_writer γ γr.raft.raft lw γr γr.raft.raft.boot.length γil
   advance γ γr _ lw := lkStep_writer_advance γ γr lw γr.raft.raft.boot.length γil
   skip γ s i γr γw E k0 A m hp hi hlt hlen hid cm ht hd hc hc0 := by
@@ -217,7 +217,7 @@ theorem writerEntryOpsBootOpt (γil : GName) (qo : Option Qp) :
         (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ (A ++ [m]))).bk.lookup n :=
       fun n hn => (hbk' n hn).trans (by rw [hAm])
     iapply writerEntry_closeOpt qo γ TM γr γw E γr.raft.raft.boot.length γil A m st ci b rt hlen hpre hid cm ht hd
-      s γa hm d hb f bk bk' hbkB hbk'B $$ [$Hinv $Hp $Hlog $Hlb]
+      s γa hm d hb f bk bk' hbkB hbk'B W $$ [$Hinv $Hp $Hlog $Hlb]
 
 theorem writerNormalOpsBootOpt (γil : GName) (qo : Option Qp) :
     NormalLinkOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil) qo where
@@ -230,15 +230,15 @@ theorem writerNormalOpsBootOpt (γil : GName) (qo : Option Qp) :
     hookClose_writer_unchangedOpt γr.raft.raft.boot.length γil qo γ TM γr γw E A m st ci b rt hlen hpre
       (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid
 
-theorem writerClusterOpsBootOpt (γil : GName) (qo : Option Qp) :
+theorem writerClusterOpsBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF := .ordinary) :
     NormalClusterOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
-      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo where
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo where
   close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids hc0 := by
     iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
     ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
     rw [hrest]
     iapply writerCluster_closeOpt qo γ TM γr γw E γr.raft.raft.boot.length γil A m st ci b rt hlen hpre rq ht hd hdec hk hv
-      d f ids $$ [$Hinv $Hp $Hlog $Hlb]
+      d f ids W $$ [$Hinv $Hp $Hlog $Hlb]
   skip γ s i γr γw E k0 A m rq hp hi hlt hlen ht hd hdec hk hv hbk hid hc0 := by
     iintro #Hinv #Hp #Hlog #Hlb Hst
     ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
@@ -290,17 +290,17 @@ theorem EtcdServer.wp_applyEntryNormalWriterBoot (γil : GName) :
 
 /-- I-L (zeldovich-4, the qo port). **`wp_applyEntryNormalWriterBoot` at any share `qo` of `cur`**: `wp_proofOnG` at the
 pinned writer operations over the `Opt` closes. -/
-theorem EtcdServer.wp_applyEntryNormalWriterBootOpt (γil : GName) (qo : Option Qp) :
+theorem EtcdServer.wp_applyEntryNormalWriterBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF := .ordinary) :
     EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
       (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
-      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo :=
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo :=
   EtcdServer.applyEntryNormal.wp_proofOnG raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm
     consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex notify.Notifier.wp_Notify
     EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is
     v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
     zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds
     mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
-    (writerEntryOpsBootOpt γil qo) (writerNormalOpsBootOpt γil qo) (writerClusterOpsBootOpt γil qo)
+    (writerEntryOpsBootOpt γil qo W) (writerNormalOpsBootOpt γil qo) (writerClusterOpsBootOpt γil qo W)
     (fun γ s i γr γw E _ A m hp hi hlt hlen ht hd =>
       skip_nodata_writerOpt γil qo γ s i γr γw E γr.raft.raft.boot.length A m hp hi hlt hlen ht hd)
 
