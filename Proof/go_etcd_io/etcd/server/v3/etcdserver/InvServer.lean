@@ -562,8 +562,8 @@ lead 8, ledger 11ae0cb3d21) At the names' mode: at `γ.rd = true` the caller len
 `bl` that `b` is (`rdHeld`: `backend.rtHeldBL γ.ph.bn γ.ph.bP bl rtx rv`), which the hook's unlocked read uses
 (`metaBL`) and gives back; at `γ.rd = false` nothing is lent (`emp`). -/
 def hookSpec (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (γw : GName) (f : val) : IProp GF :=
-  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (rv : backend.RView),
-    {{ batchLockInv γ TM ∗ applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
+  iprop(∀ (q : Qp) (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (rv : backend.RView),
+    {{ batchLockInv γ TM ∗ applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
         lendHalf γw false ∗
         ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
           uint.Z (ciEff γ st.k) < uint.Z i ∧
@@ -575,7 +575,7 @@ def hookSpec (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp 
         ⌜γ.rd = true → b = interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }}
       (App (Val f) (Val #()))
-    {{ RET #(); hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
+    {{ RET #(); hookDone γ TM ∗ applyThreadQ γ q { st with k := i, pending := true } ∗
         ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
         rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }})
 

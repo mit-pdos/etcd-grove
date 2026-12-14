@@ -53,20 +53,20 @@ theorem keepsRestE_kind {m : EntryModel} {rq : apply.IRRModel} (ht : m.typ = W32
 /-- (I-L) **The steps of a normal entry at a link** (the installed writer's in `m1/WriterNormalLinked.lean`): the
 entry's KV target read at the link (`srvNxT_entry`'s), and, for an entry that leaves the rest image alone
 (`keepsRestE`), the skip (`skip_done_srv`'s) and the hook's close (`hookClose_srv`'s). -/
-structure NormalLinkOps (links : ReadNames → Nat → GName → TLink GF) : Prop where
+structure NormalLinkOps (links : ReadNames → Nat → GName → TLink GF) (qo : Option Qp := none) : Prop where
   nxT : ∀ (γ : ApplyNames) (st : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
     (A : List EntryModel) (m : EntryModel)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
     (hlt : uint.Z st.p < uint.Z m.index),
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
-      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThread γ st ={⊤}=∗
-      lendHalf γw false ∗ applyThread γ st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m]))
+      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThreadOpt γ qo st ={⊤}=∗
+      lendHalf γw false ∗ applyThreadOpt γ qo st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m]))
   skip : ∀ (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
     (A : List EntryModel) (m : EntryModel) (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
     (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z i) (hk : keepsRestE m)
     (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A),
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
-      srvRLogLb γr.raft (A ++ [m]) -∗ applyThread γ s ={⊤}=∗ applyThread γ { s with p := i }
+      srvRLogLb γr.raft (A ++ [m]) -∗ applyThreadOpt γ qo s ={⊤}=∗ applyThreadOpt γ qo { s with p := i }
   close : ∀ (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
     (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
@@ -77,13 +77,13 @@ structure NormalLinkOps (links : ReadNames → Nat → GName → TLink GF) : Pro
     (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A),
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗
-      (hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
+      (hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
         unbumpWit γw) -∗
       ∃ x : (srvApi.srvChan γ γw).X, (srvApi.srvChan (GF := GF) γ γw).I x ∗
         ((((srvApi.srvChan γ γw).I x ∗ ⌜apply.closeOk c rq log lg T X log⌝) ∨ ∃ pend,
           (srvApi.srvChan γ γw).O pend x ∗ ⌜apply.closeOk c rq log lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗
-        batchLockInv γ TM ∗ (applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
+        batchLockInv γ TM ∗ (applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
           ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw))
 
 /-- A cluster save leaves the lease bucket (its writes are to `cluster` and `members`). -/
@@ -121,7 +121,7 @@ theorem restAfter_bk_of_leased {rq : apply.IRRModel} {v3 : Bool} {f : w64 → w6
 `m1/WriterNormalLinked.lean`, `writerCluster_close`): the one close of the cluster buckets at the link's write
 protocol `prs`, and the skip of a save that changed nothing (its rest image's buckets unchanged). -/
 structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
-    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) : Prop where
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (qo : Option Qp := none) : Prop where
   close : ∀ (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
     (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
@@ -134,9 +134,9 @@ structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ∗
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
-      iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
+      iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
-      iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
+      iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
       (prs γr k0 γ.ph.ls) membership.clusterBkts
       (apply.restLeasesWith f ids (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))).bk
@@ -154,7 +154,7 @@ structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
     (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
     (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0),
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
-      srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft (A ++ [m]) -∗ applyThread γ s ={⊤}=∗ applyThread γ { s with p := i }
+      srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft (A ++ [m]) -∗ applyThreadOpt γ qo s ={⊤}=∗ applyThreadOpt γ qo { s with p := i }
 
 /-- (I-L) **`specOn` at the calls whose names meet `P` and whose `v3` and entry data meet `F`** (the module
 docstring). -/
@@ -162,7 +162,7 @@ def EtcdServer.applyEntryNormal.specOnF
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
     (P : ReadNames → Prop := fun _ => True)
-    (F : Bool → List w8 → Prop := fun _ _ => True) : Prop :=
+    (F : Bool → List w8 → Prop := fun _ _ => True) (qo : Option Qp := none) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (e : Loc) (m : EntryModel) (st : ApplyState) (v3 : Bool) (x : apply.ApplyKV)
     (γr : ReadNames) (k0 : Nat) (ot : Option GName) (v : w64) (A : List EntryModel) (γa : auth.AuthNames)
@@ -171,7 +171,7 @@ def EtcdServer.applyEntryNormal.specOnF
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
       (if v3 then iprop(
         isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ entryWaitOk ρ E m ∗
-        entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThread γ st ∗ applyBackend γ ci b ∗
+        entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗
         srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVOn s E ρ.wait γ ρ.lw x sa ∗ srvWT E ∗ srvFS s ∗
         ⧗ 1 ∗ apply.adminWTs E ∗ srvAppliedOwn γr v ∗ appliedLogAt γr v x.log ∗ committedAtLeast γr m.index ∗
         kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ srvRestM E γr k0 A ∗
@@ -186,7 +186,7 @@ def EtcdServer.applyEntryNormal.specOnF
         -- (C1's A1, 2026-10-28) the rights to issue tokens at the consistent index
         srvTokRights E (ciEff γ st.k))
       else iprop(
-        isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
+        isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThreadOpt γ qo st ∗
         applyBackend γ ci b ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVOn s E ρ.wait γ ρ.lw x sa ∗
         srvWT E ∗ srvFS s ∗ ⧗ 1 ∗ apply.adminWTs E ∗ committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗
         srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
@@ -202,20 +202,20 @@ def EtcdServer.applyEntryNormal.specOnF
           entryDelivered ρ.wait m ot out ∗ srvAppliedPre γr v m.index x'.log ∗
           kvAppliedOn γr.raft γr.kv (A ++ [m]) x' sa' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM E γr k0 (A ++ [m])) ∗
         (ciApplying ci m.index m.term ∗
-          ∃ eff : w64, applyThread γ ⟨m.index, m.index, eff, false⟩) ∗
+          ∃ eff : w64, applyThreadOpt γ qo ⟨m.index, m.index, eff, false⟩) ∗
         srvTokRights E m.index)
       else iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKVOn s E ρ.wait γ ρ.lw x' sa ∗
           ⌜entryStep (W64 0) m false x x' out⌝) ∗
-        srvRestRpM E γr A₀ (restEntryV2 m r) ∗ applyThread γ st)) }}
+        srvRestRpM E γr A₀ (restEntryV2 m r) ∗ applyThreadOpt γ qo st)) }}
 
 /-- (I-L) The calls of two filters are the calls of their disjunction. -/
 theorem EtcdServer.applyEntryNormal.specOnF_or
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (P : ReadNames → Prop) (F G : Bool → List w8 → Prop)
-    (hF : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P F)
-    (hG' : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P G) :
-    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P (fun v3 d => F v3 d ∨ G v3 d) := by
+    {qo : Option Qp} (hF : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P F qo)
+    (hG' : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P G qo) :
+    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P (fun v3 d => F v3 d ∨ G v3 d) qo := by
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt hP hfg
   rcases hfg with h | h
   · exact hF s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt hP h
@@ -225,8 +225,8 @@ theorem EtcdServer.applyEntryNormal.specOnF_or
 theorem EtcdServer.applyEntryNormal.specOn_of_specOnF
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (F : Bool → List w8 → Prop) (hall : ∀ v3 d, F v3 d)
-    (h : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs (fun _ => True) F) :
-    EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links prs := by
+    {qo : Option Qp} (h : EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs (fun _ => True) F qo) :
+    EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links prs qo := by
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt
   exact h s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt trivial (hall v3 m.data)
 
@@ -234,8 +234,8 @@ theorem EtcdServer.applyEntryNormal.specOn_of_specOnF
 theorem EtcdServer.applyEntryNormal.specOnF_of_specOn
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (P : ReadNames → Prop) (F : Bool → List w8 → Prop)
-    (h : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links prs) :
-    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P F := by
+    {qo : Option Qp} (h : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links prs qo) :
+    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs P F qo := by
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt _ _
   exact h s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt
 
@@ -243,8 +243,9 @@ theorem EtcdServer.applyEntryNormal.specOnF_of_specOn
 installed writer's `hNormal` target, `specOnF` with `stageNames` and no filter on the entry. -/
 abbrev EtcdServer.applyEntryNormal.specOnStage
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
-    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
-  EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs stageNames (fun _ _ => True)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
+    (qo : Option Qp := none) : Prop :=
+  EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs stageNames (fun _ _ => True) qo
 
 end variants
 

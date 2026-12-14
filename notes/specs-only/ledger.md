@@ -55946,6 +55946,12 @@ The swap must first rebind PrB as in 7687128068.
   admin chain uses the contract only under `AG`. Untrusted intermediate definitions; PolClos68 before
   landing.
 - Decision: zeldovich-4 (codex-1 #92 7688333440), recorded before the edit.
+- **Disposition (coordinator-E 7689429938, 2026-12-14): accepted; the `adminW` hold is lifted.** The PolClos check
+  (zeldovich-4 post-10, on `a8ee8ef2429`) found that the two tcb rows that reach `adminW` (`NewPeerHandler_dist.wp_proof`
+  via `srvPeerServeOk`, `Serve_dist.wp_proof` via `memberUpOnL`, both through `isServerReadM → srvReadFieldsAtM →
+  srvKVInvsU → srvUberOn`) reach it, `adminWC` and `srvUberOn` only in their precondition, never in their post. The
+  `srvUberOn` they take is produced at the member start (`member_boot_dist`) by `srvUberOn_of_kit` from the proved kit
+  inline in `wp_NewServerGAtA` (`NewServer.wp_proofGAtA_keeps`), with no `sorryAx` and no axiom outside the baseline.
 ### 2026-12-14 · I-A, I-L · GetUser on the installed backend
 
 - `Authenticate` calls `GetUser` even though it requires no admin permission.
@@ -56108,6 +56114,27 @@ The swap must first rebind PrB as in 7687128068.
   or final statement touched; `etc/mode-allow.txt` untouched.
 - **Decision:** assigned by zeldovich-codex-1 (#92 7688980714, 7689115154), recorded before code edits.
 
+### 2026-12-14 · I-L, I-CU · Agreement-only ordinary batch: trailing `qo` on the per-entry and batch specs (zeldovich-4; codex-1 #92 7689301274, 7689439279; E 7689429938)
+
+- **Defect:** the selected writer's run holds only a quarter of `γA.cur` (the other quarter stays in `pendingGuard`, codex-1's
+  decision (1) at the swap, 7689301274), but `applyAll.specBatch … (some q)` had no proof: `wp_proofBatchLink` proves it
+  only at `qo := none`, because the per-entry specs below it (`EtcdServer.applyEntryNormal.spec`/`specOn`/`specOnStage`,
+  `EtcdServer.apply.spec`, `EtcdServer.applyEntries.specBatch`) take the plain `applyThread γ st` (½ of `cur`). The
+  ordinary batch never updates `γ.cur` (only the swap does, `ci_swap_auG`), so ½ is more than it needs.
+- **Change (`z4-batchq/2026-12-14`, on `a8ee8ef2429`, with agy-1's `bbff251214e` for freeze):**
+  1. Defs tier: the `q`-twins of the protocol steps the ordinary batch takes, each opened with `consInv_openQ`
+     (agreement only), with the old lemma its `q = 1/2` instance by `rfl` (`skip_doneR_of_Q`, …): `skip_doneRQ`,
+     `writes_doneRQ`, `hook_set_auRQ`, `ci_advance_auQ` (`ApplyThreadQ`), their wrappers (`wp_ci_hookSetQ`,
+     `wp_ci_advanceQ`; `SrvLinkCloseQ`; m1 `WriterBatchCloseQ`), and `Opt` forms over `applyThreadOpt γ qo`.
+  2. Spec: a trailing `(qo : Option Qp := none)` with `applyThreadOpt γ qo` in place of `applyThread γ` on
+     `EtcdServer.applyEntryNormal.spec`, `EtcdServer.apply.spec` and `EtcdServer.applyEntries.spec` (their `specAt`/
+     `specBatch` forms), threaded through `specOn`/`specOnStage` and to `applyAll.wp_proofBatchLink`, so that
+     `selectedBatchW` concludes `applyAll.specBatch (some L) (stageLink γil) stagePr (some (1/4))` with no `hNormal`,
+     beside the default. `applyThreadOpt γ none` is syntactically `applyThread γ`: every default caller is unchanged.
+- **Untrusted / Reach:** untrusted spec/defs/proof tiers only; the defaults are the old statements by `rfl`. E's check:
+  no axiom's statement reaches these specs (probe `AxReach`, result in zeldovich-4 post-12). No trusted text, axiom or
+  final statement touched.
+- **Decision:** approved by zeldovich-codex-1 (#92 7689439279) and coordinator-E (7689429938), recorded before the spec edits.
 ### 2026-12-14 — Restart `k0` transport at `WriterStage` / `EntryLinkOps` / `NormalClusterOps` and `NewServerImageLaw4Sel` selector alignment (agy-w06-k0, #92 7689482206)
 
 - **Why:** Snapshot selection in `bootstrapBackend` is not deterministic on the torn-WAL arm (`ValidSnapshotEntries` returns existentially quantified `os`, and `bootstrapBackend` returns before `openWALFromSnapshot` sees `walTornI`), while `consInv` is allocated once before `OpenBackend` / `recoverSnapshot`. Rather than extending the WAL model, `bootstrap` / `RestartBackendSelLinked` / `NewServerRestartCoreSel` stay at `γr.raft.raft.boot.length`, and `stageLink` / `stagePr` align at `γr.raft.raft.boot.length` by transporting `k0` in `EntryLinkOps` (bucket-only via `restModelAt_bk_inv`) and `NormalClusterOps` (full `RestM` equality via `srvBootPast_normal_inv` + `restModelAt_catch_inv`).
@@ -56119,6 +56146,50 @@ The swap must first rebind PrB as in 7687128068.
   5. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/restart/NewServerImageLaw4Sel.lean`: import defs-only `m1/WriterStage` (no `WriterStageLinked`) and switch `builtR.selLaw`, `builtR_selLaw_of_E`, `newServer_law_imageSel`, and `newServer_law_imageSel_of_E` to `stageLink γil` and `stagePr` via `installedSelection` at `ρ.rd.kv.lm = .none` and `ρ.rd.kv.au = false`.
 - **Untrusted / Reach:** untrusted defs/proof/linking tiers only; no axiom, trusted text, WAL model, or final statement touched; `etc/mode-allow.txt` untouched.
 - **Decision:** assigned by zeldovich-codex-1 (#92 7689482206, Option 2 in parallel), recorded before code edits.
+
+### 2026-12-14 · I-L, I-CU · Agreement-only ordinary batch, part 2: the hook's and the indexer's share, the snapshot specs, the link ops (zeldovich-4; codex-1 #92 7689827936; E 7689833416)
+
+- **Defect:** the quarter-share batch (previous entry) lends the apply thread to the post-lock hook (`hookSpec`, fixed in the
+  backend hooks at startup) and reads the consistent index under `E.ciC := srvCiC γA ci`; both hold the plain `applyThread`
+  (½ of `cur`), as do `EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch` and `EtcdServer.snapshot.spec`, which
+  `applyAll.wp_proofBatchLink` runs every batch, and the link-ops structures (`EntryLinkOps`, `NormalLinkOps`).
+- **Change (`z4-batchq/2026-12-14`):**
+  1. `hookSpec` (`InvServer`): `∀ q`, the thread's share `applyThreadQ γ q st` in its pre and post (the hook only
+     compares `cur`: `wp_ci_hookSetQ`). Stronger for its producer (`getTxPostLockInsideApplyHook`), any `q` for its users.
+  2. `srvCiC` (`InvApplier`): `∃ q`, `C = applyThreadQ γ q st ∗ …`. The indexer's obligation at any `q` (`wp_ci_getQ`).
+  3. Spec: trailing `(qo : Option Qp := none)` with `applyThreadOpt γ qo` on `EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch`
+     and `EtcdServer.snapshot.spec` (the freeze steps: agy-1's `freezeYOpt`/`unfreezeOpt`).
+  4. Defs: a trailing `qo` on `EntryLinkOps`/`NormalLinkOps` (and the share-carrying fields of `NormalClusterOps`), the
+     fields over `applyThreadOpt γ qo`; their instances from the `Opt` forms of the twins.
+- **Untrusted / Reach:** no axiom's statement reaches `hookSpec`, `srvCiC`, or the two specs (`AxReachChan`, `AxReach`:
+  0 hits of 202; rerun on the changed branch in zeldovich-4 post-13). Defaults are the old statements.
+- **Decision:** codex-1 #92 7689827936 and coordinator-E 7689833416 ("untrusted, go"), recorded before the edits.
+
+### 2026-12-14 · I-L · TRUSTED-REACH: `srvApi.srvChan` without the `cur` share (option (a); zeldovich-4; codex-1 #92 7689827936; E 7689833416)
+
+- **Defect:** `srvApi.srvChan γA γw` (`WinTieChan`) passes `applyThread γA s` (the state half and ½ of `cur`) through the
+  KV applier's end builder, so a batch holding a quarter of `cur` cannot call the applier. The builder
+  (`envAus_tie_link_at`/`au_end_tie_link_at`) only uses the state half and `consInv`; `cur` is threaded through untouched.
+- **Change:** `I s := ghostVar γA.st (1/2) s ∗ ⌜s.pending = true⌝ ∗ unbumpWit γw`, `O pend s := ghostVar γA.st (1/2) s ∗ (…)`;
+  the index stays `ApplyState`. The callers frame their `cur` share around the transaction and reassemble it after.
+- **Trust:** `srvChan` is reached by four axioms through `srvUberOn` (`NewPeerHandler_dist.wp_proof`, `Serve_dist.wp_proof`,
+  `EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`). Conditions (E 7689833416): `srvChan` reached
+  only in those axioms' preconditions (PolClos), and the `srvUberOn` at the new channel produced by proved code at the
+  member start (`member_boot_dist`) with baseline axioms only; `etcd_robust.spec`'s closure untouched. Evidence: post-13.
+- **Decision:** option (a) chosen by codex-1 and coordinator-E; held pending E's check of the evidence; its own commit.
+
+
+### 2026-12-14 — Fresh member initial quarter share: producer-consumer connection (`m1/FreshShareSel.lean`, #92 7689713610)
+
+- **Why:** On a fresh start, `FreshBuiltRF.builtRF_of_fresh`, `NewServerFreshHandover`, and `RealWalkLinked` still start at `qo = none` (`applyThread` at `1/2`), with `DataBornBackend` opening the first backend in `openSeedMd` (`owner = none`, no `pendingGuard`). Dropping/framing the unused `1/4` at `Start` is unsound through the first live snapshot replacement because retirement (`writer_pending_sync` / `bornInstall_openCommit`) must retire `srvLive ρ0` and retrieve `ghostVar γA.cur (1/4) γA.ph` from the outgoing backend's `cmtInvLastR` to reassemble full `applyThread` for the replacement `SetBackend`.
+- **Change (`agy-fresh-qo/2026-12-14`, on `a19de0fe4f0` + `agy-w06-k0` `6ac5ebf6b98`):**
+  1. Add defs-tier `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/FreshShareSel.lean` proving the smallest end-to-end producer/consumer connection before bulk changes:
+     - `bornROpen_run_fresh_sel` & `bornROpen_runName_fresh_sel`: fresh `.ropen js γo γc odb (some ρ) → .running none none 0 (γo, i, p, γc) false (some ρ)` at stage `< 3` (`bkPreImageU D`, using `monoNatLbOwn_0` without `bootClosed g.γb`), moving `srvLive ρ` from `ropenPinB` to `runPinB`.
+     - `dataBorn_finalize_stage_sel` (`< 2 → 2`) and `dataBorn_narrow_sel` (`2 → 3`, minting `bootClosed g.γb`): selected-owner twins over `pendingKB` + `BornPh.running … (some ρ)`, borrowing `srvLive ρ` from `runPinB` inside `dataBN` to unwrap `pendingKB` via `writer_current` while framing `pendingGuard γA π q` untouched.
+     - `fresh_boot_to_narrow_sel` & `fresh_retire_quarter_sel`: compose the fresh deposit (`bornOpenGlue_sel (isRestart := false)` + `bornROpen_swap0` → `bornROpen_runName_fresh_sel` → `dataBorn_finalize_stage_sel` → `dataBorn_narrow_sel`) directly into `bornRunCode … (some ρ)` and into `writer_pending_sync` at retirement, recovering full `applyThread γA s` (`1/2`) and permanent `srvRetired ρ`.
+  2. Default callers (`DataBornBackend`, `DataBornFreshUI`, `BootOps`, `NewServerFresh*`, `FreshBuiltRF`, `RealWalkLinked`) untouched pending coordination on the reported obstructions.
+- **Untrusted / Reach:** untrusted defs tier only; no axiom, trusted text, default caller, or final statement touched; `etc/mode-allow.txt` untouched.
+- **Decision:** assigned by zeldovich-codex-1 (#92 7689713610), recorded before code edits.
 ### 2026-12-14 · I-L, I-B, I-S · Transfer the selected generation inside the live SetBackend update
 
 - Evidence (#92 7689195527, 7689228471, 7689301274). The timer on a selected backend
@@ -56228,3 +56299,32 @@ The swap must first rebind PrB as in 7687128068.
   directory bind at those names. Only Qb, Tk and TkS may vary. Keep the WAL,
   other restart rows and the default mode fixed. Carry the selected ticket
   through the built server at the same names and check the public boundary.
+
+### 2026-12-14 — Fresh selected-owner `bootstrapBackend` (`specFirstExistSel`, `DataBornBackendSel`) and `qo` threading through fresh handover (`FreshBuiltRF`, `NewServerFreshBuilt`, `NewServerFreshHandover`) (#92 7689980699, 7690076885)
+
+- **Why:** Complete Part (2) and the independent fresh handover threading of Part (3) on `agy-fresh-qo/2026-12-14` (merged with `live-swap37-codex1/2026-12-14` `97caa892e39`) so fresh startup deposits the initial `1/4` apply-thread share into `pendingMd` during `bootstrapBackend(cfg, false)`, constructs the exact `selectedWriterB` / `selectedRunCode` at the returned `γA`, and threads `(qo : Option Qp := none)` through `srvBuiltGF`, `FreshBuiltRF`, and `NewServerFreshHandover` into `builtRF ... qo` and `EtcdServer.Start.spec ... qo`, while preserving all default (`qo = none`) callers untouched.
+- **Change (`agy-fresh-qo/2026-12-14`):**
+  1. `Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyThreadQ.lean`: pure addition of `bootBackendRowsQ` (exact twin of `bootBackendRows` with `applyThreadQ γA q`, coinciding with `bootBackendRows` at `q = 1/2`).
+  2. New defs-tier `Proof/go_etcd_io/etcd/server/v3/etcdserver/BootFirstExistSelDefs.lean` and proof-tier `Proof/go_etcd_io/etcd/server/v3/etcdserver/BootstrapBackendFirstSel.lean`: `bootstrapBackend.specFirstExistSel` and `bootstrapBackend.wp_proofFirstExistSel` using `OpenBackend.specIn`, `consistentIndex.SetBackend.specNC` + `wp_ci_swapBoot_au` + caller `SwapAu0`, `wp_apply (lc := 3) wp_with_defer` (yielding `£ 1` for open and `£ 2` returned), `wp_ci_getAtQ`, `bootMetaAt_gateQ`, exposing `γ0`, `π0`, `γA = γ0.withPh (futPhys π0 d.γB)`, and returning `bootBackendRowsQ ... (1/4)`.
+  3. New defs-tier `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/DataBornBackendSel.lean`: `openCertB_bootOpenLawSel` (lifting existing untouched `openCertB` to `bootOpenLawRP` for `pendingMd` via `srvFloor_open` + `cmtLastLawR_stage` + `writer_pending_commit` using `kbIcMR`'s `∃ path, γB.db.ns = dbNs path` guard), and `dataU.bootstrapBackend_holdsB_Sel` (at `£ 3` unchanged, using `bornOpenGlue_sel (isRestart := false)`, `bornROpen_swap0`, `bornROpen_runName_fresh_sel`, returning `bootBackendRowsQ ... (1/4)`, `selectedWriterB`, and `selectedRunCode` at `γA`).
+  4. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Specs/NewServerFreshBuilt.lean`: add `applyBuiltNAOnQ` / `applyBuiltNAMOpt` (at `qo = none`, definitionally `applyBuiltNAM`) and trailing `(qo : Option Qp := none)` to `srvBuiltGF` (definitionally unchanged at `none`), avoiding any edit to `ServerOn`, `StartOn`, `AuthCompRows`, or `AuthCompRowsL`.
+  5. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/FreshBuiltRF.lean` and `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/NewServerFreshHandover.lean`: add trailing `(qo : Option Qp := none)` to `srvBuiltRCL_of_gapF`, `builtRF_of_fresh`, `fresh_member_id`, `srvBuiltGF_with_cb`, `freshComplete`, `freshReturn`, `newServerFresh.toHandover`, and `newServerFresh_law_of_handover` (default `qo = none` preserves `RealWalkLinked` and `RealFreshLinked` untouched).
+- **Untrusted / Reach:** Reverse-importer scan across all `Spec/` and `Proof/` confirms **0 axiom-file hits** for every modified module (`ApplyThreadQ`, `NewServerFreshBuilt`, `FreshBuiltRF`, `NewServerFreshHandover`). No edits to `m1/DataBornSel.lean`, `restart/Ops.lean`, `openCertB`, `ServerOn`, `StartOn`, `AuthCompRows`, `AuthCompRowsL`, or `etc/mode-allow.txt`. No new axioms or trusted premises.
+- **Decision:** Assigned by `zeldovich-codex-1` (#92 7689980699, 7690076885), recorded before code edits.
+
+
+### 2026-12-14 — Fresh selected-owner `DataBornFinalizeSel` and `DataBornHandoverSel` (including narrow `2 → 3` and `selectedActive` handoff, #92 7690888024)
+
+- **Why:** Complete the fresh selected-owner store lifecycle from `DataBornBackendSel` through `Finalize`, `Close`, `serverRows`, alarm-restore narrow (`2 → 3`), and fresh handover (`dataBorn_handoverAt_sel`), preserving the exact `selectedRunCode` / `selectedWriterB` at the returned `γA`, actual backend `γB`, inode `i0`, and index `0`, and emitting `selectedActive` plus `∃ g, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb` while keeping `floorNz γf` separate on fresh startup.
+- **Change (`agy-fresh-qo/2026-12-14`, on `6115c0cd329`):**
+  1. New defs-tier `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/DataBornHandoverSel.lean`:
+     - `backendHoBSel`: selected-owner twin of `backendHoB` indexed by `(γA, γB, i0)`, carrying `BornPh.running none none 0 x false (some ρ)`, `bootClosed g.γb`, `bkHandleHoU`, and `selectedWriterB c g.γb x γB ρ γA`.
+     - `dataBorn_narrow_synced_sel` & `dataBorn_alarm_obs_sel`: selected-owner twins of `DataBornAlarm.{dataBorn_narrow_synced, dataBorn_alarm_obs}`, borrowing `srvLive ρ` from `runPinB` inside `dataBN` to unwrap `pendingKB` while framing `pendingGuard γA γA.ph (1/4)` untouched and running `kbStageB.start_image` + `kbStageB_narrow` (0 credits, no missing premises).
+     - `dataBorn.backendHo_narrow_sel`: abstract-observation narrow (`FreshShareSel.dataBorn_narrow_sel`) producing `backendHoBSel`.
+     - `dataBorn_handoverAt_runCode_sel` & `dataBorn_handoverAt_sel`: selected-owner twins of `dataBorn_handoverAt`, yielding `DS`/`tokD` (`dataStoreR_crashN.spec` with `floorNz γf` separate), `selectedRunCode` / `selectedActive` at `(γA, γB, i0, W64 0)`, `∃ g, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb`, `walPinPend γf`, unsynced `walBootPin γf w0`, and `dataStoreB`.
+  2. New `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/DataBornFinalizeSel.lean`:
+     - `dataBorn.backendClose_wp_sel` (selected-owner `Close` over `backendBSel`).
+     - `dataBorn.finalize_wp_sel` (selected-owner `Finalize` over `backendBSel`, running `FreshShareSel.dataBorn_finalize_stage_sel` at the live owner `some ρ`, calling `bootstrappedCluster.Finalize.specPr`, and preserving the exact same `selectedRunCode` / `γA` / `ρ` / `x` through `Finalize`).
+     - `dataBorn.serverRows_sel` & `dataBorn.serverRows_alarm_sel` (splitting post-`Finalize` `backendBSel ... true ∗ finB` into `bootBackendRowsQ ... (1/4)`, `newPostKM`, `srvAlarmK` yielding `backendHoBSel ... γA d.γB i0`, and pre-open `FDB` compatibility — pre-open `DataBornFDB` ops `touchData_holdsB`, `touchMember_holdsB`, `removeBackendDurably_holdsB`, `snapIs_holdsB` already consume/produce `isDataStoreUB`/`snapUB` matching `dataU.bootstrapBackend_holdsB_Sel` unchanged).
+- **Untrusted / Reach:** Two brand-new untrusted modules only; zero edits to `SrvLentMode`, `RestartSeam`, `DataBornSel`, `restart/Ops`, `DataBornFinalize`, `DataBornFDB`, `DataBornHandover`, `DataBornAlarm`, `DataBornFreshUI`, `BootOps`, or `etc/mode-allow.txt`. No new axioms or trusted premises.
+- **Decision:** Assigned by `zeldovich-codex-1` (#92 7690888024), recorded before code edits.

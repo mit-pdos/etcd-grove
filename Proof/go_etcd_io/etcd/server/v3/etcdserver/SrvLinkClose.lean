@@ -306,24 +306,29 @@ theorem hookClose_srv (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNa
   iintro #Hinv #Hp #Hlb ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, Hu⟩
   iunfold hookDone at Hdone
   icases Hdone with ⟨%mm, Hmt, HTM, #Hreg⟩
+  iunfold applyThread at Hst
+  icases Hst with ⟨Hst, Hcu⟩
   iexists ({ st with k := m.index, pending := true } : ApplyState)
   simp only [srvApi.srvChan]
   isplitl [Hst Hu]
   · iframe Hst Hu
   iintro Hc
   ihave Hfin : iprop(|={⊤}=> applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗ unbumpWit γw)
-    $$ [Hc]
+    $$ [Hc Hcu]
   · icases Hc with (⟨⟨Hst, -, Hu⟩, %Hok⟩ | ⟨%pend, ⟨Hst, Hw⟩, %Hok⟩)
-    · iapply (closeId_srv γ _ γr γw E A m rfl hk hlen' (hid Hok)) $$ Hinv Hp Hlb Hu Hst
+    · iapply (closeId_srv γ _ γr γw E A m rfl hk hlen' (hid Hok)) $$ Hinv Hp Hlb Hu [Hst Hcu]
+      iunfold applyThread; iframe Hst Hcu
     icases Hw with (⟨%hpd, Hu⟩ | Hw)
     · subst hpd
       have Hok' : apply.closeOk c rq log lg T X log := by
         simpa only [mvcc.commitLog, ↓reduceIte] using Hok
-      iapply (closeId_srv γ _ γr γw E A m rfl hk hlen' (hid Hok')) $$ Hinv Hp Hlb Hu Hst
+      iapply (closeId_srv γ _ γr γw E A m rfl hk hlen' (hid Hok')) $$ Hinv Hp Hlb Hu [Hst Hcu]
+      iunfold applyThread; iframe Hst Hcu
     ihave #Ht : iprop(□ (True : IProp GF)) $$ []
     · imodintro; itrivial
     iapply (writes_doneR (Rw := TRow.triv) γ _ rfl (srvLink γr.raft.raft γw) (bumpWit γw) (unbumpWit γw)
-      (lkStep_srvLink_doneBumped γ γr.raft.raft γw _ hk rfl)) $$ Hinv Ht Hw Hst
+      (lkStep_srvLink_doneBumped γ γr.raft.raft γw _ hk rfl)) $$ Hinv Ht Hw [Hst Hcu]
+    iunfold applyThread; iframe Hst Hcu
   imod Hfin with ⟨Hst, Htok, Hu⟩
   imodintro
   iframe Happ Hrtm Hbe Hl Hu Hst

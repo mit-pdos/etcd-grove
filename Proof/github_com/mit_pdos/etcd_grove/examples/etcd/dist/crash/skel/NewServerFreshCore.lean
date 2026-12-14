@@ -14,6 +14,7 @@ lender's take-back dropped; the glue to law (4)'s `memberBuiltLK` waits for its 
 option (1), FIX). Proof tier (`NewServer.wp_proofFreshCore`). -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadAnyBackend
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__loadLeaseClaim
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClusterLaws
@@ -3340,19 +3341,19 @@ theorem NewServer.wp_proofFreshCore
       isplitr
       · ipureintro; rfl
       iintro !> %C %x %HC
-      obtain ⟨cst, cb, crt, hC, hcp, -, hx⟩ := HC
+      obtain ⟨cq, cst, cb, crt, hC, hcp, -, hx⟩ := HC
       subst hC hx
       iintro %Φ' !> Hpre HΦ'
       iapply (wp_wand (Φ := fun w => iprop((
-          iprop(applyThread γA cst ∗ applyBackend γA cil cb ∗ ciRaftTerm γA.ci crt) -∗
+          iprop(applyThreadQ γA cq cst ∗ applyBackend γA cil cb ∗ ciRaftTerm γA.ci crt) -∗
             Φ' #(ciEff γA cst.k)) ∗
-          (⌜w = #(ciEff γA cst.k)⌝ ∗ applyThread γA cst ∗ applyBackend γA cil cb ∗ ciRaftTerm γA.ci crt))))
+          (⌜w = #(ciEff γA cst.k)⌝ ∗ applyThreadQ γA cq cst ∗ applyBackend γA cil cb ∗ ciRaftTerm γA.ci crt))))
         $$ [Hpre HΦ']
       · iapply (wp_frame_step_l' (by rfl) Std.LawfulSet.subset_refl)
         iframe HΦ'
         icases Hpre with ⟨Hcst, Hcb, Hcrt⟩
-        iapply (wp_ci_get (Rw := TRow.triv) (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
-          (hM := lkMoveK_writer γA γ ρ.lw ρ.rd ρ.rd.raft.raft.boot.length γil) h83 _ γA cil cb crt cst hcp) $$ [Hcst Hcb Hcrt]
+        iapply (wp_ci_getQ (Rw := TRow.triv) (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
+          (hM := lkMoveK_writer γA γ ρ.lw ρ.rd ρ.rd.raft.raft.boot.length γil) h83 _ γA cq cil cb crt cst hcp) $$ [Hcst Hcb Hcrt]
         · iframe Hcipkg Hcons HisCI; iframe Hcst Hcb Hcrt
           ileft; ipureintro; exact stLoaded_self_k0 γA cst (hLoaded cst)
         iintro ⟨Hcst, Hcb, Hcrt⟩

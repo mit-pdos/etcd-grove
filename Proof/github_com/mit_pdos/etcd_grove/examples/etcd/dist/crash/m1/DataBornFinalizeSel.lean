@@ -1,0 +1,408 @@
+/- Lean-first (no Rocq counterpart).
+I-B, I-F, I-L, I-S. **Selected-owner fresh `Finalize`, `Close`, and `serverRows` on `DataBorn`**
+(`DataBornFinalizeSel.lean`, selected-owner twin of `DataBornFinalize.lean` and `DataBornClose.lean`):
+* `dataBorn.backendClose_wp_sel`: `bootstrappedBackend.Close` over `backendBSel` (consumes `bkCloseB`).
+* `dataBorn.finalize_wp_sel`: `bootstrappedCluster.Finalize` over `backendBSel`, running
+  `FreshShareSel.dataBorn_finalize_stage_sel` (`< 2 → 2` at the actual live owner `some ρ`, 0 credits) and
+  preserving the exact same `selectedRunCode` (`γA`, `ρ`, `x`, `selectedWriterB`, `bootBackendRowsQ ... (1/4)`)
+  through `Finalize`.
+* `dataBorn.serverRows_sel`: splits `isDataStoreOB ∗ backendBSel ... true ∗ finB` into `bootBackendRowsQ ... (1/4)`,
+  `newPostKM`, `cmtInvKc` at `pendingKB ... (1/4)`, `dghostVar γA.ph.ck (1/2) 0`, `dataHalfKA`, `□ snapDirInvH`,
+  `isDataStoreOB`, and the stage-2 pre-narrow handover bundle carrying `selectedWriterB` + `BornPh.running ... (some ρ)`.
+* `dataBorn.serverRows_alarm_sel`: bundles `dataBorn.serverRows_sel` with `dataBorn_alarm_obs_sel` into a single
+  `srvAlarmK`-shaped observation callback producing `backendHoBSel ... γA d.γB x.2.1` (which feeds directly into
+  `dataBorn_handoverAt_sel` for `selectedActive` + `∃ g, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb`).
+* Pre-open `DataBornFDB` operations (`dataU.touchData_holdsB`, `dataU.touchMember_holdsB`,
+  `dataU.removeBackendDurably_holdsB`, `dataU.snapIs_holdsB`) already operate on `isDataStoreUB`/`snapUB`/`memberMadeUB`,
+  matching `dataU.bootstrapBackend_holdsB_Sel` verbatim with zero duplication.
+
+Proof tier: theorems over callee specs only (no `wp_proof`). -/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornHandoverSel
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFDB
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFreshBuilt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPrFinalize
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedBackend__Close
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+set_option maxHeartbeats 1600000
+
+noncomputable section
+
+namespace Perennial.EtcdGrove.etcd_dist.Skel
+
+open Iris Iris.BI Iris.ProofMode Iris.Std Fs backend
+  go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+open Perennial.EtcdGrove.Robust (atCtxD)
+
+section helpersFinSel
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+private theorem newPostKM_bootLeft_joinSel (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (N : Nat) (b : Loc)
+    (D : backend.Data) (t : Option Ino)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → backend.Data → IProp GF) :
+    newPostKM γ P W Pk (bootLeftW N) b D t Pr Hk ∗ bOpen γ 1 ⊢ newPostKM γ P W Pk (bootLeft N) b D t Pr Hk := by
+  unfold newPostKM
+  iintro ⟨⟨H1, H2, HK, Hr⟩, Ho⟩
+  iframe H1 H2 Hr
+  iunfold bootLeft
+  iunfold bootLeftW at HK
+  iframe HK Ho
+
+private theorem bootNewPostIn_bootLeft_splitSel (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (N : Nat) (b : Loc)
+    (D : backend.Data) (t : Option Ino)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → backend.Data → IProp GF) :
+    bootNewPostIn γ P W Pk (bootLeft N) b D t Pr Hk ⊢ bootNewPostIn γ P W Pk (bootLeftW N) b D t Pr Hk ∗ bOpen γ 1 := by
+  unfold bootNewPostIn
+  iintro ⟨H1, H2, HK, Hr⟩
+  iunfold bootLeft at HK
+  icases HK with ⟨Hw, Ho⟩
+  iframe H1 H2 Hr Ho
+  iunfold bootLeftW
+  iexact Hw
+
+private theorem bootBackendRowsQ_beSel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
+    (γA : ApplyNames) (q : Qp) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Lk : TLink GF) (Hp : IProp GF)
+    (rd : Bool := false) :
+    bootBackendRowsQ cfg bk γA q cil d cl (Lk := Lk) (Hp := Hp) (rd := rd) ⊢
+      ⌜bk.be' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be ∧
+        d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI⌝ ∗
+      bootBackendRowsQ cfg bk γA q cil d cl (Lk := Lk) (Hp := Hp) (rd := rd) := by
+  unfold bootBackendRowsQ
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %H13, H14, H15, H16, H17⟩
+  isplitr
+  · ipureintro
+    obtain ⟨a, _, _, _, _, _, _, _, _, _, _, m, mr, c⟩ := H13
+    exact ⟨a, m, mr, c⟩
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 H16 H17
+  ipureintro; exact H13
+
+end helpersFinSel
+
+section finalizeSel
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [go.BasicIntoValInj]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- I-B, I-F. **Selected-owner `bootstrappedBackend.Close` over `backendBSel`** (twin of `dataBorn.backendClose_wp`). -/
+theorem dataBorn.backendClose_wp_sel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (hClose : letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      bootstrappedBackend.Close.spec (GF := GF))
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf) :
+    letI : GooseLocalGS GF := atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ∀ (γd : GName) (bkl : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
+      (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fin : Bool),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isDataStoreOB c img eqD L γd WLb ∗ backendBSel c img eqD p L γd bkl Lk γr k0 Ir cfg fin WLb }}
+      (App (Val (bkl @!! go.GoType.PointerType bootstrappedBackend.ty @!! go!"Close")) (Val #()))
+    {{ RET #(); isDataStoreOB c img eqD L γd WLb }} := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  intro γd bkl Lk γr k0 Ir cfg fin
+  iintro %Φ ⟨#Hpkg, HO, HU⟩ HΦ
+  iunfold backendBSel at HU
+  icases HU with ⟨%γf, %g, %x, %ρ, %γA, %γB, %be0, %P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0,
+    #Hbd, %hgn, #Hs, Hv, #Hci, HC, Hr⟩
+  iunfold bkCloseB at HC
+  icases HC with ⟨%bk, %P, %W, %Pk, %Pr, %be, %t, #Hbk, %Hbe, #HB, #HSC, Hopen⟩
+  wp_apply (hClose bkl bk γB P W Pk Pr be t) $$ [Hopen]
+  · iframe Hopen; iframe #; ipureintro; exact Hbe
+  iapply HΦ
+  iexact HO
+
+/-- I-B, I-F, I-L. **Selected-owner `bootstrappedCluster.Finalize` over `backendBSel`**:
+runs `FreshShareSel.dataBorn_finalize_stage_sel` (`< 2 → 2` at the actual live owner `some ρ`, 0 credits),
+calls `bootstrappedCluster.Finalize.specPr` at `Pr := srvPr γr k0 γA.ph.ls`, and preserves the exact same
+`selectedRunCode` (`γA`, `ρ`, `x`, `selectedWriterB`, `bootBackendRowsQ ... (1/4)`) inside `backendBSel ... true`. -/
+theorem dataBorn.finalize_wp_sel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hFin : letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      bootstrappedCluster.Finalize.specPr (GF := GF))
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
+    letI : GooseLocalGS GF := atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ∀ (U : BootURLs) (c' s : Loc) (bc : bootstrappedCluster) (sto : bootstrappedStorage) (bw : bootstrappedWAL)
+      (γd : GName) (bkl : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF),
+    sto.backend' = bkl → bw.haveWAL' = false → bootGo.membersOk cfg U →
+    bootGo.initMapOk U cfg.InitialClusterToken' → bc.nodeID' = bootGo.id cfg U →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+        c' ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗ clusterBuilt bc.cl' U cfg ∗
+        isDataStoreOB c img eqD L γd WLb ∗ backendBSel c img eqD p L γd bkl Lk γr k0 Ir cfg false WLb ∗ preFinB_U γd }}
+      (App (App (Val (c' @!! go.GoType.PointerType bootstrappedCluster.ty @!! go!"Finalize")) (Val #cfg)) (Val #s))
+    {{ (err : GoInterface), RET #err; c' ↦ bc ∗ s ↦ sto ∗ sto.wal' ↦ bw ∗
+        isDataStoreOB c img eqD L γd WLb ∗ finShotB_U γd ∗
+        ((⌜err ≠ GoInterface.nil⌝ ∗ backendBSel c img eqD p L γd bkl Lk γr k0 Ir cfg true WLb) ∨
+         ⌜err = GoInterface.nil⌝ ∗ backendBSel c img eqD p L γd bkl Lk γr k0 Ir cfg true WLb ∗
+           ∃ be : Loc, bootClusterDone U cfg bc.cl' be ∗ finB c p L γd bkl be Lk Ir cfg) }} := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  intro U c' s bc sto bw γd bkl Lk γr k0 Ir hsb hhw hmok hinit hid
+  iintro %Φ ⟨#Hpkg, #Hzlg, Hc, Hs, Hw, Hcb, HO, HU, Hpf⟩ HΦ
+  iunfold backendBSel at HU
+  icases HU with ⟨%γf, %g, %x, %ρ, %γA, %γB, %be0, %P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0,
+    #Hbd, %hgn, #HDS, Hv, #Hci, HC, Hr⟩
+  iunfold preFinB_U at Hpf
+  icases Hpf with ⟨%γf0, %g0, #Hbd0, %hgn0, Hpf0⟩
+  ihave %heqf := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
+  subst heqf
+  obtain rfl : g = g0 := gnAtB_agree hgn hgn0
+  iunfold bkCloseB at HC
+  icases HC with ⟨%bk', %P', %W', %Pk', %Pr', %be', %t', #Hbk', %Hbe', #HB', #HSC', Hopen⟩
+  -- Bump `DataBorn`'s stage (< 2 → 2) using the actual live owner `some ρ`, framing `pendingGuard γA γA.ph (1/4)`
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  rcases x with ⟨γt0, i0, r0, γc0⟩
+  imod dataBorn_finalize_stage_sel c img eqD L γd γf γc0 ρ g 0 γA γA.ph (1 : Qp).half.half (WLb γf)
+      γB P0 W0 Pk0 i0 r0 gic0 gout0 γt0 Hk0 Pr0 1
+      $$ HDS Hv Hci Hopen Hpf0 Hnc with ⟨Hv, Hopen, Hnc, #Hlb2⟩
+  imodintro
+  iframe Hnc
+  ihave #HS : finShotB_U γd $$ []
+  · iunfold finShotB_U; iexists γf, g; iframe Hbd Hlb2; ipureintro; exact hgn
+  iunfold backendRowsBSel at Hr
+  icases Hr with ⟨%bk, %cil, %d, %D, %gic1, %gout1, %γt1, %Hk1, #Hbk, %hp, Hrows, Hck, Hhalf, Hnw⟩
+  isimp only [Bool.false_eq_true, ite_false, ↓reduceIte] at Hnw
+  icases Hnw with ⟨Hnk, Hwb⟩
+  obtain ⟨hγB, hbe0, hsnap, hdat⟩ := hp
+  subst hγB
+  icases bootBackendRowsQ_beSel _ _ _ _ _ _ _ _ _ _ $$ Hrows with ⟨%hf, Hrows⟩
+  obtain ⟨hbe, hm, hmr, hcl⟩ := hf
+  ihave Hnk := newPostKM_bootLeft_joinSel _ _ _ _ _ _ _ _ (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1) $$ [Hnk Hopen]
+  · iframe Hnk Hopen
+  subst hsb
+  have h' := hFin cfg U c' s bc sto bk bw d (fun _ => mvcc.api.mvccW d.gx)
+      (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) p.N D (DFrac.own 1) (DFrac.own 1)
+      DFrac.discard (DFrac.own 1) (W64 0) (W64 0) ∅ (fun _ => none) (some i0)
+      (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1)
+      (fun _ => ⟨hmok, hinit, hid⟩) (fun ht => absurd (hhw.symm.trans ht) Bool.false_ne_true) hbe hm hmr hcl
+  simp only [hhw, Bool.false_eq_true, ↓reduceIte] at h'
+  wp_apply h' $$ [Hc Hs Hw Hcb Hnk Hwb] as %err ⟨Hc, Hs, Hbk2, Hw, Hnew, Htoks, Herr⟩
+  · iframe Hc Hs Hw Hcb Hnk Hwb
+    iframe #
+    iapply srvPr_rbUpdS_memBkts γr k0 γA.ph.ls (backend.rbData d.P D)
+  icases bootNewPostIn_bootLeft_splitSel _ _ _ _ _ _ _ _ (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1) $$ Hnew
+    with ⟨Hnew, Hopen⟩
+  -- Rebuild `backendBSel ... true` with the EXACT SAME `(γA, ρ, (γt0, i0, r0, γc0), selectedWriterB, selectedRunCode)`
+  ihave HbB : backendBSel c img eqD p L γd sto.backend' Lk γr k0 Ir cfg true WLb $$ [Hv Hopen Hrows Hck Hhalf Hnew Htoks]
+  · iunfold backendBSel
+    iexists γf, g, (γt0, i0, r0, γc0), ρ, γA, d.γB, d.be, P0, W0, Pk0, gic0, gout0, Hk0, Pr0
+    iframe Hbd HDS Hv Hci
+    isplitr; · ipureintro; exact hgn
+    isplitl [Hopen]
+    · iunfold bkCloseB
+      iexists bk', P', W', Pk', Pr', be', t'
+      iframe Hbk' HB' HSC' Hopen
+      ipureintro; exact Hbe'
+    iunfold backendRowsBSel
+    iexists bk, cil, d, D, gic1, gout1, γt1, Hk1
+    iframe Hbk Hrows Hck Hhalf
+    isplitr; · ipureintro; exact ⟨rfl, rfl, hsnap, hdat⟩
+    isimp only [ite_true, ↓reduceIte]
+    iframe Hnew Htoks
+  iapply HΦ
+  iframe Hc Hs Hw HO HS
+  icases Herr with (%Herr | ⟨%Herr, Hdone⟩)
+  · ileft
+    iframe HbB
+    ipureintro; exact Herr
+  iright
+  isplitr; · ipureintro; exact Herr
+  iframe HbB
+  iexists d.be
+  iframe Hdone
+  iunfold finB
+  iframe HS
+  iexists bk
+  iframe Hbk
+  ipureintro; exact hbe
+
+/-- I-B, I-F, I-L, I-S. **Split the post-`Finalize` selected backend before the server's boot commits**
+(selected-owner twin of `DataBornFinalize.dataBorn.serverRows`): yields `bootBackendRowsQ ... (1/4)`,
+`newPostKM`, `cmtInvKc` at `pendingKB ... (1/4)`, `dghostVar γA.ph.ck (1/2) 0`, `dataHalfKA`, `□ snapDirInvH`,
+`isDataStoreOB`, and the stage-2 pre-narrow handover bundle carrying `BornPh.running none none 0 x false (some ρ)`,
+`bkHandleHoU`, `monoNatLbOwn g.γb 2`, and `selectedWriterB c g.γb x d.γB ρ γA`. -/
+theorem dataBorn.serverRows_sel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (γd : GName) (bkl be : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf) :
+    letI : GooseLocalGS GF := atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    isDataStoreOB c img eqD L γd WLb ∗ backendBSel c img eqD p L γd bkl Lk γr k0 Ir cfg true WLb ∗
+      finB c p L γd bkl be Lk Ir cfg ⊢
+      ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
+        (γf : GName) (g : DataGB) (x : GName × Ino × Option Nat × GName) (ρ : GName)
+        (Hk : backend.Data → IProp GF) (gic gout γt : GName),
+        ⌜be = d.be ∧ bootBackendData γA d D⌝ ∗ bkl ↦□ bk ∗
+        bootBackendRowsQ cfg bk γA (1 : Qp).half.half cil d p.cl (Lk := Lk) (rd := true)
+          (Hp := iprop(∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
+        backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+          (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeft p.N) d.be
+          (bootGo.withMemBkts D) (some x.2.1) (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk) ∗
+        cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
+          (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) x.2.1
+          (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
+          (pendingOut ρ x.2.2.2) gic gout γt Hk (srvPr γr k0 γA.ph.ls) ∗
+        dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
+        □ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
+        isDataStoreOB c img eqD L γd WLb ∗ bornPinD γd γf ∗ ⌜gnAtB g γf⌝ ∗
+        dataStoreB c img eqD L g γd γf (WLb γf) ∗
+        ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 x false (some ρ)) ∗
+        bkHandleHoU bkl d.γB ∗ monoNatLbOwn g.γb 2 ∗ selectedWriterB c g.γb x d.γB ρ γA := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro ⟨HO, HU, HF⟩
+  iunfold backendBSel at HU
+  icases HU with ⟨%γf, %g, %x, %ρ, %γA, %γB, %be0, %P, %W, %Pk, %gic, %gout, %Hk, %Pr,
+    #Hbd, %hgn, #HDS, Hv, #Hci, HC, Hr⟩
+  iunfold finB at HF
+  icases HF with ⟨HS, %bk0, #Hbk0, %hbe⟩
+  iunfold finShotB_U at HS
+  icases HS with ⟨%γf0, %g0, #Hbd0, %hgn0, #Hlb⟩
+  ihave %heqf := bornPinD_agree γd γf γf0 $$ Hbd Hbd0
+  subst heqf
+  obtain rfl : g = g0 := gnAtB_agree hgn hgn0
+  iunfold bkCloseB at HC
+  icases HC with ⟨%bk', %P', %W', %Pk', %Pr', %be', %t', #Hbk', %Hbe', #HB', #HSC', Hopen⟩
+  iunfold backendRowsBSel at Hr
+  icases Hr with ⟨%bk, %cil, %d, %D, %gic1, %gout1, %γt1, %Hk1, #Hbk, %hp, Hrows, Hck, Hhalf, Hnw⟩
+  icombine Hbk Hbk0 gives %hbk
+  have heq : bk = bk0 := hbk
+  subst bk0
+  icases bootBackendRowsQ_beSel _ _ _ _ _ _ _ _ _ _ $$ Hrows with ⟨%hf, Hrows⟩
+  have hptr : d.be = be := go.intoVal_inj ((interface_mkOk_inj _ _ _ _).1 (hf.1.symm.trans hbe)).2
+  obtain ⟨hγB, -, -, hdat⟩ := hp
+  subst hγB
+  iunfold isDataStoreOB at HO
+  icases HO with ⟨%γf2, %g2, #Hbd2, %hgn2, -, #Hsi⟩
+  ihave %heqf2 := bornPinD_agree γd γf γf2 $$ Hbd Hbd2
+  subst heqf2
+  isimp only [↓reduceIte] at Hnw
+  icases Hnw with ⟨Hnew, Htoks⟩
+  ihave Hnk := bootNewPostIn_newPostK _ _ _ _ _ _ _ _ (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1) $$ [Hnew Htoks]
+  · iframe Hnew Htoks
+  ihave Hnk := newPostKM_bootLeft_joinSel _ _ _ _ _ _ _ _ (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk1) $$ [Hnk Hopen]
+  · iframe Hnk Hopen
+  iunfold bootBackendRowsQ at Hrows
+  icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, ⟨#Hcmt, Hp⟩, H17⟩
+  iexists bk, γA, cil, d, D, γf, g, x, ρ, Hk1, gic1, gout1, γt1
+  isplitr; · ipureintro; exact ⟨hptr.symm, hdat⟩
+  iframe Hbk Hnk Hcmt Hck Hhalf Hbd HDS Hv Hlb
+  isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 Hp H17]
+  · iunfold bootBackendRowsQ
+    iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 Hp H17
+  isplitr; · iexact Hsi
+  isplitr
+  · iunfold isDataStoreOB
+    iexists γf, g
+    iframe Hbd HDS Hsi
+    ipureintro; exact hgn
+  isplitr; · ipureintro; exact hgn
+  isplitr
+  · iunfold bkHandleHoU
+    iexists bk', P', W', Pk', Pr', be', t'
+    iframe Hbk' HB' HSC'
+    ipureintro; exact Hbe'
+  iunfold selectedWriterB
+  iexists P, W, Pk, Pk, Pr, kbStageIC c g.γb, Hk, gic, gout
+  iExactEq Hci; rfl
+
+/-- I-B, I-F, I-L, I-S. **Selected-owner fresh `serverRows` packaged with `srvAlarmK` yielding `backendHoBSel`**:
+connects `dataBorn.serverRows_sel` and `dataBorn_alarm_obs_sel` so `restoreAlarms` narrows stage `2 → 3`
+at the actual live owner `some ρ` and returns `backendHoBSel ... γA d.γB i0` (ready for `dataBorn_handoverAt_sel`). -/
+theorem dataBorn.serverRows_alarm_sel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (γd : GName) (bkl be : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hcl : p.cl = c.cl) (hraft : { γr.raft.raft with reg := c.γ.reg } = c.γ)
+    (hpre : γr.raft.pre = []) (hai0 : γr.raft.ai0 = W64 0)
+    (hfresh : letI : GooseLocalGS GF := atCtxD L;
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; mvcc.api.mvccImage_fresh.law (GF := GF))
+    (γk : KVNames) (hpin : kvPin c.γ γk)
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
+    letI : GooseLocalGS GF := atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    isDataStoreOB c img eqD L γd WLb ∗ backendBSel c img eqD p L γd bkl Lk γr k0 Ir cfg true WLb ∗
+      finB c p L γd bkl be Lk Ir cfg ⊢
+      ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
+        (i0 : Ino) (γf : GName) (Hk : backend.Data → IProp GF),
+        ⌜be = d.be ∧ bootBackendData γA d D⌝ ∗ bkl ↦□ bk ∗
+        bootBackendRowsQ cfg bk γA (1 : Qp).half.half cil d p.cl (Lk := Lk) (rd := true)
+          (Hp := iprop(∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
+        backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+          (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeft p.N) d.be
+          (bootGo.withMemBkts D) (some i0) (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk) ∗
+        srvAlarmK γA d (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) γr k0
+          (backendHoBSel c img eqD L γd bkl Lk Ir cfg γA d.γB i0 WLb) ∗
+        dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
+        bornPinD γd γf ∗
+        □ snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf (WLb γf)) ∗
+        isDataStoreOB c img eqD L γd WLb := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro H
+  icases dataBorn.serverRows_sel c img eqD p L γd bkl be Lk γr k0 Ir cfg WLb $$ H with
+    ⟨%bk, %γA, %cil, %d, %D, %γf, %g, %x, %ρ, %Hk, %gic, %gout, %γt, %hdat, #Hbk, Hrows, Hnk,
+      #Hcmt, Hck, Hhalf, #Hsi, HO, #Hbd, %hgn, #HDS, Hv, Hbh, #Hlb, #Hsw⟩
+  -- Extract `ciKeys d.P` and `d.P.RB` for `dataBorn_alarm_obs_sel`
+  ihave ⟨%hci, Hrows⟩ : iprop(⌜ciKeys d.P ∧ ∀ n ∈ mvcc.restBuckets, d.P.RB n = true⌝ ∗
+      bootBackendRowsQ cfg bk γA (1 : Qp).half.half cil d p.cl (Lk := Lk) (rd := true)
+        (Hp := iprop(∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J))) $$ [Hrows]
+  · iunfold bootBackendRowsQ at Hrows
+    icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, %H13, H14, H15, H16, H17⟩
+    isplitr
+    · ipureintro
+      refine ⟨H13.2.2.1, ?_⟩
+      exact schema.kb_RB d
+    iunfold bootBackendRowsQ
+    iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 H16 H17
+    ipureintro; exact H13
+  iexists bk, γA, cil, d, D, x.2.1, γf, Hk
+  isplitr; · ipureintro; exact hdat
+  iframe Hbk Hrows Hnk Hck Hhalf Hbd Hsi HO
+  iunfold srvAlarmK
+  iintro %γa %stl %RD %q #HL Hauth
+  ihave #HLc : srvRLogLb (GF := GF) ⟨c.γ, [], W64 0⟩ [] $$ []
+  · rw [← hraft, ← hpre, ← hai0]
+    iExactEq HL; cases γr.raft; simp only [srvRLogLb, srvLE]
+  ihave Hobs := dataBorn_alarm_obs_sel c img eqD L γd γf g x ρ (WLb γf) d p.cl γA (Ir d.γB)
+    gic gout γt Hk (srvPr γr k0 γA.ph.ls) q γk γa stl RD hfresh hpin hci.1 hci.2
+    $$ HDS Hv Hlb Hcmt HLc Hauth
+  iunfold alarmSyncObs at Hobs
+  iunfold alarmSyncObs
+  iintro Hrb
+  ihave Hobs := Hobs $$ Hrb
+  iunfold batchSyncObs at Hobs
+  iunfold batchSyncObs
+  iintro %st %t %db %hfin Hph Hg HW HPk HPr Ho Hnc
+  imod Hobs $$ %st %t %db %hfin Hph Hg HW HPk HPr Ho Hnc with ⟨Hph, Hg, HW, HPk, HPr, Ho, Hnc, Hrb, Hauth, Hv, #Hcl⟩
+  imodintro
+  iframe Hph Hg HW HPk HPr Ho Hnc Hrb Hauth
+  iunfold backendHoBSel
+  iexists γf, g, x, ρ
+  iframe Hbd HDS Hv Hbh Hcl Hsw
+  ipureintro; exact ⟨hgn, rfl⟩
+
+end finalizeSel
+
+end Perennial.EtcdGrove.etcd_dist.Skel

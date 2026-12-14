@@ -73,7 +73,7 @@ given back (Go runs the auth applier's `IsAdminPermitted` on an admin entry at `
 each restart's replay of `A₀` consumes `|A₀|` receipts again against the fixed `receiptBound`; the
 bound itself, and the chain the start's (`x.chain = γr.kv.ch0`: an admin request runs `adminEntryOn`
 at `v3 = false`, which takes it). -/
-abbrev EtcdServer.applyEntryNormal.spec : Prop :=
+abbrev EtcdServer.applyEntryNormal.spec (qo : Option Qp := none) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (e : Loc) (m : EntryModel) (st : ApplyState) (v3 : Bool) (x : apply.ApplyKV)
     (γr : ReadNames) (k0 : Nat) (ot : Option GName) (v : w64) (A : List EntryModel) (sa : auth.AuthState)
@@ -92,7 +92,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
       ⌜E.authOn = true → receiptBound GF ≤ 2 ^ 48⌝ ∗
       (if v3 then iprop(
         isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗
-        entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThread γ st ∗ applyBackend γ ci b ∗
+        entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗
         srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvWT E ∗
         srvFS s ∗ srvAppliedOwn γr v ∗
         appliedLogAt γr v x.log ∗ committedAtLeast γr m.index ∗
@@ -108,7 +108,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
           ⌜uint.Z (ciEff γ st.k) + 1 = uint.Z m.index ∧ 1 ≤ uint.Z (ciEff γ st.k)⌝) ∗
         srvTokRights E (ciEff γ st.k))
       else iprop(
-        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
+        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThreadOpt γ qo st ∗
         applyBackend γ ci b ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗
         srvWT E ∗ srvFS s ∗
         committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗ srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
@@ -126,12 +126,12 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
           kvAppliedM γr.raft γr.kv (A ++ [m]) x' sa' ∗
           srvRestM E γr k0 (A ++ [m])) ∗
         (ciApplying ci m.index m.term ∗
-          ∃ eff : w64, applyThread γ ⟨m.index, m.index, eff, false⟩) ∗
+          ∃ eff : w64, applyThreadOpt γ qo ⟨m.index, m.index, eff, false⟩) ∗
         srvTokRights E m.index)
       else iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKVM s E ρ.wait γ ρ.lw x' sa ∗
           ⌜entryStep (W64 0) m false x x' out⌝) ∗
-        srvRestRpM E γr A₀ (restEntryV2 m r) ∗ applyThread γ st)) }}
+        srvRestRpM E γr A₀ (restEntryV2 m r) ∗ applyThreadOpt γ qo st)) }}
 
 end spec
 

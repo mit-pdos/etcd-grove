@@ -3,6 +3,7 @@ Proof of `Spec/EtcdServer__apply.lean`. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkCloseQ
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__apply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SDRun
 public import Spec.go_uber_org.zap.Logger__Debug
@@ -235,21 +236,21 @@ theorem srvApplyKVOn_ua_rt_poolL (s : Loc) (E : apply.AEnv GF) (γw : GName) (x 
   iframe Hrev Hau
   iexact Hrest
 
-/-- I-L. The ordinary server has no additional raw-map obligation at entry close. -/
-theorem EntryLinkOps.srv :
-    EntryLinkOps (GF := GF) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) where
+/-- I-L (zeldovich-4, the qo port). `EntryLinkOps.srv` at any share `qo` of `cur` (the `Opt` skip and close). -/
+theorem EntryLinkOps.srvOpt (qo : Option Qp) :
+    EntryLinkOps (GF := GF) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) qo where
   move γ γr _ lw := lkMoveK_srvLink γ γr.raft.raft lw
   advance γ γr _ lw := lkStep_srvLink_advance γ γr.raft.raft lw
   skip γ s i γr γw E _ A m hp hi hlt hlen hid _ _ _ _ _ := by
     iintro #Hinv #Hp - #Hlb Hst
-    iapply skip_done_srv γ s i γr γw E A m hp hi hlt hlen hid $$ Hinv Hp Hlb Hst
+    iapply skip_done_srvOpt qo γ s i γr γw E A m hp hi hlt hlen hid $$ Hinv Hp Hlb Hst
   close γ TM γr γw E _ A m st ci b rt hlen hpre hid _ _ _ s γa hm d hb f bk bk' hbk hbk' _ := by
     iintro ⟨#Hinv, #Hp, -, #Hlb⟩
     iunfold backend.rbCloseS
     iintro %v0 %v1 %_ %_ %_ ⟨Hhd, Hst, Happ, Hrtm, Hbe, Hl, Hu, Ha, Hr⟩ Hpr Hv
     have hi : uint.Z m.index = uint.Z st.p + 1 := by
       have h1 := hpre.2.1; have h2 := hpre.2.2.1; rw [h1] at h2 ⊢; word
-    imod (closeId_srv γ { st with k := m.index, pending := true } γr γw E A m rfl hi hlen.symm hid)
+    imod (closeId_srvOpt qo γ { st with k := m.index, pending := true } γr γw E A m rfl hi hlen.symm hid)
       $$ Hinv Hp Hlb Hu Hst with ⟨Hst, Htok, Hu⟩
     iunfold hookDone at Hhd
     icases Hhd with ⟨%mm, Hmt, HTM, #Hreg⟩
@@ -259,6 +260,11 @@ theorem EntryLinkOps.srv :
     iexists mm
     iframe
     iexact Hreg
+
+/-- I-L. The ordinary server has no additional raw-map obligation at entry close. -/
+theorem EntryLinkOps.srv :
+    EntryLinkOps (GF := GF) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) :=
+  EntryLinkOps.srvOpt none
 
 /-- I-L. Validation of the member change establishes the new cluster slice of the image. -/
 theorem memberBuckets_after (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
@@ -285,7 +291,7 @@ set_option maxHeartbeats 2600000 in
 theorem EtcdServer.apply.wp_proofOnAt
     (links : ReadNames → Nat → GName → TLink GF)
     (bucketPred : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
-    (ops : EntryLinkOps links bucketPred)
+    {qo : Option Qp} (ops : EntryLinkOps links bucketPred qo)
     (hDebug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
@@ -296,7 +302,7 @@ theorem EtcdServer.apply.wp_proofOnAt
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
     (hGT : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG))
     (hGTy : raftpb.Entry.GetType.spec (GF := GF) (hG := hG))
-    (hAEN : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links bucketPred)
+    (hAEN : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links bucketPred qo)
     (hSet1 : EtcdServer.setAppliedIndex.spec (GF := GF) (hG := hG))
     (hSet2 : EtcdServer.setTerm.spec (GF := GF) (hG := hG))
     (hMU : pbutil.MustUnmarshalMessage.spec (GF := GF) (hG := hG))
@@ -306,7 +312,7 @@ theorem EtcdServer.apply.wp_proofOnAt
     [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG)) :
-    EtcdServer.apply.specAt (GF := GF) (hG := hG) (fun m => ∃ γa, m = .on γa) links bucketPred := by
+    EtcdServer.apply.specAt (GF := GF) (hG := hG) (fun m => ∃ γa, m = .on γa) links bucketPred qo := by
   -- (R2d') `setAppliedIndex`'s replay case, for the window's replays
   have hSet1R := fun s E γr v v' L => hSet1 s E γr v v' L true
   simp only [↓reduceIte] at hSet1R
@@ -412,7 +418,7 @@ theorem EtcdServer.apply.wp_proofOnAt
         (ai at' ivv : w64) (xj : apply.ApplyKV) (saj : auth.AuthState) (aw : w64) (Γ : List EntryModel),
       "cnt" ∷ i_ptr ↦ j ∗ "iv" ∷ ivp ↦ ivv ∗ "shouldStop" ∷ shouldStop_ptr ↦ sb ∗
       "appliedi" ∷ appliedi_ptr ↦ ai ∗ "appliedt" ∷ appliedt_ptr ↦ at' ∗
-      "Hst" ∷ applyThread γ st' ∗ "Hbe" ∷ applyBackend γ ci b ∗ "Happ" ∷ ciApplying ci a' t' ∗
+      "Hst" ∷ applyThreadOpt γ qo st' ∗ "Hbe" ∷ applyBackend γ ci b ∗ "Happ" ∷ ciApplying ci a' t' ∗
       "Hrtm" ∷ ciRaftTerm γ.ci rt ∗
       "Hcs" ∷ epConfState ep csl ∗ "#Hcv" ∷ epCsAt ρ.raft kv Γ csl ∗ "Hlr" ∷ srvLgReader s ∗ "Hgr" ∷ srvGoResLp s ρ.kv E ∗ "Hrdk" ∷ mvcc.api.mvccReaders E.γ 1 ∗ "Hfs" ∷ srvFS s ∗
       "HKV" ∷ srvApplyKVOn s E ρ.wait γ ρ.lw xj saj ∗
@@ -433,7 +439,7 @@ theorem EtcdServer.apply.wp_proofOnAt
         srvFS s ∗ ciRaftTerm γ.ci rt ∗ dvView ρ.raft kv dv (ghostOf rp (A ++ ms)) ∗ srvRunH ρ.raft dv ∗
         srvApRes s γr k0 (ghostOf rp (A ++ ms)) ∗
         (∃ (st' : ApplyState) (a' at' : w64) (csl : Loc) (g' : w64),
-          applyThread γ st' ∗ srvTokRights E (ciEff γ st'.k) ∗ applyBackend γ ci b ∗
+          applyThreadOpt γ qo st' ∗ srvTokRights E (ciEff γ st'.k) ∗ applyBackend γ ci b ∗
           ciApplying ci a' at' ∗
           epConfState ep csl ∗ epCsAt ρ.raft kv (ghostOf rp (A ++ ms)) csl ∗ srvLgReader s ∗
           srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvAppliedOwn γr g' ∗
@@ -536,7 +542,7 @@ theorem EtcdServer.apply.wp_proofOnAt
     · iPkgInit
     ihave #Hrpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
     · iPkgInit
-    wp_apply_core (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st' Hstj.1
+    wp_apply_core (wp_ci_getOpt (qo := qo) (Rw := TRow.triv) hCI _ γ ci b rt st' Hstj.1
         (links γr k0 ρ.lw) (ops.move γ γr k0 ρ.lw)) $$ [Hst Hbe Hrtm]
       [cnt iv shouldStop appliedi appliedt Happ Hcs Hlr Hgr Hrdk Hfs HKV Hao Hphi e Hka HRS Hdv Hrun HAR HtokR]
     · iframe Hcipkg Hci Hinv Hst Hbe Hrtm
@@ -843,7 +849,7 @@ theorem EtcdServer.apply.wp_proofOnAt
           kvModel_snoc_nonwrite γr.kv _ m (Or.inr (Or.inl (by rw [h1]; decide)))
         ihave #Hhook2 := Hhook
         iunfold hookSpec at Hhook2
-        ihave #Hh := Hhook2 $$ %(stLoaded γ st') %m.index %m.term %rt %b
+        ihave #Hh := Hhook2 $$ %(qo.getD (1 : Qp).half) %(stLoaded γ st') %m.index %m.term %rt %b
         -- (keepfix (c) step 1) the entry's triple at the mirror (the hook's, the skip's store)
         ihave #HcpT : srvCITriple0 γr.raft.raft.cl m.index m.term rt $$ []
         · iunfold srvCITriple0
@@ -979,17 +985,17 @@ theorem EtcdServer.apply.wp_proofOnAt
             (γr.raft.pre ++ (A ++ ms.take (sint.nat j))))).mem
           (fun ps dir hd => by rw [apply.restLeasesWith_mem]; exact hd) $$ Hmr
         wp_apply (hACC (bucketPred γr k0 γ.ph.ls) s cc_ptr ep cm csl ci ua E (srvApi.srvChan γ ρ.lw) ρ.raft
-          iprop(applyThread γ (stLoaded γ st') ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
+          iprop(applyThreadOpt γ qo (stLoaded γ st') ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
             applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
             ⌜(stLoaded γ st').pending = false ∧ m.index = (stLoaded γ st').p + 1 ∧
               uint.Z (stLoaded γ st').p < uint.Z m.index ∧
               uint.Z (ciEff γ (stLoaded γ st').k) < uint.Z m.index ∧
               stLoaded γ (stLoaded γ st') = stLoaded γ st'⌝ ∗ □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw ∗ srvAuthApplyResB s E saj)
-          iprop(hookDone γ TM ∗ applyThread γ { stLoaded γ st' with k := m.index, pending := true } ∗
+          iprop(hookDone γ TM ∗ applyThreadOpt γ qo { stLoaded γ st' with k := m.index, pending := true } ∗
             ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw ∗ srvAuthApplyResB s E saj)
-          iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
+          iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
             applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw ∗ srvAuthApplyResB s E saj)
-          iprop(applyThread γ { { stLoaded γ st' with p := m.index } with k := m.index } ∗
+          iprop(applyThreadOpt γ qo { { stLoaded γ st' with p := m.index } with k := m.index } ∗
             ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗ unbumpWit ρ.lw ∗ srvAuthApplyResB s E saj)
           m.index m.term γB sv.cluster
           (apply.restLeasesWith f (srvIds E (appliedTableM γr (A ++ ms.take (sint.nat j))).ids)
@@ -1062,7 +1068,7 @@ theorem EtcdServer.apply.wp_proofOnAt
           isplitr
           · -- (I-R; D67 layer 4b, lead 9) the hook's run at the names' mode (`hookSpec_run`), at the member save's lent
             -- read of the server's backend `dB` (`srvBeHooked`'s pins, the tie `srvBeTie`)
-            iapply (hookSpec_run γ ci γr.raft.raft.cl TM ρ.lw E.f dB (stLoaded γ st') m.index m.term rt b _
+            iapply (hookSpec_runOpt (qo := qo) γ ci γr.raft.raft.cl TM ρ.lw E.f dB (stLoaded γ st') m.index m.term rt b _
               (apply.bkRd dB) HEnn (fun _ => ⟨hbnB, hbPB, hbt dB hkbB, rfl⟩))
             rw [← HEf]; iexact Hhook
           isplitr
@@ -1093,7 +1099,7 @@ theorem EtcdServer.apply.wp_proofOnAt
             rw [ccValidOn_restLeasesWith] at _Hcv
             imod (ops.skip γ (stLoaded γ st') m.index γr ρ.lw E k0 (A ++ ms.take (sint.nat j)) m hpre.1 hpre.2.1
               hpre.2.2.1 hiA.symm hidC cm (by rw [h1]; decide) Hdec _Hcv HkB.2.2.2.1) $$ Hinv Hlp Hrli HlbJ Hst with Hst
-            wp_apply_core (wp_ci_advance (Rw := TRow.triv) hSCI _ γ ci { stLoaded γ st' with p := m.index } m.index m.term rt
+            wp_apply_core (wp_ci_advanceOpt (qo := qo) (Rw := TRow.triv) hSCI _ γ ci { stLoaded γ st' with p := m.index } m.index m.term rt
               hpre.1 (Int.le_refl _) hpre.2.2.2.1 (links γr k0 ρ.lw)
               (ops.advance γ γr k0 ρ.lw _ _)) $$ [Hst Hrtm] [Happ Hbe Hl Hu Hauth]
             · iframe Hcipkg Hci Hinv Hst Hrtm
@@ -1152,7 +1158,7 @@ theorem EtcdServer.apply.wp_proofOnAt
         · iunfold srvGoResLp; iunfold srvGoRes; iframe HgrW HthT HgrR HgrC
         icases Hdvc $$ Hdvq with ⟨Hdv, Hrun⟩
         (try rw [ite_eq_left rfl])
-        ihave Hpost' : iprop(∃ eff : w64, applyThread γ ⟨m.index, m.index, eff, false⟩ ∗
+        ihave Hpost' : iprop(∃ eff : w64, applyThreadOpt γ qo ⟨m.index, m.index, eff, false⟩ ∗
             ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf ρ.lw false ∗
             unbumpWit ρ.lw ∗ srvAuthApplyResB s E saj) $$ [Hpost]
         · icases Hpost with (⟨Hst, Happ, Hrtm, Hbe, Hlh, Hub, Hauth⟩ | ⟨Hst, Happ, Hrtm, Hbe, Hlh, Hub, Hauth⟩)
@@ -1516,7 +1522,7 @@ by the server's view, `isServerM_off`, until then `wp_proofOff`). -/
 theorem EtcdServer.apply.wp_proofAt
     (links : ReadNames → Nat → GName → TLink GF)
     (bucketPred : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
-    (ops : EntryLinkOps links bucketPred)
+    {qo : Option Qp} (ops : EntryLinkOps links bucketPred qo)
     (hDebug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (hInt : zap.Int'.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
@@ -1527,7 +1533,7 @@ theorem EtcdServer.apply.wp_proofAt
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
     (hGT : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG))
     (hGTy : raftpb.Entry.GetType.spec (GF := GF) (hG := hG))
-    (hAEN : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links bucketPred)
+    (hAEN : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) links bucketPred qo)
     (hSet1 : EtcdServer.setAppliedIndex.spec (GF := GF) (hG := hG))
     (hSet2 : EtcdServer.setTerm.spec (GF := GF) (hG := hG))
     (hMU : pbutil.MustUnmarshalMessage.spec (GF := GF) (hG := hG))
@@ -1537,7 +1543,7 @@ theorem EtcdServer.apply.wp_proofAt
     [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG)) :
-    EtcdServer.apply.spec (GF := GF) (hG := hG) links bucketPred := by
+    EtcdServer.apply.spec (GF := GF) (hG := hG) links bucketPred qo := by
   have hOn := EtcdServer.apply.wp_proofOnAt links bucketPred ops hDebug hInt hU64 hStr hCI hSAI hSCI hGI hGT hGTy hAEN hSet1 hSet2 hMU hACC hId hMem hPers hReach
   intro s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr k0 kv rp A γp dv w g sa rt hany
   cases hm : E.authMode with

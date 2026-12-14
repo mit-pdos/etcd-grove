@@ -6,6 +6,7 @@ and the server's own interfaces (`isRaftStatus`, `isSnapshotServer`).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyNames
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.LessorDerive
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
@@ -589,17 +590,17 @@ theorem snap_isConsistentIndexer
   isplitr
   · ipureintro; rfl
   iintro !> %C %x %HC
-  obtain ⟨cst, cb, crt, hC, hcp, hld, hx⟩ := HC
+  obtain ⟨cq, cst, cb, crt, hC, hcp, hld, hx⟩ := HC
   subst hC hx
   iintro %Φ' !> Hpre HΦ'
   iapply (wp_wand (Φ := fun w => iprop((
-      iprop(applyThread γ cst ∗ applyBackend γ ci cb ∗ ciRaftTerm γ.ci crt) -∗ Φ' #(ciEff γ cst.k)) ∗
-      (⌜w = #(ciEff γ cst.k)⌝ ∗ applyThread γ cst ∗ applyBackend γ ci cb ∗ ciRaftTerm γ.ci crt))))
+      iprop(applyThreadQ γ cq cst ∗ applyBackend γ ci cb ∗ ciRaftTerm γ.ci crt) -∗ Φ' #(ciEff γ cst.k)) ∗
+      (⌜w = #(ciEff γ cst.k)⌝ ∗ applyThreadQ γ cq cst ∗ applyBackend γ ci cb ∗ ciRaftTerm γ.ci crt))))
     $$ [Hpre HΦ']
   · iapply (wp_frame_step_l' (by rfl) Std.LawfulSet.subset_refl)
     iframe HΦ'
     icases Hpre with ⟨Hcst, Hcb, Hcrt⟩
-    iapply (wp_ci_get (Rw := TRow.triv) hCIg (srvCIP cl γ.reg γ.dn) γ ci cb crt cst hcp Lk
+    iapply (wp_ci_getQ (Rw := TRow.triv) hCIg (srvCIP cl γ.reg γ.dn) γ cq ci cb crt cst hcp Lk
       hMove) $$ [Hcst Hcb Hcrt]
     · iframe Hcipkg Hcons HisCI; iframe Hcst Hcb Hcrt
       ileft; ipureintro; exact stLoaded_self_k0 γ cst hld

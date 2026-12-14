@@ -974,8 +974,8 @@ with the backend's owner share (`applyBackend`), as `wp_ci_get` takes them, and 
 returns there (`ciEff γ st.k`; C1's A2, 2026-10-28); the environment's `E.ciC`. (keepfix (c) step 1,
 2026-11-28) With the apply thread's mirror of the raft term field, which `wp_ci_get` takes and gives back. -/
 def srvCiC (γ : ApplyNames) (ci : Loc) (C : IProp GF) (x : w64) : Prop :=
-  ∃ (st : ApplyState) (b : GoInterface) (rt : w64),
-    C = iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt) ∧ st.pending = false ∧
+  ∃ (q : Qp) (st : ApplyState) (b : GoInterface) (rt : w64),
+    C = iprop(applyThreadQ γ q st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt) ∧ st.pending = false ∧
       stLoaded γ st = st ∧ x = ciEff γ st.k
 
 /-- The real backend `be` as the server's `s.be` holds it. -/
@@ -2651,24 +2651,26 @@ hook's run from its contract, at the names' mode**, for a caller holding the bat
 `γ.rd = true` the run lends the batch lock holder's read (`BL = apply.bkRd d`), which the contract takes at `b`'s
 location (`b = srvBeIface d.be`) and the physical names' backend (4a's pins `γ.ph.bn = d.γB`, `γ.ph.bP = d.P`); at
 `γ.rd = false` the contract lends nothing and the run frames any `BL` through. -/
-theorem hookSpec_run (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (lw : GName) (f : GoFunc)
+theorem hookSpec_runOpt (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (lw : GName) (f : GoFunc)
     (d : mvcc.KBReal) (st : ApplyState) (i t rt : w64) (b : GoInterface) (U : IProp GF)
     (BL : Loc → backend.RView → IProp GF) (hf : f ≠ func.nil)
-    (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d) :
+    (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d)
+    (qo : Option Qp) :
     hookSpec γ ci cl TM lw #f ⊢
       mvcc.api.hookRun (batchLockInv γ TM) f
-        iprop(applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+        iprop(applyThreadOpt γ qo st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
           ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
             uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ srvCITriple0 cl i t rt ∗ U)
-        iprop(hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
+        iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := i, pending := true } ∗
           ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ U)
         BL := by
+  simp only [applyThreadOpt_eq_Q]
   cases hr : γ.rd
   · iintro #Hhook
     iapply mvcc.api.hookRun_lend
     iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ hf)
     iunfold hookSpec at Hhook
-    ihave #Hh := Hhook $$ %st %i %t %rt %b %Loc.null %Loc.null %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
+    ihave #Hh := Hhook $$ %(qo.getD (1 : Qp).half) %st %i %t %rt %b %Loc.null %Loc.null %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
     rw [rdHeld_false γ γ.ph.bn γ.ph.bP Loc.null Loc.null _ hr]
     imodintro
     iintro %Φ !> ⟨HP, Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩ HΦ
@@ -2689,7 +2691,7 @@ theorem hookSpec_run (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI �
     iintro #Hhook
     iunfold hookSpec at Hhook
     iintro !> %rtx %rv %Φ !> ⟨HP, ⟨Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩, Hbl⟩ HΦ
-    ihave #Hh := Hhook $$ %st %i %t %rt %b %d.be %rtx %rv
+    ihave #Hh := Hhook $$ %(qo.getD (1 : Qp).half) %st %i %t %rt %b %d.be %rtx %rv
     rw [rdHeld_true γ γ.ph.bn γ.ph.bP d.be rtx rv hr, hn, hp]
     iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl Hbl] [Hu HΦ]
     · iframe HP Hst Happ Hrtm Hbe Hl Hct Hbl
@@ -2698,6 +2700,21 @@ theorem hookSpec_run (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI �
     iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, Hbl⟩
     iapply HΦ
     iframe Hdone Hst Happ Hrtm Hbe Hl Hu Hbl
+
+/-- `hookSpec_runOpt` at the default share. -/
+theorem hookSpec_run (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (lw : GName) (f : GoFunc)
+    (d : mvcc.KBReal) (st : ApplyState) (i t rt : w64) (b : GoInterface) (U : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) (hf : f ≠ func.nil)
+    (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d) :
+    hookSpec γ ci cl TM lw #f ⊢
+      mvcc.api.hookRun (batchLockInv γ TM) f
+        iprop(applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+          ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
+            uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ srvCITriple0 cl i t rt ∗ U)
+        iprop(hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ U)
+        BL :=
+  hookSpec_runOpt γ ci cl TM lw f d st i t rt b U BL hf hrd none
 
 end defs_lc
 
