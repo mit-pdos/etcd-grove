@@ -54076,3 +54076,23 @@ Decision: recorded (lead rules: no approval for untrusted changes).
   4. The U/R cores call the arms at `pw := True` until their own F proofs.
 - Untrusted (defs/proof tier, I-S). No axiom, trusted text or final statement moves.
 Decision: recorded (lead rules: no approval for untrusted changes).
+
+### 2026-12-13 · I-S · The U/R crash cores freeze the floor at the crashed WAL's evidence; `Holes.floorCore` goes (WAL lead 88; lead 87's step 1)
+
+- **Defect:** `crashCoreUF.law`/`crashCoreRF.law` are premises (`Holes.floorCore`): the U/R cores
+  (`dataStoreB_crashCoreU_q`, `dataStoreB_crashCoreR`) call the arms at `pw := True` and drop their `floorRet`; the rest
+  arm (`bornRest_crashU`) and `bornROpen_crash`'s lost-create outcome hold no floor at all. Beside the crashed WAL
+  (`noRecord w'`, `.made md [] 0`) the promised evidence `walSyncedIn (walOf w')` is false, so the floor must be `0`.
+- **Change:**
+  1. `walLbF_freeze_zero`/`walLbF_freeze_wand` also return `□ (floorNz γf -∗ False)`: `walPinPend_set0`'s
+     `□ (walPinNz γf -∗ False)` for the handed arm, `walBootPin_agree` and `hw0` for the boot arm.
+  2. `crashCoreUF.law`, `crashCoreRF.law` and the two cores take that wand as a last premise (after `crashed`);
+     `walDataB_crashU/R/L` pass it.
+  3. `bornRest_crashU` also returns the floor authority it held (`∃ f, floorAuth γf f`); `bornROpen_crash`'s lost-create
+     outcome also returns its floor authority and `recRowB` (both were dropped).
+  4. `floorRet_freezeZero` (I-S): the HN-refuting wand, `rmLiveB → pw`, `floorAuth γf f`, `recRowB` and kept images
+     give `floorRet γf d' pw` at `f = 0`.
+  5. The cores call the arms at `pw := walSyncedIn (walOf w')` with `floorPw` from the wand and `rmLiveB_pw`.
+  6. `crashCoreUF_law_holds`, `crashCoreRF_law_holds`; `Holes.floorCore` is deleted and `realR_hyps` passes them.
+- Untrusted (defs/proof tier, I-S). No axiom, trusted text or final statement moves; theorem A loses a premise.
+Decision: recorded (lead rules: no approval for untrusted changes).
