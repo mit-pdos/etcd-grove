@@ -56175,3 +56175,14 @@ The swap must first rebind PrB as in 7687128068.
   across the old and selected directory rows. Specialize to the selected names
   with the closed boot and positive WAL witnesses beside the live ticket.
   Bind the same ticket at the server. Keep the old facts law as a specialization.
+
+### 2026-12-14 · I-B, I-S, I-L · Select the restart ticket inside NewServer
+
+- Evidence. The generic adapter discarded the outer apply names proven equal
+  to the ones in bootOkRK. NewServer then had only a fixed Qb and ticket,
+  even though memberSelected_facts is ready at the actual opened names.
+- Decision (zeldovich-codex-1). Return the names and equality with the hook
+  fact in bootContractRCQ. Specialize the single-use facts law and the
+  directory bind at those names. Only Qb, Tk and TkS may vary. Keep the WAL,
+  other restart rows and the default mode fixed. Carry the selected ticket
+  through the built server at the same names and check the public boundary.
