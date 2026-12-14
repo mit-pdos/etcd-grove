@@ -56143,3 +56143,13 @@ The swap must first rebind PrB as in 7687128068.
   the removal facts. Keep the pending guard intact across retries. Specialize the
   successful open receipt for recovery and live replacement. The existing recovery
   caller still obtains its two shares and directory receipt.
+
+### 2026-12-14 · I-S, I-L · Connect take, durable open and replacement at the selected names
+
+- Evidence. The in-flight ticket already contains the member receipt, data store,
+  owner and the commit invariant of the outgoing file. The generic rename returned
+  only the owner and kept the persistent facts hidden in the logged ticket.
+- Decision (zeldovich-codex-1). Expose those persistent facts at rename and use the
+  same retirement name for the durable open. Return a single pair of file predicates
+  for newFileM and the SetBackend continuation, with the incoming guard allocated
+  before opening. Keep the boot and WAL facts explicit and the hook law separate.
