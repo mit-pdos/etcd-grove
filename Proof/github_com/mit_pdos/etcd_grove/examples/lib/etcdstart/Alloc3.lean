@@ -104,7 +104,7 @@ theorem srvRdCtxInv_reg (γ : SrvRaft) (r : GName) (issued : GName) :
 cluster's names `γ` with the member's own storage registry `reg` (2026-10-27, the server port: the
 server's `SrvRaft` names one registry, and each member's `bootstrap` joins its own; the cluster's
 invariants do not read it, so they hold at `{γ with reg}` as at `γ`). -/
-theorem memberBoot_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
+theorem memberBoot_ofK {N : Prop} (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
     (issued cnt wn fs gen : GName) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (id : w64) (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (cok rev : GName) (x : GName)
     (Hx : x = γs.slog)
@@ -116,7 +116,7 @@ theorem memberBoot_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (r
     -- (lease-mono3, 2026-11-06, Scope §1) the cluster's lease mode `lm`; (step 2, 2026-11-14;
     -- until then `lm ≠ .revocable`) in the revocable mode the member's prefix one of the cluster's
     -- grant prefixes, which meet their condition (`kvPfxOk`)
-    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
+    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm N)
     (Hklg : γk.lm = lm) (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps)
     (hpo : kvPfxOk γk)
     (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
@@ -144,7 +144,7 @@ theorem memberBoot_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (r
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk ∧ ρ.ids.gen = γk.ids.gen⌝ ∗
         memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
-          lm lt := by
+          lm lt N := by
   subst Hx
   iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv #Hkvp ⟨Hp, #Hkf, Hnb, Hsd⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi Hsp
   ihave #Hkv' := kvInv_reg γ reg γk $$ Hkv
@@ -206,7 +206,7 @@ theorem memberBoot_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (r
   iexact H0'
 
 /-- **`memberBoot` from the allocations, at the prefix's first key** (`memberBoot_ofK` at the incarnation `0`). -/
-theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
+theorem memberBoot_of {N : Prop} (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
     (issued cnt wn fs gen : GName) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (id : w64) (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (cok rev : GName) (x : GName)
     (Hx : x = γs.slog)
@@ -218,7 +218,7 @@ theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (re
     -- (lease-mono3, 2026-11-06, Scope §1) the cluster's lease mode `lm`; (step 2, 2026-11-14;
     -- until then `lm ≠ .revocable`) in the revocable mode the member's prefix one of the cluster's
     -- grant prefixes, which meet their condition (`kvPfxOk`)
-    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
+    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm N)
     (Hklg : γk.lm = lm) (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps)
     (hpo : kvPfxOk γk)
     (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
@@ -246,7 +246,7 @@ theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (re
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
         memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
-          lm lt := by
+          lm lt N := by
   iintro #H1 #H2 #H3 #H4 #H5 #H6 #H7 Hs Hw Hr Hi Hc Hv #Hp Hsp
   imod (memberBoot_ofK γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen Hc0 Hch
     Hlog Hau Hvs lm hrun Hklg hpfx hpo HΦ Hns 0 lt Hlt) $$ H1 H2 H3 H4 H5 H6 H7 Hs Hw Hr Hi Hc Hv Hp Hsp with ⟨%ρ, %Hρ, Hmb⟩

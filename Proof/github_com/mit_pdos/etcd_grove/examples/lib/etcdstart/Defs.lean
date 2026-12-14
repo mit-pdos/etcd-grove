@@ -309,7 +309,7 @@ lease-expiry plan's X2, 2026-11-04, the user's (a)) the member's lease mode `m` 
 mode of its lease subsystem's sealed premise (`lease.runCfg`), which each example picks. -/
 def memberBoot (γ : SrvRaft) (ctxs : List (List w8))
     (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64)
-    (m : lease.Mode := .none) (lt : LeaseTimeNames := {}) : IProp GF :=
+    (m : lease.Mode := .none) (lt : LeaseTimeNames := {}) (N : Prop := lease.leasesNoExpiry) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧
@@ -320,7 +320,7 @@ def memberBoot (γ : SrvRaft) (ctxs : List (List w8))
       -- (2026-11-02, the lease-grant plan's D2) `NewServer`'s premise on a cluster that grants
       -- leases (the open cases, `srvGrantOpen`): `alloc1`'s names grant none; (2026-11-04, the
       -- lease-expiry plan's Part C) as the lease subsystem's sealed premise, (X2) at the mode `m`
-      lease.runCfg (GF := GF) ρ.rd.kv.lm m ∧
+      lease.runCfg (GF := GF) ρ.rd.kv.lm m N ∧
       -- (no-mode N3 m5a) the deployment's auth setting off (the server runs at auth on, `NewServer.specG`;
       -- its store stays disabled, the KV invariant's `au = false → noAuthEnable`)
       ρ.rd.kv.au = false ∧
@@ -650,7 +650,7 @@ enabled and the KV invariant in the mode `on` from the auth store's start state 
 `srvAuthSt0`). -/
 def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
     (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64)
-    (m : lease.Mode := .none) (lt : LeaseTimeNames := {}) : IProp GF :=
+    (m : lease.Mode := .none) (lt : LeaseTimeNames := {}) (N : Prop := lease.leasesNoExpiry) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧
@@ -662,10 +662,10 @@ def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
       -- leases (the open cases, `srvGrantOpen`): `alloc1`'s names grant none; (2026-11-04, the
       -- lease-expiry plan's Part C) as the lease subsystem's sealed premise, (auth-lease S4,
       -- 2026-11-16, Draft D8) at the mode `m`
-      lease.runCfg (GF := GF) ρ.rd.kv.lm m ∧
+      lease.runCfg (GF := GF) ρ.rd.kv.lm m N ∧
       -- (auth-lease S4, D8; until then `ρ.rd.kv.lg = false`, "auth on grants none") `lease.bootCfg`'s
       -- auth row (auth-lease S3c): with auth on, in the revocable mode no lease expires
-      (m = .revocable → lease.leasesNoExpiry) ∧
+      (m = .revocable → N) ∧
       -- (no-mode N3 m5a) an auth-on deployment (`KVNames.au`)
       ρ.rd.kv.au = true ∧
       -- (#90 pg3) the lease timing constants `lt`'s (`memberBoot`'s)

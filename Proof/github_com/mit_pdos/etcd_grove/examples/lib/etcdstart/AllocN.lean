@@ -517,7 +517,7 @@ theorem idPfxInv_of_tokOrInv (gen : GName) (p : w64) (E : CoPset) :
 machine; `memberBoot_of` over `clusterFacts` and `memberSlice`): with `proto.Marshal`'s contract at its
 heap (`nodeBoot_of_G`), its prefix's facts' invariant allocated here (`idPfxInv_alloc`). At any mask `E`
 (P4-20): it only allocates. -/
-theorem memberBoot_of_sliceK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
+theorem memberBoot_of_sliceK {N : Prop} (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
     (reg : GName) (issued cnt wn fs gen : GName) (γk : KVNames)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (id : w64) (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (cok rev : GName) (x : GName)
@@ -526,7 +526,7 @@ theorem memberBoot_of_sliceK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w
     (Hgen : γk.ids.gen = gen) (Hc0 : γk.c0 = W64 0)
     (Hch : γk.ch0 = apply.alarmChain true false false) (Hlog : γk.log0 = [[], []]) (Hau : γk.au = false)
     (Hvs : γ.vs = ps)
-    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
+    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm N)
     (Hklg : γk.lm = lm) (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps)
     (hpo : kvPfxOk γk)
     (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
@@ -540,7 +540,7 @@ theorem memberBoot_of_sliceK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk ∧ ρ.ids.gen = γk.ids.gen⌝ ∗
         memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
-          lm lt := by
+          lm lt N := by
   letI := srvAnyStor (GF := GF)
   rw [clusterFacts]
   iintro #Hm #Hf Hs Hsp
@@ -557,7 +557,7 @@ theorem memberBoot_of_sliceK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w
   iframe Hp Hkf Hnb' Hrs Hsd
 
 /-- **A member's `memberBoot` from its first slice** (`memberBoot_of_sliceK` at the first key). -/
-theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
+theorem memberBoot_of_slice {N : Prop} (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
     (reg : GName) (issued cnt wn fs gen : GName) (γk : KVNames)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (id : w64) (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (cok rev : GName) (x : GName)
@@ -566,7 +566,7 @@ theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8
     (Hgen : γk.ids.gen = gen) (Hc0 : γk.c0 = W64 0)
     (Hch : γk.ch0 = apply.alarmChain true false false) (Hlog : γk.log0 = [[], []]) (Hau : γk.au = false)
     (Hvs : γ.vs = ps)
-    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
+    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm N)
     (Hklg : γk.lm = lm) (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps)
     (hpo : kvPfxOk γk)
     (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
@@ -580,7 +580,7 @@ theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
         memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
-          lm lt := by
+          lm lt N := by
   iintro #Hm #Hf Hs Hsp
   ihave Hs := memberSlice_K $$ Hs
   imod (memberBoot_of_sliceK γ ps ctxs bl reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen
@@ -594,7 +594,7 @@ theorem memberBoot_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8
 /-- **A member's `memberBootOn` from the cluster's facts and its slice, auth on** (F7 S2, 2026-11-26;
 `memberBoot_of_slice`'s, over `memberBootOn_ofMC`): the facts at `on = true` (`kvInv`),
 and in the revocable mode no lease expiring (`lease.bootCfg`'s auth row). -/
-theorem memberBootOn_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
+theorem memberBootOn_of_slice {N : Prop} (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (bl : List EntryM)
     (reg : GName) (issued cnt wn fs gen : GName) (γk : KVNames)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (id : w64) (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (cok rev : GName) (x : GName)
@@ -603,8 +603,8 @@ theorem memberBootOn_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List 
     (Hgen : γk.ids.gen = gen) (Hc0 : γk.c0 = W64 0)
     (Hch : γk.ch0 = apply.alarmChain true false false) (Hlog : γk.log0 = [[], []])
     (Hvs : γ.vs = ps)
-    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
-    (hne : lm = .revocable → lease.leasesNoExpiry) (Hklg : γk.lm = lm)
+    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm N)
+    (hne : lm = .revocable → N) (Hklg : γk.lm = lm)
     (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk)
     (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
     (Hau : γk.au = true)
@@ -618,7 +618,7 @@ theorem memberBootOn_of_slice (γ : SrvRaft) (ps : List w64) (ctxs : List (List 
         ρ.rd.kv.log0 = γk.log0 ∧ ρ.rd.kv.hist = γk.hist ∧
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩ ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
         memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id
-          lm lt := by
+          lm lt N := by
   letI := srvAnyStor (GF := GF)
   rw [clusterFacts]
   iintro #Hm #Hf Hs Hsp

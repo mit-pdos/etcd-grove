@@ -63,7 +63,7 @@ mode `none`): at the cluster's names `γ` with the member's own storage registry
 revocable mode the member's prefix one of the cluster's grant prefixes, which meet their condition
 (`kvPfxOk`), and no lease expiring (`lease.bootCfg`'s auth row); (F7 S2, 2026-11-26) the read names' KV names `kvSame` and `kvCongr` to the
 cluster's (what `Serve_dist` takes; `srvMemberBootOn_alloc`'s `kvCongr`). -/
-theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
+theorem memberBootOn_ofMC {N : Prop} (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
     (issued cnt wn fs gen : GName) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (id : w64) (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (cok rev : GName) (x : GName)
     (Hx : x = γs.slog)
@@ -72,8 +72,8 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     (Hc0 : γk.c0 = W64 0)
     (Hch : γk.ch0 = apply.alarmChain true false false) (Hlog : γk.log0 = [[], []])
     (Hvs : γ.vs = ps)
-    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
-    (hne : lm = .revocable → lease.leasesNoExpiry) (Hklm : γk.lm = lm)
+    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm N)
+    (hne : lm = .revocable → N) (Hklm : γk.lm = lm)
     (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk)
     (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
     (Hau : γk.au = true)
@@ -99,7 +99,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ ρ.rd.kv.hist = γk.hist ∧
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩ ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
-        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id lm lt := by
+        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id lm lt N := by
   subst Hx
   iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv #Hkvp ⟨Hp, #Hkf, Hnb, Hsd⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi Hsp
   ihave #Hkv' := kvInvOn_reg γ reg γk $$ Hkv
@@ -152,7 +152,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
 
 /-- **`memberBootOn` from the allocations, at the lease mode `lm`** (`memberBootOn_ofMC` without its
 `kvSame`/`kvCongr`, F7 S2, 2026-11-26). -/
-theorem memberBootOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
+theorem memberBootOn_ofM {N : Prop} (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
     (issued cnt wn fs gen : GName) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (id : w64) (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (cok rev : GName) (x : GName)
     (Hx : x = γs.slog)
@@ -161,8 +161,8 @@ theorem memberBootOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
     (Hc0 : γk.c0 = W64 0)
     (Hch : γk.ch0 = apply.alarmChain true false false) (Hlog : γk.log0 = [[], []])
     (Hvs : γ.vs = ps)
-    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
-    (hne : lm = .revocable → lease.leasesNoExpiry) (Hklm : γk.lm = lm)
+    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm N)
+    (hne : lm = .revocable → N) (Hklm : γk.lm = lm)
     (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk)
     (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
     (Hau : γk.au = true)
@@ -188,7 +188,7 @@ theorem memberBootOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ ρ.rd.kv.hist = γk.hist ∧
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩⌝ ∗
-        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id lm lt := by
+        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id lm lt N := by
   iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv #Hkvp Hm Hw Hg Hi Hc Hr #Hpi Hsp
   imod (memberBootOn_ofMC γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen
       Hc0 Hch Hlog Hvs lm hrun hne Hklm hpfx hpo HΦ Hau lt Hlt) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hkvp Hm Hw Hg Hi Hc Hr Hpi Hsp
