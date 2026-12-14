@@ -632,25 +632,21 @@ theorem ciKitOk_savedFresh (g lw : GName) (q : Qp) :
     iapply next_entry_savedFreshAt g lw cl greg gdn i t rt
     iframe Hp Ht
 
-/-- I-L, I-B. Post-publication `ciTripKit` for z4's `applyAll` (`d07ea98deb3`) at `freshCITriple lw`:
-combines `ciTripKit_saved` (from `rnMirrorA0`) with `srvLatePub lw γr E` (already `#Hlp` in `srvBuiltGF`/`isServerM`). -/
-theorem ciTripKit_savedFresh (γn : RNNames GF) (γ : ApplyNames) (st : ApplyState) (rtm : w64) (m : Nat)
-    (lw : GName) (γr : ReadNames) (E : apply.AEnv GF)
-    (hle : st.k = W64 0 → γ.m0.1 ≠ W64 0 → uint.Z γ.m0.1 ≤ (γn.a0.length : Int)) :
+/-- I-L, I-B. Post-publication `ciTripKit` for z4's C3 `applyAll`/`run` (`a71c153e703`/`2eebb2763a0`) at
+`freshCITriple lw`: combines `ciTripKit_saved` (from `rnMirrorA0`) with `srvLatePub lw γr E` (already `#Hlp`
+in `srvBuiltGF`/`isServerM`), with no `γ`, `st`, or boot bound. -/
+theorem ciTripKit_savedFresh (γn : RNNames GF) (rtm : w64) (m : Nat)
+    (lw : GName) (γr : ReadNames) (E : apply.AEnv GF) :
     rnMirrorA0 γn rtm m ∗ srvLatePub lw γr E ⊢
-      ciTripKit (freshCITriple lw γn.node.cl) γn.node.cl γ st γn rtm := by
+      ciTripKit (freshCITriple lw γn.node.cl) γn.node.cl γn rtm := by
   iintro ⟨#Hmir, #Hlp⟩
   ihave #Hpub := srvLatePub_latePublished lw γr E $$ Hlp
-  ihave #Hkit := ciTripKit_saved γn γ st rtm m hle $$ Hmir
+  ihave #Hkit := ciTripKit_saved γn rtm m $$ Hmir
   iunfold ciTripKit at Hkit
-  icases Hkit with ⟨%B0, %hB0, #Hup⟩
   iunfold ciTripKit
-  iexists B0
-  isplitr
-  · ipureintro; exact hB0
   imodintro
   iintro %rt %n #Hr %hrt
-  ihave #Hup' := Hup $$ %rt %n Hr %hrt
+  ihave #Hup' := Hkit $$ %rt %n Hr %hrt
   iunfold ciTripUpTo at Hup'
   iunfold ciTripUpTo
   imodintro
@@ -662,6 +658,18 @@ theorem ciTripKit_savedFresh (γn : RNNames GF) (γ : ApplyNames) (st : ApplySta
   ihave #Ht := Hat $$ %t Hp
   iunfold freshCITriple
   iframe Ht Hpub
+
+/-- I-L, I-B. Fresh-path D1 law (b) reload (`#7700650506`): combines `ciSaved_reload_rtOk` with
+`srvLatePub_latePublished` (already `#HlpS` in `SnapApplyWalk`). -/
+theorem ciSavedFreshAt_reload_rtOk (g lw : GName) (γn : RNNames GF) (greg gdn : GName) (j tI rt : w64)
+    (n : Nat) (γr : ReadNames) (E : apply.AEnv GF) (hrt : rt ≠ W64 0) (hj : uint.nat j ≤ n) :
+    □ srvCIPair (GF := GF) γn.node.cl j tI ∗ rnRtOk γn rt n ∗ srvLatePub lw γr E ⊢
+      ciSavedFreshAt g lw γn.node.cl greg gdn j tI rt := by
+  iintro ⟨#Hp, #Hr, #Hlp⟩
+  iunfold ciSavedFreshAt
+  isplitr
+  · iapply (ciSaved_reload_rtOk g γn greg gdn j tI rt n hrt hj); iframe Hp Hr
+  · iright; iapply (srvLatePub_latePublished lw γr E); iexact Hlp
 
 /-- I-L, I-B. Projection from `ciSavedFreshAt` to `srvCIP` (discharges `hCP` for z4's C1/C2 callers). -/
 theorem ciSavedFreshAt_srvCIP (g lw : GName) (cl : Cluster) (greg gdn : GName) (k t rt : w64) :
@@ -728,6 +736,72 @@ theorem ciRaiseKit_savedFresh_zero (g lw : GName) (greg gdn : GName) (γn : RNNa
   apply ciRaiseKit_savedFresh g lw greg gdn γn rtm (W64 0)
   have h0 : uint.Z (W64 0) = 0 := by word
   omega
+
+/-- I-L, I-B. Fresh-path C3 mirror row (`applyResRL`'s `MirK`) pairing `savedMirK g` with `latePublished lw`. -/
+def savedFreshMirK (g lw : GName) (γn : RNNames GF) (rt : w64) (n : Nat) : IProp GF :=
+  iprop(savedMirK g γn rt n ∗ latePublished lw)
+
+instance savedFreshMirK_persistent (g lw : GName) (γn : RNNames GF) (rt : w64) (n : Nat) :
+    Persistent (savedFreshMirK (GF := GF) g lw γn rt n) := by
+  unfold savedFreshMirK; infer_instance
+
+/-- I-L, I-B. Fresh-boot seed for `savedFreshMirK` at `A = []`, `γn.a0 = []`, `γn.t0 = 0` from `bootSeal g 0`
+and `srvLatePub lw γr E`. -/
+theorem savedFreshMirK_seed_fresh (g lw : GName) (γn : RNNames GF) (γr : ReadNames) (E : apply.AEnv GF)
+    (ha0 : γn.a0 = []) (ht0 : γn.t0 = W64 0) :
+    rnLoopTok γn [] ∗ bootSeal g (W64 0) ∗ srvLatePub lw γr E ⊢
+      rnLoopTok γn [] ∗ savedFreshMirK g lw γn (W64 0) 0 := by
+  iintro ⟨Hloop, #Hseal, #Hlp⟩
+  ihave #Hpub := srvLatePub_latePublished lw γr E $$ Hlp
+  have hlen : γn.a0.length = 0 := by rw [ha0]; rfl
+  have hpos : 0 < max ([] : List EntryModel).length γn.a0.length → γn.t0 ≠ W64 0 := by
+    rw [hlen]; simp
+  have h0 : uint.Z (W64 0) ≤ (γn.a0.length : Int) := by
+    have : uint.Z (W64 0) = 0 := by word
+    omega
+  icases savedMirK_seed g γn [] (W64 0) hpos h0 $$ [Hloop] with ⟨Hloop, #Hmir⟩
+  · iframe Hloop Hseal; ileft; ipureintro; exact hlen
+  iframe Hloop
+  iunfold savedFreshMirK
+  rw [← ht0]
+  iframe Hmir Hpub
+
+/-- I-L, I-B. Fresh-path `run_job_body` `hKit` at `CIPc := ciSavedFreshAt g lw`, `Tripc := freshCITriple lw`. -/
+theorem savedFreshMirK_kit (g lw : GName) (greg gdn : GName) (γn : RNNames GF) (rtm : w64) (n : Nat) :
+    savedFreshMirK (GF := GF) g lw γn rtm n ⊢
+      ciTripKit (freshCITriple lw γn.node.cl) γn.node.cl γn rtm ∗
+      ciRaiseKit (ciSavedFreshAt g lw γn.node.cl greg gdn) γn rtm := by
+  unfold savedFreshMirK
+  iintro ⟨#Hm, #Hpub⟩
+  iunfold savedMirK at Hm
+  icases Hm with ⟨#Hmir, %opened, %ha0, #Hseal⟩
+  isplitr
+  · ihave #Hkit := ciTripKit_saved γn rtm n $$ Hmir
+    iunfold ciTripKit at Hkit
+    iunfold ciTripKit
+    imodintro
+    iintro %rt %m #Hr %hrt
+    ihave #Hup := Hkit $$ %rt %m Hr %hrt
+    iunfold ciTripUpTo at Hup
+    iunfold ciTripUpTo
+    imodintro
+    iintro %i %hi
+    ihave #Hat := Hup $$ %i %hi
+    iunfold ciTripAt at Hat
+    iunfold ciTripAt
+    iintro %t #Hp
+    ihave #Ht := Hat $$ %t Hp
+    iunfold freshCITriple
+    iframe Ht Hpub
+  · iapply (ciRaiseKit_savedFresh g lw greg gdn γn rtm opened ha0); iexact Hseal
+
+/-- I-L, I-B. Fresh-path `run_job_body` `hNext` preserving `savedFreshMirK`. -/
+theorem savedFreshMirK_next (g lw : GName) (γn : RNNames GF) (old r : w64) (m n : Nat) :
+    savedFreshMirK (GF := GF) g lw γn old m ∗ rnRtOk γn r n ⊢ savedFreshMirK g lw γn (rtMax old r) n := by
+  unfold savedFreshMirK
+  iintro ⟨⟨#Hm, #Hpub⟩, #Hr⟩
+  ihave #Hm' := savedMirK_next g γn old r m n $$ [$Hm $Hr]
+  iframe Hm' Hpub
 
 /-- I-L, I-B. Loading an initial zero (`γ.m0.1 = 0`, unloaded `st.k = 0`) under `ciSavedFresh g lw cl γ`:
 connects directly without requiring `latePublished lw`. -/
