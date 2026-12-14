@@ -133,7 +133,7 @@ theorem snap_backendOptsOk {γL : GName}
     #Hvcn, #Hlinv, #Hmtc, #HtPin⟩
   iunfold apply.backendOptsOk
   simp only [snapE_kv, snapE_γ, snapE_Pk, snapE_f, snapE_BkTie, snapE_RD, snapE_authMode, snapE_FS,
-    snapE_ciC, snapE_RO, snapE_RW]
+    snapE_ciC, snapE_RO, snapE_RW, snapE_PrB]
   rw [Hu1, Hu2, Hu3, Hu4, Hu5, Hu6, Hu7, Hu8, Hu9]
   isplitr
   · iapply snap_lg_nn s γ ci TM E ρ γr lg Lk $$ [$HS $Hlg]

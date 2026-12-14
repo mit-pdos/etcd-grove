@@ -68,69 +68,72 @@ post-lock hook `g`, the consistent index's resources at `γ'`, and the rest buck
 write right of the new backend `γB` with the server's objects on its real backend `be`
 (`srvObjsOn`; (I-R; D67 lead 21) the write right unissued, `False`, as `srvEnvOk`). (Strict M1, 2026-11-06: the store is restored in place, its handle and names `E.γ`
 kept; until then the store's names at the restored physical names `p'`.) (B3, 2026-12-06) The new backend's
-lend token's name `γL`, fresh at `Restore` (d6 §13.12.1, G2). -/
+lend token's name `γL`, fresh at `Restore` (d6 §13.12.1, G2). (I-L; D67 lead 27, codex-1 #92 7687128068) The new
+backend's contract predicate `Pr` (`PrB`), rebound at the swap, not inherited: `True` on the uninstalled path. -/
 def snapE (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci : Loc)
     (d' : mvcc.KBReal) (g : GoFunc) (γB : backend.BNames) (al ast lp cl be : Loc) (U : w64 → Option (List GoString))
-    (γL : GName) :
+    (γL : GName) (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     apply.AEnv GF :=
   E.onBe (srvBkTie d') (fun _ => batchLockInv γ' TM') g (srvCiC γ' ci)
     (srvRestOwnH E.authMode γB cl (srvObjsOn al ast lp cl be U)) iprop(False) γL
-    γ'.ph.ck d'.γB.okf
+    γ'.ph.ck d'.γB.okf (fun _ => Pr)
 
 section snapE
 variable (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci : Loc)
   (d' : mvcc.KBReal) (g : GoFunc) (γB : backend.BNames) (al ast lp cl be : Loc) (U : w64 → Option (List GoString))
-  (γL : GName)
+  (γL : GName) (Pr : GMap GoString backend.BktData → IProp GF)
 
-@[simp] theorem snapE_kv : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).kv = E.kv := rfl
-@[simp] theorem snapE_γ : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).γ = E.γ := rfl
-@[simp] theorem snapE_γs : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).γs = E.γs := rfl
-@[simp] theorem snapE_Nx : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).Nx = E.Nx := rfl
-@[simp] theorem snapE_Cp : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).Cp = E.Cp := rfl
-@[simp] theorem snapE_win : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).win = E.win := rfl
-@[simp] theorem snapE_Wt : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).Wt = E.Wt := rfl
-@[simp] theorem snapE_stq : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).stq = E.stq := rfl
-@[simp] theorem snapE_NxT : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).NxT = E.NxT := rfl
+@[simp] theorem snapE_kv : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).kv = E.kv := rfl
+@[simp] theorem snapE_γ : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).γ = E.γ := rfl
+@[simp] theorem snapE_γs : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).γs = E.γs := rfl
+@[simp] theorem snapE_Nx : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).Nx = E.Nx := rfl
+@[simp] theorem snapE_Cp : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).Cp = E.Cp := rfl
+@[simp] theorem snapE_win : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).win = E.win := rfl
+@[simp] theorem snapE_Wt : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).Wt = E.Wt := rfl
+@[simp] theorem snapE_stq : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).stq = E.stq := rfl
+@[simp] theorem snapE_NxT : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).NxT = E.NxT := rfl
 @[simp] theorem snapE_Pk :
-    (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).Pk = fun _ => batchLockInv γ' TM' := rfl
+    (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).Pk = fun _ => batchLockInv γ' TM' := rfl
 @[simp] theorem snapE_BkTie :
-    (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).BkTie = srvBkTie d' := rfl
-@[simp] theorem snapE_f : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).f = g := rfl
-@[simp] theorem snapE_RD : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).RD = E.RD := rfl
+    (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).BkTie = srvBkTie d' := rfl
+@[simp] theorem snapE_f : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).f = g := rfl
+@[simp] theorem snapE_RD : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).RD = E.RD := rfl
 @[simp] theorem snapE_adminGate :
-    (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).adminGate = E.adminGate := rfl
-@[simp] theorem snapE_γrev : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).γrev = E.γrev := rfl
+    (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).adminGate = E.adminGate := rfl
+@[simp] theorem snapE_γrev : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).γrev = E.γrev := rfl
 @[simp] theorem snapE_authMode :
-    (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).authMode = E.authMode := rfl
+    (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).authMode = E.authMode := rfl
 @[simp] theorem snapE_authOn :
-    (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).authOn = E.authOn := rfl
-@[simp] theorem snapE_FS : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).FS = E.FS := rfl
-@[simp] theorem snapE_ciC : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).ciC = srvCiC γ' ci := rfl
-@[simp] theorem snapE_RO : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).RO =
+    (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).authOn = E.authOn := rfl
+@[simp] theorem snapE_FS : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).FS = E.FS := rfl
+@[simp] theorem snapE_ciC : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).ciC = srvCiC γ' ci := rfl
+@[simp] theorem snapE_RO : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).RO =
     srvRestOwnH E.authMode γB cl (srvObjsOn al ast lp cl be U) := rfl
-@[simp] theorem snapE_RW : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).RW = iprop(False) := rfl
-@[simp] theorem snapE_lg : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).lg = E.lg := rfl
-@[simp] theorem snapE_lm : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).lm = E.lm := rfl
-@[simp] theorem snapE_γbe : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).γbe = E.γbe := rfl
-@[simp] theorem snapE_γlv : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).γlv = E.γlv := rfl
-@[simp] theorem snapE_cret : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).cret = E.cret := rfl
-@[simp] theorem snapE_γl : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).γl = γL := rfl
+@[simp] theorem snapE_RW : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).RW = iprop(False) := rfl
+@[simp] theorem snapE_lg : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).lg = E.lg := rfl
+@[simp] theorem snapE_lm : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).lm = E.lm := rfl
+@[simp] theorem snapE_γbe : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).γbe = E.γbe := rfl
+@[simp] theorem snapE_γlv : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).γlv = E.γlv := rfl
+@[simp] theorem snapE_cret : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).cret = E.cret := rfl
+@[simp] theorem snapE_γl : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).γl = γL := rfl
+/-- (I-L; D67 lead 27) The new backend's contract predicate, rebound at the swap. -/
+@[simp] theorem snapE_PrB : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr).PrB = fun _ => Pr := rfl
 
 /-- **The step `applySnapshot` makes** is a `beSucc` (`srvSnapApplied`'s). -/
 theorem snapE_beSucc (γ : ApplyNames) (π0 : ApplyPhys) :
-    beSucc γ E (snapγ γ π0 γB) (snapE E (snapγ γ π0 γB) TM' ci d' g γB al ast lp cl be U γL) :=
-  ⟨rfl, _, _, _, _, _, _, _, _, _, rfl⟩
+    beSucc γ E (snapγ γ π0 γB) (snapE E (snapγ γ π0 γB) TM' ci d' g γB al ast lp cl be U γL Pr) :=
+  ⟨rfl, _, _, _, _, _, _, _, _, _, _, rfl⟩
 
 /-! What the server's view reads of the environment is its logical names', kept (`isServer`'s
 parts; step 2). -/
 
 theorem waitInv_snapE (w : GoInterface) (ρ : ReqNames) :
-    waitInv w ρ (snapE E γ' TM' ci d' g γB al ast lp cl be U γL) = waitInv w ρ E := rfl
+    waitInv w ρ (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr) = waitInv w ρ E := rfl
 
 /-- The server's KV invariants and atomics are the logical names' (strict M1: the store restored in
 place). -/
 theorem srvAtomics_snapE (s : Loc) (γr : ReadNames) :
-    srvAtomics (GF := GF) s (snapE E γ' TM' ci d' g γB al ast lp cl be U γL) γr = srvAtomics s E γr := rfl
+    srvAtomics (GF := GF) s (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr) γr = srvAtomics s E γr := rfl
 
 /-- **The server's atomics in the mode, at the snapshot's environment** (P6.2, 2026-11-03): off,
 `srvAtomics_snapE`; on, the KV invariants' tie to the store's history reads only the mode. (The mvcc
@@ -138,24 +141,24 @@ merge, 2026-11-06: the store restored in place, so the environment's KV parts ar
 then an entailment over the restored physical names `p'` and the compaction permit's names,
 `mvcc.crevPermIs_cperm`.) -/
 theorem srvAtomicsM_snapE (on : Bool) (s : Loc) (γr : ReadNames) :
-    srvAtomicsM (GF := GF) s (snapE E γ' TM' ci d' g γB al ast lp cl be U γL) γr =
+    srvAtomicsM (GF := GF) s (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr) γr =
       srvAtomicsM s E γr := by
   cases on <;> rfl
 
 theorem srvGenAt_snapE (s : Loc) (ρ : ReqNames) :
-    srvGenAt s (snapE E γ' TM' ci d' g γB al ast lp cl be U γL) ρ = srvGenAt s E ρ := rfl
+    srvGenAt s (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr) ρ = srvGenAt s E ρ := rfl
 
 /-- The revisions' authority is of the logical names (step 4). -/
 theorem revAuth_snapE (log : mvcc.Log) :
-    revAuth (snapE E γ' TM' ci d' g γB al ast lp cl be U γL) log = revAuth E log := rfl
+    revAuth (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr) log = revAuth E log := rfl
 
 /-- The write budget is of `γbe` (step 7). -/
 theorem srvWTPool_snapE (γp : WTNames) :
-    srvWTPool (snapE E γ' TM' ci d' g γB al ast lp cl be U γL) γp = srvWTPool E γp := rfl
+    srvWTPool (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr) γp = srvWTPool E γp := rfl
 
 /-- The apply thread's KV half and leases are the logical names' (step 4). -/
 theorem leasesLive_snapE (st : List EtcdKv) :
-    apply.leasesLive (GF := GF) (snapE E γ' TM' ci d' g γB al ast lp cl be U γL) st =
+    apply.leasesLive (GF := GF) (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr) st =
       apply.leasesLive E st := rfl
 
 end snapE

@@ -96,8 +96,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 leftovers `srvStopLeft`): `stopCleanupImage.spec`'s premises with the apply thread's at the crash mode
 (`applyResStopRL (some L)`) and the keep's cleanup rows `srvStop.restL (some L)`. A `Prop`, for `run`'s proof at the mode. -/
 abbrev stopCleanupImage.specCrash
-    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw) : Prop :=
-  ∀ L : SrvLent GF, stopCleanupImage.spec (GF := GF) (hG := hG) (some L) srvStopLeft links
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
+  ∀ L : SrvLent GF, stopCleanupImage.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs
 
 /-- `stopCleanupImage.specCrash`'s proof: `stop_cleanup_image`'s steps up to `Cleanup` (the census, the stop commit's
 request, the auth store closed off) at the crash tag, then the leftovers, with none of the image's steps (no
@@ -119,8 +120,9 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (hTP : srvTermPos_of_cluster.law (GF := GF))
     [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions]
     (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG))
-    (links : ReadNames → Nat → GName → TLink GF) :
-    stopCleanupImage.specCrash (GF := GF) (hG := hG) links := by
+    (links : ReadNames → Nat → GName → TLink GF)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) :
+    stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs := by
   intro L K C k0 rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hrest, #Hdd, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
@@ -141,12 +143,12 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   unfold applyResStopRL
   icases Hres with ⟨%B, %st, %ai0g, %at', %a, %t, %cs, %x, %sa, %ai, %hB, #Hsrv, -, -, -, -, -, Hst,
     Hab, -, -, Hbr, -, Hrdk, HKV, Hao, #Hlog, Hkr, -, -, #Hkv, -, -, Hso, %hp⟩
-  obtain ⟨-, pB, PB, fB, cB, ROB, RWB, γlB, γkB, γoB, hEB⟩ := hB
+  obtain ⟨-, pB, PB, fB, cB, ROB, RWB, γlB, γkB, γoB, PrBB, hEB⟩ := hB
   have hBbe : B.E.γbe = C.E.γbe := by rw [hEB]; rfl
   have hBlv : B.E.γlv = C.E.γlv := by rw [hEB]; rfl
   have hBam : B.E.authMode = .on γa := by rw [hEB]; exact hM'
   have hBγ : B.E.γ = C.E.γ := by rw [hEB]; rfl
-  ihave #HsrvI := (isServerM_C (AuthC.on γa) C.s B.γ C.ci B.TM B.E C.ρ C.γr (links C.γr k0 C.ρ.lw)).2 $$ Hsrv
+  ihave #HsrvI := (isServerM_C (AuthC.on γa) C.s B.γ C.ci B.TM B.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 B.γ.ph.ls)).2 $$ Hsrv
   ihave #Hsrv' := Hsrv
   iunfold isServerC at Hsrv'
   icases Hsrv' with ⟨%hρ, #HCI, -, ⟨%vf, #Hf⟩, -⟩

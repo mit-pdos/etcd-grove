@@ -436,7 +436,7 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun L γw γd γf γil s c0 hok =>
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)
-        (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)
+        (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) (fun _ _ _ _ => iprop(True))
         ((a.seams L γw γd γf).modeAt s c0) (hStart.2 L γw γd γf γil s c0 hok))
 
 end X04
