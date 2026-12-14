@@ -55932,6 +55932,16 @@ The swap must first rebind PrB as in 7687128068.
   producer (`authWAtHook`'s second conjunct, `authGetUserAt bel M T`, at any `Pr`) is codex-1's; then
   `StoreLatest.authApplyResB_noAdmin` takes `isBackend` at any `Pr` and gives `authGetUserAt` from
   `authInstallPre`. No broad change to the writer contract, no new member assumption.
+- As implemented (zeldovich-4, branch `z4-adminentry/2026-12-14`): the write contract leaves the admin steps' write
+  resource instead of being guarded inside it. A `W` that varies with the gate cannot be gated (`authApplyResB_gate`,
+  `True` to `E.adminGate`, would need the `Authenticate` triple moved from `W_True` to `W_G`), so `adminW` is the
+  store's half of `be`, the token, `beOn` and the admin share, with no contract; `apply.isAuthStepsX_of_authInvTBU`
+  gives the steps at that `W` from `GetUser` at every `Ψ be` and the contract under `G` (persistent premises), the
+  writing steps rebuilding the old resource under `G`. `authStepsAny` takes the two premises (at any `G' → G`);
+  `authStepsX_adminW` is the steps at `beOn bel`. Statement changes: `Authenticate.specTB` over `authWRxU` (GetUser
+  only; its `P f Wb` dropped); `adminEntryOn.spec` and `adminEntryOn_win` drop `authWBackendAt` from the pre (nothing
+  reads it: stronger than guarding it); `authApplyResB_noAdmin` takes the real `isBackend` at any `Pr'` (codex-1's
+  `authWAtHook` second clause, #92 7688566399). `adminW_of_beOn`/`beOn_of_adminW` lose the contract.
 - Polarity: `adminEntryOn.spec`'s precondition asks less (a guarded contract); its proof must show the
   admin chain uses the contract only under `AG`. Untrusted intermediate definitions; PolClos68 before
   landing.
