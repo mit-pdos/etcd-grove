@@ -266,10 +266,16 @@ abbrev bootFreshK.law (L : GooseLocalGS GF)
        (notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
        ∃ (i0 : Fs.Ino) (h : WalH GF) (cid : w64) (γB : backend.BNames),
         bootOkKP cfg γ id ctxs N dir b (some i0) γB (Lk := Lk) (Ir := Ir) (hw := some h) (rd := rd)
-          (Pr := fun γA => srvPr γr k0 γA.ph.ls) ∗
+          (Pr := fun γA => srvPr γr k0 γA.ph.ls)
+          -- (I-L, I-B; D67 lead 23, ledger) the open's hook certificate and its alarm observation, which gives the
+          -- backend handle's handover part (`dataU.serverRows.law`'s)
+          (X := fun γA d Hk => iprop(srvHkRow γA d.P γr k0 Hk ∗ ∃ bkl : Loc,
+            srvAlarmK γA d (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True)))) γr k0
+              ((R.FD L).backendHoU γd bkl Lk Ir cfg d.γB i0))) ∗
         (R.FW L).walHistLendU γw h ∗ (R.FD L).isDataStoreO γd ∗
         -- (L6, L7: the vacuity audit) the WAL handle's handover part and the backend handle, for the handover at `Start`
-        (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗ (R.FD L).backendHoU γd bkl Lk Ir cfg γB i0) ∗
+        -- (D67 lead 23) the backend handle's part is `bootOkKP`'s row `X`, after the alarm observation
+        (∃ hl : Loc, (R.FW L).walHandleHoU γw hl) ∗
         walAbsU (GF := GF) γw (1 : Qp).half (.made (walMetaEnc id cid) [] 0) ∗ snapAvailR (GF := GF) γa 0 ∗
         -- (F-B2, revised; P0) the snapshot directory's open handle, allocated by the data store at the realization's image
         -- predicate `img` (the network's), at the store's removal facts at the floor its names pin (one invariant)
@@ -321,7 +327,7 @@ after `Finalize`** (`bootstrap.go:302-345`, `:584-599`, `:63-70`): from the data
 (`isDataStoreU`, `backendU`, `finU`, `snapU`), `bootOkK`'s backend rows at the crash tag `some i0` (`bootOkK_of_partsF`'s
 inputs, `robust/BootFirstG.lean:196`: the record's field read-only `bkl ↦□ bk` (the store keeps it), `bootBackendRows` with code's share of the path's claim,
 `newPostKM … (some i0)` over `Finalize`'s data, code's share `dataHalfKA`, D30 route (A)), the snapshot directory's open handle at the
-realization's image predicate `img` and the store's removal facts at the floor its names pin (P0: `pinF`, `Rm`), and the backend's handover part `backendHoU` in place of `backendU` (L7; the open token `bOpen γB 1` goes to `Hnew`).
+realization's image predicate `img` and the store's removal facts at the floor its names pin (P0: `pinF`, `Rm`), and the backend's handover part `backendHoU` in place of `backendU` (L7; the open token `bOpen γB 1` goes to `Hnew`), since D67 lead 23 only through the one-use alarm observation `srvAlarmK` beside `newPostKM`, with the hook certificate's facts `srvHkRow`.
 `Lk`/`Ir` are the open's (F-Lk: `backendU`/`finU` indexed by them, batch 3 item 8). -/
 abbrev dataU.serverRows.law (L : GooseLocalGS GF)
     -- (I-R; D67 lead 12) the opened backend's meta-read mode (the born store's: `true`; M1's `FDU`: `false`)
@@ -340,13 +346,19 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF)
         -- names, and the hook's certificate
         (∃ Hk : backend.Data → IProp GF, backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
           (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (fun _ => iprop(True)))) (bootLeft N) d.be
-          (bootGo.withMemBkts D) (some i0) (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk)) ∗
+          (bootGo.withMemBkts D) (some i0) (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk) ∗
+          -- (I-L; D67 lead 23, ledger) the hook certificate's two facts, for the installed writer's `srvFreezeCert`
+          srvHkRow γA d.P γr k0 Hk ∗
+          -- (I-B, I-F; D67 lead 23, ledger; codex-1 #92 7681585391) the backend's handover part only after the alarm
+          -- observation at the synced writer (the born store's `bootClosed`), one use
+          srvAlarmK γA d (batchLockInv γA (metaTMR cl γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True)))) γr k0
+            ((R.FD L).backendHoU γd bkl Lk Ir cfg d.γB i0)) ∗
         -- (claim tie step 4, lean's `bootOkK` `Hck`) the apply thread's half of the backend's claim ghost, at no claim
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
         dataHalfKA cfg.DataDir' ∗
         (∃ γf : GName, (R.FD L).pinF γd γf ∗
           □ snapDirInvH (config.snapDirOf cfg.DataDir') γsd img ((R.FD L).Rm γd γf)) ∗
-        (R.FD L).isDataStoreO γd ∗ (R.FD L).backendHoU γd bkl Lk Ir cfg d.γB i0
+        (R.FD L).isDataStoreO γd
 
 /-- (C, the WAL helper's; G2 item 4, L6) **The server's rows of the created WAL** (`bootstrapNewWAL`, `wal.go:102-283`):
 from the WAL store's handle at the created WAL `w` (and the code's half of the store's abstract state, which pins its

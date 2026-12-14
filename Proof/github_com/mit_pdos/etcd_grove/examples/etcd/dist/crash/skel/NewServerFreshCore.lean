@@ -54,6 +54,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft__newRaf
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.newCorruptionChecker
 public import Spec.go_etcd_io.etcd.server.v3.lease.NewLessor
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPrNoGrant
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterHooks
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPrFinalize
 public import Proof.go_etcd_io.etcd.server.v3.lease.RdPool
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__SetTxPostLockInsideApplyHook
@@ -940,7 +941,9 @@ theorem NewServer.wp_proofFreshCore
     simpa using h
   -- (the backend-model predicate stage, part 2) the hook values' bit at the open, `true`: the boot
   -- data's meta keys are the protocol's (`Hm0`)
-  icases Hnew with ⟨%Hk, Hnew⟩
+  -- (D67 lead 23, ledger) beside the open's `newPostKM`: the hook certificate's facts (`srvHkRow`, for `srvBeHooked`) and
+  -- the one-use alarm observation (`srvAlarmK`, at the backend handle `bkl0`, for `restoreAlarms` below)
+  icases Hnew with ⟨%Hk, Hnew, #HkR, %bkl0, HaK⟩
   icases backend.newPostKM_hvV _ _ _ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, #Hhv0⟩
   ihave #Hhv : backend.hvV d.γB true $$ [Hhv0]
   · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1)]
@@ -1412,13 +1415,22 @@ theorem NewServer.wp_proofFreshCore
   rw [show (2 : Nat) = 1 + 1 from rfl]
   icases (ownToks_add 1 1 d.γB.wb).1 $$ Hwb with ⟨Hwb, Hwal⟩
   ihave Hrbo := backend.rbOwnIn_part (GF := GF) _ _ _ $$ Hrbo
+  -- (D67 lead 23, codex-1 #92 7681585391) the open's alarm observation, at the auth resource of the mode `on γa` (`HM0`)
+  -- and the raft log's empty lower bound (`Hrlb0`); it gives the auth resource back with the backend's handover part
+  ihave HAresO : authApplyResPre (.on γa) astl (auth.bump auth.bootState) d RD $$ [HAres]
+  · rw [← HM0.2.1 trivial]; iexact HAres
+  iunfold etcd_dist.Skel.srvAlarmK at HaK
+  ihave HaK := HaK $$ %γa %astl %RD %(srvOpenQ M) Hrlb0 HAresO
   wp_apply (h32 s cfg.Logger' d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (srvOpenQ M) _
       (DFrac.own 1) (kitSet M) (((((backend.rbData d.P D).insert go!"lease" ∅).insert go!"auth" authBoot).insert
         go!"authUsers" ∅).insert go!"authRoles" ∅)
-      (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) iprop(True)
+      (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)
+      iprop(authApplyResPre (.on γa) astl (auth.bump auth.bootState) d RD ∗
+        (R.FD L).backendHoU γds bkl0 (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil)
+          (fun _ => iprop(True)) cfg d.γB i0)
       (kitSet_of M _ (by simp [authBkts, auth.authBkts])) HalB)
-    $$ [Hopen Hwal Hwal2 HtokAl alarmStore be Hrbo HbkP Htok]
-    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, -, HtokAl, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
+    $$ [Hopen Hwal Hwal2 HtokAl alarmStore be Hrbo HbkP Htok HaK]
+    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, ⟨HAresO, HkHo⟩, HtokAl, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
   · iframe #
     unfold backend.wbTok
     rw [← Hbe0]
@@ -1436,11 +1448,15 @@ theorem NewServer.wp_proofFreshCore
     isplitr
     · ipureintro; exact hal
     -- (G1, D67 lead 19) the alarm bucket's creation keeps the installed `srvPr` (`srvPr_rbUpdS_alarm`);
-    -- no observation at the locked writer here (`alarmSyncObs_true`)
+    -- (D67 lead 23) the observation at the locked writer: the open's (`HaK`), at the boot rest state
     isplitr
     · iapply srvPr_rbUpdS_alarm ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls _ _
         (kitSet_of M _ (by simp [authBkts, auth.authBkts])) hal
-    iapply backend.alarmSyncObs_true
+    rw [restBootBk_of_fresh d D HDr]
+    iExactEq HaK
+    rw [HM0.2.1 trivial]
+  ihave HAres : authApplyResPre M astl (auth.bump auth.bootState) d RD $$ [HAresO]
+  · rw [HM0.2.1 trivial]; iexact HAresO
   -- the rest buckets after the constructors: the boot state's
   rw [restBootBk_of_fresh d D HDr]
   clear hDl HDr
@@ -2658,7 +2674,11 @@ theorem NewServer.wp_proofFreshCore
   -- (W02, ledger 2026-12-12) the fresh keep's handover at the `return`, the last non-value step
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod Hho $$ HkT H0 %d.γB %i0 HkW HkD Hnc with ⟨Hnc, HKo⟩
+  -- (D67 lead 23) the backend handle's handover part, from the alarm observation (`HkHo`), beside the WAL's
+  icases HkW with ⟨%hl0, HkW⟩
+  imod Hho $$ HkT H0 %d.γB %i0 [HkW HkHo] HkD Hnc with ⟨Hnc, HKo⟩
+  · iexists hl0, bkl0
+    iframe HkW HkHo
   imodintro
   isplitl [Hnc]
   · iexact Hnc
@@ -2697,7 +2717,7 @@ theorem NewServer.wp_proofFreshCore
   -- since D22 J1b (`srvSnapBoot`)
   -- (2026-11-02, branch `snap-window`) the server's backend with its hooks (`srvBeHooked`):
   -- `bootOk`'s hooks and `hooksAt`, the backend at the protocol's batch-lock resource
-  ihave #HbeHk : srvBeHooked s γA cil γ.cl (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt } : apply.AEnv GF) : apply.AEnv GF) $$ []
+  ihave #HbeHk : srvBeHooked s γA cil γ.cl (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt } : apply.AEnv GF) : apply.AEnv GF) (PrW := srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) $$ []
   · icases Hbh with ⟨%lgh0, #Hbh0⟩
     iunfold srvBeHooked
     iexists ({ d with cm := true } : mvcc.KBReal), bk.beHooks', lgh0, d.gx
@@ -2705,7 +2725,21 @@ theorem NewServer.wp_proofFreshCore
     isplitr
     · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2.1, rfl, rfl, HγB.2.2.1, HγB.2.2.2.1⟩
     isplitl
-    · iapply srvHookLock_plain; iExactEq HBS; rfl
+    -- (D67 lead 23, codex-1 #92 7681585391) at the open's hook certificate `Hk`: the freeze certificate from the
+    -- installed writer link (`lkCertW_writer`) and the open's two facts on `Hk` (`HkR`, `srvHkRow`)
+    · iapply srvHookLock_cert _ _ _ _ _ _ _ Hk
+      isplitr
+      · iExactEq HBS; rfl
+      ihave #HsCI' := HsCI
+      iunfold isServerCI at HsCI'
+      icases HsCI' with ⟨-, -, #Hcinv, -⟩
+      iunfold etcd_dist.Skel.srvHkRow at HkR
+      icases HkR with ⟨#HkS, #HkL⟩
+      iapply (srvFreezeCert_of (Rw := TRow.triv) γA
+        (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) d.P _
+        (ilCert ρ.rd ρ.rd.raft.raft.boot.length (uint.nat γA.ph.m0.1)) Hk)
+      iframe Hcinv HkS HkL
+      iapply lkCertW_writer γA (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil $$ Hsrl
     · iintro !> %D -
       inext
       itrivial
