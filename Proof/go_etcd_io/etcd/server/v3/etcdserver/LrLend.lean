@@ -32,9 +32,9 @@ variable {lw : GName}
 
 /-- **`apply.lrOwn E` lent from the apply loop's resources** at the server's current backend `d`, from the server's
 lease fields (`srvFieldsAt`'s, `srvFieldsAtM`'s) and `srvLpFix`. -/
-theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : GoInterface) (id : w64)
+theorem srvLrOwn_lend_core {NX : Prop} (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : GoInterface) (id : w64)
     {γk : KVNames} {on : Bool} (hd : E.BkTie = srvBkTie d) (hfix : srvLpFix s γk E) :
-    srvLeaseClaimInv s E.γcl γk (mvcc.api.mvccLeases E.γ) ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk E.lg on l ∗
+    srvLeaseClaimInv s E.γcl γk (mvcc.api.mvccLeases E.γ) ∗ srvLessorAddr s ↦□ l ∗ lessorOk γk E.lg on l NX ∗
       srvMemberIDAddr s ↦□ id ∗ srvLeadInv s ⊢ srvGoResLp s γk E -∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗
       apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s γk E ∗
@@ -54,7 +54,7 @@ theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : 
     iunfold srvLR
     iframe Hbm Htt Hq
     iunfold srvLeaseFacts
-    iexists l, id, on
+    iexists l, id, on, NX
     iframe Hcl Hcf Hlp Hlok Hmid Hlead
   · iintro ⟨%B, Htie, HLR⟩
     iunfold srvBkTie at Htie
@@ -68,9 +68,9 @@ theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : 
     iframe Hwg Htt Hbm Hcf
 
 /-- `srvLrOwn_lend_core` from `isServerM`. -/
-theorem srvLrOwn_lend (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem srvLrOwn_lend {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d) :
-    isServerM s γ ci TM E ρ γr ⊢ srvGoResLp s ρ.kv E -∗
+    isServerM s γ ci TM E ρ γr (NX := NX) ⊢ srvGoResLp s ρ.kv E -∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗
       apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s ρ.kv E ∗
         dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d)) := by

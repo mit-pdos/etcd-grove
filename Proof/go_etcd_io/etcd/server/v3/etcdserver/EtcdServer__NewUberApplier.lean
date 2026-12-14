@@ -58,7 +58,7 @@ theorem srv_lpOk
     icases HLR with ⟨#Hlf, Hbr, Htt, Hkey⟩
     ihave #Hlf' := Hlf
     iunfold srvLeaseFacts at Hlf'
-    icases Hlf' with ⟨%l, %id, %lon, #Hci, -⟩
+    icases Hlf' with ⟨%l, %id, %lon, %lN, #Hci, -⟩
     ihave Hch := (apply.claimHalf_split _ _).1 $$ Hch
     icases Hch with ⟨Hch, Hck, Hok, Hle⟩
     iapply (hLCC s E.γcl _ claim (some cl') E γr [] _ rfl) $$ [Hch] [HΦ' Htie Hbr Htt Hkey Hck Hok Hle]

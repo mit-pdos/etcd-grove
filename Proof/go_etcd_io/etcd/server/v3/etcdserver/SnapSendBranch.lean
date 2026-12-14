@@ -614,9 +614,9 @@ theorem bkLendW_none (E : apply.AEnv GF) :
 
 /-- **The store invariant of a server, in either auth mode** (`srvKVInvsOff`', `srvKVInvs`'s), with
 its witness and permit persistent and timeless (`envWitOk`). -/
-theorem isServerM_kvStoreInv (s : Loc) (γ : ApplyNames) (ci : Loc)
+theorem isServerM_kvStoreInv {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢
+    isServerM (GF := GF) s γ ci TM E ρ γr (NX := NX) ⊢
       □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗ ⌜envWitOk E⌝ := by
   iintro #H
   iunfold isServerM at H
@@ -647,7 +647,7 @@ revision, the lent buckets given back (`RA`) and their contents in `D` (`QA`'s).
 SNAPSHOT-SORRY #7-cmp's records; compacting stores covered. R4, 2026-11-07: `lean`'s lending and the
 leased rest buckets (`srvRest_open`'s TTLs) ported, the reader token taken; until then the plain
 rest image, `mergedImg`, and `threadTok` alone.) -/
-theorem mergedCreate_window_replay
+theorem mergedCreate_window_replay {NX : Prop}
     [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
     (hPers : mvcc.api.persistent.law (GF := GF))
@@ -676,7 +676,7 @@ theorem mergedCreate_window_replay
     (SA : GoString → Prop) (QA : GMap GoString backend.BktData → Prop) (RA : IProp GF)
     (hSA : ∀ n, SA n → n ∈ restBuckets) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
+      isServerM s γ ci TM E ρ γr (NX := NX) ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
       srvWTPool E γp ∗ ⧗ 1 ∗ £ 1 ∗ apply.applyTok E ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw γA lw x ua ∗
       srvRestRpM E γr A rest ∗ bkLendW E SA QA RA ∗
@@ -975,7 +975,7 @@ theorem mergedCreate_window_replay
     ipureintro; exact ⟨Hra', hok, rfl, rfl⟩
 
 /-- The caught-up case uses the applied log's membership image directly. -/
-theorem mergedCreate_window
+theorem mergedCreate_window {NX : Prop}
     [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
     (hPers : mvcc.api.persistent.law (GF := GF))
@@ -1000,7 +1000,7 @@ theorem mergedCreate_window
     (SA : GoString → Prop) (QA : GMap GoString backend.BktData → Prop) (RA : IProp GF)
     (hSA : ∀ n, SA n → n ∈ restBuckets) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
+      isServerM s γ ci TM E ρ γr (NX := NX) ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
       srvWTPool E γp ∗ ⧗ 1 ∗ £ 1 ∗ apply.applyTok E ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw γA lw x ua ∗
       srvRestM E γr A ∗ bkLendW E SA QA RA ∗

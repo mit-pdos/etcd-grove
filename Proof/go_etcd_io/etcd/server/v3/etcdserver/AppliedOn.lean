@@ -526,9 +526,9 @@ theorem isServerM_mt {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Me
 
 /-- (keepfix (c) step 1) **The hooks' `srvTermPos` at the server's cluster** (`srvRaftLogInv_termPos`, from the
 KV invariants' raft log invariant, in either auth mode). -/
-theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (s : Loc) (γ : ApplyNames)
+theorem isServerM_termPos {NX : Prop} (hTP : srvTermPos_of_cluster.law (GF := GF)) (s : Loc) (γ : ApplyNames)
     (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ srvTermPos γr.raft.raft.cl := by
+    isServerM (GF := GF) s γ ci TM E ρ γr (NX := NX) ⊢ srvTermPos γr.raft.raft.cl := by
   iintro #Hsrv
   iunfold isServerM at Hsrv
   icases Hsrv with ⟨-, -, -, -, #Hat, -⟩

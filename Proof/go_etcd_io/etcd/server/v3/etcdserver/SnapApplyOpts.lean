@@ -35,9 +35,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 
-theorem isServerM_clockTieX (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+theorem isServerM_clockTieX {NX : Prop} (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ⌜ρ.kv.lm = .revocable⌝ -∗ leasetiming.clockTieX ρ.kv := by
+    isServerM (GF := GF) s γ ci TM E ρ γr (NX := NX) ⊢ ⌜ρ.kv.lm = .revocable⌝ -∗ leasetiming.clockTieX ρ.kv := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨%hρ, -, -, -, #Hat, -⟩
@@ -79,7 +79,7 @@ Brief for the prover: as `NewServer.lean:1040-1110` (the lessor's and the auth s
   `srvFieldsAt`'s `srvMemberIDAddr s ↦□ v.memberID`), `hLead` (`srvLeadInv s`), `hTerm` (the old
   `srvAtomics`' term invariant), `hFS` (`E'.FS = E.FS = srvFS s`, the old `srvEnvOk`), and
   `wp_ci_get hCIg` at `γ'` (`isServerCI s γ' ci`'s `isCI`, `consInv`; `iPkgInit` for `cindex`). -/
-theorem snap_backendOptsOk {γL : GName}
+theorem snap_backendOptsOk {NX : Prop} {γL : GName}
     (hGL : lease.lessor.GetLease.spec (GF := GF) (hG := hG))
     (hAt : lease.lessor.Attach.spec (GF := GF) (hG := hG))
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
@@ -113,7 +113,7 @@ theorem snap_backendOptsOk {γL : GName}
     (hlt : srvLtFix ρ.rd (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl
       d'.be γL)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr ∗ srvLgAddr s ↦□ lg ∗
+      isServerM s γ ci TM E ρ γr (NX := NX) ∗ srvLgAddr s ↦□ lg ∗
       isServerCI s (snapγ γ π0 γB) ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) ∗
       backend.isBackend d'.γB d'.P W (batchLockInv (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P)) d'.be ∗
       backend.plHookRO γB g ∗
