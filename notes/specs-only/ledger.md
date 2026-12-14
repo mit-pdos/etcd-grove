@@ -56805,6 +56805,21 @@ The swap must first rebind PrB as in 7687128068.
   `tmObsLaw` (its observation, `snapObsA`), `tmFreezeDLaw` (`snapshot`'s commit, `commitReqD_freezeAt`); defaults
   `tm*Law_default`; saved instances agy-1's (`m1/SavedRuntimeLaws.lean`, adapters to these shapes). The run row still
   fixes one `TMsc` across generations; per-generation (codex-1 #92 7701414000) comes with the snapshot arm.
+- Amendment D1 walk (2026-12-14, coordinator relay after post-35: "Go on the replacement walk with laws (a)–(e)").
+  `applySnapshot_walk` (`SnapApplyWalk.lean`) takes, after its existing arguments, `CIP` (default `srvCIP cl`), `HkS`
+  (default `hookSpec`, persistent), `TMo`/`TMn` (the old and new generation's lock families, default `@metaTMR _ _ _ _ _
+  cl`, so the default text is unchanged), `RtC : w64 → w64 → IProp` (the reload's certificate, default `True`; the saved
+  caller passes `srvRtCert cl`), and four laws, `def`s in `SnapApplyWalk.lean` with autoParam defaults: (a)
+  `snapHookLaw cl CIP HkS TMn` (`getTxPostLockInsideApplyHook.spec →` the triple at `isServerCI … CIP` giving `HkS … (TMn
+  π γB P True True)`; default from `hGTP`); (b) `snapReloadLaw cl CIP RtC lw γr E` (`rt ≠ 0 → □ srvCIPair cl j tI ∗ □ RtC
+  j rt ∗ srvLatePub lw γr E ⊢ CIP greg gdn j tI rt`; default: today's `srvCIP` unfold); (d) `snapCreateLaw cl TMn`
+  (`snapCreateLawTM` at `Ir`/`Q`/`Pr := True`, the open at `snapOpenKR_TM TMn` through `spec_plain`; default from
+  `snapCreateLawTM_metaTMR`); (e) `snapHooksLaw cl CIP TMn` (`hooksOk_server_fut`'s statement at `CIP`/`TMn`; default
+  it). The pre: `isServerM … (CIP) (HkS) (TMs := TMo)`, `srvStopChans … TMo`, the meta-snapshot clause `srvMetaSnap`'s
+  body at `TMn` (inlined, so callers frame it unchanged), and `□ RtC j rt` (callers at the default close `□ True`). The
+  post `snapWalkPost` takes `CIP HkS TMn` (defaults unchanged). Reach (applynormal-166): 0/204 axioms, neither
+  `etcd_robust.spec` nor `etcd_robust_nocrash.spec` reaches the changed names. Leaves build (applynormal-172, 37397 jobs).
+  `SnapApplyWalkCrash` and the `specSnapM`s stay at the defaults until their step.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
