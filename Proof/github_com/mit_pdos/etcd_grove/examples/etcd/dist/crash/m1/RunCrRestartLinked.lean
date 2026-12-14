@@ -44,13 +44,24 @@ abbrev crRestartTMt (lw : GName) (IrB : Option Nat → backend.BNames → IProp 
 /-- The restart instance's channel: the server's, with the loan. -/
 abbrev crRestartChan : ApplyNames → GName → apply.KChan GF := fun γ w => { srvApi.srvChan γ w with loan := true }
 
+/-- (ledger "Amendment D1 run row at stop") **A snapshot row's view at the stop**: `SnapshotRow.view`, its `carry`
+dropped (the stop keeps no lend). -/
+theorem SnapshotRow.stopView [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    (row : SnapshotRow (GF := GF)) (s : Loc) (E : apply.AEnv GF) (lw : GName) :
+    row.be s E lw ⊢ srvBeOwnLent s E lw ∗ ∃ d : mvcc.KBReal,
+      ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ row.own E.γ d := by
+  iintro H
+  icases (row.view s E lw).1 $$ H with ⟨Hbo, -, Hd⟩
+  iframe Hbo Hd
+
 /-- **`run` at the selected restart's instance** (see the file header): the batch job at every generation is codex-1's
 `wp_batchCrRestart` at the tag (#92 7710777909: `selCrLink γil`, `savedWriterPr.P` at `boot.length`, `ciSavedAt g`,
 `srvCITriple`, `crHookAt srvCITriple q`, `rtClaimRow cl tag lw (IrB tag) (QB tag)`, the row's `be`, the loan channel),
 with its removal supply `hrm` (`memberSelected_rmT` at the selected mode) and `hQ` per tag. Hypotheses: the snapshot
 job `hAS` at those families (codex-1's piece 3, with the observer generation's switch), the mirror row's laws
-(agy-1's saved instance), the freeze law per generation, and `hBeS`, the stop's law on the row (the stop closes the
-backend from `srvBeOwn`: at `SnapshotRow.physical` the identity; at a timer-observer row, the observer returned). -/
+(agy-1's saved instance) and the freeze law per generation. The stop runs over the row's view
+(`SnapshotRow.stopView`, its `carry` dropped; ledger "Amendment D1 run row at stop"), taking the window share and
+leaving the row's quarter with the row. -/
 theorem EtcdServer.wp_runCrRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (γil g lw : GName) (qo : Option Qp) (L : SrvLent GF)
@@ -67,15 +78,14 @@ theorem EtcdServer.wp_runCrRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     (hKit : runKitLaw MirK srvCITriple (ciSavedAt g)) (hNext : runNextLaw (GF := GF) MirK) (hRtC : runRtCLaw MirK RtC)
     (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw (GF := GF) (ciSavedAt g))
     (hRevL : runRevokeLaw (hG := hG) (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (crRestartTMt lw IrB QB))
-    (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (crRestartTMt lw IrB QB cl tag) (ciSavedAt g cl))
-    (hBeS : ∀ s E lw', row.be s E lw' ⊢ srvBeOwn (GF := GF) s E lw') :
+    (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (crRestartTMt lw IrB QB cl tag) (ciSavedAt g cl)) :
     EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
       (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (crRestartTMt lw IrB QB) tag0 MirS crRestartChan row.be :=
   EtcdServer.wp_runL_of_jobsF _ _ L qo (ciSavedAt g) srvCITriple (crHookAt srvCITriple (qo.getD (1 : Qp).half))
     (crRestartTMt lw IrB QB) tag0 MirK RtC MirS crRestartChan row.be
     (fun tag => EtcdServer.wp_batchCrRestart γil g lw qo tag (IrB tag) (QB tag) L hmono (hrm tag) (hQ tag) row)
-    hAS hKit hNext hRtC hSeed hLS hRevL hFz hBeS
+    hAS hKit hNext hRtC hSeed hLS hRevL hFz row.own (SnapshotRow.stopView row)
 
 end linked
 

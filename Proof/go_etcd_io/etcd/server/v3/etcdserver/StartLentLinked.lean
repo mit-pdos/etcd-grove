@@ -100,7 +100,7 @@ theorem EtcdServer.wp_runL_of_jobs [ExtSemantics clockExt] [ClockSemOk] [HasExt 
 with `run.wp_proofLink`'s families (the server's CI predicate, the hook's triple and predicate, the batch-lock family
 per generation, the starting generation, the mirror row, the reload's certificate and the row's seed, the applier's
 channel and backend row) and its laws as hypotheses, the stop's cleanup `stop_cleanup_crash` at them (its freeze law
-`hFz` and the row's law `hBeS`). The selected restart's instance (codex-1's `wp_applyEntryNormalCrRestart`) states its
+`hFz`, the row's quarter `rowOwn` and its view at the stop `hRowV`: ledger "Amendment D1 run row at stop"). The selected restart's instance (codex-1's `wp_applyEntryNormalCrRestart`) states its
 `hAB`/`hAS` at its families and passes them here. -/
 theorem EtcdServer.wp_runL_of_jobsF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF)
@@ -120,7 +120,9 @@ theorem EtcdServer.wp_runL_of_jobsF [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (hKit : runKitLaw MirK Tripc CIPc) (hNext : runNextLaw MirK) (hRtC : runRtCLaw MirK RtC)
     (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw CIPc) (hRevL : runRevokeLaw (hG := hG) HkSp TMt)
     (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl))
-    (hBeS : ∀ s E lw, be s E lw ⊢ srvBeOwn (GF := GF) s E lw) :
+    (rowOwn : mvcc.api.MvccName → mvcc.KBReal → IProp GF)
+    (hRowV : ∀ s E lw, be s E lw ⊢ srvBeOwnLent (GF := GF) s E lw ∗ ∃ d : mvcc.KBReal,
+      ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ rowOwn E.γ d) :
     EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MirS Chan be :=
   EtcdServer.run.wp_proofLink links prs qo (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
     EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm
@@ -132,7 +134,7 @@ theorem EtcdServer.wp_runL_of_jobsF [ExtSemantics clockExt] [ClockSemOk] [HasExt
       backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
       schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccReaders_split_law_holds
       mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
-      srvTermPos_of_cluster_holds auth.authStore.wp_Close links prs qo CIPc HkSp TMt hFz Chan be hBeS :
+      srvTermPos_of_cluster_holds auth.authStore.wp_Close links prs qo CIPc HkSp TMt hFz Chan be rowOwn hRowV :
         stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs qo CIPc HkSp TMt Chan be) L)
     hKit hNext hRtC hSeed hLS hRevL
 

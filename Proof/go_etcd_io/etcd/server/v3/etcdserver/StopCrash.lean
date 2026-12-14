@@ -141,8 +141,12 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     -- (ledger "Amendment D1 run channel and row") the applier's channel and backend row (`applyResStopRL`'s)
     (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
     (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
-    -- (ledger "Amendment D1 run channel and row") the stop consumes the row as `srvBeOwn`
-    (hBeS : ∀ s E lw, be s E lw ⊢ srvBeOwn (GF := GF) s E lw := by intros; iintro H; iexact H) :
+    -- (ledger "Amendment D1 run row at stop") the row's quarter and its view at the stop (the `carry` dropped);
+    -- defaults the physical row's (no image here: the row's quarter is left with the row)
+    (rowOwn : mvcc.api.MvccName → mvcc.KBReal → IProp GF := srvShareQ)
+    (hRowV : ∀ s E lw, be s E lw ⊢ srvBeOwnLent (GF := GF) s E lw ∗ ∃ d : mvcc.KBReal,
+      ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ rowOwn E.γ d := by
+      exact fun s E lw => srvBeOwn_stopView s E lw) :
     stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs qo CIPc HkS TMt Chan be := by
   intro L K C k0 rp A Er γg γcx v SP TM cfg dd tag0 hM hoff hEr hdisk
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hrest, #Hdd, Hrds, #Hba, Hvac,
@@ -216,12 +220,12 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   subst B2
   iunfold apply.cmpOwn at Hcmo
   icases Hcmo with ⟨Hop, -⟩
-  ihave Hbo := hBeS C.s B.E C.ρ.lw $$ Hbo
-  iunfold srvBeOwn at Hbo
-  icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt, Hlv, #Hsh, HrQ, -, -⟩
+  icases hRowV C.s B.E C.ρ.lw $$ Hbo with ⟨Hbo, -⟩
+  iunfold srvBeOwnLent at Hbo
+  icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt, Hlv, #Hsh, -, -⟩
   have hd3' : d3 = d := srvBkTie_inj d3 d (hd3.symm.trans hBT)
   subst d3
-  imod srvShare_lend hj B.E.γ d B.E.γl (B.E.Pk d) $$ Hsh HmB HrQ Htk with HmB
+  imod srvShare_lendThree hj B.E.γ d B.E.γl (B.E.Pk d) $$ Hsh HmB Htk with HmB
   iunfold applyBackend at Hab
   icases Hab with ⟨-, Hmo⟩
   ihave HoMeta := applyMeta_share B.γ B.b d.γB hbo hbc $$ Hmo
@@ -272,14 +276,14 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · iframe Hrs Hrdk
   rw [srvKeepRdN_total]
   ihave Hwand : iprop(mvcc.api.mvccClosed C.E.γ ∗ mvcc.api.mvccReaders C.E.γ mvcc.api.mvccReaderN ∗
-        mvcc.api.mvccBackend C.E.γ 1 (mvcc.api.etcdStorage d) (B.E.Pk d) ∗ backend.bOpen d.γB backend.rdOpen ={⊤}=∗
-      backend.bOpen d.γB 1 ∗ mvcc.api.mvccBackend C.E.γ 1 (mvcc.api.etcdStorage d) (B.E.Pk d))
+        mvcc.api.mvccBackend C.E.γ srvWindowShare (mvcc.api.etcdStorage d) (B.E.Pk d) ∗ backend.bOpen d.γB backend.rdOpen ={⊤}=∗
+      backend.bOpen d.γB 1 ∗ mvcc.api.mvccBackend C.E.γ srvWindowShare (mvcc.api.etcdStorage d) (B.E.Pk d))
     $$ [HoA HoM Hhalf HbPl HoMeta]
   · iintro ⟨Hc, Hr, Hm, HoB⟩
     ihave HbPl := backend.bkRPool_shares _ _ _ $$ [HbPl HoMeta HoB]
     · iframe HbPl HoMeta HoB
     icases HbPl with ⟨-, HoPs⟩
-    ihave Hw := stop_census_open hCR C.E.γ d 1 (B.E.Pk d) $$ [HoA HoM Hhalf HoPs]
+    ihave Hw := stop_census_open hCR C.E.γ d srvWindowShare (B.E.Pk d) $$ [HoA HoM Hhalf HoPs]
     · iframe HoA HoM Hhalf HoPs
     iapply Hw
     iframe Hc Hr Hm
@@ -308,7 +312,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hkv with ⟨%kv, #Hkva, #HisKV, %HkvE⟩
   -- `s.Cleanup()`, at the crash tag `some i0`
   iapply wp_fupd
-  wp_apply hCl C.s lp kv C.E.γ 1 (B.E.Pk d) stl (auth.tpAdmin stl (.on γa)) C.E.γbe C.E.γlv d
+  wp_apply hCl C.s lp kv C.E.γ srvWindowShare (B.E.Pk d) stl (auth.tpAdmin stl (.on γa)) C.E.γbe C.E.γlv d
       (DFrac.own (1 : Qp).half.half.half) (mvcc.api.mvccW d.gx)
       (batchLockInv B.γ (TMt C.γr.raft.raft.cl tag B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) PrS HkC (batchLockInv B.γ (TMt C.γr.raft.raft.cl tag B.γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) iprop(True) v.compactor (applyThreadOpt B.γ qo st) (freezeYOpt B.γ qo st)
       (some i0)
