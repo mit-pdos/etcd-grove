@@ -579,13 +579,25 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200) (hFl : bornStoreFloo
   have hp : ∀ j, dd.prov = some j →
       Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)) :=
     fun j hj => hwd.2 j hj
+  -- (WAL lead 86) the open's `hsy`: the WAL at rest with a record is synced (`walSyncedIn_of_rest`); (robust-int r26)
+  -- the member's at-rest WAL is wal-rec's `walRestWM` (WAL lead 85), read through `walRestWM_rest` and kept whole
+  have hR : WalKeepR.walRestWM (hG := ⟨G, L⟩) (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl
+      (qfM c d bl i L) (c.tornF (memberIdD d i)) w ⊢ ⌜w.rest⌝ := by
+    iintro Hw
+    icases WalKeepR.walRestWM_rest (hG := ⟨G, L⟩) (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl
+      (qfM c d bl i L) (c.tornF (memberIdD d i)) w $$ Hw with ⟨Hw, -⟩
+    iunfold WalU.walRestW at Hw
+    icases Hw with ⟨%aw, -, Hrep⟩
+    iapply WalU.walRestRep_rest aw w $$ Hrep
   iintro Hrw Hrd Hcl Hda
+  icases Hrw with ⟨Hrw, %hsv⟩
+  icases (BI.and_intro .rfl hR) $$ Hrw with ⟨Hrw, %hrest⟩
   ihave Hda' : dataAbsU (hG := ⟨G, Robust.atCtxD L⟩) γd (1 : Qp).half dd $$ [Hda]
   · iunfold dataAbsU at Hda; iunfold dataAbsU; iexact Hda
   imod dataOpenB_boot_pin (memberDataNU c d bl i) (image c d bl) sameImage L E γd dd C (· ∈ A)
       (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf) w
       (fun j => Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))
-      etcd_theFs hdf hImg hA (fun h => absurd h hnr) hdbw
+      etcd_theFs hdf hImg hA (fun h => absurd h hnr) hdbw (fun h => walSyncedIn_of_rest hrest h)
       (fun γf j hj => by iintro #HB; iunfold walLbF; iright; iexists w; iframe HB; ipureintro; exact hj)
       hp (fun _ h1 h2 => ⟨h1, h2⟩) $$ Hrd [Hcl] Hda'
       with ⟨%γf, %g, %hgn, #Hsd, #Hbp, #Hclb, #HDS, Htok, Hcode, -, Hpend⟩
@@ -595,7 +607,8 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200) (hFl : bornStoreFloo
   have hlbEq : a.lb L γf = walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf := by
     funext j; exact hlb L γf j
   imodintro
-  iframe Hrw
+  isplitl [Hrw]
+  · iframe Hrw; ipureintro; exact hsv
   iexists γf
   isplitr; · iexact Hsd
   isplitr; · iexact Hbp
@@ -621,7 +634,7 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200) (hFl : bornStoreFloo
       fun j => walLbF_timeless (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf j
     have hcr := dataBorn_crash_holds Q L L0' V' (memberDataNU c d bl i) (image c d bl) sameImage hcore g γd γf
       (fun j => Robust.SDK (GF := etcdDistGF) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) j)
-      (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf) (floorNz γf)
+      (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf)
       hQb (fun _ => .rfl) (image_gen c d bl L L0')
       (by unfold image sameImage; exact srvImageM_hDet (hG := ⟨G, atCtx L0'⟩) (memberClD c d bl).γ)
     intro w1 w' d1 C1 A1 A2 hM1 hcG

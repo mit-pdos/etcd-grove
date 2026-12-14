@@ -91,16 +91,17 @@ theorem bornInstall_durable (c : DataNU) (g : DataGB) (γf γc ρ ρ' γc' : GNa
       floorCeilB γf γc u ∗ bootClosed g.γb ∗ srvImageM c.γ j D ∗
       (∃ m : Membership, confAt c.γ.cl (uint.nat j) m ∗ confRowW c.γ.cl j D m) ∗
       srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗
-      takeRowB g γf WLb (some j) ∗ recRowB g.γrc γf WLb d ∗ □ WLb (uint.nat j) ==∗
+      takeRowB g γf WLb (some j) ∗ recRowB g.γrc γf WLb d ∗ □ WLb (uint.nat j) ∗
+      □ (⌜0 < uint.nat j⌝ → floorNz γf) ==∗
       srvRetired ρ ∗ ⌜ρ ≠ ρ'⌝ ∗ srvLive ρ' ∗
       kbStageB c γc' g.γb (some (uint.nat j)) D D ∗ floorCeilB γf γc' (uint.nat j) ∗
       monoNatLbOwn γf (uint.nat j) ∗ takeRowB g γf WLb none ∗
       recRowB g.γrc γf WLb (daRenDone (uint.nat j) D d) ∗
       optLb WLb (some (uint.nat j)) ∗ □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf WLb k) := by
-  iintro ⟨Hl, HK, Hf, #Hcl, Hi, Hconf, Hl', Hc', Ht, Hr, #Hw⟩
+  iintro ⟨Hl, HK, Hf, #Hcl, Hi, Hconf, Hl', Hc', Ht, Hr, #Hw, #Hnz⟩
   ihave #Hd := bornInstall_certificate c j D hj.symm $$ [$Hi $Hconf]
   imod writer_install_reserved c γf γc g.γb ρ ρ' γc' d.prov Dl Dn D u (uint.nat j) (Nat.le_of_lt hu) hj
-    $$ [$Hl $HK $Hf $Hcl $Hd $Hl' $Hc'] with ⟨#Hret, %hne, Hl', HK', Hf', #Hlb⟩
+    $$ [$Hl $HK $Hf $Hcl $Hd $Hl' $Hc' $Hnz] with ⟨#Hret, %hne, Hl', HK', Hf', #Hlb⟩
   imodintro
   iframe Hret Hl' HK' Hf' Hlb
   isplitr; · ipureintro; exact hne

@@ -103,7 +103,7 @@ theorem facadeI_restTransfer (hname : (memberNameD d i).length ≤ 200)
   icases Har with ⟨%hp, #Hai, Hak, Hct⟩
   icases WalU.walAreaFreshAK_facts a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hfa, Hak⟩
   icases WalU.walAreaFreshAK_rb a (memberWalLoc (memberNameD d i)).dir $$ Hak with ⟨%hrb, -⟩
-  ihave %hr := WalU.walRestRep_rest (sem := sem) (wal_sem := wal_sem) a w $$ Hrep
+  ihave %hr := WalU.walRestRep_rest a w $$ Hrep
   -- the machine's roots, from the data directory at rest
   iunfold RestDU at Hd
   iunfold RestDUi at Hd

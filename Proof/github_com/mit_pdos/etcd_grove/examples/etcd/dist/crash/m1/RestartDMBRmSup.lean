@@ -48,13 +48,18 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     (hRm : ∀ j, rmTB (GF := GF) γf WLb j ⊢ Ld.Rm j)
     (hOwn : ∀ ai : w64, letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
       monoNatLbOwn (GF := GF) γf (uint.nat ai) ⊢ Ld.Own ai)
-    (hCb : ∀ n, Ld.Cb n ⊢ WLb n) :
+    (hCb : ∀ n, Ld.Cb n ⊢ WLb n)
+    -- (I-W; WAL lead 82) the raise's positive-WAL witness is the mode's `Hn` (lead 80's `srvRmSup`)
+    (hHn : Ld.Hn ⊢ floorNz γf) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     SrvLent.rmOpt (GF := GF) (some Ld) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   intro s E γA cl a ai hle
   iunfold srvRmSup
-  iintro !> #Hsync - Hres Hnc
+  iintro !> #Hsync Hn Hres Hnc
+  ihave #Hnz0 := hHn $$ Hn
+  ihave #Hnz : □ (⌜0 < uint.nat ai⌝ → floorNz γf) $$ []
+  · iintro !> -; iexact Hnz0
   simp only [srvSnapResL]
   icases Hres with ⟨%i, %J, %d, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, Htk⟩
   ihave Htk : iprop(bornActive c img eqD L γd γf WLb d.γB i a ∗ Px) $$ [Htk]
@@ -87,7 +92,7 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     omega
   imod (bornRunCode_rmSup c img eqD L γd γf WLb hW d.γB i (uint.nat ai) a ha owner) $$ [Htk Hcap] Hnc with
     ⟨Hnc, Htk, #Hlb, #Hrm⟩
-  · iframe Htk Hcap
+  · iframe Htk Hcap Hnz
   imodintro
   iframe Hnc
   isplitl [Hbo Hp Htk]

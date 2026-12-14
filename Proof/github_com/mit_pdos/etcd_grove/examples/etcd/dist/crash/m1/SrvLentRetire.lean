@@ -65,10 +65,10 @@ theorem writer_install_reserved (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (
     (u j : Nat) (hu : u ≤ j) (hj : uint.nat (metaIdx D) = j) :
     srvLive (GF := GF) ρ ∗ (srvRetired ρ ∨ kbStageB c γc γb r Dl Dn) ∗
       floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ∗
-      srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ==∗
+      srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗ □ (⌜0 < j⌝ → floorNz γf) ==∗
       srvRetired ρ ∗ ⌜ρ ≠ ρ'⌝ ∗ srvLive ρ' ∗
         kbStageB c γc' γb (some j) D D ∗ floorCeilB γf γc' j ∗ monoNatLbOwn γf j := by
-  iintro ⟨Hl, HK, Hf, #Hcl, #Hd, Hl', Hc'⟩
+  iintro ⟨Hl, HK, Hf, #Hcl, #Hd, Hl', Hc', #Hnz⟩
   icases writer_current ρ (kbStageB c γc γb r Dl Dn) $$ [$Hl $HK] with ⟨Hl, HK⟩
   iunfold kbStageB at HK
   icases HK with ⟨%n, Ha, -, -, -⟩
@@ -79,7 +79,7 @@ theorem writer_install_reserved (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (
   ihave #Hlb := monoNatLbOwn_get γc' 1 (uint.nat (metaIdx D)) $$ Hc'
   ihave #Hj : monoNatLbOwn γc' j $$ []
   · rw [hj]; iexact Hlb
-  imod floorCeilB_install γf γc γc' u j hu $$ Hf Hj with ⟨Hf, #Hj'⟩
+  imod floorCeilB_install γf γc γc' u j hu $$ Hf Hj Hnz with ⟨Hf, #Hj'⟩
   imodintro
   iframe Hret
   by_cases he : ρ = ρ'
@@ -102,13 +102,13 @@ by crash recovery. The apply protocol's history does not supply it. -/
 theorem writer_install (c : DataNU) (γf γc γb ρ : GName) (r : Option Nat) (Dl Dn D : Data)
     (u j : Nat) (hu : u ≤ j) (hj : uint.nat (metaIdx D) = j) :
     srvLive (GF := GF) ρ ∗ (srvRetired ρ ∨ kbStageB c γc γb r Dl Dn) ∗
-      floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ==∗
+      floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ∗ □ (⌜0 < j⌝ → floorNz γf) ==∗
       srvRetired ρ ∗ ∃ ρ' γc' : GName, ⌜ρ ≠ ρ'⌝ ∗ srvLive ρ' ∗
         kbStageB c γc' γb (some j) D D ∗ floorCeilB γf γc' j ∗ monoNatLbOwn γf j := by
-  iintro ⟨Hl, HK, Hf, #Hcl, #Hd⟩
+  iintro ⟨Hl, HK, Hf, #Hcl, #Hd, #Hnz⟩
   imod writer_install_reserve (GF := GF) D with ⟨%ρ', %γc', Hl', Hc'⟩
   imod writer_install_reserved c γf γc γb ρ ρ' γc' r Dl Dn D u j hu hj
-    $$ [$Hl $HK $Hf $Hcl $Hd $Hl' $Hc'] with ⟨#Hret, Hnew⟩
+    $$ [$Hl $HK $Hf $Hcl $Hd $Hl' $Hc' $Hnz] with ⟨#Hret, Hnew⟩
   imodintro; iframe Hret; iexists ρ', γc'; iexact Hnew
 
 /-- I-L. Detached commits can change the old file's data. They retain

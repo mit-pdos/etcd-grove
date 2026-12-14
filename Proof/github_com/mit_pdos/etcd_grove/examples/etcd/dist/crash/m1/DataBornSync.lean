@@ -234,14 +234,22 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨%hpr, %R, %jd, %jm, %js0, %i0, %hd, %hm, %hs0, %D0, %M, %E, %γo0, %γc0, %nl,
     %hf, #HpR, #Hpins, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hnl, -, Htok, Hc1, Hc2, Hc3,
-    #Hfl, Hraw, Hfr, Hroot⟩
+    #Hfl, -, Hraw, Hfr, Hroot⟩
   obtain ⟨hR, hown, hpend, hdb, hi0, hmap, ejs, eo, ec, -, hn1⟩ := hf
   subst js0; subst γo0; subst γc0
   ihave %eh := osNames_agree (L := atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) hs0 hs $$ Hdbn Hcode
   subst hs0
   rw [hi] at hi0
   cases hi0
-  ihave #Hfloor := Hfl $$ %D %hD.symm
+  -- (I-S; codex-1 #92 7681996502, WAL lead 82) the `ropen` arm's receipt is on the cap; a pre-image has index 0, so
+  -- the running row's floor receipt is the floor's lower bound at 0
+  have hD0 : uint.nat (metaIdx D) = 0 := by rw [bkPreImageU_metaIdx hpre]; rfl
+  imod monoNatLbOwn_0 (GF := GF) γf with #H0
+  ihave #Hfloor : monoNatLbOwn γf (uint.nat (metaIdx D)) $$ []
+  · rw [hD0]; iexact H0
+  ihave #Hfl' : □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))) $$ []
+  · iintro !> %D1 %h1
+    rw [hD.symm] at h1; cases h1; iexact Hfloor
   icases sync_durable L js i hs nl n odb hpend $$ Hnl Hdur with ⟨%m, %hdur, #Hlb⟩
   icases snapCrash.snapDirRawM_savedE R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True))
     (rmLiveB γf WLb) M E $$ Hraw with ⟨Hraw, #Hsaved⟩
@@ -264,7 +272,7 @@ theorem bornROpen_run (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Da
     isimp only [BornPh.run, BornPh.inst]
     iframe Htr
     isimp only [dataBodyB]
-    iframe Hsn Hfl
+    iframe Hsn Hfl'
     isplitr; · ipureintro; exact ⟨hpr.1, hpr.2, (fun _ h => by cases h), by simp [hpr.2]⟩
     iexists R, jd, jm, js, i, hd, hm, hs, γo, γk, γl, γh, γc, m
     isimp only [runMemberRest, hpr.2, runDbB, runLendB, lendBB]
@@ -340,16 +348,16 @@ theorem bornROpen_runName (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   iapply Hback $$ Hn
 
 set_option maxHeartbeats 1800000 in
-/-- I-F, I-S, I-B. Restart variant of `bornROpen_run`: `bootClosed g.γb` (`3 ≤ n`) directly
-rules out `n = 1` without `bkPreImageU D`. -/
+/-- I-F, I-S, I-B. (agy-1's restart variant of `bornROpen_run`, robust-int r21 `6e0ae835a35`, at codex-1's
+correction #92 7682113143, WAL lead 88) `bootClosed g.γb` (`3 ≤ n`) rules out `n = 1` without `bkPreImageU D`, and the
+`ropen` row's receipt past the boot (the open's raise, `bornOpen_floor`) is the running row's floor receipt. -/
 theorem bornROpen_run_closed (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js i : Ino) (γo γc : GName) (p : Option Nat)
     (odb : Option backend.Data) (D : backend.Data) (γB : BNames) (hs : NamesH)
     (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C) (hi : hs.cur !! go!"db" = some (.file i)) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗
-      ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb) -∗
+    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗ ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb) -∗
       ghostVar g.γpv (1 : Qp).half (p, some D) -∗ runHBAt c L γf g.γb (γo, i, p, γc) γB -∗ £ 1 -∗
       osNames (L := atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) hs -∗
       (nameCrash (hG := ⟨G, atCtxD L⟩) hs js go!"db" (durNamed i) ∨ ⌜odb ≠ none⌝) -∗ |NC={⊤}=>
@@ -375,19 +383,24 @@ theorem bornROpen_run_closed (c : DataNU) (img : GooseLocalGS GF → w64 → bac
   icases ghostVar_agree g.γpv _ _ _ _ $$ Hpv Hpv' with %hpv
   obtain ⟨rfl, hD⟩ := Prod.mk.inj hpv
   iunfold bootClosed at Hcl
-  icases monoNatLbOwn_valid g.γb (1 : Qp).half n 3 $$ Hn Hcl with %h3
+  ihave %h3 := monoNatLbOwn_valid g.γb (1 : Qp).half n 3 $$ Hn Hcl
   isimp only [BornPh.inst] at Htr
   isimp only [dataBodyB] at Hb
   icases Hb with ⟨%hpr, %R, %jd, %jm, %js0, %i0, %hd, %hm, %hs0, %D0, %M, %E, %γo0, %γc0, %nl,
     %hf, #HpR, #Hpins, #Hcpy, #H1, #H2, #H3, Hcd, Htd, Hcm, Htm, Hsc, Hdbn, #Hnl, -, Htok, Hc1, Hc2, Hc3,
-    #Hfl, Hraw, Hfr, Hroot⟩
-  obtain ⟨hR, hown, hpend, hdb, hi0, hmap, ejs, eo, ec, -, -⟩ := hf
+    -, #Hfl3, Hraw, Hfr, Hroot⟩
+  obtain ⟨hR, hown, hpend, hdb, hi0, hmap, ejs, eo, ec, -, hn1⟩ := hf
   subst js0; subst γo0; subst γc0
   ihave %eh := osNames_agree (L := atCtxD L) js (.only [go!"db"]) (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) hs0 hs $$ Hdbn Hcode
   subst hs0
   rw [hi] at hi0
   cases hi0
-  ihave #Hfloor := Hfl $$ %D %hD.symm
+  -- (I-S; codex-1 #92 7682113143, WAL lead 88) past the boot the `ropen` row holds the raised floor's receipt
+  ihave #Hfl' : □ (∀ D0 : backend.Data, ⌜d.db = some D0⌝ → monoNatLbOwn γf (uint.nat (metaIdx D0))) $$ []
+  · iintro !> %D1 %h1
+    ihave H := Hfl3 $$ %h3.2 %D1 %h1
+    iexact H
+  ihave #Hfloor := Hfl' $$ %D %hD.symm
   icases sync_durable L js i hs nl n odb hpend $$ Hnl Hdur with ⟨%m, %hdur, #Hlb⟩
   icases snapCrash.snapDirRawM_savedE R (config.snapDirOf c.dd) c.γsd (fun _ _ => iprop(True))
     (rmLiveB γf WLb) M E $$ Hraw with ⟨Hraw, #Hsaved⟩
@@ -410,29 +423,29 @@ theorem bornROpen_run_closed (c : DataNU) (img : GooseLocalGS GF → w64 → bac
     isimp only [BornPh.run, BornPh.inst]
     iframe Htr
     isimp only [dataBodyB]
-    iframe Hsn Hfl
+    iframe Hsn Hfl'
     isplitr; · ipureintro; exact ⟨hpr.1, hpr.2, (fun _ h => by cases h), by simp [hpr.2]⟩
     iexists R, jd, jm, js, i, hd, hm, hs, γo, γk, γl, γh, γc, m
     isimp only [runMemberRest, hpr.2, runDbB, runLendB, lendBB]
     ihave Hpin : runPinB g γo i d.prov γc $$ []
     · iunfold runPinB; ileft; iexact Hpk
     iframe HpR Hcpy H1 H2 H3 Hcd Htd Hcm Hcm' Htm Hsc Hdbn Hlb Hpin Hps Htok Htk Hc1 Hc2 Hc3 Hroot
-    isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, trivial, by omega⟩
+    isplitr; · ipureintro; exact ⟨hR, hown, hdur, hi, trivial, fun h => by have := h3.2; omega⟩
     iframe Hfr
     iexists (d.prov, some D); iexact Hpv
   imodintro
   iframe Hnc Hcode Hfloor Hdir Hpk
   iexact Hv
 
-/-- I-B, I-F, I-S. Restart variant of `bornROpen_runName` using `bootClosed g.γb`. -/
+/-- I-B, I-F, I-S. (agy-1's restart variant of `bornROpen_runName`, robust-int r21, WAL lead 88) using
+`bootClosed g.γb`. -/
 theorem bornROpen_runName_closed (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (g : DataGB) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (js i : Ino) (γo γc : GName) (p : Option Nat)
     (odb : Option backend.Data) (D : backend.Data) (γB : BNames) (sd : GoString)
     (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗
-      ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb) -∗
+    ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗ ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb) -∗
       ghostVar g.γpv (1 : Qp).half (p, some D) -∗ runHBAt c L γf g.γb (γo, i, p, γc) γB -∗ £ 1 -∗
       (onFs (nameAtFQJD (child sd go!"db") srvRowShare i js) ∨
         (⌜odb ≠ none⌝ ∗ onFs (nameAtFQJ (child sd go!"db") srvRowShare i js))) -∗ |NC={⊤}=>

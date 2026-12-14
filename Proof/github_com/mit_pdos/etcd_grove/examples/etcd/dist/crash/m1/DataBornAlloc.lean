@@ -188,7 +188,7 @@ theorem dataAllocB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   icases (ghostVar_split_half (GF := GF) γd 1 dd).1 $$ Hda with ⟨Hd1, Hd2⟩
   imod dataOpenB_boot c img eqD L E γd dd Cl (fun _ => False) (walLbF (P := skelP) walOf) w
       (fun j => Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))
-      hfs hdf hImg (fun _ hj => by cases hj) (fun _ _ hj => by cases hj) (fun _ => hno)
+      hfs hdf hImg (fun _ hj => by cases hj) (fun _ _ hj => by cases hj) (fun _ => hno) (fun h => absurd hno h)
       (fun γf j hj => by
         iintro #HB
         iunfold walLbF

@@ -574,7 +574,7 @@ theorem bornInstall_openCommit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions
     ⊢ bornInstallReceipt c L γd j -∗ srvImageM c.γ j D -∗
       ghostMapElem g.γT j DFrac.discard D -∗ nameCrash h J go!"db" (durNamed i) -∗
       cmtInvKcH γB B W Pk Pkh Pr old K IC Out gic gout γt Hk -∗ bootClosed g.γb -∗
-      S -∗ notCrashed ={E, ∅}=∗
+      □ (⌜0 < uint.nat j⌝ → floorNz γf) -∗ S -∗ notCrashed ={E, ∅}=∗
       N Qp.threeQuarters ∗ bbolt.openFileC h go!"db" D ∗ K' ∗ notCrashed ∗
       ((N Qp.threeQuarters -∗ bbolt.openFileC h go!"db" D -∗ K' ={∅, E}=∗ S) ∧
        (∀ (o : Option (Nat × Nat × Ino)) (i' : Ino), ⌜crIno go!"db" h o i'⌝ -∗
@@ -586,10 +586,10 @@ theorem bornInstall_openCommit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro E P N V K K' T S
   unfold S
-  iintro Hrec Himg Hlit Hdur Hinv Hcl ⟨HV, HP, Hq, Ht, HT, Htake, Hrow⟩ Hnc
+  iintro Hrec Himg Hlit Hdur Hinv Hcl #Hnz ⟨HV, HP, Hq, Ht, HT, Htake, Hrow⟩ Hnc
   imod writer_install_open c γf γc g.γb ρ ρ' γc' d.prov γB B W Pk Pkh Pr old IC Out gic gout γt Hk
     A A' D u (uint.nat j) (Nat.le_of_lt hu) E (live_open_masks path).1
-    $$ [$Hinv $Ht $Hnc $Hcl $HT] with ⟨Hnc, Hprep⟩
+    $$ [$Hinv $Ht $Hnc $Hcl $Hnz $HT] with ⟨Hnc, Hprep⟩
   imod bornInstall_openStep c L g γd WLb R j J old i hs h d D hlive hok hz hi
     (E ∖ ↑cmtN) (live_open_masks path).2 $$ Hrec Himg Hlit Hdur HV HP Hq Hnc
     with ⟨%hj, #Hd, #Hw, Hnames, Hfile, Hnc, Hmember⟩

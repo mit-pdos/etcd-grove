@@ -337,7 +337,7 @@ theorem seams_rmOpt (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf
       iintro #H
       iright
       iexact H)
-    (fun _ => .rfl)
+    (fun _ => .rfl) .rfl
 
 theorem seams_tkMono (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩

@@ -86,11 +86,12 @@ theorem bornRunRep_rmRaise (c : DataNU) (eqD : backend.Data → backend.Data →
     (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j)) (u a : Nat)
     (r : GName × Ino × Option Nat × GName) (owner : Option GName) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false owner) ∗ runCapB owner r.2.2.2 a ⊢ |==>
+    dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false owner) ∗ runCapB owner r.2.2.2 a ∗
+      □ (⌜0 < a⌝ → floorNz γf) ⊢ |==>
       (dataRepB c eqD L g γd γf WLb ∗ ghostVar g.γv (1 : Qp).half (BornPh.running none none (max u a) r false owner) ∗
         monoNatLbOwn γf a ∗ □ (□ WLb a -∗ ∀ j : w64, ⌜uint.nat j < a⌝ -∗ rmTB γf WLb j)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro ⟨Hrep, Hv, #Hlb⟩
+  iintro ⟨Hrep, Hv, #Hlb, #Hnz⟩
   iunfold dataRepB at Hrep
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
@@ -104,7 +105,7 @@ theorem bornRunRep_rmRaise (c : DataNU) (eqD : backend.Data → backend.Data →
   icases runCapB_read L g γt i0 d.prov γc owner a $$ [Hpk $Hlb] with ⟨Hpk, #Hcap⟩
   · iexact Hpk
   ihave Hfr := floorCeilB_mono γf γc u (max u a) (Nat.le_max_left u a) $$ Hfr
-  imod floorCeilB_raise γf γc (max u a) a (Nat.le_max_right u a) $$ Hfr Hcap with ⟨Hfr, #Hf⟩
+  imod floorCeilB_raise γf γc (max u a) a (Nat.le_max_right u a) $$ Hfr Hcap Hnz with ⟨Hfr, #Hf⟩
   ihave #Hrm := rmTB_below γf WLb hW a $$ Hf
   imod ghostVar_update_halves (BornPh.running none none (max u a) r false owner) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imodintro
@@ -138,11 +139,12 @@ theorem bornRunCode_rmSup (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
     bornRunCode c img eqD L γd γf WLb γB i idx owner ∗
       (∀ (γs : GName) (r : GName × Ino × Option Nat × GName), runWriterB c L γf γs r γB owner -∗
-        |={⊤}=> runCapB owner r.2.2.2 a)
+        |={⊤}=> runCapB owner r.2.2.2 a) ∗
+      □ (⌜0 < a⌝ → floorNz γf)
       ⊢ |NC={⊤}=> (bornRunCode c img eqD L γd γf WLb γB i idx owner ∗ monoNatLbOwn γf a ∗
         □ (□ WLb a -∗ ∀ j : w64, ⌜uint.nat j < a⌝ -∗ rmTB γf WLb j)) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  iintro ⟨Hrun, Hcap⟩ Hnc
+  iintro ⟨Hrun, Hcap, #Hnz⟩ Hnc
   iunfold bornRunCode at Hrun
   icases Hrun with ⟨%g, %u, %r, %hx, #Hs, Hv, #Hrh⟩
   imod Hcap $$ %g.γb %r Hrh with #Hlb
@@ -153,7 +155,7 @@ theorem bornRunCode_rmSup (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     (Q := token g.γt) (E := ⊤) (N := dataBN) (by simp) $$ Hinv
   imod Hacc $$ Hnc with ⟨Hnc, >Hi, Hclose⟩
   imod bornRunRep_rmRaise c eqD L g γd γf WLb hW u a r owner $$ [Hi Hv Hlb] with ⟨Hrep, Hv, #Hf, #Hrm⟩
-  · iframe Hi Hv Hlb
+  · iframe Hi Hv Hlb Hnz
   imod Hclose $$ [Hrep] with -
   · inext; iexact Hrep
   imodintro

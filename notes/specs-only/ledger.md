@@ -54777,6 +54777,21 @@ Decision: as above (codex-1's ruling 7680496759; interface posted to lead 71, 76
   statement moves.
 Decision: as above (codex-1's rulings 7680658731, 7681022972).
 
+### 2026-12-13 — the `ropen` arm's opening receipt on the backend cap (WAL lead 82, codex-1 #92 7681996502)
+- Spec: `m1/DataBorn.dataBodyB`'s `.ropen` arm and `bornROpenF`; `m1/DataBornOpenGlue.bornOpen_floor`,
+  `bornOpen_restFloor`, `bornOpen_spine`'s commit; `m1/DataBornSync.bornROpen_run`; `m1/DataBornCrash.bornROpen_crash`.
+- Defect: the open's commit raised the shared floor `γf` to the opened file's index `metaIdx D`, so a positive index
+  needed `floorNz γf`. The torn hard open (`DataBornBhLinked.bornOpenGlueHard`, `hard = true`, `noRecord w0`, `n = 1`)
+  has none, and option (b) (`noRecord w0 → metaIdx D0 = 0`) is false: the boot allocation already sets the floor to 0
+  beside a positive-index backend at `noRecord`, and etcd applies a first Ready's committed entries (`applyc <- ap`)
+  before `r.storage.Save` (post #92 7682009624).
+- Change (option (a), codex-1's form): the commit leaves the floor `f` where it is; `floorCeilB γf γc (idx D)` is built
+  from `floorAuth γf f`, `f ≤ idx D` and the cap receipt `monoNatLbOwn γc (idx D)`; the `ropen` arm keeps
+  `□ (∀ D0, d.db = some D0 → monoNatLbOwn γc (idx D0))` (on the cap, not the floor). `bornROpen_crash` compares it
+  with the payload's cap (`kbStageB_capLb`) for `idx D ≤ idx Dl` (`MOk_bornKeep`); `bornROpen_run` (from a pre-image,
+  index 0) gives the running row's `γf` receipt at 0 (`monoNatLbOwn_0`). The open's `Hnz` wand (lead 79) is dropped.
+- Untrusted (defs tier, I-S); no axiom, trusted text or final statement moves.
+Decision: codex-1 7681996502.
 ### 2026-12-13 · I-W · The snapshot's removal supply reads the handed log's witness; the supply runs after `rnWalHanded` (WAL lead 80; lead 65's step 3; #92 7681511629)
 
 - **Defect** (lead 65/73/77 plans, lead 71/79's floor rows): the floor rows hold `□ (⌜0 < f⌝ → floorNz γf)`, so every
@@ -54951,3 +54966,61 @@ slice to `restAfter`, frames other buckets, and closes the unchanged KV
 log and the writer counter at that same entry. A normal save cannot be the
 first boot entry. No new premise on the server, new trusted text, or new
 writer state. The D67 consumer still needs to pass this close through dispatch.
+
+### 2026-12-13 · I-S · The crash arms freeze the floor at the crashed WAL's evidence `pw` (WAL lead 87; lead 86's step-4/5 plan, codex-1 #92 7682692588)
+
+- **Defect:** `crashCoreF.law` (and the U/R laws) are still premises (`Holes.floorCore`): the arms freeze the floor at
+  `pw := True` (`floorRet_freezeAtT`), while the laws promise `floorRet γf d' (walSyncedIn (walOf w'))`. The floor rows
+  carry `□ (⌜0 < f⌝ → floorNz γf)` (lead 71's `floorAuth`), but nothing turns `floorNz γf` into the crashed WAL's evidence.
+- **Change:**
+  1. `floorPw γf WLb pw := □ (floorNz γf -∗ ⌜pw⌝) ∗ □ (∀ k, rmLiveB γf WLb k -∗ ⌜pw⌝)` (I-S), `floorRet_freezeNz` (by
+     cases on `0 < f`, then `floorRet_freezeAt`), `floorPw_true`.
+  2. The four arms (`bornRest_crash`, `bornROpen_crash`, `bornRun_crash`, `bornRen_crash`) take `(pw : Prop)` and a last
+     premise `floorPw γf WLb pw`, and return `floorRet … pw`; `bornRun_crash` also takes `hSp : ∀ Dl j, ¬ S Dl j → pw`
+     (a dropped image), `bornRen_crash` `hjpw : 0 < j → pw` (the renamed index, deleted from the images).
+  3. `dataStoreB_crashCore` takes `□ (floorNz γf -∗ ⌜walSyncedPos (walOf w)⌝)` (the member's HN wand) and returns
+     `floorRet γf d' (walSyncedIn (walOf w'))`; its run filter becomes `fun Dl j => ¬ pw ∨ ci(Dl) < j`. `crashCoreF.law`
+     gains that premise; `crashCoreF_law_holds` is `dataStoreB_crashCore`.
+  4. The U/R cores call the arms at `pw := True` until their own F proofs.
+- Untrusted (defs/proof tier, I-S). No axiom, trusted text or final statement moves.
+Decision: recorded (lead rules: no approval for untrusted changes).
+
+### 2026-12-13 · I-S · The U/R crash cores freeze the floor at the crashed WAL's evidence; `Holes.floorCore` goes (WAL lead 88; lead 87's step 1)
+
+- **Defect:** `crashCoreUF.law`/`crashCoreRF.law` are premises (`Holes.floorCore`): the U/R cores
+  (`dataStoreB_crashCoreU_q`, `dataStoreB_crashCoreR`) call the arms at `pw := True` and drop their `floorRet`; the rest
+  arm (`bornRest_crashU`) and `bornROpen_crash`'s lost-create outcome hold no floor at all. Beside the crashed WAL
+  (`noRecord w'`, `.made md [] 0`) the promised evidence `walSyncedIn (walOf w')` is false, so the floor must be `0`.
+- **Change:**
+  1. `walLbF_freeze_zero`/`walLbF_freeze_wand` also return `□ (floorNz γf -∗ False)`: `walPinPend_set0`'s
+     `□ (walPinNz γf -∗ False)` for the handed arm, `walBootPin_agree` and `hw0` for the boot arm.
+  2. `crashCoreUF.law`, `crashCoreRF.law` and the two cores take that wand as a last premise (after `crashed`);
+     `walDataB_crashU/R/L` pass it.
+  3. `bornRest_crashU` also returns the floor authority it held (`∃ f, floorAuth γf f`); `bornROpen_crash`'s lost-create
+     outcome also returns its floor authority and `recRowB` (both were dropped).
+  4. `floorRet_freezeZero` (I-S): the HN-refuting wand, `rmLiveB → pw`, `floorAuth γf f`, `recRowB` and kept images
+     give `floorRet γf d' pw` at `f = 0`.
+  5. The cores call the arms at `pw := walSyncedIn (walOf w')` with `floorPw` from the wand and `rmLiveB_pw`.
+  6. `crashCoreUF_law_holds`, `crashCoreRF_law_holds`; `Holes.floorCore` is deleted and `realR_hyps` passes them.
+- Untrusted (defs/proof tier, I-S). No axiom, trusted text or final statement moves; theorem A loses a premise.
+Decision: recorded (lead rules: no approval for untrusted changes).
+
+### 2026-12-13 · I-S · The `ropen` row keeps the raised floor's receipt past the boot (WAL lead 88; codex-1 #92 7682113143)
+
+- **Defect:** since lead 82 (codex-1 7681996502) the open leaves the floor where it is and the `ropen` row's receipt is on
+  the cap `γc`. robust-int r21's `bornROpen_run_closed` (agy-1, `6e0ae835a35`: a closed restart's run row, which can
+  start at a positive floor) reads that receipt as one on the floor `γf` at the opened index: it no longer holds.
+- **Change (codex-1's correction):**
+  1. `bornOpen_floor` takes `□ (⌜3 ≤ n⌝ → floorNz γf)` and, at `3 ≤ n`, raises the floor to the opened index `a`
+     (`mono_nat_own_update`; the raised `floorAuth` from the witness) and returns `□ (⌜3 ≤ n⌝ → monoNatLbOwn γf a)`;
+     below the boot (`n < 3`, the torn hard open at `n = 1` included) the floor is unchanged. The cap receipt stays at
+     every open.
+  2. `bornOpen_restFloor` and `bornOpen_spine` thread the witness and the conditional receipt; the two opens
+     (`bornOpenGlue_holds`, DataBornBhLinked's hard open) get the witness from the rest row's boot pin: `3 ≤ n` excludes
+     `noRecord w0` (the row's first conjunct), so the row's `¬ noRecord w0 → walSyncedPos` gives `floorNz_boot`.
+  3. `dataBodyB`'s `ropen` arm gains `□ (⌜3 ≤ n⌝ → ∀ D0, ⌜d.db = some D0⌝ → monoNatLbOwn γf (idx D0))` (I-S).
+  4. `bornROpen_run_closed`/`bornROpen_runName_closed` (agy-1's statements) are proved at this row: `bootClosed`
+     gives `3 ≤ n`, hence the receipt.
+- The hard crash still reads the cap (`bornROpen_crash`, `kbStageB_capLb`). Untrusted (defs/proof tier). No axiom,
+  trusted text or final statement moves.
+Decision: recorded (lead rules: no approval for untrusted changes).

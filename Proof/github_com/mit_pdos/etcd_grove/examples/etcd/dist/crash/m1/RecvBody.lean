@@ -53,7 +53,7 @@ theorem recv_body_running (c : DataNU) (eqD : backend.Data → backend.Data → 
     case ropen =>
       isimp only [dataBodyB] at Hb
       icases Hb with ⟨-, %R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %D, %M, %E, %γo, %γc, %nl,
-          -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, Hraw, -⟩
+          -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, Hraw, -⟩
       iexists E
       iapply recv_raw_auth _ _ _ _ _ _ _ $$ Hraw
     case ren =>

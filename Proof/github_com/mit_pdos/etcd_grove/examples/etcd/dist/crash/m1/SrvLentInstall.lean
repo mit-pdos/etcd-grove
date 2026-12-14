@@ -80,20 +80,20 @@ theorem writer_install_sync (c : DataNU) (γf γc γb ρ : GName) (r : Option Na
     (D : Data) (u j : Nat) (hu : u ≤ j) (hj : uint.nat (metaIdx D) = j) :
     let K := fun Dl Dn => iprop(srvRetired ρ ∨ kbStageB c γc γb r Dl Dn)
     cmtInvKcH γB P W Pk Pkh Pr i0 K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
-      srvLive ρ ∗ floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ⊢
+      srvLive ρ ∗ floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ∗ □ (⌜0 < j⌝ → floorNz γf) ⊢
       |={Fs.osAuMask ∖ ↑dataBN}=> token γt ∗ notCrashed ∗ srvRetired ρ ∗
         ∃ ρ' γc' : GName, ⌜ρ ≠ ρ'⌝ ∗ srvLive ρ' ∗ kbStageB c γc' γb (some j) D D ∗
           floorCeilB γf γc' j ∗ monoNatLbOwn γf j := by
   intro K
-  let R : IProp GF := iprop(srvLive ρ ∗ floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D)
+  let R : IProp GF := iprop(srvLive ρ ∗ floorCeilB γf γc u ∗ bootClosed γb ∗ dbCertS c.γ (some j) D ∗ □ (⌜0 < j⌝ → floorNz γf))
   let Q : IProp GF := iprop(srvRetired ρ ∗ ∃ ρ' γc' : GName, ⌜ρ ≠ ρ'⌝ ∗ srvLive ρ' ∗
     kbStageB c γc' γb (some j) D D ∗ floorCeilB γf γc' j ∗ monoNatLbOwn γf j)
   haveI : ∀ Dl Dn, Timeless (K Dl Dn) := fun _ _ => by unfold K; infer_instance
   have hu' : ∀ Dl Dn, K Dl Dn ∗ R ⊢ |==> (K Dl Dn ∗ Q) := by
     intro Dl Dn
     unfold K R Q
-    iintro ⟨HK, Hl, Hfloor, #Hcl, #Hd⟩
-    imod writer_install c γf γc γb ρ r Dl Dn D u j hu hj $$ [$Hl $HK $Hfloor $Hcl $Hd]
+    iintro ⟨HK, Hl, Hfloor, #Hcl, #Hd, #Hnz⟩
+    imod writer_install c γf γc γb ρ r Dl Dn D u j hu hj $$ [$Hl $HK $Hfloor $Hcl $Hd $Hnz]
       with ⟨#Hret, Hnew⟩
     imodintro
     isplitr
