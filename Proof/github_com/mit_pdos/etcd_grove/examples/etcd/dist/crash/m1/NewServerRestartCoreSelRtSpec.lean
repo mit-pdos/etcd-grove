@@ -251,9 +251,11 @@ abbrev NewServer.specRCoreSelRt : Prop :=
             mvcc.api.mvccLeases E.γ = γl ∧
             γrn.wal.h = h ∧ γrn.id = id ∧
             k0 = min (uint.nat γA.m0.1) γ.boot.length ∧
-            γA.rd = true ∧ uint.nat γA.m0.1 = A'.length⌝ ∗
+            γA.rd = true ∧ uint.nat γA.m0.1 = A'.length ∧
+            γrn.a0 = A'⌝ ∗
           dghostVar γil DFrac.discard true ∗
           bootSeal gBoot γA.m0.1 ∗
+          (∃ c : w64, committedAtTerm γrn.node.cl srvClusterN γrn.t0 c ∗ ⌜(γrn.a0.length : Int) ≤ uint.Z c⌝) ∗
           K.Qo γrn ∗ K.Qs i0 h ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗

@@ -49,8 +49,9 @@ def builtRFRt (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.Serve
       (A' : List EntryModel) (D' : backend.Data) (i0 : Fs.Ino) (h : WalH GF) (k0 : Nat),
     ⌜cfg.Logger' = lg ∧ envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧
       γrn.wal.h = h ∧ K.Mem srv ρ.rd γrn.id γrn.commit0 ∧ ρ.rd.kv.au = false ∧
-      γA.rd = true ∧ uint.nat γA.m0.1 = A'.length⌝ ∗
+      γA.rd = true ∧ uint.nat γA.m0.1 = A'.length ∧ γrn.a0 = A'⌝ ∗
     bootSeal gBoot γA.m0.1 ∗
+    (∃ c : w64, committedAtTerm γrn.node.cl srvClusterN γrn.t0 c ∗ ⌜(γrn.a0.length : Int) ≤ uint.Z c⌝) ∗
     K.Qo γrn ∗ K.Qs i0 h ∗
     srvServeStock srv E ∗
     srvWatchBuilt srv E ∗
@@ -498,7 +499,7 @@ theorem newServer_law_imageSelRt (R : ImgR etcdDistGF) (KS : RestartSeams etcdDi
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
-    %k0, %γil, %HE, #Hil, #Hseal, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Hcca, #Hauth, Hkeep⟩)
+    %k0, %γil, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Hcca, #Hauth, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
@@ -536,10 +537,10 @@ theorem newServer_law_imageSelRt (R : ImgR etcdDistGF) (KS : RestartSeams etcdDi
   iexists γa, gBoot, tag, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h, k0
   isplitr
   · ipureintro
-    refine ⟨rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, hau', HE.2.2.2.2.2.2.1, HE.2.2.2.2.2.2.2⟩
+    refine ⟨rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, hau', HE.2.2.2.2.2.2.1, HE.2.2.2.2.2.2.2.1, HE.2.2.2.2.2.2.2.2⟩
     rw [HE.2.2.2.2.1]
     exact hmem srv ρ.rd γrn.commit0 (by rw [hraft])
-  iframe Hseal Hauth Hoff
+  iframe Hseal HcatR Hauth Hoff
   have hraftR : ρ.rd.raft.raft = { c.γ with reg := r } := by rw [hraft]
   have ⟨hLkSel, hPrSel⟩ := installedSelectionI (GF := etcdDistGF) γil ρ.rd k0 ρ.lw γA.ph.ls hlmρ hau'
   iframe HQo HQs Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Hcca Hkeep

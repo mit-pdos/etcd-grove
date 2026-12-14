@@ -261,37 +261,64 @@ def restartPublished (w : Option GName) (γr : ReadNames) (bk : mvcc.KBReal)
     ⌜w = some lw ∧ nm.γs = γs ∧ nm.γk = γr.kv ∧ nm.pre = γr.raft.pre ∧ nm.ai0 = γr.raft.ai0⌝ ∗
     latePub lw nm ∗ kvStoreInv kv γm γr false γs ∗ □ SnapshotRow.timer γm bk ρ)
 
+/-- Optional pre-publication `lw = none` share carried by `restartPrePubInv`'s startup arm when
+publication is enabled (`w = some lw`); trivial (`True`) when `w = none`. -/
+def restartPrePubLw (w : Option GName) : IProp GF :=
+  match w with
+  | none => iprop(True)
+  | some lw => dghostVar lw (DFrac.own (1 : Qp).half.half) (none : Option SrvLate)
+
+instance restartPrePubLw_timeless (w : Option GName) :
+    Timeless (restartPrePubLw (GF := GF) w) := by
+  cases w <;> unfold restartPrePubLw <;> infer_instance
+
 def restartPrePubInv (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBReal) (ρ γst : GName)
     (γs : KVSNames) (D : backend.Data) (A0 : List EntryModel) (w : Option GName := none) : IProp GF :=
-  inv restartPrePubN iprop(restartPrePubBody γr π bk ρ γst γs D A0 ∨
+  inv restartPrePubN iprop((restartPrePubBody γr π bk ρ γst γs D A0 ∗ restartPrePubLw w) ∨
     (dghostVar γst (DFrac.own (1 : Qp).half) (some none : PrePubPhase) ∗
-      □ restartPublished w γr bk ρ γs))
+      □ restartPublished w γr bk ρ γs) ∨
+    (dghostVar γst (DFrac.own 1) (none : PrePubPhase) ∗ srvRetired ρ))
 
 instance restartPrePubInv_persistent (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBReal)
     (ρ γst : GName) (γs : KVSNames) (D : backend.Data) (A0 : List EntryModel) (w : Option GName) :
     Persistent (restartPrePubInv (GF := GF) γr π bk ρ γst γs D A0 w) := by
   unfold restartPrePubInv; infer_instance
 
-/-- Allocate `restartPrePubInv` in Stage 0 at `OpenBackendIn` / `RecoverSnapshotBackendPrIn`. -/
-theorem restartPrePubInv_alloc (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBReal) (ρ : GName)
+/-- Allocate `restartPrePubInv` in Stage 0 at `OpenBackendIn` / `RecoverSnapshotBackendPrIn`,
+depositing `restartPrePubLw w` (`True` when `w = none`, `dghostVar lw (1/4) none` when `w = some lw`). -/
+theorem restartPrePubInv_allocLw (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBReal) (ρ : GName)
     (γs : KVSNames) (D : backend.Data) (A0 : List EntryModel) (E : CoPset) (w : Option GName := none) :
     mvcc.preNewImageWit (GF := GF) bk D ∗
-      dghostVar π.ck (DFrac.own (1 : Qp).half.half) (kvClaim γr.kv A0) ={E}=∗
+      dghostVar π.ck (DFrac.own (1 : Qp).half.half) (kvClaim γr.kv A0) ∗
+      restartPrePubLw w ={E}=∗
     ∃ γst : GName,
       restartPrePubInv γr π bk ρ γst γs D A0 w ∗
       dghostVar γst (DFrac.own (1 : Qp).half) (none : PrePubPhase) := by
-  iintro ⟨Hpre, Hck⟩
+  iintro ⟨Hpre, Hck, Hlw⟩
   imod dghostVar_alloc (GF := GF) (none : PrePubPhase) with ⟨%γst, Hst⟩
   icases dghostVar_halves γst (none : PrePubPhase) $$ Hst with ⟨Hst1, Hst2⟩
-  imod inv_alloc restartPrePubN E iprop(restartPrePubBody γr π bk ρ γst γs D A0 ∨
+  imod inv_alloc restartPrePubN E iprop((restartPrePubBody γr π bk ρ γst γs D A0 ∗ restartPrePubLw w) ∨
     (dghostVar γst (DFrac.own (1 : Qp).half) (some none : PrePubPhase) ∗
-      □ restartPublished w γr bk ρ γs))
-    $$ [Hst1 Hpre Hck] with #Hi
-  · inext; ileft; iunfold restartPrePubBody; ileft; iframe Hst1 Hpre Hck
+      □ restartPublished w γr bk ρ γs) ∨
+    (dghostVar γst (DFrac.own 1) (none : PrePubPhase) ∗ srvRetired ρ))
+    $$ [Hst1 Hpre Hck Hlw] with #Hi
+  · inext; ileft; iframe Hlw; iunfold restartPrePubBody; ileft; iframe Hst1 Hpre Hck
   imodintro
   iexists γst
   iunfold restartPrePubInv
   iframe Hi Hst2
+
+/-- Allocate `restartPrePubInv` in Stage 0 with publication disabled (`w = none`, preserving existing callers). -/
+theorem restartPrePubInv_alloc (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBReal) (ρ : GName)
+    (γs : KVSNames) (D : backend.Data) (A0 : List EntryModel) (E : CoPset) :
+    mvcc.preNewImageWit (GF := GF) bk D ∗
+      dghostVar π.ck (DFrac.own (1 : Qp).half.half) (kvClaim γr.kv A0) ={E}=∗
+    ∃ γst : GName,
+      restartPrePubInv γr π bk ρ γst γs D A0 none ∗
+      dghostVar γst (DFrac.own (1 : Qp).half) (none : PrePubPhase) := by
+  iintro ⟨Hpre, Hck⟩
+  iapply restartPrePubInv_allocLw γr π bk ρ γs D A0 E none
+  iframe Hpre Hck; iunfold restartPrePubLw; itrivial
 
 /-- Produce the exact `mvcc.api.newStoreHandoff` premise required by `mvcc.api.New.specT`,
 atomically transitioning `restartPrePubInv` from Stage 0 (`preNewImageWit`) to Stage 1
@@ -307,27 +334,65 @@ theorem restartPrePubInv_handoff (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.K
   iunfold mvcc.api.newStoreHandoff
   iunfold restartPrePubInv at Hi
   imod inv_acc (E := ⊤) (N := restartPrePubN) (by exact CoPset.subseteq_top) $$ Hi with ⟨HB, Hclose⟩
-  icases HB with (HB | ⟨>Hdone, -⟩)
-  rotate_left
+  icases HB with (⟨HB, >Hlw⟩ | ⟨>Hdone, -⟩ | ⟨>Hfull, -⟩)
+  · iunfold restartPrePubBody at HB
+    icases HB with (⟨>Hst0, >Hpre, >Hck⟩ | H1 | ⟨>Hst2, -⟩)
+    · imodintro
+      iframe Hpre
+      iintro %γm %r_t ⟨#Hread, Hlive, Hmv⟩
+      imod dghostVar_update_halves (some (some (γm, r_t)) : PrePubPhase) γst _ _ $$ Hst Hst0
+        with ⟨Hst, Hst0⟩
+      imod Hclose $$ [Hst0 Hlive Hmv Hck Hlw] with -
+      · inext; ileft; iframe Hlw; iunfold restartPrePubBody; iright; ileft
+        iexists γm, r_t; iframe Hst0 Hread Hlive Hmv Hck
+      imodintro; iexact Hst
+    · ihave H1 : ▷ (∃ γm' r_t', dghostVar γst (DFrac.own (1 : Qp).half)
+          (some (some (γm', r_t')) : PrePubPhase)) $$ [H1]
+      · inext; icases H1 with ⟨%γm', %r_t', Hst1, -⟩; iexists γm', r_t'; iexact Hst1
+      icases H1 with >H1
+      icases H1 with ⟨%γm', %r_t', Hst1⟩
+      iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hst1; cases h
+    · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hst2; cases h
   · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hdone; cases h
-  iunfold restartPrePubBody at HB
-  icases HB with (⟨>Hst0, >Hpre, >Hck⟩ | H1 | ⟨>Hst2, -⟩)
-  · imodintro
-    iframe Hpre
-    iintro %γm %r_t ⟨#Hread, Hlive, Hmv⟩
-    imod dghostVar_update_halves (some (some (γm, r_t)) : PrePubPhase) γst _ _ $$ Hst Hst0
-      with ⟨Hst, Hst0⟩
-    imod Hclose $$ [Hst0 Hlive Hmv Hck] with -
-    · inext; ileft; iunfold restartPrePubBody; iright; ileft
-      iexists γm, r_t; iframe Hst0 Hread Hlive Hmv Hck
-    imodintro; iexact Hst
-  · ihave H1 : ▷ (∃ γm' r_t', dghostVar γst (DFrac.own (1 : Qp).half)
-        (some (some (γm', r_t')) : PrePubPhase)) $$ [H1]
-    · inext; icases H1 with ⟨%γm', %r_t', Hst1, -⟩; iexists γm', r_t'; iexact Hst1
-    icases H1 with >H1
-    icases H1 with ⟨%γm', %r_t', Hst1⟩
-    iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hst1; cases h
-  · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hst2; cases h
+  · iexfalso; icases dghostVar_valid_2 γst _ _ _ _ $$ Hst Hfull with %hv
+    have hlt : ((1 : Qp).half : Rat) > 0 := (1 : Qp).half.2
+    have hle : ((1 : Qp).half : Rat) + (1 : Qp) ≤ 1 := hv.1
+    grind
+
+/-- Retire an unused Stage-0 `restartPrePubInv` (e.g., on the recovery arm when a newer snapshot
+replaces the initial backend before `mvcc.New`), reclaiming `preNewImageWit`, `π.ck`, and
+`restartPrePubLw w` (0 later credits). -/
+theorem restartPrePubInv_retire_preNew (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBReal)
+    (ρ γst : GName) (γs : KVSNames) (D : backend.Data) (A0 : List EntryModel)
+    (w : Option GName) (E : CoPset) (hE : ↑restartPrePubN ⊆ E) :
+    restartPrePubInv (GF := GF) γr π bk ρ γst γs D A0 w ∗
+      dghostVar γst (DFrac.own (1 : Qp).half) (none : PrePubPhase) ∗
+      srvRetired ρ ={E}=∗
+    mvcc.preNewImageWit bk D ∗
+      dghostVar π.ck (DFrac.own (1 : Qp).half.half) (kvClaim γr.kv A0) ∗
+      restartPrePubLw w := by
+  iintro ⟨#Hi, Hst, #Hret⟩
+  iunfold restartPrePubInv at Hi
+  imod inv_acc hE $$ Hi with ⟨HB, Hclose⟩
+  icases HB with (⟨HB, >Hlw⟩ | ⟨>Hdone, -⟩ | ⟨>Hfull, -⟩)
+  · iunfold restartPrePubBody at HB
+    icases HB with (⟨>Hst0, >Hpre, >Hck⟩ | H1 | ⟨>Hst2, -⟩)
+    · icombine Hst Hst0 as HstAll
+      imod Hclose $$ [HstAll] with -
+      · inext; iright; iright; iframe HstAll Hret
+      imodintro; iframe Hpre Hck Hlw
+    · ihave H1 : ▷ (∃ γm' r_t', dghostVar γst (DFrac.own (1 : Qp).half)
+          (some (some (γm', r_t')) : PrePubPhase)) $$ [H1]
+      · inext; icases H1 with ⟨%γm', %r_t', Hst1, -⟩; iexists γm', r_t'; iexact Hst1
+      icases H1 with >H1
+      icases H1 with ⟨%γm', %r_t', Hst1⟩
+      iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hst1; cases h
+    · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hst2; cases h
+  · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hdone; cases h
+  · iexfalso; icases dghostVar_valid_2 γst _ _ _ _ $$ Hst Hfull with %hv
+    have hlt : ((1 : Qp).half : Rat) > 0 := (1 : Qp).half.2
+    have hle : ((1 : Qp).half : Rat) + (1 : Qp) ≤ 1 := hv.1
+    grind
 
 /-- Atomically transition `restartPrePubInv` from Stage 1 (pending-writer `TimerSlot`) to Stage 2
 (`kvStoreInv` + `□ SnapshotRow.timer γm bk ρ`) right after `mvcc.api.New.specT` returns.
@@ -366,82 +431,88 @@ theorem restartPrePubInv_to_kvs (Hp : mvcc.api.persistent.law (GF := GF))
   iunfold restartPrePubInv at Hi
   imod inv_acc (E := ⊤) (N := restartPrePubN) (by exact CoPset.subseteq_top) $$ Hi with ⟨HB, Hclose⟩
   imod lc_fupd_elim_later $$ Hlc HB with HB
-  icases HB with (HB | ⟨Hdone, -⟩)
-  rotate_left
+  icases HB with (⟨HB, Hlw⟩ | ⟨Hdone, -⟩ | ⟨Hfull, -⟩)
+  · iunfold restartPrePubBody at HB
+    icases HB with (⟨Hst0, -⟩ | ⟨%γm', %r_t', Hst1, #Hread, Hlive, HmvSt, Hck⟩ | ⟨Hst2, -⟩)
+    · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hst0; cases h
+    · ihave %heq := dghostVar_agree γst _ _ _ _ $$ Hst Hst1
+      have h1 : γm' = γm := by injection heq with h; injection h with h; exact (Prod.mk.inj h).1.symm
+      have h2 : r_t' = r_t := by injection heq with h; injection h with h; exact (Prod.mk.inj h).2.symm
+      cases h1; cases h2
+      imod restartPending_to_snapshotRow Hp (⊤ \ ↑restartPrePubN) kv γm γr γs bk Pk ρ r_t g_t
+          A0 (crevOf γr.kv A0) h0 hk $$ [$Hmv $HmvSt $Hf $Hlb $Hcp $Hrc $Hlive $Hread $Hret]
+        with ⟨#HkvS, #Htm, Hw, Hcr, HretW⟩
+      iunfold wSt at Hw; iunfold wStQ at Hw
+      icases Hw with ⟨HstH, HcrH1⟩
+      iunfold crOwn at Hcr
+      ihave ⟨HstA, HstB⟩ := (ghostVar_split_half γs.st (1 : Qp).half _).1 $$ HstH
+      imod dghostVar_update_halves (some none : PrePubPhase) γst _ _ $$ Hst Hst1 with ⟨Hst, Hst1⟩
+      imod Hclose $$ [Hst1 HstB HcrH1 Hck Hlw] with -
+      · inext; ileft; iframe Hlw; iunfold restartPrePubBody; iright; iright
+        iframe Hst1; iexists kv, γm; iframe HkvS Htm HstB HcrH1 Hck
+      imodintro
+      iframe Hst HkvS Htm HstA Hcr HretW
+    · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hst2; cases h
   · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hdone; cases h
-  iunfold restartPrePubBody at HB
-  icases HB with (⟨Hst0, -⟩ | ⟨%γm', %r_t', Hst1, #Hread, Hlive, HmvSt, Hck⟩ | ⟨Hst2, -⟩)
-  · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hst0; cases h
-  · ihave %heq := dghostVar_agree γst _ _ _ _ $$ Hst Hst1
-    have h1 : γm' = γm := by injection heq with h; injection h with h; exact (Prod.mk.inj h).1.symm
-    have h2 : r_t' = r_t := by injection heq with h; injection h with h; exact (Prod.mk.inj h).2.symm
-    cases h1; cases h2
-    imod restartPending_to_snapshotRow Hp (⊤ \ ↑restartPrePubN) kv γm γr γs bk Pk ρ r_t g_t
-        A0 (crevOf γr.kv A0) h0 hk $$ [$Hmv $HmvSt $Hf $Hlb $Hcp $Hrc $Hlive $Hread $Hret]
-      with ⟨#HkvS, #Htm, Hw, Hcr, HretW⟩
-    iunfold wSt at Hw; iunfold wStQ at Hw
-    icases Hw with ⟨HstH, HcrH1⟩
-    iunfold crOwn at Hcr
-    ihave ⟨HstA, HstB⟩ := (ghostVar_split_half γs.st (1 : Qp).half _).1 $$ HstH
-    imod dghostVar_update_halves (some none : PrePubPhase) γst _ _ $$ Hst Hst1 with ⟨Hst, Hst1⟩
-    imod Hclose $$ [Hst1 HstB HcrH1 Hck] with -
-    · inext; ileft; iunfold restartPrePubBody; iright; iright
-      iframe Hst1; iexists kv, γm; iframe HkvS Htm HstB HcrH1 Hck
-    imodintro
-    iframe Hst HkvS Htm HstA Hcr HretW
-  · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hst2; cases h
+  · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hfull; cases h
 
-/-- Publish while the old observer is open. The callback receives all three
-quarters and must produce the matching live writer before it can return.
-The unpublished half excludes repeating this transition. -/
+/-- Publish while the old observer is open. The caller supplies its quarter of `lw = none`,
+which recombines with `restartPrePubInv`'s internal quarter (`1/4 + 1/4 = 1/2`) for the callback.
+The callback receives the half of `lw` and all three quarters and must produce the matching live
+writer before returning. The unpublished quarter excludes repeating this transition. -/
 theorem restartPrePubInv_publish (Hp : mvcc.api.persistent.law (GF := GF))
     (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBReal) (ρ γst : GName)
     (γs : KVSNames) (D : backend.Data) (A0 : List EntryModel) (lw : GName) (R : IProp GF) :
+    let boot4 := dghostVar (GF := GF) lw (DFrac.own (1 : Qp).half.half) (none : Option SrvLate)
     let boot := dghostVar (GF := GF) lw (DFrac.own (1 : Qp).half) (none : Option SrvLate)
     restartPrePubInv γr π bk ρ γst γs D A0 (some lw) ∗ £ 1 ∗
-      dghostVar γst (DFrac.own (1 : Qp).half) (some none : PrePubPhase) ∗ boot ∗
+      dghostVar γst (DFrac.own (1 : Qp).half) (some none : PrePubPhase) ∗ boot4 ∗
       (boot ∗ wStQ γs (1 : Qp).half.half (kvModel γr.kv A0) (crevOf γr.kv A0) ∗
         dghostVar π.ck (DFrac.own (1 : Qp).half.half) (kvClaim γr.kv A0)
         ={⊤ ∖ ↑restartPrePubN}=∗
         ∃ nm : SrvLate, latePub lw nm ∗
           ⌜nm.γs = γs ∧ nm.γk = γr.kv ∧ nm.pre = γr.raft.pre ∧ nm.ai0 = γr.raft.ai0⌝ ∗ R)
       ={⊤}=∗ □ restartPublished (some lw) γr bk ρ γs ∗ R := by
-  intro boot
-  iintro ⟨#Hi, Hlc, Hst, Hw, Hpub⟩
+  intro boot4 boot
+  iintro ⟨#Hi, Hlc, Hst, Hw4, Hpub⟩
   iunfold restartPrePubInv at Hi
   imod inv_acc (E := ⊤) (N := restartPrePubN) CoPset.subseteq_top $$ Hi with ⟨HB, Hclose⟩
   imod lc_fupd_elim_later $$ Hlc HB with HB
-  icases HB with (HB | ⟨-, #Hdone⟩)
-  rotate_left
+  icases HB with (⟨HB, Hlw⟩ | ⟨-, #Hdone⟩ | ⟨Hfull, -⟩)
+  · iunfold restartPrePubBody at HB
+    icases HB with (⟨H0, -⟩ | ⟨%γm, %r, H1, -⟩ | ⟨H2, %kv, %γm, Hkv, #Htm, Hs, Hcr, Hck⟩)
+    · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst H0; cases h
+    · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst H1; cases h
+    haveI := Hp.1 kv γm
+    haveI : Persistent (kvStoreInv (GF := GF) kv γm γr false γs) := by
+      rw [kvStoreInv_eq]; exact kvStoreInvG_persistent Hp _ _ _ _ _
+    ihave #Hkv := Hkv
+    iunfold restartPrePubLw at Hlw
+    isimp only [boot4] at Hw4
+    icombine Hw4 Hlw as Hw
+    imod Hpub $$ [Hw Hs Hcr Hck] with ⟨%nm, #Hlate, %hn, HR⟩
+    · iunfold wStQ; iframe Hw Hs Hcr Hck
+    ihave #Hdone : iprop(□ restartPublished (some lw) γr bk ρ γs) $$ []
+    · iintro !>; iunfold restartPublished
+      iexists lw, nm, kv, γm; iframe Hlate Hkv Htm
+      ipureintro; exact ⟨rfl, hn⟩
+    imod Hclose $$ [H2] with -
+    · inext; iright; ileft; iframe H2 Hdone
+    imodintro; iframe Hdone HR
   · iunfold restartPublished at Hdone
     icases Hdone with ⟨%w, %nm, %kv, %γm, %h, #Hlate, -⟩
     have hw := Option.some.inj h.1
     subst w
     iunfold latePub at Hlate
-    isimp only [boot] at Hw
-    icombine Hw Hlate gives %Hc
+    isimp only [boot4] at Hw4
+    icombine Hw4 Hlate gives %Hc
     exact absurd Hc.2 (by simp)
-  iunfold restartPrePubBody at HB
-  icases HB with (⟨H0, -⟩ | ⟨%γm, %r, H1, -⟩ | ⟨H2, %kv, %γm, Hkv, #Htm, Hs, Hcr, Hck⟩)
-  · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst H0; cases h
-  · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst H1; cases h
-  haveI := Hp.1 kv γm
-  haveI : Persistent (kvStoreInv (GF := GF) kv γm γr false γs) := by
-    rw [kvStoreInv_eq]; exact kvStoreInvG_persistent Hp _ _ _ _ _
-  ihave #Hkv := Hkv
-  imod Hpub $$ [Hw Hs Hcr Hck] with ⟨%nm, #Hlate, %hn, HR⟩
-  · iunfold wStQ; iframe Hw Hs Hcr Hck
-  ihave #Hdone : iprop(□ restartPublished (some lw) γr bk ρ γs) $$ []
-  · iintro !>; iunfold restartPublished
-    iexists lw, nm, kv, γm; iframe Hlate Hkv Htm
-    ipureintro; exact ⟨rfl, hn⟩
-  imod Hclose $$ [H2] with -
-  · inext; iright; iframe H2 Hdone
-  imodintro; iframe Hdone HR
+  · iexfalso; ihave %h := dghostVar_agree γst _ _ _ _ $$ Hst Hfull; cases h
 
 /-- Move an eighth of the initial log and claim into the installed writer.
-The two remaining eighths and the state revision return to the caller.
-The separate compaction right splits between the caller and the link. -/
+The caller supplies its quarter of `lw = none` (recombined with `restartPrePubInv`'s quarter
+inside `restartPrePubInv_publish`). The two remaining eighths and the state revision return
+to the caller. The separate compaction right splits between the caller and the link. -/
 theorem restartPrePubInv_crPublish (Hp : mvcc.api.persistent.law (GF := GF))
     (γr : ReadNames) (γA : ApplyNames) (bk : mvcc.KBReal) (ρ γst : GName)
     (γs : KVSNames) (D : backend.Data) (A : List EntryModel) (lw : GName)
@@ -451,7 +522,7 @@ theorem restartPrePubInv_crPublish (Hp : mvcc.api.persistent.law (GF := GF))
     restartPrePubInv γr γA.ph bk ρ γst γs D A (some lw) ∗ £ 1 ∗
       dghostVar γst (DFrac.own (1 : Qp).half) (some none : PrePubPhase) ∗
       inv applyN (consInv γA Rw (crLink γr lw k0 γi)) ∗
-      dghostVar lw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
+      dghostVar lw (DFrac.own (1 : Qp).half.half) (none : Option SrvLate) ∗
       dghostVar γi (DFrac.own (1 : Qp).half) false ∗ applyThreadQ γA q s ∗ bootEnded γA ∗
       srvRLogLb γr.raft A ∗ lastWriteHalf γA.ph.q γA.ph.m0.1 ∗ crOwn γs (crevOf γr.kv A)
       ={⊤}=∗ □ restartPublished (some lw) γr bk ρ γs ∗
@@ -483,7 +554,41 @@ theorem restartPrePubInv_crPublish (Hp : mvcc.api.persistent.law (GF := GF))
 
 /-- Select a commit proof before asking for any facts about the startup
 index. The running writer can have a different index. In that case the
-timer gets the published handles and can close this invariant immediately. -/
+timer gets the published handles and can close this invariant immediately.
+In the startup arm, `restartPrePubLw w` is exposed alongside `restartPrePubBody`.
+If the generation was retired before `mvcc.New` (`restartPrePubInv_retire_preNew`),
+the third arm yields `srvRetired ρ`. -/
+theorem restartPrePubInv_accessLw (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBReal)
+    (ρ γst : GName) (γs : KVSNames) (D : backend.Data) (A0 : List EntryModel)
+    (w : Option GName) (E : CoPset) (hE : ↑restartPrePubN ⊆ E) :
+    restartPrePubInv (GF := GF) γr π bk ρ γst γs D A0 w ∗ £ 1 ⊢
+      |={E, E ∖ ↑restartPrePubN}=>
+        (restartPrePubBody γr π bk ρ γst γs D A0 ∗ restartPrePubLw w ∗
+          (▷ (restartPrePubBody γr π bk ρ γst γs D A0 ∗ restartPrePubLw w) ={E ∖ ↑restartPrePubN, E}=∗ True)) ∨
+        ((□ restartPublished w γr bk ρ γs ∨ srvRetired ρ) ∗ (|={E ∖ ↑restartPrePubN, E}=> True)) := by
+  iintro ⟨#Hi, Hlc⟩
+  iunfold restartPrePubInv at Hi
+  imod inv_acc hE $$ Hi with ⟨HB, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc HB with HB
+  imodintro
+  icases HB with (⟨HB, Hlw⟩ | ⟨Hdone, #Hpub⟩ | ⟨Hfull, #Hret⟩)
+  · ileft; iframe HB Hlw
+    iintro HB
+    iapply Hclose
+    inext; ileft; iexact HB
+  · iright
+    isplitr
+    · ileft; iexact Hpub
+    iapply Hclose
+    inext; iright; ileft; iframe Hdone Hpub
+  · iright
+    isplitr
+    · iright; iexact Hret
+    iapply Hclose
+    inext; iright; iright; iframe Hfull Hret
+
+/-- `restartPrePubInv_access` preserving the original 2-arm body-only signature (with the right arm
+disjoined with `srvRetired ρ`). -/
 theorem restartPrePubInv_access (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KBReal)
     (ρ γst : GName) (γs : KVSNames) (D : backend.Data) (A0 : List EntryModel)
     (w : Option GName) (E : CoPset) (hE : ↑restartPrePubN ⊆ E) :
@@ -491,20 +596,15 @@ theorem restartPrePubInv_access (γr : ReadNames) (π : ApplyPhys) (bk : mvcc.KB
       |={E, E ∖ ↑restartPrePubN}=>
         (restartPrePubBody γr π bk ρ γst γs D A0 ∗
           (▷ restartPrePubBody γr π bk ρ γst γs D A0 ={E ∖ ↑restartPrePubN, E}=∗ True)) ∨
-        (□ restartPublished w γr bk ρ γs ∗ (|={E ∖ ↑restartPrePubN, E}=> True)) := by
+        ((□ restartPublished w γr bk ρ γs ∨ srvRetired ρ) ∗ (|={E ∖ ↑restartPrePubN, E}=> True)) := by
   iintro ⟨#Hi, Hlc⟩
-  iunfold restartPrePubInv at Hi
-  imod inv_acc hE $$ Hi with ⟨HB, Hclose⟩
-  imod lc_fupd_elim_later $$ Hlc HB with HB
-  imodintro
-  icases HB with (HB | ⟨Hdone, #Hpub⟩)
-  · ileft; iframe HB
+  imod restartPrePubInv_accessLw γr π bk ρ γst γs D A0 w E hE $$ [$Hi $Hlc]
+    with (⟨HB, Hlw, Hclose⟩ | ⟨#Hout, Hclose⟩)
+  · imodintro; ileft; iframe HB
     iintro HB
     iapply Hclose
-    inext; ileft; iexact HB
-  · iright; iframe Hpub
-    iapply Hclose
-    inext; iright; iframe Hdone Hpub
+    inext; iframe HB Hlw
+  · imodintro; iright; iframe Hout Hclose
 
 /-- I-B, I-L. **Unified 3-stage observer over `restartPrePubInv`**: produces
 `srvRetired ρ ∨ hkSavedRows γr k0 S` at the backend commit mask `(⊤ \ ↑bk.γB.db.ns) \ ↑cmtN`
@@ -668,13 +768,15 @@ theorem restartPrePubInv_obsInX_hkSavedRows
     top_ns_in_cmt_mask bk path hns "server_restart_prepub" (by decide) (by decide)
   iintro ⟨#Hi, Hlc, #HcertD, #HA0, #Hil, Ho⟩
   imod restartPrePubInv_access γr π bk ρ γst γs D A0 none _ hpreN $$ [$Hi $Hlc]
-    with (⟨HB, Hclose⟩ | ⟨#Hpub, -⟩)
+    with (⟨HB, Hclose⟩ | ⟨(#Hpub | #Hret), Hclose⟩)
   · iapply restartPrePubBody_obsInX_hkSavedRows Hp Hr c γr k0 tag tag' γA π bk ρ γst γs
       path hns hP hbp hclaim hc hpin A0 D S X hmi hA0len hDclm hStOk
     iframe HB Hclose HcertD HA0 Hil Ho
-  iunfold restartPublished at Hpub
-  icases Hpub with ⟨%lw, %nm, %kv, %γm, %h, -⟩
-  exact absurd h.1 (by simp)
+  · iunfold restartPublished at Hpub
+    icases Hpub with ⟨%lw, %nm, %kv, %γm, %h, -⟩
+    exact absurd h.1 (by simp)
+  · imod Hclose with -
+    imodintro; iframe Ho; ileft; iexact Hret
 
 /-! ### 4. End-to-end `u = true` execution test through `mvcc.api.New.specT` + Stage 2 transition -/
 

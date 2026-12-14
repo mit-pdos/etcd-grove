@@ -2615,10 +2615,15 @@ theorem NewServer.wp_proofRCoreSelRt
   isplitr
   · icases HM with %HM; ipureintro
     exact ⟨hγs, HM.2.1 trivial, Hγl, Hrnν, by rw [Hrn5, Hrid], by rw [Hm0.2.1],
-      by simpa [Hau] using HγB.2.2.2.2, by rw [Hm0.2.1]; exact HiA⟩
+      by simpa [Hau] using HγB.2.2.2.2, by rw [Hm0.2.1]; exact HiA, Hrna0⟩
   iframe HilInst HQo HQs
   isplitr
   · rw [Hm0.2.1]; iexact Hseal
+  isplitr
+  · iexists S.commit
+    isplitr
+    · rw [Hrn1, Hrnt0, Hsw.1.2.2.2.1]; iexact HcatS
+    · ipureintro; rw [Hrna0]; have := Hsw.1.2.2.2.2.2.2.1; have := uint_nat_eq S.commit; omega
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hserve HSV HMon Hrc Hnm HtokP HServe
