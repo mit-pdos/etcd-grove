@@ -153,6 +153,98 @@ theorem cmpCb_refl (γ : StoreNames) (rev cp : Int) :
   · iintro %L %h -
     exfalso; omega
 
+/-- The hook hands Q to the metadata write. The write returns Qi to the close,
+which restores P and releases Ql to the caller before Unlock. -/
+def lockArmLoan (bt : GoInterfaceOk) (RT WT W P : IProp GF) (HF : val → IProp GF)
+    (Locked : Puts → IProp GF) (HN : IProp GF) (hk : Option val) (Pre Q Post Qi Ql : IProp GF)
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) :
+    IProp GF :=
+  match hk with
+  | some f => iprop(HF f ∗ □ (∀ (rtx : Loc) (rv : backend.RView), {{ P ∗ Pre ∗ BL rtx rv }} (App (Val f) (Val #())) {{ RET #(); Q ∗ BL rtx rv }}) ∗
+      (W ∗ Qi ={⊤}=∗ P ∗ W ∗ Post ∗ Ql))
+  | none => iprop(Q ∗ HN ∗ lockNilSpec bt RT WT W P HN Locked ∗ (P ∗ Pre ∗ HN ∗ Qi ={⊤}=∗ P ∗ Post ∗ Ql))
+
+/-- Only the successful callback needs the hook's resource. The two error
+paths run before the batch lock and leave it with the caller. -/
+def cmpCbLoan (γ : StoreNames) (c cp rev : Int) (Q Fok Fce Ffr : IProp GF) : IProp GF :=
+  iprop((Q -∗ ∀ L : Log, ⌜cp < rev ∧ c ≤ rev ∧ rev < L.length⌝ -∗
+      slotX γ 1 L c ∗ api.absPart γ.api (1 : Qp).half.half L c ∗ api.pndPart γ.api (pndW γ) none
+        ={⊤ \ ↑writerN}=∗
+      slotX γ 1 L rev ∗ api.absPart γ.api (1 : Qp).half.half L rev ∗
+        api.pndPart γ.api (pndW γ) none ∗ Fok) ∧
+    (∀ L : Log, ⌜rev ≤ c⌝ -∗ slotX γ 1 L c ={⊤}=∗ slotX γ 1 L c ∗ Fce) ∧
+    (∀ L : Log, ⌜(L.length : Int) - 1 < rev ∧ c < L.length⌝ -∗ slotX γ 1 L c ={⊤}=∗
+      slotX γ 1 L c ∗ Ffr))
+
+def csContractLoan (P : IProp GF) (f : val) (Pre Q Post U Fok : IProp GF) (BL : Loc → backend.RView → IProp GF) :
+    IProp GF :=
+  iprop(Pre ∗ □ (∀ (rtx : Loc) (rv : backend.RView),
+      {{ P ∗ Pre ∗ BL rtx rv }} (App (Val f) (Val #())) {{ RET #(); Q ∗ BL rtx rv }}) ∗
+    (U ={⊤}=∗ P ∗ Post ∗ Fok))
+
+def lockCtxLoan (γ : StoreNames) (P : IProp GF) (hk : Option val) (Pre Q Post U Fok : IProp GF)
+    (dq : DFrac := DFrac.own (1 : Qp).half) : IProp GF :=
+  match hk with
+  | some f => iprop(hookOk γ P f ∗ csContractLoan P f Pre Q Post U Fok (kbBL γ.kb))
+  | none => iprop(hookP γ P ∗ kbHookNilAt γ.kb dq ∗ Pre ∗ Q ∗ (P ∗ Pre ∗ U ={⊤}=∗ P ∗ Post ∗ Fok))
+
+theorem lockCtxLoan_pre (γ : StoreNames) (P : IProp GF) (hk : Option val) (Pre Q Post U Fok : IProp GF)
+    (dq : DFrac) :
+    lockCtxLoan (GF := GF) γ P hk Pre Q Post U Fok dq ⊢ lockBackM γ P hk dq ∗ Pre := by
+  cases hk with
+  | some f =>
+    unfold lockCtxLoan lockBackM csContractLoan
+    iintro ⟨Hh, Hpre, -, -⟩
+    iframe Hh Hpre
+  | none =>
+    unfold lockCtxLoan lockBackM
+    iintro ⟨Hh, Hn, Hpre, -⟩
+    iframe Hpre
+    isplitl [Hh]
+    · iexact Hh
+    iexact Hn
+
+/-- With a nil hook, no result needs to cross the write. -/
+def hookResult (hk : Option val) (Q : IProp GF) : IProp GF :=
+  match hk with
+  | some _ => Q
+  | none => iprop(True)
+
+theorem lockCtxLoan_of_old (γ : StoreNames) (P : IProp GF) (hk : Option val)
+    (Pre Q Post Fok : IProp GF) (dq : DFrac) :
+    lockCtxM γ P hk Pre Q Post dq ⊢
+      lockCtxLoan γ P hk Pre (hookResult hk Q) Post iprop(hookResult hk Q ∗ Fok) Fok dq := by
+  cases hk with
+  | some f =>
+    unfold lockCtxM lockCtxLoan csContractL csContractLoan hookResult
+    simp only
+    iintro ⟨Hh,Hpre,Hrun,Hupd⟩
+    iframe Hh Hpre Hrun
+    iintro ⟨HQ,HF⟩
+    imod Hupd $$ HQ with ⟨HP,Hpost⟩
+    imodintro; iframe HP Hpost HF
+  | none =>
+    unfold lockCtxM lockCtxLoan hookResult
+    simp only
+    iintro ⟨Hh,Hn,Hpre,Hupd⟩
+    iframe Hh Hn Hpre
+    isplitr; · itrivial
+    iintro ⟨HP,Hpre,-,HF⟩
+    imod Hupd $$ [$HP $Hpre] with ⟨HP,Hpost⟩
+    imodintro; iframe HP Hpost HF
+
+theorem cmpCbLoan_frame (γ : StoreNames) (c cp rev : Int) (Q Fok Fce Ffr : IProp GF) :
+    cmpCb γ c cp rev Fok Fce Ffr ⊢ cmpCbLoan γ c cp rev Q iprop(Q ∗ Fok) Fce Ffr := by
+  unfold cmpCb cmpCbLoan
+  iintro Hcb
+  isplit
+  · icases Hcb with ⟨Hok,-⟩
+    iintro HQ %L %h H
+    imod Hok $$ %L %h H with ⟨HX,Ha,Hp,HF⟩
+    imodintro; iframe HX Ha Hp HQ HF
+  icases Hcb with ⟨-,Herr⟩
+  iexact Herr
+
 end arm
 
 section lc

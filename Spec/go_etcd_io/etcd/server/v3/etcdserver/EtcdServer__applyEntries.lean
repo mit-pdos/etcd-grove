@@ -74,7 +74,9 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop)
     (qo : Option Qp := none)
     (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
     (Tripc : Cluster → w64 → w64 → w64 → IProp GF := srvCITriple0)
-    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec) : Prop :=
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    -- (I-L; D1b, 2026-12-14; ledger) the server's batch-lock data family (`isServerM`'s `TMs`)
+    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (ep ap : Loc) (es : GoSlice) (ents : List Loc) (ms : List EntryModel) (f0 : w64)
     (rac : GoChan) (st : ApplyState) (ai at0 a t : w64) (cs : Loc)
@@ -94,7 +96,7 @@ abbrev EtcdServer.applyEntries.specBatchAt (P : auth.AuthMode → Prop)
   srvBeTie E b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
       isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls)
-        (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) ∗ batchWaitOk ρ E ms ∗
+        (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMsc γr.raft.raft.cl) ∗ batchWaitOk ρ E ms ∗
       taEntriesAddr ap ↦□ es ∗ taRaftAdvancedCAddr ap ↦□ rac ∗ es ↦*□ ents ∗ entriesAt ents ms ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epConfState ep cs ∗
       epCsAt ρ.raft kv (ghostOf rp A) cs ∗
@@ -142,8 +144,10 @@ abbrev EtcdServer.applyEntries.specBatch
     (qo : Option Qp := none)
     (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
     (Tripc : Cluster → w64 → w64 → w64 → IProp GF := srvCITriple0)
-    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec) : Prop :=
-  EtcdServer.applyEntries.specBatchAt (GF := GF) (hG := hG) (· ≠ .any) links prs qo CIPc Tripc HkS
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    -- (I-L; D1b, 2026-12-14; ledger) the server's batch-lock data family (`isServerM`'s `TMs`)
+    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _) : Prop :=
+  EtcdServer.applyEntries.specBatchAt (GF := GF) (hG := hG) (· ≠ .any) links prs qo CIPc Tripc HkS (TMsc := TMsc)
 
 /-- (2026-11-01, J8a-5) **No entries** (a snapshot batch's, `rnApSnap`: raft hands out no committed
 entries with a snapshot): `applyEntries` returns at once (its `len(apply.entries) == 0` check). -/

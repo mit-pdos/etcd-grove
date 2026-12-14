@@ -242,6 +242,130 @@ theorem dataBorn_alarm_obs_sel (c : DataNU) (img : GooseLocalGS GF → w64 → b
   rw [hSC]
   iexact Hwtx
 
+/-- I-B, I-L. `batchGhostAt_read_boot` lifted to `freshRtMeta cl none lw` (exact same proof, framing
+`dsRt cl none D` and `freshMetaMarker lw D`). -/
+theorem batchGhostAt_read_boot_freshRt (L : GooseLocalGS GF)
+    (γa : auth.AuthNames) (stl : Loc) (d : mvcc.KBReal)
+    (RD : IProp GF) (st : BSess) (cl : Cluster) (lw : GName) (γA : ApplyNames) (Ir : IProp GF)
+    (hci : ciKeys d.P) (hp : ∀ n ∈ mvcc.restBuckets, d.P.RB n = true) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    batchGhostAt (GF := GF) d.γB d.P st true -∗
+    batchLockInv γA (freshRtMeta cl none lw γA.ph d.γB d.P Ir (fun _ => iprop(True))) -∗
+    authApplyResPre (.on γa) stl (auth.bump auth.bootState) d RD -∗
+    rbOwnIn d.γB (kitSet (.on γa)) restBootBk ={⊤}=∗
+    batchGhostAt d.γB d.P st true ∗
+    batchLockInv γA (freshRtMeta cl none lw γA.ph d.γB d.P Ir (fun _ => iprop(True))) ∗
+    authApplyResPre (.on γa) stl (auth.bump auth.bootState) d RD ∗ rbOwnIn d.γB (kitSet (.on γa)) restBootBk ∗
+    ⌜(∃ m, metaIs st.S m) ∧ (∀ n ∈ mvcc.restBuckets, ¬ auth.authBkts n → st.S.lookup n = restBootBk.lookup n) ∧
+      authBucketsAt (auth.bump auth.bootState) st.S⌝ := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro Hg HPk Hauth Hrb
+  iunfold batchGhostAt at Hg
+  icases Hg with ⟨Hv, %n, %w, %u, Hrvs, Hwb, Hwc, Hu, Hop, Htrk, Hfk, Hbuf, %hbg⟩
+  iunfold trkSide at Htrk
+  icases Htrk with ⟨Hhalf, Hreader⟩
+  iunfold trkHalf at Hhalf
+  icases Hhalf with ⟨Hk, Hside⟩
+  icases rbSide_agree_in d.γB d.P _ _ _ $$ [$Hside $Hrb] with ⟨Hside, Hrb, %hr⟩
+  icases rbSide_own_split d.γB d.P _ _ $$ Hside with ⟨Hown, Hback⟩
+  imod authApplyResPre_read_boot γa stl d RD _ $$ Hauth Hown with ⟨Hauth, Hown, %ha⟩
+  ihave Hside := Hback $$ Hown
+  iunfold batchLockInv at HPk
+  icases HPk with ⟨%mm, Hmt, HTM, Htk, Hreg, Hterm⟩
+  iunfold freshRtMeta at HTM
+  icases HTM with ⟨⟨%D, Hk', %Hm, Hck, #Hrk, #Hds, #Hmk⟩, HIr, Hl, HQ⟩
+  iunfold hkOwn at Hk'
+  ihave %heq := ghostVar_agree d.γB.hkd _ _ _ _ $$ Hk Hk'
+  have hmeta := metaIs_of_hkData hci heq.symm Hm
+  have he : ∀ b ∈ mvcc.restBuckets, st.S.lookup b = (rbData d.P st.S).lookup b := by
+    intro b hb
+    rw [rbData_lookup, hp b hb, ite_eq_left rfl]
+  have hdata : authDataOf st.S = authDataOf (rbData d.P st.S) := by
+    unfold authDataOf
+    rw [he go!"auth" (by decide), he go!"authUsers" (by decide), he go!"authRoles" (by decide)]
+  imodintro
+  iframe Hauth Hrb
+  isplitl [Hv Hrvs Hwb Hwc Hu Hop Hk Hside Hreader Hfk Hbuf]
+  · iunfold batchGhostAt
+    iframe Hv
+    iexists n, w, u
+    iframe Hrvs Hwb Hwc Hu Hop Hfk Hbuf
+    isplitl
+    · iunfold trkSide
+      iframe Hreader
+      iunfold trkHalf
+      iframe Hk Hside
+    ipureintro; exact hbg
+  isplitl
+  · iunfold batchLockInv
+    iexists mm
+    iframe Hmt Htk Hreg Hterm
+    iunfold freshRtMeta
+    iframe HIr Hl
+    iexists D
+    iunfold hkOwn
+    iframe Hk' Hck Hrk Hds Hmk
+    ipureintro; exact Hm
+  ipureintro
+  refine ⟨⟨mm, hmeta⟩, fun b hb hna => (he b hb).trans (hr b hna), ?_⟩
+  unfold authBucketsAt
+  rw [hdata]
+  exact ha
+
+/-- I-B, I-F, I-L. `dataBorn_alarm_obs_sel` lifted to `freshRtMeta cl none lw`. -/
+theorem dataBorn_alarm_obs_sel_freshRt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (g : DataGB)
+    (x : GName × Ino × Option Nat × GName) (ρ : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (d : mvcc.KBReal) (cl : Cluster) (lw : GName) (γA : ApplyNames) (Ir : IProp GF)
+    (gic gout γt : GName) (Hk : backend.Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (q : Qp) (γk : KVNames) (γa : auth.AuthNames) (stl : Loc) (RD : IProp GF)
+    (hfresh : letI : GooseLocalGS GF := atCtxD L;
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; mvcc.api.mvccImage_fresh.law (GF := GF))
+    (hpin : kvPin c.γ γk)
+    (hci : ciKeys d.P) (hp : ∀ n ∈ mvcc.restBuckets, d.P.RB n = true) :
+    letI : GooseLocalGS GF := atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ dataStoreB c img eqD L g γd γf WLb -∗
+      ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 x false (some ρ)) -∗ monoNatLbOwn g.γb 2 -∗
+      cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
+        (batchLockInv γA (freshRtMeta cl none lw γA.ph d.γB d.P Ir (fun _ => iprop(True)))) x.2.1
+        (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
+        (pendingOut ρ x.2.2.2) gic gout γt Hk Pr -∗
+      srvRLogLb ⟨c.γ, [], W64 0⟩ [] -∗
+      authApplyResPre (.on γa) stl (auth.bump auth.bootState) d RD -∗
+      alarmSyncObs d.γB d.P (mvcc.api.mvccW d.gx)
+        (batchLockInv γA (freshRtMeta cl none lw γA.ph d.γB d.P Ir (fun _ => iprop(True)))) Pr d.be q
+        (kitSet (.on γa)) restBootBk
+        iprop(authApplyResPre (.on γa) stl (auth.bump auth.bootState) d RD ∗
+          ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 x false (some ρ)) ∗ bootClosed g.γb) := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro #HDS Hv #Hlb2 #Hci #HL Hauth
+  iunfold alarmSyncObs
+  iintro Hrb
+  iunfold batchSyncObs
+  iintro %st %t %db %hfin Hph Hg HW HPk HPr Ho Hnc
+  imod batchGhostAt_read_boot_freshRt L γa stl d RD st cl lw γA Ir hci hp $$ Hg HPk Hauth Hrb with
+    ⟨Hg, HPk, Hauth, Hrb, %h⟩
+  obtain ⟨hm, hr, ha⟩ := h
+  iunfold batchPhys at Hph
+  icases Hph with ⟨%hk, Htxf, Hpend, Hdel, Hwb, Hhkf, Hhk, Hdb, Hwtx, #Htxdb, Hmu⟩
+  have hSC : st.S = st.C := hfin.2
+  rw [hSC] at hm hr ha
+  isimp only [hSC] at Hwtx
+  imod dataBorn_narrow_synced_sel c img eqD L γd γf x.2.2.2 ρ g 0 x γA γA.ph (1 : Qp).half.half WLb
+      d.γB d.P (mvcc.api.mvccW d.gx)
+      (batchLockInv γA (freshRtMeta cl none lw γA.ph d.γB d.P Ir (fun _ => iprop(True))))
+      x.2.1 x.2.2.1 gic gout γt Hk Pr q st.tx st.C γk hfresh hpin hm hr ha
+      $$ HDS Hv Hlb2 Hci Ho Hnc Hwtx HL with ⟨Hv, Ho, Hnc, Hwtx, #Hcl⟩
+  imodintro
+  iframe Hg HW HPk HPr Ho Hnc Hrb Hauth Hv Hcl
+  iunfold batchPhys
+  iexists hk
+  iframe Htxf Hpend Hdel Hwb Hhkf Hhk Hdb Htxdb Hmu
+  rw [hSC]
+  iexact Hwtx
+
 /-- I-B, I-F, I-L. **Abstract-observation narrow (`2 → 3`) producing `backendHoBSel`**
 (selected-owner twin of `DataBornFinalize.dataBorn.backendHo_narrow`, using `FreshShareSel.dataBorn_narrow_sel`). -/
 theorem dataBorn.backendHo_narrow_sel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)

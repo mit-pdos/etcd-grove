@@ -128,6 +128,7 @@ public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.Stringer
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChanResults
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLendLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Link
@@ -489,9 +490,14 @@ theorem traceutil.wp_EnsureTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     EtcdGrove.traceutil.EnsureTrace.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue
 
+theorem applierV3backend.wp_CompactionAt (loan : Bool) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdGrove.apply.applierV3backend.Compaction.specAt (GF := GF) (hG := hG) loan :=
+  EtcdGrove.apply.applierV3backend.Compaction.wp_proof loan context.wp_TODO traceutil.wp_EnsureTrace
+    mvcc.api.mvccApi_compactLoan_law_holds mvcc.api.mvccApi_shapes_law
+
 theorem applierV3backend.wp_Compaction [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.Compaction.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.Compaction.wp_proof context.wp_TODO traceutil.wp_EnsureTrace mvcc.api.mvccApi_shapes_law
+  applierV3backend.wp_CompactionAt false
 
 theorem wp_newApplierV3Backend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.newApplierV3Backend.spec (GF := GF) (hG := hG) :=

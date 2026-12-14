@@ -20,6 +20,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ClientLaws
 -- (the lease-expiry plan's step 2) the range deleter's argument, `traceutil.TODO()`
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.TODO
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
+-- (D1) the generic creation law `snapCreateLawTM` and its `metaTMR` instance
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CISaved
 
 @[expose] public section
 
@@ -139,6 +141,88 @@ theorem snap_relink (γ : ApplyNames) (s1 : ApplyState) (γr : ReadNames) (γw :
       lpSlotN γr.raft.raft nm γ.ph s1 -∗
       applyThread γ s1 ={⊤}=∗ applyThread γ s1 ∗ lendHalf γw false :=
   snap_relinkQ γ (1 : Qp).half s1 γr γw hlk nm n A' pd hn hok he
+
+/-! ### (D1, 2026-12-14) The walk's laws over the server's CI predicate, hook predicate and lock families
+
+`applySnapshot_walk` is generic in the CI pair predicate `CIP`, the hook predicate `HkS` and the two generations' batch-lock
+data families (`TMo`, the old backend's; `TMn`, the new one's). What it used of the defaults' definitions is stated as
+laws, each with its default at `srvCIP`/`hookSpec`/`metaTMR`. A law that needs callee specs takes them as premises, so its
+default names only global constants (an autoParam cannot name the walk's earlier binders). -/
+
+/-- (D1 (a)) **The new names' hook**: `s.getTxPostLockInsideApplyHook()` at the server's CI predicate `CIP` returns a hook
+meeting `HkS` at the new generation's lock data `TMn π γB P`. Default: `getTxPostLockInsideApplyHook.spec`. -/
+def snapHookLaw (cl : Cluster) (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF) (TMn : TMFam GF) : Prop :=
+  EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG) →
+  ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (γr : SrvRaft) (γw : GName) (π : ApplyPhys) (γB : backend.BNames)
+    (P : backend.BParams),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      isServerCI s γ ci cl TRow.triv (srvLink γr γw) CIP }}
+    (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook"))
+      (Val #()))
+  {{ (g : GoFunc), RET #g; ⌜g ≠ func.nil⌝ ∗ HkS γ ci cl (TMn π γB P iprop(True) (fun _ => iprop(True))) γw #g }}
+
+theorem snapHookLaw_default (cl : Cluster) :
+    snapHookLaw (GF := GF) (hG := hG) cl (srvCIP cl) hookSpec (@metaTMR _ _ _ _ _ cl) :=
+  fun h s γ ci γr γw π γB P => h s γ ci cl (metaTMR cl π γB P) γr γw
+
+/-- (D1 (e)) **The hooks' contract for the backend `applySnapshot` opens** (`hooksOk_server_fut`'s statement at the
+server's CI predicate `CIP` and the new generation's lock data `TMn`). Default: `hooksOk_server_fut`. -/
+def snapHooksLaw (cl : Cluster) (CIP : GName → GName → w64 → w64 → w64 → IProp GF) (TMn : TMFam GF) : Prop :=
+  storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG) →
+  consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG) →
+  backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG) →
+  backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG) →
+  schema.bucket.ID.spec (GF := GF) (hG := hG) →
+  schema.bucket.Name.spec (GF := GF) (hG := hG) →
+  schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG) →
+  ∀ (γA : ApplyNames) (π0 : ApplyPhys) (ci : Loc) (P : backend.BParams) (W : backend.BNames → IProp GF)
+    (bh lgh : Loc), ciKeys P → storage.hooksParams P → ∀ (Lk : TLink GF),
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      storage.isBackendHooks bh
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty,
+          #ci⟩ lgh ∗
+      isCI ci γA.ci (CIP γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA TRow.triv Lk) ⊢
+      backend.hooksOk P W
+        (fun γB => batchLockInv (γA.withPh (futPhys π0 γB))
+          (TMn (futPhys π0 γB) γB P iprop(True) (fun _ => iprop(True))))
+        (storage.hooksIface bh)
+
+theorem snapHooksLaw_default (cl : Cluster) :
+    snapHooksLaw (GF := GF) (hG := hG) cl (srvCIP cl) (@metaTMR _ _ _ _ _ cl) :=
+  fun hOn hSave hPut hUR hID hName hSafe γA π0 ci P W bh lgh hP hH Lk =>
+    hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe cl γA π0 ci P W bh lgh hP hH Lk
+
+/-- (D1 (b)) **The reload's CI predicate**: the image's committed pair `(j, tI)`, loaded at the raft term's mirror
+`rt ≠ 0` with its certificate `RtC j rt` and the published late names, meets `CIP`. Default (`srvCIP`): the pair and
+`rt ≠ 0`. -/
+def snapReloadLaw (cl : Cluster) (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
+    (RtC : w64 → w64 → IProp GF) (lw : GName) (γr : ReadNames) (E : apply.AEnv GF) : Prop :=
+  ∀ (greg gdn : GName) (j tI rt : w64), rt ≠ W64 0 →
+    (iprop(□ srvCIPair cl j tI ∗ □ RtC j rt ∗ srvLatePub lw γr E) : IProp GF) ⊢ CIP greg gdn j tI rt
+
+theorem snapReloadLaw_default (cl : Cluster) (RtC : w64 → w64 → IProp GF) (lw : GName) (γr : ReadNames)
+    (E : apply.AEnv GF) : snapReloadLaw (GF := GF) cl (srvCIP cl) RtC lw γr E := by
+  intro greg gdn j tI rt hrt
+  iintro ⟨#Hp, -, -⟩
+  iunfold srvCIP
+  isplitl
+  · iexact Hp
+  ileft; ipureintro; exact hrt
+
+/-- (D1 (d)) **The creation step of the backend `applySnapshot` opens** at the new generation's lock data `TMn`
+(`snapCreateLawTM` at the trivial rows). Default: `snapCreateLawTM_metaTMR`. -/
+def snapCreateLaw (cl : Cluster) (TMn : TMFam GF) : Prop :=
+  ∀ (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams) (D : backend.Data) (W : IProp GF) (Lk : TLink GF),
+    metaIs D π0.m0 → metaRaftTermOf D = π0.rk0 → ciKeys P → π0.rs = γA.ci.rs →
+    ⊢ snapCreateLawTM cl TMn γA π0 P D W Lk (fun _ => iprop(True)) (fun _ _ => iprop(True))
+      (fun _ _ => iprop(True))
+
+theorem snapCreateLaw_default (cl : Cluster) : snapCreateLaw (GF := GF) cl (@metaTMR _ _ _ _ _ cl) :=
+  fun γA π0 P D W Lk hm hr hP hrs => snapCreateLawTM_metaTMR cl γA π0 P D W hm hr hP hrs Lk _ _ _
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in
@@ -291,12 +375,27 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (hcl : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM γr A')
     -- (#90 r48) the apply thread's claim the applied log's (`srvRestRpM`'s half, which the caller lends)
-    (hcwA : cw = srvClaimM γr A) :
+    (hcwA : cw = srvClaimM γr A)
+    -- (D1, 2026-12-14) the server's CI pair predicate, hook predicate, the old and the new generation's batch-lock data
+    -- families, the reloaded pair's raft-term certificate, and the laws over them; every default the walk's text
+    -- until then (`srvCIP`, `hookSpec`, `metaTMR`, `True`)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
+    (TMo : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    (TMn : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    (RtC : w64 → w64 → IProp GF := fun _ _ => iprop(True))
+    (hHk : snapHookLaw (GF := GF) (hG := hG) γr.raft.raft.cl CIP HkS TMn := by exact snapHookLaw_default _)
+    (hHks : snapHooksLaw (GF := GF) (hG := hG) γr.raft.raft.cl CIP TMn := by exact snapHooksLaw_default _)
+    (hRl : snapReloadLaw (GF := GF) γr.raft.raft.cl CIP RtC ρ.lw γr E := by exact snapReloadLaw_default _ _ _ _ _)
+    (hCr : snapCreateLaw (GF := GF) γr.raft.raft.cl TMn := by exact snapCreateLaw_default _) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) cw ∗ E.LE cw) ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
        ciRaftTerm γ.ci rt ∗ □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
-       isServerM s γ ci TM E ρ γr ∗
+       -- (D1 (b)) the reloaded pair's raft-term certificate (default `True`)
+       □ RtC sv.Metadata'.Index' rt ∗
+       isServerM s γ ci TM E ρ γr (CIP := CIP) (HkS := HkS) (TMs := TMo) ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
        taNotifycAddr ap ↦□ nc ∗ isNotify2 γnc nc
          (rnSnapSent1 γw.wal γw.walK.γc sv.Metadata'.Index') iprop(True) ∗
@@ -361,7 +460,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
        srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗ isFeatureGate fg ∗
        srvCfgFieldAddr s go!"QuotaBackendBytes" ↦□ quota ∗
        srvCfgFieldAddr s go!"WarningApplyDuration" ↦□ wad ∗
-       srvStopChans γr.raft.raft.cl γ d ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+       srvStopChans γr.raft.raft.cl γ d TMo ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
        -- (2026-11-02, the backend-auth-split stage) the apply thread's token, for the pooled
        -- readers of the new backend (the alarm store's, the auth store's and the cluster's
        -- `Recover`) and (strict M1) the store's `Restore`, given back
@@ -370,21 +469,21 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
        -- (J8a-4, 2026-11-01, the user's decision: `notes/decisions.md`, "J8a-4") the meta reads of
        -- a backend the apply thread opens at the protocol's names `π` over an image whose meta keys
        -- are `π.m0`, from its fresh keys and payment rights (until then of any backend at any names
-       -- with `π.m0` the snapshot's, false)
+       -- with `π.m0` the snapshot's, false); (D1) `srvMetaSnap γr.raft.raft.cl γ TMn`'s text
        □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
          ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
          backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
          backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
          ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
-           backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
+           backend.isBackend γB P W (batchLockInv (γ.withPh π) (TMn π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
            applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
              go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
         (Val #ap))
     {{ RET #(); snapWalkPost s ep sv γ ci E ρ γr d D A A' x ss (config.backendPathOf cfg.DataDir') hk γt γn t c rs idm lp al ast cl memI
-        quota wad Lr recs U reqOf ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q ∗
+        quota wad Lr recs U reqOf CIP HkS TMn ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q ∗
         ciRaftTerm γ.ci rt ∗ (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) }} := by
-  wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, %Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
+  wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, %Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨-, -, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
@@ -482,8 +581,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (keepfix (c) S5) the image's stored pair, committed (the reload's and the new lock's row)
   ihave #HpairI : iprop(⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair γr.raft.raft.cl π0.m0.1 π0.m0.2) $$ []
   · iright; iexact HcpI
-  ihave Hcreate := snap_create (Rw := TRow.triv) (hrs := rfl) γr.raft.raft.cl γ π0 d.P D (mvcc.api.mvccW gx') hmeta rfl hP.2.2.1
-    (srvLink γr.raft.raft ρ.lw) $$ HmetaB HpairI Hinv Hpd0 Hmt0a Hck0 HlateW [] [] Hq0
+  -- (D1 (d)) at the new generation's lock data `TMn` (`snapCreateLaw`; default `snap_create`'s)
+  ihave Hcreate := hCr γ π0 d.P D (mvcc.api.mvccW gx') (srvLink γr.raft.raft ρ.lw) hmeta rfl hP.2.2.1 rfl
+    $$ HmetaB HpairI Hinv Hpd0 Hmt0a Hck0 HlateW [] [] Hq0
   · iintro %_; itrivial
   · iintro %_; itrivial
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
@@ -492,8 +592,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iPkgInit
   ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
-  ihave #HtpS := isServerM_termPos srvTermPos_of_cluster_holds s γ ci TM E ρ γr $$ Hsrv
-  ihave #Hhooks := hooksOk_server_fut (Rw := TRow.triv) hOn hSave hPut hBUR hID hName hSafe γr.raft.raft.cl γ π0 ci d.P
+  ihave #HtpS := isServerM_termPos srvTermPos_of_cluster_holds s γ ci TM E ρ γr (CIP := CIP) (HkS := HkS) (TMs := TMo) $$ Hsrv
+  -- (D1 (e)) the hooks' contract at `CIP`, `TMn` (`snapHooksLaw`; default `hooksOk_server_fut`)
+  ihave #Hhooks := hHks hOn hSave hPut hBUR hID hName hSafe γ π0 ci d.P
     (fun _ => mvcc.api.mvccW gx') hk lgh hP.2.2.1 hP.2.2.2 (srvLink γr.raft.raft ρ.lw) $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $Hisci $HtpS $Hinv]
   -- (2026-11-06, `notes/begin-tok-plan.md`) `OpenSnapshotBackend`'s instance, from the server's bound
   ihave %Htb0 : ⌜threadBound GF ≤ backend.rdPoolN⌝ $$ [Hsrv]
@@ -506,8 +607,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (bootstrap restart S4-A) the metadata at its wire content, `OpenSnapshotBackend`'s
   ihave ⟨%smo, #Hsmo, %hsmo⟩ := smOpt_smOptCC smp DFrac.discard sv.Metadata' $$ Hsm
   wp_apply storage.OpenSnapshotBackend.spec_plain hOSB cfg ss sn smp hk DFrac.discard DFrac.discard sv.Metadata' smo d.P D
-      (fun _ => mvcc.api.mvccW gx') (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P))
-      (snapOpenK γr.raft.raft.cl γ π0 d.P D) d.γB.db (monoNatAuthOwn γt 1 nt) hdd hsmo.1 $$ [Hfile Hpath Hcreate]
+      (fun _ => mvcc.api.mvccW gx') (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (TMn (futPhys π0 γB) γB d.P iprop(True) (fun _ => iprop(True))))
+      (snapOpenKR_TM TMn γ π0 d.P D (fun _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ => iprop(True))) d.γB.db (monoNatAuthOwn γt 1 nt) hdd hsmo.1 $$ [Hfile Hpath Hcreate]
     as %be %err ⟨-, -, Hres⟩
   · iframe #; iframe Hfile Hpath
     iunfold storage.openPre
@@ -550,13 +651,13 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases HnSr with ⟨HnFc, HnSr⟩
   icases backend.fkCl_hvV_keep _ _ _ $$ HnFc with ⟨HnFc, #Hhv0⟩
   ihave Hnew : backend.newPostKP (GF := GF) d'.γB d.P (fun _ => mvcc.api.mvccW d'.gx)
-      (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P)) (fun _ => iprop(True))
+      (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (TMn (futPhys π0 γB) γB d.P iprop(True) (fun _ => iprop(True)))) (fun _ => iprop(True))
       d'.be D $$ [HnV HnH HnRB HnRT HnDl HnFk HnFc HnSr]
   · iunfold backend.newPostKP
     iframe HnBS HnSC HnV HnH HnRB HnPool HnRT HnDl HnFk HnFc HnSr
   ihave #HhkAtN : backend.hooksAt d'.be (storage.hooksIface hk) $$ []
   · iexact HhkAt
-  iunfold snapOpenK at HnK
+  iunfold snapOpenKR_TM at HnK
   icases HnK with ⟨HnCls, HnCk, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
   -- (2026-12-14, #92 7705547907) the new backend's claim-ghost half: the thread's `⅜`, and the writer link's claim slot's
   -- `⅛` (`HnSl`, at the relink)
@@ -627,7 +728,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- slots for the server's readers
   ihave #HkSz' : □ (∀ (γ' : backend.BNames) (b' : Loc), mvcc.keySized (GF := GF) γ' d'.P b') $$ []
   · rw [hP']; iexact HkSz
-  imod (hOpen d' (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P))
+  imod (hOpen d' (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (TMn (futPhys π0 γB) γB d.P iprop(True) (fun _ => iprop(True))))
       (fun _ => iprop(True)) D (kvModel γr.kv A') (crevOf γr.kv A') u hbr' (by rw [hP']; exact hlpw) hcm')
     $$ [Hnew Hws1 Hws2 HwReg HnOs] with ⟨HsF, Hrest, Hrt1, Hrt2⟩
   · rw [hP']
@@ -739,7 +840,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave #HschpkgC : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
   ihave #HnBC : backend.isBackend (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be $$ []
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) d'.be $$ []
   · rw [hP']; iexact HnB
   ihave #HhvC : backend.hvV (GF := GF) d'.γB true $$ []
   · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d hmeta)]
@@ -871,7 +972,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave HU0 := backend.rbUpdS_true (GF := GF) (fun _ => True) (backend.rbData d.P D)
     ((backend.rbData d.P D).insert go!"lease" (((backend.rbData d.P D).lookup go!"lease").getD ∅))
   wp_apply hLR lp (mvccLeases E.γ) d.be d' (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (1 : Qp).half
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) (1 : Qp).half
       (fun _ => True) (backend.rbData d.P D) _ rd0 Ll _ mono recs U reqOf Lr εE (fun _ => iprop(True))
       trivial (by rw [hP']; exact hlpw) hbe0 hmonoL hULL hreq hperm hrem hcap
     $$ [$HU0 HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE]
@@ -991,13 +1092,13 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       unfold etcdKeyMax at hl
       omega
   ihave Hrun : mvcc.api.hookRun (GF := GF)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) func.nil iprop(True)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) $$ []
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) func.nil iprop(True)
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) $$ []
   · unfold mvcc.api.hookRun
     rw [if_pos rfl]
     iintro ⟨H, -⟩; imodintro; iexact H
-  ihave Hpost : iprop(batchLockInv (GF := GF) (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ={⊤}=∗
-      batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ∗ True) $$ []
+  ihave Hpost : iprop(batchLockInv (GF := GF) (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))) ={⊤}=∗
+      batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))) ∗ True) $$ []
   · iintro H; imodintro; iframe H
   -- (item 7b K1, F4) the apply thread's share is a quarter (`srvEnvOk`), the tie holding the other
   have hstq : E.stq = (1 : Qp).half.half.half := HenvW.2.2.1.2.1
@@ -1005,6 +1106,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave #HsrvLp := Hsrv
   iunfold isServerM at HsrvLp
   icases HsrvLp with ⟨-, -, #HlpS, -⟩
+  -- (D1 (b)) the published late names, kept for the reload's law
+  ihave #HlpW := HlpS
   iunfold srvLatePub at HlpS
   icases HlpS with ⟨%nmS, #HnmS, %HnmSf⟩
   ihave #HnmL : latePub (GF := GF) ρ.lw nmL $$ [HoL]
@@ -1022,9 +1125,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     rw [hxA.1]; exact kvModel_prefix γr.kv A A' hAA'
   have hcA : x.crev ≤ crevOf γr.kv A' := by rw [hxA.2]; exact crevOf_mono γr.kv A A' hAA'
   ihave Hrp : srvApi.restorePreA (GF := GF) E.kv E.γ d d' (E.Pk d)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))))
       (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')) u Lr (DFrac.own (1 : Qp).half)
-      func.nil iprop(True) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
+      func.nil iprop(True) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))))
       iprop(True) iprop(True) iprop(True)
       (fun σ => iprop(⌜σ = srvApi.stAt x.log x.crev⌝ ∗
         srvApi.wStQ E.γs E.stq (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).log
@@ -1041,9 +1144,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       (mvccLeases E.γ) γtw x.log (kvModel γr.kv A') x.crev (crevOf γr.kv A') vL hlA hcA
       $$ HkS Hti HwSt HvL HcrO HlWt Hnx HCp
     iapply (srvApi.restorePreA_of_au Hp E.kv E.γ (srvApi.kvNx γr) (srvApi.crevOk γr) E.γs d d' (E.Pk d)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))))
       (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')) u Lr (DFrac.own (1 : Qp).half)
-      func.nil iprop(True) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
+      func.nil iprop(True) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))))
       iprop(True) _ hst.1 rfl hit)
     simp only [srvApi.stAt_log, srvApi.stAt_crev]
     iframe HkS HmO HmB HsF HnH Hrun Hpost HlOwn HAU
@@ -1059,9 +1162,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   rw [Hkveq]
   simp only [interface.mkOk]
   (try wp_auto)
-  have hR := (hRestC E.γ d d' (E.Pk d) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
+  have hR := (hRestC E.γ d d' (E.Pk d) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))))
       (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')) u Lr (DFrac.own (1 : Qp).half)
-      func.nil iprop(True) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
+      func.nil iprop(True) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))))
       iprop(True) iprop(True) iprop(True)
       (fun σ => iprop(⌜σ = srvApi.stAt x.log x.crev⌝ ∗
         srvApi.wStQ E.γs E.stq (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).log
@@ -1111,13 +1214,14 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     $$ HinvP HoL HvR HlbL HslN Hst with ⟨Hst, Hlh⟩
   (try wp_auto)
   -- the post-lock hook of the new names, installed on the new backend
-  ihave #HCI' : isServerCI (GF := GF) s (γ.withPh π') ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) $$ []
+  ihave #HCI' : isServerCI (GF := GF) s (γ.withPh π') ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) CIP $$ []
   · iunfold isServerCI; iframe Hcif Hisci
     rw [show bootEnded (GF := GF) (γ.withPh π') = bootEnded γ from rfl]
     iframe Hend
     iExactEq Hinv; rfl
-  wp_apply hGTP s (γ.withPh π') ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl π' d'.γB d.P) $$ [$HCI'] as %g ⟨%Hgnn, #HhkS⟩
-  wp_apply hSTP d'.γB d.P (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh π') (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (fun _ => iprop(True)) d'.be
+  -- (D1 (a)) the hook at `HkS`, `TMn` (`snapHookLaw`; default `getTxPostLockInsideApplyHook.spec`)
+  wp_apply hHk hGTP s (γ.withPh π') ci γr.raft.raft ρ.lw π' d'.γB d.P $$ [$HCI'] as %g ⟨%Hgnn, #HhkS⟩
+  wp_apply hSTP d'.γB d.P (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh π') (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) (fun _ => iprop(True)) d'.be
       (1 : Qp).half func.nil g $$ [HnOh HnH Hwb1] as ⟨HnOh, HnH⟩
   · iframe #; iframe HnOh HnH
     iunfold backend.wbTok; iexact Hwb1
@@ -1137,12 +1241,14 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       (lkMoveK_srvLink (γ.withPh π') γr.raft.raft ρ.lw)) $$ [Hst Hab' Hrtm]
       as ⟨Hst, Hab', Hrtm⟩
   · iframe #; iframe Hst Hab' Hrtm
-    -- (keepfix (c) step 1, #50) the loaded pair, the image's, at the mirror
+    -- (keepfix (c) step 1, #50) the loaded pair, the image's, at the mirror (D1 (b): `snapReloadLaw`)
     iright; imodintro
-    iunfold srvCIP
-    isplitl
-    · iexact HcpI
-    ileft; ipureintro; exact hrt
+    iapply (hRl _ _ sv.Metadata'.Index' tI rt hrt)
+    isplitr
+    · imodintro; iexact HcpI
+    isplitr
+    · imodintro; iexact HrtC
+    iexact HlpW
   wp_apply hU64 as %fl5 -
   wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [fl5]
   isplitr
@@ -1244,7 +1350,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases (backend.rbClaimToks_split d'.γB d.P (· = go!"alarm") authBkts (fun n h1 h2 => by
       subst h1; simp [authBkts, auth.authBkts] at h2)).1 $$ HnTok with ⟨HnTokA, HnTok⟩
   wp_apply hAR al d.be abl sfv.lg d'.be d'.γB d.P (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (1 : Qp).half
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) (1 : Qp).half
       (fun _ => True) ((backend.rbData d.P D).insert go!"lease" lb) [] trivial
       (by simp [mvcc.KBReal.P, mvcc.restBuckets]) halbi.1
     $$ [HoAl HnOh Hwba Hwa2 HnRB HnPl HthT HnTokA]
@@ -1287,7 +1393,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iPkgInit
   imod (backend.plHook_persist (GF := GF) d'.γB g) $$ HnH with #HplRO
   wp_apply (wp_authRecoverM s ast aubl sfv.lg E γr ua A A' d d' (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) g
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) g
       (((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅) hkb hany hon
       (snapAuthImgR_of _ γr d.P D A A' hauthI) hAA' (by rw [hP']; exact halbi.2) Hlgnn Hgnn hRecOn)
     $$ [HauR HoAu Hauar HnOh HnPl HthT HnRB HnRA HnTok HoOh]
@@ -1307,7 +1413,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases toks_take d'.γB.wb 1 1 (by omega) $$ Hwb2' with ⟨-, Hwbm⟩
   ihave #Hmempkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
-  wp_apply hCSB cl d.be mbl sfv.lg d' (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
+  wp_apply hCSB cl d.be mbl sfv.lg d' (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))))
       (srvOpenQ E.authMode) (snapKeepS E.authMode)
       ((((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)) (membership.memUrls (memBoot γr.raft.raft.boot))
       (fun n h => snapKeepS_cluster _ n h) (by rw [hP']; exact hmbP.1) (by rw [hP']; exact hmbP.2.1)
@@ -1342,7 +1448,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   rw [hd2, mvcc.api.etcdStorage_rest]
   -- (the backend-auth-split stage) with the old backend's pool's shares; (2026-11-29, the meta-read
   -- fix) and its meta reader's, from the old `applyMeta` (the protocol's names were the old backend's)
-  ihave ⟨%Bo, %HBo⟩ := isServerM_names _ _ _ _ _ _ _ $$ Hsrv
+  ihave ⟨%Bo, %HBo⟩ := isServerM_names _ _ _ _ _ _ _ (CIP := CIP) (HkS := HkS) (TMs := TMo) $$ Hsrv
   obtain ⟨hBo, hBo1, hBo2⟩ := HBo
   have hBod : Bo = d := srvBkTie_inj Bo d (hBo.symm.trans hkb)
   subst Bo
@@ -1368,9 +1474,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     icases HoSC with ⟨#HbC, #HsC⟩
     ihave #HbC := backend.isBackendS_isBackend _ _ _ _ _ _ d.be $$ HbC
     -- (D11 (b) layer 2) `Close` at the backend's held resources, the trivial request
-    icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P))
+    icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (TMo γ.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
       d.be $$ HbC with ⟨%Pkh, %Sv, %HkC, #HbS⟩
-    wp_apply hClose d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P)) Pkh Sv
+    wp_apply hClose d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (TMo γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) Pkh Sv
       (fun _ => iprop(True)) HkC d.be iprop(True) iprop(True) $$ [HoO1] as %cerr ⟨-, Hcerr⟩
     · iframe #; iframe HoO1
       isplitr
@@ -1406,7 +1512,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases (rbOwnIn_keep_split (GF := GF) E.authMode d'.γB _).1 $$ HnRB
     with ⟨HnRC, HnRB⟩
   ihave HnRB := backend.rbOwnIn_part (GF := GF) _ _ _ $$ HnRB
-  wp_apply hCRec cl d' (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) (fun _ => iprop(True))
+  wp_apply hCRec cl d' (mvcc.api.mvccW d'.gx) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) (fun _ => iprop(True))
       ((((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)) _ memI (membership.memUrls (memBoot γr.raft.raft.boot)) himg' hurl hmsz hvoters
       (by rw [hP']; exact hmbP.2.2) (by rw [hP']; exact hmbP.1) (by rw [hP']; exact hmbP.2.1)
     $$ [HnCl HnPl HthT HnRC HnTokC HoMem] as ⟨HnCl, HnPl, HthT, HnRC, -, HnMem⟩
@@ -1609,8 +1715,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave HnPl : backend.bkRPool (GF := GF) d'.γB d'.P d'.be $$ [HnPl]
   · rw [hP']; iexact HnPl
   ihave #HnB2 : backend.isBackendS (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) iprop(True)
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))))
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) iprop(True)
       d'.be $$ []
   · rw [hP']; iexact HnBS
   ihave #HnSz2 : mvcc.keySized (GF := GF) d'.γB d'.P d'.be $$ []
@@ -1620,7 +1726,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iexact HnFile
   -- (R2b-3c part 2) the new backend with its stop channels
   ihave #HnSCE : backend.isStopChans (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be $$ []
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) d'.be $$ []
   · rw [hP']; iexact HnSC
   iunfold snapWalkPost
   rw [hlb]

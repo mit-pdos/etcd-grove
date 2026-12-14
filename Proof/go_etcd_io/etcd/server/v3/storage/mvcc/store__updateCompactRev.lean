@@ -31,13 +31,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-theorem mvcc.store.updateCompactRev.wp_proof
+theorem mvcc.store.updateCompactRev.wp_loan
     (h0 : schedule.NewJob.spec (GF := GF) (hG := hG))
     (h1 : mvcc.store.compactBarrier.spec (GF := GF) (hG := hG))
     (h2 : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG))
-    (h3 : mvcc.SetScheduledCompact.spec (GF := GF) (hG := hG)) :
-    mvcc.store.updateCompactRev.spec (GF := GF) (hG := hG) := by
-  intro s γ rev c cp P hk dq Pre Q Post S Fok Fce Ffr XB YB hcmp hlag hpos1 hS1 hS2
+    (h3 : mvcc.SetScheduledCompact.loan (GF := GF) (hG := hG)) :
+    mvcc.store.updateCompactRev.loan (GF := GF) (hG := hG) := by
+  intro s γ rev c cp P hk dq Pre Q Post S U Fok Fce Ffr XB YB hcmp hlag hpos1 hS1 hS2
   wp_start as ⟨#Hs, HmuA, Hright, #HpermR, Hctx, HRTok, #HsupM, HS, Hcb, HXB, #HreqB⟩
   ihave #Hs' := Hs
   iunfold mvcc.isStore at Hs'
@@ -161,7 +161,7 @@ theorem mvcc.store.updateCompactRev.wp_proof
       have hrc : sint.Z rev ≤ c' := by
         have hcz : sint.Z (W64 c' : w64) = c' := by obtain ⟨-, Hc'⟩ := Hc; word
         rw [hcz] at Hif; exact Hif
-      iunfold mvcc.cmpCb at Hcb
+      iunfold mvcc.cmpCbLoan at Hcb
       icases Hcb with ⟨-, Hce, -⟩
       imod Hce $$ %log [] HX with ⟨HX, HFce⟩
       · ipureintro; exact hrc
@@ -175,7 +175,7 @@ theorem mvcc.store.updateCompactRev.wp_proof
         iframe #
         ipureintro; exact ⟨Hne, Hbudget, Hc⟩
       (try wp_auto)
-      icases mvcc.lockCtxM_pre γ P hk Pre Q Post dq $$ Hctx with ⟨Hback, HPre⟩
+      icases mvcc.lockCtxLoan_pre γ P hk Pre Q Post U Fok dq $$ Hctx with ⟨Hback, HPre⟩
       iapply HΦ
       iframe HRTok Hback HS
       iright
@@ -220,7 +220,7 @@ theorem mvcc.store.updateCompactRev.wp_proof
     · -- `rev > s.currentRev`: `ErrFutureRev`, the caller's step there (under `s.revMu`, its slot read;
       -- `KV.Compact.contract`, 2026-11-06: until then excluded by the caller's certificate)
       have hfr : (log.length : Int) - 1 < sint.Z rev := by omega
-      iunfold mvcc.cmpCb at Hcb
+      iunfold mvcc.cmpCbLoan at Hcb
       icases Hcb with ⟨-, -, Hfr⟩
       imod Hfr $$ %log [] HX with ⟨HX, HFfr⟩
       · ipureintro; exact ⟨hfr, Hc.2⟩
@@ -241,7 +241,7 @@ theorem mvcc.store.updateCompactRev.wp_proof
         · iunfold mvcc.revLag; iframe Hlag; ipureintro; exact Hp'
         ipureintro; exact Hc
       (try wp_auto)
-      icases mvcc.lockCtxM_pre γ P hk Pre Q Post dq $$ Hctx with ⟨Hback, HPre⟩
+      icases mvcc.lockCtxLoan_pre γ P hk Pre Q Post U Fok dq $$ Hctx with ⟨Hback, HPre⟩
       iapply HΦ
       iframe HRTok Hback HS
       iright
@@ -281,9 +281,24 @@ theorem mvcc.store.updateCompactRev.wp_proof
       -- (the snapshot image's (a); `KV.Compact.contract`) the store's one-shot loan of the write right
       -- at its values, for the put: the caller's ghost step fired there with the writer's state, the
       -- record updated and the tracked compaction re-pinned
-      ihave Hsw := mvcc.compactLend_sched s γ hcM rev log c' cp S Fok Fce Ffr _ _ hS1 hS2 Hgt Hge
-        hrl hpos1 $$ [Hlc3 HS Hcur HX HwcM Hcb]
-      · iframe #; iframe Hlc3 HS Hcur HX HwcM Hcb
+
+      iunfold mvcc.cmpCbLoan at Hcb
+      icases Hcb with ⟨HokCb, -⟩
+      ihave Hsw : iprop(Q -∗ mvcc.mwLend (mvcc.storeW s γ) (mvcc.kbMWv γ.kb γ.bucket)
+          (fun w => mvcc.fkPutV w mvcc.schedKeyBytes (mvcc.revBytes ⟨rev, W64 0⟩ false))
+          iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
+            mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨b, ti, GoInterface.ok sci, sstop⟩ ∗
+            mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ U))
+          $$ [Hlc3 HS Hcur HX HwcM HokCb]
+      · iintro HQ
+        iapply mvcc.compactLend_sched s γ hcM rev log c' cp S U iprop(True) iprop(True) _ _ hS1 hS2 Hgt Hge hrl hpos1
+        iframe #; iframe Hlc3 HS Hcur HX HwcM
+        iunfold mvcc.cmpCb
+        isplit
+        · iapply HokCb $$ HQ
+        isplit
+        · iintro %L %_ H; imodintro; iframe H
+        · iintro %L %_ H; imodintro; iframe H
       icases (mvcc.physCmp_on s γ hcM).1 $$ HmwP with ⟨-, #Hreg⟩
       -- (M2, the storage side, Q1 (a)) the supply from the pre
       ihave #Hsup := (mvcc.kbWTSupplyM_on γ.kb hcM).1 $$ HsupM
@@ -317,14 +332,14 @@ theorem mvcc.store.updateCompactRev.wp_proof
         $$ [Hctx HRTok Hwt1 Hlc2 Hsw]
       · cases hk with
         | some f =>
-          rw [mvcc.lockCtxM_some, mvcc.lockBackM_some]
+          simp only [mvcc.lockCtxLoan, mvcc.lockBackM_some]
           icases Hctx with ⟨#HhookC, Hcs⟩
           -- the caller's hook is the store's
           imod mvcc.hookP_agree_lc ⊤ γ P Ph f $$ [$Hlc2 $HhookC $Hhook] with ⟨#HPP0, #HP0P⟩
           ihave #HhookC' := HhookC
           iunfold mvcc.hookOk at HhookC'
           icases HhookC' with ⟨-, #Hhf⟩
-          iunfold mvcc.csContractL at Hcs
+          iunfold mvcc.csContractLoan at Hcs
           icases Hcs with ⟨HPre, #Htriple, Hupd⟩
           ihave #Htr0 : □ (∀ (rtx : Loc) (rv : backend.RView), {{ Ph ∗ Pre ∗ mvcc.kbBL γ.kb rtx rv }}
               (App (Val f) (Val #())) {{ RET #(); Q ∗ mvcc.kbBL γ.kb rtx rv }}) $$ []
@@ -340,24 +355,27 @@ theorem mvcc.store.updateCompactRev.wp_proof
               (mvcc.kbMWv γ.kb γ.bucket) iprop(True) (some f) rev Pre Q Post
               iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
                 mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩ ∗
+                mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ U)
+              iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
+                mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩ ∗
                 mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ Fok)
               (mvcc.kbBL γ.kb) hrev0) $$ [HPre Hupd HRTok Hwt1 Hsw]
-          · rw [mvcc.lockArmS_some]
+          · simp only [mvcc.lockArmLoan]
             iframe #
             iframe HPre HRTok Hwt1 Hsw
-            iintro ⟨HQ, HW⟩
-            imod Hupd $$ HQ with ⟨HP, HPost⟩
+            iintro ⟨HW, Hlb, Hreg0, HS, Hcur, HX, HwcM, HFok⟩
+            imod Hupd $$ HFok with ⟨HP, HPost, HFok⟩
             ihave HP0 := HPP0 $$ HP
             imodintro
-            iframe HP0 HPost HW
+            iframe HP0 HPost HW Hlb Hreg0 HS Hcur HX HwcM HFok
 
           inext
           iintro ⟨HRTok, HPost, HQl⟩
           iframe HRTok HPost HQl HhookC
           ipureintro; rfl
         | none =>
-          rw [mvcc.lockCtxM_none, mvcc.lockBackM_none]
-          icases Hctx with ⟨#HhP, Hnil, HPre, Hupd⟩
+          simp only [mvcc.lockCtxLoan, mvcc.lockBackM_none]
+          icases Hctx with ⟨#HhP, Hnil, HPre, HQ, Hupd⟩
           -- the caller's invariant is the store's
           imod mvcc.hookP_agree_lc2 ⊤ γ P Ph $$ [$Hlc2 $HhP $Hhook] with ⟨#HPP0, #HP0P⟩
           ihave #Hbt' := Hbt
@@ -370,18 +388,21 @@ theorem mvcc.store.updateCompactRev.wp_proof
               iprop(Post ∗ mvcc.kbHookNilAt γ.kb dq)
               iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
                 mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩ ∗
+                mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ U)
+              iprop(mvcc.cmpLb γ (sint.Z rev) ∗ mvcc.storeRegd s γ ∗ S ∗
+                mvcc.curAt γ (DFrac.own mvcc.q8.half) ⟨GoInterface.ok bi, ti, GoInterface.ok sci, sstop⟩ ∗
                 mvcc.slotX γ 1 log (sint.Z rev) ∗ mvcc.api.wcrPart γ.api (1 : Qp).half (sint.Z rev) ∗ Fok)
               (mvcc.kbBL γ.kb) hrev0)
-              $$ [HPre Hupd HRTok Hwt1 Hnil Hsw]
-          · rw [mvcc.lockArmS_none]
+              $$ [HPre Hupd HRTok Hwt1 Hnil HQ Hsw]
+          · simp only [mvcc.lockArmLoan]
             iframe #
-            iframe HPre HRTok Hwt1 Hnil Hsw
-            iintro ⟨HP0, Hpre, Hn⟩
+            iframe HPre HRTok Hwt1 Hnil HQ Hsw
+            iintro ⟨HP0, Hpre, Hn, Hlb, Hreg0, HS, Hcur, HX, HwcM, HU⟩
             ihave HP := HP0P $$ HP0
-            imod Hupd $$ [$HP $Hpre] with ⟨HP, HPost⟩
+            imod Hupd $$ [$HP $Hpre $HU] with ⟨HP, HPost, HFok⟩
             ihave HP0 := HPP0 $$ HP
             imodintro
-            iframe HP0 HPost Hn
+            iframe HP0 HPost Hn Hlb Hreg0 HS Hcur HX HwcM HFok
           inext
           iintro ⟨HRTok, ⟨HPost, Hnil⟩, HQl⟩
           iframe HRTok HPost HQl HhP Hnil
@@ -441,6 +462,28 @@ theorem mvcc.store.updateCompactRev.wp_proof
         ipureintro
         exact ⟨by omega, hrl⟩
       iunfold mvcc.lagTok; iexact Hlag
+
+theorem mvcc.store.updateCompactRev.of_loan
+    (loan : mvcc.store.updateCompactRev.loan (GF := GF) (hG := hG)) :
+    mvcc.store.updateCompactRev.plain (GF := GF) (hG := hG) := by
+  intro s γ rev c cp P hk dq Pre Q Post S Fok Fce Ffr X Y hcmp hlag hpos hS1 hS2
+  iintro %Φ ⟨#Hpkg,#Hs,Hmu,Hright,#Hperm,Hctx,Hrt,#Hsup,HS,Hcb,HX,#Hreq⟩ HΦ
+  iapply (loan s γ rev c cp P hk dq Pre (mvcc.hookResult hk Q) Post S
+    iprop(mvcc.hookResult hk Q ∗ Fok) Fok Fce Ffr X Y hcmp hlag hpos hS1 hS2)
+    $$ [Hmu Hright Hctx Hrt HS Hcb HX] HΦ
+  iframe Hpkg Hs Hmu Hright Hperm Hrt Hsup HS HX Hreq
+  isplitl [Hctx]
+  · iapply mvcc.lockCtxLoan_of_old $$ Hctx
+  iapply mvcc.cmpCbLoan_frame $$ Hcb
+
+theorem mvcc.store.updateCompactRev.wp_proof
+    (h0 : schedule.NewJob.spec (GF := GF) (hG := hG))
+    (h1 : mvcc.store.compactBarrier.spec (GF := GF) (hG := hG))
+    (h2 : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG))
+    (h3 : mvcc.SetScheduledCompact.spec (GF := GF) (hG := hG)) :
+    mvcc.store.updateCompactRev.spec (GF := GF) (hG := hG) := by
+  have h := mvcc.store.updateCompactRev.wp_loan h0 h1 h2 h3.2
+  exact ⟨mvcc.store.updateCompactRev.of_loan h, h⟩
 
 end proof
 

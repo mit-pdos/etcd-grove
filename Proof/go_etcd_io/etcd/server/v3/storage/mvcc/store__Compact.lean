@@ -30,16 +30,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-/-- **`Compact`'s core** (`mvcc.store.Compact.core`, the store's internal statement of
-`KV.Compact.contract`), from its callees: what `store.Compact.wp_api` and the watchable store's
-`Compact` (`watchableStore.Compact.wp_proof`) rest on. -/
-theorem mvcc.store.Compact.core_proof
+theorem mvcc.store.Compact.loanCore_proof
     (h0 : mvcc.store.checkPrevCompactionCompleted.spec (GF := GF) (hG := hG))
-    (h1 : mvcc.store.updateCompactRev.spec (GF := GF) (hG := hG))
+    (h1 : mvcc.store.updateCompactRev.loan (GF := GF) (hG := hG))
     (h2 : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
     (h3 : mvcc.store.compact.spec (GF := GF) (hG := hG)) :
-    mvcc.store.Compact.core (GF := GF) (hG := hG) := by
-  intro s γ trace rev c P hk dq Pre Q Post S Fok Fce Ffr XB YB te htr hcmp hc hpos1 hS1 hS2
+    mvcc.store.Compact.loanCore (GF := GF) (hG := hG) := by
+  intro s γ trace rev c P hk dq Pre Q Post S U Fok Fce Ffr XB YB te htr hcmp hc hpos1 hS1 hS2
   wp_start as ⟨#Hs, Hright, #HpermR, Hctx, Htrc, HRTok, #HsupM, HS, Hcb, HXB, #HreqB⟩
   ihave #Hs' := Hs
   iunfold mvcc.isStore at Hs'
@@ -68,7 +65,7 @@ theorem mvcc.store.Compact.core_proof
   · iframe #
   ihave Hright := Hrclose $$ Hfs Hq
   (try wp_auto)
-  wp_apply (h1 s γ rev c' c' P hk dq Pre Q Post S Fok Fce Ffr XB YB hcmp
+  wp_apply (h1 s γ rev c' c' P hk dq Pre Q Post S U Fok Fce Ffr XB YB hcmp
       (fun h => absurd h (Int.lt_irrefl c')) hpos1 hS1 hS2)
     $$ [$Hmu1 $Hright $HRTok $Hctx $HS $Hcb $HXB] as %ch %prev %err ⟨HRTok, Hback, HS, Hres⟩
   · iframe #
@@ -127,6 +124,29 @@ theorem mvcc.store.Compact.core_proof
     isplitr
     · ipureintro; exact Hch
     iexists ef; iframe Hef; ipureintro; rfl
+
+theorem mvcc.store.Compact.core_of_loan (loan : mvcc.store.Compact.loanCore (GF := GF) (hG := hG)) :
+    mvcc.store.Compact.core (GF := GF) (hG := hG) := by
+  intro s γ trace rev c P hk dq Pre Q Post S Fok Fce Ffr X Y te htr hcmp hc hpos hS1 hS2
+  iintro %Φ ⟨#Hpkg,#Hs,Hright,#Hperm,Hctx,Htrc,Hrt,#Hsup,HS,Hcb,HX,#Hreq⟩ HΦ
+  iapply (loan s γ trace rev c P hk dq Pre (mvcc.hookResult hk Q) Post S
+    iprop(mvcc.hookResult hk Q ∗ Fok) Fok Fce Ffr X Y te htr hcmp hc hpos hS1 hS2)
+    $$ [Hright Hctx Htrc Hrt HS Hcb HX] HΦ
+  iframe Hpkg Hs Hright Hperm Htrc Hrt Hsup HS HX Hreq
+  isplitl [Hctx]
+  · iapply mvcc.lockCtxLoan_of_old $$ Hctx
+  iapply mvcc.cmpCbLoan_frame $$ Hcb
+
+/-- **`Compact`'s core** (`mvcc.store.Compact.core`, the store's internal statement of
+`KV.Compact.contract`), from its callees: what `store.Compact.wp_api` and the watchable store's
+`Compact` (`watchableStore.Compact.wp_proof`) rest on. -/
+theorem mvcc.store.Compact.core_proof
+    (h0 : mvcc.store.checkPrevCompactionCompleted.spec (GF := GF) (hG := hG))
+    (h1 : mvcc.store.updateCompactRev.spec (GF := GF) (hG := hG))
+    (h2 : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
+    (h3 : mvcc.store.compact.spec (GF := GF) (hG := hG)) :
+    mvcc.store.Compact.core (GF := GF) (hG := hG) := by
+  exact mvcc.store.Compact.core_of_loan (mvcc.store.Compact.loanCore_proof h0 h1.2 h2 h3)
 
 theorem mvcc.store.Compact.wp_proof
     (h0 : mvcc.store.checkPrevCompactionCompleted.spec (GF := GF) (hG := hG))

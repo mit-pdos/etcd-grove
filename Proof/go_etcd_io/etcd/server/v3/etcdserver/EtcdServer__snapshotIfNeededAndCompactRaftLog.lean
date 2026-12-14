@@ -40,10 +40,11 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatchLink
     {qo : Option Qp}
     {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
     {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
+    {TMsc : Cluster → TMFam GF}
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
-    (hS : EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw qo CIPc HkSp)
+    (hS : EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw qo CIPc HkSp (TMsc := TMsc))
     (hC : EtcdServer.compactRaftLog.spec (GF := GF) (hG := hG)) :
-    EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch (GF := GF) (hG := hG) link raw qo CIPc HkSp := by
+    EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch (GF := GF) (hG := hG) link raw qo CIPc HkSp (TMsc := TMsc) := by
   intro s E γw γ ci b γr ep st ai at' cs a t x ms γs nk γp w TM ρ sa q γn Rm Rt Own Cb Hn rt k0 hok hci hrel hsz
     hγn hpre hnsw
   wp_start as ⟨Hrtm, #Hsrv, #Hsd, #Hal, #Hsdir, HRt, #Hrms, #Hkv, #Hss, #Hsa, #HWP, #HWA, HSS, #Hfz, #Hecs, #Hft, #Hapl, Hai,

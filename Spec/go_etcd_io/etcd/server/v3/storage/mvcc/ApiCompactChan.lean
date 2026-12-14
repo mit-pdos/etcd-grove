@@ -73,6 +73,39 @@ abbrev compactChan.law : Prop :=
   ∀ (ty : go.GoType) (v : val) (γ : MvccName),
     isMvcc (GF := GF) (interface.mkOk ty v) γ ⊢ ⌜KV.Compact.contractC (GF := GF) ty v⌝
 
+/-- Compaction with the server hook installed. On success the hook lends Q'
+to the atomic update. The metadata put returns R to the caller's close,
+which reestablishes P before releasing the batch lock. On error the update
+only reads the state and the caller keeps Pre. -/
+abbrev KV.Compact.loan (ty : go.GoType) (v : val) : Prop :=
+  ∀ (γ : MvccName) (trace : Loc) (te : Bool) (rev : w64) (q : Qp) (B : MvccStorage)
+    (P : IProp GF) (f : GoFunc) (Pre Q' Post X Y Z : IProp GF) (R Q : MvccState → IProp GF), f ≠ func.nil →
+  {{ pkgInit ∗ isMvcc (interface.mkOk ty v) γ ∗ mvccOpen γ ∗ ⌜trace ≠ null⌝ ∗
+      ⌜1 ≤ sint.Z rev⌝ ∗
+      traceutil.ownTrace trace te ∗ mvccBackend γ q B P ∗ hookIs B f ∗
+      X ∗ storageReq B P X Y ∗
+      Pre ∗ hookRun P f Pre Q' (storageBL B) ∗
+      (∀ σ : MvccState, ⌜σ.crev < sint.Z rev ∧ sint.Z rev ≤ (σ.rev : Int)⌝ -∗
+        Z ∗ R σ ={⊤}=∗ P ∗ Post ∗ Q σ) ∗
+      ((Q' -∗ Z ∗ AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
+        <{ mvccState γ (if σ.crev < sint.Z rev ∧ sint.Z rev ≤ (σ.rev : Int)
+              then σ.compactTo (sint.Z rev) else σ), COMM R σ }>) ∧
+      AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
+        <{ mvccState γ σ, COMM Q σ }>) }}
+    (App (App (Val #(methods ty go!"Compact" v)) (Val #trace)) (Val #rev))
+  {{ (ch : GoChan) (err : GoInterface), RET (PairV #ch #err);
+      mvccOpen γ ∗ traceutil.ownTrace trace te ∗ mvccBackend γ q B P ∗
+      ∃ σ : MvccState, Q σ ∗
+      ((⌜err = GoInterface.nil ∧ σ.crev < sint.Z rev ∧ sint.Z rev ≤ (σ.rev : Int)⌝ ∗ Post ∗ Y ∗
+          compactChanOk ch) ∨
+       (⌜sint.Z rev ≤ σ.crev⌝ ∗ globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ err ∗ Pre ∗ X ∗ compactChanOk ch) ∨
+       (⌜(σ.rev : Int) < sint.Z rev ∧ ch = chan.nil⌝ ∗ globalAddr ErrFutureRev ↦□ err ∗ Pre ∗ X)) }}
+
+/-- Both store implementations support the same lock handoff. -/
+abbrev compactLoan.law : Prop :=
+  ∀ (ty : go.GoType) (v : val) (γ : MvccName),
+    isMvcc (GF := GF) (interface.mkOk ty v) γ ⊢ ⌜KV.Compact.loan (GF := GF) ty v⌝
+
 end laws
 
 end api
