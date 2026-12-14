@@ -61,5 +61,70 @@ theorem wp_bootstrapBackendFirstSel :
 
 end linkedFirstSel
 
+section linkedDataBornSel
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable [HasExt reflectExt] [HasExt idIssueExt] [go.BasicIntoValInj]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- I-B, I-F, I-L. Linked `dataU.bootstrapBackend_holdsB_Sel` discharging `wp_bootstrapBackendFirstSel`
+and all 7 standard hook callee specs (`OnPreCommitUnsafe`, `UnsafeSave`, `UnsafePut`, `UnsafeRange`,
+`ID`, `Name`, `IsSafeRangeBucket`), leaving only `openCertBSel` (live-commit `liveStageR`) and `hEx`. -/
+theorem wp_dataU_bootstrapBackend_holdsB_Sel
+    (c : etcd_dist.Skel.DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : etcd_dist.Skel.BackendPU GF) (L : GooseLocalGS GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hdd : c.dd = cfg.DataDir') (hcl : p.cl = c.cl)
+    (htrans : ∀ A B C, eqD A B → eqD B C → eqD A C)
+    (hwb : p.N + 7 + bootWB ≤ backend.wbInit) (hdbo : storage.dbOpensOk)
+    (hT : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; ThreadBoundLe GF (2 ^ 29))
+    (hR : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩; ReceiptBoundLe GF (2 ^ 60))
+    (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+      EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF))
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+      etcd_dist.Skel.walLbF (P := etcd_dist.Skel.skelP) etcd_dist.Skel.walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
+    letI : GooseLocalGS GF := Robust.atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    ∀ (γd : GName) (ss : Loc) (Q : etcd_dist.Skel.DA → Unit → IProp GF) (Lk : TLink GF)
+      (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        zapLoggerOk cfg.Logger' ∗ ⌜bootCfgOk cfg⌝ ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos p.cl ∗ £ 3 ∗
+        etcd_dist.Skel.isDataStoreUB c img eqD L γd WLb ∗ etcd_dist.Skel.snapUB c L γd ss ∗
+        etcd_dist.Skel.openCertBSel c L γd ∗
+        etcd_dist.Skel.openLinkB c L Lk γr k0 ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
+        Fs.osAUncX (L := Robust.atCtxD L) (fun d => iprop(etcd_dist.Skel.dataAbsU (GF := GF) γd (1 : Qp).half d ∗
+          ⌜∀ D0, (d.db = some D0 ∨ d.pend = some D0) → etcd_dist.Skel.bkPreImageU D0⌝))
+          (fun d _ => etcd_dist.Skel.dataAbsU (GF := GF) γd (1 : Qp).half (etcd_dist.Skel.openStep d)) Q
+          etcd_dist.Skel.dataMB }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend)) (Val #cfg)) (Val #false))
+    {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+        (⌜err = GoInterface.nil⌝ ∗ (∃ d, Q d ()) ∗ etcd_dist.Skel.isDataStoreOB c img eqD L γd WLb ∗
+          etcd_dist.Skel.snapUB c L γd ss ∗
+          etcd_dist.Skel.backendBSel c img eqD p L γd bkl Lk γr k0 Ir cfg false WLb) ∨
+        ⌜err ≠ GoInterface.nil⌝ }} :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  etcd_dist.Skel.dataU.bootstrapBackend_holdsB_Sel c img eqD p L cfg hdd hcl htrans hwb hdbo hT hR
+    (wp_bootstrapBackendFirstSel (hG := ⟨G, Robust.atCtxD L⟩)) hEx
+    (storage.BackendHooks.wp_OnPreCommitUnsafe (hG := ⟨G, Robust.atCtxD L⟩))
+    (consistentIndex.wp_UnsafeSave (hG := ⟨G, Robust.atCtxD L⟩))
+    (backend.batchTxBuffered.wp_UnsafePut (hG := ⟨G, Robust.atCtxD L⟩))
+    (backend.batchTxBuffered.wp_UnsafeRange (hG := ⟨G, Robust.atCtxD L⟩))
+    (schema.bucket.wp_ID (hG := ⟨G, Robust.atCtxD L⟩))
+    (schema.bucket.wp_Name (hG := ⟨G, Robust.atCtxD L⟩))
+    (schema.bucket.wp_IsSafeRangeBucket (hG := ⟨G, Robust.atCtxD L⟩)) WLb
+
+end linkedDataBornSel
+
 end EtcdGrove
 end Perennial

@@ -456,7 +456,8 @@ theorem bootstrapBackend.wp_proofFirstExistSel
     iframe «$r0»
     isplitr
     · ipureintro
-      exact ⟨rfl, rfl, ⟨bkPreImage_metaIsSel hpre, bkPreImage_rkSel hpre,
+      exact ⟨rfl, rfl, bootKB_P_eq γB b gx (storage.openLimit cfg),
+        ⟨bkPreImage_metaIsSel hpre, bkPreImage_rkSel hpre,
         mvcc.keyView_of_dget hbr' (fun k => by rw [bkPreImage_dgetSel hpre]; rfl), fun n _ => bkPreImage_lookupSel hpre n,
         bkPreImage_lookupSel hpre _⟩, hbeE⟩
     isplitr
@@ -606,7 +607,8 @@ theorem bootstrapBackend.wp_proofFirstExistSel
       iframe «$r0»
       isplitr
       · ipureintro
-        exact ⟨rfl, rfl, ⟨bkPreImage_metaIsSel hpre, bkPreImage_rkSel hpre,
+        exact ⟨rfl, rfl, bootKB_P_eq γB b gx (storage.openLimit cfg),
+          ⟨bkPreImage_metaIsSel hpre, bkPreImage_rkSel hpre,
           mvcc.keyView_of_dget hbr' (fun k => by rw [bkPreImage_dgetSel hpre]; rfl), fun n _ => bkPreImage_lookupSel hpre n,
           bkPreImage_lookupSel hpre _⟩, hbeE⟩
       isplitr
