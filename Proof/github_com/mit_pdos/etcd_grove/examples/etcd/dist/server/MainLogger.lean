@@ -29,6 +29,8 @@ made `memberBuiltOnL` (no TLS identity: `memberCfg` leaves `ClientCertAuthEnable
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerX
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDistX
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.proxyEnvSet
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.inCluster
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.serverConfig
@@ -74,13 +76,15 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [ExtSemantics clockExt]
 
 set_option maxHeartbeats 6400000 in
-theorem MainLogger.wp_proof
+/-- **`MainLogger(c, lg)` at a no-expiry condition `NX` and cap `cap`** (`MainLogger.specX`; the file header). -/
+theorem MainLogger.wp_proofX
     (wp_proxyEnvSet : proxyEnvSet.spec (GF := GF) (hG := hG))
     (wp_inCluster : inCluster.spec (GF := GF) (hG := hG))
     (wp_serverConfig : serverConfig.spec (GF := GF) (hG := hG))
-    (wp_NewServer_dist : ∀ [π : NetProtoGS] (on : Bool), NewServer.specG_dist (GF := GF) (hG := hG) on)
+    (wp_NewServer_dist : ∀ [π : NetProtoGS] (NX : Prop) (on : Bool), NewServer.specG_distX (GF := GF) (hG := hG) on NX)
     (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     (wp_ListenProto : net.Listen.specProto (GF := GF) (hG := hG))
     (wp_NewPeerHandler_dist : NewPeerHandler_dist.spec (GF := GF) (hG := hG))
@@ -94,8 +98,8 @@ theorem MainLogger.wp_proof
     -- (#85 fsCtx, 2026-12-10) the program's file-extension instances with `FsNoErrAll` (`bootstrap.specDist`'s premise)
     (hFsCtx : bootFs.fsCtx.law (GF := GF))
     (hne : mvcc.api.names_nonempty.law) :
-    MainLogger.spec (GF := GF) (hG := hG) := by
-  intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
+    MainLogger.specX (GF := GF) (hG := hG) := by
+  intro NX cap CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth HNX Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := RB.receiptBound_le
   have HrbN : receiptBound GF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
@@ -122,7 +126,7 @@ theorem MainLogger.wp_proof
   -- the member's lessor name's half and slot (`NewServer_dist`'s `Hlslot`), and its auth names (`Hγa`, auth on)
   iunfold memberNamesShare at Hnames
   icases Hnames with ⟨Hlh, Hlslot, Hau⟩
-  obtain ⟨Hcok, Hbcfg, Hinj, -⟩ := Hsh
+  obtain ⟨Hcok, Hbcfg, Hinj, Hcap⟩ := Hsh
   obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, hgps, hcau, hlt⟩ := Hcok
   rw [members_getD d i m Hm]
   generalize hidm : d.ids.getD i (W64 0) = idm
@@ -310,7 +314,7 @@ theorem MainLogger.wp_proof
         · iexact Hpaf
         iexact Hnp
       letI : MemStorReg GF := ⟨c.reg idm⟩
-      have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) false := wp_NewServer_dist false
+      have wpNS : NewServer.specG_distX (GF := GF) (hG := hG) false NX := wp_NewServer_dist NX false
       (try wp_auto)
       wp_apply (wpNS (memberCfg
             ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
@@ -331,6 +335,7 @@ theorem MainLogger.wp_proof
           (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) Hbc'
           (memberCfg_tokenOk _ _ _ _ _ _)
           (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
+          (fun h => by rw [show ρ.rd.kv.lt = c.γk.lt from Hcg.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, Hcap]; exact HNX h)
           (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
           ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
         $$ [Htok Hnboot Hids Hwtok Hsp Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres
@@ -572,7 +577,7 @@ theorem MainLogger.wp_proof
       · iexact Hpaf
       iexact Hnp
     letI : MemStorReg GF := ⟨c.reg idm⟩
-    have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) true := wp_NewServer_dist true
+    have wpNS : NewServer.specG_distX (GF := GF) (hG := hG) true NX := wp_NewServer_dist NX true
     simp only [NewServer.specG_dist, ↓reduceIte] at wpNS
     (try wp_auto)
     wp_apply (wpNS (memberCfg
@@ -595,6 +600,7 @@ theorem MainLogger.wp_proof
         (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) Hbc'
         (memberCfg_tokenOk _ _ _ _ _ _)
         (lease.bootCfg_of_run hslg (fun _ => hnoexp))
+        (fun h => by rw [show ρ.rd.kv.lt = c.γk.lt from Hcg.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, Hcap]; exact HNX h)
         (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
         ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
       $$ [Htok Hnboot Hids Hwtok Hsp Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres
@@ -814,6 +820,31 @@ theorem MainLogger.wp_proof
     wp_apply wp_holdForever as HF
     iexfalso
     iexact HF
+
+/-- **`MainLogger.wp_proofX` at the defaults** (`NX := lease.leasesNoExpiry`, `cap := false`): `MainLogger.spec`. -/
+theorem MainLogger.wp_proof
+    (wp_proxyEnvSet : proxyEnvSet.spec (GF := GF) (hG := hG))
+    (wp_inCluster : inCluster.spec (GF := GF) (hG := hG))
+    (wp_serverConfig : serverConfig.spec (GF := GF) (hG := hG))
+    (wp_NewServer_dist : ∀ [π : NetProtoGS] (NX : Prop) (on : Bool), NewServer.specG_distX (GF := GF) (hG := hG) on NX)
+    (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
+    (wp_ListenProto : net.Listen.specProto (GF := GF) (hG := hG))
+    (wp_NewPeerHandler_dist : NewPeerHandler_dist.spec (GF := GF) (hG := hG))
+    (wp_PeerServe_dist : PeerServe_dist.specG (GF := GF) (hG := hG))
+    (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
+    (wp_Serve_dist : Serve_dist.spec (GF := GF) (hG := hG))
+    (wp_holdForever : holdForever.spec (GF := GF) (hG := hG))
+    (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG))
+    (wp_bootstrap_dist : ∀ [π : NetProtoGS] [MemStorReg GF],
+      _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
+    -- (#85 fsCtx, 2026-12-10) the program's file-extension instances with `FsNoErrAll` (`bootstrap.specDist`'s premise)
+    (hFsCtx : bootFs.fsCtx.law (GF := GF))
+    (hne : mvcc.api.names_nonempty.law) :
+    MainLogger.spec (GF := GF) (hG := hG) := by
+  intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
+  have h := MainLogger.wp_proofX (GF := GF) (hG := hG) wp_proxyEnvSet wp_inCluster wp_serverConfig wp_NewServer_dist wp_Start wp_ListenProto wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_Serve_dist wp_holdForever wp_MarshalBoot wp_bootstrap_dist hFsCtx hne
+  exact @h lease.leasesNoExpiry false CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth (fun h => Or.inl h) Hfips Hmux
+    Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
 
 end proof
 

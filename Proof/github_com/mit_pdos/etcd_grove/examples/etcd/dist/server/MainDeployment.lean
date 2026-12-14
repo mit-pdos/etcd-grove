@@ -7,6 +7,8 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeployment
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentX
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentLoggerX
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentLogger
 public import Spec.go_uber_org.zap.NewNop
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentRun
@@ -49,6 +51,25 @@ theorem MainDeployment.wp_proof
         (⌜d.WellFormed⌝ -∗ ∃ c : ClusterNames, memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i))
       v d i
       (fun lg => wp_MainDeploymentLogger v d i m lg ps ctxs boot lm Hm Hauth Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf
+        Hdbo Hms)) $$ [Htok Hwa Hshare]
+  · iframe; iframe #
+  iapply HΦ; itrivial
+
+
+variable [ExtSemantics clockExt] in
+/-- **`MainDeployment.wp_proof` at a no-expiry condition `NX` and cap `cap`** (`MainDeployment.specX`). -/
+theorem MainDeployment.wp_proofX
+    (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
+    (wp_MainDeploymentLogger : MainDeploymentLogger.specX (GF := GF) (hG := hG)) :
+    MainDeployment.specX (GF := GF) (hG := hG) := by
+  intro NX cap CS π TB RB v d i m ps ctxs boot lm Hm Hauth HNX Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
+  wp_start_folded as ⟨Htok, #Hrepr, #Hvoff, Hwa, Hshare⟩
+  -- `MainDeployment.wp_runR` at the start's resources
+  wp_apply (MainDeployment.wp_runR wp_NewNop
+      iprop(⌜EtcdVerifyOff⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
+        (⌜d.WellFormed⌝ -∗ ∃ c : ClusterNames, memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i cap))
+      v d i
+      (fun lg => @wp_MainDeploymentLogger NX cap _ _ _ _ v d i m lg ps ctxs boot lm Hm Hauth HNX Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf
         Hdbo Hms)) $$ [Htok Hwa Hshare]
   · iframe; iframe #
   iapply HΦ; itrivial

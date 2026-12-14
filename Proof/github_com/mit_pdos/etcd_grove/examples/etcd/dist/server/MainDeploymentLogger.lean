@@ -9,6 +9,8 @@ so `i` fits), member `i`'s share applies, and it runs `MainLogger(ConfigOf(d, i)
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentLogger
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeploymentLoggerX
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerX
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.ConfigOf
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.WellFormed
@@ -53,6 +55,28 @@ theorem MainDeploymentLogger.wp_proof
         ∃ c : ClusterNames, memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i)
       v d i m lg Hm Hfips
       (fun cv Hd => wp_MainLogger cv lg d i m ps ctxs boot lm Hd Hm Hauth Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf
+        Hdbo Hms)) $$ [Htok Hwa Hshare]
+  · iframe; iframe #
+    iintro %Hd
+    iapply Hshare $$ %Hd
+  iapply HΦ; itrivial
+
+
+variable [ExtSemantics clockExt] in
+/-- **`MainDeploymentLogger.wp_proof` at a no-expiry condition `NX` and cap `cap`** (`MainDeploymentLogger.specX`). -/
+theorem MainDeploymentLogger.wp_proofX
+    (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
+    (wp_ConfigOf : ConfigOf.spec (GF := GF) (hG := hG))
+    (wp_MainLogger : MainLogger.specX (GF := GF) (hG := hG)) :
+    MainDeploymentLogger.specX (GF := GF) (hG := hG) := by
+  intro NX cap CS π TB RB v d i m lg ps ctxs boot lm Hm Hauth HNX Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
+  wp_start_folded as ⟨#Hzlg, Htok, #Hrepr, #Hvoff, Hwa, Hshare⟩
+  -- `MainDeploymentLogger.wp_runR` at the start's share
+  wp_apply (MainDeploymentLogger.wp_runR wp_WellFormed wp_ConfigOf
+      iprop(⌜EtcdVerifyOff⌝ ∗ memberAreasFresh (GF := GF) (memberDataDir m.name) ∗
+        ∃ c : ClusterNames, memberShareD (G := hG.goose_globalGS) c lm d ps ctxs boot i cap)
+      v d i m lg Hm Hfips
+      (fun cv Hd => @wp_MainLogger NX cap _ _ _ _ cv lg d i m ps ctxs boot lm Hd Hm Hauth HNX Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf
         Hdbo Hms)) $$ [Htok Hwa Hshare]
   · iframe; iframe #
     iintro %Hd

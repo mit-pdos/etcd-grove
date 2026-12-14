@@ -70,22 +70,23 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
   etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
 
 set_option maxHeartbeats 3200000 in
-/-- **Member `i`'s machine's boot** (see the file header): the form `EtcdBootNC` asks of each member machine,
-from its share `∃ c, memberShareD c d (distPs d) (distCtxs d) boot i`. -/
-theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+/-- **Member `i`'s machine's boot at a no-expiry condition `NX` and cap `cap`** (#90 D1 (a) P3b C2k): `member_boot_dist`
+with its two lease premises at `NX`, `NX → lease.noExpiryCondE cap`, and the share at `cap`
+(`memberShareD … i cap`). -/
+theorem member_boot_distX [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hd : d.WellFormed)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
-    (lm : lease.Mode) (Hlm : lm = .mono → lease.leasesNoExpiry)
-    (Hauth : d.cfg.auth = true → lm = .revocable → lease.leasesNoExpiry)
+    (lm : lease.Mode) (NX : Prop) (cap : Bool) (Hlm : lm = .mono → NX)
+    (Hauth : d.cfg.auth = true → lm = .revocable → NX) (HNX : NX → lease.noExpiryCondE cap)
     (i : Nat) (m : Member) (hm : d.members[i]? = some m) (σ : state) (Hσ : ServerStart m σ)
     (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
-      (iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c lm d (distPs d) (distCtxs d) boot i)) := by
+      (iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c lm d (distPs d) (distCtxs d) boot i cap)) := by
   intro hG hGG hL hlo hrb hT
   obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
@@ -99,7 +100,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     unfold srvLevels; rw [hT]; unfold etcdThreads srvLevelK srvRevokeK; omega
   -- the running server's lease premise at the start's mode (the revocable mode's open case by
   -- `revokeExpiredLeases`' linked result, as leaseexpiry's `MainLinked`)
-  have Hrun : lease.runCfg (GF := etcdDistGF) lm lm := by
+  have Hrun : lease.runCfg (GF := etcdDistGF) lm lm NX := by
     cases lm with
     | none => exact lease.runCfg_none
     | mono => exact lease.runCfg_mono (Hlm rfl)
@@ -140,18 +141,18 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   iapply wp_deploymentLit
   iintro %v #Hrepr
   -- `MainDeployment(d, i)`, every callee plugged in
-  wp_apply (MainDeployment.wp_proof zap.NewNop.wp_proof
-      (MainDeploymentLogger.wp_proof wp_WellFormed ConfigOf.wp_proof
-        (MainLogger.wp_proof (proxyEnvSet.wp_proof os.Getenv.wp_linked) inCluster.wp_proof
+  have hMD := MainDeployment.wp_proofX (GF := etcdDistGF) zap.NewNop.wp_proof
+      (MainDeploymentLogger.wp_proofX wp_WellFormed ConfigOf.wp_proof
+        (MainLogger.wp_proofX (proxyEnvSet.wp_proof os.Getenv.wp_linked) inCluster.wp_proof
           (serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
-          (fun on => NewServer_dist.wp_proof (wp_NewServerGAtAX _) on) EtcdServer.wp_Start
+          (fun NX on => NewServer_dist.wp_proofX NX (wp_NewServerGAtAX NX) on) EtcdServer.wp_Start
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
           NewPeerHandler_dist.wp_proof PeerServe_dist.wp_proofG EtcdServer.ReadyNotify.wp_proof
           Serve_dist.wp_proof (holdForever.wp_proof time.Sleep.wp_proof)
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
           (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist) hCd
           mvcc.api.mvccApi_names_nonempty_law_holds))
-      v d i m (distPs d) (distCtxs d) boot lm hm Hauth Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
+  wp_apply (@hMD NX cap _ _ _ _ v d i m (distPs d) (distCtxs d) boot lm hm Hauth HNX Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
       Henv.underQuota Henv.repliesFit Henv.disk inferInstance)
     $$ [Htok Hwa Hshare]
   · iframe; iframe #
@@ -159,6 +160,26 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     itrivial
   ipureintro
   rfl
+
+/-- **Member `i`'s machine's boot** (see the file header): the form `EtcdBootNC` asks of each member machine,
+from its share `∃ c, memberShareD c d (distPs d) (distCtxs d) boot i`: `member_boot_distX` at the defaults
+(`NX := lease.leasesNoExpiry`, `cap := false`). -/
+theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
+    (d : Deployment) (Hd : d.WellFormed)
+    (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
+    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
+    (lm : lease.Mode) (Hlm : lm = .mono → lease.leasesNoExpiry)
+    (Hauth : d.cfg.auth = true → lm = .revocable → lease.leasesNoExpiry)
+    (i : Nat) (m : Member) (hm : d.members[i]? = some m) (σ : state) (Hσ : ServerStart m σ)
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] :
+    Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
+      (iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c lm d (distPs d) (distCtxs d) boot i)) :=
+  member_boot_distX d Hd boot Hbf Henv Hfips Hmux lm lease.leasesNoExpiry false Hlm Hauth (fun h => Or.inl h)
+    i m hm σ Hσ HEnv Hbl
 
 end server
 end etcd_dist
