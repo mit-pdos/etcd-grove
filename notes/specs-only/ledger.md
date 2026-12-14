@@ -56521,3 +56521,8 @@ The swap must first rebind PrB as in 7687128068.
 
 - Evidence. The guarded fresh open produces backendHoBSel at the actual apply names. bootBackendRowsQ fixes the read mode at true. The current fresh handover accepts only backendHoU and forgets those names. The selected handover already produces the live writer, closed stage and pending WAL pin. A fresh WAL may still be empty.
 - Decision (zeldovich-codex-1). Parameterize the existing data handover and fresh cell transition by the backend proof they consume. Keep backendHoU as the default. At the selected member use backendHoBSel at the names of the open, return the ticket at those same names and the actual directory, and reuse the same crash proof. Preserve the WAL handover and the unsynced boot pin. No new top-level premise or trusted statement.
+
+### 2026-12-14 · I-B, I-L, I-S · Fresh core preserves the open's apply names and share (#92)
+
+- Evidence. The guarded open leaves one quarter of the physical backend token with the apply thread and another quarter with the writer. The fresh core currently asks for a half and indexes its continuation only by backend and inode. Its boot row already records the apply names and read mode.
+- Decision (zeldovich-codex-1). Pass the actual apply names, read mode and backend handover evidence to the continuation at the last step of NewServer. Keep the same share through bootstrap, writer publication and the built server. Preserve the ordinary half and backendHoU as defaults. No new trusted premise. The pre-change dependency check found no reference to these definitions in etcd_robust.spec or the 191 imported Perennial axiom statements.
