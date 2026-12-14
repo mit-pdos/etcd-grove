@@ -28,6 +28,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.newPeerHand
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseHandler
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__HashKVHandler
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RaftHandler
+public import Proof.net.http.Axioms
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__DowngradeEnabledHandler
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler__ServeHTTP
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
@@ -192,6 +193,7 @@ theorem NewPeerHandler_dist.wp_proofG
   -- (#90 R2) the transport mux's own `404` is never at `/leases` (`lr`: `http.mux_handlerFor` under the peer mux),
   -- nor the peer mux's (`peerMuxAnsOk_raft`, the mux routes `/leases`)
   have hRT := hRaft hgo s γn id τ pa hown true (by intro h; cases h)
+    (fun _ => http.mux_handlerFor _)
   simp only [cond_true] at hRT
   -- `NewPeerHandler`'s body
   wp_auto

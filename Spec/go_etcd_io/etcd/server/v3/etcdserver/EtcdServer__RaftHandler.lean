@@ -40,7 +40,9 @@ abbrev EtcdServer.RaftHandler.spec : Prop :=
   (netRh γn).owner a = id →
   -- (#90 R2 (iv-b), interim) the transport mux's `404` may answer a `POST /leases` (`Transport.Handler.spec`),
   -- unless `lr`: then a handler only of what the mux of `/` and `/leases` routes to `/`
+  -- (#90 R2) the mux's dispatch under the peer mux, a premise so that `lr = false` callers rest on no `http.mux_handlerFor`
   ∀ lr : Bool, (lr = false → raftNfVac (netRh γn)) →
+  (lr = true → http.mux_handlerFor_spec (raftHttpNet (netRh γn))) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvNetMember γn s id τ }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RaftHandler")) (Val #()))

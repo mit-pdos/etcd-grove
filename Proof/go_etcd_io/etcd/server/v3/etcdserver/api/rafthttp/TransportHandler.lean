@@ -308,7 +308,8 @@ theorem rafthttp.Transport.Handler_core
     (hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (Rh : RaftHttp GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF) (γs γr : GName)
     (a : GoString) (ss : Loc) (sd : GoString) (Rm : w64 → IProp GF) (Hown : Rh.owner a = lid)
-    (lr : Bool) (hnf : lr = false → raftNfVac Rh) :
+    (lr : Bool) (hnf : lr = false → raftNfVac Rh)
+    (hmf : lr = true → http.mux_handlerFor_spec (raftHttpNet Rh)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
         trFixed Rh t lid γd R ∗
         t.[rafthttp.Transport, go!"Snapshotter"] ↦□ ss ∗ snap.isSnapshotter ss sd ∗
@@ -433,7 +434,7 @@ theorem rafthttp.Transport.Handler_core
       exact ⟨verHdrOk_nil, verHdrOk_set _ _ _ (by decide) verHdrOk_nil⟩
   | true =>
     rw [cond_true]
-    ihave Hmux := http.mux_handlerFor (raftHttpNet Rh) hmux m _ a
+    ihave Hmux := hmf rfl hmux m _ a
       iprop(R ∗ trReadTok Rh t lid γd R γs γr) [go!"/", go!"/leases"] go!"/" $$ Hm
     iapply Hmux
     · -- each registered handler handles what is routed to it

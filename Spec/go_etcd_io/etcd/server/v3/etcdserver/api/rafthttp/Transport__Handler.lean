@@ -30,12 +30,15 @@ prober's (`/raft/probing`): a handler `Handle` accepts (`http.handlerRegOk`: the
 (`net.http.godebugHttpmuxgo121`, #85 7401319480: `http.mux_handlerOk_spec`'s hypothesis). (#90 R2 (iv-b), interim)
 Over a network whose not-found evidence is vacuous (`raftNfVac`): the mux's own `404` may answer a `POST /leases`.
 (#90 R2) With `lr` (the transport mux under a peer mux that routes `/leases` elsewhere, `http.mux_handlerFor`), no
-such premise: a handler only of what the mux of `/` and `/leases` routes to `/`, never a `/leases` request. -/
+such premise: a handler only of what the mux of `/` and `/leases` routes to `/`, never a `/leases` request;
+that mux's dispatch (`http.mux_handlerFor_spec`) is then a premise, so that `lr = false` callers rest on no
+`http.mux_handlerFor`. -/
 abbrev rafthttp.Transport.Handler.spec : Prop :=
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   ∀ (γn : NetNames GF) (t : Loc) (c : TrN GF) (a : GoString),
   (netRh γn).owner a = c.lid → (∀ f, (netRh γn).member f → f ≠ c.lid → f ∈ c.L) →
   ∀ lr : Bool, (lr = false → raftNfVac (netRh γn)) →
+  (lr = true → http.mux_handlerFor_spec (raftHttpNet (netRh γn))) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
       trState γn t c }}
     (App (Val (t @!! go.GoType.PointerType rafthttp.Transport.ty @!! go!"Handler")) (Val #()))
