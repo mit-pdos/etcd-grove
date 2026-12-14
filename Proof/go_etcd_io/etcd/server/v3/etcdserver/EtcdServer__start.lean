@@ -757,19 +757,26 @@ theorem EtcdServer.start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
       rw [h3.2.2]; exact Hrows.2
     iexists ms
     iframe Hms Hsnap
+  -- (ledger "Amendment D1 run.spec") `run`'s meta-snapshot row at every generation (one family at the defaults) and
+  -- its mirror row's seed (`True` at the defaults)
+  ihave #HmetaSnapT : iprop(∀ tag : Option Nat, srvMetaSnap γr.raft.raft.cl γ (@metaTMR _ _ _ _ _ γr.raft.raft.cl))
+      $$ []
+  · iintro %tag; iexact HmetaSnap
+  ihave Hmirs : iprop(True) $$ []
+  · itrivial
   -- (revoke-open Q8 (a)) `run` forked with the fresh thread token
   wp_apply wp_fork_tok_body $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh
-      Hwth Hwtl Hskeep]
+      Hwth Hwtl Hskeep Hmirs]
   · iintro Htok
     wp_apply hRun K s γ ci TM C E { ρ with wait := γw } γr k0 Er γn γg γcx γd
       ⟨vr.errorc, stc, dch, cancel, vr.compactor, vr.stats, lcn⟩ b ai₀ at₀ c₀ x₀ cfgk.DataDir' cs
-      $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh Hwth Hwtl Hskeep Htok]
+      $$ [HRr Hsend Hrdone Hcomm Hdc Hclose Hlr Hrunh Hwth Hwtl Hskeep Hmirs Htok]
       as Htok
     · simp only [srvStopReqK_wait, srvStopImgL_wait]
       iframe Htok
       iunfold isServerRunCL
       iframe
-      iframe Hrf Hrvk Hsa Hsrv Hrn Hmid HmetaSnap
+      iframe Hrf Hrvk Hsa Hsrv Hrn Hmid HmetaSnapT
       isplitr
       · ipureintro; exact ⟨hm, hRB⟩
       isplitr

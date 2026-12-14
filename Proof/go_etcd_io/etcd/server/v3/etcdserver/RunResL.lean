@@ -188,6 +188,112 @@ theorem runRtCLaw_true (MirK : RNNames GF → w64 → Nat → IProp GF) :
   iintro -
   imodintro; ipureintro; trivial
 
+/-- I-L. (ledger "Amendment D1 run.spec") **The batch's kits from the mirror row** (`run_job_body`'s and
+`run_job_snapC`'s `hKit`, as `run.wp_proofLink`'s law): the triple kit at `Tripc` and the raise kit at `CIPc`.
+Default `runKitLaw_default` (`runKit_default`); the saved instance `savedMirK_kit`. -/
+def runKitLaw (MirK : RNNames GF → w64 → Nat → IProp GF) (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF) : Prop :=
+  ∀ (γ : ApplyNames) (γn : RNNames GF) (rtm : w64) (n : Nat),
+    MirK γn rtm n ⊢ ciTripKit (Tripc γn.node.cl) γn.node.cl γn rtm ∗ ciRaiseKit (CIPc γn.node.cl γ.reg γ.dn) γn rtm
+
+theorem runKitLaw_default : runKitLaw (GF := GF) (fun _ _ _ => iprop(True)) srvCITriple0 srvCIP := by
+  unfold runKitLaw
+  intro γA γn rtm n
+  exact runKit_default γn.node.cl γA.reg γA.dn γn rtm n
+
+/-- I-L. (ledger "Amendment D1 run.spec") **The mirror row after a batch** (`hNext`). Default
+`runNextLaw_default`; the saved instance `savedMirK_next`. -/
+def runNextLaw (MirK : RNNames GF → w64 → Nat → IProp GF) : Prop :=
+  ∀ (γn : RNNames GF) (old r : w64) (m n : Nat), MirK γn old m ∗ rnRtOk γn r n ⊢ MirK γn (rtMax old r) n
+
+theorem runNextLaw_default : runNextLaw (GF := GF) (fun _ _ _ => iprop(True)) := by
+  unfold runNextLaw
+  intro γn old r m n
+  exact runNext_default γn old r m n
+
+/-- I-L. (ledger "Amendment D1 run.spec") **The mirror row's seed** (`run.wp_proofLink`'s `hSeed`): before the
+Ready loop starts, the loop token at Go's start log `A` (a prefix of the backend's ghost log `γn.a0`) and the
+caller's seed resource `MirS γn` (`run.spec`'s) give the row at the restored term `γn.t0`. Default
+`runSeedLaw_true` (`MirK`, `MirS` both `True`); the saved instance from `savedMirK_seed` (`MirS γn` the boot's
+committed fact and seal, with `0 < |γn.a0| → γn.t0 ≠ 0`). -/
+def runSeedLaw (MirK : RNNames GF → w64 → Nat → IProp GF) (MirS : RNNames GF → IProp GF) : Prop :=
+  ∀ (γn : RNNames GF) (A : List EntryModel), A <+: γn.a0 →
+    rnLoopTok γn A ∗ MirS γn ⊢ rnLoopTok γn A ∗ MirK γn γn.t0 A.length
+
+theorem runSeedLaw_true : runSeedLaw (GF := GF) (fun _ _ _ => iprop(True)) (fun _ => iprop(True)) := by
+  unfold runSeedLaw
+  intro γn A _
+  iintro ⟨H, -⟩
+  isplitl [H]
+  · iexact H
+  ipureintro; trivial
+
+/-- I-L. (ledger "Amendment D1 run.spec") **The start's load row at the server's CI predicate**
+(`applyResR_start`'s `hLS`): the built thread's `ciLoadSup` (`srvRestartAtRL`'s) gives `ciLoadSupC` at `CIPc`.
+Default `runLoadLaw_srv` (`ciLoadSupC_of_sup`). -/
+def runLoadLaw (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF) : Prop :=
+  ∀ (cl : Cluster) (γ : ApplyNames) (st : ApplyState) (rt : w64),
+    ciLoadSup cl γ st ⊢ ciLoadSupC (CIPc cl γ.reg γ.dn) cl γ st rt
+
+theorem runLoadLaw_srv : runLoadLaw (GF := GF) srvCIP := by
+  unfold runLoadLaw
+  intro cl γ st rt
+  exact ciLoadSupC_of_sup cl γ st rt
+
+/-- I-L. (ledger "Amendment D1 run.spec") **The stop's projection to the defaults** (`run.wp_proofLink`'s
+`hStopL`): the stop path (`stop_split`, `stopCleanupImage.spec`) stays at the default families; this law gives it
+the start's server view and the loop's row there, from the generic ones. Default `runStopLaw_default` (the
+identity). Not expected to hold at the saved instance: there the stop path itself must go generic. -/
+def runStopLaw (lent : Option (SrvLent GF)) (links : ReadNames → Nat → GName → TLink GF)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (qo : Option Qp)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
+    (TMt : Cluster → Option Nat → TMFam GF) (MirK : RNNames GF → w64 → Nat → IProp GF) : Prop :=
+  ∀ (K : AuthC) (C : ApplyCtx GF) (k0 : Nat) (rp : RestartPt) (A : List EntryModel) (TM : MetaCI → IProp GF)
+    (tag0 : Option Nat),
+    isServerC K C.s C.γ C.ci TM C.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 C.γ.ph.ls)
+        (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag0) ∗
+      applyResRL (links := links) (prs := prs) (qo := qo) (CIPc := CIPc) (HkS := HkS) (MirK := MirK) (TMt := TMt)
+        lent K C k0 rp A ⊢
+    isServerC K C.s C.γ C.ci TM C.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 C.γ.ph.ls) ∗
+      applyResRL (links := links) (prs := prs) (qo := qo) lent K C k0 rp A
+
+theorem runStopLaw_default (lent : Option (SrvLent GF)) (links : ReadNames → Nat → GName → TLink GF)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (qo : Option Qp) :
+    runStopLaw lent links prs qo srvCIP hookSpec (fun cl _ => @metaTMR _ _ _ _ _ cl) (fun _ _ _ => iprop(True)) := by
+  unfold runStopLaw
+  intro K C k0 rp A TM tag0
+  iintro ⟨H1, H2⟩
+  isplitl [H1]
+  · iexact H1
+  iexact H2
+
+/-- I-L. (ledger "Amendment D1 run.spec") **The expiry arm's revocation at the server's families**
+(`run.wp_proofLink`'s `hRevL`): the open case `srvRevokeOpen` (`lease.runCfg`'s revocable conjunct) gives
+`revokeExpiredLeases`'s triple over the fields at the hook predicate `HkS` and the batch-lock family of any
+generation (`revokeExpiredLeases.spec`'s text, at the default families). Default `runRevokeLaw_default`
+(`srvRevokeOpen_spec`); the proof of `revokeExpiredLeases` reads neither field. -/
+def runRevokeLaw (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
+    (TMt : Cluster → Option Nat → TMFam GF) : Prop :=
+  srvRevokeOpen (GF := GF) (hG := hG) →
+  ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+    (ρ : ReqNames) (v : SrvFields) (γr : ReadNames) (γg : GoNames)
+    (γcx : context.ContextNames) (rv : RunFields) (SP : IProp GF) (ls : GoSlice)
+    (PrW : GMap GoString backend.BktData → IProp GF) (tag : Option Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      srvFieldsAtM s γ ci cl TM E ρ v (PrW := PrW) (HkS := HkS) (TMs := TMt cl tag) ∗ srvRunFieldsAt s γr γg γcx rv SP ∗
+      lease.expiredLeases (srvGrantGuard E.lg ρ.kv.au) ls ∗
+      srvRevokeCtx s E ρ γr γg ∗ ⌜ρ.rd.kv.lm = .revocable ∧ srvRevokeLevels (GF := GF) ∧ ρ.kv.au = false⌝ ∗
+      threadTok }}
+    (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"revokeExpiredLeases")) (Val #ls))
+  {{ RET #(); threadTok }}
+
+theorem runRevokeLaw_default :
+    runRevokeLaw (GF := GF) (hG := hG) hookSpec (fun cl _ => @metaTMR _ _ _ _ _ cl) := by
+  unfold runRevokeLaw
+  intro h s γ ci cl TM E ρ v γr γg γcx rv SP ls PrW _
+  exact srvRevokeOpen_spec h s γ ci cl TM E ρ v γr γg γcx rv SP ls PrW
+
 /-- **`applyAll.specSnapM lent`'s arms as one statement** (see the file header; `specSnapU_of_M`). -/
 abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
