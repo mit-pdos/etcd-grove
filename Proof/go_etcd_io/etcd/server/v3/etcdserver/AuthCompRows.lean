@@ -519,8 +519,12 @@ theorem srvAtomicsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
 theorem isServerM_C (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ⊣⊢ isServerC C s γ ci TM E ρ γr Lk PrW := by
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) ⊣⊢
+      isServerC C s γ ci TM E ρ γr Lk PrW CIP HkS := by
   unfold isServerM isServerC
   constructor
   · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb⟩
@@ -865,21 +869,24 @@ theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
     (x : apply.ApplyKV) (sa : auth.AuthState) (D : backend.Data) (hC : E.authMode = C.mode)
     (hlen : uint.Z ai = A.length) (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []])
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗
       ⌜∃ r, acImg C sa r ∧ ∀ n, acBkts C n → D.lookup n = r.lookup n⌝ ∗
-      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ∗
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) ∗
       kvAppliedM γr.raft γr.kv A x sa ⊢
       |={⊤}=> kvAppliedM γr.raft γr.kv A x sa ∗
         □ (srvNet (GF := GF) γr.raft.raft).img ai D := by
   cases C with
   | off =>
     iintro ⟨-, -, #Hsrv, -⟩
-    iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hC, AuthC.mode, auth.AuthMode.isOn]) Lk PrW) $$ Hsrv
+    iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hC, AuthC.mode, auth.AuthMode.isOn]) Lk PrW CIP HkS) $$ Hsrv
   | on γa =>
     rw [kvAppliedM_true]
     iintro ⟨#Hmi, %hobs, #Hsrv, Hka⟩
-    iapply (merged_imageOn s γ ci TM E ρ γr γa ai A x sa D (by simpa [AuthC.mode] using hC) hlen h0 Lk PrW)
+    iapply (merged_imageOn s γ ci TM E ρ γr γa ai A x sa D (by simpa [AuthC.mode] using hC) hlen h0 Lk PrW CIP HkS)
     iframe Hmi Hsrv Hka
     ipureintro
     obtain ⟨r, hQ, hr⟩ := hobs

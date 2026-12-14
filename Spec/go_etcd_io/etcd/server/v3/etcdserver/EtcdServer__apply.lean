@@ -131,10 +131,11 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
       -- (C1's A1, 2026-10-28) the rights to issue tokens at the consistent index
       srvTokRights E (ciEff γ st.k) ∗
       -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk`
-      ciLoadSup γr.raft.raft.cl γ st ∗
+      -- (I-L; option (b) C1, 2026-12-14) at the mirror: unloaded, the boot pair's CI predicate (`ciLoadSupC`)
+      ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st rt ∗
       -- (I-L; option (b) layer B2, 2026-12-14) the batch's triple supply at the mirror (`ciTripSup`: the entries'
-      -- triples, `applyEntryNormal`'s pre, and the unloaded boot pair's, the load's)
-      ciTripSup (Tripc γr.raft.raft.cl) γr.raft.raft.cl rt γ st ms }}
+      -- triples, `applyEntryNormal`'s pre)
+      ciTripSup (Tripc γr.raft.raft.cl) γr.raft.raft.cl rt ms }}
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"apply"))
       (Val #es)) (Val #ep)) (Val #rac))
   {{ (appliedt appliedi : w64) (shouldStop : Bool),
@@ -151,7 +152,7 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
           (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVM s E ρ.wait γ ρ.lw x' sa' ∗
             ⌜entriesStep (ciEff γ st.k) (srvClaimsM γr A) ms x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
             kvAppliedM γr.raft γr.kv (ghostOf rp (A ++ ms)) x' sa' ∗
-            srvRestRM E γr k0 rp (A ++ ms)) ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
+            srvRestRM E γr k0 rp (A ++ ms)) ∗ ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st' rt ∗
           ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ ms)).length ∧
             (ms.getLast?).map EntryModel.index = some appliedi ∧
             (ms.getLast?).map EntryModel.term = some appliedt ∧

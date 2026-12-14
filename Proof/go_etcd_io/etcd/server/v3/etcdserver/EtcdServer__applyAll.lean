@@ -208,15 +208,18 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     · iunfold srvGoResLp; iframe Hgr Hbr Hlci
     -- (I-L; option (b) layer B2) the entries' triple supply, at the default triple
     ihave #HtS : ciTripSup (srvCITriple0 γr.raft.raft.cl) γr.raft.raft.cl (if ms.isEmpty then rtm else rtMax rtm rt)
-        γ st (unapplied ai ms) $$ []
+        (unapplied ai ms) $$ []
     · rcases hrtE with he | hnz
-      · rw [he]; iapply (ciTripSup_nil _ _ _ _ _)
-      · iapply (ciTripSup_zero _ _ _ _ _ hnz)
+      · rw [he]; iapply (ciTripSup_nil _ _ _)
+      · iapply (ciTripSup_zero _ _ _ hnz)
+    -- (I-L; option (b) C1) the load row at the mirror, at the defaults
+    ihave #HsupC := ciLoadSupC_of_sup γr.raft.raft.cl γ st (if ms.isEmpty then rtm else rtMax rtm rt) $$ Hsup
     wp_apply hAE1
       $$ [Hrtm Hai Hat Hcs Hcv Hst Hbe Happ Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
       as ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %ai', %at', %a', %t', %cs', %g', Hai, Hat, Hcs, #Hcv', Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hmr, Hao, #HWA',
-        ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #Hsup', %Hpost⟩
+        ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #HsupC', %Hpost⟩
     · iframe #; iframe
+    ihave #Hsup' := ciLoadSupC_sup (srvCIP γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st' (if ms.isEmpty then rtm else rtMax rtm rt) $$ HsupC'
     iunfold srvGoResLp at Hgr
     icases Hgr with ⟨Hgr, Hbr, -⟩
     iunfold srvFS at Hfs
@@ -451,8 +454,9 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
           have h1 := hnsw hm; have h2 := hAL; have h3 := hlenA; rw [List.length_append] at h3
           have h4 := uint_nat_eq ai; omega)
       $$ [Hrtm HRt Hss Hai Hat Hcs Hst Hbe Happ Hlr HKV HwalT Hstor Htt]
-      as ⟨Hrtm, HRt, %st'', Hss, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, HwalT, Htt, #Hsup'', %Hst''⟩
+      as ⟨Hrtm, HRt, %st'', Hss, -, Hai, Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, HwalT, Htt, #HsupC'', %Hst''⟩
     · iframe #; iframe
+    ihave #Hsup'' := ciLoadSupC_sup (srvCIP γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st'' (if ms.isEmpty then rtm else rtMax rtm rt) $$ HsupC''
     ihave Hso := Hso $$ HRt
     iunfold apply.applyTok at Htt
     irename Htt => Hmr

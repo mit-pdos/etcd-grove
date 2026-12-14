@@ -453,7 +453,7 @@ theorem EtcdServer.apply.wp_proofOnAt
             ⌜entriesStep (ciEff γ st.k) (srvClaimsM γr A) ms x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
             kvAppliedOn γr.raft γr.kv (ghostOf rp (A ++ ms)) x' sa'
               (kvLeases γr.kv (ghostOf rp (A ++ ms))) ∗
-            srvRestRM E γr k0 rp (A ++ ms)) ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
+            srvRestRM E γr k0 rp (A ++ ms)) ∗ ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st' rt ∗
           ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ ms)).length ∧
             (ms.getLast?).map EntryModel.index = some appliedi ∧
             (ms.getLast?).map EntryModel.term = some appliedt ∧
@@ -479,9 +479,7 @@ theorem EtcdServer.apply.wp_proofOnAt
     isplitr
     · iexact HWA0
     isplitr
-    · iapply (ciLoadSupC_intro (Tripc γr.raft.raft.cl) (CIPc γr.raft.raft.cl γ.reg γ.dn)
-        (fun i t rt => hCIK.2 _ _ _ i t rt) _ γ st rt ms hne)
-      iframe Hsup HtS
+    · iexact Hsup
     ipureintro
     refine ⟨rfl, by word, ⟨Hpend, ?_, ?_⟩, fun m h => absurd h (by simp), Hg0, by simp, by simp⟩
     · rw [Hp0]; simp
@@ -713,7 +711,7 @@ theorem EtcdServer.apply.wp_proofOnAt
         ihave HtokR : srvTokRights E (ciEff γ (stLoaded γ st').k) $$ [HtokR]
         · rw [hlc]; iexact HtokR
         icases srvApRes_cover s γr (A ++ ms.take (sint.nat j)) $$ HAR with ⟨HAR, %Hmc⟩
-        ihave #Hsup := ciTripSup_at _ _ _ γ st ms m hmem $$ HtS
+        ihave #Hsup := ciTripSup_at _ _ _ ms m hmem $$ HtS
         wp_apply (hAEN s γ ci TM E ρ b e m (stLoaded γ st') xj γr k0 ot aw
             (A ++ ms.take (sint.nat j)) γa saj [] (restModel γr.kv.c0 γr.raft.raft.boot []) rt hM hrt0 hbt)
             $$ [Hst Hbe Hrtm Happ Hlr Hgr Hrdk Hfs HKV Hwt Hao Hka HRS Hr2 Hawt HtokR]
@@ -859,7 +857,7 @@ theorem EtcdServer.apply.wp_proofOnAt
         -- (keepfix (c) step 1) the entry's triple at the mirror (the hook's, the skip's store)
         ihave #HcpM := isServerM_ciPair _ _ _ _ _ _ _ (A ++ ms.take (sint.nat j)) m (links γr k0 ρ.lw)
           (bucketPred γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl) (HkS := HkSp) $$ Hsrv0 HlbJ
-        ihave #HtA := ciTripSup_at _ _ _ γ st ms m hmem $$ HtS
+        ihave #HtA := ciTripSup_at _ _ _ ms m hmem $$ HtS
         ihave #HcpT : □ Tripc γr.raft.raft.cl m.index m.term rt $$ []
         · imodintro; iunfold ciTripAt at HtA; iapply HtA; iexact HcpM
         obtain ⟨HEP, HEf, HEnn⟩ := HE
@@ -1330,7 +1328,7 @@ theorem EtcdServer.apply.wp_proofOnAt
           icases Hka with ⟨HkaL, %Hxch⟩
           ihave Hka : kvAppliedOn γr.raft γr.kv rp.A₀ xj saj (kvLeases γr.kv rp.A₀) $$ [HkaL]
           · iunfold kvAppliedOn; iframe HkaL; ipureintro; exact Hxch
-          ihave #Hsup := ciTripSup_at _ _ _ γ st ms m hmem $$ HtS
+          ihave #Hsup := ciTripSup_at _ _ _ ms m hmem $$ HtS
           wp_apply (hAENR s γ ci TM E ρ b e m (stLoaded γ st') xj γr k0 rp.A₀
               (restReplay γr k0 rp (A ++ ms.take (sint.nat j))) γa saj rt hM hrt0 hbt)
               $$ [Hst Hbe Hrtm Hlr Hgr Hrdk Hfs HKV Hwt HRS Hr2 Hawt]
@@ -1514,7 +1512,7 @@ theorem EtcdServer.apply.wp_proofOnAt
     · iexists xj, saj; iframe HKV Hlogf Hka HRS
       ipureintro; exact Hxs
     isplitr
-    · iapply ciLoadSupC_sup; iexact Hld
+    · iexact Hld
     ipureintro
     have hne0 : sint.Z j ≠ 0 := by omega
     rw [ite_eq_right hne0] at Hstj

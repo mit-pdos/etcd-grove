@@ -79,10 +79,10 @@ theorem ciTripKit_sup (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (
     (hn : (A ++ unapplied ai ms).length = n)
     (hrt : unapplied ai ms = [] ∨ (if ms.isEmpty then rtm else rtMax rtm rt) ≠ W64 0) :
     ciTripKit (GF := GF) Trip cl γ st γn rtm ∗ rnRtOk γn rt n ⊢
-      ciTripSup Trip cl (if ms.isEmpty then rtm else rtMax rtm rt) γ st (unapplied ai ms) := by
+      ciTripSup Trip cl (if ms.isEmpty then rtm else rtMax rtm rt) (unapplied ai ms) := by
   iintro ⟨#Hk, #Hr⟩
   by_cases he : unapplied ai ms = []
-  · rw [he]; iapply (ciTripSup_nil _ _ _ _ _)
+  · rw [he]; iapply (ciTripSup_nil _ _ _)
   have hmsne : ms ≠ [] := by intro h; subst h; exact he (by simp [unapplied])
   have hie : ms.isEmpty = false := by
     cases ms with
@@ -96,14 +96,46 @@ theorem ciTripKit_sup (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (
   have hidx := unapplied_index_le ai f0 ms A n hf hle hai hn
   simp only [hie, Bool.false_eq_true, ↓reduceIte]
   iunfold ciTripKit at Hk
-  icases Hk with ⟨%B0, %hB0, #Hu⟩
+  icases Hk with ⟨%B0, -, #Hu⟩
   ihave #Hup := Hu $$ %rt %n Hr %hnz
   iunfold ciTripSup
   iexists (max (n : Int) B0)
   iframe Hup
   ipureintro
-  exact ⟨fun m hm => by have := hidx m hm; omega,
-    fun _ hk hm0 => by have := hB0 hk hm0; omega⟩
+  exact fun m hm => by have := hidx m hm; omega
+
+/-- I-L. (layer C) **The load row at the new mirror** (`applyAll`'s, a non-empty batch's `SetRaftTerm`): unloaded, the
+boot pair's triple at `rtMax rtm rt` from the kit (`m0 ≤ B0`), and its CI predicate through the law. -/
+theorem ciLoadSupC_bump (Trip CIP : w64 → w64 → w64 → IProp GF) (hT : ∀ i t r, Trip i t r ⊢ CIP i t r)
+    (cl : Cluster) (γ : ApplyNames) (st : ApplyState) (γn : RNNames GF) (rtm rt : w64) (n : Nat)
+    (hnz : rtMax rtm rt ≠ W64 0) :
+    ciLoadSupC (GF := GF) CIP cl γ st rtm ∗ ciTripKit Trip cl γ st γn rtm ∗ rnRtOk γn rt n ⊢
+      ciLoadSupC CIP cl γ st (rtMax rtm rt) := by
+  iintro ⟨#Hc, #Hk, #Hr⟩
+  iunfold ciLoadSupC at Hc
+  icases Hc with ⟨#Hld, -⟩
+  iunfold ciLoadSupC
+  iframe Hld
+  ihave #Hld2 := Hld
+  iunfold ciLoadSup at Hld2
+  icases Hld2 with (%hl | ⟨#Hp, -⟩)
+  · ileft; ipureintro; exact hl
+  by_cases h0 : st.k = W64 0 → γ.m0.1 = W64 0
+  · ileft; ipureintro; exact stLoaded_self_of_k0 γ st h0
+  have hk : st.k = W64 0 := by
+    by_cases hk : st.k = W64 0
+    · exact hk
+    · exact absurd (fun h => absurd h hk) h0
+  have hm0 : γ.m0.1 ≠ W64 0 := fun hz => h0 (fun _ => hz)
+  iunfold ciTripKit at Hk
+  icases Hk with ⟨%B0, %hB0, #Hu⟩
+  ihave #Hup := Hu $$ %rt %n Hr %hnz
+  iunfold ciTripUpTo at Hup
+  ihave #Ht := Hup $$ %γ.m0.1 %(by have := hB0 hk hm0; omega)
+  iunfold ciTripAt at Ht
+  iright; imodintro
+  iapply (hT _ _ _)
+  iapply Ht; iexact Hp
 
 end kit
 

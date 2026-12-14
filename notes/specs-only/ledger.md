@@ -56681,6 +56681,19 @@ The swap must first rebind PrB as in 7687128068.
   empty). `applyAll` (layer C) takes it from a kit over raft's term (`rnRtOk γn rt n`), with `B := max n γn.a0.length`:
   checked before stating, its pre has `uint.Z ai = A.length` and `(A ++ unapplied ai ms).length = n`, so every applied
   index is `≤ n`.
+- Amendment C1 (2026-12-14, `applyAll`'s callees; coordinator after post-29, codex-1 #92 7698670605: "Proceed with the
+  four applyAll callees and layer C"; proposed before the edit). (i) The commit's save at the server's CI predicate:
+  `ci_hook_freeze_run`, `ci_saveFreeze`, `ci_saveFreezeReq`, `commitReq(D)_freezeAt` take `CIP` (default `srvCIP cl`) and
+  its projection law `CIP … ⊢ srvCIP cl …` (autoParam; saved: `ciSavedAt`'s first conjunct). (ii) `isServerM`'s users
+  `mergedCreate_window(_replay)`, `isServerM_kvStoreInv`, `merged_imageOn/C`, `isServerM_C` take `CIP HkS` (and the
+  window the law). (iii) **The load row at the mirror**: `snapshot` loads the consistent index (`ciLoadSup_get`) at a
+  state that may be unloaded; the saved instance needs `CIPc` at the boot pair at the mirror `rt`. So `apply`,
+  `applyEntries`, `applyAll.specBatch`, `snapshotIfNeededAndCompactRaftLog.specBatch` and `snapshot.spec` carry
+  `ciLoadSupC (CIPc cl γ.reg γ.dn) cl γ st rt` (`ciLoadSup` and, unloaded, `□ CIPc … m0 rt`) in place of `ciLoadSup`, in pre
+  and post (`ciTripSup` drops its boot-index clause: the load row carries it). Default callers convert both ways
+  (`ciLoadSupC_of_sup`: from `ciLoadSup` at any `rt`, through `ciLoadSup_get`; `ciLoadSupC_sup`). At `applyAll` a non-empty
+  batch moves the mirror to `rtMax rtm rt`; the row follows through the kit (`ciLoadSupC_bump`: the boot pair's triple at
+  the new mirror, `m0 ≤ B0`).
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
