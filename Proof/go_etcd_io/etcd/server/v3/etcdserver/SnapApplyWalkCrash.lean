@@ -251,7 +251,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
        isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
        taNotifycAddr ap ↦□ nc ∗ isNotify2 γnc nc
-         (rnSnapSent1 γw.wal.h γw.walK.γc sv.Metadata'.Index') iprop(True) ∗
+         (rnSnapSent1 γw.wal γw.walK.γc sv.Metadata'.Index') iprop(True) ∗
        rnWalTokA γw (srvRAddr s) q Own Cb Hn ∗
        notifyRcvN γnc 0 ∗
        epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epDiskSnapAddr ep ↦ dsi ∗
@@ -400,11 +400,11 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   · exfalso; word
   (try wp_auto)
   -- `<-toApply.notifyc`: raft persisted the snapshot
-  wp_apply wp_notify2_receive1 γnc nc (rnSnapSent1 γw.wal.h γw.walK.γc sv.Metadata'.Index')
+  wp_apply wp_notify2_receive1 γnc nc (rnSnapSent1 γw.wal γw.walK.γc sv.Metadata'.Index')
       iprop(True) $$ [Hrcv] as ⟨Hrcv, #HS1⟩
   · iframe #; iexact Hrcv
   iunfold rnSnapSent1 at HS1
-  icases HS1 with ⟨⟨%iw, %mw, #Hwrec, %Hmw⟩, -, #HcLb⟩
+  icases HS1 with ⟨⟨%iw, %mw, #Hwrec, %Hmw⟩, -, #HcLb, #Hnz⟩
   (try wp_auto)
   ihave #HsrvCI := Hsrv
   iunfold isServerM at HsrvCI
@@ -467,6 +467,12 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   -- become durable before Release, so supply the receipt at install.
   iunfold rnWalTokA at HwT
   icases HwT with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, #Hsdo, %Hsdo1, #Hcb, #HbcA, #Hhn⟩
+  -- The WAL may have been empty at startup. The first notification now supplies
+  -- the handed prefix for this snapshot, so installation can raise the floor.
+  iunfold walHandedNz at Hnz
+  icases Hnz with ⟨%handed, #Hhand, %hneHand⟩
+  ihave #Hfloor : iprop(□ Hn) $$ []
+  · iintro !>; iapply Hhn $$ %handed Hhand %hneHand
   ihave #HCbS : iprop(□ S.Cb (uint.nat sv.Metadata'.Index')) $$ []
   · iintro !>; rw [← hCb]; iapply Hcb $$ HcLb
   have hjD : uint.nat sv.Metadata'.Index' = S.idx D := (hIM D _ hmeta).symm

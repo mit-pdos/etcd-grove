@@ -1301,7 +1301,7 @@ def memberSelectedTk (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γA : Appl
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(selectedActive (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
       (seamLbStar c d i L γf) γB i0 idx γA ∗
-    ⌜γA.rd = true⌝ ∗ floorNz γf ∗ ∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb)
+    ⌜γA.rd = true⌝ ∗ ∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb)
 
 /-- I-S. Only the receipt and the tickets depend on the names chosen by open. -/
 def memberSelectedSeam (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
@@ -1345,11 +1345,11 @@ theorem memberSelected_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS et
     (fun γA => memberSelectedQd c d bl i a L γA γd γf) (memberSelectedTk c d bl i L γd γf) ?_
   intro γA γB i0 J D hloc
   simp only [memberSelectedQd, selectedQd, selectedActive, selectedRunCode, memberSelectedTk]
-  iintro ⟨Hm, ⟨⟨%ρ, %g, %u, %pin, %hg, #Hst, Hv, #Hbk⟩, Hmem⟩, Hrd, Hnz, Hcl, -, #Hd⟩
+  iintro ⟨Hm, ⟨⟨%ρ, %g, %u, %pin, %hg, #Hst, Hv, #Hbk⟩, Hmem⟩, Hrd, -, Hcl, -, #Hd⟩
   ihave Hrecv := seam_receive_store c d bl i (pinInputs a) L γw γd γf g hloc $$ Hm [] []
   · iExactEq Hst; rfl
   · iExactEq Hd; rfl
-  iframe Hrecv Hmem Hrd Hnz Hcl
+  iframe Hrecv Hmem Hrd Hcl
   iexists ρ, g, u, pin
   iframe Hv Hbk
   isplitr; · ipureintro; exact hg
