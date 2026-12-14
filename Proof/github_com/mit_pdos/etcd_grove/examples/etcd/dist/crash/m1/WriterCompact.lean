@@ -340,4 +340,70 @@ theorem crPeek (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil
     subst nm'
     iexists D; iframe HD Hcr; ipureintro; exact hd
 
+/-- Before publication, the boot token rules out both the ordinary link
+and the loan to Restore. Initializing the effective index uses neither share. -/
+theorem crEffRaiseQ (γA : ApplyNames) (q : Qp) (γw : GName)
+    (γr : ReadNames) (k0 : Nat) (γi : GName) (s : ApplyState) (e : w64)
+    (hp : s.pending = false) (he : uint.Z e ≤ uint.Z (ciEff γA s.k)) :
+    inv applyN (consInv (GF := GF) γA TRow.triv (crLink γr γw k0 γi)) ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q s ⊢
+      |={⊤}=> dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
+        applyThreadQ γA q { s with eff := e } := by
+  exact srvLink_effRaise_atQ γA q γw (crLink γr γw k0 γi)
+    (fun π t => by
+      iintro ⟨Hw, HI⟩
+      isimp only [crLink, writerLink, writeLink, revisionLink] at HI
+      icases HI with ⟨⟨(⟨Hsrv,-⟩ | ⟨%nm,Hp,-⟩),-⟩,-⟩
+      · iapply srvLink_unpublished γr.raft.raft γw π t $$ [$Hw $Hsrv]
+      iunfold latePub at Hp
+      icombine Hw Hp gives %Hc
+      exact absurd Hc.2 (by simp))
+    s e hp he
+
+/-- Loading the cached index preserves the last physical write and the
+compaction revision, including while Restore holds the mirror. -/
+theorem crMoveK (γA : ApplyNames) (γw : GName) (γr : ReadNames) (k0 : Nat) (γl : GName) :
+    lkMoveK γA (crLink (GF := GF) γr γw k0 γl) iprop(True) := by
+  apply lkMoveK_of_IL
+  intro π s k
+  simp only [crLink, writerLink, writeLink, revisionLink]
+  iintro ⟨⟨Hr,Hlast⟩,Hi⟩
+  iframe Hlast
+  isplitl [Hr]
+  · icases Hr with (⟨Hs,Hrev⟩ | ⟨%nm,#Hp,Hlt⟩)
+    · ileft; iframe Hrev
+      iapply srvLink_IL_mono γr.raft.raft γw (π := π) s { s with k := k } rfl
+        (fun _ h => h) (fun _ h => h) (fun h => h) $$ Hs
+    iright; iexists nm; iframe Hp
+    iapply lentAt_mono nm s {s with k := k} (fun h => h) $$ Hlt
+  iunfold restLinkAt at Hi
+  iunfold restLinkAt
+  icases Hi with ⟨%e, %he, #Hmeta, Hi⟩
+  iexists e
+  isplitr
+  · ipureintro; exact he
+  isplitr; · iexact Hmeta
+  iapply il_k γr k0 π.ls {s with eff := e} {s with eff := e, k := k} rfl rfl rfl $$ Hi
+
+/-- Starting a write only marks it pending. The hook lends the revision
+later, when it has the witness needed to recover the link. -/
+theorem crStepHook (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
+    (s : ApplyState) (i : w64) (hp : s.pending = false) :
+    lendHalf (GF := GF) lw false ∗ consLk γ (crLink γr lw k0 γil) s ⊢
+      |==> (lendHalf lw false ∗ consLk γ (crLink γr lw k0 γil) { s with k := i, pending := true }) := by
+  iintro ⟨Hh,HL⟩
+  iunfold lendHalf at Hh
+  icases Hh with ⟨%nm,#Hp,Hf⟩
+  icases crPeek γ γr lw k0 γil s nm $$ [$Hp $HL] with (⟨%h,-⟩ | ⟨HL,Hlast,%A,#HA,%ha,Hcr⟩ | ⟨Hlent,-⟩)
+  · simp [hp] at h
+  rotate_left
+  · iunfold lentAt at Hlent
+    icases Hlent with ⟨-,Ht⟩
+    iexfalso; icombine Hf Ht gives %hc; exact absurd hc.2 (by decide)
+  imod lkStepR_writer_hook γ γr.raft.raft lw γr k0 γil s i hp $$ [Hf HL] with ⟨Hh,HL⟩
+  · iframe HL; iunfold lendHalf; iexists nm; iframe Hp Hf
+  imodintro; iframe Hh
+  iapply revPut γ γr lw k0 γil {s with k := i, pending := true} nm A ha
+  iframe Hp HA HL Hlast; ileft; iexact Hcr
+
 end Perennial.EtcdGrove.etcd_dist.Skel

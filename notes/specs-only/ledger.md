@@ -57005,3 +57005,9 @@ The swap must first rebind PrB as in 7687128068.
 - Use the hook to lend the link’s revision share only while the batch is pending. Keep the exclusive unbump witness in its place. Closing the successful scheduled-revision write restores the link share at the new prefix and advances the two last-write halves together. The observer borrows the same share for SnapshotRow.read and returns the exact revision of the saved prefix. Preserve the separate outcomes for retirement and the snapshot loan.
 - Internal proofs only. No shared spec or trusted inputs changed. The observer currently has no external callers. Installation, dispatch and swap still need to select this link.
 - Verification. Reused lkCertHeld_writer at any inner link with the same boot predicate. Seven modules compiled together in isolation. crContract, SnapshotRow.saveCert and SnapshotRow.readSaved all use crLink, and each has only propext, Classical.choice and Quot.sound.
+
+### 2026-12-14 · I-L · Construct the compaction hook (#92)
+
+- Check the actual getTxPostLockInsideApplyHook call against crLink and the batch with both last-write halves accounted for. A load of the cached index and the transition to pending preserve the installed revision. Before publication neither live nor suspended state is possible.
+- Local proof lemmas only. No shared statement or assumption changes.
+- Eleven modules compiled together in isolation. The three link steps and EtcdServer.wp_compactionPostLock have only the standard three axioms. A separate Lean check used crContract with the saved hook at srvCITriple and the server’s backend tie and lock predicate to discharge the real wp_CompactionAt true precondition from kvOwn. The resulting method had exactly the original 11 axioms. Source checks passed. Selection of the link by the startup and dispatch callers is still open.

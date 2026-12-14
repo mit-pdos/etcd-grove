@@ -41,6 +41,21 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectE
 open go_etcd_io.etcd.api.v3
 set_option maxHeartbeats 1600000
 
+/-- The actual post-lock hook returned during server startup supplies
+the hook used by crContract, at the same batch and apply-thread share. -/
+theorem EtcdServer.wp_compactionPostLock (g : GName) (q : Qp)
+    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
+    (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerCI s γ ci cl TRow.triv (crLink γr lw k0 γil) (fun _ _ => ciSaved g cl γ) }}
+      (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook"))
+        (Val #()))
+    {{ (fn : GoFunc), RET #fn; ⌜fn ≠ func.nil⌝ ∗ hookAt (srvCITriple cl) q γ ci cl (withWrites γ lw TM) lw #fn }} :=
+  wp_postlock_savedQ_ci g q consistentIndex.wp_ConsistentApplyingIndex
+    consistentIndex.wp_UnsafeConsistentIndex consistentIndex.wp_SetConsistentIndex
+    s γ ci cl (withWrites γ lw TM) (crLink γr lw k0 γil) lw
+    (crMoveK γ lw γr k0 γil) (crStepHook γ γr lw k0 γil)
+
 /-- I-L (zeldovich-4, the qo port). `stageOps` at any share `qo` of `cur`. -/
 theorem stageOpsOpt (γil : GName) (qo : Option Qp) : EntryLinkOps (GF := GF) (stageLink γil) stagePr qo where
   move γ γr k0 lw := by
