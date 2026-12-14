@@ -304,8 +304,9 @@ theorem isServerM_isOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) ⊢ ⌜E.authMode.isOn = true⌝ := by
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) ⊢ ⌜E.authMode.isOn = true⌝ := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨-, -, -, -, -, -, -, -, %h⟩
@@ -319,10 +320,11 @@ theorem isServerM_off (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) ⊢ P := by
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) ⊢ P := by
   iintro #H
-  ihave %h' := isServerM_isOn s γ ci TM E ρ γr Lk PrW CIP HkS $$ H
+  ihave %h' := isServerM_isOn s γ ci TM E ρ γr Lk PrW CIP HkS TMs $$ H
   rw [h] at h'; cases h'
 
 /-- **The current backend's open-token names are the protocol's** (`srvBeHooked_names`). -/
@@ -332,15 +334,16 @@ theorem isServerM_names (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → 
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) ⊢ ∃ B : mvcc.KBReal,
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) ⊢ ∃ B : mvcc.KBReal,
       ⌜E.BkTie = srvBkTie B ∧ γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
-  iapply srvBeHooked_names (PrW := PrW) $$ Hbh
+  iapply srvBeHooked_names (PrW := PrW) (TMs := TMs) $$ Hbh
 
 /-- (#90 pg64) **The server's minimum lease TTL is its KV names'** (`srvEnvOk`'s `srvLpFix.mt`). -/
 theorem isServerM_mt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
@@ -349,8 +352,9 @@ theorem isServerM_mt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) ⊢ ⌜E.mt = γr.kv.lt.mt⌝ := by
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) ⊢ ⌜E.mt = γr.kv.lt.mt⌝ := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨%hρ, -, -, ⟨%v, #Hf⟩, -⟩
@@ -368,8 +372,9 @@ theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (s : Loc)
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) ⊢ srvTermPos γr.raft.raft.cl := by
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) ⊢ srvTermPos γr.raft.raft.cl := by
   iintro #Hsrv
   iunfold isServerM at Hsrv
   icases Hsrv with ⟨-, -, -, -, #Hat, -⟩
@@ -390,8 +395,9 @@ theorem isServerM_ciPair (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI →
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) ⊢ srvRLogLb γr.raft (L ++ [m]) -∗
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) ⊢ srvRLogLb γr.raft (L ++ [m]) -∗
       srvCIPair γr.raft.raft.cl m.index m.term := by
   iintro #Hsrv #HL
   iunfold isServerM at Hsrv

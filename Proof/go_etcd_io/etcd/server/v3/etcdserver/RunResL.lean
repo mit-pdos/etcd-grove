@@ -140,12 +140,15 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : 
     -- kits come from (`run_job_body`'s `hKit`/`hNext`; default none)
     (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
-    (MirK : RNNames GF → w64 → Nat → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
+    (MirK : RNNames GF → w64 → Nat → IProp GF := fun _ _ _ => iprop(True))
+    -- (I-L; D1b, 2026-12-14) the batch lock's data family (`isServerC`'s `TMs`; per generation once the snapshot arm is
+    -- generic, D1)
+    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _) : IProp GF :=
   iprop(∃ (B : ApplyBe GF) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
       (sa : auth.AuthState) (g : w64),
     -- (I-L; D67 lead 10) with the location tie `ci.be = s.be` at the current backend (`srvBeTie`)
     ⌜beSucc C.γ C.E B.γ B.E ∧ srvBeTie B.E B.b⌝ ∗ isServerC K C.s B.γ C.ci B.TM B.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 B.γ.ph.ls)
-      (CIPc C.γr.raft.raft.cl) HkS ∗
+      (CIPc C.γr.raft.raft.cl) HkS (TMsc C.γr.raft.raft.cl) ∗
     epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗ epConfState C.ep cs ∗
     epCsAt C.ρ.raft C.rn.k0 (ghostOf rp A) cs ∗
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThreadOpt B.γ qo st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗

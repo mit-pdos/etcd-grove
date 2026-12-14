@@ -56777,6 +56777,16 @@ The swap must first rebind PrB as in 7687128068.
   `srvStopChans` (at `True`/`True`, as `srvStopChansM`). The consumers of `metaTMR`'s content in the run cone (the send
   freeze's `metaTMR_agree`, the stop commit, the walk's `snap_create`/`hooksOk_server_fut`) take laws, proposed in
   post-34a, pending answers.
+- Amendment D1b step 1 (2026-12-14, coordinator relay; codex-1 #92 7701216670 approved D1b). `TMsc : Cluster → TMFam`
+  (default `metaTMR`, named argument) threaded through `applyEntryNormal.spec`/`specOn`/`specOnF`/`specOnStage`,
+  `apply.specAt`/`spec`, `applyEntries.specBatchAt`/`specBatch`, `snapshot.spec`, `snapshotIfNeeded….specBatch`,
+  `applyAll.specBatch`, `applyResRL` and `run_job_body` (pre and post `isServerM`/`isServerC` at `TMs := TMsc cl`), and
+  `TMs` on the `isServerM` lemmas they use (`isServerM_*`, `srvLrOwn_lend`, `merged_imageOn/C`, `isServerM_C`,
+  `isServerC_lm`, `isServerM_kvStoreInv`, `srvBeHooked_names/_prB`). The consumers of the lock's content take laws, each
+  the default lemma's statement at `TMs γA.ph γ P True True`: `tmFreezeLaw` (the send window, `commitReq_freezeAt`),
+  `tmObsLaw` (its observation, `snapObsA`), `tmFreezeDLaw` (`snapshot`'s commit, `commitReqD_freezeAt`); defaults
+  `tm*Law_default`; saved instances agy-1's (`m1/SavedRuntimeLaws.lean`, adapters to these shapes). The run row still
+  fixes one `TMsc` across generations; per-generation (codex-1 #92 7701414000) comes with the snapshot arm.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
