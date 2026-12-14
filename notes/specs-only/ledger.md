@@ -56983,6 +56983,21 @@ The swap must first rebind PrB as in 7687128068.
   explicit trailing `TMf` and conclude `SrvLent.rmOptT TMf …` (no default: their statements bind `HeapGS` only through
   a `letI`); `bornTicket_rmOpt` and `memberSelected_rm` keep their statements, as their instances at `metaTMR`. Every
   caller unchanged. Decision: zeldovich-4 (codex-1's split, item 6); no axiom or final spec reaches the names (reach below).
+- Amendment D1 run channel and row (2026-12-14, zeldovich-4, post-39a point 1; with items 3/4's `MirS` widening agreed
+  by agy-1, `agy-37a-answers.md` (c)). Defect: live406 threads the applier's channel `Chan` and backend row `be`
+  through `run_job_body`/`applyResRL`/`applyAll.specBatch`, but `run.spec`'s pre (`isServerRunCL` →
+  `srvRunRestartRL` → `srvRestartAtRL`'s `srvApplyKVC`), the snapshot job (`applyAll.specSnapM`'s `srvApplyKVM`, pre at
+  `E`, post at `E'`), `run.wp_proofLink`'s `hAB`/`hAS`/`hCl` and the stop path (`applyResStopRL`'s `srvApplyKVC`,
+  `stopCleanupImage.spec`/`specCrash`, `stop_split`, `stop_cleanup_image`/`_crash`) stay at `srvChan`/`srvBeOwn`, so
+  the restart instance (codex-1's `Chan` with `loan := true`, its row) cannot be stated. And the mirror's seed `MirS`
+  (`RNNames GF → IProp GF`) cannot name the apply names the saved seed needs (`bootSeal g γA.m0.1`). Change: each of
+  those takes trailing `Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan` and `be : Loc → apply.AEnv GF →
+  GName → IProp GF := srvBeOwn`, used where the default was implicit (`srvApplyKVC … (be s E lw) (Chan γ lw)`,
+  `srvApplyKVM … (be s E lw) (Chan γ lw)`, the post at `E'`/`γ'`); `stop_cleanup_image`/`_crash` take a law
+  `hBeS : ∀ s E lw, be s E lw ⊢ srvBeOwn s E lw` (autoParam, the identity at the default; the stop consumes the row as
+  `srvBeOwn`) and read the compaction right at `(Chan …).loan` (already generic). `MirS` becomes `ApplyNames →
+  RNNames GF → IProp GF` (default `fun _ _ => True`) in `run.spec`/`isServerRunCL` (`"Hmirs" ∷ MirS γ γn`) and
+  `runSeedLaw`/`runLoadLaw`'s seed argument. Every default unchanged; producers at the defaults unchanged.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
