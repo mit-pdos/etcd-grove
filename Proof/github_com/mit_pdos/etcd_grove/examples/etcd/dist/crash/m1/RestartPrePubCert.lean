@@ -253,45 +253,38 @@ theorem restartPreNewWitness_split (γB : BNames) (P : BParams) (π : ApplyPhys)
 theorem restartPreNewWitness_of_newPostKMIn (γB : BNames) (P : BParams) (W Pk K : BNames → IProp GF)
     (b : Loc) (D : Data) (t : Option Fs.Ino) (Pr : BNames → GMap GoString BktData → IProp GF)
     (Hk : BNames → Data → IProp GF) (π : ApplyPhys) :
-    newPostKMIn γB P W Pk K b D t Pr Hk ∗ dghostVar π.ck (DFrac.own (1 : Qp).half) (claimOfP P D) ⊣⊢
+    newPostKMIn γB P W Pk K b D t Pr Hk ∗ dghostVar π.ck (DFrac.own (1 : Qp).half) (claimOfP P D) ⊢
       restartPreNewWitness γB P π D (1 : Qp).half ∗
-        (isBackendS γB P (W γB) (Pk γB) (Pk γB) iprop(True) b (Pr γB) (Hk γB) ∗
-         isStopChansM γB P (W γB) (Pk γB) b t (Pr γB) ∗ K γB ∗
-         ghostVar γB.cvw (1 : Qp).half () ∗ ghostVar γB.cln (1 : Qp).half true ∗
-         plHook γB func.nil ∗ rbOwnIn γB (fun _ => True) (rbData P D) ∗
-         ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γB P b) ∗
-         dlInit γB ∗ monoNatAuthOwn γB.fk (1 : Qp).half (fkInit D) ∗
-         fkVR γB ((fkWInit P D, hvWInit P D), fkInit D, fkVals D) ∗
-         srSlot b ∗ rbClaimToks γB P (fun _ => True) ∗ okCl γB P D) := by
-  constructor
-  · iintro ⟨Hnew, Hck⟩
-    iunfold newPostKMIn at Hnew
-    icases Hnew with ⟨#HB, #HSC, HK, Hvw, Hpl, Hrb, Hrd, Hdl, Hfk, Hsr, Htok, Hok⟩
-    iunfold bViewC at Hvw
-    icases Hvw with ⟨Hv, Hcvw, Hcln⟩
-    iunfold fkCl at Hfk
-    icases Hfk with ⟨HfkA, Hfkd, Hdls, #HfkVR⟩
-    iunfold fkdOwn at Hfkd
-    iunfold dlsOwn at Hdls
-    isplitl [Hv Hdls Hfkd Hck]
-    · iunfold restartPreNewWitness
-      iframe Hdls Hfkd Hck
-      iExactEq Hv; rfl
-    · iframe HB HSC HK Hcvw Hcln Hpl Hrb Hrd Hdl HfkA HfkVR Hsr Htok Hok
-  · iintro ⟨Hwit, #HB, #HSC, HK, Hcvw, Hcln, Hpl, Hrb, Hrd, Hdl, HfkA, #HfkVR, Hsr, Htok, Hok⟩
-    iunfold restartPreNewWitness at Hwit
-    icases Hwit with ⟨Hv, Hdls, Hfkd, Hck⟩
-    iframe Hck
-    iunfold newPostKMIn
-    iframe HB HSC HK Hpl Hrb Hrd Hdl Hsr Htok Hok
-    isplitl [Hv Hcvw Hcln]
-    · iunfold bViewC
-      iframe Hcvw Hcln
-      iExactEq Hv; rfl
-    · iunfold fkCl
-      iunfold fkdOwn
-      iunfold dlsOwn
-      iframe HfkA Hfkd Hdls HfkVR
+        (restartPreNewWitness γB P π D (1 : Qp).half -∗
+          newPostKMIn γB P W Pk K b D t Pr Hk ∗
+          dghostVar π.ck (DFrac.own (1 : Qp).half) (claimOfP P D)) := by
+  iintro ⟨Hnew, Hck⟩
+  iunfold newPostKMIn at Hnew
+  icases Hnew with ⟨#HB, #HSC, HK, Hvw, Hpl, Hrb, Hrd, Hdl, Hfk, Hsr, Htok, Hok⟩
+  iunfold bViewC at Hvw
+  icases Hvw with ⟨Hv, Hcvw, Hcln⟩
+  iunfold fkCl at Hfk
+  icases Hfk with ⟨HfkA, Hfkd, Hdls, #HfkVR⟩
+  iunfold fkdOwn at Hfkd
+  iunfold dlsOwn at Hdls
+  isplitl [Hv Hdls Hfkd Hck]
+  · iunfold restartPreNewWitness
+    iframe Hdls Hfkd Hck
+    iExactEq Hv; rfl
+  iintro Hwit
+  iunfold restartPreNewWitness at Hwit
+  icases Hwit with ⟨Hv, Hdls, Hfkd, Hck⟩
+  iframe Hck
+  iunfold newPostKMIn
+  iframe HB HSC HK Hpl Hrb Hrd Hdl Hsr Htok Hok
+  isplitl [Hv Hcvw Hcln]
+  · iunfold bViewC
+    iframe Hcvw Hcln
+    iExactEq Hv; rfl
+  · iunfold fkCl
+    iunfold fkdOwn
+    iunfold dlsOwn
+    iframe HfkA Hfkd Hdls HfkVR
 
 /-- I-L, I-B. **Pre-swap index pin** (between `OpenBackendIn` and `wp_ci_swapBoot_au`): `ghostVar π.mt q π.m0.1`
 agrees directly with `batchLockInv`'s mirror half, proving `metaIdx S = π.m0.1`. -/

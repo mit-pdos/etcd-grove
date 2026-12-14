@@ -79,7 +79,8 @@ theorem writerLink_effRaiseQ (γA : ApplyNames) (q : Qp) (γ : SrvRaft) (γw : G
 
 /-- Publish at the backend opening index. The server and compaction links
 share the boot state. Each installs its own live resources at that prefix. -/
-theorem writerLink_publish_withQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : SrvRaft) (γw : GName)
+theorem writerLink_publish_withQ (E : CoPset) (hE : ↑applyN ⊆ E)
+    (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : SrvRaft) (γw : GName)
     (γr : ReadNames) (k0 : Nat) (γi : GName) (nm0 : SrvLate)
     (s : ApplyState) (A : List EntryModel) (pd : Option (List mvcc.Change))
     (hr : γr.raft = lateRN γ nm0) (h0 : γr.raft.ai0 = W64 0) (he : s.eff = s.p)
@@ -93,7 +94,7 @@ theorem writerLink_publish_withQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ 
       dghostVar γi (DFrac.own (1 : Qp).half) false ∗ applyThreadQ γA q s ∗ bootEnded γA ∗
       ghostVar nm0.γs.st (1 : Qp).half.half.half (kvModel nm0.γk A, pd) ∗ srvRLogLb γr.raft A ∗
       dghostVar γA.ph.ck (DFrac.own lpQ) (kvClaim nm0.γk A) ∗ R ⊢
-      |={⊤}=> ∃ nm : SrvLate, latePub γw nm ∗
+      |={E}=> ∃ nm : SrvLate, latePub γw nm ∗
         ⌜nm.γs = nm0.γs ∧ nm.γk = nm0.γk ∧ nm.pre = nm0.pre ∧ nm.ai0 = nm0.ai0⌝ ∗
         lendHalf γw false ∗ unbumpWit γw ∗ dghostVar γi DFrac.discard true ∗ applyThreadQ γA q s := by
   iintro ⟨#Hinv, Hw, HiK, Hst, #He, Hm, #Hlb, Hck, HR⟩
@@ -117,7 +118,7 @@ theorem writerLink_publish_withQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ 
       exact False.elim (by omega)
     iright; iframe Hb
     ipureintro; rw [hA]; exact Int.le_refl _
-  imod inv_acc (show (↑applyN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   imod Hi with Hi
   iunfold applyThreadQ at Hst
   icases Hst with ⟨Hst, Hcu⟩
@@ -193,7 +194,7 @@ theorem writerLink_publish_atQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : 
         ⌜nm.γs = nm0.γs ∧ nm.γk = nm0.γk ∧ nm.pre = nm0.pre ∧ nm.ai0 = nm0.ai0⌝ ∗
         lendHalf γw false ∗ unbumpWit γw ∗ dghostVar γi DFrac.discard true ∗ applyThreadQ γA q s := by
   iintro H
-  iapply writerLink_publish_withQ γA q Rw γ γw γr k0 γi nm0 s A pd hr h0 he hA
+  iapply writerLink_publish_withQ ⊤ CoPset.subseteq_top γA q Rw γ γw γr k0 γi nm0 s A pd hr h0 he hA
     (srvLink γ γw) iprop(True) rfl (srvLink_unpublished γ γw γA.ph s)
     (fun _ _ _ => by iintro ⟨-,HL,-⟩; iexact HL)
   icases H with ⟨Hi,Hw,Hk,Hs,He,Hm,HA,Hck⟩

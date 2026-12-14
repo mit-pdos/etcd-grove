@@ -72,6 +72,12 @@ stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/InvWatchBuilt\.lean$
 # at `Restore` and at the close (`RestoreApi`, `ClosedLaw`).
 stock ^Spec/go_etcd_io/etcd/server/v3/storage/mvcc/(Api|EtcdBackend)\.lean$
 stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/(RdSupply|NewStoreApi|NewStoreApiLemmas|RestoreApi|ClosedLaw|ImageBridge)\.lean$
+# The timer-aware NewStore constructor builds the same lock slots and reader pool as
+# NewStoreR. Its storage bridge converts backend slots into store and watch readers
+# before returning the mvccReaders handle. Keep this limited to the owning declarations.
+stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/NewStoreTimer\.lean$ decl=^mvcc\.(nsr_storeReaders_of_slots|nsr_ownToks_ones|nsRevV|nsReadyT|nsFinT|NewStore\.wp_proofT)$
+stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/NewStoreTimerDefs\.lean$ decl=^mvcc\.NewStore\.specT$
+stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/NewTimerApi\.lean$ decl=^(mvccStorageForPre|etcdStorage_openM_split|newStore_of_storagePre|newWatchableStore\.specT|mvccNew\.specT)$
 # The full tester's epoch tokens, by their owner, the tester (`examples/mvccfull`, 2026-11-10): the
 # writer lends its incarnation's per-stream parts (`epochTok`: a history reader slot and the
 # registrar's and receiver's `epRd`), one per stream, counted by `cfg.Streams` (bounded by `Run`'s

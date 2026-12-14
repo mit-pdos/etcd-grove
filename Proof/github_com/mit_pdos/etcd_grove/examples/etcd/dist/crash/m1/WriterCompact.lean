@@ -430,7 +430,8 @@ private theorem revision_unpublished (γr : ReadNames) (lw : GName) (π : ApplyP
 /-- At publication the opening index identifies the initial last write.
 Apply keeps half of its revision right. The link gets the other half at
 the very prefix used for the mirror and claim. -/
-theorem crPublishQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (lw : GName)
+theorem crPublishAtQ (E : CoPset) (hE : ↑applyN ⊆ E)
+    (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (lw : GName)
     (γr : ReadNames) (k0 : Nat) (γi : GName) (γs : KVSNames)
     (s : ApplyState) (A : List EntryModel) (pd : Option (List mvcc.Change))
     (h0 : γr.raft.ai0 = W64 0) (he : s.eff = s.p)
@@ -441,7 +442,7 @@ theorem crPublishQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (lw : GName)
       ghostVar γs.st (1 : Qp).half.half.half (kvModel γr.kv A, pd) ∗ srvRLogLb γr.raft A ∗
       dghostVar γA.ph.ck (DFrac.own lpQ) (kvClaim γr.kv A) ∗
       lastWriteHalf γA.ph.q γA.ph.m0.1 ∗ crOwn γs (crevOf γr.kv A) ⊢
-      |={⊤}=> ∃ nm : SrvLate, latePub lw nm ∗
+      |={E}=> ∃ nm : SrvLate, latePub lw nm ∗
         ⌜nm.γs = γs ∧ nm.γk = γr.kv ∧ nm.pre = γr.raft.pre ∧ nm.ai0 = γr.raft.ai0⌝ ∗
         lendHalf lw false ∗ unbumpWit lw ∗ dghostVar γi DFrac.discard true ∗ applyThreadQ γA q s ∗
         ghostVar γs.cr (1 : Qp).half.half.half (crevOf γr.kv A) := by
@@ -463,13 +464,30 @@ theorem crPublishQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (lw : GName)
   iintro ⟨#Hi,Hw,Hk,Hst,#He,Hm,#HA,Hck,Hlast,Hcr⟩
   iunfold crOwn at Hcr
   ihave ⟨Ht,Hb⟩ := (ghostVar_split_half γs.cr (1 : Qp).half.half (crevOf γr.kv A)).1 $$ Hcr
-  imod writerLink_publish_withQ γA q Rw γr.raft.raft lw γr k0 γi nm0 s A pd rfl h0 he hA
+  imod writerLink_publish_withQ E hE γA q Rw γr.raft.raft lw γr k0 γi nm0 s A pd rfl h0 he hA
     (writeLink (revisionLink γr lw)) R rfl (revision_unpublished γr lw γA.ph s) hstart
     $$ [Hw Hk Hst Hm Hck Hlast Hb] with ⟨%nm,#Hp,%hn,Hl,Hu,#Hinst,Hst⟩
   · unfold R; isimp only [crLink] at Hi
     iframe Hi Hw Hk Hst He Hm HA Hck Hlast Hb
   imodintro; iexists nm; iframe Hp Hl Hu Hinst Hst Ht
   ipureintro; exact hn
+
+theorem crPublishQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (lw : GName)
+    (γr : ReadNames) (k0 : Nat) (γi : GName) (γs : KVSNames)
+    (s : ApplyState) (A : List EntryModel) (pd : Option (List mvcc.Change))
+    (h0 : γr.raft.ai0 = W64 0) (he : s.eff = s.p)
+    (hA : uint.Z s.p = uint.Z γr.raft.ai0 + A.length) :
+    inv applyN (consInv (GF := GF) γA Rw (crLink γr lw k0 γi)) ∗
+      dghostVar lw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
+      dghostVar γi (DFrac.own (1 : Qp).half) false ∗ applyThreadQ γA q s ∗ bootEnded γA ∗
+      ghostVar γs.st (1 : Qp).half.half.half (kvModel γr.kv A, pd) ∗ srvRLogLb γr.raft A ∗
+      dghostVar γA.ph.ck (DFrac.own lpQ) (kvClaim γr.kv A) ∗
+      lastWriteHalf γA.ph.q γA.ph.m0.1 ∗ crOwn γs (crevOf γr.kv A) ⊢
+      |={⊤}=> ∃ nm : SrvLate, latePub lw nm ∗
+        ⌜nm.γs = γs ∧ nm.γk = γr.kv ∧ nm.pre = γr.raft.pre ∧ nm.ai0 = γr.raft.ai0⌝ ∗
+        lendHalf lw false ∗ unbumpWit lw ∗ dghostVar γi DFrac.discard true ∗ applyThreadQ γA q s ∗
+        ghostVar γs.cr (1 : Qp).half.half.half (crevOf γr.kv A) :=
+  crPublishAtQ ⊤ CoPset.subseteq_top γA q Rw lw γr k0 γi γs s A pd h0 he hA
 
 /-- Before publication, the boot token rules out both the ordinary link
 and the loan to Restore. Initializing the effective index uses neither share. -/
