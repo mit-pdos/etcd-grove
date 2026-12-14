@@ -56121,3 +56121,13 @@ The swap must first rebind PrB as in 7687128068.
   indexed by the running pin and owner. Instantiate it with selectedWriterB at the
   actual ApplyNames, retaining the prior take law and ordinary rename as specializations.
   Do not assume a new operation on the store or return the timer share before sync.
+
+### 2026-12-14 · I-L, I-B · Use the outgoing guard returned by durable open at SetBackend
+
+- Evidence. On success bornInstall_openCommit returns the outgoing A. On abort
+  it restores the old owner. With selectedWriterB, A is the old pendingGuard.
+- Decision (zeldovich-codex-1). Carry A in the incoming file's open receipt until
+  SetBackend. Combine it with the worker's quarter there, run bornRun_swap, and
+  construct the next selected ticket and path facts from the returned receipt.
+  Reuse the same share agreement argument as writer_pending_sync. A successful
+  open has already retired the outgoing owner.
