@@ -350,7 +350,7 @@ theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
   intro γn id νk h v v' hs es γb nd st st' ms q Hst Hda Hidx Hcl Hcmono HsaveFloor
   obtain ⟨Hpn, Hpfx, Hstep⟩ := Hst
   iintro #Hinv Hvw #Hl' #Hdc #Hsp Hrec Hsy0 #Hbc0
-  ihave #Hsy1 : ⌜v.pend = none⌝ ∨ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc 1) $$ [Hsy0]
+  ihave #Hsy1 : ⌜v.pend = none⌝ ∨ walSyncedNzK νk.γs h $$ [Hsy0]
   · cases hp : v.pend with
     | none => ileft; ipureintro; rfl
     | some m => iright; iapply Hsy0 $$ %m %rfl
@@ -411,22 +411,30 @@ theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
     have hcl' := storageHolds_commit_le_last Hh' Hcl
     have Hrk' := histReads_save Hrk Hview Hpn Hsok Hview' hcl' (by rw [hlast]; exact Hcmono)
     obtain ⟨hrd', hcle'⟩ := histReadsK_read Hrk' Hview'
-    obtain ⟨n', hnn, hn', hpn, hsel⟩ : ∃ n', n ≤ n' ∧ n' ≤ Hs.length + 1 ∧ (n' = 0 → v.pend = none) ∧
-        (n' = n ∨ (n' = 1 ∧ ∃ m, v.pend = some m)) := by
-      have := Hho.1.1
-      cases hp : v.pend with
-      | none => exact ⟨n, Nat.le_refl _, by omega, fun _ => rfl, Or.inl rfl⟩
-      | some m =>
-        refine ⟨max n 1, by omega, by omega, fun h => by omega, ?_⟩
-        by_cases hn0 : n = 0
-        · exact Or.inr ⟨by omega, m, rfl⟩
-        · exact Or.inl (by omega)
-    ihave #Hsy' : ▷ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n') $$ []
-    · rcases hsel with e | ⟨e, m, hm⟩
-      · rw [e]; iexact Hsy
-      · rw [e]; icases Hsy1 with (%hn0 | #H1)
-        · rw [hn0] at hm; cases hm
-        · inext; iexact H1
+    -- (W02 the mark) the synced mark raised over a pending snapshot's synced prefix that writes (within the history)
+    ihave ⟨Hr, %n', %hsel, #Hsy'⟩ : walHistShK νk.γs (1 : Qp).half (Hs ++ [WalOpG.save hs es]) ∗
+        ∃ n' : Nat, ⌜n ≤ n' ∧ n' ≤ Hs.length + 1 ∧
+          (Robust.walNz ((Hs ++ [WalOpG.save hs es]).take n') = [] → v.pend = none)⌝ ∗
+        ▷ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n') $$ [Hr]
+    · have hnl := Hho.1.1
+      icases Hsy1 with (%hpn0 | #H1)
+      · iframe Hr; iexists n; iframe Hsy; ipureintro
+        exact ⟨Nat.le_refl _, by omega, fun _ => hpn0⟩
+      · iunfold walSyncedNzK at H1
+        icases H1 with ⟨%Hp, #HpLb, #HpSy, %hpnz⟩
+        ihave %hpre := walHistShK_lb_agree νk.γs _ _ Hp $$ Hr HpLb
+        iframe Hr
+        iexists max n Hp.length
+        isplitr
+        · ipureintro
+          have := hpre.length_le
+          simp only [List.length_append, List.length_singleton] at this
+          refine ⟨Nat.le_max_left _ _, by omega, fun hz => absurd hz ?_⟩
+          exact walNz_take_ne_of_prefix hpre (Nat.le_max_right _ _) hpnz
+        · rcases Nat.le_total n Hp.length with hle | hle
+          · rw [Nat.max_eq_right hle]; inext; iexact HpSy
+          · rw [Nat.max_eq_left hle]; iexact Hsy
+    obtain ⟨hnn, hn', hpn⟩ := hsel
     have Hho' : HistOkK vk' (Hs ++ [WalOpG.save hs es]) n' :=
       histOk_save Hho hnn hn' hpn hrd' hcle' Hh' Hidx (by rw [hlast]; exact Hcmono)
     icases walHistShK_lb νk.γs _ (Hs ++ [WalOpG.save hs es]) $$ Hr with ⟨Hr, #HsLb⟩
@@ -701,6 +709,7 @@ theorem rnDurK_saveSnap_law_holds : rnDurK_saveSnap.law (GF := GF) := by
         (fun σ1 hr1 => ⟨σ1, by rw [walRead_snoc_snap, if_neg (by omega)] at hr1; exact hr1, rfl⟩)
         (fun _ _ _ h => h)) $$ Hrc
       iapply (walHistCertsK_readsDur γn.cl (γn.snapLoc id) νk.sd _ n (by have := Hho.1.1; simp; omega)) $$ Hhc'
+    icases walHistShK_lb νk.γs _ (Hs ++ [WalOpG.snap m al]) $$ Hr with ⟨Hr, #HsLb⟩
     imod Hclose $$ [Hv0 Hcm Htn Hr Hhh Hraft Hslot Hcmt] with -
     · inext; ileft; iunfold rnDurBodyK
       ihave #Hsc' := walSnapCert_saveSnap γn.cl σ m $$ [Hsc]
@@ -727,6 +736,7 @@ theorem rnDurK_saveSnap_law_holds : rnDurK_saveSnap.law (GF := GF) := by
     imodintro
     isplitr
     · iunfold walAppendOkK; iframe Hrc'; ipureintro; exact walAppendOkP_of_histOk Hho'
+    iframe HsLb
     iunfold rnWalViewK; iexists false; iunfold rnWalViewKF
     iframe Hv Hok
 
@@ -817,13 +827,19 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
       have := Hview.2.2.2.1
       simp only [StorContents.commit] at this
       omega
-    have Hho' : HistOkK vk (Hs ++ [WalOpG.snap md al]) (max n 1) :=
-      histOk_ownSnap Hho (Nat.le_max_left _ _) (Nat.le_max_right _ _) (by have := Hho.1.1; omega)
-        hc Hview.2.2.2.2.1 Hpos He' Ht Hm61
-    ihave #Hsy' : ▷ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (max n 1)) $$ []
-    · rcases Nat.le_total n 1 with hle | hle
-      · rw [Nat.max_eq_right hle]; inext; iexact Hsy1
-      · rw [Nat.max_eq_left hle]; iexact Hsy
+    -- (W02 the mark) the mark raised over the synced prefix that writes (within the history)
+    iunfold walSyncedNzK at Hsy1
+    icases Hsy1 with ⟨%Hp, #HpLb, #HpSy, %hpnz⟩
+    ihave %hpre := walHistShK_lb_agree νk.γs _ _ Hp $$ Hr HpLb
+    have hpl : Hp.length ≤ Hs.length + 1 := by
+      have := hpre.length_le; simpa using this
+    have Hho' : HistOkK vk (Hs ++ [WalOpG.snap md al]) (max n Hp.length) :=
+      histOk_ownSnap Hho (Nat.le_max_left _ _) (walNz_take_ne_of_prefix hpre (Nat.le_max_right _ _) hpnz)
+        (by have := Hho.1.1; omega) hc Hview.2.2.2.2.1 Hpos He' Ht Hm61
+    ihave #Hsy' : ▷ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (max n Hp.length)) $$ []
+    · rcases Nat.le_total n Hp.length with hle | hle
+      · rw [show max n Hp.length = Hp.length from Nat.max_eq_right hle]; inext; iexact HpSy
+      · rw [show max n Hp.length = n from Nat.max_eq_left hle]; iexact Hsy
     have Hrk' : HistReadsK vk.1 (walSaveSnap σ md) (Hs ++ [WalOpG.snap md al]) :=
       histReads_ownSnap Hrk Hview hc
     -- (hF0e S3b) the fresh flag is `false`: at `true` the view is `rnViewK0`, whose handed log `[]` has no index
@@ -837,9 +853,9 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
         have : l.length = 0 := by simpa using hlen
         omega
     subst hfv
-    ihave Hcmt := walCommitK_mono νk Hs (Hs ++ [WalOpG.snap md al]) n (max n 1) (commitBndK_step Hho Hho' (List.prefix_append _ _) (Nat.le_max_left _ _)) $$ Hcmt
-    ihave Hslot := Hback $$ %(Hs ++ [WalOpG.snap md al]) %(max n 1) %(⟨List.prefix_append _ _, Nat.le_max_left _ _, Hho.1.1, fun _ => by simp⟩) Hab
-    ihave #Hhc'' : ▷ walHistCertsK γn.cl (γn.snapLoc id) νk.sd (Hs ++ [WalOpG.snap md al]) (max n 1) $$ []
+    ihave Hcmt := walCommitK_mono νk Hs (Hs ++ [WalOpG.snap md al]) n (max n Hp.length) (commitBndK_step Hho Hho' (List.prefix_append _ _) (Nat.le_max_left _ _)) $$ Hcmt
+    ihave Hslot := Hback $$ %(Hs ++ [WalOpG.snap md al]) %(max n Hp.length) %(⟨List.prefix_append _ _, Nat.le_max_left _ _, Hho.1.1, fun _ => by simp⟩) Hab
+    ihave #Hhc'' : ▷ walHistCertsK γn.cl (γn.snapLoc id) νk.sd (Hs ++ [WalOpG.snap md al]) (max n Hp.length) $$ []
     · inext
       ihave #Hhc' := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.snap md al)
           (by rw [walLastHS_snoc_snapP]; exact Nat.le_refl _) (by intro h hm; simp at hm) $$ [Hhc]
@@ -847,7 +863,7 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
         isplit
         · simp only [walOpCert]; iframe Hsv Hsd
         · simp only [walRecvSavedOp]; iintro !> %hlt; exfalso; omega
-      iapply walHistCertsK_mono γn.cl (γn.snapLoc id) νk.sd _ n (max n 1) (Nat.le_max_left _ _) $$ Hhc'
+      iapply walHistCertsK_mono γn.cl (γn.snapLoc id) νk.sd _ n (max n Hp.length) (Nat.le_max_left _ _) $$ Hhc'
     ihave #Hrc' : ▷ walReadsCommitted γn.cl νk.sd νk.rk (Hs ++ [WalOpG.snap md al]) $$ []
     · inext
       iapply (walReadsCommitted_snoc_map γn.cl νk.sd νk.rk Hs (WalOpG.snap md al) (walSaveSnap · md)
@@ -857,14 +873,14 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
           exact ⟨τ, hτ, e.symm⟩)
         (fun τ _ hτ h => ReadCmt.saveSnap md (by
           simp only [StorContents.commit]; rw [walRead_hs hτ]; exact hc) h)) $$ Hrc
-      iapply (walHistCertsK_readsDur γn.cl (γn.snapLoc id) νk.sd _ (max n 1) (by have := Hho.1.1; simp; omega)) $$ Hhc''
+      iapply (walHistCertsK_readsDur γn.cl (γn.snapLoc id) νk.sd _ (max n Hp.length) (by have := Hho.1.1; simp; omega)) $$ Hhc''
     icases walHistShK_lb νk.γs _ (Hs ++ [WalOpG.snap md al]) $$ Hr with ⟨Hr, #Hprefix⟩
     imod Hclose $$ [Hv0 Hcm Htn Hr Hraft Hslot Hcmt] with -
     · inext; ileft; iunfold rnDurBodyK
       ihave #Hsc' := walSnapCert_saveSnap γn.cl _ md $$ [Hsc]
       · iframe Hsc Hsv
       ihave #Hbr' := rnBaseRowK_ownSnap (γn.snapLoc id) vk.1 σ md (by omega) $$ Hbr
-      iexists vk, walSaveSnap σ md, Hs ++ [WalOpG.snap md al], max n 1, false
+      iexists vk, walSaveSnap σ md, Hs ++ [WalOpG.snap md al], (max n Hp.length), false
       rw [Hσ']
       iframe Hv0 Hcm Htn Hr Hsc' Hsy' Hhc'' Hlb Hbr' Hraft Hslot Hcmt Hrc'
       isplitr
@@ -943,20 +959,33 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
   imod (monoListAuthOwn_update (GF := GF) (γ := νk.ν.cm) (l := entL (v', some (v, γb, pos))) v'.l Hpfx) $$ Hcm with ⟨Hcm, #Hcl'⟩
   ihave Hcm : walCmK νk (entL ((v', none) : WalViewK)) $$ [Hcm]
   · rw [show entL ((v', none) : WalViewK) = v'.l from rfl]; iunfold walCmK; ileft; iexact Hcm
-  icases Hsync with (#Hsy' | ⟨⟨%hs0, #Hop⟩, %Himp⟩)
-  · have Hho' : HistOkK (v', none) Hs (max n (pos + 1)) := histOk_enter Hho hlast (Or.inl rfl)
-    ihave #Hhc' := walHistCertsK_mono γn.cl (γn.snapLoc id) νk.sd Hs n (max n (pos + 1)) (Nat.le_max_left _ _) $$ Hhc
+  icases Hsync with (⟨#Hsy', #Hnz⟩ | ⟨⟨%hs0, #Hop⟩, %Himp⟩)
+  · -- (W02 the mark) the mark raised past the batch's record and over the synced prefix that writes
+    ihave #Hnz0 := Hnz
+    iunfold walSyncedNzK at Hnz0
+    icases Hnz0 with ⟨%Hp, #HpLb, #HpSy, %hpnz⟩
+    ihave %hpre := walHistShK_lb_agree νk.γs _ _ Hp $$ Hr HpLb
+    have hposl : pos < Hs.length := Hho.1.2.1 v γb pos rfl
+    have hpl : Hp.length ≤ Hs.length := hpre.length_le
+    have hnl : n ≤ Hs.length := Hho.1.1
+    have Hho' : HistOkK (v', none) Hs (max (max n (pos + 1)) Hp.length) :=
+      histOk_enter Hho hlast (Or.inl ⟨Nat.le_max_left _ _, by omega,
+        walNz_take_ne_of_prefix hpre (Nat.le_max_right _ _) hpnz⟩)
+    ihave #Hhc' := walHistCertsK_mono γn.cl (γn.snapLoc id) νk.sd Hs n (max (max n (pos + 1)) Hp.length) (by omega) $$ Hhc
     icases Hslot with ⟨Hslot, Hcmt⟩
-    ihave Hcmt := walCommitK_mono νk Hs Hs n (max n (pos + 1)) (commitBndK_step Hho Hho' (List.prefix_refl _) (Nat.le_max_left _ _)) $$ Hcmt
-    ihave Hslot := walSlotK_raise γn.cl νk Hs n (max n (pos + 1)) (Nat.le_max_left _ _) Hho.1.1 $$ Hslot
+    ihave Hcmt := walCommitK_mono νk Hs Hs n (max (max n (pos + 1)) Hp.length) (commitBndK_step Hho Hho' (List.prefix_refl _) (by omega)) $$ Hcmt
+    ihave Hslot := walSlotK_raise γn.cl νk Hs n (max (max n (pos + 1)) Hp.length) (by omega) Hho.1.1 $$ Hslot
     imod Hclose $$ [Hv0 Hcm Htn Hr HrS Hslot Hcmt] with -
     · inext; ileft; iunfold rnDurBodyK
-      iexists (v', none), σ, Hs, max n (pos + 1), fl
+      iexists (v', none), σ, Hs, max (max n (pos + 1)) Hp.length, fl
       iframe Hv0 Hcm Htn Hr Hsc Hhc' Hbr Hslot Hcmt Hrc Hbc
       isplitr
       · ipureintro; exact Hhh'
       isplitr
-      · rcases Nat.le_total n (pos + 1) with hle | hle
+      · rcases Nat.le_total (max n (pos + 1)) Hp.length with hle' | hle'
+        · rw [Nat.max_eq_right hle']; iexact HpSy
+        rw [Nat.max_eq_left hle']
+        rcases Nat.le_total n (pos + 1) with hle | hle
         · rw [Nat.max_eq_right hle]; iexact Hsy'
         · rw [Nat.max_eq_left hle]; iexact Hsy
       isplitr
@@ -964,7 +993,7 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
         icases Hlb with ⟨#Hl, -⟩
         iframe Hl
       isplitr
-      · ipureintro; exact ⟨Hview, fun _ _ _ hp => by simp at hp, Hho', Hrk, walBootOrAnchor_hist Hfloor Hho Hho' (List.prefix_refl _) (by first | exact hnn | exact Nat.le_refl _ | exact Nat.le_max_left _ _) (fun h => h)⟩
+      · ipureintro; exact ⟨Hview, fun _ _ _ hp => by simp at hp, Hho', Hrk, walBootOrAnchor_hist Hfloor Hho Hho' (List.prefix_refl _) (by first | exact Nat.le_refl _ | omega) (fun h => h)⟩
       ileft; simp only [durOf]; iframe HrS
       rw [rnPendK_none]; itrivial
     imodintro
@@ -973,12 +1002,11 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
     · iunfold rnWalViewK; iexists fl; iunfold rnWalViewKF
       iframe Hv Hok
     isplitr
-    · iright
-      ihave H1 := WalFs.walSyncedLb_mono (W := h.W) h.dir h.γ.inc (pos + 1) 1 (by omega) $$ Hsy'
-      iexact H1
+    · iright; iexact Hnz
     iunfold walCommitLb; iexact Hcl'
   · ihave %hop := walHistShK_idx_lookup νk.γs _ Hs pos (WalOpG.save hs0 [] : WalOp) $$ Hr Hop
     have Hho' : HistOkK (v', none) Hs n := histOk_enter Hho hlast (Or.inr ⟨rfl, ⟨hs0, hop⟩, Himp⟩)
+    icases walHistShK_lb νk.γs _ Hs $$ Hr with ⟨Hr, #HsLb⟩
     imod Hclose $$ [Hv0 Hcm Htn Hr HrS Hslot] with -
     · inext; ileft; iunfold rnDurBodyK
       iexists (v', none), σ, Hs, n, fl
@@ -990,7 +1018,7 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
         icases Hlb with ⟨#Hl, -⟩
         iframe Hl
       isplitr
-      · ipureintro; exact ⟨Hview, fun _ _ _ hp => by simp at hp, Hho', Hrk, walBootOrAnchor_hist Hfloor Hho Hho' (List.prefix_refl _) (by first | exact hnn | exact Nat.le_refl _ | exact Nat.le_max_left _ _) (fun h => h)⟩
+      · ipureintro; exact ⟨Hview, fun _ _ _ hp => by simp at hp, Hho', Hrk, walBootOrAnchor_hist Hfloor Hho Hho' (List.prefix_refl _) (by first | exact Nat.le_refl _ | omega) (fun h => h)⟩
       ileft; simp only [durOf]; iframe HrS
       rw [rnPendK_none]; itrivial
     imodintro
@@ -999,11 +1027,18 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
     · iunfold rnWalViewK; iexists fl; iunfold rnWalViewKF
       iframe Hv Hok
     isplitr
-    · by_cases hn0 : n = 0
-      · ileft; ipureintro; subst hn0; exact histOk_idle_nil Hho' Hview Hrk
+    · -- (W02 the mark) a blank synced prefix leaves the handed log empty; else it is a synced prefix that writes
+      by_cases hz : Robust.walNz (Hs.take n) = []
+      · ileft; ipureintro; exact histOk_idle_nil_blank Hho' hz Hview Hrk
       · iright
-        ihave H1 := WalFs.walSyncedLb_mono (W := h.W) h.dir h.γ.inc n 1 (by omega) $$ Hsy
-        iexact H1
+        iunfold walSyncedNzK
+        iexists Hs.take n
+        isplitr
+        · iunfold walHistShLbK; iunfold walHistShLbK at HsLb
+          iapply monoListLbOwn_le (Hs.take n) (List.take_prefix n Hs) $$ HsLb
+        isplitr
+        · rw [List.length_take, Nat.min_eq_left Hho.1.1]; iexact Hsy
+        · ipureintro; exact hz
     iunfold walCommitLb; iexact Hcl'
 
 /-- **The stop's take** (`rnDurK_take.law`). -/

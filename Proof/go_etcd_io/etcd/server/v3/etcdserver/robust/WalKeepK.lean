@@ -250,7 +250,9 @@ theorem walKeep_crashK_floor (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h 
     (hWLb : ∀ j, WLb j ⊢ rnCommitLb νk.γc j)
     (hRest : letI := srvStor (GF := GF) γn;
       ⊢ WS -∗ CW -∗ crashed ={⊤}=∗ CD ∗ ∀ (Hs : WalHist) (n : Nat),
-        ⌜n = 0 → snapLone Hs⌝ -∗ ⌜walBootOrAnchor γn.cl.bootLen Hs n⌝ -∗
+        ⌜n = 0 → snapLone Hs⌝ -∗
+        -- (W02 the mark) a blank synced prefix: a lone snapshot record at most (`snapLone_of_blank`)
+        ⌜Robust.walNz (Hs.take n) = [] → snapLone Hs⌝ -∗ ⌜walBootOrAnchor γn.cl.bootLen Hs n⌝ -∗
         -- (I-W; WI-2 (c), ruling 1 of #92 7673056834) the history facts raft's owner has at the crash
         -- (`rnDurK_crashW.law`'s): the certificates from the base, and the frozen commit bound with its facts
         walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n -∗
@@ -285,11 +287,11 @@ theorem walKeep_crashK_floor (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h 
       walHistKN_sub_top_rnDurKN) $$
       Hinv Hcl Hlc Hcr Htk Hct [Hcb] with
     (⟨%S, %σ, %l, %Hc, HΦ, HS, Hv, %hf, #Hsc, -, -, #Hl⟩ | Htk2)
-  · iintro %Hs %n %hz #Hf %hfloor #Hhc #Hfz #Hnz - Hr Hsy
+  · iintro %Hs %n %hz %hzb #Hf %hfloor #Hhc #Hfz #Hnz - Hr Hsy
     iunfold walSlotFacts at Hf
     ihave #Hrc : walReadsCommitted γn.cl νk.sd 0 Hs $$ []
     · rw [← hrk]; iapply Hf $$ %γw %md Hh
-    imod Hcb $$ %Hs %n %hz %hfloor Hhc Hfz Hr Hsy with ⟨Hr, %j, %hj, HR⟩
+    imod Hcb $$ %Hs %n %hz %hzb %hfloor Hhc Hfz Hr Hsy with ⟨Hr, %j, %hj, HR⟩
     imodintro
     iframe Hr
     iexists j
@@ -394,7 +396,7 @@ theorem walKeep_crashK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH
   iintro HWS HCW #Hcr
   imod hRest $$ HWS HCW Hcr with ⟨HCD, Hcb⟩
   imodintro; iframe HCD
-  iintro %Hs %n %hz - Hhc Hfz Hr Hsy
+  iintro %Hs %n %hz %_ - Hhc Hfz Hr Hsy
   iapply Hcb $$ %Hs %n %hz Hhc Hfz Hr Hsy
 end crash
 

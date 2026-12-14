@@ -57,12 +57,12 @@ state. -/
 theorem walTornRun_view (a : WalA GF) (i : Nat) (x : Option (List w8)) (md : List w8) :
     walTornRun a i x md ⊢ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
       iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir i d ∗
-        ⌜walNoWriteD d ∧ d.metadata = md ∧ (x.isSome = true → d.named = true)⌝ ∗
+        ⌜walNoWriteD d ∧ d.metadata = md ∧ (x.isSome = true → d.named = true)⌝ ∗ WalFs.walPreLone a.W a.dir ∗
         (WalFs.walDiskAtI a.dir i d -∗ walTornRun a i x md))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro HT
   iunfold walTornRun at HT
-  icases HT with ⟨%σ, %id, %cid, %hmd, (⟨%hx, HZ⟩ | HN)⟩
+  icases HT with ⟨%σ, %id, %cid, %hmd, (⟨%hx, HZ⟩ | HN), #Hl⟩
   · iunfold Robust.walFilesZ at HZ
     icases HZ with ⟨%Hs, HK, %hz⟩
     iunfold walFilesK at HK
@@ -76,9 +76,11 @@ theorem walTornRun_view (a : WalA GF) (i : Nat) (x : Option (List w8)) (md : Lis
     · ipureintro
       refine ⟨⟨hnz, hf.2.1, ⟨id, cid, hf.1.2.2.2.2.2.1⟩, hf.1.2.2.2.2.2.2.1, hf.2.2⟩,
         hf.1.2.2.2.2.2.1.trans hmd.symm, fun h => by rw [hx] at h; cases h⟩
+    iframe Hl
     iintro Hd
     iunfold walTornRun
     iexists σ, id, cid
+    iframe Hl
     isplitr
     · ipureintro; exact hmd
     ileft
@@ -102,9 +104,11 @@ theorem walTornRun_view (a : WalA GF) (i : Nat) (x : Option (List w8)) (md : Lis
     · ipureintro
       refine ⟨⟨hnz, hf.2.1, ⟨id, cid, hf.1.2.2.2.2.2.1⟩, hf.1.2.2.2.2.2.2.1, hf.2.2.1⟩,
         hf.1.2.2.2.2.2.1.trans hmd.symm, fun _ => hf.2.2.2.1⟩
+    iframe Hl
     iintro Hd
     iunfold walTornRun
     iexists σ, id, cid
+    iframe Hl
     isplitr
     · ipureintro; exact hmd
     iright
@@ -123,7 +127,7 @@ theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
       iprop(∃ o : Option WalDur, WalFs.walDirIsI a.dir i o ∗
         ⌜o.isSome = p ∧ (∀ d, o = some d → walNoWriteD d) ∧
           (walIsMade w = true → x.isSome = true → ∀ d, o = some d → d.named = true)⌝ ∗
-        (⌜o = none⌝ ∨ (WalFs.walCleanI a.dir i ∗ ⌜∀ d, o = some d → walNoSaveD d⌝) ∨ ⌜True⌝) ∗
+        (⌜o = none⌝ ∨ (WalFs.walCleanI a.dir i ∗ ⌜∀ d, o = some d → walNoSaveD d⌝) ∨ WalFs.walPreLone a.W a.dir) ∗
         (WalFs.walDirIsI a.dir i o -∗ walRunRep a i p (none : HandV) x w))) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   rcases w with _ | ⟨md, _ | ⟨c, H⟩, m⟩
@@ -133,7 +137,7 @@ theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
     iframe Hd
     isplitr
     · ipureintro; exact ⟨ho.2.1, ho.1, fun h => by cases h⟩
-    icases Hcl with (%hn | ⟨#Hcl, #Hz, %hs⟩ | %hu)
+    icases Hcl with (%hn | ⟨#Hcl, #Hz, %hs⟩ | ⟨%hu, #Hl⟩)
     · isplitr
       · ileft; ipureintro; exact hn
       iintro Hd
@@ -151,13 +155,13 @@ theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
       · ipureintro; exact ho
       iright; ileft; iframe Hcl Hz; ipureintro; exact hs
     · isplitr
-      · iright; iright; ipureintro; trivial
+      · iright; iright; iexact Hl
       iintro Hd
       iexists o
       iframe Hd
       isplitr
       · ipureintro; exact ho
-      iright; iright; ipureintro; exact hu
+      iright; iright; iframe Hl; ipureintro; exact hu
   · simp only [walRunRep]
     iintro ⟨%hm, (⟨-, (⟨%d, Hd, #Hcl, #Hn, %hd⟩ | HT)⟩ | ⟨%h, %hc, -⟩)⟩
     · iexists some d
@@ -179,7 +183,7 @@ theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
       iunfold WalFs.walDiskAtI
       iframe Hd Hcl Hn
       ipureintro; exact hd
-    · icases walTornRun_view a i x md $$ HT with ⟨%d, Hd, %hd, Hback⟩
+    · icases walTornRun_view a i x md $$ HT with ⟨%d, Hd, %hd, #Hl, Hback⟩
       iexists some d
       iunfold WalFs.walDiskAtI at Hd
       iframe Hd
@@ -187,7 +191,7 @@ theorem walRunRep_view (a : WalA GF) (i : Nat) (p : Bool) (x : Option (List w8))
       · ipureintro
         exact ⟨hm.2 ▸ rfl, fun d' h => by cases h; exact hd.1, fun _ hx d' h => by cases h; exact hd.2.2 hx⟩
       isplitr
-      · iright; iright; ipureintro; trivial
+      · iright; iright; iexact Hl
       iintro Hd
       isplitr
       · ipureintro; exact hm
@@ -214,8 +218,10 @@ variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.A
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- What a read's update gives back: the pin and the handed bit's halves, and the view's facts. -/
-def viewQ (γw : GName) (i : Nat) (p m : Bool) (x : Option (List w8)) (o : Option WalDur) : IProp GF :=
-  iprop(ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, p, m, x) ∗
+def viewQ (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : Option (List w8)) (o : Option WalDur) :
+    IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop((⌜o = none⌝ ∨ WalFs.walCleanI a.dir i ∨ WalFs.walPreLone a.W a.dir) ∗ ghostVar (GF := GF) (auxUOf γw).1 (1 : Qp).half (i, p, m, x) ∗
     ghostVar (GF := GF) (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗ ⌜o.isSome = p ∧ (∀ d, o = some d → walNoWriteD d) ∧
       (m = true → x.isSome = true → ∀ d, o = some d → d.named = true)⌝)
 
@@ -227,7 +233,7 @@ theorem walStore_viewAU (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : 
       (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
        iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
         AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI a.dir i o }> @ WalFs.walAuMask, ∅
-          <{ WalFs.walDirIsI a.dir i o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ viewQ γw i p m x o }>)) := by
+          <{ WalFs.walDirIsI a.dir i o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ viewQ a γw i p m x o }>)) := by
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iintro #Hsi Hpin Hhd Hnc
   iauintro
@@ -286,6 +292,11 @@ theorem walStore_viewAU (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : 
     iframe Hnc
     iunfold viewQ
     iframe Hpin Hhd
+    isplitr
+    · icases Hcl with (%hn | ⟨#Hc, -⟩ | #Hl)
+      · ileft; ipureintro; exact hn
+      · iright; ileft; iexact Hc
+      · iright; iright; iexact Hl
     ipureintro; exact ho
 
 end viewau
@@ -353,7 +364,7 @@ theorem walStore_raise (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : O
     · -- (G1) the torn blank WAL: its view raised from the files' durable name (`walFilesK_raise`)
       obtain ⟨rfl, rfl⟩ := hk
       iunfold walTornRun at HT
-      icases HT with ⟨%σ, %id, %cid, %hmd, HT⟩
+      icases HT with ⟨%σ, %id, %cid, %hmd, HT, #Hlo⟩
       ihave HZ : Robust.walFilesZ a id cid i σ $$ [HT]
       · icases HT with (⟨-, HZ⟩ | HN)
         · iexact HZ
@@ -381,6 +392,7 @@ theorem walStore_raise (a : WalA GF) (γw : GName) (i : Nat) (p m : Bool) (x : O
             iright
             iunfold walTornRun
             iexists σ, id, cid
+            iframe Hlo
             isplitr
             · ipureintro; exact hmd
             iright; iexact HN
@@ -478,11 +490,11 @@ theorem walU_exist
   imodintro
   iframe Hnc
   ihave Hau := walStore_viewAU a γw i p m x $$ Hsi Hpin Hhd
-  wp_apply (hEx a.R a.jr a.r a.dir go!"wal" (1 : Qp) (viewQ γw i p m x) i hia nameOk_wal)
+  wp_apply (hEx a.R a.jr a.r a.dir go!"wal" (1 : Qp) (viewQ a γw i p m x) i hia nameOk_wal)
     $$ [Hpath Hres Hcp Htok Hau] as %b ⟨Hpath, Hres2, Hcp, Htok, %o, HQ, %hb, %hnb⟩
   · iframe; iframe #
   iunfold viewQ at HQ
-  icases HQ with ⟨Hpin, Hhd, %ho⟩
+  icases HQ with ⟨-, Hpin, Hhd, %ho⟩
   iapply HΦ
   cases b with
   | false =>
@@ -572,13 +584,13 @@ theorem walU_unsaved
   obtain ⟨hdir, hia, hca, hsp⟩ := hpa
   rw [← hdir]
   ihave Hau := walStore_viewAU a γw i true m x $$ Hsi Hpin Hhd
-  wp_apply (hUn lg a.R a.jr a.r a.dir go!"wal" (1 : Qp) (viewQ γw i true m x) i false hia nameOk_wal hca a.fits)
+  wp_apply (hUn lg a.R a.jr a.r a.dir go!"wal" (1 : Qp) (viewQ a γw i true m x) i false hia nameOk_wal hca a.fits)
     $$ [Hpath Hres Hcp Htok Hau] as %b %err ⟨Hpath, Hres, Hcp, Htok, %o, HQ, %hbt, -, Hf12, -⟩
   · iframe; iframe #
     all_goals (try simp only [Bool.false_eq_true, ↓reduceIte])
     all_goals (try iempintro)
   iunfold viewQ at HQ
-  icases HQ with ⟨Hpin, Hhd, %ho⟩
+  icases HQ with ⟨#Hv, Hpin, Hhd, %ho⟩
   have hd : ∃ d : WalDur, o = some d ∧ WalFs.walNzH d.H = [] ∧ d.cut = 0 ∧ d.pur = 0 := by
     obtain ⟨hs, hns, -⟩ := ho
     cases o with
@@ -618,11 +630,21 @@ theorem walU_unsaved
     · iunfold walAreaFreshAK
       iframe Hpath Hres Hcp Htok Hao Hdd
       ipureintro; exact ⟨hdir, hia, hca, hsp⟩
-    icases Hf12 with (%h | #Ht | #Hh | %hfs)
-    · exact absurd ⟨hbe, hd⟩ h
-    · ileft; iexact Ht
-    · iright; iexact Hh
-    · exact absurd (Fs.FsNoErr.on hp.2) hfs
+    isplitl [Hf12]
+    · icases Hf12 with (%h | #Ht | #Hh | %hfs)
+      · exact absurd ⟨hbe, hd⟩ h
+      · ileft; iexact Ht
+      · iright; iexact Hh
+      · exact absurd (Fs.FsNoErr.on hp.2) hfs
+    -- (W02) the torn witness carries the pre-crash histories' shape: a clean incarnation is never torn
+    -- (`walCleanI_not_torn`), the torn and unnamed arms hold `walPreLone` (`walRunRep_view`)
+    iintro !> #Ht
+    icases Hv with (%hn | #Hc | #Hl)
+    · obtain ⟨d, hd1, -⟩ := hd
+      rw [hd1] at hn; cases hn
+    · icases WalFs.walCleanI_not_torn a.dir i $$ Hc with #Hnt
+      iexfalso; iapply Hnt; iexact Ht
+    · iexact Hl
 
 end exist
 
@@ -770,7 +792,7 @@ theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Optio
             cases hd'
             obtain ⟨h1, h2, h3, h4, h5⟩ := ho.2.1 d rfl
             exact ⟨h1, h2, h3, h4, h5⟩
-          icases Hcl with (⟨#Hcl, %hs⟩ | -)
+          icases Hcl with (⟨#Hcl, %hs⟩ | #Hlo)
           · -- clean content: the renamed WAL clean too
             ihave #Hcl1 := Hwc $$ Hcl
             iright; ileft; iframe Hcl1
@@ -780,7 +802,7 @@ theorem walU_discAU1 (a : WalA GF) (γw : GName) (i : Nat) (m : Bool) (x : Optio
             obtain ⟨h1, h2, h3, h4, h5⟩ := hs d rfl
             exact ⟨h1, h2, h3, h4, h5⟩
           · -- (G1) torn content: the renamed WAL unnamed, not known clean
-            iright; iright
+            iright; iright; iframe Hlo
             ipureintro; exact ⟨trivial, fun d' hd' => by cases hd'; rfl⟩
         isplitl [Hs]
         · rw [show walIsMade Perennial.EtcdGrove.Robust.WalAbs.none = false from rfl]; iexact Hs

@@ -128,12 +128,12 @@ the boot bound 0), or saved (with W33's premises). -/
 theorem walP1_cutRest (a : WalA GF) (cl : Cluster) (id cid : w64) (md : Robust.WalMeta) (hmd : md = walMetaEnc id cid)
     (Hs : WalHist) (n b j : Nat) (σ : StorContents) (hf : walP1Fact cl id md Hs n b) (hnj : n ≤ j)
     (hj : j ≤ Hs.length) (hσ : walRead (Hs.take j) = some σ) :
-    walFilesK a id cid 0 σ (Hs.take j) false ⊢
+    walFilesK a id cid 0 σ (Hs.take j) false ∗ □ (⌜walNz (Hs.take j) = []⌝ -∗ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walPreLone a.W a.dir)) ⊢
       WalU.walRestRep a (walAbsOfHist md (Hs.take j) j) ∗
         ⌜(walAbsOfHist md (Hs.take j) j = .made md [] 0 ∧ b = 0) ∨
           (walSavedAbs (walAbsOfHist md (Hs.take j) j) ∧ (walAbsOfHist md (Hs.take j) j).contents? = some σ ∧
             savedBootR cl id (walAbsOfHist md (Hs.take j) j))⌝ := by
-  iintro HF
+  iintro ⟨HF, #Hlo⟩
   rcases walP1Fact_cut hf hnj hj hσ with ⟨hz, he, hb⟩ | ⟨hz, hs, hc, hsb⟩
   · rw [he]
     isplitl
@@ -147,7 +147,9 @@ theorem walP1_cutRest (a : WalA GF) (cl : Cluster) (id cid : w64) (md : Robust.W
         iexists Hs.take j
         iframe HF
         ipureintro; exact hz
+      isplitr
       · ipureintro; exact hmd
+      iapply Hlo; ipureintro; exact hz
     · ipureintro; exact .inl ⟨rfl, hb⟩
   · obtain ⟨c, H', he⟩ := Robust.walAbsOfHist_cons md j hz
     have hr : c :: H' = Robust.walReadsOf (Hs.take j) := by
@@ -256,7 +258,8 @@ structure P1Iface (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) whe
       CW -∗ Crashed
     ={⊤}=∗ CD ∗ ∃ (a' : WalA GF) (cid : w64) (Hs : WalHist) (n j : Nat) (σ : StorContents),
       ⌜md = walMetaEnc id cid ∧ FreshHist Hs n ∧ n ≤ j ∧ j ≤ Hs.length ∧ walRead (Hs.take j) = some σ⌝ ∗
-      WalU.walAreaRest a' ℓ ∗ walFilesK a' id cid 0 σ (Hs.take j) false
+      WalU.walAreaRest a' ℓ ∗ walFilesK a' id cid 0 σ (Hs.take j) false ∗
+      □ (⌜walNz (Hs.take j) = []⌝ -∗ (letI := a'.ext; letI := a'.semOk; letI := a'.has; letI := a'.W; WalFs.walPreLone a'.W a'.dir))
   /-- **The fresh kit's history** (G2 option B, ledger W45 Addendum 11; codex-1's, #92 7672450562): the synced mark in
   the history, the saved commits monotone (`HistOkK0`'s `walCommitMono`), and the history's first write the boot `Save`
   (`WalG2Prefix.walBootFirst` at `cl.bootLen`: a founder's first `Ready` commits the bootstrap entries,
@@ -308,11 +311,12 @@ theorem walP1_gate (ℓ : WalU.WalLoc) (cl : Cluster) (id : w64) (E : CoPset) (I
   imod walPinPend_setK γf γw νk.ν.cm νk.γc $$ Hpend with ⟨-, #Hpin⟩
   ihave #Hconv := walLbF_conv_fresh γf γw νk.γc w0 hns $$ Hpin Hbp H0
   imodintro
-  imod I.crash γw γf νk md $$ Hl Hh Hpin Ht Hcw Hcr with ⟨HCD, %a', %cid, %Hs, %n, %j, %σ, %hc, Har, HF⟩
+  imod I.crash γw γf νk md $$ Hl Hh Hpin Ht Hcw Hcr with ⟨HCD, %a', %cid, %Hs, %n, %j, %σ, %hc, Har, HF, #Hlo⟩
   obtain ⟨hmd', hfh, hnj, hj, hσ⟩ := hc
   obtain ⟨hnl, hfl⟩ := P1Iface.floor I Hs n hfh
   have hf : walP1Fact cl id md Hs n 0 := ⟨hmd, hnl, fun h => absurd h (Nat.lt_irrefl 0), hfl⟩
-  icases walP1_cutRest a' cl id cid md hmd' Hs n 0 j σ hf hnj hj hσ $$ HF with ⟨Hrep, %hend⟩
+  icases walP1_cutRest a' cl id cid md hmd' Hs n 0 j σ hf hnj hj hσ $$ [HF Hlo] with ⟨Hrep, %hend⟩
+  · iframe HF Hlo
   imodintro
   iexists γd, γf, γw, νk, md, walAbsOfHist md (Hs.take j) j
   iframe Hbd Hh Hpin Hconv HCD
