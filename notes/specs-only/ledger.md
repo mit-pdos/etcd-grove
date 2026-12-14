@@ -53838,3 +53838,101 @@ Decision: as above (D67 lead 24; codex-1 7684243340 assigns this lane).
 - **Polarity:** untrusted (no axiom or trusted model states `AEnv` or these specs); the new `AEnv` field changes
   `srvEnvOk`'s type only by its default. PolClos68 on both sides before landing.
 Decision: as above.
+- **Defect:** `crashCoreUF.law`/`crashCoreRF.law` are premises (`Holes.floorCore`): the U/R cores
+  (`dataStoreB_crashCoreU_q`, `dataStoreB_crashCoreR`) call the arms at `pw := True` and drop their `floorRet`; the rest
+  arm (`bornRest_crashU`) and `bornROpen_crash`'s lost-create outcome hold no floor at all. Beside the crashed WAL
+  (`noRecord w'`, `.made md [] 0`) the promised evidence `walSyncedIn (walOf w')` is false, so the floor must be `0`.
+- **Change:**
+  1. `walLbF_freeze_zero`/`walLbF_freeze_wand` also return `□ (floorNz γf -∗ False)`: `walPinPend_set0`'s
+     `□ (walPinNz γf -∗ False)` for the handed arm, `walBootPin_agree` and `hw0` for the boot arm.
+  2. `crashCoreUF.law`, `crashCoreRF.law` and the two cores take that wand as a last premise (after `crashed`);
+     `walDataB_crashU/R/L` pass it.
+  3. `bornRest_crashU` also returns the floor authority it held (`∃ f, floorAuth γf f`); `bornROpen_crash`'s lost-create
+     outcome also returns its floor authority and `recRowB` (both were dropped).
+  4. `floorRet_freezeZero` (I-S): the HN-refuting wand, `rmLiveB → pw`, `floorAuth γf f`, `recRowB` and kept images
+     give `floorRet γf d' pw` at `f = 0`.
+  5. The cores call the arms at `pw := walSyncedIn (walOf w')` with `floorPw` from the wand and `rmLiveB_pw`.
+  6. `crashCoreUF_law_holds`, `crashCoreRF_law_holds`; `Holes.floorCore` is deleted and `realR_hyps` passes them.
+- Untrusted (defs/proof tier, I-S). No axiom, trusted text or final statement moves; theorem A loses a premise.
+Decision: recorded (lead rules: no approval for untrusted changes).
+
+### 2026-12-13 · I-S · The `ropen` row keeps the raised floor's receipt past the boot (WAL lead 88; codex-1 #92 7682113143)
+
+- **Defect:** since lead 82 (codex-1 7681996502) the open leaves the floor where it is and the `ropen` row's receipt is on
+  the cap `γc`. robust-int r21's `bornROpen_run_closed` (agy-1, `6e0ae835a35`: a closed restart's run row, which can
+  start at a positive floor) reads that receipt as one on the floor `γf` at the opened index: it no longer holds.
+- **Change (codex-1's correction):**
+  1. `bornOpen_floor` takes `□ (⌜3 ≤ n⌝ → floorNz γf)` and, at `3 ≤ n`, raises the floor to the opened index `a`
+     (`mono_nat_own_update`; the raised `floorAuth` from the witness) and returns `□ (⌜3 ≤ n⌝ → monoNatLbOwn γf a)`;
+     below the boot (`n < 3`, the torn hard open at `n = 1` included) the floor is unchanged. The cap receipt stays at
+     every open.
+  2. `bornOpen_restFloor` and `bornOpen_spine` thread the witness and the conditional receipt; the two opens
+     (`bornOpenGlue_holds`, DataBornBhLinked's hard open) get the witness from the rest row's boot pin: `3 ≤ n` excludes
+     `noRecord w0` (the row's first conjunct), so the row's `¬ noRecord w0 → walSyncedPos` gives `floorNz_boot`.
+  3. `dataBodyB`'s `ropen` arm gains `□ (⌜3 ≤ n⌝ → ∀ D0, ⌜d.db = some D0⌝ → monoNatLbOwn γf (idx D0))` (I-S).
+  4. `bornROpen_run_closed`/`bornROpen_runName_closed` (agy-1's statements) are proved at this row: `bootClosed`
+     gives `3 ≤ n`, hence the receipt.
+- The hard crash still reads the cap (`bornROpen_crash`, `kbStageB_capLb`). Untrusted (defs/proof tier). No axiom,
+  trusted text or final statement moves.
+Decision: recorded (lead rules: no approval for untrusted changes).
+
+### 2026-12-14 · I-L · Let the writer record the last rest change separately from the KV effect
+
+- The combined writer link puts the rest counter above the last KV effect even for
+  a put that changes no tracked bucket. The MVCC channel close has no access to
+  the lock's counter half. The rejected close is recorded in #92, comment 7684489493.
+- Store the existing rest agreement at an effective index e at most the actual
+  effective index. Keep the KV link at the actual state. Extend the identity rows
+  across an entry only with a proof that its entire rest model is unchanged.
+  For a rest change use both halves as before. At commit the saved index m still
+  satisfies e ≤ eff ≤ m ≤ p, so the ordinary rest agreement proves the same image.
+- Decision recorded in #92, comment 7684619858 after checking the channel close
+  and commit on r28. This changes the internal writer invariant and the projection
+  used by its commit proof. No change to MVCC, the standalone I-L agreement, trust
+  assumptions or the crash theorem.
+
+### 2026-12-14 · I-L · Keep the restored HardState receipt in the Ready job
+
+- The server can send a nonempty prefix with Go's raftTerm field still zero.
+  In that case the Raft receive already knows the restored term t0 and has
+  committedAtTerm covering the prefix. rnRtOk discarded the receipt when
+  constructing the job and retained only the implication that t0 is nonzero.
+- Keep the covering receipt in the zero arm of rnRtOk for a nonempty prefix.
+  The empty prefix requires no receipt. Preserve the nonzero arm, including
+  the separate bound for the initial backend. Both real senders use
+  rnRtOk_of_hsC with their existing inputs. The apply worker can raise the
+  receipt to the actual mirror term with a witness for that term.
+- This strengthens the internal payload produced by the Raft driver. It
+  introduces no extra boot, storage or Raft assumption. Check the intermediate
+  theorem A closure for the payload definition and verify unchanged trust
+  fingerprints and unchanged etcd_robust.spec.
+
+### 2026-12-14 · I-L · Preserve the term and prefix through the apply loop
+
+- At server construction keep the exact initial Raft term in applyBuiltR
+  and srvRestartAtR / srvRestartAtRL. Fresh startup already owns zero.
+  The restart paths already identify the mirror with the restored term.
+- Before giving the driver to its worker, read the initial committed prefix
+  from nodeDriver_hardStateCommitted and return the driver unchanged.
+  In applyResRL keep the floor t0 and evidence of a commit at the current
+  mirror covering the delivered prefix. An empty zero seed needs no receipt.
+- Raise the job receipt using rnRtOk_cover on normal and snapshot updates.
+  An empty ordinary job skips SetRaftTerm and retains the previous proof.
+  The bound is for the delivered log. It says nothing about the relative
+  order of a restored database and the last synced WAL commit.
+- No new external premise or trusted row intended. Compare theorem A,
+  the final theorem, and the existing trust fingerprints.
+
+### 2026-12-14 · I-L · Keep the installed predicate through ApplyLeasePrimary
+
+- The lease-primary context in the fresh server receives a hooked backend
+  at the installed rest-bucket predicate. ApplyLeasePrimary.spec fixed
+  that predicate to True, which cannot be obtained by weakening isBackendS.
+- The claim read and write are on Meta, outside the rest buckets by ciKeys.
+  The method can return the same rest-bucket resource at unlock. Its
+  ForceCommit call can use the installed predicate too.
+- Quantify over PrW in ApplyLeasePrimary.spec and its claim-range helper.
+  Keep the existing NewUberApplier caller at the default until the selected
+  context supplies its own predicate. No change to the claim or lease mode.
+- Decision recorded for W02, #92 comments 7686091467, 7686152043 and
+  7686172083. Check the ordinary caller, generated link and trust reports.
