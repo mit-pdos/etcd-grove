@@ -73,10 +73,12 @@ theorem ilCommitR_split (γr : ReadNames) (k0 : Nat) (γls : GName) (n0 : Nat) (
   iexact Hc
 
 /-- I-L. A link that lends its live counter and accepts it back at the
-same state certifies the commit. The boot case uses only the shared
+same state certifies the commit. Its rest rows can start earlier than
+the last KV effect. The boot case uses only the shared
 counter in `consLk`, so the link's own boot resource stays intact. -/
 theorem il_commitW_at (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (L : TLink GF)
-    (hL : ∀ s, L.IL γ.ph s ⊢ ilLk γr k0 γ.ph.ls s ∗ (ilLk γr k0 γ.ph.ls s -∗ L.IL γ.ph s))
+    (hL : ∀ s, L.IL γ.ph s ⊢ ∃ e : w64, ⌜uint.Z e ≤ uint.Z s.eff⌝ ∗
+      ilLk γr k0 γ.ph.ls {s with eff := e} ∗ (ilLk γr k0 γ.ph.ls {s with eff := e} -∗ L.IL γ.ph s))
     (v : GMap GoString backend.BktData) :
     srvRaftLogInv (GF := GF) γr.raft ∗ srvPr γr k0 γ.ph.ls v ⊢
       commitLkW γ L (ilCommitR γr k0 γ.ph.ls (uint.nat γ.ph.m0.1) v) := by
@@ -103,8 +105,9 @@ theorem il_commitW_at (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (L : TLink 
       unfold commitOk at hok; rw [Hp] at hok; exact uint_Z_inj.mp (by omega)
     iright; iexists A; iframe HA; ipureintro; exact ⟨hag.2.symm, by rw [hm], hrA⟩
   · -- the live part: `il_commit`
-    icases hL s $$ Hl with ⟨Hl, Hclose⟩
-    icases il_commit γr k0 γ.ph.ls s m hpd hok v $$ [$Hinv $Hpr $Hl] with ⟨Hpr, Hl, Hc⟩
+    icases hL s $$ Hl with ⟨%e, %he, Hl, Hclose⟩
+    have hm : commitOk {s with eff := e} m := ⟨Int.le_trans he hok.1, hok.2⟩
+    icases il_commit γr k0 γ.ph.ls {s with eff := e} m hpd hm v $$ [$Hinv $Hpr $Hl] with ⟨Hpr, Hl, Hc⟩
     imodintro
     isplitl [Hl Hclose]
     · iunfold consLk; iright; iframe Hbe; iapply Hclose $$ Hl
@@ -121,6 +124,9 @@ theorem il_commitW (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb : GName) 
   intro s
   rw [ilTLink_IL]
   iintro Hl
+  iexists s.eff
+  isplitr
+  · ipureintro; exact Int.le_refl _
   iframe Hl
   iintro Hl
   iexact Hl
