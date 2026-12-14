@@ -2,9 +2,6 @@
 I-L. **The run consumer's side of the saved post-lock hook** (post-25, #92 7695938021, mismatch 2): the run
 of the hook at `applyThreadQ γ q` and `□ srvCITriple` (the saved restart path's `HkS`), the analogue of
 `hookSpec_runOpt` (`InvApplier.lean`) whose contract `hookSpec` takes `□ srvCITriple0`.
-* `savedHookQReq q γ ci cl TM γw f`: what the run needs of the saved hook, stated here until agy-1's
-  `savedHookQ` (`CISaved.lean`, branch `agy-sliceb-cut2`) lands: the same triple, word for word, so that
-  `savedHookQ q … f ⊢ savedHookQReq q … f` is `iintro #H; iexact H` (or `rfl` after unfolding both).
 * `savedHookQ_runQ` / `savedHookQ_runOpt`: the run, at a fixed share or at `applyThreadOpt γ qo` with
   `qo.getD (1/2) = q`; generic in the lock data `TM` (at the saved instance `rtMeta cl tag π γB P (Ir γB) (Q γB)`,
   the installed `Ir` and `Q` go through unchanged).
@@ -33,36 +30,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- I-L. What the run consumer needs of the saved post-lock hook at the share `q`: `hookSpec`'s triple at
-`applyThreadQ γ q` (no share binder) and `□ srvCITriple` (with `srvRtCert`) in place of `□ srvCITriple0`.
-The body of agy-1's `savedHookQ` (pending); the explicit hypothesis of the saved run until it lands. -/
-def savedHookQReq (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (γw : GName)
-    (f : val) : IProp GF :=
-  iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (rv : backend.RView),
-    {{ batchLockInv γ TM ∗ applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
-        lendHalf γw false ∗
-        ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
-          uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗
-        □ srvCITriple cl i t rt ∗
-        ⌜γ.rd = true → b = interface.mkOk (go.GoType.PointerType
-          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }}
-      (App (Val f) (Val #()))
-    {{ RET #(); hookDone γ TM ∗ applyThreadQ γ q { st with k := i, pending := true } ∗
-        ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
-        rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }})
-
-instance savedHookQReq_persistent (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
-    (γw : GName) (f : val) : Persistent (savedHookQReq (GF := GF) q γ ci cl TM γw f) := by
-  unfold savedHookQReq; infer_instance
-
-/-- I-L. **The saved hook's run at the share `q`** (`hookSpec_runOpt` at `savedHookQReq` and `srvCITriple`): for a
+/-- I-L. **The saved hook's run at the share `q`** (`hookSpec_runOpt` at `savedHookQ` and `srvCITriple`): for a
 caller holding the batch lock of the backend `d`, at `γ.rd = true` the run lends the holder's read
 (`BL = apply.bkRd d`); at `γ.rd = false` nothing is lent and any `BL` is framed through. -/
 theorem savedHookQ_runQ (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (lw : GName)
     (f : GoFunc) (d : mvcc.KBReal) (st : ApplyState) (i t rt : w64) (b : GoInterface) (U : IProp GF)
     (BL : Loc → backend.RView → IProp GF) (hf : f ≠ func.nil)
     (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d) :
-    savedHookQReq q γ ci cl TM lw #f ⊢
+    savedHookQ q γ ci cl TM lw #f ⊢
       mvcc.api.hookRun (batchLockInv γ TM) f
         iprop(applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
           ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
@@ -74,7 +49,7 @@ theorem savedHookQ_runQ (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM
   · iintro #Hhook
     iapply mvcc.api.hookRun_lend
     iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ hf)
-    iunfold savedHookQReq at Hhook
+    iunfold savedHookQ at Hhook
     ihave #Hh := Hhook $$ %st %i %t %rt %b %Loc.null %Loc.null %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
     rw [rdHeld_false γ γ.ph.bn γ.ph.bP Loc.null Loc.null _ hr]
     imodintro
@@ -94,7 +69,7 @@ theorem savedHookQ_runQ (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM
     subst hBL
     rw [mvcc.api.hookRun_some _ _ _ _ _ hf]
     iintro #Hhook
-    iunfold savedHookQReq at Hhook
+    iunfold savedHookQ at Hhook
     iintro !> %rtx %rv %Φ !> ⟨HP, ⟨Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩, Hbl⟩ HΦ
     ihave #Hh := Hhook $$ %st %i %t %rt %b %d.be %rtx %rv
     rw [rdHeld_true γ γ.ph.bn γ.ph.bP d.be rtx rv hr, hn, hp]
@@ -113,7 +88,7 @@ theorem savedHookQ_runOpt (q : Qp) (qo : Option Qp) (hq : qo.getD (1 : Qp).half 
     (f : GoFunc) (d : mvcc.KBReal) (st : ApplyState) (i t rt : w64) (b : GoInterface) (U : IProp GF)
     (BL : Loc → backend.RView → IProp GF) (hf : f ≠ func.nil)
     (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d) :
-    savedHookQReq q γ ci cl TM lw #f ⊢
+    savedHookQ q γ ci cl TM lw #f ⊢
       mvcc.api.hookRun (batchLockInv γ TM) f
         iprop(applyThreadOpt γ qo st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
           ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
