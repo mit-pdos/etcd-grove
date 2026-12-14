@@ -66,14 +66,15 @@ case of `run`'s expiry arm (`srvRevokeOpen`; the expiry stage's Part X-a, 2026-1
 `cp = nil`, so it covered no call. Until the plan's S2–S4, 2026-11-05, also in a granting mode the open case of a granting
 cluster's snapshot job, `srvGrantOpen`.) At `m = none` exactly the premises `NewServer.specG`
 stated inline until 2026-11-04. -/
-@[no_expose] def lease.bootCfg (lm : lease.Mode) (m : lease.Mode) (on : Bool) : Prop :=
-  lm = m ∧ (on = true → m = .revocable → lease.leasesNoExpiry) ∧ (m = .mono → lease.leasesNoExpiry) ∧
+@[no_expose] def lease.bootCfg (lm : lease.Mode) (m : lease.Mode) (on : Bool)
+    (N : Prop := lease.leasesNoExpiry) : Prop :=
+  lm = m ∧ (on = true → m = .revocable → N) ∧ (m = .mono → N) ∧
     (m = .revocable → srvRevokeLevels (GF := GF) ∧ srvRevokeOpen (GF := GF) (hG := hG))
 
 /-- `lease.bootCfg` for a cluster that grants no lease (every non-granting example), in either auth
 mode. -/
-theorem lease.bootCfg_none (lm : lease.Mode) (on : Bool) (hlm : lm = .none) :
-    lease.bootCfg (GF := GF) lm .none on := by
+theorem lease.bootCfg_none (lm : lease.Mode) (on : Bool) (hlm : lm = .none) {N : Prop} :
+    lease.bootCfg (GF := GF) lm .none on N := by
   unfold lease.bootCfg
   subst hlm
   refine ⟨rfl, ?_, ?_, ?_⟩
@@ -84,8 +85,8 @@ theorem lease.bootCfg_none (lm : lease.Mode) (on : Bool) (hlm : lm = .none) :
 /-- `lease.bootCfg` for a cluster that grants monotone leases (`examples/etcd/leasegrant`), in either
 auth mode (auth-lease S3c: until then auth off), no lease expiring during the run. -/
 theorem lease.bootCfg_mono (lm : lease.Mode) (on : Bool) (hlm : lm = .mono)
-    (hne : lease.leasesNoExpiry) :
-    lease.bootCfg (GF := GF) lm .mono on := by
+    {N : Prop} (hne : N) :
+    lease.bootCfg (GF := GF) lm .mono on N := by
   unfold lease.bootCfg
   subst hlm
   refine ⟨rfl, ?_, fun _ => hne, ?_⟩
@@ -95,14 +96,14 @@ theorem lease.bootCfg_mono (lm : lease.Mode) (on : Bool) (hlm : lm = .mono)
 /-- **The KV names' mode is the mode** (X7 option (iii); until then `lease.bootCfg_lg`, the grant
 flag `lg = decide (m ≠ none)`, which follows). -/
 theorem lease.bootCfg_lm {lm : lease.Mode} {m : lease.Mode} {on : Bool}
-    (h : lease.bootCfg (GF := GF) lm m on) : lm = m := h.1
+    {N : Prop} (h : lease.bootCfg (GF := GF) lm m on N) : lm = m := h.1
 
 /-- **What the auth mode takes from `lease.bootCfg`** (`NewServer`'s grant guard, `srvGrantGuard`;
 auth-lease S3c, 2026-11-15, in place of `bootCfg_auth`'s "auth on grants no lease"): in a granting
 cluster with auth on, no lease expires. -/
 theorem lease.bootCfg_noExpiry {lm : lease.Mode} {m : lease.Mode} {on : Bool}
-    (h : lease.bootCfg (GF := GF) lm m on) (hon : on = true) (hg : lm ≠ .none) :
-    lease.leasesNoExpiry := by
+    {N : Prop} (h : lease.bootCfg (GF := GF) lm m on N) (hon : on = true) (hg : lm ≠ .none) :
+    N := by
   obtain ⟨hlm, hr, hmono, -⟩ := h
   subst hlm
   cases hc : lm with
@@ -113,7 +114,7 @@ theorem lease.bootCfg_noExpiry {lm : lease.Mode} {m : lease.Mode} {on : Bool}
 /-- **The running server's lease premise from the boot slot** (`NewServer`'s construction premise
 for `start` and `run`, `srvBuilt`'s `%Hslg`): `lease.runCfg` at the same KV mode and mode. -/
 theorem lease.bootCfg_run {lm : lease.Mode} {m : lease.Mode} {on : Bool}
-    (h : lease.bootCfg (GF := GF) lm m on) : lease.runCfg (GF := GF) lm m := by
+    {N : Prop} (h : lease.bootCfg (GF := GF) lm m on N) : lease.runCfg (GF := GF) lm m N := by
   unfold lease.bootCfg at h
   unfold lease.runCfg
   obtain ⟨hlg, -, hmono, hrev⟩ := h
@@ -124,8 +125,8 @@ theorem lease.bootCfg_run {lm : lease.Mode} {m : lease.Mode} {on : Bool}
 with auth on, in the revocable mode no lease expires; until then `on = true → m = none`) (until
 2026-11-12 also the lessor's checkpointer's `ckptEffectsOk`). -/
 theorem lease.bootCfg_of_run {lm : lease.Mode} {m : lease.Mode} {on : Bool}
-    (h : lease.runCfg (GF := GF) lm m) (hon : on = true → m = .revocable → lease.leasesNoExpiry) :
-    lease.bootCfg (GF := GF) lm m on := by
+    {N : Prop} (h : lease.runCfg (GF := GF) lm m N) (hon : on = true → m = .revocable → N) :
+    lease.bootCfg (GF := GF) lm m on N := by
   unfold lease.runCfg at h
   unfold lease.bootCfg
   obtain ⟨hlg, hmono, hrev⟩ := h

@@ -81,11 +81,11 @@ theorem lessorOk_of_lessorInv
     (hDemote : lease.lessor.Demote.spec (GF := GF) (hG := hG))
     (hExp : lease.lessor.ExpiredLeasesC.spec (GF := GF) (hG := hG))
     (hb : threadBound GF ≤ 2 ^ 30 - 1) (hr : receiptBound GF ≤ 2 ^ 48)
-    (lp : Loc) (γl : GName) (γk : KVNames) (lg on : Bool) :
+    (lp : Loc) (γl : GName) (γk : KVNames) (lg on : Bool) (N : Prop := lease.leasesNoExpiry) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
-      lease.lessorInv lp γl ∗ lease.lessorCfg lp ∗ lease.lessorExpiredC lp (srvGrantGuard lg on) ∗
+      lease.lessorInv lp γl ∗ lease.lessorCfg lp ∗ lease.lessorExpiredC lp (srvGrantGuard lg on N) N ∗
       lease.lessorRdPool γl ⊢
-      lessorOk γk lg on (lease.lessorIface lp) := by
+      lessorOk γk lg on (lease.lessorIface lp) N := by
   iintro ⟨#Hpkg, #Hinv, #Hcfg, #Hexp, #Hpool⟩
   iunfold lessorOk
   iexists (interface.mk (go.GoType.PointerType lease.lessor.ty) #lp)
@@ -151,7 +151,7 @@ theorem lessorOk_of_lessorInv
       ipureintro; rfl
   isplitr
   · iintro !> %Φ !> - HΦ
-    iapply (hExp lp (srvGrantGuard lg on) lease.leasesNoExpiry) $$ []
+    iapply (hExp lp (srvGrantGuard lg on N) N) $$ []
     · iframe #
     iintro %c !> ⟨%γc, #Hb⟩
     iapply HΦ

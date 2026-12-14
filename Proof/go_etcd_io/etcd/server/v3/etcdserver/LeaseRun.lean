@@ -81,17 +81,17 @@ need (`srvRevokeLevels`, revoke-open Q1 (a2), 2026-11-06). (Until the plan's S2�
 every lease mode.) The server's inner predicates carry `∃ m, lease.runCfg lm m`
 (`lease.runCfg_none`, `lease.runCfg_mono` and `lease.runCfg_revocable` give it; `_noExpiry`,
 `_revoke`, `_lm` and `LeaseApi.lean`'s `lease.bootCfg_of_run` use it). -/
-@[no_expose] def lease.runCfg (lm : lease.Mode) (m : lease.Mode) : Prop :=
-  lm = m ∧ (m = .mono → lease.leasesNoExpiry) ∧
+@[no_expose] def lease.runCfg (lm : lease.Mode) (m : lease.Mode) (N : Prop := lease.leasesNoExpiry) : Prop :=
+  lm = m ∧ (m = .mono → N) ∧
     (m = .revocable → srvRevokeLevels (GF := GF) ∧ srvRevokeOpen (GF := GF) (hG := hG))
 
 /-- `lease.runCfg` for a cluster that grants no lease. -/
-theorem lease.runCfg_none : lease.runCfg (GF := GF) .none .none := by
+theorem lease.runCfg_none {N : Prop} : lease.runCfg (GF := GF) .none .none N := by
   unfold lease.runCfg
   refine ⟨rfl, ?_, ?_⟩ <;> intro h <;> cases h
 
 /-- `lease.runCfg` for a cluster that grants monotone leases: no lease expiring during the run. -/
-theorem lease.runCfg_mono (hne : lease.leasesNoExpiry) : lease.runCfg (GF := GF) .mono .mono := by
+theorem lease.runCfg_mono {N : Prop} (hne : N) : lease.runCfg (GF := GF) .mono .mono N := by
   unfold lease.runCfg
   refine ⟨rfl, fun _ => hne, ?_⟩
   intro h; cases h
@@ -99,24 +99,24 @@ theorem lease.runCfg_mono (hne : lease.leasesNoExpiry) : lease.runCfg (GF := GF)
 /-- `lease.runCfg` for a cluster that grants revocable leases: the level bound and the open case of
 the expiry arm. -/
 theorem lease.runCfg_revocable (hlev : srvRevokeLevels (GF := GF))
-    (hrev : srvRevokeOpen (GF := GF) (hG := hG)) :
-    lease.runCfg (GF := GF) .revocable .revocable := by
+    (hrev : srvRevokeOpen (GF := GF) (hG := hG)) {N : Prop} :
+    lease.runCfg (GF := GF) .revocable .revocable N := by
   unfold lease.runCfg
   refine ⟨rfl, ?_, fun _ => ⟨hlev, hrev⟩⟩
   intro h; cases h
 
 /-- **The KV names' mode is the mode** (X7 option (iii); until then `lease.runCfg_lg`). -/
-theorem lease.runCfg_lm {lm : lease.Mode} {m : lease.Mode} (h : lease.runCfg (GF := GF) lm m) :
+theorem lease.runCfg_lm {lm : lease.Mode} {m : lease.Mode} {N : Prop} (h : lease.runCfg (GF := GF) lm m N) :
     lm = m := h.1
 
 /-- **What `run`'s expiry arm takes from `lease.runCfg` in the monotone mode**: no lease expires
 during the run (against the expired slice's `¬ leasesNoExpiry`: the arm is dead). -/
-theorem lease.runCfg_noExpiry {lm : lease.Mode} (h : lease.runCfg (GF := GF) lm .mono) :
-    lease.leasesNoExpiry := h.2.1 rfl
+theorem lease.runCfg_noExpiry {lm : lease.Mode} {N : Prop} (h : lease.runCfg (GF := GF) lm .mono N) :
+    N := h.2.1 rfl
 
 /-- **What `run`'s expiry arm takes from `lease.runCfg` in the revocable mode**: the level bound
 (`srvRevokeLevels`) and the open case (`srvRevokeOpen`, opened by `srvRevokeOpen_spec`). -/
-theorem lease.runCfg_revoke {lm : lease.Mode} (h : lease.runCfg (GF := GF) lm .revocable) :
+theorem lease.runCfg_revoke {lm : lease.Mode} {N : Prop} (h : lease.runCfg (GF := GF) lm .revocable N) :
     srvRevokeLevels (GF := GF) ∧ srvRevokeOpen (GF := GF) (hG := hG) := h.2.2 rfl
 
 end runCfg

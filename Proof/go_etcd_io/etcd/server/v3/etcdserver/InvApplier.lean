@@ -662,19 +662,19 @@ monotone mode's receive is dead by `lease.runCfg_noExpiry` and the revocable mod
 It takes the grant flag `lg`, not the mode: the guard is the lessor's, whose callers (`NewServer`,
 the server's field predicates through `E.lg`) have the flag, and the mode is `lg`'s refinement
 only where the expiry arm needs it (`run`, from `lease.runCfg`). -/
-def srvGrantGuard (lg on : Bool) : w64 → IProp GF :=
-  fun _ => iprop(⌜lg = true ∧ (on = true → lease.leasesNoExpiry)⌝)
+def srvGrantGuard (lg on : Bool) (N : Prop := lease.leasesNoExpiry) : w64 → IProp GF :=
+  fun _ => iprop(⌜lg = true ∧ (on = true → N)⌝)
 
-instance srvGrantGuard_persistent (lg on : Bool) (id : w64) :
-    Persistent (srvGrantGuard (GF := GF) lg on id) := by
+instance srvGrantGuard_persistent (lg on : Bool) (N : Prop) (id : w64) :
+    Persistent (srvGrantGuard (GF := GF) lg on N id) := by
   unfold srvGrantGuard; infer_instance
 
 omit package_sem in
 /-- (the lease-expiry plan's X1) **An expired slice meets the guard**: the cluster grants leases and,
 with auth on, no lease expires (the slice is non-empty). -/
-theorem srvGrantGuard_expired (lg on : Bool) (ls : GoSlice) :
-    lease.expiredLeases (srvGrantGuard (GF := GF) lg on) ls ⊢
-      ⌜lg = true ∧ (on = true → lease.leasesNoExpiry)⌝ := by
+theorem srvGrantGuard_expired (lg on : Bool) (ls : GoSlice) {N : Prop} :
+    lease.expiredLeases (srvGrantGuard (GF := GF) lg on N) ls ⊢
+      ⌜lg = true ∧ (on = true → N)⌝ := by
   unfold lease.expiredLeases srvGrantGuard
   iintro ⟨%ps, %Hne, -, Hps⟩
   obtain ⟨p, ps', rfl⟩ := List.exists_cons_of_ne_nil Hne
@@ -684,11 +684,11 @@ theorem srvGrantGuard_expired (lg on : Bool) (ls : GoSlice) :
 omit package_sem in
 /-- (auth-lease S3c) **An expired slice delivered with `¬ leasesNoExpiry` (the lessor's `expiredC`
 payload) is of a granting cluster with auth off**: `run`'s expiry arm's auth-off fact. -/
-theorem srvGrantGuard_expired_off (lg on : Bool) (ls : GoSlice) :
-    iprop(⌜¬ lease.leasesNoExpiry⌝ ∗ lease.expiredLeases (srvGrantGuard (GF := GF) lg on) ls) ⊢
+theorem srvGrantGuard_expired_off (lg on : Bool) (ls : GoSlice) {N : Prop} :
+    iprop(⌜¬ N⌝ ∗ lease.expiredLeases (srvGrantGuard (GF := GF) lg on N) ls) ⊢
       ⌜lg = true ∧ on = false⌝ := by
   iintro ⟨%Hnx, Hls⟩
-  ihave %Hg := srvGrantGuard_expired lg on ls $$ Hls
+  ihave %Hg := srvGrantGuard_expired lg on ls (N := N) $$ Hls
   ipureintro
   refine ⟨Hg.1, ?_⟩
   cases h : on
@@ -825,7 +825,7 @@ server's pins (`srvWPins_wpL`). (S7c of the promise ghost, rulings #84 760283378
 reached (`lease.reachedBy X`) or a non-positive one, and, in the class `xS3` at the no-expiry bit `false` (`lease.lessorNx γl false`; nx, D1, until 2026-12-11 `xS3 ∧ ¬ leasesNoExpiry`), the new epoch's start
 recorded at or after it (`lease.epochRec`). (#90 pg86, W4, ledger pg86) And the caller's start pin's fact of the new
 epoch from that record (`lease.lessorWs`; the server's from `srvWPins`, `srvWPins_ws`). -/
-def lessorOk (γk : KVNames) (lg on : Bool) (l : GoInterface) : IProp GF :=
+def lessorOk (γk : KVNames) (lg on : Bool) (l : GoInterface) (N : Prop := lease.leasesNoExpiry) : IProp GF :=
   iprop(∃ li : GoInterfaceOk, ⌜l = GoInterface.ok li⌝ ∗
     □ (∀ (d : w64) (γl : GName) (ε n : Nat) (q : Qp) (L : List w64) (X : Rat),
       {{ threadTok ∗ lessorEpoch γk l γl ε ∗ ⌜ε < n⌝ ∗ ⌜0 ≤ sint.Z d ∧ sint.Z d ≤ config.leaseDMax⌝ ∗
@@ -840,13 +840,13 @@ def lessorOk (γk : KVNames) (lg on : Bool) (l : GoInterface) : IProp GF :=
       {{ RET #(); lessorEpochO γk l oγ ∗ ∀ (γl : GName) (ε : Nat), ⌜oγ = some (γl, ε)⌝ -∗ lease.epochEnded γl ε }}) ∗
     □ ({{ True }} (App (Val #(methods li.ty go!"ExpiredLeasesC" li.v)) (Val #()))
       {{ (c : GoChan), RET #c; ∃ γc : ChanNames,
-        isChanBag γc c (V := GoSlice) (fun ls => iprop(⌜¬ lease.leasesNoExpiry⌝ ∗
-          lease.expiredLeases (srvGrantGuard lg on) ls)) }}) ∗
+        isChanBag γc c (V := GoSlice) (fun ls => iprop(⌜¬ N⌝ ∗
+          lease.expiredLeases (srvGrantGuard lg on N) ls)) }}) ∗
     (∃ (lp : Loc) (γl : GName), ⌜li = interface.mk (go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty) #lp⌝ ∗
       lease.lessorInv lp γl ∗ lease.lessorRdPool γl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝))
 
-instance lessorOk_persistent (γk : KVNames) (lg on : Bool) (l : GoInterface) :
-    Persistent (lessorOk (GF := GF) γk lg on l) := by
+instance lessorOk_persistent (γk : KVNames) (lg on : Bool) (l : GoInterface) (N : Prop) :
+    Persistent (lessorOk (GF := GF) γk lg on l N) := by
   unfold lessorOk; infer_instance
 
 /-- **The apply thread's right to `s.forceDiskSnapshot`** (D14i, 2026-10-17): what the applier's
