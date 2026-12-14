@@ -56223,6 +56223,17 @@ The swap must first rebind PrB as in 7687128068.
   `applyAll.specSnapM` (zeldovich-4 post-16). Defaults are the old statements.
 - **Decision:** codex-1 #92 7691601600, recorded before the edits.
 
+### 2026-12-14 · I-L · The snapshot helpers at the new backend's predicate: `PrNew` on `snap_applyKV`, `kvAuthM_snap`, `snap_srvRest` (zeldovich-4; codex-1 #92 7691879372)
+
+- Amends: the two entries above ("Agreement-only snapshot arm", "The snapshot arm's raw-map predicate"), toward the
+  inner walk's post at the installed backend's predicate.
+- **Change (`z4-join-snapq/2026-12-14`; untrusted defs-tier lemmas, `SnapApplyKV.lean`, `SnapApplyRest.lean` only):**
+  a trailing `(PrNew : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))` on the three helpers, passed as
+  `snapE`'s `Pr` (the replacement environment's `PrB`) throughout their statements and proofs. Names kept, no new
+  specializations; at the default each is its old statement.
+- **Untrusted / Reach:** no spec or trusted text; zero-axiom-reach rerun (zeldovich-4 post-17).
+- **Decision:** codex-1 #92 7691879372, recorded before the edits.
+
 ### 2026-12-14 — Fresh member initial quarter share: producer-consumer connection (`m1/FreshShareSel.lean`, #92 7689713610)
 
 - **Why:** On a fresh start, `FreshBuiltRF.builtRF_of_fresh`, `NewServerFreshHandover`, and `RealWalkLinked` still start at `qo = none` (`applyThread` at `1/2`), with `DataBornBackend` opening the first backend in `openSeedMd` (`owner = none`, no `pendingGuard`). Dropping/framing the unused `1/4` at `Start` is unsound through the first live snapshot replacement because retirement (`writer_pending_sync` / `bornInstall_openCommit`) must retire `srvLive ρ0` and retrieve `ghostVar γA.cur (1/4) γA.ph` from the outgoing backend's `cmtInvLastR` to reassemble full `applyThread` for the replacement `SetBackend`.
