@@ -10,6 +10,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyRec
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EntryLinkOps
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BatchWrites
+
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -54,7 +56,8 @@ theorem keepsRestE_kind {m : EntryModel} {rq : apply.IRRModel} (ht : m.typ = W32
 /-- (I-L) **The steps of a normal entry at a link** (the installed writer's in `m1/WriterNormalLinked.lean`): the
 entry's KV target read at the link (`srvNxT_entry`'s), and, for an entry that leaves the rest image alone
 (`keepsRestE`), the skip (`skip_done_srv`'s) and the hook's close (`hookClose_srv`'s). -/
-structure NormalLinkOps (links : ReadNames → Nat → GName → TLink GF) (qo : Option Qp := none) : Prop where
+structure NormalLinkOps (links : ReadNames → Nat → GName → TLink GF) (qo : Option Qp := none) (loan : Bool := false) : Prop where
+  move : ∀ (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (lw : GName), lkMoveK γ (links γr k0 lw) iprop(True)
   nxT : ∀ (γ : ApplyNames) (st : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
     (A : List EntryModel) (m : EntryModel)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
@@ -78,7 +81,9 @@ structure NormalLinkOps (links : ReadNames → Nat → GName → TLink GF) (qo :
     (hk : keepsRestE m)
     (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
     -- (2026-12-14, #92 7705547907) not a lease-primary entry: the claim slot's identity move
-    (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A),
+    (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A)
+    (hrev : loan = true → crevOf γr.kv (A ++ [m]) = crevOf γr.kv A)
+    (hTM : loan = true → ∀ mm, TM mm ⊢ batchWrites γw γ.ph.q γ.ph.m0.1 ∗ (batchWrites γw γ.ph.q γ.ph.m0.1 -∗ TM mm)),
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗
       (hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
@@ -109,12 +114,24 @@ structure NormalLinkOps (links : ReadNames → Nat → GName → TLink GF) (qo :
     (hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
       uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
     (hk : keepsRestE m)
-    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) (hcS : kvClaim γr.kv (A ++ [m]) = c + W64 1),
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) (hcS : kvClaim γr.kv (A ++ [m]) = c + W64 1)
+    (row : MetaCI → IProp GF)
+    (hrev : loan = true → crevOf γr.kv (A ++ [m]) = crevOf γr.kv A)
+    (hTM : loan = true → ∀ mm, row mm ⊢ batchWrites γw γ.ph.q γ.ph.m0.1 ∗ (batchWrites γw γ.ph.q γ.ph.m0.1 -∗ row mm)),
     iprop(inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ∗ srvLatePub γw γr E ∗
-      srvRLogLb γr.raft (A ++ [m])) ⊢ unbumpWit γw -∗ dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) -∗
+      srvRLogLb γr.raft (A ++ [m])) ⊢ ∀ mm, row mm -∗ unbumpWit γw -∗ dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) -∗
       applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
-      applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗ unbumpWit γw ∗
+      row mm ∗ applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗ unbumpWit γw ∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1)
+
+theorem NormalLinkOps.advance {links : ReadNames → Nat → GName → TLink GF} {qo : Option Qp} {loan : Bool}
+    (ops : NormalLinkOps links qo loan) (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (lw : GName)
+    (s : ApplyState) (i : w64) :
+    lkStep γ (links γr k0 lw) iprop(True) s { s with k := i } := by
+  unfold lkStep
+  iintro H
+  icases ops.move γ γr k0 lw s i $$ H with ⟨-, HL⟩
+  imodintro; iexact HL
 
 /-- A cluster save leaves the lease bucket (its writes are to `cluster` and `members`). -/
 theorem restAfter_lookup_lease (rq : apply.IRRModel) (v3 : Bool) (r : apply.RestM) :
@@ -151,7 +168,7 @@ theorem restAfter_bk_of_leased {rq : apply.IRRModel} {v3 : Bool} {f : w64 → w6
 `m1/WriterNormalLinked.lean`, `writerCluster_close`): the one close of the cluster buckets at the link's write
 protocol `prs`, and the skip of a save that changed nothing (its rest image's buckets unchanged). -/
 structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
-    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (qo : Option Qp := none) : Prop where
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (qo : Option Qp := none) (loan : Bool := false) : Prop where
   close : ∀ (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
     (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
@@ -160,7 +177,8 @@ structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
     (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64)
-    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0),
+    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0)
+    (hTM : loan = true → ∀ mm, TM mm ⊢ batchWrites γw γ.ph.q γ.ph.m0.1 ∗ (batchWrites γw γ.ph.q γ.ph.m0.1 -∗ TM mm)),
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ∗
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
