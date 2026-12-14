@@ -25,17 +25,19 @@ variable [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- Keep the phase key and its withdrawal together, even when the scheduler
 does not know the generation of the current backend. -/
-def SnapshotRow.timerOwn (p : GName) (γ : MvccName) (d : mvcc.KBReal) : IProp GF :=
-  iprop(∃ ρ g : GName, ghostVar p (1 : Qp).half ρ ∗ TimerSlot.observing γ d g ∗
+def SnapshotRow.timerOwn (p : GName) (γ : MvccName) (d : mvcc.KBReal)
+    (q : Qp := (1 : Qp).half) : IProp GF :=
+  iprop(∃ ρ g : GName, ghostVar p q ρ ∗ TimerSlot.observing γ d g ∗
     (∀ N : CoPset, ⌜↑SnapshotRow.timerN ⊆ N⌝ -∗ ⌜↑mvccN ⊆ N⌝ -∗ srvRetired ρ -∗
       TimerSlot.observing γ d g ={N}=∗ srvShareQ γ d))
 
-abbrev SnapshotRow.installed (p : GName) (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG)) :
+abbrev SnapshotRow.installed (p : GName) (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
+    (q : Qp := (1 : Qp).half) :
     SnapshotRow (GF := GF) where
-  own := SnapshotRow.timerOwn p
+  own := fun γ d => SnapshotRow.timerOwn p γ d q
   carry := fun _ => iprop(True)
   be := fun s E lw => iprop(srvBeOwnLent s E lw ∗ ∃ d : mvcc.KBReal,
-    ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ SnapshotRow.timerOwn p E.γ d)
+    ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ SnapshotRow.timerOwn p E.γ d q)
   view := by
     intro s E lw
     refine ⟨?_, ?_⟩
@@ -64,8 +66,8 @@ abbrev SnapshotRow.installed (p : GName) (hSnap : backend.backend.Snapshot.spec 
 
 /-- Shutdown can observe the stopped writer without retiring its timer. -/
 theorem SnapshotRow.stopInstalled (p : GName) (kv : GoInterface) (γ : MvccName)
-    (d : mvcc.KBReal) (P : IProp GF) :
-    srvApi.stopWith kv γ d P iprop(SnapshotRow.timerOwn p γ d ∗
+    (d : mvcc.KBReal) (P : IProp GF) (q : Qp := (1 : Qp).half) :
+    srvApi.stopWith kv γ d P iprop(SnapshotRow.timerOwn p γ d q ∗
       mvccBackend γ srvWindowShare (etcdStorage d) P) := by
   intro D Φ
   iintro ⟨Hmv, ⟨Hown, HB⟩, Hsv, HAU⟩
