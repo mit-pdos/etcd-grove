@@ -900,7 +900,10 @@ def tmFreezeLaw (cl : Cluster) (TMs : TMFam GF) (CIP : GName → GName → w64 �
   schema.bucket.Name.spec (GF := GF) (hG := hG) →
   schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG) →
   ∀ (Rw : TRow GF) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams) (W : IProp GF)
-    (b bh lgh : Loc), ciKeys P → storage.hooksParams P → ∀ (s : ApplyState), s.pending = false →
+    (b bh lgh : Loc), ciKeys P →
+    P.hk go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true →
+    storage.hooksParams P → ∀ (s : ApplyState), s.pending = false →
   ∀ (Lk : TLink GF) (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF)
     (qo : Option Qp),
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
@@ -922,7 +925,7 @@ def tmFreezeLaw (cl : Cluster) (TMs : TMFam GF) (CIP : GName → GName → w64 �
 theorem tmFreezeLaw_default (cl : Cluster) (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
     (hCP : ∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt) :
     tmFreezeLaw (GF := GF) (hG := hG) cl (@metaTMR _ _ _ _ _ cl) CIP :=
-  fun hOn hSave hPut hUR hID hName hSafe Rw γA ci γ P W b bh lgh hP hH s hps Lk Pr Hk qo =>
+  fun hOn hSave hPut hUR hID hName hSafe Rw γA ci γ P W b bh lgh hP _hc hH s hps Lk Pr Hk qo =>
     commitReq_freezeAt (Rw := Rw) hOn hSave hPut hUR hID hName hSafe cl γA ci γ P W b bh lgh hP hH s hps Lk Pr Hk qo
       CIP hCP
 
@@ -938,7 +941,10 @@ def tmFreezeDLaw (cl : Cluster) (TMs : TMFam GF) (CIP : GName → GName → w64 
   schema.bucket.Name.spec (GF := GF) (hG := hG) →
   schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG) →
   ∀ (Rw : TRow GF) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams) (W : IProp GF)
-    (b bh lgh : Loc), ciKeys P → storage.hooksParams P → ∀ (s : ApplyState), s.pending = false →
+    (b bh lgh : Loc), ciKeys P →
+    P.hk go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true →
+    storage.hooksParams P → ∀ (s : ApplyState), s.pending = false →
   ∀ (Lk : TLink GF) (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF)
     (qo : Option Qp),
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
@@ -961,7 +967,7 @@ def tmFreezeDLaw (cl : Cluster) (TMs : TMFam GF) (CIP : GName → GName → w64 
 theorem tmFreezeDLaw_default (cl : Cluster) (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
     (hCP : ∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt) :
     tmFreezeDLaw (GF := GF) (hG := hG) cl (@metaTMR _ _ _ _ _ cl) CIP :=
-  fun hOn hSave hPut hUR hID hName hSafe Rw γA ci γ P W b bh lgh hP hH s hps Lk Pr Hk qo =>
+  fun hOn hSave hPut hUR hID hName hSafe Rw γA ci γ P W b bh lgh hP _hc hH s hps Lk Pr Hk qo =>
     commitReqD_freezeAt (Rw := Rw) hOn hSave hPut hUR hID hName hSafe cl γA ci γ P W b bh lgh hP hH s hps Lk Pr Hk qo
       CIP hCP
 
@@ -1106,7 +1112,7 @@ theorem mergedCreate_window_replay
   icases HB with ⟨%Hk, #HB, #Hcap⟩
   -- the commit's request: the window opened (`commitReq_freeze`)
   ihave #Hreq := hFz hOn hSave hPut hUR hID hName hSafe TRow.triv γ ci B'.γB B'.P
-    (mvcc.api.mvccW gx) B'.be bh lgh hcK hhP st hok.1 Lk PrW Hk qo
+    (mvcc.api.mvccW gx) B'.be bh lgh hcK (KBReal_claimHk B') hhP st hok.1 Lk PrW Hk qo
     $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk HhkAt HB Hcap Hci Htp Hinv]
   · iframe #
   -- the apply thread's KV resources

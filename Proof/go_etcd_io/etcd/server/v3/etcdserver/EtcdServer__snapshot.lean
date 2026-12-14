@@ -329,7 +329,7 @@ theorem EtcdServer.snapshot.wp_proofLink
     icases Hkis with ⟨-, -, #Hrl, -⟩
     ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
     ihave #Hreq := hFzD γr.raft.raft.cl hOn hSave hPut hUR hID hName hSafe TRow.triv γ ci
-      B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK hhP st Hloop.1 (link γr ρ.lw) (raw γr γ.ph.ls) Hk qo
+      B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK (KBReal_claimHk B) hhP st Hloop.1 (link γr ρ.lw) (raw γr γ.ph.ls) Hk qo
       $$ [Hspkg Hbpkg Hschpkg Pcix Hbhk HhkAt HbeB0 Hcap Hcii Htp Hcinv]
     · iframe #
     ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) (applyThreadOpt γ qo st)

@@ -78,6 +78,61 @@ abbrev backend.New.specInG : Prop :=
         newOutM cfg.Path' γ P W Pk cfg.UnsafeNoFsync' Qo i0 md Pr Hk) ∨
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }}
 
+/-- `backend.newBackend.specInG` with a distinct resource `Pkh` held after the hook. -/
+abbrev backend.newBackend.specInGH : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (G : BNames → Data → IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.storage.backend.BackendConfig) (P : BParams)
+    (D : Data) (W Pk Pkh K : BNames → IProp GF)
+    (md : BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
+    (hrel : ∀ γ, Pkh γ ⊢ Pk γ),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      zapLoggerOrNil cfg.Logger' ∗
+      newFileM cfg.Path' cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
+      ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
+        sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
+      hooksOkGH G P W Pk Pkh cfg.Hooks' Pr Hk ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+        W γ ∗ Pk γ ∗ K γ ∗ kbIcMRH P W Pk Pkh (md.at i0) γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗
+        G γ D ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
+      threadTok }}
+    (App (Val (@! go_etcd_io.etcd.server.v3.storage.backend.newBackend)) (Val #cfg))
+  {{ (r : val), RET r;
+      (∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino), ⌜r = #b⌝ ∗
+        newPostKMGInH G γ P W Pk Pkh K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b cfg.Hooks' ∗
+        bFile γ cfg.Path' ∗ threadTok ∗
+        newOutMH cfg.Path' γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 md Pr Hk) ∨
+      ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }}
+
+/-- `backend.New.specInG` with a distinct resource `Pkh` held after the hook. -/
+abbrev backend.New.specInGH : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (G : BNames → Data → IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.storage.backend.BackendConfig) (P : BParams)
+    (D : Data) (W Pk Pkh K : BNames → IProp GF)
+    (md : BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
+    (hrel : ∀ γ, Pkh γ ⊢ Pk γ),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      zapLoggerOrNil cfg.Logger' ∗
+      newFileM cfg.Path' cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
+      ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
+        sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
+      hooksOkGH G P W Pk Pkh cfg.Hooks' Pr Hk ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+      (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+        W γ ∗ Pk γ ∗ K γ ∗ kbIcMRH P W Pk Pkh (md.at i0) γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗
+        G γ D ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
+      threadTok }}
+    (App (Val (@! go_etcd_io.etcd.server.v3.storage.backend.New)) (Val #cfg))
+  {{ (r : val), RET r;
+      (∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
+        ⌜r = #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)⌝ ∗
+        newPostKMGInH G γ P W Pk Pkh K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b cfg.Hooks' ∗
+        bFile γ cfg.Path' ∗ threadTok ∗
+        newOutMH cfg.Path' γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 md Pr Hk) ∨
+      ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }}
+
 end guardedBackendNew
 
 end EtcdGrove
