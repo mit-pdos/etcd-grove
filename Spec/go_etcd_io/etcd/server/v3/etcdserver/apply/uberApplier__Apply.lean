@@ -49,10 +49,10 @@ permission, `leasePrimaryKindOk`). (S5c of the promise ghost, ledger 2026-12-10 
 (`lpEv`). -/
 abbrev apply.uberApplier.Apply.spec : Prop :=
   ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : ApplierOptions) (x : apply.ApplyKV) (r : Loc)
-    (rq : IRRModel) (skip v3 : Bool) (F : mvcc.Log) (Pre Q Post : IProp GF) (rs : apply.RestM)
+    (rq : IRRModel) (skip v3 cc : Bool) (F : mvcc.Log) (Pre Q Post : IProp GF) (rs : apply.RestM)
     (T U : List w64) (cl : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
-      apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post apply.bkRd ∗
+      apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPreO cc v3 E Ch x.chain rq x.log T (fun _ => True) rs Pre Q Post apply.bkRd ∗
       apply.certPreV v3 E x.chain rq x.log ∗
       ⌜apply.rqOk E.lm x.log rq ∧ apply.dispatchOk E.authOn rq ∧
         (v3 = true → apply.cmpAdmit x.log rq)⌝ ∗
@@ -61,7 +61,7 @@ abbrev apply.uberApplier.Apply.spec : Prop :=
       apply.ltHalf E T ∗ apply.everOwn E U ∗ □ (⌜v3 = true⌝ → apply.grantFresh E rq U) ∗
       apply.revokeOwn E rq ∗
       ⌜skip = true → rq.txn.isSome = true⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
-      E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ ⌜apply.restReqOk rq rs⌝ ∗ E.RO rs ∗
+      E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ ⌜apply.restReqOk rq rs⌝ ∗ ⌜apply.ccOk cc v3 E rq⌝ ∗ E.RO rs ∗
       apply.cmpOwn E x.crev ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 ∗ apply.grantEv E rq cl T v3 }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut),

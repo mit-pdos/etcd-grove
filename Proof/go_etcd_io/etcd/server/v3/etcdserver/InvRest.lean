@@ -188,12 +188,7 @@ theorem membership.membersOf_decodeRm [GooseExts] (bm br : Option backend.BktDat
   · rw [if_pos (hiff.mpr h), if_pos h]
   · rw [if_neg (fun e => h (hiff.mp e)), if_neg h]
 
-/-- The membership buckets `MustReadMembersFromBackend` reads: `members`, `members_removed`. -/
-def membership.memberBkts [GooseExts] (n : GoString) : Prop :=
-  n = go!"members" ∨ n = go!"members_removed"
-/-- The buckets `RaftCluster.Recover` reads (`UnsafeLoad`): the members' and `cluster`. -/
-def membership.clusterBkts [GooseExts] (n : GoString) : Prop :=
-  membership.memberBkts n ∨ n = go!"cluster"
+-- (D67 lead 24) `membership.memberBkts`/`clusterBkts` moved to `apply/RestModel.lean`, unchanged.
 /-- The auth buckets (`auth`, `authUsers`, `authRoles`: schema's `Auth`, `AuthUsers`, `AuthRoles`),
 which `NewAuthStore` creates and the auth store's `Recover` reads (2026-11-02, the
 backend-auth-split stage). -/

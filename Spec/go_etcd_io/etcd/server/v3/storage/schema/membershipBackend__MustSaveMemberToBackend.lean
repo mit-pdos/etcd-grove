@@ -89,15 +89,6 @@ abbrev schema.membershipBackend.MustSaveMemberToBackend.specPlain : Prop :=
       membership.memberAt m 1 mm }}
 
 
-/-- I-L. Close the entry and restore the raw-bucket invariant while holding the batch lock.
-The hook's result Q, the old invariant and the actual new raw map meet after UnsafePut. -/
-def backend.rbCloseS (γ : backend.BNames) (P Q Post : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF)
-    (S : GoString → Prop) (bk bk' : GMap GoString backend.BktData) : IProp GF :=
-  iprop(∀ v0, ∀ v1, ⌜∀ n, S n → (v0 : GMap GoString backend.BktData).lookup n = bk.lookup n⌝ -∗
-    ⌜∀ n, S n → (v1 : GMap GoString backend.BktData).lookup n = bk'.lookup n⌝ -∗
-    ⌜∀ n, ¬ S n → v1.lookup n = v0.lookup n⌝ -∗
-    Q -∗ Pr v0 -∗ backend.rbOwn γ v1 ={⊤}=∗ P ∗ Post ∗ Pr v1 ∗ backend.rbOwn γ v1)
-
 /-- I-L. Keep Q until the backend write in order to close the installed writer. -/
 abbrev schema.membershipBackend.MustSaveMemberToBackend.specClose : Prop :=
   ∀ (mb lg : Loc) (d : mvcc.KBReal) (P : IProp GF) (f : GoFunc)
