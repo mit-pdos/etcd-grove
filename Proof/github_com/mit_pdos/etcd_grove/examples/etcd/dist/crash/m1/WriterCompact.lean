@@ -351,6 +351,60 @@ theorem crPeek (γ : ApplyNames) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil
     subst nm'
     iexists D; iframe HD Hcr; ipureintro; exact hd
 
+private theorem revision_unpublished (γr : ReadNames) (lw : GName) (π : ApplyPhys) (s : ApplyState) :
+    dghostVar (GF := GF) lw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
+      (writeLink (revisionLink γr lw)).IL π s ⊢ False := by
+  simp only [writeLink, revisionLink]
+  iintro ⟨Hw, (⟨Hsrv,-⟩ | ⟨%nm,Hp,-⟩),-⟩
+  · iapply srvLink_unpublished γr.raft.raft lw π s $$ [$Hw $Hsrv]
+  iunfold latePub at Hp
+  icombine Hw Hp gives %Hc
+  exact absurd Hc.2 (by simp)
+
+/-- At publication the opening index identifies the initial last write.
+Apply keeps half of its revision right. The link gets the other half at
+the very prefix used for the mirror and claim. -/
+theorem crPublishQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (lw : GName)
+    (γr : ReadNames) (k0 : Nat) (γi : GName) (γs : KVSNames)
+    (s : ApplyState) (A : List EntryModel) (pd : Option (List mvcc.Change))
+    (h0 : γr.raft.ai0 = W64 0) (he : s.eff = s.p)
+    (hA : uint.Z s.p = uint.Z γr.raft.ai0 + A.length) :
+    inv applyN (consInv (GF := GF) γA Rw (crLink γr lw k0 γi)) ∗
+      dghostVar lw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
+      dghostVar γi (DFrac.own (1 : Qp).half) false ∗ applyThreadQ γA q s ∗ bootEnded γA ∗
+      ghostVar γs.st (1 : Qp).half.half.half (kvModel γr.kv A, pd) ∗ srvRLogLb γr.raft A ∗
+      dghostVar γA.ph.ck (DFrac.own lpQ) (kvClaim γr.kv A) ∗
+      lastWriteHalf γA.ph.q γA.ph.m0.1 ∗ crOwn γs (crevOf γr.kv A) ⊢
+      |={⊤}=> ∃ nm : SrvLate, latePub lw nm ∗
+        ⌜nm.γs = γs ∧ nm.γk = γr.kv ∧ nm.pre = γr.raft.pre ∧ nm.ai0 = γr.raft.ai0⌝ ∗
+        lendHalf lw false ∗ unbumpWit lw ∗ dghostVar γi DFrac.discard true ∗ applyThreadQ γA q s ∗
+        ghostVar γs.cr (1 : Qp).half.half.half (crevOf γr.kv A) := by
+  let nm0 : SrvLate := ⟨γs, γr.kv, γr.raft.pre, γr.raft.ai0, lw, lw, lw, lw⟩
+  let R := iprop(lastWriteHalf γA.ph.q γA.ph.m0.1 ∗ srvRLogLb γr.raft A ∗
+    ghostVar (GF := GF) γs.cr (1 : Qp).half.half.half (crevOf γr.kv A))
+  have hstart : ∀ nm : SrvLate, nm.γs = γs → s.p = γA.ph.m0.1 →
+      latePub lw nm ∗ (srvLink γr.raft.raft lw).IL γA.ph s ∗ R ⊢
+      (writeLink (revisionLink γr lw)).IL γA.ph s := by
+    intro nm hnm hp
+    simp only [writeLink, revisionLink, R]
+    iintro ⟨#Hp,HL,Hlast,#HA,Hcr⟩
+    isplitr [Hlast]
+    · ileft; iframe HL
+      ileft; iexists nm,A
+      rw [hnm]; iframe Hp HA Hcr
+      ipureintro; exact hA
+    rw [he, hp]; iexact Hlast
+  iintro ⟨#Hi,Hw,Hk,Hst,#He,Hm,#HA,Hck,Hlast,Hcr⟩
+  iunfold crOwn at Hcr
+  ihave ⟨Ht,Hb⟩ := (ghostVar_split_half γs.cr (1 : Qp).half.half (crevOf γr.kv A)).1 $$ Hcr
+  imod writerLink_publish_withQ γA q Rw γr.raft.raft lw γr k0 γi nm0 s A pd rfl h0 he hA
+    (writeLink (revisionLink γr lw)) R rfl (revision_unpublished γr lw γA.ph s) hstart
+    $$ [Hw Hk Hst Hm Hck Hlast Hb] with ⟨%nm,#Hp,%hn,Hl,Hu,#Hinst,Hst⟩
+  · unfold R; isimp only [crLink] at Hi
+    iframe Hi Hw Hk Hst He Hm HA Hck Hlast Hb
+  imodintro; iexists nm; iframe Hp Hl Hu Hinst Hst Ht
+  ipureintro; exact hn
+
 /-- Before publication, the boot token rules out both the ordinary link
 and the loan to Restore. Initializing the effective index uses neither share. -/
 theorem crEffRaiseQ (γA : ApplyNames) (q : Qp) (γw : GName)
@@ -363,12 +417,9 @@ theorem crEffRaiseQ (γA : ApplyNames) (q : Qp) (γw : GName)
   exact srvLink_effRaise_atQ γA q γw (crLink γr γw k0 γi)
     (fun π t => by
       iintro ⟨Hw, HI⟩
-      isimp only [crLink, writerLink, writeLink, revisionLink] at HI
-      icases HI with ⟨⟨(⟨Hsrv,-⟩ | ⟨%nm,Hp,-⟩),-⟩,-⟩
-      · iapply srvLink_unpublished γr.raft.raft γw π t $$ [$Hw $Hsrv]
-      iunfold latePub at Hp
-      icombine Hw Hp gives %Hc
-      exact absurd Hc.2 (by simp))
+      isimp only [crLink, writerLink] at HI
+      icases HI with ⟨Hrev,-⟩
+      iapply revision_unpublished γr γw π t $$ [$Hw $Hrev])
     s e hp he
 
 /-- Loading the cached index preserves the last physical write and the
