@@ -229,7 +229,7 @@ theorem MainLogger.wp_proofX
         · iapply kvWlIsM_none; iexact Hpin
         rw [← etcdAddrAt_eq_W]; iexact Ha
       iapply HΦ; itrivial
-    iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_Start wp_ListenProto
+    iapply (MainLogger.wp_runC (NX := NX) wp_proxyEnvSet wp_inCluster wp_serverConfig wp_Start wp_ListenProto
         wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv Hmux false (· = c.ls idm)
         (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe)
       $$ [Htok Hmb Hwa Hlh Hlslot Hau]
@@ -578,7 +578,7 @@ theorem MainLogger.wp_proofX
       iexact Hnp
     letI : MemStorReg GF := ⟨c.reg idm⟩
     have wpNS : NewServer.specG_distX (GF := GF) (hG := hG) true NX := wp_NewServer_dist NX true
-    simp only [NewServer.specG_dist, ↓reduceIte] at wpNS
+    simp only [NewServer.specG_distX, ↓reduceIte] at wpNS
     (try wp_auto)
     wp_apply (wpNS (memberCfg
           ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
