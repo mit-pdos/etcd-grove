@@ -179,7 +179,9 @@ private theorem writerLink_restartNames {γ : SrvRaft} {ρo ρ : ReqNames} {k0 :
   unfold etcd_dist.Skel.writerLink ilTLink etcd_dist.Skel.restLinkAt ilLk ilRows ilReach
   congr 1
   funext π s
-  simp only [ilModel_restartNames hR hN, hR]
+  have h := ilModel_restartNames (k0 := k0) hR hN
+  obtain ⟨-, ⟨_, h2, h3, h4, _, _, _, _, _, _, _, _, _, _, _, _, _⟩, -, -⟩ := hN
+  simp only [h, etcd_dist.Skel.batchMetaRows, crevOf, kvClaim, hR, h2, h3, h4]
 
 /-- Four credits are `£ 4` (the lend law's). -/
 private theorem lc4_of : ⊢ (£ 1 : IProp GF) -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗ £ 4 := by
