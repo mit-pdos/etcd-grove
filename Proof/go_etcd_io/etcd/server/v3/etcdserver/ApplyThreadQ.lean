@@ -893,6 +893,250 @@ theorem skip_doneR_of_Q {Rw : TRow GF} (γ : ApplyNames) (s : ApplyState) (i : w
       applyThread γ s ={⊤}=∗ applyThread γ { s with p := i } :=
   skip_doneRQ γ (1 : Qp).half s i hp hi hlt Lk R hL
 
+/-- `hook_set_auR` at any fraction `q` of `γ.cur` (agreement only, through `consInv_openQ`). -/
+theorem hook_set_auRQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (i : w64) (Φ : IProp GF)
+    (hpend : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
+    (Lk : TLink GF := TLink.triv)
+    (R : IProp GF)
+    (hL : R ∗ consLk γ Lk s ⊢ |==> (R ∗ consLk γ Lk { s with k := i, pending := true })) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ applyThreadQ γ q s -∗ token γ.pend -∗ R -∗
+      (applyThreadQ γ q { s with k := i, pending := true } -∗ R -∗ Φ) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci i ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
+  iintro #Hinv Hst Htok HR HΦ
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  iunfold flightInv at Hrel
+  rw [hpend]
+  icases Hrel with %Hok
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hmask
+  iexists s.k
+  iframe Hk
+  iintro Hk
+  imod Hmask with -
+  imod ghostVar_update_halves { s with k := i, pending := true } $$ Hst Hs with ⟨Hst, Hs⟩
+  imod hL $$ [$HR $HL] with ⟨HR, HL⟩
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Htok Hfzt] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γ l s ({ s with k := i, pending := true }) mi w (ciEff_le_of_lt γ s.k i (by have := Hok.2; omega)) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir
+    isplitl [HL]
+    · iexact HL
+    ileft
+    iunfold consInvAt
+    iframe Hfzt
+    iframe Hk Hs Hm Hw
+    iunfold flightInv
+    dsimp only
+    iframe Htok
+    unfold stOk ciEff at Hok
+    ipureintro
+    refine ⟨fun _ => ?_, fun h => ?_, Hw0, hi, ?_, hlt⟩
+    · by_cases hk : s.k = W64 0
+      · have := Hk0 hk; subst this; simp only [hk, ↓reduceIte] at Hok; omega
+      · have := Hmk hk; simp only [hk, ↓reduceIte] at Hok; omega
+    · exfalso; subst hi; rw [h] at hlt; simp at hlt
+    · split at Hok <;> omega
+  imodintro
+  iapply HΦ $$ [Hcu Hst] HR
+  iunfold applyThreadQ
+  iframe Hcu
+  iexact Hst
+
+/-- `hook_set_auR` is `hook_set_auRQ` at `q = 1/2`. -/
+theorem hook_set_auR_of_Q {Rw : TRow GF} (γ : ApplyNames) (s : ApplyState) (i : w64) (Φ : IProp GF)
+    (hpend : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
+    (Lk : TLink GF := TLink.triv)
+    (R : IProp GF)
+    (hL : R ∗ consLk γ Lk s ⊢ |==> (R ∗ consLk γ Lk { s with k := i, pending := true })) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ applyThread γ s -∗ token γ.pend -∗ R -∗
+      (applyThread γ { s with k := i, pending := true } -∗ R -∗ Φ) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci i ={∅, ⊤ \ ↑ciN}=∗ Φ) :=
+  hook_set_auRQ γ (1 : Qp).half s i Φ hpend hi hlt Lk R hL
+
+/-- `writes_doneR` at any fraction `q` of `γ.cur` (agreement only, through `consInv_openQ`). -/
+theorem writes_doneRQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (hp : s.pending = true)
+    (Lk : TLink GF) (R R' : IProp GF)
+    (hL : R ∗ consLk γ Lk s ⊢ |==> (R' ∗ consLk γ Lk { k := s.k, p := s.k, eff := s.k, pending := false })) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ □ Rw.IR s.k s.k -∗ R -∗ applyThreadQ γ q s ={⊤}=∗
+      applyThreadQ γ q { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend ∗ R' := by
+  iintro #Hinv #Hir' HR Hst
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  iunfold flightInv at Hrel
+  rw [hp]
+  icases Hrel with ⟨Htok, %Hkp, %Hep, %Hlt⟩
+  imod ghostVar_update_halves { k := s.k, p := s.k, eff := s.k, pending := false } $$ Hst Hs
+    with ⟨Hst, Hs⟩
+  imod hL $$ [$HR $HL] with ⟨HR', HL⟩
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γ l s ({ k := s.k, p := s.k, eff := s.k, pending := false }) mi w (Int.le_refl _) s.k s.k ⟨rfl, rfl⟩
+    iframe Hci Hr Hir'
+    isplitl [HL]
+    · iexact HL
+    ileft
+    iunfold consInvAt
+    iframe Hfzt
+    iframe
+    iunfold flightInv
+    dsimp only
+    (try rw [hp])
+    ipureintro
+    have hk0 : s.k ≠ W64 0 := by intro h; rw [h] at Hlt; simp at Hlt
+    refine ⟨Hmk, Hk0, Hw0, ?_⟩
+    unfold stOk ciEff
+    simp only [hk0, ↓reduceIte]
+    omega
+  imodintro
+  iframe Htok HR'
+  iunfold applyThreadQ
+  iframe Hcu
+  (try rw [hp])
+  iexact Hst
+
+/-- `writes_doneR` is `writes_doneRQ` at `q = 1/2`. -/
+theorem writes_doneR_of_Q {Rw : TRow GF} (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true)
+    (Lk : TLink GF) (R R' : IProp GF)
+    (hL : R ∗ consLk γ Lk s ⊢ |==> (R' ∗ consLk γ Lk { k := s.k, p := s.k, eff := s.k, pending := false })) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ □ Rw.IR s.k s.k -∗ R -∗ applyThread γ s ={⊤}=∗
+      applyThread γ { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend ∗ R' :=
+  writes_doneRQ γ (1 : Qp).half s hp Lk R R' hL
+
+/-- `ci_advance_au` at any fraction `q` of `γ.cur` (agreement only, through `consInv_openQ`). -/
+theorem ci_advance_auQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (i : w64) (hp : s.pending = false)
+    (hle : uint.Z i ≤ uint.Z s.p) (hlt : uint.Z (ciEff γ s.k) < uint.Z i) (Φ : IProp GF)
+    (Lk : TLink GF := TLink.triv)
+    (hL : lkStep γ Lk iprop(True) s { s with k := i } := by exact lkStep_triv _ _ _ _) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ applyThreadQ γ q s -∗ (applyThreadQ γ q { s with k := i } -∗ Φ) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci i ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
+  iintro #Hinv Hst HΦ
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  iunfold flightInv at Hrel
+  rw [hp]
+  icases Hrel with %Hok
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hmask
+  iexists s.k
+  iframe Hk
+  iintro Hk
+  imod Hmask with -
+  imod ghostVar_update_halves { s with k := i } $$ Hst Hs with ⟨Hst, Hs⟩
+  have hmi : uint.Z mi ≤ uint.Z (ciEff γ s.k) := by
+    unfold ciEff
+    by_cases hk : s.k = W64 0
+    · have := Hk0 hk; subst this; simp [hk]
+    · have := Hmk hk; simp only [hk, ↓reduceIte]; exact this
+  have hi0 : i ≠ W64 0 := by intro h; rw [h] at hlt; simp at hlt
+  ihave Ht0 : (iprop(True) : IProp GF) $$ []
+  · itrivial
+  imod hL $$ [$Ht0 $HL] with HL
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γ l s ({ s with k := i }) mi w (ciEff_le_of_lt γ s.k i hlt) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir
+    isplitl [HL]
+    · iexact HL
+    ileft
+    iunfold consInvAt
+    iframe Hfzt
+    iframe
+    iunfold flightInv
+    dsimp only
+    (try rw [hp])
+    ipureintro
+    refine ⟨fun _ => by omega, fun h => absurd h hi0, Hw0, ?_⟩
+    unfold stOk at Hok ⊢
+    unfold ciEff
+    simp only [hi0, ↓reduceIte]
+    omega
+  imodintro
+  iapply HΦ
+  iunfold applyThreadQ
+  iframe Hcu
+  (try rw [hp])
+  iexact Hst
+
+/-- `ci_advance_au` is `ci_advance_auQ` at `q = 1/2`. -/
+theorem ci_advance_au_of_Q {Rw : TRow GF} (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pending = false)
+    (hle : uint.Z i ≤ uint.Z s.p) (hlt : uint.Z (ciEff γ s.k) < uint.Z i) (Φ : IProp GF)
+    (Lk : TLink GF := TLink.triv)
+    (hL : lkStep γ Lk iprop(True) s { s with k := i } := by exact lkStep_triv _ _ _ _) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ applyThread γ s -∗ (applyThread γ { s with k := i } -∗ Φ) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci i ={∅, ⊤ \ ↑ciN}=∗ Φ) :=
+  ci_advance_auQ γ (1 : Qp).half s i hp hle hlt Φ Lk hL
+
+/-- `wp_ci_hookSet` at any fraction `q` of `γ.cur` (through `hook_set_auRQ`). -/
+theorem wp_ci_hookSetQ {Rw : TRow GF} [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions] (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG))
+    (P : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : ApplyNames) (ci : Loc) (st : ApplyState) (i t rt : w64)
+    (hp : st.pending = false) (hi : i = st.p + 1) (hlt : uint.Z st.p < uint.Z i)
+    (Lk : TLink GF) (R : IProp GF)
+    (hL : R ∗ consLk γ Lk st ⊢ |==> (R ∗ consLk γ Lk { st with k := i, pending := true })) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThreadQ γ q st ∗ token γ.pend ∗
+      ciRaftTerm γ.ci rt ∗ (⌜i = W64 0⌝ ∨ □ P i t rt) ∗ R) -∗
+      (applyThreadQ γ q { st with k := i, pending := true } -∗ ciRaftTerm γ.ci rt -∗ R -∗ Φ #()) -∗
+      WP (App (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"SetConsistentIndex"))
+        (Val #i)) (Val #t)) {{ Φ }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Htok, Hrt, #HP, HR⟩ HΦ
+  iapply (hS ci γ.ci P i t rt) $$ [Hrt] [HΦ Hst Htok HR]
+  · iframe Hpkg Hci Hrt HP
+  iapply hook_set_auRQ γ q st i _ hp hi hlt Lk R hL $$ Hinv Hst Htok HR
+  iintro Hst HR Hrt
+  iapply HΦ $$ Hst Hrt HR
+
+/-- `wp_ci_advance` at any fraction `q` of `γ.cur` (through `ci_advance_auQ`). -/
+theorem wp_ci_advanceQ {Rw : TRow GF} [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions] (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG))
+    (P : w64 → w64 → w64 → IProp GF) (q : Qp) (γ : ApplyNames) (ci : Loc) (st : ApplyState) (i t rt : w64)
+    (hp : st.pending = false) (hle : uint.Z i ≤ uint.Z st.p) (hlt : uint.Z (ciEff γ st.k) < uint.Z i)
+    (Lk : TLink GF := TLink.triv)
+    (hL : lkStep γ Lk iprop(True) st { st with k := i } := by exact lkStep_triv _ _ _ _) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThreadQ γ q st ∗ ciRaftTerm γ.ci rt ∗
+      (⌜i = W64 0⌝ ∨ □ P i t rt)) -∗
+      (applyThreadQ γ q { st with k := i } -∗ ciRaftTerm γ.ci rt -∗ Φ #()) -∗
+      WP (App (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"SetConsistentIndex"))
+        (Val #i)) (Val #t)) {{ Φ }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hrt, #HP⟩ HΦ
+  iapply (hS ci γ.ci P i t rt) $$ [Hrt] [HΦ Hst]
+  · iframe Hpkg Hci Hrt HP
+  iapply ci_advance_auQ γ q st i hp hle hlt _ Lk hL $$ Hinv Hst
+  iintro Hst
+  iapply HΦ $$ Hst
+
 end coreQ
 
 end EtcdGrove
