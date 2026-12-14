@@ -62,7 +62,7 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
-      apply.kvOwnPreO cc v3 E Ch c rq log T (fun _ => True) rs Pre Q Post apply.bkRd ∗ apply.certPreV v3 E c rq log ∗
+      apply.kvOwnPreO cc v3 E Ch c rq log T (fun _ => True) rs Pre Q Post cl apply.bkRd ∗ apply.certPreV v3 E c rq log ∗
       ⌜apply.rqOk E.lm log rq ∧ apply.dispatchOk E.authOn rq ∧
         (v3 = true → apply.cmpAdmit log rq)⌝ ∗
       ⌜(E.lg = true → v3 = true → apply.winTgt E.win rq log T) ∧ (E.lg = false → E.win = none)⌝ ∗
@@ -71,10 +71,10 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
       apply.revokeOwn E rq ∗
       ⌜c.authOn = E.authOn⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
       E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ ⌜apply.restReqOk rq rs⌝ ∗ ⌜apply.ccOk cc v3 E rq⌝ ∗ E.RO rs ∗
-      apply.cmpOwn E crev ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 ∗ apply.grantEv E rq cl T v3 }}
+      apply.cmpOwn E crev Ch.loan ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 ∗ apply.grantEv E rq cl T v3 }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗ E.FS ∗
-      apply.cmpOwn E (apply.dispatchCrev c rq v3 crev) ∗
+      apply.cmpOwn E (apply.dispatchCrev c rq v3 crev) Ch.loan ∗
       ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
         apply.kvOwn E (o.logAfter log) ∗

@@ -36,7 +36,7 @@ around the transaction) with the entry in flight (`pending = true`, what the bum
 back with, after a non-empty commit, the bump witness (what the entry's close `lkStep_srvLink_doneBumped` takes). -/
 def srvChan (γA : ApplyNames) (γw : GName) : apply.KChan GF :=
   ⟨ApplyState, fun s => iprop(ghostVar γA.st (1 : Qp).half s ∗ ⌜s.pending = true⌝ ∗ unbumpWit γw),
-   fun pend s => iprop(ghostVar γA.st (1 : Qp).half s ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw))⟩
+   fun pend s => iprop(ghostVar γA.st (1 : Qp).half s ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw)), false⟩
 
 end defs
 

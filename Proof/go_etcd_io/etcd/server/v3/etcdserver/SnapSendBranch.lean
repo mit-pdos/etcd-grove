@@ -19,6 +19,7 @@ included; until then over the sole writer, `backend.Snapshot`'s view and SNAPSHO
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.CompactArm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBuild
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvSnapSend
@@ -376,10 +377,10 @@ theorem snapObsAR (cl : Cluster) (γA : ApplyNames) (γ : backend.BNames) (P : b
     (s : ApplyState) (SR : GoString → Prop) (rb : GMap GoString backend.BktData)
     (SA : GoString → Prop) (ra : GMap GoString backend.BktData)
     (d : GMap (GoString × GoString) GoString) (r : GMap GoString backend.BktData) (c : w64)
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none) {qc : Qp} :
     iprop(freezeYOpt γA qo s ∗ iprop(backend.rbOwnIn γ membership.clusterBkts rb ∗
         backend.rbPart γ SR rb ∗ backend.rbPart γ SA ra) ∗
-        dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) c) -∗
+        dghostVar γA.ph.ck (DFrac.own qc) c) -∗
       batchLockInv (GF := GF) γA (metaTMR cl γA.ph γ P) -∗ backend.hkOwn γ d -∗ backend.rbOwn γ r -∗
       ⌜ciObs (ciEff γA s.k) d ∧
         (∀ n, (membership.clusterBkts n ∨ SR n) → r.lookup n = rb.lookup n) ∧
@@ -444,12 +445,12 @@ stored term the caller's `tk` when the caller holds the committed pair at `ciEff
 committed pairs at one index agree, `srvCIPair_agree`). -/
 theorem snapObsA (cl : Cluster) (γA : ApplyNames) (γ : backend.BNames) (P : backend.BParams) (hP : ciKeys P)
     (s : ApplyState) (tk : w64) (SR : GoString → Prop) (rb : GMap GoString backend.BktData)
-    (SA : GoString → Prop) (ra : GMap GoString backend.BktData) (c : w64) (qo : Option Qp := none) :
+    (SA : GoString → Prop) (ra : GMap GoString backend.BktData) (c : w64) (qo : Option Qp := none) {qc : Qp} :
     ⊢ □ (⌜ciEff γA s.k = W64 0⌝ ∨ srvCIPair (GF := GF) cl (ciEff γA s.k) tk) -∗
       □ (∀ (d : GMap (GoString × GoString) GoString) (r : GMap GoString backend.BktData),
         iprop(freezeYOpt γA qo s ∗ iprop(backend.rbOwnIn γ membership.clusterBkts rb ∗
           backend.rbPart γ SR rb ∗ backend.rbPart γ SA ra) ∗
-          dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) c) -∗
+          dghostVar γA.ph.ck (DFrac.own qc) c) -∗
           batchLockInv (GF := GF) γA (metaTMR cl γA.ph γ P) -∗ backend.hkOwn γ d -∗ backend.rbOwn γ r -∗
           ⌜ciObsT (ciEff γA s.k) tk d ∧
             (∀ n, (membership.clusterBkts n ∨ SR n) → r.lookup n = rb.lookup n) ∧
@@ -974,7 +975,8 @@ def tmObsLaw (cl : Cluster) (TMs : TMFam GF) : Prop :=
       □ (∀ (d : GMap (GoString × GoString) GoString) (r : GMap GoString backend.BktData),
         iprop(freezeYOpt γA qo s ∗ iprop(backend.rbOwnIn γ membership.clusterBkts rb ∗
           backend.rbPart γ SR rb ∗ backend.rbPart γ SA ra) ∗
-          dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) c) -∗
+          -- (2026-12-14, #92 7705547907) the apply thread's `⅜` of the claim (its `claimHalf`)
+          dghostVar γA.ph.ck (DFrac.own apply.claimFrac38) c) -∗
           batchLockInv (GF := GF) γA (TMs γA.ph γ P iprop(True) (fun _ => iprop(True))) -∗ backend.hkOwn γ d -∗
           backend.rbOwn γ r -∗
           ⌜ciObsT (ciEff γA s.k) tk d ∧
@@ -1117,15 +1119,9 @@ theorem mergedCreate_window_replay
   subst B2
   iunfold apply.cmpOwn at Hcmo
   icases Hcmo with ⟨Hop, Hcr⟩
-  -- the writer's half at the apply thread's compaction revision
-  iunfold srvApi.wStQ at Hws
-  icases Hws with ⟨Hws1, Hws2⟩
-  iunfold srvApi.crOwn at Hcr
-  icombine Hws2 Hcr gives %Hcc
-  have hc : c = x.crev := Hcc.2
+  icases apply.cmpRight_agree false E x.log c x.crev
+    $$ [$Hws $Hcr] with ⟨%hc, Hws, Hcr⟩
   subst hc
-  ihave Hws : srvApi.wStQ (GF := GF) E.γs E.stq x.log x.crev $$ [Hws1 Hws2]
-  · iunfold srvApi.wStQ; iframe Hws1 Hws2
   icases (row.view s E lw).1 $$ Hbo with ⟨Hbo, %br, %hbr, -, HrQ⟩
   iunfold srvBeOwnLent at Hbo
   icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv, #Hsh, HlhB, HubB⟩
@@ -1148,7 +1144,7 @@ theorem mergedCreate_window_replay
   -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost, lent to the observation
   ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
   icases Hclh with ⟨Hcl1, Hck, Hokf⟩
-  ihave Hck : dghostVar (GF := GF) γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A) $$ [Hck]
+  ihave Hck : dghostVar (GF := GF) γ.ph.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A) $$ [Hck]
   · rw [← hγck]; iexact Hck
   ihave ⟨%f, %Hfb, HRs, HLt, #HGI, #HRq, HEv⟩ := srvRestRpMB_open E γr A rest $$ HRs
   rw [hRO]
@@ -1184,7 +1180,7 @@ theorem mergedCreate_window_replay
         backend.rbPart d.γB (restSet E.authMode)
           (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
-        RL) ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A)) ∗
+        RL) ∗ dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A)) ∗
       srvApi.wStQ E.γs E.stq x.log x.crev))
   iexists iprop(mvcc.api.mvccReaders E.γ 1 ∗ (backend.bOpen d.γB backend.rdOpen ∗
       backend.rdTok d.γB d.P d.be ∗ (freezeYOpt γ qo st ∗ iprop(backend.rbOwnIn d.γB membership.clusterBkts
@@ -1193,7 +1189,7 @@ theorem mergedCreate_window_replay
         backend.rbPart d.γB (restSet E.authMode)
           (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
-        RL) ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A)) ∗
+        RL) ∗ dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A)) ∗
       (row.own E.γ d ∗ mvcc.api.mvccBackend E.γ srvWindowShare (mvcc.api.etcdStorage d) (E.Pk d))))
   iexists (fun D : backend.Data =>
     iprop(srvApi.wStQ (GF := GF) E.γs E.stq x.log x.crev ∗
@@ -1231,7 +1227,7 @@ theorem mergedCreate_window_replay
           backend.rbPart d.γB (restSet E.authMode)
             (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
               (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
-          RL) ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM γr A))
+          RL) ∗ dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A))
         (fun dd r => ciObsT (ciEff γ st.k) tk dd ∧
           (∀ n, (membership.clusterBkts n ∨ restSet E.authMode n) → r.lookup n =
             (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
@@ -1321,7 +1317,6 @@ theorem mergedCreate_window_replay
           ipureintro; rfl
         iunfold apply.cmpOwn
         iframe Hop
-        iunfold srvApi.crOwn
         iexact Hcr
       isplitl [Hbe Hg HbPl Hrdt Hopn Hlv HrQ HlhB HubB]
       · iapply (row.view s E lw).2

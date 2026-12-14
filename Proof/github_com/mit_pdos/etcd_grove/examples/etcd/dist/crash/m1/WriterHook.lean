@@ -21,7 +21,7 @@ theorem lkMoveK_writer (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (γr : Re
   iintro ⟨Hs, Hi⟩
   isplitl [Hs]
   · iapply srvLink_IL_mono γ γw (π := π) s { s with k := k } rfl
-      (fun _ h => h) (fun _ h => h) (fun h => h) $$ Hs
+      (fun _ h => h) (fun _ h => h) (fun h => h) (fun h => h) $$ Hs
   iunfold restLinkAt at Hi
   iunfold restLinkAt
   icases Hi with ⟨%e, %he, #Hmeta, Hi⟩

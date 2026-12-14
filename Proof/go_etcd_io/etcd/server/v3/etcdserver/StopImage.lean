@@ -162,7 +162,7 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
     (hmtE : E.mt = γr.kv.lt.mt)
     (qo : Option Qp := none)
     -- (ledger "Amendment D1 stop path") the stopped lock's data family and its projection law
-    (TMs : TMFam GF := @metaTMR _ _ _ _ _ cl) (hproj : tmStopObsLaw cl TMs := by exact tmStopObsLaw_default _) :
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ cl) (hproj : tmStopObsLaw cl TMs := by exact tmStopObsLaw_default _) {qc : Qp} :
     freezeYOpt γA qo st ∗
       backend.rbOwnIn d.γB membership.clusterBkts
         (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
@@ -172,7 +172,7 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
       backend.bStopView d.γB d.P W (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) D ∗
       -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost
-      dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) c ⊢
+      dghostVar γA.ph.ck (DFrac.own qc) c ⊢
     ⌜backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta ai ∧
       (∃ t : w64, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName

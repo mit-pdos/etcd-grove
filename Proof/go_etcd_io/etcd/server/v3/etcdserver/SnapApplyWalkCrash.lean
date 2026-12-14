@@ -603,6 +603,9 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   · iexact HhkAt
   iunfold snapOpenKR_TM at HnK
   icases HnK with ⟨HnCls, HnCk, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
+  -- (2026-12-14, #92 7705547907) the new backend's claim-ghost half: the thread's `⅜`, and the writer link's claim slot's
+  -- `⅛` (`HnSl`, at the relink)
+  ihave ⟨HnCk, HnSl⟩ := apply.ckHalf_split π0.ck _ $$ HnCk
   (try wp_auto)
   wp_apply hInfo $$ []
   · iexact Hlgz
@@ -628,8 +631,10 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
       ⟨by simp [s', ciEff, π', π0], by simp [s', ciEff, π', π0]⟩ (by simpa [π', π0] using hle)
       Lk
       iprop(unbumpWit ρ.lw ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
-        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut ρ.lw nm (uint.nat st.p)))
-    $$ [Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm Hlh Hub] as ⟨Hst, #Hreg', Hfs, Hown, Hrtm, Hub, %nmL, %vL, HvL, HoL⟩
+        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut ρ.lw nm (uint.nat st.p) ∗
+        -- (2026-12-14) the OLD backend's claim slot, dropped (its ghost is retired with the old backend)
+        lpSlotN γr.raft.raft nm γ.ph st))
+    $$ [Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm Hlh Hub] as ⟨Hst, #Hreg', Hfs, Hown, Hrtm, Hub, %nmL, %vL, HvL, HoL, -⟩
   · iframe #; iframe Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm
     iintro Hls HL
     imod hlk.swap γ π' st s' A' hstart rfl rfl rfl hiA $$ [$Hlh $Hub $Hls $HA' $HL] with ⟨Hub, HL, HX⟩
@@ -1148,10 +1153,18 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   · unfold lateRN; rw [hnpre, hnai0]; iexact HA'
   ihave #HinvP : inv applyN (consInv (GF := GF) (γ.withPh π') TRow.triv Lk) $$ []
   · iExactEq Hinv; rfl
+  -- (2026-12-14) the incoming backend's claim slot: the walk's `⅛` at the image's claim (`hcl`)
+  ihave HslN : lpSlotN (GF := GF) γr.raft.raft nmS (γ.withPh π').ph s' $$ [HnSl]
+  · iapply lpSlotN_intro γr.raft.raft nmS (γ.withPh π').ph s' A' (by simp only [s']; rw [hnai0]; omega)
+    iframe HlbL
+    have hA3 : claimOfP d.P D = srvClaimM γr A' := by rw [claimOfP_KB d D]; exact hcl
+    unfold srvClaimM at hA3
+    rw [hnγk, ← hA3]
+    iexact HnSl
   imod snap_relink (γ.withPh π') s' γr ρ.lw hlk nmS (uint.nat st.p) A' none
       (by simp only [s']; have := uint_nat_eq st.p; have := uint_nat_eq sv.Metadata'.Index'; omega)
       (by unfold ixLinkOk; left; simp only [s']; rw [hnai0]; omega) rfl
-    $$ HinvP HoL HvR HlbL Hst with ⟨Hst, Hlh⟩
+    $$ HinvP HoL HvR HlbL HslN Hst with ⟨Hst, Hlh⟩
   (try wp_auto)
   -- the post-lock hook of the new names, installed on the new backend
   ihave #HCI' : isServerCI (GF := GF) s (γ.withPh π') ci γr.raft.raft.cl TRow.triv Lk CIP $$ []

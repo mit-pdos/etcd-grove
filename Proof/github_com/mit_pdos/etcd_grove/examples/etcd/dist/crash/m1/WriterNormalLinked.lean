@@ -83,6 +83,116 @@ theorem ilModel_keepsRestE (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (m
   obtain ⟨ht, hd, rq, hdec, h1, h2, h3, h4, h5⟩ := hk
   exact noRestChange γr k0 A m rq ht hd hdec ⟨h1, h2, h3, h4, h5⟩
 
+/-- (2026-12-14, #92 7705547907) **The lease-primary claim put at the installed writer's link**: `srvLink_lpPut`
+inside the writer link (the rest link untouched; the state does not move). -/
+theorem lpPut_writerOpt (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+    (k0 : Nat) (γil : GName) (A : List EntryModel) (m : EntryModel) (st : ApplyState) (c : w64)
+    (hpA : uint.Z γr.raft.ai0 + A.length = uint.Z st.p)
+    (hcS : kvClaim γr.kv (A ++ [m]) = c + W64 1) (hnw : c + W64 1 ≠ c) :
+    iprop(inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ∗ srvLatePub γw γr E ∗
+      srvRLogLb γr.raft (A ++ [m])) ⊢ lendHalf γw false -∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c -∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c -∗
+      applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
+      lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) ∗
+      applyThreadOpt γ qo { st with k := m.index, pending := true } := by
+  iintro ⟨#Hinv, #Hp, #Hb⟩ Hl H1 H2 Hst
+  rw [applyThreadOpt_eq_Q]
+  imod (consInv_keepQ γ (qo.getD (1 : Qp).half) { st with k := m.index, pending := true } (writerLink (srvLink γr.raft.raft γw) γr k0 γil)
+    iprop(lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c ∗ srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]))
+    iprop(lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1)) (by
+      iintro ⟨⟨Hl, H1, H2, #Hp, #Hb⟩, HL, Hrel⟩
+      ihave #Hq := Hp
+      iunfold srvLatePub at Hq
+      icases Hq with ⟨%nm, #Hn, -⟩
+      icases writerLink_opened γ γr γw k0 γil _ nm $$ [$Hn $HL] with ⟨HL, Hil⟩
+      imod (srvLink_lpPut γ γw γr E { st with k := m.index, pending := true } A m c rfl hpA hcS hnw)
+        $$ [$Hp $Hb $Hl $H1 $H2 $HL] with ⟨Hl, H1, H2, HL⟩
+      ihave HL := writerLink_close_opened γ γr γw k0 γil _ nm $$ [$Hn $HL $Hil]
+      imodintro; iframe Hl H1 H2 HL Hrel)) $$ Hinv [Hl H1 H2] Hst with ⟨Hst, Hl, H1, H2⟩
+  · iframe Hl H1 H2 Hp Hb
+  imodintro; iframe Hst Hl H1 H2
+
+/-- (2026-12-14, #92 7705547907) **A lease-primary entry's close at the installed writer's link**, the thread's `⅜`
+of the claim kept (`lkStep_srvLink_closeIdK` with `lpAdv_share`), the rest link moved as `closeRestSameQ`'s. -/
+theorem closeIdLP_writerQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+    (k0 : Nat) (γil : GName)
+    (A : List EntryModel) (m : EntryModel) (hp : s.pending = true) (hk : uint.Z s.k = uint.Z s.p + 1)
+    (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z s.k)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A) :
+    inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
+      srvRLogLb γr.raft (A ++ [m]) -∗ unbumpWit γw -∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (kvClaim γr.kv (A ++ [m])) -∗ applyThreadQ γ q s ={⊤}=∗
+      applyThreadQ γ q { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend ∗ unbumpWit γw ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (kvClaim γr.kv (A ++ [m])) := by
+  iintro #Hinv #Hp #Hlb Hu Hck Hst
+  ihave #Ht : iprop(□ (True : IProp GF)) $$ []
+  · imodintro; itrivial
+  have hL : iprop(unbumpWit γw ∗ (srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗
+        dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (kvClaim γr.kv (A ++ [m]))) ∗
+        (srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]))) ∗ consLk γ (writerLink (srvLink γr.raft.raft γw) γr k0 γil) s ⊢
+      |==> (iprop(unbumpWit γw ∗ (srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗
+        dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (kvClaim γr.kv (A ++ [m])))) ∗
+        consLk γ (writerLink (srvLink γr.raft.raft γw) γr k0 γil) { k := s.k, p := s.k, eff := s.k, pending := false }) := by
+    iintro ⟨⟨Hu, HR, #HP, #HB⟩, HL⟩
+    ihave #Hq := HP
+    iunfold srvLatePub at Hq
+    icases Hq with ⟨%nm, #Hn, -⟩
+    icases writerLink_opened γ γr γw k0 γil s nm $$ [$Hn $HL] with ⟨HL, Hil⟩
+    imod (lkStep_srvLink_closeIdK γ γr.raft.raft γw _ _ s hk
+      (fun nm => closeIdR_of_pub γw γr E A m s.k hlen hid nm)
+      (lpAdv_share γw γ.ph γr E (A ++ [m]) apply.claimFrac38 (uint.Z s.k)
+        (by simp only [List.length_append, List.length_singleton]; push_cast; omega))) $$ [Hu HR HL] with ⟨Hu, HR, HL⟩
+    · iframe Hu HR HL HP HB
+    have hc : uint.Z γr.raft.ai0 + (A ++ [m]).length = uint.Z s.k := by simp; omega
+    ihave #Hreach : ilReach γr (uint.Z s.k) $$ []
+    · iunfold ilReach
+      iexists (A ++ [m])
+      iframe HB
+      ipureintro; exact hc.symm
+    ihave #Hid : ilIdRow γr k0 (uint.Z s.k) $$ []
+    · iunfold ilIdRow
+      iintro !> %A' #HA %ha
+      have hl : A'.length = (A ++ [m]).length := by simp; omega
+      ihave %he := srvRLogLb_eq_of_len γr A' (A ++ [m]) hl $$ [$HA $HB]
+      ipureintro; rw [he, List.dropLast_concat]; exact hiI
+    imod restLink_kv γr k0 γ.ph.ls s hk $$ [$Hid $Hreach $Hil] with Hil
+    imodintro
+    iframe Hu HR
+    iapply writerLink_close_opened γ γr γw k0 γil _ nm $$ [$Hn $HL $Hil]
+  imod (writes_doneRQ (Rw := TRow.triv) γ q s hp (writerLink (srvLink γr.raft.raft γw) γr k0 γil) _ _ hL) $$ Hinv Ht [Hu Hck] Hst
+    with ⟨Hst, Htok, Hu, -, -, Hck⟩
+  · iframe Hu Hp Hlb Hck
+  imodintro; iframe Hst Htok Hu Hck
+
+/-- (2026-12-14) `closeIdLP_writerQ` in `NormalLinkOps.lpClose`'s form. -/
+theorem lpClose_writerOpt (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+    (k0 : Nat) (γil : GName) (A : List EntryModel) (m : EntryModel) (st : ApplyState) (c : w64)
+    (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
+    (hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+      uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
+    (hk : keepsRestE m)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) (hcS : kvClaim γr.kv (A ++ [m]) = c + W64 1) :
+    iprop(inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ∗ srvLatePub γw γr E ∗
+      srvRLogLb γr.raft (A ++ [m])) ⊢ unbumpWit γw -∗ dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) -∗
+      applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
+      applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗ unbumpWit γw ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) := by
+  obtain ⟨-, hi, hlt, -, -⟩ := hpre
+  have hk' : uint.Z ({ st with k := m.index, pending := true } : ApplyState).k =
+      uint.Z ({ st with k := m.index, pending := true } : ApplyState).p + 1 := by
+    dsimp only; rw [hi] at hlt ⊢; word
+  have hlen' : uint.Z γr.raft.ai0 + A.length + 1 =
+      uint.Z ({ st with k := m.index, pending := true } : ApplyState).k := by dsimp only; omega
+  iintro ⟨#Hinv, #Hp, #Hb⟩ Hu H38 Hst
+  rw [applyThreadOpt_eq_Q, applyThreadOpt_eq_Q]
+  rw [← hcS]
+  iapply (closeIdLP_writerQ (qo.getD (1 : Qp).half) γ _ γr γw E k0 γil A m rfl hk' hlen' hid
+    (ilModel_keepsRestE γr k0 A m hk)) $$ Hinv Hp Hb Hu H38 Hst
+
 /-- I-L. **The installed writer's normal-entry steps** (`NormalLinkOps`): the target read through `writerLink_lbRead`,
 the skip `skip_done_writer` and the close `hookClose_writer_unchanged` (codex-1), at the image identity
 `ilModel_keepsRestE`. -/
@@ -92,8 +202,10 @@ theorem writerNormalOps (γil : GName) :
     srvNxT_entry_at γ st γr γw E A m hlen hi hlt _ (writerLink_lbRead γil γ γr γw k0 st)
   skip γ s i γr γw E k0 A m hp hi hlt hlen hk hid hmeta :=
     skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid hmeta (ilModel_keepsRestE γr k0 A m hk)
-  close := fun γ TM γr γw E k0 A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid =>
-    hookClose_writer_unchanged k0 γil γ TM γr γw E A m st ci b rt hlen hpre (ilModel_keepsRestE γr k0 A m hk) hid
+  close := fun γ TM γr γw E k0 A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid hcl =>
+    hookClose_writer_unchanged k0 γil γ TM γr γw E A m st ci b rt hlen hpre (ilModel_keepsRestE γr k0 A m hk) hid hcl
+  lpPut γ γr γw E k0 A m st c hpA hcS hnw := lpPut_writerOpt _ γ γr γw E k0 γil A m st c hpA hcS hnw
+  lpClose γ γr γw E k0 A m st c hlen hpre hk hid hcS := lpClose_writerOpt _ γ γr γw E k0 γil A m st c hlen hpre hk hid hcS
 
 /-- I-L. A cluster save that changed no bucket of the rest image (`hbk`) leaves the writer's image alone: the leases and
 the auth state are a cluster save's to keep (`cluster_nonwrite`), the buckets `hbk`'s. -/
@@ -141,9 +253,11 @@ theorem writerNormalOpsBoot (γil : GName) :
   skip γ s i γr γw E _ A m hp hi hlt hlen hk hid hmeta :=
     skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid hmeta
       (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk)
-  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid =>
+  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid hcl =>
     hookClose_writer_unchanged γr.raft.raft.boot.length γil γ TM γr γw E A m st ci b rt hlen hpre
-      (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid
+      (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid hcl
+  lpPut γ γr γw E _ A m st c hpA hcS hnw := lpPut_writerOpt _ γ γr γw E γr.raft.raft.boot.length γil A m st c hpA hcS hnw
+  lpClose γ γr γw E _ A m st c hlen hpre hk hid hcS := lpClose_writerOpt _ γ γr γw E γr.raft.raft.boot.length γil A m st c hlen hpre hk hid hcS
 
 /-- I-L. Before any normal entry (`m.typ = 0`), the committed prefix `A` is past the boot log (`srvBootPast_normal_inv`
 at `k0 := 0`), so `restModelAt_catch_inv` equates the full `RestM` state at `k0` and at `boot.length`. -/
@@ -184,9 +298,9 @@ theorem writerClusterOpsBoot (γil : GName) :
 
 /-- (zeldovich-4, the qo port) **The installed writer's link operations at any share `qo` of `cur`**: the pinned
 operations above over the `Opt` closes (`WriterClosesQ`, `WriterBatchCloseQ`, `SrvLinkCloseQ`). -/
-theorem writerEntryOpsBootOpt (γil : GName) (qo : Option Qp) :
+theorem writerEntryOpsBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF := .ordinary) :
     EntryLinkOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
-      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo where
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo where
   move γ γr _ lw := lkMoveK_writer γ γr.raft.raft lw γr γr.raft.raft.boot.length γil
   advance γ γr _ lw := lkStep_writer_advance γ γr lw γr.raft.raft.boot.length γil
   skip γ s i γr γw E k0 A m hp hi hlt hlen hid cm ht hd hc hc0 := by
@@ -217,7 +331,7 @@ theorem writerEntryOpsBootOpt (γil : GName) (qo : Option Qp) :
         (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ (A ++ [m]))).bk.lookup n :=
       fun n hn => (hbk' n hn).trans (by rw [hAm])
     iapply writerEntry_closeOpt qo γ TM γr γw E γr.raft.raft.boot.length γil A m st ci b rt hlen hpre hid cm ht hd
-      s γa hm d hb f bk bk' hbkB hbk'B $$ [$Hinv $Hp $Hlog $Hlb]
+      s γa hm d hb f bk bk' hbkB hbk'B W $$ [$Hinv $Hp $Hlog $Hlb]
 
 theorem writerNormalOpsBootOpt (γil : GName) (qo : Option Qp) :
     NormalLinkOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil) qo where
@@ -226,19 +340,21 @@ theorem writerNormalOpsBootOpt (γil : GName) (qo : Option Qp) :
   skip γ s i γr γw E _ A m hp hi hlt hlen hk hid hmeta :=
     skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid hmeta
       (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk)
-  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid =>
+  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid hcl =>
     hookClose_writer_unchangedOpt γr.raft.raft.boot.length γil qo γ TM γr γw E A m st ci b rt hlen hpre
-      (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid
+      (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid hcl
+  lpPut γ γr γw E _ A m st c hpA hcS hnw := lpPut_writerOpt _ γ γr γw E γr.raft.raft.boot.length γil A m st c hpA hcS hnw
+  lpClose γ γr γw E _ A m st c hlen hpre hk hid hcS := lpClose_writerOpt _ γ γr γw E γr.raft.raft.boot.length γil A m st c hlen hpre hk hid hcS
 
-theorem writerClusterOpsBootOpt (γil : GName) (qo : Option Qp) :
+theorem writerClusterOpsBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF := .ordinary) :
     NormalClusterOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
-      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo where
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo where
   close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids hc0 := by
     iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
     ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
     rw [hrest]
     iapply writerCluster_closeOpt qo γ TM γr γw E γr.raft.raft.boot.length γil A m st ci b rt hlen hpre rq ht hd hdec hk hv
-      d f ids $$ [$Hinv $Hp $Hlog $Hlb]
+      d f ids W $$ [$Hinv $Hp $Hlog $Hlb]
   skip γ s i γr γw E k0 A m rq hp hi hlt hlen ht hd hdec hk hv hbk hid hc0 := by
     iintro #Hinv #Hp #Hlog #Hlb Hst
     ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
@@ -290,17 +406,17 @@ theorem EtcdServer.wp_applyEntryNormalWriterBoot (γil : GName) :
 
 /-- I-L (zeldovich-4, the qo port). **`wp_applyEntryNormalWriterBoot` at any share `qo` of `cur`**: `wp_proofOnG` at the
 pinned writer operations over the `Opt` closes. -/
-theorem EtcdServer.wp_applyEntryNormalWriterBootOpt (γil : GName) (qo : Option Qp) :
+theorem EtcdServer.wp_applyEntryNormalWriterBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF := .ordinary) :
     EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
       (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
-      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo :=
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo :=
   EtcdServer.applyEntryNormal.wp_proofOnG raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm
     consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex notify.Notifier.wp_Notify
     EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is
     v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
     zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds
     mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
-    (writerEntryOpsBootOpt γil qo) (writerNormalOpsBootOpt γil qo) (writerClusterOpsBootOpt γil qo)
+    (writerEntryOpsBootOpt γil qo W) (writerNormalOpsBootOpt γil qo) (writerClusterOpsBootOpt γil qo W)
     (fun γ s i γr γw E _ A m hp hi hlt hlen ht hd =>
       skip_nodata_writerOpt γil qo γ s i γr γw E γr.raft.raft.boot.length A m hp hi hlt hlen ht hd)
 

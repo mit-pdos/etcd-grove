@@ -22,6 +22,7 @@ rest kept as `applyResStopR`):
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.CompactArm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestConf
@@ -632,15 +633,9 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   subst B2
   iunfold apply.cmpOwn at Hcmo
   icases Hcmo with ⟨Hop, Hcr⟩
-  -- the writer's compaction revision, the apply thread's
-  iunfold srvApi.wStQ at Hws
-  icases Hws with ⟨Hws1, Hws2⟩
-  iunfold srvApi.crOwn at Hcr
-  icombine Hws2 Hcr gives %Hcc
-  have hcx : c = x.crev := Hcc.2
+  icases apply.cmpRight_agree false B.E x.log c x.crev
+    $$ [$Hws $Hcr] with ⟨%hcx, Hws, Hcr⟩
   subst hcx
-  ihave Hws : srvApi.wStQ B.E.γs B.E.stq x.log x.crev $$ [Hws1 Hws2]
-  · iunfold srvApi.wStQ; iframe Hws1 Hws2
   iunfold srvBeOwn at Hbo
   icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt, Hlv, #Hsh, HrQ, -, -⟩
   have hd3' : d3 = d := srvBkTie_inj d3 d (hd3.symm.trans hBT)
@@ -764,7 +759,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost, for the stop's observation
   ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
   icases Hclh with ⟨-, Hck, -⟩
-  ihave Hck : dghostVar (GF := GF) B.γ.ph.ck (DFrac.own (1 : Qp).half) (srvClaimM C.γr G) $$ [Hck]
+  ihave Hck : dghostVar (GF := GF) B.γ.ph.ck (DFrac.own apply.claimFrac38) (srvClaimM C.γr G) $$ [Hck]
   · rw [← hγck]; iexact Hck
   ihave ⟨%f, %Hfb, HRs, -, -, -⟩ := srvRestRpMB_open B.E C.γr G rG $$ HRs
   rw [hRO]

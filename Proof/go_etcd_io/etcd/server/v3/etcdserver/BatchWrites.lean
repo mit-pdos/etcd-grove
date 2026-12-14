@@ -143,7 +143,9 @@ theorem writeLink_swap [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     let L := writeLink (srvLink (GF := GF) γs lw)
     lendHalf lw false ∗ unbumpWit lw ∗ lastWriteHalf π.q π.m0.1 ∗ consLk γ L s ⊢
       |==> (unbumpWit lw ∗ consLk (γ.withPh π) L s' ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
-        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut lw nm (uint.nat s.p)) := by
+        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut lw nm (uint.nat s.p) ∗
+        -- (2026-12-14, #92 7705547907) the old generation's claim slot
+        lpSlotN γs nm γ.ph s) := by
   intro L
   iintro ⟨Hh, Hu, Hin, HL⟩
   iunfold lendHalf at Hh

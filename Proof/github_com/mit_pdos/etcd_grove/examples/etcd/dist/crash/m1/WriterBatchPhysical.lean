@@ -176,7 +176,8 @@ theorem writerEntry_close (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : Re
     { st with k := m.index, pending := true }
     rfl (A ++ [m]) hc v0 v1 (fun h => hw (.inl (by rw [List.dropLast_concat] at h; exact h)))
     (fun h => hw (.inr h))) $$ [$Hinv $Hp $Hlog $Hlb $Hst $Hpr] with ⟨Hst, Hpr, %hk, #Hn, -⟩
-  imod (closeId_writer γ { st with k := m.index, pending := true } γr γw E k0 γil A m rfl hk hlen.symm hid)
+  imod (closeId_writer γ { st with k := m.index, pending := true } γr γw E k0 γil A m rfl hk hlen.symm hid
+    (by rw [kvClaim_snoc, (claimStep_of_noop (Or.inr ht)).1]))
     $$ Hinv Hp Hlb Hn Hu Hst with ⟨Hst, Htok, Hu⟩
   iunfold hookDone at Hhd
   icases Hhd with ⟨%mm, Hmt, HTM, #Hreg⟩

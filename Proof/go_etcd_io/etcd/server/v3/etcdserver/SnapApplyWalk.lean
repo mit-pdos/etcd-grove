@@ -98,8 +98,10 @@ theorem snap_relinkQ (γ : ApplyNames) (q : Qp) (s1 : ApplyState) (γr : ReadNam
     (hn : n ≤ uint.nat s1.p) (hok : ixLinkOk s1 (uint.Z nm.ai0 + A'.length)) (he : s1.eff = s1.p) :
     inv applyN (consInv (GF := GF) γ TRow.triv Lk) ⊢ lentOut γw nm n -∗
       ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A', pd) -∗ srvRLogLb (lateRN γr.raft.raft nm) A' -∗
+      -- (2026-12-14, #92 7705547907) the incoming backend's claim slot
+      lpSlotN γr.raft.raft nm γ.ph s1 -∗
       applyThreadQ γ q s1 ={⊤}=∗ applyThreadQ γ q s1 ∗ lendHalf γw false := by
-  iintro #Hinv Ho Hm #Hlb Hst
+  iintro #Hinv Ho Hm #Hlb Hsl Hst
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold applyThreadQ at Hst
@@ -113,7 +115,7 @@ theorem snap_relinkQ (γ : ApplyNames) (q : Qp) (s1 : ApplyState) (γr : ReadNam
   icases Hi with ⟨Hk, Hs, Hrest⟩
   icombine Hst Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
-  imod hlk.restore γ nm n s1 A' pd hn hok he $$ [$Ho $Hm $Hlb $HL] with ⟨HL, Hlh⟩
+  imod hlk.restore γ nm n s1 A' pd hn hok he $$ [$Ho $Hm $Hlb $HL $Hsl] with ⟨HL, Hlh⟩
   imod Hclose $$ [Hci Hr HL Hk Hs Hrest] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s1 s1 mi w (Int.le_refl _) s1.eff s1.p ⟨rfl, rfl⟩
@@ -136,6 +138,7 @@ theorem snap_relink (γ : ApplyNames) (s1 : ApplyState) (γr : ReadNames) (γw :
     (hn : n ≤ uint.nat s1.p) (hok : ixLinkOk s1 (uint.Z nm.ai0 + A'.length)) (he : s1.eff = s1.p) :
     inv applyN (consInv (GF := GF) γ TRow.triv Lk) ⊢ lentOut γw nm n -∗
       ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A', pd) -∗ srvRLogLb (lateRN γr.raft.raft nm) A' -∗
+      lpSlotN γr.raft.raft nm γ.ph s1 -∗
       applyThread γ s1 ={⊤}=∗ applyThread γ s1 ∗ lendHalf γw false :=
   snap_relinkQ γ (1 : Qp).half s1 γr γw hlk nm n A' pd hn hok he
 
@@ -656,6 +659,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iexact HhkAt
   iunfold snapOpenKR_TM at HnK
   icases HnK with ⟨HnCls, HnCk, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
+  -- (2026-12-14, #92 7705547907) the new backend's claim-ghost half: the thread's `⅜`, and the writer link's claim slot's
+  -- `⅛` (`HnSl`, at the relink)
+  ihave ⟨HnCk, HnSl⟩ := apply.ckHalf_split π0.ck _ $$ HnCk
   (try wp_auto)
   wp_apply hInfo $$ []
   · iexact Hlgz
@@ -681,8 +687,10 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
       ⟨by simp [s', ciEff, π', π0], by simp [s', ciEff, π', π0]⟩ (by simpa [π', π0] using hle)
       (srvLink γr.raft.raft ρ.lw)
       iprop(unbumpWit ρ.lw ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
-        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut ρ.lw nm (uint.nat st.p)))
-    $$ [Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm Hlh Hub] as ⟨Hst, #Hreg', Hfs, Hown, Hrtm, Hub, %nmL, %vL, HvL, HoL⟩
+        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut ρ.lw nm (uint.nat st.p) ∗
+        -- (2026-12-14) the OLD backend's claim slot, dropped (its ghost is retired with the old backend)
+        lpSlotN γr.raft.raft nm γ.ph st))
+    $$ [Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm Hlh Hub] as ⟨Hst, #Hreg', Hfs, Hown, Hrtm, Hub, %nmL, %vL, HvL, HoL, -⟩
   · iframe #; iframe Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm
     iintro Hls HL
     imod srvLink_lendU γ γr.raft.raft ρ.lw π' st s' rfl $$ [$Hlh $Hub $Hls $HL] with ⟨Hub, HL, HX⟩
@@ -1192,10 +1200,18 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · unfold lateRN; rw [hnpre, hnai0]; iexact HA'
   ihave #HinvP : inv applyN (consInv (GF := GF) (γ.withPh π') TRow.triv (srvLink γr.raft.raft ρ.lw)) $$ []
   · iExactEq Hinv; rfl
+  -- (2026-12-14) the incoming backend's claim slot: the walk's `⅛` at the image's claim (`hcl`)
+  ihave HslN : lpSlotN (GF := GF) γr.raft.raft nmS (γ.withPh π').ph s' $$ [HnSl]
+  · iapply lpSlotN_intro γr.raft.raft nmS (γ.withPh π').ph s' A' (by simp only [s']; rw [hnai0]; omega)
+    iframe HlbL
+    have hA3 : claimOfP d.P D = srvClaimM γr A' := by rw [claimOfP_KB d D]; exact hcl
+    unfold srvClaimM at hA3
+    rw [hnγk, ← hA3]
+    iexact HnSl
   imod snap_relink (γ.withPh π') s' γr ρ.lw (snapLink_srvLink γr ρ.lw) nmS (uint.nat st.p) A' none
       (by simp only [s']; have := uint_nat_eq st.p; have := uint_nat_eq sv.Metadata'.Index'; omega)
       (by unfold ixLinkOk; left; simp only [s']; rw [hnai0]; omega) rfl
-    $$ HinvP HoL HvR HlbL Hst with ⟨Hst, Hlh⟩
+    $$ HinvP HoL HvR HlbL HslN Hst with ⟨Hst, Hlh⟩
   (try wp_auto)
   -- the post-lock hook of the new names, installed on the new backend
   ihave #HCI' : isServerCI (GF := GF) s (γ.withPh π') ci γr.raft.raft.cl TRow.triv (srvLink γr.raft.raft ρ.lw) CIP $$ []

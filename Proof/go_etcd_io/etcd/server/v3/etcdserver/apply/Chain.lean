@@ -50,6 +50,7 @@ the lessor's by their contracts), from which `outcomeErrIs` (`UberLemmas.lean`) 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Contracts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClaimNum
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Write
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
@@ -957,9 +958,11 @@ structure KChan (GF : BundledGFunctors) where
   X : Type
   I : X → IProp GF
   O : List mvcc.Change → X → IProp GF
+  /-- The batch lock supplies the other eighth for Compact. -/
+  loan : Bool := false
 
 /-- The channel that carries nothing. -/
-abbrev KChan.triv : KChan GF := ⟨Unit, fun _ => iprop(True), fun _ _ => iprop(True)⟩
+abbrev KChan.triv : KChan GF := ⟨Unit, fun _ => iprop(True), fun _ _ => iprop(True), false⟩
 
 /-- **The outcome fact a KV writer's close takes** (d6 round (B) B2, Finding 10, PROVISIONAL pending coordinator-E,
 #84 7527653251): some outcome of the method's chain `c` on `rq` at `log`, lease-exact at the live set `T` when `lg`,
@@ -988,6 +991,68 @@ def cPreK (v3 : Bool) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Lo
     (X : Outcome → Prop) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
     (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   if v3 then csContractK Ch c rq log lg T X P f Pre Q Post BL else Pre
+
+/-- `⅜`: the apply thread's share of the backend's claim-key ghost `γck` (lease timing stage B step 4, #84
+7519754546; `claimHalf`). (2026-12-14: moved here from `InvUber.lean`, for `lpCl`.) -/
+def claimFrac38 : Qp := ⟨3 / 8, by grind⟩
+
+/-- I-L, I-B. (2026-12-14, the lease-primary claim's handoff, coordinator-E #84 7703922381, ledger 2026-12-14 "the
+physical lease-primary claim at the processed prefix") **The lease-primary write's critical section after the hook**,
+at the batch lock's invariant `P`, the backend `B`, the claim-key ghost `ck` and the claim `cl` the apply thread holds
+(its `⅜` of `ck`, `claimHalf`): an accessor on the hook's `Q`, under the lock at the session `st`, given that `⅜` (given
+back): the claim the hook keys see is `cl`, and it lends the hook keys' client half at `st`; after a put that replaces
+only the claim key, by bytes whose claim is `cl + 1`, the hook keys at the new data and the `⅜` at `cl` move the claim
+ghost to `cl + 1` (the `⅜` comes back there; the other shares, the batch lock's and the link's claim slot's, are the
+accessor's maker's), and give some `Qd` and its close, which reads the `⅜` at `cl + 1` and gives back `P` and `Post`.
+(The KV writer's close, `Q ={⊤}=∗ P ∗ Post`, would end the critical section before the put: `ApplyLeasePrimary` puts
+the claim after the hook.) The claim `cl` is a parameter (#92 7705547907): the maker knows which claim of the applied
+log it is, which the claim ghost alone does not tell apart before and after the put. -/
+def lpCl (P : IProp GF) (Q Post : IProp GF) (B : mvcc.KBReal) (ck : GName) (cl : w64) : IProp GF :=
+  iprop(∀ st : backend.BSess, backend.batchLocked B.γB B.P B.be st -∗ Q -∗
+    dghostVar ck (DFrac.own claimFrac38) cl ={⊤}=∗
+      ⌜claimOfP B.P st.S = cl⌝ ∗ backend.batchLocked B.γB B.P B.be st ∗ backend.hkOwn B.γB (backend.hkData B.P st.S) ∗
+      dghostVar ck (DFrac.own claimFrac38) cl ∗
+      ∀ v : GoString, ⌜claimNum (some v) = cl + W64 1⌝ -∗
+        backend.hkOwn B.γB (backend.hkData B.P (claimPutS st.S v)) -∗
+        dghostVar ck (DFrac.own claimFrac38) cl ={⊤}=∗
+        dghostVar ck (DFrac.own claimFrac38) (cl + W64 1) ∗
+        ∃ Qd : IProp GF, Qd ∗ (Qd -∗ dghostVar ck (DFrac.own claimFrac38) (cl + W64 1) ={⊤}=∗
+          P ∗ Post ∗ dghostVar ck (DFrac.own claimFrac38) (cl + W64 1)))
+
+/-- I-L, I-B. (2026-12-14, #84 7703922381) **The lease-primary write's contract**: the hook's `Pre` and run, and
+`lpCl` in place of the KV writer's close. -/
+def cPreLP (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (BL : Loc → backend.RView → IProp GF)
+    (B : mvcc.KBReal) (ck : GName) (cl : w64) : IProp GF :=
+  iprop(Pre ∗ mvcc.api.hookRun P f Pre Q BL ∗ lpCl P Q Post B ck cl)
+
+/-- I-L, I-B. (2026-12-14, #84 7703922381) **The write contract `kvOwnPre` holds, by request kind**: `cPreLP` for a
+`LeasePrimary` request with `v3`, else `cPreK`. -/
+def cPreKL (v3 : Bool) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
+    (X : Outcome → Prop) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) (B : mvcc.KBReal) (ck : GName) (cl : w64) : IProp GF :=
+  if v3 = true ∧ dispatchKind rq = .leasePrimary then cPreLP P f Pre Q Post BL B ck cl
+  else cPreK v3 Ch c rq log lg T X P f Pre Q Post BL
+
+/-- `cPreKL` away from `LeasePrimary` is `cPreK`. -/
+theorem cPreKL_nonLP {BL : Loc → backend.RView → IProp GF} (v3 : Bool) (Ch : KChan GF) (c : Chain) (rq : IRRModel)
+    (log : mvcc.Log) (lg : Bool) (T : List w64) {X : Outcome → Prop} (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (B : mvcc.KBReal) (ck : GName) (cl : w64) (h : dispatchKind rq ≠ .leasePrimary) :
+    cPreKL v3 Ch c rq log lg T X P f Pre Q Post BL B ck cl = cPreK v3 Ch c rq log lg T X P f Pre Q Post BL := by
+  unfold cPreKL; rw [if_neg (fun h' => h h'.2)]
+
+/-- `cPreKL` without `v3` is `Pre`. -/
+theorem cPreKL_false {BL : Loc → backend.RView → IProp GF} (Ch : KChan GF) (c : Chain) (rq : IRRModel)
+    (log : mvcc.Log) (lg : Bool) (T : List w64) {X : Outcome → Prop} (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (B : mvcc.KBReal) (ck : GName) (cl : w64) :
+    cPreKL false Ch c rq log lg T X P f Pre Q Post BL B ck cl = Pre := by
+  unfold cPreKL cPreK; simp
+
+/-- `cPreKL` at `LeasePrimary` with `v3` is `cPreLP`. -/
+theorem cPreKL_lp {BL : Loc → backend.RView → IProp GF} (Ch : KChan GF) (c : Chain) (rq : IRRModel)
+    (log : mvcc.Log) (lg : Bool) (T : List w64) {X : Outcome → Prop} (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (B : mvcc.KBReal) (ck : GName) (cl : w64) (h : dispatchKind rq = .leasePrimary) :
+    cPreKL true Ch c rq log lg T X P f Pre Q Post BL B ck cl = cPreLP P f Pre Q Post BL B ck cl := by
+  unfold cPreKL; rw [if_pos ⟨rfl, h⟩]
 
 /-- A layer's rejection gives the outcome fact at the log kept. -/
 theorem closeOk_rejected (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64) {X : Outcome → Prop}
@@ -2351,7 +2416,7 @@ def mPreAt (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
       csContractK Ch c rq log true T X (E.Pk B) E.f Pre Q Post (bkRd B))
 
 /-- **`mPre` with the KV writer's contract** (d6 round (B) B1, 2026-12-08): `mPre`'s text with `csContractK` at the
-channel `Ch` and the method's `c rq log` (`deletePre`, `revokePre`; `mPre` stays `cmpTriple`'s and the admin steps'). -/
+channel `Ch` and the method's `c rq log` (`deletePre`, `revokePre`; the admin steps retain `mPre`). -/
 def mPreK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (rq : IRRModel) (log : mvcc.Log) (X : Outcome → Prop) (Pre Q Post : IProp GF) : IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
@@ -2454,15 +2519,50 @@ def mPostV (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
     (Pre Post : IProp GF) (φ : Prop) : IProp GF :=
   iprop(kvOwn E log ∗ chainRes c a info ∗ cPost v3 Pre Post φ ∗ bkRTOf E)
 
+/-- I-L. Each half of the compaction right is an eighth of the revision. -/
+def cmpLoanHalf (E : AEnv GF) (c : Int) : IProp GF :=
+  ghostVar E.γs.cr (1 : Qp).half.half.half c
+
+def cmpShare (loan : Bool) : Qp :=
+  if loan = false then (1 : Qp).half.half else (1 : Qp).half.half.half
+
+def cmpRight (loan : Bool) (E : AEnv GF) (c : Int) : IProp GF :=
+  ghostVar E.γs.cr (cmpShare loan) c
+
+/-- I-L. With a shared writer, a successful Compact borrows the second half
+of the right from the hook. The caller puts the new revision back after the
+physical write. Errors leave the initial resource untouched. -/
+def cmpCS (loan : Bool) (E : AEnv GF) (P Pre Q Post : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) (rev : w64) : IProp GF :=
+  if loan = false then csContractA P E.f Pre Q Post BL
+  else iprop(Pre ∗ ⌜E.f ≠ func.nil⌝ ∗ ∃ c : Int,
+    mvcc.api.hookRun P E.f Pre iprop(Q ∗ cmpLoanHalf E c) BL ∗
+      (⌜c < sint.Z rev⌝ -∗ Q ∗ cmpLoanHalf E (sint.Z rev) ={⊤}=∗ P ∗ Post))
+
+/-- Only the dispatched v3 Compact can borrow the link's revision share.
+The old writer and the split writer can have the same rest-bucket predicate. -/
+def cmpLoanRev (v3 : Bool) (Ch : KChan GF) (rq : IRRModel) : Option w64 :=
+  if v3 = true ∧ dispatchKind rq = .compaction ∧ Ch.loan = true then rq.compaction else none
+
+theorem cmpLoanRev_other (v3 : Bool) (Ch : KChan GF) (rq : IRRModel)
+    (h : dispatchKind rq ≠ .compaction) : cmpLoanRev v3 Ch rq = none := by
+  simp [cmpLoanRev, h]
+
+theorem cmpLoanRev_plain (v3 : Bool) (Ch : KChan GF) (rq : IRRModel)
+    (h : Ch.loan = false) : cmpLoanRev v3 Ch rq = none := by
+  simp [cmpLoanRev, h]
+
 /-- **The apply thread's resources at `log` with the contract of a write with `v3`**
 (`uberApplier.Apply`'s and `dispatch`'s, strict M1, 2026-11-05: `kvOwn` with the contract at the
 batch lock of the backend `kvBk` holds, and the backend's tokens for the components' writes). -/
 def kvOwnPre (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (T : List w64) (X : Outcome → Prop) (Pre Q Post : IProp GF)
+    (T : List w64) (X : Outcome → Prop) (Pre Q Post : IProp GF) (cl : w64)
     (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF := noRd) : IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
-      cPreK v3 Ch c rq log E.lg T X (E.Pk B) E.f Pre Q Post (BLf B))
+      (match cmpLoanRev v3 Ch rq with
+       | some rev => cmpCS true E (E.Pk B) Pre Q Post (BLf B) rev
+       | none => cPreKL v3 Ch c rq log E.lg T X (E.Pk B) E.f Pre Q Post (BLf B) B E.γck cl))
 
 /-- I-L. (D67 lead 24, #92 7684477250) **A cluster save request** (`ClusterVersionSet`, `ClusterMemberAttrSet`): the
 kinds whose write the installed writer closes with `writerCluster_pre`'s one `rbCloseS`. -/
@@ -2485,9 +2585,9 @@ def kvOwnPreC (v3 : Bool) (E : AEnv GF) (rq : IRRModel) (log : mvcc.Log) (rs : R
 /-- I-L. (D67 lead 24) **`Apply`'s and `dispatch`'s write resources**: the installed writer's (`cc`, a cluster save
 only) or the ordinary `kvOwnPre`. -/
 def kvOwnPreO (cc v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (T : List w64) (X : Outcome → Prop) (rs : RestM) (Pre Q Post : IProp GF)
+    (T : List w64) (X : Outcome → Prop) (rs : RestM) (Pre Q Post : IProp GF) (cl : w64)
     (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF := noRd) : IProp GF :=
-  if cc then kvOwnPreC v3 E rq log rs Pre Q Post BLf else kvOwnPre v3 E Ch c rq log T X Pre Q Post BLf
+  if cc then kvOwnPreC v3 E rq log rs Pre Q Post BLf else kvOwnPre v3 E Ch c rq log T X Pre Q Post cl BLf
 
 /-- I-L. (D67 lead 24, codex-1 7684378427) **Which close a write brings**: the installed writer's only for a cluster
 save, and the ordinary one for a cluster save with `v3` only where `E.PrB` is trivial. -/
@@ -2854,11 +2954,9 @@ theorem ciSplit_of_at (E : AEnv GF) (Pre : IProp GF) (x : w64) :
 
 /-! ## The apply thread's compaction resources -/
 
-/-- **The apply thread's compaction resources at `c`** (strict M1, 2026-11-05: the draft's
-`cmpOwnA`): the store's open token and the compaction right's quarter of the compaction
-revision. -/
-def cmpOwn (E : AEnv GF) (c : Int) : IProp GF :=
-  iprop(mvccOpen E.γ ∗ crOwn E.γs c)
+/-- The apply thread holds the open token and its part of the compaction right. -/
+def cmpOwn (E : AEnv GF) (c : Int) (loan : Bool := false) : IProp GF :=
+  iprop(mvccOpen E.γ ∗ cmpRight loan E c)
 
 /-- **A successful compaction's channel fact** for the requester's `<-physc` (the draft's
 `cmpChanA`). -/
@@ -2895,27 +2993,32 @@ def cmpAnswerIs (c : Chain) (crev : Int) (rev : w64) (resp : Loc) (ch : GoChan)
     iprop(⌜resp = null ∧ ch = chan.nil ∧ trace = null⌝ ∗
       txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt err)
 
-/-- **The chain `c`'s `Compaction` triple** (M2, the apply side, item 9; `applierTriples`' last
-conjunct): `Compaction(cr)` for the request's `*pb.CompactionRequest` `cr` at the
-revision `rev` (`compactionIs`), admitted (`cmpAdmit`'s facts at `rev`), with the apply thread's KV
-at `log` and the critical-section contract (`mPre`: `store.Compact`'s `SetScheduledCompact` writes
-under the batch lock), and its compaction resources at `crev`: the KV and the chain's resources as
-they were, the contract's `Post` or `Pre` (with no lock taken, the compaction revision unchanged: T10
-step 2), the compaction resources at the revision after it (`cmpRevAfter crev rev` through a chain
-that reaches the backend), the answer (`cmpAnswerIs`).
-Its proof for the backend rests on `store.Compact.spec` (F-1: no `ErrFutureRev` arm, which
-`cmpAnswerIs` has no case for). -/
+def mPreCmp (loan : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
+    (log : mvcc.Log) (rev : w64) (Pre Q Post : IProp GF) : IProp GF :=
+  iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
+    chainRes c a info ∗
+    ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗
+      cmpCS loan E (E.Pk B) Pre Q Post (bkRd B) rev)
+
+def cmpOwnAt (loan : Bool) (E : AEnv GF) (c : Int) : IProp GF :=
+  iprop(mvccOpen E.γ ∗ cmpRight loan E c)
+
+/-- The caller chooses the ordinary revision quarter or an eighth paired with
+the writer's loan. Every wrapper forwards this choice. A successful write returns
+`Post` and the caller's share at the new revision. If the request is rejected
+before taking the batch lock, the caller keeps `Pre` and the old revision.
+The admission check excludes the backend's future-revision error. -/
 def cmpTriple (E : AEnv GF) (c : Chain) (ai : GoInterfaceOk) : IProp GF :=
-  iprop(□ (∀ (cr : Loc) (rev : w64) (log : mvcc.Log) (crev : Int) (Pre Q Post : IProp GF)
+  iprop(□ (∀ (loan : Bool) (cr : Loc) (rev : w64) (log : mvcc.Log) (crev : Int) (Pre Q Post : IProp GF)
         (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
       {{ compactionIs cr rev ∗ ⌜cmpAdmitRev log rev⌝ ∗ E.Cp (sint.Z rev) ∗ applyTok E ∗
-          mPre E c (.ok ai) info log Pre Q Post bkRd ∗ cmpOwn E crev }}
+          mPreCmp loan E c (.ok ai) info log rev Pre Q Post ∗ cmpOwnAt loan E crev }}
         (App (Val #(methods ai.ty go!"Compaction" ai.v)) (Val #cr))
       {{ (resp : Loc) (ch : GoChan) (trace : Loc) (err : GoInterface),
           RET (PairV (PairV (PairV #resp #ch) #trace) #err);
           applyTok E ∗ kvOwn E log ∗ chainRes c (.ok ai) info ∗
           (Post ∨ (Pre ∗ ⌜(if chainCompacts c then cmpRevAfter crev rev else crev) = crev⌝)) ∗
-          cmpOwn E (if chainCompacts c then cmpRevAfter crev rev else crev) ∗
+          cmpOwnAt loan E (if chainCompacts c then cmpRevAfter crev rev else crev) ∗
           cmpAnswerIs c crev rev resp ch trace err ∗
           (if chainCompacts c then cmpChan crev rev ch else iprop(True)) }}))
 

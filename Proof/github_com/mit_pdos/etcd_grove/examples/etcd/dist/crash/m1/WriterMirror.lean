@@ -44,15 +44,15 @@ theorem consInv_writerLink_at (γ0 : ApplyNames) (Rw : TRow GF) (γ : SrvRaft) (
     iunfold consLk
     iright
     iframe He HI
-  icases Hix with (⟨Hix, Hf⟩ | Hlent)
+  icases Hix with (⟨Hix, Hf, Hsl⟩ | Hlent)
   rotate_left
   · iunfold lentAt at Hlent
     icases Hlent with ⟨%h, -⟩
     exfalso; rw [hpd] at h; exact absurd h (by decide)
   iframe Hst Hix
   iintro Hix
-  ihave HL := Hback $$ %s [Hix Hf]
-  · ileft; iframe Hix Hf
+  ihave HL := Hback $$ %s [Hix Hf Hsl]
+  · ileft; iframe Hix Hf Hsl
   iunfold consLk at HL
   icases HL with (⟨HB, -⟩ | ⟨-, HI⟩)
   · iexfalso; iapply srvLink_B_pub γ γw nm $$ [$Hp $HB]

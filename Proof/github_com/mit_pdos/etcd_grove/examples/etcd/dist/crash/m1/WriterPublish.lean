@@ -61,99 +61,6 @@ theorem writerLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName)
   iintro ⟨Hw, HI, -⟩
   iapply srvLink_unpublished γ γw π t $$ [$Hw $HI]
 
-/-- I-L. Once the boot has ended and the thread has reached the opened
-prefix, publish the server slot, install the writer and return the thread.
-The late slot's remaining half rules out an earlier publication. -/
-theorem writerLink_publish_at (γA : ApplyNames) (Rw : TRow GF) (γ : SrvRaft) (γw : GName)
-    (γr : ReadNames) (k0 : Nat) (γi : GName) (nm0 : SrvLate)
-    (s : ApplyState) (A : List EntryModel) (pd : Option (List mvcc.Change))
-    (hr : γr.raft = lateRN γ nm0) (h0 : γr.raft.ai0 = W64 0) (he : s.eff = s.p)
-    (hA : uint.Z s.p = uint.Z nm0.ai0 + A.length) :
-    inv applyN (consInv (GF := GF) γA Rw (writerLink (srvLink γ γw) γr k0 γi)) ∗
-      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
-      dghostVar γi (DFrac.own (1 : Qp).half) false ∗ applyThread γA s ∗ bootEnded γA ∗
-      ghostVar nm0.γs.st (1 : Qp).half.half.half (kvModel nm0.γk A, pd) ∗ srvRLogLb γr.raft A ⊢
-      |={⊤}=> ∃ nm : SrvLate, latePub γw nm ∗
-        ⌜nm.γs = nm0.γs ∧ nm.γk = nm0.γk ∧ nm.pre = nm0.pre ∧ nm.ai0 = nm0.ai0⌝ ∗
-        lendHalf γw false ∗ unbumpWit γw ∗ dghostVar γi DFrac.discard true ∗ applyThread γA s := by
-  iintro ⟨#Hinv, Hw, HiK, Hst, #He, Hm, #Hlb⟩
-  imod (mono_nat_own_alloc (GF := GF) (uint.nat s.p)) with ⟨%γp, Hc, -⟩
-  imod (token_alloc (GF := GF)) with ⟨%γb, Hb⟩
-  imod (token_alloc (GF := GF)) with ⟨%γu, Hu⟩
-  imod (ghostVar_alloc (GF := GF) false) with ⟨%γl, Hl⟩
-  ihave ⟨Hl1, Hl2⟩ := (ghostVar_split_half γl (1 : Qp) false).1 $$ Hl
-  let nm : SrvLate := ⟨nm0.γs, nm0.γk, nm0.pre, nm0.ai0, γp, γb, γl, γu⟩
-  ihave Hix : ixLinkAt (GF := GF) γ nm s $$ [Hm Hc Hb]
-  · iunfold ixLinkAt
-    iexists pd, A
-    iframe Hm Hc
-    isplitr
-    · rw [show (⟨γ, nm.pre, nm.ai0⟩ : ServerRaftNames) = γr.raft from hr.symm]
-      iexact Hlb
-    isplitr
-    · ipureintro; left; rw [he, hA]; exact ⟨Int.le_refl _, Int.le_refl _⟩
-    isplitr
-    · iunfold idRows; rw [he]; iintro !> %j %hj
-      exact False.elim (by omega)
-    iright; iframe Hb
-    ipureintro; rw [hA]; exact Int.le_refl _
-  imod inv_acc (show (↑applyN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
-  imod Hi with Hi
-  iunfold applyThread at Hst
-  icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open (Lk := writerLink (srvLink γ γw) γr k0 γi) γA $$ [$Hi $Hcu] with
-    ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hrst, #Hir, HL⟩
-  icases Hi with (Hi | Hfz)
-  rotate_left
-  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
-  iunfold consInvAt at Hi
-  icases Hi with ⟨Hk, Hs, Hrest⟩
-  icombine Hst Hs gives %Heq
-  obtain ⟨_, rfl⟩ := Heq
-  iunfold consLk at HL
-  isimp only [writerLink, srvLink_B, ilTLink, srvLink_IL] at HL
-  icases HL with (⟨⟨HB, HiB⟩, Hls, %hp⟩ | ⟨-, ⟨%nm', Hp, -⟩, -⟩)
-  rotate_left
-  · iexfalso
-    iunfold latePub at Hp
-    icombine Hw Hp gives %Hc
-    obtain ⟨-, h⟩ := Hc
-    exact absurd h (by simp)
-  ihave Hil := restLink_of_opened γr k0 γA.ph s A h0 he hp (by rw [hr]; exact hA) $$ [$Hls $Hlb]
-  imod dghostVar_update_halves (some nm) γw none none $$ Hw HB with ⟨Hw, -⟩
-  imod dghostVar_persist γw _ _ $$ Hw with #Hw
-  ihave #Hp : latePub (GF := GF) γw nm $$ []
-  · iunfold latePub; iexact Hw
-  imod dghostVar_update_halves true γi false false $$ HiK HiB with ⟨HiK, -⟩
-  imod dghostVar_persist γi _ _ $$ HiK with #Hinst
-  imod Hclose $$ [Hci Hrst Hix Hl1 Hil Hk Hs Hrest] with -
-  · inext
-    iapply consInv_close (Lk := writerLink (srvLink γ γw) γr k0 γi) γA l s s mi w
-      (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
-    iframe Hci Hrst Hir
-    isplitl [Hix Hl1 Hil]
-    · iunfold consLk
-      iright
-      isimp only [writerLink, srvLink_IL]
-      iframe He Hil
-      iexists nm
-      iframe Hp
-      ileft
-      iframe Hix Hl1
-    ileft
-    iunfold consInvAt
-    iframe Hk Hs Hrest
-  imodintro
-  iexists nm
-  iframe Hp Hinst
-  isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
-  isplitl [Hl2]
-  · iunfold lendHalf; iexists nm; iframe Hp Hl2
-  isplitl [Hu]
-  · iunfold unbumpWit; iexists nm; iframe Hp Hu
-  iunfold applyThread; iframe Hst Hcu
-
 /-- I-L. Pre-publication `eff` raise at `writerLink` and any fraction `q` of `γA.cur`. -/
 theorem writerLink_effRaiseQ (γA : ApplyNames) (q : Qp) (γ : SrvRaft) (γw : GName)
     (γr : ReadNames) (k0 : Nat) (γi : GName) (s : ApplyState) (e : w64)
@@ -170,20 +77,27 @@ theorem writerLink_effRaiseQ (γA : ApplyNames) (q : Qp) (γ : SrvRaft) (γw : G
       iapply srvLink_unpublished γ γw π t $$ [$Hw $Hsrv])
     s e hp he
 
-/-- I-L. `writerLink_publish_at` at any fraction `q` of `γA.cur` (agreement only, never mutates `γA.cur`). -/
-theorem writerLink_publish_atQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : SrvRaft) (γw : GName)
+/-- Publish at the backend opening index. The server and compaction links
+share the boot state. Each installs its own live resources at that prefix. -/
+theorem writerLink_publish_withQ (E : CoPset) (hE : ↑applyN ⊆ E)
+    (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : SrvRaft) (γw : GName)
     (γr : ReadNames) (k0 : Nat) (γi : GName) (nm0 : SrvLate)
     (s : ApplyState) (A : List EntryModel) (pd : Option (List mvcc.Change))
     (hr : γr.raft = lateRN γ nm0) (h0 : γr.raft.ai0 = W64 0) (he : s.eff = s.p)
-    (hA : uint.Z s.p = uint.Z nm0.ai0 + A.length) :
-    inv applyN (consInv (GF := GF) γA Rw (writerLink (srvLink γ γw) γr k0 γi)) ∗
+    (hA : uint.Z s.p = uint.Z nm0.ai0 + A.length)
+    (L : TLink GF) (R : IProp GF) (hboot : L.B = (srvLink γ γw).B)
+    (hbefore : dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ L.IL γA.ph s ⊢ False)
+    (hafter : ∀ nm : SrvLate, nm.γs = nm0.γs → s.p = γA.ph.m0.1 →
+      latePub γw nm ∗ (srvLink γ γw).IL γA.ph s ∗ R ⊢ L.IL γA.ph s) :
+    inv applyN (consInv (GF := GF) γA Rw (writerLink L γr k0 γi)) ∗
       dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
       dghostVar γi (DFrac.own (1 : Qp).half) false ∗ applyThreadQ γA q s ∗ bootEnded γA ∗
-      ghostVar nm0.γs.st (1 : Qp).half.half.half (kvModel nm0.γk A, pd) ∗ srvRLogLb γr.raft A ⊢
-      |={⊤}=> ∃ nm : SrvLate, latePub γw nm ∗
+      ghostVar nm0.γs.st (1 : Qp).half.half.half (kvModel nm0.γk A, pd) ∗ srvRLogLb γr.raft A ∗
+      dghostVar γA.ph.ck (DFrac.own lpQ) (kvClaim nm0.γk A) ∗ R ⊢
+      |={E}=> ∃ nm : SrvLate, latePub γw nm ∗
         ⌜nm.γs = nm0.γs ∧ nm.γk = nm0.γk ∧ nm.pre = nm0.pre ∧ nm.ai0 = nm0.ai0⌝ ∗
         lendHalf γw false ∗ unbumpWit γw ∗ dghostVar γi DFrac.discard true ∗ applyThreadQ γA q s := by
-  iintro ⟨#Hinv, Hw, HiK, Hst, #He, Hm, #Hlb⟩
+  iintro ⟨#Hinv, Hw, HiK, Hst, #He, Hm, #Hlb, Hck, HR⟩
   imod (mono_nat_own_alloc (GF := GF) (uint.nat s.p)) with ⟨%γp, Hc, -⟩
   imod (token_alloc (GF := GF)) with ⟨%γb, Hb⟩
   imod (token_alloc (GF := GF)) with ⟨%γu, Hu⟩
@@ -204,11 +118,11 @@ theorem writerLink_publish_atQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : 
       exact False.elim (by omega)
     iright; iframe Hb
     ipureintro; rw [hA]; exact Int.le_refl _
-  imod inv_acc (show (↑applyN : CoPset) ⊆ ⊤ from CoPset.subseteq_top) $$ Hinv with ⟨Hi, Hclose⟩
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   imod Hi with Hi
   iunfold applyThreadQ at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_openQ (Lk := writerLink (srvLink γ γw) γr k0 γi) γA q $$ [$Hi $Hcu] with
+  icases consInv_openQ (Lk := writerLink L γr k0 γi) γA q $$ [$Hi $Hcu] with
     ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hrst, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
@@ -218,14 +132,10 @@ theorem writerLink_publish_atQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : 
   icombine Hst Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
   iunfold consLk at HL
-  isimp only [writerLink, srvLink_B, ilTLink, srvLink_IL] at HL
-  icases HL with (⟨⟨HB, HiB⟩, Hls, %hp⟩ | ⟨-, ⟨%nm', Hp, -⟩, -⟩)
+  isimp only [writerLink, hboot, srvLink_B, ilTLink] at HL
+  icases HL with (⟨⟨HB, HiB⟩, Hls, %hp⟩ | ⟨-, Hlive, -⟩)
   rotate_left
-  · iexfalso
-    iunfold latePub at Hp
-    icombine Hw Hp gives %Hc
-    obtain ⟨-, h⟩ := Hc
-    exact absurd h (by simp)
+  · iexfalso; iapply hbefore $$ [$Hw $Hlive]
   ihave Hil := restLink_of_opened γr k0 γA.ph s A h0 he hp (by rw [hr]; exact hA) $$ [$Hls $Hlb]
   imod dghostVar_update_halves (some nm) γw none none $$ Hw HB with ⟨Hw, -⟩
   imod dghostVar_persist γw _ _ $$ Hw with #Hw
@@ -233,20 +143,28 @@ theorem writerLink_publish_atQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : 
   · iunfold latePub; iexact Hw
   imod dghostVar_update_halves true γi false false $$ HiK HiB with ⟨HiK, -⟩
   imod dghostVar_persist γi _ _ $$ HiK with #Hinst
-  imod Hclose $$ [Hci Hrst Hix Hl1 Hil Hk Hs Hrest] with -
+  ihave Hlink : L.IL γA.ph s $$ [Hix Hl1 Hck HR]
+  · iapply hafter nm rfl hp
+    iframe Hp HR
+    rw [srvLink_IL]
+    iexists nm
+    iframe Hp
+    ileft
+    iframe Hix Hl1
+    iapply lpSlotN_intro γ nm γA.ph s A hA.symm
+    iframe Hck
+    rw [show lateRN γ nm = γr.raft from hr.symm]
+    iexact Hlb
+  imod Hclose $$ [Hci Hrst Hlink Hil Hk Hs Hrest] with -
   · inext
-    iapply consInv_close (Lk := writerLink (srvLink γ γw) γr k0 γi) γA l s s mi w
+    iapply consInv_close (Lk := writerLink L γr k0 γi) γA l s s mi w
       (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
     iframe Hci Hrst Hir
-    isplitl [Hix Hl1 Hil]
+    isplitl [Hlink Hil]
     · iunfold consLk
       iright
-      isimp only [writerLink, srvLink_IL]
-      iframe He Hil
-      iexists nm
-      iframe Hp
-      ileft
-      iframe Hix Hl1
+      isimp only [writerLink]
+      iframe He Hil Hlink
     ileft
     iunfold consInvAt
     iframe Hk Hs Hrest
@@ -260,5 +178,44 @@ theorem writerLink_publish_atQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : 
   isplitl [Hu]
   · iunfold unbumpWit; iexists nm; iframe Hp Hu
   iunfold applyThreadQ; iframe Hst Hcu
+
+/-- I-L. `writerLink_publish_at` at any fraction `q` of `γA.cur` (agreement only, never mutates `γA.cur`). -/
+theorem writerLink_publish_atQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : SrvRaft) (γw : GName)
+    (γr : ReadNames) (k0 : Nat) (γi : GName) (nm0 : SrvLate)
+    (s : ApplyState) (A : List EntryModel) (pd : Option (List mvcc.Change))
+    (hr : γr.raft = lateRN γ nm0) (h0 : γr.raft.ai0 = W64 0) (he : s.eff = s.p)
+    (hA : uint.Z s.p = uint.Z nm0.ai0 + A.length) :
+    inv applyN (consInv (GF := GF) γA Rw (writerLink (srvLink γ γw) γr k0 γi)) ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
+      dghostVar γi (DFrac.own (1 : Qp).half) false ∗ applyThreadQ γA q s ∗ bootEnded γA ∗
+      ghostVar nm0.γs.st (1 : Qp).half.half.half (kvModel nm0.γk A, pd) ∗ srvRLogLb γr.raft A ∗
+      dghostVar γA.ph.ck (DFrac.own lpQ) (kvClaim nm0.γk A) ⊢
+      |={⊤}=> ∃ nm : SrvLate, latePub γw nm ∗
+        ⌜nm.γs = nm0.γs ∧ nm.γk = nm0.γk ∧ nm.pre = nm0.pre ∧ nm.ai0 = nm0.ai0⌝ ∗
+        lendHalf γw false ∗ unbumpWit γw ∗ dghostVar γi DFrac.discard true ∗ applyThreadQ γA q s := by
+  iintro H
+  iapply writerLink_publish_withQ ⊤ CoPset.subseteq_top γA q Rw γ γw γr k0 γi nm0 s A pd hr h0 he hA
+    (srvLink γ γw) iprop(True) rfl (srvLink_unpublished γ γw γA.ph s)
+    (fun _ _ _ => by iintro ⟨-,HL,-⟩; iexact HL)
+  icases H with ⟨Hi,Hw,Hk,Hs,He,Hm,HA,Hck⟩
+  iframe Hi Hw Hk Hs He Hm HA Hck
+
+/-- I-L. Once the boot has ended and the thread has reached the opened
+prefix, publish the server slot, install the writer and return the thread.
+The late slot's remaining half rules out an earlier publication. -/
+theorem writerLink_publish_at (γA : ApplyNames) (Rw : TRow GF) (γ : SrvRaft) (γw : GName)
+    (γr : ReadNames) (k0 : Nat) (γi : GName) (nm0 : SrvLate)
+    (s : ApplyState) (A : List EntryModel) (pd : Option (List mvcc.Change))
+    (hr : γr.raft = lateRN γ nm0) (h0 : γr.raft.ai0 = W64 0) (he : s.eff = s.p)
+    (hA : uint.Z s.p = uint.Z nm0.ai0 + A.length) :
+    inv applyN (consInv (GF := GF) γA Rw (writerLink (srvLink γ γw) γr k0 γi)) ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗
+      dghostVar γi (DFrac.own (1 : Qp).half) false ∗ applyThread γA s ∗ bootEnded γA ∗
+      ghostVar nm0.γs.st (1 : Qp).half.half.half (kvModel nm0.γk A, pd) ∗ srvRLogLb γr.raft A ∗
+      dghostVar γA.ph.ck (DFrac.own lpQ) (kvClaim nm0.γk A) ⊢
+      |={⊤}=> ∃ nm : SrvLate, latePub γw nm ∗
+        ⌜nm.γs = nm0.γs ∧ nm.γk = nm0.γk ∧ nm.pre = nm0.pre ∧ nm.ai0 = nm0.ai0⌝ ∗
+        lendHalf γw false ∗ unbumpWit γw ∗ dghostVar γi DFrac.discard true ∗ applyThread γA s := by
+  exact writerLink_publish_atQ γA (1 : Qp).half Rw γ γw γr k0 γi nm0 s A pd hr h0 he hA
 
 end Perennial.EtcdGrove.etcd_dist.Skel
