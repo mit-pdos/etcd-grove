@@ -115,7 +115,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   subst hLr
   iunfold snapWalkPostCrash at Hw
   icases Hw with ⟨%d', %π0, %g, %up', %opts', %L, %spc, %jf, %γcf, %w0, %RD0, %up, %lg, %ua, %isN, %J',
-    %Hpure, #HB, #HhkAt', #HbhF', #HSC, -, -, #HCI', #HhkS, -, -, #Hro', #Hwa, #Hlga, Hwok,
+    %Hpure, #Hlock, #HhkAt', #HbhF', #HSC, -, #HCI', #HhkS, -, -, #Hro', #Hwa, #Hlga, Hwok,
     #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, HlhW, HubW, HLtk, Haub, Hclb, Hleb, Hlo, Hlrd, Hlrv, HLt1, HLt2, HEv,
     #HRqs, Hrdat, #Haus, Hrt, Hrb, Hrn, Hcm, Hbo, Hpl', HmO, HmB, HwSt, HcrO, HWtn, Htl, Hlgr, Hai, Hatt,
     Hds, Hms, Hcsa, Hcso, Hpath, #Hbf, Halb, HRD2, Hube, Hua, Hra, Hauar, HckN, HokN, HRD0, -⟩
@@ -138,8 +138,6 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk Lk $$ []
   · iframe #
-    iapply srvHookLock_plain
-    iexact HB
   -- step 3: the new applier's options
   ihave #HsrvA := Hsrv
   iunfold isServerM at HsrvA
@@ -176,8 +174,8 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ hfix5
     Lk (hlk.move (snapγ γ π0 d'.γB)) $$ []
   · iframe #
-    iapply backend.isBackendS_isBackend
-    iexact HB
+    iapply srvHookLock_backend (snapγ γ π0 d'.γB)
+    iexact Hlock
   -- step 4: the applier state
   -- (P6.2) the new applier at `E'`, and the auth part of the row there, by the mode (`kvAuthM_snap`)
   -- (the claim tie's ghost) the lease-primary applier's context at the new environment, from the server's view
@@ -271,7 +269,12 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   ihave Hcs := epCsOk_of_csOptA spc sv.Metadata'.ConfState' hcsz $$ Hcso
   -- (R2b-3d stage 3) the new backend's stop channels at the server's own resources
   ihave #HSCs : srvStopChansM (GF := GF) (some isN) γr.raft.raft.cl (snapγ γ π0 d'.γB) d' $$ []
-  · iapply srvStopChansM_triv; rw [← hP']; iframe HB HSC
+  · iunfold srvHookLock at Hlock
+    icases Hlock with ⟨%Hk, #HB, #Hcert⟩
+    iunfold srvStopChansM
+    iexists (fun _ => iprop(True)), Hk
+    rw [← hP']
+    iframe HB Hcert HSC
   imodintro
   iunfold srvSnapAppliedCrash
   iexists snapγ γ π0 d'.γB, metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P,
