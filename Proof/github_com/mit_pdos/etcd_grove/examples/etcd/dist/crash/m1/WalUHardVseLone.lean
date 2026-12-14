@@ -10,6 +10,7 @@ Defs tier: pure lemmas. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.real.WalPreRec
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WalUHardVse
 
 @[expose] public section
 
@@ -107,3 +108,104 @@ theorem scan_lone_zero (H0 dH : List (WalOpG WalEnt)) (os : WalHist) (hz : walNz
 end pure
 
 end Perennial.EtcdGrove.etcd_dist.Skel.WalKeepR
+
+namespace Perennial.EtcdGrove.etcd_dist.Skel.WalU
+
+open Iris Iris.BI Iris.ProofMode Fs go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+
+section vseLone
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [inj : go.BasicIntoValInj]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- (I-W; W02, PROPOSED, ledger "W02 `hVseTorn`", pending E) **Every pre-crash history the area's generation names
+for its WAL directory holds a lone snapshot record at most** (persistent). -/
+def walPreLone (a : WalA GF) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(□ ∀ H0 : List (WalOpG WalEnt), WalFs.walPreH a.dir H0 -∗ ⌜snapLone H0⌝)
+
+instance walPreLone_persistent (a : WalA GF) : Persistent (walPreLone a) := by
+  unfold walPreLone; infer_instance
+
+/-- (I-W, I-F; W02, PROPOSED) **`walHardU_vse_torn.law`'s triple with `walPreLone a` in its precondition, proved**:
+`wp_filesLent` over `hardLent`/`hardRows_unl` (`walNoWriteD`), as `walHardU_vse_stop`; the torn arm's newest pair
+by `scan_lone_zero` from the record. -/
+theorem walHardU_vse_torn_lone
+    (hVSE : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
+      wal.ValidSnapshotEntries.spec (GF := GF) walSrvMr)
+    (ℓ : WalLoc) (lg : Loc) (dir : GoString) (hdir : dir = ℓ.dir)
+    (a : WalA GF) (i : Nat) (m : Bool) (x : Option (List w8)) (γw : GName)
+    (hok : ℓ.ok a) (_hne : letI := a.ext; Fs.FsNoErr) :
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
+        storeInv a γw ∗ Robust.walAreaInv a ∗ walAreaFreshAK a ℓ.dir ∗
+        ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, m, x) ∗
+        ghostVar (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗
+        WalFs.walTornI a.dir i ∗ walPreLone a }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.ValidSnapshotEntries)) (Val #lg)) (Val #dir))
+     {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err);
+        walAreaFreshAK a ℓ.dir ∗
+        ghostVar (auxUOf γw).1 (1 : Qp).half (i, true, m, x) ∗
+        ghostVar (auxOf γw).2.2.1 (1 : Qp).half (none : HandV) ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨
+          ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
+            ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}) := by
+  subst hdir
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iintro %Φ ⟨#Hpkg, #Hlg, #Hsi, #Hai, Hak, Hpin, Hhd, #Ht, #Hlone⟩ HΦ
+  have hd : a.dir = ℓ.dir := hok.1
+  rw [← hd]
+  icases Robust.walAreaFreshAK_split a _ $$ Hak with ⟨Hfh, Hheld, Hakb⟩
+  icases walAreaHeld_facts a 1 $$ Hheld with ⟨Hheld, %hfa⟩
+  obtain ⟨hia, hca, hP⟩ := hfa
+  ihave #Hlent := hardLent a γw i m x $$ Hsi
+  ihave Hw : hardWt (GF := GF) γw i m x .handle $$ [Hpin Hhd]
+  · iunfold hardWt; iframe Hpin Hhd
+  wp_apply (EtcdGrove.Robust.wal.ValidSnapshotEntries.wp_filesLent hVSE walStoreUN
+      (hardWt (GF := GF) γw i m x) (hardRows a γw i m x) hardRowsP
+      lg a i walNoWriteD 1 .handle hia hca hP walStoreUN_sub_walAuMask
+      (hardRows_unl a γw i m x .handle))
+    $$ [Hfh Hheld Hw] as %sl %err ⟨Hfh, Hheld, Hw, %ox, %hox, Hout⟩
+  · iframe Hfh Hheld Hw; iframe #
+  iapply HΦ
+  iunfold hardWt at Hw
+  icases Hw with ⟨Hpin, Hhd⟩
+  ihave Hak := Hakb $$ Hfh Hheld
+  isplitl [Hak]
+  · rw [hd]; iexact Hak
+  iframe Hpin Hhd
+  iunfold EtcdGrove.Robust.vseOutL at Hout
+  icases Hout with (%hne' | ⟨%d, %ps, %hd', #Hsl, (Hsn | ⟨-, %H0, %os, #Hpre, %hos, #Hsn⟩)⟩)
+  · ileft; ipureintro; exact hne'
+  · obtain ⟨d0, hox1, hnw⟩ := hox
+    rw [hox1] at hd'
+    cases hd'
+    iright
+    iexists ps, (walValidSnaps (d.H.map WalOpG.toM) d.cut)
+    iframe Hsl Hsn
+    ipureintro
+    rw [walValidSnaps_of_noWrite hnw]
+    exact ⟨by simp, rfl⟩
+  · obtain ⟨d0, hox1, hnw⟩ := hox
+    rw [hox1] at hd'
+    cases hd'
+    iunfold walPreLone at Hlone
+    ihave %hl := Hlone $$ %H0 Hpre
+    obtain ⟨hz, hcut, -, -, -⟩ := hnw
+    have hpin : ∀ o ∈ os, WalKeepR.tornRowPin d.H H0 o := by
+      intro o ho
+      obtain ⟨ht, q, -, A, B, hH, hp, hv⟩ := hos.2 o ho
+      exact ⟨ht, A, q, B, hH, hp, hv⟩
+    iright
+    iexists ps, (walValidSnaps (d.H.map WalOpG.toM ++ os) d.cut)
+    iframe Hsl Hsn
+    ipureintro
+    rw [hcut, WalKeepR.scan_lone_zero H0 d.H os hz hl hpin]
+    refine ⟨?_, rfl⟩
+    unfold walValidSnaps; simp
+
+end vseLone
+
+end Perennial.EtcdGrove.etcd_dist.Skel.WalU
