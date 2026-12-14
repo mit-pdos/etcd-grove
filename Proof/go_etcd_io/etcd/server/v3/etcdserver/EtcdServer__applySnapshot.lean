@@ -293,6 +293,8 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q hAG hTODO hns rt hrt _ hiA hcl rfl) $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr Hfile Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
       · iframe #
         iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr Hfile Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
+        -- (D1 (b)) the walk's raft-term certificate, `True` at the default
+        itrivial
       iintro !> ⟨Hw, Hrcv, Htk, Hboot, HwT, Hrtm, Hclh⟩
       have hUok' : srvEverOk E A' (U ++ recs.map (·.1)) := by
         refine ⟨fun h => (by rw [hlgE] at h; cases h), fun hr u hu => ?_⟩
@@ -398,6 +400,8 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr Hfile Hpath Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
       rw [apply.ltHalf_false E [] hlgE, apply.everOwn_false E [] hlgE]
       simp only [List.map_nil]
+      -- (D1 (b)) the walk's raft-term certificate, `True` at the default
+      isplitr; · itrivial
       isplitr; · itrivial
       isplitr; · itrivial
       isplitr; · iintro !> -; iapply BigSepL.bigSepL_nil; iempintro
