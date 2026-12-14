@@ -26,6 +26,7 @@ Linking tier:
   and `SetRaftTerm` through to `bootBackendRowsRAtXQ ... (1/4)`). -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartSeamsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertRestart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartBackendPrLinked
@@ -1284,6 +1285,81 @@ theorem restart_boot_Sel (a : Inputs) (L : GooseLocalGS etcdDistGF)
   icases Hpre with ⟨#Hpkg, Hcw, Hcd, Hsd, Hrcpt, Htok, #Hzlg, Hfg, #Hvoff, #Hro, Hrauth, HMc, #Htp, HLB, #HIr, #Hsrl, #Hkv⟩
   iframe Hpkg Hcw Hcd Hsd Hrcpt Htok Hzlg Hfg Hvoff Hro Hrauth HMc Htp HLB HIr Hsrl Hkv
   iintro !>; ipureintro; exact ⟨srvLink γ lw, γl, rfl⟩
+
+/-- I-B, I-S. Keep the live pin together with the two persistent facts needed by
+the next replacement. The path share is separate in restartFactsLaw. -/
+def memberSelectedTk (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γA : ApplyNames)
+    (γB : BNames) (i0 _J : Ino) (idx : w64) : IProp etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  iprop(selectedActive (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
+      (seamLbStar c d i L γf) γB i0 idx γA ∗
+    floorNz γf ∗ ∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb)
+
+/-- I-S. Only the receipt and the tickets depend on the names chosen by open. -/
+def memberSelectedSeam (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    (γw γd γf : GName) (γA : ApplyNames) : RestartSeam etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  let tk := memberSelectedTk c d bl i L γd γf γA
+  { (seams G π bl c d i L γw γd γf) with
+    Qb := seamQb c d bl i L γw γd γf (memberSelectedQd c d bl i a L γA γd γf)
+    Tk := tk
+    TkS := fun s _ γB i0 J idx =>
+      iprop(tk γB i0 J idx ∗ srvCfgFieldAddr s go!"DataDir" ↦□ (memberDataNU c d bl i).dd) }
+
+/-- I-S, I-W. The bootstrap adapter's success row is exactly the input to the
+facts law at the same apply names, including the actual member directory. -/
+theorem memberSelected_walk (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    (γw γd γf r : GName) (γA : ApplyNames)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hc : cfg.DataDir' = (memberCfgD d i).DataDir') :
+    (memberSelectedSeam c d bl i π a L γw γd γf γA).Qb =
+      (KSwalk (member c d bl i (pinInputs a)) (seamWI c d bl i L cfg)
+        (fun L => { (seamDM c d bl i L) with Qd := memberSelectedQd c d bl i a L γA })
+        (fun L γw => seamPr c d bl i L γw γf) (fun L γw => seamQo L γw γf) (seamQs d i)
+        (fun L γf => letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩; bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf)
+        (fun _ γf => floorNz γf) cfg { c.γ with reg := r } (memberIdD d i) L γw γd γf).Qb := by
+  rw [KSwalk_member _ _ _ _ _ _ _ _ cfg (memberCfgD d i) c.γ _ r hc]
+  rfl
+
+/-- I-B, I-S. The directory receiver takes only persistent evidence. The same
+pin and guard pass to the server ticket at the index actually recovered. -/
+theorem memberSelected_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    (γw γd γf r : GName) (x : DiskImage) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hc : cfg.DataDir' = (memberCfgD d i).DataDir') :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    (member c d bl i (pinInputs a)).CodeR L γw (.image x) ∗ codeW c d bl i L γw γf ∗
+      memberReceipt (member c d bl i (pinInputs a)) L γw γd ⊢
+      codeW c d bl i L γw γf ∗
+      ∀ γA : ApplyNames, restartFactsLaw (memberSelectedSeam c d bl i π a L γw γd γf γA)
+        cfg { c.γ with reg := r } (memberIdD d i) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  refine seams_facts_at c d bl i π (pinInputs a) L γw γd γf r x cfg hc
+    (fun γA => memberSelectedQd c d bl i a L γA γd γf) (memberSelectedTk c d bl i L γd γf) ?_
+  intro γA γB i0 J D hloc
+  simp only [memberSelectedQd, selectedQd, selectedActive, selectedRunCode, memberSelectedTk]
+  iintro ⟨Hm, ⟨⟨%ρ, %g, %u, %pin, %hg, #Hst, Hv, #Hbk⟩, Hmem⟩, Hnz, Hcl, -, #Hd⟩
+  ihave Hrecv := seam_receive_store c d bl i (pinInputs a) L γw γd γf g hloc $$ Hm [] []
+  · iExactEq Hst; rfl
+  · iExactEq Hd; rfl
+  iframe Hrecv Hmem Hnz Hcl
+  iexists ρ, g, u, pin
+  iframe Hv Hbk
+  isplitr; · ipureintro; exact hg
+  iExactEq Hst; rfl
+
+/-- I-S. Binding the field leaves the apply names and writer unchanged. -/
+theorem memberSelected_bind (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    (γw γd γf : GName) (γA : ApplyNames) (dd : GoString)
+    (hdd : dd = (memberDataNU c d bl i).dd) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    RestartSeam.bind.law (memberSelectedSeam c d bl i π a L γw γd γf γA) dd := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro s c0 γB I J idx
+  subst dd
+  simp only [memberSelectedSeam]
+  iintro ⟨Hdd, Htk⟩
+  imodintro
+  iframe Hdd Htk
 
 end X04
 end memberSel
