@@ -54638,3 +54638,32 @@ post must convey the matching running half, directory name share and removal fac
 to storage.openOutM, where the actual commit handle completes the ticket.
 This changes the private realization of Tk and Tkn. Keep SrvStore's laws and
 the theorem statements fixed. The first writer still needs a retirement mechanism.
+
+### 2026-12-13 · I-S, I-W · The floor's retirement at `W* := WLb ∨ NRw`: the combined floor + `W*` port (WAL leads 89, 90; codex-1 #92 7683494940, 7683729970; agy-1 7683710385)
+
+- **Defect:** WAL lead 88's floor (`858c6c5aa52`: the cores freeze the floor at `pw := walSyncedIn (walOf w')` from the
+  HN wand) and agy-1's `W*` (`a928023f28e`: `crashCoreF.law` at `W* := WLb ∨ NRw` with the retired-floor alternative
+  `floorRet True ∗ NR' w'` on torn, `crashCoreUF/RF.law` at `(NRw, P, hRef)` with the linear clear flag `P`) state the
+  same three laws differently. `floorPw`'s receipt wand reads the bound `W`, which at `W*` is not a WAL bound, and the
+  U/R cores' exit (`RestDBwN … NR' w'` to `RestDBw … w'`) needs `NR'` refuted where only the linear `P` refutes it.
+- **Change:**
+  1. `floorPw γf pw := □ (floorNz γf -∗ ⌜pw⌝)`: the receipt wand and the `WLb` parameter go (`floorAuth`'s
+     `0 < f → floorNz` already covers a receipt at `k ≤ f`); `floorRet_freezeNz` is reproved, `floorRet_freezeZero`
+     takes no receipt wand.
+  2. The arms (DataBornCrash) keep `pw`/`floorPw` at any bound; one core, `dataStoreB_crashCoreN` (the old
+     `dataStoreB_crashCore` deleted), takes `pw` with `hpw : walSyncedIn (walOf w') → pw` and outputs
+     `floorRet d' pw ∨ (floorRet d' True ∗ NR' w')`; the torn alternative comes only from an `NRw`-bound rename (the
+     `ren` and pending arms). The `recover`/pending arms gain the conjunct `⌜walSyncedIn (walOf w')⌝ ∨ NR' w'`.
+     New lemma `kbStageB_rmLive_nz`; `bornRun_crashN` takes a linear frame `F` (passed to `runB_crash`'s `F0`).
+  3. `crashCoreF_law_holds` applies the core at `pw := walSyncedIn (walOf w')`, `floorPw` from the HN wand.
+  4. The U/R cores (DataBornCrashR) at `W*` with the linear `P`: `bornRest_crashU` takes a linear frame `U` and a
+     persistent refutation `□ (∀ k, U -∗ rmLiveB γf WLb k -∗ False)` (instead of the closed refutation); the ropen,
+     run and ren arms run at `NR := fun _ => □ NRw` through `rmCrashLaw_wstar`; every arm exits through
+     `RestDBwN_noRecord_frame` (codex-1's, via `RestDBwP_refute_frame` = `snapDirRawM_refuteRm` at frame `U`) with
+     `frame_refute_pers`; prov/ren through `optLb_noRecord_wstar`. New refutation lemmas (DataBornCrashU):
+     `rmLiveB_refute_noRecord`, `rmLiveB_refute_wstar`, `frame_refute_pers`, `rmCrashLaw_wstar`,
+     `RestDBwP_refute_frame`, `RestDBwN_noRecord_frame`, `optLb_noRecord_wstar`.
+  5. `dataOpenB_pin_raw`/`dataOpenB_boot_pinN` take `hsy` (the rest row's synced record).
+  6. The linking layer combines lead 87/88's `floorNz γf` threading with agy-1's torn witness and real `memberNr`.
+- Untrusted (defs/proof/linking tiers). No axiom, trusted text or final statement moves; no new caller binder.
+Decision: recorded (lead rules: no approval for untrusted changes).
