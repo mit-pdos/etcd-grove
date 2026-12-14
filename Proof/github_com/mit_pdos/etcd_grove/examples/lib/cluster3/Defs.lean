@@ -364,7 +364,7 @@ theorem memberAt_mono (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (
     memberAt γn s id ρ E cid mid R b c γ .mono ⊢
       isGrpcRpc b go!"/etcdserverpb.Lease/LeaseGrant"
           (leaseRightPre ρ.kv
-            (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E ρ.rd false) (mvcc.api.mvccLeases E.γ))) ∗
+            (etcdLeaseGrantSpec (EM := v3rpc.etcdModelOfServer E ρ.rd false) (mvcc.api.mvccLeases E.γ)) : GrpcSpec pbLeaseGrantRequest pbLeaseGrantResponse) ∗
         isGrpcRpc b go!"/etcdserverpb.Lease/LeaseLeases" (etcdLeaseLeasesSpec (mvcc.api.mvccLeases E.γ)) := by
   iintro #Hm
   iunfold memberAt at Hm
@@ -399,7 +399,7 @@ def clusterAt (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config
     -- mode `none` only); a granting cluster's workload puts it in the clients' invariant (`kvHalfInv`)
     etcdKV ρ₁.rd.kv (kvModelSt ρ₁.rd.kv (bootEntries bootLog)) ∗
     ⌜kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧
-      ρ₁.rd.kv.cret = 0⌝)
+      ρ₁.rd.kv.cret = 0 ∧ ρ₁.rd.kv.lt.cap = false ∧ ρ₂.rd.kv.lt.cap = false ∧ ρ₃.rd.kv.lt.cap = false⌝)
 
 /-- `clusterAt` at the mode `none` is its text before lease-mono3 (`rfl`). -/
 theorem clusterAt_none (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)
@@ -418,7 +418,7 @@ theorem clusterAt_none (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluste
     bridge.ownBridge br₃ cfg.Client3' false ∗
     etcdKV ρ₁.rd.kv (kvModelSt ρ₁.rd.kv (bootEntries bootLog)) ∗
     ⌜kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧
-      ρ₁.rd.kv.cret = 0⌝) := rfl
+      ρ₁.rd.kv.cret = 0 ∧ ρ₁.rd.kv.lt.cap = false ∧ ρ₂.rd.kv.lt.cap = false ∧ ρ₃.rd.kv.lt.cap = false⌝) := rfl
 
 /-- **The cluster started** (`StartCluster`'s success): `clusterAt` at some names. -/
 def clusterUp (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)

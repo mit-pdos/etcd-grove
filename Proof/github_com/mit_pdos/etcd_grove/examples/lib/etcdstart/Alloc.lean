@@ -120,7 +120,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
   · ipureintro
     exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, by rw [hlog', hlog],
       by rw [hkr', hkr], by rw [hklg', hklg],
-      by first | (rw [hkcg.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, hcapk]; rfl) | (rw [← hkcg.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, hcapk]; rfl)⟩
+      by rw [hkcg.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2, hcapk]; try rfl⟩
   -- (#90 pg13) the member's registration right, the cluster's
   ihave Hspr := spWand_of_kvCongr id hkcg $$ Hspr
   -- (#90 R2) the member's tie to the cluster's KV-names pin

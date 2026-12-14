@@ -60,7 +60,7 @@ theorem etcdLeaseGrantSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hM]; rfl
   unfold etcdLeaseGrantSpecVOn client.etcdLeaseGrantSpecOnW
   have hlt : ρ.kv.lt = Γ.kv.lt := hk.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
-  have hcs : ((leaseTTLCapNs / 10 ^ 9 : Nat) : Int) = 946080000 := by unfold leaseTTLCapNs; norm_num
+  have hcs : ((leaseTTLCapNs / 10 ^ 9 : Nat) : Int) = 946080000 := by unfold leaseTTLCapNs; first | rfl | decide | simp
   iintro ⟨#HM, #HΨe, %Hz, %hcT, %n, #Hn, %Q, %L₀, #HL0, Hau, Hk⟩
   isplitr
   · iexact HΨe

@@ -266,7 +266,7 @@ def etcdLeaseSvc (γl : GName) (γk : KVNames) (lm : lease.Mode) : GrpcSvc GF :=
 
 /-- The entries' TTL cap in seconds is the permit's (`946080000`). -/
 theorem leaseTTLCapS_int : (((leaseTTLCapNs / 10 ^ 9 : Nat) : Int)) = 946080000 := by
-  unfold leaseTTLCapNs; norm_num
+  unfold leaseTTLCapNs; first | rfl | decide | simp
 
 theorem etcdLeaseGrantSpecV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : KVNames) (hk : kvCongr γk' γk)
     (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) :
