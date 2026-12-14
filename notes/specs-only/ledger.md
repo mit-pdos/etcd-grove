@@ -53419,3 +53419,17 @@ existing signature. No Go assumption or change to the stop or run contracts.
     (the kit at `Pr`; `authStoreKit_on` derived), `authSrvTPAtP_on` (`authSrvTPAt_on` derived), `srv_auth_tp_onP`.
   - **W02:** `BornOpsOpen.kitP`/`BornOps.kitP`, `fresh_of_bootstrap`'s `hKitP` removed; `fresh_linked` passes
     `srv_auth_tp_onP`. W02 back to the r23 count.
+- **Amendment (2026-12-13, D67 lead 21, before the edit; codex-1 #92 7682774174): the server's `E.RW := False` and the
+  lessor at the installed `Pr`.**
+  - **Lessor:** `apply.isApplyLessor_of_lessorInvP` generalizes `isApplyLessor_of_lessorInv` to the lessor's backend
+    clause at a put right `RbP B` per backend (the old lemma is its instance at `True`, statement unchanged). `Grant`'s
+    put right from `leaseGranted` (a persistent premise `∀ B id r kb vb, leaseGranted … id -∗ RbP B r kb vb`);
+    `Checkpoint`'s from `RW` (the `RW` lens also yields `RbP B`). Server: `snap_isApplyLessorP` at `isBackend … Pr`,
+    `RW := False`, from the lessor's guard `srvGrantGuard false on` (`rbUpdS_of_granted_noGrant`).
+  - **`E.RW := False` (I-R, stage 1: the server's write right is never issued):** `srvEnvOk`'s `E.RW = srvRestRWH γB H`
+    becomes `E.RW = False`; `snapE`'s `RW` becomes `False`; the five server environments' `RW := False`; the RW lenses
+    (`StoreLatest`'s auth lens, `SnapRO`'s lessor lens) at `False` by `rwLens_false`. The writers that take `RW`
+    (`Checkpoint`, alarm `Activate`/`Deactivate`, `SetDowngradeInfo`, the auth admin clauses) are vacuous at the
+    server; their dispatch is already excluded (`rqOk` makes `reqFacts`/`mPreW` `False` for those requests;
+    the auth admin clauses by `adminAdmitted`). `srvRestRW`, `srvRestRWH` and the generic store contracts kept.
+  - **Alarm:** `isAlarmStore_noRW_of`: the real store's `Get` gives `isAlarmStore … False` at any backend (no `Pr`).

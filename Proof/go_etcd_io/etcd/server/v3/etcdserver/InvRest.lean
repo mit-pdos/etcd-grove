@@ -896,6 +896,12 @@ def rwLens (RW X : IProp GF) : IProp GF := iprop(□ (RW -∗ X ∗ (X -∗ RW))
 instance rwLens_persistent (RW X : IProp GF) : Persistent (rwLens RW X) := by
   unfold rwLens; infer_instance
 
+/-- (I-R; G1, D67 lead 21) The unissued write right (`False`, the server's `srvEnvOk`) lends anything. -/
+theorem rwLens_false (X : IProp GF) : ⊢ rwLens (GF := GF) iprop(False) X := by
+  iunfold rwLens
+  iintro !> Hf
+  iexfalso; iexact Hf
+
 /-- The schema auth backend `*authBackend` `abl` as an interface value. -/
 abbrev authBkIface (abl : Loc) : GoInterface :=
   interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.authBackend.ty)
