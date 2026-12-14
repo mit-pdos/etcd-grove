@@ -9,6 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvGoAttach
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApRes
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyNormalOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HookAt
 
 @[expose] public section
 
@@ -91,7 +92,10 @@ and transport `applyConfChange` writes) from `A` to `A ++ ms`. -/
 abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
-    (qo : Option Qp := none) : Prop :=
+    (qo : Option Qp := none)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF := srvCITriple0)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (es : GoSlice) (ents : List Loc) (ms : List EntryModel) (f0 : w64) (ep : Loc) (cs : Loc)
     (rac : GoChan) (st : ApplyState) (a at0 : w64) (x : apply.ApplyKV) (γr : ReadNames) (k0 : Nat)
@@ -110,7 +114,8 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
   -- (I-L; D67 layer 4b, lead 9) `ci.be` is the server's backend (`srvBeTie`): the post-lock hook's lent read
   srvBeTie E b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
-      isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ batchWaitOk ρ E ms ∗
+      isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls)
+        (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) ∗ batchWaitOk ρ E ms ∗
       es ↦*□ ents ∗ entriesAt ents ms ∗
       applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a at0 ∗ epConfState ep cs ∗
       epCsAt ρ.raft kv (ghostOf rp A) cs ∗
@@ -126,7 +131,11 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
       -- (C1's A1, 2026-10-28) the rights to issue tokens at the consistent index
       srvTokRights E (ciEff γ st.k) ∗
       -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk`
-      ciLoadSup γr.raft.raft.cl γ st }}
+      -- (I-L; option (b) C1, 2026-12-14) at the mirror: unloaded, the boot pair's CI predicate (`ciLoadSupC`)
+      ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st rt ∗
+      -- (I-L; option (b) layer B2, 2026-12-14) the batch's triple supply at the mirror (`ciTripSup`: the entries'
+      -- triples, `applyEntryNormal`'s pre)
+      ciTripSup (Tripc γr.raft.raft.cl) γr.raft.raft.cl rt ms }}
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"apply"))
       (Val #es)) (Val #ep)) (Val #rac))
   {{ (appliedt appliedi : w64) (shouldStop : Bool),
@@ -143,7 +152,7 @@ abbrev EtcdServer.apply.specAt (P : auth.AuthMode → Prop)
           (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVM s E ρ.wait γ ρ.lw x' sa' ∗
             ⌜entriesStep (ciEff γ st.k) (srvClaimsM γr A) ms x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
             kvAppliedM γr.raft γr.kv (ghostOf rp (A ++ ms)) x' sa' ∗
-            srvRestRM E γr k0 rp (A ++ ms)) ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
+            srvRestRM E γr k0 rp (A ++ ms)) ∗ ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st' rt ∗
           ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ ms)).length ∧
             (ms.getLast?).map EntryModel.index = some appliedi ∧
             (ms.getLast?).map EntryModel.term = some appliedt ∧
@@ -158,8 +167,11 @@ its instance at `rp = RestartPt.first`, `g = f0 - 1`; stronger than it at every 
 abbrev EtcdServer.apply.spec
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
-    (qo : Option Qp := none) : Prop :=
-  EtcdServer.apply.specAt (GF := GF) (hG := hG) (· ≠ .any) links prs qo
+    (qo : Option Qp := none)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF := srvCITriple0)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec) : Prop :=
+  EtcdServer.apply.specAt (GF := GF) (hG := hG) (· ≠ .any) links prs qo CIPc Tripc HkS
 
 end spec
 

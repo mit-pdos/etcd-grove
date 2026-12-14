@@ -6,6 +6,7 @@ consistent index after it. Lean-first (no Rocq counterpart); see `InvApplier.lea
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HookAt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvGoAttach
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyNormalOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
@@ -73,7 +74,10 @@ given back (Go runs the auth applier's `IsAdminPermitted` on an admin entry at `
 each restart's replay of `A₀` consumes `|A₀|` receipts again against the fixed `receiptBound`; the
 bound itself, and the chain the start's (`x.chain = γr.kv.ch0`: an admin request runs `adminEntryOn`
 at `v3 = false`, which takes it). -/
-abbrev EtcdServer.applyEntryNormal.spec (qo : Option Qp := none) : Prop :=
+abbrev EtcdServer.applyEntryNormal.spec (qo : Option Qp := none)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF := srvCITriple0)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (e : Loc) (m : EntryModel) (st : ApplyState) (v3 : Bool) (x : apply.ApplyKV)
     (γr : ReadNames) (k0 : Nat) (ot : Option GName) (v : w64) (A : List EntryModel) (sa : auth.AuthState)
@@ -86,12 +90,13 @@ abbrev EtcdServer.applyEntryNormal.spec (qo : Option Qp := none) : Prop :=
   -- (I-L; D67 layer 4b, lead 9) `ci.be` is the server's backend (`srvBeTie`): the post-lock hook's lent read
   srvBeTie E b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
+      □ ciTripAt (Tripc γr.raft.raft.cl) γr.raft.raft.cl rt m.index ∗
       -- the auth-on-only rows, both cases': one time receipt under the receipts' bound, and
       -- (auth-schema-fix F1) three write-back tokens of the tie's backend, an admin step's
       (if E.authOn then iprop(⧗ 1 ∗ apply.adminWTs E) else iprop(True)) ∗
       ⌜E.authOn = true → receiptBound GF ≤ 2 ^ 48⌝ ∗
       (if v3 then iprop(
-        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗
+        isServerM s γ ci TM E ρ γr (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) ∗ entryWaitOk ρ E m ∗
         entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗
         srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗ srvWT E ∗
         srvFS s ∗ srvAppliedOwn γr v ∗
@@ -108,7 +113,7 @@ abbrev EtcdServer.applyEntryNormal.spec (qo : Option Qp := none) : Prop :=
           ⌜uint.Z (ciEff γ st.k) + 1 = uint.Z m.index ∧ 1 ≤ uint.Z (ciEff γ st.k)⌝) ∗
         srvTokRights E (ciEff γ st.k))
       else iprop(
-        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThreadOpt γ qo st ∗
+        isServerM s γ ci TM E ρ γr (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThreadOpt γ qo st ∗
         applyBackend γ ci b ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait γ ρ.lw x sa ∗
         srvWT E ∗ srvFS s ∗
         committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗ srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗

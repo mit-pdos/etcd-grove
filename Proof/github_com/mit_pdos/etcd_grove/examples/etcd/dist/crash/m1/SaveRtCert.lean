@@ -75,6 +75,55 @@ theorem rtMeta_agree (cl : Cluster) (r : Option Nat) (π : ApplyPhys) (γ : BNam
   iframe Hck Hrk HIr
   ipureintro; exact hs
 
+/-- I-L, I-B. (`#92 7696826517`, `7696846918`) **`rtMeta` satisfies `tmClaimLaw`** for any tag `r` and fixed
+backend-indexed `IrB`/`QB` (preserving the caller's actual `IrB`/`QB` under `srvBeHookedAny_ofTM`). -/
+theorem rtMeta_claimLaw (cl : Cluster) (r : Option Nat)
+    (IrB : BNames → IProp GF := fun _ => iprop(True))
+    (QB : BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
+    tmClaimLaw (GF := GF) (fun π γB P _ _ => rtMeta cl r π γB P (IrB γB) (QB γB)) := by
+  intro π γB P Ir Q hP b st mm
+  iintro ⟨-, H⟩
+  icases rtMeta_agree cl r π γB hP b st mm (IrB γB) (QB γB) $$ H
+    with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, #Hds, HIr, Hq, HQ⟩
+  iframe Hlk Hhk HLck
+  isplitr
+  · ipureintro; exact Hmm
+  iintro %S1 Hhk1 %Hm1 %Hr1 HLck1
+  have hi := (metaIdx_of_metaIs Hm1).trans (metaIdx_of_metaIs Hmm).symm
+  ihave #Hds1 := dsRt_move cl r st.S S1 hi Hr1 $$ Hds
+  iunfold rtMeta
+  isplitl [Hhk1 HLck1]
+  · iexists S1
+    iframe Hhk1 HLck1 Hds1
+    isplitr
+    · ipureintro; exact Hm1
+    rw [Hr1]
+    iexact Hrk
+  · iframe HIr Hq HQ
+
+/-- I-L, I-B. Direct 6-argument `tmClaimLaw (rtMeta cl r)` (forwarding caller's `Ir`/`Q`). -/
+theorem rtMeta_claimLaw_direct (cl : Cluster) (r : Option Nat) :
+    tmClaimLaw (GF := GF) (rtMeta cl r) := by
+  intro π γB P Ir Q hP b st mm
+  iintro ⟨-, H⟩
+  icases rtMeta_agree cl r π γB hP b st mm Ir Q $$ H
+    with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, #Hds, HIr, Hq, HQ⟩
+  iframe Hlk Hhk HLck
+  isplitr
+  · ipureintro; exact Hmm
+  iintro %S1 Hhk1 %Hm1 %Hr1 HLck1
+  have hi := (metaIdx_of_metaIs Hm1).trans (metaIdx_of_metaIs Hmm).symm
+  ihave #Hds1 := dsRt_move cl r st.S S1 hi Hr1 $$ Hds
+  iunfold rtMeta
+  isplitl [Hhk1 HLck1]
+  · iexists S1
+    iframe Hhk1 HLck1 Hds1
+    isplitr
+    · ipureintro; exact Hm1
+    rw [Hr1]
+    iexact Hrk
+  · iframe HIr Hq HQ
+
 theorem rtMeta_pack (cl : Cluster) (r : Option Nat) (π : ApplyPhys) (γ : BNames) {P : BParams}
     (hP : ciKeys P) (b : Loc) (st : BSess) (m : MetaCI) (Ir : IProp GF) (Q : w64 → IProp GF) :
     batchLocked γ P b st ∗ metaTMR cl π γ P Ir Q m ∗ dsRt cl r st.S ⊢
@@ -86,6 +135,28 @@ theorem rtMeta_pack (cl : Cluster) (r : Option Nat) (π : ApplyPhys) (γ : BName
   iexists st.S
   iframe Hhk Hck Hrk Hd
   ipureintro; exact Hm
+
+/-- I-L, I-B. Agreement between `rtMeta` and `hkOwn` giving `metaIs D0 mm` (for `BootstrapBackendVseSel`'s `Tie`). -/
+theorem rtMeta_hkData_metaIs (cl : Cluster) (r : Option Nat) (π : ApplyPhys) (γ : BNames) (P : BParams)
+    (Ir : IProp GF) (Q : w64 → IProp GF) (mm : MetaCI) (D0 : Data) (hP : ciKeys P) :
+    rtMeta (GF := GF) cl r π γ P Ir Q mm ∗ hkOwn γ (hkData P D0) ⊢
+      rtMeta cl r π γ P Ir Q mm ∗ hkOwn γ (hkData P D0) ∗ ⌜metaIs D0 mm⌝ := by
+  iintro ⟨HTM, Hhk⟩
+  iunfold rtMeta at HTM
+  icases HTM with ⟨⟨%S, Hhk', %hmS, Hck, #Hrk, #Hds⟩, HIrQ⟩
+  iunfold hkOwn at Hhk Hhk'
+  icombine Hhk Hhk' gives %hhk
+  have hmD0 : metaIs D0 mm := metaIs_of_hkData hP hhk.2.symm hmS
+  isplitl [HIrQ Hhk' Hck]
+  · iunfold rtMeta
+    iframe HIrQ
+    iexists S
+    iunfold hkOwn
+    iframe Hhk' Hck Hrk Hds
+    ipureintro; exact hmS
+  isplitl [Hhk]
+  · iunfold hkOwn; iexact Hhk
+  · ipureintro; exact hmD0
 
 /-- Use the two halves of the same hook data to extract `dsRt` at `obsInX`. -/
 theorem obs_rtMeta (cl : Cluster) (r : Option Nat) (γ : ApplyNames) (π : ApplyPhys)
@@ -125,6 +196,79 @@ theorem obs_rtMeta (cl : Cluster) (r : Option Nat) (γ : ApplyNames) (π : Apply
     iframe Hk Hck Hrk Hd
     ipureintro; exact hm
     iexact Hh
+
+/-- I-L, I-B. `srvHkcLaw` at `rtMeta`: splits `dsRt` via `obs_rtMeta`, delegates to untouched `srvHkcLaw`,
+and repacks `rtMeta`. -/
+theorem srvHkcLaw_rt {Rw : TRow GF} (cl : Cluster) (r : Option Nat) (γ : ApplyNames) (γB : BNames)
+    (P : BParams) (W Ir : IProp GF) (Q : w64 → IProp GF) (hP : ciKeys P) (hhkc : γ.ph.hkc = γB.hkc)
+    (hwb : γ.ph.bwb = γB.wb) (hopn : γ.ph.bopn = γB.opn) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ (⌜γ.m0.1 = W64 0⌝ ∨ □ srvCIPair cl γ.m0.1 γ.m0.2) -∗
+      hkcLaw γB P W (batchLockInv γ (rtMeta cl r γ.ph γB P Ir Q)) := by
+  iintro #Hinv #Hc0
+  ihave #Hlaw := srvHkcLaw (Rw := Rw) cl γ γB P W Ir Q hP hhkc hwb hopn (Lk := Lk) $$ Hinv Hc0
+  iunfold hkcLaw at Hlaw
+  iunfold hkcLaw
+  iintro !> %C %S %X %R Hc Hobs HR #Hff
+  have hobs := obs_rtMeta cl r γ γ.ph γB P hP W Ir Q S X
+  icases hobs.1 $$ Hobs with ⟨Hobs, #Hds⟩
+  imod Hlaw $$ %C %S %X %R Hc Hobs HR Hff with ⟨Hc, Hobs, HR⟩
+  imodintro
+  iframe Hc HR
+  iapply hobs.2
+  iframe Hobs Hds
+
+/-- I-L, I-B. `snapCreateLawTM` instantiated at `rtMeta cl r` from an initial `dsRt cl r D` witness. -/
+theorem snap_createR_rt (cl : Cluster) (r : Option Nat) (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams)
+    (D : Data) (W : IProp GF) (hm : metaIs D π0.m0) (hr : metaRaftTermOf D = π0.rk0)
+    (hP : ciKeys P) (hrs : π0.rs = γA.ci.rs) (Lk : TLink GF := TLink.triv)
+    (Ir : BNames → IProp GF := fun _ => iprop(True))
+    (Q : BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True)) :
+    dsRt (GF := GF) cl r D ⊢
+      snapCreateLawTM cl (rtMeta cl r) γA π0 P D W Lk Ir Q Pr := by
+  iintro #Hds #HmS #Hpr #Hinv Hpend Hmt Hck HW HIr HQ HL %γB ⟨Hk, Hc, Hfr⟩
+  ihave Hhc : hkcP (GF := GF) (futPhys π0 γB) π0.m0.1 $$ [Hc]
+  · iunfold hkcP
+    iunfold hkcOwn at Hc
+    iexists hkData P D
+    iframe Hc
+    isplitr
+    · ipureintro
+      exact ⟨π0.m0, hkMetaIs_of_metaIs hP hm, Int.le_refl _, Int.le_refl _, fun _ => rfl⟩
+    iunfold hkcRt; ileft; ipureintro; rw [hkRk_hkData hP]; exact hr
+  ihave #HinvF : inv applyN (consInv (GF := GF) (γA.withPh (futPhys π0 γB)) TRow.triv Lk) $$ []
+  · rw [show consInv (GF := GF) (γA.withPh (futPhys π0 γB)) TRow.triv Lk = consInv γA TRow.triv Lk from rfl]; iexact Hinv
+  ihave #Hlaw : hkcLaw (GF := GF) γB P W (batchLockInv (γA.withPh (futPhys π0 γB))
+      (rtMeta cl r (futPhys π0 γB) γB P (Ir γB) (Q γB))) $$ []
+  · iapply srvHkcLaw_rt (Rw := TRow.triv) cl r (γA.withPh (futPhys π0 γB)) γB P W (Ir γB) (Q γB) hP rfl rfl rfl (Lk := Lk)
+      $$ HinvF Hpr
+  icases ck_halves π0.ck _ $$ Hck with ⟨Hck1, Hck2⟩
+  ispecialize HIr $$ %γB
+  ispecialize HQ $$ %γB
+  have hc : ciKeys P ∧ metaIs D (futPhys π0 γB).m0 ∧ metaRaftTermOf D = (futPhys π0 γB).rk0 ∧
+      (futPhys π0 γB).bwb = γB.wb ∧ (futPhys π0 γB).bopn = γB.opn ∧ (futPhys π0 γB).hkc = γB.hkc :=
+    ⟨hP, hm, hr, rfl, rfl, rfl⟩
+  icases HmS $$ %(futPhys π0 γB) %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
+  ispecialize HmB $$ %(Ir γB) %(Q γB)
+  ihave HTM : rtMeta (GF := GF) cl r (futPhys π0 γB) γB P (Ir γB) (Q γB) (m := π0.m0) $$ [Hk HIr HQ HL Hck1]
+  · iunfold rtMeta
+    iframe HIr HQ HL
+    iexists D
+    iunfold metaCk
+    iunfold metaRkOk
+    simp only [futPhys]
+    iframe Hk Hck1 Hds
+    isplitr; · ipureintro; exact hm
+    isplitr; · iexact Hpr
+    ileft; ipureintro; exact ⟨trivial, hr⟩
+  imod ci_announce (Lk := Lk) γA (futPhys π0 γB) γB (rtMeta cl r (futPhys π0 γB) γB P (Ir γB) (Q γB)) π0.m0 rfl rfl rfl hrs
+    $$ Hinv Hfr Hpend Hmt HTM Hhc with ⟨Hbl, Hcls, %j, %γc, Htc, #Hidx⟩
+  imodintro
+  iframe HW Hbl Hlaw
+  iunfold snapOpenKR_TM
+  iframe Hcls HmB Hck2
+  iexists j, γc
+  iframe Htc Hidx
 
 theorem commit_rtMeta (cl : Cluster) (r : Option Nat) (γ : ApplyNames) (π : ApplyPhys)
     (B : BNames) (P : BParams) (hP : ciKeys P) (W Ir : IProp GF) (Q : w64 → IProp GF)
@@ -282,6 +426,7 @@ theorem ci_hook_runRt (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG :=
   · icases HP with (%hz | #Hp)
     · ileft; ipureintro; exact hz
     iunfold ciSaved at Hp
+    iunfold ciSavedAt at Hp
     icases Hp with ⟨#Hp, -⟩
     iright; iintro !>; iexact Hp
   imod (hook_pairP (Lk := Lk) cl γA mm k tm rtm Hge Hmono) $$ Hinv Hreg Hmt HP0 with ⟨Hmt, #HP', %Hb⟩
@@ -290,6 +435,7 @@ theorem ci_hook_runRt (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG :=
     icases HP with (%hz | #Hp)
     · ileft; ipureintro; exact Or.inl hz
     iunfold ciSaved at Hp
+    iunfold ciSavedAt at Hp
     icases Hp with ⟨-, (⟨%hz, -⟩ | #Hc)⟩
     · ileft; ipureintro; exact Or.inr hz
     iright; iexact Hc
@@ -718,6 +864,301 @@ theorem wp_save_unchanged_and_raised (gBoot : GName)
   iintro !> ⟨%st'', %ui2, %ut2, %ur2, Hl, Hbl, HPr, #Hds2, -⟩
   iexists st'', ui2, ut2, ur2
   iframe Hl Hbl HPr Hds2
+
+/-! ### Stronger restart rest-bucket predicate (`srvPrI`, `ilCertI`, `lkCertW_writerI`, `openSeed_hooksWriter_rtI`)
+Excludes the first-start `bootWinOk` disjunct so that `uint.nat (metaIdx S) = 0 → restImgI γr k0 [] S`
+holds directly at observed buckets via `rbData_real_lookup`, leaving `writerLink` and `srvPr` untouched. -/
+
+/-- I-L. Restart rest-bucket invariant (`srvPr` without the first-start `bootWinOk` arm): every committed
+prefix `A` (including `A = []`) satisfies `restImgI γr k0 A v`. -/
+def srvPrI (γr : ReadNames) (k0 : Nat) (γls : GName) (v : GMap GoString BktData) : IProp GF :=
+  iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗ monoNatAuthOwn γls (1 : Qp).half A.length ∗
+    ⌜restImgI γr k0 A v⌝)
+
+theorem srvPrI_to_srvPr (γr : ReadNames) (k0 : Nat) (γls : GName) (v : GMap GoString BktData) :
+    srvPrI (GF := GF) γr k0 γls v ⊢ srvPr γr k0 γls v := by
+  unfold srvPrI srvPr
+  iintro ⟨%A, #HA, Hn, %hI⟩
+  iexists A; iframe HA Hn; ipureintro; exact Or.inl hI
+
+theorem srvPrI_congr (γr : ReadNames) (k0 : Nat) (γls : GName) (v v' : GMap GoString BktData)
+    (h : ∀ n ∈ mvcc.restBuckets, v'.lookup n = v.lookup n) :
+    srvPrI (GF := GF) γr k0 γls v ⊢ srvPrI γr k0 γls v' := by
+  unfold srvPrI
+  iintro ⟨%A, #HA, Hn, %hI⟩
+  obtain ⟨⟨f, hf, hD⟩, ha⟩ := hI
+  iexists A; iframe HA Hn
+  ipureintro
+  refine ⟨⟨f, hf, fun n hn hna => (h n hn).trans (hD n hn hna)⟩, ?_⟩
+  have hdo : authDataOf v' = authDataOf v := by
+    unfold authDataOf
+    rw [h go!"auth" (by decide), h go!"authUsers" (by decide), h go!"authRoles" (by decide)]
+  unfold authBucketsAt at ha ⊢
+  rw [hdo]; exact ha
+
+theorem srvPrI_rbUpdS (γr : ReadNames) (k0 : Nat) (γls : GName)
+    (sel : GoString → Prop) (bk bk' : GMap GoString BktData)
+    (h : ∀ n ∈ mvcc.restBuckets, sel n → bk'.lookup n = bk.lookup n) :
+    ⊢ backend.rbUpdS (GF := GF) (srvPrI γr k0 γls) sel bk bk' := by
+  iunfold backend.rbUpdS
+  iintro %v %v' %h0 %h1 %hoff Hp
+  imodintro
+  iapply srvPrI_congr γr k0 γls v v' (fun n hn => by
+    by_cases hs : sel n
+    · rw [h1 n hs, h0 n hs, h n hn hs]
+    exact hoff n hs) $$ Hp
+
+theorem srvPrI_rbUpdS_key_meta (γr : ReadNames) (k0 : Nat) (γls : GName) (bk bk' : GMap GoString BktData) :
+    ⊢ backend.rbUpdS (GF := GF) (srvPrI γr k0 γls) (fun n => n = go!"key" ∨ n = go!"meta") bk bk' := by
+  apply srvPrI_rbUpdS
+  rintro n hn (rfl | rfl)
+  · exact False.elim ((by decide : go!"key" ∉ mvcc.restBuckets) hn)
+  · exact False.elim ((by decide : go!"meta" ∉ mvcc.restBuckets) hn)
+
+/-- I-L. Seed `srvPrI` from the restart image `srvImageM` (exact twin of `OpenSeed.srvPr_recv`, keeping
+the stronger `restImgI` witness). -/
+theorem srvPrI_recv (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (D : Data) (j : w64)
+    (γls : GName) (hpre : γr.raft.pre = []) (hstart : γr.raft.ai0 = W64 0)
+    (hc0 : γr.kv.c0 = W64 0) (hch : γr.kv.ch0 = apply.alarmChain true false false)
+    (hlog0 : γr.kv.log0 = [[], []]) :
+    srvImageM (GF := GF) γr.raft.raft j D ∗ srvRaftLogInv γr.raft ∗ kvInv γr.raft γr.kv ∗
+      monoNatAuthOwn γls (1 : Qp).half (uint.nat j) ⊢ srvPrI γr k0 γls (rbData d.P D) := by
+  iintro ⟨#Himg, #Hlog, #Hkv, Hls⟩
+  ihave %hmt := kvInv_mt γr.raft γr.kv $$ Hkv
+  iunfold srvImageM at Himg
+  iunfold srvImageOn at Himg
+  icases Himg with ⟨⟨%k, %hk, #Hdb⟩, -⟩
+  iunfold dbImageOn at Hdb
+  icases Hdb with ⟨%A, %u, #Hlb, %him, -⟩
+  have er : γr.raft = ⟨γr.raft.raft, [], W64 0⟩ := by rw [← hpre, ← hstart]
+  ihave #HA : srvRLogLb (GF := GF) γr.raft A $$ []
+  · rw [er]; iexact Hlb
+  ihave %hbk := restModelAt_bk_inv γr k0 A (by simp [hc0, hstart]) $$ [Hlog HA]
+  · iframe Hlog HA
+  obtain ⟨hlen, ⟨_, _, hr, ha⟩, _⟩ := him
+  have he : uint.nat j = A.length := by
+    simp only [show uint.Z (W64 0) = 0 from rfl, Int.zero_add] at hlen
+    word
+  iunfold srvPrI
+  iexists A
+  iframe HA
+  isplitl [Hls]
+  · rw [← he]; iexact Hls
+  ipureintro
+  obtain ⟨h0, h1, h2, h3⟩ := hk
+  have hf : kvFold k A = kvFold γr.kv A := by
+    unfold kvFold; rw [h0, h1, h2, hc0, hch, hlog0]
+  constructor
+  · obtain ⟨f, hft, hb⟩ := hr
+    simp only [List.nil_append] at hft hb
+    have ht : kvLeases k A = kvLeases γr.kv (γr.raft.pre ++ A) := by
+      unfold kvLeases; rw [hpre, List.nil_append, hf]
+    rw [ht, h3, ← hmt] at hft
+    refine ⟨f, hft, fun n hn hna => ?_⟩
+    rw [rbData_real_lookup d D n hn, hb n hn hna, ht, restLeasesWith_bk_congr _ _ _ _ hbk,
+      hpre, List.nil_append, hc0, h0]
+  · have hae : kvAuth k A = (srvImgModelOn γr A).2.2.2.2 := by
+      unfold kvAuth
+      rw [hf]
+      unfold kvFold claimMask
+      exact kvRaftOfOn_claimMaskFrom_fst _ _ _ _ _ _ rfl
+    rw [hae] at ha
+    exact authBucketsAt_rbData d D _ ha
+
+/-- I-L. Restart I-L certificate (`ilCert` with `restImgI` only, excluding `bootWinOk`). -/
+def ilCertI (γr : ReadNames) (k0 n0 : Nat) (v : GMap GoString BktData) (m : w64) : IProp GF :=
+  iprop((∃ B : List EntryModel, srvRLogLb γr.raft B ∗
+        ⌜uint.Z m = uint.Z γr.raft.ai0 + B.length ∧ restImgI γr k0 B v⌝) ∨
+      (∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜A.length = n0 ∧ uint.nat m = n0 ∧ restImgI γr k0 A v⌝))
+
+instance ilCertI_persistent (γr : ReadNames) (k0 n0 : Nat) (v : GMap GoString BktData) (m : w64) :
+    Persistent (ilCertI (GF := GF) γr k0 n0 v m) := by
+  unfold ilCertI; infer_instance
+
+theorem ilCertI_to_ilCert (γr : ReadNames) (k0 n0 : Nat) (v : GMap GoString BktData) (m : w64) :
+    ilCertI (GF := GF) γr k0 n0 v m ⊢ ilCert γr k0 n0 v m := by
+  unfold ilCertI ilCert
+  iintro (⟨%B, #HB, %he, %hI⟩ | ⟨%A, #HA, %h1, %h2, %hI⟩)
+  · ileft; iexists B; iframe HB; ipureintro; exact ⟨he, Or.inl hI⟩
+  · iright; iexists A; iframe HA; ipureintro; exact ⟨h1, h2, Or.inl hI⟩
+
+/-- I-L. At stored index `0`, `ilCertI` on `rbData d.P S` yields `restImgI γr k0 [] S` on the observed
+data `S` directly via `rbData_real_lookup`. -/
+theorem ilCertI_zero_restImgI (γr : ReadNames) (k0 n0 : Nat) (d : mvcc.KBReal) (S : Data)
+    (hz : γr.raft.ai0 = W64 0) (hm0 : uint.nat (metaIdx S) = 0) :
+    ilCertI (GF := GF) γr k0 n0 (rbData d.P S) (metaIdx S) ⊢ ⌜restImgI γr k0 [] S⌝ := by
+  have hrb : ∀ n ∈ mvcc.restBuckets, S.lookup n = (rbData d.P S).lookup n := fun n hn =>
+    (rbData_real_lookup d S n hn).symm
+  have hconv : restImgI γr k0 [] (rbData d.P S) → restImgI γr k0 [] S := by
+    rintro ⟨⟨f, hf, hD⟩, ha⟩
+    refine ⟨⟨f, hf, fun n hn hna => (hrb n hn).trans (hD n hn hna)⟩, ?_⟩
+    have hdo : authDataOf S = authDataOf (rbData d.P S) := by
+      unfold authDataOf
+      rw [hrb go!"auth" (by decide), hrb go!"authUsers" (by decide), hrb go!"authRoles" (by decide)]
+    unfold authBucketsAt at ha ⊢
+    rw [hdo]; exact ha
+  unfold ilCertI
+  iintro (⟨%B, -, %he, %hI⟩ | ⟨%A, -, %h1, %h2, %hI⟩)
+  · have hB : B = [] := by
+      apply List.eq_nil_of_length_eq_zero
+      rw [hz, show uint.Z (W64 0) = 0 from rfl] at he
+      have : (uint.nat (metaIdx S) : Int) = uint.Z (metaIdx S) := by simp [uint.nat]
+      omega
+    subst hB; ipureintro; exact hconv hI
+  · have hA : A = [] := by apply List.eq_nil_of_length_eq_zero; omega
+    subst hA; ipureintro; exact hconv hI
+
+/-- I-L. `il_commit` at `srvPrI` (using untouched `ilLk` and `restImgI_congr`). -/
+theorem il_commitI (γr : ReadNames) (k0 : Nat) (γls : GName) (s : ApplyState) (m : w64) (hpd : s.pending = false)
+    (hok : commitOk s m) (v : GMap GoString BktData) :
+    srvRaftLogInv (GF := GF) γr.raft ∗ srvPrI γr k0 γls v ∗ ilLk γr k0 γls s ⊢
+      srvPrI γr k0 γls v ∗ ilLk γr k0 γls s ∗
+        ∃ B : List EntryModel, srvRLogLb γr.raft B ∗ ⌜uint.Z m = uint.Z γr.raft.ai0 + B.length ∧ restImgI γr k0 B v⌝ := by
+  iintro ⟨#Hinv, Hpr, Hl⟩
+  iunfold srvPrI at Hpr
+  icases Hpr with ⟨%A, #HA, HnA, %hrA⟩
+  iunfold ilLk at Hl
+  icases Hl with ⟨%n, Hn, %hlk, #Hrows, #Hrp⟩
+  icases monoNatAuthOwn_agree γls _ _ _ _ $$ Hn HnA with %hag
+  have hnA := hag.2
+  subst hnA
+  have hlk0 := hlk
+  rw [ilBound_closed hpd] at hlk
+  have hl : uint.Z s.eff ≤ uint.Z γr.raft.ai0 + A.length ∧ uint.Z γr.raft.ai0 + A.length ≤ uint.Z s.p := hlk.2
+  unfold commitOk at hok
+  iunfold ilReach at Hrp
+  icases Hrp with ⟨%Bp, #HBp, %hBp⟩
+  have e1 : (uint.nat m : Int) = uint.Z m := by simp [uint.nat]
+  have e2 : (uint.nat γr.raft.ai0 : Int) = uint.Z γr.raft.ai0 := by simp [uint.nat]
+  have hlen : ((Bp.take (uint.nat m - uint.nat γr.raft.ai0)).length : Int) = uint.Z m - uint.Z γr.raft.ai0 := by
+    rw [List.length_take]; omega
+  ihave #HB := srvRLogLb_mono γr.raft (Bp.take (uint.nat m - uint.nat γr.raft.ai0)) Bp (List.take_prefix _ _) $$ HBp
+  ihave #Hrw := Hrows
+  iunfold ilRows at Hrw
+  ihave %hM := Hrw $$ %A %(Bp.take (uint.nat m - uint.nat γr.raft.ai0)) HA HB
+  have hM' := hM hl (by omega)
+  isplitl [HnA]
+  · iunfold srvPrI; iexists A; iframe HA HnA; ipureintro; exact hrA
+  isplitl [Hn]
+  · iunfold ilLk; iexists A.length; iframe Hn Hrows
+    isplitr; · ipureintro; exact hlk0
+    iunfold ilReach; iexists Bp; iframe HBp; ipureintro; exact hBp
+  iexists Bp.take (uint.nat m - uint.nat γr.raft.ai0)
+  iframe HB
+  ipureintro
+  exact ⟨by omega, restImgI_congr hM' hrA⟩
+
+/-- I-L. `lkCertW_writer` at `srvPrI` and `ilCertI`, leaving `writerLink` completely untouched. -/
+theorem lkCertW_writerI (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 : Nat) (γl : GName) :
+    srvRaftLogInv (GF := GF) γr.raft ⊢
+      lkCertW γ (writerLink L γr k0 γl) (srvPrI γr k0 γ.ph.ls) (ilCertI γr k0 (uint.nat γ.ph.m0.1)) := by
+  iintro #Hinv
+  iunfold lkCertW
+  iintro !> %v Hpr
+  iunfold commitLkW
+  iintro %s %m %hpd %hok %hge HL
+  iunfold consLk at HL
+  icases HL with (⟨HB, Hls, %Hp⟩ | ⟨#Hbe, HL⟩)
+  · iunfold lsOwn at Hls
+    iunfold srvPrI at Hpr
+    icases Hpr with ⟨%A, #HA, HnA, %hrA⟩
+    icases monoNatAuthOwn_agree γ.ph.ls _ _ _ _ $$ Hls HnA with %hag
+    imodintro
+    isplitl [HB Hls]
+    · iunfold consLk; ileft; iframe HB; iunfold lsOwn; iframe Hls; ipureintro; exact Hp
+    isplitl [HnA]
+    · iunfold srvPrI; iexists A; iframe HA HnA; ipureintro; exact hrA
+    have hm : m = γ.ph.m0.1 := by
+      unfold commitOk at hok; rw [Hp] at hok; exact uint_Z_inj.mp (by omega)
+    imodintro; iunfold ilCertI; iright; iexists A; iframe HA; ipureintro; exact ⟨hag.2.symm, by rw [hm], hrA⟩
+  · iunfold writerLink at HL
+    icases HL with ⟨HL0, Hrest⟩
+    iunfold restLinkAt at Hrest
+    icases Hrest with ⟨%e, %he, Hl⟩
+    have hm : commitOk { s with eff := e } m := ⟨Int.le_trans he hok.1, hok.2⟩
+    icases il_commitI γr k0 γ.ph.ls { s with eff := e } m hpd hm v $$ [$Hinv $Hpr $Hl] with ⟨Hpr, Hl, #Hc⟩
+    imodintro
+    isplitl [HL0 Hl]
+    · iunfold consLk; iright; iframe Hbe; simp only [writerLink]; iframe HL0
+      iunfold restLinkAt; iexists e; iframe Hl; ipureintro; exact he
+    isplitl [Hpr]
+    · iexact Hpr
+    imodintro; iunfold ilCertI; ileft; iexact Hc
+
+/-- I-L. Restart hook certificate at `ilCertI`: `ilCertI` on `rbData P S` at `metaIdxOf S`, or retired. -/
+def openSeedHkI (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams) (γB : BNames)
+    (S : Data) : IProp GF :=
+  iprop(ilCertI γr k0 (uint.nat π0.m0.1) (rbData P S) (bkImage.metaIdxOf S) ∨
+    applyRetired (γA.withPh (futPhys π0 γB)))
+
+instance openSeedHkI_persistent (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys)
+    (P : BParams) (γB : BNames) (S : Data) :
+    Persistent (openSeedHkI (GF := GF) γr k0 γA π0 P γB S) := by
+  unfold openSeedHkI; infer_instance
+
+theorem openSeedHkI_to_openSeedHk (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys)
+    (P : BParams) (γB : BNames) (S : Data) :
+    openSeedHkI (GF := GF) γr k0 γA π0 P γB S ⊢ openSeedHk γr k0 γA π0 P γB S := by
+  unfold openSeedHkI openSeedHk srvHk
+  iintro (#Hc | #Hr)
+  · ileft; iapply ilCertI_to_ilCert; iexact Hc
+  · iright; iexact Hr
+
+/-- I-L, I-B. `openSeed_hooksWriter_rt` at the stronger restart rest predicate `srvPrI` and `openSeedHkI`:
+certifies `dsRt` AND `ilCertI` (giving `uint.nat (metaIdx S) = 0 → restImgI γr k0 [] S`) with `Q` monotone
+and `writerLink` untouched. -/
+theorem openSeed_hooksWriter_rtI {gBoot : GName} (prv : Option Nat)
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (γA : ApplyNames) (π0 : ApplyPhys) (ci : Loc) (P : BParams) (W : IProp GF) (bh lgh : Loc)
+    (hP : ciKeys P) (hH : storage.hooksParams P) (γr : ReadNames) (k0 : Nat) (lw γl : GName)
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+    (hQ : ∀ γB : BNames, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q γB a ==∗ Q γB b)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      storage.isBackendHooks bh
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh ∗
+      isCI ci γA.ci (ciSaved gBoot γr.raft.raft.cl γA) ∗ srvTermPos γr.raft.raft.cl ∗
+      inv applyN (consInv γA TRow.triv (writerLink (srvLink γr.raft.raft lw) γr k0 γl)) ∗ srvRaftLogInv γr.raft ⊢
+      backend.hooksOk P (fun _ => W)
+        (fun γB => batchLockInv (γA.withPh (futPhys π0 γB))
+          (rtMeta γr.raft.raft.cl prv (futPhys π0 γB) γB P (Ir γB) (Q γB)))
+        (storage.hooksIface bh)
+        (fun _ => srvPrI γr k0 π0.ls) (openSeedHkI γr k0 γA π0 P) := by
+  iintro ⟨#H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #Hlog⟩
+  iapply (hooksOk_server_rt (gBoot := gBoot) (Rw := TRow.triv) prv hOn hSave hPut hUR hID hName hSafe
+    γr.raft.raft.cl γA π0 ci P (fun _ => W) bh lgh hP hH (fun _ => srvPrI γr k0 π0.ls)
+    (fun _ => ilCertI γr k0 (uint.nat π0.m0.1)) (openSeedHkI γr k0 γA π0 P) (openSeedHkI γr k0 γA π0 P)
+    (fun γB S m hm => by
+      have he : bkImage.metaIdxOf S = m.1 := by rw [← metaIdx_of_metaIs hm]; rfl
+      iintro %_ ⟨-, #H⟩ !>
+      iunfold openSeedHkI
+      icases H with (#Hc | #Hr)
+      · ileft; rw [he]; iexact Hc
+      · iright; iexact Hr)
+    (fun γB st1 st' hs => by
+      rcases hs with rfl | ⟨vb, rfl⟩
+      · exact .rfl
+      have hv : rbData P (st1.put mvcc.metaBI Perennial.EtcdGrove.schema.confStateKeyBytes vb false).S =
+          rbData P st1.S := rbData_put_other st1 _ _ _ false hH.2.2.2.2
+      have hi : bkImage.metaIdxOf
+          (st1.put mvcc.metaBI Perennial.EtcdGrove.schema.confStateKeyBytes vb false).S =
+          bkImage.metaIdxOf st1.S := by
+        unfold bkImage.metaIdxOf; simp only [BSess.put]; rw [dget_put]
+        have hk : Perennial.EtcdGrove.schema.confStateKeyBytes ≠ go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes := by decide
+        simp [hk]
+      unfold openSeedHkI; rw [hv, hi])
+    (writerLink (srvLink γr.raft.raft lw) γr k0 γl) Ir Q hQ)
+  iframe H1 H2 H3 H4 H5 H6 H7 H8
+  iintro !> %γB
+  iapply lkCertW_writerI (γA.withPh (futPhys π0 γB)) (srvLink γr.raft.raft lw) γr k0 γl $$ Hlog
 
 end defs
 end Skel

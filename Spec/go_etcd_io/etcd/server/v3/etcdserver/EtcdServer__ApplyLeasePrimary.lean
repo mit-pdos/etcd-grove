@@ -35,7 +35,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.ApplyLeasePrimary(member)`**, the apply thread (lease timing S5 stage B, the claim tie's ghost, ledger
 2026-12-07: what `dispatch` lends the `LeasePrimaryApplier`, `apply.lpOk`): the server's current backend with its
-hooks (`srvBeHooked` at the installed `PrW`, its post-lock hook `E.f` not nil), its lease-primary facts (`srvLeaseFacts`: the claim fields
+hooks (`srvBeHooked` at the installed `PrW` and a data family `TMs` with the claim write's law `tmClaimLaw` under `□ R`, its post-lock hook `E.f` not nil), its lease-primary facts (`srvLeaseFacts`: the claim fields
 at the claim ghost `E.γcl`, the wake-up channel, the lessor, the member id), the apply thread's half of the claim
 ghost at `c`, a reader slot of `bemu` (`s.Backend()`) with a share of the current backend's ghost variable `E.γbe` at
 `d`'s key (which ties `s.Backend()`'s backend to `d`) and the thread's token (the lessor's `Promote`); and (ledger
@@ -59,9 +59,12 @@ apply thread's share of `γcl` a `¼` (the floor holds the other `¼`). (I-B; D6
 is lent `d`'s batch-lock read (`rtHeldBL`), which `LockInsideApply` gives it and takes back. -/
 abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
   ∀ (PrW : GMap GoString backend.BktData → IProp GF)
-    (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (γr : ReadNames) (member : w64) (d : mvcc.KBReal)
+    -- (2026-12-14, #92 7696846918) the batch lock's data family, at the claim write's law (`srvBeHookedAny`'s)
+    -- (codex-1 #92 7697480445) under its persistent premise `R`, given in the pre
+    (TMs : TMFam GF) (R : IProp GF), tmClaimLaw TMs R →
+  ∀ (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (γr : ReadNames) (member : w64) (d : mvcc.KBReal)
     (dq : DFrac) (c : w64) (Pre Q Post : IProp GF) (q : Qp) (L : List w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E (PrW := PrW) ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E (PrW := PrW) (TMs := TMs) ∗ □ R ∗
       ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s γk E.γcl E.lg ∗
       -- (#90 S7b, pg34, coordinator-E #84 7600057239, 7600276006) an applied index's invariant over `E`, whose
       -- floor (`appliedFloor`) holds a `¼` of `γcl`, the apply thread's share the other `¼`

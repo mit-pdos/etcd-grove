@@ -190,11 +190,15 @@ theorem ci_saveFreezeReq (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true)
     (Pr : GMap GoString BktData → IProp GF) (Hs : Data → IProp GF)
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none)
+    -- (I-L; option (b), applyAll's callees, 2026-12-14) the index's pair predicate and its projection to `srvCIP`
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP cl)
+    (hCP : ∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
+      intros; iintro H; iexact H) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
+      isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (CIP γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
       srvFreezeCert γA P Pr Hs ⊢
       storage.saveReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q)) b t
         ⟨go.GoType.PointerType consistentIndex.ty, #ci⟩ (applyThreadOpt γA qo s) (freezeYOpt γA qo s) Pr Hs := by
@@ -202,7 +206,7 @@ theorem ci_saveFreezeReq (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG
   unfold storage.saveReq
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, Hbl, Hst, HPr, %Hpre, Hpay⟩ HΦ
   iapply wp_fupd
-  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s hps (Pb := Pr) (qo := qo))
+  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s hps (Pb := Pr) (qo := qo) (CIP := CIP) (hCP := hCP))
     $$ [] [Hl Hbl Hst]
   · iframe #
   · iframe Hl Hbl Hst; ipureintro; exact Hpre

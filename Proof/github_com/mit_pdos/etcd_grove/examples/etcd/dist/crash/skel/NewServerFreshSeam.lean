@@ -143,7 +143,7 @@ theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.s
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; bootFreshK.law R L rd := by
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   letI : GooseLocalGS GF := atCtx L
-  intro _ _ cfg U γ id ctxs N dir Lk γr k0 Ir img γsd γw γd γc γt γa γp γs d0 hcfg hdn hRcl hF hid hctx hdir hmem
+  intro _ _ cfg U γ id ctxs N dir Lk γr k0 Ir img γsd γw γd γc γt γa γp γs d0 hcfg hdn hRcl hF hid hctx hdir hmem _ _ _
   subst hid hctx hdir
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ ⟨#Hpkg, Htok, #Hnet, Hws, Hds, #Hmi, Hbp, %Hpure, #Hzlg, Hfg, %Hvoff, #Hro, Hrauth, #Htp, #Hol, HLB, HIr⟩ HΦ

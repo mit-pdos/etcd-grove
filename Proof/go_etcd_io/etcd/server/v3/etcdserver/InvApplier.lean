@@ -1381,10 +1381,16 @@ from the crash mode's output (`KeepB`'s `srvOutK`, `srvRecMode`'s) in the crash 
 in the plain ones; every server today states it at the default `True`. -/
 def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
     (Pf : backend.Data → IProp GF := fun _ => iprop(True))
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    -- (2026-12-14, #92 7694885888; ledger) the installed lock's hook data at the backend `B` (default `metaTMR cl`, at
+    -- `True`/`True` as before; the saved restart passes `fun π γB P _ _ => rtMeta cl tag π γB P (Ir γB) (Q γB)`, its
+    -- installed `Ir`/`Q` at the open's tag). A constant default, not a `fun`: an instantiated `fun` default stays a
+    -- beta-redex that `iframe`/`rw` do not see through (applynormal-108/-109)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ cl) : IProp GF :=
   iprop(∃ (B : mvcc.KBReal) (bh lgh : Loc) (gx : GName),
     ⌜E.BkTie = srvBkTie B ∧ ciKeys B.P ∧ storage.hooksParams B.P ∧
-      E.Pk B = batchLockInv γ (metaTMR cl γ.ph B.γB B.P) ∧
+      E.Pk B = batchLockInv γ (TMs γ.ph B.γB B.P iprop(True) (fun _ => iprop(True))) ∧
       γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls ∧
       -- (claim tie step 4, ledger 2026-12-08) the environment's claim-key ghost the backend's
       E.γck = γ.ph.ck ∧
@@ -1402,12 +1408,13 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
     backend.hooksAt B.be (storage.hooksIface bh) ∗
     -- (D11 (b) layer 2, ledger 2026-12-11) the backend at its hooks' held resources (`newPostKM`'s), for the
     -- commit requests the hooks serve (`commitReq_freeze`)
-    srvHookLock γ B.γB B.P (mvcc.api.mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) B.be PrW ∗
+    srvHookLock γ B.γB B.P (mvcc.api.mvccW gx) (batchLockInv γ (TMs γ.ph B.γB B.P iprop(True) (fun _ => iprop(True)))) B.be PrW ∗
     □ (∀ D : backend.Data, backend.bSynced B.γB D -∗ ▷ Pf D))
 
 instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
-    (Pf : backend.Data → IProp GF) (PrW : GMap GoString backend.BktData → IProp GF) :
-    Persistent (srvBeHooked (GF := GF) s γ ci cl E Pf PrW) := by
+    (Pf : backend.Data → IProp GF) (PrW : GMap GoString backend.BktData → IProp GF)
+    (TMs : TMFam GF) :
+    Persistent (srvBeHooked (GF := GF) s γ ci cl E Pf PrW TMs) := by
   unfold srvBeHooked; infer_instance
 
 /-- I-L. The cluster dispatch reads the same writer as the current backend hook. -/
@@ -1421,9 +1428,12 @@ theorem srvBeHooked_prB {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E
 
 /-- I-L. (D67 lead 25, codex-1 #92 7686115785) **`srvBeHooked` at some installed write protocol `PrW`**: what the
 uber applier's lease-primary context (`srvLpCtx`) keeps, so that a server whose backend is at its installed `srvPr`
-and one at the default `True` give the same context; its consumer (`srv_lpOk`) is generic over `PrW`. -/
+and one at the default `True` give the same context; its consumer (`srv_lpOk`) is generic over `PrW`. (2026-12-14, #92
+7696846918) And at some batch-lock data family `TMs` with the claim write's law (`tmClaimLaw`), so that the saved path's
+`rtMeta` gives it too; (codex-1 #92 7697480445) the law under a persistent premise `□ R`, carried here. -/
 def srvBeHookedAny (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) : IProp GF :=
-  iprop(∃ PrW : GMap GoString backend.BktData → IProp GF, srvBeHooked s γ ci cl E (PrW := PrW))
+  iprop(∃ (PrW : GMap GoString backend.BktData → IProp GF) (TMs : TMFam GF) (R : IProp GF),
+    ⌜tmClaimLaw TMs R⌝ ∗ □ R ∗ srvBeHooked s γ ci cl E (PrW := PrW) (TMs := TMs))
 
 instance srvBeHookedAny_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
     Persistent (srvBeHookedAny (GF := GF) s γ ci cl E) := by
@@ -1434,7 +1444,38 @@ theorem srvBeHookedAny_of {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} 
     srvBeHooked (GF := GF) s γ ci cl E (PrW := PrW) ⊢ srvBeHookedAny s γ ci cl E := by
   iintro #H
   iunfold srvBeHookedAny
-  iexists PrW
+  iexists PrW, (@metaTMR _ _ _ _ _ cl), iprop(True)
+  isplitr
+  · ipureintro; exact metaTMR_claimLaw cl
+  isplitr
+  · imodintro; itrivial
+  iexact H
+
+/-- (2026-12-14, #92 7696846918) `srvBeHookedAny` at a data family `TMs` with the claim write's law. -/
+theorem srvBeHookedAny_ofTM {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E : apply.AEnv GF}
+    {PrW : GMap GoString backend.BktData → IProp GF} {TMs : TMFam GF} (h : tmClaimLaw TMs) :
+    srvBeHooked (GF := GF) s γ ci cl E (PrW := PrW) (TMs := TMs) ⊢ srvBeHookedAny s γ ci cl E := by
+  iintro #H
+  iunfold srvBeHookedAny
+  iexists PrW, TMs, iprop(True)
+  isplitr
+  · ipureintro; exact h
+  isplitr
+  · imodintro; itrivial
+  iexact H
+
+/-- (codex-1 #92 7697480445) `srvBeHookedAny` at a data family `TMs` whose claim-write law holds under the persistent
+premise `□ R`, given `□ R`. -/
+theorem srvBeHookedAny_ofTMR {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E : apply.AEnv GF}
+    {PrW : GMap GoString backend.BktData → IProp GF} {TMs : TMFam GF} {R : IProp GF} (h : tmClaimLaw TMs R) :
+    iprop(□ R ∗ srvBeHooked (GF := GF) s γ ci cl E (PrW := PrW) (TMs := TMs)) ⊢ srvBeHookedAny s γ ci cl E := by
+  iintro ⟨#HR, #H⟩
+  iunfold srvBeHookedAny
+  iexists PrW, TMs, R
+  isplitr
+  · ipureintro; exact h
+  isplitr
+  · iexact HR
   iexact H
 
 /-- **The current backend's open-token names are the protocol's** (2026-11-29, the meta-read fix):

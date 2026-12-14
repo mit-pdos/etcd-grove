@@ -41,7 +41,9 @@ the KV commit contract with `RC`, post `RC ∨ RC'`.) -/
 abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch
     (link : ReadNames → GName → TLink GF := fun γr lw => srvLink γr.raft.raft lw)
     (raw : ReadNames → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ => iprop(True))
-    (qo : Option Qp := none) : Prop :=
+    (qo : Option Qp := none)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec) : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γw : GName) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (γr : ReadNames)
     (ep : Loc) (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV)
     (ms : Loc) (γs : MemStorNames) (nk : GName) (γp : WTNames) (w : Nat)
@@ -64,7 +66,8 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       -- (keepfix (c) step 1) the apply thread's mirror of the raft term field, given back (`ConsistentIndex`'s)
       ciRaftTerm γ.ci rt ∗
-      isServerM s γ ci TM E ρ γr (Lk := link γr ρ.lw) (PrW := raw γr γ.ph.ls) ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
+      isServerM s γ ci TM E ρ γr (Lk := link γr ρ.lw) (PrW := raw γr γ.ph.ls) (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) ∗
+      srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
       -- (restart S6a; d4-hSC lentstart) `snapshot`'s `Release`'s directory at the removal facts `Rm`, supplied
       -- after the commit (`srvRmSup`), the supply's resource `Rt` given back
       srvSnapDirR s Rm ∗ Rt ∗ srvRmSup E ai Rm Rt Own Cb Hn ∗
@@ -84,12 +87,13 @@ abbrev EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch
       -- (strict M1, 2026-11-06) the thread's token (`snapshot`'s, for `KV.Commit.contract`)
       apply.applyTok E ∗
       -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk` (`snapshot`'s)
-      ciLoadSup γr.raft.raft.cl γ st }}
+      -- (I-L; option (b) C1, 2026-12-14) the load row at the mirror (`snapshot`'s)
+      ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st rt }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"snapshotIfNeededAndCompactRaftLog"))
       (Val #ep))
   {{ RET #(); ciRaftTerm γ.ci rt ∗ Rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai (W64 0) ∗ srvSnapFrozen γs (uint.nat ai) ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
-      applyThreadOpt γ qo st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVM s E γw γ ρ.lw x sa ∗ rnWalTokA γn (srvRAddr s) q Own Cb Hn ∗ apply.applyTok E ∗ ciLoadSup γr.raft.raft.cl γ st' ∗ ⌜loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k⌝ }}
+      applyThreadOpt γ qo st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVM s E γw γ ρ.lw x sa ∗ rnWalTokA γn (srvRAddr s) q Own Cb Hn ∗ apply.applyTok E ∗ ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st' rt ∗ ⌜loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k⌝ }}
 
 /-- (2026-11-01, J8a-5) **Nothing due** (after a snapshot's install, `applyAll.specSnapM`): with the
 disk and in-memory snapshot indices at the applied index `ai` (and `ai + memorySnapshotCount` not

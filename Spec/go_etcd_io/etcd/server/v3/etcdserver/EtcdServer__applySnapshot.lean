@@ -109,7 +109,11 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     -- (2026-12-14, ledger "Agreement-only snapshot arm") the apply thread's share of `cur`, in the crash arm only
     (qo : Option Qp := none)
-    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
+    -- (ledger "W02 selected member guarantee: the install obligation as a parameter") what the crash arm knows of the
+    -- store `S` beyond its equations (the member guarantee's `memOkSI Inst`): its static install law for the ordinary
+    -- member; a selected owner, whose install changes the ticket and is paid here, passes the store's identity
+    (Inst : SrvStore GF → Prop := SrvStore.install.law) : Prop :=
   -- (M6b-6, hoisted from both arms' binders after `γp`) `OpenSnapshotBackend`'s receipt bound (`backend.New`'s)
   receiptBound GF ≤ 2 ^ 60 →
   match lent with
@@ -399,7 +403,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
         -- (M6b-6) the client's index reader is the meta bucket's consistent index (`dataLive_ren`'s `hjD` at the image;
         -- at the member `dataClAt`, `metaIdxOf_encMeta`; `DataRestartOpen.dataRen_step`'s `hIM`)
         (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → S.idx D' = uint.nat m.1)
-        (hSdd : S.dd = cfg.DataDir') (hCb : L.Cb = S.Cb) (hic : S.icLaw γr.raft.raft.cl) (hinst : SrvStore.install.law S)
+        (hSdd : S.dd = cfg.DataDir') (hCb : L.Cb = S.Cb) (hic : S.icLaw γr.raft.raft.cl) (hinst : Inst S)
         -- (M6b-6) the database syncing: the crash-mode open's (`newFileM`'s crash arm; bbolt's crash-mode `Open`), as at the
         -- member's boot (`bootstrap.spec`'s premise)
         (hnf : cfg.UnsafeNoFsync' = false)

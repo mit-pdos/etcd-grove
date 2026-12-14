@@ -88,12 +88,16 @@ variable [sem : go.Semantics]
 `applySnapshot`'s swap, `ci_swap_auR`, takes). (d6 step a1, 2026-12-08) The protocol invariant at the caller's
 link `Lk` (`consInv γ Rw Lk`; every user at the default `TLink.triv` until step a5 passes the server's `srvLink`). -/
 def isServerCI (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
-    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv) : IProp GF :=
-  iprop(srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ inv applyN (consInv γ Rw Lk) ∗
+    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
+    -- (2026-12-14, #92 7694885888; ledger) the index's pair predicate at the names' `reg`/`dn` (default `srvCIP cl`;
+    -- saved restart: `fun _ _ => ciSaved g cl γ`)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP cl) : IProp GF :=
+  iprop(srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (CIP γ.reg γ.dn) ∗ inv applyN (consInv γ Rw Lk) ∗
     bootEnded γ)
 
 instance isServerCI_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (Rw : TRow GF)
-    (Lk : TLink GF) : Persistent (isServerCI (GF := GF) s γ ci cl Rw Lk) := by
+    (Lk : TLink GF) (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP cl) :
+    Persistent (isServerCI (GF := GF) s γ ci cl Rw Lk CIP) := by
   unfold isServerCI; infer_instance
 
 /- (T10 session 10) The lemmas below are generic over the protocol's image row `Rw` (`consInv γ Rw`,

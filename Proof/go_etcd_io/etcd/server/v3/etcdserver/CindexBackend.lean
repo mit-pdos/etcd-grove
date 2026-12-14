@@ -478,6 +478,44 @@ theorem metaTMR_agree (cl : Cluster) (π : ApplyPhys) (γ : BNames) {P : BParams
   ipureintro
   exact metaIs_of_hkData hP Heq Hm
 
+/-- (2026-12-14, #92 7696846918; ledger "The lease-primary claim write is generic in the batch lock's data family") The
+batch lock's data family: `metaTMR cl`'s shape (`π γB P Ir Q mm`), what `srvBeHooked`'s `TMs` ranges over. -/
+abbrev TMFam (GF : BundledGFunctors) : Type :=
+  ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF
+
+/-- (2026-12-14, #92 7696846918) **The claim write's law of a data family `TMs`**: under the batch lock at `st`, the
+row at `mm` opens to the hook keys' client half at `st.S`, `mm` its meta keys and the batch lock's half of the claim
+ghost at `st.S`, with a continuation that repacks the row at `mm` from the hook keys and the claim ghost at any `S1`
+with the same meta keys and raft-term key (`ApplyLeasePrimary`'s claim put). (codex-1 #92 7697480445) Under a
+persistent premise `□ R` (default `True`) that `srvBeHookedAny` carries: e.g. publication, before which a fresh
+startup's family keeps the claim key absent. -/
+def tmClaimLaw (TMs : TMFam GF) (R : IProp GF := iprop(True)) : Prop :=
+  ∀ (π : ApplyPhys) (γB : BNames) (P : BParams) (Ir : IProp GF) (Q : w64 → IProp GF), ciKeys P →
+  ∀ (b : Loc) (st : BSess) (mm : MetaCI),
+    iprop(□ R ∗ batchLocked (GF := GF) γB P b st ∗ TMs π γB P Ir Q mm) ⊢
+      iprop(batchLocked γB P b st ∗ hkOwn γB (hkData P st.S) ∗ ⌜metaIs st.S mm⌝ ∗ metaCk π P st.S ∗
+        (∀ S1 : Data, hkOwn γB (hkData P S1) -∗ ⌜metaIs S1 mm⌝ -∗
+          ⌜metaRaftTermOf S1 = metaRaftTermOf st.S⌝ -∗ metaCk π P S1 -∗ TMs π γB P Ir Q mm))
+
+/-- `metaTMR cl` (`srvBeHooked`'s default `TMs`) has the claim write's law (`metaTMR_agree`, `metaTMR_unfold`). -/
+theorem metaTMR_claimLaw (cl : Cluster) : tmClaimLaw (GF := GF) (@metaTMR _ _ _ _ _ cl) := by
+  intro π γB P Ir Q hP b st mm
+  iintro ⟨-, H⟩
+  icases metaTMR_agree cl π γB hP b st mm Ir Q $$ H with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, HIrQ⟩
+  iframe Hlk Hhk HLck
+  isplitr
+  · ipureintro; exact Hmm
+  iintro %S1 Hhk1 %Hm1 %Hr1 HLck1
+  rw [metaTMR_unfold]
+  isplitl [Hhk1 HLck1]
+  · iexists S1
+    iframe Hhk1 HLck1
+    isplitr
+    · ipureintro; exact Hm1
+    rw [Hr1]
+    iexact Hrk
+  · iexact HIrQ
+
 /-- (d6 step 4a) The default `Q`'s mover. -/
 theorem metaTMR_Q_true :
     ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ (iprop(True) : IProp GF) ==∗ iprop(True)) := by
@@ -1412,11 +1450,16 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true)
     (Pb : GMap GoString BktData → IProp GF := fun _ => iprop(True))
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none)
+    -- (I-L; option (b), applyAll's callees, 2026-12-14) the index's pair predicate (default `srvCIP cl`; saved
+    -- restart: `ciSavedAt g cl`) and its projection to `srvCIP` (`ciSavedAt`'s first conjunct)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP cl)
+    (hCP : ∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
+      intros; iintro H; iexact H) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isBackend γ P W Pk b Pb ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
+      isBackend γ P W Pk b Pb ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (CIP γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       {{ batchLocked γ P b st ∗ batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q) ∗ applyThreadOpt γA qo s ∗
           ⌜hookPre P st⌝ }}
         (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeSave"))
@@ -1447,7 +1490,7 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
   imod applyRegd_of_threadOpt (Rw := Rw) γA qo s Lk $$ Hinv Hst with ⟨Hst, #Hrg⟩
   imod regd_mt_ge (Rw := Rw) γA mm.1 Lk $$ Hinv Hrg Hmt with ⟨Hmt, %Hge⟩
   iapply wp_fupd
-  iapply (hSave ci γA.ci (srvCIP cl γA.reg γA.dn) (btIface t) (hookTM γ P b st γi γt γr) (token γi) (token γt)
+  iapply (hSave ci γA.ci (CIP γA.reg γA.dn) (btIface t) (hookTM γ P b st γi γt γr) (token γi) (token γt)
     (token γr) mm (metaRaftTermOf st.S)) $$
     [HTM Hti Htt Htr] [Hmt Hpend Hst HΦ HIr Hck]
   · iframe Hcpkg Hci HTM Hti Htt Htr
@@ -1456,7 +1499,11 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
   isplitr
   · ipureintro; exact Hmono
   isplitr; · iintro !> %_; iframe Hw Hwr
-  iintro %tm %rtm #HP #HrsP HTM
+  iintro %tm %rtm #HP0 #HrsP HTM
+  ihave #HP : (⌜k = W64 0⌝ ∨ □ srvCIP cl γA.reg γA.dn k tm rtm) $$ []
+  · icases HP0 with (%h0 | #H0)
+    · ileft; ipureintro; exact h0
+    · iright; imodintro; iapply (hCP _ _ _ _ _); iexact H0
   ihave %hrs := applyRegdF_rs γA $$ Hreg
   ihave #HrsP : rsP (GF := GF) γA.ph.rs rtm $$ [HrsP]
   · rw [hrs]; iexact HrsP
@@ -1497,17 +1544,22 @@ theorem ci_saveFreeze (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG :=
     (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState) (hps : s.pending = false) (Lk : TLink GF := TLink.triv)
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true)
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none)
+    -- (I-L; option (b), applyAll's callees, 2026-12-14) the index's pair predicate (default `srvCIP cl`; saved
+    -- restart: `ciSavedAt g cl`) and its projection to `srvCIP` (`ciSavedAt`'s first conjunct)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP cl)
+    (hCP : ∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
+      intros; iintro H; iexact H) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
+      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (CIP γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       storage.saveReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q)) b t
         ⟨go.GoType.PointerType consistentIndex.ty, #ci⟩ (applyThreadOpt γA qo s) (freezeYOpt γA qo s) := by
   iintro #H
   unfold storage.saveReq
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, Hbl, Hst, -, %Hpre, Hpay⟩ HΦ
-  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s hps (qo := qo))
+  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s hps (qo := qo) (CIP := CIP) (hCP := hCP))
     $$ H [Hl Hbl Hst]
   · iframe Hl Hbl Hst; ipureintro; exact Hpre
   iintro !> ⟨%st', %ui, %ut, %ur, Hl, Hbl, HY, %Hr⟩

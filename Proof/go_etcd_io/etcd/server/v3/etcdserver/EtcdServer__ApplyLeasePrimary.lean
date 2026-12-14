@@ -133,8 +133,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
-  intro PrW s γk γ ci cl E γr member d dq c Pre Q Post q L
-  wp_start as ⟨#Hbh, %hfnn, #Hlf, #Hainv, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, #Hev⟩
+  intro PrW TMs R hTM s γk γ ci cl E γr member d dq c Pre Q Post q L
+  wp_start as ⟨#Hbh, #HR, %hfnn, #Hlf, #Hainv, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, #Hev⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
   -- (ruling 1) the apply thread's epoch half, at the lessor field's `l`
@@ -207,11 +207,18 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   ihave Hok : backend.okOwn (GF := GF) d.γB nok $$ [Hok]
   · unfold backend.okOwn; rw [← hγok]; iexact Hok
   -- the batch lock's resource (`E.Pk d`, the hook's, given back): the hook keys' client half, at `st`
-  ihave HPk' : batchLockInv γ (metaTMR cl γ.ph d.γB d.P) $$ [HPk']
+  ihave HPk' : batchLockInv γ (TMs γ.ph d.γB d.P iprop(True) (fun _ => iprop(True))) $$ [HPk']
   · rw [← hPkd]; iexact HPk'
   iunfold batchLockInv at HPk'
   icases HPk' with ⟨%mm, Hmt, HTM, Hpend, #HregF, #Htm⟩
-  icases metaTMR_agree cl γ.ph d.γB hKeys d.be st mm $$ [$Hlk $HTM] with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, HIrQ⟩
+  -- (2026-12-14, #92 7696846918) the data family's claim-write law opens the row at `mm`
+  ihave Hop := hTM γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)) hKeys d.be st mm $$ [Hlk HTM]
+  · isplitr
+    · imodintro; iexact HR
+    isplitl [Hlk]
+    · iexact Hlk
+    · iexact HTM
+  icases Hop with ⟨Hlk, Hhk, %Hmm, HLck, Hrep⟩
   -- (lease timing stage B step 4) the `⅜` and the parked `⅛`, the apply thread's `½`
   ihave Hck := (apply.claimPark_join E c).1 $$ [Hck Hpk]
   · iframe Hck Hpk
@@ -305,23 +312,15 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   · rw [hγck]; iexact Hck
   ihave ⟨Hck, Hpk⟩ := (apply.claimPark_join E (prev + W64 1)).2 $$ Hck
   -- the batch lock's resource back, at `st1` (the claim key put: the meta keys and the raft-term key kept)
-  ihave HPk' : E.Pk d $$ [Hmt Hpend Hhk HLck HIrQ]
+  ihave HPk' : E.Pk d $$ [Hmt Hpend Hhk HLck Hrep]
   · rw [hPkd]
     iunfold batchLockInv
     iexists mm
     iframe Hmt Hpend HregF Htm
-    rw [metaTMR_unfold]
-    isplitl [Hhk HLck]
-    · iexists st1.S
-      iframe Hhk
-      isplitr
-      · ipureintro; exact metaIs_put_claim Hmm
-      isplitl [HLck]
-      · iunfold metaCk; rw [hc1]; iexact HLck
-      have hr1 : metaRaftTermOf st1.S = metaRaftTermOf st.S := metaRaftTermOf_put_claim st.S _
-      rw [hr1]
-      iexact Hrk
-    · iexact HIrQ
+    have hr1 : metaRaftTermOf st1.S = metaRaftTermOf st.S := metaRaftTermOf_put_claim st.S _
+    ispecialize Hrep $$ %st1.S Hhk %(metaIs_put_claim Hmm) %hr1
+    iapply Hrep
+    iunfold metaCk; rw [hc1]; iexact HLck
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
   -- `tx.Unlock()`: a write into a hook bucket, nothing the readers see changed; one write-back
   have hvs : backend.viewSame d.P st1 :=
