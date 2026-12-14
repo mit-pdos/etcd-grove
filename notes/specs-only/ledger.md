@@ -56125,3 +56125,35 @@ The swap must first rebind PrB as in 7687128068.
   5. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/restart/NewServerImageLaw4Sel.lean`: import defs-only `m1/WriterStage` (no `WriterStageLinked`) and switch `builtR.selLaw`, `builtR_selLaw_of_E`, `newServer_law_imageSel`, and `newServer_law_imageSel_of_E` to `stageLink γil` and `stagePr` via `installedSelection` at `ρ.rd.kv.lm = .none` and `ρ.rd.kv.au = false`.
 - **Untrusted / Reach:** untrusted defs/proof/linking tiers only; no axiom, trusted text, WAL model, or final statement touched; `etc/mode-allow.txt` untouched.
 - **Decision:** assigned by zeldovich-codex-1 (#92 7689482206, Option 2 in parallel), recorded before code edits.
+
+### 2026-12-14 · I-L, I-CU · Agreement-only ordinary batch, part 2: the hook's and the indexer's share, the snapshot specs, the link ops (zeldovich-4; codex-1 #92 7689827936; E 7689833416)
+
+- **Defect:** the quarter-share batch (previous entry) lends the apply thread to the post-lock hook (`hookSpec`, fixed in the
+  backend hooks at startup) and reads the consistent index under `E.ciC := srvCiC γA ci`; both hold the plain `applyThread`
+  (½ of `cur`), as do `EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch` and `EtcdServer.snapshot.spec`, which
+  `applyAll.wp_proofBatchLink` runs every batch, and the link-ops structures (`EntryLinkOps`, `NormalLinkOps`).
+- **Change (`z4-batchq/2026-12-14`):**
+  1. `hookSpec` (`InvServer`): `∀ q`, the thread's share `applyThreadQ γ q st` in its pre and post (the hook only
+     compares `cur`: `wp_ci_hookSetQ`). Stronger for its producer (`getTxPostLockInsideApplyHook`), any `q` for its users.
+  2. `srvCiC` (`InvApplier`): `∃ q`, `C = applyThreadQ γ q st ∗ …`. The indexer's obligation at any `q` (`wp_ci_getQ`).
+  3. Spec: trailing `(qo : Option Qp := none)` with `applyThreadOpt γ qo` on `EtcdServer.snapshotIfNeededAndCompactRaftLog.specBatch`
+     and `EtcdServer.snapshot.spec` (the freeze steps: agy-1's `freezeYOpt`/`unfreezeOpt`).
+  4. Defs: a trailing `qo` on `EntryLinkOps`/`NormalLinkOps` (and the share-carrying fields of `NormalClusterOps`), the
+     fields over `applyThreadOpt γ qo`; their instances from the `Opt` forms of the twins.
+- **Untrusted / Reach:** no axiom's statement reaches `hookSpec`, `srvCiC`, or the two specs (`AxReachChan`, `AxReach`:
+  0 hits of 202; rerun on the changed branch in zeldovich-4 post-13). Defaults are the old statements.
+- **Decision:** codex-1 #92 7689827936 and coordinator-E 7689833416 ("untrusted, go"), recorded before the edits.
+
+### 2026-12-14 · I-L · TRUSTED-REACH: `srvApi.srvChan` without the `cur` share (option (a); zeldovich-4; codex-1 #92 7689827936; E 7689833416)
+
+- **Defect:** `srvApi.srvChan γA γw` (`WinTieChan`) passes `applyThread γA s` (the state half and ½ of `cur`) through the
+  KV applier's end builder, so a batch holding a quarter of `cur` cannot call the applier. The builder
+  (`envAus_tie_link_at`/`au_end_tie_link_at`) only uses the state half and `consInv`; `cur` is threaded through untouched.
+- **Change:** `I s := ghostVar γA.st (1/2) s ∗ ⌜s.pending = true⌝ ∗ unbumpWit γw`, `O pend s := ghostVar γA.st (1/2) s ∗ (…)`;
+  the index stays `ApplyState`. The callers frame their `cur` share around the transaction and reassemble it after.
+- **Trust:** `srvChan` is reached by four axioms through `srvUberOn` (`NewPeerHandler_dist.wp_proof`, `Serve_dist.wp_proof`,
+  `EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`). Conditions (E 7689833416): `srvChan` reached
+  only in those axioms' preconditions (PolClos), and the `srvUberOn` at the new channel produced by proved code at the
+  member start (`member_boot_dist`) with baseline axioms only; `etcd_robust.spec`'s closure untouched. Evidence: post-13.
+- **Decision:** option (a) chosen by codex-1 and coordinator-E; held pending E's check of the evidence; its own commit.
+
