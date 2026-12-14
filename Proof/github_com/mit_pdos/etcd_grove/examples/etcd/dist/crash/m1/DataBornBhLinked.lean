@@ -300,6 +300,98 @@ theorem kbStageB_hard_step (c : DataNU) (γc γb : GName) (r : Option Nat)
       · iintro -; iexact HS0
     · ipureintro; intro h0; omega
 
+/-- (I-B; ledger "W02 hard-stop pre-image: a self-contained boot") **A pre-image holds no key at all**: `∅`, or the
+meta bucket created empty. -/
+theorem dget_of_preImageU {D : Data} (h : bkPreImageU D) (n k : GoString) : dget D n k = none := by
+  rcases h with rfl | rfl
+  · simp [dget]
+  · unfold dget
+    by_cases e : go_etcd_io.etcd.server.v3.storage.schema.metaName = n
+    · subst e; rw [GMap.lookup_insert]; simp
+    · rw [GMap.lookup_insert_ne _ _ e]; simp
+
+/-- (I-B) **Two pre-images are `hardEqData`-equal at the meta pair `(0, 0)`**: neither holds a key, and `bootP`'s
+tracked buckets (`mvcc.restBuckets`) do not include `meta`. -/
+theorem hardEqData_preImageU (lim : w64) {Dn S : Data} (hDn : bkPreImageU Dn) (hS : bkPreImageU S) :
+    hardEqData (bootP lim) Dn S (W64 0, W64 0) := by
+  have hrb : ∀ D : Data, bkPreImageU D → ∀ n, (bootP lim).RB n = true → D.lookup n = none := by
+    intro D hD n hn
+    have hne : go_etcd_io.etcd.server.v3.storage.schema.metaName ≠ n := by
+      intro e; subst e; simp [bootP] at hn; revert hn; decide
+    rcases hD with rfl | rfl
+    · simp
+    · rw [GMap.lookup_insert_ne _ _ hne]; simp
+  refine ⟨fun k => by rw [dget_of_preImageU hS, dget_of_preImageU hDn], ?_, ?_, ?_, ?_, ?_⟩
+  · unfold fkVals; rw [dget_of_preImageU hS, dget_of_preImageU hS, dget_of_preImageU hDn, dget_of_preImageU hDn]
+  · exact rbData_eq fun n hn => by rw [hrb S hS n hn, hrb Dn hDn n hn]
+  · exact ⟨by rw [dget_of_preImageU hS]; rfl, by rw [dget_of_preImageU hS]; rfl⟩
+  · unfold metaRaftTermOf; rw [dget_of_preImageU hS, dget_of_preImageU hDn]
+  · rw [dget_of_preImageU hS, dget_of_preImageU hDn]
+
+/-- (I-B) **A pre-image's meta pair is `(0, 0)`.** -/
+theorem metaIs_of_preImageU {D : Data} (h : bkPreImageU D) : metaIs D (W64 0, W64 0) :=
+  ⟨by rw [dget_of_preImageU h]; rfl, by rw [dget_of_preImageU h]; rfl⟩
+
+/-- (I-B) **`dbCertP` transfers between pre-images** (`dbCertP_hard_transfer` at `hardEqData_preImageU`). -/
+theorem dbCertP_pre_transfer (γ : SrvRaft) (o : Prop) (r : Option Nat) (hr0 : ∀ j, r = some j → j = 0)
+    (lim : w64) {Dn S : Data} (hDn : bkPreImageU Dn) (hS : bkPreImageU S) :
+    dbCertP (GF := GF) γ o r Dn ⊢ dbCertP γ o none S :=
+  dbCertP_hard_transfer γ o r hr0 lim Dn S (W64 0, W64 0) (metaIs_of_preImageU hDn) (hardEqData_preImageU lim hDn hS)
+
+open Classical in
+/-- (I-B; ledger "W02 hard-stop pre-image: a self-contained boot") **The pre-image commit step for `kbStageB`, at
+every boot count**: a commit that keeps the data a pre-image keeps `kbStageB c γc γb r`. At `n = 0` its
+`preCreateB` facts are the commit's; at `n > 0` the certificate transfers (`dbCertP_pre_transfer`). -/
+theorem kbStageB_pre_step (c : DataNU) (γc γb : GName) (r : Option Nat) (hr0 : ∀ j, r = some j → j = 0)
+    (lim : w64) :
+    ⊢ □ (∀ (Dl Dn S : Data), ⌜bkPreImageU S ∧ bkPreImageU Dn⌝ -∗
+        kbStageB (GF := GF) c γc γb r Dl Dn -∗ |==> kbStageB c γc γb r (if S = Dn then Dl else Dn) S) := by
+  iintro !> %Dl %Dn %S %hSDn HK
+  obtain ⟨hS, hDn⟩ := hSDn
+  have hpS : preCreateB S := ⟨bkPreImageU_metaIdx hS, hS⟩
+  have hpDn : preCreateB Dn := ⟨bkPreImageU_metaIdx hDn, hDn⟩
+  have hiS : metaIdx S = metaIdx Dn := by rw [bkPreImageU_metaIdx hS, bkPreImageU_metaIdx hDn]
+  iunfold kbStageB at HK
+  icases HK with ⟨%n, Ha, Hds, %hpre, Hf⟩
+  iunfold dsKBP at Hds
+  icases Hds with ⟨%C, #Hc, %hI, #Hdl, #Hdn, #Hne⟩
+  ihave #HS0 : dbCertP c.γ (n < 3) none S $$ []
+  · iapply dbCertP_pre_transfer c.γ (n < 3) r hr0 lim hDn hS $$ Hdn
+  ihave #HSr : dbCertP c.γ (n < 3) r S $$ []
+  · iunfold dbCertP at HS0
+    iunfold dbCertP
+    icases HS0 with ⟨H1, H2, H3⟩
+    iframe H1 H2
+    iapply dsRt_none c.γ.cl r S $$ H3
+  have hImgS : Perennial.EtcdGrove.Skel.Model.Img skelP C (dataOf S) := by
+    obtain ⟨h1, -, -⟩ := hI.2.1
+    refine ⟨by simpa [dataOf, hiS] using h1, trivial, fun _ => Or.inl rfl⟩
+  by_cases heq : S = Dn
+  · subst heq
+    simp only [↓reduceIte]
+    imodintro
+    iunfold kbStageB
+    iexists n
+    iframe Ha Hf
+    isplitr
+    · iunfold dsKBP
+      iexists C; iframe Hc Hdl Hdn Hne
+      ipureintro; exact hI
+    · ipureintro; exact hpre
+  · simp only [heq, ↓reduceIte]
+    imod (mono_nat_own_update (GF := GF) (γ := γc) (uint.nat (metaIdx Dn)) hI.2.2) $$ Hf with ⟨Hf, -⟩
+    imodintro
+    iunfold kbStageB
+    iexists n
+    iframe Ha Hf
+    isplitr
+    · iunfold dsKBP
+      iexists C; iframe Hc Hdn HSr
+      isplitr
+      · ipureintro; exact ⟨hI.2.1, hImgS, by rw [hiS]; exact Nat.le_refl _⟩
+      · iintro -; iexact HS0
+    · ipureintro; intro _; exact ⟨hpDn, hpS⟩
+
 end cert
 
 section glue
