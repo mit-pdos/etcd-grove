@@ -354,7 +354,7 @@ theorem Member.wp_proof
   iunfold etcd_dist.memberSliceOf at Hsl
   icases Hsl with ⟨Hsl, Hspr⟩
   ihave Hspr := etcdstart.spWand_intro (memberIdOf pi) (lease.Mode.none = .revocable) $$ Hspr
-  imod (etcdstart.memberBoot_of_slice c.γ ps ctxs (LogEntry.toEntries boot 0) (c.reg (memberIdOf pi))
+  imod (etcdstart.memberBoot_of_slice (N := lease.leasesNoExpiry) c.γ ps ctxs (LogEntry.toEntries boot 0) (c.reg (memberIdOf pi))
       c.issued c.cnt c.wn c.fs c.gen c.γk (fun _ => srvFloorFacts (GF := GF) (c.idx (memberIdOf pi)).slog)
       (memberIdOf pi) γm (c.idx (memberIdOf pi)) (c.cok (memberIdOf pi)) (c.rev (memberIdOf pi))
       (xsOf ((cmsOf (membersOf peers clients) (idsOf peers)).map (·.id)) c.idx

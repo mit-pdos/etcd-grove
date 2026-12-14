@@ -448,7 +448,7 @@ theorem slot_boot (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     icases Hfl with ⟨%n, %x, %γs, %cok, %rev, %reg, %Hx, Hsl, Hwb⟩
     -- (#90 pg13) at the mode `none` no registration right
     ihave Hspn := spWand_vac (GF := etcdDistGF) (γk := C.γk) id (lease.Mode.none = .revocable) (fun h => nomatch h)
-    imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl reg C.issued C.cnt C.wn C.fs C.gen C.γk
+    imod (memberBoot_of_sliceK (N := lease.leasesNoExpiry) C.γ C.ps C.ctxs C.bl reg C.issued C.cnt C.wn C.fs C.gen C.γk
         (fun _ => srvFloorFacts (GF := etcdDistGF) γs.slog) id γmv γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hcau
         hvs .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n {} hlt
         (⊤ \ ↑memberRobustN)) $$ Hm Hcf Hsl Hspn with ⟨%ρ, %Hρ, Hmb⟩
