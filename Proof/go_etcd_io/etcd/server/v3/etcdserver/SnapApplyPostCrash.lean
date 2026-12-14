@@ -91,7 +91,8 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
       (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]>
         (backend.rbData d.P D))).lookup n)
     (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f ∧ leaseTTLsMt E.mt (appliedTableM γr A') f)
-    (hreqT : E.lg = true → ∀ p ∈ appliedTableM γr A', ∃ x ∈ recs, x.1 = p.1 ∧ reqOf x.1 = p.2) :
+    (hreqT : E.lg = true → ∀ p ∈ appliedTableM γr A', ∃ x ∈ recs, x.1 = p.1 ∧ reqOf x.1 = p.2)
+    (qo : Option Qp := none) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr (Lk := Lk) ∗
       alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
@@ -104,11 +105,11 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl ∗ srvKVAddr s ↦□ E.kv ∗
       srvWTPool E γp ∗ srvGrantIf E ∗
       snapWalkPostCrash s ep sv γ ci E ρ γr d D A A' x ss cfg.DataDir' hk S γn t c rs idm lp al ast cl memI
-        quota wad Lr recs U reqOf Lk ∗
+        quota wad Lr recs U reqOf Lk qo ∗
       -- (the claim tie's ghost, ledger 2026-12-07) the apply thread's half at the image's log's claim
       -- (`loadLeaseClaim`'s, the walk's)
       (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) ⊢
-    |={⊤}=> srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl Lk := by
+    |={⊤}=> srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl Lk qo := by
   iintro ⟨#Hpkg, #Hsrv, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn, #Hlinv, #Hlpf, #Half,
     #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, Hw, ⟨Hclh, Hle⟩⟩
   subst hLr

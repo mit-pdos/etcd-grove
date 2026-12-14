@@ -56269,6 +56269,80 @@ The swap must first rebind PrB as in 7687128068.
   it for old callers. Keep the running pin and its commit invariant under the same binder.
   The producer and retirement checks use only the standard three axioms.
 
+### 2026-12-14 · I-S, I-L · Preserve the outgoing writer through snapshot take and rename
+
+- Evidence. bornTakenAt currently fixes runWriterB. Its existential guard loses the
+  connection between the file's retirement name and the apply worker before sync.
+  Neither bornSrvStore_take nor bornInstall_renStepAt needs to inspect that guard.
+- Decision (zeldovich-codex-1). Pass the same writer predicate through both transitions,
+  indexed by the running pin and owner. Instantiate it with selectedWriterB at the
+  actual ApplyNames, retaining the prior take law and ordinary rename as specializations.
+  Do not assume a new operation on the store or return the timer share before sync.
+
+### 2026-12-14 · I-L, I-B · Use the outgoing guard returned by durable open at SetBackend
+
+- Evidence. On success bornInstall_openCommit returns the outgoing A. On abort
+  it restores the old owner. With selectedWriterB, A is the old pendingGuard.
+- Decision (zeldovich-codex-1). Carry A in the incoming file's open receipt until
+  SetBackend. Combine it with the worker's quarter there, run bornRun_swap, and
+  construct the next selected ticket and path facts from the returned receipt.
+  Reuse the same share agreement argument as writer_pending_sync. A successful
+  open has already retired the outgoing owner.
+
+### 2026-12-14 · I-S, I-L · Share the durable open across live replacement and restart
+
+- Evidence. writer_install_open uses only the last-commit accessor from cmtInvKcH.
+  Both the running ticket and the recovery open provide cmtInvLastR. The commit arm
+  already has the outgoing guard, removal facts and raised floor bound. Recovery had
+  its own proof of retirement and rollback in bornRestartRec_open_sel.
+- Decision (zeldovich-codex-1). Use cmtInvLastR at writer_install_open and
+  bornInstall_openCommit, and return the existing persistent floor bound with
+  the removal facts. Keep the pending guard intact across retries. Specialize the
+  successful open receipt for recovery and live replacement. The existing recovery
+  caller still obtains its two shares and directory receipt.
+
+### 2026-12-14 · I-S, I-L · Connect take, durable open and replacement at the selected names
+
+- Evidence. The in-flight ticket already contains the member receipt, data store,
+  owner and the commit invariant of the outgoing file. The generic rename returned
+  only the owner and kept the persistent facts hidden in the logged ticket.
+- Decision (zeldovich-codex-1). Expose those persistent facts at rename and use the
+  same retirement name for the durable open. Return a single pair of file predicates
+  for newFileM and the SetBackend continuation, with the incoming guard allocated
+  before opening. Keep the boot and WAL facts explicit and the hook law separate.
+
+### 2026-12-14 · I-S, I-L, I-B · Preserve the selected writer across the member probe
+
+- Evidence. X04.restart_backend_Sel projects away the guard before the directory
+  probe. The probe changes the directory but preserves the running pin. A second
+  existential for apply names outside bootOkRK would lose the link to applyThreadQ.
+- Decision (zeldovich-codex-1). Index the restart walk's file receipt and probe by
+  bootstrapBackend's apply names. At bootOkRK construction record equality to those
+  names alongside the hook fact. The generic adapter can ignore the index. Return
+  the member, closed boot and positive WAL floor already held by both open arms.
+  No change to the default bootOkRK definition or the trusted boundary.
+
+### 2026-12-14 · I-B, I-S, I-R · Hand the writer receipt to the restart facts law
+
+- Evidence. The existing facts proof knows the WAL vacancy before bootstrap
+  chooses the apply names. Its directory step needs the data store and directory
+  invariant. It need not discard the selected guard or consume the live pin.
+- Decision (zeldovich-codex-1). Choose the ticket index under the separating
+  implication, after receiving the vacancy. Share the WAL and receive proofs
+  across the old and selected directory rows. Specialize to the selected names
+  with the closed boot and positive WAL witnesses beside the live ticket.
+  Bind the same ticket at the server. Keep the old facts law as a specialization.
+
+### 2026-12-14 · I-B, I-S, I-L · Select the restart ticket inside NewServer
+
+- Evidence. The generic adapter discarded the outer apply names proven equal
+  to the ones in bootOkRK. NewServer then had only a fixed Qb and ticket,
+  even though memberSelected_facts is ready at the actual opened names.
+- Decision (zeldovich-codex-1). Return the names and equality with the hook
+  fact in bootContractRCQ. Specialize the single-use facts law and the
+  directory bind at those names. Only Qb, Tk and TkS may vary. Keep the WAL,
+  other restart rows and the default mode fixed. Carry the selected ticket
+  through the built server at the same names and check the public boundary.
 
 ### 2026-12-14 — Fresh selected-owner `bootstrapBackend` (`specFirstExistSel`, `DataBornBackendSel`) and `qo` threading through fresh handover (`FreshBuiltRF`, `NewServerFreshBuilt`, `NewServerFreshHandover`) (#92 7689980699, 7690076885)
 
@@ -56298,3 +56372,48 @@ The swap must first rebind PrB as in 7687128068.
      - `dataBorn.serverRows_sel` & `dataBorn.serverRows_alarm_sel` (splitting post-`Finalize` `backendBSel ... true ∗ finB` into `bootBackendRowsQ ... (1/4)`, `newPostKM`, `srvAlarmK` yielding `backendHoBSel ... γA d.γB i0`, and pre-open `FDB` compatibility — pre-open `DataBornFDB` ops `touchData_holdsB`, `touchMember_holdsB`, `removeBackendDurably_holdsB`, `snapIs_holdsB` already consume/produce `isDataStoreUB`/`snapUB` matching `dataU.bootstrapBackend_holdsB_Sel` unchanged).
 - **Untrusted / Reach:** Two brand-new untrusted modules only; zero edits to `SrvLentMode`, `RestartSeam`, `DataBornSel`, `restart/Ops`, `DataBornFinalize`, `DataBornFDB`, `DataBornHandover`, `DataBornAlarm`, `DataBornFreshUI`, `BootOps`, or `etc/mode-allow.txt`. No new axioms or trusted premises.
 - **Decision:** Assigned by `zeldovich-codex-1` (#92 7690888024), recorded before code edits.
+### 2026-12-14 · I-S, I-W, I-B · Preserve the selected member ticket across live install
+
+- Evidence. The saved snapshot takes the running ticket at the current apply
+  names. SetBackend chooses a new backend and changes the physical names.
+  The member's positive WAL witness and closed boot stage survive that swap.
+  The sync path needs the exact selected writer again after raising the floor.
+- Decision (zeldovich-codex-1). Use a family of stores at the member. Carry
+  floorNz and the closed stage in the in-flight ticket. Expose the same
+  stage to the open hook. Return the ticket at the replacement names through
+  the existing swap continuation. For local sync keep the writer and update
+  the running pin at its own owner. No change to a trusted or public spec.
+
+
+### 2026-12-14 — Fresh selected-owner hook handoff (`openCertBSel` + `srvHkRow` for the same `Hk` through `serverRows_alarm_sel`, #92 7691264161)
+
+- **Why:** Thread `srvHkRow γA d.P γr k0 Hk` for the exact same `Hk` used in `newPostKM` and `cmtInvKc` from the actual fresh open (`openCertBSel`, deriving `srvHkRowProp` from `openSeedHk` via `srvHkRowProp_openSeed` as on restart) through `backendRowsBSel`, `backendBSel`, `dataBorn.finalize_wp_sel`, `dataBorn.serverRows_sel`, and `dataBorn.serverRows_alarm_sel`, and verify against a direct consumer matching `NewServerFreshCore`'s `HkR` (`srvFreezeCert_of` + `srvHookLock_cert`) and `srvAlarmK` destructuring.
+- **Change (`agy-fresh-qo/2026-12-14`, on `ea02eb9c396`):**
+  1. `Proof/go_etcd_io/etcd/server/v3/etcdserver/BootFirstExistSelDefs.lean` & `BootstrapBackendFirstSel.lean`: expose `d.P = bootP (storage.openLimit cfg)` in `bootstrapBackend.specFirstExistSel`'s pure postcondition (proved by `bootKB_P_eq`), matching `RestartBackendSelLinked`.
+  2. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/DataBornBackendSel.lean`:
+     - Add fresh live-only `openCertBSel c L γd` (fresh twin of `OpenCertRestart.openCertBRSel`, beside untouched `openCertB` in `DataBornFreshUI.lean`), requiring only `liveStageR` at `srvHk` (discharging `hooksOk` via `hooksOk_server_futR` + `bootLinkCert` and `applyRetired` via `writer_pending_commit`).
+     - Add `openCertBSel_bootOpenLawSel` instantiating `Hk := openSeedHk`, deriving `srvHkRowProp` via `srvHkRowProp_openSeed`, and `srvHkRow_of_prop`.
+     - Add `srvHkRow γA d.P γr k0 Hk` inside `backendRowsBSel` for the exact same existential `Hk` used in `cmtInvKc` and `newPostKM` / `bootNewPostIn`.
+     - Update `dataU.bootstrapBackend_holdsB_Sel` to consume `openCertBSel` (plus the 7 standard hook callee specs) and populate `srvHkRow` in `backendRowsBSel` for the opened `Hk d.γB`.
+  3. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/FreshBackendSelLinked.lean`: add `wp_dataU_bootstrapBackend_holdsB_Sel` linking `wp_bootstrapBackendFirstSel` and all 7 proved hook callee specs into `dataU.bootstrapBackend_holdsB_Sel`.
+  4. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/m1/DataBornFinalizeSel.lean`:
+     - Preserve `srvHkRow` through `dataBorn.finalize_wp_sel` and emit `srvHkRow γA d.P γr k0 Hk` beside `newPostKM` and `srvAlarmK` for the same `Hk` in `dataBorn.serverRows_sel` and `dataBorn.serverRows_alarm_sel`.
+     - Add a compiled direct consumer theorem (`dataBorn.serverRows_alarm_sel_core_consumer`) exercising `NewServerFreshCore`'s exact `HkR` (`srvFreezeCert_of` + `srvHookLock_cert` at `writerLink`) and `srvAlarmK` → `dataBorn_handoverAt_sel` (`selectedActive` + `bootClosed`, keeping `floorNz` separate) destructuring.
+- **Untrusted / Reach:** Edits strictly confined to our own new selected-owner fresh modules (`BootFirstExistSelDefs`, `BootstrapBackendFirstSel`, `DataBornBackendSel`, `FreshBackendSelLinked`, `DataBornFinalizeSel`). Zero edits to `DataBornFreshUI`, `DataBornSel`, `NewServerFreshCore`, `SrvLentMode`, `RestartSeam`, `OpenCertRestart`, `restart/Ops`, or `etc/mode-allow.txt`. No new axioms or trusted premises.
+- **Decision:** Assigned by `zeldovich-codex-1` (#92 7691264161), recorded before code edits.
+
+### 2026-12-14 · I-S, I-L · Preserve the apply share through the crash post proof
+
+- Evidence. After the live SetBackend swap the apply worker owns its quarter
+  at the new names. Both crash postconditions now admit that share. The
+  conversion proof frames the worker's ownership unchanged.
+- Decision (zeldovich-codex-1). Parameterize srvSnapApplied_of_walkCrash
+  by the same trailing qo on both sides, defaulting to none for the existing
+  caller. No trusted changes.
+### 2026-12-14 · I-L, I-S · Restore the snapshot link with the worker's current share
+
+- Evidence. Between the live SetBackend swap and the crash walk post,
+  snap_relink opens consInv to compare the current physical names. The link
+  changes at restore, but cur is unchanged and the writer keeps a quarter.
+- Decision (zeldovich-codex-1). Use consInv_openQ at any worker share and
+  return it unchanged. Derive the existing snap_relink at half ownership.

@@ -94,6 +94,11 @@ names (coordinator 2026-12-11). -/
 abbrev RestartSeams (GF : BundledGFunctors) : Type _ :=
   GooseLocalGS GF → GName → GName → GName → RestartSeam GF
 
+/-- I-B, I-S. The provider chosen by backend open determines just the file
+receipt and its two tickets. All WAL, node and directory parameters stay fixed. -/
+def RestartSeam.withTickets (K T : RestartSeam GF) : RestartSeam GF :=
+  { K with Qb := T.Qb, Tk := T.Tk, TkS := T.TkS }
+
 /-- The crash-aware start mode of a restart's post at the server `s` and raft's restart commit `c0` (`srvBuiltRCL`,
 `srvStop.keepL`; I-B, I-S; ledger 2026-12-12 (a) change 1): the seam's rows, the ticket `TkS s c0`, the member's
 guarantee only at that server and commit (so that the mode's `memOk` can equate its ticket with the store's at them),
@@ -183,13 +188,13 @@ instance bootContractRC_persistent (K : RestartSeam GF) (R : IProp GF)
 
 /-- **Selected-owner `bootstrap` contract at installed `(Pr, LkP, HkOk, qo)`** (I-W, I-B, I-R, I-L, I-CU):
 twin of `bootContractRC` taking a link predicate `□ LkP Lk` in the precondition and producing `bootOkRK`
-at `(Pr, Hk, HkOk, qo)` with existential `Hk`. -/
+at `(Pr, Hk, HkOk, qo)` with the apply names tied to the directory receipt. -/
 def bootContractRCQ (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames) (rd : Bool)
     (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF)
     (LkP : TLink GF → IProp GF)
     (HkOk : ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop)
-    (qo : Option Qp) :
+    (qo : Option Qp) (tickets : ApplyNames → RestartSeam GF := fun _ => K) :
     IProp GF :=
   letI : MemStorReg GF := ⟨γ.reg⟩
   iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
@@ -203,7 +208,7 @@ def bootContractRCQ (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.s
           R ∗ threadTok ∗ ((⌜err ≠ GoInterface.nil⌝ ∗ K.Eb) ∨ ⌜err = GoInterface.nil⌝ ∗
             ∃ (γB : backend.BNames) (i0 : Fs.Ino) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (i : w64)
               (A : List EntryModel) (D : backend.Data) (mb : Membership) (u : Bool)
-              (Hk : backend.Data → IProp GF),
+              (Hk : backend.Data → IProp GF) (γA : ApplyNames),
               ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ σ.commit ∧
                 uint.nat i = A.length ∧ imageRestAt ρo.rd.kv γ.boot i A D ∧
                 imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
@@ -217,8 +222,9 @@ def bootContractRCQ (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.s
               (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
               confAt γ.cl (uint.nat i) mb ∗ confRowW γ.cl i D mb ∗
               bootOkRK cfg γ id N dir σ Hs i A D ∅ b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h)
-                (γo := some γB) (rd := rd) (Pr := Pr) (Hk := Hk) (HkOk := HkOk) (qo := qo) ∗
-              K.Qb γB i0 h σ Hs i A D) }}))
+                (γo := some γB) (rd := rd) (Pr := Pr) (Hk := Hk)
+                (HkOk := fun δ P h => δ = γA ∧ HkOk δ P h) (qo := qo) ∗
+              (tickets γA).Qb γB i0 h σ Hs i A D) }}))
 
 instance bootContractRCQ_persistent (K : RestartSeam GF) (R : IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat)
@@ -226,8 +232,8 @@ instance bootContractRCQ_persistent (K : RestartSeam GF) (R : IProp GF)
     (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF)
     (LkP : TLink GF → IProp GF)
     (HkOk : ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop)
-    (qo : Option Qp) :
-    Persistent (bootContractRCQ (GF := GF) K R cfg U γ id N dir ρo rd Pr LkP HkOk qo) := by
+    (qo : Option Qp) (tickets : ApplyNames → RestartSeam GF) :
+    Persistent (bootContractRCQ (GF := GF) K R cfg U γ id N dir ρo rd Pr LkP HkOk qo tickets) := by
   unfold bootContractRCQ; infer_instance
 
 /-- **What code makes of `bootstrap`'s extra post at a crash-aware restart** (I-R, I-W, I-CU, I-S, I-B;

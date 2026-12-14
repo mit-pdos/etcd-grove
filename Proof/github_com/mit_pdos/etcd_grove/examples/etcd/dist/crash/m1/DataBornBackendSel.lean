@@ -22,6 +22,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.D
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshShareSel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertLaw
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertRestart
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFreshBuilt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFirstExistSelDefs
 
 @[expose] public section
@@ -178,6 +180,169 @@ theorem openCertB_bootOpenLawSel
     (bootWinOk_rbData_pre (bootP (storage.openLimit cfg)) hpreD)
   iframe Hlb Hls
 
+/-- I-L. Package `srvHkRowProp` into the persistent Iris predicate `srvHkRow` at `γA.ph.m0.1`. -/
+theorem srvHkRow_of_prop (L : GooseLocalGS GF) (γA : ApplyNames) (P : BParams)
+    (γr : ReadNames) (k0 : Nat) (Hk : Data → IProp GF)
+    (h : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; srvHkRowProp (GF := GF) P γr k0 γA.ph.m0.1 Hk) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ srvHkRow γA P γr k0 Hk := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iunfold srvHkRow
+  isplitr
+  · iapply h.1
+  · iapply h.2
+
+/-- I-B, I-L, I-F. **Selected-owner fresh opener's certificate** (fresh twin of `OpenCertRestart.openCertBRSel`,
+beside untouched `openCertB` in `DataBornFreshUI.lean`): asks only for the live-commit `liveStageR` obligation
+at `srvHk` (discharging `hooksOk` via `hooksOk_server_futR` + `bootLinkCert`, `applyRetired` via
+`writer_pending_commit` + `kbIcMR`'s `∃ path, γB.db.ns = dbNs path`, and `srvHkRowProp` via
+`srvHkRowProp_openSeed` at `Hk := openSeedHk`). -/
+def openCertBSel (c : DataNU) (L : GooseLocalGS GF) (γd : GName) : IProp GF :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iprop(□ ∀ (γf : GName) (g : DataGB)
+      (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+      (P : BParams) (W : IProp GF) (γA : ApplyNames) (π0 : ApplyPhys) (Lk : TLink GF)
+      (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+      (bh ci lgh : Loc) (γr : ReadNames) (k0 : Nat) (D : backend.Data),
+    bornPinD γd γf -∗ ⌜gnAtB g γf⌝ -∗
+    ⌜ciKeys P ∧ storage.hooksParams P ∧ P.Wf ∧ P.limit = storage.openLimit cfg ∧
+      metaIs D π0.m0 ∧ bkImage.bkPreImage D ∧
+      γr.raft.raft = c.γ ∧ γr.raft.pre = [] ∧ γr.raft.ai0 = W64 0 ∧ γr.kv.c0 = W64 0⌝ -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema -∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex -∗
+    storage.isBackendHooks bh
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh -∗
+    isCI ci γA.ci (srvCIP c.cl γA.reg γA.dn) -∗
+    srvTermPos c.cl -∗
+    inv applyN (consInv γA TRow.triv Lk) -∗
+    srvRaftLogInv (GF := GF) γr.raft -∗
+    srvRLogLb (GF := GF) γr.raft [] -∗
+    □ (∀ (γB : BNames) (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q γB a ==∗ Q γB b) -∗
+    bootLinkCert Lk γr k0 ={⊤}=∗
+    □ (∀ γB : BNames,
+      ⌜∃ path : GoString, γB.db.ns = dbNs path⌝ -∗
+      liveStageR c g.γb γB P W
+        (openSeedPk c.cl γA π0 P Ir Q γB)
+        (openSeedPr γr k0 π0 γB)
+        (srvHk γr k0 (uint.nat π0.m0.1) P)))
+
+instance openCertBSel_persistent (c : DataNU) (L : GooseLocalGS GF) (γd : GName) :
+    Persistent (openCertBSel (G := G) c L γd) := by
+  unfold openCertBSel; infer_instance
+
+/-- I-B, I-L, I-F. **`openCertBSel` gives `bootOpenLawRP` for `pendingMd` with `Hk := openSeedHk` and
+`HkOk := ∀ γB, srvHkRowProp ... (Hk γB)`** (fresh twin of `OpenCertRestart.openCertBRSel_bootOpenLawRP`):
+derives `srvHkRowProp` via `srvHkRowProp_openSeed`, `hooksOk` via `hooksOk_server_futR` + `bootLinkCert`,
+and `kbIcMR` via `srvFloor_open` + `cmtLastLawR_stage` + `writer_pending_commit`. -/
+theorem openCertBSel_bootOpenLawSel
+    [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
+    (c : DataNU) (L : GooseLocalGS GF) (γd γf γc ρ : GName) (g : DataGB) (r : Option Nat) (q : Qp)
+    (gic gout γt : GName)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γr : ReadNames) (k0 : Nat)
+    (Lk : TLink GF) (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) (D : Data)
+    (hOn : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF))
+    (hSave : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; consistentIndex.UnsafeSave.spec (GF := GF))
+    (hPut : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; backend.batchTxBuffered.UnsafePut.spec (GF := GF))
+    (hUR : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; backend.batchTxBuffered.UnsafeRange.spec (GF := GF))
+    (hID : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.bucket.ID.spec (GF := GF))
+    (hName : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.bucket.Name.spec (GF := GF))
+    (hSafe : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.bucket.IsSafeRangeBucket.spec (GF := GF))
+    (hQ : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ γB : BNames, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q γB a ==∗ Q γB b))
+    (hlim : 0 < sint.Z (storage.openLimit cfg) ∧ sint.Z (storage.openLimit cfg) ≤ 2 ^ 57)
+    (hfacts : bkImage.bkPreImage D ∧
+      γr.raft.raft = c.γ ∧ γr.raft.pre = [] ∧ γr.raft.ai0 = W64 0 ∧ γr.kv.c0 = W64 0)
+    (hg : gnAtB g γf) :
+    letI : GooseLocalGS GF := atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ openCertBSel c L γd -∗ bornPinD γd γf -∗ srvRaftLogInv (GF := GF) γr.raft -∗ srvRLogLb (GF := GF) γr.raft [] -∗
+      bootLinkCert Lk γr k0 -∗
+      bootOpenLawRP c.cl (bootP (storage.openLimit cfg))
+        (fun γA π0 => pendingMd c γc g.γb ρ r γA π0 q gic gout γt) D Lk Ir Q
+        (fun γ => srvPr γr k0 γ.ph.ls)
+        (fun Hk => ∀ γB, srvHkRowProp (GF := GF) (bootP (storage.openLimit cfg)) γr k0 (metaIdx D) (Hk γB)) := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  obtain ⟨hpreD, hraft, hpre, hai0, hc0⟩ := hfacts
+  let kb0 : mvcc.KBReal := bootKB Classical.ofNonempty null 0 (storage.openLimit cfg)
+  have hkbP0 : kb0.P = bootP (storage.openLimit cfg) := bootKB_P_eq _ _ _ _
+  have hp0 := bootKB_P Classical.ofNonempty null 0 (storage.openLimit cfg) hlim.1 hlim.2
+  obtain ⟨_, hP, hH, hWf, hlimEq, _⟩ := hp0
+  rw [hkbP0] at hP hH hWf hlimEq
+  iintro #Hcert #Hpin #Hlog #Hlb #HLc
+  iunfold bootOpenLawRP
+  iintro !> %γA %π0 %gx %bh %ci %lgh %hm #Hp1 #Hp2 #Hp3 #Hp4 #Hbh #Hci #Htp #Hinv -
+  ihave #HQm : iprop(□ ∀ (γB : BNames) (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q γB a ==∗ Q γB b) $$ []
+  · iintro !> %γB; iapply hQ γB
+  iunfold openCertBSel at Hcert
+  imod Hcert $$ %γf %g %cfg %(bootP (storage.openLimit cfg)) %(mvcc.api.mvccW gx)
+      %γA %π0 %Lk %Ir %Q %bh %ci %lgh %γr %k0 %D
+      Hpin [] [] Hp1 Hp2 Hp3 Hp4 Hbh Hci Htp Hinv Hlog Hlb HQm HLc
+    with #Hlive
+  · ipureintro; exact hg
+  · ipureintro; exact ⟨hP, hH, hWf, hlimEq, hm, hpreD, hraft, hpre, hai0, hc0⟩
+  imodintro
+  iexists openSeedHk γr k0 γA π0 (bootP (storage.openLimit cfg))
+  isplitr
+  · ipureintro
+    exact fun γB => srvHkRowProp_openSeed γr k0 γA π0 (bootP (storage.openLimit cfg)) hH
+      (metaIdx D) (metaIdx_of_metaIs hm) γB
+  isplitr
+  · iunfold bootLinkCert at HLc
+    ihave #Hhk := hooksOk_server_futR (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe
+      c.cl γA π0 ci (bootP (storage.openLimit cfg)) (fun _ => mvcc.api.mvccW gx) bh lgh hP hH
+      (openSeedPr γr k0 π0) (fun _ => ilCert γr k0 (uint.nat π0.m0.1))
+      (openSeedHk γr k0 γA π0 (bootP (storage.openLimit cfg)))
+      (openSeedHk γr k0 γA π0 (bootP (storage.openLimit cfg)))
+      (fun γB S m hm => openSeed_hHs γr k0 γA π0 (bootP (storage.openLimit cfg)) γB S m hm)
+      (fun γB st1 st' hs => openSeed_hHk γr k0 γA π0 (bootP (storage.openLimit cfg)) hH γB st1 st' hs)
+      Lk Ir Q hQ
+      $$ [Hp1 Hp2 Hp3 Hp4 Hbh Hci Htp Hinv HLc]
+    · iframe Hp1 Hp2 Hp3 Hp4 Hbh Hci Htp Hinv
+      iintro !> %γB; iapply HLc $$ %γA %π0 %γB
+    iExactEq Hhk; rfl
+  isplitr
+  · iintro !> %i0 %γB Hq
+    imodintro
+    ihave ⟨Hq, #Hlast0⟩ := srvFloor_open π0.q D π0.m0 hm $$ Hq
+    iframe Hq
+    isimp only [pendingMd, BModeF.at, kbIcMR]
+    iexists srvFloorLast π0.q
+    isplitr; · ipureintro; intro _; infer_instance
+    isplitl; · iexact Hlast0
+    iintro !> ⟨%path, %hns⟩
+    ihave #Hst := Hlive $$ %γB []
+    · ipureintro; exact ⟨path, hns⟩
+    ihave #Hlaw0 := cmtLastLawR_stage c γc g.γb r γA (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) hP
+      (mvcc.api.mvccW gx) (Ir γB) (Q γB) (openSeedPr γr k0 π0 γB)
+      (srvHk γr k0 (uint.nat π0.m0.1) (bootP (storage.openLimit cfg))) $$ Hst
+    let bk : mvcc.KBReal := bootKB γB null gx (storage.openLimit cfg)
+    have hbkP : bk.P = bootP (storage.openLimit cfg) := bootKB_P_eq γB null gx (storage.openLimit cfg)
+    have hP' : ciKeys bk.P := by rw [hbkP]; exact hP
+    have hns' : bk.γB.db.ns = dbNs path := hns
+    ihave #Hinv' : inv applyN (consInv (GF := GF) (γA.withPh (futPhys π0 γB)) TRow.triv Lk) $$ []
+    · iExactEq Hinv; rfl
+    ihave #Hlaw0' : cmtLastLawR bk.γB bk.P (mvcc.api.mvccW bk.gx)
+        (batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR c.cl (futPhys π0 γB) bk.γB bk.P (Ir γB) (Q γB)))
+        (openSeedPr γr k0 π0 γB) (kbStageB c γc g.γb r)
+        (srvHk γr k0 (uint.nat π0.m0.1) bk.P) (srvFloorLast (futPhys π0 γB).q) $$ []
+    · rw [hbkP]; iExactEq Hlaw0; rfl
+    ihave #Hlaw1 := writer_pending_commit c γc g.γb ρ r γA (futPhys π0 γB) bk hP' (Ir γB) (Q γB)
+      (openSeedPr γr k0 π0 γB) (srvHk γr k0 (uint.nat π0.m0.1) bk.P) Lk q path hns' $$ [$Hinv' $Hlaw0']
+    rw [← hbkP]
+    iExactEq Hlaw1; rfl
+  iintro !> %γB Hls
+  have hz : uint.nat π0.m0.1 = 0 := by
+    have h1 := metaIdx_of_metaIs hm
+    have h2 := metaIdx_of_metaIs (bkPreImage_metaIsSel hpreD)
+    rw [← h1, h2]; rfl
+  rw [hz]
+  iapply srvPr_bootWin γr k0 π0.ls (rbData (bootP (storage.openLimit cfg)) D) hpre hc0
+    (bootWinOk_rbData_pre (bootP (storage.openLimit cfg)) hpreD)
+  iframe Hlb Hls
+
 end openCertSel
 
 /-! ### Part 2: Selected-owner fresh backend handles (`backendRowsBSel`, `backendBSel`) -/
@@ -208,6 +373,7 @@ def backendRowsBSel (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.serve
         ∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
     dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
     dataHalfKA cfg.DataDir' ∗
+    srvHkRow γA d.P γr k0 Hk ∗
     (if fin then
       iprop(bootNewPostIn d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeftW p.N) d.be
@@ -481,6 +647,7 @@ and `openCertB_bootOpenLawSel`, swaps via `SetBackend.specNC` + `bornROpen_swap0
 `BornPh.running none none 0 (γo, i0, r, γc) false (some ρ0)` via `bornROpen_runName_fresh_sel`, and returns
 `backendBSel` (with `bootBackendRowsQ ... (1/4)`, `selectedWriterB`, and `selectedRunCode` at `γA`). -/
 theorem dataU.bootstrapBackend_holdsB_Sel
+    [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
     (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
@@ -493,6 +660,13 @@ theorem dataU.bootstrapBackend_holdsB_Sel
       EtcdGrove.bootstrapBackend.specFirstExistSel (GF := GF) (((⊤ \ ↑ciN) \ ↑dataBN) \ ↑cmtN) true)
     (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF))
+    (hOn : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF))
+    (hSave : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; consistentIndex.UnsafeSave.spec (GF := GF))
+    (hPut : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; backend.batchTxBuffered.UnsafePut.spec (GF := GF))
+    (hUR : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; backend.batchTxBuffered.UnsafeRange.spec (GF := GF))
+    (hID : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.bucket.ID.spec (GF := GF))
+    (hName : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.bucket.Name.spec (GF := GF))
+    (hSafe : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; schema.bucket.IsSafeRangeBucket.spec (GF := GF))
     (WLb : GName → Nat → IProp GF := fun γf =>
       letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
     [∀ γf j, Timeless (WLb γf j)] :
@@ -504,7 +678,7 @@ theorem dataU.bootstrapBackend_holdsB_Sel
         zapLoggerOk cfg.Logger' ∗ ⌜bootCfgOk cfg⌝ ∗
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos p.cl ∗ £ 3 ∗
-        isDataStoreUB c img eqD L γd WLb ∗ snapUB c L γd ss ∗ openCertB c L γd ∗
+        isDataStoreUB c img eqD L γd WLb ∗ snapUB c L γd ss ∗ openCertBSel c L γd ∗
         openLinkB c L Lk γr k0 ∗ Lk.B ∗ (∀ γB : backend.BNames, Ir γB) ∗
         osAUncX (L := atCtxD L) (fun d => iprop(dataAbsU (GF := GF) γd (1 : Qp).half d ∗
           ⌜∀ D0, (d.db = some D0 ∨ d.pend = some D0) → bkPreImageU D0⌝))
@@ -648,17 +822,21 @@ theorem dataU.bootstrapBackend_holdsB_Sel
     isplitl [Hst]; · iExactEq Hst; rfl
     iExactEq Hsy; rfl
   let BQ : BNames → w64 → IProp GF := fun _ _ => iprop(True)
-  ihave #Hlaw := openCertB_bootOpenLawSel c L γd γf γc ρ0 g r (1 : Qp).half.half gic gout γo cfg
-    γr' k0 Lk Ir BQ D0 ⟨hcfg.2.1, hcfg.2.2.1⟩ ⟨hpre.2, hf'⟩ hg
-    $$ Hcert Hpin Hlog' Hlb' [] Hlk'
-  · iintro !> %γB %a %b %hab -
-    imodintro; itrivial
+  have hQtrue : ∀ γB : BNames, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ BQ γB a ==∗ BQ γB b) :=
+    fun _ => by iintro !> %a %b %_ -; imodintro; itrivial
+  ihave #Hlaw := openCertBSel_bootOpenLawSel c L γd γf γc ρ0 g r (1 : Qp).half.half gic gout γo cfg
+    γr' k0 Lk Ir BQ D0 hOn hSave hPut hUR hID hName hSafe hQtrue ⟨hcfg.2.1, hcfg.2.2.1⟩ ⟨hpre.2, hf'⟩ hg
+    $$ Hcert Hpin Hlog' Hlb' Hlk'
   have eLaw : bootOpenLawRP c.cl (bootP (storage.openLimit cfg)) mf D0 Lk Ir BQ
-      (fun γ => srvPr (GF := GF) γr' k0 γ.ph.ls) (fun _ => True) ⊢
+      (fun γ => srvPr (GF := GF) γr' k0 γ.ph.ls)
+      (fun Hk => ∀ γB, srvHkRowProp (GF := GF) (bootP (storage.openLimit cfg)) γr' k0 (metaIdx D0) (Hk γB)) ⊢
     bootOpenLawRP c.cl (bootP (storage.openLimit cfg)) mf D0 Lk Ir BQ
-      (fun γ => srvPr (GF := GF) γr k0 γ.ph.ls) (fun _ => True) := BIBase.Entails.rfl
+      (fun γ => srvPr (GF := GF) γr k0 γ.ph.ls)
+      (fun Hk => ∀ γB, srvHkRowProp (GF := GF) (bootP (storage.openLimit cfg)) γr k0 (metaIdx D0) (Hk γB)) :=
+    BIBase.Entails.rfl
   ihave #Hlaw := eLaw $$ Hlaw
-  have hS := hspec cfg p.N c.cl Lk Ir BQ (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True)
+  have hS := hspec cfg p.N c.cl Lk Ir BQ (fun γ => srvPr γr k0 γ.ph.ls)
+    (fun Hk => ∀ γB, srvHkRowProp (GF := GF) (bootP (storage.openLimit cfg)) γr k0 (metaIdx D0) (Hk γB))
     (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
     mf D0 (fun γ0 _ _ => A_in γ0) Qo0 Qs0 Qo0Out Qs0Out (odb ≠ none) hlen hcfg hwb hdbo bootQMono_true
     (bornExistHalf hEx cfg js hs odb D0 hname hdata)
@@ -746,13 +924,29 @@ theorem dataU.bootstrapBackend_holdsB_Sel
     imod Hback $$ Hcur4 with Hres
     imodintro
     iapply hOut $$ Hres
-  icases Hr with (%he | ⟨%he, %bk, %γ0, %π0, %γA, %cil, %d, %D, %i0, %Hk, Hbk, %hpp, -, Hrows, Hnew, Hwb, Hlc1, HlcPin⟩)
+  icases Hr with (%he | ⟨%he, %bk, %γ0, %π0, %γA, %cil, %d, %D, %i0, %Hk, Hbk, %hpp, %hHkOk, Hrows, Hnew, Hwb, Hlc1, HlcPin⟩)
   · iintro Hnc
     imodintro
     iframe Hnc
     iapply HΦ
     iright; ipureintro; exact he.1
-  obtain ⟨hsn, hγA, hD, -, hprior⟩ := hpp
+  obtain ⟨hsn, hγA, hdP, hD, -, hprior⟩ := hpp
+  have hm0Eq : γA.ph.m0.1 = metaIdx D0 := by
+    have hD0 : metaIdx D0 = W64 0 := (metaIdx_of_metaIs (bkPreImage_metaIsSel hpre.2)).trans rfl
+    have hDm : metaIs D (W64 0, W64 0) := by
+      have hmE := hD.2.2.2.2
+      have hdg : ∀ k : GoString, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName k = none := by
+        intro k; unfold backend.dget
+        cases hlu : D.lookup go_etcd_io.etcd.server.v3.storage.schema.metaName with
+        | none => rfl
+        | some m => simp [hlu] at hmE; subst hmE; rfl
+      unfold metaIs; rw [hdg, hdg]; exact ⟨rfl, rfl⟩
+    have h1 := metaIdx_of_metaIs hD.1
+    have h2 := metaIdx_of_metaIs hDm
+    rw [hD0, ← h2, h1]
+  ihave #HhkR : srvHkRow γA d.P γr k0 (Hk d.γB) $$ []
+  · iapply srvHkRow_of_prop L γA d.P γr k0 (Hk d.γB)
+    rw [hdP, hm0Eq]; exact hHkOk d.γB
   iintro Hnc
   imod (typedPointsto_dfractional _ _).dfractional_persist (DFrac.own 1) $$ Hbk with #Hbk
   iunfold bootBackendRowsQ at Hrows
@@ -823,7 +1017,7 @@ theorem dataU.bootstrapBackend_holdsB_Sel
   iunfold backendRowsBSel
   rw [hcl]
   iexists bk, cil, d, D, gic, gout, γo, Hk d.γB
-  iframe Hbk Hck Hdirs
+  iframe Hbk Hck Hdirs HhkR
   isplitr; · ipureintro; exact ⟨rfl, rfl, hsn, hD⟩
   isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 H17 Hbp]
   · iunfold bootBackendRowsQ

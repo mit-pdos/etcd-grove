@@ -349,7 +349,7 @@ theorem NewServer.wp_proofRCoreSel
     (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
     NewServer.specRCoreSel (GF := GF) (hG := hG) := by
   haveI := Hp.1
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlg Hlmr Hlog0 Hcbl
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlg Hlmr Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
     Hdwd Hbwb Hbind Hcbw Hhnl hNS
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -437,14 +437,16 @@ theorem NewServer.wp_proofRCoreSel
     ipureintro; exact ⟨rfl, Herr⟩
   subst Herr
   -- the restarted image, at its witnesses (`i A D mb u`), the WAL `h`, the backend's inode `i0`, and `Hk`
-  icases Hb with ⟨%γB, %i0, %h, %σ, %Hs, %i, %A, %D, %mb, %u, %Hk, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, HcrW, Hb, HQb⟩
+  icases Hb with ⟨%γB, %i0, %h, %σ, %Hs, %i, %A, %D, %mb, %u, %Hk, %γTicket, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, HcrW, Hb, HQb⟩
   obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hpurl, HclD, Hbdir⟩ := Hpk
   -- (claim tie step 4, A3) the claim of the image's log, the apply thread's (no raft prefix)
   have HclD' : claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
       go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = srvClaimM ρ.rd A := by
     rw [HclD, ← restartNames_kvClaim HrN, srvClaimM_pre_nil _ _ (by rw [HρRaft])]
   iNamed Hb
-  icases Hnew with ⟨Hnew, %hHkOk⟩
+  icases Hnew with ⟨Hnew, %hTicket⟩
+  obtain ⟨heqTicket, hHkOk⟩ := hTicket
+  subst γTicket
   have hHkOk' : (⊢ iprop(□ (∀ (S : backend.Data) (mm : MetaCI), ⌜metaIs S mm⌝ -∗
       □ ilCert ρ.rd γ.boot.length (uint.nat γA.m0.1) (backend.rbData d.P S) mm.1 -∗ □ Hk S))) ∧
       (⊢ iprop(□ (∀ (st1 st' : backend.BSess), ⌜hookLastStep st1 st'⌝ -∗ □ Hk st1.S -∗ □ Hk st'.S))) := by
@@ -589,7 +591,9 @@ theorem NewServer.wp_proofRCoreSel
   · iexact Hpath
   icases Hpath with ⟨%J, Hpath⟩
   ihave Hlc := lc4_of $$ Hlc1 Hlc2 Hlc3 Hlc4
+  ispecialize Hfacts $$ %γA
   iunfold restartFactsLaw at Hfacts
+  isimp only [RestartSeam.withTickets] at Hfacts
   imod Hfacts $$ %i0 %hw %σ %Hs %i %A %D %d.γB %J HQb Hpath Hlc with
     ⟨%S, Hwsi, %Hlf, #HcatS, Hpr, Hpath, HTki, ⟨%γd, %Hsloc, #Hsdir⟩, HRD, HQs⟩
   obtain ⟨Hwvok, Hpw, Hplw, Hdag⟩ := Hlf
@@ -2238,13 +2242,15 @@ theorem NewServer.wp_proofRCoreSel
   obtain ⟨stp, Hstp⟩ := Hstpe
   -- (restart, route (C)) at the ghost index `0 + |A|`, the image's counter `c ≤ i + 1`
   -- (ledger 2026-12-12 (a) change 1) the facts law's ticket bound to the server and raft's restart commit
-  ihave HTki : |==> KL.TkS s γrn.commit0 d.γB i0 J i $$ [HTki]
-  · iapply Hbind; iframe DataDirS HTki
+  ihave HTki : |==> (tickets γA).TkS s γrn.commit0 d.γB i0 J i $$ [HTki]
+  · have bind := Hbind γA s γrn.commit0 d.γB i0 J i
+    simp only [RestartSeam.withTickets] at bind
+    iapply bind; iframe DataDirS HTki
   imod HTki
-  ihave HsnapB : srvSnapOwnL (some (KL.modeAt s γrn.commit0)) s cil
+  ihave HsnapB : srvSnapOwnL (some ((KL.withTickets (tickets γA)).modeAt s γrn.commit0)) s cil
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => srvPr ρ.rd γ.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF)
       ρ.rd γA (W64 0 + W64 A.length) $$ [Hopen Hpath HTki]
-  · simp only [srvSnapOwnL, RestartSeam.modeAt]
+  · simp only [srvSnapOwnL, RestartSeam.modeAt, RestartSeam.withTickets]
     isplitr [Hopen Hpath HTki]
     · icases Hbh with ⟨%lgh, #Hbh'⟩
       ihave #Hfix' := Hfix
@@ -2303,7 +2309,7 @@ theorem NewServer.wp_proofRCoreSel
       isplitr
       · iExactEq HfzC; rfl
       iExactEq HSC; rfl
-    ihave HTki : KL.TkS s γrn.commit0 d.γB i0 J (W64 0 + W64 A.length) $$ [HTki]
+    ihave HTki : (tickets γA).TkS s γrn.commit0 d.γB i0 J (W64 0 + W64 A.length) $$ [HTki]
     · rw [show (W64 0 + W64 A.length : w64) = i by have := HiA; word]; iExactEq HTki; rfl
     iframe Hopen alarmStore DataDirS Hpath HTki
     isplitr
@@ -2639,9 +2645,9 @@ theorem NewServer.wp_proofRCoreSel
   have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
   have hidr : γrn.id = id := by rw [Hrn5, Hrid]
   unfold srvBuiltRCL
-  rw [show SrvLent.ownOpt (some (KL.modeAt s γrn.commit0)) = KL.Sd from rfl,
-    show SrvLent.cbOpt (some (KL.modeAt s γrn.commit0)) = KL.Cb from rfl,
-    show SrvLent.hnOpt (some (KL.modeAt s γrn.commit0)) = KL.Hn from rfl]
+  rw [show SrvLent.ownOpt (some ((KL.withTickets (tickets γA)).modeAt s γrn.commit0)) = KL.Sd from rfl,
+    show SrvLent.cbOpt (some ((KL.withTickets (tickets γA)).modeAt s γrn.commit0)) = KL.Cb from rfl,
+    show SrvLent.hnOpt (some ((KL.withTickets (tickets γA)).modeAt s γrn.commit0)) = KL.Hn from rfl]
   simp only [AuthC.isOn]
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv LkW $$ []
   · rw [HρRaft]; iexact HsCI

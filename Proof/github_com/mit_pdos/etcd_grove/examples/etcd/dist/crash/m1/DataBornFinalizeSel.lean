@@ -21,7 +21,9 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornHandoverSel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornFDB
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterHooks
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.Specs.NewServerFreshBuilt
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.FreezeLink
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPrFinalize
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedBackend__Close
@@ -177,7 +179,7 @@ theorem dataBorn.finalize_wp_sel (c : DataNU) (img : GooseLocalGS GF → w64 →
   ihave #HS : finShotB_U γd $$ []
   · iunfold finShotB_U; iexists γf, g; iframe Hbd Hlb2; ipureintro; exact hgn
   iunfold backendRowsBSel at Hr
-  icases Hr with ⟨%bk, %cil, %d, %D, %gic1, %gout1, %γt1, %Hk1, #Hbk, %hp, Hrows, Hck, Hhalf, Hnw⟩
+  icases Hr with ⟨%bk, %cil, %d, %D, %gic1, %gout1, %γt1, %Hk1, #Hbk, %hp, Hrows, Hck, Hhalf, #HhkR, Hnw⟩
   isimp only [Bool.false_eq_true, ite_false, ↓reduceIte] at Hnw
   icases Hnw with ⟨Hnk, Hwb⟩
   obtain ⟨hγB, hbe0, hsnap, hdat⟩ := hp
@@ -212,7 +214,7 @@ theorem dataBorn.finalize_wp_sel (c : DataNU) (img : GooseLocalGS GF → w64 →
       ipureintro; exact Hbe'
     iunfold backendRowsBSel
     iexists bk, cil, d, D, gic1, gout1, γt1, Hk1
-    iframe Hbk Hrows Hck Hhalf
+    iframe Hbk Hrows Hck Hhalf HhkR
     isplitr; · ipureintro; exact ⟨rfl, rfl, hsnap, hdat⟩
     isimp only [ite_true, ↓reduceIte]
     iframe Hnew Htoks
@@ -257,6 +259,7 @@ theorem dataBorn.serverRows_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
         backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
           (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeft p.N) d.be
           (bootGo.withMemBkts D) (some x.2.1) (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk) ∗
+        srvHkRow γA d.P γr k0 Hk ∗
         cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
           (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) x.2.1
           (pendingKB c x.2.2.2 g.γb ρ x.2.2.1 γA γA.ph (1 : Qp).half.half) (kbStageIC c g.γb)
@@ -283,7 +286,7 @@ theorem dataBorn.serverRows_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
   iunfold bkCloseB at HC
   icases HC with ⟨%bk', %P', %W', %Pk', %Pr', %be', %t', #Hbk', %Hbe', #HB', #HSC', Hopen⟩
   iunfold backendRowsBSel at Hr
-  icases Hr with ⟨%bk, %cil, %d, %D, %gic1, %gout1, %γt1, %Hk1, #Hbk, %hp, Hrows, Hck, Hhalf, Hnw⟩
+  icases Hr with ⟨%bk, %cil, %d, %D, %gic1, %gout1, %γt1, %Hk1, #Hbk, %hp, Hrows, Hck, Hhalf, #HhkR, Hnw⟩
   icombine Hbk Hbk0 gives %hbk
   have heq : bk = bk0 := hbk
   subst bk0
@@ -305,7 +308,7 @@ theorem dataBorn.serverRows_sel (c : DataNU) (img : GooseLocalGS GF → w64 → 
   icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, ⟨#Hcmt, Hp⟩, H17⟩
   iexists bk, γA, cil, d, D, γf, g, x, ρ, Hk1, gic1, gout1, γt1
   isplitr; · ipureintro; exact ⟨hptr.symm, hdat⟩
-  iframe Hbk Hnk Hcmt Hck Hhalf Hbd HDS Hv Hlb
+  iframe Hbk Hnk HhkR Hcmt Hck Hhalf Hbd HDS Hv Hlb
   isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 Hp H17]
   · iunfold bootBackendRowsQ
     iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 Hp H17
@@ -352,6 +355,7 @@ theorem dataBorn.serverRows_alarm_sel (c : DataNU) (img : GooseLocalGS GF → w6
         backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
           (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeft p.N) d.be
           (bootGo.withMemBkts D) (some i0) (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk) ∗
+        srvHkRow γA d.P γr k0 Hk ∗
         srvAlarmK γA d (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) γr k0
           (backendHoBSel c img eqD L γd bkl Lk Ir cfg γA d.γB i0 WLb) ∗
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗ dataHalfKA cfg.DataDir' ∗
@@ -363,7 +367,7 @@ theorem dataBorn.serverRows_alarm_sel (c : DataNU) (img : GooseLocalGS GF → w6
   iintro H
   icases dataBorn.serverRows_sel c img eqD p L γd bkl be Lk γr k0 Ir cfg WLb $$ H with
     ⟨%bk, %γA, %cil, %d, %D, %γf, %g, %x, %ρ, %Hk, %gic, %gout, %γt, %hdat, #Hbk, Hrows, Hnk,
-      #Hcmt, Hck, Hhalf, #Hsi, HO, #Hbd, %hgn, #HDS, Hv, Hbh, #Hlb, #Hsw⟩
+      #HhkR, #Hcmt, Hck, Hhalf, #Hsi, HO, #Hbd, %hgn, #HDS, Hv, Hbh, #Hlb, #Hsw⟩
   -- Extract `ciKeys d.P` and `d.P.RB` for `dataBorn_alarm_obs_sel`
   ihave ⟨%hci, Hrows⟩ : iprop(⌜ciKeys d.P ∧ ∀ n ∈ mvcc.restBuckets, d.P.RB n = true⌝ ∗
       bootBackendRowsQ cfg bk γA (1 : Qp).half.half cil d p.cl (Lk := Lk) (rd := true)
@@ -379,7 +383,7 @@ theorem dataBorn.serverRows_alarm_sel (c : DataNU) (img : GooseLocalGS GF → w6
     ipureintro; exact H13
   iexists bk, γA, cil, d, D, x.2.1, γf, Hk
   isplitr; · ipureintro; exact hdat
-  iframe Hbk Hrows Hnk Hck Hhalf Hbd Hsi HO
+  iframe Hbk Hrows Hnk HhkR Hck Hhalf Hbd Hsi HO
   iunfold srvAlarmK
   iintro %γa %stl %RD %q #HL Hauth
   ihave #HLc : srvRLogLb (GF := GF) ⟨c.γ, [], W64 0⟩ [] $$ []
@@ -402,6 +406,127 @@ theorem dataBorn.serverRows_alarm_sel (c : DataNU) (img : GooseLocalGS GF → w6
   iexists γf, g, x, ρ
   iframe Hbd HDS Hv Hbh Hcl Hsw
   ipureintro; exact ⟨hgn, rfl⟩
+
+/-- I-B, I-F, I-L, I-S. **Direct consumer test matching `NewServerFreshCore`'s `HkR` and `srvAlarmK`
+destructuring** (`NewServerFreshCore.lean:947, 1423-1424, 1572-1588, 2758`):
+destructures `dataBorn.serverRows_alarm_sel` at `Lk := writerLink L0 γr k0 γl`, `Ir := fun _ => True`,
+and `WLb := walLbN NR L` to:
+1. derive `#HfzC : srvFreezeCert γA d.P (srvPr γr k0 γA.ph.ls) Hk` via `srvFreezeCert_of` + `lkCertW_writer`
+   + `#HkR` (`srvHkRow`) for the **same `Hk`** carried in `newPostKM`,
+2. derive `srvHookLock_cert` (used by `srvBeHooked`) from `newPostKM`'s `isBackendS ... Hk` + `#HfzC`,
+3. instantiate `srvAlarmK` at `(γa, astl, RD, q)` and compose the resulting `backendHoBSel ... γA d.γB i0`
+   with `dataBorn_handoverAt_sel` to emit `DS`/`tokD` (`dataStoreR_crashN.spec` keeping `floorNz γf` separate),
+   `selectedActive ... d.γB i0 (W64 0) γA`, and `∃ g, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb`. -/
+theorem dataBorn.serverRows_alarm_sel_core_consumer [HasExt idIssueExt]
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
+    (hcore : crashCoreF.law (GF := GF))
+    (NR : Robust.WalAbs → IProp GF) (NR' : GooseLocalGS GF → Robust.WalAbs → IProp GF)
+    [∀ w, Persistent (NR w)] [∀ w, Timeless (NR w)] [∀ L' w', Persistent (NR' L' w')]
+    (γd : GName) (bkl be : Loc) (L0 : TLink GF) (γr : ReadNames) (k0 : Nat) (γl : GName)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (hcl : p.cl = c.cl) (hraft : { γr.raft.raft with reg := c.γ.reg } = c.γ)
+    (hpre : γr.raft.pre = []) (hai0 : γr.raft.ai0 = W64 0)
+    (hfresh : letI : GooseLocalGS GF := atCtxD L;
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; mvcc.api.mvccImage_fresh.law (GF := GF))
+    (γk : KVNames) (hpin : kvPin c.γ γk)
+    (SD : GName → Nat → IProp GF)
+    (hSD : ∀ γf j, SD γf j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
+    (hImg : ∀ L' : GooseLocalGS GF, ⊢ □ (∀ i D, img L i D -∗ img L' i D))
+    (hDet : ∀ L' : GooseLocalGS GF, ⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝))
+    (hNR : ∀ (γf : GName) (L' : GooseLocalGS GF) (w w' : Robust.WalAbs),
+      Skel.Model.walAbsCrashG (walOf w) (walOf w') → ⊢ □ (nrBOf NR L γf -∗ NR w ∗ NR' L' w'))
+    (γa : auth.AuthNames) (astl : Loc) (RD : IProp GF) (q : Qp) :
+    letI : GooseLocalGS GF := atCtxD L;
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    let Lk := writerLink L0 γr k0 γl
+    let Ir : backend.BNames → IProp GF := fun _ => iprop(True)
+    isDataStoreOB c img eqD L γd (walLbN NR L) ∗
+      backendBSel c img eqD p L γd bkl Lk γr k0 Ir cfg true (walLbN NR L) ∗
+      finB c p L γd bkl be Lk Ir cfg ∗
+      srvRaftLogInv (GF := GF) γr.raft ∗
+      srvRLogLb (GF := GF) γr.raft [] ∗
+      bornMember c L γd ∗ PreDB L γd ⊢
+      ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
+        (i0 : Ino) (γf : GName) (Hk : backend.Data → IProp GF),
+        bootBackendRowsQ cfg bk γA (1 : Qp).half.half cil d p.cl (Lk := Lk) (rd := true)
+          (Hp := iprop(∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
+        backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+          (fun γB => batchLockInv γA (metaTMR p.cl γA.ph γB d.P (Ir γB))) (bootLeft p.N) d.be
+          (bootGo.withMemBkts D) (some i0) (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk) ∗
+        srvFreezeCert γA d.P (srvPr γr k0 γA.ph.ls) Hk ∗
+        (backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx)
+          (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB)))
+          (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB)))
+          iprop(True) d.be (srvPr γr k0 γA.ph.ls) Hk -∗
+          srvHookLock γA d.γB d.P (mvcc.api.mvccW d.gx)
+            (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB))) d.be
+            (srvPr γr k0 γA.ph.ls)) ∗
+        (authApplyResPre (.on γa) astl (auth.bump auth.bootState) d RD -∗
+          backend.alarmSyncObs d.γB d.P (mvcc.api.mvccW d.gx)
+            (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P (Ir d.γB)))
+            (srvPr γr k0 γA.ph.ls) d.be q (kitSet (.on γa)) restBootBk
+            iprop(authApplyResPre (.on γa) astl (auth.bump auth.bootState) d RD ∗
+              backendHoBSel c img eqD L γd bkl Lk Ir cfg γA d.γB i0 (walLbN NR L))) ∗
+        (backendHoBSel c img eqD L γd bkl Lk Ir cfg γA d.γB i0 (walLbN NR L) ={⊤}=∗
+          ∃ (DS tokD : IProp GF),
+            ⌜Persistent DS ∧
+              ∀ (L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist),
+                (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
+                dataStoreR_crashN.spec (skelK (GF := GF) c.γ.cl) γd (SD γf) (walLbF (P := skelP) walOf γf) NR
+                  (floorNz γf) DS tokD
+                  iprop((∃ R, dataInU L L' Q R c.dd V') ∗
+                    idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
+                  (fun w' d' => RestDBwFN c img eqD (NR' L') w' L' d')⌝ ∗
+            DS ∗ tokD ∗
+            selectedActive c img eqD L γd γf (walLbN NR L γf) d.γB i0 (W64 0) γA ∗
+            (∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb)) := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro ⟨HO, HB, HF, #Hsrl, #Hrlb0, #Hmem, Hpre⟩
+  ihave Hres := dataBorn.serverRows_alarm_sel c img eqD p L γd bkl be (writerLink L0 γr k0 γl)
+    γr k0 (fun _ => iprop(True)) cfg hcl hraft hpre hai0 hfresh γk hpin (walLbN NR L) $$ [HO HB HF]
+  · iframe HO HB HF
+  icases Hres with ⟨%bk, %γA, %cil, %d, %D, %i0, %γf, %Hk, -, -, Hrows, Hnew, #HkR, HaK, -, -, #Hbd, -, HO⟩
+  -- Extract `#Hcons` from `bootBackendRowsQ` without consuming `Hrows`
+  ihave ⟨#Hcons, Hrows⟩ : iprop(inv applyN (consInv γA TRow.triv (writerLink L0 γr k0 γl)) ∗
+      bootBackendRowsQ cfg bk γA (1 : Qp).half.half cil d p.cl (Lk := writerLink L0 γr k0 γl) (rd := true)
+        (Hp := iprop(∃ J : Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J))) $$ [Hrows]
+  · iunfold bootBackendRowsQ at Hrows
+    icases Hrows with ⟨H1, H2, H3, #Hc, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, H17⟩
+    iframe Hc
+    iunfold bootBackendRowsQ
+    iframe H1 H2 H3 Hc H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17
+  -- Exact `NewServerFreshCore.lean:1572-1588` destructuring of `#HkR : srvHkRow` into `#HfzC : srvFreezeCert`
+  ihave #HfzC : srvFreezeCert γA d.P (srvPr γr k0 γA.ph.ls) Hk $$ []
+  · iunfold srvHkRow at HkR
+    icases HkR with ⟨#HkS, #HkL⟩
+    iapply (srvFreezeCert_of (Rw := TRow.triv) γA (writerLink L0 γr k0 γl) d.P _
+      (ilCert γr k0 (uint.nat γA.ph.m0.1)) Hk)
+    iframe Hcons HkS HkL
+    iapply lkCertW_writer γA L0 γr k0 γl $$ Hsrl
+  iexists bk, γA, cil, d, D, i0, γf, Hk
+  iframe Hrows Hnew HfzC
+  isplitr
+  · -- Exact `NewServerFreshCore.lean:2758` `srvHookLock_cert` consumer at the same `Hk`
+    iintro #HBS
+    iapply (srvHookLock_cert γA d.γB d.P (mvcc.api.mvccW d.gx)
+      (batchLockInv γA (metaTMR p.cl γA.ph d.γB d.P iprop(True))) d.be (srvPr γr k0 γA.ph.ls) Hk)
+    iframe HBS HfzC
+  isplitl [HaK]
+  · -- Exact `NewServerFreshCore.lean:1423-1424` `srvAlarmK` instantiation
+    iintro HAresO
+    iunfold srvAlarmK at HaK
+    iapply HaK $$ %γa %astl %RD %q Hrlb0 HAresO
+  · -- Selected handover targeting `selectedActive` + `bootClosed`, keeping `floorNz γf` separate
+    iintro Hho
+    imod dataBorn_handoverAt_sel c img eqD L ⊤ hcore NR NR' γd γf bkl (writerLink L0 γr k0 γl)
+      (fun _ => iprop(True)) cfg γA d.γB i0 SD hSD hImg hDet (hNR γf) $$ Hbd Hmem HO Hho Hpre
+      with ⟨%DS, %tokD, %hDS, HDS, Htok, Hact, #Hcl, -, -⟩
+    imodintro
+    iexists DS, tokD
+    iframe HDS Htok Hact Hcl
+    ipureintro; exact hDS
 
 end finalizeSel
 
