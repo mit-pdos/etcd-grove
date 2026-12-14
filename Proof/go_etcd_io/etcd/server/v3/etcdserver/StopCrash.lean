@@ -122,8 +122,9 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions]
     (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG))
     (links : ReadNames → Nat → GName → TLink GF)
-    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) :
-    stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs := by
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
+    (qo : Option Qp := none) :
+    stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs qo := by
   intro L K C k0 rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hrest, #Hdd, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
@@ -279,7 +280,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases HCI with ⟨-, #Hci, #Hinv, -⟩
   ihave #Hreq := commitReq_freezeAt (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe C.γr.raft.raft.cl B.γ C.ci
     d.γB d.P
-    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (links C.γr k0 C.ρ.lw) PrS HkS
+    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (links C.γr k0 C.ρ.lw) PrS HkS qo
     $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk HhkAt HB HfzS Hci Htp Hinv]
   · iframe #
   icases Hkv with ⟨%kv, #Hkva, #HisKV, %HkvE⟩
@@ -287,7 +288,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iapply wp_fupd
   wp_apply hCl C.s lp kv C.E.γ 1 (B.E.Pk d) stl (auth.tpAdmin stl (.on γa)) C.E.γbe C.E.γlv d
       (DFrac.own (1 : Qp).half.half.half) (mvcc.api.mvccW d.gx)
-      (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) PrS HkS (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) iprop(True) v.compactor (applyThread B.γ st) (freezeY B.γ st)
+      (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) PrS HkS (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) iprop(True) v.compactor (applyThreadOpt B.γ qo st) (freezeYOpt B.γ qo st)
       (some i0)
     $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Htpa]
     as ⟨-, -, -, -, -, -, %D, -, Hfile⟩
