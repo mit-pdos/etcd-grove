@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BmStock
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvNew
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CommitLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.HooksLaws
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedSpecs
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.HooksLoeb
 import all Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
 
@@ -484,6 +485,37 @@ theorem stop_init (γ : BNames) (P : BParams) (W Pk : IProp GF) (sc dc : GoChan)
   unfold isStopChansAtM stopInv
   iframe #
 
+/-- Guarded twin of `stop_init` allocating `stopInvG G`. -/
+theorem stop_initG (G : Data → IProp GF) (γ : BNames) (P : BParams) (W Pk : IProp GF)
+    (sc dc : GoChan) (γsc γdc : ChanNames) (b : Loc) (t : Option Fs.Ino)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗
+    isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
+    dghostVar γ.sdn (DFrac.own 1) false ∗ savedPropOwn γ.rq (DFrac.own 1) iprop(True) ∗ bModeTag γ t ⊢
+    |={⊤}=> isStopChansAtMG (GF := GF) G γ P W Pk b sc dc γsc γdc t Pr ∗
+      ownBroadcastChan dc γdc (bDoneEscM γ P W Pk t) .Pending := by
+  iintro ⟨#Hsc, #Hdc, #Hscc, Hsco, #Hdcc, Hdco, Hsdn, Hrq, #Htag⟩
+  ihave ⟨Hrq1, Hrq2⟩ : iprop(savedPropOwn (GF := GF) γ.rq (DFrac.own (1 : Qp).half) iprop(True) ∗
+      savedPropOwn γ.rq (DFrac.own (1 : Qp).half) iprop(True)) $$ [Hrq]
+  · iapply ((saved_prop_fractional γ.rq iprop(True)).fractional (1 : Qp).half (1 : Qp).half).1
+    rw [Qp.half_add_half]; iexact Hrq
+  imod alloc_broadcast_chan (E := ⊤) (stopQ γ) γsc sc $$ Hscc Hsco with Hsb
+  icases bchan_dup_unknown _ _ _ _ $$ Hsb with ⟨Hsb, #Hsbu⟩
+  imod alloc_broadcast_chan (E := ⊤) (bDoneEscM γ P W Pk t) γdc dc $$ Hdcc Hdco with Hdb
+  icases bchan_dup_unknown _ _ _ _ $$ Hdb with ⟨Hdb, #Hdbu⟩
+  imod inv_alloc (bN.@"stop") ⊤
+    iprop((ownBroadcastChan sc γsc (stopQ γ) .Pending ∗ dghostVar γ.sdn (DFrac.own 1) false ∗
+        savedPropOwn γ.rq (DFrac.own (1 : Qp).half) iprop(True) ∗
+        savedPropOwn γ.rq (DFrac.own (1 : Qp).half) iprop(True)) ∨
+     (ghostVar γ.cls (1 : Qp).half () ∗
+       ((dghostVar γ.opn (DFrac.own (1 : Qp).half) false ∗ stopReqG G γ P W Pk b Pr) ∨ runTok γ)))
+    $$ [Hsb Hsdn Hrq1 Hrq2] with #Hinv
+  · inext; ileft; iframe
+  imodintro
+  iframe Hdb
+  unfold isStopChansAtMG stopInvG
+  iframe #
+
 /-- A guard from a list of reader slots. -/
 theorem rep_guard (n : Nat) (hn : 0 < n) (rw : Loc) (Q : Qp → IProp GF) :
     ([∗list] _x ∈ List.replicate n (), sync.ownRWMutex rw Q) ⊢
@@ -734,16 +766,6 @@ instance hooksOkG_persistent (G : BNames → Data → IProp GF) (P : BParams) (W
     Persistent (hooksOkG G P W Pk h Pr Hk) := by
   unfold hooksOkG; infer_instance
 
-instance hooksSpecHG_persistent (G : Data → IProp GF)
-    (γ : BNames) (P : BParams) (Pk Pkh Sv : IProp GF) (b t : Loc) (h : GoInterface)
-    (Pr Hk : Data → IProp GF) : Persistent (hooksSpecHG G γ P Pk Pkh Sv b t h Pr Hk) := by
-  unfold hooksSpecHG; infer_instance
-
-instance isBackendSG_persistent (G : Data → IProp GF)
-    (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc)
-    (Pr Hk : Data → IProp GF) : Persistent (isBackendSG G γ P W Pk Pkh Sv b Pr Hk) := by
-  unfold isBackendSG; infer_instance
-
 theorem hooksOkG_true (P : BParams) (W Pk : BNames → IProp GF)
     (h : GoInterface) (Pr Hk : BNames → Data → IProp GF) :
     hooksOk P W Pk h Pr Hk ⊢ hooksOkG (fun _ _ => iprop(True)) P W Pk h Pr Hk := by
@@ -773,7 +795,7 @@ def newPostKMG (G : BNames → Data → IProp GF) (γ : BNames) (P : BParams) (W
     -- (backend-il item (i), ledger 2026-12-12; I-B, I-L) the lock's `Pr` and the hook's certificate `Hk`
     (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
     (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
-  iprop(isBackendSG (G γ) γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
+  iprop(isBackendSG (G γ) γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansMG (G γ) γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwn γ (rbData P D) ∗ backendReaderTokens rdSlotsN γ P b ∗
     dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True) ∗
@@ -787,16 +809,18 @@ theorem newPostKMG_release (G : BNames → Data → IProp GF) (γ : BNames) (P :
     newPostKMG G γ P W Pk K b D t Pr Hk -∗ □ (∀ S, G γ S) -∗
       newPostKM γ P W Pk K b D t Pr Hk := by
   unfold newPostKM newPostKMG
-  iintro ⟨#Hb, Hpost⟩ #Hall
+  iintro ⟨#Hb, #Hsc, Hpost⟩ #Hall
   iframe Hpost
-  iapply isBackendSG_release (G γ) γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) $$ Hb Hall
+  isplitr
+  · iapply isBackendSG_release (G γ) γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) $$ Hb Hall
+  · iapply isStopChansMG_release (G γ) γ P (W γ) (Pk γ) b t (Pr γ) $$ Hsc Hall
 
 /-- (I-B, W06) `newPostKMG` preserving idle tracked-bucket ownership (`rbOwnIn`). -/
 def newPostKMGIn (G : BNames → Data → IProp GF) (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
     (t : Option Fs.Ino)
     (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
     (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
-  iprop(isBackendSG (G γ) γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
+  iprop(isBackendSG (G γ) γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansMG (G γ) γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwnIn γ (fun _ => True) (rbData P D) ∗ backendReaderTokens rdSlotsN γ P b ∗
     dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True) ∗
@@ -819,9 +843,11 @@ theorem newPostKMGIn_release (G : BNames → Data → IProp GF) (γ : BNames) (P
     newPostKMGIn G γ P W Pk K b D t Pr Hk -∗ □ (∀ S, G γ S) -∗
       newPostKMIn γ P W Pk K b D t Pr Hk := by
   unfold newPostKMIn newPostKMGIn
-  iintro ⟨#Hb, Hpost⟩ #Hall
+  iintro ⟨#Hb, #Hsc, Hpost⟩ #Hall
   iframe Hpost
-  iapply isBackendSG_release (G γ) γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) $$ Hb Hall
+  isplitr
+  · iapply isBackendSG_release (G γ) γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) $$ Hb Hall
+  · iapply isStopChansMG_release (G γ) γ P (W γ) (Pk γ) b t (Pr γ) $$ Hsc Hall
 
 /-- I-B, I-F, W06. Guarded allocation preserving idle `rbOwnIn` (`newPostKMGIn`). -/
 theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
@@ -864,7 +890,7 @@ theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     srSlot b ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γd⌝ ∗ bFile γ path ∗ newPostKMGIn G γ P W Pk K b D md.tagOf Pr Hk ∗
-      isStopChansAtM γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
+      isStopChansAtMG (G γ) γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.used (1 : Qp).half 0 ∗
       bModeTag γ md.tagOf ∗ cmtInvM γ P (W γ) (Pk γ) md (Hk γ) (Pr γ) := by
@@ -1177,7 +1203,7 @@ theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (
     iapply cmtInvMH_PkR
     iexact Hcmt
   -- the stop protocol
-  imod stop_init γ P (W γ) (Pk γ) sc dc γsc γdc b md.tagOf (Pr γ) $$ [Hsco Hdco Hsdn Hrq] with ⟨#Hstop, Hdcp⟩
+  imod stop_initG (G γ) γ P (W γ) (Pk γ) sc dc γsc γdc b md.tagOf (Pr γ) $$ [Hsco Hdco Hsdn Hrq] with ⟨#Hstop, Hdcp⟩
   · iframe
     iframe #
   -- the readers' tokens (backend-snapshot B3: `rdSlotsN` of them, each with a slot of `b.mu`)
@@ -1207,7 +1233,7 @@ theorem backend_initGuardedIn (G : BNames → Data → IProp GF) (P : BParams) (
     isplitr
     · iexact Hb
     isplitr
-    · unfold isStopChansM
+    · unfold isStopChansMG
       iexists sc, dc, γsc, γdc
       iexact Hstop
     isplitl [HK]
@@ -1284,7 +1310,7 @@ theorem backend_initGuarded (G : BNames → Data → IProp GF) (P : BParams) (W 
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     srSlot b ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γd⌝ ∗ bFile γ path ∗ newPostKMG G γ P W Pk K b D md.tagOf Pr Hk ∗
-      isStopChansAtM γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
+      isStopChansAtMG (G γ) γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.used (1 : Qp).half 0 ∗
       bModeTag γ md.tagOf ∗ cmtInvM γ P (W γ) (Pk γ) md (Hk γ) (Pr γ) := by
@@ -1341,7 +1367,7 @@ theorem backend_initGIn (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInte
   ihave #Hhooks := hooksOkG_true P W Pk h Pr Hk $$ Hhk
   imod backend_initGuardedIn (fun _ _ => iprop(True)) P W Pk K h b t rt tm wg db lg wtx rtx
     m cm γd path γrw D sc dc γsc γdc hP hrb md Cs Pr Hk hmk $$ [Hmk Hpre]
-    with ⟨%γ, %hγ, #Hfile, Hpost, Hrest⟩
+    with ⟨%γ, %hγ, #Hfile, Hpost, #Hstop, Hrest⟩
   · iframe Hti Hvoff Hhooks Hpre
     iintro %γ' Hfresh
     imod Hmk $$ %γ' Hfresh with ⟨HW, HPk, HK, HIc, HPr, Hhkc⟩
@@ -1349,8 +1375,11 @@ theorem backend_initGIn (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInte
   imodintro; iexists γ
   iframe Hfile Hrest
   isplitr; · ipureintro; exact hγ
-  iapply newPostKMGIn_release (fun _ _ => iprop(True)) γ P W Pk K b D md.tagOf Pr Hk $$ Hpost
-  iintro !> %_; itrivial
+  isplitl [Hpost]
+  · iapply newPostKMGIn_release (fun _ _ => iprop(True)) γ P W Pk K b D md.tagOf Pr Hk $$ Hpost
+    iintro !> %_; itrivial
+  · iapply isStopChansAtMG_release (fun _ => iprop(True)) γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) $$ Hstop
+    iintro !> %_; itrivial
 
 /-- **The backend's invariants and tokens**, allocated by `newBackend` once `newBatchTxBuffered`
 has begun bbolt's transactions (`wtx` writing, `rtx` reading, both over `D`) and the backend's
@@ -1406,7 +1435,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   ihave #Hhooks := hooksOkG_true P W Pk h Pr Hk $$ Hhk
   imod backend_initGuarded (fun _ _ => iprop(True)) P W Pk K h b t rt tm wg db lg wtx rtx
     m cm γd path γrw D sc dc γsc γdc hP hrb md Cs Pr Hk hmk $$ [Hmk Hpre]
-    with ⟨%γ, %hγ, #Hfile, Hpost, Hrest⟩
+    with ⟨%γ, %hγ, #Hfile, Hpost, #Hstop, Hrest⟩
   · iframe Hti Hvoff Hhooks Hpre
     iintro %γ' Hfresh
     imod Hmk $$ %γ' Hfresh with ⟨HW, HPk, HK, HIc, HPr, Hhkc⟩
@@ -1414,8 +1443,11 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   imodintro; iexists γ
   iframe Hfile Hrest
   isplitr; · ipureintro; exact hγ
-  iapply newPostKMG_release (fun _ _ => iprop(True)) γ P W Pk K b D md.tagOf Pr Hk $$ Hpost
-  iintro !> %_; itrivial
+  isplitl [Hpost]
+  · iapply newPostKMG_release (fun _ _ => iprop(True)) γ P W Pk K b D md.tagOf Pr Hk $$ Hpost
+    iintro !> %_; itrivial
+  · iapply isStopChansAtMG_release (fun _ => iprop(True)) γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf (Pr γ) $$ Hstop
+    iintro !> %_; itrivial
 
 end alloc2
 

@@ -6,6 +6,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.New
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.newBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedNewSpecs
 
 @[expose] public section
 
@@ -74,6 +75,31 @@ theorem backend.New.wp_proofIn
     iright
     ipureintro; exact ⟨Hno, _, rfl⟩
 
+
+/-- Guarded twin of `backend.New.wp_proofIn` returning `newPostKMGIn G`. -/
+theorem backend.New.wp_proofInG
+    (hNB : backend.newBackend.specInG (GF := GF) (hG := hG)) :
+    backend.New.specInG (GF := GF) (hG := hG) := by
+  intro _ _ G cfg P D W Pk K md Qc Qo Pr Hk
+  wp_start as ⟨#Hzl, Hfile, %HP, #Hhk, #Hvoff, Hmk, Htok⟩
+  wp_auto
+  wp_apply (hNB G cfg P D W Pk K md Qc Qo Pr Hk) $$ [Hfile Hmk Htok] as %r Hr
+  · iframe
+    iframe #
+    ipureintro; exact HP
+  icases Hr with (⟨%b, %γ, %i0, %Hr, Hp, #Hhka, #Hbf, Htok, Hout⟩ | %Hpan)
+  · subst Hr
+    wp_auto
+    iapply HΦ
+    ileft
+    iexists b, γ, i0
+    iframe Hp Hhka Hbf Htok Hout
+    ipureintro; rfl
+  · obtain ⟨Hno, pv, rfl⟩ := Hpan
+    wp_auto
+    iapply HΦ
+    iright
+    ipureintro; exact ⟨Hno, _, rfl⟩
 
 end proof
 

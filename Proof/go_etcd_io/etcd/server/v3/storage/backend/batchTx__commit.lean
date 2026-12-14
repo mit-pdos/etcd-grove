@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RegLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CommitK
 public import Spec.go_etcd_io.bbolt.Tx__Commit
 public import Spec.go_etcd_io.bbolt.Tx__Stats
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedSpecs
 
 @[expose] public section
 
@@ -468,7 +469,7 @@ private theorem cmt_syncM (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
       icases Hinv with ⟨-, -, -, -, #Hg, #Hs, -⟩
       iframe Hg Hs
 
-theorem backend.batchTx.commit.wp_proof
+theorem backend.batchTx.commit.wp_proofG
     (hCommit : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Commit.spec (GF := GF) (hG := hG))
     (hStats : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
@@ -477,18 +478,18 @@ theorem backend.batchTx.commit.wp_proof
     (hError : zap.Error.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
     (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.commit.spec (GF := GF) (hG := hG) := by
+    backend.batchTx.commit.specG (GF := GF) (hG := hG) := by
   replace hStats := bbolt.kvGlue_Tx__Stats_kv hStats
-  intro γ P W Pk Pkh Pr Hk b t db st stop n F md hArm
+  intro G γ P W Pk Pkh Pr Hk b t db st stop n F md hArm
   wp_start as ⟨#Hb, #Hcmt, #Htag, #Ht, Hw, Hown, #Htxdb, Hmu, Hopn, Hsp, Hcert, #HfkS, %hSC⟩
   imod machineClockLb_min with #Hmclk
-  icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨-, %path, %hns⟩
+  icases isBackendG_cmtInvE G γ P W Pk b Pr $$ Hb with ⟨-, %path, %hns⟩
   replace hCommit := bbolt.kvGlue_Tx__Commit_kvM hCommit md
-  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
+  icases isBackendG_bt G γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db0, %lg, %h, %Pkh0, %Sv0, %HkC0, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
-  icases isBackend_b γ P W Pk b Pr $$ Hb with ⟨%t', %rt, %db1, %lg', #-, #-, #-, #-, #Hmi, #-⟩
-  ihave #Hbc := isBackend_beginCtx γ P W Pk b Pr $$ Hb
+  icases isBackendG_b G γ P W Pk b Pr $$ Hb with ⟨%t', %rt, %db1, %lg', #-, #-, #-, #-, #Hmi, #-⟩
+  ihave #Hbc := isBackendG_beginCtx G γ P W Pk b Pr $$ Hb
   ihave Hi : (backendInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hi with ⟨⟨%h1, #Hg1, #Hs1⟩, ⟨%h2, #Hg2, #Hs2⟩, ⟨%h3, #Hg3, #Hs3⟩, ⟨%h4, #Hg4, #Hs4⟩, -⟩
@@ -641,6 +642,26 @@ theorem backend.batchTx.commit.wp_proof
         iexfalso
         iexact Hf
       · exact absurd rfl Herr
+
+theorem backend.batchTx.commit.wp_proof
+    (hCommit : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+, bbolt.Tx.Commit.spec (GF := GF) (hG := hG))
+    (hStats : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+, bbolt.Tx.Stats.spec (GF := GF) (hG := hG))
+    (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
+    (hError : zap.Error.spec (GF := GF) (hG := hG))
+    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
+    (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
+    backend.batchTx.commit.spec (GF := GF) (hG := hG) := by
+  intro γ P W Pk Pkh Pr Hk b t db st stop n F md hArm
+  iintro %Φ ⟨#Hpkg, #Hb, #Hcmt, #Htag, #Ht, Hw, Hown, #Htxdb, Hmu, Hopn, Hsp, Hcert, #HfkS, %hSC⟩ HΦ
+  iapply (backend.batchTx.commit.wp_proofG hCommit hStats hSeconds hError hFatal hBegin
+      (fun _ => iprop(True)) γ P W Pk Pkh Pr Hk b t db st stop n F md hArm)
+    $$ [Hw Hown Hmu Hopn Hsp Hcert] HΦ
+  iframe Hpkg Hcmt Htag Ht Hw Hown Htxdb Hmu Hopn Hsp Hcert HfkS
+  isplitr
+  · iapply isBackendG_of_true $$ Hb
+  · ipureintro; exact hSC
 
 end proof
 
