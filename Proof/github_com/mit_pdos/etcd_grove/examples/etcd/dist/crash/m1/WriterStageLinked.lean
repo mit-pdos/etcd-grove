@@ -39,30 +39,31 @@ theorem stageOps (γil : GName) : EntryLinkOps (GF := GF) (stageLink γil) stage
   move γ γr k0 lw := by
     unfold stageLink
     split
-    · exact (writerEntryOps γil).move γ γr k0 lw
+    · exact (writerEntryOpsBoot γil).move γ γr k0 lw
     · exact EntryLinkOps.srv.move γ γr k0 lw
   advance γ γr k0 lw := by
     unfold stageLink
     split
-    · exact (writerEntryOps γil).advance γ γr k0 lw
+    · exact (writerEntryOpsBoot γil).advance γ γr k0 lw
     · exact EntryLinkOps.srv.advance γ γr k0 lw
   skip γ s i γr lw E k0 := by
     unfold stageLink
     split
-    · exact (writerEntryOps γil).skip γ s i γr lw E k0
+    · exact (writerEntryOpsBoot γil).skip γ s i γr lw E k0
     · exact EntryLinkOps.srv.skip γ s i γr lw E k0
   close γ TM γr lw E k0 := by
     unfold stageLink stagePr
     by_cases h : stageNames γr
     · rw [ite_eq_left h, ite_eq_left h]
-      exact (writerEntryOps γil).close γ TM γr lw E k0
+      exact (writerEntryOpsBoot γil).close γ TM γr lw E k0
     · rw [ite_eq_right h, ite_eq_right h]
       exact EntryLinkOps.srv.close γ TM γr lw E k0
 
 theorem selectedNormal (γil : GName)
     (hd : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG))
     (hw : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
-      (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) (fun γr k0 ls => srvPr γr k0 ls)) :
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls)) :
     EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (stageLink γil) stagePr := by
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hm hrt hb
   by_cases h : stageNames γr
@@ -113,22 +114,23 @@ theorem EtcdServer.wp_selectedBatchAt (γil : GName)
     schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
 theorem selectedBatch (γil : GName) (L : SrvLent GF) (hok : L.startOk)
     (hw : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
-      (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil) (fun γr k0 ls => srvPr γr k0 ls)) :
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls)) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr :=
   EtcdServer.wp_selectedBatchAt γil _ L hok (EtcdServer.wp_applySelected γil (selectedNormal γil (EtcdServer.applyEntryNormal.spec_on EtcdServer.wp_applyEntryNormal) hw))
 
 /-- I-L (zeldovich-4, codex-1 #92 7688980714). **`selectedBatch` with its writer input discharged**: the installed
-writer's `hNormal` at the Stage 1 names is `EtcdServer.wp_applyEntryNormalWriterPart` (`WriterNormalLinked`); no
+writer's `hNormal` at the Stage 1 names is `EtcdServer.wp_applyEntryNormalWriterBoot` (`WriterNormalLinked`); no
 assumed `hNormal` remains. -/
 theorem selectedBatchW (γil : GName) (L : SrvLent GF) (hok : L.startOk) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr :=
-  selectedBatch γil L hok (EtcdServer.wp_applyEntryNormalWriterPart γil)
+  selectedBatch γil L hok (EtcdServer.wp_applyEntryNormalWriterBoot γil)
 
 theorem selectedSnap (γil : GName) (γr : ReadNames) (k0 : Nat) (lw : GName) :
     SnapLink (GF := GF) γr lw (stageLink γil γr k0 lw) := by
   unfold stageLink
   split
-  · exact snapLink_writer γr lw k0 γil
+  · exact snapLink_writer γr lw γr.raft.raft.boot.length γil
   · exact snapLink_srvLink γr lw
 
 end linked

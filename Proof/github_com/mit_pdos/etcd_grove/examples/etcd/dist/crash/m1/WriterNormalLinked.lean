@@ -104,11 +104,61 @@ and the skip of a save that changed nothing, `skip_done_writer` at `ilModel_clus
 theorem writerClusterOps (γil : GName) :
     NormalClusterOps (GF := GF) (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)
       (fun γr k0 ls => srvPr γr k0 ls) where
-  close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids :=
+  close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids _ :=
     writerCluster_close γ TM γr γw E k0 γil A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids
-  skip γ s i γr γw E k0 A m rq hp hi hlt hlen ht hd hdec hk hv hbk hid :=
-    skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid
-      (ilModel_cluster_noEff γr k0 A m rq ht hd hdec hk hv hbk)
+  skip γ s i γr γw E k0 A m rq hp hi hlt hlen ht hd hdec hk hv hbk hid _ := by
+    iintro #Hinv #Hp - #Hlb Hst
+    iapply skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid
+      (ilModel_cluster_noEff γr k0 A m rq ht hd hdec hk hv hbk) $$ Hinv Hp Hlb Hst
+
+/-- I-L. **The installed writer's normal-entry steps pinned at `γr.raft.raft.boot.length`**. -/
+theorem writerNormalOpsBoot (γil : GName) :
+    NormalLinkOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil) where
+  nxT γ st γr γw E _ A m hlen hi hlt :=
+    srvNxT_entry_at γ st γr γw E A m hlen hi hlt _ (writerLink_lbRead γil γ γr γw γr.raft.raft.boot.length st)
+  skip γ s i γr γw E _ A m hp hi hlt hlen hk hid :=
+    skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
+      (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk)
+  close := fun γ TM γr γw E _ A m st ci b rt hlen hpre {_ _ _ _ _ _} hk hid =>
+    hookClose_writer_unchanged γr.raft.raft.boot.length γil γ TM γr γw E A m st ci b rt hlen hpre
+      (ilModel_keepsRestE γr γr.raft.raft.boot.length A m hk) hid
+
+/-- I-L. Before any normal entry (`m.typ = 0`), the committed prefix `A` is past the boot log (`srvBootPast_normal_inv`
+at `k0 := 0`), so `restModelAt_catch_inv` equates the full `RestM` state at `k0` and at `boot.length`. -/
+private theorem restModelAt_eq_boot_of_normal (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (m : EntryModel)
+    (ht : m.typ = W32 0) (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0) :
+    srvRaftLogInv (GF := GF) γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
+      ⌜restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A) =
+        restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ A)⌝ := by
+  iintro ⟨#Hlog, #Hlb⟩
+  ihave #HlbA := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append A [m]) $$ Hlb
+  ihave %Hbp := srvBootPast_normal_inv γr.raft 0 A m ht $$ [$Hlog $Hlb]
+  ihave #Hlog2 := Hlog
+  iunfold srvRaftLogInv at Hlog2
+  icases Hlog2 with ⟨-, -, -, -, %Hpre, -⟩
+  have hbl : γr.raft.raft.boot.length ≤ A.length := by
+    unfold srvBootPast at Hbp; rw [Hpre, List.nil_append] at Hbp; omega
+  ihave %hcatch := restModelAt_catch_inv γr k0 A hc0 hbl $$ [$Hlog $HlbA]
+  ipureintro
+  rw [hcatch, restModelAt_full _ _ _ _ (Nat.le_refl _)]
+
+/-- I-L. **The installed writer's cluster save pinned at `γr.raft.raft.boot.length`**, transporting arbitrary `k0` via
+`srvBootPast_normal_inv` (at `k0 := 0`) and `restModelAt_catch_inv`. -/
+theorem writerClusterOpsBoot (γil : GName) :
+    NormalClusterOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) where
+  close γ TM γr γw E k0 A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids hc0 := by
+    iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
+    ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
+    rw [hrest]
+    iapply writerCluster_close γ TM γr γw E γr.raft.raft.boot.length γil A m st ci b rt hlen hpre rq ht hd hdec hk hv
+      d f ids $$ [$Hinv $Hp $Hlog $Hlb]
+  skip γ s i γr γw E k0 A m rq hp hi hlt hlen ht hd hdec hk hv hbk hid hc0 := by
+    iintro #Hinv #Hp #Hlog #Hlb Hst
+    ihave %hrest := restModelAt_eq_boot_of_normal γr k0 A m ht hc0 $$ [$Hlog $Hlb]
+    rw [hrest] at hbk
+    iapply skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
+      (ilModel_cluster_noEff γr γr.raft.raft.boot.length A m rq ht hd hdec hk hv hbk) $$ Hinv Hp Hlb Hst
 
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
 
@@ -125,6 +175,22 @@ theorem EtcdServer.wp_applyEntryNormalWriterPart (γil : GName) :
     mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
     (writerEntryOps γil) (writerNormalOps γil) (writerClusterOps γil)
     (fun γ s i γr γw E k0 A m hp hi hlt hlen ht hd => skip_nodata_writer γil γ s i γr γw E k0 A m hp hi hlt hlen ht hd)
+
+/-- I-L. **`applyEntryNormal.specOnStage` at the installed writer and `srvPr` pinned at `γr.raft.raft.boot.length`**
+(matches `stageLink γil` and `stagePr` on `stageNames γr`, transporting arbitrary `k0`). -/
+theorem EtcdServer.wp_applyEntryNormalWriterBoot (γil : GName) :
+    EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) :=
+  EtcdServer.applyEntryNormal.wp_proofOnG raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm
+    consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex notify.Notifier.wp_Notify
+    EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply apply.uberApplier.wp_Apply errors.wp_Is
+    v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes
+    zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID mvcc.api.mvccApi_persistent_law_holds
+    mvcc.api.mvccApi_mvccState_reachable_law_holds _ _
+    (writerEntryOpsBoot γil) (writerNormalOpsBoot γil) (writerClusterOpsBoot γil)
+    (fun γ s i γr γw E _ A m hp hi hlt hlen ht hd =>
+      skip_nodata_writer γil γ s i γr γw E γr.raft.raft.boot.length A m hp hi hlt hlen ht hd)
 
 end linked
 end EtcdGrove
