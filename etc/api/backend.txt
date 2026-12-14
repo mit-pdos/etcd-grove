@@ -131,3 +131,6 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.backend.BeginCtx
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.BatchSyncObs
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.CmtSyncOpen
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ForceCommitObs
+# Guarded operations and constructor contracts for the fresh backend before Finalize (#92).
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedSpecs
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedNewSpecs

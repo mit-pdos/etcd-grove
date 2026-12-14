@@ -4,7 +4,6 @@ I-B, I-F, I-L. **Guarded backend constructor specs** (`backend.newBackend.specIn
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.NewAlloc
-public import Spec.go_etcd_io.etcd.server.v3.storage.backend.newBackend
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.New
 
 @[expose] public section
