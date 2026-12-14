@@ -183,22 +183,25 @@ theorem restartWalk_adapterQ [inj : go.BasicIntoValInj]
       (Pr : ReqNames → ApplyNames → GMap GoString backend.BktData → IProp GF)
       (LkP : ReqNames → TLink GF → IProp GF)
       (HkOk : ReqNames → ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop)
+      (QdAt : ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp GF)
       (hUpd : ∀ (ρ : ReqNames) (γA : ApplyNames) (r : GMap GoString backend.BktData),
         ⊢ backend.rbUpdS (Pr ρ γA) (fun _ => True) r (schema.withMemBkts r))
-      (H : RestartHypsPrQ R W (DM L) WOc CU cfg γ id rd q Pr LkP HkOk)
+      (H : RestartHypsPrQ R W (DM L) WOc CU cfg γ id rd q Pr LkP HkOk QdAt)
       (hCU : ∀ (BR MR : GName → GoInterface → backend.Data → IProp GF),
         Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R W WOc BR CR MR CU cfg γ),
     let K := KSwalk R W DM PrR Qo Qs Sd Hn cfg γ id L γw γd γf
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       etcdstart.memberRestartFacts γ ρo id ∗ memberReceipt R (atCtx L) γw γd ⊢
-      bootContractRCQ K F cfg U γ id N dir ρo rd (Pr ρo) (LkP ρo) (HkOk ρo) (some q) := by
+      bootContractRCQ K F cfg U γ id N dir ρo rd (Pr ρo) (LkP ρo) (HkOk ρo) (some q)
+        (fun γA => KSwalk R W (fun L => { (DM L) with Qd := QdAt γA }) PrR Qo Qs Sd Hn
+          cfg γ id L γw γd γf) := by
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
   simp only at hL
   subst lc
   letI : GooseLocalGS GF := atCtx ⟨fl, lctx, nh, gs, th, cr⟩
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩
   letI : MemStorReg GF := ⟨γ.reg⟩
-  intro Hbnd hC hFinPr rd q Pr LkP HkOk hUpd H hCU
+  intro Hbnd hC hFinPr rd q Pr LkP HkOk QdAt hUpd H hCU
   haveI : Persistent (memberReceipt R (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) γw γd) := by
     unfold memberReceipt memberInvU snapAvailR; infer_instance
   simp only [bootContractRCQ, KSwalk, ksSnapDir, Bool.false_eq_true, ↓reduceIte]
@@ -225,14 +228,15 @@ theorem restartWalk_adapterQ [inj : go.BasicIntoValInj]
   icases HP with ⟨Hw, Hd, Hsd, Hm, #Hinv⟩
   iapply wp_fupd
   iapply (bootstrap.wp_restartWalkQ hC hFinPr R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id rd q
-    Pr LkP HkOk hUpd H hCU ρo N dir ps γw γd γf Lk Ir hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
+    Pr LkP QdAt HkOk
+    (fun ρ γA δ P h => δ = γA ∧ HkOk ρ δ P h) (fun _ _ _ _ h => ⟨rfl, h⟩) hUpd H hCU ρo N dir ps γw γd γf Lk Ir hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
     Hdir Hcok Hfnc Hns Hwd Hlen Hbnd HN) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI]
   · iframe Hpkg Hw Hd Hsd Hrcpt Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HLkP HI Hinv HkvG
   inext
   iintro %b %err ⟨Htok, Hres⟩
-  icases Hres with (Herr | ⟨He, %γB, %i0, %hw, %σ, %Hs, %i, %A, %D, %mb, %u, %Hk, %Hrows, #Hlb, Hmv, Hci, Hca, Hcw, Hboot, %hidx, Hwo, Hq, Hm⟩)
+  icases Hres with (Herr | ⟨He, %γB, %i0, %hw, %σ, %Hs, %i, %A, %D, %mb, %u, %Hk, %γA, %Hrows, #Hlb, Hmv, Hci, Hca, Hcw, Hboot, %hidx, Hwo, Hq, Hm⟩)
   · imodintro; iapply HΦ; iframe HF Htok; ileft; iframe Herr; done
-  icases H.dSnapDir γd γf γB i0 D $$ Hq with ⟨Hq, %sn, %hs, Hsn⟩
+  icases H.dSnapDir γA γd γf γB i0 D $$ Hq with ⟨Hq, %sn, %hs, Hsn⟩
   obtain ⟨h1, h2, h3, h4, himg, hst, hmem, hclaim⟩ := Hrows
   imod restartWalk_member_image γ ρo id i A D himg $$ [$Hrf $Hlb] with %hi
   imodintro
@@ -240,7 +244,7 @@ theorem restartWalk_adapterQ [inj : go.BasicIntoValInj]
   iframe HF Htok
   iright
   iframe He
-  iexists γB, i0, hw, σ, Hs, i, A, D, mb, u, Hk
+  iexists γB, i0, hw, σ, Hs, i, A, D, mb, u, Hk, γA
   iframe Hlb Hmv Hci Hca Hcw Hboot Hwo Hq Hm
   isplitr
   · ipureintro

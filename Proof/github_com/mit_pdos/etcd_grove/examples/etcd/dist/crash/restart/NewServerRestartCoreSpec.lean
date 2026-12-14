@@ -289,7 +289,7 @@ abbrev NewServer.specRCoreSel : Prop :=
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode)
     (γl : GName) (γa : auth.AuthNames)
-    (R : IProp GF) (K : RestartSeam GF),
+    (R : IProp GF) (K : RestartSeam GF) (tickets : ApplyNames → RestartSeam GF),
   ρ.rd.raft = ⟨γ, [], W64 0⟩ →
   restartNames ρo ρ →
   γ.rule = srvRule (W64 0) γ.boot →
@@ -317,7 +317,7 @@ abbrev NewServer.specRCoreSel : Prop :=
   lease.bootCfg (GF := GF) ρ.rd.kv.lm m false →
   bootCfgOk cfg → cfg.ForceNewCluster' = false → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
   N + 7 + bootWB ≤ backend.wbInit →
-  RestartSeam.bind.law K cfg.DataDir' →
+  (∀ γA, RestartSeam.bind.law (K.withTickets (tickets γA)) cfg.DataDir') →
   RestartSeam.cb.law K →
   RestartSeam.hn.law K →
   NodeStartSpecRK (GF := GF) (hG := hG) γ id K.Sd K.Pr K.Qo →
@@ -336,10 +336,10 @@ abbrev NewServer.specRCoreSel : Prop :=
           (⊢ iprop(□ (∀ (S : backend.Data) (mm : MetaCI), ⌜metaIs S mm⌝ -∗
             □ ilCert γro γ.boot.length (uint.nat γA.m0.1) (backend.rbData P S) mm.1 -∗ □ Hk S))) ∧
           (⊢ iprop(□ (∀ (st1 st' : backend.BSess), ⌜hookLastStep st1 st'⌝ -∗ □ Hk st1.S -∗ □ Hk st'.S))))
-        (some (1 : Qp).half.half) ∗
+        (some (1 : Qp).half.half) tickets ∗
       "HR" ∷ R ∗ "HPb" ∷ K.Pb ∗
       "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
-      "Hfacts" ∷ restartFactsLaw K cfg γ id ∗
+      "Hfacts" ∷ (∀ γA : ApplyNames, restartFactsLaw (K.withTickets (tickets γA)) cfg γ id) ∗
       "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
       "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
       "#Hcfgro" ∷ bootCfgRO cfg U ∗
@@ -378,7 +378,7 @@ abbrev NewServer.specRCoreSel : Prop :=
           K.Qo γrn ∗ K.Qs i0 h ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
-          srvBuiltRCL (some (K.modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
+          srvBuiltRCL (some ((K.withTickets (tickets γA)).modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
               (srvTrStopK γk))
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N (rnWalTokLK γrn (srvRAddr srv))

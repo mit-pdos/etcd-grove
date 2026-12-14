@@ -498,13 +498,16 @@ abbrev dataR.bootstrapBackend.specPr (R : ImgR GF) (W : RestartWI GF) (DM : Rest
 
 /-- (I-B, I-L, I-S, I-W; W06 selected-owner port) **`dataR.bootstrapBackend.specPr` at split-share
 `applyThreadQ ... q`**, returning `bootBackendRowsRXQ ... q` and `bootMetaAtRT0Q ... q` (preserving
-plain `dataR.bootstrapBackend.spec` and `specPr` untouched). -/
+plain `dataR.bootstrapBackend.spec` and `specPr` untouched). The store may tie its receipt
+to the returned apply names. Directory-only consumers use the default `DM.Qd`. -/
 abbrev dataR.bootstrapBackend.specPrQ (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     (S : GName → GName → IProp GF) (rd : Bool) (q : Qp)
     (Pr : ReqNames → ApplyNames → GMap GoString backend.BktData → IProp GF)
     (LkP : ReqNames → TLink GF → IProp GF)
-    (HkOk : ReqNames → ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop := fun _ _ _ _ => True) : Prop :=
+    (HkOk : ReqNames → ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop := fun _ _ _ _ => True)
+    (QdAt : ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp GF :=
+      fun _ => DM.Qd) : Prop :=
   ∀ (ρo : ReqNames) (N : Nat) (γw γd γf : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
   N + 7 + bootWB ≤ backend.wbInit →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
@@ -550,7 +553,7 @@ abbrev dataR.bootstrapBackend.specPrQ (R : ImgR GF) (W : RestartWI GF) (DM : Res
           srvRLogLb ⟨γ, [], W64 0⟩ A ∗ mvcc.api.mvccImage Dn (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
           (⌜metaIdx Dn = W64 0⌝ ∨ srvCIPair γ.cl (metaIdx Dn) (metaTermOf Dn)) ∗
           (∃ mb : Membership, confAt γ.cl (uint.nat (metaIdx Dn)) mb ∗ confRowW γ.cl (metaIdx Dn) Dn mb) ∗
-          DM.Qd γd γf d.γB i Dn) }}
+          QdAt γA γd γf d.γB i Dn) }}
 
 /-- **Which directory a restart's `TouchDirAll` probes** (I-F): the data directory (`bootstrap.go:63`) or the member
 directory (`:67`, `cfg.MemberDir()`). -/
@@ -872,7 +875,9 @@ structure RestartHypsPrQ (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) (rd : Bool) (q : Qp)
     (Pr : ReqNames → ApplyNames → GMap GoString backend.BktData → IProp GF)
     (LkP : ReqNames → TLink GF → IProp GF)
-    (HkOk : ReqNames → ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop := fun _ _ _ _ => True) : Prop where
+    (HkOk : ReqNames → ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop := fun _ _ _ _ => True)
+    (QdAt : ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp GF :=
+      fun _ => DM.Qd) : Prop where
   wExist : walR.Exist.spec R cfg
   wUnsaved : walR.Unsaved.spec R cfg
   wDirW : walR.dirW.spec R cfg
@@ -881,10 +886,10 @@ structure RestartHypsPrQ (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
   wRows : walR.rows.law W WOc CU cfg id γ.cl
   dDirs : ∃ (M S : GName → GName → IProp GF),
     dataR.touchDir.spec R cfg M ∧ dataR.bootstrapSnapshot.spec cfg M S ∧
-      dataR.bootstrapBackend.specPrQ R W DM cfg γ S rd q Pr LkP HkOk
-  dProbe : dataR.memberWritable.spec DM cfg
-  dSnapDir : ∀ (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
-    DM.Qd γd γf γB i D ⊢ DM.Qd γd γf γB i D ∗
+      dataR.bootstrapBackend.specPrQ R W DM cfg γ S rd q Pr LkP HkOk QdAt
+  dProbe : ∀ γA, dataR.memberWritable.spec { DM with Qd := QdAt γA } cfg
+  dSnapDir : ∀ (γA : ApplyNames) (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
+    QdAt γA γd γf γB i D ⊢ QdAt γA γd γf γB i D ∗
       ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
         snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
 

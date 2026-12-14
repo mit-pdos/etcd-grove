@@ -56119,3 +56119,112 @@ The swap must first rebind PrB as in 7687128068.
   5. `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/restart/NewServerImageLaw4Sel.lean`: import defs-only `m1/WriterStage` (no `WriterStageLinked`) and switch `builtR.selLaw`, `builtR_selLaw_of_E`, `newServer_law_imageSel`, and `newServer_law_imageSel_of_E` to `stageLink γil` and `stagePr` via `installedSelection` at `ρ.rd.kv.lm = .none` and `ρ.rd.kv.au = false`.
 - **Untrusted / Reach:** untrusted defs/proof/linking tiers only; no axiom, trusted text, WAL model, or final statement touched; `etc/mode-allow.txt` untouched.
 - **Decision:** assigned by zeldovich-codex-1 (#92 7689482206, Option 2 in parallel), recorded before code edits.
+### 2026-12-14 · I-L, I-B, I-S · Transfer the selected generation inside the live SetBackend update
+
+- Evidence (#92 7689195527, 7689228471, 7689301274). The timer on a selected backend
+  needs its quarter of γ.cur until the old generation is retired. The incoming backend
+  initially keeps its unwritten flag inside the commit payload. The live SetBackend swap
+  must therefore work while the incoming payload is open, as the restart swap already does.
+- Decision (zeldovich-codex-1). Factor ci_swap_auG over any mask containing applyN.
+  Keep the original callers at their original masks. Use the same primitive for the boot
+  and live swaps. The live SetBackend.specNC caller supplies the full old apply half
+  recovered at retirement and exchanges the new write flag for a new quarter inside
+  the atomic update. The link transition handles the new snapshot and returns its X.
+  No deployment, trusted axiom or final-statement changes.
+
+### 2026-12-14 · I-B, I-L · Share the selected incoming payload transition between recovery and live replacement
+
+- Evidence. bornRun_swap1 combines the shares of the old generation from the recovery frame,
+  then uses only the full apply half, the incoming openOutM and the selected running row.
+  The latter also matches bornInstall_return before the output is consumed.
+- Decision (zeldovich-codex-1). Extract that common suffix as bornRun_swap, with the full
+  apply half as an input. Keep bornRun_swap1's existing recovery statement and reassemble
+  the old half only in that wrapper. Use the same suffix for the live update in wp_ci_swapLive_au.
+  This keeps the selected payload and the backend's name receipt together until SetBackend.
+
+### 2026-12-14 · I-B, I-L · Keep the chosen backend in the restart receipt
+
+- Spec. dataR.bootstrapBackend.specPrQ in restart/Ops.lean.
+- Evidence. Both branches of bootstrapBackend_holdsB_Sel know the selected ApplyNames.
+  DM.Qd indexes only by the backend and file. The projection to runWriterB hides the
+  exact pendingGuard as an arbitrary timeless predicate. That loses the relation to
+  the apply worker's current names required by writer_pending_sync.
+- Decision (zeldovich-codex-1). Index the returned store receipt by the actual ApplyNames,
+  defaulting to the existing DM.Qd. Construct the precise selected receipt before projecting
+  it for old callers. Keep the running pin and its commit invariant under the same binder.
+  The producer and retirement checks use only the standard three axioms.
+
+### 2026-12-14 · I-S, I-L · Preserve the outgoing writer through snapshot take and rename
+
+- Evidence. bornTakenAt currently fixes runWriterB. Its existential guard loses the
+  connection between the file's retirement name and the apply worker before sync.
+  Neither bornSrvStore_take nor bornInstall_renStepAt needs to inspect that guard.
+- Decision (zeldovich-codex-1). Pass the same writer predicate through both transitions,
+  indexed by the running pin and owner. Instantiate it with selectedWriterB at the
+  actual ApplyNames, retaining the prior take law and ordinary rename as specializations.
+  Do not assume a new operation on the store or return the timer share before sync.
+
+### 2026-12-14 · I-L, I-B · Use the outgoing guard returned by durable open at SetBackend
+
+- Evidence. On success bornInstall_openCommit returns the outgoing A. On abort
+  it restores the old owner. With selectedWriterB, A is the old pendingGuard.
+- Decision (zeldovich-codex-1). Carry A in the incoming file's open receipt until
+  SetBackend. Combine it with the worker's quarter there, run bornRun_swap, and
+  construct the next selected ticket and path facts from the returned receipt.
+  Reuse the same share agreement argument as writer_pending_sync. A successful
+  open has already retired the outgoing owner.
+
+### 2026-12-14 · I-S, I-L · Share the durable open across live replacement and restart
+
+- Evidence. writer_install_open uses only the last-commit accessor from cmtInvKcH.
+  Both the running ticket and the recovery open provide cmtInvLastR. The commit arm
+  already has the outgoing guard, removal facts and raised floor bound. Recovery had
+  its own proof of retirement and rollback in bornRestartRec_open_sel.
+- Decision (zeldovich-codex-1). Use cmtInvLastR at writer_install_open and
+  bornInstall_openCommit, and return the existing persistent floor bound with
+  the removal facts. Keep the pending guard intact across retries. Specialize the
+  successful open receipt for recovery and live replacement. The existing recovery
+  caller still obtains its two shares and directory receipt.
+
+### 2026-12-14 · I-S, I-L · Connect take, durable open and replacement at the selected names
+
+- Evidence. The in-flight ticket already contains the member receipt, data store,
+  owner and the commit invariant of the outgoing file. The generic rename returned
+  only the owner and kept the persistent facts hidden in the logged ticket.
+- Decision (zeldovich-codex-1). Expose those persistent facts at rename and use the
+  same retirement name for the durable open. Return a single pair of file predicates
+  for newFileM and the SetBackend continuation, with the incoming guard allocated
+  before opening. Keep the boot and WAL facts explicit and the hook law separate.
+
+### 2026-12-14 · I-S, I-L, I-B · Preserve the selected writer across the member probe
+
+- Evidence. X04.restart_backend_Sel projects away the guard before the directory
+  probe. The probe changes the directory but preserves the running pin. A second
+  existential for apply names outside bootOkRK would lose the link to applyThreadQ.
+- Decision (zeldovich-codex-1). Index the restart walk's file receipt and probe by
+  bootstrapBackend's apply names. At bootOkRK construction record equality to those
+  names alongside the hook fact. The generic adapter can ignore the index. Return
+  the member, closed boot and positive WAL floor already held by both open arms.
+  No change to the default bootOkRK definition or the trusted boundary.
+
+### 2026-12-14 · I-B, I-S, I-R · Hand the writer receipt to the restart facts law
+
+- Evidence. The existing facts proof knows the WAL vacancy before bootstrap
+  chooses the apply names. Its directory step needs the data store and directory
+  invariant. It need not discard the selected guard or consume the live pin.
+- Decision (zeldovich-codex-1). Choose the ticket index under the separating
+  implication, after receiving the vacancy. Share the WAL and receive proofs
+  across the old and selected directory rows. Specialize to the selected names
+  with the closed boot and positive WAL witnesses beside the live ticket.
+  Bind the same ticket at the server. Keep the old facts law as a specialization.
+
+### 2026-12-14 · I-B, I-S, I-L · Select the restart ticket inside NewServer
+
+- Evidence. The generic adapter discarded the outer apply names proven equal
+  to the ones in bootOkRK. NewServer then had only a fixed Qb and ticket,
+  even though memberSelected_facts is ready at the actual opened names.
+- Decision (zeldovich-codex-1). Return the names and equality with the hook
+  fact in bootContractRCQ. Specialize the single-use facts law and the
+  directory bind at those names. Only Qb, Tk and TkS may vary. Keep the WAL,
+  other restart rows and the default mode fixed. Carry the selected ticket
+  through the built server at the same names and check the public boundary.

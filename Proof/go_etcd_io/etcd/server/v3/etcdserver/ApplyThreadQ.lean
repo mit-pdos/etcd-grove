@@ -19,6 +19,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaRT0Law
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyOpen
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackendRestartAt
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__SetBackend
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__SetBackendNC
 
 @[expose] public section
 
@@ -651,105 +652,70 @@ theorem ci_swap_bootR_E (E : CoPset) (hE : (↑applyN : CoPset) ⊆ E)
       (applyThread (γ.withPh π') s' -∗ applyRegd (γ.withPh π') -∗ futStash π' -∗ bootTok γ -∗ Φ) -∗
       |={E, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, E}=∗ Φ) := by
   iintro #Hinv Htok Hx Hst Hm1 Hwr' Hls' Htc #Hjdx HΦ
-  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
-  imod Hi with Hi
-  iunfold applyThread at Hst
-  icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
-  icases Hi with (Hi | Hfz)
-  rotate_left
-  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
-  iunfold consInvAt at Hi
-  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, -, Hfzt, Hhco, -⟩
-  icombine Hst Hs gives %Heq
-  obtain ⟨_, rfl⟩ := Heq
-  have hmi : uint.Z mi ≤ uint.Z (ciEff γ s.k) := consInvAt_mi γ s mi Hmk Hk0
-  have hw0 : uint.Z γ.ph.m0.1 ≤ uint.Z mi := Hw0
-  have hlast : uint.Z γ.ph.m0.1 ≤ uint.Z π'.m0.1 := by omega
-  imod wrOwn_done γ w $$ Hw with #Hwd
-  iunfold consRest at Hr
-  icases Hr with ⟨Ha, Hret, Hfut, Hbr⟩
-  iunfold futInv at Hfut
-  icases Hfut with ⟨%M, HaM, HM⟩
-  iunfold bootRest at Hbr
-  icases Hbr with ⟨%Hsort, %nd, Hdn, %Hnd, Hdead, Hflag⟩
-  icases consLk_move_swap γ Lk π' _ s' hp' $$ [$Htok $Hls' $HL] with ⟨Htok, HL⟩
-  icases Hflag with (⟨Hh, %Hnl⟩ | #Hend)
-  rotate_left
-  · iexfalso; iapply bootTok_ended_false γ $$ [$Htok $Hend]
-  imod mono_nat_own_update (nd + 1) (by omega) $$ Hdn with ⟨Hdn, -⟩
-  have htk : (l ++ [γ.ph]).take (nd + 1) = l.take nd ++ [γ.ph] := by
-    subst Hnl
-    rw [List.take_of_length_le (by simp), List.take_of_length_le (Nat.le_refl _)]
-  ihave Hbr' : bootRest (GF := GF) (γ.withPh π') (l ++ [γ.ph]) $$ [Hdn Hdead Hx Hh]
-  · iunfold bootRest
-    isplitr; · ipureintro; exact regSorted_snoc Hsort hlast
-    iexists nd + 1
-    iframe Hdn
-    isplitr; · ipureintro; simp only [List.length_append, List.length_singleton]; omega
-    rw [htk]
-    isplitl [Hdead Hx]
-    · iunfold deadInv; iunfold deadInv at Hdead
-      iapply BigSepL.bigSepL_snoc.2; iframe Hdead; iexists x; iexact Hx
-    ileft; iframe Hh
-    ipureintro; simp only [List.length_append, List.length_singleton]; omega
-  icases fut_lookup γ.fut M j (π', γc) $$ [$HaM $Hjdx] with ⟨%HMj, HaM, -⟩
-  have hsub : ∀ π, π ∈ l ++ [γ.ph] → π ∈ (l ++ [γ.ph]) ++ [π'] := fun π h =>
-    List.mem_append_left _ h
-  ihave HM : [∗list] e ∈ M, ((⌜e.1 ∈ (l ++ [γ.ph]) ++ [π']⌝ ∗ token e.2) ∨ (futStash e.1 ∗ hkcP e.1 e.1.m0.1)) $$ [HM]
-  · iapply BigSepL.bigSepL_mono_of_forall (by
-      intro _ _
-      iintro (⟨%Hm, Ht⟩ | Hs)
-      · ileft; iframe Ht; ipureintro; exact hsub _ Hm
-      · iright; iexact Hs) $$ HM
-  icases (BigSepL.bigSepL_lookup_acc HMj).1 $$ HM with ⟨He, HMb⟩
-  icases He with (⟨-, Htc'⟩ | ⟨Hstash, Hhcn⟩)
-  · iexfalso; iapply token_exclusive $$ Htc Htc'
-  ihave HM := HMb $$ %(π', γc) [Htc]
-  · ileft; iframe Htc; ipureintro; simp
-  iapply fupd_mask_intro Std.LawfulSet.empty_subset
-  iintro Hmask
-  iexists s.k
-  iframe Hk
-  iintro Hk
-  imod Hmask with -
-  imod ghostVar_update_halves s' $$ Hst Hs with ⟨Hst, Hs⟩
-  iunfold curOwn at Hcu Hci
-  imod ghostVar_update_halves π' $$ Hcu Hci with ⟨Hcu, Hci⟩
-  imod monoListAuthOwn_update_app [π'] $$ Ha with ⟨Ha, #Hlb⟩
-  ihave #Hidx := monoListIdxOwn_get (l ++ [γ.ph]).length π' (by simp) $$ Hlb
-  ihave Hret := retiredInv_mono l _ π'.m0.1 hle $$ Hret
-  imod Hclose $$ [HL Hci Hk Hs Hm1 Hwr' Hfzt Ha Hret Hm HaM HM Hbr' Hhco Hhcn] with -
-  · inext
-    iunfold consInv
-    iexists π', l ++ [γ.ph], s', π'.m0.1, false
-    iframe Hci HL
-    isplitl [Hk Hs Hm1 Hwr' Hfzt Hhcn]
-    · ileft; iunfold consInvAt; rw [hk', wrOwn_false]
-      iframe Hk Hs Hm1 Hwr' Hfzt Hhcn
-      iunfold flightInv; rw [hps']
-      ipureintro
-      exact ⟨fun h => absurd rfl h, fun _ => rfl, Int.le_refl _, hok, fun h => absurd h (by decide)⟩
-    isplitl [Ha Hret Hm Hhco HaM HM Hbr']
-    · iunfold consRest
-      iframe Ha
-      isplitl [Hret Hm Hhco]
-      · iunfold retiredInv; iapply BigSepL.bigSepL_snoc.2; rw [hk']
-        have hc : ciEff (γ.withPh π') (W64 0) = π'.m0.1 := by unfold ciEff; rw [ite_eq_left rfl]
-        rw [hc]
-        iunfold retiredInv at Hret; iframe Hret
-        iexists mi; iframe Hm
-        isplit; · ipureintro; exact ⟨by omega, Hw0⟩
-        iunfold wrDone at Hwd; iframe Hwd
-        iunfold hkcP at Hhco; icases Hhco with ⟨%d, Hd, -, -⟩; iexists d; iexact Hd
-      isplitl [HaM HM]
-      · iunfold futInv; iexists M; iframe HaM; rw [futList_set_self HMj]; iexact HM
-      iexact Hbr'
-    · imodintro; itrivial
+  iapply ci_swap_auG_E E hE (Lk := Lk) true γ s s' π' j γc Φ hk' hps' hok hle (fun _ => hp') $$ Hinv [] Hst Hm1 Hwr' Hls' Htc Hjdx
+    [Htok Hx] [] [HΦ]
+  · iintro !>; itrivial
+  · simp only [↓reduceIte]
+    iframe Htok
+    iexists x
+    iexact Hx
+  · simp only [↓reduceIte]; itrivial
+  simp only [↓reduceIte]
+  iexact HΦ
+
+/-- (I-L, I-S) The live swap uses the old half recovered on retirement. Inside SetBackend,
+open the incoming commit payload for its unwritten flag and close it with the new quarter.
+The link moves in the same update and returns X for the caller's restore. -/
+theorem wp_ci_swapLive_au (hSBNC : consistentIndex.SetBackend.specNC (GF := GF) (hG := hG))
+    (E_swap : CoPset) (hE_swap : (↑applyN : CoPset) ⊆ E_swap)
+    (CP : w64 → w64 → w64 → IProp GF)
+    (γ : ApplyNames) (ci : Loc) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat) (γc : GName)
+    (b be : GoInterface) (rt : w64)
+    (hk' : s'.k = W64 0) (hps' : s'.pending = false) (hok : stOk (γ.withPh π') s')
+    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) (Lk : TLink GF) (X : IProp GF)
+    (P_in P_out : IProp GF) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+        isCI ci γ.ci CP ∗ inv applyN (consInv γ TRow.triv Lk) ∗ bootEnded γ ∗
+        ciOwner ci b ∗ ciRaftTerm γ.ci rt ∗
+        ghostVar π'.mt (1 : Qp).half π'.m0.1 ∗ lsOwn π' ∗ token γc ∗
+        monoListIdxOwn γ.fut j (π', γc) ∗
+        (lsOwn π' -∗ consLk γ Lk s ==∗ consLk (γ.withPh π') Lk s' ∗ X) ∗ P_in ∗
+        (P_in -∗ |NC={⊤ \ ↑ciN, E_swap}=>
+          applyThread γ s ∗ dghostVar π'.wr (DFrac.own 1) false ∗
+          (ghostVar γ.cur (1 : Qp).half.half π' ={E_swap, ⊤ \ ↑ciN}=∗ P_out))) -∗
+      (applyThreadQ (γ.withPh π') (1 : Qp).half.half s' ∗ applyRegd (γ.withPh π') ∗ futStash π' ∗
+        X ∗ ciOwner ci be ∗ ciRaftTerm γ.ci rt ∗ P_out -∗ Φ #()) -∗
+      WP (App (Val (ci @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty @!! go!"SetBackend"))
+        (Val #be)) {{ Φ }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, #Hend, Hown, Hrt, Hmt, Hls, Htc, #Hidx, Hlink, Hpin, Hswap⟩ HΦ
+  iapply (hSBNC ci γ.ci CP b be rt) $$ [Hown Hrt] [HΦ Hlink Hmt Hls Htc Hpin Hswap]
+  · iframe Hpkg Hci Hown Hrt
+  iintro Hnc
+  imod Hswap $$ Hpin Hnc with ⟨Hnc, Hst, Hwr', Hclose⟩
+  imod (ci_swap_auG_E E_swap hE_swap false γ s s' π' j γc
+      iprop(|={E_swap, ⊤ \ ↑ciN}=> ciOwner ci be -∗ ciRaftTerm γ.ci rt -∗ Φ #())
+      hk' hps' hok hle (fun h => absurd h (by decide)) Lk X)
+    $$ Hinv [] Hst Hmt Hwr' Hls Htc Hidx [] [Hlink] [HΦ Hclose] with ⟨%k0, Hk, Hkback⟩
+  · iintro !>; itrivial
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hend
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hlink
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro Hst' #Hreg' Hfs' HX
+    icases (applyThread_splitQ (γ.withPh π') s').1 $$ Hst' with ⟨HstQ, HcurQ⟩
+    imod Hclose $$ HcurQ with Hpout
+    imodintro
+    iintro Hown Hrt
+    iapply HΦ
+    iframe HstQ Hreg' Hfs' HX Hown Hrt Hpout
   imodintro
-  iapply HΦ $$ [Hst Hcu] [] Hstash Htok
-  · iunfold applyThread; iunfold curOwn; iframe Hst Hcu
-  iunfold applyRegd; iexists (l ++ [γ.ph]).length; iexact Hidx
+  iframe Hnc
+  iexists k0
+  iframe Hk
+  iintro Hk0
+  imod Hkback $$ Hk0 with Hres
+  imod Hres with Hres
+  imodintro; iexact Hres
 
 /-- **`bootBackendRowsRX` at split `applyThreadQ γA q` and `bootMetaAtRT0Q`** (selected restart row only;
 plain `bootBackendRowsRX` stays unchanged at `applyThread`). -/
