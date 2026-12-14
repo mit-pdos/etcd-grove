@@ -478,10 +478,10 @@ theorem etcdBootCOff_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Seman
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   have hcs := clusterStartDCC_R d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv Hfips Hmux hb (I π boot)
     (fun c i => hLaws boot c i) hServe
-  imod hcs $$ Hreg Hm with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
+  imod hcs $$ Hreg Hm with ⟨%c, %Hcap, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
   obtain ⟨hlog, hlmc, hcmpc, hcret, hinj⟩ := Hc
   imod (etcd_start_stable (GF := etcdDistGF) d Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget c
-      ⟨hlog, by rw [hlmc, hlm], hcmpc, hcret, hinj⟩) $$ Hreg [] [Hcf] [Hetcd] [Hcs] [Hsl] Hn
+      ⟨hlog, by rw [hlmc, hlm], hcmpc, hcret, hinj⟩ Hcap) $$ Hreg [] [Hcf] [Hetcd] [Hcs] [Hsl] Hn
     with ⟨%ρ, HO, HN⟩
   · -- the clock tie's mirror is class T's only, at the revocable lease mode; this class's is `.none`
     iintro %h
