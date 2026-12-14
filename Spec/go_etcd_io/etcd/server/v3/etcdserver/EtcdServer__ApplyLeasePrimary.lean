@@ -46,8 +46,10 @@ the claim key's tie) and puts the claim `(prev + 1, member)` into `Meta` (`schem
 unlocks and makes `leaseClaimLatest` the claim `c + 1`, the half with it; it returns the slot, the share, the token
 and the reader token. (G1(a) part 2, ledger 2026-12-08) The put of the claim key, an open-value key of the backend,
 takes the client's half of its flag (`E.γok`, the backend's `okOwn`) and gives it back (raised). (Lease timing stage
-B step 4, #84 7519754546, ledger 2026-12-08) The apply thread's share of `γck` is `⅜` and the parked `⅛`
-(`apply.claimPark`), named apart: the write updates `γck` with both and the batch lock's `½`. (Lease stage B, #90
+B step 4, #84 7519754546, ledger 2026-12-08) The apply thread's share of `γck` is `⅜`; (2026-12-14, coordinator-E #84
+7703922381) the contract is the lease-primary write's (`apply.cPreLP`): after the hook, its accessor (`apply.lpCl`)
+lends the hook keys and the other `⅝` of `γck` under the lock, the put moves all of `γck` to the new claim, and the
+close, given the thread's `⅜` back, ends the critical section after the put. (Lease stage B, #90
 ruling 1, ledger 2026-12-08) And the apply thread's half of the lessor's epoch (`srvLessorEpoch`), which the
 promotion moves and gives back; (#90 r47, ledger 2026-12-09 r47) at the claim (`c`, then `c + 1`), which bounds the
 epoch, the new claim not wrapping (the caller's, from the applied index), so the promotion raises the epoch to exactly
@@ -70,18 +72,19 @@ abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
       -- floor (`appliedFloor`) holds a `¼` of `γcl`, the apply thread's share the other `¼`
       srvAppliedInvM s E γr ∗
       dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗
-      -- (claim tie step 4, ledger 2026-12-08) the apply thread's share of the backend's claim-key ghost: (lease
-      -- timing stage B step 4, ledger 2026-12-08) its `⅜` and the parked `⅛`, until (B)'s `TLink` takes the latter
-      dghostVar E.γck (DFrac.own apply.claimFrac38) c ∗ apply.claimPark E c ∗
+      -- (claim tie step 4, ledger 2026-12-08) the apply thread's share of the backend's claim-key ghost: its `⅜`
+      -- (2026-12-14, #84 7703922381: the parked `⅛` is the writer link's claim slot's, lent by `apply.lpCl`)
+      dghostVar E.γck (DFrac.own apply.claimFrac38) c ∗
       -- (G1(a) part 2, ledger 2026-12-08) the apply thread's half of the backend's open-value keys' flag
       (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
       srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ) c ∗ ⌜uint.Z c + 1 < 2 ^ 64⌝ ∗ E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkWT d ∗ apply.bkRT d ∗
-      srvApi.csContractA (E.Pk d) E.f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) ∗ lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
+      -- (2026-12-14, #84 7703922381) the lease-primary write's contract: the claim put before the close
+      apply.cPreLP (E.Pk d) E.f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) d E.γck ∗ lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
       -- (S5c, pg19) the claim's evidence (`E.LPEv`, the server's): its spend, its prefix, the live list in its table
       srvLPEv γk E.lg member (c + W64 1) L }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ApplyLeasePrimary")) (Val #member))
   {{ RET #(); Post ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (c + W64 1) ∗
-      dghostVar E.γck (DFrac.own apply.claimFrac38) (c + W64 1) ∗ apply.claimPark E (c + W64 1) ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗
+      dghostVar E.γck (DFrac.own apply.claimFrac38) (c + W64 1) ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗
       srvBemuReaderAt s E.γbe E.γlv ∗
       threadTok ∗ srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ) (c + W64 1) ∗ dghostVar E.γbe dq (bkKey d) ∗ apply.bkRT d ∗
       lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L }}

@@ -1007,7 +1007,7 @@ theorem claimFrac_38_58 : claimFrac38 + claimFrac58 = 1 := by
 /-- I-L, I-B. (2026-12-14, the lease-primary claim's handoff, coordinator-E #84 7703922381, ledger 2026-12-14 "the
 physical lease-primary claim at the processed prefix") **The lease-primary write's critical section after the hook**,
 at the batch lock's invariant `P`, the backend `B` and the claim-key ghost `ck`: an accessor on the hook's `Q`, under
-the lock at the session `st`, given the apply thread's `⅜` of `ck` at `c`: the claim the hook keys see is `c`, and it
+the lock at the session `st`, given the apply thread's `⅜` of `ck` at `c` (given back): the claim the hook keys see is `c`, and it
 lends the hook keys' client half at `st` and the other `⅝` of `ck`; after a put that replaces only the claim key, by
 bytes whose claim is `c + 1`, the hook keys at the new data and the `⅝` at `c + 1` give some `Qd` and its close, which
 takes the apply thread's `⅜` at `c + 1` and gives back `P`, `Post` and that share. (The KV writer's close, `Q ={⊤}=∗
@@ -1016,7 +1016,7 @@ def lpCl (P : IProp GF) (Q Post : IProp GF) (B : mvcc.KBReal) (ck : GName) : IPr
   iprop(∀ (st : backend.BSess) (c : w64), backend.batchLocked B.γB B.P B.be st -∗ Q -∗
     dghostVar ck (DFrac.own claimFrac38) c ={⊤}=∗
       ⌜claimOfP B.P st.S = c⌝ ∗ backend.batchLocked B.γB B.P B.be st ∗ backend.hkOwn B.γB (backend.hkData B.P st.S) ∗
-      dghostVar ck (DFrac.own claimFrac58) c ∗
+      dghostVar ck (DFrac.own claimFrac38) c ∗ dghostVar ck (DFrac.own claimFrac58) c ∗
       ∀ v : GoString, ⌜claimNum (some v) = c + W64 1⌝ -∗
         backend.hkOwn B.γB (backend.hkData B.P (claimPutS st.S v)) -∗
         dghostVar ck (DFrac.own claimFrac58) (c + W64 1) ={⊤}=∗
