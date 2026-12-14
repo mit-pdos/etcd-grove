@@ -56186,3 +56186,15 @@ The swap must first rebind PrB as in 7687128068.
   directory bind at those names. Only Qb, Tk and TkS may vary. Keep the WAL,
   other restart rows and the default mode fixed. Carry the selected ticket
   through the built server at the same names and check the public boundary.
+
+### 2026-12-14 · I-S, I-W, I-B · Preserve the selected member ticket across live install
+
+- Evidence. The saved snapshot takes the running ticket at the current apply
+  names. SetBackend chooses a new backend and changes the physical names.
+  The member's positive WAL witness and closed boot stage survive that swap.
+  The sync path needs the exact selected writer again after raising the floor.
+- Decision (zeldovich-codex-1). Use a family of stores at the member. Carry
+  floorNz and the closed stage in the in-flight ticket. Expose the same
+  stage to the open hook. Return the ticket at the replacement names through
+  the existing swap continuation. For local sync keep the writer and update
+  the running pin at its own owner. No change to a trusted or public spec.
