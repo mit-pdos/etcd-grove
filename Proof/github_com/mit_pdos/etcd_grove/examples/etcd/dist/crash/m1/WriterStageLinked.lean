@@ -1,11 +1,13 @@
 /- I-L. (codex-1, #92 7685166949; checked on `36ca3de8324`, `/shared/tmp/zeldovich-proving-3/hloan-codex1/StageNames.lean`)
 **The installed writer selected at the Stage 1 names**: the link and the raw-map predicate chosen on the same `ReadNames`
 (`stageLink`, `stagePr`): at `stageNames` (no lease, no auth) the installed writer's (`writerLink`, `srvPr`,
-`installedSelection`), elsewhere the server's default, where the default proof applies. The writer's `hNormal` is then
+`installedSelection`; the definitions in the defs module `WriterStage`), elsewhere the server's default, where the default proof applies. The writer's `hNormal` is then
 `specOnStage` (`ApplyNormalF.lean`: `specOn` with `stageNames γr`), and the mode restriction stays out of the generic
 apply, applyEntries and applyAll proofs (`selectedBatch`). -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterBatchLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterNormalLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStage
 
 @[expose] public section
 
@@ -32,14 +34,6 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectE
 
 open go_etcd_io.etcd.api.v3
 set_option maxHeartbeats 1600000
-
-open Classical in
-def stageLink (γil : GName) (γr : ReadNames) (k0 : Nat) (lw : GName) : TLink GF :=
-  if stageNames γr then writerLink (srvLink γr.raft.raft lw) γr k0 γil else srvLink γr.raft.raft lw
-
-open Classical in
-def stagePr (γr : ReadNames) (k0 : Nat) (ls : GName) : GMap GoString backend.BktData → IProp GF :=
-  if stageNames γr then srvPr γr k0 ls else fun _ => iprop(True)
 
 theorem stageOps (γil : GName) : EntryLinkOps (GF := GF) (stageLink γil) stagePr where
   move γ γr k0 lw := by
@@ -123,11 +117,12 @@ theorem selectedBatch (γil : GName) (L : SrvLent GF) (hok : L.startOk)
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr :=
   EtcdServer.wp_selectedBatchAt γil _ L hok (EtcdServer.wp_applySelected γil (selectedNormal γil (EtcdServer.applyEntryNormal.spec_on EtcdServer.wp_applyEntryNormal) hw))
 
-theorem installedSelection (γil : GName) (γr : ReadNames) (k0 : Nat) (lw ls : GName)
-    (hlm : γr.kv.lm = .none) (hau : γr.kv.au = false) :
-    stageLink (GF := GF) γil γr k0 lw = writerLink (srvLink γr.raft.raft lw) γr k0 γil ∧
-      stagePr (GF := GF) γr k0 ls = srvPr γr k0 ls := by
-  simp only [stageLink, stagePr, ite_eq_left (show stageNames γr from ⟨hlm, hau⟩), and_self]
+/-- I-L (zeldovich-4, codex-1 #92 7688980714). **`selectedBatch` with its writer input discharged**: the installed
+writer's `hNormal` at the Stage 1 names is `EtcdServer.wp_applyEntryNormalWriterPart` (`WriterNormalLinked`); no
+assumed `hNormal` remains. -/
+theorem selectedBatchW (γil : GName) (L : SrvLent GF) (hok : L.startOk) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr :=
+  selectedBatch γil L hok (EtcdServer.wp_applyEntryNormalWriterPart γil)
 
 theorem selectedSnap (γil : GName) (γr : ReadNames) (k0 : Nat) (lw : GName) :
     SnapLink (GF := GF) γr lw (stageLink γil γr k0 lw) := by
