@@ -1430,10 +1430,10 @@ theorem srvBeHooked_prB {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E
 uber applier's lease-primary context (`srvLpCtx`) keeps, so that a server whose backend is at its installed `srvPr`
 and one at the default `True` give the same context; its consumer (`srv_lpOk`) is generic over `PrW`. (2026-12-14, #92
 7696846918) And at some batch-lock data family `TMs` with the claim write's law (`tmClaimLaw`), so that the saved path's
-`rtMeta` gives it too. -/
+`rtMeta` gives it too; (codex-1 #92 7697480445) the law under a persistent premise `□ R`, carried here. -/
 def srvBeHookedAny (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) : IProp GF :=
-  iprop(∃ (PrW : GMap GoString backend.BktData → IProp GF) (TMs : TMFam GF),
-    ⌜tmClaimLaw TMs⌝ ∗ srvBeHooked s γ ci cl E (PrW := PrW) (TMs := TMs))
+  iprop(∃ (PrW : GMap GoString backend.BktData → IProp GF) (TMs : TMFam GF) (R : IProp GF),
+    ⌜tmClaimLaw TMs R⌝ ∗ □ R ∗ srvBeHooked s γ ci cl E (PrW := PrW) (TMs := TMs))
 
 instance srvBeHookedAny_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
     Persistent (srvBeHookedAny (GF := GF) s γ ci cl E) := by
@@ -1444,9 +1444,11 @@ theorem srvBeHookedAny_of {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} 
     srvBeHooked (GF := GF) s γ ci cl E (PrW := PrW) ⊢ srvBeHookedAny s γ ci cl E := by
   iintro #H
   iunfold srvBeHookedAny
-  iexists PrW, (@metaTMR _ _ _ _ _ cl)
+  iexists PrW, (@metaTMR _ _ _ _ _ cl), iprop(True)
   isplitr
   · ipureintro; exact metaTMR_claimLaw cl
+  isplitr
+  · imodintro; itrivial
   iexact H
 
 /-- (2026-12-14, #92 7696846918) `srvBeHookedAny` at a data family `TMs` with the claim write's law. -/
@@ -1455,9 +1457,25 @@ theorem srvBeHookedAny_ofTM {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster
     srvBeHooked (GF := GF) s γ ci cl E (PrW := PrW) (TMs := TMs) ⊢ srvBeHookedAny s γ ci cl E := by
   iintro #H
   iunfold srvBeHookedAny
-  iexists PrW, TMs
+  iexists PrW, TMs, iprop(True)
   isplitr
   · ipureintro; exact h
+  isplitr
+  · imodintro; itrivial
+  iexact H
+
+/-- (codex-1 #92 7697480445) `srvBeHookedAny` at a data family `TMs` whose claim-write law holds under the persistent
+premise `□ R`, given `□ R`. -/
+theorem srvBeHookedAny_ofTMR {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E : apply.AEnv GF}
+    {PrW : GMap GoString backend.BktData → IProp GF} {TMs : TMFam GF} {R : IProp GF} (h : tmClaimLaw TMs R) :
+    iprop(□ R ∗ srvBeHooked (GF := GF) s γ ci cl E (PrW := PrW) (TMs := TMs)) ⊢ srvBeHookedAny s γ ci cl E := by
+  iintro ⟨#HR, #H⟩
+  iunfold srvBeHookedAny
+  iexists PrW, TMs, R
+  isplitr
+  · ipureintro; exact h
+  isplitr
+  · iexact HR
   iexact H
 
 /-- **The current backend's open-token names are the protocol's** (2026-11-29, the meta-read fix):

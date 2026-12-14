@@ -56685,3 +56685,9 @@ The swap must first rebind PrB as in 7687128068.
   nor `etcd_robust_nocrash.spec` reaches `srvBeHooked`, `srvBeHookedAny`, `srvLpCtx` or `EtcdServer.ApplyLeasePrimary.spec`.
   All 109 Lean leaves of the changed files' importers build (lpok-3). `srvBeHooked_persistent` takes `TMs`.
 - Decision (zeldovich-codex-1 #92 7696846918 and zeldovich-agy-1 7696826517; zeldovich-4 owns it).
+- Amendment (2026-12-14, codex-1 #92 7697480445): the law takes a persistent premise `□ R` (default `True`), which
+  `srvBeHookedAny` hides and carries; guarded intro `srvBeHookedAny_ofTMR`. First consumer at fresh startup:
+  `NewServerFreshCore.lean:3379` (`srvBeHookedAny_of $$ HbeHk`), after `#HpubP` at :2044 (`writerLink_publish_atQ`), which
+  codex-1 uses for `R := ∃ nm, latePub ρ.lw nm`. `EtcdServer.ApplyLeasePrimary.spec` quantifies `R` beside `TMs` and takes
+  `□ R` in its pre. Reach before/after (lpok-4, lpok-6; `tmClaimLaw` added to the targets): 204 axioms, 0 hits; neither
+  final spec reaches a target. All 109 importer leaves build (lpok-6).

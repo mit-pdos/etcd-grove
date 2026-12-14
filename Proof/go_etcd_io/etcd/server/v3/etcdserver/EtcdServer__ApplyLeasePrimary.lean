@@ -133,8 +133,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
-  intro PrW TMs hTM s γk γ ci cl E γr member d dq c Pre Q Post q L
-  wp_start as ⟨#Hbh, %hfnn, #Hlf, #Hainv, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, #Hev⟩
+  intro PrW TMs R hTM s γk γ ci cl E γr member d dq c Pre Q Post q L
+  wp_start as ⟨#Hbh, #HR, %hfnn, #Hlf, #Hainv, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, #Hev⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
   -- (ruling 1) the apply thread's epoch half, at the lessor field's `l`
@@ -212,8 +212,13 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   iunfold batchLockInv at HPk'
   icases HPk' with ⟨%mm, Hmt, HTM, Hpend, #HregF, #Htm⟩
   -- (2026-12-14, #92 7696846918) the data family's claim-write law opens the row at `mm`
-  icases hTM γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)) hKeys d.be st mm $$ [$Hlk $HTM]
-    with ⟨Hlk, Hhk, %Hmm, HLck, Hrep⟩
+  ihave Hop := hTM γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)) hKeys d.be st mm $$ [Hlk HTM]
+  · isplitr
+    · imodintro; iexact HR
+    isplitl [Hlk]
+    · iexact Hlk
+    · iexact HTM
+  icases Hop with ⟨Hlk, Hhk, %Hmm, HLck, Hrep⟩
   -- (lease timing stage B step 4) the `⅜` and the parked `⅛`, the apply thread's `½`
   ihave Hck := (apply.claimPark_join E c).1 $$ [Hck Hpk]
   · iframe Hck Hpk
