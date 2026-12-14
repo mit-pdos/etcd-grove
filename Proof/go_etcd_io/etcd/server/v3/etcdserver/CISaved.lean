@@ -759,6 +759,47 @@ theorem wp_postlock_savedQ (g : GName) (q : Qp)
     iexact Hst
   · exfalso; exact Hif hce
 
+/-- I-L. `isServerCI` is persistent for any CI pair predicate `CIP`. -/
+instance isServerCI_persistent_cip (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (Rw : TRow GF)
+    (Lk : TLink GF) (CIP : GName → GName → w64 → w64 → w64 → IProp GF) :
+    Persistent (isServerCI (GF := GF) s γ ci cl Rw Lk CIP) := by
+  unfold isServerCI; infer_instance
+
+/-- I-L. `isServerCI` parameterized at `fun _ _ => ciSaved g cl γ` coincides with `savedServer g`. -/
+theorem savedServer_of_isServerCI (g : GName) (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
+    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv) :
+    isServerCI s γ ci cl Rw Lk (fun _ _ => ciSaved g cl γ) ⊢ savedServer g s γ ci cl Rw Lk := by
+  iintro H
+  iunfold isServerCI at H
+  iunfold savedServer
+  iexact H
+
+/-- I-L. `wp_postlock_savedQ` stated directly against `isServerCI ... (fun _ _ => ciSaved g cl γ)`. -/
+theorem wp_postlock_savedQ_ci (g : GName) (q : Qp)
+    [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
+    (hA : consistentIndex.ConsistentApplyingIndex.spec (GF := GF) (hG := hG))
+    (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG))
+    (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG))
+    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (Lk : TLink GF) (γw : GName)
+    (hMove : lkMoveK γ Lk iprop(True))
+    (hHook : ∀ (st : ApplyState) (i : w64), st.pending = false →
+      lendHalf γw false ∗ consLk γ Lk st ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { st with k := i, pending := true })) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerCI s γ ci cl TRow.triv Lk (fun _ _ => ciSaved g cl γ) }}
+      (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook"))
+        (Val #()))
+    {{ (fn : GoFunc), RET #fn; ⌜fn ≠ func.nil⌝ ∗ savedHookQ q γ ci cl TM γw #fn }} := by
+  iintro %Φ ⟨#Hpkg, #Hci⟩ HΦ
+  ihave #Hsrv : savedServer g s γ ci cl TRow.triv Lk $$ []
+  · iapply (savedServer_of_isServerCI g s γ ci cl TRow.triv Lk); iexact Hci
+  iapply (wp_postlock_savedQ g q hA hU hS s γ ci cl TM Lk γw hMove hHook) $$ [] HΦ
+  iframe Hpkg Hsrv
+
+instance savedHookQ_persistent (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
+    (γw : GName) (f : val) : Persistent (savedHookQ (GF := GF) q γ ci cl TM γw f) := by
+  unfold savedHookQ; infer_instance
+
 /-! ### Parameterized selected restart backend rows (`ciSaved gBoot`, `bootSeal gBoot`, generic lock predicate `TM`) -/
 
 /-- I-L, I-B. Pre-`SetRaftTerm` selected restart backend rows carrying `bootCursor` seal `bootSeal gBoot γA.m0.1`,
