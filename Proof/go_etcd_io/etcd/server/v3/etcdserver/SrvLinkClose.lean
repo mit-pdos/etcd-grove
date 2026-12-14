@@ -158,15 +158,15 @@ theorem srvLink_lb (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplySta
   ipureintro; exact Hok
 
 
-/-- (d6 round (B) B2, layer C) **The entry's target witness** (`srvNxT`, the server's `E.NxT`, which the KV certificates
-take): the committed prefix `A ++ [m]` through the next entry `m = st.p + 1`, at the published names, with the counter's
-lower bound at `st.p` read off the link in the protocol invariant (the apply thread's half at `st`, the lend flag's at
-`false`). -/
-theorem srvNxT_entry (γ : ApplyNames) (st : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+/-- I-L. Read the next prefix through a link which also carries other writer resources.
+The lower bound is observed without consuming either half of the link. -/
+theorem srvNxT_entry_at (γ : ApplyNames) (st : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
     (A : List EntryModel) (m : EntryModel)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
-    (hlt : uint.Z st.p < uint.Z m.index) :
-    inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
+    (hlt : uint.Z st.p < uint.Z m.index) (Lk : TLink GF)
+    (hread : ∀ nm : SrvLate, latePub γw nm ∗ lendHalf γw false ∗ consLk γ Lk st ⊢
+      lendHalf γw false ∗ consLk γ Lk st ∗ monoNatLbOwn nm.γp (uint.nat st.p)) :
+    inv applyN (consInv (GF := GF) γ TRow.triv Lk) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThread γ st ={⊤}=∗
       lendHalf γw false ∗ applyThread γ st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
   have hn : uint.nat γr.raft.ai0 + (A ++ [m]).length - 1 = uint.nat st.p := by
@@ -182,7 +182,7 @@ theorem srvNxT_entry (γ : ApplyNames) (st : ApplyState) (γr : ReadNames) (γw 
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open (Lk := srvLink γr.raft.raft γw) γ $$ [$Hi $Hcu] with
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with
     ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
@@ -191,10 +191,10 @@ theorem srvNxT_entry (γ : ApplyNames) (st : ApplyState) (γr : ReadNames) (γw 
   icases Hi with ⟨Hk, Hs, Hrest⟩
   icombine Hst Hs gives %Heq
   obtain ⟨_, rfl⟩ := Heq
-  icases srvLink_lb γ γr.raft.raft γw st nm $$ [$Hn $Hlh $HL] with ⟨Hlh, HL, #Hlbp⟩
+  icases hread nm $$ [$Hn $Hlh $HL] with ⟨Hlh, HL, #Hlbp⟩
   imod Hclose $$ [Hci Hr HL Hk Hs Hrest] with -
   · inext
-    iapply consInv_close (Lk := srvLink γr.raft.raft γw) γ l st st mi w (Int.le_refl _) st.eff st.p ⟨rfl, rfl⟩
+    iapply consInv_close (Lk := Lk) γ l st st mi w (Int.le_refl _) st.eff st.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir HL
     ileft
     iunfold consInvAt
@@ -214,6 +214,19 @@ theorem srvNxT_entry (γ : ApplyNames) (st : ApplyState) (γr : ReadNames) (γw 
   iframe Hlb Hlbp
   ipureintro; rfl
 
+/-- (d6 round (B) B2, layer C) **The entry's target witness** (`srvNxT`, the server's `E.NxT`, which the KV certificates
+take): the committed prefix `A ++ [m]` through the next entry `m = st.p + 1`, at the published names, with the counter's
+lower bound at `st.p` read off the link in the protocol invariant (the apply thread's half at `st`, the lend flag's at
+`false`). -/
+theorem srvNxT_entry (γ : ApplyNames) (st : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+    (A : List EntryModel) (m : EntryModel)
+    (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
+    (hlt : uint.Z st.p < uint.Z m.index) :
+    inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
+      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThread γ st ={⊤}=∗
+      lendHalf γw false ∗ applyThread γ st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
+  exact srvNxT_entry_at γ st γr γw E A m hlen hi hlt (srvLink γr.raft.raft γw)
+    (srvLink_lb γ γr.raft.raft γw st)
 
 /-- (d6 round (B) B2, layer C) **The close's identity resource at the published names** (`lkStep_srvLink_closeId`'s
 `R`): the committed prefix `A ++ [m]` ending at `i`, read at the late slot's names, with its identity row. -/
