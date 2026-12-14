@@ -154,9 +154,9 @@ theorem MemberAddResponse.PbModelAppend.wp_proof
        have hlen : (hdrEnc h).length = hdrSize h := hdrEnc_length _
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except [Hwf, Hbl, Hsl, hbnd, Hll, hbnd', hk1, hlen, Hb2l, Hb3l, Hif]; word))
+       all_goals (try wp_auto))
   -- `Member` (its strings UTF-8: the premise)
   all_goals first
     | (icases Hm with %Hpm

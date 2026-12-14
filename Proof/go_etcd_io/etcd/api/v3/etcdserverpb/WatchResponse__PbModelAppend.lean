@@ -237,9 +237,9 @@ theorem WatchResponse.PbModelAppend.wp_proof
        have hlen : (hdrEnc h).length = hdrSize h := hdrEnc_length _
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except [Hwf, Hbl, Hsl, hbnd, Hll, hbnd', hk1, hlen, Hb2l, Hb3l, Hif]; word))
+       all_goals (try wp_auto))
   -- the buffer so far: the `Header`'s bytes
   all_goals
     ihave Hb := watchResp_ownSlice_cast _ _ (bs ++ watchRespHdrPart rc.header) $$ Hb
@@ -891,9 +891,9 @@ theorem WatchResponse.PbModelAppend.wp_proofFail
        have hlen : (hdrEnc h).length = hdrSize h := hdrEnc_length _
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except [Hwf, Hbl, Hsl, hbnd, Hll, hbnd', hk1, hlen, Hb2l, Hb3l, Hif]; word))
+       all_goals (try wp_auto))
   -- the buffer so far: the `Header`'s bytes
   all_goals
     ihave Hb := watchResp_ownSlice_cast _ _ (bs ++ watchRespHdrPart rc.header) $$ Hb
@@ -1235,7 +1235,7 @@ theorem WatchResponse.PbModelAppend.wp_proofFail
         "Hb" ∷ bk ↦* (bs ++ watchRespHdrPart rc.header ++ watchRespVarPart 2 x ++ watchRespBoolPart 3 cr ++ watchRespBoolPart 4 ca ++ watchRespVarPart 5 y ++ watchRespStrPart 6 s) ∗ "Hcap" ∷ ownSliceCap w8 bk (DFrac.own 1) ∗
         sliceKeep w8 b bk) $$ [b m HN Hb Hcap Hkp]
     · first
-        | ((have _hl : s.length ≠ 0 := (by word); have _hs : ¬ s = [] := (fun h => _hl (by rw [h]; rfl)); simp only [watchRespVarPart, watchRespBoolPart, watchRespStrPart, Wire.FVal.payload, List.append_assoc, List.append_nil, hu0, hu1, hu2, hu3, hu4, hu5, hu6, hu7, if_neg _hs, ite_true, ite_false, Bool.false_eq_true, ↓reduceIte])
+        | ((have _hl : s.length ≠ 0 := (by (clear_props_except [Hsl0, Hif]; word)); have _hs : ¬ s = [] := (fun h => _hl (by rw [h]; rfl)); simp only [watchRespVarPart, watchRespBoolPart, watchRespStrPart, Wire.FVal.payload, List.append_assoc, List.append_nil, hu0, hu1, hu2, hu3, hu4, hu5, hu6, hu7, if_neg _hs, ite_true, ite_false, Bool.false_eq_true, ↓reduceIte])
            iexists _
            iframe
            try iexact Hkp
@@ -1388,9 +1388,8 @@ theorem WatchResponse.PbModelAppend.wp_proofFail
       simp only [List.length_append, hlen] at Hb2l Hb3l
       rw [watchResp_uint_nat_of_sint _ _ hkw]
       wp_if_destruct
-      all_goals first
-        | (exfalso; (clear_props_except [Hb2l, Hb3l, Hif, Hkw]; word))
-        | skip
+      rotate_left
+      · (exfalso; (clear_props_except [Hb2l, Hb3l, Hif, Hkw]; word))
       try wp_auto
       wp_for_post
       iframe

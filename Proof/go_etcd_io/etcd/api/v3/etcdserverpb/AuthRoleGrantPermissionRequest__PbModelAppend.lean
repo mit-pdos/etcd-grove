@@ -16,6 +16,7 @@ public import Net.Spec.models_lab.pbcodec.AppendString
 public import Net.Spec.models_lab.pbcodec.ValidString
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Net.Proof.models_lab.pbcodec.WireDefs
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -124,9 +125,9 @@ theorem AuthRoleGrantPermissionRequest.PbModelAppend.wp_proof
        have hlen : (permEnc h).length = permSize h := by exact permEnc_length _
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except [Hwf, Hbl, hbnd, Hsl0, Hif, hk1, hlen, Hb2l, Hb3l]; word))
+       all_goals (try wp_auto))
   -- the unknown fields, then the result
   all_goals
     wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩
@@ -136,11 +137,11 @@ theorem AuthRoleGrantPermissionRequest.PbModelAppend.wp_proof
     simp only []
     try rw [authRoleGrantPermissionReq_uint_nat_of_sint _ _ hk1]
     try (have hne : ¬ n = [] := by
-           have : n.length ≠ 0 := by word
+           have : n.length ≠ 0 := by (clear_props_except [Hsl0, Hif]; word)
            intro h; rw [h] at this; exact this rfl
          rw [if_neg hne])
     try (have he : n = [] := by
-           have : n.length = 0 := by word
+           have : n.length = 0 := by (clear_props_except [Hsl0, Hif]; word)
            exact List.eq_nil_of_length_eq_zero this
          rw [if_pos he])
     try simp only [show (W64 0 : w64) = 0 from rfl, ite_true]
@@ -234,9 +235,9 @@ theorem AuthRoleGrantPermissionRequest.PbModelAppend.wp_proofFail
        have hlen : (permEnc h).length = permSize h := by exact permEnc_length _
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except [Hwf, Hbl, hbnd, Hsl0, Hif, hk1, hlen, Hb2l, Hb3l]; word))
+       all_goals (try wp_auto))
   -- the unknown fields, then the result
   all_goals
     wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩

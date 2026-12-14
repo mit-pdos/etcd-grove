@@ -13,6 +13,8 @@ public import Net.Spec.models_lab.pbcodec.AppendTag
 public import Net.Spec.models_lab.pbcodec.AppendVarint
 public import Net.Spec.models_lab.pbcodec.EncodeBool
 public import Net.Proof.models_lab.pbcodec.WireDefs
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
+public import Proof.github_com.mit_pdos.etcd_grove.ClearPropsLenient
 
 @[expose] public section
 
@@ -200,9 +202,9 @@ theorem QpxRecorderResponse.PbModelAppend.wp_proof
        have hlen : (qpRrPropEnc h).length = qpRrPropSize h := by first | exact qpRrPropEnc_length _ | exact qpRrPropEnc_length _
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except? [Hwf, Hbl, hbnd, hk1, hlen, Hb2l, Hb3l, Hif]; word))
+       all_goals (try wp_auto))
   -- `M`
   all_goals first
     | (icases Hk with %Hpk
@@ -237,9 +239,9 @@ theorem QpxRecorderResponse.PbModelAppend.wp_proof
        have hlen : (qpRrPropEnc k).length = qpRrPropSize k := by first | exact qpRrPropEnc_length _ | exact qpRrPropEnc_length _
        simp only [List.length_append, hlen] at Hb4l Hb5l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except? [Hwf, Hbl, hbnd, hk2, hlen, Hb4l, Hb5l, Hif, hk1, Hb2l, Hb3l]; word))
+       all_goals (try wp_auto))
   -- `ClientBatchesNotFound`
   all_goals (try wp_auto)
   all_goals wp_if_destruct
@@ -427,9 +429,9 @@ theorem QpxRecorderResponse.PbModelAppend.wp_proofFail
        have hlen : (qpRrPropEnc h).length = qpRrPropSize h := by first | exact qpRrPropEnc_length _ | exact qpRrPropEnc_length _
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except? [Hwf, Hbl, hbnd, hk1, hlen, Hb2l, Hb3l, Hif]; word))
+       all_goals (try wp_auto))
   -- `M`
   all_goals first
     | (icases Hk with %Hpk
@@ -481,9 +483,9 @@ theorem QpxRecorderResponse.PbModelAppend.wp_proofFail
        have hlen : (qpRrPropEnc k).length = qpRrPropSize k := by first | exact qpRrPropEnc_length _ | exact qpRrPropEnc_length _
        simp only [List.length_append, hlen] at Hb4l Hb5l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except? [Hwf, Hbl, hbnd, hk2, hlen, Hb4l, Hb5l, Hif, hk1, Hb2l, Hb3l]; word))
+       all_goals (try wp_auto))
   -- `ClientBatchesNotFound`
   all_goals (try wp_auto)
   all_goals wp_if_destruct

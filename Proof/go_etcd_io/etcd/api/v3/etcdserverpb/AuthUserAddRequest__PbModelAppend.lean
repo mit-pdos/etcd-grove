@@ -16,6 +16,7 @@ public import Net.Spec.models_lab.pbcodec.AppendString
 public import Net.Spec.models_lab.pbcodec.ValidString
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Net.Proof.models_lab.pbcodec.WireDefs
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -217,7 +218,7 @@ theorem AuthUserAddRequest.PbModelAppend.wp_proof
       simp only [List.length_append, hlen] at Hb2l Hb3l
       wp_if_destruct
       all_goals first
-        | (exfalso; word)
+        | (exfalso; (clear_props_except [hbnd, Hwf, Hbl, hbnd', hk1, hlen, Hb2l, Hb3l, Hif]; word))
         | (try wp_auto
            wp_join_done
            iexists _
@@ -375,9 +376,9 @@ theorem AuthUserAddRequest.PbModelAppend.wp_proofFail
        have hlen : (userAddOptsEnc h).length = userAddOptsSize h := by exact userAddOptsEnc_length _
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except [Hwf, Hbl, hbnd, Hsl0, Hif, Hsl1, hk1, hlen, Hb2l, Hb3l]; word))
+       all_goals (try wp_auto))
   -- `HashedPassword` (valid UTF-8: the check passes)
   all_goals wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl2
   all_goals wp_if_destruct
