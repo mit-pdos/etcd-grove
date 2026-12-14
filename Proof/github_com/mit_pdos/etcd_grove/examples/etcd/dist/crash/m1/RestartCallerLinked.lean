@@ -32,8 +32,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.F
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartRtLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCommitWireLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterClaimRows
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBackend
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.New
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCaller.Results
 public import Proof.go_etcd_io.etcd.server.v3.storage.newBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.OpenBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend
@@ -1028,16 +1027,6 @@ variable [HasExt reflectExt] [HasExt idIssueExt]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [go_etcd_io.etcd.server.v3.storage.wal.walpb.Assumptions]
-
-theorem backend.wp_newBackendInGH :
-    backend.newBackend.specInGH (GF := GF) (hG := hG) :=
-  backend.newBackend.wp_proofInGH backend.wp_newBoltLoggerZap backend.BackendConfig.wp_mmapSize
-    backend.zap.wp_NewNop backend.zap.wp_String backend.zap.wp_Error backend.zap.Logger.wp_Panic
-    backend.wp_newBatchTxBuffered backend.backend.wp_runG bbolt.wp_Open
-
-theorem backend.wp_NewInGH :
-    backend.New.specInGH (GF := GF) (hG := hG) :=
-  backend.New.wp_proofInGH backend.wp_newBackendInGH
 
 theorem storage.wp_newBackendInGH :
     storage.newBackend.specInGH (GF := GF) (hG := hG) :=

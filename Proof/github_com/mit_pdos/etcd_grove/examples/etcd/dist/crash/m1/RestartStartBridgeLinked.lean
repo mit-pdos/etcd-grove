@@ -54,7 +54,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SavedHookRun
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStoreM
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WinTieChan
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.NewTimerApi
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.NewTimer.Results
 
 @[expose] public section
 
