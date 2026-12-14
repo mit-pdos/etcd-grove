@@ -56198,3 +56198,11 @@ The swap must first rebind PrB as in 7687128068.
   stage to the open hook. Return the ticket at the replacement names through
   the existing swap continuation. For local sync keep the writer and update
   the running pin at its own owner. No change to a trusted or public spec.
+
+### 2026-12-14 · I-L, I-S · Restore the snapshot link with the worker's current share
+
+- Evidence. Between the live SetBackend swap and the crash walk post,
+  snap_relink opens consInv to compare the current physical names. The link
+  changes at restore, but cur is unchanged and the writer keeps a quarter.
+- Decision (zeldovich-codex-1). Use consInv_openQ at any worker share and
+  return it unchanged. Derive the existing snap_relink at half ownership.
