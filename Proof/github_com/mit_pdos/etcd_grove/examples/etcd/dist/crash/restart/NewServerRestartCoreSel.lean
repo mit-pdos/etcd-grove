@@ -2373,12 +2373,15 @@ theorem NewServer.wp_proofRCoreSel
   -- (E3n) the construction's resource at the server's frozen hook, and (C1's A1) the token rights'
   -- empty authority
   ihave HABfi := authApplyResB_noAdmin M astl srvAuthSt0 d
-      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) RD hook (ρ.rd.kv.au = true) (by simp [Hau]) $$ [HAres HRD]
+      (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) RD hook (ρ.rd.kv.au = true) (by simp [Hau]) _ _ _ $$ [HAres HRD]
   · isplitl [HAres]
     · iExactEq HAres
       rfl
     -- (P6.2) the auth store's first reader ticket, the apply thread's (`Recover`'s at an install)
-    iapply authRdM_of $$ HRD
+    isplitl [HRD]
+    · iapply authRdM_of $$ HRD
+    -- I-A, I-L. Authenticate reads through the actual restart backend at srvPr.
+    iexact HB
   icases HABfi with ⟨HAresB, HFI⟩
   -- (m5a) the token rights at `.on γa` (`acTok`, the apply component's row), from the fresh-token
   -- authority (`srvTokRights_init`)
