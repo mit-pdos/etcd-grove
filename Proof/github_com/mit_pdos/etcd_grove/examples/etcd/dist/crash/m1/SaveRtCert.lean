@@ -1016,6 +1016,7 @@ theorem commit35_open (Hp : mvcc.api.persistent.law (GF := GF))
     (openSeedPr γr k0 π0 bk.γB) Lk q (uint.nat (metaIdx D)) (srvHk γr k0 (uint.nat π0.m0.1) bk.P) hz
   rw [show consInv (GF := GF) (γ.withPh π) TRow.triv Lk = consInv γ TRow.triv Lk from rfl] at law
   ihave #Hlaw := law $$ [$HL $Hb $Hi]
+  iapply cmtLastLawRLC_of_cmtLastLawR
   iExactEq Hlaw; rfl
 
 /-- End-to-end unchanged-index & raised-term confirmation:

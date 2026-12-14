@@ -159,6 +159,7 @@ theorem openCertB_bootOpenLaw (c : DataNU) (L : GooseLocalGS GF) (γd γf γc : 
     isplitl [HL0]
     · iexact HL0
     iintro !> -
+    iapply cmtLastLawRLC_of_cmtLastLawR
     iExactEq Hlaw; rfl
   iintro !> %γB Hls
   iapply srvPr_bootWin γr k0 π0.ls (rbData P D) hpre hc0 (bootWinOk_rbData_pre P hpreD)
@@ -221,6 +222,7 @@ theorem openCertB_bootOpenLawL (c : DataNU) (L : GooseLocalGS GF) (γd γf γc :
     isplitl [HL0]
     · iexact HL0
     iintro !> -
+    iapply cmtLastLawRLC_of_cmtLastLawR
     iExactEq Hlaw; rfl
   iintro !> %γB Hls
   iapply srvPr_bootWin γr k0 π0.ls (rbData P D) hpre hc0 (bootWinOk_rbData_pre P hpreD)

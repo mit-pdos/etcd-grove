@@ -1410,6 +1410,7 @@ theorem bootstrapBackend.wp_proofHard
       isplitr; · ipureintro; intro _; infer_instance
       isplitr; · ipureintro; exact ⟨fun _ => rfl, rfl, rfl, hm0, rfl, rfl⟩
       iintro !> -
+      iapply cmtLastLawRLC_of_cmtLastLawR
       iunfold cmtLastLawR
       iintro !> %Dl %Dn %S %X HK %hDn Ho - #Hh
       imod hard_obsInX_eq γ P hciK hPSB hPHB hclP D0 S m0 X $$ Ho Hh with ⟨Ho, %heq⟩
@@ -2181,6 +2182,7 @@ theorem bootstrapBackend.wp_proofHardPre
       isplitr; · ipureintro; intro _; infer_instance
       isplitr; · ipureintro; exact hpre
       iintro !> -
+      iapply cmtLastLawRLC_of_cmtLastLawR
       iexact Hcl
     isplitr; · itrivial
     isplitr; · ipureintro; exact hpre
