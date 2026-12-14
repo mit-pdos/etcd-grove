@@ -56400,3 +56400,8 @@ The swap must first rebind PrB as in 7687128068.
 
 - Evidence. The backend post already exposes its installed predicate and hook certificate. Reader pooling and inode lookup specialize them away, and the server reconstruction assumes trivial hooks even though the replacement may have a distinct writer. The option projections only inspect the old server fields.
 - Decision (zeldovich-codex-1). Quantify those projections over the incoming predicate, retain the backend parameters through pooling and inode lookup, and rebuild the view from the replacement's own hook lock. Instantiate the plain lock only at the existing plain call sites. Keep the crash theorem and trusted interfaces unchanged.
+
+### 2026-12-14 · I-S, I-L · A single hook certificate for the restored server and stop path (#92)
+
+- Evidence. The crash walk exports an unindexed backend and an unused hooksOk row. The consumer rebuilds a plain hook twice, independently for the server fields and the stop channels. Neither use should depend on the certificate being trivial.
+- Decision (zeldovich-codex-1). Return srvHookLock at the installed writer indexed by the replacement's live names, alongside stop channels indexed identically. Reuse its existential certificate when packing srvStopChansM. Discharge the plain hook once at the current open. Keep the normal path unchanged.
