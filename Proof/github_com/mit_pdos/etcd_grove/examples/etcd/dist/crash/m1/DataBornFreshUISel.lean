@@ -6,8 +6,9 @@ fresh walk (`bootstrap.wp_freshWalk`, generic in its `DataUI`) opens through `m1
 * `backendU … false`: the guarded handle `backendBSelG` at the writer link `Lk` (`⌜∃ lw γl, Lk = writerLink
   (srvLink γr.raft.raft lw) γr k0 γl⌝`, also in `openLinkU`); `backendU … true`: `backendBSel … true`, what
   `Finalize` releases the guard into (the guard ends at `Finalize`);
-* `openCertU`: `openCertB` (the torn first `Save`'s `bootstrapBackend(cfg, true)`, `walU.backendHard.spec`, opens through
-  it) with `openCertBSelG` (the guarded opener's certificate, for its stages `1 ≤ n`, an explicit input);
+* `openCertU`: `openCertBSelG` alone (the guarded opener's certificate, for its stages `1 ≤ n`, an explicit input; the
+  torn first `Save`'s `bootstrapBackend(cfg, true)` opens without `FDB`'s `openCertB`, over the self-contained guarded
+  boot, `X04.fresh_bhPre`);
 * `openLinkU`: `openLinkB` with the link the writer link at the read names (ledger "`bootFreshK.law` names the writer
   link": the law's premise, so the selected seam builds it from the law's `openLinkB`).
 Every other field is `FDB`'s.
@@ -68,7 +69,7 @@ def FDBSel (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IPro
     DataUI GF :=
   { FDB c img eqD p L WLb with
     backendU := fun γd bkl Lk γr k0 Ir cfg fin => backendUSel c img eqD p L WLb γd bkl Lk γr k0 Ir cfg fin
-    openCertU := fun γd => iprop(openCertB c L γd ∗ openCertBSelG c L γd)
+    openCertU := openCertBSelG c L
     openLinkU := openLinkSel c L
     openLinkU_persistent := openLinkSel_persistent c L }
 
