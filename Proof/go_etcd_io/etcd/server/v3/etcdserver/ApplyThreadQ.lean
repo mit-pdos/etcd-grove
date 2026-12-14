@@ -833,6 +833,66 @@ def bootBackendRowsRAtXQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     "Hpath" ∷ Hp ∗
     "#Hbfile" ∷ backend.bFile d.γB (config.backendPathOf cfg.DataDir'))
 
+/-- `skip_doneR` at any fraction `q` of `γ.cur` (agreement only: the thread's share is only compared
+with the invariant's, through `consInv_openQ`; `γ.cur` is never updated). `skip_doneR` is its instance
+at `q = 1/2` (`skip_doneR_of_Q`). -/
+theorem skip_doneRQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (i : w64)
+    (hp : s.pending = false) (_hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i) (Lk : TLink GF)
+    (R : IProp GF) (hL : lkStep γ Lk R s { s with p := i }) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ (□ Rw.IR s.eff s.p -∗ □ Rw.IR s.eff i) -∗ R -∗
+      applyThreadQ γ q s ={⊤}=∗ applyThreadQ γ q { s with p := i } := by
+  iintro #Hinv Hrow HR Hst
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  iunfold flightInv at Hrel
+  rw [hp]
+  ihave #Hir' := Hrow $$ Hir
+  icases Hrel with %Hok
+  imod ghostVar_update_halves { s with p := i } $$ Hst Hs with ⟨Hst, Hs⟩
+  imod hL $$ [$HR $HL] with HL
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γ l s ({ s with p := i }) mi w (Int.le_refl _) s.eff i ⟨rfl, rfl⟩
+    iframe Hci Hr Hir'
+    isplitl [HL]
+    · iexact HL
+    ileft
+    iunfold consInvAt
+    iframe Hfzt
+    iframe
+    iunfold flightInv
+    dsimp only
+    (try rw [hp])
+    ipureintro
+    refine ⟨Hmk, Hk0, Hw0, ?_⟩
+    unfold stOk at Hok ⊢
+    dsimp only
+    omega
+  imodintro
+  iunfold applyThreadQ
+  iframe Hcu
+  (try rw [hp])
+  iexact Hst
+
+/-- `skip_doneR` is `skip_doneRQ` at `q = 1/2` (`applyThreadQ_half` is `rfl`): no caller of the plain
+form changes. -/
+theorem skip_doneR_of_Q {Rw : TRow GF} (γ : ApplyNames) (s : ApplyState) (i : w64)
+    (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i) (Lk : TLink GF)
+    (R : IProp GF) (hL : lkStep γ Lk R s { s with p := i }) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ (□ Rw.IR s.eff s.p -∗ □ Rw.IR s.eff i) -∗ R -∗
+      applyThread γ s ={⊤}=∗ applyThread γ { s with p := i } :=
+  skip_doneRQ γ (1 : Qp).half s i hp hi hlt Lk R hL
+
 end coreQ
 
 end EtcdGrove
