@@ -248,7 +248,7 @@ theorem bootFreshK_sel [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
   letI : GooseLocalGS etcdDistGF := atCtx L
   have hW : bootstrap.specFresh (memberSel c d bl i a) L := fresh_walkSel c d bl i a L hL ht hb hCert hCertSel hCreate
   have hWl := fresh_walRows c d bl i a L hL
-  intro _ _ cfg U γ id ctxs N dir Lk γr k0 Ir img γsd γw γd γc γt γa γp γs d0 hcfg hdn hRcl hF hid hctx hdir hmem hLk
+  intro _ _ cfg U γ id ctxs N dir Lk γr k0 Ir img γsd γw γd γc γt γa γp γs d0 hcfg hdn hRcl hF hid hctx hdir hmem lw γl hLk
   subst hid hctx hdir
   obtain ⟨hcl0, hN, himg, hsd⟩ := hdn
   subst hN himg hsd
@@ -270,7 +270,7 @@ theorem bootFreshK_sel [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
   iapply wp_fupd
   iapply (hW cfg U _ (2 ^ 48 - 1) Lk γr k0 Ir γw γd γc γt γa γp γs d0 hcfg hRcl hF) $$ [Htok Hws Hds Hbp Hfg Hrauth HLB HIr]
   · iframe Hpkg Htok Hnet Hws Hds Hmi Hbp Hzlg Hfg Hro Hrauth Htp Hol HLB HIr
-    ipureintro; first | exact ⟨Hpure, Hvoff, hLk⟩ | exact ⟨Hpure, hLk, Hvoff⟩ | exact ⟨hLk, Hpure, Hvoff⟩
+    ipureintro; exact ⟨Hpure, Hvoff, ⟨lw, γl, hLk⟩⟩
   inext
   iintro %b %err ⟨Htok, Hpost⟩
   icases Hpost with (%Herr | ⟨%Herr, %bs, %sto, %bw, %bc, %bv, %bkl, %h, %ss, %be, Hb, Hsto, Hbw, Hbc, Hbv,

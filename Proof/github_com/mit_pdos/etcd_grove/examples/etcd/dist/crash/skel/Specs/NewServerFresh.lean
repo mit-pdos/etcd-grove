@@ -77,7 +77,15 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
     (Rc : GooseLocalGS GF → GName → GName → IProp GF)
     (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF) (L : GooseLocalGS GF)
     (qo : Option Qp := none)
-    (Ho : ApplyNames → FreshBackendHo GF := fun _ L => (R.FD L).backendHoU) : Prop :=
+    (Ho : ApplyNames → FreshBackendHo GF := fun _ L => (R.FD L).backendHoU)
+    -- (2026-12-14, #92 7694885888, 7698274624; ledger) CI, lock (indexed by cluster and `lw`), hook, meta-snapshot, and boot-cursor binder
+    (TMs : Cluster → GName → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      fun cl _ => @metaTMR _ _ _ _ _ cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (CIP : Cluster → GName → ApplyNames → GName → GName → w64 → w64 → w64 → IProp GF :=
+      fun cl _ _ => srvCIP cl)
+    (MSo : Option (Cluster → ApplyNames → IProp GF) := none)
+    (SelG : (GName → IProp GF) → IProp GF := fun k => k 0) : Prop :=
     -- (G2) `L` is a local instance (its type is a class): the heap's local state shadows it, so that the triple is at
     -- `hG`'s, not at `L`
     letI : GooseLocalGS GF := hG.goose_localGS
@@ -220,10 +228,13 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
             srvWatchBuilt srv E ∗
             -- (P0) the floor the store pins; the snapshot rows at the store's removal facts there
             (∃ γf : GName, (R.FD L).pinF γds γf ∗ dghostVar γil DFrac.discard true ∗
-            Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
-              γrn b (W64 0)
-              (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
-              (PrW := srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (qo := qo)) ∗
+            SelG (fun gBoot =>
+              Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+                γrn b (W64 0)
+                (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
+                (PrW := srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (qo := qo)
+                (TMs := TMs ρ.rd.raft.raft.cl ρ.lw) (HkS := HkS) (CIP := CIP ρ.rd.raft.raft.cl gBoot γA)
+                (MS := srvMetaSnapOpt ρ.rd.raft.raft.cl γA MSo))) ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗
@@ -245,7 +256,14 @@ back, the code's WAL half at `made`, and receipt 0. Proof-internal: no statement
 abbrev bootFreshK.law (L : GooseLocalGS GF)
     -- (I-R; D67 lead 12) the boot's meta-read mode (the core's `!au`; theorem A's first start: `true`)
     (rd : Bool := false) (qo : Option Qp := none)
-    (Ho : ApplyNames → FreshBackendHo GF := fun _ L => (R.FD L).backendHoU) : Prop :=
+    (Ho : ApplyNames → FreshBackendHo GF := fun _ L => (R.FD L).backendHoU)
+    -- (2026-12-14, #92 7694885888, 7698274624; ledger) lock (indexed by cluster and `lw`), CI, meta-snapshot, and boot-cursor binder
+    (TMs : Cluster → GName → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      fun cl _ => @metaTMR _ _ _ _ _ cl)
+    (CIP : Cluster → GName → ApplyNames → GName → GName → w64 → w64 → w64 → IProp GF :=
+      fun cl _ _ => srvCIP cl)
+    (MSo : Option (Cluster → ApplyNames → IProp GF) := none)
+    (SelG : (GName → IProp GF) → IProp GF := fun k => k 0) : Prop :=
   letI : GooseLocalGS GF := hG.goose_localGS
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
@@ -258,9 +276,10 @@ abbrev bootFreshK.law (L : GooseLocalGS GF)
   dir = bootGo.dir U cfg.InitialClusterToken' →
   -- (`bootOkK_of_partsF`'s) the bootstrap log's members the initial cluster's, and the walk's post gives the initial cluster accepted (`membersOk`)
   memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken' →
-  -- (I-L; W02 fresh walk, ledger "`bootFreshK.law` names the writer link") the caller's link is the server's writer link
-  -- at the read names (the core's `writerLink (srvLink γ ρ.lw) ρ.rd k0 γil`): the guarded selected opener is stated at it
-  (∃ lw γl : GName, Lk = writerLink (srvLink γr.raft.raft lw) γr k0 γl) →
+  -- (I-L; W02 fresh walk, ledger "`bootFreshK.law` names the writer link"; #92 7698274624) the caller's link is the
+  -- server's writer link at `(lw, γl)`: curried so `lw : GName` is bound at Type level for `TMs γ.cl lw` in `bootOkKP`
+  -- and `srvAlarmK`
+  ∀ (lw γl : GName), Lk = writerLink (srvLink γr.raft.raft lw) γr k0 γl →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ threadTok ∗
       (∃ H : http.HttpNet GF, bootNetOk H cfg U) ∗ (R.FW L).walProbeU γw ∗ (R.FD L).isDataStoreU γd ∗
@@ -278,13 +297,16 @@ abbrev bootFreshK.law (L : GooseLocalGS GF)
        -- program step supplies it (`wp_notCrashed_acc`)
        (notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
        ∃ (i0 : Fs.Ino) (h : WalH GF) (cid : w64) (γB : backend.BNames),
-        bootOkKP cfg γ id ctxs N dir b (some i0) γB (q := qo.getD (1 : Qp).half) (Lk := Lk) (Ir := Ir) (hw := some h) (rd := rd)
-          (Pr := fun γA => srvPr γr k0 γA.ph.ls)
-          -- (I-L, I-B; D67 lead 23, ledger) the open's hook certificate and its alarm observation, which gives the
-          -- backend handle's handover part (`dataU.serverRows.law`'s)
-          (X := fun γA d Hk => iprop(srvHkRow γA d.P γr k0 Hk ∗ ∃ bkl : Loc,
-            srvAlarmK γA d (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True)))) γr k0
-              (Ho γA L γd bkl Lk Ir cfg d.γB i0))) ∗
+        SelG (fun gBoot =>
+          bootOkKP cfg γ id ctxs N dir b (some i0) γB (q := qo.getD (1 : Qp).half) (Lk := Lk) (Ir := Ir) (hw := some h) (rd := rd)
+            (Pr := fun γA => srvPr γr k0 γA.ph.ls)
+            -- (I-L, I-B; D67 lead 23, ledger) the open's hook certificate and its alarm observation, which gives the
+            -- backend handle's handover part (`dataU.serverRows.law`'s)
+            (X := fun γA d Hk => iprop(srvHkRow γA d.P γr k0 Hk ∗ ∃ bkl : Loc,
+              srvAlarmK γA d (batchLockInv γA (TMs γ.cl lw γA.ph d.γB d.P (Ir d.γB) (fun _ => iprop(True)))) γr k0
+                (Ho γA L γd bkl Lk Ir cfg d.γB i0)))
+            (CIP := CIP γ.cl gBoot) (TM := TMs γ.cl lw)
+            (MSo := match MSo with | none => none | some MS => some (MS γ.cl))) ∗
         (R.FW L).walHistLendU γw h ∗ (R.FD L).isDataStoreO γd ∗
         -- (L6, L7: the vacuity audit) the WAL handle's handover part and the backend handle, for the handover at `Start`
         -- (D67 lead 23) the backend handle's part is `bootOkKP`'s row `X`, after the alarm observation
