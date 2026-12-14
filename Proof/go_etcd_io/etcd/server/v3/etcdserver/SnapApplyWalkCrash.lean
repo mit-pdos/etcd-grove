@@ -62,8 +62,10 @@ theorem dbLive_of_metaIs {D : backend.Data} {m : MetaCI} (h : metaIs D m) (h0 : 
 /-- **The pooled post at the mode tag** (`backend.newPostK_poolM` at `newPostKM … t`). -/
 theorem newPostK_poolT (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPset)
     (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data)
-    (t : Option Fs.Ino) :
-    backend.newPostKM γ P W Pk K b D t ⊢ |={E}=> backend.newPostKPM γ P W Pk K b D t ∗
+    (t : Option Fs.Ino)
+    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : backend.BNames → backend.Data → IProp GF := fun _ _ => iprop(True)) :
+    backend.newPostKM γ P W Pk K b D t Pr Hk ⊢ |={E}=> backend.newPostKPM γ P W Pk K b D t Pr Hk ∗
       backend.rbClaimToks γ P (fun _ => True) ∗ backend.rdTok γ P b ∗ backend.okCl γ P D := by
   unfold backend.newPostKM backend.newPostKPM
   iintro ⟨Hb, Hs, Hk, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, Htok, Hok⟩
@@ -72,8 +74,9 @@ theorem newPostK_poolT (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPset)
   iframe
 
 /-- **A crash-mode backend's stop channels hold its inode tag** (`bootRestartG.isStopChansM_tagIno`'s). -/
-theorem isStopChansM_tagIno' (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) :
-    backend.isStopChansM (GF := GF) γ P W Pk b t ⊢ backend.tagIno γ.db t := by
+theorem isStopChansM_tagIno' (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    backend.isStopChansM (GF := GF) γ P W Pk b t Pr ⊢ backend.tagIno γ.db t := by
   unfold backend.isStopChansM backend.isStopChansAtM backend.bModeTag
   iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
   iexact Ht

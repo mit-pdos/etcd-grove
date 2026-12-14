@@ -138,8 +138,9 @@ theorem srvRestOwnH_lens_cluster (M : auth.AuthMode) (γB : backend.BNames) (al 
 /-- The new options' logger is the server's, a zap logger (`srvFieldsAt`'s; premise-fixes-6: until
 then only not `nil`). -/
 theorem snap_lg_nn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (lg : Loc) (Lk : TLink GF) :
-    isServerM s γ ci TM E ρ γr (Lk := Lk) ∗ srvLgAddr s ↦□ lg ⊢ zapLoggerOk lg := by
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (lg : Loc) (Lk : TLink GF)
+    (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) ∗ srvLgAddr s ↦□ lg ⊢ zapLoggerOk lg := by
   iintro ⟨#HS, #Hlg⟩
   iunfold isServerM at HS
   icases HS with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
@@ -513,9 +514,10 @@ theorem snap_isRaftStatus
     (hLead : EtcdServer.Leader.spec (GF := GF) (hG := hG))
     (hTerm : EtcdServer.Term.spec (GF := GF) (hG := hG))
     (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
-    (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF) :
+    (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF)
+    (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr (Lk := Lk) ⊢
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) ⊢
     apply.isRaftStatus (interface.mkOk EtcdServer.ty.PointerType #s) := by
   iintro ⟨#Hpkg, #HS⟩
   iunfold isServerM at HS
@@ -548,9 +550,10 @@ theorem snap_isRaftStatus
 theorem snap_isSnapshotServer
     (hFS : EtcdServer.ForceSnapshot.spec (GF := GF) (hG := hG))
     (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
-    (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF) :
+    (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF)
+    (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr (Lk := Lk) ⊢
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) ⊢
     apply.isSnapshotServer (interface.mkOk EtcdServer.ty.PointerType #s) E.FS := by
   iintro ⟨#Hpkg, #HS⟩
   iunfold isServerM at HS

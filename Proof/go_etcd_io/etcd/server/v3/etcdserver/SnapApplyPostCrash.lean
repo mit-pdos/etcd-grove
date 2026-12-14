@@ -138,6 +138,8 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk Lk $$ []
   · iframe #
+    iapply srvHookLock_plain
+    iexact HB
   -- step 3: the new applier's options
   ihave #HsrvA := Hsrv
   iunfold isServerM at HsrvA
