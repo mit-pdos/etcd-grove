@@ -57001,6 +57001,17 @@ The swap must first rebind PrB as in 7687128068.
   Linking: `wp_runL_of_jobsF` (`StartLentLinked`, the lent run at any families, its jobs and laws as hypotheses) and
   `wp_runCrRestart` (`m1/RunCrRestartLinked`, at codex-1's restart instance, `IrB`/`QB` per tag). Not yet: `start.spec`
   builds `isServerRunCL` at the defaults, so `Start` at the instance needs `start.spec` at the families (next).
+- Amendment D1 run row at stop (2026-12-14, zeldovich-4; codex-1 #92 7711501315/7711945883). Defect: the stop proofs'
+  `hBeS : be ⊢ srvBeOwn` (above) is false at the installed/guarded `SnapshotRow` (its quarter is the timer's
+  `timerOwn`, returned only at `srvRetired ρ`). Change (proof theorems only; no spec text moves): `stop_cleanup_image`/
+  `stop_cleanup_crash` take, for `hBeS`, the row's quarter `rowOwn` (default `srvShareQ`), its view `hRowV : be ⊢
+  srvBeOwnLent ∗ ∃ d, tie ∗ inv shareN ∗ rowOwn E.γ d` (the `SnapshotRow.view` with its `carry` dropped; default
+  `srvBeOwn_stopView`) and, for the image, `hRowS : stopWith kv γ d P (rowOwn γ d ∗ mvccBackend γ srvWindowShare …)`
+  (default `srvStopWith_physical`, from the join, `persistent` and `mvccImage_stop` laws; at the installed row
+  `SnapshotRow.stopInstalled`). The stop takes the window share (`srvShare_lendThree`: the half, the share
+  invariant's quarter, the token) in place of the whole share: `Cleanup` and its census wand at `srvWindowShare`,
+  the image by `stopImageWith` at `rowOwn ∗ window`. `wp_runL_of_jobsF`/`wp_runCrRestart` pass the row's
+  `own`/`view`/stop law. Defaults unchanged.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
