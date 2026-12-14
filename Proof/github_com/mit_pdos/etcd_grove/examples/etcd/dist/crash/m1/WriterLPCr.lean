@@ -55,10 +55,10 @@ theorem crevOf_snoc_LP (γk : KVNames) (A : List EntryModel) (m : EntryModel) (r
     crevOf γk (A ++ [m]) = crevOf γk A := by
   rw [crevOf_snoc]
   unfold kvCrevEntry
-  rw [if_pos ht, if_neg hd, hdec]
+  rw [ite_eq_left ht, ite_eq_right hd, hdec]
   dsimp only
   unfold apply.dispatchCrev
-  rw [if_neg]
+  rw [ite_eq_right]
   rintro ⟨-, hc, -⟩
   rw [hl] at hc
   cases hc
@@ -216,5 +216,53 @@ theorem lpClose_crRow (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γw 
   imod (closeIdLP_crQ (qo.getD (1 : Qp).half) γ _ γr γw E k0 γil A m rfl hk' hlen' hid hiI hcr)
     $$ Hinv Hp Hb Hu H38 Hbw Hst with ⟨Hst, Htok, Hu, H38, Hbw⟩
   imodintro; iframe HTM Hbw Hst Htok Hu H38
+
+/-- **`lpCl_link`'s close at `crLink` through an accessor** (#92 7708563141, the form of `writerClusterCr_closeQ`'s
+`hTM`): any row `row` that lends `batchWrites` and takes it back (`withWrites_access`, `tmW` by `rfl`). -/
+theorem lpClose_crAcc (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+    (k0 : Nat) (γil : GName) (row : MetaCI → IProp GF)
+    (hrow : ∀ mm, row mm ⊢ batchWrites γw γ.ph.q γ.ph.m0.1 ∗ (batchWrites γw γ.ph.q γ.ph.m0.1 -∗ row mm))
+    (A : List EntryModel) (m : EntryModel) (st : ApplyState) (c : w64)
+    (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
+    (hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+      uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
+    (hk : keepsRestE m)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) (hcS : kvClaim γr.kv (A ++ [m]) = c + W64 1)
+    (hcr : crevOf γr.kv (A ++ [m]) = crevOf γr.kv A) :
+    iprop(inv applyN (consInv (GF := GF) γ TRow.triv (crLink γr γw k0 γil)) ∗ srvLatePub γw γr E ∗
+      srvRLogLb γr.raft (A ++ [m])) ⊢ ∀ mm, row mm -∗
+      unbumpWit γw -∗ dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) -∗
+      applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
+      row mm ∗
+      applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗ unbumpWit γw ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) := by
+  obtain ⟨-, hi, hlt, -, -⟩ := hpre
+  have hk' : uint.Z ({ st with k := m.index, pending := true } : ApplyState).k =
+      uint.Z ({ st with k := m.index, pending := true } : ApplyState).p + 1 := by
+    dsimp only; rw [hi] at hlt ⊢; word
+  have hlen' : uint.Z γr.raft.ai0 + A.length + 1 =
+      uint.Z ({ st with k := m.index, pending := true } : ApplyState).k := by dsimp only; omega
+  have hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A := by
+    obtain ⟨ht, hd, rq, hdec, h1, h2, h3, h4, h5⟩ := hk
+    exact noRestChange γr k0 A m rq ht hd hdec ⟨h1, h2, h3, h4, h5⟩
+  iintro ⟨#Hinv, #Hp, #Hb⟩ %mm HTM Hu H38 Hst
+  icases hrow mm $$ HTM with ⟨Hbw, Hback⟩
+  rw [applyThreadOpt_eq_Q, applyThreadOpt_eq_Q]
+  rw [← hcS]
+  imod (closeIdLP_crQ (qo.getD (1 : Qp).half) γ _ γr γw E k0 γil A m rfl hk' hlen' hid hiI hcr)
+    $$ Hinv Hp Hb Hu H38 Hbw Hst with ⟨Hst, Htok, Hu, H38, Hbw⟩
+  ihave HTM := Hback $$ Hbw
+  imodintro; iframe HTM Hst Htok Hu H38
+
+/-- `tmW`'s row has the accessor (`withWrites`'s). -/
+theorem tmW_access (γ : ApplyNames) (lw : GName) (TMs : TMFam GF) (γB : BNames) (P : BParams)
+    (Ir : IProp GF) (Q : w64 → IProp GF) (mm : MetaCI) :
+    tmW lw TMs γ.ph γB P Ir Q mm ⊢
+      batchWrites lw γ.ph.q γ.ph.m0.1 ∗ (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ tmW lw TMs γ.ph γB P Ir Q mm) := by
+  unfold tmW
+  iintro ⟨HTM, Hbw⟩
+  iframe Hbw
+  iintro Hbw
+  iframe HTM Hbw
 
 end Perennial.EtcdGrove.etcd_dist.Skel
