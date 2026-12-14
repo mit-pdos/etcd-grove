@@ -57314,3 +57314,7 @@ The swap must first rebind PrB as in 7687128068.
 
 - Before edits at c8a44faaab9. The source has no users of the new restart invariant outside RestartInterval2Linked. The isolated pre-edit walk under 191 imported axioms and etcd_robust.spec finds no affected names. The older overlay lacks the new restart module.
 - The prepublication observer pins quarters of the initial state, revision and claim. These must leave the invariant at publication. Permit an optional published arm storing the matching latePub and timer handles. Use the still-unpublished half to exclude a second handoff. Run the publication update with the prepublication namespace removed and applyN available. Keep the old no-publication case and do not change the backend contract.
+
+### 2026-12-14 · I-L · Keep reader stocks inside their owners (#92 7707017116)
+
+- The merged timer branch fails bounds-check --check with 398 against 377. One unused restart witness lemma exposes the backend's entire reader stock. It has no external references in Proof. Return a wand restoring newPostKMIn when the borrowed witness returns, keeping the reader stock inside the frame. The remaining 20 matches are the timer variants of the existing MVCC pool construction and storage bridge. Record the owning declarations alongside the existing constructor entries. Leave the baseline alone.
