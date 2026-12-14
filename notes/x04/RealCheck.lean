@@ -177,7 +177,7 @@ theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
   exact X04.fresh_linked_fdb c d bl i (inputs π bl c d i) (fun _ _ _ => rfl)
     (fun _ _ _ _ => rfl)
     Hd Hcls hb he hfips hs hCreate sorry sorry (fun _ _ _ _ => rfl)
-    rfl sorry sorry
+    rfl sorry crashCoreF_law_holds
 
 /-- W09/W10 (filled: `X04.start`, `start_of_E` at member-start's one-row `builtRE`). Link the common Start proof to
 the full post. -/
