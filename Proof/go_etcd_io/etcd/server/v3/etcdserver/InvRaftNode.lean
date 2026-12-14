@@ -2125,11 +2125,34 @@ def rnRtOk (γ : RNNames GF) (t : w64) (n : Nat) : IProp GF :=
     -- `prevHardSt` is the restored one): with the apply thread's mirror, a non-empty batch raises it
     -- to a nonzero term
     ⌜t = W64 0 → n = 0 ∨ γ.t0 ≠ W64 0⌝ ∗
-    (⌜t = W64 0⌝ ∨ ∃ c : w64, committedAtTerm γ.node.cl srvClusterN t c ∗ ⌜(n : Int) ≤ uint.Z c⌝ ∗ ⌜(γ.a0.length : Int) ≤ uint.Z c⌝ ∗ rnBatchSource γ t n))
+    -- I-L. Before the first new HardState, preserve the receive's receipt at
+    -- the restored term. Only a nonempty prefix needs an index certificate.
+    ((⌜t = W64 0⌝ ∗ (⌜n = 0⌝ ∨ ∃ c : w64, committedAtTerm γ.node.cl srvClusterN γ.t0 c ∗
+      ⌜(n : Int) ≤ uint.Z c⌝)) ∨
+      ∃ c : w64, committedAtTerm γ.node.cl srvClusterN t c ∗ ⌜(n : Int) ≤ uint.Z c⌝ ∗
+        ⌜(γ.a0.length : Int) ≤ uint.Z c⌝ ∗ rnBatchSource γ t n))
 
 instance rnRtOk_persistent (γ : RNNames GF) (t : w64) (n : Nat) :
     Persistent (rnRtOk (GF := GF) γ t n) := by
   unfold rnRtOk; infer_instance
+
+/-- I-L. The apply worker's mirror dominates the restored and incoming terms.
+Use its term witness to raise the receipt for the whole delivered prefix.
+The receipt at the mirror itself may cover a shorter prefix. -/
+theorem rnRtOk_cover (γ : RNNames GF) (rt mirror d : w64) (n : Nat) (hn : 0 < n)
+    (h0 : uint.Z γ.t0 ≤ uint.Z mirror) (hr : uint.Z rt ≤ uint.Z mirror) :
+    letI := srvStor (GF := GF) γ.node
+    rnRtOk γ rt n ∗ committedAtTerm γ.node.cl srvClusterN mirror d ⊢
+      ∃ c : w64, committedAtTerm γ.node.cl srvClusterN mirror c ∗ ⌜(n : Int) ≤ uint.Z c⌝ := by
+  letI := srvStor (GF := GF) γ.node
+  iintro ⟨#Hjob, #Hmirror⟩
+  iunfold rnRtOk at Hjob
+  icases Hjob with ⟨-, (⟨-, (%hz | ⟨%c, #Hc, %hb⟩)⟩ | ⟨%c, #Hc, %hb, -⟩)⟩
+  · exfalso; omega
+  · ihave #H := committedAtTerm_mono_term γ.node.cl srvClusterN γ.t0 mirror c d h0 $$ Hc Hmirror
+    iexists c; iframe H; ipureintro; exact hb
+  · ihave #H := committedAtTerm_mono_term γ.node.cl srvClusterN rt mirror c d hr $$ Hc Hmirror
+    iexists c; iframe H; ipureintro; exact hb
 
 /-- Before evaluating GetTerm the worker can retain a conditional index
 bound. Its first Go step discharges the storage tag's later modality. -/
@@ -2148,7 +2171,7 @@ theorem srv_merge_index (γ : RNNames GF) (rd : ReadNames) (pin : GName)
   by_cases he : q.st.msg.Term' = term
   · subst term
     iunfold rnRtOk at Hrt
-    icases Hrt with ⟨-, (%hzero | ⟨%c, -, -, -, #Hbatch⟩)⟩
+    icases Hrt with ⟨-, (⟨%hzero, -⟩ | ⟨%c, -, -, -, #Hbatch⟩)⟩
     · ihave %shape := sentMsg_shape γ.node.cl srvClusterN γ.id q.st $$ Hsent
       exact False.elim (shape.1.2.2.2.1 (by rw [ht]; exact msgSnap_not_termless) hzero)
     · ihave Hle := srv_snapshot_index_le γ rd pin q sv bound ht hs hb
@@ -2222,7 +2245,23 @@ theorem rnRtOk_of_hsC (γ : RNNames GF) (rt : w64) (L : List EntryModel) (p : Ha
   · iunfold rnRtOk
     isplitr
     · ipureintro; exact hz
-    ileft; ipureintro; exact h0
+    ileft
+    isplitr
+    · ipureintro; exact h0
+    by_cases hempty : (rnLogOf γ L).length = 0
+    · ileft; ipureintro; exact hempty
+    have ht : p.Term' = γ.t0 := by
+      rcases Hrt with h | ⟨-, h⟩
+      · exact absurd (h.symm.trans h0) (Hp.2 (by omega))
+      exact h
+    icases Hc with (%Hz | ⟨#Hcomm, -⟩)
+    · have hp := Hz.2
+      rw [Hz.1] at hp
+      have hj : uint.Z hsZero.Commit' = 0 := by simp
+      exfalso; omega
+    iright; iexists p.Commit'
+    rw [← ht]; iframe Hcomm
+    ipureintro; omega
   · have Hrt' : rt = p.Term' := by
       rcases Hrt with Hrt | ⟨Hz, -⟩
       · exact Hrt
