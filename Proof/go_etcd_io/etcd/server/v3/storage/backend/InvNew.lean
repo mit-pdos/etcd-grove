@@ -245,6 +245,32 @@ def newPostK (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc
 theorem newPostK_eq (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
     newPostK (GF := GF) γ P W Pk K b D = newPostKM γ P W Pk K b D none := rfl
 
+/-- (I-B, W06) **`newPostKM` preserving idle tracked-bucket ownership (`rbOwnIn`)**: exact twin of
+`newPostKM` keeping `rbOwnIn γ (fun _ => True) (rbData P D)` before weakening to `rbOwn` via
+`rbOwnIn_part` (`newPostKMIn_to_KM`), so restart callers can build `bootBackendNewIn` for
+`C12ReadTxReal` without modifying `newPostKM` or `newPostK`. -/
+def newPostKMIn (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
+    (t : Option Fs.Ino)
+    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
+    bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
+    rbOwnIn γ (fun _ => True) (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
+    dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True) ∗
+    okCl γ P D)
+
+theorem newPostKMIn_to_KM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
+    (t : Option Fs.Ino)
+    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) :
+    newPostKMIn (GF := GF) γ P W Pk K b D t Pr Hk ⊢ newPostKM γ P W Pk K b D t Pr Hk := by
+  unfold newPostKMIn newPostKM
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7⟩
+  iframe H1 H2 H3 H4 H5 H7
+  unfold rbOwn
+  iapply rbOwnIn_part
+  iexact H6
+
 /-- (G1 (β), the crash-mode `New`) **The record's handoff** from bbolt's `Open` to the backend's commit
 invariant: bbolt's crash record of the new database `γd`, file `i0`, at `(D, D)`, with the client's payload,
 from `Open`'s commit point (where its update allocates this invariant, inside `Open.spec`'s `COMM` at the holder `inv`) until

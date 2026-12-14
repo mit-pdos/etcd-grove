@@ -29,7 +29,8 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 /-- **The server's fields in the mode `on`** (`srvFieldsAt` at `false`): the wait in the mode
 (`waitInvM`, E3b: its results carry the auth layer's verdict). -/
 def srvFieldsAtM (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF := fun _ => iprop(True)) :
+    (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF := fun _ => iprop(True))
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     IProp GF :=
   iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
       srvWAddr s ↦□ v.w ∗ waitInvM v.w ρ E ∗
@@ -42,13 +43,13 @@ def srvFieldsAtM (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Met
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf ∗
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf PrW ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`InvLeasePrimary.lean`)
       srvLeaseClaimInv s E.γcl ρ.kv)
 
 instance srvFieldsAtM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) :
-    Persistent (srvFieldsAtM s γ ci cl TM E ρ v Pf) := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) (Pf : backend.Data → IProp GF) (PrW : GMap GoString backend.BktData → IProp GF) :
+    Persistent (srvFieldsAtM s γ ci cl TM E ρ v Pf PrW) := by
   unfold srvFieldsAtM; infer_instance
 
 /-- **The server's claim fields** (lease timing S5 stage B: `srvFieldsAtM`'s last conjunct). -/

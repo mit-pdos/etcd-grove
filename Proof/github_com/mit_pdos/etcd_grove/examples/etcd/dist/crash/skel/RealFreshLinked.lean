@@ -91,11 +91,11 @@ theorem freshRecv
     ImgR.freshRecv.spec (member c d bl i a) a.seams (memberDataNU c d bl i).γsd c (memberIdD d i) := by
   intro L r γw γds γc γmt γma γp γst γf hloc
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  haveI : ∀ j, Timeless (walLbF (GF := etcdDistGF) (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf j) :=
-    fun j => walLbF_timeless (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf j
+  haveI : ∀ j, Timeless (seamLbStar c d i L γf j) :=
+    fun j => seamLbStar_timeless c d i L γf j
   rw [hsd]
   have hFD : (member c d bl i a).FD L =
-      FDB (memberDataNU c d bl i) (image c d bl) sameImage ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L := rfl
+      FDB (memberDataNU c d bl i) (image c d bl) sameImage ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ L (seamLbStar c d i L) := rfl
   rw [hFD]
   dsimp only [FDB]
   iintro #Hmi #Hpin0 #Hav HO'
@@ -104,7 +104,7 @@ theorem freshRecv
   ihave %ef := bornPinD_agree (GF := etcdDistGF) γds γf γf' $$ Hpin0 Hpin'
   subst ef
   isplitr
-  · ihave HO2 : isDataStoreOB (memberDataNU c d bl i) (image c d bl) sameImage L γds $$ []
+  · ihave HO2 : isDataStoreOB (memberDataNU c d bl i) (image c d bl) sameImage L γds (seamLbStar c d i L) $$ []
     · iunfold isDataStoreOB
       iexists γf, g
       iframe Hpin' Hst Hdir
@@ -112,7 +112,7 @@ theorem freshRecv
     iexact HO2
   ihave #Hdir' := snapDirInvH_bare _ _ _ _ $$ Hdir
   ihave #Hr := recv_row (memberDataNU c d bl i) (image c d bl) sameImage L g γds γf
-    (walLbF (GF := etcdDistGF) (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf) { c.γ with reg := r }
+    (seamLbStar c d i L γf) { c.γ with reg := r }
     (RHf (G := G) (member c d bl i a) L γw γp γst) ((member c d bl i a).WH L γw) ((member c d bl i a).U L γw)
     (preFinB_U (GF := etcdDistGF) γds) (memberIdD d i) γw γc γmt γma 0 rfl hloc $$ [] Hav Hst Hdir'
   · iExactEq Hmi; rfl
@@ -149,7 +149,7 @@ theorem freshKeep_walCrash (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
         lendRecP (memberWalLoc (memberNameD d i)) γw h νk ∗
         -- (WAL lead 64) the floor's membership in the member's registry (`PinT`'s), for the conversions
         floorMem (memberDataNU c d bl i).γr γf)
-      iprop(token (GF := etcdDistGF) γK ∗ nodeCrashTok γn.cl (memberIdD d i) νk.x ∗ WalU.preW γw ∗
+      iprop(token (GF := etcdDistGF) γK ∗ nodeCrashTok γn.cl (memberIdD d i) νk.x ∗ WalU.preWT γw ∗
         monoNatAuthOwn (GF := etcdDistGF) (c.tornF (memberIdD d i)) 1 0) := by
   intro hcl hsd hmd hsl
   letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -238,13 +238,20 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     (hlb : ∀ L γf j, a.lb L γf j = walLbF (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j)
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
       codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h) :
-    ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd) := by
+    ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd)
+      (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) := by
   intro L γw γd γf γs h C hLc
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   have hE : (↑raftLendN : CoPset) ⊆ (⊤ \ ↑memberUN) \ ↑freshCellN := fun p hp =>
     Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hm =>
       ndot_ne_disjoint nroot (show "etcdRaftLend" ≠ "etcdMemberU" by decide) p ⟨hp, hm⟩⟩, fun hm =>
       ndot_ne_disjoint nroot (show "etcdRaftLend" ≠ "etcdFreshCell" by decide) p ⟨hp, hm⟩⟩
+  -- (WAL lead 26) the store's invariant, nested in the lender's for the view's release
+  have hE2 : (↑WalU.walStoreUN : CoPset) ⊆ ((⊤ \ ↑memberUN) \ ↑freshCellN) \ ↑raftLendN := fun p hp =>
+    Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full,
+      fun hm => ndot_ne_disjoint nroot (show "etcdWalStoreU" ≠ "etcdMemberU" by decide) p ⟨hp, hm⟩⟩, fun hm =>
+      ndot_ne_disjoint nroot (show "etcdWalStoreU" ≠ "etcdFreshCell" by decide) p ⟨hp, hm⟩⟩, fun hm =>
+      ndot_ne_disjoint nroot (show "etcdWalStoreU" ≠ "etcdRaftLend" by decide) p ⟨hp, hm⟩⟩
   iintro Hho Hpre - Hpin HRc Hrows Hwb HRH Hts #HnU Hlc
   ihave HRH' : memberRH (G := G) (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i)
       (memberDataNU c d bl i).γsd L γw γs $$ [HRH]
@@ -255,8 +262,11 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
   · iexfalso; iapply token_exclusive $$ Hts Hts2
   ihave HnU' : □ (WalU.walUnlentU (GF := etcdDistGF) γw -∗ False) $$ []
   · imodintro; iExactEq HnU; rfl
-  imod hoExtract L (memberWalLoc (memberNameD d i)) γn (memberIdD d i) γB γK γw x _ hE $$ Hlend HK HnU' Hlc
-    with ⟨HK, %νk, %wh, #Hd, #Hcl, #Hhd, %hrk, Hbk, %hmd, #Hrp⟩
+  ihave ⟨Hpre', Hfa⟩ : iprop(WalU.preW (GF := etcdDistGF) γw ∗
+      monoNatAuthOwn (GF := etcdDistGF) (c.tornF (memberIdD d i)) 1 0) $$ [Hpre]
+  · iExactEq Hpre; rfl
+  imod hoExtract L (memberWalLoc (memberNameD d i)) γn (memberIdD d i) γB γK γw x _ hE hE2 $$ Hlend HK HnU' Hpre' Hlc
+    with ⟨HK, Hpre, %νk, %wh, #Hd, #Hcl, #Hhd, %hrk, Hbk, %hmd, #Hrp, Hview⟩
   icases Hbk with ⟨%γg, #Hbk, %hsd'⟩
   ihave #HRc' : memberRc (G := G) (memberDataNU c d bl i).γsd L γw γf $$ [HRc]
   · iExactEq HRc; rfl
@@ -290,7 +300,7 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
           (fun γw γf νk => WalU.freshRecU (GF := etcdDistGF) γw (memberDataNU c d bl i).γsd γf νk)
           (memberSdL (G := G) (memberDataNU c d bl i).γsd L) γw νk.x ∗
         lendRecP (memberWalLoc (memberNameD d i)) γw wh νk ∗ floorMem (memberDataNU c d bl i).γr γf)
-  iexists iprop(token (GF := etcdDistGF) γK ∗ nodeCrashTok γn.cl (memberIdD d i) νk.x ∗ WalU.preW γw ∗
+  iexists iprop(token (GF := etcdDistGF) γK ∗ nodeCrashTok γn.cl (memberIdD d i) νk.x ∗ WalU.preWT γw ∗
     monoNatAuthOwn (GF := etcdDistGF) (c.tornF (memberIdD d i)) 1 0)
   isplitr
   · ipureintro
@@ -302,13 +312,8 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
     iexists γw, wh.md
     iframe Hhd
     ipureintro; exact hrk0
-  isplitl [HK Hnct Hpre]
-  · iframe HK Hnct
-    ihave ⟨Hpre, Hfa⟩ : iprop(WalU.PreW L γw ∗ monoNatAuthOwn (GF := etcdDistGF) (c.tornF (memberIdD d i)) 1 0)
-      $$ [Hpre]
-    · iExactEq Hpre; rfl
-    iframe Hfa
-    iExactEq Hpre; rfl
+  isplitl [HK Hnct Hpre Hfa]
+  · iframe HK Hnct Hpre Hfa
   isplitl [Hho]
   · ihave #Hcw : codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h $$ [Hho]
     · iunfold codeWFL
@@ -325,7 +330,14 @@ theorem walHandover (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
   ihave HR : memberRH (G := G) (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl (memberIdD d i)
       (memberDataNU c d bl i).γsd L γw γs $$ [Hts]
   · iunfold memberRH; iright; iexact Hts
-  iExactEq HR; rfl
+  isplitl [HR]
+  · iExactEq HR; rfl
+  -- (WAL lead 26) the released view, at the deposit the node's rows name (their lend record agrees with arm B's)
+  iintro %νk' %wh' #HRn
+  iunfold memberRn at HRn
+  icases HRn with ⟨-, -, -, #Hr'⟩
+  ihave Hv' := lendRecP_view L (memberWalLoc (memberNameD d i)) γw wh νk νk' $$ Hrp Hr' Hview
+  iExactEq Hv'; rfl
 
 /-- I-F, I-R, I-M. First start up to the actual handover, given this member’s bootstrap walk. -/
 theorem fresh_of_bootstrap [π : NetProtoGS]
@@ -336,8 +348,9 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       bootstrap.specFresh (member c d bl i a) L)
     (hDs : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (member c d bl i a) L)
-    (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd))
+      letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law (member c d bl i a) L true)
+    (hWh : ImgR.walHandover.spec (member c d bl i a) (memberRc (G := G) (memberDataNU c d bl i).γsd)
+      (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd))
     (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a) a.seams)
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;

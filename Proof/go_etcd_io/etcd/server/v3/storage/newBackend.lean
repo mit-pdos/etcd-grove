@@ -48,14 +48,48 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 
 set_option maxHeartbeats 8000000 in
-theorem storage.newBackend.wp_proof
+private theorem storage.newBackend.wp_proofAt
+    (NP : BNames → BParams → (BNames → IProp GF) → (BNames → IProp GF) → (BNames → IProp GF) →
+      Loc → Data → Option Fs.Ino → (BNames → GMap GoString BktData → IProp GF) → (BNames → Data → IProp GF) → IProp GF)
     (wp_DefaultBackendConfig : backend.DefaultBackendConfig.spec (GF := GF) (hG := hG))
     (wp_BackendPath : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_Int : zap.Int'.spec (GF := GF) (hG := hG))
     (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
-    (wp_New : backend.New.spec (GF := GF) (hG := hG)) :
-    storage.newBackend.spec (GF := GF) (hG := hG) := by
+    (wp_New : ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+        (cfg : go_etcd_io.etcd.server.v3.storage.backend.BackendConfig) (P : BParams)
+        (D : Data) (W Pk K : BNames → IProp GF)
+        (md : BModeF HasLC.hasLC GF) (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+        (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF),
+      {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+          zapLoggerOrNil cfg.Logger' ∗
+          newFileM cfg.Path' cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
+          ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
+            sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
+          hooksOk P W Pk cfg.Hooks' Pr Hk ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+          (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ ∗
+            kbIcMR P W Pk (md.at i0) γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
+          threadTok }}
+        (App (Val (@! go_etcd_io.etcd.server.v3.storage.backend.New)) (Val #cfg))
+      {{ (r : val), RET r;
+          (∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
+            ⌜r = #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)⌝ ∗ NP γ P W Pk K b D (md.at i0).tagOf Pr Hk ∗
+              hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ threadTok ∗
+              newOutM cfg.Path' γ P W Pk cfg.UnsafeNoFsync' Qo i0 md Pr Hk) ∨
+          ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }}) :
+    ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
+      (D : Data) (W Pk K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF)
+      (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+      (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+        newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
+        openPreR cfg h P D W Pk K md Pr Hk ∗ threadTok }}
+      (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.newBackend)) (Val #cfg)) (Val #h))
+    {{ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
+        RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
+        NP γ P W Pk K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b h ∗
+        bFile γ (config.backendPathOf cfg.DataDir') ∗
+        openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 md Pr Hk ∗ threadTok }} := by
   intro _ _ cfg h P D W Pk K md Qc Qo Pr Hk
   wp_start as ⟨Hfile, Hpre, Htok⟩
   iunfold openPreR at Hpre
@@ -154,6 +188,29 @@ theorem storage.newBackend.wp_proof
       iunfold newOutM at Hout
       iunfold openOutM
       iexact Hout
+
+theorem storage.newBackend.wp_proof
+    (wp_DefaultBackendConfig : backend.DefaultBackendConfig.spec (GF := GF) (hG := hG))
+    (wp_BackendPath : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (wp_Int : zap.Int'.spec (GF := GF) (hG := hG))
+    (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
+    (wp_New : backend.New.spec (GF := GF) (hG := hG)) :
+    storage.newBackend.spec (GF := GF) (hG := hG) :=
+  storage.newBackend.wp_proofAt (fun γ P W Pk K b D t Pr Hk => newPostKM γ P W Pk K b D t Pr Hk)
+    wp_DefaultBackendConfig wp_BackendPath wp_Info wp_Int wp_Duration wp_New
+
+/-- (I-B, W06) Proof of `storage.newBackend.specIn` preserving idle `rbOwnIn`. -/
+theorem storage.newBackend.wp_proofIn
+    (wp_DefaultBackendConfig : backend.DefaultBackendConfig.spec (GF := GF) (hG := hG))
+    (wp_BackendPath : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (wp_Int : zap.Int'.spec (GF := GF) (hG := hG))
+    (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
+    (wp_New : backend.New.specIn (GF := GF) (hG := hG)) :
+    storage.newBackend.specIn (GF := GF) (hG := hG) :=
+  storage.newBackend.wp_proofAt (fun γ P W Pk K b D t Pr Hk => newPostKMIn γ P W Pk K b D t Pr Hk)
+    wp_DefaultBackendConfig wp_BackendPath wp_Info wp_Int wp_Duration wp_New
 
 end proof
 

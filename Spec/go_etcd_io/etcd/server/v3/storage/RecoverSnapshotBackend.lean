@@ -395,6 +395,55 @@ theorem storage.RecoverSnapshotBackend.spec_of_Pr
   iapply HΦ
   iexact Hpost
 
+/-- (I-B, W06) `storage.RecoverSnapshotBackend.specPr` preserving idle `rbOwnIn` (`newPostKMIn`). -/
+abbrev storage.RecoverSnapshotBackend.specPrIn : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo sn mp hk : Loc) (dq dq' : DFrac)
+    (md : SnapshotMetadataM) (o : Option SnapMetaC) (beExist : Bool) (c : w64)
+    (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF)
+    (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
+    (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' Kr Rh : IProp GF)
+    (c1 : Qp) (s1 : Option Qp) (F : Fs.Ino → IProp GF)
+    (c2 : Qp) (s2 : Option Qp) (bm : Fs.Ino → BModeF HasLC.hasLC GF)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (Qr : Fs.Ino → IProp GF) (Tie : Data → Prop)
+    (Pr0 : GMap GoString BktData → IProp GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF),
+  cfg.DataDir'.length < 2 ^ 60 →
+  (o.map SnapMetaC.model).getD metaZero = md →
+  fracRest c1 s1 →
+  fracRest c2 s2 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ zapLoggerOk cfg.Logger' ∗
+      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
+      (if beExist then
+        iprop(isMetaBackend (rsbBe bo) E View RT BL ∗ RT ∗
+          □ (|={⊤,E}=> ∃ m : MetaCI, View m ∗ ⌜m.1 = c⌝ ∗ (View m ={E,⊤}=∗ True)))
+       else iprop(⌜c = W64 0⌝)) ∗ Rh ∗
+      (⌜uint.Z c < uint.Z md.Index'⌝ -∗ (if beExist then RT else iprop(True)) -∗ Rh -∗
+        rsbRecPreMQPr cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' c1 s1 F c2 s2 bm Qc Qo Qr Tie Pr0 Pr Hk ∗ Kr) ∗
+      □ (∀ D0 : Data, ⌜uint.Z c < uint.Z md.Index'⌝ -∗ bStopView γo P0 W0 Pk0 D0 ∗ Kr ={⊤}=∗
+          bStopView γo P0 W0 Pk0 D0 ∗ Kr ∗ ⌜Tie D0⌝) }}
+    (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.RecoverSnapshotBackend))
+      (Val #cfg)) (Val #(rsbBe bo))) (Val #sn)) (Val #beExist)) (Val #hk))
+  {{ (be err : GoInterface), RET (PairV #be #err);
+      sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOptCC mp dq' o ∗
+      ((⌜uint.Z md.Index' ≤ uint.Z c ∧ be = rsbBe bo ∧ err = GoInterface.nil⌝ ∗
+          (if beExist then RT else iprop(True)) ∗ Rh) ∨
+       (⌜uint.Z c < uint.Z md.Index'⌝ ∗ Y ∗ Kr ∗
+          (∃ D0 : Data, bStopView γo P0 W0 Pk0 D0 ∗ (bClosedM γo t D0 ∨ ⌜¬ dbCloseOk⌝)) ∗
+          ((⌜err = GoInterface.nil⌝ ∗ ∃ (is : Fs.Ino) (b : Loc) (γ : BNames) (i0 : Fs.Ino),
+              ⌜be = rsbBe b⌝ ∗ newPostKMIn γ P W Pk K b D ((bm is).at i0).tagOf Pr Hk ∗
+              hooksAt b (interface.mkOk (go.GoType.PointerType
+                go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
+              openOutM (config.backendPathOf cfg.DataDir') γ P W Pk cfg.UnsafeNoFsync' Qo i0 (bm is) Pr Hk ∗ R' ∗
+              bFile γ (config.backendPathOf cfg.DataDir') ∗
+              renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
+                (config.backendPathOf cfg.DataDir')) ∨
+           (⌜err ≠ GoInterface.nil ∧ be = GoInterface.nil ∧ ∃ ss : Loc,
+              ¬ (snap.dirReadOk ss ∧ renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
+                (config.backendPathOf cfg.DataDir'))⌝ ∗
+              (∃ js : Fs.Ino, snapHeldQ (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') c1 js F R') ∗
+              ∃ J : Fs.Ino, bPathQ γd (config.backendPathOf cfg.DataDir') c2 J)))) }}
+
 end spec
 
 end EtcdGrove

@@ -154,18 +154,93 @@ def link_pending(mod):
     return set(re.findall(r"^theorem ([\w.«»']+)", m.group(1), re.M)) if m else set()
 
 
+_LOCAL_DIRS_SET = frozenset(LOCAL_DIRS)
+_PART_ROOTS_SET = frozenset(PART_ROOTS)
+_NET_PART_RE = re.compile(r"Net\.(Code|GeneratedProof|TrustedCode|ManualProof|Spec|Proof)\.net\.")
+
+
+def _read_header_imports(path):
+    """Read local `import` targets from a `.lean` file's header (stopping at the first
+    declaration, instead of reading and regex-scanning the entire file)."""
+    res = []
+    try:
+        with open(path, encoding="utf-8") as f:
+            in_block = 0
+            for line in f:
+                s = line.lstrip()
+                if in_block:
+                    i = 0
+                    n = len(s)
+                    while i < n:
+                        if s.startswith("/-", i):
+                            in_block += 1
+                            i += 2
+                        elif s.startswith("-/", i):
+                            in_block -= 1
+                            i += 2
+                            if in_block == 0:
+                                s = s[i:].lstrip()
+                                break
+                        else:
+                            i += 1
+                    else:
+                        continue
+                if not s or s.startswith("--"):
+                    continue
+                if s.startswith("/-"):
+                    i = 0
+                    n = len(s)
+                    while i < n:
+                        if s.startswith("/-", i):
+                            in_block += 1
+                            i += 2
+                        elif s.startswith("-/", i):
+                            in_block -= 1
+                            i += 2
+                            if in_block == 0:
+                                s = s[i:].lstrip()
+                                break
+                        else:
+                            i += 1
+                    if in_block or not s or s.startswith("--"):
+                        continue
+                if s.startswith(("import ", "public ", "meta ", "private ", "prelude", "module")):
+                    m = IMPORT.match(line)
+                    if m:
+                        for tok in m.group(1).split():
+                            if tok.partition(".")[0] in _LOCAL_DIRS_SET:
+                                res.append(tok)
+                    continue
+                break
+    except OSError:
+        pass
+    return res
+
+
 def _imports(mod, memo={}):
     if mod not in memo:
-        try:
-            with open(path_of(mod), encoding="utf-8") as f:
-                text = f.read()
-        except OSError:
-            text = ""
-        memo[mod] = [
-            m for line in IMPORT.findall(text) for m in line.split()
-            if m.split(".")[0] in LOCAL_DIRS
-        ]
+        memo[mod] = _read_header_imports(path_of(mod))
     return memo[mod]
+
+
+def _prefetch_imports(mods):
+    """Populate `_imports`'s memo for the transitive local import closure of `mods` in parallel."""
+    memo = _imports.__defaults__[0]
+    seen = set(mods)
+    frontier = list(dict.fromkeys(mods))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=16) as ex:
+        while frontier:
+            todo = [m for m in frontier if m not in memo]
+            if todo:
+                for m, imps in zip(todo, ex.map(lambda x: _read_header_imports(path_of(x)), todo)):
+                    memo[m] = imps
+            next_frontier = []
+            for m in frontier:
+                for imp in memo.get(m, ()):
+                    if imp not in seen:
+                        seen.add(imp)
+                        next_frontier.append(imp)
+            frontier = next_frontier
 
 
 def _perennial_dir():
@@ -195,12 +270,20 @@ def _perennial_dir():
 PERENNIAL = _perennial_dir()
 
 
+_SHADOWS_MEMO = {}
+
+
 def shadows_perennial(mod):
     """Whether `mod` is this repository's translation `Code.<pkg>` of a package Perennial
     translates too (`Perennial.Code.<pkg>`): the two declare the same names, so no environment
     can hold both."""
-    return mod.startswith("Code.") and os.path.exists(
-        os.path.join(PERENNIAL, "Perennial", *mod.split(".")) + ".lean")
+    if not mod.startswith("Code."):
+        return False
+    res = _SHADOWS_MEMO.get(mod)
+    if res is None:
+        res = _SHADOWS_MEMO[mod] = os.path.exists(
+            os.path.join(PERENNIAL, "Perennial", *mod.split(".")) + ".lean")
+    return res
 
 
 # (net-swap, etcd-dist D2, 2026-11-22) the part `Net/`'s `net` is also the main tree's: its modules
@@ -227,32 +310,46 @@ def shared_net(m):
     return False
 
 
+_PARTS_REACHED_MEMO = {}
+
+
+def _parts_reached_set(mod, visiting):
+    res = _PARTS_REACHED_MEMO.get(mod)
+    if res is not None:
+        return res
+    r = set()
+    top = mod.partition(".")[0]
+    if top in _PART_ROOTS_SET and not shared_net(mod):
+        r.add(top)
+        # (etcd-safe-main, 2026-11-24) the part's own `net/http`, `net/textproto`, `net/rpc`
+        # declare the main tree's names: a root reaching the part only through other modules
+        # (the dist client's `lib/remote`) and the main tree's `net/http` runs apart from them
+        if _NET_PART_RE.match(mod):
+            r.add("Net.net")
+    if shadows_perennial(mod):
+        r.add(mod)
+    visiting.add(mod)
+    for imp in _imports(mod):
+        if imp not in visiting:
+            r |= _parts_reached_set(imp, visiting)
+    visiting.remove(mod)
+    res = frozenset(r)
+    _PARTS_REACHED_MEMO[mod] = res
+    return res
+
+
 def parts_reached(mod):
     """The part roots whose modules `mod` imports, transitively, and the local translations it
     imports that shadow Perennial's (`shadows_perennial`)."""
-    seen, todo, reached = set(), [mod], set()
-    while todo:
-        m = todo.pop()
-        if m in seen:
-            continue
-        seen.add(m)
-        if m.split(".")[0] in PART_ROOTS and not shared_net(m):
-            reached.add(m.split(".")[0])
-            # (etcd-safe-main, 2026-11-24) the part's own `net/http`, `net/textproto`, `net/rpc`
-            # declare the main tree's names: a root reaching the part only through other modules
-            # (the dist client's `lib/remote`) and the main tree's `net/http` runs apart from them
-            if re.match(r"Net\.(Code|GeneratedProof|TrustedCode|ManualProof|Spec|Proof)\.net\.", m):
-                reached.add("Net.net")
-        if shadows_perennial(m):
-            reached.add(m)
-        todo += _imports(m)
-    return tuple(sorted(reached))
+    return tuple(sorted(_parts_reached_set(mod, set())))
 
 
 def lean_runs():
     """The root modules in the groups `etc/tcb-report.lean` imports together."""
+    mods = root_modules()
+    _prefetch_imports(mods)
     runs = {}
-    for m in root_modules():
+    for m in mods:
         runs.setdefault(parts_reached(m), []).append(m)
     return [runs[k] for k in sorted(runs)]
 
@@ -316,6 +413,19 @@ def git_head():
     return r.stdout.strip() if r.returncode == 0 else "?"
 
 
+_NATIVE_EXTERN_RE = re.compile(
+    r"-- NATIVE_EXTERN_BEGIN\b.*?-- NATIVE_EXTERN_END", re.S
+)
+_NATIVE_EXTERN_STUB = (
+    '@[extern "tcb_collect_const"]\n'
+    'opaque cCollectConst (type : @& Expr) (val? : @& Option Expr)\n'
+    '    (checkProj : Bool) (clsName : @& Name) (projIdx : @& Nat) :\n'
+    '    Array Name × Bool × Nat\n'
+    '@[extern "tcb_expr_used_consts"]\n'
+    'opaque cExprUsedConsts (e : @& Expr) : Array Name'
+)
+
+
 def lean_script(script, env=None):
     """The command that runs the Lean script `script` (`etc/<name>.lean`, a `main` importing
     only Lean's own modules) under `lake env`: a native build of it, else `lean --run script`.
@@ -331,33 +441,57 @@ def lean_script(script, env=None):
     env = env or dict(os.environ, PATH=os.path.expanduser("~/.elan/bin") + os.pathsep
                       + os.environ.get("PATH", ""))
     src = os.path.join(ROOT, script)
+    stem = os.path.splitext(os.path.basename(script))[0]
+    walk_c = os.path.join(os.path.dirname(src), f"{stem}-walk.c")
+    extra_c = [walk_c] if os.path.exists(walk_c) else []
 
-    def out(*cmd):
-        r = subprocess.run(lake("env", *cmd), cwd=ROOT, env=env, capture_output=True, text=True,
-                           check=False)
+    def out(*cmd, use_lake=False, cwd=ROOT):
+        full = lake("env", *cmd) if use_lake else list(cmd)
+        r = subprocess.run(full, cwd=cwd, env=env, capture_output=True, text=True, check=False)
         return r.returncode, r.stdout.strip(), r.stderr.strip()
     try:
         rc1, ver, _ = out("lean", "--version")
         rc2, prefix, _ = out("lean", "--print-prefix")
         if rc1 or rc2:
+            rc1, ver, _ = out("lean", "--version", use_lake=True)
+            rc2, prefix, _ = out("lean", "--print-prefix", use_lake=True)
+        if rc1 or rc2:
             raise OSError("lean --version / --print-prefix failed")
         with open(src, "rb") as f:
-            key = hashlib.sha256(f.read() + b"\0" + ver.encode() + b"\0" + prefix.encode()).hexdigest()
+            src_bytes = f.read()
+        h = hashlib.sha256(src_bytes + b"\0" + ver.encode() + b"\0" + prefix.encode())
+        for cf in extra_c:
+            with open(cf, "rb") as f:
+                h.update(b"\0" + f.read())
+        key = h.hexdigest()
         d = os.path.join(ROOT, ".lake", "lean-scripts")
-        exe = os.path.join(d, f"{os.path.splitext(os.path.basename(script))[0]}-{key[:16]}")
+        exe = os.path.join(d, f"{stem}-{key[:16]}")
         if not os.path.exists(exe):
             os.makedirs(d, exist_ok=True)
             tmp = tempfile.mkdtemp(dir=d, prefix=".build-")
             try:
                 c = os.path.join(tmp, "main.c")
-                rc, _, err = out("lean", "-c", c, src)
+                lean_in = src
+                lean_cwd = ROOT
+                if extra_c:
+                    text = src_bytes.decode("utf-8")
+                    patched, nsub = _NATIVE_EXTERN_RE.subn(_NATIVE_EXTERN_STUB, text, count=1)
+                    if nsub == 1:
+                        lean_in = os.path.join(tmp, "main.lean")
+                        with open(lean_in, "w", encoding="utf-8") as f:
+                            f.write(patched)
+                        lean_cwd = tmp
+                    else:
+                        extra_c = []
+                lean_bin = os.path.join(prefix, "bin", "lean")
+                rc, _, err = out(lean_bin, "-c", c, lean_in, cwd=lean_cwd)
                 if rc:
                     raise OSError(f"lean -c: {err[-500:]}")
                 lib = os.path.join(prefix, "lib", "lean")
                 r = subprocess.run([os.path.join(prefix, "bin", "leanc"), "-O3", "-o",
-                                    os.path.join(tmp, "exe"), c, f"-L{lib}", "-lleanshared",
-                                    f"-Wl,-rpath,{lib}"], cwd=ROOT, env=env, capture_output=True,
-                                   text=True, check=False)
+                                    os.path.join(tmp, "exe"), c, *extra_c, f"-L{lib}",
+                                    "-lleanshared", f"-Wl,-rpath,{lib}"],
+                                   cwd=ROOT, env=env, capture_output=True, text=True, check=False)
                 if r.returncode:
                     raise OSError(f"leanc: {r.stderr.strip()[-500:]}")
                 os.replace(os.path.join(tmp, "exe"), exe)
@@ -394,14 +528,52 @@ def check_built(prog, env):
              f"(exit {r.returncode}):\n" + "\n".join(out.splitlines()[-20:]))
 
 
-def run_groups(fn, groups, size=len):
+def _avail_mem_bytes():
+    """Available memory for sizing parallel `tcb-report.lean` lanes: min of `/proc/meminfo`'s
+    `MemAvailable` and cgroup v2 `memory.max` (if bounded)."""
+    avail = None
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    avail = int(line.split()[1]) * 1024
+                    break
+    except (OSError, ValueError):
+        pass
+    for cg in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
+        try:
+            with open(cg, encoding="utf-8") as f:
+                val = f.read().strip()
+            if val.isdigit():
+                lim = int(val)
+                if 0 < lim < (1 << 50):
+                    avail = lim if avail is None else min(avail, lim)
+                    break
+        except (OSError, ValueError):
+            pass
+    return avail
+
+
+def _tcb_default_jobs():
+    """Default parallel lanes for `etc/tcb-report.lean` when `$TCB_JOBS` is unset: 2 on small
+    machines (largest group ~20 GiB + 1 small group ~6 GiB), scaling up to 6 when plenty of
+    memory and cores are available."""
+    avail = _avail_mem_bytes()
+    cpus = os.cpu_count() or 4
+    if avail is None:
+        return 2
+    # Reserve 22 GiB for the largest group + 6 GiB per extra concurrent small group.
+    by_mem = 1 + max(1, (avail - (22 << 30)) // (6 << 30))
+    by_cpu = max(2, cpus // 4)
+    return max(2, min(6, by_mem, by_cpu))
+
+
+def run_groups(fn, groups, size=len, default_jobs=2):
     """`[fn(g) for g in groups]`, computed in parallel lanes: the groups' Lean runs are
     independent (each imports its own modules and reads only the `.olean`s), so the result is
-    the same as one after another. `$TCB_JOBS` lanes (default 2), the largest group first: the
-    examples' group (107 roots, 18.5 GiB, 8 of a run's 11 minutes, 2026-11-17) in one lane, the
-    others one after another in the other (none above 7 GiB), so the peak memory is about the
-    largest two groups' and the wall time the largest group's."""
-    jobs = max(1, int(os.environ.get("TCB_JOBS") or 2))
+    the same as one after another. `$TCB_JOBS` lanes (default `default_jobs`), the largest group
+    first."""
+    jobs = max(1, int(os.environ.get("TCB_JOBS") or default_jobs))
     order = sorted(range(len(groups)), key=lambda i: -size(groups[i]))
     out = [None] * len(groups)
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as ex:
@@ -412,9 +584,25 @@ def run_groups(fn, groups, size=len):
 
 
 TCB_CACHE_VERSION = "tcb-report-cache 3"  # 3: the closure from the .ileans
-TCB_CACHE_SCRIPTS = ("tcb-report.lean", "proof_roots.py", "goose.py", "lean_cache.py")
+TCB_CACHE_SCRIPTS = ("tcb-report.lean", "tcb-report-walk.c", "proof_roots.py", "goose.py", "lean_cache.py")
 TCB_CACHE_MAX_BYTES = 40 << 30  # the largest group's entry is 560 MB
 TCB_GROUP_LINE = b'{"t":"group"}\n'
+
+
+def _lake_env(env):
+    """Capture `lake env`'s environment once so each group runs `script` directly instead of
+    invoking `lake` per group."""
+    r = subprocess.run(
+        lake("env", sys.executable, "-c",
+             "import json, os; print(json.dumps(dict(os.environ)))"),
+        cwd=ROOT, env=env, capture_output=True, text=True, check=False,
+    )
+    if r.returncode == 0 and r.stdout.strip():
+        try:
+            return json.loads(r.stdout)
+        except ValueError:
+            pass
+    return None
 
 
 def _complete(body):
@@ -432,8 +620,13 @@ def run(json_path, prog):
     in the groups' order, so the JSON is the same as run one after another."""
     env = dict(os.environ)
     env["PATH"] = os.path.expanduser("~/.elan/bin") + os.pathsep + env.get("PATH", "")
-    check_built(prog, env)
-    runs = lean_runs()
+    # Overlap read-only `lean_runs()` and `lean_script()` with `check_built` (`lake build --no-build`).
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as prep:
+        fut_runs = prep.submit(lean_runs)
+        fut_script = prep.submit(lean_script, "etc/tcb-report.lean", env)
+        check_built(prog, env)
+        runs = fut_runs.result()
+        script = fut_script.result()
     # this process's own temporary files (two runs in one worktree, as `etc/gates.sh`'s collection
     # and errorf-wrap checks after a failed trust-base check, truncated and removed each other's,
     # 2026-12-06); each group's output is read back through the file object its run wrote, so a
@@ -441,7 +634,8 @@ def run(json_path, prog):
     tmp = f"{json_path}.tmp.{os.getpid()}"
     outs = [f"{tmp}.{i}" for i in range(len(runs))]
     files = [None] * len(runs)
-    script = lean_script("etc/tcb-report.lean", env)
+    tcb_a = tcb_args()
+    run_env = _lake_env(env)
 
     # a group's output from the cache (etc/lean_cache.py: keyed by everything the run can read,
     # its whole import closure's `.olean`s with their proofs, `.olean.private`, among it), when
@@ -451,9 +645,11 @@ def run(json_path, prog):
     if cache_dir:
         import lean_cache
         try:
+            lp = run_env.get("LEAN_PATH") if run_env is not None else None
             ctx = lean_cache.KeyContext(env, TCB_CACHE_VERSION, TCB_CACHE_SCRIPTS, ("TCB_",),
-                                        os.path.join(ROOT, ".lake", "tcb-report-hashes.json"))
-            keys = [k for k, _ in ctx.keys([([*tcb_args(), *mods], mods) for mods in runs])]
+                                        os.path.join(ROOT, ".lake", "tcb-report-hashes.json"),
+                                        lean_path=lp)
+            keys = [k for k, _ in ctx.keys([([*tcb_a, *mods], mods) for mods in runs])]
         except lean_cache.NoCache as e:
             print(f"{prog}: not using the cache: {e}", file=sys.stderr)
             ctx = None
@@ -470,9 +666,10 @@ def run(json_path, prog):
                 return "hit"
         t0 = time.monotonic()
         files[i] = f = open(outs[i], "w+b")
+        cmd = [*script, *tcb_a, *runs[i]] if run_env is not None else lake("env", *script, *tcb_a, *runs[i])
         rc = subprocess.run(
-            lake("env", *script, *tcb_args(), *runs[i]),
-            cwd=ROOT, stdout=f, env=env, check=False,
+            cmd,
+            cwd=ROOT, stdout=f, env=run_env if run_env is not None else env, check=False,
         ).returncode
         print(f"{prog}: Lean run of {len(runs[i])} root modules ({runs[i][0]}, ...): "
               f"{time.monotonic() - t0:.0f}s", file=sys.stderr)
@@ -485,7 +682,7 @@ def run(json_path, prog):
                 return "incomplete"
             if ctx is not None:
                 try:
-                    same = ctx.key([*tcb_args(), *runs[i]], runs[i])[0] == keys[i]
+                    same = ctx.key([*tcb_a, *runs[i]], runs[i])[0] == keys[i]
                 except lean_cache.NoCache:
                     same = False
                 if same:  # nothing rebuilt during the run
@@ -494,7 +691,8 @@ def run(json_path, prog):
         return rc
 
     try:
-        codes = run_groups(one, list(range(len(runs))), size=lambda i: len(runs[i]))
+        codes = run_groups(one, list(range(len(runs))), size=lambda i: len(runs[i]),
+                           default_jobs=_tcb_default_jobs())
         hits = codes.count("hit")
         codes = [0 if c == "hit" else c for c in codes]
         if ctx is not None:
@@ -556,25 +754,49 @@ def _names(objs):
     out, group = [], []
 
     def flush():
-        ax = {o["i"]: o["name"] for o in group if o["t"] == "axiom"}
-        df = {o["i"]: o["name"] for o in group if o["t"] == "def"}
-        oq = {o["i"]: o["name"] for o in group if o["t"] == "opaque"}
-        dh = {o["i"]: o["name"] for o in group if o["t"] == "dh"}
+        if not group:
+            return
+        ax, df, oq, dh = {}, {}, {}, {}
         for o in group:
-            if o["t"] == "root":
-                o["axioms"] = [ax[i] if isinstance(i, int) else i for i in o["axioms"]]
-                o["defs"] = [df[i] if isinstance(i, int) else i for i in o["defs"]]
-                o["opaques"] = [oq[i] if isinstance(i, int) else i for i in o.get("opaques", [])]
-            if o["t"] == "dh":
-                o["d"] = [dh[i] for i in o["d"]]
-            if o["t"] in ("axiom", "def", "opaque", "dh"):
-                o.pop("i", None)
+            t = o["t"]
+            if t == "axiom":
+                ax[o.pop("i", None)] = o["name"]
+            elif t == "def":
+                df[o.pop("i", None)] = o["name"]
+            elif t == "opaque":
+                oq[o.pop("i", None)] = o["name"]
+            elif t == "dh":
+                dh[o.pop("i", None)] = o["name"]
+        ax_get = ax.__getitem__
+        df_get = df.__getitem__
+        oq_get = oq.__getitem__
+        dh_get = dh.__getitem__
+        for o in group:
+            t = o["t"]
+            if t == "root":
+                xs = o["axioms"]
+                if xs and type(xs[0]) is int:
+                    o["axioms"] = list(map(ax_get, xs))
+                xs = o["defs"]
+                if xs and type(xs[0]) is int:
+                    o["defs"] = list(map(df_get, xs)) if df else []
+                xs = o.get("opaques")
+                if xs:
+                    if type(xs[0]) is int:
+                        o["opaques"] = list(map(oq_get, xs))
+                else:
+                    o["opaques"] = []
+            elif t == "dh":
+                xs = o["d"]
+                if xs:
+                    o["d"] = list(map(dh_get, xs))
             out.append(o)
         group.clear()
     for o in objs:
-        if o["t"] == "group":
+        t = o["t"]
+        if t == "group":
             flush()
-        elif o["t"] == "meta":
+        elif t == "meta":
             out.append(o)
         else:
             group.append(o)
@@ -582,13 +804,18 @@ def _names(objs):
     return out
 
 
-def load(json_path, prog, reuse):
+def load(json_path, prog, reuse, skip_types=()):
     """The objects of `json_path`, after (re)computing it unless `reuse` and it is of the
     current root modules."""
     if not (reuse and os.path.exists(json_path)):
         run(json_path, prog)
+    loads = json.loads
+    skip_prefixes = tuple(f'{{"t":"{t}"' for t in skip_types)
     with open(json_path, encoding="utf-8") as f:
-        objs = [json.loads(line) for line in f if line.strip()]
+        if skip_prefixes:
+            objs = [loads(line) for line in f if line.strip() and not line.startswith(skip_prefixes)]
+        else:
+            objs = [loads(line) for line in f if line.strip()]
     meta = objs[0] if objs and objs[0]["t"] == "meta" else None
     objs = _names(objs)
     want = root_modules()

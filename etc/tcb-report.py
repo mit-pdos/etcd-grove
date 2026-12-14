@@ -134,10 +134,12 @@ import proof_roots  # noqa: E402  (etc/proof_roots.py: the root modules, running
 NS = proof_roots.namespace()
 # The modules of linked results (each states `T.wp_M : T.M.spec`): every `Link.lean`
 # under `Proof/` (and a part's `<root>/Proof/`).
-LINKS = tuple(proof_roots.link_modules())
+LINKS = frozenset(proof_roots.link_modules())
 # This repository's specs and proofs: `Spec/`, `Proof/`, and the parts'.
 PROJECT_DIRS = proof_roots.PROJECT_DIRS
 PROJECT_MODS = proof_roots.PROJECT_MODS
+
+_PRIVATE_RE = re.compile(r"_private\.(?:[^.]+\.)*?0\.(.*)$")
 
 # Source constructs that weaken what the kernel checks.
 RISKY = [
@@ -153,9 +155,10 @@ RISKY = [
 
 def short(n):
     # a private name is `_private.<module>.0.<name>`
-    m = re.match(r"_private\.(?:[^.]+\.)*?0\.(.*)$", n)
-    if m:
-        n = m.group(1)
+    if n.startswith("_private."):
+        m = _PRIVATE_RE.match(n)
+        if m:
+            n = m.group(1)
     return n.removeprefix(NS)
 
 
@@ -207,16 +210,31 @@ def fp_diff(old, new, n):
             sorted(b.keys() - a.keys()), sorted(a.keys() - b.keys()))
 
 
+def _load_dh_graph(json_path):
+    """Read only the `group` and `dh` lines of `json_path` and build its `dh_graph`."""
+    loads = json.loads
+    objs = []
+    with open(json_path, encoding="utf-8") as f:
+        for line in f:
+            if line.startswith(('{"t":"group"', '{"t":"dh"')):
+                objs.append(loads(line))
+    return dh_graph(proof_roots._names(objs))
+
+
 def fp_explainer(axioms, graph, prev_json):
     """`check`'s `explain`: for a changed `axiom X` entry with the baseline's fingerprint, the
     constants whose hash changed since the previous run (`prev_json`, read once if needed),
-    when that run had the baseline's fingerprint; else why not."""
+    when that run had the baseline's fingerprint; else why not. `graph` may be a `dh_graph` dict
+    or the path to the current JSON (loaded lazily only if a fingerprint actually changed)."""
     full = collections.defaultdict(list)
     for n in axioms:
         full[short(n)].append(n)
     prev = []
+    cur_graph = [] if isinstance(graph, str) else [graph]
 
     def explain(k, base_fp):
+        if not cur_graph:
+            cur_graph.append(_load_dh_graph(graph))
         if not prev:
             objs = []
             if os.path.exists(prev_json):
@@ -228,6 +246,7 @@ def fp_explainer(axioms, graph, prev_json):
                     pax.setdefault(o["name"], []).append(o)
             prev.append((pax, dh_graph(objs)))
         pax, pg = prev[0]
+        cg = cur_graph[0]
         names = full.get(k.split()[1], [])
         olds = [n for n in names if n in pax
                 and ",".join(sorted({o.get("dfp") for o in pax[n]} - {None, ""})) == base_fp]
@@ -236,7 +255,7 @@ def fp_explainer(axioms, graph, prev_json):
                     f"definitions ({proof_roots.shown(prev_json)})")
         ch, new, gone = set(), set(), set()
         for n in olds:
-            c, a, r = fp_diff(pg, graph, n)
+            c, a, r = fp_diff(pg, cg, n)
             ch.update(c)
             new.update(a)
             gone.update(r)
@@ -284,38 +303,61 @@ def git(*args):
         return ""
 
 
+_RISKY_RE = [(re.compile(pat), what) for pat, what in RISKY]
+_RISKY_TOKENS = ("unsafe", "opaque", "extern", "native_decide", "implemented_by",
+                 "skipKernelTC", "ReduceBool")
+
+
 def scan_sources():
     hits = []
+    tokens = _RISKY_TOKENS
     for dp, _, fs in (w for d in PROJECT_DIRS for w in os.walk(os.path.join(ROOT, d))):
         for f in fs:
             if not f.endswith(".lean"):
                 continue
             p = os.path.join(dp, f)
+            text = read(p)
+            if not any(tok in text for tok in tokens):
+                continue
             in_comment = 0
-            for i, line in enumerate(read(p).splitlines(), 1):
-                code = line
-                # drop block and line comments (good enough for these keywords)
-                out = ""
-                j = 0
-                while j < len(code):
-                    if in_comment:
-                        k = code.find("-/", j)
-                        if k < 0:
-                            j = len(code)
+            rel_p = None
+            for i, line in enumerate(text.splitlines(), 1):
+                if not in_comment and "/-" not in line:
+                    k = line.find("--")
+                    out = line if k < 0 else line[:k]
+                else:
+                    # drop block and line comments (good enough for these keywords)
+                    parts = []
+                    j = 0
+                    n = len(line)
+                    while j < n:
+                        if in_comment:
+                            k = line.find("-/", j)
+                            if k < 0:
+                                j = n
+                            else:
+                                in_comment -= 1
+                                j = k + 2
                         else:
-                            in_comment -= 1
-                            j = k + 2
-                    elif code.startswith("/-", j):
-                        in_comment += 1
-                        j += 2
-                    elif code.startswith("--", j):
-                        break
-                    else:
-                        out += code[j]
-                        j += 1
-                for pat, what in RISKY:
-                    if re.search(pat, out):
-                        hits.append((what, os.path.relpath(p, ROOT), i))
+                            k_blk = line.find("/-", j)
+                            k_ln = line.find("--", j)
+                            if k_blk < 0 and k_ln < 0:
+                                parts.append(line[j:])
+                                break
+                            if k_ln >= 0 and (k_blk < 0 or k_ln < k_blk):
+                                parts.append(line[j:k_ln])
+                                break
+                            parts.append(line[j:k_blk])
+                            in_comment += 1
+                            j = k_blk + 2
+                    out = "".join(parts)
+                if not any(tok in out for tok in tokens):
+                    continue
+                for rx, what in _RISKY_RE:
+                    if rx.search(out):
+                        if rel_p is None:
+                            rel_p = os.path.relpath(p, ROOT)
+                        hits.append((what, rel_p, i))
     return hits
 
 
@@ -376,8 +418,7 @@ ENTRY_KINDS = ("axiom ", "sorry ", "opaque ") + CRIT_KINDS
 def name_ends_with(pat, name):
     """Whether the components of `name` end with those of `pat` (etc/tcb-report.lean's
     `nameEndsWith`)."""
-    p, n = pat.split("."), name.split(".")
-    return len(p) <= len(n) and n[len(n) - len(p):] == p
+    return name == pat or name.endswith("." + pat)
 
 
 def criterion(coll, sel, axioms):
@@ -698,6 +739,39 @@ SELFTEST_FP_EXPLAIN = {"axDeep": "changed: bodyDef", "axInd": "changed: Box",
                        "axStmt": "changed: axStmt"}
 
 
+# SCC cycle cases in `closure`: an inductive -> constructor -> constructor's type -> inductive
+# cycle must propagate axioms and `sorry`s to every member of the SCC regardless of DFS visit
+# order (several inductive names cover both hash-sorted and traversal-ordered dependency lists).
+SELFTEST_CYC_SRC = """
+namespace Perennial.EtcdGrove
+axiom cycAx : True
+def cycD : Prop := cycAx = cycAx
+inductive CycS1 : Prop where | mk : cycD → CycS1
+inductive CycS2 : Prop where | mk : cycD → CycS2
+inductive CycS3 : Prop where | mk : cycD → CycS3
+theorem t1_1 : True := (fun _ : CycS1 => True.intro) (CycS1.mk rfl)
+theorem t2_1 : CycS1 → CycS1 := id
+theorem t1_2 : True := (fun _ : CycS2 => True.intro) (CycS2.mk rfl)
+theorem t2_2 : CycS2 → CycS2 := id
+theorem t1_3 : True := (fun _ : CycS3 => True.intro) (CycS3.mk rfl)
+theorem t2_3 : CycS3 → CycS3 := id
+def cycSorryD : Prop := sorry
+inductive CycSr1 : Prop where | mk : cycSorryD → CycSr1
+inductive CycSr2 : Prop where | mk : cycSorryD → CycSr2
+theorem ts1_1 : True := (fun _ : CycSr1 => True.intro) (CycSr1.mk sorry)
+theorem ts2_1 : CycSr1 → CycSr1 := id
+theorem ts1_2 : True := (fun _ : CycSr2 => True.intro) (CycSr2.mk sorry)
+theorem ts2_2 : CycSr2 → CycSr2 := id
+mutual
+  inductive CycMA : Prop where | a : CycMB → CycMA
+  inductive CycMB : Prop where | b : cycD → CycMA → CycMB
+end
+theorem tm1 : True := (fun _ : CycMA => True.intro) (CycMA.a (CycMB.b rfl (sorry : CycMA)))
+theorem tm2 : CycMA → CycMA := id
+end Perennial.EtcdGrove
+"""
+
+
 def selftest():
     import contextlib
     import io
@@ -742,8 +816,9 @@ def selftest():
             return {short(x.split("\t")[1]): x.split("\t")[2]
                     for x in r.stdout.splitlines() if x.startswith("axiom\t")}
 
+        tcb_cmd = proof_roots.lean_script("etc/tcb-report.lean", env)
         compile_mods(SELFTEST_MODS, build)
-        r = subprocess.run(["lean", "--run", os.path.join(ROOT, "etc", "tcb-report.lean"),
+        r = subprocess.run([*tcb_cmd,
                             "--part=Prt", *(f"--local={x}" for x in
                                             ("Code", "TrustedCode", "Proof", "Prt")),
                             *(f"--require={x}" for x in SELFTEST_REQUIRE),
@@ -835,7 +910,7 @@ def selftest():
             b = os.path.join(tmp, f"fp{i}")
             compile_mods({"Proof.Fp": SELFTEST_FP_SRC.format(*a),
                           "Proof.FpLink": SELFTEST_FP_LINK}, b)
-            r = subprocess.run(["lean", "--run", os.path.join(ROOT, "etc", "tcb-report.lean"),
+            r = subprocess.run([*tcb_cmd,
                                 "--local=Proof", "Proof.FpLink"],
                                cwd=ROOT, env=env, capture_output=True, text=True)
             if r.returncode:
@@ -899,6 +974,24 @@ def selftest():
                 st = check(coll, ents[1], kept, [], {}, False)
             if st != 1 or out.getvalue().count("no fingerprint recorded") != len(ents[1]):
                 fails.append(f"--check on name-only axiom lines: exit {st}, {out.getvalue()!r}")
+        # SCC cycles: inductive -> constructor -> type -> inductive propagates axioms and sorries
+        b = os.path.join(tmp, "cyc")
+        compile_mods({"Proof.Cyc": SELFTEST_CYC_SRC}, b)
+        r = subprocess.run([*tcb_cmd, "--local=Proof", "Proof.Cyc"],
+                           cwd=ROOT, env=env, capture_output=True, text=True)
+        if r.returncode:
+            sys.exit(f"tcb selftest: etc/tcb-report.lean (cyc): {r.stderr}")
+        cyc_objs = proof_roots._names([json.loads(x) for x in r.stdout.splitlines()
+                                       if x.startswith("{")])
+        cyc_roots = {short(o["name"]): o for o in cyc_objs if o["t"] == "root"}
+        for rn in ("t1_1", "t2_1", "t1_2", "t2_2", "t1_3", "t2_3", "tm2"):
+            got_ax = {short(x) for x in cyc_roots.get(rn, {}).get("axioms", [])}
+            if "cycAx" not in got_ax:
+                fails.append(f"SCC cycle {rn}: missing cycAx (got {sorted(got_ax)})")
+        for rn in ("ts2_1", "ts2_2"):
+            got_sr = {short(x) for x in cyc_roots.get(rn, {}).get("sorries", [])}
+            if "cycSorryD" not in got_sr:
+                fails.append(f"SCC cycle {rn}: missing sorry cycSorryD (got {sorted(got_sr)})")
     finally:
         shutil.rmtree(tmp)
     for x in fails:
@@ -935,21 +1028,17 @@ def main():
     # per module, and `at_(...)` picks the one of a root's own module, else of its part
     # (a part's root, the plain `Proof.*`), never across parts. The baseline's
     # `axiom X` lines are by (short) name, so such an axiom is one line.
-    roots, axioms, sorries, defs, opaques, dh_objs = {}, {}, {}, {}, {}, []
-    for o in proof_roots.load(args.json, "tcb", args.reuse):
-        if o["t"] == "root":
+    roots, axioms, sorries, defs, opaques = {}, {}, {}, {}, {}
+    skip_types = ("dh", "def", "errorf") if (args.check and not args.collection and not args.roots) else ("dh", "errorf")
+    tables = {"axiom": axioms, "sorry": sorries, "def": defs, "opaque": opaques}
+    for o in proof_roots.load(args.json, "tcb", args.reuse, skip_types=skip_types):
+        t = o["t"]
+        if t == "root":
             roots[(o["module"], o["name"])] = o
-        elif o["t"] == "errorf":
-            continue  # etc/errorf-wrap-check.py's
-        elif o["t"] == "dh":
-            dh_objs.append(o)
         else:
             # one record per declaring module (a module Lean ran in several groups
             # reports its declarations once per group)
-            recs = {"axiom": axioms, "sorry": sorries, "def": defs,
-                    "opaque": opaques}[o["t"]].setdefault(
-                o["name"], []
-            )
+            recs = tables[t].setdefault(o["name"], [])
             if all(x["module"] != o["module"] for x in recs):
                 recs.append(o)
     roots_by_name = collections.defaultdict(list)
@@ -957,7 +1046,7 @@ def main():
         roots_by_name[r["name"]].append(r)
 
     def part(m):
-        top = m.split(".")[0]
+        top = m.partition(".")[0]
         return "" if top in ("Proof", "Spec") else top
 
     def at_(table, module, name):
@@ -969,18 +1058,24 @@ def main():
         for o in recs:
             if o["module"] == module:
                 return o
+        pm = part(module)
         for o in recs:
-            if part(o["module"]) == part(module):
+            if part(o["module"]) == pm:
                 return o
         return recs[0]
 
     def used_by(r, u):
         """The root `u` (a name in `r["uses"]`) as `r` sees it: in `r`'s own module, else
         in a module of the same part."""
-        if (r["module"], u) in roots:
-            return roots[(r["module"], u)]
-        same = [o for o in roots_by_name.get(u, []) if part(o["module"]) == part(r["module"])]
-        return same[0] if same else None
+        rm = r["module"]
+        hit = roots.get((rm, u))
+        if hit is not None:
+            return hit
+        pm = part(rm)
+        for o in roots_by_name.get(u, ()):
+            if part(o["module"]) == pm:
+                return o
+        return None
 
     used = {(o["module"], o["name"])
             for r in roots.values() for u in r["uses"] for o in [used_by(r, u)] if o}
@@ -988,62 +1083,69 @@ def main():
         (r for k, r in roots.items() if k not in used),
         key=lambda r: (r["module"] not in LINKS, r["module"], short(r["name"])),
     )
-    # a definition as the exported root naming it sees it
-    trusted_defs = {}
-    for r in exported:
-        for d in r["defs"]:
-            if d in defs:
-                trusted_defs.setdefault(d, at_(defs, r["module"], d))
-    trusted_defs = dict(sorted(trusted_defs.items()))
 
-    def nlines(d):
-        o = trusted_defs[d]
-        return o["endLine"] - o["line"] + 1
-
-    def is_project(n):
-        return n in axioms and all(o["module"].startswith(PROJECT_MODS) for o in axioms[n])
-
-    proj_ax = sorted(n for n in axioms if is_project(n))
+    proj_ax = sorted(n for n, os_ in axioms.items()
+                     if all(o["module"].startswith(PROJECT_MODS) for o in os_))
+    proj_ax_set = frozenset(proj_ax)
+    is_project = proj_ax_set.__contains__
     lean_ax = [n for n in LEAN_AX if n in axioms]
     fw_ax = sorted(
-        n for n in axioms if not is_project(n) and n not in LEAN_AX and n != "sorryAx"
+        n for n in axioms if n not in proj_ax_set and n not in LEAN_AX and n != "sorryAx"
     )
+    fw_ax_set = frozenset(fw_ax)
 
     users = collections.defaultdict(list)  # axiom/sorry -> the (module, name) of its roots
     op_users = collections.defaultdict(list)  # opaque -> the (module, name) of its roots
-    for k, r in roots.items():
-        for a in r["axioms"]:
-            users[a].append(k)
-        for s in r["sorries"]:
-            users[s].append(k)
-        for o in r["opaques"]:
-            op_users[o].append(k)
+    if not args.check:
+        for k, r in roots.items():
+            for a in r["axioms"]:
+                users[a].append(k)
+            for s in r["sorries"]:
+                users[s].append(k)
+            for o in r["opaques"]:
+                op_users[o].append(k)
     # the trust base's opaques: the exported results' (their statements' and their axioms':
     # an internal result's statement is checked by the proof using it)
     proj_op = sorted({o for r in exported for o in r["opaques"]})
 
-    explain = fp_explainer(axioms, dh_graph(dh_objs), proof_roots.prev_path(args.json))
+    explain = fp_explainer(axioms, args.json, proof_roots.prev_path(args.json))
 
     def entries(axs, srs, ops=()):
         return sorted([f"axiom {short(n)} {fingerprint(axioms, n)}" for n in axs]
                       + [f"sorry {short(n)}" for n in srs] + [f"opaque {short(n)}" for n in ops])
 
+    root_keys = None
+    if args.collection or args.roots:
+        root_keys = [
+            (k, r, short(r["name"]), mod_path(r["module"]),
+             spec_file(r, defs, at_) if r["module"] in LINKS else "")
+            for k, r in roots.items()
+        ]
+
     # --roots/--collection: what a collection of roots rests on
     def selection(pats, coll_file, coll, ax_pats=None):
         sel = []
+        seen_k = set()
         for p in pats:
-            hit = [r for r in roots.values() if matches(r, p, defs, at_)]
-            if not hit:
+            search = re.compile(p).search
+            found = False
+            for k, r, k0, k1, k2 in root_keys:
+                if search(k0) or search(k1) or (k2 and search(k2)):
+                    found = True
+                    if k not in seen_k:
+                        seen_k.add(k)
+                        sel.append(r)
+            if not found:
                 sys.exit(f"tcb: no root matches {p!r}")
-            sel += [r for r in hit if r not in sel]
         sel.sort(key=lambda r: short(r["name"]))
         sel_ax = sorted({a for r in sel for a in r["axioms"] if is_project(a)})
         sel_sr = sorted({x for r in sel for x in r["sorries"]})
         sel_op = sorted({o for r in sel for o in r["opaques"]})
         if ax_pats:  # the collection's `axioms PATTERN` lines: only the matching declarations
+            ax_rxs = [re.compile(p) for p in ax_pats]
             def wanted(n, table):
                 keys = [short(n)] + [mod_path(o["module"]) for o in table.get(n, [])]
-                return any(re.search(p, k) for p in ax_pats for k in keys)
+                return any(rx.search(k) for rx in ax_rxs for k in keys)
             sel_ax = [n for n in sel_ax if wanted(n, axioms)]
             sel_sr = [n for n in sel_sr if wanted(n, sorries)]
             sel_op = [n for n in sel_op if wanted(n, opaques)]
@@ -1099,6 +1201,19 @@ def main():
                 "(etc/tcb-report.py --check --update)."]
         return check(BASELINE, entries(proj_ax, sorries, proj_op), kept, sorries, sorries,
                      args.update, explain)
+
+    # a definition as the exported root naming it sees it
+    trusted_defs = {}
+    for r in exported:
+        rm = r["module"]
+        for d in r["defs"]:
+            if d not in trusted_defs and d in defs:
+                trusted_defs[d] = at_(defs, rm, d)
+    trusted_defs = dict(sorted(trusted_defs.items()))
+
+    def nlines(d):
+        o = trusted_defs[d]
+        return o["endLine"] - o["line"] + 1
 
     out = []
     w = out.append
@@ -1160,7 +1275,7 @@ def main():
     for r in exported:
         sr = ", ".join(f"`{short(x)}`" for x in r["sorries"]) or "none"
         pa = sum(1 for a in r["axioms"] if is_project(a))
-        fa = sum(1 for a in r["axioms"] if a in fw_ax)
+        fa = sum(1 for a in r["axioms"] if a in fw_ax_set)
         where = (
             f"`{spec_file(r, defs, at_)}`"
             if r["module"] in LINKS
@@ -1171,7 +1286,7 @@ def main():
         1
         for r in roots.values()
         if not r["sorries"]
-        and not any(is_project(a) or a in fw_ax for a in r["axioms"])
+        and not any(is_project(a) or a in fw_ax_set for a in r["axioms"])
     )
     w(
         f"\nOf all {len(roots)} roots (internal ones included), {clean} depend on Lean's "

@@ -105,17 +105,18 @@ instance srvAtomicsC_persistent (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr :
 /-- **The apply thread's view of the server** (`isServerM`'s). -/
 def isServerC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) : IProp GF :=
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk ∗
-    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v) ∗
+    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v (PrW := PrW)) ∗
     srvAtomicsC C s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
     -- (no-mode N3 m5a) `isServerM`'s: auth on
     ⌜E.authMode.isOn = true⌝)
 
 instance isServerC_persistent (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF) :
-    Persistent (isServerC C s γ ci TM E ρ γr Lk) := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF) (PrW : GMap GoString backend.BktData → IProp GF) :
+    Persistent (isServerC C s γ ci TM E ρ γr Lk PrW) := by
   unfold isServerC; infer_instance
 
 /-- **The apply thread's resources when `start` begins** (`applyBuilt` off, `applyBuiltOn` on,
@@ -124,7 +125,7 @@ def applyBuiltC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     (E : apply.AEnv GF) (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (lw : GName) : IProp GF :=
   iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool),
     -- (AR-9, 2026-12-02) loaded (`loopOkL`: a first start's `bootstrapBackend` loads the index)
-    applyThread γ st₀ ∗ ⌜loopOkL γ st₀ ai₀ ∧ c₀ = ciEff γ st₀.k⌝ ∗ applyBackend γ ci b ∗
+    applyThread γ st₀ ∗ ⌜loopOkL γ st₀ ai₀ ∧ c₀ = ciEff γ st₀.k⌝ ∗ applyBackend γ ci b ∗ ⌜srvBeTie E b⌝ ∗
     ciApplying ci a t ∗
     -- (keepfix (c)) the apply thread's mirror of the raft term field: 0 on a first start (`applyBuilt`'s)
     ciRaftTerm γ.ci (W64 0) ∗
@@ -171,7 +172,7 @@ def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
   iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool) (g₀ : w64) (sa₀ : auth.AuthState),
     applyThread γ st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
-    applyBackend γ ci b ∗ ciApplying ci a t ∗
+    applyBackend γ ci b ∗ ⌜srvBeTie E b⌝ ∗ ciApplying ci a t ∗
     -- (keepfix (c), step 1, (i)) the apply thread's mirror of the raft term field (the boot seed; step 2 adds
     -- its certificate); (T3, 2026-11-28) not `0` when the restored raft term `rt₀` is not
     (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝) ∗
@@ -332,7 +333,7 @@ def srvRestartAtR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInte
   iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool) (g₀ : w64) (sa₀ : auth.AuthState),
     applyThread γ st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
-    applyBackend γ ci b ∗ ciApplying ci a t ∗
+    applyBackend γ ci b ∗ ⌜srvBeTie E b⌝ ∗ ciApplying ci a t ∗
     (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVC C s E γw γ lw x₀ sa₀ ∗
@@ -512,8 +513,9 @@ theorem srvAtomicsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
 
 theorem isServerM_C (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) ⊣⊢ isServerC C s γ ci TM E ρ γr Lk := by
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ⊣⊢ isServerC C s γ ci TM E ρ γr Lk PrW := by
   unfold isServerM isServerC
   constructor
   · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb⟩
@@ -543,21 +545,25 @@ theorem applyBuiltOn_C (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci : 
   simp only [← hT, ← kvAuthM_eq]
   dsimp only [AuthC.isOn, kvAuthM]
   constructor
-  · iintro ⟨%st₀, %a, %t, %f, Hth, %Hok, Hbe, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, ⟨%ua, Hua, Hub, Hfor, Hakv⟩, Hra,
+  · iintro ⟨%st₀, %a, %t, %f, Hth, %Hok, Hbe, %Hbt, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, ⟨%ua, Hua, Hub, Hfor, Hakv⟩, Hra,
       Har, Hrdat, Hao, Hal, Hkr, Hrest, Hap, Hfs, Htok⟩
     iexists st₀, a, t, f
     iframe Hth Hbe Hca Hrt Hlg Hbm Hrdk Hbo Hra Hrdat Hao Hal Hrest Hap Hfs Htok
     isplitr
     · ipureintro; exact Hok
+    isplitr
+    · ipureintro; exact Hbt
     isplitl [Hua Hub Har Hfor Hakv]
     · iexists ua; iframe Hua Hub Har Hfor Hakv
     iapply (kvRunM_nil_on γr ai₀ c₀ x₀).1 $$ Hkr
-  · iintro ⟨%st₀, %a, %t, %f, Hth, %Hok, Hbe, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, ⟨%ua, Hua, ⟨Hub, Har⟩, Hfor, Hakv⟩,
+  · iintro ⟨%st₀, %a, %t, %f, Hth, %Hok, Hbe, %Hbt, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, ⟨%ua, Hua, ⟨Hub, Har⟩, Hfor, Hakv⟩,
       Hra, Hrdat, Hao, Hal, Hkr, Hrest, Hap, Hfs, Htok⟩
     iexists st₀, a, t, f
     iframe Hth Hbe Hca Hrt Hlg Hbm Hrdk Hbo Hra Har Hrdat Hao Hal Hrest Hap Hfs Htok
     isplitr
     · ipureintro; exact Hok
+    isplitr
+    · ipureintro; exact Hbt
     isplitl [Hua Hub Hfor Hakv]
     · iexists ua; iframe Hua Hub Hfor Hakv
     iapply (kvRunM_nil_on γr ai₀ c₀ x₀).2 $$ Hkr
@@ -586,7 +592,7 @@ theorem applyBuiltR_first (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b 
       applyBuiltR C s γ ci b E γr (γr.raft.raft.boot.length) ai₀ c₀ x₀ [] ai₀ (W64 0) lw := by
   iintro H
   iunfold applyBuiltC at H
-  icases H with ⟨%st₀, %a, %t, %f, Hth, %Hok, Hbe, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, Hua, Hra, Hrd, Hao,
+  icases H with ⟨%st₀, %a, %t, %f, Hth, %Hok, Hbe, %Hbt, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, Hua, Hra, Hrd, Hao,
     Hal, Hkr, Hrest, Hap, Hfs, Htok⟩
   iunfold applyBuiltR
   iexists st₀, a, t, f, ai₀, srvAuthSt0
@@ -596,6 +602,8 @@ theorem applyBuiltR_first (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b 
   isplitr
   · ipureintro
     exact ⟨loopOk_of_L Hok.1, by rw [← hc]; exact Hok.2, by simp⟩
+  isplitr
+  · ipureintro; exact Hbt
   iapply (ciLoadSup_of_loaded _ _ _ Hok.1.2.2)
 
 /-- **A first start's construction conjuncts give the built restart form** at `P = []` (restart S4):
@@ -853,21 +861,22 @@ theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ai : w64) (A : List EntryModel)
     (x : apply.ApplyKV) (sa : auth.AuthState) (D : backend.Data) (hC : E.authMode = C.mode)
     (hlen : uint.Z ai = A.length) (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []])
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗
       ⌜∃ r, acImg C sa r ∧ ∀ n, acBkts C n → D.lookup n = r.lookup n⌝ ∗
-      isServerM s γ ci TM E ρ γr (Lk := Lk) ∗
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ∗
       kvAppliedM γr.raft γr.kv A x sa ⊢
       |={⊤}=> kvAppliedM γr.raft γr.kv A x sa ∗
         □ (srvNet (GF := GF) γr.raft.raft).img ai D := by
   cases C with
   | off =>
     iintro ⟨-, -, #Hsrv, -⟩
-    iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hC, AuthC.mode, auth.AuthMode.isOn]) Lk) $$ Hsrv
+    iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hC, AuthC.mode, auth.AuthMode.isOn]) Lk PrW) $$ Hsrv
   | on γa =>
     rw [kvAppliedM_true]
     iintro ⟨#Hmi, %hobs, #Hsrv, Hka⟩
-    iapply (merged_imageOn s γ ci TM E ρ γr γa ai A x sa D (by simpa [AuthC.mode] using hC) hlen h0 Lk)
+    iapply (merged_imageOn s γ ci TM E ρ γr γa ai A x sa D (by simpa [AuthC.mode] using hC) hlen h0 Lk PrW)
     iframe Hmi Hsrv Hka
     ipureintro
     obtain ⟨r, hQ, hr⟩ := hobs

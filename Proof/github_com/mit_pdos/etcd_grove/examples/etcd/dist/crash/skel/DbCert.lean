@@ -92,7 +92,8 @@ def bootWin (D : backend.Data) : Prop :=
   backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.schedKeyBytes = none ∧
   backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.finKeyBytes = none ∧
   (∀ n ∈ mvcc.restBuckets, bootBkOk n (D.lookup n)) ∧
-  (D.lookup mvcc.keyName = none ∨ D.lookup mvcc.keyName = some ∅)
+  (D.lookup mvcc.keyName = none ∨ D.lookup mvcc.keyName = some ∅) ∧
+  metaIs D (W64 0, W64 0)
 
 /-- (ledger 2026-12-12, "At rest, the data directory is indexed by the WAL", a2f99606a30) **No `Save` of the WAL `w`
 wrote a record** (I-F; K1's class of `w`: absent or blank, `Unsaved`'s answer, `unsaved.go:36-94`): recovery from `w`

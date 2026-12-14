@@ -104,12 +104,14 @@ theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : aut
   ihave Happ : applyBuiltOn s γ ci b E γr ai₀ c₀ x₀ ρ.lw $$ [Happ Hua Hakv]
   · unfold applyBuiltNAM applyBuiltNAOn applyBuiltOn
     rw [srvRestM_nil E γr (Hrw rfl).2]
-    icases Happ with ⟨%st₀, %a, %t, %fl, Hth, %Hok, Hbe, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, Hra, Har, Hrdat, Hao, Hal,
+    icases Happ with ⟨%st₀, %a, %t, %fl, Hth, %Hok, Hbe, %Hbt, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, Hra, Har, Hrdat, Hao, Hal,
       Hkr, Hfs⟩
     iexists st₀, a, t, fl
     iframe Hth Hbe Hca Hrt Hlg Hbm Hrdk Hbo Hra Har Hrdat Hao Hal Hfs
     isplitr
     · ipureintro; exact Hok
+    isplitr
+    · ipureintro; exact Hbt
     isplitl [Hua Hakv]
     · iexists ua
       iframe Hua HuB Hfor Hakv

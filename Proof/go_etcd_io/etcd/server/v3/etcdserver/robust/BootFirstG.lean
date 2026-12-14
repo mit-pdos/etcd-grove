@@ -590,7 +590,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
     ispecialize Hsync $$ %k
     ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
     · iintro %_; itrivial
-    have hBk := bootstrapBackend.spec_T hC.hBack cfg false none N γ.cl Lk Ir (fun _ _ => iprop(True)) (Fx k) mf (D0 k) (Qc0 k) (Qo0 k)
+    have hBk := bootstrapBackend.spec_T hC.hBack cfg false none N γ.cl Lk Ir false (fun _ _ => iprop(True)) (Fx k) mf (D0 k) (Qc0 k) (Qo0 k)
       (Qs0 k) (xb k) Hlen Hcok Hwb Hdb bootQMono_true (fun _ => hBEx k)
     simp only at hBk
     wp_apply hBk
@@ -773,7 +773,7 @@ theorem bootstrap.wp_firstG (hC : bootFirstG.callees (GF := GF) (hG := hG))
   ispecialize Hsync $$ %k
   ihave HQt : iprop(∀ γB : backend.BNames, (iprop(True) : IProp GF)) $$ []
   · iintro %_; itrivial
-  have hBk := bootstrapBackend.spec_T hC.hBack cfg false none N γ.cl Lk Ir (fun _ _ => iprop(True)) (Fx k) mf (D0 k) (Qc0 k) (Qo0 k)
+  have hBk := bootstrapBackend.spec_T hC.hBack cfg false none N γ.cl Lk Ir false (fun _ _ => iprop(True)) (Fx k) mf (D0 k) (Qc0 k) (Qo0 k)
     (Qs0 k) (xb k) Hlen Hcok Hwb Hdb bootQMono_true (fun _ => hBEx k)
   simp only at hBk
   wp_apply hBk

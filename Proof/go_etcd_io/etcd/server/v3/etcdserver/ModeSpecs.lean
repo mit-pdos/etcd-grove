@@ -70,15 +70,17 @@ receipt (an admin step's cost, E2l) under the receipts' bound. After the entry, 
 apply thread at the model's state after `A ++ [m]` (its auth state `sa'`), the log deposited as the
 mode-`on` model's (`srvAppliedPre`, `kvLogAtM`), and a registered proposer's result handed
 over with the auth layer's verdict the model's (`resultΨOn`). -/
-abbrev EtcdServer.applyEntryNormal.specOn : Prop :=
+abbrev EtcdServer.applyEntryNormal.specOn
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (e : Loc) (m : EntryModel) (st : ApplyState) (v3 : Bool) (x : apply.ApplyKV)
     (γr : ReadNames) (k0 : Nat) (ot : Option GName) (v : w64) (A : List EntryModel) (γa : auth.AuthNames)
     (sa : auth.AuthState) (A₀ : List EntryModel) (r : apply.RestM) (rt : w64),
-  E.authMode = .on γa → rt ≠ W64 0 →
+  E.authMode = .on γa → rt ≠ W64 0 → srvBeTie E b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
       (if v3 then iprop(
-        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗
+        isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ entryWaitOk ρ E m ∗
         entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThread γ st ∗ applyBackend γ ci b ∗
         srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVOn s E ρ.wait γ ρ.lw x sa ∗ srvWT E ∗ srvFS s ∗
         ⧗ 1 ∗ apply.adminWTs E ∗ srvAppliedOwn γr v ∗ appliedLogAt γr v x.log ∗ committedAtLeast γr m.index ∗
@@ -94,7 +96,7 @@ abbrev EtcdServer.applyEntryNormal.specOn : Prop :=
         -- (C1's A1, 2026-10-28) the rights to issue tokens at the consistent index
         srvTokRights E (ciEff γ st.k))
       else iprop(
-        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
+        isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
         applyBackend γ ci b ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVOn s E ρ.wait γ ρ.lw x sa ∗
         srvWT E ∗ srvFS s ∗ ⧗ 1 ∗ apply.adminWTs E ∗ committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗
         srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
@@ -121,9 +123,9 @@ abbrev EtcdServer.applyEntryNormal.specOn : Prop :=
 theorem EtcdServer.applyEntryNormal.spec_on
     (h : EtcdServer.applyEntryNormal.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) := by
-  intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt
+  intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt
   have hon : E.authOn = true := by rw [apply.AEnv.authOn_eq, hM]; rfl
-  have := h s γ ci TM E ρ b e m st v3 x γr k0 ot v A sa A₀ r rt (by rw [hM]; simp) hrt
+  have := h s γ ci TM E ρ b e m st v3 x γr k0 ot v A sa A₀ r rt (by rw [hM]; simp) hrt hbt
   rw [hon] at this
   cases v3
   · simp only [srvApplyKVM_true, entryOkM_true, Bool.false_eq_true, ↓reduceIte] at this ⊢

@@ -34,10 +34,11 @@ variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 /-- (I-S, P0) **The born store's directory row** (`dataU.serverRows.law`'s, at `FDB`): the open handle keeps itself and
 gives the floor its names pin with the snapshot directory's invariant at `FDB.Rm` there. -/
 theorem FDB_dirRow (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF) (γd : GName) :
-    (FDB c img eqD p L).isDataStoreO γd ⊢
-      (FDB c img eqD p L).isDataStoreO γd ∗ ∃ γf : GName, (FDB c img eqD p L).pinF γd γf ∗
-        □ snapDirInvH (hG := ⟨G, atCtxD L⟩) (config.snapDirOf c.dd) c.γsd (img L) ((FDB c img eqD p L).Rm γd γf) := by
+    (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF) (γd : GName)
+    (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf) :
+    (FDB c img eqD p L WLb).isDataStoreO γd ⊢
+      (FDB c img eqD p L WLb).isDataStoreO γd ∗ ∃ γf : GName, (FDB c img eqD p L WLb).pinF γd γf ∗
+        □ snapDirInvH (hG := ⟨G, atCtxD L⟩) (config.snapDirOf c.dd) c.γsd (img L) ((FDB c img eqD p L WLb).Rm γd γf) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   simp only [FDB]
   iintro H

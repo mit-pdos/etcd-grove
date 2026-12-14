@@ -296,15 +296,18 @@ supply `catchUpWithBackend.spec`'s, `bootstrapWALFromSnapshot.spec`'s and the pr
 `RecoverSnapshotBackend.spec`'s premise) for the reader slot with the apply thread's half (given back by
 every `RUnlock`, at `s`); the unlocked reads, for the batch lock's token and a slot with it. -/
 theorem bootMetaAt_gate {Rw : TRow GF} (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams)
-    (bl : Loc) (b : GoInterface) (s : ApplyState) (hs : bootWinSt γ s) (Lk : TLink GF := TLink.triv) :
+    (bl : Loc) (b : GoInterface) (s : ApplyState) (hs : bootWinSt γ s) (Lk : TLink GF := TLink.triv)
+    -- (D67 lead 8) the lent read of the unlocked reads (`metaBL`), any: the boot's callees read under `RLock`
+    (rtx : Loc := Loc.null) (rv : backend.RView := ((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))) :
     inv applyN (consInv γ Rw Lk) ⊢ bootMetaAt γ γB P bl b -∗
       isMetaBackend b (⊤ \ ↑applyN) (pureMeta γ.m0) iprop(metaSlot γB P bl ∗ applyThread γ s)
-        iprop(iprop(token γ.pend ∗ metaSlot γB P bl) ∗ applyThread γ s) := by
+        iprop(metaBL γ γB P bl rtx rv ∗ applyThread γ s) := by
   iintro #Hinv Hm
   iunfold bootMetaAt at Hm
   icases Hm with ⟨-, #Hmb⟩
+  ihave #Hmb0 := Hmb $$ %rtx %rv
   ihave #HL := bootLend (Lk := Lk) γ s hs $$ Hinv
-  iapply isMetaBackend_gate $$ HL Hmb
+  iapply isMetaBackend_gate $$ HL Hmb0
 
 end gate
 

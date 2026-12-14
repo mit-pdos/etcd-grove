@@ -63,8 +63,9 @@ theorem restart_hyps (a : Inputs) (r : GName)
             (Val #(path.joinModel [cfg.DataDir', go!"member"])))
         {{ (err : GoInterface), RET #err;
             (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) ∨ (⌜err = GoInterface.nil⌝ ∗ M γd γf) }}) ∧
-      dataR.bootstrapSnapshot.spec cfg M S ∧ dataR.bootstrapBackend.spec R W DM cfg γ S) →
-    RestartHyps R W DM (catchUpRecord C) CU cfg γ (memberIdD d i) := by
+      -- (I-R; D67 lead 12) at the deployment's meta-read mode `!au = true`
+      dataR.bootstrapSnapshot.spec cfg M S ∧ dataR.bootstrapBackend.spec R W DM cfg γ S true) →
+    RestartHyps R W DM (catchUpRecord C) CU cfg γ (memberIdD d i) true := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   dsimp only

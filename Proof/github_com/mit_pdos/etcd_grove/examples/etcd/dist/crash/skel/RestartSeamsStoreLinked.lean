@@ -42,7 +42,7 @@ theorem seams_lentAtEq (π : NetProtoGS) (L : GooseLocalGS etcdDistGF) (γw γd 
       ((seams G π bl c d i L γw γd γf).modeAt s c0).Mem s γr nid c0 →
       SrvLentAtEq ((seams G π bl c d i L γw γd γf).modeAt s c0).Tk ((seams G π bl c d i L γw γd γf).modeAt s c0).Rm
         ((seams G π bl c d i L γw γd γf).modeAt s c0).Cb s γr nid
-        (bornSrvStore (memberDataNU c d bl i) (image c d bl) sameImage (seamLb c d bl) L γd γf
+        (bornSrvStore (memberDataNU c d bl i) (image c d bl) sameImage (seamLbStar c d i) L γd γf
           (srvImageM γr.raft.raft) Tkn icLaw) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro s γr nid c0 hM

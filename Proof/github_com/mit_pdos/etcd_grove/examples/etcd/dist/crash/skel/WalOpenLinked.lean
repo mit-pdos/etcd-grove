@@ -113,7 +113,7 @@ private theorem original_read (w : WalAbs) (Hs : WalHist) (σ : StorContents)
   refine ⟨hnz, ?_⟩
   have hpos := List.length_pos_iff.mpr hnz
   open Perennial.EtcdGrove.Robust in
-    rw [walReadsOf, List.getLast?_eq_getElem?, walReadsOfOps_length, walReadsOfOps_getElem?, if_pos (by omega),
+    rw [walReadsOf, List.getLast?_eq_getElem?, walReadsOfOps_length, walReadsOfOps_getElem?, ite_eq_left (by omega),
       Nat.sub_add_cancel hpos, List.take_length, walRead_walNz] at hr
   exact Option.some.inj hr
 
@@ -166,11 +166,20 @@ theorem walOpen (a : Inputs) :
   icases Hrec0 $$ %hs with ⟨#Hrec, #Hdg, -⟩
   icases crashK.crashImageR_facts cl x.S x.σ $$ Hci with ⟨-, %hf⟩
   icases walRestRepHI_pins (L := L) area iw Hs cl w dd x m hs hm hx hf $$ Hrep with ⟨%hr, Hrep⟩
+  ihave HrepA := walRestRepHI_at area iw Hs w hs $$ Hrep
+  icases walRestRepAt_read area iw Hs w $$ HrepA with ⟨%hrd, HrepA⟩
+  ihave Hrep := walRestRepAt_HI area iw Hs w $$ HrepA
   imod mono_nat_own_alloc (GF := etcdDistGF) x.σ.commit with ⟨%γb, Hb, #Hlb⟩
   imod storeR_allocW33R (sloc := (memberClD c d bl).γ.snapLoc id) ℓ area Hs cl id sd (qfM c d bl i L) γd γf w x.S x.σ C A E
     hs hr hbootSaved hw γb xc iw (c.tornF id) $$ Hb Har Hrep Hfl Hrec Hdg HC Hsd HS Hbox with
       ⟨%γw, #Hbind, Habs, Hwh, Htk, #HsdAt, #Hinv, #Hkeep, Hfresh, Halloc, #Hsrec,
         %n, Hpin, #Hhist, #Htorn, %ha, Hcf, %γm, #Hnm⟩
+  have hread : walRead Hs = some x.σ := by
+    obtain ⟨σ1, h1⟩ := Option.isSome_iff_exists.1 hrd.2
+    obtain ⟨md, hmd⟩ := ha
+    have hhr := hr
+    rw [hmd, Robust.walAbsOfHist_contents md _ hrd.1 h1] at hhr
+    rw [h1, hhr]
   ihave #Hlb0 : rnCommitLb γb x.σ.commit $$ []
   · iExactEq Hlb; rfl
   imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot Hlb0 Hpend with ⟨#Hslot, #Hconvert⟩
@@ -276,7 +285,14 @@ theorem walOpen (a : Inputs) :
       · ipureintro; exact hnz
       isplitr
       · rw [hσ]; iExactEq Hci; rfl
-      iframe Hbind Hslot Hconvert Hrows
+      iframe Hbind Hslot
+      isplitr
+      · isplitr
+        · rw [hσ]; iexact Hlb0
+        · ipureintro
+          rw [hσ]
+          exact hread
+      iframe Hconvert Hrows
       isplitr
       · iexists γd; iexact HsdAt
       isplitr

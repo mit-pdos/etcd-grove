@@ -146,6 +146,32 @@ theorem dataMB_sub_openB (p : GoString) :
     ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => hdb (hsub q hn)⟩, hos⟩, hsh⟩, hdn⟩
 
 /-- I-F, I-B. Publish the actual recovery handle at the file selected by the open. -/
+theorem bornOpen_slot (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (L : GooseLocalGS GF) (g : DataGB) (γf : GName) (WLb : Nat → IProp GF)
+    (i : Ino) (p : Option Nat) (D : backend.Data) (γo γc : GName)
+    (owner : Option GName) (path : GoString) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ dataHandB c img L γf WLb g -∗ £ 1 -∗
+      recSlotB c L γf g.γb (owner, i, D, γo, p, γc)
+      ={((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataBN}=∗
+      Robust.dataPinK g.γO (owner, i, D, γo, p, γc) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro #Hhand Hlc #Hrec
+  iunfold dataHandB at Hhand
+  icases Hhand with ⟨-, #Hinv⟩
+  imod inv_acc (dataHNB_sub_openMaskB path) $$ Hinv with ⟨Hrb, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hrb with Hrb
+  iunfold dataHBB at Hrb
+  icases Hrb with ⟨Hi, Ho, Hk, Hs⟩
+  imod Robust.dataReg_add g.γO (recSlotB c L γf g.γb) (owner, i, D, γo, p, γc) $$ [Ho] with ⟨Ho, #Hpin⟩
+  · iframe Ho
+    iexact Hrec
+  imod Hclose $$ [Hi Ho Hk Hs] with -
+  · inext; iunfold dataHBB; iframe Hi Ho Hk Hs
+  imodintro
+  iexact Hpin
+
 theorem bornOpen_record (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (L : GooseLocalGS GF) (g : DataGB) (γf : GName) (WLb : Nat → IProp GF)
@@ -156,24 +182,66 @@ theorem bornOpen_record (c : DataNU)
     ⊢ dataHandB c img L γf WLb g -∗ £ 1 -∗
       bkRecAt i D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo P W Pk
       ={((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataBN}=∗
-      Robust.dataPinK g.γO (i, D, γo, p, γc) := by
+      Robust.dataPinK g.γO ((none : Option GName), i, D, γo, p, γc) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iintro #Hhand Hlc #Hrec
-  iunfold dataHandB at Hhand
-  icases Hhand with ⟨-, #Hinv⟩
-  imod inv_acc (dataHNB_sub_openMaskB path) $$ Hinv with ⟨Hrb, Hclose⟩
-  imod lc_fupd_elim_later $$ Hlc Hrb with Hrb
-  iunfold dataHBB at Hrb
-  icases Hrb with ⟨Hi, Ho, Hk, Hs⟩
-  imod Robust.dataReg_add g.γO (recHB c L γf g.γb) (i, D, γo, p, γc) $$ [Ho] with ⟨Ho, #Hpin⟩
-  · iframe Ho
-    iunfold recHB
-    iexists Out, gic, gout, P, W, Pk
-    iexact Hrec
-  imod Hclose $$ [Hi Ho Hk Hs] with -
-  · inext; iunfold dataHBB; iframe Hi Ho Hk Hs
+  iapply bornOpen_slot c img L g γf WLb i p D γo γc none path $$ Hhand Hlc []
+  isimp only [recSlotB]
+  iunfold recHB
+  iexists Out, gic, gout, P, W, Pk
+  iexact Hrec
+
+/-- I-B. At the replacement file's open commit the directory is already
+running. Register the record at the same mask and retain a credit to
+follow its eventual handover, without reopening the snapshot directory. -/
+theorem bornOpen_runPin (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (L : GooseLocalGS GF) (g : DataGB) (γf : GName) (WLb : Nat → IProp GF)
+    (i : Ino) (p : Option Nat) (D : backend.Data) (γo γc : GName)
+    (Out : backend.Data → IProp GF) (gic gout : GName) (path : GoString)
+    (P : BParams) (W Pk : BNames → IProp GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ dataHandB c img L γf WLb g -∗ £ 1 -∗ £ 1 -∗
+      bkRecAt i D (kbStageB c γc g.γb p) (kbStageIC c g.γb) Out gic gout γo P W Pk
+      ={((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataBN}=∗
+      runPinB g γo i p γc := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro #Hhand Hlc Hextra #Hrec
+  imod bornOpen_record c img L g γf WLb i p D γo γc Out gic gout path P W Pk
+    $$ Hhand Hlc Hrec with #Hpin
   imodintro
-  iexact Hpin
+  iunfold runPinB
+  iright
+  iexists D
+  iframe Hpin Hextra
+
+/-- I-B, I-L. The live replacement deposits the new writer's right and
+the pin for its guarded payload in the directory at open commit. -/
+theorem bornOpen_livePin (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (L : GooseLocalGS GF) (g : DataGB) (γf : GName) (WLb : Nat → IProp GF)
+    (i : Ino) (p : Option Nat) (D : backend.Data) (γo γc : GName)
+    (ρ : GName) (A : IProp GF) (IC : backend.Data → backend.Data → IProp GF)
+    (Out : backend.Data → IProp GF) (gic gout : GName) (path : GoString)
+    (P : BParams) (W Pk : BNames → IProp GF) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ dataHandB c img L γf WLb g -∗ £ 1 -∗ £ 1 -∗
+      srvLive ρ -∗
+      bkRecAt i D (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c γc g.γb p Dl Dn))
+        IC Out gic gout γo P W Pk
+      ={((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN) \ ↑dataBN}=∗
+      runPinB g γo i p γc (some ρ) := by
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro #Hhand Hlc Hextra Hl #Hrec
+  imod bornOpen_slot c img L g γf WLb i p D γo γc (some ρ) path $$ Hhand Hlc [] with #Hpin
+  · isimp only [recSlotB]
+    iexists A, IC, Out, gic, gout, P, W, Pk
+    iexact Hrec
+  imodintro
+  isimp only [runPinB]
+  iframe Hl
+  iexists D
+  iframe Hpin Hextra
 
 /-- I-B, I-F. Lend exactly the open's file payload. The empty-file case gets its
 certificate from the fresh client's tie. Existing files retain the rest guard. -/
@@ -230,7 +298,7 @@ theorem bornOpen_spine (c : DataNU) (eqD : backend.Data → backend.Data → Pro
         bbolt.openFileC hs go!"db" D -∗ rest) ∧
        (∀ (oc : Option (Nat × Nat × Ino)) (i : Ino), ⌜crIno go!"db" hs oc i⌝ -∗
         crOut js (.only [go!"db"]) go!"db" hs (DFrac.own (1 : Qp).half) oc -∗
-        Robust.dataPinK g.γO (i, D, γo, d.prov, γc) -∗ token γo -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
+        Robust.dataPinK g.γO ((none : Option GName), i, D, γo, d.prov, γc) -∗ token γo -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
         monoNatLbOwn γf (uint.nat (metaIdx D)) -∗ floorCeilB γf γc (uint.nat (metaIdx D)) -∗
         dataBodyB c eqD L γf g WLb n {d with db := some D} (.ropen js γo γc d.db))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩

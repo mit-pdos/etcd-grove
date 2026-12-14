@@ -101,12 +101,12 @@ and one half of the file name with the store's crash reader. -/
 theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     [∀ j, Timeless (WLb j)] (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName)
-    (j : w64) (hj : u < uint.nat j) :
+    (j : w64) (hj : u < uint.nat j) (owner : Option GName := none) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ⊢ £ 1 -∗ £ 1 -∗ dataStoreB c img eqD L g γd γf WLb -∗
-      ghostVar g.γv (1 : Qp).half (BornPh.run u r) -∗ snapSaved c.γsd j -∗
+      ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false owner) -∗ snapSaved c.γsd j -∗
       |NC={⊤}=> ∃ (D : Data) (js isrc : Ino),
-        ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r) ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗
+        ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r false owner) ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗
         storage.snapHeldQ (snap.snapDBPath (config.snapDirOf c.dd) j) (1 : Qp).half js
           (fun i' => iprop(⌜i' = isrc⌝)) iprop(True) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -121,10 +121,10 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
   icases Hrep with ⟨%d, Hd, Hl1, Hl2, Hpv, Hrow, %n, Hn, Hpf, %ph, Hv', Htr, Hb⟩
   icases ghostVar_agree g.γv _ _ _ _ $$ Hv Hv' with %hph
   subst hph
-  isimp only [BornPh.run, BornPh.inst] at Htr
-  isimp only [BornPh.run, dataBodyB] at Hb
+  isimp only [BornPh.inst] at Htr
+  isimp only [dataBodyB] at Hb
   icases Hb with ⟨%hpr, ⟨%R, %jd, %jm, %js, %i0, %hd, %hm, %hs, %γt, %γk, %γl, %γh, %γc, %nl, %hf, #HpR, #Hcpy, #H1, #H2, #H3,
-    Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, #Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
+    Hcd, Htd, Hcm, Hmr, Hsc, Hdbn, #Hnl, Hpk, #Hps, Htok, Htk, Hc1, Hc2, Hc3, Hlend, Hfr, Hroot⟩, #Hsn, #Hfl⟩
   iunfold dataHandB at Hhand
   icases Hhand with ⟨#Hrest, #Hhi⟩
   iunfold restHB at Hrest
@@ -171,20 +171,20 @@ theorem bornTakeAtCeiling (c : DataNU) (img : GooseLocalGS GF → w64 → backen
     iexists Dj, js', isrc, h
     iframe Hp Hnm Hnc0 Hfile Hip Hlit
     ipureintro; exact hhb
-  imod ghostVar_update_halves (BornPh.running (some j) none u r) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
-  imod Hclose $$ [Hv' Hd Hl1 Hl2 Hpv Hrow Hn Hpf Htr Hcd Htd Hcm Hmr Hsc Hdbn Htok Htk Hc1 Hc2 Hc3 Hl Hfr Hroot] with -
+  imod ghostVar_update_halves (BornPh.running (some j) none u r false owner) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
+  imod Hclose $$ [Hv' Hd Hl1 Hl2 Hpv Hrow Hn Hpf Htr Hcd Htd Hcm Hmr Hsc Hdbn Hpk Htok Htk Hc1 Hc2 Hc3 Hl Hfr Hroot] with -
   · inext
     iunfold dataRepB
     iexists d
     iframe Hd Hl1 Hl2 Hpv Hrow
     iexists n
     iframe Hn Hpf
-    iexists (BornPh.running (some j) none u r)
+    iexists (BornPh.running (some j) none u r false owner)
     iframe Hv'
     isimp only [BornPh.inst, dataBodyB]
     iframe Htr Hsn Hfl
     isplitr
-    · ipureintro; exact ⟨hpr.1, .inl hpr.2.1, fun k h => by cases h; exact hj⟩
+    · ipureintro; exact ⟨hpr.1, .inl hpr.2.1, (fun k h => by cases h; exact hj), hpr.2.2.2⟩
     iexists R, jd, jm, js, i0, hd, hm, hs, γt, γk, γl, γh, γc, nl
     have hren : d.ren = none := hpr.2.1
     isimp only [hren, runDbB, runLendB]
@@ -264,16 +264,21 @@ theorem bornInstall_directory (c : DataNU) (L : GooseLocalGS GF) (R : Roots)
 
 /-- I-S, I-B. The in-flight ticket keeps the old backend's handle and run pin,
 the member receipt, the image and its pin, the directory path and the matching half of the store's new phase. -/
-def bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+def bornTakenAt (logged : Bool) (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
-    (i J : Ino) (j : w64) (D : Data) : IProp GF :=
+    (i J : Ino) (j : w64) (D : Data) (owner : Option GName := none) : IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName) (γB : BNames),
     ⌜gnAtB g γf ∧ r.2.1 = i ∧ u < uint.nat j⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
-    ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r) ∗
-    bornMember c L γd ∗ runHBAt c L γf g.γb r γB ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗ snapSaved c.γsd j ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u r logged owner) ∗
+    bornMember c L γd ∗ runWriterB c L γf g.γb r γB owner ∗ imgPinB g j D ∗ ghostMapElem g.γT j DFrac.discard D ∗ □ img L j D ∗ snapSaved c.γsd j ∗
     ∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
       osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J)
+
+/-- I-S. At take the source is still present. The rename changes this same view. -/
+abbrev bornTaken (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF) :=
+  fun i J j D => iprop(∃ owner : Option GName, bornTakenAt false c img eqD L γd γf WLb i J j D owner)
 
 /-- I-S, I-B. The live take at the store used by the running server. -/
 theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
@@ -285,21 +290,20 @@ theorem bornSrvStore_take (c : DataNU) (img : GooseLocalGS GF → w64 → Data �
       (bornTaken c img eqD L γd γf (WLb L γf)) ic) c0 := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro γB i J ai j haj _
-  simp only [bornSrvStore]
+  simp only [bornSrvStore, bornActive, bornRunCode, bornTaken]
   iintro Hlc Hlc2 Htk #Hsv Hpath Hnc
-  iunfold bornActive at Htk
-  icases Htk with ⟨Htk, #Hmem⟩
-  iunfold bornRunCode at Htk
+  icases Htk with ⟨⟨%owner, Htk⟩, #Hmem⟩
   icases Htk with ⟨%g, %u, %r, %hx, #Hs, Hv, #Hrun⟩
   have hj := Nat.lt_of_le_of_lt hx.2.2 haj
   imod bornTake_directory c img eqD L γd γf (WLb L γf) g γB J $$ [$Hs $Hpath] with ⟨Hpath, Hdir⟩
-  imod bornTakeAtCeiling c img eqD L γd γf (WLb L γf) g u r j hj $$ Hlc Hlc2 Hs Hv Hsv Hnc
+  imod bornTakeAtCeiling c img eqD L γd γf (WLb L γf) g u r j hj owner $$ Hlc Hlc2 Hs Hv Hsv Hnc
     with ⟨Hnc, %D, %js, %isrc, Hv, #Hip, #Hlit, #Himg, Hsrc⟩
   imodintro
   iframe Hnc Hpath
   iexists D, js, isrc
   iframe Himg Hsrc
-  iunfold bornTaken
+  iexists owner
+  iunfold bornTakenAt
   iexists g, u, r, γB
   iframe Hs Hv Hmem Hrun Hip Hlit Himg Hsv Hdir
   ipureintro; exact ⟨hx.1, hx.2.1, hj⟩

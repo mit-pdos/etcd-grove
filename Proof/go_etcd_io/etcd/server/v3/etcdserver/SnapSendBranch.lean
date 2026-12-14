@@ -217,6 +217,125 @@ theorem commitReqD_freeze
 
 
 
+/-- I-L. Request the frozen index at an arbitrary certified raw map. -/
+theorem commitReq_freezeAt
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams) (W : IProp GF)
+    (b bh lgh : Loc) (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState)
+    (hps : s.pending = false) (Lk : TLink GF)
+    (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      storage.isBackendHooks bh
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty,
+          #ci⟩ lgh ∗
+      backend.hooksAt b (storage.hooksIface bh) ∗
+      backend.isBackendS γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) (batchLockInv γA (metaTMR cl γA.ph γ P))
+        iprop(True) b Pr Hk ∗ srvFreezeCert γA P Pr Hk ∗
+      isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
+      -- (D11 (b) layer 2) at the server's hooks' held resources (`hooksReq_backendHooks`)
+      backend.commitReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P)) (batchLockInv γA (metaTMR cl γA.ph γ P))
+        iprop(True) b (applyThread γA s) (freezeY γA s) Pr Hk := by
+  iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hhk, #HbS, #Hcap, #Hci, #Htp, #Hinv⟩
+  ihave #Hb := backend.isBackendS_isBackend γ P W _ _ _ b Pr $$ HbS
+  iunfold backend.isBackendS at HbS
+  icases HbS with ⟨%t, %rt, %tm, %db, %lg, %h, #Ht, -⟩
+  iunfold backend.hooksAt at Hhk
+  unfold backend.commitReq
+  iright
+  iexists t, storage.hooksIface bh
+  iframe Ht Hhk
+  iapply hooksReq_backendHooksR hOn γ P W _ b t bh _ lgh hH _ _ Pr Hk Hk
+  iframe Hspkg Hbpkg Hsch Hh Hb Ht
+  isplitr
+  · iapply ci_saveFreezeReq (Lk := Lk) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps (Pr := Pr) (Hs := Hk)
+    iframe #
+  iunfold srvFreezeCert at Hcap
+  icases Hcap with ⟨-, #Hlast⟩
+  iexact Hlast
+
+/-- I-L. The same request at the actual data saved by the backend. -/
+theorem commitReqD_freezeAt
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams) (W : IProp GF)
+    (b bh lgh : Loc) (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState)
+    (hps : s.pending = false) (Lk : TLink GF)
+    (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      storage.isBackendHooks bh
+        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty,
+          #ci⟩ lgh ∗
+      backend.hooksAt b (storage.hooksIface bh) ∗
+      backend.isBackendS γ P W (batchLockInv γA (metaTMR cl γA.ph γ P)) (batchLockInv γA (metaTMR cl γA.ph γ P))
+        iprop(True) b Pr Hk ∗ srvFreezeCert γA P Pr Hk ∗
+      isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
+      backend.commitReqD γ P (batchLockInv γA (metaTMR cl γA.ph γ P)) (batchLockInv γA (metaTMR cl γA.ph γ P))
+        iprop(True) b (applyThread γA s)
+        (fun D => iprop(freezeY γA s ∗ ⌜∃ t : w64, metaIs D (ciEff γA s.k, t)⌝)) Pr Hk := by
+  iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hhk, #HbS, #Hcap, #Hci, #Htp, #Hinv⟩
+  ihave #Hb := backend.isBackendS_isBackend γ P W _ _ _ b Pr $$ HbS
+  iunfold backend.isBackendS at HbS
+  icases HbS with ⟨%t, %rt, %tm, %db, %lg, %h, #Ht, -⟩
+  iunfold backend.hooksAt at Hhk
+  unfold backend.commitReqD
+  iright
+  iexists t, storage.hooksIface bh
+  iframe Ht Hhk
+  iapply backend.hooksReqD_of_hooksReq γ P _ _ _ b t _ _ (freezeY γA s) _ (fun st => by
+    iintro ⟨Hl, Hpk, Hfz⟩
+    iunfold batchLockInv at Hpk
+    icases Hpk with ⟨%mm, Hmt, HTM, Htok, Hreg, Hterm⟩
+    iunfold freezeY at Hfz
+    icases Hfz with ⟨Hst, Hmt4, Hfzt, Hcur⟩
+    icombine Hmt Hmt4 gives %Heq
+    obtain ⟨_, hmm⟩ := Heq
+    icases metaTMR_agree cl γA.ph γ hP b st mm $$ [$Hl $HTM] with ⟨Hl, Hk, %Hm, Hck, #Hr, HIr⟩
+    imodintro
+    iframe Hl
+    isplitl [Hmt Hk Hck HIr Htok Hreg Hterm]
+    · iunfold batchLockInv
+      iexists mm
+      iframe Hmt Htok Hreg Hterm
+      rw [metaTMR_unfold]
+      iframe HIr
+      iexists st.S
+      unfold metaCk
+      iframe Hk Hck Hr
+      ipureintro; exact Hm
+    iunfold freezeY
+    iframe Hst Hmt4 Hfzt Hcur
+    ipureintro
+    refine ⟨mm.2, ?_⟩
+    rw [← hmm]
+    exact Hm)
+  iapply hooksReq_backendHooksR hOn γ P W _ b t bh _ lgh hH _ _ Pr Hk Hk
+  iframe Hspkg Hbpkg Hsch Hh Hb Ht
+  isplitr
+  · iapply ci_saveFreezeReq (Lk := Lk) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps (Pr := Pr) (Hs := Hk)
+    iframe #
+  iunfold srvFreezeCert at Hcap
+  icases Hcap with ⟨-, #Hlast⟩
+  iexact Hlast
+
+
+
 /-- What the snapshot's observation finds of the committed meta keys in the window at `k`: the
 consistent index `k` and some term. -/
 def ciObs (k : w64) (d : GMap (GoString × GoString) GoString) : Prop :=
@@ -627,8 +746,9 @@ theorem bkLendW_none (E : apply.AEnv GF) :
 its witness and permit persistent and timeless (`envWitOk`). -/
 theorem isServerM_kvStoreInv (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) ⊢
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ⊢
       □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗ ⌜envWitOk E⌝ := by
   iintro #H
   iunfold isServerM at H
@@ -687,9 +807,10 @@ theorem mergedCreate_window_replay
     -- (#7-on, `lean`'s) the buckets lent to the window (the auth buckets, with auth on)
     (SA : GoString → Prop) (QA : GMap GoString backend.BktData → Prop) (RA : IProp GF)
     (hSA : ∀ n, SA n → n ∈ restBuckets)
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr (Lk := Lk) ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
       srvWTPool E γp ∗ ⧗ 1 ∗ £ 1 ∗ apply.applyTok E ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw γA lw x ua ∗
       srvRestRpM E γr A rest ∗ bkLendW E SA QA RA ∗
@@ -709,12 +830,12 @@ theorem mergedCreate_window_replay
           st' = st⌝) := by
   haveI := srvApi.kvStoreInvG_persistent hPers E.kv E.γ E.Nx E.Cp E.γs
   iintro ⟨#Hpkg, #Hsrv, #Hkva, #Hkv, #Hpool, Hr1, Hl1, Htk, Hst, Hab, Hca, HKV, HRs, HL, #Hpair⟩
-  ihave #Htp := isServerM_termPos hTP s γ ci TM E ρ γr Lk $$ Hsrv
+  ihave #Htp := isServerM_termPos hTP s γ ci TM E ρ γr Lk PrW $$ Hsrv
   -- (#90 pg64) the server's minimum lease TTL its KV names' (the image's records at `γr.kv.lt.mt`)
-  ihave %hmtE := isServerM_mt s γ ci TM E ρ γr Lk $$ Hsrv
+  ihave %hmtE := isServerM_mt s γ ci TM E ρ γr Lk PrW $$ Hsrv
   iunfold apply.applyTok at Htk
   irename Htk => Hmr
-  ihave ⟨#Hks, %Hwit⟩ := isServerM_kvStoreInv s γ ci TM E ρ γr Lk $$ Hsrv
+  ihave ⟨#Hks, %Hwit⟩ := isServerM_kvStoreInv s γ ci TM E ρ γr Lk PrW $$ Hsrv
   obtain ⟨hw1, hw2, hw3, hw4⟩ := Hwit
   -- the server's backend, its hooks and the protocol (`srvBeHooked`, `srvEnvOk`, `isServerCI`)
   iunfold isServerM at Hsrv
@@ -742,13 +863,12 @@ theorem mergedCreate_window_replay
   · iPkgInit
   ihave #Hmpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
   · iPkgInit
-  ihave #Hnh := isBackendNH_of_hooksAt B'.γB B'.P (mvcc.api.mvccW gx)
-    (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph B'.γB B'.P)) B'.be (storage.hooksIface bh) $$ [HB HhkAt]
-  · iframe #
+  iunfold srvHookLock at HB
+  icases HB with ⟨%Hk, #HB, #Hcap⟩
   -- the commit's request: the window opened (`commitReq_freeze`)
-  ihave #Hreq := commitReq_freeze (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe γr.raft.raft.cl γ ci B'.γB B'.P
-    (mvcc.api.mvccW gx) B'.be bh lgh hcK hhP st hok.1 Lk
-    $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk Hnh HB Hci Htp Hinv]
+  ihave #Hreq := commitReq_freezeAt (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe γr.raft.raft.cl γ ci B'.γB B'.P
+    (mvcc.api.mvccW gx) B'.be bh lgh hcK hhP st hok.1 Lk PrW Hk
+    $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk HhkAt HB Hcap Hci Htp Hinv]
   · iframe #
   -- the apply thread's KV resources
   iunfold srvApplyKVCore at HKV
@@ -1019,9 +1139,10 @@ theorem mergedCreate_window
     -- (#7-on, `lean`'s) the buckets lent to the window (the auth buckets, with auth on)
     (SA : GoString → Prop) (QA : GMap GoString backend.BktData → Prop) (RA : IProp GF)
     (hSA : ∀ n, SA n → n ∈ restBuckets)
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr (Lk := Lk) ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
       srvWTPool E γp ∗ ⧗ 1 ∗ £ 1 ∗ apply.applyTok E ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw γA lw x ua ∗
       srvRestM E γr k0 A ∗ bkLendW E SA QA RA ∗
@@ -1041,7 +1162,7 @@ theorem mergedCreate_window
           st' = st⌝) := by
   simpa only [srvRestRpM_model] using
     mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
-      s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ hbkAt hok hTP tk SA QA RA hSA Lk
+      s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ hbkAt hok hTP tk SA QA RA hSA Lk PrW
 
 /-- When the backend is at or below the apply cursor, the sender retains the
 caller's configuration, index and term. -/

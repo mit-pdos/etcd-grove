@@ -640,8 +640,12 @@ realization chooses with its `codeR_lend.law`; the member's: the WAL store's rec
 snapshot hook to `γf`. (WAL lead 19, 2026-12-13) It is stated at the deployment's Go context `lctx` (`L`'s), the one the
 keep's crash law takes its next generations at (`ImgR.walCrash`), as `walOpen`'s. (WAL lead 19, 2026-12-13; ledger "W02's `hWh` realized at the member") It takes the member's
 rows `R.rows L` (the keep's crash law reads them; `codeFresh` carries them) and the data store's boot pin at `γf` at an
-unsynced WAL (`dataHandoverAt.spec`'s), which reads `WLb`'s boot arm. -/
-abbrev ImgR.walHandover.spec [lctx : GoLocalContext] (Rc : GooseLocalGS GF → GName → GName → IProp GF) : Prop :=
+unsynced WAL (`dataHandoverAt.spec`'s), which reads `WLb`'s boot arm. (WAL lead 26, 2026-12-13; ledger "W02's `hView`",
+codex-1's ruling 7677097155) It releases the loop's half of the started node's WAL view (the lent store's kit held it
+from raft's lend's give, for the pre-handover crash): at whichever deposit raft's lend's node rows `Rn` (a parameter the
+realization chooses with its `codeR_lend.law`) name, so the code that started the node gets its own view. -/
+abbrev ImgR.walHandover.spec [lctx : GoLocalContext] (Rc : GooseLocalGS GF → GName → GName → IProp GF)
+    (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF) : Prop :=
   ∀ (L : GooseLocalGS GF) (γw γd γf γs : GName) (h : Loc) (C : List R.K.P.Ent),
     L.goose_go_local_context = lctx →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
@@ -649,7 +653,8 @@ abbrev ImgR.walHandover.spec [lctx : GoLocalContext] (Rc : GooseLocalGS GF → G
       R.rows L -∗ (∃ w0 : Perennial.EtcdGrove.Robust.WalAbs, R.WB L γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (R.K.αw w0)⌝) -∗
       R.RH L γw γs -∗ token (GF := GF) γs -∗ □ (R.U L γw -∗ False) -∗ £ 1 ={(⊤ \ ↑memberUN) \ ↑freshCellN}=∗
       ∃ WK tokW, ⌜Persistent WK ∧ ImgR.walCrash R L (R.SD L γd γf) (R.WLb L γf) WK tokW⌝ ∗ WK ∗ tokW ∗
-        R.CodeWF L γw γf h ∗ R.RH L γw γs
+        R.CodeWF L γw γf h ∗ R.RH L γw γs ∗
+        (∀ (νk : WalNamesK GF) (wh : WalH GF), □ Rn L γw γf νk wh -∗ rnWalViewKF νk rnViewK0 true)
 
 /-- (K3, Task 2 + D9/D10; I-B, I-L, I-S) **The data store's handover at `Start`** (`server.go:531`; after
 `NewServer`'s constructors' commits at the boot stage, ci 0, and before the first apply, `raft.go:252`, which runs only

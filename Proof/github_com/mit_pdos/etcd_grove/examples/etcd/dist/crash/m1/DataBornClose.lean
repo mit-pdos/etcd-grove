@@ -42,15 +42,16 @@ and `backendB`): consumes `bkCloseU` at either of `Finalize`'s stages and return
 theorem dataBorn.backendClose_wp (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
     (hClose : letI : GooseLocalGS GF := atCtxD L; letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-      bootstrappedBackend.Close.spec (GF := GF)) :
+      bootstrappedBackend.Close.spec (GF := GF))
+    (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf) :
     letI : GooseLocalGS GF := atCtxD L;
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     ∀ (γd : GName) (bkl : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
       (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fin : Bool),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isDataStoreOB c img eqD L γd ∗ backendB c img eqD p L γd bkl Lk Ir cfg fin }}
+        isDataStoreOB c img eqD L γd WLb ∗ backendB c img eqD p L γd bkl Lk Ir cfg fin WLb }}
       (App (Val (bkl @!! go.GoType.PointerType bootstrappedBackend.ty @!! go!"Close")) (Val #()))
-    {{ RET #(); isDataStoreOB c img eqD L γd }} := by
+    {{ RET #(); isDataStoreOB c img eqD L γd WLb }} := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   intro γd bkl Lk Ir cfg fin

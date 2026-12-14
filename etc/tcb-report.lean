@@ -71,7 +71,7 @@ partial def rootOf (env : Environment) (n : Name) (user := true) : Name × Nat :
     match m with
     | .anonymous => none
     | _ =>
-      let here := if (env.find? m).isSome then
+      let here := if (env.find? m (skipRealize := true)).isSome then
           (declRangeExt.find? env m (level := .private)) else none
       match here with
       | some r => some (m, r.range.pos.line)
@@ -180,20 +180,31 @@ are not propagated. `etc/errorf-wrap-check.py` fails on a step outside its revie
 
 def errorfCls : Name := `Perennial.fmt.Assumptions
 def errorfField : Name := `Perennial.fmt.Assumptions.Errorf_unfold
+def errorfImpl : Name := `Perennial.fmt.Errorf.impl
+def errorfRec : Name := errorfCls ++ `rec
+def errorfCasesOn : Name := errorfCls ++ `casesOn
+def errorfRecOn : Name := errorfCls ++ `recOn
+def errorfSanctionedName : Name := `Perennial.fmt.Errorf.wp_proof
 
-def errorfAtoms : NameSet := ({} : NameSet)
-  |>.insert errorfField
-  |>.insert `Perennial.fmt.Errorf.impl
-  |>.insert (errorfCls ++ `rec) |>.insert (errorfCls ++ `casesOn) |>.insert (errorfCls ++ `recOn)
+@[inline] def isErrorfAtom (c : Name) : Bool :=
+  c == errorfField || c == errorfImpl || c == errorfRec || c == errorfCasesOn || c == errorfRecOn
 
-def errorfSanctioned : NameSet := ({} : NameSet)
-  |>.insert `Perennial.fmt.Errorf.wp_proof
+@[inline] def isErrorfSanctioned (n : Name) : Bool :=
+  n == errorfSanctionedName
 
 /-- The field's index among the class's fields (for a raw `Expr.proj`; none without the class:
 `etc/tcb-report.py --selftest`'s environment). -/
 def errorfFieldIdx (env : Environment) : Option Nat :=
   if isStructure env errorfCls then (getStructureFields env errorfCls).idxOf? `Errorf_unfold
   else none
+
+/-- The class's own constants (its projections, constructor, recursors), declared with it in
+Perennial's generated `fmt` module: only those are exempt, not anything named under it elsewhere. -/
+@[inline] def isErrorfClsOwn (env : Environment) (clsModIdx : Option ModuleIdx) (n : Name) : Bool :=
+  errorfCls.isPrefixOf n &&
+    match clsModIdx, env.getModuleIdxFor? n with
+    | some ci, some ni => ni == ci
+    | _, _ => false
 
 def errorfRawProj (idx : Option Nat) (ci : ConstantInfo) : Bool :=
   match idx with
@@ -203,101 +214,235 @@ def errorfRawProj (idx : Option Nat) (ci : ConstantInfo) : Bool :=
         | .proj s j _ => s == errorfCls && j == i
         | _ => false).isSome
 
-/-- The class's own constants (its projections, constructor, recursors), declared with it in
-Perennial's generated `fmt` module: only those are exempt, not anything named under it elsewhere. -/
-def isErrorfClsOwn (env : Environment) (n : Name) : Bool :=
-  errorfCls.isPrefixOf n && (env.getModuleIdxFor? n).isSome &&
-    env.getModuleIdxFor? n == env.getModuleIdxFor? errorfCls
+-- NATIVE_EXTERN_BEGIN (replaced with @[extern] bindings by etc/proof_roots.py:lean_script
+-- when compiled natively with etc/tcb-report-walk.c; pure Lean fallback for `lean --run`)
+def cCollectConst (type : @& Expr) (val? : @& Option Expr)
+    (checkProj : Bool) (clsName : @& Name) (projIdx : @& Nat) :
+    Array Name × Bool × Nat := Id.run do
+  let (ds, valCount) := match val? with
+    | some v =>
+      let vs := v.getUsedConstants
+      let ts := type.getUsedConstants
+      (vs ++ ts, vs.size)
+    | none => (type.getUsedConstants, 0)
+  let hasRawProj := if !checkProj then false else
+    if !ds.contains clsName then false else
+      let check (e : Expr) := (e.find? fun e => match e with
+        | .proj s j _ => j == projIdx && s == clsName
+        | _ => false).isSome
+      check type || match val? with | some v => check v | none => false
+  return (ds, hasRawProj, valCount)
 
-def isErrorfStep (env : Environment) (idx : Option Nat) (n : Name) (ci : ConstantInfo)
-    (deps : Array Name) : Bool :=
-  !errorfAtoms.contains n && !errorfSanctioned.contains n && !isErrorfClsOwn env n &&
-    (deps.any (errorfAtoms.contains ·) || errorfRawProj idx ci)
+@[inline] def cExprUsedConsts (e : @& Expr) : Array Name := e.getUsedConstants
+-- NATIVE_EXTERN_END
 
-/-- The constants each constant reachable from `roots` uses (`getUsedConstantsAsSet`: its type
-and its value, proofs included), computed level by level, each level's constants in parallel
-tasks: walking the proof terms is the closure's main cost, and every constant's walk is
-independent (the largest run's walk, 112 of its 131 seconds in this repository's proofs, on one
-core, 2026-11-18). -/
-def usedConstants (env : Environment) (roots : Array Name) :
-    IO (Std.HashMap Name (Array Name)) := do
-  let mut deps : Std.HashMap Name (Array Name) := {}
-  let mut seen : NameSet := roots.foldl (·.insert ·) {}
-  let mut frontier : Array Name := roots
+@[inline] def exprUsedConsts (e : Expr) : Array Name := cExprUsedConsts e
+
+/-- Collect the constants used by `ci` (`type` and `value?`, proofs included), while detecting
+`sorryAx`, `errorfAtoms`, raw `Expr.proj` on `errorfCls` at `idx`, and (when `collectUses` is
+true) root theorems referenced by `ci.value?` (reusing the first `valCount` entries of `ds`). -/
+def collectConst (ci : ConstantInfo) (idx : Option Nat)
+    (collectUses : Bool) (selfName : Name) (rootSet : Std.HashSet Name) :
+    Array Name × Bool × Bool × Bool × Array Name := Id.run do
+  let val? := ci.value? (allowOpaque := true)
+  let (checkProj, projIdx) := match idx with
+    | some i => (true, i)
+    | none => (false, 0)
+  let (ds0, hasRawProj, valCount) := cCollectConst ci.type val? checkProj errorfCls projIdx
+  let ds := if val?.isSome then ds0 else
+    match ci with
+    | .inductInfo val => ds0 ++ val.ctors.toArray
+    | .ctorInfo val => ds0.push val.name
+    | .recInfo val => ds0 ++ val.all.toArray
+    | _ => ds0
+  let mut uses : Array Name := #[]
+  if collectUses && valCount > 0 then
+    for i in [0:valCount] do
+      let c := ds[i]!
+      if c != selfName && rootSet.contains c then
+        uses := uses.push c
+  let mut hasSorry : Bool := false
+  let mut hasErrorfAtom : Bool := false
+  for c in ds do
+    if c == ``sorryAx then hasSorry := true
+    if isErrorfAtom c then hasErrorfAtom := true
+  return (ds, hasSorry, hasErrorfAtom, hasRawProj, uses)
+
+/-- Bit flags computed in parallel for each constant walked by `usedConstants`:
+bit 0 = axiom, bit 1 = sorry, bit 2 = errorf step, bit 3 = `--require` match,
+bit 4 = sanctioned errorf, bit 5 = present in `env`. -/
+structure UsedGraph where
+  idToName : Array Name
+  adj : Array (Array Nat)
+  flags : Array UInt8
+  rootUses : Array (Array Name)
+
+/-- The constants each constant reachable from `roots` uses (its type and its value, proofs
+included), computed level by level in parallel tasks with dense integer node IDs for fast DFS
+in `closure`. -/
+def usedConstants (env : Environment) (roots : Array Name) (reqs : List Name)
+    (rootSet : Std.HashSet Name) : IO UsedGraph := do
+  let idx := errorfFieldIdx env
+  let clsModIdx := env.getModuleIdxFor? errorfCls
+  let nRoots := roots.size
+  let initCap := max 1024 (nRoots * 16)
+  let mut nameToId : Std.HashMap Name Nat := Std.HashMap.emptyWithCapacity initCap
+  let mut idToName : Array Name := Array.mkEmpty initCap
+  let mut adj : Array (Array Nat) := Array.mkEmpty initCap
+  let mut flags : Array UInt8 := Array.mkEmpty initCap
+  let mut frontier : Array (Nat × Name) := Array.mkEmpty nRoots
+  for r in roots do
+    if !nameToId.contains r then
+      let id := idToName.size
+      nameToId := nameToId.insert r id
+      idToName := idToName.push r
+      adj := adj.push #[]
+      flags := flags.push 0
+      frontier := frontier.push (id, r)
+  let mut rootUses : Array (Array Name) := Array.replicate nRoots #[]
   while frontier.size > 0 do
-    let chunk := max 64 (frontier.size / 256)
-    let mut tasks : Array (Task (Array (Name × Array Name))) := #[]
+    let chunk := max 16 (frontier.size / 128)
+    let mut tasks : Array (Task (Array (Nat × Array Name × UInt8 × Array Name))) := #[]
     let mut i := 0
     while i < frontier.size do
       let part := frontier.extract i (i + chunk)
-      tasks := tasks.push <| Task.spawn fun _ => part.map fun n =>
-        (n, match env.find? n with
-          | some ci => ci.getUsedConstantsAsSet.toList.toArray
-          | none => #[])
+      tasks := tasks.push <| Task.spawn fun _ => part.map fun (id, n) =>
+        match env.find? n (skipRealize := true) with
+        | none => (id, #[], (0 : UInt8), #[])
+        | some ci =>
+          let (ds, hasSorry, hasErrorfAtom, hasRawProj, uses) :=
+            collectConst ci idx (id < nRoots) n rootSet
+          let isAx := match ci with | .axiomInfo _ => true | _ => false
+          let isSanc := isErrorfSanctioned n
+          let isEf := !isErrorfAtom n && !isSanc && !isErrorfClsOwn env clsModIdx n &&
+            (hasErrorfAtom || hasRawProj)
+          let isReq := matchesAny reqs n
+          let fl : UInt8 :=
+            32 |||
+            (if isAx then 1 else 0) |||
+            (if hasSorry then 2 else 0) |||
+            (if isEf then 4 else 0) |||
+            (if isReq then 8 else 0) |||
+            (if isSanc then 16 else 0)
+          (id, ds, fl, uses)
       i := i + chunk
-    let mut next : Array Name := #[]
+    let mut next : Array (Nat × Name) := #[]
     for t in tasks do
-      for (n, ds) in t.get do
-        deps := deps.insert n ds
+      for (id, ds, fl, uses) in t.get do
+        flags := flags.set! id fl
+        if id < nRoots then
+          rootUses := rootUses.set! id uses
+        let mut dIds : Array Nat := Array.mkEmpty ds.size
         for d in ds do
-          if !seen.contains d then
-            seen := seen.insert d
-            next := next.push d
+          match nameToId.get? d with
+          | some did => dIds := dIds.push did
+          | none =>
+            let did := idToName.size
+            nameToId := nameToId.insert d did
+            idToName := idToName.push d
+            adj := adj.push #[]
+            flags := flags.push 0
+            next := next.push (did, d)
+            dIds := dIds.push did
+        adj := adj.set! id dIds
     frontier := next
-  return deps
+  return { idToName, adj, flags, rootUses }
 
-/-- Memoized transitive closure of `Item`s (iterative DFS; a constant on a cycle sees
-the partial result, as in `collectAxioms`). Each constant's set is an interned id. -/
-partial def closure (env : Environment) (roots : Array Name) (reqs : List Name := []) :
-    IO (Std.HashMap Name (Array Item)) := do
+/-- Memoized transitive closure of `Item`s over the dense integer graph using iterative Tarjan's
+SCC algorithm so that cycles in the constant graph (e.g. an inductive type and its constructors)
+assign every member of an SCC the component's full union of items, independent of DFS visit
+order. Returns the interned table, each root's interned trust-base id (aligned with `roots`),
+and each root's `uses`. -/
+partial def closure (env : Environment) (roots : Array Name) (reqs : List Name := [])
+    (rootSet : Std.HashSet Name := {}) :
+    IO (Interned × Array Nat × Array (Array Name)) := do
   let t0 ← IO.monoMsNow
-  let used ← usedConstants env roots
-  IO.eprintln s!"tcb: walked {used.size} constants in {(← IO.monoMsNow) - t0} ms"
-  let mut memo : Std.HashMap Name Nat := {}
-  let mut onStack : NameSet := {}
+  let g ← usedConstants env roots reqs rootSet
+  let nNodes := g.idToName.size
+  IO.eprintln s!"tcb: walked {nNodes} constants in {(← IO.monoMsNow) - t0} ms"
+  let mut index : Array Nat := Array.replicate nNodes 0
+  let mut lowlink : Array Nat := Array.replicate nNodes 0
+  let mut onTarjan : Array Bool := Array.replicate nNodes false
+  let mut sccStack : Array Nat := #[]
+  let mut memo : Array Nat := Array.replicate nNodes 0
+  let mut nextIdx : Nat := 1
   let mut t : Interned := {}
-  let idx := errorfFieldIdx env
-  for r in roots do
-    if memo.contains r then continue
-    -- a constant stays on the stack until its dependencies are finished
-    let mut stack : Array (Name × Bool) := #[(r, false)]
-    while stack.size > 0 do
-      let (n, expanded) := stack.back!
-      if memo.contains n then
-        stack := stack.pop; continue
-      let deps := used.getD n #[]
-      if !expanded then
-        if (env.find? n).isNone then
-          memo := memo.insert n 0; stack := stack.pop; continue
-        stack := stack.set! (stack.size - 1) (n, true)
-        onStack := onStack.insert n
-        for d in deps do
-          if !memo.contains d && !onStack.contains d then
-            stack := stack.push (d, false)
+  let mut callStack : Array (Nat × Nat) := #[]
+  for ri in [0:roots.size] do
+    if index[ri]! != 0 then continue
+    index := index.set! ri nextIdx
+    lowlink := lowlink.set! ri nextIdx
+    nextIdx := nextIdx + 1
+    sccStack := sccStack.push ri
+    onTarjan := onTarjan.set! ri true
+    callStack := callStack.push (ri, 0)
+    while callStack.size > 0 do
+      let (u, pos) := callStack.back!
+      let deps := g.adj[u]!
+      if pos < deps.size then
+        callStack := callStack.set! (callStack.size - 1) (u, pos + 1)
+        let d := deps[pos]!
+        if index[d]! == 0 then
+          index := index.set! d nextIdx
+          lowlink := lowlink.set! d nextIdx
+          nextIdx := nextIdx + 1
+          sccStack := sccStack.push d
+          onTarjan := onTarjan.set! d true
+          callStack := callStack.push (d, 0)
+        else if onTarjan[d]! then
+          let id := index[d]!
+          if id < lowlink[u]! then
+            lowlink := lowlink.set! u id
       else
-        let ci := (env.find? n).get!
-        let isAx := match ci with | .axiomInfo _ => true | _ => false
-        let mut own : Array Item := #[]
-        if isAx then own := own.push (.ax n)
-        if deps.contains ``sorryAx then own := own.push (.sorry n)
-        if isErrorfStep env idx n ci deps then own := own.push (.errorf n)
-        if matchesAny reqs n then own := own.push (.req n)
-        let (t', i0) := t.intern own
-        t := t'
-        let mut acc := i0
-        for d in deps do
-          let (t', u) := t.union acc (memo.getD d 0)
-          t := t'
-          acc := u
-        if errorfSanctioned.contains n then
-          let (t', u) := t.intern (t.sets[acc]!.filter (·.tag != 2))
-          t := t'
-          acc := u
-        memo := memo.insert n acc
-        onStack := onStack.erase n
-        stack := stack.pop
+        callStack := callStack.pop
+        if callStack.size > 0 then
+          let p := callStack.back!.1
+          let lu := lowlink[u]!
+          if lu < lowlink[p]! then
+            lowlink := lowlink.set! p lu
+        if lowlink[u]! == index[u]! then
+          -- Pop the entire SCC rooted at `u`.
+          let mut comp : Array Nat := #[]
+          let mut popping := true
+          while popping do
+            let v := sccStack.back!
+            sccStack := sccStack.pop
+            onTarjan := onTarjan.set! v false
+            comp := comp.push v
+            if v == u then popping := false
+          -- Union every member's direct items and every already-finalized outgoing SCC's items
+          -- (members of `comp` still have `memo[v] == 0`, which is the identity of `t.union`).
+          let mut acc : Nat := 0
+          for v in comp do
+            let fl := g.flags[v]!
+            if (fl &&& 15) != 0 then
+              let n := g.idToName[v]!
+              let mut own : Array Item := #[]
+              if (fl &&& 1) != 0 then own := own.push (.ax n)
+              if (fl &&& 2) != 0 then own := own.push (.sorry n)
+              if (fl &&& 4) != 0 then own := own.push (.errorf n)
+              if (fl &&& 8) != 0 then own := own.push (.req n)
+              let (t', i0) := t.intern own
+              t := t'
+              let (t', merged) := t.union acc i0
+              t := t'
+              acc := merged
+            for d in g.adj[v]! do
+              let dm := memo[d]!
+              if dm != 0 && dm != acc then
+                let (t', merged) := t.union acc dm
+                t := t'
+                acc := merged
+          for v in comp do
+            if (g.flags[v]! &&& 16) != 0 then
+              let (t', filtered) := t.intern (t.sets[acc]!.filter (·.tag != 2))
+              t := t'
+              memo := memo.set! v filtered
+            else
+              memo := memo.set! v acc
   IO.eprintln s!"tcb: {t.sets.size} distinct trust bases, {t.unions.size} unions"
-  return roots.foldl (init := {}) fun m r => m.insert r t.sets[memo.getD r 0]!
+  let rootIds := Array.ofFn (n := roots.size) fun i => memo[i.val]!
+  return (t, rootIds, g.rootUses)
 
 /-- Whether `n` is declared in this repository's specs and proofs: `Spec.*`, `Proof.*`,
 and `ROOT.Spec.*`, `ROOT.Proof.*` for the part roots `parts`. -/
@@ -328,66 +473,44 @@ def meaningHash (ci : ConstantInfo) : UInt64 :=
 
 /-- The constants a constant's meaning is made of: its type, and its body if it is a
 definition (not a proof); an inductive's constructors. -/
-def meaningDeps (ci : ConstantInfo) : NameSet :=
-  let s := ci.type.getUsedConstantsAsSet
+def meaningDepsArr (ci : ConstantInfo) : Array Name := Id.run do
+  let mut s : Std.HashSet Name := {}
+  let mut out : Array Name := #[]
+  for c in exprUsedConsts ci.type do
+    if !s.contains c then s := s.insert c; out := out.push c
   match ci with
-  | .defnInfo d => d.value.getUsedConstants.foldl (·.insert ·) s
-  | .opaqueInfo d => d.value.getUsedConstants.foldl (·.insert ·) s
-  | .inductInfo d => d.ctors.foldl (·.insert ·) s
-  | .ctorInfo d => s.insert d.induct
-  | _ => s
+  | .defnInfo d =>
+    for c in exprUsedConsts d.value do
+      if !s.contains c then s := s.insert c; out := out.push c
+  | .opaqueInfo d =>
+    for c in exprUsedConsts d.value do
+      if !s.contains c then s := s.insert c; out := out.push c
+  | .inductInfo d =>
+    for c in d.ctors do
+      if !s.contains c then s := s.insert c; out := out.push c
+  | .ctorInfo d =>
+    if !s.contains d.induct then out := out.push d.induct
+  | _ => pure ()
+  return out
 
 /-- `statementDefs`' view of a constant, shared by all roots: `none` if the walk does not
 enter it (outside this repository, a theorem, unknown), else the constants of its
-meaning (`meaningDeps`) and the declaration it belongs to (`rootOf`). -/
+meaning (`meaningDepsArr`) and the declaration it belongs to (`rootOf`). -/
 abbrev DefCache := Std.HashMap Name (Option (Array Name × Name))
 
-/-- This repository's definitions a statement is written in terms of: the closure of
-`meaningDeps` from the statement, not descending outside this repository (the
-framework is trusted as a whole) or into proofs. -/
-partial def statementDefs (parts : List Name) (mn : Array Name) (env : Environment) (stmt : Expr)
-    (cache : DefCache) : NameSet × DefCache := Id.run do
-  let mut cache := cache
-  let mut seen : NameSet := {}
-  let mut out : NameSet := {}
-  let mut todo : Array Name := stmt.getUsedConstants
-  while todo.size > 0 do
-    let n := todo.back!
-    todo := todo.pop
-    if seen.contains n then continue
-    seen := seen.insert n
-    let entry ← match cache.get? n with
-      | some e => pure e
-      | none =>
-        let e := if !isProject parts mn env n then none else
-          match env.find? n with
-          | none | some (.thmInfo _) => none
-          | some ci => some ((meaningDeps ci).toList.toArray, (rootOf env n (user := false)).1)
-        cache := cache.insert n e
-        pure e
-    let some (deps, r) := entry | continue
-    -- auxiliary constants (`match_n`, `_proof_n`, equation lemmas, …) count as part of
-    -- the declaration they belong to; private names are kept (printed by `etc/tcb-report.py`)
-    out := out.insert r
-    for d in deps do
-      if !seen.contains d then todo := todo.push d
-  return (out, cache)
-
-/-- `statementDefs parts env ci.type` for each root `ci`. Each constant's entry (`meaningDeps`
-and `rootOf`: a definition's whole body walked) is computed once, level by level, in parallel
-tasks; then each root's walk, over those entries only, in parallel tasks too (one root after
-another, entries computed on the way: 35 of the largest run's seconds, 2026-11-18). -/
-def statementClosures (parts : List Name) (mn : Array Name) (env : Environment) (roots : Array Name) :
-    IO (Std.HashMap Name NameSet) := do
+/-- `statementDefs parts env ci.type` for each root `ci`, given each root's precomputed
+statement constants `stmts`. Each constant's entry is computed once, level by level, in parallel
+tasks; then each root's walk, over those entries only, in parallel tasks too, returning each
+root's definitions sorted by `Name.quickLt`. -/
+def statementClosures (parts : List Name) (mn : Array Name) (env : Environment)
+    (stmts : Array (Array Name)) : IO (Array (Array Name)) := do
   let entry (n : Name) : Option (Array Name × Name) :=
     if !isProject parts mn env n then none else
-      match env.find? n with
+      match env.find? n (skipRealize := true) with
       | none | some (.thmInfo _) => none
-      | some ci => some ((meaningDeps ci).toList.toArray, (rootOf env n (user := false)).1)
-  let stmts : Array (Array Name) := roots.map fun r =>
-    match env.find? r with | some ci => ci.type.getUsedConstants | none => #[]
+      | some ci => some (meaningDepsArr ci, (rootOf env n (user := false)).1)
   let mut cache : DefCache := {}
-  let mut seen : NameSet := {}
+  let mut seen : Std.HashSet Name := {}
   let mut frontier : Array Name := #[]
   for st in stmts do
     for n in st do
@@ -409,14 +532,15 @@ def statementClosures (parts : List Name) (mn : Array Name) (env : Environment) 
             if !seen.contains d then seen := seen.insert d; next := next.push d
     frontier := next
   let tbl := cache
-  let chunk := max 8 (roots.size / 256)
-  let mut tasks : Array (Task (Array NameSet)) := #[]
+  let chunk := max 8 (stmts.size / 256)
+  let mut tasks : Array (Task (Array (Array Name))) := #[]
   let mut i := 0
-  while i < roots.size do
+  while i < stmts.size do
     let part := stmts.extract i (i + chunk)
     tasks := tasks.push <| Task.spawn fun _ => part.map fun st => Id.run do
-      let mut seen : NameSet := {}
-      let mut out : NameSet := {}
+      let mut seen : Std.HashSet Name := {}
+      let mut outSet : Std.HashSet Name := {}
+      let mut out : Array Name := #[]
       let mut todo : Array Name := st
       while todo.size > 0 do
         let n := todo.back!
@@ -424,17 +548,17 @@ def statementClosures (parts : List Name) (mn : Array Name) (env : Environment) 
         if seen.contains n then continue
         seen := seen.insert n
         let some (some (deps, r)) := tbl.get? n | continue
-        out := out.insert r
+        if !outSet.contains r then
+          outSet := outSet.insert r
+          out := out.push r
         for d in deps do
           if !seen.contains d then todo := todo.push d
-      return out
+      return out.qsort Name.quickLt
     i := i + chunk
-  let mut out : Std.HashMap Name NameSet := {}
-  let mut ri := 0
+  let mut out : Array (Array Name) := Array.mkEmpty stmts.size
   for t in tasks do
     for sd in t.get do
-      out := out.insert roots[ri]! sd
-      ri := ri + 1
+      out := out.push sd
   return out
 
 /-! **Trusted `opaque` constants.** An `opaque` is not an axiom (`#print axioms` does not list
@@ -468,17 +592,21 @@ block's own names: no cycle through a block). -/
 def opaqueDeps (env : Environment) (ci : ConstantInfo) : Array Name :=
   match ci with
   | .thmInfo _ => #[]
-  | .opaqueInfo _ => ci.type.getUsedConstants
-  | .inductInfo d =>
-    let add (s : NameSet) (e : Expr) := e.getUsedConstants.foldl (·.insert ·) s
-    let s := d.all.foldl (init := ({} : NameSet)) fun s j =>
-      match env.find? j with
-      | some (.inductInfo dj) =>
-        dj.ctors.foldl (init := add s dj.type) fun s c =>
-          match env.find? c with | some cc => add s cc.type | none => s
-      | _ => s
-    (d.all.foldl (·.erase ·) s).toList.toArray
-  | _ => (meaningDeps ci).toList.toArray
+  | .opaqueInfo _ => exprUsedConsts ci.type
+  | .inductInfo d => Id.run do
+    let mut s : Std.HashSet Name := {}
+    for j in d.all do s := s.insert j
+    let mut out : Array Name := #[]
+    for j in d.all do
+      if let some (.inductInfo dj) := env.find? j (skipRealize := true) then
+        for c in exprUsedConsts dj.type do
+          if !s.contains c then s := s.insert c; out := out.push c
+        for ctor in dj.ctors do
+          if let some cc := env.find? ctor (skipRealize := true) then
+            for c in exprUsedConsts cc.type do
+              if !s.contains c then s := s.insert c; out := out.push c
+    return out
+  | _ => meaningDepsArr ci
 
 /-- The trusted `opaque` constants (see above) the meaning of each constant reachable from
 `starts` reaches, as ids of interned sets of `.opq` items (memoized, iterative DFS as in
@@ -489,7 +617,7 @@ partial def opaqueClosure (locals parts : List Name) (mn : Array Name) (env : En
     IO (Interned × Std.HashMap Name Nat × Std.HashMap Name (Array Name)) := do
   let isLocal (n : Name) := isLocalMod locals (modOf mn env n)
   let mut deps : Std.HashMap Name (Array Name) := {}
-  let mut seen : NameSet := starts.foldl (·.insert ·) {}
+  let mut seen : Std.HashSet Name := starts.foldl (·.insert ·) {}
   let mut frontier : Array Name := starts
   while frontier.size > 0 do
     let chunk := max 64 (frontier.size / 256)
@@ -498,7 +626,7 @@ partial def opaqueClosure (locals parts : List Name) (mn : Array Name) (env : En
     while i < frontier.size do
       let part := frontier.extract i (i + chunk)
       tasks := tasks.push <| Task.spawn fun _ => part.map fun n =>
-        (n, if !isLocal n then #[] else match env.find? n with
+        (n, if !isLocal n then #[] else match env.find? n (skipRealize := true) with
           | some ci => opaqueDeps env ci
           | none => #[])
       i := i + chunk
@@ -512,7 +640,7 @@ partial def opaqueClosure (locals parts : List Name) (mn : Array Name) (env : En
             next := next.push d
     frontier := next
   let mut memo : Std.HashMap Name Nat := {}
-  let mut onStack : NameSet := {}
+  let mut onStack : Std.HashSet Name := {}
   let mut t : Interned := {}
   for r in starts do
     if memo.contains r then continue
@@ -530,18 +658,22 @@ partial def opaqueClosure (locals parts : List Name) (mn : Array Name) (env : En
             stack := stack.push (d, false)
       else
         let m := modOf mn env n
-        let own : Array Item := match env.find? n with
+        let own : Array Item := match env.find? n (skipRealize := true) with
           | some (.opaqueInfo _) =>
             if isLocalMod locals m && !isTranslation parts m then #[.opq n] else #[]
           | _ => #[]
         let own := if matchesAny mentions n then own.push (.mention n) else own
-        let (t', i0) := t.intern own
-        t := t'
-        let mut acc := i0
-        for d in ds do
-          let (t', u) := t.union acc (memo.getD d 0)
+        let mut acc : Nat := 0
+        if !own.isEmpty then
+          let (t', i0) := t.intern own
           t := t'
-          acc := u
+          acc := i0
+        for d in ds do
+          let dm := memo.getD d 0
+          if dm != 0 && dm != acc then
+            let (t', u) := t.union acc dm
+            t := t'
+            acc := u
         memo := memo.insert n acc
         onStack := onStack.erase n
         stack := stack.pop
@@ -573,9 +705,9 @@ Each node's hash is computed once, in parallel tasks; each axiom's walk, over th
 def deepFingerprints (isLocal : Name → Bool) (env : Environment)
     (deps : Std.HashMap Name (Array Name)) (axs : Array Name) :
     IO (Std.HashMap Name UInt64 × Array Name × Std.HashMap Name UInt64) := do
-  let isNode (n : Name) := isLocal n && (env.find? n).isSome
+  let isNode (n : Name) := isLocal n && (env.find? n (skipRealize := true)).isSome
   -- the nodes: every local constant some axiom reaches
-  let mut seen : NameSet := {}
+  let mut seen : Std.HashSet Name := {}
   let mut nodes : Array Name := #[]
   let mut todo : Array Name := axs
   while todo.size > 0 do
@@ -593,7 +725,7 @@ def deepFingerprints (isLocal : Name → Bool) (env : Environment)
   while i < nodes.size do
     let part := nodes.extract i (i + chunk)
     tasks := tasks.push <| Task.spawn fun _ => part.map fun n =>
-      (n, match env.find? n with | some ci => nodeHash env ci | none => 0)
+      (n, match env.find? n (skipRealize := true) with | some ci => nodeHash env ci | none => 0)
     i := i + chunk
   let mut nh : Std.HashMap Name UInt64 := {}
   for t in tasks do
@@ -601,10 +733,10 @@ def deepFingerprints (isLocal : Name → Bool) (env : Environment)
   let tbl := nh
   -- an axiom's walk: itself (even if not a node: Lean's, Perennial's) and the nodes it reaches
   let one (a : Name) : UInt64 := Id.run do
-    let mut seen : NameSet := {}
+    let mut seen : Std.HashSet Name := {}
     let mut pairs : Array (UInt64 × UInt64) := #[]
     let mut todo : Array Name := #[a]
-    let own := match env.find? a with | some ci => nodeHash env ci | none => 0
+    let own := match env.find? a (skipRealize := true) with | some ci => nodeHash env ci | none => 0
     while todo.size > 0 do
       let n := todo.back!
       todo := todo.pop
@@ -645,7 +777,7 @@ def main (args : List String) : IO UInt32 := do
   if mods.isEmpty then
     IO.eprintln "usage: etc/tcb-report.lean [--part=ROOT]... [--local=ROOT]... MODULE..."
     return 2
-  let env ← importModules (mods.map fun m => { module := m }) {}
+  let env ← importModules (mods.map fun m => { module := m }) {} (leakEnv := true)
   -- the given modules' own theorems, from their module data (walking every constant of the
   -- environment took most of a run's time outside the closure); a constant listed in a
   -- module's data but attributed to another (a `congr_simp` lemma realized in both) is the
@@ -656,33 +788,60 @@ def main (args : List String) : IO UInt32 := do
     let m := mn[i]!
     if mods.contains m then
       for n in env.header.moduleData[i]!.constNames do
-        if let some ci := env.find? n then
+        if let some ci := env.find? n (skipRealize := true) then
           if ci matches .thmInfo _ && !n.isInternalDetail && modOf mn env n == m then
             roots := roots.push n
   roots := roots.qsort (·.toString < ·.toString)
   IO.eprintln s!"tcb: {roots.size} root theorems in {mods.toList}"
+  let rootSet : Std.HashSet Name := roots.foldl (init := Std.HashSet.emptyWithCapacity roots.size) (·.insert ·)
   let t1 ← IO.monoMsNow
-  let memo ← closure env roots reqs
+  let (clT, rootClIds, rootUses) ← closure env roots reqs rootSet
   IO.eprintln s!"tcb: closure in {(← IO.monoMsNow) - t1} ms"
-  -- the trusted `opaque`s of the roots' statements and of the axioms they depend on
+  -- precompute each root's statement constants once (reused for opaques, statementClosures, and output)
   let t3 ← IO.monoMsNow
+  let rootStmts : Array (Array Name) := Id.run do
+    let chunk := max 32 (roots.size / 64)
+    let mut tasks : Array (Task (Array (Array Name))) := #[]
+    let mut i := 0
+    while i < roots.size do
+      let part := roots.extract i (i + chunk)
+      tasks := tasks.push <| Task.spawn fun _ => part.map fun r =>
+        match env.find? r (skipRealize := true) with
+        | some ci => exprUsedConsts ci.type
+        | none => #[]
+      i := i + chunk
+    let mut out : Array (Array Name) := Array.mkEmpty roots.size
+    for t in tasks do
+      for st in t.get do out := out.push st
+    return out
+  -- the trusted `opaque`s of the roots' statements and of the axioms they depend on
   let mut starts : Array Name := #[]
-  let mut startSeen : NameSet := {}
-  for r in roots do
-    let st := match env.find? r with | some ci => ci.type.getUsedConstants | none => #[]
-    for n in st ++ ((memo.getD r #[]).filterMap fun | .ax a => some a | _ => none) do
+  let mut startSeen : Std.HashSet Name := {}
+  let mut seenClSets : Array Bool := Array.replicate clT.sets.size false
+  for ri in [0:roots.size] do
+    for n in rootStmts[ri]! do
       if !startSeen.contains n then startSeen := startSeen.insert n; starts := starts.push n
+    let cid := rootClIds[ri]!
+    if !seenClSets[cid]! then
+      seenClSets := seenClSets.set! cid true
+      for it in clT.sets[cid]! do
+        if let .ax a := it then
+          if !startSeen.contains a then startSeen := startSeen.insert a; starts := starts.push a
   let (opqT, opqMemo, opqDeps) ← opaqueClosure locals parts mn env starts mentions
   IO.eprintln s!"tcb: opaques of {starts.size} statement constants and axioms in {(← IO.monoMsNow) - t3} ms"
   -- the axioms' deep fingerprints
   let t4 ← IO.monoMsNow
   let allAx : Array Name := Id.run do
-    let mut s : NameSet := {}
+    let mut s : Std.HashSet Name := {}
     let mut out : Array Name := #[]
-    for r in roots do
-      for it in memo.getD r #[] do
-        if let .ax a := it then
-          if !s.contains a then s := s.insert a; out := out.push a
+    let mut seenC : Array Bool := Array.replicate clT.sets.size false
+    for ri in [0:roots.size] do
+      let cid := rootClIds[ri]!
+      if !seenC[cid]! then
+        seenC := seenC.set! cid true
+        for it in clT.sets[cid]! do
+          if let .ax a := it then
+            if !s.contains a then s := s.insert a; out := out.push a
     return out
   let (dfps, dnodes, dnh) ←
     deepFingerprints (fun n => isLocalMod locals (modOf mn env n)) env opqDeps allAx
@@ -700,30 +859,47 @@ def main (args : List String) : IO UInt32 := do
   let mut opqT := opqT
   let mut sorries : Std.HashMap Name (Name × Nat × Bool) := {}
   let mut errorfs : NameSet := {}
+  -- precompute each distinct trust base's combined axiom-opaques id once
+  let mut axOpqOf : Array (Option Nat) := Array.replicate clT.sets.size none
   -- the statements' definitions (`statementDefs`' result for every root), each constant's
   -- closure computed once and shared by the roots (`statementClosures`: one walk per root, 35
   -- of the largest run's seconds, 2026-11-18)
-  let sdOf ← statementClosures parts mn env roots
+  let sdOf ← statementClosures parts mn env rootStmts
   -- whether a constant's `sorry` is synthetic, once per constant (it walks the whole term)
   let mut synthOf : Std.HashMap Name Bool := {}
-  let rootSet : NameSet := roots.foldl (·.insert ·) {}
-  for r in roots do
-    let items := memo.getD r #[]
+  for ri in [0:roots.size] do
+    let r := roots[ri]!
+    let cid := rootClIds[ri]!
+    let items := clT.sets[cid]!
     let mut axs : Array String := #[]
     let mut srs : Array String := #[]
     let mut efs : Array String := #[]
     let mut rqs : Array String := #[]
     -- its statement's and its axioms' trusted `opaque`s
     let mut oid : Nat := 0
-    let stc := match env.find? r with | some ci => ci.type.getUsedConstants | none => #[]
-    for n in stc do
-      let (t', u) := opqT.union oid (opqMemo.getD n 0)
+    for n in rootStmts[ri]! do
+      let dm := opqMemo.getD n 0
+      if dm != 0 && dm != oid then
+        let (t', u) := opqT.union oid dm
+        opqT := t'; oid := u
+    let axOid ← match axOpqOf[cid]! with
+      | some v => pure v
+      | none =>
+        let mut v : Nat := 0
+        for it in items do
+          if let .ax a := it then
+            let dm := opqMemo.getD a 0
+            if dm != 0 && dm != v then
+              let (t', u) := opqT.union v dm
+              opqT := t'; v := u
+        axOpqOf := axOpqOf.set! cid (some v)
+        pure v
+    if axOid != 0 && axOid != oid then
+      let (t', u) := opqT.union oid axOid
       opqT := t'; oid := u
     for it in items do
       match it with
       | .ax a =>
-        let (t', u) := opqT.union oid (opqMemo.getD a 0)
-        opqT := t'; oid := u
         let k ← match axIdx.get? a with
           | some k => pure k
           | none =>
@@ -735,7 +911,7 @@ def main (args : List String) : IO UInt32 := do
         let synth ← match synthOf.get? s with
           | some b => pure b
           | none =>
-            let b := match env.find? s with
+            let b := match env.find? s (skipRealize := true) with
               | some ci => (ciExprs ci).any hasSyntheticSorry | none => false
             synthOf := synthOf.insert s b
             pure b
@@ -753,12 +929,10 @@ def main (args : List String) : IO UInt32 := do
           opqIdx := opqIdx.insert o opqList.size; opqList := opqList.push o; pure (opqList.size - 1)
       oks := oks.push (toString k)
     let line := match declRangeExt.find? env r with | some d => d.range.pos.line | none => 0
-    let some rci := env.find? r | continue
-    let uses := ((rci.value? (allowOpaque := true)).map (·.getUsedConstants) |>.getD #[]).filter
-      (fun d => rootSet.contains d && d != r)
-    let sd := sdOf.getD r {}
+    let uses := rootUses[ri]!
+    let sd := sdOf[ri]!
     let mut dks : Array String := #[]
-    for d in sd.toList do
+    for d in sd do
       let k ← match defIdx.get? d with
         | some k => pure k
         | none =>
