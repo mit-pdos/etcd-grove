@@ -179,4 +179,52 @@ theorem srvPr_doneBumpedQ (q : Qp) (γ : ApplyNames) (γr : ReadNames) (k0 : Nat
        (lkStep_srvLink_doneBumped γ γr.raft.raft γw s hk hp) hB)) $$ Hinv Ht [Hw] Hst
   iframe Hw Hb Hlb Hreach
 
+/-- `skip_done_writer` at `applyThreadOpt γ qo` (`skip_done_writerQ` at `qo.getD (1/2)`). -/
+theorem skip_done_writerOpt (qo : Option Qp) (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+    (k0 : Nat) (γil : GName)
+    (A : List EntryModel) (m : EntryModel) (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
+    (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z i)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A) :
+    inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
+      srvRLogLb γr.raft (A ++ [m]) -∗ applyThreadOpt γ qo s ={⊤}=∗ applyThreadOpt γ qo { s with p := i } := by
+  simp only [applyThreadOpt_eq_Q]
+  exact skip_done_writerQ (qo.getD (1 : Qp).half) γ s i γr γw E k0 γil A m hp hi hlt hlen hid hiI
+
+/-- `closeId_writer` at `applyThreadOpt γ qo` (`closeId_writerQ` at `qo.getD (1/2)`). -/
+theorem closeId_writerOpt (qo : Option Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+    (k0 : Nat) (γil : GName)
+    (A : List EntryModel) (m : EntryModel) (hp : s.pending = true) (hk : uint.Z s.k = uint.Z s.p + 1)
+    (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z s.k)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) :
+    inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
+      srvRLogLb γr.raft (A ++ [m]) -∗ monoNatLbOwn γ.ph.ls (A ++ [m]).length -∗ unbumpWit γw -∗ applyThreadOpt γ qo s ={⊤}=∗
+      applyThreadOpt γ qo { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend ∗ unbumpWit γw := by
+  simp only [applyThreadOpt_eq_Q]
+  exact closeId_writerQ (qo.getD (1 : Qp).half) γ s γr γw E k0 γil A m hp hk hlen hid
+
+/-- `closeRestSame` at `applyThreadOpt γ qo` (`closeRestSameQ` at `qo.getD (1/2)`). -/
+theorem closeRestSameOpt (qo : Option Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+    (k0 : Nat) (γil : GName)
+    (A : List EntryModel) (m : EntryModel) (hp : s.pending = true) (hk : uint.Z s.k = uint.Z s.p + 1)
+    (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z s.k)
+    (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A) :
+    inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
+      srvRLogLb γr.raft (A ++ [m]) -∗
+      ((unbumpWit γw ∗ ⌜kvModel γr.kv (A ++ [m]) = kvModel γr.kv A⌝) ∨ bumpWit γw) -∗
+      applyThreadOpt γ qo s ={⊤}=∗
+      applyThreadOpt γ qo { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend ∗ unbumpWit γw := by
+  simp only [applyThreadOpt_eq_Q]
+  exact closeRestSameQ (qo.getD (1 : Qp).half) γ s γr γw E k0 γil A m hp hk hlen hiI
+
+/-- `srvPr_doneBumped` at `applyThreadOpt γ qo` (`srvPr_doneBumpedQ` at `qo.getD (1/2)`). -/
+theorem srvPr_doneBumpedOpt (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb γw : GName)
+    (s : ApplyState) (hp : s.pending = true) (c : Nat)
+    (hk : uint.Z s.k = uint.Z s.p + 1) (hc : uint.Z γr.raft.ai0 + c = uint.Z s.k) :
+    inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γb)) ∗
+    applyThreadOpt γ qo s ∗ bumpWit γw ∗ dghostVar γb DFrac.discard true ∗ monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k) ⊢
+    |={⊤}=> applyThreadOpt γ qo ⟨s.k,s.k,s.k,false⟩ ∗ token γ.pend ∗ unbumpWit γw := by
+  simp only [applyThreadOpt_eq_Q]
+  exact srvPr_doneBumpedQ (qo.getD (1 : Qp).half) γ γr k0 γb γw s hp c hk hc
+
 end Perennial.EtcdGrove.etcd_dist.Skel

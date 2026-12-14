@@ -1137,6 +1137,93 @@ theorem wp_ci_advanceQ {Rw : TRow GF} [go_etcd_io.etcd.server.v3.etcdserver.cind
   iintro Hst
   iapply HΦ $$ Hst
 
+/-- `skip_doneR` at `applyThreadOpt γ qo` (`skip_doneRQ` at `qo.getD (1/2)`). -/
+theorem skip_doneROpt {Rw : TRow GF} (γ : ApplyNames) (qo : Option Qp) (s : ApplyState) (i : w64)
+    (hp : s.pending = false) (_hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i) (Lk : TLink GF)
+    (R : IProp GF) (hL : lkStep γ Lk R s { s with p := i }) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ (□ Rw.IR s.eff s.p -∗ □ Rw.IR s.eff i) -∗ R -∗
+      applyThreadOpt γ qo s ={⊤}=∗ applyThreadOpt γ qo { s with p := i } := by
+  simp only [applyThreadOpt_eq_Q]
+  exact skip_doneRQ γ (qo.getD (1 : Qp).half) s i hp _hi hlt Lk R hL
+
+/-- `writes_doneR` at `applyThreadOpt γ qo` (`writes_doneRQ` at `qo.getD (1/2)`). -/
+theorem writes_doneROpt {Rw : TRow GF} (γ : ApplyNames) (qo : Option Qp) (s : ApplyState) (hp : s.pending = true)
+    (Lk : TLink GF) (R R' : IProp GF)
+    (hL : R ∗ consLk γ Lk s ⊢ |==> (R' ∗ consLk γ Lk { k := s.k, p := s.k, eff := s.k, pending := false })) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ □ Rw.IR s.k s.k -∗ R -∗ applyThreadOpt γ qo s ={⊤}=∗
+      applyThreadOpt γ qo { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend ∗ R' := by
+  simp only [applyThreadOpt_eq_Q]
+  exact writes_doneRQ γ (qo.getD (1 : Qp).half) s hp Lk R R' hL
+
+/-- `hook_set_auR` at `applyThreadOpt γ qo` (`hook_set_auRQ` at `qo.getD (1/2)`). -/
+theorem hook_set_auROpt {Rw : TRow GF} (γ : ApplyNames) (qo : Option Qp) (s : ApplyState) (i : w64) (Φ : IProp GF)
+    (hpend : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
+    (Lk : TLink GF := TLink.triv)
+    (R : IProp GF)
+    (hL : R ∗ consLk γ Lk s ⊢ |==> (R ∗ consLk γ Lk { s with k := i, pending := true })) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ applyThreadOpt γ qo s -∗ token γ.pend -∗ R -∗
+      (applyThreadOpt γ qo { s with k := i, pending := true } -∗ R -∗ Φ) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci i ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
+  simp only [applyThreadOpt_eq_Q]
+  exact hook_set_auRQ γ (qo.getD (1 : Qp).half) s i Φ hpend hi hlt Lk R hL
+
+/-- `ci_advance_au` at `applyThreadOpt γ qo` (`ci_advance_auQ` at `qo.getD (1/2)`). -/
+theorem ci_advance_auOpt {Rw : TRow GF} (γ : ApplyNames) (qo : Option Qp) (s : ApplyState) (i : w64) (hp : s.pending = false)
+    (hle : uint.Z i ≤ uint.Z s.p) (hlt : uint.Z (ciEff γ s.k) < uint.Z i) (Φ : IProp GF)
+    (Lk : TLink GF := TLink.triv)
+    (hL : lkStep γ Lk iprop(True) s { s with k := i } := by exact lkStep_triv _ _ _ _) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ applyThreadOpt γ qo s -∗ (applyThreadOpt γ qo { s with k := i } -∗ Φ) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci i ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
+  simp only [applyThreadOpt_eq_Q]
+  exact ci_advance_auQ γ (qo.getD (1 : Qp).half) s i hp hle hlt Φ Lk hL
+
+/-- `wp_ci_get` at `applyThreadOpt γ qo` (`wp_ci_getQ` at `qo.getD (1/2)`). -/
+theorem wp_ci_getOpt {Rw : TRow GF} (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
+    (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (qo : Option Qp) (ci : Loc) (b : GoInterface) (rt : w64)
+    (st : ApplyState) (hp : st.pending = false) (Lk : TLink GF := TLink.triv)
+    (hM : lkMoveK γ Lk iprop(True) := by exact lkMoveK_triv _) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗
+      ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt)) -∗
+      (applyThreadOpt γ qo (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt -∗ Φ #(ciEff γ st.k)) -∗
+      WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
+        (Val #())) {{ Φ }} := by
+  simp only [applyThreadOpt_eq_Q]
+  exact wp_ci_getQ hC P γ (qo.getD (1 : Qp).half) ci b rt st hp Lk hM
+
+/-- `wp_ci_hookSet` at `applyThreadOpt γ qo` (`wp_ci_hookSetQ` at `qo.getD (1/2)`). -/
+theorem wp_ci_hookSetOpt {Rw : TRow GF} [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions] (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG))
+    (P : w64 → w64 → w64 → IProp GF) (qo : Option Qp) (γ : ApplyNames) (ci : Loc) (st : ApplyState) (i t rt : w64)
+    (hp : st.pending = false) (hi : i = st.p + 1) (hlt : uint.Z st.p < uint.Z i)
+    (Lk : TLink GF) (R : IProp GF)
+    (hL : R ∗ consLk γ Lk st ⊢ |==> (R ∗ consLk γ Lk { st with k := i, pending := true })) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThreadOpt γ qo st ∗ token γ.pend ∗
+      ciRaftTerm γ.ci rt ∗ (⌜i = W64 0⌝ ∨ □ P i t rt) ∗ R) -∗
+      (applyThreadOpt γ qo { st with k := i, pending := true } -∗ ciRaftTerm γ.ci rt -∗ R -∗ Φ #()) -∗
+      WP (App (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"SetConsistentIndex"))
+        (Val #i)) (Val #t)) {{ Φ }} := by
+  simp only [applyThreadOpt_eq_Q]
+  exact wp_ci_hookSetQ hS P (qo.getD (1 : Qp).half) γ ci st i t rt hp hi hlt Lk R hL
+
+/-- `wp_ci_advance` at `applyThreadOpt γ qo` (`wp_ci_advanceQ` at `qo.getD (1/2)`). -/
+theorem wp_ci_advanceOpt {Rw : TRow GF} [go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions] (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG))
+    (P : w64 → w64 → w64 → IProp GF) (qo : Option Qp) (γ : ApplyNames) (ci : Loc) (st : ApplyState) (i t rt : w64)
+    (hp : st.pending = false) (hle : uint.Z i ≤ uint.Z st.p) (hlt : uint.Z (ciEff γ st.k) < uint.Z i)
+    (Lk : TLink GF := TLink.triv)
+    (hL : lkStep γ Lk iprop(True) st { st with k := i } := by exact lkStep_triv _ _ _ _) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThreadOpt γ qo st ∗ ciRaftTerm γ.ci rt ∗
+      (⌜i = W64 0⌝ ∨ □ P i t rt)) -∗
+      (applyThreadOpt γ qo { st with k := i } -∗ ciRaftTerm γ.ci rt -∗ Φ #()) -∗
+      WP (App (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"SetConsistentIndex"))
+        (Val #i)) (Val #t)) {{ Φ }} := by
+  simp only [applyThreadOpt_eq_Q]
+  exact wp_ci_advanceQ hS P (qo.getD (1 : Qp).half) γ ci st i t rt hp hle hlt Lk hL
+
 end coreQ
 
 end EtcdGrove
