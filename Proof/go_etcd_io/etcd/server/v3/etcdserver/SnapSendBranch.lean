@@ -118,7 +118,7 @@ theorem commitReq_freeze
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams) (W : IProp GF)
     (b bh lgh : Loc) (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState)
-    (hps : s.pending = false) (Lk : TLink GF := TLink.triv) :
+    (hps : s.pending = false) (Lk : TLink GF := TLink.triv) (qo : Option Qp := none) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -132,7 +132,7 @@ theorem commitReq_freeze
       isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       -- (D11 (b) layer 2) at the server's hooks' held resources (`hooksReq_backendHooks`)
       backend.commitReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P)) (batchLockInv γA (metaTMR cl γA.ph γ P))
-        iprop(True) b (applyThread γA s) (freezeY γA s) := by
+        iprop(True) b (applyThreadOpt γA qo s) (freezeYOpt γA qo s) := by
   iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hnh, #HbS, #Hci, #Htp, #Hinv⟩
   ihave #Hb := backend.isBackendS_isBackend γ P W _ _ _ b $$ HbS
   iunfold backend.isBackendNH at Hnh
@@ -143,7 +143,7 @@ theorem commitReq_freeze
   iframe Ht Hhk
   iapply hooksReq_backendHooks hOn γ P W _ b t bh _ lgh hH
   iframe Hspkg Hbpkg Hsch Hh Hb Ht
-  iapply ci_saveFreeze (Lk := Lk) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps
+  iapply ci_saveFreeze (Lk := Lk) (Rw := Rw) (qo := qo) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps
   iframe #
 
 /-- (d6 (3b) step 3, §1.10, 2026-12-07) **The apply thread's request, relational** (`backend.commitReqD`):
@@ -161,7 +161,7 @@ theorem commitReqD_freeze
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams) (W : IProp GF)
     (b bh lgh : Loc) (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState)
-    (hps : s.pending = false) (Lk : TLink GF := TLink.triv) :
+    (hps : s.pending = false) (Lk : TLink GF := TLink.triv) (qo : Option Qp := none) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -174,8 +174,8 @@ theorem commitReqD_freeze
         iprop(True) b ∗
       isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       backend.commitReqD γ P (batchLockInv γA (metaTMR cl γA.ph γ P)) (batchLockInv γA (metaTMR cl γA.ph γ P))
-        iprop(True) b (applyThread γA s)
-        (fun D => iprop(freezeY γA s ∗ ⌜∃ t : w64, metaIs D (ciEff γA s.k, t)⌝)) := by
+        iprop(True) b (applyThreadOpt γA qo s)
+        (fun D => iprop(freezeYOpt γA qo s ∗ ⌜∃ t : w64, metaIs D (ciEff γA s.k, t)⌝)) := by
   iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hnh, #HbS, #Hci, #Htp, #Hinv⟩
   ihave #Hb := backend.isBackendS_isBackend γ P W _ _ _ b $$ HbS
   iunfold backend.isBackendNH at Hnh
@@ -184,11 +184,12 @@ theorem commitReqD_freeze
   iright
   iexists t, storage.hooksIface bh
   iframe Ht Hhk
-  iapply backend.hooksReqD_of_hooksReq γ P _ _ _ b t _ _ (freezeY γA s) _ (fun st => by
+  iapply backend.hooksReqD_of_hooksReq γ P _ _ _ b t _ _ (freezeYOpt γA qo s) _ (fun st => by
     iintro ⟨Hl, Hpk, Hfz⟩
     iunfold batchLockInv at Hpk
     icases Hpk with ⟨%mm, Hmt, HTM, Htok, Hreg, Hterm⟩
-    iunfold freezeY at Hfz
+    rw [freezeYOpt_eq_Q] at *
+    iunfold freezeYQ at Hfz
     icases Hfz with ⟨Hst, Hmt4, Hfzt, Hcur⟩
     icombine Hmt Hmt4 gives %Heq
     obtain ⟨_, hmm⟩ := Heq
@@ -205,7 +206,7 @@ theorem commitReqD_freeze
       unfold metaCk
       iframe Hk Hck Hr
       ipureintro; exact Hm
-    iunfold freezeY
+    iunfold freezeYQ
     iframe Hst Hmt4 Hfzt Hcur
     ipureintro
     refine ⟨mm.2, ?_⟩
@@ -213,7 +214,7 @@ theorem commitReqD_freeze
     exact Hm)
   iapply hooksReq_backendHooks hOn γ P W _ b t bh _ lgh hH
   iframe Hspkg Hbpkg Hsch Hh Hb Ht
-  iapply ci_saveFreeze (Lk := Lk) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps
+  iapply ci_saveFreeze (Lk := Lk) (Rw := Rw) (qo := qo) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps
   iframe #
 
 
@@ -230,7 +231,8 @@ theorem commitReq_freezeAt
     (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams) (W : IProp GF)
     (b bh lgh : Loc) (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState)
     (hps : s.pending = false) (Lk : TLink GF)
-    (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF) :
+    (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF)
+    (qo : Option Qp := none) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -244,7 +246,7 @@ theorem commitReq_freezeAt
       isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       -- (D11 (b) layer 2) at the server's hooks' held resources (`hooksReq_backendHooks`)
       backend.commitReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P)) (batchLockInv γA (metaTMR cl γA.ph γ P))
-        iprop(True) b (applyThread γA s) (freezeY γA s) Pr Hk := by
+        iprop(True) b (applyThreadOpt γA qo s) (freezeYOpt γA qo s) Pr Hk := by
   iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hhk, #HbS, #Hcap, #Hci, #Htp, #Hinv⟩
   ihave #Hb := backend.isBackendS_isBackend γ P W _ _ _ b Pr $$ HbS
   iunfold backend.isBackendS at HbS
@@ -257,7 +259,7 @@ theorem commitReq_freezeAt
   iapply hooksReq_backendHooksR hOn γ P W _ b t bh _ lgh hH _ _ Pr Hk Hk
   iframe Hspkg Hbpkg Hsch Hh Hb Ht
   isplitr
-  · iapply ci_saveFreezeReq (Lk := Lk) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps (Pr := Pr) (Hs := Hk)
+  · iapply ci_saveFreezeReq (Lk := Lk) (Rw := Rw) (qo := qo) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps (Pr := Pr) (Hs := Hk)
     iframe #
   iunfold srvFreezeCert at Hcap
   icases Hcap with ⟨-, #Hlast⟩
@@ -275,7 +277,8 @@ theorem commitReqD_freezeAt
     (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams) (W : IProp GF)
     (b bh lgh : Loc) (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState)
     (hps : s.pending = false) (Lk : TLink GF)
-    (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF) :
+    (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF)
+    (qo : Option Qp := none) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -288,8 +291,8 @@ theorem commitReqD_freezeAt
         iprop(True) b Pr Hk ∗ srvFreezeCert γA P Pr Hk ∗
       isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       backend.commitReqD γ P (batchLockInv γA (metaTMR cl γA.ph γ P)) (batchLockInv γA (metaTMR cl γA.ph γ P))
-        iprop(True) b (applyThread γA s)
-        (fun D => iprop(freezeY γA s ∗ ⌜∃ t : w64, metaIs D (ciEff γA s.k, t)⌝)) Pr Hk := by
+        iprop(True) b (applyThreadOpt γA qo s)
+        (fun D => iprop(freezeYOpt γA qo s ∗ ⌜∃ t : w64, metaIs D (ciEff γA s.k, t)⌝)) Pr Hk := by
   iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hhk, #HbS, #Hcap, #Hci, #Htp, #Hinv⟩
   ihave #Hb := backend.isBackendS_isBackend γ P W _ _ _ b Pr $$ HbS
   iunfold backend.isBackendS at HbS
@@ -299,11 +302,12 @@ theorem commitReqD_freezeAt
   iright
   iexists t, storage.hooksIface bh
   iframe Ht Hhk
-  iapply backend.hooksReqD_of_hooksReq γ P _ _ _ b t _ _ (freezeY γA s) _ (fun st => by
+  iapply backend.hooksReqD_of_hooksReq γ P _ _ _ b t _ _ (freezeYOpt γA qo s) _ (fun st => by
     iintro ⟨Hl, Hpk, Hfz⟩
     iunfold batchLockInv at Hpk
     icases Hpk with ⟨%mm, Hmt, HTM, Htok, Hreg, Hterm⟩
-    iunfold freezeY at Hfz
+    rw [freezeYOpt_eq_Q] at *
+    iunfold freezeYQ at Hfz
     icases Hfz with ⟨Hst, Hmt4, Hfzt, Hcur⟩
     icombine Hmt Hmt4 gives %Heq
     obtain ⟨_, hmm⟩ := Heq
@@ -320,7 +324,7 @@ theorem commitReqD_freezeAt
       unfold metaCk
       iframe Hk Hck Hr
       ipureintro; exact Hm
-    iunfold freezeY
+    iunfold freezeYQ
     iframe Hst Hmt4 Hfzt Hcur
     ipureintro
     refine ⟨mm.2, ?_⟩
@@ -329,7 +333,7 @@ theorem commitReqD_freezeAt
   iapply hooksReq_backendHooksR hOn γ P W _ b t bh _ lgh hH _ _ Pr Hk Hk
   iframe Hspkg Hbpkg Hsch Hh Hb Ht
   isplitr
-  · iapply ci_saveFreezeReq (Lk := Lk) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps (Pr := Pr) (Hs := Hk)
+  · iapply ci_saveFreezeReq (Lk := Lk) (Rw := Rw) (qo := qo) cl hSave hPut hUR hID hName hSafe γA ci γ P W _ b t hP hH s hps (Pr := Pr) (Hs := Hk)
     iframe #
   iunfold srvFreezeCert at Hcap
   icases Hcap with ⟨-, #Hlast⟩
@@ -363,8 +367,9 @@ index 0: `metaTMR`'s row), persistent. (R4, 2026-11-07: `lean`'s `snapObs_window
 theorem snapObsAR (cl : Cluster) (γA : ApplyNames) (γ : backend.BNames) (P : backend.BParams) (hP : ciKeys P)
     (s : ApplyState) (SR : GoString → Prop) (rb : GMap GoString backend.BktData)
     (SA : GoString → Prop) (ra : GMap GoString backend.BktData)
-    (d : GMap (GoString × GoString) GoString) (r : GMap GoString backend.BktData) (c : w64) :
-    iprop(freezeY γA s ∗ iprop(backend.rbOwnIn γ membership.clusterBkts rb ∗
+    (d : GMap (GoString × GoString) GoString) (r : GMap GoString backend.BktData) (c : w64)
+    (qo : Option Qp := none) :
+    iprop(freezeYOpt γA qo s ∗ iprop(backend.rbOwnIn γ membership.clusterBkts rb ∗
         backend.rbPart γ SR rb ∗ backend.rbPart γ SA ra) ∗
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) c) -∗
       batchLockInv (GF := GF) γA (metaTMR cl γA.ph γ P) -∗ backend.hkOwn γ d -∗ backend.rbOwn γ r -∗
@@ -378,7 +383,8 @@ theorem snapObsAR (cl : Cluster) (γA : ApplyNames) (γ : backend.BNames) (P : b
           go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes) = encMeta t⌝ ∗
         □ (⌜ciEff γA s.k = W64 0⌝ ∨ srvCIPair cl (ciEff γA s.k) t) := by
   iintro ⟨HY, Hrb, Hck⟩ Hbl Hhk Hr
-  iunfold freezeY at HY
+  rw [freezeYOpt_eq_Q]
+  iunfold freezeYQ at HY
   icases HY with ⟨-, Hmq, -⟩
   iunfold batchLockInv at Hbl
   icases Hbl with ⟨%mm, Hmt, HTM, -⟩
