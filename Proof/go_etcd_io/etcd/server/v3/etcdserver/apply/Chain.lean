@@ -958,9 +958,11 @@ structure KChan (GF : BundledGFunctors) where
   X : Type
   I : X → IProp GF
   O : List mvcc.Change → X → IProp GF
+  /-- The batch lock supplies the other eighth for Compact. -/
+  loan : Bool := false
 
 /-- The channel that carries nothing. -/
-abbrev KChan.triv : KChan GF := ⟨Unit, fun _ => iprop(True), fun _ _ => iprop(True)⟩
+abbrev KChan.triv : KChan GF := ⟨Unit, fun _ => iprop(True), fun _ _ => iprop(True), false⟩
 
 /-- **The outcome fact a KV writer's close takes** (d6 round (B) B2, Finding 10, PROVISIONAL pending coordinator-E,
 #84 7527653251): some outcome of the method's chain `c` on `rq` at `log`, lease-exact at the live set `T` when `lg`,
@@ -2537,19 +2539,17 @@ def cmpCS (loan : Bool) (E : AEnv GF) (P Pre Q Post : IProp GF)
     mvcc.api.hookRun P E.f Pre iprop(Q ∗ cmpLoanHalf E c) BL ∗
       (⌜c < sint.Z rev⌝ -∗ Q ∗ cmpLoanHalf E (sint.Z rev) ={⊤}=∗ P ∗ Post))
 
-open Classical in
-/-- The ordinary backend has no rest-bucket invariant. The installed writer
-keeps half of the compaction right at the batch lock. This is a proof choice
-from the environment and introduces no runtime test. -/
-def cmpUseLoan (E : AEnv GF) : Bool :=
-  if E.PrB = fun _ _ => iprop(True) then false else true
+/-- Only the dispatched v3 Compact can borrow the link's revision share.
+The old writer and the split writer can have the same rest-bucket predicate. -/
+def cmpLoanRev (v3 : Bool) (Ch : KChan GF) (rq : IRRModel) : Option w64 :=
+  if v3 = true ∧ dispatchKind rq = .compaction ∧ Ch.loan = true then rq.compaction else none
 
-/-- Only the dispatched v3 Compact can borrow the link's revision share. -/
-def cmpLoanRev (v3 : Bool) (E : AEnv GF) (rq : IRRModel) : Option w64 :=
-  if v3 = true ∧ dispatchKind rq = .compaction ∧ cmpUseLoan E = true then rq.compaction else none
+theorem cmpLoanRev_other (v3 : Bool) (Ch : KChan GF) (rq : IRRModel)
+    (h : dispatchKind rq ≠ .compaction) : cmpLoanRev v3 Ch rq = none := by
+  simp [cmpLoanRev, h]
 
-theorem cmpLoanRev_other (v3 : Bool) (E : AEnv GF) (rq : IRRModel)
-    (h : dispatchKind rq ≠ .compaction) : cmpLoanRev v3 E rq = none := by
+theorem cmpLoanRev_plain (v3 : Bool) (Ch : KChan GF) (rq : IRRModel)
+    (h : Ch.loan = false) : cmpLoanRev v3 Ch rq = none := by
   simp [cmpLoanRev, h]
 
 /-- **The apply thread's resources at `log` with the contract of a write with `v3`**
@@ -2560,7 +2560,7 @@ def kvOwnPre (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRMode
     (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF := noRd) : IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
-      (match cmpLoanRev v3 E rq with
+      (match cmpLoanRev v3 Ch rq with
        | some rev => cmpCS true E (E.Pk B) Pre Q Post (BLf B) rev
        | none => cPreKL v3 Ch c rq log E.lg T X (E.Pk B) E.f Pre Q Post (BLf B) B E.γck cl))
 
@@ -2955,8 +2955,8 @@ theorem ciSplit_of_at (E : AEnv GF) (Pre : IProp GF) (x : w64) :
 /-! ## The apply thread's compaction resources -/
 
 /-- The apply thread holds the open token and its part of the compaction right. -/
-def cmpOwn (E : AEnv GF) (c : Int) : IProp GF :=
-  iprop(mvccOpen E.γ ∗ cmpRight (cmpUseLoan E) E c)
+def cmpOwn (E : AEnv GF) (c : Int) (loan : Bool := false) : IProp GF :=
+  iprop(mvccOpen E.γ ∗ cmpRight loan E c)
 
 /-- **A successful compaction's channel fact** for the requester's `<-physc` (the draft's
 `cmpChanA`). -/

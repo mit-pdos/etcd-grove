@@ -613,7 +613,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   subst B2
   iunfold apply.cmpOwn at Hcmo
   icases Hcmo with ⟨Hop, Hcr⟩
-  icases apply.cmpRight_agree (apply.cmpUseLoan B.E) B.E x.log c x.crev
+  icases apply.cmpRight_agree false B.E x.log c x.crev
     $$ [$Hws $Hcr] with ⟨%hcx, Hws, Hcr⟩
   subst hcx
   iunfold srvBeOwn at Hbo

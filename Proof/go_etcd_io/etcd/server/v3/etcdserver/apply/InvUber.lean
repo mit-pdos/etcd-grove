@@ -653,7 +653,7 @@ instance applierFor_persistent (ua : GoInterface) (E : AEnv GF) (Ch : apply.KCha
 `x.crev` (`cmpOwn`; M2's apply side, A1). -/
 def applyKV (E : AEnv GF) (Ch : apply.KChan GF) (ua : GoInterface) (x : ApplyKV) : IProp GF :=
   iprop(∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
-    uberOwn E Ch p x.chain ∗ kvOwn E x.log ∗ cmpOwn E x.crev)
+    uberOwn E Ch p x.chain ∗ kvOwn E x.log ∗ cmpOwn E x.crev Ch.loan)
 
 /-! ## The results -/
 

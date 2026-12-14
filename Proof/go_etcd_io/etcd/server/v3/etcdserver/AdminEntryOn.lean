@@ -170,7 +170,7 @@ theorem apply_admin_entry_on
   · iframe Hkv Htoks HPre
   ihave Hkv : iprop(∃ p : Loc, ⌜ua = interface.mkOk
       (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
-      apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post cl BLf ∗ apply.cmpOwn E x.crev)
+      apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post cl BLf ∗ apply.cmpOwn E x.crev Ch.loan)
     $$ [Hown Hkp Hco]
   · iexists p; iframe Hown Hkp Hco; ipureintro; exact Hp
   iapply (hAL AG lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot (adminWC stl bel γa Pk E.f T Wb) γa

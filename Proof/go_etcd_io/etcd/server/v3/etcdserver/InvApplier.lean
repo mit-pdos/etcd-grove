@@ -1927,9 +1927,9 @@ kept in the closing wand). -/
 theorem srvApplyKVW_open (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) :
     srvApplyKVW E Ch ua x ⊢ ∃ (p : Loc) (c : Int),
       ⌜ua = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
-      apply.uberOwn E Ch p x.chain ∗ srvApi.wStQ E.γs E.stq x.log c ∗ apply.kvBk E ∗ apply.cmpOwn E x.crev ∗
+      apply.uberOwn E Ch p x.chain ∗ srvApi.wStQ E.γs E.stq x.log c ∗ apply.kvBk E ∗ apply.cmpOwn E x.crev Ch.loan ∗
       (∀ c' : Int, apply.uberOwn E Ch p x.chain -∗ srvApi.wStQ E.γs E.stq x.log c' -∗ apply.kvBk E -∗
-        apply.cmpOwn E x.crev -∗ srvApplyKVW E Ch ua x) := by
+        apply.cmpOwn E x.crev Ch.loan -∗ srvApplyKVW E Ch ua x) := by
   iintro H
   iunfold srvApplyKVW at H
   icases H with ⟨%wn, %Hwn, H⟩
@@ -1970,8 +1970,8 @@ theorem srvApplyKVW_open (E : apply.AEnv GF) (ua : GoInterface) (x : apply.Apply
 
 /-- **Lend the thread's share of the compaction right** across a window change. -/
 theorem srvApplyKVW_cmpRight (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) :
-    srvApplyKVW E Ch ua x ⊢ apply.cmpRight (apply.cmpUseLoan E) E x.crev ∗
-      (apply.cmpRight (apply.cmpUseLoan E) E x.crev -∗ srvApplyKVW E Ch ua x) := by
+    srvApplyKVW E Ch ua x ⊢ apply.cmpRight (Ch.loan) E x.crev ∗
+      (apply.cmpRight (Ch.loan) E x.crev -∗ srvApplyKVW E Ch ua x) := by
   iintro H
   iunfold srvApplyKVW at H
   icases H with ⟨%wn, %Hwn, H⟩

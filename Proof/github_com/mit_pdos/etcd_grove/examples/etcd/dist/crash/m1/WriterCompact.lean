@@ -316,62 +316,24 @@ theorem crContract (E : apply.AEnv GF)
   iapply crClose γ q γr E lw k0 γil st A m ci TM rt b hlen hk hid (by omega) hiI
   iframe Hinv Hpub HL
 
-/-- The real rest-bucket predicate owns half the counter. If it were
-trivial, three copies would own more than the whole counter. -/
-private theorem srvPr_ne_trivial (γr : ReadNames) (k0 : Nat) (γls : GName) :
-    srvPr (GF := GF) γr k0 γls ≠ fun _ => iprop(True) := by
-  intro h
-  have ht : iprop(True : IProp GF) ⊢ srvPr γr k0 γls ∅ := by
-    rw [h]
-  apply Iris.pure_soundness (PROP := IProp GF)
-  refine (Iris.BI.pure_intro True.intro).trans ?_
-  iintro H
-  ihave HA := ht $$ []
-  · ipureintro; trivial
-  ihave HB := ht $$ []
-  · ipureintro; trivial
-  ihave HC := ht $$ H
-  iunfold srvPr at HA HB HC
-  icases HA with ⟨%A,-,Ha,-⟩
-  icases HB with ⟨%B,-,Hb,-⟩
-  icases HC with ⟨%C,-,Hc,-⟩
-  icases monoNatAuthOwn_agree γls _ _ _ _ $$ Ha Hb with %hag
-  have he := hag.2
-  rw [← he] at *
-  have hf := (monoNatAuthOwn_fractional (GF := GF) γls A.length).fractional (1 : Qp).half (1 : Qp).half
-  rw [Qp.half_add_half] at hf
-  ihave Hh := hf.2 $$ [$Ha $Hb]
-  icases monoNatAuthOwn_agree γls _ _ _ _ $$ Hh Hc with %hq
-  exfalso
-  have : (1 : Rat) + (1 : Qp).half.val ≤ 1 := hq.1
-  have := (1 : Qp).half.property
-  grind
-
-theorem cmpUseLoan_srv (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (γls : GName) (d : mvcc.KBReal)
-    (hpr : E.PrB d = srvPr γr k0 γls) : apply.cmpUseLoan E = true := by
-  unfold apply.cmpUseLoan
-  refine ite_eq_right fun he => srvPr_ne_trivial (GF := GF) γr k0 γls ?_
-  rw [← hpr, he]
-
-theorem cmpOwn_srv (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (γls : GName) (d : mvcc.KBReal)
-    (hpr : E.PrB d = srvPr γr k0 γls) (c : Int) :
-    apply.cmpOwn E c = iprop(mvccOpen E.γ ∗ ghostVar E.γs.cr (1 : Qp).half.half.half c) := by
-  unfold apply.cmpOwn apply.cmpRight
-  rw [cmpUseLoan_srv E γr k0 γls d hpr]
+/-- The linked writer retains an eighth on the apply thread even when its
+rest-bucket predicate is identical to an ordinary writer's. -/
+theorem cmpOwn_srv (E : apply.AEnv GF) (c : Int) :
+    apply.cmpOwn E c true = iprop(mvccOpen E.γ ∗ ghostVar E.γs.cr (1 : Qp).half.half.half c) := by
   rfl
 
 /-- Apply owns Pre separately until the store backend is known. Its
 compaction hook is the one for that backend and that request revision. -/
-theorem crBkToks (E : apply.AEnv GF) (Ch : apply.KChan GF) (γr : ReadNames) (k0 : Nat)
-    (γls : GName) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d) (hpr : E.PrB d = srvPr γr k0 γls)
+theorem crBkToks (E : apply.AEnv GF) (Ch : apply.KChan GF) (hloan : Ch.loan = true)
+    (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d)
     (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (T : List w64) (X : apply.Outcome → Prop)
     (Pre Q Post : IProp GF) (cl rev : w64)
     (hk : apply.dispatchKind rq = .compaction) (hs : rq.compaction = some rev) :
     apply.bkWT d ∗ apply.bkRT d ∗
       (Pre -∗ apply.cmpCS true E (E.Pk d) Pre Q Post (apply.bkRd d) rev) ⊢
       apply.bkToks true E Ch c rq log T X Pre Q Post cl apply.bkRd := by
-  have hr : apply.cmpLoanRev true E rq = some rev := by
-    simp [apply.cmpLoanRev, hk, hs, cmpUseLoan_srv E γr k0 γls d hpr]
+  have hr : apply.cmpLoanRev true Ch rq = some rev := by
+    simp [apply.cmpLoanRev, hk, hs, hloan]
   unfold apply.bkToks
   simp only [hr, hd]
   iintro ⟨Hwt,Hrt,Hcs⟩ %B HT
@@ -380,6 +342,45 @@ theorem crBkToks (E : apply.AEnv GF) (Ch : apply.KChan GF) (γr : ReadNames) (k0
   subst B
   iframe Hwt Hrt Hcs
   iunfold srvBkTie; ipureintro; rfl
+
+/-- Construct the Compact tokens before entering Apply. The intermediate
+predicate is private to the hook. While the writer borrows the revision,
+the batch lock holds the unbumped witness until the write closes. -/
+theorem crContractBkToks (E : apply.AEnv GF)
+    (γ : ApplyNames) (q : Qp) (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
+    (st : ApplyState) (A : List EntryModel) (m : EntryModel)
+    (ci : Loc) (TM : MetaCI → IProp GF) (rt : w64) (b : GoInterface)
+    (Trip : w64 → w64 → w64 → IProp GF) (cl : Cluster) (d : mvcc.KBReal) (rev : w64) (hf : E.f ≠ func.nil)
+    (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z m.index)
+    (hk : uint.Z m.index = uint.Z st.p + 1)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A)
+    (hrev : crevOf γr.kv (A ++ [m]) = apply.cmpRevAfter (crevOf γr.kv A) rev)
+    (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be)
+    (hd : E.BkTie = srvBkTie d) (hpk : E.Pk d = batchLockInv γ (withWrites γ lw TM))
+    (Ch : apply.KChan GF) (hloan : Ch.loan = true)
+    (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (T : List w64)
+    (X : apply.Outcome → Prop) (claim : w64)
+    (hkind : apply.dispatchKind rq = .compaction) (hs : rq.compaction = some rev) :
+    let Pre := iprop(applyThreadQ γ q st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+          ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+            uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗ □ Trip m.index m.term rt ∗ unbumpWit lw)
+    let Post := iprop(applyThreadQ γ q ⟨m.index,m.index,m.index,false⟩ ∗
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ unbumpWit lw)
+    let M := withWrites γ lw TM
+    apply.bkWT d ∗ apply.bkRT d ∗ inv applyN (consInv γ TRow.triv (crLink γr lw k0 γil)) ∗
+      srvLatePub lw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ hookAt Trip q γ ci cl M lw #E.f ⊢
+      ∃ Q : IProp GF, apply.bkToks true E Ch c rq log T X Pre Q Post claim apply.bkRd := by
+  intro Pre Post M
+  iintro ⟨Hwt,Hrt,#Hinv,#Hpub,#HL,#Hhook⟩
+  let Q := iprop(hookDone γ M ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
+    ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false)
+  iexists Q
+  iapply crBkToks E Ch hloan d hd c rq log T X Pre Q Post claim rev hkind hs $$ [$Hwt $Hrt]
+  iintro Hpre
+  rw [hpk]
+  iapply crContract E γ q γr lw k0 γil st A m ci TM rt b Trip cl d rev hf hlen hk hid hiI hrev hrd
+    $$ [$Hpre $Hinv $Hpub $HL $Hhook]
 
 /-- A released batch rules out the pending case. During replacement, the
 snapshot thread may hold the revision share along with the MVCC mirror. -/

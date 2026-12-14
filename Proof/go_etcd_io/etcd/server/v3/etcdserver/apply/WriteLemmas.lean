@@ -951,7 +951,7 @@ theorem kvOwnPre_rest (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq 
   iintro H
   iunfold kvOwnPre at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hwt, Hrt, Hc⟩
-  isimp only [cmpLoanRev_other _ E rq hnc] at Hc
+  isimp only [cmpLoanRev_other _ Ch rq hnc] at Hc
   ihave Hc := cPreKL_nonLP_le hnl $$ Hc
   iunfold mPreVRest
   iframe Hw Hll Hrd
@@ -989,7 +989,7 @@ theorem kvOwnPre_kvOwn {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF
     iframe Hbk Htk Hhk Htie
   isplitl [Hrt]
   · iexact Hrt
-  cases he : cmpLoanRev v3 E rq with
+  cases he : cmpLoanRev v3 Ch rq with
   | none =>
     isimp only [he] at Hc
     iapply cPreKL_pre $$ Hc
@@ -1010,7 +1010,7 @@ theorem kvOwnPre_mPreK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterfac
   iintro ⟨H, Hres⟩
   iunfold kvOwnPre at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, -, Hrt, Hc⟩
-  isimp only [cmpLoanRev_other _ E rq hnc] at Hc
+  isimp only [cmpLoanRev_other _ Ch rq hnc] at Hc
   ihave Hc := cPreKL_nonLP_le hnl $$ Hc
   icases bkRTOf_intro E B $$ [$Htie $Hrt] with ⟨Htie, Hrt⟩
   isplitr [Hrt]
@@ -1030,7 +1030,7 @@ theorem kvOwnPre_mPreCmp (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterf
     (hk : dispatchKind rq = .compaction) (hs : rq.compaction = some rev)
     (hkeep : closeOk c rq log E.lg T X log) :
     kvOwnPre true E Ch c rq log T X Pre Q Post cl bkRd ∗ chainRes c a info ⊢
-      mPreCmp (cmpUseLoan E) E c a info log rev Pre Q Post ∗ bkRTOf E := by
+      mPreCmp (Ch.loan) E c a info log rev Pre Q Post ∗ bkRTOf E := by
   iintro ⟨H,Hres⟩
   iunfold kvOwnPre at H
   icases H with ⟨Hw,Hll,Hrd,%B,Hbk,Htk,Hhk,Htie,-,Hrt,Hc⟩
@@ -1040,7 +1040,7 @@ theorem kvOwnPre_mPreCmp (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterf
     iframe Hw Hll Hrd Hres
     iexists B
     iframe Hbk Htk Hhk Htie
-    cases he : cmpUseLoan E with
+    cases he : Ch.loan with
     | true =>
       isimp only [cmpLoanRev, hk, he, hs, and_self, ↓reduceIte] at Hc
       iexact Hc
@@ -1063,7 +1063,7 @@ theorem kvOwnPre_mPre {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF}
   iintro ⟨H, Hres⟩
   iunfold kvOwnPre at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, -, Hrt, Hc⟩
-  isimp only [cmpLoanRev_other _ E rq hnc] at Hc
+  isimp only [cmpLoanRev_other _ Ch rq hnc] at Hc
   ihave Hc := cPreKL_nonLP_le hnl $$ Hc
   icases bkRTOf_intro E B $$ [$Htie $Hrt] with ⟨Htie, Hrt⟩
   isplitr [Hrt]
@@ -1085,7 +1085,7 @@ theorem kvOwnPre_mPreW {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF
   iintro ⟨H, Hres⟩
   iunfold kvOwnPre at H
   icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hwt, Hrt, Hc⟩
-  isimp only [cmpLoanRev_other _ E rq hnc] at Hc
+  isimp only [cmpLoanRev_other _ Ch rq hnc] at Hc
   ihave Hc := cPreKL_nonLP_le hnl $$ Hc
   iunfold mPreW
   iframe Hw Hll Hrd Hres

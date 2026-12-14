@@ -25,10 +25,8 @@ variable [sem : go.Semantics]
 open srvApi mvcc.api
 
 /-- With the ordinary backend Apply retains the whole quarter. -/
-theorem cmpOwn_plain (E : AEnv GF) (c : Int) (h : E.PrB = fun _ _ => iprop(True)) :
+theorem cmpOwn_plain (E : AEnv GF) (c : Int) :
     cmpOwn E c = iprop(mvccOpen E.γ ∗ crOwn E.γs c) := by
-  unfold cmpOwn cmpRight cmpUseLoan
-  rw [ite_eq_left h]
   rfl
 
 theorem cmpRight_agree (loan : Bool) (E : AEnv GF) (L : mvcc.Log) (c c' : Int) :

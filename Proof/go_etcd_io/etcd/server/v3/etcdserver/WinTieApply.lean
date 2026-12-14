@@ -102,7 +102,7 @@ theorem uberOwn_win (E : apply.AEnv GF) (w w' : Option LWin) (p : Loc) (c : appl
 
 /-- The compaction right does not read the window. -/
 theorem cmpOwn_win (E : apply.AEnv GF) (w w' : Option LWin) (c : Int) :
-    apply.cmpOwn { E with win := w } c ⊣⊢ apply.cmpOwn { E with win := w' } c := .rfl
+    apply.cmpOwn { E with win := w } c Ch.loan ⊣⊢ apply.cmpOwn { E with win := w' } c Ch.loan := .rfl
 
 /-- **An entry's window at the apply thread** (F4, per entry; `tie_push`): the apply thread's KV resources at the
 window `w` move to a new window `(s, T)`, `T` the items of a committed model log `Lt` extending the store's log. -/
@@ -169,7 +169,7 @@ theorem applyKV_push (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.
   · ipureintro; exact Hua
   isplitl [Huo]
   · iapply (uberOwn_win E w _ p x.chain).1; iexact Huo
-  iapply (cmpOwn_win E w _ x.crev).1; iexact Hco
+  iapply (cmpOwn_win (Ch := Ch) E w _ x.crev).1; iexact Hco
 
 /-- **The snapshot path's free marker at the apply thread** (`tie_free`; `Fr` the server's: not in the no-snapshot
 mode): the apply thread's KV resources at the window `w` move to no window. -/
@@ -224,7 +224,7 @@ theorem applyKV_free (E : apply.AEnv GF) (Fr : Prop) (hFr : Fr)
   · ipureintro; exact Hua
   isplitl [Huo]
   · iapply (uberOwn_win E w _ p x.chain).1; iexact Huo
-  iapply (cmpOwn_win E w _ x.crev).1; iexact Hco
+  iapply (cmpOwn_win (Ch := Ch) E w _ x.crev).1; iexact Hco
 
 end laws
 

@@ -611,7 +611,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       a_ptr ↦ p ∗ r_ptr ↦ r ∗ ar_ptr ↦ «$r0_ptr» ∗ op_ptr ↦ opS ∗ ⌜utf8Valid opS⌝ ∗
       «$r0_ptr» ↦□ Result.mk resp err physc trace ∗ applyErrIs err ∗
       (apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
-        apply.chainResAny c (GoInterface.ok ai) ∗ apply.cmpOwn E (apply.dispatchCrev c rq true crev) ∗
+        apply.chainResAny c (GoInterface.ok ai) ∗ apply.cmpOwn E (apply.dispatchCrev c rq true crev) Ch.loan ∗
         ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
           structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
           apply.kvOwn E (o.logAfter log) ∗
@@ -736,8 +736,8 @@ theorem apply.uberApplier.dispatch.wp_proof
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreCmp E _ c _ info _ log _ Pre Q Post x hk hs
       (apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
       $$ [$Hkv $Hres]
-    have hown : apply.cmpOwnAt (apply.cmpUseLoan E) E = apply.cmpOwn E := rfl
-    wp_apply HCmp $$ %(apply.cmpUseLoan E) %lCo %x %log %crev %Pre %Q %Post %info [Htt Hmp Hco]
+    have hown : apply.cmpOwnAt (Ch.loan) E = (fun c => apply.cmpOwn E c Ch.loan) := rfl
+    wp_apply HCmp $$ %(Ch.loan) %lCo %x %log %crev %Pre %Q %Post %info [Htt Hmp Hco]
       as %resp %physc %trace %err ⟨Htt, Hkv, Hres, HPP, Hco, Hans, -⟩
     · rw [hown]
       iframe HR Htt Hmp Hco
@@ -1096,7 +1096,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     iunfold apply.kvOwnPre at Hkv
     icases Hkv with ⟨Hst, HLl, HRD, %B, Hmb, Htok, #Hhk, Htie, Hwt, Hrt, Hcs⟩
     -- (2026-12-14, #84 7703922381) the lease-primary write's contract (`cPreKL` at `LeasePrimary`)
-    isimp only [apply.cmpLoanRev_other true E rq (by rw [hk]; decide)] at Hcs
+    isimp only [apply.cmpLoanRev_other true Ch rq (by rw [hk]; decide)] at Hcs
     ihave Hcs := apply.cPreKL_lp_le hk $$ Hcs
     wp_auto
     rw [Hli]
