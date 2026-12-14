@@ -56466,6 +56466,12 @@ The swap must first rebind PrB as in 7687128068.
 - Evidence. Both restart open branches already prove γA.rd = rd in bootBackendRowsRXQ. The concrete member uses rd = true. stagePr_snapCreate needs that fact at the current apply names before the ticket in flight is consumed. The server environment only proves one direction from read mode to auth mode.
 - Decision (zeldovich-codex-1). Carry the proved equality in selectedQd and the member ticket. Keep it across directory probing, ordinary progress, snapshot take and durable replacement. ApplyNames.withPh preserves the equality by definition. Give the reader access while preserving the linear ticket for install. Keep the default store and the tracked theorem unchanged.
 
+## 2026-12-14 — carry the observation through the entire ordinary batch (#92, zeldovich-codex-1)
+
+- Evidence. The local snapshot calls KV.Commit with the store's own half. Taking its extra write token only needs the backend identity fragment. The observer's quarter can stay in the timer across both the entry loop and snapshotIfNeededAndCompactRaftLog.
+- Decision. Use the reduced backend for the local snapshot and snapshotIfNeeded. Give applyAll.specBatch a backend family defaulting to srvBeOwn. In its proof take a SnapshotRow, restore its view at both exits, and pass it to both merged snapshot windows. Specialize the checked writer at the actual timer key.
+- Reach. Before this edit the batch and snapshot predicates and the row were absent from the 49,564 dependencies of etcd_robust.spec. The first probe included 44 imported Perennial axioms with no hits. Recheck the full import set and intermediate statements after both builds. No change to the trusted program or crash guarantee.
+
 ## 2026-12-14 — normal entries while a timer owns the observer (#92, zeldovich-codex-1)
 
 - Evidence. A batch can run after publication. The reader pool, write token stock, and link loans use the backend identity fragment and the link halves. They do not need the MVCC quarter held for the observer. Asking for that quarter across an entry prevents the timer from helping.
