@@ -66,7 +66,7 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 backend `d'`, the batch lock's invariant at the new names `γ'` with the meta resource `TM'`, the new
 post-lock hook `g`, the consistent index's resources at `γ'`, and the rest buckets' resource and
 write right of the new backend `γB` with the server's objects on its real backend `be`
-(`srvObjsOn`). (Strict M1, 2026-11-06: the store is restored in place, its handle and names `E.γ`
+(`srvObjsOn`; (I-R; D67 lead 21) the write right unissued, `False`, as `srvEnvOk`). (Strict M1, 2026-11-06: the store is restored in place, its handle and names `E.γ`
 kept; until then the store's names at the restored physical names `p'`.) (B3, 2026-12-06) The new backend's
 lend token's name `γL`, fresh at `Restore` (d6 §13.12.1, G2). -/
 def snapE (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci : Loc)
@@ -74,7 +74,7 @@ def snapE (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci
     (γL : GName) :
     apply.AEnv GF :=
   E.onBe (srvBkTie d') (fun _ => batchLockInv γ' TM') g (srvCiC γ' ci)
-    (srvRestOwnH E.authMode γB cl (srvObjsOn al ast lp cl be U)) (srvRestRWH γB (srvObjsOn al ast lp cl be U)) γL
+    (srvRestOwnH E.authMode γB cl (srvObjsOn al ast lp cl be U)) iprop(False) γL
     γ'.ph.ck d'.γB.okf
 
 section snapE
@@ -108,8 +108,7 @@ variable (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci 
 @[simp] theorem snapE_ciC : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).ciC = srvCiC γ' ci := rfl
 @[simp] theorem snapE_RO : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).RO =
     srvRestOwnH E.authMode γB cl (srvObjsOn al ast lp cl be U) := rfl
-@[simp] theorem snapE_RW : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).RW =
-    srvRestRWH γB (srvObjsOn al ast lp cl be U) := rfl
+@[simp] theorem snapE_RW : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).RW = iprop(False) := rfl
 @[simp] theorem snapE_lg : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).lg = E.lg := rfl
 @[simp] theorem snapE_lm : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).lm = E.lm := rfl
 @[simp] theorem snapE_γbe : (snapE E γ' TM' ci d' g γB al ast lp cl be U γL).γbe = E.γbe := rfl

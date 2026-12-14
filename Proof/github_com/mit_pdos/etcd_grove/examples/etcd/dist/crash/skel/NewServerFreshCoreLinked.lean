@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Results
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CloseMLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStoreM
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.StorageOpenMLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornAlarmLinked
 
 @[expose] public section
 
@@ -38,7 +39,10 @@ theorem NewServer.wp_specFreshK [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L true)
     (SdL : GooseLocalGS GF → GName → w64 → IProp GF) (Rc : GooseLocalGS GF → GName → GName → IProp GF)
     (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF)
-    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R SdL Rc Rn L) :
+    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R SdL Rc Rn L)
+    -- (G1, D67 lead 19) the auth store's construction at the installed `Pr` (`AuthKitPr.lean`; open, W02's
+    -- `BornOpsOpen.kitP`)
+    (hTP : authSrvTPAtP (GF := GF) (hG := hG) true) :
     Perennial.EtcdGrove.etcd_dist.Skel.NewServer.specFreshK R SdL Rc Rn L :=
   NewServer.wp_proofFreshCore zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats
@@ -47,7 +51,7 @@ theorem NewServer.wp_specFreshK [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics
     prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier
     EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled
-    time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_on
+    time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt hTP
     ⟨apply_uber_apply_kv_latest, apply_uber_apply_admin_latest, apply_range_latest,
     apply_delete_range_latest, apply_put_latest, apply_txn_latest, apply_lease_revoke_latest,
     apply_UserAdd_fuelX,
@@ -64,7 +68,7 @@ theorem NewServer.wp_specFreshK [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     mvcc.api.mvccApi_mvccRevTok_persistent_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
     mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker
     mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New
-    EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier
+    EtcdServer.wp_restoreAlarmsObs EtcdServer.wp_NewUberApplier
     (EtcdServer.getTxPostLockInsideApplyHook.wp_proof_link consistentIndex.wp_ConsistentApplyingIndex
       consistentIndex.wp_UnsafeConsistentIndex consistentIndex.wp_SetConsistentIndex)
     EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook

@@ -209,7 +209,10 @@ def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (t : Option Fs.Ino) (γB₀ : backend.BNames)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none)
-    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) (rd : Bool := false) : IProp GF :=
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) (rd : Bool := false)
+    -- (I-B, I-L; G1, D67 lead 16) the batch lock's installed resource at the crash tag (the server's `srvPr` at the open's
+    -- read names: `bootFreshK.law`), indexed by the apply names
+    (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -455,8 +458,9 @@ def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     "Hnew" ∷ (match t with
       | none => backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
           (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D
-      | some _ => backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D t) ∗
+      | some _ => ∃ Hk : backend.Data → IProp GF, backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D t
+          (fun _ => Pr γA) (fun _ => Hk)) ∗
     -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at no claim (a new
     -- cluster's backend: an empty `Meta` bucket; the batch lock's half is `metaTMR`'s row)
     "Hck" ∷ dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗

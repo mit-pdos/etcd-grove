@@ -148,17 +148,20 @@ theorem snap_backendOptsOk {γL : GName}
     iexact Haus
   isplitr
   · rw [srvLpFix.mt hfix]
-    iapply snap_isApplyLessor hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv _ al ast lp cl d' E.γ W _ g
+    iapply isApplyLessor_noRW
+    iapply snap_isApplyLessor (U := membership.memUrls (memBoot γr.raft.raft.boot)) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv _ al ast lp cl d' E.γ W _ g
       hgnn hlp
     iframe Hpkg HleA Hlcfg Hmtc Hlinv HB Hhook
   isplitr
-  · iapply snap_isAuthStore E.authMode al ast lp cl E.RD d' W _ g hgnn
+  · iapply snap_isAuthStoreNoRW E.authMode ast E.RD d' W _ g hgnn
     iframe HauA HB Hhook
   isplitr
-  · iapply snap_isAlarmStore al ast lp cl d' W _ g hgnn halb
+  · iapply isAlarmStore_noRW
+    iapply snap_isAlarmStore (U := membership.memUrls (memBoot γr.raft.raft.boot)) al ast lp cl d' W _ g hgnn halb
     iframe HalA HB Hhook
   isplitr
-  · iapply snap_isCluster _ al ast lp cl d' W _ g hgnn hclb
+  · iapply isCluster_noRW
+    iapply snap_isCluster (U := membership.memUrls (memBoot γr.raft.raft.boot)) _ al ast lp cl d' W _ g hgnn hclb
     iframe HclA HB Hhook Hvcn
   isplitr
   · iapply snap_isRaftStatus hMID hLead hTerm s γ ci TM E ρ γr Lk $$ [$Hpkg $HS]

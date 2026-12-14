@@ -103,6 +103,9 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
     ρ.rd.kv.log0 = [[], []] →
     -- (D67 lead 12; stage 1, auth off, as `NewServer.specRCore`) the boot's meta-read mode `!au = true`
     ρ.rd.kv.au = false →
+    -- (I-L; G1, D67 leads 18-19) no lease grant in the cluster (theorem A's `lmOf d = .none`): the store's lease deletes
+    -- keep the installed `srvPr` (`srvPr_rbUpdAll_noGrant`)
+    ρ.rd.kv.lg = false →
     mvcc.batchLimitOk cfg.CompactionBatchLimit' →
     v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
     v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
@@ -262,7 +265,8 @@ abbrev bootFreshK.law (L : GooseLocalGS GF)
        -- program step supplies it (`wp_notCrashed_acc`)
        (notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
        ∃ (i0 : Fs.Ino) (h : WalH GF) (cid : w64) (γB : backend.BNames),
-        bootOkKP cfg γ id ctxs N dir b (some i0) γB (Lk := Lk) (Ir := Ir) (hw := some h) (rd := rd) ∗
+        bootOkKP cfg γ id ctxs N dir b (some i0) γB (Lk := Lk) (Ir := Ir) (hw := some h) (rd := rd)
+          (Pr := fun γA => srvPr γr k0 γA.ph.ls) ∗
         (R.FW L).walHistLendU γw h ∗ (R.FD L).isDataStoreO γd ∗
         -- (L6, L7: the vacuity audit) the WAL handle's handover part and the backend handle, for the handover at `Start`
         (∃ hl bkl : Loc, (R.FW L).walHandleHoU γw hl ∗ (R.FD L).backendHoU γd bkl Lk Ir cfg γB i0) ∗
@@ -335,9 +339,11 @@ abbrev dataU.serverRows.law (L : GooseLocalGS GF)
         ⌜be = d.be ∧ bootBackendData γA d D⌝ ∗ bkl ↦□ bk ∗
         bootBackendRows cfg bk γA cil d cl (Lk := Lk) (rd := rd)
           (Hp := iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
-        backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+        -- (I-B, I-L; G1, D67 lead 18) at the batch lock's installed resource, the server's `srvPr` at the open's read
+        -- names, and the hook's certificate
+        (∃ Hk : backend.Data → IProp GF, backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
           (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P (Ir γB) (fun _ => iprop(True)))) (bootLeft N) d.be
-          (bootGo.withMemBkts D) (some i0) ∗
+          (bootGo.withMemBkts D) (some i0) (fun _ => srvPr γr k0 γA.ph.ls) (fun _ => Hk)) ∗
         -- (claim tie step 4, lean's `bootOkK` `Hck`) the apply thread's half of the backend's claim ghost, at no claim
         dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
         dataHalfKA cfg.DataDir' ∗

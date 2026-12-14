@@ -553,8 +553,10 @@ theorem fkCl_hvV_keep (γ : BNames) (P : BParams) (D : Data) :
 /-- **The constructor's post gives the hook values' bit at `hvWInit P D`** (the backend-model
 predicate stage, part 2), keeping the post. -/
 theorem newPostKM_hvV (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
-    (t : Option Fs.Ino) :
-    newPostKM (GF := GF) γ P W Pk K b D t ⊢ newPostKM γ P W Pk K b D t ∗ hvV γ (hvWInit P D) := by
+    (t : Option Fs.Ino)
+    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) :
+    newPostKM (GF := GF) γ P W Pk K b D t Pr Hk ⊢ newPostKM γ P W Pk K b D t Pr Hk ∗ hvV γ (hvWInit P D) := by
   unfold newPostKM
   iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, Hfk, H10, H11, H12⟩
   icases fkCl_hvV_keep γ P D $$ Hfk with ⟨Hfk, #Hv⟩

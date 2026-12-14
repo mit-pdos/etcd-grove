@@ -1334,7 +1334,9 @@ witness `E.NxT` is the chain's `E.Nx` (the default). (d6 round (B) B2, layer C) 
 store's state an eighth (the freed eighth the server's link's), and the target witness the server's (`srvNxT` at the raft
 names `γr` and the late slot `γw`). (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) The
 lease-primary resource `E.LR` the server's (`srvLpFix`). (k0, ledger 2026-12-12, (a′)) The cluster's objects at
-the lock's URL map of the boot members (`memUrls (memBoot γr.boot)`, `srvObjsOn`'s `U`). -/
+the lock's URL map of the boot members (`memUrls (memBoot γr.boot)`, `srvObjsOn`'s `U`). (I-R; G1, D67 lead 21,
+codex-1 #92 7682774174) The write right unissued (`E.RW = False`; until then `srvRestRWH γB H`): no request the
+server admits takes it (`rqOk`, `adminAdmitted`). -/
 def srvEnvOk (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) (γr : SrvRaft)
     (γw : GName) : Prop :=
   E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧
@@ -1342,7 +1344,7 @@ def srvEnvOk (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (E : apply.A
       -- (I-R; D67 layers 4b+3c, lead 9) at the names' lent-read mode no admin request is ever applied (the KV names'
       -- `au = false`; the boot's `rd = !au`, stage 1: `au = false`, so `rd = true`)
       (γ.rd = true → γk.au = false)) ∧
-    ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = srvRestRWH γB H ∧
+    ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = iprop(False) ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
         H = srvObjsOn al st lp cl B.be (membership.memUrls (memBoot γr.boot)) ∧ B.P.has mvcc.membersBI ∧ srvLpFix s γk E
 

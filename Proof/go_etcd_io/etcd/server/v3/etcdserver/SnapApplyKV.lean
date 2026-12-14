@@ -206,7 +206,7 @@ theorem kvAuthM_snap {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
     isplitr
     · ipureintro; first | exact ⟨rfl, rfl⟩ | trivial
     isplitr
-    · iapply rwLens_authBeOn
+    · iapply rwLens_false
     iapply roLends_authBeOn
 
 end proof

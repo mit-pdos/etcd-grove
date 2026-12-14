@@ -275,6 +275,9 @@ structure BornOps (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop whe
   /-- (G1) `bootstrapWALFromSnapshot` at a torn first `Save` does not return. T1's: the torn arm over the store's lent
   rows (`wp_tornLentG`, as `Robust.walHaveTornW`), the hard-stop arm (`walDecStopI`) awaiting a lent lemma. -/
   oh : ∀ cfg, R.cfgOk cfg → walU.openHard.spec (hG := ⟨G, atCtx L⟩) (R.FW L) cfg
+  /-- (I-L; G1, D67 lead 19) the auth store's construction at the installed `Pr` (`authSrvTPAtP`, `AuthKitPr.lean`):
+  open until the realization `authReal.real_srv` is threaded at `Pr` (the writer side). -/
+  kitP : authSrvTPAtP (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) true
 
 /-- I-F, I-B, I-S. The remaining open born-store operation at `FDB` (G2's `dataU.serverRows.law`). Every other `DataUI`
 operation and WAL-side hard call is proved at `FDB`: `bootstrapSnapshot` (`X04.fresh_snapshot_fdb`), `touchMember`
@@ -285,6 +288,9 @@ operation and WAL-side hard call is proved at `FDB`: `bootstrapSnapshot` (`X04.f
 (`dataBorn.backendClose_wp`), and `dataHandover` (`X04.dataHandoverPin`). -/
 structure BornOpsOpen (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop where
   rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L true
+  /-- (I-L; G1, D67 lead 19) the auth store's construction at the installed `Pr` (`authSrvTPAtP`, `AuthKitPr.lean`):
+  open until the realization `authReal.real_srv` is threaded at `Pr` (the writer side). -/
+  kitP : authSrvTPAtP (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) true
 
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a : Inputs)
 
@@ -324,6 +330,7 @@ theorem bornOps_at_FDB [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
       srvWalVSE_linked hVseTorn (fresh_exist_half L)
       (fun WPre WPost hVSE => fresh_backend_vse L hL cfg WPre WPost hVSE)
       (fun WPre WPost hVSE => fresh_backend_hard L hL cfg WPre WPost hVSE)
+    kitP := hOpen.kitP
     oh := fun cfg hc hU γw bkl =>
       WalU.walU_openHard config.ServerConfig.wp_WALDir zap.Logger.wp_Fatal zap.Logger.wp_Info zap.wp_Error
         raftpb.SnapshotMetadata.wp_GetIndexCC raftpb.SnapshotMetadata.wp_GetTermCC srvWalOpen_linked
@@ -426,7 +433,7 @@ theorem fresh_linked [π : NetProtoGS]
       (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) c d bl i :=
   fresh_of_bootstrap c d bl i a Hd Hcls hb he hfips hs
     (fun L hl ht => fresh_walk c d bl i a L hl ht hb (hAdv L hl ht) (hCert L hl ht) (hOps L hl) (hCreate L hl ht))
-    (fun L hl => (hOps L hl).rows) hWh hDhP hsd
+    (fun L hl => (hOps L hl).rows) hWh hDhP hsd (fun L hl => (hOps L hl).kitP)
 
 /-- I-W, I-R. **W27's WAL rows at a first start, at the member** (`freshSeamW.law`; WAL lead 23, codex-1's caller tie,
 its `w18At_after_hide` shape): the fresh code handle `codeWFL` gives `sdAtR`, `allocatedR` and the generation's pin at

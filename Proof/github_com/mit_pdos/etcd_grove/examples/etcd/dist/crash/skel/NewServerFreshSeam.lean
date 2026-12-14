@@ -44,7 +44,9 @@ theorem bootOkKP_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hmem : memBoot γ.boot = bootGo.memMap U cfg.InitialClusterToken')
     (hok : bootGo.membersOk cfg U) (hid : bc.nodeID' = bootGo.id cfg U)
     (hrm : bc.remotes' = slice.nil) (hD : bootBackendData γA d D) (Lk : TLink GF)
-    (Ir : backend.BNames → IProp GF) {rd : Bool} :
+    (Ir : backend.BNames → IProp GF) {rd : Bool}
+    -- (I-B, I-L; G1, D67 lead 18) the batch lock's installed resource, indexed by the apply names
+    (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF) :
     (b ↦ bs : IProp GF) ∗ bs.storage' ↦ sto ∗ sto.backend' ↦□ bk ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗
       bs.raft' ↦ bv ∗
       transport.peerRtOk bs.prt' ∗
@@ -54,14 +56,15 @@ theorem bootOkKP_of_partsF (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       bootRaftBuilt cfg U bv ∗ bootClusterDone U cfg bc.cl' d.be ∗
       bootBackendRows cfg bk γA cil d γ.cl (Lk := Lk) (rd := rd)
         (Hp := iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) ∗
-      backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+      (∃ Hk : backend.Data → IProp GF, backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
         (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (fun _ => iprop(True)))) (bootLeft N) d.be
-        (bootGo.withMemBkts D) (some i0) ∗
+        (bootGo.withMemBkts D) (some i0) (fun _ => Pr γA) (fun _ => Hk)) ∗
       -- (claim tie step 4) the apply thread's half of the backend's claim ghost (`bootOkKP`'s `Hck`)
       dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗
       dataHalfKA cfg.DataDir' ⊢
     bootOkKP cfg γ (bootGo.id cfg U) (bootGo.ctxs U cfg.InitialClusterToken') N
-      (bootGo.dir U cfg.InitialClusterToken') b (some i0) d.γB (Lk := Lk) (Ir := Ir) (hw := some h) (rd := rd) := by
+      (bootGo.dir U cfg.InitialClusterToken') b (some i0) d.γB (Lk := Lk) (Ir := Ir) (hw := some h) (rd := rd)
+      (Pr := Pr) := by
   obtain ⟨hm0, hrk0, hkv, hdr, hme⟩ := bootBackendData_withMemBkts γA d D hD
   obtain ⟨-, hnd, hnz, hin⟩ := hok
   iintro ⟨Hb, Hsto, #Hbk, Hbw, Hbc, Hbv, #Hprt, HwL, Harea, #Hss, Hr, Hcl, Hbe, Hnew, Hck, HrDirs⟩
@@ -181,7 +184,8 @@ theorem bootFreshK_of_walk (R : ImgR GF) (L : GooseLocalGS GF) (hW : bootstrap.s
   · iexists h, bkl; iframe Hho Hbk
   obtain ⟨-, -, Hw', -⟩ := Hwrec
   rw [← Hbkl, ← Hssq] at *
-  iapply (bootOkKP_of_partsF cfg U γ N b bs sto bk bw bc bv γA cil d D i0 hw Hvs hlog hmem hok Hnid Hrm HbD Lk Ir (rd := rd))
+  iapply (bootOkKP_of_partsF cfg U γ N b bs sto bk bw bc bv γA cil d D i0 hw Hvs hlog hmem hok Hnid Hrm HbD Lk Ir (rd := rd)
+    (fun γA => srvPr γr k0 γA.ph.ls))
   rw [Hw']
   iframe Hb Hsto Hbkpt Hbw Hbc Hbv Hprt HwL Harea Hss Hrb Hrows Hnew Hck HrDirs
   iunfold bootClusterDone

@@ -415,6 +415,30 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   `Background()` proof with `TODO()`). No top-level statement changes; `M1Left.adv` is gone from the facade.
 - **Decision.** Pending (the M1 lead; the new axiom is a trust-boundary spec, for coordinator-E). E's ruling on #92
   (reply to 7636887846): verify before asking for axioms.
+## 2026-12-13 — W02, I-B/I-F, observe both boot images under the alarm commit lock
+
+- **Spec.** The intermediate `batchTxBuffered.Commit`, `backend.ForceCommit`,
+  `alarmBackend.ForceCommit`, `AlarmStore.restore`, `NewAlarmStore` and
+  `EtcdServer.restoreAlarms` proofs gain observation variants. Keep the ordinary triples.
+- **Defect.** After a boot commit, both the empty pre-Create database and the initialized
+  data store index zero. The stage and index in `kbStageB` alone cannot identify the
+  registered images at the later handover. The unqualified observation on arbitrary
+  `(Dl, Dn)` would apply to the old boot rows as well. The alarm wrapper also discards
+  the opportunity to observe the synced data before releasing the lock.
+- **Change.** At the existing commit's zero-pending state, run the client's update with
+  the actual batch writer and tracked data, returning the same lock resources and
+  a result. Pass it through the alarm wrappers with the concrete rest predicate and
+  its bucket-creation update. In the born store use the synced writer to put both
+  crash rows at the committed datum, observe the initialized auth, rest and meta
+  buckets and close the boot window at that datum before unlocking.
+- **Evidence.** `AlarmStore__restore` calls `ForceCommit` after creating the alarm
+  bucket. `batchTxBuffered__Commit` has the live writer and `sessWf_pendC` before
+  `Unlock`. `bbolt.boltTx_synced` and `boltCrashHole_synced` justify resync even
+  for a no-op. The VM checked the locked update and the born consumer together.
+- **Decision.** Untrusted intermediate contracts only. A client requesting a result
+  supplies its update and gets the result back. No change to Go, trusted statements
+  or the existing callers' obligations.
+
 ## 2026-12-13 — W02, I-B/I-S, fresh ceiling at Finalize
 
 - **Spec.** `backendB … true`, `backendHoB` and the stage transition in `DataBornFinalize`.
@@ -55024,3 +55048,55 @@ Decision: recorded (lead rules: no approval for untrusted changes).
 - The hard crash still reads the cap (`bornROpen_crash`, `kbStageB_capLb`). Untrusted (defs/proof tier). No axiom,
   trusted text or final statement moves.
 Decision: recorded (lead rules: no approval for untrusted changes).
+- **Amendment (2026-12-13, D67 lead 19, before the edit; no codex-1 answer on the auth kit yet): h32, the auth kit, `lg`.**
+  - **h32:** the core's callee is `EtcdServer.restoreAlarms.specObs` (codex-1's `29df5c3f19e`, merged; linked by
+    `EtcdServer.wp_restoreAlarmsObs`) at `Pr := srvPr …`, `Q := True`: `Hupd` by `srvPr_rbUpdS_alarm`, the empty
+    observation by `backend.alarmSyncObs_true` (new, `BatchSyncObs`). The born store's observation (`bootClosed`,
+    `dataBorn_restoreAlarms`) is not used by the generic core: the core's caller does not need it yet.
+  - **The read helpers:** `rt_claimRangeV`/`bk_claimReadTxV` take `Pr` (default `True`).
+  - **The auth kit, a named premise (W02):** new defs module `etcdserver/AuthKitPr.lean`: `authKitWin Pr` (I-L: every
+    write of a part covering `auth`, from a pre-image whose `auth` bucket has no revision key, to a post-image whose
+    selected rest buckets are `bootBkOk`, keeps `Pr`; `srvPr_authKitWin` from `srvPr_rbUpdS_bootWin`),
+    `authStoreKitP` (`authStoreKit` with the `NewAuthStore` triple at any `Pr`, taking `isBackend … Pr ∗ authKitWin Pr`;
+    post unchanged) and `authSrvTPAtP` (`authSrvTPAt` giving it). The fresh core takes `hTP : authSrvTPAtP true`; it
+    reaches W02 as a new field `BornOpsOpen.kitP` (and `BornOps.kitP`), through `NewServer.wp_specFreshK` (new
+    hypothesis), `fresh_of_bootstrap` (new hypothesis `hKitP`) and `fresh_linked`; `newServerFresh_to_handover_of_core`'s
+    `hCore` takes `L.goose_go_local_context = lctx`. Its discharge: `authReal.real_srv`/`authSchemaSrv` at `Pr`, each
+    session's `Unlock` spending `authKitWin` (writer side). `authStoreKit` itself and its other users are unchanged.
+  - **`ρ.rd.kv.lg = false`** is in `NewServer.specFreshK` (the core's statement had it since lead 18); the handover
+    passes it from `memberClOk`'s `lm = .none` (`KVNames.lg_eq`).
+- **Amendment (2026-12-13, D67 lead 20, before the edit): the core's store contracts at the installed `Pr`.**
+  - **Auth, proved:** `authApplyOkM`/`authApplyOk` quantify over the backend's `Pr` (`isBackend … Pr`). The real
+    store's contract (`authApplyOkM_on`) never reads the backend (its writing clauses are the admin ones, vacuous by
+    `adminAdmitted`), so it holds at every `Pr`; `snap_isAuthStore` takes `Pr` (default `True`). No premise.
+  - **Lessor, alarm, cluster: three local premises of the fresh core** (not mechanical: their writes, the lessor's
+    `Lease` puts, `Activate`/`Deactivate`'s alarm puts, the cluster rows' puts, need `rbUpdS srvPr …`, which only the
+    apply context can give; codex-1's writer side, as `MustSaveMemberToBackend.specClose`'s `rbCloseS`). New defs
+    module `etcdserver/WriterStoresPr.lean`, each at the server's exact instance (batch lock
+    `batchLockInv γA (metaTMR cl γA.ph d.γB d.P)`, `Pr := srvPr γr k0 γA.ph.ls`), none at an arbitrary lock:
+    `srvLessorBackendPr.law` (the lessor's backend clause at the put right `True`, what `isApplyLessor_of_lessorInv`
+    takes, from `lessorApplyOk` at that backend), `srvAlarmStorePr.law` (`isAlarmStore` from `alarmApplyOk`),
+    `srvClusterPr.law` (`isCluster` from `clusterApplyOk`). Carried as one W02 field `BornOpsOpen.wrP`
+    (`srvWriterStoresPr.law`, their conjunction), threaded as `kitP` is. Open: codex-1's writer laws discharge them.
+- **Amendment (2026-12-13, D67 lead 20, codex-1's ruling #92 7682680713): the three local premises WITHDRAWN** (never
+  committed as code: `WriterStoresPr.lean` deleted before any commit). codex-1 rules out new assumptions in the member:
+  a restricted caller path instead. Kept: auth `Pr`-generic (both `SnapRO` definitions, `authApplyOk_eq` still `rfl`).
+  Added: `rbUpdS_of_granted_noGrant` (`SnapApplyOptsLemmas`): at the guard `srvGrantGuard false on`, a granted lease's
+  `rbUpdS Pr` holds (`guard_of_granted`'s `▷ False` under `rbUpdS`'s update), for `Grant`'s put right in place of
+  `rbUpdS_true`. Still to do (codex-1's split): `Checkpoint`/alarm/`SetDowngradeInfo` through a stage-1 `E.RW := False`
+  (consistently at `srvEnvOk`, `snapE` and the five server environments); `SetVersion`/`UpdateAttributes` with the
+  close proof (`rbCloseS`) carried in `isCluster`'s saver input beside `Hcs`/`HrbP`.
+- **Amendment (2026-12-13, D67 lead 21, before the edit; codex-1 #92 7682774174): the server's `E.RW := False` and the
+  lessor at the installed `Pr`.**
+  - **Lessor:** `apply.isApplyLessor_of_lessorInvP` generalizes `isApplyLessor_of_lessorInv` to the lessor's backend
+    clause at a put right `RbP B` per backend (the old lemma is its instance at `True`, statement unchanged). `Grant`'s
+    put right from `leaseGranted` (a persistent premise `∀ B id r kb vb, leaseGranted … id -∗ RbP B r kb vb`);
+    `Checkpoint`'s from `RW` (the `RW` lens also yields `RbP B`). Server: `snap_isApplyLessorP` at `isBackend … Pr`,
+    `RW := False`, from the lessor's guard `srvGrantGuard false on` (`rbUpdS_of_granted_noGrant`).
+  - **`E.RW := False` (I-R, stage 1: the server's write right is never issued):** `srvEnvOk`'s `E.RW = srvRestRWH γB H`
+    becomes `E.RW = False`; `snapE`'s `RW` becomes `False`; the five server environments' `RW := False`; the RW lenses
+    (`StoreLatest`'s auth lens, `SnapRO`'s lessor lens) at `False` by `rwLens_false`. The writers that take `RW`
+    (`Checkpoint`, alarm `Activate`/`Deactivate`, `SetDowngradeInfo`, the auth admin clauses) are vacuous at the
+    server; their dispatch is already excluded (`rqOk` makes `reqFacts`/`mPreW` `False` for those requests;
+    the auth admin clauses by `adminAdmitted`). `srvRestRW`, `srvRestRWH` and the generic store contracts kept.
+  - **Alarm:** `isAlarmStore_noRW_of`: the real store's `Get` gives `isAlarmStore … False` at any backend (no `Pr`).
