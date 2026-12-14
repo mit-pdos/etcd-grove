@@ -57399,3 +57399,8 @@ The swap must first rebind PrB as in 7687128068.
 
 - Before edits at cc56250a980. The previous proof passed a fixed ordinary channel to Apply_specRec_win even though Apply.spec_rec quantifies over the channel. Allow the caller to supply the same channel for its revision share and tokens. Keep srvUberBase and applierFor unchanged as both ignore the loan choice.
 - Add a default-false proof parameter to srvApplyKVOn and its Stage 1 normal-entry contract. Preserve the original server path and its callers at false. No edit to the Go program, Spec tree, trust assumptions or top-level theorem. Pre-edit srvApplyKVOn and applyKV have zero hits among 191 axioms. Check the producer and reach again before integration.
+- Refinement after checking ApplyNormalOn. Rebuilding a channel record even at false prevents Iris from matching existing resources in the ordinary path. Instead pass the channel itself, defaulting to the original srvChan. Keep the base, applier and thread on one channel. At the linked call the sole changed projection will be loan.
+
+### 2026-12-14 · I-L · Lend the rebuilt data row to the lease-primary close (#92 7708346369, 7708357465)
+
+- Before changing lpCl_link. The linked writer must move both last-write halves after the physical put. One half is in the rebuilt row HTM under the lock, but the old close only took the claim share and the thread. Give the close the row at the current mm and require the same row back. Frame it through existing closes. No change to the claim law, lock, Go or trusted specification.
