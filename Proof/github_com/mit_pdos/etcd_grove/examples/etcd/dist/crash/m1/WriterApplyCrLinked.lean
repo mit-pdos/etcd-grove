@@ -2,6 +2,7 @@
 installed hook and writer. At a membership close the hook lends the write
 evidence just as it does at a normal close. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshFreezeCi
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterClaimSnapLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStageLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.StageSelCr
@@ -129,12 +130,11 @@ theorem EtcdServer.wp_batchCr (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
     hCP hFz hOb row
 
-/-- Fresh startup still requires the two freeze laws for the guarded marker. -/
+/-- Fresh startup uses the zero-or-published guard on the saved index to freeze the batch. -/
 theorem EtcdServer.wp_batchCrFresh (γil g lw : GName) (qo : Option Qp)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     (L : SrvLent GF) (hmono : SrvLent.monoOpt (some L)) (hrm : SrvLent.rmOptT (fun cl => freshClaimRow cl r lw IrB QB) (some L))
-    (hFzD : ∀ cl, tmFreezeDLaw (GF := GF) (hG := hG) cl (freshClaimRow cl r lw IrB QB) (ciSavedFreshAt g lw cl))
-    (hFz : ∀ cl, tmFreezeLaw (GF := GF) (hG := hG) cl (freshClaimRow cl r lw IrB QB) (ciSavedFreshAt g lw cl))
+    (hQ : ∀ γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB γ a ==∗ QB γ b))
     (row : SnapshotRow (GF := GF)) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw) (freshCITriple lw)
@@ -142,7 +142,9 @@ theorem EtcdServer.wp_batchCrFresh (γil g lw : GName) (qo : Option Qp)
       (be := row.be) (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) :=
   EtcdServer.wp_batchCr γil qo savedWriterPr L hmono hrm
     (EtcdServer.wp_applyCrFresh γil g lw qo savedWriterPr r IrB QB) (ciSavedFreshAt_srvCIP g lw)
-    hFzD hFz (fun cl => freshClaimRow_obs cl r lw IrB QB) row
+    (fun cl => freezeAtD_freshClaimRow cl r lw g IrB QB hQ)
+    (fun cl => freezeAt_freshClaimRow cl r lw g IrB QB hQ)
+    (fun cl => freshClaimRow_obs cl r lw IrB QB) row
 
 /-- On restart the saved certificate provides both freeze laws. -/
 theorem EtcdServer.wp_batchCrRestart (γil g lw : GName) (qo : Option Qp)
