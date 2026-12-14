@@ -427,12 +427,13 @@ client address facts, at names `c` the allocation made true (`ClusterOk`) and a 
 configuration meets. -/
 theorem memberShares_of (d : Deployment) (boot : List LogEntry) (c : ClusterNames) (lm : lease.Mode)
     (cret : Nat) (Hok : ClusterOk c (distPs d) boot lm cret d.ids d.cfg.auth)
-    (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret) (Hinj : c.NamesInj) :
+    (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret) (Hinj : c.NamesInj)
+    (cap : Bool) (Hcap : c.γk.lt.cap = cap) :
     ⊢ clusterFactsOf (GF := GF) c d.cfg.auth -∗ peerAddrFactsAt (GF := GF) c.net (dirD d) c.γ (cmsD d) -∗
       ([∗list] id ∈ d.ids, memberSliceOf (GF := GF) c d.ids (distPs d) (distCtxs d) (LogEntry.toEntries boot 0) id) -∗
       clientSvcFacts (GF := GF) (cmsD d) (c.view d.cfg.auth) -∗
       ([∗list] id ∈ d.ids, memberNamesShare (GF := GF) (c.ls id) (c.au id)) -∗
-      [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
+      [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i cap := by
   iintro #Hcf #Hpf Hsl #Hcs Hnm
   ihave Hsl := slices_members c d (distPs d) (distCtxs d) (LogEntry.toEntries boot 0) $$ Hsl
   ihave Hnm := names_members c d $$ Hnm
@@ -449,7 +450,7 @@ theorem memberShares_of (d : Deployment) (boot : List LogEntry) (c : ClusterName
   · isplitl [Hb]
     · iexact Hb
     · iexact Hnm
-  iapply (BigSepL.bigSepL_impl (Ψ := fun k _ => memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot k)) $$ Hb
+  iapply (BigSepL.bigSepL_impl (Ψ := fun k _ => memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot k cap)) $$ Hb
   imodintro
   iintro %k %m %hk Hx
   icases Hx with ⟨⟨Hs, #Ha⟩, Hn⟩
@@ -459,7 +460,7 @@ theorem memberShares_of (d : Deployment) (boot : List LogEntry) (c : ClusterName
   iexists cret
   isplitr
   · ipureintro
-    exact ⟨Hok, Hcmp, Hinj⟩
+    exact ⟨Hok, Hcmp, Hinj, Hcap⟩
   iframe Hs Hn
   iframe #
 
@@ -516,7 +517,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
         clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
-        [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
+        [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i lt.cap := by
   have Hbc : BootCore (distPs d) (distCtxs d) boot := Hbf
   obtain ⟨hne, -, -, hlen, -⟩ := Hd.members
   have hperm : (distPs d).Perm d.ids := (BootGoD.of_wf Hd).perm
@@ -540,7 +541,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
   imod (clusterAllocNC (GF := GF) d.ids (distPs d) hperm _ hid0 (distCtxs d) boot Hbc (by omega) (by omega)
       lm hap cret d.cfg.auth Hon clk lt (by rw [Hltd.1]; decide)
       (hcapmt := fun _ => by rw [Hltd.2]; decide) (hcapau := hcapau)) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hclk, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, %Hclk, %Hlt, %Hcap, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   imod (memberNames_alloc (GF := GF) d.ids Hd.idsNodup.1) with ⟨%ls, %au, %Hinj, Hnm⟩
   imod (peersAt_start (dirD d) γ (cmsD d)) $$ Hreg Hp with ⟨%gr, #Hpf⟩
   imod (clientsAt_start (ClusterNames.view ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ d.cfg.auth)
@@ -576,7 +577,7 @@ theorem clusterStartDCK (d : Deployment) (Hd : d.WellFormed) (boot : List LogEnt
     · iexact Hsl
     · iexact Hspr
   iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ lm cret Hok Hcmp
-    Hinj) $$ Hf Hpf Hsl Hcs Hnm
+    Hinj lt.cap Hcap) $$ Hf Hpf Hsl Hcs Hnm
 
 /-- **The cluster's start** (`clusterStartDCK`'s, see its docstring, at clock name `0`). (#90 pg26, S7a) Not in the
 revocable mode, which needs the clock tie's mirror (`leasetiming.clusterStartDC_tie`, the revocable starts'). -/

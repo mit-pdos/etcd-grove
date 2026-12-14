@@ -200,7 +200,7 @@ theorem putget_shares [G : GooseGlobalGS .hasLC putgetGF] [π : NetProtoGS]
   imod (etcdstart.clusterAllocNC (GF := putgetGF) [id] [id] (List.Perm.refl _) id
       (List.mem_singleton_self id) ctxs boot Hbf (by omega) (by omega) .none (fun h => nomatch h) 0 false
       (fun h => nomatch h) 0 {}) $$ Htie
-    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
+    with ⟨%γ, %γk, %issued, %cnt, %wn, %fs, %gen, %idx, %cok, %rev, %reg, -, %Hlt, -, %Hγ, #Hf, Hsl, Hspr, Hetcd⟩
   try isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   icases BigSepL.bigSepL_cons.1 $$ Hsl with ⟨Hsl, -⟩
   -- (#90 pg13) the member's registration right, carried in its slice (`memberSliceOf`)
