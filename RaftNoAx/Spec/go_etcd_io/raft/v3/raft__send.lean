@@ -237,7 +237,10 @@ def SnapOut (id : w64) (s : NState) (m : MessageM) (sn : Option SnapshotM)
     ∃ sv, sn = some sv ∧ out = [absSnapFrom m id s.term sv sv.Metadata'.ConfState'.lists] ∧
       -- (2026-12-01, #66 T2 phase 4b: F3) of the node's term, or its destination's append response
       -- at the term recorded (`NGhost.ak`; `XQOk`'s `MsgF3Q`)
-      (sv.Metadata'.Term' = s.term ∨ (s.gh.ak !! (m.To', s.term)).isSome)
+      (sv.Metadata'.Term' = s.term ∨ (s.gh.ak !! (m.To', s.term)).isSome) ∧
+      -- (W02 `hBF`, stage 4, 2026-12-13) its destination a recorded peer (`NGhost.pe`; `XQOk`'s
+      -- `SnapPeerQ`): `maybeSendSnapshot` reads it off the tracker's active-peer clause (`PrvalsOk`)
+      (s.gh.pe !! m.To').isSome
 
 end send_ok
 

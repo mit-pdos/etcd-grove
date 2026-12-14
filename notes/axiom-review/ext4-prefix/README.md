@@ -10,7 +10,7 @@ transaction, and be lost while the earlier transaction (holding the unlink) comm
 same-directory and no-hog controls). This complements round 5's B1 (`../fs-v2-r5.md`), which checked that `Follows`
 holds but not whether a prefix rule fails.
 
-Kernel: 7.0.0-1014-aws (configuration C otherwise, per `check.sh`). The scripts use the original run's work
+Kernel: 7.0.0-1014-aws (the stock-ext4 configuration otherwise, per `check.sh`). The scripts use the original run's work
 directories; set your own before rerunning. Large raw traces are `xz`-compressed.
 
 ---
@@ -38,11 +38,11 @@ the commit thread moves T1 to FLUSH, and A on another CPU starts its handle in T
   after A's fdatasync flush, which the unlink runs show is reachable.
 
 ## Environment
-- Kernel **7.0.0-1014-aws** (Ubuntu AWS build, PREEMPT_LAZY, HZ=1000). This is **not** configuration C's
+- Kernel **7.0.0-1014-aws** (Ubuntu AWS build, PREEMPT_LAZY, HZ=1000). This is **not** the stock-ext4 configuration's
   7.0.0-38-generic. check.sh passes otherwise, and its kernel check only requires `7.0.*`. 16 CPUs, idle machine.
 - Each run: fresh 1 GiB sparse image on a loop device, `mkfs.ext4 -q -F` defaults (4 KiB blocks, no fast_commit),
   then `dm-log-writes` over it, with the log on a second 1 GiB loop device. Mounted `-o commit=1`; otherwise ext4
-  defaults (data=ordered, delalloc, dioread_nolock, barrier). `check.sh` (fs-config) confirmed C before every run
+  defaults (data=ordered, delalloc, dioread_nolock, barrier). `check.sh` (fs-config) confirmed the stock-ext4 configuration before every run
   (`runs/*/check.txt`).
 - Safety: only files under `.../tmp/prefixm/`. Each run's loop devices are recorded in `runs/*/devs.txt` and detached
   on exit by a trap. At the end, `losetup -a` and `dmsetup ls` show no leftovers. Free space stayed at 73 GiB. Only

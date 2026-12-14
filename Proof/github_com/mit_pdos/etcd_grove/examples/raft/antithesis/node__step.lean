@@ -83,7 +83,7 @@ theorem node.step.wp_proofB2
   icases Hm with (⟨%m, Hnm, %Hd⟩ | ⟨%x, Hnx, %Hd⟩)
   · -- a protocol message
     iunfold netMsg at Hnm
-    icases Hnm with ⟨⟨%cm, Hm, %Hcm⟩, %Hnf, #Hism, #Hf3m, Htlb, #Hsent⟩
+    icases Hnm with ⟨⟨%cm, Hm, %Hcm⟩, %Hnf, #Hism, #Hf3m, Htlb, #Hsent, #Hreply⟩
     obtain ⟨hmod, hcs⟩ := Hcm
     have hrd := msgPtsCC_readE (GF := GF) ml (needsCap st.msg) cm hcs DFrac.discard DFrac.discard
     rw [discard_op_discard, hmod] at hrd
@@ -154,7 +154,7 @@ theorem node.step.wp_proofB2
           rw [Hst.2.1, ← hsrc, hi]
           exact nodeId_mem_voters0 Hmode.1 Hmode.2 hnv i)
         hle2 (fun h => absurd h hnt) hrv.2.2.2.2.2.1 Hst.1
-        $$ [$Hrpkg $Hraw $Hm' $Htks $Hxfer $Hf3 $Hmsg Hcr] as %err %t %r' %ip' ⟨Hraw, %Ht, %Hend⟩
+        $$ [$Hrpkg $Hraw $Hm' $Htks $Hxfer $Hf3 $Hreply $Hmsg Hcr] as %err %t %r' %ip' ⟨Hraw, %Ht, %Hend⟩
     · isplitr
       · imodintro; iintro %h; iexfalso; ipureintro; exact hns h
       · iexact Hcr
@@ -282,6 +282,12 @@ theorem node.step.wp_proofB2
     -- (2026-12-01, #66 T2 phase 4b) a transfer message has no protocol reading: F3 is `True`
     ihave #Hf3 := msgF3s_of_ne γ.raft.raftNames st (fun h => by rw [h] at hmt; cases hmt)
       (fun h => by rw [h] at hmt; cases hmt)
+    -- (W02 `hBF`, stage 2) a transfer message is no reply: `RawNode.Step`'s `"#Hreply"` is vacuous
+    ihave #Hreply : replyEntered (GF := GF) γ.raft.raftNames st $$ []
+    · iunfold replyEntered
+      iintro !> %h
+      exfalso
+      rcases h.2 with h | h <;> (rw [h] at hmt; cases hmt)
     have hnok : NetMsgOk (AntSim.nodeId j) st := hto ▸ Hxf.2.1
     obtain ⟨hstt, hnhb⟩ := xnetFacts_stepTypes Hxf
     wp_apply +noauto wp_Step γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j)
@@ -295,7 +301,7 @@ theorem node.step.wp_proofB2
             rw [← hsrc, his]
             exact Hnames.2.2.1 is)
         hle2 htn' hrv.2.2.2.2.2.1 Hst.1
-        $$ [$Hrpkg $Hraw $Hm' $Htks $Hxfer $Hf3 $Hmsg Hcr] as %err %t %r' %ip' ⟨Hraw, %Ht, %Hend⟩
+        $$ [$Hrpkg $Hraw $Hm' $Htks $Hxfer $Hf3 $Hreply $Hmsg Hcr] as %err %t %r' %ip' ⟨Hraw, %Ht, %Hend⟩
     · isplitr
       · imodintro; iintro %h; iexfalso; ipureintro; exact hns h
       · iexact Hcr

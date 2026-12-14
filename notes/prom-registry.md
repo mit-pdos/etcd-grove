@@ -29,7 +29,7 @@ on the Go heap, with `nameFree` ghost state of the run, is empty again in every 
   Invalid}`: what `Register` reads of each `*Desc`), with exactly the state that decides a later
   registration: `descIDs`, `dimHashesByName`, `collectorsByID` (a set), behind a `sync.Mutex`.
   `SeedBuiltins` adds the state client_golang's `init` leaves (the process and Go collectors on
-  configuration C: Linux, amd64, Go 1.27.3; 38 descriptor IDs, 38 names with their dim hashes, 2
+  the stock-ext4 configuration: Linux, amd64, Go 1.27.3; 38 descriptor IDs, 38 names with their dim hashes, 2
   collector IDs). Its code is verified, not trusted; what is trusted is its claim to be client_golang's
   registry, whose evidence is `examples/lib/promreg/model_test.go` (real registry and model side by
   side: `TestBuiltins` against the real default registry, `TestDecisions` one registration per check,
@@ -670,7 +670,7 @@ Read at client_golang v1.24.1 (`prometheus/registry.go`, `desc.go`, `go_collecto
   is also compiled at initialization. None of this can be left stuck: a stuck initializer makes every
   program stuck. It needs either a regexp model and a trusted `runtime/metrics.All()` (whose content is the
   toolchain's, so trusted anyway), or a trusted summary of what `init()` registers: the model's
-  `SeedBuiltins`, the 38 descriptor IDs and 2 collector IDs of configuration C, checked by `TestBuiltins`.
+  `SeedBuiltins`, the 38 descriptor IDs and 2 collector IDs of the stock-ext4 configuration, checked by `TestBuiltins`.
   (No `reflect` and no `sync.Map` on these paths; `procfs` is only read at `Collect`.)
 * So a middle route exists: translate `registry.go`'s `NewRegistry`/`Register`/`MustRegister` and `desc.go`
   with their bodies (error paths stuck), keep `init()` trusted as `SeedBuiltins` is now, and the two regexp

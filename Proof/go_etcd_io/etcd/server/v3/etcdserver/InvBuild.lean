@@ -221,7 +221,9 @@ theorem srvMsgNet_bundle (γ : SrvRaft) (id : w64) (m : Loc) :
   iframe Hm Hc
   isplitr
   · imodintro
-    iexists id; iexact Hr
+    iexists id; iframe Hr
+    rw [decide_eq_false (show st.msg.Type' ≠ MsgSnap by rw [Hty]; exact Hns)]
+    iapply nodeSnapStepped_none
   isplitr
   · ipureintro
     rw [Hty]

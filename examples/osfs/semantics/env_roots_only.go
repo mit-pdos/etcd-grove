@@ -9,7 +9,7 @@ import (
 // Only paths in the roots' trees are given a meaning (environment assumption).
 //
 // Decision: the roots (FsState.roots) are directories fixed at boot, on one
-// local ext4 filesystem of configuration C (env_config.go; one journal), holding only regular files and
+// local ext4 filesystem of the stock-ext4 configuration (env_config.go; one journal), holding only regular files and
 // directories (no symlinks, mount points, devices, hard links); no other
 // process changes them. The roots and their ancestors are existing
 // directories throughout (an ancestor may be a symlink to one; a root is not a

@@ -96,9 +96,6 @@ theorem restart_wal_unsaved
 
 /-- I-W, I-F. The WAL directory probe discharges the no-error branch. -/
 theorem restart_wal_dirW
-    (hWE : ∀ (L0 : GooseLocalGS etcdDistGF),
-      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
     (hc : (member c d bl i a).cfgOk cfg) :
     walR.dirW.spec (hG := ⟨G, atCtx L⟩) (member c d bl i a) cfg := by
   letI : GooseLocalGS etcdDistGF := atCtx L
@@ -122,7 +119,7 @@ theorem restart_wal_dirW
     iexact Hc
   letI := area.W
   wp_apply (walKeepR_dirW (sloc := (memberClD c d bl).γ.snapLoc (memberIdD d i)) (QF := qfM c d bl i (atCtx L))
-      (by intros; exact walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableNET (hWE L))
+      (by intros; exact walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableNET)
       (memberWalLoc (memberNameD d i)) cfg.DedicatedWALDir' hc.2 γw
       (memberClD c d bl).γ.cl (memberIdD d i) sd n) $$ [Hc] as %err ⟨%h, Hc⟩
   · iframe Hc

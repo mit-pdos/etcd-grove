@@ -82,7 +82,7 @@ theorem fresh_backend (L : GooseLocalGS etcdDistGF)
     backend.backend.wp_BatchTx schema.wp_CreateMetaBucket consistentIndex.wp_ConsistentIndex
     zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
     backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
-    schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds hMS
+    schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccW_alloc_law_holds hMS wp_bootstrapBackendMetaRT0
     wp_bootstrapBackendExistHolds wp_recoverSnapshot backend.backend.wp_Size backend.backend.wp_SizeInUse
     go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
     backend.backend.wp_Close wp_syncBackendDir
@@ -110,9 +110,9 @@ theorem fresh_backend_exist (L : GooseLocalGS etcdDistGF) :
     backend.backend.wp_Close wp_syncBackendDir
 
 /-- I-B, I-F. Link `bootstrapBackend.wp_proofVse` + `recoverSnapshot.wp_proofVse` at a `(0, 0)`-snapshot
-`ValidSnapshotEntries` spec (Case 1 of W02 `bh`, `bkPreImageU D0`), at the meta-read mode `rd = true` (W02's `hMS`
-proved whole by `bootstrapBackend.metaSnap_rdTrue`, D67 lead 11; no `hUL`) and without `Exist` evidence
-(`XE := fun _ => True`: the scan's pre does not depend on the `Exist` result here). -/
+`ValidSnapshotEntries` spec (Case 1 of W02 `bh`, `bkPreImageU D0`), at the meta-read mode `rd = true`: `hMS` is
+`bootstrapBackend.metaSnap_rdTrue` (D67 lead 11; W02's former `hUL`, as in `fresh_backend_exist`), and without
+`Exist` evidence (`XE := fun _ => True`: the scan's pre does not depend on the `Exist` result here). -/
 theorem fresh_backend_vse (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
     (cfg : config.ServerConfig) :
@@ -187,11 +187,13 @@ theorem fresh_backend_vse (L : GooseLocalGS etcdDistGF)
     consistentIndex.wp_ConsistentIndex zap.Logger.wp_Info zap.wp_Uint64 storage.BackendHooks.wp_OnPreCommitUnsafe
     consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-    mvcc.api.mvccApi_mvccW_alloc_law_holds hMS hRS backend.backend.wp_Size backend.backend.wp_SizeInUse
+    mvcc.api.mvccApi_mvccW_alloc_law_holds hMS (bootstrapBackend.metaRT0_real backend.backend.wp_ReadTx backend.readTx.wp_RLock
+      backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name
+      schema.bucket.wp_IsSafeRangeBucket) hRS backend.backend.wp_Size backend.backend.wp_SizeInUse
     go_humanize.wp_Bytes zap.wp_Int64 zap.wp_String schema.wp_Validate zap.Logger.wp_Error zap.wp_Error
     backend.backend.wp_Close wp_syncBackendDir
 
-/-- I-B, I-F. Link `bootstrapBackend.wp_proofHard` (Case 2 of W02 `bh`, `¬ bkPreImageU D0`, zero `hUL`). -/
+/-- I-B, I-F. Link `bootstrapBackend.wp_proofHard` (Case 2 of W02 `bh`, `¬ bkPreImageU D0`, no meta-read law). -/
 theorem fresh_backend_hard (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
     (cfg : config.ServerConfig) :
@@ -279,7 +281,7 @@ operation and WAL-side hard call is proved at `FDB`: `bootstrapSnapshot` (`X04.f
 (`dataU.touchMember_holdsB`), `touchData` (`dataU.touchData_holdsB`), `removeBackendDurably`
 (`dataU.removeBackendDurably_holdsB` over `snapUB` and `etcdFsNoErr.on`), `snapIs` (`dataU.snapIs_holdsB`), `oh`
 (`WalU.walU_openHard` + `WalU.walU_openHardStop`), `bh` (`walU_backendHard_FDB` over `fresh_backend_vse`,
-`fresh_backend_hard`, and `WalU.walHardU_vse_torn.law`), `Finalize` (`dataBorn.finalize_wp`), `Close`
+`fresh_backend_hard` at `rd = true`, and `WalU.walHardU_vse_torn.law`), `Finalize` (`dataBorn.finalize_wp`), `Close`
 (`dataBorn.backendClose_wp`), and `dataHandover` (`X04.dataHandoverPin`). -/
 structure BornOpsOpen (R : ImgR etcdDistGF) (L : GooseLocalGS etcdDistGF) : Prop where
   rows : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩; dataU.serverRows.law R L true
@@ -290,7 +292,7 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (a :
 (`dataU.removeBackendDurably_holdsB` over `FDB.snapU := snapUB` and `etcdFsNoErr.on`), `snapIs`
 (`dataU.snapIs_holdsB`), `tm` (`dataU.touchMember_holdsB` over `fileutil.wp_TouchDirAll`), `sn`
 (`X04.fresh_snapshot_fdb`), `oh` (`WalU.walU_openHard` + `WalU.walU_openHardStop`), and `bh` (`walU_backendHard_FDB`
-over `hVseTorn`, at the meta-read mode `rd = true`), leaving only `BornOpsOpen` (`rows`) and `bb` (`hbb`, `fresh_backend_fdb`'s). -/
+over `hVseTorn`, the meta reads at `rd = true`), leaving only `BornOpsOpen` (`rows`) and `bb` (`hbb`, `fresh_backend_fdb`'s). -/
 theorem bornOps_at_FDB [π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     (hL : L.goose_go_local_context = lctx)
     (hOpen : BornOpsOpen (member c d bl i a) L)
@@ -512,10 +514,11 @@ theorem fresh_backend_fdb [_π : NetProtoGS] (L : GooseLocalGS etcdDistGF)
     (fresh_backend_exist L) (fresh_exist_half L) (seamLbStar c d i L)
 
 /-- I-F, I-B, I-W, I-S. **W02 assembled at the actual `FDB`**: discharges `td`, `tm`, `sn`, `rm`, `snapIs`, `fin`, `close`, and
-`hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs: the 3 OS/URL laws (`hWE`, `hRA`, `hAdv`,
-pending landing of `osmodel-int` and `link-holes-adv`), `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`rows`,
-`bh`, `ohs`), `bb`'s inputs proved (W02 `hMS`'s unlocked reads, `hUL` until D67 lead 11; `bornOpenGlue_holds`), `hBF` (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it,
-`X04.walHandover`, WAL lead 19) with W18' (`hcw`), and the
+`hDhP` (`X04.dataHandoverPin`), leaving only the genuinely open inputs (the URL law `hAdv` is
+proved, `config.ServerConfig.wp_advertiseMatchesCluster`, link-holes-adv on lean `8dacde408de`; osmodel's `hWE`/`hRA` are proved): `hCert` (`bootCert.law` at `FDB`, T3-open), `hOpsOpen` (`rows`,
+at `rd = true`), `hVseTorn` (`WalU.walHardU_vse_torn.law`, the residual of `bh`, `walU_backendHard_FDB`), `bb`'s inputs
+proved (W02 `hMS` at `rd = true`, `metaSnap_rdTrue`, D67 lead 11; `bornOpenGlue_holds`), W18' (`hcw`; W02's `hWh` is realized over it, `X04.walHandover`, WAL lead 19, and
+`walKeep_crashKBF_law_holds`, WAL lead 37: `hBF` proved, WAL lead 83), and the
 startup obligations `hStart` (the shared install step and the run proof at the installed writer link). The ticket
 comes from the pinned handover at the server’s actual backend. The seam’s WAL rows (`freshSeamW`,
 `freshSeamR`) are discharged at `X04.seams` (`hKS`); the loop's WAL view is the handover's release, at the started node's deposit (WAL
@@ -528,21 +531,9 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
     (hfips : crypto.fips140.GodebugFips140Off) (hs : Robust.MemberDiskI.StartOk c d bl)
-    (hCreate : ∀
-      (_ : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-        os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-      (_ : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-        os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-      (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
+    (hCreate : ∀ (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
       ∀ cfg, (member c d bl i a).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg)
-    (hWE : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-    (hRA : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-    (hAdv : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
-      config.ServerConfig.advertiseMatchesCluster.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hCert : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads →
       bootCert.law ((member c d bl i a).FD L))
@@ -551,8 +542,8 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (hVseTorn : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
       WalU.walHardU_vse_torn.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (memberWalLoc (memberNameD d i)))
-    -- (W02's `hWh`, WAL lead 19) realized (`X04.walHandover`) over codex-1's `walKeep_crashKBF.law` and W18' (`hcw`)
-    (hBF : walKeep_crashKBF.law (GF := etcdDistGF))
+    -- (W02's `hWh`, WAL lead 19) realized (`X04.walHandover`) over codex-1's `walKeep_crashKBF.law` (proved,
+    -- `walKeep_crashKBF_law_holds`, WAL lead 37) and W18' (`hcw`)
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
       codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h)
     -- (WAL leads 23, 24) the seam is `X04.seams` (`rfl` at RealCheck's inputs): `freshSeamW` gives its `Qo`/`Qs` at the
@@ -568,14 +559,13 @@ theorem fresh_linked_fdb [π : NetProtoGS]
     (hcore : crashCoreF.law (GF := etcdDistGF)) :
     newServerFresh.law (ImgR.IB (member c d bl i a)) c d bl i :=
   newServerFresh_law_of_handover _ _ _ c d bl i _
-    (fresh_linked c d bl i a Hd Hcls hb he hfips hs hAdv hCert
+    (fresh_linked c d bl i a Hd Hcls hb he hfips hs
+      (fun L _ _ =>
+        letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+        config.ServerConfig.wp_advertiseMatchesCluster) hCert
       (fun L hl => bornOps_at_FDB c d bl i a L hl (hOpsOpen L hl) (hVseTorn L hl)
         (fun ht => fresh_backend_fdb c d bl i a L ht hb))
-<<<<<<< HEAD
-      (fun L hl _ => hCreate hWE hRA L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a hlb π hKS hcore) hsd)
-=======
-      (fun L hl _ => hCreate hWE hRA L hl) (walHandover c d bl i a hBF hlb hcw) (dataHandoverPin c d bl i a (X04.bornStoreFloor_holds (memberDataNU c d bl i)) hlb π hKS hcore) hsd)
->>>>>>> a928023f28e
+      (fun L hl _ => hCreate L hl) (walHandover c d bl i a hlb hcw) (dataHandoverPin c d bl i a (X04.bornStoreFloor_holds (memberDataNU c d bl i)) hlb π hKS hcore) hsd)
     (freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
     (freshSeamR c d bl i a π hKS)
     (by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun L γw γd γf γil s c0 hok =>

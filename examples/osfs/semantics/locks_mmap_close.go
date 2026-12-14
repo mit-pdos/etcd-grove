@@ -32,7 +32,7 @@ import (
 // mapping made through a is live (the model before 2026-11-19 allowed it:
 // Close released the locks).
 //
-// Why: measured on C (locks_test.go: TestLocksMmapKeepsDescription, OFD and
+// Why: measured on the stock-ext4 configuration (locks_test.go: TestLocksMmapKeepsDescription, OFD and
 // flock, with two mappings, unmapped one at a time); fs/locks.c:
 // locks_remove_file runs from __fput when the description's last reference
 // goes, and mmap takes a reference on the struct file (vma->vm_file,

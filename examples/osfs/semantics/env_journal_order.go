@@ -22,9 +22,9 @@ import (
 // Excluded: {b} without {a}: b's create began after a's returned, so the
 // journal has a before b.
 //
-// Why: on configuration C, ext4's jbd2 commits whole transactions in order,
+// Why: on the stock-ext4 configuration, ext4's jbd2 commits whole transactions in order,
 // and a metadata syscall joins a transaction no earlier than those of the
-// calls that returned before it began (measured on C:
+// calls that returned before it began (measured on the stock-ext4 configuration:
 // notes/axiom-review/fs-v2-r5.md, B1, 163 crash images of the clients' exact
 // sequences, dm-log-writes). An fsync of a directory commits the whole
 // journal (ext4_force_commit for a file that is not regular, fs/ext4/fsync.c).

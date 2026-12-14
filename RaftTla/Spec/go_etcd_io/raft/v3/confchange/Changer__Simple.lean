@@ -43,7 +43,10 @@ abbrev confchange.Changer.Simple.spec : Prop :=
   {{ (cfg : tracker.Config) (trk : Loc) (err : GoInterface),
       RET (PairV (PairV #cfg #trk) #err);
       p ↦{dq} chg ∗ ccs ↦*{dqs} ls ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs ∗
-      ownResult chg pvs (simpleM l { cfg := c, prs := flagsOf pvs }) cfg trk err }}
+      -- (2026-12-13, W02 `hBF` stage 3) with at most one change, a fresh `Progress` is at an id the
+      -- tracker did not have (one change re-adds no id it removed)
+      ownResult chg pvs (simpleM l { cfg := c, prs := flagsOf pvs }) cfg trk err
+        (fun k => l.length ≤ 1 → pvs !! k = none) }}
 
 end spec
 

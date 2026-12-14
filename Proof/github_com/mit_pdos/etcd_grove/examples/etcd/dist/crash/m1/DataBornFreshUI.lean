@@ -235,11 +235,11 @@ server batch-lock resource `Pr := srvPr γr k0 γA.ph.ls`, existential hook cert
 `bootstrapBackend.spec`'s post at `OpenCertLaw.openCertB_bootOpenLaw` and `Finalize.specPr`). (I-R; D67 lead 11) At the
 meta-read mode `rd = true`, the first start's (`specFirstExist true`), whose meta reads are proved. -/
 def backendRowsB (c : DataNU) (p : BackendPU GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-    (Lk : TLink GF) (Ir : backend.BNames → IProp GF) (L : GooseLocalGS GF) (γc : GName) (g : DataGB)
-    (bkl : Loc) (i0 : Ino) (r : Option Nat) (γB : BNames) (be : Loc) (fin : Bool) : IProp GF :=
+    (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF) (L : GooseLocalGS GF) (γc : GName)
+    (g : DataGB) (bkl : Loc) (i0 : Ino) (r : Option Nat) (γB : BNames) (be : Loc) (fin : Bool) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   iprop(∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data)
-      (gic gout γt : GName) (γr : ReadNames) (k0 : Nat) (Hk : backend.Data → IProp GF),
+      (gic gout γt : GName) (Hk : backend.Data → IProp GF),
     bkl ↦□ bk ∗ ⌜d.γB = γB ∧ d.be = be ∧ bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
     bootBackendRows cfg bk γA cil d p.cl (Lk := Lk) (rd := true)
       (Hp := iprop(cmtInvKc d.γB d.P (mvcc.api.mvccW d.gx)
@@ -267,7 +267,7 @@ the backend's `cmtInvKc` at `kbStageB c x.2.2.2 g.γb x.2.2.1` (with concrete ca
 (at any `Pr`, with `bOpen γB 1`), and the same `backendRowsB` indexed by this exact backend at both stages. -/
 def backendB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (p : BackendPU GF) (L : GooseLocalGS GF)
-    (γd : GName) (bkl : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
+    (γd : GName) (bkl : Loc) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) (Ir : backend.BNames → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (fin : Bool)
     (WLb : GName → Nat → IProp GF := fun γf => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -281,7 +281,7 @@ def backendB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IP
     cmtInvKc γB P W Pk x.2.1 (kbStageB c x.2.2.2 g.γb x.2.2.1) (kbStageIC c g.γb)
       (fun D => monoNatLbOwn x.2.2.2 (uint.nat (metaIdx D))) gic gout x.1 Hk Pr ∗
     bkCloseB bkl γB ∗
-    backendRowsB c p cfg Lk Ir L x.2.2.2 g bkl x.2.1 x.2.2.1 γB be fin)
+    backendRowsB c p cfg Lk γr k0 Ir L x.2.2.2 g bkl x.2.1 x.2.2.1 γB be fin)
 
 /-- **I-B. The successful `Finalize` backend pointer** (`DataUI.finU`). The linear rows stay under
 `backendB`'s run witnesses. The immutable record identifies their pointer with the one `Finalize` returned.
@@ -406,15 +406,20 @@ instance openCertB_persistent (c : DataNU) (L : GooseLocalGS GF) (γd : GName) :
 open needs of the caller's link `Lk`** (`FDB.openLinkU`): read names `γr` of the member's raft at a first start (the
 raft's names `c.γ`, no prefix, applied index 0, the key-value store's first revision 0), the raft log's invariant and
 its empty prefix there, and the link certificate `bootLinkCert Lk γr k0` (`openCertB_bootOpenLawL`'s inputs beside
-`openCertB`). The caller's, who chooses `Lk`: `ilTLink γr k0 γl` has it (`bootLinkCert_il`). -/
-def openLinkB (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF) : IProp GF :=
+`openCertB`). The caller's, who chooses `Lk`: `ilTLink γr k0 γl` has it (`bootLinkCert_il`). (I-L; D67 lead 16, ledger
+"the born store's open at the caller's read names") At the caller's names `γr, k0`, which the open's `srvPr` and the
+backend rows (`backendRowsB`) are at: until then existential, which `Lk` does not determine. (I-L; D67 lead 17)
+The names' raft is the member's up to its storage registry `reg`, which a run resets (`WriterRegistryLinked`); the
+open's resources (`srvPr`, `srvRaftLogInv`, `srvRLogLb`, `bootLinkCert`) do not read `reg`, and `DataBornBackend`
+opens at the names with `reg := c.γ.reg`. -/
+def openLinkB (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iprop(∃ (γr : ReadNames) (k0 : Nat),
-    ⌜γr.raft.raft = c.γ ∧ γr.raft.pre = [] ∧ γr.raft.ai0 = W64 0 ∧ γr.kv.c0 = W64 0⌝ ∗
+  iprop(
+    ⌜{ γr.raft.raft with reg := c.γ.reg } = c.γ ∧ γr.raft.pre = [] ∧ γr.raft.ai0 = W64 0 ∧ γr.kv.c0 = W64 0⌝ ∗
     srvRaftLogInv (GF := GF) γr.raft ∗ srvRLogLb (GF := GF) γr.raft [] ∗ bootLinkCert Lk γr k0)
 
-instance openLinkB_persistent (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF) :
-    Persistent (openLinkB (G := G) c L Lk) := by
+instance openLinkB_persistent (c : DataNU) (L : GooseLocalGS GF) (Lk : TLink GF) (γr : ReadNames) (k0 : Nat) :
+    Persistent (openLinkB (G := G) c L Lk γr k0) := by
   unfold openLinkB; infer_instance
 
 /-- **The client mask for `FDB`** (`DataUI.M`): `osAuMask` without `dataBN` and without the backend file invariants
@@ -445,7 +450,7 @@ def FDB (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
     isDataStoreUS := fun γd => isDataStoreUB c img eqD L γd WLb
     isDataStoreO := fun γd => isDataStoreOB c img eqD L γd WLb
     dataInvU := fun γd => dataInvB c img eqD L γd WLb
-    backendU := fun γd bkl Lk Ir cfg fin => backendB c img eqD p L γd bkl Lk Ir cfg fin WLb
+    backendU := fun γd bkl Lk γr k0 Ir cfg fin => backendB c img eqD p L γd bkl Lk γr k0 Ir cfg fin WLb
     backendHoU := fun γd bkl Lk Ir cfg γB i0 => backendHoB c img eqD L γd bkl Lk Ir cfg γB i0 WLb
     snapU := snapUB c L
     openCertU := openCertB c L
@@ -700,7 +705,7 @@ theorem dataAllocB_pinnedN (c : DataNU) (img : GooseLocalGS GF → w64 → backe
   ihave HrN := RestDBwF_to_N c img eqD (fun _ => iprop(False)) w L dd $$ Hr
   imod dataAbsU_alloc_pin dd with ⟨%γd, Hd1, Hd2, Hpin⟩
   imod dataOpenB_pin_rawN c img eqD L E γd dd Cl (fun _ => False) (walLbN NR L) (fun _ => iprop(False)) w
-      hfs hdf hImg (fun _ hj => by cases hj) (fun _ _ hj => by cases hj) (fun _ => hw)
+      hfs hdf hImg (fun _ hj => by cases hj) (fun _ _ hj => by cases hj) (fun _ => hw) (fun h => absurd hw h)
       (by iintro %hF; exact hF.elim)
       $$ HrN Hcl Hd1 []
       with ⟨%γf, %g, %hgn, -, #Hbp, -, #HDS, Htok, Hv, Hpc, Hpf, Hpend⟩

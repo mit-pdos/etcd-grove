@@ -318,7 +318,9 @@ private theorem dispatch_AppResp {nc : Bool} (P : raft.Step.Postulates (GF := GF
     -- (2026-11-12, trace-check implementation step 3) `raft.Step.spec`'s premise
     (Hltr : m.Type' = MsgAppResp → s.gh.tr ≠ none → s.lt = W64 0)
     -- (antithesis parity B1, option (b)) not an append response `Step` records first (`XtRec`)
-    (Hnx : ¬ XtRec id m s) :
+    (Hnx : ¬ XtRec id m s)
+    -- (2026-12-13, W02 `hBF` stage 3) `raft.Step.spec`'s `PeRec`
+    (Hpe : PeRec id m s) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 -∗
       ownRaftPhysCV c c.voters r id s -∗
       ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRest γ md c id s -∗
@@ -415,7 +417,7 @@ private theorem dispatch_AppResp {nc : Bool} (P : raft.Step.Postulates (GF := GF
   -- (2026-11-30, #66 tier 2, T2 stage 2) not at a leader (`XtRec`): `stepLeader`'s record premise vacuous
   have Hak : s.role = .leader → m.Term' = s.term → m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) →
       (s.gh.ak !! (m.From', s.term)).isSome := fun hl ht hfi _ => absurd ⟨Hty, hfi, .inr ⟨hl, ht⟩⟩ Hnx
-  wp_apply (wp_Step_MsgAppResp P Q c r id s ml m sn ctx rs ents (ghostIn γ md c id s R) Hlrd Hack Hltr Hxta Hak Hty Hto Hterm Hfnz Hrej Hwf)
+  wp_apply (wp_Step_MsgAppResp P Q c r id s ml m sn ctx rs ents (ghostIn γ md c id s R) Hlrd Hack Hltr Hxta Hak Hpe Hty Hto Hterm Hfnz Hrej Hwf)
     $$ [$Hphys $Hmsg $HG $Hgates] as %err %s' ⟨Hphys, %Hend, %Hwf', %Hst, %Herr, %Hresp, %Hfr, %Htm, HGo⟩
   obtain ⟨recv, Hrecv, Hstep⟩ := Hst
   -- (slice 28c) the ghost state back at `s`, or past `maybeCommit` (`CloseMid`'s third case); (slice
@@ -479,7 +481,8 @@ private theorem dispatch_AppRespX {nc : Bool} (P : raft.Step.Postulates (GF := G
       m.Index' = logLast s.logst → (Y !! (m.From', s.term)).isSome)
     -- (2026-11-30, #66 tier 2, T2 stage 2) the append-response record (`NGhost.ak := A`)
     (HAa : s.role = .leader → m.Term' = s.term → m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) →
-      (A !! (m.From', s.term)).isSome) :
+      (A !! (m.From', s.term)).isSome)
+    (Hpe : PeRec id m s) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 -∗
       ownRaftPhysCV c c.voters r id { s with gh := { s.gh with xt := Y, ak := A } } -∗
       ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRest γ md c id s -∗
@@ -562,7 +565,7 @@ private theorem dispatch_AppRespX {nc : Bool} (P : raft.Step.Postulates (GF := G
   icases ownRaftPhysC_dom c r id { s with gh := { s.gh with xt := Y, ak := A } } $$ Hphys with ⟨%Hpc0, Hphys⟩
   icases ghostRest_dynFacts γ md c id s $$ Hrest with ⟨%Hdyn0, Hrest⟩
   ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-  wp_apply (wp_Step_MsgAppResp P Q c r id { s with gh := { s.gh with xt := Y, ak := A } } ml m sn ctx rs ents (ghostIn γ md c id s R) Hlrd Hack Hltr HYa HAa Hty Hto Hterm Hfnz Hrej Hwf)
+  wp_apply (wp_Step_MsgAppResp P Q c r id { s with gh := { s.gh with xt := Y, ak := A } } ml m sn ctx rs ents (ghostIn γ md c id s R) Hlrd Hack Hltr HYa HAa Hpe Hty Hto Hterm Hfnz Hrej Hwf)
     $$ [$Hphys $Hmsg $HG $Hgates] as %err %s' ⟨Hphys, %Hend, %Hwf', %Hst, %Herr, %Hresp, %Hfr, %Htm, HGo⟩
   obtain ⟨recv, Hrecv, Hstep⟩ := Hst
   -- (slice 28c) the ghost state back at `s`, or past `maybeCommit` (`CloseMid`'s third case); (slice
@@ -630,7 +633,8 @@ private theorem dispatch_HeartbeatResp {nc : Bool} (P : raft.Step.Postulates (GF
     (rs : List Loc) (Φ : val → IProp GF) (R : StepG GF) (Gout : NState → IProp GF)
     (md : GMode) (Hdh : ∀ s', DynHypFor md c m s s') (Hwf : NStateWf s)
     (Hty : m.Type' = MsgHeartbeatResp)
-    (Hm : m.To' = id ∧ m.Term' ≠ W64 0 ∧ m.From' ≠ W64 0 ∧ m.From' ≠ id) :
+    (Hm : m.To' = id ∧ m.Term' ≠ W64 0 ∧ m.From' ≠ W64 0 ∧ m.From' ≠ id)
+    (Hpe : PeRec id m s) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 -∗
       ownRaftPhysCV c c.voters r id s -∗
       ownRaftGhost γ id (toPState s) md.isDyn -∗ ghostRest γ md c id s -∗
@@ -666,7 +670,7 @@ private theorem dispatch_HeartbeatResp {nc : Bool} (P : raft.Step.Postulates (GF
     · ipureintro; exact fun h => absurd h hl
   ihave %Hlrd := Hlrd_lem $$ Hghost Hm
   ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
-  wp_apply (wp_Step_MsgHeartbeatResp P Q c r id s ml m sn ctx rs ents (ghostIn γ md c id s R) Hlrd Hty Hto Hterm Hfnz Hfid Hwf)
+  wp_apply (wp_Step_MsgHeartbeatResp P Q c r id s ml m sn ctx rs ents (ghostIn γ md c id s R) Hlrd Hpe Hty Hto Hterm Hfnz Hfid Hwf)
     $$ [$Hphys $Hmsg $HG $Hgates] as %err %s' ⟨Hphys, %Hend, %Hwf', %Hst, %Herr, %Hfr, %Htm, HGo⟩
   obtain ⟨cx, recv, Hc, Hrecv, Hstep⟩ := Hst
   unfold ncfupd
@@ -1044,7 +1048,7 @@ theorem raft.Step.wp_proof
      wp_Message_GetIndex, wp_Message_GetReject, wp_Message_GetContext, wp_MessageType_Enum⟩
   intro nc c md γ r id s ml m ents ctx sn rs R Gout Hsm Hhup Hvote Hvoteresp Hprevote Hprevoteresp
     Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx
-    Hsnaptr Hsartr Hsaptr Hp3 Hxtr Hltr
+    Hsnaptr Hsartr Hsaptr Hp3 Hxtr Hltr _Hpe
   iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, #Hf3, Hm, Hcred, Hlc, #Hsnap, HG, Hgates, Hclose⟩ HΦ
   -- (2026-10-14, stage B7) the ghost state in its mode: `ownRaftGhost` (what the protocol facts
   -- below read) and the rest
@@ -1985,7 +1989,7 @@ theorem raft.Step.wp_proof
           fun f hf => by rw [hg] at hf; exact .inl hf, hAk⟩,
         Htm', Hresp', fun h => absurd h Hns, ⟨fun h => absurd h HtyApp, fun _ _ => Hlg⟩⟩
     iapply dispatch_AppRespX P Q γ c r id s ml m ents sn ctx rs Φ R Gout md Hdh0 Hwf Hty (Happresp Hty)
-      Hnl.boot Hltr Hxr Y A HdhY HYa HAa $$ Hinit Hphys Hghost Hrest Hrec2 Hmi Hm' HG Hgates Hclose HΦ
+      Hnl.boot Hltr Hxr Y A HdhY HYa HAa _Hpe $$ Hinit Hphys Hghost Hrest Hrec2 Hmi Hm' HG Hgates Hclose HΦ
   have Hnx : ¬ XtRec id m s := HxR
   ihave HΦ : ▷ stepPost γ md c r id s m Gout Φ $$ [HΦ Hlc]
   · inext
@@ -2157,7 +2161,7 @@ theorem raft.Step.wp_proof
     ihave #Hm' := Hmsg $$ %MsgType.appResp %(by rw [Hty]; exact mtypeOf_MsgAppResp) %(And.intro (by decide) (by decide))
     icases ghostRest_nsLink γ md c id s $$ Hrest with ⟨%Hnl, Hrest⟩
     ihave Hmi := msgInC_msgIn _ _ _ _ $$ Hmi
-    iapply dispatch_AppResp P Q γ c r id s ml m ents sn ctx rs Φ R Gout md Hdh Hwf Hty (Happresp Hty) Hnl.boot Hltr Hnx
+    iapply dispatch_AppResp P Q γ c r id s ml m ents sn ctx rs Φ R Gout md Hdh Hwf Hty (Happresp Hty) Hnl.boot Hltr Hnx _Hpe
       $$ Hinit Hphys Hghost Hrest Hmi Hm' HG Hgates Hclose HΦ
   by_cases Hty : m.Type' = MsgHeartbeat
   · -- MsgHeartbeat: `dispatch_Heartbeat`.
@@ -2170,7 +2174,7 @@ theorem raft.Step.wp_proof
     ihave #Hm' := Hmsgc $$ %MsgType.heartbeatResp
       %(by rw [Hty]; exact mtypeOf_MsgHeartbeatResp)
     ihave Hmi := msgInC_msgIn _ _ _ _ $$ Hmi
-    iapply dispatch_HeartbeatResp P Q γ c r id s ml m ents sn ctx rs Φ R Gout md Hdh Hwf Hty (Hhbresp Hty)
+    iapply dispatch_HeartbeatResp P Q γ c r id s ml m ents sn ctx rs Φ R Gout md Hdh Hwf Hty (Hhbresp Hty) _Hpe
       $$ Hinit Hphys Hghost Hrest Hmi Hm' HG Hgates Hclose HΦ
   by_cases Hty : m.Type' = MsgBeat
   · -- MsgBeat: `dispatch_Beat`.

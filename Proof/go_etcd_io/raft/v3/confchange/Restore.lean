@@ -60,8 +60,8 @@ def ownCCSt (cfg : tracker.Config) (prsm : Loc) (s : CCState) : IProp GF :=
 /-- A `Changer` step's result, its new `Progress` objects given the rings of the old ones
 (copies) or their own (fresh). -/
 theorem ownCCSt_of_result (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
-    (cfg : tracker.Config) (trk : Loc) (s : CCState) :
-    ownCfgCC (GF := GF) cfg (DFrac.own 1) s.cfg ∗ ownPrsW chg base trk s.prs ∗
+    (cfg : tracker.Config) (trk : Loc) (s : CCState) {A : w64 → Prop} :
+    ownCfgCC (GF := GF) cfg (DFrac.own 1) s.cfg ∗ ownPrsW chg base trk s.prs A ∗
       ([∗map] _k ↦ pv ∈ base, progR2 pv) ⊢ ownCCSt cfg trk s := by
   iintro ⟨Hc, Hw, HR⟩
   unfold ownPrsW
@@ -79,7 +79,7 @@ theorem ownCCSt_of_result (chg : confchange.Changer) (base : GMap w64 tracker.Pr
     obtain ⟨_, h2, h3, h4, h5, h6, h7, h8, Hra⟩ := (progressAbs_Some _ _ _).1 Habs
     refine (progressAbs_Some _ _ _).2 ⟨rfl, ?_, ?_, ?_, ?_, ?_, ?_, h8, ?_⟩ <;>
       (rw [h1]; assumption)
-  · intro k pv Hf
+  · intro k pv Hf _
     unfold progR2
     iintro Hinfl
     iexists progressOf pv .probe (inflightsNew chg.Tracker'.MaxInflight'
@@ -104,8 +104,8 @@ come back (garbage once `chain` moves on). `M` is the model of the method, `call
 expression, `Hspec` its triple at the tracker. -/
 theorem ownCCSt_step (chg : confchange.Changer) (s' : CCState) (r : Option CCState)
     (Hr : r = some s') (cfg : tracker.Config) (trk : Loc) (err : GoInterface)
-    (base : GMap w64 tracker.Progress) :
-    ownResult (GF := GF) chg base r cfg trk err ∗ ([∗map] _k ↦ pv ∈ base, progR2 pv) ⊢
+    (base : GMap w64 tracker.Progress) {A : w64 → Prop} :
+    ownResult (GF := GF) chg base r cfg trk err A ∗ ([∗map] _k ↦ pv ∈ base, progR2 pv) ⊢
       ⌜err = interface.nil⌝ ∗ ownCCSt cfg trk s' := by
   subst Hr
   iintro ⟨Hres, HR⟩

@@ -264,6 +264,59 @@ def CertBaseK (σ0 : StorContents) (k : Nat) (Hs : WalHist) : Prop :=
 def CommitBndK (Hs : WalHist) (n c : Nat) : Prop :=
   c = 0 ∨ ∃ σ, walRead (Hs.take n) = some σ ∧ c ≤ σ.commit
 
+namespace etcd_dist.Skel.WalG2Prefix
+open Perennial.EtcdGrove.Robust (walNz walWrites)
+/-- **The first write is the boot `Save`** (I-W; G2 option B, #92 7672450562; moved here from `m1/WalG2Prefix.lean` for
+`rnDurBodyK`, its name kept): the first operation of the WAL history `Hs` that writes a record (`walWrites`) is a `Save`
+(`wal.go:1489-1549`) whose hard state's commit is at least `b`. At a founder `b` is `Cluster.bootLen`: its first `Ready`
+commits the boot batch (`raft/bootstrap.go:52-79`). A history that wrote nothing satisfies it vacuously. -/
+def walBootFirst (b : Nat) (Hs : WalHist) : Prop :=
+  ∀ k (hk : k < Hs.length), walNz (Hs.take k) = [] → walWrites Hs[k] = true →
+    ∃ h es, Hs[k] = WalOpG.save h es ∧ b ≤ uint.nat h.Commit'
+
+/-- `Create`'s history (no operation). -/
+theorem walBootFirst_nil (b : Nat) : walBootFirst b [] := by
+  intro k hk
+  simp at hk
+
+/-- **An append keeps it** (the one obligation: at a history that wrote nothing, the new operation writes nothing or
+is a `Save` committing at least `b`). -/
+theorem walBootFirst_snoc {b : Nat} {Hs : WalHist} {o : WalOp} (hb : walBootFirst b Hs)
+    (ho : walNz Hs = [] → walWrites o = true → ∃ h es, o = WalOpG.save h es ∧ b ≤ uint.nat h.Commit') :
+    walBootFirst b (Hs ++ [o]) := by
+  intro k hk hz hw
+  simp only [List.length_append, List.length_singleton] at hk
+  rcases Nat.lt_or_ge k Hs.length with hkl | hkl
+  · rw [List.take_append_of_le_length (Nat.le_of_lt hkl)] at hz
+    rw [List.getElem_append_left hkl] at hw ⊢
+    exact hb k hkl hz hw
+  · have hk' : k = Hs.length := by omega
+    subst hk'
+    rw [List.take_left] at hz
+    rw [List.getElem_concat_length rfl] at hw ⊢
+    exact ho hz hw
+
+/-- **Monotonic preservation under later writes**: once the history holds a write, any operation appended keeps it. -/
+theorem walBootFirst_snoc_written {b : Nat} {Hs : WalHist} (hb : walBootFirst b Hs) (hne : walNz Hs ≠ [])
+    (o : WalOp) : walBootFirst b (Hs ++ [o]) :=
+  walBootFirst_snoc hb fun hz => absurd hz hne
+
+end etcd_dist.Skel.WalG2Prefix
+open etcd_dist.Skel.WalG2Prefix
+/-- (I-W; W02 `hBF`) **The WAL history's boot floor**: its first write is the boot `Save` (`walBootFirst`), or the
+history is anchored at its synced mark `n` at a read committing at least `b` (`CommitBndK`). `rnDurBodyK` keeps it at
+`b = bootLen`; `walKeep_crashKBF.law` consumes it. -/
+def walBootOrAnchor (b : Nat) (H : WalHist) (n : Nat) : Prop :=
+  walBootFirst b H ∨ CommitBndK H n b
+
+theorem walBootOrAnchor_start (b : Nat) : walBootOrAnchor b [] 0 :=
+  .inl (walBootFirst_nil b)
+
+theorem walBootOrAnchor_restart {b : Nat} {H : WalHist} {σ : StorContents}
+    (hr : walRead H = some σ) (hb : b ≤ σ.commit) : walBootOrAnchor b H H.length :=
+  .inr (.inr ⟨σ, by rw [List.take_length]; exact hr, hb⟩)
+
+
 /-! (moved from `InvWalCrashPure`, for `CommitBndK`) -/
 
 theorem walLastHS_snoc_snapP (I : WalHist) (m : SnapshotMetadataM) (al : Bool) :
@@ -1477,7 +1530,7 @@ def rnDurBodyK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : I
     walSnapCert γn.cl (recsOf vk.1 σ) ∗
     (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ∗ walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n ∗ rnLogLbsK γn.cl vk ∗
     rnBaseRowK (γn.snapLoc id) vk.1 σ ∗
-    ⌜ViewOk vk.1 σ ∧ PendOkK vk ∧ HistOkK vk Hs n ∧ HistReadsK vk.1 σ Hs⌝ ∗
+    ⌜ViewOk vk.1 σ ∧ PendOkK vk ∧ HistOkK vk Hs n ∧ HistReadsK vk.1 σ Hs ∧ walBootOrAnchor γn.cl.bootLen Hs n⌝ ∗
     ((raftState γn.cl id (durOf vk) ∗ rnPendK γn id νk.x vk) ∨ (crashed ∗ token νk.tk)) ∗
     -- (I-W; v6 §2.2 step 2) every read of the history committed, its snapshot records certified; the guard row
     walReadsCommitted γn.cl νk.sd νk.rk Hs ∗ walBcK νk.bc Hs ∗
@@ -1587,7 +1640,7 @@ abbrev rnDurK_alloc.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
     (Hs : WalHist) (n : Nat) (v : WalView) (bc : IProp GF),
     ViewOk v σ → σ.b ≤ v.l.length → v.pend = none → DurAgrees v.S v.l →
-    HistOkK (v, none) Hs n → HistReads σ Hs →
+    HistOkK (v, none) Hs n → HistReads σ Hs → walBootOrAnchor γn.cl.bootLen Hs n →
     ⊢ walHistH h Hs true -∗ walSnapCert γn.cl σ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) -∗
       walHistCertsK γn.cl (γn.snapLoc id) sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ raftState γn.cl id v.S -∗
       walReadsCommitted γn.cl sd 0 Hs -∗ walBcK bc Hs ={⊤}=∗
@@ -1607,7 +1660,7 @@ abbrev rnDurK_allocH.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
     (Hs : WalHist) (n : Nat) (v : WalView) (γw : GName) (md : Robust.WalMeta) (c0 : Nat) (bc : IProp GF),
     ViewOk v σ → σ.b ≤ v.l.length → v.pend = none → DurAgrees v.S v.l →
-    HistOkK (v, none) Hs n → HistReads σ Hs → CommitBndK Hs n c0 →
+    HistOkK (v, none) Hs n → HistReads σ Hs → walBootOrAnchor γn.cl.bootLen Hs n → CommitBndK Hs n c0 →
     ⊢ walHistH h Hs true -∗ walSnapCert γn.cl σ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) -∗
       walHistCertsK γn.cl (γn.snapLoc id) sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ raftState γn.cl id v.S -∗
       walReadsCommitted γn.cl sd 0 Hs -∗ ghostVar γw 1 (Robust.walAbsOfHist md Hs n) -∗ walBcK bc Hs ={⊤}=∗
@@ -1636,7 +1689,7 @@ abbrev rnDurK_save.law : Prop :=
     (es : List EntryM) (γb : GName) (n : NodeH) (st st' : NodeDriverState) (ms : List QMsg) (q : Qp),
     WalSaveStep v v' hs es → DurAgrees v.S v.l →
     (∀ e ∈ es, uint.nat e.Index' ≤ 2 ^ 61 - 1) → uint.nat v'.S.commit ≤ v'.S.last →
-    uint.nat v.hs.Commit' ≤ uint.nat (phsNext v.hs hs).Commit' →
+    uint.nat v.hs.Commit' ≤ uint.nat (phsNext v.hs hs).Commit' → γn.cl.bootLen ≤ uint.nat (phsNext v.hs hs).Commit' →
     ⊢ rnDurInvK γn id νk h -∗ rnWalViewK νk (v, none) -∗ isCommittedLogLb γn.cl v'.l -∗
       -- (R3-38) the batch's durable log committed through its commit (raft's `readyRest_durCommitted`)
       durCommitted γn.cl v'.S -∗
@@ -1662,7 +1715,7 @@ contract's update; no base lower bound (`walBaseLb`) in the post (no caller used
 abbrev rnDurK_saveSnap.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (v : WalView) (m : SnapshotMetadataM)
     (al : Bool),
-    WalSnapStep v m → uint.nat m.Index' ≤ 2 ^ 61 - 1 →
+    WalSnapStep v m → uint.nat m.Index' ≤ 2 ^ 61 - 1 → 0 < uint.Z v.S.term →
     ⊢ rnDurInvK γn id νk h -∗ rnWalViewK νk (v, none) -∗ snapshotValid γn.cl (SnapshotM.mk [] m) -∗
       □ νk.sd m.Index' -∗
       -- (R3-35, S1) its `.snap.db` saved in the member's directory (the transport's, `nodeSnapLocal`)
@@ -1782,7 +1835,7 @@ at that companion, the slot is allocated handed at `γw`, `md`. -/
 abbrev rnRestartAllocK.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
     (S : RaftState) (l₀ : List LogEntry) (γs γw : GName) (md : Robust.WalMeta) (bc : IProp GF) (k : Nat),
-    ViewOkB ⟨S, σ.hs, none, l₀⟩ σ →
+    ViewOkB ⟨S, σ.hs, none, l₀⟩ σ → γn.cl.bootLen ≤ σ.commit →
     ⊢ rnRestartWal γn.cl (γn.snapLoc id) h γs (walAbsPartK γw md) sd σ k -∗
       walHistAccK h γs (walAbsPartK γw md) γn.cl sd k -∗ □ bc -∗
       walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
@@ -1799,7 +1852,7 @@ covers every read of the history) and the keep's commit bound the store's boot a
 abbrev rnRestartAllocKS.law : Prop :=
   ∀ (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
     (S : RaftState) (l₀ : List LogEntry) (γs γw : GName) (md : Robust.WalMeta) (bc : IProp GF) (γb : GName) (c0 : Nat),
-    ViewOkB ⟨S, σ.hs, none, l₀⟩ σ → c0 ≤ σ.commit →
+    ViewOkB ⟨S, σ.hs, none, l₀⟩ σ → γn.cl.bootLen ≤ σ.commit → c0 ≤ σ.commit →
     ⊢ rnRestartWal γn.cl (γn.snapLoc id) h γs (walAbsPartK γw md) sd σ 0 -∗
       walHistAccK h γs (walAbsPartK γw md) γn.cl sd 0 -∗ □ bc -∗
       walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
@@ -1958,6 +2011,42 @@ abbrev rnDurK_commitLb.law : Prop :=
     ⊢ rnDurInvK γn id νk h -∗ notCrashed -∗ £ 1 -∗ rnWalViewK νk vk -∗ walHistShLbK νk.γs Hp -∗
       (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hp.length) ={⊤}=∗
       notCrashed ∗ rnWalViewK νk vk ∗ rnCommitLb νk.γc σ.commit
+
+/-- (I-W; W02 `hBF`) **`rnDurK_crashW.law` with the boot floor**: the callback also gets the history's
+`walBootOrAnchor` (`rnDurBodyK`'s). `rnDurK_crashW.law` is its corollary. -/
+abbrev rnDurK_crashWF.law : Prop :=
+  ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (E : CoPset)
+    (Φ : WalHist → StorContents → IProp GF),
+    ↑rnDurKN ⊆ E → ↑srvClusterN ⊆ E \ ↑rnDurKN → ↑walHistKN ⊆ E \ ↑rnDurKN →
+    letI := srvStor (GF := GF) γn;
+    (⊢ rnDurInvK γn id νk h -∗ isCluster γn.cl srvClusterN -∗ £ 1 -∗ crashed -∗ token νk.tk -∗
+      nodeCrashTok γn.cl id νk.x -∗
+      (∀ (Hs : WalHist) (n : Nat),
+        -- (#92 D22, local form, E 7609771475) at synced mark 0, a lone snapshot record at most (`SnapLoneK`)
+        ⌜n = 0 → snapLone Hs⌝ -∗
+        -- (C11) the WAL slot's facts at `Hs`: once handed, every read of `Hs` committed
+        walSlotFacts γn.cl νk Hs -∗ ⌜walBootOrAnchor γn.cl.bootLen Hs n⌝ -∗
+        walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n -∗
+        -- (I-W; G5, ledger d772f26b3d) the keep's commit bound, frozen, with the facts that make it K1's
+        -- `walDurCommitGe` of `walAbsOfHist md Hs n` (`HistOkK0`'s monotone commits, reads defined from `n` on)
+        (∃ c : Nat, rnCommitFrozen νk.γc c ∗ ⌜CommitBndK Hs n c ∧ walCommitMono Hs ∧ n ≤ Hs.length ∧
+          ∀ k, n ≤ k → k ≤ Hs.length → ∃ σ, walRead (Hs.take k) = some σ⌝) -∗
+        -- (I-W; WAL lead 65; r24 union with wal-bf's floor) the handed log frozen: a non-empty one makes the synced
+        -- prefix write a record
+        (□ (walHandedNz νk.ν -∗ ⌜Robust.walNz (Hs.take n) ≠ []⌝)) -∗
+        walBcK νk.bc Hs -∗
+        walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={(E \ ↑rnDurKN) \ ↑walHistKN}=∗
+          walHistH h Hs true ∗
+          ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
+            ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
+                walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j)⌝ -∗
+              Φ (Hs.take j) σ) ={E}=∗
+      (∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist), Φ Hc σ ∗
+        raftState γn.cl id S ∗ nodeVacant γn.cl id ∗
+        ⌜StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ ∧ walRead Hc = some σ⌝ ∗
+        walSnapCert γn.cl σ ∗ walSnapDur νk.sd σ ∗ walDanglingValid γn.cl (γn.snapLoc id) Hc ∗
+        isCommittedLogLb γn.cl l) ∨
+      rnTakenK νk)
 
 end defs
 

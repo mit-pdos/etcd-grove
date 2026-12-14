@@ -85,7 +85,7 @@ theorem stepIn_of_recv (γn : NetNames GF) (γ : RNNames GF) (HN : γn.N = srvNe
   simp only [srvNet]
   icases Hr with ⟨%st, %cm, Hm, %Hw, #HP, HO, #HS⟩
   obtain ⟨Hcm, Hcs, Hto, Hsz⟩ := Hw
-  icases HP with ⟨%sid, #Hrm⟩
+  icases HP with ⟨%sid, #Hrm, #Hstepped⟩
   ihave #Hloc : snapLocalMsg γ.node.cl γ.id st $$ []
   · iapply snapLocalMsg_intro
     imodintro
@@ -104,6 +104,7 @@ theorem stepIn_of_recv (γn : NetNames GF) (γ : RNNames GF) (HN : γn.N = srvNe
   iapply stepIn_intro γ.node.cl srvClusterN γ.id ml sid st cm Hto Hcm Hcs
     (fun b h => Hsz (by simp [h]))
   iframe Hrm Hm HO Hloc Htok
+  rw [← Hto]; iexact Hstepped
 
 end lemmas
 

@@ -843,7 +843,8 @@ theorem NewServer.wp_proofLent
   ihave #Hhv : backend.hvV d.γB true $$ [Hhv0]
   · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1)]
   imod (hBSM N ({ d with cm := true } : mvcc.KBReal)
-      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) D E₀ γbe (some i0) Hbnd HrbN HbP HlP rfl Hkey0 HnoCmp)
+      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) D E₀ γbe (some i0)
+      (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) Hbnd HrbN HbP HlP rfl Hkey0 HnoCmp)
     $$ [Hnew Hlate HγbW]
     with ⟨%γp, #HWBp, #HWA0, HWreg, #Hstock, HstoF, #HB, #HSC, Hhook, Hrbo, HbkP, HoB, HrdA, Hopen, HrtA,
       Hwb, HrtX, HnOk⟩
@@ -851,6 +852,8 @@ theorem NewServer.wp_proofLent
     · iExactEq Hnew; rfl
     isplitl [Hlate]
     · iexact Hlate
+    isplitr
+    · iapply mvcc.rbUpdAll_true
     isplitr
     · imodintro; iExactEq Hsz; rfl
     iexact HγbW

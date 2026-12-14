@@ -63,7 +63,9 @@ theorem wp_Step_MsgAppResp {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG
     -- (2026-11-30, #66 tier 2, T2 stage 2) a rejection or a non-zero acceptance recorded in
     -- `NGhost.ak` (`raft.Step` records it before the step; `stepLeader`'s premise)
     (Hak : s.role = .leader → m.Term' = s.term → m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) →
-      (s.gh.ak !! (m.From', s.term)).isSome) :
+      (s.gh.ak !! (m.From', s.term)).isSome)
+    -- (2026-12-13, W02 `hBF` stage 3) the sender recorded (`raft.Step.spec`'s `PeRec`; `stepLeader`'s premise)
+    (Hpe : PeRec id m s) :
     m.Type' = MsgAppResp →
     m.To' = id →
     m.Term' ≠ W64 0 →
@@ -114,7 +116,7 @@ theorem wp_Step_MsgAppResp {nc : Bool} (_P : raft.Step.Postulates (GF := GF) (hG
       ipureintro
       exact ⟨Hend, Hwf', Href, Herr, Hresp, Hfr, Htm⟩
     · have Hteq : m.Term' = s.term := by word
-      wp_apply (wp_Step_MsgAppResp_eq _P _Q c r id s ml m sn ctx rs ents R Hlrd Hack Hltr Hxta Hak Hty Hto Hterm Hteq Hfnz Hrej
+      wp_apply (wp_Step_MsgAppResp_eq _P _Q c r id s ml m sn ctx rs ents R Hlrd Hack Hltr Hxta Hak Hpe Hty Hto Hterm Hteq Hfnz Hrej
         Hwf)
         $$ [$Hpkg $Hphys $Hm $HG $Hgates] as %err %s' ⟨Hphys, %Hend, %Hwf', %Href, %Herr, %Hfr, %Htm, HG⟩
       try phys_out

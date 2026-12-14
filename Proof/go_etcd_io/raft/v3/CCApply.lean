@@ -168,6 +168,51 @@ theorem applyM_outgoing (ccs : List ConfChangeSingleM) (s s' : CCState)
     · cases h
     · simp only [Option.some.injEq] at h; subst h; exact applyAll_outgoing ccs s _ h1
 
+/-- I-R. (2026-12-13, W02 `hBF` stage 3; codex-1, #92 7681010740) **`EnterJoint` changes the
+configuration**: it succeeds only from an empty outgoing set and a non-empty incoming one, and makes
+the incoming voters the outgoing ones (`applyM_outgoing`). -/
+theorem enterJointM_changes_cfg {al : Bool} {ccs : List ConfChangeSingleM} {s s' : CCState}
+    (h : enterJointM al ccs s = some s') : s'.cfg ≠ s.cfg := by
+  unfold enterJointM at h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  rename_i s1 hs1
+  obtain ⟨rfl, _⟩ := checkedM_some h
+  have hout : s1.cfg.outgoing = s.cfg.incoming := applyM_outgoing ccs _ _ hs1
+  have he : s.cfg.outgoing = ∅ := Classical.byContradiction (by assumption)
+  have hi : s.cfg.incoming ≠ ∅ := by assumption
+  intro eq
+  apply hi
+  rw [← hout]
+  exact (congrArg CfgM.outgoing eq).trans he
+
+/-- I-R. (2026-12-13, W02 `hBF` stage 3; codex-1, #92 7681010740) **A change that keeps the
+configuration has at most one entry**: `enterJointOf` sends a longer one to `EnterJoint`, which changes
+it (`enterJointM_changes_cfg`). What `applyConfChange` needs for no fresh `Progress` without a
+configuration change (`ApplyCCPe`). -/
+theorem ccApplyM_same_short {t : raftpb.ConfChangeTransition} {ccs : List ConfChangeSingleM}
+    {s s' : CCState} (h : ccApplyM t ccs s = some s') (he : s'.cfg = s.cfg) :
+    ccs.length ≤ 1 := by
+  apply Nat.le_of_not_lt
+  intro hn
+  unfold ccApplyM at h
+  rw [ite_eq_right (fun e => by simp [e.2] at hn)] at h
+  unfold enterJointOf at h
+  rw [ite_eq_left (Or.inr hn)] at h
+  split at h
+  · exact enterJointM_changes_cfg h he
+  · rename_i _ _ heq
+    split at heq
+    · cases heq
+    split at heq <;> cases heq
+  · cases h
+
 /-- A single change with `NodeId = 0` and transition `Auto` (what `ConfChange.AsV2` makes of
 any `ConfChange` with `NodeId = 0`) leaves a non-empty configuration as it is:
 `Changer.apply` skips it. -/

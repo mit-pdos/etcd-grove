@@ -160,9 +160,6 @@ receives the actual output of the snapshot call. Neither prefix call
 is required of the backend producer. -/
 theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
     (hb : receiptBound etcdDistGF ≤ etcdSteps)
-    (hWE : ∀ (L0 : GooseLocalGS etcdDistGF),
-      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
     (hBackend : ∀ (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName),
       letI : GooseLocalGS etcdDistGF := atCtx L
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -180,7 +177,7 @@ theorem restart_after_snapshot (a : Inputs) (Hd : d.WellFormed) (hs : Robust.Mem
       dataR.bootstrapBackend.spec R (seamWI c d bl i L cfg) (seamDM c d bl i L) cfg { c.γ with reg := r } S true)
     (hInstall : bornInstall c d bl i) :
     imgRestart.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i := by
-  apply restart_linked c d bl i a Hd hs hWE _ (seams_memOkS c d bl i π hInstall)
+  apply restart_linked c d bl i a Hd hs _ (seams_memOkS c d bl i π hInstall)
   intro L cfg r
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩

@@ -239,14 +239,7 @@ theorem readStatesPts_nil : ⊢ readStatesPts (GF := GF) slice.nil [] := by
       iprop(⌜v.Index' = st.Index'⌝ ∗ v.RequestCtx' ↦*□ st.RequestCtx' : IProp GF))).2
     iempintro
 
-/-- (raft-final, 2026-10-29) The transfer records' witnesses (`xfW`), read out of `ghostRest`: what a
-`Ready`'s messages' `isRaftMsg` takes (`outboxRelP_isRaftMsgs`). -/
-theorem ghostRest_xfW (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : NState) :
-    ghostRest (GF := GF) γ md c id s ⊢ xfW γ s ∗ ghostRest γ md c id s := by
-  unfold ghostRest
-  iintro ⟨%Hn, H, #Hl, #Hw, #Hx⟩
-  iframe Hl H Hw Hx
-  ipureintro; exact Hn
+-- (W02 `hBF`, stage 4) `ghostRest_xfW` moved to `InvRawnodeReady` (name and statement unchanged).
 
 /-- The queued messages' contributions are in the outbox, so each one handed out was
 legitimately sent (`outboxRelP_isRaftMsg`, over a list). -/
@@ -272,7 +265,7 @@ theorem outboxRelP_isRaftMsgs (γ : RaftNames) (id : w64) (s : NState) (o : List
     isplitr
     · ihave #Hq := qCerts_mem γ _ q Hq0 $$ Hqc
       iapply outboxRelP_isRaftMsg γ id s o ms1 ms2 q Hp Hq0 Hns (Hxf.1 q Hq0) (Hxf.2.1 q Hq0)
-        (fun h _ => Hxf.2.2.1 q Hq0 h) ((Hxf.xq q Hq0).2.2.1) Htr (Hsn q List.mem_cons_self) ((Hxf.xq q Hq0).2.2.2.2) $$ Ho Hq Hxw
+        (fun h _ => Hxf.2.2.1 q Hq0 h) ((Hxf.xq q Hq0).2.2.1) Htr (Hsn q List.mem_cons_self) ((Hxf.xq q Hq0).f3) $$ Ho Hq Hxw
     · iapply (ih (fun q' hq' => Hsub q' (List.mem_cons_of_mem _ hq'))
         (fun q' hq' => Hsn q' (List.mem_cons_of_mem _ hq'))) $$ Ho Hqc Hxw
 
@@ -299,7 +292,7 @@ theorem outboxRelP_isRaftMsgs_ns (γ : RaftNames) (id : w64) (s : NState) (o : L
     · ihave #Hq := qCerts_mem γ _ q Hq0 $$ Hqc
       iapply outboxRelP_isRaftMsg_gen γ id s o ms1 ms2 q (fun x => iprop(⌜x.dst ≠ id⌝ -∗ isMessage γ x))
         (fun x hx => by iintro #H; iapply H; ipureintro; rw [hx]; exact Hq1) Hp Hq0 Hns
-        (Hxf.1 q Hq0) (Hxf.2.1 q Hq0) (fun h _ => Hxf.2.2.1 q Hq0 h) ((Hxf.xq q Hq0).2.2.1) Htr (fun _ => Hq1) ((Hxf.xq q Hq0).2.2.2.2) $$ Ho Hq Hxw
+        (Hxf.1 q Hq0) (Hxf.2.1 q Hq0) (fun h _ => Hxf.2.2.1 q Hq0 h) ((Hxf.xq q Hq0).2.2.1) Htr (fun _ => Hq1) ((Hxf.xq q Hq0).f3) $$ Ho Hq Hxw
     · iapply (ih (fun q' hq' => Hsub q' (List.mem_cons_of_mem _ hq'))
         (fun q' hq' => Hto q' (List.mem_cons_of_mem _ hq'))) $$ Ho Hqc Hxw
 
@@ -424,7 +417,7 @@ theorem self_pending (γ : RaftNames) (id t : w64) (s : NState) (o : List Msg)
             ihave #Ho' := bigSepL_wand_pers (durFrags (GF := GF) γ id W) (isMessage γ) o $$ Ho Hfr
             iapply outboxRelP_isRaftMsg γ id s o ms1 ms2 q Hp Hq0 Hns (Hxf.1 q Hq0)
               (Hxf.2.1 q Hq0) (fun h _ => Hxf.2.2.1 q Hq0 h) ((Hxf.xq q Hq0).2.2.1)
-              Htr (fun hs => absurd hs (resp_ne_MsgSnap _ Hresp)) ((Hxf.xq q Hq0).2.2.2.2) $$ Ho' Hqq Hxw
+              Htr (fun hs => absurd hs (resp_ne_MsgSnap _ Hresp)) ((Hxf.xq q Hq0).f3) $$ Ho' Hqq Hxw
           · iexact Htq
       · iapply ih Hsub' Hok' $$ Ho Hqc Hxw H Htk
     · simp only [selfmsgs, List.filter_cons, h, Bool.false_eq_true, ↓reduceIte]

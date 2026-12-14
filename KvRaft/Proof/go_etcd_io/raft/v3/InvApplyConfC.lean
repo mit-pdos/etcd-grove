@@ -134,10 +134,11 @@ theorem ownTrackerC_toCC (c : CfgM) (tv : tracker.ProgressTracker) (t : Trk) :
       rw [← hb]; exact Hflags k p hp
 
 /-- What a result's new object is, once the old objects' rings are moved to it. -/
-private def newPrQC (chg : confchange.Changer) (peers : GMap w64 Progress) (k : w64)
+private def newPrQC (chg : confchange.Changer) (peers : GMap w64 Progress) (A : w64 → Prop) (k : w64)
     (pv : tracker.Progress) : IProp GF :=
   iprop(∃ p, ownInflights pv.Inflights' p.infl ∗
-    ⌜progressAbs pv p.infl = some p ∧ PrKeptAt peers chg.LastIndex' k p⌝)
+    ⌜progressAbs pv p.infl = some p ∧ PrKeptAt peers chg.LastIndex' k p ∧
+      ((∃ p0, peers !! k = some p0 ∧ p.active = p0.active) ∨ A k)⌝)
 
 /-- `ownResult_noop_transfer` at any configuration: a `Changer` result in a reachable state
 `s'` (`CCGood`, `CfgInv`), with the old objects' rings moved to the new ones, is the new
@@ -146,18 +147,22 @@ configuration `switchToConfig` takes (`ownConfigC s'.cfg`), each new `Match` the
 theorem ownResult_transfer (s' : CCState) (Hgood : CCGood s') (Hinv : CfgInv s')
     (chg : confchange.Changer)
     (base : GMap w64 tracker.Progress) (peers : GMap w64 Progress) (cfgv : tracker.Config)
-    (trk : Loc) (Hsz : (GMap.size s'.cfg.ids : Int) ≤ 2 ^ 62) :
+    (trk : Loc) (Hsz : (GMap.size s'.cfg.ids : Int) ≤ 2 ^ 62) {A : w64 → Prop} :
     ownCfgCC (GF := GF) cfgv (DFrac.own 1) s'.cfg ∗
-      ownPrsW chg base trk s'.prs ∗
+      ownPrsW chg base trk s'.prs A ∗
       ([∗map] k ↦ pv ∈ base, progRAt peers k pv) ⊢
       |==> ∃ (prs : GMap w64 Loc) (pvs : GMap w64 Progress),
         ownConfigC s'.cfg cfgv trk prs pvs ∗ ⌜MatchKept peers pvs⌝ ∗
-        ⌜PrKept peers pvs chg.LastIndex'⌝ ∗ ⌜domSet prs = s'.cfg.ids⌝ := by
+        ⌜PrKept peers pvs chg.LastIndex'⌝ ∗ ⌜domSet prs = s'.cfg.ids⌝ ∗
+        -- (2026-12-13, W02 `hBF` stage 3) a new value keeps an old one's `active` flag, or is fresh at a
+        -- key meeting `A`
+        ⌜∀ k p', pvs !! k = some p' → k ∈ s'.cfg.ids ∧
+          ((∃ p, peers !! k = some p ∧ p'.active = p.active) ∨ A k)⌝ := by
   iintro ⟨Hc, Hw, HR⟩
   unfold ownPrsW
   icases Hw with ⟨%prs, %pvs, Htrk, Hprs, %Hflags, Hnew⟩
   ihave HQ := ownNewPr_transfer chg base (fun k pv => progRAt (GF := GF) peers k pv)
-      (fun k pv => newPrQC (GF := GF) chg peers k pv) ?_ ?_ pvs $$ [$HR $Hnew]
+      (fun k pv => newPrQC (GF := GF) chg peers A k pv) ?_ ?_ pvs $$ [$HR $Hnew]
   · intro k pv0 pv _ h1
     unfold progRAt newPrQC
     iintro ⟨%p, %Hp, Hinfl, %Habs⟩
@@ -167,9 +172,10 @@ theorem ownResult_transfer (s' : CCState) (Hgood : CCGood s') (Hinv : CfgInv s')
     iframe Hinfl
     ipureintro
     obtain ⟨_, h2, h3, h4, h5, h6, h7, h8, Hra⟩ := (progressAbs_Some _ _ _).1 Habs
-    refine ⟨(progressAbs_Some _ _ _).2 ⟨rfl, ?_, ?_, ?_, ?_, ?_, ?_, h8, ?_⟩, .inl ⟨p, Hp, rfl, rfl, rfl, rfl⟩⟩ <;>
+    refine ⟨?_, .inl ⟨p, Hp, rfl, rfl, rfl, rfl, rfl⟩, .inl ⟨p, Hp, rfl⟩⟩
+    refine (progressAbs_Some _ _ _).2 ⟨rfl, ?_, ?_, ?_, ?_, ?_, ?_, h8, ?_⟩ <;>
       (rw [h1]; assumption)
-  · intro k pv Hf
+  · intro k pv Hf HAk
     unfold newPrQC
     iintro Hinfl
     iexists progressOf pv .probe (inflightsNew chg.Tracker'.MaxInflight'
@@ -178,7 +184,7 @@ theorem ownResult_transfer (s' : CCState) (Hgood : CCGood s') (Hinv : CfgInv s')
     · simp only [progressOf]; iexact Hinfl
     ipureintro
     obtain ⟨Hm, Hn, -, Hst, Hps, -, -⟩ := Hf
-    exact ⟨(progressAbs_Some _ _ _).2 ⟨rfl, Hst, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, .inr ⟨Hm, Hn, Hps, rfl⟩⟩
+    exact ⟨(progressAbs_Some _ _ _).2 ⟨rfl, Hst, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, .inr ⟨Hm, Hn, Hps, rfl⟩, .inr HAk⟩
   ihave %Hdom0 := BigSepM2.bigSepM2_lookup_iff $$ Hprs
   have Hdom : ∀ k, (prs !! k).isSome ↔ (pvs !! k).isSome := Hdom0
   obtain ⟨Hgd, Hgf, -, -⟩ := Hgood
@@ -192,7 +198,7 @@ theorem ownResult_transfer (s' : CCState) (Hgood : CCGood s') (Hinv : CfgInv s')
     rw [GMap.elem_of_dom', GMap.mem_iff, Hdom k, ← flagsOf_mem, Hflags]
     exact Hgd k
   ihave HQ2 := (BigSepM2.bigSepM2_sepM (Φ1 := fun (_ : w64) (_ : Loc) => (emp : IProp GF))
-    (Φ2 := fun k pv => newPrQC (GF := GF) chg peers k pv) (m1 := prs) (m2 := pvs) Hdom0).2 $$ [HQ]
+    (Φ2 := fun k pv => newPrQC (GF := GF) chg peers A k pv) (m1 := prs) (m2 := pvs) Hdom0).2 $$ [HQ]
   · isplitr
     · iapply (BigSepM.bigSepM_emp (m := prs)).2
       iempintro
@@ -200,7 +206,8 @@ theorem ownResult_transfer (s' : CCState) (Hgood : CCGood s') (Hinv : CfgInv s')
   ihave H := BigSepM2.bigSepM2_sep_eqv.2 $$ [$Hprs $HQ2]
   ihave H : ([∗map] k ↦ pr;pv ∈ prs;pvs, ((∃ p, ownProgress pr p ∗
       ⌜PrKeptAt peers chg.LastIndex' k p ∧
-        p.learner = decide (k ∈ s'.cfg.learners)⌝) ∗ emp :
+        p.learner = decide (k ∈ s'.cfg.learners) ∧
+        ((∃ p0, peers !! k = some p0 ∧ p.active = p0.active) ∨ A k)⌝) ∗ emp :
         IProp GF)) $$ [H]
   · iapply (BigSepM2.bigSepM2_mono (fun {k pr pv} _ hpv => ?_)) $$ H
     iintro ⟨Hp, -, HQ⟩
@@ -213,11 +220,12 @@ theorem ownResult_transfer (s' : CCState) (Hgood : CCGood s') (Hinv : CfgInv s')
       · iapply ownProgress_intro _ _ p $$ Hp Hinfl
         ipureintro; exact Habs
       · ipureintro
-        exact ⟨Hm, ((progressAbs_Some _ _ _).1 Habs).1.symm.trans (Hlf k pv hpv)⟩
+        exact ⟨Hm.1, ((progressAbs_Some _ _ _).1 Habs).1.symm.trans (Hlf k pv hpv), Hm.2⟩
     · iempintro
   icases (BigSepM2.bigSepM2_sepM (Φ1 := fun k pr => iprop(∃ p, ownProgress (GF := GF) pr p ∗
       ⌜PrKeptAt peers chg.LastIndex' k p ∧
-        p.learner = decide (k ∈ s'.cfg.learners)⌝))
+        p.learner = decide (k ∈ s'.cfg.learners) ∧
+        ((∃ p0, peers !! k = some p0 ∧ p.active = p0.active) ∨ A k)⌝))
     (Φ2 := fun (_ : w64) (_ : tracker.Progress) => (emp : IProp GF)) (m1 := prs) (m2 := pvs)
     Hdom0).1 $$ H with ⟨H, -⟩
   icases bigSepM_exist_sepM2 prs _ $$ H with ⟨%ps, H⟩
@@ -228,7 +236,7 @@ theorem ownResult_transfer (s' : CCState) (Hgood : CCGood s') (Hinv : CfgInv s')
   have Hflc : LearnerFlagsC s'.cfg ps := by
     intro k p hp
     obtain ⟨pr, hpr⟩ := Option.isSome_iff_exists.1 ((Hdom2' k).2 (by rw [hp]; rfl))
-    exact (Hmk k pr p hpr hp).2
+    exact (Hmk k pr p hpr hp).2.1
   have Htf : trkFlags ps = s'.prs := by
     apply GMap.map_eq; intro k
     rw [trkFlags_lookup]
@@ -263,11 +271,15 @@ theorem ownResult_transfer (s' : CCState) (Hgood : CCGood s') (Hinv : CfgInv s')
     · rw [Htf]; exact Hinv
     · rw [← GMap.size_dom, Hpdom]; exact Hsz
   · ipureintro
-    refine ⟨fun k p' hp' => ?_, fun k p' hp' => ?_, Hpdom⟩
+    refine ⟨fun k p' hp' => ?_, fun k p' hp' => ?_, Hpdom, fun k p' hp' => ?_⟩
     · obtain ⟨pr, hpr⟩ := Option.isSome_iff_exists.1 ((Hdom2' k).2 (by rw [hp']; rfl))
       exact (Hmk k pr p' hpr hp').1.matchKept
     · obtain ⟨pr, hpr⟩ := Option.isSome_iff_exists.1 ((Hdom2' k).2 (by rw [hp']; rfl))
       exact (Hmk k pr p' hpr hp').1
+    · obtain ⟨pr, hpr⟩ := Option.isSome_iff_exists.1 ((Hdom2' k).2 (by rw [hp']; rfl))
+      refine ⟨?_, (Hmk k pr p' hpr hp').2.2⟩
+      rw [← Hpdom]
+      simp [GMap.elem_of_dom', GMap.mem_iff, hpr]
 
 end heap
 

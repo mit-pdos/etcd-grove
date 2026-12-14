@@ -455,6 +455,32 @@ def tickN : Namespace := nroot.@"raft_tick"
 
 -- (2026-10-16, stage R5, D6) `propDataN`, the proposed slices' invariant's namespace, is gone.
 
+section
+variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
+/-- I-R. If a snapshot was stepped, the destination has already entered in a boot cluster. -/
+def snapStepped (γ : RaftNames) (id : w64) (stepped : Bool) : IProp GF :=
+  iprop(□ (⌜γ.reBoot ≠ [] ∧ stepped = true⌝ -∗ enteredPositive γ id))
+
+instance snapStepped_persistent (γ : RaftNames) (id : w64) (b : Bool) :
+    Persistent (snapStepped (GF := GF) γ id b) := by
+  unfold snapStepped
+  infer_instance
+
+theorem snapStepped_none (γ : RaftNames) (id : w64) : ⊢ snapStepped (GF := GF) γ id false := by
+  unfold snapStepped
+  iintro !> %h
+  exact absurd h.2 (by decide)
+
+theorem snapStepped_or (γ : RaftNames) (id : w64) (a b : Bool) :
+    ⊢ snapStepped (GF := GF) γ id a -∗ snapStepped γ id b -∗ snapStepped γ id (a || b) := by
+  unfold snapStepped
+  iintro #Ha #Hb !> %h
+  rcases Bool.or_eq_true_iff.mp h.2 with h1 | h2
+  · iapply Ha $$ %(And.intro h.1 h1)
+  iapply Hb $$ %(And.intro h.1 h2)
+
+end
+
 section node
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -619,7 +645,7 @@ def netP (γ : NodeNames) (id : w64) (ml : Loc) : IProp GF :=
       -- (2026-12-01, #66 T2 phase 4b) F3 of its abstraction (`isRaftMsg`'s last conjunct, `RawNode.Step`'s
       -- `"#Hf3"`)
       □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ.raft a) ∗
-      replyEntered γ.raft st ∗
+      replyEntered γ.raft st ∗ snapStepped γ.raft id (decide (st.msg.Type' = MsgSnap)) ∗
       -- (D22 S-d4) a snapshot's facts and certificate (`RawNode.Step`'s `"#Hsnap"`): the snapshot
       -- the message holds, its index below `2^61`, its abstraction certified (`isMessageC`, which a
       -- sender's `isRaftMsg` gives)
@@ -713,6 +739,8 @@ theorem netP_local (γ : NodeNames) (id : w64) (ml : Loc) (st : MsgSt)
     iintro !> %h
     rcases h.2 with h | h <;> rw [h] at Hmt <;> cases Hmt
   isplitr
+  · rw [decide_eq_false Hns]; iapply snapStepped_none
+  isplitr
   · imodintro
     iintro %h
     exact absurd h Hns
@@ -738,7 +766,7 @@ theorem netP_split (γ : NodeNames) (id : w64) (ml : Loc) :
       (msgPtsC ml dqh DFrac.discard false st -∗ netP γ id ml) := by
   iintro Hnet
   unfold netP
-  icases Hnet with (⟨%st, Hm, %Hok, #Hxf, #Hab, #Hf3, #Hreply, #Hsn, #Hlb, Hcr, Htc⟩ | Hhup)
+  icases Hnet with (⟨%st, Hm, %Hok, #Hxf, #Hab, #Hf3, #Hreply, #Hstepped, #Hsn, #Hlb, Hcr, Htc⟩ | Hhup)
   · icases msgInC_halfD _ ml st $$ Hm with ⟨Hm, Hmb⟩
     iexists st
     iframe Hm
@@ -748,7 +776,7 @@ theorem netP_split (γ : NodeNames) (id : w64) (ml : Loc) :
     ihave Hm := Hmb $$ Hm
     ileft
     iexists st
-    iframe Hm Hxf Hab Hf3 Hreply Hsn Hlb Hcr Htc
+    iframe Hm Hxf Hab Hf3 Hreply Hstepped Hsn Hlb Hcr Htc
     ipureintro; exact Hok
   · unfold hupP
     icases Hhup with ⟨Hm, Htc⟩
@@ -865,7 +893,7 @@ def readySnapData (γ : NodeNames) (rd : Ready) (d ce es : List EntryM)
     ownSnapS l.ptr (DFrac.own (1 : Qp).half) l.snap ∗ isCommitted γ.raft l.dlv ∗
     -- (2026-10-26, D22 J2, R-loc) the snapshot local to the node (`snapLocal`: for a server, its
     -- index saved in the member's snapshot directory, which `snapDirInvH` turns into its file)
-    (snapLocal γ.raft γ.id l.snap.Metadata'.Index' ∗ restoredSnapSource γ.raft γ.id (snapId l.snap)) ∗
+    (snapLocal γ.raft γ.id l.snap.Metadata'.Index' ∗ restoredSnapSource γ.raft γ.id (snapId l.snap) ∗ snapStepped γ.raft γ.id true) ∗
     -- (2026-11-01, J8b) past the bootstrap log (`snapLocOk`: `restore` is above the commit index)
     ⌜(γ.raft.reBoot.length : Int) < uint.Z l.snap.Metadata'.Index'⌝ ∗
     -- (auth-lease S4, 2026-11-16; U9 had dropped the guard) outside the no-snapshot mode
@@ -1187,7 +1215,7 @@ taken back by a `select` that fires another case. -/
 (D22 S-d4) Its record names the loan (`rs.slent`). -/
 @[no_expose] def advDep0 (γ : NodeNames) (rn : Loc) (id : w64) : IProp GF :=
   iprop(∃ (rs : RNState) (d ce : List EntryM), ownRawNode γ.raft rn id rs ∗
-    termLB γ.bud rs.tc ∗ runCfg γ rs ∗
+    (termLB γ.bud rs.tc ∗ snapStepped γ.raft γ.id rs.psnap) ∗ runCfg γ rs ∗
     dghostVar γ.rof (DFrac.own (1 : Qp).half) (d, ce, rs.unpersisted, rs.phs, rs.slent) ∗
     -- (2026-11-01, durability stage II (n)) `run`'s half of the batch's maps, recording the durable
     -- state and role it enters (`readyCut`'s other half)
@@ -1208,7 +1236,7 @@ entries not appended here, and the floor not raised; `dlv` at the committed log 
 (`rsDlv`, the loan's). -/
 @[no_expose] def advRet0 (γ : NodeNames) (rn : Loc) (id : w64) : IProp GF :=
   iprop(∃ (rs : RNState) (ca_d : Nat), ownRawNode γ.raft rn id rs ∗
-    termLB γ.bud rs.tc ∗ runCfgR γ rs ∗
+    (termLB γ.bud rs.tc ∗ snapStepped γ.raft γ.id rs.psnap) ∗ runCfgR γ rs ∗
     dghostVar γ.dlv (DFrac.own (1 : Qp).half) (rsDlv rs, rs.phs) ∗
     (∃ x : List EntryM × List EntryM × List EntryM × HardStateM × Option SnapLoan,
       dghostVar γ.rof (DFrac.own (1 : Qp).half) x ∗ dghostVar γ.rof (DFrac.own (1 : Qp).half) x) ∗

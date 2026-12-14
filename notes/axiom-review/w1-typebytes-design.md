@@ -26,7 +26,7 @@ branch, or of `wal.go`/`repair.go` at that revision.
    per-byte crash model, a torn byte 9 (with byte 8 intended) leaves a `Type`-0 record that `Repair` never
    removes, so every later boot fails: the member never restarts. On real hardware bytes 8 and 9 are in one
    aligned 8-byte word (frames are 8-aligned, `encoder.go`'s padding), so a tear between them needs
-   sub-word tearing; unreachable on configuration C as far as we know. Liveness only (an exit is a safe
+   sub-word tearing; unreachable on the stock-ext4 configuration as far as we know. Liveness only (an exit is a safe
    run).
 
 ## 1. The goal
@@ -253,7 +253,7 @@ drop record already in the history (drop records are ordinary frames of `segStre
 - **(E) A narrower trusted claim instead of a proof**: W1 says bytes 8-9 come back as of one moment together
   (they are in one aligned 8-byte word, sectors are 512-aligned): then byte 8 intended ⇒ byte 9 intended,
   and a torn type is always tag 0 (refused). Small, but still trust, and it needs a semantics example in
-  `examples/osfs/semantics/` with evidence on configuration C for sub-sector tearing (published SSD
+  `examples/osfs/semantics/` with evidence on the stock-ext4 configuration for sub-sector tearing (published SSD
   power-fault studies report shorn writes; not measured here). The user asked for a proof. Kept as the
   fallback if the ghost route proves too costly.
 - **(F) Keep bytes 8-9 in W1** (§18 (b), what W1 lands with): the status quo.
@@ -300,7 +300,7 @@ path); stage 3 is the only one with a review stop on a non-trusted spec; stage 5
 2. `walTornAuth` merged into `walDirKeysAuth` (one incarnation share, fewer patterns) or separate (needs
    another split of `γI`'s fraction)? Recommendation: merged; stage 0 counts the sites.
 3. The candidate nonissue of §0.4 (a torn type makes the member unbootable; `Repair` keeps the record):
-   record it in `nonissues/` (reason: needs a sub-word tear, not seen on configuration C), or not at all
+   record it in `nonissues/` (reason: needs a sub-word tear, not seen on the stock-ext4 configuration), or not at all
    (a model artifact)? Recommendation: a nonissue, since the proof will now carry the case explicitly.
 4. If stage 1's cost is high, fall back to (E) (a two-byte-atomicity claim with a semantics example) or to
    (F) (status quo)? That is the user's call (the goal was "prove").
@@ -2044,12 +2044,12 @@ or accepts exactly when the original is accepted, as `Type` 0 (byte 9); so `pend
 `W1Bytes` and the stop, the head and `RestEnc` transfer. So the claim is replaceable: stage 5 does **not** weaken the
 model and does not raise a statement question.
 
-**Configuration C** (the semantics examples): the per-byte rule allows the bytes-8-9-only tear
+**The stock-ext4 configuration** (the semantics examples): the per-byte rule allows the bytes-8-9-only tear
 (`data_crash_candidates.go`), but no measured mechanism produces it: sector/page tears are at 8-aligned offsets and
 bytes 8-9 sit in one aligned word (§0 item 4); mechanism A (`data_torn_source_page.go`) tears at a source-page
 crossing at any byte, but it keeps a write's prefix and loses its suffix, so a frame torn at `o+10` keeps its type
 and loses its `Data` (rejected by the CRC). A type-only tear needs bytes 8-9 lost and 10+ landed, which none of the
-examples allows on C. So today's claim excludes a crash the model admits and C (as measured) does not produce;
+examples allows on the stock-ext4 configuration. So today's claim excludes a crash the model admits and the stock-ext4 configuration (as measured) does not produce;
 dropping it is a pure weakening of the premise, as §1 said. No soundness finding.
 
 ### 43.4 Steps (riskiest first) and estimate

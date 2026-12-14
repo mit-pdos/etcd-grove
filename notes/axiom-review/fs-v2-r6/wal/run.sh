@@ -1,5 +1,5 @@
 #!/bin/bash
-# fs-v2-r6 wal: etcd's real WAL under ../e2e's harness. One round: a C filesystem
+# fs-v2-r6 wal: etcd's real WAL under ../e2e's harness. One round: a stock-ext4 filesystem
 # (fs-config/mkfs-mount.sh, check.sh), empty, as the base image; then, behind dm-log-writes, NW
 # walw writers (walw run: wal.Create + Save in a loop, each in its own directory w<j>, a
 # dm-log-writes mark after every synced Save), NSYNC syncers (walw sync: sync_file_range(WRITE) of
@@ -8,10 +8,10 @@
 # scan.py checks every logged write of a WAL page and recovers and checks crash images.
 #
 # Usage: run.sh WORKDIR SECS [ROUNDS] [NW] [NSYNC] [MINB] [MAXB]
-# Env: COMPACT=1, STABLE=0 (1: the dm device's stable_writes set before the mount: not C's device,
+# Env: COMPACT=1, STABLE=0 (1: the dm device's stable_writes set before the mount: not the stock-ext4 configuration's device,
 #      a contrast), MAXIMG=50 (anomalous crash points recovered), NSAMPLE=40 (ordinary crash
 #      points recovered, spread over the log), IMG=8G, NOLOG=0 (1: no dm-log-writes, no marks, no
-#      scan: the C filesystem mounted directly, for wal.bt's page-cache counts over long runs)
+#      scan: the stock-ext4 filesystem mounted directly, for wal.bt's page-cache counts over long runs)
 #      RESTART=0 (N: each writer closes and reopens its WAL, wal.Open + ReadAll, every N synced Saves), RGAP=0
 #      (us: after each reopen, a random wait up to RGAP before the next Save), ATTR (content: scan.py
 #      attributes logged blocks to WAL pages by content, for RESTART runs), KEEPLOG, KEEP (images)
@@ -26,11 +26,11 @@ sudo umount "$D/mnt" 2>/dev/null; sudo dmsetup remove walfslw 2>/dev/null
 echo "wal: ${SECS}s x $ROUNDS rounds, $NW writers ($MINB..$MAXB data bytes a Save), $NSYNC syncers, COMPACT=$COMPACT STABLE=$STABLE"
 for r in $(seq 1 "$ROUNDS"); do
   rm -f "$D"/run.*.out "$D"/sync.*.out
-  L=$(c_mkfs "$D/c.img" "$IMG")
-  c_mount "$L" "$D/mnt"; sync; sudo umount "$D/mnt"
+  L=$(stock_mkfs "$D/c.img" "$IMG")
+  stock_mount "$L" "$D/mnt"; sync; sudo umount "$D/mnt"
   sudo cp --sparse=always "$D/c.img" "$D/base.img"
   if [ "$NOLOG" = 1 ]; then
-    c_mount "$L" "$D/mnt"; c_check "$D/mnt" || exit 1; MK=""
+    stock_mount "$L" "$D/mnt"; stock_check "$D/mnt" || exit 1; MK=""
     echo "round $r: no log; loop stable_writes $(cat /sys/block/"$(basename "$L")"/queue/stable_writes)"
   else
   rm -f "$D/log.img"; truncate -s 40G "$D/log.img"
@@ -39,8 +39,8 @@ for r in $(seq 1 "$ROUNDS"); do
   echo "0 $SZ log-writes $L $LL" | sudo dmsetup create walfslw
   DM=$(basename "$(readlink -f /dev/mapper/walfslw)")
   [ "$STABLE" = 1 ] && echo 1 | sudo tee /sys/block/"$DM"/queue/stable_writes >/dev/null
-  c_mount /dev/mapper/walfslw "$D/mnt"
-  c_check "$D/mnt" || exit 1
+  stock_mount /dev/mapper/walfslw "$D/mnt"
+  stock_check "$D/mnt" || exit 1
   echo "round $r: $DM stable_writes $(cat /sys/block/"$DM"/queue/stable_writes), loop $(cat /sys/block/"$(basename "$L")"/queue/stable_writes)"
   sudo dmsetup message walfslw 0 mark start
   MK=walfslw

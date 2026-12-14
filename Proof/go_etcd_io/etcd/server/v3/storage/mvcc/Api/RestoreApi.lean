@@ -130,12 +130,13 @@ private theorem restore_of_storage
       restoreImageM d' γ.bucket L r ∗ kbNoDelOff (some d') ∗ kbRegRight (some d') ∗
       restoreRegM d' ∗ kbSRM (some d') ∗ kbWTSupplyM (some d') ∗
       ([∗list] _x ∈ List.replicate nReaders (), kbRT (some d')) ∗
-      □ backend.isBackend d'.γB d'.P (lateW d'.gx) Pk' d'.be ∗
+      □ (∃ Pr : GMap GoString backend.BktData → IProp GF, backend.isBackend d'.γB d'.P (lateW d'.gx) Pk' d'.be Pr) ∗
       □ (⧗ 1 ={⊤}=∗ backend.wbTok d'.γB) := by
   iintro ⟨#Hbpkg, #Hsch, Hfor⟩
   iunfold mvccStorageFor at Hfor
   icases Hfor with ⟨%bk, %D, %Hf, #Hrc, #Hb, #Hrp, #Hsz, Hv, Hdl, Hfk, Hsr, Hrs, Hrg, -, -, #Hsup,
     Hopen⟩
+  icases Hb with ⟨%PrB, #Hb, #HU⟩
   obtain ⟨hB, hP, hcm, himg, hlp⟩ := Hf
   subst hB
   obtain ⟨r, hkim, hrc, hru, -⟩ := snap.imageOk_keyImageM himg
@@ -156,7 +157,7 @@ private theorem restore_of_storage
   ihave Himg := restoreImageM_of_openOn bk γ.bucket ([[], []] ++ R) r D hcm hP hkim hwfD $$ [Hv Hfk]
   · iframe Hv Hfk
   ihave #Hsz1 := Hsz $$ %bk.γB %bk.be
-  ihave #Hkc := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe bk hP Pk' γ.bucket r hsign
+  ihave #Hkc := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe bk hP Pk' γ.bucket r hsign (Pr := PrB)
     $$ [$Hbpkg $Hsch $Hb $Hsz1]
   ihave Hrts := bkRTx_of_rdToks bk.γB bk.P bk.be nReaders $$ [Hrs Hopen]
   · iframe Hrs Hopen
@@ -176,7 +177,7 @@ private theorem restore_of_storage
     iintro Hfix
     ihave HbkTR := storeBackendTR_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk' γ.bucket
-      (γ.withPhys p).idx r hsign $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfix $Hfv]
+      (γ.withPhys p).idx r hsign PrB $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfix $Hfv $HU]
     iapply HbkTR $$ %s %(γ.withPhys p)
     ipureintro; exact ⟨hp.1, hp.2, rfl⟩
   isplitr
@@ -199,7 +200,8 @@ private theorem restore_of_storage
   isplitl [Hrts]
   · have hkrt : kbRT (GF := GF) (some bk) = bkRTx bk.γB bk.P bk.be := by unfold kbRT bkRTx; rfl
     rw [hkrt]; iexact Hrts
-  iframe Hb Hsup
+  iframe Hsup
+  imodintro; iexists PrB; iexact Hb
 
 /-- Reader tokens of a real backend give back its open shares. -/
 theorem rep_kbOpen_bOpen (d : KBReal) (n : Nat) :

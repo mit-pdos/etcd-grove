@@ -93,11 +93,9 @@ def codeW (L : GooseLocalGS etcdDistGF) (γw γf : GName) : IProp etcdDistGF :=
       walPinF γf (γw, γb) ∗
       (rnCommitLb γb ((walRead Hs).getD walFresh).commit ∗ ⌜walRead Hs = some ((walRead Hs).getD walFresh)⌝) ∗
       (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗ memberRowsD c d bl i ∗
-<<<<<<< HEAD
-      -- (I-W; WAL lead 84) the restart's floor-raise witness, by the boot arm (`floorNz_restart`): the seam's `Hn`
-      ((∃ g : GName, WalKeepR.sdAtR γw g γf) ∗ floorNz γf))
-=======
       (∃ g : GName, WalKeepR.sdAtR γw g γf) ∗
+      -- (I-W; WAL lead 84) the restart's floor-raise witness, by the boot arm (`floorNz_restart`): the seam's `Hn`
+      floorNz γf ∗
       -- (WAL lead 81) the store's names of the member's torn flag (the restart's `nr` premise of `walKeepR_open`)
       (∃ γm : GName, WalKeepR.tornNmR γw (c.tornF (memberIdD d i)) γm) ∗
       -- (WAL lead 85) the generation's boot pin at `γf` (`walOpen`'s `WB`), the non-return witness's (`codeW_tornNR`)
@@ -134,7 +132,6 @@ instance seamLbStar_timeless (L : GooseLocalGS etcdDistGF) (γf : GName) (j : Na
 Agrees definitionally with `seamLbStar` whenever `a.lb = seamLb` (`walLbF`). -/
 def codeLbStar (a : Inputs) (L : GooseLocalGS etcdDistGF) (γf : GName) (j : Nat) : IProp etcdDistGF :=
   iprop(a.lb L γf j ∨ nrBOf (memberNr c d i L) L γf)
->>>>>>> a928023f28e
 
 /-- I-W, I-B, I-R. The two stores share the floor and the WAL pin. -/
 def extra (a : Inputs) : MemberExtra etcdDistGF :=
@@ -183,11 +180,11 @@ theorem codeW_tornNR (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
       □ (WalKeepR.tornLbR γw -∗ ∃ w0 : WalAbs, □ walBootPin γf w0 ∗ monoNatLbOwn (c.tornF (memberIdD d i)) 1) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   unfold codeW
-  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcm, #Hcv, #Hrows, #Hrec, #Hnm, #Hbp⟩
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcm, #Hcv, #Hrows, #Hrec, #Hfz, #Hnm, #Hbp⟩
   isplitl
   · iframe Hw Ha
     iexists Hs, S, γb, xc
-    iframe Hr Hnz Hci Hb Hpn Hcm Hcv Hrows Hrec Hnm Hbp
+    iframe Hr Hnz Hci Hb Hpn Hcm Hcv Hrows Hrec Hfz Hnm Hbp
   icases Hnm with ⟨%γm, #Hnm⟩
   icases Hbp with ⟨%w0, #Hbp⟩
   iintro !> Ht
@@ -656,33 +653,26 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200) (hFl : bornStoreFloo
       rcases hsn with ⟨a, ha, -⟩
       simp [ha]
   have hdbw : dd.db = none → noRecord w := fun h => absurd (by simp [dataAOf, h]) hM.2.2.1
-<<<<<<< HEAD
-  have hp : ∀ j, dd.prov = some j →
-      Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)) :=
-    fun j hj => hwd.2 j hj
-  iintro Hrw Hrd Hcl Hda
-  -- (WAL lead 86) the open's `hsy`: the WAL at rest with a record is synced (`walSyncedIn_of_rest`)
-  icases Hrw with ⟨Hrw, %hsv⟩
-  try iunfold WalU.RestW at Hrw
-  iunfold WalU.walRestW at Hrw
-  icases Hrw with ⟨%aw, Har, Hrep⟩
-  ihave %hrest := WalU.walRestRep_rest aw w $$ Hrep
-  ihave Hda' : dataAbsU (hG := ⟨G, Robust.atCtxD L⟩) γd (1 : Qp).half dd $$ [Hda]
-  · iunfold dataAbsU at Hda; iunfold dataAbsU; iexact Hda
-  imod dataOpenB_boot_pin (memberDataNU c d bl i) (image c d bl) sameImage L E γd dd C (· ∈ A)
-      (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf) w
-      (fun j => Skel.Model.walDurCommitGe (walOf w) j ∧ (0 < j → Skel.Model.walSyncedPos (walOf w)))
-      etcd_theFs hdf hImg hA (fun h => absurd h hnr) hdbw (fun h => walSyncedIn_of_rest hrest h)
-=======
+  -- (WAL lead 86) the open's `hsy`: the WAL at rest with a record is synced (`walSyncedIn_of_rest`); (robust-int r26)
+  -- the member's at-rest WAL is wal-rec's `walRestWM` (WAL lead 85), read through `walRestWM_rest` and kept whole
+  have hR : WalKeepR.walRestWM (hG := ⟨G, L⟩) (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl
+      (qfM c d bl i L) (c.tornF (memberIdD d i)) w ⊢ ⌜w.rest⌝ := by
+    iintro Hw
+    icases WalKeepR.walRestWM_rest (hG := ⟨G, L⟩) (memberWalLoc (memberNameD d i)) (memberClD c d bl).γ.cl
+      (qfM c d bl i L) (c.tornF (memberIdD d i)) w $$ Hw with ⟨Hw, -⟩
+    iunfold WalU.walRestW at Hw
+    icases Hw with ⟨%aw, -, Hrep⟩
+    iapply WalU.walRestRep_rest aw w $$ Hrep
   iintro Hj Hrw Hrd Hcl Hda
+  icases Hrw with ⟨Hrw, %hsv⟩
+  icases (BI.and_intro .rfl hR) $$ Hrw with ⟨Hrw, %hrest⟩
   ihave Hda' : dataAbsU (hG := ⟨G, Robust.atCtxD L⟩) γd (1 : Qp).half dd $$ [Hda]
   · iunfold dataAbsU at Hda; iunfold dataAbsU; iexact Hda
   imod dataOpenB_boot_pinN (memberDataNU c d bl i) (image c d bl) sameImage L E γd dd C (· ∈ A)
       (walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf)
       (memberNr c d i L) (nrBOf (memberNr c d i L) L) w
-      etcd_theFs hdf hImg hA (fun h => absurd h hnr) hdbw
+      etcd_theFs hdf hImg hA (fun h => absurd h hnr) hdbw (fun h => walSyncedIn_of_rest hrest h)
       (by iintro _; ipureintro; exact hnr)
->>>>>>> a928023f28e
       (fun γf j hj => by iintro #HB; iunfold walLbF; iright; iexists w; iframe HB; ipureintro; exact hj)
       (fun γf => by iintro ⟨#HB, #Hn⟩; iunfold nrBOf; iexists w; iframe HB Hn)
       $$ Hj Hrd [Hcl] Hda'
@@ -696,13 +686,8 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200) (hFl : bornStoreFloo
       (fun j => iprop(walLbF (hG := ⟨G, Robust.atCtxD L⟩) (P := skelP) walOf γf j ∨ nrBOf (memberNr c d i L) L γf)) := by
     funext j; unfold codeLbStar; rw [hlb L γf j]
   imodintro
-  isplitl [Har Hrep]
-  · isplitl
-    · try iunfold WalU.RestW
-      iunfold WalU.walRestW
-      iexists aw
-      iframe Har Hrep
-    · ipureintro; exact hsv
+  isplitl [Hrw]
+  · iframe Hrw; ipureintro; exact hsv
   iexists γf
   isplitr; · iexact Hsd
   isplitr; · iexact Hbp
@@ -736,15 +721,9 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200) (hFl : bornStoreFloo
     dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD]
     rw [hlbEq]
     have hcr' := hcr w1 w' d1 C1 A1 A2 hM1 hcG
-<<<<<<< HEAD
-    dsimp only [dataStoreR_crash.spec, skelK] at hcr'
+    dsimp only [dataStoreR_crashN.spec, skelK] at hcr'
     iintro #Hwlw #Hhn HC #Hds Hd1 #Hsd2 Htk Hcd #Hcr
     imod hcr' $$ [] [] [HC] Hds [Hd1] [] Htk [Hcd] Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, Hdr⟩
-=======
-    dsimp only [dataStoreR_crashN.spec, skelK] at hcr'
-    iintro #Hwlw HC #Hds Hd1 #Hsd2 Htk Hcd #Hcr
-    imod hcr' $$ [] [HC] Hds [Hd1] [] Htk [Hcd] Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, Hdr⟩
->>>>>>> a928023f28e
     · iintro !>; iexact Hwlw
     · iintro !>; iexact Hhn
     · iExactEq HC; simp only [memberDataNU]
@@ -772,20 +751,14 @@ theorem dataOpen (hname : (memberNameD d i).length ≤ 200) (hFl : bornStoreFloo
   iunfold CodeDBc
   iexists g; iframe Hs' Hclosed Hv Hpv
 
-/-- I-F, I-W. W49 at the member's actual directory. L02's two file laws remain
-conditional. This proof cannot supply the disputed recursive deletion law. -/
+/-- I-F, I-W. W49 at the member's actual directory (unconditional: `os.File.Write.specEmptyNE`
+and `os.RemoveAll.specSubSNE` are both proved and linked inside `walU_create_specL`). -/
 theorem create
-    (hWE : ∀ (L0 : GooseLocalGS etcdDistGF),
-      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-    (hRA : ∀ (L0 : GooseLocalGS etcdDistGF),
-      ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-      os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
     (L : GooseLocalGS etcdDistGF) (hL : L.goose_go_local_context = lctx) :
     ∀ cfg, (member c d bl i a).cfgOk cfg →
       walU.Create.spec (hG := ⟨G, atCtx L⟩) ((member c d bl i a).FW L) cfg := by
   intro cfg hc
-  exact WalU.walU_create_specL hWE hRA (memberWalLoc (memberNameD d i)) L hL cfg hc.2
+  exact WalU.walU_create_specL (memberWalLoc (memberNameD d i)) L hL cfg hc.2
 
 /-- I-R, I-W, I-B, I-S, I-CU, I-F. W09/W10: the start law (6) at this member. Its `BuiltR` is `builtRE a.seams`
 (the facade's one row at every disk state, member-start lead 8), so `start_of_E` uses the startup proof

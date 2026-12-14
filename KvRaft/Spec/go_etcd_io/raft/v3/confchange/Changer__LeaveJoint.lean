@@ -33,7 +33,8 @@ abbrev confchange.Changer.LeaveJoint.spec : Prop :=
   {{ (cfg : tracker.Config) (trk : Loc) (err : GoInterface),
       RET (PairV (PairV #cfg #trk) #err);
       p ↦{dq} chg ∗ ownTrackerCC chg.Tracker' dqc dqm dqp c prs pvs ∗
-      ownResult chg pvs (leaveJointM { cfg := c, prs := flagsOf pvs }) cfg trk err }}
+      -- (2026-12-13, W02 `hBF` stage 3) every new `Progress` is a copy: no fresh key
+      ownResult chg pvs (leaveJointM { cfg := c, prs := flagsOf pvs }) cfg trk err (fun _ => False) }}
 
 end spec
 

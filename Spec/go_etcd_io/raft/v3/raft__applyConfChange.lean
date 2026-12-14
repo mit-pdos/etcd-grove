@@ -135,6 +135,18 @@ theorem applyCCOkC_step {B : Int} (c' : CfgM) (id : w64) (s s' : NState) (H : Ap
     rw [e]
     exact ⟨.refl _, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Int.le_refl _⟩
 
+/-- I-R. (2026-12-13, W02 `hBF` stage 3) **The new configuration's peers recorded**
+(`raft.applyConfChange.spec`'s premise): at a leader stepping as one, when the configuration changes,
+every other id of the new configuration is in `NGhost.pe`. What `switchToConfig` needs for a fresh
+`Progress` (`initProgress`: `RecentActive`, `PrActOk`): with the configuration kept, the change went to
+`Changer.Simple` with at most one entry (`enterJointOf` sends longer ones to `EnterJoint`, which changes
+the configuration), so no value is fresh (`Changer.Simple.spec`'s keys). The callers record the ids
+before the call: two distinct committed configurations, or a static cluster, are evidence for any id
+(`peerEvidence`). -/
+def ApplyCCPe (c : CfgM) (c' : CCState) (id : w64) (s : NState) : Prop :=
+  s.role = .leader → s.stepfn = stepFuncOf .leader → c'.cfg ≠ c →
+    ∀ v, v ∈ c'.cfg.ids → v ≠ id → (s.gh.pe !! v).isSome = true
+
 end pure
 
 section spec
@@ -208,6 +220,8 @@ abbrev raft.applyConfChange.spec : Prop :=
   -- (2026-11-30, #66 tier 2, T2 stage 2: F2) a leader's last entry is of its term (`initProgress` puts a
   -- new peer's `Next` at the last index)
   (s.role = .leader → LastTermOk s.logst s.term) →
+  -- (2026-12-13, W02 `hBF` stage 3) the new peers recorded
+  ApplyCCPe c c' id s →
   -- (step 5) in place of `s.gh.tr = none`: at a traced node, a follower
   (s.gh.tr ≠ none → s.role = .follower) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
@@ -243,6 +257,8 @@ abbrev raft.applyConfChange.specU : Prop :=
   -- (2026-11-30, #66 tier 2, T2 stage 2: F2) a leader's last entry is of its term (`initProgress` puts a
   -- new peer's `Next` at the last index)
   (s.role = .leader → LastTermOk s.logst s.term) →
+  -- (2026-12-13, W02 `hBF` stage 3) the new peers recorded
+  ApplyCCPe c c' id s →
   s.gh.tr = none →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
@@ -274,6 +290,8 @@ abbrev raft.applyConfChange.specS : Prop :=
   -- (2026-11-30, #66 tier 2, T2 stage 2: F2) a leader's last entry is of its term (`initProgress` puts a
   -- new peer's `Next` at the last index)
   (s.role = .leader → LastTermOk s.logst s.term) →
+  -- (2026-12-13, W02 `hBF` stage 3) the new peers recorded
+  ApplyCCPe (CfgM.simple cfg (domSet s.progress \ cfg)) (cfgState cfg lrn') id s →
   -- (2026-10-25, T-M M2c) the node a voter (until then read off `ownRaftPhys` for a leader, which
   -- now need not be one)
   id ∈ cfg →
@@ -299,7 +317,7 @@ open Iris.ProofMode in
 theorem raft.applyConfChange.spec_simple
     (H : raft.applyConfChange.specU (GF := GF) (hG := hG)) :
     raft.applyConfChange.specS (GF := GF) (hG := hG) := by
-  intro cfg r id s cc ccm dq lrn' Hd' Hsz' Happ Hltz Hsfl Hli2 Hlt Hin Htr
+  intro cfg r id s cc ccm dq lrn' Hd' Hsz' Happ Hltz Hsfl Hli2 Hlt Hpe Hin Htr
   iintro %Φ ⟨#Hpkg, Hphys, Hccs⟩ HΦ
   ihave Hphys := ownRaftPhys_toC' $$ Hphys
   have Hv' : (cfgState cfg lrn').cfg.voters = cfg := CfgM.voters_simple cfg lrn'
@@ -308,7 +326,7 @@ theorem raft.applyConfChange.spec_simple
     unfold CfgM.ids; rw [CfgM.voters_simple]; rfl
   iapply H (CfgM.simple cfg (domSet s.progress \ cfg)) r id s cc ccm dq (cfgState cfg lrn')
       (by rw [cfgStateC_simple]; exact Happ) (by rw [Hids]; exact Hsz') Hltz Hsfl
-      (fun _ => by rw [Hv']; exact Hin) Hli2 Hlt Htr
+      (fun _ => by rw [Hv']; exact Hin) Hli2 Hlt Hpe Htr
     $$ [$Hpkg $Hphys $Hccs]
   inext
   iintro %cs %xs %os %ls %lns %s' ⟨Hphys, Hccs, Hcs', %Hcs, %Hok⟩

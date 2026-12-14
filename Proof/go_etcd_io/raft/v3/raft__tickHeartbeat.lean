@@ -156,7 +156,7 @@ theorem raft.tickHeartbeat.wp_proof
           (fun h => absurd h (by msg_ne))
           (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
           (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
-        (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne)) $$ [$Hphys $Hghost $Hlc2 Hcr Hmsg $HG $Hgates $Hclose]
+        (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne)) (PeRec.of_ne (by msg_ne) (by msg_ne)) $$ [$Hphys $Hghost $Hlc2 Hcr Hmsg $HG $Hgates $Hclose]
       · simp only [hP, ↓reduceIte, named]
         ihave Hmsg := msgIn_of_msgPtsC_cap _ _ _ $$ Hmsg
         isplitr
@@ -348,7 +348,7 @@ theorem raft.tickHeartbeat.wp_proof
         (fun h => absurd h (by msg_ne))
         (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
         (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
-      (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne)) $$ [$Hphys $Hghost $Hlc1 Hcr Hmsg $HG $Hgates $Hclose]
+      (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne)) (PeRec.of_ne (by msg_ne) (by msg_ne)) $$ [$Hphys $Hghost $Hlc1 Hcr Hmsg $HG $Hgates $Hclose]
     · simp only [hP, ↓reduceIte, named]
       ihave Hmsg := msgIn_of_msgPtsC_cap _ _ _ $$ Hmsg
       isplitr

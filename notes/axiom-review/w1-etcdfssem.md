@@ -3,9 +3,9 @@
 Reviewed: `WalFs.W1 walCodec` (`Proof/go_etcd_io/etcd/server/v3/storage/wal/W1.lean`), as the crash premise of the
 etcd examples' file semantics, `etcdFsSem := Fs.fsSemWithS etcdSQ etcdCQ`, `etcdCQ st st' := W1 walCodec st st'`
 (`examples/lib/etcdstart/FsExts.lean`), branch `etcd-safe-crashskel/2026-11-24` (D6 Q2). By the D4c helper with the
-`axiom` skill; analysis only (no counterexample program built, no run on configuration C).
+`axiom` skill; analysis only (no counterexample program built, no run on the stock-ext4 configuration).
 
-## Verdict: **suspect, by design** — W1 is not a property of Linux on C; it excludes real crashes, of two classes,
+## Verdict: **suspect, by design** — W1 is not a property of Linux on the stock-ext4 configuration; it excludes real crashes, of two classes,
 both already listed in `W1.lean`'s docstring. No Go program was found whose panic the restriction hides **for the
 programs of `etcd_safe`**; one exists in principle for an arbitrary program on a crashing machine (below).
 
@@ -26,7 +26,7 @@ byte as synced), so it never removes every crash of a state: no execution gets s
    which only the first part has been `pwrite`n (the rest in the encoder's buffer), over preallocated zeros: if
    writeback persists the first part and the machine loses power, the file holds the **intended** frame, which the
    reader accepts. W1 excludes this image (the tail bytes are stamp 0, the head bytes stamped since the sync: as of
-   no one change). **Real on C** (writeback of an unsynced `pwrite` is the kernel's normal behaviour; argued, not
+   no one change). **Real on the stock-ext4 configuration** (writeback of an unsynced `pwrite` is the kernel's normal behaviour; argued, not
    measured). For etcd: the image is byte-identical, in that file, to the image of a crash just after the encoder's
    next flush (which W1 allows: the zero tail is then `pwrite`n), so the member's recovery from it behaves as from
    an allowed crash. The two crash points differ in what else happened between them (other files, messages sent);
@@ -41,7 +41,7 @@ byte as synced), so it never removes every crash of a state: no execution gets s
 4. **An arbitrary program on a crashing machine** (the skill's question: a program that panics but is provable).
    W1 covers every `.wal` file of the machine, whoever writes it. A program that preallocates `x.wal`, fsyncs,
    `pwrite`s the head of a valid frame whose tail is zeros (never the tail), waits for writeback, and after a crash
-   and restart panics iff the WAL reader accepts the frame, panics on C (attack 2) but is provable panic-free over
+   and restart panics iff the WAL reader accepts the frame, panics on the stock-ext4 configuration (attack 2) but is provable panic-free over
    `etcdFsSem` (every allowed crash image makes the reader reject: zeros, or a mix that fails the CRC). Not built
    (the proof needs the WAL decoder's reasoning over a crashing machine's closed theorem); the shape is the standard
    "excluded real crash" one. It is not a counterexample to `etcd_safe`, whose programs are fixed (etcd's member
@@ -57,7 +57,7 @@ does not produce. Recommended restatement (already planned in `notes/wal-fsext-p
 CRC-32C collision on the `Data` of a frame whose bytes under it were zero**, with the non-`Data` bytes and the zero
 tail proved from wire facts; it would retire classes 2-3 and make the premise the CRC's alone.
 
-Not tried: a measurement on C (`fs-config/`); a Lean counterexample (attack 4).
+Not tried: a measurement on the stock-ext4 configuration (`fs-config/`); a Lean counterexample (attack 4).
 
 ## 2026-12-03: adopted as `etcdCQ`'s conjunct by Frans's decision
 

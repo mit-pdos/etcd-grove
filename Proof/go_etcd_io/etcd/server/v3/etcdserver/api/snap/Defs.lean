@@ -206,7 +206,7 @@ name is. It is what lets `RemoveMatchFile`'s `filepath.Join(sd, name)` of a name
 (`filepath.Join.spec` bounds the joined length): the names outside the claim are `snapDirNames`, short. True of Go:
 the names etcd writes in this claim are `os.CreateTemp(s.dir, "tmp")`'s temporary files (`snap/db.go:40`: `tmp`
 and a decimal number) and the probe's `.touch`; the canonical `%016x.snap.db` names are not this claim's; and ext4 on
-configuration C refuses a path component over 255 bytes (`ENAMETOOLONG`, `TestNoIoErrNameTooLong`,
+the stock-ext4 configuration refuses a path component over 255 bytes (`ENAMETOOLONG`, `TestNoIoErrNameTooLong`,
 `examples/osfs/semantics/assumption_no_io_err.go`), so no longer name ever exists there. At the committed bound, as the
 no-directory fact, so that a first start's carve establishes it (the claim of a reused inode keeps old entries).
 

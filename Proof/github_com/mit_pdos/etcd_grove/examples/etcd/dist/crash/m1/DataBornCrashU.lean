@@ -55,6 +55,7 @@ theorem dbCertP_unprov (γ : SrvRaft) (o : Prop) (r : Option Nat) (hr : ∀ j, r
 end certs
 
 section refute
+open Iris Iris.BI Iris.ProofMode
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
 
 /-- (I-S, I-W; WAL lead 89) **Every removal receipt is refuted beside a crashed WAL with no record**, at any frame `U`:
@@ -144,8 +145,10 @@ under a refuting frame**: when the frame `U` refutes every missing file's law (`
 file (`snapDirRawM_refuteRm`), so the law is any `Rm'`; `U` comes back. -/
 theorem RestDBwP_refute_frame (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (o : Prop) (W : Ino × NamesH → Option NamesH → Prop)
-    (Rm Rm' : w64 → IProp GF) (U : IProp GF) (L : GooseLocalGS GF) (d : DA) :
-    ⊢ □ (∀ k, U -∗ Rm k -∗ False) -∗ U ∗ RestDBwP c img eqD o W Rm L d -∗ U ∗ RestDBwP c img eqD o W Rm' L d := by
+    (Rm Rm' : w64 → IProp GF) (U : IProp GF) (L : GooseLocalGS GF) (d : DA) {P : Option ProbeW} {K : Option LinkW}
+    {Sp : Option (Ino × NamesH)} :
+    ⊢ □ (∀ k, U -∗ Rm k -∗ False) -∗ U ∗ RestDBwP c img eqD o W Rm L d P K Sp -∗
+      U ∗ RestDBwP c img eqD o W Rm' L d P K Sp := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   iintro #Href ⟨HU, H⟩
   iunfold RestDBwP at H; iunfold RestDBwP
@@ -163,7 +166,7 @@ theorem RestDBwP_refute_frame (c : DataNU) (img : GooseLocalGS GF → w64 → ba
   | some s =>
     isimp only [orow_some] at Hos
     icases Hos with ⟨%u, %n, %hW, Hcl, Hsp, Hsc, Hrm, Hdb, Hraw⟩
-    ihave ⟨Hraw, HU⟩ := snapCrash.snapDirRawM_refuteRm R (config.snapDirOf c.dd) c.γsd (img L) Rm Rm' U M E
+    ihave ⟨Hraw, HU⟩ := snapCrash.rawRow_refuteRm Sp R (config.snapDirOf c.dd) c.γsd (img L) Rm Rm' U M E
       $$ Href HU Hraw
     iframe HU Hid
     isplitr; · ipureintro; exact hpr
@@ -477,7 +480,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
     ihave HR := restDBRP_w c img eqD w' L' _ $$ HR
     iunfold RestDBw at HR
     have hr' : ∀ j, (daRest d Dl D').prov = some j → j = 0 := by
-      intro j hj; by_cases h : D' = Dl <;> simp [daRest, h] at hj; exact hr j hj
+      intro j hj; exact hr j (daRest_prov d Dl D' hj)
     ihave HR := restDBwP_unprov c img eqD (noRecord w') noWin (rmLawW w' (daRest d Dl D')) L' (daRest d Dl D') hr'
       $$ HR
     icases Hpre with (%hpre | #Hl1)
@@ -541,7 +544,7 @@ theorem dataStoreB_crashCoreU (Q : OsState → OsState → Prop) (L L' : GooseLo
     ihave HR := restDBRP_w c img eqD w' L' _ $$ HR
     iunfold RestDBw at HR
     have hr' : ∀ j, (daRest d Dl D').prov = some j → j = 0 := by
-      intro j hj; by_cases h : D' = Dl <;> simp [daRest, h] at hj; exact hr j hj
+      intro j hj; exact hr j (daRest_prov d Dl D' hj)
     ihave HR := restDBwP_unprov c img eqD (noRecord w') noWin (rmLawW w' (daRest d Dl D')) L' (daRest d Dl D') hr'
       $$ HR
     imodintro

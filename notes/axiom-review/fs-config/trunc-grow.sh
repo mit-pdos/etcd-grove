@@ -1,8 +1,8 @@
 #!/bin/bash
 # The size a crash leaves after DB.grow-style truncates, and bbolt's file after a crash
-# (examples/osfs/semantics/data_truncate_grow_whole_pages.go), on configuration C (README.md).
+# (examples/osfs/semantics/data_truncate_grow_whole_pages.go), on the stock-ext4 configuration (README.md).
 # The workload (examples/osfs/semantics/truncgrow, a static binary given as TRUNCGROW) runs on a
-# fresh C filesystem over a dm linear table; the device is frozen at random moments
+# fresh stock-ext4 filesystem over a dm linear table; the device is frozen at random moments
 # (`dmsetup suspend --nolockfs`: the contents as a power loss leaves them, as trunc-size.sh), copied
 # and resumed. Each copy is then mounted as a boot does (journal replay, orphan list) and
 # `truncgrow check` prints the file's size, "aligned" or "UNALIGNED" (and, MODE bolt, whether
@@ -35,11 +35,11 @@ D=${1:?workdir}; MODE=${2:?grow|mixed|szcx|pwinfl|trinfl|bolt}; N=${3:-100}
 TG=${TRUNCGROW:?path to the truncgrow binary}
 mkdir -p "$D"; IMG=$D/c.img
 sudo umount "$D/mnt" 2>/dev/null; sudo dmsetup remove ctgrow 2>/dev/null
-L=$(c_mkfs "$IMG")
+L=$(stock_mkfs "$IMG")
 TOT=$(sudo blockdev --getsz "$L")
 echo "0 $TOT linear $L 0" | sudo dmsetup create ctgrow
-c_mount /dev/mapper/ctgrow "$D/mnt" commit=1
-c_check "$D/mnt" || exit 1
+stock_mount /dev/mapper/ctgrow "$D/mnt" commit=1
+stock_check "$D/mnt" || exit 1
 F=$D/mnt/f
 "$TG" "$MODE" "$F" &
 LOOP=$!

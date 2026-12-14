@@ -20,7 +20,7 @@ notes/axiom-review/fs-v2-r7/otrunc_race.lean`, no output = checked).
 
 ## Verdict
 
-**No outcome of Linux on C found that the crash rule excludes.** The page cache is always among
+**No outcome of Linux on the stock-ext4 configuration found that the crash rule excludes.** The page cache is always among
 the candidates (`CacheCand`) in every reachable state, so a crash after full writeback can keep
 it; the author's open question (the zero gap computed at the START size) is unreachable: while a
 write with a gap is in flight nothing can move the size up (every growing change is stuck), and
@@ -179,7 +179,7 @@ still in the cache, and the next successful `fsync` writes it (Linux marks pages
 failed writeback, which the assumption excludes). So "no change" is sound and is the weakest
 choice (no size made durable, no candidates collapsed). The assumption is stated where a reader
 looks: the header, the `Fsync` step's comment, `env_no_failed_writeback.go` and
-`data_failed_fsync.go`. Not an issue but worth a line: on C under the environment's assumptions
+`data_failed_fsync.go`. Not an issue but worth a line: on the stock-ext4 configuration under the environment's assumptions
 no failure of a file `fsync` is known to remain; the branch is kept as extra behaviour, which is
 fine.
 

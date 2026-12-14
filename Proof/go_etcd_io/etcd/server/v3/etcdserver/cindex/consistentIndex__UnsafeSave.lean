@@ -44,7 +44,7 @@ theorem consistentIndex.UnsafeSave.wp_proof
   -- the pair mutex: the term and raft term fields, the index's second mirror and the predicate
   wp_apply sync.Mutex.wp_Lock $$ [$Hpmu] as ⟨Hlocked, HL⟩
   iunfold ciPairInv at HL
-  icases HL with ⟨%kl, %tl, %rtl, Hpk, Hterm, Hrtf, Hrtg, #HP⟩
+  icases HL with ⟨%kl, %tl, %rtl, Hpk, Hterm, Hrtf, Hrtg, #HP, #HrsP⟩
   (try wp_auto)
   -- the index: the linearization point; under the pair mutex it is the mutex's `kl`
   wp_apply_core sync.atomic.wp_LoadUint64 $$ [] [HΦ HTM HPi HPt HPr Hpk Hterm Hrtf Hrtg Hlocked ci tx]
@@ -81,7 +81,7 @@ theorem consistentIndex.UnsafeSave.wp_proof
   imodintro
   (try wp_auto)
   wp_apply sync.Mutex.wp_Unlock $$ [$Hpmu $Hlocked Hpk Hterm Hrtf Hrtg]
-  · inext; iunfold ciPairInv; iexists k, tl, rtl; iframe Hpk Hterm Hrtf Hrtg HP
+  · inext; iunfold ciPairInv; iexists k, tl, rtl; iframe Hpk Hterm Hrtf Hrtg HP HrsP
   (try wp_auto)
   wp_bind (App (App (App (Val (@! schema.UnsafeUpdateConsistentIndex)) (Val #(GoInterface.ok tx)))
       (Val #k)) (Val #tl))
@@ -106,7 +106,7 @@ theorem consistentIndex.UnsafeSave.wp_proof
   inext
   iintro HTM
   (try wp_auto)
-  iapply HΦ $$ %tl %rtl HP HTM
+  iapply HΦ $$ %tl %rtl HP HrsP HTM
 
 end proof
 

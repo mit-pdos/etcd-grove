@@ -401,7 +401,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
   · ipureintro; exact ⟨Hvlg, Hvhw⟩
   isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
   · iunfold bootBackendRowsRAtX
-    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HbootRT0 HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   isplitl [Hsn]
   · iunfold walRecRows

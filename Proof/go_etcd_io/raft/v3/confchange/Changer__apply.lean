@@ -34,12 +34,12 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 theorem wp_remove_work
     (wp_Changer_remove : confchange.Changer.remove.spec (GF := GF) (hG := hG))
     (p cfgp trk : Loc) (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
-    (s : CCState) (id : w64) (dq : DFrac) :
+    (s : CCState) (id : w64) (dq : DFrac) {A : w64 → Prop} :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗
-        ownWork chg base cfgp trk s }}
+        ownWork chg base cfgp trk s A }}
       (App (App (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"remove"))
         (Val #cfgp)) (Val #trk)) (Val #id))
-    {{ RET #(); p ↦{dq} chg ∗ ownWork chg base cfgp trk (removeM id s) }} := by
+    {{ RET #(); p ↦{dq} chg ∗ ownWork chg base cfgp trk (removeM id s) A }} := by
   iintro %Φ ⟨#Hpkg, Hp, Hw⟩ HΦ
   icases ownWork_elim _ _ _ _ _ $$ Hw with
     ⟨%cfg, %prs, %pvs, Hcfgp, Hc, Htrk, Hprs, %Hflags, Hnew⟩
@@ -80,7 +80,7 @@ theorem confchange.Changer.apply.wp_proof
     (wp_ConfChangeSingle_GetNodeId : raftpb.ConfChangeSingle.GetNodeId.spec (GF := GF) (hG := hG))
     (wp_ConfChangeSingle_GetType : raftpb.ConfChangeSingle.GetType.spec (GF := GF) (hG := hG)) :
     confchange.Changer.apply.spec (GF := GF) (hG := hG) := by
-  intro p cfgp trk chg base s ccs ls l dq dqs Hmi
+  intro p cfgp trk chg base s ccs ls l dq dqs A HA Hmi
   wp_start as ⟨Hp, Hccs, #Hcl, Hw⟩
   wp_auto
   wp_method_call
@@ -92,7 +92,7 @@ theorem confchange.Changer.apply.wp_proof
   ihave IH : iprop(∃ (n : w64) (x : Loc) (s' : CCState),
       "i" ∷ i_ptr ↦ n ∗
       "cc" ∷ cc_ptr ↦ x ∗
-      "Hw" ∷ ownWork chg base cfgp trk s' ∗
+      "Hw" ∷ ownWork chg base cfgp trk s' A ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z ccs.len ∧
         applyAll (l.take (sint.nat n)) s = some s'⌝) $$ [i cc Hw]
   · iexists W64 0, _, s
@@ -113,6 +113,13 @@ theorem confchange.Changer.apply.wp_proof
       rw [show sint.nat (n + W64 1) = sint.nat n + 1 by word, List.take_add_one, Hcc]; rfl
     have Hstep : applyAll (l.take (sint.nat (n + W64 1))) s = applyOne cc s' := by
       rw [Htake, applyAll_snoc, Hn.2.2]; rfl
+    -- (2026-12-13, W02 `hBF` stage 3) a fresh key meets `A`: with one change, the state is `s` itself
+    have HA' : ∀ k, k ∉ s'.prs → A k := fun k hk => (HA k).elim id (fun ⟨hl, hm⟩ => by
+      have h0 : sint.nat n = 0 := by omega
+      have hs : s' = s := by
+        have h := Hn.2.2; rw [h0] at h; simp only [List.take_zero, applyAll, Option.some.injEq] at h
+        exact h.symm
+      rw [hs] at hk; exact absurd hm hk)
     wp_apply wp_ConfChangeSingle_GetNodeId.1 q DFrac.discard cc $$ [Hcq] as -
     · iexact Hcq
     wp_if_destruct
@@ -131,7 +138,7 @@ theorem confchange.Changer.apply.wp_proof
     · -- `AddNode`
       wp_apply wp_ConfChangeSingle_GetNodeId.1 q DFrac.discard cc $$ [Hcq] as -
       · iexact Hcq
-      wp_apply wp_Changer_makeVoter c_ptr cfgp trk chg base s' cc.NodeId' _ Hmi $$ [$c $Hw]
+      wp_apply wp_Changer_makeVoter c_ptr cfgp trk chg base s' cc.NodeId' _ A (HA' _) Hmi $$ [$c $Hw]
         as ⟨c, Hw⟩
       wp_for_post
       iframe
@@ -145,7 +152,7 @@ theorem confchange.Changer.apply.wp_proof
     · -- `AddLearnerNode`
       wp_apply wp_ConfChangeSingle_GetNodeId.1 q DFrac.discard cc $$ [Hcq] as -
       · iexact Hcq
-      wp_apply wp_Changer_makeLearner c_ptr cfgp trk chg base s' cc.NodeId' _ Hmi $$ [$c $Hw]
+      wp_apply wp_Changer_makeLearner c_ptr cfgp trk chg base s' cc.NodeId' _ A (HA' _) Hmi $$ [$c $Hw]
         as ⟨c, Hw⟩
       wp_for_post
       iframe

@@ -31,7 +31,7 @@ import (
 // non-blocking request may get EAGAIN then, which LockStep allows at any time
 // (locks_spurious_eagain.go); the model itself drops the lock at the close.
 //
-// Why: measured on C (locks_test.go: TestLocksOFDConflict and TestLocksFlock:
+// Why: measured on the stock-ext4 configuration (locks_test.go: TestLocksOFDConflict and TestLocksFlock:
 // closing the holder's only fd releases its lock; TestLocksOFDRemoveThenClose:
 // also after its name is removed, the purger's order); fs/locks.c:
 // locks_remove_file, from __fput when the description's last reference goes

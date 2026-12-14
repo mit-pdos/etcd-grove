@@ -1277,6 +1277,25 @@ theorem ownRaftPhysC_preFacts (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s 
 
 end proof
 
+section replyEntered
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
+
+/-- I-R. A released replication response in a bootstrapped cluster certifies
+the positive-term entry of the member named by its From field. (W02 `hBF`, stage 2: moved, name and
+statement unchanged, from `InvRawnodeReady`, for `RawNode.Step.spec`'s `"#Hreply"`.) -/
+def replyEntered (γ : RaftNames) (st : MsgSt) : IProp GF :=
+  iprop(□ (⌜γ.reBoot ≠ [] ∧ (st.msg.Type' = MsgAppResp ∨ st.msg.Type' = MsgHeartbeatResp)⌝ -∗
+    enteredPositive γ st.msg.From'))
+
+instance replyEntered_pers (γ : RaftNames) (st : MsgSt) :
+    Persistent (replyEntered (GF := GF) γ st) := by
+  unfold replyEntered
+  infer_instance
+
+end replyEntered
+
 section rawnode
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -3919,6 +3938,117 @@ entries read-only), with `pendingRel` of its state -- `Advance` hands each to `r
 def ownRawNode (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) : IProp GF :=
   iprop(∃ (s : NState) (cf : CfgM) (fp : List EntryM) (ds : DecMap) (rnv : RawNode) (sv : SoftState)
       (hprev : HardStateM) (steps : List Loc) (gc : CCState),
+  "Hrn" ∷ rawNodeOwn rn rnv ∗
+  "Hphys" ∷ ownRaftPhysCV cf cf.voters rnv.raft' id s ∗
+  "Hghost" ∷ ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id s ∗
+  "#Hsdrf" ∷ sdrOk rnv.raft' rs.mode ∗
+  "%Hwf" ∷ ⌜NStateWf s⌝ ∗
+  -- scope (static mode): the node is a voter (`Step`'s premise for a snapshot; a shrinking
+  -- `ApplyConfChange`'s). (From 2026-10-14 to 2026-10-29, stage U5, also no auto-leave joint
+  -- configuration, `cf.autoLeave = false`: `appliedTo`'s automatic leave was out of `raft.Step`'s
+  -- scope.)
+  "%Hin" ∷ ⌜rs.mode = .static → id ∈ γ.reCfg⌝ ∗
+  -- scope: synchronous storage writes (`Config.AsyncStorageWrites` unset); `NewRawNode`
+  -- copies the `Config` field
+  "%Hasync" ∷ ⌜rnv.asyncStorageWrites' = false⌝ ∗
+  -- `prevSoftSt`: a pointer to a `SoftState` nobody writes (it is either `NewRawNode`'s
+  -- or a `Ready.SoftState`), held read-only; (2026-10-16, stage R5) `prevHardSt`: a pointer
+  -- to a read-only hard state (`NewRawNode`'s `r.hardState()` or a `Ready.HardState`)
+  "#Hsoft" ∷ rnv.prevSoftSt' ↦□ sv ∗
+  "#Hhard" ∷ prevHS γ rnv.prevHardSt' hprev rs.phs ∗
+  "Hsteps" ∷ rnv.stepsOnAdvance' ↦* steps ∗
+  "Hsteps_cap" ∷ ownSliceCap Loc rnv.stepsOnAdvance' (DFrac.own 1) ∗
+  -- (2026-10-16, stage R5) each queued message owned, with its record (until then
+  -- `pendingRel` of the Goose value, persistent, and `pendingOwn`)
+  -- (D22 S-d3a) while a snapshot is lent, half of it, the queue once it is whole (`lentPend`)
+  "Hpend" ∷ lentPend rs.slent (pendList γ id rs.bw steps rs.steps) ∗
+  "#Hdeliv" ∷ isCommitted γ rs.delivered ∗
+  -- the records of what the storage holds (2026-10-10), for the acknowledgement
+  -- `Advance` steps (`PendingOk`, `stableOk_of_stored`)
+  -- (2026-10-20, D22 S-c to D22 S-d3a: while no snapshot may be pending, `storedRecsP`) (D22
+  -- S-d3b) at the `Ready`'s boundary, with what the acknowledgement's miss after a restore needs
+  -- (`ackInv`)
+  "#Hstrecs" ∷ ackInv γ rs s ∗
+  -- (D22 S-d3a) the committed log up to a lent snapshot
+  "#Hloanc" ∷ loanCom γ rs.slent ∗
+  "%Hdlen" ∷ ⌜rs.delivered.length = (uint.Z s.logst.applying).toNat⌝ ∗
+  "%Hunp" ∷ ⌜rs.unpersisted = s.logst.unpersisted⌝ ∗
+  -- no snapshot pending unless a `MsgSnap` was stepped (`RNState.psnap`) or one is lent
+  -- (`RNState.slent`, D22 S-d3a); until 2026-10-20, D22 S-c, none at all; (2026-10-28, stage U3c)
+  -- in either mode (until then none in the dynamic mode, `DynNoSnap`)
+  "%Hsnap" ∷ ⌜rs.psnap = false ∧ rs.slent = none → s.logst.snap = none⌝ ∗
+  -- the queue is steppable (since 2026-10-10 unconditionally: until then only for an
+  -- `advanceable` one)
+  "%Hstok" ∷ ⌜StepsOk s rs.steps⌝ ∗
+  "%Htrm" ∷ ⌜rs.term = s.term⌝ ∗
+  -- (U8 v2) and the storage's ghost names
+  "%Hstor" ∷ ⌜rs.storage = s.logst.storage ∧ rs.sn = s.logst.sn⌝ ∗
+  -- (2026-10-17; until then pre-vote off, `s.prevote = false`, its scope) in the dynamic mode a
+  -- pre-candidate's campaign guard (2026-10-25, T-M M2b; until then pre-vote off there), and the
+  -- term ceiling (`RNPv`)
+  "%Hpvoff" ∷ ⌜RNPv rs fp s⌝ ∗
+  -- the lower bounds for `node.go` (2026-10-10, `RNState.outlb`)
+  "%Hrs_out" ∷ ⌜rs.outlb = s.gh.outlb⌝ ∗
+  "%Hrs_unst" ∷ ⌜rs.unst = s.gh.unst⌝ ∗
+  "%Hrs_clb" ∷ ⌜uint.Z rs.clb ≤ uint.Z s.logst.committed⌝ ∗
+  -- (D19i part 1) the floor and `applied`
+  "%Hrnfl" ∷ ⌜RNFl rs s⌝ ∗
+  -- (D22 S-d3a) a snapshot `Ready`'s loan
+  "%Hloan" ∷ ⌜LoanOk rs s⌝ ∗
+  -- (2026-10-26, D22 J2, R-loc) the pending snapshot's receiver-local fact
+  "#Hsloc" ∷ snapLocOk γ id s.logst.snap ∗
+  "#Hhist" ∷ restoredSnapHistory γ id s.logst.ksn ∗
+  "Hledger" ∷ restoreLedger γ id rs.sn s ∗
+  -- (2026-10-28, stage U4a) the record of the storage's terms
+  "%Hsdt" ∷ ⌜SdtTie rs s⌝ ∗
+  -- (2026-11-01, durability stage I fix G2) the recorded role is the last reported soft state's,
+  -- and the recorded durable state is the log (`durTie`)
+  "%Hrole" ∷ ⌜rs.role = sv.RaftState'⌝ ∗
+  "#Hdur" ∷ durTie γ id rs s ∗
+  -- (2026-11-30, #66 tier 2, T2 step 2b) the view of the last cut state at the recorded durable
+  -- state (the volatile half's `durWit` holds the other: the two agree at the cut)
+  "Hdd" ∷ cview γ id CrashNames.d (1 : Qp).half rs.dur ∗
+  -- (2026-11-01, durability stage II (m)) `prevHardSt`'s record and the hard state's lower bound
+  -- below the node's hard state (`PhsOk`)
+  "%Hphs" ∷ ⌜PhsOk rs s⌝ ∗
+  -- (2026-11-09, Q8 stage 0 of `notes/trace-validation-plan.md`) the node's trace mode is the
+  -- cluster's (`NGhost.tr`, set by the constructors and kept by every step)
+  "%Hgtr" ∷ ⌜s.gh.tr = γ.reTrace⌝ ∗
+  -- (2026-11-09, Q8 stage 1 slice 5) no message recorded as just queued (`NGhost.lq`: `send`
+  -- pops what it pushes), which the queue-draining closures need (`ownRaftPhysC_view`'s `LqOk`)
+  "%Hglq" ∷ ⌜s.gh.lq = []⌝ ∗
+  -- (2026-12-04, raft boot-pending route (A), `notes/raft-bootpend.md`) the configuration tie: in the
+  -- dynamic mode the ghost part's configuration is the struct's (until then `ownStepGhost`'s,
+  -- `ghostRestM`; now `raft.Step`'s premise, `GMode.Tie`)
+  -- (2026-12-04, session bp5) and the ghost configuration `gc`: the tracker's (`rs.cfg`) unless the
+  -- node is boot-pending (`RNTie`)
+  "%Hcftie" ∷ ⌜RNTie γ rs gc cf s⌝ ∗
+  -- (2026-11-11, Q8 stage 1 slice 25n) the trace capability (`rnTrace`): `emp` untraced
+  "Hrntr" ∷ rnTrace γ rnv.raft' id cf rs.delivered s)
+
+/-- I-R. (W02 `hBF`, stage 2) The conjuncts of `ownRawNode` that take the state whole do not read
+`NGhost.pe` (`ownRawNode_peRec`'s repacking at the recorded state). -/
+theorem ackInv_pe (γ : RaftNames) (rs : RNState) (s : NState) (q : GMap w64 Unit) :
+    ackInv (GF := GF) γ rs s ⊢ ackInv γ rs { s with gh := { s.gh with pe := q } } := .rfl
+
+theorem restoreLedger_pe (γ : RaftNames) (id : w64) (sn : StorNames) (s : NState) (q : GMap w64 Unit) :
+    restoreLedger (GF := GF) γ id sn s ⊢ restoreLedger γ id sn { s with gh := { s.gh with pe := q } } :=
+  .rfl
+
+theorem durTie_pe (γ : RaftNames) (id : w64) (rs : RNState) (s : NState) (q : GMap w64 Unit) :
+    durTie (GF := GF) γ id rs s ⊢ durTie γ id rs { s with gh := { s.gh with pe := q } } := .rfl
+
+theorem rnTrace_pe (γ : RaftNames) (r : Loc) (id : w64) (c : CfgM) (dl : List EntryM) (s : NState)
+    (q : GMap w64 Unit) :
+    rnTrace (GF := GF) γ r id c dl s ⊢ rnTrace γ r id c dl { s with gh := { s.gh with pe := q } } := .rfl
+
+/-- I-R. (W02 `hBF`, stage 2) **`ownRawNode` with a fact of its state** `φ s` (`"%Hφ"`), the body
+otherwise `ownRawNode`'s, copied: what a step's caller destructures after a ghost record that moved
+the state (`ownRawNode_peRec`: the reply's sender recorded, `PeRec`). -/
+def ownRawNodeWith (φ : NState → Prop) (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) : IProp GF :=
+  iprop(∃ (s : NState) (cf : CfgM) (fp : List EntryM) (ds : DecMap) (rnv : RawNode) (sv : SoftState)
+      (hprev : HardStateM) (steps : List Loc) (gc : CCState),
+  "%Hφ" ∷ ⌜φ s⌝ ∗
   "Hrn" ∷ rawNodeOwn rn rnv ∗
   "Hphys" ∷ ownRaftPhysCV cf cf.voters rnv.raft' id s ∗
   "Hghost" ∷ ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id s ∗

@@ -9,7 +9,7 @@ check of the trusted definitions).
 * `crash_mix`: a synced page overwritten by one `pwrite` (landed whole, short, or still in flight),
   then a crash: each byte may come back old or new, independently: a new prefix (mechanism A, a
   source page migrated during the copy) or any mix (mechanism B, a page rewritten during its
-  writeback), both measured on C (`notes/axiom-review/fs-v2-r6/e2e/`).
+  writeback), both measured on the stock-ext4 configuration (`notes/axiom-review/fs-v2-r6/e2e/`).
 * `crash_after_sync` (a guarantee): after a successful sync with nothing in flight, every crash
   leaves the file's contents exactly as they were synced (past the size, its last page may come
   back zero: writeback's zeroing).
@@ -730,6 +730,8 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
     · exact cacheOk_setProc h _ rfl
   next => -- FdKind
     obtain ⟨-, -, rfl, -⟩ := hs; exact h
+  next => -- WriteEmpty
+    obtain ⟨-, -, -, rfl, -⟩ := hs; exact h
   next => -- OutSync
     obtain ⟨-, -, -, -, rfl, -⟩ := hs; exact h
   next => -- OutClose

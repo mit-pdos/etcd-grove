@@ -141,7 +141,7 @@ theorem writer_install_open (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : 
     let R := iprop(srvLive ρ ∗ floorCeilB γf γc u ∗
       srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗ G')
     cmtInvKcH γB P W Pk Pkh Pr i0 K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
-      bootClosed γb ∗ R ⊢ |={E, E ∖ ↑cmtN}=> notCrashed ∗
+      bootClosed γb ∗ □ (⌜0 < j⌝ → floorNz γf) ∗ R ⊢ |={E, E ∖ ↑cmtN}=> notCrashed ∗
         (⌜uint.nat (metaIdx D) = j⌝ -∗ dbCertS c.γ (some j) D -∗ K' ∗
           ((K' ={E ∖ ↑cmtN, E}=∗ token γt ∗ R) ∧
            (|={E ∖ ↑cmtN, E}=> token γt ∗ srvRetired ρ ∗ G ∗ srvLive ρ' ∗
@@ -149,7 +149,7 @@ theorem writer_install_open (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : 
   intro K K' R
   haveI : ∀ Dl Dn, Timeless (K Dl Dn) := fun _ _ => by unfold K; infer_instance
   unfold R K'
-  iintro ⟨#Hi, Ht, Hnc, #Hcl, Hl, Hf, Hl', Hcap', HG'⟩
+  iintro ⟨#Hi, Ht, Hnc, #Hcl, #Hnz, Hl, Hf, Hl', Hcap', HG'⟩
   iunfold cmtInvKcH at Hi
   icases Hi with ⟨-, -, -, -, -, -, #Hi⟩
   imod writer_payload_access γB P W Pk Pkh Pr i0 K γt Hk E he $$ [$Hi $Ht $Hnc]
@@ -188,7 +188,7 @@ theorem writer_install_open (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : 
   imod srvLive_retire ρ $$ Hl with #Hret
   ihave #Hj : monoNatLbOwn γc' j $$ []
   · rw [← hj]; iexact Hlb
-  imod floorCeilB_install γf γc γc' u j hu $$ Hf Hj with ⟨Hf, #Hj'⟩
+  imod floorCeilB_install γf γc γc' u j hu $$ Hf Hj Hnz with ⟨Hf, #Hj'⟩
   imod Hclose $$ [] with Ht
   · ileft; iexact Hret
   imodintro; iframe Ht Hret HG Hl' Hf Hj'

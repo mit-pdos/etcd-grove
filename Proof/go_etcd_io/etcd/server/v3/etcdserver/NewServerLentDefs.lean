@@ -324,20 +324,24 @@ ledger 2026-12-11) The backend in the post at its hooks' held resources (`isBack
 by `boot_storageM_law_holds`. -/
 abbrev boot_storageM.law : Prop :=
   ∀ (N : Nat) (bk : mvcc.KBReal) (Pk : backend.BNames → IProp GF) (D : backend.Data)
-    (E₁ : apply.AEnv GF) (γbe : GName) (t : Option Fs.Ino),
+    (E₁ : apply.AEnv GF) (γbe : GName) (t : Option Fs.Ino)
+    -- (I-B, I-L; D67 lead 14, G1, ledger 2026-12-13) the batch lock's installed `Pr` and the hook's certificate `Hk`,
+    -- carried from the constructor's post to the backend the server uses
+    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF) (Hk : backend.BNames → backend.Data → IProp GF),
   threadBound GF ≤ backend.rdPoolN → receiptBound GF ≤ N + 1 →
   mvcc.bridgeParams bk.P → mvcc.leaseParams bk.P → bk.cm = true →
   (∀ k, backend.dget D mvcc.keyName k = none) → mvcc.noCmpData D →
-  (backend.newPostKM bk.γB bk.P (fun _ => mvcc.api.mvccW bk.gx) Pk (bootLeft N) bk.be D t ∗
-      mvcc.api.mvccWReg bk.gx ∗ □ (∀ (γ' : backend.BNames) (b' : Loc), mvcc.keySized γ' bk.P b') ∗
+  (backend.newPostKM bk.γB bk.P (fun _ => mvcc.api.mvccW bk.gx) Pk (bootLeft N) bk.be D t Pr Hk ∗
+      mvcc.api.mvccWReg bk.gx ∗ mvcc.rbUpdAll (Pr bk.γB) ∗ □ (∀ (γ' : backend.BNames) (b' : Loc), mvcc.keySized γ' bk.P b') ∗
       dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey bk) ⊢ |={⊤}=>
     ∃ γp : WTNames,
       □ (∀ E : apply.AEnv GF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) ∗ srvWTAt γp.cnt (W64 0) ∗
       dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗ srvWTStockInv γp.cnt bk ∗
       mvcc.api.mvccStorageFor (mvcc.api.etcdStorage bk) (Pk bk.γB) mvcc.api.mvccStart.log
         mvcc.api.mvccStart.crev false ∗
-      backend.isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pk bk.γB) iprop(True) bk.be ∗
-      backend.isStopChansM bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be t ∗
+      backend.isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pk bk.γB) iprop(True) bk.be (Pr bk.γB)
+        (Hk bk.γB) ∗
+      backend.isStopChansM bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be t (Pr bk.γB) ∗
       backend.plHook bk.γB func.nil ∗ backend.rbOwn bk.γB (backend.rbData bk.P D) ∗
       backend.bkRPool bk.γB bk.P bk.be ∗ backend.bOpen bk.γB backend.rdOpen ∗
       (backend.rdAuth bk.γB bk.P bk.be ∗ backend.rbClaimToks bk.γB bk.P (fun _ => True)) ∗
@@ -355,8 +359,8 @@ theorem boot_storageM_law_holds
     (hopen : mvcc.api.etcdStorage_openM.law (GF := GF))
     (hrest : mvcc.api.backendRestM_open.law (GF := GF)) :
     boot_storageM.law (GF := GF) := by
-  intro N bk Pk D E₁ γbe t hT hrb hbp hlp hcm hk hnc
-  exact boot_storageM hfresh hopen hrest hT N hrb bk Pk D E₁ γbe hbp hlp hcm hk hnc t
+  intro N bk Pk D E₁ γbe t Pr Hk hT hrb hbp hlp hcm hk hnc
+  exact boot_storageM hfresh hopen hrest hT N hrb bk Pk D E₁ γbe hbp hlp hcm hk hnc t Pr Hk
 
 end laws
 

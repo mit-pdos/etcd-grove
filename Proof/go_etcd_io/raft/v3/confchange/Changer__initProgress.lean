@@ -29,7 +29,7 @@ theorem confchange.Changer.initProgress.wp_proof
     (wp_tracker_NewInflights : tracker.NewInflights.spec (GF := GF) (hG := hG))
     (wp_confchange_nilAwareAdd : confchange.nilAwareAdd.spec (GF := GF) (hG := hG)) :
     confchange.Changer.initProgress.spec (GF := GF) (hG := hG) := by
-  intro p cfgp trk chg base s id b dq Hid Hmi
+  intro p cfgp trk chg base s id b dq A Hid HA Hmi
   wp_start as ⟨Hp, Hw⟩
   unfold ownWork ownCfgAt ownPrsW
   icases Hw with ⟨⟨%cfg, Hcfgp, Hc⟩, ⟨%prs, %pvs, Htrk, Hprs, %Hflags, Hnew⟩⟩
@@ -92,7 +92,7 @@ theorem confchange.Changer.initProgress.wp_proof
       iright
       iframe Hinfl
       ipureintro
-      refine ⟨rfl, ?_, rfl, rfl, rfl, rfl, rfl⟩
+      refine ⟨⟨rfl, ?_, rfl, rfl, rfl, rfl, rfl⟩, HA⟩
       word
   · -- a learner: `nilAwareAdd(&cfg.Learners, id)`
     wp_auto
@@ -140,7 +140,7 @@ theorem confchange.Changer.initProgress.wp_proof
       iright
       iframe Hinfl
       ipureintro
-      refine ⟨rfl, ?_, rfl, rfl, rfl, rfl, rfl⟩
+      refine ⟨⟨rfl, ?_, rfl, rfl, rfl, rfl, rfl⟩, HA⟩
       word
 
 end proof

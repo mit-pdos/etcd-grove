@@ -38,14 +38,15 @@ theorem consistentIndex.SetConsistentIndex.wp_proof :
   -- (keepfix-d) the pair mutex: the term field and the index's second mirror
   wp_apply sync.Mutex.wp_Lock $$ [$Hpmu] as ⟨Hlocked, HL⟩
   iunfold ciPairInv at HL
-  icases HL with ⟨%kl, %tl, %rtl, Hpk, Hterm, Hrtf, Hrtg, -⟩
+  icases HL with ⟨%kl, %tl, %rtl, Hpk, Hterm, Hrtf, Hrtg, -, #HrsP⟩
   -- (keepfix (c)) the raft term field is the caller's mirror's
   iunfold ciRaftTerm at Hrt
+  icases Hrt with ⟨Hrt, Hrs⟩
   icombine Hrt Hrtg gives %Heqr
   obtain ⟨_, rfl⟩ := Heqr
   (try wp_auto)
   -- the index: the linearization point
-  wp_apply_core sync.atomic.wp_StoreUint64 $$ [] [HΦ Hpk Hterm Hrt Hrtf Hrtg Hlocked defer ci term]
+  wp_apply_core sync.atomic.wp_StoreUint64 $$ [] [HΦ Hpk Hterm Hrt Hrs Hrtf Hrtg Hlocked defer ci term]
   · iPkgInit
   iinv Hinv with Hi Hclose
   imod HΦ with ⟨%k, Hk, HΦ⟩
@@ -65,7 +66,7 @@ theorem consistentIndex.SetConsistentIndex.wp_proof :
   imodintro
   (try wp_auto)
   -- the term: owned under the pair mutex
-  wp_apply_core sync.atomic.wp_StoreUint64 $$ [] [HΦ Hpk Hterm Hrt Hrtf Hrtg Hlocked defer]
+  wp_apply_core sync.atomic.wp_StoreUint64 $$ [] [HΦ Hpk Hterm Hrt Hrs Hrtf Hrtg Hlocked defer]
   · iPkgInit
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
   iintro Hmask
@@ -77,10 +78,10 @@ theorem consistentIndex.SetConsistentIndex.wp_proof :
   imodintro
   (try wp_auto)
   wp_apply sync.Mutex.wp_Unlock $$ [$Hpmu $Hlocked Hpk Hterm Hrtf Hrtg]
-  · inext; iunfold ciPairInv; iexists v, term, rt; iframe Hpk Hterm Hrtf Hrtg HP
+  · inext; iunfold ciPairInv; iexists v, term, rt; iframe Hpk Hterm Hrtf Hrtg HP HrsP
   iapply HΦ
   iunfold ciRaftTerm
-  iexact Hrt
+  iframe Hrt Hrs
 
 end proof
 

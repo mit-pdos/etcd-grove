@@ -129,6 +129,10 @@ abbrev RawNode.Step.spec : Prop :=
       -- snapshot, of its term, or the receiver's acknowledgement of the term entered; `True` for any
       -- other message), `isRaftMsg`'s last conjunct, which `raft.Step` takes (`"#Hf3"`)
       "#Hf3" ∷ □ (∀ a, ⌜msgAbs st (some a)⌝ -∗ msgF3 γ a) ∗
+      -- (W02 `hBF`, stage 2, 2026-12-13) a reply's release evidence (`replyEntered`, the second half of
+      -- `releasedRaftMsg`, which `RawNode.Ready.spec` hands out): the sender is recorded before the step
+      -- (`PeRec`, `raft.Step`'s premise)
+      "#Hreply" ∷ replyEntered γ st ∗
       -- (2026-10-20, D22 S-c) but a snapshot's, whose abstraction is `absSnap` (`"#Hsnap"`)
       "#Hmsg" ∷ □ (∀ ty, ⌜mtypeOf st.msg.Type' = some ty⌝ -∗ ⌜ty ≠ .snap⌝ -∗
         isMessage γ (absMsg ty st.msg st.ents st.ctx)) ∗

@@ -1037,7 +1037,7 @@ def FDU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
     isDataStoreUS := isDataStoreUS c (img L)
     isDataStoreO := isDataStoreO c (img L)
     dataInvU := dataInvU c (img L)
-    backendU := backendU c (img L) p
+    backendU := fun γd bk Lk _ _ => backendU c (img L) p γd bk Lk
     backendHoU := backendHoU c (img L)
     snapU := snapU c (img L)
     openCertU := openCertU p.cl
@@ -1056,8 +1056,8 @@ def FDU (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp G
       rw [gnAt_agree hg1 hg2]
     Rm := fun _ γm => snapRmM γm
     -- (Data/K1 lead 36) M1's open needs nothing of the link
-    openLinkU := fun _ => iprop(True)
-    openLinkU_persistent := fun _ => by infer_instance
+    openLinkU := fun _ _ _ => iprop(True)
+    openLinkU_persistent := fun _ _ _ => by infer_instance
     cl := p.cl
     finU := finU p
     M := dataMU }

@@ -94,7 +94,7 @@ theorem rnFreshAllocK_holds (E : CoPset) (γn : SrvRaft) (id : w64) (x : CrashNa
     isplitr
     · iapply rnBaseRowK_none (γn.snapLoc id) v walFresh (Nat.le_refl _) rfl
     isplitr
-    · ipureintro; exact ⟨hv, fun _ _ _ hp => by simp at hp, hok, histReadsK_of_none rfl histReads_fresh⟩
+    · ipureintro; exact ⟨hv, fun _ _ _ hp => by simp at hp, hok, histReadsK_of_none rfl histReads_fresh, walBootOrAnchor_start _⟩
     isplitl [HrS]
     · ileft
       simp only [durOf]

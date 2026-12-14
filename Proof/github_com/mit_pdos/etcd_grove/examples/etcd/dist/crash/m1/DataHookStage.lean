@@ -128,4 +128,44 @@ theorem kbStageB_step_obs (c : DataNU) (γf γb : GName) (r : Option Nat) (Dl Dn
   imodintro
   iframe
 
+
+/-- I-B, I-L. A positive snapshot supplies provenance at its own index. If a write changes bytes
+there, the prior pending image has the same positive index by monotonicity, so neither file is
+a pre-image and K1 sees the same data. Both files keep their own image and membership proofs.
+Only an advance beyond the snapshot takes the independent term certificate. -/
+theorem kbStageB_step_snapshot (c : DataNU) (γc γb : GName) (j : Nat) (Dl Dn S : Data)
+    (hj : 0 < j) (hbase : j ≤ uint.nat (metaIdx Dn)) (hle : uint.nat (metaIdx Dn) ≤ uint.nat (metaIdx S)) :
+    kbStageB (GF := GF) c γc γb (some j) Dl Dn -∗ srvImageOn c.γ (metaIdx S) S -∗
+    (∃ m : Membership, confAt c.γ.cl (uint.nat (metaIdx S)) m ∗ confRowW c.γ.cl (metaIdx S) S m) -∗
+    (⌜j < uint.nat (metaIdx S)⌝ -∗ dsRt c.γ.cl none S) ==∗ kbStageB c γc γb (some j) Dn S := by
+  iintro HK #Himg Hconf Htag
+  iunfold kbStageB at HK
+  icases HK with ⟨%n, Ha, Hkb, %hpre, Hcap⟩
+  have hpS : n = 0 → preCreateB S := by
+    intro hn
+    rw [preCreateB_metaIdx (hpre hn).2] at hbase
+    exact False.elim ((Nat.not_lt_of_le hbase) hj)
+  rcases Nat.eq_or_lt_of_le (Nat.le_trans hbase hle) with he | hgt
+  · have hi : metaIdx S = metaIdx Dn := by word
+    have hz : metaIdx S ≠ W64 0 := by
+      intro h
+      rw [h] at he
+      exact (Nat.ne_of_gt hj) he
+    have hs : ¬ bkPreImageU S := fun h => hz (bkPreImageU_metaIdx h)
+    have hd : ¬ bkPreImageU Dn := fun h => hz (hi.trans (bkPreImageU_metaIdx h))
+    have heq : dataOf S = dataOf Dn := by simp [dataOf, hi, hs, hd]
+    iapply kbStageB_step_rows c γc γb (some j) Dl Dn S n hpre hpS $$ Ha Hkb Hcap [Hconf] [] %hle
+    · iunfold dbCertP
+      iframe Hconf
+      isplitr; · ileft; iexact Himg
+      iunfold dsRt; iright; iright; ipureintro; exact congrArg some he
+    iintro %hne; exact absurd heq hne
+  ihave Hrt := Htag $$ %hgt
+  ihave #Hcert : dbCertP c.γ (n < 3) none S $$ [Hconf Hrt]
+  · iunfold dbCertP
+    iframe Hconf Hrt
+    ileft; iexact Himg
+  ihave Hic := dbCertP_commitStep c.γ _ Dn S hle $$ Hcert
+  iapply kbStageB_step_at c γc γb (some j) Dl Dn S n hpre hpS $$ Ha Hkb Hcap Hic
+
 end Perennial.EtcdGrove.etcd_dist.Skel

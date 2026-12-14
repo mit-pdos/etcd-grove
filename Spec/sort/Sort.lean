@@ -108,6 +108,17 @@ abbrev sort.«Sort».spec : Prop :=
       ⌜l.Perm l' ∧ ∀ (i j : Nat) (a b : E), l'[i]? = some a → l'[j]? = some b → i < j →
         lt b a = false⌝ }}
 
+/-- **`sort.Sort(x)` of a sorter holding at most one element** (m1-adv, 2026-12-11): it calls `x.Len()` (here given
+by its triple: `n`, at most `1`, with `P` kept) and returns (`sort.go:48-55`, go1.27.3: `n := data.Len(); if n <= 1
+{ return }`), never `Less` or `Swap`. For a caller whose list is read-only (`types.URLs.Sort`, `netutil.urlsEqual`):
+`spec` needs a `Swap` that can store. -/
+abbrev sort.«Sort».specShort : Prop :=
+  ∀ (x : GoInterfaceOk) (P : IProp GF) (n : w64), sint.Z n ≤ 1 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sort ∗
+      □ ({{ P }} (App (Val #(methods x.ty go!"Len" x.v)) (Val #())) {{ RET #n; P }}) ∗ P }}
+    (App (Val (@! sort.«Sort»)) (Val #(GoInterface.ok x)))
+  {{ RET #(); P }}
+
 end spec
 
 end EtcdGrove

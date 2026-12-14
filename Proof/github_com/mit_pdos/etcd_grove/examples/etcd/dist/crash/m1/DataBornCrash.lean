@@ -6,8 +6,8 @@
 
 * `rest`: the directory crosses unchanged (`restDB_crash`); `dcur = d' = d`;
 * `ropen`, `run`: the backend's crash record `(Dl, Dn)` leaves `D' ∈ {Dl, Dn}` (`bkRecAt_crash`, `runB_crash`);
-  `dcur = daCur d Dl Dn`, `d' = daRest d Dl D'` (`dataAbsCrash_keep`: the provenance kept with the durable data, `none`
-  for the pending commit's);
+  `dcur = daCur d Dl Dn`, `d' = daRest d Dl D'` (`dataAbsCrash_keep`: the provenance kept exactly when
+  the surviving image has the durable image's K1 projection);
 * `ren j`: the rename of `<j>.snap.db` onto `db` is kept or lost whole; `dcur = d`, `d'` the directory without the
   rename (`dataAbsCrash`'s first case) or with it done (`daRestRen`, its third case).
 
@@ -231,6 +231,20 @@ theorem SDK_floor (γs γf : GName) (f j : Nat) :
     · ihave %h := monoNatLbOwn_valid γf 1 f (uint.nat x) $$ Ha Hx
       iframe Ha; ileft; ipureintro; omega
 
+
+variable [sem : go.Semantics] [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- I-B. Keep the certificate for the bytes that survived. Projection equality affects only provenance. -/
+theorem dbCertP_daRest (d : DA) (Dl Dn D' : backend.Data) (h : D' = Dl ∨ D' = Dn) (γ : SrvRaft) (o : Prop) :
+    dbCertP (GF := GF) γ o d.prov Dl ∗ dbCertP γ o d.prov Dn ∗
+      (⌜dataOf Dn ≠ dataOf Dl⌝ → dbCertP γ o none Dn) ⊢ dbCertP γ o (daRest d Dl D').prov D' := by
+  iintro ⟨#Hl, #Hn, #Hch⟩
+  rcases h with rfl | rfl
+  · simp only [daRest, ite_true]; iexact Hl
+  by_cases he : dataOf D' = dataOf Dl
+  · simp only [daRest, he, ite_true]; iexact Hn
+  simp only [daRest, ite_eq_right he]
+  iapply Hch $$ %he
 
 end cert
 
@@ -982,25 +996,14 @@ theorem bornRun_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   isplitr [HFr]
   rotate_left
   · iexact HFr
-  by_cases hDl : D' = Dl
-  · subst hDl
-    iapply restDBRP_reprov c img eqD (noRecord w') d.prov _ _ _ L' { d with db := some D', snaps := snapsKeep (S D') d.snaps } _
-      ⟨by simp [daRest, hpr.1], by simp [daRest, hpr.2], by simp [daRest], by simp [daRest]⟩ $$ HR HL
-    iintro %D %_ Hd
-    have hp' : (daRest { d with snaps := snapsKeep (S D') d.snaps } D' D').prov = d.prov := by simp [daRest]
-    rw [hp']
-    iexact Hd
-  · have hDn : D' = Dn := hD'.resolve_left hDl
-    subst hDn
-    iapply restDBRP_reprov c img eqD (noRecord w') d.prov _ _ _ L' { d with db := some D', snaps := snapsKeep (S Dl) d.snaps } _
-      ⟨by simp [daRest, hpr.1], by simp [daRest, hpr.2], by simp [daRest], by simp [daRest]⟩ $$ HR HL
-    iintro %D %hD -
-    have eD : D = D' := by simp at hD; exact hD.symm
-    subst eD
-    have hp' : (daRest { d with snaps := snapsKeep (S Dl) d.snaps } Dl D).prov = none := by simp [daRest, hDl]
-    rw [hp']
-    ihave #Hn := Hcn $$ %hDl
-    iapply (dbCertP_gen G L L' c.γ (noRecord w') none _) $$ Hn
+  iapply restDBRP_reprov c img eqD (noRecord w') d.prov _ _ _ L' { d with db := some D', snaps := snapsKeep (S Dl) d.snaps } _
+    ⟨by simp [daRest, hpr.1], by simp [daRest, hpr.2], by simp [daRest], by simp [daRest]⟩ $$ HR HL
+  iintro %D %hD -
+  have eD : D = D' := by simp at hD; exact hD.symm
+  subst D
+  iapply dbCertP_gen G L L' c.γ (noRecord w') (daRest { d with snaps := snapsKeep (S Dl) d.snaps } Dl D').prov D'
+  iapply dbCertP_daRest { d with snaps := snapsKeep (S Dl) d.snaps } Dl Dn D' hD' c.γ (noRecord w')
+  iframe HcL HcN Hcn
 
 theorem bornRun_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
     (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
@@ -1640,17 +1643,8 @@ theorem bornROpen_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
   isplitr; · ipureintro; exact ⟨hC', hmok, hac, hD', hIl, hIn⟩
   -- the file's certificate at the crash state's provenance
   ihave #Hc' : dbCertP (hG := ⟨G, atCtxD L'⟩) c.γ (noRecord w') (daRest d Dl D').prov D' $$ []
-  · by_cases hDl : D' = Dl
-    · subst hDl
-      have hp' : (daRest d D' D').prov = d.prov := by simp [daRest]
-      rw [hp']
-      iapply (dbCertP_gen G L L' c.γ (noRecord w') d.prov _) $$ HcL
-    · have hDn : D' = Dn := hD'.resolve_left hDl
-      subst hDn
-      have hp' : (daRest d Dl D').prov = none := by simp [daRest, hDl]
-      rw [hp']
-      ihave #Hn := Hcn $$ %hDl
-      iapply (dbCertP_gen G L L' c.γ (noRecord w') none _) $$ Hn
+  · iapply dbCertP_gen G L L' c.γ (noRecord w') (daRest d Dl D').prov D'
+    iapply dbCertP_daRest d Dl Dn D' hD' c.γ (noRecord w') $$ [$HcL $HcN $Hcn]
   iapply restDBRP_ofX c img eqD (noRecord w') _ (rmLawWN NR w' (daRest d Dl D')) L' (daRest d Dl D') D' hdb' _ _
   iapply restDBX_mono c img eqD L' d (daRest d Dl D') (rmLiveF WLb f) (rmLawWN NR w' (daRest d Dl D')) _ _ _ _ _ _
     ⟨by simp [daRest, hpr.1], by simp [daRest, hpr.2], by simp [daRest]⟩ $$ HX
@@ -2378,7 +2372,7 @@ theorem bornRunRen_recover (Q : OsState → OsState → Prop) (L L' : GooseLocal
   · iframe Hbit Hgd
   ihave HK := dsKBP_mono c.γ hn d.prov Dl Dn $$ HK
   iunfold dsKBP at HK
-  icases HK with ⟨%C1, #Hc1, %hI, #HcL, -, #Hcn⟩
+  icases HK with ⟨%C1, #Hc1, %hI, #HcL, #HcN, #Hcn⟩
   ihave %h0all := floor_lb_all γf f d $$ Ha Hlb0
   icases born_records L c.γsd g.γrc γf WLb d A2 SD f (gnAtB_rcAtF hg) hSD $$ HSD Ha Hrow
       with ⟨Ha, Hrow, %h2⟩
@@ -2434,14 +2428,8 @@ theorem bornRunRen_recover (Q : OsState → OsState → Prop) (L L' : GooseLocal
   ihave #Hdc : dbCertP (hG := ⟨G, atCtxD L'⟩) c.γ (noRecord w') d'.prov D' $$ []
   · iapply dbCertP_gen G L L' c.γ (noRecord w') d'.prov D'
     rcases hout with ⟨-, -, hD', rfl⟩ | ⟨-, -, rfl, rfl⟩
-    · by_cases he : D' = Dl
-      · subst D'
-        simp [daRest]
-        iexact HcL
-      obtain rfl := hD'.resolve_left he
-      ihave #Hneq := Hcn $$ %he
-      simp [daRest, he]
-      iexact Hneq
+    · iapply dbCertP_daRest d0 Dl Dn D' hD' c.γ (noRecord w')
+      iframe HcL HcN Hcn
     · simp only [daRestRen]
       iapply dbCertP_mono c.γ (o := False) (o' := noRecord w') False.elim _ _
       iapply (dbCertP_false c.γ (o := False) id _ _).2 $$ Hcs

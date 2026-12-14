@@ -355,7 +355,8 @@ theorem mvccImage_snapshot.law_holds : mvccImage_snapshot.law (GF := GF) := by
   imod Hst with ⟨%σ, %bb, HΦσ, HFR, %Hreach⟩
   -- the snapshot, the frozen writer's state lent to the observation
   iapply wp_fupd
-  iapply (hSnap d.γB d.P (lateW d.gx) Pk (fun _ => iprop(True)) d.be qo
+  icases Hbk with ⟨%PrB, #Hbk⟩
+  iapply (hSnap d.γB d.P (lateW d.gx) Pk PrB d.be qo
     iprop(R ∗ snapFrozen s s' ((γ : StoreNames).withPhys p) σ bb)
     (fun vd dd r v => Q dd r ∧ bb = true ∧ snapObsOk σ.log σ.crev vd v)) $$ [Ho Hwb Htok Hrd HR HFR]
   · iframe Hpkg Hbk Ho Hwb Htok Hrd HR HFR

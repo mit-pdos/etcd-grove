@@ -60,24 +60,28 @@ theorem boot_storageM
     (bk : mvcc.KBReal) (Pk : backend.BNames → IProp GF) (D : backend.Data)
     (E₁ : apply.AEnv GF) (γbe : GName)
     (hbp : mvcc.bridgeParams bk.P) (hlp : mvcc.leaseParams bk.P) (hcm : bk.cm = true)
-    (hk : ∀ k, backend.dget D mvcc.keyName k = none) (hnc : mvcc.noCmpData D) (t : Option Fs.Ino) :
-    backend.newPostKM bk.γB bk.P (fun _ => mvcc.api.mvccW bk.gx) Pk (bootLeft N) bk.be D t ∗
-      mvcc.api.mvccWReg bk.gx ∗ □ (∀ (γ' : backend.BNames) (b' : Loc), mvcc.keySized γ' bk.P b') ∗
+    (hk : ∀ k, backend.dget D mvcc.keyName k = none) (hnc : mvcc.noCmpData D) (t : Option Fs.Ino)
+    -- (I-B, I-L; D67 lead 14, G1) the installed batch-lock resource and hook certificate, kept
+    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : backend.BNames → backend.Data → IProp GF := fun _ _ => iprop(True)) :
+    backend.newPostKM bk.γB bk.P (fun _ => mvcc.api.mvccW bk.gx) Pk (bootLeft N) bk.be D t Pr Hk ∗
+      mvcc.api.mvccWReg bk.gx ∗ mvcc.rbUpdAll (Pr bk.γB) ∗ □ (∀ (γ' : backend.BNames) (b' : Loc), mvcc.keySized γ' bk.P b') ∗
       dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey bk) ⊢ |={⊤}=>
     ∃ γp : WTNames,
       □ (∀ E : apply.AEnv GF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) ∗ srvWTAt γp.cnt (W64 0) ∗
       dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗ srvWTStockInv γp.cnt bk ∗
       mvcc.api.mvccStorageFor (mvcc.api.etcdStorage bk) (Pk bk.γB) mvcc.api.mvccStart.log
         mvcc.api.mvccStart.crev false ∗
-      backend.isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pk bk.γB) iprop(True) bk.be ∗
-      backend.isStopChansM bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be t ∗
+      backend.isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pk bk.γB) iprop(True) bk.be (Pr bk.γB)
+        (Hk bk.γB) ∗
+      backend.isStopChansM bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be t (Pr bk.γB) ∗
       backend.plHook bk.γB func.nil ∗ backend.rbOwn bk.γB (backend.rbData bk.P D) ∗
       backend.bkRPool bk.γB bk.P bk.be ∗ backend.bOpen bk.γB backend.rdOpen ∗
       (backend.rdAuth bk.γB bk.P bk.be ∗ backend.rbClaimToks bk.γB bk.P (fun _ => True)) ∗
       backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk ∗
       -- (claim tie step 4, G1(a) part 2) the client's half of the open-value keys' flag, with the open's record
       backend.okCl bk.γB bk.P D := by
-  iintro ⟨Hnew, Hreg, #Hsz, Hq⟩
+  iintro ⟨Hnew, Hreg, #HU, #Hsz, Hq⟩
   iunfold backend.newPostKM at Hnew
   icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok, HnOk⟩
   iunfold bootLeft at HK
@@ -114,14 +118,14 @@ theorem boot_storageM
   -- the storage, over the fresh data
   imod (hfresh D hk hnc.1 hnc.2) with #Him
   ihave HPKP : backend.newPostKPM d0.γB d0.P (fun _ => mvcc.api.mvccW d0.gx) Pk
-      (fun _ => iprop(True)) d0.be D t $$ [HnV HnH HnRB HnPool HnRA HnRT HnDl HnFk HnSr]
+      (fun _ => iprop(True)) d0.be D t Pr Hk $$ [HnV HnH HnRB HnPool HnRA HnRT HnDl HnFk HnSr]
   · unfold backend.newPostKPM
     iframe HnB HnSC HnV HnH HnRB HnPool HnRA HnRT HnDl HnFk HnSr
-  imod (hopen d0 Pk (fun _ => iprop(True)) D mvcc.api.mvccStart.log mvcc.api.mvccStart.crev false t
+  imod (hopen d0 Pk (fun _ => iprop(True)) D mvcc.api.mvccStart.log mvcc.api.mvccStart.crev false t Pr Hk
       hbp hlp hcm) $$ [Hsz Him HPKP Hreg Hwa Hwb Hsup Hos]
     with ⟨Hsto, Hrest, HrtA, HrtX⟩
   · rw [mvcc.api.etcdStorage_rest]
-    iframe Hsz Him HPKP Hreg Hsup Hos
+    iframe Hsz Him HPKP Hreg HU Hsup Hos
     unfold backend.wbTok
     iframe Hwa Hwb
   ihave ⟨-, -, HnH, HnRB, #HnPool, HnRA⟩ := hrest d0.γB d0.P _ d0.be D t $$ Hrest
@@ -161,7 +165,13 @@ theorem boot_storageM_none
       backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk ∗
       -- (claim tie step 4, G1(a) part 2) the client's half of the open-value keys' flag, with the open's record
       backend.okCl bk.γB bk.P D :=
-  boot_storageM hfresh hopen hrest hT N hrb bk Pk D E₁ γbe hbp hlp hcm hk hnc none
+  by
+    iintro ⟨Hnew, Hreg, #Hsz, Hq⟩
+    ihave #HU := mvcc.rbUpdAll_true (GF := GF)
+    iapply (boot_storageM hfresh hopen hrest hT N hrb bk Pk D E₁ γbe hbp hlp hcm hk hnc none)
+    isplitl [Hnew]
+    · iExactEq Hnew; rfl
+    iframe Hreg HU Hsz Hq
 
 /-- **`boot_storageR` at the mode tag `t`**: `bootNewPoolM … t` in, the stop channels at `t` out. -/
 theorem boot_storageRM
@@ -228,11 +238,12 @@ theorem boot_storageRM
       (fun _ => iprop(True)) d0.be D t $$ [HnV HnH HnRB HnPool HnRA HnRT HnDl HnFk HnSr]
   · unfold backend.newPostKPM
     iframe HnB HnSC HnV HnH HnRB HnPool HnRA HnRT HnDl HnFk HnSr
-  imod (hopen d0 Pk (fun _ => iprop(True)) D L c u t
+  imod (hopen d0 Pk (fun _ => iprop(True)) D L c u t (fun _ _ => iprop(True)) (fun _ _ => iprop(True))
       hbp hlp hcm) $$ [Hsz Him HPKP Hreg Hwa Hwb Hsup Hos]
     with ⟨Hsto, Hrest, HrtA, HrtX⟩
   · rw [mvcc.api.etcdStorage_rest]
-    iframe Hsz Him HPKP Hreg Hsup Hos
+    ihave #HU := mvcc.rbUpdAll_true (GF := GF)
+    iframe Hsz Him HPKP Hreg HU Hsup Hos
     unfold backend.wbTok
     iframe Hwa Hwb
   ihave ⟨-, -, HnH, HnRB, #HnPool, HnRA⟩ := hrest d0.γB d0.P _ d0.be D t $$ Hrest

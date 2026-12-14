@@ -27,11 +27,13 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 config `Restore` builds.) -/
 abbrev confchange.Changer.makeVoter.spec : Prop :=
   ∀ (p cfgp trk : Loc) (chg : confchange.Changer) (base : GMap w64 tracker.Progress)
-    (s : CCState) (id : w64) (dq : DFrac),
+    (s : CCState) (id : w64) (dq : DFrac) (A : w64 → Prop),
+  -- (2026-12-13, W02 `hBF` stage 3) a fresh `Progress` (an untracked id) meets `A`
+  (id ∉ s.prs → A id) →
   (0 ≤ sint.Z chg.Tracker'.MaxInflight' ∧ sint.Z chg.Tracker'.MaxInflight' < 2 ^ 62) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗ ownWork chg base cfgp trk s }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.confchange ∗ p ↦{dq} chg ∗ ownWork chg base cfgp trk s A }}
     (App (App (App (Val (p @!! go.GoType.PointerType confchange.Changer.ty @!! go!"makeVoter")) (Val #cfgp)) (Val #trk)) (Val #id))
-  {{ RET #(); p ↦{dq} chg ∗ ownWork chg base cfgp trk (makeVoterM id s) }}
+  {{ RET #(); p ↦{dq} chg ∗ ownWork chg base cfgp trk (makeVoterM id s) A }}
 
 end spec
 

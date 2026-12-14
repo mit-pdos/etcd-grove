@@ -215,7 +215,7 @@ message's ownership and raft's certificate (`isRaftMsg`), each one's facts (`Dra
 def drainMsgsB1 (γ : AntNames) (j : Fin γ.R.N) (I : DrainIterB1) : IProp GF :=
   iprop(I.rd.Messages' ↦* I.ms.map QMsg.loc ∗ ownSliceCap Loc I.rd.Messages' (DFrac.own 1) ∗
     ([∗list] q ∈ I.ms, msgOwnZ false q.loc (readyDq q.st) q.st) ∗
-    ([∗list] q ∈ I.ms, isRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st) ∗
+    ([∗list] q ∈ I.ms, releasedRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st) ∗
     ⌜∀ q ∈ I.ms, DrainMsgOkB1 γ.R I.rs.tc q⌝)
 
 /-- **The `Ready`'s messages after the send loop**: the slice, each message frozen (`msgPtsC`, what

@@ -377,7 +377,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         subst HSS
         iunfold rnBootWal at Hwal
         icases Hwal with ⟨⟨%γsh, %γwa, %md, %krd, Hwr, #Hacc⟩, %Hvw, #Hwc, #Hwl0, #Hwd⟩
-        imod hRestartAlloc γr cv.ID' x sdK hw σ S' _ γsh γwa md iprop(True) krd Hvw $$ Hwr Hacc [] Hwc Hwd Hwl0 Hrst
+        imod hRestartAlloc γr cv.ID' x sdK hw σ S' _ γsh γwa md iprop(True) krd Hvw Hboot $$ Hwr Hacc [] Hwc Hwd Hwl0 Hrst
           with ⟨%νk, %Hνk, #Hdur, Hwv, Hwst, Hwap, #Hwlb, -, Hwtk⟩
         · imodintro; itrivial
         -- (I-W; v6 §2.2 step 2 phase 2) the boot-bit guard, `True` here

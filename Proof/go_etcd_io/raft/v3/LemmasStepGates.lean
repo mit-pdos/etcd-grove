@@ -269,6 +269,26 @@ theorem XtRec.of_lt {id : w64} {m : MessageM} {s : NState} (h : s.lt = W64 0)
 theorem XtRec.of_self {id : w64} {m : MessageM} {s : NState} (h : m.From' = id) :
     ¬ XtRec id m s := fun h' => h'.2.1 h
 
+/-- I-R. (W02 `hBF`, stage 2) **A reply's sender recorded** (`raft.Step.spec`'s last premise): a
+`MsgAppResp` or `MsgHeartbeatResp` from another node has its sender in `NGhost.pe` (whose evidence `xfW`'s
+`peW` keeps). The network caller records it before the step, from the message's `replyEntered`
+(`ownStepGhost_pe_record`, `ownRaftPhysC_pe_record`); a local message is another type or the node's own
+(`appendEntry`'s self-acknowledgement). What `stepLeader` reads to set the sender's `active` flag. -/
+def PeRec (id : w64) (m : MessageM) (s : NState) : Prop :=
+  m.Type' = MsgAppResp ∨ m.Type' = MsgHeartbeatResp → m.From' ≠ id → (s.gh.pe !! m.From').isSome = true
+
+theorem PeRec.of_ne {id : w64} {m : MessageM} {s : NState} (h1 : m.Type' ≠ MsgAppResp)
+    (h2 : m.Type' ≠ MsgHeartbeatResp) : PeRec id m s := fun h => absurd h (by rintro (h | h) <;> contradiction)
+
+theorem PeRec.of_self {id : w64} {m : MessageM} {s : NState} (h : m.From' = id) : PeRec id m s :=
+  fun _ h' => absurd h h'
+
+/-- The record itself: the sender inserted. -/
+theorem PeRec.insert_from {id : w64} {m : MessageM} {s : NState} :
+    PeRec id m { s with gh := { s.gh with pe := insert m.From' s.gh.pe } } := fun _ _ => by
+  show ((<[m.From' := ()]> s.gh.pe) !! m.From').isSome = true
+  rw [GMap.lookup_insert]; rfl
+
 /-- (option (b)) `StepEnd`'s `gated` premise (`¬ XtRec`), at a reader's site: a hypothesis, or by the
 message type facts in the context (any type but `MsgAppResp`, its constants decided), or a traced
 node (`s.gh.tr ≠ none`), or no transferee (`s.lt = 0`): a reader writes `h hty (by xtrec_tac)`. -/

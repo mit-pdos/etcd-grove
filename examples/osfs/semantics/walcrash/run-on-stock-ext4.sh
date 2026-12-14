@@ -1,18 +1,18 @@
 #!/bin/bash
 # Run walcrash's scenarios (main.go, ../doc.go "etcd's first start over a crashed WAL") on filesystems
-# of the target configuration C, made by notes/axiom-review/fs-config/mkfs-mount.sh on loop devices
+# of the target stock-ext4 configuration, made by notes/axiom-review/fs-config/mkfs-mount.sh on loop devices
 # and checked by its check.sh. Each scenario prints its steps' output and a verdict line.
 #
 # Crashes: K = a process kill (SIGKILL by `walcrash trace`, the page cache kept); P0 = a power loss
 # with the journal held (mount commit=300; the image copied while the process is stopped in the
 # window: what ext4 had committed before the window's rename, and nothing after it); P1 = a power
 # loss after a journal commit in the window (mount commit=1; the image copied 3 s into the stop).
-# A power-loss image is recovered by a kernel mount (c_recover, as a boot) before the restart.
+# A power-loss image is recovered by a kernel mount (stock_recover, as a boot) before the restart.
 #
-# Needs: sudo, loop devices, go (the pinned go1.27.3). Usage: run-on-c.sh WORKDIR
-# NOLOOP=1 run-on-c.sh WORKDIR: where no loop device can be made, runs only the kill variants (K,
+# Needs: sudo, loop devices, go (the pinned go1.27.3). Usage: run-on-stock-ext4.sh WORKDIR
+# NOLOOP=1 run-on-stock-ext4.sh WORKDIR: where no loop device can be made, runs only the kill variants (K,
 # wn1, wt1) in WORKDIR's own filesystem, after check.sh on it; a run whose check fails is NOT a
-# measurement on C (its verdicts say so), only a preliminary one.
+# measurement on the stock-ext4 configuration (its verdicts say so), only a preliminary one.
 set -u
 H=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$H/../../../.." && pwd)
@@ -26,20 +26,20 @@ echo "host: $(uname -r), $(go version 2>/dev/null | awk '{print $3}')"
 N=0
 ONC=yes
 if [ "${NOLOOP:-}" = 1 ]; then
-  c_check "$(findmnt -no TARGET -T "$D")" | sed 's/^/  /'
-  [ "${PIPESTATUS[0]}" = 0 ] || { ONC=NO; echo "WARNING: $D is not checked C: a preliminary run, not a measurement on C"; }
+  stock_check "$(findmnt -no TARGET -T "$D")" | sed 's/^/  /'
+  [ "${PIPESTATUS[0]}" = 0 ] || { ONC=NO; echo "WARNING: $D is not a checked stock-ext4 file system: a preliminary run, not a measurement on the stock-ext4 configuration"; }
 fi
-newfs() { # newfs NAME MOUNTOPTS: a fresh C filesystem mounted at $D/NAME.mnt; sets IMG, DEV, M
+newfs() { # newfs NAME MOUNTOPTS: a fresh stock-ext4 filesystem mounted at $D/NAME.mnt; sets IMG, DEV, M
   if [ "${NOLOOP:-}" = 1 ]; then M=$D/$1.dir; rm -rf "$M"; mkdir -p "$M"; return; fi
   IMG=$D/$1.img; M=$D/$1.mnt
   sudo umount "$M" 2>/dev/null
-  DEV=$(c_mkfs "$IMG"); c_mount "$DEV" "$M" "$2"
-  c_check "$M" | sed 's/^/  /'; [ "${PIPESTATUS[0]}" = 0 ] || { echo "not C: stop"; exit 1; }
+  DEV=$(stock_mkfs "$IMG"); stock_mount "$DEV" "$M" "$2"
+  stock_check "$M" | sed 's/^/  /'; [ "${PIPESTATUS[0]}" = 0 ] || { echo "not the stock-ext4 configuration: stop"; exit 1; }
 }
 dropfs() { [ "${NOLOOP:-}" = 1 ] && return; sudo umount "$M"; sudo losetup -d "$DEV"; }
 crashfs() { # after a P run: unmount the live fs, recover the copied image, mount it at $M
   dropfs
-  DEV=$(sudo losetup --find --show "$IMG.crash"); c_recover "$DEV"; c_mount "$DEV" "$M" ""
+  DEV=$(sudo losetup --find --show "$IMG.crash"); stock_recover "$DEV"; stock_mount "$DEV" "$M" ""
 }
 filt() { grep -v bcrypt; }
 
@@ -55,9 +55,9 @@ restart_check() { # restart_check LABEL: restart on $M/d, compare with the refer
   "$W" inspect "$M/d" > "$D/$1.after"
   if grep -q '^branch=fresh$' "$D/$1.restart" && ! grep -q '^branch=restart$' "$D/$1.restart" &&
      diff "$D/ref.txt" "$D/$1.after" > "$D/$1.diff"; then
-    echo "VERDICT (on C: $ONC) $1: PASS (fresh branch; final state equals a fresh start's)"
+    echo "VERDICT (on the stock-ext4 configuration: $ONC) $1: PASS (fresh branch; final state equals a fresh start's)"
   else
-    echo "VERDICT (on C: $ONC) $1: FAIL"; sed 's/^/    /' "$D/$1.after"; sed 's/^/    diff: /' "$D/$1.diff"
+    echo "VERDICT (on the stock-ext4 configuration: $ONC) $1: FAIL"; sed 's/^/    /' "$D/$1.after"; sed 's/^/    diff: /' "$D/$1.diff"
   fi
 }
 
@@ -100,9 +100,9 @@ echo "  -- restart (NewServer)"; "$W" newserver "$M/d" 2>&1 | filt | tee "$D/wn1
 "$W" inspect "$M/d" > "$D/wn1.after"; sed 's/^/    /' "$D/wn1.after"
 if grep -q '^exist(wal)=false$' "$D/wn1.restart" && ! grep -q removeBackendDurably "$D/wn1.restart" &&
    grep -q '^branch=fresh$' "$D/wn1.restart" && grep -Eq '^bucket key +keys=[1-9]' "$D/wn1.after"; then
-  echo "VERDICT (on C: $ONC) wn1: COUNTEREXAMPLE REPRODUCED (Exist false, backend kept, Key bucket non-empty after a fresh-branch start)"
+  echo "VERDICT (on the stock-ext4 configuration: $ONC) wn1: COUNTEREXAMPLE REPRODUCED (Exist false, backend kept, Key bucket non-empty after a fresh-branch start)"
 else
-  echo "VERDICT (on C: $ONC) wn1: NOT REPRODUCED"
+  echo "VERDICT (on the stock-ext4 configuration: $ONC) wn1: NOT REPRODUCED"
 fi
 dropfs
 
@@ -117,8 +117,8 @@ echo "  -- restart (NewServer)"
 "$W" newserver "$M/d" > "$D/wt1.restart" 2>&1; st=$?
 filt < "$D/wt1.restart" | grep -v '^\s' | head -12 | sed 's/^/    /'; echo "    exit status $st"
 if grep -q 'holds saved state; keeping it' "$D/wt1.restart" && grep -q 'failed to recover v3 backend from snapshot' "$D/wt1.restart" && [ $st = 2 ]; then
-  echo "VERDICT (on C: $ONC) wt1: COUNTEREXAMPLE REPRODUCED (WAL kept, restart branch, RecoverSnapshotBackend error, Logger.Panic)"
+  echo "VERDICT (on the stock-ext4 configuration: $ONC) wt1: COUNTEREXAMPLE REPRODUCED (WAL kept, restart branch, RecoverSnapshotBackend error, Logger.Panic)"
 else
-  echo "VERDICT (on C: $ONC) wt1: NOT REPRODUCED"
+  echo "VERDICT (on the stock-ext4 configuration: $ONC) wt1: NOT REPRODUCED"
 fi
 dropfs

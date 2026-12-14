@@ -551,6 +551,13 @@ section api
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
+/-- I-R. This node was the destination of a snapshot message in boot mode. -/
+@[no_expose] def nodeSnapStepped (γ : Cluster) (id : w64) (b : Bool) : IProp GF :=
+  snapStepped γ.raft id b
+
+instance (γ : Cluster) (id : w64) (b : Bool) : Persistent (nodeSnapStepped (GF := GF) γ id b) := by
+  unfold nodeSnapStepped; infer_instance
+
 /-- I-R. Opaque cluster projection of the entered certificate. -/
 @[no_expose] def enteredByCluster (γ : Cluster) (id : w64) : IProp GF := enteredPositive γ.raft id
 
@@ -563,6 +570,40 @@ destination (`sentMsg_peer`); a fixed configuration turns it into `enteredByClus
 
 instance (γ : Cluster) (k : w64) : Persistent (nodePeerEvidence (GF := GF) γ k) := by
   unfold nodePeerEvidence; infer_instance
+
+/-- I-R. (W02 `hBF`, stage 4, 2026-12-13) **A sent `MsgSnap`'s destination is a peer**: in a bootstrapped
+cluster, its sender's evidence of the destination (`nodePeerEvidence`), recorded when the sender's tracker
+saw the peer active (`maybeSendSnapshot`'s `pr.RecentActive`, `NGhost.pe`) and handed out with the
+message by its `Ready` (`wirePeer`). -/
+theorem sentMsg_peer (γ : Cluster) (N : Namespace) (src : w64) (st : MsgSt) :
+    sentMsg (GF := GF) γ N src st ⊢
+      □ (⌜0 < γ.bootLen ∧ st.msg.Type' = MsgSnap⌝ -∗ nodePeerEvidence γ st.msg.To') := by
+  unfold sentMsg nodePeerEvidence Cluster.bootLen
+  iintro Hs
+  iunfold ApiImpl.sentMsg at Hs
+  icases Hs with ⟨-, -, -, -, -, -, -, #Hw⟩
+  iunfold wirePeer at Hw
+  iintro !> %h
+  iapply Hw $$ %(And.intro (List.ne_nil_of_length_pos h.1) h.2)
+
+theorem nodeSnapStepped_none (γ : Cluster) (id : w64) :
+    ⊢ nodeSnapStepped (GF := GF) γ id false := by
+  unfold nodeSnapStepped; iapply snapStepped_none
+
+theorem nodeSnapStepped_entered (γ : Cluster) (id : w64) (hb : 0 < γ.bootLen) :
+    nodeSnapStepped (GF := GF) γ id true ⊢ enteredByCluster γ id := by
+  unfold nodeSnapStepped snapStepped enteredByCluster
+  unfold Cluster.bootLen at hb
+  iintro #Hs
+  iapply Hs $$ %(And.intro (List.ne_nil_of_length_pos hb) rfl)
+
+/-- (W02 `hBF`) The receiver's certificate from a conditional entered certificate (`srv_snapStepped_of_peer`). -/
+theorem nodeSnapStepped_intro (γ : Cluster) (id : w64) (b : Bool) :
+    □ (⌜0 < γ.bootLen ∧ b = true⌝ -∗ enteredByCluster γ id) ⊢ nodeSnapStepped (GF := GF) γ id b := by
+  unfold nodeSnapStepped snapStepped enteredByCluster
+  unfold Cluster.bootLen
+  iintro #H !> %h
+  iapply H $$ %(And.intro (Nat.pos_of_ne_zero (fun h0 => h.1 (List.eq_nil_of_length_eq_zero h0))) h.2)
 
 /-- (open) **A snapshot of index `i` local to the node `id`** (2026-11-01, J8a; raft's `snapLocal`):
 with a directory (`Cluster.snapLoc γ id = some γd`) the index saved there (`nodeSnapLocal_of_elem`,
@@ -685,7 +726,7 @@ theorem stepIn_intro (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (src :
     -- but a `MsgSnap`
     c.model = ⟨st.msg, st.ents, st.snap, st.ctx, []⟩ → c.csUfNil →
     (∀ b, γ.maxData = some b → st.msg.Type' ≠ MsgSnap → msgSizeOk c) →
-    sentMsg (GF := GF) γ N src st ∗
+    sentMsg (GF := GF) γ N src st ∗ nodeSnapStepped γ id (decide (st.msg.Type' = MsgSnap)) ∗
       msgPtsCC ml (DFrac.own 1) (DFrac.own 1) true c ∗
       msgCredits γ N st ∗ snapLocalMsg γ id st ∗
       -- (2026-11-12, trace-check implementation step 1: the design's F2) the message's token
@@ -693,7 +734,7 @@ theorem stepIn_intro (γ : Cluster) (N : Namespace) (id : w64) (ml : Loc) (src :
       sentTok γ st ⊢
     |==> stepIn γ N id ml := by
   intro H3 Hc Hcs Hsz
-  unfold sentMsg msgCredits stepIn snapLocalMsg sentTok
+  unfold sentMsg msgCredits stepIn snapLocalMsg sentTok nodeSnapStepped
   unfold Cluster.maxData at Hsz
   exact ApiImpl.stepIn_intro_impl γ N id ml src st c H3 Hc Hcs Hsz
 
@@ -756,6 +797,19 @@ hold for a restart (`RestartNode`'s update reads it), which only the client's *e
 `joinAuth_join`). -/
 @[no_expose] def raftState (γ : Cluster) (id : w64) (S : RaftState) : IProp GF :=
   ApiImpl.raftStateU γ id S
+
+open Iris.ProofMode in
+theorem raftState_enteredPositive (γ : Cluster) (id : w64) (S : RaftState) :
+    ⊢ raftState (GF := GF) γ id S -∗ enteredByCluster γ id -∗ ⌜0 < uint.Z S.term⌝ := by
+  iintro H #Hp
+  iunfold raftState at H
+  iunfold ApiImpl.raftStateU at H
+  icases H with ⟨H, -, -⟩
+  iunfold enteredByCluster at Hp
+  iunfold enteredPositive at Hp
+  icases Hp with ⟨%t, %x, %ht, #Hf⟩
+  ihave %hle := ownDurGhost_campFrag_term γ.raft id t x S $$ H Hf
+  ipureintro; exact Int.lt_of_lt_of_le ht hle
 
 /-- **No node of `id` runs** (exclusive): what `RestartNode`/`StartNode` take and `node.Stop`
 gives back, so that at most one node of an id runs at a time. Allocation gives it. -/
@@ -930,7 +984,7 @@ def readySnap (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready) (st : NodeD
       nodeAppliedLb γ st.key (uint.nat l.snap.Metadata'.Index') ∗
       nodeCommitLb γ st.key (uint.nat l.snap.Metadata'.Index') ∗
       -- (2026-11-01, J8a) the snapshot local to the node: one it was stepped (`snapLocalMsg`)
-      (nodeSnapLocal γ id l.snap.Metadata'.Index' ∗ nodeRestoreSource γ id (snapId l.snap)) ∗
+      (nodeSnapLocal γ id l.snap.Metadata'.Index' ∗ nodeRestoreSource γ id (snapId l.snap) ∗ nodeSnapStepped γ id true) ∗
       -- (2026-11-01, J8b) past the bootstrap log (`Cluster.bootLen`): `restore` takes only an index
       -- above the commit index, which starts at the bootstrap log's length
       ⌜(γ.bootLen : Int) < uint.Z l.snap.Metadata'.Index'⌝ ∗
@@ -1406,6 +1460,15 @@ theorem readySnap_bootLen (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready)
   iintro ⟨-, -, -, -, -, -, -, -, %H, -⟩
   ipureintro
   exact H
+
+theorem readySnap_entered (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready)
+    (st : NodeDriverState) (ce : List LogEntry) (es : List EntryM) (l : SnapLoan) (hb : 0 < γ.bootLen) :
+    readySnap (GF := GF) γ N id rd st ce es (some l) ⊢
+      enteredByCluster γ id ∗ readySnap γ N id rd st ce es (some l) := by
+  refine (persistent_entails_left ?_).trans sep_comm.1
+  unfold readySnap
+  iintro ⟨-, -, -, -, -, -, -, ⟨-, -, #H⟩, -⟩
+  iapply nodeSnapStepped_entered γ id hb $$ H
 
 /-- (auth-lease S4, 2026-11-16, L-r3) **A snapshot `Ready` only outside the no-snapshot mode**
 (`readySnap`'s mode fact). -/

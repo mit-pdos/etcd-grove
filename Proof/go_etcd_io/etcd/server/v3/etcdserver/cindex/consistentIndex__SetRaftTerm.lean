@@ -35,10 +35,13 @@ theorem consistentIndex.SetRaftTerm.wp_proof :
   (try wp_auto)
   wp_apply sync.Mutex.wp_Lock $$ [$Hpmu] as ⟨Hlocked, HL⟩
   iunfold ciPairInv at HL
-  icases HL with ⟨%kl, %tl, %rtl, Hpk, Hterm, Hrtf, Hrtg, #HP⟩
+  icases HL with ⟨%kl, %tl, %rtl, Hpk, Hterm, Hrtf, Hrtg, #HP, -⟩
   iunfold ciRaftTerm at Hrt
+  icases Hrt with ⟨Hrt, Hrs⟩
   icombine Hrt Hrtg gives %Heqr
   obtain ⟨_, rfl⟩ := Heqr
+  -- (I-CU; W68) the history cell follows the raised term
+  imod rs_raise γ.rs rt r ⊤ $$ Hrs with ⟨Hrs, #HrsP⟩
   -- raise the field and both halves of its mirror to `rtMax rt r`
   imod ghostVar_update_halves (rtMax rt r) $$ Hrt Hrtg with ⟨Hrt, Hrtg⟩
   ihave #HP' : iprop(⌜kl = W64 0⌝ ∨ □ P kl tl (rtMax rt r)) $$ [HP]
@@ -52,19 +55,19 @@ theorem consistentIndex.SetRaftTerm.wp_proof :
 
     rw [hm]
     wp_apply sync.Mutex.wp_Unlock $$ [$Hpmu $Hlocked Hpk Hterm Hrtf Hrtg]
-    · inext; iunfold ciPairInv; iexists kl, tl, r; iframe Hpk Hterm Hrtf Hrtg HP'
+    · inext; iunfold ciPairInv; iexists kl, tl, r; iframe Hpk Hterm Hrtf Hrtg HP' HrsP
     iapply HΦ
     iunfold ciRaftTerm
-    iexact Hrt
+    iframe Hrt Hrs
   · (try wp_auto)
     have hm : rtMax rt r = rt := by unfold rtMax; rw [if_neg (by word)]
 
     rw [hm]
     wp_apply sync.Mutex.wp_Unlock $$ [$Hpmu $Hlocked Hpk Hterm Hrtf Hrtg]
-    · inext; iunfold ciPairInv; iexists kl, tl, rt; iframe Hpk Hterm Hrtf Hrtg HP'
+    · inext; iunfold ciPairInv; iexists kl, tl, rt; iframe Hpk Hterm Hrtf Hrtg HP' HrsP
     iapply HΦ
     iunfold ciRaftTerm
-    iexact Hrt
+    iframe Hrt Hrs
 
 end proof
 

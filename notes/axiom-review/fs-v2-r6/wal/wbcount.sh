@@ -1,5 +1,5 @@
 #!/bin/bash
-# fs-v2-r6 wal: count writes into a folio under writeback (wb.bt) on a C filesystem (no log):
+# fs-v2-r6 wal: count writes into a folio under writeback (wb.bt) on a stock-ext4 filesystem (no log):
 # the positive control (../e2e's tearw writers, which rewrite a page without syncing) and the WAL
 # (walw writers, with RESTART as run.sh), each beside a tight sync_file_range syncer.
 # Usage: wbcount.sh WORKDIR SECS tearw|walw [NW]     Env: RESTART=0, RGAP=0, MINB=50, MAXB=6000
@@ -11,8 +11,8 @@ MINB=${MINB:-50}; MAXB=${MAXB:-6000}
 mkdir -p "$D"; sudo umount "$D/mnt" 2>/dev/null
 (cd "$H/walw" && GOTOOLCHAIN=go1.27.3 go build -o "$D/walw" .) || exit 1
 (cd "$H/../e2e" && GOTOOLCHAIN=go1.27.3 go build -o "$D/tearw" tearw.go) || exit 1
-L=$(c_mkfs "$D/c.img" 16G)
-c_mount "$L" "$D/mnt"; c_check "$D/mnt" || exit 1
+L=$(stock_mkfs "$D/c.img" 16G)
+stock_mount "$L" "$D/mnt"; stock_check "$D/mnt" || exit 1
 sudo bpftrace -q "$H/wb.bt" "$WHO" > "$D/wb.out" 2>&1 &
 BT=$!; sleep 4
 PIDS=""

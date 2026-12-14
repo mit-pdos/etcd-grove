@@ -684,9 +684,12 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
                 iframe Hsrv Hka Hmimg
                 ipureintro; exact Hst3.1
               imod Hmi with ⟨Hka, #Himg⟩
+              -- (W02 `hBF`) the destination entered: the sender's evidence on the server's fixed cluster
+              imod srv_snapStepped_of_sent γr.raft γn.id
+                { sm with snap := some (memSnapMade ai' at' c []) } Hty $$ Hrli' Hsm' with #Hstp
               imod srvMerged_bundle γr.raft.raft m rc sm γn.id c ai' at' D Hty
-                $$ [Hml HszC Hsm' Hrs Himg] with Hbun
-              · iframe Hml HszC Hsm' Hrs Himg
+                $$ [Hml HszC Hsm' Hstp Hrs Himg] with Hbun
+              · iframe Hml HszC Hsm' Hstp Hrs Himg
               (try wp_auto)
               wp_apply (hSMS s mg m rc sv.lg sv.memberID stg tr γN SN TSN lid) $$ [Hgr Hlr Hbun]
                 as ⟨Hgr, Hlr⟩
@@ -805,9 +808,12 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
                   iframe Hsrv Hka Hmimg
                   ipureintro; exact Hst3.1
                 imod Hmi with ⟨Hka, #Himg⟩
+                -- (W02 `hBF`) the destination entered: the sender's evidence on the server's fixed cluster
+                imod srv_snapStepped_of_sent γr.raft γn.id
+                  { sm with snap := some (memSnapMade (ciEff γ st''.k) durableTerm c []) } Hty $$ Hrli' Hsent with #Hstp
                 imod srvMerged_bundle γr.raft.raft m rc sm γn.id c (ciEff γ st''.k) durableTerm D Hty
-                  $$ [Hml HszC Hsent Hrs Himg] with Hbun
-                · iframe Hml HszC Hsent Hrs Himg
+                  $$ [Hml HszC Hsent Hstp Hrs Himg] with Hbun
+                · iframe Hml HszC Hsent Hstp Hrs Himg
                 (try wp_auto)
                 wp_apply (hSMS s mg m rc sv.lg sv.memberID stg tr γN SN TSN lid) $$ [Hgr Hlr Hbun] as ⟨Hgr, Hlr⟩
                 · iframe #; iframe Hgr Hlr; rw [HγN]; iframe Hbun

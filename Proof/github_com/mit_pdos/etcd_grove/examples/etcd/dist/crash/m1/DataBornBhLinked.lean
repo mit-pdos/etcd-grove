@@ -923,7 +923,7 @@ theorem walU_backendHard_FDB
   obtain ⟨L1, rfl⟩ : ∃ L1, L = atCtxD L1 := ⟨L, by cases L; subst hL; rfl⟩
   letI : GooseLocalGS GF := atCtxD L1
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L1⟩
-  intro hT hR γw γd ss Q Lk Ir
+  intro hT hR γw γd ss Q Lk γr k0 Ir
   simp only [WalU.FW, FDB]
   iintro %Φ ⟨#Hpkg, #Hz, %hcfgAll, Hfg, #Hvoff, #Htp, Hlc, Hwal, Hst, Hsn, #Hcert, Hau, #Hl, HLB, HIr⟩ HΦ
   obtain ⟨hcfg, hlen, hwd, hdbo, -⟩ := hcfgAll
@@ -955,13 +955,23 @@ theorem walU_backendHard_FDB
       cf.has.sem_eq.symm.trans (inferInstance : HasExt fsExt).sem_eq
     have h1 := cf.ne; rw [hS] at h1; exact h1
   iunfold openLinkB at Hl
-  icases Hl with ⟨%γr, %k0, %hf, #Hlog, #Hlb, #Hlk⟩
+  icases Hl with ⟨%hf, #Hlog, #Hlb, #Hlk⟩
+  -- (I-L; D67 lead 17, as `dataU.bootstrapBackend_holdsB`) The open's names: the caller's, with the member's storage
+  -- registry. Neither `srvPr`, `srvRaftLogInv`, `srvRLogLb` nor `bootLinkCert` reads `reg`.
+  let γr' : ReadNames := { γr with raft := { γr.raft with raft := { γr.raft.raft with reg := c.γ.reg } } }
+  have hf' : γr'.raft.raft = c.γ ∧ γr'.raft.pre = [] ∧ γr'.raft.ai0 = W64 0 ∧ γr'.kv.c0 = W64 0 := hf
+  have eHlog : srvRaftLogInv (GF := GF) γr.raft ⊢ srvRaftLogInv (GF := GF) γr'.raft := BIBase.Entails.rfl
+  ihave #Hlog' := eHlog $$ Hlog
+  have eHlb : srvRLogLb (GF := GF) γr.raft [] ⊢ srvRLogLb (GF := GF) γr'.raft [] := BIBase.Entails.rfl
+  ihave #Hlb' := eHlb $$ Hlb
+  have eHlk : bootLinkCert (GF := GF) Lk γr k0 ⊢ bootLinkCert (GF := GF) Lk γr' k0 := BIBase.Entails.rfl
+  ihave #Hlk' := eHlk $$ Hlk
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
   imod bornEntryHard c img eqD (atCtxD L1) g γd γf (WLb γf) R q.half r odb Q
     $$ Hnc Hs Hv Hpc HpR Hq Hau
     with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata⟩, #HpS, Hdbc, Hcp, Hcase⟩
-  imod empty_dsKB_bh (L := L1) γr.raft r $$ Hlog with #Hempty
+  imod empty_dsKB_bh (L := L1) γr'.raft r $$ Hlog' with #Hempty
   imod token_alloc (GF := GF) with ⟨%γo, Ho⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat (metaIdx D0)) with ⟨%γc, Hcap, -⟩
   let Out : Data → IProp GF := fun D => monoNatLbOwn γc (uint.nat (metaIdx D))
@@ -998,7 +1008,7 @@ theorem walU_backendHard_FDB
             rcases hdata with h | ⟨-, h⟩
             · rw [hn] at h; cases h
             · exact h
-          rw [he, ← hf.1]; iexact Hempty
+          rw [he, ← hf'.1]; iexact Hempty
         · simp only [Bool.false_eq_true, ↓reduceIte]; ipureintro; exact hpre
       ihave Hn0 := existHalfPre_openU cfg js hs (fun _ => iprop(True)) hfile $$ [Hpre]
       · isplitl [Hpre]; · iexact Hpre
@@ -1013,14 +1023,14 @@ theorem walU_backendHard_FDB
     obtain ⟨_, hci, hh, hwf, hlim, _⟩ := hp0
     let BQ : BNames → w64 → IProp GF := fun _ _ => iprop(True)
     ihave #Hlaw0 := openCertB_bootOpenLawL c (atCtxD L1) γd γf γc g r (kbStageIC c g.γb) Out gic gout γo cfg
-      (bootP (storage.openLimit cfg)) γr k0 Lk Ir BQ D0 ⟨hci, hh, hwf, hlim, hpre.2, hf⟩ hg
-      $$ Hcert Hpin Hlog Hlb [] Hlk
+      (bootP (storage.openLimit cfg)) γr' k0 Lk Ir BQ D0 ⟨hci, hh, hwf, hlim, hpre.2, hf'⟩ hg
+      $$ Hcert Hpin Hlog' Hlb' [] Hlk'
     · iintro !> %γB %a %b %hab -; imodintro; itrivial
     ihave #HlawR := bootOpenLawR_of_zero (L := L1) hpre.1 $$ Hlaw0
     ihave #Hsync := syncLaw_triv (L := L1) cfg c γc g.γb r gic gout γo ⟨cf, hcf⟩
     have hm00 : metaIs D0 (W64 0, W64 0) := (preCreateB_window hpre).1.2.2.2.2.2.2
     have hS := hCase1 (WalU.walHardU ℓ γw) (WalU.walHardU ℓ γw) hVseU
-      p.N c.cl D0 (W64 0, W64 0) iprop(True) Lk Ir BQ (fun γ => srvPr γr k0 γ.ph.ls) (fun _ => True)
+      p.N c.cl D0 (W64 0, W64 0) iprop(True) Lk Ir BQ (fun γ => srvPr γr' k0 γ.ph.ls) (fun _ => True)
       (bootstrapBackend.existHalfPre (dataBkPath cfg) (.only [go!"db"]) js (1 : Qp).half hs)
       md (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) (fun _ => iprop(True)) iprop(True) (odb ≠ none)
       1 none (fun _ _ _ => .plain) (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ _ => iprop(True))

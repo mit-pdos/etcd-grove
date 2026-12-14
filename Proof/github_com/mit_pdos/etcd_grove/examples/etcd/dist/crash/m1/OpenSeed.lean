@@ -222,7 +222,7 @@ theorem openSeed_at (c : DataNU) (γf γb : GName) (r : Option Nat) (IC : Data �
 first start's resources, with the floor authority left as the wand's argument (the authority the first start allocates
 at `π0.q`, `srvLockQ_alloc`), so the callback can lend it to the seed first. -/
 theorem openSeed_snapCreate (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams) (D : Data) (W : IProp GF)
-    (hm : metaIs D π0.m0) (hr : metaRaftTermOf D = π0.rk0) (hP : ciKeys P) (Lk : TLink GF)
+    (hm : metaIs D π0.m0) (hr : metaRaftTermOf D = π0.rk0) (hP : ciKeys P) (hrs : π0.rs = γA.ci.rs) (Lk : TLink GF)
     (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) :
     ⊢ □ (∀ (π : ApplyPhys) (γB : BNames) (P : BParams) (D : Data),
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
@@ -238,7 +238,7 @@ theorem openSeed_snapCreate (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) 
       (srvLockQ π0.q π0.m0.1 -∗ ∀ γB : BNames, hkOwn γB (hkData P D) ∗ hkcOwn γB (hkData P D) ∗ bFresh γB ={⊤}=∗
         W ∗ openSeedPk cl γA π0 P Ir Q γB ∗ snapOpenK cl γA π0 P D Ir Q γB ∗ hkcLaw γB P W (openSeedPk cl γA π0 P Ir Q γB)) := by
   iintro #HmS #Hpr #Hinv Hpd Hmt Hck HW HIr HQ HL
-  iapply (snap_create (Rw := TRow.triv) cl γA π0 P D W hm hr hP (Lk := Lk) (Ir := Ir) (Q := Q))
+  iapply (snap_create (Rw := TRow.triv) cl γA π0 P D W hm hr hP hrs (Lk := Lk) (Ir := Ir) (Q := Q))
     $$ HmS Hpr Hinv Hpd Hmt Hck HW HIr HQ HL
 
 /-- I-B, I-L. **The hooks' contract at `Pr := openSeedPr`, certifying nothing** (`Hk := True`): `hooksOk_server_futR`

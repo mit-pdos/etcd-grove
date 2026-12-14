@@ -1,5 +1,5 @@
 // fs-v2-r5, item (b): the metadata calls the walfs, crashlog and bboltfs proofs rely on, run on a
-// filesystem of configuration C under dm-log-writes (meta.sh), so that replay.py can rebuild the
+// filesystem of the stock-ext4 configuration under dm-log-writes (meta.sh), so that replay.py can rebuild the
 // disk at every flush/FUA point and check each crash image against the model's journal order
 // (Tree.lean's Follows, Closed). Each call is printed as "OP name begin_ns end_ns" (CLOCK_MONOTONIC)
 // so the checker knows which calls returned before which began.

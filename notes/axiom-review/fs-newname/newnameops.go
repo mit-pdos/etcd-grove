@@ -1,7 +1,7 @@
 // fs-newname: does a successful fsync/fdatasync of a newly created regular file make its name
-// durable on configuration C, with no fsync of its directory? (The Linux file extension's Fsync,
+// durable on the stock-ext4 configuration, with no fsync of its directory? (The Linux file extension's Fsync,
 // GooseLang/Ext/Fs/Impl.lean; examples/osfs/semantics/meta_file_fsync.go.) Run on a filesystem of
-// C under dm-log-writes (newname.sh), so that nreplay.py rebuilds the disk at every flush/FUA point
+// the stock-ext4 configuration under dm-log-writes (newname.sh), so that nreplay.py rebuilds the disk at every flush/FUA point
 // and checks each crash image. Each call is printed as "OP name begin_ns end_ns err"; a
 // dm-log-writes mark follows each returned call.
 //
@@ -14,7 +14,7 @@
 //	newdir     mkdir d; create d/f; write 64 KiB; fsync d/f (neither directory synced)
 //	nosync     create f; write 64 KiB; no sync (the control)
 //
-// SLEEP_MS between the calls (default 200). newname.sh mounts with commit=60 (which C allows), so
+// SLEEP_MS between the calls (default 200). newname.sh mounts with commit=60 (which the stock-ext4 configuration allows), so
 // that no periodic commit lands a call's transaction before the fsync does.
 package main
 

@@ -743,16 +743,16 @@ link window") With, at the snap level, the new directory and its claim now once 
 level's new directory is `om`). -/
 abbrev LinkW : Type := Bool × Option (Ino × NamesH)
 
-/-- (I-F; Data/K1 lead 24) Whether the level `m`'s child link is pending at the link window `K`. -/
-@[reducible] def linkAt (K : Option LinkW) (m : Bool) : Bool :=
-  match K with
+/-- (I-F; Data/K1 lead 24) Whether the level `m`'s child link is pending at the link window `Kw`. -/
+@[reducible] def linkAt (Kw : Option LinkW) (m : Bool) : Bool :=
+  match Kw with
   | some x => x.1 == m
   | none => false
 
 /-- (I-F; Data/K1 lead 29, ledger "the snap link window") **The snapshot directory being made** at the link window
-`K`: the new directory of a pending `snap` link, once made. -/
-@[reducible] def linkNew (K : Option LinkW) : Option (Ino × NamesH) :=
-  match K with
+`Kw`: the new directory of a pending `snap` link, once made. -/
+@[reducible] def linkNew (Kw : Option LinkW) : Option (Ino × NamesH) :=
+  match Kw with
   | some (true, o) => o
   | _ => none
 
@@ -765,8 +765,8 @@ row's `os`. -/
 
 /-- (I-F; Data/K1 lead 29) **The member level's child level's own child name**: `db` while the `snap` link is pending
 (the new directory's per-crash facts, `lvlFactK … db`, in the pending link), none otherwise. -/
-@[reducible] def snapGc (K : Option LinkW) : Option GoString :=
-  match K with
+@[reducible] def snapGc (Kw : Option LinkW) : Option GoString :=
+  match Kw with
   | some (true, _) => some go!"db"
   | _ => none
 
@@ -817,8 +817,8 @@ def probeAgree (P : Option ProbeW) (jd : Ino) (hd : NamesH) (om os : Option (Ino
 
 /-- (I-F; Data/K1 lead 24) The data root's call-permission fraction lent: whole in a link window (`TouchDirAll`'s
 `mkdir` takes it), else the probe window's. -/
-@[reducible] def winQ (P : Option ProbeW) (K : Option LinkW) : Option Qp :=
-  match K with
+@[reducible] def winQ (P : Option ProbeW) (Kw : Option LinkW) : Option Qp :=
+  match Kw with
   | some _ => some 1
   | none => probeQ P
 

@@ -74,12 +74,12 @@ Now take any per-byte mix of stamp 0 and `w` that validates:
   - Stamp 0 poisoned: no poison byte equals the needed byte, so all 8 come from `w`. That means `fnv(F_w) = fnv(F0)`, a collision between two field strings bbolt wrote.
 - **Fields a mix of the two.** Validation needs `fnv(G)` to equal a mix of two checksums bbolt computed: a chance coincidence (about 2^-64 per image).
 
-What about the defrag tmp file before it is renamed onto `db`? It has several unsynced metas per slot (mix B on C), but it is not named `db` until it is synced. If its rename is kept by a crash, its data is synced.
+What about the defrag tmp file before it is renamed onto `db`? It has several unsynced metas per slot (mix B on the stock-ext4 configuration), but it is not named `db` until it is synced. If its rename is kept by a crash, its data is synced.
 
 Initial state: `FsInit` allows a `db` that is already on disk, for example one with a torn, almost-valid slot from before the model's run. That is stamp 0, and the first writable Open poisons it, so C★ covers this case too.
 
 **A generic program: yes, it excludes real images.** Here are two counterexamples. Each uses a file `d/db` with page 0 = header plus a meta (F0, c0) synced, file size settled, and the directory synced.
-1. **Mix B, measured on C** (`notes/axiom-review/fs-v2-r6/e2e/README.md`, run `B1`: mixed images at any byte, including sector 0, with aligned buffers).
+1. **Mix B, measured on the stock-ext4 configuration** (`notes/axiom-review/fs-v2-r6/e2e/README.md`, run `B1`: mixed images at any byte, including sector 0, with aligned buffers).
    - The program does `pwrite` (F1, g) with g ≠ fnv(F1), then `pwrite` (F2, fnv(F1)) with F2 ≠ F1, and does not sync.
    - The image takes the fields from write 1 and the checksum from write 2. It validates.
    - The premise needs checksum bytes as of m ≤ 1, that is g or c0. Neither matches, so the image is excluded.
@@ -159,7 +159,7 @@ This is exactly the window of the repo's mechanism A (`notes/axiom-review/fs-v2-
 
 **Consequences.**
 - These are new-prefix tears, which the current `BoltCrashWhole` already allows.
-- Combined with B (old-prefix/new/old/new shapes, no stable pages), they make "a bbolt meta page does not tear on C at all" (CrashPremise.lean) false. That docstring argument must go.
+- Combined with B (old-prefix/new/old/new shapes, no stable pages), they make "a bbolt meta page does not tear on the stock-ext4 configuration at all" (CrashPremise.lean) false. That docstring argument must go.
 - C★'s argument does not need it.
 
 ## (f) Fixes
@@ -170,7 +170,7 @@ This is exactly the window of the repo's mechanism A (`notes/axiom-review/fs-v2-
   - State that `etcdFsSem` with crash steps is for etcd's member program only (today: dist members; `mvccfull` and `leaseexpiryN` have no crash steps).
 - **F2 (trusted docstring, `Spec/go_etcd_io/bbolt/CrashPremise.lean` (renamed 2026-12-05: `Spec/go_etcd_io/bbolt/CrashAssumption.lean`), "Why it is true").**
   - Replace the prefix-tear and page-aligned-buffer argument with C★'s: at most two candidates per meta byte between syncs; the stamp-0 slot is valid or poisoned; any per-byte mix that breaks the premise validates only on an FNV-64a coincidence.
-  - Delete "a bbolt meta page does not tear on C at all", citing the measurement in (e).
+  - Delete "a bbolt meta page does not tear on the stock-ext4 configuration at all", citing the measurement in (e).
   - Cite the fork's `repairMetaPages`/`poisonInvalidMeta` and its sync order.
   - Replace "the premise holds there up to an FNV-64a collision" for the defrag NoSync case with: never named `db` while unsynced.
 - **F3 (lemmas, no trust).**

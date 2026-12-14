@@ -50,11 +50,7 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
         ⌜Persistent DS ∧
           ∀ (L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist),
             (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
-<<<<<<< HEAD
-            dataStoreR_crash.spec (skelK (GF := GF) c.γ.cl) γd (SD γf) (walLbF (P := skelP) walOf γf) (floorNz γf)
-=======
-            dataStoreR_crashN.spec (skelK (GF := GF) c.γ.cl) γd (SD γf) (walLbF (P := skelP) walOf γf) NR
->>>>>>> a928023f28e
+            dataStoreR_crashN.spec (skelK (GF := GF) c.γ.cl) γd (SD γf) (walLbF (P := skelP) walOf γf) NR (floorNz γf)
               DS tokD
               iprop((∃ R, dataInU L L' Q R c.dd V') ∗
                 idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
@@ -139,12 +135,8 @@ theorem dataHandoverPin (hFl : bornStoreFloor.law (memberDataNU c d bl i))
     intro γf; funext j; exact hlb L γf j
   dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, FDB]
   iintro #Hm #Hav #HP HO Hho Hpre
-<<<<<<< HEAD
-  imod dataBorn_handoverAt (memberDataNU c d bl i) (image c d bl) sameImage L E hcore γd γf bk Lk Ir cfg γB i0
-=======
   imod dataBorn_handoverAt (memberDataNU c d bl i) (image c d bl) sameImage L E hcore
       (memberNr c d i L) (memberNr c d i) γd γf bk Lk Ir cfg γB i0
->>>>>>> a928023f28e
       (fun γf j => Robust.SDK (GF := etcdDistGF) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) j)
       (fun _ _ => .rfl) (fun L' => image_gen c d bl L L')
       (fun L' => by unfold image sameImage; exact srvImageM_hDet (hG := ⟨G, atCtx L'⟩) (memberClD c d bl).γ)
@@ -166,15 +158,9 @@ theorem dataHandoverPin (hFl : bornStoreFloor.law (memberDataNU c d bl i))
     dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, skelK]
     rw [hlbEq]
     have hcr' := hcr w1 w' d1 C1 A1 A2 hM1 hcG
-<<<<<<< HEAD
-    dsimp only [dataStoreR_crash.spec, skelK] at hcr'
+    dsimp only [dataStoreR_crashN.spec, skelK] at hcr'
     iintro #Hwlw #Hhn HC #Hds Hd1 #Hsd2 Htk Hcd #Hcr
     imod hcr' $$ [] [] [HC] Hds [Hd1] [] Htk [Hcd] Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, Hdr⟩
-=======
-    dsimp only [dataStoreR_crashN.spec, skelK] at hcr'
-    iintro #Hwlw HC #Hds Hd1 #Hsd2 Htk Hcd #Hcr
-    imod hcr' $$ [] [HC] Hds [Hd1] [] Htk [Hcd] Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, Hdr⟩
->>>>>>> a928023f28e
     · iintro !>; iexact Hwlw
     · iintro !>; iexact Hhn
     · iExactEq HC; simp only [memberDataNU]

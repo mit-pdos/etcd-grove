@@ -1,7 +1,7 @@
-# Review, round 5: the trusted base of branch `fs-v2` on configuration C
+# Review, round 5: the trusted base of branch `fs-v2` on the stock-ext4 configuration
 
 **Date:** 2026-11-10. **Reviewed:** branch `fs-v2` at `39c5b3c91c` (merge base `1fbbd2504b` with
-`origin/lean`), on configuration C (`fs-config/README.md`; every experiment below made its
+`origin/lean`), on the stock-ext4 configuration (`fs-config/README.md`; every experiment below made its
 filesystem with `fs-config/mkfs-mount.sh` and passed `fs-config/check.sh`). In scope, as round 4:
 the top-level statements (`bboltfs/Results.lean`'s `bootCrashSafety` over `BootNoTear.lean`,
 `crashlog/Results.lean`, `walfs/{Results,SegLogResults,DirSwapResults}.lean`) and the Go programs
@@ -10,14 +10,14 @@ NoTear}.lean`; the models `TrustedCode/{os,syscall}.lean`, `TrustedCode/golang_o
 (changed since round 4 only by M1's fix); `etc/goose.py`'s project `walfs` (unchanged). Rounds 1-4
 were read first, their dispositions checked rather than assumed.
 
-**Method.** The `axiom` skill's, for a trusted semantics: a finding is a real run on C (a Go
+**Method.** The `axiom` skill's, for a trusted semantics: a finding is a real run on the stock-ext4 configuration (a Go
 program, an interleaving, a crash point) whose outcome the model or a stated premise excludes, or a
-rule a proof can use that C does not honour. This round targets the three open items the brief
-names, each with a new measurement method on C:
+rule a proof can use that the stock-ext4 configuration does not honour. This round targets the three open items the brief
+names, each with a new measurement method on the stock-ext4 configuration:
 
 - (a) NoTear's "source buffer present" assumption: a Go program, with a `bpftrace` probe on ext4's
   `write_end` counting short copies and where each cut lands in the file page;
-- (b) the journal order of metadata calls: `dm-log-writes` under the C filesystem, the disk rebuilt
+- (b) the journal order of metadata calls: `dm-log-writes` under the stock-ext4 filesystem, the disk rebuilt
   at every flush/FUA point of the log, recovered, and checked against `Follows`/`Closed`/`DirSync`;
 - (c) durable zeros: `dm-log-writes` again, the disk rebuilt after *every* logged write, recovered
   by the kernel (mount: journal replay and orphan cleanup), checked against `CrashFile` and then
@@ -30,10 +30,10 @@ counterexample was built (report only, as the brief asks).
 
 ## Verdict
 
-**No run on C found whose outcome a top-level theorem excludes.** The metadata journal order (b)
+**No run on the stock-ext4 configuration found whose outcome a top-level theorem excludes.** The metadata journal order (b)
 and the durable-zeros rule (c), both argued until now, were measured in the clients' exact cases
 and held at every crash point (0 violations in 13 scenarios, 653 crash images). One stated
-assumption is false on C (A1): the source buffer of a `pwrite` is *not* reliably present, both for
+assumption is false on the stock-ext4 configuration (A1): the source buffer of a `pwrite` is *not* reliably present, both for
 Go memory the program did not write (every time) and for memory it did write (memory compaction:
 measured); minibolt's runs still satisfy the premise, but for a reason the premise does not state
 (its buffers are page-aligned), and its docstring's "minibolt fills its pages" is false. The rest
@@ -41,9 +41,9 @@ are simplifications (two special cases no proof uses) and documentation.
 
 | # | severity | finding | evidence |
 |---|---|---|---|
-| A1 | too-strong assumption (`NoTearCrash`, premise of `bootCrashSafety`; minibolt still meets the premise, by alignment) | the "source present" assumption is false on C: fresh Go heap pages are never present (1000/1000 writes committed a 1948-byte mid-page prefix); program-written pages go absent under compaction (5 mid-page commits in 3·10⁶ writes); "minibolt fills its pages" is false (`init`'s `first`) | **tested on C** (`notear/`), kernel and Go source |
-| B1 | (no finding) journal order measured | `Follows`/`Closed`/`DirSync` held at every flush/FUA point: segdir, dirswap, crashlog, replace, overlapping calls in two directories, cross-directory renames | **tested on C** (`meta/`) |
-| C1 | (no finding) durable zeros measured | `CrashFile`/`ofDisk`/`synced` held after every logged write in 7 scenarios (truncate racing writeback, shrink, `fallocate` 0 and `KEEP_SIZE`, a gap write, seglog's exact calls, minibolt's grow-and-sync); every extension of every recovered file read zeros; extensions past the end block over a stale tail read zeros | **tested on C** (`data/`) |
+| A1 | too-strong assumption (`NoTearCrash`, premise of `bootCrashSafety`; minibolt still meets the premise, by alignment) | the "source present" assumption is false on the stock-ext4 configuration: fresh Go heap pages are never present (1000/1000 writes committed a 1948-byte mid-page prefix); program-written pages go absent under compaction (5 mid-page commits in 3·10⁶ writes); "minibolt fills its pages" is false (`init`'s `first`) | **tested on the stock-ext4 configuration** (`notear/`), kernel and Go source |
+| B1 | (no finding) journal order measured | `Follows`/`Closed`/`DirSync` held at every flush/FUA point: segdir, dirswap, crashlog, replace, overlapping calls in two directories, cross-directory renames | **tested on the stock-ext4 configuration** (`meta/`) |
+| C1 | (no finding) durable zeros measured | `CrashFile`/`ofDisk`/`synced` held after every logged write in 7 scenarios (truncate racing writeback, shrink, `fallocate` 0 and `KEEP_SIZE`, a gap write, seglog's exact calls, minibolt's grow-and-sync); every extension of every recovered file read zeros; extensions past the end block over a stale tail read zeros | **tested on the stock-ext4 configuration** (`data/`) |
 | S1 | simplification | `Follows`' lock and cross-rename clauses (`MetaOp.locks`, `MetaOp.crossRename`) are used by no proof: every client's log is `Sequential` and `Crash.lean` uses only `y < ex.start` | read (grep) |
 | S2 | simplification (and doc mismatch) | `DirSync` commits only `Needed (lastTouch …)`, through `MetaOp.dirs`; the header says, and ext4 does (`ext4_force_commit` for a non-regular file), "commits the whole journal": one rule, two fewer definitions | kernel source; measured in B1 |
 | S3 | simplification | NoTear's premise justified by alignment instead of a machine property: the cut is at a file page boundary whenever the buffer address ≡ offset (mod 4096), which Go's size classes give minibolt | Go source, A1's `aligned` runs |
@@ -53,21 +53,21 @@ The table at the end repeats this with the fixes.
 
 ## Findings
 
-### A1 (too-strong assumption): a pwrite's source is not "present while the call runs" on C
+### A1 (too-strong assumption): a pwrite's source is not "present while the call runs" on the stock-ext4 configuration
 
 **The claim.** `NoTear.lean:41-52`: "**Assumed: the source buffer is present while the call
 runs.** … A source page is not present if the program never wrote it (Go memory fresh from the OS
-is not touched by Go), if it was swapped out (C has no swap), or while the kernel migrates it
+is not touched by Go), if it was swapped out (the stock-ext4 configuration has no swap), or while the kernel migrates it
 (compaction, `khugepaged`, NUMA balancing): the premise assumes none of these happens during a
 `pwrite`. A program meets the first by writing every page of the buffer before the call (minibolt
 fills its pages); the last is a property of the machine … and is assumed." It is the justification
 of `NoTearCrash` (a write in flight is cut only at a page cut), which `bootCrashSafety` takes as a
 premise on the executions (`BootNoTear.lean:37`, `fsExtsSemanticsWithS NoTearStep NoTearCrash`).
 
-**What C does.** `generic_perform_write` (`mm/filemap.c:4296-4386`) copies with faults disabled
+**What the stock-ext4 configuration does.** `generic_perform_write` (`mm/filemap.c:4296-4386`) copies with faults disabled
 and no prefault; a copy that meets an absent source page stops there, and `ext4_da_write_end`
 commits the copied prefix of an uptodate folio and unlocks it before the source is faulted in
-(round 4, N1, measured with `userfaultfd`). This round measures *when* the source is absent on C,
+(round 4, N1, measured with `userfaultfd`). This round measures *when* the source is absent on the stock-ext4 configuration,
 without `userfaultfd`: `notear/main.go` writes 4096 bytes at file offset 0 (an 8192-byte file,
 synced and cached) from a buffer that starts 2148 bytes into a page; `notear/notear.bt` counts
 `ext4_da_write_end` calls with `copied < len`, keyed by `(pos + copied) % 4096` (where the committed
@@ -80,14 +80,14 @@ prefix ends in the file page) and `copied`:
 | `all`, no compaction loop | 3·10⁶ | none |
 | `aligned` (buffer on a page boundary, as minibolt's), `COMPACT=1` | 3·10⁶ | none (a short copy would cut at 0, a page cut) |
 
-So both of the assumption's halves are false on C. (i) Go does not zero memory fresh from the OS
+So both of the assumption's halves are false on the stock-ext4 configuration. (i) Go does not zero memory fresh from the OS
 (or returned to it: the scavenger's `MADV_DONTNEED`, `runtime/mem_linux.go`, after which Go knows
 it is zero), so a buffer page the program did not write is absent, every time. (ii) A page the
 program did write is absent while compaction migrates it (its PTE is a migration entry, and the
-atomic copy does not wait for it); compaction is part of C (kcompactd, proactive compaction at the
+atomic copy does not wait for it); compaction is part of the stock-ext4 configuration (kcompactd, proactive compaction at the
 default `vm.compaction_proactiveness = 20`, direct compaction for any high-order allocation on the
 machine); the loop only makes it frequent. `khugepaged` and NUMA balancing do not touch a Go heap
-on C (THP `madvise`, and Go 1.27 madvises `MADV_HUGEPAGE` only its metadata,
+on the stock-ext4 configuration (THP `madvise`, and Go 1.27 madvises `MADV_HUGEPAGE` only its metadata,
 `runtime/malloc.go:869,960`, `mpagealloc.go:420,479`; one NUMA node, `numa_balancing = 0`): reasoned
 from the source, not measured. The committed mid-page prefix is what round 4's N1 showed a
 concurrent `fsync` or the flusher can write and a crash keep.
@@ -99,12 +99,12 @@ writes is a `make([]byte, 4096)` or `make([]byte, 16384)` (size classes 44 and 5
 `internal/runtime/gc/sizeclasses.go:50,65`, object alignment 4096 and 8192), at a page-multiple
 offset, so every source page boundary is a file page boundary and any short copy cuts at a page
 cut (the `aligned` row). So `bootCrashSafety` is not refuted and not vacuous on minibolt's real
-runs; but its premise is justified by an assumption false on C, and true of minibolt by an
+runs; but its premise is justified by an assumption false on the stock-ext4 configuration, and true of minibolt by an
 argument it does not state. A future client that writes a slice at an offset not congruent to its
 address (a record appended to a WAL from an unaligned buffer, `buf[n:]`) would violate the premise
-on C, and the theorem would silently not cover its runs.
+on the stock-ext4 configuration, and the theorem would silently not cover its runs.
 
-**Fix (S3).** State the premise's justification as what C does: a write in flight is cut at a file
+**Fix (S3).** State the premise's justification as what the stock-ext4 configuration does: a write in flight is cut at a file
 page boundary or where its *source* crosses a page boundary. For the premise as written, the
 environment assumption becomes "each `pwrite`'s buffer address ≡ its offset (mod 4096)", a
 property of the program (Go's size classes for minibolt), not of the machine; or restrict
@@ -112,15 +112,15 @@ property of the program (Go's size classes for minibolt), not of the machine; or
 from the trusted `WriteAt` model (round 4's option (a)). Either way, drop the "present" assumption
 and "minibolt fills its pages".
 
-### B1 (measured, no finding): the journal order of metadata calls on C
+### B1 (measured, no finding): the journal order of metadata calls on the stock-ext4 configuration
 
 **The claims.** `Tree.lean` (`Follows`, `Closed`, `Needed`) and `Impl.lean`'s header ("The journal
 commits whole transactions, in order; a metadata call joins a transaction no earlier than those of
 the calls that returned before it began …; an `fsync` of a directory commits the whole journal"),
 argued in rounds 1-3, never measured.
 
-**Method.** `meta/meta.sh` makes a C filesystem, sets up the starting state (synced), puts
-`dm-log-writes` (v7.0) under it, mounts it with C's options plus `commit=1`, and runs one scenario
+**Method.** `meta/meta.sh` makes a stock-ext4 filesystem, sets up the starting state (synced), puts
+`dm-log-writes` (v7.0) under it, mounts it with the stock-ext4 configuration's options plus `commit=1`, and runs one scenario
 of `meta/metaops.go` (the clients' exact sequences; a 2.5 s pause between calls so that each lands
 in its own transaction; each call's begin and end times recorded, and a log mark after each
 returned call). `meta/replay.py` replays the log onto the base image and stops at every flush or
@@ -149,9 +149,9 @@ transaction; `ext4_sync_file` on a directory is `ext4_force_commit` (`fs/ext4/fs
 that reorders writes between flushes gives more states (jbd2 is designed for them; not explored).
 The cross-directory case cannot discriminate `crossRename` (the effect order of overlapping renames
 is not observable), and the `overlap` images are few (two to five commits per run). xfs is outside
-C.
+the stock-ext4 configuration.
 
-### C1 (measured, no finding): durable zeros on C
+### C1 (measured, no finding): durable zeros on the stock-ext4 configuration
 
 **The claims.** `Impl.lean`: `diskSec`, `OsFile.ofDisk` (a crash image: the pages wholly past the
 size zeros, the end page as on disk), `OsFile.synced` (after a successful sync, the non-busy
@@ -159,7 +159,7 @@ sectors of pages past the size are zeros and only zeros), `CrashFile` (a size si
 each sector one of its versions since then), `FallocKeep` (no change), and the header's "an
 extension reads zeros past the old size, stale bytes included".
 
-**Method 1 (`data/data.sh`, `data/dreplay.py`).** A C filesystem under `dm-log-writes`; one
+**Method 1 (`data/data.sh`, `data/dreplay.py`).** A stock-ext4 filesystem under `dm-log-writes`; one
 scenario of `xfs_io` calls from a synced file (log marks after each sync that returned); the log
 replayed with a stop after *every* logged write (each prefix in completion order), each image
 recovered as a boot does it (mount: the kernel's journal replay and orphan cleanup, no `e2fsck`);
@@ -189,7 +189,7 @@ The durable-zeros rule therefore held in every case the brief lists (shrink then
 down racing writeback, writes past the end, `fallocate` 0 and `KEEP_SIZE`) and in seglog's and
 minibolt's exact sequences. As in B1, the replay is in completion order; the dioread_nolock race
 (a commit before the data write completes) needs `fs-config/crash.sh`'s `dm-delay` and was
-measured there in round 4 and the C README.
+measured there in round 4 and the stock-ext4 README.
 
 ### S1 (simplification): `Follows`' lock and cross-rename clauses are used by no proof
 
@@ -209,7 +209,7 @@ for, and no lemma proves it today.
 
 `DirSync` (`Impl.lean:709`) commits `Needed log (lastTouch log df.ino)` (through `MetaOp.dirs`,
 `Tree.lean:88,152`, and `commitThrough`, `Impl.lean:503`); the header (`Impl.lean:29`) says "an
-`fsync` of a directory commits the whole journal", and so does ext4 on C: `ext4_fsync_journal` calls
+`fsync` of a directory commits the whole journal", and so does ext4 on the stock-ext4 configuration: `ext4_fsync_journal` calls
 `ext4_force_commit` for any non-regular file (`fs/ext4/fsync.c:120-121`), committing the running
 transaction, which holds every call that took effect before it (B1: the handle starts before the
 change is visible). The rule "a successful `DirSync` commits every logged entry" is sound, is what
@@ -221,7 +221,7 @@ also differs from `locks` only by a moved directory, a case no client fsyncs.)
 
 - `NoTear.lean:41-52` and `examples/osfs/semantics/notear.go`: "minibolt fills its pages" (false,
   `minibolt.go:128`), "a program meets the first by writing every page", and the claim that
-  migration during a call is a machine property "assumed" not to happen (it happens on C, A1);
+  migration during a call is a machine property "assumed" not to happen (it happens on the stock-ext4 configuration, A1);
   replace with the alignment argument (S3).
 - `fs-config/crash.sh` (`:44,87`) and `fs-v2-f3/f3.sh` recover a crash image with `e2fsck -fy`; a
   boot recovers with the kernel's journal replay (or `e2fsck -p`), and a forced full check can
@@ -232,7 +232,7 @@ also differs from `locks` only by a moved directory, a case no client fsyncs.)
 ## Attacks that failed
 
 - **Journal order, durable zeros**: B1, C1 above.
-- **`fdatasync` and sizes**: the model treats `fsync` and `fdatasync` alike. On C a change of
+- **`fdatasync` and sizes**: the model treats `fsync` and `fdatasync` alike. On the stock-ext4 configuration a change of
   `i_disksize` sets `i_datasync_tid` (`ext4_do_update_inode`, `fs/ext4/inode.c:5591-5592,5630`), so
   `fdatasync` commits size changes, truncate-up and `fallocate` included (C1's `seglog`,
   `grow-sync`).
@@ -248,7 +248,7 @@ also differs from `locks` only by a moved directory, a case no client fsyncs.)
   everything (each sector's last version, the current size) satisfies `NoTearCrash` with `k = 0`,
   since a sector of a page wholly past the size has `zeroSec` as its last version (it is so at boot,
   crash and sync, and every change that leaves a page wholly past the size writes zeros there).
-- **No mixed writeback** (assumed): reachable on C only for a write into a page whose writeback is
+- **No mixed writeback** (assumed): reachable on the stock-ext4 configuration only for a write into a page whose writeback is
   in flight; none of the clients writes a page twice without a completed sync in between (crashlog's
   flag after its `fdatasync`, minibolt's pages once per sync epoch, seglog's tail zeroing after its
   `fdatasync`), so no client run meets it.
@@ -260,7 +260,7 @@ also differs from `locks` only by a moved directory, a case no client fsyncs.)
 
 - A Lean counterexample (none is due: no run found that a theorem excludes).
 - Device reordering between flushes (B1, C1 replay in completion order); a torn sector (assumed
-  atomic by C's device clause).
+  atomic by the stock-ext4 configuration's device clause).
 - `Readdirnames` under concurrent changes (ext4 htree split during a read returning an untouched
   name twice, which `DirReadNext` excludes); no client reads a directory while changing it.
 - Go's scavenger: a page released with `MADV_DONTNEED` and reused is absent like a fresh one (A1's
@@ -272,9 +272,9 @@ also differs from `locks` only by a moved directory, a case no client fsyncs.)
 
 | # | severity | what | evidence | fix |
 |---|---|---|---|---|
-| A1 | too-strong assumption | NoTear's "source present" false on C (fresh heap: always; written memory: under compaction); "minibolt fills its pages" false; minibolt meets the premise by alignment only | tested on C (`notear/`); kernel, Go source | justify by buffer/offset congruence mod 4096 (S3), or restrict the premise to aligned writes |
-| B1 | none (evidence upgrade) | journal order held in 6 scenarios, 163 crash points | tested on C (`meta/`) | — |
-| C1 | none (evidence upgrade) | durable zeros held in 7 scenarios (379 crash points) and 6 extensions | tested on C (`data/`) | — |
+| A1 | too-strong assumption | NoTear's "source present" false on the stock-ext4 configuration (fresh heap: always; written memory: under compaction); "minibolt fills its pages" false; minibolt meets the premise by alignment only | tested on the stock-ext4 configuration (`notear/`); kernel, Go source | justify by buffer/offset congruence mod 4096 (S3), or restrict the premise to aligned writes |
+| B1 | none (evidence upgrade) | journal order held in 6 scenarios, 163 crash points | tested on the stock-ext4 configuration (`meta/`) | — |
+| C1 | none (evidence upgrade) | durable zeros held in 7 scenarios (379 crash points) and 6 extensions | tested on the stock-ext4 configuration (`data/`) | — |
 | S1 | simplification | `Follows`' lock and cross-rename clauses unused by any proof | read | drop, or keep with a lemma that needs them |
 | S2 | simplification (doc mismatch) | `DirSync` through `lastTouch`/`dirs`; header and ext4: the whole journal | kernel source; B1 | `DirSync` commits every logged entry |
 | S3 | simplification | NoTear justified by a machine property rather than a program one | Go source; A1 `aligned` | state alignment |
@@ -328,7 +328,7 @@ after write5000: size 5001, bytes 0-3:  00 00 00 00      (and likewise for the f
 ## Dispositions (2026-11-10, fork F2; `19a6667efc` and the commit adding this section)
 
 - **A1** fixed. NoTear's "source buffer present" assumption is gone (`NoTear.lean`'s docstring,
-  `BootNoTear.lean`, `examples/osfs/semantics/notear.go`). The justification is what C does: a
+  `BootNoTear.lean`, `examples/osfs/semantics/notear.go`). The justification is what the stock-ext4 configuration does: a
   `pwrite`'s landed prefix ends at its end, at a file page boundary, or where the source crosses a
   page. Two named assumptions remain: (1) a *program* assumption, each `pwrite`'s buffer address ≡
   its offset (mod 4096), which minibolt meets (its `WriteAt`s write `make([]byte, 4096)` and
@@ -347,9 +347,9 @@ after write5000: size 5001, bytes 0-3:  00 00 00 00      (and likewise for the f
   `ext4_force_commit` for a file that is not regular); `MetaOp.dirs`, `lastTouch`, `Needed` and
   `OsState.commitThrough` are gone. `Tests.lean`'s `dirsync_new_dir` and `crash_overlap` reproved.
 - **D1** fixed: the helpers recover crash images as a boot does (`fs-config/mkfs-mount.sh`'s
-  `c_recover`: a kernel mount, journal replay and orphan cleanup, then an unmount), never with
+  `stock_recover`: a kernel mount, journal replay and orphan cleanup, then an unmount), never with
   `e2fsck -fy`: `fs-config/crash.sh`, `fs-v2-f3/{f3,ordered,delay}.sh`, `fs-v2-r5/meta/replay.py`.
-  Rerun on C with them (results unchanged from those recorded):
+  Rerun on the stock-ext4 configuration with them (results unchanged from those recorded):
   - `crash.sh`: `append-new` size 4097, byte 4096 `00` (the new block unwritten); `empty-write`
     size 1 reading `00`; `append-end` size 1; `keep-size` size 4097 reading `00`; `shrink-grow` size
     100; `append-new` with `dioread_lock` (the contrast) size 4096. All allowed by durable zeros.

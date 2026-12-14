@@ -375,6 +375,8 @@ theorem wp_raft_Step_adv (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     (Hwf : NStateWf s)
     (Hpre : md.Pre c m ents s)
     (Hnsx : (m.Type' = MsgSnap → s.gh.ns = false))
+    -- (W02 `hBF`, stage 2) `raft.Step.spec`'s `PeRec` (a self-addressed response: its sender the node)
+    (Hper : PeRec id m s)
     (Hgtr : s.gh.tr = γ.reTrace)
     (Htd : γ.reTrace ≠ none → AdvStepTr GF γ id s m ents ctx) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
@@ -453,7 +455,7 @@ theorem wp_raft_Step_adv (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
     iclear Htok Hrntr
     iapply raft.Step.untraced wp_raft_Step c md γ r id s ml m ents ctx sn rs Hsm Hhup Hvote Hvoteresp
       Hprevote Hprevoteresp Happ Hhb Happresp Hhbresp Hsnapt Hbeat (fun h => (Hprop h).1) Hsar Hsapr Hri Hrir Hrest Hwf
-      Hpre Hnsx htr $$ [Hphys Hghost Hmin Hents Hcred Hlc]
+      Hpre Hnsx htr Hper $$ [Hphys Hghost Hmin Hents Hcred Hlc]
     · iframe Hinit Hphys Hghost Hxfer Hf3 Hcred Hlc Hsnap
       isplitl [Hmin]
       · iexact Hmin
@@ -520,7 +522,7 @@ theorem wp_raft_Step_adv (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
         all_goals first | exact Hsapr h | (exfalso; revert h; adv_ne))
       (fun h => (Hsar h).2.1) Hto HtB HmB Htrok Hfit Hscope.2 Hsub
       (fun h => by have := Hpcd h; rw [Hscope.1] at this; cases this)
-      Hshape (by adv_ne) Hnode Hsnn (fun _ _ => Hpure.2.2.1) (fun _ => Hpure.1.1)
+      Hshape (by adv_ne) Hnode Hsnn (fun _ _ => Hpure.2.2.1) (fun _ => Hpure.1.1) Hper
       $$ [Hphys Hghost Hmin Hents Hcred Hlc Hcap Htok]
     · rw [htr]
       iframe Hinit Hphys Hghost Hxfer Hf3 Hcred Hlc Hsnap Hcap Htok
@@ -717,7 +719,7 @@ private theorem wp_step_pending_g
       (by not_self) (by not_self)
       (RestMsgOk.of_ne ⟨by not_self, by not_self, by not_self, by not_self, by not_self⟩) Hwf
       (GMode.Pre.of_facts Hpf (by not_self) (by not_self) Htie) (fun h => absurd h (by not_self))
-      Hgtr Htd $$ [$Hinit $Hphys $Hghost $Hlc $Hrntr Hmin Hcr Htok]
+      (PeRec.of_self Hfr) Hgtr Htd $$ [$Hinit $Hphys $Hghost $Hlc $Hrntr Hmin Hcr Htok]
     · have hP : m.Type' ≠ MsgProp := by not_self
       simp only [hP, ↓reduceIte, named]
       -- (raft-final phase 2) no transfer request: its witness is vacuous
@@ -826,7 +828,7 @@ private theorem wp_step_pending_g
       (fun _ => ⟨(fun _ h => by cases h), Hle, Hsok', Hghoff⟩) (by msg_ne) (by msg_ne) (by msg_ne)
       (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
       (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne) Htie) (fun h => absurd h (by msg_ne))
-      Hgtr Htd $$ [$Hinit $Hphys $Hghost $Hlc $Hrntr Hmin Hcr Htok]
+      (PeRec.of_ne (by msg_ne) (by msg_ne)) Hgtr Htd $$ [$Hinit $Hphys $Hghost $Hlc $Hrntr Hmin Hcr Htok]
     · have hP : (appendAckM id t (e.getD ⟨W64 0, W64 0⟩)).Type' ≠ MsgProp := by msg_ne
       simp only [hP, ↓reduceIte, named]
       have Hty0 : mtypeOf (appendAckM id t (e.getD ⟨W64 0, W64 0⟩)).Type' = none := rfl
@@ -903,7 +905,7 @@ private theorem wp_step_pending_g
       (by msg_ne) (fun _ => rfl) (by msg_ne) (by msg_ne)
       (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
       (Hpre ce _ rfl rfl) (fun h => absurd h (by msg_ne))
-      Hgtr Htd $$ [$Hinit $Hphys $Hghost $Hlc $Hrntr Hmin Hcr Htok]
+      (PeRec.of_ne (by msg_ne) (by msg_ne)) Hgtr Htd $$ [$Hinit $Hphys $Hghost $Hlc $Hrntr Hmin Hcr Htok]
     · have hP : (applyAckM id).Type' ≠ MsgProp := by msg_ne
       simp only [hP, ↓reduceIte, named]
       have Hty0 : mtypeOf (applyAckM id).Type' = none := rfl
@@ -1240,7 +1242,7 @@ private theorem wp_step_snapack
     (fun _ => ⟨Hsnp, Hle0, Hsok', Hghoff⟩) (by msg_ne) (by msg_ne) (by msg_ne)
     (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
     Hgd (fun h => absurd h (by msg_ne))
-    (by tr_none) $$ [$Hinit $Hphys $Hghost $Hlc Hmin Hcr]
+    (by tr_none) (PeRec.of_ne (by msg_ne) (by msg_ne)) $$ [$Hinit $Hphys $Hghost $Hlc Hmin Hcr]
   · have hP : (appendAckM id t (e.getD ⟨W64 0, W64 0⟩)).Type' ≠ MsgProp := by msg_ne
     simp only [hP, ↓reduceIte, named]
     have Hty0 : mtypeOf (appendAckM id t (e.getD ⟨W64 0, W64 0⟩)).Type' = none := rfl

@@ -114,7 +114,7 @@ def readyEnterB2 (γ : AntNamesB2) (j : Fin γ.R.N) (I : DrainIterB1) (x : Crash
       notCrashed ∗ ownDurGhost γ.raft.raftNames (AntSim.nodeId j) I.rs₂.dur ∗
       genView γ.raft.raftNames (AntSim.nodeId j) x q' g ∗
       slotFree γ.raft.raftNames (AntSim.nodeId j) g ∗ durFrags γ.raft.raftNames (AntSim.nodeId j) I.W ∗
-      [∗list] q ∈ I.ms, isRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st)
+      [∗list] q ∈ I.ms, releasedRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st)
 
 /-- **The iteration's state right after a synchronous `Ready`**, its write not entered: `n.rn` and the
 `RawNode` at `rs₁` (`rAccepted r`; the entries not yet appended), the loop head's rest at the loop
@@ -144,7 +144,7 @@ def drainPreB2 (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (I : DrainIterB1) (x
     I.rd.Messages' ↦* I.ms.map QMsg.loc ∗ ownSliceCap Loc I.rd.Messages' (DFrac.own 1) ∗
     ([∗list] q ∈ I.ms, msgOwnZ false q.loc (readyDq q.st) q.st) ∗
     (⌜roleAfter I.rs.role I.ss = StateLeader⌝ -∗
-      [∗list] q ∈ I.ms, isRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st) ∗
+      [∗list] q ∈ I.ms, releasedRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st) ∗
     ([∗list] q ∈ I.ms, ⌜(xmsgOf q.st).isSome⌝ -∗ isRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st) ∗
     ⌜AntSim.ReachIn (if γ.mode.Async' then AntSim.mskB25 else AntSim.mskB2) γ.R γ.dec
         (AdmFold γ.dec γ.R.c0) net₀ xnet₀ j I.v I.r ∧
@@ -186,7 +186,7 @@ def drainMsgsParB2 (γ : AntNamesB2) (j : Fin γ.R.N) (I : DrainIterB1) : IProp 
   iprop(I.rd.Messages' ↦* I.ms.map QMsg.loc ∗ ownSliceCap Loc I.rd.Messages' (DFrac.own 1) ∗
     ([∗list] q ∈ I.ms, if isRequestTy q.st.msg.Type' then msgPtsC q.loc DFrac.discard DFrac.discard false q.st
       else msgOwnZ false q.loc (readyDq q.st) q.st) ∗
-    ([∗list] q ∈ I.ms, isRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st) ∗
+    ([∗list] q ∈ I.ms, releasedRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st) ∗
     ⌜∀ q ∈ I.ms, DrainMsgOkB1 γ.R I.rs.tc q⌝)
 
 end defs

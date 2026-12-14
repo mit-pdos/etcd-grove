@@ -18,8 +18,8 @@ takes, from the restart walk's WAL scan `walR.ValidSnapshotEntries.spec`, with t
   floor, a named WAL interface; never derived from `m = 0`).
 * `vse_absent_none`: `hA` at `XE false = False` (a caller whose `Exist` evidence says the backend exists).
 * `X04.w06_vse`: at the member's restart image (`seamWI`, `member`), `Sv := snapSaved γsd`, `Tk` codex-1's
-  (`SDK srvSnapSd ∨ snapSaved`), `XE b := ⌜b = true⌝`, from `restart_wal_vseF` (over `restartScanRec.law` and
-  `restartFloorBound.law`): the scan for W06's `hBackend`, with no other premise.
+  (`SDK srvSnapSd ∨ snapSaved`), `XE b := ⌜b = true⌝`, from `restart_wal_vseF` (premise-free since WAL lead 72;
+  formerly over `restartScanRec.law` and `restartFloorBound.law`): the scan for W06's `hBackend`, with no other premise.
 
 Linking tier (it takes `restart_wal_vse`, and the contract is declared beside agy-1's proofs). -/
 module
@@ -207,7 +207,7 @@ def w06Tk (L : GooseLocalGS etcdDistGF) (γf : GName) (j : w64) : IProp etcdDist
 `(W.sdAt ∗ R.CodeW) ∗ ⌜b = true⌝` (`XE b := ⌜b = true⌝`, the restart store's `Exist` evidence, agy-1's; option (a)),
 `WPost := R.CodeW`, `PostEmpty := False` (the zero pair kept as the newest: `recoveredSnapShape`'s `some`), `PostPair`
 the WAL's `newestR` or `tornR`, `Tk := w06Tk` (the torn arm's saved fact `Sv := snapSaved γsd` is `w06Tk`'s right
-disjunct), from `restart_wal_vseF` (premises `restartScanRec.law` and `restartFloorBound.law`, the WAL's). -/
+disjunct), from `restart_wal_vseF` (premise-free: WAL lead 72 deleted `restartScanRec.law` and `restartFloorBound.law`). -/
 theorem w06_vse (a : Inputs) (L : GooseLocalGS etcdDistGF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (hc : (member c d bl i a).cfgOk cfg) (γw γd γf : GName) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩

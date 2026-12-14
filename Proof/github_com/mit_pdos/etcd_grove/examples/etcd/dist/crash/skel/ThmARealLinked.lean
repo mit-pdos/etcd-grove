@@ -104,12 +104,7 @@ def W06.law (S : Seams) : Prop :=
 /-- W02 (a hole): the fresh walk on `DataBorn`, over W49 (`hCreate`), which `X04.create` supplies (RealCheck's `Pending.W02_fresh`). -/
 def W02.law (S : Seams) : Prop :=
   ∀ (π : NetProtoGS) (bl : List LogEntry) (c : ClusterNames) (d : Deployment) (i : Nat), Ctx bl c d →
-    (∀
-      (_ : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-        os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-      (_ : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-        os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-      (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
+    (∀ (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
       ∀ cfg, (realR S d π bl c i).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((realR S d π bl c i).FW L) cfg) →
     newServerFresh.law (ImgR.IB (realR S d π bl c i)) c d bl i

@@ -160,6 +160,14 @@ abbrev walKeep_crashKBF.law : Prop :=
       iprop(rnDurInvK γn id νk h ∗ isCluster γn.cl srvClusterN ∗ ∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝)
       iprop(£ 1 ∗ token νk.tk ∗ nodeCrashTok γn.cl id νk.x ∗ token νk.ν.stop ∗ WS) CW CD RestW Proto
 
+theorem walKeep_crashKBF_law_holds : walKeep_crashKBF.law (GF := GF) := by
+  intro L γn id νk h RestW Proto WS CW CD WLb
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+  letI : CrashGS GF := (atCtx L).goose_crashGS
+  letI := srvStor (GF := GF) γn
+  intro hWLb hRest hProto
+  exact Robust.walKeep_crashK_floor γn id νk h RestW Proto WS CW CD WLb hWLb hRest hProto
+
 /-- **The `hRest` of `walKeep_crashKBF.law` at the lent residue, keeping the record** (I-W, I-F; WAL lead 49, the
 fresh producer of `walRestWR`; `walU_lentImg_restBF` retired at the member's `RestW` switch, WAL lead 64): `walU_lentImg_rest0` with the cut's endpoint from the history's floor
 (`walBootOrAnchor_fact`, `walP1_cutRestH`): every cut the crash keeps is `savedBootR` at the member `id` whose metadata

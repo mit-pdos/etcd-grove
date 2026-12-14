@@ -18,7 +18,6 @@ Defs tier (imports no proof/linking modules):
   and obtain `Dj`, `snapHeldQ`, `imgPinB`, `□ img L p.1 Dj`, and `BornPh.running (some p.1) none u r`.
 * Named sub-premises for the remaining open tracks (clearly separated, never hidden):
   - `bornRestartBootOpenLaw`: `bootOpenLawR` at `Pr = True, Hk = True` for `openSeedMd` (same open track as W02's `hCert`).
-  - `bornRestartMetaRT0Law`: pre-`SetRaftTerm` `bootMetaAtRT0` observation (W68).
   - `bornRestartRecoverLaw`: recovery rename + reopen + provenance step from `bornRestartTake`'s
     taken snapshot (`BornPh.running (some p.1)`, `snapHeldQ`, `□ img L p.1 Dj`, `bPathQ`) to
     `bkRecPartsQ` + `RecPost` (isolates rename provenance `□ WLb (uint.nat p.1)` + `bornMember` + `BornPh` rename). -/
@@ -414,8 +413,9 @@ theorem bornRestartEntry [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumpt
   iexists js, hs, D0
   isimp only [hdb] at Hpc
   rw [hdb] at hname
-  ihave #Hl2' := optLb_orFalse WLb d.prov $$ Hl2
-  iframe Hpc Hcert Hl2' HpJ Hc1 Hq Hv
+  -- (r21) dataRepB's bound is `WLb ∨ NRw` at `NRw := False` (wal-rec's open flag, r18)
+  ihave #Hl2w := optLb_orFalse WLb d.prov $$ Hl2
+  iframe Hpc Hcert Hl2w HpJ Hc1 Hq Hv
   ipureintro
   exact ⟨hen, hname, hdb⟩
 
@@ -522,16 +522,6 @@ abbrev bornRestartBootOpenLaw (c : DataNU) (L : GooseLocalGS GF) (cfg : go_etcd_
     ⊢ bootOpenLawR c.cl (bootP (storage.openLimit cfg))
         (openSeedMd c γc γb r (kbStageIC c γb) (fun D => monoNatLbOwn γc (uint.nat (metaIdx D))) gic gout γo)
         D Lk Ir (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun Hk => Hk = fun _ _ => iprop(True))
-
-/-- **Sub-premise 2 (W68 `bootMetaAtRT0` pre-`SetRaftTerm` raft-term read observation)**:
-produces `bootMetaAtRT0` for the opened backend (until `InvApply.hkcOk` tracks `raftTermKeyBytes` while
-`ciRaftTerm γ.ci (W64 0)` is held). -/
-abbrev bornRestartMetaRT0Law (L : GooseLocalGS GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cl : Cluster)
-    (rd : Bool) : Prop :=
-  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  ∀ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (Lk : TLink GF) (P : IProp GF),
-    bootBackendRowsRX cfg bk γA cil d cl P (Lk := Lk) (rd := rd) ⊢
-      bootBackendRowsRX cfg bk γA cil d cl P (Lk := Lk) (rd := rd) ∗ bootMetaAtRT0 γA d.γB d.P d.be bk.be'
 
 /-- **Sub-premise 3 (recovery rename + reopen + provenance)**:
 discharged below by `bornRestartRec_bundle` + `bornRestartRec_open` over `bornInstall_rep`,

@@ -716,6 +716,10 @@ abbrev raft.Step.spec : Prop :=
   -- `MsgTimeoutNow`; `From ≠ 0`)
   (m.Type' = MsgTransferLeader → s.gh.tr = none) →
   (m.Type' = MsgAppResp → s.gh.tr ≠ none → s.lt = W64 0) →
+  -- (W02 `hBF`, stage 2, 2026-12-13) a reply from another node has its sender recorded in `NGhost.pe`
+  -- (`PeRec`): the network caller records it before the step from the message's `replyEntered`; what
+  -- `stepLeader` reads to set the sender's `active` flag
+  PeRec id m s →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
       "Hghost" ∷ ownStepGhost γ md c id s ∗

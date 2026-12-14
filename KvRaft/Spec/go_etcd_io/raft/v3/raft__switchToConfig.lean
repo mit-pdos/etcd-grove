@@ -135,7 +135,9 @@ abbrev raft.switchToConfig.spec : Prop :=
   -- (`maybeSendAppend`'s, `bcastAppend`'s)
   (s.role = .leader → s.stepfn = stepFuncOf .leader) →
   (s.role = .candidate ∨ s.role = .preCandidate → id ∈ c.voters) →
-  (s.role = .leader → ∀ v p, pvs !! v = some p → PrOkN s.gh.ns s.logst p) →
+  -- (2026-12-13, W02 `hBF` stage 3) and the `active` clause (`PrActOk`): `initProgress`'s fresh peers
+  -- recorded (`applyConfChange.spec`'s premise)
+  (s.role = .leader → ∀ v p, pvs !! v = some p → PrOkN s.gh.ns s.logst p ∧ PrActOk s v p) →
   -- (step 5) in place of step 4's traced premise: at a traced node, a follower
   (s.gh.tr ≠ none → s.role = .follower) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗

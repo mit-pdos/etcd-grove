@@ -111,13 +111,8 @@ theorem D29_dataOpen :
     letI : HeapGS HasLC.hasLC etcdDistGF := ⟨G, L⟩;
     ⊢ (⌜Perennial.EtcdGrove.Skel.Model.WDOk (R.K.αw w) (R.K.αd d)⌝ ∨ R.NR L w) -∗ R.RestW L w -∗ R.RestD L w d -∗ R.K.Clb C -∗ dataAbsU (GF := etcdDistGF) γd (1 : Qp).half d ={E}=∗
       R.RestW L w ∗ ∃ γf : GName, (□ ∀ j, ⌜j ∈ A⌝ → R.SD L γd γf j) ∗ □ R.WB L γf w ∗ R.PinT L γf ∗
-<<<<<<< HEAD
       ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) (R.HN L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf :=
-  X04.dataOpen c d bl i (inputs π bl c d i) (memberNameD_len d i Hd) (fun _ _ _ => rfl) crashCoreF_law_holds
-=======
-      ∃ DS tokD, ⌜Persistent DS ∧ ImgR.dataCrash R L γd (R.SD L γd γf) (R.WLb L γf) DS tokD⌝ ∗ DS ∗ tokD ∗ R.CodeD L γd γf :=
-  X04.dataOpen c d bl i (inputs π bl c d i) (memberNameD_len d i Hd) (X04.bornStoreFloor_holds _) (fun _ _ _ => rfl) sorry
->>>>>>> a928023f28e
+  X04.dataOpen c d bl i (inputs π bl c d i) (memberNameD_len d i Hd) (X04.bornStoreFloor_holds _) (fun _ _ _ => rfl) crashCoreF_law_holds
 
 /-- W33. Filled at the actual member by X04.walOpen. -/
 theorem W33_walOpen :
@@ -165,28 +160,23 @@ theorem W06_walk :
 
 /-- W02. Finish the fresh walk on `DataBorn` (`FDB`), including W49 and D53/D54 (`DataBornTouch`, Data/K1). -/
 theorem W02_fresh (hfips : crypto.fips140.GodebugFips140Off)
-    (hCreate : ∀
-      (_ : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-        os.File.Write.specEmptyNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-      (_ : ∀ (L0 : GooseLocalGS etcdDistGF) [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
-        os.RemoveAll.specSubSNE (GF := etcdDistGF) (hG := ⟨G, atCtx L0⟩))
-      (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
+    (hCreate : ∀ (L : GooseLocalGS etcdDistGF), L.goose_go_local_context = lctx →
       ∀ cfg, (realR d π bl c i).cfgOk cfg →
         walU.Create.spec (hG := ⟨G, atCtx L⟩) ((realR d π bl c i).FW L) cfg) :
     newServerFresh.law (ImgR.IB (realR d π bl c i)) c d bl i := by
   -- (W02 on `DataBorn` / `FDB`): `td` (`touchData_holdsB`), `tm` (`touchMember_holdsB`), `sn` (`fresh_snapshot_fdb`), `rm` (`removeBackendDurably_holdsB` over `snapUB` and
   -- `etcdFsNoErr`), `snapIs` (`snapIs_holdsB`), `fin` (`dataBorn.finalize_wp`), `close` (`dataBorn.backendClose_wp`),
   -- and D59 at the pinned floor (`X04.dataHandoverPin`, W45 Addendum 7) are all discharged via `X04.fresh_linked_fdb`.
-  -- Remaining named inputs: hWE/hRA (osmodel-int), hAdv (link-holes-adv), hCert (`bootCert.law` at `FDB`, T3-open),
+  -- Remaining named inputs (osmodel's hWE/hRA and link-holes-adv's hAdv proved): hCert (`bootCert.law` at `FDB`, T3-open),
   -- hOpsOpen (`rows` only in `X04.BornOpsOpen`, at `rd = true`; `bh` discharged down to `hVseTorn`), hVseTorn
-  -- (`WalU.walHardU_vse_torn.law`, torn-WAL `ValidSnapshotEntries`; open until the PreZ consumer), hBF
-  -- (`walKeep_crashKBF.law`, codex-1's; W02's `hWh` is realized over it, `X04.walHandover`, WAL lead 19; the loop's
-  -- WAL view is its release, WAL lead 26), hStart (bornInstall and the installed writer run). The backend ticket
+  -- (`WalU.walHardU_vse_torn.law`, torn-WAL `ValidSnapshotEntries`; open until the PreZ consumer), hStart (bornInstall and the installed writer run). The backend ticket
   -- comes from the pinned handover. W18 (hcw) and the seam (hKS, X04.freshSeamW,
   -- `X04.freshSeamR`) by definition. W02 `hMS` is proved whole (`metaSnap_rdTrue`, D67 lead 11).
+  -- (WAL lead 83) hBF (`walKeep_crashKBF.law`) is gone: proved, `walKeep_crashKBF_law_holds` (lead 37's chain), passed
+  -- inside `X04.fresh_linked_fdb`; W02's `hWh` is realized over it (`X04.walHandover`); the loop's WAL view is its release.
   exact X04.fresh_linked_fdb c d bl i (inputs π bl c d i) (fun _ _ _ => rfl)
     (fun _ _ _ _ => rfl)
-    Hd Hcls hb he hfips hs hCreate sorry sorry sorry sorry sorry sorry sorry (fun _ _ _ _ => rfl)
+    Hd Hcls hb he hfips hs hCreate sorry sorry sorry (fun _ _ _ _ => rfl)
     rfl sorry sorry
 
 /-- W09/W10 (filled: `X04.start`, `start_of_E` at member-start's one-row `builtRE`). Link the common Start proof to

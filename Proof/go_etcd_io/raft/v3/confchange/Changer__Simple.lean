@@ -88,10 +88,19 @@ theorem confchange.Changer.Simple.wp_proof
     · iexact Hout
     · iexact Hl
     · iexact Hln
-  ihave Hnew := ownNewPr_copies (GF := GF) chg pvs
+  ihave Hnew := ownNewPr_copies (GF := GF) (A := fun k => l.length ≤ 1 → pvs !! k = none) chg pvs
   ihave Hw := ownWork_intro chg pvs cfg_ptr trk (clearAutoLeave { cfg := c, prs := flagsOf pvs })
     cfg' prs' pvs rfl $$ cfg Hc' Htrk Hcopies Hnew
-  wp_apply wp_Changer_apply c_ptr cfg_ptr trk chg pvs _ ccs ls l _ _ Hmi $$ [$c $Hccs $Hcl $Hw]
+  wp_apply wp_Changer_apply c_ptr cfg_ptr trk chg pvs _ ccs ls l _ _ (fun k => l.length ≤ 1 → pvs !! k = none)
+      (fun k => by
+        by_cases hl : l.length ≤ 1
+        · cases hk : pvs !! k with
+          | none => exact .inl (fun _ => rfl)
+          | some pv =>
+            refine .inr ⟨hl, ?_⟩
+            show k ∈ flagsOf pvs
+            rw [flagsOf_mem, hk]; rfl
+        · exact .inl (fun h => absurd h hl)) Hmi $$ [$c $Hccs $Hcl $Hw]
     as %err2 ⟨c, Hccs, Hres⟩
   rcases Happ : applyM l (clearAutoLeave { cfg := c, prs := flagsOf pvs }) with _ | s1
   · -- `apply` fails

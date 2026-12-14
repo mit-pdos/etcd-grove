@@ -1,5 +1,5 @@
 // fs-v2-r6 (a): does a pwrite from resident, program-written Go memory ever land a prefix that ends
-// inside a file page on configuration C (NoTear.lean's "machine assumption" when the buffer is
+// inside a file page on the stock-ext4 configuration (NoTear.lean's "machine assumption" when the buffer is
 // aligned)? tear.bt counts ext4_da_write_end calls with copied < len by where the cut lands in the
 // file page.
 //

@@ -86,19 +86,27 @@ is certified (or at index 0). -/
 theorem metaTMR_hkS (cl : Cluster) (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (Ir : IProp GF)
     (Q : w64 → IProp GF) (mm : MetaCI) (S : backend.Data) (hP : ciKeys P) :
     metaTMR (GF := GF) cl π γB P Ir Q mm ∗ backend.hkOwn γB (backend.hkData P S) ⊢
-      (⌜metaIs S mm⌝ ∗ (⌜mm.1 = W64 0⌝ ∨ □ srvCIPair cl mm.1 mm.2)) ∗
+      (⌜metaIs S mm⌝ ∗ (⌜mm.1 = W64 0⌝ ∨ □ srvCIPair cl mm.1 mm.2) ∗ hkcRt π (backend.hkData P S)) ∗
         (metaTMR cl π γB P Ir Q mm ∗ backend.hkOwn γB (backend.hkData P S)) :=
   persistent_entails_right (by
     iintro ⟨HTM, Hh⟩
     rw [metaTMR_unfold]
     icases HTM with ⟨⟨%S', Hk', %Hm', -, #Hrk⟩, -⟩
     iunfold metaRkOk at Hrk
-    icases Hrk with ⟨#Hpr, -⟩
+    icases Hrk with ⟨#Hpr, #Hrt⟩
     iunfold backend.hkOwn at Hh Hk'
     icombine Hh Hk' gives %Heq
+    have hS : backend.hkData P S' = backend.hkData P S := Heq.2.symm
     iframe Hpr
-    ipureintro
-    exact metaIs_of_hkData hP Heq.2.symm Hm')
+    isplitr
+    · ipureintro
+      exact metaIs_of_hkData hP Heq.2.symm Hm'
+    -- (I-CU; W68) the raft-term row of the committed keys
+    iunfold hkcRt
+    rw [hkRk_hkData hP, ← metaRaftTermOf_of_hkData hP hS]
+    icases Hrt with (%H | ⟨%rt, -, #Hs⟩)
+    · ileft; ipureintro; exact H.2
+    · iright; iexact Hs)
 
 /-- (I-L; D67 step 2) **A non-current batch lock's names are a retired backend's**: registered, or announced and
 already registered (a still-future entry's deposit refutes the frame `R`). -/
@@ -112,7 +120,7 @@ theorem regdF_retired (γ : ApplyNames) (l : List ApplyPhys) (π : ApplyPhys) (h
     rw [List.mem_append, List.mem_singleton] at h1
     exact h1.resolve_right (fun h => hπ h.symm)
   iunfold applyRegdF at Hrf
-  icases Hrf with (#Hreg | #Hfa)
+  icases Hrf with ⟨(#Hreg | #Hfa), -⟩
   · iunfold applyRegd at Hreg
     icases Hreg with ⟨%i, #Hidx⟩
     icases reg_lookup γ.reg (l ++ [π]) i γ.ph $$ [$Ha $Hidx] with ⟨%Hli, Ha, -⟩
@@ -163,7 +171,7 @@ theorem srvHkcLaw (cl : Cluster) (γ : ApplyNames) (γB : backend.BNames) (P : b
   icases Hobs with ⟨HW, HPk, Hv, Hdl, Hh, Hrb, Hfk⟩
   iunfold batchLockInv at HPk
   icases HPk with ⟨%mm, Hmt, HTM, Hpend, #Hrf, #Ht⟩
-  icases metaTMR_hkS cl γ.ph γB P Ir Q mm S hP $$ [$HTM $Hh] with ⟨⟨%HmS, #Hpair⟩, HTM, Hh⟩
+  icases metaTMR_hkS cl γ.ph γB P Ir Q mm S hP $$ [$HTM $Hh] with ⟨⟨%HmS, #Hpair, #Hrr⟩, HTM, Hh⟩
   have hhk : hkMetaIs (backend.hkData P S) mm := hkMetaIs_of_metaIs hP HmS
   iunfold backend.hkcOwn at Hc
   iunfold backend.hkcOwn
@@ -184,10 +192,10 @@ theorem srvHkcLaw (cl : Cluster) (γ : ApplyNames) (γB : backend.BNames) (P : b
       obtain ⟨_, hmi⟩ := Heq
       icases hkc_term cl γ mi w mm hmi Hwm $$ [$Hw $Ht $Hpair $Hc0] with ⟨Hw, %Hterm⟩
       iunfold hkcP at Hhc
-      icases Hhc with ⟨%d, Hd, -⟩
+      icases Hhc with ⟨%d, Hd, -, -⟩
       imod ghostVar_update_halves (backend.hkData P S) $$ Hc Hd with ⟨Hc, Hd⟩
       ihave Hhc : hkcP (GF := GF) γ.ph mi $$ [Hd]
-      · iunfold hkcP; iexists backend.hkData P S; iframe Hd; ipureintro
+      · iunfold hkcP; iexists backend.hkData P S; iframe Hd Hrr; ipureintro
         exact ⟨mm, hhk, hmi ▸ Hw0, hmi ▸ Int.le_refl _, Hterm⟩
       imod Hclose $$ [Hci Hk Hs Hm Hw Hrel Hfzt Hhc Hr HL] with -
       · inext
@@ -212,10 +220,10 @@ theorem srvHkcLaw (cl : Cluster) (γ : ApplyNames) (γB : backend.BNames) (P : b
       obtain ⟨_, hmi⟩ := Heq
       icases hkc_term cl γ mi w mm hmi Hwm $$ [$Hw $Ht $Hpair $Hc0] with ⟨Hw, %Hterm⟩
       iunfold hkcP at Hhc
-      icases Hhc with ⟨%d, Hd, -⟩
+      icases Hhc with ⟨%d, Hd, -, -⟩
       imod ghostVar_update_halves (backend.hkData P S) $$ Hc Hd with ⟨Hc, Hd⟩
       ihave Hhc : hkcP (GF := GF) γ.ph mi $$ [Hd]
-      · iunfold hkcP; iexists backend.hkData P S; iframe Hd; ipureintro
+      · iunfold hkcP; iexists backend.hkData P S; iframe Hd Hrr; ipureintro
         exact ⟨mm, hhk, hmi ▸ Hf.2.1, hmi ▸ Int.le_refl _, Hterm⟩
       imod Hclose $$ [Hci Hk Hs Hsq Hm Hw Hhc Hr HL] with -
       · inext
@@ -303,7 +311,9 @@ open's write invariant `W` back (strict M1: the store's `mvccW gx`; until then `
 payment rights before they go, the new backend's meta reads. -/
 theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams)
     (D : backend.Data) (W : IProp GF) (hm : metaIs D π0.m0) (hr : metaRaftTermOf D = π0.rk0)
-    (hP : ciKeys P) (Lk : TLink GF := TLink.triv)
+    (hP : ciKeys P)
+    -- (I-CU; W68) the new names' history cell is the protocol's consistent index's
+    (hrs : π0.rs = γA.ci.rs) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
     (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
@@ -339,8 +349,11 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
     iunfold backend.hkcOwn at Hc
     iexists backend.hkData P D
     iframe Hc
-    ipureintro
-    exact ⟨π0.m0, hkMetaIs_of_metaIs hP hm, Int.le_refl _, Int.le_refl _, fun _ => rfl⟩
+    isplitr
+    · ipureintro
+      exact ⟨π0.m0, hkMetaIs_of_metaIs hP hm, Int.le_refl _, Int.le_refl _, fun _ => rfl⟩
+    -- (I-CU; W68) the opened data's raft-term key is the opened one
+    iunfold hkcRt; ileft; ipureintro; rw [hkRk_hkData hP]; exact hr
   ihave #HinvF : inv applyN (consInv (GF := GF) (γA.withPh (futPhys π0 γB)) Rw Lk) $$ []
   · rw [show consInv (GF := GF) (γA.withPh (futPhys π0 γB)) Rw Lk = consInv γA Rw Lk from rfl]; iexact Hinv
   ihave #Hlaw : backend.hkcLaw (GF := GF) γB P W (batchLockInv (γA.withPh (futPhys π0 γB))
@@ -362,7 +375,7 @@ theorem snap_create (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : bac
     isplitr; · ipureintro; exact hm
     isplitr; · iexact Hpr
     ileft; ipureintro; exact ⟨rfl, hr⟩
-  imod ci_announce (Lk := Lk) γA (futPhys π0 γB) γB (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) π0.m0 rfl rfl rfl
+  imod ci_announce (Lk := Lk) γA (futPhys π0 γB) γB (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) π0.m0 rfl rfl rfl hrs
     $$ Hinv Hfr Hpend Hmt HTM Hhc with ⟨Hbl, Hcls, %j, %γc, Htc, #Hidx⟩
   imodintro
   iframe HW Hbl Hlaw
@@ -397,7 +410,9 @@ theorem snapOpenK_eq_R (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : 
 over a `HmS` at `Pr γB`. -/
 theorem snap_createR (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams)
     (D : backend.Data) (W : IProp GF) (hm : metaIs D π0.m0) (hr : metaRaftTermOf D = π0.rk0)
-    (hP : ciKeys P) (Lk : TLink GF := TLink.triv)
+    (hP : ciKeys P)
+    -- (I-CU; W68) the new names' history cell is the protocol's consistent index's
+    (hrs : π0.rs = γA.ci.rs) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
     (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
     (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) :
@@ -428,8 +443,11 @@ theorem snap_createR (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : ba
     iunfold backend.hkcOwn at Hc
     iexists backend.hkData P D
     iframe Hc
-    ipureintro
-    exact ⟨π0.m0, hkMetaIs_of_metaIs hP hm, Int.le_refl _, Int.le_refl _, fun _ => rfl⟩
+    isplitr
+    · ipureintro
+      exact ⟨π0.m0, hkMetaIs_of_metaIs hP hm, Int.le_refl _, Int.le_refl _, fun _ => rfl⟩
+    -- (I-CU; W68) the opened data's raft-term key is the opened one
+    iunfold hkcRt; ileft; ipureintro; rw [hkRk_hkData hP]; exact hr
   ihave #HinvF : inv applyN (consInv (GF := GF) (γA.withPh (futPhys π0 γB)) Rw Lk) $$ []
   · rw [show consInv (GF := GF) (γA.withPh (futPhys π0 γB)) Rw Lk = consInv γA Rw Lk from rfl]; iexact Hinv
   ihave #Hlaw : backend.hkcLaw (GF := GF) γB P W (batchLockInv (γA.withPh (futPhys π0 γB))
@@ -451,7 +469,7 @@ theorem snap_createR (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (P : ba
     isplitr; · ipureintro; exact hm
     isplitr; · iexact Hpr
     ileft; ipureintro; exact ⟨rfl, hr⟩
-  imod ci_announce (Lk := Lk) γA (futPhys π0 γB) γB (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) π0.m0 rfl rfl rfl
+  imod ci_announce (Lk := Lk) γA (futPhys π0 γB) γB (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) π0.m0 rfl rfl rfl hrs
     $$ Hinv Hfr Hpend Hmt HTM Hhc with ⟨Hbl, Hcls, %j, %γc, Htc, #Hidx⟩
   imodintro
   iframe HW Hbl Hlaw
@@ -470,7 +488,9 @@ and payment rights (`OpenBackend`'s `openPre` wand arguments), with the protocol
 `bootOk`'s `#Hmeta` is this step's output at `bootstrap`'s open (names-only, so `bootOk` states it). -/
 theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P : backend.BParams)
     (D : backend.Data) (hP : ciKeys P) (hm : metaIs D γA.m0) (hr : metaRaftTermOf D = γA.rk0)
-    (hwb : γA.ph.bwb = γB.wb) (hopn : γA.ph.bopn = γB.opn) (hhkc : γA.ph.hkc = γB.hkc) :
+    (hwb : γA.ph.bwb = γB.wb) (hopn : γA.ph.bopn = γB.opn) (hhkc : γA.ph.hkc = γB.hkc)
+    -- (I-CU; W68) the names' history cell is the protocol's consistent index's
+    (hrs : γA.ph.rs = γA.ci.rs) :
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
       ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
       backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
@@ -510,7 +530,8 @@ theorem boot_create (cl : Cluster) (γA : ApplyNames) (γB : backend.BNames) (P 
     isplitr; · iexact Hpr
     ileft; ipureintro; exact ⟨rfl, hr⟩
   isplitr
-  · iunfold applyRegdF; ileft; iexact Hreg
+  · iunfold applyRegdF; isplitl; · ileft; iexact Hreg
+    ipureintro; exact hrs
   ileft; ipureintro; rfl
 
 /-- **Two watchable stores over one inner store are one** (persistent facts only): the inner store's

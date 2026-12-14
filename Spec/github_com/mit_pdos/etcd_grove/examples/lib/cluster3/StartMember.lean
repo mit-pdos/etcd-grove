@@ -67,6 +67,10 @@ abbrev StartMember.spec : Prop :=
   -- (wal-fsfix, 2026-11-20, the user's decision) the member's name at most 200 bytes, so that its data
   -- directory fits (`bootCfgFresh`'s `Fs.DirFits`, from `dirFits_memberDataDir`)
   name.length ≤ 200 →
+  -- (m1-adv, 2026-12-11, ledger "advertiseMatchesCluster: unprovable over the real code") the member is the
+  -- cluster's entry of its name: it advertises `http://peerAddr`, its entry's one URL (`config.advOk`; otherwise
+  -- `advertiseMatchesCluster` resolves both by DNS). `StartCluster` passes each member's name and peer address.
+  initURLs3 cfg name = [etcdstart.httpURL peerAddr] →
   -- (fmt stage 1, 2026-11-24) the addresses within etcd's URL bounds (`NewServer`'s `etcdURLsFit`)
   etcdstart.addrFits peerAddr → etcdstart.addrFits client →
   apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →

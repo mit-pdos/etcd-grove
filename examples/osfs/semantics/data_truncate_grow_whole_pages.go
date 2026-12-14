@@ -25,7 +25,7 @@ import (
 // Allowed: after the crash, size 16384 or 16384+4096*j for a j truncated to.
 // Excluded: any unaligned size, so the panic.
 //
-// Why: measured on configuration C by notes/axiom-review/fs-config/
+// Why: measured on the stock-ext4 configuration by notes/axiom-review/fs-config/
 // trunc-grow.sh with the workload truncgrow/ (mode grow: this loop without its
 // syncs; mode bolt: bbolt's own DB.grow under commits), and trunc-size.sh
 // (non-aligned targets); counts in notes/axiom-review/fs-szcrash-evidence.md.

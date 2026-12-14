@@ -281,6 +281,8 @@ def bootBackendRowsRAtX (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (b
     "Hrt" ∷ ciRaftTerm γA.ci t ∗
     "HmetaB" ∷ (metaSlot d.γB d.P d.be -∗ applyMeta γA bk.be') ∗
     "#HbootM" ∷ bootMetaAt γA d.γB d.P d.be bk.be' ∗
+    -- (I-CU; W68 lead 3) `bootBackendRowsR`'s RT0 observation, carried (persistent; usable only with `ciRaftTerm 0`)
+    "#HbootRT0" ∷ bootMetaAtRT0 γA d.γB d.P d.be bk.be' ∗
     "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls ∧ γA.ph.bn = d.γB ∧ γA.ph.bP = d.P ∧
       -- (I-R; D67 lead 10) the names' meta-read mode, `consInv_alloc`'s
       γA.rd = rd⌝ ∗
@@ -318,7 +320,7 @@ theorem bootBackendRowsRAtX_pure (cfg : go_etcd_io.etcd.server.v3.config.ServerC
   iNamed H
   isplitl
   · iunfold bootBackendRowsRAtX
-    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HbootRT0 HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   · ipureintro
     exact ⟨Hbe.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1, Hbe.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
@@ -329,10 +331,10 @@ theorem bootBackendRowsRAtX_mono (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     (Hp -∗ Hp') ∗ bootBackendRowsRAtX (GF := GF) cfg bk γA cil d cl t Hp Lk rd ⊢
       bootBackendRowsRAtX cfg bk γA cil d cl t Hp' Lk rd := by
   unfold bootBackendRowsRAtX
-  iintro ⟨Hw, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, H17, H18⟩
-  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H18
+  iintro ⟨Hw, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16, H17, H18, H19⟩
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H19
   iapply Hw
-  iexact H17
+  iexact H18
 
 /-- `bootBackendNew_metaSlot` at the open's tag. -/
 theorem bootBackendNewM_metaSlot (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data)
@@ -499,7 +501,7 @@ theorem bootRestartG.walFromSnap_wp (hC : bootRestartG.callees (GF := GF) (hG :=
   · iunfold bootBackendRowsRAtX
     isplitr
     · ipureintro; exact Hci
-    iframe HisCI HbtEnd Hcons Hbh Happ Hown Hrt HmetaB HbootM HmetaSnap HhkAt Hlate Hpath Hbfile
+    iframe HisCI HbtEnd Hcons Hbh Happ Hown Hrt HmetaB HbootM HbootRT0 HmetaSnap HhkAt Hlate Hpath Hbfile
     isplitl [Hat]
     · iexists k
       iframe Hat Hsup
@@ -1086,7 +1088,7 @@ theorem bootstrap.wp_restartKeptG (hC : bootRestartG.callees (GF := GF) (hG := h
   ihave Hrows : bootBackendRowsRX cfg bk γA cil d γ.cl (bootPathRow cfg d.γB.db (some i0)) Lk
     $$ [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
   · iunfold bootBackendRowsRX
-    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HbootRT0 HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   iunfold bootFwL at HFw
   icases HFw with ⟨-, Hw, -, Hfh⟩
@@ -1738,7 +1740,7 @@ theorem bootstrap.wp_restartRecoverG (hC : bootRestartG.callees (GF := GF) (hG :
   ihave Hrows : bootBackendRowsRX cfg bk γA cil d γ.cl (bootPathRow cfg d.γB.db (some i1)) Lk
     $$ [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
   · iunfold bootBackendRowsRX
-    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HmetaSnap HhkAt Hbfile
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hcons Hbh HbootM HbootRT0 HmetaSnap HhkAt Hbfile
     ipureintro; exact ⟨Hci, HγB, Hbe⟩
   iunfold bootFwL at HFw
   icases HFw with ⟨-, Hw, -, Hfh⟩

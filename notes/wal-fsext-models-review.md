@@ -132,14 +132,14 @@ Today `Lstat(root)` is reachable only through `MkdirAll`'s branch after a failed
 stuck at a root anyway (finding 1). It matters if the fix for finding 1 keeps `Lstat` at a root.
 Either state in the environment that no root path is a symlink, or answer arbitrarily at roots.
 
-## 7. Minor (process): `models_test.go` measurements are not tied to configuration C
+## 7. Minor (process): `models_test.go` measurements are not tied to the stock-ext4 configuration
 
 The tests run in the package directory (the machine's `/`). They do not run on a `mkfs-mount.sh`
-filesystem or call `c_check`. `doc.go` says the measurements cited "were made on C with the
+filesystem or call `stock_check`. `doc.go` says the measurements cited "were made on the stock-ext4 configuration with the
 scripts". `check.sh /` does accept this machine's `/`, although its `discard` option and the
 cloud-image `mkfs` features (`metadata_csum_seed`, `orphan_file`) are not `mkfs.ext4` defaults.
 
-None of the claims plausibly depend on that. Still, either run the tests under `c_mkfs`/`c_mount`,
+None of the claims plausibly depend on that. Still, either run the tests under `stock_mkfs`/`stock_mount`,
 or have them call `check.sh` on the filesystem they use and record its output, as the rule requires.
 
 ## 8. Info (sound): the lock commands return where Linux blocks forever
@@ -245,8 +245,8 @@ The trusted changes below are **pending the user's review** (marked so in their 
    canonical when its directory is: the vacuity is not reached.
 6. **`Lstat = Stat` at a root: fixed by the environment** (`03de18e9ca`): "a root is no symlink"
    (ancestors may be, which `mkdirAllAbove`'s error outcome covers).
-7. **`models_test.go` on C: fixed** (`03de18e9ca`). `run-models-on-c.sh` makes a filesystem with
-   `mkfs-mount.sh`, records `check.sh`'s output and runs the tests there (`$SEMANTICS_C_DIR`). Run
+7. **`models_test.go` on the stock-ext4 configuration: fixed** (`03de18e9ca`). `run-models-on-stock-ext4.sh` makes a filesystem with
+   `mkfs-mount.sh`, records `check.sh`'s output and runs the tests there (`$SEMANTICS_STOCK_EXT4_DIR`). Run
    2026-11-13: "check: /tmp/…/mnt is C (kernel 7.0.0-38-generic, ext4, block size 4096, …)"; all 8
    tests pass (needs `sudo`, which this machine has).
 8. **Lock commands return where Linux blocks: no change** (sound; Q1 stays deferred).
@@ -283,7 +283,7 @@ examples), `a6214a8322` (specs and proofs).
    (∃ e ≠ 0, st' = st.metaEnd t ∧ e' = osRes #(-1) e))`. Other flags at such a path: stuck.
 * `"FdKind"`: a third answer, `#2`, when `fds !! fd = none ∧ dfds !! fd = none ∧ ofds !! fd = some ()`.
 * `"OutSync"`: `#fd ↦ #e`, any `e` (0 included), `ofds !! fd = some ()`, `st' = st` (no claim on
-  durability: on C a directory fsync commits its filesystem's journal, which may be another
+  durability: on the stock-ext4 configuration a directory fsync commits its filesystem's journal, which may be another
   filesystem's; claiming nothing is weaker than either).
 * `"OutClose"`: `#fd ↦ #e`, any `e`, `ofds !! fd = some ()`, `st' = st.delOfd fd`.
 * `"PathKind"`: `#1` for a `TreeName`; `#0` for a root (`¬ TreeName p ∧ ∃ rj ∈ roots, rj.1 = p`);
@@ -307,7 +307,7 @@ examples), `a6214a8322` (specs and proofs).
 ### Go examples and measurements
 
 `examples/osfs/semantics/model_os_stat_above.go`, `model_os_open_above.go` (indexed in `doc.go`);
-`models_test.go`'s `TestStatOpenAboveRoot`, run on C by `run-models-on-c.sh` (2026-11-13: "check:
+`models_test.go`'s `TestStatOpenAboveRoot`, run on the stock-ext4 configuration by `run-models-on-stock-ext4.sh` (2026-11-13: "check:
 …/mnt is C (kernel 7.0.0-38-generic, ext4, block size 4096, …)"; `TestStatMode`,
 `TestMkdirAllAboveRoot`, `TestStatOpenAboveRoot` pass): `Stat`/`Lstat` of `/` and of a root's parent
 succeed with a directory; `open(O_RDONLY|O_CLOEXEC)` of either succeeds, `fsync` and `close` return 0;
@@ -343,7 +343,7 @@ the user's review**:
   moved up the file (unchanged).
 * `LinuxFs/Code/os.toml`: `fileStat.Name` translated (`return fs.name`); `Code/os.lean` regenerated
   (`etc/goose.py --project bboltfs`: `fileStat.Name.impl`, `ptr_Name_unfold`).
-* Go example `examples/osfs/semantics/model_os_filestat_name.go`; `TestFileStatName` on C (pass):
+* Go example `examples/osfs/semantics/model_os_filestat_name.go`; `TestFileStatName` on the stock-ext4 configuration (pass):
   `Stat(d/wal).Name() = "wal"` (and `Lstat`), `Stat("/").Name() = "/"`, `f.Stat().Name()` the file's
   base name.
 

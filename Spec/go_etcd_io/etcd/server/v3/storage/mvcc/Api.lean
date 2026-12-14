@@ -444,7 +444,8 @@ the store's name of its batch lock's invariant at `Pk` (`hookP`: a compactor's h
     ∃ (p : PhysNames) (o : StoreObjs) (d : KBReal),
       curAt ((γ : StoreNames).withPhys p) (DFrac.own q.half.half.half) o ∗
       ⌜p.kb = some d ∧ d.cm = true ∧ (d : MvccStorage) = B⌝ ∗
-      □ backend.isBackend d.γB d.P (lateW d.gx) Pk d.be ∗
+      -- (I-B; D67 lead 14, G1) at the batch lock's installed `Pr`, whatever it is: the store keeps no bucket `Pr` reads
+      □ (∃ Pr : GMap GoString backend.BktData → IProp GF, backend.isBackend d.γB d.P (lateW d.gx) Pk d.be Pr) ∗
       □ (∃ s : Loc, writerReg s ((γ : StoreNames).withPhys p)) ∗
       □ hookP ((γ : StoreNames).withPhys p) Pk ∗
       □ (⧗ 1 ={⊤}=∗ storeWT ((γ : StoreNames).withPhys p)) ∗ ⌜leaseParams d.P⌝)
@@ -466,7 +467,11 @@ compaction mode, `keySized`), and the payment rights. -/
     ⌜(bk : MvccStorage) = B ∧ bridgeParams bk.P ∧ bk.cm = true ∧ snap.imageOk D L c u ∧
       leaseParams bk.P⌝ ∗
     ⧖ (logCh L) ∗
-    □ backend.isBackend bk.γB bk.P (lateW bk.gx) Pk bk.be ∗ □ backend.rdPool bk.γB bk.P bk.be ∗
+    -- (I-B; D67 lead 14, G1) at the batch lock's installed `Pr`, whatever it is
+    -- (I-B, I-L; D67 lead 15, G1) at the batch lock's installed `Pr`, with the lessor's every delete keeping it
+    □ (∃ Pr : GMap GoString backend.BktData → IProp GF,
+      backend.isBackend bk.γB bk.P (lateW bk.gx) Pk bk.be Pr ∗ rbUpdAll Pr) ∗
+    □ backend.rdPool bk.γB bk.P bk.be ∗
     □ (∀ γ b', keySized γ bk.P b') ∗
     backend.bViewC bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗
     backend.dlInit bk.γB ∗ backend.fkCl bk.γB bk.P D ∗ backend.srSlot bk.be ∗

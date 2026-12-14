@@ -78,7 +78,7 @@ Verdict NOT READY. The blockers and majors, all verified:
 
 - **Agreement**: the bbolt arm's claims agree with the per-byte model except the torn-init point (2 above).
 - **World assumptions**: the arm's are weaker than LinuxFs's on byte values (arbitrary unsynced bytes vs
-  each byte old or new) and on directories (bare `fsync(2)`, no journal order, vs ext4's configuration C).
+  each byte old or new) and on directories (bare `fsync(2)`, no journal order, vs ext4's the stock-ext4 configuration).
 - **Restarts (important)**: LinuxFs assumes every restart follows a machine reboot or a supervisor
   `sync(2)` (`GooseLang/Ext/Fs/Impl.lean`, "Restarts"; `notes/fs-semantics-v2.md`). The arm models a
   process kill without sync and kill-then-power-loss, which is exactly where the bbolt bug fixed by

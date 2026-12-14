@@ -368,7 +368,7 @@ theorem stepBundle_traced : stepBundle_traced.statement (GF := GF) (hG := hG) :=
         cases hrej : m.Reject'
         · obtain ⟨hpok, hpdom, hfrom⟩ := hnode
           have hfp := hfrom h
-          pathT stepBundle_traced_leadAcc ⟨h, hrej, hteq, hr, hfp, by rw [hpdom]; exact hfp, hpok⟩ hh
+          pathT stepBundle_traced_leadAcc ⟨h, hrej, hteq, hr, hfp, by rw [hpdom]; exact hfp, fun hl v p hv => (hpok hl v p hv).1⟩ hh
         · path stepBundle_traced_leadRespNA ⟨hteq, hr, .inl ⟨h, hrej⟩⟩ hh
       | preCandidate => exact absurd hr hnpc
     · path stepBundle_traced_utResp ⟨.inl h, hgt⟩ hh
@@ -568,6 +568,8 @@ abbrev raft.Step.tracedTriple : Prop :=
   -- (2026-11-12, trace-check implementation step 3, the design's §3.6 physical half) an append
   -- response only with no transferee (`raft.Step.spec`'s traced premise; `rnTrace`'s scope)
   (m.Type' = MsgAppResp → s.lt = W64 0) →
+  -- (W02 `hBF`, stage 2) `raft.Step.spec`'s: a reply's sender recorded (`PeRec`)
+  PeRec id m s →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
       "Hghost" ∷ ownStepGhost γ md c id s ∗
@@ -651,7 +653,7 @@ theorem raft.Step.traced (h : raft.Step.spec (GF := GF) (hG := hG))
     raft.Step.tracedTriple (GF := GF) (hG := hG) := by
   intro c md γ r id s ml m ents ctx sn rs γd Λ bt Hsm Hhup Hvote Hvoteresp Hprevote Hprevoteresp
     Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx
-    htr hpv hcq hty hloc hapT hto hT hmT hok hfit hlrn hdom hnpc hsh hbatch hnode hsnn hal hlt0
+    htr hpv hcq hty hloc hapT hto hT hmT hok hfit hlrn hdom hnpc hsh hbatch hnode hsnn hal hlt0 hper
   iintro %Φ ⟨#Hinit, Hphys, Hghost, #Hxfer, #Hf3, Hm, Hcred, Hlc, #Hsnap, Hcap, Htok, #Hmc, #Hnosnap⟩ HΦ
   ihave Hb : (trCapB s.gh.tr γ r id c bt (fun C => SimIdle C s) Λ ∗
       (recvTokOf γd m ents ctx ∗
@@ -670,7 +672,7 @@ theorem raft.Step.traced (h : raft.Step.spec (GF := GF) (hG := hG))
     (fun ha => absurd ha hne) (fun ha hsn => absurd (hsnn ha) hsn)
     (fun ha hne' hauto => by rw [hal ha hne'] at hauto; cases hauto)
     (fun hp _ => noConf_of_normal ents (hbatch hp).2)
-    (fun hx => absurd hx (stepTrTy_ne_xfer hty)) (fun ha _ => hlt0 ha)
+    (fun hx => absurd hx (stepTrTy_ne_xfer hty)) (fun ha _ => hlt0 ha) hper
     $$ [Hphys Hghost Hm Hcred Hlc HG Hgates Hclose]
   · iframe Hinit Hphys Hghost Hxfer Hf3 Hm Hcred Hlc Hsnap HG Hgates Hclose
   inext

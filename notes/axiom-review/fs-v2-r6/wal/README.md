@@ -1,9 +1,9 @@
-# fs-v2-r6 wal: can etcd's real WAL fail to recover after a crash on C, a torn tail sector read as corruption?
+# fs-v2-r6 wal: can etcd's real WAL fail to recover after a crash on the stock-ext4 configuration, a torn tail sector read as corruption?
 
 **Date:** 2026-11-11. **Result: not caught end to end; the failure is real if a mid-sector cut
-reaches the disk, and one of the two ways there is present in etcd's WAL.** On configuration C
+reaches the disk, and one of the two ways there is present in etcd's WAL.** On the stock-ext4 configuration
 (`../../fs-config/README.md`; every filesystem made by `mkfs-mount.sh`, passing `check.sh`, crash
-images recovered by a kernel mount as `c_recover`), etcd's WAL (`go.etcd.io/etcd/server/v3/storage/wal`,
+images recovered by a kernel mount as `stock_recover`), etcd's WAL (`go.etcd.io/etcd/server/v3/storage/wal`,
 upstream `main` 6974f522338b, 2026-11-10, go1.27.3) recovered every crash image checked: 1,616 WAL
 bootstraps on 202 images of 5 logged runs, 0.82 M Saves (1.10 M page writes logged and
 classified), no unrecoverable image, no synced entry lost. But:
@@ -75,8 +75,8 @@ bootstrap; its `ReadAll` differs only in which entries it returns.
     flush `[a, b)` (the tail fd's offset from `/proc/self/fdinfo`), and for every cut
     `c = a + 4096m < b` with `a` mid-page (the buffer's page boundaries) checks the image of a cut
     there whose earlier pages landed: the file's bytes up to `c`, zeros after.
-- `run.sh WORKDIR SECS [ROUNDS] [NW] [NSYNC] [MINB] [MAXB]`: as `../e2e/e2e.sh`: a C filesystem
-  (8 GiB image), empty, as the base; dm-log-writes over its loop device; `c_mount`, `c_check`; NW
+- `run.sh WORKDIR SECS [ROUNDS] [NW] [NSYNC] [MINB] [MAXB]`: as `../e2e/e2e.sh`: a stock-ext4 filesystem
+  (8 GiB image), empty, as the base; dm-log-writes over its loop device; `stock_mount`, `stock_check`; NW
   writers in `w0..`, NSYNC syncers, the compaction loop (`COMPACT=1`), `wal.bt`; then the final WAL
   files (synced by `Close`) and their extents (`debugfs ex`), and `scan.py`. `NOLOG=1`: no log, for
   long page-cache counts.
@@ -90,11 +90,11 @@ bootstrap; its `ReadAll` differs only in which entries it returns.
 - `wal.bt`: `../e2e/tear.bt` for `walw` (tears in the page cache: `ext4_da_write_end` with
   `0 < copied < len` ending mid-page; writebacks of the torn folio while torn, `WB-TORN`).
   `wb.bt COMM`: writes (`ext4_da_write_end`) into a folio under writeback (`PG_writeback`).
-  `wbcount.sh WORKDIR SECS tearw|walw [NW]`: wb.bt on a C filesystem, no log.
+  `wbcount.sh WORKDIR SECS tearw|walw [NW]`: wb.bt on a stock-ext4 filesystem, no log.
 
 ## Results (`results/`)
 
-| run | config (8 writers, 1 syncer, compaction loop, C) | Saves (synced) | reopens | page writes logged: classes | images / WAL checks |
+| run | config (8 writers, 1 syncer, compaction loop, the stock-ext4 configuration) | Saves (synced) | reopens | page writes logged: classes | images / WAL checks |
 |---|---|---|---|---|---|
 | `C1` | 40 s, 50..6000 bytes a Save | 566,466 (425,803) | 0 | 759,367: all ok | 40 / 320: 163 clean, 157 repaired |
 | `R1` | 20 s, `RESTART=200` | 135,418 (101,763) | 508 | 182,797: all ok | 40 / 320: 253 clean, 67 repaired |

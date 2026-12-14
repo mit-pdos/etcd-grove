@@ -98,7 +98,7 @@ was taken whole before the call (`snapHeld`, `renStep … none s2`), so a caller
 removed before the rename was durable. A caller whose crash law keeps the snapshot's file and the rest of the claim
 (the robust revival's lend, `F := True`) resolves a crash inside the call from the crashed tree. That resolution
 rests on one environment assumption beyond the man pages: a crash keeps or loses the rename as a whole, never the
-source gone with `db` still the old backend (configuration C's journal-order assumption,
+source gone with `db` still the old backend (the stock-ext4 configuration's journal-order assumption,
 `examples/osfs/semantics/env_journal_order.go`: a rename is one logged metadata operation, kept or lost whole by a
 crash; rename(2) promises atomicity to concurrent observers only, and fsync(2)'s NOTES only that the entry is not
 durable before the directory's fsync; `nonissues/etcd-rename-crash-atomic-journal-order.md`: what Go relies on). The

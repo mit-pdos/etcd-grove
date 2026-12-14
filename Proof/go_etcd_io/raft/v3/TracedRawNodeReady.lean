@@ -60,7 +60,7 @@ abbrev RawNode.Ready.tracedTriple : Prop :=
       "Henter" ∷ ((∀ (E : CoPset) (q' : Qp), ⌜↑(raftN γ) ⊆ E⌝ -∗ notCrashed -∗
         ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗
           notCrashed ∗ ownDurGhost γ id (readyDurable rs.dur (phsNext rs.phs h) L es) ∗ genView γ id x q' g ∗
-          slotFree γ id g ∗ durFrags γ id W ∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∧
+          slotFree γ id g ∗ durFrags γ id W ∗ [∗list] q ∈ ms, releasedRaftMsg γ id q.st) ∧
         -- (2026-11-30, S0's RawNode staging) **at a crash**: the durable half moves to a write point
         -- of the batch the storage kept (`ReadyCrashPt`: the whole batch, a cut of landing point A,
         -- or a point that writes the `Ready`'s term and vote), with the arm's crash token, giving
@@ -68,7 +68,7 @@ abbrev RawNode.Ready.tracedTriple : Prop :=
         (∀ (E : CoPset) (q' : Qp) (D : RaftState), ⌜↑(raftN γ) ⊆ E⌝ -∗
           ⌜ReadyCrashPt rs.dur (phsNext rs.phs h) L es D⌝ -∗ crashed -∗ raftCrashTok γ id x -∗
           ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗ ownDurGhost γ id D ∗ raftIdSlot γ id)) ∗
-      "#Hlead" ∷ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∗
+      "#Hlead" ∷ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, releasedRaftMsg γ id q.st) ∗
       -- (restart S7.3, `RawNode.Ready.spec`'s) each message's `MsgSnap` facts, outright
       "#Hsnapto" ∷ ([∗list] q ∈ ms, snapToOk γ id q.st) ∗
       "#Hsrcs" ∷ readyMsgOrigins γ id rs.sn ms ∗
@@ -144,7 +144,6 @@ theorem RawNode.Ready.traced
         with ⟨Hnc, Hd, Hl, Hf, #Hfr⟩
       imodintro
       iframe Hnc Hd Hl Hf Hfr
-      iapply releasedRaftMsgs_forget γ id ms
       iapply bigSepL_wand_pers (durFrags (GF := GF) γ id W) (fun q : QMsg => releasedRaftMsg γ id q.st) ms
         $$ Hmw Hfr
     -- (2026-11-30, S0's RawNode staging) at a crash, to a write point (`rawReady_crash`)
@@ -154,7 +153,6 @@ theorem RawNode.Ready.traced
         $$ Hdrd Hc Htok Hd Hl Hpb
   isplitr
   · iintro %hl
-    iapply releasedRaftMsgs_forget γ id ms
     iapply Hml $$ %hl
   isplitr
   · ipureintro; exact Hmsgs_term

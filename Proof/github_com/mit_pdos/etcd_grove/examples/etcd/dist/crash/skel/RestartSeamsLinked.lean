@@ -444,21 +444,12 @@ theorem seam_open_record (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
       (∃ (γb : GName) (xc : CrashNames), storeBindR γw γb xc ∗ walPinF γf (γw, γb)) ∗ floorNz γf := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   unfold codeW
-<<<<<<< HEAD
-  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcv, #Hrows, #Hrec, #Hfz⟩
+  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcm, #Hcv, #Hrows, #Hrec, #Hfz, #Hnm, #Hbp⟩
   isplitl
   · iframe Hw Ha
     iexists Hs, S, γb, xc
-    iframe Hr Hnz Hci Hb Hpn Hcv Hrows Hrec Hfz
+    iframe Hr Hnz Hci Hb Hpn Hcm Hcv Hrows Hrec Hfz Hnm Hbp
   iframe Hrec Hfz
-=======
-  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcm, #Hcv, #Hrows, #Hrec, #Hnm, #Hbp⟩
-  isplitl
-  · iframe Hw Ha
-    iexists Hs, S, γb, xc
-    iframe Hr Hnz Hci Hb Hpn Hcm Hcv Hrows Hrec Hnm Hbp
-  iframe Hrec
->>>>>>> a928023f28e
   iexists γb, xc
   iframe Hb Hpn
 

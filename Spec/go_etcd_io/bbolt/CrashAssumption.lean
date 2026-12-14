@@ -13,8 +13,8 @@ crash image validates (`boltMetaValidates`: bbolt's `Meta.Validate`, magic, vers
 the first 56 meta bytes in bytes 56 to 64), its first 56 meta bytes are the slot as of one change `n`
 (`valAt`), and each of its 8 checksum bytes as of a change `m ≤ n`.
 
-**Why it is true of configuration C** (Linux 7.0, ext4 defaults, `notes/axiom-review/fs-config/`).
-- How a page tears on C (`notes/axiom-review/fs-v2-r6/e2e/README.md`, script `e2e.sh`/`scan.py`, every
+**Why it is true of the stock-ext4 configuration** (Linux 7.0, ext4 defaults, `notes/axiom-review/fs-config/`).
+- How a page tears on the stock-ext4 configuration (`notes/axiom-review/fs-v2-r6/e2e/README.md`, script `e2e.sh`/`scan.py`, every
   write of a dm-log-writes log a crash point):
   - (A) inside one write, a *prefix*: new bytes up to a cut, old after it. That is the only tear of a
     page with one write in flight: runs `S0`/`S2` (`STABLE=1`, the device waits for writeback before a
@@ -26,7 +26,7 @@ the first 56 meta bytes in bytes 56 to 64), its first 56 meta bytes are the slot
   the next write of a slot is two commits later), so (B) never reaches a meta slot of a database opened
   syncing, and after a reboot the slot's durable bytes are not under writeback. (A database opened with
   `NoSync`, defrag's temporary one, can reach (B); the assumption holds there up to an FNV-64a collision.)
-  Tears are not confined to a source page boundary: on C one `pwrite` can be cut at an arbitrary byte, from
+  Tears are not confined to a source page boundary: on the stock-ext4 configuration one `pwrite` can be cut at an arbitrary byte, from
   a page-aligned source buffer too (a source page moved during the copy, e.g. by `MADV_COLLAPSE`: measured in
   the page cache, unmeasured on disk; `notes/axiom-review/cstar-independent.md`). A cut inside the 56 field bytes
   mixes two writes' fields, and the assumption excludes such a slot if it validates:

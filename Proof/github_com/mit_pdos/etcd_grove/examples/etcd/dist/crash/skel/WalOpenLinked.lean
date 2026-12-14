@@ -183,7 +183,6 @@ theorem walOpen (a : Inputs) :
     rw [h1, hhr]
   ihave #Hlb0 : rnCommitLb γb x.σ.commit $$ []
   · iExactEq Hlb; rfl
-<<<<<<< HEAD
   ihave #Hboot' : walBootPin (GF := etcdDistGF) γf w $$ [Hboot]
   · iExactEq Hboot; rfl
   -- (I-W; WAL lead 84) the restart's floor-raise witness, by the boot arm at the open's full history
@@ -194,12 +193,6 @@ theorem walOpen (a : Inputs) :
     rw [← he]
     iexact Hboot'
   imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot' Hlb0 Hpend with ⟨#Hslot, #Hconvert, -⟩
-  ihave #Hat := histSR_histAtR γw Hs x.S $$ Hhist
-  let WK : IProp etcdDistGF :=
-    iprop(memberRowsD c d bl i ∗ storeInvR area γw cl id sd ((memberClD c d bl).γ.snapLoc id) ∗ WalU.walAreaKeepU ℓ area ∗
-      storeBindR γw γb xc ∗ isCluster cl srvClusterN ∗ (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j))
-=======
-  imod walLbF_set (σ := x.σ) (w := w) hw hr γf γw γb $$ Hboot Hlb0 Hpend with ⟨#Hslot, #Hconvert⟩
   -- (WAL lead 64) the member's conversions at this generation's floor `γf` (`floorMem` from `PinT`)
   ihave #Hcv : walPreConvR sd ((memberClD c d bl).γ.snapLoc id) (qfM c d bl i L) $$ []
   · iunfold walPreConvR
@@ -228,7 +221,6 @@ theorem walOpen (a : Inputs) :
       storeBindR γw γb xc ∗ isCluster cl srvClusterN ∗ (□ ∀ j, walLbF (P := skelP) walOf γf j -∗ rnCommitLb γb j) ∗
       storeRecR area γw cl (qfM c d bl i L) ∗ walPreConvR sd ((memberClD c d bl).γ.snapLoc id) (qfM c d bl i L) ∗
       (∃ γm, tornNmR γw (c.tornF id) γm))
->>>>>>> a928023f28e
   let tokW : IProp etcdDistGF := iprop(token (WalU.auxOf γw).1 ∗ nodeCrashTok cl id xc)
   imodintro
   iexists γw, γr, WK, tokW
@@ -242,14 +234,9 @@ theorem walOpen (a : Inputs) :
     ihave HCW0 : Fs.crashRest Q (Fs.gooseOsGS (L := atCtx L)) (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗
         Fs.osInv (L := atCtx L') $$ [HCW]
     · iExactEq HCW; rw [hctx']; rfl
-<<<<<<< HEAD
-    imod walKeep_crashR_img L L' ℓ Q hQ V' area γw γb xc cl id sd (walLbF (P := skelP) walOf γf) (floorNz γf) $$
-      Hk Htok HCW0 Hcr with ⟨%w1, %w2, %C', %A', %h, Hlb', Hcert, Hbounds, Hhn, Hrest', Hpx, Hcd⟩
-=======
     imod walKeep_crashR_imgR L L' ℓ Q hQ V' area γw γb xc cl id sd ((memberClD c d bl).γ.snapLoc id)
-      (walLbF (P := skelP) walOf γf) (qfM c d bl i L) (c.tornF id) $$
-      Hk Htok HCW0 Hcr with ⟨%w1, %w2, %C', %A', %h, Hlb', Hcert, Hbounds, Hrest', Hpx, Hcd⟩
->>>>>>> a928023f28e
+      (walLbF (P := skelP) walOf γf) (qfM c d bl i L) (floorNz γf) (c.tornF id) $$
+      Hk Htok HCW0 Hcr with ⟨%w1, %w2, %C', %A', %h, Hlb', Hcert, Hbounds, Hhn, Hrest', Hpx, Hcd⟩
     imodintro
     iexists w1, w2, C', A'
     isplitr
@@ -310,10 +297,6 @@ theorem walOpen (a : Inputs) :
       · ipureintro; exact hnz
       isplitr
       · rw [hσ]; iExactEq Hci; rfl
-<<<<<<< HEAD
-      iframe Hbind Hslot Hconvert Hrows Hfz
-      iexists γd; iexact HsdAt
-=======
       iframe Hbind Hslot
       isplitr
       · isplitr
@@ -321,13 +304,12 @@ theorem walOpen (a : Inputs) :
         · ipureintro
           rw [hσ]
           exact hread
-      iframe Hconvert Hrows
+      iframe Hconvert Hrows Hfz
       isplitr
       · iexists γd; iexact HsdAt
       isplitr
       · iexists γm; iExactEq Hnm; rfl
       iexists w; iexact Hboot
->>>>>>> a928023f28e
   · unfold realCodeR
     iexists γb, xc
     isplitr

@@ -92,7 +92,7 @@ import (
 // execution reaches, so there is no measurable contrast beyond
 // TestNoIoErrEmfile's (Linux's EMFILE at RLIMIT_NOFILE, for open; openat takes
 // the fd the same way, get_unused_fd_flags in do_sys_openat2).
-// Evidence: assumed (no claim that Linux on configuration C behaves so: kernel
+// Evidence: assumed (no claim that Linux on the stock-ext4 configuration behaves so: kernel
 // memory exhaustion, the map count vm.max_map_count, RLIMIT_AS, RLIMIT_NOFILE,
 // a sealed memfd or a file system without mmap violate it).
 func NoMapLockErrPremise(dir string) {

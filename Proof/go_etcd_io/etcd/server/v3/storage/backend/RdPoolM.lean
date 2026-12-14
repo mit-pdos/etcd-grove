@@ -31,8 +31,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- **`newPostKP` at the mode tag `t`**: its stop channels at `t` (`isStopChansM`). -/
 def newPostKPM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
-    (t : Option Fs.Ino) : IProp GF :=
-  iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
+    (t : Option Fs.Ino)
+    -- (I-B, I-L; D67 lead 14, G1) the batch lock's installed `Pr` and the hook's certificate `Hk`, as `newPostKM`'s
+    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  iprop(isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗ isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗ K γ ∗
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwn γ (rbData P D) ∗ rdPool γ P b ∗ rdAuth γ P b ∗ rdStock γ P b ∗
     dlInit γ ∗ fkCl γ P D ∗ srSlot b)
@@ -43,9 +46,12 @@ theorem newPostKP_eq_M (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF
 
 /-- **`newPostKPM`, by name** (as `newPostKP_named`, the counted stock kept folded: `rdStock`). -/
 theorem newPostKPM_named (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc)
-    (D : Data) (t : Option Fs.Ino) :
-    newPostKPM (GF := GF) γ P W Pk K b D t ⊢
-      iprop("#HnB" ∷ isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b ∗ "#HnSC" ∷ isStopChansM γ P (W γ) (Pk γ) b t ∗
+    (D : Data) (t : Option Fs.Ino)
+    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) :
+    newPostKPM (GF := GF) γ P W Pk K b D t Pr Hk ⊢
+      iprop("#HnB" ∷ isBackendS γ P (W γ) (Pk γ) (Pk γ) iprop(True) b (Pr γ) (Hk γ) ∗
+        "#HnSC" ∷ isStopChansM γ P (W γ) (Pk γ) b t (Pr γ) ∗
         "HnK" ∷ K γ ∗
         "HnV" ∷ bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ "HnH" ∷ plHook γ func.nil ∗
         "HnRB" ∷ rbOwn γ (rbData P D) ∗ "#HnPool" ∷ rdPool γ P b ∗ "HnRA" ∷ rdAuth γ P b ∗

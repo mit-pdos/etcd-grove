@@ -5,7 +5,7 @@ package semantics
 // Measurements behind meta_open_excl.go: os.OpenFile with O_CREATE|O_EXCL
 // onto each kind of name, racing, and O_EXCL's other uses; and, for
 // Spec/os/RemoveAbsentS.lean, os.Remove of an absent name and of a directory.
-// Run on C by run-models-on-c.sh ($SEMANTICS_C_DIR).
+// Run on the stock-ext4 configuration by run-models-on-stock-ext4.sh ($SEMANTICS_STOCK_EXT4_DIR).
 
 import (
 	"bytes"

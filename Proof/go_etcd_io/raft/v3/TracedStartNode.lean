@@ -682,7 +682,7 @@ private theorem wp_StartNode_impl
       rw [Hnvrn]
       iframe Hnp Hrn Hrof1 Hrof2
       isplitr
-      · ipureintro; refine ⟨rfl, rfl, rfl, ?_⟩
+      · ipureintro; refine ⟨rfl, rfl, rfl, rfl, ?_⟩
         show (γ.raft.reBoot.length : Int) ≤ uint.Z (W64 (vs.length : Int))
         rw [Hbl.1, uint_Z_W64 _ (by omega) (by omega)]
         exact Int.le_refl _

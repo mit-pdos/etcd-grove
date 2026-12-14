@@ -96,6 +96,7 @@ instance : FsRetOp "Fsync" := ⟨by decide, by decide, by decide, by simp only [
 instance : FsRetOp "Close" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
 instance : FsRetOp "Munmap" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
 instance : FsRetOp "FdKind" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "WriteEmpty" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
 instance : FsRetOp "OutSync" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
 instance : FsRetOp "OutClose" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
 instance : FsRetOp "PathKind" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
