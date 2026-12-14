@@ -57570,3 +57570,7 @@ The swap must first rebind PrB as in 7687128068.
 ### 2026-12-14, #92 7710483507, zeldovich-codex-1, snapshot freeze at the real hook keys
 
 - Before editing tmFreezeLaw and tmFreezeDLaw. The fresh marker needs the hook's observation of the claim key in its zero case. ciKeys alone does not mention this key. At all four consumers the backend is a KBReal and KBReal_claimHk proves the bit. Take the fact after ciKeys, derive it at both snapshot paths and both stops. The ordinary and restart laws ignore it. The pre-check reports zero hits in 191 imported axioms and the same 49,564 names at etcd_robust.spec.
+
+### 2026-12-14, #92 7710738563, zeldovich-codex-1, fresh batch
+
+- Before editing wp_batchCrFresh. Instantiate both fresh freeze laws with P2's per-backend lemmas at the claim hook bit, using the same monotonicity premise as restart. No change to the batch conclusion. The pre-check found zero uses of this theorem in 191 axiom types. It has no in-tree caller yet.
