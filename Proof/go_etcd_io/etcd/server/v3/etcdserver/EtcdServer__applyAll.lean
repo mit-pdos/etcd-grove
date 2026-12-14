@@ -206,6 +206,12 @@ theorem EtcdServer.applyAll.wp_proofBatchLink
     -- (the claim tie's ghost) the apply thread's resources for the lease-primary applier (`srvGoResLp`)
     ihave Hgr : srvGoResLp s ρ.kv E $$ [Hgr Hbr]
     · iunfold srvGoResLp; iframe Hgr Hbr Hlci
+    -- (I-L; option (b) layer B2) the entries' triple supply, at the default triple
+    ihave #HtS : ciTripSup (srvCITriple0 γr.raft.raft.cl) γr.raft.raft.cl (if ms.isEmpty then rtm else rtMax rtm rt)
+        γ st (unapplied ai ms) $$ []
+    · rcases hrtE with he | hnz
+      · rw [he]; iapply (ciTripSup_nil _ _ _ _ _)
+      · iapply (ciTripSup_zero _ _ _ _ _ hnz)
     wp_apply hAE1
       $$ [Hrtm Hai Hat Hcs Hcv Hst Hbe Happ Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
       as ⟨Hfs, Hrtm, Hdv, Hrun, HAR, %st', %ai', %at', %a', %t', %cs', %g', Hai, Hat, Hcs, #Hcv', Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hmr, Hao, #HWA',
