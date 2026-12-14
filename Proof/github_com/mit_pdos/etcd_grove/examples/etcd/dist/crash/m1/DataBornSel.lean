@@ -1821,6 +1821,27 @@ theorem selectedActive_mono (c : DataNU) (img : GooseLocalGS GF → w64 → Data
   have := uint_nat_eq a'
   omega
 
+/-- I-S. The active ticket with the writer chosen by this swap.
+The next take must preserve this particular name for retirement. -/
+def selectedActiveAt (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
+    (γB : BNames) (i : Ino) (a : w64) (γ : ApplyNames) (ρ : GName) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  iprop((∃ (g : DataGB) (u : Nat) (r : GName × Ino × Option Nat × GName),
+    ⌜gnAtB g γf ∧ r.2.1 = i ∧ u ≤ uint.nat a⌝ ∗ dataStoreB c img eqD L g γd γf WLb ∗
+    ghostVar g.γv (1 : Qp).half (BornPh.running none none u r false (some ρ)) ∗
+    selectedWriterB c g.γb r γB ρ γ) ∗ bornMember c L γd)
+
+theorem selectedActiveAt_forget (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
+    (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
+    (γB : BNames) (i : Ino) (a : w64) (γ : ApplyNames) (ρ : GName) :
+    selectedActiveAt c img eqD L γd γf WLb γB i a γ ρ ⊢ selectedActive c img eqD L γd γf WLb γB i a γ := by
+  unfold selectedActiveAt selectedActive selectedRunCode
+  iintro ⟨H, Hm⟩
+  iframe Hm
+  iexists ρ
+  iexact H
+
 /-- I-S, I-L. The receipt, including the same retirement name and token in
 the running phase and the commit invariant. The apply names are those
 returned by bootstrap, including the physical names filled in by open. The
@@ -1942,7 +1963,7 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
       |NC={⊤ ∖ ↑ciN, ((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN}=>
         srvRetired ρ0 ∗ applyThread γ s ∗ dghostVar π.wr (DFrac.own 1) false ∗
         (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN, ⊤ ∖ ↑ciN}=∗
-          selectedActive c img eqD L γd γf WLb γB i j (γ.withPh (futPhys π γB)) ∗ R i) := by
+          selectedActiveAt c img eqD L γd γf WLb γB i j (γ.withPh (futPhys π γB)) ρ ∗ R i) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro path u md R Qo
   iintro #Hs #Hmem #Hi Hout Hst Hnc
@@ -1973,10 +1994,9 @@ theorem selectedStore_swap (c : DataNU) (img : GooseLocalGS GF → w64 → Data 
   icases Hout with ⟨#Hnew, ⟨%oc', Hv, HR⟩, -⟩
   imodintro
   iframe HR
-  iunfold selectedActive
+  iunfold selectedActiveAt
   iframe Hmem
-  iunfold selectedRunCode
-  iexists ρ, g, u, (γt, i, some u, γc)
+  iexists g, u, (γt, i, some u, γc)
   iframe Hs Hv
   isplitr; · ipureintro; exact ⟨hg, rfl, Nat.le_refl _⟩
   iunfold selectedWriterB
@@ -2059,7 +2079,7 @@ theorem selectedStore_install [HasExt idIssueExt]
     (eqD : Data → Data → Prop) (WLb : GooseLocalGS GF → GName → Nat → IProp GF)
     (L : GooseLocalGS GF) (γd γf : GName) [∀ j, Timeless (WLb L γf j)]
     (hW : ∀ a b, a ≤ b → (WLb L γf b ⊢ WLb L γf a))
-    (ic : Cluster → Prop) (ρ0 : GName) (g : DataGB) (hg : gnAtB g γf)
+    (ρ0 : GName) (g : DataGB) (hg : gnAtB g γf)
     (γ : ApplyNames) (π : ApplyPhys) (j : w64) (J old : Ino) (D : Data)
     (γo : DBNames) (F : Ino → IProp GF) (hlive : Robust.dbLive D)
     (hImg : img L = srvImageM (hG := ⟨G, atCtxD L⟩) c.γ) :
@@ -2087,7 +2107,7 @@ theorem selectedStore_install [HasExt idIssueExt]
           applyThreadQ γ (1 : Qp).half.half s -∗
           |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread γ s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
-              (selectedStore c img eqD WLb L γd γf ic (γ.withPh (futPhys π γB))).Tk γB i J j ∗
+              selectedActiveAt c img eqD L γd γf (WLb L γf) γB i j (γ.withPh (futPhys π γB)) ρ ∗
               onFs (nameAtFQJ path srvRowShare i J) ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf (WLb L γf) k))) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
