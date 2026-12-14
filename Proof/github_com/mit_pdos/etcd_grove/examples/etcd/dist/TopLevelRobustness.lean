@@ -13,7 +13,7 @@ workload is `auth` or `authLease`):
   (the orchestrator's arm `MainReadyAuth`, the principal machines' `NodeMainAuth`);
 - `[authLease]` (F7, option "(fork)"): `etcdAuthLeaseBootNC_holds`, by its start `etcd_startAuthLease` (auth on at
   the revocable lease mode) and the same machines' boots (the orchestrator's arm `RunAuthLease`; the members' at
-  `.revocable`, whose premise the interim `Hexp` gives: `lmOf_auth_revocable`).
+  `.revocable`, at the no-expiry condition the boot's clock fact gives: `lmOf_auth_revocable`).
 -/
 module
 
@@ -84,8 +84,9 @@ theorem etcdBootNC_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
 /-- **The well-formed deployments boot**, by class (§27.2-27.4): the net extension's registry (`netProto_alloc`),
 then the full start (`etcd_start` with auth off, `etcd_startAuth` for `[auth]`, F7 S14, `etcd_startAuthLease` for
 `[authLease]`, F7 fork: the remote names `ρ` and every machine's share `startShares`), then each machine's boot WP
-from its share: a member's by `server.member_boot_dist` at the lease mode `lmOf d` (its premises from the interim
-premise `Hexp`, `lmOf_mono_noExpiry`, and `lmOf_auth_revocable`), an orchestrator's by `orchBoot` and a client machine's by
+from its share: a member's by `server.member_boot_distX` at the lease mode `lmOf d` and the TTL cap `capOf d`, at the
+condition "a workload needs no lease to expire" (`lmOf_mono_noExpiry`, `lmOf_auth_revocable`), which gives the
+no-expiry condition by the boot's clock fact (#90 D1 (a) P3 packet D), an orchestrator's by `orchBoot` and a client machine's by
 `nodeBoot` (the dispatch's shares at the Go index, `orchShareF_at`/`nodeShareF_at`; the indices below `2 ^ 63` by
 `workloads_length_le`/`nodeList_length_lt`). No hypothesis. -/
 theorem etcdBootNCOffAuth_holds :
@@ -103,7 +104,7 @@ theorem etcdBootNCOffAuth_holds :
   iintro Hs
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   imod (Or.elim HP
-      (fun ha => etcd_start (GF := etcdDistGF) d Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget)
+      (fun ha => etcd_start (GF := etcdDistGF) d Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget Hexp.2)
       (fun h56 => Or.elim h56 (fun h5 => etcd_startAuth (GF := etcdDistGF) d Hd h5 boot Hbf hrb)
         (fun h6 => etcd_startAuthLease (GF := etcdDistGF) d Hd h6 boot Hbf hrb))) $$ Hreg Hs
     with ⟨%ρ, HM, HO, HN⟩
@@ -124,8 +125,10 @@ theorem etcdBootNCOffAuth_holds :
       obtain ⟨hiσ, rfl⟩ := List.getElem?_eq_some_iff.1 hσ
       have Hst := Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
         ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
-      exact server.member_boot_dist d Hd boot Hbf Henv Hfips Hmux (lmOf d) (lmOf_mono_noExpiry Hexp)
-        (lmOf_auth_revocable Hd Hexp) i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst
+      exact server.member_boot_distX d Hd boot Hbf Henv Hfips Hmux (lmOf d)
+        (∃ w ∈ d.workloads, w.needsNoExpiry = true) (capOf d) (lmOf_mono_noExpiry id) (lmOf_auth_revocable Hd id)
+        (fun hq => Or.inr ⟨Hexp.1 hq, by unfold capOf; exact decide_eq_true hq⟩)
+        i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst
         (HEnv σs[i] (List.getElem_mem hiσ)) hbl
     · rcases Nat.lt_or_ge i (d.members.length + d.workloads.length) with hi2 | hi2
       · obtain ⟨j, rfl⟩ : ∃ j, i = d.members.length + j := ⟨i - d.members.length, by omega⟩
@@ -248,8 +251,9 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 
 /-- **`etcd_safe_nocrash` from the auth-off boot and the two auth classes' boots** (`etcdBootNC_of_split`, the
 skeleton's bridge and malformed case). -/
-theorem etcd_safe_nocrash_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
-    (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) : etcd_robust_nocrash.spec :=
+theorem etcd_safe_nocrash_of_split (Hoff : ∀ [ExtSemantics clockExt] [ClockSemOk], EtcdBootNCAt (fun d => d.cfg.auth = false))
+    (Ha : ∀ [ExtSemantics clockExt] [ClockSemOk], EtcdAuthBootNC)
+    (Hal : ∀ [ExtSemantics clockExt] [ClockSemOk], EtcdAuthLeaseBootNC) : etcd_robust_nocrash.spec :=
   etcd_safe_nocrash_of_bootWF (etcdBootNC_of_split Hoff Ha Hal)
 
 /-- **`etcd_safe_nocrash`** (`notes/etcd-dist-plan.md` §27, §30): every workload kind of the single-process

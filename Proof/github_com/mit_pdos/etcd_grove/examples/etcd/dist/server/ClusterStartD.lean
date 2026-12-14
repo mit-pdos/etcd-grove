@@ -582,10 +582,11 @@ revocable mode, which needs the clock tie's mirror (`leasetiming.clusterStartDC_
 theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
-    (Hon : d.cfg.auth = true → cret = 0) (hnr : lm ≠ .revocable := by exact fun h => nomatch h) :
+    (Hon : d.cfg.auth = true → cret = 0) (hnr : lm ≠ .revocable := by exact fun h => nomatch h)
+    -- (#90 D1 (a) P3 packet D) the lease TTL cap (dist: `capOf d`)
+    (cap : Bool := false) :
     ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
-      -- (#90 D1 (a) P3b packet B) at the default lease timing: no TTL cap
-      ∃ c : ClusterNames, ⌜c.γk.lt.cap = false⌝ ∗ ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
+      ∃ c : ClusterNames, ⌜c.γk.lt.cap = cap⌝ ∗ ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
         -- (F7 S13) with auth on, the KV names' raft log raft's, the client's `etcdKV` and auth history view at
         -- the start (`clusterAllocN`'s auth arm)
@@ -596,10 +597,10 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
         clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
-        [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
+        [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i cap := by
   iintro #Hreg Hs
   ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) lm hnr 0
-  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon 0) $$ Htie Hreg Hs with ⟨%c, -, %Hlt, H⟩
+  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon 0 { cap := cap }) $$ Htie Hreg Hs with ⟨%c, -, %Hlt, H⟩
   imodintro
   iexists c
   isplitr

@@ -127,7 +127,7 @@ theorem etcd_startAuth (d : Deployment) (Hd : d.WellFormed) (h5 : d.workloads.ma
   let eps := d.members.map Member.client
   -- (#90 pg26, S7a) the start with the clock tie's mirror (the lease mode may be revocable)
   have hcs := EtcdGrove.leasetiming.clusterStartDC_tie (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd)
-      (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)
+      (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd) (capOf d)
   simp only [hon, ↓reduceIte] at hcs
   iintro #Hreg Hs
   simp only [Deployment.addrs]
@@ -231,7 +231,7 @@ theorem etcd_startAuthLease (d : Deployment) (Hd : d.WellFormed) (h6 : d.workloa
   let ρ0 : RemoteGS := ⟨0, fun _ => none, fun _ _ => 0⟩
   -- (#90 pg26, S7a) the start with the clock tie's mirror (the lease mode may be revocable)
   have hcs := EtcdGrove.leasetiming.clusterStartDC_tie (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd)
-      (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)
+      (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd) (capOf d)
   simp only [hon, ↓reduceIte] at hcs
   iintro #Hreg Hs
   simp only [Deployment.addrs]

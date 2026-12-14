@@ -281,7 +281,8 @@ def wlNodeShare (w : Workload) (c : w64) (addr : GoString) (eps : List GoString)
     iprop(∃ γc : GName, kvNodePreT (Gg := Gg) cacheG (cacheT γc) c addr (rotateL eps (sint.nat c)))
   else if w.kind = W64 5 then authNodePre (Gg := Gg) addr eps
   else if w.kind = W64 11 then
-    iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltNodePreG (Gg := Gg)
+    -- (#90 D1 (a) P3 packet D) with the clock's S3, which the boot gives a deployment with a leaseTiming workload
+    iprop(⌜ClockStepSat Clock.ReadingCond⌝ ∗ ∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltNodePreG (Gg := Gg)
       (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ EtcdGrove.leasetiming.ltEop)
       (EtcdGrove.leasetiming.ltNodeShare (Gg := Gg) γ) addr eps)
   else iprop(True)
@@ -374,7 +375,7 @@ theorem wlNodeShare_auth (h : w.kind = W64 5) :
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] in
 theorem wlNodeShare_leaseTiming (h : w.kind = W64 11) :
     wlNodeShare (Gg := Gg) w c addr eps =
-      iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltNodePreG (Gg := Gg)
+      iprop(⌜ClockStepSat Clock.ReadingCond⌝ ∗ ∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltNodePreG (Gg := Gg)
         (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ EtcdGrove.leasetiming.ltEop)
       (EtcdGrove.leasetiming.ltNodeShare (Gg := Gg) γ) addr eps) := by
   unfold wlNodeShare

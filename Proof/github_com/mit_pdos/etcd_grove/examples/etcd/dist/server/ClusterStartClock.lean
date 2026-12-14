@@ -48,9 +48,11 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Hrb : receiptBound GF ≤ 2 ^ 60) (lm : lease.Mode) (hap : lm = .revocable → leaseIdsApart d.ids)
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
-    (Hon : d.cfg.auth = true → cret = 0) :
+    (Hon : d.cfg.auth = true → cret = 0)
+    -- (#90 D1 (a) P3 packet D) the lease TTL cap (dist: `capOf d`)
+    (cap : Bool := false) :
     ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
-      ∃ c : ClusterNames, ⌜c.γk.lt.cap = false⌝ ∗ clockTieInv (Gg := G) c.γk ∗
+      ∃ c : ClusterNames, ⌜c.γk.lt.cap = cap⌝ ∗ clockTieInv (Gg := G) c.γk ∗
         ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
         (if d.cfg.auth then
@@ -60,7 +62,7 @@ theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List Log
         else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
         clientSvcFacts (cmsD d) (c.view d.cfg.auth) ∗
         ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) ∗
-        [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
+        [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i cap := by
   iintro #Hreg Hs
   imod (clockMirror_alloc (Gg := G) ⊤) with ⟨%k, #Hm⟩
   -- (#90 pg26, S7a) the mirror, instance-free, to the KV invariant (`leaseTimeInvK`)
@@ -68,7 +70,7 @@ theorem clusterStartDC_tie (d : Deployment) (Hd : d.WellFormed) (boot : List Log
   · iintro %_
     iapply (clockTieXc_intro (Gg := G) k)
     iexact Hm
-  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon k) $$ Htie Hreg Hs with ⟨%c, %hclk, %hlt, H⟩
+  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon k { cap := cap }) $$ Htie Hreg Hs with ⟨%c, %hclk, %hlt, H⟩
   imodintro
   iexists c
   isplitr

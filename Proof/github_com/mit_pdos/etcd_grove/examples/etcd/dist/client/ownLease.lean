@@ -66,7 +66,7 @@ theorem ownLease.wp_proof
     as %gctx %gcd %gcancel ⟨#Hgcancel, #Hgctx, #Hgce, -, #Hgout, -⟩
   (try wp_auto)
   wp_apply (wp_Grant cl lp addr V Γ mid cfg γR L₀ n₀ gctx gcd none (W64 946080000) Qg Hau Hls Hauth Hrev HγR
-      (outTokOk_none _)) $$ [$Hlt] as %gr %gerr ⟨Hlt, Hg⟩
+      (outTokOk_none _) (fun _ => by word)) $$ [$Hlt] as %gr %gerr ⟨Hlt, Hg⟩
   · iframe #
   (try wp_auto)
   wp_apply Hgcancel

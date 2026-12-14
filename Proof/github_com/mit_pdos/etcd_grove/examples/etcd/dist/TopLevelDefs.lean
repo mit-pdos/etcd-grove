@@ -98,7 +98,8 @@ workload's client machines, its address (in the workloads' order, then the index
 def Deployment.nodeList (d : Deployment) : List (Workload × Nat × GoString) :=
   (d.workloads.zip d.nodes).flatMap (fun p => p.2.zipIdx.map (fun q => (p.1, q.2, q.1)))
 
-/-- A workload whose proof needs that no lease expires (`AuthLease`, `LeaseCatchup`). -/
+/-- A workload covered only for runs shorter than `leaseRunSpan` (`AuthLease`, `LeaseCatchup`: its proof needs that no
+lease expires). -/
 def Workload.needsNoExpiry (w : Workload) : Bool :=
   decide (w.kind = W64 6 ∨ w.kind = W64 8)
 
@@ -285,8 +286,8 @@ decidable"): every backend under its quota;
 every gRPC reply below the transport's maximum; the disk cooperates (bbolt's and the snapshots'
 opens); the peers answer `/leases/internal` as etcd does or not with `200` (true by construction
 here: every peer address is a member's peer handler). (#89 step 3, 2026-12-04: until then also `noExpiry`, no
-lease expires when a workload needs it; now `etcd_robust{,_nocrash}`'s own marked interim premise `Hexp`, so
-that `k8s_robust_nocrash`, whose workloads grant no lease, no longer names `lease.leasesNoExpiry`.) -/
+lease expires when a workload needs it; then `etcd_robust{,_nocrash}`'s own interim premise, since #90 D1 (a) the run
+bound `Clock.RunAssumption` of their `etcdLeaseClockAssumption`.) -/
 structure EtcdEnv (d : Deployment) : Prop where
   underQuota : apply.backendUnderQuota
   repliesFit : grpcRepliesFit

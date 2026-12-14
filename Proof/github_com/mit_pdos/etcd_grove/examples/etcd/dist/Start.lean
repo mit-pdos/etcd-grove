@@ -4,7 +4,7 @@
 
 `etcd_start`: from the net extension's registry (`regCtx`) and every address of the deployment unset, the remote
 library's names `ρ` and every machine's share (`startShares d boot ρ i`, in the order of `machines`):
-- member `i`: `∃ c, memberShareD c (lmOf d) d (distPs d) (distCtxs d) boot i`;
+- member `i`: `∃ c, memberShareD c (lmOf d) d (distPs d) (distCtxs d) boot i (capOf d)`;
 - orchestrator `j`: `orchAt d j`, its workload's `wlShare w eps ns` (`client/Shares.lean`) at the members' client
   addresses `eps` and its client machines `ns`;
 - client machine `n`: `nodeAt d n`, its `wlNodeShare w (W64 c) a eps` (rotated by `c` inside its arms).
@@ -183,7 +183,7 @@ def nodeAt (d : Deployment) (n : Nat) : IProp GF :=
 orchestrators, then the client machines. -/
 def startShares (d : Deployment) (boot : List LogEntry) (i : Nat) : IProp GF :=
   if i < d.members.length then
-    iprop(∃ c : ClusterNames, memberShareD (G := Gg) c (lmOf d) d (distPs d) (distCtxs d) boot i)
+    iprop(∃ c : ClusterNames, memberShareD (G := Gg) c (lmOf d) d (distPs d) (distCtxs d) boot i (capOf d))
   else if i < d.members.length + d.workloads.length then orchAt (Gg := Gg) d (i - d.members.length)
   else nodeAt (Gg := Gg) d (i - d.members.length - d.workloads.length)
 
@@ -220,7 +220,7 @@ theorem nodeShareF_at (d : Deployment) (n : Nat) (hn : n < 2 ^ 63) :
 
 theorem startShares_member {d : Deployment} {boot : List LogEntry} {i : Nat} (h : i < d.members.length) :
     startShares (Gg := Gg) d boot i =
-      iprop(∃ c : ClusterNames, memberShareD (G := Gg) c (lmOf d) d (distPs d) (distCtxs d) boot i) := by
+      iprop(∃ c : ClusterNames, memberShareD (G := Gg) c (lmOf d) d (distPs d) (distCtxs d) boot i (capOf d)) := by
   unfold startShares; rw [if_pos h]
 
 theorem startShares_orch {d : Deployment} {boot : List LogEntry} {j : Nat} (h : j < d.workloads.length) :
@@ -365,7 +365,7 @@ theorem lease_arm [ρ : RemoteGS] {w : Workload} {eps ns : List GoString} (Γ : 
     (hk : w.kind = W64 7 ∨ w.kind = W64 8 ∨ w.kind = W64 9)
     (h8 : w.kind = W64 8 → Γ.kv.lm = .mono) (h9 : w.kind = W64 9 → Γ.kv.lm = .revocable)
     (hinj : ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) (hauth : Γ.auth = false)
-    (hcap : Γ.kv.lt.cap = false) :
+    (hcap : w.kind = W64 9 → Γ.kv.lt.cap = false) :
     ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ∗
       □ (⌜w.kind = W64 8 ∨ w.kind = W64 9⌝ → kvLeaseRight Γ.kv) ⊢ wlShare (Gg := Gg) w eps ns := by
   rcases hk with h | h | h
@@ -390,7 +390,7 @@ theorem lease_arm [ρ : RemoteGS] {w : Workload} {eps ns : List GoString} (Γ : 
     iintro ⟨#H, #HR⟩
     iexists Γ
     isplitr
-    · ipureintro; exact ⟨hauth, h9 h, hinj, hcap⟩
+    · ipureintro; exact ⟨hauth, h9 h, hinj, hcap h⟩
     isplitr
     · iapply HR; ipureintro; exact Or.inr h
     · iexact H
@@ -618,7 +618,7 @@ theorem nodes_of_sole [ρ : RemoteGS] {d : Deployment} (boot : List LogEntry) {j
 
 /-- **The members' shares as the start's** (for any `ρ`). -/
 theorem members_shares [ρ : RemoteGS] (d : Deployment) (boot : List LogEntry) (c : ClusterNames) :
-    ([∗list] i ↦ _m ∈ d.members, memberShareD (G := Gg) c (lmOf d) d (distPs d) (distCtxs d) boot i) ⊢
+    ([∗list] i ↦ _m ∈ d.members, memberShareD (G := Gg) c (lmOf d) d (distPs d) (distCtxs d) boot i (capOf d)) ⊢
       [∗list] i ↦ _m ∈ d.members, startShares (Gg := Gg) d boot i := by
   iintro H
   iapply (BigSepL.bigSepL_impl (Ψ := fun i _ => startShares (Gg := Gg) d boot i)) $$ H
@@ -638,7 +638,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
     (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj)
-    (Hcap : c.γk.lt.cap = false) :
+    -- (#90 D1 (a) P3 packet D) the TTL cap set exactly with a workload that needs no lease to expire; the clock's S3
+    -- with a leaseTiming workload (the boot's)
+    (Hcap : c.γk.lt.cap = capOf d)
+    (Hclk : (∃ w ∈ d.workloads, w.kind = W64 11) → ClockStepSat Clock.ReadingCond) :
     ⊢ regCtx (Gg := Gg) -∗ (⌜lmOf d = .revocable⌝ -∗ EtcdGrove.leasetiming.clockTieInv (Gg := Gg) c.γk) -∗
       clusterFactsOf (GF := GF) c false -∗
       etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) -∗
@@ -681,7 +684,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
     exact lease_arm c.view hk
       (fun h8 => by show c.γk.lm = _; rw [hlm]; exact lmOf_catchup Hd ⟨w, List.mem_of_getElem? hj, h8⟩)
       (fun h9 => by show c.γk.lm = _; rw [hlm]; exact lmOf_expiry ⟨w, List.mem_of_getElem? hj, h9⟩)
-      hinj.1 rfl Hcap
+      hinj.1 rfl (fun h9 => by
+        show c.γk.lt.cap = false
+        rw [Hcap]; unfold capOf
+        exact decide_eq_false (noExpiry_false_of_rev Hd ⟨w, List.mem_of_getElem? hj, Or.inl h9⟩))
   -- a lease read's (kind 7) share needs no lease right
   have hlease7 : ∀ [ρ : RemoteGS] (j : Nat) (w : Workload), d.workloads[j]? = some w → w.kind = W64 7 →
       ([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a) ⊢
@@ -945,7 +951,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       · rfl
       rw [if_neg (by rw [h8]; decide), if_pos ((d.hasKind_iff _).2 ⟨s, List.mem_of_getElem? hj, hsk⟩)]
     have hΓ : EtcdGrove.leasetiming.ltViewOk c.view :=
-      ⟨rfl, by show c.γk.lm = _; rw [hlm]; exact hlmT, hinj.1, hAs, Hcap⟩
+      ⟨rfl, by show c.γk.lm = _; rw [hlm]; exact hlmT, hinj.1, hAs, by
+        show c.γk.lt.cap = false
+        rw [Hcap]; unfold capOf
+        exact decide_eq_false (noExpiry_false_of_rev Hd ⟨s, List.mem_of_getElem? hj, Or.inr hsk⟩)⟩
     imod (EtcdGrove.leasetiming.lt_alloc (Gg := Gg) ⊤) with ⟨%γ, #Hctx, Hlib, Hb⟩
     -- the nodes' invariant: the clients' KV half at the boot state (no key) and the base's other half
     have hleases : (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))).leases = [] := by
@@ -1002,6 +1011,8 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         intro c' a _
         rw [wlNodeShare_leaseTiming hsk]
         iintro ⟨⟨#Hm', #HN'⟩, #Ha'⟩
+        isplitr
+        · ipureintro; exact Hclk ⟨s, List.mem_of_getElem? hj, hsk⟩
         iexists γ
         iapply (EtcdGrove.leasetiming.ltNodePreG_of (Gg := Gg) (ρ := ρ) (fun _ => EtcdGrove.leasetiming.ltUpd (Gg := Gg) γ EtcdGrove.leasetiming.ltEop)
           (EtcdGrove.leasetiming.ltNodeShare (Gg := Gg) γ) c.view a _ ⟨hΓ, members_plain Hd, hV⟩)
@@ -1025,7 +1036,9 @@ machines' (`startShares`, indexed as `machines`: `startShares_member`/`_orch`/`_
 tie's mirror at the cluster's KV names (`leasetiming.clusterStartDC_tie`, session 17), then `etcd_start_stable`. -/
 theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
-    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
+    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
+    -- (#90 D1 (a) P3 packet D) the clock's S3 with a leaseTiming workload (the boot's)
+    (Hclk : (∃ w ∈ d.workloads, w.kind = W64 11) → ClockStepSat Clock.ReadingCond) :
     ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ d.addrs, addrUnset (Gg := Gg) a) ={⊤}=∗
       ∃ ρ : RemoteGS,
         ([∗list] i ↦ _m ∈ d.members, startShares (Gg := Gg) (ρ := ρ) d boot i) ∗
@@ -1036,10 +1049,10 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   imod (EtcdGrove.leasetiming.clusterStartDC_tie (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd)
-      (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd)) $$ Hreg Hm
+      (cretOf d) (cretOf_bootCfg Hd) (cretOf_auth Hd) (capOf d)) $$ Hreg Hm
     with ⟨%c, %Hcap, #Htie, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
   simp only [ha, Bool.false_eq_true, ↓reduceIte]
-  imod (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc Hcap) $$ Hreg [] Hcf Hetcd Hcs Hsl Hn with ⟨%ρ, HO, HN⟩
+  imod (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc Hcap Hclk) $$ Hreg [] Hcf Hetcd Hcs Hsl Hn with ⟨%ρ, HO, HN⟩
   · iintro -
     iexact Htie
   imodintro

@@ -483,7 +483,7 @@ theorem etcdBootCOff_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Seman
   imod hcs $$ Hreg Hm with ⟨%c, %Hcap, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
   obtain ⟨hlog, hlmc, hcmpc, hcret, hinj⟩ := Hc
   imod (etcd_start_stable (GF := etcdDistGF) d Hd ha boot Hbf hrb hV EtcdGrove.rpctypesEtcdError_asTarget c
-      ⟨hlog, by rw [hlmc, hlm], hcmpc, hcret, hinj⟩ Hcap) $$ Hreg [] [Hcf] [Hetcd] [Hcs] [Hsl] Hn
+      ⟨hlog, by rw [hlmc, hlm], hcmpc, hcret, hinj⟩ (by rw [Hcap, capOf_none hlm]) Hexp.2) $$ Hreg [] [Hcf] [Hetcd] [Hcs] [Hsl] Hn
     with ⟨%ρ, HO, HN⟩
   · -- the clock tie's mirror is class T's only, at the revocable lease mode; this class's is `.none`
     iintro %h

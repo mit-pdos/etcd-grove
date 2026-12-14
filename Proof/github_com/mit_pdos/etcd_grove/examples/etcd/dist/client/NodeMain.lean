@@ -99,8 +99,7 @@ theorem NodeMain.wp_proof
       NodeMain.specKv (GF := GF) (hG := hG) (kvNodePreLT (GF := GF) (ρ := ρ) G T))
     (hW : NodeMainWatch.spec (GF := GF) (hG := hG))
     (hA : NodeMainAuth.spec (GF := GF) (hG := hG))
-    (hLT : ∀ [π : NetProtoGS] [ρ : RemoteGS], EtcdGrove.leasetiming.Node.spec (GF := GF) (hG := hG))
-    (hS3 : ClockStepSat Clock.ReadingCond) :
+    (hLT : ∀ [π : NetProtoGS] [ρ : RemoteGS], EtcdGrove.leasetiming.Node.spec (GF := GF) (hG := hG)) :
     NodeMain.spec (GF := GF) (hG := hG) := by
   intro π ρ w c addr eps epsL
   by_cases hk0 : w.kind = W64 0
@@ -183,10 +182,10 @@ theorem NodeMain.wp_proof
     iapply HΦ; ipureintro; trivial
   by_cases hk11 : w.kind = W64 11
   · -- leaseTiming: `leasetiming.Node` at its share `ltNodePreG` (`ltNodePre` at the global ghost state; #90),
-    -- the clock's S3 `hS3` (interim hypothesis, threaded up to `nodeBoot`)
+    -- the clock's S3 `hS3` from the share (packet D: the boot's, for a deployment with a leaseTiming workload)
     rw [wlNodeShare_leaseTiming hk11]
     wp_start as ⟨%Hp, Hlt, #Heps, Hsh⟩
-    icases Hsh with ⟨%γ, Hsh⟩
+    icases Hsh with ⟨%hS3, %γ, Hsh⟩
     obtain ⟨hpure, hlen, hpl, hV, htb, hAs⟩ := Hp
     obtain ⟨hnc0, hnc1, -⟩ := hpure
     unfold typed.maxMembers at hlen

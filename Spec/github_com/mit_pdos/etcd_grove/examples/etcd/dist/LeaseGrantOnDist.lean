@@ -48,6 +48,8 @@ abbrev Lease_GrantOn_dist.spec : Prop :=
     (Q : w64 → KVState → IProp GF),
   (∀ a b : w64, Γ.au a = Γ.au b → a = b) → (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   Γ.auth = true → Γ.kv.lm = .revocable → γR.raft.log = Γ.kv.rlog → outTokOk (principalOf cfg) om →
+  -- (#90 D1 (a) P3 packet D; approved by coordinator-E, #84 7690728805) at a capped cluster the cap TTL (the trusted `etcdLeaseGrantSpecVOn`'s)
+  (Γ.kv.lt.cap = true → sint.Z ttl = 946080000) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       leaseUserAt cl lp ep V Γ mid cfg ∗ metadata.outMD ctx om ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗
       srvReqLogLb γR L₀ ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ∗

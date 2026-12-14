@@ -21,9 +21,8 @@ kind, their callees' proofs linked:
   the leaseTiming arm `leasetiming.wp_Node` (`leasetiming/Link.lean`: `Node.wp_proofSvc` over the linked
   `CacheOp`/`WriterOp`), which takes the clock's S3.
 
-One hypothesis, interim: `wp_NodeDeploymentFull`'s `hS3 : ClockStepSat ReadingCond` (the leaseTiming arm's; #90, to
-be discharged by the boot's clock assumption, d1a); it surfaces in `AdequacyClient.nodeBoot`. The axioms are the
-workloads' interim contracts.
+No hypothesis: the leaseTiming arm's `ClockStepSat ReadingCond` is in its share (`wlNodeShare`, #90 packet D), which
+the start gives from the boot's clock fact. The axioms are the workloads' interim contracts.
 -/
 module
 
@@ -97,14 +96,14 @@ theorem wp_OrchestratorFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         wp_RunLeaseRead wp_RunLeaseCatchup wp_RunLeaseExpiry wp_MainReadyAuth wp_RunAuthLease))
 
 /-- **The `n`-th client machine, of any workload** (`NodeDeployment.spec`; see the file header). -/
-theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)]
-    (hS3 : ClockStepSat Clock.ReadingCond) : NodeDeployment.spec (GF := GF) (hG := hG) :=
+theorem wp_NodeDeploymentFull [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] :
+    NodeDeployment.spec (GF := GF) (hG := hG) :=
   NodeDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints Deployment.wp_Node
     (NodeMain.wp_proof wp_NodeCount
       (by
         intro π ρ G T hT
         exact NodeMain.wp_proofKv _ wp_NodeCount Rotate.wp_proof (EtcdGrove.kvremote.wp_NodeT (ρ := ρ) G T hT))
-      wp_NodeMainWatch wp_NodeMainAuth (by intro π ρ; exact EtcdGrove.leasetiming.wp_Node) hS3)
+      wp_NodeMainWatch wp_NodeMainAuth (by intro π ρ; exact EtcdGrove.leasetiming.wp_Node))
 
 end links
 

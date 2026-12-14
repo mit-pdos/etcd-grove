@@ -317,7 +317,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- **`etcd_safe` from the well-formed deployment's boot WPs alone**: the skeleton `etcd_safe_of_boot`
 with its malformed-deployment hypothesis discharged by `etcdBootCBad_holds`. Left: `EtcdBootC`. -/
 theorem etcd_safe_of_bootWF
-    (HS : EtcdBootC) : etcd_robust.spec :=
+    (HS : ∀ [ExtSemantics clockExt] [ClockSemOk], EtcdBootC) : etcd_robust.spec :=
   etcd_safe_of_boot HS etcdBootCBad_holds
 
 end today
@@ -330,7 +330,7 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 `etcd_safe_nocrash_of_boot` with its malformed-deployment hypothesis discharged by
 `etcdBootNCBad_holds`. Left: `EtcdBootNC`. -/
 theorem etcd_safe_nocrash_of_bootWF
-    (HS : EtcdBootNC) : etcd_robust_nocrash.spec :=
+    (HS : ∀ [ExtSemantics clockExt] [ClockSemOk], EtcdBootNC) : etcd_robust_nocrash.spec :=
   etcd_safe_nocrash_of_boot HS etcdBootNCBad_holds
 
 end today

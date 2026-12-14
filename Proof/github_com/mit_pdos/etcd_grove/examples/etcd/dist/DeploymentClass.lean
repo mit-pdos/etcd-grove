@@ -270,6 +270,12 @@ def lmOf (d : Deployment) : lease.Mode :=
   if d.hasKind (W64 9) then .revocable else if d.hasKind (W64 6) then .revocable
   else if d.hasKind (W64 8) then .mono else if d.hasKind (W64 11) then .revocable else .none
 
+open Classical in
+/-- **The cluster's lease TTL cap** (#90 D1 (a) P3 packet D): set exactly with a workload that needs no lease to
+expire (`authLease`, `leaseCatchup`), whose clients grant the cap TTL (`MaxLeaseTTL`), so that the lessor's leases
+outlive the run (`Clock.RunAssumption`). -/
+def capOf (d : Deployment) : Bool := decide (∃ w ∈ d.workloads, w.needsNoExpiry = true)
+
 /-- **The cluster's retention** (D4, §27.2's table; until the `cmp` removal's Stage B′, 2026-12-06, `cmpOf`, with
 the KV's compaction mode): `1` with a `compact` workload (kind 3); `0` with the token provider (whose workloads
 compact nothing: the server's compactor, if any, needs no retention, `v3compactor.bootCfg`); otherwise by the
@@ -288,6 +294,25 @@ theorem lmOf_none {d : Deployment}
   rw [d.hasKind_false _ (fun w hw => (h w hw).2.1), d.hasKind_false _ (fun w hw => (h w hw).2.2.1),
     d.hasKind_false _ (fun w hw => (h w hw).1), d.hasKind_false _ (fun w hw => (h w hw).2.2.2)]
   rfl
+
+/-- At lease mode `.none` (no `authLease`, no `leaseCatchup`) no TTL cap (#90 D1 (a) P3 packet D: the crash starts'). -/
+theorem capOf_none {d : Deployment} (h : lmOf d = .none) : capOf d = false := by
+  unfold capOf
+  apply decide_eq_false
+  rintro ⟨w, hw, e⟩
+  simp only [Workload.needsNoExpiry, decide_eq_true_eq] at e
+  unfold lmOf at h
+  rcases e with e | e
+  · have h6 : d.hasKind (W64 6) = true := (d.hasKind_iff _).2 ⟨w, hw, e⟩
+    split at h
+    · cases h
+    · simp [h6] at h
+  · have h8 : d.hasKind (W64 8) = true := (d.hasKind_iff _).2 ⟨w, hw, e⟩
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · simp [h8] at h
 
 /-! ## Facts of a well-formed deployment -/
 
@@ -463,9 +488,9 @@ theorem lmOf_revocable_apart {d : Deployment} (Hd : d.WellFormed) :
 
 /-- **The non-expiring mode's premise** (`member_boot_dist`'s `Hlm`): with a `leaseCatchup` workload, which needs
 that no lease expires, `EtcdEnv`'s `noExpiry` gives it. -/
-theorem lmOf_mono_noExpiry {d : Deployment}
-    (H : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry) :
-    lmOf d = .mono → lease.leasesNoExpiry := by
+theorem lmOf_mono_noExpiry {d : Deployment} {P : Prop}
+    (H : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → P) :
+    lmOf d = .mono → P := by
   intro hlm
   apply H
   have h8 : d.hasKind (W64 8) = true := by
@@ -522,6 +547,40 @@ theorem lmOf_catchup {d : Deployment} (Hd : d.WellFormed) (h : ∃ w ∈ d.workl
   rw [h9, h6, if_pos ((d.hasKind_iff _).2 h)]
   rfl
 
+/-- **A `leaseExpiry` or `leaseTiming` workload rules out one that needs no lease to expire** (#90 D1 (a) P3 packet D:
+the dist starts' TTL cap is set exactly with the latter, and the former grant other TTLs): `Compatible` puts no
+`leaseExpiry` beside `authLease`/`leaseCatchup`, `authLease` alone, and beside `leaseCatchup` (which grants leases) no
+workload writing keys, which `leaseTiming` does. -/
+theorem noExpiry_false_of_rev {d : Deployment} (Hd : d.WellFormed)
+    (h : ∃ w ∈ d.workloads, w.kind = W64 9 ∨ w.kind = W64 11) :
+    ¬ ∃ w ∈ d.workloads, w.needsNoExpiry = true := by
+  rintro ⟨w8, hw8, e8⟩
+  obtain ⟨w9, hw9, e9⟩ := h
+  simp only [Workload.needsNoExpiry, decide_eq_true_eq] at e8
+  rcases e8 with e8 | e8
+  · have hm : w9.kind ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w9, hw9, rfl⟩
+    rw [kinds_of_authLease Hd ⟨w8, hw8, e8⟩] at hm
+    simp only [List.mem_singleton] at hm
+    rcases e9 with e9 | e9 <;> rw [e9] at hm <;> exact absurd hm (by decide)
+  obtain ⟨t, he, hw⟩ := Hd
+  have hcomp : typed.Compatible t.workloads := by grind [typed.Deployment.WellFormed]
+  obtain ⟨t9, ht9, hen9⟩ := wf_mem he hw9
+  obtain ⟨t8, ht8, hen8⟩ := wf_mem he hw8
+  have k9 := hen9.kind
+  have k8 := hen8.kind
+  rw [e8] at k8
+  have hx8 : t8 = .leaseCatchup := by
+    clear hen8 ht8
+    cases t8 <;> simp only [typed.Workload.kindW, typed.Workload.kind] at k8 <;>
+      first | rfl | exact absurd k8 (by decide)
+  subst hx8
+  clear hen9 hen8
+  rcases e9 with e9 | e9 <;> rw [e9] at k9 <;>
+    cases t9 <;> simp only [typed.Workload.kindW, typed.Workload.kind] at k9 <;>
+      (try exact absurd k9 (by decide))
+  · exact hcomp.2.2.2.1 ⟨ht9, _, ht8, rfl⟩
+  · exact Bool.noConfusion (hcomp.2.2.2.2 _ ht8 rfl _ ht9 (by intro h; cases h))
+
 /-- **The `authLease` class's lease mode is revocable** (its workload revokes `Lu`). -/
 theorem lmOf_authLease {d : Deployment} (h6 : d.workloads.map (·.kind) = [W64 6]) : lmOf d = .revocable := by
   have h9 : d.hasKind (W64 9) = false := by
@@ -540,9 +599,9 @@ theorem lmOf_authLease {d : Deployment} (h6 : d.workloads.map (·.kind) = [W64 6
 /-- **With auth on and the lease mode revocable, no lease expires** (`member_boot_dist`'s `Hauth`): the class is
 `[authLease]` (`[auth]`'s mode is `.none`), whose workload needs that no lease expires, which `EtcdEnv`'s
 `noExpiry` gives. -/
-theorem lmOf_auth_revocable {d : Deployment} (Hd : d.WellFormed)
-    (H : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry) :
-    d.cfg.auth = true → lmOf d = .revocable → lease.leasesNoExpiry := by
+theorem lmOf_auth_revocable {d : Deployment} (Hd : d.WellFormed) {P : Prop}
+    (H : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → P) :
+    d.cfg.auth = true → lmOf d = .revocable → P := by
   intro ha hlm
   rcases auth_class Hd ha with h | h
   · exfalso

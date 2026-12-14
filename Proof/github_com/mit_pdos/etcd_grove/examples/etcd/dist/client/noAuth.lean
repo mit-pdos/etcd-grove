@@ -73,7 +73,7 @@ theorem noAuth.wp_proof
   subst Hc
   (try wp_auto)
   wp_apply (wp_Grant cl lp addr V Γ mid cfg γR L₀ n₀ ci cd (reqMd who) (W64 946080000) Qg Hau Hls Hauth
-      Hrev HγR hout) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
+      Hrev HγR hout (fun _ => by word)) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #
   (try wp_auto)
   wp_apply Hcancel

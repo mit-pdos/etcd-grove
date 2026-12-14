@@ -42305,3 +42305,19 @@ Continues "2026-12-09 — lease 7(b)", its "Phase B (deferred)" bullet. No `Spec
   type by `leaseTTLOk_iff`. The dist clients' views are uncapped: `clusterStartDCK` exposes `c.γk.lt.cap = lt.cap`,
   `clusterStartDC_tie` `c.γk.lt.cap = false`; `ltViewOk` and the kind-9 share carry `Γ.kv.lt.cap = false`;
   `Lease_GrantLive_dist.spec`, `grantPromise.law` and `leaseGrant.spec` take `Γ.kv.lt.cap = true → sint.Z ttl = 946080000`.
+- **Session 65 (2026-12-14): the dist boot over the clock's cases; `Hexp` retired (#90 D1 (a) P3 packet D).**
+  Statement (trusted, approved #84 7678885053, 7678950242): §1c of the D1(a) packet applied as written, both
+  `etcd_robust{,_nocrash}.spec` lose `Hexp` and conclude `RobustWithAssumption (etcdLeaseClockAssumption (∃ w ∈
+  d.workloads, w.kind = W64 11) (∃ w ∈ d.workloads, w.needsNoExpiry = true) (extGlobal clockExt g.globalWorld).now)`;
+  header and `TopLevelDefs` docstrings as §1c says. Trusted, approved by coordinator-E (#84 7690728805, on the ask 7690713771): the interim axiom
+  `authd.Lease_GrantOn_dist` gains `(Γ.kv.lt.cap = true → sint.Z ttl = 946080000) →`, the TTL premise Session 64 gave
+  the server's grant entries (authLease's cluster is now capped; its callers grant 946080000). Untrusted: the
+  skeletons (`BootSkel`) prove each statement by `etcdNetExts_robust_leaseClock_casesS` from a core at any clock
+  semantics (`etcd_nocrash_robustC`, `etcd_crash_robustC`), the boot premises' clock facts from the case's restriction
+  (`clockSemStall_sat`): `BootPremises`' third conjunct is now `(noExpiry → ∃ s, ClockStepSat (etcdLeaseRS s)) ∧ (kind
+  11 → ClockStepSat ReadingCond)`. The dist starts cap the cluster at `capOf d := decide (∃ w, w.needsNoExpiry)`
+  (`clusterStartDC{,_tie}` take `cap`); members boot by `member_boot_distX` at `NX := ∃ w, w.needsNoExpiry`, `cap :=
+  capOf d` (`lmOf_mono_noExpiry`/`lmOf_auth_revocable` generalized to any conclusion); kinds 9 and 11 keep `cap =
+  false` by `noExpiry_false_of_rev` (`Compatible`), the crash starts (lease mode `.none`) by `capOf_none`. The kind-11
+  node share `wlNodeShare` carries `⌜ClockStepSat ReadingCond⌝` from the start, so `NodeMain`/`NodeDeploymentFull` lose
+  their `hS3` and `AdequacyClient.nodeBoot`'s interim `sorry` goes.

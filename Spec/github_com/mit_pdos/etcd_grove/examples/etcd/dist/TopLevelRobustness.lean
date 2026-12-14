@@ -42,7 +42,7 @@ passes on random deployments, rejects malformed ones, and the real path runs.
   contexts Go computes from the deployment (`distPs d`, `distCtxs d`: `bootGo`'s values at its initial
   cluster and token, Lean functions of the deployment), with `BootCore`'s facts of it;
 - *environment and workload*, `EtcdEnv`: `backendUnderQuota`, `grpcRepliesFit`,
-  `diskOk`, `leasePeersOk` (conditional `leasesNoExpiry` is the separate interim assumption `Hexp`, #89); its `peerRequests` field is `True`, a
+  `diskOk`, `leasePeersOk`; its `peerRequests` field is `True`, a
   PLACEHOLDER until etcd's peer clients are over the net extension (phase 7 S5);
 - *initial-state assumptions* (plain conditions on each machine's initial state, written in the
   statement): *`ETCD_VERIFY` unset or empty on every member*, `HEnv` (each member's environment, the Linux
@@ -78,6 +78,13 @@ only fail, not after); no `flock`/`mmap`/`munmap` error (`NoMapLockErr`); a cras
 is not torn (bbolt's `BoltCrashDb`), and every frame a fresh WAL reader accepts in a `.wal` file has its core
 but its `Type` field as of one moment (the WAL's `W1`; no CRC-32C collision on a torn frame).
 
+**The clocks**, for a deployment with a lease-timing (11), auth-lease (6) or lease-catch-up (8) workload
+(`Clock.EnvAssumption`): every reading that is not its boot's first advanced the monotonic clock by 0.9 to 1.1 times the
+real time since the boot's previous reading; its monotonic value is in (0, 2^60) ns; its wall clock is in 1970–2125.
+**The run's length**, for a deployment with workload 6 or 8 (`Clock.RunAssumption`): every clock reading happens
+less than `MaxLeaseTTL/(1+ρ)` (about 27.27 years) of real time after the run starts. An execution with a reading that
+breaks either is covered up to that reading.
+
 **What the semantics assumes**:
 - the request ids' issue record survives a machine's crash and must tell a restarted member's generator
   from the one before the crash: today it keys generators by heap address and has no crash
@@ -92,6 +99,7 @@ deployment's Go value.
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ClockEnv
 public import Proof.runtime.Start
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
 public import Net.Statement.DistDeploy
@@ -126,9 +134,6 @@ def etcd_robust.spec : Prop :=
     -- bootstrap's log at Go's peers and contexts; the environment and workload assumptions not yet discharged
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)
-    -- INTERIM (#89): a deployment with a workload that relies on leases not expiring (authLease,
-    -- leaseCatchup) is covered only for runs in which no lease expires; retired by #89 §4's target
-    (Hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
     -- the machines' start states: members, orchestrators, client machines
     (σs σc σn : List state) (g : GlobalState)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
@@ -147,7 +152,10 @@ def etcd_robust.spec : Prop :=
     -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
     -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
-    RobustWithAssumption etcdEnvAssumption (servers d σs) (clients d σc ++ nodeMachines d σn) g
+    RobustWithAssumption
+      (etcdLeaseClockAssumption (∃ w ∈ d.workloads, w.kind = W64 11)
+        (∃ w ∈ d.workloads, w.needsNoExpiry = true) (extGlobal clockExt g.globalWorld).now)
+      (servers d σs) (clients d σc ++ nodeMachines d σn) g
       (threads := etcdThreads) (bound := etcdSteps)
 
 /-- **`etcd_safe_nocrash`** (the interim milestone): `etcd_safe`'s deployment with no
@@ -159,9 +167,6 @@ def etcd_robust_nocrash.spec : Prop :=
     (d : Deployment)
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)
-    -- INTERIM (#89): a deployment with a workload that relies on leases not expiring (authLease,
-    -- leaseCatchup) is covered only for runs in which no lease expires; retired by #89 §4's target
-    (Hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
     (σs σc σn : List state) (g : GlobalState)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
@@ -179,8 +184,10 @@ def etcd_robust_nocrash.spec : Prop :=
     -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
     -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
     (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
-    RobustWithAssumption etcdEnvAssumption [] (machines d σs σc σn) g (threads := etcdThreads)
-      (bound := etcdSteps)
+    RobustWithAssumption
+      (etcdLeaseClockAssumption (∃ w ∈ d.workloads, w.kind = W64 11)
+        (∃ w ∈ d.workloads, w.needsNoExpiry = true) (extGlobal clockExt g.globalWorld).now)
+      [] (machines d σs σc σn) g (threads := etcdThreads) (bound := etcdSteps)
 
 end etcd_dist
 end EtcdGrove

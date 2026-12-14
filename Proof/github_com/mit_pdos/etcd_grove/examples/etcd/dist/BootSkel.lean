@@ -28,6 +28,7 @@ public import Net.Statement.DistBridgeExts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NetExtsCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeLevels
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ClockStartLb
 
 @[expose] public section
 
@@ -64,7 +65,10 @@ theorem machines_fsInit [GoGlobalContext] [GoSemanticsFunctions] {d : Deployment
 abbrev BootPremises [GoGlobalContext] [GoSemanticsFunctions] [lctx : GoLocalContext] (d : Deployment) (σs σc σn : List state) :
     Prop :=
   ∃ boot : List LogEntry, BootFacts d boot ∧ EtcdEnv d ∧
-    ((∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry) ∧
+    -- (#90 D1 (a) P3 packet D) the clocks, by the run's case (`etcdNetExts_robust_leaseClock_casesS`): with a workload
+    -- that needs no lease to expire, the run bound of some start (`etcdLeaseRS`); with a leaseTiming workload, S3
+    (((∃ w ∈ d.workloads, w.needsNoExpiry = true) → ∃ s, ClockStepSat (etcdLeaseRS s)) ∧
+      ((∃ w ∈ d.workloads, w.kind = W64 11) → ClockStepSat Clock.ReadingCond)) ∧
     (σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2) ∧
     (σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ) ∧
     (σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ) ∧
@@ -103,18 +107,22 @@ def EtcdBootNCBad : Prop :=
 
 end clockGen
 
-section today
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
+section clockGen
+variable [ExtSemantics clockExt] [ClockSemOk]
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExtsC_hasClock
 
-/-- **`etcd_safe_nocrash` from the machines' boot WPs** (see the file header), by the all-stable bridge
-over `etcdNetExts` (`Net.robust_of_distBootILT`, at no receipt floor): on a well-formed deployment at its addresses (valid and
-distinct by `WellFormed`), on a malformed one at none; each machine's `FsInit` from the statement's
-`ServerStart`/`ClientStart`, the network's start from `Robust`'s own initial states. -/
-theorem etcd_safe_nocrash_of_boot (HS : EtcdBootNC) (HB : EtcdBootNCBad) :
-    etcd_robust_nocrash.spec := by
-  intro _ _ _ _ _ d boot Hbf Henv Hexp σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
-  refine etcdNetExts_robust_stall ?_
+/-- **The no-crash skeleton at a clock semantics** (see the file header), by the all-stable bridge over `etcdNetExts`
+(`Net.robust_of_distBootILT`, at no receipt floor): on a well-formed deployment at its addresses (valid and distinct
+by `WellFormed`), on a malformed one at none; each machine's `FsInit` from `ServerStart`/`ClientStart`, the network's
+start from `Robust`'s own initial states. -/
+theorem etcd_nocrash_robustC (HS : EtcdBootNC) (HB : EtcdBootNCBad) [GoGlobalContext] [lctx : GoLocalContext]
+    [sem : go.Semantics] [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+    (d : Deployment) (σs σc σn : List state) (g : GlobalState) (Hp : BootPremises d σs σc σn)
+    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
+    Robust [] (machines d σs σc σn) g etcdThreads etcdSteps := by
+  obtain ⟨boot, Hbf, Henv, Hexp, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   have HI := etcdNetExts_initP g (machines d σs σc σn)
     (fun m hm => machines_fsInit Hσs.2 Hσc.2 Hσn.2 Hσs.1 hm)
   intro hfresh hg hl
@@ -138,7 +146,38 @@ theorem etcd_safe_nocrash_of_boot (HS : EtcdBootNC) (HB : EtcdBootNCBad) :
     · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => BI.true_intro))
       iempintro
 
-end today
+end clockGen
+
+section statements
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
+
+/-- **`etcd_safe_nocrash` from the machines' boot WPs** (#90 D1 (a) P3 packet D), by cases on the deployment's
+workloads (`etcdNetExts_robust_leaseClock_casesS` at the run's start real time): with a workload that needs no lease
+to expire, at the clock restricted by S3's condition, the run bound and the start bound (`etcdLeaseRS`); with a
+leaseTiming workload only, at the clock restricted by S3's condition; otherwise at the clock's own semantics; each by
+`etcd_nocrash_robustC`, the boot premises' clock facts from the restriction (`clockSemStall_sat`). -/
+theorem etcd_safe_nocrash_of_boot (HS : ∀ [ExtSemantics clockExt] [ClockSemOk], EtcdBootNC)
+    (HB : ∀ [ExtSemantics clockExt] [ClockSemOk], EtcdBootNCBad) :
+    etcd_robust_nocrash.spec := by
+  intro _ _ _ _ _ d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  refine etcdNetExts_robust_leaseClock_casesS _ _ _ (Nat.le_refl _) ?_ ?_ ?_
+  · intro _
+    letI : ExtSemantics clockExt := clockSemStall (etcdLeaseRS (extGlobal clockExt g.globalWorld).now)
+    haveI : ClockSemOk := clockSemStall_ok _
+    have hs : ClockStepSat (etcdLeaseRS (extGlobal clockExt g.globalWorld).now) := clockSemStall_sat _
+    exact etcd_nocrash_robustC HS HB d σs σc σn g ⟨boot, Hbf, Henv,
+      ⟨fun _ => ⟨_, hs⟩, fun _ => etcdLeaseR_reading (etcdLeaseRS_lease hs)⟩, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux
+  · intro _ hn
+    letI : ExtSemantics clockExt := clockSemStall Clock.ReadingCond
+    haveI : ClockSemOk := clockSemStall_ok _
+    exact etcd_nocrash_robustC HS HB d σs σc σn g ⟨boot, Hbf, Henv,
+      ⟨fun h => absurd h hn, fun _ => clockSemStall_sat _⟩, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux
+  · intro ht hn
+    exact @etcd_nocrash_robustC clock_semantics clock_semantics_ok HS HB _ _ _ _ _ d σs σc σn g ⟨boot, Hbf, Henv,
+      ⟨fun h => absurd h hn, fun h => absurd h ht⟩, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux
+
+end statements
 
 section clockGen
 variable [ExtSemantics clockExt] [ClockSemOk]  -- the clock's semantics (lease-timing S3)
@@ -218,21 +257,25 @@ end crash
 
 end clockGen
 
-section today
-attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
+section clockGenCrash
+variable [ExtSemantics clockExt] [ClockSemOk]
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdNetExtsC_hasClock
 attribute [local instance] etcdFsSemOk
 
-/-- **`etcd_safe` from the machines' boot WPs** (the crash form of `etcd_safe_nocrash_of_boot`), by
-Perennial's distributed crash adequacy with the thread bound on the execution
-(`goose_dist_mixed_crash_adequacy_below`), restated as `Robust` over `etcdNetExts` with D4b's issue record
-(`robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp`, at the thread bound `etcdThreads`, every
-receipt bound up to `etcdSteps`, no receipt floor): the members crash, the orchestrators and client
-machines do not; on a well-formed deployment at its addresses, on a malformed one at none; each
-machine's `FsInit` from `ServerStart`/`ClientStart`. -/
-theorem etcd_safe_of_boot (HS : EtcdBootC) (HB : EtcdBootCBad) : etcd_robust.spec := by
-  intro _ _ _ _ _ d boot Hbf Henv Hexp σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
-  refine etcdNetExts_robust_stall ?_
+/-- **The crash skeleton at a clock semantics** (the crash form of `etcd_nocrash_robustC`), by Perennial's
+distributed crash adequacy with the thread bound on the execution (`goose_dist_mixed_crash_adequacy_below`), restated
+as `Robust` over `etcdNetExts` with D4b's issue record (`robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp`,
+at the thread bound `etcdThreads`, every receipt bound up to `etcdSteps`, no receipt floor): the members crash, the
+orchestrators and client machines do not; on a well-formed deployment at its addresses, on a malformed one at none;
+each machine's `FsInit` from `ServerStart`/`ClientStart`. -/
+theorem etcd_crash_robustC (HS : EtcdBootC) (HB : EtcdBootCBad) [GoGlobalContext] [lctx : GoLocalContext]
+    [sem : go.Semantics] [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+    (d : Deployment) (σs σc σn : List state) (g : GlobalState) (Hp : BootPremises d σs σc σn)
+    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
+    Robust (servers d σs) (clients d σc ++ nodeMachines d σn) g etcdThreads etcdSteps := by
+  obtain ⟨boot, Hbf, Henv, Hexp, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   have Hfs : ∀ m, m ∈ servers d σs ++ (clients d σc ++ nodeMachines d σn) →
       Fs.FsInit (extLocal Fs.fsExt m.2.world) := fun m hm =>
     machines_fsInit Hσs.2 Hσc.2 Hσn.2 Hσs.1 (by simpa [machines, List.append_assoc] using hm)
@@ -264,7 +307,34 @@ theorem etcd_safe_of_boot (HS : EtcdBootC) (HB : EtcdBootCBad) : etcd_robust.spe
     · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => BI.true_intro))
       iempintro
 
-end today
+end clockGenCrash
+
+section statementsCrash
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
+
+/-- **`etcd_safe` from the machines' boot WPs** (the crash form of `etcd_safe_nocrash_of_boot`, #90 D1 (a) P3 packet
+D): by the same cases (`etcdNetExts_robust_leaseClock_casesS`), each by `etcd_crash_robustC`. -/
+theorem etcd_safe_of_boot (HS : ∀ [ExtSemantics clockExt] [ClockSemOk], EtcdBootC)
+    (HB : ∀ [ExtSemantics clockExt] [ClockSemOk], EtcdBootCBad) : etcd_robust.spec := by
+  intro _ _ _ _ _ d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  refine etcdNetExts_robust_leaseClock_casesS _ _ _ (Nat.le_refl _) ?_ ?_ ?_
+  · intro _
+    letI : ExtSemantics clockExt := clockSemStall (etcdLeaseRS (extGlobal clockExt g.globalWorld).now)
+    haveI : ClockSemOk := clockSemStall_ok _
+    have hs : ClockStepSat (etcdLeaseRS (extGlobal clockExt g.globalWorld).now) := clockSemStall_sat _
+    exact etcd_crash_robustC HS HB d σs σc σn g ⟨boot, Hbf, Henv,
+      ⟨fun _ => ⟨_, hs⟩, fun _ => etcdLeaseR_reading (etcdLeaseRS_lease hs)⟩, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux
+  · intro _ hn
+    letI : ExtSemantics clockExt := clockSemStall Clock.ReadingCond
+    haveI : ClockSemOk := clockSemStall_ok _
+    exact etcd_crash_robustC HS HB d σs σc σn g ⟨boot, Hbf, Henv,
+      ⟨fun h => absurd h hn, fun _ => clockSemStall_sat _⟩, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux
+  · intro ht hn
+    exact @etcd_crash_robustC clock_semantics clock_semantics_ok HS HB _ _ _ _ _ d σs σc σn g ⟨boot, Hbf, Henv,
+      ⟨fun h => absurd h hn, fun h => absurd h ht⟩, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux
+
+end statementsCrash
 
 end etcd_dist
 end EtcdGrove

@@ -48,16 +48,28 @@ attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNe
 /-- (#89 step 3) **M1's workloads need no lease to survive**: KV workloads only (kind `0`), none of which
 `needsNoExpiry` (kinds `6`, `8`), so the full statement's interim premise `Hexp` holds vacuously. -/
 theorem kvOnly_noExpiry {d : Deployment} (h : KvOnly d) :
-    (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry := by
+    ¬ ∃ w ∈ d.workloads, w.needsNoExpiry = true := by
   rintro ⟨w, hw, hn⟩
   simp [Workload.needsNoExpiry, h w hw] at hn
+
+/-- (#90 D1 (a) P3 packet D) M1's scope has no leaseTiming workload. -/
+theorem kvOnly_noTiming {d : Deployment} (h : KvOnly d) :
+    ¬ ∃ w ∈ d.workloads, w.kind = W64 11 := by
+  rintro ⟨w, hw, hk⟩
+  rw [h w hw] at hk
+  exact absurd hk (by decide)
 
 /-- **M1 is the full statement with one more premise**: `etcd_safe_nocrash` implies
 `etcd_kv_safe_nocrash`. The proof applies the full statement to M1's arguments and drops the scope, so it
 fails to compile if the two statements differ in anything but `Hscope`. -/
 theorem etcd_kv_safe_nocrash_of_full (H : etcd_robust_nocrash.spec) : etcd_kv_safe_nocrash.spec := by
   intro _ _ _ _ _ d _Hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
-  exact H d boot Hbf Henv (kvOnly_noExpiry _Hscope.1) σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  have hn := kvOnly_noExpiry _Hscope.1
+  have ht := kvOnly_noTiming _Hscope.1
+  -- (#90 D1 (a) P3 packet D) the full statement's clock assumptions are off in M1's scope
+  refine @RobustWithAssumption.mono _ etcdNetExtsReal _ _ _ _ ?_ ?_ _ _ _ _ _ (H d boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux)
+  · intro _ _ h; exact ⟨⟨h, fun hp => absurd hp (fun h1 => h1.elim ht hn)⟩, fun hp => absurd hp hn⟩
+  · intro _ _ h; exact ⟨⟨h, fun hp => absurd hp (fun h1 => h1.elim ht hn)⟩, fun hp => absurd hp hn⟩
 
 /-- **The machines' boot WPs, for a well-formed deployment of M1's scope**: `EtcdBootNC` with the scope
 `KvOnly d ∧ d.cfg.auth = false` as one more hypothesis. -/
@@ -89,7 +101,8 @@ theorem etcd_kv_safe_nocrash_of_boot (HS : EtcdKvBootNC) : etcd_kv_safe_nocrash.
   by_cases Hd : d.WellFormed
   · exact Net.robust_of_distBootILT (GF := etcdDistGF) d.addrs (machines d σs σc σn) g
       etcdThreads etcdSteps 0 (Nat.zero_le _) HI
-      (fun _ hb => HS d Hd Hscope σs σc σn ⟨boot, Hbf, Henv, kvOnly_noExpiry Hscope.1, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hb)
+      (fun _ hb => HS d Hd Hscope σs σc σn ⟨boot, Hbf, Henv,
+        ⟨fun h => absurd h (kvOnly_noExpiry Hscope.1), fun h => absurd h (kvOnly_noTiming Hscope.1)⟩, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hb)
       ⟨Hd.addrs.1, Hd.addrs.2, Hnet.1, Hnet.2⟩ hfresh hg hl
   · refine Net.robust_of_distBootILT (GF := etcdDistGF) [] (machines d σs σc σn) g
       etcdThreads etcdSteps 0 (Nat.zero_le _) HI
