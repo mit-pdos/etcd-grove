@@ -337,6 +337,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
       Hbo HthT HwalT]
     as ⟨Hrtm, Hsapp, Hnr1, HthT, HbootField, HwalT⟩
   · iframe #; iframe
+    -- (D1) `applySnapshot.specSnapM`'s raft-term certificate, `True` at the default
+    try itrivial
   (try wp_auto)
   ihave Hgr : srvGoRes s $$ [HgrW HthT]
   · iunfold srvGoRes; iframe HgrW HthT

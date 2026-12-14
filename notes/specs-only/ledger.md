@@ -56829,6 +56829,29 @@ The swap must first rebind PrB as in 7687128068.
   then `srvBuiltRCL` (`rfl`). Reach before (applynormal-174, `AxReachL`: AxReachF's imports plus every axiom module
   importing `SrvLentMode`/`AuthCompRowsL`): 0/205 axioms, neither `etcd_robust.spec` nor `etcd_robust_nocrash.spec`
   reaches the four; the 26 axioms importing the modules do not state them.
+- Amendment D1 specSnapM (2026-12-14, zeldovich-4's slice, the walk's amendment one level up; every default unchanged).
+  (1) The crash walk `applySnapshot_walkCrash` takes what the plain walk took (`CIP`, `HkS` with `[hHkP]`, `TMo`, `TMn`,
+  `RtC`, the pre conjunct `□ RtC j rt`; codex-1's row arguments, `srvShare_lend`/`srvBeOwnLent_lend`, unchanged) and
+  reuses (b) `snapReloadLaw`, (d) `snapCreateLaw`, (e) `snapHooksLaw`; two laws are its own, `def`s with autoParam
+  defaults: `snapHookLawK cl CIP HkS TMn` (`SnapApplyWalkCrash.lean`; `SnapHook.spec →` the hook constructor at the
+  selected link `Lk` at `isServerCI … Lk CIP` giving `HkS … (TMn π γB P True True)`; default from `SnapHook.spec`) and
+  `SrvStore.installTM.law S cl TMn` (`SrvStore.lean`; `install.law →` its body at `TMn` for `metaTMR cl`; default
+  `installTM_default`). `snapWalkPostCrash` and `srvSnapAppliedCrash` take `CIP HkS TMn`/`TMs`. (2) The posts
+  `srvSnapApplied_of_walk`/`_of_walkCrash` take `CIP HkS [hHkP] TMo TMn` and one more law, `tmClaimLaw TMn` (default
+  `metaTMR_claimLaw`: the new generation's `srvBeHookedAny` for `srvLpCtx`), and give `srvSnapAppliedG`/`Crash` at `CIP
+  HkS TMn`; `srvSnapAppliedG`/`On`/`M` take trailing `CIP HkS TMs` (the D1b pattern), as do the helpers on the way
+  (`snap_isServer`, `snap_backendOptsOk` and its lemmas, `snap_applyKV`, `kvAuthM_snap`, `snap_confRows`). (3)
+  `applySnapshot.specSnapM` (both arms) takes trailing `CIPc : Cluster → … := srvCIP`, `HkS := hookSpec`, `TMt : Cluster →
+  Option Nat → TMFam := fun cl _ => metaTMR cl`, `tag0 : Option Nat := none`, `RtC : Cluster → w64 → w64 → IProp := fun
+  _ _ _ => True`: the old generation (`isServerM`, the stop channels) at `TMt cl tag0`, the meta-snapshot clause and the
+  post at `TMt cl (some (uint.nat j))`, `j` the snapshot's index, and `□ RtC cl j rt` in the pre. The laws are not in the
+  spec: `wp_proof_snapM`/`wp_proof_snapCrash` take them quantified (`∀ cl tag`, the reload law `∀ cl lw γr E`), as
+  autoParams whose defaults name only globals. Default callers: `applyAll`'s snapshot proofs (`ApplyAllSnap`,
+  `ApplyAllSnapCrash`) close the new `□ RtC` conjunct (`True`) with `itrivial`. Not done: `applyAll.specSnapM` stays at
+  the defaults. Its merge branch (`mergedCreate_window`, `SnapSendBranch.lean`: `snapObsAR` unfolds `metaTMR`,
+  `commitReq_freeze` uses `metaTMR_agree`) reads the installed backend at `metaTMR cl`, so a generic `TMt` there needs a
+  law of its own (a `tmClaimLaw`-like read of the row), and its `SetRaftTerm` at `CIPc` needs `ciRaiseKit` in the pre
+  (as `specBatch`'s). Reach: applynormal-190, 0/204 axioms (`.x/AxReachF.lean`, the new names added).
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
