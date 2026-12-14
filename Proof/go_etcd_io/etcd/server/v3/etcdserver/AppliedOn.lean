@@ -433,9 +433,9 @@ they are used rather than carried (until E3o this row named them, for families t
 did not yet fix); `applyBuiltOn` holds the same parts; (2026-11-04) the range deleter, as
 `srvApplyKV`'s. -/
 def srvApplyKVOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) : IProp GF :=
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) : IProp GF :=
   iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ srvUberBase s ua E (srvApi.srvChan γA lw) ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
-    srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ srvBeOwn s E lw ∗ revAuth E x.log ∗ srvAuthApplyResB s E st ∗
+    srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ B ∗ revAuth E x.log ∗ srvAuthApplyResB s E st ∗
     (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
       waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ))
@@ -443,12 +443,13 @@ def srvApplyKVOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) 
 /-- **The apply thread's applier state in the mode `on`** (the auth-mode merge's step 1,
 2026-10-29): `srvApplyKV` off (the auth state `st` unused), `srvApplyKVOn` on. -/
 def srvApplyKVM (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) : IProp GF :=
-  srvApplyKVOn s E γw γA lw x st
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) : IProp GF :=
+  srvApplyKVOn s E γw γA lw x st B
 
 
 theorem srvApplyKVM_true (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) : srvApplyKVM (GF := GF) s E γw γA lw x st = srvApplyKVOn s E γw γA lw x st :=
+    (st : auth.AuthState) (B : IProp GF) :
+    srvApplyKVM (GF := GF) s E γw γA lw x st B = srvApplyKVOn s E γw γA lw x st B :=
   rfl
 
 /-- **The KV model's applied state in the mode `on`** (step 1): `kvApplied` off (the start's auth

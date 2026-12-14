@@ -61,7 +61,8 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none)
     (Tripc : Cluster → w64 → w64 → w64 → IProp GF := srvCITriple0)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     -- (I-L; D1b, 2026-12-14; ledger) the server's batch-lock data family (`isServerM`'s `TMs`)
-    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _) : Prop :=
+    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (b : GoInterface) (ep ap : Loc) (es : GoSlice)
     (ents : List Loc) (ms : List EntryModel) (f0 : w64) (rac nc : GoChan) (st : ApplyState)
@@ -115,7 +116,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none)
       notifyRcv γnc ∗ es ↦*□ ents ∗ entriesAt ents ms ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epConfState ep cs ∗ epCsAt ρ.raft γn.k0 (ghostOf rp A) cs ∗
       srvSnapState s ep mst γs ai (W64 0) ∗ applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗
-      srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvLeaseConfInv ρ.kv s ∗ srvApplyKVC C s E ρ.wait γ ρ.lw x sa ∗ srvAppliedOwn γr g ∗
+      srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvLeaseConfInv ρ.kv s ∗ srvApplyKVC C s E ρ.wait γ ρ.lw x sa (be s E ρ.lw) ∗ srvAppliedOwn γr g ∗
       appliedLogAt γr g x.log ∗ batchCommittedIdx γr ms ∗ srvWTPool E γp ∗ srvWTTaken γp.cnt w ∗
       kvAppliedM γr.raft γr.kv (ghostOf rp A) x sa ∗ srvRestRM E γr k0 rp A ∗
       kvBatchR γr (ciEff γ st.k) ai rp A (unapplied ai ms) ∗
@@ -162,7 +163,7 @@ abbrev EtcdServer.applyAll.specBatch (lent : Option (SrvLent GF) := none)
         srvSnapState s ep mst γs ai' (W64 0) ∗ applyThreadOpt γ' qo st' ∗ acTok C (ciEff γ' st'.k) ∗ applyBackend γ' ci b' ∗ ⌜srvBeTie E' b'⌝ ∗ ciApplying ci a' t' ∗
         srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E'.γ 1 ∗ srvBemuReaderAt s E.γbe E.γlv ∗ srvAppliedOwn γr g' ∗ appliedAtLeast γr g' ∗
         srvWTTaken γp.cnt (w + (unapplied ai ms).length) ∗
-        (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVC C s E' ρ.wait γ' ρ.lw x' sa' ∗
+        (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVC C s E' ρ.wait γ' ρ.lw x' sa' (be s E' ρ.lw) ∗
           ⌜entriesStep (ciEff γ st.k) (srvClaimsM γr A) (unapplied ai ms) x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
           kvAppliedM γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' ∗
           srvRestRM E' γr k0 rp (A ++ unapplied ai ms)) ∗

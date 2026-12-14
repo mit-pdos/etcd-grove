@@ -109,11 +109,18 @@ theorem EtcdServer.wp_applySelected (γil : GName)
       (stageLink γil) stagePr :=
   EtcdServer.wp_applySelectedOpt γil none hNormal
 
+/-- The ordinary batch without a registered timer. -/
+abbrev SnapshotRow.ordinary : SnapshotRow (GF := GF) :=
+  SnapshotRow.physical mvcc.api.mvccApi_persistent_law_holds
+      mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
+      mvcc.api.mvccApi_mvccBackend_excl_law_holds backend.backend.wp_Snapshot
+
 /-- I-L (zeldovich-4, the qo port). `wp_selectedBatchAt` at any share `qo` of `cur`. -/
 theorem EtcdServer.wp_selectedBatchAtOpt (γil : GName)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF) {Inst : SrvStore GF → Prop} (hok : L.startOkI Inst) (qo : Option Qp)
-    (ha : EtcdServer.apply.spec (GF := GF) (hG := hG) (stageLink γil) prs qo) :
-    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) prs qo :=
+    (ha : EtcdServer.apply.spec (GF := GF) (hG := hG) (stageLink γil) prs qo)
+    (row : SnapshotRow (GF := GF) := SnapshotRow.ordinary) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) prs qo (be := row.be) :=
   EtcdServer.applyAll.wp_proofBatchLink _ prs (some L) hok.1 hok.2.1 EtcdServer.wp_applySnapshot
     (EtcdServer.applyEntries.wp_proofBatchLink _ prs raftpb.Entry.wp_GetIndex ha)
     EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency
@@ -137,7 +144,7 @@ theorem EtcdServer.wp_selectedBatchAtOpt (γil : GName)
     storage.BackendHooks.wp_OnPreCommitUnsafe
     consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
     schema.bucket.wp_ID schema.bucket.wp_Name
-    schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
+    schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm (row := row)
 theorem EtcdServer.wp_selectedBatchAt (γil : GName)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF) {Inst : SrvStore GF → Prop} (hok : L.startOkI Inst)
     (ha : EtcdServer.apply.spec (GF := GF) (hG := hG) (stageLink γil) prs) :
@@ -165,22 +172,24 @@ writer's `hw`, all at `applyThreadOpt γ qo`. -/
 theorem selectedBatchQ (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop} (hok : L.startOkI Inst) (qo : Option Qp)
     (hw : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
       (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
-      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo) :
-    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr qo :=
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo)
+    (row : SnapshotRow (GF := GF) := SnapshotRow.ordinary) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr qo (be := row.be) :=
   EtcdServer.wp_selectedBatchAtOpt γil _ L hok qo (EtcdServer.wp_applySelectedOpt γil qo (selectedNormalOpt γil qo
     (EtcdServer.applyEntryNormal.spec_on (EtcdServer.applyEntryNormal.wp_proof raftpb.Entry.wp_GetIndex
       raftpb.Entry.wp_GetTerm consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex
       notify.Notifier.wp_Notify EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply
       apply.uberApplier.wp_Apply errors.wp_Is v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String
       zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID
-      mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds qo)) hw))
+      mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds qo)) hw)) (row := row)
 
 /-- I-L (zeldovich-4, the qo port; codex-1 #92 7689827936). **The selected batch at a quarter of `cur`, with no
 `hNormal`**: `selectedBatchQ` at `some ¼`, the writer's input `wp_applyEntryNormalWriterBootOpt`. -/
-theorem selectedBatchWQ (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop} (hok : L.startOkI Inst) :
-    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr (some (1 : Qp).half.half) :=
+theorem selectedBatchWQ (γil : GName) (L : SrvLent GF) {Inst : SrvStore GF → Prop} (hok : L.startOkI Inst)
+    (row : SnapshotRow (GF := GF) := SnapshotRow.ordinary) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr (some (1 : Qp).half.half) (be := row.be) :=
   selectedBatchQ γil L hok (some (1 : Qp).half.half)
-    (EtcdServer.wp_applyEntryNormalWriterBootOpt γil (some (1 : Qp).half.half))
+    (EtcdServer.wp_applyEntryNormalWriterBootOpt γil (some (1 : Qp).half.half)) (row := row)
 
 theorem selectedSnap (γil : GName) (γr : ReadNames) (k0 : Nat) (lw : GName) :
     SnapLink (GF := GF) γr lw (stageLink γil γr k0 lw) := by
@@ -320,17 +329,15 @@ theorem stopWith_live (g : GName) (kv : GoInterface) (γ : mvcc.api.MvccName)
 open Iris.ProofMode mvcc.api
 
 /-- The existing server row pays for the observer with its own quarter.
-The timer's permission and the row must meet again to retire the slot.
-Retirement yields exactly the split that Restore uses. -/
-theorem SnapshotRow.activate (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
+Keep the key separate so the swap can use the lend halves first. -/
+private theorem activateKey (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
     (s : Loc) (A : apply.AEnv GF) (lw : GName) (M : CoPset) :
     isMvcc A.kv A.γ ∗ srvBeOwn s A lw ={M}=∗
       ∃ (d : mvcc.KBReal) (r g : GName), ⌜A.BkTie = srvBkTie d⌝ ∗
         (SnapshotRow.live g hSnap).be s A lw ∗ TimerSlot.live r ∗
         □ TimerSlot.readRule A.γ d r ∗
         □ (∀ N : CoPset, ⌜↑mvccN ⊆ N⌝ -∗ TimerSlot.live r -∗
-          (SnapshotRow.live g hSnap).be s A lw ={N}=∗
-          srvBeOwnLent s A lw ∗ inv shareN (srvShare A.γ d A.γl) ∗ srvShareQ A.γ d) := by
+          TimerSlot.observing A.γ d g ={N}=∗ srvShareQ A.γ d) := by
   iintro ⟨Hmv, Hbo⟩
   icases srvBeOwn_share s A $$ Hbo with ⟨Hbo, %d, %hd, #Hi, Hq⟩
   iunfold srvShareQ at Hq
@@ -344,13 +351,33 @@ theorem SnapshotRow.activate (hSnap : backend.backend.Snapshot.spec (GF := GF) (
     iframe Hbo
     iexists d; iframe Hi Hobs; ipureintro; exact hd
   iframe Hr Hread
+  iintro !> %N %hn Hr Hobs
+  imod Hret $$ %N %hn Hr Hobs with Hq
+  imodintro; iunfold srvShareQ; iexists Pk; iexact Hq
+
+/-- The existing server row pays for the observer with its own quarter.
+The timer's permission and the row must meet again to retire the slot.
+Retirement yields exactly the split that Restore uses. -/
+theorem SnapshotRow.activate (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
+    (s : Loc) (A : apply.AEnv GF) (lw : GName) (M : CoPset) :
+    isMvcc A.kv A.γ ∗ srvBeOwn s A lw ={M}=∗
+      ∃ (d : mvcc.KBReal) (r g : GName), ⌜A.BkTie = srvBkTie d⌝ ∗
+        (SnapshotRow.live g hSnap).be s A lw ∗ TimerSlot.live r ∗
+        □ TimerSlot.readRule A.γ d r ∗
+        □ (∀ N : CoPset, ⌜↑mvccN ⊆ N⌝ -∗ TimerSlot.live r -∗
+          (SnapshotRow.live g hSnap).be s A lw ={N}=∗
+          srvBeOwnLent s A lw ∗ inv shareN (srvShare A.γ d A.γl) ∗ srvShareQ A.γ d) := by
+  iintro H
+  imod activateKey hSnap s A lw M $$ H with ⟨%d, %r, %g, %hd, Hbo, Hr, #Hread, #Hret⟩
+  imodintro; iexists d, r, g
+  isplitr; · ipureintro; exact hd
+  iframe Hbo Hr Hread
   iintro !> %N %hn Hr Hbo
-  icases ((SnapshotRow.live g hSnap).view s A lw).1 $$ Hbo with ⟨Hbo, %b, %hb, -, Hobs⟩
+  icases ((SnapshotRow.live g hSnap).view s A lw).1 $$ Hbo with ⟨Hbo, %b, %hb, #Hi, Hobs⟩
   have hbd : b = d := srvBkTie_inj b d (hb.symm.trans hd)
   subst b
   imod Hret $$ %N %hn Hr Hobs with Hq
-  imodintro; iframe Hbo Hi
-  iunfold srvShareQ; iexists Pk; iexact Hq
+  imodintro; iframe Hbo Hi Hq
 
 open srvApi
 
@@ -396,6 +423,97 @@ theorem SnapshotRow.timerImage (Hp : mvcc.api.persistent.law (GF := GF))
   isplitr
   · ipureintro; exact ⟨imageState_reachable σ hf.1, hf.2.1⟩
   iexact Himg
+
+def SnapshotRow.timerN : Namespace := nroot .@ "server_backend_timer"
+
+/-- The timer can read until withdrawal. Afterwards a late timer gets the
+retirement fact for this file. The caller keeps the unique ticket for withdrawal. -/
+def SnapshotRow.timer (γ : MvccName) (d : mvcc.KBReal) (ρ : GName) : IProp GF :=
+  iprop(∃ r t : GName, □ TimerSlot.readRule γ d r ∗
+    inv SnapshotRow.timerN iprop(TimerSlot.live r ∨ srvRetired ρ ∗ token t))
+
+/-- Take only the backend part. The caller can put back a different
+representation, leaving the applier, waiters, and auth state intact. -/
+private theorem applyBackendPart (C : AuthC) (s : Loc) (A : apply.AEnv GF)
+    (γw : GName) (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
+    (st : auth.AuthState) (B : IProp GF) :
+    srvApplyKVC C s A γw γA lw x st B ⊢ B ∗ (∀ B' : IProp GF, B' -∗ srvApplyKVC C s A γw γA lw x st B') := by
+  iintro H
+  iunfold srvApplyKVC at H
+  icases H with ⟨%ua, Hua, #Hap, Hkv, Hbo, Hra, Har, Hw, Hrd⟩
+  isplitl [Hbo]; · iexact Hbo
+  iintro %B' Hnew
+  iunfold srvApplyKVC
+  iexists ua
+  isplitl [Hua]; · iexact Hua
+  isplitr; · iexact Hap
+  isplitl [Hkv]; · iexact Hkv
+  isplitl [Hnew]; · iexact Hnew
+  isplitl [Hra]; · iexact Hra
+  isplitl [Har]; · iexact Har
+  isplitl [Hw]; · iexact Hw
+  iexact Hrd
+
+/-- Publish once for the installed generation. Snapshot replacement
+borrows the lend halves before the swap produces retirement evidence.
+The key alone suffices to reclaim the quarter at that later point. -/
+theorem SnapshotRow.publish (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
+    (C : AuthC) (s : Loc) (A : apply.AEnv GF) (γw : GName) (γA : ApplyNames)
+    (lw ρ : GName) (x : apply.ApplyKV) (st : auth.AuthState) (M : CoPset) :
+    isMvcc A.kv A.γ ∗ srvApplyKVC C s A γw γA lw x st ={M}=∗
+    ∃ (d : mvcc.KBReal) (g : GName), ⌜A.BkTie = srvBkTie d⌝ ∗
+      □ SnapshotRow.timer A.γ d ρ ∗ srvApplyKVC C s A γw γA lw x st ((SnapshotRow.live g hSnap).be s A lw) ∗
+      (∀ N : CoPset, ⌜↑SnapshotRow.timerN ⊆ N⌝ -∗ ⌜↑mvccN ⊆ N⌝ -∗ srvRetired ρ -∗
+        TimerSlot.observing A.γ d g ={N}=∗ srvShareQ A.γ d) := by
+  iintro ⟨Hmv, H⟩
+  icases applyBackendPart C s A γw γA lw x st (srvBeOwn s A lw) $$ H with ⟨Hbo, Hback⟩
+  imod activateKey hSnap s A lw M $$ [$Hmv $Hbo] with ⟨%d, %r, %g, %hd, Hbo, Hr, #Hread, #Hret⟩
+  let B := (SnapshotRow.live g hSnap).be s A lw
+  imod (token_alloc (GF := GF)) with ⟨%t, Ht⟩
+  imod inv_alloc SnapshotRow.timerN M iprop(TimerSlot.live r ∨ srvRetired ρ ∗ token t) $$ [Hr] with #Hi
+  · inext; ileft; iexact Hr
+  imodintro
+  iexists d, g
+  isplitr; · ipureintro; exact hd
+  isplitr
+  · iintro !>; iunfold SnapshotRow.timer; iexists r, t; iframe Hread Hi
+  isplitl [Hbo Hback]; · iapply Hback $$ %B Hbo
+  iintro %N %hn %hm #Hretired Hobs
+  imod inv_acc hn $$ Hi with ⟨Hr, Hclose⟩
+  imod Hr with (Hr | ⟨-, Ht'⟩)
+  · imod Hclose $$ [Ht] with -
+    · inext; iright; iframe Hretired Ht
+    iapply Hret $$ %N %hm Hr Hobs
+  iexfalso; icases token_exclusive t $$ Ht Ht' with ⟨⟩
+
+/-- Read through the generation's published permission, returning the
+writer observation and both mirror fractions even if the file retired. -/
+theorem SnapshotRow.read (Hp : mvcc.api.persistent.law (GF := GF))
+    (Hr : mvccState_reachable.law (GF := GF))
+    (E : CoPset) (ht : ↑SnapshotRow.timerN ⊆ E) (hk : ↑kvsN ⊆ E ∖ ↑SnapshotRow.timerN)
+    (hm : ↑mvccN ⊆ (E ∖ ↑SnapshotRow.timerN) ∖ ↑kvsN)
+    (kv : GoInterface) (γ : MvccName) (γr : ReadNames) (on : Bool) (γs : KVSNames)
+    (d : mvcc.KBReal) (ρ : GName) (P : IProp GF) (S : backend.Data) (X : backend.VData)
+    (ql qc : Qp) (L : mvcc.Log) (pd : Option (List mvcc.Change)) (c : Int) :
+    let O := backend.obsInX d.γB d.P (mvccW d.gx) P S X
+    kvStoreInv kv γ γr on γs ∗ □ SnapshotRow.timer γ d ρ ∗
+      ghostVar γs.st ql (L, pd) ∗ ghostVar γs.cr qc c ∗ O ={E}=∗
+    ghostVar γs.st ql (L, pd) ∗ ghostVar γs.cr qc c ∗ O ∗
+      (srvRetired ρ ∨ ⌜imageStOk L c⌝ ∗ ∃ u : Bool, □ mvccImage S L c u) := by
+  intro O
+  iintro ⟨Hkv, #Htimer, Hl, Hc, Ho⟩
+  iunfold SnapshotRow.timer at Htimer
+  icases Htimer with ⟨%r, %t, #Hread, #Hi⟩
+  imod inv_acc ht $$ Hi with ⟨Hr, Hclose⟩
+  imod Hr with (Hr | ⟨#Hret, Ht⟩)
+  · imod SnapshotRow.timerImage Hp Hr _ hk hm kv γ γr on γs d r P S X ql qc L pd c
+      $$ [$Hkv $Hread $Hr $Hl $Hc $Ho] with ⟨Hr, Hl, Hc, Ho, Himg⟩
+    imod Hclose $$ [Hr] with -
+    · inext; ileft; iexact Hr
+    imodintro; iframe Hl Hc Ho; iright; iexact Himg
+  imod Hclose $$ [Ht] with -
+  · inext; iright; iframe Hret Ht
+  imodintro; iframe Hl Hc Ho; ileft; iexact Hret
 
 end timer
 end EtcdGrove

@@ -85,21 +85,53 @@ theorem srvApplyKV_core (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.A
   iexact Hrd
 
 
+/-- The backend identity fragment remains with apply while the observer holds the MVCC quarter. -/
+theorem srvBeOwnLent_frag (s : Loc) (E : apply.AEnv GF) :
+    srvBeOwnLent (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
+      dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
+      (dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwnLent s E lw) := by
+  iintro H
+  iunfold srvBeOwnLent at H
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, Hlink⟩
+  iexists d
+  isplitr
+  · ipureintro; exact Hd
+  iframe Hg
+  iintro Hg
+  iunfold srvBeOwnLent
+  iexists d
+  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hlink
+  ipureintro; exact Hd
+
+/-- Taking a write token requires only the backend identity fragment. -/
+theorem srvWTPool_take_extraLent [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    (s : Loc) (E : apply.AEnv GF) (γp : WTNames) :
+    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvBeOwnLent s E lw ={⊤}=∗
+      srvWT E ∗ srvBeOwnLent s E lw := by
+  iintro #Hp Hr Hlc Hbo
+  icases srvBeOwnLent_frag s E $$ Hbo with ⟨%d, %Hd, Hg, Hbo⟩
+  imod srvWTPool_take_extra_d E γp d _ $$ Hp Hr Hlc Hg with ⟨Ht, Hg⟩
+  ihave Hbo := Hbo $$ Hg
+  ihave Ht : srvWT E $$ [Ht]
+  · iunfold srvWT; iexists d; iunfold apply.bkWT; iframe Ht; ipureintro; exact Hd
+  imodintro
+  iframe Ht Hbo
+
 /-- (2026-10-31, the snapshot track: #11's S6) **`s.KV().Commit()`'s resources, lent by the
 shared row**: the store's backend share (`kvBk`'s half, B3: `KV.Commit.contract` takes any share), at
 the environment's tie (lent with it), and a write-back token of it from the budget for the commit's write-back
-(`srvWTPool_take_extra`, for a receipt and a later credit), the share given back after the commit.
+(`srvWTPool_take_extraLent`, for a receipt and a later credit), the share given back after the commit.
 (Strict M1, 2026-11-06: over mvcc's API, `KV.Commit.contract`'s `mvccBackend`; until then the store
 writer's fragment and reader token, `txn.kvWriter`'s, and mvcc's `storeWT`.) -/
 theorem srvApplyKVCore_commit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (ua : GoInterface) (γp : WTNames) :
-    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvApplyKVCore s E γw γA lw x ua ={⊤}=∗
+    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) ={⊤}=∗
       ∃ B : mvcc.KBReal, mvcc.api.mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ E.BkTie B ∗ srvWT E ∗
-      (mvcc.api.mvccBackend E.γ (1 : Qp).half B (E.Pk B) -∗ E.BkTie B -∗ srvApplyKVCore s E γw γA lw x ua) := by
+      (mvcc.api.mvccBackend E.γ (1 : Qp).half B (E.Pk B) -∗ E.BkTie B -∗ srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw)) := by
   iintro #Hp Hr Hlc Hc
   iunfold srvApplyKVCore at Hc
   icases Hc with ⟨Hua, #Hap, Hkv, Hbo, Hra, Hw⟩
-  imod srvWTPool_take_extra s E γp $$ Hp Hr Hlc Hbo with ⟨Hwt, Hbo⟩
+  imod srvWTPool_take_extraLent s E γp $$ Hp Hr Hlc Hbo with ⟨Hwt, Hbo⟩
   iunfold srvApplyKVW at Hkv
   icases Hkv with ⟨%wn, %Hwn, Hkv⟩
   iunfold apply.applyKV at Hkv
