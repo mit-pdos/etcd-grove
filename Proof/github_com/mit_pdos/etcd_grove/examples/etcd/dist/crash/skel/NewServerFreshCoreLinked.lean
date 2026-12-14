@@ -45,7 +45,7 @@ theorem NewServer.wp_specFreshK [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R SdL Rc Rn L) :
     Perennial.EtcdGrove.etcd_dist.Skel.NewServer.specFreshK R SdL Rc Rn L qo Ho :=
   NewServer.wp_proofFreshCore
-    (TMs := fun cl => @metaTMR _ _ _ _ _ cl) (HkS := hookSpec)
+    (TMs := fun cl _ => @metaTMR _ _ _ _ _ cl) (HkS := hookSpec)
     (CIP := fun cl _ _ => srvCIP cl) (MSo := none) (SelG := fun k => k (default : GName))
     zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats
@@ -108,7 +108,8 @@ theorem NewServer.wp_specFreshK [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       boot_storageM mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_openM_law_holds
         mvcc.api.mvccApi_backendRestM_open_law_holds hT N hrb bk Pk D E₁ γbe hbp hlp hcm hk hnc t Pr Hk)
     bootstrappedServer.wp_CloseTag L R hBoot SdL Rc Rn hLend
-    Perennial.EtcdGrove.etcd_dist.Skel.selGLaw_default (fun {_ _ _ _ _ _} => srvBeHookedAny_of)
+    Perennial.EtcdGrove.etcd_dist.Skel.selGLaw_default
+    (fun {_ _ _ _ _ _ _} => sep_elim_right.trans srvBeHookedAny_of)
 
 /-- I-L, I-B. **Saved-CI + `rtMeta` + `savedHookQ` + `bootSeal` fresh core, linked**: instantiates
 `NewServer.wp_proofFreshCore` at `TMs := fun cl π γB P _ _ => rtMeta cl none π γB P (IrB γB) (QB γB)`
@@ -123,7 +124,7 @@ theorem NewServer.wp_specFreshKSaved [ExtSemantics clockExt] [ClockSemOk] [HasEx
     (QB : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
     {qo : Option Qp} {Ho : ApplyNames → Perennial.EtcdGrove.etcd_dist.Skel.FreshBackendHo GF}
     (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L true qo Ho
-      (TMs := fun cl π γB P _ _ => etcd_dist.Skel.rtMeta cl none π γB P (IrB γB) (QB γB))
+      (TMs := fun cl _ π γB P _ _ => etcd_dist.Skel.rtMeta cl none π γB P (IrB γB) (QB γB))
       (CIP := fun cl g γA _ _ => ciSaved g cl γA)
       (MSo := some (fun cl γA => iprop(∀ tag : Option Nat, srvMetaSnap cl γA (etcd_dist.Skel.rtMeta cl tag))))
       (SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g)))
@@ -131,13 +132,13 @@ theorem NewServer.wp_specFreshKSaved [ExtSemantics clockExt] [ClockSemOk] [HasEx
     (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF)
     (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R SdL Rc Rn L) :
     Perennial.EtcdGrove.etcd_dist.Skel.NewServer.specFreshK R SdL Rc Rn L qo Ho
-      (TMs := fun cl π γB P _ _ => etcd_dist.Skel.rtMeta cl none π γB P (IrB γB) (QB γB))
+      (TMs := fun cl _ π γB P _ _ => etcd_dist.Skel.rtMeta cl none π γB P (IrB γB) (QB γB))
       (HkS := savedHookQ q)
       (CIP := fun cl g γA _ _ => ciSaved g cl γA)
       (MSo := some (fun cl γA => iprop(∀ tag : Option Nat, srvMetaSnap cl γA (etcd_dist.Skel.rtMeta cl tag))))
       (SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g)) :=
   NewServer.wp_proofFreshCore
-    (TMs := fun cl π γB P _ _ => etcd_dist.Skel.rtMeta cl none π γB P (IrB γB) (QB γB))
+    (TMs := fun cl _ π γB P _ _ => etcd_dist.Skel.rtMeta cl none π γB P (IrB γB) (QB γB))
     (HkS := savedHookQ q)
     (CIP := fun cl g γA _ _ => ciSaved g cl γA)
     (MSo := some (fun cl γA => iprop(∀ tag : Option Nat, srvMetaSnap cl γA (etcd_dist.Skel.rtMeta cl tag))))
@@ -203,7 +204,103 @@ theorem NewServer.wp_specFreshKSaved [ExtSemantics clockExt] [ClockSemOk] [HasEx
         mvcc.api.mvccApi_backendRestM_open_law_holds hT N hrb bk Pk D E₁ γbe hbp hlp hcm hk hnc t Pr Hk)
     bootstrappedServer.wp_CloseTag L R hBoot SdL Rc Rn hLend
     (Perennial.EtcdGrove.etcd_dist.Skel.selGLaw_exists (fun g => bootSeal g (W64 0)))
-    (fun {_ _ _ _ _ _} => srvBeHookedAny_ofTM (etcd_dist.Skel.rtMeta_claimLaw _ none IrB QB))
+    (fun {_ _ _ _ _ _ _} => sep_elim_right.trans (srvBeHookedAny_ofTM (etcd_dist.Skel.rtMeta_claimLaw _ none IrB QB)))
+
+/-- I-L, I-B. (`#92 7698274624`) **Saved-CI + `savedHookQ` + `bootSeal` fresh core with a publication-guarded
+`lw`-indexed lock family**: instantiates `NewServer.wp_proofFreshCore` at any `TMs : Cluster → GName → TMFam GF`
+satisfying `tmClaimLaw (TMs cl lw) (∃ nm : SrvLate, latePub lw nm)` (e.g. `tm86` + `claim86`), discharging `hBeAny`
+via `srvBeHookedAny_ofTMR` with `#HpubP` at `NewServerFreshCore`'s `srvLpCtx` site. -/
+theorem NewServer.wp_specFreshKSavedGuarded [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF)
+    (q : Qp)
+    (TMs : Cluster → GName → TMFam GF)
+    (hClaim : ∀ (cl : Cluster) (lw : GName),
+      tmClaimLaw (GF := GF) (TMs cl lw) (iprop(∃ nm : SrvLate, latePub lw nm)))
+    {qo : Option Qp} {Ho : ApplyNames → Perennial.EtcdGrove.etcd_dist.Skel.FreshBackendHo GF}
+    (MSo : Option (Cluster → ApplyNames → IProp GF) :=
+      some (fun cl γA => iprop(∀ tag : Option Nat, srvMetaSnap cl γA (etcd_dist.Skel.rtMeta cl tag))))
+    (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L true qo Ho
+      (TMs := TMs)
+      (CIP := fun cl g γA _ _ => ciSaved g cl γA)
+      (MSo := MSo)
+      (SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g)))
+    (SdL : GooseLocalGS GF → GName → w64 → IProp GF) (Rc : GooseLocalGS GF → GName → GName → IProp GF)
+    (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF)
+    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R SdL Rc Rn L) :
+    Perennial.EtcdGrove.etcd_dist.Skel.NewServer.specFreshK R SdL Rc Rn L qo Ho
+      (TMs := TMs)
+      (HkS := savedHookQ q)
+      (CIP := fun cl g γA _ _ => ciSaved g cl γA)
+      (MSo := MSo)
+      (SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g)) :=
+  NewServer.wp_proofFreshCore
+    (TMs := TMs)
+    (HkS := savedHookQ q)
+    (CIP := fun cl g γA _ _ => ciSaved g cl γA)
+    (MSo := MSo)
+    (SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g))
+    zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
+    v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats
+    types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance
+    srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice
+    idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics
+    prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier
+    EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled
+    time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt srv_auth_tp_onP
+    ⟨apply_uber_apply_kv_latest, apply_uber_apply_admin_latest, apply_range_latest,
+    apply_delete_range_latest, apply_put_latest, apply_txn_latest, apply_lease_revoke_latest,
+    apply_UserAdd_fuelX,
+    apply_RoleAdd_fuelX, apply_UserGrantRole_fuelX, apply_RoleGrantPermission_fuelX,
+    apply_AuthEnable_fuelX, apply_AuthDisable_fuelX, apply_UserDelete_fuelX, apply_UserChangePassword_fuelX, apply_UserRevokeRole_fuelX, apply_RoleDelete_fuelX, apply_RoleRevokePermission_fuelX,
+    apply_Authenticate_specX,
+    EtcdGrove.apply.authApplierV3.Apply.wp_latest
+    Perennial.EtcdGrove.apply.wp_needAdminPermission,
+    Perennial.EtcdGrove.apply.applierV3backend.wp_Apply⟩ mvcc.api.mvccApi_New_wp_proof
+    mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+    mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds
+    mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds
+    mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccRevTok_of_law_holds
+    mvcc.api.mvccApi_mvccRevTok_persistent_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds
+    mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker
+    mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New
+    EtcdServer.wp_restoreAlarmsObs EtcdServer.wp_NewUberApplier
+    (fun _ _ _ _ _ _ => inferInstance)
+    (fun gBoot => wp_postlock_savedQ_ci gBoot q consistentIndex.wp_ConsistentApplyingIndex
+      consistentIndex.wp_UnsafeConsistentIndex consistentIndex.wp_SetConsistentIndex)
+    EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook
+    config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version
+    rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer
+    rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api
+    schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+    lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach
+    lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant
+    lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote
+    lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx
+    backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size
+    backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock
+    backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange
+    backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange
+    backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply
+    backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock
+    backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket
+    srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term
+    EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion
+    srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState
+    srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries
+    srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process
+    EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot
+    backend.batchTxBuffered.wp_UnsafeDelete lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get
+    bootstrappedServer.wp_Close
+    backend.backend.wp_LockForSafeRangeDelete
+    backend.backend.wp_UnlockForSafeRangeDelete
+    backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact
+    raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds wp_clusterRestLaw membership.RaftCluster.wp_MembersMem
+    (fun N bk Pk D E₁ γbe t Pr Hk hT hrb hbp hlp hcm hk hnc =>
+      boot_storageM mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_openM_law_holds
+        mvcc.api.mvccApi_backendRestM_open_law_holds hT N hrb bk Pk D E₁ γbe hbp hlp hcm hk hnc t Pr Hk)
+    bootstrappedServer.wp_CloseTag L R hBoot SdL Rc Rn hLend
+    (Perennial.EtcdGrove.etcd_dist.Skel.selGLaw_exists (fun g => bootSeal g (W64 0)))
+    (fun {_ _ _ cl lw _ _} => srvBeHookedAny_ofTMR (hClaim cl lw))
 
 end linked
 

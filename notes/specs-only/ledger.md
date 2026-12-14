@@ -56797,3 +56797,35 @@ The swap must first rebind PrB as in 7687128068.
   `SelInst{,G}`, `selInst{G,Def}`, `memberSelInst`: 0 of 202 axiom statements (scratch AxReach over the leaves
   `etcdserver.Results`, `AdequacyMember`, `ThmA`, `RealWalkLinked`, `InvWalCrashSteps`, `FreshSelHandoverLinked`,
   `RealRowsSelLinked`, `RestartWalkSelLinked`). Record only under 12-12.
+
+### 2026-12-14 · I-B, I-L, I-S · Fresh lock family `TMs` indexed by `lw`, `bootFreshK.law` curried, guarded `hBeAny` (#92 7698129643, 7698220370, 7698274624)
+
+- **Spec**: `NewServer.specFreshK` and `bootFreshK.law` (`skel/Specs/NewServerFresh.lean`); proof interface
+  `NewServer.wp_proofFreshCore` (`skel/NewServerFreshCore.lean`); linked wrappers `NewServer.wp_specFreshK`,
+  `NewServer.wp_specFreshKSaved`, and new `NewServer.wp_specFreshKSavedGuarded` (`skel/NewServerFreshCoreLinked.lean`).
+- **Defect**: On `ca469b64b58`, `NewServer.wp_proofFreshCore` took `hBeAny` before `ρ` was bound and did not pass `#HpubP`
+  (`latePub ρ.lw nmP`, produced at `:2064`) at its sole use (`:3403`), and `TMs : Cluster → TMFam GF` did not take `lw`.
+  Codex-1's fresh lock family (`tm86 cl none lw`, `claim86`) requires the guarded intro `srvBeHookedAny_ofTMR` (`a9b017baff8`)
+  with `R := ∃ nm, latePub lw nm` sharing the same `lw = ρ.lw` across `bootOkKP`, `srvAlarmK`, `srvBuiltGF`, and `hBeAny`.
+  Meanwhile `bootFreshK.law` (with proving-2's `d075286613b` writer-link premise `(∃ lw γl, Lk = writerLink …) →`) hid `lw`
+  inside a `Prop` existential, preventing elimination into `Type`-level `TMs γ.cl lw`.
+- **Change**:
+  - `Specs/NewServerFresh.lean`: `TMs` on `NewServer.specFreshK` and `bootFreshK.law` becomes
+    `Cluster → GName → TMFam GF` (default `fun cl _ => @metaTMR _ _ _ _ _ cl`). `NewServer.specFreshK` passes
+    `TMs ρ.rd.raft.raft.cl ρ.lw` into `srvBuiltGF` (default statement definitionally unchanged). `bootFreshK.law` curries
+    proving-2's premise after `memBoot` into `∀ (lw γl : GName), Lk = writerLink (srvLink γr.raft.raft lw) γr k0 γl →`,
+    passing `TMs γ.cl lw` into `bootOkKP` and `srvAlarmK`.
+  - Caller adaptations: `NewServerFreshSeam.lean:146` (`intro … _ _ _`); `BootFreshSelLinked.lean:251,273` (`intro … lw γl hLk`,
+    passing `⟨lw, γl, hLk⟩` to `hW`); `NewServerFreshCore.lean` threads `TMs γ.cl ρ.lw`, passes `ρ.lw γil (by rw [HρRaft])`
+    to `hBoot`, takes `□ (∃ nm : SrvLate, latePub lw nm) ∗ srvBeHooked … (TMs := TMs cl lw) ⊢ srvBeHookedAny …` in `hBeAny`,
+    and supplies `imodintro; iexists nmP; iexact HpubP` at `:3403`.
+  - `NewServerFreshCoreLinked.lean`: `NewServer.wp_specFreshK` keeps its exact default statement; `NewServer.wp_specFreshKSaved`
+    keeps its saved `rtMeta` statement (ignoring the guard); adds `NewServer.wp_specFreshKSavedGuarded` generic in
+    `TMs : Cluster → GName → TMFam GF` and `hClaim : ∀ cl lw, tmClaimLaw (TMs cl lw) (iprop(∃ nm : SrvLate, latePub lw nm))`
+    discharged via `srvBeHookedAny_ofTMR (hClaim cl lw)`.
+  - `m1/SaveRtCert.lean`: `rtMeta_claimLaw` and `rtMeta_claimLaw_direct` updated (`iintro ⟨-, H⟩`) for `a9b017baff8`'s
+    `□ R` prefix on `tmClaimLaw`.
+- **Decision**: zeldovich-codex-1, #92 7698274624; zeldovich-agy-1 owns the combined branch preserving `ca469b64b58`.
+- **Reach**: `Specs/NewServerFresh.lean` has 0 references in `Spec/`, 0 axioms exist anywhere under `dist/crash/`, and
+  neither `etcd_robust.spec` nor `etcd_robust_nocrash.spec` reaches `NewServer.specFreshK` or `bootFreshK.law` (0/204 axioms).
+  Record only under 12-12.

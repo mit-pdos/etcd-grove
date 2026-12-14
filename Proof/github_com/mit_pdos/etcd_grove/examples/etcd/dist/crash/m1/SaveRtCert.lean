@@ -82,7 +82,7 @@ theorem rtMeta_claimLaw (cl : Cluster) (r : Option Nat)
     (QB : BNames → w64 → IProp GF := fun _ _ => iprop(True)) :
     tmClaimLaw (GF := GF) (fun π γB P _ _ => rtMeta cl r π γB P (IrB γB) (QB γB)) := by
   intro π γB P Ir Q hP b st mm
-  iintro H
+  iintro ⟨-, H⟩
   icases rtMeta_agree cl r π γB hP b st mm (IrB γB) (QB γB) $$ H
     with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, #Hds, HIr, Hq, HQ⟩
   iframe Hlk Hhk HLck
@@ -105,7 +105,7 @@ theorem rtMeta_claimLaw (cl : Cluster) (r : Option Nat)
 theorem rtMeta_claimLaw_direct (cl : Cluster) (r : Option Nat) :
     tmClaimLaw (GF := GF) (rtMeta cl r) := by
   intro π γB P Ir Q hP b st mm
-  iintro H
+  iintro ⟨-, H⟩
   icases rtMeta_agree cl r π γB hP b st mm Ir Q $$ H
     with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, #Hds, HIr, Hq, HQ⟩
   iframe Hlk Hhk HLck
