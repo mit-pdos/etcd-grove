@@ -47,16 +47,26 @@ set_option maxHeartbeats 1600000
 the hook used by crContract, at the same batch and apply-thread share. -/
 theorem EtcdServer.wp_compactionPostLock (g : GName) (q : Qp)
     (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
-    (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName) :
+    (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
+    (hTM : ∀ mm, TM mm ⊢ batchWrites lw γ.ph.q γ.ph.m0.1 ∗ (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ TM mm)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerCI s γ ci cl TRow.triv (crLink γr lw k0 γil) (fun _ _ => ciSaved g cl γ) }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook"))
         (Val #()))
-    {{ (fn : GoFunc), RET #fn; ⌜fn ≠ func.nil⌝ ∗ hookAt (srvCITriple cl) q γ ci cl TM lw #fn }} :=
-  wp_postlock_savedQ_ci g q consistentIndex.wp_ConsistentApplyingIndex
+    {{ (fn : GoFunc), RET #fn; ⌜fn ≠ func.nil⌝ ∗ crHookAt srvCITriple q γ ci cl TM lw #fn }} := by
+  iintro %Φ ⟨#Hpkg,#Hci⟩ HΦ
+  iapply (wp_postlock_savedQ_ci g q consistentIndex.wp_ConsistentApplyingIndex
     consistentIndex.wp_UnsafeConsistentIndex consistentIndex.wp_SetConsistentIndex
     s γ ci cl TM (crLink γr lw k0 γil) lw
-    (crMoveK γ lw γr k0 γil) (crStepHook γ γr lw k0 γil)
+    (crMoveK γ lw γr k0 γil) (crStepHook γ γr lw k0 γil)) $$ [$Hpkg $Hci]
+  iintro !> %fn ⟨%hne,#Hhook⟩
+  iapply HΦ
+  isplitr; · ipureintro; exact hne
+  iunfold crHookAt
+  isplitr
+  · rw [show hookAt (GF := GF) (srvCITriple cl) q γ ci cl TM lw #fn = savedHookQ q γ ci cl TM lw #fn from rfl]
+    iexact Hhook
+  ipureintro; exact hTM
 
 /-- I-L (zeldovich-4, D1b item 2). **`stageOpsOpt` over the writer's raw-map predicate `Pw`**: at the Stage 1 names the
 writer's operations at `Pw` (`hW`), elsewhere the server's (`EntryLinkOps.srvOpt`). -/

@@ -5,6 +5,7 @@ the link holds the unique unbump witness instead. On a successful put the writer
 moves both last-write halves and returns the updated eighth before unlock.
 Restore can temporarily carry the MVCC mirror and the revision together. -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyNormalF
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterBatchClose
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyCmpArmOn
@@ -394,6 +395,50 @@ theorem crContractBkToks (E : apply.AEnv GF)
   rw [hpk]
   iapply crContract E γ q γr lw k0 γil st A m ci TM rt b Trip cl d rev hf hlen hk hid hiI hrev hrd hTM
     $$ [$Hpre $Hinv $Hpub $HL $Hhook]
+
+/-- The predicate installed with the server's post-lock callback. The
+callback needs no last-write share to run. Its caller needs to know where
+to borrow that share from the returned row before releasing the mutex. -/
+def crHookAt (Tripc : Cluster → w64 → w64 → w64 → IProp GF) (q : Qp)
+    (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (lw : GName) (f : val) : IProp GF :=
+  iprop(hookAt (Tripc cl) q γ ci cl TM lw f ∗
+    ⌜∀ mm, TM mm ⊢ batchWrites lw γ.ph.q γ.ph.m0.1 ∗ (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ TM mm)⌝)
+
+instance crHookAt_persistent (Tripc : Cluster → w64 → w64 → w64 → IProp GF) (q : Qp)
+    (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (lw : GName) (f : val) :
+    Persistent (crHookAt Tripc q γ ci cl TM lw f) := by
+  unfold crHookAt; infer_instance
+
+theorem crHookAt_kit (q : Qp) (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
+    (h : ∀ cl greg gdn i t rt, Tripc cl i t rt ⊢ CIPc cl greg gdn i t rt) :
+    ciKitOk q CIPc Tripc (crHookAt Tripc q) := by
+  refine ⟨?_,h⟩
+  intro γ ci cl TM lw f
+  unfold crHookAt
+  iintro ⟨Hhook,-⟩
+  iexact Hhook
+
+/-- The installed hook carries the law for lending the batch half. The
+revision moves only inside the successful compaction callback. -/
+theorem normalCmpOps_cr (γil : GName) (qo : Option Qp)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
+    (k : ReadNames → Nat → Nat) :
+    NormalCmpOps (fun γr k0 lw => crLink γr lw (k γr k0) γil) qo Tripc (crHookAt Tripc (qo.getD (1 : Qp).half))
+      (fun γ lw => { srvApi.srvChan γ lw with loan := true }) := by
+  intro γ TM γr lw E k0 A m st ci b rt d c rq log T hf hd hpk hrd hlen hpre ht hne hv hdec hcp _
+  have hk : uint.Z m.index = uint.Z st.p + 1 := by
+    have hi := hpre.2.1
+    have hlt := hpre.2.2.1
+    rw [hi] at hlt ⊢; word
+  simp only [applyThreadOpt_eq_Q]
+  iintro ⟨Hwt,Hrt,Hkv,Hinv,Hlp,HL,Hhook⟩
+  iunfold crHookAt at Hhook
+  icases Hhook with ⟨Hhook,%hTM⟩
+  iapply crContractBkToks E γ (qo.getD (1 : Qp).half) γr lw (k γr k0) γil st A m ci TM rt b
+    (Tripc γr.raft.raft.cl) γr.raft.raft.cl d hf hlen.symm hk ht hne hv hrd hd hpk hTM
+    { srvApi.srvChan γ lw with loan := true } rfl c rq log T (fun _ => True) (kvClaim γr.kv A) hdec hcp
+    $$ [$Hwt $Hrt $Hkv $Hinv $Hlp $HL $Hhook]
 
 /-- A released batch rules out the pending case. During replacement, the
 snapshot thread may hold the revision share along with the MVCC mirror. -/

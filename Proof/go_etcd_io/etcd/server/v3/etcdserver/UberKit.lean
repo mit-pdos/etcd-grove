@@ -79,6 +79,51 @@ theorem srvUberOn_of_kit (hk : uberKitM (GF := GF) (hG := hG)) (s : Loc) :
     iapply srv_uberAuthStepsL_at hUA hRA hUGR hRGP hAE hAD hUD hUC hURR hRD hRRP hAu hApplyL hApply s ua E γa stl bel T Pk Wb hM hPk
     iframe Hpkg Hb Hc Hf Hsteps
 
+variable {Ch : apply.KChan GF}
+
+/-- Build the KV contract at the caller's channel and window from the same kit as NewServer. -/
+theorem srvUberOn_kv_winKit (hk : uberKitM (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (wn : Option lease.LWin) (γa : auth.AuthNames)
+    (ua : GoInterface) (hM : E.authMode = .on γa) (γc : auth.AuthBkNames) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ srvUberBase s ua E Ch ⊢
+      ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
+        apply.uberKVC ua { E with win := wn } Ch (.quota .backend) (auth.latestResC stl (.on γa) γc) := by
+  obtain ⟨hK, -, hRange, hDel, hPut, hTxn, hRev, -⟩ := hk
+  iintro ⟨#Hpkg, #Hb⟩
+  have he : srvUberBase s ua E Ch = srvUberBase s ua { E with win := wn } Ch := rfl
+  isimp only [he] at Hb
+  ihave ⟨%stl, #Hf, #HL⟩ := srv_uberKVL_on (Ch := Ch) hRange hDel hPut hTxn hRev
+    s ua { E with win := wn } γa hM γc $$ [$Hpkg $Hb]
+  iexists stl
+  iframe Hf
+  iapply apply.uberKVC_of hK
+  iframe Hpkg HL
+
+/-- Build the admin contract at the caller's channel and window from the same kit as NewServer. -/
+theorem srvUberOn_adm_winKit (hk : uberKitM (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (wn : Option lease.LWin) (γa : auth.AuthNames)
+    (ua : GoInterface) (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (hM : E.authMode = .on γa)
+    (hPk : E.Pk = fun _ => Pk) {G : Prop} :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
+      srvUberBase s ua E Ch ∗ srvAuthStoreAddr s ↦□ auth.authIface stl ∗
+      □ (apply.bkWTFor E -∗ Wb) ∗
+      apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
+        (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD G ⊢
+      apply.uberAdmC ua { E with win := wn } Ch (adminWC stl bel γa Pk E.f T Wb)
+        (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
+        (auth.latestResC stl (.on γa) T) G := by
+  obtain ⟨-, hAd, -, -, -, -, -, hUA, hRA, hUGR, hRGP, hAE, hAD, hUD, hUC, hURR, hRD, hRRP, hAu, hApplyL, hApply⟩ := hk
+  iintro ⟨#Hpkg, #Hb, #Hf, #Hc, #Hsteps⟩
+  have he : srvUberBase s ua E Ch = srvUberBase s ua { E with win := wn } Ch := rfl
+  isimp only [he] at Hb
+  have hw : apply.bkWTFor E = apply.bkWTFor { E with win := wn } := rfl
+  isimp only [hw] at Hc
+  iapply apply.uberAdmC_of hAd
+  iframe Hpkg
+  iapply srv_uberAuthStepsL_at (Ch := Ch) hUA hRA hUGR hRGP hAE hAD hUD hUC hURR hRD hRRP hAu hApplyL hApply
+    s ua { E with win := wn } γa stl bel T Pk Wb hM hPk
+  iframe Hpkg Hb Hc Hf Hsteps
+
 end kit
 
 end EtcdGrove

@@ -7,6 +7,7 @@ the pieces combine (`specOnF_or`) into `specOn` (`specOn_of_specOnF`). Defs tier
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyRec
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EntryLinkOps
 
 @[expose] public section
@@ -184,6 +185,36 @@ structure NormalClusterOps (links : ReadNames → Nat → GName → TLink GF)
     (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0),
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
       srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft (A ++ [m]) -∗ applyThreadOpt γ qo s ={⊤}=∗ applyThreadOpt γ qo { s with p := i }
+
+/-- The compaction hook chooses its own intermediate assertion. The caller
+retains the same thread state before Apply and receives the same completed
+state whether the hook lends the revision share or keeps it in the lock. -/
+def NormalCmpOps (links : ReadNames → Nat → GName → TLink GF) (qo : Option Qp)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
+    (Chan : ApplyNames → GName → apply.KChan GF) : Prop :=
+  ∀ (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames) (lw : GName) (E : apply.AEnv GF)
+    (k0 : Nat) (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
+    (d : mvcc.KBReal) (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (T : List w64)
+    (hf : E.f ≠ func.nil) (hd : E.BkTie = srvBkTie d) (hpk : E.Pk d = batchLockInv γ TM)
+    (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be)
+    (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
+    (hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+      uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
+    (ht : m.typ = W32 0) (hne : m.data ≠ []) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
+    (hdec : apply.irrDecode m.data = some rq) (hcp : compactPropOk rq)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A),
+    let Pre := iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
+      applyBackend γ ci b ∗ lendHalf lw false ∗
+      ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+        uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
+      □ Tripc γr.raft.raft.cl m.index m.term rt ∗ unbumpWit lw)
+    let Post := iprop(applyThreadOpt γ qo ⟨m.index,m.index,m.index,false⟩ ∗
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ unbumpWit lw)
+    apply.bkWT d ∗ apply.bkRT d ∗ kvInv γr.raft γr.kv ∗ inv applyN (consInv γ TRow.triv (links γr k0 lw)) ∗
+      srvLatePub lw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ HkS γ ci γr.raft.raft.cl TM lw #E.f ⊢
+      |={⊤}=> ∃ Q : IProp GF, apply.bkToks true E (Chan γ lw) c rq log T (fun _ => True)
+        Pre Q Post (kvClaim γr.kv A) apply.bkRd
 
 /-- (I-L) **`specOn` at the calls whose names meet `P` and whose `v3` and entry data meet `F`** (the module
 docstring). -/

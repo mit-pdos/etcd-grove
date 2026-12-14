@@ -586,9 +586,9 @@ theorem srvAuthApplyResB_open (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthName
 /-- **Publication at the apply thread's auth row** (the auth plan's E3t): with the built part's
 publication (`srvUberBase`'s `authPublishM`), the row at the model's auth state `st` (the latest of
 its history) gets a published index recording `st` (`authPubAt`), the row kept. -/
-theorem srvAuthApplyResB_publish (s : Loc) (ua : GoInterface) (E : apply.AEnv GF)
+theorem srvAuthApplyResB_publish {Ch : apply.KChan GF} (s : Loc) (ua : GoInterface) (E : apply.AEnv GF)
     (γa : auth.AuthNames) (st : auth.AuthState) (hM : E.authMode = .on γa) :
-    srvUberBase (GF := GF) s ua E (srvApi.srvChan γA lw) ⊢ srvAuthApplyResB s E st ={⊤}=∗
+    srvUberBase (GF := GF) s ua E Ch ⊢ srvAuthApplyResB s E st ={⊤}=∗
       srvAuthApplyResB s E st ∗ authPubAt E.authMode st := by
   iintro #Hb HR
   iunfold srvAuthApplyResB at HR
