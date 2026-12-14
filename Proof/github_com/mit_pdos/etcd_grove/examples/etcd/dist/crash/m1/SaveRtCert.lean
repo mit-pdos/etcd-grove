@@ -693,6 +693,20 @@ theorem rtHeld_release (γA : ApplyNames) (γ : BNames) (P : BParams) (Ir : IPro
   · iapply hJ mm.1 $$ HJ
   · iexact HI
 
+/-- The live lock used by hooks_rtHeld lends its last-write half to Apply.
+The saved-index bound has already been discharged by rtHeld_release. -/
+theorem rtMeta_batchWrites_access (γA : ApplyNames) (lw : GName) (γ : BNames) (P : BParams)
+    (Ir : IProp GF) (Q : w64 → IProp GF) (mm : MetaCI) :
+    let I := batchWrites (GF := GF) lw γA.ph.q γA.ph.m0.1
+    let TM := rtMeta cl r γA.ph γ P iprop(Ir ∗ I) Q
+    TM mm ⊢ I ∗ (I -∗ TM mm) := by
+  intro I TM
+  unfold TM rtMeta
+  iintro ⟨Hkey, ⟨HIr, HI⟩, HQ⟩
+  iframe HI
+  iintro HI
+  iframe Hkey HIr HI HQ
+
 theorem ci_saveRtG (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
     (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
     (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))

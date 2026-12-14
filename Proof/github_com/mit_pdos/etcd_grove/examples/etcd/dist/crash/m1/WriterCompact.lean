@@ -257,24 +257,25 @@ theorem crClose (γ : ApplyNames) (q : Qp) (γr : ReadNames) (E : apply.AEnv GF)
     (hk : uint.Z m.index = uint.Z st.p + 1)
     (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
     (hchange : crevOf γr.kv A < crevOf γr.kv (A ++ [m]))
-    (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A) :
+    (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A)
+    (hTM : ∀ mm, TM mm ⊢ batchWrites lw γ.ph.q γ.ph.m0.1 ∗ (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ TM mm)) :
     inv applyN (consInv (GF := GF) γ TRow.triv (crLink γr lw k0 γil)) ∗
       srvLatePub lw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
-    (hookDone γ (withWrites γ lw TM) ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
+    (hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
       ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false) ∗
       ghostVar E.γs.cr (1 : Qp).half.half.half (crevOf γr.kv (A ++ [m])) ={⊤}=∗
-    batchLockInv γ (withWrites γ lw TM) ∗ (applyThreadQ γ q ⟨m.index,m.index,m.index,false⟩ ∗
+    batchLockInv γ TM ∗ (applyThreadQ γ q ⟨m.index,m.index,m.index,false⟩ ∗
       ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ unbumpWit lw) := by
   iintro ⟨#Hinv,#Hpub,#HB⟩ ⟨⟨Hdone,Hst,Happ,Hrtm,Hbe,Hl⟩,Hcr⟩
   iunfold hookDone at Hdone
   icases Hdone with ⟨%mm,Hmt,HTM,#Hreg⟩
-  iunfold withWrites at HTM
-  icases HTM with ⟨HTM,Hbw⟩
+  icases hTM mm $$ HTM with ⟨Hbw,Hback⟩
   imod crRelease q γ { st with k := m.index, pending := true } γr lw E k0 γil A m rfl hk hlen hid hchange hiI
     $$ Hinv Hpub HB Hcr Hbw Hst with ⟨Hst,Htok,Hu,Hbw⟩
+  ihave HTM := Hback $$ Hbw
   imodintro
   iframe Happ Hrtm Hbe Hl Hu Hst
-  iunfold batchLockInv; iexists mm; iunfold withWrites; iframe; iexact Hreg
+  iunfold batchLockInv; iexists mm; iframe; iexact Hreg
 
 /-- Supply the successful hook at the contract used by the concrete Apply method. -/
 theorem crContract (E : apply.AEnv GF)
@@ -287,19 +288,19 @@ theorem crContract (E : apply.AEnv GF)
     (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
     (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A)
     (hrev : crevOf γr.kv (A ++ [m]) = apply.cmpRevAfter (crevOf γr.kv A) rev)
-    (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be) :
+    (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be)
+    (hTM : ∀ mm, TM mm ⊢ batchWrites lw γ.ph.q γ.ph.m0.1 ∗ (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ TM mm)) :
     let Pre := iprop(applyThreadQ γ q st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
           ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
             uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗ □ Trip m.index m.term rt ∗ unbumpWit lw)
     let Post := iprop(applyThreadQ γ q ⟨m.index,m.index,m.index,false⟩ ∗
       ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ unbumpWit lw)
-    let M := withWrites γ lw TM
-    let Q := iprop(hookDone γ M ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
+    let Q := iprop(hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
       ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false)
     Pre ∗ inv applyN (consInv γ TRow.triv (crLink γr lw k0 γil)) ∗ srvLatePub lw γr E ∗
-      srvRLogLb γr.raft (A ++ [m]) ∗ hookAt Trip q γ ci cl M lw #E.f ⊢
-      apply.cmpCS true E (batchLockInv γ M) Pre Q Post (apply.bkRd d) rev := by
-  intro Pre Post M Q
+      srvRLogLb γr.raft (A ++ [m]) ∗ hookAt Trip q γ ci cl TM lw #E.f ⊢
+      apply.cmpCS true E (batchLockInv γ TM) Pre Q Post (apply.bkRd d) rev := by
+  intro Pre Post Q
   iintro ⟨Hpre,#Hinv,#Hpub,#HL,#Hhook⟩
   simp only [apply.cmpCS, Bool.true_eq_false, ite_false, apply.cmpLoanHalf]
   iframe Hpre
@@ -307,14 +308,14 @@ theorem crContract (E : apply.AEnv GF)
   iexists (crevOf γr.kv A)
   ihave #HA := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append _ _) $$ HL
   isplitr
-  · iapply crHook γr E k0 γil A Trip q γ ci cl M lw E.f d st m.index m.term rt b
+  · iapply crHook γr E k0 γil A Trip q γ ci cl TM lw E.f d st m.index m.term rt b
       (apply.bkRd d) hf (fun h => ⟨(hrd h).1,(hrd h).2.1,(hrd h).2.2,rfl⟩)
       (by omega) $$ [$Hinv $Hpub $HA $Hhook]
   iintro %hlt
   have he : crevOf γr.kv (A ++ [m]) = sint.Z rev := by
     rw [hrev]; exact ite_eq_left hlt
   rw [← he]
-  iapply crClose γ q γr E lw k0 γil st A m ci TM rt b hlen hk hid (by omega) hiI
+  iapply crClose γ q γr E lw k0 γil st A m ci TM rt b hlen hk hid (by omega) hiI hTM
   iframe Hinv Hpub HL
 
 /-- The linked writer retains an eighth on the apply thread even when its
@@ -356,7 +357,8 @@ theorem crContractBkToks (E : apply.AEnv GF)
     (hk : uint.Z m.index = uint.Z st.p + 1)
     (ht : m.typ = W32 0) (hne : m.data ≠ []) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
     (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be)
-    (hd : E.BkTie = srvBkTie d) (hpk : E.Pk d = batchLockInv γ (withWrites γ lw TM))
+    (hd : E.BkTie = srvBkTie d) (hpk : E.Pk d = batchLockInv γ TM)
+    (hTM : ∀ mm, TM mm ⊢ batchWrites lw γ.ph.q γ.ph.m0.1 ∗ (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ TM mm))
     (Ch : apply.KChan GF) (hloan : Ch.loan = true)
     (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (T : List w64)
     (X : apply.Outcome → Prop) (claim : w64)
@@ -366,11 +368,10 @@ theorem crContractBkToks (E : apply.AEnv GF)
             uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗ □ Trip m.index m.term rt ∗ unbumpWit lw)
     let Post := iprop(applyThreadQ γ q ⟨m.index,m.index,m.index,false⟩ ∗
       ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ unbumpWit lw)
-    let M := withWrites γ lw TM
     apply.bkWT d ∗ apply.bkRT d ∗ kvInv γr.raft γr.kv ∗ inv applyN (consInv γ TRow.triv (crLink γr lw k0 γil)) ∗
-      srvLatePub lw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ hookAt Trip q γ ci cl M lw #E.f ⊢
+      srvLatePub lw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ hookAt Trip q γ ci cl TM lw #E.f ⊢
       |={⊤}=> ∃ Q : IProp GF, apply.bkToks true E Ch c rq log T X Pre Q Post claim apply.bkRd := by
-  intro Pre Post M
+  intro Pre Post
   iintro ⟨Hwt,Hrt,#Hkv,#Hinv,#Hpub,#HL,#Hhook⟩
   have hkind := hcp.1.1
   obtain ⟨rev, hs, -⟩ := hcp.1.2
@@ -385,13 +386,13 @@ theorem crContractBkToks (E : apply.AEnv GF)
     rw [ite_eq_left ht, ite_eq_right hne, hdec, decide_eq_true hv]
     simp [apply.dispatchCrev, hkind, hch, hs, apply.alarmChain, apply.baseChain, apply.chainCompacts]
   imodintro
-  let Q := iprop(hookDone γ M ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
+  let Q := iprop(hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
     ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false)
   iexists Q
   iapply crBkToks E Ch hloan d hd c rq log T X Pre Q Post claim rev hkind hs $$ [$Hwt $Hrt]
   iintro Hpre
   rw [hpk]
-  iapply crContract E γ q γr lw k0 γil st A m ci TM rt b Trip cl d rev hf hlen hk hid hiI hrev hrd
+  iapply crContract E γ q γr lw k0 γil st A m ci TM rt b Trip cl d rev hf hlen hk hid hiI hrev hrd hTM
     $$ [$Hpre $Hinv $Hpub $HL $Hhook]
 
 /-- A released batch rules out the pending case. During replacement, the

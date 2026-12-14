@@ -52,10 +52,10 @@ theorem EtcdServer.wp_compactionPostLock (g : GName) (q : Qp)
         isServerCI s γ ci cl TRow.triv (crLink γr lw k0 γil) (fun _ _ => ciSaved g cl γ) }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook"))
         (Val #()))
-    {{ (fn : GoFunc), RET #fn; ⌜fn ≠ func.nil⌝ ∗ hookAt (srvCITriple cl) q γ ci cl (withWrites γ lw TM) lw #fn }} :=
+    {{ (fn : GoFunc), RET #fn; ⌜fn ≠ func.nil⌝ ∗ hookAt (srvCITriple cl) q γ ci cl TM lw #fn }} :=
   wp_postlock_savedQ_ci g q consistentIndex.wp_ConsistentApplyingIndex
     consistentIndex.wp_UnsafeConsistentIndex consistentIndex.wp_SetConsistentIndex
-    s γ ci cl (withWrites γ lw TM) (crLink γr lw k0 γil) lw
+    s γ ci cl TM (crLink γr lw k0 γil) lw
     (crMoveK γ lw γr k0 γil) (crStepHook γ γr lw k0 γil)
 
 /-- I-L (zeldovich-4, D1b item 2). **`stageOpsOpt` over the writer's raw-map predicate `Pw`**: at the Stage 1 names the
