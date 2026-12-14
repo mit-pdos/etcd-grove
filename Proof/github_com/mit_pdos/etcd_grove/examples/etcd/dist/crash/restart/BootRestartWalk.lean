@@ -239,7 +239,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
           ⌜walReadFacts σ ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧ σ.b ≤ uint.nat (metaIdx Dn) ∧
             uint.nat (metaIdx Dn) ≤ σ.commit ∧ (uint.nat (metaIdx Dn) = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
             γ.cl.bootLen ≤ σ.commit⌝ ∗
-          W.WOh γw v.w' h σ Hs (metaIdx Dn) }} := by
+          W.WOh γw v.w' h σ Hs (metaIdx Dn) ∗ srvRtCert γ.cl (metaIdx Dn) σ.hs.Term' }} := by
   wp_start as ⟨#Hlg, Hbp, Hsnap, Hcert, Hcw, #Hsdw, Hrows, Hnew, #HMR, #Hdb, #Hprov, #Hsrl, HSD⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
@@ -333,7 +333,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
   imod (hRows ⊤ γw v' w' S (metaIdx Dn) cid0 CoPset.subseteq_top CoPset.subseteq_top Hcu)
-    $$ [HWc Hnc Hlc2] with ⟨Hnc, %h, %σ, %Hs, %cid, HrOk, Harea, HRR, %Hσ, HWOh⟩
+    $$ [HWc Hnc Hlc2] with ⟨Hnc, %h, %σ, %Hs, %cid, HrOk, Harea, HRR, %Hσ, HWOh, #HrtC⟩
   · iframe HWc Hmp' Hnc Hlc2 Hclu
     ipureintro; exact hmd'
   imodintro
@@ -398,7 +398,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
     iframe
   iapply HΦ
   iexists v', h, σ, Hs, cid
-  iframe Hbw Hbp Hnew HrOk Harea HWOh
+  iframe Hbw Hbp Hnew HrOk Harea HWOh HrtC
   isplitr
   · ipureintro; exact ⟨Hvlg, Hvhw⟩
   isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
@@ -460,7 +460,7 @@ theorem walFromSnapR_wpQ [inj : go.BasicIntoValInj]
           ⌜walReadFacts σ ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧ σ.b ≤ uint.nat (metaIdx Dn) ∧
             uint.nat (metaIdx Dn) ≤ σ.commit ∧ (uint.nat (metaIdx Dn) = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
             γ.cl.bootLen ≤ σ.commit⌝ ∗
-          W.WOh γw v.w' h σ Hs (metaIdx Dn) }} := by
+          W.WOh γw v.w' h σ Hs (metaIdx Dn) ∗ srvRtCert γ.cl (metaIdx Dn) σ.hs.Term' }} := by
   wp_start as ⟨#Hlg, Hbp, Hsnap, Hcert, Hcw, #Hsdw, Hrows, Hnew, #HMR, #Hdb, #Hprov, #Hsrl, HSD⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
@@ -551,7 +551,7 @@ theorem walFromSnapR_wpQ [inj : go.BasicIntoValInj]
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
   imod (hRows ⊤ γw v' w' S (metaIdx Dn) cid0 CoPset.subseteq_top CoPset.subseteq_top Hcu)
-    $$ [HWc Hnc Hlc2] with ⟨Hnc, %h, %σ, %Hs, %cid, HrOk, Harea, HRR, %Hσ, HWOh⟩
+    $$ [HWc Hnc Hlc2] with ⟨Hnc, %h, %σ, %Hs, %cid, HrOk, Harea, HRR, %Hσ, HWOh, #HrtC⟩
   · iframe HWc Hmp' Hnc Hlc2 Hclu
     ipureintro; exact hmd'
   imodintro
@@ -613,7 +613,7 @@ theorem walFromSnapR_wpQ [inj : go.BasicIntoValInj]
     iframe
   iapply HΦ
   iexists v', h, σ, Hs, cid
-  iframe Hbw Hbp Hnew HrOk Harea HWOh
+  iframe Hbw Hbp Hnew HrOk Harea HWOh HrtC
   isplitr
   · ipureintro; exact ⟨Hvlg, Hvhw⟩
   isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
@@ -937,7 +937,7 @@ theorem bootstrap.wp_restartWalk [inj : go.BasicIntoValInj]
       (iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) Lk Ir HbD Hm0eq
       (walkR.on_membersDecode d HI) Hshape HsoLe)
     $$ [Hbk Hsnap Hrec Hcw Hrows Hnew HMR HSD]
-    as %bwl ⟨%v, %h, %σ, %Hs, %cid, Hbw, %Hv, Hbk, Hrows, Hnew, HrOk, Harea, HRR, %Hσ, HWOh⟩
+    as %bwl ⟨%v, %h, %σ, %Hs, %cid, Hbw, %Hv, Hbk, Hrows, Hnew, HrOk, Harea, HRR, %Hσ, HWOh, -⟩
   · iframe Hbk Hsnap Hrec Hcw Hrows Hnew HMR HSD Hsrl; iframe #
   ihave Hnew := bootBackendNewIn_to_M γ.cl N γA d Dn (some i0) Ir $$ Hnew
   obtain ⟨Hvlg, Hvhw⟩ := Hv
@@ -1401,7 +1401,7 @@ theorem bootstrap.wp_restartWalkQ [inj : go.BasicIntoValInj]
       (iprop(∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)) Lk Ir HbD Hm0eq
       (walkR.on_membersDecode d HI) Hshape HsoLe (Pr ρo γA) Hk)
     $$ [Hbk Hsnap Hrec Hcw Hrows Hnew HMR HSD]
-    as %bwl ⟨%v, %h, %σ, %Hs, %cid, Hbw, %Hv, Hbk, Hrows, Hnew, HrOk, Harea, HRR, %Hσ, HWOh⟩
+    as %bwl ⟨%v, %h, %σ, %Hs, %cid, Hbw, %Hv, Hbk, Hrows, Hnew, HrOk, Harea, HRR, %Hσ, HWOh, -⟩
   · iframe Hbk Hsnap Hrec Hcw Hrows Hnew HMR HSD Hsrl; iframe #
   ihave Hnew := bootBackendNewIn_to_M γ.cl N γA d Dn (some i0) Ir (Pr := Pr ρo γA) (Hk := Hk) $$ Hnew
   obtain ⟨Hvlg, Hvhw⟩ := Hv

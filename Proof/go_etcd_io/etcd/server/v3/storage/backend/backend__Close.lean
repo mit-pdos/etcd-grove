@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__Close
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Spec.go_etcd_io.bbolt.DB__Close
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedSpecs
 
 @[expose] public section
 
@@ -174,24 +175,23 @@ private theorem bbolt.kvGlue_DB__CloseK
     · ipureintro; exact He
     iframe Hino Hrc
 
-theorem backend.backend.Close.wp_proof
+theorem backend.backend.Close.wp_proofG
     (hClose :
       bbolt.DB.Close.spec (GF := GF) (hG := hG)) :
-    backend.backend.Close.spec (GF := GF) (hG := hG) := by
+    backend.backend.Close.specG (GF := GF) (hG := hG) := by
   have hCloseC := bbolt.kvGlue_DB__CloseK hClose
   replace hClose := bbolt.kvGlue_DB__Close hClose
-  intro γ P W Pk Pkh Sv Pr Hk b X Y tg
+  intro G γ P W Pk Pkh Sv Pr Hk b X Y tg
   wp_start as ⟨#HbS, #Hsc, Ho, HX, #Hreq⟩
-  ihave #Hb := isBackendS_isBackend γ P W Pk Pkh Sv b Pr $$ HbS
-  icases isBackend_b γ P W Pk b Pr $$ Hb with
+  ihave #Hb := isBackendSG_isBackendG G γ P W Pk Pkh Sv b Pr $$ HbS
+  icases isBackendG_b G γ P W Pk b Pr $$ Hb with
     ⟨%t, %rt, %db, %lg, #Ht, #Hrt, #Hlg, #Hlgn, #Hmi, #Hbe, #Hm, #Hrg, #Hmug, #Hisdb, #Hci, %HP⟩
-  unfold isStopChansM isStopChansAtM
+  unfold isStopChansMG isStopChansAtMG
   icases Hsc with ⟨%sc, %dc, %γsc, %γdc, #Hscf, #Hdcf, #Hscb, #Hdcb, #Hinv, #Htg0⟩
   ihave #Hdcc := ownBroadcastChan_is_chan _ _ _ _ $$ Hdcb
   wp_auto
   wp_apply (lc := 2) wp_with_defer as %defer defer
-  -- (D11 (b) layer 2, the stop-path amendment) the request deposited with its backend
-  imod (stop_take γ P W Pk Pkh Sv b sc γsc Pr X Y) $$ [$Hinv $Ho $HX $Hreq $HbS $Hlc1] with ⟨Hpend, #Hq, Hclaim, Hrq⟩
+  imod (stop_takeG G γ P W Pk Pkh Sv b sc γsc Pr X Y) $$ [$Hinv $Ho $HX $Hreq $HbS $Hlc1] with ⟨Hpend, #Hq, Hclaim, Hrq⟩
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc2 Hpend with Hpend
   wp_apply (wp_broadcast_chan_close (ty := go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))
     sc γsc (stopQ γ)) $$ [$Hpend $Hq] as -
@@ -199,12 +199,10 @@ theorem backend.backend.Close.wp_proof
   iintro ⟨Hlc1, Hlc2, Hlc3, Hlc4⟩
   iapply broadcast_chan_receive _ _ _ _ _ $$ Hdcb
   iintro ⟨#Hesc, -⟩
-  -- (R2b-3c) bbolt's database out of the stop's escrow, with `Close`'s claim
-  icases isBackend_dbFile γ P W Pk b Pr $$ Hb with ⟨%db2, %path, #Hmug2, #Hisdb2, #Hdbat, #Hfile⟩
+  icases isBackendG_dbFile G γ P W Pk b Pr $$ Hb with ⟨%db2, %path, #Hmug2, #Hisdb2, #Hdbat, #Hfile⟩
   iunfold bDoneEscM at Hesc
-  imod (bDoneEscX_take γ P W Pk (bDBOutM γ P W Pk tg) b sc γsc Pr) $$ Hesc Hinv Hq Hclaim Hlc1 Hlc2
+  imod (bDoneEscX_takeG G γ P W Pk (bDBOutM γ P W Pk tg) b sc γsc Pr) $$ Hesc Hinv Hq Hclaim Hlc1 Hlc2
     with ⟨Hout, %Y', Hrq', HY'⟩
-  -- (R2b-3d stage 3) the request's result, by the saved proposition's halves
   ihave #Heq := saved_prop_agree γ.rq _ _ Y Y' $$ Hrq Hrq'
   ihave HY : ▷ Y $$ [HY']
   · inext
@@ -216,7 +214,6 @@ theorem backend.backend.Close.wp_proof
   iunfold bDBOutGM at Hout
   iunfold bDBOutGX at Hout
   icases Hout with ⟨⟨%db', %C, #Hbdb, Hown, Hhalf, Hg⟩, HW, HPk⟩
-  -- (R2b-3c part 2) what the stopped lock held, at the committed data
   ihave Hsv := bStopG_view γ P W Pk C $$ [$Hg $HW $HPk]
   iunfold bDB at Hbdb
   icases Hbdb with ⟨%path', #Hdbat'⟩
@@ -227,7 +224,6 @@ theorem backend.backend.Close.wp_proof
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hmug2] as ⟨Hwl, Hdbp⟩
   cases tg with
   | none =>
-    -- (plain) bbolt closed with the commit invariant's half, which the stop handed out
     iunfold stopOutM at Hhalf
     wp_apply (hClose db' γ.db C) $$ [$Hisdb2 $Hown $Hhalf] as %err ⟨%He, Hf⟩
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl $Hdbp]
@@ -239,9 +235,8 @@ theorem backend.backend.Close.wp_proof
     unfold bClosedM
     iframe Hf
   | some i0 =>
-    -- (crash, G1 (β)) the mode is crash at `i0` (the tags agree), the record's token from the stop
     iunfold stopOutM at Hhalf
-    icases isBackend_cmtInvE γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh', %Hk', %md, #Hcmt, #Htag⟩, %path2, %hns⟩
+    icases isBackendG_cmtInvE G γ P W Pk b Pr $$ Hb with ⟨⟨%Pkh', %Hk', %md, #Hcmt, #Htag⟩, %path2, %hns⟩
     ihave %Htg := bModeTag_agree γ md.tagOf (some i0) $$ [Htag Htg0]
     · iframe Htag Htg0
     cases md with
@@ -261,6 +256,23 @@ theorem backend.backend.Close.wp_proof
       iframe Hsv
       ileft; iframe %He
       iexact Hf
+
+theorem backend.backend.Close.wp_proof
+    (hClose :
+      bbolt.DB.Close.spec (GF := GF) (hG := hG)) :
+    backend.backend.Close.spec (GF := GF) (hG := hG) := by
+  intro γ P W Pk Pkh Sv Pr Hk b X Y tg
+  iintro %Φ ⟨#Hpkg, #HbS, #Hsc, Ho, HX, #Hreq⟩ HΦ
+  iapply (backend.backend.Close.wp_proofG hClose (fun _ => iprop(True)) γ P W Pk Pkh Sv Pr Hk b X Y tg)
+    $$ [Ho HX] HΦ
+  iframe Hpkg Ho HX
+  isplitr
+  · iapply isBackendSG_of_true $$ HbS
+  isplitr
+  · iapply isStopChansMG_intro (fun _ => iprop(True)) γ P W Pk b tg Pr $$ Hsc
+    iintro !> %_; itrivial
+  · iapply commitReqG_intro (fun _ => iprop(True)) γ P Pk Pkh Sv b X Y Pr Hk $$ Hreq
+    iintro !> %_; itrivial
 
 end proof
 

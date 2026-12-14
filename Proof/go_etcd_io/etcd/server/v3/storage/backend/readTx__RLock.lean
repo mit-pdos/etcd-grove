@@ -6,6 +6,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.readTx__RLock
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ReadLemmas
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedSpecs
 
 @[expose] public section
 
@@ -25,8 +26,8 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-theorem backend.readTx.RLock.wp_proof : backend.readTx.RLock.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk Pr b rt qo
+theorem backend.readTx.RLock.wp_proofG : backend.readTx.RLock.specG (GF := GF) (hG := hG) := by
+  intro G γ P W Pk Pr b rt qo
   wp_start as ⟨#Hb, #Hrt, Htok, Hopen⟩
   unfold rdTok
   icases Htok with ⟨%rt', #Hrt', Hmu, Hcr⟩
@@ -46,6 +47,13 @@ theorem backend.readTx.RLock.wp_proof : backend.readTx.RLock.spec (GF := GF) (hG
   iexists rt, rd, H, L
   iframe; iframe #
   ipureintro; exact ⟨rfl, Hnn⟩
+
+theorem backend.readTx.RLock.wp_proof : backend.readTx.RLock.spec (GF := GF) (hG := hG) := by
+  intro γ P W Pk Pr b rt qo
+  iintro %Φ ⟨#Hpkg, #Hb, #Hrt, Htok, Hopen⟩ HΦ
+  iapply (backend.readTx.RLock.wp_proofG (fun _ => iprop(True)) γ P W Pk Pr b rt qo) $$ [Htok Hopen] HΦ
+  iframe Hpkg Hrt Htok Hopen
+  iapply isBackendG_of_true $$ Hb
 
 theorem backend.readTx.RLock.wp_proofBare : backend.readTx.RLock.specBare (GF := GF) (hG := hG) := by
   intro γ P W Pk Pr b rt

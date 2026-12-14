@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.WritebackLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvCommit
 public import Proof.go_etcd_io.raft.v3.FrameH
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.UnlockBare
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.GuardedSpecs
 import all Proof.go_etcd_io.etcd.server.v3.storage.backend.TrackedLemmas
 import all Proof.go_etcd_io.etcd.server.v3.storage.backend.ClaimedLemmas
 
@@ -50,9 +51,9 @@ local macro "bu_free" S:term:max hb:term:max hf:term:max : tactic => `(tactic| (
       with ⟨Hhkd, Hin⟩
     imod rbPartR_idle (hG := hG) γ P $S _ _ rc (fun n _ hRB => ($hf).2.2.2.2.2 n hRB) ⊤ (by solve_ndisj) $$ [$(frameH `Hhkd) $(frameH `Hrc)] with ⟨Hhkd, Hinc⟩
     wp_apply (hBU γ P W Pk Pr b t)
-      $$ [$(frameH `Hown) Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh HWv HPk HPr]
+      $$ [$(frameH `Hown) Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh HG HWv HPk HPr]
     · iframe #
-      unfold batchFree batchPhys batchGhostAt
+      unfold batchFreeG batchPhys batchGhostAt
       ileft
       iexists $S, db
       try simp only [wbSt_C, wbSt_S, wbSt_R, wbSt_W, wbSt_pend, wbSt_ndel, wbSt_tx]
@@ -70,7 +71,7 @@ local macro "bu_free" S:term:max hb:term:max hf:term:max : tactic => `(tactic| (
       isplitr
       · ipureintro
         exact $hf
-      iframe HWv HPk
+      iframe HG HWv HPk
       iexact HPr
     iapply HΦ
     iframe HQ HRr Hin Hinc
@@ -88,9 +89,9 @@ local macro "bu_free0" hb:term:max hf:term:max : tactic => `(tactic| (
       with ⟨Hhkd, Hin⟩
     imod rbPartR_idle (hG := hG) γ P st _ _ rc (fun n _ hRB => ($hf).2.2.2.2.2 n hRB) ⊤ (by solve_ndisj) $$ [$(frameH `Hhkd) $(frameH `Hrc)] with ⟨Hhkd, Hinc⟩
     wp_apply (hBU γ P W Pk Pr b t)
-      $$ [$(frameH `Hown) Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh HWv HPk HPr]
+      $$ [$(frameH `Hown) Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh HG HWv HPk HPr]
     · iframe #
-      unfold batchFree
+      unfold batchFreeG
       ileft
       iexists st.clrCw, db
       isplitl [Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu]
@@ -111,6 +112,8 @@ local macro "bu_free0" hb:term:max hf:term:max : tactic => `(tactic| (
       isplitr
       · ipureintro
         exact $hf
+      isplitl [HG]
+      · iapply (show G st.S ⊢ G st.clrCw.S from .rfl); iexact HG
       iframe HWv HPk
       iapply (show Pr (rbData P st.S) ⊢ Pr (rbData P st.clrCw.S) from .rfl)
       iexact HPr
@@ -128,7 +131,10 @@ local macro "bu_commit" S:term:max vw:term:max L:term:max : tactic => `(tactic| 
     ihave HPr : Pr (rbData P ($S).S) $$ [HPr]
     · iapply (show Pr (rbData P st.S) ⊢ Pr (rbData P ($S).S) from .rfl)
       iexact HPr
-    wp_apply (hC γ P W Pk Pkh Sv Pr HkC b t rt $S $vw false 2 0 iprop(True) (fun _ => iprop(True)) $L true Sc Rr E 0 Q hE) $$ [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh HPk HPr Hpc HRr HWc] as ⟨-, HRr, HPk, HPr, -, Hpost, Hcnt⟩
+    ihave HGS : G ($S).S $$ [HG]
+    · iapply (show G st.S ⊢ G ($S).S from .rfl)
+      iexact HG
+    wp_apply (hC γ P W Pk Pkh Sv Pr HkC b t rt $S $vw false 2 0 iprop(True) (fun _ => iprop(True)) $L true Sc Rr E 0 Q hE) $$ [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh HGS HPk HPr Hpc HRr HWc] as ⟨-, HRr, HPk, HPr, -, Hpost, Hcnt⟩
     · iframe #
       unfold batchLockedW batchGhostW batchPhys
       isplitl [Hown Htxf Hpend Hdel HW Hhkf Hhk Hdb Hwtx Hmu Hv Hrvs Ha Hmo Hus Hopn Hhkd Hfkh]
@@ -150,7 +156,7 @@ local macro "bu_commit" S:term:max vw:term:max L:term:max : tactic => `(tactic| 
           exact hbg' false (fun h => by cases h)
         · ipureintro
           exact hwf'
-      iframe HPk HPr
+      iframe HGS HPk HPr
       isplitr
       · ipureintro
         exact ⟨Hroom, rfl, fun _ i _ _ => bkOf_writebackW _ _ i, fun n _ => tkWb_idle_del _ n⟩
@@ -168,7 +174,7 @@ local macro "bu_commit" S:term:max vw:term:max L:term:max : tactic => `(tactic| 
           rfl
         iapply monoNatLbOwn_le 1 (by omega) $$ Hlb1
       isplitr
-      · iapply commitReqD_true
+      · iapply commitReqD_trueG
       isplitr
       · ipureintro; exact ⟨Hnd, Or.inr HcwWb⟩
       iframe HRr
@@ -176,7 +182,7 @@ local macro "bu_commit" S:term:max vw:term:max L:term:max : tactic => `(tactic| 
       try iframe Hlb0
       try iexact HWc
     try simp only [Bool.false_eq_true, ↓reduceIte]
-    icases Hpost with ⟨%st2, %db2, Hown, Hph2, Hg2, %Hfin⟩
+    icases Hpost with ⟨%st2, %db2, Hown, Hph2, Hg2, HG2, %Hfin⟩
     icases Hcnt with ⟨-, HWc⟩
   ))
 
@@ -195,7 +201,7 @@ local macro "bu_release" : tactic => `(tactic| (
         | iexact HPr
         | (rw [wbSt_S]; iexact HPr)
         | (simp only [wbSt_S]; iexact HPr)
-    wp_apply (hBU γ P W Pk Pr b t) $$ [$(frameH `Hown) Hph2 Hg2 HWv HPk HPr]
+    wp_apply (hBU γ P W Pk Pr b t) $$ [$(frameH `Hown) Hph2 Hg2 HG2 HWv HPk HPr]
     · iframe #
       ileft
       iexists st2, db2
@@ -208,21 +214,54 @@ local macro "bu_release" : tactic => `(tactic| (
   ))
 
 -- (D67, 2026-12-12) sessWf's added conjunct `hkRdV` made the second `bu_free` pass 200000 heartbeats
-set_option maxHeartbeats 400000 in
-/-- `Unlock` handed no part of the tracked buckets, in a claimed session (the session's code; A1.5: the
-claimed writes among `Sc`, the client's accessor run at the write-back and at the commit). -/
-private theorem unlock_coreC
+set_option maxHeartbeats 800000 in
+/-- Guarded `Unlock` in a claimed session (parameterized by a fixed `G`). -/
+private theorem unlock_coreCG (G : Data → IProp GF)
     (hRLock : backend.readTx.Lock.spec (GF := GF) (hG := hG))
     (hWB : backend.txWriteBuffer.writeback.spec (GF := GF) (hG := hG))
     (hRUnlock : backend.readTx.Unlock.spec (GF := GF) (hG := hG))
-    (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
-    (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
+    (hC : ∀ (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+      (Hk : Data → IProp GF) (b t rt : Loc) (st : BSess) (win stop : Bool) (m u : Nat)
+      (X : IProp GF) (Y : Data → IProp GF) (L' : VData) (c : Bool) (Sc : List GoString)
+      (Rr : IProp GF) (E : CoPset) (n : Nat) (Qw : IProp GF),
+      ↑rbClaimN ⊆ E →
+      {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+          isBackendSG G γ P W Pk Pkh Sv b Pr Hk ∗ bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
+          batchLockedW γ P b st win c ∗ G st.S ∗ Pk ∗ Pr (rbData P st.S) ∗
+          ⌜sint.Z st.pend + P.hookMax < 2 ^ 58 ∧ st.cnt.p0 = sint.nat st.pend ∧
+            (∀ nm i, P.BT.lookup nm = some i → P.HB nm = false → bkOf st.W.bks i = []) ∧
+            (∀ n, P.RB n = true → st.tk n = .idle ∨ st.tk n = .del)⌝ ∗
+          (if win then thinV γ (sData P st.S) L' else thinV γ (sData P st.S) (vData P (st.C, st.R))) ∗
+          ⌜win = true → st.win = true ∧ dlsOk P st L'⌝ ∗ ⌜st.cnt.hw = false⌝ ∗
+          payIn γ st stop m u ∗ X ∗ commitReqDG G γ P Pk Pkh Sv b X Y Pr Hk ∗
+          ⌜Sc.Nodup ∧ (c = false ∨ ∀ n, st.cw n = true → n ∈ Sc)⌝ ∗ Rr ∗
+          rbAcc γ Sc (fun n _ v => v = bktOf st.S n) Rr E ∗
+          cntLb γ n ∗ (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) }}
+        (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"commit")) (Val #stop))
+      {{ RET #(); (∃ D : Data, Y D ∗ (⌜stop = true⌝ ∨ bSynced γ D)) ∗ Rr ∗ Pk ∗ Pr (rbData P st.S) ∗
+          payOut γ stop m ∗
+          (if stop then iprop(sync.ownMutex (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗
+              (∃ tg, bModeTag γ tg ∗ bDBOutGM γ P tg) ∗ threadTok)
+           else iprop(∃ (st' : BSess) (db : Loc), sync.ownMutex (muOf t) ∗ batchPhys γ P b t db st' ∗
+              batchGhostAt γ P st' true ∗ G st'.S ∗
+              ⌜freeOk P st' ∧ vData P (st'.C, st'.R) = sData P st.S ∧ st'.pend = W64 0 ∧
+                rbData P st'.S = rbData P st.S⌝)) ∗
+          (if stop then (if win then iprop(W ∗ Qw) else W) else iprop(cntLb γ (n + 1) ∗
+            (if win then iprop(W ∗ Qw) else W))) }})
+    (hBU : ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b t : Loc),
+      {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+          isBackendG G γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ sync.ownMutex (muOf t) ∗
+          ((∃ (st : BSess) (db : Loc), batchPhys γ P b t db st ∗ batchGhostAt γ P st true ∗
+              ⌜freeOk P st⌝ ∗ (G st.S ∗ W ∗ Pk ∗ Pr (rbData P st.S))) ∨
+           (pendOf t ↦ W64 0 ∗ bStopped γ)) }}
+        (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"Unlock")) (Val #()))
+      {{ RET #(); True }}) :
     ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (t : Loc)
       (st : BSess) (Q : IProp GF) (Sc : List GoString) (Rr Rr' : IProp GF) (E : CoPset) (Sp : GoString → Prop) (rp rc : GMap GoString BktData),
     ↑rbClaimN ⊆ E → st.cnt.hw = false → sint.Z st.pend + P.hookMax < 2 ^ 58 → Sc.Nodup →
     (∀ n, st.cw n = true → n ∈ Sc) → (∀ n, n ∈ Sc → P.RB n = true) →
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗
-        bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st true ∗ wbTok γ ∗ Rr ∗ rbAcc γ Sc (unlockOk P st) Rr E ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackendG G γ P W Pk b Pr ∗
+        bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st true ∗ G st.S ∗ wbTok γ ∗ Rr ∗ rbAcc γ Sc (unlockOk P st) Rr E ∗
         rbConf γ Sc (fun n => bktOf st.S n) Rr Rr' E ∗ rbPart γ Sp rp ∗ rbPartR γ (fun n => n ∈ Sc) rc ∗
         ((thinV γ (sData P st.S) (vData P (st.C, st.R)) ∗
            ⌜∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = []⌝ ∗ W ∗ Pk ∗ Pr (rbData P st.S) ∗ Q) ∨
@@ -231,13 +270,13 @@ private theorem unlock_coreC
       (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"Unlock")) (Val #()))
     {{ RET #(); Q ∗ Rr' ∗ rbOwnIn γ Sp rp ∗ rbOwnInR γ (fun n => n ∈ Sc) rc }} := by
   intro γ P W Pk Pr b t st Q Sc Rr Rr' E Sp rp rc hE Hhw Hroom Hnd HcwS HScRB
-  wp_start as ⟨#Hb, #Ht, Hl, Htok, HRr, #Hacc, Hcf, Hrb, Hrc, Hcase⟩
-  icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
+  wp_start as ⟨#Hb, #Ht, Hl, HG, Htok, HRr, #Hacc, Hcf, Hrb, Hrc, Hcase⟩
+  icases isBackendG_bt G γ P W Pk b t Pr $$ [Hb Ht] with
     ⟨%db0, %lg, %h, %Pkh0, %Sv0, %HkC0, #Hbe, #Hlg, #Hlgn, #Hlim, #Hh, #Hhs, #-, #Hm, #Hdb0, %HP⟩
   · iframe #
-  icases isBackend_b γ P W Pk b Pr $$ Hb with
+  icases isBackendG_b G γ P W Pk b Pr $$ Hb with
     ⟨%t2, %rt, %db1, %lg2, #-, #Hrt, #-, #-, #Hmi, #-, #-, #Hrg, #-, #-, #Hci, %-⟩
-  icases isBackend_S γ P W Pk b Pr $$ Hb with ⟨%Pkh, %Sv, %HkC, #HbS⟩
+  icases isBackendG_S G γ P W Pk b Pr $$ Hb with ⟨%Pkh, %Sv, %HkC, #HbS⟩
   ihave Hl := batchLocked_W γ P b st true $$ Hl
   unfold batchLockedW batchGhostW
   simp only [Bool.false_eq_true, ↓reduceIte]
@@ -498,6 +537,25 @@ private theorem unlock_coreC
         ihave Hhkd := trkSide_mode γ P (wbSt P st) true false (fun _ _ _ => HcwWb0 hfo'.2.2.1) $$ Hhkd
         bu_free (wbSt P st) (hbg' true (fun _ => tkWb_idle_of_ndel0 Hbg.2.2.2.2.2.2.2.2.2.2.1 hfo'.2.2.1)) hfo'
 
+/-- Guarded `Unlock`. -/
+theorem backend.batchTxBuffered.Unlock.wp_proofG
+    (hRLock : backend.readTx.Lock.spec (GF := GF) (hG := hG))
+    (hWB : backend.txWriteBuffer.writeback.spec (GF := GF) (hG := hG))
+    (hRUnlock : backend.readTx.Unlock.spec (GF := GF) (hG := hG))
+    (hC : backend.batchTxBuffered.commit.specG (GF := GF) (hG := hG))
+    (hBU : backend.batchTx.Unlock.specG (GF := GF) (hG := hG)) :
+    backend.batchTxBuffered.Unlock.specG (GF := GF) (hG := hG) := by
+  intro G γ P W Pk Pr b t st Q S r Sc rc Rr Rr' E hE Hhw Hroom Hnd HcwS
+  iintro %Φ ⟨#Hpkg, #Hb, #Ht, Hl, HG, Htok, Hrb, Hrc, HRr, #Hacc, Hcf, Hcase⟩ HΦ
+  icases batchLocked_rbPartR_RB γ P b st true _ rc $$ [$Hl $Hrc] with ⟨Hl, Hrc, %HScRB⟩
+  iapply (unlock_coreCG G hRLock hWB hRUnlock (hC G) (hBU G) γ P W Pk Pr b t st Q Sc Rr Rr' E S r rc hE Hhw Hroom Hnd HcwS HScRB) $$ %Φ
+    [Hl HG Htok HRr Hcf Hrb Hrc Hcase]
+  · iframe Hl HG Htok HRr Hcf Hrb Hrc Hcase; iframe #
+  inext
+  iintro ⟨HQ, HRr, Hin, Hinc⟩
+  iapply HΦ
+  iframe HQ Hin Hinc HRr
+
 /-- **`Unlock`** (claimed buckets: A1.5; the client-facing statement is its corollary `Unlock.spec_free`). -/
 theorem backend.batchTxBuffered.Unlock.wp_proof
     (hRLock : backend.readTx.Lock.spec (GF := GF) (hG := hG))
@@ -509,9 +567,41 @@ theorem backend.batchTxBuffered.Unlock.wp_proof
   intro γ P W Pk Pr b t st Q S r Sc rc Rr Rr' E hE Hhw Hroom Hnd HcwS
   iintro %Φ ⟨#Hpkg, #Hb, #Ht, Hl, Htok, Hrb, Hrc, HRr, #Hacc, Hcf, Hcase⟩ HΦ
   icases batchLocked_rbPartR_RB γ P b st true _ rc $$ [$Hl $Hrc] with ⟨Hl, Hrc, %HScRB⟩
-  iapply (unlock_coreC hRLock hWB hRUnlock hC hBU γ P W Pk Pr b t st Q Sc Rr Rr' E S r rc hE Hhw Hroom Hnd HcwS HScRB) $$ %Φ
+  iapply (unlock_coreCG (fun _ => iprop(True)) hRLock hWB hRUnlock
+      (fun γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E n Qw hE => by
+        iintro %Ψ ⟨#Hp, #HbS, #Ht, #Hrt, Hl, -, HWR, HPr, %Hc, Hpre, %Hd, %Hh, Hpay, HX, #Hrq, %Hs, HRr, #Ha, #Hlb, HWc⟩ HΨ
+        iapply (hC γ P W Pk Pkh Sv Pr Hk b t rt st win stop m u X Y L' c Sc Rr E n Qw hE)
+          $$ [Hl HWR HPr Hpre Hpay HX HRr HWc]
+        · iframe Hp Ht Hrt Hl HWR HPr Hpre Hpay HX HRr Ha Hlb HWc
+          isplitr
+          · iapply isBackendSG_release (fun _ => iprop(True)) $$ HbS; iintro !> %_; itrivial
+          isplitr; · ipureintro; exact Hc
+          isplitr; · ipureintro; exact Hd
+          isplitr; · ipureintro; exact Hh
+          isplitr
+          · iapply commitReqDG_release (fun _ => iprop(True)) $$ Hrq; iintro !> %_; itrivial
+          ipureintro; exact Hs
+        inext; iintro ⟨HY, HRr, HWR, HPr, Hpo, Hpost, Hcnt⟩
+        iapply HΨ; iframe HY HRr HWR HPr Hpo Hcnt
+        cases stop
+        · simp only [Bool.false_eq_true, ↓reduceIte]
+          icases Hpost with ⟨%st', %db, Hown, Hph, Hg, %Hfin⟩
+          iexists st', db; iframe Hown Hph Hg; isplitr; · itrivial
+          ipureintro; exact Hfin
+        · simp only [↓reduceIte]; iexact Hpost)
+      (fun γ P W Pk Pr b t => by
+        iintro %Ψ ⟨#Hp, #Hb, #Ht, Hown, Hfree⟩ HΨ
+        iapply (hBU γ P W Pk Pr b t) $$ [Hown Hfree] HΨ
+        iframe Hp Ht Hown
+        isplitr [Hfree]
+        · iapply isBackendG_release (fun _ => iprop(True)) $$ Hb; iintro !> %_; itrivial
+        · icases Hfree with (⟨%st', %db, Hph, Hg, %Hfo, -, HWR⟩ | Hst)
+          · ileft; iexists st', db; iframe Hph Hg HWR; ipureintro; exact Hfo
+          · iright; iexact Hst)
+      γ P W Pk Pr b t st Q Sc Rr Rr' E S r rc hE Hhw Hroom Hnd HcwS HScRB) $$ %Φ
     [Hl Htok HRr Hcf Hrb Hrc Hcase]
-  · iframe Hl Htok HRr Hcf Hrb Hrc Hcase; iframe #
+  · iframe Hpkg Ht Hl Htok HRr Hacc Hcf Hrb Hrc Hcase
+    iapply isBackendG_of_true $$ Hb
   inext
   iintro ⟨HQ, HRr, Hin, Hinc⟩
   iapply HΦ
