@@ -269,6 +269,65 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
+/-- I-L. The snapshot and a concurrent commit can observe the same frozen
+writer. The snapshot needs a pure observation at the frozen state. The
+commit gets a timeless resource it can keep in an invariant and reuse
+until thaw. Its observation is indexed by the state it finds at commit.
+Only log and compaction revision must agree with the snapshot. -/
+theorem snapFrozen_share (s s' : Loc) (γ : StoreNames) (d : KBReal) (hk : γ.kb = some d)
+    (hc : d.cm = true) (σ : MvccState) (b : Bool) :
+    snapFrozen (GF := GF) s s' γ σ b ⊢
+    ∃ (P T : IProp GF),
+      ⌜∀ (vd X : backend.VData) (v : backend.FkVals),
+        P ∗ lateW d.gx ∗ backend.viewAtD d.γB d.P vd X ∗ backend.dlsOwn d.γB X ∗
+          backend.fkdOwn d.γB v ⊢ ⌜b = true ∧ snapObsOk σ.log σ.crev vd v⌝⌝ ∗
+      ⌜Timeless T ∧ ∀ (τ : MvccState) (Pk : IProp GF) (S : backend.Data) (X : backend.VData),
+        let O := backend.obsInX d.γB d.P (mvccW d.gx) Pk S X
+        T ∗ mvccStateI γ.api τ ∗ O ⊢
+          (∃ u : Bool, □ mvccImage S τ.log τ.crev u) ∗ T ∗ mvccStateI γ.api τ ∗ O⌝ ∗
+      P ∗ T ∗ (P -∗ T -∗ snapFrozen s s' γ σ b) := by
+  let A := if b then iprop(absPart (GF := GF) γ.api (1 : Qp).half.half σ.log σ.crev ∗
+    idxCert γ.idx σ.log) else iprop(emp)
+  iintro H
+  icases snapFrozen_split s s' γ d hk hc σ b $$ H with ⟨%P, %hP, Hp, Ht, Ha, Hback⟩
+  iexists P, iprop(P ∗ A)
+  isplitr; · ipureintro; exact hP.2
+  isplitr
+  · ipureintro
+    haveI := hP.1
+    refine ⟨by unfold A; split <;> infer_instance, ?_⟩
+    intro τ Pk S X O
+    apply persistent_entails_right
+    iintro ⟨⟨Ht, Ha⟩, Hσ, Ho⟩
+    dsimp only [O]
+    iunfold backend.obsInX at Ho
+    icases Ho with ⟨HW, -, Hva, Hdl, -, -, Hfk⟩
+    iunfold mvccW at HW
+    ihave %he := hP.2 (backend.sData d.P S) X (backend.fkVals S) $$ [$Ht $HW $Hva $Hdl $Hfk]
+    obtain ⟨rfl, hobs⟩ := he
+    isimp only [A, ↓reduceIte] at Ha
+    icases Ha with ⟨Ha, #Hcert⟩
+    iunfold mvccStateI at Hσ
+    icases Hσ with ⟨Hτ, -, -, -, %hr, #Hrc⟩
+    iunfold absPart at Ha Hτ
+    ihave %he := ghostVar_agree γ.api.abs _ _ _ _ $$ Ha Hτ
+    obtain ⟨hL, hc'⟩ := Prod.mk.inj he
+    iunfold idxCert at Hcert
+    icases Hcert with ⟨-, %hwf, -⟩
+    rw [hL, hc'] at hobs
+    rw [hL] at hwf
+    obtain ⟨u, hu⟩ := imageOk_of_snapObsOk τ hr ⟨hwf.2.1, hwf.2.2⟩ d.P
+      (by simp [KBReal.P]) S hobs
+    iexists u
+    iintro !>
+    iunfold mvccImage
+    iframe Hrc
+    ipureintro; exact hu
+  isplitl [Hp]; · iexact Hp
+  isplitl [Ht Ha]; · iframe Ht; iexact Ha
+  iintro Hp ⟨Ht, Ha⟩
+  iapply Hback $$ Hp Ht Ha
+
 /-- **`mvccImage_snapshot.law`** (see the file header): the writer frozen with the whole share, the
 registration lent if pending (`writerInv_freezeR`); the client's update committed at once (the state
 unchanged, nothing pending), the frozen writer's slot agreeing with `mvccState`; the snapshot taken
@@ -353,20 +412,23 @@ theorem mvccImage_snapshot.law_holds : mvccImage_snapshot.law (GF := GF) := by
         iunfold absPart; iexact Hac
       · ipureintro; exact Hreach
   imod Hst with ⟨%σ, %bb, HΦσ, HFR, %Hreach⟩
-  -- the snapshot, the frozen writer's state lent to the observation
+  -- The ordinary snapshot keeps the second observation until thaw.
+  icases snapFrozen_share s s' ((γ : StoreNames).withPhys p) d hk hcm σ bb $$ HFR with
+    ⟨%P, %T, %hobsP, -, HFR, Htimer, Hthaw⟩
   iapply wp_fupd
   icases Hbk with ⟨%PrB, #Hbk⟩
   iapply (hSnap d.γB d.P (lateW d.gx) Pk PrB d.be qo
-    iprop(R ∗ snapFrozen s s' ((γ : StoreNames).withPhys p) σ bb)
+    iprop(R ∗ P)
     (fun vd dd r v => Q dd r ∧ bb = true ∧ snapObsOk σ.log σ.crev vd v)) $$ [Ho Hwb Htok Hrd HR HFR]
   · iframe Hpkg Hbk Ho Hwb Htok Hrd HR HFR
     iintro !> %vd %dd %r %v %X ⟨HR', HFR'⟩ HW HPk Hva Hdl Hhk Hrb Hfk
     ihave %H1 := HQ $$ %dd %r HR' HPk Hhk Hrb
-    ihave %H2 := snapObs s s' ((γ : StoreNames).withPhys p) d hk hcm σ bb vd X v $$
+    ihave %H2 := hobsP vd X v $$
       [HFR' HW Hva Hdl Hfk]
     · iframe
     ipureintro; exact ⟨H1, H2.1, H2.2⟩
   iintro !> %sp %D ⟨Hsn, Ho, Hrd, ⟨HR, HFR⟩, -, %HQD⟩
+  ihave HFR := Hthaw $$ HFR Htimer
   obtain ⟨hQ, hbb, hobs⟩ := HQD
   subst hbb
   iunfold snapFrozen at HFR
