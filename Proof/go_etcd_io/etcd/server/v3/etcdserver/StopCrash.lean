@@ -97,8 +97,9 @@ leftovers `srvStopLeft`): `stopCleanupImage.spec`'s premises with the apply thre
 (`applyResStopRL (some L)`) and the keep's cleanup rows `srvStop.restL (some L)`. A `Prop`, for `run`'s proof at the mode. -/
 abbrev stopCleanupImage.specCrash
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
-    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
-  ∀ L : SrvLent GF, stopCleanupImage.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
+    (qo : Option Qp := none) : Prop :=
+  ∀ L : SrvLent GF, stopCleanupImage.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo
 
 /-- `stopCleanupImage.specCrash`'s proof: `stop_cleanup_image`'s steps up to `Cleanup` (the census, the stop commit's
 request, the auth store closed off) at the crash tag, then the leftovers, with none of the image's steps (no
