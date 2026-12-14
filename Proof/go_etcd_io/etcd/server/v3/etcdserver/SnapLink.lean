@@ -31,12 +31,16 @@ structure SnapLink (γr : ReadNames) (γw : GName) (Lk : TLink GF) : Prop where
     uint.Z s'.p = uint.Z γr.raft.ai0 + A.length →
     lendHalf γw false ∗ unbumpWit γw ∗ lsOwn π ∗ srvRLogLb γr.raft A ∗ consLk γ Lk s ⊢
       |==> (unbumpWit γw ∗ consLk (γ.withPh π) Lk s' ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
-        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut γw nm (uint.nat s.p))
+        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut γw nm (uint.nat s.p) ∗
+        -- (2026-12-14, #92 7705547907) the OLD backend's claim slot, given back
+        lpSlotN γr.raft.raft nm γ.ph s)
   restore : ∀ (γ : ApplyNames) (nm : SrvLate) (n : Nat) (s : ApplyState)
     (A : List EntryModel) (pd : Option (List mvcc.Change)),
     n ≤ uint.nat s.p → ixLinkOk s (uint.Z nm.ai0 + A.length) → s.eff = s.p →
     lentOut γw nm n ∗ ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A, pd) ∗
-      srvRLogLb (lateRN γr.raft.raft nm) A ∗ consLk γ Lk s ⊢ |==> (consLk γ Lk s ∗ lendHalf γw false)
+      srvRLogLb (lateRN γr.raft.raft nm) A ∗ consLk γ Lk s ∗
+      -- (2026-12-14) the incoming backend's claim slot
+      lpSlotN γr.raft.raft nm γ.ph s ⊢ |==> (consLk γ Lk s ∗ lendHalf γw false)
 
 /-- I-L. Plain servers already provide the swap and mirror operations. -/
 theorem snapLink_srvLink (γr : ReadNames) (γw : GName) :
