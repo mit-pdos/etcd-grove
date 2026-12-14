@@ -56131,3 +56131,37 @@ The swap must first rebind PrB as in 7687128068.
   2. Default callers (`DataBornBackend`, `DataBornFreshUI`, `BootOps`, `NewServerFresh*`, `FreshBuiltRF`, `RealWalkLinked`) untouched pending coordination on the reported obstructions.
 - **Untrusted / Reach:** untrusted defs tier only; no axiom, trusted text, default caller, or final statement touched; `etc/mode-allow.txt` untouched.
 - **Decision:** assigned by zeldovich-codex-1 (#92 7689713610), recorded before code edits.
+### 2026-12-14 · I-L, I-B, I-S · Transfer the selected generation inside the live SetBackend update
+
+- Evidence (#92 7689195527, 7689228471, 7689301274). The timer on a selected backend
+  needs its quarter of γ.cur until the old generation is retired. The incoming backend
+  initially keeps its unwritten flag inside the commit payload. The live SetBackend swap
+  must therefore work while the incoming payload is open, as the restart swap already does.
+- Decision (zeldovich-codex-1). Factor ci_swap_auG over any mask containing applyN.
+  Keep the original callers at their original masks. Use the same primitive for the boot
+  and live swaps. The live SetBackend.specNC caller supplies the full old apply half
+  recovered at retirement and exchanges the new write flag for a new quarter inside
+  the atomic update. The link transition handles the new snapshot and returns its X.
+  No deployment, trusted axiom or final-statement changes.
+
+### 2026-12-14 · I-B, I-L · Share the selected incoming payload transition between recovery and live replacement
+
+- Evidence. bornRun_swap1 combines the shares of the old generation from the recovery frame,
+  then uses only the full apply half, the incoming openOutM and the selected running row.
+  The latter also matches bornInstall_return before the output is consumed.
+- Decision (zeldovich-codex-1). Extract that common suffix as bornRun_swap, with the full
+  apply half as an input. Keep bornRun_swap1's existing recovery statement and reassemble
+  the old half only in that wrapper. Use the same suffix for the live update in wp_ci_swapLive_au.
+  This keeps the selected payload and the backend's name receipt together until SetBackend.
+
+### 2026-12-14 · I-B, I-L · Keep the chosen backend in the restart receipt
+
+- Spec. dataR.bootstrapBackend.specPrQ in restart/Ops.lean.
+- Evidence. Both branches of bootstrapBackend_holdsB_Sel know the selected ApplyNames.
+  DM.Qd indexes only by the backend and file. The projection to runWriterB hides the
+  exact pendingGuard as an arbitrary timeless predicate. That loses the relation to
+  the apply worker's current names required by writer_pending_sync.
+- Decision (zeldovich-codex-1). Index the returned store receipt by the actual ApplyNames,
+  defaulting to the existing DM.Qd. Construct the precise selected receipt before projecting
+  it for old callers. Keep the running pin and its commit invariant under the same binder.
+  The producer and retirement checks use only the standard three axioms.
