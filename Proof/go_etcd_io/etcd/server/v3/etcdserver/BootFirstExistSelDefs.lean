@@ -102,7 +102,8 @@ abbrev bootstrapBackend.specFirstExistSel (E_swap : CoPset) (rd : Bool) : Prop :
         ∃ (bk : bootstrappedBackend) (γ0 : ApplyNames) (π0 : ApplyPhys) (γA : ApplyNames)
           (cil : Loc) (d : mvcc.KBReal) (D : backend.Data) (i0 : Fs.Ino)
           (Hk : backend.BNames → backend.Data → IProp GF),
-          bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ γA = γ0.withPh (futPhys π0 d.γB) ∧ bootBackendData γA d D
+          bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ γA = γ0.withPh (futPhys π0 d.γB) ∧
+            d.P = bootP (storage.openLimit cfg) ∧ bootBackendData γA d D
             ∧ (bk.beExist' = false → D0 = ∅) ∧ (bk.beExist' = true → xb)⌝ ∗ ⌜HkOk Hk⌝ ∗
           bootBackendRowsQ cfg bk γA (1 : Qp).half.half cil d cl (Lk := Lk) (rd := rd)
             (Hp := storage.openOutM (config.backendPathOf cfg.DataDir') d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
