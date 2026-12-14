@@ -55875,3 +55875,15 @@ Decision: recorded (lead rules: no approval for untrusted changes).
 - Polarity: the spec claims more (any `PrW`); its proof is unchanged, so `srvRevokeOpen` stays provable (Link's
   `wp_revokeExpiredLeases`). At `PrW := True` it is the old statement. PolClos68 on it before landing.
 - Decision: D67 lead 27, recorded before the edit.
+### 2026-12-14 • I-L • Tie cluster saves to the installed backend writer
+
+D67 #92, 7687164560 and 7687190715. Append `E.PrB = fun _ => PrW`
+to the pure facts in `srvBeHooked`. The current apply environment has
+one installed backend. At boot and at each swap the constructors choose
+a constant family at that generation's writer predicate. Each constructor
+must establish this equality, including after changing the lock names.
+The default dispatch can then prove `ccOk` at True and the installed
+dispatch uses the same predicate at the actual backend as the lock's
+close. This strengthens the server invariant. The proof still needs the
+installed snapshot path and the cluster case of the normal-entry proof.
+The swap must first rebind PrB as in 7687128068.
