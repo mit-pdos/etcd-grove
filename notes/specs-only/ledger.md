@@ -53452,3 +53452,20 @@ existing signature. No Go assumption or change to the stop or run contracts.
     `openSeedHk`, for which `openSeed_hHs` (left arm) and `openSeed_hHk` are the two facts; `dataBorn_alarm_obs` is the
     observation, `dataBorn.backendHo_narrow`'s handover rebuilt from its `bootClosed`. `openCertB` will have to expose
     the two facts of its `Hk` (producer work, not here).
+- **Amendment (2026-12-13, D67 lead 25, before the edit; codex-1 #92 7686115785, lead 25 7686152043): the fresh core's
+  backend rows at the installed `srvPr` and the open's `Hk`.**
+  - **Defect:** since D67 lead 18/19 the fresh core's backend (`HBS`, `HSC`) is at `srvPr …` and the open's hook
+    certificate `Hk`, but three rows it must produce state the backend at the default `Pr`/`Hk` (`True`), which no
+    weakening gives (the mutex invariant is at `Pr`): `srvStopChansM` (`NewServerLentDefs`; the core's `iExactEq HBS;
+    rfl` at :2377 then asks `srvPr … =?= True`, the likely blowup), `srvLpCtx` (`ServerOnDefs:337`, the core's `iframe
+    HbeHk` at :3344), and the built fields rows `srvFieldsBuiltNA`/`srvFieldsBuilt` (`InvBuild:299`, `InvStart:96`).
+  - **Change (defs, untrusted, no new premise):**
+    - `srvStopChansM t cl γA d` := `∃ Pr Hk, isBackendS … d.be Pr Hk ∗ srvFreezeCert γA d.P Pr Hk ∗ isStopChansM … t Pr`
+      (I-L: the stop commit's request from the hook certificate, `commitReq_freezeAt`). Producers at the trivial
+      certificate (`srvFreezeCert_triv`, any `Pr`, `Hk := True`) but the fresh core (`srvPr`, `Hk`, the certificate it
+      builds for `srvBeHooked`). `EtcdServer.Cleanup.spec` gains an `Hk` binder (passed to `backend.Close.spec`, which
+      has it); `stop_cleanup_crash` takes the commit request from `commitReq_freezeAt`.
+    - `srvLpCtx` := `… ∗ (∃ PrW, srvBeHooked s γ ci cl E (PrW := PrW)) ∗ …` (codex-1's option 1); `apply.lpOk`
+      unchanged; `srv_lpOk` passes that `PrW` to `ApplyLeasePrimary.spec`, which codex-1 generalizes over it.
+    - `srvFieldsBuiltNA`, `srvFieldsBuilt`: a `PrW` parameter (default `True`) for their `srvBeHooked`; the fresh
+      built part `srvBuiltGF` takes it, the fresh spec at `srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls`.
