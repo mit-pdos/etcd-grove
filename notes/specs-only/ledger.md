@@ -57546,3 +57546,8 @@ The swap must first rebind PrB as in 7687128068.
 ### 2026-12-14, #92 7710738563, zeldovich-codex-1, fresh batch
 
 - Before editing wp_batchCrFresh. Instantiate both fresh freeze laws with P2's per-backend lemmas at the claim hook bit, using the same monotonicity premise as restart. No change to the batch conclusion. The pre-check found zero uses of this theorem in 191 axiom types. It has no in-tree caller yet.
+
+### 2026-12-14, #92 7710669874, zeldovich-codex-1, snapshot job at the selected batch resources
+
+- Before editing applyAll.specSnapM. The run loop picks either job on the same resources. Its batch accepts the live backend family and writer channel, but the snapshot job fixes both to their defaults in srvApplyKVM. Add the same two optional arguments after RtC and evaluate them on the old names in the precondition and new names in the postcondition. This preserves the defaults and does not identify two backend generations. Pre-check 447 found zero uses of applyAll.specSnapM in 191 axiom types. Check the existing callers at the defaults.
+- Checked the new spec with both existing default proofs (ApplyAllSnap and ApplyAllSnapCrash). The separate post-change reach check with the rebuilt spec again finds zero uses in 191 axiom types, with the same 49,564 names for etcd_robust.spec. The producer for a live observer still needs to be instantiated.
