@@ -2,6 +2,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkClose
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BatchWrites
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StoreLatest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustSaveMemberToBackend
@@ -22,11 +23,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- I-L. Operations required by the apply loop at the selected link and bucket predicate.
-The membership hook restores the batch lock together with the actual raw map. -/
+The membership hook restores the batch lock together with the actual raw map. With `loan` set (the combined writer
+link, `m1/WriterEntryOpsCr.lean`) the close also takes the live lock's last-write accessor, as `NormalClusterOps.close`. -/
 structure EntryLinkOps
     (links : ReadNames → Nat → GName → TLink GF)
     (bucketPred : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
-    (qo : Option Qp := none) : Prop where
+    (qo : Option Qp := none) (loan : Bool := false) : Prop where
   move : ∀ (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (lw : GName),
     lkMoveK γ (links γr k0 lw) iprop(True)
   advance : ∀ (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (lw : GName) (s : ApplyState) (i : w64),
@@ -57,7 +59,8 @@ structure EntryLinkOps
         (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))).bk)
     (hbk' : ∀ n, membership.clusterBkts n → bk'.lookup n =
       (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).bk.lookup n)
-    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0),
+    (hc0 : uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0)
+    (hTM : loan = true → ∀ mm, TM mm ⊢ batchWrites γw γ.ph.q γ.ph.m0.1 ∗ (batchWrites γw γ.ph.q γ.ph.m0.1 -∗ TM mm)),
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ∗
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
