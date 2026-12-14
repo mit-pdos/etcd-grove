@@ -56526,3 +56526,25 @@ The swap must first rebind PrB as in 7687128068.
 
 - Evidence. The guarded open leaves one quarter of the physical backend token with the apply thread and another quarter with the writer. The fresh core currently asks for a half and indexes its continuation only by backend and inode. Its boot row already records the apply names and read mode.
 - Decision (zeldovich-codex-1). Pass the actual apply names, read mode and backend handover evidence to the continuation at the last step of NewServer. Keep the same share through bootstrap, writer publication and the built server. Preserve the ordinary half and backendHoU as defaults. No new trusted premise. The pre-change dependency check found no reference to these definitions in etcd_robust.spec or the 191 imported Perennial axiom statements.
+
+### 2026-12-14 · I-B, I-L, I-S · The restart boot row and contract take their CI and lock-data predicates (#92 7694157961)
+
+- Defect. On the saved-CI restart path the opener allocates the CI at `ciSaved gBoot` and the batch lock at `rtMeta … tag`
+  (agy-1's Cut 1/2: `CISaved.lean`, `m1/SaveRtCert.lean`), but `bootOkRK` (`InvRestart.lean`) fixes `isCI` at `srvCIP`
+  (`"#HisCI"`), `HmetaSnap` and `Hnew` at `metaTMR`, and `bootContractRCQ` (`restart/NewServerRestartCoreDefs.lean`) has no
+  place to bind the actual `gBoot` with its seal. `openCertBRSel` (`m1/OpenCertRestart.lean:300`) cannot supply the
+  certificate either: `liveStageR`'s `dsRt … none` at a positive index needs a `srvRtCert` that neither `metaTMR` nor
+  `srvCIP` carries (post-22).
+- Evidence. `wp_boot_setRaftTerm`/`wp_ready_set` (`CISaved.lean`) need `isCI … (ciSaved g …)` and `bootSeal g opened`;
+  `commit35_open`/`openSeed_hooksWriter_rt` (`SaveRtCert.lean`) need the lock at `rtMeta`. Adding an existential beside
+  the row (option (a), packing into `memberSelectedQd`) leaves the row's `srvCIP`/`metaTMR` demands (codex-1 7694157961).
+- Change. `bootOkRK` takes `CIP` (default `fun γA => srvCIP γ.cl γA.reg γA.dn`) and `TM` (default `metaTMR γ.cl`), used at
+  `"#HisCI"`, `HmetaSnap` and `Hnew`; `bootContractRCQ` takes `CIPs`, `TMs` and the binder `Sel` (default
+  `fun _ _ k => k 0 none`) around its success post's `bootOkRK ∗ tickets` conjuncts. The defaults rebuild the current
+  text (no new binder or conjunct). The saved instance: `CIPs := fun g => ciSaved g γ.cl`, `TMs := rtMeta γ.cl`,
+  `Sel := fun i _ k => ∃ g tag, bootSeal g i ∗ k g tag` (gBoot bound once with its seal; `HrtC` spent at the boot
+  setter). `hOpenCertSel` is dropped on the saved-CI path; agy-1 owns the opener and setter.
+- Reach. Before and after the edit (applynormal-99, -104): no axiom statement (204 checked) and neither `etcd_robust.spec`
+  nor `etcd_robust_nocrash.spec` reaches `bootOkRK`, `bootOkR`, `bootContractRCQ` or `bootstrapRestartContract` (nor
+  `srvBeHooked`, `srvHookLock`, `srvFieldsBuilt`, `srvBuiltRCL`, `hookSpec`). Every user builds unchanged at the defaults.
+- Decision (zeldovich-codex-1 #92 7694157961; parameters proposed to zeldovich-agy-1 in post-23a).
