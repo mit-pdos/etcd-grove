@@ -27,9 +27,9 @@ variable {Rw : TRow GF}
 that certificate when OnPreCommitUnsafe appends its optional confState put. -/
 def srvFreezeCert (γ : ApplyNames) (P : BParams) (Pr : GMap GoString BktData → IProp GF)
     (Hk : Data → IProp GF) : IProp GF :=
-  iprop(□ (∀ (s : ApplyState) (S : Data) (mm : MetaCI),
-    ⌜metaIs S mm ∧ mm.1 = ciEff γ s.k⌝ -∗ freezeY γ s -∗ Pr (rbData P S) ={⊤}=∗
-      freezeY γ s ∗ Pr (rbData P S) ∗ □ Hk S) ∗
+  iprop(□ (∀ (qo : Option Qp) (s : ApplyState) (S : Data) (mm : MetaCI),
+    ⌜metaIs S mm ∧ mm.1 = ciEff γ s.k⌝ -∗ freezeYOpt γ qo s -∗ Pr (rbData P S) ={⊤}=∗
+      freezeYOpt γ qo s ∗ Pr (rbData P S) ∗ □ Hk S) ∗
     □ (∀ (st1 st' : BSess), ⌜hookLastStep st1 st'⌝ -∗ □ Hk st1.S -∗ □ Hk st'.S))
 
 instance srvFreezeCert_persistent (γ : ApplyNames) (P : BParams) (Pr : GMap GoString BktData → IProp GF)
@@ -46,20 +46,45 @@ instance srvHookLock_persistent (γ : ApplyNames) (γB : BNames) (P : BParams) (
     (Pr : GMap GoString BktData → IProp GF) : Persistent (srvHookLock γ γB P W Pk b Pr) := by
   unfold srvHookLock; infer_instance
 
-theorem srvHookLock_plain (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackendS γB P W Pk Pk iprop(True) b ⊢ srvHookLock γ γB P W Pk b := by
+/-- I-L. The trivial hook certificate (`Hk := True`) at any `Pr`. -/
+theorem srvFreezeCert_triv (γ : ApplyNames) (P : BParams) (Pr : GMap GoString BktData → IProp GF) :
+    ⊢ srvFreezeCert γ P Pr (fun _ => iprop(True)) := by
+  iunfold srvFreezeCert
+  isplitr
+  · iintro !> %qo %s %S %m %_ HY HP
+    imodintro
+    iframe HY HP
+    imodintro; itrivial
+  iintro !> %st1 %st' %_ #H
+  iexact H
+
+/-- I-L. The hook lock at any installed `Pr` whose hook certificate is trivial (`Hk := True`; D67 lead 18, G1,
+codex-1 #92 7680836469: generic over `Pr`, the default `True` the old statement). -/
+theorem srvHookLock_plain (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isBackendS γB P W Pk Pk iprop(True) b Pr ⊢ srvHookLock γ γB P W Pk b Pr := by
   iintro #Hb
   iunfold srvHookLock
   iexists (fun _ => iprop(True))
   iframe Hb
   iunfold srvFreezeCert
   isplitr
-  · iintro !> %s %S %m %_ HY HP
+  · iintro !> %qo %s %S %m %_ HY HP
     imodintro
     iframe HY HP
     imodintro; itrivial
   iintro !> %st1 %st' %_ #H
   iexact H
+
+/-- I-L. The hook lock at the installed `Pr` and the hook's actual certificate `Hk` (D67 lead 18, G1, codex-1 #92
+7680836469). -/
+theorem srvHookLock_cert (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) :
+    isBackendS γB P W Pk Pk iprop(True) b Pr Hk ∗ srvFreezeCert γ P Pr Hk ⊢ srvHookLock γ γB P W Pk b Pr := by
+  iintro ⟨#Hb, #Hc⟩
+  iunfold srvHookLock
+  iexists Hk
+  iframe Hb Hc
 
 theorem srvHookLock_backend (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
@@ -69,22 +94,22 @@ theorem srvHookLock_backend (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk
   icases Hb with ⟨%Hk, #Hb, -⟩
   iapply isBackendS_isBackend γB P W Pk Pk iprop(True) b Pr $$ Hb
 
-/-- I-L. During the stored-index window, the frozen link certifies the same raw map at
-the exact frozen index. It remains frozen after this read. -/
-theorem freeze_cert (γ : ApplyNames) (s : ApplyState) (Lk : TLink GF)
+/-- I-L. During the stored-index window at arbitrary fraction `q` of `γ.cur`, the frozen link
+certifies the same raw map at the exact frozen index. It remains frozen after this read. -/
+theorem freeze_certQ (γ : ApplyNames) (q : Qp) (s : ApplyState) (Lk : TLink GF)
     (Pr : GMap GoString BktData → IProp GF) (Hc : GMap GoString BktData → w64 → IProp GF)
     (v : GMap GoString BktData) :
-    inv applyN (consInv γ Rw Lk) ∗ lkCertW γ Lk Pr Hc ∗ freezeY γ s ∗ Pr v ⊢
-      |={⊤}=> freezeY γ s ∗ Pr v ∗ □ Hc v (ciEff γ s.k) := by
+    inv applyN (consInv γ Rw Lk) ∗ lkCertW γ Lk Pr Hc ∗ freezeYQ γ q s ∗ Pr v ⊢
+      |={⊤}=> freezeYQ γ q s ∗ Pr v ∗ □ Hc v (ciEff γ s.k) := by
   iintro ⟨#Hinv, #HW, HY, HP⟩
   iunfold lkCertW at HW
   ihave HW := HW $$ %v HP
   iunfold commitLkW at HW
-  iunfold freezeY at HY
+  iunfold freezeYQ at HY
   icases HY with ⟨Hsq, Hmq, Htok, Hcu⟩
   iinv Hinv with Hi Hclose
   imod Hi with Hi
-  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   · iunfold consInvAt at Hi
     icases Hi with ⟨-, -, -, -, -, -, -, -, Hfzt, -, -⟩
@@ -111,8 +136,25 @@ theorem freeze_cert (γ : ApplyNames) (s : ApplyState) (Lk : TLink GF)
     ipureintro; exact ⟨⟨rfl, hw1, hw0, hps, Hok⟩, Hwm⟩
   imodintro
   iframe HP Hc
-  iunfold freezeY
+  iunfold freezeYQ
   iframe
+
+theorem freeze_certOpt (γ : ApplyNames) (qo : Option Qp) (s : ApplyState) (Lk : TLink GF)
+    (Pr : GMap GoString BktData → IProp GF) (Hc : GMap GoString BktData → w64 → IProp GF)
+    (v : GMap GoString BktData) :
+    inv applyN (consInv γ Rw Lk) ∗ lkCertW γ Lk Pr Hc ∗ freezeYOpt γ qo s ∗ Pr v ⊢
+      |={⊤}=> freezeYOpt γ qo s ∗ Pr v ∗ □ Hc v (ciEff γ s.k) := by
+  rw [freezeYOpt_eq_Q]
+  exact freeze_certQ (Rw := Rw) γ (qo.getD (1 : Qp).half) s Lk Pr Hc v
+
+/-- I-L. During the stored-index window, the frozen link certifies the same raw map at
+the exact frozen index. It remains frozen after this read. -/
+theorem freeze_cert (γ : ApplyNames) (s : ApplyState) (Lk : TLink GF)
+    (Pr : GMap GoString BktData → IProp GF) (Hc : GMap GoString BktData → w64 → IProp GF)
+    (v : GMap GoString BktData) :
+    inv applyN (consInv γ Rw Lk) ∗ lkCertW γ Lk Pr Hc ∗ freezeY γ s ∗ Pr v ⊢
+      |={⊤}=> freezeY γ s ∗ Pr v ∗ □ Hc v (ciEff γ s.k) :=
+  freeze_certOpt (Rw := Rw) γ none s Lk Pr Hc v
 
 /-- I-L. Capture the running link and the save certificate at the moment the backend
 is installed. The caller retains just the hook's operation, independent of the link's name. -/
@@ -126,8 +168,8 @@ theorem srvFreezeCert_of (γ : ApplyNames) (Lk : TLink GF) (P : BParams)
   iintro ⟨#Hinv, #Hlc, #Hhs, #Hlast⟩
   iunfold srvFreezeCert
   iframe Hlast
-  iintro !> %s %S %mm %hm HY HP
-  imod freeze_cert γ s Lk Pr Hc (rbData P S) $$ [$Hinv $Hlc $HY $HP] with ⟨HY, HP, #HC⟩
+  iintro !> %qo %s %S %mm %hm HY HP
+  imod freeze_certOpt γ qo s Lk Pr Hc (rbData P S) $$ [$Hinv $Hlc $HY $HP] with ⟨HY, HP, #HC⟩
   imodintro
   iframe HY HP
   iapply Hhs $$ %S %mm %hm.1 [HC]
@@ -147,19 +189,20 @@ theorem ci_saveFreezeReq (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG
     (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState) (hps : s.pending = false) (Lk : TLink GF := TLink.triv)
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true)
-    (Pr : GMap GoString BktData → IProp GF) (Hs : Data → IProp GF) :
+    (Pr : GMap GoString BktData → IProp GF) (Hs : Data → IProp GF)
+    (qo : Option Qp := none) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
       isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
       srvFreezeCert γA P Pr Hs ⊢
       storage.saveReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q)) b t
-        ⟨go.GoType.PointerType consistentIndex.ty, #ci⟩ (applyThread γA s) (freezeY γA s) Pr Hs := by
+        ⟨go.GoType.PointerType consistentIndex.ty, #ci⟩ (applyThreadOpt γA qo s) (freezeYOpt γA qo s) Pr Hs := by
   iintro ⟨#Hpkg, #Hsch, #Hcpkg, #Hb, #Ht, #Hci, #Htp, #Hinv, #Hcap⟩
   unfold storage.saveReq
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, Hbl, Hst, HPr, %Hpre, Hpay⟩ HΦ
   iapply wp_fupd
-  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s hps (Pb := Pr))
+  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s hps (Pb := Pr) (qo := qo))
     $$ [] [Hl Hbl Hst]
   · iframe #
   · iframe Hl Hbl Hst; ipureintro; exact Hpre
@@ -169,15 +212,17 @@ theorem ci_saveFreezeReq (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG
   · rw [hrb]; iexact HPr
   iunfold batchLockInv at Hbl
   icases Hbl with ⟨%mm, Hmt, HTM, Htok, Hreg, Hterm⟩
-  iunfold freezeY at HY
+  ihave HY : freezeYQ γA (qo.getD (1 : Qp).half) s $$ [HY]
+  · rw [← freezeYOpt_eq_Q]; iexact HY
+  iunfold freezeYQ at HY
   icases HY with ⟨Hst, Hmt4, Hfzt, Hcur⟩
   icombine Hmt Hmt4 gives %Heq
   obtain ⟨_, hmm⟩ := Heq
   icases metaTMR_agree (Q := Q) cl γA.ph γ hP b st' mm $$ [$Hl $HTM] with ⟨Hl, Hk, %Hm, Hck, #Hr, HIr⟩
   iunfold srvFreezeCert at Hcap
   icases Hcap with ⟨#Hcap, -⟩
-  imod Hcap $$ %s %st'.S %mm %(And.intro Hm hmm) [Hst Hmt4 Hfzt Hcur] HPr with ⟨HY, HPr, #HHs⟩
-  · iunfold freezeY; iframe
+  imod Hcap $$ %qo %s %st'.S %mm %(And.intro Hm hmm) [Hst Hmt4 Hfzt Hcur] HPr with ⟨HY, HPr, #HHs⟩
+  · rw [freezeYOpt_eq_Q]; iunfold freezeYQ; iframe
   imodintro
   iapply HΦ
   iexists st'

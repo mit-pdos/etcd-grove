@@ -1857,27 +1857,44 @@ def freezeY (γ : ApplyNames) (s : ApplyState) : IProp GF :=
     token γ.fz ∗
     curOwn γ)
 
-/-- **The stored-index window opened** (D22 the stored-index window, 2026-10-23; `notes/decisions.md`,
-"D22 the stored-index window carried out"): a commit's `UnsafeSave` as in `commit_save_au`, at the
-request of the apply thread at `s` (`ci = s.k`; nothing in flight), which gives its state:
-the commit stores `s.k` (nothing with `ci` 0, 2026-11-02) and the protocol is frozen
-(`consFrozen`); the apply thread gets `freezeY γ s`. -/
-theorem commit_freeze_au (γ : ApplyNames) (mm : MetaCI) (s : ApplyState) (Ψ : w64 → IProp GF)
+/-- Split-share stored-index window resource (`freezeY` at arbitrary fraction `q` of `γ.cur`). -/
+def freezeYQ (γ : ApplyNames) (q : Qp) (s : ApplyState) : IProp GF :=
+  iprop(ghostVar γ.st (1 : Qp).half.half s ∗ ghostVar γ.mt (1 : Qp).half.half (ciEff γ s.k) ∗
+    token γ.fz ∗
+    ghostVar γ.cur q γ.ph)
+
+theorem freezeYQ_half (γ : ApplyNames) (s : ApplyState) :
+    freezeY (GF := GF) γ s ⊣⊢ freezeYQ γ (1 : Qp).half s :=
+  .rfl
+
+/-- Optional split-share stored-index window resource: `none` reduces definitionally to `freezeY`. -/
+abbrev freezeYOpt (γ : ApplyNames) (qo : Option Qp) (s : ApplyState) : IProp GF :=
+  match qo with
+  | none => freezeY γ s
+  | some q => freezeYQ γ q s
+
+theorem freezeYOpt_eq_Q (γ : ApplyNames) (qo : Option Qp) (s : ApplyState) :
+    freezeYOpt (GF := GF) γ qo s = freezeYQ γ (qo.getD (1 : Qp).half) s := by
+  cases qo <;> rfl
+
+/-- **The stored-index window opened at arbitrary fraction `q` of `γ.cur`** (`commit_freeze_au` over
+`applyThreadQ` / `freezeYQ`, using read-only `consInv_openQ`). -/
+theorem commit_freeze_auQ (γ : ApplyNames) (q : Qp) (mm : MetaCI) (s : ApplyState) (Ψ : w64 → IProp GF)
     (hps : s.pending = false) (Lk : TLink GF := TLink.triv) :
     inv applyN (consInv γ Rw Lk) ⊢ ghostVar γ.mt (1 : Qp).half mm.1 -∗ token γ.pend -∗
-      applyThread γ s -∗
+      applyThreadQ γ q s -∗
       (∀ (k : w64) (s' : ApplyState),
         ⌜k ≠ W64 0 → uint.Z mm.1 ≤ uint.Z k⌝ -∗
         ⌜commitOk s' (if k = W64 0 then mm.1 else k)⌝ -∗
         ghostVar γ.mt (1 : Qp).half (if k = W64 0 then mm.1 else k) -∗ token γ.pend -∗
-        (⌜k = W64 0⌝ ∨ wrDone γ) -∗ freezeY γ s -∗ Ψ k) -∗
+        (⌜k = W64 0⌝ ∨ wrDone γ) -∗ freezeYQ γ q s -∗ Ψ k) -∗
       |={⊤ \ ↑ciN, ∅}=> ∃ k : w64, ciIdx γ.ci k ∗ (ciIdx γ.ci k ={∅, ⊤ \ ↑ciN}=∗ Ψ k) := by
   iintro #Hinv Hml Htok Hst HΨ
   iinv Hinv with Hi Hclose
   imod Hi with Hi
-  iunfold applyThread at Hst
+  iunfold applyThreadQ at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -1912,7 +1929,6 @@ theorem commit_freeze_au (γ : ApplyNames) (mm : MetaCI) (s : ApplyState) (Ψ : 
     · exact fun _ => hk
     · have hd : decide (s.k ≠ W64 0) = true := decide_eq_true hk
       rw [hd, Bool.or_true]; exact fun h => Bool.noConfusion h
-  -- (D67 step 2) the protocol's half's fact follows the mirror up; a written index is not 0
   have hle' : uint.Z mm.1 ≤ uint.Z (ciEff γ s.k) := by
     rw [← hif]
     by_cases hk : s.k = W64 0
@@ -1955,19 +1971,48 @@ theorem commit_freeze_au (γ : ApplyNames) (mm : MetaCI) (s : ApplyState) (Ψ : 
   · icases Hwd with (%hd | #Hd)
     · ileft; ipureintro; simpa using hd
     · iright; iexact Hd
-  unfold freezeY
+  unfold freezeYQ
   iframe
 
-/-- **The stored-index window closed** (D22 the stored-index window, 2026-10-23): the holder's
-`freezeY γ s` gives the apply thread its state `s` back, the protocol out of the window. -/
-theorem unfreeze (γ : ApplyNames) (s : ApplyState) (Lk : TLink GF := TLink.triv) :
-    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ freezeY γ s ={⊤}=∗ applyThread γ s := by
+theorem commit_freeze_auOpt (γ : ApplyNames) (qo : Option Qp) (mm : MetaCI) (s : ApplyState) (Ψ : w64 → IProp GF)
+    (hps : s.pending = false) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ ghostVar γ.mt (1 : Qp).half mm.1 -∗ token γ.pend -∗
+      applyThreadOpt γ qo s -∗
+      (∀ (k : w64) (s' : ApplyState),
+        ⌜k ≠ W64 0 → uint.Z mm.1 ≤ uint.Z k⌝ -∗
+        ⌜commitOk s' (if k = W64 0 then mm.1 else k)⌝ -∗
+        ghostVar γ.mt (1 : Qp).half (if k = W64 0 then mm.1 else k) -∗ token γ.pend -∗
+        (⌜k = W64 0⌝ ∨ wrDone γ) -∗ freezeYOpt γ qo s -∗ Ψ k) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k : w64, ciIdx γ.ci k ∗ (ciIdx γ.ci k ={∅, ⊤ \ ↑ciN}=∗ Ψ k) := by
+  rw [applyThreadOpt_eq_Q, freezeYOpt_eq_Q]
+  exact commit_freeze_auQ (Rw := Rw) γ (qo.getD (1 : Qp).half) mm s Ψ hps Lk
+
+/-- **The stored-index window opened** (D22 the stored-index window, 2026-10-23; `notes/decisions.md`,
+"D22 the stored-index window carried out"): a commit's `UnsafeSave` as in `commit_save_au`, at the
+request of the apply thread at `s` (`ci = s.k`; nothing in flight), which gives its state:
+the commit stores `s.k` (nothing with `ci` 0, 2026-11-02) and the protocol is frozen
+(`consFrozen`); the apply thread gets `freezeY γ s`. -/
+theorem commit_freeze_au (γ : ApplyNames) (mm : MetaCI) (s : ApplyState) (Ψ : w64 → IProp GF)
+    (hps : s.pending = false) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ ghostVar γ.mt (1 : Qp).half mm.1 -∗ token γ.pend -∗
+      applyThread γ s -∗
+      (∀ (k : w64) (s' : ApplyState),
+        ⌜k ≠ W64 0 → uint.Z mm.1 ≤ uint.Z k⌝ -∗
+        ⌜commitOk s' (if k = W64 0 then mm.1 else k)⌝ -∗
+        ghostVar γ.mt (1 : Qp).half (if k = W64 0 then mm.1 else k) -∗ token γ.pend -∗
+        (⌜k = W64 0⌝ ∨ wrDone γ) -∗ freezeY γ s -∗ Ψ k) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k : w64, ciIdx γ.ci k ∗ (ciIdx γ.ci k ={∅, ⊤ \ ↑ciN}=∗ Ψ k) :=
+  commit_freeze_auOpt (Rw := Rw) γ none mm s Ψ hps Lk
+
+/-- **The stored-index window closed at arbitrary fraction `q` of `γ.cur`** (`unfreeze` over `freezeYQ` / `applyThreadQ`). -/
+theorem unfreezeQ (γ : ApplyNames) (q : Qp) (s : ApplyState) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ freezeYQ γ q s ={⊤}=∗ applyThreadQ γ q s := by
   iintro #Hinv HY
-  iunfold freezeY at HY
+  iunfold freezeYQ at HY
   icases HY with ⟨Hsq, Hmq, Htok, Hcu⟩
   iinv Hinv with Hi Hclose
   imod Hi with Hi
-  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   · iunfold consInvAt at Hi
     icases Hi with ⟨-, -, -, -, -, -, -, -, Hfzt, -, -⟩
@@ -1995,9 +2040,20 @@ theorem unfreeze (γ : ApplyNames) (s : ApplyState) (Lk : TLink GF := TLink.triv
     · unfold ciEff; rw [if_neg hk]; exact Int.le_refl _
     · unfold ciEff; rw [if_pos h]
   imodintro
-  iunfold applyThread
+  iunfold applyThreadQ
   iframe Hcu
   iexact Hst
+
+theorem unfreezeOpt (γ : ApplyNames) (qo : Option Qp) (s : ApplyState) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ freezeYOpt γ qo s ={⊤}=∗ applyThreadOpt γ qo s := by
+  rw [freezeYOpt_eq_Q, applyThreadOpt_eq_Q]
+  exact unfreezeQ (Rw := Rw) γ (qo.getD (1 : Qp).half) s Lk
+
+/-- **The stored-index window closed** (D22 the stored-index window, 2026-10-23): the holder's
+`freezeY γ s` gives the apply thread its state `s` back, the protocol out of the window. -/
+theorem unfreeze (γ : ApplyNames) (s : ApplyState) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ freezeY γ s ={⊤}=∗ applyThread γ s :=
+  unfreezeOpt (Rw := Rw) γ none s Lk
 
 /-! ## The backend's swap (D22 receiver epochs, S7f; the future status, S8b) -/
 
@@ -2023,16 +2079,15 @@ theorem regd_of_mem (γr : GName) (L : List ApplyPhys) (π : ApplyPhys) (h : π 
   ipureintro
   exact List.getElem?_eq_getElem hi
 
-/-- **The apply thread's names are registered** (persistent; D22 receiver epochs, S8b, 2026-10-24):
-its part of the current names says they are the invariant's current ones, the registry's last. -/
-theorem applyRegd_of_thread (γ : ApplyNames) (s : ApplyState) (Lk : TLink GF := TLink.triv) :
-    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ applyThread γ s ={⊤}=∗ applyThread γ s ∗ applyRegd γ := by
+/-- **The apply thread's names are registered** at arbitrary fraction `q` of `γ.cur` (`applyThreadQ`). -/
+theorem applyRegd_of_threadQ (γ : ApplyNames) (q : Qp) (s : ApplyState) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ applyThreadQ γ q s ={⊤}=∗ applyThreadQ γ q s ∗ applyRegd γ := by
   iintro #Hinv Hst
-  iunfold applyThread at Hst
+  iunfold applyThreadQ at Hst
   icases Hst with ⟨Hst, Hcu⟩
   iinv Hinv with Hi Hclose
   imod Hi with Hi
-  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   iunfold consRest at Hr
   icases Hr with ⟨Ha, Hret, Hfut, Hbr⟩
   icases regd_of_mem γ.reg (l ++ [γ.ph]) γ.ph (by simp) $$ Ha with ⟨Ha, %i, #Hidx⟩
@@ -2045,11 +2100,22 @@ theorem applyRegd_of_thread (γ : ApplyNames) (s : ApplyState) (Lk : TLink GF :=
     iunfold consRest
     iframe Ha Hret Hfut Hbr
   imodintro
-  iunfold applyThread
+  iunfold applyThreadQ
   iframe Hst Hcu
   iunfold applyRegd
   iexists i
   iexact Hidx
+
+theorem applyRegd_of_threadOpt (γ : ApplyNames) (qo : Option Qp) (s : ApplyState) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ applyThreadOpt γ qo s ={⊤}=∗ applyThreadOpt γ qo s ∗ applyRegd γ := by
+  rw [applyThreadOpt_eq_Q]
+  exact applyRegd_of_threadQ (Rw := Rw) γ (qo.getD (1 : Qp).half) s Lk
+
+/-- **The apply thread's names are registered** (persistent; D22 receiver epochs, S8b, 2026-10-24):
+its part of the current names says they are the invariant's current ones, the registry's last. -/
+theorem applyRegd_of_thread (γ : ApplyNames) (s : ApplyState) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ applyThread γ s ={⊤}=∗ applyThread γ s ∗ applyRegd γ :=
+  applyRegd_of_threadOpt (Rw := Rw) γ none s Lk
 
 /-- **A future backend's hook resolved** (D22 receiver epochs, S8b, 2026-10-24): in a hook of the
 backend `γB` (its batch lock held in state `st`, its commit paid, `payIn`), whose names `γ.ph` were
@@ -2216,7 +2282,8 @@ ended, `bootEnded`; `applySnapshot`'s), or in the boot (`bt = true`: the booting
 given back, and the old backend's batch-lock half of its mirror, which makes the old names dead,
 `deadInv`; the boot's `ci.SetBackend`s, after the old backend's `Close` or, for the never-opened
 placeholder, at once). -/
-theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat)
+theorem ci_swap_auG_E (E : CoPset) (hE : (↑applyN : CoPset) ⊆ E)
+    (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat)
     (γc : GName) (Φ : IProp GF)
     (hk' : s'.k = W64 0) (hps' : s'.pending = false) (hok : stOk (γ.withPh π') s')
     (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) (hpb : bt = true → s'.p = π'.m0.1)
@@ -2228,9 +2295,9 @@ theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : App
       (if bt then iprop(True) else iprop(lsOwn π' -∗ consLk γ Lk s ==∗ consLk (γ.withPh π') Lk s' ∗ X)) -∗
       (applyThread (γ.withPh π') s' -∗ applyRegd (γ.withPh π') -∗ futStash π' -∗
         (if bt then bootTok γ else X) -∗ Φ) -∗
-      |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
+      |={E, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, E}=∗ Φ) := by
   iintro #Hinv #Hir' Hst Hm1 Hwr' Hls' Htc #Hjdx HB HLs HΦ
-  iinv Hinv with Hi Hclose
+  imod inv_acc hE $$ Hinv with ⟨Hi, Hclose⟩
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
@@ -2383,6 +2450,28 @@ theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : App
   iunfold applyRegd
   iexists (l ++ [γ.ph]).length
   iexact Hidx
+
+open Iris.Std in
+/-- (I-L) The usual swap with only the consistent-index lock already open. -/
+theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat)
+    (γc : GName) (Φ : IProp GF)
+    (hk' : s'.k = W64 0) (hps' : s'.pending = false) (hok : stOk (γ.withPh π') s')
+    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) (hpb : bt = true → s'.p = π'.m0.1)
+    (Lk : TLink GF := TLink.triv) (X : IProp GF := iprop(True)) :
+    inv applyN (consInv γ Rw Lk) ⊢ □ Rw.IR s'.eff s'.p -∗ applyThread γ s -∗
+      ghostVar π'.mt (1 : Qp).half π'.m0.1 -∗
+      dghostVar π'.wr (DFrac.own 1) false -∗ lsOwn π' -∗ token γc -∗ monoListIdxOwn γ.fut j (π', γc) -∗
+      (if bt then iprop(bootTok γ ∗ ∃ x : w64, ghostVar γ.mt (1 : Qp).half x) else bootEnded γ) -∗
+      (if bt then iprop(True) else iprop(lsOwn π' -∗ consLk γ Lk s ==∗ consLk (γ.withPh π') Lk s' ∗ X)) -∗
+      (applyThread (γ.withPh π') s' -∗ applyRegd (γ.withPh π') -∗ futStash π' -∗
+        (if bt then bootTok γ else X) -∗ Φ) -∗
+      |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
+  apply ci_swap_auG_E _ _ bt γ s s' π' j γc Φ hk' hps' hok hle hpb Lk X
+  have h : (↑ciN : CoPset) ## ↑applyN := by
+    unfold ciN applyN
+    exact ndot_ne_disjoint nroot (by decide)
+  intro q hq
+  exact LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hc => h q ⟨hc, hq⟩⟩
 
 /-- `ci_swap_auG` out of the boot (`applySnapshot`'s swap). -/
 theorem ci_swap_auR (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat) (γc : GName)

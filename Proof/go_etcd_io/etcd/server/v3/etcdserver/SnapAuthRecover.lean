@@ -500,12 +500,15 @@ keeps the other buckets' half), its open share for the realization, and the snap
 store's `R` (`RD` the checks' reader over it; `Recover` reads with the apply thread's copy, N4):
 after `Recover`, the store on the new backend (`authBeOn`), the apply thread's auth resource on it at
 `A'`'s state, and **the old backend's open share** (after an update: its release, for the close
-goroutine; decision 3c; its reader slots stay the realization's, R4's F1). -/
+goroutine; decision 3c; its reader slots stay the realization's, R4's F1).
+I-A, I-L. Recovery reads at the installed predicate `Pr`. Only an open admin gate needs the
+unrestricted writer, so `Pr` must be trivial whenever the gate is open. -/
 abbrev authRecoverOn.spec : Prop :=
   ∀ (ast abl lg : Loc) (dO dn : mvcc.KBReal) (W Pk PkO : IProp GF) (f : GoFunc) (fO : GoFunc)
     (r : GMap GoString backend.BktData) (γa : auth.AuthNames) (R RD : IProp GF) (E : apply.AEnv GF)
-    (γr : ReadNames) (A A' : List EntryModel) (sa : auth.AuthState) (G : Prop),
-  E.authMode = .on γa →
+    (γr : ReadNames) (A A' : List EntryModel) (sa : auth.AuthState) (G : Prop)
+    (Pr : GMap GoString backend.BktData → IProp GF),
+  (G → Pr = fun _ => iprop(True)) → E.authMode = .on γa →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
       authBeOn ast dO.be ∗ authApplyResB (.on γa) ast sa dO PkO fO RD G ∗
       auth.authInv ast R (.on γa) ∗ authSchemaSnap γa R ∗ ⌜RD = auth.authRd ast R (.on γa)⌝ ∗
@@ -515,7 +518,7 @@ abbrev authRecoverOn.spec : Prop :=
       ⌜A <+: A' ∧ sa = kvAuth γr.kv A ∧ A'.length < 2 ^ 61 ∧ plainLogOn γr.kv.lm A'⌝ ∗
       ⌜lg ≠ null⌝ ∗ ablOn abl dn.be lg ∗
       ⌜dn.P.has mvcc.authBI ∧ dn.P.has mvcc.authUsersBI ∧ dn.P.has mvcc.authRolesBI⌝ ∗
-      backend.isBackend dn.γB dn.P W Pk dn.be ∗ backend.plHookRO dn.γB f ∗ ⌜f ≠ func.nil⌝ ∗
+      backend.isBackend dn.γB dn.P W Pk dn.be Pr ∗ backend.plHookRO dn.γB f ∗ ⌜f ≠ func.nil⌝ ∗
       backend.rbOwnIn dn.γB authBkts r ∗ authRdSlots dn ∗
       backend.bOpen dn.γB authOpenQ ∗ ⌜authBucketsAt (kvAuth γr.kv A') r⌝ }}
     (App (Val (ast @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty @!!
@@ -542,7 +545,7 @@ backend released (its whole currency from `Recover`, the retired token: its open
 publication quarter back); the fuel moved to the image's base. -/
 theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG := hG)) :
     authRecoverOn.spec (GF := GF) (hG := hG) := by
-  intro ast abl lg dO dn W Pk PkO f fO r γa R RD E γr A A' sa G hM
+  intro ast abl lg dO dn W Pk PkO f fO r γa R RD E γr A A' sa G Pr hgate hM
   simp only [authApplyResB]
   iintro %Φ ⟨#Hpkg, Hbeon, Hres, #Hinv, #Hsnap, %HRD, #Htie, #HA', %Hp, %Hlg, #Habl, %Hhas,
     #HisB, #Hhk, %Hf, Hrb, Hslots, HbO, %Hbk⟩ HΦ
@@ -578,9 +581,9 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
   -- the snapshot clause at the new backend
   ihave #Hsn := Hsnap
   iunfold authSchemaSnap at Hsn
-  imod Hsn $$ %lg %abl %dn %W %Pk %f %r %(kvAuth γr.kv A') [] [] [] Habl [] HisB Hhk
+  imod Hsn $$ %lg %abl %dn %W %Pk %f %r %(kvAuth γr.kv A') %Pr [] [] [] Habl [] HisB Hhk
       [] Hrb Hslots HbO Hlk Hsucc
-    with ⟨%γc, #HokH, HCu, #HwR, #HwH, #HLend, HT', #Hlife'⟩
+    with ⟨%γc, #HokH, HCu, #HwH, #HLend, HT', #Hlife'⟩
   · ipureintro; exact Hlg
   · ipureintro; exact Hbk
   · ipureintro; exact hk _ (List.mem_of_getLast? (srvHist_last γr.kv A'))
@@ -627,8 +630,25 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
     iunfold ablOn at Habl
     icases Habl with ⟨#H1, #H2⟩
     iframe Hbe H1 H2; ipureintro; exact Hlg
-  ihave #Hw := auth.authWBackendOk_of_R (authBkIface abl) (.on γa) Pk f (auth.authWTok γc)
-    (backend.wbTok dn.γB) $$ HwR
+  -- The new writer's GetUser read works with the actual predicate on this lock.
+  ihave #Hgu : authGetUserAt dn.be (.on γa) (auth.authWTok γc) $$ []
+  · iunfold authWAtHook at HwH
+    icases HwH with ⟨-, #Hread⟩
+    iapply Hread $$ %W %Pk %Pr HisB
+  ihave #Hwa : □ (⌜G⌝ -∗ authWBackendAt dn.be (.on γa) Pk f (auth.authWTok γc)
+      (backend.wbTok dn.γB)) $$ []
+  · iintro !> %hg
+    have heq := hgate hg
+    subst Pr
+    iunfold authWBackendAt
+    iintro !> %abl' %lg' #Hb #Hl
+    iapply auth.authWBackendOk_of_R
+    iapply (auth.authWBackendOkR_unlend (BL := backend.rtHeldBL dn.γB dn.P dn.be))
+    iunfold authWAtHook at HwH
+    icases HwH with ⟨#Hwrite, -⟩
+    iapply Hwrite $$ %abl' %lg' %W %Pk %f [] HisB Hhk []
+    · iunfold ablOn; iframe Hb Hl
+    ipureintro; exact Hf
   iexists hs ++ (srvHist γr.kv A').drop hs.length, Pk, f, γc, authBkIface abl
   -- the fuel at the image's base: its admin entries, never paid for with receipts
   isplitl [Hown Hfu]
@@ -645,27 +665,26 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
     rw [hcl] at hx
     cases hx
     exact ⟨by (try simp only [srvAuthSt0] at *); omega, hsmall⟩
-  iframe Htr Hw Hpub Htp
+  iframe Htr Hpub Htp
+  -- (D67 lead 26) the write contracts under the admin gate (`authApplyResB`'s)
+  isplitr
+  · iintro !> %hg
+    ihave #Hall := Hwa $$ %hg
+    iunfold authWBackendAt at Hall
+    iunfold ablOn at Habl
+    icases Habl with ⟨#Hbl, #Hlg'⟩
+    iapply Hall $$ %abl %lg Hbl Hlg'
   isplitl [HT' Hbk']
   · iunfold auth.authWHeld; iframe HT' Hbk'
   isplitr
   · iexists _; iexact Hlife'
   isplitr
   · ipureintro; exact hcl
-  -- the hook facts at the new backend's frozen hook: its clause and the admin steps at any backend
   isplitr
-  · iunfold authWBackendAt
-    iintro !> %abl' %lg' #Hb #Hl
-    iapply auth.authWBackendOk_of_R
-    -- (D67 step 3b) boundary: the hook's contract lends `dn`'s read; the admin steps take it at the default
-    iapply (auth.authWBackendOkR_unlend (BL := backend.rtHeldBL dn.γB dn.P dn.be))
-    iunfold authWAtHook at HwH
-    iapply HwH $$ %abl' %lg' %W %Pk %f [] HisB Hhk []
-    · iunfold ablOn; iframe Hb Hl
-    ipureintro; exact Hf
+  · iexact Hwa
   isplitr
   · iunfold authStepsAny at Hsteps
-    iapply Hsteps
+    iapply Hsteps $$ %G %dn.be %Pk %f %(auth.authWTok γc) %(backend.wbTok dn.γB) %(fun g => g) Hgu Hwa
   isplitr
   · iunfold authInstallPre; iframe Hlife' HwH Hsteps HLend Hcinv
   iunfold auth.authRd; iframe Hrd1 Hrd2 Hrd3 HR

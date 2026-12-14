@@ -153,7 +153,8 @@ naming it, the backend's file there, the store's ticket back at the image's inde
 def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (d : mvcc.KBReal) (A' : List EntryModel) (dd : GoString)
     (S : SrvStore GF) (γn : NetNames GF) (t : Loc) (c : TrN GF) (idm : w64) (lp al ast cl : Loc)
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) :
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) (qo : Option Qp := none)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) :
     IProp GF :=
   iprop(∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
       (st' : ApplyState) (d' : mvcc.KBReal) (x' : apply.ApplyKV) (cs' : Loc) (L : List w64) (is J' : Fs.Ino),
@@ -165,11 +166,11 @@ def srvSnapAppliedCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
       (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L) ∧
       -- (I-L; D67 lead 10) `ci.be = s.be` at the new backend (`ci.SetBackend(newbe)`, `s.be = newbe`)
       b' = srvBeIface d'.be⌝ ∗
-    isServerM s γ' ci TM' E' ρ γr (Lk := Lk) ∗
+    isServerM s γ' ci TM' E' ρ γr (Lk := Lk) (PrW := prs γr k0 γ'.ph.ls) ∗
     epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
-    applyThread γ' st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
+    applyThreadOpt γ' qo st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     srvApplyKVM s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') ∗ srvRestM E' γr k0 A' ∗
     -- the new backend at the crash mode, at its inode `is`
     srvStopChansM (some is) γr.raft.raft.cl γ' d' ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗
@@ -189,7 +190,8 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
     (memI : GMap w64 apply.MemberM) (quota : w64) (wad : time.Duration) (Lr : List w64)
     (recs : List (w64 × w64 × w64)) (U : List w64) (reqOf : w64 → w64)
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) : IProp GF :=
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) (qo : Option Qp := none)
+    (PrNew : GName → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   iprop(∃ (d' : mvcc.KBReal) (π0 : ApplyPhys) (g : GoFunc) (up' : Loc)
       (opts' : apply.ApplierOptions) (L : List w64) (spc : Loc) (jf : Nat)
       (γcf : GName) (w0 : GoInterface) (RD0 : IProp GF) (up : Loc) (lg : Loc) (ua : GoInterface)
@@ -204,18 +206,16 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
       opts'.RaftStatus' = interface.mkOk EtcdServer.ty.PointerType #s ∧
       opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s⌝ ∗
     -- the snapshot's backend and what reads and writes it (persistent)
-    -- (D11 (b) layer 2, ledger 2026-12-11) at its hooks' held resources (`newPostKM`'s)
-    backend.isBackendS d'.γB d'.P (mvcc.api.mvccW d'.gx)
+    -- The hook lock and stop channels use the same installed writer at the replacement's names.
+    srvHookLock (γ.withPh (futPhys π0 d'.γB)) d'.γB d'.P (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) iprop(True)
-      d'.be ∗
+      d'.be (PrNew (futPhys π0 d'.γB).ls) ∗
     -- (2026-11-02, branch `snap-window`) its hooks the server's `s.beHooks` (`OpenSnapshotBackend`'s)
     backend.hooksAt d'.be (storage.hooksIface hk) ∗ structFieldRef EtcdServer go!"beHooks" s ↦□ hk ∗
     backend.isStopChansM d'.γB d'.P (mvcc.api.mvccW d'.gx)
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be (some isN) ∗
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) d'.be (some isN)
+      (PrNew (futPhys π0 d'.γB).ls) ∗
     mvcc.keySized d'.γB d'.P d'.be ∗
-    backend.hooksOk d.P (fun _ => mvcc.api.mvccW d'.gx)
-      (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P)) (storage.hooksIface hk) ∗
     isServerCI s (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl TRow.triv Lk ∗
     hookSpec (γ.withPh (futPhys π0 d'.γB)) ci γr.raft.raft.cl (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ρ.lw #g ∗
     monoListIdxOwn γ.fut jf (futPhys π0 d'.γB, γcf) ∗ applyRegd (γ.withPh (futPhys π0 d'.γB)) ∗
@@ -225,7 +225,7 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     -- the apply thread's own (spatial); (P6.2) the hook frozen at `g` (strict M1 had the exclusive
     -- half `plHook d'.γB g`; the mvcc merge, 2026-11-06, takes `lean`'s frozen hook)
     backend.plHookRO d'.γB g ∗
-    applyThread (γ.withPh (futPhys π0 d'.γB)) (stLoaded (γ.withPh (futPhys π0 d'.γB))
+    applyThreadOpt (γ.withPh (futPhys π0 d'.γB)) qo (stLoaded (γ.withPh (futPhys π0 d'.γB))
       { k := W64 0, p := sv.Metadata'.Index', eff := sv.Metadata'.Index', pending := false }) ∗
     applyBackend (γ.withPh (futPhys π0 d'.γB)) ci
       (interface.mkOk go_etcd_io.etcd.server.v3.storage.backend.backend.ty.PointerType #d'.be) ∗

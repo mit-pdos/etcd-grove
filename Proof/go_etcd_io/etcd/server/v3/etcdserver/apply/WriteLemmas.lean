@@ -302,9 +302,10 @@ theorem mPostW_backend (E : AEnv GF) (a : GoInterface) (log : mvcc.Log) (Pre Pos
 
 /-- `mPreV` (the cluster methods', with `v3`), split as `mPreW`. -/
 theorem mPreV_split (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (log : mvcc.Log) (Pre Q Post : IProp GF) :
-    mPreV v3 E c a info log Pre Q Post ⊢ ∃ (cr : Int) (B : mvcc.KBReal), srvApi.wStQ E.γs E.stq log cr ∗
-      cPre v3 (E.Pk B) E.f Pre Q Post (bkRd B) ∗ bkWT B ∗ bkRT B ∗ E.BkTie B ∗
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (log : mvcc.Log) (Pre Q Post : IProp GF)
+    {CL : mvcc.KBReal → IProp GF} :
+    mPreV v3 E c a info log Pre Q Post CL ⊢ ∃ (cr : Int) (B : mvcc.KBReal), srvApi.wStQ E.γs E.stq log cr ∗
+      cPreC v3 (E.Pk B) E.f Pre Q Post (bkRd B) (CL B) ∗ bkWT B ∗ bkRT B ∗ E.BkTie B ∗
       chainRes c a info ∗ kvRest E log B := by
   iintro H
   iunfold mPreV at H
@@ -883,14 +884,16 @@ theorem mPreWRest_reject {BLf : mvcc.KBReal → Loc → backend.RView → IProp 
   · iexact Hrt
 
 /-- **`mPreV` without the chain's resources** (as `mPreRest`). -/
-def mPreVRest (v3 : Bool) (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF) : IProp GF :=
+def mPreVRest (v3 : Bool) (E : AEnv GF) (log : mvcc.Log) (Pre Q Post : IProp GF)
+    (CL : mvcc.KBReal → IProp GF := fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)) : IProp GF :=
   iprop((∃ cr : Int, srvApi.wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
-      cPre v3 (E.Pk B) E.f Pre Q Post (bkRd B))
+      cPreC v3 (E.Pk B) E.f Pre Q Post (bkRd B) (CL B))
 
 theorem mPreV_split_chain (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (log : mvcc.Log) (Pre Q Post : IProp GF) :
-    mPreV v3 E c a info log Pre Q Post ⊢ mPreVRest v3 E log Pre Q Post ∗ chainRes c a info := by
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (log : mvcc.Log) (Pre Q Post : IProp GF)
+    {CL : mvcc.KBReal → IProp GF} :
+    mPreV v3 E c a info log Pre Q Post CL ⊢ mPreVRest v3 E log Pre Q Post CL ∗ chainRes c a info := by
   iintro H
   iunfold mPreV at H
   icases H with ⟨Hw, Hll, Hrd, Hres, Hb⟩
@@ -898,8 +901,9 @@ theorem mPreV_split_chain (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface
   iframe
 
 theorem mPreV_of_rest (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (log : mvcc.Log) (Pre Q Post : IProp GF) :
-    mPreVRest v3 E log Pre Q Post ∗ chainRes c a info ⊢ mPreV v3 E c a info log Pre Q Post := by
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (log : mvcc.Log) (Pre Q Post : IProp GF)
+    {CL : mvcc.KBReal → IProp GF} :
+    mPreVRest v3 E log Pre Q Post CL ∗ chainRes c a info ⊢ mPreV v3 E c a info log Pre Q Post CL := by
   iintro ⟨H, Hres⟩
   iunfold mPreVRest at H
   icases H with ⟨Hw, Hll, Hrd, Hb⟩
@@ -926,6 +930,7 @@ theorem kvOwnPre_rest (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq 
   iframe Hw Hll Hrd
   iexists B
   iframe Hbk Htk Hhk Htie Hwt Hrt
+  iapply cPre_cPreC
   iapply cPreK_to_cPre _ _ _ _ _ _ _ _ _ _ _ _ hkeep $$ Hc
 
 /-- **For a cluster method**: `mPreV` from `kvOwnPre` and the chain's resources. -/
@@ -1030,6 +1035,102 @@ theorem rdLend_kvOwnPre {BLf : mvcc.KBReal → Loc → backend.RView → IProp G
   iframe HX HY
   iunfold kvOwnPre
   iframe
+
+
+/-! ### (I-L; D67 lead 24) the installed writer's cluster close (`kvOwnPreC`, `kvOwnPreO`) -/
+
+theorem rdLend_kvOwnPreC {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (v3 : Bool) (E : AEnv GF)
+    (rq : IRRModel) (W : IProp GF) (log : mvcc.Log) (rs : RestM) (Pre Q Post Y : IProp GF) :
+    ⊢ rdLend E iprop(W ∗ kvOwnPreC v3 E rq log rs Pre Q Post BLf ∗ Y) := by
+  unfold rdLend
+  iintro !> ⟨HX, Hkv, HY⟩
+  iunfold kvOwnPreC at Hkv
+  icases Hkv with ⟨Hw, Hll, Hrd, Hb⟩
+  iframe Hrd
+  iintro Hrd
+  iframe HX HY
+  iunfold kvOwnPreC
+  iframe
+
+theorem rdLend_kvOwnPreO {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (cc v3 : Bool) (E : AEnv GF)
+    (Ch : KChan GF) (c : Chain) (rq : IRRModel) (W : IProp GF) (log : mvcc.Log) (T : List w64) {X : Outcome → Prop}
+    (rs : RestM) (Pre Q Post Y : IProp GF) :
+    ⊢ rdLend E iprop(W ∗ kvOwnPreO cc v3 E Ch c rq log T X rs Pre Q Post BLf ∗ Y) := by
+  cases cc
+  · simp only [kvOwnPreO, Bool.false_eq_true, ↓reduceIte]; exact rdLend_kvOwnPre v3 E Ch c rq W log T Pre Q Post Y
+  · simp only [kvOwnPreO, ↓reduceIte]; exact rdLend_kvOwnPreC v3 E rq W log rs Pre Q Post Y
+
+theorem kvOwnPreO_kvOwn {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (cc v3 : Bool) (E : AEnv GF)
+    (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (T : List w64) {X : Outcome → Prop} (rs : RestM)
+    (Pre Q Post : IProp GF) :
+    kvOwnPreO cc v3 E Ch c rq log T X rs Pre Q Post BLf ⊢ kvOwn E log ∗ bkRTOf E ∗ Pre := by
+  cases cc
+  · simp only [kvOwnPreO, Bool.false_eq_true, ↓reduceIte]; exact kvOwnPre_kvOwn v3 E Ch c rq log T Pre Q Post
+  simp only [kvOwnPreO, ↓reduceIte]
+  iintro H
+  iunfold kvOwnPreC at H
+  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, -, Hrt, Hc⟩
+  icases bkRTOf_intro E B $$ [$Htie $Hrt] with ⟨Htie, Hrt⟩
+  isplitl [Hw Hll Hrd Hbk Htk Hhk Htie]
+  · iunfold kvOwn
+    iframe Hw Hll Hrd
+    iunfold kvBk
+    iexists B
+    iframe Hbk Htk Hhk Htie
+  isplitl [Hrt]
+  · iexact Hrt
+  iapply cPreC_pre $$ Hc
+
+theorem kvOwnPreO_false {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (v3 : Bool) (E : AEnv GF)
+    (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (T : List w64) (X : Outcome → Prop) (rs : RestM)
+    (Pre Q Post : IProp GF) :
+    kvOwnPreO false v3 E Ch c rq log T X rs Pre Q Post BLf ⊢ kvOwnPre v3 E Ch c rq log T X Pre Q Post BLf := by
+  simp only [kvOwnPreO, Bool.false_eq_true, ↓reduceIte]; exact .rfl
+
+theorem kvOwnPreO_true {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (v3 : Bool) (E : AEnv GF)
+    (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (T : List w64) (X : Outcome → Prop) (rs : RestM)
+    (Pre Q Post : IProp GF) :
+    kvOwnPreO true v3 E Ch c rq log T X rs Pre Q Post BLf ⊢ kvOwnPreC v3 E rq log rs Pre Q Post BLf := by
+  simp only [kvOwnPreO, ↓reduceIte]; exact .rfl
+
+/-- I-L. **For a cluster method at the installed writer**: `mPreV` with the writer's close. -/
+theorem kvOwnPreC_mPreV (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel) (log : mvcc.Log) (rs : RestM)
+    (Pre Q Post : IProp GF) :
+    kvOwnPreC v3 E rq log rs Pre Q Post bkRd ∗ chainRes c a info ⊢
+      mPreV v3 E c a info log Pre Q Post (clusterCl E rq rs Q Post) := by
+  iintro ⟨H, Hres⟩
+  iunfold kvOwnPreC at H
+  icases H with ⟨Hw, Hll, Hrd, %B, Hbk, Htk, Hhk, Htie, Hwt, Hrt, Hc⟩
+  iunfold mPreV
+  iframe Hw Hll Hrd Hres
+  iexists B
+  iframe
+
+/-- I-L. `mPreV`'s close changed (only its `v3` case reads it). -/
+theorem mPreV_CL (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (log : mvcc.Log) (Pre Q Post : IProp GF)
+    (CL CL' : mvcc.KBReal → IProp GF) (h : v3 = true → ∀ B, CL B ⊢ CL' B) :
+    mPreV v3 E c a info log Pre Q Post CL ⊢ mPreV v3 E c a info log Pre Q Post CL' := by
+  iintro H
+  iunfold mPreV at H
+  icases H with ⟨Hw, Hll, Hrd, Hres, %B, Hbk, Htk, Hhk, Htie, Hwt, Hrt, Hc⟩
+  iunfold mPreV
+  iframe Hw Hll Hrd Hres
+  iexists B
+  iframe Hbk Htk Hhk Htie Hwt Hrt
+  cases v3
+  · simp only [cPreC, Bool.false_eq_true, ↓reduceIte]; iexact Hc
+  · iapply cPreC_mono $$ [$Hc]
+    iintro Hc
+    iapply (h rfl B) $$ Hc
+
+/-- I-L. Neither cluster field set: not a cluster save. -/
+theorem not_clusterRq (rq : IRRModel) (h1 : rq.clusterVersionSet = none) (h2 : rq.clusterMemberAttrSet = none) :
+    ¬ clusterRq rq := by
+  unfold clusterRq
+  rintro (h | h) <;> simp only [dispatchKind, ite_eq_iff', reduceCtorEq, and_false, false_or, or_false] at h <;>
+    simp_all
 
 end lemmas
 

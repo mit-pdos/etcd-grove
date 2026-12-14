@@ -50,7 +50,10 @@ directory row `K.RD`; with (G1) the seam's member fact `K.Mem srv ρ.rd γrn.id 
 (`Start.spec`'s monitors-off rows), and the deployment's auth setting off `ρ.rd.kv.au = false`. One row, no arms. -/
 def builtRF (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (srv : Loc) (ρ : ReqNames)
     (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (γl : GName)
-    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw) : IProp GF :=
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
+    (qo : Option Qp := none)
+    (mode : ApplyNames → Loc → Nat → SrvLent GF := fun _ => K.modeAt) : IProp GF :=
   iprop(∃ (γa : auth.AuthNames)
       (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
       (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
@@ -60,10 +63,10 @@ def builtRF (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerC
     K.Qo γrn ∗ K.Qs i0 h ∗
     srvServeStock srv E ∗
     srvWatchBuilt srv E ∗
-    srvBuiltRCL (some (K.modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
+    srvBuiltRCL (some (mode γA srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
       (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
       γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLK γrn (srvRAddr srv))
-      (links ρ.rd k0 ρ.lw) ∗
+      (links ρ.rd k0 ρ.lw) (prs ρ.rd k0 γA.ph.ls) qo ∗
     srvServeBuilt srv E cfg ∗
     srvSVRes srv E ∗
     srvMonitorCfg srv cfg ∗ srvMonitorsOff srv ∗
@@ -110,6 +113,20 @@ abbrev builtR.law (KS : RestartSeams GF) : Prop :=
     ⌜startCfgOk cfg ∧ ∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)⌝ ∗
       builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl ⊢ R.BuiltR L srv ρ E₀ lg γn idm lm γl
 
+/-- I-L, I-B. Construct the member with the startup proof for the exact `(links, prs, qo)`
+triple used by its apply invariant and `applyThreadOpt`, for every mode the seam can choose. -/
+abbrev builtR.selLinkLaw (KS : RestartSeams GF) : Prop :=
+  ∀ (L : GooseLocalGS GF) (γw γd γf : GName) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    srv ρ E₀ lg γn idm lm γl
+    (links : ReadNames → Nat → GName → TLink GF)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
+    (qo : Option Qp),
+    letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
+    ⌜startCfgOk cfg ∧ ∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)⌝ ∗
+      ⌜∀ (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
+        (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft links prs qo⌝ ∗
+      builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs qo ⊢ R.BuiltR L srv ρ E₀ lg γn idm lm γl
+
 /-- I-L. Construct the member with the startup proof for exactly the
 selector used by its apply invariant, for every mode the seam can choose. -/
 abbrev builtR.linkLaw (KS : RestartSeams GF) : Prop :=
@@ -122,27 +139,36 @@ abbrev builtR.linkLaw (KS : RestartSeams GF) : Prop :=
       builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links ⊢ R.BuiltR L srv ρ E₀ lg γn idm lm γl
 
 /-- I-R, I-W, I-B, I-S, I-CU, I-L. The member binds the names and
-configuration of its stores and the selector shared by `builtRF` and `Start`. -/
+configuration of its stores and the `(links, prs, qo)` triple shared by `builtRF` and `Start`. -/
 def builtRE (KS : RestartSeams GF) (L : GooseLocalGS GF) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
     (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (γl : GName) : IProp GF :=
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (γw γd γf : GName) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-      (links : ReadNames → Nat → GName → TLink GF),
+      (links : ReadNames → Nat → GName → TLink GF)
+      (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
+      (qo : Option Qp),
     ⌜startCfgOk cfg ∧ ∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)⌝ ∗
     ⌜∀ (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
-      (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft links⌝ ∗
-    builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links)
+      (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft links prs qo⌝ ∗
+    builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs qo)
 
-/-- I-L. Bind the chosen link and its matching startup proof together. -/
+/-- I-L, I-B. Bind the chosen `(links, prs, qo)` triple and its matching startup proof together. -/
+theorem builtR_selLinkLaw_of_E (KS : RestartSeams GF)
+    (hR : ∀ L srv ρ E₀ lg γn idm lm γl, R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl) :
+    builtR.selLinkLaw R KS := by
+  intro L γw γd γf cfg srv ρ E₀ lg γn idm lm γl links prs qo
+  rw [hR]
+  unfold builtRE
+  iintro H
+  iexists γw, γd, γf, cfg, links, prs, qo
+  iexact H
+
+/-- I-L. Bind the chosen link and its matching startup proof together (at default `prs = True`, `qo = none`). -/
 theorem builtR_linkLaw_of_E (KS : RestartSeams GF)
     (hR : ∀ L srv ρ E₀ lg γn idm lm γl, R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl) :
     builtR.linkLaw R KS := by
   intro L γw γd γf cfg srv ρ E₀ lg γn idm lm γl links
-  rw [hR]
-  unfold builtRE
-  iintro H
-  iexists γw, γd, γf, cfg, links
-  iexact H
+  exact builtR_selLinkLaw_of_E R KS hR L γw γd γf cfg srv ρ E₀ lg γn idm lm γl links (fun _ _ _ _ => iprop(True)) none
 
 /-- I-L. Restart keeps the original server link. The mode's facts give the
 startup proof at that link for each server and restart commit. -/

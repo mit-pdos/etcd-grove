@@ -271,14 +271,16 @@ theorem bornInstall_renStepAt [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF) (γd γf : GName)
     (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)] (j : w64) (J old : Ino) (D : Data)
     (γo : DBNames) (F : Ino → IProp GF) (dsn : GoString)
-    (hdst : config.backendPathOf c.dd = child dsn go!"db") (hlive : Robust.dbLive D) (owner : Option GName) :
+    (hdst : config.backendPathOf c.dd = child dsn go!"db") (hlive : Robust.dbLive D) (owner : Option GName)
+    (writer : GName → (GName × Ino × Option Nat × GName) → BNames → IProp GF)
+    [∀ γb r γB, Persistent (writer γb r γB)] :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
-    let T := bornTakenAt false c img eqD L γd γf WLb old J j D owner;
+    let T := bornTakenAt false c img eqD L γd γf WLb old J j D owner writer;
     img L = srvImageM c.γ →
     T ∗ (∃ m : Membership, confAt c.γ.cl (uint.nat j) m ∗ confRowW c.γ.cl j D m) ∗ □ WLb (uint.nat j) ⊢
       renStep (snap.snapDBPath (config.snapDirOf c.dd) j) (config.backendPathOf c.dd)
         γo (some (1 : Qp).half) (some srvRowShare) J F
-        (fun i => iprop(bornTakenAt true c img eqD L γd γf WLb old J j D owner ∗ bornInstallReceipt c L γd j ∗ F i)) := by
+        (fun i => iprop(bornTakenAt true c img eqD L γd γf WLb old J j D owner writer ∗ bornInstallReceipt c L γd j ∗ F i)) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro T hImg
   unfold T
@@ -378,6 +380,7 @@ theorem bornInstall_renStep [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
         γo (some (1 : Qp).half) (some srvRowShare) J F
         (fun i => iprop(bornTakenAt true c img eqD L γd γf WLb old J j D ∗ bornInstallReceipt c L γd j ∗ F i)) :=
   bornInstall_renStepAt c img eqD L γd γf WLb j J old D γo F dsn hdst hlive none
+    (fun γb r γB => runWriterB c L γf γb r γB none)
 
 /-- I-S, I-B, I-F. At directory sync the taken index fixes the exact
 payload, and agreement on the durable name fixes the inode. Join the
@@ -560,8 +563,7 @@ theorem bornInstall_openCommit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions
     (hz : true = d.ren.isSome) (hi : h.cur !! go!"db" = some (.file i))
     (γB : BNames) (B : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF)
-    (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
-    (gic gout γt : GName) (Hk : Data → IProp GF)
+    (γt : GName) (Hk : Data → IProp GF)
     (A A' : IProp GF) [Timeless A] (u : Nat) (hu : u < uint.nat j) (path : GoString) :
     letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩;
     let E := ((((⊤ : CoPset) ∖ ↑(dbNs path)) ∖ ↑osN) ∖ ↑osShN) ∖ ↑dataBN;
@@ -578,7 +580,7 @@ theorem bornInstall_openCommit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions
       takeRowB g γf WLb (some j) ∗ recRowB g.γrc γf WLb d);
     ⊢ bornInstallReceipt c L γd j -∗ srvImageM c.γ j D -∗
       ghostMapElem g.γT j DFrac.discard D -∗ nameCrash h J go!"db" (durNamed i) -∗
-      cmtInvKcH γB B W Pk Pkh Pr old K IC Out gic gout γt Hk -∗ bootClosed g.γb -∗
+      cmtInvLastR γB B W Pk Pkh Pr old K γt Hk -∗ bootClosed g.γb -∗
       □ (⌜0 < uint.nat j⌝ → floorNz γf) -∗ S -∗ notCrashed ={E, ∅}=∗
       N Qp.threeQuarters ∗ bbolt.openFileC h go!"db" D ∗ K' ∗ notCrashed ∗
       ((N Qp.threeQuarters -∗ bbolt.openFileC h go!"db" D -∗ K' ={∅, E}=∗ S) ∧
@@ -587,12 +589,12 @@ theorem bornInstall_openCommit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions
         ⌜o = none ∧ i' = i⌝ ∗ V (daRenDone (uint.nat j) D d) ∗ N (1 : Qp).half ∗ N Qp.quarter ∗
         token γt ∗ srvRetired ρ ∗ A ∗ srvLive ρ' ∗ floorCeilB γf γc' (uint.nat j) ∗
         takeRowB g γf WLb none ∗ recRowB g.γrc γf WLb (daRenDone (uint.nat j) D d) ∗
-        optLb WLb (some (uint.nat j)) ∗ □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf WLb k))) := by
+        optLb WLb (some (uint.nat j)) ∗ monoNatLbOwn γf (uint.nat j) ∗ □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf WLb k))) := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro E P N V K K' T S
   unfold S
   iintro Hrec Himg Hlit Hdur Hinv Hcl #Hnz ⟨HV, HP, Hq, Ht, HT, Htake, Hrow⟩ Hnc
-  imod writer_install_open c γf γc g.γb ρ ρ' γc' d.prov γB B W Pk Pkh Pr old IC Out gic gout γt Hk
+  imod writer_install_open c γf γc g.γb ρ ρ' γc' d.prov γB B W Pk Pkh Pr old γt Hk
     A A' D u (uint.nat j) (Nat.le_of_lt hu) E (live_open_masks path).1
     $$ [$Hinv $Ht $Hnc $Hcl $Hnz $HT] with ⟨Hnc, Hprep⟩
   imod bornInstall_openStep c L g γd WLb R j J old i hs h d D hlive hok hz hi
@@ -616,7 +618,9 @@ theorem bornInstall_openCommit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions
   imodintro
   iframe HV Hhalf Hq Ht Hret HA Hl' Hf
   isplitr; · ipureintro; exact ho
-  iapply bornInstall_rows g γf WLb hW j (by omega) D d $$ [$Htake $Hrow $Hlb $Hw]
+  icases bornInstall_rows g γf WLb hW j (by omega) D d $$ [$Htake $Hrow $Hlb $Hw]
+    with ⟨Ht', Hr', #Hopt, #Hrm⟩
+  iframe Ht' Hr' Hopt Hlb Hrm
 
 /-- I-S, I-L. Close the ticket from the actual post of the replacement
 open. The commit handle, including the registered sync output, comes

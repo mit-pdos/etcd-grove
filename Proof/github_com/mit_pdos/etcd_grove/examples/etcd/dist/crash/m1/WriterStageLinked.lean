@@ -1,0 +1,214 @@
+/- I-L. (codex-1, #92 7685166949; checked on `36ca3de8324`, `/shared/tmp/zeldovich-proving-3/hloan-codex1/StageNames.lean`)
+**The installed writer selected at the Stage 1 names**: the link and the raw-map predicate chosen on the same `ReadNames`
+(`stageLink`, `stagePr`): at `stageNames` (no lease, no auth) the installed writer's (`writerLink`, `srvPr`,
+`installedSelection`; the definitions in the defs module `WriterStage`), elsewhere the server's default, where the default proof applies. The writer's `hNormal` is then
+`specOnStage` (`ApplyNormalF.lean`: `specOn` with `stageNames γr`), and the mode restriction stays out of the generic
+apply, applyEntries and applyAll proofs (`selectedBatch`). -/
+module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterBatchLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterNormalLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStage
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver.cindex
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage go_etcd_io.etcd.server.v3.etcdserver
+  _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3 _root_.Perennial.go_etcd_io.etcd.pkg.v3 go_uber_org go_etcd_io.raft.v3
+
+section linked
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+open etcd_dist.Skel
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+
+open go_etcd_io.etcd.api.v3
+set_option maxHeartbeats 1600000
+
+/-- I-L (zeldovich-4, the qo port). `stageOps` at any share `qo` of `cur`. -/
+theorem stageOpsOpt (γil : GName) (qo : Option Qp) : EntryLinkOps (GF := GF) (stageLink γil) stagePr qo where
+  move γ γr k0 lw := by
+    unfold stageLink
+    split
+    · exact (writerEntryOpsBootOpt γil qo).move γ γr k0 lw
+    · exact (EntryLinkOps.srvOpt qo).move γ γr k0 lw
+  advance γ γr k0 lw := by
+    unfold stageLink
+    split
+    · exact (writerEntryOpsBootOpt γil qo).advance γ γr k0 lw
+    · exact (EntryLinkOps.srvOpt qo).advance γ γr k0 lw
+  skip γ s i γr lw E k0 := by
+    unfold stageLink
+    split
+    · exact (writerEntryOpsBootOpt γil qo).skip γ s i γr lw E k0
+    · exact (EntryLinkOps.srvOpt qo).skip γ s i γr lw E k0
+  close γ TM γr lw E k0 := by
+    unfold stageLink stagePr
+    by_cases h : stageNames γr
+    · rw [ite_eq_left h, ite_eq_left h]
+      exact (writerEntryOpsBootOpt γil qo).close γ TM γr lw E k0
+    · rw [ite_eq_right h, ite_eq_right h]
+      exact (EntryLinkOps.srvOpt qo).close γ TM γr lw E k0
+
+theorem stageOps (γil : GName) : EntryLinkOps (GF := GF) (stageLink γil) stagePr :=
+  stageOpsOpt γil none
+
+/-- I-L (zeldovich-4, the qo port). `selectedNormal` at any share `qo` of `cur`. -/
+theorem selectedNormalOpt (γil : GName) (qo : Option Qp)
+    (hd : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (qo := qo))
+    (hw : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo) :
+    EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (stageLink γil) stagePr qo := by
+  intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hm hrt hb
+  by_cases h : stageNames γr
+  · simp only [stageLink, stagePr, ite_eq_left h]
+    exact hw s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hm hrt hb h trivial
+  · simp only [stageLink, stagePr, ite_eq_right h]
+    exact hd s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hm hrt hb
+
+theorem selectedNormal (γil : GName)
+    (hd : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG))
+    (hw : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls)) :
+    EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (stageLink γil) stagePr :=
+  selectedNormalOpt γil none hd hw
+
+/-- I-L (zeldovich-4, the qo port). `wp_applySelected` at any share `qo` of `cur`. -/
+theorem EtcdServer.wp_applySelectedOpt (γil : GName) (qo : Option Qp)
+    (hNormal : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG)
+      (stageLink γil) stagePr qo) :
+    EtcdServer.apply.spec (GF := GF) (hG := hG)
+      (stageLink γil) stagePr qo :=
+  EtcdServer.apply.wp_proofAt _ _ (stageOpsOpt γil qo)
+    zap.Logger.wp_Debug zap.wp_Int' zap.wp_Uint64 zap.wp_Stringer consistentIndex.wp_ConsistentIndex
+    consistentIndex.wp_SetConsistentApplyingIndex consistentIndex.wp_SetConsistentIndex
+    raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm raftpb.Entry.wp_GetType hNormal
+    EtcdServer.wp_setAppliedIndex EtcdServer.wp_setTerm pbutil.wp_MustUnmarshalMessage
+    EtcdServer.wp_applyConfChange raftpb.ConfChange.wp_GetId membership.RaftCluster.wp_Members
+    mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+theorem EtcdServer.wp_applySelected (γil : GName)
+    (hNormal : EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG)
+      (stageLink γil) stagePr) :
+    EtcdServer.apply.spec (GF := GF) (hG := hG)
+      (stageLink γil) stagePr :=
+  EtcdServer.wp_applySelectedOpt γil none hNormal
+
+/-- I-L (zeldovich-4, the qo port). `wp_selectedBatchAt` at any share `qo` of `cur`. -/
+theorem EtcdServer.wp_selectedBatchAtOpt (γil : GName)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF) (hok : L.startOk) (qo : Option Qp)
+    (ha : EtcdServer.apply.spec (GF := GF) (hG := hG) (stageLink γil) prs qo) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) prs qo :=
+  EtcdServer.applyAll.wp_proofBatchLink _ prs (some L) hok.1 hok.2.1 EtcdServer.wp_applySnapshot
+    (EtcdServer.applyEntries.wp_proofBatchLink _ prs raftpb.Entry.wp_GetIndex ha)
+    EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency
+    (fun k0 => EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatchLink _ (fun γr ls => prs γr k0 ls)
+      EtcdServer.wp_shouldSnapshotToDisk EtcdServer.wp_shouldSnapshotToMemory
+      (EtcdServer.snapshot.wp_proofLink _ (fun γr ls => prs γr k0 ls) (fun γ γr lw => (stageOps γil).move γ γr k0 lw)
+        EtcdServer.wp_Logger EtcdServer.wp_MemberID types.ID.wp_String EtcdServer.wp_KV mvcc.api.mvccApi_shapes_law
+        MemoryStorage.wp_CreateSnapshot errors.wp_Is consistentIndex.wp_ConsistentIndex
+        wp_verifyConsistentIndexIsLatest raftpb.SnapshotMetadata.wp_GetIndex zap.Logger.wp_Info
+        zap.wp_Uint64 zap.wp_String zap.wp_Bool
+        storage.BackendHooks.wp_OnPreCommitUnsafe
+        consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
+        schema.bucket.wp_ID schema.bucket.wp_Name
+        schema.bucket.wp_IsSafeRangeBucket
+        srvTermPos_of_cluster_holds qo) EtcdServer.wp_compactRaftLog)
+    raftpb.Message.wp_GetTerm EtcdServer.wp_createMergedSnapshotMessage EtcdServer.wp_sendMergedSnap
+    raftpb.Message.wp_GetTo EtcdServer.wp_ReportSnapshot mvcc.api.mvccApi_shapes_law
+    mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
+    mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
+    mvcc.api.mvccApi_mvccBackend_excl_law_holds backend.backend.wp_Snapshot
+    storage.BackendHooks.wp_OnPreCommitUnsafe
+    consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
+    schema.bucket.wp_ID schema.bucket.wp_Name
+    schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
+theorem EtcdServer.wp_selectedBatchAt (γil : GName)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF) (hok : L.startOk)
+    (ha : EtcdServer.apply.spec (GF := GF) (hG := hG) (stageLink γil) prs) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) prs :=
+  EtcdServer.wp_selectedBatchAtOpt γil prs L hok none ha
+
+theorem selectedBatch (γil : GName) (L : SrvLent GF) (hok : L.startOk)
+    (hw : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls)) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr :=
+  EtcdServer.wp_selectedBatchAt γil _ L hok (EtcdServer.wp_applySelected γil (selectedNormal γil (EtcdServer.applyEntryNormal.spec_on EtcdServer.wp_applyEntryNormal) hw))
+
+/-- I-L (zeldovich-4, codex-1 #92 7688980714). **`selectedBatch` with its writer input discharged**: the installed
+writer's `hNormal` at the Stage 1 names is `EtcdServer.wp_applyEntryNormalWriterBoot` (`WriterNormalLinked`); no
+assumed `hNormal` remains. -/
+theorem selectedBatchW (γil : GName) (L : SrvLent GF) (hok : L.startOk) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr :=
+  selectedBatch γil L hok (EtcdServer.wp_applyEntryNormalWriterBoot γil)
+
+
+/-- I-L (zeldovich-4, the qo port; codex-1 #92 7689827936). **`selectedBatch` at any share `qo` of `cur`**: the batch's
+apply, applyEntries and applyAll proofs, the snapshot's, the server's `applyEntryNormal` (`wp_proof` at `qo`) and the
+writer's `hw`, all at `applyThreadOpt γ qo`. -/
+theorem selectedBatchQ (γil : GName) (L : SrvLent GF) (hok : L.startOk) (qo : Option Qp)
+    (hw : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+      (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) qo) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr qo :=
+  EtcdServer.wp_selectedBatchAtOpt γil _ L hok qo (EtcdServer.wp_applySelectedOpt γil qo (selectedNormalOpt γil qo
+    (EtcdServer.applyEntryNormal.spec_on (EtcdServer.applyEntryNormal.wp_proof raftpb.Entry.wp_GetIndex
+      raftpb.Entry.wp_GetTerm consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex
+      notify.Notifier.wp_Notify EtcdServer.wp_isLeader config.ServerConfig.wp_ElectionTimeout apply.wp_Apply
+      apply.uberApplier.wp_Apply errors.wp_Is v3alarm.AlarmStore.wp_Get EtcdServer.wp_Logger zap.wp_String
+      zap.wp_Int64 zap.wp_Error go_humanize.wp_Bytes zap.Logger.wp_Warn EtcdServer.wp_GoAttach EtcdServer.wp_MemberID
+      mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds qo)) hw))
+
+/-- I-L (zeldovich-4, the qo port; codex-1 #92 7689827936). **The selected batch at a quarter of `cur`, with no
+`hNormal`**: `selectedBatchQ` at `some ¼`, the writer's input `wp_applyEntryNormalWriterBootOpt`. -/
+theorem selectedBatchWQ (γil : GName) (L : SrvLent GF) (hok : L.startOk) :
+    EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr (some (1 : Qp).half.half) :=
+  selectedBatchQ γil L hok (some (1 : Qp).half.half)
+    (EtcdServer.wp_applyEntryNormalWriterBootOpt γil (some (1 : Qp).half.half))
+
+theorem selectedSnap (γil : GName) (γr : ReadNames) (k0 : Nat) (lw : GName) :
+    SnapLink (GF := GF) γr lw (stageLink γil γr k0 lw) := by
+  unfold stageLink
+  split
+  · exact snapLink_writer γr lw γr.raft.raft.boot.length γil
+  · exact snapLink_srvLink γr lw
+
+/-- I-L (zeldovich-4, the qo port's snapshot arm; codex-1 #92 7691049321, 7691344115). **`applyAll`'s crash snapshot arm
+at the selected link and any share `qo` of `cur`**, over the crash arm of `applySnapshot` at the same share (`hASnap`:
+codex-1's selected producer, to be instantiated at `some ¼` through `wp_ci_swapLive_au`) and the same raw-map
+predicate `prs` (codex-1 #92 7691601600: the outer `prs` transport); the other callees `wp_applyAllSnapLink`'s. -/
+theorem selectedSnapQ (γil : GName) (L : SrvLent GF) (hLA : L.memOkS) {qo : Option Qp}
+    {prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF}
+    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil) qo prs) :
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil) prs qo :=
+  EtcdServer.applyAll.wp_proofSnapCrash (stageLink γil) L hLA hASnap EtcdServer.wp_applyEntries.2 EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency EtcdServer.wp_snapshotIfNeededAndCompactRaftLog.2 raftpb.Message.wp_GetTerm (EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec EtcdServer.wp_createMergedSnapshotMessage) EtcdServer.wp_sendMergedSnap raftpb.Message.wp_GetTo EtcdServer.wp_ReportSnapshot mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccBackend_excl_law_holds backend.backend.wp_Snapshot storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
+
+/-- I-L. `selectedSnapQ` at the selected batch's instance (`selectedBatchWQ`'s): the link `stageLink γil`, the raw-map
+predicate `stagePr`, a quarter of `cur`. -/
+theorem selectedSnapWQ (γil : GName) (L : SrvLent GF) (hLA : L.memOkS)
+    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil)
+      (some (1 : Qp).half.half) stagePr) :
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil) stagePr (some (1 : Qp).half.half) :=
+  selectedSnapQ γil L hLA hASnap
+
+/-- I-L. The default share: `selectedSnapQ` at `none` over the linked crash arm is `wp_applyAllSnapLink` at the
+selected link. -/
+example (γil : GName) (L : SrvLent GF) (hLA : L.memOkS) :
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil) :=
+  selectedSnapQ γil L hLA (EtcdServer.wp_applySnapshotSnapLink (stageLink γil) (selectedSnap γil) L)
+
+end linked
+end EtcdGrove
+end Perennial

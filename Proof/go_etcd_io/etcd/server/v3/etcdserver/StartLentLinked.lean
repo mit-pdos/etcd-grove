@@ -78,16 +78,17 @@ theorem EtcdServer.wp_applyAllSnapL [ExtSemantics clockExt] [ClockSemOk] [HasExt
 /-- I-L. Link the run loop at the installed protocol. The three callees
 that touch the apply invariant all use the very same selector. -/
 theorem EtcdServer.wp_runL_of_jobs [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (links : ReadNames → Nat → GName → TLink GF) (L : SrvLent GF)
-    (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) links)
-    (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links) :
-    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links :=
-  EtcdServer.run.wp_proofLink links (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
+    (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF)
+    (qo : Option Qp := none)
+    (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) links prs qo)
+    (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prs qo) :
+    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo :=
+  EtcdServer.run.wp_proofLink links prs qo (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
     (stop_cleanup_crash EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
       backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
       schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccReaders_split_law_holds
       mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
-      srvTermPos_of_cluster_holds auth.authStore.wp_Close links L)
+      srvTermPos_of_cluster_holds auth.authStore.wp_Close links prs qo L)
     hAB hAS EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm
     schedule.wp_NewFIFOScheduler EtcdServer.wp_getLead EtcdServer.wp_setLead EtcdServer.wp_isLeader
     notify.Notifier.wp_Notify v2stats.ServerStats.wp_BecomeLeader EtcdServer.wp_leaseDemote EtcdServer.wp_kickLeasePrimary EtcdServer.wp_getCommittedIndex
@@ -101,7 +102,7 @@ theorem EtcdServer.wp_runL_of_batch [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (L : SrvLent GF) (hLA : L.memOkS)
     (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) links) :
     EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links :=
-  EtcdServer.wp_runL_of_jobs links L hAB (EtcdServer.wp_applyAllSnapLink links hLink L hLA)
+  EtcdServer.wp_runL_of_jobs links (fun _ _ _ _ => iprop(True)) L none hAB (EtcdServer.wp_applyAllSnapLink links hLink L hLA)
 
 /-- I-L. Plain-link instance of the linked run proof. -/
 theorem EtcdServer.wp_runL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
@@ -109,15 +110,16 @@ theorem EtcdServer.wp_runL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
     (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L))
     (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L)) :
     EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft :=
-  EtcdServer.wp_runL_of_jobs (fun γr _ lw => srvLink γr.raft.raft lw) L
+  EtcdServer.wp_runL_of_jobs (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) L none
     hAB hAS
 
 /-- I-L. The apply loop and its caller use the same link for every server and boot prefix. -/
 theorem EtcdServer.wp_startL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (links : ReadNames → Nat → GName → TLink GF) (L : SrvLent GF)
-    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links) :
-    EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links :=
-  EtcdServer.start.wp_proofLink (lent := some L) (IL := srvStopLeft) links
+    (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF)
+    (qo : Option Qp := none)
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo) :
+    EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo :=
+  EtcdServer.start.wp_proofLink (lent := some L) (IL := srvStopLeft) links prs qo
     EtcdServer.wp_Logger zap.Logger.wp_Info zap.wp_String zap.wp_Uint64 wait.wp_New wait.wp_NewTimeList
     wait.timeList.wp_Wait wait.timeList.wp_Trigger read.wp_NewRead notify.wp_NewNotifier EtcdServer.wp_MemberID
     EtcdServer.wp_Cluster membership.RaftCluster.wp_ID types.ID.wp_String semver.Version.wp_String version.wp_Cluster
@@ -127,11 +129,12 @@ theorem EtcdServer.wp_startL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt
 
 /-- I-L. Link both startup calls to the running server at the selected link. -/
 theorem EtcdServer.wp_StartL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
-    (links : ReadNames → Nat → GName → TLink GF) (L : SrvLent GF)
-    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links) :
-    EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links :=
-  EtcdServer.Start.wp_proofLink (lent := some L) (IL := srvStopLeft) links
-    (EtcdServer.wp_startL_of_run links L hRun) EtcdServer.wp_GoAttach EtcdServer.wp_Logger
+    (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF)
+    (qo : Option Qp := none)
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo) :
+    EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo :=
+  EtcdServer.Start.wp_proofLink (lent := some L) (IL := srvStopLeft) links prs qo
+    (EtcdServer.wp_startL_of_run links prs L qo hRun) EtcdServer.wp_GoAttach EtcdServer.wp_Logger
     EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile
     wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion
     read.Read.wp_LinearizableReadLoop EtcdServer.wp_monitorKVHash EtcdServer.wp_monitorCompactHash
@@ -143,14 +146,14 @@ theorem EtcdServer.wp_startL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
     (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L))
     (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L)) :
     EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft :=
-  EtcdServer.wp_startL_of_run (fun γr _ lw => srvLink γr.raft.raft lw) L (EtcdServer.wp_runL L hAB hAS)
+  EtcdServer.wp_startL_of_run (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) L none (EtcdServer.wp_runL L hAB hAS)
 
 /-- **`Start` at a lent first start**, linked (`Link.lean`'s `wp_Start` with `wp_startL` for `wp_start`): for every lent
 mode `L`, at the mode's facts `SrvLent.startOk` (its ticket's monotonicity, its floor raise and the member guarantee's content). -/
 theorem EtcdServer.wp_StartL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     ∀ L : SrvLent GF, L.startOk →
       EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft := fun L ⟨hmono, hrm, hLA⟩ =>
-  EtcdServer.wp_StartL_of_run (fun γr _ lw => srvLink γr.raft.raft lw) L
+  EtcdServer.wp_StartL_of_run (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) L none
     (EtcdServer.wp_runL_of_batch (fun γr _ lw => srvLink γr.raft.raft lw)
       (fun γr _ lw => snapLink_srvLink γr lw) L hLA (EtcdServer.wp_applyAllBatchL L hmono hrm))
 

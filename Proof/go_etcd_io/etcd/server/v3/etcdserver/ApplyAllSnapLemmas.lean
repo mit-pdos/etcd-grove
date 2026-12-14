@@ -27,6 +27,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapAuthRecover
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRecvOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestPeers
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPr
 
 @[expose] public section
 
@@ -84,6 +85,43 @@ The proofs are the frozen ones with the rest opened and closed by `srvRestRp_ope
 -- (no-mode N3 m5a) `snapRecv_imageR`, the auth-off receive, deleted (the off arm of `applyAll`'s
 -- snapshot case went with h4).
 
+/-- I-L, I-S. Retain the exact rest buckets of the received image, including which
+buckets exist. Use the equality of the two models at the incoming log. -/
+theorem snapshot_rest_at (γr : ReadNames) (d : mvcc.KBReal) (D : backend.Data)
+    (k0 : Nat) (A : List EntryModel)
+    (hr : bkRestAtNAL γr.kv.lt.mt (appliedTableM γr A) γr.kv.c0 γr.raft.raft.boot
+      (γr.raft.pre ++ A) D)
+    (ha : authBucketsAt (kvAuth γr.kv A) (backend.rbData d.P D))
+    (hcatch : restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A) =
+        restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) :
+    restImg γr k0 A (backend.rbData d.P D) := by
+  left
+  constructor
+  · obtain ⟨f, hf, hb⟩ := hr
+    refine ⟨f, hf, fun n hn hna => ?_⟩
+    rw [hcatch, rbData_real_lookup d D n hn]
+    exact hb n hn hna
+  · rw [kvAuth_unmasked] at ha
+    exact ha
+
+/-- I-L, I-S. At a snapshot install, split a fresh counter between the apply
+protocol and the batch lock at the same physical name and stored index. -/
+theorem snapshot_ls_alloc (γr : ReadNames) (k0 : Nat) (A : List EntryModel)
+    (i : w64) (v : GMap GoString backend.BktData)
+    (hi : uint.nat i = A.length) (hr : restImg γr k0 A v) :
+    srvRLogLb (GF := GF) γr.raft A ⊢
+      |==> ∃ γls : GName, monoNatAuthOwn γls (1 : Qp).half (uint.nat i) ∗ srvPr γr k0 γls v := by
+  rw [hi]
+  iintro #HA
+  imod (lsOwn_alloc (GF := GF) A.length) with ⟨%γls, Happly, Hlock⟩
+  imodintro
+  iexists γls
+  iframe Happly
+  iunfold srvPr
+  iexists A
+  iframe HA Hlock
+  ipureintro; exact hr
+
 /-- **`snapRecv_imageOn` inside the window** (R2d'a task 4): at an image `r0` with the model's ids. -/
 theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i ai : w64)
     (D : backend.Data) (d : mvcc.KBReal) (A : List EntryModel) (x : apply.ApplyKV) (cl : Loc)
@@ -103,6 +141,9 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
       membership.isRaftCluster cl ={⊤}=∗
       kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ srvRestRpM E γr A r0 ∗
       ∃ (A' : List EntryModel) (u : Bool), srvRLogLb γr.raft A' ∗
+        ⌜restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A') =
+          restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')⌝ ∗
+        ⌜restImg γr k0 A' (backend.rbData d.P D)⌝ ∗
         ⌜SnapImageFactsOn γr d D cl i A A'
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem⌝ ∗
         -- (k0, ledger 2026-12-12, (a′); until then B6′, `r0`'s by id and peer URLs) the image's members' peer URLs the
@@ -264,6 +305,13 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     himg := clusterImageOk_of_NAL d _ hrest' Himg
     hA' := ⟨restModel_bk_of_NAL d hrest', rfl⟩
     hclaim := hclaimI }
+  ihave %hcatch := restModelAt_catch_inv γr k0 A' (by rw [hc0, hai0]; omega)
+    (by simpa only [hpre0, List.nil_append] using hbl) $$ [HrI HA']
+  · iframe HrI HA'
+  isplitr
+  · ipureintro; exact hcatch
+  isplitr
+  · ipureintro; exact snapshot_rest_at γr d D k0 A' hrest' hfacts.hauthI hcatch
   isplitr
   · ipureintro; exact hfacts
   isplitr

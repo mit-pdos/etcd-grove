@@ -1791,11 +1791,13 @@ theorem auth_store_new_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         ⌜(stl.revision ≠ 0 ∧ hs' = hs) ∨ (stl.revision = 0 ∧ hs' = hs ++ [auth.bump stl])⌝ ∗
         ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
           auth.enabledRd stp (.on γa) ∗ auth.cacheRd stp (.on γa) ∗ auth.beRd stp R (.on γa)) }} := by
-  iintro %Φ Hpre HΦ
+  iintro %Φ ⟨H1, H2, H3, H4, H5, H6, H7, Hrest⟩ HΦ
+  ihave #HRb0 := auth.saveRevRb0_true (GF := GF) (.on γa)
   iapply (auth.newAuthStore_on zap.Logger.wp_Warn zap.Int'.wp_proof auth.authStore.wp_Revision
     auth.authStore.wp_commitRevision auth.authStore.wp_setupMetricsReporter
     auth.authStore.wp_refreshRangePermCache lg ab tp cost bi γa γc R P f T Wb A Pre Q Post hs stl hlast
-    hfit hempty (Int.toNat sync.rwmutex.actualMaxReaders) (Nat.le_refl _)) $$ Hpre
+    hfit hempty (Int.toNat sync.rwmutex.actualMaxReaders) (Nat.le_refl _)) $$ [H1 H2 H3 H4 H5 H6 H7 Hrest]
+  · iframe H1 H2 H3 H4 H5 H6 H7 HRb0 Hrest
   iintro !> %st ⟨%stp, %hs', %Heq, Hinv, Hw, Ha, Hp, Ho, %Hh, -, -, Hr⟩
   iapply HΦ
   iexists stp, hs'
@@ -1868,6 +1870,69 @@ longer `isValidSimpleToken`'s spec for any context, `auth.ValidSpec`, which was 
 of the auth plan"). -/
 theorem srv_auth_tp_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : authSrvTPAt (GF := GF) (hG := hG) true :=
   authSrvTPAt_on auth.wp_NewTokenProviderAt zap.Logger.wp_Debug zap.String.wp_proof
+    auth.tokenSimple.wp_genTokenPrefix
+    zap.Logger.wp_Warn zap.Int'.wp_proof auth.authStore.wp_Revision auth.authStore.wp_commitRevision
+    auth.authStore.wp_setupMetricsReporter auth.authStore.wp_refreshRangePermCache
+    auth.authStore.wp_AuthInfoFromCtx auth_admin_permitted_lbO
+    auth.authStore.wp_AuthInfoFromTLS auth.authStore.wp_IsPutPermitted auth.authStore.wp_IsRangePermitted
+    auth.authStore.wp_IsDeleteRangePermitted auth.authStore.wp_IsAdminPermitted
+    auth.authStore.wp_IsAuthEnabled auth_put_permitted_latest auth_range_permitted_latest
+    auth_delete_range_permitted_latest auth_admin_permitted_latest auth_range_permitted_lb
+    auth_range_permitted_lbR auth_enabled_lb auth_revision_lb auth_admin_permitted_lb auth_put_permitted_lb
+    (auth.authStore.AuthEnable.wp_tieB auth.authStore.wp_refreshRangePermCache
+      auth.authStore.wp_setRevision auth.wp_hasRootRole zap.Logger.wp_Info)
+    (auth.authStore.UserAdd.wp_tieSureB auth.authStore.wp_commitRevision
+      auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String
+      zap.Logger.wp_Info)
+    (auth.authStore.RoleAdd.wp_tieB auth.authStore.wp_commitRevision zap.wp_String
+      zap.Logger.wp_Info)
+    (auth.authStore.UserGrantRole.wp_tieB auth.authStore.wp_commitRevision
+      auth.authStore.wp_refreshRangePermCache zap.wp_String zap.wp_Strings zap.Logger.wp_Warn
+      zap.Logger.wp_Info)
+    (auth.authStore.RoleGrantPermission.wp_tieB auth.authStore.wp_commitRevision
+      auth.authStore.wp_refreshRangePermCache auth.wp_isValidPermissionRange zap.wp_String
+      zap.wp_ByteString zap.Logger.wp_Info)
+    (auth.authStore.Authenticate.wp_tieB auth.authStore.wp_IsAuthEnabled auth.authStore.wp_Revision
+      auth.wp_redactToken zap.wp_String zap.Logger.wp_Check zapcore.CheckedEntry.wp_Write)
+    (auth.authStore.AuthDisable.wp_tieB auth.authStore.wp_commitRevision zap.Logger.wp_Info)
+    (auth.authStore.UserDelete.wp_tieB auth.authStore.wp_commitRevision
+      auth.authStore.wp_refreshRangePermCache zap.wp_String zap.wp_Strings zap.Logger.wp_Error
+      zap.Logger.wp_Info)
+    (auth.authStore.UserChangePassword.wp_tieB auth.authStore.wp_commitRevision
+      auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String
+      zap.wp_Strings zap.Logger.wp_Info)
+    (auth.authStore.UserRevokeRole.wp_tieB auth.authStore.wp_commitRevision
+      auth.authStore.wp_refreshRangePermCache zap.wp_String zap.wp_Strings zap.Logger.wp_Error
+      zap.Logger.wp_Info)
+    (auth.authStore.RoleDelete.wp_tieB auth.authStore.wp_commitRevision
+      auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Error zap.Logger.wp_Info)
+    (auth.authStore.RoleRevokePermission.wp_tieB auth.authStore.wp_commitRevision
+      auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Info)
+    auth.authStore.wp_CheckPassword auth.authStore.wp_GenTokenPrefix
+    schema.authBatchTx.wp_Lock schema.authBatchTx.wp_Unlock schema.authBatchTx.wp_UnsafePutUser
+    schema.authBatchTx.wp_UnsafeDeleteUser schema.authBatchTx.wp_UnsafePutRole
+    schema.authBatchTx.wp_UnsafeDeleteRole schema.authBatchTx.wp_UnsafeSaveAuthEnabled
+    schema.authBatchTx.wp_UnsafeSaveAuthRevision schema.authBatchTx.wp_UnsafeGetUser
+    schema.authBatchTx.wp_UnsafeGetRole schema.authBatchTx.wp_UnsafeReadAuthEnabled
+    schema.authBatchTx.wp_UnsafeReadAuthRevision schema.authBatchTx.wp_UnsafeGetAllUsers
+    schema.authBackend.wp_BatchTx schema.authBackend.wp_ForceCommit schema.authBackend.wp_GetUser
+    schema.authBackend.wp_GetRole schema.authBackend.wp_GetAllUsers schema.authBackend.wp_GetAllRoles
+    backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_ReadTx
+    backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange
+    backend.readTx.wp_UnsafeForEach backend.batchTxBuffered.wp_LockInsideApply
+    backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_Commit backend.batchTxBuffered.wp_UnsafePut
+    backend.batchTxBuffered.wp_UnsafeDelete backend.batchTxBuffered.wp_UnsafeRange
+    backend.batchTxBuffered.wp_UnsafeForEach schema.bucket.wp_ID schema.bucket.wp_Name
+    schema.bucket.wp_IsSafeRangeBucket schema.authBackend.wp_ReadTx schema.authReadTx.wp_RLock
+    schema.authReadTx.wp_RUnlock schema.authReadTx.wp_UnsafeGetUser schema.authReadTx.wp_UnsafeGetRole
+    schema.authReadTx.wp_UnsafeReadAuthEnabled schema.authReadTx.wp_UnsafeReadAuthRevision
+    schema.authReadTx.wp_UnsafeGetAllUsers schema.authBackend.wp_CreateAuthBuckets
+    backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket
+
+/-- **`srv_auth_tp_on` at the lock's `Pr`** (D67 lead 22; ledger 2026-12-13): the kit `authStoreKitP`, whose
+`NewAuthStore` triple holds at any `Pr` its writes keep (`authKitWin`). -/
+theorem srv_auth_tp_onP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : authSrvTPAtP (GF := GF) (hG := hG) true :=
+  authSrvTPAtP_on auth.wp_NewTokenProviderAt zap.Logger.wp_Debug zap.String.wp_proof
     auth.tokenSimple.wp_genTokenPrefix
     zap.Logger.wp_Warn zap.Int'.wp_proof auth.authStore.wp_Revision auth.authStore.wp_commitRevision
     auth.authStore.wp_setupMetricsReporter auth.authStore.wp_refreshRangePermCache

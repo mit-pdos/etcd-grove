@@ -133,9 +133,11 @@ theorem auth.authStore.AuthDisable.wp_tieB
   ihave #Hcap1 := Hcap
   ihave #Hcn := capNextM_step M hs (authDisableF true) st0 (bump { st0 with enabled := false }) Hl0
     (by rw [hstep]; try simp_all) $$ Hcap1
-  wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw { st0 with enabled := false } Post hs st0 BL)
+  wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw { st0 with enabled := false } Post hs st0 BL (fun _ _ => iprop(True)))
     $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-  · ipureintro
+  · isplitr
+    · iapply saveRevRb_true
+    ipureintro
     exact ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_enabled _ _ (Hpk st0 Hl0 h1 h2), Hoff⟩
   have Hl1 := histLast_after M hs { st0 with enabled := false } rev (fun _ => rfl) Hrev
   imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩

@@ -1411,17 +1411,18 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
     (hP : ciKeys P) (st : BSess) (s : ApplyState) (hps : s.pending = false) (Lk : TLink GF := TLink.triv)
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true)
-    (Pb : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    (Pb : GMap GoString BktData → IProp GF := fun _ => iprop(True))
+    (qo : Option Qp := none) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
       isBackend γ P W Pk b Pb ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
-      {{ batchLocked γ P b st ∗ batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q) ∗ applyThread γA s ∗
+      {{ batchLocked γ P b st ∗ batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q) ∗ applyThreadOpt γA qo s ∗
           ⌜hookPre P st⌝ }}
         (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeSave"))
           (Val #(interface.mkOk (go.GoType.PointerType batchTxBuffered.ty) #t)))
       {{ RET #(); ∃ (st' : BSess) (ui ut ur : Bool), batchLocked γ P b st' ∗
-          batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q) ∗ freezeY γA s ∗ ⌜hookRun P st st' ui ut ur ∧ storage.saveAtZero st st'⌝ }} := by
+          batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q) ∗ freezeYOpt γA qo s ∗ ⌜hookRun P st st' ui ut ur ∧ storage.saveAtZero st st'⌝ }} := by
   apply texan_of_strong _ _ _ _ _ (by rfl)
   iintro ⟨#Hpkg, #Hsch, #Hcpkg, #Hb, #Ht, #Hci, #Htp, #Hinv⟩ %Φ ⟨Hl, Hbl, Hst, %Hpre⟩ HΦ
   iunfold batchLockInv at Hbl
@@ -1443,14 +1444,14 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
     isplitr; · itrivial
     isplitr; · itrivial
     ipureintro; exact ⟨Hmm, by trivial, by trivial, hookRun_refl P st, fun _ _ _ => True.intro⟩
-  imod applyRegd_of_thread (Rw := Rw) γA s Lk $$ Hinv Hst with ⟨Hst, #Hrg⟩
+  imod applyRegd_of_threadOpt (Rw := Rw) γA qo s Lk $$ Hinv Hst with ⟨Hst, #Hrg⟩
   imod regd_mt_ge (Rw := Rw) γA mm.1 Lk $$ Hinv Hrg Hmt with ⟨Hmt, %Hge⟩
   iapply wp_fupd
   iapply (hSave ci γA.ci (srvCIP cl γA.reg γA.dn) (btIface t) (hookTM γ P b st γi γt γr) (token γi) (token γt)
     (token γr) mm (metaRaftTermOf st.S)) $$
     [HTM Hti Htt Htr] [Hmt Hpend Hst HΦ HIr Hck]
   · iframe Hcpkg Hci HTM Hti Htt Htr
-  iapply (commit_freeze_au (Rw := Rw) (Lk := Lk) γA mm s _ hps) $$ Hinv Hmt Hpend Hst
+  iapply (commit_freeze_auOpt (Rw := Rw) (Lk := Lk) γA qo mm s _ hps) $$ Hinv Hmt Hpend Hst
   iintro %k %s' %Hmono %Hok Hmt Hpend #Hwd HY
   isplitr
   · ipureintro; exact Hmono
@@ -1495,17 +1496,18 @@ theorem ci_saveFreeze (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG :=
     (γA : ApplyNames) (ci : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc)
     (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState) (hps : s.pending = false) (Lk : TLink GF := TLink.triv)
     (Q : w64 → IProp GF := fun _ => iprop(True))
-    (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true) :
+    (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true)
+    (qo : Option Qp := none) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
       isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       storage.saveReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q)) b t
-        ⟨go.GoType.PointerType consistentIndex.ty, #ci⟩ (applyThread γA s) (freezeY γA s) := by
+        ⟨go.GoType.PointerType consistentIndex.ty, #ci⟩ (applyThreadOpt γA qo s) (freezeYOpt γA qo s) := by
   iintro #H
   unfold storage.saveReq
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, Hbl, Hst, -, %Hpre, Hpay⟩ HΦ
-  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s hps)
+  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s hps (qo := qo))
     $$ H [Hl Hbl Hst]
   · iframe Hl Hbl Hst; ipureintro; exact Hpre
   iintro !> ⟨%st', %ui, %ut, %ur, Hl, Hbl, HY, %Hr⟩

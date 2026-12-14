@@ -974,8 +974,8 @@ with the backend's owner share (`applyBackend`), as `wp_ci_get` takes them, and 
 returns there (`ciEff γ st.k`; C1's A2, 2026-10-28); the environment's `E.ciC`. (keepfix (c) step 1,
 2026-11-28) With the apply thread's mirror of the raft term field, which `wp_ci_get` takes and gives back. -/
 def srvCiC (γ : ApplyNames) (ci : Loc) (C : IProp GF) (x : w64) : Prop :=
-  ∃ (st : ApplyState) (b : GoInterface) (rt : w64),
-    C = iprop(applyThread γ st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt) ∧ st.pending = false ∧
+  ∃ (q : Qp) (st : ApplyState) (b : GoInterface) (rt : w64),
+    C = iprop(applyThreadQ γ q st ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt) ∧ st.pending = false ∧
       stLoaded γ st = st ∧ x = ciEff γ st.k
 
 /-- The real backend `be` as the server's `s.be` holds it. -/
@@ -1334,7 +1334,9 @@ witness `E.NxT` is the chain's `E.Nx` (the default). (d6 round (B) B2, layer C) 
 store's state an eighth (the freed eighth the server's link's), and the target witness the server's (`srvNxT` at the raft
 names `γr` and the late slot `γw`). (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) The
 lease-primary resource `E.LR` the server's (`srvLpFix`). (k0, ledger 2026-12-12, (a′)) The cluster's objects at
-the lock's URL map of the boot members (`memUrls (memBoot γr.boot)`, `srvObjsOn`'s `U`). -/
+the lock's URL map of the boot members (`memUrls (memBoot γr.boot)`, `srvObjsOn`'s `U`). (I-R; G1, D67 lead 21,
+codex-1 #92 7682774174) The write right unissued (`E.RW = False`; until then `srvRestRWH γB H`): no request the
+server admits takes it (`rqOk`, `adminAdmitted`). -/
 def srvEnvOk (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) (γr : SrvRaft)
     (γw : GName) : Prop :=
   E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧
@@ -1342,7 +1344,7 @@ def srvEnvOk (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (E : apply.A
       -- (I-R; D67 layers 4b+3c, lead 9) at the names' lent-read mode no admin request is ever applied (the KV names'
       -- `au = false`; the boot's `rd = !au`, stage 1: `au = false`, so `rd = true`)
       (γ.rd = true → γk.au = false)) ∧
-    ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = srvRestRWH γB H ∧
+    ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = iprop(False) ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
         H = srvObjsOn al st lp cl B.be (membership.memUrls (memBoot γr.boot)) ∧ B.P.has mvcc.membersBI ∧ srvLpFix s γk E
 
@@ -1390,7 +1392,9 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
       E.γok = B.γB.okf ∧
       -- (I-L; D67 layer 4, ledger 472857eec67) the physical names' backend is the server's: the apply thread's meta
       -- reader (`applyMeta`) and the post-lock hook's lent read are at the server's backend's names and parameters
-      γ.ph.bn = B.γB ∧ γ.ph.bP = B.P⌝ ∗
+      γ.ph.bn = B.γB ∧ γ.ph.bP = B.P ∧
+      -- I-L. The cluster close uses this generation's installed writer, including after a swap.
+      E.PrB = fun _ => PrW⌝ ∗
     structFieldRef EtcdServer go!"beHooks" s ↦□ bh ∗
     storage.isBackendHooks bh
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩
@@ -1405,6 +1409,33 @@ instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Clu
     (Pf : backend.Data → IProp GF) (PrW : GMap GoString backend.BktData → IProp GF) :
     Persistent (srvBeHooked (GF := GF) s γ ci cl E Pf PrW) := by
   unfold srvBeHooked; infer_instance
+
+/-- I-L. The cluster dispatch reads the same writer as the current backend hook. -/
+theorem srvBeHooked_prB {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E : apply.AEnv GF}
+    {Pf : backend.Data → IProp GF} {PrW : GMap GoString backend.BktData → IProp GF} :
+    srvBeHooked (GF := GF) s γ ci cl E Pf PrW ⊢ ⌜E.PrB = fun _ => PrW⌝ := by
+  iunfold srvBeHooked
+  iintro ⟨%B, %bh, %lgh, %gx, %hp, -⟩
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, hpr⟩ := hp
+  ipureintro; exact hpr
+
+/-- I-L. (D67 lead 25, codex-1 #92 7686115785) **`srvBeHooked` at some installed write protocol `PrW`**: what the
+uber applier's lease-primary context (`srvLpCtx`) keeps, so that a server whose backend is at its installed `srvPr`
+and one at the default `True` give the same context; its consumer (`srv_lpOk`) is generic over `PrW`. -/
+def srvBeHookedAny (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) : IProp GF :=
+  iprop(∃ PrW : GMap GoString backend.BktData → IProp GF, srvBeHooked s γ ci cl E (PrW := PrW))
+
+instance srvBeHookedAny_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
+    Persistent (srvBeHookedAny (GF := GF) s γ ci cl E) := by
+  unfold srvBeHookedAny; infer_instance
+
+theorem srvBeHookedAny_of {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E : apply.AEnv GF}
+    {PrW : GMap GoString backend.BktData → IProp GF} :
+    srvBeHooked (GF := GF) s γ ci cl E (PrW := PrW) ⊢ srvBeHookedAny s γ ci cl E := by
+  iintro #H
+  iunfold srvBeHookedAny
+  iexists PrW
+  iexact H
 
 /-- **The current backend's open-token names are the protocol's** (2026-11-29, the meta-read fix):
 what a `Close` of the backend needs to take the meta reader's share back (`applyMeta_share`). -/
@@ -2620,24 +2651,26 @@ hook's run from its contract, at the names' mode**, for a caller holding the bat
 `γ.rd = true` the run lends the batch lock holder's read (`BL = apply.bkRd d`), which the contract takes at `b`'s
 location (`b = srvBeIface d.be`) and the physical names' backend (4a's pins `γ.ph.bn = d.γB`, `γ.ph.bP = d.P`); at
 `γ.rd = false` the contract lends nothing and the run frames any `BL` through. -/
-theorem hookSpec_run (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (lw : GName) (f : GoFunc)
+theorem hookSpec_runOpt (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (lw : GName) (f : GoFunc)
     (d : mvcc.KBReal) (st : ApplyState) (i t rt : w64) (b : GoInterface) (U : IProp GF)
     (BL : Loc → backend.RView → IProp GF) (hf : f ≠ func.nil)
-    (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d) :
+    (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d)
+    (qo : Option Qp) :
     hookSpec γ ci cl TM lw #f ⊢
       mvcc.api.hookRun (batchLockInv γ TM) f
-        iprop(applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+        iprop(applyThreadOpt γ qo st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
           ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
             uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ srvCITriple0 cl i t rt ∗ U)
-        iprop(hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
+        iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := i, pending := true } ∗
           ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ U)
         BL := by
+  simp only [applyThreadOpt_eq_Q]
   cases hr : γ.rd
   · iintro #Hhook
     iapply mvcc.api.hookRun_lend
     iapply (mvcc.api.hookRun_of_triple _ _ _ _ _ hf)
     iunfold hookSpec at Hhook
-    ihave #Hh := Hhook $$ %st %i %t %rt %b %Loc.null %Loc.null %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
+    ihave #Hh := Hhook $$ %(qo.getD (1 : Qp).half) %st %i %t %rt %b %Loc.null %Loc.null %((∅ : backend.Data), (⟨∅, W64 0⟩ : backend.RBuf))
     rw [rdHeld_false γ γ.ph.bn γ.ph.bP Loc.null Loc.null _ hr]
     imodintro
     iintro %Φ !> ⟨HP, Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩ HΦ
@@ -2658,7 +2691,7 @@ theorem hookSpec_run (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI �
     iintro #Hhook
     iunfold hookSpec at Hhook
     iintro !> %rtx %rv %Φ !> ⟨HP, ⟨Hst, Happ, Hrtm, Hbe, Hl, %Hf, #Hct, Hu⟩, Hbl⟩ HΦ
-    ihave #Hh := Hhook $$ %st %i %t %rt %b %d.be %rtx %rv
+    ihave #Hh := Hhook $$ %(qo.getD (1 : Qp).half) %st %i %t %rt %b %d.be %rtx %rv
     rw [rdHeld_true γ γ.ph.bn γ.ph.bP d.be rtx rv hr, hn, hp]
     iapply Hh $$ [HP Hst Happ Hrtm Hbe Hl Hbl] [Hu HΦ]
     · iframe HP Hst Happ Hrtm Hbe Hl Hct Hbl
@@ -2667,6 +2700,21 @@ theorem hookSpec_run (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI �
     iintro ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, Hbl⟩
     iapply HΦ
     iframe Hdone Hst Happ Hrtm Hbe Hl Hu Hbl
+
+/-- `hookSpec_runOpt` at the default share. -/
+theorem hookSpec_run (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (lw : GName) (f : GoFunc)
+    (d : mvcc.KBReal) (st : ApplyState) (i t rt : w64) (b : GoInterface) (U : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) (hf : f ≠ func.nil)
+    (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d) :
+    hookSpec γ ci cl TM lw #f ⊢
+      mvcc.api.hookRun (batchLockInv γ TM) f
+        iprop(applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+          ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
+            uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ srvCITriple0 cl i t rt ∗ U)
+        iprop(hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ U)
+        BL :=
+  hookSpec_runOpt γ ci cl TM lw f d st i t rt b U BL hf hrd none
 
 end defs_lc
 

@@ -107,10 +107,13 @@ instance alarmApplyOk_persistent (a : Loc) : Persistent (alarmApplyOk (GF := GF)
 /-- **The auth store `stl`'s apply contract on whichever backend it is on, in the auth mode
 `M`** (the auth plan's E2i, 2026-10-26; until then in the mode `off` only, `authApplyOk`): with
 the store's verdicts in the mode `M`; the real store in the mode `on γa` meets it (`authApplyOkM_on`,
-`AuthApplyOn.lean`; its admin clauses vacuous there, `apply.adminAdmitted`). -/
+`AuthApplyOn.lean`; its admin clauses vacuous there, `apply.adminAdmitted`). (I-L; G1, D67 lead 20) At a backend of any
+batch-lock `Pr`: the clauses that write are the admin ones, vacuous, so the real store's contract reads nothing of the
+backend (`authApplyOkM_on` drops it), and the server's backend at its installed `Pr` (`srvPr`) is one. -/
 def authApplyOkM (M : auth.AuthMode) (stl : Loc) (RD : IProp GF) : IProp GF :=
-  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
-    backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
+  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF)
+      (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ rwLens RW iprop(srvRestRW d.γB ∗ authBeOn stl d.be) -∗
     apply.isAuthStore (auth.authIface stl) (fun _ => Pk) f (srvBkTie d) RD M RW)
 
@@ -119,8 +122,9 @@ def authApplyOkM (M : auth.AuthMode) (stl : Loc) (RD : IProp GF) : IProp GF :=
 `alarmApplyOk`, its writes pinned to the backend by the user's half of `st.be` (`authBeOn`); its
 admin clauses vacuous (`apply.adminAdmitted`, #89 step 1d.0, 2026-12-05). -/
 def authApplyOk (stl : Loc) (RD : IProp GF) : IProp GF :=
-  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
-    backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
+  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF)
+      (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ rwLens RW iprop(srvRestRW d.γB ∗ authBeOn stl d.be) -∗
     apply.isAuthStore (auth.authIface stl) (fun _ => Pk) f (srvBkTie d) RD .off RW)
 
@@ -280,17 +284,22 @@ until then the whole `srvRestRW`, which now holds the auth buckets idle and deco
 only them (`SetDowngradeInfo`, `cluster`). -/
 -- (cluster-writers, 2026-12-08) its wand takes the two cluster buckets in the backend's table, as
 -- `clusterApplyRest`'s (the savers' `UnsafePut`s; `notes/specs-only/ledger.md`)
+-- (I-L; D67 lead 24) at the backend contract's `Pr`, any: the `SetVersion`/`UpdateAttributes` rows spend the installed
+-- writer's close (`rbCloseS` at `Pr`), `SetDowngradeInfo`'s the write right's update (ledger 2026-12-13)
 -- (k0, (a′), 2026-12-12) the lenses at the cluster's lock's URL map `U`, any (`clusterBeOnU`, `srvObjsOn`'s): the rows
 -- keep the lock's `U` (the version slot's share given back at its own lock)
 def clusterApplyOk (c : Loc) : IProp GF :=
   iprop(□ ∀ (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
-      (RO : apply.RestM → IProp GF) (RW : IProp GF) (U : w64 → Option (List GoString)),
-    backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
+      (RO : apply.RestM → IProp GF) (RW : IProp GF) (U : w64 → Option (List GoString))
+      (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
     (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗
     roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
     rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOnU c d.be U) -∗
-    apply.isCluster c (fun _ => Pk) f (srvBkTie d) RO RW)
+    -- (I-L; D67 lead 24) the write right's saves update `Pr` (`True` at `Pr := True`, vacuous at `RW := False`)
+    □ (RW -∗ RW ∗ □ ∀ (S : GoString → Prop) (bk bk' : GMap GoString backend.BktData), backend.rbUpdS Pr S bk bk') -∗
+    apply.isCluster c (fun _ => Pk) f (srvBkTie d) RO RW (fun _ => Pr))
 
 instance clusterApplyOk_persistent (c : Loc) : Persistent (clusterApplyOk (GF := GF) c) := by
   unfold clusterApplyOk; infer_instance
@@ -305,13 +314,16 @@ and `bootOkR`'s trusted clause `Hisc`, the rows `isClusterRest` keeps: `SetVersi
 and the `versionChanged` field nil or a notifier (`SetVersion`'s `Notify`). -/
 def clusterApplyRest (c : Loc) : IProp GF :=
   iprop(⌜c ≠ null⌝ ∗ □ ∀ (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
-      (RO : apply.RestM → IProp GF) (RW : IProp GF) (U : w64 → Option (List GoString)),
-    backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
+      (RO : apply.RestM → IProp GF) (RW : IProp GF) (U : w64 → Option (List GoString))
+      (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
     (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n ∗ (⌜n = null⌝ ∨ isNotifier n)) -∗
     roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
     rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOnU c d.be U) -∗
-    apply.isClusterRest c (fun _ => Pk) f (srvBkTie d) RO RW)
+    -- (I-L; D67 lead 24) the write right's saves update `Pr` (`True` at `Pr := True`, vacuous at `RW := False`)
+    □ (RW -∗ RW ∗ □ ∀ (S : GoString → Prop) (bk bk' : GMap GoString backend.BktData), backend.rbUpdS Pr S bk bk') -∗
+    apply.isClusterRest c (fun _ => Pk) f (srvBkTie d) RO RW (fun _ => Pr))
 
 instance clusterApplyRest_persistent (c : Loc) : Persistent (clusterApplyRest (GF := GF) c) := by
   unfold clusterApplyRest; infer_instance
@@ -556,7 +568,7 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
     srvSnapRO s ci E γr γt ∗ srvAlarmStoreAddr s ↦□ al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
       srvLessorAddr s ↦□ lease.lessorIface lp ∗ srvClusterAddr s ↦□ cl ⊢
     srvSnapRO s ci E' γr γt := by
-  obtain ⟨-, b, P, f, c, RO, RW, γl, γk, γo, rfl⟩ := hb
+  obtain ⟨-, b, P, f, c, RO, RW, γl, γk, γo, PB, rfl⟩ := hb
   iintro ⟨#H, #Hal, #Hau, #Hle, #Hcl⟩
   iunfold srvSnapRO at H
   icases H with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al0, %ast0, %lp0, %cl0, %ps, %dir, %d0,
@@ -583,12 +595,12 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
   · ipureintro
     refine ⟨hkb', hdbo, hmm, hbuq, hsl, hdir, hsop, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
       hRO, hrb, hdd, hnf⟩ <;> rw [hP] <;> assumption
-  have e5 : (E.onBe b P f c RO RW γl γk γo).authMode = E.authMode := rfl
-  have e6 : (E.onBe b P f c RO RW γl γk γo).RD = E.RD := rfl
-  have e7 : (E.onBe b P f c RO RW γl γk γo).γ = E.γ := rfl
-  have e8 : (E.onBe b P f c RO RW γl γk γo).kv = E.kv := rfl
-  have e9 : (E.onBe b P f c RO RW γl γk γo).lm = E.lm := rfl
-  have e10 : (E.onBe b P f c RO RW γl γk γo).mt = E.mt := rfl
+  have e5 : (E.onBe b P f c RO RW γl γk γo PB).authMode = E.authMode := rfl
+  have e6 : (E.onBe b P f c RO RW γl γk γo PB).RD = E.RD := rfl
+  have e7 : (E.onBe b P f c RO RW γl γk γo PB).γ = E.γ := rfl
+  have e8 : (E.onBe b P f c RO RW γl γk γo PB).kv = E.kv := rfl
+  have e9 : (E.onBe b P f c RO RW γl γk γo PB).lm = E.lm := rfl
+  have e10 : (E.onBe b P f c RO RW γl γk γo PB).mt = E.mt := rfl
   rw [e5, e6, e7, e8, e9, e10, hP]
   iframe #
 

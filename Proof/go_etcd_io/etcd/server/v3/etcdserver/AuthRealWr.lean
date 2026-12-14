@@ -1187,17 +1187,18 @@ def rbWr (v : GMap GoString BktData) : GoString × GoString × Option GoString �
   | (n, k, none) => mvcc.rbDel v n k
 
 /-- **The realization's per-write right** at the backend's `Pr` (D11 (b) stage (2), the (A′) instance; invariant
-served: **I-L**): from `Pr` at any view, `Pr` at that view after the write. One-shot: the write clause spends it under
+served: **I-L**): from `Pr` at any view whose `auth` bucket holds the lock token's state `st` (D67 lead 22: the
+realization knows that much of the session's view, `LkOk.view`), `Pr` at that view after the write. One-shot: the write clause spends it under
 the batch lock, at the session's view (`lk_put`, `lk_putA`, `lk_del`). At the default `Pr`, `RbA_Pr_true`. -/
-def RbA_Pr (Pr : GMap GoString BktData → IProp GF) (w : auth.AuthWr) : IProp GF :=
-  iprop(∀ v0, Pr v0 ={⊤}=∗ Pr (rbWr v0 (authWrRb w)))
+def RbA_Pr (Pr : GMap GoString BktData → IProp GF) (st : auth.AuthState) (w : auth.AuthWr) : IProp GF :=
+  iprop(∀ v0, ⌜authAt st (bktOf v0 go!"auth")⌝ -∗ Pr v0 ={⊤}=∗ Pr (rbWr v0 (authWrRb w)))
 
-theorem RbA_Pr_true : ∀ w : auth.AuthWr,
-    (fun _ => iprop(True)) w ⊢ RbA_Pr (GF := GF) (fun _ => iprop(True)) w := by
-  intro w
+theorem RbA_Pr_true : ∀ (st : auth.AuthState) (w : auth.AuthWr),
+    (fun _ _ => iprop(True)) st w ⊢ RbA_Pr (GF := GF) (fun _ => iprop(True)) st w := by
+  intro st w
   iintro -
   iunfold RbA_Pr
-  iintro %v0 -
+  iintro %v0 %_ -
   imodintro; itrivial
 
 /-- A put into a tracked bucket, on the tracked view, is `rbWr`'s. -/
@@ -1323,7 +1324,7 @@ theorem lk_put (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := h
       ∀ (bk : GoInterface) (key val : GoSlice),
         {{ isBucket bk bi ∗ key ↦*□ kb ∗ val ↦*□ vb ∗ lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗
             bkSw γ (1 : Qp).half w ∗
-            RbA_Pr Pr wr }}
+            RbA_Pr Pr st wr }}
           (App (App (App (Val #(methods (btIface t).ty go!"UnsafePut" (btIface t).v)) (Val #bk)) (Val #key))
             (Val #val))
         {{ RET #(); lkT γ d q0 W Pk Hk Pr st' X ∗ bkSw γ (1 : Qp).half w' }} := by
@@ -1333,7 +1334,10 @@ theorem lk_put (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := h
   iunfold lkR at HR
   icases HR with ⟨%x, %w0, %k, Hrp, Hx, Hsw0, Hq, HW, HPk, HHk, HX, HPr, Hrk, %Hok⟩
   iunfold RbA_Pr at HU
-  imod HU $$ %(rbData d.P bs.S) HPr with HPr
+  imod HU $$ %(rbData d.P bs.S) [] HPr with HPr
+  · ipureintro
+    rw [bktOf_rbData d.P bs.S go!"auth" (rb_auth d _ (by simp [authBktL]))]
+    exact Hok.view.1
   iunfold bkSw at Hsw Hsw0
   icombine Hsw Hsw0 gives %Hwe
   have hww : w = w0 := encW_sess Hwe.2
@@ -1385,7 +1389,7 @@ theorem lk_putA (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := 
       isBackend d.γB d.P W Pk d.be Pr ∗ bF go!"batchTx" d.be ↦□ t ⊢
       ∀ (bk : GoInterface) (key val : GoSlice),
         {{ isBucket bk bi ∗ key ↦*□ kb ∗ val ↦*□ vb ∗ lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗
-            RbA_Pr Pr wr }}
+            RbA_Pr Pr st wr }}
           (App (App (App (Val #(methods (btIface t).ty go!"UnsafePut" (btIface t).v)) (Val #bk)) (Val #key))
             (Val #val))
         {{ RET #(); lkT γ d q0 W Pk Hk Pr st' X }} := by
@@ -1395,7 +1399,10 @@ theorem lk_putA (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := 
   iunfold lkR at HR
   icases HR with ⟨%x, %w0, %k, Hrp, Hx, Hsw0, Hq, HW, HPk, HHk, HX, HPr, Hrk, %Hok⟩
   iunfold RbA_Pr at HU
-  imod HU $$ %(rbData d.P bs.S) HPr with HPr
+  imod HU $$ %(rbData d.P bs.S) [] HPr with HPr
+  · ipureintro
+    rw [bktOf_rbData d.P bs.S go!"auth" (rb_auth d _ (by simp [authBktL]))]
+    exact Hok.view.1
   imod lk_receipt hRB d hPw bs st x w0 k Hok $$ [$Hrk $Hr1] with ⟨Hrk, %hpend⟩
   icases (rbPartR_pick d.γB bi.name hbi _).1 $$ Hrp with ⟨Hn, Hrest⟩
   ihave Hrbp := (rbPut_true d.γB d.P bi.name bs.S).2 $$ [Hn]
@@ -1437,7 +1444,7 @@ theorem lk_del (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG 
       isBackend d.γB d.P W Pk d.be Pr ∗ bF go!"batchTx" d.be ↦□ t ⊢
       ∀ (bk : GoInterface) (key : GoSlice),
         {{ isBucket bk bi ∗ key ↦* kb ∗ lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗
-            RbA_Pr Pr wr }}
+            RbA_Pr Pr st wr }}
           (App (App (Val #(methods (btIface t).ty go!"UnsafeDelete" (btIface t).v)) (Val #bk)) (Val #key))
         {{ RET #(); lkT γ d q0 W Pk Hk Pr st' X ∗ bkSw γ (1 : Qp).half w' }} := by
   iintro ⟨#Hpkg, #Hb, #Ht⟩ %bk %key !> %Φ ⟨#Hbk, Hkey, Hlk, Hr1, Hsw, HU⟩ HΦ
@@ -1446,7 +1453,10 @@ theorem lk_del (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG 
   iunfold lkR at HR
   icases HR with ⟨%x, %w0, %k, Hrp, Hx, Hsw0, Hq, HW, HPk, HHk, HX, HPr, Hrk, %Hok⟩
   iunfold RbA_Pr at HU
-  imod HU $$ %(rbData d.P bs.S) HPr with HPr
+  imod HU $$ %(rbData d.P bs.S) [] HPr with HPr
+  · ipureintro
+    rw [bktOf_rbData d.P bs.S go!"auth" (rb_auth d _ (by simp [authBktL]))]
+    exact Hok.view.1
   iunfold bkSw at Hsw Hsw0
   icombine Hsw Hsw0 gives %Hwe
   have hww : w = w0 := encW_sess Hwe.2
@@ -1921,7 +1931,7 @@ theorem real_batchTxLkR
     (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (W Pk Hk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (hPw : d.P.Wf) (hP : schema.authHas d.P)
     (l t lg : Loc) (dq : DFrac) (f : GoFunc) (T : IProp GF)
     (hT : T ⊣⊢ iprop(auth.authWTok γ.γc ∗ Hk))
-    (RbA : auth.AuthWr → IProp GF) (hRbA : ∀ w, RbA w ⊢ RbA_Pr Pr w) :
+    (RbA : auth.AuthState → auth.AuthWr → IProp GF) (hRbA : ∀ st w, RbA st w ⊢ RbA_Pr Pr st w) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend d.γB d.P W Pk d.be Pr ∗ bF go!"batchTx" d.be ↦□ t ∗ realInv γ d s0 q0 ∗
@@ -1951,9 +1961,9 @@ theorem real_batchTxLkR
   -- UnsafePutUser
   isplitr
   · iintro !> %st %X %u %ur %w !> %Φ ⟨Hlk, Hr1, Hsw, Hown, HRb, %Hc⟩ HΦ
-    ihave HRb := hRbA (.putUser ur) $$ HRb
+    ihave HRb := hRbA st (.putUser ur) $$ HRb
     obtain ⟨hw, hs, hk0, hk1, hutf⟩ := Hc
-    wp_apply (hPU l (btIface t) lg u ur iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr (.putUser ur))
+    wp_apply (hPU l (btIface t) lg u ur iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.putUser ur))
         iprop(lkT γ d q0 W Pk Hk Pr (auth.putUserRec st ur) X ∗
           bkSw γ (1 : Qp).half { w with users := .puts }) hutf)
       $$ [$Hp2 $Htx $Hlg $Hown Hlk Hr1 Hsw HRb] as ⟨Hown, Hlk, Hsw⟩
@@ -1969,8 +1979,8 @@ theorem real_batchTxLkR
   -- UnsafeDeleteUser
   isplitr
   · iintro !> %st %X %name %w !> %Φ ⟨Hlk, Hr1, Hsw, HRb, %Hc⟩ HΦ
-    ihave HRb := hRbA (.delUser name) $$ HRb
-    wp_apply (hDU l (btIface t) name iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr (.delUser name))
+    ihave HRb := hRbA st (.delUser name) $$ HRb
+    wp_apply (hDU l (btIface t) name iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.delUser name))
         iprop(lkT γ d q0 W Pk Hk Pr (auth.delUser st name) X ∗ bkSw γ (1 : Qp).half { w with users := .dels }))
       $$ [$Hp2 $Htx Hlk Hr1 Hsw HRb] as ⟨Hlk, Hsw⟩
     · iframe Hlk Hr1 Hsw HRb
@@ -1985,9 +1995,9 @@ theorem real_batchTxLkR
   -- UnsafePutRole
   isplitr
   · iintro !> %st %X %r %rr %ps %w !> %Φ ⟨Hlk, Hr1, Hsw, Hown, HRb, %Hc⟩ HΦ
-    ihave HRb := hRbA (.putRole rr.name rr) $$ HRb
+    ihave HRb := hRbA st (.putRole rr.name rr) $$ HRb
     obtain ⟨hw, hk0, hk1, hp⟩ := Hc
-    wp_apply (hPR l (btIface t) lg r rr iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr (.putRole rr.name rr))
+    wp_apply (hPR l (btIface t) lg r rr iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.putRole rr.name rr))
         iprop(lkT γ d q0 W Pk Hk Pr (auth.putRole st rr.name ps) X ∗
           bkSw γ (1 : Qp).half { w with roles := .puts }))
       $$ [$Hp2 $Htx $Hlg $Hown Hlk Hr1 Hsw HRb] as ⟨Hown, Hlk, Hsw⟩
@@ -2003,8 +2013,8 @@ theorem real_batchTxLkR
   -- UnsafeDeleteRole
   isplitr
   · iintro !> %st %X %name %w !> %Φ ⟨Hlk, Hr1, Hsw, HRb, %Hc⟩ HΦ
-    ihave HRb := hRbA (.delRole name) $$ HRb
-    wp_apply (hDR l (btIface t) name iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr (.delRole name))
+    ihave HRb := hRbA st (.delRole name) $$ HRb
+    wp_apply (hDR l (btIface t) name iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.delRole name))
         iprop(lkT γ d q0 W Pk Hk Pr { st with roles := GMap.delete name st.roles } X ∗
           bkSw γ (1 : Qp).half { w with roles := .dels }))
       $$ [$Hp2 $Htx Hlk Hr1 Hsw HRb] as ⟨Hlk, Hsw⟩
@@ -2020,8 +2030,8 @@ theorem real_batchTxLkR
   -- UnsafeSaveAuthEnabled
   isplitr
   · iintro !> %st %X %b !> %Φ ⟨Hlk, Hr1, HRb⟩ HΦ
-    ihave HRb := hRbA (.saveEnabled b) $$ HRb
-    wp_apply (hSE l (btIface t) b iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ RbA_Pr Pr (.saveEnabled b))
+    ihave HRb := hRbA st (.saveEnabled b) $$ HRb
+    wp_apply (hSE l (btIface t) b iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ RbA_Pr Pr st (.saveEnabled b))
         iprop(lkT γ d q0 W Pk Hk Pr { st with enabled := b } X))
       $$ [$Hp2 $Htx Hlk Hr1 HRb] as Hlk
     · iframe Hlk Hr1 HRb
@@ -2036,8 +2046,8 @@ theorem real_batchTxLkR
   -- UnsafeSaveAuthRevision
   isplitr
   · iintro !> %st %X %rev !> %Φ ⟨Hlk, Hr1, HRb⟩ HΦ
-    ihave HRb := hRbA (.saveRev rev) $$ HRb
-    wp_apply (hSR l (btIface t) rev iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ RbA_Pr Pr (.saveRev rev))
+    ihave HRb := hRbA st (.saveRev rev) $$ HRb
+    wp_apply (hSR l (btIface t) rev iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ RbA_Pr Pr st (.saveRev rev))
         iprop(lkT γ d q0 W Pk Hk Pr { st with revision := uint.nat rev } X))
       $$ [$Hp2 $Htx Hlk Hr1 HRb] as Hlk
     · iframe Hlk Hr1 HRb
@@ -2533,7 +2543,7 @@ theorem real_wbackendOkR
     (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (W Pk Hk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (hPw : d.P.Wf) (hP : schema.authHas d.P)
     (abl lg : Loc) (dq : DFrac) (f : GoFunc) (T : IProp GF)
     (hT : T ⊣⊢ iprop(auth.authWTok γ.γc ∗ Hk))
-    (RbA : auth.AuthWr → IProp GF) (hRbA : ∀ w, RbA w ⊢ RbA_Pr Pr w) :
+    (RbA : auth.AuthState → auth.AuthWr → IProp GF) (hRbA : ∀ st w, RbA st w ⊢ RbA_Pr Pr st w) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend d.γB d.P W Pk d.be Pr ∗ realInv γ d s0 q0 ∗ ablOn abl d.be lg ∗
@@ -2873,10 +2883,28 @@ theorem real_wAtHook
       realInv γ d s0 q0 ⊢ authWAtHook γ.γa d γ.γc := by
   iintro ⟨#Hp1, #Hp2, #Hinv⟩
   iunfold authWAtHook
+  isplitr
+  rotate_left
+  · iintro !> %W %Pk %Pr #Hb
+    iunfold authGetUserAt
+    iintro !> %abl %lg #Habl
+    ihave ⟨#Hgu, -, -⟩ := real_reads3 hRT hRL hRU hURr hFEr hID hName hSafe hGUb hGRb hGAb
+      γ d s0 q0 W Pk hP iprop(emp) abl lg (Pr := Pr) $$ [$Hp1 $Hp2 $Hb $Hinv $Habl]
+    iunfold auth.authGetUserOk
+    iexists (ablIface abl)
+    isplitr
+    · ipureintro; rfl
+    iintro !> %hs %name %Φ !> ⟨HT, Ho⟩ HΦ
+    iapply Hgu $$ %hs %name [HT Ho]
+    · iframe HT Ho
+    inext
+    iintro %u ⟨⟨HT, -⟩, Ho, Hu⟩
+    iapply HΦ
+    iframe HT Ho Hu
   iintro !> %abl' %lg' %W' %Pk' %f' #Habl #Hb #Hpl %-
   icases isBackend_b d.γB d.P W' Pk' d.be $$ Hb with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -, -, -, -, %HPw⟩
   iapply real_wbackendOkR hLk hUn hPU hDU hPR hDR hSE hSR hGU hGR hEn hRev hGA hBTs hFCs hGUb hGRb hGAb hGARs hBT hFC hRT hRL hRU hURr hFEr hLI hUL hCm hUP hDel hUR hFE hID hName hSafe hRB γ d s0 q0 W' Pk' iprop(emp) (fun _ => iprop(True)) HPw hP abl' lg' DFrac.discard f'
-    (auth.authWTok γ.γc) sep_emp.symm (fun _ => iprop(True)) RbA_Pr_true
+    (auth.authWTok γ.γc) sep_emp.symm (fun _ _ => iprop(True)) RbA_Pr_true
   iframe #
   iintro !> - -; iempintro
 
@@ -2922,8 +2950,8 @@ theorem real_wBoot
     (hRB : receiptBound GF ≤ 2 ^ 48)
     (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (W Pk : IProp GF) (hP : schema.authHas d.P) (abl lg : Loc)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
-    (RbA : auth.AuthWr → IProp GF := fun _ => iprop(True))
-    (hRbA : ∀ w, RbA w ⊢ RbA_Pr Pr w := by exact RbA_Pr_true) :
+    (RbA : auth.AuthState → auth.AuthWr → IProp GF := fun _ _ => iprop(True))
+    (hRbA : ∀ st w, RbA st w ⊢ RbA_Pr Pr st w := by exact RbA_Pr_true) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend d.γB d.P W Pk d.be Pr ∗ realInv γ d s0 q0 ∗ ablOn abl d.be lg ⊢

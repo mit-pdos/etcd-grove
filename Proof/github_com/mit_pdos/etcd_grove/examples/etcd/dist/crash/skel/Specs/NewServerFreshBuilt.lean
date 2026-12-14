@@ -22,6 +22,10 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrv
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CommitSaveL
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BatchSyncObs
+public import Proof.go_etcd_io.etcd.server.v3.storage.HooksBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
 
 @[expose] public section
 
@@ -70,16 +74,42 @@ def srvSnapBootF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s ci : Loc) (E : a
     (γA : ApplyNames) : IProp GF :=
   iprop(srvSnapROL Rm s ci E γr ∗ srvSnapResM t s E γA γr.raft.raft.cl)
 
+/-- (I-L, W06) **`applyBuiltNAOn` at split `applyThreadQ γ q`**: identical to `applyBuiltNAOn` with
+`applyThreadQ γ q st₀` in place of `applyThread γ st₀`. -/
+def applyBuiltNAOnQ (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (E : apply.AEnv GF)
+    (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (lw : GName) (q : Qp) : IProp GF :=
+  iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool),
+    applyThreadQ γ q st₀ ∗ ⌜loopOkL γ st₀ ai₀ ∧ c₀ = ciEff γ st₀.k⌝ ∗ applyBackend γ ci b ∗ ⌜srvBeTie E b⌝ ∗
+    ciApplying ci a t ∗
+    ciRaftTerm γ.ci (W64 0) ∗
+    srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗
+    srvBeOwn s E lw ∗ revAuth E x₀.log ∗ srvAuthApplyResB s E srvAuthSt0 ∗
+    (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
+    srvAppliedOwn γr ai₀ ∗ appliedLogAt γr ai₀ x₀.log ∗ kvRun γr ai₀ c₀ [] x₀ ∗ srvRest E γr γr.raft.raft.boot.length [] ∗
+    srvApRes s γr γr.raft.raft.boot.length [] ∗ srvForceSnapAddr s ↦ f ∗ srvTokRights E (ciEff γ st₀.k))
+
+/-- (I-L, W06) **`applyBuiltNAM` parameterized by `qo : Option Qp`**: coincides definitionally with
+`applyBuiltNAM` at `qo = none` and uses `applyBuiltNAOnQ ... q` at `qo = some q`. -/
+abbrev applyBuiltNAMOpt (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
+    (E : apply.AEnv GF) (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (lw : GName)
+    (qo : Option Qp := none) : IProp GF :=
+  match qo with
+  | none => applyBuiltNAM s γ ci b E γr ai₀ c₀ x₀ lw
+  | some q => applyBuiltNAOnQ s γ ci b E γr ai₀ c₀ x₀ lw q
+
 /-- **`srvBuiltGL` with the snapshot rows at the removal facts `Rm`** (`srvSnapBootF`). -/
 def srvBuiltGF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (Own : w64 → IProp GF := fun _ => iprop(True))
     (Cb : Nat → IProp GF := fun _ => iprop(True)) (Hn : IProp GF := iprop(True))
-    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw) : IProp GF :=
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (qo : Option Qp := none) : IProp GF :=
   iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk ∗
     "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
-    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuiltNA s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v) ∗
+    -- (I-L, D67 lead 25) the server's backend at the installed write protocol `PrW`
+    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuiltNA s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v PrW) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuiltM s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuiltNK s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗
@@ -138,7 +168,7 @@ def srvBuiltGF (t : Option Fs.Ino) (Rm : w64 → IProp GF) (s : Loc) (γ : Apply
     "HwgMu" ∷ srvWgMuAddr s ↦ (zero_val sync.RWMutex) ∗
     "Hcomm" ∷ (∃ c : w64, srvCommittedOwn γr c) ∗
     "Hnot" ∷ (∃ x : Loc × NeedNames, ghostVar γr.notifier 1 x) ∗
-    "Happ" ∷ applyBuiltNAM s γ ci b E γr ai₀ c₀ x₀ ρ.lw ∗
+    "Happ" ∷ applyBuiltNAMOpt s γ ci b E γr ai₀ c₀ x₀ ρ.lw qo ∗
     "Hlr" ∷ srvLgReader s ∗
     "Hlrl" ∷ srvLgReader s ∗
     "Hfcr" ∷ (∃ n : Loc, srvFirstCommitAddr s ↦□ n ∗ notifyReader n) ∗
@@ -201,6 +231,31 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [MemStorReg GF]
 
+/-- (I-L; D67 lead 23, codex-1 #92 7681585391) **The open's hook certificate `Hk`, as the installed writer needs it**:
+I-L's certificate of a saved view at its stored index (`ilCert`, at the apply names' opened index) gives `Hk`, and the
+hook's last step keeps it. These are `srvFreezeCert_of`'s inputs about `Hk`; the core adds the running link
+(`lkCertW_writer`) to make `srvFreezeCert`. -/
+def srvHkRow (γA : ApplyNames) (P : backend.BParams) (γr : ReadNames) (k0 : Nat) (Hk : backend.Data → IProp GF) :
+    IProp GF :=
+  iprop(□ (∀ (S : backend.Data) (mm : MetaCI), ⌜metaIs S mm⌝ -∗
+      □ ilCert γr k0 (uint.nat γA.ph.m0.1) (backend.rbData P S) mm.1 -∗ □ Hk S) ∗
+    □ (∀ (st1 st' : backend.BSess), ⌜hookLastStep st1 st'⌝ -∗ □ Hk st1.S -∗ □ Hk st'.S))
+
+instance srvHkRow_persistent (γA : ApplyNames) (P : backend.BParams) (γr : ReadNames) (k0 : Nat)
+    (Hk : backend.Data → IProp GF) : Persistent (srvHkRow γA P γr k0 Hk) := by
+  unfold srvHkRow; infer_instance
+
+/-- (I-B, I-F; D67 lead 23, codex-1 #92 7681585391, 7681693064) **The open's one-use alarm observation**: given the
+raft log's empty lower bound and the server's auth resource at the boot state, the observation `restoreAlarms` runs at
+the synced writer (`alarmSyncObs`, at the installed `srvPr`, the kit's buckets at the boot rest state), giving the
+auth resource back and `R` (the store's handover part, which the born store can only make after this sync). -/
+def srvAlarmK (γA : ApplyNames) (d : mvcc.KBReal) (Pk : IProp GF) (γr : ReadNames) (k0 : Nat) (R : IProp GF) :
+    IProp GF :=
+  iprop(∀ (γa : auth.AuthNames) (stl : Loc) (RD : IProp GF) (q : Qp),
+    srvRLogLb γr.raft [] -∗ authApplyResPre (.on γa) stl (auth.bump auth.bootState) d RD -∗
+    backend.alarmSyncObs d.γB d.P (mvcc.api.mvccW d.gx) Pk (srvPr γr k0 γA.ph.ls) d.be q
+      (kitSet (.on γa)) restBootBk iprop(authApplyResPre (.on γa) stl (auth.bump auth.bootState) d RD ∗ R))
+
 /-- **`bootOkK` with the backend record's field read-only** (`"#Hbk" ∷ sto.backend' ↦□ bk`; the data helper's ruling:
 the data store holds the bootstrapped backend's field persistently, as `bootstrap.lean:229` persists it, since
 `backendClose` and the server's rows both read it). Otherwise `bootOkK`'s text (`InvBoot.lean:366`), copied, with the crash arm's directory row `dataHalfKA` (D30 route (A),
@@ -209,7 +264,13 @@ def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     (ctxs : List (List w8)) (N : Nat) (dir : w64 → List GoString) (b : Loc) (t : Option Fs.Ino) (γB₀ : backend.BNames)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none)
-    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) (rd : Bool := false) : IProp GF :=
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True)) (rd : Bool := false)
+    -- (I-B, I-L; G1, D67 lead 16) the batch lock's installed resource at the crash tag (the server's `srvPr` at the open's
+    -- read names: `bootFreshK.law`), indexed by the apply names
+    (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
+    -- (I-L, I-B; D67 lead 23) a row beside the open's `newPostKM`, at its hook certificate `Hk` (`bootFreshK.law`'s:
+    -- `srvHkRow` and the alarm observation `srvAlarmK`)
+    (X : ApplyNames → mvcc.KBReal → (backend.Data → IProp GF) → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -455,8 +516,9 @@ def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     "Hnew" ∷ (match t with
       | none => backend.newPostK d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
           (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D
-      | some _ => backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D t) ∗
+      | some _ => ∃ Hk : backend.Data → IProp GF, backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D t
+          (fun _ => Pr γA) (fun _ => Hk) ∗ X γA d Hk) ∗
     -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at no claim (a new
     -- cluster's backend: an empty `Meta` bucket; the batch lock's half is `metaTMR`'s row)
     "Hck" ∷ dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (W64 0) ∗

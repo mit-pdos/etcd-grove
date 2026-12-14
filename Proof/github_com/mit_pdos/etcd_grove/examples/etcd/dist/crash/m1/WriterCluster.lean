@@ -203,7 +203,7 @@ theorem writerCluster_pre (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : Re
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb, #Hbh, #Hhook, Hpre, Hwt, Hrt⟩
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%B0, %bh, %lgh, %gx, %Hbp, -⟩
-  obtain ⟨hTie, -, -, -, -, -, -, -, hbn, hbP⟩ := Hbp
+  obtain ⟨hTie, -, -, -, -, -, -, -, hbn, hbP, -⟩ := Hbp
   have heq : B0 = d := (srvBkTie_inj d B0 (hdB.symm.trans hTie)).symm
   subst B0
   iunfold Pre at Hpre

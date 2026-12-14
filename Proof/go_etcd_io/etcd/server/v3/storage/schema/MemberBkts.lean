@@ -214,5 +214,36 @@ theorem create_present (hCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (G
 end create
 
 end schema
+
+namespace backend
+
+open Iris Iris.BI Iris.ProofMode
+
+section rbsplit
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+/-- I-B. The batch lock's holder lends its tracked buckets' raw half (`rbOwn` at the session's data) and takes it
+back (D67 lead 24: moved unchanged from the member saver's proof, for both cluster savers). -/
+theorem batchLocked_rb_split (γ : BNames) (P : BParams) (b : Loc) (st : BSess) :
+    batchLocked (GF := GF) γ P b st ⊢
+      rbOwn γ (rbData P st.S) ∗ (rbOwn γ (rbData P st.S) -∗ batchLocked γ P b st) := by
+  unfold batchLocked batchLockedAt batchGhost batchGhostAt trkSide trkHalf
+  iintro ⟨%t, %db, #Ht, Hown, Hph, ⟨Hv, %n0, %w, %u, Hr, Ha, Hm, Hu, Ho, ⟨⟨Hk, Hb⟩, Hrr⟩, Hfk, #Hbr, %Hok⟩, %Hwf⟩
+  icases rbSide_own_split γ P _ _ $$ Hb with ⟨Hb, Hback⟩
+  iframe Hb
+  iintro Hb
+  ihave Hb := Hback $$ Hb
+  iexists t, db
+  iframe
+  iframe #
+  ipureintro; exact ⟨Hok, Hwf⟩
+
+end rbsplit
+
+end backend
 end EtcdGrove
 end Perennial

@@ -58,7 +58,8 @@ index, the store's take and install laws; and its commit obligation at the clust
 bundle's (`srvSnapROL`, #92 (H)). -/
 theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GName → TLink GF) (L : SrvLent GF)
     (hLA : L.memOkS)
-    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) links)
+    {qo : Option Qp} {prsW : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF}
+    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) links qo prsW)
     (hAE : EtcdServer.applyEntries.specNil (GF := GF) (hG := hG))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
@@ -87,7 +88,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     -- (keepfix (c) step 1) the raft term's guard and `SetRaftTerm`
     (hIES : IsEmptySnap.spec (GF := GF) (hG := hG))
     (hSRT : consistentIndex.SetRaftTerm.spec (GF := GF) (hG := hG)) :
-    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links := by
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prsW qo := by
   intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
     sa ag r0 rtm hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
@@ -100,7 +101,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   | offN γo =>
     -- (no-mode N3 m5a) no server runs with auth off
     wp_start as ⟨-, #Hsrv, -⟩
-    iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hM, auth.AuthMode.isOn]) (links γr k0 ρ.lw)) $$ Hsrv
+    iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hM, auth.AuthMode.isOn]) (links γr k0 ρ.lw) (prsW γr k0 γ.ph.ls)) $$ Hsrv
   | on γa =>
   have hon : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
   rw [hon] at hch
@@ -202,7 +203,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     rw [hraft]; have := hAL; word
   imod snapRecv_imageOnR γr.raft.raft γr E sv.Metadata'.Index' ag D d A x cl _ _ hkb hraft hc0 hch
       hlog0 hai0 hgi hboot hRO r0 k0 hpeers $$ Hkvi Himg Hka HRS Hrc
-    with ⟨Hka, HRS, %A', %u, #HA', %Hif, %Hpeer, %Hvot, #Him0, #HCp0⟩
+    with ⟨Hka, HRS, %A', %u, #HA', %hcatch, %_hrestImg, %Hif, %Hpeer, %Hvot, #Him0, #HCp0⟩
   -- the applied log's model and compaction revision (`kvAppliedOn`'s, N3 m3a-ii)
   iunfold kvAppliedOn at Hka
   icases Hka with ⟨HkaL0, %Hch0⟩
@@ -280,10 +281,6 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   icases Hgr with ⟨HgrW, HthT⟩
   have hposS : 0 < uint.Z sv.Metadata'.Index' := by have := hai; word
   imod snap_csIdCount γr.raft sv hposS hi61 hsz20 hboot $$ Hrli Hcert with %hcsz
-  -- (k0) the snapshot's entries hold the boot log: the recovered members are the model's (`restModelAt_catch_inv`)
-  ihave %hcatch := restModelAt_catch_inv γr k0 A' (by rw [hc0, hraft]; simp)
-    (by have := Hif.len; have := hboot; omega) $$ [Hrli HA']
-  · iframe Hrli HA'
   have hS := hASnap hrb s ep ap sn sv γ ci TM E ρ γr k0 ai at0 sd0 nc
       { cfg with SnapshotCount' := sc, SnapshotCatchUpEntries' := scu } ss hk hai hcsz d D lgh hkb
       hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega) (by omega)
@@ -349,10 +346,10 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
   ihave Hrdk : mvcc.api.mvccReaders (GF := GF) E'.γ 1 $$ [Hrdk]
   · iapply (show mvcc.api.mvccReaders (GF := GF) E.γ 1 ⊢ mvcc.api.mvccReaders E'.γ 1 by
-      obtain ⟨-, _, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
+      obtain ⟨-, _, _, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
     iexact Hrdk
   have hM' : E'.authMode = auth.AuthMode.on γa := by
-    obtain ⟨-, _, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hM
+    obtain ⟨-, _, _, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hM
   ihave HKV : srvApplyKVOn s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') $$ [HKV]
   · rw [← srvApplyKVM_true]; iexact HKV
   -- `s.applyEntries(ep, apply)`: no entries
@@ -481,7 +478,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
         ciEff γ' stF.k = sv.Metadata'.Index'⌝ -∗
       epAppliedIAddr ep ↦ sv.Metadata'.Index' -∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' -∗
       epConfStateAddr ep ↦ cs' -∗ srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) -∗
-      applyThread γ' stF -∗ applyBackend γ' ci b' -∗ ciApplying ci a t -∗ srvLgReader s -∗
+      applyThreadOpt γ' qo stF -∗ applyBackend γ' ci b' -∗ ciApplying ci a t -∗ srvLgReader s -∗
       srvGoRes s -∗ mvcc.api.mvccReaders E'.γ 1 -∗
       srvApplyKVOn s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') -∗
       kvAppliedOn γr.raft γr.kv A' x' (kvAuth γr.kv A')
@@ -623,11 +620,11 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
           (try wp_auto)
           -- Installing this snapshot already established the backend index at the apply cursor.
           ihave #HW' : srvWTPool E' γp $$ []
-          · obtain ⟨-, p, P, f, cc, RO, RW, γl, γk, γo, hE⟩ := hbs
+          · obtain ⟨-, p, P, f, cc, RO, RW, γl, γk, γo, PB, hE⟩ := hbs
             rw [hE]
             iunfold srvWTPool at HW
             unfold srvWTPool
-            rw [show (E.onBe p P f cc RO RW γl γk γo).γbe = E.γbe from rfl]
+            rw [show (E.onBe p P f cc RO RW γl γk γo PB).γbe = E.γbe from rfl]
             iexact HW
           icases srvApplyKVOn_coreA s E' ρ.wait x' _ $$ HKV with ⟨%ua, HKVc, HAr, HKVk⟩
           -- (#7-on) the auth row lends the auth buckets to the window
@@ -651,7 +648,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
           imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
               s γ' ci TM' E' ρ γr b' st' sv.Metadata'.Index' a t A' x' ρ.wait γp ua kv' hbkAt (loopOk_of_L hlo') srvTermPos_of_cluster_holds tk
               auth.authBkts (authBucketsAt (kvAuth γr.kv A'))
-              (srvAuthApplyResB s E' (kvAuth γr.kv A')) authBkts_rest (links γr k0 ρ.lw)
+              (srvAuthApplyResB s E' (kvAuth γr.kv A')) authBkts_rest (links γr k0 ρ.lw) (prsW γr k0 γ'.ph.ls) (qo := qo)
             $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
             with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
           · iframe Hpkg Hsrv1 Hkvf' Hkvi' HW' Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL Hpair
@@ -709,7 +706,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
                 (kvAuth γr.kv A') (kvLeases γr.kv A') ∗
               □ (srvNet (GF := GF) γr.raft.raft).img sv.Metadata'.Index' Dm $$ [Hka]
           · iapply (merged_imageOn s γ' ci TM' E' ρ γr γa sv.Metadata'.Index' A' x' _ Dm hM'
-              hlenZ ⟨hc0, hlog0⟩ (links γr k0 ρ.lw))
+              hlenZ ⟨hc0, hlog0⟩ (links γr k0 ρ.lw) (prsW γr k0 γ'.ph.ls))
             iframe Hsrv1 Hka Hmimg; ipureintro
             obtain ⟨r0, hQ, hr⟩ := Hst3.1
             exact authBucketsAt_congr _ Dm r0 hr hQ

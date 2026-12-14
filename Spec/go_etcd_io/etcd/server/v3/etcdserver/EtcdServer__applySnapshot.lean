@@ -106,7 +106,10 @@ place of `bPath`; the old backend's stop channels at the crash mode
 `srvStopChansM (some i0)`; post: `srvSnapAppliedCrash` (the new backend at the crash mode at its inode, the path's
 share, the store's ticket `S.Tk` back at the image's index) in place of `srvSnapAppliedM`. -/
 abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
-    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw) : Prop :=
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    -- (2026-12-14, ledger "Agreement-only snapshot arm") the apply thread's share of `cur`, in the crash arm only
+    (qo : Option Qp := none)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
   -- (M6b-6, hoisted from both arms' binders after `γp`) `OpenSnapshotBackend`'s receipt bound (`backend.New`'s)
   receiptBound GF ≤ 2 ^ 60 →
   match lent with
@@ -471,7 +474,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- (keepfix (c) step 1, #50) the image's stored pair is committed (its image certificate's term row,
            -- `srvImage`): the reload's `ConsistentIndex()` stores it at the mirror
            □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
-           isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) ∗
+           isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗
            taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
            -- (sweep repairs 1, W2) the first receive's payload: the storage's WAL records at or
            -- above the snapshot's index (what `Release` takes)
@@ -506,7 +509,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            ⌜EtcdVerifyOff (GF := GF)⌝ ∗
            storage.isBackendHooks hk
              ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh ∗
-           applyThread γ st ∗ applyBackend γ ci b ∗
+           applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗
            srvApplyKVM s E ρ.wait γ ρ.lw x (kvAuth γr.kv A) ∗ srvRestRpM E γr A r0 ∗
            -- (S2–S4, review r1 F1) in either auth mode, the image's log committed (until then the `on`
            -- arm's alone, `snapAuthResM`)
@@ -581,7 +584,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
                  go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
           (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
             (Val #ap))
-        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl (links γr k0 ρ.lw) ∗
+        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl (links γr k0 ρ.lw) qo prs ∗
           notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q L.Own L.Cb L.Hn }}
 
 /-- **`applySnapshot`'s spec** (J8b, 2026-11-01): the cases, the empty snapshot (`specEmpty`), a

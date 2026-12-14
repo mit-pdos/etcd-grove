@@ -552,9 +552,11 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
       obtain ⟨Hrevfit, Hfit, -⟩ := stepOk_at Hok st0 Hl0
       have Hfit' := (Hfit _ _ hstep rfl).1
       ihave #Hcn := capNextM_use M hs _ st0 _ Hl0 hstep $$ Hcap
-      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putRole st0 name (grantPerms ps w)) Post hs st0 BL)
+      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putRole st0 name (grantPerms ps w)) Post hs st0 BL (fun _ _ => iprop(True)))
         $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-      · ipureintro
+      · isplitr
+        · iapply saveRevRb_true
+        ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 =>
           permKeysOk_putRole _ _ _ (Hpk st0 Hl0 h1 h2) (hkeys h1 h2), ?_⟩
         intro hM; exact absurd hM (by simp [HMon])

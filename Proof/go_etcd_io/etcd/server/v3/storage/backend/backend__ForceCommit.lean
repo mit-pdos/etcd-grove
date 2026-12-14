@@ -4,8 +4,8 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ForceCommit
-public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Commit
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ForceCommitObs
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__CommitObs
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBatch
 
 @[expose] public section
@@ -37,6 +37,21 @@ theorem backend.backend.ForceCommit.wp_proof
     ⟨%t, %rt, %db1, %lg2, #Ht, #-⟩
   wp_auto
   wp_apply (hCommit γ P W Pk Pkh Sv Pr Hk b t qo X Y) $$ [$Ho $Htok $HX] as ⟨Ho, HY⟩
+  · iframe #
+  iapply HΦ
+  iframe
+
+theorem backend.backend.ForceCommit.wp_proofObs
+    (hCommit : backend.batchTxBuffered.Commit.specObs (GF := GF) (hG := hG)) :
+    backend.backend.ForceCommit.specObs (GF := GF) (hG := hG) := by
+  intro γ P W Pk Pkh Sv Pr Hk b qo X Y Q
+  wp_start as ⟨#HbS, Ho, Htok, HX, #Hrq, Hcb⟩
+  ihave #Hb := isBackendS_isBackend γ P W Pk Pkh Sv b Pr $$ HbS
+  icases isBackend_b γ P W Pk b Pr $$ Hb with
+    ⟨%t, %rt, %db1, %lg2, #Ht, #-⟩
+  wp_auto
+  ihave #Hlb := backend.cntLb_zero (GF := GF) γ
+  wp_apply (hCommit γ P W Pk Pkh Sv Pr Hk b t qo X Y Q 0) $$ [$Ho $Htok $HX $Hcb] as ⟨Ho, HQ, HY, -⟩
   · iframe #
   iapply HΦ
   iframe

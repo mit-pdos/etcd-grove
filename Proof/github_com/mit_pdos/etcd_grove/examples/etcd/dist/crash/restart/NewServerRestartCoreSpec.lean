@@ -133,6 +133,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.rest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRAt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuiltRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthCompRowsL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CommitSaveL
+public import Proof.go_etcd_io.etcd.server.v3.storage.HooksBackend
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentWrite
 
 @[expose] public section
 
@@ -261,6 +264,127 @@ abbrev NewServer.specRCore : Prop :=
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
               (srvTrStopK γk))
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N (rnWalTokLK γrn (srvRAddr srv)) ∗
+          srvServeBuilt srv E cfg ∗
+          srvSVRes srv E ∗
+          srvMonitorCfg srv cfg ∗
+          srvReadyCloser srv E ∗
+          srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
+          srvServeSlots γn τ ∗
+          (∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
+            ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
+              ls.length = recs.length⌝ ∗
+            lease.srvInvAt srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
+          srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
+          □ srvAuthStoreOn srv E.authMode E.RD ∗
+          srvStop.keepL srv cfg E γrn γk K.RD) }}
+
+/-- **Selected-owner `NewServer(cfg)` at a crash-aware restart** (I-B, I-L, I-S, I-W, I-F, I-CU):
+consumes `bootContractRCQ` at quarter-share (`qo := some (1/4)`), installed `Pr := srvPr`,
+`Lk := writerLink`, and two-operation `srvHkRowProp`, under `ρ.rd.kv.lg = false`, and returns
+`srvBuiltRCL … (Lk := writerLink …) (PrW := srvPr …) (qo := some (1/4))` beside the discarded
+writer-link installation flag `dghostVar γil DFrac.discard true`. -/
+abbrev NewServer.specRCoreSel : Prop :=
+  ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
+    (id : w64) (ρ ρo : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
+    (Φs : w64 → w64 → List w8 → GName → IProp GF)
+    (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode)
+    (γl : GName) (γa : auth.AuthNames)
+    (R : IProp GF) (K : RestartSeam GF) (tickets : ApplyNames → RestartSeam GF),
+  ρ.rd.raft = ⟨γ, [], W64 0⟩ →
+  restartNames ρo ρ →
+  γ.rule = srvRule (W64 0) γ.boot →
+  ¬ clusterNoSnap γ.cl →
+  ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false → ρ.rd.kv.au = false →
+  ρ.rd.kv.lg = false →
+  ρ.rd.kv.lm ≠ .revocable →
+  ρ.rd.kv.log0 = [[], []] →
+  mvcc.batchLimitOk cfg.CompactionBatchLimit' →
+  v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
+  v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
+  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
+  E₀.Nx = srvApi.kvNx ρ.rd →
+  threadBound GF ≤ backend.rdPoolN →
+  receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
+  γ.boot.length ≤ 2 ^ 60 →
+  ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) → Φs ρ.ids.pfx = srvFloorFact E₀ →
+  (∃ p : Loc, p ≠ null ∧ cfg.ServerFeatureGate' = interface.mkOk
+    (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) →
+  netDirOk dir →
+  peerURLsDir dir id U.peer →
+  etcdURLsFit U.peer → etcdURLsFit U.client →
+  raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
+  cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
+  lease.bootCfg (GF := GF) ρ.rd.kv.lm m false →
+  bootCfgOk cfg → cfg.ForceNewCluster' = false → cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' →
+  N + 7 + bootWB ≤ backend.wbInit →
+  (∀ γA, RestartSeam.bind.law (K.withTickets (tickets γA)) cfg.DataDir') →
+  RestartSeam.cb.law K →
+  RestartSeam.hn.law K →
+  NodeStartSpecRK (GF := GF) (hG := hG) γ id K.Sd K.Pr K.Qo →
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  let γro : ReadNames := { ρo.rd with raft := ⟨γ, [], W64 0⟩ }
+  {{ "Hlslot" ∷ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
+      "Hγa" ∷ srvAuthNamesFresh γa ∗
+      "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      "Htok" ∷ threadTok ∗
+      "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
+      "#Hlcp" ∷ featureIs cfg.ServerFeatureGate' go!"LeaseCheckpoint" false ∗
+      "#Hboot" ∷ bootContractRCQ K R cfg U γ id N dir ρo (!ρ.rd.kv.au)
+        (fun γA => srvPr γro γ.boot.length γA.ph.ls)
+        (fun Lk => iprop(⌜∃ L0 γl, Lk = etcd_dist.Skel.writerLink L0 γro γ.boot.length γl⌝))
+        (fun γA P Hk =>
+          (⊢ iprop(□ (∀ (S : backend.Data) (mm : MetaCI), ⌜metaIs S mm⌝ -∗
+            □ ilCert γro γ.boot.length (uint.nat γA.m0.1) (backend.rbData P S) mm.1 -∗ □ Hk S))) ∧
+          (⊢ iprop(□ (∀ (st1 st' : backend.BSess), ⌜hookLastStep st1 st'⌝ -∗ □ Hk st1.S -∗ □ Hk st'.S))))
+        (some (1 : Qp).half.half) tickets ∗
+      "HR" ∷ R ∗ "HPb" ∷ K.Pb ∗
+      "Hrauth" ∷ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
+      "Hfacts" ∷ (∀ γA : ApplyNames, restartFactsLaw (K.withTickets (tickets γA)) cfg γ id) ∗
+      "#Hzlg" ∷ zapLoggerOk cfg.Logger' ∗
+      "#Hvoff" ∷ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+      "#Hcfgro" ∷ bootCfgRO cfg U ∗
+      "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
+      "#Hidc" ∷ idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
+      "#Hpfxi" ∷ idPfxInv ρ.ids.gen ρ.ids.pfx ∗
+      "#Hidk" ∷ idKeyFactAt ρ.ids.fs ρ.ids.key E₀.γs.slog ∗ "#HNZ0" ∷ idNoZero ρ.ids ∗
+      "#Hpmint" ∷ srvPropMint ρ.rd.raft ρ.ids ∗ "#Hrdctx" ∷ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗
+      "Hids" ∷ idShare ρ.ids ∗
+      "Hwtok" ∷ idWaitTok ρ.ids ∗
+      "Hkvs" ∷ srvApi.newServerStoreFreshA E₀.γs ∗
+      "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
+      "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
+      "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
+      "Hlw" ∷ srvLateFresh ρ ∗
+      "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
+      "#Hnet" ∷ netHttpOk γn id ∗
+      "#Hpao" ∷ peerAddrsOk γn ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
+      "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
+      "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
+      "%Hmmap" ∷ ⌜storage.openMmapOk cfg⌝ ∗
+      "#Hcci" ∷ context.isClosedchanInit }}
+    (App (Val (@! NewServer)) (Val #cfg))
+  {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); R ∗ (
+      (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
+      ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
+        ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
+          (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
+          (A' : List EntryModel) (D' : backend.Data) (i0 : Fs.Ino) (h : WalH GF) (k0 : Nat)
+          (γil : GName),
+          ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧
+            mvcc.api.mvccLeases E.γ = γl ∧
+            γrn.wal.h = h ∧ γrn.id = id ∧
+            k0 = min (uint.nat γA.m0.1) γ.boot.length⌝ ∗
+          dghostVar γil DFrac.discard true ∗
+          K.Qo γrn ∗ K.Qs i0 h ∗
+          srvServeStock srv E ∗
+          srvWatchBuilt srv E ∗
+          srvBuiltRCL (some ((K.withTickets (tickets γA)).modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
+            (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
+              (srvTrStopK γk))
+            γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N (rnWalTokLK γrn (srvRAddr srv))
+            (etcd_dist.Skel.writerLink (srvLink γ ρ.lw) ρ.rd γ.boot.length γil)
+            (srvPr ρ.rd γ.boot.length γA.ph.ls)
+            (some (1 : Qp).half.half) ∗
           srvServeBuilt srv E cfg ∗
           srvSVRes srv E ∗
           srvMonitorCfg srv cfg ∗

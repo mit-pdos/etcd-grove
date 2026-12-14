@@ -31,11 +31,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- (d6 a5 P1, round 2's text) **The server's channel**: the end builder takes the apply thread's half of the
-protocol's state with the entry in flight (`pending = true`, what the bump needs: `au_end_tie_link`) and gives it
+protocol's state (`γA.st`'s half only, zeldovich-4 option (a), E 7689833416: the `cur` share stays with the caller, framed
+around the transaction) with the entry in flight (`pending = true`, what the bump needs: `au_end_tie_link`) and gives it
 back with, after a non-empty commit, the bump witness (what the entry's close `lkStep_srvLink_doneBumped` takes). -/
 def srvChan (γA : ApplyNames) (γw : GName) : apply.KChan GF :=
-  ⟨ApplyState, fun s => iprop(applyThread γA s ∗ ⌜s.pending = true⌝ ∗ unbumpWit γw),
-   fun pend s => iprop(applyThread γA s ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw))⟩
+  ⟨ApplyState, fun s => iprop(ghostVar γA.st (1 : Qp).half s ∗ ⌜s.pending = true⌝ ∗ unbumpWit γw),
+   fun pend s => iprop(ghostVar γA.st (1 : Qp).half s ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw))⟩
 
 end defs
 
@@ -87,8 +88,8 @@ theorem envAus_tie_link_at (Hp : persistent.law (GF := GF)) (Hr : mvccState_reac
         imodintro
         iintro -
         iexact Hn
-    rw [show (srvChan (GF := GF) γA γw).O pend x = iprop(applyThread γA x ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw)) from rfl]
-    iapply (au_end_tie_link_at E.Nx E.Cp Hp E.kv E.γ E.γs Fr (mvccLeases E.γ) γt γA Rw γr γw nm hnm x Hpd log c pend w
+    rw [show (srvChan (GF := GF) γA γw).O pend x = iprop(ghostVar (A := ApplyState) γA.st (1 : Qp).half x ∗ ((⌜pend = []⌝ ∗ unbumpWit γw) ∨ bumpWit γw)) from rfl]
+    iapply (au_end_tie_link_atS E.Nx E.Cp Hp E.kv E.γ E.γs Fr (mvccLeases E.γ) γt γA Rw γr γw nm hnm x Hpd log c pend w
       Lk (hAt x Hpd))
       $$ Hk Hti HiA Hpub Hw Hwt Hnx Hnt' [] Hwit HsA Hu
     · ipureintro; exact HT

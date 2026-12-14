@@ -8,8 +8,8 @@ and `Deactivate`, the write right lending the alarm bucket's part (`srvRestRW_al
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.NewAlarmStore
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__restore
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.NewAlarmStoreObs
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__restoreObs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__Get
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__Activate
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.AlarmStore__Deactivate
@@ -197,6 +197,71 @@ theorem v3alarm.NewAlarmStore.wp_proof
   (try wp_auto)
   iapply HΦ
   iframe Ho Hpl Htk Hrb Hct
+  isplitr
+  · ipureintro; exact ⟨Herr, Hann⟩
+  iframe Hst
+  isplitl [Hbe' Htypes' Hm']
+  · iunfold alarmSt
+    iexists abl, lg, tm
+    iframe Hbe' Habbe Hablg Htypes' Hm'
+    ipureintro; exact Hlgnn
+  iapply alarmApplyOk_of hGet hAct hDea «$r0_ptr» Hann
+  iframe #
+
+theorem v3alarm.NewAlarmStore.wp_proofObs
+    (hR : v3alarm.AlarmStore.restore.specObs (GF := GF) (hG := hG))
+    (hGet : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
+    (hAct : v3alarm.AlarmStore.Activate.spec (GF := GF) (hG := hG))
+    (hDea : v3alarm.AlarmStore.Deactivate.spec (GF := GF) (hG := hG)) :
+    v3alarm.NewAlarmStore.specObs (GF := GF) (hG := hG) := by
+  intro lg ab abl d W Pk qo S r Sb Pr Q hS hhas
+  wp_start as ⟨%Hlgnn, %Hab, %Hablnn, #Habbe, #Hablg, #HB, Ho, Hwb1, Hwb2, Hpl, Htk, Hrb, %Hr,
+    Hct, Hupd, Hcb⟩
+  subst Hab
+  ihave #Hpkg : isPkgInit (PROP := IProp GF)
+      pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
+  · iPkgInit
+  ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
+  · iPkgInit
+  wp_auto
+  -- `lg` is not nil: no `zap.NewNop()`
+  rw [decide_eq_false Hlgnn]
+  (try wp_auto)
+  wp_apply (wp_map_make1 (K := w32) (V := GoMap)
+    go_etcd_io.etcd.api.v3.etcdserverpb.AlarmType.ty v3alarm.alarmSet.ty) as %tm Hm
+  ihave Hm := alarmMapAt_empty (DFrac.own 1) tm $$ Hm
+  (try wp_auto)
+  -- the store `&AlarmStore{lg, types, be}` (`wp_auto`'s `$r0`), its fields apart
+  ihave %Hann := typedPointsto_not_null _ _ _ $$ «$r0»
+  (try irename lg => Hlgloc)
+  (try irename be => Hbeloc)
+  iStructNamed «$r0»
+  (try wp_auto)
+  wp_apply +noauto (hR «$r0_ptr» abl lg d.be (DFrac.own 1) d.γB d.P W Pk qo S r tm Sb Pr Q hS
+      (schema.kb_RB d go!"alarm" (by decide)) hhas)
+    $$ [be types Hm Ho Hwb1 Hwb2 Hpl Htk Hrb Hct Hupd Hcb]
+    as %err ⟨%Herr, Hbe, Htypes, Hm, Ho, Hpl, Htk, Hrb, HQ, Hct⟩
+  · iframe #; iframe be types Hm Ho Hwb1 Hwb2 Hpl Htk Hrb Hct Hupd Hcb
+    ipureintro; exact ⟨Hlgnn, Hablnn, Hr⟩
+  -- the halves: the lock's and the user's
+  icases ((typedPointsto_dfractional (GF := GF) (alarmBeAddr «$r0_ptr») (alarmBkIface abl)).dfractional
+      (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)).1 $$ [Hbe] with ⟨Hbe, Hbe'⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact Hbe
+  icases ((typedPointsto_dfractional (GF := GF) (alarmTypesAddr «$r0_ptr») tm).dfractional
+      (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)).1 $$ [Htypes] with ⟨Htypes, Htypes'⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact Htypes
+  icases alarmMapAt_split tm Sb $$ Hm with ⟨Hm, Hm'⟩
+  -- the store's mutex, with its lock invariant at the empty map
+  imod sync.init_Mutex (alarmLockInv (GF := GF) «$r0_ptr») ⊤ (alarmMuAddr «$r0_ptr») $$ mu [Htypes Hm Hbe] with #Hmu
+  · inext
+    iunfold alarmLockInv
+    iexists tm, Sb, alarmBkIface abl
+    iframe Htypes Hm Hbe
+  ihave #Hst : isAlarmStore (GF := GF) «$r0_ptr» $$ []
+  · iunfold isAlarmStore; iexact Hmu
+  (try wp_auto)
+  iapply HΦ
+  iframe Ho Hpl Htk Hrb HQ Hct
   isplitr
   · ipureintro; exact ⟨Herr, Hann⟩
   iframe Hst

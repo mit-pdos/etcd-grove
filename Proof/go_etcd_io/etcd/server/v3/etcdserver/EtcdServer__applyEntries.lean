@@ -67,8 +67,8 @@ theorem EtcdServer.applyEntries.wp_proofBatchLink
     (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
-    (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG) links prs) :
-    EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs := by
+    {qo : Option Qp} (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG) links prs qo) :
+    EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs qo := by
   have hGI := wp_entryAt_GetIndex hGI
   intro s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr k0 kv rp A γp dv w g sa rt hM hRB Hms
     Hai1 Hok Hci hEok hEpk hdv Hg0 Hrt0 hbt

@@ -132,15 +132,14 @@ the outgoing guard and leaves its timer a permanent retirement receipt. -/
 theorem writer_install_open (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : Option Nat)
     (γB : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
-    (IC : Data → Data → IProp GF) (Out : Data → IProp GF)
-    (gic gout γt : GName) (Hk : Data → IProp GF)
+    (γt : GName) (Hk : Data → IProp GF)
     (G G' : IProp GF) [Timeless G] (D : Data) (u j : Nat) (hu : u ≤ j)
     (E : CoPset) (he : (↑cmtN : CoPset) ⊆ E) :
     let K := fun Dl Dn => iprop(srvRetired ρ ∨ G ∗ kbStageB c γc γb r Dl Dn)
     let K' := iprop(srvRetired ρ' ∨ G' ∗ kbStageB c γc' γb (some j) D D)
     let R := iprop(srvLive ρ ∗ floorCeilB γf γc u ∗
       srvLive ρ' ∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx D)) ∗ G')
-    cmtInvKcH γB P W Pk Pkh Pr i0 K IC Out gic gout γt Hk ∗ token γt ∗ notCrashed ∗
+    cmtInvLastR γB P W Pk Pkh Pr i0 K γt Hk ∗ token γt ∗ notCrashed ∗
       bootClosed γb ∗ □ (⌜0 < j⌝ → floorNz γf) ∗ R ⊢ |={E, E ∖ ↑cmtN}=> notCrashed ∗
         (⌜uint.nat (metaIdx D) = j⌝ -∗ dbCertS c.γ (some j) D -∗ K' ∗
           ((K' ={E ∖ ↑cmtN, E}=∗ token γt ∗ R) ∧
@@ -150,8 +149,6 @@ theorem writer_install_open (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : 
   haveI : ∀ Dl Dn, Timeless (K Dl Dn) := fun _ _ => by unfold K; infer_instance
   unfold R K'
   iintro ⟨#Hi, Ht, Hnc, #Hcl, #Hnz, Hl, Hf, Hl', Hcap', HG'⟩
-  iunfold cmtInvKcH at Hi
-  icases Hi with ⟨-, -, -, -, -, -, #Hi⟩
   imod writer_payload_access γB P W Pk Pkh Pr i0 K γt Hk E he $$ [$Hi $Ht $Hnc]
     with ⟨Hnc, %Dl, %Dn, HK, Hclose⟩
   unfold K
@@ -279,6 +276,26 @@ theorem writer_pending_current_false (γ : ApplyNames) (Rw : TRow GF) (Lk : TLin
   icases dghostVar_agree γ.ph.wr false _ true _ $$ Hnew Hdone with %h
   exact absurd h (by decide)
 
+/-- I-L. After the old timer hands back its guard, the current apply
+worker rules out an unselected generation and recovers its full half. -/
+theorem writer_pending_rejoin (γ : ApplyNames) (s : ApplyState) (Rw : TRow GF)
+    (Lk : TLink GF) (E : CoPset) (he : ↑applyN ⊆ E) :
+    inv applyN (consInv γ Rw Lk) ∗
+      (ghostVar γ.st (1 : Qp).half s ∗ ghostVar γ.cur (1 : Qp).half.half γ.ph) ∗
+      (dghostVar γ.ph.wr (DFrac.own 1) false ∨
+        ∃ πs : ApplyPhys, ⌜πs.mt = γ.ph.mt⌝ ∗ ghostVar γ.cur (1 : Qp).half.half πs) ⊢
+      |={E}=> applyThread γ s := by
+  iintro ⟨#Hi, ⟨Hst, Hcu⟩, HG⟩
+  icases HG with (Hw | Hsel)
+  · imod writer_pending_current_false γ Rw Lk _ E he $$ [$Hi $Hcu $Hw] with Hfalse
+    iexfalso; iexact Hfalse
+  icases Hsel with ⟨%πs, -, Hsel⟩
+  icombine Hcu Hsel gives %heq
+  obtain ⟨-, he⟩ := heq
+  subst πs
+  ihave Hthread := (writer_selected_split γ s).2 $$ [$Hst $Hcu $Hsel]
+  imodintro; iexact Hthread
+
 /-- I-B, I-L. At the next durable replacement, the applying thread's
 quarter identifies the outgoing record. Recover the other quarter from
 the selected payload and return the complete applyThread for the swap.
@@ -303,7 +320,7 @@ theorem writer_pending_sync (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : 
           floorCeilB γf γc' j ∗ monoNatLbOwn γf j := by
   intro K
   haveI : ∀ Dl Dn, Timeless (K Dl Dn) := fun _ _ => by unfold K; infer_instance
-  iintro ⟨#Hi, ⟨Hst, Hcu⟩, #Hc, Ht, Hnc, Hl, Hfloor, #Hcl, #Hd, Hl', Hc', #Hnz⟩
+  iintro ⟨#Hi, Hst, #Hc, Ht, Hnc, Hl, Hfloor, #Hcl, #Hd, Hl', Hc', #Hnz⟩
   iunfold cmtInvKcH at Hc
   icases Hc with ⟨-, -, -, -, -, -, #Hc⟩
   imod writer_payload_access γB P W Pk Pkh Pr i0 K γt Hk _ writer_install_mask $$ [$Hc $Ht $Hnc]
@@ -311,14 +328,7 @@ theorem writer_pending_sync (c : DataNU) (γf γc γb ρ ρ' γc' : GName) (r : 
   unfold K
   icases HK with (#Hr | ⟨HG, HK⟩)
   · iexfalso; iapply srvLive_retired ρ $$ [$Hl $Hr]
-  icases HG with (Hw | Hsel)
-  · imod writer_pending_current_false γ Rw Lk _ _ writer_pending_mask $$ [$Hi $Hcu $Hw] with Hfalse
-    iexfalso; iexact Hfalse
-  icases Hsel with ⟨%πs, -, Hsel⟩
-  icombine Hcu Hsel gives %heq
-  obtain ⟨-, he⟩ := heq
-  subst πs
-  ihave Hthread := (writer_selected_split γ s).2 $$ [$Hst $Hcu $Hsel]
+  imod writer_pending_rejoin γ s Rw Lk _ writer_pending_mask $$ [$Hi $Hst $HG] with Hthread
   imod writer_install_reserved c γf γc γb ρ ρ' γc' r Dl Dn D u j hu hj
     $$ [Hl HK Hfloor Hcl Hd Hl' Hc'] with ⟨#Hret, Hnew⟩
   · iframe Hl Hfloor Hcl Hd Hl' Hc' Hnz; iright; iexact HK

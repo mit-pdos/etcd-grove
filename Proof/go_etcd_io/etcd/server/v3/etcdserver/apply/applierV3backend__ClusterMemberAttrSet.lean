@@ -42,8 +42,12 @@ theorem apply.applierV3backend.ClusterMemberAttrSet.wp_proof :
   icases Hr with ⟨%Hrnn, %a, %sl, #Hid, #Ha, %Hann, #Hname, #Hurls, #Hsl⟩
   iStructNamed Hopts
   wp_auto
-  wp_apply HUA $$ [$Hcs $Hwt $Hrt $Htie $HRO] as ⟨HPP, Hrt, Htie, HRO⟩
+  -- (I-L; D67 lead 24) the environment's close at `E.PrB` (`clusterClV`), as the row takes it
+  ihave Hcs := apply.cPreC_clusterClV_attr _ _ _ _ _ _ _ _ _ _ _ $$ Hcs
+  wp_apply HUA $$ [Hcs $Hwt $Hrt $Htie $HRO] as ⟨HPP, Hrt, Htie, HRO⟩
   · iframe Hsl
+    isplitl [Hcs]
+    · iexact Hcs
     ipureintro; exact Hmem
   iapply HΦ
   iframe HRO

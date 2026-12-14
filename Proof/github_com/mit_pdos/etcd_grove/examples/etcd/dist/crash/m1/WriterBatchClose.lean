@@ -299,24 +299,29 @@ theorem hookClose_writer_unchanged (k0 : Nat) (γil : GName) (γ : ApplyNames) (
   iintro #Hinv #Hp #Hlb ⟨Hdone, Hst, Happ, Hrtm, Hbe, Hl, Hu⟩
   iunfold hookDone at Hdone
   icases Hdone with ⟨%mm, Hmt, HTM, #Hreg⟩
+  iunfold applyThread at Hst
+  icases Hst with ⟨Hst, Hcu⟩
   iexists ({ st with k := m.index, pending := true } : ApplyState)
   simp only [srvApi.srvChan]
   isplitl [Hst Hu]
   · iframe Hst Hu
   iintro Hc
   ihave Hfin : iprop(|={⊤}=> applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗ unbumpWit γw)
-    $$ [Hc]
+    $$ [Hc Hcu]
   · icases Hc with (⟨⟨Hst, -, Hu⟩, %Hok⟩ | ⟨%pend, ⟨Hst, Hw⟩, %Hok⟩)
-    · iapply (closeRestSame γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hu] Hst
+    · iapply (closeRestSame γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
       ileft; iframe Hu; ipureintro; exact hid Hok
+      iunfold applyThread; iframe Hst Hcu
     icases Hw with (⟨%hpd, Hu⟩ | Hw)
     · subst hpd
       have Hok' : apply.closeOk c rq log lg T X log := by
         simpa only [mvcc.commitLog, ↓reduceIte] using Hok
-      iapply (closeRestSame γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hu] Hst
+      iapply (closeRestSame γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
       ileft; iframe Hu; ipureintro; exact hid Hok'
-    iapply (closeRestSame γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hw] Hst
+      iunfold applyThread; iframe Hst Hcu
+    iapply (closeRestSame γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hw] [Hst Hcu]
     iright; iexact Hw
+    iunfold applyThread; iframe Hst Hcu
   imod Hfin with ⟨Hst, Htok, Hu⟩
   imodintro
   iframe Happ Hrtm Hbe Hl Hu Hst

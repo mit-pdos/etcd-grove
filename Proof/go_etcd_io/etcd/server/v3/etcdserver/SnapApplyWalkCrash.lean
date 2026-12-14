@@ -62,8 +62,10 @@ theorem dbLive_of_metaIs {D : backend.Data} {m : MetaCI} (h : metaIs D m) (h0 : 
 /-- **The pooled post at the mode tag** (`backend.newPostK_poolM` at `newPostKM … t`). -/
 theorem newPostK_poolT (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPset)
     (γ : backend.BNames) (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data)
-    (t : Option Fs.Ino) :
-    backend.newPostKM γ P W Pk K b D t ⊢ |={E}=> backend.newPostKPM γ P W Pk K b D t ∗
+    (t : Option Fs.Ino)
+    (Pr : backend.BNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : backend.BNames → backend.Data → IProp GF := fun _ _ => iprop(True)) :
+    backend.newPostKM γ P W Pk K b D t Pr Hk ⊢ |={E}=> backend.newPostKPM γ P W Pk K b D t Pr Hk ∗
       backend.rbClaimToks γ P (fun _ => True) ∗ backend.rdTok γ P b ∗ backend.okCl γ P D := by
   unfold backend.newPostKM backend.newPostKPM
   iintro ⟨Hb, Hs, Hk, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, Htok, Hok⟩
@@ -72,8 +74,9 @@ theorem newPostK_poolT (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPset)
   iframe
 
 /-- **A crash-mode backend's stop channels hold its inode tag** (`bootRestartG.isStopChansM_tagIno`'s). -/
-theorem isStopChansM_tagIno' (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) :
-    backend.isStopChansM (GF := GF) γ P W Pk b t ⊢ backend.tagIno γ.db t := by
+theorem isStopChansM_tagIno' (γ : backend.BNames) (P : backend.BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    backend.isStopChansM (GF := GF) γ P W Pk b t Pr ⊢ backend.tagIno γ.db t := by
   unfold backend.isStopChansM backend.isStopChansAtM backend.bModeTag
   iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, %gout, -, -, Ht⟩
   iexact Ht
@@ -509,16 +512,10 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   · exfalso
     exact Herr.2.2 ⟨hsop.1 ss, hsop.2.1 _ _⟩
   subst Herr Hbe
-  -- (data-r5 lead 13) the new open's tag (the install's crash mode at `iN`), and from its output the store's ticket back
-  -- at `(γB, iN, J)`, code's name row for the backend path, the removal facts given the WAL's receipt
+  -- I-B, I-L. Keep the incoming open receipt through SetBackend. The selected
+  -- writer needs its commit payload at the instant the physical names change.
   isimp only [hbm] at Hnew
   isimp only [hnf] at Hoo
-  iapply wp_ncfupd _ _ rfl
-  iintro Hnc
-  icombine Hlc4 Hlc5 as Hlc45
-  imod Hout $$ %iN %γB Hoo Hlc45 Hnc with ⟨Hnc, HTk, Hnm, #HRmF⟩
-  imodintro
-  iframe Hnc
   -- (2026-11-02, the backend-auth-split stage) the new backend's reader slots into its pool and the
   -- counted stock (`backend.newPostK_pool`), within the server's thread bound (`isServer`'s)
   ihave %Hrdb : ⌜threadBound GF ≤ backend.rdPoolN⌝ $$ [Hsrv]
@@ -589,6 +586,13 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     imod hlk.swap γ π' st s' A' hstart rfl rfl rfl hiA $$ [$Hlh $Hub $Hls $HA' $HL] with ⟨Hub, HL, HX⟩
     imodintro
     iframe HL Hub HX
+  -- I-S. The store ticket, path and removal facts are first used after the swap.
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  icombine Hlc4 Hlc5 as Hlc45
+  imod Hout $$ %iN %d'.γB Hoo Hlc45 Hnc with ⟨Hnc, HTk, Hnm, #HRmF⟩
+  imodintro
+  iframe Hnc
   -- the new backend's payment rights, back from the futures: its write-back tokens, its open
   -- token (the constructors' half, the pool's shares, the counted stock's shares)
   iunfold futStash at Hfs
@@ -1352,13 +1356,14 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (try wp_auto)
     -- (R2b-3c part 2) the old backend with its stop channels, at their client resources
     iunfold srvStopChansM at HoSC
-    icases HoSC with ⟨#HbC, #HsC⟩
-    ihave #HbC := backend.isBackendS_isBackend _ _ _ _ _ _ d.be $$ HbC
-    -- (D11 (b) layer 2) `Close` at the backend's held resources, the trivial request
+    icases HoSC with ⟨%PrC, %HkC0, #HbC, -, #HsC⟩
+    ihave #HbC := backend.isBackendS_isBackend _ _ _ _ _ _ d.be PrC $$ HbC
+    -- (D11 (b) layer 2) `Close` at the backend's held resources, the trivial request; (D67 lead 25) at the
+    -- stop channels' installed `PrC`
     icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P))
-      d.be $$ HbC with ⟨%Pkh, %Sv, %HkC, #HbS⟩
+      d.be PrC $$ HbC with ⟨%Pkh, %Sv, %HkC, #HbS⟩
     wp_apply hClose d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph d.γB d.P)) Pkh Sv
-      (fun _ => iprop(True)) HkC d.be iprop(True) iprop(True) $$ [HoO1] as %cerr ⟨-, Hcerr⟩
+      PrC HkC d.be iprop(True) iprop(True) $$ [HoO1] as %cerr ⟨-, Hcerr⟩
     · iframe #; iframe HoO1
       isplitr
       · itrivial
@@ -1595,11 +1600,10 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   iframe Hrcv HthT Hboot Hrtm Hclh Hle
   ihave HnPl : backend.bkRPool (GF := GF) d'.γB d'.P d'.be $$ [HnPl]
   · rw [hP']; iexact HnPl
-  ihave #HnB2 : backend.isBackendS (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
+  ihave #HnLock : srvHookLock (GF := GF) (γ.withPh (futPhys π0 d'.γB)) d'.γB d'.P (mvcc.api.mvccW d'.gx)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P))
-      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P)) iprop(True)
       d'.be $$ []
-  · rw [hP']; iexact HnBS
+  · rw [hP']; iapply srvHookLock_plain; iexact HnBS
   ihave #HnSz2 : mvcc.keySized (GF := GF) d'.γB d'.P d'.be $$ []
   · iapply HkSz'
   -- (R2b-3d) the new backend's file at the backend path (`OpenSnapshotBackend`'s)

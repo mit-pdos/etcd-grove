@@ -535,7 +535,8 @@ theorem srvAuthApplyResB_open (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthName
     srvAuthApplyResB (GF := GF) s E st ⊢ ∃ (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF)
       (hs : List auth.AuthState), ⌜E.Pk = fun _ => Pk⌝ ∗ □ (apply.bkWTFor E -∗ Wb) ∗
       srvAuthStoreAddr s ↦□ auth.authIface stl ∗ roLendsAuthBe E.RO stl bel ∗
-      authWBackendAt bel (.on γa) Pk E.f (auth.authWTok T) Wb ∗
+      -- (D67 lead 26) the write contract under the admin gate (`authApplyResB`'s)
+      □ (⌜E.adminGate⌝ -∗ authWBackendAt bel (.on γa) Pk E.f (auth.authWTok T) Wb) ∗
       apply.isAuthStepsX (auth.authIface stl) Pk E.f (.on γa) (auth.tieRes stl (.on γa))
         (adminW stl bel (.on γa) Pk E.f (auth.authWTok T) Wb) Wb E.RD E.adminGate ∗
       auth.authOwnFu γa hs ∗ auth.tieRes stl (.on γa) hs ∗ ⌜hs.getLast? = some st⌝ ∗

@@ -15,6 +15,7 @@ the removal counter's lower bound; restart S6a: until then the applied index's),
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__snapshot
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
@@ -122,8 +123,8 @@ theorem EtcdServer.snapshot.wp_proofLink
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (hTP : srvTermPos_of_cluster.law (GF := GF)) :
-    EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw := by
+    (hTP : srvTermPos_of_cluster.law (GF := GF)) (qo : Option Qp := none) :
+    EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw qo := by
   intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt Own Cb Hn rt k0 Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
   cases toDisk
@@ -221,7 +222,7 @@ theorem EtcdServer.snapshot.wp_proofLink
       -- `verifyConsistentIndexIsLatest(snap, s.consistIndex.ConsistentIndex())`
       wp_bind (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
         (Val #()))
-      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1 (link γr ρ.lw)
+      iapply (wp_ci_getOpt (Rw := TRow.triv) hCI _ γ qo ci b rt st Hloop.1 (link γr ρ.lw)
         (hMove γ γr ρ.lw)) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
         iapply ciLoadSup_get; iexact Hsup
@@ -315,12 +316,12 @@ theorem EtcdServer.snapshot.wp_proofLink
     iunfold srvKVInvs at Hkis
     icases Hkis with ⟨-, -, #Hrl, -⟩
     ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
-    ihave #Hreq := commitReqD_freezeAt (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe γr.raft.raft.cl γ ci
+    ihave #Hreq := commitReqD_freezeAt (Rw := TRow.triv) (qo := qo) hOn hSave hPut hUR hID hName hSafe γr.raft.raft.cl γ ci
       B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK hhP st Hloop.1 (link γr ρ.lw) (raw γr γ.ph.ls) Hk
       $$ [Hspkg Hbpkg Hschpkg Pcix Hbhk HhkAt HbeB0 Hcap Hcii Htp Hcinv]
     · iframe #
-    ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) (applyThread γ st)
-        (fun D => iprop(freezeY γ st ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝)) $$ []
+    ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) (applyThreadOpt γ qo st)
+        (fun D => iprop(freezeYOpt γ qo st ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝)) $$ []
     · rw [HPkB0]
       -- (D11 (b) layer 2) the backend's relational request at its held resources is the storage's
       iapply mvcc.api.storageReqD_of_commitReqD
@@ -332,15 +333,15 @@ theorem EtcdServer.snapshot.wp_proofLink
     simp only [interface.mkOk]
     (try wp_auto)
     iunfold apply.applyTok at Htt
-    wp_apply (hCommitC E.γ (1 : Qp).half B (E.Pk B) (applyThread γ st)
-        (fun D => iprop(freezeY γ st ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝))) $$ [Htt Hmb Hst]
+    wp_apply (hCommitC E.γ (1 : Qp).half B (E.Pk B) (applyThreadOpt γ qo st)
+        (fun D => iprop(freezeYOpt γ qo st ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝))) $$ [Htt Hmb Hst]
       as ⟨Htt, Hmb, %Dc, ⟨Hfzy, %Hmeta⟩, #Hsync⟩
     · iframe #; iframe Htt Hmb Hst
     ihave Htt : apply.applyTok (GF := GF) E $$ [Htt]
     · iunfold apply.applyTok; iexact Htt
     ihave HKV := HKVc $$ Hmb []
     · rw [HtieB0]; iunfold srvBkTie; ipureintro; rfl
-    imod unfreeze (Rw := TRow.triv) γ st (link γr ρ.lw) $$ Hcinv Hfzy with Hst
+    imod unfreezeOpt (Rw := TRow.triv) γ qo st (link γr ρ.lw) $$ Hcinv Hfzy with Hst
     -- (d4-hSC lentstart) the removal facts below `ai`, from the supply at the commit's synced data and (WAL lead 80)
     -- the handed log's positive-WAL witness: the handed log is at least `ai > 0` long (`rnWalHanded`), and
     -- `rnWalTokA`'s conversion turns it into `Hn`
@@ -421,7 +422,7 @@ theorem EtcdServer.snapshot.wp_proofLink
       -- `verifyConsistentIndexIsLatest(snap, s.consistIndex.ConsistentIndex())`
       wp_bind (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
         (Val #()))
-      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1 (link γr ρ.lw)
+      iapply (wp_ci_getOpt (Rw := TRow.triv) hCI _ γ qo ci b rt st Hloop.1 (link γr ρ.lw)
         (hMove γ γr ρ.lw)) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
         iapply ciLoadSup_get; iexact Hsup

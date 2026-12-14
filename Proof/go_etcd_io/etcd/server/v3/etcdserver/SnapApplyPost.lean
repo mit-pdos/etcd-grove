@@ -210,6 +210,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk $$ []
   · iframe #
+    iapply srvHookLock_plain
+    iexact HB
   -- step 3: the new applier's options
   ihave #HsrvA := Hsrv
   iunfold isServerM at HsrvA
@@ -240,14 +242,20 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   iunfold srvFieldsAtM at Hf5
   icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
+  ihave #HnewBe := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HB
+  ihave #HnewAl := snap_isAlarmStore (U := membership.memUrls (memBoot γr.raft.raft.boot))
+    al ast lp cl d' (mvcc.api.mvccW d'.gx) _ g hgnn (by rw [hP']; exact halb) $$ [$HalA $HnewBe $HplRO]
   ihave #Hbo' := snap_backendOptsOk (γL := γL) (Ch := srvApi.srvChan (snapγ γ π0 d'.γB) ρ.lw) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
-    (by rw [hP']; exact hlp) (by rw [hP']; exact halb) (by rw [hP']; exact ⟨hmbd, hclb⟩)
-    ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ hfix5
+    (by rw [hP']; exact hlp) (by rw [hP']; exact ⟨hmbd, hclb⟩)
+    ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ (fun _ => iprop(True)) hfix5
     (srvLink γr.raft.raft ρ.lw) (lkMoveK_srvLink (snapγ γ π0 d'.γB) γr.raft.raft ρ.lw) $$ []
   · iframe #
-    iapply backend.isBackendS_isBackend
-    iexact HB
+    isplitr
+    · iapply isAlarmStore_noRW _ _ _ _ (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot))))
+      iexact HnewAl
+    · iintro !> %id %r %r' -
+      iapply backend.rbUpdS_true
   -- step 4: the applier state
   -- (P6.2) the new applier at `E'`, and the auth part of the row there, by the mode (`kvAuthM_snap`)
   -- (the claim tie's ghost) the lease-primary applier's context at the new environment, from the server's view
@@ -262,7 +270,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     iunfold srvAtomicsM at Hatm4
     icases Hatm4 with ⟨#Hainv4, -, -⟩
     iunfold srvLpCtx
-    iframe Hpkg Hbh4
+    ihave #Hbh4A := srvBeHookedAny_of $$ Hbh4
+    iframe Hpkg Hbh4A
     isplitr
     · ipureintro
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv4

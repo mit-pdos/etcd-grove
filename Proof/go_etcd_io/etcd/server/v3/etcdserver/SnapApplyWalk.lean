@@ -5,6 +5,7 @@ premises to `snapWalkPost` (`SnapApplyDefs.lean`).
 -/
 module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapLink
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadAnyBackend
@@ -89,19 +90,19 @@ theorem srvBeOwnLent_lend (s : Loc) (E : apply.AEnv GF) (γw : GName) :
 /-- (d6 round (B) B2, gap (ii)) **The relink inside the protocol's invariant** (`srvLink_relink_restore` at the apply thread's
 state `s1`, which the invariant's half agrees on): after the snapshot's `KV.Restore`, with what the swap lent and the restored
 mirror's eighth, the link is re-formed and the apply thread's lend half comes back at `false`. -/
-theorem snap_relink (γ : ApplyNames) (s1 : ApplyState) (γr : ReadNames) (γw : GName)
+theorem snap_relinkQ (γ : ApplyNames) (q : Qp) (s1 : ApplyState) (γr : ReadNames) (γw : GName)
     {Lk : TLink GF} (hlk : SnapLink γr γw Lk) (nm : SrvLate) (n : Nat)
     (A' : List EntryModel) (pd : Option (List mvcc.Change))
     (hn : n ≤ uint.nat s1.p) (hok : ixLinkOk s1 (uint.Z nm.ai0 + A'.length)) (he : s1.eff = s1.p) :
     inv applyN (consInv (GF := GF) γ TRow.triv Lk) ⊢ lentOut γw nm n -∗
       ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A', pd) -∗ srvRLogLb (lateRN γr.raft.raft nm) A' -∗
-      applyThread γ s1 ={⊤}=∗ applyThread γ s1 ∗ lendHalf γw false := by
+      applyThreadQ γ q s1 ={⊤}=∗ applyThreadQ γ q s1 ∗ lendHalf γw false := by
   iintro #Hinv Ho Hm #Hlb Hst
   iinv Hinv with Hi Hclose
   imod Hi with Hi
-  iunfold applyThread at Hst
+  iunfold applyThreadQ at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with
     ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
@@ -124,7 +125,17 @@ theorem snap_relink (γ : ApplyNames) (s1 : ApplyState) (γr : ReadNames) (γw :
     iexact Hrest
   imodintro
   iframe Hlh
-  iunfold applyThread; iframe Hst Hcu
+  iunfold applyThreadQ; iframe Hst Hcu
+
+/-- The ordinary walk retains its half of the current names. -/
+theorem snap_relink (γ : ApplyNames) (s1 : ApplyState) (γr : ReadNames) (γw : GName)
+    {Lk : TLink GF} (hlk : SnapLink γr γw Lk) (nm : SrvLate) (n : Nat)
+    (A' : List EntryModel) (pd : Option (List mvcc.Change))
+    (hn : n ≤ uint.nat s1.p) (hok : ixLinkOk s1 (uint.Z nm.ai0 + A'.length)) (he : s1.eff = s1.p) :
+    inv applyN (consInv (GF := GF) γ TRow.triv Lk) ⊢ lentOut γw nm n -∗
+      ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A', pd) -∗ srvRLogLb (lateRN γr.raft.raft nm) A' -∗
+      applyThread γ s1 ={⊤}=∗ applyThread γ s1 ∗ lendHalf γw false :=
+  snap_relinkQ γ (1 : Qp).half s1 γr γw hlk nm n A' pd hn hok he
 
 set_option maxRecDepth 100000 in
 set_option maxHeartbeats 4000000 in

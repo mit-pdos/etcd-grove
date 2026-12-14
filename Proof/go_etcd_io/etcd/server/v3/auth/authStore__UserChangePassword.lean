@@ -231,9 +231,11 @@ theorem auth.authStore.UserChangePassword.wp_tie
       have Hfit' := (Hfit _ _ rfl hstep).1
       ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw)) st0 (bump st0) Hl0
         (by rw [hstep]; try simp_all) $$ Hcap
-      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL)
+      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL (fun _ _ => iprop(True)))
         $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-      · ipureintro
+      · isplitr
+        · iapply saveRevRb_true
+        ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => Hpk st0 Hl0 h1 h2, ?_⟩
         intro hM; exact absurd hM (by simp [HMon])
       have Hl1 := histLast_after M hs st0 rev (fun h => absurd h (by simp [HMon])) Hrev
@@ -353,9 +355,11 @@ theorem auth.authStore.UserChangePassword.wp_tie
     have Hfit' := (Hfit _ _ rfl hstep).1
     ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw)) st0 (bump st0) Hl0
       (by rw [hstep]; try simp_all) $$ Hcap
-    wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL)
+    wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL (fun _ _ => iprop(True)))
       $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-    · ipureintro
+    · isplitr
+      · iapply saveRevRb_true
+      ipureintro
       refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => Hpk st0 Hl0 h1 h2, ?_⟩
       intro hM; exact absurd hM (by simp [HMon])
     have Hl1 := histLast_after M hs st0 rev (fun h => absurd h (by simp [HMon])) Hrev
@@ -636,9 +640,11 @@ theorem auth.authStore.UserChangePassword.wp_tieB
       have Hfit' := (Hfit _ _ rfl hstep).1
       ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw)) st0 (bump st0) Hl0
         (by rw [hstep]; try simp_all) $$ Hcap
-      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL)
+      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL (fun _ _ => iprop(True)))
         $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-      · ipureintro
+      · isplitr
+        · iapply saveRevRb_true
+        ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => Hpk st0 Hl0 h1 h2, ?_⟩
         intro hM; exact absurd hM (by simp [HMon])
       have Hl1 := histLast_after M hs st0 rev (fun h => absurd h (by simp [HMon])) Hrev
@@ -758,9 +764,11 @@ theorem auth.authStore.UserChangePassword.wp_tieB
     have Hfit' := (Hfit _ _ rfl hstep).1
     ihave #Hcn := capNextM_step M hs (userChangePasswordF name (selectPwOk pw hpw)) st0 (bump st0) Hl0
       (by rw [hstep]; try simp_all) $$ Hcap
-    wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL)
+    wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw st0 Post hs st0 BL (fun _ _ => iprop(True)))
       $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-    · ipureintro
+    · isplitr
+      · iapply saveRevRb_true
+      ipureintro
       refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => Hpk st0 Hl0 h1 h2, ?_⟩
       intro hM; exact absurd hM (by simp [HMon])
     have Hl1 := histLast_after M hs st0 rev (fun h => absurd h (by simp [HMon])) Hrev

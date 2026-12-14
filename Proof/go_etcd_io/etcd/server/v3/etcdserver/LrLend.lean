@@ -67,10 +67,13 @@ theorem srvLrOwn_lend_core (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (l : 
     iunfold srvGoRes
     iframe Hwg Htt Hbm Hcf
 
-/-- `srvLrOwn_lend_core` from `isServerM`. -/
+/-- `srvLrOwn_lend_core` from `isServerM`, at any link `Lk` and batch-lock view resource `PrW` (I-L; the installed
+writer's `writerLink`/`srvPr` too: only the fields are read). -/
 theorem srvLrOwn_lend (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d) :
-    isServerM s γ ci TM E ρ γr ⊢ srvGoResLp s ρ.kv E -∗
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d)
+    (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ⊢ srvGoResLp s ρ.kv E -∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗
       apply.lrOwn E ∗ (apply.lrOwn E -∗ srvGoResLp s ρ.kv E ∗
         dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d)) := by

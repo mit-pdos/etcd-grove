@@ -42,7 +42,7 @@ the put: v2 §3's `csContractW` is not on `lean`; the spec states what `MustSave
 lock's view-indexed client resource `Pr`, with the caller's one-shot update `rbUpdS Pr S bk bk'` to the part's
 end contents, spent under the lock just before the `Unlock`; callers at `Pr := True` take `rbUpdS_true`.) (I-B; D67 step 3b, ledger 4ca16693ab7/5b4bcc60623) The contract's hook
 is lent `d`'s batch-lock read (`rtHeldBL`), which `LockInsideApply` gives it and takes back. -/
-abbrev schema.membershipBackend.MustSaveClusterVersionToBackend.spec : Prop :=
+abbrev schema.membershipBackend.MustSaveClusterVersionToBackend.specPlain : Prop :=
   ∀ (mb : Loc) (d : mvcc.KBReal) (P : IProp GF) (f : GoFunc)
     (Pre Q Post : IProp GF) (S : GoString → Prop) (bk : GMap GoString backend.BktData) (ver : Loc)
     (dq : DFrac) (x : github_com.Masterminds.semver.v3.Version) (W : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
@@ -62,6 +62,35 @@ abbrev schema.membershipBackend.MustSaveClusterVersionToBackend.spec : Prop :=
   {{ RET #(); Post ∗ apply.bkRT d ∗
       backend.rbOwnIn d.γB S (apply.bkPut bk go!"cluster" apply.clusterVersionKey (semver.render x)) ∗
       ver ↦{dq} x }}
+
+/-- I-L. (D67 lead 24) **The installed writer's form** (as `MustSaveMemberToBackend.specClose`): the hook's `Pre`
+and run, and ONE `backend.rbCloseS` at the backend contract's `Pr` in place of the contract's close, spent under the
+lock after the put, before the `Unlock` (`writerCluster_pre`'s close, threaded through `apply.isCluster`). -/
+abbrev schema.membershipBackend.MustSaveClusterVersionToBackend.specClose : Prop :=
+  ∀ (mb : Loc) (d : mvcc.KBReal) (P : IProp GF) (f : GoFunc)
+    (Pre Q Post : IProp GF) (S : GoString → Prop) (bk : GMap GoString backend.BktData) (ver : Loc)
+    (dq : DFrac) (x : github_com.Masterminds.semver.v3.Version) (W : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+  S go!"cluster" → (bk.lookup go!"cluster").isSome → d.P.has mvcc.clusterBI →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      schema.mbF go!"be" mb ↦□
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
+          #d.be : GoInterface) ∗
+      backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ Pre ∗ mvcc.api.hookRun P f Pre Q (backend.rtHeldBL d.γB d.P d.be) ∗
+      apply.bkWT d ∗ apply.bkRT d ∗
+      backend.isBackend d.γB d.P W P d.be Pr ∗
+      backend.rbPart d.γB S bk ∗ ver ↦{dq} x ∗
+      backend.rbCloseS d.γB P Q Post Pr S bk (apply.bkPut bk go!"cluster" apply.clusterVersionKey (semver.render x)) }}
+    (App (Val (mb @!! go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty @!!
+      go!"MustSaveClusterVersionToBackend")) (Val #ver))
+  {{ RET #(); Post ∗ apply.bkRT d ∗
+      backend.rbOwnIn d.γB S (apply.bkPut bk go!"cluster" apply.clusterVersionKey (semver.render x)) ∗
+      ver ↦{dq} x }}
+
+/-- I-L. Both the ordinary caller and the installed entry writer. -/
+abbrev schema.membershipBackend.MustSaveClusterVersionToBackend.spec : Prop :=
+  schema.membershipBackend.MustSaveClusterVersionToBackend.specPlain (GF := GF) (hG := hG) ∧
+  schema.membershipBackend.MustSaveClusterVersionToBackend.specClose (GF := GF) (hG := hG)
 
 end spec
 
