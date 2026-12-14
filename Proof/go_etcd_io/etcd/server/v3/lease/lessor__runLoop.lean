@@ -32,8 +32,8 @@ theorem lease.lessor.runLoop.wp_proof
     (hRev : lease.lessor.revokeExpiredLeases.spec (GF := GF) (hG := hG))
     (hCk : lease.lessor.checkpointScheduledLeases.spec (GF := GF) (hG := hG)) :
     lease.lessor.runLoop.spec (GF := GF) (hG := hG) := by
-  intro lp γl GA ri d γd
-  wp_start as ⟨#Hinv, #Hcfg, #Hexp, #Hguard, #Hstr, #Hri, #Hd, Hdone, Hrd, Htok, Htt, %Htb⟩
+  intro lp γl GA ri d γd cap Wt
+  wp_start as ⟨#Hinv, #HtPin, #Hcap, #Hlaw, #Hcfg, #Hexp, #Hguard, #Hstr, #Hri, #Hd, Hdone, Hrd, Htok, Htt, %Htb⟩
   ihave #Htpkg : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   ihave #Hstr' := Hstr
@@ -54,7 +54,7 @@ theorem lease.lessor.runLoop.wp_proof
   wp_for IH
   icases IH with ⟨Hrd, Htok, Htt⟩
   (try wp_auto)
-  wp_apply (hRev lp γl GA ri) $$ [$Hpkg $Hinv $Hcfg $Hexp $Hguard $Hri $Hrd $Htok $Htt]
+  wp_apply (hRev lp γl GA ri cap Wt) $$ [$Hpkg $Hinv $HtPin $Hcap $Hlaw $Hcfg $Hexp $Hguard $Hri $Hrd $Htok $Htt]
     as ⟨Hrd, Htok, Htt⟩
   · ipureintro; exact Htb
   (try wp_auto)

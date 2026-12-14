@@ -110,9 +110,12 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   have hNxF : lease.nxOf ρ.kv.lm ρ.kv.au = false := by
     have h1 : ρ.kv.lm = .revocable := Hpre.1
     (rw [h1, Hpre.2]) <;> rfl
-  wp_apply (hExp (lease.nxOf ρ.kv.lm ρ.kv.au) (fun h => by rw [hNxF] at h; cases h) lp γl lid m (uint.nat claim))
-    $$ [$Hrd $Hloan $Hlc3] as %ex ⟨Hrd, Hloan, -, Hpost⟩
-  · iframe Hinv Hmlb HcLb Hlnx
+  have hnx0 : lease.lessorNx (GF := GF) γl (lease.nxOf ρ.kv.lm ρ.kv.au) ⊢ lease.lessorNx γl false := by
+    rw [hNxF]; (try exact .rfl)
+  ihave #Hlnx0 := hnx0 $$ Hlnx
+  wp_apply (hExp lp γl lid m (uint.nat claim))
+    $$ [$Hrd $Hloan $Hlc3] as %ex ⟨Hrd, Hloan, Hpost⟩
+  · iframe Hinv Hmlb HcLb Hlnx0
     ipureintro; exact Hbound
   -- the slot back, for the level token
   iapply fupd_wp

@@ -127,7 +127,8 @@ theorem runner.open.wp_proof
       (backend.rbData (mvccfull.rcP (limOf cfg)) D) false recs (fun _ => W64 3600)
       (leasesAfter ks ops n)
       (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
-      (fun _ _ => iprop(True)) (fun _ => iprop(True)) 0 false rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
+      (fun _ _ => iprop(True)) (fun _ => iprop(True)) 0 false false (fun _ _ _ => Iris.BI.pure_intro (fun h => nomatch h))
+      rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
       (fun x hx => (hrecs3 x hx).2) hrecs4
       -- (2026-12-09, r40) the literal's `MinLeaseTTL: 1` in `[0, MaxLeaseTTL]`
       (by dsimp only; decide))

@@ -7,6 +7,7 @@ public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__revokeExpiredLeases
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__findExpiredLeases
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__isPrimary
 public import Proof.go_etcd_io.etcd.server.v3.lease.NotifCell
+public import Proof.go_etcd_io.etcd.server.v3.lease.RunTieSrc
 public import Proof.go_etcd_io.etcd.server.v3.lease.ExpiryLoop
 public import Proof.go_etcd_io.etcd.server.v3.lease.SortByExpiry
 public import Perennial.Golang.Theory.Chan.Idioms.Bag
@@ -34,8 +35,8 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
     (hPrim : lease.lessor.isPrimary.spec (GF := GF) (hG := hG))
     (hFind : lease.lessor.findExpiredLeases.spec (GF := GF) (hG := hG)) :
     lease.lessor.revokeExpiredLeases.spec (GF := GF) (hG := hG) := by
-  intro lp γl GA ri
-  wp_start as ⟨#Hinv, #Hcfg, #Hexp, #Hguard, #Hri, Hrd, Htok, Htt, %Htb⟩
+  intro lp γl GA ri cap Wt
+  wp_start as ⟨#Hinv, #HtPin, #Hcap, #Hlaw, #Hcfg, #Hexp, #Hguard, #Hri, Hrd, Htok, Htt, %Htb⟩
   iunfold lessorInv at Hinv
   icases Hinv with ⟨%Hlp, #Hpin, #Hmu, #Hrdi⟩
   iunfold lessorCfg at Hcfg
@@ -91,15 +92,29 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   imod (notif_ropen lp γl np (DFrac.own sync.rfrac.half) ⊤ (fun _ _ => CoPset.mem_full))
     $$ [$Hnp $Hns $Htok] with ⟨Hnp, Hn, Hnp2, Hntk⟩
   imodintro
-  -- (#90 lease-timing, D1a P3b) OPEN: the condition's left disjunct only (`cap = false`: `noExpiryCond` is
-  -- `leasesNoExpiry`); P3b passes the boot's `start` and `γk.lt.cap`, with the lessor's `runTieSrc`
-  wp_apply (hFind 0 false lp lm np γl (DFrac.own sync.rfrac) (DFrac.own sync.rfrac.half) sync.rfrac M dc ri _)
+  -- (#90 lease-timing, D1 (a) P3b) the search at the run bound's start if it holds (the tie source from the lessor's
+  -- cap facts, `runTieSrc_of_mu`), else at `0 false`; either way a lease found expired refutes `noExpiryCondE cap`
+  ihave #Hsrc : iprop(∀ s : Nat, lease.runTieSrc (GF := GF) γl sync.rfrac s cap) $$ []
+  · iintro %s
+    iapply (lease.runTieSrc_of_mu (GF := GF) γl sync.rfrac s cap Wt) $$ [$Hrdi $HtPin $Hlaw $Hcap]
+  have hpick : ∃ (s0 : Nat) (c0 : Bool), (c0 = cap ∨ c0 = false) ∧
+      (¬ lease.noExpiryCond s0 c0 → ¬ lease.noExpiryCondE cap) := by
+    by_cases hx : ∃ s, ClockStepSat (etcdLeaseRS s)
+    · obtain ⟨s, hs⟩ := hx
+      exact ⟨s, cap, Or.inl rfl, fun h => lease.not_noExpiryCondE_of_sat hs h⟩
+    · exact ⟨0, false, Or.inr rfl, fun h => lease.not_noExpiryCondE_of_unsat hx h⟩
+  obtain ⟨s0, c0, hc0, hS0⟩ := hpick
+  ihave #Hsrc0 : lease.runTieSrc (GF := GF) γl sync.rfrac s0 c0 $$ []
+  · rcases hc0 with rfl | rfl
+    · iapply Hsrc
+    · iapply (lease.runTieSrc_false (GF := GF) γl sync.rfrac s0)
+  wp_apply (hFind s0 c0 lp lm np γl (DFrac.own sync.rfrac) (DFrac.own sync.rfrac.half) sync.rfrac M dc ri _)
     $$ [$Hpkg $Hlm $HM $Hnp $Hn $Hri $Hls $Hmeta $Htt $Htm]
     as %sl ⟨Hlm, HM, Hnp, Hn, Hmeta, Htt, Htm, %ps, Hsl, Hslc, %Hps⟩
   · isplitr
     · ipureintro; exact Htb
     isplitl []
-    · iapply (lease.runTieSrc_false (GF := GF) γl sync.rfrac 0)
+    · iexact Hsrc0
     ipureintro; exact hdc
   iapply fupd_wp
   imod (notif_rclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hn $Hnp2 $Hntk] with ⟨Hns, Htok⟩
@@ -140,7 +155,7 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   imodintro
   ihave HP : iprop(⌜¬ leasesNoExpiry⌝ ∗ expiredLeases GA sl) $$ [Hpay]
   · isplitr
-    · ipureintro; exact lease.not_leasesNoExpiry_of_not_noExpiryCond (Hps.1 hps)
+    · ipureintro; exact lease.not_leasesNoExpiry_of_not_noExpiryCondE (hS0 (Hps.1 hps))
     iunfold expiredLeases
     iexists ps
     iframe Hsl Hpay

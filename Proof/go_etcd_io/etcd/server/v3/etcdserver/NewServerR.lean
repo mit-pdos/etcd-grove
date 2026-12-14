@@ -1032,7 +1032,9 @@ theorem NewServer.wp_proofRG
   wp_apply (h24 cfg.Logger' _ _ d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (1 : Qp).half
       (srvGrantGuard ρ.rd.kv.lg ρ.rd.kv.au) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
       recs (tableReq (appliedTableM ρ.rd A)) (appliedTableM ρ.rd A).ids γl
-      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) (ltPsi ρ.rd) (uint.nat ρ.rd.raft.ai0 + A.length) (lease.nxOf ρ.rd.kv.lm ρ.rd.kv.au) trivial HlP hrecs hreq
+      (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) (ltPsi ρ.rd) (uint.nat ρ.rd.raft.ai0 + A.length) (lease.nxOf ρ.rd.kv.lm ρ.rd.kv.au)
+      -- (#90 D1 (a) P3b) the cap off: the TTL pin's law is vacuous
+      false (fun _ _ _ => Iris.BI.pure_intro (fun h => nomatch h)) trivial HlP hrecs hreq
       hperm.symm hrem0 hrecB Hmtb)
     $$ [Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv,

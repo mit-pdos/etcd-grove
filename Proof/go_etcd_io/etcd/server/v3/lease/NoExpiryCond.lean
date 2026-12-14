@@ -41,6 +41,36 @@ theorem lease.noExpiryCond_false {start : Nat} :
     lease.noExpiryCond start false ↔ leasesNoExpiry := by
   unfold lease.noExpiryCond; simp
 
+/-- (#90 D1 (a) P3b) **The no-expiry condition with the boot's start existential**: `leasesNoExpiry`, or the run
+bound of a boot at some start with the cap set. What the lessor's callers name (no `start`): `revokeExpiredLeases`
+case-splits on the run bound and finds expired leases at its start (`noExpiryCond s cap`), or at `0 false`. -/
+def lease.noExpiryCondE (cap : Bool) : Prop :=
+  leasesNoExpiry ∨ ((∃ s, ClockStepSat (etcdLeaseRS s)) ∧ cap = true)
+
+theorem lease.noExpiryCondE_of {s : Nat} {cap : Bool} (h : lease.noExpiryCond s cap) :
+    lease.noExpiryCondE cap := by
+  rcases h with h | ⟨hs, hc⟩
+  · exact Or.inl h
+  · exact Or.inr ⟨⟨s, hs⟩, hc⟩
+
+/-- A lease found expired at the run bound's start `s` refutes the condition: `ClockStepSat (etcdLeaseRS s)` makes
+`¬ noExpiryCond s cap` force `cap = false`. -/
+theorem lease.not_noExpiryCondE_of_sat {s : Nat} {cap : Bool} (hs : ClockStepSat (etcdLeaseRS s))
+    (h : ¬ lease.noExpiryCond s cap) : ¬ lease.noExpiryCondE cap := by
+  rintro (h' | ⟨-, hc⟩)
+  · exact h (Or.inl h')
+  · exact h (Or.inr ⟨hs, hc⟩)
+
+/-- Without the run bound, a lease found expired at `0 false` refutes the condition. -/
+theorem lease.not_noExpiryCondE_of_unsat {cap : Bool} (hs : ¬ ∃ s, ClockStepSat (etcdLeaseRS s))
+    (h : ¬ lease.noExpiryCond 0 false) : ¬ lease.noExpiryCondE cap := by
+  rintro (h' | ⟨hs', -⟩)
+  · exact h (Or.inl h')
+  · exact hs hs'
+
+theorem lease.not_leasesNoExpiry_of_not_noExpiryCondE {cap : Bool} (h : ¬ lease.noExpiryCondE cap) :
+    ¬ leasesNoExpiry := fun h' => h (Or.inl h')
+
 end defs
 
 section idefs

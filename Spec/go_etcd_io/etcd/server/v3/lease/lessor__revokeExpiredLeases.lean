@@ -25,10 +25,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 /-- `le.revokeExpiredLeases()`, the expiry loop's (its reader slot, its token of the notifier's
 cell, the level-0 token): under the read lock, if primary, the expired leases of the map
 (`findExpiredLeases`); if any, sent on `expiredC` unless the receiver is busy or the lessor stops
-(`select` with a `default`). Each slice sent meets `expiredC`'s predicate (`lessorExpiredC lp GA`). -/
+(`select` with a `default`). Each slice sent meets `expiredC`'s predicate (`lessorExpiredC lp GA`). (#90 D1 (a) P3b) With the lessor's cap facts at the cap bit `cap`: its TTL pin `Wt` with the pin's law at
+`cap` and `lessorCap γl cap`, from which the expiry search's run-bound tie source is made (`runTieSrc_of_mu`); every
+caller is at `cap = false` until the dist start sets it. -/
 abbrev lease.lessor.revokeExpiredLeases.spec : Prop :=
-  ∀ (lp : Loc) (γl : GName) (GA : w64 → IProp GF) (ri : _root_.Perennial.time.Duration),
+  ∀ (lp : Loc) (γl : GName) (GA : w64 → IProp GF) (ri : _root_.Perennial.time.Duration) (cap : Bool)
+    (Wt : GName → w64 → Int → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
+      lessorTtlPin γl Wt ∗ lessorCap γl cap ∗
+      □ (∀ (id : w64) (t : Int), Wt γl id t -∗ ⌜cap = true → t = 946080000⌝) ∗
       lessorCfg lp ∗ lessorExpiredC lp GA ∗ lessorGuard γl GA ∗
       lF go!"expiredLeaseRetryInterval" lp ↦□ ri ∗ lessorRd lp γl ∗ notifRTok γl ∗
       levelTok leaseLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}

@@ -154,7 +154,7 @@ theorem lessor.Expired.seal (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : 
 theorem lease.lessor.Expired.wp_proof
     (hExp : lease.Lease.expired.spec (GF := GF) (hG := hG)) :
     lease.lessor.Expired.spec (GF := GF) (hG := hG) := by
-  intro nx hnx lp γl id m c
+  intro lp γl id m c
   wp_start as ⟨#Hinv, Hrd, #Hlb, Hloan, %Hbound, #Hc, Hlc, #Hnx⟩
   iunfold lessorInv at Hinv
   icases Hinv with ⟨%Hlp, #Hpin, #Hmu, #Hrdi⟩
@@ -190,8 +190,6 @@ theorem lease.lessor.Expired.wp_proof
       iapply HΦ
       iunfold lessorRd
       iframe Hrd Hloan
-      isplitr
-      · ipureintro; intro h; cases h
       ileft; ipureintro; rfl
   | some l =>
     simp only [Option.getD_some]
@@ -213,16 +211,16 @@ theorem lease.lessor.Expired.wp_proof
     all_goals (try (exfalso; apply Hnn; assumption))
     all_goals (try (exfalso; apply Hnn; symm; assumption))
     · imod (machineClockLb_min (L := hG.goose_localGS)) with #Hmin0
-      -- (#90 D1a P3a1) the bit on only under `leasesNoExpiry`: the condition's left disjunct (`cap = false`)
-      wp_apply (hExp 0 false nx (fun h => lease.noExpiryCond_left (hnx h)) γl l id _ e oa clockMinReading
+      -- (#90 D1 (a) P3b) at the bit off (`nx = false`)
+      wp_apply (hExp 0 false false (fun h => nomatch h) γl l id _ e oa clockMinReading
           (lessorLoan γl) (.inr rfl)) $$ [$Hmin0 $Hpkg $Hlo $Hml $Hloan]
         as %ex ⟨Hml, Hloan, %Hex, Hreal⟩
       · isplitr
         · ipureintro; exact Hbound
-        iapply (lease.remCondTie_simple (GF := GF) false nx _ hnx)
+        iapply (lease.remCondTie_simple (GF := GF) false false _ (fun h => nomatch h))
       -- (#90 r44) the seal, under the lock
       iapply fupd_wp
-      imod (lessor.Expired.seal γl M dc _ id c ex e oa clockMinReading nx Hex) $$ [$Hrdi $Hlc $Htm $Hxe $Hc $Hnx $Hreal]
+      imod (lessor.Expired.seal γl M dc _ id c ex e oa clockMinReading false Hex) $$ [$Hrdi $Hlc $Htm $Hxe $Hc $Hnx $Hreal]
         with ⟨Htm, Hxe, Hres⟩
       imodintro
       (try wp_auto)
@@ -244,8 +242,6 @@ theorem lease.lessor.Expired.wp_proof
       iapply HΦ
       iunfold lessorRd
       iframe Hrd Hloan
-      isplitr
-      · ipureintro; exact Hex
       icases Hres with (%Hf | ⟨%τn, #Hτ, %Hτn, Hseal⟩)
       · ileft; ipureintro; exact Hf
       iright
@@ -280,8 +276,6 @@ theorem lease.lessor.Expired.wp_proof
       iapply HΦ
       iunfold lessorRd
       iframe Hrd Hloan
-      isplitr
-      · ipureintro; intro h; cases h
       ileft; ipureintro; rfl
 
 end proof

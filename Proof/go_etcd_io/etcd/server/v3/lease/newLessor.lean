@@ -43,7 +43,7 @@ theorem lease.newLessor.wp_proofAt
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     lease.newLessor.specAt (GF := GF) (hG := hG) := by
-  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg Wt Ws Ψ a0 nx hS hlp hrecs hrq hLr hrem hcap Hmtb
+  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg Wt Ws Ψ a0 nx cap hlaw hS hlp hrecs hrq hLr hrem hcap Hmtb
   wp_start as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, #HWt, #HΨ, %Htb, Hhalf, #Hslot⟩
   ihave Hli : (leaseInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -106,11 +106,11 @@ theorem lease.newLessor.wp_proofAt
   ihave ⟨⟨%s0, #Hs0⟩, -⟩ := _root_.Perennial.time.isInit_access $$ Htime
   imod (newLessor_alloc_at γl lp lm im np h' hx'
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be)
-      cfg.MinLeaseTTL' ec sc dc γec γsc γdc GA mono recs ls reqOf Lr Wl Wlp Wlg Wt Ws Ψ a0 nx false Hnn Hlen hnd hrq hLr hrem hcap Hmtb.1 s0)
+      cfg.MinLeaseTTL' ec sc dc γec γsc γdc GA mono recs ls reqOf Lr Wl Wlp Wlg Wt Ws Ψ a0 nx cap Hnn Hlen hnd hrq hLr hrem hcap Hmtb.1 s0)
     $$ [$Hhalf $Hslot $mu $demotec $Hlm $HM $itemMap $HI $rd $cp $Hb $Hnp $Hnot $Hh $Hhq $expiredC $Hec $Heco $stopC
       $Hsc $Hsco $doneC $Hdc $Hdco $Hrl $Hr $HGA $Hs0 $minLeaseTTL $HWt $HΨ]
     with ⟨#Hinv, #Hmode, #Hexp, #Hguard, Hrds, Hown, Hwt, Hever, Hrvk, Hrdo, Hbh, Hstop, #Hstr,
-      #Hreq, #Hat, Hntok, Hlpa, Hdone, Hep, #Hee0, #Hpins, #HtPin, #HsPin, HltO, #HψPin, #HnxPin, -⟩
+      #Hreq, #Hat, Hntok, Hlpa, Hdone, Hep, #Hee0, #Hpins, #HtPin, #HsPin, HltO, #HψPin, #HnxPin, #HcapPin⟩
   ihave #Hcfg : lessorCfg (GF := GF) lp $$ [Hlg]
   · iunfold lessorCfg
     iexists cfg.MinLeaseTTL', cfg.CheckpointPersist', cl, ci, lg, rr
@@ -146,13 +146,19 @@ theorem lease.newLessor.wp_proofAt
   · iPkgInit
   ihave #Happly := lessorApplyOk_real hBT hLI hUP hUL hID hName hSafe lp $$ [$Hbpkg $Hspkg]
   (try wp_auto)
+  -- (#90 D1 (a) P3b) the TTL pin's law at `cap`, for the expiry loop's run-bound tie source
+  ihave #Hlaw : iprop(□ (∀ (id : w64) (t : Int), Wt γl id t -∗ ⌜cap = true → t = 946080000⌝)) $$ []
+  · imodintro
+    iintro %id %t Hw
+    ihave %h := hlaw γl id t $$ Hw
+    ipureintro; exact h
   -- `go le.runLoop()`
   wp_apply wp_fork_tok_body $$ [Hrd1 Hntok Hdone]
   · iintro Htok
     icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨H0, Hrest⟩
     (try wp_auto)
-    wp_apply (hRun lp γl GA ri dc γdc)
-      $$ [$Hpkg $Hinv $Hcfg $Hexp $Hguard $Hstr $expiredLeaseRetryInterval $doneC $Hdone $Hrd1 $Hntok $H0]
+    wp_apply (hRun lp γl GA ri dc γdc cap Wt)
+      $$ [$Hpkg $Hinv $HtPin $HcapPin $Hlaw $Hcfg $Hexp $Hguard $Hstr $expiredLeaseRetryInterval $doneC $Hdone $Hrd1 $Hntok $H0]
       as H0
     · ipureintro; exact Htb
     isplitr
@@ -183,7 +189,7 @@ theorem lease.newLessor.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     lease.newLessor.spec (GF := GF) (hG := hG) := by
-  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg Wt Ws Ψ a0 nx hS hlp hrecs hrq hLr hrem hcap Hmtb
+  intro lg cl cfg d W Pk qo GA S r mono recs reqOf Lr Wl Wlp Wlg Wt Ws Ψ a0 nx cap hlaw hS hlp hrecs hrq hLr hrem hcap Hmtb
   wp_start_folded as ⟨Hlg, %Hrate, #Hcl, #HB, Ho, Htoks, Hrb, #HGA, #HWt, #HΨ, %Htb⟩
   -- a fresh lessor name, its slot holding half of its authority at `∅`
   imod (ghost_map_alloc_empty (GF := GF) (K := Bool) (V := LessorGV)) with ⟨%γl, Ha⟩
@@ -193,8 +199,8 @@ theorem lease.newLessor.wp_proof
   · inext; ileft; iexact Ha2
   ihave #Hslot : lessorSlot (GF := GF) γl $$ []
   · iunfold lessorSlot; iexact Hs
-  wp_apply (lease.newLessor.wp_proofAt hNE hIR hRun hBT hLI hUP hUL hID hName hSafe lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg Wt Ws Ψ a0 nx
-      hS hlp hrecs hrq hLr hrem hcap Hmtb) $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $HWt $HΨ $Ha1 $Hslot]
+  wp_apply (lease.newLessor.wp_proofAt hNE hIR hRun hBT hLI hUP hUL hID hName hSafe lg cl cfg d W Pk qo GA S r mono recs reqOf Lr γl Wl Wlp Wlg Wt Ws Ψ a0 nx cap
+      hlaw hS hlp hrecs hrq hLr hrem hcap Hmtb) $$ [$Hpkg $Hlg $Hcl $HB $Ho $Htoks $Hrb $HGA $HWt $HΨ $Ha1 $Hslot]
     as %lp Hpost
   · ipureintro; exact ⟨Hrate, Htb⟩
   icases Hpost with ⟨Ho, Hrb, Hpost⟩

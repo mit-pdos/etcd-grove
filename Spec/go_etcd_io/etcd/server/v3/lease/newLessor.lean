@@ -38,7 +38,8 @@ abbrev lease.newLessor.spec : Prop :=
     (recs : List (w64 × w64 × w64)) (reqOf : w64 → w64) (Lr : List w64)
     (Wl : GName → List w64 → Nat → IProp GF) (Wlp : GName → w64 → Nat → IProp GF) (Wlg : GName → w64 → Nat → Rat → IProp GF)
     (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF)
-    (Ψ : Nat × List w64 → IProp GF) (a0 : Nat) (nx : Bool),
+    (Ψ : Nat × List w64 → IProp GF) (a0 : Nat) (nx : Bool) (cap : Bool),
+  (∀ (γl : GName) (id : w64) (t : Int), Wt γl id t ⊢ iprop(⌜cap = true → t = 946080000⌝)) →
   S go!"lease" → mvcc.leaseParams d.P →
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →
   (∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) → Lr.Perm (recs.map (·.1)) → (∀ x ∈ recs, x.2.2 = W64 0) →
@@ -88,7 +89,8 @@ abbrev lease.newLessor.specAt : Prop :=
     (recs : List (w64 × w64 × w64)) (reqOf : w64 → w64) (Lr : List w64) (γl : GName)
     (Wl : GName → List w64 → Nat → IProp GF) (Wlp : GName → w64 → Nat → IProp GF) (Wlg : GName → w64 → Nat → Rat → IProp GF)
     (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF)
-    (Ψ : Nat × List w64 → IProp GF) (a0 : Nat) (nx : Bool),
+    (Ψ : Nat × List w64 → IProp GF) (a0 : Nat) (nx : Bool) (cap : Bool),
+  (∀ (γl : GName) (id : w64) (t : Int), Wt γl id t ⊢ iprop(⌜cap = true → t = 946080000⌝)) →
   S go!"lease" → mvcc.leaseParams d.P →
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →
   (∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) → Lr.Perm (recs.map (·.1)) → (∀ x ∈ recs, x.2.2 = W64 0) →
