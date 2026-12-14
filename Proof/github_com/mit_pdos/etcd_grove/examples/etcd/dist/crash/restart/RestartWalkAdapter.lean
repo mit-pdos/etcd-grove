@@ -151,5 +151,107 @@ theorem restartWalk_adapter [inj : go.BasicIntoValInj]
   iframe Hsn
   ipureintro
   exact hs
+
+/-- I-R, I-L, I-B, I-W. Selected-owner adapter: connects `bootstrap.wp_restartWalkQ`
+(at `(Pr, LkP, HkOk, q)`) directly to `bootContractRCQ … (some q)`. -/
+theorem restartWalk_adapterQ [inj : go.BasicIntoValInj]
+    [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    (R : ImgR GF) (W : RestartWI GF) (DM : GooseLocalGS GF → RestartDM GF)
+    (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
+    (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64)
+    (ρo : ReqNames) (N : Nat) (dir : w64 → List GoString) (ps : List w64) (γw γd γf : GName)
+    (Hvs : γ.vs = ps) (Hvsb : γ.vs = bootGo.ps U cfg.InitialClusterToken')
+    (Hps0 : W64 0 ∉ ps) (Hidps : id ∈ ps)
+    (Hid : id = bootGo.id cfg U) (HidOk : bootGo.idRaftOk cfg U)
+    (Hdir : ∀ f ∈ ps, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))
+    (Hcok : bootCfgOk cfg) (Hfnc : cfg.ForceNewCluster' = false) (Hns : cfg.UnsafeNoFsync' = false)
+    (Hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir') (Hlen : cfg.DataDir'.length < 2 ^ 60)
+    (HN : N + 7 + bootWB ≤ backend.wbInit)
+    (PrR : GooseLocalGS GF → GName → WalH GF → StorContents → RaftState → IProp GF)
+    (Qo : GooseLocalGS GF → GName → RNNames GF → IProp GF)
+    (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
+    (Sd : GooseLocalGS GF → GName → w64 → IProp GF)
+    (Hn : GooseLocalGS GF → GName → IProp GF)
+    (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx) (F : IProp GF) :
+    letI : GooseLocalGS GF := atCtx L
+    letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+    letI : MemStorReg GF := ⟨γ.reg⟩
+    ∀ (Hbnd : threadBound GF ≤ backend.rdPoolN) (hC : walkR.callees (GF := GF) (hG := hG))
+      (hFinPr : bootstrappedCluster.Finalize.specPr (GF := GF) (hG := hG))
+      (rd : Bool) (q : Qp)
+      (Pr : ReqNames → ApplyNames → GMap GoString backend.BktData → IProp GF)
+      (LkP : ReqNames → TLink GF → IProp GF)
+      (HkOk : ReqNames → ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop)
+      (hUpd : ∀ (ρ : ReqNames) (γA : ApplyNames) (r : GMap GoString backend.BktData),
+        ⊢ backend.rbUpdS (Pr ρ γA) (fun _ => True) r (schema.withMemBkts r))
+      (H : RestartHypsPrQ R W (DM L) WOc CU cfg γ id rd q Pr LkP HkOk)
+      (hCU : ∀ (BR MR : GName → GoInterface → backend.Data → IProp GF),
+        Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R W WOc BR CR MR CU cfg γ),
+    let K := KSwalk R W DM PrR Qo Qs Sd Hn cfg γ id L γw γd γf
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      etcdstart.memberRestartFacts γ ρo id ∗ memberReceipt R (atCtx L) γw γd ⊢
+      bootContractRCQ K F cfg U γ id N dir ρo rd (Pr ρo) (LkP ρo) (HkOk ρo) (some q) := by
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  simp only at hL
+  subst lc
+  letI : GooseLocalGS GF := atCtx ⟨fl, lctx, nh, gs, th, cr⟩
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  intro Hbnd hC hFinPr rd q Pr LkP HkOk hUpd H hCU
+  haveI : Persistent (memberReceipt R (atCtx ⟨fl, lctx, nh, gs, th, cr⟩) γw γd) := by
+    unfold memberReceipt memberInvU snapAvailR; infer_instance
+  simp only [bootContractRCQ, KSwalk, ksSnapDir, Bool.false_eq_true, ↓reduceIte]
+  iintro ⟨#Hpkg, #Hrf, #Hrcpt⟩
+  ihave ⟨%Hinputs, #HkvG⟩ : iprop(⌜RestartTmp.kvPin γ ρo.rd.kv ∧ ps ≠ [] ∧ ps.Nodup ∧ srvBootLogOk ps γ.boot⌝ ∗
+      □ kvInv ⟨γ, [], W64 0⟩ ρo.rd.kv) $$ []
+  · iunfold etcdstart.memberRestartFacts at Hrf
+    icases Hrf with ⟨%Hρ, -, #Hsrl, -, -, -, -, -, #Hkv, -⟩
+    obtain ⟨hr, h0, hch, hlog, -⟩ := Hρ
+    icases kvInv_mt ρo.rd.raft ρo.rd.kv $$ Hkv with %hmt
+    iunfold srvRaftLogInv at Hsrl
+    icases Hsrl with ⟨-, -, -, -, -, -, %hv⟩
+    rw [hr] at hv hmt
+    isplitr
+    · ipureintro
+      rw [← Hvs]
+      exact ⟨⟨h0, hch, hlog, hmt⟩, hv.1, hv.2.1, hv.2.2.1⟩
+    · rw [← hr]; iexact Hkv
+  obtain ⟨hPin, Hpsne, Hpsnd, Hlog⟩ := Hinputs
+  imodintro
+  iintro %Lk %Ir
+  imodintro
+  iintro %Φ ⟨HF, HP, Htok, Hlg, Hfg, Hoff, Hro, Ha, Htp, HL, #HLkP, HI⟩ HΦ
+  icases HP with ⟨Hw, Hd, Hsd, Hm, #Hinv⟩
+  iapply wp_fupd
+  iapply (bootstrap.wp_restartWalkQ hC hFinPr R W (DM ⟨fl, lctx, nh, gs, th, cr⟩) WOc CU CR cfg U γ id rd q
+    Pr LkP HkOk hUpd H hCU ρo N dir ps γw γd γf Lk Ir hPin Hvs Hvsb Hpsne Hpsnd Hps0 Hidps Hlog Hid HidOk
+    Hdir Hcok Hfnc Hns Hwd Hlen Hbnd HN) $$ [Hw Hd Hsd Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HI]
+  · iframe Hpkg Hw Hd Hsd Hrcpt Hm Htok Hlg Hfg Hoff Hro Ha Htp HL HLkP HI Hinv HkvG
+  inext
+  iintro %b %err ⟨Htok, Hres⟩
+  icases Hres with (Herr | ⟨He, %γB, %i0, %hw, %σ, %Hs, %i, %A, %D, %mb, %u, %Hk, %Hrows, #Hlb, Hmv, Hci, Hca, Hcw, Hboot, %hidx, Hwo, Hq, Hm⟩)
+  · imodintro; iapply HΦ; iframe HF Htok; ileft; iframe Herr; done
+  icases H.dSnapDir γd γf γB i0 D $$ Hq with ⟨Hq, %sn, %hs, Hsn⟩
+  obtain ⟨h1, h2, h3, h4, himg, hst, hmem, hclaim⟩ := Hrows
+  imod restartWalk_member_image γ ρo id i A D himg $$ [$Hrf $Hlb] with %hi
+  imodintro
+  iapply HΦ
+  iframe HF Htok
+  iright
+  iframe He
+  iexists γB, i0, hw, σ, Hs, i, A, D, mb, u, Hk
+  iframe Hlb Hmv Hci Hca Hcw Hboot Hwo Hq Hm
+  isplitr
+  · ipureintro
+    refine ⟨h1, h2, h3, h4, hi, hst, hmem, hclaim, ?_⟩
+    rw [Hvs]
+    exact Hdir
+  isplitr
+  · ipureintro; exact ⟨hidx, h4, h1, h2⟩
+  iexists sn
+  iframe Hsn
+  ipureintro
+  exact hs
 end etcd_dist.Skel
 end Perennial.EtcdGrove

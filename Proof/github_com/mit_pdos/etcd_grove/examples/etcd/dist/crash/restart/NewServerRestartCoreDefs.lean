@@ -181,6 +181,55 @@ instance bootContractRC_persistent (K : RestartSeam GF) (R : IProp GF)
     Persistent (bootContractRC (GF := GF) K R cfg U γ id N dir ρo rd) := by
   unfold bootContractRC; infer_instance
 
+/-- **Selected-owner `bootstrap` contract at installed `(Pr, LkP, HkOk, qo)`** (I-W, I-B, I-R, I-L, I-CU):
+twin of `bootContractRC` taking a link predicate `□ LkP Lk` in the precondition and producing `bootOkRK`
+at `(Pr, Hk, HkOk, qo)` with existential `Hk`. -/
+def bootContractRCQ (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ρo : ReqNames) (rd : Bool)
+    (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF)
+    (LkP : TLink GF → IProp GF)
+    (HkOk : ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop)
+    (qo : Option Qp) :
+    IProp GF :=
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+      ({{ R ∗ K.Pb ∗ threadTok ∗ zapLoggerOk cfg.Logger' ∗
+          (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+          ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+          bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗ srvTermPos γ.cl ∗
+          Lk.B ∗ □ LkP Lk ∗ □ (∀ γB : backend.BNames, Ir γB) }}
+        (App (Val (@! bootstrap)) (Val #cfg))
+      {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
+          R ∗ threadTok ∗ ((⌜err ≠ GoInterface.nil⌝ ∗ K.Eb) ∨ ⌜err = GoInterface.nil⌝ ∗
+            ∃ (γB : backend.BNames) (i0 : Fs.Ino) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (i : w64)
+              (A : List EntryModel) (D : backend.Data) (mb : Membership) (u : Bool)
+              (Hk : backend.Data → IProp GF),
+              ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ σ.commit ∧
+                uint.nat i = A.length ∧ imageRestAt ρo.rd.kv γ.boot i A D ∧
+                imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
+                (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
+                  ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+                claimNum (backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+                  go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+                (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))⌝ ∗
+              srvRLogLb ⟨γ, [], W64 0⟩ A ∗
+              mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
+              (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
+              confAt γ.cl (uint.nat i) mb ∗ confRowW γ.cl i D mb ∗
+              bootOkRK cfg γ id N dir σ Hs i A D ∅ b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h)
+                (γo := some γB) (rd := rd) (Pr := Pr) (Hk := Hk) (HkOk := HkOk) (qo := qo) ∗
+              K.Qb γB i0 h σ Hs i A D) }}))
+
+instance bootContractRCQ_persistent (K : RestartSeam GF) (R : IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat)
+    (dir : w64 → List GoString) (ρo : ReqNames) (rd : Bool)
+    (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF)
+    (LkP : TLink GF → IProp GF)
+    (HkOk : ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop)
+    (qo : Option Qp) :
+    Persistent (bootContractRCQ (GF := GF) K R cfg U γ id N dir ρo rd Pr LkP HkOk qo) := by
+  unfold bootContractRCQ; infer_instance
+
 /-- **What code makes of `bootstrap`'s extra post at a crash-aware restart** (I-R, I-W, I-CU, I-S, I-B;
 `NewServer.specRCore`'s pre row `Hfacts`): at the restarted witnesses, from the seam's `Qb`, code's share of the backend path (`bootOkRK`'s crash-mode `Hpath`, returned) and four
 credits, an update to:

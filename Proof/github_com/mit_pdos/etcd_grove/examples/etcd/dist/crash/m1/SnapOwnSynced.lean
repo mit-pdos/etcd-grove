@@ -95,7 +95,7 @@ theorem srvKVSyncedAt_live (E : apply.AEnv GF) (ai : w64) (d : mvcc.KBReal)
   have he := srvBkTie_inj b d (hs.1.symm.trans hbk)
   subst b
   iunfold srvStopChansM at Hstop
-  icases Hstop with ⟨-, Hch⟩
+  icases Hstop with ⟨%Pr, %Hk, -, -, Hch⟩
   iunfold isStopChansM at Hch
   icases Hch with ⟨%sc, %dc, %γs, %γd, Hch⟩
   iunfold isStopChansAtM at Hch
