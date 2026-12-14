@@ -55922,6 +55922,16 @@ The swap must first rebind PrB as in 7687128068.
   store's `specTB`s and `isAuthStepsX_of_authInvTB` (`AuthStepsX`), `authApplyResB`/`authStepsAtHook`
   (`StoreLatest`), and needs a producer of the reads at `¬ G`, where the fresh core's `authApplyResB_noAdmin`
   gives none today (the reads at `srvPr` are a read transaction, no `RbA_Pr`). Blocked pending that design.
+- Corrected plan (codex-1 #92 7688440732, recorded before the edit): keep only `GetUser` unconditional, not the
+  whole reads bundle (`GetAllRoles` takes a batch transaction). New `auth.authGetUserOk be M T` (InvAuth): `∃ bi,
+  ⌜be = ok bi⌝ ∗` the boxed `GetUser` triple of `authBackendReads` (InvAuth:1984), projected from
+  `authWBackendOk`; `Authenticate.wp_core` and its TB path take only it (the full-contract callers by projection);
+  `authWBackendOk` and the other `specTB` statements unchanged. `isAuthStepsX_of_authInvTB`'s instance at `W`
+  with the contract guarded: with `G`, the old result; with `¬ G`, the `Authenticate` triple built directly at
+  the smaller `W` (`authGetUserOk` unconditional), the twelve `G`-guarded triples by contradiction. The
+  producer (`authWAtHook`'s second conjunct, `authGetUserAt bel M T`, at any `Pr`) is codex-1's; then
+  `StoreLatest.authApplyResB_noAdmin` takes `isBackend` at any `Pr` and gives `authGetUserAt` from
+  `authInstallPre`. No broad change to the writer contract, no new member assumption.
 - Polarity: `adminEntryOn.spec`'s precondition asks less (a guarded contract); its proof must show the
   admin chain uses the contract only under `AG`. Untrusted intermediate definitions; PolClos68 before
   landing.
