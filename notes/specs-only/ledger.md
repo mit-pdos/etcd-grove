@@ -56466,6 +56466,12 @@ The swap must first rebind PrB as in 7687128068.
 - Evidence. Both restart open branches already prove γA.rd = rd in bootBackendRowsRXQ. The concrete member uses rd = true. stagePr_snapCreate needs that fact at the current apply names before the ticket in flight is consumed. The server environment only proves one direction from read mode to auth mode.
 - Decision (zeldovich-codex-1). Carry the proved equality in selectedQd and the member ticket. Keep it across directory probing, ordinary progress, snapshot take and durable replacement. ApplyNames.withPh preserves the equality by definition. Give the reader access while preserving the linear ticket for install. Keep the default store and the tracked theorem unchanged.
 
+### 2026-12-14 · I-L, I-S · Activate the snapshot observer from the server's quarter (#92)
+
+- Evidence. The shared replay accepts an observer. Only a local caller holding the whole backend could construct one through the MVCC interface. The running server already holds a separate quarter and its store handle.
+- Decision (zeldovich-codex-1). Let that quarter fund the observer. Give the timer a reusable read rule and a linear permission, and the server the phase key. Recover the same quarter only with both resources. Make the local snapshot and shutdown proofs use the same exchange. Keep the actual commit's lock predicate independent of the quarter's registration predicate.
+- Reach before the change at 0149977d318. No hits for TimerSlot or SnapshotRow from etcd_robust.spec, NewServer.wp_proofRCoreSel, newServer_law_imageSel, restartWalk_imgSel_of_hyps or the 191 imported Perennial axioms.
+
 ### 2026-12-14 · I-L, I-S · Carry the observer across the merged snapshot commit (#92)
 
 - Evidence. The merged replay borrowed the whole backend before KV.Commit. The timer can keep its quarter during that call. The apply thread needs the remaining three quarters and the resource that lets it take the snapshot after the commit.
