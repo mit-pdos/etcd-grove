@@ -294,9 +294,11 @@ theorem auth.authStore.UserAdd.wp_tieSureB
       have Hfit' := (Hfit _ _ rfl hstep).1
       ihave #Hcn := capNextM_step M hs (userAddF name false) st0 (bump (putUserRec st0 urN)) Hl0
         (by rw [hstep]; try simp_all) $$ Hcap
-      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putUserRec st0 urN) Post hs st0 BL)
+      wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putUserRec st0 urN) Post hs st0 BL (fun _ _ => iprop(True)))
         $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-      · ipureintro
+      · isplitr
+        · iapply saveRevRb_true
+        ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putUserRec _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
         intro hM; exact absurd hM (by simp [HMon])
       have Hl1 := histLast_after M hs (putUserRec st0 urN) rev (fun h => absurd h (by simp [HMon])) Hrev
@@ -394,9 +396,11 @@ theorem auth.authStore.UserAdd.wp_tieSureB
     have Hfit' := (Hfit _ _ rfl hstep).1
     ihave #Hcn := capNextM_step M hs (userAddF name true) st0 (bump (putUserRec st0 urN)) Hl0
       (by rw [hstep]; try simp_all) $$ Hcap
-    wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putUserRec st0 urN) Post hs st0 BL)
+    wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putUserRec st0 urN) Post hs st0 BL (fun _ _ => iprop(True)))
       $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-    · ipureintro
+    · isplitr
+      · iapply saveRevRb_true
+      ipureintro
       refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putUserRec _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
       intro hM; exact absurd hM (by simp [HMon])
     have Hl1 := histLast_after M hs (putUserRec st0 urN) rev (fun h => absurd h (by simp [HMon])) Hrev

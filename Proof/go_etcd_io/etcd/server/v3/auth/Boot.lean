@@ -293,11 +293,12 @@ theorem newAuthStore_boot
   · ipureintro; exact Hγ
   ihave #Hcn' : ∀ _h : bootState.revision = 0, capNext (.on γa) [bootState] (bump bootState) $$ []
   · iintro %_; iexact Hcn
+  ihave #HRb0 := saveRevRb0_true (GF := GF) (.on γa)
   wp_apply (newAuthStore_on h_Warn h_Int h_Revision h_commit h_metrics h_refresh lg ab tp cost bi
       γa γc R P f T Wb A Pre Q Post [bootState] bootState rfl bootState_permsFit
       ⟨bootState, List.mem_singleton_self _, rfl⟩ (Int.toNat sync.rwmutex.actualMaxReaders)
       (Nat.le_refl _) BL)
-      $$ [$Hpkg $Hrd Hbk $Hcu $Hw $Hcr $HT $Hw1 $Hw2 $Hw3 $Hw4 $Hcs $HtpA $HA $Hown $Hcur $Hcn']
+      $$ [$Hpkg $Hrd Hbk $Hcu $Hw $HRb0 $Hcr $HT $Hw1 $Hw2 $Hw3 $Hw4 $Hcs $HtpA $HA $Hown $Hcur $Hcn']
     as %st ⟨%stp, %hs', %Hst, #Hinv, HWR, HtpAd, HPost, Hown', %Hhs, -, -, Hslots⟩
   · iframe; isplitr
     · iexact Hlg

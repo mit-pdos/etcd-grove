@@ -176,9 +176,11 @@ theorem auth.authStore.RoleAdd.wp_tieB
   obtain ⟨Hrevfit, Hfit, -⟩ := Hstep
   ihave #Hcn := capNextM_step M hs (roleAddF name) st0 (bump (putRole st0 rrN.name rrN.toRole)) Hl0
     (by rw [hstep]; simp [rrN, RoleRec.toRole]) $$ Hcap
-  wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putRole st0 rrN.name rrN.toRole) Post hs st0 BL)
+  wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putRole st0 rrN.name rrN.toRole) Post hs st0 BL (fun _ _ => iprop(True)))
     $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-  · ipureintro
+  · isplitr
+    · iapply saveRevRb_true
+    ipureintro
     refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putRole _ _ _ (Hpk st0 Hl0 h1 h2) (by simp [rrN, RoleRec.toRole]), ?_⟩
     intro hM; exact absurd hM (by simp [HMon])
   have Hl1 := histLast_after M hs (putRole st0 rrN.name rrN.toRole) rev (fun h => absurd h (by simp [HMon])) Hrev

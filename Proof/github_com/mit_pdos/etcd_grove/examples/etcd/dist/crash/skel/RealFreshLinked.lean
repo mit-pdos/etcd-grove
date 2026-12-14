@@ -360,10 +360,7 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
     (hDhP : ImgR.dataHandoverPin.spec (member c d bl i a) a.seams)
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf))
-    -- (G1, D67 lead 19) the auth store's construction at the installed `Pr` (W02's `BornOpsOpen.kitP`)
-    (hKitP : ∀ L : GooseLocalGS etcdDistGF, L.goose_go_local_context = lctx →
-      authSrvTPAtP (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) true) :
+        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
     newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd
       (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) c d bl i := by
   let im := image c d bl
@@ -372,7 +369,7 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
   exact newServerFresh_to_handover_of_core (member c d bl i a) c d bl i (memberDataNU c d bl i).γsd
     (memberSdL (G := G) (memberDataNU c d bl i).γsd) (memberRc (G := G) (memberDataNU c d bl i).γsd)
     (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) Hd Hcls hb he hfips hs
-    (fun L hl hB hL => NewServer.wp_specFreshK (hG := ⟨G, atCtx L⟩) L (member c d bl i a) hB _ _ _ hL (hKitP L hl))
+    (fun L hl hB hL => NewServer.wp_specFreshK (hG := ⟨G, atCtx L⟩) L (member c d bl i a) hB _ _ _ hL)
     (fun L ρ γil r hρ hc => openLinkU_writer_reg c d bl i im sameImage p L ρ ρ.rd.raft.raft.boot.length γil
       (srvLink (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) { c.γ with reg := r } ρ.lw) r hρ hc)
     hW hDs (fun L hl => fresh_walRows c d bl i a L hl)

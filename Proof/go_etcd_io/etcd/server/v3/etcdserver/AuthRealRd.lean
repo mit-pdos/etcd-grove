@@ -60,14 +60,15 @@ theorem real_BE (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (W Pk : IProp GF) (hP : schema.authHas d.P) :
+    (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (W Pk : IProp GF) (hP : schema.authHas d.P)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      isBackend d.γB d.P W Pk d.be ∗ realInv γ d s0 q0 ⊢
+      isBackend d.γB d.P W Pk d.be Pr ∗ realInv γ d s0 q0 ⊢
       schema.authBE (schema.beIface d.be) (ownToks γ.γt 1) (depT γ) (heldT γ d) := by
   iintro ⟨#Hp1, #Hp2, #Hb, #Hinv⟩
   iapply schema.authBE_real hRT hRL hRU hUR hFE hID hName hSafe d.γB d.P W Pk d.be (ownToks γ.γt 1)
-    (depT γ) (rcpt γ s0) (fun _ => ownToks γ.γh 1) hP
+    (depT γ) (rcpt γ s0) (fun _ => ownToks γ.γh 1) hP (Pr := Pr)
   iframe Hp1 Hp2 Hb
   isplitr
   · iintro !> %o ⟨HR, HL, Hlc⟩

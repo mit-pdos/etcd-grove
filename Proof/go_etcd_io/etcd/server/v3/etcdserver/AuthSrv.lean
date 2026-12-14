@@ -290,6 +290,108 @@ theorem srvBcryptField_of_authStoreOn (s : Loc) (M : auth.AuthMode) (RD : IProp 
   iexists stl, c
   iframe Hf Hc
 
+/-- I-L (D67 lead 22). **The first commit's write keeps `Pr`**: from `Pr` at any view whose `auth` bucket holds a state
+of revision `0`, `Pr` after writing the revision `1` (`commitRevision` at a first start). -/
+def saveRight (Pr : GMap GoString backend.BktData → IProp GF) : IProp GF :=
+  iprop(□ ∀ (st : auth.AuthState) (x : w64), ⌜st.revision = 0⌝ -∗ ⌜uint.nat x = 1⌝ -∗
+    authReal.RbA_Pr Pr st (.saveRev x))
+
+instance saveRight_persistent (Pr : GMap GoString backend.BktData → IProp GF) :
+    Persistent (saveRight (GF := GF) Pr) := by
+  unfold saveRight; infer_instance
+
+/-- I-L (D67 lead 22; until then lead 19's session-shaped `rbUpdS` form, which the realization's per-write rights do
+not fit). **The lock's `Pr` through `NewAuthStore`'s writes**: `CreateAuthBuckets`' session (`crRight`) and the first
+commit's write (`saveRight`). -/
+def authKitWin (Pr : GMap GoString backend.BktData → IProp GF) : IProp GF :=
+  iprop(authReal.crRight Pr ∗ saveRight Pr)
+
+instance authKitWin_persistent (Pr : GMap GoString backend.BktData → IProp GF) :
+    Persistent (authKitWin (GF := GF) Pr) := by
+  unfold authKitWin; infer_instance
+
+/-- I-L (D67 lead 22). **The boot contract's per-write right at `Pr`** (`authSchemaSrvP`'s `RbA`): the first commit's
+write only, with `saveRight Pr`. -/
+def kitRb (Pr : GMap GoString backend.BktData → IProp GF) (st : auth.AuthState) (w : auth.AuthWr) : IProp GF :=
+  iprop(⌜∃ x : w64, w = .saveRev x ∧ st.revision = 0 ∧ uint.nat x = 1⌝ ∗ saveRight Pr)
+
+/-- I-L. **The auth store's construction in the mode `M`, at the lock's `Pr`**: `authStoreKit`'s, with the
+`NewAuthStore` triple at any `Pr` whose boot-window updates hold (`authKitWin Pr`). -/
+def authStoreKitP (M : auth.AuthMode) (tp : GoInterface) : IProp GF :=
+  iprop(∃ K : IProp GF, K ∗ □ ∀ (lg : Loc) (ab : GoInterface) (abl : Loc)
+      (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp) (r : GMap GoString backend.BktData) (cost : w64)
+      (Pr : GMap GoString backend.BktData → IProp GF),
+    {{ K ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ zapLoggerOk lg ∗
+        -- (auth-schema-srv A7) what the realization of `authSchemaSrv` takes (`authReal.real_srv`): the
+        -- backend's and schema's package initialization and the receipt bound
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+        ⌜receiptBound GF ≤ 2 ^ 48⌝ ∗
+        ⌜tp ≠ GoInterface.nil⌝ ∗ ⌜ab = authBkIface abl⌝ ∗
+        structFieldRef go_etcd_io.etcd.server.v3.storage.schema.authBackend go!"be" abl ↦□
+          (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
+            #d.be : GoInterface) ∗
+        structFieldRef go_etcd_io.etcd.server.v3.storage.schema.authBackend go!"lg" abl ↦□ lg ∗
+        backend.isBackend d.γB d.P W Pk d.be Pr ∗ authKitWin Pr ∗ backend.bOpen d.γB qo ∗
+        backend.plHook d.γB func.nil ∗ ownToks d.γB.wb 2 ∗ backend.rbOwnIn d.γB authBkts r ∗
+        authKitIn M d ∗
+        -- (restart S5, 2026-11-14) the auth bucket a first start finds (empty), or, with auth off, the
+        -- one a restart finds (`authBoot`, what a first start leaves: `NewAuthStore`'s axiom since HS1)
+        ⌜(((r.lookup go!"auth").getD ∅ = ∅ ∨ (M = auth.AuthMode.off ∧ (r.lookup go!"auth").getD ∅ = authBoot)) ∧
+          (r.lookup go!"authUsers").getD ∅ = ∅ ∧ (r.lookup go!"authRoles").getD ∅ = ∅) ∨
+          (M.isOn = true ∧ authBucketsAt srvAuthSt0 r)⌝ ∗
+        -- (2026-11-02, the backend-auth-split stage) the auth buckets in the backend's table, as
+        -- `NewAuthStore`'s axiom now takes them
+        ⌜d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧ d.P.has mvcc.authRolesBI⌝ }}
+      (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewAuthStore)) (Val #lg))
+        (Val #ab)) (Val #tp)) (Val #cost))
+    {{ (st : GoInterface), RET #st; backend.bOpen d.γB qo ∗ backend.plHook d.γB func.nil ∗
+        authKitOut M d r ∗
+        ∃ (RD : IProp GF) (stl : Loc), ⌜st = auth.authIface stl⌝ ∗ authBeOn stl d.be ∗
+        authRdSupply RD ∗
+        -- (auth-schema-fix S1 option A) the request side once the token provider is ready (`start`
+        -- fires `auth.tpReady`)
+        □ (auth.tpReady M -∗ isReqAuth st RD) ∗
+        authApplyOkM M stl RD ∗ authStoreLatestM M st RD stl ∗ authStoreLbM M st RD ∗
+        authPublishM M stl ∗
+        -- (E3zb) with auth on, the request side bound to the request context's token
+        □ (⌜M.isOn = true⌝ → auth.tpReady M -∗ isReqAuthBound st RD M) ∗
+        authApplyResPre M stl (auth.bump auth.bootState) d RD ∗ authCapM M stl ∗
+        -- (R-D1, 2026-11-04) the store abandoned on `NewServer`'s error path
+        authAbandonM M stl d RD ∗
+        -- (D22 J1a, 2026-10-26) in the mode `off`, the store's `Recover` on a new backend
+        -- (`NewAuthStore`'s axiom's `authRecoverOk`)
+        □ (⌜M = auth.AuthMode.off⌝ → authRecoverOk stl) ∗
+        -- (R2b-3d stage 5b, 2026-11-05) in the mode `off`, the store's `Close` (`NewAuthStore`'s
+        -- axiom's `authCloseOk`), for `Cleanup`
+        □ (⌜M = auth.AuthMode.off⌝ → authCloseOk stl) ∗
+        -- (the auth-on snapshot plan's decision 8) in the mode `on`, its snapshot clause
+        authSnapKitM M stl RD ∗
+        -- (authkv's Main, 2026-10-30) with auth on, the store's cost field, read-only
+        -- (`BcryptCost()`'s; `newAuthStore_on`'s); (C1's A4, 2026-10-31) and its `Authenticate`
+        -- side (`authnStoreOk`, of its invariant: `authnStoreOk_of_authInv`)
+        □ (⌜M.isOn = true⌝ →
+          (∃ c : w64, structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"bcryptCost" stl ↦□ c) ∗
+          authnStoreOk M st RD) }})
+
+/-- I-L. **`NewTokenProvider` at the server, giving the kit at the lock's `Pr`**: `authSrvTPAt`'s, with
+`authStoreKitP` in place of `authStoreKit`. -/
+abbrev authSrvTPAtP (on : Bool) : Prop :=
+  ∀ (lg : Loc) (opts : GoString) (iw : GoFunc) (ttl : time.Duration) (γy : GName) (γa : auth.AuthNames),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ zapLoggerOk lg ∗
+      ⌜on = true → opts = go!"simple" ∧ 0 < sint.Z ttl⌝ ∗
+      □ (⌜on = true⌝ → ∀ idx : w64,
+        {{ auth.tpShot γy }} (App (Val #iw) (Val #idx)) {{ (ch : Loc), RET #ch; auth.anyRecv ch }}) ∗
+      ⌜on = true → γa.rdy = γy⌝ ∗ (⌜on = true⌝ -∗ authNamesFreshTP γa) }}
+    (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewTokenProvider)) (Val #lg))
+      (Val #opts)) (Val #iw)) (Val #ttl))
+  {{ (tp err : GoInterface), RET (PairV #tp #err);
+      ⌜err = GoInterface.nil → tp ≠ GoInterface.nil⌝ ∗
+      (⌜err = GoInterface.nil⌝ -∗ |==> ∃ M : auth.AuthMode,
+        ⌜M.isOn = on ∧ (on = true → M = .on γa) ∧
+          (∀ γa' : auth.AuthNames, M = .on γa' → γa'.rdy = γy) ∧ (on = false → M = .off)⌝ ∗
+          authStoreKitP M tp) }}
+
 end defs
 
 section proof
@@ -388,13 +490,56 @@ theorem ite_on_wand (on : Bool) (P : IProp GF) : (if on then P else iprop(True))
   · show P ⊢ _
     iintro H -; iexact H
 
+/-- I-L (D67 lead 22). `kitRb`'s right is `Pr`'s update. -/
+theorem kitRb_Pr (Pr : GMap GoString backend.BktData → IProp GF) :
+    ∀ st w, kitRb (GF := GF) Pr st w ⊢ authReal.RbA_Pr Pr st w := by
+  intro st w
+  iintro H
+  iunfold kitRb at H
+  icases H with ⟨%h, #HsR⟩
+  obtain ⟨x, rfl, h0, hx⟩ := h
+  iunfold saveRight at HsR
+  iapply HsR $$ %st %x %h0 %hx
+
+/-- I-L. `authKitWin` at the default `Pr`. -/
+theorem authKitWin_true : ⊢ authKitWin (GF := GF) (fun _ => iprop(True)) := by
+  iunfold authKitWin
+  isplitr
+  · iapply authReal.crRight_true
+  iunfold saveRight
+  iintro !> %st %x %_ %_
+  iunfold authReal.RbA_Pr
+  iintro %v0 %_ -
+  imodintro; itrivial
+
+/-- **`authStoreKitP` gives `authStoreKit`** (at `Pr := True`, `authKitWin_true`). -/
+theorem authStoreKit_of_P (M : auth.AuthMode) (tp : GoInterface) :
+    authStoreKitP (GF := GF) M tp ⊢ authStoreKit M tp := by
+  iintro H
+  iunfold authStoreKitP at H
+  icases H with ⟨%K, HK, #Ht⟩
+  iunfold authStoreKit
+  iexists K
+  iframe HK
+  iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Φ !> ⟨HK, #H1, #H2, #H3, #H4, %H5, %H6, %H7, #H8, #H9, #HB,
+    H10, H11, H12, H13, H14, %H15, %H16⟩ HΦ
+  ihave #Hw := authKitWin_true (GF := GF)
+  ihave HKt := Ht $$ %lg %ab %abl %d %W %Pk %qo %r %cost %(fun _ => iprop(True))
+  wp_apply HKt $$ [HK H10 H11 H12 H13 H14] as %st Hpost
+  · iframe HK H1 H2 H3 H4 H8 H9 HB Hw H10 H11 H12 H13 H14
+    ipureintro
+    exact ⟨H5, H6, H7, H15, H16⟩
+  iapply HΦ
+  iexact Hpost
+
 set_option maxRecDepth 16384 in
-/-- **The kit in the mode `on γa`** (see the file header): the store's proof in the mode `on γa`
+/-- **The kit in the mode `on γa`, at the lock's `Pr`** (D67 lead 22: `authStoreKit_on`'s proof at any `Pr` whose
+`NewAuthStore` writes keep it, `authKitWin Pr`; see the file header): the store's proof in the mode `on γa`
 at the boot state, over D22's `authSchemaSrv` (proved: `authReal.real_srv` over the backend's and
 schema's specs, at the kit's package initializations and receipt bound; auth-schema-srv A7), with the
 admin side's authority, the batch lock's half and the other half of the latest state's variable at the boot state, the provider's
 contract with its admin resource `A`, and the token rights' empty authority (C1's A1). -/
-theorem authStoreKit_on
+theorem authStoreKitP_on
     (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (h_Int : zap.Int'.spec (GF := GF) (hG := hG))
     (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG))
@@ -483,13 +628,13 @@ theorem authStoreKit_on
     (tp : GoInterface) (γa : auth.AuthNames) (A : IProp GF) :
     auth.tokenProviderOkA tp (.on γa) A ∗ A ∗ auth.authBootFresh γa ∗
       ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ⊢
-      authStoreKit (GF := GF) (.on γa) tp := by
+      authStoreKitP (GF := GF) (.on γa) tp := by
   iintro ⟨#HtpA, HA, Hboot, Hfr⟩
-  iunfold authStoreKit
+  iunfold authStoreKitP
   iexists iprop(A ∗ auth.authBootFresh γa ∗ ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit))
   iframe HA Hboot Hfr
-  iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Φ !> ⟨⟨HA, Hboot, Hfr⟩, #Hpkg, #Hlg, #Hbpkg, #Hspkg, %HRB,
-    %Htp, %Hab, #Habbe, #Hablg, #HB, Hopen, Hhook, Hwb, Hrbo, HkIn, %Hr, %Hhas⟩ HΦ
+  iintro !> %lg %ab %abl %d %W %Pk %qo %r %cost %Pr %Φ !> ⟨⟨HA, Hboot, Hfr⟩, #Hpkg, #Hlg, #Hbpkg, #Hspkg, %HRB,
+    %Htp, %Hab, #Habbe, #Hablg, #HB, #HkW, Hopen, Hhook, Hwb, Hrbo, HkIn, %Hr, %Hhas⟩ HΦ
   -- (no-mode N3 m5a, item 2) the boot authorities at the history the buckets hold: `[bootState]` over
   -- empty buckets (a first start), `[bootState, bump bootState]` over a restart's (`authBucketsAt srvAuthSt0`)
   ihave Hst : |==> ∃ (hs0 : List auth.AuthState) (st0 : auth.AuthState),
@@ -533,14 +678,17 @@ theorem authStoreKit_on
   ihave Hwb2 : backend.wbTok d.γB $$ [Hwb2]
   · iunfold backend.wbTok; iexact Hwb2
   -- (auth-schema-srv A7) D22's `authSchemaSrv`, of its realization
-  ihave #HD := authReal.real_srv rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb
+  -- (D67 lead 22) at the lock's `Pr`: the boot contract's right `kitRb Pr` gives `Pr`'s update (`kitRb_Pr`)
+  iunfold authKitWin at HkW
+  icases HkW with ⟨#Hcr, #HsR⟩
+  ihave #HD := authReal.real_srvP rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb
     rGARs rBT rFC rRT rRL rRU rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe HRB rRTs rRLs rRUs rGUt
-    rGRt rEnt rRevt rGAt rCABs rLO rCB $$ [$Hbpkg $Hspkg]
+    rGRt rEnt rRevt rGAt rCABs rLO rCB Pr (kitRb Pr) (kitRb_Pr Pr) $$ [$Hbpkg $Hspkg]
   -- (E2k) the fuel at the history the store starts at (`[bootState, bump bootState]`)
   ihave Hfu := auth.authFuel_boot (GF := GF)
   imod Hfu
-  iunfold authSchemaSrv at HD
-  ihave HD' := HD $$ %γa %lg %abl %d %W %Pk %qo %r %st0 [] [] [] [] HB Hopen HopQ Hslots0 Hhook Hrbo
+  iunfold authReal.authSchemaSrvP at HD
+  ihave HD' := HD $$ %γa %lg %abl %d %W %Pk %qo %r %st0 [] [] [] [] HB Hcr Hopen HopQ Hslots0 Hhook Hrbo
     Hsucc HI HpubQ
   · iapply zapLoggerOk_ne_null; iexact Hlg
   · ipureintro
@@ -558,6 +706,16 @@ theorem authStoreKit_on
   subst Hab
   -- (R-D2, 2026-11-04) the store hands out `authRdN - 1` readers, each with its ticket for the
   -- store's currency, and no more (`auth.authRdTotal`)
+  -- (D67 lead 22) the first commit's right: `kitRb Pr` at revision `0`, value `1` (`revAfter`)
+  ihave #HRb0 : □ ∀ sta : auth.AuthState, ⌜sta.revision = 0⌝ -∗ auth.saveRevRb (kitRb Pr) (.on γa) sta $$ []
+  · iintro !> %sta %h0
+    iunfold auth.saveRevRb
+    iintro !> %x %hx
+    iunfold kitRb
+    iframe HsR
+    ipureintro
+    simp only [auth.revAfter] at hx
+    exact ⟨x, rfl, h0, by omega⟩
   have hR : backend.authRdN - 1 ≤ Int.toNat sync.rwmutex.actualMaxReaders := by
     rw [sync.rwmutex.actualMaxReaders_unseal]; unfold backend.authRdN; decide
   wp_apply (auth.newAuthStore_on h_Warn h_Int h_Revision h_commit h_metrics h_refresh lg
@@ -568,8 +726,8 @@ theorem authStoreKit_on
           · exact auth.bootState_permsFit
           · intro u roles h; simp [auth.bump, auth.bootState] at h)
       ⟨auth.bootState, by rcases Hst0 with ⟨-, ⟨rfl, -⟩ | ⟨rfl, -⟩⟩ <;> simp, rfl⟩
-      (backend.authRdN - 1) hR)
-    $$ [$Hpkg $Hrdok Hbk $Hcu $HwokR $HCreate $HT $Hwb1 $Hwb2 $Hwb3 $Hwb4 $Hcs $HtpA $HA $Hown $Hcur $Hcn]
+      (backend.authRdN - 1) hR (RbA := kitRb Pr))
+    $$ [$Hpkg $Hrdok Hbk $Hcu $HwokR $HRb0 $HCreate $HT $Hwb1 $Hwb2 $Hwb3 $Hwb4 $Hcs $HtpA $HA $Hown $Hcur $Hcn]
     as %st ⟨%stp, %hs', %Hst, #Hinv, HWR, HtpAd, HPost, Hown', %Hhs', #Hbc, #Htot, Hslots⟩
   · iframe; isplitr
     · iexact Hlg
@@ -724,6 +882,119 @@ theorem authStoreKit_on
   iintro !> -
   iframe Hbc
   iapply authnStoreOk_of_authInv hCP hGT h_Revision stp R (.on γa) rfl $$ [$Hpkg $Hinv]
+
+/-- **The kit in the mode `on γa`** (`authStoreKitP_on` at `Pr := True`, `authStoreKit_of_P`). -/
+theorem authStoreKit_on
+    (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (h_Int : zap.Int'.spec (GF := GF) (hG := hG))
+    (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG))
+    (h_commit : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
+    (h_metrics : auth.authStore.setupMetricsReporter.spec (GF := GF) (hG := hG))
+    (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
+    (hCtx : auth.authStore.AuthInfoFromCtx.spec (GF := GF) (hG := hG))
+    (hAdminLbO : auth.authStore.IsAdminPermitted.specLbO (GF := GF) (hG := hG))
+    (hTLS : auth.authStore.AuthInfoFromTLS.spec (GF := GF) (hG := hG))
+    (hPut : auth.authStore.IsPutPermitted.spec (GF := GF) (hG := hG))
+    (hRange : auth.authStore.IsRangePermitted.spec (GF := GF) (hG := hG))
+    (hDel : auth.authStore.IsDeleteRangePermitted.spec (GF := GF) (hG := hG))
+    (hAdmin : auth.authStore.IsAdminPermitted.spec (GF := GF) (hG := hG))
+    (hEn : auth.authStore.IsAuthEnabled.spec (GF := GF) (hG := hG))
+    (hPutL : auth.authStore.IsPutPermitted.specL (GF := GF) (hG := hG))
+    (hRangeL : auth.authStore.IsRangePermitted.specL (GF := GF) (hG := hG))
+    (hDelL : auth.authStore.IsDeleteRangePermitted.specL (GF := GF) (hG := hG))
+    (hAdminL : auth.authStore.IsAdminPermitted.specL (GF := GF) (hG := hG))
+    (hRangeLb : auth.authStore.IsRangePermitted.specLb (GF := GF) (hG := hG))
+    (hRangeLbR : auth.authStore.IsRangePermitted.specLbR (GF := GF) (hG := hG))
+    (hEnLb : auth.authStore.IsAuthEnabled.specLb (GF := GF))
+    (hRevLb : auth.authStore.Revision.specLb (GF := GF))
+    (hAdminLb : auth.authStore.IsAdminPermitted.specLb (GF := GF) (hG := hG))
+    (hPutLb : auth.authStore.IsPutPermitted.specLb (GF := GF) (hG := hG))
+    (hEnableB : auth.authStore.AuthEnable.specTB (GF := GF) (hG := hG))
+    (hUserAddB : auth.authStore.UserAdd.specTSureB (GF := GF) (hG := hG))
+    (hRoleAddB : auth.authStore.RoleAdd.specTB (GF := GF) (hG := hG))
+    (hUserGrantRoleB : auth.authStore.UserGrantRole.specTB (GF := GF) (hG := hG))
+    (hRoleGrantPermissionB : auth.authStore.RoleGrantPermission.specTB (GF := GF) (hG := hG))
+    (hAuthnB : auth.authStore.Authenticate.specTB (GF := GF) (hG := hG))
+    (hDisableB : auth.authStore.AuthDisable.specTB (GF := GF) (hG := hG))
+    (hUserDeleteB : auth.authStore.UserDelete.specTB (GF := GF) (hG := hG))
+    (hChangePasswordB : auth.authStore.UserChangePassword.specTB (GF := GF) (hG := hG))
+    (hUserRevokeRoleB : auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG))
+    (hRoleDeleteB : auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG))
+    (hRoleRevokePermissionB : auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG))
+    (hCP : auth.authStore.CheckPassword.spec (GF := GF) (hG := hG))
+    (hGT : auth.authStore.GenTokenPrefix.spec (GF := GF) (hG := hG))
+    (rLk : schema.authBatchTx.Lock.spec (GF := GF) (hG := hG))
+    (rUn : schema.authBatchTx.Unlock.spec (GF := GF) (hG := hG))
+    (rPU : schema.authBatchTx.UnsafePutUser.spec (GF := GF) (hG := hG))
+    (rDU : schema.authBatchTx.UnsafeDeleteUser.spec (GF := GF) (hG := hG))
+    (rPR : schema.authBatchTx.UnsafePutRole.spec (GF := GF) (hG := hG))
+    (rDR : schema.authBatchTx.UnsafeDeleteRole.spec (GF := GF) (hG := hG))
+    (rSE : schema.authBatchTx.UnsafeSaveAuthEnabled.spec (GF := GF) (hG := hG))
+    (rSR : schema.authBatchTx.UnsafeSaveAuthRevision.spec (GF := GF) (hG := hG))
+    (rGU : schema.authBatchTx.UnsafeGetUser.spec (GF := GF) (hG := hG))
+    (rGR : schema.authBatchTx.UnsafeGetRole.spec (GF := GF) (hG := hG))
+    (rEn : schema.authBatchTx.UnsafeReadAuthEnabled.spec (GF := GF) (hG := hG))
+    (rRev : schema.authBatchTx.UnsafeReadAuthRevision.spec (GF := GF) (hG := hG))
+    (rGA : schema.authBatchTx.UnsafeGetAllUsers.spec (GF := GF) (hG := hG))
+    (rBTs : schema.authBackend.BatchTx.spec (GF := GF) (hG := hG))
+    (rFCs : schema.authBackend.ForceCommit.spec (GF := GF) (hG := hG))
+    (rGUb : schema.authBackend.GetUser.spec (GF := GF) (hG := hG))
+    (rGRb : schema.authBackend.GetRole.spec (GF := GF) (hG := hG))
+    (rGAb : schema.authBackend.GetAllUsers.spec (GF := GF) (hG := hG))
+    (rGARs : schema.authBackend.GetAllRoles.spec (GF := GF) (hG := hG))
+    (rBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (rFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG))
+    (rRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
+    (rRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
+    (rRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
+    (rURr : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (rFEr : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
+    (rLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
+    (rUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (rCm : backend.batchTxBuffered.Commit.spec (GF := GF) (hG := hG))
+    (rUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (rDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
+    (rUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (rFE : backend.batchTxBuffered.UnsafeForEach.spec (GF := GF) (hG := hG))
+    (rID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (rName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (rSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (rRTs : schema.authBackend.ReadTx.spec (GF := GF) (hG := hG))
+    (rRLs : schema.authReadTx.RLock.spec (GF := GF) (hG := hG))
+    (rRUs : schema.authReadTx.RUnlock.spec (GF := GF) (hG := hG))
+    (rGUt : schema.authReadTx.UnsafeGetUser.spec (GF := GF) (hG := hG))
+    (rGRt : schema.authReadTx.UnsafeGetRole.spec (GF := GF) (hG := hG))
+    (rEnt : schema.authReadTx.UnsafeReadAuthEnabled.spec (GF := GF) (hG := hG))
+    (rRevt : schema.authReadTx.UnsafeReadAuthRevision.spec (GF := GF) (hG := hG))
+    (rGAt : schema.authReadTx.UnsafeGetAllUsers.spec (GF := GF) (hG := hG))
+    (rCABs : schema.authBackend.CreateAuthBuckets.spec (GF := GF) (hG := hG))
+    (rLO : backend.batchTxBuffered.LockOutsideApply.spec (GF := GF) (hG := hG))
+    (rCB : backend.batchTxBuffered.UnsafeCreateBucket.spec (GF := GF) (hG := hG))
+    (tp : GoInterface) (γa : auth.AuthNames) (A : IProp GF) :
+    auth.tokenProviderOkA tp (.on γa) A ∗ A ∗ auth.authBootFresh γa ∗
+      ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ⊢
+      authStoreKit (GF := GF) (.on γa) tp := by
+  iintro H
+  iapply authStoreKit_of_P
+  iapply (authStoreKitP_on h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hCP hGT rLk rUn rPU rDU rPR rDR rSE rSR rGU rGR rEn rRev rGA rBTs rFCs rGUb rGRb rGAb rGARs rBT rFC rRT rRL rRU rURr rFEr rLI rUL rCm rUP rDel rUR rFE rID rName rSafe rRTs rRLs rRUs rGUt rGRt rEnt rRevt rGAt rCABs rLO rCB tp γa A) $$ H
+
+/-- **`authSrvTPAtP` gives `authSrvTPAt`** (the kit at `Pr := True`, `authStoreKit_of_P`). -/
+theorem authSrvTPAt_of_P (on : Bool) (h : authSrvTPAtP (GF := GF) on) : authSrvTPAt (GF := GF) on := by
+  intro lg opts iw ttl γy γa
+  iintro %Φ Hpre HΦ
+  iapply (h lg opts iw ttl γy γa) $$ [Hpre]
+  · iexact Hpre
+  iintro !> %tp %err ⟨%H1, H2⟩
+  iapply HΦ
+  isplitr
+  · ipureintro; exact H1
+  iintro %he
+  imod H2 $$ %he with ⟨%M, %HM, Hk⟩
+  imodintro
+  iexists M
+  isplitr
+  · ipureintro; exact HM
+  iapply authStoreKit_of_P $$ Hk
 
 /-! ### The kit's resources at `NewServer` (the Prove step's P5), by the mode -/
 

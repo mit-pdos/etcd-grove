@@ -28,8 +28,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 theorem auth.authStore.commitRevision.wp_proof
     (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG)) :
     auth.authStore.commitRevision.spec (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb ti Lk Sw sta X hs st0 BL
-  wp_start as ⟨#Hinv, #Hlk, HLk, Hown, #Hcap, %Hp⟩
+  intro st R M P f T Wb ti Lk Sw sta X hs st0 BL RbA
+  wp_start as ⟨#Hinv, #Hlk, HLk, Hown, #Hcap, #HRb, %Hp⟩
   obtain ⟨Hlast, Hsrev, Hfit, Hk, Hoff⟩ := Hp
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
@@ -76,9 +76,26 @@ theorem auth.authStore.commitRevision.wp_proof
   simp only [authOwnOpt_some]
   ihave Hown' := (authOwnF_split M (hs ++ [bump sta])).2 $$ [Hown' Hsh]
   · iframe Hown' Hsh
+  have hrev : revAfter M sta (uint.nat x) := by
+    cases M with
+    | on γa =>
+      simp only [revAfter]
+      have := Hx (hs ++ [bump sta]) (bump sta) rfl (by simp [histLast]) (by intro h; cases h)
+      rw [this]; rfl
+    | offN γo =>
+      simp only [revAfter]
+      have hl : histLast (.offN γo) (hs ++ [bump sta]) (bump sta) := by
+        refine ⟨Hoff rfl (by intro h; cases h), fun l hl => ?_⟩
+        simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or, Option.some.injEq] at hl
+        subst hl; rfl
+      have := Hx (hs ++ [bump sta]) (bump sta) rfl hl (by intro h; cases h)
+      rw [this]; rfl
+    | any => trivial
   wp_take_receipt as Hrc
+  iunfold saveRevRb at HRb
+  ihave #HRbx := HRb $$ %x %hrev
   wp_bind (App (Val #(methods ti.ty go!"UnsafeSaveAuthRevision" ti.v)) (Val #x))
-  iapply HSaveRev $$ %sta %X %x [$HLk $Hrc]
+  iapply HSaveRev $$ %sta %X %x [$HLk $Hrc $HRbx]
   inext
   iintro HLk
   wp_auto
@@ -86,21 +103,7 @@ theorem auth.authStore.commitRevision.wp_proof
   iexists (uint.nat x)
   iframe HLk Hown'
   ipureintro
-  cases M with
-  | on γa =>
-    simp only [revAfter]
-    have := Hx (hs ++ [bump sta]) (bump sta) rfl (by simp [histLast]) (by intro h; cases h)
-    rw [this]; rfl
-  | offN γo =>
-    simp only [revAfter]
-    have hl : histLast (.offN γo) (hs ++ [bump sta]) (bump sta) := by
-      refine ⟨Hoff rfl (by intro h; cases h), fun l hl => ?_⟩
-      simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or, Option.some.injEq] at hl
-      subst hl; rfl
-    have := Hx (hs ++ [bump sta]) (bump sta) rfl hl (by intro h; cases h)
-    rw [this]; rfl
-  | any => trivial
-
+  exact hrev
 
 end proof
 
