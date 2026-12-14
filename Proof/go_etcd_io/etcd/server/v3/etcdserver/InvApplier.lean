@@ -1968,9 +1968,10 @@ theorem srvApplyKVW_open (E : apply.AEnv GF) (ua : GoInterface) (x : apply.Apply
     iframe Hll Hrd
   iExactEq Hc; rfl
 
-/-- **The apply thread's compaction right's quarter, lent** (`cmpOwn`'s `crOwn`, at its window). -/
-theorem srvApplyKVW_crOwn (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) :
-    srvApplyKVW E Ch ua x ⊢ srvApi.crOwn E.γs x.crev ∗ (srvApi.crOwn E.γs x.crev -∗ srvApplyKVW E Ch ua x) := by
+/-- **Lend the thread's share of the compaction right** across a window change. -/
+theorem srvApplyKVW_cmpRight (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) :
+    srvApplyKVW E Ch ua x ⊢ apply.cmpRight (apply.cmpUseLoan E) E x.crev ∗
+      (apply.cmpRight (apply.cmpUseLoan E) E x.crev -∗ srvApplyKVW E Ch ua x) := by
   iintro H
   iunfold srvApplyKVW at H
   icases H with ⟨%wn, %Hwn, H⟩
@@ -1978,7 +1979,8 @@ theorem srvApplyKVW_crOwn (E : apply.AEnv GF) (ua : GoInterface) (x : apply.Appl
   icases H with ⟨%p, %Hp', Ho, Hk, Hc⟩
   iunfold apply.cmpOwn at Hc
   icases Hc with ⟨Hop, Hcr⟩
-  iframe Hcr
+  isplitl [Hcr]
+  · iExactEq Hcr; rfl
   iintro Hcr
   iunfold srvApplyKVW
   iexists wn
@@ -1990,7 +1992,8 @@ theorem srvApplyKVW_crOwn (E : apply.AEnv GF) (ua : GoInterface) (x : apply.Appl
   isplitr
   · ipureintro; exact Hp'
   iunfold apply.cmpOwn
-  iframe Hop Hcr
+  iframe Hop
+  iExactEq Hcr; rfl
 
 /-- **The apply thread's writer facts** (strict M1, 2026-11-05; until then `srvApplyKV_idxCert`,
 the sole writer's certificate of its log): at its log, a floor, the raft witness, the receipt,

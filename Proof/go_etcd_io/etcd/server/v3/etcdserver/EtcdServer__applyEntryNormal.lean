@@ -899,6 +899,7 @@ theorem bkToks_srvLP {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} 
        else iprop(True)) ⊢ apply.bkToks v3 E Ch c rq log T X Pre Q Post cl BLf := by
   iintro ⟨Hw, Hr, Hc⟩
   iunfold apply.bkToks
+  rw [apply.cmpLoanRev_other v3 E rq (by rw [hl]; decide)]
   rw [hd]
   iintro %B HT
   iunfold srvBkTie at HT
@@ -907,7 +908,7 @@ theorem bkToks_srvLP {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} 
   iframe Hw Hr
   isplitr [Hc]
   · iunfold srvBkTie; ipureintro; rfl
-  rw [if_pos hl]
+  rw [ite_eq_left hl]
   iexact Hc
 
 /-- (2026-12-14) **The hook's data at another family of the same batch-lock resource**: with an entry in flight the

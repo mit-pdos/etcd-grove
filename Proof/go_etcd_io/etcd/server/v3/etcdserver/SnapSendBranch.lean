@@ -19,6 +19,7 @@ included; until then over the sole writer, `backend.Snapshot`'s view and SNAPSHO
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.CompactArm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyRDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBuild
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvSnapSend
@@ -1118,15 +1119,9 @@ theorem mergedCreate_window_replay
   subst B2
   iunfold apply.cmpOwn at Hcmo
   icases Hcmo with ⟨Hop, Hcr⟩
-  -- the writer's half at the apply thread's compaction revision
-  iunfold srvApi.wStQ at Hws
-  icases Hws with ⟨Hws1, Hws2⟩
-  iunfold srvApi.crOwn at Hcr
-  icombine Hws2 Hcr gives %Hcc
-  have hc : c = x.crev := Hcc.2
+  icases apply.cmpRight_agree (apply.cmpUseLoan E) E x.log c x.crev
+    $$ [$Hws $Hcr] with ⟨%hc, Hws, Hcr⟩
   subst hc
-  ihave Hws : srvApi.wStQ (GF := GF) E.γs E.stq x.log x.crev $$ [Hws1 Hws2]
-  · iunfold srvApi.wStQ; iframe Hws1 Hws2
   icases (row.view s E lw).1 $$ Hbo with ⟨Hbo, %br, %hbr, -, HrQ⟩
   iunfold srvBeOwnLent at Hbo
   icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv, #Hsh, HlhB, HubB⟩
@@ -1322,7 +1317,6 @@ theorem mergedCreate_window_replay
           ipureintro; rfl
         iunfold apply.cmpOwn
         iframe Hop
-        iunfold srvApi.crOwn
         iexact Hcr
       isplitl [Hbe Hg HbPl Hrdt Hopn Hlv HrQ HlhB HubB]
       · iapply (row.view s E lw).2
