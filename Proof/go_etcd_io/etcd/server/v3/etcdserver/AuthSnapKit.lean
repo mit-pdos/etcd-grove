@@ -55,15 +55,16 @@ copies of the ticket, which the readers keep as long as they like (a gRPC slot, 
 def authRdSupply (RD : IProp GF) : IProp GF :=
   iprop([∗list] _x ∈ List.replicate (backend.authRdN - 1) (), RD)
 
-/-- **The snapshot clause** (trusted; persistent, at the store's `R`): a backend `d` the apply
+/-- **The snapshot clause** (I-A, I-L, persistent, at the store's `R`): a backend `d` the apply
 thread opened, its hook frozen, its tracked auth buckets `r` holding `st` (`authBucketsAt`), the
 lock's share of the history at `st` (deposited, as at boot: `st` is the history's last, so
 recorded and at an index no smaller than the published one), its open share `authOpenQ`, the
 succession right (the previous backend retired), the client's idle half of the auth buckets
 (`rbOwnIn … authBkts`: `r` is what its readers see), the auth buckets in its table and the store's
 share of its reader slots (`authRdSlots`): schema's
-auth backend `abl` over it meets, for fresh names `γc`, the guarded read contract at `R`, the write
-contract at its hook and at every schema auth backend on it (`authWAtHook`), with the write token,
+auth backend `abl` over it meets, for fresh names `γc`, the guarded read contract at `R`. At any installed predicate `Pr`, `authWAtHook` lets the
+apply thread read users. Its write contract applies when the predicate is trivial. The realization
+also gives the write token,
 the whole currency and the lifecycle (`authBkLife`, its realization keeping the open share until
 the release, and the slots for good). The readers' copies of `R` (tickets, the boot premise's) work on it
 unchanged. The client keeps the other tracked buckets. **The state's permission keys valid**
@@ -72,17 +73,16 @@ are recorded states (`authStateAt`, which carries it), and nothing else the clau
 encoding is opaque); every state of the history has it (`SnapAuthRecover.histWf`). -/
 def authSchemaSnap (γa : auth.AuthNames) (R : IProp GF) : IProp GF :=
   iprop(□ ∀ (lg abl : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
-      (r : GMap GoString backend.BktData) (st : auth.AuthState),
+      (r : GMap GoString backend.BktData) (st : auth.AuthState) (Pr : GMap GoString backend.BktData → IProp GF),
     ⌜lg ≠ null⌝ -∗ ⌜authBucketsAt st r⌝ -∗ ⌜auth.permKeysOk st⌝ -∗ ablOn abl d.be lg -∗
     -- (review R1's F5) the auth buckets in the backend's table, as `NewAuthStore.spec` took them (deleted 2026-12-10)
     ⌜d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧ d.P.has mvcc.authRolesBI⌝ -∗
-    backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗ ⌜f ≠ func.nil⌝ -∗
+    backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗ ⌜f ≠ func.nil⌝ -∗
     backend.rbOwnIn d.γB authBkts r -∗ authRdSlots d -∗
     backend.bOpen d.γB authOpenQ -∗
     auth.authLockI (.on γa) st -∗ auth.authSucc γa -∗
     |={⊤}=> ∃ γc : auth.AuthBkNames,
       auth.authBackendOk (authBkIface abl) R (.on γa) γc ∗ auth.authCur γc 1 ∗
-      auth.authWBackendOkR (authBkIface abl) (.on γa) Pk f (auth.authWTok γc) (backend.wbTok d.γB) ∗
       authWAtHook γa d γc ∗ authBkLend γa γc d ∗ auth.authWTok γc ∗
       auth.authBkLife γa γc (backend.bOpen d.γB authOpenQ))
 
