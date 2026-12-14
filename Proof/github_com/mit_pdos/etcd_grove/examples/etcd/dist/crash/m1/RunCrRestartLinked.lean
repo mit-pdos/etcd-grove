@@ -64,8 +64,8 @@ theorem EtcdServer.wp_runCrRestart [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
       (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (crRestartTMt lw IrB QB) tag RtC row.be crRestartChan)
-    (hKit : runKitLaw MirK srvCITriple (ciSavedAt g)) (hNext : runNextLaw MirK) (hRtC : runRtCLaw MirK RtC)
-    (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw (ciSavedAt g))
+    (hKit : runKitLaw MirK srvCITriple (ciSavedAt g)) (hNext : runNextLaw (GF := GF) MirK) (hRtC : runRtCLaw MirK RtC)
+    (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw (GF := GF) (ciSavedAt g))
     (hRevL : runRevokeLaw (hG := hG) (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (crRestartTMt lw IrB QB))
     (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (crRestartTMt lw IrB QB cl tag) (ciSavedAt g cl))
     (hBeS : ∀ s E lw', row.be s E lw' ⊢ srvBeOwn (GF := GF) s E lw') :
