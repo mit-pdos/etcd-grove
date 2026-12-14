@@ -3,6 +3,7 @@ The code-side resources are kept together at the return of NewServer.
 The constructor assembles the actual BuiltR once the two stores and
 raft supply their running rows. No Start kit or boot-only member. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStage
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SrvLentWrite
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Start
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4
@@ -216,7 +217,7 @@ def freshComplete (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
         (KS L γw γd γf).Mem srv ρ.rd γrn.id γrn.commit0 ∧
         (KS L γw γd γf).Rm = (R.FD L).Rm γd γf⌝ -∗
       ⌜∀ s c0, EtcdServer.Start.spec (GF := etcdDistGF) (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft
-        (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)⌝ -∗
+        (stageLink γil) stagePr⌝ -∗
       (KS L γw γd γf).Qo γrn -∗ (KS L γw γd γf).Qs i0 γrn.wal.h -∗ (KS L γw γd γf).RD -∗
       rnWalViewKF γrn.walK rnViewK0 f -∗
       □ (∀ j : Nat, rnCommitLb γrn.walK.γc j -∗ (KS L γw γd γf).Cb j) -∗
@@ -322,7 +323,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (hPfx : dataPfx.law R c.gen (idPfxOf (W16 (uint.Z (memberIdD d i)))))
     (hClId : clId.law R c.γ.cl (memberIdD d i))
     (hDataCl : dataCl.law R (memberClD c d bl).γ.cl)
-    (KS : RestartSeams etcdDistGF) (hBuilt : builtR.linkLaw R KS) (hClb : clbNil.law R) (hMade : αwMadeNil.law R)
+    (KS : RestartSeams etcdDistGF) (hBuilt : builtR.selLinkLaw R KS) (hClb : clbNil.law R) (hMade : αwMadeNil.law R)
     (hCfg : cfgOk.law R d i)
     (hDn : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       dataNamesOk.law R L c.γ.cl (memberNet c.net (dirD d) c.γ).N.img γsd)
@@ -722,7 +723,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
   iapply (hBuilt ⟨fl, lctx, nh, gs, th, cr⟩ γw γds γf
     (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
-    _ _ _ _ _ _ _ _ (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil))
+    _ _ _ _ _ _ _ _ (stageLink γil) stagePr none)
   isplitr
   · ipureintro; exact ⟨⟨rfl, rfl, rfl, rfl⟩, hk.1⟩
   isplitr
@@ -754,7 +755,11 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
     (hlog'.trans hlog) (hch'.trans hch) (hau'.trans hcau)
     γa γA ci TM E γrn b γk τ i0 γrn.wal.h f
     ⟨rfl, HE.1, HE.2.1, HE.2.2.1, rfl⟩ hk.2.1
-    (fun rd k lw => writerLink (srvLink rd.raft.raft lw) rd k γil))
+    (stageLink γil) stagePr)
+  -- I-L. Only the installed member's names are constrained by the deployment.
+  obtain ⟨hlink, hpr⟩ := installedSelection (GF := etcdDistGF) γil ρ.rd
+    ρ.rd.raft.raft.boot.length ρ.lw γA.ph.ls hlmρ (hau'.trans hcau)
+  rw [hlink, hpr]
   iframe HQo HQs Hstk Hwb Hbg Hgap Hview Htk Hserve Hsv Hoff Hrc Hnm Htokp Hslots Hli Hcca Hauth
   isplitl [Hlgm]
   · iunfold srvMonitorCfg; iframe Hmc Hmd Hmf Hlgm Hmw
@@ -809,7 +814,7 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KS : RestartSeams 
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
       SrvLent.startOk ((KS L γw γd γf).modeAt s c0) →
         EtcdServer.Start.spec (GF := etcdDistGF) (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft
-          (fun γr k0 lw => writerLink (srvLink γr.raft.raft lw) γr k0 γil)) :
+          (stageLink γil) stagePr) :
     newServerFresh.law (ImgR.IB R) c d bl i := by
   intro L γm cv lg hL h3
   obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
