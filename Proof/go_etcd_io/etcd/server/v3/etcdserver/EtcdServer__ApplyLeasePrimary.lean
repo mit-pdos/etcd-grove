@@ -134,7 +134,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
   intro PrW TMs R hTM s γk γ ci cl E γr member d dq c Pre Q Post q L
-  wp_start as ⟨#Hbh, #HR, %hfnn, #Hlf, #Hainv, Hch, Hck, Hpk, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, #Hev⟩
+  wp_start as ⟨#Hbh, #HR, %hfnn, #Hlf, #Hainv, Hch, Hck, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, #Hev⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
   -- (ruling 1) the apply thread's epoch half, at the lessor field's `l`
@@ -155,8 +155,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   · iPkgInit
   ihave #Psc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
-  iunfold srvApi.csContractA at Hcs
-  icases Hcs with ⟨HPre, Hrun, Hcl⟩
+  iunfold apply.cPreLP at Hcs
+  icases Hcs with ⟨HPre, Hrun, Hacc⟩
   wp_auto
   -- `s.Backend()`: `d`'s, by the apply thread's share of `E.γbe`
   wp_apply (hB s E.γbe E.γlv (some (dq, bkKey d))) $$ [Hbr Hkey] as %b ⟨Hbr, Hkey, %d', ⟨%Hb, %Hk⟩, -⟩
@@ -180,7 +180,10 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     isplitr
     · ipureintro; exact hfnn
     iexact Hrun
-  imod Hcl $$ HQ with ⟨HPk', HPost⟩
+  -- (2026-12-14, #84 7703922381) the contract's accessor on `Q` (`apply.lpCl`, at the claim `c` the thread holds):
+  -- the claim the hook keys see is `c`, and their client half at `st`, lent until the put
+  iunfold apply.lpCl at Hacc
+  imod Hacc $$ %st Hlk HQ Hck with ⟨%Hc, Hlk, Hhk, Hck, Hcont⟩
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
   icases backend.isBackend_b d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be PrW $$ HBd with ⟨%t', %rt, %db, %lg', -, -, -, -, -,
     -, -, -, -, -, -, %HPw⟩
@@ -206,24 +209,6 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     unfold backend.hkPut; simp only [ho, ↓reduceIte]
   ihave Hok : backend.okOwn (GF := GF) d.γB nok $$ [Hok]
   · unfold backend.okOwn; rw [← hγok]; iexact Hok
-  -- the batch lock's resource (`E.Pk d`, the hook's, given back): the hook keys' client half, at `st`
-  ihave HPk' : batchLockInv γ (TMs γ.ph d.γB d.P iprop(True) (fun _ => iprop(True))) $$ [HPk']
-  · rw [← hPkd]; iexact HPk'
-  iunfold batchLockInv at HPk'
-  icases HPk' with ⟨%mm, Hmt, HTM, Hpend, #HregF, #Htm⟩
-  -- (2026-12-14, #92 7696846918) the data family's claim-write law opens the row at `mm`
-  ihave Hop := hTM γ.ph d.γB d.P iprop(True) (fun _ => iprop(True)) hKeys d.be st mm $$ [Hlk HTM]
-  · isplitr
-    · imodintro; iexact HR
-    isplitl [Hlk]
-    · iexact Hlk
-    · iexact HTM
-  icases Hop with ⟨Hlk, Hhk, %Hmm, HLck, Hrep⟩
-  -- (lease timing stage B step 4) the `⅜` and the parked `⅛`, the apply thread's `½`
-  ihave Hck := (apply.claimPark_join E c).1 $$ [Hck Hpk]
-  · iframe Hck Hpk
-  ihave Hck : dghostVar (GF := GF) γ.ph.ck (DFrac.own (1 : Qp).half) c $$ [Hck]
-  · rw [← hγck]; iexact Hck
   have hfk : ¬ backend.fkKey mvcc.metaBI.name go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes := by
     unfold backend.fkKey; decide
   have hlen0 : 0 < go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes.length := by decide
@@ -239,14 +224,13 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   -- `schema.UnsafeReadLeasePrimaryClaim(tx)`: the previous claim, under the lock, the bytes at `st` (`bt_claimRangeV`)
   ihave #Hcr := bt_claimRangeV hRg hID hName hSafe d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) PrW d.be tx st
     $$ [$Pbe $Psc $HBd $Htx]
-  -- (claim tie step 4) the previous claim is the ghost's `c`: the batch lock's half of the backend's claim ghost
-  -- (`metaTMR`'s row) and the apply thread's (`srvClaimKey_tie`)
-  wp_apply (srvClaimKey_tie hU64 ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #tx⟩
-      iprop(backend.batchLocked d.γB d.P d.be st) d.P st.S γ.ph c (by exact hk)) $$ [Hlk HLck Hck] as %prev %mem' %ok ⟨%Hprev, Hlk, HLck, Hck⟩
-  · iframe Hlk HLck Hck
-    imodintro
-    iExactEq Hcr
-    rfl
+  -- (claim tie step 4) the previous claim is `c`: the bytes at `st` (`bt_claimRangeV`) and the accessor's `claimOfP`
+  wp_apply (UnsafeReadLeasePrimaryClaim_val hU64 ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #tx⟩
+      iprop(backend.batchLocked d.γB d.P d.be st) _) $$ [Hlk] as %prev %mem' %ok ⟨%Hv, Hlk⟩
+  · iframe Hlk
+    iframe #
+    (try (iExactEq Hcr; try rfl))
+  have Hprev : prev = c := by rw [Hv.1, ← Hc]; exact (claimOfP_hk (by exact hk) st.S).symm
   subst Hprev
   -- (#90 r47) the new claim is one more than the old, as a number (no wrap, the caller's)
   have hn1 : uint.nat (prev + W64 1) = uint.nat prev + 1 := by word
@@ -298,29 +282,14 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   -- (G1(a) part 2) the flag back to the environment's name
   ihave Hok : (∃ n : Nat, monoNatAuthOwn (GF := GF) E.γok (1 : Qp).half n) $$ [Hok]
   · iexists nok'; unfold backend.okOwn; rw [hγok]; iexact Hok
-  -- (claim tie step 4) the claim ghost moves to the claim put, both halves
-  iunfold metaCk at HLck
-  imod dghostVar_update_halves (prev + W64 1) _ _ _ $$ HLck Hck with ⟨HLck, Hck⟩
-  have hc1 : claimOfP d.P st1.S = prev + W64 1 := by
-    rw [claimOfP_hk (by exact hk)]
-    show claimNum (backend.dget (st.S.insert go_etcd_io.etcd.server.v3.storage.schema.metaName
-      ((backend.bktOf st.S go_etcd_io.etcd.server.v3.storage.schema.metaName).insert
-        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes
-        (u64Be (prev + W64 1) ++ u64Be member))) _ _) = _
-    rw [backend.dget_put, if_pos ⟨rfl, rfl⟩, claimNum_enc]
-  ihave Hck : dghostVar (GF := GF) E.γck (DFrac.own (1 : Qp).half) (prev + W64 1) $$ [Hck]
-  · rw [hγck]; iexact Hck
-  ihave ⟨Hck, Hpk⟩ := (apply.claimPark_join E (prev + W64 1)).2 $$ Hck
-  -- the batch lock's resource back, at `st1` (the claim key put: the meta keys and the raft-term key kept)
-  ihave HPk' : E.Pk d $$ [Hmt Hpend Hhk HLck Hrep]
-  · rw [hPkd]
-    iunfold batchLockInv
-    iexists mm
-    iframe Hmt Hpend HregF Htm
-    have hr1 : metaRaftTermOf st1.S = metaRaftTermOf st.S := metaRaftTermOf_put_claim st.S _
-    ispecialize Hrep $$ %st1.S Hhk %(metaIs_put_claim Hmm) %hr1
-    iapply Hrep
-    iunfold metaCk; rw [hc1]; iexact HLck
+  -- (2026-12-14) the accessor's continuation, at the put's bytes (whose claim is `prev + 1`): the claim ghost moves to
+  -- the claim put (the thread's `⅜` back at `prev + 1`); then the close with the thread's share
+  ihave Hhk : backend.hkOwn d.γB (backend.hkData d.P
+      (claimPutS st.S (u64Be (prev + W64 1) ++ u64Be member))) $$ [Hhk]
+  · have hS1 : st1.S = claimPutS st.S (u64Be (prev + W64 1) ++ u64Be member) := rfl
+    rw [← hS1]; iexact Hhk
+  imod Hcont $$ %(u64Be (prev + W64 1) ++ u64Be member) %(claimNum_enc _ _) Hhk Hck with ⟨Hck, %Qd, HQd, Hclose⟩
+  imod Hclose $$ HQd Hck with ⟨HPk', HPost, Hck⟩
   repeat (first | wp_pure | wp_load | wp_store | wp_alloc_auto)
   -- `tx.Unlock()`: a write into a hook bucket, nothing the readers see changed; one write-back
   have hvs : backend.viewSame d.P st1 :=

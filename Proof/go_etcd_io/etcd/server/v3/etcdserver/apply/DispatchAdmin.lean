@@ -133,12 +133,12 @@ abbrev apply.uberApplier.dispatch.adminSpec : Prop :=
     (r : Loc) (rq : apply.IRRModel) (skip v3 : Bool) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (W : IProp GF) (γa : auth.AuthNames)
     (hs : List auth.AuthState) (Own : auth.AuthNames → List auth.AuthState → IProp GF) (T : List w64)
-    (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF),
+    (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF) (cl : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
       apply.applierAdmin E c a W Own AG ∗
-      apply.kvOwnPre v3 E Ch c rq log T (fun _ => True) Pre Q Post BLf ∗ apply.applyTok E ∗
+      apply.kvOwnPre v3 E Ch c rq log T (fun _ => True) Pre Q Post cl BLf ∗ apply.applyTok E ∗
       ⌜E.authMode = .on γa ∧ apply.adminKindOk rq ∧ apply.dispatchOk E.authOn rq ∧
         receiptBound GF ≤ 2 ^ 48 ∧ (apply.needAdminPermission rq = true → AG) ∧
         (apply.needAdminPermission rq = true → BLf = apply.noRd)⌝ ∗ ⌜c.authOn = E.authOn⌝ ∗
@@ -373,7 +373,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
     (hWFR : txn.WarnOfFailedRequest.spec (GF := GF) (hG := hG))
     (hWL : apply.warnLend.law (GF := GF) (hG := hG)) :
     apply.uberApplier.dispatch.adminSpec (GF := GF) (hG := hG) := by
-  intro AG E Ch p opts c a r rq skip v3 log Pre Q Post info W γa hh Own T BLf
+  intro AG E Ch p opts c a r rq skip v3 log Pre Q Post info W γa hh Own T BLf cl
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, #Hadm, Hkv, Htt, %Hok, %HcE, Hown, Hrc, Hwb, HW, Hx⟩
   imod machineClockLb_min with #Hmclk
   obtain ⟨Hmode, Hadmk, Hdok, Hrb, Hag, Hbl⟩ := Hok
@@ -516,7 +516,7 @@ theorem apply.uberApplier.dispatch.wp_admin [ExtSemantics clockExt] [ClockSemOk]
     simp only [apply.adminDone, Bool.false_eq_true, ↓reduceIte]
     iexact Hown
   (try wp_auto)
-  icases apply.kvOwnPre_mPre E _ c (GoInterface.ok ai) info _ log _ Pre Q Post (apply.closeOk_admin _ _ _ _ _ Hadmk) $$ [Hkv Hres] with ⟨Hm, Hrt⟩
+  icases apply.kvOwnPre_mPre E _ c (GoInterface.ok ai) info _ log _ Pre Q Post (apply.closeOk_admin _ _ _ _ _ Hadmk) (fun hk => by unfold apply.adminKindOk at Hadmk; rw [hk] at Hadmk; exact Hadmk) $$ [Hkv Hres] with ⟨Hm, Hrt⟩
   · iframe Hkv Hres
   ihave Hx : apply.adminExtra E γa rq hh Pre $$ [Hx]
   · simp only [↓reduceIte]; iexact Hx

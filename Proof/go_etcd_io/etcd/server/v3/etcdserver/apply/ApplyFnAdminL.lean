@@ -65,10 +65,10 @@ def apply.uberAdmC (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) 
   iprop(∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
     □ ∀ (x : apply.ApplyKV) (r : Loc) (rq : apply.IRRModel) (skip v3 : Bool)
       (Pre Q Post : IProp GF) (γa : auth.AuthNames) (hs : List auth.AuthState) (T : List w64)
-      (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF),
+      (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF) (cl : w64),
     {{ ⌜∀ h, Own γa h ∗ W ⊢ L h ∗ (L h -∗ Own γa h ∗ W)⌝ ∗
         apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E Ch p x.chain ∗
-        apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post BLf ∗ apply.applyTok E ∗
+        apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post cl BLf ∗ apply.applyTok E ∗
         ⌜E.authMode = .on γa ∧ apply.adminKindOk rq ∧ apply.dispatchOk E.authOn rq ∧
           receiptBound GF ≤ 2 ^ 48 ∧ (apply.needAdminPermission rq = true → AG) ∧
           (apply.needAdminPermission rq = true → BLf = apply.noRd)⌝ ∗ ⌜skip = true → rq.txn.isSome = true⌝ ∗
@@ -101,12 +101,12 @@ abbrev apply.Apply.adminSpecL : Prop :=
     (Pre Q Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
     (K G : Option GName → w64 → IProp GF) (ot : Option GName) (W : IProp GF)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (Own : auth.AuthNames → List auth.AuthState → IProp GF)
-    (L : List auth.AuthState → IProp GF) (T : List w64) (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF),
+    (L : List auth.AuthState → IProp GF) (T : List w64) (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF) (cl : w64),
   (∀ h, Own γa h ∗ W ⊢ L h ∗ (L h -∗ Own γa h ∗ W)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.uberAdmC ua E Ch W Own L AG ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
       (∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType uberApplier.ty) #p⌝ ∗
-        apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post BLf ∗ apply.cmpOwn E x.crev) ∗
+        apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post cl BLf ∗ apply.cmpOwn E x.crev) ∗
       apply.applyTok E ∗
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ apply.adminKindOk rq ∧
         apply.dispatchOk E.authOn rq ∧ E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧
@@ -149,9 +149,9 @@ theorem apply.uberAdmC_of (hUA : apply.uberApplier.Apply.adminSpecL (GF := GF) (
   iexists p
   isplitr
   · ipureintro; exact Hua
-  iintro !> %x %r %rq %skip %v3 %Pre %Q %Post %γa %hs %T %BLf
+  iintro !> %x %r %rq %skip %v3 %Pre %Q %Post %γa %hs %T %BLf %cl
   wp_start_folded as ⟨%hsplit, #Hwr, Hown, Hkv, Htt, %Hp1, %Hp2, %Hch, Ho, Hrc, Hwb, HW, Hx⟩
-  wp_apply (hUA G E Ch p opts x r rq skip v3 Pre Q Post W γa hs Own L T BLf hsplit)
+  wp_apply (hUA G E Ch p opts x r rq skip v3 Pre Q Post W γa hs Own L T BLf cl hsplit)
       $$ [Hown Hkv Htt Ho Hrc Hwb HW Hx] as %ar HQ
   · iframe # Hown Hkv Htt Ho Hrc Hwb HW Hx
     isplitr
@@ -164,7 +164,7 @@ theorem apply.uberAdmC_of (hUA : apply.uberApplier.Apply.adminSpecL (GF := GF) (
 /-- **`Apply.adminSpecL` from `Apply.spec`**: the method contract is `uberAdmC`'s. -/
 theorem apply.Apply.wp_adminL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
     apply.Apply.adminSpecL (GF := GF) (hG := hG) := by
-  intro AG lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot W γa hs Own L T BLf hsplit
+  intro AG lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot W γa hs Own L T BLf cl hsplit
   wp_start_folded as ⟨#Hfor, #Hwok, HRD, HK, #Hlg, #He, Hkv, Htt, %Hprem, %Hch, Ho, Hrc, Hwb, HW, Hx⟩
   obtain ⟨Hdec, Hid, Hadm, Hdk, Hmode, Hrb, Hag, Hbl⟩ := Hprem
   iunfold apply.uberAdmC at Hfor
@@ -174,7 +174,7 @@ theorem apply.Apply.wp_adminL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
   have := apply.mkOk_ptr_inj _ _ _ Hua'
   subst this
   wp_apply (hA lg e m (interface.mkOk (go.GoType.PointerType uberApplier.ty) #p) w v3 rq id RD K G ot
-      iprop(apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post BLf ∗ apply.applyTok E ∗
+      iprop(apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (fun _ => True) Pre Q Post cl BLf ∗ apply.applyTok E ∗
         Own γa hs ∗ ⧗ 1 ∗ apply.adminWTs E ∗ W ∗ (if v3 then apply.adminExtraG E γa rq hs Pre else iprop(True)))
       (fun sk ar => iprop(apply.applyTok E ∗ apply.bkRTOf E ∗
         ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (k : Prop),
@@ -193,7 +193,7 @@ theorem apply.Apply.wp_adminL (hA : apply.Apply.spec (GF := GF) (hG := hG)) :
     · ipureintro; rfl
     iintro !> %r %sk
     wp_start_folded as ⟨#Hwr, %Hskt, Hown, Hkv, Htt, Ho, Hrc, Hwb, HW, Hx⟩
-    wp_apply Htr $$ %x %r %rq %sk %v3 %Pre %Q %Post %γa %hs %T %BLf
+    wp_apply Htr $$ %x %r %rq %sk %v3 %Pre %Q %Post %γa %hs %T %BLf %cl
         [Hown Hkv Htt Ho Hrc Hwb HW Hx] as %ar HQ
     · iframe # Hown Hkv Htt Ho Hrc Hwb HW Hx
       isplitr

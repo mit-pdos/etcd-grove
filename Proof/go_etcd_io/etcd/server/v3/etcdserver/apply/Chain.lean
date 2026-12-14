@@ -50,6 +50,7 @@ the lessor's by their contracts), from which `outcomeErrIs` (`UberLemmas.lean`) 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Contracts
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClaimNum
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Write
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
@@ -988,6 +989,68 @@ def cPreK (v3 : Bool) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Lo
     (X : Outcome → Prop) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
     (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
   if v3 then csContractK Ch c rq log lg T X P f Pre Q Post BL else Pre
+
+/-- `⅜`: the apply thread's share of the backend's claim-key ghost `γck` (lease timing stage B step 4, #84
+7519754546; `claimHalf`). (2026-12-14: moved here from `InvUber.lean`, for `lpCl`.) -/
+def claimFrac38 : Qp := ⟨3 / 8, by grind⟩
+
+/-- I-L, I-B. (2026-12-14, the lease-primary claim's handoff, coordinator-E #84 7703922381, ledger 2026-12-14 "the
+physical lease-primary claim at the processed prefix") **The lease-primary write's critical section after the hook**,
+at the batch lock's invariant `P`, the backend `B`, the claim-key ghost `ck` and the claim `cl` the apply thread holds
+(its `⅜` of `ck`, `claimHalf`): an accessor on the hook's `Q`, under the lock at the session `st`, given that `⅜` (given
+back): the claim the hook keys see is `cl`, and it lends the hook keys' client half at `st`; after a put that replaces
+only the claim key, by bytes whose claim is `cl + 1`, the hook keys at the new data and the `⅜` at `cl` move the claim
+ghost to `cl + 1` (the `⅜` comes back there; the other shares, the batch lock's and the link's claim slot's, are the
+accessor's maker's), and give some `Qd` and its close, which reads the `⅜` at `cl + 1` and gives back `P` and `Post`.
+(The KV writer's close, `Q ={⊤}=∗ P ∗ Post`, would end the critical section before the put: `ApplyLeasePrimary` puts
+the claim after the hook.) The claim `cl` is a parameter (#92 7705547907): the maker knows which claim of the applied
+log it is, which the claim ghost alone does not tell apart before and after the put. -/
+def lpCl (P : IProp GF) (Q Post : IProp GF) (B : mvcc.KBReal) (ck : GName) (cl : w64) : IProp GF :=
+  iprop(∀ st : backend.BSess, backend.batchLocked B.γB B.P B.be st -∗ Q -∗
+    dghostVar ck (DFrac.own claimFrac38) cl ={⊤}=∗
+      ⌜claimOfP B.P st.S = cl⌝ ∗ backend.batchLocked B.γB B.P B.be st ∗ backend.hkOwn B.γB (backend.hkData B.P st.S) ∗
+      dghostVar ck (DFrac.own claimFrac38) cl ∗
+      ∀ v : GoString, ⌜claimNum (some v) = cl + W64 1⌝ -∗
+        backend.hkOwn B.γB (backend.hkData B.P (claimPutS st.S v)) -∗
+        dghostVar ck (DFrac.own claimFrac38) cl ={⊤}=∗
+        dghostVar ck (DFrac.own claimFrac38) (cl + W64 1) ∗
+        ∃ Qd : IProp GF, Qd ∗ (Qd -∗ dghostVar ck (DFrac.own claimFrac38) (cl + W64 1) ={⊤}=∗
+          P ∗ Post ∗ dghostVar ck (DFrac.own claimFrac38) (cl + W64 1)))
+
+/-- I-L, I-B. (2026-12-14, #84 7703922381) **The lease-primary write's contract**: the hook's `Pre` and run, and
+`lpCl` in place of the KV writer's close. -/
+def cPreLP (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (BL : Loc → backend.RView → IProp GF)
+    (B : mvcc.KBReal) (ck : GName) (cl : w64) : IProp GF :=
+  iprop(Pre ∗ mvcc.api.hookRun P f Pre Q BL ∗ lpCl P Q Post B ck cl)
+
+/-- I-L, I-B. (2026-12-14, #84 7703922381) **The write contract `kvOwnPre` holds, by request kind**: `cPreLP` for a
+`LeasePrimary` request with `v3`, else `cPreK`. -/
+def cPreKL (v3 : Bool) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64)
+    (X : Outcome → Prop) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) (B : mvcc.KBReal) (ck : GName) (cl : w64) : IProp GF :=
+  if v3 = true ∧ dispatchKind rq = .leasePrimary then cPreLP P f Pre Q Post BL B ck cl
+  else cPreK v3 Ch c rq log lg T X P f Pre Q Post BL
+
+/-- `cPreKL` away from `LeasePrimary` is `cPreK`. -/
+theorem cPreKL_nonLP {BL : Loc → backend.RView → IProp GF} (v3 : Bool) (Ch : KChan GF) (c : Chain) (rq : IRRModel)
+    (log : mvcc.Log) (lg : Bool) (T : List w64) {X : Outcome → Prop} (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (B : mvcc.KBReal) (ck : GName) (cl : w64) (h : dispatchKind rq ≠ .leasePrimary) :
+    cPreKL v3 Ch c rq log lg T X P f Pre Q Post BL B ck cl = cPreK v3 Ch c rq log lg T X P f Pre Q Post BL := by
+  unfold cPreKL; rw [if_neg (fun h' => h h'.2)]
+
+/-- `cPreKL` without `v3` is `Pre`. -/
+theorem cPreKL_false {BL : Loc → backend.RView → IProp GF} (Ch : KChan GF) (c : Chain) (rq : IRRModel)
+    (log : mvcc.Log) (lg : Bool) (T : List w64) {X : Outcome → Prop} (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (B : mvcc.KBReal) (ck : GName) (cl : w64) :
+    cPreKL false Ch c rq log lg T X P f Pre Q Post BL B ck cl = Pre := by
+  unfold cPreKL cPreK; simp
+
+/-- `cPreKL` at `LeasePrimary` with `v3` is `cPreLP`. -/
+theorem cPreKL_lp {BL : Loc → backend.RView → IProp GF} (Ch : KChan GF) (c : Chain) (rq : IRRModel)
+    (log : mvcc.Log) (lg : Bool) (T : List w64) {X : Outcome → Prop} (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (B : mvcc.KBReal) (ck : GName) (cl : w64) (h : dispatchKind rq = .leasePrimary) :
+    cPreKL true Ch c rq log lg T X P f Pre Q Post BL B ck cl = cPreLP P f Pre Q Post BL B ck cl := by
+  unfold cPreKL; rw [if_pos ⟨rfl, h⟩]
 
 /-- A layer's rejection gives the outcome fact at the log kept. -/
 theorem closeOk_rejected (c : Chain) (rq : IRRModel) (log : mvcc.Log) (lg : Bool) (T : List w64) {X : Outcome → Prop}
@@ -2458,11 +2521,13 @@ def mPostV (v3 : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface)
 (`uberApplier.Apply`'s and `dispatch`'s, strict M1, 2026-11-05: `kvOwn` with the contract at the
 batch lock of the backend `kvBk` holds, and the backend's tokens for the components' writes). -/
 def kvOwnPre (v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (T : List w64) (X : Outcome → Prop) (Pre Q Post : IProp GF)
+    (T : List w64) (X : Outcome → Prop) (Pre Q Post : IProp GF) (cl : w64)
     (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF := noRd) : IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
     ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗ bkWT B ∗ bkRT B ∗
-      cPreK v3 Ch c rq log E.lg T X (E.Pk B) E.f Pre Q Post (BLf B))
+      -- (2026-12-14, #84 7703922381) at `LeasePrimary` with `v3`, the lease-primary contract (`cPreKL`), at the
+      -- claim `cl` the apply thread holds (#92 7705547907)
+      cPreKL v3 Ch c rq log E.lg T X (E.Pk B) E.f Pre Q Post (BLf B) B E.γck cl)
 
 /-- I-L. (D67 lead 24, #92 7684477250) **A cluster save request** (`ClusterVersionSet`, `ClusterMemberAttrSet`): the
 kinds whose write the installed writer closes with `writerCluster_pre`'s one `rbCloseS`. -/
@@ -2485,9 +2550,9 @@ def kvOwnPreC (v3 : Bool) (E : AEnv GF) (rq : IRRModel) (log : mvcc.Log) (rs : R
 /-- I-L. (D67 lead 24) **`Apply`'s and `dispatch`'s write resources**: the installed writer's (`cc`, a cluster save
 only) or the ordinary `kvOwnPre`. -/
 def kvOwnPreO (cc v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRRModel) (log : mvcc.Log)
-    (T : List w64) (X : Outcome → Prop) (rs : RestM) (Pre Q Post : IProp GF)
+    (T : List w64) (X : Outcome → Prop) (rs : RestM) (Pre Q Post : IProp GF) (cl : w64)
     (BLf : mvcc.KBReal → Loc → backend.RView → IProp GF := noRd) : IProp GF :=
-  if cc then kvOwnPreC v3 E rq log rs Pre Q Post BLf else kvOwnPre v3 E Ch c rq log T X Pre Q Post BLf
+  if cc then kvOwnPreC v3 E rq log rs Pre Q Post BLf else kvOwnPre v3 E Ch c rq log T X Pre Q Post cl BLf
 
 /-- I-L. (D67 lead 24, codex-1 7684378427) **Which close a write brings**: the installed writer's only for a cluster
 save, and the ordinary one for a cluster save with `v3` only where `E.PrB` is trivial. -/
