@@ -667,8 +667,8 @@ def SnapshotRow.timer (γ : MvccName) (d : mvcc.KBReal) (ρ : GName) : IProp GF 
 representation, leaving the applier, waiters, and auth state intact. -/
 private theorem applyBackendPart (C : AuthC) (s : Loc) (A : apply.AEnv GF)
     (γw : GName) (γA : ApplyNames) (lw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) (B : IProp GF) :
-    srvApplyKVC C s A γw γA lw x st B ⊢ B ∗ (∀ B' : IProp GF, B' -∗ srvApplyKVC C s A γw γA lw x st B') := by
+    (st : auth.AuthState) (B : IProp GF) (Ch : apply.KChan GF) :
+    srvApplyKVC C s A γw γA lw x st B Ch ⊢ B ∗ (∀ B' : IProp GF, B' -∗ srvApplyKVC C s A γw γA lw x st B' Ch) := by
   iintro H
   iunfold srvApplyKVC at H
   icases H with ⟨%ua, Hua, #Hap, Hkv, Hbo, Hra, Har, Hw, Hrd⟩
@@ -690,14 +690,15 @@ borrows the lend halves before the swap produces retirement evidence.
 The key alone suffices to reclaim the quarter at that later point. -/
 theorem SnapshotRow.publish (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
     (C : AuthC) (s : Loc) (A : apply.AEnv GF) (γw : GName) (γA : ApplyNames)
-    (lw ρ : GName) (x : apply.ApplyKV) (st : auth.AuthState) (M : CoPset) :
-    isMvcc A.kv A.γ ∗ srvApplyKVC C s A γw γA lw x st ={M}=∗
+    (lw ρ : GName) (x : apply.ApplyKV) (st : auth.AuthState) (M : CoPset)
+    (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    isMvcc A.kv A.γ ∗ srvApplyKVC C s A γw γA lw x st (Ch := Ch) ={M}=∗
     ∃ (d : mvcc.KBReal) (g : GName), ⌜A.BkTie = srvBkTie d⌝ ∗
-      □ SnapshotRow.timer A.γ d ρ ∗ srvApplyKVC C s A γw γA lw x st ((SnapshotRow.live g hSnap).be s A lw) ∗
+      □ SnapshotRow.timer A.γ d ρ ∗ srvApplyKVC C s A γw γA lw x st ((SnapshotRow.live g hSnap).be s A lw) Ch ∗
       (∀ N : CoPset, ⌜↑SnapshotRow.timerN ⊆ N⌝ -∗ ⌜↑mvccN ⊆ N⌝ -∗ srvRetired ρ -∗
         TimerSlot.observing A.γ d g ={N}=∗ srvShareQ A.γ d) := by
   iintro ⟨Hmv, H⟩
-  icases applyBackendPart C s A γw γA lw x st (srvBeOwn s A lw) $$ H with ⟨Hbo, Hback⟩
+  icases applyBackendPart C s A γw γA lw x st (srvBeOwn s A lw) Ch $$ H with ⟨Hbo, Hback⟩
   imod activateKey hSnap s A lw M $$ [$Hmv $Hbo] with ⟨%d, %r, %g, %hd, Hbo, Hr, #Hread, #Hret⟩
   let B := (SnapshotRow.live g hSnap).be s A lw
   imod (token_alloc (GF := GF)) with ⟨%t, Ht⟩

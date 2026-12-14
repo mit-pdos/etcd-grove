@@ -144,7 +144,9 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : 
     -- (I-L; D1b, 2026-12-14; ledger "Amendment D1 run loop") the batch lock's data family of a backend generation by its
     -- tag (`isServerC`'s `TMs`, and the snapshot path's stop channels `srvSnapOwnL`'s), at the row's current generation
     -- `tag` (existential: a snapshot job moves it to `some j`, a batch keeps it; default `metaTMR cl` at every tag)
-    (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl) : IProp GF :=
+    (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn) : IProp GF :=
   iprop(∃ (B : ApplyBe GF) (tag : Option Nat) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
       (sa : auth.AuthState) (g : w64),
     -- (I-L; D67 lead 10) with the location tie `ci.be = s.be` at the current backend (`srvBeTie`)
@@ -154,7 +156,7 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : 
     epCsAt C.ρ.raft C.rn.k0 (ghostOf rp A) cs ∗
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThreadOpt B.γ qo st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
     srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe C.E.γlv ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗
-    srvApplyKVC K C.s B.E C.γw B.γ C.ρ.lw x sa ∗
+    srvApplyKVC K C.s B.E C.γw B.γ C.ρ.lw x sa (be C.s B.E C.ρ.lw) (Chan B.γ C.ρ.lw) ∗
     srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
     srvRestRM B.E C.γr k0 rp A ∗ srvApRes C.s C.γr k0 (ghostOf rp A) ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
     (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv B.E.γ ∗ ⌜kv = B.E.kv⌝) ∗
