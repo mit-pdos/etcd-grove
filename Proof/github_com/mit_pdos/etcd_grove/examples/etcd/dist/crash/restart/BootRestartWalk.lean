@@ -217,13 +217,15 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
     (Ir : backend.BNames → IProp GF) {rd : Bool}
     (hbd : bootBackendDataR γA Dn) (hm0 : γA.m0.1 = metaIdx Dn)
     (hdec : membership.membersDecode (backend.rbData d.P Dn))
-    (hshape : recoveredSnapShape so) (hso : uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn)) :
+    (hshape : recoveredSnapShape so) (hso : uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (metaIdx Dn))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         bkl ↦ bk ∗ snapOptCC bk.snapshot' (DFrac.own 1) so ∗
         □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) ∗
         R.CodeW hG.goose_localGS γw γf ∗ □ W.sdAt γw γd γf ∗
         bootBackendRowsRX cfg bk γA cil d γ.cl Hp Lk rd ∗
-        bootBackendNewIn γ.cl N γA d Dn (some i0) (Ir := Ir) ∗
+        bootBackendNewIn γ.cl N γA d Dn (some i0) (Ir := Ir) (Pr := Pr) (Hk := Hk) ∗
         bootMetaAtRT0 γA d.γB d.P d.be bk.be' ∗ □ RestartTmp.dbCert γ r Dn ∗
         (□ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j ∨ ImgR.NRB R hG.goose_localGS γf) ∗ □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗
         □ R.SD hG.goose_localGS γd γf (uint.nat (metaIdx Dn)) }}
@@ -232,7 +234,7 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
         ∃ (v : bootstrappedWAL) (h : WalH GF) (σ : StorContents) (Hs : WalHist) (cid : w64),
           bw ↦ v ∗ ⌜v.lg' = cfg.Logger' ∧ v.haveWAL' = true⌝ ∗ bkl ↦ bk ∗
           bootBackendRowsRAtX cfg bk γA cil d γ.cl σ.hs.Term' Hp Lk rd ∗
-          bootBackendNewIn γ.cl N γA d Dn (some i0) (Ir := Ir) ∗
+          bootBackendNewIn γ.cl N γA d Dn (some i0) (Ir := Ir) (Pr := Pr) (Hk := Hk) ∗
           wal.restartOkL cfg id cid v.w' h σ Hs ∗ (∃ qp, walAreaHeld h.toWalA qp) ∗ walRecRows id cid σ v ∗
           ⌜walReadFacts σ ∧ (σ.b = 0 → σ.base.term' = W64 0) ∧ σ.b ≤ uint.nat (metaIdx Dn) ∧
             uint.nat (metaIdx Dn) ≤ σ.commit ∧ (uint.nat (metaIdx Dn) = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
@@ -299,12 +301,12 @@ theorem walFromSnapR_wp [inj : go.BasicIntoValInj]
   · iexact Hnc
   (try wp_auto)
   -- `bwal.catchUpWithBackend(cfg, be.be)`: borrow `realBRAt` from `Hrows ∗ Hnew`, get it back intact
-  icases borrowBR_realAt cfg γ.cl N γd bk γA cil d Dn (some i0) Hp Lk Ir hbd hm0 hdec $$ [Hrows Hnew]
+  icases borrowBR_realAt cfg γ.cl N γd bk γA cil d Dn (some i0) Hp Lk Ir hbd hm0 hdec Pr Hk $$ [Hrows Hnew]
     with ⟨%k0, HBR, HretBR⟩
   · iframe Hrows Hnew
-  wp_apply (hCU (realBRAt γA d (mvcc.api.mvccW d.gx)
-        (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) k0 Lk) (realMRAt γA d)
-      (mrReadTx_realAt γA d _ _ k0 Lk) (bcsBuild_realAt hBCS γA d _ _ k0 Lk)
+  wp_apply (hCU (fun γd be D => realBRAt γA d (mvcc.api.mvccW d.gx)
+        (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P (Ir d.γB))) k0 Lk γd be D Pr) (realMRAt γA d)
+      (mrReadTx_realAt γA d _ _ k0 Lk Pr) (bcsBuild_realAt hBCS γA d _ _ k0 Lk Pr)
       «$r0_ptr» (bootstrappedWAL.mk cfg.Logger' true w hp esl bk.snapshot' mp) γw γd γf wa S bk.be'
       Dn r id cid0) $$ [«$r0» HWc HcI HrO Hsrl HBR HSD]
     as %err ⟨%Herr, HBR, %v', %w', Hbw, HWc, #Hmp', %hmd', %Hcu, -⟩
