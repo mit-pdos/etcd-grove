@@ -529,7 +529,9 @@ def srvSnapRO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
     -- (`KVNames.lg`); so revocable (what `Recover` takes) in a cluster that grants none. (Until
     -- then `lessorModeIs (mvcc.api.mvccLeases E.γ) γr.kv.lg`: false of the revocable mode.) (X7 option (iii),
     -- 2026-11-04: the mode is the environment's `E.lm`, the KV names' `γr.kv.lm`.)
-    (⌜E.lm = γr.kv.lm⌝ ∗ lease.lessorModeIs (mvccLeases E.γ) (decide (E.lm = .mono))) ∗
+    -- Recover keeps the original lessor, including the grant guard chosen at startup.
+    (⌜E.lm = γr.kv.lm⌝ ∗ lease.lessorModeIs (mvccLeases E.γ) (decide (E.lm = .mono)) ∗
+      lease.lessorGuard (mvccLeases E.γ) (srvGrantGuard γr.kv.lg γr.kv.au)) ∗
     (srvKVAddr s ↦□ E.kv ∗ □ isMvcc E.kv E.γ) ∗
     -- (J8a-3, 2026-11-01) **the configuration's rebuild**: the whole struct read-only at `cfg` but
     -- for the two fields `start` writes (`SnapshotCount`, `SnapshotCatchUpEntries`), from those

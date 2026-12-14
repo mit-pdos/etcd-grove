@@ -195,6 +195,22 @@ theorem selectedSnapQ (γil : GName) (L : SrvLent GF) (hLA : L.memOkS) {qo : Opt
     EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil) prs qo :=
   EtcdServer.applyAll.wp_proofSnapCrash (stageLink γil) L hLA hASnap EtcdServer.wp_applyEntries.2 EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency EtcdServer.wp_snapshotIfNeededAndCompactRaftLog.2 raftpb.Message.wp_GetTerm (EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec EtcdServer.wp_createMergedSnapshotMessage) EtcdServer.wp_sendMergedSnap raftpb.Message.wp_GetTo EtcdServer.wp_ReportSnapshot mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccBackend_excl_law_holds backend.backend.wp_Snapshot storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
 
+open Iris.ProofMode in
+/-- At the selected writer, a lease grant contradicts the startup guard. At all other names the
+writer is trivial. Both cases give the restored lessor its update at any new backend name. -/
+theorem stagePr_leaseUpdate (γr : ReadNames) (k0 : Nat) (γl : GName) :
+    lease.lessorGuard (GF := GF) γl (srvGrantGuard γr.kv.lg γr.kv.au) ⊢
+    □ (∀ (ls : GName) (id : w64) (r r' : GMap GoString backend.BktData),
+      lease.leaseGranted γl id -∗ backend.rbUpdS (stagePr γr k0 ls) (· = go!"lease") r r') := by
+  iintro #Hguard !> %ls %id %r %r' #Hgr
+  unfold stagePr
+  split
+  · rename_i h
+    have hlg : γr.kv.lg = false := by simp [h.1]
+    rw [hlg]
+    iapply rbUpdS_of_granted_noGrant γl γr.kv.au id $$ [$Hguard $Hgr]
+  · iapply backend.rbUpdS_true
+
 /-- I-L. `selectedSnapQ` at the selected batch's instance (`selectedBatchWQ`'s): the link `stageLink γil`, the raw-map
 predicate `stagePr`, a quarter of `cur`. -/
 theorem selectedSnapWQ (γil : GName) (L : SrvLent GF) (hLA : L.memOkS)

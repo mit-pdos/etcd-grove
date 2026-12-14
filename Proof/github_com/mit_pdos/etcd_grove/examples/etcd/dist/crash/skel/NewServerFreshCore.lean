@@ -2383,7 +2383,7 @@ theorem NewServer.wp_proofFreshCore
         · first | itrivial | (ipureintro; rfl)
         · rw [Hγl, show (decide (ρ.rd.kv.lm = .mono)) = decide (m = .mono) by
             rw [lease.bootCfg_lm Hlbc]]
-          iexact Hlmode
+          iframe Hlmode Hlgd
       isplitr
       · iframe kv HisKV
       -- (J8a-3) the configuration's rebuild
