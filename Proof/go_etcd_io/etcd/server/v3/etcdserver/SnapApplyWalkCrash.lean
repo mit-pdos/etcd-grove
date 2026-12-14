@@ -631,8 +631,10 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
       ⟨by simp [s', ciEff, π', π0], by simp [s', ciEff, π', π0]⟩ (by simpa [π', π0] using hle)
       Lk
       iprop(unbumpWit ρ.lw ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
-        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut ρ.lw nm (uint.nat st.p)))
-    $$ [Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm Hlh Hub] as ⟨Hst, #Hreg', Hfs, Hown, Hrtm, Hub, %nmL, %vL, HvL, HoL⟩
+        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut ρ.lw nm (uint.nat st.p) ∗
+        -- (2026-12-14) the OLD backend's claim slot, dropped (its ghost is retired with the old backend)
+        lpSlotN γr.raft.raft nm γ.ph st))
+    $$ [Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm Hlh Hub] as ⟨Hst, #Hreg', Hfs, Hown, Hrtm, Hub, %nmL, %vL, HvL, HoL, -⟩
   · iframe #; iframe Hst Hown Hmt0b Hwr0 Hls' Htcf Hrtm
     iintro Hls HL
     imod hlk.swap γ π' st s' A' hstart rfl rfl rfl hiA $$ [$Hlh $Hub $Hls $HA' $HL] with ⟨Hub, HL, HX⟩

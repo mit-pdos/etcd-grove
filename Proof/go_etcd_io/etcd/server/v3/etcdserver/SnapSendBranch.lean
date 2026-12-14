@@ -974,7 +974,8 @@ def tmObsLaw (cl : Cluster) (TMs : TMFam GF) : Prop :=
       □ (∀ (d : GMap (GoString × GoString) GoString) (r : GMap GoString backend.BktData),
         iprop(freezeYOpt γA qo s ∗ iprop(backend.rbOwnIn γ membership.clusterBkts rb ∗
           backend.rbPart γ SR rb ∗ backend.rbPart γ SA ra) ∗
-          dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) c) -∗
+          -- (2026-12-14, #92 7705547907) the apply thread's `⅜` of the claim (its `claimHalf`)
+          dghostVar γA.ph.ck (DFrac.own apply.claimFrac38) c) -∗
           batchLockInv (GF := GF) γA (TMs γA.ph γ P iprop(True) (fun _ => iprop(True))) -∗ backend.hkOwn γ d -∗
           backend.rbOwn γ r -∗
           ⌜ciObsT (ciEff γA s.k) tk d ∧
