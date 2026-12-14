@@ -564,7 +564,8 @@ history's authority is at `L'`; the writer's state at `L'` and the new names goe
 backend's registration pending (`writerReg`: the right to register, the batch lock's resource:
 the new key, half the new view log, half the new bucket's view, the certificate, the compaction's
 fresh record). `s.mu`'s deposit ghost back. -/
-theorem restore_finish (s : Loc) (γ : StoreNames) (o' : StoreObjs) (p' : PhysNames) (L' : Log)
+theorem restore_finishE (E : CoPset) (hE : ↑writerN ⊆ E)
+    (s : Loc) (γ : StoreNames) (o' : StoreObjs) (p' : PhysNames) (L' : Log)
     (hwf : IdxWf L' []) (hne : L' ≠ []) (hch : L'.length ≤ logCh L' + 2)
     (hsh : LogShape L') :
     ⊢ £ 1 -∗ writerInv (GF := GF) s γ -∗
@@ -576,15 +577,15 @@ theorem restore_finish (s : Loc) (γ : StoreNames) (o' : StoreObjs) (p' : PhysNa
       kbRegRight p'.kb -∗ slotFl γ (1 : Qp).half false -∗
       ownToks γ.revs (2 ^ 63 - 3 - L'.length) -∗ writerLoan (γ.withPhys p') -∗
       bucketViewL (γ.withPhys p') (1 : Qp).half.half L' -∗ slotY (γ.withPhys p') L' -∗
-      pendCost L' [] ={⊤}=∗
+      pendCost L' [] ={E}=∗
       ghostVar γ.wr 1 () ∗ idxCert γ.idx L' ∗ writerReg s (γ.withPhys p') ∗ slotFr γ := by
   iintro Hlc #Hwi Hc Hw Hcur #Hrc #Hnv Hwk Hwv Hbv Hcres Hrr HfzK HtoksN Hloan HbvP HY #Hpc
   iunfold restoreWriter at Hw
   icases Hw with ⟨%ntok, Hw⟩
   iNamed Hw
   iunfold writerInv at Hwi
-  imod inv_acc (E := ⊤) (N := writerN) (P := writerInvBody (GF := GF) s γ)
-    (by exact CoPset.subseteq_top) $$ Hwi with ⟨HP, Hclose⟩
+  imod inv_acc (E := E) (N := writerN) (P := writerInvBody (GF := GF) s γ)
+    hE $$ Hwi with ⟨HP, Hclose⟩
   imod (lc_fupd_elim_later (P := writerInvBody (GF := GF) s γ)) $$ Hlc HP with HP
   iunfold writerInvBody at HP
   icases HP with (⟨%p, %o, Hc2, HP⟩ | ⟨Hwr, ⟨%h, Hh⟩, Hfr, Hfl⟩)
@@ -677,6 +678,23 @@ theorem restore_finish (s : Loc) (γ : StoreNames) (o' : StoreObjs) (p' : PhysNa
     · iexact Hrg
   imodintro
   iframe Hwr Hcert Hrg Hfr
+
+/-- Finish without a caller invariant open. -/
+theorem restore_finish (s : Loc) (γ : StoreNames) (o' : StoreObjs) (p' : PhysNames) (L' : Log)
+    (hwf : IdxWf L' []) (hne : L' ≠ []) (hch : L'.length ≤ logCh L' + 2)
+    (hsh : LogShape L') :
+    ⊢ £ 1 -∗ writerInv (GF := GF) s γ -∗
+      curAt (γ.withPhys p') (DFrac.own (1 : Qp).half.half.half) o' -∗ restoreWriter γ L' -∗
+      (s.[store, go!"currentRev"] ↦{DFrac.own (1 : Qp).half} (W64 ((L'.length : Int) - 1) : w64) :
+        IProp GF) -∗ ⧖ (logCh L') -∗ monoNatLbOwn p'.nev (evsOf (L' ++ [[]])).length -∗
+      ghostVar p'.wk 1 () -∗ ghostVar p'.wv 1 L' -∗
+      bucketViewL (γ.withPhys p') (1 : Qp).half.half.half L' -∗ compactRes (γ.withPhys p') L' -∗
+      kbRegRight p'.kb -∗ slotFl γ (1 : Qp).half false -∗
+      ownToks γ.revs (2 ^ 63 - 3 - L'.length) -∗ writerLoan (γ.withPhys p') -∗
+      bucketViewL (γ.withPhys p') (1 : Qp).half.half L' -∗ slotY (γ.withPhys p') L' -∗
+      pendCost L' [] ={⊤}=∗
+      ghostVar γ.wr 1 () ∗ idxCert γ.idx L' ∗ writerReg s (γ.withPhys p') ∗ slotFr γ :=
+  restore_finishE ⊤ CoPset.subseteq_top s γ o' p' L' hwf hne hch hsh
 
 /-- The clean view of a bucket, in two halves (`restore`'s and the new batch lock's). -/
 theorem kbViewC_halves (kb : Option KBReal) (γb : GName) (m : Bucket) :
