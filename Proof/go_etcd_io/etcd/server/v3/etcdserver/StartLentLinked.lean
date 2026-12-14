@@ -82,7 +82,7 @@ theorem EtcdServer.wp_runL_of_jobs [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     (hAB : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) links prs)
     (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prs) :
     EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs :=
-  EtcdServer.run.wp_proofLink links prs (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
+  EtcdServer.run.wp_proofLink links prs none (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
     (stop_cleanup_crash EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
       backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
       schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccReaders_split_law_holds
@@ -117,7 +117,7 @@ theorem EtcdServer.wp_startL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF)
     (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs) :
     EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs :=
-  EtcdServer.start.wp_proofLink (lent := some L) (IL := srvStopLeft) links prs
+  EtcdServer.start.wp_proofLink (lent := some L) (IL := srvStopLeft) links prs none
     EtcdServer.wp_Logger zap.Logger.wp_Info zap.wp_String zap.wp_Uint64 wait.wp_New wait.wp_NewTimeList
     wait.timeList.wp_Wait wait.timeList.wp_Trigger read.wp_NewRead notify.wp_NewNotifier EtcdServer.wp_MemberID
     EtcdServer.wp_Cluster membership.RaftCluster.wp_ID types.ID.wp_String semver.Version.wp_String version.wp_Cluster
@@ -130,7 +130,7 @@ theorem EtcdServer.wp_StartL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF)
     (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs :=
-  EtcdServer.Start.wp_proofLink (lent := some L) (IL := srvStopLeft) links prs
+  EtcdServer.Start.wp_proofLink (lent := some L) (IL := srvStopLeft) links prs none
     (EtcdServer.wp_startL_of_run links prs L hRun) EtcdServer.wp_GoAttach EtcdServer.wp_Logger
     EtcdServer.wp_adjustTicks EtcdServer.wp_publishV3 config.ServerConfig.wp_ReqTimeout EtcdServer.wp_purgeFile
     wp_monitorFileDescriptor EtcdServer.wp_monitorClusterVersions EtcdServer.wp_monitorStorageVersion
