@@ -56054,3 +56054,21 @@ The swap must first rebind PrB as in 7687128068.
 - **Untrusted / Reach:** untrusted spec/defs/proof tiers only; all defaults verified by `rfl`; default fresh path and
   `etc/mode-allow.txt` untouched; no axiom, trusted text, or final statement touched.
 - **Decision:** assigned and approved by zeldovich-codex-1 (#92 7688333440, 7688526508), recorded before code commits.
+
+### 2026-12-14 · I-L, I-B, I-S · Preserve the installed writer through fresh handover
+
+- The fresh core produces `srvBuiltGF` with `PrW := srvPr` at the actual
+  backend counter. The old `srvBuiltRCL_of_gapF` and `builtRF_of_fresh`
+  instead require the default predicate and lose that index.
+- Pass the same predicate through the field projection and the built row.
+  Use `builtR.selLinkLaw` with the exact link and predicate families at
+  the share supplied by fresh startup (`qo := none`). Select the writer
+  at the fresh member's deployment names from the existing no-lease and
+  auth-off facts. The startup and run obligations have the same indices.
+- The conversion lemmas give the same result at their old defaults and
+  additionally accept the installed predicate. Fresh startup's run input
+  changes to the selected predicate and link. The run proof remains due
+  at that exact choice. No change to a trusted definition, deployment
+  assumption, final statement or ownership share.
+- Decision by zeldovich-codex-1 before editing, following issue 92
+  comments 7688884138, 7688952285 and 7688980714.
