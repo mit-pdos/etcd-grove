@@ -33,6 +33,103 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- I-L. The CI term mirror never goes below the restored term. The term
+carries a receipt through the delivered prefix. The initial zero record
+is allowed only at the empty prefix. -/
+def rnMirror (γ : RNNames GF) (rt : w64) (n : Nat) : IProp GF :=
+  iprop(⌜uint.Z γ.t0 ≤ uint.Z rt⌝ ∗
+    (⌜rt = W64 0 ∧ n = 0⌝ ∨ ∃ c : w64, committedAtTerm γ.node.cl srvClusterN rt c ∗ ⌜(n : Int) ≤ uint.Z c⌝))
+
+instance rnMirror_persistent (γ : RNNames GF) (rt : w64) (n : Nat) :
+    Persistent (rnMirror γ rt n) := by unfold rnMirror; infer_instance
+
+/-- I-L. Read the delivered prefix from the driver before the Ready loop starts. -/
+theorem rnMirror_seed (γ : RNNames GF) (A : List EntryModel) :
+    rnLoopTok γ A ⊢ rnLoopTok γ A ∗ rnMirror γ γ.t0 A.length := by
+  letI := srvStor (GF := GF) γ.node
+  iintro H
+  iunfold rnLoopTok at H
+  icases H with ⟨%hs, %p, Hloop, %ht⟩
+  iunfold rnLoopTokP at Hloop
+  icases Hloop with ⟨%sent, %cums, %S, %ro, Hd, Hrest⟩
+  iunfold rnDrv at Hd
+  icases Hd with ⟨Hd, Hcfg⟩
+  icases nodeDriver_hardStateCommitted γ.nl γ.node.cl srvClusterN (rnDrvSt γ A p S ro) $$ Hd
+    with ⟨Hd, %hlen, #Hcomm⟩
+  isplitl [Hd Hcfg Hrest]
+  · iunfold rnLoopTok
+    isplitr
+    · ipureintro; exact hs
+    iexists p
+    isplitl [Hd Hcfg Hrest]
+    · iunfold rnLoopTokP
+      iexists sent, cums, S, ro
+      isplitl [Hd Hcfg]
+      · iunfold rnDrv; iframe Hd Hcfg
+      iexact Hrest
+    ipureintro; exact ht
+  change ((srvLE γ.srv A).length : Int) ≤ uint.Z p.Commit' at hlen
+  rw [srvLE_length] at hlen
+  iunfold rnMirror
+  isplitr
+  · ipureintro; exact Int.le_refl _
+  rw [← ht]
+  icases Hcomm with (%hz | #Hc)
+  · ileft; ipureintro
+    change p = hsZero at hz
+    rw [hz] at hlen ⊢
+    have hzero : uint.Z hsZero.Commit' = 0 := by simp
+    exact ⟨rfl, by omega⟩
+  iright; iexists p.Commit'
+  isplitr
+  · iExactEq Hc; rfl
+  ipureintro; omega
+
+/-- I-L. The receipt for the larger term need not reach the new prefix.
+Use the Ready receipt to cover the full prefix at that term. -/
+theorem rnMirror_next (γ : RNNames GF) (old rt : w64) (m n : Nat) :
+    rnMirror γ old m ∗ rnRtOk γ rt n ⊢
+      rnMirror γ (rtMax old rt) n ∗ ⌜0 < n → rtMax old rt ≠ W64 0⌝ := by
+  iintro ⟨#Hprev, #Hjob⟩
+  iunfold rnMirror at Hprev
+  icases Hprev with ⟨%ho, #Hprev⟩
+  ihave #Hnow := Hjob
+  iunfold rnRtOk at Hnow
+  icases Hnow with ⟨%hz, #Hnow⟩
+  have hf : uint.Z γ.t0 ≤ uint.Z (rtMax old rt) := by unfold rtMax; split <;> omega
+  have hr : uint.Z rt ≤ uint.Z (rtMax old rt) := by unfold rtMax; split <;> omega
+  have hnz : 0 < n → rtMax old rt ≠ W64 0 := by
+    intro hn
+    apply rtMax_ne0
+    by_cases hrt : rt = W64 0
+    · have ht := (hz hrt).resolve_left (by omega)
+      left; intro h; rw [h] at ho; apply ht; word
+    exact Or.inr hrt
+  isplitr
+  · iunfold rnMirror
+    isplitr
+    · ipureintro; exact hf
+    by_cases hzero : rtMax old rt = W64 0
+    · ileft; ipureintro
+      exact ⟨hzero, Nat.eq_zero_of_not_pos (fun h => hnz h hzero)⟩
+    ihave #Hterm : iprop(∃ d : w64, committedAtTerm γ.node.cl srvClusterN (rtMax old rt) d) $$ []
+    · unfold rtMax
+      split
+      · icases Hnow with (⟨%he, -⟩ | ⟨%c, #Hc, -⟩)
+        · exfalso; word
+        iexists c; iexact Hc
+      · icases Hprev with (%he | ⟨%c, #Hc, -⟩)
+        · exfalso; apply hzero; unfold rtMax; split <;> first | contradiction | exact he.1
+        iexists c; iexact Hc
+    icases Hterm with ⟨%d, #Hd⟩
+    iright
+    by_cases hn : 0 < n
+    · iapply rnRtOk_cover γ rt (rtMax old rt) d n hn hf hr $$ [$Hjob $Hd]
+    iexists d; iframe Hd; ipureintro
+    have : n = 0 := by omega
+    rw [this]; word
+  ipureintro; exact hnz
+
 /-- **`applyResR` at the start mode**: the snapshot path's resources `srvSnapOwnL lent` (at `none` `applyResR`'s text, by
 `rfl`; stated there, `EtcdServer__run.lean` being a proof module). -/
 def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : Nat) (rp : RestartPt) (A : List EntryModel)
@@ -53,7 +150,7 @@ def applyResRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k0 : 
     (∃ w : Nat, srvWTTaken C.wt.cnt w ∗ ⌜clusterNoSnap C.γr.raft.raft.cl → uint.nat ai ≤ w⌝) ∗
     acTok K (ciEff B.γ st.k) ∗
     srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g ∗ monoNatAuthOwn C.γr.cursor 1 A.length ∗ epReplayCfg C.ep C.γr.raft rp.A₀.length A.length ∗
-    (∃ rtm : w64, ciRaftTerm B.γ.ci rtm ∗ ⌜C.rn.t0 ≠ W64 0 → rtm ≠ W64 0⌝) ∗
+    (∃ rtm : w64, ciRaftTerm B.γ.ci rtm ∗ rnMirror C.rn rtm A.length) ∗
     ciLoadSup C.γr.raft.raft.cl B.γ st ∗
     ⌜loopOk B.γ st ai ∧ uint.Z ai = uint.Z C.ai₀ + A.length ∧ ciJ (ciEff B.γ st.k) C.c₀ g ∧
       uint.Z g ≤ uint.Z (ciEff B.γ st.k) ∧
