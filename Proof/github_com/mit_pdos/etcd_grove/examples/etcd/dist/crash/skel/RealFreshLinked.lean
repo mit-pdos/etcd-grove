@@ -370,7 +370,7 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
         bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
-    newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd
+    newServerFresh.toHandover (member c d bl i a) (fun _ => a.seams) (memberDataNU c d bl i).γsd
       (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) c d bl i := by
   let im := image c d bl
   let p : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
@@ -382,7 +382,8 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
       (qo := none) (Ho := fun _ L0 => ((member c d bl i a).FD L0).backendHoU) hB _ _ _ hL)
     (fun L ρ γil r hρ hc => openLinkU_writer_reg c d bl i im sameImage p L ρ ρ.rd.raft.raft.boot.length γil
       (srvLink (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) { c.γ with reg := r } ρ.lw) r hρ hc)
-    hW hDs (fun L hl => fresh_walRows c d bl i a L hl)
+    (fun L hl h3 => bootFreshK_of_walk (member c d bl i a) L (hW L hl h3) true (hDs L hl) (fresh_walRows c d bl i a L hl)
+      ((dataClB c d bl i a L).trans (facadeL_clId c d bl i im p (W64 0) x).1.symm))
     (fun L hl => facadeI_codeRLend_at c d bl i im p (W64 0) x (member c d bl i a) L hl)
     (fun L => proto.wp_MarshalBootConfChange (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     mvcc.api.mvccApi_names_nonempty_law_holds
@@ -390,13 +391,13 @@ theorem fresh_of_bootstrap [π : NetProtoGS]
     (facadeL_rowsSnap c d bl i im p (W64 0) x)
     (dataPfxB c d bl i a)
     (facadeL_clId c d bl i im p (W64 0) x)
-    (dataClB c d bl i a)
-    a.seams (builtR_selLinkLaw_of_E (member c d bl i a) a.seams (by intros; rfl))
+    a.seams (fun _ => a.seams) (fun _ _ => builtR_selLinkLaw_of_E (member c d bl i a) a.seams (by intros; rfl))
+    (fun _ _ _ _ _ => rfl)
     (facadeL_clbNil c d bl i im p (W64 0) x)
     walOf_madeNil
     (facadeL_cfgOk c d bl i im p (W64 0) x)
     (facadeL_dataNamesOk c d bl i im p (W64 0) x)
-    hWh hDhP (fun L γw γd γf => hsd L γw γd γf)
+    hWh (ImgR.dataHandoverPinA_of_pin _ hDhP) (fun L γw γd γf => hsd L γw γd γf)
     (by
       intro L γw γd
       simp only [member, ImgR.ofParts, parts, memberParts, WalU.PreW]

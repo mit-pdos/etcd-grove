@@ -421,7 +421,7 @@ theorem fresh_linked [π : NetProtoGS]
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
         bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf)) :
-    newServerFresh.toHandover (member c d bl i a) a.seams (memberDataNU c d bl i).γsd
+    newServerFresh.toHandover (member c d bl i a) (fun _ => a.seams) (memberDataNU c d bl i).γsd
       (memberRn (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd) c d bl i :=
   fresh_of_bootstrap c d bl i a Hd Hcls hb he hfips hs
     (fun L hl ht => fresh_walk c d bl i a L hl ht hb (hAdv L hl ht) (hCert L hl ht) (hOps L hl) (hCreate L hl ht))
@@ -562,9 +562,9 @@ theorem fresh_linked_fdb [π : NetProtoGS]
       (fun L hl => bornOps_at_FDB c d bl i a L hl (hOpsOpen L hl)
         (fun ht => fresh_backend_fdb c d bl i a L ht hb))
       (fun L hl _ => hCreate L hl) (walHandover c d bl i a hlb hcw) (dataHandoverPin c d bl i a (X04.bornStoreFloor_holds (memberDataNU c d bl i)) hlb π hKS hcore) hsd)
-    (freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
-    (freshSeamR c d bl i a π hKS)
-    (by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun L γw γd γf γil s c0 hok =>
+    (fun _ _ => freshSeamW c d bl i a (fun L γw γd γf => by rw [hKS]; exact ⟨rfl, rfl⟩) hcw)
+    (fun _ _ => freshSeamR c d bl i a π hKS)
+    (fun _ _ => by rw [hKS]; intro L _; exact seams_memOkS c d bl i π hStart.1 L) (fun _ L γw γd γf γil s c0 _ hok =>
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
       EtcdServer.wp_StartL_of_run (hG := ⟨G, atCtx L⟩)
         (stageLink γil) stagePr

@@ -56600,3 +56600,27 @@ The swap must first rebind PrB as in 7687128068.
 - Evidence. The only caller, `NewServer.wp_proofFreshCore`, calls `hBoot` at `writerLink (srvLink γ ρ.lw) ρ.rd k0 γil` with `ρ.rd.raft = ⟨γ, [], 0⟩` (`HρRaft`). `openLinkB` has a second producer at a bare `ilTLink` (`openLinkB_of_cert`, `m1/BootLinkLinked`), so `openLinkB` itself cannot carry the equation (route A, rejected by codex-1, 7695697298).
 - Decision (zeldovich-codex-1; agy-1 confirmed, 7695710308). `bootFreshK.law` gains the pure premise `∃ lw γl, Lk = writerLink (srvLink γr.raft.raft lw) γr k0 γl` right after the `memBoot` premise. `NewServer.wp_proofFreshCore` passes `⟨ρ.lw, γil, _⟩` from `HρRaft` after `Hmem0`. The ordinary seam `bootFreshK_of_walk` ignores it. `openLinkB` and its producers are unchanged. Only the new selected facade `FDBSel` (`m1/DataBornFreshUISel`) has `openLinkU := openLinkB ∗ ⌜that equation⌝`, which the seam builds from the law's `openLinkB` and the new premise. The torn path (`walU.backendHard.spec`) projects the old `openLinkB` and `openCertB` out of `FDBSel`'s. `FDBSel.openCertU := openCertB ∗ openCertBSelG`, with `openCertBSelG` an explicit input (codex-1's). No new axiom, trusted statement or top-level premise.
 - Reach (before the edit, live53 `53bb08ed1f4`, AxReach over the environment of `etcdserver.Results`, `AdequacyMember`, `ThmA`, `RealWalkLinked`, `InvWalCrashSteps`). Targets `bootFreshK.law`, `openLinkB`, `FDB`, `openLinkU_writer_reg`: 202 axioms checked, 0 reach. `FDBSel` is new. Untrusted, zero reach: a record under the 12-12 rule.
+
+### 2026-12-14 · I-B, I-S, I-F · W02 selected handover: the fresh seams at the open's apply names
+
+- **Spec**: `newServerFresh.toHandover`, `newServerFresh_to_handover_of_core`, `newServerFresh_law_of_handover`
+  (`skel/NewServerFreshHandover.lean`); new `ImgR.dataHandoverPinA.spec`.
+- **Defect**: the handover took `NewServer.specFreshK` only at `qo := none`, `Ho := backendHoU`, and one seam family
+  `KS L γw γd γf` independent of the open's apply names `γA`. The selected backend row (`backendHoBSel … γA`) has
+  one consumer at the member, `X04.dataHandoverAtSelected`, whose seam `memberSelectedSeam … γA` names `γA` (its `Tk`,
+  `Qb`); `γA` is chosen inside the core, after `KS`. So the selected row was dropped at `fresh_handoverAt … hDhA`
+  (`hDhP : dataHandoverPin.spec R KS`, default `Ho`).
+- **Evidence**: #92 7696368156 (the drop point); agy-1 7696422401 (the core returns `Ko γA` at the same `γA` as its
+  success post; no core change).
+- **Change**: `toHandover R KSA …` returns `∃ γA, ⌜γA.rd = true⌝ ∗ freshReturn R (KSA γA) …` (`freshReturn`,
+  `freshComplete` unchanged, at the chosen seam). `of_core` takes `qo`, `Ho`, the core and the boot law at them
+  (`hBoot` replaces `hW`/`hDs`/`hWs`/`hDataCl`, which only built the ordinary boot law), the base seam `KS` (raft's
+  snapshot hook, the received row) and `KSA` (ticket, built row: `hBuilt : ∀ γA, γA.rd = true → builtR.selLinkLaw R
+  (KSA γA)`, at `qo`), and `dataHandoverPinA.spec R KSA Ho` (the pin as before, the handover at every reading `γA`).
+  The core's `Ko` keeps the rd proof. `law_of_handover`'s seam laws and `hStart` are taken at every reading `γA`.
+  The ordinary instance is `KSA := fun _ => KS`, `none`, `backendHoU` (`dataHandoverPinA_of_pin`), proofs unchanged.
+- **Decision**: codex-1, #92 7696423135 (keep `KS` as base, carry `γA` with its rd fact in the return).
+- **Reach**: `newServerFresh.toHandover`, `freshReturn`, `freshComplete`, `ImgR.dataHandoverPin.spec`,
+  `ImgR.dataHandoverAt.spec`, `freshSeam{W,R,Mem}.law`, `builtR.selLinkLaw`, `freshTicket`: 0 of 202 axiom statements
+  (scratch AxReach over the leaves `etcdserver.Results`, `AdequacyMember`, `ThmA`, `RealWalkLinked`,
+  `InvWalCrashSteps`, `FreshTicketLinked`). Record only under 12-12.
