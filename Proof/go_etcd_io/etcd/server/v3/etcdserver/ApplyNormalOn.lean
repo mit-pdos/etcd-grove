@@ -1005,10 +1005,11 @@ theorem srvApplyKVOn_core (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply
 /-- **The mode-`on` row lends its shared part and its auth row** (`srvApplyKVOn_core`'s, with the
 auth row `srvAuthApplyResB`, which lends the auth buckets to the merged snapshot's window: #7-on). -/
 theorem srvApplyKVOn_coreA (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) :
-    srvApplyKVOn (GF := GF) s E γw γA lw x st ⊢
-      ∃ ua, srvApplyKVCore s E γw γA lw x ua ∗ srvAuthApplyResB s E st ∗
-        (srvApplyKVCore s E γw γA lw x ua -∗ srvAuthApplyResB s E st -∗ srvApplyKVOn s E γw γA lw x st) := by
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw)
+    (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVOn (GF := GF) s E γw γA lw x st B Ch ⊢
+      ∃ ua, srvApplyKVCore s E γw γA lw x ua B Ch ∗ srvAuthApplyResB s E st ∗
+        (srvApplyKVCore s E γw γA lw x ua B Ch -∗ srvAuthApplyResB s E st -∗ srvApplyKVOn s E γw γA lw x st B Ch) := by
   iintro H
   iunfold srvApplyKVOn at H
   icases H with ⟨%ua, Hua, #Hb, #Hap, Hkv, Hbo, Hra, Har, Hw, Hrd⟩

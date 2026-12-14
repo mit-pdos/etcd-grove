@@ -66,7 +66,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     {HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
     {TMt : Cluster → Option Nat → TMFam GF} {tag0 : Option Nat} {RtC : Cluster → w64 → w64 → IProp GF}
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
-    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) links qo prsW Inst CIPc HkS TMt tag0 RtC)
+    {be : Loc → apply.AEnv GF → GName → IProp GF} {Chan : ApplyNames → GName → apply.KChan GF}
+    (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) links qo prsW Inst CIPc HkS TMt tag0 RtC be Chan)
     (hAE : EtcdServer.applyEntries.specNil (GF := GF) (hG := hG))
     (hBk : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
@@ -101,8 +102,11 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
       intros; iintro H; iexact H)
     (hFz : ∀ cl tag, tmFreezeLaw (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) := by
       exact fun cl _ => tmFreezeLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H))
-    (hOb : ∀ cl tag, tmObsLaw (GF := GF) cl (TMt cl tag) := by exact fun cl _ => tmObsLaw_default cl) :
-    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prsW qo CIPc HkS TMt tag0 RtC := by
+    (hOb : ∀ cl tag, tmObsLaw (GF := GF) cl (TMt cl tag) := by exact fun cl _ => tmObsLaw_default cl)
+    (row : SnapshotRow (GF := GF) := SnapshotRow.physical hPers hImg hj hx hSnap)
+    (hbe : be = row.be := by rfl) :
+    EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prsW qo CIPc HkS TMt tag0 RtC be Chan := by
+  subst be
   intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
     sa ag r0 rtm hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
@@ -368,8 +372,8 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     iexact Hrdk
   have hM' : E'.authMode = auth.AuthMode.on γa := by
     obtain ⟨-, _, _, _, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hM
-  ihave HKV : srvApplyKVOn s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') $$ [HKV]
-  · rw [← srvApplyKVM_true]; iexact HKV
+  ihave HKV : srvApplyKVOn s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') (row.be s E' ρ.lw) (Chan γ' ρ.lw) $$ [HKV]
+  · rw [← srvApplyKVM_true (Ch := Chan γ' ρ.lw)]; iexact HKV
   -- `s.applyEntries(ep, apply)`: no entries
   wp_apply hAE s ep ap es $$ []
   · iframe #
@@ -397,7 +401,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   iunfold srvAtomicsM at Hatm1
   icases Hatm1 with ⟨#Hainv1, -, #HkiM1⟩
   ihave #Hkvi1 := srvKVInvsM_true s E' γr $$ HkiM1
-  imod srvApplyKVOn_writer hPers hReach s E' γr ρ.wait x' _ $$ Hkvi1 HKV
+  imod srvApplyKVOn_writer hPers hReach s E' γr ρ.wait x' _ (row.be s E' ρ.lw) (Chan γ' ρ.lw) $$ Hkvi1 HKV
     with ⟨HKV, #Hic, -, -, -⟩
   have hiL : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length := by
     rw [hraft]; have := Hif.len; word
@@ -411,7 +415,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     isplitl
     · rw [hxm]; iexact HkaL
     ipureintro; exact ⟨by first | (rw [hxch, hon, hch]; done) | (rw [hxch, hch]; done) | (rw [hxch, hon]; done) | simp only [hxch, hon, hch], hxcr⟩
-  imod srvApplyKVOn_appliedPub s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL $$ HKV Hka
+  imod srvApplyKVOn_appliedPub s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL (row.be s E' ρ.lw) (Chan γ' ρ.lw) $$ HKV Hka
     with ⟨HKV, Hka, #Hpub⟩
   -- (#90 S7b, pg35) T3′'s floor at the image's index: the apply thread's `¼` of `γcl` lent by `srvRestM_floor`
   icases srvRestM_floor E' γr A' sv.Metadata'.Index' hiL $$ [HRS HA'] with ⟨Hcq, #Hnf, HRSw⟩
@@ -499,7 +503,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
       epConfStateAddr ep ↦ cs' -∗ srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) -∗
       applyThreadOpt γ' qo stF -∗ applyBackend γ' ci b' -∗ ciApplying ci a t -∗ srvLgReader s -∗
       srvGoRes s -∗ mvcc.api.mvccReaders E'.γ 1 -∗
-      srvApplyKVOn s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') -∗
+      srvApplyKVOn s E' ρ.wait γ' ρ.lw x' (kvAuth γr.kv A') (row.be s E' ρ.lw) (Chan γ' ρ.lw) -∗
       kvAppliedOn γr.raft γr.kv A' x' (kvAuth γr.kv A')
       (kvLeases γr.kv A') -∗
       srvRestM E' γr k0 A' -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ (null : Loc) -∗ srvAppliedOwn γr sv.Metadata'.Index' -∗ Φ #()) $$ [HΦ Hbr HAR' HWA HwalT Hso' Hrtm]
@@ -645,7 +649,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
             unfold srvWTPool
             rw [show (E.onBe p P f cc RO RW γl γk γo PB).γbe = E.γbe from rfl]
             iexact HW
-          icases srvApplyKVOn_coreA s E' ρ.wait x' _ $$ HKV with ⟨%ua, HKVc, HAr, HKVk⟩
+          icases srvApplyKVOn_coreA s E' ρ.wait x' _ (row.be s E' ρ.lw) (Chan γ' ρ.lw) $$ HKV with ⟨%ua, HKVc, HAr, HKVk⟩
           -- (#7-on) the auth row lends the auth buckets to the window
           ihave HL := srvAuthApplyResB_lend s E' (kvAuth γr.kv A') γa hM' (srvAuthAtLog_rev_pos γr.kv A') $$ HAr
           -- the apply goroutine's tokens (`apply.applyTok`), lent to the commit
@@ -670,6 +674,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
               (srvAuthApplyResB s E' (kvAuth γr.kv A')) authBkts_rest (links γr k0 ρ.lw) (prsW γr k0 γ'.ph.ls) (qo := qo)
               (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
               (hCP := hCP γr.raft.raft.cl) (hFz := hFz γr.raft.raft.cl _) (hOb := hOb γr.raft.raft.cl _)
+              (row := row) (Ch := Chan γ' ρ.lw)
             $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
             with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
           · iframe Hpkg Hsrv1 Hkvf' Hkvi' HW' Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL Hpair
