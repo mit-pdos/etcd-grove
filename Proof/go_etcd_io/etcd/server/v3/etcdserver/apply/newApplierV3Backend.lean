@@ -86,7 +86,7 @@ theorem apply.newApplierV3Backend.wp_proof
     (hClusterVersionSet : apply.applierV3backend.ClusterVersionSet.spec (GF := GF) (hG := hG))
     (hClusterMemberAttrSet : apply.applierV3backend.ClusterMemberAttrSet.spec (GF := GF) (hG := hG))
     (hDowngradeInfoSet : apply.applierV3backend.DowngradeInfoSet.spec (GF := GF) (hG := hG))
-    (hCompaction : apply.applierV3backend.Compaction.spec (GF := GF) (hG := hG))
+    (hCompaction : ∀ loan, apply.applierV3backend.Compaction.specAt (GF := GF) (hG := hG) loan)
     : apply.newApplierV3Backend.spec (GF := GF) (hG := hG) := by
   intro opts
   wp_start
@@ -339,10 +339,10 @@ theorem apply.newApplierV3Backend.wp_proof
   · -- `Compaction`: the backend's
     iunfold apply.cmpTriple
     imodintro
-    iintro %cr %rev %log %crev %Pre %Q %Post %info
+    iintro %loan %cr %rev %log %crev %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨#Hcr, %Hadm, HCp, Htt, Hm, Hc⟩ HΦ'
-    iapply (hCompaction E Ch p cr rev log crev Pre Q Post info) $$ [HCp Htt Hm Hc]
+    iapply (hCompaction loan E Ch p cr rev log crev Pre Q Post info) $$ [HCp Htt Hm Hc]
     · iframe HCp Htt Hm Hc; iframe #; ipureintro; exact Hadm
     inext
     iintro %resp %ch %trace %err ⟨Htt, Hkv, HPP, Hc, Hans, Hch⟩

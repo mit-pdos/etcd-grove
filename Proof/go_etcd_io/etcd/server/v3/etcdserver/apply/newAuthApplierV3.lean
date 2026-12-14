@@ -345,19 +345,20 @@ theorem apply.newAuthApplierV3.wp_proof
     iunfold apply.cmpTriple
     iunfold apply.cmpTriple at HCmp
     imodintro
-    iintro %cr %rev %log %crev %Pre %Q %Post %info
+    iintro %loan %cr %rev %log %crev %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨#Hcr, %Hadm, HCp, Htt, Hm, Hc⟩ HΦ'
     rw [method_unfold (t := go.GoType.PointerType authApplierV3.ty) (m := go!"Compaction")]
     wp_call
     wp_auto
-    icases apply.mPre_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
+    iunfold apply.mPreCmp at Hm
+    icases Hm with ⟨Hw, Hll, Hrd, Hres, Hb⟩
     ihave ⟨Hi, Hres⟩ := apply.chainRes_auth_out c p (.ok bi) info $$ applierV3 Hres
     iunfold apply.chainResAny at Hres
     icases Hres with ⟨%info', Hres⟩
-    iapply HCmp $$ %cr %rev %log %crev %Pre %Q %Post %info' [HCp Htt Hkv Hres Hc]
+    iapply HCmp $$ %loan %cr %rev %log %crev %Pre %Q %Post %info' [HCp Htt Hw Hll Hrd Hb Hres Hc]
     · iframe HCp Htt Hc; iframe #; isplitr; · ipureintro; exact Hadm
-      iapply apply.mPre_of_rest; iframe
+      iunfold apply.mPreCmp; iframe
     inext
     iintro %resp %ch %trace %err ⟨Htt, Hkv, Hres, HPP, Hc, Hans⟩
     iapply HΦ'

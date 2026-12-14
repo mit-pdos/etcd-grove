@@ -2414,7 +2414,7 @@ def mPreAt (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
       csContractK Ch c rq log true T X (E.Pk B) E.f Pre Q Post (bkRd B))
 
 /-- **`mPre` with the KV writer's contract** (d6 round (B) B1, 2026-12-08): `mPre`'s text with `csContractK` at the
-channel `Ch` and the method's `c rq log` (`deletePre`, `revokePre`; `mPre` stays `cmpTriple`'s and the admin steps'). -/
+channel `Ch` and the method's `c rq log` (`deletePre`, `revokePre`; the admin steps retain `mPre`). -/
 def mPreK (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (rq : IRRModel) (log : mvcc.Log) (X : Outcome → Prop) (Pre Q Post : IProp GF) : IProp GF :=
   iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
@@ -2960,27 +2960,52 @@ def cmpAnswerIs (c : Chain) (crev : Int) (rev : w64) (resp : Loc) (ch : GoChan)
     iprop(⌜resp = null ∧ ch = chan.nil ∧ trace = null⌝ ∗
       txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt err)
 
-/-- **The chain `c`'s `Compaction` triple** (M2, the apply side, item 9; `applierTriples`' last
-conjunct): `Compaction(cr)` for the request's `*pb.CompactionRequest` `cr` at the
-revision `rev` (`compactionIs`), admitted (`cmpAdmit`'s facts at `rev`), with the apply thread's KV
-at `log` and the critical-section contract (`mPre`: `store.Compact`'s `SetScheduledCompact` writes
-under the batch lock), and its compaction resources at `crev`: the KV and the chain's resources as
-they were, the contract's `Post` or `Pre` (with no lock taken, the compaction revision unchanged: T10
-step 2), the compaction resources at the revision after it (`cmpRevAfter crev rev` through a chain
-that reaches the backend), the answer (`cmpAnswerIs`).
-Its proof for the backend rests on `store.Compact.spec` (F-1: no `ErrFutureRev` arm, which
-`cmpAnswerIs` has no case for). -/
+/-- I-L. Each half of the compaction right is an eighth of the revision. -/
+def cmpLoanHalf (E : AEnv GF) (c : Int) : IProp GF :=
+  ghostVar E.γs.cr (1 : Qp).half.half.half c
+
+def cmpShare (loan : Bool) : Qp :=
+  if loan = false then (1 : Qp).half.half else (1 : Qp).half.half.half
+
+def cmpRight (loan : Bool) (E : AEnv GF) (c : Int) : IProp GF :=
+  ghostVar E.γs.cr (cmpShare loan) c
+
+/-- I-L. With a shared writer, a successful Compact borrows the second half
+of the right from the hook. The caller puts the new revision back after the
+physical write. Errors leave the initial resource untouched. -/
+def cmpCS (loan : Bool) (E : AEnv GF) (P Pre Q Post : IProp GF)
+    (BL : Loc → backend.RView → IProp GF) (rev : w64) : IProp GF :=
+  if loan = false then csContractA P E.f Pre Q Post BL
+  else iprop(Pre ∗ ⌜E.f ≠ func.nil⌝ ∗ ∃ c : Int,
+    mvcc.api.hookRun P E.f Pre iprop(Q ∗ cmpLoanHalf E c) BL ∗
+      (⌜c < sint.Z rev⌝ -∗ Q ∗ cmpLoanHalf E (sint.Z rev) ={⊤}=∗ P ∗ Post))
+
+def mPreCmp (loan : Bool) (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
+    (log : mvcc.Log) (rev : w64) (Pre Q Post : IProp GF) : IProp GF :=
+  iprop((∃ cr : Int, wStQ E.γs E.stq log cr) ∗ leasesLive E (mvcc.stateAfter log) ∗ E.RD ∗
+    chainRes c a info ∗
+    ∃ B : mvcc.KBReal, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B ∗
+      cmpCS loan E (E.Pk B) Pre Q Post (bkRd B) rev)
+
+def cmpOwnAt (loan : Bool) (E : AEnv GF) (c : Int) : IProp GF :=
+  iprop(mvccOpen E.γ ∗ cmpRight loan E c)
+
+/-- The caller chooses the ordinary revision quarter or an eighth paired with
+the writer's loan. Every wrapper forwards this choice. A successful write returns
+`Post` and the caller's share at the new revision. If the request is rejected
+before taking the batch lock, the caller keeps `Pre` and the old revision.
+The admission check excludes the backend's future-revision error. -/
 def cmpTriple (E : AEnv GF) (c : Chain) (ai : GoInterfaceOk) : IProp GF :=
-  iprop(□ (∀ (cr : Loc) (rev : w64) (log : mvcc.Log) (crev : Int) (Pre Q Post : IProp GF)
+  iprop(□ (∀ (loan : Bool) (cr : Loc) (rev : w64) (log : mvcc.Log) (crev : Int) (Pre Q Post : IProp GF)
         (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
       {{ compactionIs cr rev ∗ ⌜cmpAdmitRev log rev⌝ ∗ E.Cp (sint.Z rev) ∗ applyTok E ∗
-          mPre E c (.ok ai) info log Pre Q Post bkRd ∗ cmpOwn E crev }}
+          mPreCmp loan E c (.ok ai) info log rev Pre Q Post ∗ cmpOwnAt loan E crev }}
         (App (Val #(methods ai.ty go!"Compaction" ai.v)) (Val #cr))
       {{ (resp : Loc) (ch : GoChan) (trace : Loc) (err : GoInterface),
           RET (PairV (PairV (PairV #resp #ch) #trace) #err);
           applyTok E ∗ kvOwn E log ∗ chainRes c (.ok ai) info ∗
           (Post ∨ (Pre ∗ ⌜(if chainCompacts c then cmpRevAfter crev rev else crev) = crev⌝)) ∗
-          cmpOwn E (if chainCompacts c then cmpRevAfter crev rev else crev) ∗
+          cmpOwnAt loan E (if chainCompacts c then cmpRevAfter crev rev else crev) ∗
           cmpAnswerIs c crev rev resp ch trace err ∗
           (if chainCompacts c then cmpChan crev rev ch else iprop(True)) }}))
 

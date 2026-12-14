@@ -734,9 +734,13 @@ theorem apply.uberApplier.dispatch.wp_proof
     have hk : dispatchKind rq = .compaction := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, hs]
     have hadm : apply.cmpAdmitRev log x := Hok.2.2 hk x hs
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPre E _ c _ info _ log _ Pre Q Post (apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide)) (by rw [hk]; decide) $$ [$Hkv $Hres]
-    wp_apply HCmp $$ %lCo %x %log %crev %Pre %Q %Post %info [Htt Hmp Hco]
+    have hown : apply.cmpOwnAt false E = apply.cmpOwn E := rfl
+    have hpre : apply.mPreCmp false E c (.ok ai) info log x Pre Q Post =
+        apply.mPre E c (.ok ai) info log Pre Q Post apply.bkRd := rfl
+    wp_apply HCmp $$ %false %lCo %x %log %crev %Pre %Q %Post %info [Htt Hmp Hco]
       as %resp %physc %trace %err ⟨Htt, Hkv, Hres, HPP, Hco, Hans, -⟩
-    · iframe HR Htt Hmp Hco
+    · rw [hpre, hown]
+      iframe HR Htt Hmp Hco
       isplitr
       · ipureintro; exact hadm
       iunfold apply.cmpPermRq at Hcpr
@@ -753,6 +757,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       unfold apply.dispatchCrev
       cases apply.chainCompacts c <;> simp [hk, hs]
     rw [hcr]
+    isimp only [hown] at Hco
     iframe Hco
     -- (the outcome is the chain's: applied through the backend, the corrupt applier's rejection)
     iexists (GoInterface.ok ai), c, (apply.cmpOutcome c log)
