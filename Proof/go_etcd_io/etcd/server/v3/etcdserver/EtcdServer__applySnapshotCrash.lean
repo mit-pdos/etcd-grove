@@ -122,6 +122,11 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
     ihave %hon := isServerM_isOn s γ ci TM E ρ γr (links γr k0 ρ.lw) $$ Hsrv
     -- (the lease-expiry plan's S2–S4, 2026-11-05) a cluster that grants leases restores the image's
     -- records (`Recover` at the lessor's mode, the records `imageLeasesAt_recs`)
+    ihave #HleaseUpd : □ (∀ (_ls : GName) (id : w64) (r r' : GMap GoString backend.BktData),
+        lease.leaseGranted (mvcc.api.mvccLeases E.γ) id -∗
+          backend.rbUpdS (GF := GF) (fun _ => iprop(True)) (· = go!"lease") r r') $$ []
+    · iintro !> %_ %id %r %r' -
+      iapply backend.rbUpdS_true
     cases hlgE : E.lg
     case true =>
       -- (auth-lease S3a, Draft rev 5 §5) either auth mode, at the mode's table (`appliedTableM
@@ -289,7 +294,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
         exact ⟨x, hx, hx1, by rw [hx1, tableReq_of_mem hnT' hp]⟩
       -- (#90 pg64) the server's minimum lease TTL its KV names' (`isServerM_mt`)
       ihave %hmtE := isServerM_mt s γ ci TM E ρ γr (links γr k0 ρ.lw) $$ Hsrv
-      ihave Hpost := (srvSnapApplied_of_walkCrash hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg Hp Hr s ep sv hcsz γ ci TM E ρ γr (links γr k0 ρ.lw) (hLink γr k0 ρ.lw) cfg ss hk d D ⟨hP.2.2.1, hP.2.2.2⟩ hmbP.1 halbi.1 hmbP.2.2 al ast lp cl x A hlp γp S memI γn t c rs idm quota wad A' hxA.1 hAA' (fun k id h => by rw [hsI]; exact hnlW k id h) hA'.2 hcatch hany hon hcl (srvIds E (appliedTableM γr A').ids) recs U
+      ihave Hpost := (srvSnapApplied_of_walkCrash hAG hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg Hp Hr s ep sv hcsz γ ci TM E ρ γr (links γr k0 ρ.lw) (hLink γr k0 ρ.lw) cfg ss hk d D ⟨hP.2.2.1, hP.2.2.2⟩ hmbP.1 hmbP.2.2 al ast lp cl x A hlp γp S memI γn t c rs idm quota wad A' hxA.1 hAA' (fun k id h => by rw [hsI]; exact hnlW k id h) hA'.2 hcatch hany hon hcl (srvIds E (appliedTableM γr A').ids) recs U
         (tableReq (appliedTableM γr A')) f rfl hUok' hbkG (fun _ => by rw [hmtE]; exact hfT) hreqT) $$ [Hw Hclh]
       · iframe #
         iframe Hw Hclh
@@ -382,7 +387,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
       isplitr; · iintro !> -; iapply BigSepL.bigSepL_nil; iempintro
       iintro !>; iapply BigSepL.bigSepL_nil; iempintro
     iintro !> ⟨Hw, Hrcv, Htk, Hboot, HwT, Hrtm, Hclh⟩
-    ihave Hpost := (srvSnapApplied_of_walkCrash hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg Hp Hr s ep sv hcsz γ ci TM E ρ γr (links γr k0 ρ.lw) (hLink γr k0 ρ.lw) cfg ss hk d D ⟨hP.2.2.1, hP.2.2.2⟩ hmbP.1 halbi.1 hmbP.2.2 al ast lp cl x A hlp γp S memI γn t c rs idm quota wad A' hxA.1 hAA' (fun k id h => by rw [hids]; exact hnlE k id h) hA'.2 hcatch hany hon hcl [] [] [] (fun _ => 0) (fun _ => 0) hLr hUok hbkG
+    ihave Hpost := (srvSnapApplied_of_walkCrash hAG hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg Hp Hr s ep sv hcsz γ ci TM E ρ γr (links γr k0 ρ.lw) (hLink γr k0 ρ.lw) cfg ss hk d D ⟨hP.2.2.1, hP.2.2.2⟩ hmbP.1 hmbP.2.2 al ast lp cl x A hlp γp S memI γn t c rs idm quota wad A' hxA.1 hAA' (fun k id h => by rw [hids]; exact hnlE k id h) hA'.2 hcatch hany hon hcl [] [] [] (fun _ => 0) (fun _ => 0) hLr hUok hbkG
       (fun h => by rw [hlgE] at h; cases h) (fun h => by rw [hlgE] at h; cases h)) $$ [Hw Hclh]
     · iframe #
       iframe Hw Hclh

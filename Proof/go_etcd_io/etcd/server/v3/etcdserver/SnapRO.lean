@@ -96,7 +96,8 @@ whose table has the alarm bucket (`d.P.has mvcc.alarmBI`: schema's `Alarm`, id 4
 puts and deletes take (`MustPutAlarm`/`MustDeleteAlarm`); every backend the server builds has it
 (`bootOk`'s, `applySnapshot`'s `halbi`). -/
 def alarmApplyOk (a : Loc) : IProp GF :=
-  iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
+  -- The pointer survives replacement independently of the installed backend writer.
+  iprop(⌜a ≠ null⌝ ∗ □ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.alarmBI⌝ -∗ rwLens RW iprop(srvRestRW d.γB ∗ alarmBeOn a d.be) -∗
     apply.isAlarmStore a (fun _ => Pk) f (srvBkTie d) RW)

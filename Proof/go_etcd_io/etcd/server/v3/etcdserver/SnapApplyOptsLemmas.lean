@@ -162,6 +162,7 @@ theorem snap_isAlarmStore (al ast lp cl : Loc) (d' : mvcc.KBReal) (W Pk : IProp 
       (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) := by
   iintro ⟨#HalA, #HB, #Hhook⟩
   iunfold alarmApplyOk at HalA
+  icases HalA with ⟨-, #HalA⟩
   iapply HalA $$ %d' %W %Pk %g %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) HB Hhook [] [] []
   · ipureintro; exact hgnn
   · ipureintro; exact halb
