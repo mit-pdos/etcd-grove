@@ -88,16 +88,34 @@ theorem bornOpen_abort (c : DataNU) (γb γc : GName) (p : Option Nat) (D : back
 /-- I-S. (codex-1 #92 7681996502, WAL lead 82) At the open's commit the shared floor `f` stays where it is: the ceiling
 row at the opened file's index `a` from `f ≤ a` and the cap receipt at `a`, which the `ropen` arm keeps as its opening
 receipt (on the cap `γc`, not on the floor). No positive-WAL witness is needed (the torn hard open commits beside a WAL
-with no record). -/
-theorem bornOpen_floor (γf γc : GName) (f a : Nat) (h : f ≤ a) :
-    ⊢ floorAuth (GF := GF) γf f -∗ monoNatLbOwn γc a ==∗
-      floorCeilB γf γc a ∗ monoNatLbOwn γc a := by
-  iintro Hf #Ha
-  ihave #Hf0 := monoNatLbOwn_le f h $$ Ha
-  imodintro
-  iframe Ha
-  iunfold floorCeilB; iexists f; iframe Hf Hf0
-  ipureintro; exact h
+with no record). (I-S; codex-1 #92 7682113143, WAL lead 88) Past the boot (`3 ≤ n`: a restart's open, beside the boot
+WAL's synced record, `floorNz γf`) the open raises the floor to `a` and keeps its receipt on `γf`. -/
+theorem bornOpen_floor (γf γc : GName) (f a n : Nat) (h : f ≤ a) :
+    ⊢ floorAuth (GF := GF) γf f -∗ monoNatLbOwn γc a -∗ □ (⌜3 ≤ n⌝ → floorNz (GF := GF) γf) ==∗
+      floorCeilB γf γc a ∗ monoNatLbOwn γc a ∗ □ (⌜3 ≤ n⌝ → monoNatLbOwn γf a) := by
+  iintro Hf #Ha #Hnz3
+  by_cases h3 : 3 ≤ n
+  · ihave #Hnz := Hnz3 $$ %h3
+    iunfold floorAuth at Hf
+    icases Hf with ⟨Hf, -⟩
+    imod (mono_nat_own_update (GF := GF) (γ := γf) a h) $$ Hf with ⟨Hf, #Hlb⟩
+    imodintro
+    iframe Ha
+    isplitl [Hf]
+    · iunfold floorCeilB; iexists a
+      iunfold floorAuth
+      iframe Hf Ha
+      isplitl
+      · iintro !> %_; iexact Hnz
+      · ipureintro; exact Nat.le_refl _
+    · iintro !> %_; iexact Hlb
+  · ihave #Hf0 := monoNatLbOwn_le f h $$ Ha
+    imodintro
+    iframe Ha
+    isplitl [Hf]
+    · iunfold floorCeilB; iexists f; iframe Hf Hf0
+      ipureintro; exact h
+    · iintro !> %h3'; exact absurd h3' h3
 
 end
 open Iris Iris.BI Iris.ProofMode Iris.Std Fs backend storage go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
@@ -233,7 +251,8 @@ theorem bornOpen_spine (c : DataNU) (eqD : backend.Data → backend.Data → Pro
        (∀ (oc : Option (Nat × Nat × Ino)) (i : Ino), ⌜crIno go!"db" hs oc i⌝ -∗
         crOut js (.only [go!"db"]) go!"db" hs (DFrac.own (1 : Qp).half) oc -∗
         Robust.dataPinK g.γO (i, D, γo, d.prov, γc) -∗ token γo -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗
-        monoNatLbOwn γc (uint.nat (metaIdx D)) -∗ floorCeilB γf γc (uint.nat (metaIdx D)) -∗
+        monoNatLbOwn γc (uint.nat (metaIdx D)) -∗ □ (⌜3 ≤ n⌝ → monoNatLbOwn γf (uint.nat (metaIdx D))) -∗
+        floorCeilB γf γc (uint.nat (metaIdx D)) -∗
         dataBodyB c eqD L γf g WLb n {d with db := some D} (.ropen js γo γc d.db))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   dsimp only
@@ -271,7 +290,7 @@ theorem bornOpen_spine (c : DataNU) (eqD : backend.Data → backend.Data → Pro
     isimp only [orow_some]
     isplitr; · ipureintro; exact hr
     iExactEq Hh; rfl
-  · iintro %oc %i %hcr Hout #Hpin Htok H1 H2 H3 #Hlb Hfloor
+  · iintro %oc %i %hcr Hout #Hpin Htok H1 H2 H3 #Hlb #Hlf Hfloor
     icases crOut_dbU js hs _ oc $$ Hout with ⟨%hnew, Hn⟩
     obtain ⟨hcur, hpend⟩ := dbPendB_open js hs nl n oc i hss hcr hnew d.db (fun h => ⟨hz (habs.mp h), habs.mp h⟩)
     rcases om with _ | ⟨jm,hm⟩
@@ -294,9 +313,14 @@ theorem bornOpen_spine (c : DataNU) (eqD : backend.Data → backend.Data → Pro
     isplitr
     · ipureintro; exact ⟨hf.1, htop, hpend, rfl, hcur, hf.2.2.2.1, rfl, rfl, rfl, hn0, hn1⟩
     iframe HpR Hpins Hcopy Hsd Hsm Hsp Hjd Htd Hjm Htm Hsc Hn Hcl Hpin Htok H1 H2 H3 Hraw Hfloor Hroot'
-    iintro !> %D0 %he
-    cases he
-    iexact Hlb
+    isplitl
+    · iintro !> %D0 %he
+      cases he
+      iexact Hlb
+    · iintro !> %h3 %D0 %he
+      cases he
+      ihave H := Hlf $$ %h3
+      iexact H
 
 /-- Keep the old floor until the file open commits. A missing file starts
 at floor zero, and the new empty image comes from the caller. -/
@@ -306,17 +330,19 @@ theorem bornOpen_restFloor (c : DataNU) (L : GooseLocalGS GF) (γf γc : GName)
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
     let old := orow d.db (fun A => dsKBFZ c γf (n = 0) d.prov A A)
         iprop(∃ f : Nat, floorAuth γf f ∗ ⌜n = 0 → f = 0⌝);
-    ⊢ old -∗ □ (⌜d.db = none⌝ → dsKB c.γ d.prov D D) -∗
+    ⊢ old -∗ □ (⌜d.db = none⌝ → dsKB c.γ d.prov D D) -∗ □ (⌜3 ≤ n⌝ → floorNz γf) -∗
       dsKB c.γ d.prov D D ∗
         ((dsKB c.γ d.prov D D -∗ old) ∧
-         -- (I-S; codex-1 #92 7681996502, WAL lead 82) the floor unchanged, the opening receipt on the cap
+         -- (I-S; codex-1 #92 7681996502, WAL lead 82) the floor unchanged, the opening receipt on the cap; past the
+         -- boot the floor raised, its receipt on `γf` (codex-1 #92 7682113143, WAL lead 88)
          (monoNatLbOwn γc (uint.nat (metaIdx D)) ==∗
-           floorCeilB γf γc (uint.nat (metaIdx D)) ∗ monoNatLbOwn γc (uint.nat (metaIdx D)))) := by
+           floorCeilB γf γc (uint.nat (metaIdx D)) ∗ monoNatLbOwn γc (uint.nat (metaIdx D)) ∗
+           □ (⌜3 ≤ n⌝ → monoNatLbOwn γf (uint.nat (metaIdx D))))) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   dsimp only
   rcases hD with h | ⟨h, rfl⟩
   · simp only [h, orow_some]
-    iintro H -
+    iintro H - #Hnz3
     iunfold dsKBFZ at H
     icases H with ⟨Hds, Hf⟩
     iframe Hds
@@ -327,9 +353,9 @@ theorem bornOpen_restFloor (c : DataNU) (L : GooseLocalGS GF) (γf γc : GName)
       iunfold dsKBFZ; iframe Hds
       iunfold bornFloorZ; iexists f; iframe Hf; ipureintro; exact hb
     · iintro #Hlb
-      iapply bornOpen_floor γf γc f _ hb.1 $$ Hf Hlb
+      iapply bornOpen_floor γf γc f _ n hb.1 $$ Hf Hlb Hnz3
   · simp only [h, orow_none]
-    iintro ⟨%f, Hf, %hzero⟩ #Htie
+    iintro ⟨%f, Hf, %hzero⟩ #Htie #Hnz3
     have hf := hzero (hz h)
     subst f
     isplitr
@@ -337,7 +363,7 @@ theorem bornOpen_restFloor (c : DataNU) (L : GooseLocalGS GF) (γf γc : GName)
     isplit
     · iintro -; iexists 0; iframe Hf; ipureintro; exact fun _ => rfl
     · iintro #Hlb
-      iapply bornOpen_floor γf γc 0 _ (Nat.zero_le _) $$ Hf Hlb
+      iapply bornOpen_floor γf γc 0 _ n (Nat.zero_le _) $$ Hf Hlb Hnz3
 
 /-- I-B, I-F. The open either commits the first-start client update or
 uses the existing backend in a restart after the boot stage is closed. -/
@@ -473,7 +499,11 @@ theorem bornOpenGlue_holds : bornOpenGlue.law (G := G) := by
     rcases hD with h | ⟨h, -⟩
     · rw [h] at hdb'; cases hdb'; exact hnb'
     · rw [h] at hdb'; cases hdb'
-  icases bornOpen_restFloor c L γf γc d D n hD hz $$ HK Htie with ⟨Hds, Hfl⟩
+  -- (I-S; codex-1 #92 7682113143, WAL lead 88) past the boot the rest's boot WAL has a synced record: the floor's witness
+  ihave #Hnz3 : □ (⌜3 ≤ n⌝ → floorNz γf) $$ []
+  · iintro !> %h3
+    iapply floorNz_boot γf w0 (hn.2.2.2 (fun hnr => by rcases hn.1 hnr with h | ⟨h, -⟩ <;> omega)) $$ HB0
+  icases bornOpen_restFloor c L γf γc d D n hD hz $$ HK Htie Hnz3 with ⟨Hds, Hfl⟩
   imod bornClient_open L γd g.γb D d isRestart Q _ (dataMB_sub_openB path) hD
       $$ Hau Hd Hnc with ⟨Hnc, Hstage, Hclient⟩
   ihave %hn0 : ⌜n = 0 → metaIdx D = W64 0⌝ $$ [Hn Hstage]
@@ -522,14 +552,14 @@ theorem bornOpenGlue_holds : bornOpenGlue.law (G := G) := by
   icases Hclient with ⟨-, Hcommit⟩
   imod Hcommit with ⟨Hd, HQ⟩
   icases Hfl with ⟨-, Hcommit⟩
-  imod Hcommit $$ Hlb with ⟨Hfr, #Hfl⟩
+  imod Hcommit $$ Hlb with ⟨Hfr, #Hfl, #Hfz⟩
   icases (lc_split (n := 1) (m := 3)).1 $$ Hlc with ⟨Hlc, Hrest⟩
   icases (lc_split (n := 1) (m := 2)).1 $$ Hrest with ⟨H1, Hrest⟩
   icases (lc_split (n := 1) (m := 1)).1 $$ Hrest with ⟨H2, H3⟩
   imod bornOpen_record c img L g γf WLb y.2 d.prov D γo γc Out gic gout path P W Pk
     $$ Hhand Hlc Hrec with #Hpo
   icases Hsp with ⟨-, Hcommit⟩
-  ihave Hb := Hcommit $$ %y.1 %y.2 %hcr Hout Hpo Htok H1 H2 H3 Hfl Hfr
+  ihave Hb := Hcommit $$ %y.1 %y.2 %hcr Hout Hpo Htok H1 H2 H3 Hfl Hfz Hfr
   imod ghostVar_update_halves (BornPh.ropen js γo γc d.db) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
   imod ghostVar_update_halves (d.prov, some D) g.γpv _ _ $$ Hpc Hpv with ⟨Hpc, Hpv⟩
   imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrow Hn Hpf Hv' Htr Hb] with -

@@ -591,7 +591,11 @@ private theorem bornOpenGlueHard
     rcases hD with h | ⟨h, -⟩
     · rw [h] at hdb'; cases hdb'; exact hnb'
     · rw [h] at hdb'; cases hdb'
-  icases bornOpen_restFloor c L γf γc d D n hD hz $$ HK Htie with ⟨Hds, Hfl⟩
+  -- (I-S; codex-1 #92 7682113143, WAL lead 88) past the boot the rest's boot WAL has a synced record: the floor's witness
+  ihave #Hnz3 : □ (⌜3 ≤ n⌝ → floorNz γf) $$ []
+  · iintro !> %h3
+    iapply floorNz_boot γf w0 (hn.2.2.2 (fun hnr => by rcases hn.1 hnr with h | ⟨h, -⟩ <;> omega)) $$ HB0
+  icases bornOpen_restFloor c L γf γc d D n hD hz $$ HK Htie Hnz3 with ⟨Hds, Hfl⟩
   -- Open `au` (`osAUncX`) inside `dataMB ⊆ openMaskB path`.
   imod (fupd_mask_subseteq (dataMB_sub_openB path)) with Hmc
   ihave Hacc := osAUncX_unfold _ _ _ dataMB $$ Hau
@@ -672,14 +676,14 @@ private theorem bornOpenGlueHard
     · iunfold dataAbsU; iexact Hα
     imod Hmc with -
     icases Hfl with ⟨-, Hcommit⟩
-    imod Hcommit $$ Hlb with ⟨Hfr, #Hfl⟩
+    imod Hcommit $$ Hlb with ⟨Hfr, #Hfl, #Hfz⟩
     icases (lc_split (n := 1) (m := 3)).1 $$ Hlc with ⟨Hlc, Hrest⟩
     icases (lc_split (n := 1) (m := 2)).1 $$ Hrest with ⟨H1, Hrest⟩
     icases (lc_split (n := 1) (m := 1)).1 $$ Hrest with ⟨H2, H3⟩
     imod bornOpen_record c img L g γf WLb y.2 d.prov D γo γc Out gic gout path P W Pk
       $$ Hhand Hlc Hrec with #Hpo
     icases Hsp with ⟨-, Hcommit⟩
-    ihave Hb := Hcommit $$ %y.1 %y.2 %hcr Hout Hpo Htok H1 H2 H3 Hfl Hfr
+    ihave Hb := Hcommit $$ %y.1 %y.2 %hcr Hout Hpo Htok H1 H2 H3 Hfl Hfz Hfr
     imod ghostVar_update_halves (BornPh.ropen js γo γc d.db) g.γv _ _ $$ Hv Hv' with ⟨Hv, Hv'⟩
     imod ghostVar_update_halves (d.prov, some D) g.γpv _ _ $$ Hpc Hpv with ⟨Hpc, Hpv⟩
     imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrow Hn Hpf Hv' Htr Hb] with -
