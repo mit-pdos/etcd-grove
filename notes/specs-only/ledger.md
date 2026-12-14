@@ -56933,6 +56933,46 @@ The swap must first rebind PrB as in 7687128068.
   `specBatch` as a hypothesis). Not done: the stop path stays at the defaults (`runStopLaw`, not expected to hold at the
   saved instance: there `stop_split`/`applyResStopRL`/`stopCleanupImage.spec` must go generic), and `runRevokeLaw` at the
   saved families needs `revokeExpiredLeases`'s proof restated over any `HkS`/`TMs` (it reads neither field).
+- Amendment D1 revoke and reload certificate (2026-12-14, zeldovich-4's slice; supersedes the previous bullet's
+  "Not done" for `runRevokeLaw`). Defect: `EtcdServer.revokeExpiredLeases.spec` took the server's fields
+  `srvFieldsAtM` at the default hook predicate `hookSpec` and batch-lock family `metaTMR cl`, so `runRevokeLaw HkS TMt`
+  (through `srvRevokeOpen`, which is that spec) held only at the defaults, while the proof reads neither field. Change:
+  the spec quantifies `HkS` and `TMs : TMFam` after `PrW` (inside the triple's binders, not as defaulted parameters:
+  `srvRevokeOpen` is the spec itself and the linked `EtcdServer.wp_revokeExpiredLeases` is stated at the spec's
+  parameters, so a generic open case needs the generic statement; at the defaults the old statement is an instance),
+  `srvFieldsAtM … (HkS := HkS) (TMs := TMs)`; its proof introduces the fields non-persistently (no `Persistent (HkS …)`
+  premise) and takes their persistent conjuncts as before. `runRevokeLaw_any HkS TMt` (`RunResL.lean`) from
+  `srvRevokeOpen_spec`; `runRevokeLaw_default` is its instance. Callers unchanged (`srvRevokeOpen_intro
+  EtcdServer.wp_revokeExpiredLeases` in `AdequacyMember`, `leaseexpiry`/`authlease` `MainLinked`; `Link.lean`
+  regenerates the same). Reload certificate: `runRtCLaw_saved g : runRtCLaw (savedMirK g) (fun cl j rt => srvRtCert cl j
+  rt)` (`SavedHookRun.lean`): `rnMirror`'s committed arm (its zero arm excluded by `rt ≠ 0`) is `srvRtCert` at `j`; the
+  row `savedMirK` is not read. `runRtCLaw`'s shape unchanged.
+- Amendment D1 stop path (2026-12-14, zeldovich-4's slice; supersedes the run.spec bullet's "Not done" on the stop;
+  every default unchanged). Defect: the stop path was at the default families: `applyResStopRL` fixed its `isServerC`
+  at `srvCIP`/`hookSpec`/`metaTMR` and its `srvSnapOwnL` at `metaTMR cl`, `stopCleanupImage.spec` its start view and
+  row the same, `stop_split` mapped only the default `applyResRL`, and `stop_cleanup_image`/`stop_cleanup_crash` read
+  the stop commit through `commitReq_freeze`/`commitReq_freezeAt` (at `metaTMR` and `srvCIP`) and the stopped lock
+  through `stop_obs` (`snapObsAR`, at `metaTMR`); `run.wp_proofLink` bridged with `runStopLaw` (the identity at the
+  defaults, not expected at the saved instance). Change: `applyResStopRL` takes trailing `CIPc`/`HkS`/`TMt` (defaults
+  `srvCIP`/`hookSpec`/`fun cl _ => metaTMR cl`) and an existential generation `tag` beside `B` (`isServerC … (CIPc cl)
+  HkS (TMt cl tag)`, `srvSnapOwnL … (TMt cl tag)`; the mirror row is not carried); `applyResStopRL_none` (unused, no
+  longer `rfl`) deleted. `stopCleanupImage.spec` and `stopCleanupImage.specCrash` take the same three, and the spec a
+  last ∀ `tag0` (the start view `isServerC … (CIPc cl) HkS (TMt cl tag0)`). `stop_split` takes `CIPc HkS MirK TMt` and
+  keeps the row's tag. `stop_cleanup_image` and `stop_cleanup_crash` take the families, `[hHkP]` and, as autoParams,
+  `hFz : ∀ cl tag, tmFreezeLaw cl (TMt cl tag) (CIPc cl)` (the existing law, `ApplyAllSnap`'s binder; the none mode
+  at `srvStopChans`' trivial `Pr`/`Hk` with `srvFreezeCert_triv`; default from `tmFreezeLaw_default`), and
+  `stop_cleanup_image` also `hOb : ∀ cl tag, tmStopObsLaw cl (TMt cl tag)`, a new law (`StopImage.lean`: `TMs π γB P
+  True (fun _ => True) mm ⊢ metaTMR cl π γB P True (fun _ => True) mm`, default `tmStopObsLaw_default`, the identity),
+  which `stop_obs` takes (trailing `TMs`, `hproj`; `batchLockInv_stopObs`). `stop_imageAt` takes `isServerM`'s
+  families (it reads only the atomics). `run.wp_proofLink`'s `hCl` moves after the families (an autoParam `by
+  assumption`, at `CIPc HkSp TMt`; `wp_proofG` and `StartLentLinked`'s `wp_runL_of_jobs` pass it by name) and its
+  `hStopL` is gone, with `runStopLaw`/`runStopLaw_default`. At the saved instance: `tmFreezeLaw cl (rtMeta cl tag …)
+  (ciSavedAt gBoot cl)` is the law `ApplyAllSnap` already asks there (agy-1's `commitReq_freezeAt_rt` with
+  `ciSavedAt_rtProj`), and `tmStopObsLaw` follows from `rtMeta_to_metaTMR` (dropping `Ir`, `Q`), neither proved here.
+  Open (live289, not merged here): the stop consumes the applier's KV row at `srvApplyKVW_open` and `apply.cmpOwn`
+  (`stop_cleanup_image`, `stop_cleanup_crash`), where live289's eighth share of `cmpRight` must be accounted for.
+  Reach (applynormal-281 before, -287 after, `AxReachF`/`AxReachL`): no axiom statement (204/205) and neither
+  `etcd_robust` spec reaches the changed names; the 84 leaves build (applynormal-286).
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 

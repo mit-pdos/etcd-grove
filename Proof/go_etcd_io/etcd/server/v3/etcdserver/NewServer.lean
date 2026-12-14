@@ -3209,7 +3209,11 @@ theorem NewServer.wp_proofGAtA_keeps
   -- write-back supply (`True` off; on, the stock's)
   isplitr [Hopn Hcr0]; rotate_left
   · iunfold apply.cmpOwn
-    iframe Hopn Hcr0
+    iframe Hopn
+    -- (live289) the ordinary right is the quarter: `cmpRight false` is `crOwn`
+    iExactEq Hcr0
+    unfold apply.cmpRight apply.cmpShare srvApi.crOwn
+    rfl
   iunfold apply.kvOwn
   isplitl [Hw0]
   · iexists _; iexact Hw0

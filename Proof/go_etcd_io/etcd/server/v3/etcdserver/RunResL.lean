@@ -240,39 +240,11 @@ theorem runLoadLaw_srv : runLoadLaw (GF := GF) srvCIP := by
   intro cl γ st rt
   exact ciLoadSupC_of_sup cl γ st rt
 
-/-- I-L. (ledger "Amendment D1 run.spec") **The stop's projection to the defaults** (`run.wp_proofLink`'s
-`hStopL`): the stop path (`stop_split`, `stopCleanupImage.spec`) stays at the default families; this law gives it
-the start's server view and the loop's row there, from the generic ones. Default `runStopLaw_default` (the
-identity). Not expected to hold at the saved instance: there the stop path itself must go generic. -/
-def runStopLaw (lent : Option (SrvLent GF)) (links : ReadNames → Nat → GName → TLink GF)
-    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (qo : Option Qp)
-    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
-    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
-    (TMt : Cluster → Option Nat → TMFam GF) (MirK : RNNames GF → w64 → Nat → IProp GF) : Prop :=
-  ∀ (K : AuthC) (C : ApplyCtx GF) (k0 : Nat) (rp : RestartPt) (A : List EntryModel) (TM : MetaCI → IProp GF)
-    (tag0 : Option Nat),
-    isServerC K C.s C.γ C.ci TM C.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 C.γ.ph.ls)
-        (CIPc C.γr.raft.raft.cl) HkS (TMt C.γr.raft.raft.cl tag0) ∗
-      applyResRL (links := links) (prs := prs) (qo := qo) (CIPc := CIPc) (HkS := HkS) (MirK := MirK) (TMt := TMt)
-        lent K C k0 rp A ⊢
-    isServerC K C.s C.γ C.ci TM C.E C.ρ C.γr (links C.γr k0 C.ρ.lw) (prs C.γr k0 C.γ.ph.ls) ∗
-      applyResRL (links := links) (prs := prs) (qo := qo) lent K C k0 rp A
-
-theorem runStopLaw_default (lent : Option (SrvLent GF)) (links : ReadNames → Nat → GName → TLink GF)
-    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (qo : Option Qp) :
-    runStopLaw lent links prs qo srvCIP hookSpec (fun cl _ => @metaTMR _ _ _ _ _ cl) (fun _ _ _ => iprop(True)) := by
-  unfold runStopLaw
-  intro K C k0 rp A TM tag0
-  iintro ⟨H1, H2⟩
-  isplitl [H1]
-  · iexact H1
-  iexact H2
-
 /-- I-L. (ledger "Amendment D1 run.spec") **The expiry arm's revocation at the server's families**
 (`run.wp_proofLink`'s `hRevL`): the open case `srvRevokeOpen` (`lease.runCfg`'s revocable conjunct) gives
 `revokeExpiredLeases`'s triple over the fields at the hook predicate `HkS` and the batch-lock family of any
-generation (`revokeExpiredLeases.spec`'s text, at the default families). Default `runRevokeLaw_default`
-(`srvRevokeOpen_spec`); the proof of `revokeExpiredLeases` reads neither field. -/
+generation. Holds at every `HkS`/`TMt` (`runRevokeLaw_any`, from `srvRevokeOpen_spec`: `revokeExpiredLeases.spec`
+quantifies both, its proof reads neither field); `runRevokeLaw_default` is its default instance. -/
 def runRevokeLaw (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
     (TMt : Cluster → Option Nat → TMFam GF) : Prop :=
   srvRevokeOpen (GF := GF) (hG := hG) →
@@ -288,11 +260,18 @@ def runRevokeLaw (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF)
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"revokeExpiredLeases")) (Val #ls))
   {{ RET #(); threadTok }}
 
-theorem runRevokeLaw_default :
-    runRevokeLaw (GF := GF) (hG := hG) hookSpec (fun cl _ => @metaTMR _ _ _ _ _ cl) := by
+/-- (ledger "Amendment D1 revoke and reload certificate") **`runRevokeLaw` at any families**: the open case is
+`revokeExpiredLeases`'s triple over the fields at any `HkS` and `TMs` (its proof reads neither). -/
+theorem runRevokeLaw_any (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
+    (TMt : Cluster → Option Nat → TMFam GF) :
+    runRevokeLaw (GF := GF) (hG := hG) HkS TMt := by
   unfold runRevokeLaw
-  intro h s γ ci cl TM E ρ v γr γg γcx rv SP ls PrW _
-  exact srvRevokeOpen_spec h s γ ci cl TM E ρ v γr γg γcx rv SP ls PrW
+  intro h s γ ci cl TM E ρ v γr γg γcx rv SP ls PrW tag
+  exact srvRevokeOpen_spec h s γ ci cl TM E ρ v γr γg γcx rv SP ls PrW HkS (TMt cl tag)
+
+theorem runRevokeLaw_default :
+    runRevokeLaw (GF := GF) (hG := hG) hookSpec (fun cl _ => @metaTMR _ _ _ _ _ cl) :=
+  runRevokeLaw_any _ _
 
 /-- **`applyAll.specSnapM lent`'s arms as one statement** (see the file header; `specSnapU_of_M`). -/
 abbrev EtcdServer.applyAll.specSnapU (lent : Option (SrvLent GF))

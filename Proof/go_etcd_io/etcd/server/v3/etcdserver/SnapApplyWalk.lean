@@ -792,7 +792,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave HwSt' := HwSt
   iunfold srvApi.wStQ at HwSt'
   icases HwSt' with ⟨HwSt1, HwSt2⟩
-  iunfold srvApi.crOwn at HcrO
+  -- (live289) the ordinary channel's right is the quarter: `cmpRight (srvChan …).loan` is `crOwn`
+  ihave HcrO : ghostVar E.γs.cr (1 : Qp).half.half x.crev $$ [HcrO]
+  · iExactEq HcrO; unfold apply.cmpRight apply.cmpShare srvApi.srvChan; rfl
   icombine HwSt2 HcrO gives %Hc0
   obtain ⟨-, Hc0⟩ := Hc0
   subst Hc0

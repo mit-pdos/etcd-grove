@@ -225,6 +225,21 @@ theorem savedMirK_next (g : GName) (γn : RNNames GF) (old r : w64) (m n : Nat) 
   iunfold savedMirK
   iframe Hmir' Hs
 
+/-- I-L. (ledger "Amendment D1 revoke and reload certificate") **The snapshot job's raft-term certificate at the
+saved instance** (`run.wp_proofLink`'s `hRtC` at `MirK := savedMirK g`, `RtC := srvRtCert`): `rnMirror`'s committed
+arm (the zero arm excluded by `rt ≠ 0`) is `srvRtCert` at the index; the row is not needed. -/
+theorem runRtCLaw_saved (g : GName) :
+    runRtCLaw (GF := GF) (savedMirK g) (fun cl j rt => srvRtCert cl j rt) := by
+  intro γn rt j hrt
+  iintro ⟨#Hm, -⟩
+  iunfold rnMirror at Hm
+  icases Hm with ⟨-, (%hz | ⟨%c, #Hc, %hn⟩)⟩
+  · exact absurd hz.1 hrt
+  imodintro
+  iunfold srvRtCert
+  iexists c; iframe Hc; ipureintro
+  have := uint_nat_eq j; omega
+
 end savedRun
 
 end EtcdGrove
