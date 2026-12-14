@@ -284,17 +284,22 @@ until then the whole `srvRestRW`, which now holds the auth buckets idle and deco
 only them (`SetDowngradeInfo`, `cluster`). -/
 -- (cluster-writers, 2026-12-08) its wand takes the two cluster buckets in the backend's table, as
 -- `clusterApplyRest`'s (the savers' `UnsafePut`s; `notes/specs-only/ledger.md`)
+-- (I-L; D67 lead 24) at the backend contract's `Pr`, any: the `SetVersion`/`UpdateAttributes` rows spend the installed
+-- writer's close (`rbCloseS` at `Pr`), `SetDowngradeInfo`'s the write right's update (ledger 2026-12-13)
 -- (k0, (a′), 2026-12-12) the lenses at the cluster's lock's URL map `U`, any (`clusterBeOnU`, `srvObjsOn`'s): the rows
 -- keep the lock's `U` (the version slot's share given back at its own lock)
 def clusterApplyOk (c : Loc) : IProp GF :=
   iprop(□ ∀ (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
-      (RO : apply.RestM → IProp GF) (RW : IProp GF) (U : w64 → Option (List GoString)),
-    backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
+      (RO : apply.RestM → IProp GF) (RW : IProp GF) (U : w64 → Option (List GoString))
+      (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
     (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗
     roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
     rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOnU c d.be U) -∗
-    apply.isCluster c (fun _ => Pk) f (srvBkTie d) RO RW)
+    -- (I-L; D67 lead 24) the write right's saves update `Pr` (`True` at `Pr := True`, vacuous at `RW := False`)
+    □ (RW -∗ RW ∗ □ ∀ (S : GoString → Prop) (bk bk' : GMap GoString backend.BktData), backend.rbUpdS Pr S bk bk') -∗
+    apply.isCluster c (fun _ => Pk) f (srvBkTie d) RO RW (fun _ => Pr))
 
 instance clusterApplyOk_persistent (c : Loc) : Persistent (clusterApplyOk (GF := GF) c) := by
   unfold clusterApplyOk; infer_instance
@@ -309,13 +314,16 @@ and `bootOkR`'s trusted clause `Hisc`, the rows `isClusterRest` keeps: `SetVersi
 and the `versionChanged` field nil or a notifier (`SetVersion`'s `Notify`). -/
 def clusterApplyRest (c : Loc) : IProp GF :=
   iprop(⌜c ≠ null⌝ ∗ □ ∀ (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
-      (RO : apply.RestM → IProp GF) (RW : IProp GF) (U : w64 → Option (List GoString)),
-    backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
+      (RO : apply.RestM → IProp GF) (RW : IProp GF) (U : w64 → Option (List GoString))
+      (Pr : GMap GoString backend.BktData → IProp GF),
+    backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
     (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n ∗ (⌜n = null⌝ ∨ isNotifier n)) -∗
     roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
     rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOnU c d.be U) -∗
-    apply.isClusterRest c (fun _ => Pk) f (srvBkTie d) RO RW)
+    -- (I-L; D67 lead 24) the write right's saves update `Pr` (`True` at `Pr := True`, vacuous at `RW := False`)
+    □ (RW -∗ RW ∗ □ ∀ (S : GoString → Prop) (bk bk' : GMap GoString backend.BktData), backend.rbUpdS Pr S bk bk') -∗
+    apply.isClusterRest c (fun _ => Pk) f (srvBkTie d) RO RW (fun _ => Pr))
 
 instance clusterApplyRest_persistent (c : Loc) : Persistent (clusterApplyRest (GF := GF) c) := by
   unfold clusterApplyRest; infer_instance

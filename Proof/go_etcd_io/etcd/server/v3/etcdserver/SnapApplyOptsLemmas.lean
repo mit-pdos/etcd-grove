@@ -216,12 +216,33 @@ theorem snap_isCluster (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBRea
   iintro ⟨#Hisc, #HB, #Hhook, #Hvcn⟩
   iunfold clusterApplyOk at Hisc
   iapply Hisc $$ %M %d' %W %Pk %g %(srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be U))
-    %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) %U HB Hhook [] [] [] [] []
+    %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be U)) %U %(fun _ => iprop(True)) HB Hhook [] [] [] [] [] []
   · ipureintro; exact hgnn
   · ipureintro; exact hclb
   · iexact Hvcn
   · iapply srvRestOwnH_lens_cluster
   · iapply srvRestRWH_lens_cluster
+  · iintro !> H; iframe H; iintro !> %S %bk %bk'; iapply backend.rbUpdS_true
+
+/-- I-L. (D67 lead 24) **`snap_isCluster` at the backend contract's `Pr`**, the write right unissued (`RW := False`,
+the server's `srvEnvOk`): the rows' saves spend the installed writer's close at `Pr`. -/
+theorem snap_isClusterP (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBReal) (W Pk : IProp GF)
+    {U : w64 → Option (List GoString)} (Pr : GMap GoString backend.BktData → IProp GF)
+    (g : GoFunc) (hgnn : g ≠ func.nil) (hclb : d'.P.has mvcc.membersBI ∧ d'.P.has mvcc.clusterBI) :
+    clusterApplyOk cl ∗ backend.isBackend d'.γB d'.P W Pk d'.be Pr ∗
+      backend.plHookRO d'.γB g ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ⊢
+    apply.isCluster cl (fun _ => Pk) g (srvBkTie d')
+      (srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be U)) iprop(False) (fun _ => Pr) := by
+  iintro ⟨#Hisc, #HB, #Hhook, #Hvcn⟩
+  iunfold clusterApplyOk at Hisc
+  iapply Hisc $$ %M %d' %W %Pk %g %(srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be U))
+    %(iprop(False)) %U %Pr HB Hhook [] [] [] [] [] []
+  · ipureintro; exact hgnn
+  · ipureintro; exact hclb
+  · iexact Hvcn
+  · iapply srvRestOwnH_lens_cluster
+  · iapply rwLens_false
+  · iintro !> H; iexfalso; iexact H
 
 /-- **The server's write right lends the lessor's checkpoint its put right** (`apply.isApplyLessor_of_lessorInv`'s
 `RW` premise): the lessor's half of `le.b` and the `Lease` bucket's part of the write right's
@@ -454,8 +475,9 @@ theorem isAlarmStore_noRW (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc
     iexfalso; iexact HRW
 
 theorem isCluster_noRW (c : Loc) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
-    (RO : apply.RestM → IProp GF) (RW : IProp GF) :
-    apply.isCluster (GF := GF) c Pk f BT RO RW ⊢ apply.isCluster c Pk f BT RO iprop(False) := by
+    (RO : apply.RestM → IProp GF) (RW : IProp GF)
+    (Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) :
+    apply.isCluster (GF := GF) c Pk f BT RO RW Pr ⊢ apply.isCluster c Pk f BT RO iprop(False) Pr := by
   iintro #H
   iunfold apply.isCluster at H
   icases H with ⟨%Hn, #Hv, #Hid, #Hsv, #Hua, -⟩

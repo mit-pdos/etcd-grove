@@ -85,10 +85,11 @@ theorem isCluster_of
     (hV : membership.RaftCluster.Version.spec (GF := GF) (hG := hG))
     (hID : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
     (c : Loc) (cid : w64) (hnn : c ≠ null) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
-    (RO : apply.RestM → IProp GF) (RW : IProp GF) :
+    (RO : apply.RestM → IProp GF) (RW : IProp GF)
+    (Pr : mvcc.KBReal → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       membership.isRaftCluster c ∗ membership.clusterCid c cid ∗
-      apply.isClusterRest c Pk f BT RO RW ⊢ apply.isCluster c Pk f BT RO RW := by
+      apply.isClusterRest c Pk f BT RO RW Pr ⊢ apply.isCluster c Pk f BT RO RW Pr := by
   iintro ⟨#Hpi, #Hrc, #Hcid, #Hrest⟩
   iunfold apply.isClusterRest at Hrest
   icases Hrest with ⟨#HSV, #HUA, #HSD⟩
@@ -130,12 +131,12 @@ theorem clusterApplyOk_of
   iunfold clusterApplyOk
   iunfold clusterApplyRest at Hrest
   icases Hrest with ⟨%hnn, #Hrest⟩
-  iintro !> %M %d %W %Pk %f %RO %RW %U HB Hf Hfn Hhas ⟨%n, #Hvc⟩ HRO HRW
+  iintro !> %M %d %W %Pk %f %RO %RW %U %Pr HB Hf Hfn Hhas ⟨%n, #Hvc⟩ HRO HRW HRWU
   ihave %Heq := typedPointsto_agree_wand _ _ _ _ _ $$ Hvc0 Hvc
   subst Heq
-  ihave #Hr := Hrest $$ %M %d %W %Pk %f %RO %RW %U HB Hf Hfn Hhas [] HRO HRW
+  ihave #Hr := Hrest $$ %M %d %W %Pk %f %RO %RW %U %Pr HB Hf Hfn Hhas [] HRO HRW HRWU
   · iexists n0; iframe #
-  iapply isCluster_of hV hID c cid hnn
+  iapply isCluster_of hV hID c cid hnn (Pr := fun _ => Pr)
   iframe #
 
 /-- The auth mode's part of the rest buckets leaves out the cluster's. -/
@@ -181,7 +182,7 @@ theorem clusterApplyRest_of
   iunfold clusterApplyRest
   isplitr
   · ipureintro; exact hnn
-  iintro !> %M %kb %W %Pk %f %RO %RW %U #HB #Hf %Hfn %Hhas ⟨%n, #Hvc, #Hnot⟩ #HRO #HRW
+  iintro !> %M %kb %W %Pk %f %RO %RW %U %Pr #HB #Hf %Hfn %Hhas ⟨%n, #Hvc, #Hnot⟩ #HRO #HRW #HRWU
   iunfold apply.isClusterRest
   isplitr
   · -- `SetVersion`
@@ -214,7 +215,7 @@ theorem clusterApplyRest_of
       Hok.2 _ (by simp [restBootBk])
     cases b
     · -- without `shouldApplyV3`: nothing saved
-      simp only [apply.cPre, apply.cPost, Bool.false_eq_true, ↓reduceIte]
+      simp only [apply.cPreC, apply.cPost, Bool.false_eq_true, ↓reduceIte]
       wp_apply (hSV c γcv b0 v x s (functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])
           false lg cid n (DFrac.own 1) ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩ iprop(True) iprop(True) Hps Hat Hvnn)
         $$ [Happ Hbe] as ⟨Happ, Hbe, -⟩
@@ -239,29 +240,34 @@ theorem clusterApplyRest_of
       · iunfold clusterBeField; iexists mbl, lg'; iframe Hbe; iframe #; ipureintro; exact Hlg'nn
       iunfold membership.rcVerAppAt at Happ; icases Happ with ⟨-, Hgv⟩; iexists γcv, true; iframe HcvU Hgv
     · -- with `shouldApplyV3`: the version saved, by the server's saver
-      simp only [apply.cPre, apply.cPost, ↓reduceIte]
+      have hbk' : (apply.restSetVersion true s r).bk =
+          apply.bkPut r.bk go!"cluster" apply.clusterVersionKey (semver.render x) := by
+        simp only [apply.restSetVersion, ↓reduceIte, apply.RestM.putIn_bk, hnorm]
+      simp only [apply.cPreC, apply.cPost, ↓reduceIte, hbk']
+      icases Hcs with ⟨Hpre, Hrun, Hcl⟩
       ihave HrbP := backend.rbOwnIn_part (GF := GF) kb.γB membership.clusterBkts r.bk $$ HrbC
       wp_apply (hSV c γcv b0 v x s (functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])
           true lg cid n (DFrac.own 1) ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-          iprop(srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL kb.γB kb.P kb.be) ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
-            backend.rbPart kb.γB membership.clusterBkts r.bk)
+          iprop(Pre ∗ mvcc.api.hookRun Pk f Pre Q (backend.rtHeldBL kb.γB kb.P kb.be) ∗
+            backend.rbCloseS kb.γB Pk Q Post Pr membership.clusterBkts r.bk
+              (apply.bkPut r.bk go!"cluster" apply.clusterVersionKey (semver.render x)) ∗
+            apply.bkWT kb ∗ apply.bkRT kb ∗ backend.rbPart kb.γB membership.clusterBkts r.bk)
           iprop(Post ∗ apply.bkRT kb ∗ backend.rbOwnIn kb.γB membership.clusterBkts
             (apply.bkPut r.bk go!"cluster" apply.clusterVersionKey (semver.render x)))
           Hps Hat Hvnn)
-        $$ [Happ Hbe Hcs Hwt Hrt HrbP] as ⟨Happ, Hbe, Hq⟩
+        $$ [Happ Hbe Hpre Hrun Hcl Hwt Hrt HrbP] as ⟨Happ, Hbe, Hq⟩
       · iframe Happ Hv Hlg Hlgok Hvc Hnot
         iframe Hbe
         (try (iunfold membership.clusterCid at Hcid; iframe Hcid))
         iframe HUC
         simp only [↓reduceIte]
-        iframe Hcs Hwt Hrt HrbP
+        iframe Hpre Hrun Hcl Hwt Hrt HrbP
         iunfold membership.beSaveVerOk
-        iintro !> %Φ' !> ⟨⟨Hcs', Hwt', Hrt', HrbP'⟩, -⟩ HΦ'
-        ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts r.bk
-          (apply.bkPut r.bk go!"cluster" apply.clusterVersionKey (semver.render x))
-        wp_apply (hMSCV mbl kb Pk f Pre Q Post membership.clusterBkts r.bk v DFrac.discard x W (fun _ => iprop(True))
-            (Or.inr rfl) hcl Hhas.2) $$ [Hcs' Hwt' Hrt' HrbP' HU0] as ⟨HPost, Hrt', HrbC', -⟩
-        · iframe HU0 Hcs' Hwt' Hrt' HrbP'
+        iintro !> %Φ' !> ⟨⟨Hpre', Hrun', Hcl', Hwt', Hrt', HrbP'⟩, -⟩ HΦ'
+        -- (I-L; D67 lead 24) the installed writer's close, spent by the saver at the backend contract's `Pr`
+        wp_apply (hMSCV.2 mbl kb Pk f Pre Q Post membership.clusterBkts r.bk v DFrac.discard x W Pr
+            (Or.inr rfl) hcl Hhas.2) $$ [Hpre' Hrun' Hcl' Hwt' Hrt' HrbP'] as ⟨HPost, Hrt', HrbC', -⟩
+        · iframe Hpre' Hrun' Hcl' Hwt' Hrt' HrbP'
           iframe #
           try (ipureintro; exact Hfn)
         iapply HΦ'
@@ -329,7 +335,7 @@ theorem clusterApplyRest_of
       memIdOk_insert _ _ _ Hok.1 hmmid
     cases b
     · -- without `shouldApplyV3`: the members only
-      simp only [apply.cPre, apply.cPost, Bool.false_eq_true, ↓reduceIte] at hra ⊢
+      simp only [apply.cPreC, apply.cPost, Bool.false_eq_true, ↓reduceIte] at hra ⊢
       wp_apply (hUA c (membership.rcStatic Uc) r.mem id mm attr cus false (DFrac.own 1)
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
           iprop(True) iprop(True) hmem hRM) $$ [Hmem Hbe] as ⟨Hbe, Hmem, -⟩
@@ -350,28 +356,35 @@ theorem clusterApplyRest_of
       iframe Happ
       iunfold clusterBeField; iexists mbl, lg'; iframe Hbe; iframe #; ipureintro; exact Hlg'nn
     · -- with `shouldApplyV3`: the member saved, by the server's saver
-      simp only [apply.cPre, apply.cPost, ↓reduceIte] at hra ⊢
+      simp only [apply.cPreC, apply.cPost, ↓reduceIte] at hra ⊢
+      have hbk' : (apply.restUpdateAttrs true ⟨id, attr.Name', cus⟩ r).bk =
+          apply.bkPut r.bk go!"members" (apply.memberKey (mm.withAttrs a).id) (apply.memberEnc (mm.withAttrs a)) := by
+        refine (congrArg apply.RestM.bk hra).trans ?_
+        simp only [apply.RestM.putIn_bk, apply.MemberM.withAttrs, hmmid]
+      rw [hbk']
+      icases Hcs with ⟨Hpre, Hrun, Hcl⟩
       ihave HrbP := backend.rbOwnIn_part (GF := GF) kb.γB membership.clusterBkts r.bk $$ HrbC
       wp_apply (hUA c (membership.rcStatic Uc) r.mem id mm attr cus true (DFrac.own 1)
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-          iprop(srvApi.csContractA Pk f Pre Q Post (backend.rtHeldBL kb.γB kb.P kb.be) ∗ apply.bkWT kb ∗ apply.bkRT kb ∗
-            backend.rbPart kb.γB membership.clusterBkts r.bk)
+          iprop(Pre ∗ mvcc.api.hookRun Pk f Pre Q (backend.rtHeldBL kb.γB kb.P kb.be) ∗
+            backend.rbCloseS kb.γB Pk Q Post Pr membership.clusterBkts r.bk
+              (apply.bkPut r.bk go!"members" (apply.memberKey (mm.withAttrs a).id) (apply.memberEnc (mm.withAttrs a))) ∗
+            apply.bkWT kb ∗ apply.bkRT kb ∗ backend.rbPart kb.γB membership.clusterBkts r.bk)
           iprop(Post ∗ apply.bkRT kb ∗ backend.rbOwnIn kb.γB membership.clusterBkts
             (apply.bkPut r.bk go!"members" (apply.memberKey (mm.withAttrs a).id)
               (apply.memberEnc (mm.withAttrs a))))
-          hmem hRM) $$ [Hmem Hbe Hcs Hwt Hrt HrbP] as ⟨Hbe, Hmem, Hq⟩
+          hmem hRM) $$ [Hmem Hbe Hpre Hrun Hcl Hwt Hrt HrbP] as ⟨Hbe, Hmem, Hq⟩
       · iframe Hmem Hbe
         iframe #
         simp only [↓reduceIte]
-        iframe Hcs Hwt Hrt HrbP
+        iframe Hpre Hrun Hcl Hwt Hrt HrbP
         iintro %m
         iunfold membership.beSaveOk
-        iintro !> %Φ' !> ⟨⟨Hcs', Hwt', Hrt', HrbP'⟩, Hm⟩ HΦ'
-        ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts r.bk
-          (apply.bkPut r.bk go!"members" (apply.memberKey (mm.withAttrs a).id) (apply.memberEnc (mm.withAttrs a)))
-        wp_apply (hMSM.1 mbl lg' kb Pk f Pre Q Post membership.clusterBkts r.bk m (mm.withAttrs a) W (fun _ => iprop(True))
-            (Or.inl (Or.inl rfl)) hmb Hhas.1) $$ [Hcs' Hwt' Hrt' HrbP' Hm HU0] as ⟨HPost, Hrt', HrbC', Hm⟩
-        · iframe HU0 Hcs' Hwt' Hrt' HrbP' Hm
+        iintro !> %Φ' !> ⟨⟨Hpre', Hrun', Hcl', Hwt', Hrt', HrbP'⟩, Hm⟩ HΦ'
+        -- (I-L; D67 lead 24) the installed writer's close, spent by the saver at the backend contract's `Pr`
+        wp_apply (hMSM.2 mbl lg' kb Pk f Pre Q Post membership.clusterBkts r.bk m (mm.withAttrs a) W Pr
+            (Or.inl (Or.inl rfl)) hmb Hhas.1) $$ [Hpre' Hrun' Hcl' Hwt' Hrt' HrbP' Hm] as ⟨HPost, Hrt', HrbC', Hm⟩
+        · iframe Hpre' Hrun' Hcl' Hwt' Hrt' HrbP' Hm
           iframe #
           ipureintro; exact ⟨Hlg'nn, Hfn⟩
         iapply HΦ'
@@ -403,6 +416,8 @@ theorem clusterApplyRest_of
       iunfold clusterBeField; iexists mbl, lg'; iframe Hbe; iframe #; ipureintro; exact Hlg'nn
   · -- `SetDowngradeInfo`
     iintro !> %dg %di %b %B %Pre %Q %Post !> %Φ ⟨Hcs, Hwt, Hrt, HBT, Hdg, HRWr⟩ HΦ
+    -- (I-L; D67 lead 24) the write right's update of the contract's `Pr`
+    icases HRWU $$ HRWr with ⟨HRWr, #HUpd⟩
     iunfold srvBkTie at HBT
     icases HBT with %HBd
     subst B
@@ -449,9 +464,9 @@ theorem clusterApplyRest_of
         iframe Hcs Hwt Hrt Hrb
         iunfold membership.beSaveDgOk
         iintro !> %Φ' !> ⟨⟨Hcs', Hwt', Hrt', Hrb'⟩, #Hd⟩ HΦ'
-        ihave HU0 := backend.rbUpdS_true (GF := GF) membership.clusterBkts rb
-          (apply.bkPut rb go!"cluster" apply.clusterDowngradeKey (version.downgradeJson di))
-        wp_apply (hMSD mbl kb Pk f Pre Q Post membership.clusterBkts rb dg DFrac.discard di W (fun _ => iprop(True))
+        ihave HU0 := HUpd $$ %membership.clusterBkts %rb
+          %(apply.bkPut rb go!"cluster" apply.clusterDowngradeKey (version.downgradeJson di))
+        wp_apply (hMSD mbl kb Pk f Pre Q Post membership.clusterBkts rb dg DFrac.discard di W Pr
             (Or.inr rfl) hcl Hhas.2) $$ [Hcs' Hwt' Hrt' Hrb' HU0] as ⟨HPost, Hrt', HrbC', -⟩
         · iframe HU0 Hcs' Hwt' Hrt' Hrb'
           iframe #

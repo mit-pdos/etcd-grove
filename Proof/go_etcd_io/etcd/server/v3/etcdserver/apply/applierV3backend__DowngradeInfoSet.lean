@@ -32,6 +32,7 @@ theorem apply.applierV3backend.DowngradeInfoSet.wp_proof :
   intro E Ch p r v3 log Pre Q Post info
   wp_start as ⟨#Hb, ⟨%dm, #Hr⟩, HRW, Hpre⟩
   icases apply.mPreV_split $$ Hpre with ⟨%cr, %B, Hsw, Hcs, Hwt, Hrt, Htie, Hres, Hkv⟩
+  ihave Hcs := apply.cPreC_cPre _ _ _ _ _ _ _ $$ Hcs
   iunfold apply.backendIs at Hb
   icases Hb with ⟨%opts, #Hopts, #Hok⟩
   iunfold apply.backendOptsOk at Hok
