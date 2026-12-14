@@ -41,6 +41,18 @@ else `True`. -/
 def stagePr (γr : ReadNames) (_k0 : Nat) (ls : GName) : GMap GoString backend.BktData → IProp GF :=
   if stageNames γr then srvPr γr γr.raft.raft.boot.length ls else fun _ => iprop(True)
 
+open Classical in
+/-- I-L (zeldovich-4, D1b item 2). **The raw-map predicate at the read names `γr`, over the writer's**: at the Stage 1
+names the writer's `Pw γr ls`, else `True`. `stagePr` is it at `srvPr` (`stagePr_eq_W`); the saved restart's is it at
+`srvPrI` (`stagePrI_eq_W`, `WriterStageLinked`). -/
+def stagePrW (Pw : ReadNames → GName → GMap GoString backend.BktData → IProp GF)
+    (γr : ReadNames) (_k0 : Nat) (ls : GName) : GMap GoString backend.BktData → IProp GF :=
+  if stageNames γr then Pw γr ls else fun _ => iprop(True)
+
+/-- `stagePr` is `stagePrW` at `srvPr` (at `γr.raft.raft.boot.length`). -/
+theorem stagePr_eq_W :
+    stagePr (GF := GF) = stagePrW (fun γr ls => srvPr γr γr.raft.raft.boot.length ls) := rfl
+
 /-- At the names a no-lease, no-auth server is built at, the selection is the installed writer's
 (at `γr.raft.raft.boot.length`, independent of `k0`). -/
 theorem installedSelection (γil : GName) (γr : ReadNames) (k0 : Nat) (lw ls : GName)
