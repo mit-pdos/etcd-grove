@@ -584,7 +584,8 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
     (cret : Nat) (Hcmp : v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret)
     (Hon : d.cfg.auth = true → cret = 0) (hnr : lm ≠ .revocable := by exact fun h => nomatch h) :
     ⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
-      ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
+      -- (#90 D1 (a) P3b packet B) at the default lease timing: no TTL cap
+      ∃ c : ClusterNames, ⌜c.γk.lt.cap = false⌝ ∗ ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = lm ∧ c.γk.cret = cret ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := GF) c d.cfg.auth ∗
         -- (F7 S13) with auth on, the KV names' raft log raft's, the client's `etcdKV` and auth history view at
         -- the start (`clusterAllocN`'s auth arm)
@@ -598,9 +599,11 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
         [∗list] i ↦ _m ∈ d.members, memberShareD (GF := GF) c lm d (distPs d) (distCtxs d) boot i := by
   iintro #Hreg Hs
   ihave #Htie := leasetiming.clockTieXc_nonRev (GF := GF) lm hnr 0
-  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon 0) $$ Htie Hreg Hs with ⟨%c, -, -, H⟩
+  imod (clusterStartDCK d Hd boot Hbf Hrb lm hap cret Hcmp Hon 0) $$ Htie Hreg Hs with ⟨%c, -, %Hlt, H⟩
   imodintro
   iexists c
+  isplitr
+  · ipureintro; exact Hlt.2.2
   iexact H
 
 /-- **The cluster's facts give its KV invariant** with auth off (`kvInv` is `kvInv`): what the compact
@@ -632,7 +635,7 @@ theorem clusterStartDL (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
   obtain ⟨cret, Hcmp, Hon⟩ := compactorCfg_of_wf_auth Hd
   iintro #Hreg Hs
   imod (clusterStartDC d Hd boot Hbf Hrb lm hap cret Hcmp Hon hnr) $$ Hreg Hs
-    with ⟨%c, %Hc, -, Hetcd, #Hcs, #Hsl, Hms⟩
+    with ⟨%c, -, %Hc, -, Hetcd, #Hcs, #Hsl, Hms⟩
   ihave Hetcd := ite_drop_left d.cfg.auth _ _ $$ Hetcd
   imodintro
   iexists c

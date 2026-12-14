@@ -60,7 +60,7 @@ theorem grant_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γl
   · ihave #Hr := Hright $$ %rfl
     iexists (fun _ _ => iprop(□ True))
     isplitr
-    · iapply leaseGrantPermitM_false_of_right $$ Hr
+    · iapply (leaseGrantPermitM_false_of_right (hcap := hcap)) $$ Hr
     iintro %m %_ #_ _ _ #Hck
     ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
     iapply Hno $$ %_ %_ %m Hs Hck
