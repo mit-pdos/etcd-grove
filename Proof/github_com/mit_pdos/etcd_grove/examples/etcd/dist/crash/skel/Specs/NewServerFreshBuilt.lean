@@ -270,7 +270,8 @@ def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
     -- (I-L, I-B; D67 lead 23) a row beside the open's `newPostKM`, at its hook certificate `Hk` (`bootFreshK.law`'s:
     -- `srvHkRow` and the alarm observation `srvAlarmK`)
-    (X : ApplyNames → mvcc.KBReal → (backend.Data → IProp GF) → IProp GF := fun _ _ _ => iprop(True)) : IProp GF :=
+    (X : ApplyNames → mvcc.KBReal → (backend.Data → IProp GF) → IProp GF := fun _ _ _ => iprop(True))
+    (q : Qp := (1 : Qp).half) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -440,7 +441,7 @@ def bootOkKP (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- (keepfix-d, Hthr correction, 2026-11-27) the consistent index as Go leaves it: `bootstrapBackend` loads
     -- it (`bootstrap.go:316/324`, `recoverSnapshot` `:537/:542` at the pin 251a430ce), so its value is the
     -- stored index `γA.m0.1` (until then `0`, which a restart's loaded field contradicts)
-    "Hthr" ∷ applyThread γA ⟨γA.m0.1, γA.m0.1, W64 0, false⟩ ∗
+    "Hthr" ∷ applyThreadQ γA q ⟨γA.m0.1, γA.m0.1, W64 0, false⟩ ∗
     "Happ" ∷ ciApplying cil (W64 0) (W64 0) ∗ "Hown" ∷ ciOwner cil bk.be' ∗
     -- (keepfix (c), 2026-11-28, R3/7e, approved) the apply thread's mirror of the raft term field: 0 on a
     -- first start (`NewConsistentIndex` zero-values it; no `SetRaftTerm` before `run`)
