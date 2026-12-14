@@ -130,7 +130,8 @@ structure LessorTimeNames where
   nx : Bool
   /-- (#90 lease-timing, D1a P3a2a) **The lessor's cap bit**, static: `true` only for a lessor of a cluster whose TTLs
   are capped (`noExpiryCond`'s right disjunct, the `cap` of `lessorTtlPin`'s law). Under it, S3 and primacy, every
-  record not `forever` has a monotonic reading (`xMonoCap`), which refutes `xTie`'s second arm (gap G1). -/
+  record not `forever` has a monotonic reading or its wall past Go's window (`xMonoCap`), which narrows `xTie`'s
+  second arm to a wall past 2157 (gap G1). -/
   cap : Bool
 
 /-! ### Histories -/

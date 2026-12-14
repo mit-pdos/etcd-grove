@@ -1596,23 +1596,28 @@ def xWallOn (Z : w64 → Prop) (X : GMap w64 (w64 × w64)) : Prop :=
 /-- `xWallOn` for every lease. -/
 abbrev xWallOk (X : GMap w64 (w64 × w64)) : Prop := xWallOn (fun _ => True) X
 
-/-- (#90 lease-timing, D1a P3a2a, ruling (a)) **Under S3, the cap bit and primacy, every record of a lease outside
-`Z` that is not `forever` has a monotonic reading**: the clause that kills `xTie`'s second arm (gap G1,
-`xTie_capped`). Its writers: `Grant` (always in class), `Renew` (at 0, with a capped TTL), `Promote` (under
-`cap = true → xClass …`), the others writing `forever` or removing. -/
+/-- (#90 lease-timing, D1a P3a2a, ruling (a); P3a2e) **Under S3, the cap bit and primacy, every record of a lease
+outside `Z` that is not `forever` has a monotonic reading, or its wall past Go's window** (`xWall`): the clause that
+narrows `xTie`'s second arm to a wall past 2157 (gap G1, `xTie_capped`). Go's `Time.Add` strips the reading in
+`addSec` exactly when the wall leaves the window (the int64 overflow of the sum is excluded at every writer), which
+`Promote`'s piled refresh can reach (a long loop, many leases: `d1p3a2d`). Its writers: `Grant` (always in class),
+`Renew` (at 0, with a capped TTL), `Promote` (the first loop in class, the piled one by the refresh's strip post), the
+others writing `forever` or removing. -/
 def xMonoCap (cap : Bool) (pr : Prop) (Z : w64 → Prop) (X : GMap w64 (w64 × w64)) : Prop :=
-  xS3 → cap = true → pr → ∀ (id : w64) (v : w64 × w64), X.lookup id = some v → ¬ Z id → v ≠ xvForever → xvMono v
+  xS3 → cap = true → pr → ∀ (id : w64) (v : w64 × w64), X.lookup id = some v → ¬ Z id → v ≠ xvForever →
+    xvMono v ∨ xWall v
 
-/-- (#90 lease-timing, D1a P3a2a) **A capped record's tie is the monotonic arm**: with S3, primacy, a record not
-`forever` with a monotonic reading (`xMonoCap`'s), `xTie` gives the last entry of the current epoch at `ext + s`
-with the TTL. -/
+/-- (#90 lease-timing, D1a P3a2a; P3a2e) **A capped record's tie is the monotonic arm, or its wall is past Go's
+window**: with S3, a record not `forever` with a monotonic reading or a wall past 2157 (`xMonoCap`'s), `xTie` gives
+the last entry of the current epoch at `ext + s` with the TTL (and primacy), or the record has no reading and its wall
+is past the window (what `time.Until`'s wall branch reads: positive against a reading before 2125). -/
 theorem xTie_capped (s : Int) (ε : Nat) (pr : Prop) (t : Int) (v : w64 × w64) (h : List XEntry) (hS : xS3)
-    (hv : v ≠ xvForever) (hm : xvMono v) (ht : xTie s ε pr t v h) :
-    pr ∧ ∃ x, h.getLast? = some x ∧ x.ep = ε ∧ x.m = sint.Z v.2 + s ∧ x.t = t := by
+    (hv : v ≠ xvForever) (hm : xvMono v ∨ xWall v) (ht : xTie s ε pr t v h) :
+    (pr ∧ ∃ x, h.getLast? = some x ∧ x.ep = ε ∧ x.m = sint.Z v.2 + s ∧ x.t = t) ∨ (¬ xvMono v ∧ xWall v) := by
   rcases ht hS with h1 | ⟨hnm, -⟩ | ⟨-, hpr, hx⟩
   · exact absurd h1 hv
-  · exact absurd hm hnm
-  · exact ⟨hpr, hx⟩
+  · exact Or.inr ⟨hnm, hm.resolve_left hnm⟩
+  · exact Or.inl ⟨hpr, hx⟩
 
 end tieDefs
 

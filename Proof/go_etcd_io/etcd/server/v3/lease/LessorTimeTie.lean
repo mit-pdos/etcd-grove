@@ -550,7 +550,7 @@ theorem xMonoCap_pr {c : Bool} {pr pr' : Prop} {Z : w64 → Prop} {X : GMap w64 
 
 theorem xMonoCap_insert {c : Bool} {pr : Prop} {Z : w64 → Prop} {X : GMap w64 (w64 × w64)} {id : w64}
     {w : w64 × w64} (h : xMonoCap c pr Z X)
-    (hw : xS3 → c = true → pr → ¬ Z id → w ≠ xvForever → xvMono w) : xMonoCap c pr Z (X.insert id w) := by
+    (hw : xS3 → c = true → pr → ¬ Z id → w ≠ xvForever → xvMono w ∨ xWall w) : xMonoCap c pr Z (X.insert id w) := by
   intro hS hc hp k v hkv hz hf
   by_cases hik : id = k
   · subst hik; simp at hkv; subst hkv; exact hw hS hc hp hz hf
@@ -1505,7 +1505,7 @@ theorem lessorTimeMuT_grant (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
         (xTie_snoc h1 _ hdc rfl hm (by simp [grantEntry, GMap.lookup_insert])) (epochBelow_snoc Hφ1.1.2 rfl)
     ipureintro
     refine ⟨fun k v hkv hne => ?_, fun hS hdc' k v hkv hZ => ?_, xTtlCap_insert id l _ HPF.2.1 (fun hS _ => htw hS),
-      xMonoCap_insert HPF.2.2 (fun hS _ _ _ _ => hmono hS)⟩
+      xMonoCap_insert HPF.2.2 (fun hS _ _ _ _ => Or.inl (hmono hS))⟩
     · by_cases hik : id = k
       · subst hik; simp [hid]
       · rw [GMap.lookup_insert_ne _ _ hik] at hkv; exact HXH k v hkv hne
@@ -2059,7 +2059,7 @@ theorem lessorTimeMuT_renew (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (id :
         (xTie_snoc h1 _ hdc rfl hm (by simp [renewEntry, HTt])) (epochBelow_snoc Htie.2 rfl)
     ipureintro
     refine ⟨fun k v' hkv hne => ?_, fun hS' hdc' k v' hkv _ => ?_, HPF.2.1,
-      xMonoCap_insert HPF.2.2 (fun _ _ _ _ _ => hwm)⟩
+      xMonoCap_insert HPF.2.2 (fun _ _ _ _ _ => Or.inl hwm)⟩
     · by_cases hik : id = k
       · subst hik; simp [hid]
       · rw [GMap.lookup_insert_ne _ _ hik] at hkv; exact HXH k v' hkv hne
@@ -3127,18 +3127,16 @@ theorem lessorTimeMuQ_promote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε
     (hxm : if xvMono v then x.m = sint.Z v.2 + sint.Z s0 else 2 ^ 62 ≤ x.m)
     (hfl : C → floorOk τs D x) (hw : xS3 → v ≠ xvForever)
     (hwall : C → xS3 → v ≠ xvForever → ¬ xvMono v → xWall v) (h0 : List XEntry)
-    (hext : xS3 → sint.Z x.a.1 + x.t * 1000000000 ≤ x.m) (cap : Bool)
-    (hvm : cap = true → xS3 → v ≠ xvForever → xvMono v) :
+    (hext : xS3 → sint.Z x.a.1 + x.t * 1000000000 ≤ x.m)
+    (hvm : xS3 → v ≠ xvForever → xvMono v ∨ xWall v) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuQ γl M dc ε C τs D mb Dn ∗ xexpFrag γl id 1 v ∗
       lsF go!"ttl" l ↦□ tw ∗ globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ xAnchor a ∗ lessorWp γl id ε ∗
-      (∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝) ∗ xhistLb γl id h0 ∗ ▷ ttlRec γl id (sint.Z tw) ∗
-      lessorCap γl cap ⊢
+      (∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝) ∗ xhistLb γl id h0 ∗ ▷ ttlRec γl id (sint.Z tw) ⊢
       |={E}=> lessorTimeMuQ γl M dc ε C τs D mb' (fun k => k = id ∨ Dn k) ∗ xexpFrag γl id 1 v ∗
         ∃ h : List XEntry, xhistLb γl id (h ++ [x]) := by
-  iintro ⟨#Hri, Hmu, Hx, #Htw, #Hs0, #Hax, #Hwp, #Hwit, #Hlb0, #Httl, #Hcap⟩
+  iintro ⟨#Hri, Hmu, Hx, #Htw, #Hs0, #Hax, #Hwp, #Hwit, #Hlb0, #Httl⟩
   iunfold lessorTimeMuQ at Hmu
   icases Hmu with ⟨%γt, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩
-  ihave %hcap := lessorCap_pinT (GF := GF) γl γt cap $$ [$Hp $Hcap]
   icombine Hs Hs0 gives %Es
   subst Es
   iunfold xexpFrag at Hx
@@ -3241,7 +3239,7 @@ theorem lessorTimeMuQ_promote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (ε
       · rw [Hl] at hkv; cases hkv; exact hw hS
       · exact HPF.1 hS hdc' k v' hkv hd
     · by_cases hik : k = id
-      · subst hik; rw [Hl] at hkv; cases hkv; exact hvm (hcap.symm.trans hc) hS hf
+      · subst hik; rw [Hl] at hkv; cases hkv; exact hvm hS hf
       · exact HPF.2.2 hS hc hp k v' hkv (fun hnd => hz (fun h => h.elim hik hnd)) hf
   isplitl [Hx]
   · iunfold xexpFrag; iexists γt; iframe Hp Hx
@@ -3735,18 +3733,16 @@ theorem lessorTimeMuQ_repromote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
     (hxm : if xvMono v then x.m = sint.Z v.2 + sint.Z s0 else 2 ^ 62 ≤ x.m)
     (hfl : C → floorOk τs D x) (hw : xS3 → v ≠ xvForever)
     (hwall : C → xS3 → v ≠ xvForever → ¬ xvMono v → xWall v)
-    (hC3 : C → xS3) (hv0 : xS3 → xvMono v0 ∧ sint.Z v0.2 + sint.Z s0 ≤ x.m) (cap : Bool)
-    (hvm : cap = true → xS3 → v ≠ xvForever → xvMono v) :
+    (hC3 : C → xS3) (hv0 : xS3 → xvMono v0 ∧ sint.Z v0.2 + sint.Z s0 ≤ x.m)
+    (hvm : xS3 → v ≠ xvForever → xvMono v ∨ xWall v) :
     lessorRdInv (GF := GF) γl ∗ lessorTimeMuQ γl M dc ε C τs D mb Dn ∗ xexpFrag γl id 1 v0 ∗
       lsF go!"ttl" l ↦□ tw ∗ globalAddr _root_.Perennial.time.startNano ↦□ s0 ∗ xAnchor a ∗ lessorWp γl id ε ∗
-      (∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝) ∗ ▷ ttlRec γl id (sint.Z tw) ∗
-      lessorCap γl cap ⊢
+      (∃ (i : Nat) (σ : LSnap), lessorAt γl i σ ∗ ⌜(σ.1.lookup id).isSome⌝) ∗ ▷ ttlRec γl id (sint.Z tw) ⊢
       |={E}=> lessorTimeMuQ γl M dc ε C τs D mb' Dn ∗ xexpFrag γl id 1 v ∗
         ∃ h : List XEntry, xhistLb γl id (h ++ [x]) := by
-  iintro ⟨#Hri, Hmu, Hx, #Htw, #Hs0, #Hax, #Hwp, #Hwit, #Httl, #Hcap⟩
+  iintro ⟨#Hri, Hmu, Hx, #Htw, #Hs0, #Hax, #Hwp, #Hwit, #Httl⟩
   iunfold lessorTimeMuQ at Hmu
   icases Hmu with ⟨%γt, %X, %H, %s, %T, #Hp, Hep, HX, %HXM, Hxh, Hhs, %HXH, %HPF, HT, #Hs, Hpt, Hfz, Hes⟩
-  ihave %hcap := lessorCap_pinT (GF := GF) γl γt cap $$ [$Hp $Hcap]
   icombine Hs Hs0 gives %Es
   subst Es
   iunfold xexpFrag at Hx
@@ -3875,7 +3871,7 @@ theorem lessorTimeMuQ_repromote (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (
       · rw [GMap.lookup_insert_ne _ _ hik] at hk; exact HXH k hk hd
     ipureintro
     refine ⟨fun hS hdc' k v' hkv hd => ?_, HPF.2.1,
-      xMonoCap_insert HPF.2.2 (fun hS hc _ _ hf => hvm (hcap.symm.trans hc) hS hf)⟩
+      xMonoCap_insert HPF.2.2 (fun hS _ _ _ hf => hvm hS hf)⟩
     by_cases hik : id = k
     · subst hik; simp at hkv; subst hkv; exact hw hS
     · rw [GMap.lookup_insert_ne _ _ hik] at hkv; exact HPF.1 hS hdc' k v' hkv hd

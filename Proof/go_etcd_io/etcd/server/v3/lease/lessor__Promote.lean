@@ -463,7 +463,8 @@ theorem lease.lessor.Promote.wp_proof
           (promoteEntry εn (ra.mono, ra.τ) (if xvMono (xv e') then sint.Z (xv e').2 + sint.Z s0 else 2 ^ 62)
             (sint.Z (Tw k)))
           ⊤ (fun _ _ => CoPset.mem_full) hdn Hr0a (Int.le_refl _) Ho Hcnn rfl rfl rfl rfl rfl
-          (by by_cases hv : xvMono (xv e') <;> simp [hv]) hfl hw hwall h0 hext)
+          (by by_cases hv : xvMono (xv e') <;> simp [hv]) hfl hw hwall h0 hext
+          (fun hS _ => Or.inl ((xvMono_xv e').2 (Hin (hS _) Hd0 HdM (hcapk hS).1 (hcapk hS).2))))
         $$ [$Hrdi $Htm $Hxe $Httl $Hs0 $Hxa $Hwk $Hwitk $Hlb0 $HtRk] with ⟨Htm, Hxe, -⟩
       ihave Htm : iprop((⌜p + 1 = 0⌝ ∗ (∃ dc0 : GoChan, lessorTimeMuT (GF := GF) γl M dc0 1) ∗ epochHalf γl ε) ∨
           (∃ sa : w64 × Nat, xAnchor sa ∗ ⌜X ≤ (sa.2 : Rat)⌝ ∗ ⌜sint.Z sa.1 ≤ sint.Z ra.mono ∧ (xS3 → 1 ≤ sint.Z sa.1)⌝ ∗
@@ -968,8 +969,8 @@ theorem lease.lessor.Promote.wp_proof
       -- which `addDurationSat(delay, extend)` is (a delay below `−extend` happens when the loop has run longer than the
       -- extension, but by less than `2^60`)
       have hw : xS3 → xv e' ≠ xvForever := fun hS => Hnf (hS _) (hcapt hS).1
-      have hwall : (xS3 ∧ nx = false) → xS3 → xv e' ≠ xvForever → ¬ xvMono (xv e') → xWall (xv e') := by
-        intro hC hS _ hnv
+      have hwall0 : xS3 → xv e' ≠ xvForever → ¬ xvMono (xv e') → xWall (xv e') := by
+        intro hS _ hnv
         have hnm : e'.hasMono = false := by
           cases h : e'.hasMono
           · rfl
@@ -977,6 +978,11 @@ theorem lease.lessor.Promote.wp_proof
         -- (#90 r57) the extension `addDurationSat(delay, extend)` is at least `−2^60` (`promote_ext_piled_ge`), which
         -- the refresh's wall post takes under S3's 1970 floor
         exact Hwl (hS _) (hpile hS).1 (hcapt hS).1 hnm (hpile hS).2.2.1
+      have hwall : (xS3 ∧ nx = false) → xS3 → xv e' ≠ xvForever → ¬ xvMono (xv e') → xWall (xv e') :=
+        fun _ => hwall0
+      -- (#90 P3a2e) `xMonoCap`'s clause at the piled record: its reading, or (Go's strip) its wall past the window
+      have hvm : xS3 → xv e' ≠ xvForever → xvMono (xv e') ∨ xWall (xv e') := fun hS hf =>
+        (Classical.em (xvMono (xv e'))).imp id (hwall0 hS hf)
       -- (#90 r42) the piled lease's `.promote` entry, appended after its first (`lessorTimeMuQ_repromote`)
       ihave #Hwk : lessorWp (GF := GF) γl a.2 εn $$ []
       · iapply HWp; ipureintro; simp [hM]
@@ -987,7 +993,7 @@ theorem lease.lessor.Promote.wp_proof
           (sint.Z mτ) (sint.Z ra.mono) (· ∈ keys.take ((GMap.size M : Nat) : Int).toNat) a.2 a.1 t s0 (xv (E a.2))
           (xv e') (ra.mono, ra.τ) (promoteEntry εn (ra.mono, ra.τ) xm (sint.Z t)) ⊤ (fun _ _ => CoPset.mem_full)
           (Hmem a.2 a.1 hM) (Int.le_trans Hττ' Hr0a) (Int.le_refl _) (Int.le_trans Hττ' Hr0a) hM Hcnn rfl rfl rfl rfl
-          rfl hxm hfl hw hwall (fun h => h.1) hv0)
+          rfl hxm hfl hw hwall (fun h => h.1) hv0 hvm)
         $$ [$Hrdi $Htm $Hxe $Httl $Hs0 $Hxa $Hwk $Hwitk $HtRk] with ⟨Htm, Hxe, -⟩
       (try wp_auto)
       iStructNamed «$r0»
