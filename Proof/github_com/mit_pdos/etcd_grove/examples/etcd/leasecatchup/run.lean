@@ -166,6 +166,8 @@ theorem run.wp_proof
     iunfold leaseRightPre
     isplitl []
     · iexact HKR₃
+    isplitr
+    · ipureintro; intro h; exfalso; simp [ReqNames.kv, Hks.2.2.2.2.2] at h
     iunfold etcdLeaseGrantSpec, etcdLeaseGrantSpecW
     iintro %m - - Hgi
     iexact Hgi
@@ -225,6 +227,8 @@ theorem run.wp_proof
       iunfold leaseRightPre
       isplitl []
       · iexact HKR₁
+      isplitr
+      · ipureintro; intro h; exfalso; simp [ReqNames.kv, Hks.2.2.2.1] at h
       iunfold etcdLeaseGrantSpec, etcdLeaseGrantSpecW
       iintro %m - - -
       itrivial

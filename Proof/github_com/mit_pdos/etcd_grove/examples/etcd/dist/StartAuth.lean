@@ -133,7 +133,7 @@ theorem etcd_startAuth (d : Deployment) (Hd : d.WellFormed) (h5 : d.workloads.ma
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   rw [hns, List.flatten_cons, List.flatten_nil, List.append_nil]
-  imod hcs $$ Hreg Hm with ⟨%c, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
+  imod hcs $$ Hreg Hm with ⟨%c, -, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
   obtain ⟨hlog, -, -, hinj⟩ := Hc
   let Γ : DistView := c.view true
   let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩
@@ -236,7 +236,7 @@ theorem etcd_startAuthLease (d : Deployment) (Hd : d.WellFormed) (h6 : d.workloa
   iintro #Hreg Hs
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
-  imod hcs $$ Hreg Hm with ⟨%c, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
+  imod hcs $$ Hreg Hm with ⟨%c, -, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
   obtain ⟨hlog, hlm, -, hinj⟩ := Hc
   let Γ : DistView := c.view true
   let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩

@@ -470,7 +470,7 @@ token (`grantedOnceK`), its revoke right (`revokeTokK`) and, at `oτ = some τ0`
 gives (`etcd_leaseGrantHandlerOkPromise`), from `EtcdServer.LeaseGrant.spec`'s revocable post. -/
 def leasePromisePre {Q : Type} (γk : KVNames) (S : Q → (LeaseGrantRespM → IProp GF) → IProp GF) :
     Q → (LeaseGrantRespM → IProp GF) → IProp GF :=
-  fun q Φ => iprop(kvLeaseRight γk ∗ ∃ oτ : Option Nat, realTimeLbKO γk oτ ∗
+  fun q Φ => iprop(kvLeaseRight γk ∗ ⌜γk.lt.cap = true → leaseTTLOk q⌝ ∗ ∃ oτ : Option Nat, realTimeLbKO γk oτ ∗
     S q (fun m => iprop(grantedOnceK γk m.id -∗ revokeTokK γk m.id -∗
       (∀ τ0 : Nat, ⌜oτ = some τ0⌝ -∗ validUntilK γk m.id (promiseUntilK ((τ0 : Nat) : Rat) m.ttl)) -∗ Φ m)))
 

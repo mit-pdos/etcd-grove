@@ -868,10 +868,8 @@ def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
   -- (#90 pg64, coordinator-E #84 7608895673) the member's minimum lease TTL the cluster's (`SrvRaft.mt`);
   -- (#90 pg77 (d), approved #84 7613089422) the promotion's extension `D` not negative (`lease.minTTLCfg_D_pos`)
   -- (#90 lease-timing, ledger Session 63) in a deployment that grants only `MaxLeaseTTL` (`γk.lt.cap`), the minimum
-  -- TTL at most it; (#90 lease-timing, ttl-cap) and such a deployment has auth on (`γk.au`: only auth-on clusters grant
-  -- only `MaxLeaseTTL`, so the auth-off grant permit carries no TTL fact)
-  ⌜γk.lt.mt = γ.raft.mt ∧ 0 ≤ γk.lt.D ∧ (γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000) ∧
-    (γk.lt.cap = true → γk.au = true)⌝)
+  -- TTL at most it (the grants' own TTL fact is the grant request's: ledger Session 64)
+  ⌜γk.lt.mt = γ.raft.mt ∧ 0 ≤ γk.lt.D ∧ (γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000)⌝)
 
 instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
     Persistent (kvInv (GF := GF) γ γk) := by
@@ -899,15 +897,7 @@ theorem kvInv_capMt (γ : ServerRaftNames) (γk : KVNames) :
   iintro H
   iunfold kvInv at H
   icases H with ⟨-, -, -, %h⟩
-  ipureintro; exact h.2.2.1
-
-/-- (#90 lease-timing, ttl-cap) A cap deployment has auth on (`kvInv`'s last conjunct). -/
-theorem kvInv_capAu (γ : ServerRaftNames) (γk : KVNames) :
-    kvInv (GF := GF) γ γk ⊢ ⌜γk.lt.cap = true → γk.au = true⌝ := by
-  iintro H
-  iunfold kvInv at H
-  icases H with ⟨-, -, -, %h⟩
-  ipureintro; exact h.2.2.2
+  ipureintro; exact h.2.2
 
 end defsHF
 
@@ -984,8 +974,6 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (wl : Option KVWl) (hwl : kvWlOk wl γk.log0 [] ∧ (γk.au = true → wl = none))
     (hmt : γk.lt.mt = γ.raft.mt) (hD : 0 ≤ γk.lt.D)
     (hcapmt : γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000 :=
-      by first | (intro h; simp at h; done) | assumption)
-    (hcapau : γk.lt.cap = true → γk.au = true :=
       by first | (intro h; simp at h; done) | assumption) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
       monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] -∗ kvWlIs γk wl -∗
@@ -996,7 +984,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   iunfold kvInv
   isplitl [HL Hσ Hh Hd Heo Hgs]
   rotate_left
-  · imodintro; iframe Hsh Hlti; ipureintro; exact ⟨hmt, hD, hcapmt, hcapau⟩
+  · imodintro; iframe Hsh Hlti; ipureintro; exact ⟨hmt, hD, hcapmt⟩
   iapply inv_alloc
   inext
   iexists []

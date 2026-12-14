@@ -137,7 +137,7 @@ theorem etcd_leaseGrantHandlerOkGR (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   unfold grpcHandlerOwnOk
   iintro %m %Φ %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, Hid, HspecR⟩ HΨ
   iunfold leaseRightPre at HspecR
-  icases HspecR with ⟨#HKR, HspecR⟩
+  icases HspecR with ⟨#HKR, %hcapT, HspecR⟩
   iunfold etcdLeaseGrantSpecGR, etcdLeaseGrantSpecGRW at HspecR
   icases HspecR with ⟨%HRm, Hspec⟩
   rw [show (pbLeaseGrantRequest (GF := GF)).recv r m = v3rpc.leaseGrantReqIs r m from rfl]
@@ -155,7 +155,7 @@ theorem etcd_leaseGrantHandlerOkGR (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   · iframe; iframe #
     isplitr
     · ipureintro; exact HRm
-    iapply leaseGrantPermitM_false_of_right
+    iapply (leaseGrantPermitM_false_of_right (hcap := fun h => (leaseTTLOk_iff _).1 (hcapT h)))
     iexact HKR
   inext
   iintro %resp %err ⟨HS, Hout, Hg, #HSe⟩
@@ -218,7 +218,7 @@ theorem etcd_leaseGrantHandlerOkPromise (lp s : Loc) (A : v3rpc.KVAns GF) (cid m
   unfold grpcHandlerOwnOk
   iintro %m %Φ %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, Hid, HspecR⟩ HΨ
   iunfold leasePromisePre at HspecR
-  icases HspecR with ⟨#HKR, %oτ, #Hτ, HspecR⟩
+  icases HspecR with ⟨#HKR, %hcapT, %oτ, #Hτ, HspecR⟩
   iunfold etcdLeaseGrantSpecGR, etcdLeaseGrantSpecGRW at HspecR
   icases HspecR with ⟨%HRm, Hspec⟩
   rw [show (pbLeaseGrantRequest (GF := GF)).recv r m = v3rpc.leaseGrantReqIs r m from rfl]
@@ -234,7 +234,7 @@ theorem etcd_leaseGrantHandlerOkPromise (lp s : Loc) (A : v3rpc.KVAns GF) (cid m
   · iframe; iframe #
     isplitr
     · ipureintro; exact HRm
-    iapply leaseGrantPermitM_false_of_right
+    iapply (leaseGrantPermitM_false_of_right (hcap := fun h => (leaseTTLOk_iff _).1 (hcapT h)))
     iexact HKR
   inext
   iintro %resp %err ⟨HS, Hout, Hg, #HSe⟩
@@ -446,11 +446,14 @@ theorem etcd_leaseGrantHandlerOkG (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   iapply Hh $$ %m %Φ %ci %cd %r [HS Hid Hspec] HΨ
   iframe; iframe #
   iunfold leaseRightPre at Hspec
-  icases Hspec with ⟨#HKR, Hspec⟩
+  icases Hspec with ⟨#HKR, %hc, Hspec⟩
   unfold leaseRightPre etcdLeaseGrantSpecGR etcdLeaseGrantSpecGRW
   iunfold etcdLeaseGrantSpecG at Hspec
+  isplitr [Hspec]
+  · iexact HKR
+  isplitr [Hspec]
+  · ipureintro; exact hc
   iframe
-  iexact HKR
 
 /-- **etcd's `LeaseGrant` handler meets etcd's `LeaseGrant` spec at the lessor's history**
 (`etcd_leaseGrantHandlerOkG` at the grant at the history, `v3rpc.lessorGrantOkLM`): the reply's

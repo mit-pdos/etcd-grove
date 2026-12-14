@@ -144,7 +144,7 @@ theorem WriterOp.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (wp_OpPut : OpPut.spec (GF := GF) (hG := hG)) :
     WriterOp.spec (GF := GF) (hG := hG) (fun _ => ltUpd γ ltEop) (ltNodeShare γ) := by
   intro Γ a eps V cl hvok
-  obtain ⟨hauth, -, -, hAs⟩ := hvok
+  obtain ⟨hauth, -, -, hAs, -⟩ := hvok
   iintro ⟨#Hpkg, #Hcl, HN⟩
   iunfold ltNodeShare at HN
   icases HN with ⟨⟨%γn, #Hinv⟩, -⟩

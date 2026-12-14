@@ -48,6 +48,9 @@ abbrev leaseGrant.spec : Prop :=
   Γ.kv.lm = .revocable →
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (the lessor axioms' premise)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
+  -- (#90 D1 (a) P3b) at a capped cluster the cap TTL (`leaseGrantLiveM`'s, from the trusted
+  -- `etcdLeaseGrantSpecLiveV`'s `leaseRightPre`)
+  (Γ.kv.lt.cap = true → sint.Z ttl = 946080000) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ memberCli cl ep V Γ mid ∗
       -- (#90, ledger 2026-12-08) the client's lease right at the view's KV names (the auth-off grant's)
@@ -71,6 +74,8 @@ abbrev leaseGrant.specMono : Prop :=
   Γ.kv.lm = .mono →
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (the lessor axioms' premise)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
+  -- (#90 D1 (a) P3b) at a capped cluster the cap TTL (the trusted `etcdLeaseGrantSpecV`'s)
+  (Γ.kv.lt.cap = true → sint.Z ttl = 946080000) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ memberCli cl ep V Γ mid ∗
       -- (#90, ledger 2026-12-08) the client's lease right at the view's KV names (the auth-off grant's)

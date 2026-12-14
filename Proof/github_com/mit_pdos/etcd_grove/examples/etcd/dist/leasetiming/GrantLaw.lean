@@ -47,7 +47,7 @@ open Iris.ProofMode
 client's vocabulary at ordinal `0`. -/
 theorem grantPromise_law_holds (wp_GL : Lease_GrantLive_dist.spec (GF := GF) (hG := hG)) :
     grantPromise.law (GF := GF) (hG := hG) := by
-  intro π cl lp eps V Γ M ctx cd ttl oτ hlm hauth hinj
+  intro π cl lp eps V Γ M ctx cd ttl oτ hlm hauth hinj hcap
   iintro %Φ ⟨#Pc, Hlt, #Hlc, #Hctx, #Hce, #Hτ, #Htie, #HKR⟩ HΦ
   ihave Hτk : iprop(|={⊤}=> realTimeLbKO Γ.kv oτ) $$ [Hτ Htie]
   · cases oτ with
@@ -60,7 +60,7 @@ theorem grantPromise_law_holds (wp_GL : Lease_GrantLive_dist.spec (GF := GF) (hG
       iunfold realTimeLbO at Hτ
       iapply (clockTieInv_raise (Gg := hG.goose_globalGS) Γ.kv ⊤ CoPset.subseteq_top τ0) $$ Htie Hτ
   imod Hτk with #Hτk
-  wp_apply (wp_GL cl lp eps V Γ M ctx cd ttl oτ hlm hauth hinj) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
+  wp_apply (wp_GL cl lp eps V Γ M ctx cd ttl oτ hlm hauth hinj hcap) $$ [$Hlt] as %resp %err ⟨Hlt, Hres⟩
   · iframe #
   icases Hres with (⟨%He, %m, #Hid, #Httl, %hm, %mid, %hM, %i, %l, HA, HB, Hgo, Hrt, Hv⟩ | %He)
   · iapply HΦ

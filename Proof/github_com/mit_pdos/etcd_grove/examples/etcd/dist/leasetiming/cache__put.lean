@@ -85,7 +85,7 @@ theorem cache.put.wp_proof
     (wp_Before : time.Time.Before.spec (GF := GF) (hG := hG)) :
     cache.put.spec (GF := GF) (hG := hG) := by
   intro π γ c Γ x Ψ hvok hS3 hk1
-  obtain ⟨hauth, -, -, hAs⟩ := hvok
+  obtain ⟨hauth, -, -, hAs, -⟩ := hvok
   wp_start as ⟨Hlt, Hc, Hupd, #Htie⟩
   iunfold cacheRes at Hc
   icases Hc with ⟨%γn, %cli, %mref, %ents, %lp, %eps, %V, #Hinv, #Hcli, #Hents, Hm, Hall, #Hlc, #Hcl⟩

@@ -657,9 +657,6 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     -- (#90 lease-timing, ledger Session 63) in a cap deployment the minimum TTL at most `MaxLeaseTTL` (`kvInv`'s
     -- last conjunct); every deployment so far has `cap = false`
     (hcapmt : γk.lt.cap = true → sint.Z γk.lt.mt ≤ 946080000 :=
-      by first | (intro h; simp at h; done) | assumption)
-    -- (#90 lease-timing, ttl-cap) a cap deployment has auth on (`kvInv`'s last conjunct)
-    (hcapau : γk.lt.cap = true → γk.au = true :=
       by first | (intro h; simp at h; done) | assumption) :
     ⊢ srvRLog (GF := GF) γs (bootEntries γs.raft.boot) -∗
       ghostVar γk.st 1 (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) -∗
@@ -809,7 +806,7 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       rw [hd0]; iexact Hd1
   imodintro
   iframe Hinv Hsh Hlti Hhv Hv2
-  ipureintro; exact ⟨hmt, hD, hcapmt, hcapau⟩
+  ipureintro; exact ⟨hmt, hD, hcapmt⟩
 
 end lemmasHF
 

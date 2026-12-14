@@ -126,8 +126,8 @@ and was granted at some index of `γl`'s history. (#90, ledger 2026-12-08) The c
 right at the KV names `γk` (`kvLeaseRight`, persistent: grpc may retry), which the auth-off member's
 grant fires at the commit. -/
 def etcdLeaseGrantSpecV (γl : GName) (γk : KVNames) : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
-  fun (_ : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) =>
-    iprop(kvLeaseRight γk ∗
+  fun (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) =>
+    iprop(kvLeaseRight γk ∗ ⌜γk.lt.cap = true → sint.Z req.1 = (leaseTTLCapNs / 10 ^ 9 : Nat)⌝ ∗
       ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗ (∃ i : Nat, lease.leaseGrantedAt γl i m.id) -∗ Φ m)
 
 /-- **`LeaseGrant` at the lessor `γl`, revocable mode, view form**: the member's
@@ -139,7 +139,8 @@ continuation also receives the lease's grant-once token (`grantedOnceK`), its re
 `oτ = some τ0`, the lease valid until `promiseUntilK τ0` of the reply's TTL (`validUntilK`). -/
 def etcdLeaseGrantSpecLiveV (γl : GName) (γk : KVNames) : w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
   fun (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) =>
-    iprop(kvLeaseRight γk ∗ ⌜req.2 = W64 0⌝ ∗ ∃ oτ : Option Nat, realTimeLbKO γk oτ ∗
+    iprop(kvLeaseRight γk ∗ ⌜γk.lt.cap = true → sint.Z req.1 = (leaseTTLCapNs / 10 ^ 9 : Nat)⌝ ∗ ⌜req.2 = W64 0⌝ ∗
+      ∃ oτ : Option Nat, realTimeLbKO γk oτ ∗
       ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
         (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom γl i m.id l ∗ lease.leaseReqIs γl m.id req.1) -∗
         grantedOnceK γk m.id -∗ revokeTokK γk m.id -∗
@@ -263,13 +264,20 @@ def etcdLeaseSvc (γl : GName) (γk : KVNames) (lm : lease.Mode) : GrpcSvc GF :=
 
 /-! ### The member meets the view entries (for `Serve_dist`'s retirement) -/
 
+/-- The entries' TTL cap in seconds is the permit's (`946080000`). -/
+theorem leaseTTLCapS_int : (((leaseTTLCapNs / 10 ^ 9 : Nat) : Int)) = 946080000 := by
+  unfold leaseTTLCapNs; first | rfl | decide | simp
+
 theorem etcdLeaseGrantSpecV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : KVNames) (hk : kvCongr γk' γk)
     (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) :
     etcdLeaseGrantSpecV γl γk req Φ ⊢ leaseRightPre γk' (etcdLeaseGrantSpecW γl) req Φ := by
+  have hlt : γk'.lt = γk.lt := hk.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
   unfold etcdLeaseGrantSpecV etcdLeaseGrantSpecW leaseRightPre
   rw [kvLeaseRight_kvCongr hk]
-  iintro ⟨#HKR, H⟩
+  iintro ⟨#HKR, %hc, H⟩
   iframe HKR
+  isplitr
+  · ipureintro; intro h; rw [hlt] at h; exact (leaseTTLOk_iff _).2 (by rw [hc h, leaseTTLCapS_int])
   iintro %m %hm _ Hg
   iapply H $$ %m %hm Hg
 
@@ -279,8 +287,10 @@ theorem etcdLeaseGrantSpecLiveV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : 
   rw [leasePromisePre_kvCongr hk]
   unfold etcdLeaseGrantSpecLiveV etcdLeaseGrantSpecLiveW etcdLeaseGrantSpecGRW etcdLeaseGrantSpecGW
     leasePromisePre
-  iintro ⟨#HKR, %hr, %oτ, #Hτ, H⟩
+  iintro ⟨#HKR, %hc, %hr, %oτ, #Hτ, H⟩
   iframe HKR
+  isplitr
+  · ipureintro; intro h; exact (leaseTTLOk_iff _).2 (by rw [hc h, leaseTTLCapS_int])
   iexists oτ
   iframe Hτ
   isplitl []

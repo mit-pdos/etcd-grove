@@ -113,7 +113,7 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
   imod (etcdstart.alloc1W hne id ctxs boot Hbf (leasegrantDir id)
       (dirOne_member id _) (by omega) (by omega) 0 .mono .mono (lease.runCfg_mono HnE)) $$ Htie Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, #Hrnw, Hetcd⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlgρ⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, -, -, hlgρ, hcap0⟩ := Hal
   -- (#90, step 3) the client's KV half in the clients' invariant: the lease right
   imod (kvHalfInv_alloc ρ.rd.kv _ ⊤) $$ Hetcd with #Hci
   ihave #HKR := kvLeaseRight_of_inv ρ.rd.kv $$ Hci
@@ -221,6 +221,8 @@ theorem Main.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Ha
     iunfold leaseRightPre
     isplitl []
     · iexact HKR
+    isplitl []
+    · ipureintro; intro h; rw [hcap0] at h; cases h
     iunfold etcdLeaseGrantSpec, etcdLeaseGrantSpecW
     iintro %m - - Hgi
     iexact Hgi

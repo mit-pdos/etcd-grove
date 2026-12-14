@@ -216,7 +216,7 @@ theorem etcdMembersBootNC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : 
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   imod (clusterStartDC (GF := etcdDistGF) d Hd boot Hbf hrb lease.Mode.none (nomatch ·) (cretOf d)
       (cretOf_bootCfg Hd) (cretOf_auth Hd)) $$ Hreg Hm
-    with ⟨%c, -, -, -, -, -, Hms⟩
+    with ⟨%c, -, -, -, -, -, -, Hms⟩
   imodintro
   iexists (fun i => iprop(∃ c : ClusterNames,
     memberShareD (GF := etcdDistGF) c lease.Mode.none d (distPs d) (distCtxs d) boot i))

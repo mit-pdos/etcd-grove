@@ -399,7 +399,7 @@ def clusterAt (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config
     -- mode `none` only); a granting cluster's workload puts it in the clients' invariant (`kvHalfInv`)
     etcdKV ρ₁.rd.kv (kvModelSt ρ₁.rd.kv (bootEntries bootLog)) ∗
     ⌜kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧
-      ρ₁.rd.kv.cret = 0⌝)
+      ρ₁.rd.kv.cret = 0 ∧ ρ₁.rd.kv.lt.cap = false ∧ ρ₂.rd.kv.lt.cap = false ∧ ρ₃.rd.kv.lt.cap = false⌝)
 
 /-- `clusterAt` at the mode `none` is its text before lease-mono3 (`rfl`). -/
 theorem clusterAt_none (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)
@@ -418,7 +418,7 @@ theorem clusterAt_none (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluste
     bridge.ownBridge br₃ cfg.Client3' false ∗
     etcdKV ρ₁.rd.kv (kvModelSt ρ₁.rd.kv (bootEntries bootLog)) ∗
     ⌜kvSame ρ₂.rd.kv ρ₁.rd.kv ∧ kvSame ρ₃.rd.kv ρ₁.rd.kv ∧
-      ρ₁.rd.kv.cret = 0⌝) := rfl
+      ρ₁.rd.kv.cret = 0 ∧ ρ₁.rd.kv.lt.cap = false ∧ ρ₂.rd.kv.lt.cap = false ∧ ρ₃.rd.kv.lt.cap = false⌝) := rfl
 
 /-- **The cluster started** (`StartCluster`'s success): `clusterAt` at some names. -/
 def clusterUp (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config)

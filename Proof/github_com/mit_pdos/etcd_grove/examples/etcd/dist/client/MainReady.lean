@@ -372,7 +372,7 @@ theorem MainReady.wp_proof
       wp_apply Hready
       icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
       icases Hsh with ⟨%Γ, %HΓ, #HKR, Hlm⟩
-      wp_apply (hLE Γ eps epsL hV htb hAs HΓ.1 HΓ.2.1 HΓ.2.2) $$ [Hlt Hlm] as %r -
+      wp_apply (hLE Γ eps epsL hV htb hAs HΓ.1 HΓ.2.1 HΓ.2.2.1 HΓ.2.2.2) $$ [Hlt Hlm] as %r -
       · iframe #; iframe
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto

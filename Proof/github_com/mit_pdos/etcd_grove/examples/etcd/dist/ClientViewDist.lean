@@ -311,7 +311,8 @@ lower bound, the reply's continuation the grant's promise (as `etcdLeaseGrantSpe
 def leaseGrantLiveM (Γ : DistView) (M : w64 → Prop) :
     w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
   fun (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) =>
-    iprop(kvLeaseRight Γ.kv ∗ ⌜req.2 = W64 0⌝ ∗ ∃ oτ : Option Nat, realTimeLbKO Γ.kv oτ ∗
+    iprop(kvLeaseRight Γ.kv ∗ ⌜Γ.kv.lt.cap = true → sint.Z req.1 = 946080000⌝ ∗ ⌜req.2 = W64 0⌝ ∗
+      ∃ oτ : Option Nat, realTimeLbKO Γ.kv oτ ∗
       ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
       (∃ mid : w64, ⌜M mid⌝ ∗ ∃ (i : Nat) (l : Loc),
         lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id req.1) -∗
@@ -322,8 +323,10 @@ theorem leaseGrantLiveM_le (Γ : DistView) (M : w64 → Prop) (mid : w64) (hM : 
     (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) :
     leaseGrantLiveM Γ M req Φ ⊢ etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv req Φ := by
   unfold leaseGrantLiveM etcdLeaseGrantSpecLiveV
-  iintro ⟨#HKR, %hr, %oτ, #Hτ, H⟩
+  iintro ⟨#HKR, %hcap, %hr, %oτ, #Hτ, H⟩
   iframe HKR
+  isplitl []
+  · ipureintro; intro h; rw [hcap h]; unfold leaseTTLCapNs; first | rfl | decide | simp
   isplitl []
   · ipureintro
     exact hr

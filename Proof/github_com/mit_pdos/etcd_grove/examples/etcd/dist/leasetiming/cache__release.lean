@@ -46,7 +46,7 @@ theorem cache.release.wp_proof
     (wp_Revoke : revoke.law (GF := GF) (hG := hG)) :
     cache.release.spec (GF := GF) (hG := hG) := by
   intro π γ c Γ x hvok
-  obtain ⟨hauth, hlm, hinj, hAs⟩ := hvok
+  obtain ⟨hauth, hlm, hinj, hAs, -⟩ := hvok
   wp_start as ⟨Hlt, Hc⟩
   iunfold cacheRes at Hc
   icases Hc with ⟨%γn, %cli, %mref, %ents, %lp, %eps, %V, #Hinv, #Hcli, #Hents, Hm, Hall, #Hlc, #Hcl⟩

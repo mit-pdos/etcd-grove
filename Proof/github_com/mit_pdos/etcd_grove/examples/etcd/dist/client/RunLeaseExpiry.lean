@@ -94,7 +94,7 @@ theorem RunLeaseExpiry.wp_proof
     (wp_ended : ended.spec (GF := GF) (hG := hG))
     (wp_Close : EtcdGrove.Client.Close.spec (GF := GF) (hG := hG)) :
     RunLeaseExpiry.spec (GF := GF) (hG := hG) := by
-  intro π Γ eps addrs hV Htb hAs hauth hlm hinj
+  intro π Γ eps addrs hV Htb hAs hauth hlm hinj hcap
   wp_start as ⟨Hlt, #Heps, #Hms, #HKR⟩
   ihave %Hlen := ownSlice_len $$ Heps
   (try wp_auto)
@@ -226,7 +226,8 @@ theorem RunLeaseExpiry.wp_proof
     have hoz : (sint.Z n).toNat = oks.length := by rw [hnz, Hn.2.2.2.2]
     have hn1 : sint.nat (n + W64 1) = sint.nat n + 1 := by word
     -- `g, err := leaseGrant(cli, expiryTTL)`: live in the member's lessor history from an index
-    wp_apply (wp_leaseGrant cl x (Classical.choice hV) Γ mid _ hAs hauth hlm hinj) $$ [$Hlt] as %g %gerr ⟨Hlt, Hg⟩
+    wp_apply (wp_leaseGrant cl x (Classical.choice hV) Γ mid _ hAs hauth hlm hinj
+      (fun h => by rw [hcap] at h; cases h)) $$ [$Hlt] as %g %gerr ⟨Hlt, Hg⟩
     · iframe #
     icases Hg with (⟨%Hgerr, %mg, #Hgid, -, -, %gi, %gl, #Hlive, -⟩ | %Hgfail)
     · subst Hgerr

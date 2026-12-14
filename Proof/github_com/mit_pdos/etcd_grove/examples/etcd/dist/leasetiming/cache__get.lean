@@ -96,7 +96,8 @@ macro_rules
       ihave #Hrto : realTimeLbO (GF := GF) (some τ0) $$ []
       · iunfold realTimeLbO
         iexact Hrt0
-      wp_apply (wp_Grant cli lp eps V Γ (fun _ => True) gctx gcd x.TTL' (some τ0) hlm hauth hinj)
+      wp_apply (wp_Grant cli lp eps V Γ (fun _ => True) gctx gcd x.TTL' (some τ0) hlm hauth hinj
+        (fun h => by rw [hcapF] at h; cases h))
         $$ [Hlt] as %gresp %gerr ⟨Hlt, Hg⟩
       · iframe Hlt
         iframe #
@@ -395,7 +396,7 @@ theorem cache.get.wp_proof
     (wp_Commit : EtcdGrove.txn.Commit.spec (GF := GF) (hG := hG)) :
     cache.get.spec (GF := GF) (hG := hG) := by
   intro π γ c Γ x Ψ hvok hS3 hk0
-  obtain ⟨hauth, hlm, hinj, hAs⟩ := hvok
+  obtain ⟨hauth, hlm, hinj, hAs, hcapF⟩ := hvok
   wp_start as ⟨Hlt, Hc, Hupd, #Htie⟩
   iunfold cacheRes at Hc
   icases Hc with ⟨%γn, %cli, %mref, %ents, %lp, %eps, %V, #Hinv, #Hcli, #Hents, Hm, Hall, #Hlc, #Hcl⟩

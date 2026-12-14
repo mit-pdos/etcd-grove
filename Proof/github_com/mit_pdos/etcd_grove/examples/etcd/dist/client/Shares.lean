@@ -260,7 +260,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   else if w.kind = W64 8 then
     leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .mono ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
   else if w.kind = W64 9 then
-    leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps
+    leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) ∧ Γ.kv.lt.cap = false) eps
   else if w.kind = W64 10 then durableShare (Gg := Gg) eps
   else if w.kind = W64 11 then
     iprop(∃ γ : EtcdGrove.leasetiming.LtNames, EtcdGrove.leasetiming.ltOrchShare (Gg := Gg)
@@ -325,7 +325,7 @@ theorem wlShare_leaseCatchup (h : w.kind = W64 8) :
 
 theorem wlShare_leaseExpiry (h : w.kind = W64 9) :
     wlShare (Gg := Gg) w eps ns =
-      leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) eps := by
+      leaseGrantShare (Gg := Gg) (fun Γ => Γ.kv.lm = .revocable ∧ (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) ∧ Γ.kv.lt.cap = false) eps := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
 theorem wlShare_durable (h : w.kind = W64 10) : wlShare (Gg := Gg) w eps ns = durableShare (Gg := Gg) eps := by
