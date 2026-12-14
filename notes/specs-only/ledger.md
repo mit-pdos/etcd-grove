@@ -57012,6 +57012,19 @@ The swap must first rebind PrB as in 7687128068.
   invariant's quarter, the token) in place of the whole share: `Cleanup` and its census wand at `srvWindowShare`,
   the image by `stopImageWith` at `rowOwn ∗ window`. `wp_runL_of_jobsF`/`wp_runCrRestart` pass the row's
   `own`/`view`/stop law. Defaults unchanged.
+- Amendment D1 start at the families (2026-12-14, zeldovich-4; confirmed by agy-1 #92 7712038859 and codex-1 #92
+  7712102904). Defect: `start.spec` builds `run`'s pre (`isServerRunCL`) at the defaults only (`EtcdServer__start.lean`:
+  the meta-snapshot row at `metaTMR`, the seed `True`, the KV row at `srvChan`/`srvBeOwn`), so `run` at the selected
+  instance (`wp_runCrRestart`) has no `start` above it. Change: `applyBuiltR` takes trailing `Chan := srvChan`,
+  `be := srvBeOwn` (its `srvBeOwn s E lw`, `srvChan γ lw` at them); `srvBuiltRestartRL`, `srvBuiltRCL`,
+  `isServerBuiltCL` take them too (to `applyBuiltR`), with `applyBuiltR_verApp`/`srvBuiltRestartRL_verApp` at them and
+  at any `TMs`. `start.spec` takes trailing `CIPc HkSp TMt tag0` (the families, as `run.spec`'s), `MSt : Cluster →
+  ApplyNames → RNNames GF → IProp GF := fun cl γ _ => srvMetaSnap cl γ` (the built row's persistent meta-snapshot
+  bundle) and `Chan be`; its pre is `isServerBuiltCL … qo (TMt cl tag0) HkSp (CIPc cl) (MSt cl γ γn) Chan be`.
+  `start.wp_proofLink` takes `MirS` and the law `hMS : MSt cl γ γn ⊢ (∀ tag, srvMetaSnap cl γ (TMt cl tag)) ∗ MirS γ
+  γn` (`MSt` persistent: the saved seed is agy-1's persistent `monoNatLbOwn gBoot 0`), default the identity at
+  `metaTMR` and `True`, and `hRun` at the families. The generic parameters stay open over `HkS` (codex-1's
+  `hookWithNames δ`, `isServerBuiltCL_withNames`). Every default unchanged.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
