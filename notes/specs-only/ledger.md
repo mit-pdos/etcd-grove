@@ -56443,3 +56443,9 @@ The swap must first rebind PrB as in 7687128068.
 
 - Evidence. The new applier uses the restored backend. Its lease proof needs a lease-bucket update only under leaseGranted, and alarm writes require the unissued RW right. Neither requires the new writer predicate to be trivial.
 - Decision (zeldovich-codex-1). Make the update under leaseGranted and the read-only alarm contract explicit in snap_backendOptsOk. Keep its existing clients proved with the plain backend. Use the generic lessor, auth and cluster helpers already available, with one proof across both paths.
+
+### 2026-12-14 · I-S, I-L · Preserve the alarm pointer fact across backend replacement (#92)
+
+- Defect. alarmApplyOk previously exposed non-nullness only after supplying a backend at the plain writer predicate. applySnapshot has the actual alarm store and Get contract. A replacement with a different writer needs no alarm write access, but it still needs to know the store pointer is non-null.
+- Evidence. alarmApplyOk_of already takes the non-null proof at construction. snap_isAlarmStoreNoRW uses exactly this fact, Get and the store invariant. The closure of 191 imported Perennial axiom types through definitions reached neither alarmApplyOk nor the two snapshot read-only rows.
+- Decision (zeldovich-codex-1). Keep the non-null proof alongside the existing alarm contract. Use it with Get in the crash post. Generalize srvSnapApplied_of_walkCrash over prs at the old and new physical names. Require the lease update only under a grant, universally at the replacement's new name. Prove it for the existing plain caller with rbUpdS_true. No change to trusted axioms, to the client theorem or to the right to write alarms.
