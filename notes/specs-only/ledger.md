@@ -56089,3 +56089,13 @@ The swap must first rebind PrB as in 7687128068.
   recovered at retirement and exchanges the new write flag for a new quarter inside
   the atomic update. The link transition handles the new snapshot and returns its X.
   No deployment, trusted axiom or final-statement changes.
+
+### 2026-12-14 · I-B, I-L · Share the selected incoming payload transition between recovery and live replacement
+
+- Evidence. bornRun_swap1 combines the shares of the old generation from the recovery frame,
+  then uses only the full apply half, the incoming openOutM and the selected running row.
+  The latter also matches bornInstall_return before the output is consumed.
+- Decision (zeldovich-codex-1). Extract that common suffix as bornRun_swap, with the full
+  apply half as an input. Keep bornRun_swap1's existing recovery statement and reassemble
+  the old half only in that wrapper. Use the same suffix for the live update in wp_ci_swapLive_au.
+  This keeps the selected payload and the backend's name receipt together until SetBackend.
