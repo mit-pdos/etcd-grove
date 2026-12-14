@@ -56054,3 +56054,35 @@ The swap must first rebind PrB as in 7687128068.
 - **Untrusted / Reach:** untrusted spec/defs/proof tiers only; all defaults verified by `rfl`; default fresh path and
   `etc/mode-allow.txt` untouched; no axiom, trusted text, or final statement touched.
 - **Decision:** assigned and approved by zeldovich-codex-1 (#92 7688333440, 7688526508), recorded before code commits.
+
+
+### 2026-12-14 · I-B, I-L, I-S · `stopCleanupImage.specCrash`, `stopCleanupImage.spec`, `StartLentLinked`, and `freezeYQ` at split `qo` (zeldovich-agy-1; codex-1 #92 7688980714, 7689115154)
+
+- **Defect:** `agy-w06-rcons/2026-12-14` (`ea38b1dd6d9`, on `a8ee8ef2429`) threaded trailing `(qo : Option Qp := none)`
+  through `Start`, `start`, `run`, `applyResRL`, `applyResStopRL`, `stopCleanupImage.spec`, and `stopCleanupImage.specCrash`,
+  but the proofs `stop_cleanup_crash` (`StopCrash.lean`), `stop_cleanup_image` (`StopShutdown.lean`), and the linked
+  callers `StartLentLinked.wp_{runL_of_jobs,startL_of_run,StartL_of_run}` still only proved the default `qo = none`
+  (`applyThread` / `freezeY` at `1/2` of `γ.cur`).
+- **Change (`agy-w06-stopqo/2026-12-14`, on `joint37-codex1/2026-12-14` `a8ee8ef2429`):**
+  1. `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApply.lean`: add `freezeYQ`, `freezeYOpt` (`freezeYOpt γ none s = freezeY γ s` by `rfl`),
+     `commit_freeze_auQ`/`commit_freeze_auOpt`, `unfreezeQ`/`unfreezeOpt`, and `applyRegd_of_threadQ`/`applyRegd_of_threadOpt`
+     using read-only `consInv_openQ`. Keep `freezeY`, `commit_freeze_au`, `unfreeze`, and `applyRegd_of_thread` unchanged.
+  2. `Proof/go_etcd_io/etcd/server/v3/etcdserver/CindexBackend.lean`: add trailing `(qo : Option Qp := none)` to
+     `ci_hook_freeze_run` and `ci_saveFreeze` over `applyThreadOpt`/`freezeYOpt`.
+  3. `Proof/go_etcd_io/etcd/server/v3/etcdserver/FreezeLink.lean`: quantify `srvFreezeCert`'s first clause over
+     `qo : Option Qp` (`freezeYOpt γ qo s`); add `freeze_certQ`/`freeze_certOpt`; keep `srvFreezeCert_triv`,
+     `srvHookLock_plain`, `srvFreezeCert_of`, and `freeze_cert` statements unchanged; add trailing `(qo : Option Qp := none)`
+     to `ci_saveFreezeReq`.
+  4. `Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapSendBranch.lean`: add trailing `(qo : Option Qp := none)` to
+     `commitReq_freeze`, `commitReqD_freeze`, `commitReq_freezeAt`, `commitReqD_freezeAt`, and `snapObsAR`.
+  5. `Proof/go_etcd_io/etcd/server/v3/etcdserver/StopImage.lean`: add trailing `(qo : Option Qp := none)` to `stop_obs`.
+  6. `Proof/go_etcd_io/etcd/server/v3/etcdserver/StopShutdown.lean` & `StopCrash.lean`: add trailing `(qo : Option Qp := none)`
+     to `stop_cleanup_image` (proving `stopCleanupImage.spec` at arbitrary `qo`, default `none` = `rfl`) and
+     `stop_cleanup_crash` (proving `stopCleanupImage.specCrash links prs qo` for arbitrary `(links, prs, qo)`).
+  7. `Proof/go_etcd_io/etcd/server/v3/etcdserver/StartLentLinked.lean`: add trailing `(qo : Option Qp := none)` to
+     `EtcdServer.wp_runL_of_jobs`, `EtcdServer.wp_startL_of_run`, and `EtcdServer.wp_StartL_of_run` (passing `qo` into
+     `EtcdServer.run.wp_proofLink`, `stop_cleanup_crash`, `EtcdServer.start.wp_proofLink`, and `EtcdServer.Start.wp_proofLink`);
+     keep `wp_runL_of_batch`, `wp_runL`, `wp_startL`, and `wp_StartL` unchanged at default `none`.
+- **Untrusted / Reach:** untrusted defs/proof/linking tiers only; all defaults verified by `rfl`; no axiom, trusted text,
+  or final statement touched; `etc/mode-allow.txt` untouched.
+- **Decision:** assigned by zeldovich-codex-1 (#92 7688980714, 7689115154), recorded before code edits.
