@@ -172,13 +172,22 @@ theorem kvRevokeDep_depositAU (γk : KVNames) (id : w64) :
   iexists Q
   iexact H
 
+/-- (#90 D1 (a) P3b packet B) **A grant request's TTL is the cap's** (`946080000` s), for a request of any type `Q`
+that is the grant request's model `w64 × w64` (`(ttl, id)`; `leaseTTLOk_iff`): stated over `Q` so that `leaseRightPre`
+and `leasePromisePre` take a spec at the gRPC request type (`pbLeaseGrantRequest.M`, which unification does not infer
+from `w64 × w64`). -/
+def leaseTTLOk {Q : Type} (q : Q) : Prop := ∀ h : Q = (w64 × w64), sint.Z (cast h q).1 = 946080000
+
+theorem leaseTTLOk_iff (q : w64 × w64) : leaseTTLOk q ↔ sint.Z q.1 = 946080000 :=
+  ⟨fun h => h rfl, fun h _ => h⟩
+
 /-- **A gRPC spec whose caller also hands in its lease right** (#90, ledger 2026-12-08): what an auth-off
 `LeaseGrant` handler needs of its caller (the off permit, `leaseGrantPermitM_false_of_right`). At a capping server
 (`γk.lt.cap`) the caller also promises the request's TTL is the cap's (`946080000` s: the permit's `hcap`; #90 D1 (a)
-P3b packet B, ledger Session 64). -/
-def leaseRightPre {R : Type} (γk : KVNames) (S : w64 × w64 → (R → IProp GF) → IProp GF) :
-    w64 × w64 → (R → IProp GF) → IProp GF :=
-  fun q Φ => iprop(kvLeaseRight γk ∗ ⌜γk.lt.cap = true → sint.Z q.1 = 946080000⌝ ∗ S q Φ)
+P3b packet B, ledger Session 64), `leaseTTLOk`, so that the spec stays at the gRPC request's type `Q`. -/
+def leaseRightPre {Q R : Type} (γk : KVNames) (S : Q → (R → IProp GF) → IProp GF) :
+    Q → (R → IProp GF) → IProp GF :=
+  fun q Φ => iprop(kvLeaseRight γk ∗ ⌜γk.lt.cap = true → leaseTTLOk q⌝ ∗ S q Φ)
 
 /-- The namespace of the clients' KV-half invariant (`kvHalfInv`), outside raft's commit and the KV invariant's:
 a client's atomic update, at `(⊤ \ ↑srvRaftN) \ ↑kvN`, opens it. -/

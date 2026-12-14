@@ -277,7 +277,7 @@ theorem etcdLeaseGrantSpecV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : KVNa
   iintro ⟨#HKR, %hc, H⟩
   iframe HKR
   isplitr
-  · ipureintro; intro h; rw [hlt] at h; rw [hc h, leaseTTLCapS_int]
+  · ipureintro; intro h; rw [hlt] at h; exact (leaseTTLOk_iff _).2 (by rw [hc h, leaseTTLCapS_int])
   iintro %m %hm _ Hg
   iapply H $$ %m %hm Hg
 
@@ -290,7 +290,7 @@ theorem etcdLeaseGrantSpecLiveV_M [EM : EtcdModel GF] (γl : GName) (γk γk' : 
   iintro ⟨#HKR, %hc, %hr, %oτ, #Hτ, H⟩
   iframe HKR
   isplitr
-  · ipureintro; intro h; rw [hc h, leaseTTLCapS_int]
+  · ipureintro; intro h; exact (leaseTTLOk_iff _).2 (by rw [hc h, leaseTTLCapS_int])
   iexists oτ
   iframe Hτ
   isplitl []

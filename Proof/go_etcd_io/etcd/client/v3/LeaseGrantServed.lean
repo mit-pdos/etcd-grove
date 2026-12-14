@@ -155,7 +155,7 @@ theorem etcd_leaseGrantHandlerOkGR (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   · iframe; iframe #
     isplitr
     · ipureintro; exact HRm
-    iapply (leaseGrantPermitM_false_of_right (hcap := hcapT))
+    iapply (leaseGrantPermitM_false_of_right (hcap := fun h => (leaseTTLOk_iff _).1 (hcapT h)))
     iexact HKR
   inext
   iintro %resp %err ⟨HS, Hout, Hg, #HSe⟩
@@ -234,7 +234,7 @@ theorem etcd_leaseGrantHandlerOkPromise (lp s : Loc) (A : v3rpc.KVAns GF) (cid m
   · iframe; iframe #
     isplitr
     · ipureintro; exact HRm
-    iapply (leaseGrantPermitM_false_of_right (hcap := hcapT))
+    iapply (leaseGrantPermitM_false_of_right (hcap := fun h => (leaseTTLOk_iff _).1 (hcapT h)))
     iexact HKR
   inext
   iintro %resp %err ⟨HS, Hout, Hg, #HSe⟩
