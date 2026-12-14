@@ -2752,8 +2752,7 @@ theorem NewServer.wp_proofFreshCore
     isplitl
     -- (D67 lead 23, codex-1 #92 7681585391) at the open's hook certificate `Hk`: the freeze certificate from the
     -- installed writer link (`lkCertW_writer`) and the open's two facts on `Hk` (`HkR`, `srvHkRow`)
-    · iapply (srvHookLock_cert γA d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) d.be
-        (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) Hk)
+    · iapply (srvHookLock_cert γA _ _ _ _ _ (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) Hk)
       isplitr
       · iExactEq HBS; rfl
       iExactEq HfzC; rfl
