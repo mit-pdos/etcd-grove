@@ -516,7 +516,7 @@ theorem EtcdServer.snapshot.wp_proofLink
           simpa [EntryModel.toLE, Function.comp_def] using h0
       obtain ⟨e, He, Het⟩ := snap_handed_entry _ lw _ at' hLlen hpos' hLlast hLpfx
       -- (#92 D22, local form) the handed log non-empty: the WAL's first record synced (the notifyc payload)
-      ihave #Hsy1 : (letI := γn.wal.h.W; WalFs.walSyncedLb γn.wal.h.dir γn.wal.h.γ.inc 1) $$ []
+      ihave #Hsy1 : walSyncedNzK γn.walK.γs γn.wal.h $$ []
       · icases Hwsy with (%hlw | #H1)
         · iexfalso; ipureintro
           have := hLpfx.length_le
