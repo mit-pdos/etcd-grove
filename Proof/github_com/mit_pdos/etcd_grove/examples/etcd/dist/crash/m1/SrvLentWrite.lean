@@ -51,11 +51,36 @@ theorem srvPr_rbUpdS_key_meta (γr : ReadNames) (k0 : Nat) (γls : GName)
 
 variable [sem : go.Semantics] [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
+/-- I-L. The effective index bounds the index of the last rest change from above.
+    The original link supplies all intervening equalities, including the boot gap. -/
+def restLinkAt (γr : ReadNames) (k0 : Nat) (ls : GName) (s : ApplyState) : IProp GF :=
+  iprop(∃ e : w64, ⌜uint.Z e ≤ uint.Z s.eff⌝ ∗ ilLk γr k0 ls {s with eff := e})
+
+instance restLinkAt_timeless (γr : ReadNames) (k0 : Nat) (ls : GName) (s : ApplyState) :
+    Timeless (restLinkAt (GF := GF) γr k0 ls s) := by
+  unfold restLinkAt; infer_instance
+
+/-- I-L. A rest-changing entry has already raised the counter while holding
+the batch lock. Its new interval starts at the entry itself. -/
+theorem restLink_done (γr : ReadNames) (k0 : Nat) (ls : GName) (s : ApplyState)
+    (c : Nat) (hk : uint.Z s.k = uint.Z s.p + 1) (hc : uint.Z γr.raft.ai0 + c = uint.Z s.k) :
+    monoNatLbOwn (GF := GF) ls c ∗ ilReach γr (uint.Z s.k) ∗ restLinkAt γr k0 ls s ⊢
+      |==> restLinkAt γr k0 ls ⟨s.k,s.k,s.k,false⟩ := by
+  unfold restLinkAt
+  iintro ⟨#Hlb, #Hreach, ⟨%e, -, Hl⟩⟩
+  imod il_done γr k0 ls {s with eff := e} ⟨s.k,s.k,s.k,false⟩ c hk hc rfl rfl
+    $$ [$Hlb $Hreach $Hl] with Hl
+  imodintro
+  iexists s.k
+  isplitr
+  · ipureintro; exact Int.le_refl _
+  iexact Hl
+
 /-- I-L. Keep the server link and the writer agreement at the very same
 physical generation and apply state. The single consLk owns the boot share. -/
 def writerLink (L : TLink GF) (γr : ReadNames) (k0 : Nat) (γb : GName) : TLink GF :=
   ⟨iprop(L.B ∗ (ilTLink γr k0 γb).B),
-   fun π s => iprop(L.IL π s ∗ ilLk γr k0 π.ls s),
+   fun π s => iprop(L.IL π s ∗ restLinkAt γr k0 π.ls s),
    by infer_instance, fun _ _ => by infer_instance⟩
 
 variable {Rw : TRow GF}
@@ -100,7 +125,14 @@ theorem srvPr_write_of (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 : 
     iframe Hb
     iExactEq HB
     rfl
-  imod il_write γr k0 γ.ph.ls s hp C hC v0 v1 hW hW' $$ [$Hlog $HC $Hpr $Hil] with ⟨Hpr, Hil, #Hlb⟩
+  iunfold restLinkAt at Hil
+  icases Hil with ⟨%e, %he, Hil⟩
+  imod il_write γr k0 γ.ph.ls {s with eff := e} hp C hC v0 v1 hW hW' $$ [$Hlog $HC $Hpr $Hil] with ⟨Hpr, Hil, #Hlb⟩
+  ihave Hil : restLinkAt γr k0 γ.ph.ls s $$ [Hil]
+  · iunfold restLinkAt
+    iexists e
+    iframe Hil
+    ipureintro; exact he
   imod Hclose $$ [Hci Hr Hk Hs Hm Hw Htok Hfzt Hother Hil] with -
   · inext
     iapply consInv_close γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩ (writerLink L γr k0 γb)
@@ -165,19 +197,7 @@ theorem writerLink_done (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 :
   iunfold consLk at HL
   icases HL with (⟨HB, -⟩ | ⟨-, Hleft⟩)
   · iexfalso; iapply hB $$ [$HR' $HB]
-  have h := lkStep_il_done (GF := GF) γ γr k0 γb s c hk hc
-  unfold lkStep at h
-  imod h $$ [Hright] with Hr
-  · isplitr
-    · iframe Hb Hlb Hreach
-    iunfold consLk
-    iright
-    rw [ilTLink_IL]
-    iframe He Hright
-  iunfold consLk at Hr
-  icases Hr with (⟨HB, -⟩ | ⟨-, Hright⟩)
-  · iexfalso; iapply ilTLink_B_installed γr k0 γb $$ [$Hb $HB]
-  rw [ilTLink_IL]
+  imod restLink_done γr k0 γ.ph.ls s c hk hc $$ [$Hlb $Hreach $Hright] with Hright
   imodintro
   iframe HR'
   iunfold consLk

@@ -22,7 +22,13 @@ theorem lkMoveK_writer (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (γr : Re
   isplitl [Hs]
   · iapply srvLink_IL_mono γ γw (π := π) s { s with k := k } rfl
       (fun _ h => h) (fun _ h => h) (fun h => h) $$ Hs
-  iapply il_k γr k0 π.ls s { s with k := k } rfl rfl rfl $$ Hi
+  iunfold restLinkAt at Hi
+  iunfold restLinkAt
+  icases Hi with ⟨%e, %he, Hi⟩
+  iexists e
+  isplitr
+  · ipureintro; exact he
+  iapply il_k γr k0 π.ls {s with eff := e} {s with eff := e, k := k} rfl rfl rfl $$ Hi
 
 /-- I-L. The hook marks the write pending without moving the writer's
 counter. The returned lend half rules out a return to the boot phase. -/
@@ -51,6 +57,12 @@ theorem lkStepR_writer_hook (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (γr
   iright
   isimp only [writerLink]
   iframe He Hs
-  iapply il_hook γr k0 γA.ph.ls s { s with k := i, pending := true } hp rfl rfl $$ Hi
+  iunfold restLinkAt at Hi
+  iunfold restLinkAt
+  icases Hi with ⟨%e, %he, Hi⟩
+  iexists e
+  isplitr
+  · ipureintro; exact he
+  iapply il_hook γr k0 γA.ph.ls {s with eff := e} {s with eff := e, k := i, pending := true} hp rfl rfl $$ Hi
 
 end Perennial.EtcdGrove.etcd_dist.Skel

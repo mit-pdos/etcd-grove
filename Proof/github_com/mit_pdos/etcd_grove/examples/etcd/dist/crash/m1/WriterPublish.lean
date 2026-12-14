@@ -18,12 +18,16 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 
 /-- I-L. At the opened prefix, publication transfers the existing half to
 the live link. Both identity intervals have equal endpoints. -/
-theorem ilLk_of_opened (γr : ReadNames) (k0 : Nat) (π : ApplyPhys) (s : ApplyState)
+theorem restLink_of_opened (γr : ReadNames) (k0 : Nat) (π : ApplyPhys) (s : ApplyState)
     (A : List EntryModel) (h0 : γr.raft.ai0 = W64 0) (he : s.eff = s.p)
     (hp : s.p = π.m0.1) (hA : uint.Z s.p = uint.Z γr.raft.ai0 + A.length) :
-    lsOwn (GF := GF) π ∗ srvRLogLb γr.raft A ⊢ ilLk γr k0 π.ls s := by
+    lsOwn (GF := GF) π ∗ srvRLogLb γr.raft A ⊢ restLinkAt γr k0 π.ls s := by
   iintro ⟨Hls, #HA⟩
   iunfold lsOwn at Hls
+  iunfold restLinkAt
+  iexists s.eff
+  isplitr
+  · ipureintro; exact Int.le_refl _
   iunfold ilLk
   iexists (uint.nat π.m0.1)
   iframe Hls
@@ -114,7 +118,7 @@ theorem writerLink_publish_at (γA : ApplyNames) (Rw : TRow GF) (γ : SrvRaft) (
     icombine Hw Hp gives %Hc
     obtain ⟨-, h⟩ := Hc
     exact absurd h (by simp)
-  ihave Hil := ilLk_of_opened γr k0 γA.ph s A h0 he hp (by rw [hr]; exact hA) $$ [$Hls $Hlb]
+  ihave Hil := restLink_of_opened γr k0 γA.ph s A h0 he hp (by rw [hr]; exact hA) $$ [$Hls $Hlb]
   imod dghostVar_update_halves (some nm) γw none none $$ Hw HB with ⟨Hw, -⟩
   imod dghostVar_persist γw _ _ $$ Hw with #Hw
   ihave #Hp : latePub (GF := GF) γw nm $$ []

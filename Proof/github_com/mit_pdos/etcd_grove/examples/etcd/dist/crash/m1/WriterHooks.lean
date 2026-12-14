@@ -29,11 +29,17 @@ theorem lkCertW_writer (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 : 
       lkCertW γ (writerLink L γr k0 γl) (srvPr γr k0 γ.ph.ls) (ilCert γr k0 (uint.nat γ.ph.m0.1)) := by
   have h := il_commitW_at γ γr k0 (writerLink L γr k0 γl) (by
     intro s
-    simp only [writerLink]
-    iintro ⟨HL, Hi⟩
+    simp only [writerLink, restLinkAt]
+    iintro ⟨HL, ⟨%e, %he, Hi⟩⟩
+    iexists e
     iframe Hi
+    isplitr
+    · ipureintro; exact he
     iintro Hi
-    iframe HL Hi)
+    iframe HL
+    iexists e
+    iframe Hi
+    ipureintro; exact he)
   iintro #Hlog
   iunfold lkCertW
   iintro !> %v Hpr
