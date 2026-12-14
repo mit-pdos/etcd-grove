@@ -1381,10 +1381,16 @@ from the crash mode's output (`KeepB`'s `srvOutK`, `srvRecMode`'s) in the crash 
 in the plain ones; every server today states it at the default `True`. -/
 def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
     (Pf : backend.Data → IProp GF := fun _ => iprop(True))
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    -- (2026-12-14, #92 7694885888; ledger) the installed lock's hook data at the backend `B` (default `metaTMR cl`, at
+    -- `True`/`True` as before; the saved restart passes `fun π γB P _ _ => rtMeta cl tag π γB P (Ir γB) (Q γB)`, its
+    -- installed `Ir`/`Q` at the open's tag). A constant default, not a `fun`: an instantiated `fun` default stays a
+    -- beta-redex that `iframe`/`rw` do not see through (applynormal-108/-109)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ cl) : IProp GF :=
   iprop(∃ (B : mvcc.KBReal) (bh lgh : Loc) (gx : GName),
     ⌜E.BkTie = srvBkTie B ∧ ciKeys B.P ∧ storage.hooksParams B.P ∧
-      E.Pk B = batchLockInv γ (metaTMR cl γ.ph B.γB B.P) ∧
+      E.Pk B = batchLockInv γ (TMs γ.ph B.γB B.P iprop(True) (fun _ => iprop(True))) ∧
       γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls ∧
       -- (claim tie step 4, ledger 2026-12-08) the environment's claim-key ghost the backend's
       E.γck = γ.ph.ck ∧
@@ -1402,7 +1408,7 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
     backend.hooksAt B.be (storage.hooksIface bh) ∗
     -- (D11 (b) layer 2, ledger 2026-12-11) the backend at its hooks' held resources (`newPostKM`'s), for the
     -- commit requests the hooks serve (`commitReq_freeze`)
-    srvHookLock γ B.γB B.P (mvcc.api.mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) B.be PrW ∗
+    srvHookLock γ B.γB B.P (mvcc.api.mvccW gx) (batchLockInv γ (TMs γ.ph B.γB B.P iprop(True) (fun _ => iprop(True)))) B.be PrW ∗
     □ (∀ D : backend.Data, backend.bSynced B.γB D -∗ ▷ Pf D))
 
 instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)

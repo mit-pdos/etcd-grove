@@ -56615,3 +56615,25 @@ The swap must first rebind PrB as in 7687128068.
   (torn to unnamed, same generation) carries it; the lent crash (`walU_lentImg_restBFR`) from `walHistH_preCrashZ` and the
   mark's blank-prefix fact (`snapLone_of_blank`, `snapLone_of_srvHist`). `walU_lentImg_rest0`/`walKeep_crashK_img0` (unused)
   removed: `walKeep_crashK`'s callback has no blank-prefix fact.
+
+### 2026-12-14 · I-B, I-L, I-S · The built server's lock, meta-snapshot and CI rows take their predicates (#92 7694885888)
+
+- Defect. The saved-CI restart (and the fresh path carrying `rtMeta`) builds its server at the lock predicate
+  `rtMeta … tag` and the CI at `ciSaved gBoot`, but the built rows fix `metaTMR` and `srvCIP`: `srvBeHooked`
+  (`InvApplier.lean`: `E.Pk B` and `srvHookLock`), `srvMetaSnap` (`InvRunRes.lean`) and `isServerCI` (`InvServer.lean`),
+  reached through `srvFieldsBuilt` (`InvStart.lean`) and `srvBuiltRCL` (`AuthCompRowsL.lean`). A lock allocated at
+  `rtMeta` cannot be re-indexed (`rtMeta_agree`), and an `isCI` mutex cannot change its predicate.
+- Change. `srvBeHooked` takes `TMs` (`E.Pk B` and `srvHookLock` at `batchLockInv γ (TMs γ.ph B.γB B.P True True)`);
+  `srvFieldsBuilt` and `srvFieldsBuiltNA` (`InvBuild.lean`, the fresh path's; agy-1 7695182001) pass it and take `HkS`
+  for the stored hook's spec (default `hookSpec`, whose certificate-free `srvCITriple0` the saved CI's
+  `SetConsistentIndex` cannot use); `srvMetaSnap` takes `TM`; `isServerCI` takes `CIP` (at `γ.reg γ.dn`);
+  `srvBuiltRCL`/`isServerBuiltCL` take `TMs HkS CIP` and the meta-snapshot row `MS`. Every default is a constant
+  (`@metaTMR _ _ _ _ _ cl`, `hookSpec`, `srvCIP cl`, `srvMetaSnap cl γ`) applied to the row's own arguments, so the
+  unfolded rows are today's terms: `fun` defaults and higher-order binders left beta-redexes that `iframe`/`rw` do not see
+  through (applynormal-108, -109). Saved instance, at the saved path's own statement: `∃ g tag, bootSeal g γA.m0.1 ∗
+  srvBuiltRCL … (TMs := fun π γB P _ _ => rtMeta cl tag π γB P (Ir γB) (Q γB)) (HkS := savedHookQ q)
+  (CIP := fun _ _ => ciSaved g cl γA) (MS := ∀ t, srvMetaSnap cl γA (rtMeta cl t))` (names: post-24b).
+- Reach. Before and after (applynormal-105, -112): no axiom statement (204 checked) and neither final spec reaches
+  `srvBeHooked`, `srvBeHookedAny`, `srvFieldsBuilt`, `srvFieldsBuiltNA`, `srvMetaSnap`, `isServerCI` or `srvBuiltRCL`. All 108
+  Lean leaves of the changed files' importers build unchanged at the defaults.
+- Decision (zeldovich-codex-1 #92 7694885888; zeldovich-4 owns the change and its selected restart and run consumers).

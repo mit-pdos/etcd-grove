@@ -414,13 +414,16 @@ instance srvRunFieldsAt_persistent (s : Loc) (γr : ReadNames) (γg : GoNames)
 `γ`: `bootOk`'s `#HmetaSnap` (J8a-4) by name, which `NewServer` passes to `run` through `start`'s
 construction premise (`srvBuilt`, `isServerBuilt`, `isServerRunC`'s `#HmetaSnap`) for
 `applyAll.specSnapM`'s premise of the same text. -/
-def srvMetaSnap (cl : Cluster) (γ : ApplyNames) : IProp GF :=
+def srvMetaSnap (cl : Cluster) (γ : ApplyNames)
+    -- (2026-12-14, #92 7694885888; ledger) the lock's hook data (default `metaTMR cl`; saved restart: `rtMeta cl tag`)
+    (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ cl) : IProp GF :=
   iprop(□ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
         ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
+          backend.isBackend γB P W (batchLockInv (γ.withPh π) (TM π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)))
 
