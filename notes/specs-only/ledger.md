@@ -56443,3 +56443,8 @@ The swap must first rebind PrB as in 7687128068.
 
 - Evidence. The new applier uses the restored backend. Its lease proof needs a lease-bucket update only under leaseGranted, and alarm writes require the unissued RW right. Neither requires the new writer predicate to be trivial.
 - Decision (zeldovich-codex-1). Make the update under leaseGranted and the read-only alarm contract explicit in snap_backendOptsOk. Keep its existing clients proved with the plain backend. Use the generic lessor, auth and cluster helpers already available, with one proof across both paths.
+
+### 2026-12-14 · I-L · One token-provider premise per kit for built servers (#92)
+
+- Evidence. Every built-server constructor uses the same simple provider. The fresh and selected restart cores require the kit at Pr, while the older constructors take its specialization. The repeated literal mode choices in their signatures exceed the mode baseline.
+- Decision (zeldovich-codex-1). Define the two built-server premises together in AuthSrv. Use them at both the linked proofs and the consumers, keeping the underlying statements definitionally equal. Preserve the generic mode and off proofs and the checker's baseline.
