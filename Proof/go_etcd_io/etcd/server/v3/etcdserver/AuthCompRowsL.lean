@@ -40,14 +40,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`srvBuiltRestartR` at the start mode** (`srvBuiltRestartRL_none`): the snapshot path's resources `srvSnapOwnL lent`. -/
 def srvBuiltRestartRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (γn : RNNames GF) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (lw : GName)
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none)
+    -- (ledger "D1b item 1") the old generation's batch-lock family (`srvSnapOwnL`'s)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
     IProp GF :=
   iprop(∃ P : List EntryModel, ⌜P <+: γn.a0 ∧ lastTermIs P at₀⌝ ∗
     (∃ ms : Loc, rnRaftStorageAddr (srvRAddr s) ↦□ ms ∗
       rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft γn.k0 γn.a0 γr.cursor γn.nl γn.snap0) ∗
     rnLoopTok γn P ∗ rnApplyTok γn P ∗
     applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ γn.a0 (W64 P.length) γn.t0 lw qo ∗
-    srvSnapOwnL lent s ci E γr γ (ai₀ + W64 γn.a0.length))
+    srvSnapOwnL lent s ci E γr γ (ai₀ + W64 γn.a0.length) TMs)
 
 set_option linter.unusedVariables false in
 /-- **`srvBuiltRC` at the start mode** (`srvBuiltRCL_none`): the restart point `HBr` at the mode. -/
@@ -90,7 +93,7 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     "#Hmid" ∷ srvMemberIDAddr s ↦□ γn.id ∗
     "%Hmidc" ∷ ⌜γn.id ∈ γr.raft.raft.cfg⌝ ∗
     "#HmetaSnap" ∷ MS ∗
-    "HBr" ∷ srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ ρ.lw qo ∗
+    "HBr" ∷ srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ ρ.lw qo TMs ∗
     "Hsend" ∷ Er.S ∗
     "Hrdone" ∷ rnWorkerStartTok γn (srvRAddr s) ∗
     "#HNR" ∷ □ (|==> idCred ρ.ids 1) ∗

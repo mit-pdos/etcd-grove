@@ -56820,6 +56820,15 @@ The swap must first rebind PrB as in 7687128068.
   post `snapWalkPost` takes `CIP HkS TMn` (defaults unchanged). Reach (applynormal-166): 0/204 axioms, neither
   `etcd_robust.spec` nor `etcd_robust_nocrash.spec` reaches the changed names. Leaves build (applynormal-172, 37397 jobs).
   `SnapApplyWalkCrash` and the `specSnapM`s stay at the defaults until their step.
+- Amendment D1b item 1 (2026-12-14, coordinator relay of agy-1's `agy-restart-rt-wire` @ `64a4e983056`, #92 7704265014).
+  Defect: `srvBuiltRCL` takes `TMs` for `#Hfb` but its `HBr` (`srvBuiltRestartRL` → `srvSnapOwnL` → `srvSnapResL` →
+  `srvStopChansM (some i) cl γA d`) fixes the restart's old-generation stop channels at `metaTMR cl`, so the saved restart
+  (`rtMeta cl tag`) needs twins (`srvBuiltRCLRt`, `m1/NewServerRestartCoreSelRtSpec.lean`). Change: a trailing `(TMs :
+  TMFam GF := @metaTMR _ _ _ _ _ cl)` on `srvSnapResL` (passed to `srvStopChansM`), `srvSnapOwnL`, `srvBuiltRestartRL`
+  (`SrvLentMode.lean`, `AuthCompRowsL.lean`), and `srvBuiltRCL`'s `HBr` passes its `TMs`; agy-1's `srvBuiltRCLRt` is
+  then `srvBuiltRCL` (`rfl`). Reach before (applynormal-174, `AxReachL`: AxReachF's imports plus every axiom module
+  importing `SrvLentMode`/`AuthCompRowsL`): 0/205 axioms, neither `etcd_robust.spec` nor `etcd_robust_nocrash.spec`
+  reaches the four; the 26 axioms importing the modules do not state them.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 
