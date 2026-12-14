@@ -691,12 +691,15 @@ theorem run_job_snapC (links : ReadNames → Nat → GName → TLink GF)
   have hlenCursor : (rnLogOf γn A').length = A'.length := by simp [rnLogOf, hpre]
   imod mono_nat_own_update (rnLogOf γn A').length (by rw [hlenCursor]; omega)
     $$ Hcursor with ⟨Hcursor, -⟩
+  -- (D1, ledger "Amendment D1 applyAll.specSnapM") the raise kit at the default CI predicate
+  ihave #Hraise := ciRaiseKit_srv (GF := GF) C.γr.raft.raft.cl B.γ.reg B.γ.dn γn rtm
   iapply hS
     $$ [Hai Hat Hcs Hss Hst Hbe Happ Hlr Hwr Htok Hrdk Hbr HKV Hao Hka HRS HAR Hwal Hso Hsnv Hnr0 Hcursor HbootRaw Hrtm]
   · iframe #
     iframe
     iunfold srvGoRes
     iframe
+    try itrivial
   inext
   iintro ⟨%γ', %TM', %E', %b', %st', %A'', %cs', %HB', Hrtm', Hcursor, HbootRaw, #Hsrv'', HAR, #Hlb'', Hai, Hat, Hcs,
     #Hcv', Hss, Hst, Hbe, %Hbt', Happ, Hlr, Hgr, Hrdk, Hbr, Hao, #Hal, #HWA', ⟨%x', HKV, #Hlog', Hka, HRS⟩,

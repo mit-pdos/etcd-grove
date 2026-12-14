@@ -56852,6 +56852,21 @@ The swap must first rebind PrB as in 7687128068.
   `commitReq_freeze` uses `metaTMR_agree`) reads the installed backend at `metaTMR cl`, so a generic `TMt` there needs a
   law of its own (a `tmClaimLaw`-like read of the row), and its `SetRaftTerm` at `CIPc` needs `ciRaiseKit` in the pre
   (as `specBatch`'s). Reach: applynormal-190, 0/204 axioms (`.x/AxReachF.lean`, the new names added).
+- Amendment D1 applyAll.specSnapM (2026-12-14, zeldovich-4's slice; supersedes "Not done: `applyAll.specSnapM` stays at
+  the defaults" above; every default unchanged). `applyAll.specSnapM` (both arms) takes `applySnapshot.specSnapM`'s
+  trailing `CIPc` (default `srvCIP`), `HkS` (`hookSpec`), `TMt` (`fun cl _ => metaTMR cl`), `tag0` (`none`), `RtC` (`fun _
+  _ _ => True`) and passes them to it: the old generation (`isServerM`, the snapshot path's rows `srvSnapOwn`/`srvSnapOwnL
+  (some L)`) at `TMt cl tag0`, the meta-snapshot clause and the post (`isServerM`, the rows) at `TMt cl (some (uint.nat
+  j))`. Two pre conjuncts: `ciRaiseKit (CIPc cl γ.reg γ.dn) γn rtm` (`SetRaftTerm` at `CIPc`, through
+  `wp_ci_setRaftTermP`, as `specBatch`'s, Amendment C3) and `□ RtC cl j (rtMax rtm rt)` (the mirror after it,
+  `applySnapshot.specSnapM`'s certificate). The merge branch reads the installed generation, `TMt cl (some j)`, only
+  through `mergedCreate_window`, already generic with D1b step 1's laws: the proofs (`wp_proofSnapM`,
+  `wp_proofSnapCrash`) take `hCP : ∀ cl …, CIPc cl … ⊢ srvCIP cl …`, `hFz : ∀ cl tag, tmFreezeLaw cl (TMt cl tag) (CIPc
+  cl)`, `hOb : ∀ cl tag, tmObsLaw cl (TMt cl tag)` as autoParams (defaults `iexact`, `tmFreezeLaw_default`,
+  `tmObsLaw_default`), `[hHkP]`, and `hASnap` at the same five; no new law. Defect found on the way: `srvSnapOwn`'s
+  backend rows `srvSnapRes` fixed the stop channels at `metaTMR cl`, and `srvSnapResL none` dropped its `TMs`; both take a
+  trailing `TMs` (default `metaTMR cl`), `srvSnapResL none` passes it (D1b item 1's pattern). `applyAll.specSnapU`
+  (`RunResL.lean`) takes the five as `specSnapM`; `run_job_snapC` (the default caller) gives the kit by `ciRaiseKit_srv`.
 
 ### 2026-12-14 · I-L · The lease-primary claim write is generic in the batch lock's data family (srvBeHookedAny hides TMs)
 

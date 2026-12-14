@@ -232,7 +232,19 @@ ticket's law), and calls `applySnapshot.specSnapM (some L)`. -/
 abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
-    (qo : Option Qp := none) : Prop :=
+    (qo : Option Qp := none)
+    -- (D1, 2026-12-14; ledger "Amendment D1 applyAll.specSnapM") `applySnapshot.specSnapM`'s five: the server's CI pair
+    -- predicate and hook predicate at its cluster, the batch-lock data family of a generation by its tag, the incoming
+    -- generation's tag, and the reloaded pair's raft-term certificate. The old generation (`isServerM`, the snapshot
+    -- path's stop channels) at `TMt cl tag0`, the meta-snapshot clause and the post at `TMt cl (some (uint.nat j))`, `j`
+    -- the snapshot's index; `SetRaftTerm` at `CIPc` through the raise kit `ciRaiseKit` (as `specBatch`'s, Amendment C3),
+    -- the certificate `□ RtC cl j` at the mirror after it. Defaults `srvCIP`, `hookSpec`, `metaTMR cl` at every tag,
+    -- `none`, `True`; the laws are on the proof theorems (`wp_proofSnapM`, `wp_proofSnapCrash`).
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
+    (tag0 : Option Nat := none)
+    (RtC : Cluster → w64 → w64 → IProp GF := fun _ _ _ => iprop(True)) : Prop :=
   match lent with
   | none =>
       ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
@@ -279,7 +291,8 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
           -- (keepfix (c) step 1) the apply thread's mirror of the raft term field
           ciRaftTerm γ.ci rtm ∗
-          isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ isServerApplyAll s γr ∗ srvMemberIDAddr s ↦□ nid ∗
+          isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl)
+            (HkS := HkS) (TMs := TMt γr.raft.raft.cl tag0) ∗ isServerApplyAll s γr ∗ srvMemberIDAddr s ↦□ nid ∗
           -- the payload (`rnApSnap`'s)
           taEntriesAddr ap ↦□ es ∗ es ↦*□ ([] : List Loc) ∗
           taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
@@ -310,7 +323,7 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
           -- `isServerApplyAll`'s two fields)
           -- (auth on: the store's invariant and snapshot clause are `srvSnapRO`'s row
           -- `authSnapKitM`); (restart S6, CP2 route (C)) at the ghost index `g`
-          srvSnapOwn s ci E γr γ g ∗
+          srvSnapOwn s ci E γr γ g (TMt γr.raft.raft.cl tag0) ∗
           -- (J8a-4's, 2026-11-01) `applySnapshot.specSnapM`'s meta reads of the backend it opens, at
           -- the apply names `γ` (`bootOk`'s `#HmetaSnap`, which `run` carries; keepfix (c), S2: `srvMetaSnap`'s
           -- text, at the lock resource `metaTMR` of the server's cluster)
@@ -319,10 +332,15 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
             backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
             backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
             ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
-              backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir' Q')) b -∗
+              backend.isBackend γB P W
+                (batchLockInv (γ.withPh π) (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')) π γB P Ir' Q')) b -∗
               metaSlot γB P b -∗
               applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
-                go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
+                go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
+          -- (D1, ledger "Amendment D1 applyAll.specSnapM") `SetRaftTerm`'s raise kit at `CIPc` (`specBatch`'s; at the
+          -- default `ciRaiseKit_srv`) and the reloaded pair's raft-term certificate at the mirror after it (default `True`)
+          ciRaiseKit (CIPc γr.raft.raft.cl γ.reg γ.dn) γn rtm ∗
+          □ RtC γr.raft.raft.cl sv.Metadata'.Index' (rtMax rtm rt) }}
         (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyAll")) (Val #ep))
           (Val #ap))
       {{ RET #();
@@ -330,7 +348,8 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
             (st' : ApplyState) (A' : List EntryModel) (cs' : Loc),
             ⌜beSucc γ E γ' E'⌝ ∗
             -- (keepfix (c) step 1) the mirror after `SetRaftTerm`
-            ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ'.ph.ls) ∗ srvApRes s γr k0 A' ∗
+            ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ'.ph.ls)
+              (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗ srvApRes s γr k0 A' ∗
             srvRLogLb γr.raft A' ∗
             epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
             epConfState ep cs' ∗ epCsAt ρ.raft γn.k0 A' cs' ∗
@@ -343,7 +362,7 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
               appliedLogAt γr sv.Metadata'.Index' x'.log ∗
               kvAppliedM γr.raft γr.kv A' x' (kvAuth γr.kv A') ∗ srvRestM E' γr k0 A') ∗
             (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q ∗
-            srvSnapOwn s ci E' γr γ' sv.Metadata'.Index' ∗
+            srvSnapOwn s ci E' γr γ' sv.Metadata'.Index' (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
             -- (AR-9, 2026-12-02) loaded (`loopOkL`: the swap's load, `snapSt`)
             ⌜loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
               A <+: A' ∧ (γr.raft.pre ++ A').length = uint.nat sv.Metadata'.Index' ∧
@@ -400,7 +419,8 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
           -- (keepfix (c) step 1) the apply thread's mirror of the raft term field
           ciRaftTerm γ.ci rtm ∗
-          isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗ isServerApplyAll s γr ∗ srvMemberIDAddr s ↦□ nid ∗
+          isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl)
+            (HkS := HkS) (TMs := TMt γr.raft.raft.cl tag0) ∗ isServerApplyAll s γr ∗ srvMemberIDAddr s ↦□ nid ∗
           -- the payload (`rnApSnap`'s)
           taEntriesAddr ap ↦□ es ∗ es ↦*□ ([] : List Loc) ∗
           taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
@@ -432,7 +452,7 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
           -- (auth on: the store's invariant and snapshot clause are `srvSnapRO`'s row
           -- `authSnapKitM`); (restart S6, CP2 route (C)) at the ghost index `g`
           -- (M6b-6) at the mode
-          srvSnapOwnL (some L) s ci E γr γ g ∗
+          srvSnapOwnL (some L) s ci E γr γ g (TMt γr.raft.raft.cl tag0) ∗
           -- (J8a-4's, 2026-11-01) `applySnapshot.specSnapM`'s meta reads of the backend it opens, at
           -- the apply names `γ` (`bootOk`'s `#HmetaSnap`, which `run` carries; keepfix (c), S2: `srvMetaSnap`'s
           -- text, at the lock resource `metaTMR` of the server's cluster)
@@ -441,10 +461,15 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
             backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
             backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
             ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
-              backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir' Q')) b -∗
+              backend.isBackend γB P W
+                (batchLockInv (γ.withPh π) (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')) π γB P Ir' Q')) b -∗
               metaSlot γB P b -∗
               applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
-                go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
+                go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
+          -- (D1, ledger "Amendment D1 applyAll.specSnapM") `SetRaftTerm`'s raise kit at `CIPc` (`specBatch`'s; at the
+          -- default `ciRaiseKit_srv`) and the reloaded pair's raft-term certificate at the mirror after it (default `True`)
+          ciRaiseKit (CIPc γr.raft.raft.cl γ.reg γ.dn) γn rtm ∗
+          □ RtC γr.raft.raft.cl sv.Metadata'.Index' (rtMax rtm rt) }}
         (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyAll")) (Val #ep))
           (Val #ap))
       {{ RET #();
@@ -452,7 +477,8 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
             (st' : ApplyState) (A' : List EntryModel) (cs' : Loc),
             ⌜beSucc γ E γ' E'⌝ ∗
             -- (keepfix (c) step 1) the mirror after `SetRaftTerm`
-            ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ'.ph.ls) ∗ srvApRes s γr k0 A' ∗
+            ciRaftTerm γ'.ci (rtMax rtm rt) ∗ monoNatAuthOwn γr.cursor 1 n ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ isServerM s γ' ci TM' E' ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ'.ph.ls)
+              (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗ srvApRes s γr k0 A' ∗
             srvRLogLb γr.raft A' ∗
             epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
             epConfState ep cs' ∗ epCsAt ρ.raft γn.k0 A' cs' ∗
@@ -465,7 +491,7 @@ abbrev EtcdServer.applyAll.specSnapM (lent : Option (SrvLent GF) := none)
               appliedLogAt γr sv.Metadata'.Index' x'.log ∗
               kvAppliedM γr.raft γr.kv A' x' (kvAuth γr.kv A') ∗ srvRestM E' γr k0 A') ∗
             (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝) ∗ rnWalTokA γn (srvRAddr s) q L.Own L.Cb L.Hn ∗
-            srvSnapOwnL (some L) s ci E' γr γ' sv.Metadata'.Index' ∗
+            srvSnapOwnL (some L) s ci E' γr γ' sv.Metadata'.Index' (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
             -- (AR-9, 2026-12-02) loaded (`loopOkL`: the swap's load, `snapSt`)
             ⌜loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
               A <+: A' ∧ (γr.raft.pre ++ A').length = uint.nat sv.Metadata'.Index' ∧
