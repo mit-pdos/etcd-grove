@@ -349,7 +349,8 @@ def snapWalkPostCrash (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))) g ∗
     -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the new backend's claim ghost, at the image's
     -- claim
-    dghostVar π0.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D) ∗
+    -- (2026-12-14, #92 7705547907) its `⅜`: the `⅛` is the writer link's claim slot's, taken at the relink
+    dghostVar π0.ck (DFrac.own apply.claimFrac38) (claimOfP d.P D) ∗
     -- (G1(a) part 2, ledger 2026-12-08) the client's half of the new backend's open-value keys' flag, at `0` (back
     -- from the loader's reader)
     backend.okOwn d'.γB 0 ∗

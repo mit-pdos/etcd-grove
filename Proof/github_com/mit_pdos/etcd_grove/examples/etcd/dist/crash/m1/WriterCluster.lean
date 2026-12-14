@@ -133,6 +133,8 @@ theorem writerCluster_close (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : 
     unfold rs
     rw [apply.restLeasesWith_comm _ (apply.restAfter_restGrantT rq true),
       restLeasesWith_lookup_other _ _ _ _ hne]
+  have hclC : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A :=
+    kvClaim_snoc_nonLP γr.kv A m (fun rq' hd' => by rw [hdec] at hd'; cases hd'; rcases hk with h | h <;> rw [h] <;> decide)
   have hw := restImg_cluster_step γr k0 A m rq ht hd hdec hk v0 v1 hnew hoff hn
   have hi : uint.Z m.index = uint.Z st.p + 1 := by
     have h1 := hpre.2.1; have h2 := hpre.2.2.1; rw [h1] at h2 ⊢; word
@@ -147,7 +149,7 @@ theorem writerCluster_close (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : 
     { st with k := m.index, pending := true }
     rfl (A ++ [m]) hc v0 v1 (fun h => hw (.inl (by rw [List.dropLast_concat] at h; exact h)))
     (fun h => hw (.inr h))) $$ [$Hinv $Hp $Hlog $Hlb $Hst $Hpr] with ⟨Hst, Hpr, %hk, #Hn, -⟩
-  imod (closeId_writer γ { st with k := m.index, pending := true } γr γw E k0 γil A m rfl hk hlen.symm hid)
+  imod (closeId_writer γ { st with k := m.index, pending := true } γr γw E k0 γil A m rfl hk hlen.symm hid hclC)
     $$ Hinv Hp Hlb Hn Hu Hst with ⟨Hst, Htok, Hu⟩
   iunfold hookDone at Hhd
   icases Hhd with ⟨%mm, Hmt, HTM, #Hreg⟩

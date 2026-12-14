@@ -100,7 +100,8 @@ theorem hookClose_writer_unchangedQ (k0 : Nat) (γil : GName) (q : Qp) (γ : App
       uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
     {c : apply.Chain} {rq : apply.IRRModel} {log : mvcc.Log} {lg : Bool} {T : List w64} {X : apply.Outcome → Prop}
     (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A)
-    (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) :
+    (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗
       (hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
@@ -130,17 +131,17 @@ theorem hookClose_writer_unchangedQ (k0 : Nat) (γil : GName) (q : Qp) (γ : App
   ihave Hfin : iprop(|={⊤}=> applyThreadQ γ q ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗ unbumpWit γw)
     $$ [Hc Hcu]
   · icases Hc with (⟨⟨Hst, -, Hu⟩, %Hok⟩ | ⟨%pend, ⟨Hst, Hw⟩, %Hok⟩)
-    · iapply (closeRestSameQ q γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
+    · iapply (closeRestSameQ q γ _ γr γw E k0 γil A m rfl hk hlen' hiI hcl) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
       ileft; iframe Hu; ipureintro; exact hid Hok
       iunfold applyThreadQ; iframe Hst Hcu
     icases Hw with (⟨%hpd, Hu⟩ | Hw)
     · subst hpd
       have Hok' : apply.closeOk c rq log lg T X log := by
         simpa only [mvcc.commitLog, ↓reduceIte] using Hok
-      iapply (closeRestSameQ q γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
+      iapply (closeRestSameQ q γ _ γr γw E k0 γil A m rfl hk hlen' hiI hcl) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
       ileft; iframe Hu; ipureintro; exact hid Hok'
       iunfold applyThreadQ; iframe Hst Hcu
-    iapply (closeRestSameQ q γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hw] [Hst Hcu]
+    iapply (closeRestSameQ q γ _ γr γw E k0 γil A m rfl hk hlen' hiI hcl) $$ Hinv Hp Hlb [Hw] [Hst Hcu]
     iright; iexact Hw
     iunfold applyThreadQ; iframe Hst Hcu
   imod Hfin with ⟨Hst, Htok, Hu⟩
@@ -210,7 +211,8 @@ theorem writerEntry_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF)
     rfl (A ++ [m]) hc v0 v1 (fun h => hw (.inl (by rw [List.dropLast_concat] at h; exact h)))
     (fun h => hw (.inr h))) $$ [$Hinv $Hp $Hlog $Hlb $Hst $Hpr] with ⟨Hst, Hpr, %hk, #Hn, -⟩
   ihave Hpr := W.restore γr k0 γ.ph.ls A m v1 $$ [$Hn $Hpr]
-  imod (closeId_writerQ q γ { st with k := m.index, pending := true } γr γw E k0 γil A m rfl hk hlen.symm hid)
+  imod (closeId_writerQ q γ { st with k := m.index, pending := true } γr γw E k0 γil A m rfl hk hlen.symm hid
+    (by rw [kvClaim_snoc, (claimStep_of_noop (Or.inr ht)).1]))
     $$ Hinv Hp Hlb Hn Hu Hst with ⟨Hst, Htok, Hu⟩
   iunfold hookDone at Hhd
   icases Hhd with ⟨%mm, Hmt, HTM, #Hreg⟩
@@ -269,6 +271,8 @@ theorem writerCluster_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp G
     unfold rs
     rw [apply.restLeasesWith_comm _ (apply.restAfter_restGrantT rq true),
       restLeasesWith_lookup_other _ _ _ _ hne]
+  have hclC : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A :=
+    kvClaim_snoc_nonLP γr.kv A m (fun rq' hd' => by rw [hdec] at hd'; cases hd'; rcases hk with h | h <;> rw [h] <;> decide)
   have hw := restImg_cluster_step γr k0 A m rq ht hd hdec hk v0 v1 hnew hoff hn
   have hi : uint.Z m.index = uint.Z st.p + 1 := by
     have h1 := hpre.2.1; have h2 := hpre.2.2.1; rw [h1] at h2 ⊢; word
@@ -285,7 +289,7 @@ theorem writerCluster_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp G
     rfl (A ++ [m]) hc v0 v1 (fun h => hw (.inl (by rw [List.dropLast_concat] at h; exact h)))
     (fun h => hw (.inr h))) $$ [$Hinv $Hp $Hlog $Hlb $Hst $Hpr] with ⟨Hst, Hpr, %hk, #Hn, -⟩
   ihave Hpr := W.restore γr k0 γ.ph.ls A m v1 $$ [$Hn $Hpr]
-  imod (closeId_writerQ q γ { st with k := m.index, pending := true } γr γw E k0 γil A m rfl hk hlen.symm hid)
+  imod (closeId_writerQ q γ { st with k := m.index, pending := true } γr γw E k0 γil A m rfl hk hlen.symm hid hclC)
     $$ Hinv Hp Hlb Hn Hu Hst with ⟨Hst, Htok, Hu⟩
   iunfold hookDone at Hhd
   icases Hhd with ⟨%mm, Hmt, HTM, #Hreg⟩
@@ -319,7 +323,8 @@ theorem hookClose_writer_unchangedOpt (k0 : Nat) (γil : GName) (qo : Option Qp)
       uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
     {c : apply.Chain} {rq : apply.IRRModel} {log : mvcc.Log} {lg : Bool} {T : List w64} {X : apply.Outcome → Prop}
     (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A)
-    (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) :
+    (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗
       (hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
@@ -331,7 +336,7 @@ theorem hookClose_writer_unchangedOpt (k0 : Nat) (γil : GName) (qo : Option Qp)
         batchLockInv γ TM ∗ (applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
           ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)) := by
   simp only [applyThreadOpt_eq_Q]
-  exact hookClose_writer_unchangedQ k0 γil (qo.getD (1 : Qp).half) γ TM γr γw E A m st ci b rt hlen hpre hiI hid
+  exact hookClose_writer_unchangedQ k0 γil (qo.getD (1 : Qp).half) γ TM γr γw E A m st ci b rt hlen hpre hiI hid hcl
 
 /-- `writerEntry_close` at `applyThreadOpt γ qo` (`writerEntry_closeQ` at `qo.getD (1/2)`). -/
 theorem writerEntry_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)

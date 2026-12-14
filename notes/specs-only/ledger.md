@@ -57128,6 +57128,63 @@ The swap must first rebind PrB as in 7687128068.
 - Reach before edits at ad753653f98. applyNoEff is reached by four axioms (leaseTimeToLive, rangeStream, Serve_dist, NewPeerHandler_dist), so leave its definition unchanged. The separate probe for uberApplier.Apply.spec, uberApplier.dispatch.spec, dispatchNoEff, Apply.specRec and NormalLinkOps had no hits from the 191 imported Perennial axioms, etcd_robust.spec, wp_proofRCoreSel, newServer_law_imageSel or restartWalk_imgSel_of_hyps. Recheck after building.
 - Storage in the live link. Keep a persistent equality of (compaction revision, lease claim) for all committed prefixes between eff and p in restLinkAt. Each skip extends it. A write or publication resets the interval to a singleton. The rest buckets still use their own earlier cutoff. Before this edit restLinkAt and writerLink occur in the three intermediate restart statements above, with no hits from etcd_robust.spec or the 191 imported axioms.
 - Verification. The 32,403-job target build passed. The dependency check found batchMetaRows in the same three intermediate restart statements and no hits in etcd_robust.spec or the 191 imported Perennial axioms. The live and default selected batch proofs have the same 41 axiom names as before. batchMetaRows_at, batchMetaRows_skip and SnapshotRow.readLocked depend only on propext, Classical.choice and Quot.sound.
+
+### 2026-12-14 · I-L, I-B · the physical lease-primary claim at the processed prefix: proposal (A) for LeasePrimary, test only (#92 7702925132, 7703052355)
+
+- **Spec**: none edited yet. New test module `m1/LpClaimHandoffTest.lean` (defs tier, unused): `lpSlot`, `lp_put_pending`,
+  `lp_close`, `lp_observer_release`.
+- **Defect**: at a LeasePrimary entry the close `Hcl` (`hookClose_srvOpt`) moves the link to `⟨i,i,i,false⟩` and returns
+  the whole `P = E.Pk d` before `ApplyLeasePrimary`'s physical put; the configuration `P ∗ link(⟨i,i,i,false⟩)` with the
+  physical claim still `c` exists, so no link at `p` lets a lock holder infer `claimOfP S = kvClaim D` (D at `p`), and a
+  lag arm created by `Hcl` cannot be refuted by the `P` it returns.
+- **Evidence**: `EtcdServer__ApplyLeasePrimary.lean` (`imod Hcl $$ HQ` before `UnsafeUpdateLeasePrimaryClaim`);
+  `applyEntryNormal`'s `hook_pre` (`Q` = `hookDone ∗ {k := i, pending := true}`, `Post` at `⟨i,i,i,false⟩`).
+- **Proposed change** (codex-1 #92 7703052355, LeasePrimary only): the batch stays pending through the put; the put uses
+  `Q`'s row (`hookDone`, `pend` withheld) and moves the row's `½`, the thread's `⅜` and a link slot's `⅛` together; the
+  close takes the thread's post-put share and gives it back; the observer at release reads the claim at `p` through the
+  slot. The parked `⅛` moves from `apply.claimHalf` into the link (`writerLink`). The LP contract is selected by
+  `dispatchKind` in `kvOwnPre(O)`; `lpOk` and `ApplyLeasePrimary.spec` take it; every other contract unchanged.
+- **Reach** (live175 `6fe95f7a7b0`, 202 axioms): `writerLink`, `restLinkAt`, `srvRest(T)`, `ApplyLeasePrimary.spec`: 0.
+  `apply.claimHalf`, `apply.lpOk`, `apply.kvOwnPre`, `apply.kvOwnPreO`/`cPreK`: 4 each (`NewPeerHandler_dist`,
+  `Serve_dist`, `rangeStream`, `leaseTimeToLive` `wp_proof`s, through `isServerReadM → srvReadFieldsAtM → srvKVInvsU →
+  srvUberOn → apply.uberKVC`). A new `apply.AEnv` field: 13. These go to coordinator-E (#84) before any edit.
+- **Decision**: approved, coordinator-E #84 7703922381 (codex-1 for the shape, 7703717656): items (1) `claimHalf` drops
+  `claimPark`, (2) `kvOwnPre`/`kvOwnPreO` carry the LP contract, (3) `lpOk` takes it; conditions: a `PolClos` pre/post split
+  on the four axioms shows the changed definitions only in preconditions; the producer (`srv_uber_kit_on`/`member_boot_dist`)
+  stays proved with baseline axioms; `etcd_robust.spec`'s closure unchanged. The `AEnv` fallback is not accepted.
+- **As built** (p2-claim): `claimNum`/`claimOfP` moved unchanged to `etcdserver/ClaimNum.lean` (with `claimPutS`, new);
+  `claimFrac38` moved to `apply/Chain.lean`; new `apply.lpCl` (the accessor on `Q`: under the lock at `st`, from the
+  thread's `⅜` at `c`, `claimOfP st.S = c`, the hook keys' half and the other `⅝`; after a put of bytes with claim `c + 1`,
+  some `Qd` whose close takes the thread's `⅜` at `c + 1` and gives back `P ∗ Post` and the share), `apply.cPreLP` (`Pre ∗
+  hookRun ∗ lpCl`), `apply.cPreKL` (the selection: `cPreLP` at `v3 ∧ LeasePrimary`, else `cPreK`); `kvOwnPre` holds
+  `cPreKL`, `bkToks` the same selection of its close; `lpOk`'s `ApplyLeasePrimary` triple takes `cPreLP`.
+- **Revised (option (P), codex-1 #92 7705547907; coordinator-E #84 7705473862: covered by 7703922381 under the same
+  conditions)**: the LP precondition is indexed by the claim `cl` the apply thread already holds (`apply.claimHalf E cl`):
+  `apply.lpCl P Q Post B ck cl` (the accessor takes the thread's `⅜` at `cl` and returns `claimOfP st.S = cl`; the
+  continuation, after the put of claim `cl + 1`, takes the hook keys and `⅜` at `cl` and returns `⅜` at `cl + 1` and the
+  close), `cPreLP`/`cPreKL`/`kvOwnPre`/`kvOwnPreO`/`bkToks`/`bkToksO` take `cl` after `Post`; `claimFrac58` and
+  `claimFrac_38_58` removed. The admin and dispatch specs (`dispatch.adminSpec`, `uberApplier.Apply.adminSpec(L)`,
+  `Apply.adminSpec(L)`, `uberAdmC`, `adminEntryOn.spec`) quantify `cl` (an admin request is never lease-primary: `cl` unused).
+- **The claim slot** (SrvLink.lean, 2026-12-14): `srvLink`'s live arm holds `lpSlotN γ nm π s`, the `⅛` of the current
+  backend's `π.ck` at `kvClaim nm.γk D` for a committed `D` ending at `s.p` (or at `s.p + 1` while pending: the LP put
+  moved it). Moves: p-preserving steps need `pending → pending` (`srvLink_IL_mono`/`_step`, `lkStep_srvLink`); a step to
+  `p + 1` (`doneBumped`, `skipId`, `closeId`/`relink`) takes `lpAdv … Rc` (the entry's claim identity, `lpAdv_id`, or a
+  share at the claim through `p + 1`, `lpAdv_share`); `srvLink_publish(_at)` takes the slot's first `⅛` at a prefix ending at
+  `p`; `srvLink_lend(Core/U)` gives back the OLD backend's slot; `srvLink_relink_restore` takes the incoming backend's. The
+  non-LP closes (`skip_done_srv*`, `closeId_srv*`, `hookClose_srv*`) take `kvClaim (A ++ [m]) = kvClaim A`.
+  Reach: `srvLink`, `lpSlotN`, `lpAdv` and the close lemmas: 0 (live175 `6fe95f7a7b0`, claim-axreach8). A record.
+- **The thread's share and the LP close** (p2-claim, 2026-12-14): the snapshot walk's post (`snapWalkPost`,
+  `snapWalkPostCrash`) and the claim-key reads (`snapObsA(R)`, `stop_obs`, generic in the fraction; `tmObsLaw` at
+  `claimFrac38`) hold the thread's `⅜` where they held the old `½`; the walk splits the new backend's `½` into the thread's
+  `⅜` and the incoming slot's `⅛` (`apply.ckHalf_split`), the old slot dropped with the old backend. The LP close: new
+  `srvLink_lpPut` (`½ + ⅜ + ⅛` joined, moved to `cl + 1`, split back; the slot to `A ++ [m]`), `lkStep_srvLink_relinkK`/
+  `closeIdK` (the step's resource returned), `closeIdLP_srvQ`, `lpCl_link` (any link; the batch token borrowed from
+  `flightInv` to rewrite `hookDone`'s family to `metaTMR`), and `NormalLinkOps.lpPut`/`lpClose` with the writer's
+  instances (`lpPut_writerOpt`, `closeIdLP_writerQ`). The publications (`NewServer`, `NewServerLent`, `NewServerR`, the
+  restart cores, `NewServerFreshCore`) split the backend's `½` into `⅜` and the slot's `⅛`. `bkToks_srv`'s premise
+  `dispatchKind ≠ leasePrimary` only at `v3`.
+  Reach (live175 `6fe95f7a7b0`, claim-axreach9, 202 axioms): `snapWalkPost`, `snapWalkPostCrash`, `NormalLinkOps`,
+  `snapObsA`, `stop_obs`: 0 (`tmObsLaw` is z4-runcaller's, an autoParam law, new since live175). A record.
 ### 2026-12-14 · I-B, I-F, I-W · W02 hard-stop pre-image: a self-contained guarded boot, case 1 without the open certificate (#92 7700686168, 7700710647)
 
 - **Spec**: new `bootstrapBackend.specHardPre` (`BootstrapBackendHard.lean`, beside `specHard`); its proof

@@ -69,6 +69,69 @@ theorem closeId_srvQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadName
       (lpAdv_id γw γ.ph γr E A m (uint.Z s.k) hlen.symm hcl))) $$ Hinv Ht [Hu] Hst
   iframe Hu Hp Hlb
 
+/-- (2026-12-14, #92 7705547907) **The lease-primary close at the server's link**: `closeId_srvQ` with the claim slot
+moved by the thread's `⅜` at the claim of `A ++ [m]` (`lpAdv_share`), given back. -/
+theorem closeIdLP_srvQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+    (A : List EntryModel) (m : EntryModel) (hp : s.pending = true) (hk : uint.Z s.k = uint.Z s.p + 1)
+    (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z s.k)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) :
+    inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
+      srvRLogLb γr.raft (A ++ [m]) -∗ unbumpWit γw -∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (kvClaim γr.kv (A ++ [m])) -∗ applyThreadQ γ q s ={⊤}=∗
+      applyThreadQ γ q { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend ∗ unbumpWit γw ∗
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (kvClaim γr.kv (A ++ [m])) := by
+  iintro #Hinv #Hp #Hlb Hu Hck Hst
+  ihave #Ht : iprop(□ (True : IProp GF)) $$ []
+  · imodintro; itrivial
+  have hL : iprop(unbumpWit γw ∗ (srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗
+        dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (kvClaim γr.kv (A ++ [m]))) ∗
+        (srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]))) ∗ consLk γ (srvLink γr.raft.raft γw) s ⊢
+      |==> (iprop(unbumpWit γw ∗ (srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗
+        dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (kvClaim γr.kv (A ++ [m])))) ∗
+        consLk γ (srvLink γr.raft.raft γw) { k := s.k, p := s.k, eff := s.k, pending := false }) := by
+    iintro H
+    imod (lkStep_srvLink_closeIdK γ γr.raft.raft γw _ _ s hk
+      (fun nm => closeIdR_of_pub γw γr E A m s.k hlen hid nm)
+      (lpAdv_share γw γ.ph γr E (A ++ [m]) apply.claimFrac38 (uint.Z s.k)
+        (by simp only [List.length_append, List.length_singleton]; push_cast; omega))) $$ H with ⟨Hu, HR, HL⟩
+    imodintro; iframe Hu HR HL
+  imod (writes_doneRQ (Rw := TRow.triv) γ q s hp (srvLink γr.raft.raft γw) _ _ hL) $$ Hinv Ht [Hu Hck] Hst
+    with ⟨Hst, Htok, Hu, -, -, Hck⟩
+  · iframe Hu Hp Hlb Hck
+  imodintro; iframe Hst Htok Hu Hck
+
+/-- (2026-12-14) **A step of the protocol's link and in-flight resources that keeps the state** (inside `consInv`, at
+the apply thread's state `s`). -/
+theorem consInv_keepQ {Rw : TRow GF} (γ : ApplyNames) (q : Qp) (s : ApplyState) (Lk : TLink GF) (R R' : IProp GF)
+    (hL : R ∗ consLk γ Lk s ∗ flightInv γ s ⊢ |==> (R' ∗ consLk γ Lk s ∗ flightInv γ s)) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ R -∗ applyThreadQ γ q s ={⊤}=∗ applyThreadQ γ q s ∗ R' := by
+  iintro #Hinv HR Hst
+  iinv Hinv with Hi Hclose
+  imod Hi with Hi
+  iunfold applyThreadQ at Hst
+  icases Hst with ⟨Hst, Hcu⟩
+  icases consInv_openQ (Lk := Lk) γ q $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases Hi with (Hi | Hfz)
+  rotate_left
+  · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
+  iunfold consInvAt at Hi
+  icases Hi with ⟨Hk, Hs, Hm, Hw, %Hmk, %Hk0, %Hw0, Hrel, Hfzt⟩
+  icombine Hst Hs gives %Heq
+  obtain ⟨_, rfl⟩ := Heq
+  imod hL $$ [$HR $HL $Hrel] with ⟨HR', HL, Hrel⟩
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt Hrel] with -
+  · inext
+    iapply consInv_close (Lk := Lk) γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL
+    ileft
+    iunfold consInvAt
+    iframe Hk Hs Hm Hw Hrel Hfzt
+    ipureintro; exact ⟨Hmk, Hk0, Hw0⟩
+  imodintro
+  iframe HR'
+  iunfold applyThreadQ
+  iframe Hst Hcu
+
 /-- `skip_done_srv` at `applyThreadOpt γ qo` (`skip_done_srvQ` at `qo.getD (1/2)`). -/
 theorem skip_done_srvOpt (qo : Option Qp) (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
     (A : List EntryModel) (m : EntryModel) (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)

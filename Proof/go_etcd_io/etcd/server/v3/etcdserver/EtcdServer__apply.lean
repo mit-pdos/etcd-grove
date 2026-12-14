@@ -241,16 +241,18 @@ theorem EntryLinkOps.srvOpt (qo : Option Qp) :
     EntryLinkOps (GF := GF) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) qo where
   move γ γr _ lw := lkMoveK_srvLink γ γr.raft.raft lw
   advance γ γr _ lw := lkStep_srvLink_advance γ γr.raft.raft lw
-  skip γ s i γr γw E _ A m hp hi hlt hlen hid _ _ _ _ _ := by
+  skip γ s i γr γw E _ A m hp hi hlt hlen hid _ ht _ _ _ := by
     iintro #Hinv #Hp - #Hlb Hst
-    iapply skip_done_srvOpt qo γ s i γr γw E A m hp hi hlt hlen hid $$ Hinv Hp Hlb Hst
-  close γ TM γr γw E _ A m st ci b rt hlen hpre hid _ _ _ s γa hm d hb f bk bk' hbk hbk' _ := by
+    iapply skip_done_srvOpt qo γ s i γr γw E A m hp hi hlt hlen hid
+      (by rw [kvClaim_snoc, (claimStep_of_noop (Or.inr ht)).1]) $$ Hinv Hp Hlb Hst
+  close γ TM γr γw E _ A m st ci b rt hlen hpre hid _ ht _ s γa hm d hb f bk bk' hbk hbk' _ := by
     iintro ⟨#Hinv, #Hp, -, #Hlb⟩
     iunfold backend.rbCloseS
     iintro %v0 %v1 %_ %_ %_ ⟨Hhd, Hst, Happ, Hrtm, Hbe, Hl, Hu, Ha, Hr⟩ Hpr Hv
     have hi : uint.Z m.index = uint.Z st.p + 1 := by
       have h1 := hpre.2.1; have h2 := hpre.2.2.1; rw [h1] at h2 ⊢; word
-    imod (closeId_srvOpt qo γ { st with k := m.index, pending := true } γr γw E A m rfl hi hlen.symm hid)
+    imod (closeId_srvOpt qo γ { st with k := m.index, pending := true } γr γw E A m rfl hi hlen.symm hid
+      (by rw [kvClaim_snoc, (claimStep_of_noop (Or.inr ht)).1]))
       $$ Hinv Hp Hlb Hu Hst with ⟨Hst, Htok, Hu⟩
     iunfold hookDone at Hhd
     icases Hhd with ⟨%mm, Hmt, HTM, #Hreg⟩

@@ -2060,12 +2060,18 @@ theorem NewServer.wp_proofFreshCore
       · iexact Hs1
       iexact Hc
     iexact Hs2
+  -- (2026-12-14, #92 7705547907) the backend's claim-key half split: `⅜` to the apply thread (`claimHalf`), `⅛` to
+  -- the link's claim slot, at the empty prefix's claim
+  ihave ⟨Hck, HckSl⟩ := apply.ckHalf_split γA.ph.ck _ $$ Hck
   imod (writerLink_publish_atQ γA (qo.getD (1 : Qp).half) TRow.triv γ ρ.lw ρ.rd ρ.rd.raft.raft.boot.length γil
       ⟨E₀.γs, ρ.rd.kv, [], W64 0, ρ.lw, ρ.lw, ρ.lw, ρ.lw⟩
       ⟨W64 0, W64 0, W64 0, false⟩ [] none HρRaft (by rw [HρRaft]) rfl (by simp))
-      $$ [HlwK HilK Hthr Hst8] with ⟨%nmP, #HpubP, %HnmP, HlhP, HubP, #HilInst, Hthr⟩
+      $$ [HlwK HilK Hthr Hst8 HckSl] with ⟨%nmP, #HpubP, %HnmP, HlhP, HubP, #HilInst, Hthr⟩
   · iframe Hcons HbtEnd HlwK HilK Hthr Hrlb
-    rw [kvModel_nil, Hlog0]; iexact Hst8
+    isplitl [Hst8]
+    · rw [kvModel_nil, Hlog0]; iexact Hst8
+    iExactEq HckSl
+    simp [srvClaimM, kvClaim, claimAfter]
   have h0T : (∅ : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) =
       srvApi.itemsOfLog ([[], []] : mvcc.Log) := GMap.ext fun _ => rfl
   ihave Hlown := (lease.leaseOwn_eq h0T) $$ Hlown

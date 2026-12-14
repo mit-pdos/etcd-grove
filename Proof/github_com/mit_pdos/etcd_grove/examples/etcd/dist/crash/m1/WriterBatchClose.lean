@@ -73,6 +73,7 @@ theorem skip_done_writer (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : Rea
         iunfold srvLatePub at Hp
         icases Hp with ⟨%nm, Hp, -⟩
         iapply srvLink_B_pub γr.raft.raft γw nm $$ [$Hp $HB])
+      (lpAdv_id γw γ.ph γr E A m (uint.Z i) hlen.symm hmeta.2)
     unfold lkStep at hS
     imod hS $$ [HL] with HL
     · iframe HP HB HL
@@ -111,7 +112,8 @@ theorem closeId_writer (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw
     (k0 : Nat) (γil : GName)
     (A : List EntryModel) (m : EntryModel) (hp : s.pending = true) (hk : uint.Z s.k = uint.Z s.p + 1)
     (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z s.k)
-    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) :
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗ monoNatLbOwn γ.ph.ls (A ++ [m]).length -∗ unbumpWit γw -∗ applyThread γ s ={⊤}=∗
       applyThread γ { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend ∗ unbumpWit γw := by
@@ -124,7 +126,8 @@ theorem closeId_writer (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw
     icases Hp with ⟨%nm, #Hp, -⟩
     icases writerLink_opened γ γr γw k0 γil s nm $$ [$Hp $HL] with ⟨HL, Hil⟩
     imod lkStep_srvLink_closeId γ γr.raft.raft γw _ s hk
-      (fun nm => closeIdR_of_pub γw γr E A m s.k hlen hid nm) $$ [Hu HL] with ⟨Hu, HL⟩
+      (fun nm => closeIdR_of_pub γw γr E A m s.k hlen hid nm)
+      (lpAdv_id γw γ.ph γr E A m (uint.Z s.k) hlen.symm hcl) $$ [Hu HL] with ⟨Hu, HL⟩
     · iframe Hu HP HB HL
     have hc : uint.Z γr.raft.ai0 + (A ++ [m]).length = uint.Z s.k := by simp; omega
     ihave #Hreach : ilReach γr (uint.Z s.k) $$ []
@@ -232,7 +235,8 @@ theorem closeRestSame (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw 
     (k0 : Nat) (γil : GName)
     (A : List EntryModel) (m : EntryModel) (hp : s.pending = true) (hk : uint.Z s.k = uint.Z s.p + 1)
     (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z s.k)
-    (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A) :
+    (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A)
+    (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗
       ((unbumpWit γw ∗ ⌜kvModel γr.kv (A ++ [m]) = kvModel γr.kv A⌝) ∨ bumpWit γw) -∗
@@ -252,8 +256,12 @@ theorem closeRestSame (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw 
     · icases Hu with (⟨Hu, %hid⟩ | Hw)
       · iapply lkStep_srvLink_closeId γ γr.raft.raft γw _ s hk
           (fun nm => closeIdR_of_pub γw γr E A m s.k hlen hid nm)
+          (lpAdv_id γw γ.ph γr E A m (uint.Z s.k) hlen.symm hcl)
         iframe Hu HP HB HL
-      iapply lkStep_srvLink_doneBumped γ γr.raft.raft γw s hk hp $$ [$Hw $HL]
+      imod (lkStep_srvLink_doneBumped γ γr.raft.raft γw s hk hp _
+          (lpAdv_id γw γ.ph γr E A m (uint.Z s.k) hlen.symm hcl)) $$ [Hw HL] with ⟨⟨Hu, -⟩, HL⟩
+      · iframe Hw HP HB HL
+      imodintro; iframe Hu HL
     imod Hstep with ⟨Hu, HL⟩
     have hc : uint.Z γr.raft.ai0 + (A ++ [m]).length = uint.Z s.k := by simp; omega
     ihave #Hreach : ilReach γr (uint.Z s.k) $$ []
@@ -288,7 +296,8 @@ theorem hookClose_writer_unchanged (k0 : Nat) (γil : GName) (γ : ApplyNames) (
       uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
     {c : apply.Chain} {rq : apply.IRRModel} {log : mvcc.Log} {lg : Bool} {T : List w64} {X : apply.Outcome → Prop}
     (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A)
-    (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) :
+    (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗
       (hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
@@ -318,17 +327,17 @@ theorem hookClose_writer_unchanged (k0 : Nat) (γil : GName) (γ : ApplyNames) (
   ihave Hfin : iprop(|={⊤}=> applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗ unbumpWit γw)
     $$ [Hc Hcu]
   · icases Hc with (⟨⟨Hst, -, Hu⟩, %Hok⟩ | ⟨%pend, ⟨Hst, Hw⟩, %Hok⟩)
-    · iapply (closeRestSame γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
+    · iapply (closeRestSame γ _ γr γw E k0 γil A m rfl hk hlen' hiI hcl) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
       ileft; iframe Hu; ipureintro; exact hid Hok
       iunfold applyThread; iframe Hst Hcu
     icases Hw with (⟨%hpd, Hu⟩ | Hw)
     · subst hpd
       have Hok' : apply.closeOk c rq log lg T X log := by
         simpa only [mvcc.commitLog, ↓reduceIte] using Hok
-      iapply (closeRestSame γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
+      iapply (closeRestSame γ _ γr γw E k0 γil A m rfl hk hlen' hiI hcl) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
       ileft; iframe Hu; ipureintro; exact hid Hok'
       iunfold applyThread; iframe Hst Hcu
-    iapply (closeRestSame γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hw] [Hst Hcu]
+    iapply (closeRestSame γ _ γr γw E k0 γil A m rfl hk hlen' hiI hcl) $$ Hinv Hp Hlb [Hw] [Hst Hcu]
     iright; iexact Hw
     iunfold applyThread; iframe Hst Hcu
   imod Hfin with ⟨Hst, Htok, Hu⟩

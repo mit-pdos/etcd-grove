@@ -260,22 +260,26 @@ theorem writerLink_done (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 :
 reach and counter bound, returning the unbumped witness and batch token. -/
 theorem srvPr_doneBumped (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb γw : GName)
     (s : ApplyState) (hp : s.pending = true) (c : Nat)
-    (hk : uint.Z s.k = uint.Z s.p + 1) (hc : uint.Z γr.raft.ai0 + c = uint.Z s.k) :
+    (hk : uint.Z s.k = uint.Z s.p + 1) (hc : uint.Z γr.raft.ai0 + c = uint.Z s.k)
+    -- (2026-12-14) the claim slot's move to `k`, from `Rc`
+    (Rc : IProp GF) (hcR : lpAdv γr.raft.raft γw γ.ph (uint.Z s.k) Rc) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γb)) ∗
-    applyThread γ s ∗ bumpWit γw ∗ dghostVar γb DFrac.discard true ∗ monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k) ⊢
+    applyThread γ s ∗ bumpWit γw ∗ dghostVar γb DFrac.discard true ∗ monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k) ∗ Rc ⊢
     |={⊤}=> applyThread γ ⟨s.k,s.k,s.k,false⟩ ∗ token γ.pend ∗ unbumpWit γw := by
   have hB : unbumpWit (GF := GF) γw ∗ (srvLink γr.raft.raft γw).B ⊢ iprop(False) := by
     unfold unbumpWit
     iintro ⟨⟨%nm, #Hp, -⟩, HB⟩
     iapply srvLink_B_pub γr.raft.raft γw nm $$ [$Hp $HB]
-  iintro ⟨#Hinv, Hst, Hw, #Hb, #Hlb, #Hreach⟩
+  iintro ⟨#Hinv, Hst, Hw, #Hb, #Hlb, #Hreach, HRc⟩
   ihave #Ht : iprop(□ (True : IProp GF)) $$ []
   · imodintro; itrivial
-  iapply (writes_doneR (Rw := TRow.triv) γ s hp (writerLink (srvLink γr.raft.raft γw) γr k0 γb)
-    (iprop(bumpWit γw ∗ dghostVar γb DFrac.discard true ∗ monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k)))
-    (unbumpWit γw) (writerLink_done γ (srvLink γr.raft.raft γw) γr k0 γb s c hk hc _ _
-       (lkStep_srvLink_doneBumped γ γr.raft.raft γw s hk hp) hB)) $$ Hinv Ht [Hw] Hst
-  iframe Hw Hb Hlb Hreach
+  imod (writes_doneR (Rw := TRow.triv) γ s hp (writerLink (srvLink γr.raft.raft γw) γr k0 γb)
+    (iprop((bumpWit γw ∗ Rc) ∗ dghostVar γb DFrac.discard true ∗ monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k)))
+    iprop(unbumpWit γw ∗ Rc) (writerLink_done γ (srvLink γr.raft.raft γw) γr k0 γb s c hk hc _ _
+       (lkStep_srvLink_doneBumped γ γr.raft.raft γw s hk hp Rc hcR)
+       (by iintro ⟨⟨Hu, -⟩, HB⟩; iapply hB $$ [$Hu $HB]))) $$ Hinv Ht [Hw HRc] Hst with ⟨Hst, Htok, Hu, -⟩
+  · iframe Hw HRc Hb Hlb Hreach
+  imodintro; iframe Hst Htok Hu
 
 /-- I-L. The final write of a bumped entry followed by the actual server
 close. The lower bound consumed by the close comes from the write. -/
@@ -284,17 +288,18 @@ theorem srvPr_write_doneBumped (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (�
     (C : List EntryModel) (hC : uint.Z γr.raft.ai0 + C.length = uint.Z s.p + 1)
     (v0 v1 : GMap GoString backend.BktData)
     (hW : restImg γr k0 C.dropLast v0 → restImg γr k0 C v1)
-    (hW' : restImg γr k0 C v0 → restImg γr k0 C v1) :
+    (hW' : restImg γr k0 C v0 → restImg γr k0 C v1)
+    (Rc : IProp GF) (hcR : lpAdv γr.raft.raft γw γ.ph (uint.Z s.p + 1) Rc) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γb)) ∗
       dghostVar γb DFrac.discard true ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft C ∗
-      applyThread γ s ∗ srvPr γr k0 γ.ph.ls v0 ∗ bumpWit γw ⊢
+      applyThread γ s ∗ srvPr γr k0 γ.ph.ls v0 ∗ bumpWit γw ∗ Rc ⊢
     |={⊤}=> applyThread γ ⟨s.k, s.k, s.k, false⟩ ∗ token γ.pend ∗ unbumpWit γw ∗
       srvPr γr k0 γ.ph.ls v1 := by
-  iintro ⟨#Hinv, #Hb, #Hlog, #HC, Hst, Hpr, Hw⟩
+  iintro ⟨#Hinv, #Hb, #Hlog, #HC, Hst, Hpr, Hw, HRc⟩
   imod srvPr_write (Rw := TRow.triv) γ (srvLink γr.raft.raft γw) γr k0 γb s hp C hC v0 v1 hW hW'
     $$ [$Hinv $Hb $Hlog $HC $Hst $Hpr] with ⟨Hst, Hpr, %hk, #Hlb, #Hr⟩
-  imod srvPr_doneBumped γ γr k0 γb γw s hp C.length hk (hC.trans hk.symm)
-    $$ [$Hinv $Hst $Hw $Hb $Hlb $Hr] with ⟨Hst, Htok, Hu⟩
+  imod srvPr_doneBumped γ γr k0 γb γw s hp C.length hk (hC.trans hk.symm) Rc (by rw [hk]; exact hcR)
+    $$ [$Hinv $Hst $Hw $Hb $Hlb $Hr $HRc] with ⟨Hst, Htok, Hu⟩
   imodintro
   iframe Hst Htok Hu Hpr
 
