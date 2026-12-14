@@ -145,6 +145,7 @@ theorem commit35_open_initialized (Hp : mvcc.api.persistent.law (GF := GF))
   rw [show pendingKB (GF := GF) c γc γb ρ r γ π q = pendingKB c γc γb ρ r γ π0 q from rfl] at law
   ihave #Hlaw := law $$ [$HL $Hb $Hi]
   iunfold cmtLastLawR at Hlaw
+  iapply cmtLastLawRLC_of_cmtLastLawR
   iunfold cmtLastLawR
   iintro !> %Dl %Dn %S %X HK Hlast Ho Hpr #Hhook
   icases Hpr with ⟨%A, #HA, Hn, %hI⟩

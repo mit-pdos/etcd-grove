@@ -184,6 +184,7 @@ theorem openCertBR_bootOpenLawRF_fam (c : DataNU) (L : GooseLocalGS GF) (γb : G
     isplitl [HL0]
     · iexact HL0
     iintro !> -
+    iapply cmtLastLawRLC_of_cmtLastLawR
     iExactEq Hlaw; rfl
   iintro !> %γB Hls
   have hmi : metaIdx D = π0.m0.1 := metaIdx_of_metaIs hm
@@ -435,6 +436,7 @@ theorem openCertBRSel_bootOpenLawRP
       (openSeedPr γr k0 π0 γB) (srvHk γr k0 (uint.nat π0.m0.1) bk.P)
       (writerLink L0 γr k0 γl) q path hns' $$ [$Hinv' $Hlaw0']
     rw [← hbkP]
+    iapply cmtLastLawRLC_of_cmtLastLawR
     iExactEq Hlaw1; rfl
   · iintro !> %γB Hls
     have hmi : metaIdx D = π0.m0.1 := metaIdx_of_metaIs hm

@@ -172,6 +172,7 @@ theorem openCertB_bootOpenLawSel
     ihave #Hlaw1 := writer_pending_commit c γc g.γb ρ r γA (futPhys π0 γB) bk hP' (Ir γB) (Q γB)
       (openSeedPr γr k0 π0 γB) (fun S => iprop(□ Hk γB S)) Lk q path hns' $$ [$Hinv' $Hlaw0']
     rw [← hbkP]
+    iapply cmtLastLawRLC_of_cmtLastLawR
     iExactEq Hlaw1; rfl
   iintro !> %γB Hls
   have hz : uint.nat π0.m0.1 = 0 := by
@@ -335,6 +336,7 @@ theorem openCertBSel_bootOpenLawSel
     ihave #Hlaw1 := writer_pending_commit c γc g.γb ρ r γA (futPhys π0 γB) bk hP' (Ir γB) (Q γB)
       (openSeedPr γr k0 π0 γB) (srvHk γr k0 (uint.nat π0.m0.1) bk.P) Lk q path hns' $$ [$Hinv' $Hlaw0']
     rw [← hbkP]
+    iapply cmtLastLawRLC_of_cmtLastLawR
     iExactEq Hlaw1; rfl
   iintro !> %γB Hls
   have hz : uint.nat π0.m0.1 = 0 := by
@@ -1255,6 +1257,7 @@ theorem openCertBSelG_bootOpenLawSel
       (fun S => iprop(srvHk γr k0 (uint.nat π0.m0.1) bk.P S ∗ beforeRelease 2 g.γb S))
       (writerLink (gatedLink 2 g.γb (srvLink γr.raft.raft lw)) γr k0 γl) q path hns' $$ [$Hinv' $Hlaw0']
     rw [← hbkP]
+    iapply cmtLastLawRLC_of_cmtLastLawR
     iExactEq Hlaw1; rfl
   iintro !> %γB Hls
   have hz : uint.nat π0.m0.1 = 0 := by
@@ -2149,6 +2152,7 @@ theorem openCertBSelGFreshRt_bootOpenLawSel
       (fun _ => inferInstance)
       (writerLink (gatedLink 2 g.γb (srvLink γr.raft.raft lw)) γr k0 γl) q path hns' $$ [$Hinv' $Hlaw0']
     rw [← hbkP]
+    iapply cmtLastLawRLC_of_cmtLastLawR
     iExactEq Hlaw1; rfl
   iintro !> %γB Hls
   have hz : uint.nat π0.m0.1 = 0 := by
