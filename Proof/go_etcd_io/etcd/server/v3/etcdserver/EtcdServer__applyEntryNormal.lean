@@ -399,12 +399,12 @@ local macro "hook_preLP" X:term:max bl:term:max hbl:term:max : tactic => `(tacti
   have hnwL : kvClaim γr.kv A + W64 1 ≠ kvClaim γr.kv A := by
     intro h; have := congrArg (fun x : w64 => uint.Z x) h; simp only at this; word
   icases srvBeOwnLent_poolQ s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hpl, Hrt, HlhB, HubB, Hq, Hbo⟩
-  ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lend s γ ci TM E ρ γr dB Hd (CIP := CIPc γr.raft.raft.cl) (HkS := HkSp) $$ HsrvL Hgr Hq
+  ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lend s γ ci TM E ρ γr dB Hd (CIP := CIPc γr.raft.raft.cl) (HkS := HkSp) (TMs := TMsc γr.raft.raft.cl) $$ HsrvL Hgr Hq
   imod srvNxT_entryOpt qo γ st γr ρ.lw E A m hiA hpre.2.1 hpre.2.2.1 $$ Hinv Hlp HAm HlhB Hst with ⟨HlhB, Hst, #HnxT⟩
   ihave #HnxE : iprop(□ E.NxT (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1) $$ []
   · rw [srvEnvOk_nxT HEo]; simp only [ReqNames.raft, Hrd]; rw [← hKm]; imodintro; iexact HnxT
   ihave Hwt := srvWT_at E dB Hd $$ Hwt
-  ihave #HbhB : srvBeHooked s γ ci γr.raft.raft.cl E $$ []
+  ihave #HbhB : srvBeHooked s γ ci γr.raft.raft.cl E (TMs := TMsc γr.raft.raft.cl) $$ []
   · icases Halm with ⟨-, #Hbh, -⟩; iexact Hbh
   iunfold srvBeHooked at HbhB
   icases HbhB with ⟨%Bh, %bhh, %lghh, %gxh, %Hbhp, -⟩
@@ -412,7 +412,7 @@ local macro "hook_preLP" X:term:max bl:term:max hbl:term:max : tactic => `(tacti
   have hBh : Bh = dB := (srvBkTie_inj dB Bh (Hd.symm.trans HtieB)).symm
   subst Bh
   have hTMe : batchLockInv (GF := GF) γ TM =
-      batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True))) :=
+      batchLockInv γ (TMsc γr.raft.raft.cl γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True))) :=
     (congrFun HEP dB).symm.trans hPkB
   ihave Hhk := bkToks_srvLP (BLf := $bl) (hl := hl.1) (Ch := srvApi.srvChan γ ρ.lw) (c := x.chain) (rq := rq) (log := x.log)
     (cl := kvClaim γr.kv A) true E dB Hd
@@ -433,10 +433,10 @@ local macro "hook_preLP" X:term:max bl:term:max hbl:term:max : tactic => `(tacti
         (fun hr => ⟨hbn, hbP, hbt dB Hd, $hbl hr⟩))
       iapply (hCIK.1 _ _ _ _ _ _); rw [← HEf]; iexact Hhook
     · rw [HEP, hγckB]
-      iapply (lpCl_link qo γ TM (srvLink γr.raft.raft ρ.lw) ρ.lw m st ci b rt dB γr.raft.raft.cl (kvClaim γr.kv A) hTMe hKB
+      iapply (lpCl_link qo γ TM (srvLink γr.raft.raft ρ.lw) ρ.lw m st ci b rt dB (TMsc γr.raft.raft.cl) iprop(True) (hTMc γr.raft.raft.cl) (kvClaim γr.kv A) hTMe hKB
         iprop(inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft ρ.lw)) ∗ srvLatePub ρ.lw γr E ∗
           srvRLogLb γr.raft (A ++ [m]))
-        (by iintro ⟨#H, -, -⟩; iexact H)
+        (by iintro ⟨#H, -, -⟩; iexact H) (by iintro -; imodintro; itrivial)
         (lpPut_srvOpt qo γ γr ρ.lw E A m st (kvClaim γr.kv A) (by have h1 := hpre.2.1; have h2 := hpre.2.2.1; have h3 := hiA; rw [h1] at h2 h3; word) hcSL hnwL)
         (lpClose_srvOpt qo γ γr ρ.lw E A m st (kvClaim γr.kv A) hiA hpre (hidE (by rw [hkeepM])) hcSL))
       iframe Hinv Hlp HAm
@@ -451,12 +451,12 @@ local macro "hook_preGLP" X:term:max bl:term:max hbl:term:max : tactic => `(tact
   have hnwL : kvClaim γr.kv A + W64 1 ≠ kvClaim γr.kv A := by
     intro h; have := congrArg (fun x : w64 => uint.Z x) h; simp only at this; word
   icases srvBeOwnLent_poolQ s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hpl, Hrt, HlhB, HubB, Hq, Hbo⟩
-  ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lend s γ ci TM E ρ γr dB Hd (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl) (HkS := HkSp) $$ HsrvL Hgr Hq
+  ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lend s γ ci TM E ρ γr dB Hd (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl) (HkS := HkSp) (TMs := TMsc γr.raft.raft.cl) $$ HsrvL Hgr Hq
   imod nops.nxT γ st γr ρ.lw E k0 A m hiA hpre.2.1 hpre.2.2.1 $$ Hinv Hlp HAm HlhB Hst with ⟨HlhB, Hst, #HnxT⟩
   ihave #HnxE : iprop(□ E.NxT (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1) $$ []
   · rw [srvEnvOk_nxT HEo]; simp only [ReqNames.raft, Hrd]; rw [← hKm]; imodintro; iexact HnxT
   ihave Hwt := srvWT_at E dB Hd $$ Hwt
-  ihave #HbhB : srvBeHooked s γ ci γr.raft.raft.cl E (PrW := prs γr k0 γ.ph.ls) $$ []
+  ihave #HbhB : srvBeHooked s γ ci γr.raft.raft.cl E (PrW := prs γr k0 γ.ph.ls) (TMs := TMsc γr.raft.raft.cl) $$ []
   · icases Halm with ⟨-, #Hbh, -⟩; iexact Hbh
   iunfold srvBeHooked at HbhB
   icases HbhB with ⟨%Bh, %bhh, %lghh, %gxh, %Hbhp, -⟩
@@ -464,7 +464,7 @@ local macro "hook_preGLP" X:term:max bl:term:max hbl:term:max : tactic => `(tact
   have hBh : Bh = dB := (srvBkTie_inj dB Bh (Hd.symm.trans HtieB)).symm
   subst Bh
   have hTMe : batchLockInv (GF := GF) γ TM =
-      batchLockInv γ (metaTMR γr.raft.raft.cl γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True))) :=
+      batchLockInv γ (TMsc γr.raft.raft.cl γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True))) :=
     (congrFun HEP dB).symm.trans hPkB
   ihave Hhk := bkToks_srvLP (BLf := $bl) (hl := hl.1) (Ch := srvApi.srvChan γ ρ.lw) (c := x.chain) (rq := rq) (log := x.log)
     (cl := kvClaim γr.kv A) true E dB Hd
@@ -485,10 +485,10 @@ local macro "hook_preGLP" X:term:max bl:term:max hbl:term:max : tactic => `(tact
         (fun hr => ⟨hbn, hbP, hbt dB Hd, $hbl hr⟩))
       iapply (hCIK.1 _ _ _ _ _ _); rw [← HEf]; iexact Hhook
     · rw [HEP, hγckB]
-      iapply (lpCl_link qo γ TM (links γr k0 ρ.lw) ρ.lw m st ci b rt dB γr.raft.raft.cl (kvClaim γr.kv A) hTMe hKB
+      iapply (lpCl_link qo γ TM (links γr k0 ρ.lw) ρ.lw m st ci b rt dB (TMsc γr.raft.raft.cl) iprop(True) (hTMc γr.raft.raft.cl) (kvClaim γr.kv A) hTMe hKB
         iprop(inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 ρ.lw)) ∗ srvLatePub ρ.lw γr E ∗
           srvRLogLb γr.raft (A ++ [m]))
-        (by iintro ⟨#H, -, -⟩; iexact H)
+        (by iintro ⟨#H, -, -⟩; iexact H) (by iintro -; imodintro; itrivial)
         (nops.lpPut γ γr ρ.lw E k0 A m st (kvClaim γr.kv A) (by have h1 := hpre.2.1; have h2 := hpre.2.2.1; have h3 := hiA; rw [h1] at h2 h3; word) hcSL hnwL)
         (nops.lpClose γ γr ρ.lw E k0 A m st (kvClaim γr.kv A) hiA hpre HKr (hidE (by rw [hkeepM])) hcSL))
       iframe Hinv Hlp HAm
@@ -604,7 +604,8 @@ local macro "tail_on" sa':term:max lt':term:max hidS:term:max : tactic => `(tact
     icases Hout with (⟨Hst, Happ, Hrtm, Hbe, Hlh, Hub⟩ | ⟨⟨Hst, Happ, Hrtm, Hbe, Hlh, -, -, Hub⟩, %Hne⟩)
     · imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; left; rfl
     · imod skip_done_srvOpt qo γ st m.index γr ρ.lw E A m Hp hi hlt hiA.symm $hidS
-        (kvClaim_snoc_nonLP γr.kv A m (fun rq' hd' => by rw [hdec] at hd'; cases hd'; exact Hne.1)) $$ Hinv Hlp HAm Hst with Hst
+        (by first | exact hclE | exact (kvClaim_snoc_nonLP γr.kv A m (fun rq' hd' => by rw [hdec] at hd'; cases hd'; exact Hne.1)))
+        $$ Hinv Hlp HAm Hst with Hst
       imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; right; rfl
   imod Hj with ⟨%st1, Hst, Happ, Hrtm, Hbe, Hlh, Hub, %hst1⟩
   ihave ⟨Hgr, Hq⟩ := Hlrb $$ Hlro
@@ -884,7 +885,7 @@ theorem bkToks_srv {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (v
   isplitr [Hc]
   · iunfold srvBkTie; ipureintro; rfl
   cases v3
-  · iexact Hc
+  · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
   rw [if_neg (hnl rfl)]
   iexact Hc
 
@@ -937,6 +938,7 @@ theorem hookDone_convQ (γ : ApplyNames) (q : Qp) (s : ApplyState) (hp : s.pendi
     · iexists mm'; iframe Hmt HTM Hreg Hwd
     iunfold flightInv
     rw [hp]
+    dsimp only
     iframe Htok Hpure)) $$ Hinv Hd Hst
 
 set_option maxHeartbeats 1000000 in
@@ -947,12 +949,12 @@ the link's `hput` moves the claim ghost (the row's `½`, the thread's `⅜` and 
 rebuilt at the put's bytes, and `hclose` closes the entry with the thread's `⅜`. -/
 theorem lpCl_link (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (Lk : TLink GF) (γw : GName)
     (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
-    (dB : mvcc.KBReal) (cl : Cluster) (c : w64)
+    (dB : mvcc.KBReal) (TMs : TMFam GF) (R : IProp GF) (hTMc : tmClaimLaw (GF := GF) TMs R) (c : w64)
     (hTMe : batchLockInv (GF := GF) γ TM =
-      batchLockInv γ (metaTMR cl γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True))))
+      batchLockInv γ (TMs γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True))))
     (hK : ciKeys dB.P)
     (Ctx : IProp GF) [Persistent Ctx]
-    (hinv : Ctx ⊢ inv applyN (consInv (GF := GF) γ TRow.triv Lk))
+    (hinv : Ctx ⊢ inv applyN (consInv (GF := GF) γ TRow.triv Lk)) (hR : Ctx ⊢ □ R)
     (hput : Ctx ⊢ lendHalf γw false -∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c -∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c -∗
       applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
@@ -981,9 +983,10 @@ theorem lpCl_link (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) 
   · rw [applyThreadOpt_eq_Q]; iexact Hst
   ihave #HT : iprop(True : IProp GF) $$ []
   · itrivial
-  icases (metaTMR_claimLaw (GF := GF) cl γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True)) hK dB.be stB mm)
+  ihave #HR := hR $$ Hc
+  icases (hTMc γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True)) hK dB.be stB mm)
     $$ [Hlk HTM] with ⟨Hlk, Hhk, %Hmm, HLck, Hrep⟩
-  · iframe Hlk HTM; imodintro; itrivial
+  · iframe Hlk HTM; iexact HR
   iunfold metaCk at HLck
   ihave %e := dghostVar_agree _ _ _ _ _ $$ HLck H38
   imodintro
@@ -1004,7 +1007,7 @@ theorem lpCl_link (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) 
   imodintro
   iframe H38
   iexists iprop(ghostVar γ.mt (1 : Qp).half mm.1 ∗
-    metaTMR cl γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True)) mm ∗ applyRegdF γ ∗
+    TMs γ.ph dB.γB dB.P iprop(True) (fun _ => iprop(True)) mm ∗ applyRegdF γ ∗
     (⌜mm.2 = γ.m0.2⌝ ∨ wrDone γ) ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
     ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
   isplitl [Hmt HTM Hreg Hwd Hst Happ Hrtm Hbe Hl Hu]
@@ -1034,14 +1037,14 @@ theorem lpPut_srvOpt (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γw :
   rw [applyThreadOpt_eq_Q]
   imod (consInv_keepQ γ (qo.getD (1 : Qp).half) { st with k := m.index, pending := true } (srvLink γr.raft.raft γw)
     iprop(lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c ∗
-      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c)
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c ∗ srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]))
     iprop(lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1)) (by
-      iintro ⟨⟨Hl, H1, H2⟩, HL, Hrel⟩
+      iintro ⟨⟨Hl, H1, H2, #Hp, #Hb⟩, HL, Hrel⟩
       imod (srvLink_lpPut γ γw γr E { st with k := m.index, pending := true } A m c rfl hpA hcS hnw)
         $$ [$Hp $Hb $Hl $H1 $H2 $HL] with ⟨Hl, H1, H2, HL⟩
       imodintro; iframe Hl H1 H2 HL Hrel)) $$ Hinv [Hl H1 H2] Hst with ⟨Hst, Hl, H1, H2⟩
-  · iframe Hl H1 H2
+  · iframe Hl H1 H2 Hp Hb
   imodintro; iframe Hst Hl H1 H2
 
 /-- (2026-12-14) `lpCl_link`'s close at the server's link (`closeIdLP_srvQ`). -/
@@ -1884,7 +1887,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
     (HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
-    (hCIK : ciKitOk (qo.getD (1 : Qp).half) CIPc Tripc HkSp := by exact ciKitOk_default _) :
+    (hCIK : ciKitOk (qo.getD (1 : Qp).half) CIPc Tripc HkSp := by exact ciKitOk_default _)
+    -- (2026-12-14, #92 7705547907) the data family's claim-write law, for the lease-primary close (`lpCl_link`)
+    (hTMc : ∀ cl, tmClaimLaw (GF := GF) (TMsc cl) := by exact fun cl => metaTMR_claimLaw cl) :
     EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (qo := qo) (CIPc := CIPc) (Tripc := Tripc) (HkS := HkSp) (TMsc := TMsc) := by
   have hA := apply.Apply.spec_rec hA0 hUb
   have hK := apply.Apply.wp_kvL hA0
@@ -3934,7 +3939,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
     (HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
-    (hCIK : ciKitOk (qo.getD (1 : Qp).half) CIPc Tripc HkSp := by exact ciKitOk_default _) :
+    (hCIK : ciKitOk (qo.getD (1 : Qp).half) CIPc Tripc HkSp := by exact ciKitOk_default _)
+    -- (2026-12-14, #92 7705547907) the data family's claim-write law, for the lease-primary close (`lpCl_link`)
+    (hTMc : ∀ cl, tmClaimLaw (GF := GF) (TMsc cl) := by exact fun cl => metaTMR_claimLaw cl) :
     EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc) := by
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt0 hbt hP hFm
   obtain ⟨hlm0, hau0⟩ := hP
@@ -5147,9 +5154,11 @@ theorem EtcdServer.applyEntryNormal.wp_proof [ExtSemantics clockExt] [ClockSemOk
     (HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
-    (hCIK : ciKitOk (qo.getD (1 : Qp).half) CIPc Tripc HkSp := by exact ciKitOk_default _) :
+    (hCIK : ciKitOk (qo.getD (1 : Qp).half) CIPc Tripc HkSp := by exact ciKitOk_default _)
+    -- (2026-12-14, #92 7705547907) the data family's claim-write law, for the lease-primary close (`lpCl_link`)
+    (hTMc : ∀ cl, tmClaimLaw (GF := GF) (TMsc cl) := by exact fun cl => metaTMR_claimLaw cl) :
     EtcdServer.applyEntryNormal.spec (GF := GF) (hG := hG) qo CIPc Tripc HkSp (TMsc := TMsc) := by
-  have hOn := EtcdServer.applyEntryNormal.wp_proofOn hGI hGT hC hS hN hL hE hA0 hUb hIs hAG hLg hZS hZI hZE hHB hW hGA hMID hPers hReach qo CIPc Tripc HkSp (TMsc := TMsc) (hCIK := hCIK)
+  have hOn := EtcdServer.applyEntryNormal.wp_proofOn hGI hGT hC hS hN hL hE hA0 hUb hIs hAG hLg hZS hZI hZE hHB hW hGA hMID hPers hReach qo CIPc Tripc HkSp (TMsc := TMsc) (hCIK := hCIK) (hTMc := hTMc)
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A sa A₀ r rt hany hrt0 hbt
   cases hm : E.authMode with
   | any => exact absurd hm hany

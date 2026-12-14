@@ -100,10 +100,10 @@ theorem lpPut_writerOpt (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γ
   rw [applyThreadOpt_eq_Q]
   imod (consInv_keepQ γ (qo.getD (1 : Qp).half) { st with k := m.index, pending := true } (writerLink (srvLink γr.raft.raft γw) γr k0 γil)
     iprop(lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c ∗
-      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c)
+      dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c ∗ srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]))
     iprop(lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1)) (by
-      iintro ⟨⟨Hl, H1, H2⟩, HL, Hrel⟩
+      iintro ⟨⟨Hl, H1, H2, #Hp, #Hb⟩, HL, Hrel⟩
       ihave #Hq := Hp
       iunfold srvLatePub at Hq
       icases Hq with ⟨%nm, #Hn, -⟩
@@ -112,7 +112,7 @@ theorem lpPut_writerOpt (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γ
         $$ [$Hp $Hb $Hl $H1 $H2 $HL] with ⟨Hl, H1, H2, HL⟩
       ihave HL := writerLink_close_opened γ γr γw k0 γil _ nm $$ [$Hn $HL $Hil]
       imodintro; iframe Hl H1 H2 HL Hrel)) $$ Hinv [Hl H1 H2] Hst with ⟨Hst, Hl, H1, H2⟩
-  · iframe Hl H1 H2
+  · iframe Hl H1 H2 Hp Hb
   imodintro; iframe Hst Hl H1 H2
 
 /-- (2026-12-14, #92 7705547907) **A lease-primary entry's close at the installed writer's link**, the thread's `⅜`

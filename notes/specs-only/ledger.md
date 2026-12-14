@@ -57173,6 +57173,18 @@ The swap must first rebind PrB as in 7687128068.
   `p`; `srvLink_lend(Core/U)` gives back the OLD backend's slot; `srvLink_relink_restore` takes the incoming backend's. The
   non-LP closes (`skip_done_srv*`, `closeId_srv*`, `hookClose_srv*`) take `kvClaim (A ++ [m]) = kvClaim A`.
   Reach: `srvLink`, `lpSlotN`, `lpAdv` and the close lemmas: 0 (live175 `6fe95f7a7b0`, claim-axreach8). A record.
+- **The thread's share and the LP close** (p2-claim, 2026-12-14): the snapshot walk's post (`snapWalkPost`,
+  `snapWalkPostCrash`) and the claim-key reads (`snapObsA(R)`, `stop_obs`, generic in the fraction; `tmObsLaw` at
+  `claimFrac38`) hold the thread's `⅜` where they held the old `½`; the walk splits the new backend's `½` into the thread's
+  `⅜` and the incoming slot's `⅛` (`apply.ckHalf_split`), the old slot dropped with the old backend. The LP close: new
+  `srvLink_lpPut` (`½ + ⅜ + ⅛` joined, moved to `cl + 1`, split back; the slot to `A ++ [m]`), `lkStep_srvLink_relinkK`/
+  `closeIdK` (the step's resource returned), `closeIdLP_srvQ`, `lpCl_link` (any link; the batch token borrowed from
+  `flightInv` to rewrite `hookDone`'s family to `metaTMR`), and `NormalLinkOps.lpPut`/`lpClose` with the writer's
+  instances (`lpPut_writerOpt`, `closeIdLP_writerQ`). The publications (`NewServer`, `NewServerLent`, `NewServerR`, the
+  restart cores, `NewServerFreshCore`) split the backend's `½` into `⅜` and the slot's `⅛`. `bkToks_srv`'s premise
+  `dispatchKind ≠ leasePrimary` only at `v3`.
+  Reach (live175 `6fe95f7a7b0`, claim-axreach9, 202 axioms): `snapWalkPost`, `snapWalkPostCrash`, `NormalLinkOps`,
+  `snapObsA`, `stop_obs`: 0 (`tmObsLaw` is z4-runcaller's, an autoParam law, new since live175). A record.
 ### 2026-12-14 · I-B, I-F, I-W · W02 hard-stop pre-image: a self-contained guarded boot, case 1 without the open certificate (#92 7700686168, 7700710647)
 
 - **Spec**: new `bootstrapBackend.specHardPre` (`BootstrapBackendHard.lean`, beside `specHard`); its proof
