@@ -2498,7 +2498,7 @@ theorem NewServer.wp_proofFreshCore
     isplitl [HAresB]
     · -- (D67 lead 26) the row already at the server's gate (`authApplyResB_noAdmin`)
       rw [authApplyResB_kb_congr _ _ _ d ({ d with cm := true } : mvcc.KBReal)
-        _ _ _ rfl rfl rfl]
+        _ _ _ rfl rfl rfl (ρ.rd.kv.au = true)]
       iexact HAresB
     -- (E3l) the equation of the backend names: the write right lends the store's half on `d.be`
     isplitr
