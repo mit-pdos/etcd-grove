@@ -17,6 +17,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.Init
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
 set_option linter.iris.dupNamespace false
+set_option linter.unusedVariables false
 
 noncomputable section
 

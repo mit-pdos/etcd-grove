@@ -13,6 +13,7 @@ public import Net.Spec.models_lab.pbcodec.AppendTag
 public import Net.Spec.models_lab.pbcodec.AppendVarint
 public import Net.Proof.models_lab.pbcodec.WireDefs
 public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
+public import Proof.github_com.mit_pdos.etcd_grove.ClearPropsLenient
 
 @[expose] public section
 
@@ -199,9 +200,9 @@ theorem mvccpb.Event.PbModelAppend.wp_proof
        have hlen : (kvEnc h).length = kvSize h := by first | exact kvEnc_length _ | exact kvEnc_length _
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except? [Hwf, Hbl, hbnd, hk1, hlen, Hb2l, Hb3l, Hif]; word))
+       all_goals (try wp_auto))
   -- `PrevKv`
   all_goals first
     | (icases Hk with %Hpk

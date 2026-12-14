@@ -16,6 +16,8 @@ public import Net.Spec.models_lab.pbcodec.AppendString
 public import Net.Spec.models_lab.pbcodec.ValidString
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Net.Proof.models_lab.pbcodec.WireDefs
+public import Proof.github_com.mit_pdos.etcd_grove.ClearPropsLenient
+public import Proof.github_com.mit_pdos.etcd_grove.OmegaOnly
 
 @[expose] public section
 
@@ -107,9 +109,9 @@ theorem AuthenticateResponse.PbModelAppend.wp_proof
        have hlen : (hdrEnc h).length = hdrSize h := by first | exact hdrEnc_length _ | exact kvEnc_length _
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except? [Hwf, Hbl, hbnd, hk1, hlen, Hb2l, Hb3l, Hif]; word))
+       all_goals (try wp_auto))
   -- `Token` (valid UTF-8: the check passes)
   all_goals wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl0
   all_goals wp_if_destruct
@@ -129,11 +131,11 @@ theorem AuthenticateResponse.PbModelAppend.wp_proof
     simp only []
     try rw [authenticateResp_uint_nat_of_sint _ _ hk1]
     try (have he : ¬ e = [] := by
-           have : e.length ≠ 0 := by word
+           have : e.length ≠ 0 := by (clear_props_except [Hsl0, Hif]; word)
            intro h; rw [h] at this; exact this rfl
          rw [if_neg he])
     try (have he : e = [] := by
-           have : e.length = 0 := by word
+           have : e.length = 0 := by (clear_props_except [Hsl0, Hif]; word)
            exact List.eq_nil_of_length_eq_zero this
          rw [if_pos he])
     try simp only [show (W64 0 : w64) = 0 from rfl, ite_true]
@@ -202,9 +204,9 @@ theorem AuthenticateResponse.PbModelAppend.wp_proofFail
        have hlen : (hdrEnc h).length = hdrSize h := by first | exact hdrEnc_length _ | exact kvEnc_length _
        simp only [List.length_append, hlen] at Hb2l Hb3l
        wp_if_destruct
-       all_goals first
-         | (exfalso; word)
-         | (try wp_auto))
+       rotate_left
+       · (exfalso; (clear_props_except? [Hwf, Hbl, hbnd, hk1, hlen, Hb2l, Hb3l, Hif]; word))
+       all_goals (try wp_auto))
   -- `Token` (valid UTF-8: the check passes)
   all_goals wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl0
   all_goals wp_if_destruct

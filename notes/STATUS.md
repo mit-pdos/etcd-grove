@@ -6668,6 +6668,76 @@ own), so that the server's rebuild waits for the build or vice versa; or have `l
 a running `lake build` in the worktree and refuse (or only elaborate against the `.olean`s as
 they are, reporting the stale imports instead of rebuilding them).
 
+## Build performance (2026-12-14, branch `perf/2026-12-14`)
+
+Off lean `ed7284d32ed` (12-13's run landed). Targets from 12-13's build: the generated initializers (`etc/gen-init.py`,
+untrusted plumbing) and 12-13's lead in Vr. Three remedies:
+
+- **Rabia `message.Init`** (112s user): 90s was the `wp_auto` after `wp_slice_literal` on the 451-byte gogo file
+  descriptor, stepping the array literal's `ArraySet` chain one byte at a time. Now through
+  `EtcdGrove.wp_slice_literal_size` (the generator's `pre`; a copy of the lemma Perennial's `strconv` initializer
+  keeps private): with the size a numeral, `wp_pures` steps the literal in one step. 112s -> 31s. A scan of every
+  translation for slice literals of 40 or more elements found no other long one (51 in etcdserverpb's init, 40 in
+  textproto's, both cheap). Perennial could export its lemma (a proposal, not filed).
+- **`linter.unusedVariables false` in every generated init**: the linter walked the whole generated proof (rpctypes
+  `InitLinked`: 22.6s of 196s). rpctypes 163s -> 144s, v3rpc's `InitLinked` 73s -> 55s.
+- **Vr `ipv4port.FromHostPort`** (69s): `oct_fail` searched its five disjuncts in one order, each wrong one a failing
+  `word`; traced per call site, each site now passes all five with its own first (`oct_fail using t`). 69s -> 45s.
+
+Cold timed builds on the VM (`etc/timed-build.py`, 40 jobs, artifact cache off, `lake clean`), base then branch:
+wall 36m54s -> 36m50s, CPU 20h39m -> 20h51m; the 722 touched modules 1378s -> 1239s user, the untouched 1.0% more
+in the second build (the VM), so about -150s of user CPU a build from the branch; the wall follows the total CPU
+(40 slots busy). Fingerprint identical (149530 lines); `tcb-report --check` and the collections pass (gates).
+
+Findings, not changed:
+- rpctypes `InitLinked` (144s) is still the slowest generated module: ~1700 tactic steps of 40-450ms each in a
+  context of up to ~400 hypotheses (128 `wp_GlobalAlloc`s at 0.35-0.45s each over the whole initializer's term),
+  22s of kernel, 21s of `processPreDef`/sharing, and one `iframe #` of 10s at the end (`rpctypesInit`'s
+  conjuncts against every persistent hypothesis). A restructure of the generated proof, not a tweak.
+- `InternalRaftRequest.PbModelDecodeField` (233s user): its time is spread over hundreds of small steps (none over
+  300ms below the 52 field cases); 12-13's `word`/`omega` remedies do not apply directly.
+- `trace.profiler` with a 20ms threshold on an 1800-line proof did not finish in 15 minutes: profile at 100ms or
+  more, and keep outputs outside the vmlake sync dir (the next sync deletes untracked files absent locally).
+
+## Build performance (2026-12-13, branch `perf/2026-12-13`)
+
+Off lean `878acde9a6`. One remedy in 68 codec proofs (`*.PbModelAppend`, `*.PbModelSize` of etcdserverpb,
+membershippb, mvccpb, wrapperspb, QuePaxa) and SwiftPaxos `RecSyncProof`: `word` only where it can close the
+goal. Found by a scratch timer (not committed): a copy of a module with every `word` replaced by a wrapper that
+logs each call's time, outcome and (on success) the hypotheses its proof term uses, run over 145 modules on the
+VM. `word` that fails runs every alternative (`bv_normalize` included): 0.3-1.9s a call.
+
+- **Always failing, dropped:** `InternalRaftRequest.PbModelAppend`'s second `all_goals first | (exfalso; word)
+  | skip` per field (64 calls, 81s; 12-12 had cleared the first); the `first | (have _g : x.length ≠ 0 :=
+  (by word); …) | exact …0…` of the empty-string branches of 26 `*.PbModelSize` proofs (59 `first`s), now
+  their second alternative.
+- **Failing on one goal of each pair:** after `wp_if_destruct`, `all_goals first | (exfalso; word) | skip` (or
+  `| (try wp_auto)`) closed the same goal of the pair at every elaboration and failed on the other (QuePaxa
+  `ProposerMessage`: 32 calls, 30s); the `(exfalso; …)` now runs on that goal only (`rotate_left; · …` or
+  `· …`; `on_goal` is Batteries', not imported there): 72 sites in 38 files.
+- **Over the hypotheses it needs:** where it succeeds, `clear_props_except [...]` or the new
+  `clear_props_except? [...]` (`Proof/github_com/mit_pdos/etcd_grove/ClearPropsLenient.lean`: keeps those of
+  the listed names that are in the context, for a step elaborated in several contexts under different names).
+
+Paired one-file runs on the VM (base and branch side by side, user CPU, two rounds; in the commit messages):
+`InternalRaftRequest.PbModelAppend` 287 -> 201s and 394 -> 297s, QuePaxa `ProposerMessage.PbModelAppend` 159
+-> 113s, the 49 files of the last batch 1012 -> 813s; about -330s of user CPU a round in all. Cold timed builds
+on the VM (`etc/timed-build.py`, 40 jobs, artifact cache off, root and packages cleaned), base then branch, on
+a quiet VM (system CPU 2.4h, against 43.7h at load 110-330 on 12-12): wall 43m29s -> 35m04s, CPU 24h44m ->
+19h35m (user 22.3h -> 17.6h). The modules the branch does not touch took 20.7% less user CPU in the second
+build, so most of that is the VM; the 69 touched modules went 1951 -> 1025s, about 520s below what the
+untouched modules' ratio predicts. Fingerprint identical (148564 lines: 313 axioms, 140605 definitions, 9083
+roots); `tcb-report --check` and all 88 collections pass.
+
+Findings, not changed:
+- `rpctypes.InitLinked` (207-256s user, third slowest of this repository) is generated by `etc/gen-init.py`
+  (out of reach of a proof-only change): its 70 `wp_GlobalAlloc` steps and the long `mem_tac` lists; a
+  generator change is a proposal.
+- Vr `ipv4port.FromHostPort`: 27s of failing `word` inside the `oct_fail` macro's disjunct search
+  (`first | (left; left; word) | …`); swapping a `first | (exfalso; word) | assumption` measured no gain.
+- On a quiet VM a cold build is 43.5 minutes; its critical path is 10m41s of compiling and 32m47s waiting
+  for a job slot (all 40 busy), so the wall time follows the total CPU.
+
 ## Build performance (2026-12-12, branch `perf/2026-12-12`)
 
 Off lean `34d0f302bf`. Three proof-only commits, all one remedy: `word`/`omega` over the facts their proofs use

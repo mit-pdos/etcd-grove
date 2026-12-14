@@ -31,6 +31,7 @@ public import Rabia.Proof.runtime.PkgInitDsv
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
 set_option linter.iris.dupNamespace false
+set_option linter.unusedVariables false
 
 noncomputable section
 
@@ -41,6 +42,31 @@ local macro "mem_tac" : tactic =>
   `(tactic| repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+
+section sliceLiteralSize
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Semantics]
+
+/-- `wp_slice_literal` with the literal's size given as `n` (`go.arrayLiteralSize kvs = n`, by
+`rfl` for a concrete literal): the array literal's WP is then over `go.ArrayType n t` with `n` a
+literal, which `wp_pures` steps in one step (`pure_wp_array_lit`), where it would step the
+`ArraySet` chain of the long literal one element at a time (Perennial's `strconv` initializer). -/
+theorem EtcdGrove.wp_slice_literal_size {s : Stuckness} {E : CoPset} {V : Type} [ZeroVal V]
+    [TypedPointsto (GF := GF) V] {st t : go.GoType} [IntoValTyped (GF := GF) V t]
+    [st ↓u go.SliceType t] (n : Int) (l : List V) (kvs : List keyed_element)
+    (hn : go.arrayLiteralSize kvs = n) (Φ : val → IProp GF) :
+    WP (App (Val (GoInstruction (CompositeLiteral (go.ArrayType n t))))
+          (Val (LiteralValueV kvs))) @ s; E
+      {{ v, ⌜v = #(array.mk n l)⌝ ∗
+        (∀ sl_ptr : Loc,
+          (slice.mk sl_ptr (W64 n) (W64 n) ↦* l ∗
+            ownSliceCap V (slice.mk sl_ptr (W64 n) (W64 n)) (DFrac.own 1)) -∗
+          Φ #(slice.mk sl_ptr (W64 n) (W64 n))) }} ⊢
+    WP (App (Val (GoInstruction (CompositeLiteral st))) (Val (LiteralValueV kvs))) @ s; E {{ Φ }} := by
+  subst hn
+  exact wp_slice_literal l kvs Φ
+
+end sliceLiteralSize
 
 section init
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -116,7 +142,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   repeat (wp_apply wp_mapInsert $$ Hm2 as Hm2)
   -- translated initializer of fileDescriptor_33c57e4bae7b9afd))
   try wp_auto
-  wp_apply wp_slice_literal (V := w8) _
+  wp_apply EtcdGrove.wp_slice_literal_size (V := w8) (t := go.byte) 451 _ _ (by rfl)
   isplitr
   · ipureintro; first | rfl | (with_unfolding_all rfl) | simp | decide
   iintro %fdp ⟨Hfds, _⟩

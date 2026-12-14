@@ -352,10 +352,7 @@ theorem StatusResponse.PbModelSize.wp_proof
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : v2.length ≠ 0 := (by word)
-                exact fun hb => statusResp_stepStr nv1 v2 rc.version (EtcdPb.optLenSize (rc.header.map hdrSize)) (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl2 (Hn1 hb) (by unfold statusRespSize at hb; omega))
-             | exact fun hb => statusResp_stepStr0 nv1 rc.version (EtcdPb.optLenSize (rc.header.map hdrSize)) (by subst hrc; apply List.eq_nil_of_length_eq_zero; word) (Hn1 hb))
+           exact fun hb => statusResp_stepStr0 nv1 rc.version (EtcdPb.optLenSize (rc.header.map hdrSize)) (by subst hrc; apply List.eq_nil_of_length_eq_zero; word) (Hn1 hb))
         | (isplitr
            · ipureintro; rfl
            iexists _
@@ -778,10 +775,7 @@ theorem StatusResponse.PbModelSize.wp_proof
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : v11.length ≠ 0 := (by word)
-                exact fun hb => statusResp_stepStr nv10 v11 rc.storageVersion (EtcdPb.optLenSize (rc.header.map hdrSize) + EtcdPb.lenSize rc.version + varSize rc.dbSize + varSize rc.leader + varSize rc.raftIndex + varSize rc.raftTerm + varSize rc.raftAppliedIndex + bytesRepSize rc.errors + varSize rc.dbSizeInUse + (if rc.isLearner then 2 else 0)) (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl11 (Hn10 hb) (by unfold statusRespSize at hb; omega))
-             | exact fun hb => statusResp_stepStr0 nv10 rc.storageVersion (EtcdPb.optLenSize (rc.header.map hdrSize) + EtcdPb.lenSize rc.version + varSize rc.dbSize + varSize rc.leader + varSize rc.raftIndex + varSize rc.raftTerm + varSize rc.raftAppliedIndex + bytesRepSize rc.errors + varSize rc.dbSizeInUse + (if rc.isLearner then 2 else 0)) (by subst hrc; apply List.eq_nil_of_length_eq_zero; word) (Hn10 hb))
+           exact fun hb => statusResp_stepStr0 nv10 rc.storageVersion (EtcdPb.optLenSize (rc.header.map hdrSize) + EtcdPb.lenSize rc.version + varSize rc.dbSize + varSize rc.leader + varSize rc.raftIndex + varSize rc.raftTerm + varSize rc.raftAppliedIndex + bytesRepSize rc.errors + varSize rc.dbSizeInUse + (if rc.isLearner then 2 else 0)) (by subst hrc; apply List.eq_nil_of_length_eq_zero; word) (Hn10 hb))
         | (isplitr
            · ipureintro; rfl
            iexists _
@@ -1085,10 +1079,7 @@ theorem StatusResponse.PbModelSize.wp_proofOwned
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : v2.length ≠ 0 := (by word)
-                exact fun hb => statusResp_stepStr nv1 v2 rc.version (EtcdPb.optLenSize (rc.header.map hdrSize)) (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl2 (Hn1 hb) (by unfold statusRespSize at hb; omega))
-             | exact fun hb => statusResp_stepStr0 nv1 rc.version (EtcdPb.optLenSize (rc.header.map hdrSize)) (by subst hrc; apply List.eq_nil_of_length_eq_zero; word) (Hn1 hb))
+           exact fun hb => statusResp_stepStr0 nv1 rc.version (EtcdPb.optLenSize (rc.header.map hdrSize)) (by subst hrc; apply List.eq_nil_of_length_eq_zero; word) (Hn1 hb))
         | (isplitr
            · ipureintro; rfl
            iexists _
@@ -1517,10 +1508,7 @@ theorem StatusResponse.PbModelSize.wp_proofOwned
         | (iexists _
            iframe
            ipureintro
-           first
-             | (have _g : v11.length ≠ 0 := (by word)
-                exact fun hb => statusResp_stepStr nv10 v11 rc.storageVersion (EtcdPb.optLenSize (rc.header.map hdrSize) + EtcdPb.lenSize rc.version + varSize rc.dbSize + varSize rc.leader + varSize rc.raftIndex + varSize rc.raftTerm + varSize rc.raftAppliedIndex + bytesRepSize rc.errors + varSize rc.dbSizeInUse + (if rc.isLearner then 2 else 0)) (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl11 (Hn10 hb) (by unfold statusRespSize at hb; omega))
-             | exact fun hb => statusResp_stepStr0 nv10 rc.storageVersion (EtcdPb.optLenSize (rc.header.map hdrSize) + EtcdPb.lenSize rc.version + varSize rc.dbSize + varSize rc.leader + varSize rc.raftIndex + varSize rc.raftTerm + varSize rc.raftAppliedIndex + bytesRepSize rc.errors + varSize rc.dbSizeInUse + (if rc.isLearner then 2 else 0)) (by subst hrc; apply List.eq_nil_of_length_eq_zero; word) (Hn10 hb))
+           exact fun hb => statusResp_stepStr0 nv10 rc.storageVersion (EtcdPb.optLenSize (rc.header.map hdrSize) + EtcdPb.lenSize rc.version + varSize rc.dbSize + varSize rc.leader + varSize rc.raftIndex + varSize rc.raftTerm + varSize rc.raftAppliedIndex + bytesRepSize rc.errors + varSize rc.dbSizeInUse + (if rc.isLearner then 2 else 0)) (by subst hrc; apply List.eq_nil_of_length_eq_zero; word) (Hn10 hb))
         | (isplitr
            · ipureintro; rfl
            iexists _

@@ -402,9 +402,7 @@ theorem QpxDecideResponse_ClientBatch.PbModelSize.wp_proof
           | (iexists _
              iframe
              ipureintro
-             first
-               | (have _g : e.length ≠ 0 := (by word); exact qpDrBatch_idX rc nv _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl0 Hn')
-               | exact qpDrBatch_id0 rc nv _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hn')
+             exact qpDrBatch_id0 rc nv _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hn')
           | (isplitr
              · ipureintro; rfl
              iexists _
@@ -716,9 +714,7 @@ theorem QpxDecideResponse_ClientBatch.PbModelSize.wp_proofOwned
           | (iexists _
              iframe
              ipureintro
-             first
-               | (have _g : e.length ≠ 0 := (by word); exact qpDrBatch_idX rc nv _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl0 Hn')
-               | exact qpDrBatch_id0 rc nv _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hn')
+             exact qpDrBatch_id0 rc nv _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hn')
           | (isplitr
              · ipureintro; rfl
              iexists _

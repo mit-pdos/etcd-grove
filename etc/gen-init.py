@@ -6468,6 +6468,9 @@ def _gen(p, cfg=None):
     A('set_option linter.iris.style.nameCheck false')
     A('set_option linter.unusedSectionVars false')
     A('set_option linter.iris.dupNamespace false')
+    # (perf 2026-12-14) the unused-variables linter walks the whole generated proof (rpctypes'
+    # `InitLinked`: 22.6s of 196s); a generated proof's unused names are nobody's to fix
+    A('set_option linter.unusedVariables false')
     A('')
     A('noncomputable section')
     A('')
@@ -7991,6 +7994,13 @@ allocates `Conf` and initializes its imports.''',
     _DSV_MSG = 'rabia.internal.message'
     _DSV_IMI = '_root_.Perennial.github_com.gogo.protobuf.proto.InternalMessageInfo'
     _DSV_PH = '_root_.Perennial.github_com.gogo.protobuf.proto.Hyps'
+    # the file descriptor literal's length (its elements in the translated initializer)
+    _dsv_mc = open('Rabia/Code/rabia/internal/message.lean').read()
+    _dsv_i = _dsv_mc.index('(App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val '
+                           '(GoInstruction (GlobalVarAddr fileDescriptor_33c57e4bae7b9afd')
+    _dsv_j = _dsv_mc.rindex('CompositeLiteral (go.GoType.SliceType go.byte)', 0, _dsv_i)
+    _DSV_FDLEN = _dsv_mc[_dsv_j:_dsv_i].count('(ElementExpression go.byte ')
+    assert _DSV_FDLEN > 0, _DSV_FDLEN
     SPECIAL[_DSV_MSG] = newvars_cfg({
         'alloc_types': {'MsgType_name': 'Loc', 'MsgType_value': 'Loc',
                         'fileDescriptor_33c57e4bae7b9afd': 'GoSlice', 'xxx_messageInfo_Msg': _DSV_IMI,
@@ -8002,8 +8012,13 @@ allocates `Conf` and initializes its imports.''',
             'MsgType_value': ['try wp_auto',
                               'wp_apply (wp_map_make1 (K := GoString) (V := w32)) as %mVal Hm2',
                               'repeat (wp_apply wp_mapInsert $$ Hm2 as Hm2)'],
+            # (perf 2026-12-14) the descriptor's bytes through `EtcdGrove.wp_slice_literal_size`
+            # (`pre`): with the size a literal, `wp_pures` steps the array literal in one step, where
+            # `wp_slice_literal`'s `wp_auto` stepped its `ArraySet` chain one byte at a time (90s of 113s)
             'fileDescriptor_33c57e4bae7b9afd': [
-                'try wp_auto', 'wp_apply wp_slice_literal (V := w8) _', 'isplitr',
+                'try wp_auto',
+                f'wp_apply EtcdGrove.wp_slice_literal_size (V := w8) (t := go.byte) {_DSV_FDLEN} _ _ (by rfl)',
+                'isplitr',
                 '· ipureintro; first | rfl | (with_unfolding_all rfl) | simp | decide',
                 'iintro %fdp ⟨Hfds, _⟩'],
         },
@@ -8031,6 +8046,32 @@ allocates `Conf` and initializes its imports.''',
         },
         # (#24) gogo proto's `Register*` specs (`proto/Spec.lean`), a premise of their own
         'imports': ['Rabia.Proof.github_com.gogo.protobuf.proto.Spec'],
+        # (perf 2026-12-14) Perennial's `strconv` initializer's `wp_slice_literal_size` (private there)
+        'pre': ['section sliceLiteralSize',
+                'variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]',
+                'variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Semantics]',
+                '',
+                '/-- `wp_slice_literal` with the literal\'s size given as `n` (`go.arrayLiteralSize kvs = n`, by',
+                '`rfl` for a concrete literal): the array literal\'s WP is then over `go.ArrayType n t` with `n` a',
+                'literal, which `wp_pures` steps in one step (`pure_wp_array_lit`), where it would step the',
+                '`ArraySet` chain of the long literal one element at a time (Perennial\'s `strconv` initializer). -/',
+                'theorem EtcdGrove.wp_slice_literal_size {s : Stuckness} {E : CoPset} {V : Type} [ZeroVal V]',
+                '    [TypedPointsto (GF := GF) V] {st t : go.GoType} [IntoValTyped (GF := GF) V t]',
+                '    [st ↓u go.SliceType t] (n : Int) (l : List V) (kvs : List keyed_element)',
+                '    (hn : go.arrayLiteralSize kvs = n) (Φ : val → IProp GF) :',
+                '    WP (App (Val (GoInstruction (CompositeLiteral (go.ArrayType n t))))',
+                '          (Val (LiteralValueV kvs))) @ s; E',
+                '      {{ v, ⌜v = #(array.mk n l)⌝ ∗',
+                '        (∀ sl_ptr : Loc,',
+                '          (slice.mk sl_ptr (W64 n) (W64 n) ↦* l ∗',
+                '            ownSliceCap V (slice.mk sl_ptr (W64 n) (W64 n)) (DFrac.own 1)) -∗',
+                '          Φ #(slice.mk sl_ptr (W64 n) (W64 n))) }} ⊢',
+                '    WP (App (Val (GoInstruction (CompositeLiteral st))) (Val (LiteralValueV kvs))) @ s; E {{ Φ }} := by',
+                '  subst hn',
+                '  exact wp_slice_literal l kvs Φ',
+                '',
+                'end sliceLiteralSize',
+                ''],
         'vars': [f'[{_DSV_PH} GF]'],
         'rec_depth': 100000,
         'heavy': True,

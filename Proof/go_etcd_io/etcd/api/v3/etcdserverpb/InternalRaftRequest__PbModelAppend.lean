@@ -3157,9 +3157,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3210,9 +3207,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3263,9 +3257,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3316,9 +3307,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3369,9 +3357,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3422,9 +3407,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3475,9 +3457,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3528,9 +3507,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3581,9 +3557,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3658,9 +3631,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3711,9 +3681,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3764,9 +3731,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3817,9 +3781,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3870,9 +3831,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3923,9 +3881,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -3976,9 +3931,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4029,9 +3981,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4082,9 +4031,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4135,9 +4081,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4188,9 +4131,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4241,9 +4181,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4294,9 +4231,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4347,9 +4281,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4400,9 +4331,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4453,9 +4381,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4506,9 +4431,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4559,9 +4481,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4612,9 +4531,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4665,9 +4581,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4718,9 +4631,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4771,9 +4681,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -4824,9 +4731,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proof
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5005,9 +4909,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5058,9 +4959,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5111,9 +5009,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5164,9 +5059,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5217,9 +5109,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5270,9 +5159,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5323,9 +5209,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5376,9 +5259,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5429,9 +5309,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5506,9 +5383,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5559,9 +5433,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5612,9 +5483,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5665,9 +5533,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5718,9 +5583,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5771,9 +5633,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5824,9 +5683,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5877,9 +5733,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5930,9 +5783,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -5983,9 +5833,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -6036,9 +5883,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -6089,9 +5933,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -6142,9 +5983,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -6195,9 +6033,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -6248,9 +6083,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -6301,9 +6133,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -6354,9 +6183,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -6407,9 +6233,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -6460,9 +6283,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -6513,9 +6333,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -6566,9 +6383,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -6619,9 +6433,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
@@ -6672,9 +6483,6 @@ theorem InternalRaftRequest.PbModelAppend.wp_proofRo
         | skip
       all_goals (try wp_auto)
       all_goals (try wp_if_destruct)
-      all_goals first
-        | (exfalso; word)
-        | skip
       all_goals (try wp_auto)
       all_goals (try wp_join_done)
       iexists _
