@@ -64,7 +64,7 @@ names (`γn.N = srvNet ρ.rd.raft.raft`, `NewPeerHandler_dist.spec`'s premise). 
 uses (the start's resources) is captured by the wand. -/
 def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config)
     (lg : Loc) (pl : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer) (γn : NetNames GF)
-    (idm : w64) (lm : lease.Mode) (Γ : DistView) : IProp GF :=
+    (idm : w64) (lm : lease.Mode) (Γ : DistView) (NX : Prop := lease.leasesNoExpiry) : IProp GF :=
   iprop(∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cluster : Loc) (M : GMap GoString GoSlice)
       (pu cu : GoSlice) (fgp : Loc) (Φ : val → IProp GF),
     (⌜cfg = memberCfg cv lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) ∧ fgp ≠ null ∧
@@ -80,7 +80,7 @@ def MainLogger.nsStepC (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdo
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
           ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
             ⌜kvCongr ρ.rd.kv Γ.kv ∧ Pl γl ∧ γn.N = srvNet ρ.rd.raft.raft⌝ ∗
-            memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl)) -∗
+            memberBuiltLK K srv ρ E₀ lg γn idm (2 ^ 48 - 1) false lm γl NX)) -∗
         Φ (PairV #srv #err)) -∗
     WP (App (Val (@! NewServer)) (Val #cfg)) {{ Φ }})
 
@@ -108,7 +108,7 @@ abstract (captured by the `NewServer` step `MainLogger.nsStepC`), the `Serve` st
 `holdForever`. The `Serve` step is taken at every lessor name `γl` satisfying `Pl`, since the `NewServer` step
 chooses it (P4-33). `MainLogger.wp_proof`'s auth-off case is the instance `K = false`, `Pl = (· = c.ls idm)`; the
 member's crash boot (P4) the instance `K = true`, `Pl = fun _ => True`. -/
-theorem MainLogger.wp_runC
+theorem MainLogger.wp_runC {NX : Prop}
     (wp_proxyEnvSet : proxyEnvSet.spec (GF := GF) (hG := hG))
     (wp_inCluster : inCluster.spec (GF := GF) (hG := hG))
     (wp_serverConfig : serverConfig.spec (GF := GF) (hG := hG))
@@ -130,7 +130,7 @@ theorem MainLogger.wp_runC
         etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm ∗
         -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
         kvWlIs Γ.kv none ∗
-        MainLogger.nsStepC K Pl cv lg (d.members.map peerOf) γn idm lm Γ }}
+        MainLogger.nsStepC K Pl cv lg (d.members.map peerOf) γn idm lm Γ NX }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
         (Val #lg))
     {{ RET #(); True }} := by
@@ -193,10 +193,10 @@ theorem MainLogger.wp_runC
   subst Herr
   obtain ⟨Hcg, HPl, HρN⟩ := Hγn
   -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
-  icases memberBuiltLK_split K srv ρ E₀ lg γn idm (2 ^ 48 - 1) lm γl $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
+  icases memberBuiltLK_split K srv ρ E₀ lg γn idm (2 ^ 48 - 1) lm γl (NX := NX) $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
   (try wp_auto)
   -- `s.Start()`
-  wp_apply (wp_Start_builtLK wp_Start K srv ρ E₀ lg γn idm (2 ^ 48 - 1) true HrbN lm γl Hrb48) $$ [Hmb Htok]
+  wp_apply (wp_Start_builtLK wp_Start K srv ρ E₀ lg γn idm (2 ^ 48 - 1) true HrbN lm γl Hrb48 (NX := NX)) $$ [Hmb Htok]
     as Hup
   · isplitl [Hmb]
     · iexact Hmb

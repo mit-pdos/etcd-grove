@@ -398,7 +398,7 @@ theorem MainLogger.wp_proofX
       obtain ⟨HEa, -, HEam, HEl⟩ := HE
       -- `NewServer`'s post as `memberBuilt` (as `etcdstart.newServerMode`)
       ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) _
-          (2 ^ 48 - 1) $$ [Hbuilt Hgap]
+          (2 ^ 48 - 1) (NX := NX) $$ [Hbuilt Hgap]
       · iframe
       iunfold srvMonitorCfg at Hmon
       icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
@@ -420,7 +420,7 @@ theorem MainLogger.wp_proofX
       ihave #Hcca0' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
       · iExactEq Hcca0 <;> rfl
       ihave Hmb : memberBuiltL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
-          (2 ^ 48 - 1) false lm (c.ls idm) $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
+          (2 ^ 48 - 1) false lm (c.ls idm) NX $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
       · iunfold memberBuiltL
         iexists γA, ci, TM, E, γrn, b, _, γk, τ, c.au idm
         isplitr
@@ -456,7 +456,7 @@ theorem MainLogger.wp_proofX
         ipureintro; exact ⟨HEa, HEam, hrau, rfl, rfl, rfl, HEl, rfl⟩
       -- the run at the keep mode `K = false` (P4-9): `memberBuiltLK false` (`memberBuiltL_K`), `Start` and `Serve` over
       -- `memberUpLK false`
-      imod (memberBuiltL_K srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm (2 ^ 48 - 1) false lm (c.ls idm)) $$ Hmb with Hmb
+      imod (memberBuiltL_K srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm (2 ^ 48 - 1) false lm (c.ls idm) (NX := NX)) $$ Hmb with Hmb
       (try wp_auto)
       imodintro
       iapply HΦ'
@@ -842,7 +842,7 @@ theorem MainLogger.wp_proof
     (hne : mvcc.api.names_nonempty.law) :
     MainLogger.spec (GF := GF) (hG := hG) := by
   intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
-  have h := MainLogger.wp_proofX (GF := GF) (hG := hG) wp_proxyEnvSet wp_inCluster wp_serverConfig wp_NewServer_dist wp_Start wp_ListenProto wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_Serve_dist wp_holdForever wp_MarshalBoot wp_bootstrap_dist hFsCtx hne
+  have h : MainLogger.specX (GF := GF) (hG := hG) := MainLogger.wp_proofX (GF := GF) (hG := hG) wp_proxyEnvSet wp_inCluster wp_serverConfig wp_NewServer_dist wp_Start wp_ListenProto wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_Serve_dist wp_holdForever wp_MarshalBoot wp_bootstrap_dist hFsCtx hne
   exact @h lease.leasesNoExpiry false CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth (fun h => Or.inl h) Hfips Hmux
     Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
 
