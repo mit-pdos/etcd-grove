@@ -509,16 +509,10 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   · exfalso
     exact Herr.2.2 ⟨hsop.1 ss, hsop.2.1 _ _⟩
   subst Herr Hbe
-  -- (data-r5 lead 13) the new open's tag (the install's crash mode at `iN`), and from its output the store's ticket back
-  -- at `(γB, iN, J)`, code's name row for the backend path, the removal facts given the WAL's receipt
+  -- I-B, I-L. Keep the incoming open receipt through SetBackend. The selected
+  -- writer needs its commit payload at the instant the physical names change.
   isimp only [hbm] at Hnew
   isimp only [hnf] at Hoo
-  iapply wp_ncfupd _ _ rfl
-  iintro Hnc
-  icombine Hlc4 Hlc5 as Hlc45
-  imod Hout $$ %iN %γB Hoo Hlc45 Hnc with ⟨Hnc, HTk, Hnm, #HRmF⟩
-  imodintro
-  iframe Hnc
   -- (2026-11-02, the backend-auth-split stage) the new backend's reader slots into its pool and the
   -- counted stock (`backend.newPostK_pool`), within the server's thread bound (`isServer`'s)
   ihave %Hrdb : ⌜threadBound GF ≤ backend.rdPoolN⌝ $$ [Hsrv]
@@ -589,6 +583,13 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     imod hlk.swap γ π' st s' A' hstart rfl rfl rfl hiA $$ [$Hlh $Hub $Hls $HA' $HL] with ⟨Hub, HL, HX⟩
     imodintro
     iframe HL Hub HX
+  -- I-S. The store ticket, path and removal facts are first used after the swap.
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  icombine Hlc4 Hlc5 as Hlc45
+  imod Hout $$ %iN %d'.γB Hoo Hlc45 Hnc with ⟨Hnc, HTk, Hnm, #HRmF⟩
+  imodintro
+  iframe Hnc
   -- the new backend's payment rights, back from the futures: its write-back tokens, its open
   -- token (the constructors' half, the pool's shares, the counted stock's shares)
   iunfold futStash at Hfs
