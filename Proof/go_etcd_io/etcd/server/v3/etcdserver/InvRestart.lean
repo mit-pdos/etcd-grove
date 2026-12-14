@@ -758,7 +758,13 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF := fun _ _ => iprop(True))
     (Hk : backend.Data → IProp GF := fun _ => iprop(True))
     (HkOk : ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop := fun _ _ _ => True)
-    (qo : Option Qp := none) : IProp GF :=
+    (qo : Option Qp := none)
+    -- (2026-12-14, #92 7694157961; ledger) the consistent index's pair predicate and the batch lock's hook data:
+    -- the defaults are the plain restart's (`srvCIP`, `metaTMR`); the saved-CI restart passes `ciSaved gBoot` and
+    -- `rtMeta` (`CISaved.lean`, `m1/SaveRtCert.lean`)
+    (CIP : ApplyNames → w64 → w64 → w64 → IProp GF := fun γA => srvCIP γ.cl γA.reg γA.dn)
+    (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      fun π γB P Ir' Q' => metaTMR γ.cl π γB P Ir' Q') : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -899,7 +905,7 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     "%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
     -- (keepfix (c), step 1) the certificate-free triple predicate (step 2: `srvCITriple`); (bootstrap restart
     -- S4-A, 2026-12-02) the pair predicate `srvCIP` (a boot index at raft term 0), the boot ended
-    "#HisCI" ∷ isCI cil γA.ci (srvCIP γ.cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
+    "#HisCI" ∷ isCI cil γA.ci (CIP γA) ∗ "#HbtEnd" ∷ bootEnded γA ∗
     "#Hcons" ∷ inv applyN (consInv γA Rw Lk) ∗
     -- (D43 M5e, 2026-10-26, the user's decision) the backend's hooks, as `NewBackendHooks(cfg.Logger,
     -- ci)` makes them (`bootstrapBackend`, `bootstrap.go:258`): the server's `s.beHooks`, whose
@@ -954,7 +960,7 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
         ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
           -- (keepfix (c), R1e) the server's meta-keys resource with the raft-term key
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (TM π γB P Ir' Q')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
     -- the backend of the real instance, with the server's hooks (2026-11-01, J8a-1, approved: and
@@ -997,9 +1003,9 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- (B4-R R4 point 3, Q4) at the open's mode tag `t` (`none` plain, `bootOkR`; `some i0` the crash-mode open's)
     "Hnew" ∷ (match t with
       | none => bootNewPoolM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D none
+          (fun γB => batchLockInv γA (TM γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D none
       | some _ => bootNewPoolM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-          (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D t (Pr γA) Hk ∗
+          (fun γB => batchLockInv γA (TM γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D t (Pr γA) Hk ∗
           ⌜HkOk γA d.P Hk⌝) ∗
     -- (claim tie step 4, ledger 2026-12-08) the apply thread's half of the backend's claim ghost, at `D`'s claim
     "Hck" ∷ dghostVar γA.ph.ck (DFrac.own (1 : Qp).half)

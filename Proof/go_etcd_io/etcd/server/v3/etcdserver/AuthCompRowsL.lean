@@ -57,11 +57,19 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     (LW : IProp GF := rnWalTokL γn (srvRAddr s))
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none)
+    -- (2026-12-14, #92 7694885888; ledger) the lock's hook data (`srvBeHooked`), the stored hook's triple, the
+    -- index's pair predicate (`isServerCI`) and the meta-snapshot row; defaults as before (the saved restart binds
+    -- `gBoot` and the tag at its own spec)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (MS : IProp GF := srvMetaSnap γr.raft.raft.cl γ) :
     IProp GF :=
-  iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk ∗
+  iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk CIP ∗
     "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
-    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v PrW) ∗
+    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v PrW TMs HkS) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuiltM s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuilt s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗
@@ -81,7 +89,7 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     "%Hρrd" ∷ ⌜ρ.rd = γr⌝ ∗
     "#Hmid" ∷ srvMemberIDAddr s ↦□ γn.id ∗
     "%Hmidc" ∷ ⌜γn.id ∈ γr.raft.raft.cfg⌝ ∗
-    "#HmetaSnap" ∷ srvMetaSnap γr.raft.raft.cl γ ∗
+    "#HmetaSnap" ∷ MS ∗
     "HBr" ∷ srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ ρ.lw qo ∗
     "Hsend" ∷ Er.S ∗
     "Hrdone" ∷ rnWorkerStartTok γn (srvRAddr s) ∗
@@ -121,9 +129,17 @@ def isServerBuiltCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : App
     (LW : IProp GF := rnWalTokL γn (srvRAddr s))
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none)
+    -- (2026-12-14, #92 7694885888; ledger) the lock's hook data (`srvBeHooked`), the stored hook's triple, the
+    -- index's pair predicate (`isServerCI`) and the meta-snapshot row; defaults as before (the saved restart binds
+    -- `gBoot` and the tag at its own spec)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (MS : IProp GF := srvMetaSnap γr.raft.raft.cl γ) :
     IProp GF :=
-  iprop(srvBuiltRCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo ∗
+  iprop(srvBuiltRCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo TMs HkS CIP MS ∗
     "Hskeep" ∷ srvStop.slotL lent s E γn Er)
 
 /-- **`srvRestartAtR` at the start mode** (`srvRestartAtRL_none`): the snapshot path's resources `srvSnapOwnL lent`. -/

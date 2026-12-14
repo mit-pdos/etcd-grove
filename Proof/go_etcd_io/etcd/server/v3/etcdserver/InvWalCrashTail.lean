@@ -35,17 +35,6 @@ theorem walNoDrop_of_walNz_nil {U : WalHist} (h : Robust.walNz U = []) : walNoDr
     unfold Robust.walNz; exact List.mem_filter.2 ⟨hm, rfl⟩
   rw [h] at this; cases this
 
-/-- (I-W) Every operation of a history that writes nothing is a `Save` of no entries. -/
-theorem save_of_walNz_nil {U : WalHist} (h : Robust.walNz U = []) {o : WalOp} (ho : o ∈ U) :
-    ∃ hs, o = WalOpG.save hs [] := by
-  have hw : Robust.walWrites o = false := by
-    cases hwo : Robust.walWrites o
-    · rfl
-    · have : o ∈ Robust.walNz U := by unfold Robust.walNz; exact List.mem_filter.2 ⟨ho, hwo⟩
-      rw [h] at this; cases this
-  obtain ⟨hs, rfl, -⟩ := Robust.walWrites_false hw
-  exact ⟨hs, rfl⟩
-
 /-- (I-W) A suffix of a non-writing tail writes nothing. -/
 theorem walNz_drop_nil {Hs : WalHist} {n j : Nat} (hn : Robust.walNz (Hs.drop n) = []) (hj : n ≤ j) :
     Robust.walNz (Hs.drop j) = [] := by
@@ -140,11 +129,12 @@ theorem histOk_restart_tail {Hs : WalHist} {σ : StorContents} {v : WalView} {n 
     exact walCommitLe_take_nil hn hnj hcl
   · intro j hnj _
     exact Nat.le_of_eq (congrArg (fun hs : HardStateM => uint.nat hs.Commit') (walLastHS_take_nil hn hnj))
-  · intro h0 k o hk
-    subst h0
+  · -- (W02 the mark) a blank synced prefix and the non-writing tail: the history writes nothing
+    intro h0 k o hk
     left
-    have hm : o ∈ Hs.drop 0 := by rw [List.drop_zero]; exact List.mem_of_getElem? hk
-    exact save_of_walNz_nil hn hm
+    have hall : Robust.walNz Hs = [] := by
+      rw [← List.take_append_drop n Hs, Robust.walNz_append, h0, hn]; rfl
+    exact save_of_walNz_nil hall (List.mem_of_getElem? hk)
 
 end pure
 

@@ -57,7 +57,7 @@ theorem walP1_cutRest_cb (a : WalA GF) (cl : Cluster) (id cid : w64) (md : Robus
     (hcb : walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧ walCommitMono (Hs.take j) ∧
       walIdxLe (2 ^ 61 - 1) (Hs.take j) ∧ SnapPos (Hs.take j))
     (hb : WalG2Prefix.walBootFirst cl.bootLen Hs) :
-    walFilesK a id cid 0 σ (Hs.take j) false ⊢
+    walFilesK a id cid 0 σ (Hs.take j) false ∗ □ (⌜walNz (Hs.take j) = []⌝ -∗ (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; WalFs.walPreLone a.W a.dir)) ⊢
       WalU.walRestRep a (walAbsOfHist md (Hs.take j) j) ∗
         ⌜(walAbsOfHist md (Hs.take j) j = .made md [] 0) ∨
           (walSavedAbs (walAbsOfHist md (Hs.take j) j) ∧ (walAbsOfHist md (Hs.take j) j).contents? = some σ ∧
@@ -69,8 +69,9 @@ theorem walP1_cutRest_cb (a : WalA GF) (cl : Cluster) (id cid : w64) (md : Robus
   have hr := walP1_cutRest a cl id cid md hmd (Hs.take j) j 0 j σ hf (Nat.le_refl _) (by omega)
     (by rw [e]; exact hσ)
   rw [e] at hr
-  iintro HF
-  ihave H := hr $$ HF
+  iintro ⟨HF, #Hlo⟩
+  ihave H := hr $$ [HF Hlo]
+  · iframe HF; iexact Hlo
   icases H with ⟨Hrep, %hend⟩
   iframe Hrep
   ipureintro
