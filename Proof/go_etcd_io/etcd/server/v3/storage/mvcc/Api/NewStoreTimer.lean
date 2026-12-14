@@ -103,7 +103,7 @@ theorem mvcc.store.compactLockfree.wp_proofQ
   ihave Hright := Hrclose $$ Hfs Hq
   (try wp_auto)
   ihave Hcb := mvcc.cmpCb_refl (GF := GF) γ (sint.Z rev) cp
-  wp_apply (h1 s γ rev (sint.Z rev) cp P hk dq Pre Q Post
+  wp_apply (h1.1 s γ rev (sint.Z rev) cp P hk dq Pre Q Post
       iprop(ghostVar γ.wr 1 () ∗ mvcc.api.shareTok γ.api q) iprop(True) iprop(True) iprop(False)
       X Y hcmp (fun _ => Int.le_refl _) h1r
       (mvcc.wr_share_frozen_excl γ q) (mvcc.wr_share_restoring_excl γ q))

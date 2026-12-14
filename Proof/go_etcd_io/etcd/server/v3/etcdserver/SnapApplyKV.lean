@@ -130,7 +130,11 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       iframe HLt
     iunfold apply.cmpOwn
     simp only [snapE_γs, snapE_γ]
-    iframe HmO HcrO
+    -- (live289) the ordinary install holds the quarter: `cmpRight false` is `crOwn`
+    iframe HmO
+    iExactEq HcrO
+    unfold apply.cmpRight apply.cmpShare srvApi.crOwn
+    rfl
   isplitl [Hbe Hγbe Hpl Hrt Hlv HrQL HlhK HubK]
   · iunfold srvBeOwn
     iexists d'

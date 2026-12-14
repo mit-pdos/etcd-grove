@@ -1119,7 +1119,7 @@ theorem mergedCreate_window_replay
   subst B2
   iunfold apply.cmpOwn at Hcmo
   icases Hcmo with ⟨Hop, Hcr⟩
-  icases apply.cmpRight_agree false E x.log c x.crev
+  icases apply.cmpRight_agree (srvApi.srvChan γA lw).loan E x.log c x.crev
     $$ [$Hws $Hcr] with ⟨%hc, Hws, Hcr⟩
   subst hc
   icases (row.view s E lw).1 $$ Hbo with ⟨Hbo, %br, %hbr, -, HrQ⟩
