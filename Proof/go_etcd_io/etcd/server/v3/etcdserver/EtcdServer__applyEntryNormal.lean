@@ -1301,8 +1301,8 @@ local macro "tail_onC" sa':term:max lt':term:max hidS:term:max : tactic => `(tac
           apply.grantRestA_nonGrant _ _ _ _ _ (by rcases hkC with h | h <;> rw [h] <;> decide),
           restOut_plainOrCmp rq true x x' out _ (Or.inl hp) Hstep0.1] at h
         exact restAfter_bk_of_leased h
-      imod cops.skip γ st m.index γr ρ.lw E k0 A m rq Hp hi hlt hiA.symm Htyp hdata hdec hkC hv hbk $hidS
-        $$ Hinv Hlp HAm Hst with Hst
+      imod cops.skip γ st m.index γr ρ.lw E k0 A m rq Hp hi hlt hiA.symm Htyp hdata hdec hkC hv hbk $hidS Hkc0
+        $$ Hinv Hlp HrIg HAm Hst with Hst
       imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; right; rfl
   imod Hj with ⟨%st1, Hst, Happ, Hrtm, Hbe, Hlh, Hub, %hst1⟩
   ihave ⟨Hgr, Hq⟩ := Hlrb $$ Hlro
@@ -1514,7 +1514,7 @@ local macro "hook_preC" : tactic => `(tactic| (
     · iunfold apply.clusterCl
       simp only [HPrB, HEP]
       iapply (cops.close γ TM γr ρ.lw E k0 A m st ci b rt hiA hpre rq Htyp hdata hdec hkC hv dB f
-        (srvIds E (appliedTableM γr A).ids))
+        (srvIds E (appliedTableM γr A).ids) Hkc0)
       iframe Hinv Hlp Hrl HAm
   ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
   · iunfold apply.applyTok; iexact Hmr))
@@ -3852,6 +3852,18 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
   icases Hkvi' with ⟨#HkIg, -, #HrIg, #Htie0, #HsI, %Hktie, %HNx, -, #HwTie, %Hgate⟩
   -- (D11 (β′), ledger amendment 2) no admin entry with auth off (lemma (i)), for the admin gate
   imod kv_log_noAdmin_off γr.raft γr.kv (A ++ [m]) $$ HkIg HrIg HAm with %Hna0
+  -- (k0) `c0 ≤ ai0` from `kvInv`, for `NormalClusterOps` `k0` transport
+  ihave Hkc0U : |={⊤}=> ⌜uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0⌝ $$ []
+  · ihave #HkI0 := HkIg
+    iunfold kvInv at HkI0
+    icases HkI0 with ⟨#HkI0, -⟩
+    have HkvM := kvMainN_sub_of (E := ⊤) (fun _ _ => CoPset.mem_full)
+    iinv HkI0 with >Hi Hclose
+    icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+    imod Hclose $$ [HL Hσ Hh HG] with -
+    · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+    imodintro; ipureintro; exact Hok.2.2.2.1
+  imod Hkc0U with %Hkc0
   -- (2026-12-12, ledger ae1048086e) a normal entry comes after the boot log (`srvMemCover`'s guard)
   ihave %HGb := srvBootPast_normal_inv γr.raft k0 A m Htyp $$ [HrIg HAm]
   · iframe HrIg HAm

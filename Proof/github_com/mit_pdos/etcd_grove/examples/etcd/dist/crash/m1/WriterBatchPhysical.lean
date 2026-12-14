@@ -193,8 +193,48 @@ theorem writerEntryOps (γil : GName) :
       (fun γr k0 ls => srvPr γr k0 ls) where
   move γ γr k0 lw := lkMoveK_writer γ γr.raft.raft lw γr k0 γil
   advance γ γr k0 lw := lkStep_writer_advance γ γr lw k0 γil
-  skip γ s i γr γw E k0 A m hp hi hlt hlen hid cm ht hd hc :=
-    skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid (ilModel_rejected γr k0 A m cm ht hd hc)
-  close γ TM γr γw E k0 := writerEntry_close γ TM γr γw E k0 γil
+  skip γ s i γr γw E k0 A m hp hi hlt hlen hid cm ht hd hc _ := by
+    iintro #Hinv #Hp - #Hlb Hst
+    iapply skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid (ilModel_rejected γr k0 A m cm ht hd hc)
+      $$ Hinv Hp Hlb Hst
+  close γ TM γr γw E k0 A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' _ :=
+    writerEntry_close γ TM γr γw E k0 γil A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk'
+
+/-- I-L. The installed writer's entry operations pinned at `γr.raft.raft.boot.length`, transporting the loop's
+arbitrary `k0` via `restModelAt_bk_inv` on the committed prefixes `A` and `A ++ [m]`. -/
+theorem writerEntryOpsBoot (γil : GName) :
+    EntryLinkOps (GF := GF) (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
+      (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls) where
+  move γ γr _ lw := lkMoveK_writer γ γr.raft.raft lw γr γr.raft.raft.boot.length γil
+  advance γ γr _ lw := lkStep_writer_advance γ γr lw γr.raft.raft.boot.length γil
+  skip γ s i γr γw E k0 A m hp hi hlt hlen hid cm ht hd hc hc0 := by
+    iintro #Hinv #Hp #Hlog #Hlb Hst
+    ihave #HlbA := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append A [m]) $$ Hlb
+    ihave %hbk1 := restModelAt_bk_inv γr k0 A hc0 $$ [$Hlog $HlbA]
+    have hbk : (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk =
+        (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ A)).bk := by
+      rw [hbk1, restModelAt_full _ _ _ _ (Nat.le_refl _)]
+    rw [hbk] at hc
+    iapply skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
+      (ilModel_rejected γr γr.raft.raft.boot.length A m cm ht hd hc) $$ Hinv Hp Hlb Hst
+  close γ TM γr γw E k0 A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hc0 := by
+    iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
+    ihave #HlbA := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append A [m]) $$ Hlb
+    ihave %hbk1 := restModelAt_bk_inv γr k0 A hc0 $$ [$Hlog $HlbA]
+    ihave %hbk2 := restModelAt_bk_inv γr k0 (A ++ [m]) hc0 $$ [$Hlog $Hlb]
+    have hA : (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A)).bk =
+        (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ A)).bk := by
+      rw [hbk1, restModelAt_full _ _ _ _ (Nat.le_refl _)]
+    have hAm : (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).bk =
+        (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ (A ++ [m]))).bk := by
+      rw [hbk2, restModelAt_full _ _ _ _ (Nat.le_refl _)]
+    have hbkB : bk = (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
+        (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ A))).bk :=
+      hbk.trans (restLeasesWith_bk_congrIL f _ _ _ hA)
+    have hbk'B : ∀ n, membership.clusterBkts n → bk'.lookup n =
+        (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ (A ++ [m]))).bk.lookup n :=
+      fun n hn => (hbk' n hn).trans (by rw [hAm])
+    iapply writerEntry_close γ TM γr γw E γr.raft.raft.boot.length γil A m st ci b rt hlen hpre hid cm ht hd
+      s γa hm d hb f bk bk' hbkB hbk'B $$ [$Hinv $Hp $Hlog $Hlb]
 
 end Perennial.EtcdGrove.etcd_dist.Skel

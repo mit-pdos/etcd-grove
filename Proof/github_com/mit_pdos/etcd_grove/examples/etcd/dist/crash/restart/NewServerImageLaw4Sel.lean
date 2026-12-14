@@ -8,17 +8,18 @@
 * `restartWalk_imgSel_of_hyps`: connects `RestartHypsPrQ` + `walCatchUpCUG` + explicit existing `walkR.callees` +
   `bootstrappedCluster.Finalize.specPr` + `srvPr_rbUpdS_memBkts` via `restartWalk_adapterQ` directly to
   `bootContractRCQ` at the member's actual restart names (`{ c.γ with reg := r }`, `memberIdD d i`, `dirD d`, `2^48 - 1`).
-* `builtR.selLaw`: selected-owner twin of `builtR.linkLaw` receiving `builtRF … links prs (some (1/4))` at
-  `links := fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil` and
-  `prs := fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls`, alongside `dghostVar γil DFrac.discard true`.
+* `builtR.selLaw`: selected-owner twin of `builtR.linkLaw` receiving `builtRF … (stageLink γil) stagePr (some (1/4))`
+  from defs-only `m1/WriterStage` (`stageLink`, `stagePr`, `installedSelection`), alongside
+  `dghostVar γil DFrac.discard true`.
 * `newServer_law_imageSel`: connects `imgRestartSel.law`, `NewServer.specRCoreSel` (`NewServer.wp_proofRCoreSel`),
   `NodeStartSpecRK`, and `builtR.selLaw` into `Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i`, deriving
-  `ρ.rd.kv.lg = false` automatically from `ρ.rd.kv.lm = .none` (zero new deployment premises).
+  `ρ.rd.kv.lg = false` automatically from `ρ.rd.kv.lm = .none` and matching `stageLink γil` / `stagePr` via
+  `installedSelection` (zero new deployment premises, zero `k0 = boot.length` assumption).
 * `builtR_selLaw_of_E` & `newServer_law_imageSel_of_E`: connects `builtRE KS` (`NewServerRestartBuilt.lean`)
-  and a single `EtcdServer.Start.spec` at the actual `(writerLink … γil, srvPr, some (1/4))` triple into
-  `builtR.selLaw` and `Robust.MemberDiskI.newServer.law`, pairing directly with `StartImageRow.start_of_E`.
+  and a single `EtcdServer.Start.spec` at `(stageLink γil, stagePr, some (1/4))` into `builtR.selLaw` and
+  `Robust.MemberDiskI.newServer.law`, pairing directly with `StartImageRow.start_of_E` and `StartLentLinked.wp_StartL_of_run`.
 
-Defs tier: zero `proof`-tier or `etcdserver.Link` imports; default `NewServerImageLaw4` untouched. -/
+Defs tier: zero `proof`-tier, `WriterStageLinked`, or `etcdserver.Link` imports; default `NewServerImageLaw4` untouched. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4
@@ -26,6 +27,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.rest
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerRestartCoreSpec
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.StartImageRow
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.OpenCertRestart
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPrFinalize
 
 @[expose] public section
@@ -90,23 +92,17 @@ abbrev imgRestartSel.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
         (some (1 : Qp).half.half) ∗
       Rf ∗ (KS L γw γd γf).Pb ∗ restartFactsLaw (KS L γw γd γf) cfg { c.γ with reg := r } (memberIdD d i)
 
-/-- **Selected-owner built-row handoff law** (`builtR.linkLaw` at `writerLink`, `srvPr`, and `qo := some (1/4)`):
-receives the restart core's discarded writer-link installation flag `dghostVar γil DFrac.discard true` and
-`builtRF … links prs (some (1/4))` at the actual `writerLink` and `srvPr` selectors (ignoring `k0` and using
-`γr.raft.raft.boot.length`, matching both restart `k0 = min (uint.nat γA.m0.1) γ.boot.length` and fresh
-`k0 = γ.boot.length`). -/
+/-- **Selected-owner built-row handoff law** (`builtR.linkLaw` at `m1/WriterStage`'s `stageLink γil`, `stagePr`,
+and `qo := some (1/4)`): receives the restart core's discarded writer-link installation flag
+`dghostVar γil DFrac.discard true` and `builtRF … (stageLink γil) stagePr (some (1/4))`. -/
 abbrev builtR.selLaw (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf γil : GName)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     srv ρ E₀ lg γn idm lm γl,
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    let links : ReadNames → Nat → GName → TLink etcdDistGF :=
-      fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil
-    let prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp etcdDistGF :=
-      fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls
     ⌜startCfgOk cfg ∧ ∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)⌝ ∗
       dghostVar γil DFrac.discard true ∗
-      builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs (some (1 : Qp).half.half) ⊢
+      builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl (stageLink γil) stagePr (some (1 : Qp).half.half) ⊢
     R.BuiltR L srv ρ E₀ lg γn idm lm γl
 
 set_option maxHeartbeats 800000 in
@@ -476,17 +472,17 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
     exact hmem srv ρ.rd γrn.commit0 (by rw [hraft])
   iframe Hauth Hoff
   have hraftR : ρ.rd.raft.raft = { c.γ with reg := r } := by rw [hraft]
-  have hbootLen : ρ.rd.raft.raft.boot.length = c.γ.boot.length := by rw [hraftR]
+  have ⟨hLkSel, hPrSel⟩ := installedSelection (GF := etcdDistGF) γil ρ.rd k0 ρ.lw γA.ph.ls hlmρ hau'
   iframe HQo HQs Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Hcca Hkeep
   isplitl [Hbg]
-  · dsimp only
-    rw [hraftR]
+  · rw [hLkSel, hPrSel, hraftR]
     iExactEq Hbg; rfl
   iunfold srvMonitorCfg
   iframe Hmc Hmd Hmf Hlgm Hmw
 
-/-- **Bind `builtR.selLaw` into `builtRE KS`** at the single actual `(writerLink … γil, srvPr, some (1/4))`
-triple (no run/Start proof required for arbitrary triples; pairs directly with `StartImageRow.start_of_E`). -/
+/-- **Bind `builtR.selLaw` into `builtRE KS`** at `(stageLink γil, stagePr, some (1/4))`
+(no run/Start proof required for arbitrary triples; pairs directly with `StartImageRow.start_of_E` and
+`StartLentLinked.wp_StartL_of_run`). -/
 theorem builtR_selLaw_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (hR : ∀ L srv ρ E₀ lg γn idm lm γl,
       R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl)
@@ -495,17 +491,13 @@ theorem builtR_selLaw_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
       SrvLent.startOk (hG := hG) ((KS L γw γd γf).modeAt s c0) →
         EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
           (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft
-          (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
-          (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls)
-          (some (1 : Qp).half.half)) :
+          (stageLink γil) stagePr (some (1 : Qp).half.half)) :
     builtR.selLaw R KS := by
   intro L γw γd γf γil cfg srv ρ E₀ lg γn idm lm γl
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro ⟨%Hok, -, Hb⟩
   iapply (builtR_selLinkLaw_of_E R KS hR L γw γd γf cfg srv ρ E₀ lg γn idm lm γl
-    (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
-    (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls)
-    (some (1 : Qp).half.half))
+    (stageLink γil) stagePr (some (1 : Qp).half.half))
   isplitr
   · ipureintro; exact Hok
   isplitr
@@ -513,7 +505,7 @@ theorem builtR_selLaw_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   iexact Hb
 
 /-- **Law (4) at an image for a realization with `R.BuiltR = builtRE KS`**, taking a single
-`EtcdServer.Start.spec` at the actual `(writerLink … γil, srvPr, some (1/4))` triple. -/
+`EtcdServer.Start.spec` at `(stageLink γil, stagePr, some (1/4))`. -/
 theorem newServer_law_imageSel_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
     (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
@@ -534,9 +526,7 @@ theorem newServer_law_imageSel_of_E (R : ImgR etcdDistGF) (KS : RestartSeams etc
       SrvLent.startOk (hG := hG) ((KS L γw γd γf).modeAt s c0) →
         EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG)
           (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft
-          (fun γr _ lw => writerLink (srvLink γr.raft.raft lw) γr γr.raft.raft.boot.length γil)
-          (fun γr _ ls => srvPr γr γr.raft.raft.boot.length ls)
-          (some (1 : Qp).half.half))
+          (stageLink γil) stagePr (some (1 : Qp).half.half))
     (hClId : clId.law R c.γ.cl (memberIdD d i))
     (hCfg : cfgOk.law R d i)
     (hFresh : newServerFresh.law (ImgR.IB R) c d bl i) :

@@ -240,9 +240,10 @@ theorem EntryLinkOps.srv :
     EntryLinkOps (GF := GF) (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) where
   move γ γr _ lw := lkMoveK_srvLink γ γr.raft.raft lw
   advance γ γr _ lw := lkStep_srvLink_advance γ γr.raft.raft lw
-  skip γ s i γr γw E _ A m hp hi hlt hlen hid _ _ _ _ :=
-    skip_done_srv γ s i γr γw E A m hp hi hlt hlen hid
-  close γ TM γr γw E _ A m st ci b rt hlen hpre hid _ _ _ s γa hm d hb f bk bk' hbk hbk' := by
+  skip γ s i γr γw E _ A m hp hi hlt hlen hid _ _ _ _ _ := by
+    iintro #Hinv #Hp - #Hlb Hst
+    iapply skip_done_srv γ s i γr γw E A m hp hi hlt hlen hid $$ Hinv Hp Hlb Hst
+  close γ TM γr γw E _ A m st ci b rt hlen hpre hid _ _ _ s γa hm d hb f bk bk' hbk hbk' _ := by
     iintro ⟨#Hinv, #Hp, -, #Hlb⟩
     iunfold backend.rbCloseS
     iintro %v0 %v1 %_ %_ %_ ⟨Hhd, Hst, Happ, Hrtm, Hbe, Hl, Hu, Ha, Hr⟩ Hpr Hv
@@ -1070,6 +1071,7 @@ theorem EtcdServer.apply.wp_proofOnAt
               (hkbm.1 (by omega)) (Hcb cm Hdec).1 f (srvIds E (appliedTableM γr (A ++ ms.take (sint.nat j))).ids) _ rfl hv
             ihave Hclose := ops.close γ TM γr ρ.lw E k0 (A ++ ms.take (sint.nat j)) m
               (stLoaded γ st') ci b rt hiA hpre hidC cm (by rw [h1]; decide) Hdec s γa hM dB hkbB f _ _ rfl hnext
+              HkB.2.2.2.1
               $$ [$Hinv $Hlp $Hrli $HlbJ]
             iunfold backend.rbCloseS at Hclose
             iunfold backend.rbCloseS
@@ -1090,7 +1092,7 @@ theorem EtcdServer.apply.wp_proofOnAt
           · iintro ⟨Hst, Happ, Hrtm, Hbe, Hl, -, -, Hu, Hauth⟩ %_Hcv
             rw [ccValidOn_restLeasesWith] at _Hcv
             imod (ops.skip γ (stLoaded γ st') m.index γr ρ.lw E k0 (A ++ ms.take (sint.nat j)) m hpre.1 hpre.2.1
-              hpre.2.2.1 hiA.symm hidC cm (by rw [h1]; decide) Hdec _Hcv) $$ Hinv Hlp HlbJ Hst with Hst
+              hpre.2.2.1 hiA.symm hidC cm (by rw [h1]; decide) Hdec _Hcv HkB.2.2.2.1) $$ Hinv Hlp Hrli HlbJ Hst with Hst
             wp_apply_core (wp_ci_advance (Rw := TRow.triv) hSCI _ γ ci { stLoaded γ st' with p := m.index } m.index m.term rt
               hpre.1 (Int.le_refl _) hpre.2.2.2.1 (links γr k0 ρ.lw)
               (ops.advance γ γr k0 ρ.lw _ _)) $$ [Hst Hrtm] [Happ Hbe Hl Hu Hauth]
