@@ -126,3 +126,8 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.backend.NewAlloc
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.NewLemmas
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.BmStock
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.BeginCtx
+# Snapshot observation at the born store's first commit (#92, 2026-12-14).
+# The alarm and startup proofs use the batch observer, its open update and the ForceCommit spec.
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.BatchSyncObs
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.CmtSyncOpen
+importable Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ForceCommitObs
