@@ -65,7 +65,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     (recs : List (w64 × w64 × w64)) (ls : List Loc) (reqOf : w64 → w64) (Lr : List w64)
     (Wl : GName → List w64 → Nat → IProp GF) (Wlp : GName → w64 → Nat → IProp GF) (Wlg : GName → w64 → Nat → Rat → IProp GF)
     (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF)
-    (Ψ : Nat × List w64 → IProp GF) (a0 : Nat) (nx cap : Bool)
+    (Ψ : Nat × List w64 → IProp GF) (a0 : Nat) (nx cap : Bool) (N : Prop)
     (hlp : lp ≠ null) (hlen : ls.length = recs.length) (hnd : (recs.map (·.1)).Nodup)
     (hrq : ∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) (hLr : Lr.Perm (recs.map (·.1)))
     (hrem : ∀ x ∈ recs, x.2.2 = W64 0) (hcap : ∀ x ∈ recs, sint.Z x.2.1 ≤ 946080000) (hmt1 : 1 ≤ sint.Z mt)
@@ -86,7 +86,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
       lF go!"minLeaseTTL" lp ↦□ mt ∗
       □ (∀ (γl' : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
         Wt γl' id (sint.Z (grantTTL mt tr))) ∗ □ Ψ (a0, recs.map (·.1)) ⊢
-    |={⊤}=> lessorInv lp γl ∗ lessorModeIs γl mono ∗ lessorExpiredC lp GA ∗
+    |={⊤}=> lessorInv lp γl ∗ lessorModeIs γl mono ∗ lessorExpiredC lp GA N ∗
       lessorGuard γl GA ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), lessorRd lp γl) ∗
       leaseOwn γl Lr ∅ ∗ lessorWinTie γl [] ∗ leaseEver γl (recs.map (·.1)) ∗ leaseRevokers γl Lr ∗
@@ -409,7 +409,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     iapply (BigSepL.bigSepL_cons (PROP := IProp GF)).2
     iframe HmuR HmuRest
   -- `expiredC`, `doneC`
-  imod (start_bag (fun ls => iprop(⌜¬ leasesNoExpiry⌝ ∗ expiredLeases GA ls)) (.Buffered []) ec γec trivial)
+  imod (start_bag (fun ls => iprop(⌜¬ N⌝ ∗ expiredLeases GA ls)) (.Buffered []) ec γec trivial)
     $$ Hec Heco with #HecB
   imod alloc_broadcast_chan (E := ⊤) (iprop(True) : IProp GF) γdc dc $$ Hdc Hdco with Hpend
   icases ownBroadcastChan_open _ _ _ _ $$ Hpend with ⟨%γbi, #Hbi, Hpend⟩

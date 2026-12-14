@@ -9,6 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Recover
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorSlot
+public import Proof.go_etcd_io.etcd.server.v3.lease.NoExpiryCond
 
 @[expose] public section
 
@@ -38,8 +39,9 @@ abbrev lease.newLessor.spec : Prop :=
     (recs : List (w64 × w64 × w64)) (reqOf : w64 → w64) (Lr : List w64)
     (Wl : GName → List w64 → Nat → IProp GF) (Wlp : GName → w64 → Nat → IProp GF) (Wlg : GName → w64 → Nat → Rat → IProp GF)
     (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF)
-    (Ψ : Nat × List w64 → IProp GF) (a0 : Nat) (nx : Bool) (cap : Bool),
+    (Ψ : Nat × List w64 → IProp GF) (a0 : Nat) (nx : Bool) (cap : Bool) (N : Prop),
   (∀ (γl : GName) (id : w64) (t : Int), Wt γl id t ⊢ iprop(⌜cap = true → t = 946080000⌝)) →
+  (N → lease.noExpiryCondE cap) →
   S go!"lease" → mvcc.leaseParams d.P →
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →
   (∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) → Lr.Perm (recs.map (·.1)) → (∀ x ∈ recs, x.2.2 = W64 0) →
@@ -64,7 +66,7 @@ abbrev lease.newLessor.spec : Prop :=
       backend.rbOwnIn d.γB S (r.insert go!"lease" ((r.lookup go!"lease").getD ∅)) ∗
       ∃ γl : GName, lease.lessorInv lp γl ∗ lease.lessorModeIs γl mono ∗
       lease.lessorCfg lp ∗ lease.lF go!"minLeaseTTL" lp ↦□ cfg.MinLeaseTTL' ∗
-      lease.lessorExpiredC lp GA ∗ lease.lessorGuard γl GA ∗
+      lease.lessorExpiredC lp GA N ∗ lease.lessorGuard γl GA ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (), lease.lessorRdOf γl) ∗
       lease.lessorPoolAuth γl ∗
       lease.leaseOwn γl Lr ∅ ∗ lease.lessorWinTie γl [] ∗ lease.leaseEver γl (recs.map (·.1)) ∗
@@ -76,7 +78,8 @@ abbrev lease.newLessor.spec : Prop :=
       (∃ ls : List Loc, ⌜ls.length = recs.length⌝ ∗
         lease.lessorAt γl 0 (lease.recMap (recs.zip ls), ∅, lease.recTTLs cfg.MinLeaseTTL' recs)) ∗
       lease.epochHalf γl 0 ∗ lease.epochEnded γl 0 ∗ lease.lessorTimePins γl Wl Wlp Wlg ∗ lease.lessorTtlPin γl Wt ∗ lease.lessorStartPin γl Ws ∗
-      lease.ltOwn γl [(0, a0, recs.map (·.1))] ∗ lease.ltPsiPin γl Ψ ∗ lease.lessorNx γl nx }}
+      lease.ltOwn γl [(0, a0, recs.map (·.1))] ∗ lease.ltPsiPin γl Ψ ∗ lease.lessorNx γl nx ∗
+      lease.lessorCap γl cap }}
 
 /-- **`newLessor(lg, b, cl, cfg)` at the caller's lessor name `γl`** (F2's P-L1, 2026-11-26): `newLessor.spec`
 with the lessor's ghost name chosen by the caller (a distributed start, one per member), from half of `γl`'s
@@ -89,8 +92,9 @@ abbrev lease.newLessor.specAt : Prop :=
     (recs : List (w64 × w64 × w64)) (reqOf : w64 → w64) (Lr : List w64) (γl : GName)
     (Wl : GName → List w64 → Nat → IProp GF) (Wlp : GName → w64 → Nat → IProp GF) (Wlg : GName → w64 → Nat → Rat → IProp GF)
     (Wt : GName → w64 → Int → IProp GF) (Ws : GName → Nat → IProp GF)
-    (Ψ : Nat × List w64 → IProp GF) (a0 : Nat) (nx : Bool) (cap : Bool),
+    (Ψ : Nat × List w64 → IProp GF) (a0 : Nat) (nx : Bool) (cap : Bool) (N : Prop),
   (∀ (γl : GName) (id : w64) (t : Int), Wt γl id t ⊢ iprop(⌜cap = true → t = 946080000⌝)) →
+  (N → lease.noExpiryCondE cap) →
   S go!"lease" → mvcc.leaseParams d.P →
   backend.bktEnts ((r.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc →
   (∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) → Lr.Perm (recs.map (·.1)) → (∀ x ∈ recs, x.2.2 = W64 0) →
@@ -116,7 +120,7 @@ abbrev lease.newLessor.specAt : Prop :=
       backend.rbOwnIn d.γB S (r.insert go!"lease" ((r.lookup go!"lease").getD ∅)) ∗
       lease.lessorInv lp γl ∗ lease.lessorModeIs γl mono ∗
       lease.lessorCfg lp ∗ lease.lF go!"minLeaseTTL" lp ↦□ cfg.MinLeaseTTL' ∗
-      lease.lessorExpiredC lp GA ∗ lease.lessorGuard γl GA ∗
+      lease.lessorExpiredC lp GA N ∗ lease.lessorGuard γl GA ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders - 1) (), lease.lessorRdOf γl) ∗
       lease.lessorPoolAuth γl ∗
       lease.leaseOwn γl Lr ∅ ∗ lease.lessorWinTie γl [] ∗ lease.leaseEver γl (recs.map (·.1)) ∗
@@ -128,7 +132,8 @@ abbrev lease.newLessor.specAt : Prop :=
       (∃ ls : List Loc, ⌜ls.length = recs.length⌝ ∗
         lease.lessorAt γl 0 (lease.recMap (recs.zip ls), ∅, lease.recTTLs cfg.MinLeaseTTL' recs)) ∗
       lease.epochHalf γl 0 ∗ lease.epochEnded γl 0 ∗ lease.lessorTimePins γl Wl Wlp Wlg ∗ lease.lessorTtlPin γl Wt ∗ lease.lessorStartPin γl Ws ∗
-      lease.ltOwn γl [(0, a0, recs.map (·.1))] ∗ lease.ltPsiPin γl Ψ ∗ lease.lessorNx γl nx }}
+      lease.ltOwn γl [(0, a0, recs.map (·.1))] ∗ lease.ltPsiPin γl Ψ ∗ lease.lessorNx γl nx ∗
+      lease.lessorCap γl cap }}
 
 end spec
 

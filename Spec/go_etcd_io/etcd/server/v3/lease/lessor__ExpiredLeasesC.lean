@@ -27,11 +27,11 @@ lessor's grant guard `GA` (D19n, 2026-10-18; until then no logical content; the 
 X3, 2026-11-04: the slice's leases with their `ID`s, `expiredLeases`; until then only some lease of
 each), each refuting `leasesNoExpiry` (the lease-grant plan's D1, 2026-11-02). -/
 abbrev lease.lessor.ExpiredLeasesC.spec : Prop :=
-  ∀ (lp : Loc) (GA : w64 → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorExpiredC lp GA }}
+  ∀ (lp : Loc) (GA : w64 → IProp GF) (N : Prop),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorExpiredC lp GA N }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"ExpiredLeasesC")) (Val #()))
   {{ (c : GoChan), RET #c; ∃ γc : ChanNames,
-      isChanBag γc c (V := GoSlice) (fun ls => iprop(⌜¬ leasesNoExpiry⌝ ∗ expiredLeases GA ls)) }}
+      isChanBag γc c (V := GoSlice) (fun ls => iprop(⌜¬ N⌝ ∗ expiredLeases GA ls)) }}
 
 end spec
 

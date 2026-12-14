@@ -167,12 +167,12 @@ theorem expiredLeases_read (GA : w64 → IProp GF) (ls : GoSlice) :
 grant guard `GA` (D19n; the lease-expiry plan's X3, 2026-11-04: the slice's elements, read-only,
 with their `ID`s, `expiredLeases`; until then only "some lease of each meets `GA`"), (the lease-grant
 plan's D1, 2026-11-02) each sent only once a lease has expired, so refuting `leasesNoExpiry`. -/
-def lessorExpiredC (lp : Loc) (GA : w64 → IProp GF) : IProp GF :=
+def lessorExpiredC (lp : Loc) (GA : w64 → IProp GF) (N : Prop := leasesNoExpiry) : IProp GF :=
   iprop(∃ (c : GoChan) (γc : ChanNames), lF go!"expiredC" lp ↦□ c ∗
-    isChanBag γc c (V := GoSlice) (fun ls => iprop(⌜¬ leasesNoExpiry⌝ ∗ expiredLeases GA ls)))
+    isChanBag γc c (V := GoSlice) (fun ls => iprop(⌜¬ N⌝ ∗ expiredLeases GA ls)))
 
-instance lessorExpiredC_persistent (lp : Loc) (GA : w64 → IProp GF) :
-    Persistent (lessorExpiredC (GF := GF) lp GA) := by
+instance lessorExpiredC_persistent (lp : Loc) (GA : w64 → IProp GF) (N : Prop) :
+    Persistent (lessorExpiredC (GF := GF) lp GA N) := by
   unfold lessorExpiredC; infer_instance
 
 /-- **The right to stop the lessor `lp` once** (2026-11-04, R2b-3c part 2, the user's approval;

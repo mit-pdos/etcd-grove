@@ -5,6 +5,7 @@ counterpart); prove-ps2-newlessor3, 2026-11-21.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
+public import Proof.go_etcd_io.etcd.server.v3.lease.NoExpiryCond
 
 @[expose] public section
 
@@ -29,12 +30,13 @@ cell, the level-0 token): under the read lock, if primary, the expired leases of
 `cap` and `lessorCap γl cap`, from which the expiry search's run-bound tie source is made (`runTieSrc_of_mu`); every
 caller is at `cap = false` until the dist start sets it. -/
 abbrev lease.lessor.revokeExpiredLeases.spec : Prop :=
-  ∀ (lp : Loc) (γl : GName) (GA : w64 → IProp GF) (ri : _root_.Perennial.time.Duration) (cap : Bool)
+  ∀ (lp : Loc) (γl : GName) (GA : w64 → IProp GF) (ri : _root_.Perennial.time.Duration) (cap : Bool) (N : Prop)
     (Wt : GName → w64 → Int → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
       lessorTtlPin γl Wt ∗ lessorCap γl cap ∗
       □ (∀ (id : w64) (t : Int), Wt γl id t -∗ ⌜cap = true → t = 946080000⌝) ∗
-      lessorCfg lp ∗ lessorExpiredC lp GA ∗ lessorGuard γl GA ∗
+      ⌜N → noExpiryCondE cap⌝ ∗
+      lessorCfg lp ∗ lessorExpiredC lp GA N ∗ lessorGuard γl GA ∗
       lF go!"expiredLeaseRetryInterval" lp ↦□ ri ∗ lessorRd lp γl ∗ notifRTok γl ∗
       levelTok leaseLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
     (App (Val (lp @!! go.GoType.PointerType lessor.ty @!! go!"revokeExpiredLeases")) (Val #()))

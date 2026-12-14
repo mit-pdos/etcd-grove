@@ -917,9 +917,9 @@ theorem NewServer.wp_proofFreshCore
       [] (fun _ => W64 0) [] γl
       (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) (ltPsi ρ.rd) (uint.nat ρ.rd.raft.ai0) (lease.nxOf ρ.rd.kv.lm ρ.rd.kv.au)
       -- (#90 D1 (a) P3b) the cap off: the TTL pin's law is vacuous
-      false (fun _ _ _ => Iris.BI.pure_intro (fun h => nomatch h)) trivial HlP hrecs (by simp) (List.Perm.refl _) (by simp) (by simp) Hmtb)
+      false lease.leasesNoExpiry (fun _ _ _ => Iris.BI.pure_intro (fun h => nomatch h)) Or.inl trivial HlP hrecs (by simp) (List.Perm.refl _) (by simp) (by simp) Hmtb)
     $$ [Hopen Hwl Hrbo Hlslot]
-    as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv, Hlrvk, Hro, HleOn, #Hlbe, Hlstop, -, -, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin, Hlanc, #HlPsi, #HlNx⟩
+    as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv, Hlrvk, Hro, HleOn, #Hlbe, Hlstop, -, -, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin, Hlanc, #HlPsi, #HlNx, -⟩
   · iframe HB Hclok
     -- (2026-11-02, the backend-auth-split stage) at every bucket: `rbOwn` is `rbPart ⊤`, and the
     -- lessor gives the boot its tracked buckets idle (`rbOwnIn ⊤`)

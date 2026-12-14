@@ -35,8 +35,8 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
     (hPrim : lease.lessor.isPrimary.spec (GF := GF) (hG := hG))
     (hFind : lease.lessor.findExpiredLeases.spec (GF := GF) (hG := hG)) :
     lease.lessor.revokeExpiredLeases.spec (GF := GF) (hG := hG) := by
-  intro lp γl GA ri cap Wt
-  wp_start as ⟨#Hinv, #HtPin, #Hcap, #Hlaw, #Hcfg, #Hexp, #Hguard, #Hri, Hrd, Htok, Htt, %Htb⟩
+  intro lp γl GA ri cap N Wt
+  wp_start as ⟨#Hinv, #HtPin, #Hcap, #Hlaw, %hNe, #Hcfg, #Hexp, #Hguard, #Hri, Hrd, Htok, Htt, %Htb⟩
   iunfold lessorInv at Hinv
   icases Hinv with ⟨%Hlp, #Hpin, #Hmu, #Hrdi⟩
   iunfold lessorCfg at Hcfg
@@ -153,9 +153,9 @@ theorem lease.lessor.revokeExpiredLeases.wp_proof
   imod (lc_fupd_elim_later (E := ⊤)) $$ Hlc1 Hpay with Hpay
   imod (ownSlice_persist sl _ ps) $$ Hsl with #Hsl
   imodintro
-  ihave HP : iprop(⌜¬ leasesNoExpiry⌝ ∗ expiredLeases GA sl) $$ [Hpay]
+  ihave HP : iprop(⌜¬ N⌝ ∗ expiredLeases GA sl) $$ [Hpay]
   · isplitr
-    · ipureintro; exact lease.not_leasesNoExpiry_of_not_noExpiryCondE (hS0 (Hps.1 hps))
+    · ipureintro; exact fun hn => hS0 (Hps.1 hps) (hNe hn)
     iunfold expiredLeases
     iexists ps
     iframe Hsl Hpay

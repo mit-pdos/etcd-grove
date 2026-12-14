@@ -151,7 +151,7 @@ theorem lessorOk_of_lessorInv
       ipureintro; rfl
   isplitr
   · iintro !> %Φ !> - HΦ
-    iapply (hExp lp (srvGrantGuard lg on)) $$ []
+    iapply (hExp lp (srvGrantGuard lg on) lease.leasesNoExpiry) $$ []
     · iframe #
     iintro %c !> ⟨%γc, #Hb⟩
     iapply HΦ

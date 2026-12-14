@@ -1034,11 +1034,11 @@ theorem NewServer.wp_proofRG
       recs (tableReq (appliedTableM ρ.rd A)) (appliedTableM ρ.rd A).ids γl
       (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) (ltPsi ρ.rd) (uint.nat ρ.rd.raft.ai0 + A.length) (lease.nxOf ρ.rd.kv.lm ρ.rd.kv.au)
       -- (#90 D1 (a) P3b) the cap off: the TTL pin's law is vacuous
-      false (fun _ _ _ => Iris.BI.pure_intro (fun h => nomatch h)) trivial HlP hrecs hreq
+      false lease.leasesNoExpiry (fun _ _ _ => Iris.BI.pure_intro (fun h => nomatch h)) Or.inl trivial HlP hrecs hreq
       hperm.symm hrem0 hrecB Hmtb)
     $$ [Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv,
-      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin, Hlanc, #HlPsi, #HlNx⟩
+      Hlrvk, Hro, HleOn, #Hlbe, Hlstop, #HlReq, ⟨%ls, %Hls, HlAt0⟩, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin, Hlanc, #HlPsi, #HlNx, -⟩
   · iframe HB Hclok
     iunfold backend.rbOwn at Hrbo
     icases Hlslot with ⟨Hlhalf, Hlsl⟩

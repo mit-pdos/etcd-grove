@@ -127,14 +127,14 @@ theorem runner.open.wp_proof
       (backend.rbData (mvccfull.rcP (limOf cfg)) D) false recs (fun _ => W64 3600)
       (leasesAfter ks ops n)
       (fun _ _ _ => iprop(True)) (fun _ _ _ => iprop(True)) (fun _ _ _ _ => iprop(True)) (fun _ _ _ => iprop(True))
-      (fun _ _ => iprop(True)) (fun _ => iprop(True)) 0 false false (fun _ _ _ => Iris.BI.pure_intro (fun h => nomatch h))
+      (fun _ _ => iprop(True)) (fun _ => iprop(True)) 0 false false lease.leasesNoExpiry (fun _ _ _ => Iris.BI.pure_intro (fun h => nomatch h)) Or.inl
       rfl (mvccfull.rcP_lease _) hrecs1 hreq (by rw [hrecs2])
       (fun x hx => (hrecs3 x hx).2) hrecs4
       -- (2026-12-09, r40) the literal's `MinLeaseTTL: 1` in `[0, MaxLeaseTTL]`
       (by dsimp only; decide))
     $$ [Hnoh Hwb1 Hrbn]
     as %l ⟨Hnoh, Hrbn, %lp, %γl, %Hl, #Hlinv, #Hmode, #Hlcfg, #Hmt1, -, #Hguard, Hlrds, HlPA, Hlown, -, Hever,
-      Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -, #HltPin, -, HltO, #HltPs, -⟩
+      Hrvk, Hrdo, Hbeon, #Happly, Hstop, #HreqN, -, Hleh, #Hlend, -, #HltPin, -, HltO, #HltPs, -, -⟩
   · rw [mvccfull.rcKB_P, mvccfull.rcKB_γB, mvccfull.rcKB_be]
     iframe #; iframe
     isplitr

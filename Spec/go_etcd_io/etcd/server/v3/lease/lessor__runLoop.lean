@@ -5,6 +5,7 @@ prove-ps2-newlessor3, 2026-11-21.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
+public import Proof.go_etcd_io.etcd.server.v3.lease.NoExpiryCond
 
 @[expose] public section
 
@@ -31,11 +32,12 @@ the forked goroutine ends with its thread token, `wp_fork_tok_body`, whose level
 caller is at `cap = false` until the dist start sets it. -/
 abbrev lease.lessor.runLoop.spec : Prop :=
   ∀ (lp : Loc) (γl : GName) (GA : w64 → IProp GF) (ri : _root_.Perennial.time.Duration)
-    (d : GoChan) (γd : ChanNames) (cap : Bool) (Wt : GName → w64 → Int → IProp GF),
+    (d : GoChan) (γd : ChanNames) (cap : Bool) (N : Prop) (Wt : GName → w64 → Int → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl ∗
       lessorTtlPin γl Wt ∗ lessorCap γl cap ∗
       □ (∀ (id : w64) (t : Int), Wt γl id t -∗ ⌜cap = true → t = 946080000⌝) ∗
-      lessorCfg lp ∗ lessorExpiredC lp GA ∗ lessorGuard γl GA ∗ lessorStopRecv lp ∗
+      ⌜N → noExpiryCondE cap⌝ ∗
+      lessorCfg lp ∗ lessorExpiredC lp GA N ∗ lessorGuard γl GA ∗ lessorStopRecv lp ∗
       lF go!"expiredLeaseRetryInterval" lp ↦□ ri ∗ lF go!"doneC" lp ↦□ d ∗
       ownBroadcastChan d γd iprop(True) .Pending ∗
       lessorRd lp γl ∗ notifRTok γl ∗ levelTok leaseLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
