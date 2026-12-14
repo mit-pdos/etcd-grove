@@ -36,7 +36,7 @@ theorem fresh_snapshot_fdb [_π : NetProtoGS] :
   intro cfg hc
   exact dataU.bootstrapSnapshot_holdsB L (G := G) (wp_bootstrapSnapshotPre (hG := hG)).1
     (restart_held_snapshot L) (restart_clean_pin L) (memberDataNU c d bl i) (image c d bl)
-    sameImage cfg hc.1.symm ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
+    sameImage cfg hc.1.symm ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (seamLbStar c d i L)
 
 end X04
 end member

@@ -19,10 +19,10 @@ Linking tier:
     (no hardcoded `ileft`).
 * `bootLinkCert_writer_readNamesAt`: confirms `writerLink (srvLink γ lw) (readNamesAt γ ρo) k0 γl`
   satisfies `LkP` directly from `WriterHooks.bootLinkCert_writer`.
-* `X04.restart_backend_Pr`: instantiates `dataR.bootstrapBackend_holdsB_Pr` at `memberWstar` (`member` with
-  `NR := monoNatLbOwn (c.tornF id) 1`, matching WAL lead 90's `W*` switch), discharging `hRec`, `hFloorNz`
-  (directly from `r27`'s `codeW`), `hMem`, `hTorn` (`codeW_tornNR`), `hWlbMono`, `hWLb`, `hMetaRT0`, and
-  `bornRestartBootOpenLaw`, leaving only `hso`, `hOpenCert : ⊢ openCertBR`, and WAL lead 90's `codeW_newest_walLbF`. -/
+* `X04.restart_backend_Pr`: instantiates `dataR.bootstrapBackend_holdsB_Pr` at the actual `member` (`NR := memberNr`)
+  and `W* := codeLbStar`, discharging `hRec`, `hFloorNz` (RealRowsLinked's `codeW_floorNz`), `hMem`, the clean arm
+  (`codeW_newest_walLbF`), the torn arm (`codeW_tornNR`), `hWlbMono`, `hWLb`, `hMetaRT0`, and
+  `bornRestartBootOpenLaw`, leaving only `hso` and `hOpenCert : ⊢ openCertBR` (WAL lead 91). -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartBackendLinked
@@ -368,7 +368,7 @@ theorem dataR.bootstrapBackend_holdsB_Pr
       imod bornRestartRec_bundle c img eqD L cfg g γd γf (WLb L γf) (hWlbMono γf) hdd hnf hImgEq
           γo γc r i0 js js' isrc (uint.nat (metaIdx D0)) γoB γo' γc' gic' gout' p.1 Dj
           hliveJ hltN hg
-        $$ Hs HclB Hfz Hv Hmem Hrun Hbp Hip Hlit HimgJ HsvJ HcertJ HdirJ HwlJ
+        $$ Hs HclB Hv Hmem Hrun Hbp Hip Hlit HimgJ HsvJ HcertJ HdirJ HwlJ Hfz
           Ho' Hcap' HcapLb' Hgic' Hgout' Hlc4 Hlc5 with HbkRec
       ihave #HimgJM : srvImageM (GF := GF) γr'.raft.raft (metaIdx Dj) Dj $$ []
       · rw [hraft', hmiJ]; iunfold srvImageM; iexact HonJ
@@ -579,35 +579,10 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 namespace X04
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 
-/-- The member's `W*` `ImgR` (`member` with `NR := monoNatLbOwn (c.tornF id) 1`, which becomes
-definitionally equal to `member` once WAL lead 90 lands the `W*` switch in `RealRowsLinked.lean`). -/
-def memberWstar (a : Inputs) : ImgR etcdDistGF :=
-  { member c d bl i (pinInputs a) with
-    NR := fun _ _ => monoNatLbOwn (c.tornF (memberIdD d i)) 1 }
-
-/-- The member's `W*` lower bound (`walLbF ∨ NRB` at `memberWstar`). -/
-def wstarLb (a : Inputs) (L : GooseLocalGS etcdDistGF) (γf : GName) (j : Nat) : IProp etcdDistGF :=
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  iprop((pinInputs a).lb L γf j ∨ ImgR.NRB (memberWstar c d bl i a) (atCtx L) γf)
-
-/-- `codeW` on `r27` already carries the restart floor-raise witness `floorNz γf` (WAL lead 84). -/
-theorem codeW_floorNz (L : GooseLocalGS etcdDistGF) (γw γf : GName) :
-    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    codeW c d bl i L γw γf ⊢ codeW c d bl i L γw γf ∗ floorNz γf := by
-  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  unfold codeW
-  iintro ⟨Hw, Ha, %Hs, %S, %γb, %xc, #Hr, Hnz, #Hci, #Hb, #Hpn, #Hcv, #Hrows, #Hrec, #Hfz, #Hnm, #Hbp⟩
-  isplitl
-  · iframe Hw Ha
-    iexists Hs, S, γb, xc
-    iframe Hr Hnz Hci Hb Hpn Hcv Hrows Hrec Hfz Hnm Hbp
-  · iexact Hfz
-
 /-- I-B, I-L, I-S, I-W, I-F. **W06 `hBootOpen` + discharged `hRec` at the member (`specPr`, real `srvPr`,
 existential `Hk`, `wal-floor` `floorNz`, `W*` provenance)**:
-discharges `hRec` completely (zero `BornRestartRecData` premise), discharges `hFloorNz` directly from `r27`'s
-`codeW`, discharges the torn arm via `codeW_tornNR`, and leaves only `hso`, `hOpenCert : ⊢ openCertBR`,
-and WAL lead 90's `codeW_newest_walLbF` (`hClean`). -/
+discharges `hRec` completely, `hFloorNz` by `codeW_floorNz`, the clean arm by `codeW_newest_walLbF` and the torn
+arm by `codeW_tornNR` (all from the member's `codeW`), and leaves only `hso` and `hOpenCert : ⊢ openCertBR`. -/
 theorem restart_backend_Pr (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (r : GName)
     (ht : @ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads)
@@ -615,21 +590,18 @@ theorem restart_backend_Pr (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (hc : (member c d bl i (pinInputs a)).cfgOk cfg)
     (hso : storage.snapOpensOk)
     (hOpenCert : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      ⊢ openCertBR (memberDataNU c d bl i) L)
-    (hClean : letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      ∀ γw γf, codeW c d bl i L γw γf ⊢ codeW c d bl i L γw γf ∗
-        □ (∀ p : w64 × w64, WalKeepR.newestRR γw p -∗ walLbF (P := skelP) walOf γf (uint.nat p.1))) :
+      ⊢ openCertBR (memberDataNU c d bl i) L) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    let R := memberWstar c d bl i a
+    let R := member c d bl i (pinInputs a)
     let C := memberDataNU c d bl i
     let γ := { c.γ with reg := r }
     let S := fun (γd γf : GName) => iprop(∃ (g : DataGB) (ss : Loc),
-      dataStoreB C (image c d bl) sameImage L g γd γf (wstarLb c d bl i a L γf) ∗ □ bootClosed g.γb ∗
+      dataStoreB C (image c d bl) sameImage L g γd γf (codeLbStar c d i (pinInputs a) L γf) ∗ □ bootClosed g.γb ∗
       ghostVar g.γv (1 : Qp).half (BornPh.rest none none) ∗
       (∃ p : Option Nat × Option backend.Data, ghostVar g.γpv (1 : Qp).half p) ∗ snapHB C L g ss)
     dataR.bootstrapBackend.specPr R (seamWI c d bl i L cfg)
-      (restartDMB C (image c d bl) sameImage (wstarLb c d bl i a) c.γ L) cfg γ S true
+      (restartDMB C (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ L) cfg γ S true
       (fun ρo γA => srvPr (readNamesAt γ ρo) c.γ.boot.length γA.ph.ls)
       (fun ρo Lk => bootLinkCert Lk (readNamesAt γ ρo) c.γ.boot.length) := by
   letI : GooseLocalGS etcdDistGF := atCtx L
@@ -638,48 +610,44 @@ theorem restart_backend_Pr (a : Inputs) (L : GooseLocalGS etcdDistGF)
   have hR : ReceiptBoundLe etcdDistGF (2 ^ 60) := ⟨by unfold etcdSteps at hb; omega⟩
   have hdd : (memberDataNU c d bl i).dd = cfg.DataDir' := hc.1.symm
   have hwne : cfg.DedicatedWALDir' ≠ [] := by rw [hc.2]; unfold srvWalDirOf; simp
-  haveI : ∀ L' γf j, Timeless (wstarLb c d bl i a L' γf j) := fun L' γf j => by
-    haveI := restartLb_timeless a L' γf j
-    simp only [wstarLb, ImgR.NRB, memberWstar, member, ImgR.ofParts, parts, memberParts, extra, realExtra]
-    infer_instance
-  have hMem : ∀ γw γd, memberReceipt (memberWstar c d bl i a) (atCtx L) γw γd ⊢
+  haveI : ∀ L' γf j, Timeless (codeLbStar c d i (pinInputs a) L' γf j) := fun L' γf => codeLbStar_timeless c d i a L' γf
+  have hMem : ∀ γw γd, memberReceipt (member c d bl i (pinInputs a)) (atCtx L) γw γd ⊢
       bornMember (memberDataNU c d bl i) L γd := by
     intro γw γd
     iintro Hm
     iunfold memberReceipt at Hm
     icases Hm with ⟨%γr, %γc, %γt, %γa, #Hmi, #Hav⟩
-    let R := memberWstar c d bl i a
+    let R := member c d bl i (pinInputs a)
     iunfold bornMember
     iexists (R.RH (atCtx L) γw γr), (R.WH (atCtx L) γw), iprop(emp), iprop(emp), R.id, γw, γc, γt, γa
     isplitr
     · iExactEq Hmi; rfl
     iExactEq Hav; rfl
-  have hWlbPost : ∀ γw γf, (memberWstar c d bl i a).CodeW (atCtx L) γw γf ⊢
-      (memberWstar c d bl i a).CodeW (atCtx L) γw γf ∗
+  have hWlbPost : ∀ γw γf, (member c d bl i (pinInputs a)).CodeW (atCtx L) γw γf ⊢
+      (member c d bl i (pinInputs a)).CodeW (atCtx L) γw γf ∗
         □ (∀ p : w64 × w64, ((seamWI c d bl i L cfg).newestR γw p ∨ (seamWI c d bl i L cfg).tornR γw) -∗
-          wstarLb c d bl i a L γf (uint.nat p.1)) := by
+          codeLbStar c d i (pinInputs a) L γf (uint.nat p.1)) := by
     intro γw γf
     iintro Hcw
     ihave Hcw' : codeW c d bl i L γw γf $$ [Hcw]
     · iExactEq Hcw; rfl
-    icases hClean γw γf $$ Hcw' with ⟨Hcw', #Hnw⟩
+    icases codeW_newest_walLbF c d bl i L γw γf $$ Hcw' with ⟨Hcw', #Hnw⟩
     icases codeW_tornNR c d bl i L γw γf $$ Hcw' with ⟨Hcw', #Htn⟩
     isplitl [Hcw']
     · iExactEq Hcw'; rfl
     iintro !> %p (Hn | Ht)
     · isimp only [seamWI] at Hn
-      iunfold wstarLb
+      iunfold codeLbStar
       ileft
       simp only [pinInputs]
       iapply Hnw $$ %p Hn
     · isimp only [seamWI] at Ht
-      iunfold wstarLb
+      iunfold codeLbStar
       iright
-      iunfold ImgR.NRB
-      dsimp only [memberWstar, member, ImgR.ofParts, parts, memberParts, extra, realExtra]
+      dsimp only [nrBOf, memberNr]
       iapply Htn $$ Ht
-  have hFloorNz : ∀ γw γf, (memberWstar c d bl i a).CodeW (atCtx L) γw γf ⊢
-      (memberWstar c d bl i a).CodeW (atCtx L) γw γf ∗ floorNz γf := by
+  have hFloorNz : ∀ γw γf, (member c d bl i (pinInputs a)).CodeW (atCtx L) γw γf ⊢
+      (member c d bl i (pinInputs a)).CodeW (atCtx L) γw γf ∗ floorNz γf := by
     intro γw γf
     iintro Hcw
     ihave Hcw' : codeW c d bl i L γw γf $$ [Hcw]
@@ -687,19 +655,17 @@ theorem restart_backend_Pr (a : Inputs) (L : GooseLocalGS etcdDistGF)
     icases codeW_floorNz c d bl i L γw γf $$ Hcw' with ⟨Hcw', #Hfz⟩
     iframe Hfz
     iExactEq Hcw'; rfl
-  have hWlbMono : ∀ γf j k, j ≤ k → (wstarLb c d bl i a L γf k ⊢ wstarLb c d bl i a L γf j) := by
+  have hWlbMono : ∀ γf j k, j ≤ k →
+      (codeLbStar c d i (pinInputs a) L γf k ⊢ codeLbStar c d i (pinInputs a) L γf j) := by
     intro γf j k hjk
-    iunfold wstarLb
+    dsimp only [codeLbStar, pinInputs]
     iintro (Hl | Hr)
-    · ileft
-      isimp only [pinInputs] at Hl
-      dsimp only [pinInputs]
-      iapply walLbF_mono walOf γf j k hjk $$ Hl
+    · ileft; iapply walLbF_mono walOf γf j k hjk $$ Hl
     · iright; iexact Hr
   have hSpecVse : ∀ γw γd γf,
       EtcdGrove.bootstrapBackend.specVse (GF := etcdDistGF) cfg
-        iprop((seamWI c d bl i L cfg).sdAt γw γd γf ∗ (memberWstar c d bl i a).CodeW (atCtx L) γw γf)
-        ((memberWstar c d bl i a).CodeW (atCtx L) γw γf)
+        iprop((seamWI c d bl i L cfg).sdAt γw γd γf ∗ (member c d bl i (pinInputs a)).CodeW (atCtx L) γw γf)
+        ((member c d bl i (pinInputs a)).CodeW (atCtx L) γw γf)
         iprop(False)
         (fun s => iprop(□ ((seamWI c d bl i L cfg).newestR γw s ∨ (seamWI c d bl i L cfg).tornR γw)))
         (fun j => iprop(SDK (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) (uint.nat j) ∨
@@ -713,10 +679,15 @@ theorem restart_backend_Pr (a : Inputs) (L : GooseLocalGS etcdDistGF)
       (w06Tk c d bl i L γf)
       (fun b => iprop(⌜b = true⌝))
       (w06_vse c d bl i (pinInputs a) L cfg hc γw γd γf)
-  exact dataR.bootstrapBackend_holdsB_Pr (memberWstar c d bl i a) (seamWI c d bl i L cfg)
-    (memberDataNU c d bl i) (image c d bl) sameImage (wstarLb c d bl i a) c.γ { c.γ with reg := r }
+  exact dataR.bootstrapBackend_holdsB_Pr (member c d bl i (pinInputs a)) (seamWI c d bl i L cfg)
+    (memberDataNU c d bl i) (image c d bl) sameImage (codeLbStar c d i (pinInputs a)) c.γ { c.γ with reg := r }
     c.γ.boot.length L cfg true hdd hwne rfl (fun _ _ _ => rfl)
-    (fun _ _ => .rfl) hWlbMono rfl hMem hWlbPost hFloorNz
+    (fun γf j => by
+      iunfold codeLbStar
+      iintro (H | H)
+      · ileft; iExactEq H; rfl
+      · iright; iunfold ImgR.NRB; iExactEq H; rfl)
+    hWlbMono rfl hMem hWlbPost hFloorNz
     (fun _ _ _ h1 h2 => h1.trans h2) hso hT hR hSpecVse (fresh_exist_half L) hOpenCert
 
 end X04

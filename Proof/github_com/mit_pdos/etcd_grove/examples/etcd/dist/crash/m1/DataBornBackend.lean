@@ -278,9 +278,12 @@ theorem dataU.bootstrapBackend_holdsB
     (hspec : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
       EtcdGrove.bootstrapBackend.specFirstExist (GF := GF) true)
     (hEx : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-      EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF)) :
+      EtcdGrove.bootstrapBackend.existHalfIff.law (GF := GF))
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    dataU.bootstrapBackend.spec (FDB c img eqD p L) cfg := by
+    dataU.bootstrapBackend.spec (FDB c img eqD p L WLb) cfg := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   haveI := hT
@@ -331,7 +334,7 @@ theorem dataU.bootstrapBackend_holdsB
   ihave #Hlk' := eHlk $$ Hlk
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
-  imod bornEntry c img eqD L g γd γf (walLbF (P := skelP) walOf γf) R q.half r odb Q
+  imod bornEntry c img eqD L g γd γf (WLb γf) R q.half r odb Q
     $$ Hnc Hs Hv Hpc HpR Hq Hau with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata, %hpre⟩, #HpS, Hdbc, Hcp, Hv⟩
   -- At an absent name the first open installs the empty boot image.
   imod empty_dsKB γr'.raft r $$ Hlog' with #Hempty
@@ -374,7 +377,7 @@ theorem dataU.bootstrapBackend_holdsB
       £ 1 -∗ ∀ (P : BParams) (W Pk : BNames → IProp GF),
       newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D0 (fun _ => A) Qo P W Pk md) $$ [Hv Hpc Ho Hlc Hcap Hau]
   · iintro Hpre Hlc1
-    ihave Hupd := bornOpenGlue_holds cfg c img eqD L g γd γf (walLbF (P := skelP) walOf γf) js hs r odb D0 γo γc Out
+    ihave Hupd := bornOpenGlue_holds cfg c img eqD L g γd γf (WLb γf) js hs r odb D0 γo γc Out
       gic gout false Q hdata (fun _ => A) hQu $$ [Hv Hpc Ho Hlc Hlc1 Hcap Hau]
     · iframe Hs Hv Hpc Ho Hcap
       isplitl [Hlc Hlc1]
@@ -446,7 +449,7 @@ theorem dataU.bootstrapBackend_holdsB
     iexists d.P, mvcc.api.mvccW d.gx, Pk, gic, gout, Hk d.γB, Pr
     iExactEq Hci; rfl
   -- The existing-file branch uses the prior-file witness to justify skipping sync.
-  imod bornROpen_runName c img eqD L g γd γf (walLbF (P := skelP) walOf γf) js i0 γo γc r odb D0
+  imod bornROpen_runName c img eqD L g γd γf (WLb γf) js i0 γo γc r odb D0
     d.γB (config.snapDirOf cfg.DataDir') htrans hpre.2 $$ Hs Hv Hpc Hrun HrunCredit [Hname] Hnc
       with ⟨Hnc, Hn, -, #HsiO, #Hk, Hvw⟩
   · iExactEq Hname; rfl

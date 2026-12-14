@@ -35,9 +35,9 @@ abbrev bornInstall : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γr : ReadNames),
     (∃ r : GName, γr.raft.raft = { c.γ with reg := r }) →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvStore.install.law (bornSrvStore (memberDataNU c d bl i) (image c d bl) sameImage (seamLb c d bl) L γd γf
+    SrvStore.install.law (bornSrvStore (memberDataNU c d bl i) (image c d bl) sameImage (seamLbStar c d i) L γd γf
       (srvImageM γr.raft.raft)
-      (bornTaken (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (seamLb c d bl L γf))
+      (bornTaken (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (seamLbStar c d i L γf))
       (fun cl => cl = c.γ.cl))
 
 /-- I-B, I-S, I-L. The fresh and restart paths share the proved live take. -/
@@ -50,15 +50,15 @@ theorem seams_memOkS (π : NetProtoGS) (hInstall : bornInstall c d bl i) :
   intro s' γr nid c0 hM
   have hM' := hM
   obtain ⟨rfl, rfl, hreg, -⟩ := hM'
-  let Tkn := bornTaken (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (seamLb c d bl L γf)
+  let Tkn := bornTaken (memberDataNU c d bl i) (image c d bl) sameImage L γd γf (seamLbStar c d i L γf)
   have hI := hInstall L γd γf γr hreg
   have heq : srvImageM (GF := etcdDistGF) γr.raft.raft = image c d bl L := by
     obtain ⟨r, hr⟩ := hreg
     rw [hr]; rfl
-  have hT := bornSrvStore_take (memberDataNU c d bl i) (image c d bl) sameImage (seamLb c d bl)
+  have hT := bornSrvStore_take (memberDataNU c d bl i) (image c d bl) sameImage (seamLbStar c d i)
     L γd γf (fun cl => cl = c.γ.cl) c0
   rw [← heq] at hT
-  refine ⟨bornSrvStore (memberDataNU c d bl i) (image c d bl) sameImage (seamLb c d bl) L γd γf
+  refine ⟨bornSrvStore (memberDataNU c d bl i) (image c d bl) sameImage (seamLbStar c d i) L γd γf
       (srvImageM γr.raft.raft) Tkn (fun cl => cl = c.γ.cl), ⟨?_, hT, hI⟩, ?_⟩
   · exact seams_lentAtEq c d bl i π L γw γd γf Tkn (fun cl => cl = c.γ.cl) s' γr nid c0 hM
   · obtain ⟨r, hr⟩ := hreg

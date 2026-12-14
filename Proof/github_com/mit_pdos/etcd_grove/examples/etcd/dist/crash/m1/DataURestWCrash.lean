@@ -1121,6 +1121,29 @@ theorem restDBwP_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   rw [orow_some]; iexact Hsp'
 
 
+/-- (I-F, I-B, I-S; codex-1 #92 7680952183) **`RestDBwN` crosses a crash** under `NR w ⊢ NR' w'`. -/
+theorem restDBwN_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
+    (img : GooseLocalGS GF → w64 → backend.Data → IProp GF) (eqD : backend.Data → backend.Data → Prop)
+    (NR NR' : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    {w w' : Perennial.EtcdGrove.Robust.WalAbs} (hc : Perennial.EtcdGrove.Robust.walAbsCrash w w')
+    (hnr : NR w ⊢ NR' w') (d : DA) (R : Roots)
+    (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
+    ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDBwN c img eqD NR w L d -∗ dataInU L L' Q R c.dd V' -∗
+      idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
+      RestDBwN c img eqD NR' w' L' d := by
+  iintro #Himg HR Hin Hic
+  iunfold RestDBwN at HR
+  iunfold RestDBwN
+  imod restDBwP_crash Q L L' V' c img eqD (noRecord_crash hc) noWin noWin False
+    (fun _ _ h hu => (hu h).elim) (fun _ => rfl) (rmLawWN NR w d) (rmLawWN NR' w' d)
+    (rmLawWN NR' w' d.removed) d R hfs hdf $$ Himg [] [] HR Hin Hic with (H | ⟨%hF, -⟩)
+  · iintro !> %k H
+    iapply rmLawWN_crash NR NR' hc hnr; iexact H
+  · iintro !> %k H
+    iapply rmLawWN_mono NR' w' d d.removed (fun _ _ D hD => by simp [DA.removed] at hD) k $$ H
+  · imodintro; iexact H
+  · exact hF.1.elim
+
 /-- (I-F, I-B, I-S; coordinator 2026-12-12, Data/K1 step 1) **The data directory at rest crosses a crash, keeping its
 durable part**: `restDBwP_crash` beside the WAL's crash `hc` (`noRecord_crash`, `rmLawW_crash`). -/
 theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (V' : Hist) (c : DataNU)
@@ -1129,19 +1152,8 @@ theorem restDBw_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF
     (hfs : ∃ cx, theFs GF = some cx) (hdf : DirFits c.dd) :
     ⊢ □ (∀ i D, img L i D -∗ img L' i D) -∗ RestDBw c img eqD w L d -∗ dataInU L L' Q R c.dd V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')) ={⊤}=∗
-      RestDBw c img eqD w' L' d := by
-  iintro #Himg HR Hin Hic
-  iunfold RestDBw at HR
-  iunfold RestDBw
-  imod restDBwP_crash Q L L' V' c img eqD (noRecord_crash hc) noWin noWin False
-    (fun _ _ h hu => (hu h).elim) (fun _ => rfl) (rmLawW w d) (rmLawW w' d)
-    (rmLawW w' d.removed) d R hfs hdf $$ Himg [] [] HR Hin Hic with (H | ⟨%hF, -⟩)
-  · iintro !> %k H
-    iapply rmLawW_crash hc; iexact H
-  · iintro !> %k H
-    iapply rmLawW_mono w' d d.removed (fun _ _ D hD => by simp [DA.removed] at hD) k $$ H
-  · imodintro; iexact H
-  · exact hF.1.elim
+      RestDBw c img eqD w' L' d :=
+  restDBwN_crash Q L L' V' c img eqD (fun _ => iprop(False)) (fun _ => iprop(False)) hc .rfl d R hfs hdf
 
 /-- (I-F, I-B; 42423a0f48c) **The full-depth form is an instance of the one formula**: `RestDBR` at the data's
 provenance (the strict certificate `dbCertS`) is `RestDBwP` at any guard `o` and the same removal row, at depth 2. -/
@@ -1245,20 +1257,34 @@ theorem restDBRP_P (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data 
   · iexists jd'; iframe Hp; ipureintro; exact hR
   rw [orow_some]; iexact H3
 
+/-- (I-F, I-B, I-S) **`RestDBRP` at `rmLawWN NR` is `RestDBwN`**. -/
+theorem restDBRPN_w (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
+    RestDBRP c img eqD (noRecord w) d.prov (rmLawWN NR w d) L d ⊢ RestDBwN c img eqD NR w L d := by
+  unfold RestDBwN
+  exact restDBRP_P c img eqD (noRecord w) (noRecord w) id noWin (fun _ => rfl) (rmLawWN NR w d) L d
+
+/-- (I-F, I-B, I-S) **`RestDBN` is `RestDBwN`**. -/
+theorem restDBN_w (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (NR : Perennial.EtcdGrove.Robust.WalAbs → IProp GF)
+    (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
+    RestDBN c img eqD d.prov NR w L d ⊢ RestDBwN c img eqD NR w L d := by
+  unfold RestDBN RestDBwN
+  exact restDBR_P c img eqD (noRecord w) noWin (fun _ => rfl) (rmLawWN NR w d) L d
+
 /-- (Data/K1 P2) **A born member's directory at its guard beside the WAL `w`** (`restDBRP_P` at `noRecord w`). -/
 theorem restDBRP_w (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
-    RestDBRP c img eqD (noRecord w) d.prov (rmLawW w d) L d ⊢ RestDBw c img eqD w L d := by
-  unfold RestDBw
-  exact restDBRP_P c img eqD (noRecord w) (noRecord w) id noWin (fun _ => rfl) (rmLawW w d) L d
+    RestDBRP c img eqD (noRecord w) d.prov (rmLawW w d) L d ⊢ RestDBw c img eqD w L d :=
+  restDBRPN_w c img eqD (fun _ => iprop(False)) w L d
 
 /-- (I-F, I-B, I-S) **A born member's directory at rest is an instance of the one formula** (`restDBR_P` at the
 WAL's guard and removal law). -/
 theorem restDB_w (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (w : Perennial.EtcdGrove.Robust.WalAbs) (L : GooseLocalGS GF) (d : DA) :
-    RestDB c img eqD d.prov w L d ⊢ RestDBw c img eqD w L d := by
-  unfold RestDB RestDBw
-  exact restDBR_P c img eqD (noRecord w) noWin (fun _ => rfl) (rmLawW w d) L d
+    RestDB c img eqD d.prov w L d ⊢ RestDBw c img eqD w L d :=
+  restDBN_w c img eqD (fun _ => iprop(False)) w L d
 
 end crash
 

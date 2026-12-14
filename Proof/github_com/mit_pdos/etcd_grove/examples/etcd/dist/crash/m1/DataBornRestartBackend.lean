@@ -137,7 +137,7 @@ theorem srvImageOn_dbLive (γ : SrvRaft) (j : w64) (D : backend.Data) (hj : j �
   iintro ⟨⟨%γk, -, %A, %u, -, %hf, -⟩, -⟩
   ipureintro
   have hci := hf.2.1.1
-  simp only [encMeta, hj, ↓reduceIte, backend.dget,
+  simp only [encMeta, hj, ↓reduceIte, backend.dget, backend.bktOf,
     go_etcd_io.etcd.server.v3.storage.schema.metaName] at hci
   unfold Robust.dbLive
   cases h : D !! go!"meta" with
@@ -524,53 +524,9 @@ abbrev bornRestartBootOpenLaw (c : DataNU) (L : GooseLocalGS GF) (cfg : go_etcd_
         D Lk Ir (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun Hk => Hk = fun _ _ => iprop(True))
 
 /-- **Sub-premise 3 (recovery rename + reopen + provenance)**:
-after `bornRestartTake` has taken `j` from `snapDirInvH` (giving `Dj`, `js'`, `isrc`, `BornPh.running (some j)`,
-`imgPinB`, `ghostMapElem g.γT`, `□ img L j Dj`, `snapSaved c.γsd j`, `snapHeldQ`), provides the rename + reopen
-bundle (`bmJ`, `QuJ`, `QcJ`, `QrJ`, `bootOpenLawRF`, `bkRecPartsQ`) whose postcondition yields:
-- `dbCertS c.γ (some (uint.nat j)) Dj` and `□ WLb (uint.nat j)` (rename provenance: `codex-1` #92 7679359049),
-- `bPathQ γB2.db ... srvRowShare J` (path share),
-- `bornRunCode ... γB2 i1 (metaIdx Dj) ∗ monoNatLbOwn γf (uint.nat (metaIdx Dj)) ∗ snapDirInvH` (`DM.Qd`). -/
-structure BornRestartRecData (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
-    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γd γf : GName) (WLb : Nat → IProp GF) where
-  bmJ : w64 → Data → Fs.Ino → BModeF HasLC.hasLC GF
-  QuJ : w64 → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF
-  QcJ : w64 → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF
-  QrJ : w64 → Data → Fs.Ino → IProp GF
-  /-- Given the taken snapshot and old backend's path/handle, supplies `bootOpenLawRF` and `bkRecPartsQ`. -/
-  hRec :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-    ∀ (g : DataGB) (js i0 js' isrc : Ino) (γo γc : GName) (r : Option Nat) (D0 Dj : Data)
-      (j : w64) (γoB : BNames) (Lk : TLink GF) (Ir : BNames → IProp GF),
-      uint.nat (metaIdx D0) < uint.nat j →
-      ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗
-        ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none (uint.nat (metaIdx D0)) (γo, i0, r, γc)) -∗
-        runHBAt c L γf g.γb (γo, i0, r, γc) γoB -∗
-        bPathQ γoB.db (config.backendPathOf cfg.DataDir') srvRowShare js -∗
-        imgPinB g j Dj -∗ ghostMapElem g.γT j DFrac.discard Dj -∗ □ img L j Dj -∗ snapSaved c.γsd j -∗
-        |NC={⊤}=>
-          bootOpenLawRF c.cl (bootP (storage.openLimit cfg)) (bmJ j Dj) Dj Lk Ir (fun _ _ => iprop(True))
-            (fun _ _ => iprop(True)) (fun Hk => Hk = fun _ _ => iprop(True)) ∗
-          ∀ (P : BParams) (W Pk : BNames → IProp GF),
-            bkRecPartsQ cfg j Dj γoB (some i0) (some (1 : Qp).half) js' (fun i' => iprop(⌜i' = isrc⌝))
-              srvRowShare (some (1 : Qp).half) (bmJ j Dj) (QuJ j) (QcJ j) (QrJ j Dj) P W Pk
-  /-- On recovery success, `openOutM` + `RecPost` yields the crash tag `some i1`, path share,
-  certificate + WAL provenance `□ WLb (uint.nat j)`, and `DM.Qd`. -/
-  hPost :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-    ∀ (j : w64) (Dj : Data) (is i1 : Fs.Ino) (γB : BNames) (P : BParams) (W Pk : BNames → IProp GF)
-      (Hk : BNames → Data → IProp GF),
-      ⊢ openOutM (config.backendPathOf cfg.DataDir') γB P W Pk cfg.UnsafeNoFsync' (QcJ j) i1 (bmJ j Dj is)
-          (fun _ _ => iprop(True)) Hk -∗
-        |NC={⊤}=>
-          ⌜((bmJ j Dj is).at i1).tagOf = some i1⌝ ∗
-          (∃ J : Fs.Ino, bPathQ γB.db (config.backendPathOf cfg.DataDir') srvRowShare J) ∗
-          dbCertS c.γ (some (uint.nat j)) Dj ∗ □ WLb (uint.nat j) ∗
-          bornRunCode c img eqD L γd γf WLb γB i1 (metaIdx Dj) ∗
-          monoNatLbOwn γf (uint.nat (metaIdx Dj)) ∗
-          snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb)
-
-/-! ### Part 4: Concrete recovery arm (`bornRestartRec_bundle` with `floorNz`) -/
+discharged below by `bornRestartRec_bundle` + `bornRestartRec_open` over `bornInstall_rep`,
+`cmtKc_takeAt`/`cmtKc_untake`, `bornInstall_openStep`, `floorCeilB_install`, `bornInstall_rows`,
+and `bornOpen_runPin`. -/
 
 private theorem bornRec_openMasks (p : GoString) :
     let E := ((((⊤ : CoPset) ∖ ↑(dbNs p)) ∖ ↑osN) ∖ ↑osShN) ∖ ↑dataBN
@@ -713,7 +669,7 @@ private theorem cmtKc_takeAt_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
   icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
   iunfold cmtInvLastR at HlastInv
   icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
-  iinv Hinv with Hb Hclose; try exact hE
+  iinv Hinv with Hb Hclose <;> try exact hE
   imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
   iunfold cmtBodyLast at Hb
   icases Hb with (⟨%Dc, %Dl, -, -, -, -, -, >Hct⟩ | ⟨>#Hst, Hb⟩)
@@ -747,7 +703,7 @@ private theorem cmtKc_untake_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
   icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
   iunfold cmtInvLastR at HlastInv
   icases HlastInv with ⟨%Last, %htLast, -, #Hinv⟩
-  iinv Hinv with Hb Hclose; try exact hE
+  iinv Hinv with Hb Hclose <;> try exact hE
   icases Hb with (Hb | ⟨-, >Ht⟩)
   rotate_left
   · imod Hclose $$ [Hfd HK] with -
@@ -765,11 +721,11 @@ private theorem cmtKc_untake_hk (γ : BNames) (P : BParams) (W Pk : IProp GF) (i
   imodintro; iexact Ht
 
 set_option maxHeartbeats 3200000 in
-/-- I-B, I-S, I-F. Post-rename open (`fileAtID -> newFileM`) for restart recovery (with `wal-floor`'s `floorNz γf`):
-reclaims the old closed backend's `kbStageB` via `cmtKc_takeAt_hk` (with `cmtKc_untake_hk` on abort),
-runs `bornInstall_openStep`, raises the floor via `floorCeilB_install` (using `floorNz γf`), updates
-`takeRowB`/`recRowB` via `bornInstall_rows`, registers the new `bkRecAt` into `runPinB` via `bornOpen_runPin`,
-and closes `dataRepB` at `BornPh.run (uint.nat j) (γo', is, some (uint.nat j), γc')`. -/
+/-- I-B, I-S, I-F. Post-rename open (`fileAtID -> newFileM`) for restart recovery:
+reclaims the old closed backend's `kbStageB` via `cmtKc_takeAt` (with `cmtKc_untake` on abort),
+runs `bornInstall_openStep`, raises the floor via `floorCeilB_install` and updates `takeRowB`/`recRowB`
+via `bornInstall_rows`, registers the new `bkRecAt` into `runPinB` via `bornOpen_runPin`, and closes
+`dataRepB` at `BornPh.run (uint.nat j) (γo', is, some (uint.nat j), γc')`. -/
 theorem bornRestartRec_open [HasExt idIssueExt]
     (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF)
@@ -803,11 +759,12 @@ theorem bornRestartRec_open [HasExt idIssueExt]
         runHBAt c L γf g.γb (γo, i0, r0, γc) γoB ∗
         recClosedAt γoB D0');
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗
-      floorNz γf -∗
       imgPinB g j Dj -∗ ghostMapElem g.γT j DFrac.discard Dj -∗ □ img L j Dj -∗
       dbCertS c.γ (some (uint.nat j)) Dj -∗
       snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       □ WLb (uint.nat j) -∗
+      -- (I-S; WAL lead 90) the floor's witness at the restart (the member's `codeW`): the install raises the floor
+      floorNz γf -∗
       (∃ R : Roots, Robust.dataPin g.γR R ∗ ⌜RootsOk R⌝ ∗ osRoots (L := atCtxD L) R ∗
         osPathS (L := atCtxD L) R (config.snapDirOf c.dd) DFrac.discard J) -∗
       token γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
@@ -819,7 +776,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
       newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' Dj Qu Qc P W Pk bm := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro Out' bm Qu Qc Qr
-  iintro #Hs #HclB #Hfz #Hpin #Hlit #Hi #HcertJ #Hdir #Hw0 ⟨%R0, #HpR0, %hok0, #HR0, #Hpath0⟩
+  iintro #Hs #HclB #Hpin #Hlit #Hi #HcertJ #Hdir #Hw0 #Hfnz ⟨%R0, #HpR0, %hok0, #HR0, #Hpath0⟩
     Htok' Hcap' #HcapLb' #Hgic' #Hgout' Hlc1 Hlc2 Hfid
   ihave #HimgJ : srvImageM c.γ j Dj $$ []
   · rw [← hImg]; iexact Hi
@@ -937,7 +894,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
     iframe HR0 Hpath0 H3
   have eJ : J = js2 := hJ_eq.1
   subst js2
-  -- Reclaim old `kbStageB` via `cmtKc_takeAt_hk`
+  -- Reclaim old `kbStageB` via `cmtKc_takeAt`
   iunfold runHBAt at Hrun0
   icases Hrun0 with ⟨%P0, %W0, %Pk0, %gic0, %gout0, %Hk0, %Pr0, #Hci0⟩
   isimp only at Hci0
@@ -977,7 +934,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
   isimp only at Hnames
   iframe Hnames Hfile HK1 Hnc
   isplit
-  · -- Abort: undo `bornInstall_openStep`, return `Hn0` to `HK0`, `cmtKc_untake_hk`, re-close `dataBN`
+  · -- Abort: undo `bornInstall_openStep`, return `Hn0` to `HK0`, `cmtKc_untake`, re-close `dataBN`
     iintro ⟨Hnames, Hfile, HK1⟩
     icases Hmember with ⟨Hab, -⟩
     imod Hab $$ Hnames Hfile with ⟨⟨Hd, Hpv, Hpv2⟩, Hdbn, HnqB⟩
@@ -1011,7 +968,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
     isimp only at HnqB
     isplitl [HnqB]; · iExactEq HnqB; rfl
     iframe Hv Htok' Hcap' Hlc1 Hlc2
-  · -- Commit: run `bornInstall_openStep` commit, raise floor (with `floorNz`), update rows, `bornOpen_runPin`, close `dataBN`
+  · -- Commit: run `bornInstall_openStep` commit, raise floor, update rows, `bornOpen_runPin`, close `dataBN` at `BornPh.run`
     iintro %y ⟨%hcr, #Hrec1, Hout⟩
     icases Hmember with ⟨-, Hco⟩
     imod Hco $$ %y.1 %y.2 %hcr Hout with ⟨⟨%hy1, %hy2⟩, ⟨Hd, Hpv, Hpv2⟩, Hhalf, Hq⟩
@@ -1020,7 +977,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
     isimp only at Hhalf Hq
     imod floorCeilB_install γf γc γc' u (uint.nat j) (Nat.le_of_lt hu) $$ Hfr [HcapLb'] [] with ⟨Hfr', #Hfl1⟩
     · rw [← hj_meta]; iexact HcapLb'
-    · iintro !> _; iexact Hfz
+    · iintro !> -; iexact Hfnz
     icases bornInstall_rows g γf WLb hW j (by omega) Dj d $$ [$Htr $Hrow $Hfl1 $Hw]
       with ⟨Htr', Hrow', #Hlp', -⟩
     imod bornOpen_runPin c img L g γf WLb y.2 (some (uint.nat j)) Dj γo' γc' Out' gic' gout'
@@ -1081,7 +1038,7 @@ theorem bornRestartRec_open [HasExt idIssueExt]
     ipureintro; exact hcur1
 
 /-- I-B, I-S, I-F. Complete `bkRecPartsQ` recovery bundle for `bootstrapBackend.specVse`,
-composing `bornTake_directory`, `bornRestartRec_renStep`, and `bornRestartRec_open` (with `floorNz γf`). -/
+composing `bornTake_directory`, `bornRestartRec_renStep`, and `bornRestartRec_open`. -/
 theorem bornRestartRec_bundle [HasExt idIssueExt]
     (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp GF)
     (eqD : Data → Data → Prop) (L : GooseLocalGS GF)
@@ -1115,7 +1072,6 @@ theorem bornRestartRec_bundle [HasExt idIssueExt]
         runHBAt c L γf g.γb (γo, i0', r0, γc) γoB' ∗
         recClosedAt γoB' D0');
     ⊢ dataStoreB c img eqD L g γd γf WLb -∗ bootClosed g.γb -∗
-      floorNz γf -∗
       ghostVar g.γv (1 : Qp).half (BornPh.running (some j) none u (γo, i0, r0, γc)) -∗
       bornMember c L γd -∗ runHBAt c L γf g.γb (γo, i0, r0, γc) γoB -∗
       bPathQ γoB.db (config.backendPathOf cfg.DataDir') srvRowShare js -∗
@@ -1123,6 +1079,8 @@ theorem bornRestartRec_bundle [HasExt idIssueExt]
       snapSaved c.γsd j -∗ dbCertS c.γ (some (uint.nat j)) Dj -∗
       snapDirInvH (config.snapDirOf c.dd) c.γsd (img L) (rmTB γf WLb) -∗
       □ WLb (uint.nat j) -∗
+      -- (I-S; WAL lead 90) the floor's witness, for the open's install (`bornRestartRec_open`)
+      floorNz γf -∗
       token γo' -∗ monoNatAuthOwn γc' 1 (uint.nat (metaIdx Dj)) -∗
       monoNatLbOwn γc' (uint.nat (metaIdx Dj)) -∗
       savedPredOwn gic' DFrac.discard (fun p : Data × Data => kbStageIC c g.γb p.1 p.2) -∗
@@ -1133,7 +1091,7 @@ theorem bornRestartRec_bundle [HasExt idIssueExt]
           srvRowShare (some (1 : Qp).half) bm Qu Qc Qr P W Pk := by
   letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
   intro Out' bm Qu Qc Qr
-  iintro #Hs #HclB #Hfz Hv #Hmem #Hrun0 Hbp #Hpin #Hlit #Hi #Hsv #HcertJ #Hdir #Hw0
+  iintro #Hs #HclB Hv #Hmem #Hrun0 Hbp #Hpin #Hlit #Hi #Hsv #HcertJ #Hdir #Hw0 #Hfnz
     Htok' Hcap' #HcapLb' #Hgic' #Hgout' Hlc1 Hlc2
   imod bornTake_directory c img eqD L γd γf WLb g γoB js $$ [Hbp] with ⟨Hbp, %R0, #HpR0, %hok0, #HR0, #Hpath0⟩
   · iframe Hs; rw [hdd]; iexact Hbp
@@ -1191,7 +1149,7 @@ theorem bornRestartRec_bundle [HasExt idIssueExt]
   · iintro %is Hfid -
     iapply bornRestartRec_open c img eqD L cfg g γd γf WLb hW hdd hnf hImg
         γo γc r0 u γo' γc' gic' gout' j Dj is js hlive hu hg P W Pk
-      $$ Hs HclB Hfz Hpin Hlit Hi HcertJ Hdir Hw0 [] Htok' Hcap' HcapLb' Hgic' Hgout' Hlc1 Hlc2 Hfid
+      $$ Hs HclB Hpin Hlit Hi HcertJ Hdir Hw0 Hfnz [] Htok' Hcap' HcapLb' Hgic' Hgout' Hlc1 Hlc2 Hfid
     iexists R0; iframe HpR0 HR0 Hpath0; ipureintro; exact hok0
 
 end premises

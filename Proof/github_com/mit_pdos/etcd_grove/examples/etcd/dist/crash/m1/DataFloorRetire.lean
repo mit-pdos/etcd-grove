@@ -195,40 +195,51 @@ theorem floorRet_freezeAtT (E : CoPset) (γf γrc : GName) (WLb : Nat → IProp 
   iintro !> %k -
   ipureintro; trivial
 
-/-- (I-S; WAL lead 87) **The positive-WAL evidence `pw` a crash arm freezes the floor at**: the floor's witness
-`floorNz γf` gives it (the member's HN wand), and so does a removal's receipt (`rmLiveB_pw`). Persistent. -/
-def floorPw (γf : GName) (WLb : Nat → IProp GF) (pw : Prop) : IProp GF :=
-  iprop(□ (floorNz γf -∗ ⌜pw⌝) ∗ □ (∀ k, rmLiveB γf WLb k -∗ ⌜pw⌝))
+/-- (I-S; WAL lead 87, lead 89) **The positive-WAL evidence `pw` a crash arm freezes the floor at**: the floor's
+witness `floorNz γf` gives it (the member's HN wand). (WAL lead 89) No receipt wand: a removal's receipt at `k ≤ f`
+is `0` or makes the floor positive, hence its witness (`floorRet_freezeNz`), so `pw` needs no bound `W` and holds at
+`W* := WLb ∨ NRw`. Persistent. -/
+def floorPw (γf : GName) (pw : Prop) : IProp GF :=
+  iprop(□ (floorNz γf -∗ ⌜pw⌝))
 
-instance floorPw_persistent (γf : GName) (WLb : Nat → IProp GF) (pw : Prop) :
-    Persistent (floorPw (GF := GF) γf WLb pw) := by
+instance floorPw_persistent (γf : GName) (pw : Prop) : Persistent (floorPw (GF := GF) γf pw) := by
   unfold floorPw; infer_instance
 
 /-- (I-S; WAL lead 87) No evidence is needed for `pw := True`. -/
-theorem floorPw_true (γf : GName) (WLb : Nat → IProp GF) : ⊢ floorPw (GF := GF) γf WLb True := by
+theorem floorPw_true (γf : GName) : ⊢ floorPw (GF := GF) γf True := by
   iunfold floorPw
-  isplitl
-  · iintro !> -; ipureintro; trivial
-  · iintro !> %k -; ipureintro; trivial
+  iintro !> -; ipureintro; trivial
 
-/-- (I-S; WAL lead 87) **Producer at any crash arm, from the floor row's witness**: `floorRet_freezeAt` with
-`0 < f → pw` from the row's `□ (⌜0 < f⌝ → floorNz γf)` and `floorPw`'s first wand. -/
+/-- (I-S; WAL lead 87, lead 89) **Producer at any crash arm, from the floor row's witness**: `0 < f → pw` from the
+row's `□ (⌜0 < f⌝ → floorNz γf)` and `floorPw`; a removal's receipt `k` is at most `f` (its lower bound), so it is
+`0` (`openOk` at `0`) or `0 < f`, hence `pw`. At any bound `WLb`. -/
 theorem floorRet_freezeNz (E : CoPset) (γf γrc : GName) (WLb : Nat → IProp GF) (f : Nat) (d d' : DA) (pw : Prop)
     (hrc : rcAtF γf γrc) (hf : ∀ j, j ≤ f → openOk d' j)
     (hs : ∀ j, d.snaps !! j ≠ none → openOkW d' pw j) :
-    floorPw (GF := GF) γf WLb pw ∗ □ (⌜0 < f⌝ → floorNz (GF := GF) γf) ∗ monoNatAuthOwn (GF := GF) γf 1 f ∗
+    floorPw (GF := GF) γf pw ∗ □ (⌜0 < f⌝ → floorNz (GF := GF) γf) ∗ monoNatAuthOwn (GF := GF) γf 1 f ∗
       recRowB γrc γf WLb d ⊢ |={E}=> floorRet γf d' pw := by
   iintro ⟨#Hpw, #Hnz, Ha, Hrow⟩
   iunfold floorPw at Hpw
-  icases Hpw with ⟨#Hpn, #Hpr⟩
   ihave %hfp : ⌜0 < f → pw⌝ $$ []
   · by_cases h0 : 0 < f
     · ihave #Hn := Hnz $$ %h0
-      ihave %hp := Hpn $$ Hn
+      ihave %hp := Hpw $$ Hn
       ipureintro; exact fun _ => hp
     · ipureintro; exact fun h => absurd h h0
-  iapply floorRet_freezeAt E γf γrc WLb f d d' pw hrc hf hfp hs
-  iframe Ha Hrow Hpr
+  iunfold recRowB at Hrow
+  icases Hrow with ⟨%rc, Hm, -, #Hrows⟩
+  ihave %hr : ⌜∀ k, rc !! k ≠ none → openOkW d' pw (uint.nat k)⌝ $$ [Ha]
+  · iintro %k %hk
+    icases Hrows $$ %k %hk with (%h | #Hrm)
+    · ipureintro; exact hs _ h
+    · iunfold rmLiveB at Hrm
+      icases Hrm with ⟨-, #Hlb⟩
+      ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Ha Hlb
+      ipureintro
+      refine ⟨hf _ hv.2, fun hn => .inl ?_⟩
+      exact Classical.byContradiction fun h0 => hn (hfp (by have := hv.2; omega))
+  iapply floorRet_freeze E γf γrc f rc d' pw hrc hf hfp hr
+  iframe Ha Hm
 
 /-- (I-S) **Consumer, at the next open**: a certificate at the retired floor is `openOkW` of the data the crash left. -/
 theorem floorRet_open (E : CoPset) (hE : ↑floorRetN ⊆ E) (γs γf : GName) (d : DA) (pw : Prop) (x : w64) :

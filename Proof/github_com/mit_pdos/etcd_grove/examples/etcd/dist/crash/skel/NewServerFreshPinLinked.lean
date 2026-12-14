@@ -27,32 +27,36 @@ variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [Sf : ExtSemantics Fs.fsExt] [Of : Fs.FsSemOk] [Hf : HasExt Fs.fsExt] [go.BasicIntoValInj] [HasExt idIssueExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
-/-- (I-B, I-S; W45 Addendum 7) **The born store's handover at its pinned floor**: `dataBorn_handover` with the pin
-`bornPinD γd γf` an input, and the output at that `γf` (`PreDB`'s and `backendHoB`'s pins agree with it). -/
+/-- (I-B, I-S; W45 Addendum 7 + T3 `W*`) **The born store's handover at its pinned floor and `W* := walLbN NR L`**:
+`dataBorn_handoverN` with the pin `bornPinD γd γf` an input, and the output at that `γf`. -/
 theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (E : CoPset)
     (hcore : crashCoreF.law (GF := GF))
+    (NR : WalAbs → IProp GF) (NR' : GooseLocalGS GF → WalAbs → IProp GF)
+    [∀ w, Persistent (NR w)] [∀ w, Timeless (NR w)] [∀ L' w', Persistent (NR' L' w')]
     (γd γf : GName) (bk : Loc) (Lk : TLink GF) (Ir : backend.BNames → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γB : backend.BNames) (i0 : Fs.Ino)
     (SD : GName → Nat → IProp GF)
     (hSD : ∀ γf j, SD γf j ⊢ (letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; Robust.SDK (bkImage.srvSnapSd c.γsd γf) j))
     (hImg : ∀ L' : GooseLocalGS GF, ⊢ □ (∀ i D, img L i D -∗ img L' i D))
-    (hDet : ∀ L' : GooseLocalGS GF, ⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝)) :
+    (hDet : ∀ L' : GooseLocalGS GF, ⊢ □ (∀ (k : w64) (D1 D2 : backend.Data), img L' k D1 -∗ img L' k D2 -∗ ⌜eqD D1 D2⌝))
+    (hNR : ∀ (L' : GooseLocalGS GF) (w w' : WalAbs),
+      Skel.Model.walAbsCrashG (walOf w) (walOf w') → ⊢ □ (nrBOf NR L γf -∗ NR w ∗ NR' L' w')) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ bornPinD γd γf -∗ isDataStoreOB c img eqD L γd -∗
-      backendHoB c img eqD L γd bk Lk Ir cfg γB i0 -∗
+    ⊢ bornPinD γd γf -∗ isDataStoreOB c img eqD L γd (walLbN NR L) -∗
+      backendHoB c img eqD L γd bk Lk Ir cfg γB i0 (walLbN NR L) -∗
       PreDB L γd ={E}=∗
       ∃ (DS tokD : IProp GF),
         ⌜Persistent DS ∧
           ∀ (L' : GooseLocalGS GF) (Q : Fs.OsState → Fs.OsState → Prop) (V' : Fs.Hist),
             (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
-            dataStoreR_crash.spec (skelK (GF := GF) c.γ.cl) γd (SD γf) (walLbF (P := skelP) walOf γf) (floorNz γf)
+            dataStoreR_crashN.spec (skelK (GF := GF) c.γ.cl) γd (SD γf) (walLbF (P := skelP) walOf γf) NR (floorNz γf)
               DS tokD
               iprop((∃ R, dataInU L L' Q R c.dd V') ∗
                 idIssueCrashStart (gooseIdIssueGS (L := atCtxD L)) (gooseIdIssueGS (L := atCtxD L')))
-              (fun w' d' => RestDBwF c img eqD w' L' d')⌝ ∗
+              (fun w' d' => RestDBwFN c img eqD (NR' L') w' L' d')⌝ ∗
         DS ∗ tokD ∗
-        bornRunCode c img eqD L γd γf (walLbF (P := skelP) walOf γf) γB i0 (W64 0) ∗
+        bornRunCode c img eqD L γd γf (walLbN NR L γf) γB i0 (W64 0) ∗
         walPinPend γf ∗ ∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜¬ Perennial.EtcdGrove.Skel.Model.walSyncedPos (walOf w0)⌝ ∗
         -- (WAL lead 64) the born store at `γf` (its floor's membership, `bornStoreFloor.law`)
         ∃ (g : DataGB) (WLb : Nat → IProp GF), dataStoreB c img eqD L g γd γf WLb := by
@@ -68,12 +72,13 @@ theorem dataBorn_handoverAt (c : DataNU) (img : GooseLocalGS GF → w64 → back
   subst heqp
   obtain rfl : g = g0 := gnAtB_agree hgn hgn0
   imodintro
-  iexists dataKeepB c img eqD L g γd γf (walLbF (P := skelP) walOf γf), dataTokB L g
+  iexists dataKeepB c img eqD L g γd γf (walLbN NR L γf), dataTokB L g
   isplitr
   · ipureintro
     refine ⟨inferInstance, fun L' Q V' hQ => ?_⟩
-    exact dataBorn_crash_holds Q L L' V' c img eqD hcore g γd γf (SD γf) (walLbF (P := skelP) walOf γf)
-      hQ (hSD γf) (hImg L') (hDet L')
+    exact dataBorn_crashN_holds Q L L' V' c img eqD hcore g γd γf (SD γf)
+      (walLbF (P := skelP) walOf γf) (nrBOf NR L γf) NR (NR' L')
+      hQ (hSD γf) (hImg L') (hDet L') (hNR L')
   isplitr
   · iunfold dataKeepB; iframe HDS Hcl
   iframe Htok Hpend
@@ -130,10 +135,12 @@ theorem dataHandoverPin (hFl : bornStoreFloor.law (memberDataNU c d bl i))
     intro γf; funext j; exact hlb L γf j
   dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, FDB]
   iintro #Hm #Hav #HP HO Hho Hpre
-  imod dataBorn_handoverAt (memberDataNU c d bl i) (image c d bl) sameImage L E hcore γd γf bk Lk Ir cfg γB i0
+  imod dataBorn_handoverAt (memberDataNU c d bl i) (image c d bl) sameImage L E hcore
+      (memberNr c d i L) (memberNr c d i) γd γf bk Lk Ir cfg γB i0
       (fun γf j => Robust.SDK (GF := etcdDistGF) (bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf) j)
       (fun _ _ => .rfl) (fun L' => image_gen c d bl L L')
       (fun L' => by unfold image sameImage; exact srvImageM_hDet (hG := ⟨G, atCtx L'⟩) (memberClD c d bl).γ)
+      (fun _ _ _ _ => by dsimp only [nrBOf, memberNr]; iintro !> ⟨%w0, -, #Hn⟩; isplitr <;> iexact Hn)
       $$ HP HO Hho Hpre with ⟨%DS, %tokD, %hDS, HDS, Htok, Hcode, Hpend, Hwb⟩
   imodintro
   iexists DS, tokD
@@ -141,7 +148,6 @@ theorem dataHandoverPin (hFl : bornStoreFloor.law (memberDataNU c d bl i))
   · ipureintro
     refine ⟨hDS.1, ?_⟩
     intro L' Q V' hL' _ hQb
-    refine dataStoreR_crashN_of_crash (hG := ⟨G, L⟩) _ _ ?_
     obtain ⟨fl', lc', nh', gs', th', cr'⟩ := L'
     simp only at hL'
     subst lc'
@@ -152,7 +158,7 @@ theorem dataHandoverPin (hFl : bornStoreFloor.law (memberDataNU c d bl i))
     dsimp only [member, ImgR.ofParts, parts, memberParts, extra, realExtra, realSD, skelK]
     rw [hlbEq]
     have hcr' := hcr w1 w' d1 C1 A1 A2 hM1 hcG
-    dsimp only [dataStoreR_crash.spec, skelK] at hcr'
+    dsimp only [dataStoreR_crashN.spec, skelK] at hcr'
     iintro #Hwlw #Hhn HC #Hds Hd1 #Hsd2 Htk Hcd #Hcr
     imod hcr' $$ [] [] [HC] Hds [Hd1] [] Htk [Hcd] Hcr with ⟨%dcur, %d', %C', HC', %hok, #Hrp, Hdr⟩
     · iintro !>; iexact Hwlw

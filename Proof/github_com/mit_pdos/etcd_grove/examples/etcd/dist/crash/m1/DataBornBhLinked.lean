@@ -914,9 +914,12 @@ theorem walU_backendHard_FDB
             WPost ∗ (⌜err ≠ GoInterface.nil⌝ ∨
               ∃ (ps : List Loc) (snaps : List (w64 × w64)), sl ↦*□ ps ∗ walSnapsAt ps snaps ∗
                 ⌜snaps ≠ [] ∧ walNewestPair snaps = some (W64 0, W64 0)⌝) }}) →
-        bootstrapBackend.specHard cfg WPre WPost) :
+        bootstrapBackend.specHard cfg WPre WPost)
+    (WLb : GName → Nat → IProp GF := fun γf =>
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩; walLbF (P := skelP) walOf γf)
+    [∀ γf j, Timeless (WLb γf j)] :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    walU.backendHard.spec (WalU.FW ℓ L) (FDB c img eqD p L) cfg := by
+    walU.backendHard.spec (WalU.FW ℓ L) (FDB c img eqD p L WLb) cfg := by
   obtain ⟨L1, rfl⟩ : ∃ L1, L = atCtxD L1 := ⟨L, by cases L; subst hL; rfl⟩
   letI : GooseLocalGS GF := atCtxD L1
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L1⟩
@@ -965,7 +968,7 @@ theorem walU_backendHard_FDB
   ihave #Hlk' := eHlk $$ Hlk
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
-  imod bornEntryHard c img eqD (atCtxD L1) g γd γf (walLbF (P := skelP) walOf γf) R q.half r odb Q
+  imod bornEntryHard c img eqD (atCtxD L1) g γd γf (WLb γf) R q.half r odb Q
     $$ Hnc Hs Hv Hpc HpR Hq Hau
     with ⟨Hnc, Hpc, Hau, %js, %hs, %D0, ⟨%hfile, %hname, %hdata⟩, #HpS, Hdbc, Hcp, Hcase⟩
   imod empty_dsKB_bh (L := L1) γr'.raft r $$ Hlog' with #Hempty
@@ -994,7 +997,7 @@ theorem walU_backendHard_FDB
         newFileM (dataBkPath cfg) cfg.UnsafeNoFsync' D0 (fun _ => iprop(True)) (fun _ => iprop(True)) P W Pk md)
         $$ [Hv Hpc Ho Hlc Hcap Hau]
     · iintro Hpre Hlc1
-      ihave Hupd := bornOpenGlueHard cfg c img eqD (atCtxD L1) g γd γf (walLbF (P := skelP) walOf γf) js hs r odb D0 γo γc Out
+      ihave Hupd := bornOpenGlueHard cfg c img eqD (atCtxD L1) g γd γf (WLb γf) js hs r odb D0 γo γc Out
         gic gout false Q hdata $$ [Hv Hpc Ho Hlc Hlc1 Hcap Hau]
       · iframe Hs Hv Hpc Ho Hcap Hau
         isplitl [Hlc Hlc1]
@@ -1071,7 +1074,7 @@ theorem walU_backendHard_FDB
           (.crash (kbStageB c γc g.γb r) (kbStageIC c g.γb) Out gic gout γo rfl (fun _ _ => inferInstance)))
         $$ [Hv Hpc Ho Hlc Hcap Hau]
     · iintro Hpre Hlc1
-      ihave Hupd := bornOpenGlueHard cfg c img eqD (atCtxD L1) g γd γf (walLbF (P := skelP) walOf γf) js hs r odb D0 γo γc Out
+      ihave Hupd := bornOpenGlueHard cfg c img eqD (atCtxD L1) g γd γf (WLb γf) js hs r odb D0 γo γc Out
         gic gout true Q hdata $$ [Hv Hpc Ho Hlc Hlc1 Hcap Hau]
       · iframe Hs Hv Hpc Ho Hcap Hau
         isplitl [Hlc Hlc1]

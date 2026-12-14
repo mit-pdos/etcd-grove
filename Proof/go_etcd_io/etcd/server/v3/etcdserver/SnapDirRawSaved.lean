@@ -524,6 +524,36 @@ theorem rawRow_rm_monoNat (S : Option (Ino × NamesH)) (R : Roots) (sd : GoStrin
   · exact snapDirRawM_rm_monoNat R sd γd γf f img Rm M E
   · exact snapDirRawPin_rm_monoNat R sd γd γf f img Rm M E J h
 
+/-- (I-S; WAL lead 90) `snapDirRawM_refuteRm` at the pin: a frame `U` refuting every missing file's law leaves no
+missing file, so the law is any `Rm'`; `U` comes back. -/
+theorem snapDirRawPin_refuteRm (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
+    (Rm Rm' : w64 → IProp GF) (U : IProp GF) (M : GMap w64 Data) (E : GMap w64 Unit) (J : Ino) (h : NamesH) :
+    ⊢ □ (∀ i, U -∗ Rm i -∗ False) -∗ U -∗ snapDirRawPin R sd γd img Rm M E J h -∗
+      snapDirRawPin R sd γd img Rm' M E J h ∗ U := by
+  iintro #Hnr HU H
+  iunfold snapDirRawPin at H
+  icases H with ⟨%F, Hd, Ha, %hF, HM, HF, #HE, #HR⟩
+  by_cases hex : ∃ i, E !! i ≠ none ∧ M !! i = none
+  · obtain ⟨i, hi⟩ := hex
+    iexfalso
+    iapply Hnr $$ HU
+    iapply HR $$ %i %hi
+  · iframe HU
+    iunfold snapDirRawPin
+    iexists F
+    iframe Hd Ha HM HF HE
+    isplitr; · ipureintro; exact hF
+    iintro !> %i %hi
+    exact absurd ⟨i, hi⟩ hex
+
+/-- (I-S; WAL lead 90) `snapDirRawM_refuteRm` at any pin. -/
+theorem rawRow_refuteRm (S : Option (Ino × NamesH)) (R : Roots) (sd : GoString) (γd : GName)
+    (img : w64 → Data → IProp GF) (Rm Rm' : w64 → IProp GF) (U : IProp GF) (M : GMap w64 Data) (E : GMap w64 Unit) :
+    ⊢ □ (∀ i, U -∗ Rm i -∗ False) -∗ U -∗ rawRow S R sd γd img Rm M E -∗ rawRow S R sd γd img Rm' M E ∗ U := by
+  rcases S with _ | ⟨J, h⟩
+  · exact snapDirRawM_refuteRm R sd γd img Rm Rm' U M E
+  · exact snapDirRawPin_refuteRm R sd γd img Rm Rm' U M E J h
+
 /-- (Data/K1 lead 34) `snapDirRawM_savedE` at the pin. -/
 theorem snapDirRawPin_savedE (R : Roots) (sd : GoString) (γd : GName) (img : w64 → Data → IProp GF)
     (Rm : w64 → IProp GF) (M : GMap w64 Data) (E : GMap w64 Unit) (J : Ino) (h : NamesH) :
