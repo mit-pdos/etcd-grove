@@ -114,7 +114,7 @@ theorem memberSelected_read (L : GooseLocalGS etcdDistGF) (γd γf : GName)
 The inner continuation consumes the new quarter of cur and issues the next
 ticket at the exact apply names selected by SetBackend. -/
 theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
-    (ic : Cluster → Prop)
+    (ic : Cluster → Prop) (ρ0 : GName)
     (γ : ApplyNames) (π : ApplyPhys) (j : w64) (J old : Ino) (D : Data)
     (γo : DBNames) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -126,7 +126,8 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     ⊢ dghostVar π.wr (DFrac.own 1) false -∗
       □ Wlb (uint.nat j) -∗ □ floorNz γf -∗
       (∃ m : Membership, confAt C.γ.cl (uint.nat j) m ∗ confRowW C.γ.cl j D m) -∗
-      (T γ).Tkn old J j D -∗
+      (selectedTakenAt false C (image c d bl) sameImage L γd γf Wlb old J j D ρ0 γ ∗
+        ⌜γ.rd = true⌝ ∗ ∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) -∗
       |==> ∃ (g : DataGB) (γt γc ρ gic gout : GName) (Qr : Ino → IProp etcdDistGF)
                (Qu Qo : Option (Nat × Nat × Ino) × Ino → IProp etcdDistGF),
         ⌜gnAtB g γf⌝ ∗ bootClosed g.γb ∗
@@ -143,7 +144,7 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
           openOutM path γB P W Pk false Qo i
             (pendingMd C γc g.γb ρ (some (uint.nat j)) γ π (1 : Qp).half.half gic gout γt) Pr Hk -∗
           applyThreadQ γ (1 : Qp).half.half s -∗
-          |NC={⊤ ∖ ↑ciN, E}=> applyThread γ s ∗ dghostVar π.wr (DFrac.own 1) false ∗
+          |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread γ s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
               (T (γ.withPh (futPhys π γB))).Tk γB i J j ∗
               onFs (nameAtFQJ path srvRowShare i J) ∗
@@ -154,7 +155,7 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   iintro Hwr Hwl #Hnz Hconf ⟨Htk, #Hrd, %g, %hg, #Hcl⟩
   have h := selectedStore_install C (image c d bl) sameImage (seamLbStar c d i) L γd γf
     (fun a b hab => walLbN_mono (memberNr c d i L) L γf a b hab)
-    ic g hg γ π j J old D γo F hlive rfl
+    ic ρ0 g hg γ π j J old D γo F hlive rfl
   dsimp only [selectedStore] at h
   imod h $$ Hcl Hnz Hwr Hwl Hconf Htk with
     ⟨%γt, %γc, %ρ, %gic, %gout, %Qr, %Qu, %Qo, Hren, Hnew, Hout⟩
@@ -165,9 +166,9 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   · ipureintro; exact hg
   iintro %k %γB %P %W %Pk %Pr %Hk %Lk %st Hinv Hoo Hst Hnc
   imod Hout $$ %k %γB %P %W %Pk %Pr %Hk %Lk %st Hinv Hoo Hst Hnc with
-    ⟨Hnc, Hst, Hwr, Hclose⟩
+    ⟨Hnc, #Hret, Hst, Hwr, Hclose⟩
   imodintro
-  iframe Hnc Hst Hwr
+  iframe Hnc Hret Hst Hwr
   iintro Hcur
   imod Hclose $$ Hcur with ⟨Hact, Hname, Hrm⟩
   imodintro
