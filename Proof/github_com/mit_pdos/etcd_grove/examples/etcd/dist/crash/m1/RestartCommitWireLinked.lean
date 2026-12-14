@@ -29,6 +29,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartInterval2Linked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSelRt
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.MustUnsafeSaveConfStateToBackend
 
 @[expose] public section
 
@@ -1406,6 +1407,19 @@ theorem restartLendInv_retire_postPub (γA : ApplyNames) (ρ γret lw : GName) (
     · inext; ileft; iframe Hret Htok
     imodintro; iexact Hgl
 
+/-- Zero-credit post-publication retirement returning `lendRead lw false` directly
+(matching `codex-1`'s `live477` `retireInstalled` interface). -/
+theorem restartLendInv_retire_postPub_lendRead (γA : ApplyNames) (ρ γret lw : GName) (nm : SrvLate)
+    (E : CoPset) (hE : ↑restartLendN ⊆ E) :
+    restartLendInv (GF := GF) γA ρ γret lw ∗
+      token γret ∗ srvRetired ρ ∗ latePub lw nm ={E}=∗
+    lendRead lw false := by
+  iintro ⟨#Hi, Htok, #Hret, #Hlp⟩
+  imod restartLendInv_retire_postPub γA ρ γret lw nm E hE $$ [$Hi $Htok $Hret $Hlp] with Hgl
+  imodintro
+  iunfold lendRead
+  iexists nm; iframe Hlp Hgl
+
 /-- Recombine `ghostVar nm.γlend (1/4) false` (returned by `restartLendInv_retire_postPub`)
 with the apply thread's own `ghostVar nm.γlend (1/4) false` into `lendHalf lw false` for `crSwap`. -/
 theorem lendHalf_of_quarters (lw : GName) (nm : SrvLate) :
@@ -1845,6 +1859,1419 @@ theorem restartCommitLaw_rt_lc
   imod restartPrePubLend_obsInX_hkSavedRows Hp Hr c γr k0 tag tag' γA π bk ρ γst γret γs lw γil q Ir Q
       path hns hP hbp hclaim hc hpin A0 D S X hmπ hA0len hDclm hStOk hi0
       $$ [$Hpi $Hli $Hlc $HcertD $HA0 $HL $Hinv $Hil' $HG $Ho $Hpr] with ⟨HG, Ho, Hpr, Hres⟩
+  icases Hres with (#Hret | Hrows)
+  · imodintro; iframe Hnext Ho Hpr; iunfold restartPendingKB; ileft; iexact Hret
+  · ihave #Hhk : srvHk γr k0 (uint.nat (metaIdx D)) bk.P S $$ []
+    · iunfold srvHk; iapply ilCertI_to_ilCert; iExactEq Hil'; rfl
+    ihave #Himg := hkSavedRows_image (GF := GF) c.γ γr k0 (uint.nat (metaIdx D)) bk.P S hp hc hpin
+        $$ [$HL $Hhk $Hrows]
+    imod srvHk_conf γr k0 (uint.nat (metaIdx D)) bk.P S hp hpin.1 bk.γB path hns $$ [$HL $Hhk] with Hconf
+    ihave #Hcert : dbCertS c.γ tag' S $$ [Hconf]
+    · iunfold dbCertS
+      iframe Himg Hds
+      have hcl' : γr.raft.raft.cl = c.γ.cl := by rw [hc]
+      rw [← hcl']; iexact Hconf
+    imod commit35_step c γc γb tag (uint.nat (metaIdx D)) Dl Dn S hb hle $$ Hcl HK Hcert with HK
+    imodintro
+    iframe Hnext Ho Hpr
+    iunfold restartPendingKB; iright; iframe HG HK
+
+/-! ### 8. Interval 1A pre-`NewServer` gate (`restartPreGate`, `onPreCommitUnsafe_wp_fk`, `hooks_rtHeldG`, `restartOpenGateInv`) -/
+
+/-- Pure data-preservation relation across Interval 1A (open -> `CreateMetaBucket` -> `OnPreCommitUnsafe` ->
+`NewServer` `boot_storageRMP`): key-bucket view, compaction meta keys, and lease-primary claim key
+all equal the opened data `D`. -/
+def mvccPreDataEq (P : BParams) (D S : Data) : Prop :=
+  sData P S = sData P D ∧ fkVals S = fkVals D ∧
+  claimNum (dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
+    go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) =
+  claimNum (dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+    go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)
+
+/-- Persistent Interval 1A backend guard `G` for `OpenBackend.specInGH` / `RecoverSnapshotBackend.specPrInGH`:
+either `mvccPreDataEq P D S` still holds, or `NewServer` has transferred ownership into
+`restartPrePubInv` + `restartLendInv` and discarded `γpre` at `true`. -/
+def restartPreGate (P : BParams) (D : Data) (γpre : GName) (S : Data) : IProp GF :=
+  iprop(⌜mvccPreDataEq P D S⌝ ∨ dghostVar γpre DFrac.discard true)
+
+instance restartPreGate_persistent (P : BParams) (D : Data) (γpre : GName) (S : Data) :
+    Persistent (restartPreGate (GF := GF) P D γpre S) := by
+  unfold restartPreGate; infer_instance
+
+theorem restartPreGate_init (P : BParams) (D : Data) (γpre : GName) :
+    ⊢ restartPreGate (GF := GF) P D γpre D := by
+  iunfold restartPreGate; ileft; ipureintro; exact ⟨rfl, rfl, rfl⟩
+
+theorem restartPreGate_release (P : BParams) (D : Data) (γpre : GName) :
+    dghostVar (GF := GF) γpre DFrac.discard true ⊢ □ ∀ S : Data, restartPreGate P D γpre S := by
+  iintro #H !> %S
+  iunfold restartPreGate; iright; iexact H
+
+/-- `CreateMetaBucket` (`st.create mvcc.metaBI`) preserves `mvccPreDataEq` and `restartPreGate`. -/
+theorem restartPreGate_createMeta (P : BParams) (hP : ciKeys P) (D : Data) (γpre : GName)
+    (st : BSess) :
+    restartPreGate (GF := GF) P D γpre st.S ⊢ restartPreGate P D γpre (st.create mvcc.metaBI).S := by
+  unfold restartPreGate
+  iintro (%heq | #Hrel)
+  · ileft; ipureintro
+    simp only [BSess.create]
+    split
+    · rename_i hnone
+      obtain ⟨hs, hfk, hclm⟩ := heq
+      have hHB : P.HB mvcc.metaBI.name = true := hP.2.1
+      have hs' : sData P (st.S.insert mvcc.metaBI.name ∅) = sData P st.S := by
+        apply GMap.ext_iff'.2
+        intro nk
+        rw [sData_lookupD, sData_lookupD]
+        by_cases hnm : nk.1 = mvcc.metaBI.name
+        · rw [hnm, hHB]; simp
+        · unfold dget
+          rw [GMap.lookup_insert_ne _ _ (Ne.symm hnm)]
+      have hdget_meta : ∀ k : GoString,
+          dget (st.S.insert mvcc.metaBI.name ∅) go_etcd_io.etcd.server.v3.storage.schema.metaName k =
+          dget st.S go_etcd_io.etcd.server.v3.storage.schema.metaName k := by
+        intro k
+        unfold dget
+        have hm : mvcc.metaBI.name = go_etcd_io.etcd.server.v3.storage.schema.metaName := rfl
+        rw [hm, GMap.lookup_insert]
+        cases hlu : st.S.lookup go_etcd_io.etcd.server.v3.storage.schema.metaName with
+        | none => rfl
+        | some b => exact absurd hlu (by rw [← hm]; rw [hnone]; simp)
+      refine ⟨hs'.trans hs, ?_, (congrArg claimNum (hdget_meta _)).trans hclm⟩
+      have hfk' : fkVals (st.S.insert mvcc.metaBI.name ∅) = fkVals st.S :=
+        Prod.ext (hdget_meta _) (hdget_meta _)
+      exact hfk'.trans hfk
+    · exact heq
+  · iright; iexact Hrel
+
+theorem mvccPreDataEq_hookRun (P : BParams) (D : Data) (st st1 : BSess) (ui ut ur : Bool)
+    (hr : hookRun P st st1 ui ut ur) (heq : mvccPreDataEq P D st.S) :
+    mvccPreDataEq P D st1.S := by
+  obtain ⟨-, -, hs1, -, -, -, -, -, -, hfk1, hclm1⟩ := hr
+  exact ⟨hs1.trans heq.1, hfk1.trans heq.2.1, (congrArg claimNum hclm1).trans heq.2.2⟩
+
+theorem mvccPreDataEq_hookLastStep (P : BParams) (hP : ciKeys P) (D : Data) (st1 st' : BSess)
+    (hl : hookLastStep st1 st') (heq : mvccPreDataEq P D st1.S) :
+    mvccPreDataEq P D st'.S := by
+  rcases hl with rfl | ⟨vb, rfl⟩
+  · exact heq
+  · obtain ⟨hs, hfk, hclm⟩ := heq
+    refine ⟨?_, ?_, ?_⟩
+    · show sData P (st1.S.insert mvcc.metaBI.name ((bktOf st1.S mvcc.metaBI.name).insert
+        Perennial.EtcdGrove.schema.confStateKeyBytes vb)) = sData P D
+      rw [storage.sData_put_HB (n := mvcc.metaBI.name) hP.2.1]; exact hs
+    · unfold fkVals at hfk ⊢
+      simp only [BSess.put]
+      rw [dget_put, dget_put]
+      have h1 : Perennial.EtcdGrove.schema.confStateKeyBytes ≠ go!"finishedCompactRev" := by decide
+      have h2 : Perennial.EtcdGrove.schema.confStateKeyBytes ≠ go!"scheduledCompactRev" := by decide
+      simp only [h1, h2, and_false, ↓reduceIte]; exact hfk
+    · simp only [BSess.put]
+      rw [dget_put]
+      have h1 : Perennial.EtcdGrove.schema.confStateKeyBytes ≠
+          go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes := by decide
+      simp only [h1, and_false, ↓reduceIte]; exact hclm
+
+/-- Extended `saveReq` exposing `fkVals` and `leasePrimaryClaimKeyBytes` preservation across
+`UnsafeSave` (kept local to `m1/` with zero edits to `storage/` or `Spec/`). -/
+def saveReqFk (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (ix : GoInterfaceOk)
+    (X Y : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) : IProp GF :=
+  iprop(□ ∀ (st : BSess) (stop : Bool) (m u : Nat),
+    {{ batchLocked γ P b st ∗ Pk ∗ X ∗ Pr (rbData P st.S) ∗ ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
+      (App (Val #(methods ix.ty go!"UnsafeSave" ix.v))
+        (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) #t)))
+    {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pk ∗ Y ∗ Pr (rbData P st'.S) ∗ □ Hk st'.S ∗
+        payIn γ st stop m u ∗
+        ⌜storage.hookSaveStep P st st' ∧ fkVals st'.S = fkVals st.S ∧
+          dget st'.S go_etcd_io.etcd.server.v3.storage.schema.metaName
+            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes =
+          dget st.S go_etcd_io.etcd.server.v3.storage.schema.metaName
+            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes⌝ }})
+
+instance saveReqFk_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b t : Loc) (ix : GoInterfaceOk)
+    (X Y : IProp GF) (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) :
+    Persistent (saveReqFk (GF := GF) γ P Pk b t ix X Y Pr Hk) := by
+  unfold saveReqFk; infer_instance
+
+/-- Local `OnPreCommitUnsafe` proof carrying `fkVals` and claim-key preservation from `saveReqFk`
+through the optional `confState` put (mirroring `BackendHooks__OnPreCommitUnsafe.wp_proofGH`
+without touching `storage/` or `Spec/`). -/
+theorem onPreCommitUnsafe_wp_fk
+    (hCS : EtcdGrove.schema.MustUnsafeSaveConfStateToBackend.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hID : EtcdGrove.schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : EtcdGrove.schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : EtcdGrove.schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (R : IProp GF) (γ : BNames) (P : BParams) (W Pk Pa : IProp GF)
+    (Pr Pl : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF)
+    (b t bh : Loc) (ix : GoInterfaceOk) (lg : Loc)
+    (st : BSess) (X Y : IProp GF) (stop : Bool) (m u : Nat)
+    (hP : storage.hooksParams P) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+        storage.isBackendHooksG R bh ix lg ∗ ▷ saveReqFk γ P Pa b t ix X Y Pl Hk ∗
+        ▷ □ (□ R -∗ isBackend γ P W Pk b Pr) ∗
+        bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st ∗ Pa ∗ X ∗ Pl (rbData P st.S) ∗
+        ⌜hookPre P st⌝ ∗ payIn γ st stop m u }}
+      (App (Val (bh @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty @!! go!"OnPreCommitUnsafe"))
+        (Val #(interface.mkOk (go.GoType.PointerType
+          go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) #t)))
+    {{ RET #(); ∃ st' : BSess, batchLocked γ P b st' ∗ Pa ∗ Y ∗ Pl (rbData P st'.S) ∗
+        (∃ st1 : BSess, □ Hk st1.S ∗ ⌜storage.saveAtZero st st1⌝ ∗ (⌜st' = st1⌝ ∨ □ R) ∗
+          ⌜hookLastStep st1 st'⌝ ∗
+          ⌜fkVals st1.S = fkVals st.S ∧
+            dget st1.S go_etcd_io.etcd.server.v3.storage.schema.metaName
+              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes =
+            dget st.S go_etcd_io.etcd.server.v3.storage.schema.metaName
+              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes⌝) ∗
+        payIn γ st stop m u ∗ ⌜hookStep P st st'⌝ }} := by
+  wp_start as ⟨#Hh, #Hsave, #Hb, #Ht, Hl, HPk, HX, HPl, %Hpre, Hpay⟩
+  ihave #Hpkg3 : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
+  · iPkgInit
+  ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
+  · iPkgInit
+  iunfold storage.isBackendHooksG at Hh
+  icases Hh with ⟨#Hix, #Hlg, #Hmu⟩
+  wp_apply wp_with_defer as %defer defer
+  iunfold saveReqFk at Hsave
+  wp_apply Hsave $$ %st %stop %m %u [$Hl $HPk $HX $HPl $Hpay] as ⟨%st1, Hl, HPk, HY, HPl, #HHk, Hpay, %Hs1⟩
+  · ipureintro; exact Hpre
+  obtain ⟨Hs1, hfk1, hclm1⟩ := Hs1
+  wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
+  iunfold storage.csInvG at HR
+  icases HR with ⟨%cs, %d, Hcs, Hd, #Hcok, Hgate⟩
+  have hz : storage.saveAtZero st st1 := Hs1.2.2.2.2.2.2.2.2.2.2
+  cases d
+  · wp_auto
+    wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hcs Hd]
+    · inext; iunfold storage.csInvG; iexists cs, false; iframe Hcs Hd Hcok; ileft; ipureintro; rfl
+    iapply HΦ
+    iexists st1
+    iframe Hl HPk HY HPl Hpay
+    isplitr
+    · iexists st1; iframe HHk
+      isplitr; · ipureintro; exact hz
+      isplitr; · ileft; ipureintro; rfl
+      ipureintro; exact ⟨Or.inl rfl, hfk1, hclm1⟩
+    ipureintro; exact storage.hookStep_of_save Hs1
+  · icases Hgate with (%h | #HR)
+    · cases h
+    ihave #Hact := Hb $$ HR
+    icases isBackend_b γ P W Pk b Pr $$ Hact with ⟨%t', %rt, %db, %lg', -, -, -, -, -, -, -, -, -, -, -,
+      %HPw⟩
+    wp_auto
+    have hpend : sint.Z st1.pend + 1 < 2 ^ 58 := by
+      have h1 := Hs1.2.2.2.2.2.2.1
+      have h2 := Hpre.2.1
+      omega
+    have hSB : P.SB mvcc.metaBI.name = true → (∀ kc vc,
+        (bktOf st1.C mvcc.metaBI.name).lookup kc = some vc → strLt kc Perennial.EtcdGrove.schema.confStateKeyBytes) ∧
+        st1.dl.lookup (mvcc.metaBI.name, Perennial.EtcdGrove.schema.confStateKeyBytes) = none ∧
+        P.KV Perennial.EtcdGrove.schema.confStateKeyBytes := by
+      intro h
+      have := HPw.2.2.2.2 _ h
+      rw [hP.2.1] at this
+      cases this
+    have hhk : P.hk mvcc.metaBI.name Perennial.EtcdGrove.schema.confStateKeyBytes = false := by
+      unfold BParams.hk; rw [hP.2.2.1]; simp
+    wp_apply (hCS lg ⟨go.GoType.PointerType
+        go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #t⟩ cs storage.csIdMax
+        (batchLocked γ P b st1)
+        iprop(∃ (st2 : BSess) (vb : GoString), batchLocked γ P b st2 ∗
+          ⌜hookStep P st st2 ∧ st2 = st1.put mvcc.metaBI Perennial.EtcdGrove.schema.confStateKeyBytes vb false⌝)) $$ [$Hl]
+      as ⟨%st2, %vb2, Hl, %Hs2⟩
+    · iframe Hcok
+      iintro !> %bk %key %val %vb %Φ' !> ⟨#HM, #Hkey, #Hval, %Hvb, Hl⟩ HΦ'
+      ihave #Hbk := mvcc.meta_isBucket hID hName hSafe bk $$ [$Hpkg3 $HM]
+      wp_apply (hPut γ P W Pk Pr b t st1 bk mvcc.metaBI key val Perennial.EtcdGrove.schema.confStateKeyBytes vb hP.1
+          (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
+          (fun h => by rw [hhk] at h; cases h) (fun h => by rw [hhk] at h; cases h) false false)
+        $$ [$Hact $Ht $Hl $Hbk $Hkey $Hval] as ⟨Hl, -, -, -⟩
+      · iframe #
+        rw [fkPut_eq γ _ _ (by decide)]
+        simp only [hkPut, hkPutH, BParams.ok_of_hk hhk, hhk, rbPut, hP.2.2.2.2, Bool.false_eq_true, ↓reduceIte]
+        itrivial
+      iapply HΦ'
+      iexists (st1.put mvcc.metaBI Perennial.EtcdGrove.schema.confStateKeyBytes vb false), vb
+      iframe Hl
+      ipureintro; exact ⟨storage.hookStep_save_put HPw hP Hpre Hs1, rfl⟩
+    wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hcs Hd]
+    · inext; iunfold storage.csInvG; iexists cs, false; iframe Hcs Hd Hcok; ileft; ipureintro; rfl
+    obtain ⟨Hs2, hst2⟩ := Hs2
+    have hrb : rbData P st2.S = rbData P st1.S := Hs2.2.2.2.1.trans Hs1.2.2.2.1.symm
+    ihave HPl : Pl (rbData P st2.S) $$ [HPl]
+    · rw [hrb]; iexact HPl
+    iapply HΦ
+    iexists st2
+    iframe Hl HPk HY HPl Hpay
+    isplitr
+    · iexists st1; iframe HHk
+      isplitr; · ipureintro; exact hz
+      isplitr; · iright; iexact HR
+      ipureintro; exact ⟨Or.inr ⟨vb2, hst2⟩, hfk1, hclm1⟩
+    ipureintro; exact Hs2
+
+/-- Interval 1A `hooksSpecHG` producer for `restartPreGate`: preserves `restartPreGate P D γpre`
+across both `UnsafeSave` (`hookRun`) and the optional `confState` put (`hookLastStep`), returning
+`□ (H st'.S ∗ restartPreGate P D γpre st'.S)` with zero edits to `storage/` or `Spec/`. -/
+theorem hooks_rtHeldG
+    (cl : Cluster) (r : Option Nat) (gBoot : GName)
+    (hCS : EtcdGrove.schema.MustUnsafeSaveConfStateToBackend.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : EtcdGrove.schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : EtcdGrove.schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : EtcdGrove.schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (γA : ApplyNames) (ci : Loc) (γ : BNames) (P : BParams) (W : IProp GF) (b t : Loc)
+    (hP : ciKeys P) (hH : storage.hooksParams P) (Lk : TLink GF := TLink.triv) (Ir : IProp GF := iprop(True))
+    (Q : w64 → IProp GF := fun _ => iprop(True))
+    (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true)
+    (Pr : GMap GoString BktData → IProp GF) (Hc : GMap GoString BktData → w64 → IProp GF)
+    (Hk H : Data → IProp GF)
+    (hHk : ∀ (S : Data) (m : MetaCI), metaIs S m → uint.Z γA.ph.m0.1 ≤ uint.Z m.1 →
+      (iprop(dsRt cl r S ∗ □ (Hc (rbData P S) m.1 ∨ applyRetired γA)) : IProp GF) ⊢ □ Hk S)
+    (hHLast : ∀ st1 st' : BSess, hookLastStep st1 st' → (□ Hk st1.S ⊢ □ H st'.S))
+    (Pb : GMap GoString BktData → IProp GF := fun _ => iprop(True))
+    (I : IProp GF) (J : w64 → IProp GF)
+    (bh lg : Loc) (R : IProp GF) (D : Data) (γpre : GName) :
+    let Pk := batchLockInv γA (rtMeta cl r γA.ph γ P iprop(Ir ∗ I) Q)
+    let Pkh := batchLockInv γA (fun mm => iprop(rtMeta cl r γA.ph γ P Ir Q mm ∗ heldAt γA I J mm.1))
+    let G := restartPreGate (GF := GF) P D γpre
+    let ix : GoInterfaceOk := ⟨go.GoType.PointerType cindex.consistentIndex.ty, #ci⟩
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      storage.isBackendHooksG R bh ix lg ∗ ▷ □ (□ R -∗ isBackend γ P W Pk b Pb) ∗
+      ▷ □ (∀ (v : GMap GoString BktData) (m : w64), ⌜m ≠ W64 0⌝ -∗
+        □ (Hc v m ∨ applyRetired γA) -∗ isBackend γ P W Pk b Pb) ∗ bF go!"batchTx" b ↦□ t ∗
+      isCI ci γA.ci (ciSaved gBoot cl γA) ∗ srvTermPos cl ∗ inv applyN (consInv γA TRow.triv Lk) ∗
+      regdOrLink γA γ ∗ lkCertHeld γA Lk Pr Hc I J ⊢
+      hooksSpecHG G γ P Pk Pkh iprop(True) b t (storage.hooksIface bh) Pr (fun S => iprop(H S ∗ G S)) := by
+  intro Pk Pkh G ix
+  have hCP : ∀ greg gdn k tm rt, ciSavedAt (GF := GF) gBoot cl greg gdn k tm rt ⊢
+      srvCIP cl greg gdn k tm rt ∗ (⌜rt = W64 0⌝ ∨ □ srvRtCert cl k rt) := by
+    intro greg gdn k tm rt
+    unfold ciSavedAt
+    iintro ⟨Hsc, (⟨%hz, -⟩ | #Hcert)⟩
+    · iframe Hsc; ileft; ipureintro; exact hz
+    · iframe Hsc; iright; imodintro; iexact Hcert
+  iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hdirty, #Hb, #Ht, #Hci, #Htp, #Hinv, #Hrl, #Hlc⟩
+  ihave #Hs : ▷ saveReqFk γ P iprop(True) b t ix Pk Pkh Pr Hk $$ []
+  · inext
+    unfold saveReqFk
+    iintro !> %st %stop %m %u %Φ !> ⟨Hl, -, Hbl, HPr, %Hpre, Hpay⟩ HΦ
+    imod batchLockInv_resolve (Lk := Lk) γA (rtMeta cl r γA.ph γ P iprop(Ir ∗ I) Q) γ P b st stop m u
+      $$ [$Hinv $Hrl] Hbl Hl Hpay with ⟨#Hreg, Hbl, Hl, Hpay⟩
+    have heqCI : ciSaved (GF := GF) gBoot cl γA = ciSavedAt gBoot cl γA.reg γA.dn := rfl
+    iapply (ci_hook_runRtHeld (Rw := TRow.triv) cl r (ciSavedAt gBoot cl) hCP hSave hPut hUR hID hName hSafe
+        γA ci γ P W Pk b t hP st Lk Ir Q hQ Pr Hc Hk hHk Pb I J) $$ [] [Hl Hbl HPr]
+    · isimp only [heqCI] at Hci
+      iframe #
+    · iunfold batchLockInv at Hbl
+      icases Hbl with ⟨%mm, Hmt, HTM, Hrest⟩
+      iunfold rtMeta at HTM
+      icases HTM with ⟨Hkey, ⟨HIr, HI⟩, HQ⟩
+      iframe Hl HI HPr
+      isplitl
+      · iunfold batchLockInv; iexists mm; iframe Hmt Hrest
+        iunfold rtMeta; iframe Hkey HIr HQ
+      ipureintro; exact Hpre
+    iintro !> ⟨%st1, %ui, %ut, %ur, Hl, Hbl, HPr, #HHk, %Hr⟩
+    iapply HΦ
+    iexists st1
+    iframe Hl Hbl HPr HHk Hpay
+    ipureintro
+    exact ⟨hookSaveStep_of_run hH Hr, Hr.1.2.2.2.2.2.2.2.2.2.1, Hr.1.2.2.2.2.2.2.2.2.2.2⟩
+  unfold hooksSpecHG
+  iright
+  iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty, #bh⟩
+  isplitr; · ipureintro; rfl
+  iintro !> %st %stop %m %u %Φ !> ⟨#HG, Hl, HPk, HPr, %Hpre, Hpay⟩ HΦ
+  iapply (onPreCommitUnsafe_wp_fk hCS hPut hID hName hSafe R γ P W Pk iprop(True) Pb Pr Hk b t bh ix lg st
+      Pk Pkh stop m u hH) $$ [Hl HPk HPr Hpay]
+  · iframe Hspkg Hbpkg Hsch Hh Hs Hdirty Ht Hl HPk HPr Hpay
+    ipureintro; exact Hpre
+  iintro !> ⟨%st', Hl, -, HPkh, HPr, ⟨%st1, #HHs, %hz, Hd, %Hst1, %hfk1, %hclm1⟩, Hpay, %Hst⟩
+  ihave #HG' : G st'.S $$ []
+  · iunfold G at HG
+    iunfold G
+    iunfold restartPreGate at HG
+    iunfold restartPreGate
+    icases HG with (%heq | #Hrel)
+    · ileft; ipureintro
+      have hs' : sData P st'.S = sData P D := Hst.2.2.1.trans heq.1
+      have hfk' : fkVals st'.S = fkVals D := by
+        rcases Hst1 with rfl | ⟨vb, rfl⟩
+        · exact hfk1.trans heq.2.1
+        · unfold fkVals
+          simp only [BSess.put]
+          rw [dget_put, dget_put]
+          have h1 : Perennial.EtcdGrove.schema.confStateKeyBytes ≠ go!"finishedCompactRev" := by decide
+          have h2 : Perennial.EtcdGrove.schema.confStateKeyBytes ≠ go!"scheduledCompactRev" := by decide
+          simp only [h1, h2, and_false, ↓reduceIte]
+          exact hfk1.trans heq.2.1
+      have hclm' : claimNum (dget st'.S go_etcd_io.etcd.server.v3.storage.schema.metaName
+            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) =
+          claimNum (dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+            go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) := by
+        rcases Hst1 with rfl | ⟨vb, rfl⟩
+        · exact (congrArg claimNum hclm1).trans heq.2.2
+        · simp only [BSess.put]
+          rw [dget_put]
+          have h1 : Perennial.EtcdGrove.schema.confStateKeyBytes ≠
+              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes := by decide
+          simp only [h1, and_false, ↓reduceIte]
+          exact (congrArg claimNum hclm1).trans heq.2.2
+      exact ⟨hs', hfk', hclm'⟩
+    · iright; iexact Hrel
+  ihave #HH' : □ H st'.S $$ []
+  · iapply hHLast st1 st' Hst1 $$ HHs
+  iapply HΦ
+  iexists st'
+  iframe HG' Hl HPkh HPr Hpay
+  isplitr
+  · iintro !>; isplitr; · iexact HH'
+    iexact HG'
+  ipureintro; exact Hst
+
+/-- Release token value for `restartOpenGateInv` (fixed upon release at `NewServer`). -/
+abbrev GateRel := Option (mvcc.KBReal × GName × GName × KVSNames)
+
+/-- Derive `mvccPreDataEq bk.P D S` directly from `bViewC` + `fkCl` + `ck (1/4)` and `obsInX` at
+`rtMeta` (used by the closing arm of `restartOpenGateInv` during `bo.Close()` on snapshot recovery). -/
+theorem obsInX_preData_eq
+    (cl : Cluster) (tag' : Option Nat) (γA : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal)
+    (hP : ciKeys bk.P) (hbp : mvcc.bridgeParams bk.P)
+    (hclaim : bk.P.hk go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true)
+    (D S : Data) (X : VData) :
+    let Pk := batchLockInv (γA.withPh π) (rtMeta cl tag' π bk.γB bk.P iprop(True) (fun _ => iprop(True)))
+    bViewC bk.γB 1 (sData bk.P D) true ∗ fkCl bk.γB bk.P D ∗
+      dghostVar π.ck (DFrac.own (1 : Qp).half.half) (claimOfP bk.P D) ∗
+      obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) Pk S X ⊢
+    bViewC bk.γB 1 (sData bk.P D) true ∗ fkCl bk.γB bk.P D ∗
+      dghostVar π.ck (DFrac.own (1 : Qp).half.half) (claimOfP bk.P D) ∗
+      obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) Pk S X ∗
+      ⌜mvccPreDataEq bk.P D S⌝ := by
+  intro Pk
+  iintro ⟨Hbv, Hfk, HckC, Ho⟩
+  iunfold bViewC at Hbv
+  icases Hbv with ⟨HvwC, HcvwC, HclnC⟩
+  iunfold fkCl at Hfk
+  icases Hfk with ⟨HfkA, HfkdC, HdlsC, #HfkVR⟩
+  have hrt := obs_rtMeta (GF := GF) cl tag' (γA.withPh π) π bk.γB bk.P hP (mvcc.api.mvccW bk.gx)
+    iprop(True) (fun _ => iprop(True)) S X
+  icases hrt.1 $$ Ho with ⟨Ho, #Hds⟩
+  iunfold obsInX at Ho
+  icases Ho with ⟨HW, Hb, Hva, Hdls, Hhk, Hrb, Hfkd⟩
+  iunfold viewAtD at Hva
+  icases Hva with ⟨%L, Hvq, %hdl⟩
+  iunfold viewQ at Hvq
+  icases Hvq with ⟨Hvw, #Hthin⟩
+  icases ghostVar_agree bk.γB.view _ _ _ _ $$ HvwC Hvw with %hL
+  subst hL
+  iunfold dlsOwn at HdlsC Hdls
+  icases ghostVar_agree bk.γB.dls _ _ _ _ $$ HdlsC Hdls with %hX
+  subst hX
+  iunfold fkdOwn at HfkdC Hfkd
+  icases ghostVar_agree bk.γB.fkd _ _ _ _ $$ HfkdC Hfkd with %hfkEq
+  ihave #Hthin0 := Hthin
+  iunfold thinV at Hthin0
+  icases Hthin0 with ⟨%hthinSub, -⟩
+  have hsEq : sData bk.P S = sData bk.P D := by
+    apply GMap.ext_iff'.2
+    intro nk
+    cases hS : (sData bk.P S).lookup nk with
+    | some v => exact (hthinSub nk v hS).symm
+    | none =>
+      cases hD : (sData bk.P D).lookup nk with
+      | none => rfl
+      | some v =>
+        exfalso
+        have hHBf : bk.P.HB nk.1 = false := by
+          have hsD := sData_lookupD bk.P D nk
+          rw [hD] at hsD
+          by_cases hb : bk.P.HB nk.1 = true
+          · rw [hb] at hsD; simp at hsD
+          · exact Bool.eq_false_iff.2 hb
+        have hSBt : bk.P.SB nk.1 = true := by
+          have h1 := hbp.2.2.1 nk.1
+          have h2 := hbp.2.2.2.1 nk.1
+          rw [hHBf] at h1
+          have hnk : nk.1 = go_etcd_io.etcd.server.v3.storage.schema.keyName := by
+            by_cases hne : nk.1 = go_etcd_io.etcd.server.v3.storage.schema.keyName
+            · exact hne
+            · have : decide (nk.1 ≠ go_etcd_io.etcd.server.v3.storage.schema.keyName) = true := decide_eq_true hne
+              rw [this] at h1; cases h1
+          rw [h2, hnk]; simp
+        have hne := hdl.1 nk hSBt hHBf (by rw [hD]; simp) hS
+        exact hne (by simp)
+  iunfold batchLockInv at Hb
+  icases Hb with ⟨%mm, HmtB, HtmB, HpendB, #HrfB, #HtermB⟩
+  isimp only [metaTMR_unfold] at HtmB
+  icases HtmB with ⟨⟨%Dm, HhkM, %hmm, HckM, #HrkM⟩, HIrQ⟩
+  iunfold hkOwn at Hhk HhkM
+  ihave %heqHk := ghostVar_agree bk.γB.hkd _ _ _ _ $$ HhkM Hhk
+  iunfold metaCk at HckM
+  icases dghostVar_agree π.ck _ _ _ _ $$ HckC HckM with %hclm
+  have hclmS : claimNum (dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) =
+      claimNum (dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) := by
+    have h1 : claimOfP bk.P Dm = claimOfP bk.P S := by
+      unfold claimOfP
+      have := congrArg (fun m => m.lookup (go_etcd_io.etcd.server.v3.storage.schema.metaName,
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes)) heqHk
+      simp only [hkData_lookup, hclaim, ↓reduceIte] at this
+      exact congrArg claimNum this
+    have h2 : claimOfP bk.P S = claimOfP bk.P D := h1.symm.trans hclm.symm
+    unfold claimOfP at h2
+    simp only [hkData_lookup, hclaim, ↓reduceIte] at h2
+    exact h2
+  isplitl [HvwC HcvwC HclnC]
+  · iunfold bViewC; iframe HvwC HcvwC HclnC
+  isplitl [HfkA HfkdC HdlsC]
+  · iunfold fkCl; iframe HfkA HfkVR
+    isplitl [HfkdC]; · iunfold fkdOwn; iexact HfkdC
+    iunfold dlsOwn; iexact HdlsC
+  iframe HckC
+  isplitl
+  · iapply hrt.2; iframe Hds
+    iunfold obsInX; iframe HW Hrb
+    isplitl [HmtB HhkM HckM HIrQ HpendB]
+    · iunfold batchLockInv; iexists mm; iframe HmtB HpendB HrfB HtermB
+      isimp only [metaTMR_unfold]; iframe HIrQ; iexists Dm
+      iunfold hkOwn; iunfold metaCk; iframe HhkM HckM HrkM; ipureintro; exact hmm
+    isplitl [Hvw]
+    · iunfold viewAtD; iexists sData bk.P D; iunfold viewQ; iframe Hvw Hthin
+      ipureintro; exact hdl
+    isplitl [Hdls]; · iunfold dlsOwn; iexact Hdls
+    isplitl [Hhk]; · iunfold hkOwn; iexact Hhk
+    iunfold fkdOwn; iexact Hfkd
+  ipureintro
+  exact ⟨hsEq, hfkEq.symm, hclmS⟩
+
+/-- I-B, I-L. **Flat single-invariant full-lifecycle restart gate** (`restartPrePubN`, 1 credit total):
+* Arm 1 (Interval 1A, pre-`NewServer`): `dghostVar γpre (1/2) false ∗ dghostVar γcl (1/2) none ∗ dghostVar lw (1/8) none`
+* Arm 1b (Closing old backend before snapshot recovery): `dghostVar γpre DFrac.discard true ∗ dghostVar γcl (1/2) none ∗ dghostVar lw (1/8) none ∗ bViewC γB 1 (sData P D) true ∗ fkCl γB P D ∗ dghostVar (futPhys π0 γB).ck (1/4) (claimOfP P D)`
+* Arm 2 (Retired before `NewServer` / after recovery): `dghostVar γcl 1 none ∗ srvRetired ρ`
+* Arm 3 (Released at `NewServer`, flat Stage 0/1/2/Published/Retired + timeless `restartLendInv`):
+  `dghostVar γpre DFrac.discard true ∗ ∃ bk γst γret γs, dghostVar γcl DFrac.discard (some (bk, γst, γret, γs)) ∗ ⌜bk.γB = γB ∧ bk.P = P ∧ bk.gx = gx⌝ ∗ restartLendInv γA ρ γret lw ∗ ((restartPrePubLw (some lw) ∗ restartPrePubBody ...) ∨ (dghostVar γst (1/2) (some none) ∗ □ restartPublished (some lw) ...) ∨ srvRetired ρ)`. -/
+def restartOpenGateInv (γr : ReadNames) (γA : ApplyNames) (π0 : ApplyPhys) (γB : BNames)
+    (P : BParams) (gx ρ γpre γcl lw : GName) (D : Data) (A0 : List EntryModel) : IProp GF :=
+  inv restartPrePubN iprop(
+    (dghostVar γpre (DFrac.own (1 : Qp).half) false ∗
+      dghostVar γcl (DFrac.own (1 : Qp).half) (none : GateRel) ∗
+      dghostVar lw (DFrac.own (1 : Qp).half.half.half) (none : Option SrvLate)) ∨
+    (dghostVar γpre DFrac.discard true ∗
+      dghostVar γcl (DFrac.own (1 : Qp).half) (none : GateRel) ∗
+      dghostVar lw (DFrac.own (1 : Qp).half.half.half) (none : Option SrvLate) ∗
+      bViewC γB 1 (sData P D) true ∗ fkCl γB P D ∗
+      dghostVar (futPhys π0 γB).ck (DFrac.own (1 : Qp).half.half) (claimOfP P D)) ∨
+    (dghostVar γcl (DFrac.own 1) (none : GateRel) ∗ srvRetired ρ) ∨
+    (dghostVar γpre DFrac.discard true ∗
+      ∃ (bk : mvcc.KBReal) (γst γret : GName) (γs : KVSNames),
+        dghostVar γcl DFrac.discard (some (bk, γst, γret, γs) : GateRel) ∗
+        ⌜bk.γB = γB ∧ bk.P = P ∧ bk.gx = gx⌝ ∗
+        restartLendInv γA ρ γret lw ∗
+        ((restartPrePubLw (some lw) ∗ restartPrePubBody γr (futPhys π0 γB) bk ρ γst γs D A0) ∨
+         (dghostVar γst (DFrac.own (1 : Qp).half) (some none : PrePubPhase) ∗
+            □ restartPublished (some lw) γr bk ρ γs) ∨
+         (dghostVar γst (DFrac.own 1) (some none : PrePubPhase) ∗ srvRetired ρ))))
+
+instance restartOpenGateInv_persistent (γr : ReadNames) (γA : ApplyNames) (π0 : ApplyPhys)
+    (γB : BNames) (P : BParams) (gx ρ γpre γcl lw : GName) (D : Data) (A0 : List EntryModel) :
+    Persistent (restartOpenGateInv (GF := GF) γr γA π0 γB P gx ρ γpre γcl lw D A0) := by
+  unfold restartOpenGateInv; infer_instance
+
+/-- Allocate `restartOpenGateInv` in Arm 1 (inside `openPreRGH` once `γB` is known; 0 credits). -/
+theorem restartOpenGateInv_alloc (γr : ReadNames) (γA : ApplyNames) (π0 : ApplyPhys)
+    (γB : BNames) (P : BParams) (gx ρ γpre γcl lw : GName) (D : Data) (A0 : List EntryModel)
+    (E : CoPset) :
+    dghostVar (GF := GF) γpre (DFrac.own (1 : Qp).half) false ∗
+      dghostVar γcl (DFrac.own (1 : Qp).half) (none : GateRel) ∗
+      dghostVar lw (DFrac.own (1 : Qp).half.half.half) (none : Option SrvLate) ={E}=∗
+    restartOpenGateInv γr γA π0 γB P gx ρ γpre γcl lw D A0 := by
+  iintro ⟨Hpre, Hcl, Hlw⟩
+  imod inv_alloc restartPrePubN E iprop(
+      (dghostVar γpre (DFrac.own (1 : Qp).half) false ∗
+        dghostVar γcl (DFrac.own (1 : Qp).half) (none : GateRel) ∗
+        dghostVar lw (DFrac.own (1 : Qp).half.half.half) (none : Option SrvLate)) ∨
+      (dghostVar γpre DFrac.discard true ∗
+        dghostVar γcl (DFrac.own (1 : Qp).half) (none : GateRel) ∗
+        dghostVar lw (DFrac.own (1 : Qp).half.half.half) (none : Option SrvLate) ∗
+        bViewC γB 1 (sData P D) true ∗ fkCl γB P D ∗
+        dghostVar (futPhys π0 γB).ck (DFrac.own (1 : Qp).half.half) (claimOfP P D)) ∨
+      (dghostVar γcl (DFrac.own 1) (none : GateRel) ∗ srvRetired ρ) ∨
+      (dghostVar γpre DFrac.discard true ∗
+        ∃ (bk : mvcc.KBReal) (γst γret : GName) (γs : KVSNames),
+          dghostVar γcl DFrac.discard (some (bk, γst, γret, γs) : GateRel) ∗
+          ⌜bk.γB = γB ∧ bk.P = P ∧ bk.gx = gx⌝ ∗
+          restartLendInv γA ρ γret lw ∗
+          ((restartPrePubLw (some lw) ∗ restartPrePubBody γr (futPhys π0 γB) bk ρ γst γs D A0) ∨
+           (dghostVar γst (DFrac.own (1 : Qp).half) (some none : PrePubPhase) ∗
+              □ restartPublished (some lw) γr bk ρ γs) ∨
+           (dghostVar γst (DFrac.own 1) (some none : PrePubPhase) ∗ srvRetired ρ))))
+    $$ [Hpre Hcl Hlw] with #Hi
+  · inext; ileft; iframe Hpre Hcl Hlw
+  imodintro; iunfold restartOpenGateInv; iexact Hi
+
+/-- Begin closing an old backend before snapshot recovery (`RecoverSnapshotBackend.specPrInGH`, 0 credits):
+moves Arm 1 -> Arm 1b by depositing `bViewC ∗ fkCl ∗ ck (1/4)` and persisting `γpre = true`,
+immediately discharging `restartPreGate` for `isBackendSG_release` + `isStopChansMG_release` while
+keeping `commit` sound during `bo.Close()`. -/
+theorem restartOpenGateInv_beginClose (γr : ReadNames) (γA : ApplyNames) (π0 : ApplyPhys)
+    (γB : BNames) (P : BParams) (gx ρ γpre γcl lw : GName) (D : Data) (A0 : List EntryModel)
+    (E : CoPset) (hE : ↑restartPrePubN ⊆ E) :
+    restartOpenGateInv (GF := GF) γr γA π0 γB P gx ρ γpre γcl lw D A0 ∗
+      dghostVar γpre (DFrac.own (1 : Qp).half) false ∗
+      dghostVar γcl (DFrac.own (1 : Qp).half) (none : GateRel) ∗
+      bViewC γB 1 (sData P D) true ∗ fkCl γB P D ∗
+      dghostVar (futPhys π0 γB).ck (DFrac.own (1 : Qp).half.half) (claimOfP P D) ={E}=∗
+    dghostVar γpre DFrac.discard true ∗
+      dghostVar γcl (DFrac.own (1 : Qp).half) (none : GateRel) := by
+  iintro ⟨#Hi, HpreC, HclC, Hbv, Hfk, Hck⟩
+  iunfold restartOpenGateInv at Hi
+  imod inv_acc hE $$ Hi with ⟨HB, Hclose⟩
+  icases HB with (⟨>HpreI, >HclI, >Hlw8⟩ | ⟨>HpreT, -⟩ | ⟨>HclFull, -⟩ | ⟨>HpreT, -⟩)
+  · imod dghostVar_update_halves true γpre false false $$ HpreC HpreI with ⟨HpreC, HpreI⟩
+    icombine HpreC HpreI as HpreAll
+    imod dghostVar_persist γpre 1 true $$ HpreAll with #HpreDisc
+    imod Hclose $$ [HclI Hlw8 Hbv Hfk Hck] with -
+    · inext; iright; ileft; iframe HpreDisc HclI Hlw8 Hbv Hfk Hck
+    imodintro; iframe HpreDisc HclC
+  · iexfalso
+    icases dghostVar_agree γpre false _ true _ $$ HpreC HpreT with %hc
+    cases hc
+  · iexfalso
+    icases dghostVar_valid_2 γcl _ _ _ _ $$ HclC HclFull with %hv
+    have h1 : ((1 : Qp).half : Rat) > 0 := (1 : Qp).half.2
+    have h2 : ((1 : Qp).half : Rat) + (1 : Qp) ≤ 1 := hv.1
+    grind
+  · iexfalso
+    icases dghostVar_agree γpre false _ true _ $$ HpreC HpreT with %hc
+    cases hc
+
+/-- Retire an unused or closing `restartOpenGateInv` on the recovery arm (`ρ0` retired before `NewServer`,
+0 credits): works on both Arm 1 and Arm 1b, reclaiming `dghostVar lw (1/8) none` back to the caller. -/
+theorem restartOpenGateInv_retire (γr : ReadNames) (γA : ApplyNames) (π0 : ApplyPhys)
+    (γB : BNames) (P : BParams) (gx ρ γpre γcl lw : GName) (D : Data) (A0 : List EntryModel)
+    (E : CoPset) (hE : ↑restartPrePubN ⊆ E) :
+    restartOpenGateInv (GF := GF) γr γA π0 γB P gx ρ γpre γcl lw D A0 ∗
+      dghostVar γcl (DFrac.own (1 : Qp).half) (none : GateRel) ∗ srvRetired ρ ={E}=∗
+    dghostVar lw (DFrac.own (1 : Qp).half.half.half) (none : Option SrvLate) := by
+  iintro ⟨#Hi, HclC, #Hret⟩
+  iunfold restartOpenGateInv at Hi
+  imod inv_acc hE $$ Hi with ⟨HB, Hclose⟩
+  icases HB with (⟨-, >HclI, >Hlw8⟩ | ⟨-, >HclI, >Hlw8, -⟩ | ⟨>HclFull, -⟩ | ⟨-, H3⟩)
+  · icombine HclC HclI as HclAll
+    imod Hclose $$ [HclAll] with -
+    · inext; iright; iright; ileft; iframe HclAll Hret
+    imodintro; iexact Hlw8
+  · icombine HclC HclI as HclAll
+    imod Hclose $$ [HclAll] with -
+    · inext; iright; iright; ileft; iframe HclAll Hret
+    imodintro; iexact Hlw8
+  · iexfalso
+    icases dghostVar_valid_2 γcl _ _ _ _ $$ HclC HclFull with %hv
+    have h1 : ((1 : Qp).half : Rat) > 0 := (1 : Qp).half.2
+    have h2 : ((1 : Qp).half : Rat) + (1 : Qp) ≤ 1 := hv.1
+    grind
+  · ihave HclT : ▷ (∃ r : GateRel, ⌜r ≠ none⌝ ∗ dghostVar γcl DFrac.discard r) $$ [H3]
+    · inext
+      icases H3 with ⟨%bk', %γst', %γret', %γs', #Hcl', -⟩
+      iexists (some (bk', γst', γret', γs') : GateRel)
+      iframe Hcl'; ipureintro; simp
+    imod HclT with ⟨%r, %hr, Hcl'⟩
+    iexfalso
+    icases dghostVar_agree γcl (none : GateRel) _ r _ $$ HclC Hcl' with %heq
+    ipureintro; exact hr heq.symm
+
+/-- Release `restartOpenGateInv` at `NewServer` (0 later credits): reclaims `dghostVar lw (1/8) none`
+from Arm 1, combines it with caller's `dghostVar lw (1/8) none` into `restartPrePubLw (some lw)`,
+allocates timeless `restartLendInv` with a second `dghostVar lw (1/8) none`, persists `γpre = true`
+(immediately discharging `restartPreGate` for `isBackendSG_release`) and `γcl = some (bk, γst, γret, γs)`,
+and moves `restartOpenGateInv` to Arm 3 Stage 0. -/
+theorem restartOpenGateInv_release (γr : ReadNames) (γA : ApplyNames) (π0 : ApplyPhys)
+    (bk : mvcc.KBReal) (ρ γpre γcl lw : GName) (γs : KVSNames) (D : Data) (A0 : List EntryModel)
+    (E : CoPset) (hE : ↑restartPrePubN ⊆ E) :
+    restartOpenGateInv (GF := GF) γr γA π0 bk.γB bk.P bk.gx ρ γpre γcl lw D A0 ∗
+      dghostVar γpre (DFrac.own (1 : Qp).half) false ∗
+      dghostVar γcl (DFrac.own (1 : Qp).half) (none : GateRel) ∗
+      mvcc.preNewImageWit bk D ∗
+      dghostVar (futPhys π0 bk.γB).ck (DFrac.own (1 : Qp).half.half) (kvClaim γr.kv A0) ∗
+      dghostVar lw (DFrac.own (1 : Qp).half.half.half) (none : Option SrvLate) ∗
+      dghostVar lw (DFrac.own (1 : Qp).half.half.half) (none : Option SrvLate) ={E}=∗
+    ∃ (γst γret : GName),
+      dghostVar γpre DFrac.discard true ∗
+      dghostVar γcl DFrac.discard (some (bk, γst, γret, γs) : GateRel) ∗
+      restartLendInv γA ρ γret lw ∗
+      dghostVar γst (DFrac.own (1 : Qp).half) (none : PrePubPhase) ∗
+      token γret := by
+  iintro ⟨#Hi, HpreC, HclC, Hwit, Hck, Hlw8a, Hlw8b⟩
+  iunfold restartOpenGateInv at Hi
+  imod inv_acc hE $$ Hi with ⟨HB, Hclose⟩
+  icases HB with (⟨>HpreI, >HclI, >Hlw8I⟩ | ⟨>HpreT, -⟩ | ⟨>HclFull, -⟩ | ⟨>HpreT, -⟩)
+  · imod dghostVar_update_halves true γpre false false $$ HpreC HpreI with ⟨HpreC, HpreI⟩
+    icombine HpreC HpreI as HpreAll
+    imod dghostVar_persist γpre 1 true $$ HpreAll with #HpreDisc
+    imod dghostVar_alloc (GF := GF) (none : PrePubPhase) with ⟨%γst, Hst⟩
+    icases dghostVar_halves γst (none : PrePubPhase) $$ Hst with ⟨Hst1, Hst2⟩
+    imod restartLendInv_alloc γA ρ lw (E ∖ ↑restartPrePubN) $$ Hlw8b with ⟨%γret, #Hlend, Htok⟩
+    imod dghostVar_update_halves (some (bk, γst, γret, γs) : GateRel) γcl none none
+        $$ HclC HclI with ⟨HclC, HclI⟩
+    icombine HclC HclI as HclAll
+    imod dghostVar_persist γcl 1 (some (bk, γst, γret, γs) : GateRel) $$ HclAll with #HclDisc
+    icombine Hlw8I Hlw8a as Hlw4
+    imod Hclose $$ [Hst1 Hwit Hck Hlw4] with -
+    · inext; iright; iright; iright; iframe HpreDisc
+      iexists bk, γst, γret, γs; iframe HclDisc Hlend
+      isplitr; · ipureintro; exact ⟨rfl, rfl, rfl⟩
+      ileft
+      isplitl [Hlw4]
+      · iunfold restartPrePubLw; iExactEq Hlw4; congr 1
+      · iunfold restartPrePubBody; ileft; iframe Hst1 Hwit Hck
+    imodintro; iexists γst, γret
+    iframe HpreDisc HclDisc Hlend Hst2 Htok
+  · iexfalso
+    icases dghostVar_agree γpre false _ true _ $$ HpreC HpreT with %hc
+    cases hc
+  · iexfalso
+    icases dghostVar_valid_2 γcl _ _ _ _ $$ HclC HclFull with %hv
+    have h1 : ((1 : Qp).half : Rat) > 0 := (1 : Qp).half.2
+    have h2 : ((1 : Qp).half : Rat) + (1 : Qp) ≤ 1 := hv.1
+    grind
+  · iexfalso
+    icases dghostVar_agree γpre false _ true _ $$ HpreC HpreT with %hc
+    cases hc
+
+/-- Stage 0 -> Stage 1 `mvcc.api.newStoreHandoff` for `restartOpenGateInv` (`£ 1` from `NewServer`). -/
+theorem restartOpenGateInv_handoff (γr : ReadNames) (γA : ApplyNames) (π0 : ApplyPhys)
+    (bk : mvcc.KBReal) (ρ γpre γcl γst γret lw : GName) (γs : KVSNames)
+    (D : Data) (A0 : List EntryModel) :
+    restartOpenGateInv (GF := GF) γr γA π0 bk.γB bk.P bk.gx ρ γpre γcl lw D A0 ∗
+      £ 1 ∗
+      dghostVar γcl DFrac.discard (some (bk, γst, γret, γs) : GateRel) ∗
+      dghostVar γst (DFrac.own (1 : Qp).half) (none : PrePubPhase) ⊢
+    mvcc.api.newStoreHandoff bk D (kvModel γr.kv A0) (crevOf γr.kv A0) (⊤ \ ↑restartPrePubN)
+      (fun γm r_t => dghostVar γst (DFrac.own (1 : Qp).half) (some (some (γm, r_t)) : PrePubPhase)) := by
+  iintro ⟨#Hi, Hlc, #HclT, Hst⟩
+  iunfold mvcc.api.newStoreHandoff
+  iunfold restartOpenGateInv at Hi
+  imod inv_acc (E := ⊤) (N := restartPrePubN) (by exact CoPset.subseteq_top) $$ Hi with ⟨HB, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc HB with HB
+  icases HB with (⟨-, HclF, -⟩ | ⟨-, HclF, -⟩ | ⟨HclF, -⟩ | ⟨#HpreT, %bk', %γst', %γret', %γs', #Hcl', %hbk', #Hlend, H3⟩)
+  · iexfalso; icases dghostVar_agree γcl (some (bk, γst, γret, γs) : GateRel) _ none _ $$ HclT HclF with %hc; cases hc
+  · iexfalso; icases dghostVar_agree γcl (some (bk, γst, γret, γs) : GateRel) _ none _ $$ HclT HclF with %hc; cases hc
+  · iexfalso; icases dghostVar_agree γcl (some (bk, γst, γret, γs) : GateRel) _ none _ $$ HclT HclF with %hc; cases hc
+  · icases dghostVar_agree γcl _ _ _ _ $$ HclT Hcl' with %heq
+    have h4 : bk = bk' ∧ γst = γst' ∧ γret = γret' ∧ γs = γs' := by
+      cases heq; exact ⟨rfl, rfl, rfl, rfl⟩
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := h4
+    icases H3 with (⟨Hlw, Hbody⟩ | ⟨Hst', -⟩ | ⟨HstFull, -⟩)
+    · iunfold restartPrePubBody at Hbody
+      icases Hbody with (⟨Hst', Hpre, Hck⟩ | ⟨%γm', %r_t', Hst', -⟩ | ⟨Hst', -⟩)
+      · imodintro
+        isplitl [Hpre]; · iexact Hpre
+        iintro %γm %r_t ⟨#Hread, Hlive, HmvSt⟩
+        imod dghostVar_update_halves (some (some (γm, r_t)) : PrePubPhase) γst none none
+          $$ Hst Hst' with ⟨Hst, Hst'⟩
+        imod Hclose $$ [Hlw Hst' Hlive HmvSt Hck] with -
+        · inext; iright; iright; iright; iframe HpreT
+          iexists bk, γst, γret, γs; iframe Hcl' Hlend
+          isplitr; · ipureintro; exact hbk'
+          ileft; iframe Hlw; iunfold restartPrePubBody; iright; ileft
+          iexists γm, r_t; iframe Hst' Hread Hlive HmvSt Hck
+        imodintro; iexact Hst
+      · iexfalso; icases dghostVar_agree γst (none : PrePubPhase) _ (some (some (γm', r_t'))) _ $$ Hst Hst' with %h; cases h
+      · iexfalso; icases dghostVar_agree γst (none : PrePubPhase) _ (some none) _ $$ Hst Hst' with %h; cases h
+    · iexfalso; icases dghostVar_agree γst (none : PrePubPhase) _ (some none) _ $$ Hst Hst' with %h; cases h
+    · iexfalso
+      icases dghostVar_valid_2 γst _ _ _ _ $$ Hst HstFull with %hv
+      have h1 : ((1 : Qp).half : Rat) > 0 := (1 : Qp).half.2
+      have h2 : ((1 : Qp).half : Rat) + (1 : Qp) ≤ 1 := hv.1
+      grind
+
+/-- Stage 1 -> Stage 2 (`kvStoreInv` + `□ SnapshotRow.timer`) for `restartOpenGateInv`. -/
+theorem restartOpenGateInv_to_kvs (Hp : mvcc.api.persistent.law (GF := GF))
+    (γr : ReadNames) (γA : ApplyNames) (π0 : ApplyPhys) (bk : mvcc.KBReal)
+    (ρ γpre γcl γst γret lw : GName) (γs : KVSNames) (D : Data) (A0 : List EntryModel)
+    (kv : GoInterface) (γm : MvccName) (Pk : IProp GF) (r_t g_t : GName)
+    (h0 : ([[], []] : mvcc.Log) <+: kvModel γr.kv A0)
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A0)) :
+    restartOpenGateInv (GF := GF) γr γA π0 bk.γB bk.P bk.gx ρ γpre γcl lw D A0 ∗
+      £ 1 ∗
+      dghostVar γcl DFrac.discard (some (bk, γst, γret, γs) : GateRel) ∗
+      dghostVar γst (DFrac.own (1 : Qp).half) (some (some (γm, r_t)) : PrePubPhase) ∗
+      isMvcc (GF := GF) kv γm ∗
+      newServerStoreFreshA γs ∗
+      srvRLogLb γr.raft A0 ∗
+      (⌜crevOf γr.kv A0 = -1⌝ ∨ kvCmpPermit γr.kv (crevOf γr.kv A0)) ∗
+      ⧖ (mvcc.logCh (kvModel γr.kv A0)) ∗
+      □ (∀ N : CoPset, ⌜↑mvccN ⊆ N⌝ -∗
+          TimerSlot.live r_t -∗ TimerSlot.observing γm bk g_t ={N}=∗
+          mvccBackend γm TimerSlot.quarter (etcdStorage bk) Pk) ={⊤}=∗
+    dghostVar γst (DFrac.own (1 : Qp).half) (some none : PrePubPhase) ∗
+      kvStoreInv kv γm γr false γs ∗
+      □ SnapshotRow.timer γm bk ρ ∗
+      ghostVar γs.st (1 : Qp).half.half (kvModel γr.kv A0, (none : Option (List mvcc.Change))) ∗
+      crOwn γs (crevOf γr.kv A0) ∗
+      (∀ N : CoPset, ⌜↑SnapshotRow.timerN ⊆ N⌝ -∗ ⌜↑mvccN ⊆ N⌝ -∗
+          srvRetired ρ -∗ TimerSlot.observing γm bk g_t ={N}=∗
+          mvccBackend γm TimerSlot.quarter (etcdStorage bk) Pk) := by
+  haveI := Hp.1 kv γm
+  haveI : Persistent (kvStoreInv (GF := GF) kv γm γr false γs) := by
+    rw [kvStoreInv_eq]; exact kvStoreInvG_persistent Hp _ _ _ _ _
+  iintro ⟨#Hi, Hlc, #HclT, Hst, #Hmv, Hf, #Hlb, #Hcp, #Hrc, #Hret⟩
+  iunfold restartOpenGateInv at Hi
+  imod inv_acc (E := ⊤) (N := restartPrePubN) (by exact CoPset.subseteq_top) $$ Hi with ⟨HB, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc HB with HB
+  icases HB with (⟨-, HclF, -⟩ | ⟨-, HclF, -⟩ | ⟨HclF, -⟩ | ⟨#HpreT, %bk', %γst', %γret', %γs', #Hcl', %hbk', #Hlend, H3⟩)
+  · iexfalso; icases dghostVar_agree γcl (some (bk, γst, γret, γs) : GateRel) _ none _ $$ HclT HclF with %hc; cases hc
+  · iexfalso; icases dghostVar_agree γcl (some (bk, γst, γret, γs) : GateRel) _ none _ $$ HclT HclF with %hc; cases hc
+  · iexfalso; icases dghostVar_agree γcl (some (bk, γst, γret, γs) : GateRel) _ none _ $$ HclT HclF with %hc; cases hc
+  · icases dghostVar_agree γcl _ _ _ _ $$ HclT Hcl' with %heq
+    have h4 : bk = bk' ∧ γst = γst' ∧ γret = γret' ∧ γs = γs' := by
+      cases heq; exact ⟨rfl, rfl, rfl, rfl⟩
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := h4
+    icases H3 with (⟨Hlw, Hbody⟩ | ⟨Hst', -⟩ | ⟨HstFull, -⟩)
+    · iunfold restartPrePubBody at Hbody
+      icases Hbody with (⟨Hst', -⟩ | ⟨%γm', %r_t', Hst', #Hread, Hlive, HmvSt, Hck⟩ | ⟨Hst', -⟩)
+      · iexfalso; icases dghostVar_agree γst (some (some (γm, r_t)) : PrePubPhase) _ none _ $$ Hst Hst' with %h; cases h
+      · icases dghostVar_agree γst (some (some (γm, r_t)) : PrePubPhase) _ (some (some (γm', r_t'))) _ $$ Hst Hst' with %h
+        have heq2 : γm = γm' ∧ r_t = r_t' := by cases h; exact ⟨rfl, rfl⟩
+        obtain ⟨rfl, rfl⟩ := heq2
+        imod restartPending_to_snapshotRow Hp (⊤ \ ↑restartPrePubN) kv γm γr γs bk Pk ρ r_t g_t A0
+          (crevOf γr.kv A0) h0 hk $$ [$Hmv $HmvSt $Hf $Hlb $Hcp $Hrc $Hlive $Hread $Hret]
+          with ⟨#HkvS, #Htm, Hw, Hcr, HretOut⟩
+        imod dghostVar_update_halves (some none : PrePubPhase) γst _ _ $$ Hst Hst' with ⟨Hst, Hst'⟩
+        iunfold wSt at Hw; iunfold wStQ at Hw
+        icases Hw with ⟨HstVar, HcrVar⟩
+        ihave ⟨HstA, HstB⟩ := (ghostVar_split_half γs.st (1 : Qp).half _).1 $$ HstVar
+        imod Hclose $$ [Hlw Hst' HstB HcrVar Hck] with -
+        · inext; iright; iright; iright; iframe HpreT
+          iexists bk, γst, γret, γs; iframe Hcl' Hlend
+          isplitr; · ipureintro; exact hbk'
+          ileft; iframe Hlw; iunfold restartPrePubBody; iright; iright
+          iframe Hst'; iexists kv, γm; iframe HkvS Htm HstB HcrVar Hck
+        imodintro; iframe Hst HkvS Htm HstA Hcr HretOut
+      · iexfalso; icases dghostVar_agree γst (some (some (γm, r_t)) : PrePubPhase) _ (some none) _ $$ Hst Hst' with %h; cases h
+    · iexfalso; icases dghostVar_agree γst (some (some (γm, r_t)) : PrePubPhase) _ (some none) _ $$ Hst Hst' with %h; cases h
+    · iexfalso
+      icases dghostVar_valid_2 γst _ _ _ _ $$ Hst HstFull with %hv
+      have h1 : ((1 : Qp).half : Rat) > 0 := (1 : Qp).half.2
+      have h2 : ((1 : Qp).half : Rat) + (1 : Qp) ≤ 1 := hv.1
+      grind
+
+/-- Stage 2 -> Published (`crPublishAtQ`) transition for `restartOpenGateInv` + `restartLendInv`:
+combines `restartPrePubLw (1/4)` + `restartLendInv`'s `1/8` + caller's `1/8` into `dghostVar lw (1/2) none`,
+runs `crPublishAtQ`, deposits `1/4` of `nm.γlend` into `restartLendInv`, and returns `1/4` of `nm.γlend`
+for the apply thread (`lendHalf_of_quarters`). -/
+theorem restartOpenGateInv_crPublish (Hp : mvcc.api.persistent.law (GF := GF))
+    (γr : ReadNames) (γA : ApplyNames) (π0 : ApplyPhys) (bk : mvcc.KBReal)
+    (ρ γpre γcl γst γret lw : GName) (γs : KVSNames) (D : Data) (A : List EntryModel)
+    (q : Qp) (Rw : TRow GF) (k0 : Nat) (γi : GName) (s : ApplyState)
+    (h0 : γr.raft.ai0 = W64 0) (he : s.eff = s.p)
+    (hA : uint.Z s.p = uint.Z γr.raft.ai0 + A.length)
+    (hπ : γA.ph = futPhys π0 bk.γB) :
+    restartOpenGateInv γr γA π0 bk.γB bk.P bk.gx ρ γpre γcl lw D A ∗
+      restartLendInv γA ρ γret lw ∗
+      £ 1 ∗
+      dghostVar γcl DFrac.discard (some (bk, γst, γret, γs) : GateRel) ∗
+      dghostVar γst (DFrac.own (1 : Qp).half) (some none : PrePubPhase) ∗
+      token γret ∗
+      inv applyN (consInv γA Rw (crLink γr lw k0 γi)) ∗
+      dghostVar lw (DFrac.own (1 : Qp).half.half.half) (none : Option SrvLate) ∗
+      dghostVar γi (DFrac.own (1 : Qp).half) false ∗ applyThreadQ γA q s ∗ bootEnded γA ∗
+      srvRLogLb γr.raft A ∗ lastWriteHalf γA.ph.q γA.ph.m0.1 ∗ crOwn γs (crevOf γr.kv A)
+      ={⊤}=∗ □ restartPublished (some lw) γr bk ρ γs ∗
+        (∃ nm : SrvLate, latePub lw nm ∗ ghostVar nm.γlend (1 : Qp).half.half false) ∗
+        token γret ∗
+        unbumpWit lw ∗ dghostVar γi DFrac.discard true ∗ applyThreadQ γA q s ∗
+        ghostVar γs.cr (1 : Qp).half.half.half (crevOf γr.kv A) ∗
+        wStQ γs (1 : Qp).half.half.half (kvModel γr.kv A) (crevOf γr.kv A) ∗
+        dghostVar γA.ph.ck (DFrac.own lpQ) (kvClaim γr.kv A) := by
+  have hLendSub : (↑restartLendN : CoPset) ⊆ ⊤ ∖ ↑restartPrePubN := by
+    have hd : (↑restartLendN : CoPset) ## ↑restartPrePubN := ndot_ne_disjoint nroot (by decide)
+    intro p hp; exact Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun h => hd p ⟨hp, h⟩⟩
+  have hAppSub : (↑applyN : CoPset) ⊆ (⊤ ∖ ↑restartPrePubN) ∖ ↑restartLendN := by
+    have hd1 : (↑applyN : CoPset) ## ↑restartPrePubN := ndot_ne_disjoint nroot (by decide)
+    have hd2 : (↑applyN : CoPset) ## ↑restartLendN := ndot_ne_disjoint nroot (by decide)
+    intro p hp
+    exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full,
+      fun h => hd1 p ⟨hp, h⟩⟩, fun h => hd2 p ⟨hp, h⟩⟩
+  iintro ⟨#Hi, #Hli, Hlc, #HclT, Hst, Htok, #Hinv, Hlw8C, Hk, Ht, #He, #HA, Hl, Hcr⟩
+  iunfold restartOpenGateInv at Hi
+  imod inv_acc (E := ⊤) (N := restartPrePubN) (by exact CoPset.subseteq_top) $$ Hi with ⟨HB, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc HB with HB
+  icases HB with (⟨-, HclF, -⟩ | ⟨-, HclF, -⟩ | ⟨HclF, -⟩ | ⟨#HpreT, %bk', %γst', %γret', %γs', #Hcl', %hbk', #Hlend', H3⟩)
+  · iexfalso; icases dghostVar_agree γcl (some (bk, γst, γret, γs) : GateRel) _ none _ $$ HclT HclF with %hc; cases hc
+  · iexfalso; icases dghostVar_agree γcl (some (bk, γst, γret, γs) : GateRel) _ none _ $$ HclT HclF with %hc; cases hc
+  · iexfalso; icases dghostVar_agree γcl (some (bk, γst, γret, γs) : GateRel) _ none _ $$ HclT HclF with %hc; cases hc
+  · icases dghostVar_agree γcl _ _ _ _ $$ HclT Hcl' with %heq
+    have h4 : bk = bk' ∧ γst = γst' ∧ γret = γret' ∧ γs = γs' := by
+      cases heq; exact ⟨rfl, rfl, rfl, rfl⟩
+    obtain ⟨rfl, rfl, rfl, rfl⟩ := h4
+    icases H3 with (⟨Hlw4, Hbody⟩ | ⟨Hst', #Hpub⟩ | ⟨HstFull, -⟩)
+    · iunfold restartPrePubBody at Hbody
+      icases Hbody with (⟨Hst', -⟩ | ⟨%γm', %r_t', Hst', -⟩ | ⟨Hst', %kv, %γm, HkvS, #Htm, HstG, HcrG, Hck⟩)
+      · iexfalso; icases dghostVar_agree γst (some none : PrePubPhase) _ none _ $$ Hst Hst' with %h; cases h
+      · iexfalso; icases dghostVar_agree γst (some none : PrePubPhase) _ (some (some (γm', r_t'))) _ $$ Hst Hst' with %h; cases h
+      · haveI := Hp.1 kv γm
+        haveI : Persistent (kvStoreInv (GF := GF) kv γm γr false γs) := by
+          rw [kvStoreInv_eq]; exact kvStoreInvG_persistent Hp _ _ _ _ _
+        ihave #HkvP : kvStoreInv kv γm γr false γs $$ [HkvS]; · iexact HkvS
+        iunfold restartPrePubLw at Hlw4
+        iunfold restartLendInv at Hli
+        imod inv_acc hLendSub $$ Hli with ⟨HLB, HcloseL⟩
+        imod HLB with HLB
+        icases HLB with (⟨-, Htok'⟩ | Hlw8I | ⟨%nm', -, #Hlp', -⟩)
+        · iexfalso; iapply token_exclusive γret $$ Htok Htok'
+        · icombine Hlw8C Hlw8I as Hlw4b
+          icombine Hlw4 Hlw4b as HlwHalf
+          ihave ⟨Hs1, Hs2⟩ := (ghostVar_split_half γs.st (1 : Qp).half.half _).1 $$ HstG
+          ihave Hck' : dghostVar γA.ph.ck (DFrac.own (1 : Qp).half.half) (kvClaim γr.kv A) $$ [Hck]
+          · rw [hπ]; iexact Hck
+          icases dghostVar_split γA.ph.ck (kvClaim γr.kv A) (DFrac.own lpQ) (DFrac.own lpQ) $$ [Hck'] with ⟨Hc1, Hc2⟩
+          · rw [DFrac.op_own, lpQ, Qp.half_add_half]; iexact Hck'
+          imod crPublishAtQ _ hAppSub γA q Rw lw γr k0 γi γs s A none h0 he hA
+              $$ [$Hinv $HlwHalf $Hk $Ht $He $Hs1 $HA $Hc1 $Hl $Hcr] with ⟨%nm, #Hpub, %hn, Hout⟩
+          icases Hout with ⟨Hlh, Hub, #Hd, Ht, Hcr8⟩
+          iunfold lendHalf at Hlh
+          icases Hlh with ⟨%nm', #Hlp', Hgl⟩
+          ihave #Hpub0 := Hpub
+          iunfold latePub at Hpub0 Hlp'
+          icases dghostVar_agree lw _ _ _ _ $$ Hpub0 Hlp' with %hnm
+          cases hnm
+          icases (ghostVar_split_half nm.γlend (1 : Qp).half false).1 $$ Hgl with ⟨Hgl1, Hgl2⟩
+          imod HcloseL $$ [Hgl1] with -
+          · inext; iright; iright; iexists nm; iframe He Hpub Hgl1
+          ihave #HpubW : □ restartPublished (some lw) γr bk ρ γs $$ []
+          · iintro !>; iunfold restartPublished; iexists lw, nm, kv, γm
+            iframe Hpub HkvP Htm; ipureintro; exact ⟨rfl, hn⟩
+          imod Hclose $$ [Hst'] with -
+          · inext; iright; iright; iright; iframe HpreT
+            iexists bk, γst, γret, γs; iframe Hcl' Hlend'
+            isplitr; · ipureintro; exact hbk'
+            iright; ileft; iframe Hst' HpubW
+          imodintro
+          iframe HpubW Htok Hub Hd Ht Hcr8 Hc2
+          isplitl [Hgl2]; · iexists nm; iframe Hpub Hgl2
+          iunfold wStQ; iframe Hs2 HcrG
+        · iexfalso; iunfold latePub at Hlp'
+          icases dghostVar_agree lw (none : Option SrvLate) _ (some nm') _ $$ Hlw8C Hlp' with %hcon
+          cases hcon
+    · iunfold restartPublished at Hpub
+      icases Hpub with ⟨%lw', %nm, %kv, %γm, %heq, #Hpub', -⟩
+      have hlw' : lw' = lw := Option.some_inj.mp heq.1.symm
+      subst lw'; iunfold latePub at Hpub'
+      icases dghostVar_agree lw (none : Option SrvLate) _ (some nm) _ $$ Hlw8C Hpub' with %hcon
+      cases hcon
+    · iexfalso
+      icases dghostVar_valid_2 γst _ _ _ _ $$ Hst HstFull with %hv
+      have h1 : ((1 : Qp).half : Rat) > 0 := (1 : Qp).half.2
+      have h2 : ((1 : Qp).half : Rat) + (1 : Qp) ≤ 1 := hv.1
+      grind
+
+/-- Interval 1A producer of `hkSavedRows γr k0 S`: given `mvccPreDataEq bk.P D S` (from
+`restartPreGate` or `obsInX_preData_eq`), `metaIdx S = metaIdx D` (from the mirror), `dbCertS`,
+`srvRLogLb`, and `ilCertI`, derives `hkSavedRows γr k0 S` with zero later credits and zero invariant access. -/
+theorem obsInX_preGate_hkSavedRows
+    (c : DataNU) (γr : ReadNames) (k0 : Nat) (tag tag' : Option Nat)
+    (γA : ApplyNames) (π : ApplyPhys) (bk : mvcc.KBReal)
+    (hP : ciKeys bk.P) (hbp : mvcc.bridgeParams bk.P)
+    (hc : γr.raft = ⟨c.γ, [], W64 0⟩) (hpin : kvPin c.γ γr.kv)
+    (A0 : List EntryModel) (D S : Data) (X : VData)
+    (heq : mvccPreDataEq bk.P D S)
+    (hmi : metaIdx S = metaIdx D) (hA0len : uint.nat (metaIdx D) = A0.length)
+    (hDclm : claimOfP bk.P D = kvClaim γr.kv A0)
+    (hStOk : imageStOk (kvModel γr.kv A0) (crevOf γr.kv A0)) :
+    let Pk := batchLockInv (γA.withPh π) (rtMeta c.cl tag' π bk.γB bk.P iprop(True) (fun _ => iprop(True)))
+    dbCertS (GF := GF) c.γ tag D ∗ srvRLogLb γr.raft A0 ∗
+      ilCertI γr k0 (uint.nat (metaIdx D)) (rbData bk.P S) (metaIdx S) ∗
+      obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) Pk S X ⊢
+    obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) Pk S X ∗ hkSavedRows γr k0 S := by
+  intro Pk
+  have hcl : γr.raft.raft.cl = c.cl := by rw [hc]
+  have hz : γr.raft.ai0 = W64 0 := by rw [hc]
+  have hHBk : bk.P.HB go_etcd_io.etcd.server.v3.storage.schema.keyName = false := by
+    rw [hbp.2.2.1]; simp
+  obtain ⟨hsEq, hfkEq, hclmEq⟩ := heq
+  have hkey : ∀ k : GoString,
+      dget S go_etcd_io.etcd.server.v3.storage.schema.keyName k =
+      dget D go_etcd_io.etcd.server.v3.storage.schema.keyName k := by
+    intro k
+    have hS := sData_lookupD bk.P S (go_etcd_io.etcd.server.v3.storage.schema.keyName, k)
+    have hD := sData_lookupD bk.P D (go_etcd_io.etcd.server.v3.storage.schema.keyName, k)
+    simp only [hHBk, Bool.false_eq_true, ↓reduceIte] at hS hD
+    rw [← hS, ← hD, hsEq]
+  have hfin : dget S go_etcd_io.etcd.server.v3.storage.schema.metaName go!"finishedCompactRev" =
+      dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go!"finishedCompactRev" :=
+    congrArg Prod.fst hfkEq
+  have hsch : dget S go_etcd_io.etcd.server.v3.storage.schema.metaName go!"scheduledCompactRev" =
+      dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go!"scheduledCompactRev" :=
+    congrArg Prod.snd hfkEq
+  iintro ⟨#HcertD, #HA0, #Hil, Ho⟩
+  iunfold dbCertS at HcertD
+  icases HcertD with ⟨#HimgD, -, -⟩
+  icases srvImageOn_at (GF := GF) c.γ γr.kv hpin (metaIdx D) D $$ HimgD with ⟨%A1, %u0, #HA1, %hD, #HmvD, -⟩
+  obtain ⟨hDlen, -, hDst, hDclm1⟩ := hD
+  have hA1len : uint.nat (metaIdx S) = A1.length := by
+    rw [hmi]; have := uint_nat_eq (metaIdx D); omega
+  ihave #HmvS : □ mvccImage S (kvModel γr.kv A1) (crevOf γr.kv A1) u0 $$ []
+  · imodintro
+    iapply mvccImage_congr (fun k => (hkey k).symm) hfin.symm hsch.symm $$ HmvD
+  have hrt := obs_rtMeta (GF := GF) c.cl tag' (γA.withPh π) π bk.γB bk.P hP (mvcc.api.mvccW bk.gx)
+    iprop(True) (fun _ => iprop(True)) S X
+  icases hrt.1 $$ Ho with ⟨Ho, #Hds⟩
+  icases obsInX_ciPair c.cl γA π bk.γB bk.P hP (mvcc.api.mvccW bk.gx)
+      iprop(True) (fun _ => iprop(True)) S X $$ Ho with ⟨Ho, #Hpair⟩
+  iunfold obsInX at Ho
+  icases Ho with ⟨HW, Hb, Hva, Hdls, Hhk, Hrb, Hfkd⟩
+  iunfold batchLockInv at Hb
+  icases Hb with ⟨%mm, HmtB, HtmB, HpendB, #HrfB, #HtermB⟩
+  isimp only [metaTMR_unfold] at HtmB
+  icases HtmB with ⟨⟨%Dm, HhkM, %hmm, HckM, #HrkM⟩, HIrQ⟩
+  iunfold hkOwn at Hhk HhkM
+  ihave %heqHk := ghostVar_agree bk.γB.hkd _ _ _ _ $$ HhkM Hhk
+  have hmetaS : metaIs S (metaIdx S, metaTermOf S) := by
+    have hmS := metaIs_of_hkData hP heqHk hmm
+    rw [metaIdx_of_metaIs hmS, metaTermOf_of_metaIs hmS]; exact hmS
+  ihave Ho : obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx) Pk S X $$ [HW HmtB HhkM HckM HIrQ HpendB Hva Hdls Hhk Hrb Hfkd]
+  · iapply hrt.2; iframe Hds
+    iunfold obsInX; iframe HW Hva Hdls Hrb Hfkd
+    isplitl [HmtB HhkM HckM HIrQ HpendB]
+    · iunfold batchLockInv; iexists mm; iframe HmtB HpendB HrfB HtermB
+      isimp only [metaTMR_unfold]; iframe HIrQ; iexists Dm
+      iunfold hkOwn; iframe HhkM HckM HrkM; ipureintro; exact hmm
+    · iunfold hkOwn; iexact Hhk
+  ihave %hzero : ⌜A1 = [] → restImgI γr k0 A1 S⌝ $$ []
+  · by_cases hA1nil : A1 = []
+    · have hmS0 : uint.nat (metaIdx S) = 0 := by rw [hA1len, hA1nil]; rfl
+      ihave %hr0 := ilCertI_zero_restImgI γr k0 (uint.nat (metaIdx D)) bk S hz hmS0 $$ Hil
+      ipureintro; intro _; subst hA1nil; exact hr0
+    · ipureintro; intro h; exact absurd h hA1nil
+  have hclmA1 : claimNum (dget S go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim γr.kv A1 := by
+    rw [hclmEq]; exact hDclm1
+  iframe Ho
+  iunfold hkSavedRows
+  isplitr
+  · iexists A1, u0
+    isplitr
+    · rw [hc]; iexact HA1
+    isplitr
+    · ipureintro; exact ⟨hA1len, hzero, hmetaS, hDst, hclmA1⟩
+    · iexact HmvS
+  · rw [hcl]
+    icases Hpair with (%hzS | #HpS)
+    · ileft; ipureintro; exact hzS
+    · iright; iexact HpS
+
+/-- **Full-lifecycle restart observer** (Interval 1A through post-publication) over flat single-invariant
+`restartOpenGateInv` + `restartPendingGuard` + `restartPreGate`: uses Option B's single `£ 1` once! -/
+theorem restartGate_obsInX_hkSavedRows
+    (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
+    (c : DataNU) (γr : ReadNames) (k0 : Nat) (tag tag' : Option Nat)
+    (γA : ApplyNames) (π0 : ApplyPhys) (bk : mvcc.KBReal) (ρ γpre γcl : GName)
+    (lw γil : GName) (q : Qp) (Ir : IProp GF) (Q : w64 → IProp GF)
+    (path : GoString) (hns : bk.γB.db.ns = dbNs path)
+    (hP : ciKeys bk.P) (hbp : mvcc.bridgeParams bk.P)
+    (hclaim : bk.P.hk go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true)
+    (hc : γr.raft = ⟨c.γ, [], W64 0⟩) (hpin : kvPin c.γ γr.kv)
+    (A0 : List EntryModel) (D S : Data) (X : VData)
+    (hm : metaIs D π0.m0) (hA0len : uint.nat (metaIdx D) = A0.length)
+    (hDclm : claimOfP bk.P D = kvClaim γr.kv A0)
+    (hStOk : imageStOk (kvModel γr.kv A0) (crevOf γr.kv A0))
+    (hi0 : uint.nat (metaIdx S) = 0 → restImgI γr k0 [] S) :
+    let π := futPhys π0 bk.γB
+    let U := heldAt (GF := GF) (γA.withPh π)
+      (batchWrites lw π.q π.m0.1) (savedWrites lw π.q π.m0.1)
+    let Pkh := batchLockInv (γA.withPh π)
+      (fun mm => iprop(rtMeta c.cl tag' π bk.γB bk.P Ir Q mm ∗ U mm.1))
+    let E : CoPset := (⊤ \ ↑bk.γB.db.ns) \ ↑cmtN
+    restartOpenGateInv γr γA π0 bk.γB bk.P bk.gx ρ γpre γcl lw D A0 ∗
+      £ 1 ∗
+      restartPreGate bk.P D γpre S ∗
+      dbCertS c.γ tag D ∗
+      srvRLogLb γr.raft A0 ∗
+      srvRaftLogInv γr.raft ∗
+      inv applyN (consInv γA TRow.triv (crLink γr lw k0 γil)) ∗
+      ilCertI γr k0 (uint.nat (metaIdx D)) (rbData bk.P S) (metaIdx S) ∗
+      restartPendingGuard γA π q ∗
+      obsInX bk.γB bk.P (mvccW bk.gx) Pkh S X ∗
+      srvPrI γr k0 π.ls (rbData bk.P S) ⊢
+    |={E}=>
+      restartPendingGuard γA π q ∗
+      obsInX bk.γB bk.P (mvccW bk.gx) Pkh S X ∗
+      srvPrI γr k0 π.ls (rbData bk.P S) ∗
+      (srvRetired ρ ∨ hkSavedRows γr k0 S) := by
+  intro π U Pkh E
+  have hpreN : (↑restartPrePubN : CoPset) ⊆ E :=
+    top_ns_in_cmt_mask_wire bk path hns "server_restart_prepub" (by decide) (by decide)
+  have hAppPre : (↑applyN : CoPset) ⊆ E ∖ ↑restartPrePubN := by
+    intro p hp
+    have h1 := top_ns_in_cmt_mask_wire bk path hns "apply" (by decide) (by decide) p hp
+    have hd : (↑applyN : CoPset) ## ↑restartPrePubN := ndot_ne_disjoint nroot (by decide)
+    exact Iris.Std.LawfulSet.mem_diff.2 ⟨h1, fun e => hd p ⟨hp, e⟩⟩
+  have hLendN : (↑restartLendN : CoPset) ⊆ E :=
+    top_ns_in_cmt_mask_wire bk path hns "server_restart_lend" (by decide) (by decide)
+  have hAppL : (↑applyN : CoPset) ⊆ E ∖ ↑restartLendN := by
+    intro p hp
+    have h1 := top_ns_in_cmt_mask_wire bk path hns "apply" (by decide) (by decide) p hp
+    have hd : (↑applyN : CoPset) ## ↑restartLendN := ndot_ne_disjoint nroot (by decide)
+    exact Iris.Std.LawfulSet.mem_diff.2 ⟨h1, fun e => hd p ⟨hp, e⟩⟩
+  have htL : (↑SnapshotRow.timerN : CoPset) ⊆ (E ∖ ↑restartLendN) ∖ ↑applyN := by
+    intro p hp
+    have h1 := top_ns_in_cmt_mask_wire bk path hns "server_backend_timer" (by decide) (by decide) p hp
+    have hd1 : (↑SnapshotRow.timerN : CoPset) ## ↑restartLendN := ndot_ne_disjoint nroot (by decide)
+    have hd2 : (↑SnapshotRow.timerN : CoPset) ## ↑applyN := ndot_ne_disjoint nroot (by decide)
+    exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨h1,
+      fun e => hd1 p ⟨hp, e⟩⟩, fun e => hd2 p ⟨hp, e⟩⟩
+  have hkL : (↑kvsN : CoPset) ⊆ ((E ∖ ↑restartLendN) ∖ ↑applyN) ∖ ↑SnapshotRow.timerN := by
+    intro p hp
+    have h1 := top_ns_in_cmt_mask_wire bk path hns "server_kv_store" (by decide) (by decide) p hp
+    have hd1 : (↑kvsN : CoPset) ## ↑restartLendN := ndot_ne_disjoint nroot (by decide)
+    have hd2 : (↑kvsN : CoPset) ## ↑applyN := ndot_ne_disjoint nroot (by decide)
+    have hd3 : (↑kvsN : CoPset) ## ↑SnapshotRow.timerN := ndot_ne_disjoint nroot (by decide)
+    exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨h1,
+      fun e => hd1 p ⟨hp, e⟩⟩, fun e => hd2 p ⟨hp, e⟩⟩, fun e => hd3 p ⟨hp, e⟩⟩
+  have hmL : (↑mvccN : CoPset) ⊆ (((E ∖ ↑restartLendN) ∖ ↑applyN) ∖ ↑SnapshotRow.timerN) ∖ ↑kvsN := by
+    intro p hp
+    have h1 := top_ns_in_cmt_mask_wire bk path hns "mvcc" (by decide) (by decide) p hp
+    have hd1 : (↑mvccN : CoPset) ## ↑restartLendN := ndot_ne_disjoint nroot (by decide)
+    have hd2 : (↑mvccN : CoPset) ## ↑applyN := ndot_ne_disjoint nroot (by decide)
+    have hd3 : (↑mvccN : CoPset) ## ↑SnapshotRow.timerN := ndot_ne_disjoint nroot (by decide)
+    have hd4 : (↑mvccN : CoPset) ## ↑kvsN := ndot_ne_disjoint nroot (by decide)
+    exact Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨
+      Iris.Std.LawfulSet.mem_diff.2 ⟨h1, fun e => hd1 p ⟨hp, e⟩⟩,
+      fun e => hd2 p ⟨hp, e⟩⟩, fun e => hd3 p ⟨hp, e⟩⟩, fun e => hd4 p ⟨hp, e⟩⟩
+  let V := fun m => iprop(Q m ∗ U m)
+  have hso : obsInX bk.γB bk.P (mvccW bk.gx) Pkh S X ⊣⊢
+      obsInX bk.γB bk.P (mvccW bk.gx)
+        (batchLockInv (γA.withPh π) (rtMeta c.cl tag' π bk.γB bk.P Ir V)) S X := by
+    have hs := savedObs_wire c.cl tag' (γA.withPh π) bk Ir Q U S X
+    simpa [Pkh, U, V, ApplyNames.withPh] using hs
+  have hfr := obsInX_rtMeta_frame c.cl tag' γA π bk.γB bk.P hP (mvccW bk.gx) Ir V S X
+  have hmπ : metaIs D π.m0 := hm
+  iintro ⟨#Hgate, Hlc, #Hpg, #HcertD, #HA0, #Hraft, #Hinv, #Hil, HG, Ho, Hpr⟩
+  iunfold restartOpenGateInv at Hgate
+  imod inv_acc hpreN $$ Hgate with ⟨HB, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc HB with HB
+  icases HB with (⟨HpreF, HclF, Hlw8⟩ | ⟨#HpreT, HclF, Hlw8, Hbv, Hfk, HckC⟩ | ⟨HclFull, #Hret⟩ |
+      ⟨#HpreT, %bk', %γst, %γret, %γs, #HclT, %hbkEq, #Hli, H3⟩)
+  · -- Arm 1 (Interval 1A)
+    iunfold restartPreGate at Hpg
+    icases Hpg with (%heq | #HpreT)
+    rotate_left
+    · iexfalso; icases dghostVar_agree γpre false _ true _ $$ HpreF HpreT with %hc'; cases hc'
+    iunfold restartPendingGuard at HG
+    icases HG with (⟨Hwr, Hbt, Hmt⟩ | ⟨%πs, %hπs, Hcur⟩)
+    · ihave HoV := hso.1 $$ Ho
+      icases hfr.1 $$ HoV with ⟨Ho0, HIr, HV⟩
+      icases obsInX_preSwap_rtMeta_metaIdx_eq c.cl tag' γA π bk hP iprop(True) (fun _ => iprop(True))
+          D S X (1 : Qp).half.half hmπ $$ [$Ho0 $Hmt] with ⟨Ho0, Hmt, %hmi⟩
+      icases obsInX_preGate_hkSavedRows c γr k0 tag tag' γA π bk hP hbp hc hpin A0 D S X heq hmi hA0len hDclm hStOk
+          $$ [$HcertD $HA0 $Hil $Ho0] with ⟨Ho0, Hrows⟩
+      imod Hclose $$ [HpreF HclF Hlw8] with -
+      · inext; ileft; iframe HpreF HclF Hlw8
+      imodintro; iframe Hpr
+      isplitl [Hwr Hbt Hmt]; · iunfold restartPendingGuard; ileft; iframe Hwr Hbt Hmt
+      isplitl [Ho0 HIr HV]; · iapply hso.2; iapply hfr.2; iframe Ho0 HIr HV
+      iright; iexact Hrows
+    · obtain ⟨hmt, hm0, hpend, hq, hck, hls, hwr, hrk0, hrs, hbP⟩ := hπs
+      ihave HoV := hso.1 $$ Ho
+      icases hfr.1 $$ HoV with ⟨Ho0, HIr, HV⟩
+      imod obsInX_postSwap_prePub_metaIdx_eq c.cl tag' γA π πs hmt (congrArg Prod.fst hm0) hpend bk hP
+          iprop(True) (fun _ => iprop(True)) TRow.triv γr lw k0 γil D S X q (1 : Qp).half.half.half hmπ
+          (E ∖ ↑restartPrePubN) hAppPre $$ [$Hinv $Hcur $Hlw8 $Ho0] with ⟨Hcur, Hlw8, Ho0, %hmi⟩
+      icases obsInX_preGate_hkSavedRows c γr k0 tag tag' γA π bk hP hbp hc hpin A0 D S X heq hmi hA0len hDclm hStOk
+          $$ [$HcertD $HA0 $Hil $Ho0] with ⟨Ho0, Hrows⟩
+      imod Hclose $$ [HpreF HclF Hlw8] with -
+      · inext; ileft; iframe HpreF HclF Hlw8
+      imodintro; iframe Hpr
+      isplitl [Hcur]
+      · iunfold restartPendingGuard; iright; iexists πs; iframe Hcur
+        ipureintro; exact ⟨hmt, hm0, hpend, hq, hck, hls, hwr, hrk0, hrs, hbP⟩
+      isplitl [Ho0 HIr HV]; · iapply hso.2; iapply hfr.2; iframe Ho0 HIr HV
+      iright; iexact Hrows
+  · -- Arm 1b (Closing old backend before snapshot recovery): derive `mvccPreDataEq` from `bViewC ∗ fkCl ∗ ck`!
+    iunfold restartPendingGuard at HG
+    icases HG with (⟨Hwr, Hbt, Hmt⟩ | ⟨%πs, %hπs, Hcur⟩)
+    · ihave HoV := hso.1 $$ Ho
+      icases hfr.1 $$ HoV with ⟨Ho0, HIr, HV⟩
+      icases obsInX_preData_eq c.cl tag' γA π bk hP hbp hclaim D S X $$ [$Hbv $Hfk $HckC $Ho0]
+        with ⟨Hbv, Hfk, HckC, Ho0, %heq⟩
+      icases obsInX_preSwap_rtMeta_metaIdx_eq c.cl tag' γA π bk hP iprop(True) (fun _ => iprop(True))
+          D S X (1 : Qp).half.half hmπ $$ [$Ho0 $Hmt] with ⟨Ho0, Hmt, %hmi⟩
+      icases obsInX_preGate_hkSavedRows c γr k0 tag tag' γA π bk hP hbp hc hpin A0 D S X heq hmi hA0len hDclm hStOk
+          $$ [$HcertD $HA0 $Hil $Ho0] with ⟨Ho0, Hrows⟩
+      imod Hclose $$ [HclF Hlw8 Hbv Hfk HckC] with -
+      · inext; iright; ileft; iframe HpreT HclF Hlw8 Hbv Hfk HckC
+      imodintro; iframe Hpr
+      isplitl [Hwr Hbt Hmt]; · iunfold restartPendingGuard; ileft; iframe Hwr Hbt Hmt
+      isplitl [Ho0 HIr HV]; · iapply hso.2; iapply hfr.2; iframe Ho0 HIr HV
+      iright; iexact Hrows
+    · obtain ⟨hmt, hm0, hpend, hq, hck, hls, hwr, hrk0, hrs, hbP⟩ := hπs
+      ihave HoV := hso.1 $$ Ho
+      icases hfr.1 $$ HoV with ⟨Ho0, HIr, HV⟩
+      icases obsInX_preData_eq c.cl tag' γA π bk hP hbp hclaim D S X $$ [$Hbv $Hfk $HckC $Ho0]
+        with ⟨Hbv, Hfk, HckC, Ho0, %heq⟩
+      imod obsInX_postSwap_prePub_metaIdx_eq c.cl tag' γA π πs hmt (congrArg Prod.fst hm0) hpend bk hP
+          iprop(True) (fun _ => iprop(True)) TRow.triv γr lw k0 γil D S X q (1 : Qp).half.half.half hmπ
+          (E ∖ ↑restartPrePubN) hAppPre $$ [$Hinv $Hcur $Hlw8 $Ho0] with ⟨Hcur, Hlw8, Ho0, %hmi⟩
+      icases obsInX_preGate_hkSavedRows c γr k0 tag tag' γA π bk hP hbp hc hpin A0 D S X heq hmi hA0len hDclm hStOk
+          $$ [$HcertD $HA0 $Hil $Ho0] with ⟨Ho0, Hrows⟩
+      imod Hclose $$ [HclF Hlw8 Hbv Hfk HckC] with -
+      · inext; iright; ileft; iframe HpreT HclF Hlw8 Hbv Hfk HckC
+      imodintro; iframe Hpr
+      isplitl [Hcur]
+      · iunfold restartPendingGuard; iright; iexists πs; iframe Hcur
+        ipureintro; exact ⟨hmt, hm0, hpend, hq, hck, hls, hwr, hrk0, hrs, hbP⟩
+      isplitl [Ho0 HIr HV]; · iapply hso.2; iapply hfr.2; iframe Ho0 HIr HV
+      iright; iexact Hrows
+  · -- Arm 2 (Retired before `NewServer`)
+    imod Hclose $$ [HclFull] with -
+    · inext; iright; iright; ileft; iframe HclFull Hret
+    imodintro; iframe HG Ho Hpr; ileft; iexact Hret
+  · -- Arm 3 (Released at `NewServer`): handle Startup / Published / Retired directly!
+    obtain ⟨hγB', hP', hgx'⟩ := hbkEq
+    have hns' : bk'.γB.db.ns = dbNs path := by rw [hγB']; exact hns
+    have hP'' : ciKeys bk'.P := by rw [hP']; exact hP
+    have hbp' : mvcc.bridgeParams bk'.P := by rw [hP']; exact hbp
+    have hclaim' : bk'.P.hk go_etcd_io.etcd.server.v3.storage.schema.metaName
+        go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true := by
+      rw [hP']; exact hclaim
+    have hDclm' : claimOfP bk'.P D = kvClaim γr.kv A0 := by rw [hP']; exact hDclm
+    have hπ' : futPhys π0 bk'.γB = π := by rw [hγB']
+    icases H3 with (⟨Hlw4, Hbody⟩ | ⟨Hst', #Hpub⟩ | ⟨HstFull, #Hret⟩)
+    · -- Arm 3a: Startup (`restartPrePubBody`)
+      iunfold restartPrePubLw at Hlw4
+      iunfold restartPendingGuard at HG
+      icases HG with (⟨Hwr, Hbt, Hmt⟩ | ⟨%πs, %hπs, Hcur⟩)
+      · ihave HoV := hso.1 $$ Ho
+        icases hfr.1 $$ HoV with ⟨Ho0, HIr, HV⟩
+        icases obsInX_preSwap_rtMeta_metaIdx_eq c.cl tag' γA π bk hP iprop(True) (fun _ => iprop(True))
+            D S X (1 : Qp).half.half hmπ $$ [$Ho0 $Hmt] with ⟨Ho0, Hmt, %hmi⟩
+        have hobs0Eq : obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx)
+            (batchLockInv (γA.withPh π) (rtMeta c.cl tag' π bk.γB bk.P iprop(True) (fun _ => iprop(True)))) S X =
+          obsInX (GF := GF) bk'.γB bk'.P (mvcc.api.mvccW bk'.gx)
+            (batchLockInv (γA.withPh (futPhys π0 bk'.γB))
+              (rtMeta c.cl tag' (futPhys π0 bk'.γB) bk'.γB bk'.P iprop(True) (fun _ => iprop(True)))) S X := by
+          simp only [π, hγB', hP', hgx']
+        ihave Ho0' : obsInX (GF := GF) bk'.γB bk'.P (mvcc.api.mvccW bk'.gx)
+            (batchLockInv (γA.withPh (futPhys π0 bk'.γB))
+              (rtMeta c.cl tag' (futPhys π0 bk'.γB) bk'.γB bk'.P iprop(True) (fun _ => iprop(True)))) S X $$ [Ho0]
+        · rw [← hobs0Eq]; iexact Ho0
+        ihave #Hil' : ilCertI γr k0 (uint.nat (metaIdx D)) (rbData bk'.P S) (metaIdx S) $$ []
+        · rw [hP']; iexact Hil
+        ihave Hbody' : restartPrePubBody γr (futPhys π0 bk'.γB) bk' ρ γst γs D A0 $$ [Hbody]
+        · rw [hγB']; iexact Hbody
+        ihave Hclose' : iprop(▷ restartPrePubBody γr (futPhys π0 bk'.γB) bk' ρ γst γs D A0
+            ={((⊤ \ ↑bk'.γB.db.ns) \ ↑cmtN) ∖ ↑restartPrePubN, (⊤ \ ↑bk'.γB.db.ns) \ ↑cmtN}=∗ True)
+            $$ [Hclose Hlw4]
+        · iintro HbodyNext
+          have hEeq : ((⊤ \ ↑bk'.γB.db.ns) \ ↑cmtN) = E := by simp only [E, hγB']
+          rw [hEeq]
+          iapply Hclose; inext; iright; iright; iright; iframe HpreT
+          iexists bk', γst, γret, γs; iframe HclT Hli
+          isplitr; · ipureintro; exact ⟨hγB', hP', hgx'⟩
+          ileft
+          isplitl [Hlw4]; · iunfold restartPrePubLw; iexact Hlw4
+          rw [← hγB']; iexact HbodyNext
+        have hEeq : E = (⊤ \ ↑bk'.γB.db.ns) \ ↑cmtN := by simp only [E, hγB']
+        rw [hEeq]
+        imod restartPrePubBody_obsInX_hkSavedRows Hp Hr c γr k0 tag tag' γA (futPhys π0 bk'.γB) bk'
+            ρ γst γs path hns' hP'' hbp' hclaim' hc hpin A0 D S X hmi hA0len hDclm' hStOk
+            $$ [$Hbody' $Hclose' $HcertD $HA0 $Hil' $Ho0'] with ⟨Ho0', Hres⟩
+        imodintro; iframe Hpr Hres
+        isplitl [Hwr Hbt Hmt]; · iunfold restartPendingGuard; ileft; iframe Hwr Hbt Hmt
+        iapply hso.2; iapply hfr.2; iframe HIr HV; rw [hobs0Eq]; iexact Ho0'
+      · obtain ⟨hmt, hm0, hpend, hq, hck, hls, hwr, hrk0, hrs, hbP⟩ := hπs
+        ihave HoV := hso.1 $$ Ho
+        icases hfr.1 $$ HoV with ⟨Ho0, HIr, HV⟩
+        imod obsInX_postSwap_prePub_metaIdx_eq c.cl tag' γA π πs hmt (congrArg Prod.fst hm0) hpend bk hP
+            iprop(True) (fun _ => iprop(True)) TRow.triv γr lw k0 γil D S X q (1 : Qp).half.half hmπ
+            (E ∖ ↑restartPrePubN) hAppPre $$ [$Hinv $Hcur $Hlw4 $Ho0] with ⟨Hcur, Hlw4, Ho0, %hmi⟩
+        have hobs0Eq : obsInX (GF := GF) bk.γB bk.P (mvcc.api.mvccW bk.gx)
+            (batchLockInv (γA.withPh π) (rtMeta c.cl tag' π bk.γB bk.P iprop(True) (fun _ => iprop(True)))) S X =
+          obsInX (GF := GF) bk'.γB bk'.P (mvcc.api.mvccW bk'.gx)
+            (batchLockInv (γA.withPh (futPhys π0 bk'.γB))
+              (rtMeta c.cl tag' (futPhys π0 bk'.γB) bk'.γB bk'.P iprop(True) (fun _ => iprop(True)))) S X := by
+          simp only [π, hγB', hP', hgx']
+        ihave Ho0' : obsInX (GF := GF) bk'.γB bk'.P (mvcc.api.mvccW bk'.gx)
+            (batchLockInv (γA.withPh (futPhys π0 bk'.γB))
+              (rtMeta c.cl tag' (futPhys π0 bk'.γB) bk'.γB bk'.P iprop(True) (fun _ => iprop(True)))) S X $$ [Ho0]
+        · rw [← hobs0Eq]; iexact Ho0
+        ihave #Hil' : ilCertI γr k0 (uint.nat (metaIdx D)) (rbData bk'.P S) (metaIdx S) $$ []
+        · rw [hP']; iexact Hil
+        ihave Hbody' : restartPrePubBody γr (futPhys π0 bk'.γB) bk' ρ γst γs D A0 $$ [Hbody]
+        · rw [hγB']; iexact Hbody
+        ihave Hclose' : iprop(▷ restartPrePubBody γr (futPhys π0 bk'.γB) bk' ρ γst γs D A0
+            ={((⊤ \ ↑bk'.γB.db.ns) \ ↑cmtN) ∖ ↑restartPrePubN, (⊤ \ ↑bk'.γB.db.ns) \ ↑cmtN}=∗ True)
+            $$ [Hclose Hlw4]
+        · iintro HbodyNext
+          have hEeq : ((⊤ \ ↑bk'.γB.db.ns) \ ↑cmtN) = E := by simp only [E, hγB']
+          rw [hEeq]
+          iapply Hclose; inext; iright; iright; iright; iframe HpreT
+          iexists bk', γst, γret, γs; iframe HclT Hli
+          isplitr; · ipureintro; exact ⟨hγB', hP', hgx'⟩
+          ileft
+          isplitl [Hlw4]; · iunfold restartPrePubLw; iexact Hlw4
+          rw [← hγB']; iexact HbodyNext
+        have hEeq : E = (⊤ \ ↑bk'.γB.db.ns) \ ↑cmtN := by simp only [E, hγB']
+        rw [hEeq]
+        imod restartPrePubBody_obsInX_hkSavedRows Hp Hr c γr k0 tag tag' γA (futPhys π0 bk'.γB) bk'
+            ρ γst γs path hns' hP'' hbp' hclaim' hc hpin A0 D S X hmi hA0len hDclm' hStOk
+            $$ [$Hbody' $Hclose' $HcertD $HA0 $Hil' $Ho0'] with ⟨Ho0', Hres⟩
+        imodintro; iframe Hpr Hres
+        isplitl [Hcur]
+        · iunfold restartPendingGuard; iright; iexists πs; iframe Hcur
+          ipureintro; exact ⟨hmt, hm0, hpend, hq, hck, hls, hwr, hrk0, hrs, hbP⟩
+        iapply hso.2; iapply hfr.2; iframe HIr HV; rw [hobs0Eq]; iexact Ho0'
+    · -- Arm 3b: Published — close `restartPrePubN`, then open timeless `restartLendInv` (0 credits!)
+      imod Hclose $$ [Hst'] with -
+      · inext; iright; iright; iright; iframe HpreT
+        iexists bk', γst, γret, γs; iframe HclT Hli
+        isplitr; · ipureintro; exact ⟨hγB', hP', hgx'⟩
+        iright; ileft; iframe Hst' Hpub
+      iunfold restartLendInv at Hli
+      imod inv_acc hLendN $$ Hli with ⟨HLB, HcloseL⟩
+      imod HLB with HLB
+      icases HLB with (⟨#Hret, Htok⟩ | Hlw8 | ⟨%nm, #Hbe, #Hlp, Hgl⟩)
+      · imod HcloseL $$ [Htok] with -
+        · inext; ileft; iframe Hret Htok
+        imodintro; iframe HG Ho Hpr; ileft; iexact Hret
+      · iunfold restartPublished at Hpub
+        icases Hpub with ⟨%lw', %nm, %kv, %γm, %heq, #Hlp, -⟩
+        have hlw' : lw' = lw := Option.some_inj.mp heq.1.symm
+        subst lw'; iunfold latePub at Hlp
+        icases dghostVar_agree lw (none : Option SrvLate) _ (some nm) _ $$ Hlw8 Hlp with %hcon
+        cases hcon
+      · have hobsEq : obsInX bk.γB bk.P (mvccW bk.gx) Pkh S X =
+            obsInX bk'.γB bk'.P (mvccW bk'.gx)
+              (batchLockInv (γA.withPh (futPhys π0 bk'.γB))
+                (fun mm => iprop(rtMeta c.cl tag' (futPhys π0 bk'.γB) bk'.γB bk'.P Ir Q mm ∗
+                  heldAt (γA.withPh (futPhys π0 bk'.γB))
+                    (batchWrites lw (futPhys π0 bk'.γB).q (futPhys π0 bk'.γB).m0.1)
+                    (savedWrites lw (futPhys π0 bk'.γB).q (futPhys π0 bk'.γB).m0.1) mm.1))) S X := by
+          simp only [Pkh, U, π, hγB', hP', hgx']
+        ihave Ho' : obsInX bk'.γB bk'.P (mvccW bk'.gx)
+            (batchLockInv (γA.withPh (futPhys π0 bk'.γB))
+              (fun mm => iprop(rtMeta c.cl tag' (futPhys π0 bk'.γB) bk'.γB bk'.P Ir Q mm ∗
+                heldAt (γA.withPh (futPhys π0 bk'.γB))
+                  (batchWrites lw (futPhys π0 bk'.γB).q (futPhys π0 bk'.γB).m0.1)
+                  (savedWrites lw (futPhys π0 bk'.γB).q (futPhys π0 bk'.γB).m0.1) mm.1))) S X $$ [Ho]
+        · rw [← hobsEq]; iexact Ho
+        ihave HG' : restartPendingGuard γA (futPhys π0 bk'.γB) q $$ [HG]
+        · rw [hπ']; iexact HG
+        ihave Hpr' : srvPrI γr k0 (futPhys π0 bk'.γB).ls (rbData bk'.P S) $$ [Hpr]
+        · rw [hπ', hP']; iexact Hpr
+        imod restartPublished_readSaved_E Hp Hr c γr k0 tag' γA (futPhys π0 bk'.γB) bk' ρ γs lw γil q Ir Q
+            hP'' hc S X nm hi0 (E ∖ ↑restartLendN) hAppL htL hkL hmL
+            $$ [$Hpub $Hinv $Hraft $Hbe $Hlp $Hgl $HG' $Ho' $Hpr'] with ⟨Hgl, HG', Ho', Hpr', Hres⟩
+        imod HcloseL $$ [Hgl] with -
+        · inext; iright; iright; iexists nm; iframe Hbe Hlp Hgl
+        imodintro; iframe Hres
+        isplitl [HG']; · rw [← hπ']; iexact HG'
+        isplitl [Ho']; · rw [hobsEq]; iexact Ho'
+        rw [← hπ', ← hP']; iexact Hpr'
+    · -- Arm 3c: Retired
+      imod Hclose $$ [HstFull] with -
+      · inext; iright; iright; iright; iframe HpreT
+        iexists bk', γst, γret, γs; iframe HclT Hli
+        isplitr; · ipureintro; exact ⟨hγB', hP', hgx'⟩
+        iright; iright; iframe HstFull Hret
+      imodintro; iframe HG Ho Hpr; ileft; iexact Hret
+
+/-- **Full-lifecycle Option B `cmtLastLawRLC` producer** over `restartOpenGateInv` +
+`restartPendingKB` + `openSeedHkI ∗ restartPreGate` + `Pkh` + `srvPrI` + `savedLast`:
+usable directly inside `openPreRGH` at `OpenBackend.specInGH` / `RecoverSnapshotBackend.specPrInGH`! -/
+theorem restartGate_commitLaw_rt_lc
+    (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvccState_reachable.law (GF := GF))
+    (c : DataNU) (γc γb ρ : GName) (tag : Option Nat)
+    (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys) (bk : mvcc.KBReal)
+    (γpre γcl lw γil : GName) (q : Qp)
+    (Ir : IProp GF) (Q : w64 → IProp GF)
+    (path : GoString) (hns : bk.γB.db.ns = dbNs path)
+    (hP : ciKeys bk.P) (hbp : mvcc.bridgeParams bk.P)
+    (hp : ∀ b ∈ mvcc.restBuckets, bk.P.RB b = true)
+    (hclaim : bk.P.hk go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true)
+    (hc : γr.raft = ⟨c.γ, [], W64 0⟩) (hpin : kvPin c.γ γr.kv)
+    (A0 : List EntryModel) (D : Data)
+    (hm : metaIs D π0.m0) (hA0len : uint.nat (metaIdx D) = A0.length)
+    (hDclm : claimOfP bk.P D = kvClaim γr.kv A0)
+    (hStOk : imageStOk (kvModel γr.kv A0) (crevOf γr.kv A0)) :
+    let π := futPhys π0 bk.γB
+    let tag' := openTag tag (uint.nat (metaIdx D))
+    let U := heldAt (GF := GF) (γA.withPh π)
+      (batchWrites lw π.q π.m0.1) (savedWrites lw π.q π.m0.1)
+    let Pkh := batchLockInv (γA.withPh π)
+      (fun mm => iprop(rtMeta c.cl tag' π bk.γB bk.P Ir Q mm ∗ U mm.1))
+    restartOpenGateInv γr γA π0 bk.γB bk.P bk.gx ρ γpre γcl lw D A0 ∗
+      dbCertS c.γ tag D ∗
+      srvRLogLb γr.raft A0 ∗
+      srvRaftLogInv γr.raft ∗
+      bootClosed γb ∗
+      inv applyN (consInv γA TRow.triv (crLink γr lw k0 γil)) ⊢
+    cmtLastLawRLC bk.γB bk.P (mvccW bk.gx) Pkh (srvPrI γr k0 π0.ls)
+      (restartPendingKB c γc γb ρ tag γA π q)
+      (fun S => iprop(openSeedHkI γr k0 γA π0 bk.P bk.γB S ∗ restartPreGate bk.P D γpre S))
+      (savedLast π0.q (uint.nat (metaIdx D))) := by
+  intro π tag' U Pkh
+  have hz : γr.raft.ai0 = W64 0 := by rw [hc]
+  have hmiD : uint.nat π0.m0.1 = uint.nat (metaIdx D) := by rw [metaIdx_of_metaIs hm]
+  have hApp : (↑applyN : CoPset) ⊆ (⊤ \ ↑bk.γB.db.ns) \ ↑cmtN :=
+    top_ns_in_cmt_mask_wire bk path hns "apply" (by decide) (by decide)
+  unfold cmtLastLawRLC
+  iintro ⟨#Hgate, #HcertD, #HA0, #HL, #Hcl, #Hinv⟩ !> %Dl %Dn %S %X Hlc HK Hlast Ho Hpr ⟨#Hhook, #Hpg⟩
+  iunfold savedLast at Hlast
+  icases Hlast with ⟨Hlast, %hb⟩
+  let V := fun m => iprop(Q m ∗ U m)
+  have hso : obsInX bk.γB bk.P (mvccW bk.gx) Pkh S X ⊣⊢
+      obsInX bk.γB bk.P (mvccW bk.gx)
+        (batchLockInv (γA.withPh π) (rtMeta c.cl tag' π bk.γB bk.P Ir V)) S X := by
+    have hs := savedObs_wire c.cl tag' (γA.withPh π) bk Ir Q U S X
+    simpa [Pkh, U, V, ApplyNames.withPh] using hs
+  have hrt := obs_rtMeta c.cl tag' (γA.withPh π) π bk.γB bk.P hP (mvccW bk.gx) Ir V S X
+  ihave HoV := hso.1 $$ Ho
+  icases hrt.1 $$ HoV with ⟨HoM, #Hds⟩
+  icases obsInX_floorLast c.cl γA π bk.γB bk.P hP (mvccW bk.gx) Ir V Dn S X $$ [HoM Hlast]
+    with ⟨⟨%hle, #Hnew⟩, HoM, -⟩
+  · iframe HoM Hlast
+  have hs : uint.nat (metaIdx D) ≤ uint.nat (metaIdx S) := Nat.le_trans hb hle
+  ihave Hnext : savedLast π0.q (uint.nat (metaIdx D)) S $$ []
+  · iunfold savedLast; iframe Hnew; ipureintro; exact hs
+  ihave Ho : obsInX bk.γB bk.P (mvccW bk.gx) Pkh S X $$ [HoM]
+  · iapply hso.2; iapply hrt.2; iframe HoM Hds
+  iunfold restartPendingKB at HK
+  icases HK with (#Hret | ⟨HG, HK⟩)
+  · imodintro; iframe Hnext Ho Hpr; iunfold restartPendingKB; ileft; iexact Hret
+  iunfold obsInX at Ho
+  icases Ho with ⟨Hw, Hb, Hrest⟩
+  iunfold openSeedHkI at Hhook
+  ihave #Hinv' : inv applyN (consInv (GF := GF) (γA.withPh π) TRow.triv (crLink γr lw k0 γil)) $$ []
+  · iExactEq Hinv; rfl
+  imod restartPendingGuard_hook γA π TRow.triv (crLink γr lw k0 γil) _
+      (ilCertI γr k0 (uint.nat π0.m0.1) (rbData bk.P S) (bkImage.metaIdxOf S))
+      _ hApp q $$ [$Hinv' $HG $Hb $Hhook] with ⟨HG, Hb, #Hil⟩
+  ihave #Hil' : ilCertI γr k0 (uint.nat (metaIdx D)) (rbData bk.P S) (metaIdx S) $$ []
+  · rw [← hmiD]; iExactEq Hil; rfl
+  ihave Ho : obsInX bk.γB bk.P (mvccW bk.gx) Pkh S X $$ [Hw Hb Hrest]
+  · iunfold obsInX; iframe Hw Hb Hrest
+  ihave %hi0 : ⌜uint.nat (metaIdx S) = 0 → restImgI γr k0 [] S⌝ $$ []
+  · by_cases h0S : uint.nat (metaIdx S) = 0
+    · ihave %hr0 := openSeedHkI_zero_restImgI γr k0 γA π0 bk bk.γB S hz h0S $$ Hil
+      ipureintro; intro _; exact hr0
+    · ipureintro; intro h; exact absurd h h0S
+  imod restartGate_obsInX_hkSavedRows Hp Hr c γr k0 tag tag' γA π0 bk ρ γpre γcl lw γil q Ir Q
+      path hns hP hbp hclaim hc hpin A0 D S X hm hA0len hDclm hStOk hi0
+      $$ [$Hgate $Hlc $Hpg $HcertD $HA0 $HL $Hinv $Hil' $HG $Ho $Hpr] with ⟨HG, Ho, Hpr, Hres⟩
   icases Hres with (#Hret | Hrows)
   · imodintro; iframe Hnext Ho Hpr; iunfold restartPendingKB; ileft; iexact Hret
   · ihave #Hhk : srvHk γr k0 (uint.nat (metaIdx D)) bk.P S $$ []

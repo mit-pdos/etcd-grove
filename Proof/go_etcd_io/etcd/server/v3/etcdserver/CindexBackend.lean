@@ -262,17 +262,20 @@ def hookRun (P : BParams) (st0 st : BSess) (ui ut ur : Bool) : Prop :=
   sint.Z st.pend = sint.Z st0.pend + (if ui then 1 else 0) + (if ut then 1 else 0) +
     (if ur then 1 else 0) ∧
   st.ndel = st0.ndel ∧ st.tx = st0.tx ∧
-  (st.cnt = st0.cnt ∧ st.dl = st0.dl ∧ st.win = st0.win ∧ trkKept P st0 st)
+  (st.cnt = st0.cnt ∧ st.dl = st0.dl ∧ st.win = st0.win ∧ trkKept P st0 st) ∧
+  fkVals st.S = fkVals st0.S ∧
+  dget st.S schema.metaName schema.leasePrimaryClaimKeyBytes =
+    dget st0.S schema.metaName schema.leasePrimaryClaimKeyBytes
 
 theorem hookRun_refl (P : BParams) (st0 : BSess) :
     hookRun P st0 st0 false false false :=
-  ⟨rfl, rfl, rfl, rfl, fun _ _ _ _ => rfl, by simp, rfl, rfl, rfl, rfl, rfl,
-    fun _ _ _ _ => rfl, fun _ _ => rfl, rfl⟩
+  ⟨rfl, rfl, rfl, rfl, fun _ _ _ _ => rfl, by simp, rfl, rfl, ⟨rfl, rfl, rfl,
+    fun _ _ _ _ => rfl, fun _ _ => rfl, rfl⟩, rfl, rfl⟩
 
 /-- A run of the hook is a hook step (at most three puts). -/
 theorem hookStep_of_run {P : BParams} (hP : ciKeys P) {st0 st : BSess} {ui ut ur : Bool}
     (h : hookRun P st0 st ui ut ur) : hookStep P st0 st := by
-  obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc⟩ := h
+  obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc, -, -⟩ := h
   have h2 := hP.2.2.1
   refine ⟨hC, hR, hS, hB, hW, ?_, ?_, by rw [hn]; exact Int.le_refl _, htx, hc.1,
     by rw [hc.2.1], hc.2.2.1, hc.2.2.2⟩
@@ -286,10 +289,10 @@ theorem hookRun_put {P : BParams} (hPw : P.Wf) (hP : ciKeys P) {st0 st : BSess} 
       (kb = schema.raftTermKeyBytes ∧ ur = false)) :
     hookRun P st0 (st.put mvcc.metaBI kb vb false) (ui || decide (kb = schema.ciKeyBytes))
       (ut || decide (kb = schema.termKeyBytes)) (ur || decide (kb = schema.raftTermKeyBytes)) := by
-  obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc⟩ := h
+  obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc, hfk, hclm⟩ := h
   have hpz : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
-  refine ⟨hC, hR, ?_, ?_, ?_, ?_, hn, htx, hc.1, hc.2.1, hc.2.2.1,
-    trkKept_put_other hPw hP.1 hP.2.2.2.2.2.2.1 hc.2.2.2⟩
+  refine ⟨hC, hR, ?_, ?_, ?_, ?_, hn, htx, ⟨hc.1, hc.2.1, hc.2.2.1,
+    trkKept_put_other hPw hP.1 hP.2.2.2.2.2.2.1 hc.2.2.2⟩, ?_, ?_⟩
   · show sData P (st.S.insert mvcc.metaBI.name ((bktOf st.S mvcc.metaBI.name).insert kb vb)) = _
     rw [storage.sData_put_HB (n := mvcc.metaBI.name) hP.2.1]; exact hS
   · rw [rbData_put_other _ _ _ _ _ hP.2.2.2.2.2.2.1]; exact hB
@@ -310,6 +313,28 @@ theorem hookRun_put {P : BParams} (hPw : P.Wf) (hP : ciKeys P) {st0 st : BSess} 
     · cases ut <;> cases ur <;> simp [ci_ne_term, ci_ne_rt] <;> omega
     · cases ui <;> cases ur <;> simp [ci_ne_term.symm, term_ne_rt] <;> omega
     · cases ui <;> cases ut <;> simp [ci_ne_rt.symm, term_ne_rt.symm] <;> omega
+  · unfold fkVals at hfk ⊢
+    simp only [BSess.put]
+    rw [dget_put, dget_put]
+    rcases hk with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩
+    · have h1 : schema.ciKeyBytes ≠ go!"finishedCompactRev" := by decide
+      have h2 : schema.ciKeyBytes ≠ go!"scheduledCompactRev" := by decide
+      simp only [h1, h2, and_false, ↓reduceIte]; exact hfk
+    · have h1 : schema.termKeyBytes ≠ go!"finishedCompactRev" := by decide
+      have h2 : schema.termKeyBytes ≠ go!"scheduledCompactRev" := by decide
+      simp only [h1, h2, and_false, ↓reduceIte]; exact hfk
+    · have h1 : schema.raftTermKeyBytes ≠ go!"finishedCompactRev" := by decide
+      have h2 : schema.raftTermKeyBytes ≠ go!"scheduledCompactRev" := by decide
+      simp only [h1, h2, and_false, ↓reduceIte]; exact hfk
+  · simp only [BSess.put]
+    rw [dget_put]
+    rcases hk with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩
+    · have h1 : schema.ciKeyBytes ≠ schema.leasePrimaryClaimKeyBytes := by decide
+      simp only [h1, and_false, ↓reduceIte]; exact hclm
+    · have h1 : schema.termKeyBytes ≠ schema.leasePrimaryClaimKeyBytes := by decide
+      simp only [h1, and_false, ↓reduceIte]; exact hclm
+    · have h1 : schema.raftTermKeyBytes ≠ schema.leasePrimaryClaimKeyBytes := by decide
+      simp only [h1, and_false, ↓reduceIte]; exact hclm
 
 /-- The meta keys after a put of the index. -/
 theorem metaIs_put_ci {S : Data} {m : MetaCI} {x : w64} (h : metaIs S m) (hx : x ≠ W64 0) :
@@ -657,7 +682,7 @@ theorem hookTM_put_ci (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) 
   wp_apply (hPut γ P W Pk Pb b t st bk mvcc.metaBI key val schema.ciKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
       (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩))
-      (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1]; exact hpre.1) false false)
+      (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]
@@ -729,7 +754,7 @@ theorem hookTM_put_term (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
   wp_apply (hPut γ P W Pk Pb b t st bk mvcc.metaBI key val schema.termKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
       (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩))
-      (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1]; exact hpre.1) false false)
+      (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]
@@ -924,7 +949,7 @@ theorem hookTM_rtWriter (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
       (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun h => h.elim (fun h => (ci_ne_rt h.symm).elim)
         (fun h => (term_ne_rt h.symm).elim)))
-      (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1]; exact hpre.1) false false)
+      (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]
@@ -1317,7 +1342,7 @@ theorem ci_hookFnSpec (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG :=
 theorem hookSaveStep_of_run {P : BParams} (hH : storage.hooksParams P) {st0 st : BSess}
     {ui ut ur : Bool} (h : hookRun P st0 st ui ut ur ∧ storage.saveAtZero st0 st) :
     storage.hookSaveStep P st0 st := by
-  obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc⟩ := h.1
+  obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc, -, -⟩ := h.1
   have h3 := hH.2.2.2.1
   refine ⟨hC, hR, hS, hB, hW, ?_, ?_, by rw [hn]; exact Int.le_refl _, htx, hc, h.2⟩
   · rw [hp]; split <;> split <;> split <;> omega
