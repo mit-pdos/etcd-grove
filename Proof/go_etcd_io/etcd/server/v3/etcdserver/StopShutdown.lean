@@ -484,10 +484,12 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (hTP : srvTermPos_of_cluster.law (GF := GF))
     -- (no-mode N3 m5a, 2026-12-06) the auth store's `Close` (every server's auth applier is on)
     [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions]
-    (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)) :
-    stopCleanupImage.spec (GF := GF) (hG := hG) := by
+    (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG))
+    (qo : Option Qp := none) :
+    stopCleanupImage.spec (GF := GF) (hG := hG) none srvImgNone
+      (fun γr _ lw => srvLink γr.raft.raft lw) (fun _ _ _ _ => iprop(True)) qo := by
   intro K C k0 rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
-  rw [srvStop.restL_none, applyResStopRL_none, srvStopImgL_none]
+  rw [srvStop.restL_none, srvStopImgL_none]
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, ⟨Hclp, Hcsp, Himp⟩, #Hdd, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- (no-mode N3 m5a) every server's auth applier is on (`isServerC`'s), so the component is `on`
@@ -501,7 +503,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     simp [hM, AuthC.mode, auth.AuthMode.isOn] at hon
   | on γa => ?_
   have hM' : C.E.authMode = .on γa := hM
-  unfold applyResStopR
+  unfold applyResStopRL
+  simp only [srvSnapOwnL_none]
   icases Hres with ⟨%B, %st, %ai0g, %at', %a, %t, %cs, %x, %sa, %ai, %hB, #Hsrv, -, -, -, -, -, Hst,
     Hab, -, -, Hbr, -, Hrdk, HKV, Hao, #Hlog, Hkr, HRs, #HlbA0, #Hkv, -, -, Hso, %hp⟩
   obtain ⟨hc0a, hpre, hai0⟩ := hEr.2.2
@@ -711,7 +714,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases HCI with ⟨-, #Hci, #Hinv, -⟩
   ihave #Hreq := commitReq_freeze (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe C.γr.raft.raft.cl B.γ C.ci
     d.γB d.P
-    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (srvLink C.γr.raft.raft C.ρ.lw)
+    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (srvLink C.γr.raft.raft C.ρ.lw) qo
     $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk Hnh HB Hci Htp Hinv]
   · iframe #
   -- the KV at the store's handle
@@ -720,7 +723,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iapply wp_fupd
   wp_apply hCl C.s lp kv C.E.γ 1 (B.E.Pk d) stl (auth.tpAdmin stl (.on γa)) C.E.γbe C.E.γlv d
       (DFrac.own (1 : Qp).half.half.half) (mvcc.api.mvccW d.gx)
-      (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) (fun _ => iprop(True)) (fun _ => iprop(True)) (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) iprop(True) v.compactor (applyThread B.γ st) (freezeY B.γ st)
+      (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) (fun _ => iprop(True)) (fun _ => iprop(True)) (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) iprop(True) v.compactor (applyThreadOpt B.γ qo st) (freezeYOpt B.γ qo st)
     $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Htpa]
     as ⟨-, HmB, -, -, -, HY, %D, Hsv, Hfile⟩
   · iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Htpa Hbr Hbe Hg Hlv HB HSC Hwand Hst Hreq Hcpa Hcpok
@@ -765,7 +768,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- (#90 pg64) the server's minimum lease TTL its KV names' (`isServerM_mt`)
   ihave %hmtB := isServerM_mt C.s B.γ C.ci B.TM B.E C.ρ C.γr $$ HsrvI
   icases stop_obs C.γr.raft.raft.cl B.γ B.E C.γr ai G d f st (mvcc.api.mvccW d.gx) D hcK hRB hci Hfb
-    (srvClaimM C.γr G) hmtB $$ [HY Hrc Hrn' Hsv Hck] with ⟨%hobs, #Hpo⟩
+    (srvClaimM C.γr G) hmtB qo $$ [HY Hrc Hrn' Hsv Hck] with ⟨%hobs, #Hpo⟩
   · iframe HY Hrc Hrn' Hsv Hck
   ihave #Hmi : mergedImgM (GF := GF) B.E.authMode B.E.lg C.γr ai G x.log x.crev D $$ []
   · iunfold mergedImgM

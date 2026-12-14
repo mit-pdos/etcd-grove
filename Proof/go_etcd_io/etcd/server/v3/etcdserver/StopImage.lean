@@ -104,8 +104,9 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
     (A : List EntryModel) (d : mvcc.KBReal) (f : w64 → w64) (st : ApplyState) (W : IProp GF)
     (D : backend.Data) (hcK : ciKeys d.P) (hRB : ∀ n ∈ restBuckets, d.P.RB n = true)
     (hci : ciEff γA st.k = ai) (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f) (c : w64)
-    (hmtE : E.mt = γr.kv.lt.mt) :
-    freezeY γA st ∗
+    (hmtE : E.mt = γr.kv.lt.mt)
+    (qo : Option Qp := none) :
+    freezeYOpt γA qo st ∗
       backend.rbOwnIn d.γB membership.clusterBkts
         (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
@@ -132,7 +133,7 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
   icases snapObsAR cl γA d.γB d.P hcK st (restSet E.authMode)
     (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk (fun _ => False) ∅
-    (backend.hkData d.P D) (backend.rbData d.P D) c $$ [HY Hrc Hrn Hnone Hck] HPk Hhk Hr
+    (backend.hkData d.P D) (backend.rbData d.P D) c qo $$ [HY Hrc Hrn Hnone Hck] HPk Hhk Hr
     with ⟨%h, %t, %htk, #Hpr⟩
   · iframe HY Hrc Hrn Hnone Hck
   obtain ⟨⟨hci1, -⟩, hrbD, -, hclD⟩ := h
