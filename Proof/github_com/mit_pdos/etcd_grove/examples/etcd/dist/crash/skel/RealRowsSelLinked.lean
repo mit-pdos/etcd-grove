@@ -1,12 +1,13 @@
 /- zeldovich-4 (codex-1 #92 7692260028). **X04's six fields at the selected instance** (`hypsSel`): `hyps`
 (`RealRowsLinked`) with its `newServer` field from `newServer_law_imageSel_linked` (`Start` at `(stageLink γil,
 stagePr, some (1/4))`, `run`'s jobs `selectedBatchWQ`/`selectedSnapWQ`) in place of `newServer_law_image` at the
-default `wp_StartL`. Its inputs differ from `hyps`'s in three: the selected restart core `NewServer.specRCoreSel`
-(proved: `NewServer.wp_proofRCoreSel`), the selected walk conclusion `imgRestartSel.law` (for `imgRestart.law`), and
-the one assumed input, the crash arm of `applySnapshot` at the instance (`hSnapSel`). `hyps` is untouched. -/
+default `wp_StartL`. Its inputs differ from `hyps`'s in two: the selected walk conclusion `imgRestartSel.law` (for `imgRestart.law`), and
+the one assumed input, the crash arm of `applySnapshot` at the instance (`hSnapSel`). The selected restart core is linked
+(`X04.coreSel`, `RestartNodeSelLinked`). `hyps` is untouched. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RealRowsLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.NewServerImageLaw4SelLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.RestartNodeSelLinked
 @[expose] public section
 set_option linter.unusedSectionVars false
 set_option linter.unusedVariables false
@@ -40,8 +41,6 @@ theorem hypsSel (Hd : d.WellFormed)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
     (hs : Robust.MemberDiskI.StartOk c d bl)
     (h : StoreLaws (member c d bl i a))
-    (hcore : ∀ L : GooseLocalGS etcdDistGF, letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      NewServer.specRCoreSel (GF := etcdDistGF))
     -- (member-start lead 19, step F) raft's node restarted over the seam's restart input (`newServer_law_image`'s
     -- `hNS`; `codeR_restart.lawSeam` at X04's seam is to discharge it)
     (hns : ∀ (L : GooseLocalGS etcdDistGF) (γw γd γf r : GName),
@@ -65,7 +64,7 @@ theorem hypsSel (Hd : d.WellFormed)
   rel := fun x m hm => ⟨rsOf x.σ, dataOf x.D, hm⟩
   fr := fresh c d bl i a Hd Hcls.1 hb h hcU hcR
   newServer := newServer_law_imageSel_linked (member c d bl i a) a.seams c d bl i Hd Hcls hb he hs
-    mvcc.api.mvccApi_names_nonempty_law_holds hcore hns himg (by intros; rfl) hSnapSel
+    mvcc.api.mvccApi_names_nonempty_law_holds (fun L => coreSel L) hns himg (by intros; rfl) hSnapSel
     (by exact ⟨rfl, rfl⟩)
     (facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0) (extra c d bl i a)) hf
   start := hst
