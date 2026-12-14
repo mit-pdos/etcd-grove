@@ -10,6 +10,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.skel.NewServerFreshCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CISaved
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.SaveRtCert
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshRtMeta
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Results
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CloseMLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootStoreM
@@ -46,7 +47,7 @@ theorem NewServer.wp_specFreshK [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
     Perennial.EtcdGrove.etcd_dist.Skel.NewServer.specFreshK R SdL Rc Rn L qo Ho :=
   NewServer.wp_proofFreshCore
     (TMs := fun cl _ => @metaTMR _ _ _ _ _ cl) (HkS := hookSpec)
-    (CIP := fun cl _ _ => srvCIP cl) (MSo := none) (SelG := fun k => k (default : GName))
+    (CIP := fun cl _ _ _ => srvCIP cl) (MSo := none) (SelG := fun k => k (default : GName))
     zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats
     types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance
@@ -125,7 +126,7 @@ theorem NewServer.wp_specFreshKSaved [ExtSemantics clockExt] [ClockSemOk] [HasEx
     {qo : Option Qp} {Ho : ApplyNames → Perennial.EtcdGrove.etcd_dist.Skel.FreshBackendHo GF}
     (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L true qo Ho
       (TMs := fun cl _ π γB P _ _ => etcd_dist.Skel.rtMeta cl none π γB P (IrB γB) (QB γB))
-      (CIP := fun cl g γA _ _ => ciSaved g cl γA)
+      (CIP := fun cl g _ γA _ _ => ciSaved g cl γA)
       (MSo := some (fun cl γA => iprop(∀ tag : Option Nat, srvMetaSnap cl γA (etcd_dist.Skel.rtMeta cl tag))))
       (SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g)))
     (SdL : GooseLocalGS GF → GName → w64 → IProp GF) (Rc : GooseLocalGS GF → GName → GName → IProp GF)
@@ -134,13 +135,13 @@ theorem NewServer.wp_specFreshKSaved [ExtSemantics clockExt] [ClockSemOk] [HasEx
     Perennial.EtcdGrove.etcd_dist.Skel.NewServer.specFreshK R SdL Rc Rn L qo Ho
       (TMs := fun cl _ π γB P _ _ => etcd_dist.Skel.rtMeta cl none π γB P (IrB γB) (QB γB))
       (HkS := savedHookQ q)
-      (CIP := fun cl g γA _ _ => ciSaved g cl γA)
+      (CIP := fun cl g _ γA _ _ => ciSaved g cl γA)
       (MSo := some (fun cl γA => iprop(∀ tag : Option Nat, srvMetaSnap cl γA (etcd_dist.Skel.rtMeta cl tag))))
       (SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g)) :=
   NewServer.wp_proofFreshCore
     (TMs := fun cl _ π γB P _ _ => etcd_dist.Skel.rtMeta cl none π γB P (IrB γB) (QB γB))
     (HkS := savedHookQ q)
-    (CIP := fun cl g γA _ _ => ciSaved g cl γA)
+    (CIP := fun cl g _ γA _ _ => ciSaved g cl γA)
     (MSo := some (fun cl γA => iprop(∀ tag : Option Nat, srvMetaSnap cl γA (etcd_dist.Skel.rtMeta cl tag))))
     (SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g))
     zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
@@ -221,7 +222,7 @@ theorem NewServer.wp_specFreshKSavedGuarded [ExtSemantics clockExt] [ClockSemOk]
       some (fun cl γA => iprop(∀ tag : Option Nat, srvMetaSnap cl γA (etcd_dist.Skel.rtMeta cl tag))))
     (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L true qo Ho
       (TMs := TMs)
-      (CIP := fun cl g γA _ _ => ciSaved g cl γA)
+      (CIP := fun cl g lw γA _ _ => etcd_dist.Skel.ciSavedFresh g lw cl γA)
       (MSo := MSo)
       (SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g)))
     (SdL : GooseLocalGS GF → GName → w64 → IProp GF) (Rc : GooseLocalGS GF → GName → GName → IProp GF)
@@ -230,13 +231,13 @@ theorem NewServer.wp_specFreshKSavedGuarded [ExtSemantics clockExt] [ClockSemOk]
     Perennial.EtcdGrove.etcd_dist.Skel.NewServer.specFreshK R SdL Rc Rn L qo Ho
       (TMs := TMs)
       (HkS := savedHookQ q)
-      (CIP := fun cl g γA _ _ => ciSaved g cl γA)
+      (CIP := fun cl g lw γA _ _ => etcd_dist.Skel.ciSavedFresh g lw cl γA)
       (MSo := MSo)
       (SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g)) :=
   NewServer.wp_proofFreshCore
     (TMs := TMs)
     (HkS := savedHookQ q)
-    (CIP := fun cl g γA _ _ => ciSaved g cl γA)
+    (CIP := fun cl g lw γA _ _ => etcd_dist.Skel.ciSavedFresh g lw cl γA)
     (MSo := MSo)
     (SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g))
     zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
@@ -265,8 +266,9 @@ theorem NewServer.wp_specFreshKSavedGuarded [ExtSemantics clockExt] [ClockSemOk]
     mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend v3compactor.wp_New
     EtcdServer.wp_restoreAlarmsObs EtcdServer.wp_NewUberApplier
     (fun _ _ _ _ _ _ => inferInstance)
-    (fun gBoot => wp_postlock_savedQ_ci gBoot q consistentIndex.wp_ConsistentApplyingIndex
-      consistentIndex.wp_UnsafeConsistentIndex consistentIndex.wp_SetConsistentIndex)
+    (fun gBoot s γ ci cl TM Lk γw => etcd_dist.Skel.wp_postlock_savedQ_fresh gBoot γw q
+      consistentIndex.wp_ConsistentApplyingIndex consistentIndex.wp_UnsafeConsistentIndex
+      consistentIndex.wp_SetConsistentIndex s γ ci cl TM Lk)
     EtcdServer.wp_loadLeaseClaim backend.backend.wp_SetTxPostLockInsideApplyHook
     config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version
     rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer
@@ -301,6 +303,35 @@ theorem NewServer.wp_specFreshKSavedGuarded [ExtSemantics clockExt] [ClockSemOk]
     bootstrappedServer.wp_CloseTag L R hBoot SdL Rc Rn hLend
     (Perennial.EtcdGrove.etcd_dist.Skel.selGLaw_exists (fun g => bootSeal g (W64 0)))
     (fun {_ _ _ cl lw _ _} => srvBeHookedAny_ofTMR (hClaim cl lw))
+
+/-- I-L, I-B. (`#92 7699580112`) **Concrete fresh `freshRtMeta` + `ciSavedFresh` + `savedHookQ` + `bootSeal`
+fresh core, linked**: specializes `NewServer.wp_specFreshKSavedGuarded` to
+`TMs := fun cl lw π γB P _ _ => freshRtMeta cl none lw π γB P (IrB γB) (QB γB)` via `freshRtMeta_claimLaw_none`. -/
+theorem NewServer.wp_specFreshKFreshRt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (L : GooseLocalGS GF) (R : Perennial.EtcdGrove.etcd_dist.Skel.ImgR GF)
+    (q : Qp)
+    (IrB : backend.BNames → IProp GF := fun _ => iprop(True))
+    (QB : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    {qo : Option Qp} {Ho : ApplyNames → Perennial.EtcdGrove.etcd_dist.Skel.FreshBackendHo GF}
+    (MSo : Option (Cluster → ApplyNames → IProp GF) :=
+      some (fun cl γA => iprop(∀ tag : Option Nat, srvMetaSnap cl γA (etcd_dist.Skel.rtMeta cl tag))))
+    (hBoot : Perennial.EtcdGrove.etcd_dist.Skel.bootFreshK.law R L true qo Ho
+      (TMs := fun cl lw π γB P _ _ => etcd_dist.Skel.freshRtMeta cl none lw π γB P (IrB γB) (QB γB))
+      (CIP := fun cl g lw γA _ _ => etcd_dist.Skel.ciSavedFresh g lw cl γA)
+      (MSo := MSo)
+      (SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g)))
+    (SdL : GooseLocalGS GF → GName → w64 → IProp GF) (Rc : GooseLocalGS GF → GName → GName → IProp GF)
+    (Rn : GooseLocalGS GF → GName → GName → WalNamesK GF → WalH GF → IProp GF)
+    (hLend : Perennial.EtcdGrove.etcd_dist.Skel.codeR_lend.law R SdL Rc Rn L) :
+    Perennial.EtcdGrove.etcd_dist.Skel.NewServer.specFreshK R SdL Rc Rn L qo Ho
+      (TMs := fun cl lw π γB P _ _ => etcd_dist.Skel.freshRtMeta cl none lw π γB P (IrB γB) (QB γB))
+      (HkS := savedHookQ q)
+      (CIP := fun cl g lw γA _ _ => etcd_dist.Skel.ciSavedFresh g lw cl γA)
+      (MSo := MSo)
+      (SelG := fun k => iprop(∃ g : GName, bootSeal g (W64 0) ∗ k g)) :=
+  NewServer.wp_specFreshKSavedGuarded L R q
+    (fun cl lw π γB P _ _ => etcd_dist.Skel.freshRtMeta cl none lw π γB P (IrB γB) (QB γB))
+    (etcd_dist.Skel.freshRtMeta_claimLaw_none IrB QB) MSo hBoot SdL Rc Rn hLend
 
 end linked
 

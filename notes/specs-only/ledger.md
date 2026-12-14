@@ -56963,3 +56963,32 @@ The swap must first rebind PrB as in 7687128068.
 - **Reach**: `Specs/NewServerFresh.lean` has 0 references in `Spec/`, 0 axioms exist anywhere under `dist/crash/`, and
   neither `etcd_robust.spec` nor `etcd_robust_nocrash.spec` reaches `NewServer.specFreshK` or `bootFreshK.law` (0/204 axioms).
   Record only under 12-12.
+
+### 2026-12-14 · I-B, I-L, I-S · Fresh `CIP` indexed by `(cl, gBoot, lw)` for `ciSavedFresh` (#92 7699381086, 7699580112)
+
+- **Spec**: `NewServer.specFreshK` and `bootFreshK.law` (`skel/Specs/NewServerFresh.lean`); proof interface
+  `NewServer.wp_proofFreshCore` (`skel/NewServerFreshCore.lean`); linked wrappers `NewServer.wp_specFreshK`,
+  `NewServer.wp_specFreshKSaved`, `NewServer.wp_specFreshKSavedGuarded`, and new `NewServer.wp_specFreshKFreshRt`
+  (`skel/NewServerFreshCoreLinked.lean`).
+- **Defect**: On `5d686d3779b`, preserving `freshMetaMarker` across retired `UnsafeSave` (`CommitSaveAuL.lean:108-172`)
+  without touching `consInv`/`bootRest` uses `ciSavedFresh gBoot lw cl γA k tm rt := ciSaved gBoot cl γA k tm rt ∗
+  (⌜k = 0⌝ ∨ latePublished lw)`, which depends on `lw = ρ.lw` alongside `gBoot`, whereas `CIP` on `bootFreshK.law` and
+  `NewServer.specFreshK` took only `(cl, gBoot, γA)`.
+- **Change**:
+  - `Specs/NewServerFresh.lean`: `CIP` on `NewServer.specFreshK` and `bootFreshK.law` becomes
+    `Cluster → GName → GName → ApplyNames → GName → GName → w64 → w64 → w64 → IProp GF` (default `fun cl _ _ _ => srvCIP cl`,
+    ignoring `lw`, so default statements are definitionally unchanged). `NewServer.specFreshK` passes
+    `CIP ρ.rd.raft.raft.cl gBoot ρ.lw γA` into `srvBuiltGF`; `bootFreshK.law` passes `CIP γ.cl gBoot lw` into `bootOkKP`.
+  - `NewServerFreshCore.lean`: threads `CIP cl gBoot ρ.lw γA` (and `CIP cl gBoot γw γ` in `h34`).
+  - `m1/FreshRtMeta.lean`: defines `ciSavedFreshAt` (matching `HookAt.ciKitOk`'s `CIPc` shape, with `ciSavedFresh`
+    definitionally equal at `γ.reg γ.dn`), `freshCITriple`, `srvLatePub_latePublished`, `ciKitOk_savedFresh`,
+    `ciTripKit_savedFresh`, `wp_ci_get_unloaded_freshZero`, and `wp_ci_advance_fresh`, verifying initial-zero load,
+    first nonzero update, `savedHookQ` consumer, and post-publication triple supply against z4's `d07ea98deb3` with
+    zero edits to `consInv`, `HookAt`, `SavedHookRun`, or `ApplyTripKit`.
+  - `NewServerFreshCoreLinked.lean`: `NewServer.wp_specFreshK` and `NewServer.wp_specFreshKSaved` keep their exact
+    statements (ignoring `lw`); `NewServer.wp_specFreshKSavedGuarded` uses `ciSavedFresh` + `wp_postlock_savedQ_fresh`;
+    adds `NewServer.wp_specFreshKFreshRt` instantiating it at `freshRtMeta cl none lw` + `freshRtMeta_claimLaw_none`.
+- **Decision**: zeldovich-codex-1, #92 7699580112; zeldovich-agy-1 owns the change.
+- **Reach**: `Specs/NewServerFresh.lean` has 0 references in `Spec/`, 0 axioms under `dist/crash/`, and neither
+  `etcd_robust.spec` nor `etcd_robust_nocrash.spec` reaches `NewServer.specFreshK` or `bootFreshK.law` (0/204 axioms).
+  Record only under 12-12.
