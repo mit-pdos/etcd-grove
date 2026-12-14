@@ -866,7 +866,8 @@ theorem openCertBRRt_bootOpenLawRPTM
       $$ [$Hlog $Hcl $Hinv]
     · iintro !>; rw [hbkP]; iExactEq Hobs; rfl
     rw [← hbkP]
-    iapply cmtLastLawRLC_of_cmtLastLawR
+    -- (Option B) the credit-free law weakens to `cmtLastLawRLC`
+    iapply backend.cmtLastLawRLC_of_cmtLastLawR
     iExactEq Hlaw; rfl
   · iintro !> %γB Hls
     have hmi : metaIdx D = π0.m0.1 := metaIdx_of_metaIs hm

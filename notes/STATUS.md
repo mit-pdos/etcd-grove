@@ -16,7 +16,7 @@ The replay repair landed at `2c47b4340a9b`. The VM built all 22,932 jobs.
 The global trust check matched 502 axioms and zero sorries. All 51
 collections matched, including the MVCC workload after sharing the metadata readers. [Snapshot proof and regression](snapguard-removal-plan.md).
 
-**Last updated:** 2026-12-14 (**#92 Normal entries** on `live388-codex1/2026-12-14`, WIP). Fresh and restart normal-entry proofs now use the combined writer and the installed claim rows. The fresh entry triple supplies publication for the claim update. Checked both linked specializations and the fresh pre-save and post-lock hooks on a VM overlay. Membership, the batch caller and the combined build remain open.; 2026-12-14 (**#92 Normal compaction** on `live366-codex1/2026-12-14`, WIP). The generic server proof now calls the compaction handler with the actual channel and uses its private intermediate assertion. The ordinary and linked specializations check given their other link operations. KV close, skips and both claim families checked separately. Supplying the remaining operations at the live family and checking the combined tree remain open.; 2026-12-14 (**#92 Linked writer** on `live359-codex1/2026-12-14`, WIP). Compaction and lease-primary closes now borrow the last-write share in the live lock, including the actual rtMeta layout. The ordinary token proof needs only that the current request takes no compaction loan. Both ordinary server proofs and the isolated writer proofs checked. The linked Apply caller and combined build remain open.; 2026-12-14 (**#92 Apply and writer closes** on `live358-codex1/2026-12-14`, WIP). The server Apply windows take the supplied channel. The lease-primary close gets the rebuilt metadata. The cluster and membership closes advance the last-write shares together. Both server proofs at the ordinary channel and both linked close lemmas check with the standard three axioms. Connecting the linked caller and combined build remain open.; 2026-12-14 (**#92 Compact entry evidence** on `live339-codex1/2026-12-14`, WIP). The linked hook producer derives the log, rest image and revision equalities from the decoded entry and KV invariant. Checked in isolation with the standard three axioms. Server caller and combined build pending.; 2026-12-14 (**#84, #92 compaction** on `live326-codex1/2026-12-14`, WIP). `KChan.loan` chooses the actual revision share. `crContractBkToks` gives Apply the linked Compact contract with a private hook predicate. Apply, dispatch and both token cases checked in isolation. The generic server caller and combined build remain open.; 2026-12-14 (**#92 revision readers** on `live321-codex1/2026-12-14`, WIP). Snapshot send and shutdown compare the revision at the held share. The lease-primary token proof rules out compaction. Isolated checks use the standard three axioms. The generic compaction caller is outstanding.; 2026-12-14 (**#92 restart publication** on `live310-codex1/2026-12-14`, WIP). `restartPrePubInv_crPublish` exchanges the pinned startup shares for the live writer and timer handles. `restartPrePubInv_access` selects the proof before demanding startup index equality. Checked separately on the writer and restart overlays. The actual commit credit, phase-specific inputs and run integration remain open.; 2026-12-14 (**#92 saved batch** on `live304-codex1/2026-12-14`, WIP). `selectedBatchSaved` supplies both writer arguments using the positive length bound from the actual write. The isolated check matches all 41 axioms of `selectedBatchWQ`. The timer and run integrations remain open.; 2026-12-14 (**#84 and #92 compaction hook** on `live289-codex1/2026-12-14`, WIP). Apply now carries the installed writer’s hook through `bkToks` and `kvOwnPre` to dispatch. `cmpOwn_srv` selects the eighth for srvPr and `cmpOwn_plain` retains the ordinary quarter. The isolated server-to-method check matches the original 11 axioms. The real applyEntryNormal, startup, snapshot and shutdown callers still need integration.
+**Last updated:** 2026-12-14 (**#92 Stage 1 snapshot replacement** on `live477-codex1/2026-12-14`, WIP). Ordinary entries and the timer can now share the flag that rules out a loan to Restore. The selected install receipt proves retirement before SetBackend, and the matching timer ticket returns the flag half for the swap and the MVCC quarter for Restore. The selected walk still needs to use these proofs at open, swap, restore and publication.; 2026-12-14 (**#92 Stage 1 guarded backend** on `live433-codex1/2026-12-14`, WIP). Proved guarded backend creation, open and snapshot recovery with the held writer at the hook and its released form at the lock. Both snapshot send and both shutdown paths now supply the claim-key fact needed for fresh freeze. On `live446-codex1/2026-12-14`, both fresh freeze laws are proved and supplied to the batch. The selected restart caller and observer transfer on snapshot replacement remain open.; 2026-12-14 (**#92 Stage 1 batch callers** on `live425-codex1/2026-12-14`, WIP). The fresh and restart batches now use the installed normal and membership proofs. Both establish the snapshot observations. Restart proves both freeze laws given a monotone index resource. Fresh still takes the two freeze laws. Supplying the live observer and removal resources across backend replacement and shutdown remains open.; 2026-12-14 (**#92 Installed writer** on `live406-codex1/2026-12-14`, WIP). The channel and backend observer survive applyAll and one scheduler batch. The merge with proving-2 supplies membership operations for the combined writer. VM checks cover the generic calls and concrete operations separately. Stage 1 selection, the actual scheduler across backend replacement and retirement, and startup integration remain open.; 2026-12-14 (**#92 Apply loop** on `live397-codex1/2026-12-14`, WIP). The apply and applyEntries proofs now pass the installed channel through normal entries, replay, membership and write-token borrowing. Both loops and ordinary callers check on a VM overlay. The outer applyAll proof, deployment restriction and membership integration remain open.; 2026-12-14 (**#92 Normal entries** on `live388-codex1/2026-12-14`, WIP). Fresh and restart normal-entry proofs now use the combined writer and the installed claim rows. The fresh entry triple supplies publication for the claim update. Checked both linked specializations and the fresh pre-save and post-lock hooks on a VM overlay. Membership, the batch caller and the combined build remain open.; 2026-12-14 (**#92 Normal compaction** on `live366-codex1/2026-12-14`, WIP). The generic server proof now calls the compaction handler with the actual channel and uses its private intermediate assertion. The ordinary and linked specializations check given their other link operations. KV close, skips and both claim families checked separately. Supplying the remaining operations at the live family and checking the combined tree remain open.; 2026-12-14 (**#92 Linked writer** on `live359-codex1/2026-12-14`, WIP). Compaction and lease-primary closes now borrow the last-write share in the live lock, including the actual rtMeta layout. The ordinary token proof needs only that the current request takes no compaction loan. Both ordinary server proofs and the isolated writer proofs checked. The linked Apply caller and combined build remain open.; 2026-12-14 (**#92 Apply and writer closes** on `live358-codex1/2026-12-14`, WIP). The server Apply windows take the supplied channel. The lease-primary close gets the rebuilt metadata. The cluster and membership closes advance the last-write shares together. Both server proofs at the ordinary channel and both linked close lemmas check with the standard three axioms. Connecting the linked caller and combined build remain open.; 2026-12-14 (**#92 Compact entry evidence** on `live339-codex1/2026-12-14`, WIP). The linked hook producer derives the log, rest image and revision equalities from the decoded entry and KV invariant. Checked in isolation with the standard three axioms. Server caller and combined build pending.
 This file is where the port is now: a summary checked against the repository, then the
 sections that still describe the current design or state, by area. Its history -- the
 sections of states since superseded, stage-by-stage logs of finished tracks, the full "Last
@@ -6667,6 +6667,76 @@ lock that both `lean-check` and `etc/timed-build.py`/`lake build` respect (Lake 
 own), so that the server's rebuild waits for the build or vice versa; or have `lean-check` detect
 a running `lake build` in the worktree and refuse (or only elaborate against the `.olean`s as
 they are, reporting the stale imports instead of rebuilding them).
+
+## Build performance (2026-12-14, branch `perf/2026-12-14`)
+
+Off lean `ed7284d32ed` (12-13's run landed). Targets from 12-13's build: the generated initializers (`etc/gen-init.py`,
+untrusted plumbing) and 12-13's lead in Vr. Three remedies:
+
+- **Rabia `message.Init`** (112s user): 90s was the `wp_auto` after `wp_slice_literal` on the 451-byte gogo file
+  descriptor, stepping the array literal's `ArraySet` chain one byte at a time. Now through
+  `EtcdGrove.wp_slice_literal_size` (the generator's `pre`; a copy of the lemma Perennial's `strconv` initializer
+  keeps private): with the size a numeral, `wp_pures` steps the literal in one step. 112s -> 31s. A scan of every
+  translation for slice literals of 40 or more elements found no other long one (51 in etcdserverpb's init, 40 in
+  textproto's, both cheap). Perennial could export its lemma (a proposal, not filed).
+- **`linter.unusedVariables false` in every generated init**: the linter walked the whole generated proof (rpctypes
+  `InitLinked`: 22.6s of 196s). rpctypes 163s -> 144s, v3rpc's `InitLinked` 73s -> 55s.
+- **Vr `ipv4port.FromHostPort`** (69s): `oct_fail` searched its five disjuncts in one order, each wrong one a failing
+  `word`; traced per call site, each site now passes all five with its own first (`oct_fail using t`). 69s -> 45s.
+
+Cold timed builds on the VM (`etc/timed-build.py`, 40 jobs, artifact cache off, `lake clean`), base then branch:
+wall 36m54s -> 36m50s, CPU 20h39m -> 20h51m; the 722 touched modules 1378s -> 1239s user, the untouched 1.0% more
+in the second build (the VM), so about -150s of user CPU a build from the branch; the wall follows the total CPU
+(40 slots busy). Fingerprint identical (149530 lines); `tcb-report --check` and the collections pass (gates).
+
+Findings, not changed:
+- rpctypes `InitLinked` (144s) is still the slowest generated module: ~1700 tactic steps of 40-450ms each in a
+  context of up to ~400 hypotheses (128 `wp_GlobalAlloc`s at 0.35-0.45s each over the whole initializer's term),
+  22s of kernel, 21s of `processPreDef`/sharing, and one `iframe #` of 10s at the end (`rpctypesInit`'s
+  conjuncts against every persistent hypothesis). A restructure of the generated proof, not a tweak.
+- `InternalRaftRequest.PbModelDecodeField` (233s user): its time is spread over hundreds of small steps (none over
+  300ms below the 52 field cases); 12-13's `word`/`omega` remedies do not apply directly.
+- `trace.profiler` with a 20ms threshold on an 1800-line proof did not finish in 15 minutes: profile at 100ms or
+  more, and keep outputs outside the vmlake sync dir (the next sync deletes untracked files absent locally).
+
+## Build performance (2026-12-13, branch `perf/2026-12-13`)
+
+Off lean `878acde9a6`. One remedy in 68 codec proofs (`*.PbModelAppend`, `*.PbModelSize` of etcdserverpb,
+membershippb, mvccpb, wrapperspb, QuePaxa) and SwiftPaxos `RecSyncProof`: `word` only where it can close the
+goal. Found by a scratch timer (not committed): a copy of a module with every `word` replaced by a wrapper that
+logs each call's time, outcome and (on success) the hypotheses its proof term uses, run over 145 modules on the
+VM. `word` that fails runs every alternative (`bv_normalize` included): 0.3-1.9s a call.
+
+- **Always failing, dropped:** `InternalRaftRequest.PbModelAppend`'s second `all_goals first | (exfalso; word)
+  | skip` per field (64 calls, 81s; 12-12 had cleared the first); the `first | (have _g : x.length ≠ 0 :=
+  (by word); …) | exact …0…` of the empty-string branches of 26 `*.PbModelSize` proofs (59 `first`s), now
+  their second alternative.
+- **Failing on one goal of each pair:** after `wp_if_destruct`, `all_goals first | (exfalso; word) | skip` (or
+  `| (try wp_auto)`) closed the same goal of the pair at every elaboration and failed on the other (QuePaxa
+  `ProposerMessage`: 32 calls, 30s); the `(exfalso; …)` now runs on that goal only (`rotate_left; · …` or
+  `· …`; `on_goal` is Batteries', not imported there): 72 sites in 38 files.
+- **Over the hypotheses it needs:** where it succeeds, `clear_props_except [...]` or the new
+  `clear_props_except? [...]` (`Proof/github_com/mit_pdos/etcd_grove/ClearPropsLenient.lean`: keeps those of
+  the listed names that are in the context, for a step elaborated in several contexts under different names).
+
+Paired one-file runs on the VM (base and branch side by side, user CPU, two rounds; in the commit messages):
+`InternalRaftRequest.PbModelAppend` 287 -> 201s and 394 -> 297s, QuePaxa `ProposerMessage.PbModelAppend` 159
+-> 113s, the 49 files of the last batch 1012 -> 813s; about -330s of user CPU a round in all. Cold timed builds
+on the VM (`etc/timed-build.py`, 40 jobs, artifact cache off, root and packages cleaned), base then branch, on
+a quiet VM (system CPU 2.4h, against 43.7h at load 110-330 on 12-12): wall 43m29s -> 35m04s, CPU 24h44m ->
+19h35m (user 22.3h -> 17.6h). The modules the branch does not touch took 20.7% less user CPU in the second
+build, so most of that is the VM; the 69 touched modules went 1951 -> 1025s, about 520s below what the
+untouched modules' ratio predicts. Fingerprint identical (148564 lines: 313 axioms, 140605 definitions, 9083
+roots); `tcb-report --check` and all 88 collections pass.
+
+Findings, not changed:
+- `rpctypes.InitLinked` (207-256s user, third slowest of this repository) is generated by `etc/gen-init.py`
+  (out of reach of a proof-only change): its 70 `wp_GlobalAlloc` steps and the long `mem_tac` lists; a
+  generator change is a proposal.
+- Vr `ipv4port.FromHostPort`: 27s of failing `word` inside the `oct_fail` macro's disjunct search
+  (`first | (left; left; word) | …`); swapping a `first | (exfalso; word) | assumption` measured no gain.
+- On a quiet VM a cold build is 43.5 minutes; its critical path is 10m41s of compiling and 32m47s waiting
+  for a job slot (all 40 busy), so the wall time follows the total CPU.
 
 ## Build performance (2026-12-12, branch `perf/2026-12-12`)
 

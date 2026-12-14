@@ -103,9 +103,9 @@ theorem writerCluster_close (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : 
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-        applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+        applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       (srvPr γr k0 γ.ph.ls) membership.clusterBkts rs.bk (apply.restAfter rq true rs).bk := by
   intro rs
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
@@ -175,14 +175,14 @@ theorem writerCluster_pre (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : Re
     let rs := apply.restLeasesWith f ids
       (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))
     let Pre : IProp GF := iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-      applyBackend γ ci b ∗ lendHalf γw false ∗
+      applyBackend γ ci b ∗ lendRead γw false ∗
       ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
         uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
       □ srvCITriple0 γr.raft.raft.cl m.index m.term rt ∗ unbumpWit γw)
     let Q : IProp GF := iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
-      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
     let Post : IProp GF := iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗
-      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
     let Pr := srvPr (GF := GF) γr k0 γ.ph.ls
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ∗
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ∗
@@ -194,8 +194,8 @@ theorem writerCluster_pre (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : Re
           backend.rbCloseS B.γB (E.Pk B) Q Post Pr membership.clusterBkts rs.bk (apply.restAfter rq true rs).bk) := by
   intro rs Pre Q Post Pr
   let Lk := writerLink (srvLink (GF := GF) γr.raft.raft γw) γr k0 γil
-  have hread : ∀ nm : SrvLate, latePub γw nm ∗ lendHalf γw false ∗ consLk γ Lk st ⊢
-      lendHalf γw false ∗ consLk γ Lk st ∗ monoNatLbOwn nm.γp (uint.nat st.p) := by
+  have hread : ∀ nm : SrvLate, latePub γw nm ∗ lendRead γw false ∗ consLk γ Lk st ⊢
+      lendRead γw false ∗ consLk γ Lk st ∗ monoNatLbOwn nm.γp (uint.nat st.p) := by
     intro nm
     iintro ⟨#Hp, Hlh, HL⟩
     icases writerLink_opened γ γr γw k0 γil st nm $$ [$Hp $HL] with ⟨HL, Hil⟩

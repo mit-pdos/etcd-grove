@@ -92,7 +92,7 @@ def snapHookLawK (cl : Cluster) (CIP : GName → GName → w64 → w64 → w64 �
     (P : backend.BParams),
     lkMoveK γ Lk iprop(True) →
     (∀ (st : ApplyState) (i : w64), st.pending = false →
-      lendHalf γw false ∗ consLk γ Lk st ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { st with k := i, pending := true })) →
+      lendRead γw false ∗ consLk γ Lk st ⊢ |==> (lendRead γw false ∗ consLk γ Lk { st with k := i, pending := true })) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerCI s γ ci cl TRow.triv Lk CIP }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook")) (Val #()))

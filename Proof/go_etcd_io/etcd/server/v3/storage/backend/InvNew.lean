@@ -275,15 +275,16 @@ theorem newPostKMIn_to_KM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp
 invariant: bbolt's crash record of the new database `γd`, file `i0`, at `(D, D)`, with the client's payload,
 from `Open`'s commit point (where its update allocates this invariant, inside `Open.spec`'s `COMM` at the holder `inv`) until
 `New` moves both into its commit invariant (`cmt_alloc_crash`); then the handoff's token `gh` with the forward link
-to that commit invariant (`cmtInvKc` at some `γ` with `γ.db = γd`). (B4-R route R, 2026-12-05) Or the crashed side
+to that commit invariant (`cmtInvKcH` at some `γ` with `γ.db = γd`). Recovery needs the last durable
+record independently of the hook predicate, so this link hides `Pkh` together with `Hk` and `Pr`. (B4-R route R, 2026-12-05) Or the crashed side
 `crashed ∗ token γt`, where the generation's crash handler (`bkRecAt_crash`) closes it after taking the record. So
 the record is never in a local frame, and from the commit point on a crash finds it through this invariant. -/
 def recInv (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (gh : GName) (P : BParams)
     (W Pk : BNames → IProp GF) (IC : Data → Data → IProp GF) (Out : Data → IProp GF) (gic gout γt : GName) : IProp GF :=
   inv (bN.@"rec") iprop((dbCrashKeep γd i0 D D ∗ KB D D) ∨
     -- (backend-il item (i), ledger 2026-12-12) at the opener's `Hk` and `Pr`, whatever they are
-    (ghostVar gh 1 () ∗ ∃ (γ : BNames) (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF),
-      ⌜γ.db = γd⌝ ∗ cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt Hk Pr) ∨
+    (ghostVar gh 1 () ∗ ∃ (γ : BNames) (Hk : Data → IProp GF) (Pr : GMap GoString BktData → IProp GF)
+        (Pkh : IProp GF), ⌜γ.db = γd⌝ ∗ cmtInvKcH γ P (W γ) (Pk γ) Pkh Pr i0 KB IC Out gic gout γt Hk) ∨
     (crashed ∗ token γt))
 
 instance recInv_persistent (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
@@ -319,7 +320,7 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
   iunfold recInv at Hri
   iinv Hri with Hb Hclose
   imod lc_fupd_elim_later $$ Hlc1 Hb with Hb
-  icases Hb with (⟨Hrec, HK⟩ | ⟨Hgh, %γ, %Hkx, %Prx, %hγ, #Hinv⟩ | ⟨-, Ht⟩)
+  icases Hb with (⟨Hrec, HK⟩ | ⟨Hgh, %γ, %Hkx, %Prx, %Pkh, %hγ, #Hinv⟩ | ⟨-, Ht⟩)
   · imod Hclose $$ [Htok] with -
     · inext; iright; iright; iframe Hcr Htok
     imodintro
@@ -327,8 +328,8 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
     iexists γd, D, D
     iframe Hrec HK
   · imod Hclose $$ [Hgh] with -
-    · inext; iright; ileft; iframe Hgh; iexists γ, Hkx, Prx; iframe Hinv; ipureintro; exact hγ
-    iunfold cmtInvKc at Hinv
+    · inext; iright; ileft; iframe Hgh; iexists γ, Hkx, Prx, Pkh; iframe Hinv; ipureintro; exact hγ
+    iunfold cmtInvKcH at Hinv
     icases Hinv with ⟨-, -, -, -, -, -, #HlastInv⟩
     iunfold cmtInvLastR at HlastInv
     icases HlastInv with ⟨%Last, %htLast, -, #Hci⟩
@@ -622,6 +623,16 @@ def newOutM (path : GoString) (γ : BNames) (P : BParams) (W Pk : BNames → IPr
   match md with
   | .plain => iprop(bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ dbOpts γ.db))
   | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKc γ P (W γ) (Pk γ) i0 KB IC Out gic gout γt (Hk γ) (Pr γ) ∗
+      (∃ oc, Qo (oc, i0)) ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b))
+
+/-- A successful open retains the exact post-hook predicate in crash mode. -/
+def newOutMH (path : GoString) (γ : BNames) (P : BParams) (W Pk Pkh : BNames → IProp GF) (noFsync : Bool)
+    (Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (i0 : Fs.Ino) (md : BModeF HasLC.hasLC GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF := fun _ _ => iprop(True))
+    (Hk : BNames → Data → IProp GF := fun _ _ => iprop(True)) : IProp GF :=
+  match md with
+  | .plain => iprop(bPath γ.db path ∗ (⌜noFsync = false⌝ -∗ dbOpts γ.db))
+  | .crash KB IC Out gic gout γt _ _ => iprop(cmtInvKcH γ P (W γ) (Pk γ) (Pkh γ) (Pr γ) i0 KB IC Out gic gout γt (Hk γ) ∗
       (∃ oc, Qo (oc, i0)) ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF path j b))
 
 /-- The constructor's post with the payment rights kept is `newPost`. -/

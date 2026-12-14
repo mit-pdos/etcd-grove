@@ -160,11 +160,11 @@ theorem srvNxT_entry_atQ (q : Qp) (γ : ApplyNames) (st : ApplyState) (γr : Rea
     (A : List EntryModel) (m : EntryModel)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
     (hlt : uint.Z st.p < uint.Z m.index) (Lk : TLink GF)
-    (hread : ∀ nm : SrvLate, latePub γw nm ∗ lendHalf γw false ∗ consLk γ Lk st ⊢
-      lendHalf γw false ∗ consLk γ Lk st ∗ monoNatLbOwn nm.γp (uint.nat st.p)) :
+    (hread : ∀ nm : SrvLate, latePub γw nm ∗ lendRead γw false ∗ consLk γ Lk st ⊢
+      lendRead γw false ∗ consLk γ Lk st ∗ monoNatLbOwn nm.γp (uint.nat st.p)) :
     inv applyN (consInv (GF := GF) γ TRow.triv Lk) ⊢ srvLatePub γw γr E -∗
-      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThreadQ γ q st ={⊤}=∗
-      lendHalf γw false ∗ applyThreadQ γ q st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
+      srvRLogLb γr.raft (A ++ [m]) -∗ lendRead γw false -∗ applyThreadQ γ q st ={⊤}=∗
+      lendRead γw false ∗ applyThreadQ γ q st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
   have hn : uint.nat γr.raft.ai0 + (A ++ [m]).length - 1 = uint.nat st.p := by
     have hZ : uint.Z st.p = uint.Z γr.raft.ai0 + A.length := by rw [hi] at hlt hlen; word
     have e1 : ((uint.nat γr.raft.ai0 : Nat) : Int) = uint.Z γr.raft.ai0 := by word
@@ -216,8 +216,8 @@ theorem srvNxT_entryQ (q : Qp) (γ : ApplyNames) (st : ApplyState) (γr : ReadNa
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
     (hlt : uint.Z st.p < uint.Z m.index) :
     inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
-      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThreadQ γ q st ={⊤}=∗
-      lendHalf γw false ∗ applyThreadQ γ q st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
+      srvRLogLb γr.raft (A ++ [m]) -∗ lendRead γw false -∗ applyThreadQ γ q st ={⊤}=∗
+      lendRead γw false ∗ applyThreadQ γ q st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
   exact srvNxT_entry_atQ q γ st γr γw E A m hlen hi hlt (srvLink γr.raft.raft γw)
     (srvLink_lb γ γr.raft.raft γw st)
 
@@ -233,13 +233,13 @@ theorem hookClose_srvQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γ
     inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗
       (hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
         unbumpWit γw) -∗
       ∃ x : (srvApi.srvChan γ γw).X, (srvApi.srvChan (GF := GF) γ γw).I x ∗
         ((((srvApi.srvChan γ γw).I x ∗ ⌜apply.closeOk c rq log lg T X log⌝) ∨ ∃ pend,
           (srvApi.srvChan γ γw).O pend x ∗ ⌜apply.closeOk c rq log lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗
         batchLockInv γ TM ∗ (applyThreadQ γ q ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
-          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)) := by
+          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)) := by
   obtain ⟨-, hi, hlt, -, -⟩ := hpre
   have hk : uint.Z ({ st with k := m.index, pending := true } : ApplyState).k =
       uint.Z ({ st with k := m.index, pending := true } : ApplyState).p + 1 := by
@@ -290,11 +290,11 @@ theorem srvNxT_entry_atOpt (qo : Option Qp) (γ : ApplyNames) (st : ApplyState) 
     (A : List EntryModel) (m : EntryModel)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
     (hlt : uint.Z st.p < uint.Z m.index) (Lk : TLink GF)
-    (hread : ∀ nm : SrvLate, latePub γw nm ∗ lendHalf γw false ∗ consLk γ Lk st ⊢
-      lendHalf γw false ∗ consLk γ Lk st ∗ monoNatLbOwn nm.γp (uint.nat st.p)) :
+    (hread : ∀ nm : SrvLate, latePub γw nm ∗ lendRead γw false ∗ consLk γ Lk st ⊢
+      lendRead γw false ∗ consLk γ Lk st ∗ monoNatLbOwn nm.γp (uint.nat st.p)) :
     inv applyN (consInv (GF := GF) γ TRow.triv Lk) ⊢ srvLatePub γw γr E -∗
-      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThreadOpt γ qo st ={⊤}=∗
-      lendHalf γw false ∗ applyThreadOpt γ qo st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
+      srvRLogLb γr.raft (A ++ [m]) -∗ lendRead γw false -∗ applyThreadOpt γ qo st ={⊤}=∗
+      lendRead γw false ∗ applyThreadOpt γ qo st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
   simp only [applyThreadOpt_eq_Q]
   exact srvNxT_entry_atQ (qo.getD (1 : Qp).half) γ st γr γw E A m hlen hi hlt Lk hread
 
@@ -304,8 +304,8 @@ theorem srvNxT_entryOpt (qo : Option Qp) (γ : ApplyNames) (st : ApplyState) (γ
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
     (hlt : uint.Z st.p < uint.Z m.index) :
     inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
-      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThreadOpt γ qo st ={⊤}=∗
-      lendHalf γw false ∗ applyThreadOpt γ qo st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
+      srvRLogLb γr.raft (A ++ [m]) -∗ lendRead γw false -∗ applyThreadOpt γ qo st ={⊤}=∗
+      lendRead γw false ∗ applyThreadOpt γ qo st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
   simp only [applyThreadOpt_eq_Q]
   exact srvNxT_entryQ (qo.getD (1 : Qp).half) γ st γr γw E A m hlen hi hlt
 
@@ -321,13 +321,13 @@ theorem hookClose_srvOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IPr
     inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗
       (hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
         unbumpWit γw) -∗
       ∃ x : (srvApi.srvChan γ γw).X, (srvApi.srvChan (GF := GF) γ γw).I x ∗
         ((((srvApi.srvChan γ γw).I x ∗ ⌜apply.closeOk c rq log lg T X log⌝) ∨ ∃ pend,
           (srvApi.srvChan γ γw).O pend x ∗ ⌜apply.closeOk c rq log lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗
         batchLockInv γ TM ∗ (applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
-          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)) := by
+          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)) := by
   simp only [applyThreadOpt_eq_Q]
   exact hookClose_srvQ (qo.getD (1 : Qp).half) γ TM γr γw E A m st ci b rt hlen hpre hid hcl
 

@@ -73,8 +73,8 @@ theorem skip_nodata_writer (γil : GName) (γ : ApplyNames) (s : ApplyState) (i 
 `srvLink_lb`): `srvNxT_entry_at`'s `hread` (as in `writerCluster_pre`). -/
 theorem writerLink_lbRead (γil : GName) (γ : ApplyNames) (γr : ReadNames) (γw : GName) (k0 : Nat) (st : ApplyState)
     (nm : SrvLate) :
-    latePub γw nm ∗ lendHalf γw false ∗ consLk γ (writerLink (srvLink (GF := GF) γr.raft.raft γw) γr k0 γil) st ⊢
-      lendHalf γw false ∗ consLk γ (writerLink (srvLink γr.raft.raft γw) γr k0 γil) st ∗
+    latePub γw nm ∗ lendRead γw false ∗ consLk γ (writerLink (srvLink (GF := GF) γr.raft.raft γw) γr k0 γil) st ⊢
+      lendRead γw false ∗ consLk γ (writerLink (srvLink γr.raft.raft γw) γr k0 γil) st ∗
         monoNatLbOwn nm.γp (uint.nat st.p) := by
   iintro ⟨#Hp, Hlh, HL⟩
   icases writerLink_opened γ γr γw k0 γil st nm $$ [$Hp $HL] with ⟨HL, Hil⟩
@@ -96,18 +96,18 @@ theorem lpPut_writerOpt (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γ
     (hpA : uint.Z γr.raft.ai0 + A.length = uint.Z st.p)
     (hcS : kvClaim γr.kv (A ++ [m]) = c + W64 1) (hnw : c + W64 1 ≠ c) :
     iprop(inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ∗ srvLatePub γw γr E ∗
-      srvRLogLb γr.raft (A ++ [m])) ⊢ lendHalf γw false -∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c -∗
+      srvRLogLb γr.raft (A ++ [m])) ⊢ lendRead γw false -∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c -∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c -∗
       applyThreadOpt γ qo { st with k := m.index, pending := true } ={⊤}=∗
-      lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
+      lendRead γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1) ∗
       applyThreadOpt γ qo { st with k := m.index, pending := true } := by
   iintro ⟨#Hinv, #Hp, #Hb⟩ Hl H1 H2 Hst
   rw [applyThreadOpt_eq_Q]
   imod (consInv_keepQ γ (qo.getD (1 : Qp).half) { st with k := m.index, pending := true } (writerLink (srvLink γr.raft.raft γw) γr k0 γil)
-    iprop(lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c ∗
+    iprop(lendRead γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) c ∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) c ∗ srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]))
-    iprop(lendHalf γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
+    iprop(lendRead γw false ∗ dghostVar γ.ph.ck (DFrac.own (1 : Qp).half) (c + W64 1) ∗
       dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (c + W64 1)) (by
       iintro ⟨⟨Hl, H1, H2, #Hp, #Hb⟩, HL, Hrel⟩
       ihave #Hq := Hp
@@ -323,7 +323,7 @@ theorem writerEntryOpsBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF :
     rw [hbk] at hc
     iapply skip_done_writerOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid (batchMeta_nonNormal γr.kv A m ht)
       (ilModel_rejected γr γr.raft.raft.boot.length A m cm ht hd hc) $$ Hinv Hp Hlb Hst
-  close γ TM γr γw E k0 A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hc0 := by
+  close γ TM γr γw E k0 A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hc0 _ := by
     iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
     ihave #HlbA := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append A [m]) $$ Hlb
     ihave %hbk1 := restModelAt_bk_inv γr k0 A hc0 $$ [$Hlog $HlbA]

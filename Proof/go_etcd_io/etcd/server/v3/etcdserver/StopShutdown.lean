@@ -728,7 +728,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- predicate (`tmFreezeLaw`, at `srvStopChans`' trivial `Pr`/`Hk`, whose freeze certificate is `srvFreezeCert_triv`)
   ihave #Hfc0 := srvFreezeCert_triv (GF := GF) B.γ d.P (fun _ => iprop(True))
   ihave #Hreq := hFz C.γr.raft.raft.cl tag hOn hSave hPut hUR hID hName hSafe TRow.triv B.γ C.ci
-    d.γB d.P (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (srvLink C.γr.raft.raft C.ρ.lw)
+    d.γB d.P (mvcc.api.mvccW d.gx) d.be bh lgh hcK (KBReal_claimHk d) hhP st hp.1.1 (srvLink C.γr.raft.raft C.ρ.lw)
     (fun _ => iprop(True)) (fun _ => iprop(True)) qo
     $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk HhkAt HB Hfc0 Hci Htp Hinv]
   · iframe #

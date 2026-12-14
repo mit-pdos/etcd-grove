@@ -540,7 +540,7 @@ def savedHook (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp
     IProp GF :=
   iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (rv : backend.RView),
     {{ batchLockInv γ TM ∗ applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
-        lendHalf γw false ∗
+        lendRead γw false ∗
         ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
           uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗
         □ srvCITriple cl i t rt ∗
@@ -548,7 +548,7 @@ def savedHook (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp
           go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }}
       (App (Val f) (Val #()))
     {{ RET #(); hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
-        ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
+        ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
         rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }})
 
 /-- I-L. Real `EtcdServer.getTxPostLockInsideApplyHook` proof at `ciSaved` and `srvCITriple`. -/
@@ -559,7 +559,7 @@ theorem wp_postlock_saved (g : GName)
     (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (Lk : TLink GF) (γw : GName)
     (hMove : lkMoveK γ Lk iprop(True))
     (hHook : ∀ (st : ApplyState) (i : w64), st.pending = false →
-      lendHalf γw false ∗ consLk γ Lk st ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { st with k := i, pending := true })) :
+      lendRead γw false ∗ consLk γ Lk st ⊢ |==> (lendRead γw false ∗ consLk γ Lk { st with k := i, pending := true })) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         savedServer g s γ ci cl TRow.triv Lk }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook"))
@@ -597,7 +597,7 @@ theorem wp_postlock_saved (g : GName)
   · have hlst : (stLoaded γ st).pending = false ∧ i = (stLoaded γ st).p + 1 := by
       unfold stLoaded; split <;> exact ⟨hp, hi⟩
     wp_apply_core (wp_ci_hookSet (Rw := TRow.triv) hS (ciSaved g cl γ) γ ci (stLoaded γ st) i t rt hlst.1
-        hlst.2 (by unfold stLoaded; split <;> exact hlt) Lk (lendHalf γw false)
+        hlst.2 (by unfold stLoaded; split <;> exact hlt) Lk (lendRead γw false)
         (hHook (stLoaded γ st) i hlst.1)) $$ [Hst Htok Hrt Hlh] [HΦ Hmt HTM Happ Hbe Hrd]
     · iframe Hcipkg Hci Hinv Hst Htok Hrt Hlh
       iright; imodintro; iapply (next_entry_saved g cl γ i t rt); iexact HP
@@ -691,7 +691,7 @@ def savedHookQ (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI
     IProp GF :=
   iprop(∀ (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (rv : backend.RView),
     {{ batchLockInv γ TM ∗ applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
-        lendHalf γw false ∗
+        lendRead γw false ∗
         ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
           uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗
         □ srvCITriple cl i t rt ∗
@@ -699,7 +699,7 @@ def savedHookQ (q : Qp) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI
           go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }}
       (App (Val f) (Val #()))
     {{ RET #(); hookDone γ TM ∗ applyThreadQ γ q { st with k := i, pending := true } ∗
-        ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
+        ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
         rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }})
 
 /-- I-L. Real `EtcdServer.getTxPostLockInsideApplyHook` proof at `ciSaved`, `applyThreadQ γ q`, and `srvCITriple`. -/
@@ -712,7 +712,7 @@ theorem wp_postlock_savedQ (g : GName) (q : Qp)
     (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (Lk : TLink GF) (γw : GName)
     (hMove : lkMoveK γ Lk iprop(True))
     (hHook : ∀ (st : ApplyState) (i : w64), st.pending = false →
-      lendHalf γw false ∗ consLk γ Lk st ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { st with k := i, pending := true })) :
+      lendRead γw false ∗ consLk γ Lk st ⊢ |==> (lendRead γw false ∗ consLk γ Lk { st with k := i, pending := true })) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         savedServer g s γ ci cl TRow.triv Lk }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook"))
@@ -750,7 +750,7 @@ theorem wp_postlock_savedQ (g : GName) (q : Qp)
   · have hlst : (stLoaded γ st).pending = false ∧ i = (stLoaded γ st).p + 1 := by
       unfold stLoaded; split <;> exact ⟨hp, hi⟩
     wp_apply_core (wp_ci_hookSetQ (Rw := TRow.triv) hS (ciSaved g cl γ) q γ ci (stLoaded γ st) i t rt hlst.1
-        hlst.2 (by unfold stLoaded; split <;> exact hlt) Lk (lendHalf γw false)
+        hlst.2 (by unfold stLoaded; split <;> exact hlt) Lk (lendRead γw false)
         (hHook (stLoaded γ st) i hlst.1)) $$ [Hst Htok Hrt Hlh] [HΦ Hmt HTM Happ Hbe Hrd]
     · iframe Hcipkg Hci Hinv Hst Htok Hrt Hlh
       iright; imodintro; iapply (next_entry_saved g cl γ i t rt); iexact HP
@@ -791,7 +791,7 @@ theorem wp_postlock_savedQ_ci (g : GName) (q : Qp)
     (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (Lk : TLink GF) (γw : GName)
     (hMove : lkMoveK γ Lk iprop(True))
     (hHook : ∀ (st : ApplyState) (i : w64), st.pending = false →
-      lendHalf γw false ∗ consLk γ Lk st ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { st with k := i, pending := true })) :
+      lendRead γw false ∗ consLk γ Lk st ⊢ |==> (lendRead γw false ∗ consLk γ Lk { st with k := i, pending := true })) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerCI s γ ci cl TRow.triv Lk (fun _ _ => ciSaved g cl γ) }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook"))

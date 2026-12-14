@@ -19,7 +19,7 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserve
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- I-L. At the exact applied prefix, borrow the writer's log and compaction
-rights, the reserved eighth of the claim, and the publishing quarter.
+rights (the compaction right at the channel's `cmpShare Ch.loan`), the apply thread's ⅜ of the claim-key ghost, and the publishing quarter.
 All four are returned unchanged at the commit mask. -/
 theorem writer_read_applied (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvccState_reachable.law (GF := GF)) (Hc : mvccImage_commitE.law (GF := GF))
@@ -47,26 +47,27 @@ theorem writer_read_applied (Hp : mvcc.api.persistent.law (GF := GF))
   icases srvApplyKVW_open E ua x $$ Happly with ⟨%p, %c, -, Hub, Hws, Hkb, Hcmp, Hclose⟩
   iunfold apply.cmpOwn at Hcmp
   icases Hcmp with ⟨Hop, Hcr⟩
-  iunfold crOwn at Hcr
+  -- (live289) the apply thread's compaction right at the channel's share (`cmpShare Ch.loan`)
+  iunfold apply.cmpRight at Hcr
   iunfold wStQ at Hws
   icases Hws with ⟨Hl, Hc2⟩
   iunfold srvRest at Hrest
   icases Hrest with ⟨Hrb, Hch⟩
   iunfold apply.claimHalf at Hch
-  icases Hch with ⟨Hcl, H38, Hck, Hok, Hle⟩
-  iunfold apply.claimPark at Hck
-  isimp only [hck, hpre, List.nil_append] at Hck
+  icases Hch with ⟨Hcl, H38, Hok, Hle⟩
+  -- the apply thread's ⅜ of the claim-key ghost (`claimHalf`), at the batch lock's names
+  isimp only [hck, hpre, List.nil_append] at H38
   isimp only [hlog] at Hl
   isimp only [hx.2] at Hcr
   rw [hns]
   obtain ⟨hk, hm⟩ := srvLentKey_mask path
   imod obsInX_mvccImage Hp Hr Hc _ hk hm kv E.γ γr on E.γs bk Pk S X
-    (1 : Qp).half.half E.stq (1 : Qp).half.half (kvModel γr.kv B) none (crevOf γr.kv B) Reg
+    (1 : Qp).half.half E.stq (apply.cmpShare Ch.loan) (kvModel γr.kv B) none (crevOf γr.kv B) Reg
     $$ [Hi Hbe Hl Hcr Ho] with ⟨Hbe, Hl, Hcr, Ho, %hf, -, %u, #Himg⟩
   · iframe Hi Hbe Hl Hcr Ho
-  ihave ⟨Ho, Hck, %hmeta⟩ := obsInX_metaClaim γr.raft.raft.cl γ π bk hP Ir Q S X
-    (kvClaim γr.kv B) (1 : Qp).half.half.half $$ [Ho Hck]
-  · iframe Ho Hck
+  ihave ⟨Ho, H38, %hmeta⟩ := obsInX_metaClaim γr.raft.raft.cl γ π bk hP Ir Q S X
+    (kvClaim γr.kv B) apply.claimFrac38 $$ [Ho H38]
+  · iframe Ho H38
   ihave ⟨Ho, Hpair⟩ := obsInX_ciPair γr.raft.raft.cl γ π bk.γB bk.P hP (mvccW bk.gx) Ir Q S X $$ Ho
   imodintro
   iframe Ho
@@ -78,11 +79,11 @@ theorem writer_read_applied (Hp : mvcc.api.persistent.law (GF := GF))
   isplitl [Hub Hl Hc2 Hkb Hop Hcr Hclose]
   · iapply Hclose $$ %c Hub [Hl Hc2] Hkb [Hop Hcr]
     · iunfold wStQ; rw [hlog]; iframe Hl Hc2
-    · iunfold apply.cmpOwn; iunfold crOwn; rw [hx.2]; iframe Hop Hcr
-  isplitl [Hrb Hcl H38 Hck Hok Hle]
+    · iunfold apply.cmpOwn; iunfold apply.cmpRight; rw [hx.2]; iframe Hop Hcr
+  isplitl [Hrb Hcl H38 Hok Hle]
   · iunfold srvRest; iframe Hrb
-    iunfold apply.claimHalf; iframe Hcl H38 Hok Hle
-    iunfold apply.claimPark; rw [hck, hpre, List.nil_append]; iexact Hck
+    iunfold apply.claimHalf; iframe Hcl Hok Hle
+    rw [hck, hpre, List.nil_append]; iexact H38
   isplitl [Hbe]
   · iunfold srvShareQ; iexists Reg; iexact Hbe
   iunfold hkSavedRows
@@ -117,7 +118,7 @@ theorem writer_publish_applied (Hp : mvcc.api.persistent.law (GF := GF))
       latePub lw nm -∗ dghostVar (p bk) (DFrac.own (1 : Qp).half) false -∗ O
       ={(⊤ ∖ ↑bk.γB.db.ns) ∖ ↑cmtN}=∗
       kvApplied γr.raft γr.kv B x ∗ srvApplyKVW E Ch ua x ∗ srvRest E γr k0 B ∗
-      srvBeOwnLent srv E lw ∗ dghostVar (p bk) DFrac.discard true ∗ O ∗ hkSavedRows γr k0 S := by
+      srvBeOwnLentFull srv E lw ∗ dghostVar (p bk) DFrac.discard true ∗ O ∗ hkSavedRows γr k0 S := by
   intro I Pk O
   iintro #Hi Hkv Ha Hr Hb #Hpub Hflag Ho
   icases srvBeOwn_share srv E $$ Hb with ⟨Hb, %d, %hd, #Hsh, Hq⟩

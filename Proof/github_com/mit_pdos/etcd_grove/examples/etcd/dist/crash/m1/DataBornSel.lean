@@ -1938,6 +1938,19 @@ def selectedOpenQo (L : GooseLocalGS GF) (g : DataGB) (γf : GName) (WLb : Nat �
     srvRetired ρ0 ∗ pendingGuard γ γ.ph (1 : Qp).half.half ∗ onFs (nameAtFQJ path srvRowShare y.2 J) ∗
     □ (∀ k : w64, ⌜uint.nat k ≤ u⌝ -∗ rmTB γf WLb k))
 
+/-- The open operation has committed the replacement when it supplies Qo.
+The outgoing guard and the new running pin stay with that receipt. -/
+theorem selectedOpenQo_retired (L : GooseLocalGS GF) (g : DataGB) (γf : GName)
+    (WLb : Nat → IProp GF) (γt γc ρ ρ0 : GName) (γ : ApplyNames) (J : Ino)
+    (u : Nat) (path : GoString) :
+    letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+    ∀ y, selectedOpenQo L g γf WLb γt γc ρ ρ0 γ J u path y ⊢ srvRetired ρ0 := by
+  letI : HeapGS .hasLC GF := ⟨G, atCtxD L⟩
+  intro y
+  unfold selectedOpenQo
+  iintro ⟨-, Hret, -⟩
+  iexact Hret
+
 /-- I-B, I-L, I-S. Live SetBackend. On a successful durable open,
 bornInstall_openCommit gives the outgoing guard to the file receipt.
 Combine it with the worker's quarter. Use the incoming open's own commit
@@ -2092,6 +2105,7 @@ theorem selectedStore_install [HasExt idIssueExt]
       selectedTakenAt false c img eqD L γd γf (WLb L γf) old J j D ρ0 γ -∗
       |==> ∃ (γt γc ρ gic gout : GName) (Qr : Ino → IProp GF)
                (Qu Qo : Option (Nat × Nat × Ino) × Ino → IProp GF),
+        ⌜∀ y, (Qo y ⊢ srvRetired ρ0)⌝ ∗
         renStep (snap.snapDBPath (config.snapDirOf c.dd) j) path γo
           (some (1 : Qp).half) (some srvRowShare) J F Qr ∗
         (∀ is : Ino, fileAtID path srvRowShare is J Qr -∗ £ 3 -∗
@@ -2130,6 +2144,9 @@ theorem selectedStore_install [HasExt idIssueExt]
   let Qo := selectedOpenQo L g γf (WLb L γf) γt γc ρ ρ0 γ J u path
   imodintro
   iexists γt, γc, ρ, gic, gout, Qr, Qu, Qo
+  isplitr
+  · ipureintro
+    exact selectedOpenQo_retired L g γf (WLb L γf) γt γc ρ ρ0 γ J u path
   isplitl [Hren]; · iExactEq Hren; rfl
   isplitl [Hl Hwr Ht Hcap]
   · iintro %is Hfile Hlc %P %W %Pk

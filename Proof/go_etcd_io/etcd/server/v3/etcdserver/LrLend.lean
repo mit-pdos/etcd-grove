@@ -111,9 +111,9 @@ theorem srvLrOwn_lendOff (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI →
 witness, are d6 round (B)'s). -/
 theorem srvBeOwnLent_poolQ (s : Loc) (E : apply.AEnv GF) :
     srvBeOwnLent (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗
-      backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ lendHalf lw false ∗ unbumpWit lw ∗
+      backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ lendRead lw false ∗ unbumpWit lw ∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
-      (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ lendHalf lw false -∗ unbumpWit lw -∗
+      (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ lendRead lw false -∗ unbumpWit lw -∗
         dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwnLent s E lw) := by
   iintro H
   iunfold srvBeOwnLent at H

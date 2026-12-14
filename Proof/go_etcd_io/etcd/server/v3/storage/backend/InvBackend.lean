@@ -3168,6 +3168,12 @@ def kbIcMR (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (γ : 
   | .crash _ KB _ _ _ _ _ _ _ => iprop(∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗
       □ (⌜∃ path : GoString, γ.db.ns = dbNs path⌝ -∗ cmtLastLawRLC γ P (W γ) (Pk γ) Pr KB Hk Last))
 
+/-- The crash opener provides its commit law for the state after the hook.
+The mutex and the crash record still use the idle predicate. -/
+def kbIcMRH (P : BParams) (W _Pk Pkh : BNames → IProp GF) (md : BMode hlc GF) (γ : BNames) (D : Data)
+    (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) : IProp GF :=
+  kbIcMR P W Pkh md γ D Pr Hk
+
 /-- (backend-il item (i)) `kbIcM`'s law gives `kbIcMR` at every `Pr`, with the trivial private row. -/
 theorem kbIcM_R (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (γ : BNames) (D : Data)
     (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) :
