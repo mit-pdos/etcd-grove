@@ -40,8 +40,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 where it copied `srvBuiltG`'s rows with that one row changed: the same predicate. -/
 def srvBuiltGK (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
-    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) : IProp GF :=
-  srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N (rnWalTokLK γn (srvRAddr s))
+    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (NX : Prop := lease.leasesNoExpiry) : IProp GF :=
+  srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N (rnWalTokLK γn (srvRAddr s)) NX
 
 /-- `srvBuiltGK` is a weakening of `srvBuiltG`: the stop's token set aside. -/
 theorem srvBuiltG_keep (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)

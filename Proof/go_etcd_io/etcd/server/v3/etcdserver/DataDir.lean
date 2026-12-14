@@ -72,9 +72,10 @@ theorem rnWalTokL_unkeep (γ : RNNames GF) (r : Loc) :
 /-- `srvBuiltG_keep` backwards: the stop's token and the keep-mode built part give `srvBuiltG`. -/
 theorem srvBuiltGK_unkeep (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
-    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) :
-    token γn.wal.stop ∗ srvBuiltGK s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ⊢
-      srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N := by
+    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (NX : Prop := lease.leasesNoExpiry) :
+    token γn.wal.stop ∗ srvBuiltGK s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N NX ⊢
+      srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N (rnWalTokL γn (srvRAddr s)) NX := by
   unfold srvBuiltGK srvBuiltG
   iintro ⟨Hs, H1, H1b, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, Hwtl, Hrest⟩
   ihave Hwtl := rnWalTokL_unkeep (GF := GF) γn (srvRAddr s) $$ [Hs Hwtl]

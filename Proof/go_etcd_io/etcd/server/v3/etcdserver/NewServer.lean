@@ -336,7 +336,9 @@ theorem NewServer.wp_proofGAtA_keeps
     -- (cluster-writers, 2026-12-08) the cluster's remaining apply rows, proved (until then `bootOk`'s `Hisc`)
     (hClR : clusterRestLaw.spec (GF := GF) (hG := hG))
     -- (2026-12-11) `Members()` of the apply thread's members (the AddPeer loop; `members_wp_dir`)
-    (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
+    (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG))
+    -- (#90 D1 (a) P3b C2e) the no-expiry condition the server runs at
+    (NX : Prop) :
     -- (CS-6, 2026-12-02) `NewServer.specGAtA` with the keep-mode built part and the partial keep row
     ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
       (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
@@ -371,7 +373,7 @@ theorem NewServer.wp_proofGAtA_keeps
     etcdURLsFit U.peer → etcdURLsFit U.client →
     raftNode.bootCfg cfg → lease.minTTLCfg ρ.rd.kv.lt.D ρ.rd.kv.lt.mt cfg → rafthttp.bootCfg dir γ.vs →
     cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
-    lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
+    lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au NX → (NX → lease.noExpiryCondE ρ.rd.kv.lt.cap) →
     bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
     letI : MemStorReg GF := ⟨γ.reg⟩
     {{ -- (#50 F7 S2, P-A1; no-mode N3 m5a: every server) `γa`'s fresh authorities (`srvAuthNamesFresh`)
@@ -428,7 +430,7 @@ theorem NewServer.wp_proofGAtA_keeps
             srvWatchBuilt srv E ∗
             srvBuiltGK srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
-              (W64 0) bootKVOn N ∗
+              (W64 0) bootKVOn N NX ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗
@@ -443,9 +445,9 @@ theorem NewServer.wp_proofGAtA_keeps
             srvStop.keep srv cfg E γrn γk) }} := by
   haveI := Hp.1
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
-    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
+    Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc HnxC Hbco Hbcf Hbwb
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
-  have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
+  have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' NX := ⟨m, lease.bootCfg_run Hlbc⟩
   replace Hbnd : threadBound GF ≤ 2 ^ 28 := Hbnd
   -- (srvloops2, 2026-11-21) `tickMu`'s pool of reader slots (the installer's)
   have HtickB : threadBound GF ≤ 2 ^ 29 := by omega
@@ -866,8 +868,8 @@ theorem NewServer.wp_proofGAtA_keeps
       (srvGrantGuard ρ.rd.kv.lg ρ.rd.kv.au) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
       [] (fun _ => W64 0) [] γl
       (srvWl ρ.rd.kv) (srvWlp ρ.rd.kv) (srvWlg ρ.rd.kv) (srvWlt ρ.rd.kv) (srvWls ρ.rd.kv) (ltPsi ρ.rd) (uint.nat ρ.rd.raft.ai0) (lease.nxOf ρ.rd.kv.lm ρ.rd.kv.au)
-      -- (#90 D1 (a) P3b) the cap off: the TTL pin's law is vacuous
-      false lease.leasesNoExpiry (fun _ _ _ => Iris.BI.pure_intro (fun h => nomatch h)) Or.inl trivial HlP hrecs (by simp) (List.Perm.refl _) (by simp) (by simp) Hmtb)
+      -- (#90 D1 (a) P3b C2e) at the KV names' cap, the TTL pin's law `srvWlt_nx`
+      ρ.rd.kv.lt.cap NX (fun γl' i t => srvWlt_nx ρ.rd.kv γl' i t) HnxC trivial HlP hrecs (by simp) (List.Perm.refl _) (by simp) (by simp) Hmtb)
     $$ [Hopen Hwl Hrbo Hlslot]
     as %l ⟨Hopen, Hrbo, %lp, %Hl, #Hlinv, #Hlmode, #Hlcfg, #Hlmt0, #Hlexp, #Hlgd, Hlrd, HlPA, Hlown, HlWt, HlEv, Hlrvk, Hro, HleOn, #Hlbe, Hlstop, -, -, Hleh, #Hlee, #Hlpins, #HltPin, #HlsPin, Hlanc, #HlPsi, #HlNx, -⟩
   · iframe HB Hclok
@@ -3402,8 +3404,8 @@ theorem NewServer.wp_proofGAtA
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded
-  iapply (NewServer.wp_proofGAtA_keeps h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR hMem
-      cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb) $$ [Hpre]
+  iapply (NewServer.wp_proofGAtA_keeps (NX := lease.leasesNoExpiry) h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h10d h11 h12 h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 hTP hKit h26 Hp Hr hsh hfresh hopen hrest hRS hRevOf hRevP hCR hSR h27 h28 h29 h31 h32 h33 h34 hLLC h35 h36 h37 hRCV h38 h39 h41 hPeerStop hRemoteStop h42 h46 h47 h48 h49 h50 h51 h52 h53 h54 h55 h56 h57 h58 h59 h60 h61 h62 h63 h64 h65 h66 h67 h68 h69 h70 h71 h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92 h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR hMem
+      cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Or.inl Hbco Hbcf Hbwb) $$ [Hpre]
   · iexact Hpre
   iintro !> %srv %err ⟨HR, Hpost⟩
   iapply HΦ
