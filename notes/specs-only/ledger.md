@@ -56619,6 +56619,9 @@ The swap must first rebind PrB as in 7687128068.
   (KSA γA)`, at `qo`), and `dataHandoverPinA.spec R KSA Ho` (the pin as before, the handover at every reading `γA`).
   The core's `Ko` keeps the rd proof. `law_of_handover`'s seam laws and `hStart` are taken at every reading `γA`.
   The ordinary instance is `KSA := fun _ => KS`, `none`, `backendHoU` (`dataHandoverPinA_of_pin`), proofs unchanged.
+  `of_core` also takes `hSdA : (KSA γA …).Sd = (KS …).Sd` (raft's snapshot hook is fixed before the open; the built
+  row reads it at the chosen seam): `rfl` for the ordinary instance, `rw [hKS]; rfl` for `memberSelectedSeam`.
+  Selected instance: `X04.fresh_of_bootstrap_sel` (`skel/FreshSelHandoverLinked.lean`).
 - **Decision**: codex-1, #92 7696423135 (keep `KS` as base, carry `γA` with its rd fact in the return).
 - **Reach**: `newServerFresh.toHandover`, `freshReturn`, `freshComplete`, `ImgR.dataHandoverPin.spec`,
   `ImgR.dataHandoverAt.spec`, `freshSeam{W,R,Mem}.law`, `builtR.selLinkLaw`, `freshTicket`: 0 of 202 axiom statements
