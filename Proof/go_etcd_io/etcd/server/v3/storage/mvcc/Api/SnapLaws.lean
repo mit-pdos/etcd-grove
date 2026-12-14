@@ -636,6 +636,71 @@ theorem stopLive (g : GName) :
     iexists X; iframe Hva Hdl
   iexists σ, u; iframe HΦσ Himg
 
+/-- The timer can use the current batch observation, even if its lock
+predicate differs from the one used to register the quarter. Reading
+returns the permission, the MVCC state and every part of the observation. -/
+def readRule (γ : MvccName) (d : KBReal) (r : GName) : IProp GF :=
+  iprop(∀ (σ : MvccState) (P : IProp GF) (S : backend.Data) (X : backend.VData)
+    (E : CoPset), ⌜↑mvccN ⊆ E⌝ -∗
+    live r ∗ mvccState γ σ ∗ backend.obsInX d.γB d.P (mvccW d.gx) P S X ={E}=∗
+      (∃ u : Bool, □ mvccImage S σ.log σ.crev u) ∗ live r ∗ mvccState γ σ ∗
+        backend.obsInX d.γB d.P (mvccW d.gx) P S X)
+
+/-- The server gives the timer one quarter. It keeps the observation
+key across snapshots. Reclaiming the quarter needs both that key and
+the live permission that allows the timer to read. -/
+theorem activate (kv : GoInterface) (γ : MvccName) (d : KBReal) (Pk : IProp GF) (E₀ : CoPset) :
+    isMvcc kv γ ∗ mvccBackend γ quarter (etcdStorage d) Pk ={E₀}=∗
+    ∃ r g : GName, observing γ d g ∗ live r ∗ □ readRule γ d r ∗
+      □ (∀ E : CoPset, ⌜↑mvccN ⊆ E⌝ -∗ live r -∗ observing γ d g ={E}=∗
+        mvccBackend γ quarter (etcdStorage d) Pk) := by
+  iintro ⟨#Hmv, Hq⟩
+  ihave ⟨%s, #Hs⟩ := isMvcc_store kv γ $$ Hmv
+  iunfold isStore at Hs
+  iNamed Hs
+  iunfold mvccBackend at Hq
+  icases Hq with ⟨Ht, %p, %o, %bk, Hcur, %hd, #Hbk, #⟨%s', #Hrg⟩, #Hhp, #Hwt, %hl⟩
+  have he : bk = d := hd.2.2
+  subst bk
+  let C := handles (GF := GF) s s' (γ : StoreNames) p
+  have hu : usable C (γ : StoreNames).api d (active γ p o) := active_usable s s' γ p o d hd.1 hd.2.1
+  imod startSlot C (resources γ p o d) (γ : StoreNames).api d none hu E₀ $$ [Ht Hcur] with ⟨%r, %g, #Hi, Hlive, Hkey⟩
+  · simp only [resources, active]; iframe Ht Hcur
+  imodintro
+  iexists r, g
+  isplitl [Hkey]
+  · iunfold observing
+    iexists p, o, r, C
+    isplitr; · ipureintro; exact hu
+    iframe Hi Hkey
+  isplitl [Hlive]; · iexact Hlive
+  isplitr
+  · iunfold readRule
+    iintro !> %σ %P %S %X %E %he ⟨Hr, Hσ, Ho⟩
+    ihave #Hwp : writerInv (GF := GF) s ((γ : StoreNames).withPhys p) $$ []
+    · rw [show writerInv (GF := GF) s ((γ : StoreNames).withPhys p) = writerInv s γ from rfl]
+      iexact Hwi
+    iunfold mvccState at Hσ
+    iunfold mvccState
+    iapply readSlot C (resources γ p o d) (γ : StoreNames).api d r g σ P S X E he
+    iframe Hi Hr Hσ Ho
+    imodintro; unfold C handles; iframe Hwp Hrg
+  iintro !> %E %he Hlive Hobs
+  iunfold observing at Hobs
+  icases Hobs with ⟨%_, %_, %_, %_, -, -, Hkey⟩
+  imod openSlot C (resources γ p o d) (γ : StoreNames).api d r g none E (nclose_subseteq' "timer" he) $$
+    [$Hi $Hkey] with ⟨Ha, ⟨-, Hcancel⟩⟩
+  imod Hcancel $$ Hlive with -
+  isimp only [resources, active] at Ha
+  icases Ha with ⟨Ht, Hcur⟩
+  imodintro
+  iunfold mvccBackend; iframe Ht
+  iexists p, o, d
+  iframe Hcur Hbk Hhp Hwt
+  isplitr; · ipureintro; exact hd
+  isplit; · iintro !>; iexists s'; iexact Hrg
+  ipureintro; exact hl
+
 /-- A whole-share caller can create the observer locally. Its live
 permission stays with this caller and cancels the observer after thaw. -/
 private theorem localObserver (kv : GoInterface) (γ : MvccName) (d : KBReal) (Pk : IProp GF) :
@@ -644,42 +709,17 @@ private theorem localObserver (kv : GoInterface) (γ : MvccName) (d : KBReal) (P
       (observing γ d g -∗ mvccBackend γ callerShare (etcdStorage d) Pk ={⊤}=∗
         mvccBackend γ 1 (etcdStorage d) Pk) := by
   iintro ⟨#Hmv, HB⟩
-  ihave ⟨%s, -⟩ := isMvcc_store kv γ $$ Hmv
   have hsum := shares_add
   have hf := (mvccBackend_fractional (GF := GF) γ (etcdStorage d) Pk).fractional callerShare quarter
   rw [hsum] at hf
   icases hf.1 $$ HB with ⟨HB, Hq⟩
-  iunfold mvccBackend at Hq
-  icases Hq with ⟨Ht, %p, %o, %bk, Hcur, %hd, #Hbk, #⟨%s', #Hrg⟩, #Hhp, #Hwt, %hl⟩
-  have he : bk = d := hd.2.2
-  subst bk
-  let C := handles (GF := GF) s s' (γ : StoreNames) p
-  have hu : usable C (γ : StoreNames).api d (active γ p o) := active_usable s s' γ p o d hd.1 hd.2.1
-  imod startSlot C (resources γ p o d) (γ : StoreNames).api d none hu ⊤ $$ [Ht Hcur] with ⟨%r, %g, #Hi, Hlive, Hkey⟩
-  · simp only [resources, active]; iframe Ht Hcur
-  imodintro
-  iexists g
-  isplitl [Hkey]
-  · iunfold observing
-    iexists p, o, r, C
-    isplitr; · ipureintro; exact hu
-    iframe Hi Hkey
-  iframe HB
+  imod activate kv γ d Pk ⊤ $$ [$Hmv $Hq] with ⟨%r, %g, Hobs, Hr, -, #Hback⟩
+  imodintro; iexists g
+  isplitl [Hobs]; · iexact Hobs
+  isplitl [HB]; · iexact HB
   iintro Hobs HB
-  iunfold observing at Hobs
-  icases Hobs with ⟨%_, %_, %_, %_, -, -, Hkey⟩
-  imod openSlot C (resources γ p o d) (γ : StoreNames).api d r g none ⊤ CoPset.subseteq_top $$
-    [$Hi $Hkey] with ⟨Ha, ⟨-, Hcancel⟩⟩
-  imod Hcancel $$ Hlive with -
-  isimp only [resources, active] at Ha
-  icases Ha with ⟨Ht, Hcur⟩
-  imodintro; iapply hf.2; iframe HB
-  iunfold mvccBackend; iframe Ht
-  iexists p, o, d
-  iframe Hcur Hbk Hhp Hwt
-  isplitr; · ipureintro; exact hd
-  isplit; · iintro !>; iexists s'; iexact Hrg
-  ipureintro; exact hl
+  imod Hback $$ %⊤ %CoPset.subseteq_top Hr Hobs with Hq
+  imodintro; iapply hf.2; iframe HB Hq
 
 end TimerSlot
 
