@@ -46,6 +46,18 @@ instance srvHookLock_persistent (γ : ApplyNames) (γB : BNames) (P : BParams) (
     (Pr : GMap GoString BktData → IProp GF) : Persistent (srvHookLock γ γB P W Pk b Pr) := by
   unfold srvHookLock; infer_instance
 
+/-- I-L. The trivial hook certificate (`Hk := True`) at any `Pr`. -/
+theorem srvFreezeCert_triv (γ : ApplyNames) (P : BParams) (Pr : GMap GoString BktData → IProp GF) :
+    ⊢ srvFreezeCert γ P Pr (fun _ => iprop(True)) := by
+  iunfold srvFreezeCert
+  isplitr
+  · iintro !> %s %S %m %_ HY HP
+    imodintro
+    iframe HY HP
+    imodintro; itrivial
+  iintro !> %st1 %st' %_ #H
+  iexact H
+
 /-- I-L. The hook lock at any installed `Pr` whose hook certificate is trivial (`Hk := True`; D67 lead 18, G1,
 codex-1 #92 7680836469: generic over `Pr`, the default `True` the old statement). -/
 theorem srvHookLock_plain (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)

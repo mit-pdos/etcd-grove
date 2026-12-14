@@ -214,7 +214,8 @@ abbrev NewServer.specFreshK (SdL : GooseLocalGS GF → GName → w64 → IProp G
             (∃ γf : GName, (R.FD L).pinF γds γf ∗ dghostVar γil DFrac.discard true ∗
             Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
-              (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))) ∗
+              (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
+              (PrW := srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)) ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗

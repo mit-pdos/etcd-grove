@@ -262,7 +262,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     iunfold srvAtomicsM at Hatm4
     icases Hatm4 with ⟨#Hainv4, -, -⟩
     iunfold srvLpCtx
-    iframe Hpkg Hbh4
+    ihave #Hbh4A := srvBeHookedAny_of $$ Hbh4
+    iframe Hpkg Hbh4A
     isplitr
     · ipureintro
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv4

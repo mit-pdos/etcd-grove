@@ -20,7 +20,9 @@ first start whose `bootstrap` opens the backend in crash mode and lends the WAL)
 
 **Why copies, not in place (yet).** D5 asks these rows generalized in place, the existing names their plain
 instances. Here they are new definitions whose plain instances are the existing ones (`srvStopChansM_none`,
-`srvSnapResM_none`, `srvSnapBootM_none`: `rfl`; `srvBuiltGL_none`, `srvStop.keepL_plain`: entailments, since the plain
+(D67 lead 25: `srvStopChansM_none` an entailment, plain ⊢ mode tag `none`, since the mode's stop channels are at an
+installed `Pr`; the `rfl`s `srvSnapResM_none`, `srvSnapBootM_none` and `srvBuiltGL_none`, unused, removed);
+`srvStop.keepL_plain`: an entailment, since the plain
 rows hold strictly more), so that nothing outside these two files rebuilds while the port is checked. The swap
 (`srvSnapRes := srvSnapResM none`, ...) is mechanical once the consumers at the crash tag (the snapshot path, the stop)
 are written.
@@ -134,17 +136,37 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `Close` leaves the file in the open's commit invariant, `bClosedM … (some i0)`). `srvStopChans` is `t = none`
 (`srvStopChansM_none`). -/
 def srvStopChansM (t : Option Fs.Ino) (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) : IProp GF :=
-  -- (D11 (b) layer 2) the backend at its hooks' held resources (`newPostKM`'s), for the stop commit's request
-  iprop(backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P))
-      (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) iprop(True) d.be ∗
-    backend.isStopChansM d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be t)
+  -- (D11 (b) layer 2) the backend at its hooks' held resources (`newPostKM`'s), for the stop commit's request;
+  -- (I-L, D67 lead 25) at the installed protocol `Pr` and the hook's certificate `Hk`, with the freeze certificate
+  -- that serves the stop commit's request (`commitReq_freezeAt`)
+  iprop(∃ (Pr : GMap GoString backend.BktData → IProp GF) (Hk : backend.Data → IProp GF),
+    backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P))
+      (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) iprop(True) d.be Pr Hk ∗ srvFreezeCert γA d.P Pr Hk ∗
+    backend.isStopChansM d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be t Pr)
 
 instance srvStopChansM_persistent (t : Option Fs.Ino) (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) :
     Persistent (srvStopChansM (GF := GF) t cl γA d) := by
   unfold srvStopChansM; infer_instance
 
+/-- I-L. `srvStopChansM` from the backend at a protocol `Pr` with the trivial hook certificate (`Hk := True`). -/
+theorem srvStopChansM_triv (t : Option Fs.Ino) (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal)
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P))
+      (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) iprop(True) d.be Pr ∗
+    backend.isStopChansM d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be t Pr ⊢
+      srvStopChansM (GF := GF) t cl γA d := by
+  iintro ⟨#HB, #HSC⟩
+  iunfold srvStopChansM
+  iexists Pr, (fun _ => iprop(True))
+  iframe HB HSC
+  iapply srvFreezeCert_triv
+
 theorem srvStopChansM_none (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) :
-    srvStopChans (GF := GF) cl γA d = srvStopChansM none cl γA d := rfl
+    srvStopChans (GF := GF) cl γA d ⊢ srvStopChansM none cl γA d := by
+  iintro #H
+  iunfold srvStopChans at H
+  iapply srvStopChansM_triv
+  iexact H
 
 /-- (D5) **The backend file's path claim at the mode tag `t`** (`bootOkK`'s `Hpath`): whole at `none`; in crash mode
 code's share `srvRowShare` in some directory, the keep slot holding the name `db`. -/
@@ -154,7 +176,7 @@ def srvBkPathM (t : Option Fs.Ino) (db : backend.DBNames) (p : GoString) : IProp
   | some _ => iprop(∃ J : Fs.Ino, backend.bPathQ db p srvRowShare J)
 
 /-- (D5) **`srvSnapRes` at the mode tag `t`**: the stop channels and the path claim at the tag. `srvSnapRes` is
-`t = none` (`srvSnapResM_none`). -/
+`t = none` (but for the stop channels' installed `Pr`, D67 lead 25). -/
 def srvSnapResM (t : Option Fs.Ino) (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) : IProp GF :=
   iprop(∃ (d : mvcc.KBReal) (al : Loc) (dd : GoString),
     ⌜E.BkTie = srvBkTie d⌝ ∗
@@ -163,21 +185,15 @@ def srvSnapResM (t : Option Fs.Ino) (s : Loc) (E : apply.AEnv GF) (γA : ApplyNa
     srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ srvBkPathM t d.γB.db (config.backendPathOf dd) ∗
     backend.bFile d.γB (config.backendPathOf dd))
 
-theorem srvSnapResM_none (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) :
-    srvSnapRes (GF := GF) s E γA cl = srvSnapResM none s E γA cl := rfl
-
-/-- (D5) **`srvSnapBoot` at the mode tag `t`**. `srvSnapBoot` is `t = none` (`srvSnapBootM_none`). -/
+/-- (D5) **`srvSnapBoot` at the mode tag `t`**. -/
 def srvSnapBootM (t : Option Fs.Ino) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) :
     IProp GF :=
   iprop(∃ γm : GName, srvSnapRO s ci E γr γm ∗ monoNatAuthOwn γm 1 0 ∗ srvSnapResM t s E γA γr.raft.raft.cl)
 
-theorem srvSnapBootM_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) :
-    srvSnapBoot (GF := GF) s ci E γr γA = srvSnapBootM none s ci E γr γA := rfl
-
 /-- (D5, D6) **The keep-mode built part at a lent first start** (`srvBuiltGK`'s rows, copied from `srvBuiltG` at
 `LW := rnWalTokLK`): the loop's token but for its WAL view (`Hloop` is `rnLoopTokPreK γn`: the view is the lender's,
 `rnFreshLendK`) and the snapshot path's rows at the backend's mode tag `t` (`Hsnapb` is `srvSnapBootM t`). At `t = none`
-and with the view it gives `srvBuiltGK` (`srvBuiltGL_none`). -/
+and with the view it gives `srvBuiltGK` (but for the stop channels' installed `Pr`, D67 lead 25). -/
 def srvBuiltGL (t : Option Fs.Ino) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
@@ -261,23 +277,6 @@ def srvBuiltGL (t : Option Fs.Ino) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : 
     "Hwtok" ∷ idWaitTok ρ.ids ∗
     -- (2026-10-26, D22 J1a) what the snapshot path takes of the construction (`SnapRO.lean`)
     "Hsnapb" ∷ srvSnapBootM t s ci E γr γ)
-
-/-- (D6) **`srvBuiltGL` at the plain tag, with the loop's WAL view, is `srvBuiltGK`**: the lent built part is the
-keep-mode one with the view set aside (`rnLoopTok_of_preK`). -/
-theorem srvBuiltGL_none (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
-    (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) :
-    srvBuiltGL (GF := GF) none s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ rnWalViewK γn.walK (walView0, none) ⊢
-      srvBuiltGK s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N := by
-  unfold srvBuiltGL srvBuiltGK srvBuiltG
-  iintro ⟨H, Hv⟩
-  iNamed H
-  ihave Hloop := rnLoopTok_of_preK γn $$ [Hloop Hv]
-  · iframe Hloop Hv
-  rw [srvSnapBootM_none]
-  iframe
-  iframe #
-  iframe %
 
 /-- (D5) **The stop's keep at the image's directory row `RD`** (`srvStop.keep_intro`'s premise with `RD` for
 `srvRestartDirs cfg.DataDir'`): at a lent first start code holds only its halves of the data directory's claims

@@ -268,24 +268,23 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave #Hcipkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
+  -- (D67 lead 25) the stop channels at the installed `Pr` and the hook's certificate `Hk`, with its freeze
+  -- certificate: the stop commit's request from it (`commitReq_freezeAt`)
   iunfold srvStopChansM at Hsch
-  icases Hsch with ⟨#HB, #HSC⟩
-  ihave #Hnh := isBackendNH_of_hooksAt d.γB d.P (mvcc.api.mvccW d.gx)
-    (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) d.be (storage.hooksIface bh) $$ [HB HhkAt]
-  · iframe #
+  icases Hsch with ⟨%PrS, %HkS, #HB, #HfzS, #HSC⟩
   iunfold isServerCI at HCI
   icases HCI with ⟨-, #Hci, #Hinv, -⟩
-  ihave #Hreq := commitReq_freeze (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe C.γr.raft.raft.cl B.γ C.ci
+  ihave #Hreq := commitReq_freezeAt (Rw := TRow.triv) hOn hSave hPut hUR hID hName hSafe C.γr.raft.raft.cl B.γ C.ci
     d.γB d.P
-    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (links C.γr k0 C.ρ.lw)
-    $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk Hnh HB Hci Htp Hinv]
+    (mvcc.api.mvccW d.gx) d.be bh lgh hcK hhP st hp.1.1 (links C.γr k0 C.ρ.lw) PrS HkS
+    $$ [Hspkg Hbpkg Hschpkg Hcipkg Hbhk HhkAt HB HfzS Hci Htp Hinv]
   · iframe #
   icases Hkv with ⟨%kv, #Hkva, #HisKV, %HkvE⟩
   -- `s.Cleanup()`, at the crash tag `some i0`
   iapply wp_fupd
   wp_apply hCl C.s lp kv C.E.γ 1 (B.E.Pk d) stl (auth.tpAdmin stl (.on γa)) C.E.γbe C.E.γlv d
       (DFrac.own (1 : Qp).half.half.half) (mvcc.api.mvccW d.gx)
-      (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) (fun _ => iprop(True)) (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) iprop(True) v.compactor (applyThread B.γ st) (freezeY B.γ st)
+      (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) PrS HkS (batchLockInv B.γ (metaTMR C.γr.raft.raft.cl B.γ.ph d.γB d.P)) iprop(True) v.compactor (applyThread B.γ st) (freezeY B.γ st)
       (some i0)
     $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hlv Hwand Hst Htpa]
     as ⟨-, -, -, -, -, -, %D, -, Hfile⟩

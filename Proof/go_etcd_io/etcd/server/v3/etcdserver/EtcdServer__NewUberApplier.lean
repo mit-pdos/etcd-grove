@@ -40,6 +40,10 @@ theorem srv_lpOk
   iintro #Hctx
   iunfold srvLpCtx at Hctx
   icases Hctx with ⟨#Hpkg, #Hbh, %Hf, %γr, #Hainv⟩
+  -- (D67 lead 25) the backend at some installed write protocol `PrW` (`srvBeHookedAny`); `ApplyLeasePrimary` is
+  -- generic over it (codex-1 #92 7686115785)
+  iunfold srvBeHookedAny at Hbh
+  icases Hbh with ⟨%PrW, #Hbh⟩
   obtain ⟨hfnn, hfix⟩ := Hf
   ihave #Hbh' := Hbh
   iunfold srvBeHooked at Hbh'

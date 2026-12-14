@@ -189,7 +189,8 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
     iunfold srvAtomicsM at Hatm4
     icases Hatm4 with ⟨#Hainv4, -, -⟩
     iunfold srvLpCtx
-    iframe Hpkg Hbh4
+    ihave #Hbh4A := srvBeHookedAny_of $$ Hbh4
+    iframe Hpkg Hbh4A
     isplitr
     · ipureintro
       obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv4
@@ -267,7 +268,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   ihave Hcs := epCsOk_of_csOptA spc sv.Metadata'.ConfState' hcsz $$ Hcso
   -- (R2b-3d stage 3) the new backend's stop channels at the server's own resources
   ihave #HSCs : srvStopChansM (GF := GF) (some isN) γr.raft.raft.cl (snapγ γ π0 d'.γB) d' $$ []
-  · iunfold srvStopChansM; rw [← hP']; iframe HB HSC
+  · iapply srvStopChansM_triv; rw [← hP']; iframe HB HSC
   imodintro
   iunfold srvSnapAppliedCrash
   iexists snapγ γ π0 d'.γB, metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P,

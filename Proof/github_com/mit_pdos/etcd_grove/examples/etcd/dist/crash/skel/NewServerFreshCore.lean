@@ -518,7 +518,8 @@ theorem NewServer.wp_proofFreshCore
             (∃ γf : GName, (R.FD L).pinF γds γf ∗ dghostVar γil DFrac.discard true ∗
             Perennial.EtcdGrove.etcd_dist.Skel.srvBuiltGF (some i0) ((R.FD L).Rm γds γf) srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
-              (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))) ∗
+              (W64 0) bootKVOn N Sd (Lk := (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil))
+              (PrW := srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)) ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗
@@ -1565,6 +1566,26 @@ theorem NewServer.wp_proofFreshCore
   · iunfold isServerCI
     rw [← Hci.1]
     iframe consistIndex Hcons HisCI HbtEnd
+  -- (D67 lead 23/25, codex-1 #92 7681585391) the freeze certificate at the installed `srvPr` and the open's `Hk`:
+  -- the installed writer link (`lkCertW_writer`) and the open's two facts on `Hk` (`HkR`, `srvHkRow`); used by
+  -- `srvBeHooked` and the stop channels (`srvStopChansM`)
+  ihave #HfzC : srvFreezeCert γA d.P (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) Hk $$ []
+  · ihave #HsCI' := HsCI
+    iunfold isServerCI at HsCI'
+    icases HsCI' with ⟨-, -, #Hcinv, -⟩
+    ihave #HkR' := HkR
+    iunfold etcd_dist.Skel.srvHkRow at HkR'
+    icases HkR' with ⟨#HkS, #HkL⟩
+    iapply (srvFreezeCert_of (Rw := TRow.triv) γA
+      (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) d.P _
+      (ilCert ρ.rd ρ.rd.raft.raft.boot.length (uint.nat γA.ph.m0.1)) Hk)
+    isplitr
+    · iexact Hcinv
+    isplitr
+    · iapply lkCertW_writer γA (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil $$ Hsrl
+    isplitr
+    · iexact HkS
+    iexact HkL
   wp_apply (h34 s γA cil γ.cl (metaTMR γ.cl γA.ph d.γB d.P)
       (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) ρ.lw
       (lkMoveK_writer γA γ ρ.lw ρ.rd ρ.rd.raft.raft.boot.length γil)
@@ -2371,10 +2392,14 @@ theorem NewServer.wp_proofFreshCore
     -- alarm store's field; (2026-11-01) the KV's closer, the backend file's directory entry
     iunfold srvSnapResM
     iexists ({ d with cm := true } : mvcc.KBReal), alst, cfg.DataDir'
+    -- (D67 lead 25) at the installed `srvPr` and the open's `Hk`, with the freeze certificate `HfzC` (built above)
     ihave #HSCE : srvStopChansM (some i0) γ.cl γA ({ d with cm := true } : mvcc.KBReal) $$ []
     · iunfold srvStopChansM
+      iexists (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls), Hk
       isplitr
       · iExactEq HBS; rfl
+      isplitr
+      · iExactEq HfzC; rfl
       iExactEq HSC; rfl
     -- (d4-hsc core) code's share of the path claim (`bootOkK`'s crash-mode `Hpath`)
     ihave Hpath : srvBkPathM (some i0) ({ d with cm := true } : mvcc.KBReal).γB.db
@@ -2727,19 +2752,11 @@ theorem NewServer.wp_proofFreshCore
     isplitl
     -- (D67 lead 23, codex-1 #92 7681585391) at the open's hook certificate `Hk`: the freeze certificate from the
     -- installed writer link (`lkCertW_writer`) and the open's two facts on `Hk` (`HkR`, `srvHkRow`)
-    · iapply srvHookLock_cert _ _ _ _ _ _ _ Hk
+    · iapply (srvHookLock_cert γA d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) d.be
+        (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) Hk)
       isplitr
       · iExactEq HBS; rfl
-      ihave #HsCI' := HsCI
-      iunfold isServerCI at HsCI'
-      icases HsCI' with ⟨-, -, #Hcinv, -⟩
-      iunfold etcd_dist.Skel.srvHkRow at HkR
-      icases HkR with ⟨#HkS, #HkL⟩
-      iapply (srvFreezeCert_of (Rw := TRow.triv) γA
-        (writerLink (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil) d.P _
-        (ilCert ρ.rd ρ.rd.raft.raft.boot.length (uint.nat γA.ph.m0.1)) Hk)
-      iframe Hcinv HkS HkL
-      iapply lkCertW_writer γA (srvLink γ ρ.lw) ρ.rd ρ.rd.raft.raft.boot.length γil $$ Hsrl
+      iExactEq HfzC; rfl
     · iintro !> %D -
       inext
       itrivial
@@ -2770,6 +2787,8 @@ theorem NewServer.wp_proofFreshCore
     iexists ⟨cfg.Logger', GoInterface.nil, lease.lessorIface lp, #hook, fcn, alst, bc.cl',
       cfg.QuotaBackendBytes', «$v2_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
     unfold srvFieldsBuiltNA srvLeadInv
+    -- (D67 lead 25) the backend at the installed `srvPr` first, explicitly (before the rewrite of `ρ.rd.raft.raft`)
+    iframe HbeHk
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, fun _ => Hau⟩, d.γB, _, rfl, rfl,
@@ -3341,7 +3360,8 @@ theorem NewServer.wp_proofFreshCore
   ihave Hul := Hulate $$ %(({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt } : apply.AEnv GF) : apply.AEnv GF) %(srvApi.srvChan γA ρ.lw) %ρ.rd.kv %γA %cil %γ.cl Hbo []
   · -- (the claim tie's ghost) the server's backend and its lease-primary resource (`srvLpCtx`)
     iunfold srvLpCtx
-    iframe HbeHk
+    ihave #HbeHkA := srvBeHookedAny_of $$ HbeHk
+    iframe HbeHkA
     isplitl []
     · first | iexact Hpkg | iPkgInit
     isplitr
