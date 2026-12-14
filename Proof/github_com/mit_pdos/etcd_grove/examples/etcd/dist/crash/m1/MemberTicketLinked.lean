@@ -37,7 +37,7 @@ namespace X04
 open WalKeepR
 variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 
-/-- I-S. The same durable floor witness and closed boot stage travel with
+/-- I-S. The same read mode and closed boot stage travel with
 the running ticket and the ticket taken for rename. -/
 def memberSelectedStore (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γA : ApplyNames)
     (ic : Cluster → Prop) : SrvStore etcdDistGF :=
@@ -45,7 +45,7 @@ def memberSelectedStore (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γA : A
   let S := selectedStore (memberDataNU c d bl i) (image c d bl) sameImage (seamLbStar c d i) L γd γf ic γA
   { S with Tk := memberSelectedTk c d bl i L γd γf γA
            Tkn := fun I J idx D =>
-             iprop(S.Tkn I J idx D ∗ floorNz γf ∗ ∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) }
+             iprop(S.Tkn I J idx D ∗ ⌜γA.rd = true⌝ ∗ ∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb) }
 
 /-- I-S. Ordinary batches advance only the ticket’s upper bound. -/
 theorem memberSelected_mono (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
@@ -55,8 +55,8 @@ theorem memberSelected_mono (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etc
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro γB I J k k' hle
   simp only [memberSelectedSeam, RestartSeam.modeAt, memberSelectedTk]
-  iintro ⟨⟨Ht, Hnz, Hcl⟩, Hdd⟩
-  iframe Hdd Hnz Hcl
+  iintro ⟨⟨Ht, Hrd, Hcl⟩, Hdd⟩
+  iframe Hdd Hrd Hcl
   iapply selectedActive_mono (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
     (seamLbStar c d i L γf) γB I k k' γA hle $$ Ht
 
@@ -87,7 +87,7 @@ theorem memberSelected_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   haveI : ∀ j, Timeless (seamLbStar c d i L γf j) := seamLbStar_timeless c d i L γf
   intro γB I J ai j hij hj
   simp only [memberSelectedStore, memberSelectedTk, selectedStore]
-  iintro H1 H2 ⟨Ht, Hnz, Hcl⟩ Hsv Hp Hnc
+  iintro H1 H2 ⟨Ht, Hrd, Hcl⟩ Hsv Hp Hnc
   have hTake := selectedStore_take (memberDataNU c d bl i) (image c d bl) sameImage (seamLbStar c d i)
       L γd γf ic γA c0 γB I J ai j hij hj
   dsimp only [selectedStore] at hTake
@@ -96,7 +96,19 @@ theorem memberSelected_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   imodintro
   iframe Hnc Hp
   iexists D, js, src
-  iframe Hout Hnz Hcl Himg Hheld
+  iframe Hout Hrd Hcl Himg Hheld
+
+/-- I-S, I-L. Read the mode before opening the replacement and keep the whole
+in-flight ticket for the durable rename and subsequent swap. -/
+theorem memberSelected_read (L : GooseLocalGS etcdDistGF) (γd γf : GName)
+    (γA : ApplyNames) (ic : Cluster → Prop) (I J : Ino) (j : w64) (D : Data) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    let S := memberSelectedStore c d bl i L γd γf γA ic
+    S.Tkn I J j D ⊢ ⌜γA.rd = true⌝ ∗ S.Tkn I J j D := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  dsimp only [memberSelectedStore]
+  iintro ⟨Ht, #Hrd, Hrest⟩
+  iframe Ht Hrd Hrest
 
 /-- I-S, I-B. Expose the boot stage for the hook on the opened database.
 The inner continuation consumes the new quarter of cur and issues the next
@@ -112,7 +124,7 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
     let path := config.backendPathOf C.dd;
     let E := ((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN;
     ⊢ dghostVar π.wr (DFrac.own 1) false -∗
-      □ Wlb (uint.nat j) -∗
+      □ Wlb (uint.nat j) -∗ □ floorNz γf -∗
       (∃ m : Membership, confAt C.γ.cl (uint.nat j) m ∗ confRowW C.γ.cl j D m) -∗
       (T γ).Tkn old J j D -∗
       |==> ∃ (g : DataGB) (γt γc ρ gic gout : GName) (Qr : Ino → IProp etcdDistGF)
@@ -139,7 +151,7 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro C T Wlb path E
   dsimp only [T, memberSelectedStore, memberSelectedTk, selectedStore]
-  iintro Hwr Hwl Hconf ⟨Htk, #Hnz, %g, %hg, #Hcl⟩
+  iintro Hwr Hwl #Hnz Hconf ⟨Htk, #Hrd, %g, %hg, #Hcl⟩
   have h := selectedStore_install C (image c d bl) sameImage (seamLbStar c d i) L γd γf
     (fun a b hab => walLbN_mono (memberNr c d i L) L γf a b hab)
     ic g hg γ π j J old D γo F hlive rfl
@@ -159,7 +171,8 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   iintro Hcur
   imod Hclose $$ Hcur with ⟨Hact, Hname, Hrm⟩
   imodintro
-  iframe Hact Hname Hrm Hnz
+  iframe Hact Hname Hrm
+  isplitr; · iexact Hrd
   iexists g
   iframe Hcl
   ipureintro
@@ -174,9 +187,12 @@ theorem memberSelected_rm (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdD
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro s E γA cl idx ai hle
   iunfold srvRmSup
-  iintro !> #Hsync - Hres Hnc
+  have hn : ((memberSelectedSeam c d bl i π a L γw γd γf δ).modeAt s0 c0).Hn =
+      floorNz (GF := etcdDistGF) γf := rfl
+  rw [hn]
+  iintro !> #Hsync #Hnz0 Hres Hnc
   simp only [srvSnapResL, memberSelectedSeam, RestartSeam.modeAt, memberSelectedTk]
-  icases Hres with ⟨%I, %J, %b, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, ⟨⟨Htk, #Hnz0, #Hcl⟩, #Hpx⟩⟩
+  icases Hres with ⟨%I, %J, %b, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, ⟨⟨Htk, #Hrd, #Hcl⟩, #Hpx⟩⟩
   ihave #Hnz : □ (⌜0 < uint.nat ai⌝ → floorNz γf) $$ []
   · iintro !> -; iexact Hnz0
   iunfold selectedActive at Htk
@@ -210,7 +226,7 @@ theorem memberSelected_rm (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdD
   iframe Hnc
   isplitl [Hbo Hp Hv]
   · iexists I, J, b, al, dd
-    iframe Hst Hbo Hal Hdd Hp Hbf Hpx Hnz0 Hcl
+    iframe Hst Hbo Hal Hdd Hp Hbf Hpx Hrd Hcl
     isplitr
     · ipureintro; exact hbk
     iunfold selectedActive

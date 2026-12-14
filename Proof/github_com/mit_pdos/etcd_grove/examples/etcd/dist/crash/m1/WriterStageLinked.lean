@@ -5,6 +5,10 @@
 `specOnStage` (`ApplyNormalF.lean`: `specOn` with `stageNames γr`), and the mode restriction stays out of the generic
 apply, applyEntries and applyAll proofs (`selectedBatch`). -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootBackendLaws
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaSnapLaw
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyOpen
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvPrNoGrant
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterBatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterNormalLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStage
@@ -194,6 +198,84 @@ theorem selectedSnapQ (γil : GName) (L : SrvLent GF) (hLA : L.memOkS) {qo : Opt
     (hASnap : EtcdServer.applySnapshot.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil) qo prs) :
     EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (stageLink γil) prs qo :=
   EtcdServer.applyAll.wp_proofSnapCrash (stageLink γil) L hLA hASnap EtcdServer.wp_applyEntries.2 EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency EtcdServer.wp_snapshotIfNeededAndCompactRaftLog.2 raftpb.Message.wp_GetTerm (EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec EtcdServer.wp_createMergedSnapshotMessage) EtcdServer.wp_sendMergedSnap raftpb.Message.wp_GetTo EtcdServer.wp_ReportSnapshot mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds mvcc.api.mvccApi_mvccBackend_excl_law_holds backend.backend.wp_Snapshot storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket wp_IsEmptySnap consistentIndex.wp_SetRaftTerm
+
+open Iris.ProofMode Iris.Std in
+/-- I-L. Create the replacement lock and supply MVCC's updates at the same fresh generation.
+The selected arm uses the read mode retained from startup. Other names use the original
+metadata reader. The replacement's physical names preserve π0.ls independently of γB. -/
+theorem stagePr_snapCreate (γr : ReadNames) (k0 : Nat) (γA : ApplyNames) (π0 : ApplyPhys)
+    (P : backend.BParams) (D : backend.Data) (W : IProp GF) (hm : metaIs D π0.m0)
+    (hr : metaRaftTermOf D = π0.rk0) (hP : ciKeys P) (hrs : π0.rs = γA.ci.rs)
+    (hrd : stageNames γr → γA.rd = true) (Lk : TLink GF)
+    (s ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
+    (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF) :
+    let cl := γr.raft.raft.cl
+    let Pr := stagePr (GF := GF) γr k0 π0.ls
+    srvMetaSnap cl γA ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+    isServerM s γA ci TM E ρ γr (Lk := Lk) (PrW := stagePr γr k0 γA.ph.ls) ⊢
+    mvcc.rbUpdAll Pr ∗
+    ((⌜π0.m0.1 = W64 0⌝ ∨ □ srvCIPair cl π0.m0.1 π0.m0.2) -∗
+      token π0.pend -∗ ghostVar π0.mt (1 : Qp).half π0.m0.1 -∗
+      dghostVar π0.ck (DFrac.own 1) (claimOfP P D) -∗ W -∗
+      (∀ γB : backend.BNames, Ir γB) -∗ (∀ γB : backend.BNames, Q γB π0.m0.1) -∗
+      srvLockQ π0.q π0.m0.1 -∗
+      ∀ γB : backend.BNames, backend.hkOwn γB (backend.hkData P D) ∗ backend.hkcOwn γB (backend.hkData P D) ∗
+          backend.bFresh γB ={⊤}=∗
+        W ∗ batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)) ∗
+        snapOpenKR cl γA π0 P D Ir Q (fun _ => Pr) γB ∗
+        backend.hkcLaw γB P W (batchLockInv (γA.withPh (futPhys π0 γB))
+          (metaTMR cl (futPhys π0 γB) γB P (Ir γB) (Q γB)))) := by
+  iintro ⟨#Hplain, #Hpkg, #Hsrv⟩
+  iunfold isServerM at Hsrv
+  icases Hsrv with ⟨-, #HCI, -, -, #Hat, -⟩
+  iunfold isServerCI at HCI
+  icases HCI with ⟨-, -, #Hinv, -⟩
+  isplitr
+  · unfold stagePr
+    split
+    · rename_i h
+      iunfold srvAtomicsM at Hat
+      icases Hat with ⟨-, -, #Hkvi⟩
+      ihave #Hparts : srvKVInvs E γr $$ []
+      · iapply srvKVInvsM_true; iexact Hkvi
+      iunfold srvKVInvs at Hparts
+      icases Hparts with ⟨#Hkv, -, #Hlog, -⟩
+      ihave #Hlog' := Hlog
+      iunfold srvRaftLogInv at Hlog'
+      icases Hlog' with ⟨-, -, -, -, %hp, -⟩
+      iapply srvPr_rbUpdAll_noGrant γr _ π0.ls hp (by simp [h.1]) $$ [$Hkv $Hlog]
+    · iapply mvcc.rbUpdAll_true
+  iintro #Hpair
+  iapply snap_createR (Rw := TRow.triv) γr.raft.raft.cl γA π0 P D W hm hr hP hrs Lk Ir Q
+    (fun _ => stagePr γr k0 π0.ls) $$ [] Hpair Hinv
+  by_cases hs : stageNames γr
+  · have hMS : bootstrapBackend.metaSnap.lawAt (GF := GF) true :=
+      bootstrapBackend.metaSnap_rdTrue backend.backend.wp_ReadTx backend.readTx.wp_RLock
+        backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange
+        (backend.readTx.UnsafeRange.wp_proofBL backend.baseReadTx.wp_UnsafeRange)
+        schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+    iapply bootstrapBackend.metaSnap.rowsAt hMS γr.raft.raft.cl γA (hrd hs) Lk
+      (stagePr γr k0 π0.ls) $$ [$Hinv $Hpkg]
+  · simp only [stagePr, ite_eq_right hs]
+    iunfold srvMetaSnap at Hplain
+    iexact Hplain
+
+open Iris.ProofMode in
+/-- At the selected writer, a lease grant contradicts the startup guard. At all other names the
+writer is trivial. Both cases give the restored lessor its update at any new backend name. -/
+theorem stagePr_leaseUpdate (γr : ReadNames) (k0 : Nat) (γl : GName) :
+    lease.lessorGuard (GF := GF) γl (srvGrantGuard γr.kv.lg γr.kv.au) ⊢
+    □ (∀ (ls : GName) (id : w64) (r r' : GMap GoString backend.BktData),
+      lease.leaseGranted γl id -∗ backend.rbUpdS (stagePr γr k0 ls) (· = go!"lease") r r') := by
+  iintro #Hguard !> %ls %id %r %r' #Hgr
+  unfold stagePr
+  split
+  · rename_i h
+    have hlg : γr.kv.lg = false := by simp [h.1]
+    rw [hlg]
+    iapply rbUpdS_of_granted_noGrant γl γr.kv.au id $$ [$Hguard $Hgr]
+  · iapply backend.rbUpdS_true
 
 /-- I-L. `selectedSnapQ` at the selected batch's instance (`selectedBatchWQ`'s): the link `stageLink γil`, the raw-map
 predicate `stagePr`, a quarter of `cur`. -/

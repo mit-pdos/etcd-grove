@@ -189,7 +189,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel
       (fun ρo γA => srvPr (readNamesAt γ ρo) k0 γA.ph.ls)
       (fun ρo Lk => iprop(⌜∃ L0 γl, Lk = writerLink L0 (readNamesAt γ ρo) k0 γl⌝))
       (fun ρo γA P Hk => srvHkRowProp P (readNamesAt γ ρo) k0 γA.m0.1 Hk)
-      (selectedQd c img eqD WLb L) := by
+      (selectedQd c img eqD WLb L rd) := by
   letI : GooseLocalGS GF := atCtxD L
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
   haveI := hT
@@ -664,7 +664,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel
     subst Dn
     iintro Hnc
     iunfold bootBackendRowsRXQ at Hrows
-    icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, #Hrt0, H12, H13, H14, H15, H16, Hpath, H18⟩
+    icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, #Hrt0, #H12, H13, H14, H15, H16, Hpath, H18⟩
     isimp only [hbeTrue, cond, storage.openOutM, md0, pendingMd] at Hpath
     icases Hpath with ⟨#Hci, ⟨%oc, Hv, Hpc, Hname⟩, -⟩
     ihave #Hguard : selectedWriterB c g.γb (γo, i0, r, γc) d.γB ρ0 γA $$ []
@@ -704,7 +704,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel
     isplitr; · rw [hpair_so]; iexact Hpp
     isplitr
     · ipureintro; rw [hpair_so]; have := uint_nat_eq p.1; have := uint_nat_eq (metaIdx D0); omega
-    isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 Hbp H18]
+    isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H13 H14 H15 H16 Hbp H18]
     · iunfold bootBackendRowsRXQ
       iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 Hrt0 H12 H13 H14 H15 H16 H18
       iexists js; iexact Hbp
@@ -724,6 +724,10 @@ theorem dataR.bootstrapBackend_holdsB_Sel
     isplitr
     · ipureintro; exact ⟨hLen0, hRest0, hSt0, hClm0, hAtP0, hAtV0, hCvl0, hCio0, hPurl0⟩
     iunfold selectedQd
+    ihave %hbackend := H12
+    ihave Hrd : ⌜γA.rd = rd⌝ $$ []
+    · ipureintro; exact hbackend.2.2.2.2
+    iframe Hrd
     iunfold selectedActive
     ihave Hclosed : iprop(∃ g' : DataGB, ⌜gnAtB g' γf⌝ ∗ bootClosed g'.γb) $$ []
     · iexists g; iframe HclB; ipureintro; exact hg
@@ -737,7 +741,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel
   · -- Recovery arm (`uint.Z (metaIdx D0) < uint.Z p.1`, `Dn = Dj`, `owner = some ρ1`)
     iintro Hnc
     iunfold bootBackendRowsRXQ at Hrows
-    icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, #Hrt0, H12, H13, H14, H15, H16, Hpath, H18⟩
+    icases Hrows with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, #Hrt0, #H12, H13, H14, H15, H16, Hpath, H18⟩
     isimp only [storage.openOutM, bmJ, pendingMd] at Hpath
     icases Hpath with ⟨#Hci1, ⟨%oc1, Hv1, #Hfl1, #Hdir1, #Hwl1, ⟨%J1, Hname1⟩⟩, -⟩
     ihave #Hguard : selectedWriterB c g.γb (γo', i1, some (uint.nat p.1), γc') d.γB ρ1 γA $$ []
@@ -775,7 +779,7 @@ theorem dataR.bootstrapBackend_holdsB_Sel
     isplitr; · ipureintro; exact hshape_so
     isplitr; · rw [hpair_so]; iexact Hpp
     isplitr; · ipureintro; rw [hpair_so, hidx1]; exact Nat.le_refl _
-    isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 Hbp H18]
+    isplitl [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H13 H14 H15 H16 Hbp H18]
     · iunfold bootBackendRowsRXQ
       iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 Hrt0 H12 H13 H14 H15 H16 H18
       iexists J1; iexact Hbp
@@ -794,6 +798,10 @@ theorem dataR.bootstrapBackend_holdsB_Sel
     isplitr
     · ipureintro; exact ⟨hLen1, hRest1, hSt1, hClm1, hAtP1, hAtV1, hCvl1, hCio1, hPurl1⟩
     iunfold selectedQd
+    ihave %hbackend := H12
+    ihave Hrd : ⌜γA.rd = rd⌝ $$ []
+    · ipureintro; exact hbackend.2.2.2.2
+    iframe Hrd
     iunfold selectedActive
     ihave Hclosed : iprop(∃ g' : DataGB, ⌜gnAtB g' γf⌝ ∗ bootClosed g'.γb) $$ []
     · iexists g; iframe HclB; ipureintro; exact hg
@@ -834,7 +842,7 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 /-- I-S, I-L. Keep the exact writer returned by the member's backend open. -/
 abbrev memberSelectedQd (a : Inputs) (L : GooseLocalGS etcdDistGF) :=
   selectedQd (GF := etcdDistGF) (memberDataNU c d bl i) (image c d bl) sameImage
-    (codeLbStar c d i (pinInputs a)) L
+    (codeLbStar c d i (pinInputs a)) L true
 
 /-- I-B, I-L, I-S, I-W, I-F. **Selected-owner restart backend at the member (`specPrQ` at `q = 1/4`)**:
 ports both `md0` and `bmJ` and `SetBackend.specNC` on WAL lead 91's combined base (`5605faadfc8`),
@@ -1076,7 +1084,7 @@ theorem restartDMBSel_memberWritable (a : Inputs) (L : GooseLocalGS etcdDistGF)
   have hWrite := walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable (hG := hG)
   intro γA γd γf γB i0 D
   simp only [memberSelectedQd, selectedQd, selectedActive, selectedRunCode]
-  iintro %Φ ⟨#Hpkg, ⟨⟨%ρ, %g, %u, %r, %hx, #Hs, Hv, #Hrh⟩, Hmem⟩, Hnz, HclB, Hlb, Hsn⟩ HΦ
+  iintro %Φ ⟨#Hpkg, ⟨⟨%ρ, %g, %u, %r, %hx, #Hs, Hv, #Hrh⟩, Hmem⟩, Hrd, Hnz, HclB, Hlb, Hsn⟩ HΦ
   let owner := some ρ
   ihave #Hh := dataStoreB_hand cD (image c d bl) sameImage L g γd γf (lb L γf) $$ Hs
   iunfold dataHandB at Hh
@@ -1132,7 +1140,7 @@ theorem restartDMBSel_memberWritable (a : Inputs) (L : GooseLocalGS etcdDistGF)
   imodintro
   iframe Hnc
   iapply HΦ
-  iframe He Hmem Hnz HclB Hlb Hsn
+  iframe He Hmem Hrd Hnz HclB Hlb Hsn
   iexists ρ, g, u, r
   iframe Hs Hv Hrh
   ipureintro; exact hx
@@ -1157,8 +1165,8 @@ theorem restartDMBSel_snapDir (a : Inputs) (L : GooseLocalGS etcdDistGF)
   have hsd : config.snapDirOf (memberDataNU c d bl i).dd = config.snapDirOf cfg.DataDir' :=
     congrArg config.snapDirOf hc.1.symm
   rw [← hsd]
-  iintro ⟨Hc, Hnz, HclB, #Hlb, #Hsd⟩
-  iframe Hc Hnz HclB Hlb Hsd
+  iintro ⟨Hc, Hrd, Hnz, HclB, #Hlb, #Hsd⟩
+  iframe Hc Hrd Hnz HclB Hlb Hsd
   iexists (memberDataNU c d bl i).γsd
   isplitr; · ipureintro; exact hloc
   iExactEq Hsd; rfl
@@ -1293,7 +1301,7 @@ def memberSelectedTk (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γA : Appl
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iprop(selectedActive (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
       (seamLbStar c d i L γf) γB i0 idx γA ∗
-    floorNz γf ∗ ∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb)
+    ⌜γA.rd = true⌝ ∗ ∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb)
 
 /-- I-S. Only the receipt and the tickets depend on the names chosen by open. -/
 def memberSelectedSeam (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
@@ -1337,11 +1345,11 @@ theorem memberSelected_facts (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS et
     (fun γA => memberSelectedQd c d bl i a L γA γd γf) (memberSelectedTk c d bl i L γd γf) ?_
   intro γA γB i0 J D hloc
   simp only [memberSelectedQd, selectedQd, selectedActive, selectedRunCode, memberSelectedTk]
-  iintro ⟨Hm, ⟨⟨%ρ, %g, %u, %pin, %hg, #Hst, Hv, #Hbk⟩, Hmem⟩, Hnz, Hcl, -, #Hd⟩
+  iintro ⟨Hm, ⟨⟨%ρ, %g, %u, %pin, %hg, #Hst, Hv, #Hbk⟩, Hmem⟩, Hrd, -, Hcl, -, #Hd⟩
   ihave Hrecv := seam_receive_store c d bl i (pinInputs a) L γw γd γf g hloc $$ Hm [] []
   · iExactEq Hst; rfl
   · iExactEq Hd; rfl
-  iframe Hrecv Hmem Hnz Hcl
+  iframe Hrecv Hmem Hrd Hcl
   iexists ρ, g, u, pin
   iframe Hv Hbk
   isplitr; · ipureintro; exact hg

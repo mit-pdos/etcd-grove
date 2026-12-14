@@ -119,8 +119,9 @@ theorem snap_confRows (Lk : TLink GF) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM
     (hmemb : ((backend.rbData P D).lookup go!"members").isSome)
     (himg : membership.clusterImageOk (backend.rbData P D) memI)
     (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
-    (hvoters : membership.allVoters memI) :
-    ⊢ isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) -∗ srvRLogLb γr.raft A' ={⊤}=∗
+    (hvoters : membership.allVoters memI)
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    ⊢ isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) -∗ srvRLogLb γr.raft A' ={⊤}=∗
       ∃ m : Membership, confAt γr.raft.raft.cl (uint.nat j) m ∗ confRowW γr.raft.raft.cl j D m := by
   iintro #Hsrv #HA
   iunfold isServerM at Hsrv

@@ -139,29 +139,60 @@ abbrev builtR.linkLaw (KS : RestartSeams GF) : Prop :=
       builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links ⊢ R.BuiltR L srv ρ E₀ lg γn idm lm γl
 
 /-- I-R, I-W, I-B, I-S, I-CU, I-L. The member binds the names and
-configuration of its stores and the `(links, prs, qo)` triple shared by `builtRF` and `Start`. -/
+configuration of its stores, the `(links, prs, qo)` triple shared by `builtRF` and `Start`, and the ticket seam `T`
+its backend open chose (ledger 2026-12-14 "The restart built row binds its ticket seam"): `startOk`, `Start` and
+`builtRF` are all at the mode `((KS L γw γd γf).withTickets (T γA)).modeAt`, whose rows but the ticket are the seam's. -/
 def builtRE (KS : RestartSeams GF) (L : GooseLocalGS GF) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc)
     (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (γl : GName) : IProp GF :=
   letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
   iprop(∃ (γw γd γf : GName) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       (links : ReadNames → Nat → GName → TLink GF)
       (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
-      (qo : Option Qp),
-    ⌜startCfgOk cfg ∧ ∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)⌝ ∗
-    ⌜∀ (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
-      (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft links prs qo⌝ ∗
-    builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs qo)
+      (qo : Option Qp) (T : ApplyNames → RestartSeam GF),
+    ⌜startCfgOk cfg ∧ ∀ (γA : ApplyNames) (s : Loc) (c0 : Nat),
+      SrvLent.startOk (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)⌝ ∗
+    ⌜∀ (γA : ApplyNames) (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
+      (some (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)) srvStopLeft links prs qo⌝ ∗
+    builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs qo
+      (fun γA => ((KS L γw γd γf).withTickets (T γA)).modeAt))
+
+/-- I-L, I-B, I-S. **The ticketed built-row law**: bind the chosen `(links, prs, qo)` triple, the ticket seam `T` and
+the startup proof at every ticket mode together (ledger 2026-12-14 "The restart built row binds its ticket seam"). -/
+theorem builtR_selLinkLawT_of_E (KS : RestartSeams GF)
+    (hR : ∀ L srv ρ E₀ lg γn idm lm γl, R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl)
+    (L : GooseLocalGS GF) (γw γd γf : GName) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    srv ρ E₀ lg γn idm lm γl
+    (links : ReadNames → Nat → GName → TLink GF)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
+    (qo : Option Qp) (T : ApplyNames → RestartSeam GF) :
+    letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
+    ⌜startCfgOk cfg ∧ ∀ (γA : ApplyNames) (s : Loc) (c0 : Nat),
+        SrvLent.startOk (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)⌝ ∗
+      ⌜∀ (γA : ApplyNames) (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
+        (some (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)) srvStopLeft links prs qo⌝ ∗
+      builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs qo
+        (fun γA => ((KS L γw γd γf).withTickets (T γA)).modeAt) ⊢
+    R.BuiltR L srv ρ E₀ lg γn idm lm γl := by
+  rw [hR]
+  unfold builtRE
+  iintro H
+  iexists γw, γd, γf, cfg, links, prs, qo, T
+  iexact H
 
 /-- I-L, I-B. Bind the chosen `(links, prs, qo)` triple and its matching startup proof together. -/
 theorem builtR_selLinkLaw_of_E (KS : RestartSeams GF)
     (hR : ∀ L srv ρ E₀ lg γn idm lm γl, R.BuiltR L srv ρ E₀ lg γn idm lm γl = builtRE KS L srv ρ E₀ lg γn idm lm γl) :
     builtR.selLinkLaw R KS := by
   intro L γw γd γf cfg srv ρ E₀ lg γn idm lm γl links prs qo
-  rw [hR]
-  unfold builtRE
-  iintro H
-  iexists γw, γd, γf, cfg, links, prs, qo
-  iexact H
+  -- the default ticket seam: `K.withTickets K` is `K` (structure eta), so the modes are `K.modeAt`
+  iintro ⟨%Hok, %Hst, Hb⟩
+  iapply (builtR_selLinkLawT_of_E R KS hR L γw γd γf cfg srv ρ E₀ lg γn idm lm γl links prs qo
+    (fun _ => KS L γw γd γf))
+  isplitr
+  · ipureintro; exact ⟨Hok.1, fun _ s c0 => Hok.2 s c0⟩
+  isplitr
+  · ipureintro; exact fun _ s c0 => Hst s c0
+  iExactEq Hb; rfl
 
 /-- I-L. Bind the chosen link and its matching startup proof together (at default `prs = True`, `qo = none`). -/
 theorem builtR_linkLaw_of_E (KS : RestartSeams GF)

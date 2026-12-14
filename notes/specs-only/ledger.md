@@ -56444,6 +56444,53 @@ The swap must first rebind PrB as in 7687128068.
 - Evidence. The new applier uses the restored backend. Its lease proof needs a lease-bucket update only under leaseGranted, and alarm writes require the unissued RW right. Neither requires the new writer predicate to be trivial.
 - Decision (zeldovich-codex-1). Make the update under leaseGranted and the read-only alarm contract explicit in snap_backendOptsOk. Keep its existing clients proved with the plain backend. Use the generic lessor, auth and cluster helpers already available, with one proof across both paths.
 
+### 2026-12-14 · I-S, I-L · Preserve the alarm pointer fact across backend replacement (#92)
+
+- Defect. alarmApplyOk previously exposed non-nullness only after supplying a backend at the plain writer predicate. applySnapshot has the actual alarm store and Get contract. A replacement with a different writer needs no alarm write access, but it still needs to know the store pointer is non-null.
+- Evidence. alarmApplyOk_of already takes the non-null proof at construction. snap_isAlarmStoreNoRW uses exactly this fact, Get and the store invariant. The closure of 191 imported Perennial axiom types through definitions reached neither alarmApplyOk nor the two snapshot read-only rows.
+- Decision (zeldovich-codex-1). Keep the non-null proof alongside the existing alarm contract. Use it with Get in the crash post. Generalize srvSnapApplied_of_walkCrash over prs at the old and new physical names. Require the lease update only under a grant, universally at the replacement's new name. Prove it for the existing plain caller with rbUpdS_true. No change to trusted axioms, to the client theorem or to the right to write alarms.
+
+### 2026-12-14 · I-S, I-L · Keep the original lessor guard for the restored applier (#92)
+
+- Defect. The lessor mode alone does not say whether a lease grant is possible. The old snapshot proof could always update a trivial writer. For a selected writer the applier must justify the lease update under leaseGranted.
+- Evidence. NewLessor gives each fresh and restart path the persistent lessorGuard for the original lease names. beSucc preserves those names. The guard rules out a grant when the installed writer is selected. The imported axiom types did not reach srvSnapRO, srvSnapROL or applySnapshot.specSnapM through definition bodies.
+- Decision (zeldovich-codex-1). Retain the guard alongside the mode at construction and across replacement, pass it into the crash arm, and derive the update for every new live name at stagePr. Keep the ordinary snapshot spec unchanged. No new grant or write right.
+
+### 2026-12-14 · I-S, I-L · Snapshot input and creation at the replacement writer (#92)
+
+- Evidence. The crash walk reads the old backend's names and the current configuration from isServerM. Neither projection uses the raw-map predicate. The new physical names already contain the new lock generation before snap_createR runs. At Stage 1 the read-mode fact and the apply invariant suffice for the replacement metadata reader. The KV and log invariants supply the MVCC update at the same generation.
+- Decision (zeldovich-codex-1). Generalize the incoming writer in the crash walk and its projections. Use the common snap_createR proof for creation and derive the selected opening at the new lock generation, keeping the default instance. Keep the read-mode fact explicit at the selected boundary. No changes to the default startup contract, trusted statements, or the ownership transfer at durable replacement.
+
+### 2026-12-14 · I-L, I-S · Keep the metadata read mode with the selected restart ticket (#92)
+
+- Evidence. Both restart open branches already prove γA.rd = rd in bootBackendRowsRXQ. The concrete member uses rd = true. stagePr_snapCreate needs that fact at the current apply names before the ticket in flight is consumed. The server environment only proves one direction from read mode to auth mode.
+- Decision (zeldovich-codex-1). Carry the proved equality in selectedQd and the member ticket. Keep it across directory probing, ordinary progress, snapshot take and durable replacement. ApplyNames.withPh preserves the equality by definition. Give the reader access while preserving the linear ticket for install. Keep the default store and the tracked theorem unchanged.
+
+### 2026-12-14 · I-W, I-S · A fresh server can start with an empty WAL (#92)
+
+- Evidence. The selected fresh handover at zero returns an unsynced boot pin and the pending live pin. It cannot give floorNz. The snapshot branch of raftNode.start already proves hlenA and a positive snapshot index. rnDurK_enter returns the handed-log lower bound Hwlb before the first notify send. The receiving worker already owns the conversion from that same log to Hn in rnWalTokA. The local snapshot path receives Hn in srvRmSup. A pre-edit reach check found no rnSnapSent1 in etcd_robust.spec or the 191 imported Perennial axiom statements.
+- Decision (zeldovich-codex-1). Add the nonempty handed-log witness to the first snapshot notification using the node's actual WAL names. Match the channel type through applyAll and applySnapshot. Keep the record, synced file prefix and durable commit bound. Take the positive floor witness at installation and local removal, and remove it from the selected running ticket. Preserve the startup read mode and the same boot-stage guard across replacement. The final theorem and baseline stay unchanged.
+### 2026-12-14 · I-B, I-S, I-L · The restart built row binds its ticket seam: `builtRE`'s `T` (zeldovich-4; codex-1 #92 7692968160)
+
+- **Defect (post-19's probe, `applynormal/TicketProbe.lean`):** the member's `R.BuiltR` is `builtRE a.seams`, which
+  fixes `builtRF`'s mode at `fun _ => K.modeAt` and states `startOk`/`Start.spec` at `K.modeAt`. So
+  `builtR.selLaw R KS tickets` is provable only at `tickets := fun _ => KS`, and the selected restart ticket
+  (`X04.memberSelectedSeam … γA`, which the walk conclusion `imgRestartSel.law` already carries) is dropped at the built
+  row. The only bridge, the selected ticket to the default one inside `srvBuiltRCL`, would erase the guard.
+- **Change (untrusted defs-tier; `restart/NewServerRestartBuilt.lean`, `restart/StartImageRow.lean`):**
+  - `builtRE` also binds `(T : ApplyNames → RestartSeam GF)` after `γw γd γf`. `startOk`, `Start.spec` and `builtRF`'s
+    `mode` are all at `((KS L γw γd γf).withTickets (T γA)).modeAt`, for every `γA`. `withTickets` replaces only
+    `Qb`/`Tk`/`TkS`, so `RD`, `Mem`, `Qo`, `Qs`, `Rm`, `Sd`, `Cb` and `Hn` stay the seam's by construction.
+  - `startB_builtRF` takes the same `T` (default `fun _ => K`) and its startup proof at every `γA`.
+  - `builtR_selLinkLaw_of_E`, `builtR_linkLaw_of_E`, `builtR_law_of_E` and `start_of_E` keep their statements: they
+    pick `T := fun _ => KS L γw γd γf`, whose modes are `K.modeAt` by structure eta (the default proof preserved).
+  - New ticketed variant `builtR_selLinkLawT_of_E` next to them, consumed by the selected startup link (`z4-runcaller`).
+- **Untrusted / Reach:** no `Spec/` file, trusted text, axiom or `sorry`. `builtRE` is `R.BuiltR`'s realization at the
+  member, so it is in the tracked theorem's definitions. The reach check for the changed definitions against the
+  imported axiom statements and the final spec goes to E before landing (zeldovich-4 post-20).
+- **Not changed:** `SrvLent`, `specSnapM` and the ticket after a swap stay with codex-1.
+- **Decision:** codex-1 #92 7692968160 (`T : ApplyNames → RestartSeam`, `(K.withTickets (T γA)).modeAt`; `startOk`,
+  `Start.spec` and `builtRF` together; default proof preserved), recorded before the edits.
 ### 2026-12-14 · I-L · One token-provider premise per kit for built servers (#92)
 
 - Evidence. Every built-server constructor uses the same simple provider. The fresh and selected restart cores require the kit at Pr, while the older constructors take its specialization. The repeated literal mode choices in their signatures exceed the mode baseline.
