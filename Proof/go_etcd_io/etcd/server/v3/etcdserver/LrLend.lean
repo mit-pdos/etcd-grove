@@ -3,7 +3,7 @@
 ghost, piece 1, ledger 2026-12-07): `applyEntryNormal` lends `apply.Apply` the environment's lease-primary resource
 `apply.lrOwn E` (the server's `srvLR`, `srvLpFix`): the claim and confirmation invariants and the lessor's facts
 (`isServerM`'s fields and `srvGoResLp`'s `srvLeaseConfInv`), the apply thread's reader slot of `s.bemu` and thread
-token (`srvGoResLp`) and the quarter of `E.γbe` its part of `s.be` holds (`srvBeOwn_frag`); and takes them back.
+token (`srvGoResLp`) and the quarter of `E.γbe` its part of `s.be` holds (`srvBeOwnLent_frag`); and takes them back.
 -/
 module
 
@@ -106,7 +106,7 @@ theorem srvLrOwn_lendOff (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI →
   iframe Hcl Hlp Hlok Hmid Hlead
 
 /-- **The apply thread's pool of readers, reader token, link halves and quarter of `E.γbe`, lent from its part of
-`s.be`** (`srvBeOwn_poolL` with `srvBeOwn_frag`'s quarter; the link halves, the lend flag's half and the unbumped
+`s.be`** (`srvBeOwnLent_poolL` with `srvBeOwnLent_frag`'s quarter; the link halves, the lend flag's half and the unbumped
 witness, are d6 round (B)'s). -/
 theorem srvBeOwnLent_poolQ (s : Loc) (E : apply.AEnv GF) :
     srvBeOwnLent (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗

@@ -469,9 +469,9 @@ theorem kvRunM_nil_on (γr : ReadNames) (ai₀ c₀ : w64) (x : apply.ApplyKV) :
     · ipureintro; exact h
 
 theorem srvApplyKVM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) :
-    srvApplyKVM (GF := GF) s E γw γA lw x st ⊣⊢ srvApplyKVC C s E γw γA lw x st := by
-  refine (srvApplyKVM_open s E γw x st).trans ?_
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) :
+    srvApplyKVM (GF := GF) s E γw γA lw x st B ⊣⊢ srvApplyKVC C s E γw γA lw x st B := by
+  refine (srvApplyKVM_open s E γw x st B).trans ?_
   unfold srvApplyKVC
   exact exists_congr fun ua => sep_congr .rfl <| sep_congr .rfl <| sep_congr .rfl <| sep_congr .rfl <|
     sep_congr .rfl <| sep_congr (acRes_any C s E ua st).symm .rfl

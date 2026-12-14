@@ -812,24 +812,6 @@ theorem srvApplyKVOn_beOwn (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : appl
   · iexact Hbo
   iexact Hrest
 
-/-- The backend identity fragment remains with apply while the observer holds the MVCC quarter. -/
-theorem srvBeOwnLent_frag (s : Loc) (E : apply.AEnv GF) :
-    srvBeOwnLent (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
-      dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
-      (dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwnLent s E lw) := by
-  iintro H
-  iunfold srvBeOwnLent at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, Hlink⟩
-  iexists d
-  isplitr
-  · ipureintro; exact Hd
-  iframe Hg
-  iintro Hg
-  iunfold srvBeOwnLent
-  iexists d
-  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hlink
-  ipureintro; exact Hd
-
 /-- **One write token, the count raised by one, with auth on** (`srvWTPool_take_n`'s). -/
 theorem srvWTPool_take_nOn (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (γw : GName) (x : apply.ApplyKV)
     (st : auth.AuthState) (n : Nat) :
@@ -860,11 +842,7 @@ theorem srvWTPool_take_extraOn (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (γ
       srvWT E ∗ srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw) := by
   iintro #Hp Hr Hlc HKV
   icases srvApplyKVOn_beOwn s E γw x st (srvBeOwnLent s E lw) $$ HKV with ⟨Hbo, HKV⟩
-  icases srvBeOwnLent_frag s E $$ Hbo with ⟨%d, %Hd, Hg, Hbo⟩
-  imod srvWTPool_take_extra_d E γp d _ $$ Hp Hr Hlc Hg with ⟨Ht, Hg⟩
-  ihave Hbo := Hbo $$ Hg
-  ihave Ht : srvWT E $$ [Ht]
-  · iunfold srvWT; iexists d; iunfold apply.bkWT; iframe Ht; ipureintro; exact Hd
+  imod srvWTPool_take_extraLent s E γp $$ Hp Hr Hlc Hbo with ⟨Ht, Hbo⟩
   ihave HKV := HKV $$ %(srvBeOwnLent s E lw) Hbo
   imodintro
   iframe Ht HKV
@@ -977,9 +955,9 @@ theorem srvApplyKVOn_ua_rt (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : appl
 `snapshot`). -/
 theorem srvApplyKVOn_core (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (st : auth.AuthState) :
-    srvApplyKVOn (GF := GF) s E γw γA lw x st ⊢
-      ∃ ua, srvApplyKVCore s E γw γA lw x ua ∗
-        (srvApplyKVCore s E γw γA lw x ua -∗ srvApplyKVOn s E γw γA lw x st) := by
+    srvApplyKVOn (GF := GF) s E γw γA lw x st (srvBeOwnLent s E lw) ⊢
+      ∃ ua, srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) ∗
+        (srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) -∗ srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw)) := by
   iintro H
   iunfold srvApplyKVOn at H
   icases H with ⟨%ua, Hua, #Hb, #Hap, Hkv, Hbo, Hra, Har, Hw, Hrd⟩
@@ -1072,9 +1050,9 @@ theorem srvApplyKVOn_coreA (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : appl
 /-- `srvApplyKVM`'s part shared by both modes (`srvApplyKV_core`, `srvApplyKVOn_core`). -/
 theorem srvApplyKVM_core (s : Loc) (E : apply.AEnv GF) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvApplyKVM (GF := GF) s E γw γA lw x st ⊢
-      ∃ ua, srvApplyKVCore s E γw γA lw x ua ∗
-        (srvApplyKVCore s E γw γA lw x ua -∗ srvApplyKVM s E γw γA lw x st) := by
+    srvApplyKVM (GF := GF) s E γw γA lw x st (srvBeOwnLent s E lw) ⊢
+      ∃ ua, srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) ∗
+        (srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) -∗ srvApplyKVM s E γw γA lw x st (srvBeOwnLent s E lw)) := by
   exact srvApplyKVOn_core s E γw x st
 
 end row

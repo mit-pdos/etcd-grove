@@ -199,7 +199,7 @@ theorem stLoaded_facts (γ : ApplyNames) (st : ApplyState) :
   · exact ⟨rfl, rfl, rfl, rfl⟩
 
 
-/-- `srvApplyKVOn_ua_rt_pool` with the apply thread's link halves (`srvBeOwn_poolL`): the lend flag's half and the
+/-- `srvApplyKVOn_ua_rt_pool` with the apply thread's link halves (`srvBeOwnLent_poolL`): the lend flag's half and the
 unbumped witness, which the conf change's hook triple and close take (d6 round (B) B2, layer C). -/
 theorem srvApplyKVOn_ua_rt_poolL (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (st : auth.AuthState) :

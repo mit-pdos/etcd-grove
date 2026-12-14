@@ -96,7 +96,7 @@ abbrev EtcdServer.snapshot.spec
       (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗ srvWTPool E γp ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
       applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗
-      srvApplyKVCore s E γw γ ρ.lw x ua ∗
+      srvApplyKVCore s E γw γ ρ.lw x ua (srvBeOwnLent s E ρ.lw) ∗
       -- (2026-10-31) the WAL open (the apply thread's share of it); (2026-11-03, R2b-1 stage 5) with
       -- its token, and the log handed at the WAL's `Save`s at least `ai` long (`raftAdvancedC`'s)
       rnWalTokA γn (srvRAddr s) q Own Cb Hn ∗ rnWalHanded γn (uint.nat ai) ∗
@@ -110,7 +110,7 @@ abbrev EtcdServer.snapshot.spec
       (Val #toDisk))
   {{ RET #(); ciRaftTerm γ.ci rt ∗ Rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai ai ∗ srvSnapFrozen γs (uint.nat ai) ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
-      applyThreadOpt γ qo st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVCore s E γw γ ρ.lw x ua ∗
+      applyThreadOpt γ qo st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVCore s E γw γ ρ.lw x ua (srvBeOwnLent s E ρ.lw) ∗
       rnWalTokA γn (srvRAddr s) q Own Cb Hn ∗ apply.applyTok E ∗ ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st' rt ∗
       ⌜loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k⌝ }}
 

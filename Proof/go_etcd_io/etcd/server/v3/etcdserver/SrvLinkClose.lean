@@ -3,7 +3,7 @@
 `EtcdServer.applyEntryNormal` and `EtcdServer.apply`: an entry's close at the server's channel (`hookClose_srv`, with
 `closeId_srv` and `lkStep_srvLink_doneBumped`), a skipped entry's identity row (`skip_done_srv`), the entry's target
 witness `srvNxT` for the KV certificates (`srvNxT_entry`), and the apply thread's link halves lent from `srvBeOwn`
-(`srvBeOwn_poolL`). Proof-internal; no spec, predicate or axiom text.
+(`srvBeOwnLent_poolL`). Proof-internal; no spec, predicate or axiom text.
 -/
 module
 
