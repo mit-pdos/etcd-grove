@@ -188,7 +188,8 @@ theorem wp_Start_builtL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
 `isServerBuiltM_C` takes it), and what `memberUpOnL` takes besides: the TLS fallback off and the auth store's
 `Authenticate` side. `Start` turns it into `memberUpOnL` (`wp_Start_builtOnL`). -/
 def memberBuiltOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (N : Nat) (served : Bool) (γa : auth.AuthNames) (m : lease.Mode) (γl : GName) : IProp GF :=
+    (id : w64) (N : Nat) (served : Bool) (γa : auth.AuthNames) (m : lease.Mode) (γl : GName)
+    (NX : Prop := lease.leasesNoExpiry) : IProp GF :=
   iprop(∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
       (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       (γk : GName) (τ : SrvTr GF),
@@ -201,7 +202,7 @@ def memberBuiltOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (
     isServerBuiltM s γA ci TM E ρ ρ.rd
       (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
         (srvTrStopK γk))
-      γrn b (W64 0) (W64 0) (W64 0) bootKVOn N ∗
+      γrn b (W64 0) (W64 0) (W64 0) bootKVOn N (NX := NX) ∗
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
@@ -235,9 +236,9 @@ slot's `on γa`, as `StartMemberAuth`). -/
 theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64)
     (N : Nat) (sv : Bool) (HrbN : receiptBound GF ≤ N + 1) (γa : auth.AuthNames) (m : lease.Mode) (γl : GName)
-    (Hrb48 : receiptBound GF ≤ 2 ^ 48) :
+    (Hrb48 : receiptBound GF ≤ 2 ^ 48) (NX : Prop := lease.leasesNoExpiry) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        memberBuiltOnL s ρ E₀ lg γn id N sv γa m γl ∗ threadTok }}
+        memberBuiltOnL s ρ E₀ lg γn id N sv γa m γl NX ∗ threadTok }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
     {{ RET #(); memberUpOnL s ρ E₀ lg γn id γa m γl }} := by
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
@@ -250,14 +251,14 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
   -- `Start.spec` at the slot's `on γa`: the built part as the slot's row
   have hB := isServerBuiltM_C (GF := GF) γa s γA ci TM E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
-      (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) bootKVOn N (hC := hγa)
+      (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) bootKVOn N (hC := hγa) (NX := NX)
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk)
       (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
         (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
-  have h' := wp_Start (NX := lease.leasesNoExpiry) false s γA ci TM γa E ρ ρ.rd
+  have h' := wp_Start (NX := NX) false s γA ci TM γa E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
       (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) bootKVOn N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before

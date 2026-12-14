@@ -491,9 +491,9 @@ theorem memberUpL_req (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc
 
 /-- **`memberBuiltL_split` with auth on** (#50 F7 S2 step 4): the same split of `etcdstart.memberBuiltOnL`. -/
 theorem memberBuiltOnL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (N : Nat) (γa : auth.AuthNames) (lm : lease.Mode) (γl : GName) :
-    etcdstart.memberBuiltOnL s ρ E₀ lg γn id N false γa lm γl ⊢
-      etcdstart.memberBuiltOnL s ρ E₀ lg γn id N true γa lm γl ∗ srvReadyRecv s ∗
+    (id : w64) (N : Nat) (γa : auth.AuthNames) (lm : lease.Mode) (γl : GName) (NX : Prop := lease.leasesNoExpiry) :
+    etcdstart.memberBuiltOnL s ρ E₀ lg γn id N false γa lm γl NX ⊢
+      etcdstart.memberBuiltOnL s ρ E₀ lg γn id N true γa lm γl NX ∗ srvReadyRecv s ∗
       ∃ τ : SrvTr GF, srvNetMember γn s id τ ∗
         [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ := by
   iintro H

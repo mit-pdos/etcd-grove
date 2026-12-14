@@ -662,7 +662,7 @@ theorem MainLogger.wp_proofX
     obtain ⟨HEa, -, HEam, HEl⟩ := HE
     -- `NewServer`'s post as `memberBuiltOnL`
     ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0)
-        _ (2 ^ 48 - 1) $$ [Hbuilt Hgap]
+        _ (2 ^ 48 - 1) (NX := NX) $$ [Hbuilt Hgap]
     · iframe
     iunfold srvMonitorCfg at Hmon
     icases Hmon with ⟨#Hmc, #Hmd, #Hmf, Hlgm, #Hmw⟩
@@ -691,7 +691,7 @@ theorem MainLogger.wp_proofX
     ihave #Hbon : srvAuthStoreOn srv E.authMode E.RD $$ []
     · iexact HBF
     ihave Hmb : memberBuiltOnL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
-        (2 ^ 48 - 1) false (c.au idm) lm (c.ls idm) $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
+        (2 ^ 48 - 1) false (c.au idm) lm (c.ls idm) NX $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
     · iunfold memberBuiltOnL
       iexists γA, ci, TM, E, γrn, b, _, γk, τ
       isplitr
@@ -729,11 +729,11 @@ theorem MainLogger.wp_proofX
       ipureintro; exact ⟨HEa, HEam, rfl, rfl, rfl, HEl, hrau⟩
     -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
     icases memberBuiltOnL_split srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
-      (2 ^ 48 - 1) (c.au idm) lm (c.ls idm) $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
+      (2 ^ 48 - 1) (c.au idm) lm (c.ls idm) (NX := NX) $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
     (try wp_auto)
     -- `s.Start()`
     wp_apply (wp_Start_builtOnL wp_Start srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg
-        γn idm (2 ^ 48 - 1) true HrbN (c.au idm) lm (c.ls idm) Hrb48) $$ [Hmb Htok] as Hup
+        γn idm (2 ^ 48 - 1) true HrbN (c.au idm) lm (c.ls idm) Hrb48 (NX := NX)) $$ [Hmb Htok] as Hup
     · isplitl [Hmb]
       · iexact Hmb
       iexact Htok
