@@ -24,6 +24,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.Start
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.StartAuth
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AdequacyClient
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.AdequacyMember
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.Results
+public import Robustness.NoCrash
 
 @[expose] public section
 
@@ -242,6 +244,22 @@ theorem etcdMembersBootNC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : 
 
 end clockGen
 
+section ofSafe
+attribute [local instance] etcdNetExts etcdNetExtsReal
+
+/-- **The crash statement implies the no-crash one**: `etcd_robust_nocrash.spec`'s premises are
+`etcd_robust.spec`'s, and its executions (every machine, none crashing: `machines d σs σc σn`, the members
+first) are among `etcd_robust.spec`'s (the members may crash, the others never do), by
+`RobustWithAssumption.nocrash_of_crashing`. -/
+theorem etcd_safe_nocrash_of_safe (h : etcd_robust.spec) : etcd_robust_nocrash.spec := by
+  intro gctx lctx sem ssem csem d boot Hbf Henv Hexp σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  have hc := h d boot Hbf Henv Hexp σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  unfold machines
+  rw [List.append_assoc]
+  exact Robustness.RobustWithAssumption.nocrash_of_crashing hc
+
+end ofSafe
+
 section today
 attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
@@ -257,9 +275,13 @@ theorem etcd_safe_nocrash_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = f
 deployment, from the boot of every class (`etcdBootNCOff_holds`, `etcdAuthBootNC_holds`,
 `etcdAuthLeaseBootNC_holds`). No hypothesis: `etcd_kv_safe_nocrash` can now be `etcd_kv_safe_nocrash_of_full
 etcd_safe_nocrash` (§27.4 Q4). -/
-theorem etcd_safe_nocrash :
+theorem etcd_safe_nocrash_direct :
     etcd_robust_nocrash.spec :=
   etcd_safe_nocrash_of_split etcdBootNCOff_holds etcdAuthBootNC_holds etcdAuthLeaseBootNC_holds
+
+theorem etcd_safe_nocrash :
+    etcd_robust_nocrash.spec :=
+  etcd_safe_nocrash_of_safe etcd_safe
 
 #print axioms etcd_safe_nocrash
 
