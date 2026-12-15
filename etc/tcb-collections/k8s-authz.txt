@@ -16,5 +16,17 @@ axiom Perennial.net.http.init_1_implOk 2861122438053701294
 axiom rand.Int63n.wp_proof 11893565243430953844
 axiom validation.IsDNS1123Subdomain.wp_proof 10592837036122148379
 axiom validation.IsDomainPrefixedKey.wp_proof 11689281504765427018
+opaque Perennial.net.http.Client.Do.impl
+opaque Perennial.net.http.Client.Get.impl
+opaque Perennial.net.http.Error.impl
+opaque Perennial.net.http.MaxBytesReader.impl
+opaque Perennial.net.http.NewRequest.impl
+opaque Perennial.net.http.NewServeMux.impl
+opaque Perennial.net.http.Request.Context.impl
+opaque Perennial.net.http.Request.WithContext.impl
+opaque Perennial.net.http.Serve.impl
+opaque Perennial.net.http.ServeMux.Handle.impl
+opaque Perennial.net.http.ServeMux.HandleFunc.impl
+opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl

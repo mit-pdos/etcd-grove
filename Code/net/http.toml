@@ -27,7 +27,13 @@ translate_types = true
 # about those bodies (`init_0_implOk`, `init_1_implOk`, Proof/net/http/Init.lean), not about the table
 # entries `@! init.«k»`, which every instance was free to bind (until then names-only, `initFuncsOk`,
 # refuted by vasnesterov/etcd-grove `Audit/NoGoSemantics.lean`).
-trusted = ["init.0", "init.1"]
+# (etcd-grove#94 N2, 2026-12-15, coordinator-E 7742572960) the functions and methods etcd's proofs call
+# whose axioms named the table entries (`http.*_ok`, Proof/net/http/Axioms.lean; until then names-only),
+# trusted the same way: each an `opaque X.impl` (TrustedCode/net/http.lean) to which the `Assumptions` pin
+# the entry (`FuncUnfold`/`MethodUnfold`), the axioms restated over the bodies.
+trusted = ["init.0", "init.1", "Error", "MaxBytesReader", "NewRequest", "NewServeMux", "Serve",
+  "Transport.CloseIdleConnections", "ServeMux.Handle", "ServeMux.HandleFunc", "Request.Context",
+  "Request.WithContext", "Client.Get", "Client.Do"]
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22

@@ -32,6 +32,109 @@ namespace http
 
 open Iris Iris.BI
 
+section implSpecs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-! ### The axioms over `opaque` bodies (etcd-grove#94 N2, 2026-12-15, coordinator-E 7742572960)
+
+The functions and methods below are goose `trusted` (`Code/net/http.toml`): each body an `opaque X.impl`
+(`TrustedCode/net/http.lean`), the same in every semantics instance, to which `net.http`'s `Assumptions` pin
+the table entry. Each `X_implSpec impl` is `X_spec` (`Boundary.lean`) of the body `impl` in place of the
+entry (`@! X`, `l @!! T @!! m`); the axiom `X_implOk` is `X_implSpec X.impl`, and `X_ok : X_spec` is a
+theorem from it (until then the axiom `X_ok`, which named the entry: an instance binding it to another
+body refuted it, vasnesterov/etcd-grove `Audit/NoGoSemantics.lean`). No witness yet: each needs a shared model of the predicates it is
+stated in (`respWriter`, `reqOwn`, `muxOwn`, `httpListenerAt`, `handlerOk`, `readerOkUntil`, ...;
+`notes/axiom-review/pinN2-http.md`; the net/http reference implementation, #24 phase 7). -/
+def Serve_implSpec (impl : val) (H : HttpNet GF) : Prop := Serve_specOf impl H
+
+def MaxBytesReader_implSpec (impl : val) : Prop :=
+  ∀ (wr : GoInterface) (ri : GoInterfaceOk) (S F : List w8 → IProp GF)
+    (E : List w8 → GoInterface → IProp GF) (n : w64) (hs : List (GoString × GoString)),
+    ⊢ {{ readerOkUntil (GF := GF) io.scratchOut ri S F E ∗ □ (∀ r e, E r e -∗ mbErrTree e) ∗ S [] ∗
+          respHdrs wr hs }}
+        (App (App (App (Val impl) (Val #wr))
+          (Val #(GoInterface.ok ri))) (Val #n))
+      {{ (lr : GoInterfaceOk), RET #(GoInterface.ok lr);
+          ∃ S' : List w8 → IProp GF,
+            ⌜∀ r, S' r ⊢ ⌜r.length ≤ sint.nat n⌝⌝ ∗
+            -- (lease 7(b), 2026-12-09, coordinator-E #84 7554579585) an `io.EOF` of `lr` after `r` is the wrapped
+            -- reader's after the same `r`
+            io.readerOkOut io.scratchOut lr S'
+              (fun r e => iprop(mbErrTree e ∗ (∀ x, ioEOF x -∗ ⌜e = x⌝ -∗ E r e))) ∗ S' [] ∗
+            □ (∀ r, S' r -∗ ∃ (r' : List w8) (hs' : List (GoString × GoString)),
+              ⌜r <+: r'⌝ ∗ (S r' ∨ F r') ∗ respHdrs wr hs' ∗
+              ⌜hs' = hs ∨ hs' = hdrSet hs go!"Connection" go!"close"⌝) }}
+
+def Error_implSpec (impl : val) (H : HttpNet GF) : Prop :=
+  ∀ (wr : GoInterface) (a : GoString) (R : HReq) (γk : GName) (msg : GoString) (code : w64),
+    ⊢ {{ respWriter H wr a R γk none [] ∗ □ (H.proto a).resp R γk code (msg ++ [W8 10]) ∗
+          ⌜200 ≤ sint.Z code ∧ sint.Z code ≤ 999 ∧ sint.Z code ≠ 204 ∧ sint.Z code ≠ 304⌝ ∗
+          hdrsReady H wr a R none }}
+        (App (App (App (Val impl) (Val #wr)) (Val #msg))
+          (Val #code))
+      {{ RET #(); respWriter H wr a R γk (some code) (msg ++ [W8 10]) }}
+
+def NewRequest_implSpec (impl : val) : Prop :=
+  ∀ (meth u : GoString) (body : GoInterface) (K : Body) (host path : GoString),
+    u = urlOf host path → urlHostOk host → path.head? = some (W8 47) →
+    (meth = go!"POST" ∨ meth = go!"GET") →
+    ⊢ {{ bodyHas (GF := GF) body K }}
+        (App (App (App (Val impl) (Val #meth)) (Val #u))
+          (Val #body))
+      {{ (r : Loc), RET (PairV #r #GoInterface.nil);
+          reqOwn r ⟨meth, host, path, [], K.bytes⟩ ∗ reqStream r K }}
+
+def NewServeMux_implSpec (impl : val) : Prop :=
+  ⊢ {{ (True : IProp GF) }}
+      (App (Val impl) (Val #()))
+    {{ (m : Loc), RET #m; muxOwn m [] }}
+
+def WithContext_implSpec (impl : val) : Prop :=
+  ∀ (r : Loc) (R : HReq) (K : Body) (ctx : GoInterfaceOk),
+    ⊢ {{ reqOwn (GF := GF) r R ∗ reqStream r K }}
+        (App (App (Val impl) (Val #r))
+          (Val #(GoInterface.ok ctx)))
+      {{ (r' : Loc), RET #r'; reqOwn r' R ∗ reqStream r' K ∗ reqCtx r' ctx }}
+
+def ClientGet_implSpec (impl : val) (H : HttpNet GF) : Prop :=
+  ∀ (c : Loc) (rt : GoInterface) (ti : GoInterfaceOk) (tmo : w64) (cr : GoFunc) (a path : GoString),
+    rt = GoInterface.ok ti → ti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty →
+    urlHostOk a → path.head? = some (W8 47) → urlPathPlain path →
+    ¬ go!"/members/promote/" <+: path →
+    ⊢ {{ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ clientAt c rt tmo cr ∗ redirLastOk cr ∗
+          roundTripperOk H rt ∗ httpProtoAt a (H.proto a) }}
+        (App (App (Val impl) (Val #c))
+          (Val #(go!"http://" ++ a ++ path)))
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+          ⌜err ≠ GoInterface.nil⌝ ∗ errStrOk err ∨
+          ⌜err = GoInterface.nil⌝ ∗ ∃ (γk : GName) (st : w64) (rd : GoInterface),
+            respAt resp st rd (fun hc => ∃ hs, (H.proto a).rhdr (getReq a path) hs ∧ srvView hs hc) ∗
+            (□ ∃ w, (H.proto a).resp (getReq a path) γk st w) ∗
+            respReader H rd (getReq a path) γk st [] ∗ respCloser rd }}
+
+def Handle_implSpec (impl : val) : Prop :=
+  ∀ (m : Loc) (regs : List (GoString × GoInterface)) (pat : GoString) (h : GoInterface),
+    ⊢ {{ muxOwn (GF := GF) m regs ∗ ⌜litPathPat pat ∧ handlerRegOk h ∧ pat ∉ regs.map Prod.fst⌝ }}
+        (App (App (App (Val impl) (Val #m)) (Val #pat)) (Val #h))
+      {{ RET #(); muxOwn m (regs ++ [(pat, h)]) }}
+
+def HandleFunc_implSpec (impl : val) : Prop :=
+  _root_.Perennial.net.http.godebugHttpmuxgo121 ≠ go!"1" →
+  ∀ (m : Loc) (regs : List (GoString × GoInterface)) (pat : GoString) (f : GoFunc),
+    ⊢ {{ muxOwn (GF := GF) m regs ∗ ⌜litPathPat pat ∧ f ≠ func.nil ∧ pat ∉ regs.map Prod.fst⌝ }}
+        (App (App (App (Val impl) (Val #m)) (Val #pat)) (Val #f))
+      {{ RET #(); muxOwn m (regs ++ [(pat, interface.mkOk _root_.Perennial.net.http.HandlerFunc.ty #f)]) }}
+
+def CloseIdleConnections_implSpec (impl : val) (H : HttpNet GF) : Prop :=
+  ∀ ti : GoInterfaceOk, ti.ty = go.GoType.PointerType _root_.Perennial.net.http.Transport.ty →
+    ⊢ roundTripperOk H (GoInterface.ok ti) -∗ ∃ tr : Loc, ⌜ti.v = #tr⌝ ∗
+      {{ True }} (App (App (Val impl) (Val #tr)) (Val #())) {{ RET #(); True }}
+
+end implSpecs
+
 section axioms
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -89,7 +192,7 @@ and returns an error if it returns. It replaces D21 M5's `net/http.Serve` axiom 
 `handlerOk`), and the deployment fact (the address served by its member's handler) is the
 registration's (`httpListenerAt`, over `httpProtoAtG`; until 2026-12-04 the axiom `register`) and the directory's
 (`netOwner`). -/
-axiom Serve_ok (H : HttpNet GF) : Serve_spec H
+axiom Serve_implOk (H : HttpNet GF) : Serve_implSpec _root_.Perennial.net.http.Serve.impl H
 
 /-- A request body's `Read` (`bodyRead_spec`): Go's server body reader of a request's
 `Content-Length` or chunked body; a body cut short is `io.ErrUnexpectedEOF`, not `EOF`. -/
@@ -105,7 +208,7 @@ axiom bodyStreamRead_ok : bodyStreamRead_spec (GF := GF)
 
 
 /-- `http.MaxBytesReader` (`MaxBytesReader_spec`; #85 R4, approved by Upamanyu, #85 7400889674). -/
-axiom MaxBytesReader_ok : MaxBytesReader_spec (GF := GF)
+axiom MaxBytesReader_implOk : MaxBytesReader_implSpec (GF := GF) _root_.Perennial.net.http.MaxBytesReader.impl
 
 /-- A request body's `Close()` (`ReqBodyClose_spec`; #85 R4, approved by Upamanyu, #85 7400889674). -/
 axiom ReqBodyClose_ok : ReqBodyClose_spec (GF := GF)
@@ -123,10 +226,10 @@ axiom ReadAll_ok [_root_.Perennial.io.Assumptions] : ReadAll_spec (GF := GF)
 axiom Flush_ok (H : HttpNet GF) : Flush_spec H
 
 /-- `http.Error` (`Error_spec`): its headers, `WriteHeader(code)`, `fmt.Fprintln(w, msg)`. -/
-axiom Error_ok (H : HttpNet GF) : Error_spec H
+axiom Error_implOk (H : HttpNet GF) : Error_implSpec _root_.Perennial.net.http.Error.impl H
 
 /-- `Request.WithContext` (`WithContext_spec`): a shallow copy with the context. -/
-axiom WithContext_ok : WithContext_spec (GF := GF)
+axiom WithContext_implOk : WithContext_implSpec (GF := GF) _root_.Perennial.net.http.Request.WithContext.impl
 
 /-- `io.ReadAll` of a response body (`ReadAll_resp_spec`). -/
 axiom ReadAll_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadAll_resp_spec H
@@ -146,7 +249,7 @@ axiom RespClose_ok (H : HttpNet GF) : RespClose_spec H
 /-- (2026-10-23, stage 5e-3: the stream reader's `dial`) `http.NewRequest` (`NewRequest_spec`). Its host premise
 `urlHostOk` is a grammar since hNS H7 N5 (2026-12-08, #84 7507725931 C; evidence `examples/premisefix/httphost`): every
 grammar host keeps `Host = host`; it claims nothing about which listener the host reaches. -/
-axiom NewRequest_ok : NewRequest_spec (GF := GF)
+axiom NewRequest_implOk : NewRequest_implSpec (GF := GF) _root_.Perennial.net.http.NewRequest.impl
 
 /-- (T1 of #85, 2026-12-04; approved, narrowed, by coordinator-E for Upamanyu, #85 7404301648, 7406929024)
 `c.Get(url)` of a client built exactly as etcd's `getClusterFromRemotePeers` builds it (`ClientGet_spec`'s docstring;
@@ -155,7 +258,7 @@ is a grammar since hNS H7 N5 (2026-12-08, #84 7507725931 C; `examples/premisefix
 one listener (`127.0.0.1:0PORT`, `LocalHost:PORT`); what rules out an alias answering for a protocol is the premise
 `httpProtoAt a`, whose only producer `addr_set_proto` spends `addrUnset a`, given only by `addrs_start` under the
 canonical `Net.addrOk`. -/
-axiom ClientGet_ok (H : HttpNet GF) : ClientGet_spec H
+axiom ClientGet_implOk (H : HttpNet GF) : ClientGet_implSpec _root_.Perennial.net.http.Client.Get.impl H
 
 /-- (stage 5e-3) `url.URL.String` of a plain URL (`URLString_spec`). -/
 axiom URLString_ok [_root_.Perennial.net.url.Assumptions] : URLString_spec (GF := GF)
@@ -180,18 +283,18 @@ axiom RespCloseAny_ok : RespCloseAny_spec (GF := GF)
 
 /-- (stage 6c: `rafthttp.Transport.Stop`) closing a `*http.Transport` round tripper's idle
 connections (`CloseIdleConnections_spec`). -/
-axiom CloseIdleConnections_ok (H : HttpNet GF) : CloseIdleConnections_spec H
+axiom CloseIdleConnections_implOk (H : HttpNet GF) : CloseIdleConnections_implSpec _root_.Perennial.net.http.Transport.CloseIdleConnections.impl H
 
 /-- (stage 6c: `rafthttp.Transport.Handler`) `http.NewServeMux()` (`NewServeMux_spec`). -/
-axiom NewServeMux_ok : NewServeMux_spec (GF := GF)
+axiom NewServeMux_implOk : NewServeMux_implSpec (GF := GF) _root_.Perennial.net.http.NewServeMux.impl
 
 /-- (stage 6c) `m.Handle(pat, h)` of a pattern not yet registered (`Handle_spec`). -/
-axiom Handle_ok : Handle_spec (GF := GF)
+axiom Handle_implOk : Handle_implSpec (GF := GF) _root_.Perennial.net.http.ServeMux.Handle.impl
 
 /-- (#85 R4, approved by Upamanyu, #85 7400889674: `etcdhttp.newPeerHandler`) `m.HandleFunc(pat, f)` of a
 non-nil function at a literal pattern not yet registered (`HandleFunc_spec`;
 `notes/axiom-review/http-handlefunc.md`). -/
-axiom HandleFunc_ok : HandleFunc_spec (GF := GF)
+axiom HandleFunc_implOk : HandleFunc_implSpec (GF := GF) _root_.Perennial.net.http.ServeMux.HandleFunc.impl
 
 /-- (stage 6c) a built mux's dispatch (`mux_handlerOk_spec`). -/
 axiom mux_handlerOk_ok (H : HttpNet GF) : mux_handlerOk_spec H
@@ -285,6 +388,89 @@ theorem ReadFull_stream_ok : ReadFull_stream_spec (GF := GF) := by
       iexact HE
 
 end readFull
+
+
+section derived
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : _root_.Perennial.net.http.Assumptions]
+
+open Iris.ProofMode
+
+/-- `Serve_spec` from the axiom on the body the `Assumptions` pin the entry to. -/
+theorem Serve_ok (H : HttpNet GF) : Serve_spec H := by
+  unfold Serve_spec
+  simp only [func_unfold]
+  exact Serve_implOk H
+
+/-- `MaxBytesReader_spec` from the axiom on the body the `Assumptions` pin the entry to. -/
+theorem MaxBytesReader_ok : MaxBytesReader_spec (GF := GF) := by
+  unfold MaxBytesReader_spec
+  simp only [func_unfold]
+  exact MaxBytesReader_implOk 
+
+/-- `Error_spec` from the axiom on the body the `Assumptions` pin the entry to. -/
+theorem Error_ok (H : HttpNet GF) : Error_spec H := by
+  unfold Error_spec
+  simp only [func_unfold]
+  exact Error_implOk H
+
+/-- `NewRequest_spec` from the axiom on the body the `Assumptions` pin the entry to. -/
+theorem NewRequest_ok : NewRequest_spec (GF := GF) := by
+  unfold NewRequest_spec
+  simp only [func_unfold]
+  exact NewRequest_implOk 
+
+/-- `NewServeMux_spec` from the axiom on the body the `Assumptions` pin the entry to. -/
+theorem NewServeMux_ok : NewServeMux_spec (GF := GF) := by
+  unfold NewServeMux_spec
+  simp only [func_unfold]
+  exact NewServeMux_implOk 
+
+/-- `WithContext_spec` from the axiom on the body the `Assumptions` pin the method to. -/
+theorem WithContext_ok : WithContext_spec (GF := GF) := by
+  intro r R K ctx
+  wp_start as Hpre
+  wp_apply (WithContext_implOk r R K ctx) $$ [$Hpre]
+  iexact HΦ
+
+/-- `ClientGet_spec` from the axiom on the body the `Assumptions` pin the method to. -/
+theorem ClientGet_ok (H : HttpNet GF) : ClientGet_spec H := by
+  intro c rt ti tmo cr a path h1 h2 h3 h4 h5 h6
+  wp_start as Hpre
+  wp_apply (ClientGet_implOk H c rt ti tmo cr a path h1 h2 h3 h4 h5 h6) $$ [$Hpre]
+  iexact HΦ
+
+/-- `Handle_spec` from the axiom on the body the `Assumptions` pin the method to. -/
+theorem Handle_ok : Handle_spec (GF := GF) := by
+  intro m regs pat h
+  wp_start as Hpre
+  wp_apply (Handle_implOk m regs pat h) $$ [$Hpre]
+  iexact HΦ
+
+/-- `HandleFunc_spec` from the axiom on the body the `Assumptions` pin the method to. -/
+theorem HandleFunc_ok : HandleFunc_spec (GF := GF) := by
+  intro hdbg m regs pat f
+  wp_start as Hpre
+  wp_apply (HandleFunc_implOk hdbg m regs pat f) $$ [$Hpre]
+  iexact HΦ
+
+/-- `CloseIdleConnections_spec` from the axiom on the body the `Assumptions` pin the method to. -/
+theorem CloseIdleConnections_ok (H : HttpNet GF) : CloseIdleConnections_spec H := by
+  intro ti hty
+  iintro Hrt
+  ihave ⟨%tr, %Htv, #Ht⟩ := CloseIdleConnections_implOk H ti hty $$ Hrt
+  iexists tr
+  isplitr
+  · ipureintro; exact Htv
+  · wp_start
+    wp_apply Ht
+    iapply HΦ
+    itrivial
+
+end derived
 
 end http
 end EtcdGrove

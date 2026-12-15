@@ -46,6 +46,13 @@ def ReqContextCtx_spec : Prop :=
           (Val #()))
       {{ (ctx : GoInterfaceOk), RET #(GoInterface.ok ctx); srvReqCtxOk ctx }}
 
+/-- `ReqContextCtx_spec` of the body `impl` in place of the method's entry (etcd-grove#94 N2). -/
+def ReqContextCtx_implSpec (impl : val) : Prop :=
+  ∀ (r : Loc) (R : HReq) (rd : GoInterface),
+    ⊢ {{ reqAt (GF := GF) r R rd }}
+        (App (App (Val impl) (Val #r)) (Val #()))
+      {{ (ctx : GoInterfaceOk), RET #(GoInterface.ok ctx); srvReqCtxOk ctx }}
+
 /-- `Request.Context`, interim (see the file header). Go (go1.27.3): `Context` returns `r.ctx` if non-`nil`,
 else `context.Background()` (`net/http/request.go:357-362`); for a request the server hands a handler, `r.ctx`
 is set by `conn.readRequest` (`server.go:1089`: `ctx, cancelCtx := context.WithCancel(ctx)`), a `*cancelCtx`
@@ -54,7 +61,17 @@ child of the connection's context, itself a cancel child of value contexts over 
 library, which Perennial's `context` model covers (`isContext`: `Deadline`, `Done`, `Err`, `Value` at
 `&cancelCtxKey`). Of a request the program allocated it would not be (a `WithContext` of the program's own
 context), hence `reqAt`'s `srvHanded r` (#90 D.1). -/
-axiom ReqContext_isContext_interim [_root_.Perennial.context.Assumptions] : ReqContextCtx_spec (GF := GF)
+axiom ReqContext_implOk [_root_.Perennial.context.Assumptions] : ReqContextCtx_implSpec (GF := GF) _root_.Perennial.net.http.Request.Context.impl
+
+/-- `ReqContextCtx_spec` from `ReqContext_implOk`, on the body net/http's `Assumptions` pin the method to
+(etcd-grove#94 N2, 2026-12-15; until then this was the axiom, naming the method table's entry). -/
+theorem ReqContext_isContext_interim [_root_.Perennial.context.Assumptions]
+    [package_sem : _root_.Perennial.net.http.Assumptions] :
+    ReqContextCtx_spec (GF := GF) := by
+  intro r R rd
+  wp_start as Hpre
+  wp_apply (ReqContext_implOk r R rd) $$ [$Hpre]
+  iexact HΦ
 
 end defs
 
