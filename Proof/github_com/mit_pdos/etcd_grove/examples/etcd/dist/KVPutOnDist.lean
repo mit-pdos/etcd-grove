@@ -45,7 +45,8 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
   wp_apply (wp_PutG api conn (ms.map Prod.fst) ctx om cd key val sl gs
     (Perennial.EtcdGrove.client.anySpecMd ms (fun _ => etcdPutSpecVOn (GF := GF) Γ))
     (fun r => iprop(∃ σ : KVState, Q σ ∗
-      ⌜r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ⌝ ∗
+      ⌜r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
+        ¬ σ.leaseMissing (putWireOf (opPutModel key val gs)).leaseID⌝ ∗
       writeCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs))) L₀))
     (fun _ => iprop(True))) $$ [Hlt Hom Hctx Hce Hopts] as %resp %err ⟨Hlt, -, Hout⟩
   · iframe Hlt Hobj Hom Hctx Hce Hopts
@@ -63,11 +64,13 @@ theorem KV_PutOn_dist.wp_proof (wp_PutG : kv.Put.specG (GF := GF) (hG := hG)) :
       iapply (attemptPre_any (Req := pbPutRequest) (Rep := pbPutResponse) Γ conn om ms (fun _ => etcdPutSpecVOn (GF := GF) Γ)
         (fun _ => etcdPutSpecVOn_mono Γ) (putWireOf (opPutModel key val gs))
         (fun (r : PutRespM) => iprop(∃ σ : KVState, Q σ ∗
-      ⌜r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ⌝ ∗
+      ⌜r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
+        ¬ σ.leaseMissing (putWireOf (opPutModel key val gs)).leaseID⌝ ∗
       writeCheckedD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs))) L₀))
         (fun _ => iprop(True))
         (fun _ (r : PutRespM) => writePostD (ms.map Prod.fst) Γ γR (principalOf cfg) (irrPut (putWireOf (opPutModel key val gs)))
-          L₀ Q (fun σ => r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ)))
+          L₀ Q (fun σ => r.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ ∧
+        ¬ σ.leaseMissing (putWireOf (opPutModel key val gs)).leaseID)))
       isplitl []
       · imodintro
         iintro %mid %md #Hmd

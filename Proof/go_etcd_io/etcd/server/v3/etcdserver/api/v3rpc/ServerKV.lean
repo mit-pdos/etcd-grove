@@ -122,7 +122,7 @@ def putApplied (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (o : OpFull)
     txn.putRespRt resp (if o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none) ∗
     srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit γw x'.log ∗
     E.Nx x'.log ∗ ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-    (∃ lt, ⌜γw.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
+    (∃ lt, ⌜(γw.kv.lm = .none → lt = []) ∧ ¬ (kvStateOf x.log lt).leaseMissing o.leaseID⌝ ∗ Q (kvStateOf x.log lt)))
 
 /-- **A successful `Put` of `o`** (`EtcdServer.Put`'s success, at the handler's level): the
 request with the server's header (`hm`) was dispatched by the apply thread at the KV state `x`
