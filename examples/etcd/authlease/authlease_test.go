@@ -230,4 +230,44 @@ func TestMainRun(t *testing.T) {
 		}
 	}
 	t.Logf("authlease: k=%d checked at every member", k)
+
+	// With auth enabled, expiry must be able to revoke a lease even when
+	// an ordinary user cannot. Observe the key before and after expiry
+	// through linearizable reads. No client revokes the probe.
+	t.Run("expiry", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		const key = "z/expiry"
+		probe, err := root0.Grant(ctx, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := root0.Put(ctx, key, "probe", clientv3.WithLease(probe.ID)); err != nil {
+			t.Fatal(err)
+		}
+		live, err := root0.Get(ctx, key)
+		if err != nil || len(live.Kvs) != 1 || live.Kvs[0].Lease != int64(probe.ID) {
+			t.Fatalf("expected %s attached to %x before expiry: %v %v", key, probe.ID, live, err)
+		}
+		for {
+			time.Sleep(100 * time.Millisecond)
+			got, err := root0.Get(ctx, key)
+			if err != nil {
+				t.Fatalf("waiting for %s to expire: %v", key, err)
+			}
+			if len(got.Kvs) == 0 {
+				break
+			}
+		}
+		leases, err := root0.Leases(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range leases.Leases {
+			if l.ID == probe.ID {
+				t.Fatalf("expired lease %x still listed after %s disappeared", probe.ID, key)
+			}
+		}
+		t.Logf("authenticated expiry removed lease %x and %s", probe.ID, key)
+	})
 }
