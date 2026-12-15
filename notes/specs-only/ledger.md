@@ -57776,3 +57776,28 @@ Update (2026-12-15, ruling #84 7727465826, option (a′); `Option`, #84 77275569
 ### 2026-12-15, #92 7725593163, zeldovich-proving-2, the auth-on `Serve_dist` premise across restarts
 
 Defect: `Serve_dist.spec`/`specOn` (and `specCanon`'s auth row) take an auth-on member at `memberUpOnL … (Γ.au mid) Γ.kv.lm (Γ.ls mid)`: its store at the view's auth names and its lessor at the view's lessor name. A restarted generation has fresh auth and lessor names (the guarded restart, `stage2-codex1/2026-12-14`), and the address table `etcdSvcW Γ none mid` is minted once per address and reads `Γ.au mid`/`Γ.ls mid`, so no restarted member meets the premise and crash theorem A's `Serve_dist.specAtNone true` is unprovable (re-instantiating at another view `Γ'` breaks the address fact). Evidence: `Spec/.../etcd/dist/ServeDist.lean`; `crash/robust/ThmA.lean` `Serve_dist.specAtNone`; `DESIGN.md` in `/shared/tmp/ps2/rpcauth/`. Proposed change: the auth-on premise becomes `∃ γa γl, memberUpOnL … γa Γ.kv.lm γl ∗ srvAuLink (Γ.au mid) γa ∗ srvLsLink (Γ.ls mid) γl`; `srvAuLink` the stable-name laws of codex-1's `AuthMemberFloor`/`AuthStableHist`/`AuthFloorLink` at auth_m6's masks (#92 7726328872); `srvLsLink` from codex-1's stable lessor observations. At a fresh start the links are reflexive and the premise is today's. Table: unchanged except T of the entry above. Review: `notes/axiom-review/serve-dist-auth-binding.md` §A. Decision: pending (coordinator-E, #84).
+
+### 2026-12-15, #84 7728922654, zeldovich-proving-2, the auth-on lease entries: no lessor posts, gated on `.revocable`
+
+Defect 1 (the restart, #84 7726913306 item 3(d)): the auth-on `LeaseLeases`, `LeaseTimeToLive` and `LeaseGrant` entries (`SvcOnDefs.lean`) give facts at the view's lessor name `Γ.ls mid` (`leaseIdsAt`, `leaseKeysVerdictFrom`, `leaseLiveFrom`, `leaseReqIs`). A restarted generation serves the table with a fresh lessor `γl`, so it could only meet them through a link `Γ.ls mid` to `γl` (`srvLsLink`), which nothing provides. Evidence: no proved result uses any of these facts (#84 7727133359's table). They are given by the entries and by the client axioms `Lease_{Leases,TimeToLive,Grant}On_dist`, and consumed only by `dist/client/{noAuth,foreign,grantPut,ownLease,RunAuthLease}`. There `leaseLiveFrom` only makes a `lessorLb` (`leaseLiveFrom_lb`) for the `lessorLb … m₀` premise of later `noAuth`/`foreign` calls, whose lessor posts nothing reads.
+
+Defect 2 (codex-1, #84 7728898201): `etcdSvcOn` holds all four authenticated lease entries whatever `Γ.kv.lm` is. At `.none` its `LeaseGrant` entry can answer a successful grant, which contradicts a lease-free deployment's invariant. The implementation side (`client.etcd_leaseRunOks_on`) needs `.revocable`, and every client axiom of these methods already requires `Γ.kv.lm = .revocable`.
+
+Proposed change (approved by coordinator-E, #84 7728922654, on condition of the PolClos split below; srvLsLink withdrawn):
+- Entries' posts:
+  - `LeaseLeases`'s reply part becomes `leaseCheckV … n (fun _ => True)`, with no `leaseIdsAt` or key verdicts.
+  - `LeaseTimeToLive`'s first check passes `True` in both branches (the keys' `permVerdictFrom` check is unchanged).
+  - `LeaseGrant` drops `∃ i l, leaseLiveFrom ∗ leaseReqIs`.
+  - `LeaseRevoke` has no lessor atom and is unchanged.
+- The client axioms' posts drop the same atoms:
+  - `Lease_LeasesOn_dist` loses `leaseIdsAt (Γ.ls mid) j ids`, `m₀ ≤ j` and the key verdicts (its check gets `fun _ => True`).
+  - `Lease_TimeToLiveOn_dist` loses `lessorLb (Γ.ls mid) j`, `m₀ ≤ j` and the keys branch's `leaseKeysVerdictFrom` (now `True`).
+  - `Lease_GrantOn_dist` loses `leaseLiveFrom ∗ leaseReqIs`.
+  - Likewise the client specs that re-export them: `grantPut` (`leaseLiveFrom`) and `ownLease` (`lessorLb`).
+- Pres are unchanged. `noAuth`/`foreign` keep their `lessorLb … m₀` premise.
+- `etcdSvcOn` holds the four lease entries only at `Γ.kv.lm = .revocable`, and has no entry otherwise. This is the auth-off `etcdLeaseSvc`'s form at `.none`, a table promising nothing about leases, not a caller premise.
+- Polarity: every change removes a claim from a server-given post, or removes table entries.
+  - The changed definitions also occur on the pre side: the address fact `etcdAddrAt`/`grpcAddrAt` in every client axiom's pre names `etcdSvc`, hence `etcdSvcOn`, hence the entries.
+  - At `.revocable` the client lease axioms' posts drop exactly what the entries drop. No other axiom's post reads a lease entry's content.
+  - Gating changes nothing at `.revocable`, where every client lease axiom stands.
+  - The split per axiom (PolClos) and these pre-side occurrences, with their producer (`Serve_dist.wp_proof`'s post, the address fact), go to E before landing.

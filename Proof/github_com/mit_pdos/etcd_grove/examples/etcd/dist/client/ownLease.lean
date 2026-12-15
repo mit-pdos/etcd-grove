@@ -1,7 +1,6 @@
 /-
 Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/ownLease.lean`: the grant
-(`etcd_dist.authd.Lease_GrantOn_dist` at the member the endpoint serves; `grantPut.wp_proof`'s first half), its
-live lease's lessor lower bound (`lease.leaseLiveFrom_lb`). Lean-first (no Rocq counterpart); F7 (fork), option (3).
+(`etcd_dist.authd.Lease_GrantOn_dist` at the member the endpoint serves; `grantPut.wp_proof`'s first half). Lean-first (no Rocq counterpart); F7 (fork), option (3).
 -/
 module
 
@@ -71,21 +70,16 @@ theorem ownLease.wp_proof
   (try wp_auto)
   wp_apply Hgcancel
   (try wp_auto)
-  icases Hg with (⟨%Hgerr, %mg, -, -, -, ⟨%gi, %gl, Hlv, -⟩, -, -⟩ | %Hgfail)
+  icases Hg with (⟨%Hgerr, -⟩ | %Hgfail)
   · subst Hgerr
-    ihave ⟨%m, -, #Hlb, -⟩ := lease.leaseLiveFrom_lb (Γ.ls mid) gi mg.id gl $$ Hlv
     (try wp_auto)
     iapply HΦ
     iframe Hlt
-    iright
-    isplitr
-    · ipureintro; rfl
-    iexists m; iexact Hlb
   · cases gerr with
     | nil => exact absurd rfl Hgfail.1
     | ok ei =>
       (try wp_auto)
-      iapply HΦ; iframe Hlt; ileft; ipureintro; rfl
+      iapply HΦ; iframe Hlt
 
 end proof
 

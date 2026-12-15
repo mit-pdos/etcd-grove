@@ -162,6 +162,9 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
   rw [ite_eq_right hn] at he
   by_cases hn : name = go!"/etcdserverpb.Lease/LeaseGrant"
   · rw [ite_eq_left hn] at he
+    have hlm : Γ.kv.lm = .revocable :=
+      Decidable.byContradiction fun hlm => by rw [ite_eq_right hlm] at he; cases he
+    rw [ite_eq_left hlm] at he
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Lease/LeaseGrant" (functions etcdserverpb._Lease_LeaseGrant_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
@@ -172,6 +175,9 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
   rw [ite_eq_right hn] at he
   by_cases hn : name = go!"/etcdserverpb.Lease/LeaseRevoke"
   · rw [ite_eq_left hn] at he
+    have hlm : Γ.kv.lm = .revocable :=
+      Decidable.byContradiction fun hlm => by rw [ite_eq_right hlm] at he; cases he
+    rw [ite_eq_left hlm] at he
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Lease/LeaseRevoke" (functions etcdserverpb._Lease_LeaseRevoke_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
@@ -182,6 +188,9 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
   rw [ite_eq_right hn] at he
   by_cases hn : name = go!"/etcdserverpb.Lease/LeaseLeases"
   · rw [ite_eq_left hn] at he
+    have hlm : Γ.kv.lm = .revocable :=
+      Decidable.byContradiction fun hlm => by rw [ite_eq_right hlm] at he; cases he
+    rw [ite_eq_left hlm] at he
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Lease/LeaseLeases" (functions etcdserverpb._Lease_LeaseLeases_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
@@ -192,6 +201,9 @@ theorem authTable_served (Γ : DistView) (mid : w64) (q ql pa : Loc) (ics sics :
   rw [ite_eq_right hn] at he
   by_cases hn : name = go!"/etcdserverpb.Lease/LeaseTimeToLive"
   · rw [ite_eq_left hn] at he
+    have hlm : Γ.kv.lm = .revocable :=
+      Decidable.byContradiction fun hlm => by rw [ite_eq_right hlm] at he; cases he
+    rw [ite_eq_left hlm] at he
     subst name; cases he
     ihave Hent := (registeredRun (GF := GF) ics sics regs sregs go!"/etcdserverpb.Lease/LeaseTimeToLive" (functions etcdserverpb._Lease_LeaseTimeToLive_Handler [])
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)

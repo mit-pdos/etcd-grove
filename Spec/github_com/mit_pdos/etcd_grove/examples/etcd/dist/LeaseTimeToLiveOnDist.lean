@@ -46,6 +46,8 @@ the principal (`principalOf cfg = some info.Username'`). This is `etcdLeaseTTLSp
 principal, as `userOk` does for the keys arm; `userOk` alone would admit the empty user, which
 `requireAuthInfo` refuses (`ErrUserEmpty`). So an anonymous or invalid-token caller is refused.
 
+**Weakened** (#84 7728922654, coordinator-E, 2026-12-15): the post no longer gives `lessorLb (Γ.ls mid) j` (`m₀ ≤ j`) or, with keys, the first check's `leaseKeysVerdictFrom` (now `True`; the returned keys' `permVerdictFrom` stays), which no proved result used; a restarted generation serves the table at a fresh lessor, so the view's lessor name `Γ.ls mid` carries no reply fact (`notes/specs-only/ledger.md`, "the auth-on lease entries").
+
 **Generalized before approval** (2026-11-26, the lead's choice (a), F7 S4): until then
 `Lease_TimeToLiveKeysOn_dist`, which required `leaseKeysFold gs false = true` and named only the keys arm;
 now any options, the refusal (error) arm unchanged. Needs a fresh review. **Reviewed** `f7-getOn-n1.md` (2026-11-26): SOUND as drafted. It must keep claiming nothing about
@@ -73,7 +75,7 @@ An interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseTimeToLiveOnDist.lean`). Reviews (`notes/axiom-review/`): `f7-c.md` (`d946f6cbda`: UNSOUND as written; F1 the member names bound to `Γ.au`, F2 the lessor name `Γ.ls mid` tied by Serve), then `f7-rerev-c.md` (`6d9d9fd662`): SOUND given the proposed Serve, adopted as `Serve_dist` (`f7-combined.md`, F7 step 3 `eb138f6f8c`). Since then a comment only (`f7-changed-since-review.md`). -/
 abbrev Lease_TimeToLiveOn_dist.spec : Prop :=
   ∀ [π : NetProtoGS] (cl lp : Loc) (ep : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64)
-    (cfg : go_etcd_io.etcd.client.v3.Config) (n₀ m₀ : Nat)
+    (cfg : go_etcd_io.etcd.client.v3.Config) (n₀ : Nat)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (om : GrpcMd) (id : w64)
     (sl : GoSlice) (gs : List (Bool → Bool)),
   (∀ a b : w64, Γ.au a = Γ.au b → a = b) → (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
@@ -82,16 +84,15 @@ abbrev Lease_TimeToLiveOn_dist.spec : Prop :=
   Γ.auth = true → Γ.kv.lm = .revocable → outTokOk (principalOf cfg) om →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
       leaseUserAt cl lp ep V Γ mid cfg ∗ metadata.outMD ctx om ∗ ctxOk ctx cd ∗ ctxErrClient ctx cd ∗
-      leaseOptsAt sl gs ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ∗ lease.lessorLb (Γ.ls mid) m₀ }}
+      leaseOptsAt sl gs ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ }}
     (App (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.lessor.ty @!!
         go!"TimeToLive")) (Val #(GoInterface.ok ctx))) (Val #id)) (Val #sl))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
       ((⌜err = GoInterface.nil⌝ ∗
           structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"ID" resp ↦□ id ∗
-          ∃ n j : Nat, ⌜n₀ ≤ n ∧ m₀ ≤ j⌝ ∗ auth.authPubLbM (.on (Γ.au mid)) n ∗ lease.lessorLb (Γ.ls mid) j ∗
+          ∃ n : Nat, ⌜n₀ ≤ n⌝ ∗ auth.authPubLbM (.on (Γ.au mid)) n ∗
             leaseCheckD (Γ.au mid) (principalOf cfg) n
-              (fun info => if leaseKeysFold gs false then
-                  leaseKeysVerdictFrom (.on (Γ.au mid)) n info (Γ.ls mid) j id .read
+              (fun info => if leaseKeysFold gs false then iprop(True)
                 else iprop(⌜principalOf cfg = some info.Username'⌝)) ∗
             (if leaseKeysFold gs false then
               iprop(∃ (ks : GoSlice) (kbs : List GoSlice) (kss : List (List w8)),
