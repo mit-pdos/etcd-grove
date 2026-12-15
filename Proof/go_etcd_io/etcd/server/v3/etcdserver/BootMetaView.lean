@@ -199,11 +199,13 @@ theorem isMetaBackend_gate (b : GoInterface) (E : CoPset) (V V' : MetaCI → IPr
   isplitr
   · ipureintro; exact Hb
   iintro !> %Φ !> - HΦ
-  wp_apply HR as %rt ⟨#Htx, #Hrd⟩
+  wp_apply HR as %rt ⟨#Htx, #Hrd, %Hty⟩
   iapply HΦ
   isplitr
   · iapply metaReadTx_gate $$ HL Htx
+  isplitr
   · iapply metaReader_gate $$ HL Hrd
+  · ipureintro; exact Hty
 
 /-- **The persistent opener of the pure view**, at an upper bound of the index (`catchUpWithBackend.spec`'s
 and `bootstrapWALFromSnapshot.spec`'s premise, at `View := pureMeta m0`). -/

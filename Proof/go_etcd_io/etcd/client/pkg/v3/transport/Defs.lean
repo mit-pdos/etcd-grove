@@ -43,11 +43,18 @@ variable [sem : go.Semantics]
 (`http.roundTripperOk`: the network is ghost, and the Go value is the same whichever `H` a client
 uses it at). `rafthttp.NewRoundTripper`'s post, `bootstrap`'s `prt` (`bootOk`'s `"#Hprt"`) and the
 server's `peerRt` (`srvPeerRt`), which `LeaseRenew` and `leaseTimeToLive` forward over at the peers'
-network. -/
+network.
+(etcd-grove#94 dyn, 2026-12-15) Stated with the round tripper's value `interface.mkOk (ptr http.Transport) #t` in
+`roundTripperOk` (until then `rt`, with `⌜∃ t, rt = …⌝` beside it): the same proposition, written so that the
+receiver of the `RoundTrip` it claims has its dynamic type as a fact (`methods (ptr http.Transport) "RoundTrip"`, a fixed
+table entry, not `methods ti.ty …`). True of Go: `rafthttp.NewRoundTripper` returns
+`transport.NewTimeoutTransport`'s `*http.Transport` (`server/etcdserver/api/rafthttp/util.go:47-51`,
+`client/pkg/transport/timeout_transport.go:27`). -/
 def transport.peerRtOk (rt : GoInterface) : IProp GF :=
-  iprop(⌜∃ t : Loc,
-      rt = GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩⌝ ∗
-    □ ∀ H : http.HttpNet GF, http.roundTripperOk H rt)
+  iprop(∃ t : Loc,
+    ⌜rt = interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #t⌝ ∗
+    □ ∀ H : http.HttpNet GF,
+      http.roundTripperOk H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #t))
 
 instance transport.peerRtOk_persistent (rt : GoInterface) :
     Persistent (transport.peerRtOk (GF := GF) rt) := by

@@ -340,7 +340,7 @@ private theorem hardMetaBackend (hRT : backend.backend.ReadTx.spec (GF := GF) (h
       isMetaBackend (rsbBe b) (⊤ \ ↑bhHkcN) (hardView γB m0) (metaSlot γB P b) iprop(False) := by
   iintro ⟨#Hbpkg, #Hschpkg, #Hb⟩
   iunfold isMetaBackend
-  iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩
+  iexists #b
   isplitr; · ipureintro; rfl
   iintro !> %Φ !> - HΦ
   wp_apply (hRT γB P W Pk (fun _ => iprop(True)) b) $$ [$Hbpkg $Hb] as %rt #Hrtf
@@ -373,10 +373,12 @@ private theorem hardMetaBackend (hRT : backend.backend.ReadTx.spec (GF := GF) (h
       wp_apply (hRU γB P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ [$Hbpkg $Hb $Hrtf $Hh] as Hrd
       iapply HΦ''
       iunfold metaSlot; iframe Hrd Ho
+  isplitr
   · iunfold metaReader
     isplitr
     · iintro !>; unfold metaRangeSpec; iintro %_ %_ %_ _ _ H _; iexfalso; iexact H
     · iintro !>; unfold metaRangeSpec; iintro %_ %_ %_ _ _ H _; iexfalso; iexact H
+  · ipureintro; rfl
 
 private theorem hard_save_run
     (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
@@ -1874,7 +1876,7 @@ private theorem hardMetaBackendG (hRT : backend.backend.ReadTx.specG (GF := GF) 
       isMetaBackend (rsbBe b) (⊤ \ ↑bhHkcN) (hardView γB m0) (metaSlot γB P b) iprop(False) := by
   iintro ⟨#Hbpkg, #Hschpkg, #Hb⟩
   iunfold isMetaBackend
-  iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩
+  iexists #b
   isplitr; · ipureintro; rfl
   iintro !> %Φ !> - HΦ
   wp_apply (hRT G γB P W Pk (fun _ => iprop(True)) b) $$ [$Hbpkg $Hb] as %rt #Hrtf
@@ -1908,10 +1910,12 @@ private theorem hardMetaBackendG (hRT : backend.backend.ReadTx.specG (GF := GF) 
       wp_apply (hRU G γB P W Pk (fun _ => iprop(True)) b rt rtx rv) $$ [$Hbpkg $Hb $Hrtf $Hh] as Hrd
       iapply HΦ''
       iunfold metaSlot; iframe Hrd Ho
+  isplitr
   · iunfold metaReader
     isplitr
     · iintro !>; unfold metaRangeSpec; iintro %_ %_ %_ _ _ H _; iexfalso; iexact H
     · iintro !>; unfold metaRangeSpec; iintro %_ %_ %_ _ _ H _; iexfalso; iexact H
+  · ipureintro; rfl
 
 /-- `CreateMetaBucket` keeps a pre-image: it creates the empty meta bucket. -/
 theorem bkPreImage_create {st : BSess} (h : bkImage.bkPreImage st.S) :
