@@ -1,6 +1,7 @@
 /- The guarded first-start constructor uses the installed fresh writer,
 the pinned WAL handover and the held batch family. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.TokRightsBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseTagBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseWalFloorLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeasePrimaryForce
@@ -523,7 +524,7 @@ theorem NewServer.wp_proofFreshGuarded
             lease.srvInv srv E m ∗
           □ (⌜m = .revocable⌝ -∗ etcd_dist.server.memberTag E ρ.rd) ∗
             srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-            □ srvAuthStoreOn srv E.authMode E.RD ∗
+            □ srvAuthStoreOn srv E.authMode E.RD ∗ tokRegistry ρ.rd.raft γa.tok ∗
             srvStop.keepL srv cfg E γrn γk (KPin γA p).RD) }} := by
   intro L R SdL Rc Rn
   have hL : L.goose_go_local_context = lctx := rfl
@@ -2648,10 +2649,10 @@ theorem NewServer.wp_proofFreshGuarded
     -- (I-A, I-L; codex-1 #92 7688566399) the real backend, for the steps' `GetUser` (`authWAtHook`'s second clause)
     iexact HB
   icases HABfi with ⟨HAresB, HFI⟩
-  ihave HTR : srvTokRights ρ.rd.raft (Eguard : apply.AEnv etcdDistGF)
-      (ciEff γA (⟨W64 0, W64 0, W64 0, false⟩ : ApplyState).k) $$ [HFI]
-  · iapply (srvTokRights_init ρ.rd.raft)
-    iexact HFI
+  imod guardedTok_install ρ.rd.raft Eguard γa
+      (ciEff γA (⟨W64 0, W64 0, W64 0, false⟩ : ApplyState).k) (HM0.2.1 trivial)
+    $$ [HFI] with ⟨HTR, #HtokReg⟩
+  · iExactEq HFI; rfl
   -- (the auth plan's E2k) the auth store's resources for the apply thread
   ihave HAR : srvAuthApplyResB s
       (Eguard : apply.AEnv etcdDistGF) srvAuthSt0 $$ [HAresB]
@@ -2949,7 +2950,7 @@ theorem NewServer.wp_proofFreshGuarded
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hserve HSV HMon Hrc Hnm HtokP HServe
-  iframe HLsrv HmemberTag HBF ClientCertAuthEnabledS HStopK
+  iframe HLsrv HmemberTag HBF HtokReg ClientCertAuthEnabledS HStopK
   isplitr
   · unfold srvWatchBuilt
     iexists ws
@@ -3202,7 +3203,6 @@ theorem NewServer.wp_proofFreshGuarded
     have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
     rw [srvRestM_nil Eguard ρ.rd hpre]
     iexists ⟨W64 0, W64 0, W64 0, false⟩, W64 0, W64 0, false, W64 0, srvAuthSt0
-    rw [← srvTokRights_eq ρ.rd.raft (.on γa) Eguard _ (HM0.2.1 trivial)]
     ihave #HsupT' : ciLoadSup ρ.rd.raft.raft.cl γA ⟨W64 0, W64 0, W64 0, false⟩ $$ []
     · iapply (ciLoadSup_of_loaded ρ.rd.raft.raft.cl γA ⟨W64 0, W64 0, W64 0, false⟩ (by simp [stLoaded, Hci.2]))
     iframe Hthr Happ Hrt Hlr5 HrdApp Haown forceDiskSnapshot HTR HsupT'

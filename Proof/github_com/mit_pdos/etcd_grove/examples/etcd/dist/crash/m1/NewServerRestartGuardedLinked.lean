@@ -11,6 +11,7 @@ The member instance supplies memberRestartPinned_seed. The success case
 returns the service stocks, WAL and stop resources alongside srvBuiltRCL.
 -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.TokRightsBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseTagBoot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeasePrimaryForce
 
@@ -216,7 +217,7 @@ abbrev NewServer.specRCoreGuarded : Prop :=
             lease.srvInvAt srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
           □ (⌜m = .revocable⌝ -∗ etcd_dist.server.memberTag E ρ.rd) ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ srvAuthStoreOn srv E.authMode E.RD ∗
+          □ srvAuthStoreOn srv E.authMode E.RD ∗ tokRegistry ρ.rd.raft γa.tok ∗
           srvStop.keepL srv cfg E γrn γk K.RD) }}
 
 -- (copied from `NewServer.lean`: private there)
@@ -2593,12 +2594,10 @@ theorem NewServer.wp_proofRCoreGuarded
     -- I-A, I-L. Authenticate reads through the actual restart backend at srvPr.
     iexact HB
   icases HABfi with ⟨HAresB, HFI⟩
-  -- (m5a) the token rights at `.on γa` (`acTok`, the apply component's row), from the fresh-token
-  -- authority (`srvTokRights_init`)
-  ihave HTR : acTok (GF := GF) ρ.rd.raft (AuthC.on γa) (ciEff γA (⟨W64 0, W64 0, W64 0, false⟩ : ApplyState).k) $$ [HFI]
-  · rw [← srvTokRights_eq ρ.rd.raft (.on γa) (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnAtH true M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := False, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), lpRow := row, lpForce := srvLPForce s ρ.rd.kv (mvcc.api.mvccLeases γm) row, LE := srvLessorEpochAt (srvRowOf row) s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF) _ (HM0.2.1 trivial)]
-    iapply (srvTokRights_init ρ.rd.raft)
-    iexact HFI
+  imod guardedTok_install ρ.rd.raft Eactive γa
+      (ciEff γA (⟨W64 0, W64 0, W64 0, false⟩ : ApplyState).k) (HM0.2.1 trivial)
+    $$ [HFI] with ⟨HTR, #HtokReg⟩
+  · iExactEq HFI; rfl
   -- (the auth plan's E2k) the auth store's resources for the apply thread
   ihave HAR : srvAuthApplyResB s
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnAtH true M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := False, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), lpRow := row, lpForce := srvLPForce s ρ.rd.kv (mvcc.api.mvccLeases γm) row, LE := srvLessorEpochAt (srvRowOf row) s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF) (kvAuth ρ.rd.kv A) $$ [HAresB]
@@ -2813,7 +2812,7 @@ theorem NewServer.wp_proofRCoreGuarded
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hserve HSV HMon Hrc Hnm HtokP HServe
-  iframe HmemberTag ClientCertAuthEnabledS HStopK HBF
+  iframe HmemberTag ClientCertAuthEnabledS HStopK HBF HtokReg
   isplitr
   · unfold srvWatchBuilt
     iexists ws
