@@ -282,14 +282,10 @@ unpinned conversion.EnforcePtr.wp_proof k8s.io/apimachinery/pkg/conversion.Enfor
 unpinned corev1.Node.DeepCopyObject.wp_proof *k8s.io/api/core/v1.Node.DeepCopyObject
 unpinned corev1.Pod.DeepCopyObject.wp_proof *k8s.io/api/core/v1.Pod.DeepCopyObject
 unpinned corev1.Resource.wp_proof k8s.io/api/core/v1.Resource
-unpinned encoding.gob.Decoder.Decode.implOk *encoding/gob.Decoder.Decode
 unpinned encoding.gob.Decoder.Decode.implOk ?[?]
-unpinned encoding.gob.Encoder.EncodeW.implOk *encoding/gob.Encoder.Encode
 unpinned encoding.gob.Encoder.EncodeW.implOk ?[?]
 unpinned encoding.gob.NewDecoder.implOk ?[?]
-unpinned encoding.gob.NewDecoder.implOk encoding/gob.NewDecoder
 unpinned encoding.gob.NewEncoder.implOk ?[?]
-unpinned encoding.gob.NewEncoder.implOk encoding/gob.NewEncoder
 unpinned encoding.gob.wp_initialize' encoding/gob.init.0
 unpinned encoding.gob.wp_initialize' encoding/gob.init.1
 unpinned encoding.gob.wp_initialize' encoding/gob.init.2
@@ -707,9 +703,6 @@ unpinned github_com.despreston.go_craq.LoggerPrintln.wp_proof *log.Logger.Printl
 dyn github_com.despreston.go_craq.LoggerPrintln.wp_proof .Error
 unpinned github_com.gogo.protobuf.gogoproto.wp_initialize' github.com/gogo/protobuf/gogoproto.init.0
 unpinned github_com.gogo.protobuf.gogoproto.wp_initialize' github.com/gogo/protobuf/gogoproto.init.1
-unpinned github_com.gogo.protobuf.proto.RegisterEnum.wp_proofMsgType github.com/gogo/protobuf/proto.RegisterEnum
-unpinned github_com.gogo.protobuf.proto.RegisterFile.wp_proof github.com/gogo/protobuf/proto.RegisterFile
-unpinned github_com.gogo.protobuf.proto.RegisterType.wp_proof github.com/gogo/protobuf/proto.RegisterType
 unpinned github_com.gogo.protobuf.proto.wp_initialize' github.com/gogo/protobuf/proto.init.0
 unpinned github_com.gogo.protobuf.proto.wp_initialize' github.com/gogo/protobuf/proto.init.1
 unpinned github_com.gogo.protobuf.proto.wp_initialize' github.com/gogo/protobuf/proto.init.2
@@ -957,8 +950,6 @@ unpinned net.http.wp_initialize' syscall.munmap
 dyn net.http.wp_initialize' .Error
 unpinned netutil.normalizeHost.wp_proof go.etcd.io/etcd/pkg/v3/netutil.normalizeHost
 unpinned os.Getpagesize.wp_proof os.Getpagesize
-unpinned os.signal.Notify.implOkQuietSigs os/signal.Notify
-unpinned os.signal.Notify.implOkUsr1Sigs os/signal.Notify
 unpinned otelgrpc.NewServerHandler.wp_proof go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewServerHandler
 dyn otelgrpc.NewServerHandler.wp_proof .AddEvent
 dyn otelgrpc.NewServerHandler.wp_proof .Deadline
