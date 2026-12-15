@@ -2,8 +2,10 @@
 
 `r.Lookup(n, key)` (`chord.go`): up to `n` successors of `key`'s hash, found by the ring `r` (over
 the vnodes `ok`), or an error. **Lookup safety** (the case study's property): the answer, when there
-is no error, is 1 to `n` vnodes, none nil, each an `ok` vnode (`vnodePtr ok`); it need not be the
-key's true successors, nor in ring order, nor free of repeats (`notes/chord-plain-plan.md` §1). The
+is no error, is 1 to `n` vnodes, none nil, each an `ok` vnode (`vnodePtr ok`), with ids sorted
+clockwise from the key's SHA-1 hash, strictly (`ptrsSorted`: so no vnode twice; since 2026-12-15,
+`issues/go-chord-lookup-repeats-vnodes`); it need not be the key's true successors
+(`notes/chord-plain-plan.md` §1). The
 answer's slice is read-only; the key is read only. SHA-1 must not panic (phase 2 interface,
 `notes/chord-plain-plan.md` §7).
 -/
@@ -43,7 +45,8 @@ abbrev Ring.Lookup.spec : Prop :=
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); key ↦*{dq} kb ∗ threadTok ∗
       (⌜err ≠ interface.nil⌝ ∨
         (⌜err = interface.nil⌝ ∗ ∃ ps : List Loc, sl ↦*□ ps ∗
-          ⌜1 ≤ ps.length ∧ ps.length ≤ sint.nat n⌝ ∗ [∗list] p ∈ ps, vnodePtr ok p)) }}
+          ⌜1 ≤ ps.length ∧ ps.length ≤ sint.nat n⌝ ∗ ([∗list] p ∈ ps, vnodePtr ok p) ∗
+          ptrsSorted (crypto.sha1.sha1 kb) ps)) }}
 
 end spec
 

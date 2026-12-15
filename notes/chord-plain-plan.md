@@ -156,6 +156,14 @@ needs the user's approval. Internal statements (go-chord's slot bodies, internal
 
 ### Change log
 
+- **2026-12-15, O1 (tag C: a code change, the fork's fix of `issues/go-chord-lookup-repeats-vnodes`),
+  approved by the user ("go ahead with the check and the proofs")**: the workload's check `LookupOk`
+  also asks for the answer's ids strictly increasing clockwise from the key's SHA-1 hash (chordnet's
+  `Before`; so no vnode twice): `chord_robust.spec`'s text is unchanged, its program checks more.
+  `Ring.Lookup.spec`'s post gains `ptrsSorted (crypto.sha1.sha1 kb) ps`; `repFor`'s
+  `findSuc _ n k` reply gains `ringSorted k` of its ids (`Wire.lean`, over `RingOrder.lean`). The
+  fork keeps each vnode's successor list an ordered set, as MIT Chord's location table (`succList`,
+  internal); `between` and `betweenRightIncl` get functional specs.
 - **2026-12-12, H4 (tag F), approved by the user** (over a change to go-chord's list handler):
   `chordNet ok` also carries `⌜okFew ok⌝` (at most `2^32` `ok` vnodes, as a list containing them), so
   the TCP transport's map of registered vnodes is bounded and a `tcpListReq` reply fits `putVnodes`'s

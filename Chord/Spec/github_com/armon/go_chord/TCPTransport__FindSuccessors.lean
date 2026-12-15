@@ -37,7 +37,7 @@ abbrev TCPTransport.FindSuccessors.spec : Prop :=
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); key ↦*{dq} kb ∗ errOk err ∗
       (⌜err ≠ interface.nil⌝ ∨
         (⌜err = interface.nil⌝ ∗ ∃ ps : List Loc, sl ↦* ps ∗ ⌜ps.length ≤ uint.nat n⌝ ∗
-          [∗list] p ∈ ps, vnodePtr ok p)) }}
+          ([∗list] p ∈ ps, vnodePtr ok p) ∗ ptrsSorted kb ps)) }}
 
 end spec
 

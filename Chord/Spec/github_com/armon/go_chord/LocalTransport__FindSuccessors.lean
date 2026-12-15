@@ -41,7 +41,8 @@ abbrev LocalTransport.FindSuccessors.specL : Prop :=
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); key ↦*{dq} kb ∗ threadTok ∗ errOk err ∗
       (⌜err ≠ interface.nil⌝ ∨
         (⌜err = interface.nil⌝ ∗ ∃ ps : List Loc, sl ↦* ps ∗
-          ⌜ps.length ≤ uint.nat n ∧ ∀ p, ps.head? = some p → p ≠ null⌝ ∗ vnPrefix ok ps)) }})
+          ⌜ps.length ≤ uint.nat n ∧ ∀ p, ps.head? = some p → p ≠ null⌝ ∗ vnPrefix ok ps ∗
+          ptrsSorted kb ps)) }})
 
 end spec
 

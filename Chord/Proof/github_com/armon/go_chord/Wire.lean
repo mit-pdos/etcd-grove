@@ -20,6 +20,7 @@ module
 
 public import Chord.Proof.github_com.armon.go_chord.Base
 public import Perennial.Proof.crypto.sha1.Fips180
+public import Chord.Proof.github_com.armon.go_chord.RingOrder
 
 @[expose] public section
 
@@ -150,7 +151,8 @@ def repFor (ok : VnodeV → Prop) : Req → Rep → Prop
   | .list _, .vnodes vs _ => ∀ o ∈ vs, someOk ok o
   | .getPred _, .vnode o _ => optOk ok o
   | .notify _ _, .vnodes vs _ => ∀ o ∈ vs, optOk ok o
-  | .findSuc _ n _, .vnodes vs _ => (∀ o ∈ vs, someOk ok o) ∧ vs.length ≤ uint.nat n
+  | .findSuc _ n k, .vnodes vs _ => (∀ o ∈ vs, someOk ok o) ∧ vs.length ≤ uint.nat n ∧
+      ringSorted k ((vs.filterMap id).map (·.id))
   | .clearPred _ _, .none _ => True
   | .skipSuc _ _, .none _ => True
   | _, _ => False
