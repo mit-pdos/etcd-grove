@@ -54,7 +54,8 @@ def srvSnapOwnLRt (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) 
   match lent with
   | none => iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
       monoNatAuthOwn γm 1 c ∗ srvSnapResLRt none s E γA γr.raft.raft.cl ai TMs TMh)
-  | some L => iprop(srvSnapROL L.Rm s ci E γr ∗ srvSnapResLRt (some L) s E γA γr.raft.raft.cl ai TMs TMh)
+  | some L => iprop(srvSnapROL L.Rm s ci E γr ∗ ⌜γr.kv.lm = .revocable → L.rowOk E.lpRow γr⌝ ∗
+      srvSnapResLRt (some L) s E γA γr.raft.raft.cl ai TMs TMh)
 
 /-- **Saved-CI twin of `srvBuiltRestartRL`** threading `TMs` into `srvSnapOwnLRt`. -/
 def srvBuiltRestartRLRt (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
@@ -106,7 +107,7 @@ def srvBuiltRCLRt (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     "%HEr" ∷ ⌜Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧
       (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0)⌝ ∗
     "Hrunh" ∷ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half) ∗
-    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗ "Hwtl" ∷ LW ∗
+    "Hwth" ∷ srvWalAt lent γn s (1 : Qp).half γr ∗ "Hwtl" ∷ LW ∗
     "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
     "%Hslg" ∷ ⌜∃ m : lease.Mode, lease.runCfg (GF := GF) γr.kv.lm m⌝ ∗
     "%Hρrd" ∷ ⌜ρ.rd = γr⌝ ∗

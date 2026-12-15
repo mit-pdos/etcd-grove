@@ -321,6 +321,8 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
       isplitl [Hgo Hdo Hau]
       · iunfold reqPropOkM
         try dsimp only
+        isplitr
+        · iapply primaryStamp_other _ _ (by rw [Hgk.1]; decide)
         isplitl
         rotate_left
         · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hgk.1]; intro hk; cases hk)

@@ -69,6 +69,8 @@ theorem reqPropOkM_true_authn (γ : ServerRaftNames) (γk : KVNames)
     ⊢ reqPropOkM (GF := GF) true γ γk Gb (irrAuthenticate ⟨name, [], pre⟩)
         (fun hm => adminPropRes γk (apply.withHeader (irrAuthenticate ⟨name, [], pre⟩) hm)) := by
   iunfold reqPropOkM
+  isplitr
+  · iapply primaryStamp_other _ _ (by simp [apply.dispatchKind, irrAuthenticate, apply.irrEmpty])
   isplitl
   rotate_left
   · ipureintro

@@ -587,7 +587,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
   ihave #Hro1 := srvSnapROL_succ Mpin.Rm s ci γr d d' al ast lp cl hbs hkb hkb' hP'
     hRO' $$ [HnewReg Hro0 Half Hauf Hlpf Hclf]
   · iframe HnewReg Hro0 Half Hauf Hlpf Hclf
-  ihave Hso' : srvSnapROL Mpin.Rm s ci E' γr ∗ ⌜Mpin.rowOk E'.lpRow γr⌝ ∗
+  ihave Hso' : srvSnapROL Mpin.Rm s ci E' γr ∗ ⌜γr.kv.lm = .revocable → Mpin.rowOk E'.lpRow γr⌝ ∗
       (∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E'.BkTie = srvBkTie d⌝ ∗
       srvStopChansM (some i) γr.raft.raft.cl γ' d (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))

@@ -671,6 +671,62 @@ theorem kvStOn_merged (γk : KVNames) (L : List EntryModel) :
     kvStateOf (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.1
       (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.2 = kvModelSt γk L := rfl
 
+/-- Lease-primary proposals for nonzero members originate in a successful
+read of the member as leader. This certificate survives log replay. -/
+def primaryStamp (cl : Cluster) (rq : apply.IRRModel) : IProp GF :=
+  if apply.dispatchKind rq = .leasePrimary then
+    match rq.leasePrimary with
+    | some id => if id = W64 0 then iprop(True) else enteredByCluster cl id
+    | none => iprop(True)
+  else iprop(True)
+
+instance (cl : Cluster) (rq : apply.IRRModel) :
+    Persistent (primaryStamp (GF := GF) cl rq) := by
+  unfold primaryStamp; split <;> repeat' first | infer_instance | split
+
+instance (cl : Cluster) (rq : apply.IRRModel) :
+    Timeless (primaryStamp (GF := GF) cl rq) := by
+  unfold primaryStamp; split <;> repeat' first | infer_instance | split
+
+theorem primaryStamp_other (cl : Cluster) (rq : apply.IRRModel)
+    (h : apply.dispatchKind rq ≠ .leasePrimary) :
+    ⊢ primaryStamp (GF := GF) cl rq := by
+  unfold primaryStamp; rw [if_neg h]; itrivial
+
+def entryLead (cl : Cluster) (e : EntryModel) : IProp GF :=
+  if e.typ = W32 0 then
+    match apply.irrDecode e.data with
+    | some rq => primaryStamp cl rq
+    | none => iprop(True)
+  else iprop(True)
+
+instance (cl : Cluster) (e : EntryModel) :
+    Persistent (entryLead (GF := GF) cl e) := by
+  unfold entryLead; split <;> repeat' first | infer_instance | split
+
+instance (cl : Cluster) (e : EntryModel) :
+    Timeless (entryLead (GF := GF) cl e) := by
+  unfold entryLead; split <;> repeat' first | infer_instance | split
+
+theorem entryLead_data (cl : Cluster) (e : EntryModel) (d : List w8) (rq : apply.IRRModel)
+    (hed : e.data = d) (hdec : apply.irrDecode d = some rq) :
+    primaryStamp (GF := GF) cl rq ⊢ entryLead cl e := by
+  iintro H
+  unfold entryLead
+  split
+  · rw [hed, hdec]; iexact H
+  · itrivial
+
+theorem entryLead_conf (cl : Cluster) (L : List EntryModel) (h : ∀ m ∈ L, m.typ ≠ W32 0) :
+    ⊢ ([∗list] m ∈ L, entryLead (GF := GF) cl m) := by
+  induction L with
+  | nil => iapply BigSepL.bigSepL_nil.2; iempintro
+  | cons m L ih =>
+    iapply BigSepL.bigSepL_cons.2
+    isplitr
+    · unfold entryLead; rw [if_neg (h m (by simp))]; itrivial
+    · iapply ih (fun e he => h e (List.mem_cons_of_mem _ he))
+
 /-- **The workload facts of the committed log** (no-mode N3 m5a: the auth-on body, `logShapeOn`, with
 FIT (A)'s workload pin): every entry of a good shape, its id claimed; and (FIT (A) step 2, #81) the
 cluster's workload pin `kvWlIs γk wl`, the start log and every entry within it (`kvWlOk`), `none`
@@ -678,7 +734,7 @@ in a deployment that may enable auth (Q5 pass 1's D1: the auth-on clients' unres
 def kvWork (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) : IProp GF :=
   iprop(⌜logShapeOn γk.lm L ∧ ccLogOk cfg L ∧ logPutsOk L ∧ mvcc.LogPutsLe etcdKeyMax γk.log0 ∧
       attrLogOk cfg.cfg L⌝ ∗
-    ([∗list] m ∈ L, entryClaim γk.ids m) ∗
+    (([∗list] m ∈ L, entryClaim γk.ids m) ∗ ([∗list] m ∈ L, entryLead cfg.cl m)) ∗
     ∃ wl : Option KVWl, kvWlIs γk wl ∗ ⌜kvWlOk wl γk.log0 L ∧ (γk.au = true → wl = none)⌝)
 
 instance kvWorkOn_persistent (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) :
@@ -994,8 +1050,9 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
       exact ⟨fun m hm => by simp at hm, fun m hm => by simp at hm, fun m hm => by simp at hm, hlk,
         fun m hm => by simp at hm⟩
     isplitr
-    · iapply BigSepL.bigSepL_nil.2
-      iempintro
+    · isplitr
+      · iapply BigSepL.bigSepL_nil.2; iempintro
+      · iapply BigSepL.bigSepL_nil.2; iempintro
     · iexists wl; iframe Hpin; ipureintro; exact hwl
   isplitl [Hd]
   · iunfold kvGrantDepM
@@ -1577,6 +1634,40 @@ theorem opsOf_split_last (x : LogEntry) (os : List LogEntry) (L : List EntryMode
     · rw [h1, List.append_nil] at h
       obtain ⟨P, e, R, hL, he, hP⟩ := ih h
       exact ⟨P, e, R ++ [n], by rw [hL]; simp, he, hP⟩
+
+open Iris.ProofMode in
+/-- The decoded lease-primary operation in a committed prefix carries the
+originating election evidence, even when the prefix contains fillers. -/
+theorem kv_primary_entered (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (rq : apply.IRRModel) (mid : w64) (hm : m ∈ A)
+    (hdec : apply.irrDecode m.data = some rq) (hk : apply.dispatchKind rq = .leasePrimary)
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (hid : rq.leasePrimary = some mid) (hnz : mid ≠ W64 0) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+      enteredByCluster γ.raft.cl mid := by
+  iintro #Hinv #Hr #HA
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN L A $$ Hr HL HA with ⟨HL, %Hp⟩
+  imod Hclose $$ [HL Hσ Hh HG Heo] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
+  imodintro
+  have hmf : ¬ m.toLE.isFiller := fun h => hd h.1
+  have hmv : ¬ m.toLE.isEmptyV2 := fun h => hd h.1
+  have hop : m.toLE ∈ opsOf (A.map EntryModel.toLE) := by
+    simp [opsOf, hmf, hmv, List.mem_map_of_mem hm]
+  obtain ⟨e, he, heq⟩ := List.mem_map.mp (Hp.2.2.subset hop)
+  have het : e.typ = W32 0 := (congrArg LogEntry.type heq).trans ht
+  have hed : e.data = m.data := congrArg LogEntry.data heq
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp he
+  iunfold kvWork at Hw
+  icases Hw with ⟨-, ⟨-, #Hleads⟩, -⟩
+  ihave #He := BigSepL.bigSepL_lookup (Φ := fun _ e => entryLead (GF := GF) γ.raft.cl e) hi $$ Hleads
+  rw [← show entryLead (GF := GF) γ.raft.cl e = enteredByCluster γ.raft.cl mid from by
+    simp only [entryLead, het, hed, hdec, ↓reduceIte, primaryStamp, hk, hid, hnz]]
+  iexact He
 
 open Iris.ProofMode in
 /-- (S5c of the promise ghost, ledger 2026-12-10 pg19, L1) **The claim's prefix at the KV invariant**: for a committed

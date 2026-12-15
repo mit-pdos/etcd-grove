@@ -644,10 +644,11 @@ theorem kvLeasesOn_snoc_nonwrite (γk : KVNames) (L : List EntryModel)
 theorem kvWorkOn_snoc (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) (e : EntryModel)
     (hs : entryShapeOn γk.lm e) (hc : e.typ ≠ W32 0 → ccPolOk cfg e.data) (hk : entryPutsOk e)
     (ha : attrEntryOk cfg.cfg e) (hw : γk.au = true ∨ ∀ w, entryInW w e) :
-    ⊢ kvWork (GF := GF) cfg γk L -∗ entryClaim γk.ids e -∗ kvWork cfg γk (L ++ [e]) := by
-  iintro Hw #He
+    ⊢ kvWork (GF := GF) cfg γk L -∗ entryClaim γk.ids e -∗ entryLead cfg.cl e -∗
+      kvWork cfg γk (L ++ [e]) := by
+  iintro Hw #He #Hel
   iunfold kvWork at Hw
-  icases Hw with ⟨%Hsh, #Hcl, %wl, #Hpin, %Hwl⟩
+  icases Hw with ⟨%Hsh, ⟨#Hcl, #Hls⟩, %wl, #Hpin, %Hwl⟩
   iunfold kvWork
   isplitr
   · ipureintro
@@ -663,8 +664,11 @@ theorem kvWorkOn_snoc (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) (e :
       · exact hc0 m hm
       · subst hm; exact hc
   isplitr
-  · iapply BigSepL.bigSepL_snoc.2
-    iframe Hcl He
+  · isplitr
+    · iapply BigSepL.bigSepL_snoc.2
+      iframe Hcl He
+    · iapply BigSepL.bigSepL_snoc.2
+      iframe Hls Hel
   iexists wl
   iframe Hpin
   ipureintro
@@ -757,10 +761,13 @@ theorem kv_prop_au_cmp_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       iunfold idClaim at Hcl
       iframe Hcl Hreg
       ipureintro; exact ⟨hdec, hid⟩
+    ihave #Hlead := primaryStamp_other (GF := GF) γ.raft.cl rq (by rw [hform.1.1.1]; decide)
+    ihave #HentryLead := entryLead_data γ.raft.cl e d _ hed hdec $$ Hlead
     ihave #Hw' := kvWorkOn_snoc γ.raft γk L e hsh (fun h => absurd het h)
       (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
       (Or.inr fun w => entryInW_of_data w e d rq hed hdec (fun op hop => by
         unfold reqKVOp at hop; rw [hform.1.1.1] at hop; cases hop)) $$ Hw Hecl
+      HentryLead
     ihave HG := kvGrantDepM_snoc_keep γk L e (entryRevGrantId_nonGrant _ e (fun _ rq' h' => by
       rw [hdec'] at h'; cases h'; rw [hform.1.1.1]; decide))
       (by unfold kvModelSt; rw [hent, hentL]) $$ HG
@@ -788,9 +795,9 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     (ha : attrIdOk γ.raft.cfg (apply.withHeader rq₀ hm)) (E : CoPset) (hE : ↑kvN ⊆ E)
     (hau : γk.au = true) :
     ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ □ Gb hm -∗
-      reqPropOkOn γ γk Gb rq₀ hm Qr ={E}=∗ srvPropAu1 γ d Qr := by
+      primaryStamp γ.raft.cl (apply.withHeader rq₀ hm) -∗ reqPropOkOn γ γk Gb rq₀ hm Qr ={E}=∗ srvPropAu1 γ d Qr := by
   have Hdisj := kvN_raftN
-  iintro #Hinv #Hcl #Hreg #Hgb Hok
+  iintro #Hinv #Hcl #Hreg #Hgb #Hlead Hok
   have hsh : ∀ e : EntryModel, e.typ = W32 0 → e.data = d → rqShape γk.lm (apply.withHeader rq₀ hm) →
       entryShapeOn γk.lm e := by
     intro e het hed hs
@@ -847,8 +854,10 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       have hentL : kvLeases γk (L ++ [e]) = kvLeases γk L :=
         kvLeasesOn_snoc_nonwrite γk L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec)
           (plainP_noAdmin (apply.withHeader rq₀ hm) hplain) hnw
+      ihave #HentryLead := entryLead_data γ.raft.cl e d _ hed hdec $$ Hlead
       ihave #Hw' := kvWorkOn_snoc γ.raft γk L e (hsh e het hed (rqShape_mono _ _ hshape))
         (fun h => absurd het h) (entryPutsOk_of_data e d _ hed hdec hk) (attrEntryOk_of _ e d _ hed hdec ha) (Or.inl hau) $$ Hw (Hecl $$ %e %hed)
+        HentryLead
       ihave HG := kvGrantDepM_snoc_keep_on γk hau L e (hng e hed (by first
         | exact plainP_nonGrant γk.lm _ hplain
         | exact adminKindOk_nonGrant _ hadm.1)) $$ HG
@@ -924,8 +933,10 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       obtain ⟨het, hed, hidx, hsz⟩ := He
       have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.2.1 hidx (Or.inl het)
       have hdata : e.data ≠ [] := by rw [hed]; exact hd
+      ihave #HentryLead := entryLead_data γ.raft.cl e d _ hed hdec $$ Hlead
       ihave #Hw' := kvWorkOn_snoc γ.raft γk L e (hsh e het hed hshape)
         (fun h => absurd het h) (entryPutsOk_of_data e d _ hed hdec hk) (attrEntryOk_of _ e d _ hed hdec ha) (Or.inl hau) $$ Hw (Hecl $$ %e %hed)
+        HentryLead
       have hfacts := kvInvOn_facts_snoc γ γk L e Hok hidx'
         (commitOkOn_L _ _ _ _ L e d (apply.withHeader rq₀ hm) hed hdec hplain)
         (cmpEntryOk_nonCmp γk L e d _ hed hdec (writePropOk_nonCmp _ _ hplain)) (by omega)
@@ -1111,8 +1122,10 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         have hshe : entryShapeOn γk.lm e :=
           ⟨fun _ => Or.inr ⟨(apply.withHeader rq₀ hm), by rw [hed]; exact hdec, ⟨id, hid⟩, Or.inr hadm.1⟩,
             fun h => absurd het h⟩
+        ihave #HentryLead := entryLead_data γ.raft.cl e d _ hed hdec $$ Hlead
         ihave #Hw' := kvWorkOn_snoc γ.raft γk L e hshe (fun h => absurd het h)
           (entryPutsOk_of_data e d _ hed hdec hk) (attrEntryOk_of _ e d _ hed hdec ha) (Or.inl hau) $$ Hw (Hecl $$ %e %hed)
+          HentryLead
         have hc := commitOkOn_admin γk.lm γk.c0 γk.ch0 γk.log0 L e d (apply.withHeader rq₀ hm) hed hdec hadm
         ihave HG := kvGrantDepM_snoc_keep_on γk hau L e (hng e hed (by first
           | exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)
@@ -1188,8 +1201,10 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         have hshe : entryShapeOn γk.lm e :=
           ⟨fun _ => Or.inr ⟨(apply.withHeader rq₀ hm), by rw [hed]; exact hdec, ⟨id, hid⟩, Or.inr hadm.1⟩,
             fun h => absurd het h⟩
+        ihave #HentryLead := entryLead_data γ.raft.cl e d _ hed hdec $$ Hlead
         ihave #Hw' := kvWorkOn_snoc γ.raft γk L e hshe (fun h => absurd het h)
           (entryPutsOk_of_data e d _ hed hdec hk) (attrEntryOk_of _ e d _ hed hdec ha) (Or.inl hau) $$ Hw (Hecl $$ %e %hed)
+          HentryLead
         have hc := commitOkOn_admin γk.lm γk.c0 γk.ch0 γk.log0 L e d (apply.withHeader rq₀ hm) hed hdec hadm
         have hdec' : apply.irrDecode e.data = some (apply.withHeader rq₀ hm) := by
           rw [hed]; exact hdec

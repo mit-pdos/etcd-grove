@@ -31,7 +31,8 @@ def applySnapTicket (borrow : Bool) (lent : Option (SrvLent GF)) (hmono : SrvLen
     some {
       own := fun s γ E γr g =>
         iprop(srvSnapResL lent s E γ γr.raft.raft.cl g (T γr.raft.raft.cl) (Th γr.raft.raft.cl) ∗
-          ⌜SrvLent.rowAt lent E.lpRow γr⌝ ∗ ⌜γn.node = γr.raft.raft⌝ ∗ srvLeaseWal lent γn s ∗
+          ⌜γr.kv.lm = .revocable → SrvLent.rowAt lent E.lpRow γr⌝ ∗ ⌜γn.node = γr.raft.raft⌝ ∗
+          □ (⌜γr.kv.lm = .revocable⌝ -∗ srvLeaseWal lent γn s) ∗
           rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent))
       mono := fun s γ E γr a b h => by
         iintro ⟨Hres, Hwal⟩
@@ -47,7 +48,7 @@ theorem applySnapTicket_lend (borrow : Bool) (lent : Option (SrvLent GF)) (hmono
     let tk := applySnapTicket borrow lent hmono T Th γn q
     let S := fun a => srvSnapOwnL lent s ci E γr γ a (T γr.raft.raft.cl) (Th γr.raft.raft.cl)
     let W := rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent)
-    S g ∗ srvTokRights E k ∗ srvWalAt lent γn s q ⊢ applyRights tk s γ E γr g k ∗
+    S g ∗ srvTokRights E k ∗ srvWalAt lent γn s q γr ⊢ applyRights tk s γ E γr g k ∗
       (∀ g' k', ⌜uint.Z g ≤ uint.Z g'⌝ -∗ applyRights tk s γ E γr g' k' -∗ S g' ∗ srvTokRights E k' ∗ W) := by
   cases borrow
   · intro tk S W
@@ -59,15 +60,17 @@ theorem applySnapTicket_lend (borrow : Bool) (lent : Option (SrvLent GF)) (hmono
     · iapply srvSnapOwnL_mono lent hmono s ci E γr γ g g' h (T γr.raft.raft.cl) (Th γr.raft.raft.cl) $$ Hs
     isplitl [Hr]
     · iExactEq Hr; rfl
-    icases (srvWalAt_iff lent γn s q).1 $$ Hw with ⟨Hw, -⟩
+    icases (srvWalAt_iff lent γn s q γr).1 $$ Hw with ⟨Hw, -⟩
     iexact Hw
   cases lent with
   | none =>
     simp only [applySnapTicket, ↓reduceIte, applyRights, srvSnapOwnL, SrvLent.rowAt]
     iintro ⟨⟨%γm, %c, #Hro, %Hc, Ha, Hres⟩, Hr, Hw⟩
-    icases (srvWalAt_iff none γn s q).1 $$ Hw with ⟨Hw, #Hlease⟩
+    icases (srvWalAt_iff none γn s q γr).1 $$ Hw with ⟨Hw, #Hlease⟩
     isplitl [Hres Hr Hw]
     · iframe Hres Hr Hw Hlease
+      isplitr
+      · ipureintro; exact fun _ => trivial
       ipureintro; exact hn
     iintro %g' %k' %h ⟨Hr, Hres, -, -, -, Hw⟩
     iframe Hr Hw
@@ -79,7 +82,7 @@ theorem applySnapTicket_lend (borrow : Bool) (lent : Option (SrvLent GF)) (hmono
   | some L =>
     simp only [applySnapTicket, ↓reduceIte, applyRights, srvSnapOwnL, SrvLent.rowAt]
     iintro ⟨⟨#Hro, #Hrow, Hres⟩, Hr, Hw⟩
-    icases (srvWalAt_iff (some L) γn s q).1 $$ Hw with ⟨Hw, #Hlease⟩
+    icases (srvWalAt_iff (some L) γn s q γr).1 $$ Hw with ⟨Hw, #Hlease⟩
     isplitl [Hres Hr Hw]
     · iframe Hres Hr Hw Hlease Hrow
       ipureintro; exact hn

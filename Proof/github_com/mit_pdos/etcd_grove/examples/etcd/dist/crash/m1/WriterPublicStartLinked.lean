@@ -127,7 +127,7 @@ theorem isServerBuiltCL_startFactsF (lent : Option (SrvLent GF)) (C : AuthC) (s 
     isServerBuiltCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo TMs HkS CIP MS Chan be TMh ⊢
       isServerBuiltCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo TMs HkS CIP MS Chan be TMh ∗
       srvMemberIDAddr s ↦□ γn.id ∗ ⌜γn.id ∈ ρ.raft.raft.cfg⌝ ∗ isRaftNode Er γn (srvRAddr s) ∗
-      srvLeadInv s ∗ kvInv γr.raft γr.kv ∗ clusterVersionOk s := by
+      leadCell (srvLeadAddr s) ρ.raft.raft.cl γn.id ∗ kvInv γr.raft γr.kv ∗ clusterVersionOk s := by
   iintro H
   iunfold isServerBuiltCL at H
   icases H with ⟨H, Hskeep⟩
@@ -137,7 +137,7 @@ theorem isServerBuiltCL_startFactsF (lent : Option (SrvLent GF)) (C : AuthC) (s 
   ihave #Hfb' := Hfb
   icases Hfb' with ⟨%v, Hfb'⟩
   iunfold srvFieldsBuilt at Hfb'
-  icases Hfb' with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hli, -⟩
+  icases Hfb' with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, #HmidF, #Hli, -⟩
   isplitl
   · iunfold isServerBuiltCL
     iframe Hskeep
@@ -145,7 +145,9 @@ theorem isServerBuiltCL_startFactsF (lent : Option (SrvLent GF)) (C : AuthC) (s 
     iframe % # ∗
   iunfold srvKVInvsC at Hkvi
   icases Hkvi with ⟨#Hkv, -⟩
-  ihave #Hli := leadCell_read s _ _ $$ Hli
+  icombine Hmid HmidF gives %HmidEq
+  ihave #Hli : leadCell (srvLeadAddr s) ρ.raft.raft.cl γn.id $$ []
+  · rw [ReqNames.raft, Hρrd, HmidEq]; iexact Hli
   iframe Hmid Hrn Hli Hcv Hkv
   ipureintro; exact hm
 

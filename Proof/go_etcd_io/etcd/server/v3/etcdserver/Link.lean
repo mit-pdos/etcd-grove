@@ -4013,7 +4013,7 @@ theorem EtcdServer.wp_claimLeasePrimary [ExtSemantics clockExt] [ClockSemOk] [Ha
 
 theorem EtcdServer.wp_leasePrimaryLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG) :=
-  EtcdServer.leasePrimaryLoop.wp_proof config.ServerConfig.wp_LeaseLocalAckWindow EtcdServer.wp_confirmLeaseClaim EtcdServer.wp_claimLeasePrimary EtcdServer.wp_isLeader
+  EtcdServer.leasePrimaryLoop.wp_proof config.ServerConfig.wp_LeaseLocalAckWindow EtcdServer.wp_confirmLeaseClaim EtcdServer.wp_claimLeasePrimary (EtcdServer.isLeader.wp_proofAt EtcdServer.wp_MemberID (EtcdServer.Lead.wp_proofAt EtcdServer.getLead.wp_proofAt))
 
 theorem EtcdServer.wp_Start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.Start.spec (GF := GF) (hG := hG) :=

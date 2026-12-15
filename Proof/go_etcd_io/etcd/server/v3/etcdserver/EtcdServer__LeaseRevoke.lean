@@ -203,6 +203,8 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       isplitl [Hperm]
       · iunfold reqPropOkM
         try dsimp only
+        isplitr
+        · iapply primaryStamp_other _ _ (by rw [Hk]; decide)
         isplitl
         rotate_left
         · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hk]; intro hk; cases hk)

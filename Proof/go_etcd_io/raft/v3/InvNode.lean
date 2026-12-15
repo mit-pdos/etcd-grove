@@ -564,6 +564,9 @@ instance (γ : Cluster) (id : w64) (b : Bool) : Persistent (nodeSnapStepped (GF 
 instance (γ : Cluster) (id : w64) : Persistent (enteredByCluster (GF := GF) γ id) := by
   unfold enteredByCluster; infer_instance
 
+instance (γ : Cluster) (id : w64) : Timeless (enteredByCluster (GF := GF) γ id) := by
+  unfold enteredByCluster; infer_instance
+
 /-- I-R. Opaque cluster projection of `peerEvidence` (W02 `hBF`): what a `MsgSnap`'s sender certifies of its
 destination (`sentMsg_peer`); a fixed configuration turns it into `enteredByCluster` (`nodePeerEvidence_fixed`). -/
 @[no_expose] def nodePeerEvidence (γ : Cluster) (k : w64) : IProp GF := peerEvidence γ.raft k
