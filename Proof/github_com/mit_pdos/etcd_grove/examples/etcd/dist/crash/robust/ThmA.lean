@@ -631,7 +631,7 @@ theorem etcdBootCMode_R_retention [GoGlobalContext] [lctx : GoLocalContext] [sem
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
   intro G hb I hLaws hServe
-  obtain ⟨boot, Hbf, Henv, Hexp, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
+  obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hV := etcd_putget_dist.wenv_nonempty (GF := etcdDistGF) mvcc.api.mvccApi_names_nonempty_law_holds
   iintro Hs

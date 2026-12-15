@@ -91,7 +91,7 @@ theorem etcdBootNCOffAuth_holds :
     EtcdBootNCAt (fun d => d.cfg.auth = false ∨ d.workloads.map (·.kind) = [W64 5] ∨
       d.workloads.map (·.kind) = [W64 6]) := by
   intro gctx lctx sem srvA clA d Hd HP σs σc σn Hp Hfips Hmux G hb
-  obtain ⟨boot, Hbf, Henv, Hexp, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
+  obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hsl : (servers d σs).length = d.members.length := by simp [servers, Hσs.1]
   have hcl : (clients d σc).length = d.workloads.length := by simp [clients, Hσc.1]
@@ -191,8 +191,7 @@ theorem etcdAuthLeaseBootNC_holds : EtcdAuthLeaseBootNC := by
 deployments whose cluster is well-formed: there only the members run, so no lease is ever granted): for a
 well-formed deployment of any class, from its addresses unset (the client machines' dropped), the net extension's
 registry (`netProto_alloc`) and the cluster's start `clusterStartDC` at `.none` and `cretOf d`, every member's boot
-WP by `server.member_boot_dist` at `.none`, whose two lease premises are vacuous there. Unlike `EtcdBootNC`, no
-premise on the workloads (`leasesNoExpiry`): the members' proof at `.none` does not depend on them. -/
+WP by `server.member_boot_dist` at `.none`, whose lease premises are vacuous there. -/
 theorem etcdMembersBootNC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
