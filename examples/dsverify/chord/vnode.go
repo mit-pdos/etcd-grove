@@ -1,6 +1,7 @@
 package chord
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"log"
@@ -97,6 +98,48 @@ func (vn *localVnode) firstSuccessor() *Vnode {
 	return vn.successors[0]
 }
 
+// The successor list is an ordered set, as the location table of MIT's Chord (sit/dht,
+// utils/locationtable.C, whose successors are the first good nodes after the vnode in ID order):
+// its entries are in clockwise order from the vnode, none is the vnode itself or repeats another,
+// and the nil entries are at the end. Every change goes through insertSuccessor or removes an
+// entry, which keep that order; none writes an entry by position.
+
+// insertSuccessor puts s in its place in the successor list, unless s is nil, the vnode itself or
+// already listed; when the list is full its last entry falls off. The caller holds vn.mu.
+func (vn *localVnode) insertSuccessor(s *Vnode) {
+	if s == nil || bytes.Equal(s.Id, vn.Id) {
+		return
+	}
+	for i := 0; i < len(vn.successors); i++ {
+		e := vn.successors[i]
+		if e == nil {
+			vn.successors[i] = s
+			return
+		}
+		if bytes.Equal(e.Id, s.Id) {
+			return
+		}
+		if between(vn.Id, e.Id, s.Id) {
+			copy(vn.successors[i+1:], vn.successors[i:len(vn.successors)-1])
+			vn.successors[i] = s
+			return
+		}
+	}
+}
+
+// removeSuccessor removes the entry with s's id from the successor list, if there is one. The
+// caller holds vn.mu.
+func (vn *localVnode) removeSuccessor(s *Vnode) {
+	for i := 0; i < len(vn.successors); i++ {
+		e := vn.successors[i]
+		if e != nil && bytes.Equal(e.Id, s.Id) {
+			copy(vn.successors[i:], vn.successors[i+1:])
+			vn.successors[len(vn.successors)-1] = nil
+			return
+		}
+	}
+}
+
 // dropFirstSuccessor advances the successors list past its first entry, if that is still s.
 func (vn *localVnode) dropFirstSuccessor(s *Vnode) {
 	vn.mu.Lock()
@@ -159,8 +202,7 @@ func (vn *localVnode) checkNewSuccessor() error {
 			if alive && err == nil {
 				vn.mu.Lock()
 				if vn.successors[0] == succ {
-					copy(vn.successors[1:], vn.successors[0:len(vn.successors)-1])
-					vn.successors[0] = maybe_suc
+					vn.insertSuccessor(maybe_suc)
 				}
 				vn.mu.Unlock()
 			} else {
@@ -196,15 +238,44 @@ func (vn *localVnode) notifySuccessor() error {
 		succ_list = succ_list[:max_succ-1]
 	}
 
-	// Update local successors list
+	// Merge the successor's list into ours, as MIT's Chord does (sit/dht, chord/succ_list.C,
+	// stabilize_getsucclist_cb): its entries are inserted, up to the first that is nil, ourselves,
+	// or not after the one before it (the list wrapped past us); an entry of ours that lies in the
+	// stretch its list covers but that it does not list may be dead, and is pinged first.
 	vn.mu.Lock()
-	defer vn.mu.Unlock()
-	for idx, s := range succ_list {
-		// Ensure we don't set ourselves as a successor!
-		if s == nil || s.String() == vn.String() {
+	last := succ
+	covered := 0
+	for _, s := range succ_list {
+		if s == nil || bytes.Equal(s.Id, vn.Id) || !between(last.Id, vn.Id, s.Id) {
 			break
 		}
-		vn.successors[idx+1] = s
+		vn.insertSuccessor(s)
+		last = s
+		covered++
+	}
+	var suspects []*Vnode
+	for _, e := range vn.successors {
+		if e == nil || !between(succ.Id, last.Id, e.Id) {
+			continue
+		}
+		listed := false
+		for _, s := range succ_list[:covered] {
+			if bytes.Equal(s.Id, e.Id) {
+				listed = true
+				break
+			}
+		}
+		if !listed {
+			suspects = append(suspects, e)
+		}
+	}
+	vn.mu.Unlock()
+	for _, e := range suspects {
+		if alive, _ := vn.ring.transport.Ping(e); !alive {
+			vn.mu.Lock()
+			vn.removeSuccessor(e)
+			vn.mu.Unlock()
+		}
 	}
 	return nil
 }

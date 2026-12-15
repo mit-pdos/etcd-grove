@@ -42,7 +42,7 @@ abbrev localVnode.FindSuccessors.spec : Prop :=
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); key ↦*{dq} kb ∗ threadTok ∗ errOk err ∗
       (⌜err ≠ interface.nil ∧ sl = slice.nil⌝ ∨
         (⌜err = interface.nil⌝ ∗ ∃ ps : List Loc, sl ↦* ps ∗ ⌜ps.length ≤ sint.nat n ∧ ps.length ≤ 8⌝ ∗
-          vnPrefix ok ps)) }}
+          vnPrefix ok ps ∗ ptrsSorted kb ps)) }}
 
 /-- `FindSuccessors`' triple for every vnode, with the first pointer of an answer non-nil. -/
 def localVnode.FindSuccessorsI (ok : VnodeV → Prop) : IProp GF :=
@@ -55,7 +55,7 @@ def localVnode.FindSuccessorsI (ok : VnodeV → Prop) : IProp GF :=
         (⌜err ≠ interface.nil ∧ sl = slice.nil⌝ ∨
           (⌜err = interface.nil⌝ ∗ ∃ ps : List Loc, sl ↦* ps ∗
             ⌜ps.length ≤ sint.nat n ∧ ps.length ≤ 8 ∧ ∀ p, ps.head? = some p → p ≠ null⌝ ∗
-            vnPrefix ok ps)) }})
+            vnPrefix ok ps ∗ ptrsSorted kb ps)) }})
 
 instance localVnode.FindSuccessorsI_persistent (ok : VnodeV → Prop) :
     Persistent (localVnode.FindSuccessorsI (GF := GF) ok) := by

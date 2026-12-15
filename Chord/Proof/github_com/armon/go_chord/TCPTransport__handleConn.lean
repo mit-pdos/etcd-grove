@@ -91,6 +91,67 @@ local macro "defer_tac" : tactic => `(tactic| (
   iapply HΦ
   iexact Htok))
 
+/-- A prefix of pointers with ids. -/
+theorem vnodeId_take (ps : List Loc) (ids : List (List w8)) (n : Nat) :
+    ([∗list] p; i ∈ ps; ids, vnodeId (GF := GF) p i) ⊢
+      [∗list] p; i ∈ ps.take n; ids.take n, vnodeId (GF := GF) p i := by
+  induction ps generalizing ids n with
+  | nil =>
+    iintro H
+    ihave %Hl := BigSepL2.bigSepL2_length $$ H
+    cases ids with
+    | nil => simp; iapply BigSepL2.bigSepL2_nil.2; iempintro
+    | cons _ _ => simp at Hl
+  | cons p ps ih =>
+    cases ids with
+    | nil => iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+    | cons i ids =>
+      cases n with
+      | zero => iintro -; simp; iapply BigSepL2.bigSepL2_nil.2; iempintro
+      | succ n =>
+        iintro H
+        icases BigSepL2.bigSepL2_cons.1 $$ H with ⟨Hp, Hr⟩
+        simp only [List.take_succ_cons]
+        iapply BigSepL2.bigSepL2_cons.2
+        iframe Hp
+        iapply ih $$ Hr
+
+/-- The ids of vnodes read as `vnodeIs` are the ids `vnodeId` gives the same pointers. -/
+theorem vnodeIs_vnodeId_ids (ps : List Loc) (vs : List (Option VnodeV)) (ids : List (List w8))
+    (h : ∀ o ∈ vs, o.isSome) :
+    ([∗list] p; o ∈ ps; vs, vnodeIs (GF := GF) o p) ∗ ([∗list] p; i ∈ ps; ids, vnodeId (GF := GF) p i) ⊢
+      ⌜(vs.filterMap _root_.id).map (·.id) = ids⌝ := by
+  induction ps generalizing vs ids with
+  | nil =>
+    iintro ⟨H1, H2⟩
+    ihave %Hl1 := BigSepL2.bigSepL2_length $$ H1
+    ihave %Hl2 := BigSepL2.bigSepL2_length $$ H2
+    ipureintro
+    cases vs <;> cases ids <;> simp_all
+  | cons p ps ih =>
+    iintro ⟨H1, H2⟩
+    cases vs with
+    | nil => ihave %Hl1 := BigSepL2.bigSepL2_length $$ H1; simp at Hl1
+    | cons o vs =>
+    cases ids with
+    | nil => ihave %Hl2 := BigSepL2.bigSepL2_length $$ H2; simp at Hl2
+    | cons i ids =>
+    icases BigSepL2.bigSepL2_cons.1 $$ H1 with ⟨Hp1, Hr1⟩
+    icases BigSepL2.bigSepL2_cons.1 $$ H2 with ⟨Hp2, Hr2⟩
+    ihave %Hr := ih vs ids (fun x hx => h x (by simp [hx])) $$ [Hr1 Hr2]
+    · iframe Hr1 Hr2
+    cases o with
+    | none => exact absurd (h none (by simp)) (by simp)
+    | some v =>
+    unfold vnodeIs vnodeId
+    icases Hp1 with ⟨%vv1, -, Hq1, Hi1⟩
+    icases Hp2 with ⟨%vv2, Hq2, Hi2⟩
+    icombine Hq1 Hq2 gives %Heq
+    subst Heq
+    ihave %Hid := ownSlice_agree _ _ _ _ _ $$ Hi1 Hi2
+    ipureintro
+    simp only [List.filterMap_cons, _root_.id, List.map_cons, Hr, Hid]
+
 theorem TCPTransport.handleConn.wp_proof
     (wp_LoadInt32 : sync.atomic.LoadInt32.spec (GF := GF) (hG := hG))
     (wp_Lock : sync.rwmutex.RWMutex.Lock.spec (GF := GF) (hG := hG))
@@ -612,7 +673,8 @@ theorem TCPTransport.handleConn.wp_proof
       wp_bind (If _ _ _)
       iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ threadTok ∗ ∃ (sl : GoSlice)
           (vs : List (Option VnodeV)) (e : Option GoString), resp_ptr ↦ sl ∗ sl ↦* encRep (.vnodes vs e) ∗
-          ⌜(∀ o ∈ vs, someOk ok o) ∧ vs.length ≤ uint.nat n⌝)))
+          ⌜(∀ o ∈ vs, someOk ok o) ∧ vs.length ≤ uint.nat n ∧
+            ringSorted k ((vs.filterMap _root_.id).map (·.id))⌝)))
           $$ [resp Hn0 Hc0 Hlk Htok Hkey target num key obj]
       · ihave Hn1 : slice.nil ↦* ([] : List Loc) $$ []
         · iapply ownSlice_nil
@@ -635,7 +697,7 @@ theorem TCPTransport.handleConn.wp_proof
           iexists [], e
           simp only [encRep, List.nil_append]
           iframe Hb2
-          ipureintro; exact ⟨fun o h => by simp at h, by simp⟩
+          ipureintro; refine ⟨fun o h => by simp at h, ?_⟩; simp [ringSorted]
         · subst hb hobj
           (try wp_auto)
           wp_apply wp_FindSuccessors ok lv n ksl k (DFrac.own 1) $$ [Hkey Htok]
@@ -662,11 +724,11 @@ theorem TCPTransport.handleConn.wp_proof
             iexists [], e
             simp only [encRep, List.nil_append]
             iframe Hb2
-            ipureintro; exact ⟨fun o h => by simp at h, by simp⟩
+            ipureintro; refine ⟨fun o h => by simp at h, ?_⟩; simp [ringSorted]
           · subst he
             iunfold vnPrefix at Hpre
-            icases Hpre with ⟨%a, %b, %hab, #Ha⟩
-            obtain ⟨rfl, -, hbn⟩ := hab
+            icases Hpre with ⟨⟨%a, %b, %hab, #Ha⟩, #Hsrt⟩
+            obtain ⟨rfl, han, hbn⟩ := hab
             (try wp_auto)
             wp_apply wp_trimSlice nsl (a ++ b) (DFrac.own 1) $$ [Hnsl] as %tsl ⟨%k', Htsl, %hk⟩
             · iframe Hnsl
@@ -692,10 +754,22 @@ theorem TCPTransport.handleConn.wp_proof
             iframe
             isplitr
             · ipureintro; rfl
+            have hfl : (a ++ b).filter (fun p => decide (p ≠ null)) = a := by
+              rw [List.filter_append, List.filter_eq_self.2 (fun q hq => by simpa using han q hq),
+                List.filter_eq_nil_iff.2 (fun q hq => by simpa using hbn q hq), List.append_nil]
+            iunfold ptrsSorted at Hsrt
+            icases Hsrt with ⟨%ids, %hsrt, #Hids⟩
+            have hE : ([∗list] p; i ∈ (a ++ b).filter (fun p => decide (p ≠ null)); ids,
+                vnodeId (GF := GF) p i) ⊢ [∗list] p; i ∈ a.take k'; ids.take k', vnodeId (GF := GF) p i := by
+              rw [hfl]; exact vnodeId_take a ids k'
+            ihave #Hidk := hE $$ Hids
+            ihave %Heq := vnodeIs_vnodeId_ids (a.take k') vs (ids.take k')
+              (fun o h => by have := hvs.1 o h; cases o <;> simp_all [someOk]) $$ [Hvs Hidk]
+            · iframe Hvs Hidk
             iexists vs, e
             simp only [encRep, List.nil_append]
             iframe Hb2
-            ipureintro; exact ⟨hvs.1, hn⟩
+            ipureintro; exact ⟨hvs.1, hn, by rw [Heq]; exact ringSorted_take hsrt k'⟩
       iintro %v ⟨%hv, Htok, %sl, %vs, %e, resp, Hsl, %hvs⟩
       subst hv
       (try wp_auto)

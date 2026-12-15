@@ -13,6 +13,8 @@ public import Chord.Proof.github_com.armon.go_chord.examples.chordnet.VnodeId
 public import Chord.Proof.github_com.armon.go_chord.examples.chordnet.equalBytes
 public import Chord.Proof.github_com.armon.go_chord.examples.chordnet.IsVnode
 public import Chord.Proof.github_com.armon.go_chord.examples.chordnet.LookupOk
+public import Chord.Proof.github_com.armon.go_chord.examples.chordnet.Before
+public import Perennial.Proof.bytes.Link
 public import Chord.Proof.github_com.armon.go_chord.examples.chordnet.digit
 public import Chord.Proof.github_com.armon.go_chord.examples.chordnet.digits
 public import Chord.Proof.github_com.armon.go_chord.examples.chordnet.ms
@@ -70,8 +72,11 @@ theorem wp_equalBytes : equalBytes.spec (GF := GF) (hG := hG) :=
 theorem wp_IsVnode : IsVnode.spec (GF := GF) (hG := hG) :=
   IsVnode.wp_proof wp_VnodeId wp_equalBytes
 
+theorem wp_Before : Before.spec (GF := GF) (hG := hG) :=
+  Before.wp_proof _root_.Perennial.bytes.wp_Equal _root_.Perennial.bytes.wp_Compare
+
 theorem wp_LookupOk : LookupOk.spec (GF := GF) (hG := hG) :=
-  LookupOk.wp_proof wp_IsVnode
+  LookupOk.wp_proof wp_IsVnode wp_Before _root_.Perennial.crypto.sha1.wp_Sum
 
 theorem wp_digit : digit.spec (GF := GF) (hG := hG) :=
   digit.wp_proof

@@ -57,14 +57,14 @@ theorem LocalTransport.FindSuccessors.wp_proofL
     (try wp_auto)
     iapply HΦ
     iframe Hkey Htok Herr
-    icases Hres with (%Hne | ⟨%He, %ps, Hsl, %Hlen, #Hps⟩)
+    icases Hres with (%Hne | ⟨%He, %ps, Hsl, %Hlen, #Hps, #Hpsort⟩)
     · ileft; ipureintro; exact Hne
     · iright
       ihave %Hnn := vnodePtrs_nonnull ok ps $$ Hps
       isplitr
       · ipureintro; exact He
       iexists ps
-      iframe Hsl
+      iframe Hsl Hpsort
       isplitr
       · ipureintro
         refine ⟨Hlen, ?_⟩
@@ -91,13 +91,13 @@ theorem LocalTransport.FindSuccessors.wp_proofL
     (try wp_auto)
     iapply HΦ
     iframe Hkey Htok Herr
-    icases Hres with (%Hne | ⟨%He, %ps, Hsl, %Hlen, #Hps⟩)
+    icases Hres with (%Hne | ⟨%He, %ps, Hsl, %Hlen, #Hps, #Hpsort⟩)
     · ileft; ipureintro; exact Hne.1
     · iright
       isplitr
       · ipureintro; exact He
       iexists ps
-      iframe Hsl Hps
+      iframe Hsl Hps Hpsort
       ipureintro
       have : sint.nat n ≤ uint.nat n := by word
       exact ⟨by omega, Hlen.2.2⟩

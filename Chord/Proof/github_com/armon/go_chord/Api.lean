@@ -231,6 +231,24 @@ instance optVnodePtr_persistent (ok : VnodeV → Prop) (p : Loc) :
     Persistent (optVnodePtr (GF := GF) ok p) := by
   unfold optVnodePtr; infer_instance
 
+/-- **`p`'s vnode has the id `id`** (persistent): `p` points, read-only for good, to a `Vnode`
+whose id's bytes are `id`, read-only for good. -/
+def vnodeId (p : Loc) (id : List w8) : IProp GF :=
+  iprop(∃ v : github_com.armon.go_chord.Vnode, p ↦□ v ∗ v.Id' ↦*□ id)
+
+instance vnodeId_persistent (p : Loc) (id : List w8) : Persistent (vnodeId (GF := GF) p id) := by
+  unfold vnodeId; infer_instance
+
+/-- **The non-nil pointers of `ps` have ids sorted clockwise from `h`** (persistent), strictly
+(`ringSorted`: so no vnode twice). What a lookup for the key with hash `h` answers. -/
+def ptrsSorted (h : List w8) (ps : List Loc) : IProp GF :=
+  iprop(∃ ids : List (List w8), ⌜ringSorted h ids⌝ ∗
+    [∗list] p;id ∈ ps.filter (fun p => decide (p ≠ null));ids, vnodeId p id)
+
+instance ptrsSorted_persistent (h : List w8) (ps : List Loc) :
+    Persistent (ptrsSorted (GF := GF) h ps) := by
+  unfold ptrsSorted; infer_instance
+
 /-- **The successors' shape**: the first is nil, or the list is non-nils then nils. A nil first
 successor is absorbing (no writer but the creator makes the first one non-nil), and with a non-nil
 first one this is what makes `FindSuccessors`' answers free of nil once their trailing nils are
@@ -238,8 +256,23 @@ trimmed. -/
 def succShape (ps : List Loc) : Prop :=
   ps.head? = some null ∨ ∃ a b, ps = a ++ b ∧ (∀ p ∈ a, p ≠ null) ∧ (∀ p ∈ b, p = null)
 
-/-- **A local vnode's lock invariant** (`lv.mu`): its successors (8, each nil or `ok`, in the shape
-`succShape`), its fingers (160, each nil or `ok`), `last_finger` (below 160: `fixFingerTable`
+/-- **A local vnode's successors** (persistent): an ordered set, as the location table of MIT's
+Chord: the first `ids.length` are non-nil `ok` vnodes whose ids `ids` are sorted clockwise from the
+vnode's own id `myId`, strictly and past it (`ringSorted myId (myId :: ids)`: none is the vnode
+itself, none repeats), the rest are nil. -/
+def succList (ok : VnodeV → Prop) (lv : Loc) (succs : List Loc) : IProp GF :=
+  iprop(∃ (myId : List w8) (ids : List (List w8)),
+    vnodeId (lv.[localVnode, go!"Vnode"]) myId ∗
+    ⌜ids.length ≤ succs.length ∧ (∀ p ∈ succs.drop ids.length, p = null) ∧
+      ringSorted myId (myId :: ids)⌝ ∗
+    [∗list] p;id ∈ succs.take ids.length;ids, vnodePtr ok p ∗ vnodeId p id)
+
+instance succList_persistent (ok : VnodeV → Prop) (lv : Loc) (succs : List Loc) :
+    Persistent (succList (GF := GF) ok lv succs) := by
+  unfold succList; infer_instance
+
+/-- **A local vnode's lock invariant** (`lv.mu`): its successors (8, an ordered set `succList`, each
+nil or `ok`, in the shape `succShape`), its fingers (160, each nil or `ok`), `last_finger` (below 160: `fixFingerTable`
 indexes `finger` with it), its predecessor (nil or `ok`), `stabilized` and `timer`; and half of
 the ghost flag `γ` (`started`), the other half the creator's: before the creator's first write of
 the successors, every one is nil. The flag is monotone: once `true` the invariant's part is
@@ -256,7 +289,7 @@ def vnLockInv (ok : VnodeV → Prop) (lv : Loc) (γ : GName) : IProp GF :=
     dghostVar γ (if started then DFrac.discard else DFrac.own ((1 : Qp).half)) started ∗
     ⌜succs.length = 8 ∧ fings.length = 160 ∧ 0 ≤ sint.Z lastf ∧ sint.Z lastf < 160 ∧
       succShape succs ∧ (started = false → ∀ p ∈ succs, p = null)⌝ ∗
-    ([∗list] p ∈ succs, optVnodePtr ok p) ∗ ([∗list] p ∈ fings, optVnodePtr ok p) ∗
+    succList ok lv succs ∗ ([∗list] p ∈ fings, optVnodePtr ok p) ∗
     optVnodePtr ok pred)
 
 /-- **A local vnode of the ring `r`**, its own part, with its ghost flag `γ` (persistent): its

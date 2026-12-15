@@ -14,6 +14,7 @@ public import Chord.Spec.github_com.armon.go_chord.mergeErrors
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 import all Chord.Proof.github_com.armon.go_chord.Api
+import Chord.Proof.github_com.armon.go_chord.SuccList
 
 @[expose] public section
 
@@ -67,12 +68,13 @@ theorem localVnode.leave.wp_proof
   iunfold vnLockInv at Hinv
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
     Hsf, Hss, Hff, Hfs, Hlf, Hpr, Hst, Htm, Hg2, %Hinvp, #Hsp, #Hfp, #Hpp⟩
+  ihave #Hspo := succList_opt ok lv succs $$ Hsp
   have Hlen := Hinvp.1
   obtain ⟨s0, Hs0⟩ : ∃ s0, succs[0]? = some s0 := by
     cases succs with
     | nil => simp at Hlen
     | cons a l => exact ⟨a, rfl⟩
-  ihave #Hs0p := BigSepL.bigSepL_lookup (Φ := fun _ p => optVnodePtr (GF := GF) ok p) Hs0 $$ Hsp
+  ihave #Hs0p := BigSepL.bigSepL_lookup (Φ := fun _ p => optVnodePtr (GF := GF) ok p) Hs0 $$ Hspo
   (try wp_auto)
   ihave %Hssl := ownSlice_len $$ Hss
   have h0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z succS.len := by

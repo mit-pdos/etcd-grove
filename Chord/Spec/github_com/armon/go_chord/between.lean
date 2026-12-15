@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
-`between`'s spec: a boolean (whether `key` is strictly between `id1` and `id2` on the ring; nothing
-is promised of it: safety never rests on it); the three byte slices kept.
+`between`'s spec: whether `key` is strictly between `id1` and `id2` on the ring (`ringBetween`:
+the order of the successor list rests on it); the three byte slices kept.
 -/
 module
 
@@ -34,7 +34,7 @@ abbrev between.spec : Prop :=
   ∀ (a b k : GoSlice) (da db dk : DFrac) (A B K : List w8),
   {{ isPkgInit (PROP := IProp GF) pkg ∗ a ↦*{da} A ∗ b ↦*{db} B ∗ k ↦*{dk} K }}
     (App (App (App (Val (@! github_com.armon.go_chord.between)) (Val #a)) (Val #b)) (Val #k))
-  {{ (r : Bool), RET #r; a ↦*{da} A ∗ b ↦*{db} B ∗ k ↦*{dk} K }}
+  {{ RET #(decide (ringBetween A B K)); a ↦*{da} A ∗ b ↦*{db} B ∗ k ↦*{dk} K }}
 
 end spec
 

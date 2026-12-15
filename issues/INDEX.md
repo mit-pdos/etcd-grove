@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (119)
+## Not reported (120)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -34,6 +34,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [clientv3: after a reconnect, a watch from a future revision can deliver events below its start revision](etcd-watch-resume-below-start-revision.md) | yes | etcd-io/etcd#20221 issue closed; etcd-io/etcd#20229 pr merged; etcd-io/etcd#20263 pr closed; etcd-io/etcd#15248 pr merged |
 | [TCPTransport: joining through a node that has not created or joined its ring yet crashes that node](go-chord-join-starting-node-panic.md) | yes |  |
 | [Join: a lookup that reaches a node while it is joining crashes that node](go-chord-joining-node-panic.md) | yes |  |
+| [Ring.Lookup: when transport calls fail, lookups return successors out of ring order or repeat a vnode](go-chord-lookup-repeats-vnodes.md) | yes |  |
 | [TCPTransport: a Ping on a reused connection runs as the connection's previous request](go-chord-tcp-ping-misdispatched.md) | yes | armon/go-chord#10 issue closed; armon/go-chord#9 pr merged |
 | [go-vsr: `IPv4Port.Less` compares only the first two bytes of different IPs, so the sorted members (and replica IDs) depend on the order they are listed in](go-vsr-ipv4port-less-16bit.md) | yes |  |
 | [raft: a deposed leader's replication sends an AppendEntries that mixes its old and its new log, and two servers apply different commands at one index](hraft-deposed-leader-mixed-append.md) | yes | hashicorp/raft#695 issue open; hashicorp/raft#753 pr open; hashicorp/raft#84 issue closed |

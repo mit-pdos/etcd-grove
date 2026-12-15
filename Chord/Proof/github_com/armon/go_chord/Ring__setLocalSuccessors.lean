@@ -11,6 +11,8 @@ public import Chord.Spec.github_com.armon.go_chord.Ring__setLocalSuccessors
 public import Chord.Spec.github_com.armon.go_chord.min
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
+public import Chord.Spec.github_com.armon.go_chord.localVnode__insertSuccessor
+public import Chord.Proof.github_com.armon.go_chord.SuccList
 
 @[expose] public section
 
@@ -34,7 +36,8 @@ variable [π : NetProtoGS]
 theorem Ring.setLocalSuccessors.wp_proof
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
-    (wp_min : min.spec (GF := GF) (hG := hG)) :
+    (wp_min : min.spec (GF := GF) (hG := hG))
+    (wp_insertSuccessor : localVnode.insertSuccessor.spec (GF := GF) (hG := hG)) :
     Ring.setLocalSuccessors.spec (GF := GF) (hG := hG) := by
   intro ok r lt t vsl lvs γs
   wp_start as ⟨#Hsh, #Hvs, #Hsl, %Hl8, Hlvs⟩
@@ -97,18 +100,15 @@ theorem Ring.setLocalSuccessors.wp_proof
       exact ⟨hsl, hnull rfl⟩
     subst hrep
     (try wp_auto)
-    ihave HJ : (∃ (m : Nat) (ws : List Loc), "i" ∷ i_ptr ↦ W64 (m : Int) ∗
-        "Hss" ∷ succS ↦* (ws ++ List.replicate (8 - m) null) ∗
-        "#Hws" ∷ ([∗list] p ∈ ws, vnodePtr ok p) ∗
-        "%Hm" ∷ ⌜ws.length = m ∧ m ≤ 7 ∧ ∀ p ∈ ws, p ≠ null⌝ : IProp GF) $$ [i Hss]
-    · iexists (0 : Nat), ([] : List Loc)
-      rw [show ([] : List Loc) ++ List.replicate (8 - 0) null = List.replicate 8 null from rfl]
-      iframe i Hss
-      isplitr
-      · iapply BigSepL.bigSepL_nil.2; iempintro
-      · ipureintro; simp
+    ihave HJ : (∃ (m : Nat) (ss : List Loc), "i" ∷ i_ptr ↦ W64 (m : Int) ∗
+        "Hsf" ∷ lv.[localVnode, go!"successors"] ↦ succS ∗ "Hss" ∷ succS ↦* ss ∗
+        "#Hsuc" ∷ succList ok lv ss ∗
+        "%Hm" ∷ ⌜ss.length = 8 ∧ m ≤ 7⌝ : IProp GF) $$ [i Hsf Hss]
+    · iexists (0 : Nat), List.replicate 8 null
+      iframe i Hsf Hss Hsp
+      ipureintro; simp
     wp_for HJ
-    obtain ⟨hwl, hm7, hwn⟩ := Hm
+    obtain ⟨hsl8, hm7⟩ := Hm
     by_cases hm : m < 7
     · have hc2 : sint.Z (W64 (m : Int)) < sint.Z (W64 8 - W64 1) := by word
       simp only [decide_eq_true hc2, ↓reduceIte]
@@ -135,42 +135,18 @@ theorem Ring.setLocalSuccessors.wp_proof
       iunfold vnLocalG at Hlv2
       icases Hlv2 with ⟨#Hvp2, -, -⟩
       (try wp_auto)
-      ihave %Hssl := ownSlice_len $$ Hss
-      have hsl8 : (ws ++ List.replicate (8 - m) null).length = 8 := by
-        simp only [List.length_append, List.length_replicate]; omega
-      have hmb : 0 ≤ sint.Z (W64 (m : Int)) ∧ sint.Z (W64 (m : Int)) < sint.Z succS.len := by
-        have := Hssl.1; have := Hssl.2; constructor <;> word
-      simp only [hmb, _root_.and_self, ↓reduceIte]
-      wp_apply (wp_store_slice_index succS (sint.Z (W64 (m : Int))) _
-        (lv2.[localVnode, go!"Vnode"])) $$ [Hss] as Hss
-      · iframe Hss; ipureintro; constructor <;> word
-      have hset : (ws ++ List.replicate (8 - m) null).set (sint.Z (W64 (m : Int))).toNat
-            (lv2.[localVnode, go!"Vnode"]) =
-          (ws ++ [lv2.[localVnode, go!"Vnode"]]) ++ List.replicate (8 - (m + 1)) null := by
-        have hmn : (sint.Z (W64 (m : Int))).toNat = m := by word
-        rw [hmn, show 8 - m = (8 - (m + 1)) + 1 by omega, List.replicate_succ,
-          List.set_append_right _ _ (by omega)]
-        simp [hwl]
-      rw [hset]
-      ihave %Hnn2 : ⌜lv2.[localVnode, go!"Vnode"] ≠ null⌝ $$ [Hvp2]
-      · iunfold vnodePtr at Hvp2
-        icases Hvp2 with ⟨%v, %id, %h, -⟩
-        ipureintro; exact h
+      wp_apply (wp_insertSuccessor ok lv (lv2.[localVnode, go!"Vnode"]) succS ss hsl8) $$ [Hsf Hss]
+        as ⟨%ss', Hsf, Hss, #Hsl', %Hl'⟩
+      · iframe Hsf Hss Hsuc
+        iunfold optVnodePtr; iright; iexact Hvp2
+      (try wp_auto)
       wp_for_post
       iframe
-      iexists m + 1, ws ++ [lv2.[localVnode, go!"Vnode"]]
+      iexists m + 1, ss'
       have hw1 : W64 (m : Int) + W64 1 = W64 ((m + 1 : Nat) : Int) := by word
       rw [hw1]
-      iframe i Hss
-      isplitr
-      · iapply BigSepL.bigSepL_snoc.2
-        iframe Hws Hvp2
-      · ipureintro
-        refine ⟨by simp [hwl], by omega, ?_⟩
-        intro p hp
-        rcases List.mem_append.1 hp with hp | hp
-        · exact hwn p hp
-        · simp only [List.mem_singleton] at hp; subst hp; exact Hnn2
+      iframe i Hsf Hss Hsl'
+      ipureintro; exact ⟨Hl', by omega⟩
     · have hm7' : m = 7 := by omega
       subst hm7'
       have hc2 : ¬ sint.Z (W64 ((7 : Nat) : Int)) < sint.Z (W64 8 - W64 1) := by decide
@@ -178,23 +154,16 @@ theorem Ring.setLocalSuccessors.wp_proof
       wp_auto
       imod dghostVar_update_halves true γ false false $$ Hg Hg2 with ⟨-, Hg2⟩
       imod dghostVar_persist γ _ true $$ Hg2 with Hg2
-      rw [show 8 - 7 = 1 from rfl, show List.replicate 1 null = [null] from rfl]
+      ihave %Hshape := succList_shape ok lv ss $$ Hsuc
       wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
       · iframe Hmu Hlk
         inext
         iunfold vnLockInv
-        iexists succS, fingS, ws ++ [null], fings, lastf, pred, stab, tmr, true
+        iexists succS, fingS, ss, fings, lastf, pred, stab, tmr, true
         simp only [↓reduceIte]
-        iframe Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2 Hfp Hpp
-        isplitr
-        · ipureintro
-          refine ⟨by simp [hwl], hfl, hlf0, hlf1, Or.inr ⟨ws, [null], rfl, hwn, by simp⟩, by simp⟩
-        iapply BigSepL.bigSepL_snoc.2
-        isplitl
-        · iapply (BigSepL.bigSepL_mono_of_forall (Φ := fun _ p => vnodePtr (GF := GF) ok p)
-            (Ψ := fun _ p => optVnodePtr (GF := GF) ok p) (l := ws)
-            (fun {_ _} => by unfold optVnodePtr; exact or_intro_r)) $$ Hws
-        · iunfold optVnodePtr; ileft; ipureintro; rfl
+        iframe Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2 Hfp Hpp Hsuc
+        ipureintro
+        exact ⟨hsl8, hfl, hlf0, hlf1, Hshape, by simp⟩
       (try wp_auto)
       wp_for_post
       iframe

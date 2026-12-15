@@ -13,6 +13,7 @@ public import Chord.Spec.github_com.armon.go_chord.between
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 import all Chord.Proof.github_com.armon.go_chord.Api
+import Chord.Proof.github_com.armon.go_chord.SuccList
 
 @[expose] public section
 
@@ -52,6 +53,7 @@ theorem localVnode.Notify.wp_proof
   iunfold vnLockInv at Hinv
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
     Hsf, Hss, Hff, Hfs, Hlf, Hpr, Hst, Htm, Hg2, %Hinvp, #Hsp, #Hfp, #Hpp⟩
+  ihave #Hspo := succList_opt ok lv succs $$ Hsp
   (try wp_auto)
   -- the outer `if`: the predecessor `mp` or kept, `changed` some boolean
   wp_bind (If _ _ _)
@@ -85,9 +87,9 @@ theorem localVnode.Notify.wp_proof
       iStructNamed Hv0
       wp_if_destruct
       · exact (Hnn1 rfl).elim
-      wp_apply wp_between as %b -
+      wp_apply wp_between as ⟨-, -, -⟩
       · iframe Hid1 Hid0 Hid2
-      iexists b; iframe; ipureintro; rfl
+      iexists _; iframe; ipureintro; rfl
     iintro %v ⟨%b, %Hv, vn, maybe_pred, Hpr⟩
     subst Hv
     cases b
@@ -134,7 +136,7 @@ theorem localVnode.Notify.wp_proof
     isplitr
     · ipureintro; rfl
     iexists succs
-    iframe Hn Hsp
+    iframe Hn Hspo
     ipureintro; exact Hinvp.1
   · ihave #Hcfg : (∃ cfg : Loc, r.[Ring, go!"config"] ↦□ cfg) $$ []
     · unfold isRingShared isRingSharedAt
@@ -149,7 +151,7 @@ theorem localVnode.Notify.wp_proof
     isplitr
     · ipureintro; rfl
     iexists succs
-    iframe Hn Hsp
+    iframe Hn Hspo
     ipureintro; exact Hinvp.1
 
 end proof
