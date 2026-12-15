@@ -37,6 +37,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthGuard
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeLevels
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthDerive
 public import Proof.context.ReqKeys
+public import Perennial.Proof.context.ValueCtxContext
 
 @[expose] public section
 
@@ -187,24 +188,21 @@ theorem srvRevokeBuilt_intro (s : Loc) (E : apply.AEnv GF) (stl : Loc) :
   · iexists stl; iexact Ha
   ipureintro; exact Hb
 
-/-- **The revocation's persistent bundle** (sealed): `srvRevokeBuilt`, the outer pool at `start`'s
-names, at the deployment's auth setting `false` the request side's and the reader's views keyed on
-it, and the store's mode `.on γa` (from which `srvAuthAt`, `srvAuthAt_of_viewsM`, and `WithRoot`'s
-premise, `srvRevokeCtx_withRoot`; no-mode N3 m5a, 2026-12-06: until then with auth off the views of the
-mode `off`), the request names'
-credential, and the server context's contract (`s.ctx`, `WithRoot`'s argument and `LeaseRevoke`'s).
-A conjunct of `isServerRunC` in both auth modes (the off-mode part guarded: with auth on the
-revocation never runs, `srvRevokesLeases`). (Review round 1, NIT 3.3, 2026-11-06: until then also
-`⌜E.authOn = false → E.authMode = .off⌝`, true of every `E`: `apply.AEnv.authMode_off_of_authOn`.) -/
+/-- The revocation worker gets the request and read views at the deployment's
+auth setting. It also keeps the server context's parent chain for attaching
+a root token as incoming metadata. Startup constructs these together with
+the worker pool, the auth store's mode and the request id credential. -/
 @[no_expose] def srvRevokeCtx (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γg : GoNames) : IProp GF :=
   iprop(srvRevokeBuilt s E ∗ srvRevokeOuterPool s γr γg ∗
-    (□ (⌜ρ.kv.au = false⌝ → isServerReqM false s E ρ ∗ isServerReadM false s E γr) ∗
+    ((isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr) ∗
       ⌜∃ γa : auth.AuthNames, E.authMode = .on γa⌝) ∗
     □ (|==> idCred ρ.ids 1) ∗
     (∃ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
       srvCtxAddr s ↦□ GoInterface.ok ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-        trace.spanCtxOk ctx ∗ context.startTimeOk ctx))
+        trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗
+        _root_.Perennial.context.ctxValueFrom _root_.Perennial.context.backgroundCtxVal ctx ∗
+        _root_.Perennial.context.innerCancelCtx ctx cd))
 
 instance srvRevokeCtx_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γg : GoNames) : Persistent (srvRevokeCtx (GF := GF) s E ρ γr γg) := by
@@ -214,12 +212,14 @@ instance srvRevokeCtx_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (
 theorem srvRevokeCtx_intro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γg : GoNames) :
     srvRevokeBuilt (GF := GF) s E ∗ srvRevokeOuterPool s γr γg ∗
-      (□ (⌜ρ.kv.au = false⌝ → isServerReqM false s E ρ ∗ isServerReadM false s E γr) ∗
+      ((isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr) ∗
         ⌜∃ γa : auth.AuthNames, E.authMode = .on γa⌝) ∗
       □ (|==> idCred ρ.ids 1) ∗
       (∃ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
         srvCtxAddr s ↦□ GoInterface.ok ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-        trace.spanCtxOk ctx ∗ context.startTimeOk ctx) ⊢
+        trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗
+        _root_.Perennial.context.ctxValueFrom _root_.Perennial.context.backgroundCtxVal ctx ∗
+        _root_.Perennial.context.innerCancelCtx ctx cd) ⊢
     srvRevokeCtx s E ρ γr γg := by
   unfold srvRevokeCtx; exact .rfl
 
@@ -465,16 +465,20 @@ theorem authStateAt_disabled (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.A
   obtain ⟨t, ht⟩ := p1
   exact hall st (by rw [← ht]; exact List.mem_append_left _ (List.mem_of_getElem? hC))
 
-/-- At the deployment's auth setting `false`, the request side's and the reader's views (no-mode N3
-m5a, 2026-12-06: until then with auth off, `E.authOn = false`, and the views of the mode `off`). -/
-theorem srvRevokeCtx_views (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (γg : GoNames) (h : ρ.kv.au = false) :
-    srvRevokeCtx (GF := GF) s E ρ γr γg ⊢ isServerReqM false s E ρ ∗ isServerReadM false s E γr := by
+/-- Startup already has both views. Keep them at the actual deployment mode. -/
+theorem srvRevokeCtx_viewsM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (γg : GoNames) :
+    srvRevokeCtx (GF := GF) s E ρ γr γg ⊢ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr := by
   iintro #H
   iunfold srvRevokeCtx at H
   icases H with ⟨-, -, ⟨#Hv, -⟩, -, -⟩
-  iapply Hv
-  ipureintro; exact h
+  iexact Hv
+
+theorem srvRevokeCtx_views (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (γg : GoNames) (h : ρ.kv.au = false) :
+    srvRevokeCtx (GF := GF) s E ρ γr γg ⊢ isServerReqM false s E ρ ∗ isServerReadM false s E γr := by
+  rw [← h]
+  exact srvRevokeCtx_viewsM s E ρ γr γg
 
 /-- The server's auth store runs in the mode `on` (every built server's, `start`'s premise). -/
 theorem srvRevokeCtx_authOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
@@ -600,7 +604,9 @@ theorem srvRevokeCtx_ctx (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
     srvRevokeCtx (GF := GF) s E ρ γr γg ⊢
       ∃ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
         srvCtxAddr s ↦□ GoInterface.ok ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-        trace.spanCtxOk ctx ∗ context.startTimeOk ctx := by
+        trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗
+        _root_.Perennial.context.ctxValueFrom _root_.Perennial.context.backgroundCtxVal ctx ∗
+        _root_.Perennial.context.innerCancelCtx ctx cd := by
   iintro #H
   iunfold srvRevokeCtx at H
   icases H with ⟨-, -, -, -, Hc⟩
