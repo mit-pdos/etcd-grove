@@ -63,16 +63,17 @@ private theorem leasePublished_of_user (E : apply.AEnv GF) (r : ReadNames) (A : 
   ihave #Hlb := monoListLbOwn_get lr.1 (1 : Qp).half hs $$ Ha
   ihave #Hidx := monoListIdxOwn_get n _ hl.2.1 $$ Hlb
   ihave Hpub : iprop(|={⊤}=> srvTag E r A ∗ monoListAuthOwn lr.1 (1 : Qp).half hs ∗
-      □ (⌜E.lpRow ≠ none⌝ -∗ leaseTags.receipt (mvcc.api.mvccLeases E.γ) n A)) $$ [Ht Ha]
+      □ (⌜E.lpRow ≠ none ∨ E.rawTag ≠ none⌝ -∗ leaseTags.receipt (mvcc.api.mvccLeases E.γ) n A)) $$ [Ht Ha]
   · iunfold srvTag at Ht
     iunfold srvTag
-    by_cases h : E.lpRow = none
+    by_cases h : E.lpRow ≠ none ∨ E.rawTag ≠ none
+    rotate_left
     · imodintro; iframe Ht Ha; iintro !> %h'; contradiction
-    rw [ite_eq_left (Option.isSome_iff_ne_none.mpr h)]
-    icases Ht with ⟨Hw,#Hi⟩
+    rw [ite_eq_left h]
+    icases Ht with ⟨Hw,#Hi,Hp⟩
     imod leaseTags.publish _ r A n σ hl.2.2 lr hs hl.1 hl.2.1 $$ [Hw HA Hi Hpin Ha] with ⟨Hw,Ha,#Hrec⟩
     · iframe Hw HA Hi Hpin Ha
-    imodintro; iframe Hw Hi Ha; iintro !> -; iexact Hrec
+    imodintro; iframe Hw Hi Ha Hp; iintro !> -; iexact Hrec
   imod Hpub with ⟨Ht,Ha,#Hrec⟩
   imodintro; iframe Hrd Hrev Ht
   isplitl

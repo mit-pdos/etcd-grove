@@ -40,10 +40,10 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
     (hSRD : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (hGrant : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (hGrant : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
     (hCk : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
-    (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (hRv : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hLead : EtcdServer.Leader.spec (GF := GF) (hG := hG))
     (hTerm : EtcdServer.Term.spec (GF := GF) (hG := hG))
@@ -134,7 +134,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   iunfold snapWalkPostCrash at Hw
   icases Hw with ⟨%d', %π0, %g, %up', %opts', %L, %spc, %jf, %γcf, %w0, %RD0, %up, %lg, %ua, %isN, %J',
     %Hpure, #Hlock, #HhkAt', #HbhF', #HSC, -, #HCI', #HhkS, -, -, #Hro', #Hwa, #Hlga, Hwok,
-    #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, HlhW, HubW, HLtk, Haub, Hclb, Hleb, Hlo, Hlrd, Hlrv, HLt1, HLt2, HEv,
+    #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, HlhW, HubW, HLtk, Haub, Hclb, Hleb, Hlo, Hlrd, Hlrv, Htag, HLt1, HLt2, HEv,
     #HRqs, Hrdat, #Haus, Hrt, Hrb, Hrn, Hcm, Hbo, Hpl', HmO, HmB, HwSt, HcrO, HWtn, Htl, Hlgr, Hai, Hatt,
     Hds, Hms, Hcsa, Hcso, Hpath, #Hbf, Halb, HRD2, Hube, Hua, Hra, Hauar, HckN, HokN, HRD0, -⟩
   obtain ⟨hP', hbP, hcm', hm0, hbr', hcov, hgnn, ho1, ho2, ho3, ho4, ho5, ho6, ho7, -, -, -, ho11, ho12⟩ :=
@@ -189,7 +189,6 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   icases Hs5 with ⟨-, -, -, ⟨%v5, Hf5⟩, -⟩
   iunfold srvFieldsAtM at Hf5
   icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
-  have hRow := (Henv5.2.2.1.2.2.2.1.1 (by change (fun _ : mvcc.KBReal => PrNew) = _; rw [hTrue])).1
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
   ihave #HnewBe := srvHookLock_backend (snapγ γ π0 d'.γB) _ _ _ _ _ PrNew _ $$ Hlock
   iunfold alarmApplyOk at HalA
@@ -277,11 +276,11 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   ihave HckN : dghostVar (GF := GF) π0.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A') $$ [HckN]
   · rw [← hA3]; iexact HckN
   ihave HRest : srvRestM (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))
-      ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) γr k0 A' $$ [HRest Hclh HckN HokN Hle]
+      ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) γr k0 A' $$ [HRest Hclh HckN HokN Hle Htag]
   · iunfold srvRestM
     iframe HRest
-    isplitr []; rotate_left
-    · iapply srvTag_none; exact hRow
+    isplitr [Htag]; rotate_left
+    · iExactEq Htag; rfl
     iapply (apply.claimHalf_split _ _).2
     isplitl [Hclh]
     · iExactEq Hclh

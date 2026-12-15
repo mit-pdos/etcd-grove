@@ -67,7 +67,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
-    (hLR : lease.lessor.Recover.spec (GF := GF) (hG := hG))
+    (hLR : lease.lessor.Recover.applyDomain (GF := GF) (hG := hG))
     (hGTP : SnapHook.spec (GF := GF) (hG := hG))
     (hSTP : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
@@ -88,10 +88,10 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
     (hSRD : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (hGrant : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (hGrant : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
     (hCk : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
-    (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (hRv : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
     (hLead : EtcdServer.Leader.spec (GF := GF) (hG := hG))
     (hTerm : EtcdServer.Term.spec (GF := GF) (hG := hG))
     (hFS : EtcdServer.ForceSnapshot.spec (GF := GF) (hG := hG))
@@ -138,7 +138,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
     -- (the claim tie's ghost, ledger 2026-12-07) the rows of the replay arm, and the apply thread's half of the
     -- claim ghost (at the backend's log's claim), lent to the walk's `loadLeaseClaim`
     iunfold srvRestRpM at HRS
-    icases HRS with ⟨HRS, Hclh, -⟩
+    icases HRS with ⟨HRS, Hclh, Htag⟩
     ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
     -- (claim tie step 4) the old backend's claim-key half goes with it
     icases Hclh with ⟨Hclh, -, -, Hle⟩
@@ -295,13 +295,13 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
         (tableReq (appliedTableM γr A')) (srvIds E (appliedTableM γr A').ids)
         (srvIds E (appliedTableM γr A).ids) hbe hrmono hrUL (fun _ => hlgE) hreq hperm hrem0 hrecB
         (fun h => by rw [hlgE] at h; cases h)
-        (apply.restLeasesWith f0 (srvIds E (appliedTableM γr A).ids) r0) u hxA hbr (links γr k0 ρ.lw) (hLink γr k0 ρ.lw) hstart hGTP hSTP hCIg γp hrbw stp S i0 J hIM hSdd hic hinst hnf hNAB hAR halarm halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst (fun k id h => by rw [hsI]; exact hnlW k id h) hNMB hCSB hmemb hClose hCRec memI himg hA'.2
+        (apply.restLeasesWith f0 (srvIds E (appliedTableM γr A).ids) r0) u hxA hbr (links γr k0 ρ.lw) (hLink γr k0 ρ.lw) hstart hGTP hSTP hCIg γp hrbw stp S i0 J hIM hSdd hic hinst hnf hNAB hAR halarm halbi hmbP hlp hNAuB A' hauthI hAA' (by intro _ id; rw [hsI]) hiA hst (fun k id h => by rw [hsI]; exact hnlW k id h) hNMB hCSB hmemb hClose hCRec memI himg hA'.2
         hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q L.Own L.Cb L.Hn hCb hAG hTODO hns rt hrt _ hiA hcl rfl (CIP := CIPc γr.raft.raft.cl) (HkS := HkS)
         (TMo := TMt γr.raft.raft.cl tag0) (TMn := (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))))
         (RtC := RtC γr.raft.raft.cl) (hHk := hHk _ _) (hHks := hHks _ _) (hRl := hRl _ _ _ _) (hCr := hCr _ _)
-        (hIn := hIn _ _ _)) $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
+        (hIn := hIn _ _ _)) $$ [Htag Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
       · iframe #
-        iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
+        iframe Htag Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
         -- (D1 (b)) the walk's raft-term certificate, the spec's (when `iframe #` left it)
         all_goals first | iexact HrtC | (iintro !>; iexact HrtC)
       iintro !> ⟨Hw, Hrcv, Htk, Hboot, HwT, Hrtm, Hclh⟩
@@ -403,12 +403,12 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
     iapply wp_fupd
     iapply (applySnapshot_walkCrash hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe Hp hsh hWA hOpen hRest hj s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi d D lgh hkb hdbo hsop hP hmmap hdd tI hmeta hSB st b hle hp hLR al ast lp cl x A hRO hany hon (fun _ => authRecoverOn_glue hRec) false [] [] (fun _ => 0) [] []
       hbe0 (fun h => by cases h) (by simp) (fun h => by cases h) (by simp) List.Perm.nil (by simp) (by simp)
-      (fun _ => ⟨rfl, rfl⟩) r0 u hxA hbr (links γr k0 ρ.lw) (hLink γr k0 ρ.lw) hstart hGTP hSTP hCIg γp hrbw stp S i0 J hIM hSdd hic hinst hnf hNAB hAR halarm halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst hnlE hNMB hCSB hmemb hClose hCRec memI himg hA'.2 hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q L.Own L.Cb L.Hn hCb hAG hTODO hns rt hrt _ hiA hcl rfl (CIP := CIPc γr.raft.raft.cl) (HkS := HkS)
+      (fun _ => ⟨rfl, rfl⟩) r0 u hxA hbr (links γr k0 ρ.lw) (hLink γr k0 ρ.lw) hstart hGTP hSTP hCIg γp hrbw stp S i0 J hIM hSdd hic hinst hnf hNAB hAR halarm halbi hmbP hlp hNAuB A' hauthI hAA' (by intro h; rw [hlgE] at h; contradiction) hiA hst hnlE hNMB hCSB hmemb hClose hCRec memI himg hA'.2 hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q L.Own L.Cb L.Hn hCb hAG hTODO hns rt hrt _ hiA hcl rfl (CIP := CIPc γr.raft.raft.cl) (HkS := HkS)
         (TMo := TMt γr.raft.raft.cl tag0) (TMn := (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))))
         (RtC := RtC γr.raft.raft.cl) (hHk := hHk _ _) (hHks := hHks _ _) (hRl := hRl _ _ _ _) (hCr := hCr _ _)
-        (hIn := hIn _ _ _)) $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
+        (hIn := hIn _ _ _)) $$ [Htag Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
     · iframe #
-      iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
+      iframe Htag Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
       rw [apply.ltHalf_false E [] hlgE, apply.everOwn_false E [] hlgE]
       simp only [List.map_nil]
       -- (D1 (b)) the walk's raft-term certificate, the spec's (when `iframe #` left it)

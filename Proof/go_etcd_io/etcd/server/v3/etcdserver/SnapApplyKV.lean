@@ -54,7 +54,7 @@ theorem snap_applyKV_at (B : IProp GF) (C : apply.KChan GF) {γL : GName}
       backend.plHookRO d'.γB g ∗
       lease.leaseOwn (mvcc.api.mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
       lease.lessorRdOf (mvcc.api.mvccLeases E.γ) ∗
-      lease.leaseHandles (mvcc.api.mvccLeases E.γ) L ∗ apply.ltHalf E L ∗ apply.domainGate E' ∗
+      lease.leaseHandles (mvcc.api.mvccLeases E.γ) L ∗ apply.ltHalf E L ∗ apply.domainGateAt E' L ∗
       (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗ E.RD ∗
       revAuth E x.log ∗
       kvAuthM s E' C (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) st ∗
@@ -180,7 +180,8 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       backend.plHookRO d'.γB g ∗
       lease.leaseOwn (mvcc.api.mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
       lease.lessorRdOf (mvcc.api.mvccLeases E.γ) ∗
-      lease.leaseRevokers (mvcc.api.mvccLeases E.γ) L ∗ apply.ltHalf E L ∗
+      (lease.leaseHandles (mvcc.api.mvccLeases E.γ) L ∗
+        apply.domainGateAt E L ∗ ⌜apply.rawDomain E⌝) ∗ apply.ltHalf E L ∗
       (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗ E.RD ∗
       srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d') ∗
@@ -196,15 +197,17 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       srvApplyKVM s (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) ρ.wait γA lw x' st := by
   iintro ⟨#Hub, Huo, Hua, HwSt, HcrO, HWtn, HmO, HmB, HtkL, #HshL, HrQL, HlhK, HubK, #Hhk,
     Hlo, Hlr, Hrv, HLt, Hrdat, HRD, Hbe, Hγbe, #Hro, Hpl, Hrt, Hlv, Hra, Hauar, #Hw, #Hwok, HRD0⟩
-  iunfold lease.leaseRevokers at Hrv
-  icases Hrv with ⟨Hrv,Hdom⟩
+  icases Hrv with ⟨Hrv,Hdom,%hraw⟩
   iapply snap_applyKV_at (γL := γL) _ (srvApi.srvChan γA lw) s γ ci E ρ γr π0 P d' g up' opts'
     w0 RD0 al ast lp cl x A' L st hxl hnl hEw PrNew TMn
   iframe Hub Huo Hua HwSt HWtn HmO HmB HtkL Hhk Hlo Hlr Hrv HLt Hrdat HRD Hra Hauar Hw Hwok HRD0
   isplitl [HcrO]
   · iExactEq HcrO; rfl
   isplitr [Hdom]; rotate_left
-  · iunfold apply.domainGate; iintro -; iExactEq Hdom; rfl
+  · iapply domainGateAt_cast E
+      (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True)))
+        ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) L
+      rfl rfl (fun _ => hraw) $$ Hdom
   iunfold srvBeOwn
   iexists d'
   simp only [snapE_γbe, snapE_γlv, snapE_BkTie, snapE_γ, snapE_γl]

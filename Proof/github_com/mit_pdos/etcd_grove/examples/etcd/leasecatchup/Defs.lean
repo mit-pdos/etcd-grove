@@ -43,9 +43,8 @@ abbrev clusterCfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config 
 theorem clusterCfg_ok : cluster3.cfgOk clusterCfg := by
   constructor <;> dsimp only [clusterCfg] <;> (try unfold plainEndpoint) <;> decide
 
-/-- The TTL every lease is granted with (`grantTTL`, seconds: etcd's `MaxLeaseTTL`, so that no lease of
-the run expires however long the process runs, `lease.leasesNoExpiry`). -/
-abbrev grantTTL : w64 := W64 946080000
+/- g1 and the fillers outlive the usual run, but the proof permits arbitrary expiry. -/
+abbrev grantTTL : w64 := W64 60
 
 end pure
 

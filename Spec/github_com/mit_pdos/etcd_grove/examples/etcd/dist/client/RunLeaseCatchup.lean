@@ -1,16 +1,7 @@
 /-
-`RunLeaseCatchup(eps, ready)`: the leaseCatchup workload of `etcd_safe` (`examples/etcd/dist/client/lease.go`;
-leasecatchup's `run` minus its start and its cut): a lease of etcd's `MaxLeaseTTL` granted through the last
-member, `ready()`, fillers granted through the first, then the last member's listing polled until it lists
-the last filler, when it must list the first lease too.
-
-**The triple** (leasecatchup's argument, at the cluster view `Γ`): in monotone lease mode
-(`Γ.kv.lm = .mono`: no lease of the program expires, the deployment's interim premise `Hexp` (#89; until then `EtcdEnv.noExpiry`) at a deployment with
-leaseCatchup), with at least one endpoint, each a valid address serving etcd's table for a member of `Γ`
-(`leaseMember`), and `ready` a call that returns, it does not panic: the first lease is granted at the last
-member's lessor (`Lease_Grant_dist`), so every listing of that member has it (`Lease_LeasesGranted_dist`),
-whatever the fillers did. It returns a `Result`, `levelTok 0` kept.
-Lean-first (no Rocq counterpart); #50 N9b (`notes/etcd-dist-n9b.md`).
+The first grant goes through the final member. After the fillers go through the first member,
+the final member's listing must show the first grant or its absence must be confirmed.
+A separate minimum-TTL grant exercises expiry. The safety proof admits revocations throughout.
 -/
 module
 
@@ -50,7 +41,7 @@ abbrev RunLeaseCatchup.spec : Prop :=
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   -- (#84 part 2, group L, 2026-12-04) an auth-off view (the lease calls' theorems need it)
   Γ.auth = false →
-  Γ.kv.lm = .mono →
+  Γ.kv.lm = .revocable →
   -- (F2 axiom review, 2026-11-26) the members' lessor names distinct (the lessor axioms' premise)
   (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   addrs ≠ [] →

@@ -323,10 +323,10 @@ theorem snap_isApplyLessor [go_etcd_io.etcd.server.v3.storage.backend.Assumption
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
     (hSRD : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (hGrant : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (hGrant : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
     (hCk : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
-    (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (hRv : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
     (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBReal) (γ : mvcc.api.MvccName)
     (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil) (hlp : mvcc.leaseParams d'.P) {mt : w64} :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -398,10 +398,10 @@ theorem snap_isApplyLessorAt [go_etcd_io.etcd.server.v3.storage.backend.Assumpti
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
     (hSRD : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (hGrant : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (hGrant : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
     (hCk : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
-    (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (hRv : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
     (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBReal) (γ : mvcc.api.MvccName)
     (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil) (hlp : mvcc.leaseParams d'.P) {mt : w64}
     (Pr : GMap GoString backend.BktData → IProp GF) (RO : apply.RestM → IProp GF)
@@ -467,10 +467,10 @@ theorem snap_isApplyLessorInstalled [go_etcd_io.etcd.server.v3.storage.backend.A
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
     (hSRD : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (hGrant : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (hGrant : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
     (hCk : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
-    (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (hRv : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
     (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBReal) (γ : mvcc.api.MvccName)
     (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil) (hlp : mvcc.leaseParams d'.P) {mt : w64}
     (Pr : GMap GoString backend.BktData → IProp GF) :
@@ -490,10 +490,10 @@ theorem snap_isApplyLessorLegacy (E : apply.AEnv GF) [go_etcd_io.etcd.server.v3.
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
     (hSRD : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (hGrant : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (hGrant : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
     (hCk : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
-    (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (hRv : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
     (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBReal) (γ : mvcc.api.MvccName)
     (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil) (hlp : mvcc.leaseParams d'.P) {mt : w64}
     (Pr : GMap GoString backend.BktData → IProp GF)
@@ -518,10 +518,10 @@ theorem snap_isApplyLessorP [go_etcd_io.etcd.server.v3.storage.backend.Assumptio
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
     (hSRD : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
     (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (hGrant : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (hGrant : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
     (hCk : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (hTTL : lease.Lease.TTL.spec (GF := GF) (hG := hG))
-    (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (hRv : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
     (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBReal) (γ : mvcc.api.MvccName)
     (W Pk : IProp GF) (g : GoFunc) (hgnn : g ≠ func.nil) (hlp : mvcc.leaseParams d'.P) {mt : w64}
     (Pr : GMap GoString backend.BktData → IProp GF) :
@@ -563,11 +563,11 @@ theorem isApplyLessor_legacy (E : apply.AEnv GF) (le : GoInterface) (γ : mvcc.a
   isplitr
   · ipureintro; exact Hli
   isplitr
-  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %τ %Φ !>
+  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %τ %D %Φ !>
       ⟨-, -, -, -, -, -, -, -, Hf, -⟩ -
     iexfalso; iexact Hf
   iunfold apply.revokeClause
-  iintro !> %id %σ %L %rs %q %B %Pre %Q %Y %w %Φ !>
+  iintro !> %D !> %id %σ %L %rs %q %B %Pre %Q %Y %w %Φ !>
     ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, Hf⟩ -
   iexfalso; iexact Hf
 

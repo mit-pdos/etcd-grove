@@ -103,6 +103,23 @@ instance isServerReadM_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr
     Persistent (isServerReadM (GF := GF) au s E γr) := by
   unfold isServerReadM; infer_instance
 
+/-- The monitor for lease listings and the applied prefix used for its journal. -/
+theorem isServerReadM_journal (au : Bool) (s : Loc) (E : apply.AEnv GF) (r : ReadNames)
+    (hm : r.kv.lm = .revocable) :
+    isServerReadM au s E r ⊢ ⌜(E.lpRow ≠ none ∨ E.rawTag ≠ none) ∧ r.raft.pre = []⌝ ∗
+      leaseTags.monitor (mvcc.api.mvccLeases E.γ) r := by
+  unfold isServerReadM
+  iintro ⟨%v,#Hv⟩
+  iunfold srvReadFieldsAtM at Hv
+  icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hki, -⟩
+  iunfold srvKVInvsU at Hki
+  icases Hki with ⟨Hki, -, #Hj⟩
+  iunfold srvKVInvs at Hki
+  icases Hki with ⟨-, -, -, -, -, -, -, %hr, -⟩
+  iunfold srvJournal at Hj
+  icases Hj $$ %hm with ⟨%h,#Hmon⟩
+  iframe Hmon; ipureintro; exact ⟨h,hr.2.1⟩
+
 /-- **The lease-primary fields, from the reader's view** (lease timing S5 stage B: `srvReadFieldsAtM`'s
 last two conjuncts). -/
 theorem isServerReadM_leasePrimary (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
