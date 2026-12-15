@@ -882,10 +882,14 @@ def reqPropOkM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.He
 /-- **A proposal's permission with its binding's conversion** (#92 7730059901): `reqPropOkM` at a binding `G`
 the caller's `Gb` converts to (`grantConv`), applied at the proposal (`kv_prop_au_M`, at `⊤`, before the
 commit), so that an auth-on bridge may bind the header as its view says. `G := Gb` (`reqPropOkMC_intro`) is
-`reqPropOkM`'s own. Off, the binding is not read. -/
+`reqPropOkM`'s own. Off, the binding is not read. The expiry worker can instead give its
+nonzero claim, expiry evidence and update directly. Its caller ignores the result, including
+refusal of a stale credential. The state transition still checks the stamped header. -/
 def reqPropOkMC (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF) : IProp GF :=
-  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv Gb G ∗ reqPropOkM on γ γk G rq Qh)
+  iprop((∃ G : apply.HeaderModel → IProp GF, grantConv Gb G ∗ reqPropOkM on γ γk G rq Qh) ∨
+    (⌜(revokePropOk γk.lm rq ∧ rq.leaseRevokeClaim ≠ W64 0 ∧ rqShape γk.lm rq) ∧
+        Qh = fun _ _ => iprop(True)⌝ ∗ revokeEvOwn γk rq ∗ expiryUpdateOn γk rq))
 
 /-- A permission is one with the identity conversion. -/
 theorem reqPropOkMC_intro (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
@@ -893,7 +897,7 @@ theorem reqPropOkMC_intro (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb
     reqPropOkM (GF := GF) on γ γk Gb rq Qh ⊢ reqPropOkMC on γ γk Gb rq Qh := by
   unfold reqPropOkMC
   iintro H
-  iexists Gb
+  ileft; iexists Gb
   iframe H
   iapply grantConv_refl
 
@@ -903,7 +907,7 @@ theorem reqPropOkMC_of_conv (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (
     grantConv (GF := GF) Gb G ∗ reqPropOkM on γ γk G rq Qh ⊢ reqPropOkMC on γ γk Gb rq Qh := by
   unfold reqPropOkMC
   iintro ⟨#Hc, H⟩
-  iexists G
+  ileft; iexists G
   iframe Hc H
 
 /-- Conversions compose. -/
@@ -911,8 +915,11 @@ theorem reqPropOkMC_conv (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb 
     (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF) :
     grantConv (GF := GF) Gb G ∗ reqPropOkMC on γ γk G rq Qh ⊢ reqPropOkMC on γ γk Gb rq Qh := by
   unfold reqPropOkMC
-  iintro ⟨#Hc, %G', #Hc', H⟩
-  iexists G'
+  iintro ⟨#Hc, Hperm⟩
+  icases Hperm with (⟨%G', #Hc', H⟩ | Hexp)
+  rotate_left
+  · iright; iexact Hexp
+  ileft; iexists G'
   iframe H
   iapply grantConv_trans Gb G G'
   iframe Hc Hc'
@@ -1046,10 +1053,24 @@ theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : Lis
       □ (⌜on = true⌝ → Gb hm) -∗
       reqPropOkMC on γ γk Gb rq Qh ={⊤}=∗ srvPropAu1 γ d (Qh hm) ∗ srvQInv γ (Qh hm) := by
   have hE : ↑kvN ⊆ (⊤ : CoPset) := CoPset.subseteq_top
+  iintro #Hinv - - #Hcl #Hreg #Hgb Hok
+  iunfold reqPropOkMC at Hok
+  icases Hok with (Hok | ⟨%hexp, Hev, Hupdate⟩)
+  rotate_left
+  · obtain ⟨hf, rfl⟩ := hexp
+    subst hw
+    have hform : revokePropOk γk.lm (apply.withHeader rq hm) ∧
+        (apply.withHeader rq hm).leaseRevokeClaim ≠ W64 0 ∧ rqShape γk.lm (apply.withHeader rq hm) := hf
+    imod kv_prop_au_expiry γ γk d _ hd hdec hk id γf hid ⊤ hE hform
+      $$ Hinv Hcl Hreg [Hev] [Hupdate] with Hau
+    · rw [revokeEvOwn_withHeader]; iexact Hev
+    · iExactEq Hupdate; rfl
+    imodintro; iframe Hau
+    iunfold srvQInv
+    iintro !> %A %B - -
+    imodintro; inext; iintro !>; itrivial
   cases on
-  · iintro #Hinv - - #Hcl #Hreg - Hok
-    iunfold reqPropOkMC at Hok
-    icases Hok with ⟨%G, -, Hok⟩
+  · icases Hok with ⟨%G, -, Hok⟩
     iunfold reqPropOkM at Hok
     icases Hok with ⟨#Hlead, ⟨%Qr, Hok, %HQh⟩, %Ha⟩
     subst HQh
@@ -1063,10 +1084,8 @@ theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : Lis
     imodintro
     iframe Hau
     iapply Hq $$ Hinv
-  · iintro #Hinv - - #Hcl #Hreg #Hgb Hok
-    ihave #Hgb' : □ Gb hm $$ []
+  · ihave #Hgb' : □ Gb hm $$ []
     · iintro !>; iapply Hgb; ipureintro; rfl
-    iunfold reqPropOkMC at Hok
     icases Hok with ⟨%G, #Hcv, Hok⟩
     iunfold reqPropOkM at Hok
     icases Hok with ⟨#Hlead, Hok, %Ha⟩

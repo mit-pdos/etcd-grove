@@ -242,7 +242,9 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           wp_apply (hREL s E ρ _ _ _ ctx cd tok id) $$ [Ilt IRD I0]
             as %err ⟨Ilt, IRD, I0, Hres⟩
           · isplitr
-            · ipureintro; exact ⟨hRL, hoff⟩
+            · ipureintro; exact hRL
+            isplitr
+            · iintro %hon; simp [hoff] at hon
             try rw [hoff]
             iframe #; iframe Ilt IRD I0
             try (iintro !> %h; cases h)
