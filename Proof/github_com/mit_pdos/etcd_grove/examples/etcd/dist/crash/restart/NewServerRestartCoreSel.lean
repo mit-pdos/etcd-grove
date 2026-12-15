@@ -2281,7 +2281,8 @@ theorem NewServer.wp_proofRCoreSel
       isplitr
       · ipureintro
         refine ⟨trivial, Hdisk.1, Hmmap, Hbuq, ?_, Hdirps.1, Hdisk.2, HbP,
-          Hci0, HhP, HPwf, HPlim, HlP, ⟨HalB, HauB, HauUB, HauRB⟩, ⟨HmB, HmrB, HcB⟩, by rw [HρRaft], by omega, Hddl,
+          Hci0, HhP, HPwf, HPlim, HlP, ⟨HalB, HauB, HauUB, HauRB⟩, ⟨HmB, HmrB, HcB⟩,
+          by rw [HρRaft]; exact ⟨false, rfl, fun _ => rfl⟩, by omega, Hddl,
           Hbco.2.2.2.2.2.2.1⟩
         rw [HρRaft, Hid]; exact Hsloc
       isplitr
@@ -2679,7 +2680,7 @@ theorem NewServer.wp_proofRCoreSel
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl,
-      ⟨fun _ h => by simp [Hau] at h, fun h => by simp [Hau] at h⟩⟩, d.γB, _, rfl, rfl,
+      ⟨fun _ h => by simp [Hau] at h, fun h => by simp [Hau] at h⟩⟩, d.γB, _, ⟨false, rfl, fun _ => rfl⟩, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   · -- `#Hreqb`
@@ -2718,9 +2719,11 @@ theorem NewServer.wp_proofRCoreSel
       kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws }
     unfold srvReadBuilt
     dsimp only
-    iframe kv HisKV firstCommitInTerm Hast Hapl Hti WarningApplyDurationS lessor authStore lg
+    iframe kv HisKV firstCommitInTerm Hast Hti WarningApplyDurationS lessor authStore lg
     isplitr
     · ipureintro; rfl
+    isplitr
+    · iapply isApplyLessor_legacy; iExactEq Hapl; rfl
     isplitr
     · iexact Hzlg
     iexists kvModel ρ.rd.kv A
@@ -2955,13 +2958,13 @@ theorem NewServer.wp_proofRCoreSel
         isplitr
         · iexact Haus
         isplitr
-        · iexact Hapl
+        · iapply isApplyLessor_legacy; iExactEq Hapl; rfl
         isplitr
         · iexact Hast
         isplitr
         · iapply snap_isAlarmStoreNoRW hAG alst Halnn $$ [$Hv3apkg $HalS]
         isplitr
-        · iapply snap_isClusterP (U := membership.memUrls (memBoot γ.boot)) M alst astl lp bc.cl' ({ d with cm := true } : mvcc.KBReal)
+        · iapply snap_isClusterPRaw (U := membership.memUrls (memBoot γ.boot)) M alst astl lp bc.cl' ({ d with cm := true } : mvcc.KBReal)
             (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
             (srvPr ρ.rd γ.boot.length γA.ph.ls) hook Hhknn ⟨HmB, HcB⟩
           iframe Hisc HBs Hhooks
