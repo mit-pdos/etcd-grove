@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Golang.Defn
+public import QuePaxa.TrustedCode.gopkg_in.yaml_v2
 
 @[expose] public section
 
@@ -2291,6 +2292,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   yaml_write_handler_t_instance : yaml_write_handler_t.TypeAssumptions
   yaml_emitter_state_t_instance : yaml_emitter_state_t.TypeAssumptions
   yaml_emitter_t_instance : yaml_emitter_t.TypeAssumptions
+  «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
 
 attribute [instance] Assumptions.node_instance
   Assumptions.parser_instance
@@ -2337,6 +2339,7 @@ attribute [instance] Assumptions.node_instance
   Assumptions.yaml_write_handler_t_instance
   Assumptions.yaml_emitter_state_t_instance
   Assumptions.yaml_emitter_t_instance
+  Assumptions.«init.0_unfold»
 
 end gopkg_in.yaml_v2
 

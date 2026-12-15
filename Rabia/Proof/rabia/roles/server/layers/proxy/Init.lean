@@ -22,8 +22,6 @@ public import Rabia.Proof.rabia.internal.message.Init
 public import Rabia.Proof.rabia.internal.tcp.Init
 public import Proof.runtime.PkgInitExt
 public import Rabia.Proof.runtime.PkgInitDsv
-public import Rabia.Proof.github_com.gogo.protobuf.proto.Init
-public import Rabia.Proof.github_com.gogo.protobuf.gogoproto.Init
 
 @[expose] public section
 
