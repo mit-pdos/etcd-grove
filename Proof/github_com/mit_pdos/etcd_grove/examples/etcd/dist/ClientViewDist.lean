@@ -305,8 +305,9 @@ def leaseGrantLiveM (Γ : DistView) (M : w64 → Prop) :
 theorem leaseGrantLiveM_le (Γ : DistView) (M : w64 → Prop) (mid : w64) (hM : M mid)
     (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) :
     leaseGrantLiveM Γ M req Φ ⊢ etcdLeaseGrantSpecLiveV (Gg := hG.goose_globalGS) (Γ.ls mid) Γ.kv req Φ := by
-  unfold leaseGrantLiveM etcdLeaseGrantSpecLiveV
+  unfold leaseGrantLiveM etcdLeaseGrantSpecLiveV etcdLeaseGrantSpecPlainV
   iintro ⟨#HKR, %hr, H⟩
+  ileft
   iframe HKR
   isplitl []
   · ipureintro

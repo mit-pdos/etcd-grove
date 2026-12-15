@@ -1,7 +1,9 @@
 /- A client supplies a committed prefix seen before requesting a grant.
 The success continuation receives a floor for this member's later listings. -/
 module
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S2Interim
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseReqOn
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SvcOnDefs
+public import Proof.go_etcd_io.etcd.client.v3.InvLeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
 @[expose] public section
 set_option linter.unusedSectionVars false
