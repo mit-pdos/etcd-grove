@@ -693,8 +693,6 @@ theorem runner.apply.wp_proof
       iunfold lease.leaseOwn
       iframe
       iframe #
-      isplitr
-      · imodintro; iapply BigSepL.bigSepL_nil.2; itrivial
       ipureintro; exact hrecs'
     ipureintro
     intro id hid'

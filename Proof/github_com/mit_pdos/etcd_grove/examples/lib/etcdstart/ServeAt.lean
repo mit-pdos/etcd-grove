@@ -81,9 +81,7 @@ theorem Serve.wp_proofAt
       Hgsn, %Hregs, #Has, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #HiuNR, #HilNR, #HimNR, #Hims, #His, Hlg4,
       Hbemu2, Hgo2, #Hics⟩
   · iframe; iframe #
-    isplitr
-    · ipureintro; rw [Hwpi]; simp
-    iapply BigSepL.bigSepL_nil.2; iempintro
+    ipureintro; rw [Hwpi]; simp
   replace Hregs := v3rpc.serverRegsOk_sub Hregs
   -- `net.Listen("tcp", addr)` at the set address
   wp_apply (wp_ListenP go!"tcp" addr P P') $$ [] as %lis %lerr Hlis
