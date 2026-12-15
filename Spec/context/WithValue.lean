@@ -1,5 +1,5 @@
 /-
-`context.WithValue`: the trust boundary (Perennial translates `context` without `WithValue`'s body). Lean-first (no Rocq counterpart).
+`context.WithValue`: the trust boundary (Perennial translates and proves `WithValue`, `Perennial.context.WithValue.wp_proof`, with a post that gives the new `*valueCtx`'s fields; this spec's context facts over them are not proved yet). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -51,7 +51,12 @@ type than grpc's, which `context.value` walks past to `parent`. Its `Value` meth
 returns `v` when `k == key`, else `value(parent, k)`, which for the standard library's contexts
 returns what `parent.Value(k)` does; stated for any pure property `R` of the result, at the key itself or at
 `nil` or a key of another type (where Go's `==` on the two interfaces is false, with no panic, and
-Lean's equality agrees); nothing is said of a key of `key`'s type at another value. -/
+Lean's equality agrees); nothing is said of a key of `key`'s type at another value.
+(#94 `dyn`, 2026-12-15) Each context `c'` the post names is a `*valueCtx` (`c'.ty = ptr
+context.valueCtx.ty`): go1.27.3 `src/context/context.go:738` returns `&valueCtx{parent, key, val}`,
+its only return (`:728-739`; Perennial's `context.WithValue.spec` returns the same type), so the
+methods the post claims (`Deadline`, `Done`, `Err`, `Value`) are `*valueCtx`'s, which
+`context.Assumptions` pins to their translated bodies. -/
 abbrev context.WithValue.spec : Prop :=
   ∀ (parent key : GoInterfaceOk) (v : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗
@@ -66,11 +71,14 @@ abbrev context.WithValue.spec : Prop :=
   {{ (c : GoInterface), RET #c; ⌜c ≠ GoInterface.nil⌝ ∗
       □ (∀ cd : context.ContextDesc (IProp GF), mvcc.txnCtx parent cd -∗
         ∃ (c' : GoInterfaceOk) (vs : GMap GoInterface GoInterface), ⌜c = GoInterface.ok c'⌝ ∗
+          ⌜c'.ty = go.GoType.PointerType _root_.Perennial.context.valueCtx.ty⌝ ∗
           mvcc.txnCtx c' { cd with Values := vs }) ∗
       □ (∀ cd : context.ContextDesc (IProp GF), context.isContext parent cd -∗
         ∃ (c' : GoInterfaceOk) (vs : GMap GoInterface GoInterface), ⌜c = GoInterface.ok c'⌝ ∗
+          ⌜c'.ty = go.GoType.PointerType _root_.Perennial.context.valueCtx.ty⌝ ∗
           context.isContext c' { cd with Values := vs }) ∗
       ∃ (c' : GoInterfaceOk) (vs : GMap GoInterface GoInterface), ⌜c = GoInterface.ok c'⌝ ∗
+        ⌜c'.ty = go.GoType.PointerType _root_.Perennial.context.valueCtx.ty⌝ ∗
         □ (∀ md, metadata.ctxInMD parent md -∗ metadata.ctxInMD c' md) ∗
         □ (∀ cd : context.ContextDesc (IProp GF), mvcc.txnCtx parent cd -∗
           mvcc.txnCtx c' { cd with Values := vs }) ∗
