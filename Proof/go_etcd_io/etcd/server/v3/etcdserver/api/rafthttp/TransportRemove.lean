@@ -114,8 +114,8 @@ theorem rafthttp.Transport.removePeer_core
   iunfold trProbers at Hprb
   icases Hprb with ⟨%pp, %sp, #Hppf, #Hppok, #Hspf, #Hspok⟩
   iunfold probing.proberOk at Hppok Hspok
-  icases Hppok with ⟨%pti, %Hpti, -, #Hprem⟩
-  icases Hspok with ⟨%sti, %Hsti, -, #Hsrem⟩
+  icases Hppok with ⟨%pti, %Hpti, -, #Hprem, -⟩
+  icases Hspok with ⟨%sti, %Hsti, -, #Hsrem, -⟩
   subst Hpti Hsti
   iunfold trStats at Hts
   icases Hts with ⟨%ls', #Hls', #Hlsi, Hlsf⟩

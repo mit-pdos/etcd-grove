@@ -6,6 +6,8 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport
 public import Spec.go_uber_org.zap.Defs
+public import Spec.github_com.xiang90.probing.NewProber
+public import Proof.github_com.prometheus.client_golang.prometheus.Labels
 
 @[expose] public section
 
@@ -25,13 +27,17 @@ variable [sem : go.Semantics]
 /-- **`addPeerToProber(lg, p, id, us, name, rttSec)`**: it returns, `us` only read.
 (peer-exclusion, 2026-12-12) Takes `∀ s ∈ ss, types.plainPeerURL s` (no path on any peer URL), so the
 prober's background `GET <u >/raft/probing` always has path `/raft/probing` and never falls under
-`/members/promote/` (`http.namesOnlyReq`). -/
+`/members/promote/` (`http.namesOnlyReq`). (#94 N batch, 2026-12-15, `notes/specs-only/ledger.md`:
+until then false, of any `p` and `h`) Takes a prober `NewProber` returned (`probing.proberOk p`:
+`p.AddHTTP`/`p.Status` panic on a nil `p`, `probing_status.go:47-49`), and, for
+`monitorProbingStatus`'s `rttSecProm.WithLabelValues(id)` (`:92`), a vector of the one label `To`
+(`prometheus.vecLabels h`: not nil, built by `NewHistogramVec`) and a valid UTF-8 `id`. -/
 abbrev rafthttp.addPeerToProber.spec : Prop :=
   ∀ (lg : Loc) (p : GoInterface) (id : GoString) (us : GoSlice) (dq : DFrac) (ss : List GoString)
     (name : GoString) (h : Loc),
-  (∀ s ∈ ss, types.plainPeerURL s) →
+  (∀ s ∈ ss, types.plainPeerURL s) → utf8Valid id → EtcdGrove.prometheus.vecLabels h [go!"To"] →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
-      zapLoggerOrNil lg ∗ us ↦*{dq} ss }}
+      zapLoggerOrNil lg ∗ probing.proberOk p ∗ us ↦*{dq} ss }}
     (App (App (App (App (App (App (Val (@! rafthttp.addPeerToProber)) (Val #lg)) (Val #p))
       (Val #id)) (Val #us)) (Val #name)) (Val #h))
   {{ RET #(); us ↦*{dq} ss }}
