@@ -3,8 +3,7 @@ records a prefix and the start of the interval where its lease map is
 current. Several tags may refer to the same interval. -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModel
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImgRow
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseDomain
 
 @[expose] public section

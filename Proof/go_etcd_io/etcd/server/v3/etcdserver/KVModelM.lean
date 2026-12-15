@@ -208,7 +208,7 @@ theorem srvRestMB_snoc (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : Lis
 rows `srvRestMB`, with the apply thread's half of the claim ghost at the claim of the applied log
 (`srvClaimM`). -/
 def srvRestM (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (A : List EntryModel) : IProp GF :=
-  iprop(srvRestMB E γr k0 A ∗ apply.claimHalf E (srvClaimM γr A))
+  iprop(srvRestMB E γr k0 A ∗ apply.claimHalf E (srvClaimM γr A) ∗ srvTag E γr A)
 
 theorem srvRestM_true (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) :
     srvRestM (GF := GF) E γr k0 A = srvRestT E γr k0 (appliedTableM γr A) (srvClaimM γr A) A := rfl
@@ -217,7 +217,7 @@ theorem srvRestM_true (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List
 the apply thread's half of the claim ghost at `A₀`'s claim (the replayed entries apply nothing to the backend). -/
 def srvRestRpM (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) :
     IProp GF :=
-  iprop(srvRestRpMB E γr A₀ r ∗ apply.claimHalf E (srvClaimM γr A₀))
+  iprop(srvRestRpMB E γr A₀ r ∗ apply.claimHalf E (srvClaimM γr A₀) ∗ srvTag E γr A₀)
 
 theorem srvClaimM_nil (γr : ReadNames) (h : γr.raft.pre = []) :
     srvClaimM γr [] = kvClaim γr.kv (γr.raft.pre ++ []) := by

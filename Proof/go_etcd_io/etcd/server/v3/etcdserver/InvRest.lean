@@ -29,6 +29,7 @@ lends), and the workload admits none of their requests (`apply.rqOk`, `plainCove
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTagWriter
 public import Proof.unicode.utf8.Valid
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedTable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindex
@@ -1197,13 +1198,13 @@ theorem srvRestB_eq_T (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List
 applied log `A`, with its half of the claim ghost** at the claim of the log through `A` (`srvClaimM`): the
 rows `srvRestB`. -/
 def srvRest (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (A : List EntryModel) : IProp GF :=
-  iprop(srvRestB E γr k0 A ∗ apply.claimHalf E (kvClaim γr.kv (γr.raft.pre ++ A)))
+  iprop(srvRestB E γr k0 A ∗ apply.claimHalf E (kvClaim γr.kv (γr.raft.pre ++ A)) ∗ srvTag E γr A)
 
 /-- (the claim tie's ghost) **`srvRest` at a given lease table `T` and claim `c`**: the rows `srvRestTB`, the
 apply thread's half of the claim ghost at `c`. -/
 def srvRestT (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (T : LeaseTable) (c : w64) (A : List EntryModel) :
     IProp GF :=
-  iprop(srvRestTB E γr k0 T A ∗ apply.claimHalf E c)
+  iprop(srvRestTB E γr k0 T A ∗ apply.claimHalf E c ∗ srvTag E γr A)
 
 theorem srvRest_eq_T (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) :
     srvRest E γr k0 A = srvRestT E γr k0 (appliedTable γr A) (kvClaim γr.kv (γr.raft.pre ++ A)) A := rfl
