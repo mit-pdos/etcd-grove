@@ -81,7 +81,8 @@ def apply.uberKVC (ua : GoInterface) (E : apply.AEnv GF) (Ch : apply.KChan GF) (
         ⌜skip = true → rq.txn.isSome = true⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
         E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
         apply.ltHalf E T ∗ apply.revokeOwn E rq ∗ L hs ∗
-        ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗
+        ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true ∧
+        (v3 = true → apply.dispatchKind rq = .leaseRevoke → ¬ apply.claimSkips cl rq v3 → E.PrB = fun _ _ => iprop(True))⌝ ∗
         apply.claimHalf E cl ∗ apply.lrOwn E }}
       (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
     {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ apply.revokeOwn E rq ∗
@@ -129,7 +130,8 @@ abbrev apply.Apply.kvSpecL : Prop :=
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
       E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
       apply.ltHalf E T ∗ apply.revokeOwn E rq ∗ L hs ∗
-      ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗
+      ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true ∧
+        (v3 = true → apply.dispatchKind rq = .leaseRevoke → ¬ apply.claimSkips cl rq v3 → E.PrB = fun _ _ => iprop(True))⌝ ∗
       apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.Apply))
       (Val #lg)) (Val #e)) (Val #ua)) (Val #w)) (Val #v3))

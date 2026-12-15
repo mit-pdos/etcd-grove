@@ -1138,11 +1138,12 @@ theorem forall_wand_pre {PROP : Type _} [BI PROP] {A : Type _} {P P' : PROP} {R 
   iapply hP
   iexact HP
 
-/-- (D67 lead 24) `ccOk` at `cc := false` for a request that is no cluster save. -/
+/-- (D67 lead 24) `ccOk` at `cc := false` for a request outside the cluster-save and revocation branches. -/
 theorem ccOk_false_nc {v3 : Bool} {E : apply.AEnv GF} {rq : apply.IRRModel}
-    (h1 : apply.dispatchKind rq ≠ .clusterVersionSet) (h2 : apply.dispatchKind rq ≠ .clusterMemberAttrSet) :
+    (h1 : apply.dispatchKind rq ≠ .clusterVersionSet) (h2 : apply.dispatchKind rq ≠ .clusterMemberAttrSet)
+    (h3 : apply.dispatchKind rq ≠ .leaseRevoke) :
     apply.ccOk false v3 E rq :=
-  ⟨fun h => absurd h (by decide), fun _ _ hc => by unfold apply.clusterRq at hc; rcases hc with h | h <;> contradiction⟩
+  ⟨fun h => absurd h (by decide), fun _ _ hc => by rcases hc with (h | h) | h <;> contradiction⟩
 
 /-- `apply.Apply.specRec` at the apply thread's lessor window `wn` (auth-lease S4 item 7b, 2026-11-17): the triple at
 `{ E with win := wn }`, with the resources that do not read the window at `E` (definitionally the same); at `cc := false`
@@ -1306,7 +1307,8 @@ theorem Apply_kvSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG)) :
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
       E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
       apply.ltHalf E T ∗ apply.revokeOwn E rq ∗ L hs ∗
-      ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗
+      ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true ∧
+        (v3 = true → apply.dispatchKind rq = .leaseRevoke → ¬ apply.claimSkips cl rq v3 → E.PrB = fun _ _ => iprop(True))⌝ ∗
       apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.apply.Apply))
       (Val #lg)) (Val #e)) (Val #ua)) (Val #w)) (Val #v3))
@@ -2552,7 +2554,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           isplitr
           · ipureintro; exact ⟨hdec, hid, hrq', HaOn ▸ hdk⟩
           ipureintro
-          exact ⟨⟨fun _ hns => absurd hsk hns, Hwn.1⟩, by rw [Hch, hAuthOn]; rfl, by rw [hk]; rfl⟩
+          exact ⟨⟨fun _ hns => absurd hsk hns, Hwn.1⟩, by rw [Hch, hAuthOn]; rfl, by rw [hk]; rfl, fun _ _ hns => absurd hsk hns⟩
         ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
         obtain ⟨⟨sk, hout⟩, hx'⟩ := apply.applyStepCl_skip hsk Hstep0.1
         have Htie : authTie sa x.log (kvLeases γr.kv A) rq out := authTie_skip sa x.log _ rq out hsk
@@ -2986,6 +2988,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iunfold srvBeHooked at HbhG
             icases HbhG with ⟨%Bg, %bhg, %lgg, %gxg, %Hbp, -, -, -, #HlockG, -⟩
             iunfold apply.grantBackendAt
+            isplitr
+            · ipureintro; exact hplain
             rw [Hbp.1]
             iintro !> %B Htie
             iunfold srvBkTie at Htie
@@ -3022,7 +3026,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
               applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) x rq id0 RD
             (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ot F
-            _ _ U (kvClaim γr.kv A) (ccOk_false_nc (by rw [hg.1]; decide) (by rw [hg.1]; decide)) $$ [Hclh Hlro Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD HFSE HSpT HRS HLt Hhk HEv Hrv Hlw Hle Hge] as %ar %id
+            _ _ U (kvClaim γr.kv A) (ccOk_false_nc (by rw [hg.1]; decide) (by rw [hg.1]; decide) (by rw [hg.1]; decide)) $$ [Hclh Hlro Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD HFSE HSpT HRS HLt Hhk HEv Hrv Hlw Hle Hge] as %ar %id
               ⟨Hclh, Hlro, HRD, HFS, Htt, Hrt, #Har, HTr, %Hid, %x', %out, HKV, Hout, HLt, HEv, -, HRS, %Hgo, HGr, HVr,
                 %Hstep0, HRes, -, #Hdel⟩
         · simp only [↓reduceIte]
@@ -3208,7 +3212,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
               have ho := outcomeOn_of_kvOutL_revoke γr.kv.c0 (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata
                 hdec hv hna hk γa hs Hhl hlive h0 oc' h1
               rw [Hch]; exact congrArg (fun s : OnState => s.2.1) (outcomeOn_eq γr.kv.c0 _ _ _ m Hdet ho)), Hwn.1⟩,
-            by rw [Hch, hAuthOn]; rfl, by rw [hk]; rfl⟩
+            by rw [Hch, hAuthOn]; rfl, by rw [hk]; rfl, fun _ _ _ => hplain⟩
         ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
         -- (lease timing S5 stage B, ledger 2026-12-07) the apply thread's claim `kvClaim` of the applied log
         by_cases hsk : apply.claimSkips (kvClaim γr.kv A) rq true
@@ -3373,7 +3377,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
               applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) x rq id0 RD
             (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ot F
-            _ _ U (kvClaim γr.kv A) (ccOk_false_nc (by rw [hl.1]; decide) (by rw [hl.1]; decide)) $$ [Hclh Hlro Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD HFSE HSpT HRS HLt Hhk HEv Hrv Hlw Hle Hge] as %ar %id
+            _ _ U (kvClaim γr.kv A) (ccOk_false_nc (by rw [hl.1]; decide) (by rw [hl.1]; decide) (by rw [hl.1]; decide)) $$ [Hclh Hlro Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD HFSE HSpT HRS HLt Hhk HEv Hrv Hlw Hle Hge] as %ar %id
               ⟨Hclh, Hlro, HRD, HFS, Htt, Hrt, #Har, HTr, %Hid, %x', %out, HKV, Hout, HLt, HEv, -, HRS, %Hgo, HGr, HVr,
                 %Hstep0, HRes, -, #Hdel⟩
         · simp only [↓reduceIte]
@@ -3513,7 +3517,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
             applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) x rq id0 RD
           (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ot F
-          _ _ U (kvClaim γr.kv A) (ccOk_false_nc (by rw [hcp.1.1]; decide) (by rw [hcp.1.1]; decide)) $$ [Hclh Hlro Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD HFSE HSpT HRS HLt Hhk HEv Hrv Hlw Hle Hge] as %ar %id
+          _ _ U (kvClaim γr.kv A) (ccOk_false_nc (by rw [hcp.1.1]; decide) (by rw [hcp.1.1]; decide) (by rw [hcp.1.1]; decide)) $$ [Hclh Hlro Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD HFSE HSpT HRS HLt Hhk HEv Hrv Hlw Hle Hge] as %ar %id
             ⟨Hclh, Hlro, HRD, HFS, Htt, Hrt, #Har, HTr, %Hid, %x', %out, HKV, Hout, HLt, HEv, -, HRS, %Hgo, HGr, HVr, %Hstep0, HRes, -, #Hdel⟩
         · simp only [↓reduceIte]
           iframe Happl Hwok' HRD He HKV Htt Hcp HFSE HSpT HRS Hhk HLt HEv HGf Hrv Hgpq Hclh Hlro Hlw Hle Hge
@@ -3686,7 +3690,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
               have ho := outcomeOn_of_kvOutLL γr.kv.lm γr.kv.c0 (sa, x.log, kvLeases γr.kv A) m rq Htyp
                 hdata hdec hv hna hkv hpK γa hs Hhl oc' h1 (Or.inr (by rw [hTids hlg]; exact he))
               rw [Hch]; exact congrArg (fun s : OnState => s.2.1) (outcomeOn_eq γr.kv.c0 _ _ _ m Hdet ho)), Hwn.1⟩,
-              by rw [Hch, hAuthOn]; rfl, apply.authKVKind_of_isKVKind _ hkv⟩
+              by rw [Hch, hAuthOn]; rfl, apply.authKVKind_of_isKVKind _ hkv,
+              fun _ h _ => by rw [h] at hkv; simp [apply.isKVKind] at hkv⟩
           ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
           have hnr : apply.dispatchKind rq ≠ .leaseRevoke := fun h => by
             rw [h] at hkv; simp [apply.isKVKind] at hkv
@@ -4751,7 +4756,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
             iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
               applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) x rq id0 RD
             (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ot F
-            _ _ U (kvClaim γr.kv A) (ccOk_false_nc (by rw [hl.1]; decide) (by rw [hl.1]; decide)) $$ [Hclh Hlro Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD HFSE HSpT HRS HLt Hhk HEv Hrv Hlw Hle Hge] as %ar %id
+            _ _ U (kvClaim γr.kv A) (ccOk_false_nc (by rw [hl.1]; decide) (by rw [hl.1]; decide) (by rw [hl.1]; decide)) $$ [Hclh Hlro Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD HFSE HSpT HRS HLt Hhk HEv Hrv Hlw Hle Hge] as %ar %id
               ⟨Hclh, Hlro, HRD, HFS, Htt, Hrt, #Har, HTr, %Hid, %x', %out, HKV, Hout, HLt, HEv, -, HRS, %Hgo, HGr, HVr,
                 %Hstep0, HRes, -, #Hdel⟩
         · simp only [↓reduceIte]
@@ -4892,7 +4897,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
             applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) x rq id0 RD
           (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ot F
-          _ _ U (kvClaim γr.kv A) (ccOk_false_nc (by rw [hcp.1.1]; decide) (by rw [hcp.1.1]; decide)) $$ [Hclh Hlro Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD HFSE HSpT HRS HLt Hhk HEv Hrv Hlw Hle Hge] as %ar %id
+          _ _ U (kvClaim γr.kv A) (ccOk_false_nc (by rw [hcp.1.1]; decide) (by rw [hcp.1.1]; decide) (by rw [hcp.1.1]; decide)) $$ [Hclh Hlro Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD HFSE HSpT HRS HLt Hhk HEv Hrv Hlw Hle Hge] as %ar %id
             ⟨Hclh, Hlro, HRD, HFS, Htt, Hrt, #Har, HTr, %Hid, %x', %out, HKV, Hout, HLt, HEv, -, HRS, %Hgo, HGr, HVr, %Hstep0, HRes, -, #Hdel⟩
         · simp only [↓reduceIte]
           iframe Happl Hwok' HRD He HKV Htt Hcp HFSE HSpT HRS Hhk HLt HEv HGf Hrv Hgpq Hclh Hlro Hlw Hle Hge
@@ -5070,7 +5075,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
               have ho := outcomeOn_of_kvOutLL γr.kv.lm γr.kv.c0 (sa, x.log, kvLeases γr.kv A) m rq Htyp
                 hdata hdec hv hna hkv hpK γa hs Hhl oc' h1 (Or.inr (by rw [hTids hlg]; exact he))
               rw [Hch]; exact congrArg (fun s : OnState => s.2.1) (outcomeOn_eq γr.kv.c0 _ _ _ m Hdet ho)), Hwn.1⟩,
-              by rw [Hch, hAuthOn]; rfl, apply.authKVKind_of_isKVKind _ hkv⟩
+              by rw [Hch, hAuthOn]; rfl, apply.authKVKind_of_isKVKind _ hkv,
+              fun _ h _ => by rw [h] at hkv; simp [apply.isKVKind] at hkv⟩
           ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
           have hnr : apply.dispatchKind rq ≠ .leaseRevoke := fun h => by
             rw [h] at hkv; simp [apply.isKVKind] at hkv

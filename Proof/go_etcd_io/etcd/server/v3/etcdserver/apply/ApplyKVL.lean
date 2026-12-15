@@ -68,7 +68,8 @@ abbrev apply.uberApplier.Apply.kvSpecL : Prop :=
       apply.ltHalf E T ∗ apply.revokeOwn E rq ∗
       (∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
         apply.applierKVL E Ch (apply.baseChain E.authOn) ci base L) ∗ L hs ∗
-      ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗
+      ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true ∧
+        (v3 = true → apply.dispatchKind rq = .leaseRevoke → ¬ apply.claimSkips cl rq v3 → E.PrB = fun _ _ => iprop(True))⌝ ∗
       apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ apply.revokeOwn E rq ∗
@@ -124,7 +125,7 @@ theorem apply.uberApplier.Apply.wp_kvL
   wp_start as ⟨#Hu, #Hw, Hown, Hkv, #Hcp, %Hok, %Hwin, %Hskip, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, #Hbase, HL, %Hx, Hcl, Hlr⟩
   -- the chain's `Apply` takes the applier's view of the request (`irrWrapperIs`); `dispatch` the full one (`Hw`)
   ihave #Hww := apply.irrWrapperFullIs_weak _ _ _ $$ Hw
-  obtain ⟨Hch, Hkk⟩ := Hx
+  obtain ⟨Hch, Hkk, Hraw⟩ := Hx
   iunfold apply.uberOwn at Hown
   icases Hown with ⟨%a, Ha, #HsW, %HcE, #Hsh⟩
   ihave #Hs := apply.applierSpecW_at _ _ _ $$ HsW
@@ -172,7 +173,7 @@ theorem apply.uberApplier.Apply.wp_kvL
       $$ [Hres Ha Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr]
     · iframe #
       iframe Hres Ha Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr
-      ipureintro; exact ⟨Hok, Hwin, HcE, Hkk⟩
+      ipureintro; exact ⟨Hok, Hwin, HcE, Hkk, Hraw⟩
     inext
     iintro %ar ⟨Hcl, Hlr, Htt, Hrt, Hres, HFS, Hrv, Hra, HB⟩
     iapply HΦ'
