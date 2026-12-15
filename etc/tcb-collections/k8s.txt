@@ -10,12 +10,12 @@
 roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
-axiom WithRequireLeader.wp_proof 2731446324167266627
+axiom WithRequireLeader.wp_proof 3829187328738195188
 axiom audit.GetAuditIDTruncated.wp_proof 1331520467008134565
 axiom conversion.EnforcePtr.wp_proof 14268421783568413215
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom grpc.ClientConn.Invoke.wp_proof 11313218164365564223
-axiom grpc.WithKeepaliveParams.wp_proof 13473557127604946288
+axiom grpc.ClientConn.Invoke.wp_proof 16013802326384825416
+axiom grpc.WithKeepaliveParams.wp_proof 14488431120724895702
 axiom klog.Errorf.wp_proof 8233753932634104155
 axiom klog.Verbose.InfoS.wp_proof 18358308893627051670
 axiom klog.Verbose.Infof.wp_proof 15322362208023033423
@@ -51,9 +51,9 @@ axiom strings.SplitN.wp_proof 4703974774178232740
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom tracing.Span.AddEvent.wp_proof 5318493879807155960
 axiom tracing.Span.End.wp_proof 859516169053592855
-axiom tracing.Start.wp_proof 15807577336281925412
+axiom tracing.Start.wp_proof 3541469454388174051
 axiom wait.Jitter.wp_proof 3651215074107232939
-axiom withVersion.wp_proof 2222335334449578799
+axiom withVersion.wp_proof 2588678736943414531
 opaque Perennial.encoding.json.tokJson
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl

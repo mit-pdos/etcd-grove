@@ -98,7 +98,7 @@ wrapper and of a `WithValue` of it: `Cause` is `ErrGRPCNoLeader`, `Canceled` or 
 
 Not claimed: anything of `parent` beyond `srvCtxWeak`; the child's `Err` before `Done` is not
 claimed nil (its timer or a cancel may have stored the error first). -/
-axiom v3rpc.wp_WithTimeout_weak (parent : GoInterfaceOk) (pd : context.ContextDesc (IProp GF))
+axiom v3rpc.wp_WithTimeout_weak [_root_.Perennial.context.Assumptions] (parent : GoInterfaceOk) (pd : context.ContextDesc (IProp GF))
     (timeout : time.Duration) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.context ∗ srvCtxWeak parent pd ∗
         levelTok v3rpc.ctxErrLvl ∗ v3rpc.ctxCauseOk parent }}

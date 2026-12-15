@@ -39,8 +39,8 @@ axiom prometheus.NewGaugeFunc.wp_proof 10726093543439263569
 axiom prometheus.NewGaugeVec.wp_proof 543026350843666
 axiom prometheus.NewHistogram.wp_proof 6389729452996484855
 axiom proto.EqualStatus.wp_proof 7395344603139587556
-axiom proto.Marshal.wp_proof 14370961001810150382
-axiom proto.Unmarshal.wp_proof 2059461344003298597
+axiom proto.Marshal.wp_proof 456025481542121744
+axiom proto.Unmarshal.wp_proof 13348587000803964113
 axiom rand.Float64.wp_proof 770583207606792883
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom semver.NewVersion.wp_proof 5021943431836690282

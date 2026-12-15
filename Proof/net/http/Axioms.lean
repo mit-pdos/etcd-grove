@@ -117,7 +117,7 @@ axiom respWriteHeader_ok (H : HttpNet GF) : respWriteHeader_spec H
 axiom RespHeader_ok : RespHeader_spec (GF := GF)
 
 /-- `io.ReadAll` of a prefix reader (`ReadAll_spec`): it reads until `EOF` or an error. -/
-axiom ReadAll_ok : ReadAll_spec (GF := GF)
+axiom ReadAll_ok [_root_.Perennial.io.Assumptions] : ReadAll_spec (GF := GF)
 
 /-- `Flusher.Flush` of a response writer (`Flush_spec`). -/
 axiom Flush_ok (H : HttpNet GF) : Flush_spec H
@@ -129,7 +129,7 @@ axiom Error_ok (H : HttpNet GF) : Error_spec H
 axiom WithContext_ok : WithContext_spec (GF := GF)
 
 /-- `io.ReadAll` of a response body (`ReadAll_resp_spec`). -/
-axiom ReadAll_resp_ok (H : HttpNet GF) : ReadAll_resp_spec H
+axiom ReadAll_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadAll_resp_spec H
 
 /-- A response body's `Read`, to `io.EOF` the whole body (`respRead_spec`; T1 (B) of `notes/ttlhttp-plan.md`). -/
 axiom respRead_ok (H : HttpNet GF) : respRead_spec H
@@ -138,7 +138,7 @@ axiom respRead_ok (H : HttpNet GF) : respRead_spec H
 axiom respReadAny_of_ok (H : HttpNet GF) : respReadAny_of_spec H
 
 /-- `io.ReadAll` of a response body read without a guarantee (`ReadAll_any_spec`; stage 7d). -/
-axiom ReadAll_any_ok : ReadAll_any_spec (GF := GF)
+axiom ReadAll_any_ok [_root_.Perennial.io.Assumptions] : ReadAll_any_spec (GF := GF)
 
 /-- A response body's `Close` (`RespClose_spec`). -/
 axiom RespClose_ok (H : HttpNet GF) : RespClose_spec H
@@ -172,7 +172,7 @@ prefix of its bytes, all unless it fails (`io.Writer`'s contract). -/
 axiom respWrite_ok (H : HttpNet GF) : respWrite_spec H
 
 /-- (stage 5f: the stream reader's) `io.ReadFull` of a response body (`ReadFull_resp_spec`). -/
-axiom ReadFull_resp_ok (H : HttpNet GF) : ReadFull_resp_spec H
+axiom ReadFull_resp_ok [_root_.Perennial.io.Assumptions] (H : HttpNet GF) : ReadFull_resp_spec H
 
 /-- (stage 5f: the stream reader's `stop`) a response body's `Close` from any goroutine
 (`RespCloseAny_spec`; Go's body supports a `Close` concurrent with a `Read`). -/

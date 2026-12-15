@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""The pin gate (etcd-grove#94): every function-table entry an axiom's statement depends on is
+pinned by a class the axiom takes.
+
+Runs `etc/PinCheck.lean` (see its header for the walk and its keys) over every axiom of
+`.lake/tcb.json` (`etc/tcb-report.py`'s output: this repository's axioms and Perennial's that some
+result reaches), on each group of root modules `etc/proof_roots.py` imports together. For each axiom
+it lists the Go functions and methods whose table entry (`functions f targs`, `methods t m`) the
+statement depends on, and calls a dependency
+
+- `unpinned`: no instance argument of the axiom (a package's `Assumptions`, a `TypeAssumptions`,
+  `go.Semantics`, a `FuncUnfold`/`MethodUnfold`) contains `FuncUnfold f targs body` /
+  `MethodUnfold t m body` for it, and the statement's conclusion names it: an instance binding the
+  entry to another body refutes the axiom (vasnesterov/etcd-grove `Audit/NoGoSemantics.lean`);
+- `hyp`: unpinned, named only in an explicit hypothesis of the axiom (a callee's spec): the same
+  flaw one level up (coordinator-E, #94 7740193200), listed apart;
+- `dyn`: a method called through an interface (or a receiver type the axiom quantifies over): no
+  table entry of a fixed type; listed apart, by method name;
+- `trunc`: the walk ran out of fuel (`--fuel`), so the axiom's list may be incomplete.
+
+A dependency named only negatively in the conclusion (a precondition, typically a package fact inside
+`isPkgInit`: `where: "pre"` in the raw output) is assumed by the axiom, not claimed, and not gated.
+
+and classifies the Go function by the pins of the whole environment: `translated` (some package's
+`Assumptions` pins it to a translated body), `trusted` (to a `TrustedCode` definition),
+`trusted-opaque` (to an `opaque`) or `names-only` (pinned nowhere). For each axiom it also prints
+which top-level results reach it (the roots of `.lake/tcb.json` named in `HEADLINE`, and the
+collections of `etc/tcb-collections/` whose baseline lists it).
+
+    etc/pin-check.py [--check [--update]] [--json TCB.json] [--raw OUT.jsonl] [--reuse-raw OUT.jsonl]
+                     [--md FILE] [--fuel N] [-v]
+
+`--check` exits 1 when a finding is not in `etc/pin-baseline.txt` or a baseline line is stale (its
+finding is gone); `--check --update` removes the stale lines (the baseline only shrinks: a new
+finding still fails). `--init` writes the baseline from scratch (for the gate's introduction only).
+`--md FILE` writes the full list grouped by package. `--raw` keeps the Lean runs' output,
+`--reuse-raw` judges a kept output without running Lean.
+
+Never builds: the `.olean`s must be up to date (`lake build --no-build` is checked). `$LAKE_OPTS`
+is passed to `lake`.
+"""
+import argparse
+import collections
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(ROOT, "etc"))
+import proof_roots  # noqa: E402
+
+PROG = "pin-check"
+BASELINE = os.path.join(ROOT, "etc", "pin-baseline.txt")
+LEAN_AXIOMS = {"propext", "Classical.choice", "Quot.sound", "sorryAx", "Lean.ofReduceBool",
+               "Lean.trustCompiler", "Lean.ofReduceNat"}
+# the headline results whose reach the report shows first (by the last component of the root name)
+HEADLINE = ["etcd_safe", "etcd_safe_nocrash", "k8s_robust", "k8s_safe_nocrash"]
+KINDS = ("unpinned", "hyp", "dyn", "trunc")
+
+
+def lean_env():
+    env = dict(os.environ)
+    env["PATH"] = os.path.expanduser("~/.elan/bin") + os.pathsep + env.get("PATH", "")
+    return env
+
+
+def lean_proc(argv):
+    """One group's Lean run, its output streamed to `.lake/pin-runs/<hash>.jsonl` (so that a long
+    run's progress can be watched), returned as `subprocess.run` would."""
+    d = os.path.join(ROOT, ".lake", "pin-runs")
+    os.makedirs(d, exist_ok=True)
+    out = os.path.join(d, f"{abs(hash(tuple(argv))) % (1 << 40):x}.jsonl")
+    with open(out, "w", encoding="utf-8") as f:
+        r = subprocess.run(proof_roots.lake("env", *proof_roots.lean_script("etc/PinCheck.lean"), *argv),
+                           cwd=ROOT, env=lean_env(), stdout=f, stderr=subprocess.PIPE,
+                           text=True, check=False)
+    r.stdout = open(out, encoding="utf-8").read()
+    return r
+
+
+def short(n):
+    for p in ("Perennial.EtcdGrove.", "Perennial."):
+        if n.startswith(p):
+            return n[len(p):]
+    return n
+
+
+def read_tcb(path):
+    """The axioms of `.lake/tcb.json`, in order, each once."""
+    names, seen = [], set()
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if '"t":"axiom"' not in line[:20]:
+                continue
+            n = json.loads(line)["name"]
+            if n not in seen:
+                seen.add(n)
+                names.append(n)
+    return names
+
+
+def read_tcb_reach(path):
+    """Per axiom, the headline roots reaching it (the root lines' `axioms` are indices of their
+    group's axiom lines, which may follow them)."""
+    reach = collections.defaultdict(set)
+    group = []
+
+    def flush():
+        ax = {o.get("i"): o["name"] for o in group if o.get("t") == "axiom"}
+        for o in group:
+            if o.get("t") == "root" and o["name"].rsplit(".", 1)[-1] in HEADLINE:
+                for a in o.get("axioms", []):
+                    reach[ax.get(a, a) if isinstance(a, int) else a].add(o["name"].rsplit(".", 1)[-1])
+        group.clear()
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            o = json.loads(line)
+            if o.get("t") == "group":
+                flush()
+            elif o.get("t") in ("root", "axiom"):
+                group.append(o)
+    flush()
+    return reach
+
+
+def collections_reach():
+    """Per axiom (short name, as the collections write it), the collections listing it."""
+    out = collections.defaultdict(set)
+    for p in sorted(glob.glob(os.path.join(ROOT, "etc", "tcb-collections", "*.txt"))):
+        c = os.path.basename(p)[:-4]
+        for line in open(p, encoding="utf-8"):
+            w = line.split()
+            if len(w) >= 2 and w[0] == "axiom":
+                out[w[1]].add(c)
+    return out
+
+
+def package_of(kind, key):
+    """The Go package of a dependency key (`pkg/path.Name[...]`, `*pkg/path.T.M`, `.M`)."""
+    if kind == "dyn":
+        return "(interface)"
+    k = key.lstrip("*").split("[", 1)[0]
+    slash = k.rfind("/")
+    dot = k.find(".", slash + 1)
+    return k[:dot] if dot > 0 else k
+
+
+def category(d):
+    """The finding a dependency is (`None`: pinned, or not gated)."""
+    if d["pinned"]:
+        return None
+    w = d.get("where", "concl")
+    if w == "concl":
+        return "dyn" if d["kind"] == "dyn" else "unpinned"
+    if w == "hyp" and d["kind"] != "dyn":
+        return "hyp"
+    return None  # a precondition (`pre`), or an interface method named in a hypothesis
+
+
+def findings(objs):
+    """Per axiom name: its `ax` object (the first group's walk that found it)."""
+    axs = {}
+    for o in objs:
+        if o.get("t") == "ax" and o["name"] not in axs:
+            axs[o["name"]] = o
+    return axs
+
+
+def finding_lines(axs):
+    lines = set()
+    for n, o in axs.items():
+        for d in o["deps"]:
+            kind = category(d)
+            if kind:
+                lines.add(f"{kind} {short(n)} {d['key']}")
+        if o.get("trunc"):
+            lines.add(f"trunc {short(n)} -")
+    return lines
+
+
+def read_baseline(path):
+    if not os.path.exists(path):
+        return None
+    out = set()
+    for line in open(path, encoding="utf-8"):
+        line = line.split("#", 1)[0].strip()
+        if line:
+            w = line.split(None, 2)
+            out.add(" ".join(w) if len(w) == 3 else line)
+    return out
+
+
+def write_baseline(path, lines):
+    head = ("# The pin gate's known findings (etc/pin-check.py --check; etcd-grove#94). One line per\n"
+            "# unpinned table entry an axiom depends on: `unpinned|hyp|dyn AXIOM KEY`, or `trunc AXIOM -`.\n"
+            "# It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.\n")
+    order = {k: i for i, k in enumerate(KINDS)}
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(head)
+        for l in sorted(lines, key=lambda l: (l.split()[1], order.get(l.split()[0], 9), l)):
+            f.write(l + "\n")
+
+
+def reach_of(n, reach, colls):
+    return sorted(reach.get(n, ())), sorted(colls.get(short(n), ()))
+
+
+def report(axs, reach, colls, verbose):
+    bad = {n: o for n, o in axs.items()
+           if any(category(d) for d in o["deps"]) or o.get("trunc")}
+    print(f"{PROG}: {len(axs)} axioms walked; {len(bad)} with an unpinned dependency\n")
+    print("axiom | unpinned (kind impl key) | headline results | collections")
+    for n in sorted(bad, key=lambda n: (-len(reach.get(n, ())), short(n))):
+        o = bad[n]
+        h, c = reach_of(n, reach, colls)
+        ds = [d for d in o["deps"] if category(d)]
+        print(f"{short(n)} | " + "; ".join(
+            f"{category(d)} {d['impl']} {d['key']}" + (f" (via {short(d['via'])})" if verbose else "")
+            for d in ds) + (" ; TRUNC" if o.get("trunc") else "")
+              + f" | {','.join(h) or '-'} | {len(c)}" + (f" ({','.join(c)})" if verbose else ""))
+    nowit = sorted(n for n, o in axs.items() if o.get("opaqueVals") and not o.get("witness"))
+    if nowit:
+        print(f"\n{PROG}: {len(nowit)} axioms name an `opaque` body but have no `<axiom>_witness` "
+              "theorem (informational):")
+        for n in nowit:
+            print(f"    {short(n)}  ({', '.join(short(x) for x in axs[n]['opaqueVals'])})")
+
+
+def write_md(path, axs, reach, colls):
+    """The full list, grouped by the package of the unpinned function."""
+    by_pkg = collections.defaultdict(lambda: collections.defaultdict(set))
+    impls = {}
+    for n, o in axs.items():
+        for d in o["deps"]:
+            kind = category(d)
+            if not kind:
+                continue
+            p = package_of(d["kind"], d["key"])
+            by_pkg[p][n].add((kind, d["key"], d["impl"]))
+            impls[(d["kind"], d["key"])] = d["impl"]
+
+    def pkg_reach(p):
+        h = set()
+        for n in by_pkg[p]:
+            h |= reach.get(n, set())
+        return h
+    order = sorted(by_pkg, key=lambda p: (-len(pkg_reach(p)), "etcd_safe" not in pkg_reach(p),
+                                          "k8s_robust" not in pkg_reach(p), p))
+    with open(path, "w", encoding="utf-8") as f:
+        tot_ax = len({n for p in by_pkg for n in by_pkg[p]})
+        cnt = collections.Counter(k for p in by_pkg for n in by_pkg[p] for (k, _, _) in by_pkg[p][n])
+        f.write(f"# Unpinned table entries of the trust base (etc/pin-check.py, etcd-grove#94)\n\n"
+                f"{len(axs)} axioms walked; {tot_ax} with an unpinned dependency; "
+                f"{len(by_pkg)} packages; findings: "
+                + ", ".join(f"{cnt[k]} {k}" for k in KINDS if cnt[k]) + ".\n\n"
+                "Kinds: `unpinned` (named in the conclusion, no `FuncUnfold`/`MethodUnfold` in a class "
+                "the axiom takes), `hyp` (only in an explicit hypothesis), `dyn` (an interface method). "
+                "Impl: how the function is translated anywhere in the environment.\n\n")
+        f.write("| package | axioms | entries | impl | headline results |\n|---|---|---|---|---|\n")
+        for p in order:
+            ents = {(k, key, i) for n in by_pkg[p] for (k, key, i) in by_pkg[p][n]}
+            iset = sorted({i for (_, _, i) in ents})
+            f.write(f"| `{p}` | {len(by_pkg[p])} | {len({key for (_, key, _) in ents})} | "
+                    f"{', '.join(iset)} | {', '.join(sorted(pkg_reach(p))) or '-'} |\n")
+        for p in order:
+            f.write(f"\n## `{p}`\n\nheadline: {', '.join(sorted(pkg_reach(p))) or '-'}\n\n")
+            f.write("| axiom | kind | entry | impl | headline | collections |\n|---|---|---|---|---|---|\n")
+            for n in sorted(by_pkg[p], key=short):
+                h, c = reach_of(n, reach, colls)
+                for (k, key, i) in sorted(by_pkg[p][n]):
+                    f.write(f"| `{short(n)}` | {k} | `{key}` | {i} | {', '.join(h) or '-'} | {len(c)} |\n")
+        tr = sorted(short(n) for n, o in axs.items() if o.get("trunc"))
+        if tr:
+            f.write("\n## Truncated walks\n\n" + "".join(f"- `{n}`\n" for n in tr))
+        nowit = sorted(n for n, o in axs.items() if o.get("opaqueVals") and not o.get("witness"))
+        if nowit:
+            f.write("\n## Axioms over an `opaque` body without a `_witness` theorem\n\n"
+                    + "".join(f"- `{short(n)}` ({', '.join(short(x) for x in axs[n]['opaqueVals'])})\n"
+                              for n in nowit))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--json", default=os.path.join(ROOT, ".lake", "tcb.json"))
+    ap.add_argument("--raw")
+    ap.add_argument("--reuse-raw")
+    ap.add_argument("--baseline", default=BASELINE)
+    ap.add_argument("--fuel", type=int)
+    ap.add_argument("--md")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--update", action="store_true")
+    ap.add_argument("--init", action="store_true")
+    ap.add_argument("-v", action="store_true")
+    a = ap.parse_args()
+    if not os.path.exists(a.json):
+        sys.exit(f"{PROG}: no {os.path.relpath(a.json)}: run etc/tcb-report.py first")
+    names = read_tcb(a.json)
+    names = [n for n in names if n not in LEAN_AXIOMS]
+    reach = read_tcb_reach(a.json)
+    colls = collections_reach()
+    if a.reuse_raw:
+        objs = [json.loads(l) for l in open(a.reuse_raw, encoding="utf-8") if l.startswith("{")]
+    else:
+        proof_roots.check_built(PROG, lean_env())
+        extra = [f"--fuel={a.fuel}"] if a.fuel is not None else []
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False,
+                                         dir=os.environ.get("TMPDIR")) as nf:
+            nf.write("\n".join(names) + "\n")
+            nfile = nf.name
+        objs = []
+        raw = open(a.raw, "w", encoding="utf-8") if a.raw else None
+        try:
+            argvs = [[f"--axioms={nfile}", *extra, *mods] for mods in proof_roots.lean_runs()]
+            for argv, r in zip(argvs, proof_roots.run_groups(lean_proc, argvs)):
+                if raw:
+                    raw.write(r.stdout)
+                if r.returncode != 0:
+                    sys.stderr.write(r.stderr[-4000:])
+                    sys.exit(f"{PROG}: etc/PinCheck.lean exited {r.returncode}")
+                objs += [json.loads(l) for l in r.stdout.splitlines() if l.startswith("{")]
+        finally:
+            os.unlink(nfile)
+            if raw:
+                raw.close()
+    axs = findings(objs)
+    absent = [n for n in names if n not in axs]
+    report(axs, reach, colls, a.v)
+    if absent:
+        print(f"\n{PROG}: {len(absent)} axioms of {os.path.relpath(a.json)} absent from the imported "
+              "environments: " + ", ".join(short(n) for n in absent[:20]))
+    if a.md:
+        write_md(a.md, axs, reach, colls)
+        print(f"{PROG}: wrote {a.md}")
+    cur = finding_lines(axs)
+    if a.init:
+        write_baseline(a.baseline, cur)
+        print(f"{PROG}: wrote {len(cur)} lines to {os.path.relpath(a.baseline)}")
+        return 0
+    if not a.check:
+        return 0
+    base = read_baseline(a.baseline) or set()
+    new, stale = sorted(cur - base), sorted(base - cur)
+    if absent:
+        # an absent axiom's baseline lines are neither confirmed nor stale
+        ab = {short(n) for n in absent}
+        stale = [l for l in stale if l.split()[1] not in ab]
+    if a.update and stale:
+        write_baseline(a.baseline, base - set(stale))
+        print(f"{PROG}: removed {len(stale)} stale lines from {os.path.relpath(a.baseline)}")
+        stale = []
+    for l in new:
+        print(f"    NEW {l}")
+    for l in stale:
+        print(f"    STALE {l}")
+    if new or stale:
+        print(f"\n{PROG}: FAILED: {len(new)} new finding(s)"
+              + (f", {len(stale)} stale baseline line(s) (rerun with --check --update)" if stale else ""))
+        return 1
+    print(f"\n{PROG}: ok ({len(cur)} known findings, {len(axs)} axioms walked)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

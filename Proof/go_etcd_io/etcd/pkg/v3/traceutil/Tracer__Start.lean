@@ -23,7 +23,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : context.Assumptions]
 
-axiom traceutil.Tracer.Start.wp_proof : traceutil.Tracer.Start.spec (GF := GF) (hG := hG)
+axiom traceutil.Tracer.Start.wp_proof [_root_.Perennial.context.Assumptions] : traceutil.Tracer.Start.spec (GF := GF) (hG := hG)
 
 end proof
 

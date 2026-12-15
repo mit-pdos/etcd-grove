@@ -22,7 +22,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-axiom proto.MarshalUser.wp_proof : proto.MarshalUser.spec (GF := GF) (hG := hG)
+axiom proto.MarshalUser.wp_proof [_root_.Perennial.google_golang_org.protobuf.proto.Assumptions] : proto.MarshalUser.spec (GF := GF) (hG := hG)
 
 end proof
 

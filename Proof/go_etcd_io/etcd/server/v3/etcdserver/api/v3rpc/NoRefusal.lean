@@ -70,7 +70,7 @@ returns `auth.ErrUserEmpty` with authentication off (`authStore.UserAdd`), and t
 cancel reasons use the auth strings. Not proved: the server's specs describe its errors by
 structure, not identity (`notes/read-retry-plan.md` R1), and `IsLearner`'s spec returns any
 boolean, so the voter fact rests on this axiom too. -/
-axiom etcd_noRefusal (addr : GoString) (gs q p s : Loc) (lis : GoInterface) (E : apply.AEnv GF)
+axiom etcd_noRefusal [_root_.Perennial.context.Assumptions] [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions] (addr : GoString) (gs q p s : Loc) (lis : GoInterface) (E : apply.AEnv GF)
     (ρ : ReqNames) (ics sics : List GoFunc) (svcs : List GoString)
     (regs sregs : List (GoString × GoFunc × GoInterface)) :
   (∀ x ∈ v3rpc.kvRegs q, x ∈ regs) → ρ.kv.au = false →

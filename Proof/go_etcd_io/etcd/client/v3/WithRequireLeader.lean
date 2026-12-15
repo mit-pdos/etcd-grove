@@ -31,7 +31,7 @@ other key, `Done`, `Err` and `Value(&cancelCtxKey)` (so `Cause`) are the parent'
 `isContext` at the same descriptor (k8s 7f-5a, T5-e; `draft7f5a_test.go`). Over `Background()` it is never done, so
 `WithCancel` of it propagates nothing (see the spec). Not translated: proved from a translation it
 would need three or four trusted changes in place of this one (`notes/k8s-7f3a-draft.md` §6, D1). -/
-axiom WithRequireLeader.wp_proof : WithRequireLeader.spec (GF := GF) (hG := hG)
+axiom WithRequireLeader.wp_proof [_root_.Perennial.context.Assumptions] : WithRequireLeader.spec (GF := GF) (hG := hG)
 
 end proof
 

@@ -25,7 +25,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
-axiom proto.MarshalIRR.wp_proof : proto.MarshalIRR.spec (GF := GF) (hG := hG)
+axiom proto.MarshalIRR.wp_proof [_root_.Perennial.google_golang_org.protobuf.proto.Assumptions] : proto.MarshalIRR.spec (GF := GF) (hG := hG)
 
 end proof
 
