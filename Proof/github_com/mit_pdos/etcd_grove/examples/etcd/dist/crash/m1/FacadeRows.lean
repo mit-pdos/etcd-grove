@@ -380,7 +380,7 @@ theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed)
         Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
         etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
           (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
-        memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗
+        (memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ spRight c.γk (memberIdD d i)) ∗
         memberDistFacts c d bl i ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW (atCtx L) .none ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD (atCtx L) .none DA.fresh ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K.Clb [] ∗
@@ -392,7 +392,7 @@ theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed)
       Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
       etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
         (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
-      memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗
+      (memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ spRight c.γk (memberIdD d i)) ∗
         memberDistFacts c d bl i ∗ iprop(⌜Perennial.EtcdGrove.Skel.Model.hist
           ((skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).αw .none) = []⌝ ∗
         Q.RestW (atCtx L) .none) ∗
@@ -404,8 +404,8 @@ theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed)
   icases Hshare with ⟨%cret, %Hok, #Hcf, #Hpeers, Hslice, #Haddr, Hnames, Hfr, Hfa⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hau, -⟩ := Hok.1
   imod (facade_clusterFacts c d.cfg.auth hau) $$ Hcf with #Hcf
-  -- (#90 pg13) the slice's registration right dropped (unused by the nonrevocable modes)
-  icases Hslice with ⟨Hslice, -⟩
+  -- Keep the registration right beside the client names across restarts.
+  icases Hslice with ⟨Hslice, Hsp⟩
   iunfold etcdstart.memberSlice at Hslice
   icases Hslice with ⟨⟨-, #Hkf, ⟨#Hnbg, Hrs, Hv⟩, Hsd⟩, -, -, Ht⟩
   icases Hsd with ⟨%γd, %hsl, Hsa⟩
@@ -429,7 +429,7 @@ theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed)
   ihave #HC := skelClb_nil (GF := etcdDistGF) (memberClD c d bl).γ.cl
   imodintro
   simp only [memberClD, memberClOf, memberIdD]
-  iframe Hnames Hcf Hpeers Haddr Hnbg Hw HdR HC Hfa
+  iframe Hnames Hsp Hcf Hpeers Haddr Hnbg Hw HdR HC Hfa
   isplitr
   · ipureintro; rfl
   iunfold protoFresh
@@ -456,7 +456,7 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
         Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
         etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
           (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
-        memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗
+        (memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ spRight c.γk (memberIdD d i)) ∗
         memberDistFacts c d bl i ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW (atCtx L) .none ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD (atCtx L) .none DA.fresh ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K.Clb [] ∗

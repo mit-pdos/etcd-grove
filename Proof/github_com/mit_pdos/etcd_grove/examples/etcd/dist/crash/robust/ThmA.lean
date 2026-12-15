@@ -61,8 +61,10 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 the disk interface, since each restart chooses its own store names. -/
 def Robust.memberPcView [GoLocalContext] [π : NetProtoGS] (I : Robust.MemberDiskI GF) (c : ClusterNames)
     (d : Deployment) (boot : List LogEntry) (i : Nat) (L : GooseLocalGS GF) : IProp GF :=
+  letI : HeapGS .hasLC GF := ⟨G, atCtx L⟩
   iprop(Robust.memberPcRD I c d boot i L ∗ memberAuthRest d.cfg.auth (c.view d.cfg.auth) (memberIdD d i) ∗
-    memberLeaseRest (c.view d.cfg.auth) (memberIdD d i))
+    memberLeaseRest (c.view d.cfg.auth) (memberIdD d i) ∗
+    spenderRest ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)))
 
 end global
 
@@ -139,7 +141,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
   have HEnvOff : EtcdVerifyOff (GF := etcdDistGF) := etcdVerifyOff_of_env ((congrFun hE _).trans HEnv)
   iintro HP Htok
   iunfold Robust.memberPcView at HP
-  icases HP with ⟨HP, Hauth, Hlease⟩
+  icases HP with ⟨HP, Hauth, Hlease, Hsp⟩
   imod memberBoth_alloc d.cfg.auth (c.view d.cfg.auth) (memberIdD d i) $$ [$Hauth $Hlease] with ⟨%high, #Hhigh, Hstart, Hstop, HstopL⟩
   iunfold Robust.memberPcRD at HP
   icases HP with ⟨Hpc, #Hdf⟩
@@ -148,6 +150,12 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
   -- the cluster's facts copied out of `memberGenR` (persistent), for the crash handler
   iunfold Robust.memberGenR at Hg
   icases Hg with ⟨#Hcf, Hg⟩
+  ihave #Hkv : kvInv (GF := etcdDistGF) ⟨c.γ, [], W64 0⟩ c.γk $$ []
+  · ihave #Hcf0 := Hcf
+    iunfold etcdstart.clusterFacts at Hcf0
+    icases Hcf0 with ⟨-, -, -, -, -, #Hkv, -⟩
+    iExactEq Hkv; rfl
+  imod spenderRest_open ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)) $$ [$Hkv $Hsp] with ⟨HrunS, HstopS⟩
   -- the generation slot over the interface, its token `γh` to the crash handler, the run's token `γb`
   imod token_alloc (GF := etcdDistGF) with ⟨%γh, Htkh⟩
   imod token_alloc (GF := etcdDistGF) with ⟨%γb, Htkb⟩
@@ -156,7 +164,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
     (crashed (hC := cr) ∗ token (GF := etcdDistGF) γh))) $$ [Hg] with #Hslot
   · inext; ileft; iunfold Robust.memberGenR; iframe Hcf Hg
   imodintro
-  isplitl [Htok Hgs Htkb Hstart]
+  isplitl [Htok Hgs Htkb Hstart HrunS]
   · -- the run: the generation slot holds `memberGenR`; the `NewServer` step opens it, runs (2) and closes it at
     -- the booted arm
     -- (P4-17) the package's registration rights, its initialization, the deployment's literal, then
@@ -177,6 +185,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
       memberCrash.memberClusterFacts (GF := etcdDistGF) (memberClD c d boot) ∗
       Robust.memberGenSlotR I (memberClD c d boot) γh γb ⟨fl, lctx, nh, gs, th, cr⟩ ∗
       token (GF := etcdDistGF) γb ∗ £ 10 ∗ startBoth d.cfg.auth (c.view d.cfg.auth) (memberIdD d i) high ∗
+      spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)) ∗
       monoListLbOwn (c.view d.cfg.auth).kv.rlog high)
     have hML : ∀ (lg : Loc) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config), d.WellFormed →
         {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
@@ -198,7 +207,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
       have Hlm : (c.view d.cfg.auth).kv.lm = lm := Hcok.2.2.2.2.2.2.2.2.1
       wp_start_folded as ⟨#Hzlg, Htok, #Hcfg, HRg⟩
       iunfold Rg at HRg
-      icases HRg with ⟨#Hdf, #Hcf', Hslot', Htkb, Hlc4, Hstart, #Hhigh⟩
+      icases HRg with ⟨#Hdf, #Hcf', Hslot', Htkb, Hlc4, Hstart, HrunS, #Hhigh⟩
       -- (FIT (A) step 2) the cluster's workload pin, out of its facts
       ihave #HpinV : kvWlIs (GF := etcdDistGF) (c.view d.cfg.auth).kv none $$ []
       · rw [show (c.view d.cfg.auth).kv = (memberClD c d boot).γk from rfl, ← kvWlIsM_false]
@@ -269,7 +278,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
           monoListLbOwn ρ.kv.rlog high)
       ihave HNS : server.MainLogger.nsStepB (GF := etcdDistGF) (hG := hG)
           (fun srv ρ E₀ γl => iprop(∃ x, Bt x srv ρ E₀ γl)) (fun _ => True) cv lg
-          (d.members.map peerOf) (c.view d.cfg.auth) d.cfg.auth $$ [Hslot' Htkb Hlc4]
+          (d.members.map peerOf) (c.view d.cfg.auth) d.cfg.auth $$ [Hslot' Htkb Hlc4 HrunS]
       · iunfold server.MainLogger.nsStepB
         iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
         iapply (wp_notCrashed_acc _ _ rfl)
@@ -296,7 +305,10 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
           iframe Hnc
           subst hγn
           ihave Hns := (hLaws.newServer ⟨fl, lctx, nh, gs, th, cr⟩ γm ds cv lg rfl h3 HEnvOff) $$
-            Hpk Hzlg Hcfg Hdf2 Hcfe Hcode
+            Hpk Hzlg Hcfg Hdf2 Hcfe [Hcode HrunS]
+          · split
+            · iframe Hcode HrunS
+            iexact Hcode
           iunfold server.MainLogger.nsStepB at Hns
           iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %Φ' Hpre
           iintro %srv %err Hr
@@ -342,7 +354,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
       iexact HΦ
     wp_apply (etcd_dist.server.MainDeployment.wp_runR zap.NewNop.wp_proof iprop(⌜d.WellFormed⌝ -∗ Rg) v d i
         (fun lg => etcd_dist.server.MainDeploymentLogger.wp_runR wp_WellFormed etcd_dist.server.ConfigOf.wp_proof Rg v d i m lg hm Hfips
-          (hML lg))) $$ [Htok Htkb Hlc4 Hstart]
+          (hML lg))) $$ [Htok Htkb Hlc4 Hstart HrunS]
     · iframe; iframe #
       iintro -
       iunfold Rg
@@ -351,7 +363,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
       · iexact Hdf
       isplitr
       · iexact Hcf
-      iframe Htkb Hlc4 Hstart Hhigh
+      iframe Htkb Hlc4 Hstart HrunS Hhigh
       iunfold Robust.memberGenSlotR
       iexact Hslot
     ipureintro
@@ -381,6 +393,11 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
   · iframe Hstop Hcr
   imod memberLeaseRest_crash (c.view d.cfg.auth) (memberIdD d i) $$ [HstopL] with Hlease
   · iframe HstopL Hcr
+  imod spenderRest_crash G ⟨fl, lctx, nh, gs, th, cr⟩ ⟨fl', lctx, nh', gs', th', cr'⟩
+    ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)) $$ [HstopS] with Hsp
+  · isplitl [HstopS]
+    · iExactEq HstopS; rfl
+    iExactEq Hcr; rfl
   iinv Hslot with Hs Hclose
   all_goals try exact (show (↑Robust.memberRobustN : CoPset) ⊆ ⊤ from fun _ _ => CoPset.mem_full)
   icases Hs with (Hg | ⟨Hl1, -, Hb⟩ | Htk2)
@@ -394,6 +411,9 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
     imodintro
     iunfold Robust.memberPcView
     iframe Hauth Hlease
+    isplitr [Hsp]
+    rotate_left
+    · iExactEq Hsp; rfl
     iunfold Robust.memberPcRD
     isplitl [Hd' Hp' Hgs']
     · iunfold Robust.memberPcR
@@ -422,6 +442,9 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
     imodintro
     iunfold Robust.memberPcView
     iframe Hauth Hlease
+    isplitr [Hsp]
+    rotate_left
+    · iExactEq Hsp; rfl
     iunfold Robust.memberPcRD
     isplitl [Hd' Hp' Hgs']
     · iunfold Robust.memberPcR
@@ -521,7 +544,7 @@ theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   have laws := hLaws c i hcret ⟨Hcok, Hγb, Hbf⟩
   iunfold Robust.memberPcView
   by_cases h : d.cfg.auth = true ∨ lm ≠ .none
-  · imod (laws.firstNames h L m σ hL hm hS) $$ Hsh Hfs Hgs with ⟨Hnames, Hpc⟩
+  · imod (laws.firstNames h L m σ hL hm hS) $$ Hsh Hfs Hgs with ⟨⟨Hnames, Hsp⟩, Hpc⟩
     iunfold memberNamesShare at Hnames
     icases Hnames with ⟨Hg, Hslot, Hauth⟩
     isplitl [Hpc]
@@ -537,16 +560,19 @@ theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       isplitr
       · iExactEq Hhist; rfl
       iexists []; iExactEq Hfloor; rfl
-    iunfold memberLeaseRest
-    by_cases hm' : (c.view d.cfg.auth).kv.lm = .none
-    · rw [ite_eq_left hm']; imodintro; itrivial
-    rw [ite_eq_right hm']
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    imod leaseview.stable_init ((c.view d.cfg.auth).ls (memberIdD d i)) (c.view d.cfg.auth).kv hm' $$ [Hg Hslot] with ⟨#Hs, Hm⟩
-    · isplitl [Hg]
-      · iExactEq Hg; rfl
-      iExactEq Hslot; rfl
-    imodintro; iframe Hs; iexists []; iexact Hm
+    isplitr [Hsp]
+    · iunfold memberLeaseRest
+      by_cases hm' : (c.view d.cfg.auth).kv.lm = .none
+      · rw [ite_eq_left hm']; imodintro; itrivial
+      rw [ite_eq_right hm']
+      imod leaseview.stable_init ((c.view d.cfg.auth).ls (memberIdD d i)) (c.view d.cfg.auth).kv hm' $$ [Hg Hslot] with ⟨#Hs, Hm⟩
+      · isplitl [Hg]
+        · iExactEq Hg; rfl
+        iExactEq Hslot; rfl
+      imodintro; iframe Hs; iexists []; iexact Hm
+    imodintro
+    iapply spenderRest_first ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i)) $$ Hsp
   imod (laws.first L m σ hL hm hS) $$ Hsh Hfs Hgs with Hpc
   imodintro; iframe Hpc
   iunfold memberLeaseRest
@@ -555,7 +581,12 @@ theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   rw [ite_eq_left (hm'.trans hn)]
   iunfold memberAuthRest
   have ha : d.cfg.auth = false := Bool.eq_false_iff.mpr (fun ht => h (.inl ht))
-  rw [ha, Bool.cond_false]; isplitr <;> itrivial
+  iunfold spenderRest
+  have hn' : c.γk.lm ≠ .revocable := by rw [show c.γk.lm = lm from hm', hn]; decide
+  rw [ha, Bool.cond_false, ite_eq_right hn']
+  isplitr
+  · itrivial
+  isplitr <;> itrivial
 
 set_option maxHeartbeats 1600000 in
 /-- The cluster allocates the retention used by the deployment. Both the initial

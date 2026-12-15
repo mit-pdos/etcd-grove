@@ -26,6 +26,7 @@ keep's handover inputs at `Start`) and takes (6) as a hypothesis. The boot-only 
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseGeneration
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.Facade
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartC
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberBoot
@@ -129,7 +130,7 @@ abbrev MemberDiskI.firstNames.law [GoGlobalContext] [lctx : GoLocalContext] [sem
     ⊢ memberShareD c lm d (distPs d) (distCtxs d) boot i -∗
       Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
       ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗
-      memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ memberPcRD I c d boot i L
+      (memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ spRight c.γk (memberIdD d i)) ∗ memberPcRD I c d boot i L
 
 /-- **(4) newServer**: in generation `L` (at the statement's Go context, its thread bound `etcdThreads`, `ETCD_VERIFY`
 off), from the dist server package's initialization, the logger, member `i`'s configuration `cv`, its address facts,
@@ -159,7 +160,8 @@ abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem 
       memberDistFacts c d boot i -∗
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
-      I.code γm L ds -∗
+      (if lm = .revocable then iprop(I.code γm L ds ∗
+          spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i))) else I.code γm L ds) -∗
       server.MainLogger.nsStepB
         (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm γl)
         (fun _ => True) cv lg (d.members.map peerOf) (c.view au) au)

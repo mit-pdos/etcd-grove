@@ -1,11 +1,6 @@
-/- A revocable lease claim is spent once per member, even across crashes.
-The member's registration and its authority survive. The live thread
-carries a half share of the claim counter. The crash handler alone holds
-the token to recover the row. Each advancement keeps a receipt for the
-committed prefix in the member's floor registry, so a crash during a
-later startup cannot invalidate the support for the last spent claim. -/
+/- Transfer the spent claim across durable prefixes and spend it only after ForceCommit. -/
 module
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModel
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseGeneration
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataFloorReg
 
 @[expose] public section
@@ -17,61 +12,6 @@ open etcd_dist.Skel backend
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-
-def spN : Namespace := nroot .@ "lease_spender"
-
-/-- The row and its durable support. An unspent row needs no committed index. -/
-def spSaved (γ : ServerRaftNames) (k : KVNames) (id : w64) (a reg : GName) (f : Nat) : IProp GF :=
-  iprop(spRow k id a f ∗ (⌜f = 0⌝ ∨ ∃ (P : List EntryModel) (old : GName),
-    srvRLogLb γ P ∗ floorMem reg old ∗ monoNatLbOwn old P.length ∗ ⌜f = uint.nat (kvClaim k P)⌝))
-
-def spBody (γ : ServerRaftNames) (k : KVNames) (id : w64) (a reg live stop : GName) : IProp GF :=
-  iprop((∃ f, spSaved γ k id a reg f ∗ ghostVar live (1 : Qp).half f) ∨ crashed ∗ token stop)
-
-instance spBody_timeless (γ : ServerRaftNames) (k : KVNames) (id : w64) (a reg live stop : GName) :
-    Timeless (spBody (GF := GF) γ k id a reg live stop) := by
-  unfold spBody spSaved spRow floorMem; infer_instance
-
-def spLive (γ : ServerRaftNames) (k : KVNames) (id : w64) (a reg : GName) (f : Nat) : IProp GF :=
-  iprop(∃ live stop, inv spN (spBody γ k id a reg live stop) ∗ ghostVar live (1 : Qp).half f)
-
-def spCrash (γ : ServerRaftNames) (k : KVNames) (id : w64) (a reg : GName) : IProp GF :=
-  iprop(∃ live stop, inv spN (spBody γ k id a reg live stop) ∗ token stop)
-
-theorem spSaved_alloc (γ : ServerRaftNames) (k : KVNames) (id : w64) (a reg : GName) (f : Nat) :
-    spSaved (GF := GF) γ k id a reg f ⊢ |={⊤}=> spLive γ k id a reg f ∗ spCrash γ k id a reg := by
-  iintro Hs
-  imod ghostVar_alloc (GF := GF) f with ⟨%live, Hlive⟩
-  icases (ghostVar_split_half live 1 f).1 $$ Hlive with ⟨H1, H2⟩
-  imod token_alloc (GF := GF) with ⟨%stop, Hstop⟩
-  imod inv_alloc spN ⊤ (spBody γ k id a reg live stop) $$ [Hs H1] with #Hi
-  · inext; iunfold spBody; ileft; iexists f; iframe Hs H1
-  imodintro
-  isplitl [H2]
-  · iunfold spLive; iexists live, stop; iframe Hi H2
-  · iunfold spCrash; iexists live, stop; iframe Hi Hstop
-
-/-- The member relinquishes the registration right on its first boot. -/
-theorem spLive_register [go.Semantics] [go_etcd_io.raft.v3.Assumptions]
-    (γ : ServerRaftNames) (k : KVNames) (id : w64) (reg : GName) (h : k.lm = .revocable) :
-    kvInv (GF := GF) γ k ∗ spRight k id ⊢ |={⊤}=> ∃ a, spLive γ k id a reg 0 ∗ spCrash γ k id a reg := by
-  iintro ⟨#Hi, Hr⟩
-  imod kvInv_spRegister γ k id ⊤ (fun _ _ => CoPset.mem_full) h $$ Hi Hr with ⟨%a, Hr⟩
-  imod spSaved_alloc γ k id a reg 0 $$ [Hr] with H
-  · iunfold spSaved; iframe Hr; ileft; ipureintro; rfl
-  imodintro; iexists a; iexact H
-
-theorem spCrash_take (γ : ServerRaftNames) (k : KVNames) (id : w64) (a reg : GName) :
-    spCrash (GF := GF) γ k id a reg ∗ crashed ⊢ |={⊤}=> ∃ f, spSaved γ k id a reg f := by
-  unfold spCrash
-  iintro ⟨⟨%live, %stop, #Hi, Hstop⟩, #Hc⟩
-  iinv Hi with >Hb Hclose
-  iunfold spBody at Hb
-  icases Hb with (⟨%f, Hs, -⟩ | ⟨-, Hstop'⟩)
-  · imod Hclose $$ [Hstop] with -
-    · inext; iunfold spBody; iright; iframe Hc Hstop
-    imodintro; iexists f; iexact Hs
-  · iexfalso; iapply token_exclusive $$ Hstop Hstop'
 
 theorem spSaved_congr (γ : ServerRaftNames) {k k' : KVNames} (id : w64) (a reg : GName) (f : Nat)
     (h : kvCongr k k') :
@@ -183,14 +123,5 @@ theorem spSaved_bootWN (c : DataNU) (NR : Robust.WalAbs → IProp GF) (w : Robus
     imodintro; iframe Hv Hc Hb; iexists cur; iframe Hg; ileft; iexact Hr
   · imod spSaved_boot γ k id a c.γr f c.γsd cur d _ $$ [$Hs $Hg $Hr] with ⟨Hg, Hv, Hc, #Hb⟩
     imodintro; iframe Hv Hc Hb; iexists cur; iframe Hg; iright; iframe Hr Hnr
-
-/-- Transfer the row to the next generation under the old crash token. -/
-theorem spCrash_move [GoLocalContext] (G : GooseGlobalGS HasLC.hasLC GF) (L L' : GooseLocalGS GF)
-    (γ : ServerRaftNames) (k : KVNames) (id : w64) (a reg : GName) :
-    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-    spCrash (hG := ⟨G, Robust.atCtxD L⟩) γ k id a reg ∗ crashed (hC := (Robust.atCtxD L).goose_crashGS) ⊢ |={⊤}=>
-      ∃ f, spSaved (hG := ⟨G, Robust.atCtxD L'⟩) γ k id a reg f := by
-  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
-  exact spCrash_take (GF := GF) (hG := ⟨G, Robust.atCtxD L⟩) γ k id a reg
 
 end Perennial.EtcdGrove
