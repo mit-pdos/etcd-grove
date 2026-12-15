@@ -201,7 +201,7 @@ abbrev MemberDiskI.start.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : Prop :=
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (au : Bool := false) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γm : GName) (ds : MemberDur) (lg : Loc),
     L.goose_go_local_context = lctx →
     letI : GooseLocalGS etcdDistGF := atCtx L;
@@ -212,7 +212,7 @@ abbrev MemberDiskI.start.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     (∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (ℓ : SrvLent etcdDistGF),
       SrvLent.startOk (hG := hG) ℓ → EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) (some ℓ) srvStopLeft) →
     receiptBound etcdDistGF ≤ 2 ^ 48 →
-    server.MainLogger.startB
+    server.MainLogger.startBAt au
       (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none γl)
       true lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none
 
@@ -266,9 +266,9 @@ structure MemberDiskI.Laws [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
     [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : Prop
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (au : Bool := false) : Prop
     extends MemberDiskI.LawsB I c d bl i where
-  start : MemberDiskI.start.law I c d bl i := by exact MemberDiskI.start_of_none _ _ _ _ _ rfl
+  start : MemberDiskI.start.law I c d bl i au := by exact MemberDiskI.start_of_none _ _ _ _ _ rfl
 
 end laws
 

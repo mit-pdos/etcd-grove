@@ -45,7 +45,7 @@ structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
     [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : Prop where
+    (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (au : Bool := false) : Prop where
   specs : R.Specs
   cmp : Clb_cmp.law R.K.P R.K.Clb
   rel : ∀ x m, R.RecRel (.image x) m → ∃ σ D, m = .image σ D
@@ -55,7 +55,7 @@ structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   /-- (6) `start` (K3, batch 3 L8; I-F, I-R, I-W, I-B; `etcdserver/server.go:531`): a crash-aware `EtcdServer.Start`
   from `builtI`'s row, one row at every disk state (a first start's fresh keep's handover, `fresh_handover`, runs at
   the end of `NewServer`, before the raft loop's first `Ready`); `start_of_E` gives it from the crash-mode `Start`. -/
-  start : Robust.MemberDiskI.start.law (ImgR.IB R) c d bl i
+  start : Robust.MemberDiskI.start.law (ImgR.IB R) c d bl i au
 
 /-- **The interface's laws for the realization** (`MemberDiskI.Laws`): (2) `imgR_boot`, (3) `imgR_crash`, (5)
 `imgR_restCrash` at the deployment's crash premise `etcdCQ`; (1) and (4) from the hypotheses. -/
@@ -66,7 +66,7 @@ theorem laws_imgR [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (h : ImgR.Hyps R c d bl i) : Robust.MemberDiskI.Laws (ImgR.IB R) c d bl i := by
+    {au : Bool} (h : ImgR.Hyps R c d bl i au) : Robust.MemberDiskI.Laws (ImgR.IB R) c d bl i au := by
   exact {
     first := imgR_first R c d bl i h.fr
     boot := imgR_boot R h.specs (memberClD c d bl) (memberIdD d i) h.rel (imgR_bootFresh R c d bl i h.fr)

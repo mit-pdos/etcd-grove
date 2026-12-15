@@ -62,7 +62,7 @@ def builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntr
       (γil p : GName),
     ⌜startCfgOk cfg ∧ cfg.Logger' = lg ∧ envAgree E E₀ ∧ E.authMode = .on γa ∧
       mvcc.api.mvccLeases E.γ = γl ∧ γrn.wal.h = h ∧
-      (K γw γd γf γA p).Mem srv ρ.rd γrn.id γrn.commit0 ∧ stageNames ρ.rd⌝ ∗
+      (K γw γd γf γA p).Mem srv ρ.rd γrn.id γrn.commit0 ∧ crApplyNames ρ.rd ∧ ρ.kv.au = dep.cfg.auth⌝ ∗
     dghostVar γil DFrac.discard true ∗
     (K γw γd γf γA p).Qo γrn ∗ (K γw γd γf γA p).Qs i0 h ∗
     srvServeStock srv E ∗ srvWatchBuilt srv E ∗
@@ -95,7 +95,7 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     receiptBound etcdDistGF ≤ 2 ^ 48 →
-    etcd_dist.server.MainLogger.startB (fun srv ρ E₀ γl =>
+    etcd_dist.server.MainLogger.startBAt dep.cfg.auth (fun srv ρ E₀ γl =>
       builtRFFreshPinned L cn dep bl i π a srv ρ E₀ lg γn idm .none γl) true lg γn idm .none := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -104,7 +104,7 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
   iunfold builtRFFreshPinned at Hb
   icases Hb with ⟨%γw0, %γd, %γf, %cfg, %γa, %gBoot, %γA, %ci, %TM, %E, %γrn, %b,
     %γk, %τ, %i0, %h, %γil, %p, %HE, -, -, -, Hstk, #Hwb, Hsb,
-    Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Hcca, -, Hkeep⟩
+    Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Hcca, #Hauth, Hkeep⟩
   obtain ⟨⟨hct, hcw, hmto, hcca⟩, hcl, hagree, hγa, hγl, -, hMem, hstage⟩ := HE
   have hau := hstage.2
   let K := memberPinnedSeam cn dep bl i π a L γw0 γd γf γA p
@@ -149,17 +149,19 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
       ρ.rd.raft.raft.cl γA γrn)
     crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
     (crFreshTMht ρ.lw IrB QB ρ.rd.raft.raft.cl none) $$ Hsb with ⟨Hsb, -, -, -, -, #Hcvo⟩
-  have h' := wp_StartFreshPinned L cn dep bl i π a γw0 γd γf p γil gBoot γA srv γrn.commit0 ρ none
+  have h' := wp_StartFreshPinned L cn dep bl i π a γw0 γd γf p γil gBoot γA srv γrn.commit0 ρ none true
     true srv γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1)
   iapply wp_fupd
   wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hmres Hrch Hrc]
-    as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
+    as ⟨%γw, #Hreq, #Hrd, Hlb0, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · try iframe Psrv
     isplitr
     · ipureintro; exact ⟨hγa, Hrb48, by omega, rfl⟩
     iframe Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres
     iunfold srvReadyCloser
     iframe Hrch Hrc
+  simp only [Bool.cond_true]
+  icases Hlb0 with ⟨#Hlb, #Hready⟩
   iunfold srvStartReaders at Hsr
   icases Hsr with ⟨Hsr, -⟩
   icases srvStartReaders_split srv ρ.rd $$ Hsr with ⟨Hrslots, Hrun⟩
@@ -178,11 +180,16 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
   imodintro
   iapply HΦ
   isplitl [Hrp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hnm Htr Hlr Hright Hcca']
-  · iunfold memberUpLK
+  · iunfold etcd_dist.server.memberUpAt
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact ⟨hagree, hau, ⟨γa, hγa⟩, hcl, hct, hcw, hγl, hmto⟩
-    iframe Hrp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr Hcca'
+    ihave Hlogin : (bif dep.cfg.auth then iprop(srvAuthLb srv E ∗ srvAuthStoreOn srv E.authMode E.RD ∗ srvReadyRecvAt srv (readyPublished E ρ)) else srvAuthLb srv E) $$ []
+    · cases dep.cfg.auth
+      · simp only [Bool.cond_false]; iexact Hlb
+      · simp only [Bool.cond_true]; iframe Hlb Hauth Hready
+    simp only [Bool.cond_false]
+    iframe Hrp Hrvb Hcvo Hreq Hrd Hlogin Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr Hcca'
     isplitl [Htr]
     · iunfold srvPeerCtl
       iexists τ
