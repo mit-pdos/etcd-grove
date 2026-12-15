@@ -1,34 +1,39 @@
 /-
-Trust boundary: prometheus's `NewGaugeFunc` (an axiom; see
-`Spec/github_com/prometheus/client_golang/prometheus/NewGaugeFunc.lean`).
+Proof of `Spec/github_com/prometheus/client_golang/prometheus/NewGaugeFunc.lean`: the table entry is the `opaque`
+body `NewGaugeFunc.impl` (`TrustedCode/github_com/prometheus/client_golang/prometheus.lean`, goose `trusted`), whose
+trust-boundary axiom `prometheus.NewGaugeFunc.implOk` (`ImplOk.lean`; its witness `prometheus.NewGaugeFunc.implOk_witness`, `ImplOkWitness.lean`, imported so that the pin gate sees it) gives the spec
+(etcd-grove#94 N1, 2026-12-15; until then the axiom `prometheus.NewGaugeFunc.wp_proof` over the table entry).
 -/
 module
 
 public import Spec.github_com.prometheus.client_golang.prometheus.NewGaugeFunc
+public import Proof.github_com.prometheus.client_golang.prometheus.ImplOkWitness
 
 @[expose] public section
+
+set_option linter.unusedSectionVars false
 
 noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptions]
 
-/-- **Trust boundary**. True of prometheus's Go code (client_golang v1.24.1, `gauge.go:306`):
-`NewGaugeFunc(opts, function)` is `newValueFunc(V2.NewDesc(BuildFQName(ns, sub, name), help,
-UnconstrainedLabels(nil), opts.ConstLabels, WithUnit(opts.Unit)), GaugeValue, function)`. `NewDesc`
-records an invalid name or label in the descriptor's `err` rather than panicking (here there are no
-labels: `ConstLabels` is nil), and `newValueFunc` (`value.go:79`) allocates a `*valueFunc` holding
-`function` (not called), `MakeLabelPairs(desc, nil)` (no labels: `nil`) and runs
-`selfCollector.init`, a field store: a non-nil result, no panic. -/
-axiom prometheus.NewGaugeFunc.wp_proof : prometheus.NewGaugeFunc.spec (GF := GF) (hG := hG)
+theorem prometheus.NewGaugeFunc.wp_proof : prometheus.NewGaugeFunc.spec (GF := GF) (hG := hG) := by
+  intro o ns sub name help f ho
+  wp_start
+  wp_apply (prometheus.NewGaugeFunc.implOk o ns sub name help f ho) 
+  iintro %g ⟨%_, HN⟩
+  iapply HΦ
+  iexact HN
 
 end proof
 

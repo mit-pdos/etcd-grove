@@ -15,6 +15,7 @@ module
 
 public import GeneratedProof.github_com.prometheus.client_golang.prometheus
 public import Proof.github_com.prometheus.client_model.go.PkgInit
+public import Proof.google_golang_org.protobuf.types.known.timestamppb.Base
 public import Proof.github_com.prometheus.client_golang.prometheus.RegInv
 public import Perennial.Proof.ProofPrelude
 public import Perennial.Proof.io

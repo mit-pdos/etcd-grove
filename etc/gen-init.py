@@ -5727,6 +5727,21 @@ feature table (map loops, no index), names its call site (`naming.GetNameFromCal
 and makes the first `Store` into `featureGates`' fresh `atomic.Value` (a non-nil `*featureGatesWrapper`, so
 neither of `Store`'s panics). What it writes is reachable only from the names-only `featureGates`, of which
 no proof owns anything (what `FeatureGates()` answers is the premise `features.gateIs`).''')
+# (#94 N1, 2026-12-15) protobuf's `timestamppb`, types only (`Timestamp`, the type of prometheus `counter`'s
+# `createdTs`): its `init` trusted, an `opaque` body pinned by goose's `Assumptions`, with its axiom and witness
+SPECIAL['google_golang_org.protobuf.types.known.timestamppb'] = opaque_initfn_cfg(dict(doc='''Its fact is `True`. Its initializer runs its trusted `init` (`timestamp.pb.go`: the protobuf runtime's
+registration of the package's file descriptor), whose model is an `opaque` body, `init.«0».impl`
+(`TrustedCode/google_golang_org/protobuf/types/known/timestamppb.lean`), which the trust-boundary axiom
+`init_0_implOk` says returns (etcd-grove#94, 2026-12-15), and initializes its imports. It has no initialized
+variable.'''),
+    'google_golang_org.protobuf.types.known.timestamppb',
+    '`timestamp.pb.go`\'s, the registration of `google/protobuf/timestamp.proto` in protobuf\'s global registries',
+    '''Go runs it at program start, and every program importing protobuf's well-known types starts, so it returns
+without panicking: `file_google_protobuf_timestamp_proto_init` builds the descriptor of a well-formed generated
+file and registers it once (protobuf-go v1.36.12 `reflect/protoregistry/registry.go:47-65`: it panics only on a
+conflicting registration of the same file path or name, which no other package of the program makes). What it
+writes (the registries, `File_google_protobuf_timestamp_proto`, the descriptor tables) is untranslated or
+skipped, so no verified code reads it.''')
 SPECIAL['k8s_io.client_go.util.consistencydetector'] = opaque_initfn_cfg(dict(doc='''Its fact is `True`. Its initializer initializes its imports and runs its trusted `init`
 (`data_consistency_detector.go`: `KUBE_WATCHLIST_INCONSISTENCY_DETECTOR` parsed into
 `dataConsistencyDetectionForWatchListEnabled`), whose model is an `opaque` body, `init.«0».impl`

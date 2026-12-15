@@ -18,6 +18,7 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_ini
 axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 6755054124373821167
 axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 16783752804615521438
 axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 3250520963617279161
+axiom Perennial.google_golang_org.protobuf.types.known.timestamppb.init_0_implOk 11236456027345502808
 axiom Perennial.runtime.GOARCH_amd64 4149781558886266343
 axiom Perennial.runtime.GOOS_linux 3035051330998873930
 axiom Perennial.runtime.init_0_implOk 12988533992991919253
@@ -29,15 +30,16 @@ axiom Perennial.runtime.init_5_implOk 5373674988745054825
 axiom Perennial.runtime.init_6_implOk 706120392563945126
 axiom Perennial.runtime.init_7_implOk 16742976902888979974
 axiom Perennial.runtime.init_8_implOk 6263247269750456361
-axiom backend.newBoltLoggerZap.wp_proof 13117440054845116641
+axiom backend.newBoltLoggerZap.wp_proof 3226672844087844843
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom lease.leasesNoExpiryUntil.wp_proof 13030536294664016386
 axiom os.Getpagesize.wp_proof 906822807671832883
-axiom prometheus.NewCounter.wp_proof 1029523364073239884
-axiom prometheus.NewGauge.wp_proof 13353710112871038048
-axiom prometheus.NewGaugeFunc.wp_proof 10726093543439263569
-axiom prometheus.NewGaugeVec.wp_proof 543026350843666
-axiom prometheus.NewHistogram.wp_proof 6389729452996484855
+axiom prometheus.NewCounter.implOk 11222139093841198200
+axiom prometheus.NewGauge.implOk 17782357507799090950
+axiom prometheus.NewGaugeFunc.implOk 16662208962434545349
+axiom prometheus.NewGaugeVec.implOk 2348479560927430577
+axiom prometheus.NewHistogram.implOk 16400458473469479650
+axiom prometheus.histogram.Observe.implOk 15999510379505035312
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 axiom proto.Marshal.wp_proof 456025481542121744
 axiom proto.Unmarshal.wp_proof 13348587000803964113
@@ -47,6 +49,18 @@ axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom zap.Stack.wp_proof 17341584060487746617
+opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.HistogramVec.WithLabelValues.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewCounter.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewCounterVec.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGauge.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeFunc.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeVec.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
@@ -57,6 +71,7 @@ opaque Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp.in
 opaque Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp.init
+opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
@@ -75,4 +90,5 @@ opaque Perennial.net.http.maxBytesReader.Read.impl
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
+opaque prometheus.metric.histogramOk
 opaque prometheus.vecLabels
