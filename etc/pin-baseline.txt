@@ -188,7 +188,6 @@ unpinned NewLoggableTxnRequest.wp_proof go.etcd.io/etcd/api/v3/etcdserverpb.NewL
 dyn NewLoggableTxnRequest.wp_proof .String
 dyn NewRaftLoggerZap.implOk .?
 dyn NewRaftLoggerZap.implOk .Error
-unpinned RangeRequest.String.wp_proof *go.etcd.io/etcd/api/v3/etcdserverpb.RangeRequest.String
 dyn WithRequireLeader.implOk .Deadline
 dyn WithRequireLeader.implOk .Done
 dyn WithRequireLeader.implOk .Err
@@ -202,7 +201,6 @@ dyn auth.newTokenProviderJWT.implOk .Error
 dyn auth.redactToken.implOk .Error
 unpinned backend.newBoltLoggerZap.wp_proof go.etcd.io/etcd/server/v3/storage/backend.newBoltLoggerZap
 dyn backend.newBoltLoggerZap.wp_proof .?
-unpinned bcrypt.CompareHashAndPassword.wp_proof golang.org/x/crypto/bcrypt.CompareHashAndPassword
 unpinned bcrypt.GenerateFromPassword.wp_proof golang.org/x/crypto/bcrypt.GenerateFromPassword
 dyn bcrypt.GenerateFromPassword.wp_proof .Error
 unpinned bootstrap.wp_proofOne go.etcd.io/etcd/server/v3/etcdserver/api/snap.fsyncSnapDir
@@ -697,7 +695,6 @@ unpinned github_com.gogo.protobuf.gogoproto.wp_initialize' github.com/gogo/proto
 unpinned github_com.gogo.protobuf.proto.wp_initialize' github.com/gogo/protobuf/proto.init.0
 unpinned github_com.gogo.protobuf.proto.wp_initialize' github.com/gogo/protobuf/proto.init.1
 unpinned github_com.gogo.protobuf.proto.wp_initialize' github.com/gogo/protobuf/proto.init.2
-unpinned go_humanize.Bytes.wp_proof github.com/dustin/go-humanize.Bytes
 unpinned gopkg_in.yaml_v2.wp_initialize' gopkg.in/yaml.v2.init.0
 dyn grpc.ClientConn.Close.wp_proof .ParseServiceConfig
 dyn grpc.ClientConn.Close.wp_proof .UpdateState
@@ -825,7 +822,6 @@ dyn http.respWrite_ok .Error
 dyn http.respWrite_ok .Is
 dyn http.respWrite_ok .Unwrap
 dyn http.respWrite_ok .Write
-unpinned httputil.GracefulClose.wp_proof go.etcd.io/etcd/pkg/v3/httputil.GracefulClose
 dyn io.MultiReader.wp_proof .Error
 dyn io.MultiReader.wp_proof .Is
 dyn io.MultiReader.wp_proof .Read
@@ -860,7 +856,6 @@ dyn leasehttp.RenewHTTP.wp_proof .Unwrap
 dyn leasehttp.transportErr_notLeaseNotFound .Is
 dyn leasehttp.transportErr_notLeaseNotFound .Unwrap
 unpinned math.rand.Seed.wp_proof math/rand.Seed
-unpinned membership.RaftCluster.String.wp_proof *go.etcd.io/etcd/server/v3/etcdserver/api/membership.RaftCluster.String
 dyn metrics.OperationLatencyTracker.Record.implOk .Error
 dyn metrics.RecordEtcdRequest.implOk .Error
 dyn net.http.ReadResponse.wp_proof_resp .Read
@@ -924,8 +919,6 @@ unpinned net.http.wp_initialize' syscall.Getpagesize
 unpinned net.http.wp_initialize' syscall.mmap
 unpinned net.http.wp_initialize' syscall.munmap
 dyn net.http.wp_initialize' .Error
-unpinned netutil.normalizeHost.wp_proof go.etcd.io/etcd/pkg/v3/netutil.normalizeHost
-unpinned os.Getpagesize.wp_proof os.Getpagesize
 unpinned otelgrpc.NewServerHandler.wp_proof go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc.NewServerHandler
 dyn otelgrpc.NewServerHandler.wp_proof .AddEvent
 dyn otelgrpc.NewServerHandler.wp_proof .Deadline
@@ -963,12 +956,11 @@ dyn prometheus.NewGaugeFunc.implOk .Describe
 dyn prometheus.NewGaugeVec.implOk .Describe
 dyn prometheus.NewHistogram.implOk .Describe
 dyn prometheus.NewHistogramVec.implOk .Describe
-unpinned proto.EqualStatus.wp_proof google.golang.org/protobuf/proto.Equal
+unpinned proto.EqualStatus.implOk google.golang.org/protobuf/proto.Equal
 dyn proto.MarshalIRR.wp_proof .Error
 dyn proto.MarshalIRR.wp_proof .Is
 dyn proto.MarshalIRR.wp_proof .Unwrap
 unpinned rafthttp.addPeerToProber.wp_proof go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.addPeerToProber
-unpinned raftpb.ConfState.String.wp_proof *go.etcd.io/raft/v3/raftpb.ConfState.String
 unpinned rand.Float64.wp_proof math/rand.Float64
 unpinned raxos.hyp.fmt.Println.wp_proof fmt.Println
 dyn raxos.msg.pbDecideRequestT_reqReg .Error
@@ -1035,13 +1027,10 @@ dyn transport.NewTimeoutTransport.wp_proof .Error
 dyn transport.NewTimeoutTransport.wp_proof .Is
 dyn transport.NewTimeoutTransport.wp_proof .RoundTrip
 dyn transport.NewTimeoutTransport.wp_proof .Unwrap
-unpinned txn.WarnOfExpensiveRequest.wp_proof go.etcd.io/etcd/server/v3/etcdserver/txn.WarnOfExpensiveRequest
-dyn txn.WarnOfExpensiveRequest.wp_proof .Error
-unpinned txn.WarnOfFailedRequest.wp_proof go.etcd.io/etcd/server/v3/etcdserver/txn.WarnOfFailedRequest
-dyn txn.WarnOfFailedRequest.wp_proof .Error
+dyn txn.WarnOfExpensiveRequest.implOk .Error
+dyn txn.WarnOfFailedRequest.implOk .Error
 unpinned types.NewURLs.wp_proof go.etcd.io/etcd/client/pkg/v3/types.NewURLs
-unpinned v3rpc.logUnaryRequestStats.wp_proof go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.logUnaryRequestStats
-dyn v3rpc.logUnaryRequestStats.wp_proof .Error
+dyn v3rpc.logUnaryRequestStats.implOk .Error
 dyn v3rpc.wp_WithTimeout_weak .Deadline
 dyn v3rpc.wp_WithTimeout_weak .Done
 dyn v3rpc.wp_WithTimeout_weak .Err
@@ -1053,4 +1042,3 @@ dyn withVersion.implOk .Error
 dyn withVersion.implOk .Is
 dyn withVersion.implOk .Value
 dyn withVersion.implOk .cancel
-unpinned zap.Stack.wp_proof go.uber.org/zap.Stack
