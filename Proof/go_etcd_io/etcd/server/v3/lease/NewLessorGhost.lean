@@ -421,7 +421,7 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
       monoListAuthOwn γr.1 (1 : Qp).half.half [recSnap mt xs] ∗
       monoListIdxOwn γr.1 0 (recSnap mt xs) ∗
       ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗
-      everHalf γr (xs.map (·.1.1)) ∗ domainHalf γr 0 (recMap xs) ∗
+      everHalf γr (xs.map (·.1.1)) ∗ domainHalf γr 0 (recMap xs) ∗ tagRaw γr ∗
       □ ([∗list] id ∈ xs.map (·.1.1), id ↪[γr.2.2.2.2.1]□ rq id) ∗
       monoListAuthOwn γr.2.2.2.2.2.1 Qp.quarter ([] : List LWinRec) ∗
       monoListAuthOwn γr.2.2.2.2.2.1 Qp.quarter ([] : List LWinRec) ∗
@@ -451,8 +451,9 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
   icases dghostVar_split γD _ (.own (1 : Qp).half) (.own (1 : Qp).half) $$ [HD] with ⟨HD1, HD2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact HD
   imod (dghostVar_alloc (GF := GF) (xs.map (·.1.1))) with ⟨%γU, HU⟩
-  imod (dghostVar_alloc (GF := GF) (γU, γD)) with ⟨%γP, HP⟩
-  imod dghostVar_persist γP 1 (γU, γD) $$ HP with #HP
+  imod (dghostVar_alloc (GF := GF) (none : Option GName)) with ⟨%γT, HT⟩
+  imod (dghostVar_alloc (GF := GF) (γU, γD, γT)) with ⟨%γP, HP⟩
+  imod dghostVar_persist γP 1 (γU, γD, γT) $$ HP with #HP
   icases dghostVar_split γU _ (.own (1 : Qp).half) (.own (1 : Qp).half) $$ [HU] with ⟨HU1, HU2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact HU
   -- the requests
@@ -498,14 +499,16 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
   let names : LessorRdNames := (γh, γS, mono, γP, γQ, γw, γd, γx, γy, γk, γlp, γls, γt)
   ihave HU1 : everHalf names (xs.map (·.1.1)) $$ [HU1]
-  · iunfold everHalf; iexists γU, γD; iframe HU1; iexact HP
+  · iunfold everHalf; iexists γU, (γD, γT); iframe HU1; iexact HP
   ihave HU2 : everHalf names (xs.map (·.1.1)) $$ [HU2]
-  · iunfold everHalf; iexists γU, γD; iframe HU2; iexact HP
+  · iunfold everHalf; iexists γU, (γD, γT); iframe HU2; iexact HP
   ihave HD1 : domainHalf names 0 (recMap xs) $$ [HD1]
-  · iunfold domainHalf; iexists γD; iframe HD1; iunfold domainPin; iexists γU; iexact HP
+  · iunfold domainHalf; iexists γD; iframe HD1; iunfold domainPin; iexists γU, γT; iexact HP
   ihave HD2 : domainHalf names 0 (recMap xs) $$ [HD2]
-  · iunfold domainHalf; iexists γD; iframe HD2; iunfold domainPin; iexists γU; iexact HP
-  iframe Hninv Hdinv Hh1 Hh2 Hidx HSa1 HU1 HD1 Hw2 Hw3 Hd1 Hx Hy Hlp Hls HQe
+  · iunfold domainHalf; iexists γD; iframe HD2; iunfold domainPin; iexists γU, γT; iexact HP
+  ihave HT : tagRaw names $$ [HT]
+  · iunfold tagRaw; iexists γT; iframe HT; iunfold tagPin; iexists γU, γD; iexact HP
+  iframe Hninv Hdinv Hh1 Hh2 Hidx HSa1 HU1 HD1 HT Hw2 Hw3 Hd1 Hx Hy Hlp Hls HQe
   -- the readers' invariant, at the caller's name
   iintro %γl %E #HRs
   imod (inv_alloc lessorRdN E (lessorRdBody (GF := GF) γl (γh, γS, mono, γP, γQ, γw, γd, γx, γy, γk, γlp, γls, γt)))
