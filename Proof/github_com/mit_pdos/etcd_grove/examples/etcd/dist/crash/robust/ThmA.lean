@@ -237,7 +237,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
         wp_start_folded as ⟨#Hz, Hup, Hstart, #Hpin, #Ha⟩
         iapply (wp_notCrashed_acc _ _ rfl)
         iintro Hnc
-        imod memberUpAt_ready d.cfg.auth true s ρ' E₀' lg γn' (memberIdD d i) lm γl (c.view d.cfg.auth) high Hcg'.basic
+        imod memberUpAt_ready d.cfg.auth true s ρ' E₀' lg γn' (memberIdD d i) lm γl (c.view d.cfg.auth) high Hcg'.basic Hlm
             $$ [Hup Hstart Hnc] with ⟨Hnc, Hup⟩
         · iframe Hup Hstart Hnc
         imodintro; iframe Hnc
