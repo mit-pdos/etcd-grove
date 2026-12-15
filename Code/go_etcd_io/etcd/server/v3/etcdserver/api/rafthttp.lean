@@ -33,6 +33,7 @@ public import Code.go_etcd_io.etcd.client.pkg.v3.transport
 public import Code.net.url
 public import Net.Code.net
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp
 
 @[expose] public section
 
@@ -10471,6 +10472,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   isMsgSnap_unfold : FuncUnfold isMsgSnap [] isMsgSnap.impl
   newPeerStatus_unfold : FuncUnfold newPeerStatus [] newPeerStatus.impl
   waitSchedule_unfold : FuncUnfold waitSchedule [] waitSchedule.impl
+  addPeerToProber_unfold : FuncUnfold addPeerToProber [] addPeerToProber.impl
   startRemote_unfold : FuncUnfold startRemote [] startRemote.impl
   newSnapshotSender_unfold : FuncUnfold newSnapshotSender [] newSnapshotSender.impl
   createSnapBody_unfold : FuncUnfold createSnapBody [] createSnapBody.impl
@@ -10563,6 +10565,7 @@ attribute [instance] Assumptions.encoder_instance
   Assumptions.isMsgSnap_unfold
   Assumptions.newPeerStatus_unfold
   Assumptions.waitSchedule_unfold
+  Assumptions.addPeerToProber_unfold
   Assumptions.startRemote_unfold
   Assumptions.newSnapshotSender_unfold
   Assumptions.createSnapBody_unfold

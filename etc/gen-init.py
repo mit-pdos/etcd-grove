@@ -2466,7 +2466,8 @@ for _x, _l in [('receivedBytes', 'From'), ('recvFailures', 'From'), ('sentBytes'
 promvec(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp'], 'activePeers', 'Gauge', ['Local', 'Remote'])
 promvec(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp'], 'disconnectedPeers', 'Counter', ['Local', 'Remote'])
 # (2026-10-23, rafthttp stage 6c) the probers' round-trip histogram, which `AddPeer` hands to
-# `addPeerToProber` (untranslated, the prober's axiom): the fact only says it is some pointer
+# `addPeerToProber` (untranslated, the prober's axiom): (#94 N batch, 2026-12-15) the fact gives its
+# label names (`vecLabels v ["To"]`), which `addPeerToProber`'s spec takes
 promvec(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp'], 'rttSec', 'Histogram', ['To'])
 # (prove-errinits, 2026-11-19) its errors' initializers translated, with their message cells:
 # `errors.New`, and (`errMemberRemoved`, `errUnsupportedStreamType`) `fmt.Errorf` without verbs
