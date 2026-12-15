@@ -1907,6 +1907,9 @@ initializer was untranslated, the trust-boundary axiom `DefaultFeatureGate_init`
         'DefaultMutableFeatureGate': dict(
             doc='/-- `DefaultMutableFeatureGate = featuregate.NewFeatureGate()` (`feature_gate.go`): a feature gate, a `*featureGate` (`NewFeatureGate` returns one, `feature_gate.go:352-355`; the dynamic type pinned since etcd-grove#94 dyn, 2026-12-15), no Kubernetes feature registered yet (`features`\' `init` registers them, `features.init_0_implOk`). -/',
             post='∃ g : GoInterfaceOk, ⌜g.ty = go.GoType.PointerType k8s_io.component_base.featuregate.featureGate.ty⌝ ∗ globalAddr DefaultMutableFeatureGate ↦ GoInterface.ok g',
+            # (etcd-grove#94, E 7752184518) the witness uses `go.Semantics` (`wp_GlobalAlloc`): the axiom
+            # takes it explicitly (premise only), so the witness takes no class the axiom lacks
+            classes='[go.Semantics]',
             pat='⟨%g@, %hg@, H@⟩',
             # (etcd-grove#94, 2026-12-15) its model: allocate the variable (goose emits no allocation
             # for an untranslated variable: its `init` is its whole initialization) and store a non-nil
@@ -6938,7 +6941,10 @@ def _gen(p, cfg=None):
             # initializer that reads another variable's value (`DefaultFeatureGate =
             # DefaultMutableFeatureGate`)
             A(c['doc'])
-            A(f'axiom {x}_init :' + (f' {c["binder"]}' if 'binder' in c else ''))
+            # (etcd-grove#94, E 7752184518, 2026-12-15) optional `classes`: instance binders written on
+            # the axiom (and its witness) explicitly, so the witness takes no class its axiom lacks
+            cls = f' {c["classes"]}' if 'classes' in c else ''
+            A(f'axiom {x}_init{cls} :' + (f' {c["binder"]}' if 'binder' in c else ''))
             A(f'    {{{{ ({c.get("pre", "True")} : IProp GF) }}}} (App (Val {x}.init) (Val #()))')
             A(f'    {{{{ RET #(); {c["post"]} }}}}')
             A('')
@@ -6949,7 +6955,7 @@ def _gen(p, cfg=None):
                 A(f'/-- **`{x}_init` has a model.** The same triple, of a witness body in place of the `opaque`')
                 A(f'`{x}.init`, holds in every instance: interpreting the opaque as the witness turns the axiom')
                 A('into this theorem (etcd-grove#94). ' + c.get('witness_doc', '') + ' -/')
-                A(f'theorem {x}_init_witness :')
+                A(f'theorem {x}_init_witness{cls} :')
                 A(f'    {{{{ ({c.get("pre", "True")} : IProp GF) }}}} (App (Val ({c["witness"]} : val)) (Val #()))')
                 A(f'    {{{{ RET #(); {c["post"]} }}}} := by')
                 for l in c['witness_proof']:
