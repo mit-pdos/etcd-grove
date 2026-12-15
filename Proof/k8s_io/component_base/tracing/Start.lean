@@ -21,7 +21,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- The trust boundary (see the spec's file header). -/
-axiom tracing.Start.wp_proof : tracing.Start.spec (GF := GF) (hG := hG)
+axiom tracing.Start.wp_proof [_root_.Perennial.context.Assumptions] : tracing.Start.spec (GF := GF) (hG := hG)
 
 end proof
 

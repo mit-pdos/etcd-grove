@@ -41,7 +41,7 @@ connection, dispatched once; transparent retry only of a refused, undispatched s
 policy (`grpcResolverAt`); an error can return while the run is still pending or running (test T2).
 Reviewed in `notes/axiom-review/s2-interface.md` (until S2's interface: the deposit was the
 registration `isGrpcRpcAt` at the address's server, paired with the model `Serve`'s `acceptRun`). -/
-axiom grpc.ClientConn.Invoke.wp_proof : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)
+axiom grpc.ClientConn.Invoke.wp_proof [_root_.Perennial.errors.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)
 
 end proof
 

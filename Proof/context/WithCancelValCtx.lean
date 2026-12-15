@@ -35,7 +35,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : context.Assumptions]
 
-axiom context.WithCancelValCtx.wp_proof :
+axiom context.WithCancelValCtx.wp_proof [_root_.Perennial.context.Assumptions] :
   context.WithCancelValCtx.spec (GF := GF) (hG := hG)
 
 end proof

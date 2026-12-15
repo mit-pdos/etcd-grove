@@ -10,12 +10,12 @@
 roots ^Proof/go_etcd_io/etcd/client/v3/kubernetes/Link\.lean$
 roots ^Proof/k8s_io/apiserver/pkg/storage/etcd3/Link\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
-axiom WithRequireLeader.wp_proof 2731446324167266627
+axiom WithRequireLeader.wp_proof 3829187328738195188
 axiom audit.GetAuditIDTruncated.wp_proof 1331520467008134565
 axiom conversion.EnforcePtr.wp_proof 14268421783568413215
-axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom grpc.ClientConn.Invoke.wp_proof 11313218164365564223
-axiom grpc.WithKeepaliveParams.wp_proof 13473557127604946288
+axiom encoding.json.Marshal.wp_proof 13408079105879221414
+axiom grpc.ClientConn.Invoke.wp_proof 16013802326384825416
+axiom grpc.WithKeepaliveParams.wp_proof 14488431120724895702
 axiom klog.Errorf.wp_proof 8233753932634104155
 axiom klog.Verbose.InfoS.wp_proof 18358308893627051670
 axiom klog.Verbose.Infof.wp_proof 15322362208023033423
@@ -41,19 +41,19 @@ axiom pbTxnRequestT_reg 3227040675853192779
 axiom pbTxnResponseT_reg 16890411574112037861
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 axiom rand.Float64.wp_proof 770583207606792883
-axiom reflect.New.wp_proof 1999742842505769311
+axiom reflect.New.wp_proof 7062919505785877656
 axiom reflect.Value.Addr.wp_proof 5499103833197277998
-axiom reflect.Value.Cap.wp_proof 18167947745488590015
-axiom reflect.Value.Len.wp_proof 12524753014843795941
-axiom reflect.Value.Set.wp_proof 17875868125169565778
+axiom reflect.Value.Cap.wp_proof 17325142731374455438
+axiom reflect.Value.Len.wp_proof 12526687871214418981
+axiom reflect.Value.Set.wp_proof 14537144438570342707
 axiom reflect.rtype.String.wp_proof 3663425672349725784
 axiom strings.SplitN.wp_proof 4703974774178232740
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom tracing.Span.AddEvent.wp_proof 5318493879807155960
 axiom tracing.Span.End.wp_proof 859516169053592855
-axiom tracing.Start.wp_proof 15807577336281925412
+axiom tracing.Start.wp_proof 3541469454388174051
 axiom wait.Jitter.wp_proof 3651215074107232939
-axiom withVersion.wp_proof 2222335334449578799
+axiom withVersion.wp_proof 2588678736943414531
 opaque Perennial.encoding.json.tokJson
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl

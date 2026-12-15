@@ -23,7 +23,7 @@ no interceptor and no resolver. At run time the HTTP/2 transport pings after `Ti
 and, without an ACK within `Timeout`, closes the connection with a connection error: every stream
 on it fails (`Unavailable`), which the attempt's and the streams' axioms allow; keepalive never
 re-sends a request (D21j). -/
-axiom grpc.WithKeepaliveParams.wp_proof : grpc.WithKeepaliveParams.spec (GF := GF) (hG := hG)
+axiom grpc.WithKeepaliveParams.wp_proof [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.WithKeepaliveParams.spec (GF := GF) (hG := hG)
 
 end proof
 

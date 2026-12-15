@@ -33,7 +33,7 @@ attempt's, learned with each response (`streamDispIs`; R2, `notes/phase7-endstat
 phase7-s3-interceptor (2026-11-26) interceptor-generic: the connection's stream interceptor, whatever
 it is, over grpc's streamer (`grpcStreamerOk`, the claim), as `ClientConn.Invoke`'s;
 `notes/axiom-review/s3-interceptor.md`. -/
-axiom grpc.ClientConn.NewStream.wp_proof : grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG)
+axiom grpc.ClientConn.NewStream.wp_proof [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.ClientConn.NewStream.spec (GF := GF) (hG := hG)
 
 end proof
 

@@ -21,7 +21,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : context.Assumptions]
 
-axiom context.WithValue.wp_proof : context.WithValue.spec (GF := GF) (hG := hG)
+axiom context.WithValue.wp_proof [_root_.Perennial.context.Assumptions] : context.WithValue.spec (GF := GF) (hG := hG)
 
 end proof
 

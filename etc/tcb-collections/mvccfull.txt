@@ -32,7 +32,7 @@ axiom Perennial.runtime.init_7_implOk 16742976902888979974
 axiom Perennial.runtime.init_8_implOk 6263247269750456361
 axiom backend.newBoltLoggerZap.wp_proof 3226672844087844843
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
-axiom lease.leasesNoExpiryUntil.wp_proof 619432349139588784
+axiom lease.leasesNoExpiryUntil.wp_proof 13030536294664016386
 axiom os.Getpagesize.wp_proof 906822807671832883
 axiom prometheus.NewCounter.implOk 11222139093841198200
 axiom prometheus.NewGauge.implOk 17782357507799090950
@@ -41,8 +41,8 @@ axiom prometheus.NewGaugeVec.implOk 2348479560927430577
 axiom prometheus.NewHistogram.implOk 16400458473469479650
 axiom prometheus.histogram.Observe.implOk 15999510379505035312
 axiom proto.EqualStatus.wp_proof 7395344603139587556
-axiom proto.Marshal.wp_proof 14370961001810150382
-axiom proto.Unmarshal.wp_proof 2059461344003298597
+axiom proto.Marshal.wp_proof 456025481542121744
+axiom proto.Unmarshal.wp_proof 13348587000803964113
 axiom rand.Float64.wp_proof 770583207606792883
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom semver.NewVersion.wp_proof 5021943431836690282

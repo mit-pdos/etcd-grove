@@ -77,7 +77,7 @@ def initFirstRes : IProp GF :=
 /-- **Trust-boundary axiom, interim** (see the file header): net/http's first initialization: its
 package fact, and `initFirstRes`. Interim, retired by L2 step 6 (net/rpc's and net/http's
 initializers proved; notes/library-drivers.md). -/
-axiom wp_init_first (g g' : GoString → IProp GF)
+axiom wp_init_first [_root_.Perennial.context.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.internal.bytealg.Assumptions] [_root_.Perennial.internal.reflectlite.Assumptions] [_root_.Perennial.io.fs.Assumptions] [_root_.Perennial.os.Assumptions] [_root_.Perennial.sync.Assumptions] [_root_.Perennial.syscall.Assumptions] [_root_.Perennial.time.Assumptions] (g g' : GoString → IProp GF)
     (hnot : g pkg_id.net.http ⊢ iprop(False))
     (Hinit : GetIsPkgInitProp pkg_id.net.http g')
     (hsame : ∀ p, p ≠ pkg_id.net.http → g' p = g p) :

@@ -22,7 +22,7 @@ axiom Perennial.runtime.init_5_implOk 5373674988745054825
 axiom Perennial.runtime.init_6_implOk 706120392563945126
 axiom Perennial.runtime.init_7_implOk 16742976902888979974
 axiom Perennial.runtime.init_8_implOk 6263247269750456361
-axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
+axiom fmt.ErrorfStrs.wp_proof 17331059029822018156
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom prometheus.NewGauge.implOk 17782357507799090950
 axiom prometheus.NewHistogram.implOk 16400458473469479650

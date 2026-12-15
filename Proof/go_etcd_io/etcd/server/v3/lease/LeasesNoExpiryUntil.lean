@@ -28,7 +28,7 @@ variable [package_sem : time.Assumptions]
 
 /-- Trust boundary of the deployment premise `leasesNoExpiry` (the remainder of the old axiom
 `lease.Lease.expired.wp_proof`): see this file's header and `notes/lease-timing-s5.md` §11. -/
-axiom lease.leasesNoExpiryUntil.wp_proof : lease.leasesNoExpiryUntil.spec (GF := GF) (hG := hG)
+axiom lease.leasesNoExpiryUntil.wp_proof [_root_.Perennial.time.Assumptions] : lease.leasesNoExpiryUntil.spec (GF := GF) (hG := hG)
 
 end proof
 

@@ -24,7 +24,7 @@ variable [sem : go.Semantics]
 
 /-- **Trust boundary** (T8): `(*ClientConn).Close()` returns, the connection closed for good
 (`models/grpc/clientconn.go:633-658`). -/
-axiom grpc.ClientConn.Close.wp_proof : grpc.ClientConn.Close.spec (GF := GF) (hG := hG)
+axiom grpc.ClientConn.Close.wp_proof [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc.ClientConn.Close.spec (GF := GF) (hG := hG)
 
 end proof
 

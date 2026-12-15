@@ -37,7 +37,7 @@ its `HandleRPC` (`:166-182`, `handleRPC` `:320-448`) reads the event (for the se
 `LocalAddr.String()`, `End`'s error through `status.FromError`, its times) and the context (`Value` at
 otelgrpc's key, the span), sets the span's attributes, status and end, and records the duration on its
 histograms; none stops a call. -/
-axiom otelgrpc.NewServerHandler.wp_proof : otelgrpc.NewServerHandler.spec (GF := GF) (hG := hG)
+axiom otelgrpc.NewServerHandler.wp_proof [_root_.Perennial.context.Assumptions] : otelgrpc.NewServerHandler.spec (GF := GF) (hG := hG)
 
 end proof
 

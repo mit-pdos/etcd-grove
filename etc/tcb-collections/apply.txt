@@ -6,43 +6,28 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/(Link|Results)\.lean$
-axiom context.WithValue.wp_proof 13744561784143388721
+axiom context.WithValue.wp_proof 13373486472089185988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
-axiom prometheus.GaugeVec.WithLabelValues.implOk 7790226485679538843
-axiom prometheus.HistogramVec.WithLabelValues.implOk 16544337400080449927
-axiom prometheus.histogram.Observe.implOk 15999510379505035312
-axiom proto.Marshal.wp_proof 14370961001810150382
-axiom proto.Size.wp_proof 13697686443456930546
-axiom proto.Unmarshal.wp_proof 2059461344003298597
+axiom prometheus.GaugeVec.WithLabelValues.wp_proof 11298569610173685102
+axiom prometheus.HistogramVec.WithLabelValues.wp_proof 37426796730554770
+axiom proto.Marshal.wp_proof 456025481542121744
+axiom proto.Size.wp_proof 14803234291184421461
+axiom proto.Unmarshal.wp_proof 13348587000803964113
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 2681342545812250100
+axiom storage.NewBackendQuota.wp_proof 10481622723459742558
 axiom strings.ToLower.wp_proof 16457426576493060671
-axiom txn.WarnOfExpensiveRequest.wp_proof 7070828876125111136
-axiom txn.WarnOfFailedRequest.wp_proof 6276582228448449861
+axiom txn.WarnOfExpensiveRequest.wp_proof 12821540604885303333
+axiom txn.WarnOfFailedRequest.wp_proof 17391891314128642608
 axiom zap.Stack.wp_proof 17341584060487746617
-opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
-opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
-opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
-opaque Perennial.github_com.prometheus.client_golang.prometheus.HistogramVec.WithLabelValues.impl
-opaque Perennial.github_com.prometheus.client_golang.prometheus.NewCounter.impl
-opaque Perennial.github_com.prometheus.client_golang.prometheus.NewCounterVec.impl
-opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGauge.impl
-opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeFunc.impl
-opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeVec.impl
-opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.impl
-opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
-opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
-opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
 opaque apply.backendUnderQuota
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
-opaque prometheus.metric.histogramOk
 opaque prometheus.vecLabels
 opaque trace.otelSpan

@@ -23,7 +23,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- **The trust boundary**: protobuf-go's `proto` runtime, as the spec states it. -/
-axiom proto.UnmarshalConfChangeV2.wp_proof : proto.UnmarshalConfChangeV2.spec (GF := GF) (hG := hG)
+axiom proto.UnmarshalConfChangeV2.wp_proof [_root_.Perennial.google_golang_org.protobuf.proto.Assumptions] : proto.UnmarshalConfChangeV2.spec (GF := GF) (hG := hG)
 
 end proof
 
