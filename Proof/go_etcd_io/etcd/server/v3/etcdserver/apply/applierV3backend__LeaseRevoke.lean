@@ -355,7 +355,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proofClose
       · ipureintro; rfl
       ileft
       isplitr
-      · ipureintro; exact Hok.2
+      · ipureintro; exact ⟨Hok.2, Hok.1⟩
       iunfold apply.revokeRespIs
       isplitr
       · ipureintro; exact Hnn

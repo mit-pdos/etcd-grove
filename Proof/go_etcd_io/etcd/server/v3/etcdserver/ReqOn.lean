@@ -193,7 +193,7 @@ def resultIsWOn (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F :
       E.Nx y'.log ∗ adminTieAr ar rq st (adminNext rq st) out ∗
       authnArM true E ar rq out ∗
       ⧖ (mvcc.logCh y'.log) ∗ ⌜mvcc.LogWf' y'.log ∧ y'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-      grantArM E ar rq out ∗ revokeArM E ar rq out)
+      grantArM E ar rq out ∗ revokeArM E lt.ids ar rq out)
 
 /-- `resultIsWOn` forgets to `resultIsW`. -/
 theorem resultIsW_of_on (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F : mvcc.Log)
@@ -205,12 +205,14 @@ theorem resultIsW_of_on (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRMod
   isplitr
   · ipureintro; exact Hnn
   iexists y, y', out
-  iframe Hr Hc Hm Hw Hk Hrc Hg Hv
+  iframe Hr Hc Hm Hw Hk Hrc Hg
   isplitr
   · ipureintro; exact ⟨Hs.1, Hs.2.1, Hs.2.2.1, Hs.2.2.2.1⟩
   isplitr
   · ipureintro; exact Hao
-  ipureintro; exact Hwf
+  isplitr
+  · ipureintro; exact Hwf
+  iexists lt.ids; iexact Hv
 
 /-- **The committed entry a result is of, in the mode `on`** (`entryWit`'s, see the file header):
 the mode-`on` model of the raft prefix before it is `(st, lb, lt)`, the auth state, the log and
@@ -305,7 +307,7 @@ def resPostM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRMode
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ appliedWit ρ.rd y'.log ∗
       E.Nx y'.log ∗ adminTieM on ρ.kv rq L ar out ∗ authnArM on E ar rq out ∗
       ⧖ (mvcc.logCh y'.log) ∗ ⌜mvcc.LogWf' y'.log ∧ y'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-      grantArM E ar rq out ∗ revokeArM E ar rq out)
+      grantArM E ar rq out ∗ revokeArM E (kvLeases ρ.kv L).ids ar rq out)
 
 end defs
 
@@ -419,7 +421,7 @@ def appliedOkM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRM
     revMinted E x.log x'.log ∗ appliedWit ρ.rd x'.log ∗ E.Nx x'.log ∗
     authnAnsM on E rq' resp ∗
     ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-    grantAnsM E rq' resp ∗ revokeAnsM E rq' resp)
+    grantAnsM E rq' resp ∗ revokeAnsM E (kvLeases ρ.kv L).ids rq' resp)
 
 /-- **The apply thread's result `ar` of `rq` at the committed prefix `L`, in the auth mode `on`**
 (auth-mediation M4, 2026-11-21): `resultIs`'s, with the outcome not waived, what the proposer learns

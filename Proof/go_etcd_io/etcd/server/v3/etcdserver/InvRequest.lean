@@ -3173,13 +3173,13 @@ theorem grantAnsM_of_ar (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel) (o 
 /-- **A dispatched revocation's answer through the result `ar`** (`grantArM`'s pattern): for a
 request dispatched as a revocation, the result's `Resp` and `Err` answer it (`apply.revokeAnswer`:
 a `*pb.LeaseRevokeResponse`, without error its header); `True` otherwise. -/
-def revokeArM (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel) (out : apply.ApplyOut) :
+def revokeArM (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : apply.IRRModel) (out : apply.ApplyOut) :
     IProp GF :=
   match out with
   | .dispatched _ _ =>
     if apply.dispatchKind rq = .leaseRevoke then
       iprop(∃ v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result, ar ↦□ v ∗
-        (apply.revokeAnswer E rq v.Resp' v.Err' ∨
+        (apply.revokeAnswer E rq T v.Resp' v.Err' ∨
           -- (lease timing S5 stage B, ledger 2026-12-07) a claimed revocation the claim check skipped
           (⌜rq.leaseRevokeClaim ≠ W64 0 ∧ v.Resp' = GoInterface.nil⌝ ∗
             txn.errVarIs go_etcd_io.etcd.server.v3.lease.ErrNotPrimary v.Err')))
@@ -3187,18 +3187,18 @@ def revokeArM (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel) (out : apply.
   | _ => iprop(True)
 
 /-- **Not a revocation: nothing to carry.** -/
-theorem revokeArM_not_revoke (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel)
+theorem revokeArM_not_revoke (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : apply.IRRModel)
     (out : apply.ApplyOut) (h : apply.dispatchKind rq ≠ .leaseRevoke) :
-    ⊢ revokeArM (GF := GF) E ar rq out := by
+    ⊢ revokeArM (GF := GF) E T ar rq out := by
   unfold revokeArM; split
   · rw [if_neg h]; iintro; itrivial
   · iintro; itrivial
 
 /-- **`Apply`'s revocation answer (`revokeAnsRA`) at a result that is not `nil`** is the
 waiter's. -/
-theorem revokeArM_of_res (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel)
+theorem revokeArM_of_res (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : apply.IRRModel)
     (out : apply.ApplyOut) (har : ar ≠ null) :
-    apply.revokeAnsRA (GF := GF) E rq out ar ⊢ revokeArM E ar rq out := by
+    apply.revokeAnsRA (GF := GF) E rq T out ar ⊢ revokeArM E T ar rq out := by
   cases out with
   | dispatched o sk =>
     simp only [revokeArM, apply.revokeAnsRA]
@@ -3211,31 +3211,31 @@ theorem revokeArM_of_res (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel)
   | skipped => simp only [revokeArM]; iintro -; itrivial
   | rejected => simp only [revokeArM]; iintro -; itrivial
 
-theorem revokeArM_of_resW (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel)
+theorem revokeArM_of_resW (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : apply.IRRModel)
     (out : apply.ApplyOut) :
-    apply.revokeAnsRA (GF := GF) E rq out ar ⊢ ⌜ar ≠ null⌝ -∗ revokeArM E ar rq out := by
+    apply.revokeAnsRA (GF := GF) E rq T out ar ⊢ ⌜ar ≠ null⌝ -∗ revokeArM E T ar rq out := by
   iintro H %har
-  iapply revokeArM_of_res E ar rq out har $$ H
+  iapply revokeArM_of_res E T ar rq out har $$ H
 
 /-- **Not a revocation: nothing to carry, at any result.** -/
-theorem revokeArM_not_revokeW (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel)
+theorem revokeArM_not_revokeW (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : apply.IRRModel)
     (out : apply.ApplyOut) (h : apply.dispatchKind rq ≠ .leaseRevoke) :
-    ⊢ (⌜ar ≠ null⌝ -∗ revokeArM (GF := GF) E ar rq out) := by
+    ⊢ (⌜ar ≠ null⌝ -∗ revokeArM (GF := GF) E T ar rq out) := by
   iintro -
-  iapply revokeArM_not_revoke E ar rq out h
+  iapply revokeArM_not_revoke E T ar rq out h
 
 /-- **A revocation's answer, as `raftRequest` reports it** (`grantAnsM`'s pattern): for a request
 dispatched as a revocation, the answer `resp` without error (`apply.revokeAnswer` at `nil`); `True`
 otherwise. -/
-def revokeAnsM (E : apply.AEnv GF) (rq : apply.IRRModel) (resp : GoInterface) : IProp GF :=
-  if apply.dispatchKind rq = .leaseRevoke then apply.revokeAnswer E rq resp GoInterface.nil
+def revokeAnsM (E : apply.AEnv GF) (T : List w64) (rq : apply.IRRModel) (resp : GoInterface) : IProp GF :=
+  if apply.dispatchKind rq = .leaseRevoke then apply.revokeAnswer E rq T resp GoInterface.nil
   else iprop(True)
 
 /-- **A revocation's answer from its result**: a dispatched result without error carries it. -/
-theorem revokeAnsM_of_ar (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel) (o : apply.Outcome)
+theorem revokeAnsM_of_ar (E : apply.AEnv GF) (T : List w64) (ar : Loc) (rq : apply.IRRModel) (o : apply.Outcome)
     (skip : Bool) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result)
     (hve : v.Err' = GoInterface.nil) :
-    revokeArM (GF := GF) E ar rq (.dispatched o skip) ⊢ ar ↦□ v -∗ revokeAnsM E rq v.Resp' := by
+    revokeArM (GF := GF) E T ar rq (.dispatched o skip) ⊢ ar ↦□ v -∗ revokeAnsM E T rq v.Resp' := by
   unfold revokeArM revokeAnsM
   by_cases hk : apply.dispatchKind rq = .leaseRevoke
   · simp only [hk, ↓reduceIte]
@@ -3278,7 +3278,7 @@ def resultIsW (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRModel) (F : m
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ appliedWit γr y'.log ∗
       E.Nx y'.log ∗
       ⧖ (mvcc.logCh y'.log) ∗ ⌜mvcc.LogWf' y'.log ∧ y'.log.length + 3 ≤ 2 ^ 63⌝ ∗
-      grantArM E ar rq out ∗ revokeArM E ar rq out)
+      grantArM E ar rq out ∗ ∃ T : List w64, revokeArM E T ar rq out)
 
 /-- **The committed entry a result is of** (persistent; 2026-10-14, unit T1): an entry `e` at
 position `m` of a committed log `L`, normal, its data claimed under the id of `rq` (with some

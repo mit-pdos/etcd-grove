@@ -162,7 +162,7 @@ theorem apply.uberApplier.dispatch.wp_grant
         ⌜apply.dispatchStepCl cl c rq true log o ∧ apply.chainAfter rq true c c' ∧
           apply.kvFloorOk rq true F log o ∧ a' = a ∧ c' = c⌝ ∗
         (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗ apply.grantRes E rq o ar ∗
-        apply.revokeAnsR E rq ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq true log skip ar o }} := by
+        apply.revokeAnsR E rq T ar ∗ apply.resTrace ar ∗ apply.dispatchResult rq true log skip ar o }} := by
   wp_start as ⟨#HlgN, #Hlg, #Hwad, #Hw, Hres, Ha, #Hs, Hkv, #Hgp, HLt, HEv, #HGf, Hrv,
     Htt, HFS, #HSp, HRO, Hco, Hcl, Hlr, Hge⟩
   imod machineClockLb_min with #Hmclk
@@ -262,7 +262,7 @@ theorem apply.uberApplier.dispatch.wp_grant
           ⌜apply.dispatchStepCl cl c rq true log o ∧ apply.chainAfter rq true c c' ∧
             apply.kvFloorOk rq true F log o ∧ a' = GoInterface.ok ai ∧ c' = c⌝ ∗
           (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗
-          apply.grantRes E rq o «$r0_ptr» ∗ apply.revokeAnsR E rq «$r0_ptr» ∗
+          apply.grantRes E rq o «$r0_ptr» ∗ apply.revokeAnsR E rq T «$r0_ptr» ∗
           apply.resTrace «$r0_ptr» ∗ apply.dispatchResult rq true log skip «$r0_ptr» o))
     with [a r ar op «$r0» Hres Ha Hkv Htt Hco HLt HEv HRO Hrv Hcl Hlr Hge]
   · -- Range
@@ -387,7 +387,7 @@ theorem apply.uberApplier.dispatch.wp_grant
       iframe HlE
       ipureintro; exact Hst.2.1.mp
     isplitl []
-    · iapply (apply.revokeAnsR_not_revoke _ _ _ (by simp [hk]))
+    · iapply (apply.revokeAnsR_not_revoke _ _ _ _ (by simp [hk]))
     isplitl []
     · iapply apply.resTrace_of $$ H0; iapply apply.traceRes_null
     simp only [apply.dispatchResult, hk, apply.preV3Kind, _root_.or_true, ↓reduceIte]
@@ -407,7 +407,7 @@ theorem apply.uberApplier.dispatch.wp_grant
   -- (#81 F1) the reply lent to the warnings (`apply.warnLend_uber`), and back
   icases Hpost with ⟨Hqc, Hql, Hq1, Hq2, Hq3, Hq4, %a', %c', %o, Hq5, Hq6, Hq7, Hq8, Hq9, Hq10, Hq11, Hq12, Hq13,
     Hq14, Hq15, Hgr, Hrv, Hq16, Hdr⟩
-  icases apply.warnLend_uber hWL E rq log skip «$r0_ptr» o _ E.lm hok (by simp [hk]) $$ [$H0 $Hgr $Hrv $Hdr]
+  icases apply.warnLend_uber (T := T) hWL E rq log skip «$r0_ptr» o _ E.lm hok (by simp [hk]) $$ [$H0 $Hgr $Hrv $Hdr]
     with ⟨%Pw, HPw, #Hdw, Hbw⟩
   ihave #H0' := H0
   iStructNamed H0'

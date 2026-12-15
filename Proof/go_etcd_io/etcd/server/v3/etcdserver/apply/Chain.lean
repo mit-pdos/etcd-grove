@@ -2187,22 +2187,22 @@ def revokeRespIs (E : AEnv GF) (r : Loc) : IProp GF :=
     pbMsg etcdserverpb.LeaseRevokeResponse r [])
 
 /-- **A revocation's answer** (X6, the user's (a): the lease-grant plan's 2.6 mirrored): for a
-revocation, the response a `*pb.LeaseRevokeResponse`; without error, its header (`revokeRespIs`);
+revocation, the response a `*pb.LeaseRevokeResponse`; without error, its header (`revokeRespIs`) and membership in the pre-apply table `T`;
 (#81 R-W D7 extended, 2026-12-05, ledger of that date; F1) with an error, `nil` (a layer's rejection) or
 the same (the backend's reply on `ErrLeaseNotFound`, `backend.go`: `newHeader()` in both arms);
 `True` for a request with no revocation. -/
-def revokeAnswer (E : AEnv GF) (rq : IRRModel) (resp err : GoInterface) : IProp GF :=
+def revokeAnswer (E : AEnv GF) (rq : IRRModel) (T : List w64) (resp err : GoInterface) : IProp GF :=
   match rq.leaseRevoke with
-  | some _ => iprop(∃ r : Loc,
+  | some id => iprop(∃ r : Loc,
       ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty) #r⌝ ∗
-      ((⌜err = GoInterface.nil⌝ ∗ revokeRespIs E r) ∨
+      ((⌜err = GoInterface.nil ∧ id ∈ T⌝ ∗ revokeRespIs E r) ∨
         (⌜err ≠ GoInterface.nil⌝ ∗ (⌜r = null⌝ ∨ revokeRespIs E r))))
   | none => iprop(True)
 
 /-- A revocation's answer with an error and no response (a layer's rejection). -/
-theorem revokeAnswer_err (E : AEnv GF) (rq : IRRModel) (resp : Loc) (err : GoInterface)
+theorem revokeAnswer_err (E : AEnv GF) (rq : IRRModel) (T : List w64) (resp : Loc) (err : GoInterface)
     (h : err ≠ GoInterface.nil) (hr : resp = null := by rfl) :
-    ⊢ revokeAnswer (GF := GF) E rq
+    ⊢ revokeAnswer (GF := GF) E rq T
       (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty) #resp) err := by
   unfold revokeAnswer
   split
@@ -2838,7 +2838,7 @@ def revokeResAfter (E : AEnv GF) (rq : IRRModel) (T : List w64) (rs : RestM) (re
     (err : GoInterface) (o : Outcome) : IProp GF :=
   iprop(rdHeld E ∗ lease.lessorRevocable (mvccLeases E.γ) ∗
     ltHalf E (revokeIds rq true o T) ∗ E.RO (revokeRest T rq true o rs) ∗
-    revokeAnswer E rq
+    revokeAnswer E rq T
       (interface.mkOk (go.GoType.PointerType etcdserverpb.LeaseRevokeResponse.ty) #resp) err)
 
 /-- `LeaseRevoke(r)`'s precondition (the lease-revoke plan, R3, 2026-10-31): the request's, room

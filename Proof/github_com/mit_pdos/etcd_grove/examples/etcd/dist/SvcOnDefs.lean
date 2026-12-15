@@ -355,7 +355,7 @@ def etcdLeaseRevokeSpecVOn (Γ : DistView) (mid : w64) :
       ∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
       kvAu1G Γ.kv (kvOpStep (.leaseRevoke id))
         (writeGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrLeaseRevoke id) L₀) Q ∗
-      ∀ m : LeaseRevokeRespM, (∃ σ : KVState, Q σ) -∗
+      ∀ m : LeaseRevokeRespM, (∃ σ : KVState, ⌜id ∈ σ.leases.ids⌝ ∗ Q σ) -∗
         leaseCheckV (Γ.au mid) Γ.cl (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
         Φ m)
 
