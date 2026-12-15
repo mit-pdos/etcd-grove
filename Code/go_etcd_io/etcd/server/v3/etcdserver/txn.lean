@@ -20,6 +20,7 @@ public import Perennial.Code.fmt
 public import Perennial.Code.reflect
 public import Perennial.Code.strings
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.txn
 
 @[expose] public section
 
@@ -3794,6 +3795,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   compareKV_unfold : FuncUnfold compareKV [] compareKV.impl
   IsTxnSerializable_unfold : FuncUnfold IsTxnSerializable [] IsTxnSerializable.impl
   IsTxnReadonly_unfold : FuncUnfold IsTxnReadonly [] IsTxnReadonly.impl
+  WarnOfExpensiveRequest_unfold : FuncUnfold WarnOfExpensiveRequest [] WarnOfExpensiveRequest.impl
+  WarnOfFailedRequest_unfold : FuncUnfold WarnOfFailedRequest [] WarnOfFailedRequest.impl
   WarnOfExpensiveReadOnlyTxnRequest_unfold : FuncUnfold WarnOfExpensiveReadOnlyTxnRequest [] WarnOfExpensiveReadOnlyTxnRequest.impl
   WarnOfExpensiveReadOnlyRangeRequest_unfold : FuncUnfold WarnOfExpensiveReadOnlyRangeRequest [] WarnOfExpensiveReadOnlyRangeRequest.impl
   warnOfExpensiveGenericRequest_unfold : FuncUnfold warnOfExpensiveGenericRequest [] warnOfExpensiveGenericRequest.impl
@@ -3859,6 +3862,8 @@ attribute [instance] Assumptions.kvSort_instance
   Assumptions.compareKV_unfold
   Assumptions.IsTxnSerializable_unfold
   Assumptions.IsTxnReadonly_unfold
+  Assumptions.WarnOfExpensiveRequest_unfold
+  Assumptions.WarnOfFailedRequest_unfold
   Assumptions.WarnOfExpensiveReadOnlyTxnRequest_unfold
   Assumptions.WarnOfExpensiveReadOnlyRangeRequest_unfold
   Assumptions.warnOfExpensiveGenericRequest_unfold

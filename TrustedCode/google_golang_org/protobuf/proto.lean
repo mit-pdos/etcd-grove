@@ -109,6 +109,16 @@ program never reaches it. Not the Go body's blocking `select {}`, whose WP rule
 which a program could recover. -/
 def stuck.impl : val := internal.gomodel.Stuck.impl
 
+/-! (etcd-grove#94 N8, 2026-12-15, coordinator-E 7742572960) goose `trusted` (`Code/google_golang_org/protobuf/proto.toml`): not translated.
+Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no `GoLocalContext` and no
+`GoSemanticsFunctions`), to which the package's `Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold`). -/
+
+/-- `proto/equal.go:42` (protobuf-go v1.36.12) `func Equal(x, y Message) bool`: nil checks, identical pointers, else `protoreflect`'s field-by-field comparison (`internal/impl/equal.go`).
+
+**An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
+trust-boundary axiom `proto.EqualStatus.implOk`, which has a model witness `proto.EqualStatus.implOk_witness` (in the axiom's file). -/
+opaque Equal.impl : val
+
 end code
 end google_golang_org.protobuf.proto
 

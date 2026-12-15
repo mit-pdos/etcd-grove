@@ -13,3 +13,4 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline: this repository's axioms and `sorry`s the roots rest on, none.
 roots ^Paxos/Proof/github_com/xiang90/paxos/
+opaque Perennial.os.Getpagesize.impl

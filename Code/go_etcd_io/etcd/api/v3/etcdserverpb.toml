@@ -194,7 +194,12 @@ imports = ["!*", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/member
 # `AlarmType_name` (translated), else `strconv.Itoa`, as protobuf-go's `EnumStringOf` (the model's
 # docstring says why that is Go's); until then names-only, the trust-boundary axiom
 # `etcdserverpb.AlarmType.String.wp_proof`
-trusted = ["init.0", "init.1", "init.2", "AlarmType.String"]
+# (etcd-grove#94 N8, 2026-12-15) `RangeRequest.String` trusted: an `opaque` body (TrustedCode/go_etcd_io/etcd/api/v3/etcdserverpb.lean), the same
+# in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
+# it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
+# (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
+trusted = ["init.0", "init.1", "init.2", "AlarmType.String",
+  "RangeRequest.String"]
 translate_types = true
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---

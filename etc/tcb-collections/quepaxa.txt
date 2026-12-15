@@ -44,18 +44,18 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_in
 axiom Perennial.gopkg_in.yaml_v2.wp_initialize' 17216378805840172447
 axiom Perennial.math.rand.Seed.wp_proof 3857692694534935532
 axiom Perennial.raxos.hyp.fmt.Println.wp_proof 9795911993253645586
-axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 3565913611539318645
-axiom Perennial.raxos.msg.pbDecideResponseT_repReg 9078970730625284080
-axiom Perennial.raxos.msg.pbDecisionsT_reqReg 16317053877191918953
-axiom Perennial.raxos.msg.pbEmptyT_repReg 9754534741497244032
-axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 15752369799192417882
-axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 15510700370124537186
-axiom grpc.ClientConn.Invoke.wp_proof 16013802326384825416
-axiom grpc.Server.Serve.wp_proof 15495838787496027887
+axiom Perennial.raxos.msg.pbDecideRequestT_reqReg 6856606323476984802
+axiom Perennial.raxos.msg.pbDecideResponseT_repReg 1257728418304339091
+axiom Perennial.raxos.msg.pbDecisionsT_reqReg 9768864169911528654
+axiom Perennial.raxos.msg.pbEmptyT_repReg 10021684528964532315
+axiom Perennial.raxos.msg.pbProposerMessageT_reqReg 10055094000507022425
+axiom Perennial.raxos.msg.pbRecorderResponseT_repReg 9672289457270054253
+axiom grpc.ClientConn.Invoke.wp_proof 10590388935242515631
+axiom grpc.Server.Serve.wp_proof 15991655334184641156
 axiom grpcCliPI_preface 15721766298388072309
 axiom grpcProtoCodec 16319175714384247652
 axiom grpcSrvAtLis 1169965414712807519
-axiom proto.EqualStatus.wp_proof 7395344603139587556
+axiom proto.EqualStatus.implOk 13929481792075741485
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom sync.Map.Delete.wp_proof 6050241006880751778
 axiom sync.Map.Load.wp_proof 11692526281147338517
@@ -72,6 +72,8 @@ opaque Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp.in
 opaque Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp.init
+opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
+opaque Perennial.os.Getpagesize.impl
 opaque Perennial.raxos.msg.clientMI
 opaque Perennial.raxos.msg.replicaMI
 opaque grpcCliPI

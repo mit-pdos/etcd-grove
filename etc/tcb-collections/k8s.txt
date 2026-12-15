@@ -14,8 +14,8 @@ axiom WithRequireLeader.wp_proof 3829187328738195188
 axiom audit.GetAuditIDTruncated.wp_proof 1331520467008134565
 axiom conversion.EnforcePtr.wp_proof 14268421783568413215
 axiom encoding.json.Marshal.wp_proof 13408079105879221414
-axiom grpc.ClientConn.Invoke.wp_proof 16013802326384825416
-axiom grpc.WithKeepaliveParams.wp_proof 14488431120724895702
+axiom grpc.ClientConn.Invoke.wp_proof 10590388935242515631
+axiom grpc.WithKeepaliveParams.wp_proof 10630191349615449665
 axiom klog.Errorf.wp_proof 8233753932634104155
 axiom klog.Verbose.InfoS.wp_proof 18358308893627051670
 axiom klog.Verbose.Infof.wp_proof 15322362208023033423
@@ -37,9 +37,9 @@ axiom pbPutRequestT_reg 15458087354548748996
 axiom pbPutResponseT_reg 15615434814767575098
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 17903387546231624408
-axiom pbTxnRequestT_reg 3227040675853192779
-axiom pbTxnResponseT_reg 16890411574112037861
-axiom proto.EqualStatus.wp_proof 7395344603139587556
+axiom pbTxnRequestT_reg 6815073285605106437
+axiom pbTxnResponseT_reg 3612508416570161967
+axiom proto.EqualStatus.implOk 13929481792075741485
 axiom rand.Float64.wp_proof 770583207606792883
 axiom reflect.New.wp_proof 7062919505785877656
 axiom reflect.Value.Addr.wp_proof 5499103833197277998
@@ -55,6 +55,7 @@ axiom tracing.Start.wp_proof 3541469454388174051
 axiom wait.Jitter.wp_proof 3651215074107232939
 axiom withVersion.wp_proof 2588678736943414531
 opaque Perennial.encoding.json.tokJson
+opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
@@ -67,9 +68,20 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
+opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl
+opaque Perennial.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest.impl
+opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
+opaque Perennial.go_uber_org.zap.Stack.impl
+opaque Perennial.golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
 opaque Perennial.net.http.Client.Do.impl
@@ -86,6 +98,7 @@ opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
+opaque Perennial.os.Getpagesize.impl
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

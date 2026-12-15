@@ -49,6 +49,7 @@ public import Code.go_etcd_io.etcd.client.pkg.v3.verify
 public import Code.go_etcd_io.etcd.client.v3
 public import Code.go_etcd_io.etcd.pkg.v3.traceutil
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc
 
 @[expose] public section
 
@@ -9157,6 +9158,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   newHealthNotifier_unfold : FuncUnfold newHealthNotifier [] newHealthNotifier.impl
   newUnaryInterceptor_unfold : FuncUnfold newUnaryInterceptor [] newUnaryInterceptor.impl
   newLogUnaryInterceptor_unfold : FuncUnfold newLogUnaryInterceptor [] newLogUnaryInterceptor.impl
+  logUnaryRequestStats_unfold : FuncUnfold logUnaryRequestStats [] logUnaryRequestStats.impl
   newStreamInterceptor_unfold : FuncUnfold newStreamInterceptor [] newStreamInterceptor.impl
   newCancellableContext_unfold : FuncUnfold newCancellableContext [] newCancellableContext.impl
   monitorLeader_unfold : FuncUnfold monitorLeader [] monitorLeader.impl
@@ -9272,6 +9274,7 @@ attribute [instance] Assumptions.AuthServer_instance
   Assumptions.newHealthNotifier_unfold
   Assumptions.newUnaryInterceptor_unfold
   Assumptions.newLogUnaryInterceptor_unfold
+  Assumptions.logUnaryRequestStats_unfold
   Assumptions.newStreamInterceptor_unfold
   Assumptions.newCancellableContext_unfold
   Assumptions.monitorLeader_unfold

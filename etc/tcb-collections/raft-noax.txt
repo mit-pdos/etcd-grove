@@ -11,3 +11,4 @@
 # each declared in a generated `Code` module).
 # (2026-11-24) Raft's own linked results in the part (its Link.lean; kvraft_robust's raft is the part's).
 roots ^RaftNoAx/Proof/go_etcd_io/raft/v3/Link\.lean$
+opaque Perennial.os.Getpagesize.impl

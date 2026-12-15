@@ -51,5 +51,10 @@ imports = ["!*", "go.uber.org/zap/zapcore",
   # (zap-z1) what `Logger.check`'s caller and stack annotation name (no proof reaches them)
   "go.uber.org/zap/internal/stacktrace", "go.uber.org/zap/internal/bufferpool", "go.uber.org/zap/buffer"]
 
+# (etcd-grove#94 N8, 2026-12-15) `Stack` trusted: an `opaque` body (TrustedCode/go_uber_org/zap.lean), the same
+# in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
+# it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
+# (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
+trusted = ["Stack"]
 # translate the definitions of all type declarations goose supports
 translate_types = true

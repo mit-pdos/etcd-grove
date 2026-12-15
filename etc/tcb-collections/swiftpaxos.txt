@@ -24,11 +24,12 @@ axiom Perennial.encoding.gob.wireBytes_exists 15751669672236007030
 axiom Perennial.encoding.gob.wireBytes_peel 11150195397310190538
 axiom Perennial.encoding.gob.wireFits_of 16356678360700595919
 axiom Perennial.encoding.gob.wp_initialize' 16040096397435865450
-axiom Perennial.net.http.wp_init_first 16999961806531322471
-axiom Perennial.net.http.wp_initialize' 12658710720025810752
+axiom Perennial.net.http.wp_init_first 6965462029495823329
+axiom Perennial.net.http.wp_initialize' 12073934842046297946
 axiom Perennial.os.signal.Notify.wp_proofUsr1Sigs 10658553347433666158
 opaque Perennial.encoding.gob.decoderTok
 opaque Perennial.encoding.gob.encoderTok
 opaque Perennial.encoding.gob.wireBytes
 opaque Perennial.encoding.gob.wireFits
 opaque Perennial.net.http.godebugHttpmuxgo121
+opaque Perennial.os.Getpagesize.impl

@@ -15,8 +15,9 @@
 # (Net/Proof/net/http/InitFirst.lean, L2 step 6), the ServeMux's dispatch, http.Serve over a user handler and
 # ReadResponse on a stream of answers (phase 7's S5).
 roots ^Net/Proof/github_com/mit_pdos/etcd_grove/examples/net/httpdriver/TopLevelRobustness\.lean$
-axiom Perennial.net.http.ReadResponse.wp_proof_resp 10328634311771379088
-axiom Perennial.net.http.Serve.wp_proof 7532124734231782964
-axiom Perennial.net.http.ServeMux.ServeHTTP.wp_proof 14329139235493864860
-axiom Perennial.net.http.wp_init_first 16999961806531322471
+axiom Perennial.net.http.ReadResponse.wp_proof_resp 12522292465220377182
+axiom Perennial.net.http.Serve.wp_proof 10762638361641737818
+axiom Perennial.net.http.ServeMux.ServeHTTP.wp_proof 5628982392894608558
+axiom Perennial.net.http.wp_init_first 6965462029495823329
 opaque Perennial.net.http.godebugHttpmuxgo121
+opaque Perennial.os.Getpagesize.impl

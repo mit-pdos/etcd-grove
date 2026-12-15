@@ -12,5 +12,6 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Hraft/Proof/github_com/hashicorp/raft/examples/antithesis/TopLevelRobustness\.lean$
-axiom Perennial.net.http.wp_initialize' 12658710720025810752
+axiom Perennial.net.http.wp_initialize' 12073934842046297946
 opaque Perennial.net.http.godebugHttpmuxgo121
+opaque Perennial.os.Getpagesize.impl

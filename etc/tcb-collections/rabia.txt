@@ -22,11 +22,11 @@ axiom Perennial.github_com.gogo.protobuf.proto.RegisterEnum.wp_proofMsgType 5891
 axiom Perennial.github_com.gogo.protobuf.proto.RegisterFile.wp_proof 13289445413486992562
 axiom Perennial.github_com.gogo.protobuf.proto.RegisterType.wp_proof 1134900655066746315
 axiom Perennial.github_com.gogo.protobuf.proto.wp_initialize' 8975049222629774233
-axiom Perennial.github_com.rs.zerolog.Event.Bool.wp_proof 10957279409460905828
-axiom Perennial.github_com.rs.zerolog.Event.Float64.wp_proof 7451110078380097640
-axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof 15564688218872963605
-axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof 15768440413656773096
-axiom Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof 5546251973064343821
+axiom Perennial.github_com.rs.zerolog.Event.Bool.wp_proof 301114969214894646
+axiom Perennial.github_com.rs.zerolog.Event.Float64.wp_proof 5293664395537278178
+axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof 8897577332009445611
+axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof 2516844965185932626
+axiom Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof 2846075462858640107
 axiom Perennial.os.signal.Notify.wp_proofQuietSigs 7636812126118280910
 axiom Perennial.runtime.init_0_implOk 12988533992991919253
 axiom Perennial.runtime.init_1_implOk 2199744767097696870
@@ -37,3 +37,4 @@ axiom Perennial.runtime.init_5_implOk 5373674988745054825
 axiom Perennial.runtime.init_6_implOk 706120392563945126
 axiom Perennial.runtime.init_7_implOk 16742976902888979974
 axiom Perennial.runtime.init_8_implOk 6263247269750456361
+opaque Perennial.os.Getpagesize.impl
