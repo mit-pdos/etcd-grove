@@ -38,7 +38,7 @@ it (`init.«0»_unfold : FuncUnfold init.«0» [] init.«0».impl`), and the one
 trust-boundary axiom `init_0_implOk` (`Proof/k8s_io/apiserver/pkg/features/Init.lean`): given the
 `*featureGate` `DefaultMutableFeatureGate` holds, it returns, and that gate then meets `featureGateOk`.
 Until 2026-12-15 the init was names-only and the axiom `init_0_ok` was about `@! init.«0»` and any gate. -/
-opaque init.«0».impl : val
+opaque init.«0».impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

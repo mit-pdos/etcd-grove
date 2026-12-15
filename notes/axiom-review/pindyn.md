@@ -12,7 +12,35 @@ entry to a panicking body refutes the axiom. The fixes in this batch:
   argument spec fixes the type, supplied by the producer;
 - **witnesses** (change 3) where the axiom is over an `opaque` and its post is concrete.
 
-The per-package sections below list each axiom with its measured rows. (Filled in after the build.)
+Each helper's notes give the per-axiom detail (Go evidence file:line, the exact statement change, callers adjusted):
+`pindyn-ctx1.md` (contexts), `pindyn-err.md` (errors and producers), `pindyn-prod.md` (featureGate, producers),
+`pindyn-net.md` (the Net part's server), `pindyn-boot.md` (bootstrap), `pindyn-grpc.md` (grpc, otelgrpc).
+`WithRequireLeader`/`withVersion` (pinned to `*context.valueCtx`, commit `d6e0a6b957c`) land with N6's conversion
+(`pinN6-clientv3.md`, the ledger entry there). Every change strengthens a post or a definition its producers already
+establish; no precondition a caller must meet got stronger except `init_0_implOk`'s (which claims less), and no
+top-level statement changed.
+
+| package | axiom | change | pinned type(s) (Go) |
+|---|---|---|---|
+| context | `context.WithValue.wp_proof` | post `c'.ty = ptr valueCtx` | go1.27.3 `context.go:738` |
+| context | `context.WithCancelValCtx.wp_proof` | post `ctx'.ty = ptr cancelCtx` | `context.go:241-243,274-281` |
+| v3rpc | `v3rpc.wp_WithTimeout_weak` | post `ptr timerCtx ∨ ptr cancelCtx` | `context.go:637-648,657` |
+| client/v3 | `WithRequireLeader`, `withVersion` | post `ptr valueCtx` (+ `WithCancel`'s `ptr cancelCtx`) | `client/v3/ctx.go:28-51`, grpc `metadata.go:243-245` |
+| fmt | `fmt.ErrorfStrs.wp_proof` | post `ptr errorString ∨ ptr wrapError ∨ ptr wrapErrors` | `fmt/errors.go:31-64` |
+| bcrypt | `bcrypt.GenerateFromPassword.wp_proof` | `ptr errors.errorString`; takes `bcrypt.Assumptions` | x/crypto v0.57.0 `bcrypt.go:87,97` |
+| io | `io.MultiReader.wp_proof` | returns `mkOk (ptr multiReader) #l` | `io/multi.go:73-77` |
+| storage | `storage.NewBackendQuota.wp_proof` | `ptr passthroughQuota ∨ ptr BackendQuota` | `server/storage/quota.go:86,102,123` |
+| etcdserverpb | `NewLoggableTxnRequest.wp_proof` | returns `mkOk (ptr txnRequestStringer) #p` | `raft_internal_stringer.go:81-83` |
+| probing | `probing.NewProber.wp_proof` | returns `mkOk (ptr prober) #l` | probing `prober.go:31-39` |
+| util/feature | `DefaultMutableFeatureGate_init` (generated) | post `g.ty = ptr featureGate` (+ witness) | component-base `feature_gate.go:331-355` |
+| features | `features.init_0_ok` → `init_0_implOk` | opaque `init.«0».impl`; pre takes the equation; `featureGate.Enabled`/`Set` trusted opaques | |
+| net/http (Net part) | `net.http.Serve.wp_proof`, `ServeMux.ServeHTTP.wp_proof` | handler argument: `w.ty = ptr response`, body `ptr body ∨ noBody ∨ ptr expectContinueReader`; `body.Read` etc. translated | go1.27.3 `server.go:1105,2129-2157,3427`, `transfer.go:574-589` |
+| net/http (Net part) | `net.http.ReadResponse.wp_proof_resp` | body `ptr body ∨ noBody` | `response.go:203`, `transfer.go:574-589` |
+| etcdserver | `bootstrap.wp_proof{One,Restart,Unserved,_dist}` | `isMetaBackend`: receiver `ptr backend.backend`, `ReadTx` returns `ptr readTx`; `transport.peerRtOk` exposes `ptr http.Transport` | `bootstrap.go:326,341,557`, `backend.go:127,192,218`, `read_tx.go:78,130` |
+| grpc | `ClientConn.{Invoke,NewStream,Close}` | `grpcResolverCCOk`: `ptr ccResolverWrapper`; Invoke errors `ptr status.Error ∨ ptr errorString`; NewStream stream `ptr clientStream` | grpc-go v1.84.0 `resolver_wrapper.go:89`, `call.go:69-97`, `stream.go:465`; `models/grpc` |
+| otelgrpc | `otelgrpc.NewServerHandler.wp_proof` | returns `mkOk (ptr serverHandler) #l` | otelgrpc v0.71.0 `stats_handler.go:55,91` |
+
+Measured rows (gate changes 1–3 merged): see "Measured" below.
 
 ## The `net/http`-boundary axioms, under option (a)
 

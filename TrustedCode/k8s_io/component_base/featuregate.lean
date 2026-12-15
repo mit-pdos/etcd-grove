@@ -38,7 +38,7 @@ the language, the same in every `go.Semantics` instance. Goose's `Assumptions` p
 `featureGateOk` (`Proof/k8s_io/apiserver/pkg/util/feature/Gate.lean`), which the trust-boundary axiom
 `k8s_io.apiserver.pkg.features.init_0_implOk` (`Proof/k8s_io/apiserver/pkg/features/Init.lean`) gives
 of the `*featureGate` `DefaultMutableFeatureGate` holds. -/
-opaque featureGate.Enabled.impl : val
+opaque featureGate.Enabled.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `(*featureGate).Set` (`feature_gate.go:361-363`, component-base `cd2c1afd246a`):
 
@@ -53,7 +53,7 @@ Not translated (`SetWithLogger`'s parse, `SetFromMapWithLogger`'s checks under t
 **An `opaque` body, not a model**, as `featureGate.Enabled.impl`: the method table is pinned to it
 (`featureGate.TypeAssumptions.ptr_Set_unfold`), and the one claim made about it is `featureGateOk`'s,
 given by the axiom `k8s_io.apiserver.pkg.features.init_0_implOk`. -/
-opaque featureGate.Set.impl : val
+opaque featureGate.Set.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end
