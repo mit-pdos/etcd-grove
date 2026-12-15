@@ -454,10 +454,7 @@ theorem EtcdServer.Compact.wp_proof
       isplitr
       · iapply primaryStamp_other _ _ (by simp [apply.dispatchKind, irrCompaction, apply.irrEmpty])
       isplitl
-      · iexists _
-        isplitr
-        · iapply grantConv_refl
-        iintro %hm
+      · iintro %hm
         iunfold reqPropOkOn
         iright; iright; iright; iright
         isplitr
@@ -468,6 +465,7 @@ theorem EtcdServer.Compact.wp_proof
         · ipureintro; rfl
         iexact Hreach
       ipureintro; exact hka
+  ihave Hprop := reqPropOkMC_intro _ _ _ _ _ _ $$ Hprop
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HcF00
   ihave #HcF0 : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HcF00

@@ -319,7 +319,8 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
         $$ [Hlt Hrd Hc Header Hgo Hdo Hau] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
       isplitl [Hgo Hdo Hau]
-      · iunfold reqPropOkM
+      · iapply reqPropOkMC_intro
+        iunfold reqPropOkM
         try dsimp only
         isplitr
         · iapply primaryStamp_other _ _ (by rw [Hgk.1]; decide)
@@ -450,7 +451,7 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
         $$ [Hlt Hrd Hc Header Hgo Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
       isplitl [Hgo Hperm]
-      · iapply reqPropOkM_conv true ρ.raft ρ.kv _ Gc
+      · iapply reqPropOkMC_of_conv _ ρ.raft ρ.kv _ Gc
         iframe HGc
         iapply leaseGrantPermit_reqPropOk ρ.raft ρ.kv Gc Gc i ttl Q γc γg ((oτ0.getD 0 : Nat) : Rat)
           (fun _ => BIBase.Entails.rfl) Hgp

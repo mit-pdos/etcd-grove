@@ -250,6 +250,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   · iframe # Hltr HRD Hc Hctx Hlib Htk Hspan Hst
     isplitl [Hev]
     · rw [hoff]
+      iapply reqPropOkMC_intro
       iunfold reqPropOkM
       try dsimp only
       isplitr

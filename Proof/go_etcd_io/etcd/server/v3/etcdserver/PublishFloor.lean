@@ -82,14 +82,14 @@ relative to a previously acquired requested-log bound. -/
 def reqPropOkPublish (on : Bool) (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq : apply.IRRModel)
     (Qh : apply.HeaderModel → List EntryModel → IProp GF) : IProp GF :=
-  iprop(∃ H : List EntryModel, srvReqLogLb γ H ∗ reqPropOkM on γ γk Gb rq (fun _ _ => iprop(True)) ∗
+  iprop(∃ H : List EntryModel, srvReqLogLb γ H ∗ reqPropOkMC on γ γk Gb rq (fun _ _ => iprop(True)) ∗
     ⌜Qh = fun _ L => iprop(⌜publishFloor H L⌝)⌝)
 
 /-- Use the publishing row only on the readiness path. -/
 def reqPropOkFor (floor : Bool) (on : Bool) (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq : apply.IRRModel)
     (Qh : apply.HeaderModel → List EntryModel → IProp GF) : IProp GF :=
-  bif floor then reqPropOkPublish on γ γk Gb rq Qh else reqPropOkM on γ γk Gb rq Qh
+  bif floor then reqPropOkPublish on γ γk Gb rq Qh else reqPropOkMC on γ γk Gb rq Qh
 
 theorem kv_prop_au_for (floor on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     (Gb : apply.HeaderModel → IProp GF) (rq rq' : apply.IRRModel) (hm : apply.HeaderModel)
