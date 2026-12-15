@@ -167,7 +167,7 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
   ihave %hNew := srvPrI_ne_true (GF := GF) γr γr.raft.raft.boot.length (futPhys π0 d'.γB).ls
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hlp hk Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh
-    (iff_of_false hNew hOld) $$ []
+    (iff_of_false hNew hOld) true (fun h => (hNew h).elim) $$ []
   · iframe Hsrv Hclf HCI' HhkS HhkAt' HbhF' Hlpf Hlinv Hlcfg Hmtc
     iExactEq Hlock; rfl
   ihave #HsrvA := Hsrv
@@ -189,15 +189,16 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
   icases HalA with ⟨%hann, -⟩
   ihave #HalPkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
   · iPkgInit
-  ihave #Hbo' := snap_backendOptsOk (γL := γL) (Ch := Chan α ρ.lw) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
+  ihave #Hbo' := snap_backendOptsOk (γL := γL) (secured := true) (Ch := Chan α ρ.lw) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hMID hLead hTerm hFS hCIg
     s γ ci TM E ρ γr π0 d'.γB d.P d' (mvcc.api.mvccW d'.gx) g opts' lg al ast lp cl rfl hgnn
     (by rw [hP']; exact hlp) (by rw [hP']; exact ⟨hmbd, hclb⟩)
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ PrNew TMn hfix5
-    Lk (crMoveK α ρ.lw γr γr.raft.raft.boot.length γil) (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) CIP HkS TMo TMoh $$ []
+    Lk (crMoveK α ρ.lw γr γr.raft.raft.boot.length γil) (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) CIP HkS TMo TMoh
+    (fun h => (hNew h).elim) $$ []
   · iframe #
     iapply snap_isAlarmStoreNoRW hAG al hann $$ [$HalPkg $HisAl]
   ihave #Hlp' : srvLpCtx s ρ.kv (snapγ γ π0 d'.γB) ci γr.raft.raft.cl
-      (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) $$ []
+      (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew true) $$ []
   · ihave #Hs4 := Hsrv'
     iunfold isServerM at Hs4
     icases Hs4 with ⟨-, -, -, ⟨%v4, Hf4⟩, #Hatm4, -⟩
@@ -243,7 +244,7 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
     iframe HEv
     ipureintro; exact hUok
   ihave HRest := snap_srvRest (γL := γL) E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))) ci g d'.γB d' γr al ast lp
-    cl _ memI A' rfl f hbkG hmem hcatch hf PrNew
+    cl _ memI A' rfl f hbkG hmem hcatch hf PrNew true
     $$ [Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HEv]
   · iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv
   have hA3 : claimOfP d.P D = srvClaimM γr A' := by
@@ -251,7 +252,7 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
   ihave HckN : dghostVar (GF := GF) π0.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A') $$ [HckN]
   · rw [← hA3]; iexact HckN
   ihave HRest : srvRestM (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))
-      ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) γr k0 A' $$ [HRest Hclh HckN HokN Hle]
+      ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew true) γr k0 A' $$ [HRest Hclh HckN HokN Hle]
   · iunfold srvRestM
     iframe HRest
     iapply (apply.claimHalf_split _ _).2
@@ -279,13 +280,13 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
   imodintro
   iunfold srvSnapAppliedCrash
   iexists snapγ γ π0 d'.γB, (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))),
-    snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew,
+    snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew true,
     (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
       #d'.be : GoInterface),
     snapSt (snapγ γ π0 d'.γB) sv.Metadata'.Index', d', x', spc, L, isN, J'
   isplitr
   · ipureintro
-    refine ⟨by apply snapE_beSucc, rfl, hP', rfl, snapSt_loopOk γ π0 d'.γB _ _ hm0,
+    refine ⟨by apply snapE_beSucc, rfl, hP', ⟨true, rfl, fun h => (hNew (congrFun h d')).elim⟩, snapSt_loopOk γ π0 d'.γB _ _ hm0,
       snapSt_ciEff γ π0 d'.γB _ _ hm0, Hx'.1, Hx'.2.2, Hx'.2.1, hcov, rfl⟩
   iunfold epConfState
   simp only [snapE_authMode]
@@ -407,7 +408,7 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     (hp : uint.Z st.p ≤ uint.Z sv.Metadata'.Index')
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A : List EntryModel)
     (r0 : apply.RestM)
-    (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
+    (hRO : srvRestShape E d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
     (A' : List EntryModel) (u : Bool)
     (hxA : x.log = kvModel γr.kv A ∧ x.crev = crevOf γr.kv A)
     (hst : imageStOk (kvModel γr.kv A') (crevOf γr.kv A'))
@@ -456,7 +457,6 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     (rt : w64) (hrt : rt ≠ W64 0)
     (hc0 : γr.kv.c0 = W64 0) (hch : γr.kv.ch0 = apply.alarmChain true false false)
     (hlog0 : γr.kv.log0 = [[], []])
-    (hopen : incomingStorageOpenOk (GF := etcdDistGF) γr γr.raft.raft.boot.length)
     (reg : GName) (hr : γr.raft.raft = { (memberDataNU cn dep bl i).γ with reg := reg })
     (hγ : γ = δ.withPh γ.ph),
     let S := memberPinStore cn dep bl i L γd γf owner δ ic p
@@ -541,7 +541,7 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     hdbo hsop hP hmmap hdd tI hmeta st b hle hp al ast lp cl x A r0 hRO A' u hxA hst hnl hbr hlp γp stp
     i0 J hSdd hCb hHn hnf halarm halbi hmbP hmemb memI himg hurl hmsz hvoters γn t c rs dir ps idm
     hdir hdok hps hlid msi cs0 fg quota wad hbuq hAA' hiA hcl hA' hcatch hleaseI hpre0 hstart hlmk hany
-    hauthI γnc γw q hns rt hrt hc0 hch hlog0 hopen reg hr hγ S Lk CIP HkS IrIn QIn TMn TMnh Chan be
+    hauthI γnc γw q hns rt hrt hc0 hch hlog0 reg hr hγ S Lk CIP HkS IrIn QIn TMn TMnh Chan be
   iintro %Φ Hpre HΦ
   icases Hpre with ⟨#Hpkg, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, Htk, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, HSH, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, #HAlb, #Hlinv, #Hlpf, #Hlrev, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, Hboot, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HauR, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn⟩
   iunfold srvRestRpM at HRS
@@ -721,7 +721,7 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst hlive hNMB hmemb hClose hCRec memI himg hA'.2 hurl
     hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad
     hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt _ hcl rfl (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) TMo TMoh
-    hc0 hch hlog0 hopen hgate reg hr hγ hCb hHn)
+    hc0 hch hlog0 hgate reg hr hγ hCb hHn)
     $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
   · iframe #
     iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR

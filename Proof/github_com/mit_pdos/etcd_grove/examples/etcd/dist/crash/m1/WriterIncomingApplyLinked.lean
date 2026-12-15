@@ -112,7 +112,7 @@ theorem incomingApplyKV (Hp : mvcc.api.persistent.law (GF := GF))
     let α := snapγ γ π d.γB
     let T := TM α.ph d.γB P iprop(True) (fun _ => iprop(True))
     let E' := snapE E α T ci d g d.γB al ast lp cl d.be
-      (membership.memUrls (memBoot γr.raft.raft.boot)) γL Pr
+      (membership.memUrls (memBoot γr.raft.raft.boot)) γL Pr true
     let C := {srvApi.srvChan (GF := GF) α ρ.lw with loan := true}
     let C₀ := {srvApi.srvChan (GF := GF) γ ρ.lw with loan := true}
     let log := kvModel γr.kv A
@@ -145,13 +145,13 @@ theorem incomingApplyKV (Hp : mvcc.api.persistent.law (GF := GF))
     Hlt,Hrd,HRD,Hbe,Hg,#Hro,Hpool,Hrt,Hlv,Hread,Hub,Hreturn,Htimer,Hrev,#Hw,#Hwok,HRD0⟩
   ihave ⟨#Hup,Hown⟩ := Hnew $$ %E' %ρ.kv %α %ci %γr.raft.raft.cl Hopts Hlp
   ihave Hauth := kvAuthM_snap_at (Ch := C₀) (γL := γL) C s γ ci E π P d g up opts al ast lp cl ua γr A
-    hany hon hopts Pr TM $$ [$Hup $Hast $Hle $Hauth]
+    hany hon hopts Pr TM true $$ [$Hup $Hast $Hle $Hauth]
   imod incomingShareGuarded Hp p hSnap s E' ρ.lw d (batchLockInv α T) rfl
     $$ [Hmv Hbe Hg Hpool Hrt Hlv Hread Hub Hreturn Htimer] with ⟨Hmv,-,HB⟩
   · simp only [E',snapE_γ,snapE_γbe,snapE_γlv]
     iframe Hmv Hbe Hg Hro Hpool Hrt Hlv Hread Hub Hreturn Htimer
   iapply snap_applyKV_at (γL := γL) (γA := α) (lw := ρ.lw) B C s γ ci E ρ γr π P d g up opts
-    w RD al ast lp cl x A L (kvAuth γr.kv A) hxl hnl hEw Pr TM
+    w RD al ast lp cl x A L (kvAuth γr.kv A) hxl hnl hEw Pr TM true
   iframe Hup Hown Hua Hst Hwt HmO Htok HB Hhk Hlo Hlr Hrv Hlt Hrd HRD Hrev Hauth Hw Hwok HRD0
   isplitl [Hcmp]; · iExactEq Hcmp; rfl
   iExactEq Hmv; rfl

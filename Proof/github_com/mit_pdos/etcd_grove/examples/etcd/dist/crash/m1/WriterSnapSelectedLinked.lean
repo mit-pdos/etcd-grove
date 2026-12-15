@@ -100,7 +100,6 @@ theorem applyAll_snapSelected (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v
   let Hk := crHookAt (GF := etcdDistGF) (incomingTrip fresh ρ.lw) (1 : Qp).half.half
   imod isServerM_selCr_stage s γ ci TM E ρ γr γil k0 (fun _ => iprop(True)) Pr CIP
     (hookWithNames δ Hk) To Th $$ Hsrv with %hs
-  have hlg : γr.kv.lg = false := by simp [KVNames.lg, show γr.kv.lm = .none from hs]
   rw [selCrLink_on γil γr k0 ρ.lw hs]
   let Lk := crLink (GF := etcdDistGF) γr ρ.lw γr.raft.raft.boot.length γil
   icases (isServerM_withNames δ s γ ci TM E ρ γr (fun _ => iprop(True)) Lk Pr CIP Hk To Th).1
@@ -130,7 +129,7 @@ theorem applyAll_snapSelected (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v
     mvcc.api.mvccApi_mvccImage_snapshot_law_holds mvcc.api.mvccApi_mvccBackend_excl_law_holds
     storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_SetRaftTerm Mpin hLA hHn To Th
     s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n sa ag r0 rtm
-    hlg reg hrPin hγPin hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
+    reg hrPin hγPin hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
   iapply hwp $$ [Hpkg Hrtm Hsrv0 Hsa Hnid Hes Hesl Hsnf Hsnv Hcert Hncf Hnc2 Hnr0 Hracf Hracc Hrtf
     HreplayField Hrt Hmerge Hcursor HbootField Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk Hbr HKV Hao
     Hlog HW HWA Hka HRS HAR Hkv HwalT Hso Hraise HRtC]

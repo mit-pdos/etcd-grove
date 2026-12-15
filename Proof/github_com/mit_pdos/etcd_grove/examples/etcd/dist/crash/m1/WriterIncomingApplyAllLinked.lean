@@ -162,7 +162,6 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
     (γnc : NotifyNames) (w : Nat) (nid : w64) (nk : GName) (q : Qp) (γn : RNNames etcdDistGF) (rt : w64) (n : Nat)
     (sa : auth.AuthState)
     (g : w64) (r0 : apply.RestM) (rtm : w64)
-    (hlg : γr.kv.lg = false)
     (reg : GName) (hrPin : γr.raft.raft = { (memberDataNU cn dep bl i).γ with reg := reg })
     (hγPin : γ = δ.withPh γ.ph),
     Mpin.Mem s γr nid γn.commit0 →
@@ -254,7 +253,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
     hClose hCRec hRAP hAP hMID hMembers hNUA hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hLead hTerm hFS hAG hRec
     hTODO hAE hBk hV hSINC hMsgGT hCM hSMS hGTo hRSn hImg hx hOnPlain hSRT Mpin hLA hHn TMo TMoh
   intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
-    sa ag r0 rtm hlg reg hrPin hγPin hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
+    sa ag r0 rtm reg hrPin hγPin hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
     links prsW qo CIPc HkS IrIn QIn TMt TMht Chan row
   have hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
     exact incomingCIP_srvCIP fresh gBoot ρ.lw
@@ -442,7 +441,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
       (by rw [hM]; exact ⟨⟨halbi.2.1, halbi.2.2.1, halbi.2.2.2⟩, Hif.hauthI,
         by have := Hif.len; omega⟩)
       γnc γn q hns (rtMax rtm rt) hrtP hc0 hch hlog0
-      (fun ls => srvPrI_rbUpdAll_noGrant γr _ ls (by rw [hraft]) hlg) reg hrPin hγPin
+      reg hrPin hγPin
   ihave #HsrvG := Hsrv
   iunfold isServerM at HsrvG
   icases HsrvG with ⟨-, #HsciG, -, -⟩

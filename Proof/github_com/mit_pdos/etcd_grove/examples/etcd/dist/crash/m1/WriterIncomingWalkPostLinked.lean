@@ -86,7 +86,7 @@ def incomingWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) 
     (∃ rd : GoFunc, lease.rdOwn (mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     apply.envAus E (C (snapγ γ π0 d'.γB)) ∗ apply.bkRT d' ∗
     backend.rbOwnIn d'.γB membership.clusterBkts (r.insert go!"alarm" ∅) ∗
-    backend.rbPart d'.γB (restSet E.authMode) (r.insert go!"alarm" ∅) ∗
+    srvRestPart true E.authMode d'.γB (r.insert go!"alarm" ∅) ∗
     membership.clusterMem cl memI ∗ backend.bOpen d'.γB (srvOpenQ E.authMode) ∗
     backend.bkRPool d'.γB d'.P d'.be ∗
     mvcc.api.mvccOpen E.γ ∗
