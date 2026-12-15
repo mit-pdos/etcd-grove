@@ -387,23 +387,18 @@ noncomputable def Join.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (Val #())))))
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Var "succs"))
   (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Vnode.ty)))) (Val #())))
-  (Let "idx" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val (slice.forRange (go.GoType.PointerType Vnode.ty))) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "idx")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$a0"))))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "idx")))) (Var "$r0")))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType localVnode.ty) go!"insertSuccessor"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))) (Var "$a0"))))))
   (App (Val doExecute)
-  (Val #())))))
+  (Var "$key")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "idx") (Var "$key")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "s") (Var "$value"))))))))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "s") (Var "$value")))))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Var "succs")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Var "succs"))
@@ -493,7 +488,7 @@ noncomputable def Join.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Leaves a given Chord ring and shuts down the local vnodes
 
-    go: chord.go:184:16 -/
+    go: chord.go:182:16 -/
 noncomputable def Ring.Leave.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -535,7 +530,7 @@ noncomputable def Ring.Leave.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Shutdown shuts down the local processes in a given Chord ring
     Blocks until all the vnodes terminate.
 
-    go: chord.go:201:16 -/
+    go: chord.go:199:16 -/
 noncomputable def Ring.Shutdown.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -550,7 +545,7 @@ noncomputable def Ring.Shutdown.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Does a key lookup for up to N successors of a key
 
-    go: chord.go:207:16 -/
+    go: chord.go:205:16 -/
 noncomputable def Ring.Lookup.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "n"
@@ -4195,9 +4190,9 @@ noncomputable def Ring.setLocalSuccessors.impl [GooseExts] [GoGlobalContext] : v
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (App (Val (GoInstruction (GoLoad go.int))) (Var "numSuc")))))) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"Vnode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType localVnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType localVnode.ty))))) (App (Val (GoInstruction (StructFieldRef Ring.ty go!"vnodes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Ring.ty)))) (Var "r")))) (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "idx")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Val #(W64 1)))) (App (Val (GoInstruction (GoLoad go.int))) (Var "numV"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vnode")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"Vnode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType localVnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType localVnode.ty))))) (App (Val (GoInstruction (StructFieldRef Ring.ty go!"vnodes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Ring.ty)))) (Var "r")))) (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "idx")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Val #(W64 1)))) (App (Val (GoInstruction (GoLoad go.int))) (Var "numV"))))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType localVnode.ty) go!"insertSuccessor"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vnode"))) (Var "$a0"))))))
   (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
@@ -5477,7 +5472,7 @@ noncomputable def mergeErrors.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Converts the ID to string
 
-    go: vnode.go:11:18 -/
+    go: vnode.go:12:18 -/
 noncomputable def Vnode.String.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam BAnon
@@ -5497,7 +5492,7 @@ noncomputable def Vnode.String.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Initializes a local vnode
 
-    go: vnode.go:16:23 -/
+    go: vnode.go:17:23 -/
 noncomputable def localVnode.init.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam "idx"
@@ -5528,7 +5523,7 @@ noncomputable def localVnode.init.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Schedules the Vnode to do regular maintenence
 
-    go: vnode.go:32:23 -/
+    go: vnode.go:33:23 -/
 noncomputable def localVnode.schedule.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam BAnon
@@ -5555,7 +5550,7 @@ noncomputable def localVnode.schedule.impl [GooseExts] [GoGlobalContext] : val :
 
 /-- Generates an ID for the node
 
-    go: vnode.go:40:23 -/
+    go: vnode.go:41:23 -/
 noncomputable def localVnode.genId.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam "idx"
@@ -5590,7 +5585,7 @@ noncomputable def localVnode.genId.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Called to periodically stabilize the vnode
 
-    go: vnode.go:52:23 -/
+    go: vnode.go:53:23 -/
 noncomputable def localVnode.stabilize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam BAnon
@@ -5699,7 +5694,7 @@ noncomputable def localVnode.stabilize.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- firstSuccessor is the vnode's first successor (nil if it has none).
 
-    go: vnode.go:94:23 -/
+    go: vnode.go:95:23 -/
 noncomputable def localVnode.firstSuccessor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam BAnon
@@ -5725,9 +5720,130 @@ noncomputable def localVnode.firstSuccessor.impl [GooseExts] [GoGlobalContext] :
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "$res0"))))))
 
+/-- insertSuccessor puts s in its place in the successor list, unless s is nil, the vnode itself or
+    already listed; when the list is full its last entry falls off. The caller holds vn.mu.
+
+    go: vnode.go:109:23 -/
+noncomputable def localVnode.insertSuccessor.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "vn"
+  (Lam "s"
+  (Seq (App (Val exceptionDo)
+  (Let "vn" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType localVnode.ty)))) (Var "vn"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (Var "s"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Vnode.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"Vnode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "e"))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve between []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$s")))))
+  (Let "$a1" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$a0"))) (Val #(W64 1)))))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "e"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.bytes.Equal []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "e")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Vnode.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "e") (Var "$r0")))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Vnode.ty)))) (Val UntypedNil)))) (Val #true) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"Vnode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.bytes.Equal []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Val #()))))
+
+/-- removeSuccessor removes the entry with s's id from the successor list, if there is one. The
+    caller holds vn.mu.
+
+    go: vnode.go:132:23 -/
+noncomputable def localVnode.removeSuccessor.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "vn"
+  (Lam "s"
+  (Seq (App (Val exceptionDo)
+  (Let "vn" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType localVnode.ty)))) (Var "vn"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (Var "s"))
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Vnode.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "e")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Vnode.ty)))) (Val UntypedNil))))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "e"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.bytes.Equal []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #false))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Vnode.ty)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$a0"))) (Val #(W64 1)))))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$s")))))
+  (Let "$a1" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1))))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$s")))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "e") (Var "$r0")))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (Val #()))))
+
 /-- dropFirstSuccessor advances the successors list past its first entry, if that is still s.
 
-    go: vnode.go:101:23 -/
+    go: vnode.go:144:23 -/
 noncomputable def localVnode.dropFirstSuccessor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam "s"
@@ -5763,7 +5879,7 @@ noncomputable def localVnode.dropFirstSuccessor.impl [GooseExts] [GoGlobalContex
 
 /-- Checks for a new successor
 
-    go: vnode.go:111:23 -/
+    go: vnode.go:154:23 -/
 noncomputable def localVnode.checkNewSuccessor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam BAnon
@@ -5817,17 +5933,9 @@ noncomputable def localVnode.checkNewSuccessor.impl [GooseExts] [GoGlobalContext
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (Val #())))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (Val #(W64 0))))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "succ")))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "maybe_suc"))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (Val #(W64 0)))) (Var "$r0")))))))
-  (App (Val doExecute)
-  (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (Pair (Var "$s") (Val #(W64 1))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$s")))))
-  (Let "$a1" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$a0"))) (Val #(W64 1)))))))
-  (App (App (App (Val (GoInstruction (FuncResolve go.copy [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "maybe_suc"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType localVnode.ty) go!"insertSuccessor"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))) (Var "$a0"))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -5971,7 +6079,7 @@ noncomputable def localVnode.checkNewSuccessor.impl [GooseExts] [GoGlobalContext
 
 /-- RPC: Invoked to return out predecessor
 
-    go: vnode.go:175:23 -/
+    go: vnode.go:217:23 -/
 noncomputable def localVnode.GetPredecessor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam BAnon
@@ -6004,13 +6112,12 @@ noncomputable def localVnode.GetPredecessor.impl [GooseExts] [GoGlobalContext] :
 
 /-- Notifies our successor of us, updates successor list
 
-    go: vnode.go:182:23 -/
+    go: vnode.go:224:23 -/
 noncomputable def localVnode.notifySuccessor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (Seq (App (Val wrapDefer)
-  (Lam "$defer"
+  (Seq (App (Val exceptionDo)
   (Let "vn" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType localVnode.ty)))) (Var "vn"))
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType localVnode.ty) go!"firstSuccessor"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))) (Val #()))
   (Let "succ" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Vnode.ty)))) (Val #())))
@@ -6033,6 +6140,15 @@ noncomputable def localVnode.notifySuccessor.impl [GooseExts] [GoGlobalContext] 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "succ"))
+  (Let "last" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Vnode.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (Let "covered" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "suspects" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
@@ -6041,32 +6157,135 @@ noncomputable def localVnode.notifySuccessor.impl [GooseExts] [GoGlobalContext] 
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Var "succ_list"))
-  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Vnode.ty)))) (Val #())))
-  (Let "idx" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Var "suspects"))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Vnode.ty)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType Vnode.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "e"))
+  (App (App (Val (GoInstruction (MethodResolve Transport.ty go!"Ping"))) (App (Val (GoInstruction (GoLoad Transport.ty))) (App (Val (GoInstruction (StructFieldRef Ring.ty go!"transport"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Ring.ty)))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"ring"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "alive" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "alive")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (Val #())))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "e"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType localVnode.ty) go!"removeSuccessor"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (Val #()))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "alive") (Var "$r0")))))))))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "e") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (Val #()))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
+  (Let "e" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Vnode.ty)))) (Val #())))
   (App (App (Val (slice.forRange (go.GoType.PointerType Vnode.ty))) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))
+  (Let "$r0" (Val #false)
+  (Let "listed" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "listed")))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Var "suspects"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "e"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType Vnode.ty) (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "idx")) (Val #(W64 1)))))) (Var "$r0")))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Vnode.ty)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Vnode.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType localVnode.ty) go!"String"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))) (Val #()))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (Var "suspects") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (Let "$range" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Var "succ_list"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "covered")))))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Vnode.ty)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType Vnode.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "e"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.bytes.Equal []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doBreak) (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "listed") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "s") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "listed") (Var "$r0")))))))))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "e")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Vnode.ty)))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "succ"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "last"))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "e"))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve between []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))
+  (App (Val doContinue) (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "e") (Var "$value"))))))))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Var "succ_list"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Vnode.ty)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType Vnode.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "covered") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "covered")) (Val #(W64 1)))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "last") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType localVnode.ty) go!"insertSuccessor"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))) (Var "$a0")))))))
+  (If (If (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Vnode.ty)))) (Val UntypedNil)))) (Val #true) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"Vnode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.bytes.Equal []))) (Val #())) (Var "$a0")) (Var "$a1"))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "last"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"Vnode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef Vnode.ty go!"Id"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "s"))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve between []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))
   (App (Val doBreak) (Val #()))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "idx") (Var "$key")))))))
+  (Var "$key")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "s") (Var "$value"))))))))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "s") (Var "$value")))))))))))))
   (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))))
-  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
-  (Lam BAnon
-  (Seq (App (Var "$f") (Val #()))
-  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "covered") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "last") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Var "succ_list"))
@@ -6104,12 +6323,12 @@ noncomputable def localVnode.notifySuccessor.impl [GooseExts] [GoGlobalContext] 
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "succ") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "succ") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
 /-- RPC: Notify is invoked when a Vnode gets notified
 
-    go: vnode.go:213:23 -/
+    go: vnode.go:284:23 -/
 noncomputable def localVnode.Notify.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam "maybe_pred"
@@ -6192,7 +6411,7 @@ noncomputable def localVnode.Notify.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Fixes up the finger table
 
-    go: vnode.go:239:23 -/
+    go: vnode.go:310:23 -/
 noncomputable def localVnode.fixFingerTable.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam BAnon
@@ -6322,7 +6541,7 @@ noncomputable def localVnode.fixFingerTable.impl [GooseExts] [GoGlobalContext] :
 
 /-- Checks the health of our predecessor
 
-    go: vnode.go:287:23 -/
+    go: vnode.go:358:23 -/
 noncomputable def localVnode.checkPredecessor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam BAnon
@@ -6393,7 +6612,7 @@ noncomputable def localVnode.checkPredecessor.impl [GooseExts] [GoGlobalContext]
 
 /-- Finds next N successors. N must be <= NumSuccessors
 
-    go: vnode.go:311:23 -/
+    go: vnode.go:382:23 -/
 noncomputable def localVnode.FindSuccessors.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam "n"
@@ -6607,7 +6826,7 @@ noncomputable def localVnode.FindSuccessors.impl [GooseExts] [GoGlobalContext] :
 
 /-- Instructs the vnode to leave
 
-    go: vnode.go:370:23 -/
+    go: vnode.go:441:23 -/
 noncomputable def localVnode.leave.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam BAnon
@@ -6682,7 +6901,7 @@ noncomputable def localVnode.leave.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Used to clear our predecessor when a node is leaving
 
-    go: vnode.go:396:23 -/
+    go: vnode.go:467:23 -/
 noncomputable def localVnode.ClearPredecessor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam "p"
@@ -6751,7 +6970,7 @@ noncomputable def localVnode.ClearPredecessor.impl [GooseExts] [GoGlobalContext]
 
 /-- Used to skip a successor when a node is leaving
 
-    go: vnode.go:418:23 -/
+    go: vnode.go:489:23 -/
 noncomputable def localVnode.SkipSuccessor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam "s"
@@ -6832,7 +7051,7 @@ noncomputable def localVnode.SkipSuccessor.impl [GooseExts] [GoGlobalContext] : 
 
 /-- Determine how many successors we know of. The caller holds vn.mu.
 
-    go: vnode.go:443:23 -/
+    go: vnode.go:514:23 -/
 noncomputable def localVnode.knownSuccessors.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "vn"
   (Lam BAnon
@@ -7139,7 +7358,7 @@ class localVnode.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   get_timer : ∀ (x : localVnode), go.IsGoStepPureDetTagged under (StructFieldGet localVnode.underlying go!"timer") #x (Val #(x.timer'))
   set_timer : ∀ (x : localVnode) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet localVnode.underlying go!"timer") (PairV #x #y) (Val #(({ x with timer' := y } : localVnode)))
   method_set : go.MethodSetIs localVnode.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType localVnode.ty) [(go!"ClearPredecessor", (some (go.signature.Signature [(go.GoType.PointerType Vnode.ty)] false [go.error]))), (go!"FindSuccessors", (some (go.signature.Signature [go.int, (go.GoType.SliceType go.byte)] false [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty)), go.error]))), (go!"GetPredecessor", (some (go.signature.Signature [] false [(go.GoType.PointerType Vnode.ty), go.error]))), (go!"Notify", (some (go.signature.Signature [(go.GoType.PointerType Vnode.ty)] false [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty)), go.error]))), (go!"SkipSuccessor", (some (go.signature.Signature [(go.GoType.PointerType Vnode.ty)] false [go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"github.com/armon/go-chord.checkNewSuccessor", (some (go.signature.Signature [] false [go.error]))), (go!"github.com/armon/go-chord.checkPredecessor", (some (go.signature.Signature [] false [go.error]))), (go!"github.com/armon/go-chord.dropFirstSuccessor", (some (go.signature.Signature [(go.GoType.PointerType Vnode.ty)] false []))), (go!"github.com/armon/go-chord.firstSuccessor", (some (go.signature.Signature [] false [(go.GoType.PointerType Vnode.ty)]))), (go!"github.com/armon/go-chord.fixFingerTable", (some (go.signature.Signature [] false [go.error]))), (go!"github.com/armon/go-chord.genId", (some (go.signature.Signature [go.uint16] false []))), (go!"github.com/armon/go-chord.init", (some (go.signature.Signature [go.int] false []))), (go!"github.com/armon/go-chord.knownSuccessors", (some (go.signature.Signature [] false [go.int]))), (go!"github.com/armon/go-chord.leave", (some (go.signature.Signature [] false [go.error]))), (go!"github.com/armon/go-chord.notifySuccessor", (some (go.signature.Signature [] false [go.error]))), (go!"github.com/armon/go-chord.schedule", (some (go.signature.Signature [] false []))), (go!"github.com/armon/go-chord.stabilize", (some (go.signature.Signature [] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType localVnode.ty) [(go!"ClearPredecessor", (some (go.signature.Signature [(go.GoType.PointerType Vnode.ty)] false [go.error]))), (go!"FindSuccessors", (some (go.signature.Signature [go.int, (go.GoType.SliceType go.byte)] false [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty)), go.error]))), (go!"GetPredecessor", (some (go.signature.Signature [] false [(go.GoType.PointerType Vnode.ty), go.error]))), (go!"Notify", (some (go.signature.Signature [(go.GoType.PointerType Vnode.ty)] false [(go.GoType.SliceType (go.GoType.PointerType Vnode.ty)), go.error]))), (go!"SkipSuccessor", (some (go.signature.Signature [(go.GoType.PointerType Vnode.ty)] false [go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"github.com/armon/go-chord.checkNewSuccessor", (some (go.signature.Signature [] false [go.error]))), (go!"github.com/armon/go-chord.checkPredecessor", (some (go.signature.Signature [] false [go.error]))), (go!"github.com/armon/go-chord.dropFirstSuccessor", (some (go.signature.Signature [(go.GoType.PointerType Vnode.ty)] false []))), (go!"github.com/armon/go-chord.firstSuccessor", (some (go.signature.Signature [] false [(go.GoType.PointerType Vnode.ty)]))), (go!"github.com/armon/go-chord.fixFingerTable", (some (go.signature.Signature [] false [go.error]))), (go!"github.com/armon/go-chord.genId", (some (go.signature.Signature [go.uint16] false []))), (go!"github.com/armon/go-chord.init", (some (go.signature.Signature [go.int] false []))), (go!"github.com/armon/go-chord.insertSuccessor", (some (go.signature.Signature [(go.GoType.PointerType Vnode.ty)] false []))), (go!"github.com/armon/go-chord.knownSuccessors", (some (go.signature.Signature [] false [go.int]))), (go!"github.com/armon/go-chord.leave", (some (go.signature.Signature [] false [go.error]))), (go!"github.com/armon/go-chord.notifySuccessor", (some (go.signature.Signature [] false [go.error]))), (go!"github.com/armon/go-chord.removeSuccessor", (some (go.signature.Signature [(go.GoType.PointerType Vnode.ty)] false []))), (go!"github.com/armon/go-chord.schedule", (some (go.signature.Signature [] false []))), (go!"github.com/armon/go-chord.stabilize", (some (go.signature.Signature [] false [])))]
   ptr_ClearPredecessor_unfold : MethodUnfold (go.GoType.PointerType localVnode.ty) go!"ClearPredecessor" localVnode.ClearPredecessor.impl
   ptr_FindSuccessors_unfold : MethodUnfold (go.GoType.PointerType localVnode.ty) go!"FindSuccessors" localVnode.FindSuccessors.impl
   ptr_GetPredecessor_unfold : MethodUnfold (go.GoType.PointerType localVnode.ty) go!"GetPredecessor" localVnode.GetPredecessor.impl
@@ -7154,9 +7373,11 @@ class localVnode.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_fixFingerTable_unfold : MethodUnfold (go.GoType.PointerType localVnode.ty) go!"fixFingerTable" localVnode.fixFingerTable.impl
   ptr_genId_unfold : MethodUnfold (go.GoType.PointerType localVnode.ty) go!"genId" localVnode.genId.impl
   ptr_init_unfold : MethodUnfold (go.GoType.PointerType localVnode.ty) go!"init" localVnode.init.impl
+  ptr_insertSuccessor_unfold : MethodUnfold (go.GoType.PointerType localVnode.ty) go!"insertSuccessor" localVnode.insertSuccessor.impl
   ptr_knownSuccessors_unfold : MethodUnfold (go.GoType.PointerType localVnode.ty) go!"knownSuccessors" localVnode.knownSuccessors.impl
   ptr_leave_unfold : MethodUnfold (go.GoType.PointerType localVnode.ty) go!"leave" localVnode.leave.impl
   ptr_notifySuccessor_unfold : MethodUnfold (go.GoType.PointerType localVnode.ty) go!"notifySuccessor" localVnode.notifySuccessor.impl
+  ptr_removeSuccessor_unfold : MethodUnfold (go.GoType.PointerType localVnode.ty) go!"removeSuccessor" localVnode.removeSuccessor.impl
   ptr_schedule_unfold : MethodUnfold (go.GoType.PointerType localVnode.ty) go!"schedule" localVnode.schedule.impl
   ptr_stabilize_unfold : MethodUnfold (go.GoType.PointerType localVnode.ty) go!"stabilize" localVnode.stabilize.impl
 
@@ -7195,9 +7416,11 @@ attribute [instance] localVnode.TypeAssumptions.type_repr
   localVnode.TypeAssumptions.ptr_fixFingerTable_unfold
   localVnode.TypeAssumptions.ptr_genId_unfold
   localVnode.TypeAssumptions.ptr_init_unfold
+  localVnode.TypeAssumptions.ptr_insertSuccessor_unfold
   localVnode.TypeAssumptions.ptr_knownSuccessors_unfold
   localVnode.TypeAssumptions.ptr_leave_unfold
   localVnode.TypeAssumptions.ptr_notifySuccessor_unfold
+  localVnode.TypeAssumptions.ptr_removeSuccessor_unfold
   localVnode.TypeAssumptions.ptr_schedule_unfold
   localVnode.TypeAssumptions.ptr_stabilize_unfold
 
