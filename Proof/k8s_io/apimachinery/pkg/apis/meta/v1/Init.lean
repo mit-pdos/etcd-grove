@@ -47,6 +47,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+include sem in
 /-- **The trust boundary: `k8s_io.apimachinery.pkg.apis.«meta».v1`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`TrustedCode/k8s_io/apimachinery/pkg/apis/meta/v1.lean`: `register.go`'s, types registered into `scheme`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).

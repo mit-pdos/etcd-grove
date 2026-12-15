@@ -278,12 +278,14 @@ axiom prometheus.GaugeVec.WithLabelValues.implOk [_root_.Perennial.github_com.pr
 axiom prometheus.HistogramVec.WithLabelValues.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.HistogramVec.WithLabelValues.implSpec (GF := GF) (hG := hG)
     HistogramVec.WithLabelValues.impl prometheus.vecLabels prometheus.metric.histogramOk
+include sem package_sem in
 /-- **Trust boundary: `histogram.Observe`** (`histogram.go:770-916`; witness
 `prometheus.histogram.Observe.implOk_witness`): untranslated (native histograms, exemplars, a
 `sync.Mutex` and atomics over a hot/cold counts pair), its premise `histogramOk l` the receiver's
 invariants (sorted bounds, one more count than bounds), which only the package's constructors
-establish (coordinator-E 7742767198). -/
-axiom prometheus.histogram.Observe.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
+establish (coordinator-E 7742767198). It takes `go.Semantics` and the package's `Assumptions`, as its
+witness does (Lean drops an axiom's unused section instances; #94, coordinator-E 7752184518). -/
+axiom prometheus.histogram.Observe.implOk :
   prometheus.histogram.Observe.implSpec (GF := GF) (hG := hG) histogram.Observe.impl
     prometheus.metric.histogramOk
 
