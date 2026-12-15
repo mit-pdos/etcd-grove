@@ -49,21 +49,35 @@ image, what the next open re-certifies at any floor (`dataOpenB_pin`'s `hA0`). -
 def openOkW (d : DA) (pw : Prop) (j : Nat) : Prop :=
   openOk d j ∧ (¬ pw → j = 0 ∨ d.snaps !! j ≠ none)
 
+/-- The retired generation's own floor is supported by the database. Only
+individual receipt-map entries can rely on a separate received snapshot. -/
+def floorDB (d : DA) (j : Nat) : Prop :=
+  j = 0 ∨ ∃ D, d.db = some D ∧ j ≤ uint.nat (metaIdx D)
+
+theorem floorDB.openOk {d : DA} {j : Nat} (h : floorDB d j) : openOk d j :=
+  h.imp_right Or.inl
+
+theorem floorDB.mono {d : DA} {i j : Nat} (h : floorDB d i) (hle : j ≤ i) : floorDB d j := by
+  rcases h with h | ⟨D, hd, hi⟩
+  · exact .inl (by omega)
+  · exact .inr ⟨D, hd, Nat.le_trans hle hi⟩
+
 /-- (I-S) **The floor `γf` retired at the crash that left `d`**, with the positive-WAL evidence `pw` (WAL lead 55): its
-authority frozen at `f`, its receipt map frozen at `rc`, every index at most `f` and every receipt in `rc` `openOkW` of
+authority frozen at the database-supported `f`, its receipt map frozen at `rc`, every receipt in `rc` `openOkW` of
 `d` at `pw`. Persistent. -/
 def floorRet (γf : GName) (d : DA) (pw : Prop) : IProp GF :=
   iprop(∃ (f : Nat) (γrc : GName) (rc : GMap w64 Unit),
     inv floorRetN (monoNatAuthOwn γf 1 f) ∗ inv floorRetN (ghostMapAuth γrc 1 rc) ∗
-    ⌜rcAtF γf γrc ∧ (∀ j, j ≤ f → openOkW d pw j) ∧ ∀ k, rc !! k ≠ none → openOkW d pw (uint.nat k)⌝)
+    ⌜rcAtF γf γrc ∧ (floorDB d f ∧ (0 < f → pw)) ∧ ∀ k, rc !! k ≠ none → openOkW d pw (uint.nat k)⌝)
 
 instance floorRet_persistent (γf : GName) (d : DA) (pw : Prop) : Persistent (floorRet (GF := GF) γf d pw) := by
   unfold floorRet; infer_instance
 
 /-- (I-S) **A conversion between two floors**: a certificate at `γo` is, after opening the retired floors'
-invariants, one at `γc`. Persistent. -/
+invariants, one at `γc`. A positive database bound remains a database bound. Persistent. -/
 def floorConv (γs γo γc : GName) : IProp GF :=
-  iprop(□ ∀ x : w64, bkImage.srvSnapSd γs γo x ={↑floorRetN}=∗
+  iprop((□ ∀ j : Nat, ⌜0 < j⌝ -∗ monoNatLbOwn γo j ={↑floorRetN}=∗ monoNatLbOwn γc j) ∗
+    □ ∀ x : w64, bkImage.srvSnapSd γs γo x ={↑floorRetN}=∗
     Perennial.EtcdGrove.Robust.SDK (bkImage.srvSnapSd γs γc) (uint.nat x))
 
 instance floorConv_persistent (γs γo γc : GName) : Persistent (floorConv (GF := GF) γs γo γc) := by
