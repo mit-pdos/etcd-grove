@@ -59,7 +59,7 @@ axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom snap.NewMessage.wp_proof 10266298239924132298
 axiom snap.Snapshotter.DBFilePath.wp_proof 1981915878629870299
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 7922546356961692232
+axiom storage.NewBackendQuota.wp_proof 15239404767947641616
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom types.NewURLs.wp_proof 12086854144772096467
 axiom zap.Stack.wp_proof 17341584060487746617
@@ -80,6 +80,7 @@ opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
+opaque Perennial.net.http.maxBytesReader.Read.impl
 opaque apply.backendUnderQuota
 opaque auth.roleEncode
 opaque auth.userEncode

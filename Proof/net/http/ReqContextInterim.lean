@@ -27,10 +27,13 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`ctx` is a server request's context, and a context** (persistent): `srvReqCtx ctx` and
-`context.isContext ctx cd` at some description `cd`. -/
+/-- **`ctx` is a server request's context, and a context** (persistent): `srvReqCtx ctx`, a `*cancelCtx`
+(etcd-grove#94 N2b, 2026-12-15: HTTP/1's `context.WithCancel` at go1.27.3 `server.go:1089`, HTTP/2's at
+`internal/http2/server.go:2087`; `context/context.go:274-281`), whose methods `context.Assumptions` pin to their
+translated bodies, and `context.isContext ctx cd` at some description `cd`. -/
 def srvReqCtxOk (ctx : GoInterfaceOk) : IProp GF :=
-  iprop(srvReqCtx ctx ∗ ∃ cd : context.ContextDesc (IProp GF), context.isContext ctx cd)
+  iprop(srvReqCtx ctx ∗ ⌜ctx.ty = go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty⌝ ∗
+    ∃ cd : context.ContextDesc (IProp GF), context.isContext ctx cd)
 
 instance srvReqCtxOk_persistent (ctx : GoInterfaceOk) : Persistent (srvReqCtxOk (GF := GF) ctx) := by
   unfold srvReqCtxOk; infer_instance

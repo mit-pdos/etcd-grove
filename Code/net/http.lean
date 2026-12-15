@@ -4620,12 +4620,14 @@ class maxBytesReader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
   isUnderlying : go.IsUnderlying maxBytesReader.underlying maxBytesReader.underlying
   method_set : go.MethodSetIs maxBytesReader.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType maxBytesReader.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType maxBytesReader.ty) go!"Read" maxBytesReader.Read.impl
 
 attribute [instance] maxBytesReader.TypeAssumptions.type_repr
   maxBytesReader.TypeAssumptions.underlying
   maxBytesReader.TypeAssumptions.isUnderlying
   maxBytesReader.TypeAssumptions.method_set
   maxBytesReader.TypeAssumptions.ptr_method_set
+  maxBytesReader.TypeAssumptions.ptr_Read_unfold
 
 opaque Response.nonempty_type : NonemptyType.{0}
 def Response : Type := Response.nonempty_type.type

@@ -58,6 +58,9 @@ def MaxBytesReader_implSpec (impl : val) : Prop :=
         (App (App (App (Val impl) (Val #wr))
           (Val #(GoInterface.ok ri))) (Val #n))
       {{ (lr : GoInterfaceOk), RET #(GoInterface.ok lr);
+          -- (etcd-grove#94 N2b, 2026-12-15) a `*maxBytesReader` (`request.go:1213`), whose `Read` the
+          -- `Assumptions` pin to `maxBytesReader.Read.impl`
+          ⌜lr.ty = go.GoType.PointerType _root_.Perennial.net.http.maxBytesReader.ty⌝ ∗
           ∃ S' : List w8 → IProp GF,
             ⌜∀ r, S' r ⊢ ⌜r.length ≤ sint.nat n⌝⌝ ∗
             -- (lease 7(b), 2026-12-09, coordinator-E #84 7554579585) an `io.EOF` of `lr` after `r` is the wrapped
@@ -207,8 +210,11 @@ has yielded a byte is read by `io.Copy` only through `Read` (true of go1.27.3's 
 axiom bodyStreamRead_ok : bodyStreamRead_spec (GF := GF)
 
 
-/-- `http.MaxBytesReader` (`MaxBytesReader_spec`; #85 R4, approved by Upamanyu, #85 7400889674). -/
-axiom MaxBytesReader_implOk : MaxBytesReader_implSpec (GF := GF) _root_.Perennial.net.http.MaxBytesReader.impl
+/-- `http.MaxBytesReader` (`MaxBytesReader_spec`; #85 R4, approved by Upamanyu, #85 7400889674). (etcd-grove#94 N2b,
+2026-12-15) Its post pins the returned reader to a `*maxBytesReader` (go1.27.3 `request.go:1213`), and takes
+`net.http.Assumptions`, which pin that type's `Read` to `maxBytesReader.Read.impl`: the post's `io.readerOkOut` is a claim
+about that body, the same in every instance. -/
+axiom MaxBytesReader_implOk [_root_.Perennial.net.http.Assumptions] : MaxBytesReader_implSpec (GF := GF) _root_.Perennial.net.http.MaxBytesReader.impl
 
 /-- A request body's `Close()` (`ReqBodyClose_spec`; #85 R4, approved by Upamanyu, #85 7400889674). -/
 axiom ReqBodyClose_ok : ReqBodyClose_spec (GF := GF)
