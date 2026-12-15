@@ -4,6 +4,14 @@ zeldovich proving session 2 (#92, for coordinator-E's ruling on #84). Tree `stag
 `origin/lean` @ `0c1383a883d` has the same `SvcOnDefs.lean` text. Nothing changed in Lean: these are the findings and the
 proposed text. Ledger: `notes/specs-only/ledger.md`, 2026-12-15 (two entries).
 
+**Status (coordinator-E #84 7726913306, 2026-12-15): the auth-on half of `Serve_dist.wp_proof` states false
+bindings: S2/M1/M2 cannot retire it as stated.** Until Part T lands, the affected results are `etcd_safe_nocrash` and
+`etcd_safe`. The finding is accepted as stated (bindings verdict C, crafted context verdict D); our spec's defect, so in
+the ledger, not `issues/`. T1 and T2 approved, T2 with option (a) (a KV-names field for the cluster's committed-log
+name, kept by `kvCongr`, set by `clusterAllocN` from `c.γ`), after `isCommittedLogLb_agree` at that name across crash
+generations and the physical `index` are shown in checked Lean. Part A approved with conditions (proved producer,
+proved laws, `floorBody` off `nroot`, `srvLsLink` ruled separately); a fresh `axiom`-skill review before landing.
+
 ## Findings (summary; the review itself follows in "Confirmation review")
 
 - **Verdict C (trusted text false of real Go): the auth-on table's token bindings.** Every auth-on token binding the
