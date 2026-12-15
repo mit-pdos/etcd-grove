@@ -59,7 +59,6 @@ theorem os.File.ReadAt.wp_heldW (hRead : os.File.ReadAt.specRacyLt (GF := GF) (h
   iapply os.File.ReadAt.wp_racyLtOwn hRead f fd name dqf sl vs off dq d [(0, dqb, xs)] eof hrd
     hoff hn (by omega) $$ [Hfo Hsl Hfd Hb]
   · iframe; iframe #
-    iapply BigSepL.bigSepL_nil.2; iempintro
   inext
   iintro %n %err ⟨Hfo, Hfd, Hb, %vs', Hsl, %h, Hr⟩
   icases BigSepL.bigSepL_singleton.1 $$ Hb with Hb
