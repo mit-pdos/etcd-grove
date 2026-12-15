@@ -9,5 +9,7 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots raftNode\.wp_
 roots \bwp_updateCommittedIndex$
+opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque prometheus.vecLabels
 opaque snap.dirReadOk

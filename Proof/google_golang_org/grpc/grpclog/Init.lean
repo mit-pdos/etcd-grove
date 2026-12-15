@@ -7,8 +7,11 @@ Its fact (`grpclogInit`, `cache/v3/Base.lean`; phase7-inits batch 2, 2026-11-25,
 `Component`, which package initializers call (`Spec/google_golang_org/grpc/grpclog/Component.lean`). Its
 initializer initializes its imports, allocates `cache` and runs its translated initializer, an empty map
 literal (prove-grpcext, 2026-11-20; until then the trust-boundary axiom `opaqueInitsOk`), and its
-untranslated `init` function (`SetLoggerV2(newLoggerV2())`), which the trust-boundary axiom
-`initFuncsOk` says returns.
+trusted `init` function (`SetLoggerV2(newLoggerV2())`), whose model is an `opaque` body,
+`init.«0».impl` (`TrustedCode/google_golang_org/grpc/grpclog.lean`), which the trust-boundary axiom
+`init_0_implOk` says returns (etcd-grove#94, 2026-12-15; until then the init was names-only and the
+axiom `initFuncsOk` was about the table entry `@! init.«0»`, which every semantics instance was free
+to bind).
 -/
 module
 
@@ -41,15 +44,25 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **The trust boundary: `google_golang_org.grpc.grpclog`'s untranslated `init` functions return.** Goose
-names a package's `func init()`s `init.<k>`, as gc does, and translates them names-only
-here, so the model does not unfold them (`@! init.<k>`: the semantics' `functions`, which
-the package's `Assumptions` do not constrain for them). Go runs them at program start, and
-etcd starts, so each returns without panicking. A fact about the Go code, as the axioms of
-other names-only functions (`EtcdGrove.prometheus.MustRegister.wp_proof`). -/
-axiom initFuncsOk :
-    ∀ f ∈ ([init.«0»] : List GoString),
-    {{ (True : IProp GF) }} (App (Val (@! f)) (Val #())) {{ RET #(); True }}
+/-- **The trust boundary: `google_golang_org.grpc.grpclog`'s `init` (`init.«0»`) returns.** Its body is the
+`opaque` `init.«0».impl` (`TrustedCode/google_golang_org/grpc/grpclog.lean`: `SetLoggerV2(newLoggerV2())`, untranslated), an uninterpreted constant the same in every
+semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
+Go runs it at program start, and etcd starts, so it returns without panicking (`newLoggerV2` reads three
+environment variables and builds a logger; `SetLoggerV2` stores it in `grpclog/internal`'s logger variables,
+write-only hook cells: `grpclogInternalInit`). The axiom mentions no table entry, so no instance can refute it by binding `init.«0»` to another
+body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
+2026-12-15, etcd-grove#94); `init_0_implOk_witness` is its model. -/
+axiom init_0_implOk :
+    {{ (True : IProp GF) }} (App (Val init.«0».impl) (Val #())) {{ RET #(); True }}
+
+/-- **`init_0_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
+of the `opaque` `init.«0».impl`, holds in every instance: interpreting the opaque as the witness
+turns the axiom into this theorem. -/
+theorem init_0_implOk_witness :
+    {{ (True : IProp GF) }} (App (Val (λ: <>, #() : val)) (Val #())) {{ RET #(); True }} := by
+  wp_start
+  iapply HΦ
+  itrivial
 
 end google_golang_org.grpc.grpclog
 end opaqueInits
@@ -81,7 +94,9 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   try wp_auto
   wp_apply (wp_map_make1 (K := GoString) (V := Loc) go.string (go.GoType.PointerType google_golang_org.grpc.grpclog.componentData.ty)) as %mHc Hc
   try wp_auto
-  wp_apply (initFuncsOk init.«0» (by mem_tac))
+  -- the trusted init.«0»: its `Assumptions` field unfolds it to its opaque body, of axiom `init_0_implOk`
+  wp_func_call
+  wp_apply init_0_implOk
   ipersist Hcache
   imod (EtcdGrove.grpcInternal.initInv_alloc (hG := hG) _root_.Perennial.go_etcd_io.etcd.cache.v3.google_golang_org.grpc.grpclog.cacheN ⊤ iprop(∃ M : GMap GoString Loc, (mHc ↦$ M : IProp GF))) $$ [Hc] with ⟨%γC, #HC⟩
   · inext; iexists _; iexact Hc
