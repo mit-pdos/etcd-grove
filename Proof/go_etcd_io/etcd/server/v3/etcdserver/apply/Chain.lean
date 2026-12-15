@@ -936,6 +936,10 @@ structure AEnv (GF : BundledGFunctors) where
   `T` (the rest buckets' half of `γlt`, `ltHalf`), what `ApplyLeasePrimary` promotes with (the server's `srvLPEv`:
   the claim's spend, the committed prefix through it, the live set within its lease table); `True` by default -/
   LPEv : w64 → w64 → List w64 → IProp GF := fun _ _ _ => iprop(True)
+  /-- A restartable lessor can retain a member's claim across a crash.
+  The caller supplies the action for its backend and its actual postcondition. -/
+  lpRow : Option (w64 → GName → Nat → IProp GF) := none
+  lpForce : w64 → w64 → mvcc.KBReal → IProp GF → IProp GF := fun _ _ _ _ => iprop(True)
   /-- (#90 S8c, 5e text 3, ledger pg68/pg70) the evidence an applied grant of `id` carries at the apply thread's claim
   `ε` (`grantEv`, `grantPre`), which `leLend`'s primary arm turns into the lessor's grant payload (the server's
   `srvGrantEv`); `True` by default -/
@@ -2719,17 +2723,18 @@ theorem lpWT_primary (E : AEnv GF) (rq : IRRModel) (cl : w64) (v3 : Bool) (h : d
 request dispatched as a lease-primary claim with `v3`, the environment's evidence `E.LPEv` for the claim `cl + 1` of
 its member at the live set `T`; nothing otherwise (as `lpWT`). Consumed: `dispatch` hands it to `lpOk`'s
 `ApplyLeasePrimary`. -/
-def lpEv (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool) : IProp GF :=
+def lpEv (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool) (Post : IProp GF) : IProp GF :=
   if dispatchKind rq = .leasePrimary ∧ v3 = true then
-    iprop(∀ member : w64, ⌜rq.leasePrimary = some member⌝ -∗ E.LPEv member (cl + W64 1) T)
+    iprop(∀ member : w64, ⌜rq.leasePrimary = some member⌝ -∗ E.LPEv member (cl + W64 1) T ∗
+      ∀ B : mvcc.KBReal, E.BkTie B -∗ E.BkTie B ∗ E.lpForce member (cl + W64 1) B Post)
   else iprop(True)
 
-theorem lpEv_nonPrimary (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool)
-    (h : dispatchKind rq ≠ .leasePrimary) : lpEv (GF := GF) E rq cl T v3 = iprop(True) := by
+theorem lpEv_nonPrimary {Post : IProp GF} (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool)
+    (h : dispatchKind rq ≠ .leasePrimary) : lpEv (GF := GF) E rq cl T v3 Post = iprop(True) := by
   unfold lpEv; rw [if_neg (fun h' => h h'.1)]
 
-theorem lpEv_v2 (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) :
-    lpEv (GF := GF) E rq cl T false = iprop(True) := by
+theorem lpEv_v2 {Post : IProp GF} (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) :
+    lpEv (GF := GF) E rq cl T false Post = iprop(True) := by
   unfold lpEv; rw [if_neg (fun h' => Bool.false_ne_true h'.2)]
 
 /-- The grant's evidence at the claim and requested TTL. The ordinary

@@ -16,10 +16,21 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [go_etcd_io.etcd.server.v3.lease.Assumptions]
 
+theorem tagAt_agree (γl δ δ' : GName) :
+    tagAt (GF := GF) γl δ ∗ tagAt γl δ' ⊢ ⌜δ = δ'⌝ := by
+  unfold tagAt tagPin
+  iintro ⟨⟨%r, %t, #Hp, ⟨%u, %d, #Hk⟩, #H⟩, %r', %t', #Hp', ⟨%u', %d', #Hk'⟩, #H'⟩
+  ihave %h := lessorPinR_agree γl r r' $$ [$Hp $Hp']
+  subst r'
+  ihave %h := dghostVar_agree _ _ _ _ _ $$ Hk Hk'
+  cases h
+  ihave %h := dghostVar_agree _ _ _ _ _ $$ H H'
+  ipureintro; exact Option.some.inj h
+
 theorem domainHalf_agree (γr : LessorRdNames) (b c : Nat) (M N : GMap w64 Loc) :
     domainHalf (GF := GF) γr b M ∗ domainHalf γr c N ⊢ ⌜(b, M) = (c, N)⌝ := by
   unfold domainHalf domainPin
-  iintro ⟨⟨%d, ⟨%u, #Hp⟩, H⟩, %d', ⟨%u', #Hp'⟩, H'⟩
+  iintro ⟨⟨%d, ⟨%u, %t, #Hp⟩, H⟩, %d', ⟨%u', %t', #Hp'⟩, H'⟩
   ihave %h := dghostVar_agree _ _ _ _ _ $$ Hp Hp'
   cases h
   iapply dghostVar_agree _ _ _ _ _ $$ H H'
@@ -27,12 +38,12 @@ theorem domainHalf_agree (γr : LessorRdNames) (b c : Nat) (M N : GMap w64 Loc) 
 theorem domainHalf_update (γr : LessorRdNames) (b c : Nat) (M N : GMap w64 Loc) :
     domainHalf (GF := GF) γr b M ∗ domainHalf γr b M ==∗ domainHalf γr c N ∗ domainHalf γr c N := by
   unfold domainHalf domainPin
-  iintro ⟨⟨%d, ⟨%u, #Hp⟩, H⟩, %d', ⟨%u', #Hp'⟩, H'⟩
+  iintro ⟨⟨%d, ⟨%u, %t, #Hp⟩, H⟩, %d', ⟨%u', %t', #Hp'⟩, H'⟩
   ihave %h := dghostVar_agree _ _ _ _ _ $$ Hp Hp'
   cases h
   imod dghostVar_update_halves (c, N) d _ _ $$ H H' with ⟨H, H'⟩
   imodintro
-  isplitl [H] <;> iexists d <;> iframe <;> iexists u <;> iexact Hp
+  isplitl [H] <;> iexists d <;> iframe <;> iexists u, t <;> iexact Hp
 
 theorem domainRun_snoc (hs : List LSnap) (σ : LSnap) :
     domainRun (hs ++ [σ]) hs.length σ.1 := by
@@ -69,7 +80,7 @@ def domainStep (γl : GName) (L : List w64) (E : CoPset) (R : IProp GF) : IProp 
 theorem domainStep_raw (γl : GName) (L : List w64) (E : CoPset) :
     domainOwn (GF := GF) γl ⊢ domainStep γl L E (domainOwn γl) := by
   unfold domainOwn domainStep domainRead
-  iintro ⟨%r, %b, %M, #Hp, H⟩ %γr %hs %σ - #Hp' - ⟨%c, %N, H', -⟩
+  iintro ⟨%r, %b, %M, #Hp, H, Hr⟩ %γr %hs %σ - #Hp' - ⟨%c, %N, H', -⟩
   ihave %hr := lessorPinR_agree γl r γr $$ [$Hp $Hp']
   subst r
   ihave %he := domainHalf_agree γr b c M N $$ [H H']
@@ -80,7 +91,7 @@ theorem domainStep_raw (γl : GName) (L : List w64) (E : CoPset) :
   isplitl [H]
   · iexists hs.length, σ.1; iframe H
     ipureintro; exact domainRun_snoc hs σ
-  iexists γr, hs.length, σ.1; iframe Hp H'
+  iexists γr, hs.length, σ.1; iframe Hp H' Hr
 
 /-- In the absence of a registered client the standalone writer updates
 the marker itself. Otherwise it receives the client's atomic update. -/

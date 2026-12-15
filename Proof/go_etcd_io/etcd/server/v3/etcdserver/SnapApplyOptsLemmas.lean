@@ -668,7 +668,7 @@ theorem snap_isRaftStatus
   isplitr
   · iintro !> !> %Φ' - HΦ'
     iapply (hLead s) $$ [] [HΦ']
-    · iframe Hpkg Hlead
+    · iframe Hpkg; iapply leadCell_read s _ _ $$ Hlead
     inext; iintro %l -; iapply HΦ'; itrivial
   · iintro !> !> %Φ' - HΦ'
     iapply (hTerm s) $$ [] [HΦ']

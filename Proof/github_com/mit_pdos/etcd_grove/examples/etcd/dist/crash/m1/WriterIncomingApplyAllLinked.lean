@@ -301,7 +301,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
   obtain ⟨⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hkvp
   icases kvAppliedOn_sa γr A x sa $$ Hka with ⟨Hka, %hsa⟩
   subst hsa
-  icases Hso with ⟨#Hro0, Hsres⟩
+  icases Hso with ⟨#Hro0, %HleaseRow, Hsres⟩
   ihave #Hro : srvSnapROL S.Rm s ci E γr $$ []
   · rw [← hRm]; iexact Hro0
   ihave #Hro' := Hro
@@ -587,7 +587,8 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
   ihave #Hro1 := srvSnapROL_succ Mpin.Rm s ci γr d d' al ast lp cl hbs hkb hkb' hP'
     hRO' $$ [HnewReg Hro0 Half Hauf Hlpf Hclf]
   · iframe HnewReg Hro0 Half Hauf Hlpf Hclf
-  ihave Hso' : srvSnapROL Mpin.Rm s ci E' γr ∗ (∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
+  ihave Hso' : srvSnapROL Mpin.Rm s ci E' γr ∗ ⌜Mpin.rowOk E'.lpRow γr⌝ ∗
+      (∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E'.BkTie = srvBkTie d⌝ ∗
       srvStopChansM (some i) γr.raft.raft.cl γ' d (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
         (TMht γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
@@ -596,6 +597,10 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
       backend.bFile d.γB (config.backendPathOf dd) ∗ Mpin.Tk d.γB i J sv.Metadata'.Index') $$ [Hstopc Hbo Hpath HLtk]
   · iframe Hro1
+    isplitr
+    · ipureintro
+      obtain ⟨-, _, _, _, _, _, _, _, _, _, _, hE⟩ := hbs
+      rw [hE]; exact HleaseRow
     iexists is, J', d', al, cfg.DataDir'
     iframe Hstopc Hbo Half Hcfdd Hpath Hbf'
     isplitr

@@ -13,17 +13,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-def promoteReceipt (γk : KVNames) (γl : GName) (c : Nat) : IProp GF :=
-  iprop(c ↪[γk.lt.eo]□ (some γl : Option GName) ∗
-    ∃ (k : w64) (τp : Rat), ⌜uint.nat k = c⌝ ∗ promoRecK γk k τp γl ∗ realTimeLbK γk τp ∗
-      leasetiming.clockTieX γk)
-
-def promoteInput (recorded : Bool) (γk : KVNames) (mid : w64) (γa γl : GName) (f c : Nat) : IProp GF :=
-  if recorded then promoteReceipt γk γl c else iprop(spRow γk mid γa f ∗ ⌜f < c⌝)
-
-def promoteOutput (recorded : Bool) (γk : KVNames) (mid : w64) (γa : GName) (c : Nat) : IProp GF :=
-  if recorded then iprop(True) else spRow γk mid γa c
-
 theorem promoteInput_spend (recorded : Bool) (γk : KVNames) (mid : w64) (γa γl : GName) (f c : Nat) :
     claimSpend (GF := GF) γk mid c ∗ promoteInput recorded γk mid γa γl f c ⊢ |={⊤}=>
       promoteOutput recorded γk mid γa c ∗ promoteReceipt γk γl c := by

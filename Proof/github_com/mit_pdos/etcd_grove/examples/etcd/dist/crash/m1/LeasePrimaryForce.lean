@@ -41,14 +41,14 @@ theorem primaryForce_live
     (hFz : tmFreezeDLawH (GF := GF) (hG := hG) γ.raft.cl TMs CIP TMh)
     (Pr : GMap GoString backend.BktData → IProp GF) (Lk : TLink GF)
     (qo : Option Qp) (st : ApplyState) (hp : st.pending = false) (hai : uint.nat st.k = P.length)
-    (hpos : st.k ≠ W64 0) (Rest : IProp GF) :
+    (hpos : st.k ≠ W64 0) (Rest Ticket : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvBeHooked s γA ci γ.raft.cl E (PrW := Pr) (TMs := TMs) (TMh := TMh) ∗ E.BkTie d ∗
       isCI ci γA.ci (CIP γA.reg γA.dn) ∗ srvTermPos γ.raft.cl ∗ inv applyN (consInv γA TRow.triv Lk) ∗
       kvInv γ k ∗ monoListLbOwn k.rlog Pc ∗ srvRLogLb γ P ∗
-      (srvKVSyncedAt E st.k -∗ Rest -∗ |NC={⊤}=> Rest ∗
+      (srvKVSyncedAt E st.k -∗ Ticket -∗ |NC={⊤}=> Ticket ∗
         ∃ cap : GName, floorMem reg cap ∗ monoNatLbOwn cap (uint.nat st.k)) ⊢
-      primaryForce true (liveRow γ reg) k mid clm γl d iprop(applyThreadOpt γA qo st ∗ Rest) := by
+      primaryForce true (liveRow γ reg) k mid clm γl d iprop((applyThreadOpt γA qo st ∗ Rest) ∗ Ticket) := by
   iintro ⟨#Hpkg, #Hbh, Htie, #Hcii, #Htp, #Hinv, #Hki, #HPc, #HP, Hraise⟩
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%B, %bh, %lgh, %gx, %hb, -, #Hbhk, #HhkAt, #Hbe, -⟩
@@ -71,7 +71,7 @@ theorem primaryForce_live
       $$ [Hspkg Hbpkg Hschpkg Pcix Hbhk HhkAt Hbe Hcap Hcv Hcii Htp Hinv]
   · iframe #
   iunfold primaryForce
-  iintro ⟨Hst, HR⟩
+  iintro ⟨⟨Hst, HR⟩, HT⟩
   iexists mvcc.api.mvccW gx, batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))),
     batchLockInv γA (TMh γA γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), iprop(True), Pr, Hk,
     applyThreadOpt γA qo st, (fun D => iprop(freezeYOpt γA qo st ∗ ⌜∃ t : w64, metaIs D (ciEff γA st.k, t)⌝))
@@ -85,14 +85,14 @@ theorem primaryForce_live
     ipureintro
     rw [ciEff, ite_eq_right hpos] at hm
     exact ⟨hTie, hm, Int.le_refl _⟩
-  imod Hraise $$ Hsync' HR Hnc with ⟨Hnc, HR, %cap, #Hm, #Hlb⟩
+  imod Hraise $$ Hsync' HT Hnc with ⟨Hnc, HT, %cap, #Hm, #Hlb⟩
   ihave ⟨Hr, %hf⟩ := Hrow $$ %h
   ihave #Hlb' : monoNatLbOwn (GF := GF) cap P.length $$ []
   · rw [← hai]; iexact Hlb
   iunfold liveRow at Hr
   imod spLive_spend γ k mid a reg cap f P Pc (uint.nat clm) j γl h hx hc heq hcP hf
     $$ [$Hki $HPc $HP $Hm $Hlb' $Hnc $Hr] with ⟨Hnc, Hr, Hrec⟩
-  imodintro; iframe Hnc Hst HR
+  imodintro; iframe Hnc Hst HR HT
   isplitl [Hrec]
   · iintro -; iExactEq Hrec; rfl
   · iintro - -; iExactEq Hr; rfl

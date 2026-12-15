@@ -155,7 +155,8 @@ theorem readyPublished_weaken (E : apply.AEnv GF) (ρ : ReqNames) {A H : List En
 def serveLeaseLink (Γ : DistView) (mid : w64) (E : apply.AEnv GF) : IProp GF :=
   if Γ.kv.lm = .none then iprop(True) else
     iprop(leaseview.stable (Γ.ls mid) Γ.kv ∗
-      leaseview.floorLive (Γ.ls mid) Γ.kv (mvcc.api.mvccLeases E.γ))
+      leaseview.floorLive (Γ.ls mid) Γ.kv (mvcc.api.mvccLeases E.γ) ∗
+      ⌜Γ.kv.lm = .revocable → E.lpRow ≠ none⌝)
 
 def serveLink (au : Bool) (Γ : DistView) (mid : w64) (E : apply.AEnv GF) : IProp GF :=
   iprop((bif au then serveAuthLink Γ mid E else iprop(True)) ∗ serveLeaseLink Γ mid E)
@@ -180,35 +181,82 @@ theorem leaseReadFacts [HasExt idIssueExt] (s : Loc) (E : apply.AEnv GF) (ρ : R
   · iexact Hkv
   ipureintro; exact Hrows.1
 
+/-- Requested-log positions count non-filler entries of the physical
+log. The comparison survives a new generation with different fillers. -/
+theorem requestedLength (γ : ServerRaftNames) (A L : List EntryModel) (he : srvEqv γ A L) :
+    srvRaftLogInv (GF := GF) γ ∗ srvReqLogLb γ L ⊢ |={⊤}=>
+      ⌜L.length = (opsOf (A.map EntryModel.toLE)).length⌝ := by
+  unfold srvRaftLogInv srvReqLogLb
+  iintro ⟨⟨#Hi,-⟩,#HL⟩
+  iunfold srvLogInv at Hi
+  iinv Hi with ⟨%Lf, %P, %F, %R, >Hcore, Hregs⟩ Hclose
+  iunfold srvLogCore at Hcore
+  icases Hcore with ⟨Hown, Hlog, HP, HF, HR, Hfr, %Hfacts⟩
+  ihave %hp := mono_list_auth_lb_valid γ.raft.log _ Lf L $$ Hlog HL
+  imod Hclose $$ [Hown Hlog HP HF HR Hfr Hregs] with -
+  · inext; iexists Lf, P, F, R
+    iunfold srvLogCore; iframe Hown Hlog HP HF HR Hfr Hregs
+    ipureintro; exact Hfacts
+  imodintro; ipureintro
+  rw [he.2.2, opsOf_nofill, List.length_map]
+  intro e h
+  obtain ⟨m, hm, rfl⟩ := List.mem_map.mp h
+  exact Hfacts.2.1 m (hp.2.subset hm)
+
+theorem published_mark (E : apply.AEnv GF) (r : ReadNames) (k : KVNames)
+    (A L : List EntryModel) (he : srvEqv r.raft A L) (hlg : E.lg = true)
+    (ht : k.lm = .revocable → E.lpRow ≠ none) :
+    srvRaftLogInv (GF := GF) r.raft ∗ srvReqLogLb r.raft L ∗ leasePublished E (kvLeases k L) A ⊢
+      |={⊤}=> ∃ j, lease.leaseIdsAt (mvcc.api.mvccLeases E.γ) j (kvLeases k L).ids ∗
+        leaseview.markedAt (mvcc.api.mvccLeases E.γ) k j L.length := by
+  simp only [leasePublished, hlg, ite_true]
+  iintro ⟨#Hrl,#HL,%j,#Hids,#Htag⟩
+  imod requestedLength _ _ _ he $$ [$Hrl $HL] with %hlen
+  imodintro; iexists j; iframe Hids
+  iunfold leaseview.markedAt
+  split
+  · rename_i hm
+    ihave #Htag := Htag $$ %(ht hm)
+    iexists A; iframe Htag; ipureintro; exact Nat.le_of_eq hlen
+  · itrivial
+
 theorem lease_live_of_publish [HasExt idIssueExt] (s : Loc) (ρ : ReqNames) (E : apply.AEnv GF)
     (Γ : DistView) (mid : w64) (H : List EntryModel) (hcg : kvCongr ρ.rd.kv Γ.kv) :
-    isServerReadM ρ.kv.au s E ρ.rd ∗ readyPublished E ρ H ∗ startLeaseLink Γ mid H ∗ notCrashed ⊢
+    isServerReadM ρ.kv.au s E ρ.rd ∗ readyPublished E ρ H ∗ startLeaseLink Γ mid H ∗
+      server.memberLeaseReady s E ρ.rd Γ.kv.lm ∗ notCrashed ⊢
       |={⊤}=> notCrashed ∗ serveLeaseLink Γ mid E := by
   unfold startLeaseLink serveLeaseLink
   by_cases hm : Γ.kv.lm = .none <;> simp only [hm, ↓reduceIte]
-  · iintro ⟨-, -, -, Hnc⟩; imodintro; iframe Hnc
-  iintro ⟨#Hrd, #Hpub, ⟨#Hs, Hstart⟩, Hnc⟩
+  · iintro ⟨-, -, -, -, Hnc⟩; imodintro; iframe Hnc
+  iintro ⟨#Hrd, #Hpub, ⟨#Hs, Hstart⟩, #Hlr, Hnc⟩
+  ihave %hrow : ⌜Γ.kv.lm = .revocable → E.lpRow ≠ none⌝ $$ []
+  · iunfold server.memberLeaseReady at Hlr
+    split
+    · icases Hlr with ⟨-,Htag⟩
+      iunfold server.memberTag at Htag
+      icases Htag with ⟨%h,-⟩; ipureintro; exact fun _ => h.1
+    · rename_i hn; ipureintro; exact fun h => (hn h).elim
   ihave ⟨#Hrl, #Hkv, %hrows⟩ := leaseReadFacts s E ρ $$ Hrd
   have heq : ρ.kv.lm = Γ.kv.lm := hcg.2.2.2.2.2.2.2.2.1
   have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [← hrows, heq]; exact hm)
   imod kvInvOn_c0 ρ.raft ρ.kv ⊤ (fun _ _ => CoPset.mem_full) $$ Hkv with %hc
   imod server.kvInv_startLog ρ.raft ρ.kv $$ Hkv with %hr
   have hr' : ρ.raft.raft.log = Γ.kv.rlog := hr.symm.trans hcg.2.2.2.2.2.2.1
-  imod readyPublished_lease E ρ H hc $$ [$Hrl $Hkv $Hpub] with ⟨%P, %hp, #HP, #Hids⟩
+  imod readyPublished_lease E ρ H hc $$ [$Hrl $Hkv $Hpub] with ⟨%P, %hp, #HP, %A, %he, #Hids⟩
   have hv : leaseview.validLog Γ.kv P := by
     rw [heq] at hp
     exact ⟨fun h => h ▸ hp.2.1, hp.2.2⟩
-  iunfold leasePublished at Hids
-  iunfold srvReqLogLb at HP
   have hle : kvLeases ρ.kv P = kvLeases Γ.kv P := kvLeases_kvCongr hcg P
-  simp only [hlg, ite_true, hle, hr']
-  icases Hids with ⟨%j, #Hids⟩
+  rw [hle]
+  imod published_mark E ρ.rd Γ.kv A P he hlg hrow $$ [$Hrl $HP $Hids] with ⟨%j, #Hids, #Htag⟩
+  iunfold srvReqLogLb at HP
+  rw [hr']
   imod leaseview.memberFloor_start (Γ.ls mid) Γ.kv H (mvcc.api.mvccLeases E.γ) $$ [Hstart Hnc] with ⟨Hnc, #Hlive⟩
   · iframe Hstart Hnc
     iunfold leaseview.covers
-    iexists P, j; iframe HP Hids
+    iexists P, j; iframe HP Hids Htag
     ipureintro; exact ⟨hp.1, hv⟩
-  imodintro; iframe Hnc Hs Hlive
+  imodintro; iframe Hnc Hs Hlive; ipureintro; exact hrow
 
 set_option maxHeartbeats 850000 in
 /-- ReadyNotify carries a publication past every generation's high-water
@@ -216,7 +264,7 @@ mark. Link the current store to the stable publication authority before Serve. -
 theorem memberUpAt_ready [HasExt idIssueExt]
     (au K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (mid : w64) (lm : lease.Mode) (γl : GName) (Γ : DistView) (high : List EntryModel)
-    (hcg : kvCongr ρ.rd.kv Γ.kv) :
+    (hcg : kvCongr ρ.rd.kv Γ.kv) (hlm : Γ.kv.lm = lm) :
     server.memberUpAt au K s ρ E₀ lg γn mid lm γl true high ∗ startBoth au Γ mid high ∗ notCrashed ⊢
       |={⊤}=> notCrashed ∗ server.memberUpAt au K s ρ E₀ lg γn mid lm γl true [] (serveLink au Γ mid) := by
   cases au
@@ -232,7 +280,9 @@ theorem memberUpAt_ready [HasExt idIssueExt]
     simp only [Bool.cond_false, Bool.cond_true, hm, ↓reduceIte]
     icases Hauth with ⟨#Hlb, #Hpub⟩
     ihave #Hp := readyPublished_weaken E ρ hp.2 $$ Hpub
-    imod lease_live_of_publish s ρ E Γ mid L hcg $$ [$Hrd $Hp $Hl $Hnc] with ⟨Hnc, #Hlease⟩
+    ihave #Hlr : server.memberLeaseReady s E ρ.rd Γ.kv.lm $$ []
+    · rw [hlm]; iexact Hlrd
+    imod lease_live_of_publish s ρ E Γ mid L hcg $$ [$Hrd $Hp $Hl $Hlr $Hnc] with ⟨Hnc, #Hlease⟩
     ihave #Hlink : serveLink false Γ mid E $$ []
     · simp only [serveLink, Bool.cond_false]; iframe Hlease
     imodintro; iframe Hnc
@@ -256,7 +306,9 @@ theorem memberUpAt_ready [HasExt idIssueExt]
   obtain ⟨γa, hM⟩ := HE.2.2.1
   ihave #Hpa := readyPublished_weaken E ρ hp.1 $$ Hpub
   ihave #Hpl := readyPublished_weaken E ρ hp.2 $$ Hpub
-  imod lease_live_of_publish s ρ E Γ mid L hcg $$ [$Hrd $Hpl $Hl $Hnc] with ⟨Hnc, #Hlease⟩
+  ihave #Hlr : server.memberLeaseReady s E ρ.rd Γ.kv.lm $$ []
+  · rw [hlm]; iexact Hlrd
+  imod lease_live_of_publish s ρ E Γ mid L hcg $$ [$Hrd $Hpl $Hl $Hlr $Hnc] with ⟨Hnc, #Hlease⟩
   imod live_of_publish s ρ E Γ mid A γa hcg hau hM $$ [$Hrd $Hpa $Hstart $Hnc] with ⟨Hnc, #Hlive⟩
   ihave #Hlink : serveLink true Γ mid E $$ []
   · simp only [serveLink, Bool.cond_true]; iframe Hlease

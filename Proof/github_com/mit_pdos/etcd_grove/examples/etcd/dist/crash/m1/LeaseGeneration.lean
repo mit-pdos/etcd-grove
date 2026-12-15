@@ -36,6 +36,12 @@ instance spBody_timeless (γ : ServerRaftNames) (k : KVNames) (id : w64) (a reg 
 def spLive (γ : ServerRaftNames) (k : KVNames) (id : w64) (a reg : GName) (f : Nat) : IProp GF :=
   iprop(∃ live stop, inv spN (spBody γ k id a reg live stop) ∗ ghostVar live (1 : Qp).half f)
 
+/-- The membership and log origin used by the promotion callback survive
+a change of backend. -/
+def spenderRowOk (reg : GName) (row : Option (w64 → GName → Nat → IProp GF)) (r : ReadNames) : Prop :=
+  r.raft.ai0 = W64 0 ∧
+  row = if r.kv.lm = .revocable then some (fun id a f => spLive r.raft r.kv id a reg f) else none
+
 def spCrash (γ : ServerRaftNames) (k : KVNames) (id : w64) (a reg : GName) : IProp GF :=
   iprop(∃ live stop, inv spN (spBody γ k id a reg live stop) ∗ token stop)
 

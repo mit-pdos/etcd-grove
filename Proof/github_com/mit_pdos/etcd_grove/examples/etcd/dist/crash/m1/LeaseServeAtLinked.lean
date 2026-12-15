@@ -2,7 +2,7 @@
 while the handlers operate on this generation's lessor. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseGrantFloor
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseServeMonoLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseServeLiveLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.GrantReceiptLinked
 public import Proof.go_etcd_io.etcd.client.v3.LeaseGrantServed
 @[expose] public section
@@ -30,12 +30,13 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt netExt] 
 variable [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions] [go_etcd_io.etcd.client.v3.Assumptions]
 
 variable [github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
-theorem leaseEnts_mono_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView) (mid : w64)
-    (hk : kvCongr ρ.rd.kv Γ.kv) (hau : ρ.kv.au = false) (hm : Γ.kv.lm = .mono)
+set_option maxHeartbeats 2100000 in
+theorem leaseEnts_active_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView) (mid : w64)
+    (hk : kvCongr ρ.rd.kv Γ.kv) (hau : ρ.kv.au = false) (hn : Γ.kv.lm ≠ .none)
     (hP : leasePeersOk) (HL : srvLevels (GF := GF)) :
-    ServesLeaseAt s E ρ Γ mid iprop(server.memberLeaseAt s E Γ.kv.lm ∗ serveLeaseLink Γ mid E) := by
+    ServesLeaseAt s E ρ Γ mid iprop(server.memberLeaseReady s E ρ.rd Γ.kv.lm ∗ serveLeaseLink Γ mid E) := by
   intro A sics regs sregs il im iu hA Hrb HT hnd
-  iintro ⟨#Pv3, #Psrv, #HreqM, #HrdM, #HaLb, ⟨#Hlr, #Hlink⟩, #Hb, #Hrp, #Hlu, #Hil, #Him, #Hiu⟩
+  iintro ⟨#Pv3, #Psrv, #HreqM, #HrdM, #HaLb, ⟨#Hready, #Hlink⟩, #Hb, #Hrp, #Hlu, #Hil, #Him, #Hiu⟩
   let γr := ρ.rd
   -- the one gRPC slot, a run's bundle with its level-0 token (as `kv_lease_served_core`)
   have h1 : srvRunBundle s E γr ⊢
@@ -65,6 +66,7 @@ theorem leaseEnts_mono_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : Di
   ihave #HaLL := srvAuthLeaseLb_of_server ρ.kv.au s E γr (Or.inr hM) $$ []
   · iframe #
   icases v3rpc.srvHeaderFacts_server ρ.kv.au s E ρ $$ HreqM with ⟨%cs, %ms, #Hhf⟩
+  ihave #Hlr := server.memberLeaseReady_reader s E ρ.rd Γ.kv.lm $$ Hready
   ihave ⟨#Hlrd, #Hpool⟩ := server.memberLeaseAt_lessorRd s E Γ.kv.lm $$ Hlr
   ihave #HLR := v3rpc.raftLeaseRead_server s E ρ γr (mvcc.api.mvccLeases E.γ) cs ms HT
       (Nat.le_trans Hrb (Nat.pow_le_pow_right (by decide) (by decide))) hP $$ []
@@ -82,53 +84,105 @@ theorem leaseEnts_mono_at (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : Di
   icases Hlu with ⟨%ql, %pl, %lcid, %lmid, %HLr, #Hql, #Hlat⟩
   ihave #Hil' := Hil $$ %v3rpc.learnerReqOk
   ihave #Him' := Him $$ %v3rpc.learnerReqOk
-  have hm' : ρ.rd.kv.lm = .mono := hk.2.2.2.2.2.2.2.2.1.trans hm
-  have hlg : ρ.rd.kv.lg = true := by rw [KVNames.lg_eq, hm']; decide
-  let G : w64 × w64 → w64 → IProp GF :=
-    fun _ id => iprop(∃ i : Nat, lease.leaseGrantedAt (Γ.ls mid) i id)
-  ihave #HGL := v3rpc.lessorGrantOkReceipt_server G s E ρ γr iprop(client.etcdRunSlot s E γr ∗ levelTok 0)
-      hlg (fun _ => True) (fun _ _ h => by rw [hm'] at h; cases h) $$ []
-  · iframe #
+  cases hm : Γ.kv.lm with
+  | none => contradiction
+  | mono =>
+    have hm' : ρ.rd.kv.lm = .mono := hk.2.2.2.2.2.2.2.2.1.trans hm
+    have hlg : ρ.rd.kv.lg = true := by rw [KVNames.lg_eq, hm']; decide
+    let G : w64 × w64 → w64 → IProp GF :=
+      fun _ id => iprop(∃ i : Nat, lease.leaseGrantedAt (Γ.ls mid) i id)
+    ihave #HGL := v3rpc.lessorGrantOkReceipt_server G s E ρ γr iprop(client.etcdRunSlot s E γr ∗ levelTok 0)
+        hlg (fun _ => True) (fun _ _ h => by rw [hm'] at h; cases h) $$ []
+    · iframe #
+      isplitr
+      · iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
+      isplitr
+      · iintro !> %m -
+        iapply grantObserve_mono s E ρ Γ mid hk hm m $$ [$HrdM $Hlink]
+      iintro !> ⟨HR, Ht⟩
+      unfold client.etcdRunSlot
+      icases HR with ⟨Hlt, Hst, Hlg, Hrr, Hrd⟩
+      iframe Hlt Hrd
+      iintro ⟨Hlt, Hrd⟩
+      iframe
+    ihave #Hlms := client.etcd_leaseGrantMethodsOkAt G pl ql s A lcid lmid E ρ γr il im iu
+        hA hau hNx rfl $$ []
+    · iframe #
+    ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
+        (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
+        (client.etcdLeaseGrantMethodsAt G ql E γr) $$ []
+    · iframe #
+    simp only [client.etcdLeaseGrantMethodsAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
+      pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT,
+      pbLeaseTimeToLiveResponseT]
+    ihave ⟨#HT1, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+    ihave ⟨#HL1, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+    ihave ⟨#HG1, -⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+    simp only [serveLeaseLink, server.memberLeaseAt, hm, reduceCtorEq, ↓reduceIte]
+    icases Hlr with ⟨%σ₀, #Hli⟩
+    icases Hlink with ⟨#Hstable, #Hlive, -⟩
+    ihave #Hmode := lease.srvInvAt_mode s E .mono σ₀ $$ Hli
+    ihave #HL2 := leaseview.leasesRun_mono (Γ.ls mid) Γ.kv (mvcc.api.mvccLeases E.γ) ql [il, im, iu] hm $$ []
+    · iframe Hstable Hlive
+      isplitr
+      · iExactEq Hmode; rfl
+      iexact HL1
+    imod leaseview.stable_zero (Γ.ls mid) Γ.kv $$ Hstable with #HlbS
+    imodintro
+    iintro !> %name %ent %he
+    iapply (leaseEnts_mono (EM := v3rpc.etcdModelOfServer E γr false) (Γ.ls mid) ql
+      [il, im, iu] sics regs sregs HLr hnd Γ.kv γr.kv hk name ent he)
+    imodintro
+    iframe HlbS HL2
     isplitr
-    · iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
+    · iexact HT1
+    iExactEq HG1; rfl
+  | revocable =>
+    have hm' : ρ.rd.kv.lm = .revocable := hk.2.2.2.2.2.2.2.2.1.trans hm
+    have hlg : ρ.rd.kv.lg = true := by rw [KVNames.lg_eq, hm']; decide
+    let G : w64 × w64 → w64 → IProp GF :=
+      fun m id => iprop(∃ (i : Nat) (l : Loc), lease.leaseLiveFrom (Γ.ls mid) i id l ∗ lease.leaseReqIs (Γ.ls mid) id m.1)
+    ihave #HGL := v3rpc.lessorGrantOkReceipt_server G s E ρ γr iprop(client.etcdRunSlot s E γr ∗ levelTok 0)
+        hlg (fun m => m.2 = W64 0) (fun _ h _ => h) $$ []
+    · iframe #
+      isplitr
+      · iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb
+      isplitr
+      · iintro !> %m -
+        iapply grantObserve_live s E ρ Γ mid hk hm m $$ [$HrdM $Hlink]
+      iintro !> ⟨HR, Ht⟩
+      unfold client.etcdRunSlot
+      icases HR with ⟨Hlt, Hst, Hlg, Hrr, Hrd⟩
+      iframe Hlt Hrd
+      iintro ⟨Hlt, Hrd⟩
+      iframe
+    ihave #Hlms := client.etcd_leaseGrantLiveMethodsOkAt G pl ql s A lcid lmid E ρ γr il im iu
+        hA hau hNx rfl $$ []
+    · iframe #
+    ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
+        (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
+        (client.etcdLeaseGrantLiveMethodsAt G ql s E γr) $$ []
+    · iframe #
+    simp only [client.etcdLeaseGrantLiveMethodsAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
+      pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT,
+      pbLeaseTimeToLiveResponseT]
+    ihave ⟨#HT1, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+    ihave ⟨#HL1, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+    ihave ⟨#HG1, -⟩ := BigSepL.bigSepL_cons.1 $$ Hks
+    iunfold server.memberLeaseReady at Hready
+    simp only [ite_true]
+    icases Hready with ⟨-,#Htag⟩
+    ihave #HL2 := leaseview.leasesRun_live s E ρ Γ mid ql [il, im, iu] hk hm $$ []
+    · iframe HrdM Hlink Htag HRI; iexact HL1
+    simp only [serveLeaseLink, hm, reduceCtorEq, ↓reduceIte]
+    icases Hlink with ⟨#Hstable,-⟩
+    imod leaseview.stable_zero (Γ.ls mid) Γ.kv $$ Hstable with #HlbS
+    imodintro
+    iintro !> %name %ent %he
+    iapply (leaseEnts_rev_at (EM := v3rpc.etcdModelOfServer E γr false) (Γ.ls mid) (mvcc.api.mvccLeases E.γ)
+      (leaseTTLRow s (mvcc.api.mvccLeases E.γ)) ql [il, im, iu] sics regs sregs HLr hnd name ent Γ.kv γr.kv hk he)
+    imodintro
+    iframe HlbS Hlb0 HL2
     isplitr
-    · iintro !> %m -
-      iapply grantObserve_mono s E ρ Γ mid hk hm m $$ [$HrdM $Hlink]
-    iintro !> ⟨HR, Ht⟩
-    unfold client.etcdRunSlot
-    icases HR with ⟨Hlt, Hst, Hlg, Hrr, Hrd⟩
-    iframe Hlt Hrd
-    iintro ⟨Hlt, Hrd⟩
-    iframe
-  ihave #Hlms := client.etcd_leaseGrantMethodsOkAt G pl ql s A lcid lmid E ρ γr il im iu
-      hA hau hNx rfl $$ []
-  · iframe #
-  ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
-      (client.etcdGrpcSlot s E γr) iprop(True) h1 h2 HL
-      (client.etcdLeaseGrantMethodsAt G ql E γr) $$ []
-  · iframe #
-  simp only [client.etcdLeaseGrantMethodsAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
-    pbLeaseLeasesRequestT, pbLeaseLeasesResponseT, pbLeaseTimeToLiveRequestT,
-    pbLeaseTimeToLiveResponseT]
-  ihave ⟨#HT1, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
-  ihave ⟨#HL1, #Hks⟩ := BigSepL.bigSepL_cons.1 $$ Hks
-  ihave ⟨#HG1, -⟩ := BigSepL.bigSepL_cons.1 $$ Hks
-  simp only [serveLeaseLink, server.memberLeaseAt, hm, reduceCtorEq, ↓reduceIte]
-  icases Hlr with ⟨%σ₀, #Hli⟩
-  icases Hlink with ⟨#Hstable, #Hlive⟩
-  ihave #Hmode := lease.srvInvAt_mode s E .mono σ₀ $$ Hli
-  ihave #HL2 := leaseview.leasesRun_mono (Γ.ls mid) Γ.kv (mvcc.api.mvccLeases E.γ) ql [il, im, iu] hm $$ []
-  · iframe Hstable Hlive
-    isplitr
-    · iExactEq Hmode; rfl
-    iexact HL1
-  imod leaseview.stable_zero (Γ.ls mid) Γ.kv $$ Hstable with #HlbS
-  imodintro
-  iintro !> %name %ent %he
-  iapply (leaseEnts_mono (EM := v3rpc.etcdModelOfServer E γr false) (Γ.ls mid) ql
-    [il, im, iu] sics regs sregs HLr hnd Γ.kv γr.kv hk name ent he)
-  imodintro
-  iframe HlbS HL2
-  isplitr
-  · iexact HT1
-  iExactEq HG1; rfl
+    · iexact HT1
+    iExactEq HG1; rfl

@@ -452,13 +452,13 @@ theorem leaseEnts_mono [EM : EtcdModel GF] (γl : GName) (ql : Loc) (ics sics : 
     iframe #
   · cases he
 
-theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc) (ics sics : List GoFunc)
+theorem leaseEnts_rev_at [EM : EtcdModel GF] (γl localL : GName) (R : IProp GF) (ql : Loc) (ics sics : List GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
     (HLr : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
     (name : GoString) (ent : GrpcSvcEntry GF)
     (γk γk' : KVNames) (hk : kvCongr γk' γk)
     (he : etcdLeaseSvc (GF := GF) γl γk .revocable name = some ent) :
-    □ (lease.lessorLb γl 0 ∗ ttlRun ql ics (GrpcSpec.md (etcdLeaseTTLSpecLive γl R)) ∗
+    □ (lease.lessorLb γl 0 ∗ lease.lessorLb localL 0 ∗ ttlRun ql ics (GrpcSpec.md (etcdLeaseTTLSpecLive localL R)) ∗
         leasesRun ql ics (GrpcSpec.md (etcdLeaseLeasesSpecLive γl)) ∗
         grantRun ql ics (GrpcSpec.md (leaseRightPre γk' (etcdLeaseGrantSpecLive γl)))) ⊢
       grpcServesEnt ics sics regs sregs name ent := by
@@ -475,7 +475,7 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
         unfold etcdLeaseGrantSpecLive leaseRightPre
         iintro ⟨-, H⟩
         iapply h $$ H)))
-    iintro #⟨#Hlb, -, -, #H⟩
+    iintro #⟨#Hlb, -, -, -, #H⟩
     iframe #
   split at he
   · subst_vars
@@ -489,23 +489,37 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
         iapply (etcdLeaseLeasesSpecLiveV_M γl 0 m Φ) $$ [Hlb H]
         iframe #
         iexact H)))
-    iintro #⟨#Hlb, -, #H, -⟩
+    iintro #⟨#Hlb, -, -, #H, -⟩
     iframe #
   split at he
   · subst_vars
     simp only [Option.some.injEq] at he
     subst he
-    refine .trans ?_ (ttlEnt_served γl ql ics sics regs sregs HLr hnd _ (leaseSpecMd_mono (Rq := pbLeaseTimeToLiveRequest) (Rp := pbLeaseTimeToLiveResponse) _
-      etcdLeaseTTLSpecV (etcdLeaseTTLSpecLive γl R)
+    refine .trans ?_ (ttlEnt_served localL ql ics sics regs sregs HLr hnd _ (leaseSpecMd_mono (Rq := pbLeaseTimeToLiveRequest) (Rp := pbLeaseTimeToLiveResponse) _
+      etcdLeaseTTLSpecV (etcdLeaseTTLSpecLive localL R)
       (fun m Φ => by
         unfold etcdLeaseTTLSpecLive
         iintro ⟨#Hlb, H⟩
-        iapply (etcdLeaseTTLSpecV_M γl R 0 m Φ) $$ [Hlb H]
+        iapply (etcdLeaseTTLSpecV_M localL R 0 m Φ) $$ [Hlb H]
         iframe #
         iexact H)))
-    iintro #⟨#Hlb, #H, -, -⟩
+    iintro #⟨-, #Hlb, #H, -, -⟩
     iframe #
   · cases he
+
+theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc) (ics sics : List GoFunc)
+    (regs sregs : List (GoString × GoFunc × GoInterface))
+    (HLr : ∀ x ∈ v3rpc.leaseRegs ql, x ∈ regs) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
+    (name : GoString) (ent : GrpcSvcEntry GF)
+    (γk γk' : KVNames) (hk : kvCongr γk' γk)
+    (he : etcdLeaseSvc (GF := GF) γl γk .revocable name = some ent) :
+    □ (lease.lessorLb γl 0 ∗ ttlRun ql ics (GrpcSpec.md (etcdLeaseTTLSpecLive γl R)) ∗
+        leasesRun ql ics (GrpcSpec.md (etcdLeaseLeasesSpecLive γl)) ∗
+        grantRun ql ics (GrpcSpec.md (leaseRightPre γk' (etcdLeaseGrantSpecLive γl)))) ⊢
+      grpcServesEnt ics sics regs sregs name ent := by
+  iintro #⟨#Hlb, #HT, #HL, #HG⟩
+  iapply leaseEnts_rev_at (EM := EM) γl γl R ql ics sics regs sregs HLr hnd name ent γk γk' hk he
+  imodintro; iframe #
 
 -- END LEASE
 

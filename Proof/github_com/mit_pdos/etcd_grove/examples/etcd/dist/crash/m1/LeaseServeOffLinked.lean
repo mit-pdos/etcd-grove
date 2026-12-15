@@ -1,4 +1,4 @@
-/- A member restarted with a fresh lessor serves the original monotone
+/- A member restarted with a fresh lessor serves the original
 lease table at its client address. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.ThmA
@@ -28,8 +28,8 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 variable [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.net.Assumptions]
 
-theorem Serve_dist.specAtOffMono_holds :
-    Serve_dist.specAtMode (GF := GF) (hG := hG) false .mono := by
+theorem Serve_dist.specAtOffActive_holds (lm : lease.Mode) (hm : lm ≠ .none) :
+    Serve_dist.specAtMode (GF := GF) (hG := hG) false lm := by
   have wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG) :=
     etcdstart.Serve.wp_proofAt etcdstart.grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server
       (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof) etcdstart.grpc.Server.wp_Serve
@@ -42,7 +42,7 @@ theorem Serve_dist.specAtOffMono_holds :
   iunfold server.memberUpAt at Hm
   icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
     Hpc, #Hlr, -, #Hcca⟩
-  have hn : Γ.kv.lm ≠ .none := by rw [hlmN]; decide
+  have hn : Γ.kv.lm ≠ .none := by rw [hlmN]; exact hm
   simp only [Bool.cond_false, Bool.cond_true, hn, ↓reduceIte, serveLink]
   icases Hauth with ⟨#Hlb, -, #Hlink⟩
   obtain ⟨-, Hau, ⟨γa, HEa⟩, Hlg', Htos, Hwpi, -, Hmto⟩ := Hpm
@@ -67,7 +67,7 @@ theorem Serve_dist.specAtOffMono_holds :
     isplitr
     · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
-    have leases := leaseEnts_mono_at s E {ρ with wait := γw} Γ mid Hcg Hau hlmN hlp HL
+    have leases := leaseEnts_active_at s E {ρ with wait := γw} Γ mid Hcg Hau hn hlp HL
     imod Serve_dist.servesOff_with Serve_dist.kvNRim_law_of Hms s a {ρ with wait := γw} E cfg mid Γ none γn
         gs lis cid mid' R hA Hau Hcg HL _ leases $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hrr Hpc Hup
@@ -92,3 +92,11 @@ theorem Serve_dist.specAtOffMono_holds :
     itrivial
   iapply HΦ
   ipureintro; trivial
+
+theorem Serve_dist.specAtOffMono_holds :
+    Serve_dist.specAtMode (GF := GF) (hG := hG) false .mono :=
+  Serve_dist.specAtOffActive_holds .mono (by decide)
+
+theorem Serve_dist.specAtOffRevocable_holds :
+    Serve_dist.specAtMode (GF := GF) (hG := hG) false .revocable :=
+  Serve_dist.specAtOffActive_holds .revocable (by decide)

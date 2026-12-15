@@ -97,7 +97,7 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     "%HEr" ∷ ⌜Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧
       (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0)⌝ ∗
     "Hrunh" ∷ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half) ∗
-    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗ "Hwtl" ∷ LW ∗
+    "Hwth" ∷ srvWalAt lent γn s (1 : Qp).half ∗ "Hwtl" ∷ LW ∗
     "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
     "%Hslg" ∷ ⌜∃ m : lease.Mode, lease.runCfg (GF := GF) γr.kv.lm m⌝ ∗
     "%Hρrd" ∷ ⌜ρ.rd = γr⌝ ∗
@@ -246,7 +246,7 @@ def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     "HRr" ∷ srvRunRestartRL lent C s γ ci b E ρ γr k0 Er γn ai₀ at₀ c₀ x₀ ρ.wait qo (TMt γr.raft.raft.cl tag0) Chan be
       (TMht γr.raft.raft.cl tag0) ∗
     "Hrunh" ∷ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half) ∗
-    "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗ "Hwtl" ∷ LW ∗
+    "Hwth" ∷ srvWalAt lent γn s (1 : Qp).half ∗ "Hwtl" ∷ LW ∗
     "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
     "%Hslg" ∷ ⌜∃ m : lease.Mode, lease.runCfg (GF := GF) γr.kv.lm m⌝ ∗
     "#Hkvf" ∷ (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗
@@ -348,7 +348,7 @@ install's ticket at the start (`L.Tk γB i0 J 0`: its provider, given code's sha
 theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : auth.AuthNames) (s : Loc)
     (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (hC : E.authMode = (AuthC.on γa).mode) :
+    (hC : E.authMode = (AuthC.on γa).mode) (hrow : L.rowOk E.lpRow γr) (hwal : L.leaseWal = false) :
     srvBuiltGL (some i0) s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N L.Own L.Cb L.Hn ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         rnWalViewKF γn.walK rnViewK0 f ∗ srvSnapROL L.Rm s ci E γr ∗
         (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
@@ -370,7 +370,7 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
   ihave Hloop := rnLoopTok_of_preKF γn f $$ [Hloop Hview]
   · iframe Hloop Hview
   -- the snapshot path's rows at the mode, with the ticket
-  ihave Hsnapb := srvSnapBootL_of_M L i0 s ci E γr γ $$ [Hsnapb Htk]
+  ihave Hsnapb := srvSnapBootL_of_M L i0 s ci E γr γ hrow $$ [Hsnapb Htk]
   · iframe Hsnapb HroL Htk
   -- the apply thread's resources (`isServerBuilt_of_gapOn`'s, then `isServerBuiltM_C`'s)
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hkvi
@@ -410,6 +410,9 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
     ⟨h1, h2, h3⟩
   unfold isServerBuiltCL srvBuiltRCL
   dsimp only [SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt, SrvLent.tmhOpt]
+  ihave Hwth : srvWalAt (some L) γn s (1 : Qp).half $$ [Hwth]
+  · simp only [srvWalAt, srvLeaseWal, hwal, Bool.false_eq_true, ↓reduceIte]
+    iframe Hwth; try itrivial
   iframe Hsk
   iframe Hci Hlp Hfb2 Hreqb Hrdb2 Hrunb Hcrun Hsab Hai Hkvi2 Hti Hci' Hrn Hrunh Hwth Hwtl Hmid HmetaSnap HBr Hsend
   iframe Hrdone HNR Hcv Hcci Hwci Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu
@@ -504,6 +507,7 @@ theorem isServerBuiltCL_lead (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) 
   icases Hfb' with ⟨%v, Hfb'⟩
   iunfold srvFieldsBuilt at Hfb'
   icases Hfb' with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hli, -⟩
+  ihave #Hli := leadCell_read s _ _ $$ Hli
   iframe Hli
   iunfold isServerBuiltCL
   iframe Hskeep

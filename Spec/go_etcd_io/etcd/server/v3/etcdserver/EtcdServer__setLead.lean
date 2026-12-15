@@ -25,7 +25,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- `s.setLead(v)` stores `v` into the atomic `s.lead`. -/
 abbrev EtcdServer.setLead.spec : Prop :=
   ∀ (s : Loc) (v : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeadInv s }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLeadSet s v }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"setLead")) (Val #v))
   {{ RET #(); True }}
 

@@ -1960,9 +1960,9 @@ theorem NewServer.wp_proofLent
   · iexact Hpmint
   · iexact Hrdctx
   -- `lead`, `leadTimeMu`, `bemu`
-  imod (inv_alloc srvN ⊤ iprop(∃ v : w64, sync.atomic.ownUint64 (srvLeadAddr s) (DFrac.own 1) v))
-    $$ [lead] with #Hlead
-  · inext; iexists W64 0; iapply hU64; iexact lead
+  imod leadCell_alloc (srvLeadAddr s) γ.cl bc.nodeID' $$ [lead] with #HleadCell
+  · iapply hU64; iexact lead
+  ihave #Hlead := leadCell_read s _ _ $$ HleadCell
   ihave #Hsyncpkg : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   imod sync.init_RWMutex (leadTimeP s) (E := ⊤) (srvLeadTimeMuAddr s) $$ [leadElectedTime] leadTimeMu
@@ -2613,11 +2613,11 @@ theorem NewServer.wp_proofLent
   · -- `#Hfb`
     iexists ⟨cfg.Logger', GoInterface.nil, lease.lessorIface lp, #hook, fcn, alst, bc.cl',
       cfg.QuotaBackendBytes', «$v2_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
-    unfold srvFieldsBuiltNA srvLeadInv
+    unfold srvFieldsBuiltNA
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl,
-      ⟨fun _ ha => ⟨HγB.2.2.2.2, ha⟩, fun _ => rfl⟩⟩, d.γB, _, ⟨false, rfl, fun _ => rfl⟩, rfl,
+      ⟨⟨fun _ => ⟨rfl, fun ha => ⟨HγB.2.2.2.2, ha⟩⟩, fun _ => rfl⟩, fun _ => rfl⟩⟩, d.γB, _, ⟨false, rfl, fun _ => rfl⟩, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   · -- `#Hreqb`
@@ -2635,6 +2635,7 @@ theorem NewServer.wp_proofLent
         (by rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]; exact Hγn.1))
       iframe Hrcd Hpao
     unfold srvReqBuiltM srvAtomicU64 srvPeersOk
+    iunfold srvLeadInv at Hlead
     dsimp only
     rw [Hfgi]
     iframe ClientCertAuthEnabledS MaxRequestBytesS reqIDGen Htrf Hlead Hmint HtrrE memberID cluster authStore HisReq ServerFeatureGateS TickMsS ElectionTicksS Hcid Hrc Hpup Hkvinv Hfg
@@ -3136,7 +3137,7 @@ theorem NewServer.wp_proofLent
       · iintro !> !> %Φ' - HΦ'
         iapply (h80 s) $$ [] [HΦ']
         · iframe Hpkg
-          iunfold srvLeadInv; iexact Hlead
+          iexact Hlead
         inext; iintro %l -; iapply HΦ'; itrivial
       · iintro !> !> %Φ' - HΦ'
         iapply (h81 s) $$ [] [HΦ']

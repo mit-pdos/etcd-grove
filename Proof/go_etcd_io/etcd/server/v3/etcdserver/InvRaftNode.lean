@@ -2006,14 +2006,14 @@ raft loop owns across its iterations; the wrapper's proofs are parametric in `R`
 unit C2a) leaves the committed index at least its argument (`committedAtLeast γr v`: the server's
 closure raises it to `v` if it is below), given (2026-10-16, stage R7b) a committed log reaching
 the argument. -/
-def isReadyHandler (rh : Loc) (R : IProp GF) (γr : ReadNames) : IProp GF :=
-  iprop(∃ (gl ul uls uci : GoFunc),
+def isReadyHandler (rh : Loc) (R : IProp GF) (γr : ReadNames) (mid : Option w64 := none) : IProp GF :=
+  iprop(∃ (gl ul uls uci : GoFunc) (id : w64), ⌜∀ x, mid = some x → id = x⌝ ∗
     structFieldRef raftReadyHandler go!"getLead" rh ↦□ gl ∗
     structFieldRef raftReadyHandler go!"updateLead" rh ↦□ ul ∗
     structFieldRef raftReadyHandler go!"updateLeadership" rh ↦□ uls ∗
     structFieldRef raftReadyHandler go!"updateCommittedIndex" rh ↦□ uci ∗
     □ ({{ True }} (App (Val #gl) (Val #())) {{ (v : w64), RET #v; True }}) ∗
-    □ (∀ v : w64, {{ True }} (App (Val #ul) (Val #v)) {{ RET #(); True }}) ∗
+    □ (∀ v : w64, {{ leadSeen γr.raft.raft.cl id v }} (App (Val #ul) (Val #v)) {{ RET #(); True }}) ∗
     □ (∀ b : Bool, {{ True }} (App (Val #uls) (Val #b)) {{ RET #(); True }}) ∗
     -- (2026-10-16, stage R7b) with a committed log reaching the index (the committed index's
     -- invariant keeps one, `srvCommittedInv`)
@@ -2022,9 +2022,18 @@ def isReadyHandler (rh : Loc) (R : IProp GF) (γr : ReadNames) : IProp GF :=
         (App (Val #uci) (Val #v))
       {{ RET #(); R ∗ committedAtLeast γr v }}))
 
-instance isReadyHandler_persistent (rh : Loc) (R : IProp GF) (γr : ReadNames) :
-    Persistent (isReadyHandler (GF := GF) rh R γr) := by
+instance isReadyHandler_persistent (rh : Loc) (R : IProp GF) (γr : ReadNames) (mid : Option w64 := none) :
+    Persistent (isReadyHandler (GF := GF) rh R γr mid) := by
   unfold isReadyHandler; infer_instance
+
+/-- The committed-index update does not inspect the leader callback. -/
+theorem isReadyHandler_hide (rh : Loc) (R : IProp GF) (γr : ReadNames) (mid : w64) :
+    isReadyHandler rh R γr (some mid) ⊢ isReadyHandler rh R γr := by
+  unfold isReadyHandler
+  iintro ⟨%gl, %ul, %uls, %uci, %id, -, H⟩
+  iexists gl, ul, uls, uci, id
+  iframe H
+  ipureintro; intro x h; cases h
 
 /-- **The ticker `tk`** (what `newRaftNode` makes: since 2026-11-03 from Perennial's proved
 `time.NewTicker`, `isRNTicker_of_time`): its `C` is a channel on which a receive yields some time

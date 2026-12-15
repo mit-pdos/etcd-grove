@@ -112,7 +112,7 @@ theorem updateCommittedIndex.wp_proof
       rw [List.getLast?_eq_getElem?, ← Hlen2, hm]
       rfl
   iunfold isReadyHandler at Hrh
-  icases Hrh with ⟨%gl, %ul, %uls, %uci, #Hgl, #Hul, #Huls, #Huci, #Hglt, #Hult, #Hulst, #Hucit⟩
+  icases Hrh with ⟨%gl, %ul, %uls, %uci, %mid, -, #Hgl, #Hul, #Huls, #Huci, #Hglt, #Hult, #Hulst, #Hucit⟩
   icases Hsn with (%Hnull | ⟨%A', #Hown, #HA', %Hce⟩)
   rotate_left
   · -- (D22 J6a) a snapshot: no committed entries, so `ci` is the snapshot's index if not `0`

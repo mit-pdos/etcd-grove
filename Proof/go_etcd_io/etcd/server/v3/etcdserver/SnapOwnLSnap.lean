@@ -104,7 +104,7 @@ theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
     ipureintro; exact Hc'
   | some L =>
     dsimp only [srvSnapOwnL, SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt]
-    icases H with ⟨#Hro, Hres⟩
+    icases H with ⟨#Hro, #Hrow, Hres⟩
     ihave #HsdR := srvSnapDirR_of_ROL L.Rm s ci E γr $$ Hro
     ihave #HrmS := hrm s E γA γr.raft.raft.cl g' ai' hag
     imodintro
@@ -113,7 +113,7 @@ theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
     iintro Hres
     isplitr
     · iexact Hro
-    iexact Hres
+    iframe Hrow Hres
 
 end snap
 

@@ -42,6 +42,15 @@ structure SrvLent (GF : BundledGFunctors) where
   /-- I-W. The floor raise's positive-WAL witness, read off a non-empty handed log (`rnWalTokA`'s conversion; at the
   member the floor rows' `floorNz γf`). -/
   Hn : IProp GF := iprop(True)
+  /-- The application environment's installed lease row for this generation. -/
+  rowOk : Option (w64 → GName → Nat → IProp GF) → ReadNames → Prop := fun _ _ => True
+  /-- Guarded writers retain the conversion from an entered campaign to a WAL floor. -/
+  leaseWal : Bool := false
+
+def SrvLent.rowAt {GF : BundledGFunctors} :
+    Option (SrvLent GF) → Option (w64 → GName → Nat → IProp GF) → ReadNames → Prop
+  | none => fun _ _ => True
+  | some L => L.rowOk
 
 /-- I-W. Mode-specific form of the durable commit receipt, trivial at a plain start. -/
 def SrvLent.cbOpt {GF : BundledGFunctors} : Option (SrvLent GF) → Nat → IProp GF
@@ -78,6 +87,43 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 open go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
+
+/-- Only the local member can use an entered campaign with the apply
+thread's WAL token. The callback returns that token for the next batch. -/
+def srvLeaseWal (lent : Option (SrvLent GF)) (γn : RNNames GF) (s : Loc) : IProp GF :=
+  match lent with
+  | none => iprop(True)
+  | some L =>
+    if L.leaseWal then
+      iprop(srvMemberIDAddr s ↦□ γn.id ∗ ⌜γn.id ≠ W64 0⌝ ∗ □ ∀ q : Qp,
+        rnWalTokA γn (srvRAddr s) q L.Own L.Cb L.Hn ∗
+          enteredByCluster γn.node.cl γn.id ∗ £ 1 -∗ |NC={⊤}=>
+            rnWalTokA γn (srvRAddr s) q L.Own L.Cb L.Hn ∗ L.Hn)
+    else iprop(True)
+
+instance (lent : Option (SrvLent GF)) (γn : RNNames GF) (s : Loc) :
+    Persistent (srvLeaseWal lent γn s) := by
+  unfold srvLeaseWal; split <;> repeat' first | infer_instance | split
+
+/-- The batch job carries the persistent callback alongside its linear WAL share. -/
+def srvWalAt (lent : Option (SrvLent GF)) (γn : RNNames GF) (s : Loc) (q : Qp) : IProp GF :=
+  match lent with
+  | none => rnWalTokA γn (srvRAddr s) q
+  | some L => iprop(rnWalTokA γn (srvRAddr s) q L.Own L.Cb L.Hn ∗ srvLeaseWal (some L) γn s)
+
+open Iris.ProofMode in
+theorem srvWalAt_iff (lent : Option (SrvLent GF)) (γn : RNNames GF) (s : Loc) (q : Qp) :
+    srvWalAt lent γn s q ⊣⊢
+      rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
+        srvLeaseWal lent γn s := by
+  cases lent with
+  | none =>
+    simp only [srvWalAt, SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt]
+    constructor
+    · iintro H; isplitl; · iexact H
+      unfold srvLeaseWal; itrivial
+    · iintro ⟨H, -⟩; iexact H
+  | some L => exact .rfl
 
 /-- (ledger "Amendment D1 held family, layer 2") **The hook lock's held family at the start mode**: the lock's at
 `none` (as `srvSnapResL`'s), `TMh` at a lent start. -/
@@ -122,7 +168,8 @@ def srvSnapOwnL (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (�
   match lent with
   | none => iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
       monoNatAuthOwn γm 1 c ∗ srvSnapResL none s E γA γr.raft.raft.cl ai TMs TMh)
-  | some L => iprop(srvSnapROL L.Rm s ci E γr ∗ srvSnapResL (some L) s E γA γr.raft.raft.cl ai TMs TMh)
+  | some L => iprop(srvSnapROL L.Rm s ci E γr ∗ ⌜L.rowOk E.lpRow γr⌝ ∗
+      srvSnapResL (some L) s E γA γr.raft.raft.cl ai TMs TMh)
 
 theorem srvSnapOwnL_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :
     srvSnapOwnL (GF := GF) none s ci E γr γA ai = srvSnapOwn s ci E γr γA ai := rfl

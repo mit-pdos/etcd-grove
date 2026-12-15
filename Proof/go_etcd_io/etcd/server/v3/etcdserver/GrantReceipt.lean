@@ -69,7 +69,7 @@ def grantReceipt (E : apply.AEnv GF) (ρ : ReqNames) (id ttl : w64) : IProp GF :
   iprop(∃ P : List EntryModel, srvRLogLb ρ.raft P ∗
     ⌜plainLogOn ρ.kv.lm P ∧ (ρ.kv.lm = .revocable → (srvGrantLog P).Nodup) ∧
       id ∈ (kvLeases ρ.kv P).ids ∧ (ρ.kv.lm = .revocable → (id, ttl) ∈ kvLeases ρ.kv P)⌝ ∗
-    leasePublished E (kvLeases ρ.kv P))
+    leasePublished E (kvLeases ρ.kv P) P)
 
 instance grantReceipt_persistent (E : apply.AEnv GF) (ρ : ReqNames) (id ttl : w64) :
     Persistent (grantReceipt (GF := GF) E ρ id ttl) := by
@@ -94,7 +94,7 @@ theorem grantReceipt_of_pub (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (on : 
     iexact Hr
   ihave ⟨%e, #HB, %he, #Hls⟩ : iprop(∃ e : EntryModel, srvRLogLb ρ.raft (L ++ [e]) ∗
       ⌜e.typ = W32 0 ∧ e.data ≠ [] ∧ apply.irrDecode e.data = some (apply.withHeader (irrLeaseGrant id ttl) hm)⌝ ∗
-      leasePublished E (kvLeases ρ.kv (L ++ [e]))) $$ []
+      leasePublished E (kvLeases ρ.kv (L ++ [e])) (L ++ [e])) $$ []
   · cases on
     · iunfold pubAfterM at Hpub; iexact Hpub
     · iunfold pubAfterM at Hpub

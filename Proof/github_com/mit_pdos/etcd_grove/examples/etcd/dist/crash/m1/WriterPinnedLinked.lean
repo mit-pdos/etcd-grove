@@ -3,6 +3,7 @@ changes the physical backend. The running ticket and the rename ticket carry
 the same half of the name held by the timer row. -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseGeneration
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.MemberTicketLinked
 
 @[expose] public section
@@ -52,6 +53,8 @@ def memberPinnedSeam (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   let tk := memberPinnedTk c d bl i L γd γf δ p
   { memberSelectedSeam c d bl i π a L γw γd γf δ with
+    rowOk := spenderRowOk (memberDataNU c d bl i).γr
+    leaseWal := true
     Tk := tk
     TkS := fun s _ γB i0 J idx =>
       iprop(tk γB i0 J idx ∗ srvCfgFieldAddr s go!"DataDir" ↦□ (memberDataNU c d bl i).dd) }
