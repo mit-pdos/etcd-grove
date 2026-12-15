@@ -64,7 +64,7 @@ abbrev DB.commit.specCrash : Prop :=
   bootOk ((curMeta mp).txid'.toNat + 1) (some v) →
   {{ pkgFacts (GF := GF) ∗ osInv (GF := GF) ∗ csInv (GF := GF) dbCrashN p R γc Good dbOk ∗
       db.[DB, go!"file"] ↦□ f ∗
-      sync.isMutex db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p) ∗
+      (∃ γm, sync.isMutex γm db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p)) ∗
       sync.isRWMutexGuard db.[DB, go!"mmaplock"] (mapR (GF := GF) γ db f fd p) ∗
       writerStC (GF := GF) γ γc db f fd p mp false (curPgid mp) st m bs ∗
       dbOwner (GF := GF) γ (curMeta mp).txid'.toNat (curPgid mp) }}

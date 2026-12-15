@@ -80,6 +80,7 @@ theorem wp_Read (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
   wp_method_call
   wp_call
   wp_auto_lc 1
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] with ⟨Hlocked, Hlk⟩
   unfold lockInv
   icases Hlk with ⟨%h, %t, %nbrs, %lat, %S, Hls, Hrole⟩

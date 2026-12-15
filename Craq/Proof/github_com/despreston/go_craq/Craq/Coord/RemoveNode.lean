@@ -40,6 +40,7 @@ theorem wp_RemoveNode (cfg : Cfg GF) (c : Loc) (a : GoString) :
   icases Hc with ⟨#Hctx, -, %Hbound, %f, #Htport, #Hfac, #Hmu⟩
   wp_alloc_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hlk⟩
   iNamed Hlk
   wp_auto

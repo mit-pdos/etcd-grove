@@ -64,6 +64,7 @@ theorem MemoryStorage.SetHardState.wp_proof :
   iapply HΦ
   unfold memStorMeta
   iexists n, st
+  ihave #Hmu := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
   iframe # ∗
 
 end proof

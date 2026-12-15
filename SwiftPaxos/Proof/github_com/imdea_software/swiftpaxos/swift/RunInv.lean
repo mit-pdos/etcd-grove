@@ -142,8 +142,8 @@ def swift.runLoopCtx (rp : Loc) (γ : sp.Names) (γc γm : GName) (x : swift.Run
     typedPointsto (globalAddr _root_.Perennial.github_com.orcaman.concurrent_map.SHARD_COUNT)
       (W64 32768) DFrac.discard ∗
     swift.fld rp go!"cs" ↦□ csv ∗ ⌜swift.csCodes csv⌝ ∗ swift.csBags γ γc γm csv n ∗
-    sync.isMutex (swift.fld rp go!"cntL") (swift.cntLInvR rp x.dm x.γdl x.γn x.d) ∗
-    sync.isMutex (swift.fld rp go!"historyL") (swift.historyLInv hsl) ∗
+    (∃ γm, sync.isMutex γm (swift.fld rp go!"cntL") (swift.cntLInvR rp x.dm x.γdl x.γn x.d)) ∗
+    (∃ γm, sync.isMutex γm (swift.fld rp go!"historyL") (swift.historyLInv hsl)) ∗
     inv swift.shN (swift.shInv x.γsh) ∗
     (∃ pf : GoFunc, ⌜pf ≠ func.nil⌝ ∗
       sync.isPool (swift.fld rp go!"descPool") pf iprop(True) (swift.descPoolP (swift.descDFA x.γsh))) ∗

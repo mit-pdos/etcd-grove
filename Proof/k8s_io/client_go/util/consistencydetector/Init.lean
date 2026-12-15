@@ -2,9 +2,12 @@
 Package initialization of `k8s_io.client_go.util.consistencydetector`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports and runs its untranslated
-`init` functions, which the trust-boundary axiom `initFuncsOk` says return (it has no
-initialized variable).
+Its fact is `True`. Its initializer initializes its imports and runs its trusted `init`
+(`data_consistency_detector.go`: `KUBE_WATCHLIST_INCONSISTENCY_DETECTOR` parsed into
+`dataConsistencyDetectionForWatchListEnabled`), whose model is an `opaque` body, `init.«0».impl`
+(`TrustedCode/k8s_io/client_go/util/consistencydetector.lean`), which the trust-boundary axiom
+`init_0_implOk` says returns (etcd-grove#94, 2026-12-15; until then names-only, the trust-boundary axiom
+`initFuncsOk`). It has no initialized variable.
 -/
 module
 
@@ -35,15 +38,25 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **The trust boundary: `k8s_io.client_go.util.consistencydetector`'s untranslated `init` functions return.** Goose
-names a package's `func init()`s `init.<k>`, as gc does, and translates them names-only
-here, so the model does not unfold them (`@! init.<k>`: the semantics' `functions`, which
-the package's `Assumptions` do not constrain for them). Go runs them at program start, and
-etcd starts, so each returns without panicking. A fact about the Go code, as the axioms of
-other names-only functions (`EtcdGrove.prometheus.MustRegister.wp_proof`). -/
-axiom initFuncsOk :
-    ∀ f ∈ ([init.«0»] : List GoString),
-    {{ (True : IProp GF) }} (App (Val (@! f)) (Val #())) {{ RET #(); True }}
+/-- **The trust boundary: `k8s_io.client_go.util.consistencydetector`'s `init` (`init.«0»`) returns.** Its body is the
+`opaque` `init.«0».impl` (`TrustedCode/k8s_io/client_go/util/consistencydetector.lean`: `data_consistency_detector.go`'s, an environment variable parsed into a skipped variable, untranslated), an uninterpreted constant the same in every
+semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
+Go runs it at program start, and Kubernetes starts, so it returns without panicking: `os.Getenv` and
+`strconv.ParseBool` (its error discarded) cannot panic, and it writes only
+`dataConsistencyDetectionForWatchListEnabled`, goose-skipped (no Lean name, so no verified code reads it). The axiom mentions no table entry, so no instance can refute it by binding `init.«0»` to another
+body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
+2026-12-15, etcd-grove#94); `init_0_implOk_witness` is its model. -/
+axiom init_0_implOk :
+    {{ (True : IProp GF) }} (App (Val init.«0».impl) (Val #())) {{ RET #(); True }}
+
+/-- **`init_0_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
+of the `opaque` `init.«0».impl`, holds in every instance: interpreting the opaque as the witness
+turns the axiom into this theorem. -/
+theorem init_0_implOk_witness :
+    {{ (True : IProp GF) }} (App (Val (λ: <>, #() : val)) (Val #())) {{ RET #(); True }} := by
+  wp_start
+  iapply HΦ
+  itrivial
 
 end k8s_io.client_go.util.consistencydetector
 end opaqueInits
@@ -68,7 +81,9 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   iframe Hown
   iintro Hown
   wp_auto
-  wp_apply (initFuncsOk init.«0» (by mem_tac))
+  -- the trusted init.«0»: its `Assumptions` field unfolds it to its opaque body, of axiom `init_0_implOk`
+  wp_func_call
+  wp_apply init_0_implOk
   iframe Hown
   is_pkg_init_finish
 

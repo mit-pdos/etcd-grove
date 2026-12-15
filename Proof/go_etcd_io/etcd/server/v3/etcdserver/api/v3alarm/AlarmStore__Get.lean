@@ -108,6 +108,7 @@ theorem v3alarm.AlarmStore.Get.wp_proof :
     wp_auto
     wp_apply wp_with_defer as %defer defer
     (try wp_auto)
+    icases Ha with ⟨%γHa, #Ha⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Ha] as ⟨Hlocked, HR⟩
     iunfold alarmLockInv at HR
     icases HR with ⟨%tm, %S1, %ab, Htypes, HM, Hbe⟩
@@ -280,6 +281,7 @@ theorem v3alarm.AlarmStore.Get.wp_proof :
     wp_auto
     wp_apply wp_with_defer as %defer defer
     (try wp_auto)
+    icases Ha with ⟨%γHa, #Ha⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Ha] as ⟨Hlocked, HR⟩
     iunfold alarmLockInv at HR
     icases HR with ⟨%tm, %S1, %ab, Htypes, Hm, Hbe⟩

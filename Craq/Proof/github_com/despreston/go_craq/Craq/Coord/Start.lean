@@ -53,6 +53,7 @@ theorem wp_pingReplicas [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (
   ipersist cdr
   wp_pures
   wp_for
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hlk⟩
   iNamed Hlk
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType (go.PointerType coordinator.node.ty)))))

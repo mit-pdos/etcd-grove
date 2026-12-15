@@ -147,14 +147,14 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   wp_start as ⟨#Hfull, Hwr⟩
   ihave #Hcore : K.core $$ []
   · unfold BC.full BC.core isBoltP; icases Hfull with ⟨$, -⟩
-  ihave #Hrw : sync.isMutex K.db.[DB, go!"rwlock"] (rwR K.B K.db K.p K.sp K.t0) $$ []
+  ihave #Hrw : sync.isMutex K.B.rwl K.db.[DB, go!"rwlock"] (rwR K.B K.db K.p K.sp K.t0) $$ []
   · unfold BC.full isBoltP; icases Hfull with ⟨-, $, -⟩
   ihave #Hslot : inv (wrN K.N) (wrSlot K.B K.db K.p K.sp K.t0) $$ []
   · unfold BC.full isBoltP; icases Hfull with ⟨-, -, -, -, $⟩
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
   · unfold BC.core; iexact Hcore
   unfold isBoltCoreP
-  icases Hcore' with ⟨#Hdbl, #Ht0, %Ht0, #Hpkg, #Hos, #Hfix, #Hml, #Hmm, #Hsl, #Hpi, #Hti, -⟩
+  icases Hcore' with ⟨#Hdbl, #Ht0, %Ht0, #Hpkg, #Hos, #Hfix, ⟨%γHml, #Hml⟩, #Hmm, #Hsl, #Hpi, #Hti, -⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hep : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.errors $$ []
@@ -189,10 +189,10 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     icases Hclo with ⟨Hcls, Hnfb, %C2, %fl2, %ms2, Hcur2, Hst2, Hfl2, Hmap2, Hmf2, Hout2, Hwv2, Hop2,
       Hfli2, Hwa2⟩
     wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ (rwR K.B K.db K.p K.sp K.t0) $$ [$Hsync $Hrw $Hrwl Hcls Hnfb Hcur2
+    wp_apply sync.Mutex.wp_Unlock _ _ (rwR K.B K.db K.p K.sp K.t0) $$ [$Hsync $Hrw $Hrwl Hcls Hnfb Hcur2
       Hst2 Hfl2 Hmap2 Hmf2 Hout2 Hwv2 Hop2 Hfli2 Hwa2]
     · iunfold rwR; iright; iunfold closedR; iframe
-    wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls' Hop'
+    wp_apply sync.Mutex.wp_Unlock _ _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls' Hop'
       Hfl' Hwa' Hmlk Hfa Hro]
     · iunfold metaR; iexists C, F, cl, fli, wa; iframe Hrcm Hsyn; iframe; ipureintro; exact ⟨Hok, HF⟩
     iapply HΦ
@@ -240,9 +240,9 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
       rw [hms]
       simp only [mapFields]
       iframe
-    wp_apply sync.Mutex.wp_Unlock _ (rwR K.B K.db K.p K.sp K.t0) $$ [$Hsync $Hrw $Hrwl Hcls Htk]
+    wp_apply sync.Mutex.wp_Unlock _ _ (rwR K.B K.db K.p K.sp K.t0) $$ [$Hsync $Hrw $Hrwl Hcls Htk]
     · iunfold rwR; ileft; iframe
-    wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls' Hop'
+    wp_apply sync.Mutex.wp_Unlock _ _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls' Hop'
       Hfl' Hwa' Hmlk Hfa Hro]
     · iunfold metaR; iexists w.C, F, false, w.fli, wa; iframe Hrcm Hsyn; iframe; ipureintro
       exact ⟨fun _ => ⟨hok, htree, htx1⟩, HF⟩
@@ -414,7 +414,7 @@ theorem DB.beginRWTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   · iunfold flRoOpt; simp only [Hfln, ↓reduceIte]
     iexists _; iframe Hrol; ipureintro; exact (sortPgids_perm ro).trans Hperm
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls' Hop'
+  wp_apply sync.Mutex.wp_Unlock _ _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls' Hop'
     Hfl' Hwa' Hmlk Hfa Hspr Hro]
   · iunfold metaR; iexists w.C, F, false, w.fli, wa; iunfold fltxAuth; iframe Hrcm Hsyn; iframe; ipureintro
     exact ⟨fun _ => ⟨hok, htree, htx1⟩, HF⟩

@@ -182,8 +182,8 @@ def isDBC (γ : DBNames) (γc : GName) (db : Loc) : IProp GF :=
   iprop((∃ (f : Loc) (fd : w64) (p : GoString) (R : Roots),
     pkgFacts (GF := GF) ∗ osInv (GF := GF) ∗ db.[DB, go!"file"] ↦□ f ∗ db.[DB, go!"path"] ↦□ p ∗
     csInv (GF := GF) dbCrashN p R γc Good dbOk ∗
-    sync.isMutex db.[DB, go!"rwlock"] (rwRC (GF := GF) γ γc db f fd p) ∗
-    sync.isMutex db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p) ∗
+    (∃ γm, sync.isMutex γm db.[DB, go!"rwlock"] (rwRC (GF := GF) γ γc db f fd p)) ∗
+    (∃ γm, sync.isMutex γm db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p)) ∗
     sync.isRWMutexGuard db.[DB, go!"mmaplock"] (mapR (GF := GF) γ db f fd p)) ∗
     ⌜∀ t vo, γ.vp t vo → bootOk t vo⌝ ∗
     ∃ γp : GName, threadPool.isThreadPool dbPoolN γp (dbReader (GF := GF) γ db))

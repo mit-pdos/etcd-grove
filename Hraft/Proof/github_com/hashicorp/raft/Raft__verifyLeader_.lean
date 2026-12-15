@@ -310,6 +310,7 @@ theorem github_com.hashicorp.raft.Raft.verifyLeader.wp_proof
             · exact h
             · exact Hji h
             · exact hnmem h) $$ Htoks
+      icases Hnl with ⟨%γHnl, #Hnl⟩
       wp_apply sync.Mutex.wp_Lock $$ [$Hnl] as ⟨Hlocked, %m, %M, Hn, Hm, HM⟩
       wp_apply (wp_mapInsert (go.GoType.PointerType verifyFuture.ty) m M v ()) $$ [$Hm] as Hm
       wp_apply sync.Mutex.wp_Unlock $$ [$Hnl $Hlocked Hn Hm HM Htk]

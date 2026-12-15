@@ -137,7 +137,7 @@ def codecUnset : IProp GF :=
 
 /-- A codec meeting `C` is registered, for good (persistent; `SetCodec`'s). -/
 def codecSet (C : CodecSpec GF) : IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗ sync.isMutex (globalAddr net.rpc.codecMu) codecInv ∗
+  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗ (∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) codecInv) ∗
     ∃ c : Loc, ⌜c ≠ null⌝ ∗ globalAddr net.rpc.codec ↦□ c ∗ codecIs C c)
 
 instance codecIs_persistent (C : CodecSpec GF) (c : Loc) : Persistent (codecIs (GF := GF) C c) := by

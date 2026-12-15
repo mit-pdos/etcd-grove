@@ -111,7 +111,7 @@ initialization leaves on a machine for `SetCodec` and the server: `codecMu`'s mu
 exclusive `codecUnset`, and the placeholder `invalidRequest`. -/
 def rpcBootRes : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-    sync.isMutex (globalAddr net.rpc.codecMu) (codecInv (GF := GF)) ∗ codecUnset (GF := GF) ∗
+    (∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) (codecInv (GF := GF))) ∗ codecUnset (GF := GF) ∗
     globalAddr net.rpc.invalidRequest ↦□ ())
 
 /-- What net/rpc's first initialization leaves on a machine: the codec state (`rpcBootRes`), its

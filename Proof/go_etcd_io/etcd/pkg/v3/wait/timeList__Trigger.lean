@@ -33,6 +33,7 @@ theorem wait.timeList.Trigger.wp_proof : wait.timeList.Trigger.spec (GF := GF) (
   icases Htl with ⟨%mref, #Hm, #Hmu, #Hmono, #Hcl⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold timeListR at HR
   icases HR with ⟨%last, %M, Hlast, HM, #Hlastp, Hchs⟩

@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.client_go.util.consistencydetector
 
 @[expose] public section
 
@@ -161,11 +162,13 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ListFunc_instance : ListFunc.TypeAssumptions
   TransformFunc_instance : TransformFunc.TypeAssumptions
   byUID_instance : byUID.TypeAssumptions
+  «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
 
 attribute [instance] Assumptions.RetrieveItemsFunc_instance
   Assumptions.ListFunc_instance
   Assumptions.TransformFunc_instance
   Assumptions.byUID_instance
+  Assumptions.«init.0_unfold»
 
 end k8s_io.client_go.util.consistencydetector
 

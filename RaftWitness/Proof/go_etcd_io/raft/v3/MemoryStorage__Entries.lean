@@ -37,6 +37,7 @@ theorem MemoryStorage.Entries.wp_proof
   -- `ms.Lock()`: the method of the embedded `sync.Mutex`
   wp_method_call
   wp_call
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
   icases Hinv with ⟨%σL, %c, Hinv⟩
@@ -94,6 +95,7 @@ theorem MemoryStorage.Entries.wp_proof
     · iapply memStorCut_mono γs _ _ (by omega) (by have := uint_Z_nonneg lo; omega) $$ Hcutlb
     unfold ownMemoryStorage
     iframe # ∗
+    ihave #Hmu := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu; iframe Hmu
     ipureintro; exact Hbounded
   have Hlo : uint.Z c.index' + 1 ≤ uint.Z lo := by rw [Hd0, Hσprev] at Hif; omega
   have Hrange : uint.Z σ.prev.index' + 1 ≤ uint.Z lo ∧ uint.Z lo < uint.Z hi ∧
@@ -225,6 +227,7 @@ theorem MemoryStorage.Entries.wp_proof
     · simp only [slice.fullSlice]
   unfold ownMemoryStorage
   iframe # ∗
+  ihave #Hmu := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu; iframe Hmu
   ipureintro
   exact Hbounded
 

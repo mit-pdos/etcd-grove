@@ -32,7 +32,7 @@ namespace EtcdGrove
 
 /-- `durable`'s fact: `mu` is a mutex guarding nothing. -/
 abbrev durable.durableInit : IProp GF :=
-  iprop(sync.isMutex (globalAddr github_com.mit_pdos.etcd_grove.examples.lib.durable.mu) iprop(True))
+  iprop(∃ γm, sync.isMutex γm (globalAddr github_com.mit_pdos.etcd_grove.examples.lib.durable.mu) iprop(True))
 
 end EtcdGrove
 
@@ -47,7 +47,7 @@ instance get_isPkgInit_wf_inst :
 /-- `durable`'s fact read off its package's: `mu` is a mutex guarding nothing. -/
 theorem mu_of_pkgInit :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.durable ⊢
-      sync.isMutex (globalAddr github_com.mit_pdos.etcd_grove.examples.lib.durable.mu) iprop(True) :=
+      (∃ γm, sync.isMutex γm (globalAddr github_com.mit_pdos.etcd_grove.examples.lib.durable.mu) iprop(True)) :=
   isPkgInit_access (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.durable
 
 end github_com.mit_pdos.etcd_grove.examples.lib.durable

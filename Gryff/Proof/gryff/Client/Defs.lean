@@ -121,7 +121,7 @@ its state under its lock. -/
 def sysTok (γ : GryffNames GF) (c : Nat) (sys : GoInterface) : IProp GF :=
   iprop(∃ (sp mu cl : Loc),
     ⌜sys = interface.mkOk (go.GoType.PointerType examples.gryffnet.Sys.ty) #sp⌝ ∗
-    sysFixed c sp mu cl ∗ sync.isMutex mu (sysSt γ c sp cl))
+    sysFixed c sp mu cl ∗ (∃ γm, sync.isMutex γm mu (sysSt γ c sp cl)))
 
 instance sysTok_persistent (γ : GryffNames GF) (c : Nat) (sys : GoInterface) :
     Persistent (sysTok γ c sys) := by

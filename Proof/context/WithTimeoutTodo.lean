@@ -111,6 +111,7 @@ theorem wp_WithDeadlineCause_Todo_of
   · ihave #Hc2 := Hc
     iunfold isCancelCtxOfR at Hc2
     icases Hc2 with ⟨#Hmu, -, -⟩
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply wp_Lock $$ [$Hmu] as ⟨Hlocked, Hlk⟩
     iunfold cancelCtxLockInv at Hlk
     icases Hlk with ⟨%children, %cause0, %od, %closed, Hchildren, Hcause, Hcl, Hod, HR⟩

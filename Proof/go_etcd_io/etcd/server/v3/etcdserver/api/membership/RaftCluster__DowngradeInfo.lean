@@ -40,6 +40,7 @@ theorem membership.RaftCluster.DowngradeInfo.wp_proof :
   wp_apply wp_with_defer as %defer defer
   wp_method_call
   wp_call
+  icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv
   icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, %Hv, #Hloc, %rp, Hrf, Hrm, Hslot, Hdg⟩

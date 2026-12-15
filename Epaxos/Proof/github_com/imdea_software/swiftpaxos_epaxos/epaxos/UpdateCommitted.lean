@@ -80,6 +80,7 @@ theorem wp_updateCommitted (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoStr
   wp_start as ⟨#Hrr, #Hfw, Hins, Hcut⟩
   ihave #Hlock := isReplicaFw_lock _ _ _ _ _ _ $$ Hfw
   wp_auto
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HR⟩
   have hq' : toN q < nR := by have := hq.1; have := hq.2; simp only [toN, zz] at *; omega
   have eq : sint.Z (W64 (sint.Z q)) = sint.Z q := by word

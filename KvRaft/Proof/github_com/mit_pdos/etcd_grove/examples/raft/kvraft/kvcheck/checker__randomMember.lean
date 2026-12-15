@@ -44,11 +44,12 @@ theorem checker.randomMember.wp_proof (wp_randomID : checker.randomID.spec (GF :
   ihave #Hpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
   wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold checkerInv at HL
   icases HL with ⟨%a, %b, %lc, %cs, Hop, Hrd, Hlc, #Hcs, HMa, HMb⟩
   wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hop Hrd Hlc HMa HMb]
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hop Hrd Hlc HMa HMb]
   · inext
     iunfold checkerInv
     iexists a, b, lc, cs

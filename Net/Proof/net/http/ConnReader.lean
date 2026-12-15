@@ -86,7 +86,7 @@ instance zLaw_persistent (Z : Nat → IProp GF) (Q : Proto GF) : Persistent (zLa
 
 /-- A response's close notification: its mutex over a `nil` channel (no `CloseNotify`). -/
 def respNotify (w : Loc) : IProp GF :=
-  iprop(sync.isMutex (structFieldRef net.http.response go!"lazyCloseNotifyMu" w)
+  iprop(∃ γm, sync.isMutex γm (structFieldRef net.http.response go!"lazyCloseNotifyMu" w)
     iprop(∃ t : Bool, structFieldRef net.http.response go!"closeNotifyTriggered" w ↦ t ∗
       structFieldRef net.http.response go!"closeNotifyCh" w ↦ (chan.nil : GoChan)))
 
@@ -174,7 +174,7 @@ def crLeft (cr : Loc) (γ : CrNames) (hs : List w8) : IProp GF :=
 /-- See the file header. -/
 def crIs (cr : Loc) (γ : CrNames) (cn : Nat) (P : Proto GF) (hs : List w8) (Z : Nat → IProp GF) :
     IProp GF :=
-  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗ sync.isMutex (structFieldRef net.http.connReader go!"mu" cr) (crInv cr γ cn P hs Z))
+  iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗ (∃ γm, sync.isMutex γm (structFieldRef net.http.connReader go!"mu" cr) (crInv cr γ cn P hs Z)))
 
 instance crIs_persistent (cr : Loc) (γ : CrNames) (cn : Nat) (P : Proto GF) (hs : List w8)
     (Z : Nat → IProp GF) : Persistent (crIs cr γ cn P hs Z) := by

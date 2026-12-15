@@ -67,6 +67,7 @@ theorem membership.RaftCluster.RemoveMember.wp_proof
   · iPkgInit
   wp_method_call
   wp_call
+  icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
   icases Hinv with ⟨%mm, %mem', Hmem, %Hsz, %lid, %rp, %rm', #Hlid, Hrf, Hrm, HRM, Hver, Hdg⟩

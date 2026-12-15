@@ -61,7 +61,7 @@ def drvSrvInv (γid : GName) (s : Loc) : IProp GF :=
 /-- **`s` is the driver's server** (persistent; see the file header). -/
 def isDrvServer (γid : GName) (s : Loc) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver ∗
-    sync.isMutex (structFieldRef server go!"mu" s) (drvSrvInv γid s))
+    (∃ γm, sync.isMutex γm (structFieldRef server go!"mu" s) (drvSrvInv γid s)))
 
 instance isDrvServer_persistent (γid : GName) (s : Loc) :
     Persistent (isDrvServer (GF := GF) γid s) := by

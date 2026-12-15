@@ -464,7 +464,7 @@ theorem Replica.run.wp_proof
       try wp_auto
       -- `dmu`: the phase idle at the driver's durable state, the image's hard state below the driver's
       irename Hfz => HfzD
-      wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
+      wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
       iunfold kdDmuInv at HI
       iNamed HI
       icases Hlive with ⟨%S1, %o, %pz, Hwr, %HMok, #Hcert, %Hfbd, Hph⟩
@@ -848,7 +848,7 @@ theorem Replica.run.wp_proof
       · rw [HAsnap]; iexact Hcert
       ihave Hwr : kdWriter ρ.ph.fl st0'.durable o' $$ [Hwr]
       · simp only [KdWst.S]; iexact Hwr
-      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked Himage Hmeta Hic His Hcm Hdh Hcpm Hwr Hph]
+      wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hdmu $Hlocked Himage Hmeta Hic His Hcm Hdh Hcpm Hwr Hph]
       · inext
         iunfold kdDmuInv
         iexists ip, AI, max (max fz (uint.nat M.prev)) (D ++ ce).length
@@ -1333,7 +1333,7 @@ theorem Replica.run.wp_proof
           ileft; ipureintro; rfl
       -- `dmu`: the phase idle at the driver's durable state, the image's hard state below the driver's
       irename Hfz => HfzD
-      wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
+      wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
       iunfold kdDmuInv at HI
       iNamed HI
       icases Hlive with ⟨%S1, %o, %pz, Hwr, %HMok, #Hcert0, %Hfbd, Hph⟩
@@ -1641,7 +1641,7 @@ theorem Replica.run.wp_proof
       · rw [HAsnap]; iexact HcertA
       ihave Hwr : kdWriter ρ.ph.fl st0'.durable o' $$ [Hwr]
       · simp only [KdWst.S]; iexact Hwr
-      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked Himage Hmeta Hic His Hcm Hdh Hcpm Hwr Hph]
+      wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hdmu $Hlocked Himage Hmeta Hic His Hcm Hdh Hcpm Hwr Hph]
       · inext
         iunfold kdDmuInv
         iexists ip, AI, uint.nat lo.snap.Metadata'.Index'

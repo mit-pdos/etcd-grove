@@ -145,7 +145,7 @@ def swFixed (Rh : RaftHttp GF) (ty : StreamTy) (lid pid : w64) (Rr : IProp GF) (
     cw.[rafthttp.streamWriter, go!"status"] ↦□ ps ∗ peerStatusOk ps ∗
     cw.[rafthttp.streamWriter, go!"fs"] ↦□ fs ∗ ⌜fs ≠ null⌝ ∗ v2stats.isFollowerStats fs ∗
     cw.[rafthttp.streamWriter, go!"r"] ↦□ r ∗ netRaftOk Rh.γn lid γd Rr r ∗
-    sync.isMutex (cw.[rafthttp.streamWriter, go!"mu"]) (swLockInv Rh ty lid pid cw) ∗
+    (∃ γm, sync.isMutex γm (cw.[rafthttp.streamWriter, go!"mu"]) (swLockInv Rh ty lid pid cw)) ∗
     cw.[rafthttp.streamWriter, go!"connc"] ↦□ cc ∗ isChanBag γc cc (outConnOk Rh ty lid pid) ∗
     cw.[rafthttp.streamWriter, go!"stopc"] ↦□ sc ∗ ownBroadcastChan sc γs iprop(True) .Unknown ∗
     cw.[rafthttp.streamWriter, go!"done"] ↦□ dc ∗ ownBroadcastChan dc γdn iprop(True) .Unknown)

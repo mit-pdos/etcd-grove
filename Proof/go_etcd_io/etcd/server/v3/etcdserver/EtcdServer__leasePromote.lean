@@ -125,6 +125,7 @@ theorem EtcdServer.leasePromote.wp_proofAt (recorded : Bool)
   icases Hlok with ⟨%li, %Hli, #HPromote, -, -⟩
   subst Hli
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hmu] as ⟨Hlk, -⟩
   (try wp_auto)
   wp_apply (hD _ x)
@@ -155,7 +156,7 @@ theorem EtcdServer.leasePromote.wp_proofAt (recorded : Bool)
   wp_apply (srvClaimMine_wp_store s γcl index) $$ []
   · iframe #
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Unlock _ iprop(True) $$ [$Hsync $Hmu $Hlk]
+  wp_apply sync.Mutex.wp_Unlock _ _ iprop(True) $$ [$Hsync $Hmu $Hlk]
   (try wp_auto)
   wp_apply hK s γk
   · iframe #

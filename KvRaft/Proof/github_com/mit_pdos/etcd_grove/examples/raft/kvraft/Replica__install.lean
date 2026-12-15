@@ -49,7 +49,7 @@ set_option hygiene false in
 /-- `install` once the clone `csn` of the metadata's `ConfState` is in hand (`HcsN`). -/
 local macro "install_rest" : tactic => `(tactic| (
     try wp_auto
-    wp_apply sync.Mutex.wp_Lock _ _ $$ [$(frameH `Hmu)] as ⟨Hlocked, HR⟩
+    wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$(frameH `Hmu)] as ⟨Hlocked, HR⟩
     iNamed HR
     iunfold repShared at Hrep
     icases Hrep with ⟨%mA0, %A0, %csp0, %c0, %idx0, %ap0, %mK0, %K0, HmA', HA', Hcs', Hidx', HmK', -,
@@ -150,7 +150,7 @@ local macro "install_rest" : tactic => `(tactic| (
     icases ownMap_halves_split mA' A' $$ [$(frameH `HAf)] with ⟨HA1, HA2⟩
     icases ownMap_halves_split mK' K' $$ [$(frameH `HKf)] with ⟨HKf, HKf2⟩
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) HmA' HA2 Hcs' Hidx'
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) HmA' HA2 Hcs' Hidx'
         HmK' HKf2 HmW HW Hws HmR HRd Hreads]
     · inext
       unfold lockInv repShared

@@ -504,8 +504,8 @@ def isReplica (γ : KdNames) (vs : List w64) (dir : GoString) (id : w64) (r : Lo
     "#HisNode" ∷ isNode n γ.r.cluster kdRaftN id ∗
     "#Hcl" ∷ kdCluster γ vs ∗
     "#Hrec" ∷ kdStorRec st ms γs ∗
-    "#Hmu" ∷ sync.isMutex (r.[KReplica, go!"mu"]) (lockInv γ id r) ∗
-    "#Hdmu" ∷ sync.isMutex (r.[KReplica, go!"dmu"]) (kdDmuInv γ id r n st ms γs ph) ∗
+    "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (r.[KReplica, go!"mu"]) (lockInv γ id r)) ∗
+    "*" ∷ (∃ γHdmu, "#Hdmu" ∷ sync.isMutex γHdmu (r.[KReplica, go!"dmu"]) (kdDmuInv γ id r n st ms γs ph)) ∗
     -- (2026-11-22, decision C) the file: `os`'s and `durable`'s invariants, and the store's
     "#Hos" ∷ Fs.osInv ∗ "#HosS" ∷ Fs.osSharedInv ph.fl.fR ∗ "#Hdi" ∷ DurFs.durInv ph.fl.γd ph.fl.df ∗
     "#HfInv" ∷ kdFileInvK γ id ph.fl ∗

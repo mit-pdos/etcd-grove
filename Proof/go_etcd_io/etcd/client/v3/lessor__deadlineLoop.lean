@@ -66,6 +66,7 @@ theorem lessor.deadlineLoop.wp_proof (wp_close : keepAlive.close.spec (GF := GF)
     (try wp_auto)
     wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
     (try wp_auto)
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
     iunfold lessorInv at Hinv
     icases Hinv with ⟨%mref, %mm, %st, %scf, %e, Hkas, Hm, HM, Hst, Hscf, #Hscok, Herr, Hreg⟩

@@ -43,7 +43,7 @@ def swift.descDSN (γ0 : sp.Names) (γc γm : GName) (x : swift.RunX) (γ : sp.N
   iprop(swift.descDS γ0 γc γm x rp ∗ ⌜γ = γ0 ∧ γdl = x.γdl ∧ N = x.N ∧ r = x.r⌝ ∗
     (x.dc γ0 γc γm rp).ctx ∗ swift.proposeCtxB (x.dc γ0 γc γm rp) ∗
     (∃ hsl : GoSlice, swift.fld rp go!"history" ↦□ hsl ∗
-      sync.isMutex (swift.fld rp go!"historyL") (swift.historyLInv hsl)))
+      (∃ γm, sync.isMutex γm (swift.fld rp go!"historyL") (swift.historyLInv hsl))))
 
 /-- **`propSpecIN`'s `DS`** (round 28, G7): `descDSN` and the row tokens' name the run loop's
 (the proposal's fresh token is at it). -/

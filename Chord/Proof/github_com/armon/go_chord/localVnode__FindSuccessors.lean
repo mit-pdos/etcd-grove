@@ -66,15 +66,15 @@ theorem localVnode.FindSuccessors.wp_proofS
   · unfold isVnodeCore vnLocal; iexact Hcore
   icases Hc2 with ⟨%r, ⟨%γ, #Hloc⟩, #Hsh⟩
   ihave #Hloc' : (vnodePtr ok (lv.[localVnode, go!"Vnode"]) ∗ lv.[localVnode, go!"ring"] ↦□ r ∗
-      sync.isMutex (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ) : IProp GF) $$ []
+      (∃ γm, sync.isMutex γm (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ)) : IProp GF) $$ []
   · unfold vnLocalG; iexact Hloc
   icases Hloc' with ⟨#Hvp, #Hring, #Hmu⟩
   ihave #Hsh2 : (∃ lt t : Loc, isRingSharedAt ok r lt t : IProp GF) $$ []
   · unfold isRingShared; iexact Hsh
   icases Hsh2 with ⟨%lt, %t, #Hsat⟩
   (try wp_auto)
-  wp_apply wp_Lock _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
-  · iframe Hmu
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [$Hmu] as ⟨Hlk, Hinv⟩
   iunfold vnLockInv at Hinv
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
     Hsf, Hss, Hff, Hfs, Hlf, Hpr, Hst, Htm, Hg2, %Hinvp, #Hsp, #Hfp, #Hpp⟩
@@ -100,7 +100,7 @@ theorem localVnode.FindSuccessors.wp_proofS
   wp_apply (wp_known lv succS succs (DFrac.own 1) (DFrac.own 1)) $$ [Hsf Hss] as ⟨Hsf, Hss⟩
   · iframe Hsf Hss
   (try wp_auto)
-  wp_apply wp_Unlock _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
+  wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
   · iframe Hmu Hlk
     inext
     iunfold vnLockInv

@@ -67,6 +67,7 @@ theorem swift.Replica.markAccepted.wp_proof : swift.Replica.markAccepted.specI :
   icases Hctx2 with ⟨%me, %fr, %lg, %dm, %dc, %ex, %dr, %oe, %γa, %γrm, %rc, %γrc, -, -, %Hids, -, -, -,
     -, -, -, -, -, #HdI, -, -, -, -, #HacL, #Hrcf, #Hrcb, -⟩
   wp_auto
+  icases HacL with ⟨%γHacL, #HacL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HacL] as ⟨Hlk, HA⟩
   iunfold swift.acceptInv at HA
   icases HA with ⟨%am, %wm, %A, %W, %bA, Haf, HAm, Hwf, HWm, HWents, Ha, #HAents, Hrk⟩
@@ -179,6 +180,7 @@ theorem swift.Replica.depsAccepted.wp_proof (str : swift.CommandId → GoString)
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
+  icases HacL with ⟨%γHacL, #HacL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HacL] as ⟨Hlk, HA⟩
   iunfold swift.acceptInv at HA
   icases HA with ⟨%am, %wm, %A, %W, %bA, Haf, HAm, Hwf, HWm, HWents, Ha, #HAents, Hrk⟩

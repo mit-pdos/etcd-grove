@@ -272,7 +272,7 @@ def logkvR (γ γr : GName) (s : Loc) : IProp GF :=
 after `New`) over its mutex, and the mutex with its lock invariant. -/
 def isServer (γ : GName) (s : Loc) : IProp GF :=
   iprop(∃ (γr : GName) (c : Loc), condAddr s ↦□ c ∗ sync.isCond c (muLocker s) ∗
-    sync.isMutex (muAddr s) (logkvR γ γr s))
+    (∃ γm, sync.isMutex γm (muAddr s) (logkvR γ γr s)))
 
 instance isServer_persistent (γ : GName) (s : Loc) : Persistent (isServer (GF := GF) γ s) := by
   unfold isServer; infer_instance

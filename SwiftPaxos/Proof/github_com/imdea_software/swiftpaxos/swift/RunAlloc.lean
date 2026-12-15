@@ -149,10 +149,10 @@ theorem swift.deliv_alloc (γ : sp.Names) (N r : Nat) (rp : Loc) (γdl : GName)
       swift.fld rp go!"rechecks" ↦ (slice.nil : GoSlice) ⊢
     |={⊤}=> ∃ γx γxe γxm γxp γa γrm γxu : GName,
       inv swift.delivN (swift.delivInv γ N r γdl γx γxp γxm γa γxe γrm str) ∗
-      sync.isMutex (swift.fld rp go!"execL") (swift.execLInvE γ γx γxe γxm γxu N r rp) ∗
+      (∃ γm, sync.isMutex γm (swift.fld rp go!"execL") (swift.execLInvE γ γx γxe γxm γxu N r rp)) ∗
       -- round 46 (D-SWC2-5): the tickets' authority, for the store (`nodeInvD_alloc`)
       swift.xuAuth γxu ∅ ∗
-      sync.isMutex (swift.fld rp go!"acceptL") (swift.acceptInv γ r rp γa) ∗
+      (∃ γm, sync.isMutex γm (swift.fld rp go!"acceptL") (swift.acceptInv γ r rp γa)) ∗
       ghostVar γxe (1 : Qp).half ((0 : Nat), stp) ∗ ghostVar γxp (1 : Qp).half (0 : Nat) ∗
       swift.rmTok γrm none := by
   iintro ⟨Hview, FexecL, FexecLog, Hown, FacceptL, Facc, Haccm, Fwait, Hwaitm, Frk⟩
@@ -255,7 +255,7 @@ theorem swift.cntL_alloc (rp : Loc) (dm : GoSlice) (γdl : GName) (d : w64) (hd 
     swift.fld rp go!"cntL" ↦ Perennial.zero_val sync.Mutex ∗ swift.fld rp go!"seqnum" ↦ (W64 0) ∗
       swift.fld rp go!"routineCount" ↦ (W64 0) ∗
       ([∗list] _x ∈ List.replicate (sint.nat d) (), swift.delReader dm γdl) ⊢
-    |={⊤}=> ∃ γn : GName, sync.isMutex (swift.fld rp go!"cntL") (swift.cntLInvR rp dm γdl γn d) ∗
+    |={⊤}=> ∃ γn : GName, (∃ γm, sync.isMutex γm (swift.fld rp go!"cntL") (swift.cntLInvR rp dm γdl γn d)) ∗
       swift.cntFrozen γn false ∗
       typedPointsto (swift.fld rp go!"seqnum") (W64 0) (DFrac.own (1 : Qp).half) := by
   iintro ⟨FcntL, Fseq, Frc, Hr⟩

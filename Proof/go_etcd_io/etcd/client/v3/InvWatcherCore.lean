@@ -42,7 +42,7 @@ def isClientWatcherCore (V : WEnv GF) (w : Loc) : IProp GF :=
     ⌜w ≠ null⌝ ∗
     watcherF w go!"remote" ↦□ wcIface V.wc ∗ watcherF w go!"callOpts" ↦□ callSl ∗
     callSl ↦*□ vs ∗ callOptsOk vs ∗ watcherF w go!"lg" ↦□ V.lg ∗
-    sync.isMutex (watcherF w go!"mu") (watcherMu V w callSl) ∗
+    (∃ γm, sync.isMutex γm (watcherF w go!"mu") (watcherMu V w callSl)) ∗
     v3rpc.watchStubAt V.wc V.conn ∗ zapLoggerOk V.lg ∗ ⌜threadBound GF ≤ 2 ^ 31⌝)
 
 instance isClientWatcherCore_persistent (V : WEnv GF) (w : Loc) :

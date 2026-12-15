@@ -34,7 +34,7 @@ def peerStatusOk (s : Loc) : IProp GF :=
   iprop(∃ (lg : Loc) (lid id : go_etcd_io.etcd.client.pkg.v3.types.ID),
     s.[rafthttp.peerStatus, go!"lg"] ↦□ lg ∗ zapLoggerOk lg ∗
     s.[rafthttp.peerStatus, go!"local"] ↦□ lid ∗ s.[rafthttp.peerStatus, go!"id"] ↦□ id ∗
-    sync.isMutex (s.[rafthttp.peerStatus, go!"mu"]) (peerStatusInv s))
+    (∃ γm, sync.isMutex γm (s.[rafthttp.peerStatus, go!"mu"]) (peerStatusInv s)))
 
 instance peerStatusOk_persistent (s : Loc) : Persistent (peerStatusOk (GF := GF) s) := by
   unfold peerStatusOk; infer_instance

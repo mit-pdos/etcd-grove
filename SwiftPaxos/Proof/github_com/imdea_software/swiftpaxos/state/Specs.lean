@@ -75,7 +75,7 @@ theorem state.valsOk_put (es : treemap.Entries) (σ : w64 → Option (List w8)) 
 /-- The `*State` at `st` holds `σ`. -/
 def state.ownState (st : Loc) (σ : w64 → Option (List w8)) : IProp GF :=
   iprop(∃ (mu tm : Loc) (es : treemap.Entries),
-    st ↦ state.State.mk mu tm ∗ sync.isMutex mu iprop(True) ∗
+    st ↦ state.State.mk mu tm ∗ (∃ γm, sync.isMutex γm mu iprop(True)) ∗
     isTreeMap tm state.keyEnc es ∗ state.valsOk es σ)
 
 /-- A command's effect on the map and its result (not for `SCAN`). -/

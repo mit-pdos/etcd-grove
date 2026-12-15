@@ -374,6 +374,7 @@ theorem wp_handleAcceptReply [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       iintro ⟨Hins, Hrest, Hf, Hpd, Hob⟩
       ihave #Hlock := isReplicaFw_lock _ _ _ _ _ _ $$ Hfw
       wp_auto
+      icases Hlock with ⟨%γHlock, #Hlock⟩
       wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HR⟩
       icases repInstsP_acc r _ ⟨toN m.replica, toN m.inst⟩ hq' hn' $$ Hins with
         ⟨%iss3, %rows3, %row3, %ptrs3, %ptr3, #Hiss3, #Hrows3, %Hrow3, Hptrs3, %Hptr3, Hx3, Hclose3⟩

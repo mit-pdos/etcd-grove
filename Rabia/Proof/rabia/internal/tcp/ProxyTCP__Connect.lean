@@ -201,6 +201,7 @@ theorem wp_ProxyTCP_connect (D : TcpDeps (GF := GF)) (γ : Names) (cf : RCfg) (k
         icases Hrep with ⟨%Hv, -⟩
         obtain ⟨hv1, -, -⟩ := Hv
         rw [hv1]
+        icases Hlock with ⟨%γHlock, #Hlock⟩
         wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hinv⟩
         iunfold tableInv at Hinv
         icases Hinv with ⟨%chs, %cs, %rs, %ws, Hscs, Hcns, Hrds, Hwrs, %Hlen, #Hents⟩

@@ -288,7 +288,7 @@ theorem isRaft_appliedCell : isRaft r γ rc i ⊢ appliedCell r rc := by
   icases H2 with ⟨-, -, -, -, #H3, -⟩; iexact H3
 
 theorem isRaft_lastLock : isRaft r γ rc i ⊢
-    sync.isMutex (r.[Raft, go!"raftState"].[raftState, go!"lastLock"]) (lastLockInv r γ rc i) := by
+    (∃ γm, sync.isMutex γm (r.[Raft, go!"raftState"].[raftState, go!"lastLock"]) (lastLockInv r γ rc i)) := by
   iintro #H
   ihave #H2 := isRaft_locks r γ rc i $$ H
   unfold raftLocks

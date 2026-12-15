@@ -12,6 +12,7 @@ public import Code.k8s_io.klog.v2
 public import Perennial.Code.context
 public import Code.k8s_io.apimachinery.pkg.util.version
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.client_go.features
 
 @[expose] public section
 
@@ -1237,6 +1238,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ReplaceFeatureGates_unfold : FuncUnfold ReplaceFeatureGates [] ReplaceFeatureGates.impl
   replaceFeatureGatesWithWarningIndicator_unfold : FuncUnfold replaceFeatureGatesWithWarningIndicator [] replaceFeatureGatesWithWarningIndicator.impl
   unversionedFeatureGates_unfold : FuncUnfold unversionedFeatureGates [] unversionedFeatureGates.impl
+  «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_os_Assumption : _root_.Perennial.os.Assumptions
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
@@ -1264,6 +1266,7 @@ attribute [instance] Assumptions.envVarFeatureGates_instance
   Assumptions.ReplaceFeatureGates_unfold
   Assumptions.replaceFeatureGatesWithWarningIndicator_unfold
   Assumptions.unversionedFeatureGates_unfold
+  Assumptions.«init.0_unfold»
   Assumptions.import_fmt_Assumption
   Assumptions.import_os_Assumption
   Assumptions.import_strconv_Assumption

@@ -70,7 +70,7 @@ variable [sem : go.Semantics]
 
 /-- **The leader's stats `ls`** (persistent): see the file header. -/
 def v2stats.isLeaderStats (ls : Loc) : IProp GF :=
-  sync.isMutex (v2stats.lsMutexAddr ls) iprop(True)
+  (∃ γm, sync.isMutex γm (v2stats.lsMutexAddr ls) iprop(True))
 
 instance v2stats.isLeaderStats_persistent (ls : Loc) :
     Persistent (v2stats.isLeaderStats (GF := GF) ls) := by
@@ -78,9 +78,9 @@ instance v2stats.isLeaderStats_persistent (ls : Loc) :
 
 /-- **The follower stats `fs`** (persistent): see the file header. -/
 def v2stats.isFollowerStats (fs : Loc) : IProp GF :=
-  sync.isMutex (v2stats.fsMutexAddr fs)
+  (∃ γm, sync.isMutex γm (v2stats.fsMutexAddr fs)
     iprop(∃ (c : v2stats.CountsStats) (l : v2stats.LatencyStats),
-      v2stats.fsCountsAddr fs ↦ c ∗ v2stats.fsLatencyAddr fs ↦ l)
+      v2stats.fsCountsAddr fs ↦ c ∗ v2stats.fsLatencyAddr fs ↦ l))
 
 instance v2stats.isFollowerStats_persistent (fs : Loc) :
     Persistent (v2stats.isFollowerStats (GF := GF) fs) := by
@@ -208,7 +208,7 @@ def v2stats.ssLockR (ss sq rq : Loc) : IProp GF :=
 /-- **The server's stats `ss`, as `NewServerStats` makes them** (persistent): see the file
 header. -/
 def v2stats.isServerStats (ss : Loc) : IProp GF :=
-  iprop(∃ sq rq : Loc, sync.isMutex (v2stats.ssMutexAddr ss) (v2stats.ssLockR ss sq rq) ∗
+  iprop(∃ sq rq : Loc, (∃ γm, sync.isMutex γm (v2stats.ssMutexAddr ss) (v2stats.ssLockR ss sq rq)) ∗
     v2stats.isStatsQueue sq ∗ v2stats.isStatsQueue rq)
 
 instance v2stats.isServerStats_persistent (ss : Loc) :

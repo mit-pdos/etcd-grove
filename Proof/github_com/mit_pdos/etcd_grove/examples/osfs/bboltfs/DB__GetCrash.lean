@@ -71,7 +71,8 @@ theorem DB.Get.wp_reader_crash (wp_meta : DB.«meta».spec (GF := GF) (hG := hG)
   wp_auto
   iunfold dbReader at Hrd
   icases Hrd with ⟨%f', %fd', %p', #Hfile', #Hpath', Hrd⟩
-  wp_apply sync.Mutex.wp_Lock db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p) $$ [$Hmeta $Hsync]
+  icases Hmeta with ⟨%γHmeta, #Hmeta⟩
+  wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p) $$ [$Hmeta $Hsync]
     as ⟨Hlocked, HR⟩
   iunfold metaRC at HR
   icases HR with ⟨%b, %mp, %hwm, %c, %T, Hfl, Hcur, Hmb, Hauth, Hout, Hrest⟩
@@ -79,7 +80,7 @@ theorem DB.Get.wp_reader_crash (wp_meta : DB.«meta».spec (GF := GF) (hG := hG)
   cases b with
   | true =>
     wp_auto
-    wp_apply sync.Mutex.wp_Unlock db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p)
+    wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p)
       $$ [$Hmeta $Hsync $Hlocked Hfl Hcur Hmb Hauth Hout Hrest]
     · iunfold metaRC
       iexists true, mp, hwm, c, T
@@ -107,7 +108,7 @@ theorem DB.Get.wp_reader_crash (wp_meta : DB.«meta».spec (GF := GF) (hG := hG)
         dsimp only [mapFields, mapRest]
         iframe
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Unlock db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p)
+      wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p)
         $$ [$Hmeta $Hsync $Hlocked Hfl Hcur Hmb Hauth Hout Hrest]
       · iunfold metaRC
         iexists false, mp, hwm, c, T
@@ -194,7 +195,7 @@ theorem DB.Get.wp_reader_crash (wp_meta : DB.«meta».spec (GF := GF) (hG := hG)
       imod meta_return γ γ.ino base len γm γl T sync.rfrac.half.half (metasOf mp)
         $$ [HinvL Hq Hauth Hk0 Hc0 Hc1] with ⟨Hq, Hout, Hauth, Hmd⟩
       · iframe #; iunfold metaBytes; iframe
-      wp_apply sync.Mutex.wp_Unlock db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p)
+      wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"metalock"] (metaRC (GF := GF) γ db p)
         $$ [$Hmeta $Hsync $Hlocked Hfl Hcur Hmb Hauth Hout Hfail Hlauth Hown]
       · iunfold metaRC
         iexists false, mp, curPgid mp, c, T

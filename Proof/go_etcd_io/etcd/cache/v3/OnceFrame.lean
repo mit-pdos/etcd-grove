@@ -94,7 +94,7 @@ theorem Once.wp_doSlow_frame (o : Loc) (P Q R R' : IProp GF) (f : GoFunc) :
     · inext; iexists true; iframe done1; imodintro; iintro _; iexact HQ2
     imodintro
     wp_auto
-    wp_apply Mutex.wp_Unlock (OnceM (GF := GF) o) (OnceLockInv o P Q) $$ [Hlocked done2 HQ']
+    wp_apply Mutex.wp_Unlock _ (OnceM (GF := GF) o) (OnceLockInv o P Q) $$ [Hlocked done2 HQ']
     · iframe #; iframe Hlocked; inext; unfold OnceLockInv; iexists true
       simp only [↓reduceIte]; iframe
     iapply HΦ
@@ -103,7 +103,7 @@ theorem Once.wp_doSlow_frame (o : Loc) (P Q R R' : IProp GF) (f : GoFunc) :
   · simp only [Bool.not_true, ↓reduceIte]
     ihave #HQ2 := Q_persistent $$ HPQ
     wp_auto
-    wp_apply Mutex.wp_Unlock (OnceM (GF := GF) o) (OnceLockInv o P Q) $$ [Hlocked done2 HPQ]
+    wp_apply Mutex.wp_Unlock _ (OnceM (GF := GF) o) (OnceLockInv o P Q) $$ [Hlocked done2 HPQ]
     · iframe #; iframe Hlocked; inext; unfold OnceLockInv; iexists true
       simp only [↓reduceIte]; iframe
     iapply HΦ

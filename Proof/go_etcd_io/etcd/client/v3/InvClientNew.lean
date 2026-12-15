@@ -114,7 +114,7 @@ with the lock invariant, its scheme (`etcdScheme`) and its four callbacks, read-
 after `NewBuilderWithScheme`, `manual.go:30-55`: "Must not be changed after the resolver may be
 built"), each a function that returns (`NewBuilderWithScheme`'s, `manual.go:36-39`, are empty). -/
 def manualResolverFix (mr : Loc) : IProp GF :=
-  iprop(sync.isMutex mr.[Resolver, go!"mu"] (manualResolverLockInv mr) ∗
+  iprop((∃ γm, sync.isMutex γm mr.[Resolver, go!"mu"] (manualResolverLockInv mr)) ∗
     mr.[Resolver, go!"scheme"] ↦□ etcdScheme ∗
     (∃ f : GoFunc, mr.[Resolver, go!"BuildCallback"] ↦□ f ∗
       □ ∀ (t : google_golang_org.grpc.resolver.Target) (c : GoInterface)

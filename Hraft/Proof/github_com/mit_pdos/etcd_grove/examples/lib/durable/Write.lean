@@ -47,7 +47,8 @@ theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.Write.wp_proof
   wp_func_call; (try wp_call); (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock (globalAddr github_com.mit_pdos.etcd_grove.examples.lib.durable.mu)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ (globalAddr github_com.mit_pdos.etcd_grove.examples.lib.durable.mu)
     iprop(True) $$ [$Hmu $Hsync] as ⟨Hlocked, -⟩
   (try wp_auto)
   ihave Hst : ∃ p : DurPhys, durHandleP γ f R p ∗
@@ -67,7 +68,7 @@ theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.Write.wp_proof
   · obtain ⟨rfl, halt'⟩ := hok'
     simp only [Bool.not_true]; cleanup_bool_decide
     (try wp_auto)
-    wp_apply sync.Mutex.wp_Unlock (globalAddr github_com.mit_pdos.etcd_grove.examples.lib.durable.mu)
+    wp_apply sync.Mutex.wp_Unlock _ (globalAddr github_com.mit_pdos.etcd_grove.examples.lib.durable.mu)
       iprop(True) $$ [$Hmu $Hsync $Hlocked]
     (try wp_auto)
     iapply HΨ $$ [Hh] Hperm

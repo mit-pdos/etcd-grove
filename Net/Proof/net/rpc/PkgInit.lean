@@ -42,7 +42,7 @@ variable [package_sem' : net.rpc.Assumptions]
 def rpcInit : IProp GF :=
   iprop((∃ γ : GName, defaultServerAny γ) ∗ srvEnv ∗
     globalAddr net.rpc.connected ↦□ connectedStatus ∗
-    sync.isMutex (globalAddr net.rpc.codecMu) (codecInv (GF := GF)))
+    (∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) (codecInv (GF := GF))))
 
 instance rpcInit_persistent : Persistent (rpcInit (GF := GF)) := by
   unfold rpcInit; infer_instance

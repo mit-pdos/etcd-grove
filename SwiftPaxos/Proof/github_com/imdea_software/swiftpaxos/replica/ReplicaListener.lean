@@ -82,7 +82,7 @@ theorem replica.Replica.replicaListener.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   wp_auto
   ipersist r
   ipersist rid
@@ -186,8 +186,7 @@ theorem replica.Replica.replicaListener.wp_proof
             ihave ⟨-, %Hst⟩ := sp.stream_next k cid ext2 done (W8 7) (sp.le64 ts) (.beaconReply ts)
               hpre (sp.decodes_of_body rfl trivial) (fun d hd => (hdone d hd).1) $$ [$Hkind $HP2]
             wp_auto
-            wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-            · iexact Hmu
+            wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
             iunfold replica.lockInv at HR
             icases HR with ⟨%alive, %lats, Hal, Hlat, %Hl, Hpw, Hcw⟩
             ihave %Hlatl := ownSlice_len _ _ _ $$ Hlat
@@ -195,7 +194,7 @@ theorem replica.Replica.replicaListener.wp_proof
               obtain ⟨h1, h2⟩ := Hlatl; rw [Hl.2] at h1
               have e1 : sint.nat latsl.len = (sint.Z latsl.len).toNat := rfl
               omega
-            wp_auto
+            try wp_auto
             rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨Hrid.1, by omega⟩)]
             wp_auto
             rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨Hrid.1, by omega⟩)]

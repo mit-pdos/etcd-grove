@@ -218,7 +218,7 @@ theorem batchViewQW_win (γ : BNames) (P : BParams) (st : BSess) (win : Bool) :
 
 /-- The batch lock held at the hook's window, from its parts. -/
 theorem batchLocked_setHw_mk (γ : BNames) (P : BParams) (b t db : Loc) (st : BSess) (c : Bool := false) :
-    (bF go!"batchTx" b ↦□ t : IProp GF) ∗ sync.ownMutex (muOf t) ∗ batchPhys γ P b t db st ∗
+    (bF go!"batchTx" b ↦□ t : IProp GF) ∗ sync.ownMutex γ.mu (muOf t) ∗ batchPhys γ P b t db st ∗
       batchViewQ γ P (st.setHw true) ∗
       (∃ (n w u : Nat), ghostVar γ.rvs (1 : Qp).half (((st.C, st.R) : RView), false) ∗
         ownTokAuth γ.wb n ∗ monoNatAuthOwn γ.wbc 1 w ∗ ghostVar γ.used (1 : Qp).half u ∗

@@ -124,8 +124,8 @@ theorem Writer_dist.wp_proof
         iapply Hc
         ipureintro; exact ⟨Hs.2.2.1, Hs.2.2.2.1⟩
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hown, Hinv⟩
-      · iframe #
+      icases Hmu with ⟨%γHmu, #Hmu⟩
+      wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hown, Hinv⟩
       iunfold wsInvT at Hinv
       icases Hinv with (Hinv | ⟨%sl0, -, Htk'⟩)
       rotate_left
@@ -146,7 +146,7 @@ theorem Writer_dist.wp_proof
       (try wp_auto)
       wp_apply wp_slice_append $$ [$Hos $Hocap $Hl1] as %osl' ⟨Hos, Hocap, -⟩
       (try wp_auto)
-      wp_apply (sync.Mutex.wp_Unlock (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writes go!"Mu" w) (wsInvT w OkF γt γn)) $$ [Hown Hof Hos Hocap Hgi]
+      wp_apply (sync.Mutex.wp_Unlock _ (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writes go!"Mu" w) (wsInvT w OkF γt γn)) $$ [Hown Hof Hos Hocap Hgi]
       · iframe #
         iframe Hown
         iunfold wsInvT

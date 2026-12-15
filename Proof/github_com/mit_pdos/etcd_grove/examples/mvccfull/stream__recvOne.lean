@@ -62,7 +62,8 @@ theorem stream.recvOne.wp_proof
   ihave #Psync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold smuInv at HL
   icases HL with ⟨%rs0, %W, %Hl, %P, HB⟩
   iunfold smuBody at HB
@@ -100,7 +101,7 @@ theorem stream.recvOne.wp_proof
       · simp only [Bool.false_eq_true, ↓reduceIte]
         irename Hres => Hwr
         wp_auto
-        wp_apply sync.Mutex.wp_Unlock (sF go!"mu" T.s) (smuInv T)
+        wp_apply sync.Mutex.wp_Unlock _ (sF go!"mu" T.s) (smuInv T)
           $$ [$Hmu $Hlocked Hwm Hord Hids Hcap Hevl Hreg Hrcv0 Hwats]
         · iunfold smuInv
           iexists rs0, W, Hl, P
@@ -129,7 +130,7 @@ theorem stream.recvOne.wp_proof
           iframe #
           isplitr <;> ipureintro <;> first | exact Hids | exact Hknown
         (try wp_auto)
-        wp_apply sync.Mutex.wp_Unlock (sF go!"mu" T.s) (smuInv T) $$ [$Hmu $Hlocked HB]
+        wp_apply sync.Mutex.wp_Unlock _ (sF go!"mu" T.s) (smuInv T) $$ [$Hmu $Hlocked HB]
         · iunfold smuInv
           iexists rs0 ++ [r], W, Hl2, P2
           iexact HB
@@ -194,7 +195,7 @@ theorem stream.recvOne.wp_proof
       ipureintro; constructor <;> word
     · rw [decide_eq_false Hlt]; simp only [Bool.false_eq_true, ↓reduceIte]
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Unlock (sF go!"mu" T.s) (smuInv T)
+      wp_apply sync.Mutex.wp_Unlock _ (sF go!"mu" T.s) (smuInv T)
         $$ [$Hmu $Hlocked Hwm Hord Hids Hcap Hevl Hreg Hrcv0 Hwats]
       · iunfold smuInv
         iexists rs0, W, Hl, P
@@ -225,7 +226,7 @@ theorem stream.recvOne.wp_proof
       · simp only [↓reduceIte]
         icases Hres with ⟨%r, Hwr, Hv⟩
         wp_auto
-        wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+        wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
         iunfold smuInv at HL
         icases HL with ⟨%rs1, %W1, %Hl1, %P1, HB⟩
         iunfold smuBody at HB
@@ -243,7 +244,7 @@ theorem stream.recvOne.wp_proof
           iframe #
           ipureintro; exact Hk1
         (try wp_auto)
-        wp_apply sync.Mutex.wp_Unlock (sF go!"mu" T.s) (smuInv T) $$ [$Hmu $Hlocked HB]
+        wp_apply sync.Mutex.wp_Unlock _ (sF go!"mu" T.s) (smuInv T) $$ [$Hmu $Hlocked HB]
         · iunfold smuInv
           iexists rs1 ++ [r], W1, Hl2, P2
           iexact HB

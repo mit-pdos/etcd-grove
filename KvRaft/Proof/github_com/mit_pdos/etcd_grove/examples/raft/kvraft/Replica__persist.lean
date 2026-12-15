@@ -50,7 +50,7 @@ theorem Replica.persist.wp_proof
     $$ []
   · iPkgInit
   try wp_auto
-  wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ $$ [$Hdmu] as ⟨Hlocked, HR⟩
+  wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ _ $$ [$Hdmu] as ⟨Hlocked, HR⟩
   iunfold kdDmuInv at HR
   iNamed HR
   icases Hlive with ⟨%S, %o, %pz, Hwr, %HMok, #Hcert, %Hfb, Hph⟩
@@ -94,7 +94,7 @@ theorem Replica.persist.wp_proof
   try wp_auto
   wp_apply wp_add sts _ (by decide) (by decide) $$ [$Hpkg $Hstats]
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked Himage Hmeta Hic His Hcm Hdh Hcpm Hwr Hph]
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hdmu $Hlocked Himage Hmeta Hic His Hcm Hdh Hcpm Hwr Hph]
   · inext
     iunfold kdDmuInv
     iexists ip, M, fz

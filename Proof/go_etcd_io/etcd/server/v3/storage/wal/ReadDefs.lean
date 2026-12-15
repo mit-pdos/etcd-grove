@@ -165,8 +165,8 @@ def walReadH (write : Bool) (w : Loc) (dir : GoString) (s : w64 × w64) (i : Nat
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"enti" w ↦ W64 0 ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"snapi" w ↦ W64 0 ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"unsafeNoSync" w ↦ false ∗
-    sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
-      (BI.pure True : IProp GF) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
+      (BI.pure True : IProp GF)) ∗
     encEnv ∗ walCrcTable ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"snapBefore" w ↦ (null : Loc) ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc))
@@ -240,8 +240,8 @@ def walFailH (Mr : WalMarshal) (w : Loc) (dir : GoString) (i : Nat) : IProp GF :
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ fp ∗
     walPipeH fp dir j 0 (fun _ dq => dq = DFrac.own qp) ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"unsafeNoSync" w ↦ false ∗
-    sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
-      (BI.pure True : IProp GF) ∗ encEnv ∗
+    (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
+      (BI.pure True : IProp GF)) ∗ encEnv ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"dirFile" w ↦ df ∗
     os.ownFile df dfd dir (DFrac.own 1) ∗ osDirFdS dfd j ph ∗ osCallPerm (callKey W.roots dir) (1 : Qp).half.half ∗
     osNames j (.except X) (DFrac.own (1 : Qp).half) hj ∗

@@ -61,6 +61,7 @@ theorem lessor.KeepAlive.wp_proof
     rfl
   imod chanTok_alloc ch γ [] $$ Hch Hoc' with ⟨Htok, #Hany⟩
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold lessorInv at Hinv
   icases Hinv with ⟨%mref, %mm, %stv, %scf, %e, Hkas, Hm, HM, Hstf, Hscf, #Hscok, Herrf, Hreg⟩

@@ -40,6 +40,7 @@ theorem github_com.hashicorp.raft.verifyFuture.vote.wp_proof :
   wp_apply wp_with_defer as %defer Hdefer
   unfold verifyReg
   icases Hreg with ⟨%q, #Hvreg, #Hq, #Hpre, #Hwi, #Hn0, %Hqb, #Hmu⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold voteInv at Hinv
   icases Hinv with ⟨%nc, Hnc, (%Hnil | ⟨%Hvc, Hback, %n, %Q, Hvotes, %HQ, HQl⟩)⟩

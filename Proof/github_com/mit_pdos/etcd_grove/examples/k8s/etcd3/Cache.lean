@@ -91,8 +91,8 @@ def cacheDoneN : Namespace := nroot .@ "k8setcd3_done"
 /-- **The table** (see the file header; persistent): its mutex, with `cacheInv` at `B`; its read-only
 fields; its `done` counter. -/
 def isCacheB (c : StoreCfg GF DObj) (tbl : Loc) (B : Nat) : IProp GF :=
-  iprop(sync.isMutex (tbl.[github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.cache, go!"mu"])
-    (cacheInv c tbl B) ∗
+  iprop((∃ γm, sync.isMutex γm (tbl.[github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.cache, go!"mu"])
+    (cacheInv c tbl B)) ∗
     (∃ (w : Bool) (u t : w64),
       tbl.[github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.cache, go!"watch"] ↦□ w ∗
       tbl.[github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.cache, go!"unary"] ↦□ u ∗

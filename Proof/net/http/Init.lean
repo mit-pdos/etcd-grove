@@ -4,8 +4,10 @@ Package initialization of `net.http`
 
 Its fact (`httpInit`, `http/Base.lean`): `ErrUseLastResponse` holds its `errors.New` error
 (`errorsNewVar`). Its initializer allocates it, initializes its imports (`time`, `net/textproto`), runs its
-translated initializer (an `errors.New` call, #85 T0, 2026-12-04) and its untranslated `init` functions,
-which the trust-boundary axiom `initFuncsOk` says return.
+translated initializer (an `errors.New` call, #85 T0, 2026-12-04) and its two trusted `init` functions,
+whose models are `opaque` bodies, `init.«0».impl` and `init.«1».impl` (`TrustedCode/net/http.lean`), which
+the trust-boundary axioms `init_0_implOk` and `init_1_implOk` say return (etcd-grove#94, 2026-12-15; until
+then names-only, the trust-boundary axiom `initFuncsOk`).
 -/
 module
 
@@ -40,15 +42,44 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **The trust boundary: `net.http`'s untranslated `init` functions return.** Goose
-names a package's `func init()`s `init.<k>`, as gc does, and translates them names-only
-here, so the model does not unfold them (`@! init.<k>`: the semantics' `functions`, which
-the package's `Assumptions` do not constrain for them). Go runs them at program start, and
-etcd starts, so each returns without panicking. A fact about the Go code, as the axioms of
-other names-only functions (`EtcdGrove.prometheus.MustRegister.wp_proof`). -/
-axiom initFuncsOk :
-    ∀ f ∈ ([init.«0», init.«1»] : List GoString),
-    {{ (True : IProp GF) }} (App (Val (@! f)) (Val #())) {{ RET #(); True }}
+/-- **The trust boundary: `net.http`'s `init` (`init.«0»`) returns.** Its body is the
+`opaque` `init.«0».impl` (`TrustedCode/net/http.lean`: `http2.go`: `http2.LocalAddrContextKey = LocalAddrContextKey; http2.NoBody = NoBody`, untranslated), an uninterpreted constant the same in every
+semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
+Go runs it at program start, and etcd starts, so it returns without panicking: it stores two
+values in `net/http/internal/http2`'s variables (untranslated). The axiom mentions no table entry, so no instance can refute it by binding `init.«0»` to another
+body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
+2026-12-15, etcd-grove#94); `init_0_implOk_witness` is its model. -/
+axiom init_0_implOk :
+    {{ (True : IProp GF) }} (App (Val init.«0».impl) (Val #())) {{ RET #(); True }}
+
+/-- **`init_0_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
+of the `opaque` `init.«0».impl`, holds in every instance: interpreting the opaque as the witness
+turns the axiom into this theorem. -/
+theorem init_0_implOk_witness :
+    {{ (True : IProp GF) }} (App (Val (λ: <>, #() : val)) (Val #())) {{ RET #(); True }} := by
+  wp_start
+  iapply HΦ
+  itrivial
+
+/-- **The trust boundary: `net.http`'s `init` (`init.«1»`) returns.** Its body is the
+`opaque` `init.«1».impl` (`TrustedCode/net/http.lean`: `servemux121.go`: `if httpmuxgo121.Value() == "1" { use121 = true; httpmuxgo121.IncNonDefault() }`, untranslated), an uninterpreted constant the same in every
+semantics instance, to which the package's `Assumptions` pin the function table (`init.«1»_unfold`).
+Go runs it at program start, and etcd starts, so it returns without panicking: it reads the
+`httpmuxgo121` GODEBUG setting (`godebugHttpmuxgo121`, `Proof/net/http/Boundary.lean`) and may set the
+names-only `use121` and count a non-default use. The axiom mentions no table entry, so no instance can refute it by binding `init.«1»` to another
+body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
+2026-12-15, etcd-grove#94); `init_1_implOk_witness` is its model. -/
+axiom init_1_implOk :
+    {{ (True : IProp GF) }} (App (Val init.«1».impl) (Val #())) {{ RET #(); True }}
+
+/-- **`init_1_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
+of the `opaque` `init.«1».impl`, holds in every instance: interpreting the opaque as the witness
+turns the axiom into this theorem. -/
+theorem init_1_implOk_witness :
+    {{ (True : IProp GF) }} (App (Val (λ: <>, #() : val)) (Val #())) {{ RET #(); True }} := by
+  wp_start
+  iapply HΦ
+  itrivial
 
 end net.http
 end opaqueInits
@@ -82,8 +113,12 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- translated initializer of ErrUseLastResponse))
   try wp_auto
   wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrUseLastResponse ⟨#_, #MErrUseLastResponse⟩
-  wp_apply (initFuncsOk init.«0» (by mem_tac))
-  wp_apply (initFuncsOk init.«1» (by mem_tac))
+  -- the trusted init.«0»: its `Assumptions` field unfolds it to its opaque body, of axiom `init_0_implOk`
+  wp_func_call
+  wp_apply init_0_implOk
+  -- the trusted init.«1»: its `Assumptions` field unfolds it to its opaque body, of axiom `init_1_implOk`
+  wp_func_call
+  wp_apply init_1_implOk
   ipersist HErrUseLastResponse
   iframe Hown
   imodintro

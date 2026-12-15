@@ -115,7 +115,7 @@ def v3rpc.metricsP : IProp GF :=
 
 /-- **The package variables of `getServerMetrics`** (persistent; see the file header). -/
 def v3rpc.metricsVars : IProp GF :=
-  iprop(sync.isMutex v3rpc.metricsMu v3rpc.metricsP)
+  iprop(∃ γm, sync.isMutex γm v3rpc.metricsMu v3rpc.metricsP)
 
 instance v3rpc.metricsVars_persistent : Persistent (v3rpc.metricsVars (GF := GF)) := by
   unfold v3rpc.metricsVars; infer_instance

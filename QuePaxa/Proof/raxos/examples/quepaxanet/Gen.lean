@@ -173,6 +173,7 @@ theorem wp_Gens (nc : w64) (hnc : 0 < sint.Z nc) :
   iintro !> %Φ' %Hid HΦ'
   wp_pures
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   unfold gensInv
   icases HR with ⟨%l, Hsl, %Hl⟩

@@ -121,7 +121,8 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         iunfold aeRxLaw at Hae
         iapply Hae $$ %rq %snd %T %prev %pt %ents %lci %ss %r %γs %γc Hidle Hrq Hwreq
       try wp_auto
-      wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
+      icases Hmu with ⟨%γHmu, #Hmu⟩
+      wp_apply wp_Lock _ fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
       · iexact Hmu
       iunfold replyInv at Hinv
       icases Hinv with ⟨%f0, Hfl0, Hc0⟩
@@ -141,7 +142,7 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         iframe Hp Hrq HK
         iunfold attS; iexists γa; iexact Hatt
       wp_auto
-      wp_apply wp_Unlock fm (replyInv t tc γd) $$ [Hlk Hfl0 Hcell]
+      wp_apply wp_Unlock _ fm (replyInv t tc γd) $$ [Hlk Hfl0 Hcell]
       · iframe Hmu Hlk
         inext
         iunfold replyInv
@@ -214,7 +215,8 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       imod Hrv $$ %rq %c0 %T %li %lt %γs %γc Hidle Hrq Hwreq with ⟨Hset, HK⟩
       simp only [hc]
       wp_auto
-      wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
+      icases Hmu with ⟨%γHmu, #Hmu⟩
+      wp_apply wp_Lock _ fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
       · iexact Hmu
       iunfold replyInv at Hinv
       icases Hinv with ⟨%f0, Hfl0, Hc0⟩
@@ -233,7 +235,7 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         iapply rvFlightStep t tc wa rpc p rq c0 T li lt γs γc hc (Hwbk _ _) $$ [HK]
         iframe Hp Hrq HK
       wp_auto
-      wp_apply wp_Unlock fm (replyInv t tc γd) $$ [Hlk Hfl0 Hcell]
+      wp_apply wp_Unlock _ fm (replyInv t tc γd) $$ [Hlk Hfl0 Hcell]
       · iframe Hmu Hlk
         inext
         iunfold replyInv
@@ -305,7 +307,8 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       imod Hpv $$ %rq %c0 %T %li %lt %e %γs %γc Hidle Hrq Hwreq with ⟨Hset, HK⟩
       simp only [hc]
       wp_auto
-      wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
+      icases Hmu with ⟨%γHmu, #Hmu⟩
+      wp_apply wp_Lock _ fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
       · iexact Hmu
       iunfold replyInv at Hinv
       icases Hinv with ⟨%f0, Hfl0, Hc0⟩
@@ -324,7 +327,7 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         iapply pvFlightStep t tc wa rpc p rq c0 T li lt e γs γc hc $$ [HK]
         iframe Hp Hrq HK
       wp_auto
-      wp_apply wp_Unlock fm (replyInv t tc γd) $$ [Hlk Hfl0 Hcell]
+      wp_apply wp_Unlock _ fm (replyInv t tc γd) $$ [Hlk Hfl0 Hcell]
       · iframe Hmu Hlk
         inext
         iunfold replyInv
@@ -396,7 +399,8 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       imod Htn $$ %rq %c0 %γs %γc HQ Hidle Hrq Hwreq with ⟨Hset, HK⟩
       simp only [hc]
       wp_auto
-      wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
+      icases Hmu with ⟨%γHmu, #Hmu⟩
+      wp_apply wp_Lock _ fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
       · iexact Hmu
       iunfold replyInv at Hinv
       icases Hinv with ⟨%f0, Hfl0, Hc0⟩
@@ -415,7 +419,7 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         iapply tnFlightStep t tc wa rpc p rq c0 γs γc hc $$ [HK]
         iframe Hp Hrq HK
       wp_auto
-      wp_apply wp_Unlock fm (replyInv t tc γd) $$ [Hlk Hfl0 Hcell]
+      wp_apply wp_Unlock _ fm (replyInv t tc γd) $$ [Hlk Hfl0 Hcell]
       · iframe Hmu Hlk
         inext
         iunfold replyInv

@@ -57,11 +57,11 @@ theorem client.Ghost.Invoke.wp_proof : client.Ghost.Invoke.specG (hG := hG) := b
   iunfold client.isNodeGhost at Hg
   icases Hg with ⟨%p, %Hne, #Hp, #Hmu⟩
   wp_auto
-  wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-  · iexact Hmu
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold client.nodeLockR at HR
   icases HR with ⟨%pvs, Hpr, Hw⟩
-  wp_auto
+  try wp_auto
   wp_apply client.Ghost.resolveField.wp $$ [Hpr] as %pv1 ⟨%Hpv1, Hpr⟩
   · iframe Hp Hpr
   wp_auto
@@ -106,8 +106,8 @@ theorem client.Ghost.Accept.wp_proof : client.Ghost.Accept.specG (hG := hG) := b
   iunfold client.isNodeGhost at Hg
   icases Hg with ⟨%p, %Hne, #Hp, #Hmu⟩
   wp_auto_lc 1
-  wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-  · iexact Hmu
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold client.nodeLockR at HR
   icases HR with ⟨%pvs, Hpr, Hw⟩
   try wp_auto
@@ -151,11 +151,11 @@ theorem client.Ghost.Step.wp_proof : client.Ghost.Step.specG (hG := hG) := by
   iunfold client.isNodeGhost at Hg
   icases Hg with ⟨%p, %Hne, #Hp, #Hmu⟩
   wp_auto
-  wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-  · iexact Hmu
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold client.nodeLockR at HR
   icases HR with ⟨%pvs, Hpr, Hw⟩
-  wp_auto
+  try wp_auto
   ihave %Hlen := ownSlice_len $$ Hws
   ihave IH : iprop(∃ (k : w64) (pv : List val) (wv : w64),
       "i" ∷ i_ptr ↦ k ∗ "w" ∷ w_ptr ↦ wv ∗ "Hpr" ∷ proph p pv ∗

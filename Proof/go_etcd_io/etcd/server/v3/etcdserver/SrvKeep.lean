@@ -39,7 +39,8 @@ open Iris Iris.BI Iris.ProofMode Fs backend
 -- `osSpineDur`/`osPathDur` (durable paths) moved to `InvCrashImage.lean` (B4-R, 2026-12-05).
 
 /-- (hF0e Q3, #84 7469581521) The type of a witness's open-fixed key. (hNS H7, N4 T4 rev. 2: moved above `dataDbRow`, whose arm `dbOpenF` names it.) -/
-abbrev SrvOpenKeyT : Type := (Loc × (GName × GName × Nat) × List w8 × GName) × w64 × Ino × Ino × Ino
+abbrev SrvOpenKeyT : Type :=
+  (Loc × (GName × GName × Nat × (GName × GName × GName × GName)) × List w8 × GName) × w64 × Ino × Ino × Ino
 
 /-! ## Raft's durability and the WAL area -/
 

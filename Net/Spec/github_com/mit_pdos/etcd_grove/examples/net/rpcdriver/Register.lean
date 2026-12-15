@@ -28,7 +28,7 @@ variable [rpcdriver.Assumptions]
 /-- See the file header. -/
 abbrev Register.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-      sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗
+      (∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF))) ∗
       net.rpc.codecUnset }}
     (App (Val (@! rpcdriver.Register)) (Val #()))
   {{ RET #(); net.rpc.codecSet drvCodec }}

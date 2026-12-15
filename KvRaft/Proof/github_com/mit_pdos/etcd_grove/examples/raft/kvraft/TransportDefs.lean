@@ -67,7 +67,7 @@ def statsInv (s : Loc) : IProp GF :=
 
 /-- A stats object: its mutex (see the file header). -/
 def isStats (s : Loc) : IProp GF :=
-  sync.isMutex (s.[github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Stats, go!"mu"]) (statsInv s)
+  (∃ γm, sync.isMutex γm (s.[github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Stats, go!"mu"]) (statsInv s))
 
 instance isStats_persistent (s : Loc) : Persistent (isStats (GF := GF) s) := by
   unfold isStats; infer_instance

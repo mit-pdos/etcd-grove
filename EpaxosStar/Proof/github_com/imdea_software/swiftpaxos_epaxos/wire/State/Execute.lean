@@ -116,6 +116,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   wp_pures
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, -⟩
   wp_if_destruct
   · -- PUT
@@ -144,7 +145,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
       isplitr
       · iexact Hst
       isplitr
-      · iexact Hmu
+      · iexists _; iexact Hmu
       isplitr
       · ipureintro
         intro k
@@ -194,7 +195,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
           isplitr
           · iexact Hst
           isplitr
-          · iexact Hmu
+          · iexists _; iexact Hmu
           isplitr
           · ipureintro; exact HMS
           · iexact Hvals
@@ -220,7 +221,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
           isplitr
           · iexact Hst
           isplitr
-          · iexact Hmu
+          · iexists _; iexact Hmu
           isplitr
           · ipureintro; exact HMS
           · iexact Hvals
@@ -353,7 +354,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
             isplitr
             · iexact Hst
             isplitr
-            · iexact Hmu
+            · iexists _; iexact Hmu
             isplitr
             · ipureintro; exact HMS
             · iexact Hvals
@@ -399,7 +400,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
         isplitr
         · iexact Hst
         isplitr
-        · iexact Hmu
+        · iexists _; iexact Hmu
         isplitr
         · ipureintro; exact HMS
         · iexact Hvals

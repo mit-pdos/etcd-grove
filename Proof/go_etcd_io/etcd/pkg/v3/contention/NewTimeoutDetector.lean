@@ -53,7 +53,7 @@ def tdLockInv (td : Loc) : IProp GF :=
 
 /-- The detector: its mutex, and its `maxDuration` (read-only). -/
 def tdOk (td : Loc) : IProp GF :=
-  iprop(∃ d : time.Duration, sync.isMutex (tdMuAddr td) (tdLockInv td) ∗ tdMaxAddr td ↦□ d)
+  iprop(∃ d : time.Duration, (∃ γm, sync.isMutex γm (tdMuAddr td) (tdLockInv td)) ∗ tdMaxAddr td ↦□ d)
 
 instance tdOk_persistent (td : Loc) : Persistent (tdOk (GF := GF) td) := by
   unfold tdOk; infer_instance
@@ -70,11 +70,12 @@ theorem contention.TimeoutDetector.Reset.wp_tdOk (td : Loc) :
   icases Htd with ⟨%d, #Hmu, #Hmax⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold tdLockInv at HR
   icases HR with ⟨%mref, %M, Hrec, Hm⟩
   wp_apply (wp_map_make1 (K := w64) (V := time.Time)) as %mref' Hm'
-  wp_apply sync.Mutex.wp_Unlock _ (tdLockInv td) $$ [$Hmu $Hlk Hrec Hm']
+  wp_apply sync.Mutex.wp_Unlock _ _ (tdLockInv td) $$ [$Hmu $Hlk Hrec Hm']
   · inext; iunfold tdLockInv; iexists _, _; isplitl [Hrec]; iexact Hrec; iexact Hm'
   (try wp_auto)
   iapply HΦ
@@ -95,6 +96,7 @@ theorem contention.TimeoutDetector.Observe.wp_tdOk (td : Loc) (to : w64) :
   icases Htd with ⟨%dmax, #Hmu, #Hmax⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold tdLockInv at HR
   icases HR with ⟨%mref, %M, Hrec, Hm⟩
@@ -112,7 +114,7 @@ theorem contention.TimeoutDetector.Observe.wp_tdOk (td : Loc) (to : w64) :
     all_goals
       (try wp_auto)
       wp_apply wp_mapInsert $$ [$Hm] as Hm
-      wp_apply sync.Mutex.wp_Unlock _ (tdLockInv td) $$ [$Hmu $Hlk Hrec Hm]
+      wp_apply sync.Mutex.wp_Unlock _ _ (tdLockInv td) $$ [$Hmu $Hlk Hrec Hm]
       · inext; iunfold tdLockInv; iexists _, _; isplitl [Hrec]; iexact Hrec; iexact Hm
       (try wp_auto)
       iapply HΦ
@@ -121,7 +123,7 @@ theorem contention.TimeoutDetector.Observe.wp_tdOk (td : Loc) (to : w64) :
     (try simp only [Option.isSome_none, Option.getD_none, decide_false, Bool.false_eq_true])
     (try wp_auto)
     wp_apply wp_mapInsert $$ [$Hm] as Hm
-    wp_apply sync.Mutex.wp_Unlock _ (tdLockInv td) $$ [$Hmu $Hlk Hrec Hm]
+    wp_apply sync.Mutex.wp_Unlock _ _ (tdLockInv td) $$ [$Hmu $Hlk Hrec Hm]
     · inext; iunfold tdLockInv; iexists _, _; isplitl [Hrec]; iexact Hrec; iexact Hm
     (try wp_auto)
     iapply HΦ

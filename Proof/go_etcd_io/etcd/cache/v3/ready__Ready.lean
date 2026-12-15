@@ -29,6 +29,7 @@ theorem ready.Ready.wp_proof : ready.Ready.spec (GF := GF) (hG := hG) := by
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   unfold isReady
+  icases Hr with ⟨%γHr, #Hr⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hr] as ⟨Hlocked, Hinv⟩
   unfold readyLockInv
   iNamed Hinv

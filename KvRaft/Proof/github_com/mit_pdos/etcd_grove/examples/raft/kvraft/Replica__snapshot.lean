@@ -130,7 +130,7 @@ theorem Replica.snapshot.wp_proof
       iintro %snap %err ⟨-, #Hlb, -⟩
       iapply HΦ; iexact Hlb
     try wp_auto
-    wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
+    wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
     iunfold kdDmuInv at HI
     iNamed HI
     icases Hlive with ⟨%S, %o, %pz, Hwr, %HMok, #Hcert0, %Hfb, Hph⟩
@@ -221,7 +221,7 @@ theorem Replica.snapshot.wp_proof
           word
         iapply kdPhaseInv_transport γ id n ρ.ph.ph S M _ pz Hok'.2 $$ Hph
     imod Hblk with ⟨%Herr, HI, #Hilb⟩
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked $HI]
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hdmu $Hlocked $HI]
     try wp_auto
     rcases Herr with rfl | rfl
     · -- taken
@@ -260,7 +260,7 @@ theorem Replica.snapshot.wp_proof
       wp_if_destruct
       rotate_left
       · first | (iexists ch1; iframe) | (wp_join_done; iexists ch1; iframe) | wp_join_done
-      wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
+      wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
       try wp_auto
       wp_apply wp_below $$ [$Hpkg] as %rb %Hrb
       try wp_auto
@@ -366,7 +366,7 @@ theorem Replica.snapshot.wp_proof
             refine ⟨h0, h1, ?_, h2⟩; try simp only [imgCompact]
             word
           iapply kdPhaseInv_transport γ id n ρ.ph.ph S M _ pz Hok'.2 $$ Hph
-      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked $HI]
+      wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hdmu $Hlocked $HI]
       try wp_auto
       rcases Herr with rfl | rfl
       · try wp_auto

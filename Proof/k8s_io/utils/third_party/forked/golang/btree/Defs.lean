@@ -111,7 +111,7 @@ def freeListInv (f : Loc) : IProp GF :=
 
 /-- `f` is a free list (of nodes of item type `V`). -/
 def isFreeList (f : Loc) : IProp GF :=
-  sync.isMutex (structFieldRef (FreeList V) go!"mu" f) (freeListInv (V := V) f)
+  (∃ γm, sync.isMutex γm (structFieldRef (FreeList V) go!"mu" f) (freeListInv (V := V) f))
 
 instance isFreeList_persistent (f : Loc) : Persistent (isFreeList (GF := GF) (V := V) f) := by
   unfold isFreeList; infer_instance

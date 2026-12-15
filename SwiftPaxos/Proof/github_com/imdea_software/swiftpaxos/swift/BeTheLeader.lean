@@ -108,6 +108,7 @@ theorem swift.Replica.BeTheLeader.wp_proof
         exact swift.btlOk_of N hN' me _ (Or.inr hme') (Or.inr (hm1.resolve_right Hif))
   · -- nothing executed: the current leader, read under `ballotL`
     wp_auto
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
     iunfold swift.ballotLInv at HR
     icases HR with ⟨%b, Hb, %Hb0⟩

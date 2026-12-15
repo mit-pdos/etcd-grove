@@ -54,7 +54,7 @@ def lockInv (mp : Loc) (γs : GName) : IProp GF :=
 /-- The store at `p` (persistent): its fields and its lock. -/
 def isKV (p : Loc) (γs : GName) : IProp GF :=
   iprop(∃ mp : Loc, structFieldRef store.kv.KV go!"items" p ↦□ mp ∗
-    sync.isMutex (structFieldRef store.kv.KV go!"mu" p) (lockInv mp γs) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef store.kv.KV go!"mu" p) (lockInv mp γs)) ∗
     isPkgInit (PROP := IProp GF) pkg_id.github_com.despreston.go_craq.store.kv)
 
 instance isKV_persistent (p : Loc) (γs : GName) : Persistent (isKV (hG := hG) p γs) := by

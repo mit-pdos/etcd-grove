@@ -42,6 +42,7 @@ theorem grpc.serverTransportStream.closeStream.wp_proof
   iunfold srvStreamH at Hs
   icases Hs with ⟨%q, %I, %cf, %E, #Hrecv, #Hq, #Hcancel, #Hcf, #Hmu, #Hlaw⟩
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold srvStateLk at HR
   icases HR with ⟨%st, Hst, HE⟩

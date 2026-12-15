@@ -73,7 +73,8 @@ theorem Tracer.syncRole.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF
   · exfalso
     first | exact Hrnn Hif | exact Hif Hrnn | exact Hrnn (of_decide_eq_true Hif) | exact Hrnn (by simpa using Hif)
   (try wp_auto)
-  wp_apply wp_Lock rm (roleInv t tc) as ⟨Hown, Hinv⟩
+  icases Hrl with ⟨%γHrl, #Hrl⟩
+  wp_apply wp_Lock _ rm (roleInv t tc) as ⟨Hown, Hinv⟩
   · iexact Hrl
   (try wp_auto)
   iunfold roleInv at Hinv
@@ -101,7 +102,7 @@ theorem Tracer.syncRole.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF
     imod Hst $$ [] with ⟨HR, HQ⟩
     · ipureintro; trivial
     (try wp_auto)
-    wp_apply wp_Unlock rm (roleInv t tc) $$ [Hown Hlr HR]
+    wp_apply wp_Unlock _ rm (roleInv t tc) $$ [Hown Hlr HR]
     · iframe Hrl Hown
       inext
       iunfold roleInv
@@ -118,7 +119,7 @@ theorem Tracer.syncRole.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF
     · iframe Hsink Hp
       iexact Hst
     (try wp_auto)
-    wp_apply wp_Unlock rm (roleInv t tc) $$ [Hown Hlr HR]
+    wp_apply wp_Unlock _ rm (roleInv t tc) $$ [Hown Hlr HR]
     · iframe Hrl Hown
       inext
       iunfold roleInv

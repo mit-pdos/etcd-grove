@@ -102,7 +102,7 @@ def coordLock (cfg : Cfg GF) (c : Loc) : IProp GF :=
 def coordDef (cfg : Cfg GF) (c : Loc) : IProp GF :=
   iprop(⌜cfg.chain.length < 2 ^ 31 - 1⌝ ∗
     ∃ f : GoFunc, structFieldRef coordinator.Coordinator go!"tport" c ↦□ f ∗ isFactory cfg f ∗
-    sync.isMutex (structFieldRef coordinator.Coordinator go!"mu" c) (coordLock cfg c))
+    (∃ γm, sync.isMutex γm (structFieldRef coordinator.Coordinator go!"mu" c) (coordLock cfg c)))
 
 instance coordDef_persistent (cfg : Cfg GF) (c : Loc) :
     Persistent (coordDef (hG := hG) cfg c) := by

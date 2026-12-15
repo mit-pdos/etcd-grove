@@ -253,7 +253,7 @@ def consRO (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (γc : ConsNames)
     structFieldRef Consensus go!"ConExecutorToNet" c ↦□ ch.e2n ∗
     structFieldRef Consensus go!"QLock" c ↦□ ql ∗
     structFieldRef Consensus go!"Ledger" c ↦□ ledger ∗
-    sync.isMutex ql (pqInv γ cf γl c) ∗ sync.isMutex (structFieldRef Consensus go!"StatLock" c) (statInv c) ∗
+    (∃ γm, sync.isMutex γm ql (pqInv γ cf γl c)) ∗ (∃ γm, sync.isMutex γm (structFieldRef Consensus go!"StatLock" c) (statInv c)) ∗
     srvChans γ cf k γl ch ∗ ledgerRO γl ledger ∗ slotsInv γ cf k γl γc ∗
     ([∗list] s ↦ e ∈ γl.slots, slotChan γ cf γc s e) ∗ isSrvKeys γ k γl)
 
@@ -292,7 +292,7 @@ def consHandlerRes (γ : Names) (cf : RCfg) (k : Nat) (γl : SrvNames) (γc : Co
 
 /-- The statistics' lock (persistent). -/
 def consStatsRO (c : Loc) : IProp GF :=
-  sync.isMutex (structFieldRef Consensus go!"StatLock" c) (statInv c)
+  (∃ γm, sync.isMutex γm (structFieldRef Consensus go!"StatLock" c) (statInv c))
 
 theorem cons_prefixFacts_persistent (γ : RabiaNames) :
     ∀ (s : Nat) (cmds : List GoString), Persistent (prefixFacts (GF := GF) γ s cmds) :=

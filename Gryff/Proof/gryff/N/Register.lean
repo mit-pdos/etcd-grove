@@ -33,9 +33,9 @@ theorem genericOk_clients (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.
     genericOk γ ρ k r gR h ⊢ ∃ (mu cwm crm : Loc),
       gR.[src.genericsmr.Replica, go!"clientIdMapsLock"] ↦□ mu ∗
       gR.[src.genericsmr.Replica, go!"clientWriters"] ↦□ cwm ∗
-      sync.isMutex mu iprop(∃ (RM WM : GMap w32 Loc), crm ↦$ RM ∗ cwm ↦$ WM ∗
+      (∃ γm, sync.isMutex γm mu iprop(∃ (RM WM : GMap w32 Loc), crm ↦$ RM ∗ cwm ↦$ WM ∗
         ghostMapAuth ρ.writers (1 : Qp).half WM ∗
-        [∗map] hs ↦ _w ∈ WM, ∃ c : Nat, clientConnAt γ hs c ∗ placedConn γ c) := by
+        [∗map] hs ↦ _w ∈ WM, ∃ c : Nat, clientConnAt γ hs c ∗ placedConn γ c)) := by
   unfold genericOk
   iintro #H
   icases H with ⟨%rt, %ct, %st, %mu, %cwm, %crm, %M, %CM, -, -, -, -, -, -, -, -, #Hmu, #Hcw, -,
@@ -55,6 +55,7 @@ theorem GetClientWriter_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model
   wp_start as ⟨#Hgen, Hw⟩
   ihave ⟨%mu, %cwm, %crm, #Hmuf, #Hcw, #Hmu⟩ := genericOk_clients γ ρ k r gR h $$ Hgen
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, ⟨%RM, %WM, Hrm, Hwm, Hauth, Hpl⟩⟩
   unfold writerIs
   ihave %Hlk := ghost_map_lookup $$ Hauth Hw

@@ -37,7 +37,7 @@ def swift.descNew (c : swift.DC) (RC : Loc → w32 → IProp netDistGF) (MP : Go
   iprop(∃ (s : Bool) (γm γs : ChanNames) (m sc cf sl fa : Loc) (cond df hd : GoFunc) (q : Qp)
       (cc : sp.Cmd) (vs : GoSlice) (sn : w64),
     ghostMapElem γsh d (DFrac.own 1) q ∗
-    sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d) ∗
+    (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)) ∗
     swift.dfld d go!"cmd" ↦ state.Command.mk cc.op cc.key vs ∗ vs ↦*□ cc.val ∗ ⌜cc.op ≠ W8 3⌝ ∗
     swift.dfld d go!"dep" ↦ slice.nil ∗ swift.dfld d go!"hs" ↦ slice.nil ∗
     swift.dfld d go!"seqnum" ↦ sn ∗
@@ -63,7 +63,7 @@ def swift.descRaw (c : swift.DC) (RC : Loc → w32 → IProp netDistGF) (MP : Go
     (x : swift.CommandId) (b : Nat) (sq fq : GoInterface) (szS szF : Nat) (memS memF : w32 → Prop)
     (γm : ChanNames) (d : Loc) : IProp netDistGF :=
   iprop(∃ (cf sl fa : Loc) (cond df hd : GoFunc) (cc : sp.Cmd) (vs : GoSlice) (sn : w64),
-    sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d) ∗
+    (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)) ∗
     swift.dfld d go!"cmd" ↦ state.Command.mk cc.op cc.key vs ∗ vs ↦*□ cc.val ∗ ⌜cc.op ≠ W8 3⌝ ∗
     swift.dfld d go!"dep" ↦ slice.nil ∗ swift.dfld d go!"hs" ↦ slice.nil ∗
     swift.dfld d go!"seqnum" ↦ sn ∗
@@ -118,7 +118,7 @@ theorem swift.descRaw_mutex (c : swift.DC) (RC : Loc → w32 → IProp netDistGF
     (szS szF : Nat) (memS memF : w32 → Prop) (γm : ChanNames) (d : Loc) :
     swift.descRaw c RC MP y b sq fq szS szF memS memF γm d ⊢
       swift.descRaw c RC MP y b sq fq szS szF memS memF γm d ∗
-        sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d) := by
+        (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)) := by
   iunfold swift.descRaw
   iintro ⟨%cf, %sl, %fa, %cond, %df, %hd, %cc, %vs, %sn, #Hmx, H⟩
   isplitl [H]
@@ -162,7 +162,7 @@ abbrev swift.Replica.newDesc.specNc (c : swift.DC) (RC : Loc → w32 → IProp n
     (memS memF : w32 → Prop) (qf : Qp),
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
       c.ctx ∗ swift.descPoolCtx (swift.descDFA γsh) c.rp ∗ inv swift.shN (swift.shInv γsh) ∗
-      sync.isMutex (swift.fld c.rp go!"cntL") (swift.cntLInvR c.rp dm γdl γn D) ∗
+      (∃ γm, sync.isMutex γm (swift.fld c.rp go!"cntL") (swift.cntLInvR c.rp dm γdl γn D)) ∗
       globalAddr swift.MaxDescRoutines ↦□ D ∗
       swift.fld c.rp go!"SQ" ↦□ sq ∗ replica.mset.quorumIs sq szS memS ∗
       typedPointsto (swift.fld c.rp go!"FQ") fq (DFrac.own qf) ∗ replica.mset.quorumIs fq szF memF }}
@@ -179,7 +179,7 @@ abbrev swift.Replica.newDesc.specN (RC : Loc → w32 → IProp netDistGF)
     (memS memF : w32 → Prop) (qf : Qp),
   {{ isPkgInit (PROP := IProp netDistGF) pkg_id.github_com.imdea_software.swiftpaxos.swift ∗
       c.ctx ∗ swift.descPoolCtx (swift.descDFA γsh) c.rp ∗ inv swift.shN (swift.shInv γsh) ∗
-      sync.isMutex (swift.fld c.rp go!"cntL") (swift.cntLInvR c.rp dm γdl γn D) ∗
+      (∃ γm, sync.isMutex γm (swift.fld c.rp go!"cntL") (swift.cntLInvR c.rp dm γdl γn D)) ∗
       globalAddr swift.MaxDescRoutines ↦□ D ∗
       swift.fld c.rp go!"SQ" ↦□ sq ∗ replica.mset.quorumIs sq szS memS ∗
       typedPointsto (swift.fld c.rp go!"FQ") fq (DFrac.own qf) ∗ replica.mset.quorumIs fq szF memF }}

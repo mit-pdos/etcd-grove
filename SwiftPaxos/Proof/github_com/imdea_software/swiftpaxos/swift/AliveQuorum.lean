@@ -115,6 +115,7 @@ theorem swift.Replica.aliveQuorumBallot.wp_proof
         have hxN := (aqOf_ok N _ ⟨hN1, hN7⟩).2.2.1 x hx
         have hkz : sint.Z (w32n x) = x := sint_W32 _ (by omega) (by omega)
         wp_auto
+        icases HM with ⟨%γHM, #HM⟩
         wp_apply sync.Mutex.wp_Lock $$ [$HM] as ⟨Hlocked, HR⟩
         iunfold replica.lockInv at HR
         icases HR with ⟨%alive, %lats, Hals, Hlat, %Hl, Hpw, Hcw⟩

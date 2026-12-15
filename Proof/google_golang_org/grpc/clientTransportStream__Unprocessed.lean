@@ -39,6 +39,7 @@ theorem grpc.clientTransportStream.Unprocessed.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold cliStateLk at HR
   icases HR with ⟨%σ, H1, H2, H3, H4, H5, H6, H7, H8, H9, HE⟩

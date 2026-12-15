@@ -78,7 +78,7 @@ open _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate
 `E` (see the file header). -/
 def ownGate (p : Loc) (K : GMap GoString FeatureSpec) (E : GMap GoString Bool) : IProp GF :=
   iprop(∃ (km em : Loc),
-    sync.isMutex (structFieldRef featureGate go!"lock" p) iprop(True) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef featureGate go!"lock" p) iprop(True)) ∗
     sync.atomic.ownValue (structFieldRef featureGate go!"known" p) (DFrac.own 1)
       (interface.mkOk knownTy #km) ∗ km ↦$□ K ∗
     sync.atomic.ownValue (structFieldRef featureGate go!"enabled" p) (DFrac.own 1)

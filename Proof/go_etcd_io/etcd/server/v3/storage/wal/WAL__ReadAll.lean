@@ -481,7 +481,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync] as ⟨Hlocked, -⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  ihave #HmuE := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
+  wp_apply sync.Mutex.wp_Lock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync] as ⟨Hlocked, -⟩
   (try wp_auto)
   unfold walReadFallback
   icases Hfallback with ⟨%fb, Hfallback, Hrange⟩
@@ -947,7 +949,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               iframe
               iframe #
               try (iright; iexact Htw)
-            wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
+            wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
             · ipureintro; trivial
             iapply HΦ
             iframe Hp Hperm
@@ -1021,7 +1023,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               iframe
               iframe #
               try (ileft; iexact Htw)
-            wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
+            wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
             · ipureintro; trivial
             iapply HΦ
             iframe Hp Hperm
@@ -1074,12 +1076,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               $$ Hinv Hnc Hnf Hnw HprobePath with ⟨Hnc, Hnf⟩
             imodintro
             iframe Hnc
+            ihave #HmuE := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
             iapply readAll_failSynced Mr R jr rt w dir s Q dc _ _ rfl lg locks ls lt fls fp _ _ hj gs0 gl fsI df dfd _ qpp γt
               d0.H d0.metadata lay.cuts lay.wr mt bst fdl null hfI hls0 hfll0 hfk0 hlastN hiL hXt hsz0 hpt.2.1 hwrT
-              $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns Hmu Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks Hleft
+              $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns HmuE Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks Hleft
               Htf Hft Hfdt Hkey Hmt Hbyt Hvt He Henc
             iintro %dq HQ Hrf
-            wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
+            wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
             · ipureintro; trivial
             iapply HΦ
             iframe Hp Hperm
@@ -1141,12 +1144,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               $$ Hinv Hnc Hnf Hnw HprobePath with ⟨Hnc, Hnf⟩
             imodintro
             iframe Hnc
+            ihave #HmuE := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
             iapply readAll_failSynced Mr R jr rt w dir s Q dc _ _ rfl lg locks ls lt fls fp _ _ hj gs0 gl fsI df dfd _ qpp γt
               d0.H d0.metadata lay.cuts lay.wr mt bst fdl null hfI hls0 hfll0 hfk0 hlastN hiL hXt hsz0 hpt.2.1 hwrT
-              $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns Hmu Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks Hleft
+              $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns HmuE Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks Hleft
               Htf Hft Hfdt Hkey Hmt Hbyt Hvt He Henc
             iintro %dq HQ Hrf
-            wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
+            wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
             · ipureintro; trivial
             iapply HΦ
             iframe Hp Hperm
@@ -1259,10 +1263,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             ihave Hph := walPerm_ofW hWR dir _ $$ Hph
             iapply readAll_failSynced Mr R jr rt w dir s Q dc _ _ rfl lg locks ls lt fls fp _ _ hj gs0 gl fsI df dfd _ qpp γt
               d0.H d0.metadata lay.cuts lay.wr m bs fdl e hfI hls0 hfll0 hfk0 hlastN hiL hXt hsz0 hp.2.1 hwrT
-              $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns Hmu Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hkd Hlks Hleft
+              $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns HmuE Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hkd Hlks Hleft
               Htf Hf Hfd Hk Hm Hby Hv He Henc
             iintro %dq HQ Hrf
-            wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
+            wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
             · ipureintro; trivial
             iapply HΦ
             iframe Hp Hperm
@@ -1446,7 +1450,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             imod ownSlice_persist $$ Hents with #Hents
             imod ownSlice_persist $$ Hmdv with #Hmdv
             imod receipt_zero with Hr0
-            wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
+            wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
             · ipureintro; trivial
             iapply HΦ
             iframe Hp Hperm
@@ -1641,12 +1645,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
         $$ Hinv Hnc Hnf Hnw HprobePath with ⟨Hnc, Hnf⟩
       imodintro
       iframe Hnc
+      ihave #HmuE := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
       iapply readAll_failPend Mr R jr rt w dir s Q dc _ _ rfl lg locks _ fls fp _ _ hj gs fs df dfd _ qpp γt _ d0 lay glr
         hglr hfl hll hfll hfk (hlastN glr hglr) hXt hgsz ⟨htm, hzf1, hdur1⟩ (by rw [tailStream_eq]; exact hwr)
-        $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns Hmu Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
+        $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns HmuE Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
         Htf Htk Htv
       iintro %dq HQ Hrf
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
       · ipureintro; trivial
       iapply HΦ
       iframe Hp Hperm
@@ -1978,12 +1983,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                       $$ Hinv Hnc Hnf Hnw HprobePath with ⟨Hnc, Hnf⟩
                     imodintro
                     iframe Hnc
+                    ihave #HmuE := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
                     iapply readAll_failPend Mr R jr rt w dir s Q dc _ _ rfl lg locks _ fls fp _ _ hj gs fs df dfd _ qpp γt _ d0 lay glr
                       hglr hfl hll hfll hfk (hlastN glr hglr) hXt hgsz ⟨htm, hzf1, hdur1⟩ (by rw [tailStream_eq]; exact hwr)
-                      $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns Hmu Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
+                      $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns HmuE Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
                       Htf Htk Htv
                     iintro %dq HQ Hrf
-                    wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
+                    wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
                     · ipureintro; trivial
                     iapply HΦ
                     iframe Hp Hperm
@@ -2060,10 +2066,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                   iframe Hnc
                   iapply readAll_failPend Mr R jr rt w dir s Q dc _ _ rfl lg locks _ fls fp _ _ hj gs fs df dfd _ qpp γt _ d0 lay glr
                     hglr hfl hll hfll hfk (hlastN glr hglr) hXt hgsz ⟨htm, hzf1, hdur1⟩ (by rw [tailStream_eq]; exact hwr)
-                    $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns Hmu Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
+                    $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns HmuE Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
                     Htf Htk Htv
                   iintro %dq HQ Hrf
-                  wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
+                  wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
                   · ipureintro; trivial
                   iapply HΦ
                   iframe Hp Hperm
@@ -2333,12 +2339,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                   $$ Hinv Hnc Hnf Hnw HprobePath with ⟨Hnc, Hnf⟩
                 imodintro
                 iframe Hnc
+                ihave #HmuE := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
                 iapply readAll_failPend Mr R jr rt w dir s Q dc _ _ rfl lg locks _ fls fp _ _ hj gs fs df dfd _ qpp γt _ d0 lay glr
                   hglr hfl hll hfll hfk (hlastN glr hglr) hXt hgsz ⟨htm, hzf1, hdur1⟩ (by rw [tailStream_eq]; exact hwr)
-                  $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns Hmu Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
+                  $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns HmuE Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
                   Htf Htk Htv
                 iintro %dq HQ Hrf
-                wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
+                wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
                 · ipureintro; trivial
                 iapply HΦ
                 iframe Hp Hperm
@@ -2655,12 +2662,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                 $$ Hinv Hnc Hnf Hnw HprobePath with ⟨Hnc, Hnf⟩
               imodintro
               iframe Hnc
+              ihave #HmuE := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
               iapply readAll_failPend Mr R jr rt w dir s Q dc _ _ rfl lg locks _ fls fp _ _ hj gs fs df dfd _ qpp γt _ d0 lay glr
                 hglr hfl hll hfll hfk (hlastN glr hglr) hXt hgsz ⟨htm, hzf1, hdur1⟩ (by rw [tailStream_eq]; exact hwr)
-                $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns Hmu Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
+                $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns HmuE Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
                 Htf Htk Htv
               iintro %dq HQ Hrf
-              wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
+              wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
               · ipureintro; trivial
               iapply HΦ
               iframe Hp Hperm
@@ -2845,10 +2853,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               iframe Hnc
               iapply readAll_failPend Mr R jr rt w dir s Q dc _ _ rfl lg locks _ fls fp _ _ hj gs fs df dfd _ qpp γt _ d0 lay glr
                 hglr hfl hll hfll hfk (hlastN glr hglr) hXt hgsz ⟨htm, hzf1, hdur1⟩ (by rw [tailStream_eq]; exact hwr)
-                $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns Hmu Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
+                $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns HmuE Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
                 Htf Htk Htv
               iintro %dq HQ Hrf
-              wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
+              wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
               · ipureintro; trivial
               iapply HΦ
               iframe Hp Hperm
@@ -2920,10 +2928,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           iframe Hnc
           iapply readAll_failPend Mr R jr rt w dir s Q dc _ _ rfl lg locks _ fls fp _ _ hj gs fs df dfd _ qpp γt _ d0 lay glr
             hglr hfl hll hfll hfk (hlastN glr hglr) hXt hgsz ⟨htm, hzf1, hdur1⟩ (by rw [tailStream_eq]; exact hwr)
-            $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns Hmu Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
+            $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns HmuE Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hk Hlks He Hst
             Htf Htk Htv
           iintro %dq HQ Hrf
-          wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
+          wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
           · ipureintro; trivial
           iapply HΦ
           iframe Hp Hperm

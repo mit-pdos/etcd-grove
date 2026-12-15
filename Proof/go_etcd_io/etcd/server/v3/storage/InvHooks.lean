@@ -215,7 +215,7 @@ def csInv (bh : Loc) : IProp GF :=
 `confStateLock` guarding `csInv` (persistent). -/
 def isBackendHooks (bh : Loc) (ix : GoInterfaceOk) (lg : Loc) : IProp GF :=
   iprop(hF go!"indexer" bh ↦□ GoInterface.ok ix ∗ hF go!"lg" bh ↦□ lg ∗
-    sync.isMutex (hF go!"confStateLock" bh) (csInv bh))
+    (∃ γm, sync.isMutex γm (hF go!"confStateLock" bh) (csInv bh)))
 
 instance isBackendHooks_persistent (bh : Loc) (ix : GoInterfaceOk) (lg : Loc) :
     Persistent (isBackendHooks (GF := GF) bh ix lg) := by
@@ -230,7 +230,7 @@ def csInvG (bh : Loc) (R : IProp GF) : IProp GF :=
 `confStateLock` guarding `csInvG` (persistent). -/
 def isBackendHooksG (R : IProp GF) (bh : Loc) (ix : GoInterfaceOk) (lg : Loc) : IProp GF :=
   iprop(hF go!"indexer" bh ↦□ GoInterface.ok ix ∗ hF go!"lg" bh ↦□ lg ∗
-    sync.isMutex (hF go!"confStateLock" bh) (csInvG bh R))
+    (∃ γm, sync.isMutex γm (hF go!"confStateLock" bh) (csInvG bh R)))
 
 instance isBackendHooksG_persistent (R : IProp GF) (bh : Loc) (ix : GoInterfaceOk) (lg : Loc) :
     Persistent (isBackendHooksG R bh ix lg) := by

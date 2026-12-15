@@ -151,7 +151,7 @@ theorem wErrOk_of_init [go_etcd_io.raft.v3.Assumptions] :
 
 /-- The store at `s`, the ghost counterpart of its state `P`. -/
 def isWStore (s : Loc) (P : WHS → IProp GF) : IProp GF :=
-  iprop(sync.isMutex (s.[RWStore, go!"mu"]) (wStoreLock s P) ∗ wErrOk)
+  iprop((∃ γm, sync.isMutex γm (s.[RWStore, go!"mu"]) (wStoreLock s P)) ∗ wErrOk)
 
 instance isWStore_persistent (s : Loc) (P : WHS → IProp GF) :
     Persistent (isWStore (GF := GF) s P) := by

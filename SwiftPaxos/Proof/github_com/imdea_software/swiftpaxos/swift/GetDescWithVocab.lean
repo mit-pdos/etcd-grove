@@ -209,6 +209,7 @@ theorem swift.Replica.getCmdDescWith.wp_coreD (γ0 : sp.Names) (γc γm : GName)
         ihave ⟨%s0, %γmc, %γsc, %m, %sc, %qsh, HmF, #Hmb, Ha, Hs, Hsc, #Hsb, Hshe, Hraw⟩ :=
           swift.descNew_split _ _ _ _ _ _ _ _ _ _ _ _ _ d $$ Hnew
         ihave ⟨Hraw, #Hmx⟩ := swift.descRaw_mutex _ _ _ _ _ _ _ _ _ _ _ _ _ $$ Hraw
+        icases HcntL with ⟨%γHcntL, #HcntL⟩
         wp_apply sync.Mutex.wp_Lock $$ [$HcntL] as ⟨Hclk, HC⟩
         iunfold swift.cntLInvR at HC
         icases HC with ⟨%n, %cnt, %T, Hn, Hcnt, HG⟩

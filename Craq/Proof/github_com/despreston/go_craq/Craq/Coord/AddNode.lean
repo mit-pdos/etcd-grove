@@ -144,6 +144,7 @@ theorem wp_addNode (cfg : Cfg GF) (c : Loc) (a : GoString) (ha : a ∈ cfg.chain
     ihave #HnfN : nodeFacts cfg np a $$ []
     · unfold nodeFacts; iframe Haddr; iexists cl; iframe Hrpc Hcl
     wp_auto
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hlk⟩
     iNamed Hlk
     unfold craqCtx

@@ -15,10 +15,10 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/lib/grpcdriver/TopLevelRobustness\.lean$
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 583854653928174310
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 14912861243348576816
-axiom grpc.ClientConn.Close.wp_proof 1199645818948012516
-axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
-axiom grpc.ClientConn.NewStream.wp_proof 1958976752750640885
-axiom grpc.Server.Serve.wp_proof 2201641451753132855
+axiom grpc.ClientConn.Close.wp_proof 18193093340460356922
+axiom grpc.ClientConn.Invoke.wp_proof 11313218164365564223
+axiom grpc.ClientConn.NewStream.wp_proof 10389337116753465891
+axiom grpc.Server.Serve.wp_proof 3397390770068848159
 axiom grpcProtoCodec 16319175714384247652
 axiom grpcSrvAtLis 1169965414712807519
 axiom pbStringValueRT_repReg 18063342511315571560

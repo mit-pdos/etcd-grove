@@ -144,6 +144,7 @@ theorem v3compactor.Revision.Run.wp_proof
       iintro %tm -
       (try wp_auto)
       -- `paused`, under the lock
+      icases Hmu with ⟨%γHmu, #Hmu⟩
       wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
       iunfold revPausedInv at Hinv
       icases Hinv with ⟨%pz, Hpz⟩

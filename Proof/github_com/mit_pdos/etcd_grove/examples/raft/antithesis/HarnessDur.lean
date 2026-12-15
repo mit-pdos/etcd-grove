@@ -565,7 +565,7 @@ def antClusterB2 [AntStor GF] (c : Loc) (γ : AntNamesB2) : IProp GF :=
     ([∗list] j ∈ List.finRange γ.R.N, nodeROB2 c γ ns[j.val]! j) ∗
     c.[H.Cluster, go!"stop"] ↦□ stop ∗ ownBroadcastChan stop γ.stopCh iprop(True) .Unknown ∗
     isNetJoin antNetN (c.[H.Cluster, go!"netWg"]) γ.net ∗
-    sync.isMutex (c.[H.Cluster, go!"mu"]) (downInvB2 c γ ns) ∗
+    (∃ γm, sync.isMutex γm (c.[H.Cluster, go!"mu"]) (downInvB2 c γ ns)) ∗
     inv antN (antInvB2 γ) ∗ ⌜antRunFits GF⌝ ∗ propMinter γ.toAntNames ∗ rdMinter γ.toAntNames ∗
     antStorInv ∗
     ⌜(∀ a : w64, (γ.raft.raftNames.reAcks !! a).isSome → ∃ j : Fin γ.R.N, a = AntSim.nodeId j) ∧

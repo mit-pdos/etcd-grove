@@ -145,7 +145,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_opening
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync] as ⟨Hlocked, -⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync] as ⟨Hlocked, -⟩
   (try wp_auto)
   -- the pipeline's `Close`
   iunfold walPipeH at Hpipe
@@ -219,7 +220,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_opening
   | ok ei =>
     -- the sync failed: returned before the locks
     wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+    wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
     (try wp_auto)
     iapply HΦ
     iframe Hunl
@@ -324,7 +325,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_opening
   -- the nil directory's `Close`
   wp_apply wp_CloseNil as %err3 -
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
+  wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hlocked]
   (try wp_auto)
   iapply HΦ
   iframe Hunl

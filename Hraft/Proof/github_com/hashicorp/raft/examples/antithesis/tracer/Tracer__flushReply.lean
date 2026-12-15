@@ -39,11 +39,11 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
     Tracer.flushReply.spec (GF := GF) := by
   intro t tc γa dl P'
   wp_start as ⟨#Ht, Hd, Hfa⟩
-  ihave ⟨%fm, %γd, #Hfm, #Hfl, Hd⟩ := flush_open t tc γa dl $$ [$Ht $Hd]
+  ihave ⟨%fm, %γd, #Hfm, ⟨%γHfl, #Hfl⟩, Hd⟩ := flush_open t tc γa dl $$ [$Ht $Hd]
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hown, Hinv⟩
+  wp_apply wp_Lock _ fm (replyInv t tc γd) as ⟨Hown, Hinv⟩
   · iexact Hfl
   iunfold replyInv at Hinv
   icases Hinv with ⟨%f, Hf, Hcell⟩
@@ -54,7 +54,7 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
     imod nullCell_step tc γd P' $$ [$HR $Hfa] with ⟨HR, HP⟩
     imod nullCell_flush tc γd dl $$ [$HR $Hd] with ⟨HR, Hd⟩
     try wp_auto
-    wp_apply wp_Unlock fm (replyInv t tc γd) $$ [Hown Hf HR]
+    wp_apply wp_Unlock _ fm (replyInv t tc γd) $$ [Hown Hf HR]
     · iframe Hfl Hown
       inext
       iunfold replyInv
@@ -80,7 +80,7 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
     wp_apply_core (chan.wp_select_nonblocking_alt
       [iprop(spscConsumer (V := github_com.hashicorp.raft.RPCResponse) γi [] ∗ (tc.cellR (some γi) ∗ P'))]
       iprop((∀ b : Bool, (⌜dl = false⌝ ∨ dlTok t tc b) ∗ P' -∗ Φ #b) ∗ «$res0_ptr» ↦ (Perennial.zero_val Bool) ∗ t_ptr ↦ t ∗
-        sync.ownMutex fm ∗ t.[Tracer, go!"flight"] ↦ f ∗ f_ptr ↦ f ∗
+        sync.ownMutex γHfl fm ∗ t.[Tracer, go!"flight"] ↦ f ∗ f_ptr ↦ f ∗
         (∀ resp, Pin resp -∗ tc.cellR (some γi) -∗
           spscConsumer (V := github_com.hashicorp.raft.RPCResponse) γi [resp] -∗ |={⊤}=>
           replyStep t tc rpc resp iprop(Pout resp ∗ tc.flightR null ∗ tc.cellR none)) ∗
@@ -114,7 +114,7 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
           imod flushArg_close tc P' $$ [$Hx $Hcn] with ⟨Hcn, HP⟩
           ihave HR := nullCell_of tc γd $$ [$Hg $HR $Hcn]
           imod nullCell_flush tc γd dl $$ [$HR $Hd] with ⟨HR, Hd⟩
-          wp_apply wp_Unlock fm (replyInv t tc γd) $$ [Hown Hf HR]
+          wp_apply wp_Unlock _ fm (replyInv t tc γd) $$ [Hown Hf HR]
           · iframe Hfl Hown
             inext
             iunfold replyInv
@@ -139,7 +139,7 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
     iintro ⟨HΦ, Hres, Ht0, Hown, Hf, Hfv, Hw, Hout, Hg, Hd⟩ Hnr
     ihave ⟨⟨Hrcv, Hcr, HP⟩, -⟩ := BigSepL.bigSepL_cons.1 $$ Hnr
     wp_auto
-    wp_apply wp_Unlock fm (replyInv t tc γd) $$ [Hown Hf Hcr Hw Hrcv Hout Hg]
+    wp_apply wp_Unlock _ fm (replyInv t tc γd) $$ [Hown Hf Hcr Hw Hrcv Hout Hg]
     · iframe Hfl Hown
       inext
       iunfold replyInv

@@ -54,7 +54,7 @@ def isAPI (a : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (fc : FCtx GF) (alb :
     structFieldRef API go!"r" a ↦□ r ∗ structFieldRef API go!"fsm" a ↦□ fsm ∗
     structFieldRef API go!"enqueue" a ↦□ enq ∗ structFieldRef API go!"wait" a ↦□ wt ∗
     isRaft r γ rc i ∗ ⌜rc.respP = respP γ fc alb⌝ ∗ isStore γ fc alb i fsm ∗
-    sync.isMutex (structFieldRef API go!"mu" a) (apiMuInv a γ i fc alb))
+    (∃ γm, sync.isMutex γm (structFieldRef API go!"mu" a) (apiMuInv a γ i fc alb)))
 
 instance isAPI_persistent a γ rc i fc alb : Persistent (isAPI (GF := GF) a γ rc i fc alb) := by
   unfold isAPI; infer_instance

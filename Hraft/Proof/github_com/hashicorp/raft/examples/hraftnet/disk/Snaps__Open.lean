@@ -42,6 +42,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.Snaps.Open.wp_proof
   wp_call
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hisl with ⟨%γHisl, #Hisl⟩
   wp_apply (lc := 2) wp_Lock $$ [$Hisl] as ⟨Hlocked, HR⟩
   iunfold snapsLockInv at HR
   icases HR with ⟨%lat, %lt, %nid, %has, %mv, %dt, %qc, Hmem, %Hmv, #Hr, Hrec, Hdh, Hcp⟩

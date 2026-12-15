@@ -55,6 +55,7 @@ theorem lessor.recvKeepAlive.wp_proof
   wp_apply wp_GetHeader resp h DFrac.discard $$ [] as -
   · iframe #; ipureintro; exact Hnn
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold lessorInv at Hinv
   icases Hinv with ⟨%mref, %mm, %st, %scf, %e, Hkas, Hm, HM, Hst, Hscf, #Hscok, Herr, Hreg⟩

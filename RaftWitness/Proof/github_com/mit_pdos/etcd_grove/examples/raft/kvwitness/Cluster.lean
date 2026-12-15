@@ -118,7 +118,7 @@ def transfersInv (_bud : BudgetNames) (tr : Loc) : IProp GF :=
 
 /-- The transport's transfer budget `tr` (persistent). -/
 def isTransfers (bud : BudgetNames) (tr : Loc) : IProp GF :=
-  sync.isMutex (tr.[RTransfers, go!"mu"]) (transfersInv bud tr)
+  (∃ γm, sync.isMutex γm (tr.[RTransfers, go!"mu"]) (transfersInv bud tr))
 
 instance isTransfers_persistent (bud : BudgetNames) (tr : Loc) :
     Persistent (isTransfers (GF := GF) bud tr) := by

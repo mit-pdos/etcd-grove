@@ -110,9 +110,9 @@ private theorem unsafeCommit_coreG (G : Data → IProp GF)
       (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"unsafeCommit")) (Val #stop))
     {{ RET #(); (∃ D : Data, Y D ∗ (⌜stop = true⌝ ∨ bSynced γ D)) ∗ Rr ∗ rtRes γ P rt 1 ∗ Pk ∗
         Pr (rbData P st.S) ∗ payOut γ stop m ∗
-        (if stop then iprop(sync.ownMutex (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗
+        (if stop then iprop(sync.ownMutex γ.mu (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗
             (∃ tg, bModeTag γ tg ∗ bDBOutGM γ P tg) ∗ threadTok)
-         else iprop(∃ (st' : BSess) (db : Loc), sync.ownMutex (muOf t) ∗ batchPhys γ P b t db st' ∗
+         else iprop(∃ (st' : BSess) (db : Loc), sync.ownMutex γ.mu (muOf t) ∗ batchPhys γ P b t db st' ∗
             batchGhostAt γ P st' true ∗ G st'.S ∗
             ⌜freeOk P st' ∧ vData P (st'.C, st'.R) = sData P st.S ∧ st'.pend = W64 0 ∧
               rbData P st'.S = rbData P st.S⌝)) ∗

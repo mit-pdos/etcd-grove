@@ -35,6 +35,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.Snapshot.wp_pr
   icases Hst with ⟨#Hlock, #Hfr, #Hls, #Hdb, #Hsv⟩
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply wp_Mutex_Lock $$ [$Hlock] as ⟨Hlocked, Hinv⟩
   unfold storeInv fsmOwn
   icases Hinv with ⟨%es, #Hpre, #Hflb, Halb2, Hlog, Hidx, %Hes⟩

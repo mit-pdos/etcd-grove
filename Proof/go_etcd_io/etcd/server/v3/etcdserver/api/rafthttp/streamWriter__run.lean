@@ -449,7 +449,7 @@ the old connection closed (`closeUnlocked`), the new one's encoder, flusher and 
 `mu` released, the channels set. -/
 local macro "run_conn" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock _ (swLockInv Rh ty lid pid cw) $$ [] as ⟨Hlocked, Hinv⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (swLockInv Rh ty lid pid cw) $$ [] as ⟨Hlocked, Hinv⟩
   · iexact Hmu
   ihave ⟨%γm1, Hmc, Hwk, Hcl, #Hbag1⟩ := swRunOwn_combine _ _ _ _ _ _ _ _ $$ Hrun Hinv
   (try wp_auto)
@@ -521,6 +521,7 @@ theorem rafthttp.streamWriter.run.wp_proof
   icases Hf' with ⟨%lg, %ps, %fs, %r, %γd, %cc, %sc, %dc, %γc, %γs, %γdn, #Hlg, #Hlgz, #Hlid,
     #Hpid, #Hps, #Hpsok, #Hfs, %Hfsnn, #Hfsi, #Hr, #Hraft, #Hmu, #Hcc, #Hcbag, #Hsc, #Hstop, #Hdc,
     #Hdunk⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg

@@ -43,7 +43,7 @@ def isPR (pr : Loc) : IProp GF :=
   iprop(∃ c : Loc, structFieldRef ConditionalProgressRequester go!"cond" pr ↦□ c ∗
     sync.isCond c (interface.mk (go.GoType.PointerType sync.Mutex.ty)
       #(structFieldRef ConditionalProgressRequester go!"mux" pr)) ∗
-    sync.isMutex (structFieldRef ConditionalProgressRequester go!"mux" pr) (prLockInv pr))
+    (∃ γm, sync.isMutex γm (structFieldRef ConditionalProgressRequester go!"mux" pr) (prLockInv pr)))
 
 instance isPR_persistent (pr : Loc) : Persistent (isPR (GF := GF) pr) := by
   unfold isPR; infer_instance

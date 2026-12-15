@@ -75,6 +75,7 @@ theorem rate.Reservation.CancelAt.wp_proof
   · wp_auto
     iapply HΦ; iframe
   wp_auto
+  icases Hl with ⟨%γHl, #Hl⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hl] as ⟨Hlocked, Hinv⟩
   iunfold rate.limiterFields at Hinv
   icases Hinv with ⟨%l, %b, %tk, %la, %le, Hlimit, Hburst, Htokens, Hlast, HlastEvent⟩

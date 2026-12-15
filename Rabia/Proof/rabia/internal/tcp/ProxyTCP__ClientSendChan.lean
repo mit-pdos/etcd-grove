@@ -37,6 +37,7 @@ theorem ProxyTCP.ClientSendChan.wp_proof : ProxyTCP.ClientSendChan.spec (GF := G
   icases Hro with ⟨%scs, %cns, %rds, %wrs, #HS, #HC, #HR, #HW, #Hlock⟩
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hinv⟩
   iunfold tableInv at Hinv
   icases Hinv with ⟨%chs, %cs, %rs, %ws, Hscs, Hcns, Hrds, Hwrs, %Hlen, #Hents⟩

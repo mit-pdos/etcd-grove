@@ -29,12 +29,13 @@ theorem Stats.Snapshot.wp_proof : Stats.Snapshot.spec (GF := GF) (hG := hG) := b
   wp_start as #Hs
   unfold isStats
   wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hs] as ⟨Hlocked, HL⟩
+  icases Hs with ⟨%γHs, #Hs⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hs] as ⟨Hlocked, HL⟩
   unfold statsInv
   icases HL with ⟨%a, Ha⟩
   ihave %Hlen := array_len _ _ _ _ $$ Ha
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hs $Hlocked Ha]
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hs $Hlocked Ha]
   · inext; iexists _; iexact Ha
   try wp_auto
   iapply HΦ

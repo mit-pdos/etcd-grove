@@ -37,7 +37,8 @@ theorem udpNet.acked.wp_proof :
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold udpNetLockInv at HL
   icases HL with ⟨%sq, %km, %K, Hsq, Hctr, Hkm, HK, HKs⟩
   try wp_auto
@@ -49,7 +50,7 @@ theorem udpNet.acked.wp_proof :
   | none =>
     simp only [Option.isSome_none, Option.getD_none]
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs]
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs]
     · inext
       iunfold udpNetLockInv
       iexists sq, km, K
@@ -73,7 +74,7 @@ theorem udpNet.acked.wp_proof :
       · imodintro; itrivial
       wp_apply wp_broadcast_chan_close ch γch iprop(True) $$ [$Hpend $Htt] as -
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs]
+      wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs]
       · inext
         iunfold udpNetLockInv
         iexists sq, km, _
@@ -88,7 +89,7 @@ theorem udpNet.acked.wp_proof :
         iunfold ackWaitOwn
         iexists wto, ch, γch
         iframe Hwto Hwdone Hpend
-      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs]
+      wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs]
       · inext
         iunfold udpNetLockInv
         iexists sq, km, K

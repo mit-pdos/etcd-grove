@@ -216,6 +216,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.Restore.wp_pro
       wp_auto
       rw [if_pos ⟨hb2.1, hb2.2.1, Hwf.2⟩]
       wp_apply (wp_bytes_to_string _ (encodeReg (regOf es)) DFrac.discard) $$ [$Hs2] as -
+      icases Hlock with ⟨%γHlock, #Hlock⟩
       wp_apply wp_Mutex_Lock $$ [$Hlock] as ⟨Hlocked, Hinv⟩
       unfold storeInv fsmOwn
       icases Hinv with ⟨%es0, #Hpre0, #Hflb0, Halb2, Hlog, Hidx, %Hes0⟩

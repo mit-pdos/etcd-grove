@@ -87,8 +87,8 @@ abbrev Writer.spec : Prop :=
             COMM QW k v σ }>) ∗
       (□ ∀ (k v : GoString) (σ : KVState), QW k v σ -∗ ⌜σ.rev + 4 < 2 ^ 63 ∧ kvLogOk σ⌝ -∗
         OkF ⟨W64 ((σ.rev + 1 : Nat) : Int), k, v⟩) ∗
-      sync.isMutex (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writes go!"Mu" w)
-        (wsInvF w OkF)) }}
+      (∃ γm, sync.isMutex γm (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writes go!"Mu" w)
+        (wsInvF w OkF))) }}
     (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writer))
       (Val #cl)) (Val #w)) (Val #tsl)) (Val #lo)) (Val #hi))
   {{ RET #(); levelTok 0 ∗ (True) }}

@@ -41,7 +41,7 @@ theorem KV.do.wp_proof
   ihave #Hraftinit : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
   · iPkgInit
   wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
   iNamed HR
   wp_auto_lc 1
   wp_if_destruct
@@ -75,7 +75,7 @@ theorem KV.do.wp_proof
     | some ch' => have := HWdom _ _ h; word
   wp_apply wp_mapInsert go.uint64 mW W (ns + W64 1) ch $$ [$HW] as HW
   ihave Hrds := readsOwn_mono γr id r ns (ns + W64 1) (by word) $$ Hrds
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hns HmW HW Hseq Hwaiters Hprod Hrds]
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hns HmW HW Hseq Hwaiters Hprod Hrds]
   · inext
     unfold lockInv
     iexists ns + W64 1, mW, W.insert (ns + W64 1) ch

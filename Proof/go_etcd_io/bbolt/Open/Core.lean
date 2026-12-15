@@ -150,9 +150,10 @@ theorem openNames_alloc (γbq γcn : GName) (l : Nat) (C : CommitSt) (E : CoPset
   imod wr_alloc (GF := GF) 1 with ⟨%γwr, Hwra, Hwrf⟩
   imod ghostVar_alloc (GF := GF) () with ⟨%γwtk, Hwtk⟩
   imod ghostVar_alloc (GF := GF) (((1 : Qp), 0, 0) : Qp × Nat × Nat) with ⟨%γwq, Hwq⟩
+  imod sync.mutexFresh_alloc (GF := GF) with ⟨%γrwl, Hrwl⟩
   imodintro
   iexists ⟨γst, γbq, γcur, γfl, γrds, γfltx, γmtok, γmap, γout, γmlk, γwv, γtxs, γdbl,
-    γcls, γt0, γpool, γmln, γbyt, γfpb, γopn, γspr, γnf, γclo, γcn, γwr, γwtk, γwq, l⟩
+    γcls, γt0, γpool, γmln, γbyt, γfpb, γopn, γspr, γnf, γclo, γcn, γwr, γwtk, γwq, γrwl, l⟩
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
   unfold openNames openWr
@@ -443,9 +444,9 @@ theorem open_writer (E : CoPset) (B : BNs) (N : Namespace) (db : Loc) (p : BFile
   imod dghostVar_persist B.opn 1 true $$ Hopn with #Hopn
   ihave #Hshot : opnShot (GF := GF) B $$ [Hopn]
   · unfold opnShot; iexact Hopn
-  imod wr_slot_init B N db p sp w.C.txid E w hw $$ [Hwro Hrw2 Hcore Hst Hfl Hsp] with ⟨#Hslot, Htk, Hwr⟩
+  imod wr_slot_init B N db p sp w.C.txid E w hw $$ [Hwro Hrw2 Hcore Hst Hfl Hsp] with ⟨#Hslot, Htk, Hwr, Hmf⟩
   · iframe Hwro Hrw2; unfold wdbOwn; iframe; iframe #
-  imod sync.init_Mutex (rwR (GF := GF) B db p sp w.C.txid) E _ $$ Hrwl [Htk Hcls] with #Hrw
+  imod sync.init_Mutex_at B.rwl (rwR (GF := GF) B db p sp w.C.txid) E _ $$ Hrwl Hmf [Htk Hcls] with #Hrw
   · inext
     unfold rwR
     ileft

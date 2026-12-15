@@ -671,7 +671,7 @@ def memstorageInv (ms : Loc) (γs : MemStorNames) : IProp GF :=
 /-- The storage's lock (persistent; `NewMemoryStorage`'s): the package and the mutex. -/
 def memStorLock (ms : Loc) (γs : MemStorNames) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
-    sync.isMutex (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs))
+    (∃ γm, sync.isMutex γm (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs)))
 
 instance memStorLock_persistent (ms : Loc) (γs : MemStorNames) :
     Persistent (memStorLock (GF := GF) ms γs) := by
@@ -932,7 +932,7 @@ the lock's). The application's; `SetHardState` needs nothing else. -/
 def memStorMeta (ms : Loc) (γs : MemStorNames) (hs : HardStateM) : IProp GF :=
   iprop(∃ (n : w64) (hp : Loc),
   "#Hinit" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
-  "#Hmu" ∷ sync.isMutex (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs) ∗
+  "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs)) ∗
   "HhardState" ∷ ms.[MemoryStorage, go!"hardState"] ↦{DFrac.own (1 : Qp).half} hp ∗
   "#Hhs" ∷ hsOpt hp hs ∗
   "Hcs_initialState" ∷

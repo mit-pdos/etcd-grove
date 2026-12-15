@@ -92,8 +92,8 @@ def isExpLimiter (r : Loc) (max : time.Duration) : IProp GF :=
     structFieldRef (TypedItemExponentialFailureRateLimiter K) go!"failures" r ↦□ (fm : GoMap) ∗
     structFieldRef (TypedItemExponentialFailureRateLimiter K) go!"baseDelay" r ↦□ base ∗
     structFieldRef (TypedItemExponentialFailureRateLimiter K) go!"maxDelay" r ↦□ max ∗
-    sync.isMutex (structFieldRef (TypedItemExponentialFailureRateLimiter K) go!"failuresLock" r)
-      (failuresInv (K := K) fm))
+    (∃ γm, sync.isMutex γm (structFieldRef (TypedItemExponentialFailureRateLimiter K) go!"failuresLock" r)
+      (failuresInv (K := K) fm)))
 
 instance isExpLimiter_persistent (r : Loc) (max : time.Duration) :
     Persistent (isExpLimiter (GF := GF) (K := K) r max) := by
@@ -106,8 +106,8 @@ def isFastSlowLimiter (r : Loc) (fast slow : time.Duration) : IProp GF :=
     structFieldRef (TypedItemFastSlowRateLimiter K) go!"maxFastAttempts" r ↦□ n ∗
     structFieldRef (TypedItemFastSlowRateLimiter K) go!"fastDelay" r ↦□ fast ∗
     structFieldRef (TypedItemFastSlowRateLimiter K) go!"slowDelay" r ↦□ slow ∗
-    sync.isMutex (structFieldRef (TypedItemFastSlowRateLimiter K) go!"failuresLock" r)
-      (failuresInv (K := K) fm))
+    (∃ γm, sync.isMutex γm (structFieldRef (TypedItemFastSlowRateLimiter K) go!"failuresLock" r)
+      (failuresInv (K := K) fm)))
 
 instance isFastSlowLimiter_persistent (r : Loc) (fast slow : time.Duration) :
     Persistent (isFastSlowLimiter (GF := GF) (K := K) r fast slow) := by

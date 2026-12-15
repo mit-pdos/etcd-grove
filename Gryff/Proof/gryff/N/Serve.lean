@@ -383,7 +383,7 @@ theorem genericOk_serve (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR
       gR.[src.genericsmr.Replica, go!"clientIdMapsLock"] ↦□ mu ∗
       gR.[src.genericsmr.Replica, go!"clientWriters"] ↦□ cwm ∗
       gR.[src.genericsmr.Replica, go!"clientReaders"] ↦□ crm ∗
-      sync.isMutex mu (clientMapsInv γ ρ crm cwm) ∗
+      (∃ γm, sync.isMutex γm mu (clientMapsInv γ ρ crm cwm)) ∗
       inv netN.escrowN (escrowBody γ ρ) ∗
       gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
       gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
@@ -526,7 +526,7 @@ theorem serveClient_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
   icombine HgR HgR2 gives %Heq
   subst Heq
   ihave ⟨%ct, %st, %mu, %cwm, %crm, %CM, #Hct, #HCM, #Hctab, #Hst, #Hsto, #Hmuf, #Hcwf, #Hcrf,
-    #Hmu, #Hesc, #HId, #HSh, #Hgp⟩ := genericOk_serve γ ρ k r gR h $$ Hgen
+    ⟨%γmu, #Hmu⟩, #Hesc, #HId, #HSh, #Hgp⟩ := genericOk_serve γ ρ k r gR h $$ Hgen
   iunfold clientConnIn at Hcc
   icases Hcc with ⟨%t, %c, %a, %a0, %la, %ra, %ed, %eof, %I, %Hconn, #Hcat, #HEOFv, #Hrdok, Hown,
     #Hbr, #Hwok, Hsend, #Hbridge, #Hca, Hfresh, #Hsh⟩

@@ -38,13 +38,14 @@ theorem udpNet.nextSeq.wp_proof :
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold udpNetLockInv at HL
   icases HL with ⟨%sq, %km, %K, Hsq, Hctr, Hkm, HK, HKs⟩
   try wp_auto
   wp_if_destruct
   · try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs]
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs]
     · inext
       iunfold udpNetLockInv
       iexists _, km, K
@@ -57,7 +58,7 @@ theorem udpNet.nextSeq.wp_proof :
       word
     imod udp_seq_fresh γu id boot sq hlt ⊤ (by simp) $$ Hinv Hctr with ⟨Hctr, Htok⟩
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs]
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs]
     · inext
       iunfold udpNetLockInv
       iexists sq + 1, km, K

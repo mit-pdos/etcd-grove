@@ -124,7 +124,7 @@ def wmemoInv (memo : Loc) : IProp GF :=
 /-- **`memo`'s mutex**, protecting `wmemoInv memo` (persistent). -/
 def memoOwn (memo : Loc) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-    sync.isMutex (structFieldRef wmemo go!"mu" memo) (wmemoInv memo))
+    (∃ γm, sync.isMutex γm (structFieldRef wmemo go!"mu" memo) (wmemoInv memo)))
 
 instance memoOwn_persistent (memo : Loc) : Persistent (memoOwn (GF := GF) memo) := by
   unfold memoOwn; infer_instance

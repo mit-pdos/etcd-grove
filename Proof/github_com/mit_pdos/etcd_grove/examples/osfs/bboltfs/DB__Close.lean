@@ -40,10 +40,12 @@ theorem DB.Close.wp_proof (wp_close : DB.close.spec (GF := GF) (hG := hG)) :
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p) $$ [$Hrw $Hsync]
+  icases Hrw with ⟨%γHrw, #Hrw⟩
+  wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p) $$ [$Hrw $Hsync]
     as ⟨Hl1, HW⟩
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock db.[DB, go!"metalock"] (metaR (GF := GF) γ db p) $$ [$Hmeta $Hsync]
+  icases Hmeta with ⟨%γHmeta, #Hmeta⟩
+  wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p) $$ [$Hmeta $Hsync]
     as ⟨Hl2, HM⟩
   (try wp_auto)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hguard] as ⟨Hl3, HR⟩
@@ -113,7 +115,7 @@ theorem DB.Close.wp_proof (wp_close : DB.close.spec (GF := GF) (hG := hG)) :
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hl3 Hmap0 Hflds0]
     · iframe #; inext; iexists none; iframe; unfold mapRest; iempintro
     (try wp_auto)
-    wp_apply sync.Mutex.wp_Unlock db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
+    wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
       $$ [$Hmeta $Hsync $Hl2 Hfl Hcur Hcls2 Hauth Hout Hfa Hown3]
     · iunfold metaR
       iexists true, mp, mx, hwm, mxc, T
@@ -124,7 +126,7 @@ theorem DB.Close.wp_proof (wp_close : DB.close.spec (GF := GF) (hG := hG)) :
       · ipureintro; exact Hmx
       dsimp only; iframe Hfa; iexists t; iexact Hown3
     (try wp_auto)
-    wp_apply sync.Mutex.wp_Unlock db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p)
+    wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p)
       $$ [$Hrw $Hsync $Hl1 Hown Hcls1 Hmap1 Hflds1]
     · iunfold rwR
       iright
@@ -195,7 +197,7 @@ theorem DB.Close.wp_proof (wp_close : DB.close.spec (GF := GF) (hG := hG)) :
       icombine Hown Hrest gives % ⟨_, Heq⟩
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj Heq
       ihave #Hfailed := monoNatLbOwn_get γ.fail 1 1 $$ Hfa
-      wp_apply sync.Mutex.wp_Unlock db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
+      wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
         $$ [$Hmeta $Hsync $Hl2 Hfl Hcur Hcls2 Hauth Hout Hfa Hrest]
       · iunfold metaR
         iexists true, mp, mx, hwm, mxc, T
@@ -207,7 +209,7 @@ theorem DB.Close.wp_proof (wp_close : DB.close.spec (GF := GF) (hG := hG)) :
         dsimp only
         iframe Hfa; iexists t; iexact Hrest
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Unlock db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p)
+      wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p)
         $$ [$Hrw $Hsync $Hl1 Hown Hcls1 Hmap1 Hflds1]
       · iunfold rwR
         iright
@@ -228,7 +230,7 @@ theorem DB.Close.wp_proof (wp_close : DB.close.spec (GF := GF) (hG := hG)) :
       cases Heq
       ihave Hmx := osBytes_join γ.ino mxw mxc 0 (by rw [Hw.2.2.1, Hmx.1]) $$ [Hmxw Hmb]
       · iframe
-      wp_apply sync.Mutex.wp_Unlock db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
+      wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
         $$ [$Hmeta $Hsync $Hl2 Hfl Hcur Hcls2 Hauth Hout Hfa Hlast Hown3]
       · iunfold metaR
         iexists false, mx, mx, curPgid mx, mxc, T
@@ -244,7 +246,7 @@ theorem DB.Close.wp_proof (wp_close : DB.close.spec (GF := GF) (hG := hG)) :
         iframe Hlast Hown3
         iexists B; iframe #; ipureintro; exact HT
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Unlock db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p)
+      wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p)
         $$ [$Hrw $Hsync $Hl1 Hown Hcls1 Hmap1 Hflds1]
       · iunfold rwR
         iright

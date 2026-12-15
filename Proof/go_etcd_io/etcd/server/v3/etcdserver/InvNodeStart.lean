@@ -219,7 +219,7 @@ theorem isRNTicker_of_time (wpS : time.Ticker.Stop.spec (GF := GF) (hG := hG))
 function value (`raftStatus` is read by the `expvar` closure registered at init, under the
 mutex; `bootstrappedRaft.newRaftNode` writes it once, under the mutex). -/
 def rnRaftStatusOk : IProp GF :=
-  sync.isMutex (globalAddr raftStatusMu) iprop(∃ f : GoFunc, globalAddr raftStatus ↦ f)
+  (∃ γm, sync.isMutex γm (globalAddr raftStatusMu) iprop(∃ f : GoFunc, globalAddr raftStatus ↦ f))
 
 instance rnRaftStatusOk_persistent : Persistent (rnRaftStatusOk (GF := GF)) := by
   unfold rnRaftStatusOk; infer_instance

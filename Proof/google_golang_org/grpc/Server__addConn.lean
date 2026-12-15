@@ -56,12 +56,12 @@ theorem grpc.Server.addConn.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold srvMuOverlay at Hov
-  icases Hov with ⟨#Hmu, #Hinv, -⟩
+  icases Hov with ⟨%γm, #Hmu, #Hinv, -⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, -⟩
-  imod srvMu_take gs L $$ Hinv Hlk with Hw
+  imod srvMu_take γm gs L $$ Hinv Hlk with Hw
   iunfold srvMuW at Hw
   icases Hw with ⟨%cm, %dr, >Hc, Hcs, >Hdr, HL⟩
   iunfold srvConnsOk at Hcs
@@ -83,7 +83,7 @@ theorem grpc.Server.addConn.wp_proof
     (try wp_auto)
     wp_apply wp_Close $$ [$Ht $Hsm]
     (try wp_auto)
-    imod srvMu_give gs L $$ Hinv [Hc Hdr HL] with Hlk
+    imod srvMu_give γm gs L $$ Hinv [Hc Hdr HL] with Hlk
     · inext
       iunfold srvMuW
       iexists map.nil, dr
@@ -130,7 +130,7 @@ theorem grpc.Server.addConn.wp_proof
         wp_apply (wp_mapInsert (go.GoType.PointerType google_golang_org.grpc.serverTransport.ty)
           m (∅ : GMap Loc Bool) st true) $$ HM as HM
         (try wp_auto)
-        imod srvMu_give gs L $$ Hinv [Hc Hdr HL HMc Hb HM] with Hlk
+        imod srvMu_give γm gs L $$ Hinv [Hc Hdr HL HMc Hb HM] with Hlk
         · inext
           iunfold srvMuW
           iexists cm
@@ -172,7 +172,7 @@ theorem grpc.Server.addConn.wp_proof
         wp_apply (wp_mapInsert (go.GoType.PointerType google_golang_org.grpc.serverTransport.ty)
           m M st true) $$ HM as HM
         (try wp_auto)
-        imod srvMu_give gs L $$ Hinv [Hc Hdr HL HMc Hrest HM Hin] with Hlk
+        imod srvMu_give γm gs L $$ Hinv [Hc Hdr HL HMc Hrest HM Hin] with Hlk
         · inext
           iunfold srvMuW
           iexists cm

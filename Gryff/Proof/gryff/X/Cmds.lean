@@ -40,15 +40,16 @@ variable {k : Fin model.nR} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 set_option goose.wp.extras true
 
 /-- `findSCC(root)`: a search from an empty stack; the root is executed after it. -/
-theorem wp_findSCC [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List Ev) (xs : XS)
+theorem wp_findSCC [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
+    (γm : internal.sync.LockNames) (t : List Ev) (xs : XS)
     (S : List Node) (vn : Node) (v : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex ∗
-        sync.ownMutex mtx ∗ L.LA t xs ∗ execPrivG ρ h xs S ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex γm ∗
+        sync.ownMutex γm mtx ∗ L.LA t xs ∗ execPrivG ρ h xs S ∗
         ghostMapElem ρ.ptrs vn DFrac.discard v ∗
         ⌜vn ∉ xs.1 ∧ (committedCopy (stOf k t) vn).isSome ∧ ExecInv (stOf k t) xs⌝ }}
       (App (Val (ex @!! go.GoType.PointerType src.gryff.Exec.ty @!! go!"findSCC")) (Val #v))
     {{ RET #true; ∃ (t' : List Ev) (xs' : XS),
-        sync.ownMutex mtx ∗ L.LA t' xs' ∗ execPrivG ρ h xs' [] ∗
+        sync.ownMutex γm mtx ∗ L.LA t' xs' ∗ execPrivG ρ h xs' [] ∗
         ⌜t <+: t' ∧ vn ∈ xs'.1 ∧ xs.1 <+: xs'.1 ∧ ExecInv (stOf k t') xs'⌝ }} := by
   iintro %Φ Hpre HΦ
   icases Hpre with ⟨#Hpkg, #Hfix, Hown, HLA, Hpriv, #Hv, %Hpre⟩
@@ -77,7 +78,7 @@ theorem wp_findSCC [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : E
       rfl (by simp only [slice.slice]; have := Hscapwf; have := Hsf.2; constructor <;> word)
     iframe
     unfold stackElems; iapply BigSepL.bigSepL_nil.2; itrivial
-  wp_apply wp_sc L gR mtx ex t xs [] 1 [] vn v index_ptr $$ [Hown HLA Hxs Hst Heu index]
+  wp_apply wp_sc L gR mtx ex γm t xs [] 1 [] vn v index_ptr $$ [Hown HLA Hxs Hst Heu index]
   · iframe #
     iframe
     isplitl
@@ -105,15 +106,16 @@ theorem wp_findSCC [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : E
     simp [XS.toT] at this
 
 /-- `executeCommand(q, i)`: `true` when instance `(q, i)` is executed after it. -/
-theorem wp_executeCommand [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List Ev)
+theorem wp_executeCommand [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
+    (γm : internal.sync.LockNames) (t : List Ev)
     (xs : XS) (q i : w32) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex ∗
-        sync.ownMutex mtx ∗ L.LA t xs ∗ execPrivG ρ h xs [] ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex γm ∗
+        sync.ownMutex γm mtx ∗ L.LA t xs ∗ execPrivG ρ h xs [] ∗
         ⌜ExecInv (stOf k t) xs ∧ inBox q i = true⌝ }}
       (App (App (Val (ex @!! go.GoType.PointerType src.gryff.Exec.ty @!! go!"executeCommand"))
         (Val #q)) (Val #i))
     {{ (b : Bool), RET #b; ∃ (t' : List Ev) (xs' : XS),
-        sync.ownMutex mtx ∗ L.LA t' xs' ∗ execPrivG ρ h xs' [] ∗
+        sync.ownMutex γm mtx ∗ L.LA t' xs' ∗ execPrivG ρ h xs' [] ∗
         ⌜t <+: t' ∧ xs.1 <+: xs'.1 ∧ ExecInv (stOf k t') xs' ∧
           (b = true → (sint.Z q, sint.Z i) ∈ xs'.1)⌝ }} := by
   iintro %Φ Hpre HΦ
@@ -245,7 +247,7 @@ theorem wp_executeCommand [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
           iapply (epaxosOwnG_open ..).2
           iexists ispS, crtS, c1S, isp, msR, pvtR, cfs, M, cu, pm
           iframe; iframe #; ipureintro; exact Hep
-        wp_apply wp_findSCC L gR mtx ex t xs [] (sint.Z q, sint.Z i) pw $$ [Hown HLA Hpriv]
+        wp_apply wp_findSCC L gR mtx ex γm t xs [] (sint.Z q, sint.Z i) pw $$ [Hown HLA Hpriv]
         · iframe; iframe #; ipureintro; exact ⟨hnX, by rw [hcc]; rfl, hinv⟩
         iintro ⟨%t', %xs', Hown, HLA, Hpriv, %Hp⟩
         wp_auto

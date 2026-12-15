@@ -656,7 +656,7 @@ def isWatchStreamAt (ws : Loc) (wa : GoInterface) (P : WatchParams GF) (γ : WsS
         (App (Val #(functions go.close
           [go.GoType.ChannelType go.ChanDir.sendrecv WatchResponse.ty])) (Val #ch))
       {{ RET #(); True }}) ∗
-    "#Hmu" ∷ sync.isMutex (ws.[watchStream, go!"mu"]) (watchStreamInv ws P ch γc γ))
+    "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (ws.[watchStream, go!"mu"]) (watchStreamInv ws P ch γc γ)))
 
 instance isWatchStreamAt_persistent (ws : Loc) (wa : GoInterface) (P : WatchParams GF)
     (γ : WsStreamNames) (ch : GoChan) (γc : WatchChanNames) :

@@ -42,6 +42,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.Disk.LastIndex.wp_proof
   wp_call
   try wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hisl with ⟨%γHisl, #Hisl⟩
   wp_apply (lc := 2) wp_Lock $$ [$Hisl] as ⟨Hlocked, HR⟩
   iunfold diskLockInv at HR
   icases HR with ⟨%I, %stg, %qc, Hmem, Hrec, %HIok, Hdh, Hcp⟩

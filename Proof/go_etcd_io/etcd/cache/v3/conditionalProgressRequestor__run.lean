@@ -64,6 +64,7 @@ theorem conditionalProgressRequestor.run.wp_proof
     wp_apply wp_with_defer as %defer2 defer2
     wp_apply +noauto HDone as %ch1 %γ1 #Hdone
     wp_apply wp_contextDone_receive s ch1 γ1 $$ [$Hdone] as -
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
     unfold prLockInv
     icases Hinv with ⟨%w, %b, Hw, Hb⟩
@@ -79,13 +80,14 @@ theorem conditionalProgressRequestor.run.wp_proof
   ihave #Ht' := Ht
   unfold isTimer
   icases Ht' with ⟨#HChan, #HReset, #HStop⟩
-  ihave #Hlocker := sync.Mutex_is_Locker (prMuxAddr p) (prLockInv p) $$ Hsync Hmu
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  ihave #Hlocker := sync.Mutex_is_Locker _ (prMuxAddr p) (prLockInv p) $$ Hsync Hmu
   wp_for
   -- `stopped := func() bool { ... }()`: wait on `cond` while there is no waiter and not stopped
   wp_apply wp_with_defer as %d2 d2
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   try wp_auto
-  ihave HI : (sync.ownMutex (prMuxAddr p) ∗ prLockInv p : IProp GF) $$ [Hlocked Hinv]
+  ihave HI : (sync.ownMutex γHmu (prMuxAddr p) ∗ prLockInv p : IProp GF) $$ [Hlocked Hinv]
   · iframe
   wp_for HI
   icases HI with ⟨Hlocked, Hinv⟩
@@ -99,7 +101,7 @@ theorem conditionalProgressRequestor.run.wp_proof
       simp only [Bool.not_false, _root_.decide_true, ↓reduceIte]
       try wp_auto
       wp_apply sync.Cond.wp_Wait cp (interface.mk (go.GoType.PointerType sync.Mutex.ty)
-          #(prMuxAddr p)) (iprop(sync.ownMutex (prMuxAddr p) ∗ prLockInv p))
+          #(prMuxAddr p)) (iprop(sync.ownMutex γHmu (prMuxAddr p) ∗ prLockInv p))
         $$ [Hlocked Hw Hb] as HI
       · isplitr
         · iexact Hcond

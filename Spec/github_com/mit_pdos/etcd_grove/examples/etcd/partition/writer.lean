@@ -47,8 +47,8 @@ abbrev writer.spec : Prop :=
         client.clientWriteOnce cl (ms.map client.SrvAt.addr)) ∗
       ([∗list] x ∈ ms, memberPut γ.kv x) ∗
       tsl ↦*□ tried ∗ client.kmInv γ ∗
-      sync.isMutex (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writes go!"Mu" w)
-        (wsInvH w γ)) }}
+      (∃ γm, sync.isMutex γm (structFieldRef github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writes go!"Mu" w)
+        (wsInvH w γ))) }}
     (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.partition.writer))
       (Val #clis)) (Val #w)) (Val #tsl)) (Val #lo)) (Val #hi))
   {{ RET #(); levelTok 0 ∗ (True) }}

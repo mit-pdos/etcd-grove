@@ -400,8 +400,8 @@ theorem rafthttp.streamReader.dial.wp_proof
   ihave #Hfmtp : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
   -- the stopped check, under `mu`
-  wp_apply sync.Mutex.wp_Lock _ (srLockInv cr) $$ [] as ⟨Hlocked, Hinv⟩
-  · iexact Hmu
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (srLockInv cr) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   (try wp_auto)
   ihave #Hctx2 := Hctx
   iunfold context.isContext at Hctx2

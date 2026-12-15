@@ -82,7 +82,7 @@ def ownCmds (sl : GoSlice) (cs : List WCmd) (dq : DFrac) : IProp GF :=
 /-- The store `st` holds `S` (exclusive, sealed): see the file header. -/
 def isStateDef (st : Loc) (S : GMap w64 (List w8)) : IProp GF :=
   iprop(∃ (mu store : Loc) (M : GMap w64 GoSlice),
-    st ↦□ state.State.mk mu store ∗ sync.isMutex mu iprop(True) ∗ TH.isTreeMap store M ∗
+    st ↦□ state.State.mk mu store ∗ (∃ γm, sync.isMutex γm mu iprop(True)) ∗ TH.isTreeMap store M ∗
     ⌜∀ k, (M.lookup k).isSome = (S.lookup k).isSome⌝ ∗
     [∗map] k ↦ sl ∈ M, sl ↦*□ ((S.lookup k).getD []))
 

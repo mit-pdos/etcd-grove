@@ -31,6 +31,7 @@ theorem conditionalProgressRequestor.add.wp_proof :
   · iPkgInit
   unfold isProgressRequestor
   icases Hp with ⟨%cp, #Hcp, #Hcond, #Hmu⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   unfold prLockInv
   icases Hinv with ⟨%w, %b, Hw, Hb⟩

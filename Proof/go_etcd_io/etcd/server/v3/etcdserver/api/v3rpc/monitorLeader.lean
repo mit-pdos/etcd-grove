@@ -105,7 +105,8 @@ theorem v3rpc.monitorLeader.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasEx
       wp_auto
       wp_if_destruct
       · wp_if_destruct
-        · wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
+        · icases Hmu with ⟨%γHmu, #Hmu⟩
+          wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
           iunfold v3rpc.streamsMapInv at HR
           icases HR with ⟨%mp', %m, Hf, Hm', #Hks⟩
           wp_auto

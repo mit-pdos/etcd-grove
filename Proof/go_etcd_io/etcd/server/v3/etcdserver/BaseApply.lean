@@ -414,7 +414,7 @@ abbrev srvRaftInit : IProp GF :=
     (∃ gv : Loc, globalAddr serverID ↦□ gv ∗ ⌜EtcdGrove.prometheus.vecLabels gv [go!"server_id"]⌝) ∗
     -- (D19r (C), 2026-10-18) the raft status's mutex over its function (`raft.go`; the raft
     -- wrapper's `rnRaftStatusOk`), allocated and initialized by the package's initializer
-    sync.isMutex (globalAddr raftStatusMu) iprop(∃ f : GoFunc, globalAddr raftStatus ↦ f))
+    (∃ γm, sync.isMutex γm (globalAddr raftStatusMu) iprop(∃ f : GoFunc, globalAddr raftStatus ↦ f)))
 
 /-- The apply loop's part of the server's package facts (2026-10-13, the request path's unit 4b,
 `applyAll`): the metric `proposalsApplied` holds a fixed gauge (`Set`), and `schema.AllBuckets`

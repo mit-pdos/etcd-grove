@@ -47,6 +47,7 @@ theorem replica.Replica.ReplyProposeTS.spec_holds
   wp_call
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold fwLockInv at HR
   icases HR with ⟨Hcore, HRext⟩

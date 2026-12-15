@@ -110,7 +110,8 @@ theorem writerOp.wp_proof (wp_Writer : Writer_dist.spec (GF := GF) (hG := hG)) :
     · ipureintro; exact hsm
   (try wp_auto)
   -- the log, read under the lock; the lock left with the token
-  wp_apply (sync.Mutex.wp_Lock (structFieldRef
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply (sync.Mutex.wp_Lock _ (structFieldRef
       github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writes go!"Mu" «$r0_ptr»)
       (wsInvT «$r0_ptr» (fun p => iprop(okFactKM (kmOf Γ i.1) p ∗ ⌜wrecSmall p⌝)) γt γn)) $$ []
       as ⟨Hown, Hinv⟩
@@ -122,7 +123,7 @@ theorem writerOp.wp_proof (wp_Writer : Writer_dist.spec (GF := GF) (hG := hG)) :
   icases Hinv with ⟨%osl, %oks, Hok, Hos, Hocap, #Hoks, Hgi⟩
   ihave %Heq := ghostVar_agree γn _ _ _ _ $$ Hgi Hgn
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Unlock (structFieldRef
+  wp_apply (sync.Mutex.wp_Unlock _ (structFieldRef
       github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writes go!"Mu" «$r0_ptr»)
       (wsInvT «$r0_ptr» (fun p => iprop(okFactKM (kmOf Γ i.1) p ∗ ⌜wrecSmall p⌝)) γt γn))
       $$ [Hown Hok Htk]

@@ -63,9 +63,9 @@ set_option hygiene false in
 /-- `applyConf` after `AsV2` gave the `ConfChangeV2` `v2` (`Hv2`, at `dq2`). -/
 local macro "applyconf_rest" oc:term : tactic => `(tactic| (
     try wp_auto
-    wp_apply sync.Mutex.wp_Lock _ _ $$ [$(frameH `Hmu)] as ⟨Hlocked, HR⟩
+    wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$(frameH `Hmu)] as ⟨Hlocked, HR⟩
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) $(frameH `HR)]
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) $(frameH `HR)]
     try wp_auto
     ihave %Hwf := cfgAt_wf γ c m ap.length $$ [$(frameH `HcfgA)]
     obtain ⟨Hcsm, Hwf', Hres⟩ := Hwf
@@ -112,7 +112,7 @@ local macro "applyconf_rest" oc:term : tactic => `(tactic| (
       wp_apply wp_conf_apply wp_ACC γ vs id n q l e $oc _ c m ap.length Hk Hd Hok HbootL
         $$ [$(frameH `Hraft) $(frameH `HisNode) $(frameH `Hcl) $(frameH `Hl) $(frameH `Hcc0) $(frameH `HcfgA) $(frameH `Hn) $(frameH `Hlive)] as %csp' ⟨%m', %c', %Hsz', #HcsO', #Hcfg', Hn', Hlive⟩
       try wp_auto
-      wp_apply sync.Mutex.wp_Lock _ _ $$ [$(frameH `Hmu)] as ⟨Hlocked, HR⟩
+      wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$(frameH `Hmu)] as ⟨Hlocked, HR⟩
       iNamed HR
       iunfold repShared at Hrep
       icases Hrep with ⟨%mA', %A0, %csp0, %c0, %idx', %ap', %mK0, %K0, HmA', HA', Hcs', Hidx', HmK0, HK0,
@@ -122,7 +122,7 @@ local macro "applyconf_rest" oc:term : tactic => `(tactic| (
       ihave Hcsf := (typedPointsto_half_split _ csp (1 : Qp)).2 $$ [$(frameH `Hcs) $(frameH `Hcs')]
       try wp_auto
       icases (typedPointsto_half_split _ csp' (1 : Qp)).1 $$ Hcsf with ⟨Hcs, Hcs'⟩
-      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) HmA' HA' Hcs' Hidx'
+      wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) HmA' HA' Hcs' Hidx'
           HmK0 HK0 HmW HW Hwaiters HmR HRd Hreads]
       · inext
         unfold lockInv repShared
