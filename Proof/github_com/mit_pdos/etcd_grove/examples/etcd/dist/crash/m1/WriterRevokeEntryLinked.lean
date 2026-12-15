@@ -675,8 +675,8 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt (γil : GName) (qo : Option Qp) 
       · iapply isPkgInit_access $$ Plea
       ihave ⟨HRes, #Hnn⟩ := applyResultIs_notNoSpace_revokeOn rq x x' ar out hr Hch Hstep0.1
         $$ Hev HlI HRes
-      ihave HAu : authnArM true E ar rq out $$ []
-      · iapply (authnArM_of_ne true E ar rq out (by rw [hk]; decide))
+      ihave HAu := authnArM_of_ne E.authOn E ar rq out (by rw [hk]; decide)
+      isimp only [hAuthOn] at HAu
       ihave HGA0 := grantArM_not_grantW E ar rq out (by rw [hk]; decide)
       ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
       ihave Hj : iprop(|={⊤}=> ∃ st1 : ApplyState, applyThreadOpt γ qo st1 ∗
