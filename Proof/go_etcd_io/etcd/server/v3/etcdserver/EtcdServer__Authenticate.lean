@@ -4,8 +4,9 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Authenticate.lea
 
 The read index (`isReadNotify`, from the server's read view, at the committed index `0` and no
 deposit); then the retry loop, its invariant the run's slots, the password field and the last
-round's answer: each round `CheckPassword` and `GenTokenPrefix` (`authnStoreOk`), one proposal
-(`authnRaft_on`, its id from `□ |==> idCred`) and `Revision`; the `defer` clears the password.
+round's answer. Each round calls `CheckPassword` and, on success, `GenTokenPrefix` (`authnStoreOk`).
+Only a successful prefix leads to a proposal (`authnRaft_on`, its id from `□ |==> idCred`) and
+`Revision`. The `defer` clears the password even when prefix generation fails.
 -/
 module
 
@@ -187,8 +188,31 @@ theorem EtcdServer.Authenticate.wp_proof
       wp_apply hAS s (GoInterface.ok ast) $$ []
       · iframe #
       (try wp_auto)
-      wp_apply HGT as %pre %terr %Hterr
-      obtain ⟨rfl, Hpre⟩ := Hterr
+      wp_apply HGT as %pre %terr Hterr
+      icases Hterr with (%Hok | #Hfailed)
+      rotate_left
+      · -- Prefix generation failed before the proposal. The deferred cleanup still runs.
+        ihave #Happ := apply.authErrOf_applyErrIs .authFailed terr $$ [$Papkg $Hfailed]
+        ihave #Hvar := apply.authErrOf_authErrVarAnyIs .authFailed terr $$ Papkg Hfailed
+        ihave #Hne := auth.notEnabled_of_authErr_ne (.on γa) .authFailed (by decide) terr $$ Papkg Hfailed
+        iunfold auth.authErrOf at Hfailed
+        icases Hfailed with ⟨%ei, -, %herr⟩
+        subst terr
+        wp_auto
+        wp_for_post
+        rw [decide_eq_false Hrn]
+        wp_auto
+        iapply HΦ
+        iframe Hlt Hlg Hrr Hrd Happ
+        isplitl [Hpw]
+        · iexists _; iframe Hpw; ipureintro; intro h; cases h
+        iright
+        isplitr
+        · ipureintro; exact ⟨rfl, nofun⟩
+        iframe Hne
+        unfold authnErrIs
+        iright; ileft; iexact Hvar
+      obtain ⟨rfl, Hpre⟩ := Hok
       wp_auto
       ihave ⟨Hr0, %Hr0n⟩ := typedPointsto_not_null_dup _ _ _ $$ «$r0»
       iStructNamed Hr0
