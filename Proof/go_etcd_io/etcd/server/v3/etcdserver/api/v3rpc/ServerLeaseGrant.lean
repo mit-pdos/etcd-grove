@@ -13,6 +13,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GrantReceipt
 
 @[expose] public section
 
@@ -36,26 +37,17 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **The server's `LeaseGrant` meets the grant contract at the mode-free fact** (`grantLiveG`; the
-lease-expiry plan's X2, 2026-11-04) in a cluster that grants leases, given the
-run's resource `S` lending the request path's readers (`EtcdServer.LeaseGrant.spec`'s), with the auth store's contract
-(`srvAuthAt`, amendment (G): from both server views, `srvAuthAt_of_views`). The
-header's answer (`leaseHdrAns`): the revision reached (`leaseGrantedResp`'s `srvRevLb`), the four id fields from its `txn.respHdrOwn`; the error one the
-gRPC layer can take (`srvErrIs_of_applyErrIs`). (E3, 2026-11-04) For the requests of a filter `R`
-that, in the revocable lease mode, has only `ID = 0` (`EtcdServer.LeaseGrant.spec`'s premise).
-(Auth-lease S3c, decision D6/C5′, 2026-11-15: at the environment's auth mode, the server's view
-`isServerReqM E.authOn` and the contract `lessorGrantOkGM E.authOn`, the client's update passed
-through and the result at the request context's token. No-mode N3 m5a, 2026-12-06: keyed on the
-deployment's auth setting `ρ.kv.au`, and the read view `isServerReadM ρ.kv.au` gives the server spec's
-disabled-store premise at `au = false`, `isServerReadM_disabledGate`.) -/
-theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF) (hG := hG))
+/-- Keep both the lessor history and the observation selected by the caller. -/
+private theorem lessorGrantOkBoth_of_server (G : w64 × w64 → w64 → IProp GF)
+    (hLG : EtcdServer.LeaseGrant.specAt (GF := GF) (hG := hG) G)
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF) (h : srvGrantsLeases E ρ)
     (R : w64 × w64 → Prop) (hR : ∀ m, R m → ρ.rd.kv.lm = .revocable → m.2 = W64 0) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
+      (□ ∀ m : w64 × w64, ⌜R m⌝ -∗ grantObserve E ρ G m) ∗
       □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
-      lessorGrantOkGM ρ.kv.au s E ρ S (grantLiveG E) R := by
-  iintro ⟨#Hpkg, #Hq, #Hrd, #Hau, #Hcred, #HS⟩
+      lessorGrantOkGM ρ.kv.au s E ρ S (fun m id => iprop(grantLiveG E m id ∗ G m id)) R := by
+  iintro ⟨#Hpkg, #Hq, #Hrd, #Hau, #Hcred, #Hobs, #HS⟩
   ihave #Hdis := isServerReadM_disabledGate ρ.kv.au s E γr $$ Hrd
   unfold lessorGrantOkGM
   iintro %ci %tok %cd %r %m %Q %n !> %Φ ⟨HSr, #Hn, #Hctx, #Hrun, #HtokC, #Hreq, Hid, %HRm, Hp⟩ HΦ
@@ -79,12 +71,14 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
       ipureintro; exact Hrn
     iframe Hp
     rw [realTimeLbKO_none]
-    itrivial
+    isplitr
+    · itrivial
+    iapply Hobs $$ %m %HRm
   ihave HSr := Hback $$ [Hlt HRD]
   · iframe Hlt HRD
   iapply HΦ
   iframe HSr
-  icases Hans with (⟨%He, Hresp, -, #Hfr, Hres, -⟩ | ⟨%He, #HaE⟩)
+  icases Hans with (⟨%He, Hresp, -, #Hfr, ⟨%gid, #Hgi, HG⟩, Hres, -⟩ | ⟨%He, #HaE⟩)
   · obtain ⟨rfl, hnn⟩ := He
     iunfold leaseGrantedResp at Hresp
     icases Hresp with ⟨%id, %ttl, %e, %i, %hh, %rv, #Hh, #Hrv, %Hrv0, #Hlb, Hown, #Hid', %Hid0,
@@ -117,8 +111,13 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
     iright
     iexists id
     iframe Hid'
-    isplitr [Hres]
-    · iunfold grantLiveG
+    icombine Hid' Hgi gives %heq
+    subst heq
+    isplitl [HG]
+    · isplitr [HG]
+      rotate_left
+      · cases m; iexact HG
+      iunfold grantLiveG
       icases Hgr with ⟨%l, #Hgl, #Hgreq⟩
       iexists i, l
       iframe Hgl Hgreq
@@ -137,6 +136,79 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
       iright
       iapply srvErrIs_of_applyErrIs _ hne $$ HaE
     ileft; ipureintro; exact hne
+
+/-- The successful RPC returns the selected observation at the response id. -/
+theorem lessorGrantOkReceipt_of_server (G : w64 × w64 → w64 → IProp GF)
+    (hLG : EtcdServer.LeaseGrant.specAt (GF := GF) (hG := hG) G)
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF) (h : srvGrantsLeases E ρ)
+    (R : w64 × w64 → Prop) (hR : ∀ m, R m → ρ.rd.kv.lm = .revocable → m.2 = W64 0) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
+      (□ ∀ m : w64 × w64, ⌜R m⌝ -∗ grantObserve E ρ G m) ∗
+      □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
+      lessorGrantOkGM ρ.kv.au s E ρ S G R := by
+  iintro H
+  ihave #HL := lessorGrantOkBoth_of_server G hLG s E ρ γr S h R hR $$ H
+  iapply lessorGrantOkGM_mono ρ.kv.au s E ρ S (fun m id => iprop(grantLiveG E m id ∗ G m id))
+    _ R R (fun _ hr => hr)
+  iframe HL
+  iintro !> %m %id ⟨-, H⟩; iexact H
+
+/-- **The server's `LeaseGrant` meets the grant contract at the mode-free fact** (`grantLiveG`; the
+lease-expiry plan's X2, 2026-11-04) in a cluster that grants leases, given the
+run's resource `S` lending the request path's readers (`EtcdServer.LeaseGrant.spec`'s), with the auth store's contract
+(`srvAuthAt`, amendment (G): from both server views, `srvAuthAt_of_views`). The
+header's answer (`leaseHdrAns`): the revision reached (`leaseGrantedResp`'s `srvRevLb`), the four id fields from its `txn.respHdrOwn`; the error one the
+gRPC layer can take (`srvErrIs_of_applyErrIs`). (E3, 2026-11-04) For the requests of a filter `R`
+that, in the revocable lease mode, has only `ID = 0` (`EtcdServer.LeaseGrant.spec`'s premise).
+(Auth-lease S3c, decision D6/C5′, 2026-11-15: at the environment's auth mode, the server's view
+`isServerReqM E.authOn` and the contract `lessorGrantOkGM E.authOn`, the client's update passed
+through and the result at the request context's token. No-mode N3 m5a, 2026-12-06: keyed on the
+deployment's auth setting `ρ.kv.au`, and the read view `isServerReadM ρ.kv.au` gives the server spec's
+disabled-store premise at `au = false`, `isServerReadM_disabledGate`.) -/
+theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF) (h : srvGrantsLeases E ρ)
+    (R : w64 × w64 → Prop) (hR : ∀ m, R m → ρ.rd.kv.lm = .revocable → m.2 = W64 0) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
+      □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
+      lessorGrantOkGM ρ.kv.au s E ρ S (grantLiveG E) R := by
+  have h0 : EtcdServer.LeaseGrant.specAt (GF := GF) (hG := hG) (fun _ _ => iprop(True)) := by
+    intro s E ρ ctx cd tok r ttl id0 Q n oτ0
+    iintro %Φ ⟨#Hp, Ha, Hb, Hc, Hd, He, Hf, Hg, Hh, Hi, Hj, Hk, Hl, Hm, Hn, Ho, Hrt, -⟩ HΦ
+    wp_apply (hLG s E ρ ctx cd tok r ttl id0 Q n oτ0)
+      $$ [Ha Hb Hc Hd He Hf Hg Hh Hi Hj Hk Hl Hm Hn Ho Hrt] as %resp %err ⟨Hlt, HRD, Hres⟩
+    · iframe #
+      iframe
+    iapply HΦ
+    iframe Hlt HRD
+    icases Hres with (⟨Ha, Hb, Hc, Hd, He, Hf⟩ | Herr)
+    · ileft
+      ihave ⟨%id, #Hid, Hb⟩ : iprop(∃ id : w64, structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ id ∗
+          leaseGrantedResp E resp ttl) $$ [Hb]
+      · iunfold leaseGrantedResp at Hb
+        icases Hb with ⟨%id, %t, %e, %i, %hh, %rv, #Hh, #Hrv, %hrv, #Hlb, Hown, #Hid, Hrest⟩
+        iexists id
+        isplitr
+        · iexact Hid
+        iunfold leaseGrantedResp
+        iexists id, t, e, i, hh, rv
+        iframe Hh Hrv Hlb Hown Hid Hrest
+        ipureintro; exact hrv
+      iframe Ha Hb Hc Hd He Hf
+      iexists id; iframe Hid
+    · iright; iexact Herr
+  iintro ⟨#Hpkg, #Hq, #Hrd, #Hau, #Hcred, #HS⟩
+  ihave #HL := lessorGrantOkBoth_of_server (fun _ _ => iprop(True)) h0 s E ρ γr S h R hR $$ []
+  · iframe #
+    iintro !> %m -
+    iunfold grantObserve
+    iintro !> %id - Hnc
+    imodintro; iframe Hnc
+  iapply lessorGrantOkGM_mono ρ.kv.au s E ρ S (fun m id => iprop(grantLiveG E m id ∗ True))
+    _ R R (fun _ hr => hr)
+  iframe HL
+  iintro !> %m %id ⟨H, -⟩; iexact H
 
 /-- **The server's `LeaseGrant` meets `lessorGrantOkLM`** (the grant at the lessor's history) in a
 cluster that grants leases, (the lease-expiry plan's X2, 2026-11-04) in the monotone lease mode
