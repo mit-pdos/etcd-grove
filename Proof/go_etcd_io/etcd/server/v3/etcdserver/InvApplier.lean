@@ -1341,9 +1341,10 @@ def srvEnvOk (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (E : apply.A
     (γw : GName) : Prop :=
   E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧
     (E.win = none ∧ E.stq = (1 : Qp).half.half.half ∧ E.NxT = srvNxT γr γw ∧
-      -- (I-R; D67 layers 4b+3c, lead 9) at the names' lent-read mode no admin request is ever applied (the KV names'
-      -- `au = false`; the boot's `rd = !au`, stage 1: `au = false`, so `rd = true`)
-      (γ.rd = true → γk.au = false)) ∧
+      -- The per-write contract is only used without an installed writer.
+      -- With a crash writer, the session lends its read to the hook.
+      ((E.PrB = (fun _ _ => iprop(True)) → γk.au = true → γ.rd = false ∧ E.adminGate) ∧
+        (E.adminGate → E.PrB = (fun _ _ => iprop(True))))) ∧
     ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = iprop(False) ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
         H = srvObjsOn al st lp cl B.be (membership.memUrls (memBoot γr.boot)) ∧ B.P.has mvcc.membersBI ∧ srvLpFix s γk E
@@ -1352,10 +1353,11 @@ def srvEnvOk (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (E : apply.A
 theorem srvEnvOk_nxT {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}
     {γw : GName} (h : srvEnvOk s γk γ ci E cl γr γw) : E.NxT = srvNxT γr γw := h.2.2.1.2.2.1
 
-/-- (I-R; D67 lead 9) At the lent-read mode no admin request is ever applied (`au = false`, `srvEnvOk`). -/
-theorem srvEnvOk_au {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}
-    {γw : GName} (h : srvEnvOk s γk γ ci E cl γr γw) (hr : γ.rd = true) : γk.au = false :=
-  h.2.2.1.2.2.2 hr
+/-- The ordinary per-write handler needs no lent backend read. -/
+theorem srvEnvOk_legacy {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}
+    {γw : GName} (h : srvEnvOk s γk γ ci E cl γr γw) (hp : E.PrB = (fun _ _ => iprop(True)))
+    (ha : γk.au = true) : γ.rd = false ∧ E.adminGate :=
+  h.2.2.1.2.2.2.1 hp ha
 
 /-- (#90 pg77 (c)) The server's environment is at its KV names' minimum TTL (`srvLpFix`). -/
 theorem srvEnvOk_mt {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}

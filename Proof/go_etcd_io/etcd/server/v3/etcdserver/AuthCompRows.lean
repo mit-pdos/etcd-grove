@@ -87,7 +87,7 @@ def srvKVInvsC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IPr
     -- (auth-lease S4 item 7b F4) the lessor-window tie (`srvKVInvsOff`'s, `srvKVInvs`'s)
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ∗
     -- (D11 (β′), ledger amendment 2) the admin gate the KV names' auth flag (`srvKVInvs`'s; I-L)
-    ⌜E.adminGate = (γr.kv.au = true)⌝)
+    ⌜E.adminGate → γr.kv.au = true⌝)
 
 instance srvKVInvsC_persistent (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvKVInvsC (GF := GF) C s E γr) := by
