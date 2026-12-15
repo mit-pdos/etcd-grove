@@ -174,6 +174,17 @@ if "${cap[@]}" python3 etc/axiom-tok-check.py --check "${atok[@]}" > "$tmp/atok.
 else
   echo "axiom-tok: FAILED ($atok_from)"; grep -A40 "need an entry (rule 8)\|^Unknown\|^Truncations\|^Entry keys\|^Stale\|FAILED\|Error\|error" "$tmp/atok.log" | head -40; fail=1
 fi
+# 3c. the pin gate (etcd-grove#94): every function-table entry an axiom's statement depends on is
+# pinned by a `FuncUnfold`/`MethodUnfold` of a class the axiom takes, but for the known findings of
+# etc/pin-baseline.txt (which only shrinks); reads the .lake/tcb.json the trust-base check above wrote
+# (its own cap: the largest group's run peaks near 28 GiB, 2026-12-15)
+pcap=()
+[ ${#cap[@]} -gt 0 ] && pcap=(systemd-run --scope -q -p MemoryMax=48G)
+if "${pcap[@]}" python3 etc/pin-check.py --check > "$tmp/pin.log" 2>&1; then
+  echo "pin: $(tail -1 "$tmp/pin.log" | sed 's/^pin-check: //')"
+else
+  echo "pin: FAILED"; grep "NEW \|STALE \|FAILED\|Error\|error\|exited" "$tmp/pin.log" | head -40; fail=1
+fi
 # its selftests, and the real axioms they name (`real-pass`) in the run above
 "${cap[@]}" python3 etc/axiom-tok-check.py --selftest --reuse-raw "$tmp/atok.jsonl" > "$tmp/atoks.log" 2>&1 || { echo "axiom-tok selftest: FAILED"; grep "FAIL\|error" "$tmp/atoks.log" | head -20; fail=1; }
 wait "$coll_pid"
