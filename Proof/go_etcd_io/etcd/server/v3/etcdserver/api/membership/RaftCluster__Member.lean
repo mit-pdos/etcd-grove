@@ -44,6 +44,7 @@ theorem membership.RaftCluster.Member.wp_proof
   · iPkgInit
   wp_method_call
   wp_call
+  icases Hrc with ⟨%γHrc, #Hrc⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
   icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, Hrem⟩

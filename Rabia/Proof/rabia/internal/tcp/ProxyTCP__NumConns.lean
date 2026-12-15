@@ -37,6 +37,7 @@ theorem ProxyTCP.NumConns.wp_proof : ProxyTCP.NumConns.spec (GF := GF) := by
   icases Hro with ⟨%scs, %cns, %rds, %wrs, #HS, #HC, #HR, #HW, #Hlock⟩
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hinv⟩
   iunfold tableInv at Hinv
   icases Hinv with ⟨%chs, %cs, %rs, %ws, Hscs, Hcns, Hrds, Hwrs, %Hlen, #Hents⟩

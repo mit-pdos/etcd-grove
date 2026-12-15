@@ -164,7 +164,7 @@ def srvShare (K : HCluster GF) (j : Nat) : IProp GF :=
 /-- What net/rpc's first initialization leaves on a server machine: the codec unregistered
 (`Register`'s premise), the server's package variables, `log`'s initialization (`Accept`'s). -/
 def srvBoot : IProp GF :=
-  iprop(sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset ∗
+  iprop((∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF))) ∗ net.rpc.codecUnset ∗
     net.rpc.srvEnv ∗ isPkgInit (PROP := IProp GF) pkg_id.log)
 
 

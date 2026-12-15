@@ -41,6 +41,7 @@ theorem SyncRecorder.TraceEvent.wp_proof
   · iPkgInit
   -- the event's time receipt, at `Lock`'s resolution
   wp_take_receipt as Hr1
+  icases Hm with ⟨%γHm, #Hm⟩
   wp_apply wp_Lock $$ [$Hsync $Hm] as ⟨Hlocked, Hinv⟩
   iunfold recLockInv at Hinv
   icases Hinv with ⟨%sl, %L, Hevs, #Hrep, Hcap, Ha, Hrs⟩
@@ -64,7 +65,7 @@ theorem SyncRecorder.TraceEvent.wp_proof
   imod traceAuth_commit γt L e Q $$ Hnc Ha Hau with ⟨Hnc, Ha, HQ⟩
   imodintro
   iframe Hnc
-  wp_apply wp_Unlock _ (recLockInv γt r) $$ [$Hsync $Hm $Hlocked Hevs Ha Hsl' Hcap Hrs]
+  wp_apply wp_Unlock _ _ (recLockInv γt r) $$ [$Hsync $Hm $Hlocked Hevs Ha Hsl' Hcap Hrs]
   · iunfold recLockInv
     iexists sl', L ++ [e]
     rw [List.length_append, List.length_singleton]

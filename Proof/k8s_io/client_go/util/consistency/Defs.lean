@@ -279,7 +279,7 @@ lock. -/
 def recPhys (r : Loc) (s : RecS) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ structFieldRef ownerRecord go!"ownerUID" r ↦□ s.uid ∗
     structFieldRef ownerRecord go!"versions" r ↦□ s.vm ∗
-    sync.isMutex (structFieldRef ownerRecord go!"versionsLock" r) (recLockInv s))
+    (∃ γm, sync.isMutex γm (structFieldRef ownerRecord go!"versionsLock" r) (recLockInv s)))
 
 instance recPhys_persistent (r : Loc) (s : RecS) : Persistent (recPhys (GF := GF) r s) := by
   unfold recPhys; infer_instance

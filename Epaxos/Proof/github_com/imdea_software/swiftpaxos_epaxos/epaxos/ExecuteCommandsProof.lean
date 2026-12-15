@@ -34,8 +34,9 @@ variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions
 itself and the pieces of `ownRep` other than the instances, `crtInstance`, `ExecedUpTo` and the
 store, at `σ`, the state when the executor last took the lock (fix E1-opt1: it takes the lock
 again after each root's search, so `σ` is per acquisition, not per pass). -/
-def scanHeld (γ : EpNames) (i : Nat) (r lp : Loc) (σ : RState) : IProp GF :=
-  iprop(sync.ownMutex lp ∗ ⌜cutBounds σ.committedUpTo⌝ ∗
+def scanHeld (γ : EpNames) (i : Nat) (r : Loc) (γl : internal.sync.LockNames) (lp : Loc) (σ : RState) :
+    IProp GF :=
+  iprop(sync.ownMutex γl lp ∗ ⌜cutBounds σ.committedUpTo⌝ ∗
     repRowArr r go!"CommittedUpTo" σ.committedUpTo ∗
     repConf r σ.conflicts ∗ repMsk r σ.maxSeqPerKey ∗
     repRowArr r go!"lastScan" σ.lastScan ∗ repRowArr r go!"lastPut" σ.lastPut ∗
@@ -52,10 +53,11 @@ abbrev scanStack (e : Loc) : IProp GF :=
 lock's invariant at some state `σ`, opened into the scan's pieces, with the scan's facts at `σ`
 (`ep_scanOk`, one credit). Nothing about `σ` is known beyond the invariant: whatever the run loop
 did while the lock was free is in it. -/
-theorem scan_unpack (γ : EpNames) (i : Nat) (r e lp : Loc) (hi : i < nR) :
-    ⊢ inv protoN (epInv (GF := GF) γ) -∗ efld r go!"exec" ↦□ e -∗ sync.ownMutex lp -∗ instLockInv γ i r -∗
+theorem scan_unpack (γ : EpNames) (i : Nat) (r e : Loc) (γl : internal.sync.LockNames) (lp : Loc)
+    (hi : i < nR) :
+    ⊢ inv protoN (epInv (GF := GF) γ) -∗ efld r go!"exec" ↦□ e -∗ sync.ownMutex γl lp -∗ instLockInv γ i r -∗
       £ 1 ={⊤}=∗
-      ∃ σ : RState, scanHeld γ i r lp σ ∗ repRowArr r go!"crtInstance" σ.crtInstance ∗
+      ∃ σ : RState, scanHeld γ i r γl lp σ ∗ repRowArr r go!"crtInstance" σ.crtInstance ∗
         repInsts γ i r σ.inst ∗ repRowArr r go!"ExecedUpTo" σ.execedUpTo ∗ repStore r σ.store ∗
         repFrag γ i σ ∗ pendFrag γ i none ∗ curFrag γ i [] 0 ∗ scanStack e ∗
         ⌜ScanOk σ ∧ instBounds σ.inst⌝ := by
@@ -85,13 +87,14 @@ pieces at `σ`, a state of the scan since the lock was taken at `σ0` (`ScanRel`
 invariant at `σ`. Every unexecuted instance's search index is 0 here: that is `repInsts`'s
 `ownInst`, which `executeCommand`'s postcondition gives back (`findSCC` resets the ones left on the
 stack), so no search state spans the release. -/
-theorem scan_pack (γ : EpNames) (i : Nat) (r e lp : Loc) (σ0 σ : RState) (hrel : ScanRel σ0 σ)
+theorem scan_pack (γ : EpNames) (i : Nat) (r e : Loc) (γl : internal.sync.LockNames) (lp : Loc)
+    (σ0 σ : RState) (hrel : ScanRel σ0 σ)
     (hib : instBounds σ.inst) :
-    ⊢ efld r go!"exec" ↦□ e -∗ scanHeld (GF := GF) γ i r lp σ0 -∗
+    ⊢ efld r go!"exec" ↦□ e -∗ scanHeld (GF := GF) γ i r γl lp σ0 -∗
       repRowArr r go!"crtInstance" σ0.crtInstance -∗
       repInsts γ i r σ.inst -∗ repRowArr r go!"ExecedUpTo" σ.execedUpTo -∗ repStore r σ.store -∗
       repFrag γ i σ -∗ pendFrag γ i none -∗ curFrag γ i [] 0 -∗ scanStack e -∗
-      sync.ownMutex lp ∗ instLockInv γ i r := by
+      sync.ownMutex γl lp ∗ instLockInv γ i r := by
   obtain ⟨I, st, eu, rfl⟩ := hrel
   iintro #He Hrest Hcrt Hins Heut Hstore Hfrag Hpend Hcur Hstk
   unfold scanHeld
@@ -119,7 +122,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
   wp_start as ⟨#Hisr, #Hrr, #Hfw, #He, #Her, #Hch, #Hbag⟩
   ihave #Hro := isReplicaFw_ro _ _ _ _ _ _ $$ Hfw
   ihave ⟨#HN, -, -, -, -, -, -, -, -, #HSh, -, -, -, %HLn⟩ := fwRO_fields _ _ _ _ _ $$ Hro
-  ihave #HM := isReplicaFw_lock _ _ _ _ _ _ $$ Hfw
+  ihave ⟨%γM, #HM⟩ := isReplicaFw_lock _ _ _ _ _ _ $$ Hfw
   have hL : L.length = nR := HLn.1
   have hnR5 := nR_ge
   have hnR7 := nR_le
@@ -169,7 +172,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
     · iexists _; iframe Htos; ipureintro; simp [Hl2]
   -- the passes
   rw [isReplica_unseal]; unfold isReplicaDef
-  icases Hisr with ⟨%rr', %L', %p', -, -, -, #Hro', ⟨%lp, #Hlp, #Hlock⟩, #Hinv, -⟩
+  icases Hisr with ⟨%rr', %L', %p', -, -, -, #Hro', ⟨%lp, #Hlp, %γl, #Hlock⟩, #Hinv, -⟩
   ihave HO : ("Hpis" ∷ (∃ l : List w32, pis ↦* l ∗ ⌜l.length = nR⌝) ∗
       "Htos" ∷ (∃ l : List w64, tos ↦* l ∗ ⌜l.length = nR⌝) : IProp GF) $$ [Hpis Htos]
   · iframe
@@ -178,7 +181,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
   wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
   have hi : i < nR := by have := HLn.2; rw [hL] at this; exact this
   iapply fupd_wp
-  imod (scan_unpack γ i r e lp hi) $$ Hinv He Hlocked HL Hlc1
+  imod (scan_unpack γ i r e γl lp hi) $$ Hinv He Hlocked HL Hlc1
     with ⟨%σS, Hrest, Hcrt, Hins, Heut, Hstore, Hfrag, Hpend, Hcur, Hstk, %HokS⟩
   imodintro
   ihave #Hctx : exCtx γ i r e rr L p Rext $$ []
@@ -190,7 +193,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
   -- the scan: rows `q = 0 .. N-1`
   ihave HQ : (∃ (k : Nat) (σ0 σ : RState), "q" ∷ q_ptr ↦ W32 (k : Int) ∗ "%Hk" ∷ ⌜k ≤ nR⌝ ∗
       "Hins" ∷ repInsts γ i r σ.inst ∗ "Heut" ∷ repRowArr r go!"ExecedUpTo" σ.execedUpTo ∗
-      "Hcrt" ∷ repRowArr r go!"crtInstance" σ0.crtInstance ∗ "Hrest" ∷ scanHeld γ i r lp σ0 ∗
+      "Hcrt" ∷ repRowArr r go!"crtInstance" σ0.crtInstance ∗ "Hrest" ∷ scanHeld γ i r γl lp σ0 ∗
       "Hstore" ∷ repStore r σ.store ∗
       "Hstk" ∷ (∃ (s : GoSlice) (xs : List Loc), structFieldRef epaxos.Exec go!"stack" e ↦ s ∗
         s ↦* xs ∗ ownSliceCap Loc s (DFrac.own 1) ∗ ⌜0 < sint.Z s.cap⌝) ∗
@@ -250,7 +253,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
     -- the row's instances `ExecedUpTo[q]+1 ..= crtInstance[q]`
     ihave HJ : (∃ (c : w32) (σ0 σ' : RState), "inst" ∷ inst_ptr ↦ c ∗ "%Hc" ∷ ⌜0 ≤ zz c⌝ ∗
         "Hins" ∷ repInsts γ i r σ'.inst ∗ "Heut" ∷ eut ↦* (List.range nR).map σ'.execedUpTo ∗
-        "Hcrt" ∷ crt ↦* (List.range nR).map σ0.crtInstance ∗ "Hrest" ∷ scanHeld γ i r lp σ0 ∗
+        "Hcrt" ∷ crt ↦* (List.range nR).map σ0.crtInstance ∗ "Hrest" ∷ scanHeld γ i r γl lp σ0 ∗
         "Hstore" ∷ repStore r σ'.store ∗
         "Hstk" ∷ (∃ (s : GoSlice) (xs : List Loc), structFieldRef epaxos.Exec go!"stack" e ↦ s ∗
           s ↦* xs ∗ ownSliceCap Loc s (DFrac.own 1) ∗ ⌜0 < sint.Z s.cap⌝) ∗
@@ -914,7 +917,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
                 ihave Heut : repRowArr r go!"ExecedUpTo" (σ'').execedUpTo $$ [Heut]
                 · unfold repRowArr; iexists eut; iframe Heutf Heut
                 -- fix E1-opt1 (E1-opt2: no Gosched): release the lock between roots and take it again
-                ihave ⟨Hlocked, HR⟩ := scan_pack γ i r e lp σ0 (σ'') (Hrel2) (hib'') $$ He Hrest Hcrt Hins Heut Hstore
+                ihave ⟨Hlocked, HR⟩ := scan_pack γ i r e γl lp σ0 (σ'') (Hrel2) (hib'') $$ He Hrest Hcrt Hins Heut Hstore
                   Hfrag Hpend Hcur Hstk
                 wp_apply (lc := 1) sync.Mutex.wp_Unlock $$ [$Hlock $Hlocked HR]
                 · inext; iexact HR
@@ -922,7 +925,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
                 -- the loop's post statement (`inst++`) is a WP: open the invariant there
                 iapply wp_for_post_do
                 iapply fupd_wp
-                imod (scan_unpack γ i r e lp hi) $$ Hinv He Hlocked HL Hlc1
+                imod (scan_unpack γ i r e γl lp hi) $$ Hinv He Hlocked HL Hlc1
                   with ⟨%σ1, Hrest, Hcrt, Hins, Heut, Hstore, Hfrag, Hpend, Hcur, Hstk, %Hok1⟩
                 imodintro
                 unfold repRowArr
@@ -971,7 +974,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
                   -- fix E1-opt1 (E1-opt2: no Gosched): release the lock between roots and take it again
                   rw [show σ''.inst = (execBump σ'' k).inst from rfl,
                     show σ''.store = (execBump σ'' k).store from rfl]
-                  ihave ⟨Hlocked, HR⟩ := scan_pack γ i r e lp σ0 (execBump σ'' k) (Hrel2.bump k) (hib'') $$ He Hrest Hcrt Hins Heut Hstore
+                  ihave ⟨Hlocked, HR⟩ := scan_pack γ i r e γl lp σ0 (execBump σ'' k) (Hrel2.bump k) (hib'') $$ He Hrest Hcrt Hins Heut Hstore
                     Hfrag Hpend Hcur Hstk
                   wp_apply (lc := 1) sync.Mutex.wp_Unlock $$ [$Hlock $Hlocked HR]
                   · inext; iexact HR
@@ -979,7 +982,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
                   -- the loop's post statement (`inst++`) is a WP: open the invariant there
                   iapply wp_for_post_do
                   iapply fupd_wp
-                  imod (scan_unpack γ i r e lp hi) $$ Hinv He Hlocked HL Hlc1
+                  imod (scan_unpack γ i r e γl lp hi) $$ Hinv He Hlocked HL Hlc1
                     with ⟨%σ1, Hrest, Hcrt, Hins, Heut, Hstore, Hfrag, Hpend, Hcur, Hstk, %Hok1⟩
                   imodintro
                   unfold repRowArr
@@ -1003,7 +1006,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
                   ihave Heut : repRowArr r go!"ExecedUpTo" (σ'').execedUpTo $$ [Heut]
                   · unfold repRowArr; iexists eut; iframe Heutf Heut
                   -- fix E1-opt1 (E1-opt2: no Gosched): release the lock between roots and take it again
-                  ihave ⟨Hlocked, HR⟩ := scan_pack γ i r e lp σ0 (σ'') (Hrel2) (hib'') $$ He Hrest Hcrt Hins Heut Hstore
+                  ihave ⟨Hlocked, HR⟩ := scan_pack γ i r e γl lp σ0 (σ'') (Hrel2) (hib'') $$ He Hrest Hcrt Hins Heut Hstore
                     Hfrag Hpend Hcur Hstk
                   wp_apply (lc := 1) sync.Mutex.wp_Unlock $$ [$Hlock $Hlocked HR]
                   · inext; iexact HR
@@ -1011,7 +1014,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
                   -- the loop's post statement (`inst++`) is a WP: open the invariant there
                   iapply wp_for_post_do
                   iapply fupd_wp
-                  imod (scan_unpack γ i r e lp hi) $$ Hinv He Hlocked HL Hlc1
+                  imod (scan_unpack γ i r e γl lp hi) $$ Hinv He Hlocked HL Hlc1
                     with ⟨%σ1, Hrest, Hcrt, Hins, Heut, Hstore, Hfrag, Hpend, Hcur, Hstk, %Hok1⟩
                   imodintro
                   unfold repRowArr
@@ -1049,7 +1052,7 @@ theorem wp_executeCommands (hEx : state.Command.Execute.spec (GF := GF))
       ipureintro; exact ⟨Hrel, Hok, Hib⟩
   · -- the scan is over: unlock
     obtain ⟨Hrel, Hok, Hib⟩ := Hσ
-    ihave ⟨Hlocked, HR⟩ := scan_pack γ i r e lp σ0 σ Hrel Hib $$ He Hrest Hcrt Hins Heut Hstore
+    ihave ⟨Hlocked, HR⟩ := scan_pack γ i r e γl lp σ0 σ Hrel Hib $$ He Hrest Hcrt Hins Heut Hstore
       Hfrag Hpend Hcur Hstk
     wp_apply sync.Mutex.wp_Unlock $$ [$Hlock $Hlocked HR]
     · inext; iexact HR

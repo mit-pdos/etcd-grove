@@ -250,8 +250,8 @@ goroutines start before the wait group's last `Add`, whose adder the `Once` then
         (interface.mkOk k8s_io.utils.clock.RealClock.ty #ck : GoInterface)) ∗
     (∃ f : GoFunc, structFieldRef k8s_io.apiserver.pkg.storage.etcd3.compactor go!"onClose" c ↦□ f ∗
       closeOk f) ∗
-    sync.isMutex (structFieldRef k8s_io.apiserver.pkg.storage.etcd3.compactor go!"mux" c)
-      (compactorLockInv c γk recorded γc) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef k8s_io.apiserver.pkg.storage.etcd3.compactor go!"mux" c)
+      (compactorLockInv c γk recorded γc)) ∗
     ∃ (sc : GoChan) (γs : ChanNames), compactorChanOk c sc γs)
 
 instance compactorCore_persistent (c cl : Loc) (γk : KVNames)

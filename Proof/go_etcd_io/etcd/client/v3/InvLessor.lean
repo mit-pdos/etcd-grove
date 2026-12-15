@@ -240,7 +240,7 @@ def lessorAt (l : Loc) (addr : List GoString) : IProp GF :=
     lsF go!"lg" l ↦□ lg ∗ zapLoggerOk lg ∗
     lsF go!"firstKeepAliveTimeout" l ↦□ d ∗
     lessorRemoteAt l addr ∗
-    sync.isMutex (lsF go!"mu" l) (lessorInv l γr) ∗
+    (∃ γm, sync.isMutex γm (lsF go!"mu" l) (lessorInv l γr)) ∗
     sync.isOnce (lsF go!"firstKeepAliveOnce" l) (ownBroadcastChan dc γd (iprop(True) : IProp GF) .Pending)
       iprop(True))
 

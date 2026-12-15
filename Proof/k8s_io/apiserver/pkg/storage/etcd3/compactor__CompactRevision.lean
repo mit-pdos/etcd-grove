@@ -50,15 +50,15 @@ theorem compactor.CompactRevision.wp_proof :
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Lock _ (compactorLockInv c γk recorded γc)) $$ [] as ⟨Hlocked, HR⟩
-  · iframe #
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply (sync.Mutex.wp_Lock _ _ (compactorLockInv c γk recorded γc)) $$ [$Hmu] as ⟨Hlocked, HR⟩
   haveI := Hpers
   iunfold compactorLockInv at HR
   icases HR with ⟨%r, Hr, Hauth, #Hok⟩
   (try wp_auto)
   ihave %Hle := monoNatLbOwn_valid γc.lb 1 _ _ $$ Hauth Hlb
   ihave #Hlb' := monoNatLbOwn_get γc.lb 1 _ $$ Hauth
-  wp_apply (sync.Mutex.wp_Unlock _ (compactorLockInv c γk recorded γc)) $$ [Hlocked Hr Hauth]
+  wp_apply (sync.Mutex.wp_Unlock _ _ (compactorLockInv c γk recorded γc)) $$ [Hlocked Hr Hauth]
   · iframe #
     iframe Hlocked
     inext

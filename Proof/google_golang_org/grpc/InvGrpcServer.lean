@@ -519,7 +519,7 @@ def grpcSrvNew (gs : Loc) (ics sics : List GoFunc) (svcs : List GoString)
       (rs : List GrpcSrvReg) (ils : List Loc) (M : GMap GoString Loc),
     structFieldRef google_golang_org.grpc.Server go!"opts" gs ↦ so ∗ srvOptsIs so sh ics sics ∗
     structFieldRef google_golang_org.grpc.Server go!"statsHandler" gs ↦ sh ∗
-    sync.isMutex (structFieldRef google_golang_org.grpc.Server go!"mu" gs) (BI.pure True : IProp GF) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.Server go!"mu" gs) (BI.pure True : IProp GF)) ∗
     structFieldRef google_golang_org.grpc.Server go!"lis" gs ↦ lis ∗
     ownMap lis (DFrac.own 1) (∅ : GMap GoInterface Bool) ∗
     structFieldRef google_golang_org.grpc.Server go!"conns" gs ↦ conns ∗

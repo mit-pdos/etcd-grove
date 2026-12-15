@@ -112,9 +112,9 @@ def swift.descCtxE (γ : sp.Names) (γc γm γl γw γv γe γo γx γxe γxm γ
     github_com.orcaman.concurrent_map.isCMapV dm γdl swift.deliveredR ∗
     inv swift.delivN (swift.delivInv γ N r γdl γx γxp γxm γa γxe γrm str) ∗
     swift.fld rp go!"deliverChan" ↦□ dc ∗ isChanBag γdc dc (fun (_ : swift.CommandId) => iprop(True)) ∗
-    sync.isMutex (swift.fld rp go!"execL") (swift.execLInvE γ γx γxe γxm γxu N r rp) ∗
+    (∃ γm, sync.isMutex γm (swift.fld rp go!"execL") (swift.execLInvE γ γx γxe γxm γxu N r rp)) ∗
     globalAddr swift.ExecHook ↦□ func.nil ∗
-    sync.isMutex (swift.fld rp go!"acceptL") (swift.acceptInv γ r rp γa) ∗
+    (∃ γm, sync.isMutex γm (swift.fld rp go!"acceptL") (swift.acceptInv γ r rp γa)) ∗
     swift.fld rp go!"recheckChan" ↦□ rc ∗ isChanBag γrc rc (fun (_ : swift.CommandId) => iprop(True)) ∗
     swift.anyInv rp ∗
     -- L2 (notes/prove-s2-e.md): the node's claimed ghost, for its protocol steps' resolutions

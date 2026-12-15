@@ -124,7 +124,7 @@ def swift.hdOwnRes (γ0 : sp.Names) (γc γm : GName) (x : swift.RunX) (rp : Loc
     typedPointsto (swift.dfld d go!"propose") dv.propose (DFrac.own (1 : Qp).half) ∗
     typedPointsto (swift.dfld d go!"seq") dv.seq (DFrac.own (1 : Qp).half.half) ∗
     isChanBag γmc dv.msgs (swift.MPi g y γi γsg) ∗
-    sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d) ∗ ⌜dv.c.op ≠ W8 3⌝ ∗
+    (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)) ∗ ⌜dv.c.op ≠ W8 3⌝ ∗
     swift.rowTokO (x.dcK γ0 γc γm rp g (.go j iL γi)) g.ev.b y dv rv ∗
     (⌜rv.2.2.2 = false⌝ ∨ sp.committed (x.dcK γ0 γc γm rp g (.go j iL γi)).γ (x.dcK γ0 γc γm rp g (.go j iL γi)).r g.ev.b (toCmdId y)) ∗
     (swift.rowAcc (x.dcK γ0 γc γm rp g (.go j iL γi)) g.ev.b y dv rv ∗

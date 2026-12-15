@@ -474,7 +474,7 @@ def donecN : Namespace := nroot .@ "schedule.fifo.donec"
 fixed after construction, its condition variable over the mutex, its channels with their
 invariants, its context (done once stopped) and the context's cancel function (not `nil`). -/
 def fifoIs (l : Loc) (γ : SchedNames) (F : FifoNames) : IProp GF :=
-  iprop("#Hmu" ∷ sync.isMutex (fifoMu l) (fifoLockInv l γ F) ∗
+  iprop("*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (fifoMu l) (fifoLockInv l γ F)) ∗
     "#Hres" ∷ fifoResume l ↦□ F.rch ∗
     "#Hdone" ∷ fifoDonec l ↦□ F.dch ∗
     "#Hctx" ∷ fifoCtx l ↦□ (interface.ok F.ctx : GoInterface) ∗

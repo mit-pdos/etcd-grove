@@ -70,6 +70,7 @@ theorem txn.Then.wp_proof (wp_isWrite : Op.isWrite.spec (GF := GF) (hG := hG))
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, -⟩
   rw [hthen]
   wp_auto

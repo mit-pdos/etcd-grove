@@ -30,7 +30,7 @@ variable [sem : go.Semantics]
 the agreed state (at the records `X`), the data's quarter at `D` (with its version; batch 44.3: the page tokens
 are dropped, `wtxEnd` no longer takes them). -/
 def cmExcl (K : BC) (r : TxReg) (X : WX) (D : Data × Nat) : IProp GF :=
-  iprop(sync.ownMutex K.db.[DB, go!"rwlock"] ∗ ghostVar K.B.cls (1 : Qp).half false ∗
+  iprop(sync.ownMutex K.B.rwl K.db.[DB, go!"rwlock"] ∗ ghostVar K.B.cls (1 : Qp).half false ∗
     (∃ c : TxViewC, ghostVar r.n.v 1 (c, TxX.wr X)) ∗ ghostVar K.B.st (1 : Qp).half.half D)
 
 /-- **A mapped writer ready to close.** -/

@@ -46,7 +46,8 @@ theorem Tracer.reportRole.wp_proof (wp_evRole : evRole.spec (GF := GF))
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_Lock rm (roleInv t tc) as ⟨Hown, Hinv⟩
+  icases Hrl with ⟨%γHrl, #Hrl⟩
+  wp_apply wp_Lock _ rm (roleInv t tc) as ⟨Hown, Hinv⟩
   · iexact Hrl
   iunfold roleInv at Hinv
   icases Hinv with ⟨%old, Hlr, HR⟩
@@ -57,7 +58,7 @@ theorem Tracer.reportRole.wp_proof (wp_evRole : evRole.spec (GF := GF))
   · icases Hst with ⟨Hst, -⟩
     imod Hst $$ %Hif.symm with ⟨HR, HQ⟩
     (try wp_auto)
-    wp_apply wp_Unlock rm (roleInv t tc) $$ [Hown Hlr HR]
+    wp_apply wp_Unlock _ rm (roleInv t tc) $$ [Hown Hlr HR]
     · iframe Hrl Hown
       inext
       iunfold roleInv
@@ -74,7 +75,7 @@ theorem Tracer.reportRole.wp_proof (wp_evRole : evRole.spec (GF := GF))
     · iframe Hsink Hp
       iexact Hst
     (try wp_auto)
-    wp_apply wp_Unlock rm (roleInv t tc) $$ [Hown Hlr HR]
+    wp_apply wp_Unlock _ rm (roleInv t tc) $$ [Hown Hlr HR]
     · iframe Hrl Hown
       inext
       iunfold roleInv

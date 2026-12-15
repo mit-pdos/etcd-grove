@@ -141,6 +141,7 @@ theorem swift.Replica.fillNewLeaderAckN.wp_proofN (rp : Loc) (γ : sp.Names) (γ
   wp_apply (wp_map_make1 (K := swift.CommandId) (V := Unit)) as %sm0 Hsm0
   try wp_auto
   -- 1. the execution log, under `execL`
+  icases HexL with ⟨%γHexL, #HexL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HexL] as ⟨Hlocked, HL⟩
   iunfold swift.execLInvE at HL
   icases HL with ⟨%sl, %es, %bX, %X0, %stpX, Hlog, Hsl, Hslcap, HXl, HXe, Hown, #HXlb,

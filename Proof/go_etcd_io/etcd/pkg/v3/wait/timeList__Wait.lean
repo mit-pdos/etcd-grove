@@ -34,6 +34,7 @@ theorem wait.timeList.Wait.wp_proof : wait.timeList.Wait.spec (GF := GF) (hG := 
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold timeListR at HR
   icases HR with ⟨%last, %M, Hlast, HM, #Hlastp, Hchs⟩

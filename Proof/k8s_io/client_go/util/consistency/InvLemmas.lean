@@ -140,7 +140,7 @@ theorem wrote_new_commit (γ : ConsNames) (T : Owner → Qp → IProp GF) {W : G
       □ (∀ r0, ⌜W !! o = some r0⌝ -∗ ∃ s0, isRec γ r0 s0 ∗ ⌜s0.uid ≠ uid⌝) ∗
       structFieldRef ownerRecord go!"ownerUID" r' ↦ uid ∗
       structFieldRef ownerRecord go!"versions" r' ↦□ vm ∗
-      sync.isMutex (structFieldRef ownerRecord go!"versionsLock" r') (recLockInv ⟨o, uid, vm, γv⟩) ∗
+      (∃ γm, sync.isMutex γm (structFieldRef ownerRecord go!"versionsLock" r') (recLockInv ⟨o, uid, vm, γv⟩)) ∗
       ghostVar γv (1 : Qp).half (∅ : Vs) ∗
       T o q ∗ auWrote γ o uid gr rv K ⊢
       |={⊤}=> ghostVar γ.W (1 : Qp).half (<[o := r']> W) ∗ K ∗ isRec γ r' ⟨o, uid, vm, γv⟩ ∗

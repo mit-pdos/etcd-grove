@@ -106,8 +106,8 @@ def recLockInv (γt : GName) (r : Loc) : IProp GF :=
 /-- The recorder at `r`, logging the trace `γt`. -/
 def isSyncRecorder (γt : GName) (r : Loc) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.tracecheck ∗
-    sync.isMutex (r.[github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.SyncRecorder, go!"mu"])
-      (recLockInv γt r))
+    (∃ γm, sync.isMutex γm (r.[github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.SyncRecorder, go!"mu"])
+      (recLockInv γt r)))
 
 instance isSyncRecorder_persistent (γt : GName) (r : Loc) :
     Persistent (isSyncRecorder (GF := GF) γt r) := by

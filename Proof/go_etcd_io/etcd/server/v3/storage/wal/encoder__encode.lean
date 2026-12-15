@@ -80,8 +80,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE
   · exact absurd Hif Htnn
   iunfold encEnv at Henv
   icases Henv with ⟨#Hproto, #Hbin, #Hsync, #Htime, #Hmet⟩
-  wp_apply wp_Lock $$ [] as ⟨Hown, -⟩
-  · iexact Hmu
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply wp_Lock $$ [$Hmu] as ⟨Hown, -⟩
   try wp_auto
   iunfold ownDecCrc at Hdig
   icases Hdig with ⟨%l, %tab, %Hh, Hl, #Htab, #Hc32⟩

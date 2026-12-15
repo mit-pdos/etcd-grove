@@ -47,7 +47,7 @@ theorem Replica.contents.wp_proof : Replica.contents.spec (GF := GF) (hG := hG) 
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iNamed HL
   iNamed Hrep
   try wp_auto
@@ -80,7 +80,7 @@ theorem Replica.contents.wp_proof : Replica.contents.spec (GF := GF) (hG := hG) 
   iintro HP HK
   iNamed HP
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked HmW HW Hwaiters HmR HRd Hreads HmA HA Hcs Hidx
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked HmW HW Hwaiters HmR HRd Hreads HmA HA Hcs Hidx
     HmK HK]
   · inext
     unfold lockInv

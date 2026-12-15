@@ -215,7 +215,7 @@ def liveRs : List (DecFile GF) → Nat → List (List w8)
 def ownDecoder (d : Loc) (IoE : GoInterface → Prop) (eof : GoInterface) (fs : List (DecFile GF))
     (off : Nat) (c : w32) (live : Bool) : IProp GF :=
   iprop(∃ (sl : GoSlice) (fbrs : List Loc) (h : GoInterface) (rs : List (List w8)),
-    sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.decoder go!"mu" d) (BI.pure True : IProp GF) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.decoder go!"mu" d) (BI.pure True : IProp GF)) ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.decoder go!"brs" d ↦ sl ∗
     sl ↦*□ fbrs ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.decoder go!"lastValidOff" d ↦ W64 off ∗

@@ -182,7 +182,7 @@ only state is the kernel's), so the lock invariant is `True`. The package initia
 installs `&lockedRand{}` (a zero `Mutex`), which is exactly what `init_Mutex` turns
 into `isMutex … True`. -/
 def isLockedRand (lr : Loc) : IProp GF :=
-  iprop("#Hmu" ∷ sync.isMutex (lr.[lockedRand, go!"mu"]) iprop(True))
+  iprop("*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (lr.[lockedRand, go!"mu"]) iprop(True)))
 
 instance isLockedRand_persistent (lr : Loc) : Persistent (isLockedRand (GF := GF) lr) := by
   unfold isLockedRand; infer_instance
@@ -315,8 +315,8 @@ def isInitialized : IProp GF :=
     -- which `SetLogger` writes and `getLogger` reads under it (until then the initializer dropped
     -- both, and the server took `SetLogger`'s triple as a premise, `rnSetLoggerOk`, false in the
     -- model: nothing owned the globals)
-    "#HloggerMu" ∷ sync.isMutex (globalAddr raftLoggerMu)
-      iprop(∃ l : GoInterface, (globalAddr raftLogger ↦ l : IProp GF)))
+    "*" ∷ (∃ γHloggerMu, "#HloggerMu" ∷ sync.isMutex γHloggerMu (globalAddr raftLoggerMu)
+      iprop(∃ l : GoInterface, (globalAddr raftLogger ↦ l : IProp GF))))
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.raft.v3 :=
   define_is_pkg_init isInitialized

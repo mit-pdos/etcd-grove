@@ -287,6 +287,7 @@ theorem swift.Replica.deliver.wp_proofE (str : swift.CommandId → GoString)
         have hv' : (BitVec.srem bw (W32 (N : Int))).toInt = bw.toInt % (N : Int) := hv
         rw [hv', Int.toNat_emod Hbw.2 (by omega)]
         simp
+  icases HexL with ⟨%γHexL, #HexL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HexL] as ⟨Hlocked, HR⟩
   iunfold swift.execLInvE at HR
   icases HR with ⟨%sl, %es, %bX, %X, %stpX, Hlog, Hsl, Hslcap, HXl, HXe, Hown, #HXlb,
@@ -624,6 +625,7 @@ theorem swift.Replica.deliver.wp_proofE (str : swift.CommandId → GoString)
       iframe Hcis0 HfW
     ipureintro
     exact ⟨by simp [HXp.1], hdb, hnodup⟩
+  icases HsL with ⟨%γHsL, #HsL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HsL] as ⟨HsLk, HS⟩
   iunfold swift.succInv at HS
   icases HS with ⟨%ssl, %sl0, Hsucc, Hssl, Hsslcap⟩

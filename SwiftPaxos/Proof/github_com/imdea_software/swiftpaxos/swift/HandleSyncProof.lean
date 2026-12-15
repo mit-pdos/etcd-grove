@@ -513,6 +513,7 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
     · have h1 : w.1 ≠ b' := fun h => by have := hcont.2 h; rw [hn] at this; cases this
       omega
   have hbc2 : bc.2 < b' := by rw [Hagree]; exact hcb
+  icases HexL with ⟨%γHexL, #HexL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HexL] as ⟨Hxlk, HX⟩
   iunfold swift.execLInvE at HX
   icases HX with ⟨%xsl, %xes, %bX, %X, %stpX2, Hxlog, -, -, Hgx, Hgxe, -, -, -, -, -⟩
@@ -528,6 +529,7 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
   wp_apply sync.Mutex.wp_Unlock $$ [$HexL $Hxlk $HX]
   try wp_auto
   -- `routineCount = 0` under `cntL`
+  icases HcntL2 with ⟨%γHcntL2, #HcntL2⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HcntL2] as ⟨Hclk, HC⟩
   iunfold swift.cntLInvR at HC
   icases HC with ⟨%sq, %rc0, %T0, Hsq, Hrc0, HcG⟩
@@ -560,6 +562,7 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
   · iframe
   try wp_auto
   -- `ballot := msg.Ballot` under `ballotL` (its quarter, the run loop's quarter, the epoch's half)
+  icases HbaL with ⟨%γHbaL, #HbaL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HbaL] as ⟨Hblk, HB⟩
   iunfold swift.ballotLInv at HB
   icases HB with ⟨%bq, HBq, -⟩
@@ -633,6 +636,7 @@ theorem swift.Replica.handleSync.wp_proofR (EpR EpH : GMap swift.CommandId Loc �
   iintro ⟨Hw, Htok, #Hlocs, #Haccs, Hrows, Hcgr⟩
   try wp_auto
   -- under `acceptL`: `accepted` the `MSync`'s commands, `waiting` empty; removal mode ends
+  icases HacL with ⟨%γHacL, #HacL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HacL] as ⟨Halk, HA⟩
   iunfold swift.acceptInv at HA
   icases HA with ⟨%am, %wm, %A, %W, %bA, Haf, -, Hwf, -, -, Ha, -, Hrk⟩

@@ -378,6 +378,7 @@ theorem v3rpc.newStreamInterceptor.wp_proof
           iPkgInit
         subst Hsi
         iunfold v3rpc.streamsMapIs at Hsm
+        icases Hsm with ⟨%γHsm, #Hsm⟩
         wp_apply sync.Mutex.wp_Lock $$ [$Hsm] as ⟨Hlocked, HR⟩
         iunfold v3rpc.streamsMapInv at HR
         icases HR with ⟨%mp, %m', Hf, Hmp, Hkeys⟩

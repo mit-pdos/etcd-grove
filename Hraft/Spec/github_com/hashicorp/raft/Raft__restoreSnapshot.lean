@@ -46,7 +46,7 @@ abbrev github_com.hashicorp.raft.Raft.restoreSnapshot.spec : Prop :=
      srvDurInvRaw γ rc i ∗ bootV rc A lat ∗
      ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗ srvVP rc s tp dp ∗
      appliedCell r rc ∗ (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, dp = some d⌝) ∗
-     sync.isMutex (r.[Raft, go!"raftState"].[raftState, go!"lastLock"]) (lastLockInv r γ rc i) ∗
+     (∃ γm, sync.isMutex γm (r.[Raft, go!"raftState"].[raftState, go!"lastLock"]) (lastLockInv r γ rc i)) ∗
      dghostVar rc.names.llb (DFrac.own (1 : Qp).half) (some (li, lt, W64 0, W64 0)) ∗
      r.[Raft, go!"configurations"] ↦ configurations.mk c0 i0 l0 li0 ∗
      sync.atomic.ownPointer (T' := Configuration) (r.[Raft, go!"latestConfiguration"]) (DFrac.own 1) p0 ∗

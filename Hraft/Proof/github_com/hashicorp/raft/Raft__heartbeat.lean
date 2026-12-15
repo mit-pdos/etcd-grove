@@ -156,6 +156,7 @@ theorem github_com.hashicorp.raft.Raft.heartbeat.wp_proof
   wp_apply (sync.RWMutex.wp_RUnlock _ _) $$ [$Hrl $HP] as Hown
   imod qpool.giveBack peerLockN γpl _ ⊤ (by solve_ndisj) tid $$ [$Hplp $Hloan $Hown] with Htok
   -- the pending verify futures: those registered before this heartbeat is sent
+  icases Hnl with ⟨%γHnl, #Hnl⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hnl] as ⟨Hlocked, Hinv⟩
   iunfold notifyInv at Hinv
   icases Hinv with ⟨%m, %M, Hn, Hm, HM⟩

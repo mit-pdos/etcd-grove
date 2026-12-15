@@ -38,11 +38,11 @@ theorem Sink.Begin.wp_proof (wp_emit : Sink.emit.spec (GF := GF))
   wp_start as ⟨#Hs, Hev, Hstep⟩
   ihave #Hs' := Hs
   iunfold isTraceSink at Hs'
-  icases Hs' with ⟨%mu, %x, #Hmu, -, -, -, -, -, #Hlk⟩
+  icases Hs' with ⟨%mu, %x, #Hmu, -, -, -, -, -, %γm, #Hlk⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   try wp_auto
-  wp_apply wp_Lock mu (sinkInv s sc) as ⟨Hown, Hinv⟩
+  wp_apply wp_Lock γm mu (sinkInv s sc) as ⟨Hown, Hinv⟩
   · iexact Hlk
   iunfold sinkInv at Hinv
   icases Hinv with ⟨%r, Hseq, %hr, HR⟩
@@ -57,8 +57,8 @@ theorem Sink.Begin.wp_proof (wp_emit : Sink.emit.spec (GF := GF))
   iexists r + 1
   iframe Hev HQ
   iunfold sinkHeld
-  iexists mu
-  iframe Hmu Hown
+  iexists mu, γm
+  iframe Hmu Hlk Hown
   isplitl [Hseq]
   · rw [show ((r + 1 : Nat) : Int) = (r : Int) + 1 by omega]; iexact Hseq
   ipureintro; exact hr1

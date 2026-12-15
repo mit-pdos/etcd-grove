@@ -81,7 +81,7 @@ def sysOk (s : Loc) (dv : Deployment) (conf : Conf) : IProp GF :=
     structFieldRef Conf go!"Late" (structFieldRef Sys go!"conf" s) ↦□ conf.Late' ∗
     structFieldRef Conf go!"ReadTail" (structFieldRef Sys go!"conf" s) ↦□ conf.ReadTail' ∗
     ⌜confOk craq_dist.DeployCfg.cfgD.nn conf⌝ ∗
-    sync.isMutex (structFieldRef Sys go!"mu" s) (endedInv s))
+    (∃ γm, sync.isMutex γm (structFieldRef Sys go!"mu" s) (endedInv s)))
 
 instance sysOk_persistent (s : Loc) (dv : Deployment) (conf : Conf) :
     Persistent (sysOk (hG := hG) s dv conf) := by
@@ -95,6 +95,7 @@ theorem wp_Sys_end (s : Loc) (dv : Deployment) (conf : Conf) :
   unfold sysOk
   icases Hs with ⟨-, -, -, -, -, %Hok, #Hmu⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hi⟩
   unfold endedInv
   icases Hi with ⟨%n, Hn⟩
@@ -403,6 +404,7 @@ theorem wp_Sys_remove [LogSpecs GF]
         "After" ∷ r_ptr.[removal, go!"After"] ↦ e.After' : IProp GF) $$ [Client Node After]
     · iframe
     wp_for HJ
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hi⟩
     unfold endedInv
     icases Hi with ⟨%n, Hn⟩

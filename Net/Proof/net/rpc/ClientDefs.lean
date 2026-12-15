@@ -261,8 +261,8 @@ def clientAt (c : Loc) (W : RpcWorld GF) (a : GoString) (γ : ClientNames) (cc t
     net.connAt (GF := GF) t cn false a la ra ∗ connIs (Gg := hG.goose_globalGS) cn ∗
     isRpcConn (Gg := hG.goose_globalGS) W a cn γ.conn ∗
     sentLb (Gg := hG.goose_globalGS) cn true (W.hsAns a) ∗ cliEnv ∗
-    sync.isMutex (structFieldRef net.rpc.Client go!"reqMutex" c) (sendInv γ c cc cn W a) ∗
-    sync.isMutex (structFieldRef net.rpc.Client go!"mutex" c) (muInv γ c))
+    (∃ γm, sync.isMutex γm (structFieldRef net.rpc.Client go!"reqMutex" c) (sendInv γ c cc cn W a)) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef net.rpc.Client go!"mutex" c) (muInv γ c)))
 
 /-- `c` is an rpc client of address `a` in world `W`, with names `γ` (persistent). -/
 def isClientN (c : Loc) (W : RpcWorld GF) (a : GoString) (γ : ClientNames) : IProp GF :=

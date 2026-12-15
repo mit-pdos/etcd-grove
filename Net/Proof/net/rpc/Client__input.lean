@@ -316,7 +316,8 @@ theorem Client.input.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := 
   icases Hres with (⟨%seq, %sm, %e, ⟨%Hnil, %Hgot, %Hlen⟩, Hr⟩ | ⟨%Hne, Hr, #HE⟩)
   · subst Hnil Hgot
     wp_auto_lc 4
-    wp_apply wp_Lock _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
+    icases Hmu with ⟨%γHmu, #Hmu⟩
+    wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
     iunfold muInv at Hinv
     icases Hinv with ⟨%sq, %n, %mp, %m, %sd, %cls, %NM, Hseq, Hpend, Hmp, Hsd, Hcls, Hsq, Hr,
       %Hb, Hdown, Hnm, %HNM, Hrest⟩
@@ -331,7 +332,7 @@ theorem Client.input.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := 
     cases hlk : m.lookup seq with
     | none =>
       rw [GMap.delete_notin _ _ hlk]
-      wp_apply wp_Unlock _ (muInv γ c) $$ [$Hsync $Hmu $Hown Hseq Hpend Hmp Hsd Hcls Hsq Hr
+      wp_apply wp_Unlock _ _ (muInv γ c) $$ [$Hsync $Hmu $Hown Hseq Hpend Hmp Hsd Hcls Hsq Hr
           Hdown Hnm Hrest]
       · iunfold muInv
         iexists sq, n, mp, m, false, cls, NM
@@ -411,7 +412,7 @@ theorem Client.input.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := 
     | some pc =>
       icases (BigSepM.bigSepM_delete (Φ := fun s pc => callRes (hG := hG) γ.conn s pc)
         (by rw [gmap_get?_eq]; exact hlk)).1 $$ Hrest with ⟨Hcr, Hrest⟩
-      wp_apply wp_Unlock _ (muInv γ c) $$ [$Hsync $Hmu $Hown Hseq Hpend Hmp Hsd Hcls Hsq Hr
+      wp_apply wp_Unlock _ _ (muInv γ c) $$ [$Hsync $Hmu $Hown Hseq Hpend Hmp Hsd Hcls Hsq Hr
           Hdown Hnm Hrest]
       · iunfold muInv
         iexists sq, n, mp, _, false, cls, NM
@@ -707,11 +708,13 @@ theorem Client.input.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := 
     icases HEOF with ⟨%x0, #Hx0, -⟩
     icombine Heof Hx0 gives %Heq0
     subst Heq0
-    wp_apply wp_Lock _ _ $$ [$Hsync $Hsmu] as ⟨Hsown, Hsinv⟩
+    icases Hsmu with ⟨%γHsmu, #Hsmu⟩
+    wp_apply wp_Lock _ _ _ $$ [$Hsync $Hsmu] as ⟨Hsown, Hsinv⟩
     iunfold sendInv at Hsinv
     icases Hsinv with ⟨%rq, %w0, %L, %Wd, %n1, Hreq, Hwerr, Hsend, Hreqs, Hsq1, ⟨%sd1, Hd1⟩,
       #Hw0e, %Hs⟩
-    wp_apply wp_Lock _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
+    icases Hmu with ⟨%γHmu, #Hmu⟩
+    wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
     iunfold muInv at Hinv
     icases Hinv with ⟨%sq, %n, %mp, %m, %sd, %cls, %NM, Hseq, Hpend, Hmp, Hsd, Hcls, Hsq, Hr,
       %Hb, Hdown, Hnm, %HNM, Hrest⟩
@@ -821,7 +824,7 @@ theorem Client.input.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := 
         ipureintro; exact hstep
       iintro - Hmp
       wp_auto
-      wp_apply wp_Unlock _ (muInv γ c) $$ [$Hsync $Hmu $Hown Hseq Hpend Hmp Hsd Hcls Hsq Hr Hdown Hnm]
+      wp_apply wp_Unlock _ _ (muInv γ c) $$ [$Hsync $Hmu $Hown Hseq Hpend Hmp Hsd Hcls Hsq Hr Hdown Hnm]
       · iunfold muInv
         iexists sq, n, mp, m, true, _, NM
         iframe Hseq Hpend Hmp Hsd Hcls Hsq Hr Hdown Hnm
@@ -831,7 +834,7 @@ theorem Client.input.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := 
         · ipureintro; exact HNM
         simp only [↓reduceIte]
         itrivial
-      wp_apply wp_Unlock _ (sendInv γ c cc cn W a) $$ [$Hsync $Hsmu $Hsown Hreq Hwerr Hsend Hreqs Hsq1
+      wp_apply wp_Unlock _ _ (sendInv γ c cc cn W a) $$ [$Hsync $Hsmu $Hsown Hreq Hwerr Hsend Hreqs Hsq1
           Hd1]
       · iunfold sendInv
         iexists rq, w0, L, Wd, n1

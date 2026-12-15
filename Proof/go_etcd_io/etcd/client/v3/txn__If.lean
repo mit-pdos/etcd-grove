@@ -39,6 +39,7 @@ theorem txn.If.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, -⟩
   rw [hif]
   wp_auto

@@ -33,7 +33,8 @@ theorem WitnessStore.GetWitnessState.wp_proof :
   iunfold isWStore at Hw'
   icases Hw' with ⟨#Hmu, -⟩
   wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold wStoreLock at HR
   icases HR with ⟨%p0, %σ0, Hst, #Hp0, HP⟩
   ihave Hsh' := Hsh $$ %σ0 HP

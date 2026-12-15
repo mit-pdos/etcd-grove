@@ -69,7 +69,7 @@ theorem replica.Replica.waitForPeerConnections.spec_holds (hSC : replica.Replica
   intro γ r id L p Rext done γc
   wp_start as ⟨#Hrun, Hlis, Hwf, #Hdone⟩
   ihave ⟨%eof, %ed, #Heof, #Hed⟩ := replica_net_errs $$ Hpkg
-  ihave #Hrun' : fwRO γ r id L p ∗ sync.isMutex (fld r go!"M") (fwLockInv γ id L p Rext) $$ [Hrun]
+  ihave #Hrun' : fwRO γ r id L p ∗ (∃ γm, sync.isMutex γm (fld r go!"M") (fwLockInv γ id L p Rext)) $$ [Hrun]
   · unfold fwRun0; iexact Hrun
   icases Hrun' with ⟨#Hro, #Hmu⟩
   ihave #Hro' := fwRO_def $$ Hro

@@ -35,7 +35,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.Orch.spec : Prop :=
     (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment),
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-        sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset ∗
+        (∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF))) ∗ net.rpc.codecUnset ∗
         hraft_dist.deployRepr dv K.D ∗ orchShare K γp }}
       (App (Val (@! Orch)) (Val #dv))
     {{ RET #(); True }}

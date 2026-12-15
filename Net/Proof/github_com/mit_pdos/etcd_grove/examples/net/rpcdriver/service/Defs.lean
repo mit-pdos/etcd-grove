@@ -53,7 +53,7 @@ def svcInv (γid : GName) (s : Loc) : IProp GF :=
 /-- The service `s` (persistent; see the file header). -/
 def isSvc (γid : GName) (s : Loc) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.net.rpcdriver.service ∗
-    sync.isMutex (muAddr s) (svcInv γid s))
+    (∃ γm, sync.isMutex γm (muAddr s) (svcInv γid s)))
 
 instance isSvc_persistent (γid : GName) (s : Loc) : Persistent (isSvc (GF := GF) γid s) := by
   unfold isSvc; infer_instance

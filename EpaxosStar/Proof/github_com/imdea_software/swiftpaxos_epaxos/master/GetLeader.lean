@@ -36,6 +36,7 @@ theorem masterGetLeader.wp_proof (γ : EpNames) : masterGetLeader.spec (GF := GF
   icases Hm with ⟨#Hpkg, %mu, %cfg, %logger, %ic, %c, #Hlock, #Hmu, #Hic, #Hcond, #HN, #Hcfgf, #Hcfg, %Hld, #Hlogf, #Hlog⟩
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   unfold masterLockInv
   icases Hinv with ⟨%ks, %nl, %al, %pl, %ldsl, %alsl, %latsl, %ld, %alv, %lat, %fi, %Hks, Hlists, #Hldf, Hld, #Half, Halv, #Hlatf, Hlat, Hfi⟩

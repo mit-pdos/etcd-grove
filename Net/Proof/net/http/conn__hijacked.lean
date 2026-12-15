@@ -26,6 +26,7 @@ theorem conn.hijacked.wp_proof : conn.hijacked.spec (GF := GF) (hG := hG) := by
   wp_start as ⟨#Hmu, Hγ⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hown, Hinv⟩
   iunfold connMuInv at Hinv
   icases Hinv with ⟨%b', Hhj, Hγ2⟩

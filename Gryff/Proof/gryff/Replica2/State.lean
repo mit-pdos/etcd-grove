@@ -1000,9 +1000,9 @@ channels of `replicaChans` (the listeners' dispatch); `delayRPC` empty (no delay
     _gR.[src.genericsmr.Replica, go!"clientIdMapsLock"] ↦□ mu ∗
     _gR.[src.genericsmr.Replica, go!"clientWriters"] ↦□ cwm ∗
     _gR.[src.genericsmr.Replica, go!"clientReaders"] ↦□ crm ∗
-    sync.isMutex mu iprop(∃ (RM WM : GMap w32 Loc), crm ↦$ RM ∗ cwm ↦$ WM ∗
+    (∃ γm, sync.isMutex γm mu iprop(∃ (RM WM : GMap w32 Loc), crm ↦$ RM ∗ cwm ↦$ WM ∗
       ghostMapAuth _ρ.writers (1 : Qp).half WM ∗
-      [∗map] hs ↦ _w ∈ WM, ∃ c : Nat, clientConnAt _γ hs c ∗ placedConn _γ c) ∗
+      [∗map] hs ↦ _w ∈ WM, ∃ c : Nat, clientConnAt _γ hs c ∗ placedConn _γ c)) ∗
     inv netN.escrowN iprop(∃ WM : GMap w32 Loc, ghostMapAuth _ρ.writers (1 : Qp).half WM ∗
       [∗map] hs ↦ w ∈ WM, netN.clientWriterB _γ hs w ∨
         ghostMapElem (escrowName _ρ) hs (DFrac.own 1) w) ∗
@@ -1038,7 +1038,7 @@ the lock invariant, the two channels it sends to, the invariants. -/
     gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
     gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 model.nR ∗
     gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
-    sync.isMutex mtx (replicaLockInv γ ρ k r p) ∗
+    (∃ γm, sync.isMutex γm mtx (replicaLockInv γ ρ k r p)) ∗
     bagAt (t := go.GoType.PointerType src.gryff.ExecuteOverwrite.ty) ρ src.gryff.EPaxosRMWHandler h
       go!"executeOverwriteChan" "executeOverwrite" (eoChanP γ k) ∗
     bagAt (t := go.GoType.PointerType src.gryff.instanceId.ty) ρ src.gryff.EPaxosRMWHandler h
@@ -1338,7 +1338,7 @@ theorem isExec_open (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r
       gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
       gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 model.nR ∗
       gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
-      sync.isMutex mtx (replicaLockInv γ ρ k r p) ∗
+      (∃ γm, sync.isMutex γm mtx (replicaLockInv γ ρ k r p)) ∗
       bagAt (t := go.GoType.PointerType src.gryff.ExecuteOverwrite.ty) ρ src.gryff.EPaxosRMWHandler h
         go!"executeOverwriteChan" "executeOverwrite" (eoChanP γ k) ∗
       bagAt (t := go.GoType.PointerType src.gryff.instanceId.ty) ρ src.gryff.EPaxosRMWHandler h

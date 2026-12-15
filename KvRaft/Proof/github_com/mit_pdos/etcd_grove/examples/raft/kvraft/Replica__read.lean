@@ -80,7 +80,7 @@ theorem Replica.read.wp_proof
   imod start_handoff ch (fun v => iprop(readAns γ (readCtxB id seq key) v ∗ ⌜(v.length : Int) + 9 < 2 ^ 63⌝)) iprop(True) iprop(False) γc
     $$ Hch Hoc with ⟨%γh, %Hγh, #Hho, Hprod, Hcons⟩
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iNamed HL
   try wp_auto
   wp_apply (wp_map_lookup2 (K := w64) (V := Loc) go.uint64
@@ -90,7 +90,7 @@ theorem Replica.read.wp_proof
     -- a read of the same `seq` waits: no answer
     simp only [Option.isSome_some, _root_.decide_true]
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hrep HmW HW Hwaiters HmR HRd Hreads]
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hrep HmW HW Hwaiters HmR HRd Hreads]
     · inext
       unfold lockInv
       iexists mW, W, mR, Rd
@@ -105,7 +105,7 @@ theorem Replica.read.wp_proof
   wp_apply wp_mapInsert go.uint64 mR Rd seq ch $$ [$HRd] as HRd
   ihave Hreads := reads_drop γ id Rd seq $$ Hreads
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hrep HmW HW Hwaiters HmR HRd Hreads Hprod]
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hrep HmW HW Hwaiters HmR HRd Hreads Hprod]
   · inext
     unfold lockInv
     iexists mW, W, mR, Rd.insert seq ch
@@ -181,7 +181,7 @@ theorem Replica.read.wp_proof
     try wp_auto
     wp_apply Hcancel
     try wp_auto
-    wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+    wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
     iunfold lockInv at HL
     icases HL with ⟨%mW2, %W2, %mR2, %Rd2, HL⟩
     iNamed HL
@@ -194,7 +194,7 @@ theorem Replica.read.wp_proof
         (go.GoType.ChannelType go.ChanDir.sendrecv go.string) $$ [$HRd] as HRd
       ihave Hreads := reads_drop γ id Rd2 seq $$ Hreads
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hrep HmW HW Hwaiters HmR HRd Hreads]
+      wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hrep HmW HW Hwaiters HmR HRd Hreads]
       · inext
         unfold lockInv
         iexists mW2, W2, mR2, GMap.delete seq Rd2
@@ -243,7 +243,7 @@ theorem Replica.read.wp_proof
         simp only [Bool.false_eq_true, ↓reduceIte]
         itrivial
     · try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hrep HmW HW Hwaiters HmR HRd Hreads]
+      wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hrep HmW HW Hwaiters HmR HRd Hreads]
       · inext
         unfold lockInv
         iexists mW2, W2, mR2, Rd2

@@ -592,12 +592,25 @@ FIN_PRE = ['iframe Hown', 'imodintro', 'isplitr', '· ipureintro', '  exact isPa
 SPECIAL['net.http'] = newvars_cfg(dict(
     doc='''Its fact (`httpInit`, `http/Base.lean`): `ErrUseLastResponse` holds its `errors.New` error
 (`errorsNewVar`). Its initializer allocates it, initializes its imports (`time`, `net/textproto`), runs its
-translated initializer (an `errors.New` call, #85 T0, 2026-12-04) and its untranslated `init` functions,
-which the trust-boundary axiom `initFuncsOk` says return.''',
+translated initializer (an `errors.New` call, #85 T0, 2026-12-04) and its two trusted `init` functions,
+whose models are `opaque` bodies, `init.«0».impl` and `init.«1».impl` (`TrustedCode/net/http.lean`), which
+the trust-boundary axioms `init_0_implOk` and `init_1_implOk` say return (etcd-grove#94, 2026-12-15; until
+then names-only, the trust-boundary axiom `initFuncsOk`).''',
     finish=['ipersist HErrUseLastResponse'] + FIN_PRE + [
             'unfold net.http.httpInit EtcdGrove.errorsNewVar',
             'iexists _', 'iframe HErrUseLastResponse', 'iexact MErrUseLastResponse'],
 ), ['ErrUseLastResponse'])
+# (#94, 2026-12-15) its two `init`s trusted, `opaque` bodies pinned by goose's `Assumptions`: the axioms
+# about the bodies, with their witnesses (until then names-only, `initFuncsOk`)
+opaque_initfn_cfg(SPECIAL['net.http'], 'net.http',
+    '`http2.go`: `http2.LocalAddrContextKey = LocalAddrContextKey; http2.NoBody = NoBody`',
+    '''Go runs it at program start, and etcd starts, so it returns without panicking: it stores two
+values in `net/http/internal/http2`'s variables (untranslated).''', x='init.«0»')
+opaque_initfn_cfg(SPECIAL['net.http'], 'net.http',
+    '`servemux121.go`: `if httpmuxgo121.Value() == "1" { use121 = true; httpmuxgo121.IncNonDefault() }`',
+    '''Go runs it at program start, and etcd starts, so it returns without panicking: it reads the
+`httpmuxgo121` GODEBUG setting (`godebugHttpmuxgo121`, `Proof/net/http/Boundary.lean`) and may set the
+names-only `use121` and count a non-default use.''', x='init.«1»')
 
 SPECIAL['net.url'] = dict(
     doc='''Its fact (`urlInit`, `url/PkgInit.lean`): `table` holds `encTableList`, the entries
@@ -726,8 +739,10 @@ SPECIAL['runtime'] = dict(
 which `Version` returns, holds some string, read-only for good. Its initializer runs the trusted
 model of `buildVersion`'s initialization (Perennial's `TrustedCode/runtime.lean`: it allocates the
 variable and stores an arbitrary string, the linker's; Perennial's `runtime.wp_buildVersion_init`,
-whose cell is made persistent here), initializes its imports, and runs its untranslated
-`init` functions, which the trust-boundary axiom `initFuncsOk` says return. Its other 94 initialized
+whose cell is made persistent here), initializes its imports, and runs its nine trusted `init`
+functions, whose models are `opaque` bodies, `init.«k».impl` (Perennial's `TrustedCode/runtime.lean`),
+which the trust-boundary axioms `init_k_implOk` say return (etcd-grove#94, 2026-12-15, Perennial
+`884eceeb2`; until then names-only, the trust-boundary axiom `initFuncsOk`). Its other 94 initialized
 variables are skipped (goose `[[skip]]`, Perennial's `Code/runtime.toml`: the runtime's own tables and
 state, which no translated code reads), so its initializer does not run them. (Until Perennial
 `160fcf12a`, 2026-11-23, its fact was `True` and `buildVersion` untranslated; until 2026-11-27 the
@@ -758,6 +773,38 @@ packages that read `GOOS`/`GOARCH` state them in their own facts from these axio
          '    _root_.Perennial.runtime.GOARCH = #(go!"amd64")', '',
          'end runtime', ''],
 )
+# (#94, 2026-12-15, Perennial 884eceeb2) its nine `init`s trusted in Perennial (`Code/runtime.toml`), `opaque`
+# bodies pinned by goose's `Assumptions`: the axioms about the bodies, with their witnesses, here (Perennial
+# proves no `runtime` initializer; until then names-only, `initFuncsOk`)
+opaque_initfn_cfg(SPECIAL['runtime'], 'runtime',
+    '`arena.go`: checks of the user-arena chunk size against the page and heap-arena sizes (`throw` on a mismatch), then `lockInit(&userArenaState.lock, ...)`',
+    "Go runs it at program start, and etcd starts, so it returns without panicking: the checks compare the runtime's own constants (and `physPageSize`, the kernel's page size, which divides the 8 MiB chunk on linux/amd64), and `lockInit` is empty without the `staticlockranking` experiment.", x='init.«0»')
+opaque_initfn_cfg(SPECIAL['runtime'], 'runtime',
+    '`cpuflags_amd64.go`: `memmoveBits` set from `cpu.X86.HasAVX`, `HasERMS`, `HasFSRM`',
+    'Go runs it at program start, and etcd starts, so it returns without panicking: it reads CPU feature flags and stores to a runtime variable.', x='init.«1»')
+opaque_initfn_cfg(SPECIAL['runtime'], 'runtime',
+    '`mgcstack.go`: `panic` unless `stackWorkBuf` and `stackObjectBuf` fit in a `workbuf`',
+    "Go runs it at program start, and etcd starts, so it returns without panicking: the sizes are the runtime's own types', checked at every start.", x='init.«2»')
+opaque_initfn_cfg(SPECIAL['runtime'], 'runtime',
+    '`mgcwork.go`: `throw` unless `workbufAlloc` is a multiple of `pageSize` and `_WorkbufSize`',
+    "Go runs it at program start, and etcd starts, so it returns without panicking: the operands are the runtime's constants.", x='init.«3»')
+opaque_initfn_cfg(SPECIAL['runtime'], 'runtime',
+    "`mstats.go`: `throw` unless `memstats.heapStats` is 8-byte aligned and `heapStatsDelta`'s size a multiple of 8",
+    "Go runs it at program start, and etcd starts, so it returns without panicking: the layout is the runtime's own, checked at every start.", x='init.«4»')
+opaque_initfn_cfg(SPECIAL['runtime'], 'runtime',
+    '`preempt.go`: `asyncPreemptStack` computed from the frame sizes of `asyncPreempt`, `asyncPreempt2` and `xRegRestore`, `throw` if above `stackNosplit`',
+    "Go runs it at program start, and etcd starts, so it returns without panicking: the frames are the runtime's own functions', fixed at build time.", x='init.«5»')
+opaque_initfn_cfg(SPECIAL['runtime'], 'runtime',
+    "`proc.go`: `internal/runtime/exithook`'s `Gosched`, `Goid` and `Throw` set",
+    'Go runs it at program start, and etcd starts, so it returns without panicking: it stores three function values.', x='init.«6»')
+opaque_initfn_cfg(SPECIAL['runtime'], 'runtime',
+    '`proc.go`: `go forcegchelper()`',
+    'Go runs it at program start, and etcd starts, so it returns without panicking: it starts a goroutine (which parks) and returns.', x='init.«7»')
+opaque_initfn_cfg(SPECIAL['runtime'], 'runtime',
+    '`signal_unix.go`: `throw` unless `len(sigtable) == _NSIG`',
+    "Go runs it at program start, and etcd starts, so it returns without panicking: the table is the runtime's own constant array.", x='init.«8»')
+for _c in SPECIAL['runtime']['opaque_initfn'].values():  # (its TrustedCode is Perennial's)
+    _c['doc'] = _c['doc'].replace('(`TrustedCode/runtime.lean`', "(Perennial's `TrustedCode/runtime.lean`")
 
 # (2026-11-19) `ErrLength` translated (an `errors.New` call; until then `opaqueInitsOk`)
 SPECIAL['encoding.hex'] = dict(
@@ -5264,7 +5311,7 @@ SPECIAL[_Z]['pre'][_i:_i] = [
     '  try wp_auto',
     '  iStructNamed «$r0»',
     '  imod sync.init_Mutex iprop(True) ⊤ («$r0_ptr».[_root_.Perennial.go_uber_org.zap.sinkRegistry, go!"mu"])',
-    '    $$ mu [] with #Hmu',
+    '    $$ mu [] with ⟨%γHmu, #Hmu⟩',
     '  · inext; itrivial',
     '  try wp_auto',
     '  wp_method_call',
@@ -5273,7 +5320,7 @@ SPECIAL[_Z]['pre'][_i:_i] = [
     '  try wp_auto',
     '  wp_apply wp_with_defer as %defer defer',
     '  try wp_auto',
-    '  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, -⟩',
+    '  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, -⟩',
     '  try wp_auto',
     '  wp_apply (EtcdGrove.zap_wp_normalizeScheme_file hTL)',
     '  try wp_auto',
@@ -5281,7 +5328,7 @@ SPECIAL[_Z]['pre'][_i:_i] = [
     '  try wp_auto',
     '  wp_apply (wp_mapInsert (K := GoString) (V := GoFunc) _) $$ Hm as Hm',
     '  try wp_auto',
-    '  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked]',
+    '  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked]',
     '  · itrivial',
     '  try wp_auto',
     '  iapply HΦ',

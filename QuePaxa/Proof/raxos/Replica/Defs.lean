@@ -61,7 +61,7 @@ def isRecorder (γ : QNames) (k : Nat) (re : Loc) : IProp GF :=
     re.[Recorder, go!"clientBatches"] ↦□ cb ∗ isStore γ γs cb ∗
     re.[Recorder, go!"recorderToProxyChan"] ↦□ ch ∗ isChanBag γc ch (decisionP γ) ∗
     re.[Recorder, go!"name"] ↦□ (W64 k) ∗
-    re.[Recorder, go!"instanceMutex"] ↦□ mu ∗ sync.isMutex mu (recInv γ k re) ∗
+    re.[Recorder, go!"instanceMutex"] ↦□ mu ∗ (∃ γm, sync.isMutex γm mu (recInv γ k re)) ∗
     inv consN (consInv γ) ∗ ⌜1 ≤ k ∧ k ≤ nS⌝)
 
 instance decided_persistent' (γ : QNames) (i : Int) (ids : List GoString) :

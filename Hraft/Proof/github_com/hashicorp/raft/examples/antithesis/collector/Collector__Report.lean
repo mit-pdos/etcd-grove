@@ -60,7 +60,8 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
     iframe Ev Hes Hq
     ipureintro; exact Hrel
   wp_auto
-  wp_apply wp_Lock cl.mu (collLockInv P p cl) as ⟨Hown, Hinv⟩
+  icases Hlk with ⟨%γHlk, #Hlk⟩
+  wp_apply wp_Lock _ cl.mu (collLockInv P p cl) as ⟨Hown, Hinv⟩
   · iexact Hlk
   iunfold collLockInv at Hinv
   icases Hinv with ⟨%cs, Hcs, HG, %Hci⟩
@@ -71,7 +72,7 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
   simp only [List.length_map] at Hnl
   try wp_auto
   wp_if_destruct
-  · wp_apply wp_Unlock cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
+  · wp_apply wp_Unlock _ cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
     · iframe Hlk Hown
       inext
       iunfold collLockInv
@@ -89,7 +90,7 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
     iexact Herr
   try wp_auto
   wp_if_destruct
-  · wp_apply wp_Unlock cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
+  · wp_apply wp_Unlock _ cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
     · iframe Hlk Hown
       inext
       iunfold collLockInv
@@ -129,7 +130,7 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
     rw [Nat.sub_add_cancel hN1] at hs
     imod hs $$ HG with ⟨HG, #Hst⟩
     try wp_auto
-    wp_apply wp_Unlock cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
+    wp_apply wp_Unlock _ cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
     · iframe Hlk Hown
       inext
       iunfold collLockInv
@@ -162,7 +163,7 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
       · iframe; iexact Hsent
       imod hd $$ Hpre with ⟨HG, #Htk⟩
       try wp_auto
-      wp_apply wp_Unlock cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
+      wp_apply wp_Unlock _ cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
       · iframe Hlk Hown
         inext
         iunfold collLockInv
@@ -200,7 +201,7 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
           iunfold collectorOwn at Hown2
           icases Hown2 with ⟨Hk, Hw, Hf, Hn, Hchk⟩
           try wp_auto
-          wp_apply wp_Unlock cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
+          wp_apply wp_Unlock _ cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
           · iframe Hlk Hown
             inext
             iunfold collLockInv
@@ -273,7 +274,7 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
             rw [show uint.nat (cs.weight + fitsW ev) = uint.nat cs.weight + ev.weight by word]
             exact CheckLaws.next_within_of step_within gc_within hdone hwithin hNO (by unfold numBound; push_cast; omega) Hc'.1 Hc'.2
           have hlt' : uint.nat (cs.weight + fitsW ev) < 2 ^ 61 := by word
-          wp_apply wp_Unlock cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
+          wp_apply wp_Unlock _ cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
           · iframe Hlk Hown
             inext
             iunfold collLockInv
@@ -298,7 +299,7 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
         · iapply typedPointsto_combine _ _ _ Hnn; simp only [TypedPointsto.typedPointstoDef]; iframe
         ihave Hn := Hn $$ Hel
         rw [list_set_lookup_self _ _ _ hxv]
-        wp_apply wp_Unlock cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
+        wp_apply wp_Unlock _ cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
         · iframe Hlk Hown
           inext
           iunfold collLockInv
@@ -341,7 +342,7 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
         iunfold collectorOwn at Hown2
         icases Hown2 with ⟨Hk, Hw, Hf, Hn, Hchk⟩
         try wp_auto
-        wp_apply wp_Unlock cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
+        wp_apply wp_Unlock _ cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
         · iframe Hlk Hown
           inext
           iunfold collLockInv
@@ -414,7 +415,7 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
           rw [show uint.nat (cs.weight + fitsW ev) = uint.nat cs.weight + ev.weight by word]
           exact CheckLaws.next_within_of step_within gc_within hdone hwithin hNO (by unfold numBound; push_cast; omega) Hc'.1 Hc'.2
         have hlt' : uint.nat (cs.weight + fitsW ev) < 2 ^ 61 := by word
-        wp_apply wp_Unlock cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
+        wp_apply wp_Unlock _ cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
         · iframe Hlk Hown
           inext
           iunfold collLockInv
@@ -437,7 +438,7 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
       · iapply typedPointsto_combine _ _ _ Hnn; simp only [TypedPointsto.typedPointstoDef]; iframe
       ihave Hn := Hn $$ Hel
       rw [list_set_lookup_self _ _ _ hxv]
-      wp_apply wp_Unlock cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
+      wp_apply wp_Unlock _ cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
       · iframe Hlk Hown
         inext
         iunfold collLockInv

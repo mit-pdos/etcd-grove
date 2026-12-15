@@ -36,12 +36,13 @@ theorem github_com.hashicorp.raft.raftState.getLastLog.wp_proof :
     ihave #Hm := isRaft_lastLock r γ rc i $$ His
     wp_method_call; wp_call
     wp_auto
-    wp_apply (sync.Mutex.wp_Lock _ (lastLockInv r γ rc i)) $$ [$Hm] with ⟨Hown, HL⟩
+    icases Hm with ⟨%γHm, #Hm⟩
+    wp_apply (sync.Mutex.wp_Lock _ _ (lastLockInv r γ rc i)) $$ [$Hm] with ⟨Hown, HL⟩
     iunfold lastLockInv at HL
     icases HL with ⟨%x, %y, %si, %st, Hx, Hy, Hsi, Hst, Hg', #Hsnap, Hllb⟩
     ihave %he := ghostVar_agree _ _ _ _ _ $$ Hg Hg'
     wp_auto
-    wp_apply (sync.Mutex.wp_Unlock _ (lastLockInv r γ rc i)) $$ [Hm Hown Hx Hy Hsi Hst Hg' Hllb]
+    wp_apply (sync.Mutex.wp_Unlock _ _ (lastLockInv r γ rc i)) $$ [Hm Hown Hx Hy Hsi Hst Hg' Hllb]
     · iframe #; iframe; inext; iunfold lastLockInv; iexists x, y, si, st; iframe Hx Hy Hsi Hst Hg' Hllb; iexact Hsnap
     iapply HΦ
     iframe
@@ -51,11 +52,12 @@ theorem github_com.hashicorp.raft.raftState.getLastLog.wp_proof :
     ihave #Hm := isRaft_lastLock r γ rc i $$ His
     wp_method_call; wp_call
     wp_auto
-    wp_apply (sync.Mutex.wp_Lock _ (lastLockInv r γ rc i)) $$ [$Hm] with ⟨Hown, HL⟩
+    icases Hm with ⟨%γHm, #Hm⟩
+    wp_apply (sync.Mutex.wp_Lock _ _ (lastLockInv r γ rc i)) $$ [$Hm] with ⟨Hown, HL⟩
     iunfold lastLockInv at HL
     icases HL with ⟨%x, %y, %si, %st, Hx, Hy, Hsi, Hst, Hg', #Hsnap, Hllb⟩
     wp_auto
-    wp_apply (sync.Mutex.wp_Unlock _ (lastLockInv r γ rc i)) $$ [Hm Hown Hx Hy Hsi Hst Hg' Hllb]
+    wp_apply (sync.Mutex.wp_Unlock _ _ (lastLockInv r γ rc i)) $$ [Hm Hown Hx Hy Hsi Hst Hg' Hllb]
     · iframe #; iframe; inext; iunfold lastLockInv; iexists x, y, si, st; iframe Hx Hy Hsi Hst Hg' Hllb; iexact Hsnap
     iapply HΦ
     itrivial

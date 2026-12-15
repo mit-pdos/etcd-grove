@@ -44,6 +44,7 @@ theorem grpc.serverTransport.Close.wp_proof
   iunfold srvTransIs at Ht
   icases Ht with ⟨%dch, %γd, #Hconn, #Hca, #Hcis, -, -, -, #Hdone, -, -, #Hmu, -⟩
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold srvConnLk at HR
   icases HR with ⟨%dr, %cl, %sp, Hdr, Hcl, Hsp, Hγ, Hbc, #Hs⟩

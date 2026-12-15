@@ -204,6 +204,7 @@ theorem wp_epilogue_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat) (γl : 
     iapply step_setDecision $$ Hg HR
   iintro %st -
   wp_auto
+  icases Hsm with ⟨%γHsm, #Hsm⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hsm] as ⟨Hlocked, Hst⟩
   unfold statInv
   icases Hst with ⟨%na, %nb, %nd, %ne, Hna, Hnb, Hnd, Hne⟩

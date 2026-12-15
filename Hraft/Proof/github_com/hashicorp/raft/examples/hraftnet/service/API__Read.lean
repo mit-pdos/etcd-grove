@@ -114,6 +114,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.API.Read.wp_proof
     ihave #Htc := isRaft_termCell $$ Hisr
     ihave #HdurI := isRaft_durInv $$ Hisr
     wp_apply (wp_CurrentTerm.2 r γ rc i sc) $$ [$Hraft $Hinv $Hvoter $Htc $HdurI $Hsc] as %t ⟨%s1, #Hs1, %hs1⟩
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply wp_Mutex_Lock $$ [$Hmu] as ⟨Hlocked, Hm⟩
     unfold apiMuInv
     icases Hm with ⟨%t0, Hbi, #Hbf⟩

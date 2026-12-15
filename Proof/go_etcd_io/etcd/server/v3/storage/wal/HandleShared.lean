@@ -46,6 +46,8 @@ structure WalShN where
   γl : GName
   /-- The WAL's incarnation (P6b, `notes/wal-p6b-design.md`): the shared handle's state's `inc`. -/
   inc : Nat
+  /-- The ghost names of the WAL's mutex `w.mu`, whose lock token the invariant holds. -/
+  mu : internal.sync.LockNames
 
 /-- **The states of a handle `Close` takes** (`WAL.Close.spec`, one spec over them; wal-link L1a): the whole
 share of an open WAL (`shared`), a failed `ReadAll`'s handle (`failed`), `Open`'s handle before `ReadAll`
@@ -207,7 +209,7 @@ theorem walHdl_wf (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (di
 def walShInv (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (γ : WalShN) :
     IProp GF :=
   iprop((walHdl (W := W) Sio P Mr w dir γ.inc ∗ ghostVar γ.γl 1 (none : Option Qp)) ∨
-    (sync.ownMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) ∗
+    (sync.ownMutex γ.mu (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) ∗
       ∃ q : Qp, ghostVar γ.γl (1 : Qp).half (some q) ∗ ghostVar γ.γ q true) ∨
     (ghostVar γ.γ 1 true ∗ ∃ v : Option Qp, ghostVar γ.γl 1 v))
 
@@ -216,7 +218,7 @@ lock. -/
 def walShPers (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (γ : WalShN) :
     IProp GF :=
   iprop(inv walShN (walShInv (W := W) Sio P Mr w dir γ) ∗
-    sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) (BI.pure True : IProp GF) ∗
+    sync.isMutex γ.mu (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) (BI.pure True : IProp GF) ∗
     isPkgInit (PROP := IProp GF) pkg_id.sync ∗
     globalAddr go_etcd_io.etcd.server.v3.storage.wal.SegmentSizeBytes ↦□ (W64 64000000) ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal)
@@ -265,7 +267,7 @@ theorem walOpenWS_pers (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc
 theorem walShPers_facts (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
     (γ : WalShN) :
     walShPers (W := W) Sio P Mr w dir γ ⊢
-      sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) (BI.pure True : IProp GF) ∗
+      sync.isMutex γ.mu (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) (BI.pure True : IProp GF) ∗
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗
         globalAddr go_etcd_io.etcd.server.v3.storage.wal.SegmentSizeBytes ↦□ (W64 64000000) := by
   unfold walShPers
@@ -292,7 +294,7 @@ theorem walOpenWS_alloc (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Lo
   imod ghostVar_alloc (GF := GF) (none : Option Qp) with ⟨%γl, Hl⟩
   -- the persistent facts, from the handle
   ihave ⟨Hh, #Hm, #Hp, #Hs, #Hwp⟩ : iprop(walHdl (W := W) Sio P Mr w dir i ∗
-      (sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) (BI.pure True : IProp GF) ∗
+      ((∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) (BI.pure True : IProp GF)) ∗
       isPkgInit (PROP := IProp GF) pkg_id.sync ∗
       globalAddr go_etcd_io.etcd.server.v3.storage.wal.SegmentSizeBytes ↦□ (W64 64000000) ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal))
@@ -303,13 +305,14 @@ theorem walOpenWS_alloc (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Lo
     iframe Hm Hp Hs Hwp
     iapply walHdl_close Sio P Mr w dir h hD hmd hsat i hi
     iframe Hh Hr
-  imod inv_alloc walShN E (walShInv (W := W) Sio P Mr w dir ⟨γt, γl, i⟩) $$ [Hh Hl] with #Hinv
+  icases Hm with ⟨%γm, #Hm⟩
+  imod inv_alloc walShN E (walShInv (W := W) Sio P Mr w dir ⟨γt, γl, i, γm⟩) $$ [Hh Hl] with #Hinv
   · inext
     unfold walShInv
     ileft
     iframe Hh Hl
   imodintro
-  iexists ⟨γt, γl, i⟩
+  iexists ⟨γt, γl, i, γm⟩
   unfold walOpenWS walShPers
   iframe Ht Hinv Hm Hp Hs Hwp
   ipureintro; rfl
@@ -318,7 +321,7 @@ theorem walOpenWS_alloc (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Lo
 theorem walOpenWS_acquire (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
     (γ : WalShN) (q : Qp) :
     walOpenWS (W := W) Sio P Mr w dir γ q ∗
-      sync.ownMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) ∗ £ 1 ⊢
+      sync.ownMutex γ.mu (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) ∗ £ 1 ⊢
       |={⊤}=> walShPers (W := W) Sio P Mr w dir γ ∗ walHeld γ q ∗ walHdl (W := W) Sio P Mr w dir γ.inc := by
   iintro ⟨Hw, Hl, Hlc⟩
   unfold walOpenWS
@@ -337,7 +340,7 @@ theorem walOpenWS_acquire (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : 
     imodintro
     unfold walHeld
     iframe Hp Hg2 Hh
-  · ihave %hf := sync.ownMutex_exclusive (GF := GF)
+  · ihave %hf := sync.ownMutex_exclusive (GF := GF) γ.mu
       (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) $$ Hl Hl'
     exact hf.elim
   · icombine Ht Ht' gives %hq2
@@ -350,7 +353,7 @@ theorem walOpenWS_release (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : 
     (γ : WalShN) (q : Qp) :
     walShPers (W := W) Sio P Mr w dir γ ∗ walHeld γ q ∗ walHdl (W := W) Sio P Mr w dir γ.inc ⊢
       |={⊤}=> walOpenWS (W := W) Sio P Mr w dir γ q ∗
-        sync.ownMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) := by
+        sync.ownMutex γ.mu (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) := by
   iintro ⟨#Hp, Hg, Hh⟩
   ihave #Hp0 := Hp
   iunfold walShPers at Hp0
@@ -382,7 +385,7 @@ stays in, and no share is left to find a handle. -/
 theorem walOpenWS_finish (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
     (γ : WalShN) :
     walShPers (W := W) Sio P Mr w dir γ ∗ walHeld γ 1 ⊢
-      |={⊤}=> sync.ownMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) := by
+      |={⊤}=> sync.ownMutex γ.mu (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w) := by
   iintro ⟨#Hp, Hg⟩
   unfold walShPers
   icases Hp with ⟨#Hinv, -⟩

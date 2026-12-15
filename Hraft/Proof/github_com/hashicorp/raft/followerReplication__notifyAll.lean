@@ -39,6 +39,7 @@ theorem github_com.hashicorp.raft.followerReplication.notifyAll.wp_proof
   ihave ⟨%vch, #Hvch, #Hnl⟩ := replShared_notify r γ rc i T j s $$ Hs
   ihave ⟨-, -, #Hvj, -⟩ := replShared_core r γ i T j s $$ Hs
   wp_auto
+  icases Hnl with ⟨%γHnl, #Hnl⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hnl] as ⟨Hlocked, Hinv⟩
   iunfold notifyInv at Hinv
   icases Hinv with ⟨%m, %M, Hn, Hm, HM⟩

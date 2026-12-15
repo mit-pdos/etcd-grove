@@ -33,6 +33,7 @@ theorem TypedItemExponentialFailureRateLimiter.Forget.wp_proof : TypedItemExpone
   icases Hr with ⟨%fm, %base, #Hfm, #Hbase, #Hmax, #Hmu⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HI⟩
   iunfold failuresInv at HI
   icases HI with ⟨%mv, Hm⟩

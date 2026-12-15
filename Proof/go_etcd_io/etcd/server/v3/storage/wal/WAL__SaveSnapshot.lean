@@ -121,7 +121,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
   wp_apply (hSv.marshal sp md al cs (by omega)) $$ [$Hs] as %d ⟨%Hdn, Hd, Hdc, Hs⟩
   all_goals try (iframe #; done)
   try wp_auto
-  wp_apply +noauto sync.Mutex.wp_Lock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync] as ⟨Hown, -⟩
+  wp_apply +noauto sync.Mutex.wp_Lock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync] as ⟨Hown, -⟩
   -- the deferred `w.mu.Unlock`'s resolution: its later credit takes the handle out of the share
   wp_to_resolve
   first
@@ -252,7 +252,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
     · iframe Hpers Hheld
     imodintro
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
+    wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
     try wp_auto
     iapply HΦ
     isplitl [Hs]
@@ -355,7 +355,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
         iframe Hr Hdrop
       imodintro
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
       try wp_auto
       iapply HΦ
       isplitl [Hs]
@@ -382,7 +382,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       · iframe Hpers Hheld
       imodintro
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
       try wp_auto
       iapply HΦ
       isplitl [Hs]
@@ -427,7 +427,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
         iframe Hr2 Hdrop
       imodintro
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
       try wp_auto
       iapply HΦ
       isplitl [Hs]
@@ -453,7 +453,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       · iframe Hpers Hheld
       imodintro
       try wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
+      wp_apply sync.Mutex.wp_Unlock _ _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
       try wp_auto
       iapply HΦ
       isplitl [Hs]
@@ -535,8 +535,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
   iunfold walPreIn at Hpre
   icases Hpre with ⟨%locks, Hlg, #Hlgok, Hdir, Hmd, #Hmds, Hns, #Hmu, Henti, Hsnapi, Hfe, %Hen,
     Hlocks, Hls, Hcap, #Hlt⟩
-  wp_apply wp_Lock $$ [] as ⟨Hown, -⟩
-  · iexact Hmu
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply wp_Lock $$ [$Hmu] as ⟨Hown, -⟩
   try wp_auto
   simp only [go_etcd_io.etcd.server.v3.storage.wal.SnapshotType]
   try wp_auto

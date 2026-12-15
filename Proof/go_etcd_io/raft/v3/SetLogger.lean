@@ -29,10 +29,10 @@ theorem SetLogger.wp_proof : SetLogger.spec (GF := GF) (hG := hG) := by
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
-  wp_apply sync.Mutex.wp_Lock (globalAddr raftLoggerMu)
+  wp_apply sync.Mutex.wp_Lock γHloggerMu (globalAddr raftLoggerMu)
     iprop(∃ l : GoInterface, (globalAddr raftLogger ↦ l : IProp GF)) $$ [] as ⟨Hlocked, ⟨%l0, Hl⟩⟩
   · iframe #
-  wp_apply sync.Mutex.wp_Unlock (globalAddr raftLoggerMu)
+  wp_apply sync.Mutex.wp_Unlock γHloggerMu (globalAddr raftLoggerMu)
     iprop(∃ l : GoInterface, (globalAddr raftLogger ↦ l : IProp GF)) $$ [Hlocked Hl]
   · iframe #; iframe Hlocked; inext; iexists _; iexact Hl
   iapply HΦ

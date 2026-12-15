@@ -75,12 +75,12 @@ private instance txX_inhabited_rt : Inhabited TxX := ⟨TxX.rd default (zeroValD
 theorem txExcl_wbody_keep (B : BNs) (p : BFile) (sp : Loc) (t0 : Nat) (tx : Loc) (r : TxReg)
     (X X' : WX) (hk : XclKeep X X')
     (hsh : ∀ extra, txShape (GF := GF) r.n.pg X extra ⊢ txShape r.n.pg X' extra) :
-    iprop(sync.ownMutex r.db.[DB, go!"rwlock"] ∗ ghostVar B.cls (1 : Qp).half false ∗
+    iprop(sync.ownMutex B.rwl r.db.[DB, go!"rwlock"] ∗ ghostVar B.cls (1 : Qp).half false ∗
         ∃ (w : WDb) (extra : GMap Nat Unit),
           wdbLive B r.db p sp t0 tx (wLive X.v w.C) w ∗ txShape (GF := GF) r.n.pg X extra ∗
           ⌜wdbOK w ∧ w.ms = some (X.v.base, mapLen w.ms) ∧ X.v = View.ofC X.v.base w.C ∧
             flViewU X w.fl ∧ metaCopyOK X.t.mv w.C ∧ treeOK w.C⌝) ⊢
-      iprop(sync.ownMutex r.db.[DB, go!"rwlock"] ∗ ghostVar B.cls (1 : Qp).half false ∗
+      iprop(sync.ownMutex B.rwl r.db.[DB, go!"rwlock"] ∗ ghostVar B.cls (1 : Qp).half false ∗
         ∃ (w : WDb) (extra : GMap Nat Unit),
           wdbLive B r.db p sp t0 tx (wLive X'.v w.C) w ∗ txShape r.n.pg X' extra ∗
           ⌜wdbOK w ∧ w.ms = some (X'.v.base, mapLen w.ms) ∧ X'.v = View.ofC X'.v.base w.C ∧

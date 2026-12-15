@@ -43,6 +43,7 @@ theorem wp_trackConn (s c : Loc) (add : Bool) :
   iunfold srvConst at Hs
   icases Hs with ⟨#Htime, #Hsync, #Hatomic, #Hmu, #Hcs⟩
   wp_apply wp_with_defer as %defer defer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hown, Hinv⟩
   iunfold srvMuInv at Hinv
   icases Hinv with ⟨Hac, Hls⟩

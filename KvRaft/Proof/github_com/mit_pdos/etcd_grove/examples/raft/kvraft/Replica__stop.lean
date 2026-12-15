@@ -97,7 +97,7 @@ theorem Replica.stop.wp_proof (wp_Stop : node.Stop.spec (GF := GF) (hG := hG)) :
   subst Hx
   -- `dmu`, never released: the writer, the handle and the call permission out of its invariant
   try wp_auto
-  wp_apply +noauto sync.Mutex.wp_Lock _ _ $$ [$Hdmu] as ⟨-, HI⟩
+  wp_apply +noauto sync.Mutex.wp_Lock _ _ _ $$ [$Hdmu] as ⟨-, HI⟩
   iunfold kdDmuInv at HI
   iNamed HI
   icases Hlive with ⟨%S, %o, %pz, Hwr, -, -, -, -⟩

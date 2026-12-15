@@ -31,7 +31,7 @@ variable [package_sem : encoding.json.Assumptions]
 abbrev SetCodec.spec : Prop :=
   ∀ (fm fu : GoFunc) (c : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-      sync.isMutex (globalAddr encoding.json.codecMu) (codecInv (GF := GF)) ∗ codecUnset (GF := GF) ∗
+      (∃ γm, sync.isMutex γm (globalAddr encoding.json.codecMu) (codecInv (GF := GF))) ∗ codecUnset (GF := GF) ∗
       codecFnsWith (GF := GF) fm fu c ∗ ⌜c ≠ null⌝ }}
     (App (Val (@! encoding.json.SetCodec)) (Val #c))
   {{ RET #(); codecSetWith (GF := GF) fm fu }}

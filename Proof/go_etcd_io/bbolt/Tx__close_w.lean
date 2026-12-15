@@ -165,8 +165,8 @@ theorem Tx.close_w.wp_proof
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
   · unfold BC.core; iexact Hkc
   unfold isBoltCoreP
-  icases Hcore' with ⟨#Hdbl, #Ht0, %Ht0, -, #Hos, #Hfix, #Hml, #Hmm, #Hsl, #Hpi, #Hti, -⟩
-  ihave #Hrw : sync.isMutex K.db.[DB, go!"rwlock"] (rwR K.B K.db K.p K.sp K.t0) $$ []
+  icases Hcore' with ⟨#Hdbl, #Ht0, %Ht0, -, #Hos, #Hfix, ⟨%γHml, #Hml⟩, #Hmm, #Hsl, #Hpi, #Hti, -⟩
+  ihave #Hrw : sync.isMutex K.B.rwl K.db.[DB, go!"rwlock"] (rwR K.B K.db K.p K.sp K.t0) $$ []
   · unfold BC.full isBoltP; icases Hfull with ⟨-, $, -⟩
   ihave #Hslot : inv (wrN K.N) (wrSlot K.B K.db K.p K.sp K.t0) $$ []
   · unfold BC.full isBoltP; icases Hfull with ⟨-, -, -, -, $⟩
@@ -217,7 +217,7 @@ theorem Tx.close_w.wp_proof
     iintro Hdsz Hrwtx
     unfold wdbOwn wdbCore wdbCoreG
     iframe
-  wp_apply sync.Mutex.wp_Unlock _ (rwR K.B K.db K.p K.sp K.t0) $$ [$Hsync $Hrw $Hrwl Hcls Htk]
+  wp_apply sync.Mutex.wp_Unlock _ _ (rwR K.B K.db K.p K.sp K.t0) $$ [$Hsync $Hrw $Hrwl Hcls Htk]
   · iunfold rwR
     ileft
     iframe

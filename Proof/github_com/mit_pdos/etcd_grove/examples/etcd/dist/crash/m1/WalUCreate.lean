@@ -460,7 +460,7 @@ theorem walU_createEnd (a : WalA GF) (γw : GName) (id cid : w64)
       ihave %ex := walAbsU_agree γw _ x0 _ _ $$ Hα Hw
       subst ex
       imod (mono_list_own_alloc (GF := GF) d.H) with ⟨%γh, Ha, -⟩
-      let h0 : WalH GF := { toWalA := a, inj := inj, w := wl, γ := ⟨0, 0, j⟩, md := walMetaEnc id cid, γh := γh }
+      let h0 : WalH GF := { toWalA := a, inj := inj, w := wl, γ := ⟨0, 0, j, default⟩, md := walMetaEnc id cid, γh := γh }
       ihave HH := walHistH_blank h0 d hd.1 hd.2 $$ [Hd Ha]
       · isplitl [Hd]
         · isplitl [Hd]

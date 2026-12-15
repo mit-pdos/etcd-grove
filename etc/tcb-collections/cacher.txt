@@ -12,6 +12,8 @@ axiom tracing.Span.AddEvent.wp_proof 5318493879807155960
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
+opaque Perennial.net.http.init.«0».impl
+opaque Perennial.net.http.init.«1».impl
 opaque k8sfeature.featureOffRaw
 opaque k8sfeature.featureOnRaw
 opaque kmetrics.vecLabels

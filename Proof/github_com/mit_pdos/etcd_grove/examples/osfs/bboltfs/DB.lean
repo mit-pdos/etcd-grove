@@ -549,8 +549,8 @@ token borrows one for a read transaction. -/
 def isDB (γ : DBNames) (db : Loc) : IProp GF :=
   iprop((∃ (f : Loc) (fd : w64) (p : GoString),
     pkgFacts (GF := GF) ∗ osInv (GF := GF) ∗ db.[DB, go!"file"] ↦□ f ∗ db.[DB, go!"path"] ↦□ p ∗
-    sync.isMutex db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p) ∗
-    sync.isMutex db.[DB, go!"metalock"] (metaR (GF := GF) γ db p) ∗
+    (∃ γm, sync.isMutex γm db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p)) ∗
+    (∃ γm, sync.isMutex γm db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)) ∗
     sync.isRWMutexGuard db.[DB, go!"mmaplock"] (mapR (GF := GF) γ db f fd p)) ∗
     ∃ γp : GName, threadPool.isThreadPool dbPoolN γp (dbReader (GF := GF) γ db))
 

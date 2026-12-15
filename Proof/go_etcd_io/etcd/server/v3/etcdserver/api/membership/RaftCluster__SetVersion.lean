@@ -151,6 +151,7 @@ theorem membership.RaftCluster.SetVersion.wp_proof
   wp_apply wp_with_defer as %defer defer
   wp_method_call
   wp_call
+  icases HrcM with ⟨%γHrcM, #HrcM⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HrcM] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv
   icases Hinv with ⟨%ms, %mem, Hmem, %Hsz, %Hav, #Hloc, %rp, Hrf, Hrm, Hslot, Hdg⟩

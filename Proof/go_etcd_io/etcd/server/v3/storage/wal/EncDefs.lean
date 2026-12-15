@@ -50,8 +50,8 @@ abbrev encBufBytes : Int := 1048576
 /-- See the file header. -/
 def ownEncoder (e : Loc) (wi : GoInterfaceOk) (c : w32) (pend : List w8) : IProp GF :=
   iprop(∃ (pw : Loc) (h : GoInterface) (b u : GoSlice) (bs us : List w8),
-    sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.encoder go!"mu" e)
-      (BI.pure True : IProp GF) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.encoder go!"mu" e)
+      (BI.pure True : IProp GF)) ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.encoder go!"bw" e ↦ pw ∗
     ioutil.ownPageWriter pw wi pend ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.encoder go!"crc" e ↦ h ∗

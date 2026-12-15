@@ -183,7 +183,7 @@ theorem masterLockInv_iff (γ : EpNames) (m : Loc) :
 def isMaster (γ : EpNames) (m : Loc) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.imdea_software.swiftpaxos_epaxos.master ∗
     ∃ (mu cfg logger ic : Loc) (c : config.Config),
-    mfld m go!"lock" ↦□ mu ∗ sync.isMutex mu (masterLockInv γ m) ∗
+    mfld m go!"lock" ↦□ mu ∗ (∃ γm, sync.isMutex γm mu (masterLockInv γ m)) ∗
     mfld m go!"initCond" ↦□ ic ∗
     sync.isCond ic ⟨go.GoType.PointerType sync.Mutex.ty, #mu⟩ ∗
     mfld m go!"N" ↦□ W64 (model.nR : Int) ∗

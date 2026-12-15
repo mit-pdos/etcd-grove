@@ -436,7 +436,7 @@ with `fwLockInv` (`Rext` the protocol layer's). -/
 def isReplicaFwDef (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString) (p : FwPtrs)
     (Rext : IProp GF) : IProp GF :=
   iprop(fwRO γ r id L p ∗ fwFrozen γ r id p ∗
-    sync.isMutex (fld r go!"M") (fwLockInv γ id L p Rext) ∗ fwPhase1 γ id ∗ fwPhase2 γ id)
+    (∃ γm, sync.isMutex γm (fld r go!"M") (fwLockInv γ id L p Rext)) ∗ fwPhase1 γ id ∗ fwPhase2 γ id)
 
 @[irreducible] def isReplicaFw (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString)
     (p : FwPtrs) (Rext : IProp GF) : IProp GF := isReplicaFwDef γ r id L p Rext
@@ -485,7 +485,7 @@ theorem isReplicaFw_ro (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString) (
 
 theorem isReplicaFw_lock (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString) (p : FwPtrs)
     (Rext : IProp GF) :
-    isReplicaFw γ r id L p Rext ⊢ sync.isMutex (fld r go!"M") (fwLockInv γ id L p Rext) := by
+    isReplicaFw γ r id L p Rext ⊢ (∃ γm, sync.isMutex γm (fld r go!"M") (fwLockInv γ id L p Rext)) := by
   rw [isReplicaFw_unseal]; unfold isReplicaFwDef
   iintro ⟨-, -, #H, -, -⟩
   iexact H

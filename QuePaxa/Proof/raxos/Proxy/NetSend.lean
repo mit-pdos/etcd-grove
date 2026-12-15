@@ -105,6 +105,7 @@ theorem internalSendMessage_proof : internalSendMessage.spec (GF := GF) (hG := h
   icases Hn with ⟨%rm, %wm, %bm, %cm, %rt, %rp1, %cb0, %BM, %γw, %CM, %RT, #Hsa, #Hrm, #Hninv,
     #Hwm, #HWmu, #Hbm, #HBM, %HBM21, #Hmus, #Hcm, #HCM, %HCM21, #Hrt, #HRT, %HRT1, #Hrp1⟩
   wp_auto
+  icases HWmu with ⟨%γHWmu, #HWmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HWmu] as ⟨Hlk, HW⟩
   iunfold writersR at HW
   icases HW with ⟨%W, HWm, #HWs⟩
@@ -145,11 +146,12 @@ theorem internalSendMessage_proof : internalSendMessage.spec (GF := GF) (hG := h
     subst hbs'
     wp_auto
     ihave #Hmu := (BigSepM.bigSepM_lookup_acc
-      (Φ := fun p mu => sync.isMutex (GF := GF) mu (peerR γ k (cOf p) (γw p)))
+      (Φ := fun p mu => (∃ γm, sync.isMutex γm (GF := GF) mu (peerR γ k (cOf p) (γw p))))
       (show PartialMap.get? BM peer = some mu from HBMp)).1 $$ Hmus
     icases Hmu with ⟨#Hmu, -⟩
     wp_apply wp_map_lookup1 $$ HBM as -
     simp only [HBMp, Option.getD_some]
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
     imod peerR_claim γ k (cOf peer) (γw peer) w $$ Hwinv Hlc1 HR with ⟨Hslot, Hback⟩
     iunfold wSlot at Hslot

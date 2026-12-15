@@ -129,14 +129,14 @@ theorem swift.Replica.getCmdDescWith.wp_coreO (γ0 : sp.Names) (γc γm : GName)
           swift.epochLoan g.γq iL q ∗
           ghostMapElem g.γlj iL (DFrac.own (1 : Qp).half) (j0, (1 : Qp).half.half) ∗
           typedPointsto (swift.fld rp go!"FQ") g.ev.fq (DFrac.own q) ∗
-          sync.isMutex (swift.dfld dd go!"successorsL") (swift.succInv dd))
+          (∃ γm, sync.isMutex γm (swift.dfld dd go!"successorsL") (swift.succInv dd)))
           else iprop(∃ (dd m sc : Loc) (γi γsg : GName) (γmc : ChanNames),
           ⌜res = interface.mkOk (go.GoType.PointerType swift.commandDesc.ty) #dd⌝ ∗
           desc_ptr ↦ dd ∗ msgs_ptr ↦ m ∗
           swift.epochLoan g.γq iL q ∗
           ghostMapElem g.γlj iL (DFrac.own (1 : Qp).half) (j0, (1 : Qp).half.half) ∗
           typedPointsto (swift.fld rp go!"FQ") g.ev.fq (DFrac.own q) ∗
-          sync.isMutex (swift.dfld dd go!"successorsL") (swift.succInv dd) ∗
+          (∃ γm, sync.isMutex γm (swift.dfld dd go!"successorsL") (swift.succInv dd)) ∗
           ((seqD_ptr ↦ false ∗ ∃ (j : Nat) (γsc : ChanNames),
               ghostVar γi (1 : Qp).half (x.str xid, dd) ∗
               ghostVar γi (1 : Qp).half.half (x.str xid, dd) ∗
@@ -194,6 +194,7 @@ theorem swift.Replica.getCmdDescWith.wp_coreO (γ0 : sp.Names) (γc γm : GName)
         ihave ⟨%s0, %γmc, %γsc, %m, %sc, %qsh, HmF, #Hmb, Ha, Hs, Hsc, #Hsb, Hshe, Hraw⟩ :=
           swift.descNew_split _ _ _ _ _ _ _ _ _ _ _ _ _ dd $$ Hnew
         ihave ⟨Hraw, #Hmx⟩ := swift.descRaw_mutex _ _ _ _ _ _ _ _ _ _ _ _ _ $$ Hraw
+        icases HcntL with ⟨%γHcntL, #HcntL⟩
         wp_apply sync.Mutex.wp_Lock $$ [$HcntL] as ⟨Hclk, HC⟩
         iunfold swift.cntLInvR at HC
         icases HC with ⟨%n, %cnt, %T, Hn, Hcnt, HG⟩
@@ -365,7 +366,7 @@ theorem swift.Replica.getCmdDescWith.wp_coreO (γ0 : sp.Names) (γc γm : GName)
           swift.epochLoan g.γq iL q ∗
           ghostMapElem g.γlj iL (DFrac.own (1 : Qp).half) (j0, (1 : Qp).half.half) ∗
           typedPointsto (swift.fld rp go!"FQ") g.ev.fq (DFrac.own q) ∗
-          sync.isMutex (swift.dfld dd go!"successorsL") (swift.succInv dd)))
+          (∃ γm, sync.isMutex γm (swift.dfld dd go!"successorsL") (swift.succInv dd))))
     isplitl [HQ HlcC HlcD]
     rotate_left
     · iintro ⟨%dd, %Hres, Hdesc, ⟨%m, Hmsgs⟩, ⟨%s, HseqD⟩, Hloan, Hr, HFQ, #Hmx⟩

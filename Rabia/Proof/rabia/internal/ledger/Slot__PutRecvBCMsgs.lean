@@ -37,6 +37,7 @@ theorem Slot.PutRecvBCMsgs.wp_proof : Slot.PutRecvBCMsgs.spec (GF := GF) :=
   wp_call
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hm with ⟨%γHm, #Hm⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hm] as ⟨Hlocked, Hinv⟩
   iNamed Hinv
   ihave HΦ : |={⊤}=> (⌜cntOk (st.total phase.toNat round.toNat + 1)⌝ ∗ ghostVar γ (1 : Qp).half (st.put phase.toNat round.toNat x.toNat) ∗

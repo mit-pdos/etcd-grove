@@ -198,7 +198,7 @@ local macro "dl_rest" T:term : tactic => `(tactic| (
     | ok e =>
       -- the decode failed: the body closed, the error returned
       wp_auto
-      wp_apply sync.Mutex.wp_Lock _ (srLockInv cr) $$ [] as ⟨Hlocked, Hinv⟩
+      wp_apply sync.Mutex.wp_Lock _ _ (srLockInv cr) $$ [] as ⟨Hlocked, Hinv⟩
       · iexact Hmu
       iunfold srLockInv at Hinv
       icases Hinv with ⟨%p0, %c0, Hp0, Hc0, Hcor⟩
@@ -257,7 +257,7 @@ local macro "dl_rest" T:term : tactic => `(tactic| (
       ihave #HA := HAdd $$ %n %Hn
       wp_apply HA
       -- `paused`
-      wp_apply sync.Mutex.wp_Lock _ (srLockInv cr) $$ [] as ⟨Hlocked, Hinv⟩
+      wp_apply sync.Mutex.wp_Lock _ _ (srLockInv cr) $$ [] as ⟨Hlocked, Hinv⟩
       · iexact Hmu
       iunfold srLockInv at Hinv
       icases Hinv with ⟨%p0, %c0, Hp0, Hc0, Hcor⟩
@@ -378,7 +378,8 @@ theorem rafthttp.streamReader.decodeLoop.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
-  wp_apply sync.Mutex.wp_Lock _ (srLockInv cr) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (srLockInv cr) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   (try wp_auto)
   cases ty with
   | msgAppV2 =>

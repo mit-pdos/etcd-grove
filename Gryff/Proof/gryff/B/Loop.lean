@@ -308,6 +308,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     iintro %v Hel
     icases reqChanP_read γ ρ k v $$ Hel with ⟨%p, %w, %g, Hc, Hg, Hw, Hev, %Hprod⟩
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -339,6 +340,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     iintro %v Hel
     icases reqChanP_write γ ρ k v $$ Hel with ⟨%p, %w, %g, Hc, Hg, Hw, Hev, %Hprod⟩
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -370,6 +372,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     iintro %v Hel
     icases reqChanP_rmw γ ρ k v $$ Hel with ⟨%p, %w, %g, Hc, Hg, Hw, Hev, %Hprod⟩
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -405,6 +408,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_write1 Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -442,6 +446,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_write2 Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -479,6 +484,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_read1 Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -516,6 +522,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_read2 Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -553,6 +560,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_write1Reply Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -604,6 +612,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_write2Reply Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -641,6 +650,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_read1Reply Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -678,6 +688,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_read2Reply Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -710,6 +721,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     inext
     iintro %v -
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -747,6 +759,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_prepare Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -795,6 +808,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_preAccept Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -843,6 +857,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_accept Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -891,6 +906,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_commit Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -946,6 +962,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_prepareReply Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -994,6 +1011,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_preAcceptReply Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -1042,6 +1060,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_preAcceptOK Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -1090,6 +1109,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_acceptReply Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -1152,6 +1172,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     obtain ⟨mm, rfl⟩ := msgKind_inv_executed Hkd
     subst Hv
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -1211,6 +1232,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     iunfold eoChanP at Hel
     icases Hel with ⟨%mm, Hmsg, %n, Hrx⟩
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #
@@ -1252,6 +1274,7 @@ theorem Loop_proof (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin nR) (r h sc :
     iunfold recoverChanP at Hel
     icases Hel with ⟨%q, %i, Hiid, %Hqi, %hq3, Hlb⟩
     wp_auto_lc 2
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, Hli⟩
     imod lock_boot_proof γ ρ k r pr $$ [Hli Htok] with ⟨Hlk, Htok⟩
     · iframe; iframe #

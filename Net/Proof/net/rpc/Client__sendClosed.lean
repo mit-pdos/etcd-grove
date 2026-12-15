@@ -46,8 +46,10 @@ theorem Client.send.wp_proof_closed (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (
   icases Henv' with ⟨%eof, %ueof, %ed, #Hio, #Hsync, #Heof, #Hueof, #Hed, #HefV, #HesV, #Hdbg⟩
   iunfold cliClosed at Hclo
   wp_apply wp_with_defer as %defer Hdefer
-  wp_apply wp_Lock _ _ $$ [$Hsync $Hsmu] as ⟨Hsown, Hsinv⟩
-  wp_apply wp_Lock _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
+  icases Hsmu with ⟨%γHsmu, #Hsmu⟩
+  wp_apply wp_Lock _ _ _ $$ [$Hsync $Hsmu] as ⟨Hsown, Hsinv⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
   iunfold muInv at Hinv
   icases Hinv with ⟨%sq, %n, %mp, %m, %sd, %cls, %NM, Hseq, Hpend, Hmp, Hsd, Hcls, Hsq, Hr,
     ⟨%Hsqn, %Hbound⟩, Hdown, Hnm, %HNM, Hrest⟩
@@ -60,7 +62,7 @@ theorem Client.send.wp_proof_closed (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (
   all_goals (
     -- refused: `ErrShutdown`
     wp_auto
-    wp_apply wp_Unlock _ (muInv γ c) $$ [$Hsync $Hmu $Hown Hseq Hpend Hmp Hsd Hcls Hsq Hr Hdown Hnm
+    wp_apply wp_Unlock _ _ (muInv γ c) $$ [$Hsync $Hmu $Hown Hseq Hpend Hmp Hsd Hcls Hsq Hr Hdown Hnm
         Hrest]
     · iunfold muInv
       iexists sq, n, mp, m, _, _, NM
@@ -79,7 +81,7 @@ theorem Client.send.wp_proof_closed (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (
       isplitr
       · iapply errPlain_newVar $$ HesV Hxs
       ileft; iexact HD
-    wp_apply wp_Unlock _ (sendInv γ c cc cn W a) $$ [$Hsync $Hsmu $Hsown $Hsinv]
+    wp_apply wp_Unlock _ _ (sendInv γ c cc cn W a) $$ [$Hsync $Hsmu $Hsown $Hsinv]
     iapply HΦ
     iexact Htk)
 

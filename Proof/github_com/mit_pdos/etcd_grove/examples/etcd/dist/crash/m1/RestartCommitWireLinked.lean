@@ -2038,6 +2038,7 @@ theorem onPreCommitUnsafe_wp_fk
   wp_apply Hsave $$ %st %stop %m %u [$Hl $HPk $HX $HPl $Hpay] as ⟨%st1, Hl, HPk, HY, HPl, #HHk, Hpay, %Hs1⟩
   · ipureintro; exact Hpre
   obtain ⟨Hs1, hfk1, hclm1⟩ := Hs1
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold storage.csInvG at HR
   icases HR with ⟨%cs, %d, Hcs, Hd, #Hcok, Hgate⟩

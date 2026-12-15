@@ -109,7 +109,7 @@ def peerOk (Rh : RaftHttp GF) (lid pid : w64) (γd : GName) (R : IProp GF) (p : 
     p.[rafthttp.peer, go!"msgAppV2Reader"] ↦□ cr2 ∗ srFixed Rh lid pid γd cr2 ∗ srStopRight cr2 ∗
     p.[rafthttp.peer, go!"msgAppReader"] ↦□ cr1 ∗ srFixed Rh lid pid γd cr1 ∗ srStopRight cr1 ∗
     p.[rafthttp.peer, go!"recvc"] ↦□ rc ∗ p.[rafthttp.peer, go!"propc"] ↦□ pc ∗
-    sync.isMutex (p.[rafthttp.peer, go!"mu"]) (peerLockInv p))
+    (∃ γm, sync.isMutex γm (p.[rafthttp.peer, go!"mu"]) (peerLockInv p)))
 
 set_option synthInstance.maxHeartbeats 4000000 in
 set_option synthInstance.maxSize 32768 in
@@ -157,7 +157,7 @@ def remoteOk (Rh : RaftHttp GF) (lid pid : w64) (R : IProp GF) (g : Loc) : IProp
     g.[rafthttp.remote, go!"localID"] ↦□ lid ∗ g.[rafthttp.remote, go!"id"] ↦□ pid ∗
     g.[rafthttp.remote, go!"status"] ↦□ ps ∗ peerStatusOk ps ∗
     g.[rafthttp.remote, go!"pipeline"] ↦□ pl ∗ pipeHandleOk Rh pl pid R ∗
-    sync.isMutex (g.[rafthttp.remote, go!"mu"]) (remoteLockInv g))
+    (∃ γm, sync.isMutex γm (g.[rafthttp.remote, go!"mu"]) (remoteLockInv g)))
 
 set_option synthInstance.maxHeartbeats 2000000 in
 set_option synthInstance.maxSize 16384 in

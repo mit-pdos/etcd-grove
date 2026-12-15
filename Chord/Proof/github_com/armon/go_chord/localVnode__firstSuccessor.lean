@@ -39,13 +39,13 @@ theorem localVnode.firstSuccessor.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hloc' : (vnodePtr ok (lv.[localVnode, go!"Vnode"]) ∗ lv.[localVnode, go!"ring"] ↦□ r ∗
-      sync.isMutex (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ) : IProp GF) $$ []
+      (∃ γm, sync.isMutex γm (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ)) : IProp GF) $$ []
   · unfold vnLocalG; iexact Hloc
   icases Hloc' with ⟨#Hvp, #Hring, #Hmu⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
-  wp_apply wp_Lock _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
-  · iframe Hmu
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [$Hmu] as ⟨Hlk, Hinv⟩
   iunfold vnLockInv at Hinv
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
     Hsf, Hss, Hff, Hfs, Hlf, Hpr, Hst, Htm, Hg2, %Hinvp, #Hsp, #Hfp, #Hpp⟩
@@ -65,7 +65,7 @@ theorem localVnode.firstSuccessor.wp_proof
   (try wp_auto)
   icases flag_witness γ started succs s0 Hinvp.2.2.2.2.2 (List.mem_of_getElem? Hs0) $$ Hg2
     with ⟨Hg2, #Hw⟩
-  wp_apply wp_Unlock _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
+  wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
   · iframe Hmu Hlk
     inext
     iunfold vnLockInv

@@ -326,7 +326,7 @@ def srvFixed (s : Loc) (γ : ApiNames) (L : SrvLocs) (cfg : apimodel.Config) : I
     "#Htd" ∷ tableOf s .daemonSets L.td.t ∗ "#Htc" ∷ tableOf s .revisions L.tc.t ∗
     "#Hfp" ∷ tableFixed .pods L.tp ∗ "#Hfn" ∷ tableFixed .nodes L.tn ∗
     "#Hfd" ∷ tableFixed .daemonSets L.td ∗ "#Hfc" ∷ tableFixed .revisions L.tc ∗
-    "#Hmu" ∷ sync.isMutex (s.[apimodel.Server, go!"mu"]) (lockInv s γ L) ∗
+    "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (s.[apimodel.Server, go!"mu"]) (lockInv s γ L)) ∗
     "#Hcond" ∷ sync.isCond L.cond (interface.mk (go.GoType.PointerType sync.Mutex.ty)
       #(s.[apimodel.Server, go!"mu"])) ∗
     "%Hbound" ∷ ⌜receiptBound GF ≤ 2 ^ 63⌝)

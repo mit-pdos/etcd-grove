@@ -42,6 +42,7 @@ theorem wp_Max (st : Loc) (key : GoString) (v : w64) (hk : key ∉ strIntKeys) :
   icases Hst with #⟨%sm, Hsm, Hmu⟩
   iStructNamed Hsm
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, ⟨%M, HM, Hvals⟩⟩
   wp_apply (wp_map_lookup2 (V := GoInterface) go.string _ sm.stats' M key (DFrac.own 1)) $$ HM as HM
   -- the entry is an `int`, or absent: `cur`
@@ -97,6 +98,7 @@ theorem wp_Add (st : Loc) (key : GoString) (v : w64) (hk : key ∉ strIntKeys) :
   icases Hst with #⟨%sm, Hsm, Hmu⟩
   iStructNamed Hsm
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, ⟨%M, HM, Hvals⟩⟩
   wp_apply (wp_map_lookup2 (V := GoInterface) go.string _ sm.stats' M key (DFrac.own 1)) $$ HM as HM
   ihave %Hcur : ⌜∃ cur : w64, (M !! key = none ∧ cur = W64 0) ∨
@@ -160,6 +162,7 @@ theorem wp_IncrementStrInt (st : Loc) (key : GoString) (idx : w64) (hk : key ∈
   icases Hst with #⟨%sm, Hsm, Hmu⟩
   iStructNamed Hsm
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, ⟨%M, HM, Hvals⟩⟩
   wp_apply (wp_map_lookup2 (V := GoInterface) go.string _ sm.stats' M key (DFrac.own 1)) $$ HM as HM
   -- the entry is a `map[string]int`, or absent: its map `cm`

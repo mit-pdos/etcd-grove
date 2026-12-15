@@ -761,7 +761,7 @@ def connBuilderOk (rb : GoInterface) (pt : Target) (addrs : List GoString) (S : 
 notification channel, `nil` or a broadcast channel not closed yet (`updateState` closes it on a change;
 `getNotifyChan` makes one). -/
 def csMgrOk (csm : Loc) : IProp GF :=
-  iprop(sync.isMutex (structFieldRef connectivityStateManager go!"mu" csm)
+  iprop(∃ γm, sync.isMutex γm (structFieldRef connectivityStateManager go!"mu" csm)
     iprop(∃ (st : google_golang_org.grpc.connectivity.State) (ch : GoChan),
       structFieldRef connectivityStateManager go!"state" csm ↦ st ∗
       structFieldRef connectivityStateManager go!"notifyChan" csm ↦ ch ∗
@@ -786,7 +786,7 @@ and its mutex (`ccrLockInv`). Persistent, as the resolver's goroutines may call 
 closed. -/
 def ccrOk (ccr conn : Loc) (addrs : List GoString) : IProp GF :=
   iprop(structFieldRef ccResolverWrapper go!"cc" ccr ↦□ conn ∗
-    sync.isMutex (structFieldRef ccResolverWrapper go!"mu" ccr) (ccrLockInv ccr addrs))
+    (∃ γm, sync.isMutex γm (structFieldRef ccResolverWrapper go!"mu" ccr) (ccrLockInv ccr addrs)))
 
 /-- **`cc.idleMu`'s invariant**: the current resolver wrapper `rw` (agreeing with `cc.mu`'s half of
 `γ.wrap`); with none (idle or closed), the builder's state `S`; with one, its persistent part and its
@@ -923,10 +923,10 @@ def grpcConnCore (conn : Loc) (γ : GrpcConnNames) (addrs : List GoString) (ics 
         savedPredOwn γ.creds DFrac.discard (fun c => Q (credsMdOf c))) ∨
       ⌜2 ≤ pcs.length⌝) ∗
     grpcConnPin conn γ ∗ connBuilderOk rb pt addrs S ∗ csMgrOk csm ∗
-    sync.isMutex (structFieldRef ClientConn go!"idleMu" conn) (connIdleInv conn γ addrs S) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef ClientConn go!"idleMu" conn) (connIdleInv conn γ addrs S)) ∗
     connMuInv conn γ addrs ∗
-    sync.isMutex (structFieldRef ClientConn go!"lceMu" conn)
-      iprop(∃ e : GoInterface, structFieldRef ClientConn go!"lastConnectionError" conn ↦ e) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef ClientConn go!"lceMu" conn)
+      iprop(∃ e : GoInterface, structFieldRef ClientConn go!"lastConnectionError" conn ↦ e)) ∗
     connCtxOk ctx cancel ∗ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc)
 
 instance grpcConnPin_persistent (conn : Loc) (γ : GrpcConnNames) :

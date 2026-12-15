@@ -57,6 +57,7 @@ theorem v3rpc.getServerMetrics.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hvars with ⟨%γHvars, #Hvars⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hvars] as ⟨Hlocked, HP⟩
   iunfold v3rpc.metricsP at HP
   icases HP with ⟨%m, Hm, Hmok⟩

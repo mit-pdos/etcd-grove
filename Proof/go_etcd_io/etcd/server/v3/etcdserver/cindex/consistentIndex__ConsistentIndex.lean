@@ -72,6 +72,7 @@ theorem consistentIndex.ConsistentIndex.wp_proof
   have hk : k = W64 0 := by word
   subst hk
   simp only [↓reduceIte]
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold ciLockInv at HL
   icases HL with ⟨%b1, Hb1⟩

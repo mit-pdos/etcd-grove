@@ -181,7 +181,7 @@ theorem wp_handlePropose [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
     wp_call
     wp_apply (Perennial.wp_Len (t := replica.defs.GPropose.ty.PointerType) p.pchan γc) $$ [$Hch]
       as %ln %Hln
-    ihave #Hlock := isReplicaFw_lock _ _ _ _ _ _ $$ Hfw
+    ihave ⟨%γHlock, #Hlock⟩ := isReplicaFw_lock _ _ _ _ _ _ $$ Hfw
     wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HR⟩
     unfold fwLockInv
     icases HR with ⟨Hcore, Hext⟩

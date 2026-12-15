@@ -218,6 +218,7 @@ theorem membership.RaftCluster.Recover.wp_proof
   (try wp_auto)
   wp_method_call
   wp_call
+  icases HrcM with ⟨%γHrcM, #HrcM⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HrcM] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv
   icases Hinv with ⟨%ms0, %mem0, Hmem0, %Hsz, -, #Hloc, %rp, Hrf, -, Hslot, Hdg⟩

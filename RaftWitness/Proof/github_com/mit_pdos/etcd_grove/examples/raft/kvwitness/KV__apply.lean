@@ -46,7 +46,7 @@ local macro "apply_rest" : tactic => `(tactic| (
         simp only [Option.getD_none, Option.isSome_none, decide_false, Bool.false_eq_true]
         try wp_auto
         wp_apply wp_map_lookup1 go.string go.string mK Kn key (DFrac.own 1) $$ [$(frameH `HK)] as HK
-        wp_apply sync.Mutex.wp_Unlock _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) Hns HmW HW Hseq Hwaiters Hrds]
+        wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) Hns HmW HW Hseq Hwaiters Hrds]
         · inext
           unfold lockInv
           iexists ns, mW, W
@@ -75,7 +75,7 @@ local macro "apply_rest" : tactic => `(tactic| (
         subst Hd0
         try wp_auto
         wp_apply wp_map_lookup1 go.string go.string mK Kn key (DFrac.own 1) $$ [$(frameH `HK)] as HK
-        wp_apply sync.Mutex.wp_Unlock _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) Hns HmW HW Hseq Hwaiters Hrds]
+        wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) Hns HmW HW Hseq Hwaiters Hrds]
         · inext
           unfold lockInv
           iexists ns, mW, GMap.delete sq W
@@ -105,7 +105,7 @@ local macro "apply_rest" : tactic => `(tactic| (
     · -- another replica's operation
       try wp_auto
       wp_apply wp_map_lookup1 go.string go.string mK Kn key (DFrac.own 1) $$ [$(frameH `HK)] as HK
-      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) Hns HmW HW Hseq Hwaiters Hrds]
+      wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$(frameH `Hmu) $(frameH `Hlocked) Hns HmW HW Hseq Hwaiters Hrds]
       · inext
         unfold lockInv
         iexists ns, mW, W
@@ -226,7 +226,7 @@ theorem KV.apply.wp_proof (wp_decode : raft_kvwitness.decode.spec (GF := GF) (hG
       obtain ⟨rep, sq, kd, key, val⟩ := x
       simp only [decodeRet, Hdec]
       wp_auto
-      wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
+      wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
       iNamed HR
       -- `string(e.GetData())`
       wp_apply wp_Entry_GetData.1 e DFrac.discard em $$ [$Hpbinit $He] as %ds1 ⟨#Hd1, -⟩
@@ -236,7 +236,7 @@ theorem KV.apply.wp_proof (wp_decode : raft_kvwitness.decode.spec (GF := GF) (hG
       rw [show (zero_val Bool) = false from rfl, appliedOk_lookup A _ em.Data' HA Hdsome]
       wp_if_destruct
       · -- applied before: unlock, skip
-        wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hns HmW HW Hseq Hwaiters Hrds]
+        wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hns HmW HW Hseq Hwaiters Hrds]
         · inext
           unfold lockInv
           iexists ns, mW, W

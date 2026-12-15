@@ -43,6 +43,7 @@ theorem wp_LatestVersion (Hread : read.spec (GF := GF)) (cfg : Cfg GF) (n : Loc)
   wp_call
   wp_auto
   wp_apply (lc := 1) wp_with_defer as %defer Hdefer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] with ⟨Hlocked, Hlk⟩
   unfold lockInv
   icases Hlk with ⟨%h, %t, %nbrs, %lat, %S, Hls, Hrole⟩

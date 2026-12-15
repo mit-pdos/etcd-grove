@@ -40,7 +40,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.OrchRun.spec : Prop :=
     1 ≤ uint.Z ops → uint.Z ops ≤ 2 ^ 20 → uint.Z adminMs + 1 < 2 ^ 64 →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis ∗
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-        sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset ∗
+        (∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF))) ∗ net.rpc.codecUnset ∗
         hraft_ant.deployRepr dv D ∗
         (⌜hraft_ant.wellFormed D⌝ -∗ ∃ (K : HCluster GF) (γp : github_com.mit_pdos.etcd_grove.examples.lib.remote.PendNames),
           ⌜D.cluster = K.D⌝ ∗ orchShare K γp) }}

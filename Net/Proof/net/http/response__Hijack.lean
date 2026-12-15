@@ -75,6 +75,7 @@ theorem wp_hijack [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   imodintro
   wp_auto
   wp_apply wp_disableWriteContinue $$ [$Hec] as Hec
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hown, Hinv⟩
   iunfold connMuInv at Hinv
   icases Hinv with ⟨%b, Hhj, Hγh2⟩

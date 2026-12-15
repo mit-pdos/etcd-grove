@@ -48,6 +48,7 @@ theorem grpc.ccResolverWrapper.update.wp_proof
   icases Hccr with ⟨#Hcc, #Hmu⟩
   wp_apply wp_with_defer as %defer defer
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold ccrLockInv at HR
   icases HR with ⟨%closed, %sl0, %ads0, %e0, %ch, %γc, Hclosed, Haddrs, Hsl0, Hcap0, %Hads0, Herr, Hnotify, Hbc⟩

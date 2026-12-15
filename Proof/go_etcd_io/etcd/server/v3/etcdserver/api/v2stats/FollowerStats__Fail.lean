@@ -36,6 +36,7 @@ theorem v2stats.FollowerStats.Fail.wp_proof :
   (try wp_auto)
   wp_method_call
   wp_call
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, %c, %l, Hc, Hl⟩
   (try wp_auto)
   wp_method_call

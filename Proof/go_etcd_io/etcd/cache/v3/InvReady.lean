@@ -85,7 +85,7 @@ def readyLockInv (r : Loc) (γ : ReadyNames) : IProp GF :=
 
 /-- `r` is a `*ready` with ghost names `γ` (persistent): its mutex guards `readyLockInv`. -/
 def isReady (r : Loc) (γ : ReadyNames) : IProp GF :=
-  sync.isMutex (readyMuAddr r) (readyLockInv r γ)
+  (∃ γm, sync.isMutex γm (readyMuAddr r) (readyLockInv r γ))
 
 instance isReady_persistent (r : Loc) (γ : ReadyNames) : Persistent (isReady (GF := GF) r γ) := by
   unfold isReady; infer_instance

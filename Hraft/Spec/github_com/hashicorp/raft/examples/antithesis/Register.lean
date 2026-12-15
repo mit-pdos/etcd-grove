@@ -30,7 +30,7 @@ open github_com.hashicorp.raft.examples.antithesis
 net/rpc's unregistered codec state (`SetCodec`'s premise). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.Register.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-      sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset }}
+      (∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF))) ∗ net.rpc.codecUnset }}
     (App (Val (@! Register)) (Val #()))
   {{ RET #(); net.rpc.codecSet (antCodec (GF := GF)) }}
 

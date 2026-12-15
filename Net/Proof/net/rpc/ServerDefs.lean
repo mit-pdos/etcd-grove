@@ -182,8 +182,8 @@ instance rcvrNone_persistent (nm : GoString) (rp : Loc) :
 /-- The `*methodType` `mt` `register` made for a method of `rcvr` meeting `Sm` (persistent). -/
 def methodTypeIs (C : CodecSpec GF) (rcvr : GoInterface) (Sm : MSpec GF) (mt : Loc) : IProp GF :=
   iprop(∃ mm : Loc, structFieldRef net.rpc.methodType go!"m" mt ↦□ mm ∗ methodOk C rcvr Sm mm ∗
-    sync.isMutex (structFieldRef net.rpc.methodType go!"Mutex" mt)
-      (∃ n : w64, structFieldRef net.rpc.methodType go!"numCalls" mt ↦ n))
+    (∃ γm, sync.isMutex γm (structFieldRef net.rpc.methodType go!"Mutex" mt)
+      (∃ n : w64, structFieldRef net.rpc.methodType go!"numCalls" mt ↦ n)))
 
 instance methodTypeIs_persistent (C : CodecSpec GF) (rcvr : GoInterface) (Sm : MSpec GF)
     (mt : Loc) : Persistent (methodTypeIs (GF := GF) C rcvr Sm mt) := by
@@ -244,9 +244,9 @@ def respFreeInv (s : Loc) : IProp GF :=
 owner (`none`), or an owner `γf` (`some γf`, `svcOwn γf`), who knows which names are free. -/
 def isServerO (s : Loc) (γ : GName) (o : Option GName) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-    sync.isMutex (structFieldRef net.rpc.Server go!"mapLock" s) (svcMapInvO γ o s) ∗
-    sync.isMutex (structFieldRef net.rpc.Server go!"reqLock" s) (reqFreeInv s) ∗
-    sync.isMutex (structFieldRef net.rpc.Server go!"respLock" s) (respFreeInv s))
+    (∃ γm, sync.isMutex γm (structFieldRef net.rpc.Server go!"mapLock" s) (svcMapInvO γ o s)) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef net.rpc.Server go!"reqLock" s) (reqFreeInv s)) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef net.rpc.Server go!"respLock" s) (respFreeInv s)))
 
 instance isServerO_persistent (s : Loc) (γ : GName) (o : Option GName) :
     Persistent (isServerO (GF := GF) s γ o) := by
@@ -472,8 +472,8 @@ def callReady (C : CodecSpec GF) (svc mt : Loc) (argv replyv : GoInterface)
   iprop(∃ (rcvr : GoInterface) (mm : Loc) (v : net.rpc.Method),
     structFieldRef net.rpc.service go!"rcvr" svc ↦□ rcvr ∗
     structFieldRef net.rpc.methodType go!"m" mt ↦□ mm ∗ mm ↦□ v ∗
-    sync.isMutex (structFieldRef net.rpc.methodType go!"Mutex" mt)
-      (∃ n : w64, structFieldRef net.rpc.methodType go!"numCalls" mt ↦ n) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef net.rpc.methodType go!"Mutex" mt)
+      (∃ n : w64, structFieldRef net.rpc.methodType go!"numCalls" mt ↦ n)) ∗
     WP (App (App (App (Val #v.Call') (Val #rcvr)) (Val #argv)) (Val #replyv))
       {{ fun r' => iprop(∃ e : GoInterface, ⌜r' = #e⌝ ∗ callRet C replyv Φ e) }})
 

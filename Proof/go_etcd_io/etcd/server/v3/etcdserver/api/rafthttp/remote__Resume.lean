@@ -32,8 +32,8 @@ theorem rafthttp.remote.Resume.wp_proof : rafthttp.remote.Resume.spec (GF := GF)
   · iPkgInit
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock _ (remoteLockInv g) $$ [] as ⟨Hlocked, Hinv⟩
-  · iexact Hmu
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (remoteLockInv g) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold remoteLockInv at Hinv
   icases Hinv with ⟨%b, Hb⟩
   (try wp_auto)

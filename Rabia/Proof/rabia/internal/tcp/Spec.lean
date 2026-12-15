@@ -84,7 +84,7 @@ def proxyTcpRO (γ : Names) (k : Nat) (p : Loc) : IProp GF :=
   iprop(∃ (scs cns rds wrs : GoSlice), structFieldRef ProxyTCP go!"SendChan" p ↦□ scs ∗
     structFieldRef ProxyTCP go!"Conns" p ↦□ cns ∗ structFieldRef ProxyTCP go!"Readers" p ↦□ rds ∗
     structFieldRef ProxyTCP go!"Writers" p ↦□ wrs ∗
-    sync.isMutex (structFieldRef ProxyTCP go!"ConnsLock" p) (tableInv γ scs cns rds wrs))
+    (∃ γm, sync.isMutex γm (structFieldRef ProxyTCP go!"ConnsLock" p) (tableInv γ scs cns rds wrs)))
 
 /-- The rest of proxy `k`'s endpoint `p` before `Connect`: its listener, the client channel and
 the request receipts. -/

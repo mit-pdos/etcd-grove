@@ -165,6 +165,7 @@ theorem memStorMeta_fresh (M : GMap Loc MemStorNamesRec) (ms : Loc) (γs : MemSt
   · ipureintro; exact h
   iunfold memStorMeta
   iexists n, hp
+  ihave #Hmu := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu
   iframe Hinit Hmu HhardState Hhs Hc
 
 /-- The cell out of a storage's `memStorMeta`. -/

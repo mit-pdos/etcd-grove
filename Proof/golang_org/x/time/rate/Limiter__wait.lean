@@ -60,6 +60,7 @@ theorem rate.Limiter.wait.wp_proof
   iNamed Hc'
   wp_auto
   wp_apply wp_with_defer as %defer defer
+  icases Hm with ⟨%γHm, #Hm⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hm] as ⟨Hlocked, Hinv⟩
   iunfold rate.limiterFields at Hinv
   icases Hinv with ⟨%l, %b, %tk, %la, %le, Hlimit, Hburst, Htokens, Hlast, HlastEvent⟩

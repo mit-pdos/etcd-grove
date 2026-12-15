@@ -39,6 +39,7 @@ theorem v2stats.ServerStats.BecomeLeader.wp_proof
   (try wp_auto)
   wp_method_call
   wp_call
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold v2stats.ssLockR at HR
   icases HR with ⟨%v, Hv, %Hq⟩

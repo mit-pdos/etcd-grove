@@ -167,6 +167,7 @@ theorem connectToClient_proof : connectToClient.spec (GF := GF) (hG := hG) := by
       subst hw'
       simp only [List.nil_append]
       wp_auto
+      icases Hwmu with ⟨%γHwmu, #Hwmu⟩
       wp_apply sync.Mutex.wp_Lock $$ [$Hwmu] as ⟨Hlocked, HR⟩
       ihave #Hwok := net.conn_streamWriterOk QpNetDeps.connWrite t cn false (clientAddr cl) la ra ed
         (clientInProto γ cl) (clientInProto_prefixClosed γ cl) $$ [$Hca $Hed]

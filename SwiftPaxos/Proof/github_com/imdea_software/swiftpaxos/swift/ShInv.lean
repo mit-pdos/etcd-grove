@@ -29,6 +29,7 @@ public import SwiftPaxos.GeneratedProof.github_com.imdea_software.swiftpaxos.hoo
 public import Perennial.Proof.sync.Base
 public import Perennial.Proof.sync.PoolDefs
 public import Perennial.Ghost.GhostMap
+public import Perennial.Golang.Theory.Unsafe
 
 @[expose] public section
 
@@ -63,7 +64,7 @@ def swift.succInv (d : Loc) : IProp netDistGF :=
 descriptor's `successorsL` mutex. -/
 def swift.shInv (γsh : GName) : IProp netDistGF :=
   iprop(∃ m : GMap Loc Qp, ghostMapAuth γsh 1 m ∗
-    [∗map] d ↦ _q ∈ m, sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d))
+    [∗map] d ↦ _q ∈ m, (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)))
 
 /-- An `*OptCondF` field's value as `ReinitCondF` wants it: nil, or the object (the body of
 `hook.ocf.ownOcf` at some condition and store). -/
@@ -85,7 +86,7 @@ def swift.descRestA (γsh : GName) (d : Loc) : IProp netDistGF :=
   iprop(∃ (q : Qp) (ph sn : w64) (c : sp.Cmd) (vs dep hs pd sb : GoSlice) (p ap wa : Loc)
       (sl : Bool) (df : GoFunc),
     ghostMapElem γsh d (DFrac.own 1) q ∗
-    sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d) ∗
+    (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)) ∗
     swift.dfld d go!"phase" ↦ ph ∗
     swift.dfld d go!"cmd" ↦ state.Command.mk c.op c.key vs ∗ vs ↦*□ c.val ∗ ⌜c.op ≠ W8 3⌝ ∗
     swift.dfld d go!"dep" ↦ dep ∗ swift.dfld d go!"hs" ↦ hs ∗ swift.dfld d go!"seqnum" ↦ sn ∗
@@ -135,28 +136,29 @@ variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCfg]
 variable [swift.Assumptions]
 
-/-- A lock's `state` cell is never owned whole (the lock invariant holds a quarter of it). (Ported
-2026-11-24 to Perennial's `internal/sync` Go model: the cell is the `Mutex`'s `state`, a `w32`.) -/
-theorem swift.isLock_own_false (m : Loc) (R : IProp netDistGF) (v : w32) :
-    isLock m R ∗
+/-- A lock's `state` cell is never owned whole (the lock invariant holds it). (Ported
+2026-12-15 to Perennial's verified `internal/sync.Mutex`: the invariant holds the whole cell.) -/
+theorem swift.isLock_own_false (γ : _root_.Perennial.internal.sync.LockNames) (m : Loc)
+    (R : IProp netDistGF) (v : w32) :
+    isLock γ m R ∗
       typedPointsto (structFieldRef _root_.Perennial.internal.sync.Mutex go!"state" m) v (DFrac.own 1)
       ⊢ |={⊤}=> False := by
   iintro ⟨#Hm, Hp⟩
   rw [isLock_unseal]; unfold isLockDef
   iNamed Hm
   iinv Hinv with Hi Hclose
-  icases Hi with ⟨%v', >Hq, -⟩
-  icases typedPointsto_w32_frac_valid _ _ _ _ _ $$ Hq Hp with %Hbad
-  exfalso
-  have h : (Qp.quarter : Rat) + (1 : Qp) ≤ 1 := Hbad
-  simp at h
-  grind
+  icases Hi with ⟨%v', %c, %tr, >Hq, -⟩
+  iexfalso
+  iapply typedPointsto_own_false (V := w32) (n := 4) (by decide) _ v _ _
+  isplitl [Hp]
+  · iexact Hp
+  · iexact Hq
 
 /-- **A mutex's cell is never owned whole** (its `mu` is a lock's: `isLock_own_false`). PORT:
 Perennial's `sync.Mutex` is now a struct whose field `mu` is the lock. -/
 theorem swift.isMutex_own_false (m : Loc) (R : IProp netDistGF) (v : sync.Mutex) :
-    sync.isMutex m R ∗ typedPointsto m v (DFrac.own 1) ⊢ |={⊤}=> False := by
-  iintro ⟨#Hm, Hp⟩
+    (∃ γm, sync.isMutex γm m R) ∗ typedPointsto m v (DFrac.own 1) ⊢ |={⊤}=> False := by
+  iintro ⟨⟨%γm, #Hm⟩, Hp⟩
   iStructNamed Hp
   iStructNamed mu
   rw [sync.isMutex_unseal]; unfold sync.isMutexDef
@@ -170,7 +172,7 @@ theorem swift.shInv_fresh (γsh : GName) (d : Loc) (q : Qp) :
     inv swift.shN (swift.shInv γsh) ∗ £ 1 ∗
       typedPointsto (swift.dfld d go!"successorsL") (Perennial.zero_val sync.Mutex) (DFrac.own 1) ∗
       ▷ swift.succInv d ⊢
-    |={⊤}=> sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d) ∗
+    |={⊤}=> (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)) ∗
       ghostMapElem γsh d (DFrac.own 1) q := by
   iintro ⟨#Hinv, Hlc, Hl, HR⟩
   iinv Hinv with Hi Hclose
@@ -180,7 +182,7 @@ theorem swift.shInv_fresh (γsh : GName) (d : Loc) (q : Qp) :
   cases hd : m.lookup d with
   | some q0 =>
     ihave #Hmd := BigSepM.bigSepM_lookup (Φ := fun d _ =>
-      sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d))
+      (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)))
       (show Iris.Std.PartialMap.get? m d = some q0 from hd) $$ Hm
     imod Hclose $$ [Ha] with -
     · inext; iunfold swift.shInv; iexists m; iframe Ha; iexact Hm
@@ -188,12 +190,12 @@ theorem swift.shInv_fresh (γsh : GName) (d : Loc) (q : Qp) :
     · iframe Hmd; iexact Hl
     iexfalso; iexact Hf
   | none =>
-    imod sync.init_Mutex (swift.succInv d) (⊤ \ ↑swift.shN) _ $$ Hl HR with #Hmx
+    imod sync.init_Mutex (swift.succInv d) (⊤ \ ↑swift.shN) _ $$ Hl HR with ⟨%γHmx, #Hmx⟩
     imod ghost_map_insert d q hd $$ Ha with ⟨Ha, He⟩
     imod Hclose $$ [Ha] with -
     · inext; iunfold swift.shInv; iexists (m.insert d q); iframe Ha
       iapply (BigSepM.bigSepM_insert (Φ := fun d _ =>
-        sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d))
+        (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)))
         (show Iris.Std.PartialMap.get? m d = none from hd)).2
       iframe Hmx; iexact Hm
     imodintro
@@ -214,13 +216,13 @@ theorem swift.shInv_update (γsh : GName) (E : CoPset) (hE : ↑swift.shN ⊆ E)
   · inext; iunfold swift.shInv; iexists (m.insert d q'); iframe Ha
     ihave #Hm' := Hm
     ihave #Hmd := BigSepM.bigSepM_lookup (Φ := fun d _ =>
-      sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d))
+      (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)))
       (show Iris.Std.PartialMap.get? m d = some q from Hd) $$ Hm'
     icases (BigSepM.bigSepM_delete (Φ := fun d _ =>
-      sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d))
+      (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)))
       (show Iris.Std.PartialMap.get? m d = some q from Hd)).1 $$ Hm' with ⟨-, Hdel⟩
     iapply (BigSepM.bigSepM_insert_delete (Φ := fun d _ =>
-      sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d))).2
+      (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)))).2
     iframe Hmd Hdel
   imodintro
   iexact He

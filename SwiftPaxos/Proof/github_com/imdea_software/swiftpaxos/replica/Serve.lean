@@ -41,7 +41,7 @@ theorem replica.Replica.WaitForClientConnections.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   unfold replica.serveSt
   icases Hsv with ⟨%lv, %pcsl, %pcs, %al, HLis, #Hlok, #Hap, Hpc, Hpcs, Hpok, #HAlias⟩
   wp_auto

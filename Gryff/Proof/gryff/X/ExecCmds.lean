@@ -112,8 +112,9 @@ macro "reload_slot" : tactic => `(tactic| (
 
 set_option maxHeartbeats 8000000 in
 /-- `executeCommands()` (generic `GF`, internal: from a fresh search state). -/
-theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (xs : XS) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex ∗
+theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
+    (γm : internal.sync.LockNames) (xs : XS) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex γm ∗
         r.[src.gryff.Replica, go!"Shutdown"] ↦□ false ∗
         execPrivG ρ h xs [] ∗ ⌜xs.1 = [] ∧ ∀ u, xs.numF u = 0⌝ }}
       (App (Val (h @!! go.GoType.PointerType src.gryff.EPaxosRMWHandler.ty @!!
@@ -194,7 +195,7 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
       ihave HQ : (∃ (qv : w64) (t : List Ev) (xs : XS) (b : Bool) (l1 : List w32)
           (l2 : List w64),
           "q" ∷ q_ptr ↦ qv ∗ "executed" ∷ executed_ptr ↦ b ∗ "Hpis" ∷ pis ↦* l1 ∗
-          "Htos" ∷ tos ↦* l2 ∗ "Hown" ∷ sync.ownMutex mtx ∗ "HLA" ∷ L.LA t xs ∗
+          "Htos" ∷ tos ↦* l2 ∗ "Hown" ∷ sync.ownMutex γm mtx ∗ "HLA" ∷ L.LA t xs ∗
           "Hpriv" ∷ execPrivG ρ h xs [] ∗
           "%HQ" ∷ ⌜0 ≤ sint.Z qv ∧ sint.Z qv ≤ model.nR ∧ l1.length = model.nR ∧ l2.length = model.nR ∧
             ExecInv (stOf k t) xs⌝ : IProp GF) $$ [q executed Hpis Htos Hown HLA Hpriv]
@@ -239,7 +240,7 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
         ihave HJ : (∃ (iv : w32) (t : List Ev) (xs : XS) (b : Bool) (l1 : List w32)
             (l2 : List w64),
             "inst" ∷ inst_ptr ↦ iv ∗ "q" ∷ q_ptr ↦ qv ∗ "executed" ∷ executed_ptr ↦ b ∗
-            "Hpis" ∷ pis ↦* l1 ∗ "Htos" ∷ tos ↦* l2 ∗ "Hown" ∷ sync.ownMutex mtx ∗
+            "Hpis" ∷ pis ↦* l1 ∗ "Htos" ∷ tos ↦* l2 ∗ "Hown" ∷ sync.ownMutex γm mtx ∗
             "HLA" ∷ L.LA t xs ∗ "Hpriv" ∷ execPrivG ρ h xs [] ∗
             "%HJ" ∷ ⌜0 ≤ sint.Z iv ∧ sint.Z iv ≤ model.SLOTS ∧ l1.length = model.nR ∧ l2.length = model.nR ∧
               ExecInv (stOf k t) xs⌝ : IProp GF) $$ [inst q executed Hpis Htos Hown HLA Hpriv]
@@ -396,7 +397,7 @@ theorem wp_executeCommands (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc
               ihave Hv : slotView ρ xs (stOf k t) (W32 (sint.Z qv)) iv pw $$ [Hc]
               · iapply (slotView_some_open hc).2; iframe; ipureintro; exact hnn
               ihave HLA := HLAc $$ Hrow Hv
-              wp_apply wp_executeCommand L gR mtx ex t xs (W32 (sint.Z qv)) iv $$ [Hown HLA Hpriv]
+              wp_apply wp_executeCommand L gR mtx ex γm t xs (W32 (sint.Z qv)) iv $$ [Hown HLA Hpriv]
               · iframe; iframe #; ipureintro; exact ⟨hinv, hb⟩
               iintro %ok ⟨%t', %xs', Hown, HLA, Hpriv, %Hx⟩
               obtain ⟨-, -, hinv', hokx⟩ := Hx

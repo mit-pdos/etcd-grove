@@ -46,10 +46,12 @@ theorem DB.Commit.wp_proof (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p) $$ [$Hrw $Hsync]
+  icases Hrw with ⟨%γHrw, #Hrw⟩
+  wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p) $$ [$Hrw $Hsync]
     as ⟨Hl1, HW⟩
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock db.[DB, go!"metalock"] (metaR (GF := GF) γ db p) $$ [$Hmeta $Hsync]
+  icases Hmeta with ⟨%γHmeta, #Hmeta⟩
+  wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p) $$ [$Hmeta $Hsync]
     as ⟨Hl2, HM⟩
   (try wp_auto)
   iunfold metaR at HM
@@ -75,7 +77,7 @@ theorem DB.Commit.wp_proof (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj Heq
     ihave #Hfailed := monoNatLbOwn_get γ.fail 1 1 $$ Hfa
     (try wp_auto)
-    wp_apply sync.Mutex.wp_Unlock db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
+    wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
       $$ [$Hmeta $Hsync $Hl2 Hfl Hcur Hmb Hauth Hout Hfa Hrest]
     · iunfold metaR
       iexists true, mp, mx, hwm, mxc, T
@@ -84,7 +86,7 @@ theorem DB.Commit.wp_proof (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
       · ipureintro; exact Hmx
       dsimp only; iframe Hfa; iexists t; iexact Hrest
     (try wp_auto)
-    wp_apply sync.Mutex.wp_Unlock db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p)
+    wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p)
       $$ [$Hrw $Hsync $Hl1 Hcur1 Hmap1 Hout1 Hflds1 Hw Hcls1 Hst]
     · iunfold rwR; ileft
       iexists mp1, fl, hwm1, st, m
@@ -159,7 +161,7 @@ theorem DB.Commit.wp_proof (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
         ((mx.drop 16).take 64 ++ (mx.drop 4112).take 64) hmc128 (fun _ => rfl)
         $$ [Htok1 Hcur1 Hout1 Hout Hc0 Hc1] with ⟨Htok1, Hcur1, Hout1, Hout⟩
     · rw [e1, e2]; iframe; iframe #
-    wp_apply sync.Mutex.wp_Unlock db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
+    wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
       $$ [$Hmeta $Hsync $Hl2 Hfl Hcur Hmb Hauth Hout Hfa Hlast Hown3]
     · iunfold metaR
       iexists false, mx, mx, curPgid mx, mxc, T
@@ -184,7 +186,7 @@ theorem DB.Commit.wp_proof (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
       ⟨%Herr, ⟨%n', Hown⟩, %mp', %fl', %hwm', %st', %m', Hws, Hfl'⟩)
     · subst Herr
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Unlock db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p)
+      wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p)
         $$ [$Hrw $Hsync $Hl1 HW]
       · iexact HW
       (try wp_auto)
@@ -196,17 +198,17 @@ theorem DB.Commit.wp_proof (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
       | nil => exact absurd rfl Herr
       | ok ie =>
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Lock db.[DB, go!"metalock"] (metaR (GF := GF) γ db p) $$ [$Hmeta $Hsync]
+      wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p) $$ [$Hmeta $Hsync]
         as ⟨Hl2, HM⟩
       imod fail_handle γ db f fd p _ _ mp' fl' hwm' st' m' $$ [Hown Hws Hfl' HM] with ⟨%b, Hf, Hk⟩
       · iframe
       (try wp_auto)
       icases Hk $$ Hf with ⟨HM, HW, #Hfailed, Hown⟩
-      wp_apply sync.Mutex.wp_Unlock db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
+      wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p)
         $$ [$Hmeta $Hsync $Hl2 HM]
       · iexact HM
       (try wp_auto)
-      wp_apply sync.Mutex.wp_Unlock db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p)
+      wp_apply sync.Mutex.wp_Unlock _ db.[DB, go!"rwlock"] (rwR (GF := GF) γ db f fd p)
         $$ [$Hrw $Hsync $Hl1 HW]
       · iexact HW
       (try wp_auto)

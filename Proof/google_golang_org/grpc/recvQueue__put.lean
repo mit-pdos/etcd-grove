@@ -35,6 +35,7 @@ theorem grpc.recvQueue.put.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (
   · iPkgInit
   iunfold isRecvQueue at Hq
   (try wp_auto)
+  icases Hq with ⟨%γHq, #Hq⟩
   wp_apply wp_Lock $$ [$Hq] as ⟨Hlk, HR⟩
   iunfold recvQueueLockInv at HR
   iNamed HR

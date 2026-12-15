@@ -592,7 +592,7 @@ def swift.depSpecR (c : swift.DC) : IProp netDistGF :=
       (App (App (App (Val (c.rp @!! go.GoType.PointerType swift.Replica.ty @!! go!"getCmdDesc"))
         (Val #y)) (Val #interface.nil)) (Val #slice.nil))
     {{ (dd : Loc), RET #dd; swift.epochRd c.γe c.γxe c.rp c.rr q b bw stp rcp ∗ swift.shOwnR c d b q ∗
-        (⌜dd = null⌝ ∨ sync.isMutex (swift.dfld dd go!"successorsL") (swift.succInv dd)) }})
+        (⌜dd = null⌝ ∨ (∃ γm, sync.isMutex γm (swift.dfld dd go!"successorsL") (swift.succInv dd))) }})
 
 instance swift.depSpecR_persistent (c : swift.DC) : Persistent (swift.depSpecR c) := by
   unfold swift.depSpecR; infer_instance

@@ -103,7 +103,7 @@ def ctrInv (γid γb : GName) (start : w64) (c : Loc) : IProp GF :=
 /-- `c` is the client's counter of ids (persistent; see the file header). -/
 def isCtr (γid γb : GName) (c : Loc) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-    ∃ start : w64, sync.isMutex (structFieldRef counter go!"mu" c) (ctrInv γid γb start c))
+    ∃ start : w64, (∃ γm, sync.isMutex γm (structFieldRef counter go!"mu" c) (ctrInv γid γb start c)))
 
 instance isCtr_persistent (γid γb : GName) (c : Loc) : Persistent (isCtr (GF := GF) γid γb c) := by
   unfold isCtr; infer_instance

@@ -220,6 +220,7 @@ theorem swift.Replica.handleProposal.wp_proofN
         have hld : ld = true := hldme.mpr
           ((replica.leader.srem_leader v.ballot N ⟨Hids.2.2.2.1, by omega⟩ hb0 _ hme0).mp rfl)
         simp only [hld, if_true]
+        icases HcntL with ⟨%γHcntL, #HcntL⟩
         wp_apply sync.Mutex.wp_Lock $$ [$HcntL] as ⟨Hlocked, HR⟩
         iunfold swift.cntLInvR at HR
         icases HR with ⟨%n, %rc, %T, Hsn, Hrc, Hg⟩

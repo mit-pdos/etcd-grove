@@ -261,7 +261,7 @@ def lessorAtS (l conn : Loc) : IProp GF :=
         GoInterface) ∗
     retryLeaseAt rlc conn ∗
     structFieldRef go_etcd_io.etcd.client.v3.lessor go!"callOpts" l ↦□ sl ∗ callOptsAt sl ∗
-    sync.isMutex (lsF go!"mu" l) (lessorInv l γr) ∗
+    (∃ γm, sync.isMutex γm (lsF go!"mu" l) (lessorInv l γr)) ∗
     sync.isOnce (lsF go!"firstKeepAliveOnce" l) (ownBroadcastChan dc γd (iprop(True) : IProp GF) .Pending)
       iprop(True))
 

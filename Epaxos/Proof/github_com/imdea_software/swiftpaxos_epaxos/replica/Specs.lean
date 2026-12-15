@@ -40,7 +40,7 @@ def accEnd (γ : EpNames) (id : Nat) (L : List GoString) (conn : GoInterface) (c
 /-- What every goroutine of the framework holds: the read-only fields and the lock. -/
 def fwRun0 (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString) (p : FwPtrs)
     (Rext : IProp GF) : IProp GF :=
-  iprop(fwRO γ r id L p ∗ sync.isMutex (fld r go!"M") (fwLockInv γ id L p Rext))
+  iprop(fwRO γ r id L p ∗ (∃ γm, sync.isMutex γm (fld r go!"M") (fwLockInv γ id L p Rext)))
 
 instance fwRun0_persistent (γ : EpNames) (r : Loc) (id : Nat) (L : List GoString) (p : FwPtrs)
     (Rext : IProp GF) : Persistent (fwRun0 γ r id L p Rext) := by

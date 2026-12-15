@@ -29,7 +29,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Sink.Begin.spec : Pr
   ∀ (s : Loc) (sc : SinkCtx GF) (p : Loc) (ev : Event) (Q : Nat → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTraceSink s sc ∗ EtcdGrove.HraftTrace.eventOwn p ev ∗ (∀ r, emitStep sc ev r Q) }}
     (App (Val (s @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.Sink.ty @!! go!"Begin")) (Val #p))
-  {{ RET #(); ∃ r, sinkHeld s r ∗ EtcdGrove.HraftTrace.eventOwn p (EtcdGrove.HraftSim.atNode sc.name ev) ∗ Q r }}
+  {{ RET #(); ∃ r, sinkHeld s sc r ∗ EtcdGrove.HraftTrace.eventOwn p (EtcdGrove.HraftSim.atNode sc.name ev) ∗ Q r }}
 
 end spec
 

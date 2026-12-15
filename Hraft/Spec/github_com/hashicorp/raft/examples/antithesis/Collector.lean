@@ -31,7 +31,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.Collector.spec : Prop :=
     (D : hraft_ant.Deployment),
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis ∗
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗ isPkgInit (PROP := IProp GF) pkg_id.log ∗
-        sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset ∗
+        (∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF))) ∗ net.rpc.codecUnset ∗
         net.rpc.srvEnv ∗ hraft_ant.deployRepr dv D ∗ ⌜threadBound GF ≤ 2 ^ 31⌝ ∗
         (⌜hraft_ant.wellFormed D⌝ -∗ collShare P W D) }}
       (App (Val (@! github_com.hashicorp.raft.examples.antithesis.Collector)) (Val #dv))

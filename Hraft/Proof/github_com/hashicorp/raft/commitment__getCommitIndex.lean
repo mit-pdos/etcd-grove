@@ -40,6 +40,7 @@ theorem github_com.hashicorp.raft.commitment.getCommitIndex.wp_proof :
   icases Hcm with ⟨-, #Hcm⟩
   wp_method_call
   wp_call
+  icases Hcm with ⟨%γHcm, #Hcm⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hcm] as ⟨Hlocked, Hinv⟩
   unfold commitInv
   icases Hinv with ⟨%ch, %mi, %mm, %ci, %si, %n0, %p, %e, Hch, #Hchn, Hmi, Hmm, Hcc, #He, %Hdom, Hacks, Hci, Hcia, #Hcio, #Hsip, #Hn0, %Hsi, #Hl, #HInv⟩

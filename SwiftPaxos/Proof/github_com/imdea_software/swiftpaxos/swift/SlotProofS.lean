@@ -116,6 +116,7 @@ theorem swift.Replica.handleMsg.slotSpecS.wp_proof (γ0 : sp.Names) (γc γm : G
   iunfold swift.descRest at Hrest
   icases Hrest with ⟨%pd, %hs0, %sqn, %df, Hpd, Hsqn, Hhs0, Hdf, Hpdok⟩
   wp_auto
+  icases HhL with ⟨%γHhL, #HhL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HhL] as ⟨Hlk, HH⟩
   iunfold swift.historyLInv at HH
   icases HH with ⟨%cs, Hcs, %Hcsl⟩

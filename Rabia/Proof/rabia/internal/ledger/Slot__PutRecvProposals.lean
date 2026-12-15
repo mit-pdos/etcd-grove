@@ -38,6 +38,7 @@ theorem Slot.PutRecvProposals.wp_proof
   wp_call
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hm with ⟨%γHm, #Hm⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hm] as ⟨Hlocked, Hinv⟩
   iNamed Hinv
   ihave HΦ : |={⊤}=> (⌜cntOk (st.total 0 1 + 1)⌝ ∗ ghostVar γ (1 : Qp).half (st.addProp o) ∗ (True -∗ Φ #())) $$ [AU Hγ]

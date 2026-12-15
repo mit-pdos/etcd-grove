@@ -36,7 +36,7 @@ address, its mutex, the address's rpc protocol (`rpcAddr`, for the dial) and the
 `NewClient` needs. -/
 def isConn (p : Loc) (W : net.rpc.RpcWorld GF) (a : GoString) : IProp GF :=
   iprop(structFieldRef Conn go!"addr" p ↦□ a ∗
-    sync.isMutex (structFieldRef Conn go!"mu" p) (connInv W a p) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef Conn go!"mu" p) (connInv W a p)) ∗
     net.rpc.rpcAddr (Gg := hG.goose_globalGS) W a ∗ ⌜receiptBound GF ≤ 2 ^ 64⌝)
 
 instance isConn_persistent (p : Loc) (W : net.rpc.RpcWorld GF) (a : GoString) :

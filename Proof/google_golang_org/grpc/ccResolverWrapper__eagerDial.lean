@@ -84,6 +84,7 @@ theorem grpc.ccResolverWrapper.eagerDial.wp_proof
       wp_for_post
       iapply HΦ; itrivial
     try wp_auto
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
     iunfold ccrLockInv at HR
     icases HR with ⟨%closed, %sl0, %ads0, %e0, %ch, %γc, Hclosed, Haddrs, Hsl0, Hcap0, %Hads0, Herr,
@@ -105,6 +106,7 @@ theorem grpc.ccResolverWrapper.eagerDial.wp_proof
       wp_for_post
       iapply HΦ; itrivial
     try wp_auto
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
     iunfold ccrLockInv at HR
     icases HR with ⟨%closed, %sl0, %ads0, %e0, %ch, %γc, Hclosed, Haddrs, Hsl0, Hcap0, %Hads0, Herr,

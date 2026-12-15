@@ -67,7 +67,7 @@ def nodeLockR (γ : sp.Names) (n : sp.PNode) (p : proph_id) : IProp netDistGF :=
 /-- The ghost `g` is claimed for `n`: its prophecy `p`, its mutex guarding `nodeLockR`. -/
 def isNodeGhost (γ : sp.Names) (n : sp.PNode) (g : Loc) : IProp netDistGF :=
   iprop(∃ p : proph_id, ⌜g ≠ null⌝ ∗ structFieldRef client.Ghost go!"p" g ↦□ p ∗
-    sync.isMutex (structFieldRef client.Ghost go!"mu" g) (nodeLockR γ n p))
+    (∃ γm, sync.isMutex γm (structFieldRef client.Ghost go!"mu" g) (nodeLockR γ n p)))
 
 instance isNodeGhost_persistent γ n g : Persistent (isNodeGhost γ n g) := by
   unfold isNodeGhost; infer_instance

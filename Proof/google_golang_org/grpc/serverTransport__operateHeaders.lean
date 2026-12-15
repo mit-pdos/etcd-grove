@@ -789,6 +789,7 @@ theorem grpc.serverTransport.operateHeaders.wp_proof
               #Hmu, #Hsk⟩
             ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
             · iPkgInit
+            icases Hmu with ⟨%γHmu, #Hmu⟩
             wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
             iunfold srvConnLk at HR
             icases HR with ⟨%dr, %cl, %sp, Hdr, Hcl, Hstr, Hspc, Hbc, Hsps⟩

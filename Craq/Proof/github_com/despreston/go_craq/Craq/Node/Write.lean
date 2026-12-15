@@ -135,6 +135,7 @@ theorem wp_Write (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : GoString)
     isplitr
     · iapply argOk_string
     · iapply argOk_u64
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmu] with ⟨Hlocked, Hlk⟩
   iunfold lockInv at Hlk
   icases Hlk with ⟨%h, %t, %nbrs, %lat, %S, Hls, Hrole⟩
@@ -246,6 +247,7 @@ theorem wp_commitAndSend (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : Go
   wp_method_call
   wp_call
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] with ⟨Hlocked, Hlk⟩
   iunfold lockInv at Hlk
   icases Hlk with ⟨%h, %t, %nbrs, %lat, %S, Hls, Hrole⟩
