@@ -35,11 +35,11 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectE
 /-- The installed backend and the lessor invariant supply the grant
 method. The same read-only field used by the lessor gives the upper
 bound on the minimum TTL needed to reconstruct the lease bucket. -/
-theorem srvGrantClose_of_real
+theorem srvGrantClose_of_real (secured : Bool)
     (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal) (al ast lp cl : Loc)
     (W P : IProp GF) (Pr : backend.Data → IProp GF) {u : w64 → Option (List GoString)}
     (htie : E.BkTie = srvBkTie d) (hPk : E.Pk = fun _ => P) (hPr : E.PrB = fun _ => Pr)
-    (hro : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be u))
+    (hro : E.RO = srvRestOwnAtH secured E.authMode d.γB cl (srvObjsOn al ast lp cl d.be u))
     (hf : E.f ≠ func.nil) (hlp : mvcc.leaseParams d.P) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       srvLessorAddr s ↦□ lease.lessorIface lp ∗
@@ -57,12 +57,13 @@ theorem srvGrantClose_of_real
   isplitr
   · iexact Hl
   rw [hPk, htie, hPr, hro]
-  iapply apply.grantClauseClose_of_real
+  iapply apply.grantClauseClose_of_real secured
     (lease.lessor.Grant.wp_proofWithPersist lease.wp_NewLease lease.lessor.wp_isPrimary
       lease.Lease.wp_refresh lease.Lease.wp_forever lease.LeaseExpiredNotifier.wp_RegisterOrUpdate
       lease.lessor.wp_scheduleCheckpointIfNeeded)
     schema.wp_MustUnsafePutLease backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply
-    backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID
+    (backend.batchTxBuffered.UnsafePut.wp_proofCell secured backend.batchTx.wp_UnsafePut backend.txWriteBuffer.wp_put)
+    backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID
     schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.Lease.wp_TTL
     lp E.γ E.mt d W P Pr E.f E.authMode al ast cl hlp hf
   iframe Hpkg Hinv Hcfg Hmt HB Hhk
@@ -87,7 +88,7 @@ theorem srvGrantClose_of_server (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Met
   icases Hs with ⟨-, -, -, ⟨%fv, #Hf⟩, -, -, -, -, -, #Hsite⟩
   iunfold srvLeaseSite at Hsite
   icases Hsite with ⟨%d, %al, %ast, %lp, %cl, %u, %hsite, #Hl, #Hinv, #Hcfg, #Hmt⟩
-  obtain ⟨htie, hlp, hro⟩ := hsite
+  obtain ⟨htie, hlp, secured, hro⟩ := hsite
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, %hp, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩
   iunfold srvBeHooked at Hbh
@@ -110,7 +111,7 @@ theorem srvGrantClose_of_server (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Met
     isplitr; · iexact Hfor
     isplitl [Hkv]; · iexact Hkv
     iexact Hrest
-  iapply srvGrantClose_of_real s E d al ast lp cl (mvcc.api.mvccW gx) P Pr htie hpke hpr hro hp.2.2 hlp
+  iapply srvGrantClose_of_real secured s E d al ast lp cl (mvcc.api.mvccW gx) P Pr htie hpke hpr hro hp.2.2 hlp
   iframe Hl Hinv Hcfg Hmt HB Hhook
   iPkgInit
 

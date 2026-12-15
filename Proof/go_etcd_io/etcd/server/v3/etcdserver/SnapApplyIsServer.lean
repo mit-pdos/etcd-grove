@@ -141,7 +141,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   iunfold srvLeaseSite
   iexists d', al, ast, lp, v.cluster, (membership.memUrls (memBoot γr.raft.raft.boot))
   isplitr
-  · ipureintro; exact ⟨rfl, hlp, rfl⟩
+  · ipureintro; exact ⟨rfl, hlp, false, rfl⟩
   simp only [snapE_γ, snapE, apply.AEnv.onBe]
   rw [srvLpFix.mt hfix]
   iframe Hlpf Hlinv Hlcfg Hlmt
