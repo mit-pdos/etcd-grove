@@ -59,7 +59,11 @@ to compare it with `context.DeadlineExceeded` (`errors.IsDeadlineExceeded`'s `de
 `(∀ T, ty ≠ *T) ∧ SafeMapKey go.error err ∧ ty ≠ deadlineExceededError`, whose `SafeMapKey` no
 non-pointer meets since Perennial's P8c: the axiom was false (a program calling it with cost 32
 then panicking had a proof; `notes/bcrypt-invalidcost-false.md`). The new branch implies the old
-one's other two conjuncts. -/
+one's other two conjuncts. (#94 `dyn`, 2026-12-15) The pointer error is an `*errors.errorString`
+(`ErrPasswordTooLong = errors.New(...)`, bcrypt.go:87, returned at :97; go1.27.3 `src/errors/errors.go:64-65`,
+`&errorString{text}`): the post pins it, so that its `Error()` is the translated
+`errors.errorString.Error` (pinned by `bcrypt.Assumptions`' `errors` import), and the other error's is
+`InvalidCostError.Error` (bcrypt.go:52; names-only until bcrypt's methods are pinned). -/
 abbrev bcrypt.GenerateFromPassword.spec : Prop :=
   ∀ (pw : GoSlice) (p : List w8) (dp : DFrac) (cost : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.golang_org.x.crypto.bcrypt ∗ pw ↦*{dp} p }}
@@ -71,7 +75,8 @@ abbrev bcrypt.GenerateFromPassword.spec : Prop :=
           methodSet ei.ty !! go!"GRPCStatus" = none ∧
           (methodSet ei.ty !! go!"Format" = none ∧
             methodSet ei.ty !! go!"Error" = some (go.signature.Signature [] false [go.string])) ∧
-          (_root_.Perennial.errors.IsPointerError ei ∨
+          ((_root_.Perennial.errors.IsPointerError ei ∧
+              ei.ty = go.GoType.PointerType _root_.Perennial.errors.errorString.ty) ∨
             (ei.ty = golang_org.x.crypto.bcrypt.InvalidCostError.ty ∧ ∃ c : w64, ei.v = #c))⌝ ∗
           (∃ m : GoString, □ ∀ Φ : val → IProp GF, ▷ Φ #m -∗
             WP (App (Val #(methods ei.ty go!"Error" ei.v)) (Val #())) {{ Φ }}) ∗ ⌜h = slice.nil⌝ ∗

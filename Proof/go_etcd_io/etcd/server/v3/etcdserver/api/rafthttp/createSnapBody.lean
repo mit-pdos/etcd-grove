@@ -134,7 +134,7 @@ theorem rafthttp.createSnapBody.wp_proof
     isplitl
     · iunfold http.streamReaderOk at Hsr
       icases Hsr with ⟨%mri, %Hmri, #HR⟩
-      subst Hmri
+      cases Hmri
       iunfold http.streamReaderOk
       iexists _
       isplitr
