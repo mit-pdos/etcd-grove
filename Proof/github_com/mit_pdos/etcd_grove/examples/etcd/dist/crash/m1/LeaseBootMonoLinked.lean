@@ -25,8 +25,13 @@ attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcd
   etcdFsSemOk
 
 theorem etcdBootCOff_mono : EtcdBootCAt (fun d => d.cfg.auth = false ∧ lmOf d = .mono) := by
-  apply etcdBootCMode_of_serve false .mono (by decide)
+  apply etcdBootCMode_of_serve false .mono
   intro _ _ _ _ _ _ _ _ _ G π L
   exact Serve_dist.specAtOffMono_holds (hG := ⟨G, atCtx L⟩)
+
+theorem etcdBootCOff_revocable : EtcdBootCAt (fun d => d.cfg.auth = false ∧ lmOf d = .revocable) := by
+  apply etcdBootCMode_of_serve false .revocable
+  intro _ _ _ _ _ _ _ _ _ G π L
+  exact Serve_dist.specAtOffRevocable_holds (hG := ⟨G, atCtx L⟩)
 
 end Perennial.EtcdGrove.etcd_dist.Skel
