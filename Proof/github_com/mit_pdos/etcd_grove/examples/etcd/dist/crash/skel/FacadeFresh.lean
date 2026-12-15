@@ -275,7 +275,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 (Until 2026-12-11 a field `rh` turned raft's mark `RH` into `raftState … init` at a crash. It was false for theorem A
 (risk 4: `raftOpen` mints `RH` at a restart's state), and is gone: a crash before the handover refutes the mark (`RHf`),
 one after it goes through `protoCrash` like a restart's.) -/
-structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) :
+structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (lm : lease.Mode := .none) :
     Prop where
   rowsP : ∀ L, Persistent (R.rows L)
   relFresh : ∀ m, R.RecRel .fresh m ↔ m = .fresh
@@ -287,7 +287,7 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
   first : ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
     L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-    (⊢ memberShareD c .none d (distPs d) (distCtxs d) bl i -∗
+    (⊢ memberShareD c lm d (distPs d) (distCtxs d) bl i -∗
       Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
       etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
         (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
@@ -412,7 +412,7 @@ protocol state opened (`protoOut`), the stores allocated from the directories at
 into the member invariant's and the boot thread's quarters, the tokens and the receipts' authority allocated, the
 vacancy armed (raft's `nodeVacant_arm`: the arm's vacancy to the code for `StartNode`, its crash token to the member
 invariant), and the member invariant allocated at arm `U` (`memberInvU_allocU`). -/
-theorem imgR_bootFresh (h : FreshSpecs R c d bl i) (L : GooseLocalGS etcdDistGF) (γm : GName) :
+theorem imgR_bootFresh {lm : lease.Mode} (h : FreshSpecs R c d bl i lm) (L : GooseLocalGS etcdDistGF) (γm : GName) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ isPkgInit (PROP := IProp etcdDistGF) pkg_id.google_golang_org.protobuf.proto -∗
       etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
@@ -493,7 +493,7 @@ theorem imgR_bootFresh (h : FreshSpecs R c d bl i) (L : GooseLocalGS etcdDistGF)
   crash, `ImgR.runCrash.law` (`imgR_runCrash`: `member_crash`, `recover_ok`, `protoCrash`, `restTransfer`; one credit),
   whose disk is at
   `.fresh` if no `Save` ran and at an image otherwise. -/
-theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R etcdCQ) :
+theorem imgR_freshCrash {lm : lease.Mode} (h : FreshSpecs R c d bl i lm) (hRun : ImgR.runCrash.law R etcdCQ) :
     ImgR.freshCrash.law R etcdCQ := by
   intro L L' V' γm hL hL'
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, L⟩
@@ -588,7 +588,7 @@ theorem imgR_freshCrash (h : FreshSpecs R c d bl i) (hRun : ImgR.runCrash.law R 
 
 /-- **(1) first** (I-F, I-R): the start's share gives the first generation (`first`): its disk at `.fresh` (no WAL, the
 empty data directory, `ifFirst`, at the empty committed log) and its protocol state. -/
-theorem imgR_first (h : FreshSpecs R c d bl i) : MemberDiskI.first.law (ImgR.I R) c d bl i := by
+theorem imgR_first {lm : lease.Mode} (h : FreshSpecs R c d bl i lm) : MemberDiskI.first.law (ImgR.I R) c d bl i lm := by
   intro L m σ hL hm hS
   iintro Hsh Hfs Hgs
   imod h.first L m σ hL hm hS $$ Hsh Hfs with ⟨#Hcf, #Hdf, Hw, Hd, #HC, Hp⟩

@@ -131,8 +131,42 @@ theorem MainLogger.startB_exists {α : Type} (Bt : α → Loc → ReqNames → a
   · iexact Hb
   iexact Htok
 
+/-- A restarted lessor can start at the recovered snapshot. Only the
+lease-free Serve proof still uses the original reader contract. -/
+def memberLeaseAt (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) : IProp GF :=
+  if m = .none then srvLeaseRd s E m else iprop(∃ σ₀ : lease.LSnap, lease.srvInvAt s E m σ₀)
+
+instance memberLeaseAt_persistent (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
+    Persistent (memberLeaseAt s E m) := by
+  unfold memberLeaseAt
+  split <;> infer_instance
+
+theorem memberLeaseAt_lessorRd (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
+    memberLeaseAt s E m ⊢
+      srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) := by
+  unfold memberLeaseAt
+  split
+  · exact srvLeaseRd_lessorRd s E m
+  iintro ⟨%σ₀, #H⟩
+  iapply lease.srvInvAt_lessorRd s E m σ₀ $$ H
+
+theorem memberLeaseAt_of_snapshot (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) (σ₀ : lease.LSnap) :
+    lease.srvInvAt s E m σ₀ ⊢ memberLeaseAt s E m := by
+  iintro Hinv
+  iunfold memberLeaseAt
+  by_cases h : m = .none
+  · rw [if_pos h]
+    iunfold srvLeaseRd
+    iexists true
+    iright
+    isplitr
+    · ipureintro; exact h
+    iexists σ₀; iexact Hinv
+  rw [if_neg h]
+  iexists σ₀; iexact Hinv
+
 /-- A started member keeps its own auth store through peer startup and the
-wait for readiness. The store belongs to this incarnation. With auth off the
+wait for readiness. The store belongs to this incarnation. With auth and leases off the
 resource reduces to `memberUpLK` definitionally. -/
 def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode) (γl : GName) (ready : Bool := true) : IProp GF :=
@@ -148,7 +182,7 @@ def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AE
     memberReadSlots s ρ.rd ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
-    srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
+    srvPeerCtl γn s id ∗ memberLeaseAt s E m ∗
     -- (restart walk G5, ledger 2026-12-11) at `K = true` the stop right at some escrow `Img`: a crash-mode `Start`
     -- escrows the stop's leftovers (`stopCleanupImage.specCrash`), not the stopped member's image
     (∃ (dd : GoString) (w : GName),
@@ -165,7 +199,7 @@ theorem memberUpAt_req (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : 
   iunfold memberUpAt at H
   icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
     Hright, #Hcca⟩
-  ihave #Hl := srvLeaseRd_lessorRd s E lm $$ Hlrd
+  ihave #Hl := memberLeaseAt_lessorRd s E lm $$ Hlrd
   icases Hl with ⟨#Hl1, #Hl2⟩
   isplitl [Hlb Hgo Hrr Hwb Hsf Hbemu Hpc Hright]
   · iintro Hlg

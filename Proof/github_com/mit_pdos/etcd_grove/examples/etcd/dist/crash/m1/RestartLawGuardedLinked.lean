@@ -66,8 +66,8 @@ theorem memberGuarded_built (π : NetProtoGS) (a : Inputs) :
 variable [π : NetProtoGS]
 
 /-- Law (6) for both constructors at the same member. -/
-theorem start_guarded (a : Inputs) :
-    Robust.MemberDiskI.start.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i d.cfg.auth := by
+theorem start_guarded (a : Inputs) (lm : lease.Mode) :
+    Robust.MemberDiskI.start.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i d.cfg.auth lm := by
   intro L γm ds lg _ _ _ hrb
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -77,10 +77,10 @@ theorem start_guarded (a : Inputs) :
   iunfold builtPinned at Hb
   icases Hb with (Hb | Hb)
   · iapply (startB_builtRFFreshPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ)
-      (memberIdD d i) hrb srv ρ E₀ γl) $$ [Hb Htok] HΦ
+      (memberIdD d i) lm hrb srv ρ E₀ γl) $$ [Hb Htok] HΦ
     iframe Hpkg Hb Htok
   iapply (startB_builtRFRestartPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ)
-    (memberIdD d i) hrb srv ρ E₀ γl) $$ [Hb Htok] HΦ
+    (memberIdD d i) lm hrb srv ρ E₀ γl) $$ [Hb Htok] HΦ
   iframe Hpkg Hb Htok
 
 /-- The cluster allocation fixes the abstract retention. A fresh member and a
@@ -99,14 +99,15 @@ theorem newServer_law_imageGuarded (a : Inputs)
     (Hd : d.WellFormed)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
-    (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth)
-    (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i) :
-    Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i := by
+    {lm : lease.Mode} (hnr : lm ≠ .revocable) (hexp : lm = .mono → lease.leasesNoExpiry)
+    (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
+    (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm) :
+    Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm := by
   let KS := seams G π bl c d i
   have hImgSelRt : imgRestartPreH.law (memberGuarded c d bl i π a) KS c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw)
-      (memberRestartInst c d bl i) :=
-    restart_linkedPreH c d bl i a Hd hSO hb Henv.disk.2
+      (memberRestartInst c d bl i) lm :=
+    restart_linkedPreH c d bl i a Hd hSO hnr hexp hb Henv.disk.2
   have hCfg : cfgOk.law (memberGuarded c d bl i π a) d i :=
     facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0)
       (extra c d bl i (pinInputs a))
@@ -191,7 +192,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
   obtain ⟨hcgo, hgeno, hok, hbind, hcbl, hhnl, hmem⟩ := Hρo
   imod (Robust.lessorSlot_allocR (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
   imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
-  imod (etcdstart.memberRestartFacts_alloc hnn { c.γ with reg := r } ρo (memberIdD d i) (au := d.cfg.auth)) $$ Hrf
+  imod (etcdstart.memberRestartFacts_alloc hnn { c.γ with reg := r } ρo (memberIdD d i) (au := d.cfg.auth) (lm := lm)) $$ Hrf
     with ⟨%ρ, %E₀, %Φs, %Hρr, Hrb⟩
   obtain ⟨Hrn, -⟩ := Hρr
   iunfold etcdstart.memberRestartBoot at Hrb
@@ -199,8 +200,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
     Hrev, Hrdn, Hlw, #Hkvρ⟩
   obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hrun, hau', -⟩ := Hρ
   have hcg : kvCongr ρ.rd.kv c.γk := kvCongr_trans (kvCongr_symmR Hrn.2.1) hcgo
-  have hlmρ : ρ.rd.kv.lm = .none := hcg.2.2.2.2.2.2.2.2.1.trans hklg
-  have hlgρ : ρ.rd.kv.lg = false := by simp [KVNames.lg, hlmρ]
+  have hlmρ : ρ.rd.kv.lm = lm := hcg.2.2.2.2.2.2.2.2.1.trans hklg
   have Hbgo := BootGoD.of_wf Hd
   obtain ⟨-, -, Hnok, Hmlen, Hnlen⟩ := Hd.members
   simp only [typed.maxMembers] at Hmlen
@@ -224,7 +224,11 @@ theorem newServer_law_imageGuarded (a : Inputs)
   have HrbN : receiptBound etcdDistGF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
   have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
   have hvsγ : ({ c.γ with reg := r } : SrvRaft).vs = distPs d := hvs
-  have hslg : lease.runCfg (GF := etcdDistGF) ρ.rd.kv.lm .none := by rw [hlmρ]; exact lease.runCfg_none
+  have hbootLease : lease.bootCfg (GF := etcdDistGF) ρ.rd.kv.lm lm ρ.rd.kv.au := by
+    cases lm with
+    | none => exact lease.bootCfg_none _ _ hlmρ
+    | mono => exact lease.bootCfg_mono _ _ hlmρ (hexp rfl)
+    | revocable => exact (hnr rfl).elim
   ihave #Hsls' : [∗map] n ↦ sl ∈ M, sl ↦*□ iuOf (gmsD d) n $$ []
   · rw [← iuP_peerOf]; iexact Hsls
   ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
@@ -260,13 +264,13 @@ theorem newServer_law_imageGuarded (a : Inputs)
       (memberCfg (configOf d m cl) lg cluster pu cu
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := r } (memberIdD d i)
-      ρ ρo E₀ (2 ^ 48 - 1) Φs (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) .none γl γa Rf
+      ρ ρo E₀ (2 ^ 48 - 1) Φs (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) lm γl γa Rf
       (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
       (fun γA ρw => memberRestartSeam c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf γA ρw)
       (memberRestartPinnedSeam c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
       (memberRestartPinned_seed c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
-      hraft Hrn (by show c.γ.rule = _; exact Hγb.2) Hnsn hc0' hch' hlgρ
-      (by rw [hlmρ]; exact fun h => nomatch h) hlog'
+      hraft Hrn (by show c.γ.rule = _; exact Hγb.2) Hnsn hc0' hch'
+      (by rw [hlmρ]; exact hnr) hlog'
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
       (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
@@ -277,7 +281,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
       (lease.minTTLCfg_of _ rfl rfl rfl (etcdstart.memberLtOk_of_kvCongr hcg hlt).1
         (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk _ _ _ _ _ _)
-      (lease.bootCfg_none _ _ hlmρ)
+      hbootLease
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hbind hcbl hhnl
       (lawSeam c d bl i π ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf r))
     $$ [Hγa' Hlh Hls Htok HRf HPb Hrauth Hfacts Hsh Hwt Hkvs Hcok' Hrev Hrdn Hlw]
@@ -345,7 +349,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
     γa, gBoot, tag, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h, k0, γil, ρw, p
   isplitr
   · ipureintro
-    refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨hlmρ, hau'⟩⟩
+    refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨(by rw [crApplyNames, hlmρ]; exact hnr), hau'⟩⟩
     rw [HE.2.2.2.2.1]
     exact hmem srv ρ.rd γrn.commit0 (by rw [hraft])
   iframe Hil Hauth Hoff

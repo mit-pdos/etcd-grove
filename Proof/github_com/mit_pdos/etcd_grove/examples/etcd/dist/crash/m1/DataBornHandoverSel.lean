@@ -244,7 +244,7 @@ theorem dataBorn_alarm_obs_sel (c : DataNU) (img : GooseLocalGS GF → w64 → b
 
 /-- I-B, I-L. `batchGhostAt_read_boot` lifted to `freshRtMeta cl none lw` (exact same proof, framing
 `dsRt cl none D` and `freshMetaMarker lw D`). -/
-theorem batchGhostAt_read_boot_freshRt (L : GooseLocalGS GF)
+theorem batchGhostAt_read_boot_freshRt (secured : Bool) (L : GooseLocalGS GF)
     (γa : auth.AuthNames) (stl : Loc) (d : mvcc.KBReal)
     (RD : IProp GF) (st : BSess) (cl : Cluster) (lw : GName) (γA : ApplyNames) (Ir : IProp GF)
     (hci : ciKeys d.P) (hp : ∀ n ∈ mvcc.restBuckets, d.P.RB n = true) :
@@ -252,10 +252,12 @@ theorem batchGhostAt_read_boot_freshRt (L : GooseLocalGS GF)
     batchGhostAt (GF := GF) d.γB d.P st true -∗
     batchLockInv γA (freshRtMeta cl none lw γA.ph d.γB d.P Ir (fun _ => iprop(True))) -∗
     authApplyResPre (.on γa) stl (auth.bump auth.bootState) d RD -∗
-    rbOwnIn d.γB (kitSet (.on γa)) restBootBk ={⊤}=∗
+    (if secured then iprop(rbOwnIn d.γB (fun n => kitSet (.on γa) n ∧ n ≠ mvcc.leaseName) restBootBk ∗
+      rbCell true d.γB mvcc.leaseName restBootBk) else rbOwnIn d.γB (kitSet (.on γa)) restBootBk) ={⊤}=∗
     batchGhostAt d.γB d.P st true ∗
     batchLockInv γA (freshRtMeta cl none lw γA.ph d.γB d.P Ir (fun _ => iprop(True))) ∗
-    authApplyResPre (.on γa) stl (auth.bump auth.bootState) d RD ∗ rbOwnIn d.γB (kitSet (.on γa)) restBootBk ∗
+    authApplyResPre (.on γa) stl (auth.bump auth.bootState) d RD ∗ (if secured then iprop(rbOwnIn d.γB (fun n => kitSet (.on γa) n ∧ n ≠ mvcc.leaseName) restBootBk ∗
+      rbCell true d.γB mvcc.leaseName restBootBk) else rbOwnIn d.γB (kitSet (.on γa)) restBootBk) ∗
     ⌜(∃ m, metaIs st.S m) ∧ (∀ n ∈ mvcc.restBuckets, ¬ auth.authBkts n → st.S.lookup n = restBootBk.lookup n) ∧
       authBucketsAt (auth.bump auth.bootState) st.S⌝ := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -266,7 +268,25 @@ theorem batchGhostAt_read_boot_freshRt (L : GooseLocalGS GF)
   icases Htrk with ⟨Hhalf, Hreader⟩
   iunfold trkHalf at Hhalf
   icases Hhalf with ⟨Hk, Hside⟩
-  icases rbSide_agree_in d.γB d.P _ _ _ $$ [$Hside $Hrb] with ⟨Hside, Hrb, %hr⟩
+  ihave ⟨Hside, Hrb, %hr⟩ : iprop(rbSide d.γB d.P (rbData d.P st.S) (tkI d.P st) ∗
+      (if secured then iprop(rbOwnIn d.γB (fun n => kitSet (.on γa) n ∧ n ≠ mvcc.leaseName) restBootBk ∗
+        rbCell true d.γB mvcc.leaseName restBootBk) else rbOwnIn d.γB (kitSet (.on γa)) restBootBk) ∗
+      ⌜∀ n, kitSet (.on γa) n → (rbData d.P st.S).lookup n = restBootBk.lookup n⌝) $$ [Hside Hrb]
+  · cases secured
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      iapply rbSide_agree_in $$ [$Hside $Hrb]
+    simp only [↓reduceIte]
+    icases Hrb with ⟨Hrb, Hlease⟩
+    icases rbSide_agree_in d.γB d.P _ _ _ $$ [$Hside $Hrb] with ⟨Hside, Hrb, %hr⟩
+    icases rbSide_own_split d.γB d.P _ _ $$ Hside with ⟨Hown, Hback⟩
+    icases rbCell_rbOwn_agree true d.γB mvcc.leaseName _ _ $$ [$Hlease $Hown] with ⟨Hlease, Hown, %hl⟩
+    ihave Hside := Hback $$ Hown
+    iframe Hside Hrb Hlease
+    ipureintro
+    intro n hn
+    by_cases he : n = mvcc.leaseName
+    · subst n; exact hl.symm
+    exact hr n ⟨hn, he⟩
   icases rbSide_own_split d.γB d.P _ _ $$ Hside with ⟨Hown, Hback⟩
   imod authApplyResPre_read_boot γa stl d RD _ $$ Hauth Hown with ⟨Hauth, Hown, %ha⟩
   ihave Hside := Hback $$ Hown
@@ -345,7 +365,9 @@ theorem dataBorn_alarm_obs_sel_freshRt (c : DataNU) (img : GooseLocalGS GF → w
   iintro Hrb
   iunfold batchSyncObs
   iintro %st %t %db %hfin Hph Hg HW HPk HPr Ho Hnc
-  imod batchGhostAt_read_boot_freshRt L γa stl d RD st cl lw γA Ir hci hp $$ Hg HPk Hauth Hrb with
+  have hread := batchGhostAt_read_boot_freshRt false L γa stl d RD st cl lw γA Ir hci hp
+  simp only [Bool.false_eq_true, ↓reduceIte] at hread
+  imod hread $$ Hg HPk Hauth Hrb with
     ⟨Hg, HPk, Hauth, Hrb, %h⟩
   obtain ⟨hm, hr, ha⟩ := h
   iunfold batchPhys at Hph

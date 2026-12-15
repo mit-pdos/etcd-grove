@@ -112,7 +112,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- **Law (4) at a first start** (`Robust.MemberDiskI.newServer.law`'s body at `ds = .fresh`): G1/G2's arm, which
 `newServer_law_image` takes as given. -/
 abbrev newServerFresh.law (I : Robust.MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment)
-    (boot : List LogEntry) (i : Nat) : Prop :=
+    (boot : List LogEntry) (i : Nat) (lm : lease.Mode := .none) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γm : GName)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc),
     L.goose_go_local_context = lctx →
@@ -127,7 +127,7 @@ abbrev newServerFresh.law (I : Robust.MemberDiskI etcdDistGF) (c : ClusterNames)
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
       I.code γm L .fresh -∗
       server.MainLogger.nsStepB
-        (fun srv ρ E₀ γl => I.built γm L .fresh srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none γl)
+        (fun srv ρ E₀ γl => I.built γm L .fresh srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm γl)
         (fun _ => True) cv lg (d.members.map peerOf) (c.view false))
 
 set_option maxHeartbeats 3200000 in

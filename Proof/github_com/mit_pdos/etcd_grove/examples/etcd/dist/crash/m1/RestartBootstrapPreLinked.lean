@@ -308,7 +308,7 @@ theorem bootstrap.wp_restartWalkPreH
   icases HnewG with ⟨HpostG, Hck⟩
   iunfold backend.newPostKMGInH at HpostG
   icases HpostG with ⟨#HBSG, #HSCG, HK, Hview, Hhook, Hrb, Hrd, Hdl, Hfk, Hsr, HclaimTok, Hok⟩
-  icases mvcc.api.etcdStorage_openM.of_parts_pre bkR (PkR d.γB) Dn (kvModel ρ.rd.kv A)
+  icases mvcc.api.etcdStorage_openM.of_parts_preFor bkR (PkR d.γB) Dn (kvModel ρ.rd.kv A)
     (crevOf ρ.rd.kv A) u PrR Hbe.2.1 Hbe.2.2.2.2.2.2.1 rfl $$ [Hview Hfk] with ⟨Hwit, HpreW⟩
   · isplitl [Hview]; · iExactEq Hview; rfl
     iExactEq Hfk; rfl

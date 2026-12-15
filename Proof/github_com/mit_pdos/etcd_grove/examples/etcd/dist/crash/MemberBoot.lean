@@ -75,10 +75,10 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 the names, at the start's `ClusterOk`, lease mode `.none`, auth flag `au`): the KV names' request-id
 names the cluster's, their start values, the peers, the modes, the prefixes' apartness, a cluster outside
 raft's no-snapshot mode. -/
-def memberClOk (C : MemberCl) (au : Bool := false) : Prop :=
+def memberClOk (C : MemberCl) (au : Bool := false) (lm : lease.Mode := .none) : Prop :=
   C.γk.ids.issued = C.issued ∧ C.γk.ids.wn = C.wn ∧ C.γk.ids.fs = C.fs ∧ C.γk.ids.gen = C.gen ∧
     C.γk.c0 = W64 0 ∧ C.γk.ch0 = apply.alarmChain true false false ∧ C.γk.log0 = [[], []] ∧
-    C.γ.vs = C.ps ∧ C.γk.lm = .none ∧ kvPfxOk C.γk ∧ ¬ clusterNoSnap C.γ.cl ∧
+    C.γ.vs = C.ps ∧ C.γk.lm = lm ∧ kvPfxOk C.γk ∧ ¬ clusterNoSnap C.γ.cl ∧
     -- (no-mode N3 m5a) the deployment auth setting; the alarm chain at `true` (every server at `.on γa`)
     C.γk.au = au ∧
     -- (#90, the promise ghost's S3b, pg4) the cluster's lease timing constants, every deployment's (`ClusterOk`'s)

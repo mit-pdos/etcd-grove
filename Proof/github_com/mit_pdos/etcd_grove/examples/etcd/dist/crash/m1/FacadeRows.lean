@@ -372,11 +372,11 @@ facade rows review decided ("DROP: allocate per run"): key 0's entry and wait to
 conjunct), which the member's realization keeps in its at-rest WAL (`walRestWM`); `facade_first` drops it. -/
 theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed)
     (RD0 : GooseLocalGS etcdDistGF → IProp etcdDistGF) (hFiles : facade_files.law (Q := Q) (d := d) (i := i) RD0)
-    (hRest : facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i RD0) :
+    (hRest : facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i RD0) (lm : lease.Mode := .none) :
     ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
       L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      (⊢ memberShareD c .none d (distPs d) (distCtxs d) bl i -∗
+      (⊢ memberShareD c lm d (distPs d) (distCtxs d) bl i -∗
         Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
         etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
           (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
@@ -387,7 +387,7 @@ theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed)
         monoNatAuthOwn (c.tornF (memberIdD d i)) 1 0) := by
   intro L m σ hL hm Hσ
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  show ⊢ memberShareD c .none d (distPs d) (distCtxs d) bl i -∗
+  show ⊢ memberShareD c lm d (distPs d) (distCtxs d) bl i -∗
       Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
       etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
         (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
@@ -402,7 +402,7 @@ theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed)
   icases Hshare with ⟨%cret, %Hok, #Hcf, #Hpeers, Hslice, #Haddr, -, Hfr, Hfa⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hau, -⟩ := Hok.1
   imod (facade_clusterFacts c d.cfg.auth hau) $$ Hcf with #Hcf
-  -- (#90 pg13) the slice's registration right dropped (a crash first start runs at the mode `none`)
+  -- (#90 pg13) the slice's registration right dropped (unused by the nonrevocable modes)
   icases Hslice with ⟨Hslice, -⟩
   iunfold etcdstart.memberSlice at Hslice
   icases Hslice with ⟨⟨-, #Hkf, ⟨#Hnbg, Hrs, Hv⟩, Hsd⟩, -, -, Ht⟩
@@ -461,7 +461,7 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
   intro L m σ hL hm Hσ
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro Hs Hf
-  imod facade_firstT Q c d bl i Hd RD0 hFiles hRest L m σ hL hm Hσ $$ Hs Hf with ⟨H1, H2, H3, H4, H5, H6, -⟩
+  imod facade_firstT Q c d bl i Hd RD0 hFiles hRest .none L m σ hL hm Hσ $$ Hs Hf with ⟨H1, H2, H3, H4, H5, H6, -⟩
   imodintro
   iframe H1 H2 H3 H4 H5 H6
 

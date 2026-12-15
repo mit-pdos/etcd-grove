@@ -68,6 +68,13 @@ abbrev Serve_dist.specAtNone (au : Bool) : Prop :=
       (Val #a))
   {{ (err : GoInterface), RET #err; True }}
 
+theorem Serve_dist.offNone_of_canon (h : Serve_dist.specCanonOffNone (GF := GF) (hG := hG)) :
+    Serve_dist.specAtNone (GF := GF) (hG := hG) false := by
+  intro _ _ π s a ρ E₀ lg γn mid Γ γl K hau hlm hlp
+  have hw := h s a ρ E₀ lg γn mid Γ γl K hau hlm hlp
+  rw [hlm] at hw ⊢
+  exact hw
+
 end
 
 section crash
@@ -635,7 +642,7 @@ theorem etcdBootCOff_R_retention [GoGlobalContext] [lctx : GoLocalContext] [sem 
   intro G hb I hLaws hServe
   apply etcdBootCNone_R_retention d Hd Hcls.2 σs σc σn Hp Hfips Hmux hb I
   · rw [Hcls.1]; exact hLaws
-  · rw [Hcls.1]; exact hServe
+  · rw [Hcls.1]; intro π L; exact Serve_dist.offNone_of_canon (hG := ⟨G, atCtx L⟩) (hServe L)
 
 /-- **A over the interface** (theorem A, `etcdBootCOff_holds`, restated): `EtcdBootCAt`'s body for the first class,
 for every family `I` of member-disk interfaces (per protocol registry, bootstrap log, names and member) whose laws

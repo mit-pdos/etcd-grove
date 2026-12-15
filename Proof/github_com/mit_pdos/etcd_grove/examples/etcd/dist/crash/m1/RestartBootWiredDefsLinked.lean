@@ -96,7 +96,7 @@ def mvccPreOpenWand (bk : mvcc.KBReal) (Pk : IProp GF) (D : Data) (L : mvcc.Log)
   iprop(□ (∀ γ b', mvcc.keySized γ bk.P b') ∗ mvcc.api.mvccImage D L c u ∗
     isBackend bk.γB bk.P (mvcc.api.mvccW bk.gx) Pk bk.be Pr ∗ rdPool bk.γB bk.P bk.be ∗
     rdStock bk.γB bk.P bk.be ∗ dlInit bk.γB ∗ srSlot bk.be ∗
-    mvcc.api.mvccWReg bk.gx ∗ mvcc.rbUpdAll Pr ∗ wbTok bk.γB ∗ wbTok bk.γB ∗
+    mvcc.api.mvccWReg bk.gx ∗ mvcc.rbUpdAllFor bk.γB Pr ∗ wbTok bk.γB ∗ wbTok bk.γB ∗
     □ (⧗ 1 ={⊤}=∗ wbTok bk.γB) ∗ mvcc.api.storageRest (mvcc.api.etcdStorage bk) ={⊤}=∗
     mvcc.api.mvccStorageForPre bk Pk L c u D ∗ rdTok bk.γB bk.P bk.be ∗ rdTok bk.γB bk.P bk.be)
 
@@ -267,22 +267,23 @@ theorem boot_storageRMP_of_poolPreH
     mvcc.api.mvccImage D L c u ∗
       bootPoolPreH bk.γB bk.P (fun _ => mvcc.api.mvccW bk.gx) Pk Pkh (bootLeft N) bk.be D t Pr Hk ∗
       mvccPreOpenWand bk (Pk bk.γB) D L c u Pr ∗
-      mvcc.api.mvccWReg bk.gx ∗ mvcc.rbUpdAll Pr ∗
+      mvcc.api.mvccWReg bk.gx ∗
       □ (∀ (γ' : BNames) (b' : Loc), mvcc.keySized γ' bk.P b') ∗
       dghostVar γbe (DFrac.own (1 : Qp).half.half) (bkKey bk) ⊢ |={⊤}=>
     ∃ γp : WTNames,
       □ (∀ E : apply.AEnv GF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) ∗ srvWTAt γp.cnt (W64 0) ∗
       dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗ srvWTStockInv γp.cnt bk ∗
-      mvcc.api.mvccStorageForPre bk (Pk bk.γB) L c u D ∗
+      (mvcc.rbUpdAllFor bk.γB Pr ={⊤}=∗
+        mvcc.api.mvccStorageForPre bk (Pk bk.γB) L c u D ∗ apply.bkRT bk ∗ apply.bkRT bk) ∗
       isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pkh bk.γB) iprop(True) bk.be Pr Hk ∗
       isStopChansM bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be t Pr ∗
       plHook bk.γB func.nil ∗ rbOwn bk.γB (rbData bk.P D) ∗
       bkRPool bk.γB bk.P bk.be ∗ bOpen bk.γB rdOpen ∗
       (rdAuth bk.γB bk.P bk.be ∗ rbClaimToks bk.γB bk.P (fun n => ¬ membership.memberBkts n) ∗
         rbNoClaim bk.γB bk.P membership.memberBkts) ∗
-      bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk ∗
+      bOpen bk.γB (1 : Qp).half ∗ ownToks bk.γB.wb 5 ∗
       okCl bk.γB bk.P D := by
-  iintro ⟨Him, Hpool, HopenW, Hreg, #HU, #Hsz, Hq⟩
+  iintro ⟨Him, Hpool, HopenW, Hreg, #Hsz, Hq⟩
   iunfold bootPoolPreH at Hpool
   icases Hpool with ⟨#HnBS, #HnSC, HK, HnH, HnRB, #HnPool, HrtM, HnRA, HnRT, HnDl, HnSr, HnTok, #HnNC, HnOk⟩
   ihave #HnB := isBackendS_isBackend bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pkh bk.γB) iprop(True) bk.be Pr $$ HnBS
@@ -311,6 +312,17 @@ theorem boot_storageRMP_of_poolPreH
   have hd0 : d0 = bk := srvBkTie_inj d0 bk Hd0.symm
   subst hd0
   ihave #Hsup := wbSupply_of_stock E₂ γp d0 $$ [$HpoolW $Hstock]
+  ihave ⟨HbkP, HoX, HoB⟩ := bkRPool_intro d0.γB d0.P d0.be $$ [$HnPool $Hop]
+  imodintro
+  iexists γp
+  iframe Hat0 Hrg Hstock HnBS HnSC HnH HnRB HbkP HoB HnRA HnTok HnNC Ho Hw5 HnOk
+  isplitr
+  · iintro !> %E %hE
+    rw [srvWTPool_congr E E₂ γp hE]
+    iexact HpoolW
+  -- NewLessor first needs the entire lease bucket. Suspend the remaining
+  -- storage construction until it has returned the bucket for protection.
+  iintro #HU
   iunfold mvccPreOpenWand at HopenW
   imod HopenW $$ [Hsz Him HnB HnPool HnRT HnDl HnSr Hreg HU Hwa Hwb Hsup Hos]
     with ⟨Hsto, HrtA, HrtX⟩
@@ -318,15 +330,8 @@ theorem boot_storageRMP_of_poolPreH
     iframe Hsz Him HnB HnPool HnRT HnDl HnSr Hreg HU Hsup Hos
     unfold wbTok
     iframe Hwa Hwb
-  ihave ⟨HbkP, HoX, HoB⟩ := bkRPool_intro d0.γB d0.P d0.be $$ [$HnPool $Hop]
   imodintro
-  iexists γp
-  iframe Hat0 Hrg Hstock Hsto HnBS HnSC HnH HnRB HbkP HoB HnRA HnTok HnNC Ho Hw5
-  isplitr
-  · iintro !> %E %hE
-    rw [srvWTPool_congr E E₂ γp hE]
-    iexact HpoolW
-  iunfold apply.bkRT; iframe HrtA HoA HrtX HoX HnOk
+  iunfold apply.bkRT; iframe Hsto HrtA HoA HrtX HoX
 
 /-- I-L, I-B. Discharge `restartBootSeed gBoot γA γrn` directly from `Hit : uint.nat γA.m0.1 = 0 ∨ γrn.t0 ≠ W64 0`
 (from WAL catch-up), `monoNatLbOwn gBoot 0`, `bootSeal gBoot γA.m0.1`, `uint.nat γA.m0.1 = γrn.a0.length`,

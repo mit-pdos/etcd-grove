@@ -420,9 +420,6 @@ theorem NewServer.wp_proofFreshGuarded
     (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
     ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false →
     ρ.rd.kv.log0 = [[], []] →
-    -- (I-L; G1, D67 lead 18) no lease grant in the cluster (theorem A's `lmOf d = .none`): the store's lease deletes keep
-    -- the installed `srvPr` (`srvPr_rbUpdAll_noGrant`)
-    ρ.rd.kv.lg = false →
     mvcc.batchLimitOk cfg.CompactionBatchLimit' →
     v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
     v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
@@ -540,7 +537,7 @@ theorem NewServer.wp_proofFreshGuarded
     h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92
     h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR hMem hBSCM hLend
   haveI := Hp.1
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Sd γf KPin HSdL HρRaft HregPin Hrule Hscum Hc0 Hch0 Hlog0 Hlg Hcbl Hmrb Hmto Hcb HNx0
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Sd γf KPin HSdL HρRaft HregPin Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
     Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := etcdDistGF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -1082,40 +1079,6 @@ theorem NewServer.wp_proofFreshGuarded
   have hncD0 : mvcc.noCmpData D0 := noCmpData_of_metaEmpty HdataF.2.2.2.2
   imod (mvcc.api.mvccApi_mvccImage_fresh_law_holds (GF := etcdDistGF) D0 hkD0 hncD0.1 hncD0.2)
     with #HimD0
-  ihave #HU : mvcc.rbUpdAll PrF $$ []
-  · have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
-    ihave #HL : srvRLogLb ρ.rd.raft [] $$ []
-    · ihave #Hlog := Hsrl
-      iunfold srvRaftLogInv at Hlog
-      icases Hlog with ⟨-, -, #Ht, -⟩
-      iexact Ht
-    unfold PrF
-    iunfold mvcc.rbUpdAll
-    iintro !> %v %k
-    iunfold mvcc.rbUpd
-    iintro %v0 %_ Hp
-    iunfold freshRestPr at Hp
-    icases Hp with ⟨Hpr, Hg⟩
-    iunfold srvPr at Hpr
-    icases Hpr with ⟨%A, #HA, Hn, %hv⟩
-    imod (restart_noGrant ρ.rd A hpre) $$ Hkvinv Hsrl HA with %Hids
-    imod (restart_noGrant ρ.rd [] hpre) $$ Hkvinv Hsrl HL with %Hids0
-    imodintro
-    iunfold freshRestPr
-    isplitl [Hn]
-    · iunfold srvPr
-      iexists A
-      iframe HA Hn
-      ipureintro
-      exact restImg_rbDel_noGrant k (Hids Hlg) hv
-    iunfold freshRestProtect at Hg
-    iunfold freshRestProtect
-    icases Hg with (Hcold | ⟨#Hhot, (%hI | Hpub)⟩)
-    · ileft; iexact Hcold
-    · iright; iframe Hhot; ileft
-      ipureintro
-      exact restImgI_rbDel_noGrant k (Hids0 Hlg) hI
-    iright; iframe Hhot; iright; iexact Hpub
   ihave HwN7 : ownToks d.γB.wb (N + 7) $$ [Hleft]
   · rw [hNF]; iExactEq Hleft; rfl
   icases (backend.bOpen_one_pool d.γB).1 $$ HoF with ⟨Hopen, Hop, Hos⟩
@@ -1130,7 +1093,7 @@ theorem NewServer.wp_proofFreshGuarded
   rw [show N + 7 = N + (2 + 5) by omega]
   icases (ownToks_add (2 + 5) N d.γB.wb).1 $$ HwN7 with ⟨HwN, Hw7⟩
   icases (ownToks_add 5 2 d.γB.wb).1 $$ Hw7 with ⟨Hw2, Hw5⟩
-  icases (ownToks_add 1 1 d.γB.wb).1 $$ Hw2 with ⟨Hwa, Hwb⟩
+  icases (ownToks_add 1 1 d.γB.wb).1 $$ Hw2 with ⟨Hwa, HwbStore⟩
   let dkF := ({ d with cm := true } : mvcc.KBReal)
   let E₂ : apply.AEnv etcdDistGF := { E₀ with γbe := γbe, BkTie := srvBkTie dkF }
   imod srvWTPool_alloc E₂ N ⊤ HrbN $$ [HγbW HwN HrtM HoM] with
@@ -1151,34 +1114,11 @@ theorem NewServer.wp_proofFreshGuarded
     rw [srvWTPool_congr E E₂ γp hE]
     iexact HpoolF
   ihave #HsupF := wbSupply_of_stock E₂ γp dkF $$ [$HpoolF $Hstock]
-  iunfold freshStorageReserve at Hreserve
-  imod Hreserve $$ %(mvcc.api.mvccStart.log) %(mvcc.api.mvccStart.crev) %false
-      [HnRT HdlF HsrF Hlate Hwa Hwb Hos] with ⟨HstoF, HrtAm, HrtXm⟩
-  · rw [mvcc.api.etcdStorage_rest]
-    iframe HimD0
-    isplitr
-    · imodintro; iExactEq Hsz; rfl
-    isplitr
-    · iExactEq HB; rfl
-    isplitr; · iExactEq HnPool; rfl
-    isplitl [HnRT]; · iExactEq HnRT; rfl
-    isplitl [HdlF]; · iExactEq HdlF; rfl
-    isplitl [HsrF]; · iExactEq HsrF; rfl
-    isplitl [Hlate]; · iExactEq Hlate; rfl
-    isplitr; · iExactEq HU; rfl
-    isplitl [Hwa]; · iExactEq Hwa; rfl
-    isplitl [Hwb]; · iExactEq Hwb; rfl
-    isplitr; · imodintro; iExactEq HsupF; rfl
-    iExactEq Hos; rfl
   ihave ⟨HbkP, HoX, HoB⟩ := backend.bkRPool_intro d.γB d.P d.be $$ [$HnPool $Hop]
   icases bkRPool_rdPool _ _ _ $$ HbkP with ⟨HbkP, #Hrdp⟩
   ihave HrdA : iprop(backend.rdAuth d.γB d.P d.be ∗ backend.rbClaimToks d.γB d.P (fun _ => True))
       $$ [HnRA HclaimF]
   · iframe HnRA HclaimF
-  ihave HrtA : apply.bkRT dkF $$ [HrtAm HoA]
-  · iunfold apply.bkRT; iframe HrtAm HoA
-  ihave HrtX : apply.bkRT dkF $$ [HrtXm HoX]
-  · iunfold apply.bkRT; iframe HrtXm HoX
   ihave Hwb : ownToks d.γB.wb 5 $$ [Hw5]
   · iexact Hw5
 
@@ -1246,6 +1186,35 @@ theorem NewServer.wp_proofFreshGuarded
         ((backend.rbData d.P D).insert go!"lease" v)) hLe
     | exact (congrArg (fun v => backend.rbOwnIn (GF := etcdDistGF) d.γB (fun _ => True)
         ((backend.rbData d.P D).insert go!"lease" v)) hLe).symm
+  -- The lessor has finished creating or restoring the lease bucket.
+  -- Keep its client share with the rest of the server's buckets.
+  imod srvLeaseProtect d.γB ((backend.rbData d.P D).insert go!"lease" ∅)
+      (by simp [mvcc.leaseName, go_etcd_io.etcd.server.v3.storage.schema.leaseName]) $$ Hrbo
+    with ⟨#Hprotected, HleaseCell, Hrbo⟩
+  ihave #HU := mvcc.rbProtected_for d.γB PrF $$ Hprotected
+  iunfold freshStorageReserve at Hreserve
+  imod Hreserve $$ %(mvcc.api.mvccStart.log) %(mvcc.api.mvccStart.crev) %false
+      [HnRT HdlF HsrF Hlate Hwa HwbStore Hos] with ⟨HstoF, HrtAm, HrtXm⟩
+  · rw [mvcc.api.etcdStorage_rest]
+    iframe HimD0
+    isplitr
+    · imodintro; iExactEq Hsz; rfl
+    isplitr
+    · iExactEq HB; rfl
+    isplitr; · iExactEq HnPool; rfl
+    isplitl [HnRT]; · iExactEq HnRT; rfl
+    isplitl [HdlF]; · iExactEq HdlF; rfl
+    isplitl [HsrF]; · iExactEq HsrF; rfl
+    isplitl [Hlate]; · iExactEq Hlate; rfl
+    isplitr; · iExactEq HU; rfl
+    isplitl [Hwa]; · iExactEq Hwa; rfl
+    isplitl [HwbStore]; · iExactEq HwbStore; rfl
+    isplitr; · imodintro; iExactEq HsupF; rfl
+    iExactEq Hos; rfl
+  ihave HrtA : apply.bkRT dkF $$ [HrtAm HoA]
+  · iunfold apply.bkRT; iframe HrtAm HoA
+  ihave HrtX : apply.bkRT dkF $$ [HrtXm HoX]
+  · iunfold apply.bkRT; iframe HrtXm HoX
   -- (the lease-grant stage, 2.13) the lessor's live set's ghost variable at `[]`: one half to the
   -- boot's `leasesLive`, the other to the apply thread's image (`srvRest`'s leased arm, 3b)
   imod (ghostVar_alloc (GF := etcdDistGF) ([] : List w64)) with ⟨%γlt, Hlt⟩
@@ -1493,7 +1462,7 @@ theorem NewServer.wp_proofFreshGuarded
   -- (the auth-on snapshot plan's P5) the auth buckets idle to the kit, the others kept; in the mode
   -- `on` a quarter of the open token and the auth share of the reader slots to the kit too
   -- (`authKitIn`), the apply thread keeping `srvOpenQ M`
-  icases (backend.rbOwnIn_split_compl (GF := etcdDistGF) d.γB authBkts _).1 $$ Hrbo with ⟨HrbA, Hrbo⟩
+  icases (rbOwnIn_auth_split_protected (GF := etcdDistGF) d.γB _).1 $$ Hrbo with ⟨HrbA, Hrbo⟩
   -- (alarm-noax, 2026-12-05) the boot's claim tokens: the auth buckets' to the kit, the alarm
   -- bucket's to `restoreAlarms` (`restore`'s `GetAllAlarms`), the rest dropped
   icases HrdA with ⟨HrdA, HtokAll⟩
@@ -1535,7 +1504,8 @@ theorem NewServer.wp_proofFreshGuarded
     · rw [GMap.lookup_insert_ne _ _ (by decide)]; exact hDl go!"authUsers" (by decide)
     · rw [GMap.lookup_insert_ne _ _ (by decide)]; exact hDl go!"authRoles" (by decide)
   (try wp_auto)
-  ihave Hrbo := authKitOut_join M d _ $$ [Hrbo HkOut]
+  ihave HleaseCell := rbCell_authBucketsAfter d.γB _ $$ HleaseCell
+  ihave Hrbo := authKitOut_join_protected M d _ $$ [Hrbo HkOut]
   · iframe Hrbo HkOut
   -- (E3u) the start's auth state published, for the applied index's invariant
   imod authApplyResPre_publish M astl _ _ RD $$ HstPub HAres with ⟨HAres, #Hpub0⟩
@@ -1630,23 +1600,29 @@ theorem NewServer.wp_proofFreshGuarded
   · rw [← HM0.2.1 trivial]; iexact HAres
   ihave #HlogC : srvRLogLb ⟨C.γ, [], W64 0⟩ [] $$ []
   · iExactEq Hrlb0; rw [hra] <;> rfl
+  ihave HleaseCell : backend.rbCell true d.γB mvcc.leaseName restBootBk $$ [HleaseCell]
+  · rw [← restBootBk_of_fresh d D HDr]
+    iapply (backend.rbCell_congr true d.γB mvcc.leaseName
+      (authBucketsAfter ((backend.rbData d.P D).insert go!"lease" ∅))
+      ((authBucketsAfter ((backend.rbData d.P D).insert go!"lease" ∅)).insert go!"alarm" ∅)
+      (by symm; exact GMap.lookup_insert_ne _ _ (by decide))).1 $$ HleaseCell
   ihave HaK := fresh_alarm_obs C (X04.image cn dep bl) X04.sameImage L γds γt g
       (γo, i0, rF, γcD) ρw (X04.seamLbStar cn dep i L γt) d γ.cl ρ.lw gr γA
       iprop(True ∗ batchWrites ρ.lw γA.ph.q γA.ph.m0.1) Pkh ρ.rd kF gic gout γo Hk
       (srvOpenQ M) γa astl RD mvcc.api.mvccApi_mvccImage_fresh_law_holds hkvF
       (by rw [HρRaft]) Hci0 (schema.kb_RB d)
-      $$ Hstore Hph Hrel [] HlogC HAresO HcoldPub
+      $$ Hstore Hph Hrel [] HlogC HAresO HcoldPub HleaseCell
   · iExactEq Hcmt; rfl
   wp_apply (h32 s cfg.Logger' d (mvcc.api.mvccW d.gx) PkMV (srvOpenQ M) _
-      (DFrac.own 1) (kitSet M) (((((backend.rbData d.P D).insert go!"lease" ∅).insert go!"auth" authBoot).insert
+      (DFrac.own 1) (fun n => kitSet M n ∧ n ≠ mvcc.leaseName) (((((backend.rbData d.P D).insert go!"lease" ∅).insert go!"auth" authBoot).insert
         go!"authUsers" ∅).insert go!"authRoles" ∅)
       PrF
       iprop(authApplyResPre (.on γa) astl (auth.bump auth.bootState) d RD ∗
         ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 (γo, i0, rF, γcD) false (some ρw)) ∗
-        bootClosed g.γb ∗ freshRestHot gr)
-      (kitSet_of M _ (by simp [authBkts, auth.authBkts])) HalB)
+        bootClosed g.γb ∗ freshRestHot gr ∗ backend.rbCell true d.γB mvcc.leaseName restBootBk)
+      ⟨kitSet_of M _ (by simp [authBkts, auth.authBkts]), by decide⟩ HalB)
     $$ [Hopen Hwal Hwal2 HtokAl alarmStore be Hrbo HbkP Htok HaK]
-    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, ⟨HAresO, Hph, #Hclosed, #Hhot⟩, HtokAl, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
+    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, ⟨HAresO, Hph, #Hclosed, #Hhot, HleaseCell⟩, HtokAl, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
   · iframe #
     unfold backend.wbTok
     rw [← Hbe0]
@@ -1665,7 +1641,7 @@ theorem NewServer.wp_proofFreshGuarded
     · ipureintro; exact hal
     isplitr
     · iapply freshRestPr_rbUpdS_alarm ρ.rd kF γA.ph.ls ρ.lw gr _ _
-        (kitSet_of M _ (by simp [authBkts, auth.authBkts])) hal
+        ⟨kitSet_of M _ (by simp [authBkts, auth.authBkts]), by decide⟩ hal
     rw [restBootBk_of_fresh d D HDr]
     iExactEq HaK
     rw [HM0.2.1 trivial] <;> rfl
@@ -2023,7 +1999,8 @@ theorem NewServer.wp_proofFreshGuarded
     have := Hn.1
     omega
   wp_if_destruct
-  · exact False.elim (hEmpty Hif)
+  · exact False.elim (hEmpty (by first | exact Hif | exact of_decide_eq_true (go.intoVal_inj Hif)))
+  try rw [if_pos (decide_eq_true Hif)]
   try wp_auto
   -- `for _, m := range b.cluster.cl.Members() { … tr.AddPeer(…) }`: (D21 M2) the members'
   -- records, each naming its member's own URLs (`bootOk`'s `Hmembers`, the directory `dir`)
@@ -2073,6 +2050,9 @@ theorem NewServer.wp_proofFreshGuarded
     as ⟨%L, b, Hb, nodeID, tr, Hmsl, Hmso, Htlive, %Hcov⟩
   · wp_for IH2
     wp_if_destruct
+    all_goals (try rw [if_pos (decide_eq_true Hif)])
+    all_goals (try wp_auto)
+    all_goals (try (replace Hif : sint.Z n < sint.Z msl.len := of_decide_eq_true (go.intoVal_inj Hif)))
     · obtain ⟨px, Hpx⟩ : ∃ px, mps[(sint.Z n).toNat]? = some px :=
         ⟨_, List.getElem?_eq_getElem (by unfold sint.nat at Hmsll; word)⟩
       have Hmx : (mps.map Prod.fst)[(sint.Z n).toNat]? = some px.1 := by
@@ -2256,7 +2236,7 @@ theorem NewServer.wp_proofFreshGuarded
       iframe Hlown HWt
       ipureintro; intro h; cases h
   imod Hwb with ⟨%wb, %Hwb, Hlown, HWt⟩
-  let Eguard := (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := False, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls } : apply.AEnv etcdDistGF) : apply.AEnv etcdDistGF)
+  let Eguard := (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnAtH true M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := False, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls } : apply.AEnv etcdDistGF) : apply.AEnv etcdDistGF)
   have hγs : envAgree (GF := etcdDistGF)
       Eguard E₀ :=
     -- (R8) the stand-in's witness the server's (`specG`'s premise `E₀.Nx = kvNxM ρ.rd`)
@@ -2415,10 +2395,11 @@ theorem NewServer.wp_proofFreshGuarded
   ihave #Hlmt : lease.lF go!"minLeaseTTL" lp ↦□ ρ.rd.kv.lt.mt $$ []
   · rw [← Hmteq]
     first | iexact Hlmt0 | (iExactEq Hlmt0 <;> rfl)
-  ihave #Hapl := snap_isApplyLessorInstalled (U := membership.memUrls (memBoot γ.boot)) h49 h50 h51 h52 h53 h54 h55 h56 h95 M alst astl lp bc.cl'
+  ihave %hprLive := srvPrI_ne_trivial (GF := etcdDistGF) ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls d
+  ihave #Hapl := snap_isApplyLessorLegacy Eguard (U := membership.memUrls (memBoot γ.boot)) h49 h50 h51 h52 h53 h54 h55 h56 h95 M alst astl lp bc.cl'
       ({ d with cm := true } : mvcc.KBReal) γm (mvcc.api.mvccW d.gx)
       (PkMV) hook Hhknn HlP (srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)
-    $$ [$Hpkg $Hlbe $Hlcfg $Hlmt $HlinvM $HBs $Hhooks]
+    (fun h => False.elim (hprLive h)) $$ [$Hpkg $Hlbe $Hlcfg $Hlmt $HlinvM $HBs $Hhooks]
   ihave #Hast0 := snap_isAuthStoreNoRW M astl RD ({ d with cm := true } : mvcc.KBReal)
       (mvcc.api.mvccW d.gx) (PkMV) hook Hhknn
       (srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) $$ [$HisAuth $HBs $Hhooks]
@@ -2557,7 +2538,7 @@ theorem NewServer.wp_proofFreshGuarded
     isplitr
     · ipureintro
       refine ⟨rfl, Hdisk.1, Hmmap, Hbuq, ?_, Hdirps.1, Hdisk.2, HbP,
-        Hci0, HhP, HPwf, HPlim, HlP, ⟨HalB, HauB, HauUB, HauRB⟩, ⟨HmB, HmrB, HcB⟩, by rw [HρRaft], by omega,
+        Hci0, HhP, HPwf, HPlim, HlP, ⟨HalB, HauB, HauUB, HauRB⟩, ⟨HmB, HmrB, HcB⟩, by rw [HρRaft]; exact ⟨true, rfl, fun h => (hprLive h).elim⟩, by omega,
         by have := Hbcf.2.2.2.1; omega, Hbco.2.2.2.2.2.2.1⟩
       rw [HρRaft, Hid]; exact Hsloc
     isplitr
@@ -2676,7 +2657,7 @@ theorem NewServer.wp_proofFreshGuarded
     isplitr
     · iapply rwLens_false
     -- (E3n) and so does the rest resource, at the same rest value
-    iapply roLends_authBeOn (U := membership.memUrls (memBoot γ.boot))
+    iapply roLends_authBeOnAt true (U := membership.memUrls (memBoot γ.boot))
   -- (authkv's Main) with auth on, the store's cost field; (C1's A4) and its `Authenticate` side
   ihave #HBF : iprop(□ srvAuthStoreOn s M RD) $$ []
   · iintro !>
@@ -2703,7 +2684,7 @@ theorem NewServer.wp_proofFreshGuarded
   ihave #HLsrv : lease.srvInv s (Eguard : apply.AEnv etcdDistGF) m $$ [HpeerRt HlessRd HlPool']
   · iapply lease.srvInv_intro
     iframe HpeerRt HlessRd HlPool'
-    simp only
+    dsimp only [Eguard]
     rw [Hγl]
     iframe Hlmode Hl0
   -- (E3 (c) stage 2) the lease-TTL row's raft part (`leaseTTLRowR`): the member id, the node
@@ -3000,7 +2981,7 @@ theorem NewServer.wp_proofFreshGuarded
     iframe HhksR
     iframe #
     ihave %hne := srvPrI_ne_trivial (GF := etcdDistGF) ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls d
-    ipureintro; exact ⟨⟨by first | rfl | trivial, by first | rfl | trivial, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, ⟨fun he => (hne he).elim, False.elim⟩⟩, d.γB, _, rfl, rfl,
+    ipureintro; exact ⟨⟨by first | rfl | trivial, by first | rfl | trivial, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, ⟨fun he => (hne he).elim, False.elim⟩⟩, d.γB, _, ⟨true, rfl, fun he => (hne he).elim⟩, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   ·
@@ -3255,7 +3236,7 @@ theorem NewServer.wp_proofFreshGuarded
           iapply snap_isAlarmStoreNoRW hAG alst Halnn $$ [$Hv3apkg $HalS]
         isplitr
         ·
-          iapply snap_isClusterP (U := membership.memUrls (memBoot γ.boot)) M alst astl lp bc.cl' ({ d with cm := true } : mvcc.KBReal)
+          iapply snap_isClusterP (secured := true) (U := membership.memUrls (memBoot γ.boot)) M alst astl lp bc.cl' ({ d with cm := true } : mvcc.KBReal)
             (mvcc.api.mvccW d.gx) (batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
             (srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) hook Hhknn ⟨HmB, HcB⟩
           iframe Hisc HBs Hhooks
@@ -3427,7 +3408,7 @@ theorem NewServer.wp_proofFreshGuarded
     · iExactEq Hrdat; simp [Eguard, Hγl]
     isplitr
     · simp only [bootKVOn]; rw [← Hlog0]; iexact Hal0
-    isplitr [Hrbo Hmem HalOn HauthOn HleOn HclBe Htlive HltS HlEv HclA Hck HokO Hleh Hspw]
+    isplitr [Hrbo HleaseCell Hmem HalOn HauthOn HleOn HclBe Htlive HltS HlEv HclA Hck HokO Hleh Hspw]
     · iapply (kvRunM_nil_on ρ.rd (W64 0) (W64 0) bootKVOn).1
       iapply kvRun_nil_on
       unfold kvRun kvApplied kvAppliedL kvCert
@@ -3445,7 +3426,7 @@ theorem NewServer.wp_proofFreshGuarded
       ipureintro; exact ⟨Hc0, by simp [ReqNames.raft, HρRaft]⟩
     ·
       have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
-      isplitl [Hrbo Hmem HalOn HauthOn HleOn HclBe HltS HlEv HclA Hck HokO Hleh Hspw]
+      isplitl [Hrbo HleaseCell Hmem HalOn HauthOn HleOn HclBe HltS HlEv HclA Hck HokO Hleh Hspw]
       ·
         iunfold srvRest
         isplitr [HclA Hck HokO Hleh Hspw]
@@ -3475,11 +3456,11 @@ theorem NewServer.wp_proofFreshGuarded
         iapply srvRestB_init _ _ hpre
         rw [restModelAt_len, restModel_nil]
         dsimp only [Eguard]
-        isplitl [Hrbo Hmem HalOn HauthOn HleOn HclBe]
-        · unfold srvRestOwnH srvRestOwn restBoot srvObjsOn
+        isplitl [Hrbo HleaseCell Hmem HalOn HauthOn HleOn HclBe]
+        · unfold srvRestOwnAtH srvRestOwnAt restBoot srvObjsOn
           have hb0 : ρ.rd.raft.raft.boot = γ.boot := by rw [HρRaft]
           rw [hb0]
-          icases rbOwnIn_kit_rest M d.γB _ $$ Hrbo with ⟨Hrbc, Hrbn⟩
+          icases rbOwnIn_kit_rest_protected M d.γB _ $$ [$Hrbo $HleaseCell] with ⟨Hrbc, Hrbn⟩
           isplitl [Hrbc Hrbn Hmem]
           · iframe Hrbc Hrbn Hmem
             ipureintro; exact ⟨memIdOk_memBoot _, restPresent_restBoot _⟩

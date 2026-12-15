@@ -85,11 +85,11 @@ registered (`idKeyFactAt`), from which the claims' invariant gives its prefix go
 `idKeyFact_pfxOk`), what a new incarnation's key needs (`idIncarnation_alloc`). What
 `BuildServer.specRestart` takes beside the image; a driver keeps it from the cluster's allocation
 (`memberBoot_restartFacts`). -/
-def memberRestartFacts (γ : SrvRaft) (ρ : ReqNames) (id : w64) (lt : LeaseTimeNames := {}) (au : Bool := false) : IProp GF :=
+def memberRestartFacts (γ : SrvRaft) (ρ : ReqNames) (id : w64) (lt : LeaseTimeNames := {}) (au : Bool := false) (lm : lease.Mode := .none) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧ ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧
-      lease.runCfg (GF := GF) ρ.rd.kv.lm .none ∧
+      lease.runCfg (GF := GF) ρ.rd.kv.lm lm ∧
       -- Preserve the deployment auth setting through each restart.
       ρ.rd.kv.au = au ∧
       -- (#90 pg3) the lease timing constants `lt`'s (`memberBoot`'s)
@@ -102,8 +102,8 @@ def memberRestartFacts (γ : SrvRaft) (ρ : ReqNames) (id : w64) (lt : LeaseTime
     srvPropMint ρ.rd.raft ρ.ids ∗ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗ kvInv ρ.rd.raft ρ.rd.kv ∗
     ∃ x : GName, idKeyFactAt ρ.ids.fs ρ.ids.key x)
 
-instance memberRestartFacts_persistent (γ : SrvRaft) (ρ : ReqNames) (id : w64) (lt : LeaseTimeNames) (au : Bool) :
-    Persistent (memberRestartFacts (GF := GF) γ ρ id lt au) := by
+instance memberRestartFacts_persistent (γ : SrvRaft) (ρ : ReqNames) (id : w64) (lt : LeaseTimeNames) (au : Bool) (lm : lease.Mode) :
+    Persistent (memberRestartFacts (GF := GF) γ ρ id lt au lm) := by
   unfold memberRestartFacts; infer_instance
 
 end defs
@@ -160,12 +160,12 @@ the lease mode `none`; since the `cmp` removal's A2, 2026-12-06, the stand-in's 
 stand-in environment `E₀` but the image and the restart-only rows: `memberBoot`'s, without the
 node's boot token, the storage registry and the snapshot directory (the image holds them). -/
 def memberRestartBoot (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
-    (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) (lt : LeaseTimeNames := {}) (au : Bool := false) : IProp GF :=
+    (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) (lt : LeaseTimeNames := {}) (au : Bool := false) (lm : lease.Mode := .none) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧ ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧
       Φs ρ.ids.pfx = srvFloorFact E₀ ∧
-      E₀.Nx = srvApi.kvNx ρ.rd ∧ lease.runCfg (GF := GF) ρ.rd.kv.lm .none ∧
+      E₀.Nx = srvApi.kvNx ρ.rd ∧ lease.runCfg (GF := GF) ρ.rd.kv.lm lm ∧
       -- Preserve the deployment auth setting through each restart.
       ρ.rd.kv.au = au ∧
       -- (#90 pg3) the lease timing constants `lt`'s (`memberBoot`'s)
@@ -251,10 +251,10 @@ carry over (`srvPropMint_congr`, `kvInv_congr`). (B4 S8, 2026-12-04) The new nam
 (the generation slot's `idPfxInv` at the cluster's). At any mask `E` holding the identifier cluster's invariant
 (P4-20; `idKeyFact_pfxOk` and `idIncarnation_alloc` open it). -/
 theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRaft) (ρ : ReqNames)
-    (id : w64) (E : CoPset := ⊤) (HE : ↑idClusterN ⊆ E := by simp) (lt : LeaseTimeNames := {}) (au : Bool := false) :
-    ⊢ memberRestartFacts (GF := GF) γ ρ id lt au ={E}=∗
+    (id : w64) (E : CoPset := ⊤) (HE : ↑idClusterN ⊆ E := by simp) (lt : LeaseTimeNames := {}) (au : Bool := false) (lm : lease.Mode := .none) :
+    ⊢ memberRestartFacts (GF := GF) γ ρ id lt au lm ={E}=∗
       ∃ (ρ' : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF),
-        ⌜restartNames ρ ρ' ∧ ρ'.ids.gen = ρ.ids.gen⌝ ∗ memberRestartBoot γ ρ' E₀ Φs id lt au := by
+        ⌜restartNames ρ ρ' ∧ ρ'.ids.gen = ρ.ids.gen⌝ ∗ memberRestartBoot γ ρ' E₀ Φs id lt au lm := by
   iintro #Hf
   iunfold memberRestartFacts at Hf
   icases Hf with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hnz, #Hpm, #Hrc, #Hkv, %x, #Hkf⟩

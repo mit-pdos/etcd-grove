@@ -61,8 +61,9 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     (Hd : d.WellFormed)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
-    (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth) (Hfips : crypto.fips140.GodebugFips140Off) :
-    newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i := by
+    {lm : lease.Mode} (hnr : lm ≠ .revocable) (hexp : lm = .mono → lease.leasesNoExpiry)
+    (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) :
+    newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm := by
   let R := member c d bl i (pinInputs a)
   let im := image c d bl
   let pB : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
@@ -163,7 +164,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   ihave #H0k : idNoZero c.γk.ids $$ []
   · iunfold idNoZero; rw [hiss]; iexact H00
   imod (srvMemberBoot_allocK (GF := etcdDistGF) { c.γ with reg := γr } c.cnt c.γk (memberIdD d i) cok slog inc
-    (fun h => by rw [hklg] at h; cases h) hpo) $$ Hkvr Hclk Hpik Hkfk H0k Hkey [Hwt0]
+    (fun h => by rw [hklg] at h; exact (hnr h).elim) hpo) $$ Hkvr Hclk Hpik Hkfk H0k Hkey [Hwt0]
     with ⟨%ρ, %Hρ, #Hkvρ, Hrdn, Hlw, Hmem⟩
   · rw [hwn]; iexact Hwt0
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hrl', hcr', hklg', hwn', hfs', hinc',
@@ -230,8 +231,12 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   have hvsγ : ({ c.γ with reg := γr } : SrvRaft).vs = distPs d := hvs
   have hγboot : ({ c.γ with reg := γr } : SrvRaft).boot = LogEntry.toEntries bl 0 := Hγb.1
   have hbootlog : BootLog (distPs d) (distCtxs d) bl := Hbf.boot
-  have hlmρ : ρ.rd.kv.lm = .none := hklg'.trans hklg
-  have hslg : lease.runCfg (GF := etcdDistGF) ρ.rd.kv.lm .none := by rw [hlmρ]; exact lease.runCfg_none
+  have hlmρ : ρ.rd.kv.lm = lm := hklg'.trans hklg
+  have hbootLease : lease.bootCfg (GF := etcdDistGF) ρ.rd.kv.lm lm ρ.rd.kv.au := by
+    cases lm with
+    | none => exact lease.bootCfg_none _ _ hlmρ
+    | mono => exact lease.bootCfg_mono _ _ hlmρ (hexp rfl)
+    | revocable => exact (hnr rfl).elim
   ihave #Hsls' : [∗map] n ↦ sl ∈ M, sl ↦*□ iuOf (gmsD d) n $$ []
   · rw [← iuP_peerOf]; iexact Hsls
   ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
@@ -272,7 +277,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     iexact Hnp
   -- (#90 pg13) at the mode `none` no registration right (as `CompFirst.compCodeRows_first`)
   ihave Hspn := spWand_vac (GF := etcdDistGF) (γk := ρ.rd.kv) (memberIdD d i) (ρ.rd.kv.lm = .revocable)
-    (by rw [hlmρ]; exact fun h => nomatch h)
+    (by rw [hlmρ]; exact hnr)
   -- Use the same pinned member for the node lend and the constructor.
   have hLend := facadeI_codeRLend_at c d bl i im pB (W64 0) X R ⟨fl, lctx, nh, gs, th, cr⟩ rfl
   have hNS := Perennial.EtcdGrove.NewServer.wp_proofFreshGuarded (G := G) (π := π)
@@ -364,12 +369,11 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   iapply (hNS (memberCfg (configOf d m cl) lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := γr } (memberIdD d i)
       (distCtxs d) ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
-      (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) γsd .none γl γa
+      (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) γsd lm γl γa
       γw γds γc γmt γma γh γp γcl γst γil x dd0
       (memberSdL (G := G) γsd ⟨fl, lctx, nh, gs, th, cr⟩ γf) γf rfl
       hraft rfl (by show c.γ.rule = _; exact Hγb.2) (fun h => absurd h hns)
       (by rw [hc0', hc0]) (by rw [hch', hch]) (by rw [hlog', hlog])
-      (by simp [hlmρ])
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
       (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
@@ -379,7 +383,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
       (etcdURLsFit_httpURL m.client Hcfit) (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl (etcdstart.memberLtOk_of_kvCongr hcg hlt).1
         (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk _ _ _ _ _ _)
-      (lease.bootCfg_none _ _ hlmρ)
+      hbootLease
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩
       HwbN hClId.1 hClId.2 hCfgOk (hDn _) HbFok hidG.symm (by rw [htok]; exact hctxs.symm)
       (by rw [htok]; exact hdir.symm) Hmem0)
@@ -472,7 +476,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     γa, gBoot, γA, ci, TM, E, γrn, b, γk, τ, i0, h, γil, p
   isplitr
   · ipureintro
-    refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨hlmρ, hau'.trans hcau⟩⟩
+    refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨(by rw [crApplyNames, hlmρ]; exact hnr), hau'.trans hcau⟩⟩
     rw [HE.2.2.2.2]
     exact ⟨⟨γr, hγ⟩, hRows'⟩
   iframe Hil Hauth Hoff
@@ -515,9 +519,9 @@ theorem etcdBootCNone_of_serve (au : Bool)
   · intro π bl c i hcret hs
     let a := Stage1.inputs Stage1.seamsX π bl c d i
     apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
-    exact X04.hypsGuarded c d bl i a Hd hcret hb he hs
+    exact X04.hypsGuarded c d bl i a Hd hcret hb he (by decide) (by intro h; cases h) hs
       (X04.newServerFresh_law_guarded c d bl i a (fun _ _ _ _ => rfl)
-        (fun _ _ _ _ => rfl) Hd hcret hb he hs Hfips)
+        (fun _ _ _ _ => rfl) Hd hcret hb he (by decide) (by intro h; cases h) hs Hfips)
   · intro π L
     rw [Hcls.1]
     exact hServe L
@@ -526,7 +530,7 @@ theorem etcdBootCNone_of_serve (au : Bool)
 theorem etcdBootCOff_retention : EtcdBootCAt (fun d => d.cfg.auth = false ∧ lmOf d = .none) := by
   apply etcdBootCNone_of_serve false
   intro _ _ _ _ _ _ _ _ _ G π L
-  exact Stage1.hServe L
+  exact Serve_dist.offNone_of_canon (hG := ⟨G, atCtx L⟩) (Stage1.hServe L)
 
 /-- Stage 1 boot for the deployed member, with both startup paths supplied. -/
 theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]

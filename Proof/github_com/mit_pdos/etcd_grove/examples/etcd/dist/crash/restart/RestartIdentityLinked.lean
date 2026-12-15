@@ -43,16 +43,17 @@ theorem restart_prefix (L : GooseLocalGS etcdDistGF) (γd γf : GName) :
 registry at the same names as the two store handles. Only the incarnation's
 persistent key fact is needed here. The server allocates its own running
 incarnation in memberRestartFacts_alloc. -/
-theorem restart_identity {au : Bool} (L : GooseLocalGS etcdDistGF) (x : DiskImage) (E : CoPset)
-    (hs : Robust.MemberDiskI.StartOk c d bl au) (HE : (↑idClusterN : CoPset) ⊆ E)
-    (hpok : idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i))))) :
+theorem restart_identity {au : Bool} {lm : lease.Mode} (L : GooseLocalGS etcdDistGF) (x : DiskImage) (E : CoPset)
+    (hs : Robust.MemberDiskI.StartOk c d bl au lm) (HE : (↑idClusterN : CoPset) ⊆ E)
+    (hpok : idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i)))))
+    (hnr : lm ≠ .revocable := by decide) (hexp : lm = .mono → lease.leasesNoExpiry := by intro h; cases h) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let R := member c d bl i a
     etcdstart.clusterFacts c.γ c.γk c.issued c.cnt c.wn c.fs c.gen ∗ codeImg R L (.image x) ⊢
       |={E}=> ∃ (γw γd γf r : GName) (ρ : ReqNames),
         ⌜kvCongr ρ.rd.kv c.γk ∧ ρ.ids.gen = c.γk.ids.gen⌝ ∗
-        memberRestartFacts { c.γ with reg := r } ρ (memberIdD d i) (au := au) ∗
+        memberRestartFacts { c.γ with reg := r } ρ (memberIdD d i) (au := au) (lm := lm) ∗
         (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
         R.CodeW L γw γf ∗ R.CodeD L γd γf ∗ R.CodeR L γw (.image x) ∗ memberReceipt R L γw γd := by
   letI : GooseLocalGS etcdDistGF := atCtx L
@@ -81,7 +82,7 @@ theorem restart_identity {au : Bool} (L : GooseLocalGS etcdDistGF) (x : DiskImag
   ihave #H0k : idNoZero c.γk.ids $$ []
   · iunfold idNoZero; rw [hiss]; iexact H00
   imod (srvMemberBoot_allocK (GF := etcdDistGF) { c.γ with reg := γr } c.cnt c.γk (memberIdD d i) cok slog inc
-    (fun h => by rw [hklg] at h; cases h) hpo) $$ Hkvr Hclk Hpik Hkfk H0k Hkey [Hwt0]
+    (fun h => by rw [hklg] at h; exact (hnr h).elim) hpo) $$ Hkvr Hclk Hpik Hkfk H0k Hkey [Hwt0]
     with ⟨%ρ, %Hρ, #Hkvρ, Hrdn, Hlw, Hmem⟩
   · rw [hwn]; iexact Hwt0
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hrl', hcr', hklg', hwn', hfs', hinc',
@@ -108,7 +109,10 @@ theorem restart_identity {au : Bool} (L : GooseLocalGS etcdDistGF) (x : DiskImag
       refine ⟨hraft, hc0'.trans hc0, hch'.trans hch, hlog'.trans hlog, hpfx, ?_, hau'.trans hcau,
         memberLtOk_of_kvCongr hcg hlt⟩
       rw [hklg', hklg]
-      exact lease.runCfg_none
+      cases lm with
+      | none => exact lease.runCfg_none
+      | mono => exact lease.runCfg_mono (hexp rfl)
+      | revocable => exact (hnr rfl).elim
     isplitr
     · ipureintro; exact hns
     iframe Hsrl Hidc Hpfxi HNZ0 Hpmint Hrdctx

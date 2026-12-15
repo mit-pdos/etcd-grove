@@ -362,8 +362,8 @@ the saved WAL condition holds immediately at every resulting directory. -/
 theorem freshCfg (Hd : d.WellFormed) (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (h : StoreLaws (member c d bl i a))
     -- (WAL lead 63) the U/R crash cores' retired floor at the crashed WAL's evidence (`crashCoreUF.law`, `crashCoreRF.law`)
-    (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
-    FreshSpecs (member c d bl i a) c d bl i where
+    (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) (lm : lease.Mode := .none) :
+    FreshSpecs (member c d bl i a) c d bl i lm where
   rowsP := facade_rowsP (parts c d bl i a) c d bl i
   relFresh := fun _ => Iff.rfl
   nrBlank := by
@@ -384,7 +384,7 @@ theorem freshCfg (Hd : d.WellFormed) (hb : receiptBound etcdDistGF ≤ etcdSteps
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     have hf := facade_firstT (parts c d bl i a) c d bl i Hd (RD0U (memberDataNU c d bl i))
       (facade_files_split d i Hd hb (memberDataNU c d bl i) rfl (memberWalLoc (memberNameD d i)) ⟨rfl, rfl⟩)
-      (initialDirectory c d bl i a) L m σ hL hm hs
+      (initialDirectory c d bl i a) lm L m σ hL hm hs
     simp only [ImgR.bootOnly, ImgR.ofParts, member] at hf ⊢
     iintro Hs Hf
     imod hf $$ Hs Hf with ⟨H1, H2, ⟨-, Hw⟩, Hd, H3, H4, Hfa⟩

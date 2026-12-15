@@ -162,6 +162,10 @@ body itself). -/
     IProp GF :=
   lease.srvInvAt s E m (∅, ∅, ∅)
 
+theorem lease.srvInv_at_empty (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
+    lease.srvInv s E m ⊢ lease.srvInvAt s E m (∅, ∅, ∅) := by
+  unfold lease.srvInv; exact .rfl
+
 instance lease.srvInv_persistent (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
     Persistent (lease.srvInv s E m) := by
   unfold lease.srvInv; infer_instance

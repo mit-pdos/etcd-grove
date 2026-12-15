@@ -35,7 +35,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
 abbrev imgRestartPreH.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     (c : ClusterNames) (d : Deployment) (i : Nat)
     (tickets : ApplyNames → GName → RestartSeams etcdDistGF)
-    (Inst : ApplyNames → GName → SelInstG (GF := etcdDistGF)) : Prop :=
+    (Inst : ApplyNames → GName → SelInstG (GF := etcdDistGF)) (lm : lease.Mode) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (x : Robust.DiskImage) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (U : BootURLs) (E : CoPset),
     L.goose_go_local_context = lctx →
@@ -56,7 +56,7 @@ abbrev imgRestartPreH.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
         RestartSeam.hn.law (KS L γw γd γf) ∧
         (∀ (s : Loc) (γr : ReadNames) (c0 : Nat), γr.raft.raft = { c.γ with reg := r } →
           (KS L γw γd γf).Mem s γr (memberIdD d i) c0)⌝ ∗
-      etcdstart.memberRestartFacts { c.γ with reg := r } ρo (memberIdD d i) (au := d.cfg.auth) ∗
+      etcdstart.memberRestartFacts { c.γ with reg := r } ρo (memberIdD d i) (au := d.cfg.auth) (lm := lm) ∗
       (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
       bootContractRCQPreH (KS L γw γd γf) Rf cfg U { c.γ with reg := r } (memberIdD d i) (2 ^ 48 - 1) (dirD d)
         ρo c.γ.boot.length (fun γA ρw => tickets γA ρw L γw γd γf) ∗
@@ -72,10 +72,11 @@ attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
 variable [π : NetProtoGS]
 
 set_option maxHeartbeats 3200000 in
-theorem restart_linkedPreH (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth)
+theorem restart_linkedPreH (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
+    (hnr : lm ≠ .revocable) (hexp : lm = .mono → lease.leasesNoExpiry)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk) :
     imgRestartPreH.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i
-      (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw) (memberRestartInst c d bl i) := by
+      (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw) (memberRestartInst c d bl i) lm := by
   intro L x cfg U E hL ht
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -85,7 +86,7 @@ theorem restart_linkedPreH (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberD
   have hLat : atCtx L = L := by
     cases L; simp only [atCtx] at hL ⊢; subst hL; rfl
   iintro ⟨#Hpkg, #Hcf, Hcode⟩
-  imod (restart_identity c d bl i (pinInputs a) L x E hs hI hpok) $$ [$Hcf $Hcode] with
+  imod (restart_identity c d bl i (pinInputs a) L x E hs hI hpok hnr hexp) $$ [$Hcf $Hcode] with
     ⟨%γw, %γd, %γf, %r, %ρ, %hk, #Hrf, Hreg, HW, HD, HR, #Hrcpt⟩
   imodintro
   iunfold etcdstart.clusterFacts at Hcf

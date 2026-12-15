@@ -94,12 +94,12 @@ def builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEn
 /-- Public Start consumes the constructor row at the restored tag and
 returns the serving member and stop right in keep mode. -/
 theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat)
-    (π : NetProtoGS) (a : Inputs) (lg : Loc) (γn : NetNames etcdDistGF) (idm : w64) :
+    (π : NetProtoGS) (a : Inputs) (lg : Loc) (γn : NetNames etcdDistGF) (idm : w64) (lm : lease.Mode) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     receiptBound etcdDistGF ≤ 2 ^ 48 →
     etcd_dist.server.MainLogger.startBAt dep.cfg.auth (fun srv ρ E₀ γl =>
-      builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm .none γl) true lg γn idm .none := by
+      builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm lm γl) true lg γn idm lm := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro Hrb48 srv ρ E₀ γl
@@ -174,16 +174,9 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     · iexact Hstk
     iexact Hrun
   imod Hpool with ⟨#Hrp, #Hrvb⟩
-  -- the lessor's row at the lease mode `.none`: `srvLeaseRd`'s second arm
-  ihave Hlr : srvLeaseRd srv E .none $$ [Hlease]
+  ihave Hlr : etcd_dist.server.memberLeaseAt srv E lm $$ [Hlease]
   · icases Hlease with ⟨%recs, %ls, %mt, -, Hinv⟩
-    iunfold srvLeaseRd
-    iexists true
-    iright
-    isplitr
-    · ipureintro; rfl
-    iexists _
-    iexact Hinv
+    iapply etcd_dist.server.memberLeaseAt_of_snapshot $$ Hinv
   ihave #Hcca' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
   · rw [← hcca]; iexact Hcca
   imodintro

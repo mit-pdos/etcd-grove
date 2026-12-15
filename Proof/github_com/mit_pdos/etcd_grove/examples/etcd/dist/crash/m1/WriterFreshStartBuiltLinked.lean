@@ -91,12 +91,12 @@ def builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntr
 /-- Public Start consumes the initial generation and returns the serving
 member and stop right in keep mode. -/
 theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat)
-    (π : NetProtoGS) (a : Inputs) (lg : Loc) (γn : NetNames etcdDistGF) (idm : w64) :
+    (π : NetProtoGS) (a : Inputs) (lg : Loc) (γn : NetNames etcdDistGF) (idm : w64) (lm : lease.Mode) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     receiptBound etcdDistGF ≤ 2 ^ 48 →
     etcd_dist.server.MainLogger.startBAt dep.cfg.auth (fun srv ρ E₀ γl =>
-      builtRFFreshPinned L cn dep bl i π a srv ρ E₀ lg γn idm .none γl) true lg γn idm .none := by
+      builtRFFreshPinned L cn dep bl i π a srv ρ E₀ lg γn idm lm γl) true lg γn idm lm := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro Hrb48 srv ρ E₀ γl
@@ -172,10 +172,9 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
     · iexact Hstk
     iexact Hrun
   imod Hpool with ⟨#Hrp, #Hrvb⟩
-  ihave Hlr : srvLeaseRd srv E .none $$ [Hlease]
-  · iunfold srvLeaseRd
-    iexists true
-    ileft; iexact Hlease
+  ihave Hlr : etcd_dist.server.memberLeaseAt srv E lm $$ [Hlease]
+  · iapply etcd_dist.server.memberLeaseAt_of_snapshot srv E lm (∅, ∅, ∅)
+    iapply lease.srvInv_at_empty $$ Hlease
   ihave #Hcca' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
   · rw [← hcca]; iexact Hcca
   imodintro
