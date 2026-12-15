@@ -9,7 +9,7 @@
 roots ^v3compactor\.
 roots ^clockwork\.
 roots ^EtcdServer\.wp_Compact$
-axiom context.WithValue.wp_proof 13373486472089185988
+axiom context.WithValue.wp_proof 17883456205200451341
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom prometheus.HistogramVec.WithLabelValues.implOk 16544337400080449927
 axiom prometheus.histogram.Observe.implOk 15999510379505035312

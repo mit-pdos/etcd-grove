@@ -12,7 +12,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/storage/wal/Link\.lean
-axiom fmt.ErrorfStrs.wp_proof 17331059029822018156
+axiom fmt.ErrorfStrs.wp_proof 10910640587292500176
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom time.Time.Format.wp_proofBroken 11567448289793140287
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl

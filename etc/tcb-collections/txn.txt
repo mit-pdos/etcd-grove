@@ -6,8 +6,8 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/(Link|Results)\.lean$
-axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
-axiom context.WithValue.wp_proof 13373486472089185988
+axiom NewLoggableTxnRequest.wp_proof 4706489188378337108
+axiom context.WithValue.wp_proof 17883456205200451341
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom prometheus.HistogramVec.WithLabelValues.implOk 16544337400080449927
 axiom prometheus.histogram.Observe.implOk 15999510379505035312

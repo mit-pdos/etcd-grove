@@ -8,7 +8,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots (k8s\.wp_Compact$|k8s\.compactor\.wp_|k8s\.wp_NewCompactor$)
-axiom grpc.ClientConn.Invoke.wp_proof 16013802326384825416
+axiom grpc.ClientConn.Invoke.wp_proof 11276660679038344366
 axiom klog.Errorf.wp_proof 8233753932634104155
 axiom klog.Verbose.Infof.wp_proof 15322362208023033423
 axiom pbCompactionRequestT_reg 15088682823916518653
@@ -37,6 +37,9 @@ opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
+opaque Perennial.k8s_io.apiserver.pkg.features.init.«0».impl
+opaque Perennial.k8s_io.component_base.featuregate.featureGate.Enabled.impl
+opaque Perennial.k8s_io.component_base.featuregate.featureGate.Set.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
