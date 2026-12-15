@@ -35,6 +35,7 @@ public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCac
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__setupMetricsReporter
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Int
+public import Proof.go_etcd_io.etcd.server.v3.auth.TieRes
 
 @[expose] public section
 
@@ -217,6 +218,31 @@ theorem authWRAt_authWR (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T
   iexists be
   iframe Hbe Hok
 
+/-- **`authWRAt` with the halves tied to the history `hs`** (#92 auth-on recovery, 2026-12-14): the store's
+half of `be` with the backend's write contract, the write token, and `tieRes st M hs` (the flag's and the
+cache's halves at the values of `hs`'s latest state). `newAuthStore_onT`'s post; `authWRAt` forgets the tie
+(`authWRAtT_authWRAt`). -/
+def authWRAtT (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
+    (be : AuthBackend) (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True))
+    (RbA : AuthState → AuthWr → IProp GF := fun _ _ => iprop(True)) (hs : List AuthState) : IProp GF :=
+  iprop((aF go!"be" st ↦{DFrac.own (1 : Qp).half} be ∗ authWBackendOk be M P f T Wb (RbA := RbA) (BL := BL)) ∗ T ∗
+    tieRes st M hs)
+
+theorem authWRAtT_authWRAt (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T Wb : IProp GF)
+    (be : AuthBackend) (BL : Loc → backend.RView → IProp GF) (RbA : AuthState → AuthWr → IProp GF)
+    (hs : List AuthState) :
+    authWRAtT (GF := GF) st M P f T Wb be BL RbA hs ⊢ authWRAt st M P f T Wb be BL RbA := by
+  iintro H
+  iunfold authWRAtT at H
+  icases H with ⟨Hbe, HT, Ht⟩
+  iunfold tieRes at Ht
+  icases Ht with ⟨%b, %sc, Hfl, #Hev, Hca, #Hs, -⟩
+  iunfold authWRAt
+  iframe Hbe HT
+  isplitl [Hfl]
+  · iapply flagAt_enabledHalf; iframe Hfl Hev
+  iapply cacheHalf_of_at $$ Hca Hs
+
 /-- The provider's contract with its admin resource gives the invariant's. -/
 theorem tokenProviderOk_of_A (tp : GoInterface) (M : AuthMode) (A : IProp GF) :
     tokenProviderOkA (GF := GF) tp M A ⊢ tokenProviderOk tp M := by
@@ -238,8 +264,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 set_option maxRecDepth 16384 in
-/-- **`NewAuthStore(lg, be, tp, cost)` in the mode `on γa`** (see the file header). -/
-theorem newAuthStore_on
+/-- **`NewAuthStore(lg, be, tp, cost)` in the mode `on γa`, the halves tied** (see the file header; #92 auth-on
+recovery, 2026-12-14): `newAuthStore_on` whose write resource keeps the flag's half at the latest state's
+`enabled` (read from the transaction) and the cache's at the latest state (`refreshRangePermCache`), tied to the
+returned history (`authWRAtT`), so that a store constructed over a history with enabled states (a restart's)
+has its apply side's tie. -/
+theorem newAuthStore_onT
     (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (h_Int : zap.Int'.spec (GF := GF) (hG := hG))
     (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG))
@@ -272,7 +302,7 @@ theorem newAuthStore_on
       (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewAuthStore)) (Val #lg))
         (Val #ab)) (Val #tp)) (Val #cost))
     {{ (st : GoInterface), RET #st; ∃ (stp : Loc) (hs' : List AuthState),
-        ⌜st = authIface stp⌝ ∗ authInv stp R (.on γa) ∗ authWRAt stp (.on γa) P f T Wb ab BL RbA ∗
+        ⌜st = authIface stp⌝ ∗ authInv stp R (.on γa) ∗ authWRAtT stp (.on γa) P f T Wb ab BL RbA hs' ∗
         tpAdmin stp (.on γa) ∗ Post ∗ authOwn (.on γa) hs' ∗
         ⌜(stl.revision ≠ 0 ∧ hs' = hs) ∨ (stl.revision = 0 ∧ hs' = hs ++ [bump stl])⌝ ∗
         -- (authkv's Main, 2026-10-30) the cost field, read-only (`BcryptCost()`'s)
@@ -532,7 +562,8 @@ theorem newAuthStore_on
   wp_join iprop(∃ (sta : AuthState) (hs' : List AuthState), tx_ptr ↦ GoInterface.ok ti ∗
       as_ptr ↦ «$r0_ptr» ∗ Lk sta Post ∗ authOwnF (.on γa) hs' ∗
       ⌜hs'.getLast? = some sta ∧ permsFit sta ∧
-        ((st0.revision ≠ 0 ∧ hs' = hs) ∨ (st0.revision = 0 ∧ hs' = hs ++ [bump st0]))⌝)
+        ((st0.revision ≠ 0 ∧ hs' = hs) ∨ (st0.revision = 0 ∧ hs' = hs ++ [bump st0])) ∧
+        sta.enabled = st0.enabled⌝)
     with [HL Hown tx «as»] as ⟨%sta, %hs', tx, «as», HL, Hown, %Hsta⟩
   · -- revision `0` (the buckets were empty): the first revision committed
     have h0 : st0.revision = 0 := by rw [← hxr]; rfl
@@ -550,7 +581,7 @@ theorem newAuthStore_on
     iexists { st0 with revision := rev }, hs ++ [bump st0]
     iframe
     ipureintro
-    refine ⟨?_, hfit, Or.inr ⟨h0, rfl⟩⟩
+    refine ⟨?_, hfit, Or.inr ⟨h0, rfl⟩, rfl⟩
     rw [List.getLast?_append, List.getLast?_singleton]
     simp [bump, Hrev]
   · -- else nothing
@@ -564,7 +595,7 @@ theorem newAuthStore_on
     iexists st0, hs
     iframe
     ipureintro
-    exact ⟨hlast, hfit, Or.inl ⟨hn0, rfl⟩⟩
+    exact ⟨hlast, hfit, Or.inl ⟨hn0, rfl⟩, rfl⟩
   -- `setupMetricsReporter()`
   wp_apply (h_metrics «$r0_ptr»)
   (try wp_auto)
@@ -584,7 +615,6 @@ theorem newAuthStore_on
   iintro ⟨HL, Hca, Hown⟩
   icombine Hown HshR as Hown
   ihave Hown := (authOwnF_split _ _).2 $$ Hown
-  ihave Hca := cacheHalf_of_at _ _ _ $$ Hca Hsnap
   (try wp_auto)
   -- `tx.Unlock()`, `be.ForceCommit()`
   wp_bind (App (Val #(methods ti.ty go!"Unlock" ti.v)) (Val #()))
@@ -604,18 +634,29 @@ theorem newAuthStore_on
   · ipureintro; rfl
   iframe Hinv HPost Hown
   isplitl [Hbe2 HT Hen2 HfeA Hca]
-  · iunfold authWRAt
-    iframe HT Hca
+  · iunfold authWRAtT
+    iframe HT
     isplitl [Hbe2]
     · iframe Hbe2 Hwok
-    · iunfold enabledHalf; iexists b
-      isplitl [Hen2 HfeA]
-      · rw [flagAt_ne_off _ _ _ rfl]; iframe Hen2; iunfold enG; iexact HfeA
-      iunfold enabledVerdict; iexists _, st0; iframe Hst0; ipureintro; exact Hb
+    -- (#92 auth-on recovery) the halves tied to the returned history: the flag at the latest state's
+    -- `enabled`, the cache at the latest state
+    iunfold tieRes
+    iexists b, sta
+    iframe Hca Hsnap
+    isplitl [Hen2 HfeA]
+    · rw [flagAt_ne_off _ _ _ rfl]; iframe Hen2; iunfold enG; iexact HfeA
+    isplitr
+    · iunfold enabledVerdict; iexists _, st0; iframe Hst0; ipureintro; exact Hb
+    ipureintro
+    simp only [latestTie]
+    intro stl hl
+    rw [Hsta.1] at hl
+    cases hl
+    exact ⟨by rw [Hsta.2.2.2]; exact Hb, fun _ => rfl, rfl⟩
   isplitl [HA]
   · rw [tpAdmin_ne_off _ _ rfl]; iexists (GoInterface.ok tpi), A; iframe tokenProvider HtpA HA
   isplitr
-  · ipureintro; exact Hsta.2.2
+  · ipureintro; exact Hsta.2.2.1
   isplitr
   · iexists _; iexact bcryptCost
   isplitr
@@ -625,6 +666,58 @@ theorem newAuthStore_on
   ihave HcaS := rdSlots_take _ N _ hN $$ HcaS
   ihave HbeS := rdSlots_take _ N _ hN $$ HbeS
   iframe HenS HcaS HbeS Htks
+
+set_option maxRecDepth 16384 in
+/-- **`NewAuthStore(lg, be, tp, cost)` in the mode `on γa`** (see the file header): `newAuthStore_onT` with
+the tie forgotten (`authWRAtT_authWRAt`). -/
+theorem newAuthStore_on
+    (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (h_Int : zap.Int'.spec (GF := GF) (hG := hG))
+    (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG))
+    (h_commit : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
+    (h_metrics : auth.authStore.setupMetricsReporter.spec (GF := GF) (hG := hG))
+    (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
+    (lg : Loc) (ab tp : GoInterface) (cost : w64) (bi : GoInterfaceOk) (γa : AuthNames)
+    (γc : AuthBkNames) (R P : IProp GF) (f : GoFunc) (T Wb A Pre Q Post : IProp GF)
+    (hs : List AuthState)
+    (stl : AuthState) (hlast : hs.getLast? = some stl) (hfit : permsFit stl)
+    (hempty : ∃ s ∈ hs, s.users = ∅)
+    -- (R-D2, 2026-11-04) the readers handed out, each with its ticket for the store's currency
+    (N : Nat) (hN : N ≤ Int.toNat sync.rwmutex.actualMaxReaders)
+    -- (D67 step 3b) the batch lock's read lent to the contract's hook (ledger 4ca16693ab7)
+    (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True))
+    -- (D67 lead 22) the backend's per-write right (`authWBackendOkR`'s), given for the first commit's write
+    (RbA : AuthState → AuthWr → IProp GF := fun _ _ => iprop(True)) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ zapLoggerOk lg ∗
+        ⌜ab = GoInterface.ok bi⌝ ∗ authBackendOk ab R (.on γa) γc ∗
+        authBkCur γa (1 : Qp).half γc ∗ authCur γc 1 ∗
+        authWBackendOkR ab (.on γa) P f T Wb (RbA := RbA) (BL := BL) ∗
+        (□ ∀ sta : AuthState, ⌜sta.revision = 0⌝ -∗ saveRevRb RbA (.on γa) sta) ∗
+        □ ({{ T ∗ Wb }} (App (Val #(methods bi.ty go!"CreateAuthBuckets" bi.v)) (Val #()))
+          {{ RET #(); T }}) ∗
+        T ∗ Wb ∗ Wb ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post BL ∗ tokenProviderOkA tp (.on γa) A ∗ A ∗
+        authOwn (.on γa) hs ∗ authStoreInit γa hs stl ∗
+        (∀ _h : stl.revision = 0, capNext (.on γa) hs (bump stl)) }}
+      (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewAuthStore)) (Val #lg))
+        (Val #ab)) (Val #tp)) (Val #cost))
+    {{ (st : GoInterface), RET #st; ∃ (stp : Loc) (hs' : List AuthState),
+        ⌜st = authIface stp⌝ ∗ authInv stp R (.on γa) ∗ authWRAt stp (.on γa) P f T Wb ab BL RbA ∗
+        tpAdmin stp (.on γa) ∗ Post ∗ authOwn (.on γa) hs' ∗
+        ⌜(stl.revision ≠ 0 ∧ hs' = hs) ∨ (stl.revision = 0 ∧ hs' = hs ++ [bump stl])⌝ ∗
+        (∃ c : w64, aF go!"bcryptCost" stp ↦□ c) ∗
+        authRdTotal γa N ∗
+        ([∗list] _x ∈ List.replicate N (),
+          enabledRd stp (.on γa) ∗ cacheRd stp (.on γa) ∗ beRd stp R (.on γa)) }} := by
+  iintro %Φ Hpre HΦ
+  iapply (newAuthStore_onT h_Warn h_Int h_Revision h_commit h_metrics h_refresh lg ab tp cost bi γa γc R P f
+    T Wb A Pre Q Post hs stl hlast hfit hempty N hN BL RbA) $$ Hpre
+  iintro !> %st ⟨%stp, %hs', %Hst, #Hinv, HWR, Hrest⟩
+  iapply HΦ
+  iexists stp, hs'
+  iframe Hinv Hrest
+  isplitr
+  · ipureintro; exact Hst
+  iapply authWRAtT_authWRAt $$ HWR
 
 end proof
 

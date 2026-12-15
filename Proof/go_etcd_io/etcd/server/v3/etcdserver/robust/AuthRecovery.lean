@@ -4,6 +4,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapAuthRecover
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRestart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.ImageClass
+public import Proof.go_etcd_io.etcd.server.v3.auth.BootRestart
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -11,49 +12,6 @@ noncomputable section
 
 namespace Perennial.EtcdGrove
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
-
-section ghost
-open auth
-variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
-
-/-- Advance the fresh member's history and its cap together before dividing ownership
-between the constructor, the store and the backend lock. Publication starts at zero
-because readers of this incarnation have yet to see the recovered state. -/
-theorem auth.authBoot_givenHist (γa : AuthNames) (hs : List AuthState) (st : AuthState)
-    (hp : [bootState, bump bootState] <+: hs) (hl : hs.getLast? = some st)
-    (hk : ∀ x ∈ hs, permKeysOk x) :
-    authBootFresh (GF := GF) γa ⊢ |==> (
-      authOwn (.on γa) hs ∗ authStoreInit γa hs st ∗
-      authLockI (.on γa) st ∗ capAuth γa hs ∗
-      (∃ γ0 : AuthBkNames, ghostVar γa.bk 1 γ0) ∗ authSucc γa ∗
-      authPubQ γa (1 : Qp).half 0) := by
-  unfold authBootFresh
-  iintro ⟨Hh, Hc, Hp, He, Hk, Hcap, Hbk, Hsucc, Hrt⟩
-  imod (monoListAuthOwn_update (γ := γa.hist) (l := [bootState]) hs
-    ((List.prefix_append [bootState] [bump bootState]).trans hp)) $$ Hh with ⟨Hh, -⟩
-  imod (ghostVar_update st γa.cur bootState) $$ Hc with Hc
-  imod capAuth_update γa hs hp $$ Hcap with Hcap
-  icases (authHist_full γa hs).1 $$ Hh with ⟨Hh, Hq⟩
-  icases (ghostVar_split_half γa.cur 1 st).1 $$ Hc with ⟨Hc1, Hc2⟩
-  icases capAuth_lb γa hs $$ Hcap with ⟨Hcap, #Hcl⟩
-  ihave HF : authOwnF (.on γa) hs $$ [Hh Hc1]
-  · simp only [authOwnF, authHist, authCurHalf]
-    isplitl [Hh]
-    · iframe Hh; ipureintro; exact hk
-    iexists st; iframe Hc1; ipureintro; exact hl
-  icases authOwnF_lockI_split (.on γa) hs st hl $$ HF with ⟨Hown, HI⟩
-  icases authPubAuth_halves γa 0 $$ Hp with ⟨Hp, Hp'⟩
-  imodintro
-  iunfold authSucc
-  iframe Hown HI Hcap Hbk Hsucc Hp'
-  iunfold authStoreInit
-  iunfold authCurHalf
-  iframe Hc2 Hp Hq Hrt Hcl
-  isplitl [He]
-  · iexists false; iframe He
-  iexists ((null : Loc), 0); iframe Hk
-
-end ghost
 
 section restart
 variable [GooseExts] [GooseSemantics] [GooseInterp]
