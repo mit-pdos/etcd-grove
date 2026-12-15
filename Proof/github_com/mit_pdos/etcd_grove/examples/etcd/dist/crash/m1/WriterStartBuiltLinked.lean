@@ -191,9 +191,14 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact ⟨hagree, hau, ⟨γa, hγa⟩, hcl, hct, hcw, hγl, hmto⟩
-    ihave Hlogin : (bif dep.cfg.auth then iprop(srvAuthLb srv E ∗ srvAuthStoreOn srv E.authMode E.RD ∗ srvReadyRecvAt srv (readyPublished E ρ high)) else srvAuthLb srv E) $$ []
+    ihave Hlogin : (bif dep.cfg.auth then iprop(srvAuthLb srv E ∗ srvAuthStoreOn srv E.authMode E.RD ∗ srvReadyRecvAt srv (readyPublished E ρ high)) else
+        if lm = .none then srvAuthLb srv E else
+          iprop(srvAuthLb srv E ∗ srvReadyRecvAt srv (readyPublished E ρ high))) $$ []
     · cases dep.cfg.auth
-      · simp only [Bool.cond_false]; iexact Hlb
+      · simp only [Bool.cond_false]
+        split
+        · iexact Hlb
+        · iframe Hlb Hready
       · simp only [Bool.cond_true]; iframe Hlb Hauth Hready
     simp only [Bool.cond_false]
     iframe Hrp Hrvb Hcvo Hreq Hrd Hlogin Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr Hcca'

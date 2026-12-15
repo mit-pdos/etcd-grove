@@ -199,7 +199,9 @@ def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AE
     srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗
     (bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗
-      (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high))) else srvAuthLb s E) ∗
+      (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high))) else
+      if m = .none then srvAuthLb s E else
+        iprop(srvAuthLb s E ∗ (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high)))) ∗
     srvGoRes s ∗ srvLgReader s ∗
     memberReadSlots s ρ.rd ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
@@ -258,30 +260,48 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
     {{ (rdc : GoChan), RET #rdc; ∃ (γ : ChanNames) (P : IProp GF),
         ownBroadcastChan rdc γ P .Unknown ∗ (P ={⊤}=∗ memberUpAt au K s ρ E₀ lg γn id lm γl true high) }} := by
   iintro %Φ ⟨Hup, #Hr⟩ HΦ
-  cases au
-  · wp_apply (wp_ReadyNotify s) $$ [] as %rdc ⟨%γ, #Hc⟩
+  by_cases hold : au = false ∧ lm = .none
+  · obtain ⟨rfl, rfl⟩ := hold
+    wp_apply (wp_ReadyNotify s) $$ [] as %rdc ⟨%γ, #Hc⟩
     · iexact Hr
     iapply HΦ
     iexists γ, iprop(True)
     iframe Hc
-    iintro -; imodintro; iExactEq Hup; rfl
+    iintro -; imodintro
+    simp only [memberUpAt, Bool.cond_false, Bool.cond_true, ↓reduceIte]
+    iexact Hup
   iunfold memberUpAt at Hup
   icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
     Hright, #Hcca⟩
-  simp only [Bool.cond_true, Bool.cond_false]
-  icases Hauth with ⟨#Hlb, #Hstore, #Hready⟩
+  simp only [Bool.cond_false]
+  ihave ⟨#Hready, Hnext⟩ : iprop(srvReadyRecvAt s (readyPublished E ρ high) ∗ (readyPublished E ρ high -∗
+      (bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ readyPublished E ρ high)
+       else if lm = .none then srvAuthLb s E else iprop(srvAuthLb s E ∗ readyPublished E ρ high)))) $$ [Hauth]
+  · cases au
+    · have hm : lm ≠ .none := fun h => hold ⟨rfl, h⟩
+      simp only [Bool.cond_false, ite_eq_right hm]
+      icases Hauth with ⟨#Hlb, #Hready⟩
+      isplitr
+      · iexact Hready
+      iintro Hpub; iframe Hlb Hpub
+    · simp only [Bool.cond_true]
+      icases Hauth with ⟨#Hlb, #Hstore, #Hready⟩
+      isplitr
+      · iexact Hready
+      iintro Hpub; iframe Hlb Hstore Hpub
   wp_apply (EtcdServer.ReadyNotify.wp_at s (readyPublished E ρ high)) $$ [] as %rdc ⟨%γ, #Hc⟩
   · iexact Hready
   iapply HΦ
   iexists γ, iprop(|={⊤}=> readyPublished E ρ high)
   iframe Hc
   iintro Hpub; imod Hpub with #Hpub; imodintro
+  ihave Hauth := Hnext $$ Hpub
   iunfold memberUpAt
   iexists E, cfg, γw
   isplitr
   · ipureintro; exact HE
   simp only [Bool.cond_true]
-  iframe Hpool Hrs Hcvo Hreq Hrd Hlb Hstore Hpub Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+  iframe Hpool Hrs Hcvo Hreq Hrd Hauth Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
 
 abbrev MainLogger.startBAt (au : Bool) (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (K : Bool) (lg : Loc)
     (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (high : List EntryModel := []) : Prop :=

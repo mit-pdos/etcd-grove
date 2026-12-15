@@ -47,7 +47,7 @@ theorem readyPublished_auth (E : apply.AEnv GF) (ρ : ReqNames) (H : List EntryM
   rw [hau]
   iintro ⟨#Hrl, %rq, %L, -, #Hpub, #Hhigh, %h⟩
   iunfold pubAfterM at Hpub
-  icases Hpub with ⟨%e, #HL, %he, #Hafter⟩
+  icases Hpub with ⟨%e, #HL, %he, #Hafter, -⟩
   imod srvReqLogLb_of_rlogLb ρ.raft ⊤ (fun _ _ => CoPset.mem_full) (L ++ [e]) $$ Hrl HL
     with ⟨%L', #HL', %heq⟩
   iunfold srvReqLogLb at Hhigh HL'
@@ -60,6 +60,72 @@ theorem readyPublished_auth (E : apply.AEnv GF) (ρ : ReqNames) (H : List EntryM
   iframe HL'
   rw [kvAuth_unmasked, ← kvRaftOfOn_eqv ρ.raft _ _ _ _ _ heq hc]
   iexact Hafter
+
+/-- A physical entry's applied prefix and its corresponding requested
+prefix have the same lease table. The KV invariant certifies the latter. -/
+private theorem leaseRequested_eqv (ρ : ReqNames) (P : List EntryModel)
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
+    srvRaftLogInv (GF := GF) ρ.raft ∗ kvInv ρ.raft ρ.kv ∗ srvRLogLb ρ.raft P ⊢ |={⊤}=>
+      ∃ L', ⌜srvEqv ρ.raft P L' ∧ plainLogOn ρ.kv.lm L' ∧
+        (ρ.kv.lm = .revocable → (srvGrantLog L').Nodup) ∧ kvLeases ρ.kv P = kvLeases ρ.kv L'⌝ ∗
+        srvReqLogLb ρ.raft L' := by
+  iintro ⟨#Hrl, #Hkv, #HP⟩
+  imod srvReqLogLb_of_rlogLb ρ.raft ⊤ (fun _ _ => CoPset.mem_full) P $$ Hrl HP with ⟨%L', #HL', %heq⟩
+  iunfold kvInv at Hkv
+  icases Hkv with ⟨#Hi, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hi with >Hb Hclose
+  icases Hb with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
+  iunfold srvReqLogLb at HL'
+  iunfold srvRLog at HL
+  ihave %hp := mono_list_auth_lb_valid ρ.raft.raft.log (1 : Qp).half L L' $$ HL HL'
+  ihave ⟨%hnd, HG⟩ := kvGrantDepM_nodup ρ.kv L $$ HG
+  imod Hclose $$ [HL Hσ Hh HG Heo] with -
+  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
+  imodintro
+  iexists L'
+  iunfold srvReqLogLb; iframe HL'
+  ipureintro
+  refine ⟨heq, fun e he => Hok.1 e (hp.2.subset he), ?_, (kvModel_eqv ρ.raft ρ.kv P L' heq hc).2⟩
+  intro hm
+  rw [hm] at hnd
+  exact hnd.sublist ((List.filter_sublist.trans hp.2.sublist).filterMap _)
+
+theorem leaseRequested_of_applied (ρ : ReqNames) (P : List EntryModel)
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
+    srvRaftLogInv (GF := GF) ρ.raft ∗ kvInv ρ.raft ρ.kv ∗ srvRLogLb ρ.raft P ⊢ |={⊤}=>
+      ∃ L', ⌜plainLogOn ρ.kv.lm L' ∧ (ρ.kv.lm = .revocable → (srvGrantLog L').Nodup) ∧
+        kvLeases ρ.kv P = kvLeases ρ.kv L'⌝ ∗ srvReqLogLb ρ.raft L' := by
+  iintro H
+  imod leaseRequested_eqv ρ P hc $$ H with ⟨%L, %h, #HL⟩
+  imodintro; iexists L; iframe HL; ipureintro; exact h.2
+
+/-- In either auth mode, ready means that this generation's lessor
+has reached the requested-log bound carried through the restart. -/
+theorem readyPublished_lease (E : apply.AEnv GF) (ρ : ReqNames) (H : List EntryModel)
+    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
+    srvRaftLogInv ρ.raft ∗ kvInv ρ.raft ρ.kv ∗ readyPublished E ρ H ⊢ |={⊤}=>
+      ∃ L', ⌜H <+: L' ∧ plainLogOn ρ.kv.lm L' ∧ (ρ.kv.lm = .revocable → (srvGrantLog L').Nodup)⌝ ∗
+        srvReqLogLb ρ.raft L' ∗ leasePublished E (kvLeases ρ.kv L') := by
+  unfold readyPublished
+  iintro ⟨#Hrl, #Hkv, %rq, %L, -, #Hpub, #Hhigh, %h⟩
+  ihave ⟨%e, #HL, %hne, #Hs⟩ : iprop(∃ e : EntryModel, srvRLogLb ρ.raft (L ++ [e]) ∗
+      ⌜e.data ≠ []⌝ ∗ leasePublished E (kvLeases ρ.kv (L ++ [e]))) $$ []
+  · iunfold pubAfterM at Hpub
+    cases ρ.kv.au
+    · icases Hpub with ⟨%e, #HL, %he, #Hs⟩
+      iexists e; iframe HL Hs; ipureintro; exact he.2.1
+    · icases Hpub with ⟨%e, #HL, %he, -, #Hs⟩
+      iexists e; iframe HL Hs; ipureintro; exact he.2.1
+  imod leaseRequested_eqv ρ (L ++ [e]) hc $$ [$Hrl $Hkv $HL] with ⟨%L', %heq, #HL'⟩
+  iunfold srvReqLogLb at Hhigh HL'
+  ihave %hcomp := mono_list_lb_valid ρ.raft.raft.log H L' $$ Hhigh HL'
+  imodintro; iexists L'
+  iunfold srvReqLogLb; iframe HL'
+  isplitr
+  · ipureintro
+    exact ⟨publishFloor_extend H L L' ρ.raft e h hne heq.1 hcomp, heq.2.1, heq.2.2.1⟩
+  rw [← heq.2.2.2]; iexact Hs
 
 def srvReadyRecvAt (s : Loc) (P : IProp GF) : IProp GF :=
   iprop(∃ (rdc : GoChan) (γ : ChanNames), structFieldRef EtcdServer go!"readych" s ↦□ rdc ∗

@@ -1,5 +1,6 @@
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePublish
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterGrantLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterRevokeNoWrite
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeServerLinked
@@ -720,6 +721,8 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt (γil : GName) (qo : Option Qp) 
       imod applied_predepositM s E γr v m.index x.log x'.log Hvi
         (applyStep_prefix rq true x x' out Hstep0.1) (srvClaimM γr (A ++ [m])) $$ Hainv Hao HLv HkL Hcq Hnf with ⟨Hpre, Hcq⟩
       ihave HRS := HRSw $$ Hcq
+      icases srvApplyKVW_leasePublished E γr (A ++ [m]) hpreE $$ [HKV HRS] with ⟨HKV, HRS, #HleasePub⟩
+      · iframe HKV HRS
       icases srvAppliedPre_log γr v m.index x'.log $$ Hpre with ⟨Hpre, #HLpre⟩
       ihave HKV : iprop(∃ (x'' : apply.ApplyKV) (out' : apply.ApplyOut) (sa'' : auth.AuthState),
           srvApplyKVOn s E ρ.wait γ ρ.lw x'' sa'' (srvBeOwnLent s E ρ.lw) { srvApi.srvChan γ ρ.lw with loan := true } ∗ ⌜entryStep (srvClaimM γr A) m true x x'' out'⌝ ∗
@@ -764,7 +767,7 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt (γil : GName) (qo : Option Qp) 
       subst Hid
       ihave #Hcl0a : idClaimAny ρ.ids id m.data γf $$ []
       · iunfold idClaimAny; iexists kid0; iexact Hcl0
-      ihave #HeW : iprop(entryWitOn E.authMode ρ rq x.log sa (kvLeases γr.kv A) (kvClaim γr.kv A)) $$ []
+      ihave #HeW : iprop(entryWitOn E ρ rq x.log sa (kvLeases γr.kv A) (kvClaim γr.kv A)) $$ []
       · iunfold entryWitOn
         iexists A ++ [m], A.length, m, id, γf
         simp only [ReqNames.raft, ReqNames.kv, Hrd]
@@ -774,7 +777,8 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt (γil : GName) (qo : Option Qp) 
           refine ⟨by simp, Htyp, hdec, hid, ?_, by rw [List.take_left' rfl]; simp [reqClaim, ReqNames.kv, Hrd]⟩
           rw [List.take_left' rfl, ← Hxl]
         have htk : (A ++ [m]).take (A.length + 1) = A ++ [m] := List.take_of_length_le (by simp)
-        rw [htk, ← Hafter]
+        rw [htk]; iframe HleasePub
+        rw [← Hafter]
         iexact HpA
       (try wp_auto)
       rw [Hwi]
