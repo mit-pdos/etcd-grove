@@ -152,11 +152,13 @@ theorem watchDn_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) (md : GrpcMd) (γs : StreamNames)
     (j : Nat) (m : v3rpc.WatchRespM) :
     readBridge γa (Γ.au mid) Γ.kv ∗ watchTokens γa (Γ.au mid) ∗
-      □ (srvTLSId R.s -∗ False) ∗ watchSrvAtVOn (memberView Γ γa) mid R W ∗
+      memberWV (srvTLSId R.s) Γ mid ∗ watchSrvAtVOn (memberView Γ γa) mid R W ∗
       v3rpc.watchDn γs R W (auth.mdTokenOf md) j m ⊢ |={⊤}=> etcdWatchDnVOn Γ mid md γs j m := by
   rw [v3rpc.watchDn_eq]
   unfold v3rpc.watchDnT watchSrvAtVOn memberView
   iintro ⟨#Hb, #Ht, #Hm, ⟨%hR, #Htag, #Hw⟩, %r, %he, Haux, %hh, Hout⟩
+  ihave #Hk := watchTokBindV_of_memberWV Γ mid (srvTLSId R.s) (auth.mdTokenOf md) $$ Hm
+  icases Hm with ⟨#Hm, -⟩
   obtain ⟨rfl, rfl, rfl⟩ := he
   imod auth.modeTag_alloc (GF := GF) (.on (Γ.au mid)) with ⟨%tag, #Hnew⟩
   let R' := watchViewSrv r.srv (Γ.au mid) tag
@@ -172,6 +174,8 @@ theorem watchDn_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     imodintro; iExactEq Hw; rfl
   isplitr
   · imodintro; iExactEq Hm; rfl
+  isplitr
+  · imodintro; iExactEq Hk; rfl
   iunfold v3rpc.watchDnT
   iexists r'
   isplitr
@@ -213,7 +217,7 @@ theorem watchRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) (hM : R.E.authMode = .on γa)
     (mh : val) (srv : GoInterface) (sics : List GoFunc) :
     readBridge γa (Γ.au mid) Γ.kv ∗ floorLive (Γ.au mid) Γ.kv γa ∗ watchTokens γa (Γ.au mid) ∗
-      □ (srvTLSId R.s -∗ False) ∗ watchSrvAtVOn (memberView Γ γa) mid R W ∗
+      memberWV (srvTLSId R.s) Γ mid ∗ watchSrvAtVOn (memberView Γ γa) mid R W ∗
       grpcStreamRunOk (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) mh srv sics
         (v3rpc.watchUp R) (fun md => v3rpc.watchSpec R W (auth.mdTokenOf md)) ⊢
       grpcStreamRunOk (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) mh srv sics
