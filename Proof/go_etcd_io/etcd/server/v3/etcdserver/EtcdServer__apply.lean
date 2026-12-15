@@ -988,7 +988,8 @@ theorem EtcdServer.apply.wp_proofOnAtTicket (tk : Option (ApplyLeaseTicket GF))
           ⟨%v, %m', Hdvp, %Hdvf, Hdvc⟩
         · iframe Hdv Hdvr' Hrun
         iunfold srvRestM at HRS
-        icases HRS with ⟨HRS, Hclh⟩
+        icases HRS with ⟨HRS, Hclh, Htag⟩
+        ihave Htag := srvTag_mono E γr _ (A ++ ms.take (sint.nat j) ++ [m]) (List.prefix_append _ _) $$ Htag
         ihave ⟨%f, %Hfbt, HRS, HLt, #HGI, #HRq, HEv⟩ := srvRestMB_open E γr (A ++ ms.take (sint.nat j)) $$ HRS
         have hmm := restModel_members γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ ms.take (sint.nat j)))
         -- (2026-12-11) `ccMembRes` at the leased rest state's members (the same)
@@ -1185,10 +1186,10 @@ theorem EtcdServer.apply.wp_proofOnAtTicket (tk : Option (ApplyLeaseTicket GF))
         icases Hpost' with ⟨%eff', Hst, Happ, Hrtm, Hbe, Hlh, Hub, Hauth⟩
         ihave HKV := HKVk $$ Hua Hrt HplP Hlh Hub Hauth
         -- (D22, 2026-10-23) the rest buckets: the conf change's effect, `v3` the entry's
-        ihave HRS : iprop(srvRestM E γr k0 (A ++ ms.take (sint.nat j) ++ [m])) $$ [HRS HLt HEv Hclh]
+        ihave HRS : iprop(srvRestM E γr k0 (A ++ ms.take (sint.nat j) ++ [m])) $$ [HRS HLt HEv Hclh Htag]
         · iunfold srvRestM
           rw [srvClaimM_snoc_noop γr _ m (Or.inr (by rw [h1]; decide))]
-          iframe Hclh
+          iframe Hclh Htag
           iapply srvRestMB_snoc _ _ _ _ (appliedTableM_cc _ _ _ (by rw [h1]; decide))
           iframe HEv
           rw [restEntry_cc _ _ cm _ (by rw [h1]; decide) Hdec,
