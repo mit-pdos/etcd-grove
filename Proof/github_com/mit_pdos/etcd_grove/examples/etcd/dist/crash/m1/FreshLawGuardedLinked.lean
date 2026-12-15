@@ -476,7 +476,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     γa, gBoot, γA, ci, TM, E, γrn, b, γk, τ, i0, h, γil, p
   isplitr
   · ipureintro
-    refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨(by rw [crApplyNames, hlmρ]; exact hnr), hau'.trans hcau⟩⟩
+    refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'.trans hcau⟩⟩
     rw [HE.2.2.2.2]
     exact ⟨⟨γr, hγ⟩, hRows'⟩
   iframe Hil Hauth Hoff

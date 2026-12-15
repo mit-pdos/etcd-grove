@@ -2,9 +2,11 @@
 (zeldovich-4's applyNormal lead, 2026-12-13/14): the replay, an entry with no data, and with `v3` the requests that
 leave the rest image alone, through codex-1's `hookClose_writer_unchanged` (#92 7684963952), and a cluster save,
 through `writerCluster_close` (D67 lead 24's `cc`, #92 7684984760; its `PrB` by codex-1's `srvBeHooked_prB`); the
-combined writer also handles admin entries and monotone lease grants. -/
+combined writer also handles admin entries, grants, and both outcomes of the lease claim check. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterGrantLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterRevokeEntryLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterRevokeSkipLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterAdminOpsLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Results
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartLentLinked
@@ -471,7 +473,7 @@ theorem EtcdServer.wp_applyEntryNormalWriterBootOpt (γil : GName) (qo : Option 
     (hcmp := normalCmpOps_plain (writerNormalOpsBootOpt γil qo) (ciKitOk_default _))
 
 /-- All normal entries at the combined link. The same installed hook supplies the metadata
-accessor to the KV, grant, lease-primary, cluster and compaction writers. -/
+accessor to the KV, grant, revocation, lease-primary, cluster and compaction writers. -/
 theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
     (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
@@ -506,6 +508,9 @@ theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) 
     true (fun _ => writerAdminOpsCrBootOpt γil qo W Tripc)
     true (fun _ => EtcdServer.wp_applyEntryGrantCrBootOpt γil qo W CIPc Tripc TMsc
       (TMsch := TMsch) (writerNormalOpsCrBootOpt γil qo) hci)
+    true (fun _ => EtcdServer.wp_applyEntryRevokeCrBootOpt γil qo W CIPc Tripc TMsc
+      (TMsch := TMsch) (writerNormalOpsCrBootOpt γil qo) hci)
+    (fun _ => writerMaskedOpsCrBootOpt γil qo)
 
 /-- Restart uses the saved index and the claim row held by the pre-save lock. -/
 theorem EtcdServer.wp_applyEntryNormalCrRestart (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
