@@ -131,11 +131,8 @@ theorem rangeAuthedV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γr : 
   unfold v3rpc.rangeAuthed rangeAuthedV
   rw [hM]
   iintro ⟨#HM, #HF, %info, %m, -, #Hc, #Hb, #Hp, Hf⟩
-  ihave #Hb' : infoBindV Γ.cl tok info $$ [Hb]
-  · unfold infoBindV
-    iapply (hdrBindV_of_T T (.on (Γ.au mid)) (Γ.au mid) rfl Γ.cl tok _)
-    iframe HM
-    rw [← infoBoundT_eq]; iexact Hb
+  icases HM with ⟨#Ht, #HR⟩
+  imod infoBindV_of_R1Upd T (Γ.au mid) Γ.cl tok info ⊤ CoPset.subseteq_top $$ [$Ht $HR $Hb] with #Hb'
   cases hs : o.base.serializable
   · simp only [Bool.false_eq_true, ↓reduceIte]
     imod HF $$ Hf with #Hf'

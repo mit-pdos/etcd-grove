@@ -10,7 +10,7 @@ AuthEnable}` (not yet in `etcdSvc`: AO3), each the member's `v3rpc.etcd…SpecW`
   committed prefix converted to the requested one, `adminReplied_V`). Hypotheses: the member's auth mode is
   `.on (Γ.au mid)`, its KV names congruent to the view's with its history (`kvCongr`, `hist`), its requested
   log the view's, the KV start at or below raft's (`hc`), and the persistent `□ (T -∗ False)` (`memberUpOn`'s),
-  `R1At` (R1 restated, a member fact owed by M1/M2) and `srvRaftLogInv`. AO3 discharges the update in the
+  `R1Upd` (R1 restated, a member fact owed by M1/M2) and `srvRaftLogInv`. AO3 discharges the update in the
   continuation through the run's post.
 - `…_D` (client): the `authd` axiom's premises (its `histAu` at `userOk P`, `outTokOk P om`, `γR.raft.log =
   Γ.kv.rlog`) and an attempt's token fact (`tokAttV`, from `attemptTokOk_elim` at C1's corrected `userTokAt`) give the
@@ -52,7 +52,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- The member facts the server side takes (persistent). -/
 abbrev memberAdmV (T : IProp GF) (ρ : ReqNames) (Γ : DistView) (mid : w64) : IProp GF :=
-  iprop(□ (T -∗ False) ∗ R1At (Γ.au mid) Γ.cl ∗ srvRaftLogInv ρ.raft)
+  iprop(□ (T -∗ False) ∗ R1Upd (Γ.au mid) Γ.cl ∗ srvRaftLogInv ρ.raft)
 
 /-- The continuation: the entry's, told the view's reply, is the member's under an update. -/
 theorem adminCont_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView)

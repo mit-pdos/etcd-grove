@@ -58,16 +58,6 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ### From `AuthOnView` -/
 
-/-- **R1 at a member, restated** (C1's review, `notes/p2-AO.md` "R1 restated"; persistent): every token the
-member's authority `γa` issued at an index `≥ 1` is bound by the view's committed log `cl` at its physical index
-(`tokCmtV`; #84 T2, 2026-12-15: until then the filler-free requested log, false of Go after an election, ledger
-2026-12-15). A hypothesis of the `_M` bridges only (`memberWV`); no entry of the table states it (T1: the Watch entry's
-`memberWV` dropped, 2026-12-15). -/
-def R1At (γa : auth.AuthNames) (cl : Option Cluster) : IProp GF :=
-  iprop(□ (∀ (t u : GoString), auth.tokIssued γa t u -∗ ⌜auth.tokIdxPos t⌝ -∗ tokCmtV cl t u))
-
-instance R1At_persistent (γa : auth.AuthNames) (cl : Option Cluster) : Persistent (R1At (GF := GF) γa cl) := by
-  unfold R1At; infer_instance
 
 /-- **A stamped header's user at the view** (persistent; see the file header): the empty user, or the call's
 token is `token` and either the committed log binds it to the header's user at its physical index (`tokCmtV`, #84 T2,
@@ -177,7 +167,7 @@ def etcdDeleteSpecVOn (Γ : DistView) :
 
 /-- The member facts the write entries' server side takes (persistent). -/
 abbrev memberWV (T : IProp GF) (Γ : DistView) (mid : w64) : IProp GF :=
-  iprop(□ (T -∗ False) ∗ R1At (Γ.au mid) Γ.cl)
+  iprop(□ (T -∗ False) ∗ R1Upd (Γ.au mid) Γ.cl)
 
 /-! ### From `AuthOnTxn` -/
 
