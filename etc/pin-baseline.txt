@@ -687,11 +687,15 @@ unpinned go_humanize.Bytes.wp_proof github.com/dustin/go-humanize.Bytes
 unpinned gopkg_in.yaml_v2.wp_initialize' gopkg.in/yaml.v2.init.0
 dyn-cb grpc.ClientConn.Invoke.wp_proof .Error
 dyn-cb grpc.ClientConn.Invoke.wp_proof .Is
+dyn-cb grpc.ClientConn.NewStream.wp_proof .CloseSend
+dyn-cb grpc.ClientConn.NewStream.wp_proof .Context
 dyn-cb grpc.ClientConn.NewStream.wp_proof .Deadline
 dyn-cb grpc.ClientConn.NewStream.wp_proof .Done
 dyn-cb grpc.ClientConn.NewStream.wp_proof .Err
 dyn-cb grpc.ClientConn.NewStream.wp_proof .Error
 dyn-cb grpc.ClientConn.NewStream.wp_proof .Is
+dyn-cb grpc.ClientConn.NewStream.wp_proof .RecvMsg
+dyn-cb grpc.ClientConn.NewStream.wp_proof .SendMsg
 dyn-cb grpc.ClientConn.NewStream.wp_proof .Unwrap
 dyn-cb grpc.ClientConn.NewStream.wp_proof .Value
 dyn-cb grpc.ClientConn.NewStream.wp_proof .cancel
