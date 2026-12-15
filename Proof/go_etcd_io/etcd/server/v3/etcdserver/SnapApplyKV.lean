@@ -184,7 +184,7 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗ E.RD ∗
       srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d') ∗
-      srvBeRO d' ∗ backend.bkRPool d'.γB d'.P d'.be ∗ apply.bkRT d' ∗ dghostVar E.γlv (DFrac.own 1) false ∗
+      srvBeRO d' ∗ backend.bkRPool d'.γB d'.P d'.be ∗ apply.bkRT d' ∗ dghostVar E.γlv (DFrac.own (1 : Qp).half) false ∗
       revAuth E x.log ∗
       kvAuthM s (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) (srvApi.srvChan γA lw) (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) st ∗
       srvWAddr s ↦□ w0 ∗

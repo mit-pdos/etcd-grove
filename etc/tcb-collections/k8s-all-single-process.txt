@@ -13,8 +13,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/(Results|MainLinked)\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
-axiom EtcdServer.monitorClusterVersions.wp_proof 11605958593611919202
-axiom EtcdServer.monitorStorageVersion.wp_proof 9380829218151893463
+axiom EtcdServer.monitorClusterVersions.wp_proof 3408182731408998164
+axiom EtcdServer.monitorStorageVersion.wp_proof 3746509503796135953
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom NewRaftLoggerZap.wp_proof 979192242203182539
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 13405531986802281468
@@ -64,7 +64,7 @@ axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813
 axiom dataDirsApart 3467063195919918155
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom etcd_noRefusal 12134485399303331199
+axiom etcd_noRefusal 9921038956021681885
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom goose_adequacy_start 16321060668108743704
@@ -78,7 +78,7 @@ axiom grpc_prometheus.NewServerMetrics.wp_proof 17260699855752669009
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof 11068865098032910579
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof 8101295707899582949
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof 10896089230871019135
-axiom http.CloseIdleConnections_ok 10973805896687735689
+axiom http.CloseIdleConnections_ok 2573297822268095875
 axiom http.Error_ok 16650707382168229268
 axiom http.Flush_ok 8811736831964370388
 axiom http.Handle_ok 16863615026697795197
@@ -91,7 +91,7 @@ axiom http.ReadFull_resp_ok 5635936884599220062
 axiom http.RespCloseAny_ok 2353879038106368784
 axiom http.RespClose_ok 5792789483315630972
 axiom http.RespHeader_ok 4587683779454141725
-axiom http.Serve_ok 11101771338411212458
+axiom http.Serve_ok 10351326453324344768
 axiom http.URLStringAny_ok 6077668984987763764
 axiom http.URLString_ok 6870241916195485172
 axiom http.WithContext_ok 7315189238634370149
@@ -158,7 +158,7 @@ axiom proto.Size.wp_proof 13697686443456930546
 axiom proto.Unmarshal.wp_proof 2059461344003298597
 axiom proto.UnmarshalRole.wp_proof 3821186275132093329
 axiom proto.UnmarshalUser.wp_proof 12511623003473811315
-axiom rafthttp.addPeerToProber.wp_proof 3831644416510053482
+axiom rafthttp.addPeerToProber.wp_proof 4504829703670258992
 axiom rafthttp.netErrNotRemoved_ok 12836825037080999530
 axiom rand.Float64.wp_proof 770583207606792883
 axiom rand.Int63n.wp_proof 6826114086289734999
@@ -188,7 +188,7 @@ axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
 axiom tracing.Span.AddEvent.wp_proof 5318493879807155960
 axiom tracing.Span.End.wp_proof 859516169053592855
 axiom tracing.Start.wp_proof 15807577336281925412
-axiom transport.NewTimeoutTransport.wp_proof 4140121029960146663
+axiom transport.NewTimeoutTransport.wp_proof 5399411473526382397
 axiom txn.WarnOfExpensiveRequest.wp_proof 12821540604885303333
 axiom txn.WarnOfFailedRequest.wp_proof 17391891314128642608
 axiom types.NewURLs.wp_proof 12086854144772096467

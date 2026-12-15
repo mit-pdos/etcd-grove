@@ -163,7 +163,7 @@ theorem rafthttp.Transport.AddPeer_core
   repeat' (first_callee
     | "String" => (wp_apply hIDStringPtr _ _ _ $$ [id] as %_ ⟨id, -⟩; iexact id)
     | "String" => (wp_apply hIDStringPtr _ DFrac.discard _ $$ [] as %_ -; iframe #)
-    | "rafthttp.addPeerToProber" => (wp_apply hProber $$ [Hus] as Hus; (iframe Hus; try iframe #))
+    | "rafthttp.addPeerToProber" => (wp_apply (hProber _ _ _ _ _ _ _ _ Hpl) $$ [Hus] as Hus; (iframe Hus; try iframe #))
     | "zap.String" => (wp_apply hZString as %_ -)
     | "zap.Strings" => (wp_apply hZStrings _ us as %_ -)
     | (wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field); isplitr; (ipureintro; rfl);

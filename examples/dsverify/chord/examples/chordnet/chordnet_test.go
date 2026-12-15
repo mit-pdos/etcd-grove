@@ -118,7 +118,7 @@ func dist(a, b []byte) []byte {
 // key (strictly: no repeats), and lookups whose first vnode is not the key's successor among the
 // vnodes of the nodes that are in the ring.
 type stats struct {
-	lookups, errs, unordered, churns, okLookups int64
+	lookups, errs, unordered, repeats, churns, okLookups int64
 	firstUnordered                              atomic.Value
 }
 
@@ -127,7 +127,14 @@ type stats struct {
 func node(t *testing.T, d Deployment, i uint64, churn bool, st *stats, stop chan struct{},
 	wg *sync.WaitGroup) {
 	defer wg.Done()
-	trans, err := chord.InitTCPTransport(d.Nodes[i], time.Duration(TimeoutMs)*time.Millisecond)
+	// CHORD_TIMEOUT_US (microseconds) shortens the transport's call timeout, so that calls to live
+	// nodes time out: the network faults the theorem's model allows (a call may fail at any time),
+	// which go-chord takes for failed nodes.
+	timeout := time.Duration(TimeoutMs) * time.Millisecond
+	if us := envInt("CHORD_TIMEOUT_US", 0); us > 0 {
+		timeout = time.Duration(us) * time.Microsecond
+	}
+	trans, err := chord.InitTCPTransport(d.Nodes[i], timeout)
 	if err != nil {
 		t.Errorf("node %d: %v", i, err)
 		return
@@ -160,6 +167,14 @@ func node(t *testing.T, d Deployment, i uint64, churn bool, st *stats, stop chan
 			t.Errorf("node %d: Lookup(%d, %q) = %v: not LookupOk", i, n, key, res)
 			continue
 		}
+		seenV := map[string]bool{}
+		for _, v := range res {
+			if seenV[v.String()] {
+				atomic.AddInt64(&st.repeats, 1)
+				break
+			}
+			seenV[v.String()] = true
+		}
 		kh := keyHash(key)
 		for j := 1; j < len(res); j++ {
 			if bytes.Compare(dist(kh, res[j-1].Id), dist(kh, res[j].Id)) >= 0 {
@@ -183,8 +198,8 @@ func envInt(name string, def int) int {
 }
 
 // TestStress: CHORD_NODES nodes (default 5) in this process over loopback TCP for CHORD_SECS
-// seconds (default 10), with churn unless CHORD_NOCHURN is set: every lookup must pass LookupOk;
-// the order of the lists is reported.
+// seconds (default 10), with churn unless CHORD_NOCHURN is set, and spurious call timeouts if
+// CHORD_TIMEOUT_US is set: every lookup must pass LookupOk; the order of the lists is reported.
 func TestStress(t *testing.T) {
 	d := randomDeployment(envInt("CHORD_NODES", 5))
 	st := &stats{}
@@ -204,8 +219,8 @@ func TestStress(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Logf("some node did not stop (joining)")
 	}
-	t.Logf("lookups %d, errors %d, answered %d, unordered %d, churns %d", st.lookups, st.errs,
-		st.okLookups, st.unordered, st.churns)
+	t.Logf("lookups %d, errors %d, answered %d, unordered %d, repeats %d, churns %d", st.lookups,
+		st.errs, st.okLookups, st.unordered, st.repeats, st.churns)
 	if f := st.firstUnordered.Load(); f != nil {
 		t.Logf("first unordered: %s", f)
 	}

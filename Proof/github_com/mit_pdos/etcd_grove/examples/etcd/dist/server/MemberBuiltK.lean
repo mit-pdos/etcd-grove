@@ -212,7 +212,7 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   · isplitl [Hstk]
     · iexact Hstk
     iexact Hrun
-  imod Hpool with ⟨#Hrp, #Hrvb⟩
+  imod Hpool with ⟨#Hrp, #Hvp, #Hrvb⟩
   imodintro
   iapply HΦ
   iunfold memberUpLK

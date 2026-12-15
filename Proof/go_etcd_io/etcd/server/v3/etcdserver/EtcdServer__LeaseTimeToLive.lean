@@ -47,6 +47,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
     EtcdServer.LeaseTimeToLive.spec (GF := GF) (hG := hG) := by
   intro Hpeers s E ρ γr γl ctx cd tok r dq v n m
   wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool, Htok, %Hbound, Hreq⟩
+  ihave #Hurls := isServerReqM_plainPeerUrls ρ.kv.au s E ρ $$ Hq
   ihave #Hdis := isServerReadM_disabledGate ρ.kv.au s E γr $$ Hr
   ihave ⟨%st, %cca, #Has, #Hreqa, #Hreqb, #Hcca, #HLb⟩ := leaseCheckSetup s E n $$ [$Hau $Hlb $Hpub]
   iunfold isAuthStoreLeaseLb at HLb

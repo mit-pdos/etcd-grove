@@ -35,7 +35,7 @@ theorem freshStorage_to_guardedRow (hP : mvcc.api.persistent.law (GF := GF))
       srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
       srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗
-      dghostVar E.γlv (DFrac.own 1) false ={⊤}=∗
+      dghostVar E.γlv (DFrac.own (1 : Qp).half) false ={⊤}=∗
     mvccBackend E.γ (1 : Qp).half (etcdStorage d) Pk ∗
       inv shareN (srvShare E.γ d E.γl) ∗
       (SnapshotRow.guarded p hSnap).be s E lw := by

@@ -22,10 +22,14 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`addPeerToProber(lg, p, id, us, name, rttSec)`**: it returns, `us` only read. -/
+/-- **`addPeerToProber(lg, p, id, us, name, rttSec)`**: it returns, `us` only read.
+(peer-exclusion, 2026-12-12) Takes `∀ s ∈ ss, types.plainPeerURL s` (no path on any peer URL), so the
+prober's background `GET <u >/raft/probing` always has path `/raft/probing` and never falls under
+`/members/promote/` (`http.namesOnlyReq`). -/
 abbrev rafthttp.addPeerToProber.spec : Prop :=
   ∀ (lg : Loc) (p : GoInterface) (id : GoString) (us : GoSlice) (dq : DFrac) (ss : List GoString)
     (name : GoString) (h : Loc),
+  (∀ s ∈ ss, types.plainPeerURL s) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
       zapLoggerOrNil lg ∗ us ↦*{dq} ss }}
     (App (App (App (App (App (App (Val (@! rafthttp.addPeerToProber)) (Val #lg)) (Val #p))

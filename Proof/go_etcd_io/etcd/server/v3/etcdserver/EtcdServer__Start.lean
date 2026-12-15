@@ -193,6 +193,7 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     iintro !> %Φ' ⟨-, Hrun, Htf⟩ HΦ'
     icases (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).1 $$ Htf with ⟨G1, Gt2⟩
     (try wp_auto)
+    ihave #Hurls := isServerReqM_plainPeerUrls γr.kv.au s E _ $$ Hreq
     wp_apply hMCV γr.kv.au s E { wait := γw, rd := ρ.rd, lw := ρ.lw } $$ [G1] as G1
     · iframe #; iframe G1; iapply srvMonitorPermitM_of γr.kv.au s E { wait := γw, rd := ρ.rd, lw := ρ.lw } γn.id HmidcS; iframe Hreq HlgOk HmidS
     iapply HΦ'

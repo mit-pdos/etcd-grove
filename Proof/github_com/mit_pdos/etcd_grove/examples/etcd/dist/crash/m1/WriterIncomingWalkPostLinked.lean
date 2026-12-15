@@ -76,7 +76,7 @@ def incomingWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) 
     applyThreadQ (snapγ γ π0 d'.γB) q (snapSt (snapγ γ π0 d'.γB) sv.Metadata'.Index') ∗
     applyBackend (snapγ γ π0 d'.γB) ci (srvBeIface d'.be) ∗
     dghostVar E.γbe (DFrac.own q) (bkKey d') ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-    dghostVar E.γlv (DFrac.own 1) false ∗ srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
+    dghostVar E.γlv (DFrac.own (1 : Qp).half) false ∗ srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
     lendRead ρ.lw false ∗ unbumpWit ρ.lw ∗ SnapshotRow.lendReturn p ρ.lw ∗
     SnapshotRow.timerOwn p E.γ d' q ∗ S.Tk d'.γB isN J' sv.Metadata'.Index' ∗
     authBeOn ast d'.be ∗ clusterBeOnU cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) ∗

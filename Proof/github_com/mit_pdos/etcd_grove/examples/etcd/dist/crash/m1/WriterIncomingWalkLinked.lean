@@ -1130,7 +1130,8 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     isplitr; · iexact HhvC
     isplitr; · iExactEq HnPool; rfl
     isplitr; · iExactEq HnNC; rfl
-    ipureintro; exact ⟨hmbP.1, hmbP.2.1⟩
+    isplitr; · ipureintro; exact ⟨hmbP.1, hmbP.2.1⟩
+    ipureintro; exact hciC
   imod (srv_be_swapRead (lw := ρ.lw) s E γp d') $$ HWP Hbm Hbo HnRO HnS HrtM HnOB Hlc2
     with ⟨%dold, %Hdold, Hbefull, ⟨%d2, %Hd2, HoMon⟩, HoAT, #HoRO, HoPl, HoOB, HlvF, Hlh, Hub, Hbeback⟩
   (try wp_auto)

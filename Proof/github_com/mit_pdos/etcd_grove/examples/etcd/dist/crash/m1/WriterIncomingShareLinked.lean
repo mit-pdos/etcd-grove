@@ -25,7 +25,7 @@ theorem incomingShareGuarded (Hp : mvcc.api.persistent.law (GF := GF))
       srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
       srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗
-      dghostVar E.γlv (DFrac.own 1) false ∗ lendRead lw false ∗ unbumpWit lw ∗
+      dghostVar E.γlv (DFrac.own (1 : Qp).half) false ∗ lendRead lw false ∗ unbumpWit lw ∗
       SnapshotRow.lendReturn p lw ∗ SnapshotRow.timerOwn p E.γ d (1 : Qp).half.half ={⊤}=∗
     mvccBackend E.γ (1 : Qp).half (etcdStorage d) P ∗
       inv shareN (srvShare E.γ d E.γl) ∗ (SnapshotRow.guarded p hSnap).be s E lw := by

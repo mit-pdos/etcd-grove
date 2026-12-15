@@ -48,7 +48,7 @@ theorem Serve_dist.specAtOn_live (lm : lease.Mode) :
   have ⟨hkv, hh, hai, hr, hc, hcl⟩ := Hcg
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   iunfold server.memberUpAt at Hm
-  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
     Hpc, #Hlr, -, #Hcca⟩
   simp only [Bool.cond_true, serveLink, serveAuthLink]
   icases Hauth with ⟨#Hlb, #Hstore, #Hreg, ⟨%γa, %HEa, #Hhist, #Hlive⟩, -⟩

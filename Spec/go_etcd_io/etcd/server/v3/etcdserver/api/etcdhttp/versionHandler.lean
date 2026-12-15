@@ -14,6 +14,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.VersionDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Base
 public import Proof.net.http.MuxLemmas
+public import Spec.go_uber_org.zap.Defs
 
 @[expose] public section
 
@@ -31,19 +32,25 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
+/-- **Per-request resource of `versionHandler`** (`/version` Stage C): under a later (stripped at
+the handler call's first step), a named `bemu` reader slot, a share of the server's live flag
+`γlv = false` (excluding `Cleanup`), and `levelTok 0` (for `backend.rdPool`). -/
+def etcdhttp.verReqRes (sp : Loc) (γbe γlv : GName) (r : Qp) : IProp GF :=
+  iprop(▷ (srvBemuReaderAt sp γbe γlv ∗ dghostVar γlv (DFrac.own r) false ∗ levelTok 0))
+
 /-- See the file header. -/
 abbrev etcdhttp.versionHandler.spec : Prop :=
-  ∀ (H : http.HttpNet GF) (a : GoString) (sp : Loc),
+  ∀ (H : http.HttpNet GF) (a : GoString) (sp lg : Loc) (γbe γlv : GName) (r : Qp),
   etcdhttp.verProtoOk (H.proto a) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗
-      □ etcdhttp.verSrvOk sp }}
+      □ etcdhttp.verSrvOk sp ∗ srvLgAddr sp ↦□ lg ∗ zapLoggerOk lg }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHandler))
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)
         #sp)))
       (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVersion)))
   {{ (f : GoFunc), RET #f;
       ⌜f ≠ func.nil⌝ ∗ □ ∀ pats : List GoString,
-        http.handlerFnFor H a iprop(▷ srvBemuReader sp) pats etcdhttp.verPath f }}
+        http.handlerFnFor H a (etcdhttp.verReqRes sp γbe γlv r) pats etcdhttp.verPath f }}
 
 end spec
 

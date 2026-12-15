@@ -40,9 +40,6 @@ mention EtcdServer.monitorClusterVersions.wp_proof srvRaftNode
 mention EtcdServer.monitorStorageVersion.wp_proof raftPropose
 mention EtcdServer.monitorStorageVersion.wp_proof srvRaftLogInv
 mention EtcdServer.monitorStorageVersion.wp_proof srvRaftNode
-mention etcd_dist.NewPeerHandler_dist.wp_proof raftPropose
-mention etcd_dist.NewPeerHandler_dist.wp_proof srvRaftLogInv
-mention etcd_dist.NewPeerHandler_dist.wp_proof srvRaftNode
 mention etcd_dist.RequestProgress_dist.wp_proof etcdSvc
 mention etcd_dist.RequestProgress_dist.wp_proof srvRaftLogInv
 mention etcd_dist.Serve_dist.wp_proof etcdSvcW

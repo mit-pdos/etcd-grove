@@ -21,7 +21,6 @@ dev bootstrap.wp_proof_dist <<< wal.bootRes ||| wal.bootResLeftD >>> (B4 S1, 202
 dev bootstrap.wp_proof_dist <<<  ||| γ.cl >>> (F12 (D1) dfix, 2026-12-10, coordinator-E #84 7594476060; ledger "F12 (D1) dfix (a)") `wal.bootResLeftD cfg γ.cl`: the leftovers' case (D) takes the member's cluster, its `db` absent or well formed at `γ.cl` (`bootLeft.dataAreaLeftAD`, `bootLeft.dbWF`: what `bootstrapBackend(cfg, true)` reads without panicking)
 
 nosource Serve_dist.wp_proof `etcdstart.Serve.spec` is its in-process analogue, not its source: it consumes `etcdstart.memberUp` and serves the view's table `etcdSvc Γ mid` at `etcdAddrAt` (N2 review, notes/axiom-review/n2-kv-dist.md); nothing to compare token by token
-nosource NewPeerHandler_dist.wp_proof `etcdhttp` is untranslated: no in-process spec of `NewPeerHandler` exists (plan §17.3 review: sound; #84 S4 track B: its post `http.handlerOk`, track A's `specH`, with the promote gap #85 7397578144)
 
 # (2026-11-26) N3's watch contracts (notes/axiom-review/n3-watch-dist.md; plan §22.4, §22.7, §25): the watcher's
 # environment replaced by the cluster view, as the file header of WatchDist.lean lists.

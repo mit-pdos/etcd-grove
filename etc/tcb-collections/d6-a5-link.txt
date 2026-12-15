@@ -23,5 +23,4 @@ nomention isServerCI
 # `unbumpWit`/`bumpWit` in `srvChan`'s ends), so the four §13.7 axioms mention `latePub`; any other new reach fails.
 mention EtcdServer.leaseTimeToLive.wp_proof latePub
 mention EtcdServer.rangeStream.wp_proof latePub
-mention etcd_dist.NewPeerHandler_dist.wp_proof latePub
 mention etcd_dist.Serve_dist.wp_proof latePub

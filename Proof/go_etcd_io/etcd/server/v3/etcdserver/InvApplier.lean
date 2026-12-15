@@ -1022,7 +1022,7 @@ def srvBeRO (d : mvcc.KBReal) : IProp GF :=
     backend.isBackend d.γB d.P (mvccW gx) Pk d.be Pr ∗
     backend.hvV d.γB true ∗ backend.rdPool d.γB d.P d.be ∗
     backend.rbNoClaim d.γB d.P membership.memberBkts ∗
-    ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI⌝)
+    ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI⌝ ∗ ⌜ciKeys d.P⌝)
 
 /-- The apply thread's reader pool holds the backend's (persistent) pool of reader slots. -/
 theorem bkRPool_rdPool (γ : backend.BNames) (P : backend.BParams) (b : Loc) :
@@ -1740,7 +1740,7 @@ def srvBeOwn (s : Loc) (E : apply.AEnv GF) (γw : GName) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
-    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false ∗
+    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own (1 : Qp).half) false ∗
     inv shareN (srvShare E.γ d E.γl) ∗ srvShareQ E.γ d ∗ lendHalf γw false ∗ unbumpWit γw)
 
 /-- (d6 step a2, 2026-12-08) **The apply thread's part of `s.be` with the row's quarter lent** (`srvBeOwn` without
@@ -1750,7 +1750,7 @@ def srvBeOwnLentFull (s : Loc) (E : apply.AEnv GF) (γw : GName) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
-    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false ∗
+    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own (1 : Qp).half) false ∗
     inv shareN (srvShare E.γ d E.γl) ∗ lendHalf γw false ∗ unbumpWit γw)
 
 /-- The resource ordinary entries borrow while the caller keeps the other quarter. -/
@@ -1758,7 +1758,7 @@ def srvBeOwnLent (s : Loc) (E : apply.AEnv GF) (γw : GName) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
-    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false ∗
+    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own (1 : Qp).half) false ∗
     inv shareN (srvShare E.γ d E.γl) ∗ lendRead γw false ∗ unbumpWit γw)
 
 theorem srvBeOwnLentFull_split (s : Loc) (E : apply.AEnv GF) (lw : GName) :
