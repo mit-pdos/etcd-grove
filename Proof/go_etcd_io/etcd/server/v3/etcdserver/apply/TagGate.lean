@@ -25,6 +25,29 @@ def permit (δ : GName) : IProp GF :=
 def step (δ γl : GName) (W : List EntryModel → IProp GF) (T L : List w64) : IProp GF :=
   iprop(gate δ W T -∗ lease.domainStep γl L ⊤ (gate δ W L))
 
+theorem new_gate (L : List w64) :
+    ⊢ |==> ∃ δ, permit (GF := GF) δ ∗ ∀ W : List EntryModel → IProp GF, gate δ W L := by
+  unfold permit gate
+  imod dghostVar_alloc (GF := GF) (L, ([] : List EntryModel)) with ⟨%δ,H⟩
+  icases dghostVar_split δ (L, ([] : List EntryModel)) (.own (1 : Qp).half) (.own (1 : Qp).half)
+      $$ [H] with ⟨H,H'⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact H
+  imodintro; iexists δ
+  isplitl [H]
+  · iexists L, []; iexact H
+  iintro %W; iexists L, []; iframe H'
+  iintro %h; exact absurd rfl h
+
+theorem reset (δ : GName) (W : List EntryModel → IProp GF) (T L : List w64) :
+    permit δ ∗ gate δ W T ==∗ permit δ ∗ gate δ W L := by
+  unfold permit gate
+  iintro ⟨⟨%U,%P,H⟩,%V,%Q,H',-⟩
+  imod dghostVar_update_halves (L, ([] : List EntryModel)) δ _ _ $$ H H' with ⟨H,H'⟩
+  imodintro
+  isplitl [H]
+  · iexists L, []; iexact H
+  iexists L, []; iframe H'; iintro %h; exact absurd rfl h
+
 theorem arm (δ γl : GName) (W : List EntryModel → IProp GF) (T L : List w64)
     (A : List EntryModel) (ok : Prop) :
     permit (GF := GF) δ ∗ gate δ W T ∗ W A ∗
