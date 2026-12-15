@@ -207,6 +207,9 @@ theorem startMember.wp_proof
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk) (Er := Er) (h := by rw [hEr]; rfl)) $$ Hkeep
+  ihave #HexReady := srvExpiryReady_off srv E ρ (fun hm => by
+    have h : lease.Mode.none = .revocable := (lease.runCfg_lm hslg).symm.trans hm
+    exact nomatch h)
   have h' := wp_Start false srv γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
   -- (P10) `Start.spec` at the plain mode: the construction premise and the stop right as before
   simp only [isServerBuiltCL_none, srvStopImgL_none, ← srvStopRight_eq_G] at h'

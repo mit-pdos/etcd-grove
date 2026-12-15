@@ -1788,9 +1788,8 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     iapply bag_recv_au γel elc _ _ $$ [$Hlc1 $Hlc2] Helc
     inext
     iintro %ls ⟨%Hnx, #Hls⟩
-    -- (auth-lease S3c; no-mode N3 m5a: keyed on the deployment's auth setting `ρ.kv.au`, the fields' grant
-    -- guard `lessorOk E.lg ρ.kv.au`) the deployment never enables auth, from the payload's `¬ leasesNoExpiry`
-    -- and the slice's guard
+    -- A nonempty expiry batch implies that this cluster grants leases.
+    -- The worker obtains its authorization separately at Start.
     ihave %Hg := srvGrantGuard_expired E.lg ρ.kv.au ls $$ Hls
     ihave %Hlgt := isServerC_lm C s γ ci TM E ρ γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (CIPc γr.raft.raft.cl) HkSp
       (TMt γr.raft.raft.cl tag0) _ $$ Hsrv
@@ -1820,7 +1819,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
         · ipureintro; exact ⟨hlm, hlev⟩
         iintro !>
         iunfold srvExpiryReady at HexReady
-        iapply HexReady $$ %hlm []
+        iapply HexReady $$ %hlm %Hnx []
         ihave ⟨#HreqEx, #HrdEx⟩ := srvRevokeCtx_viewsM s E ρ γr γg $$ Hrvk
         iapply srvAuthAt_of_viewsM ρ.kv.au s E ρ γr $$ [$HreqEx $HrdEx]
       (try wp_auto)

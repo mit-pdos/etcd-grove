@@ -727,7 +727,8 @@ theorem MainLogger.wp_proof
     (try wp_auto)
     -- `s.Start()`
     wp_apply (wp_Start_builtOnL wp_Start srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg
-        γn idm (2 ^ 48 - 1) true HrbN (c.au idm) lm (c.ls idm) Hrb48) $$ [Hmb Htok] as Hup
+        γn idm (2 ^ 48 - 1) true HrbN (c.au idm) lm (c.ls idm) Hrb48
+        (fun hm => hnoexp ((lease.runCfg_lm hslg).symm.trans hm))) $$ [Hmb Htok] as Hup
     · isplitl [Hmb]
       · iexact Hmb
       iexact Htok

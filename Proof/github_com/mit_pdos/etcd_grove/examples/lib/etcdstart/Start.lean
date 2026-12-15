@@ -63,6 +63,7 @@ theorem wp_Start_built (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     iapply (srvStop.slot_intro (γk := γk)
       (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
+  ihave #HexReady := srvExpiryReady_off s E ρ (fun _ => hau)
   have h' := wp_Start false s γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
     (W64 0) (W64 0) (W64 0) bootKVOn N
@@ -130,6 +131,7 @@ theorem wp_Start_builtL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     iapply (srvStop.slot_intro (γk := γk)
       (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
+  ihave #HexReady := srvExpiryReady_off s E ρ (fun _ => hau)
   have h' := wp_Start false s γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
     (W64 0) (W64 0) (W64 0) bootKVOn N
@@ -235,7 +237,7 @@ slot's `on γa`, as `StartMemberAuth`). -/
 theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64)
     (N : Nat) (sv : Bool) (HrbN : receiptBound GF ≤ N + 1) (γa : auth.AuthNames) (m : lease.Mode) (γl : GName)
-    (Hrb48 : receiptBound GF ≤ 2 ^ 48) :
+    (Hrb48 : receiptBound GF ≤ 2 ^ 48) (hquiet : ρ.kv.lm = .revocable → lease.leasesNoExpiry) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         memberBuiltOnL s ρ E₀ lg γn id N sv γa m γl ∗ threadTok }}
       (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Start")) (Val #()))
@@ -257,6 +259,7 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
       (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
         (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
+  ihave #HexReady := srvExpiryReady_quiet s E ρ hquiet
   have h' := wp_Start false s γA ci TM γa E ρ ρ.rd ρ.rd.raft.raft.boot.length
     (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
       (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) bootKVOn N

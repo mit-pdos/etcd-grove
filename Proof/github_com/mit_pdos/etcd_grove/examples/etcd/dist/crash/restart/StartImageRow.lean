@@ -99,6 +99,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
     (links ρ.rd k0 ρ.lw) (prs ρ.rd k0 γA.ph.ls) qo
     $$ Hsb with ⟨Hsb, #Hcvo⟩
+  ihave #HexReady := srvExpiryReady_off srv E ρ (fun _ => hau)
   have h' := wp_Start γA srv γrn.commit0 true srv γA ci TM γa E ρ ρ.rd k0
     (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
@@ -108,7 +109,7 @@ theorem startB_builtRF (K : RestartSeam GF) (IL : SrvLent GF → ReadNames → R
   · try iframe Psrv
     isplitr
     · ipureintro; exact ⟨hγa, Hrb48, by omega, rfl⟩
-    iframe Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres
+    iframe HexReady Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres
     iunfold srvReadyCloser
     iframe Hrch Hrc
   iunfold srvStartReaders at Hsr

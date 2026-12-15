@@ -73,7 +73,7 @@ theorem start_guarded (a : Inputs) (lm : lease.Mode) :
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro srv ρ E₀ γl
-  iintro %Φ ⟨#Hpkg, ⟨Hb, #Hhigh⟩, Htok⟩ HΦ
+  iintro %Φ ⟨#Hpkg, ⟨Hb, #Hhigh, #Hcap⟩, Htok⟩ HΦ
   simp only [Robust.MemberDiskI.built, ImgR.IB, builtI, memberGuarded_built]
   iunfold builtPinned at Hb
   icases Hb with (Hb | Hb)
@@ -81,12 +81,12 @@ theorem start_guarded (a : Inputs) (lm : lease.Mode) :
       (memberIdD d i) lm hrb high srv ρ E₀ γl) $$ [Hb Htok] HΦ
     iframe Hpkg Htok; isplitl [Hb]
     · iexact Hb
-    iexact Hhigh
+    iframe Hhigh Hcap
   iapply (startB_builtRFRestartPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ)
     (memberIdD d i) lm hrb high srv ρ E₀ γl) $$ [Hb Htok] HΦ
   iframe Hpkg Htok; isplitl [Hb]
   · iexact Hb
-  iexact Hhigh
+  iframe Hhigh Hcap
 
 /-- The cluster allocation fixes the abstract retention. A fresh member and a
 restarted member agree with that cluster through the same KV names relation. -/

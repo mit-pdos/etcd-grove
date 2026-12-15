@@ -11,6 +11,7 @@ which the plain row has no slot for. `MainLogger.wp_runB` is `MainLogger.wp_runC
 Defs tier (lemmas over specs taken as hypotheses).
 -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ExpiryCap
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TokIssuer
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRun
@@ -392,7 +393,7 @@ theorem MainLogger.startBAt_of_off (Bt : Loc → ReqNames → apply.AEnv GF → 
     (lg : Loc) (γn : NetNames GF) (idm : w64)
     (h : MainLogger.startB (GF := GF) (hG := hG) Bt K lg γn idm .none) (high : List EntryModel) :
     MainLogger.startBAt (GF := GF) (hG := hG) false
-      (fun s ρ E γl => iprop(Bt s ρ E γl ∗ monoListLbOwn ρ.kv.rlog high)) K lg γn idm .none high := by
+      (fun s ρ E γl => iprop(Bt s ρ E γl ∗ monoListLbOwn ρ.kv.rlog high ∗ authExpiryCap false ρ.kv)) K lg γn idm .none high := by
   intro srv ρ E₀ γl
   iintro %Φ ⟨#Hpkg, ⟨Hb, -⟩, Htok⟩ HΦ
   have h' : MainLogger.startBAt (GF := GF) (hG := hG) false Bt K lg γn idm .none high := h
