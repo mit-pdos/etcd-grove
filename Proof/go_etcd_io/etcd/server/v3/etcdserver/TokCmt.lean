@@ -47,12 +47,12 @@ theorem authnEntryLE_toLE (m : EntryModel) (am : apply.AuthenticateModel) :
 
 end pure
 
-section ghost
+section api
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+/- The raft API's ghost classes only (`isCommittedLogLb`'s), so that heap-free text (the auth-on table, over
+`GooseGlobalGS`) can state the binding. -/
+variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
 
 /-- **The token `t` is `u`'s by the committed log** (persistent): the committed log of the raft cluster `cl`
 (fillers included) has, at position `idx` (the entry at physical index `idx + 1`), an `Authenticate` of `u` whose
@@ -107,6 +107,62 @@ theorem tokCmtD_agree (cl : Cluster) (t u u' : GoString) :
   obtain rfl := Option.some.inj ha'
   rw [← hu, ← hu']
 
+/-- `tokShape` of a committed-log token. -/
+theorem tokShape_of_tokCmtD (cl : Cluster) (t u : GoString) :
+    tokCmtD (GF := GF) cl t u ⊢ ⌜auth.tokShape t⌝ := by
+  unfold tokCmtD
+  iintro ⟨%l, %e, %am, %idx, -, %H⟩
+  ipureintro; exact H.2.2.2.2.2
+
+/-- **The binding at a view's cluster** (`DistView.cl : Option Cluster`, #84 T2 (a′)): the view names a cluster and
+the token is bound at its committed log; at a view with no cluster (`none`, a start that allocates none) no token is
+bound. -/
+def tokCmtV (cl : Option Cluster) (t u : GoString) : IProp GF :=
+  iprop(∃ c : Cluster, ⌜cl = some c⌝ ∗ tokCmtD c t u)
+
+instance tokCmtV_persistent (cl : Option Cluster) (t u : GoString) :
+    Persistent (tokCmtV (GF := GF) cl t u) := by
+  unfold tokCmtV; infer_instance
+
+theorem tokCmtV_some (c : Cluster) (t u : GoString) :
+    tokCmtD (GF := GF) c t u ⊢ tokCmtV (some c) t u := by
+  unfold tokCmtV
+  iintro #H
+  iexists c
+  iframe H
+  ipureintro; rfl
+
+theorem tokIdxPos_of_tokCmtV (cl : Option Cluster) (t u : GoString) :
+    tokCmtV (GF := GF) cl t u ⊢ ⌜auth.tokIdxPos t⌝ := by
+  unfold tokCmtV
+  iintro ⟨%c, -, #H⟩
+  iapply tokIdxPos_of_tokCmtD; iexact H
+
+theorem tokShape_of_tokCmtV (cl : Option Cluster) (t u : GoString) :
+    tokCmtV (GF := GF) cl t u ⊢ ⌜auth.tokShape t⌝ := by
+  unfold tokCmtV
+  iintro ⟨%c, -, #H⟩
+  iapply tokShape_of_tokCmtD; iexact H
+
+/-- Two bindings of a token at one view name the same user. -/
+theorem tokCmtV_agree (cl : Option Cluster) (t u u' : GoString) :
+    tokCmtV (GF := GF) cl t u ∗ tokCmtV cl t u' ⊢ ⌜u = u'⌝ := by
+  unfold tokCmtV
+  iintro ⟨⟨%c, %hc, #H⟩, ⟨%c', %hc', #H'⟩⟩
+  rw [hc] at hc'
+  obtain rfl := Option.some.inj hc'
+  iapply (tokCmtD_agree c t u u')
+  iframe H H'
+
+end api
+
+section ghost
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
 /-- **The index is physical**: the `Authenticate` entry `m` closing a committed prefix `L ++ [m]` of a member
 (`srvRLogLb`: raft's committed log `pre ++ L ++ [m]`, indices consecutive after `ai0 = pre.length`, fillers
 included) binds its token, `am.simpleToken` at the consistent index the apply reads (`tokIdxOf m`, the previous
@@ -160,53 +216,6 @@ theorem tokCmtD_agree_gens (γ : SrvRaft) (r1 r2 : GName) (pre1 pre2 : List Entr
   ihave #T2 := tokCmtD_of_srvRLogLb ⟨{ γ with reg := r2 }, pre2, a2⟩ L2 m2 am2 hai2 hm2 h2 hs2 $$ H2
   iapply (tokCmtD_agree γ.cl _ am1.name am2.name)
   iframe T1 T2
-
-/-- `tokShape` of a committed-log token. -/
-theorem tokShape_of_tokCmtD (cl : Cluster) (t u : GoString) :
-    tokCmtD (GF := GF) cl t u ⊢ ⌜auth.tokShape t⌝ := by
-  unfold tokCmtD
-  iintro ⟨%l, %e, %am, %idx, -, %H⟩
-  ipureintro; exact H.2.2.2.2.2
-
-/-- **The binding at a view's cluster** (`DistView.cl : Option Cluster`, #84 T2 (a′)): the view names a cluster and
-the token is bound at its committed log; at a view with no cluster (`none`, a start that allocates none) no token is
-bound. -/
-def tokCmtV (cl : Option Cluster) (t u : GoString) : IProp GF :=
-  iprop(∃ c : Cluster, ⌜cl = some c⌝ ∗ tokCmtD c t u)
-
-instance tokCmtV_persistent (cl : Option Cluster) (t u : GoString) :
-    Persistent (tokCmtV (GF := GF) cl t u) := by
-  unfold tokCmtV; infer_instance
-
-theorem tokCmtV_some (c : Cluster) (t u : GoString) :
-    tokCmtD (GF := GF) c t u ⊢ tokCmtV (some c) t u := by
-  unfold tokCmtV
-  iintro #H
-  iexists c
-  iframe H
-  ipureintro; rfl
-
-theorem tokIdxPos_of_tokCmtV (cl : Option Cluster) (t u : GoString) :
-    tokCmtV (GF := GF) cl t u ⊢ ⌜auth.tokIdxPos t⌝ := by
-  unfold tokCmtV
-  iintro ⟨%c, -, #H⟩
-  iapply tokIdxPos_of_tokCmtD; iexact H
-
-theorem tokShape_of_tokCmtV (cl : Option Cluster) (t u : GoString) :
-    tokCmtV (GF := GF) cl t u ⊢ ⌜auth.tokShape t⌝ := by
-  unfold tokCmtV
-  iintro ⟨%c, -, #H⟩
-  iapply tokShape_of_tokCmtD; iexact H
-
-/-- Two bindings of a token at one view name the same user. -/
-theorem tokCmtV_agree (cl : Option Cluster) (t u u' : GoString) :
-    tokCmtV (GF := GF) cl t u ∗ tokCmtV cl t u' ⊢ ⌜u = u'⌝ := by
-  unfold tokCmtV
-  iintro ⟨⟨%c, %hc, #H⟩, ⟨%c', %hc', #H'⟩⟩
-  rw [hc] at hc'
-  obtain rfl := Option.some.inj hc'
-  iapply (tokCmtD_agree c t u u')
-  iframe H H'
 
 end ghost
 
