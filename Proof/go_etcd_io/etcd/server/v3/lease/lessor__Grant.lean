@@ -36,17 +36,52 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
-theorem lease.lessor.Grant.wp_proof
+/-- The grant consumes its persistence callback only on success. Rejection
+returns the original apply resources and lease bucket without taking the batch lock. -/
+abbrev lease.lessor.Grant.specWithPersist : Prop :=
+  ∀ (lp : Loc) (γl : GName) (id ttl : w64) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
+    (b : GoInterface) (Ln R : IProp GF) (Rb : backend.Data → IProp GF)
+    (rb : backend.Data) (Pre Post : IProp GF) (U : List w64) (w : Option lease.LWin) (ε : Nat) (τ0 : Rat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lease.lessorInv lp γl ∗
+      lease.lessorCfg lp ∗ □ (Ln -∗ ∃ dq : DFrac, lF go!"b" lp ↦{dq} b ∗ (lF go!"b" lp ↦{dq} b -∗ Ln)) ∗ lease.leaseOwnW γl L I w ∗
+      lease.leaseRevokers γl L ∗ Pre ∗ Ln ∗ R ∗ Rb rb ∗
+      lease.leaseGranted γl id ∗ lease.leaseEver γl U ∗ (lease.lessorModeIs γl true ∨ ⌜id ∉ U⌝) ∗
+      lease.epochHalf γl ε ∗ (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗
+      (lease.epochEnded γl ε ∨ □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ lease.lessorWg γl id ε τ0)) ∗
+      □ (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ ∀ mt : w64, lease.lF go!"minLeaseTTL" lp ↦□ mt -∗
+        lease.ttlRec γl id (sint.Z (lease.grantTTL mt ttl))) ∗
+      (⌜id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ -∗ ∀ mt : w64, lease.lF go!"minLeaseTTL" lp ↦□ mt -∗
+        ∀ (l : Loc) (Ψ : val → IProp GF),
+          (Pre ∗ R ∗ Rb rb ∗ lsF go!"ID" l ↦□ id ∗ lsF go!"ttl" l ↦□ grantTTL mt ttl ∗
+              lsF go!"remainingTTL" l ↦ (W64 0)) -∗
+          ▷ (Post ∗ R ∗ Rb (mvcc.rbSet rb mvcc.leaseName (u64Le id).reverse
+              (leaseEnc id (grantTTL mt ttl) (W64 0))) ∗ lsF go!"remainingTTL" l ↦ (W64 0) -∗ Ψ #()) -∗
+          WP (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"persistTo")) (Val #b)) {{ Ψ }}) }}
+    (App (App (Val (lp @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty
+      @!! go!"Grant")) (Val #id)) (Val #ttl))
+  {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); R ∗ Ln ∗ lease.epochHalf γl ε ∗
+      ((⌜err ≠ GoInterface.nil ∧ (id = W64 0 ∨ 946080000 < sint.Z ttl ∨ id ∈ L)⌝ ∗
+        lease.lessorErrIs err ∗ lease.leaseOwnW γl L I w ∗ lease.leaseRevokers γl L ∗ Pre ∗ Rb rb ∗
+        lease.leaseEver γl U) ∨
+      (⌜err = GoInterface.nil ∧ l ≠ null ∧ id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ ∗
+        lease.leaseOwnW γl (L ++ [id]) I w ∗ lease.leaseRevokers γl (L ++ [id]) ∗ Post ∗
+        lease.lsF go!"ID" l ↦□ id ∗ lease.leaseLiveFrom γl 0 id l ∗
+        ∃ mt : w64, lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
+        lease.lsF go!"ttl" l ↦□ lease.grantTTL mt ttl ∗
+        Rb (mvcc.rbSet rb mvcc.leaseName (u64Le id).reverse
+          (lease.leaseEnc id (lease.grantTTL mt ttl) (W64 0))) ∗
+        lease.leaseEver γl (U ++ [id]) ∗ lease.leaseReqIs γl id ttl)) }}
+
+theorem lease.lessor.Grant.wp_proofWithPersist
     (hNew : lease.NewLease.spec (GF := GF) (hG := hG))
     (hPrim : lease.lessor.isPrimary.spec (GF := GF) (hG := hG))
     (hRefresh : lease.Lease.refresh.spec (GF := GF) (hG := hG))
     (hForever : lease.Lease.forever.spec (GF := GF) (hG := hG))
-    (hPersist : lease.Lease.persistTo.spec (GF := GF) (hG := hG))
     (hReg : lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG))
     (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
-    lease.lessor.Grant.spec (GF := GF) (hG := hG) := by
-  intro lp γl id ttl L I0 P f T Ln R Rb RbP rb Pre Q Post U w ε τ0 BL
-  wp_start as ⟨#Hinv, #Hcfg, #Hbe, Hown, Hrvk, Hcs, Hwtk, Hln, Hrtk, HRb, #Hgr, HUo, Hfr, Heh, #Hrb, Hwgd, #HttlW, HRbP⟩
+    lease.lessor.Grant.specWithPersist (GF := GF) (hG := hG) := by
+  intro lp γl id ttl L I0 b Ln R Rb rb Pre Post U w ε τ0
+  wp_start as ⟨#Hinv, #Hcfg, #Hlens, Hown, Hrvk, HPre, Hln, Hrtk, HRb, #Hgr, HUo, Hfr, Heh, #Hrb, Hwgd, #HttlW, Hpersist⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave Hli : (leaseInit : IProp GF) $$ []
@@ -67,9 +102,6 @@ theorem lease.lessor.Grant.wp_proof
   ihave #Hcfg' := Hcfg
   iunfold lessorCfg at Hcfg'
   icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, -, #Hcpp, #Hcl, #Hclok, #Hci, #Hlg, -⟩
-  ihave #Hbe' := Hbe
-  iunfold lessorBackend at Hbe'
-  icases Hbe' with ⟨%b, #Hbk, #Hlens⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
@@ -79,8 +111,6 @@ theorem lease.lessor.Grant.wp_proof
     iapply HΦ
     iframe Hrtk Hln Heh
     ileft
-    iunfold srvApi.csContractA at Hcs
-    icases Hcs with ⟨HPre, -, -⟩
     iframe Hown Hrvk HPre HRb HUo
     isplitr
     · ipureintro; exact ⟨fun h => (by cases h), Or.inl trivial⟩
@@ -95,8 +125,6 @@ theorem lease.lessor.Grant.wp_proof
     iapply HΦ
     iframe Hrtk Hln Heh
     ileft
-    iunfold srvApi.csContractA at Hcs
-    icases Hcs with ⟨HPre, -, -⟩
     iframe Hown Hrvk HPre HRb HUo
     isplitr
     · ipureintro
@@ -140,7 +168,7 @@ theorem lease.lessor.Grant.wp_proof
   wp_apply (wp_map_lookup2 LeaseID.ty (go.GoType.PointerType Lease.ty) lm M id) $$ HM as HM
   cases hM : M !! id with
   | some l0 =>
-    simp only [Option.getD_some, Option.isSome_some, _root_.decide_true]
+    simp only [Option.isSome_some, _root_.decide_true]
     (try wp_auto)
     imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
     ihave Hx : lessorExtra lp γl M 1 $$ [Hdc Hnp Hnot Hh Hhq Hcp Hmeta Hbl Hdt Htm]
@@ -156,8 +184,6 @@ theorem lease.lessor.Grant.wp_proof
     iapply HΦ
     iframe Hrtk Hln Heh
     ileft
-    iunfold srvApi.csContractA at Hcs
-    icases Hcs with ⟨HPre, -, -⟩
     iunfold leaseOwnW
     iframe Hown Hcls Hrvk HPre HRb HUo
     isplitr
@@ -175,10 +201,10 @@ theorem lease.lessor.Grant.wp_proof
     wp_join iprop(le_ptr ↦ lp ∗ l_ptr ↦ l ∗ lsF go!"ttl" l ↦ grantTTL mt ttl) with [le l Httl]
       as ⟨le, l, Httl⟩
     · (try wp_auto)
-      unfold grantTTL; rw [if_pos (by assumption)]
+      unfold grantTTL; rw [ite_eq_left (by assumption)]
       iframe le l
       iexact Httl
-    · unfold grantTTL; rw [if_neg (by assumption)]
+    · unfold grantTTL; rw [ite_eq_right (by assumption)]
       iframe le l
       iexact Httl
     ipersist Httl
@@ -273,10 +299,11 @@ theorem lease.lessor.Grant.wp_proof
     subst Hbb
     (try wp_auto)
     ihave Hln := Hln $$ Hb
-    ihave HRbP := HRbP $$ %hokR Hmt
-    wp_apply (hPersist l b P f T R Rb RbP rb Pre Q Post id (grantTTL mt ttl) (W64 0) DFrac.discard
-      DFrac.discard (DFrac.own 1) BL)
-      $$ [$Hpkg $Hbk $Hcs $Hwtk $Hrtk $HRb $HRbP $HID $Httl $Hrem] as ⟨HPost, Hrtk, HRb, -, -, Hrem⟩
+    ihave Hpersist := Hpersist $$ %hokR Hmt
+    wp_bind (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"persistTo")) (Val #b))
+    iapply Hpersist $$ %l [$HPre $Hrtk $HRb $HID $Httl $Hrem] [-]
+    inext
+    iintro ⟨HPost, Hrtk, HRb, Hrem⟩
     (try wp_auto)
     iunfold go_etcd_io.etcd.server.v3.storage.backend.histSpec at Hhts
     icases Hhts with #Hhts
@@ -360,7 +387,7 @@ theorem lease.lessor.Grant.wp_proof
             hM hdcP (fun hS => hw5 hS ht0) (by by_cases hv : xvMono (xv e) <;> simp [hv])
             (sint.Z (grantTTL mt ttl)) ht0 ht1 hs0 (fun hS hn hsum => hw6 hS ht0 hn hsum)
             (fun _ => ⟨ht0, ht1⟩) τ0 hτa
-            (fun hS => by obtain ⟨hm7, he7⟩ := hw7 hS ht0 ht1; rw [if_pos hm7]; omega))
+            (fun hS => by obtain ⟨hm7, he7⟩ := hw7 hS ht0 ht1; rw [ite_eq_left hm7]; omega))
           $$ [$Hrd $Htm $Heh $Hwg $Httl $Hanc $HttlG $Hwit] with ⟨Htm, Hxe, Heh, -⟩
         imodintro; iframe
     iapply fupd_wp
@@ -415,6 +442,41 @@ theorem lease.lessor.Grant.wp_proof
     isplitr
     · ipureintro; exact ⟨rfl, Hlnn, hid0, httl, hnot⟩
     iexists mt; iframe Hmt Httl HRb HUo Hreq
+
+/-- Recover the existing grant contract for clients that have a separate
+critical-section close and put right. -/
+theorem lease.lessor.Grant.wp_proof
+    (hNew : lease.NewLease.spec (GF := GF) (hG := hG))
+    (hPrim : lease.lessor.isPrimary.spec (GF := GF) (hG := hG))
+    (hRefresh : lease.Lease.refresh.spec (GF := GF) (hG := hG))
+    (hForever : lease.Lease.forever.spec (GF := GF) (hG := hG))
+    (hPersist : lease.Lease.persistTo.spec (GF := GF) (hG := hG))
+    (hReg : lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG))
+    (hSched : lease.lessor.scheduleCheckpointIfNeeded.spec (GF := GF) (hG := hG)) :
+    lease.lessor.Grant.spec (GF := GF) (hG := hG) := by
+  intro lp γl id ttl L I0 P f T Ln R Rb RbP rb Pre Q Post U w ε τ0 BL
+  iintro %Φ ⟨#Hpkg, #Hinv, #Hcfg, #Hbe, Hown, Hrvk, Hcs, Hwt, Hln, Hrt, Hrb, #Hgr, HUo,
+    Hfr, Heh, #Hreached, Hwgd, #HttlW, HRbP⟩ HΦ
+  iunfold lessorBackend at Hbe
+  icases Hbe with ⟨%b, #Hbk, #Hlens⟩
+  iunfold srvApi.csContractA at Hcs
+  icases Hcs with ⟨Hpre, Hrun, Hclose⟩
+  iapply (lease.lessor.Grant.wp_proofWithPersist hNew hPrim hRefresh hForever hReg hSched
+      lp γl id ttl L I0 b Ln R Rb rb Pre Post U w ε τ0)
+    $$ %Φ [Hown Hrvk Hpre Hln Hrt Hrb HUo Hfr Heh Hwgd HRbP Hrun Hclose Hwt] HΦ
+  iframe Hpkg Hinv Hcfg Hlens Hown Hrvk Hpre Hln Hrt Hrb Hgr HUo Hfr Heh Hreached Hwgd HttlW
+  iintro %hok %mt #Hmt %l %Ψ ⟨Hpre, Hrt, Hrb, #HID, #Httl, Hrem⟩ HΨ
+  ihave HRbP := HRbP $$ %hok Hmt
+  iapply (hPersist l b P f T R Rb RbP rb Pre Q Post id (grantTTL mt ttl) (W64 0) DFrac.discard
+      DFrac.discard (DFrac.own 1) BL)
+    $$ %Ψ [Hpre Hrun Hclose Hwt Hrt Hrb HRbP Hrem] [-]
+  · iframe Hpkg Hbk Hwt Hrt Hrb HRbP HID Httl Hrem
+    iunfold srvApi.csContractA
+    iframe Hpre Hrun Hclose
+  inext
+  iintro ⟨Hpost, Hrt, Hrb, -, -, Hrem⟩
+  iapply HΨ
+  iframe Hpost Hrt Hrb Hrem
 
 end proof
 
