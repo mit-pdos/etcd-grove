@@ -209,6 +209,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   ensureWatchHeader_unfold : FuncUnfold ensureWatchHeader [] ensureWatchHeader.impl
   NewWatcher_unfold : FuncUnfold NewWatcher [] NewWatcher.impl
   NewWatchFromWatchClient_unfold : FuncUnfold NewWatchFromWatchClient [] NewWatchFromWatchClient.impl
+  streamKeyFromCtx_unfold : FuncUnfold streamKeyFromCtx [] streamKeyFromCtx.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
@@ -427,6 +428,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.ensureWatchHeader_unfold
   Assumptions.NewWatcher_unfold
   Assumptions.NewWatchFromWatchClient_unfold
+  Assumptions.streamKeyFromCtx_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_fmt_Assumption
   Assumptions.import_strings_Assumption
