@@ -213,7 +213,7 @@ theorem wp_authRecoverM_chan (Ch : apply.KChan GF)
     -- (2026-11-03) the store's `Recover` with auth on only (the mode off's path rests on no glue)
     (hRecOn : E.authOn = true → authRecoverOn.spec (GF := GF) (hG := hG))
     (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
-    (hgate : γr.kv.au = true → Pr = fun _ => iprop(True) := by intro; rfl) :
+    (hgate : E.adminGate → Pr = fun _ => iprop(True) := by intro; rfl) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
         srvAtomicsM s E γr ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
         snapAuthResM E.authMode s ast E.RD γr A' ∗ srvRLogLb γr.raft A' ∗
@@ -270,7 +270,7 @@ theorem wp_authRecoverM_chan (Ch : apply.KChan GF)
     simp only [srvKVInvsU]
     icases Hkvi with ⟨#Hkvi, -⟩
     iunfold srvKVInvs at Hkvi
-    icases Hkvi with ⟨#HkI, -, #HrI, #Htie, -, -, -, -, -, %hadmin⟩
+    icases Hkvi with ⟨#HkI, -, #HrI, #Htie, -⟩
     imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HA' with %Hpl
     -- the new backend's half: the apply thread's quarter and the realization's
     icases (backend.bOpen_add (GF := GF) dn.γB (1 : Qp).half.half (1 : Qp).half.half).1 $$ [HnO]
@@ -278,7 +278,7 @@ theorem wp_authRecoverM_chan (Ch : apply.KChan GF)
     · rw [Qp.half_add_half]; iexact HnO
     iapply wp_fupd
     iapply (hRecOn (by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]) ast abl lg d dn W Pk Pk0 f E.f r γa R E.RD E γr A A'
-      (kvAuth γr.kv A) E.adminGate Pr (fun hg => hgate (hadmin.mp hg)) hM) $$ %_ [Hbe Hrow HnRA Hsl HnOa]
+      (kvAuth γr.kv A) E.adminGate Pr hgate hM) $$ %_ [Hbe Hrow HnRA Hsl HnOa]
     · iframe Hbe Hrow HnRA Hsl; iframe #
       isplitr
       · ipureintro; exact HRD
@@ -318,7 +318,7 @@ theorem wp_authRecoverM
     -- (2026-11-03) the store's `Recover` with auth on only (the mode off's path rests on no glue)
     (hRecOn : E.authOn = true → authRecoverOn.spec (GF := GF) (hG := hG))
     (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
-    (hgate : γr.kv.au = true → Pr = fun _ => iprop(True) := by intro; rfl) :
+    (hgate : E.adminGate → Pr = fun _ => iprop(True) := by intro; rfl) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
         srvAtomicsM s E γr ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
         snapAuthResM E.authMode s ast E.RD γr A' ∗ srvRLogLb γr.raft A' ∗

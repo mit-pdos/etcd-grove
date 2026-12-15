@@ -281,7 +281,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     -- The old backend retains its own lock predicate through the swap.
     (TMo : TMFam etcdDistGF) (TMoh : ApplyNames → TMFam etcdDistGF)
     (hc0 : γr.kv.c0 = W64 0) (hch : γr.kv.ch0 = apply.alarmChain true false false)
-    (hlog0 : γr.kv.log0 = [[], []]) (hlg : γr.kv.lg = false) (hau : γr.kv.au = false)
+    (hlog0 : γr.kv.log0 = [[], []]) (hlg : γr.kv.lg = false) (hgate : ¬ E.adminGate)
     (reg : GName) (hr : γr.raft.raft = { (memberDataNU cn dep bl i).γ with reg := reg })
     (hγ : γ = δ.withPh γ.ph)
     (hCb : Cb = (memberPinStore cn dep bl i L γd γf owner δ ic p).Cb)
@@ -389,7 +389,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     hstart hSTP hCIg γp hrbw stp i0 J hSdd hnf hNAB halarm halbi hmbP hlpw hNAuB A' hauthI hAA' hiA hst
     hnl hNMB hmemb hClose hCRec memI himg hmem hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm
     hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt cw hcl hcwA
-    PrOld TMo TMoh hc0 hch hlog0 hlg hau reg hr hγ hCb hHn S Lk CIP HkS IrIn QIn TMn
+    PrOld TMo TMoh hc0 hch hlog0 hlg hgate reg hr hγ hCb hHn S Lk CIP HkS IrIn QIn TMn
   subst Hn
   wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, ⟨%js, %isrc, HSsrc⟩, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, %Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA'⟩
   ihave #Hsrv' := Hsrv
@@ -1235,7 +1235,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
       (mvcc.api.mvccW d'.gx) PkClose g
       (((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅) hkb hany hon
       (snapAuthImgR_of _ γr d.P D A A' hauthI) hAA' (by rw [hP']; exact halbi.2)
-      Hlgnn Hgnn hRecOn PrClose (by simp [hau]))
+      Hlgnn Hgnn hRecOn PrClose (fun hg => (hgate hg).elim))
     $$ [HauR HoAu Hauar HnOh HnPl HthT HnRB HnRA HnTok HoOh]
     as ⟨HnAu, HnOh, HnPl, HthT, HnRB, HoOh, Hauar⟩
   · rw [hP']; iframe #; iframe HauR HoAu Hauar HnOh HnPl HthT HnRB HoOh

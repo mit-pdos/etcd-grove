@@ -105,7 +105,9 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
     -- (D1) the new generation's family keeps the claim write's law (`srvBeHookedAny_ofTM`, for `srvLpCtx`)
     (hTMc : tmClaimLaw (GF := GF) TMn := by exact metaTMR_claimLaw _)
     -- (ledger "Amendment D1 held family, layer 2") the old and the new generation's held families
-    (TMoh : ApplyNames → TMFam GF := fun _ => TMo) (TMnh : ApplyNames → TMFam GF := fun _ => TMn) :
+    (TMoh : ApplyNames → TMFam GF := fun _ => TMo) (TMnh : ApplyNames → TMFam GF := fun _ => TMn)
+    (hPr : ∀ ls, prs γr k0 ls = (fun _ => iprop(True)) ↔
+      prs γr k0 γ.ph.ls = (fun _ => iprop(True)) := by intro; rfl) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := prs γr k0 γ.ph.ls) (CIP := CIP) (HkS := HkS) (TMs := TMo) (TMh := TMoh) ∗
       alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
@@ -153,7 +155,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   let PrNew := prs γr k0 (futPhys π0 d'.γB).ls
   -- step 2: the server's view
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
-    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk Lk (prs γr k0 γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh $$ []
+    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk Lk (prs γr k0 γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh (hPr _) $$ []
   · iframe #
   -- step 3: the new applier's options
   ihave #HsrvA := Hsrv

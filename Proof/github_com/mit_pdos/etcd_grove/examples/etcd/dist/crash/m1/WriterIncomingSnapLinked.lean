@@ -165,8 +165,11 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
     isplitr; · iExactEq Hfreeze; rfl
     ihave #Hcv := freezeHeld fresh γr.raft.raft.cl tag α γr ρ.lw γr.raft.raft.boot.length γil Ir Q d'.γB d.P $$ HinvN
     iunfold srvHeldConv; iintro !>; iExactEq Hcv; rfl
+  ihave %hOld := srvPrI_ne_true (GF := GF) γr γr.raft.raft.boot.length γ.ph.ls
+  ihave %hNew := srvPrI_ne_true (GF := GF) γr γr.raft.raft.boot.length (futPhys π0 d'.γB).ls
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
-    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh $$ []
+    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh
+    (iff_of_false hNew hOld) $$ []
   · iframe Hsrv Hclf HCI' HhkS HhkAt' HbhF'
     iExactEq Hlock; rfl
   ihave #HsrvA := Hsrv
@@ -455,7 +458,7 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     (hns : ¬ clusterNoSnap γr.raft.raft.cl)
     (rt : w64) (hrt : rt ≠ W64 0)
     (hc0 : γr.kv.c0 = W64 0) (hch : γr.kv.ch0 = apply.alarmChain true false false)
-    (hlog0 : γr.kv.log0 = [[], []]) (hlg : γr.kv.lg = false) (hau : γr.kv.au = false)
+    (hlog0 : γr.kv.log0 = [[], []]) (hlg : γr.kv.lg = false)
     (reg : GName) (hr : γr.raft.raft = { (memberDataNU cn dep bl i).γ with reg := reg })
     (hγ : γ = δ.withPh γ.ph),
     let S := memberPinStore cn dep bl i L γd γf owner δ ic p
@@ -541,7 +544,7 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     hdbo hsop hP hmmap hdd tI hmeta st b hle hp al ast lp cl x A r0 hRO A' u hxA hst hbr hlp γp stp
     i0 J hSdd hCb hHn hnf halarm halbi hmbP hmemb memI himg hurl hmsz hvoters γn t c rs dir ps idm
     hdir hdok hps hlid msi cs0 fg quota wad hbuq hAA' hiA hcl hA' hcatch hleaseI hpre0 hstart hlmk hany
-    hauthI γnc γw q hns rt hrt hc0 hch hlog0 hlg hau reg hr hγ S Lk CIP HkS IrIn QIn TMn TMnh Chan be
+    hauthI γnc γw q hns rt hrt hc0 hch hlog0 hlg reg hr hγ S Lk CIP HkS IrIn QIn TMn TMnh Chan be
   iintro %Φ Hpre HΦ
   icases Hpre with ⟨#Hpkg, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, Htk, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, HSH, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, #HAlb, #HgrantGuard, #Hlinv, #Hlpf, #Hlrev, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, Hboot, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HauR, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn⟩
   iunfold srvRestRpM at HRS
@@ -562,7 +565,14 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   have hlm0 : γr.kv.lm = .none := by rw [← hlmk]; exact apply.AEnv.lm_of_lg_false hlgE
   ihave #Hsrv4 := Hsrv
   iunfold isServerM at Hsrv4
-  icases Hsrv4 with ⟨-, -, -, -, #Hat4, -, -, -⟩
+  icases Hsrv4 with ⟨-, -, -, ⟨%v, Hf⟩, #Hat4, -, -, -⟩
+  -- The installed writer rules out the per-write admin contract, even
+  -- when the deployment permits auth operations through a session.
+  iunfold srvFieldsAtM at Hf
+  icases Hf with ⟨-, -, -, -, -, %henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbeh, -⟩
+  ihave %hPr := srvBeHooked_prB $$ Hbeh
+  ihave %hne := srvPrI_ne_trivial (GF := etcdDistGF) γr γr.raft.raft.boot.length γ.ph.ls d
+  have hgate : ¬ E.adminGate := fun hg => hne (hPr.symm.trans (henv.2.2.1.2.2.2.2 hg))
   iunfold srvAtomicsM at Hat4
   icases Hat4 with ⟨-, -, #HkM⟩
   ihave Hnil : |={⊤}=> ⌜(appliedTable γr A').ids = [] ∧ (appliedTableM γr A').ids = [] ∧
@@ -635,7 +645,7 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst hnlE hNMB hmemb hClose hCRec memI himg hA'.2 hurl
     hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad
     hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt _ hcl rfl (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) TMo TMoh
-    hc0 hch hlog0 hlg hau reg hr hγ hCb hHn)
+    hc0 hch hlog0 hlg hgate reg hr hγ hCb hHn)
     $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
   · iframe #
     iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR

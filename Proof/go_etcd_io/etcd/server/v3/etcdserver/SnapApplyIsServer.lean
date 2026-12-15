@@ -48,7 +48,9 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
     (TMo : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
     (TMn : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
     -- (ledger "Amendment D1 held family, layer 2") the old and the new generation's held families
-    (TMoh : ApplyNames → TMFam GF := fun _ => TMo) (TMnh : ApplyNames → TMFam GF := fun _ => TMn) :
+    (TMoh : ApplyNames → TMFam GF := fun _ => TMo) (TMnh : ApplyNames → TMFam GF := fun _ => TMn)
+    -- A swap preserves whether the backend allows unrestricted writes.
+    (hPr : PrNew = (fun _ => iprop(True)) ↔ PrOld = (fun _ => iprop(True)) := by rfl) :
     isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) (CIP := CIP) (HkS := HkS) (TMs := TMo) (TMh := TMoh) ∗
       srvClusterAddr s ↦□ cl ∗
       isServerCI s (snapγ γ π0 d'.γB) ci γr.raft.raft.cl TRow.triv Lk CIP ∗ HkS (snapγ γ π0 d'.γB) ci γr.raft.raft.cl (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ρ.lw #g ∗
@@ -69,6 +71,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   icases Hf with ⟨#Hlg, #Hlgn, #Hw, #Hwi, %HP, %Henv, #Hhk, #Hles, #Hlok, #Hfc, #Hal,
     #Hclv, #Hrc, #Hq, #Hlm, #Hmid, #Hli, #He, #Ht, #Hn, #Has, #Hbeh, #Hlcl⟩
   -- (2026-11-02) the new backend with the server's hooks: the old one's hooks are `s.beHooks`
+  ihave %hPrOld := srvBeHooked_prB $$ Hbeh
   iunfold srvBeHooked at Hbeh
   icases Hbeh with ⟨%d0, %bh, %lgh, %gx0, -, #HbhF0, #Hbh, -, -⟩
   icombine HbhF HbhF0 gives %Hbh0
@@ -89,10 +92,22 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   -- (the claim tie's ghost) the lease-primary resource's form, kept (`onBe` keeps `LR`, `γcl`, `γbe`, `γlv`)
   have hfix : srvLpFix s ρ.kv E := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv; exact h
+  have hgate : ((fun _ : mvcc.KBReal => PrNew) = (fun _ _ => iprop(True)) →
+      ρ.kv.au = true → γ.rd = false ∧ E.adminGate) ∧
+      (E.adminGate → (fun _ : mvcc.KBReal => PrNew) = (fun _ _ => iprop(True))) := by
+    obtain ⟨hopen, hwrite⟩ := Henv.2.2.1.2.2.2
+    constructor
+    · intro h
+      apply hopen
+      rw [hPrOld, hPr.mp (congrFun h d')]
+    · intro hg
+      have ht := congrFun (hPrOld.symm.trans (hwrite hg)) d'
+      rw [hPr.mpr ht]
   have hok : srvEnvOk s ρ.kv (snapγ γ π0 d'.γB) ci
       (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d'.P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp v.cluster d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) v.cluster
       ρ.raft.raft ρ.lw :=
-    ⟨Henv.1, rfl, Henv.2.2.1, d'.γB, _, rfl, rfl, d', al, ast, lp, rfl, rfl, by rw [ReqNames.raft, Hrd], hmb, hfix⟩
+    ⟨Henv.1, rfl, ⟨Henv.2.2.1.1, Henv.2.2.1.2.1, srvEnvOk_nxT (E := E) Henv, hgate⟩,
+      d'.γB, _, rfl, rfl, d', al, ast, lp, rfl, rfl, by rw [ReqNames.raft, Hrd], hmb, hfix⟩
   rw [srvAtomicsM_snapE (on := true), srvGenAt_snapE]
   isplitr
   · ipureintro; exact Hrd
