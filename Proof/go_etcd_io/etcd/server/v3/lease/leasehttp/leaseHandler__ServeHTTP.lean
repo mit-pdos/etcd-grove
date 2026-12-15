@@ -178,7 +178,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof [ExtSemantics clockExt] [Clock
         (fun r e => iprop(http.mbErrTree e ∗
           ⌜e = interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe → r = R.body⌝))
         (W64 65536) [] $$ [$Hro $Hbody $Hhd]
-      as %lr ⟨%S', %HS'b, #Hlr, HS', #Hback⟩
+      as %lr ⟨-, %S', %HS'b, #Hlr, HS', #Hback⟩
     · iintro !> %r0 %e0 ⟨He, -⟩; iexact He
     have hbnd : ∀ r', S' r' ⊢ ⌜r'.length < 2 ^ 60⌝ := fun r' =>
       (HS'b r').trans (pure_mono (fun h => by

@@ -56,13 +56,13 @@ axiom backend.newBoltLoggerZap.wp_proof 13117440054845116641
 axiom binary.WriteUint8.wp_proof 501770912656633933
 axiom context.WithValue.wp_proof 13373486472089185988
 axiom context.madeCancelCtx_of_isCancelCtx 12872362788805384868
-axiom etcd_dist.RequestProgress_dist.wp_proof 5776506119767915041
-axiom etcd_dist.Watch_dist.wp_proof 7670296180567049123
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 4800061805693541700
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 11501063364988315302
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 6871364908589179787
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 11607844237276095234
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 2505873770255197076
+axiom etcd_dist.RequestProgress_dist.wp_proof 16485433146528276833
+axiom etcd_dist.Watch_dist.wp_proof 15172157543873420059
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 12449448063379544068
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 6506972407011170578
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 381394023413730091
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 14863468535429910666
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 13950429980809228936
 axiom fmt.ErrorfStrs.wp_proof 17331059029822018156
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom grpc.ClientConn.Invoke.wp_proof 16013802326384825416
@@ -71,14 +71,14 @@ axiom http.Error_implOk 17151568215953935261
 axiom http.Flush_ok 8811736831964370388
 axiom http.HandleFunc_implOk 17045531185457004814
 axiom http.Handle_implOk 10412792875213465373
-axiom http.MaxBytesReader_implOk 8778889068928111362
+axiom http.MaxBytesReader_implOk 2533379086905133540
 axiom http.NewRequest_implOk 7073714115490924248
 axiom http.NewServeMux_implOk 13994693178660116492
 axiom http.ReadAll_ok 11950862082634091973
 axiom http.ReadAll_resp_ok 3486388626020413496
 axiom http.ReadFull_resp_ok 3323248492728020418
 axiom http.ReqBodyClose_ok 10309083513849656572
-axiom http.ReqContext_implOk 4354943157113918533
+axiom http.ReqContext_implOk 17587953372588402812
 axiom http.RespCloseAny_ok 2353879038106368784
 axiom http.RespClose_ok 5792789483315630972
 axiom http.RespHeader_ok 4587683779454141725
@@ -152,7 +152,7 @@ axiom snap.NewMessage.wp_proof 10266298239924132298
 axiom snap.Snapshotter.DBFilePath.wp_proof 1981915878629870299
 axiom snap.Snapshotter.SaveDBFrom.wp_proof 2913635402485898528
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 7922546356961692232
+axiom storage.NewBackendQuota.wp_proof 15239404767947641616
 axiom strings.SplitN.wp_proof 4703974774178232740
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom txn.WarnOfExpensiveRequest.wp_proof 12821540604885303333
@@ -185,6 +185,7 @@ opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
+opaque Perennial.net.http.maxBytesReader.Read.impl
 opaque apply.backendUnderQuota
 opaque auth.roleEncode
 opaque auth.userEncode

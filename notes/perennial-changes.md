@@ -6166,3 +6166,13 @@ chord's `RingOrder.lean` proves `goStringLt_irrefl`, `goStringLt_trans` and `goS
 in Perennial (with `GoStringLe`'s reflexivity and totality), and `compareResult`'s readings as `GoStringLt`
 (chord's `RingOrderB.lean`: `cmp_eq_one`, `cmp_eq_neg`, `cmp_ge`) next to `bytes.Compare`'s spec. Status:
 recorded, to propose on a Perennial branch.
+
+## Interface values carry no typing (2026-12-15, #94 N2, `CloseIdleConnections`)
+
+`GoInterfaceOk` (`Perennial/GooseLang/Lang.lean:438`) is a pair `(ty, v)` with no invariant, so nothing says that the
+`v` of an interface whose `ty` is `ptr T` is a location `#l`, or even not a panic value; `intoVal_not_panic` covers
+only `#x`. `http.CloseIdleConnections_implOk` therefore keeps the typing claim `∃ tr, ⌜ti.v = #tr⌝` in its post (Go's
+typing, not the body's), and has no witness: a model body cannot apply a raw `val` that might be `PanicV` (`AppLCtx`
+needs `v.isPanic = false`). **A design item, not a request**: an invariant on `GoInterfaceOk` (every interface value Go
+makes has a well-typed `v`), or a typing judgment on values interfaces carry, would make such facts lemmas. Analysis:
+`notes/axiom-review/pinN2-http.md`, "`CloseIdleConnections`". Status: recorded; no Perennial change proposed.

@@ -31,9 +31,12 @@ translate_types = true
 # whose axioms named the table entries (`http.*_ok`, Proof/net/http/Axioms.lean; until then names-only),
 # trusted the same way: each an `opaque X.impl` (TrustedCode/net/http.lean) to which the `Assumptions` pin
 # the entry (`FuncUnfold`/`MethodUnfold`), the axioms restated over the bodies.
+# (etcd-grove#94 N2b, 2026-12-15) `maxBytesReader.Read` the same way: `MaxBytesReader_implOk`'s post pins
+# the returned reader's type to `*maxBytesReader` and claims its `Read` (`io.readerOkOut`), which the
+# `Assumptions` now pin to `maxBytesReader.Read.impl`.
 trusted = ["init.0", "init.1", "Error", "MaxBytesReader", "NewRequest", "NewServeMux", "Serve",
   "Transport.CloseIdleConnections", "ServeMux.Handle", "ServeMux.HandleFunc", "Request.Context",
-  "Request.WithContext", "Client.Get", "Client.Do"]
+  "Request.WithContext", "Client.Get", "Client.Do", "maxBytesReader.Read"]
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22

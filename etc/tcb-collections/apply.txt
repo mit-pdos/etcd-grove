@@ -16,7 +16,7 @@ axiom proto.Unmarshal.wp_proof 13348587000803964113
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 7922546356961692232
+axiom storage.NewBackendQuota.wp_proof 15239404767947641616
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom txn.WarnOfExpensiveRequest.wp_proof 12821540604885303333
 axiom txn.WarnOfFailedRequest.wp_proof 17391891314128642608
@@ -37,6 +37,7 @@ opaque Perennial.net.http.ServeMux.HandleFunc.impl
 opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
+opaque Perennial.net.http.maxBytesReader.Read.impl
 opaque apply.backendUnderQuota
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode

@@ -71,6 +71,13 @@ opaque Error.impl : val
 made about it is the trust-boundary axiom `MaxBytesReader_implOk`. -/
 opaque MaxBytesReader.impl : val
 
+/-- `request.go` `func (l *maxBytesReader) Read(p []byte) (n int, err error)` (go1.27.3 `request.go:1234-1274`): reads at
+most `l.n + 1` bytes from `l.r` into `p`; past the limit sets `l.err` to a `*MaxBytesError` and calls
+`l.w.(requestTooLarger).requestTooLarge()`. **An `opaque` body, not a model**: pinned by its `_unfold` field of the
+`Assumptions` (etcd-grove#94 N2b); the claim made about it is the trust-boundary axiom `MaxBytesReader_implOk`'s post
+(`io.readerOkOut` of the returned `*maxBytesReader`). -/
+opaque maxBytesReader.Read.impl : val
+
 /-- `request.go` `func NewRequest(method, url string, body io.Reader) (*Request, error)`: `NewRequestWithContext(context.Background(), ...)`. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim
 made about it is the trust-boundary axiom `NewRequest_implOk`. -/
 opaque NewRequest.impl : val
