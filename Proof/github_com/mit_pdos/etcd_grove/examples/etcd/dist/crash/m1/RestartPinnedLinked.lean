@@ -192,20 +192,25 @@ theorem memberRestartPinned_image (L : GooseLocalGS etcdDistGF) (γd γf : GName
     iright; iexact Htk
 
 /-- SaveSnap preserves both the generation and its pin. -/
-theorem memberRestartPinned_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+theorem memberRestartPinned_floorT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf : GName) (δ : ApplyNames) (ρw p : GName) (s0 : Loc) (c0 : Nat)
     (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
       IProp etcdDistGF)
     (TMfh : Cluster → ApplyNames → TMFam etcdDistGF := fun cl _ => TMf cl) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvLent.rmOptTH TMf TMfh (some ((memberRestartPinnedSeam c d bl i π a L γw γd γf δ ρw p).modeAt s0 c0)) := by
+    let M := (memberRestartPinnedSeam c d bl i π a L γw γd γf δ ρw p).modeAt s0 c0
+    ∀ (s : Loc) (E : apply.AEnv etcdDistGF) (γA : ApplyNames) (cl : Cluster) (idx ai : w64),
+      uint.Z ai ≤ uint.Z idx →
+      ⊢ srvRmSup E ai M.Rm (srvSnapResL (some M) s E γA cl idx (TMf cl) (TMfh cl))
+        (fun n => iprop(floorMem (memberDataNU c d bl i).γr γf ∗ monoNatLbOwn γf (uint.nat n))) M.Cb M.Hn := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro s E γA cl idx ai hle
+  intro M s E γA cl idx ai hle
+  unfold M
   simp only [srvRmSup, srvSnapResL, memberRestartPinnedSeam, memberRestartSeam, memberRestartPinnedTk, RestartSeam.modeAt]
   iintro !> Hsync Hnz Hres Hnc
   icases Hres with ⟨%I, %J, %b, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, Htk, #Hpx⟩
   icases Htk with (⟨Hpin, #Hreg, Htk⟩ | Htk)
-  · have h := memberRestart_rmT c d bl i π a L γw γd γf δ ρw s0 c0 TMf TMfh s E γA cl idx ai hle
+  · have h := memberRestart_floorT c d bl i π a L γw γd γf δ ρw s0 c0 TMf TMfh s E γA cl idx ai hle
     simp only [srvRmSup, srvSnapResL, memberRestartSeam, RestartSeam.modeAt] at h
     imod h $$ Hsync Hnz [Hbo Hp Htk] Hnc with ⟨Hnc, Hres, Hown, Hrm⟩
     · iexists I, J, b, al, dd
@@ -218,7 +223,7 @@ theorem memberRestartPinned_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS
     iframe Hst' Hbo' Hal' Hdd' Hp' Hbf' Hpx'
     isplitr; · ipureintro; exact hbk'
     ileft; iframe Hpin Hreg Htk'
-  · have h := memberPinned_rmT c d bl i π a L γw γd γf δ p s0 c0 TMf TMfh s E γA cl idx ai hle
+  · have h := memberPinned_floorT c d bl i π a L γw γd γf δ p s0 c0 TMf TMfh s E γA cl idx ai hle
     simp only [srvRmSup, srvSnapResL, memberPinnedSeam, memberSelectedSeam, RestartSeam.modeAt] at h
     imod h $$ Hsync Hnz [Hbo Hp Htk] Hnc with ⟨Hnc, Hres, Hown, Hrm⟩
     · iexists I, J, b, al, dd
@@ -231,6 +236,53 @@ theorem memberRestartPinned_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS
     iframe Hst' Hbo' Hal' Hdd' Hp' Hbf' Hpx'
     isplitr; · ipureintro; exact hbk'
     iright; iexact Htk'
+
+/-- A claim consumes the database bound, without issuing a snapshot receipt. -/
+theorem memberRestartPinned_primary (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
+    (δ : ApplyNames) (ρw p : GName) (s0 : Loc) (c0 : Nat)
+    -- (ledger "Amendment D1 item 6") at any batch-lock family: the sync reads only the stop channels' tag
+    (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
+      IProp etcdDistGF)
+    (TMfh : Cluster → ApplyNames → TMFam etcdDistGF := fun cl _ => TMf cl) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    let M := (memberRestartPinnedSeam c d bl i π a L γw γd γf δ ρw p).modeAt s0 c0
+    ∀ (s : Loc) (E : apply.AEnv etcdDistGF) (γA : ApplyNames) (cl : Cluster) (ai : w64) (Rest : IProp etcdDistGF),
+      let T := srvSnapResL (some M) s E γA cl ai (TMf cl) (TMfh cl)
+      floorNz γf ⊢ srvKVSyncedAt E ai -∗ (Rest ∗ T) -∗ |NC={⊤}=> (Rest ∗ T) ∗
+        ∃ cap : GName, floorMem (memberDataNU c d bl i).γr cap ∗ monoNatLbOwn cap (uint.nat ai) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro M s E γA cl ai Rest T
+  iintro #Hnz #Hsync ⟨HR, HT⟩ Hnc
+  ihave #Hrm := memberRestartPinned_floorT c d bl i π a L γw γd γf δ ρw p s0 c0 TMf TMfh s E γA cl ai ai (Int.le_refl _)
+  iunfold srvRmSup at Hrm
+  ihave Hn : M.Hn $$ []
+  · iExactEq Hnz; rfl
+  imod Hrm $$ Hsync Hn HT Hnc with ⟨Hnc, HT, #Hcap, -⟩
+  imodintro; iframe Hnc HR
+  isplitl [HT]
+  · iexact HT
+  iexists γf; iexact Hcap
+
+theorem memberRestartPinned_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    (γw γd γf : GName) (δ : ApplyNames) (ρw p : GName) (s0 : Loc) (c0 : Nat)
+    (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
+      IProp etcdDistGF)
+    (TMfh : Cluster → ApplyNames → TMFam etcdDistGF := fun cl _ => TMf cl) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    SrvLent.rmOptTH TMf TMfh (some ((memberRestartPinnedSeam c d bl i π a L γw γd γf δ ρw p).modeAt s0 c0)) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro s E γA cl idx ai hle
+  ihave #Hrm := memberRestartPinned_floorT c d bl i π a L γw γd γf δ ρw p s0 c0 TMf TMfh s E γA cl idx ai hle
+  iunfold srvRmSup at Hrm
+  iunfold srvRmSup
+  iintro !> #Hsync Hn Hres Hnc
+  imod Hrm $$ Hsync Hn Hres Hnc with ⟨Hnc, Hres, #Hcap, #Hsup⟩
+  imodintro; iframe Hnc Hres Hsup
+  iintro !>
+  icases Hcap with ⟨-, #Hf⟩
+  ihave Hsd : bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf ai $$ []
+  · unfold bkImage.srvSnapSd; iright; iexact Hf
+  iExactEq Hsd; rfl
 
 end X04
 end member
