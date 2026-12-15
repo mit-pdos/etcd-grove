@@ -2,7 +2,9 @@
 
 # `k8s/dist`: the distributed Kubernetes theorem
 
-**One statement**, `k8s_robust_nocrash.spec` (`k8s_safe_nocrash`, no machine crashing), over etcd-dist's
+**Two statements**: `k8s_robust.spec` (`k8s_robust`, the members crashing and restarting; DRAFT, stated
+only, not proved: #92, Frans's ask of 2026-12-15) and `k8s_robust_nocrash.spec` (`k8s_safe_nocrash`, no
+machine crashing), both over etcd-dist's
 fixed bundle `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt]`, each extension's own semantics,
 `etcdNetExtsReal`), for the executions that satisfy etcd's environment assumptions
 (`RobustWithAssumption etcdEnvAssumption`, below; its covered executions exclude a WAL or bbolt file, or any
@@ -15,9 +17,14 @@ file, reaching ext4's 16 TiB limit).
 its own to the cluster, the orchestrator making the driver's clients' operations at them (`remote.Do`) and
 checking the history; the **compactor** workload: an orchestrator machine and `CompactorMachines` client
 machines (a writer, API servers with a compactor of their own, one process of API servers sharing one),
-the orchestrator checking each API server's compactor log -- all machines **never crashing** -- **in every
+the orchestrator checking each API server's compactor log -- in `k8s_robust.spec` **each member's machine
+may crash at any step and restart** (with the same program, from the files the Linux file extension's
+crash relation keeps: a power loss, or a kill followed by a sync; `Robust`'s `crashing` list,
+`memberMachines`) while the orchestrators and the client machines **never crash** (its `stable` list,
+`orchMachines`, `clientMachines`); in `k8s_robust_nocrash.spec` all machines **never crash** -- **in every
 execution** of Perennial's distributed semantics (any interleaving, every fault the net extension allows:
-bytes delayed, a direction cut at any read or write, a dial refused; a partition is such an execution) of
+bytes delayed, a direction cut at any read or write, a dial refused; a partition is such an execution; in
+`k8s_robust.spec` any crash of any member, any number of times) of
 fewer than `etcdSteps` (`2 ^ 48`) steps along which every machine keeps fewer than `etcdThreads`
 (`2 ^ 28`) live threads, **no thread of any machine is stuck or has an unrecovered panic**.
 
@@ -81,12 +88,22 @@ exclude a WAL or bbolt file, or any other, reaching that limit: no `pwrite` at o
 `ftruncate` or `fallocate` past it, on any file; such an execution is covered up to that call, which can
 only fail, not after); no `flock`,
 `mmap` or `munmap` error (`NoMapLockErr`); and every crash keeps bbolt's validating meta pages whole and the WAL's accepted
-frames as of one moment (`BoltCrashDb`, `W1`; vacuous here:
-no machine crashes). **What the semantics assumes**: the request ids' issue record of `idIssueExt` (no machine
-crashes here, so no restart's generator is in question); the feature gates' environment assumption
-(`Proof/k8s_io/apiserver/pkg/util/feature/Gate.lean`).
+frames as of one moment (`BoltCrashDb`, `W1`; vacuous in `k8s_robust_nocrash.spec`, where no machine
+crashes; in `k8s_robust.spec` on every member's crash, as in etcd-dist's `etcd_robust.spec`). **What the
+semantics assumes**: the request ids' issue record of `idIssueExt` (in `k8s_robust_nocrash.spec` no restart's
+generator is in question; in `k8s_robust.spec` the record is read, as in `etcd_safe`, through its crash
+interpretation keyed by incarnation, D4b, and idutil's clock assumption, that the wall clock does not step
+back across a restart, `nonissues/etcd-request-id-restart-reuse.md`, spans a member's restarts); the feature
+gates' environment assumption (`Proof/k8s_io/apiserver/pkg/util/feature/Gate.lean`).
 
-**Not covered**: crashes (members crashing); auth; etcd's own compactor; a timed-out check.
+**Lease mode.** Kubernetes workloads grant no leases. In a well-formed deployment
+`d.Cluster.Workloads` is empty, auth is off and there is no compactor. Both Kubernetes
+proofs start members of a well-formed cluster at mode `.none`, even when the enclosing
+deployment fails validation.
+
+**Not covered**: a k8s machine crashing (an orchestrator's or a client machine's: Frans's scope, 2026-12-15;
+the orchestrators keep the histories they check in memory); in `k8s_robust_nocrash.spec`, members crashing;
+auth; etcd's own compactor; a timed-out check.
 
 **Trusted gap**: the test's machine processes (`dist_test.go`'s `k8s FILE.json` entry, etcd-dist's
 `cmd/server`) parse a JSON file the harness writes from the deployment; the parsing is not
@@ -122,6 +139,43 @@ open Robustness go_etcd_io.raft.v3
 
 attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
   etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
+
+/-- **`k8s_robust`** (DRAFT, stated only; see the file header): every deployment of an etcd cluster on
+machines that may crash and restart, and of the two Kubernetes workloads over it on machines that never crash
+(the store's and the compactor's orchestrators and client machines), is robust: no thread of any machine is
+stuck or has an unrecovered panic, in every execution etcd's environment assumptions cover
+(`etcdEnvAssumption`). `k8s_robust_nocrash.spec`'s binders and premises, unchanged; only the conclusion
+differs: the members' machines are `Robust`'s crashing ones, as `etcd_robust.spec`'s. -/
+def k8s_robust.spec : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
+    -- the deployment (checked by the programs, not an assumption)
+    (d : Deployment)
+    -- bootstrap's log at Go's peers and contexts of the cluster; the environment assumptions not yet discharged
+    (boot : List LogEntry) (Hbf : etcd_dist.BootFacts d.cluster boot)
+    (Henv : etcd_dist.EtcdEnv d.cluster)
+    -- the machines' start states: members, orchestrators, client machines
+    (σs σo σn : List state) (g : GlobalState)
+    (Hσs : σs.length = d.cluster.members.length ∧
+      ∀ p ∈ d.cluster.members.zip σs, etcd_dist.ServerStart p.1 p.2)
+    (Hσo : σo.length = orchCount ∧ ∀ σ ∈ σo, etcd_dist.ClientStart σ)
+    (Hσn : σn.length = d.nodeCount ∧ ∀ σ ∈ σn, etcd_dist.ClientStart σ)
+    -- initial-state assumption: `ETCD_VERIFY` unset or empty on every member (its value enables no check)
+    (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    -- initial-state assumption: on every machine, the environment does not set `GRPC_BINARY_LOG_FILTER` (gRPC's binary logging off)
+    (Hbinlog : ∀ σ ∈ σs ++ σo ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, with which the programs' checks of the
+    -- deployment compute the member ids, panics in `fips140=only`)
+    (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
+      crypto.fips140.godebugFips140 = go!"off")
+    -- initial-state assumption of the launch: `GODEBUG` does not set `httpmuxgo121=1` (#85 S4, 7436961410,
+    -- the line approved in 7401319480; net/http's `init` reads it once: under `1` its `ServeMux` routes by Go
+    -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
+    -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
+    RobustWithAssumption etcdEnvAssumption (memberMachines d σs) (orchMachines d σo ++ clientMachines d σn) g
+      (threads := etcd_dist.etcdThreads) (bound := etcd_dist.etcdSteps)
 
 /-- **`k8s_safe_nocrash`** (see the file header): every deployment of an etcd cluster and of the two
 Kubernetes workloads over it (the store's and the compactor's orchestrators and client machines), no

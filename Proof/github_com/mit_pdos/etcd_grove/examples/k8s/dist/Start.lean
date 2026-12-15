@@ -51,16 +51,11 @@ variable [github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
 variable [sync.Assumptions]
 variable [π : NetProtoGS]
 
-/-- **The k8s deployment's start** (see the file header), under the global ghost state `G` only (K12b-27's
-finding, option A): the start's updates are global; each orchestrator's and client machine's share is
-given for every local ghost state `L` of the machine's boot (with its thread bound), at `⟨G, { L with goose_go_local_context := lctx }⟩`. `L₀` is
-any local ghost state, at which the start's lemmas (stated under `HeapGS`, using only its global part) are
-instantiated; nothing is owned at it. Each local ghost state is taken at the start's Go local context `lctx`
-(the boots' `L.goose_go_local_context = lctx`, `DistBootWpSLT`), so that `sem` applies at it. The orchestrators'
-and client machines' shares are given at every compactor registry `reg` of the machine's boot (the file header);
-a client machine's takes its registry's `regAuth ∅`, from which a compactor machine claims every endpoint
-(`eps_claim`, its `cN`'s `epOf`). -/
-theorem k8s_startG [G : GooseGlobalGS HasLC.hasLC GF] (L₀ : GooseLocalGS GF)
+/-- **The k8s machines' part of the start** (the orchestrators' and client machines' shares), from the cluster's
+client-side facts at the cluster names `c` (what both the no-crash cluster start `clusterStartDC` and the crash one
+give): `k8s_startG` without its first step, for the crash theorem's start (`k8s_robust`), where the members' part
+comes from the crash cluster start instead. -/
+theorem k8s_startS [G : GooseGlobalGS HasLC.hasLC GF] (L₀ : GooseLocalGS GF)
     (wp_Do : ∀ (L : GooseLocalGS GF) [RemoteGS],
       letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩; Do.spec_svc (GF := GF) (I := Input) (O := SOut))
     (wp_StoreCodec : ∀ (L : GooseLocalGS GF) (reg : EtcdGrove.k8s.CompactorRegistry),
@@ -68,11 +63,13 @@ theorem k8s_startG [G : GooseGlobalGS HasLC.hasLC GF] (L₀ : GooseLocalGS GF)
       StoreCodec.spec (GF := GF) (reg := reg))
     (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry)
     (Hbf : etcd_dist.BootFacts d.cluster boot) (Hrb : receiptBound GF ≤ 2 ^ 48)
-    (hV : Nonempty (client.WEnv GF)) :
+    (hV : Nonempty (client.WEnv GF))
+    (c : ClusterNames) (hlog : c.γk.log0 = [[], []]) (hcret : c.γk.cret = 0) :
     ⊢ regCtx (Gg := G) -∗
-      ([∗list] a ∈ d.memberAddrs ++ d.storeAddrs ++ d.compAddrs, addrUnset (Gg := G) a) ={⊤}=∗
-      ([∗list] i ↦ _m ∈ d.cluster.members, ∃ c, memberShareD (GF := GF) (G := G) c .none
-        d.cluster (distPs d.cluster) (distCtxs d.cluster) boot i) ∗
+      (letI : HeapGS HasLC.hasLC GF := ⟨G, { L₀ with goose_go_local_context := lctx }⟩;
+        iprop(clusterFactsOf (GF := GF) c false ∗ etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) ∗
+        clientSvcFacts (cmsD d.cluster) (c.view false))) -∗
+      ([∗list] a ∈ d.storeAddrs ++ d.compAddrs, addrUnset (Gg := G) a) ={⊤}=∗
       ([∗list] j ∈ List.range orchCount, ∀ L : GooseLocalGS GF,
         ⌜@ThreadGS.threadBound GF L.goose_threadGS ≤ 2 ^ 30 - 1⌝ → ∀ reg : EtcdGrove.k8s.CompactorRegistry,
         letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩;
@@ -91,19 +88,10 @@ theorem k8s_startG [G : GooseGlobalGS HasLC.hasLC GF] (L₀ : GooseLocalGS GF)
   have hbl := srvBootLogOk_of_BootLog _ _ _ Hbc.boot
   obtain ⟨V⟩ := hV
   let mk : GName → StoreCfg GF DObj := fun γ => storeCfgK default default (inProcEtcd [] V) default default γ
-  unfold Deployment.memberAddrs
-  iintro #Hreg Hs
-  icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hs, Hca⟩
-  icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hsa⟩
-  -- steps 0-3: the cluster (as `etcd_start`)
-  imod (clusterStartDC (G := hG.goose_globalGS) d.cluster Hd.1 boot Hbf (by omega) .none (nomatch ·) 0
-      (v3compactor.bootCfg_off _ _ _ hret) (fun h => by simp [hauth] at h)) $$ Hreg Hm
-    with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, -, Hms⟩
-  obtain ⟨hlog, -, hcret, -⟩ := Hc
+  iintro #Hreg ⟨#Hcf, Hetcd, #Hcs⟩ Hs
+  icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hsa, Hca⟩
   obtain ⟨hkvs, hch, hrev⟩ := bootSt_facts c.γk hlog (distPs d.cluster) _ hbl
   have hc0 := compacted_boot _ hch hrev
-  simp only [hauth]
-  try isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   ihave #Hmem : membersAt (Gg := hG.goose_globalGS) d.eps c.view $$ []
   · rw [show d.eps = d.cluster.members.map etcd_dist.Member.client from rfl]
     iapply github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.membersAt_of_members
@@ -142,17 +130,6 @@ theorem k8s_startG [G : GooseGlobalGS HasLC.hasLC GF] (L₀ : GooseLocalGS GF)
     exact Eq.subst (motive := fun X => _ ⊢ X) e .rfl
   -- step 5: distribute
   imodintro
-  isplitl [Hms]
-  · have hm : ([∗list] i ↦ _m ∈ d.cluster.members, memberShareD (GF := GF) (G := G) c .none
-        d.cluster (distPs d.cluster) (distCtxs d.cluster) boot i) ⊢
-        [∗list] i ↦ _m ∈ d.cluster.members, ∃ c, memberShareD (GF := GF) (G := G) c .none
-          d.cluster (distPs d.cluster) (distCtxs d.cluster) boot i := by
-      refine BigSepL.bigSepL_mono ?_
-      intro k m _
-      iintro H
-      iexists c
-      iexact H
-    iapply hm $$ Hms
   isplitl [Haus Hsh]
   · rw [show List.range orchCount = [0, 1] from rfl]
     iapply BigSepL.bigSepL_cons.2
@@ -331,6 +308,78 @@ theorem k8s_startG [G : GooseGlobalGS HasLC.hasLC GF] (L₀ : GooseLocalGS GF)
       isplitr; · iexact HW
       isplitr; · iexact HC
       iexact HaC
+
+/-- **The k8s deployment's start** (see the file header), under the global ghost state `G` only (K12b-27's
+finding, option A): the start's updates are global; each orchestrator's and client machine's share is
+given for every local ghost state `L` of the machine's boot (with its thread bound), at `⟨G, { L with goose_go_local_context := lctx }⟩`. `L₀` is
+any local ghost state, at which the start's lemmas (stated under `HeapGS`, using only its global part) are
+instantiated; nothing is owned at it. Each local ghost state is taken at the start's Go local context `lctx`
+(the boots' `L.goose_go_local_context = lctx`, `DistBootWpSLT`), so that `sem` applies at it. The orchestrators'
+and client machines' shares are given at every compactor registry `reg` of the machine's boot (the file header);
+a client machine's takes its registry's `regAuth ∅`, from which a compactor machine claims every endpoint
+(`eps_claim`, its `cN`'s `epOf`). -/
+theorem k8s_startG [G : GooseGlobalGS HasLC.hasLC GF] (L₀ : GooseLocalGS GF)
+    (wp_Do : ∀ (L : GooseLocalGS GF) [RemoteGS],
+      letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩; Do.spec_svc (GF := GF) (I := Input) (O := SOut))
+    (wp_StoreCodec : ∀ (L : GooseLocalGS GF) (reg : EtcdGrove.k8s.CompactorRegistry),
+      letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩;
+      StoreCodec.spec (GF := GF) (reg := reg))
+    (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry)
+    (Hbf : etcd_dist.BootFacts d.cluster boot) (Hrb : receiptBound GF ≤ 2 ^ 48)
+    (hV : Nonempty (client.WEnv GF)) :
+    ⊢ regCtx (Gg := G) -∗
+      ([∗list] a ∈ d.memberAddrs ++ d.storeAddrs ++ d.compAddrs, addrUnset (Gg := G) a) ={⊤}=∗
+      ([∗list] i ↦ _m ∈ d.cluster.members, ∃ c, memberShareD (GF := GF) (G := G) c .none
+        d.cluster (distPs d.cluster) (distCtxs d.cluster) boot i) ∗
+      ([∗list] j ∈ List.range orchCount, ∀ L : GooseLocalGS GF,
+        ⌜@ThreadGS.threadBound GF L.goose_threadGS ≤ 2 ^ 30 - 1⌝ → ∀ reg : EtcdGrove.k8s.CompactorRegistry,
+        letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩;
+        orchShareK (reg := reg) cO d (W64 (Int.ofNat j))) ∗
+      [∗list] n ∈ List.range d.nodeCount, ∀ L : GooseLocalGS GF,
+        ⌜@ThreadGS.threadBound GF L.goose_threadGS ≤ 2 ^ 30 - 1⌝ → ∀ reg : EtcdGrove.k8s.CompactorRegistry,
+        letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩;
+        iprop(k8s.regAuth (reg := reg) (∅ : GMap GoString GName) ==∗ nodeShareK sN (cN (reg := reg)) d (W64 (Int.ofNat n))) := by
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, { L₀ with goose_go_local_context := lctx }⟩
+  obtain ⟨hpl, hlen, hend, hret⟩ := start_pure Hd
+  have hks : d.storeW.kind = storeKind := Hd.2.2.2.2.1.1
+  have hkc : d.compW.kind = compactorKind := Hd.2.2.2.2.2.1.1
+  have hne : ¬ (compactorKind = storeKind) := by unfold compactorKind storeKind; exact w1_ne_w0
+  have hauth : d.cluster.cfg.auth = false := Hd.2.1
+  have Hbc : BootCore (distPs d.cluster) (distCtxs d.cluster) boot := Hbf
+  have hbl := srvBootLogOk_of_BootLog _ _ _ Hbc.boot
+  obtain ⟨V⟩ := hV
+  let mk : GName → StoreCfg GF DObj := fun γ => storeCfgK default default (inProcEtcd [] V) default default γ
+  unfold Deployment.memberAddrs
+  iintro #Hreg Hs
+  icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hs, Hca⟩
+  icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hsa⟩
+  -- steps 0-3: the cluster (as `etcd_start`)
+  imod (clusterStartDC (G := hG.goose_globalGS) d.cluster Hd.1 boot Hbf (by omega) .none (nomatch ·) 0
+      (v3compactor.bootCfg_off _ _ _ hret) (fun h => by simp [hauth] at h)) $$ Hreg Hm
+    with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, -, Hms⟩
+  obtain ⟨hlog, -, hcret, -⟩ := Hc
+  simp only [hauth]
+  try isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
+  ihave Hsc : iprop([∗list] a ∈ d.storeAddrs ++ d.compAddrs, addrUnset (Gg := G) a) $$ [Hsa Hca]
+  · iapply BigSepL.bigSepL_append.2
+    iframe Hsa Hca
+  imod (k8s_startS (G := G) L₀ wp_Do wp_StoreCodec d Hd boot Hbf Hrb ⟨V⟩ c hlog hcret) $$ Hreg [Hetcd] Hsc
+    with ⟨HO, HN⟩
+  · iframe Hcf Hetcd Hcs
+  imodintro
+  isplitl [Hms]
+  · have hm : ([∗list] i ↦ _m ∈ d.cluster.members, memberShareD (GF := GF) (G := G) c .none
+        d.cluster (distPs d.cluster) (distCtxs d.cluster) boot i) ⊢
+        [∗list] i ↦ _m ∈ d.cluster.members, ∃ c, memberShareD (GF := GF) (G := G) c .none
+          d.cluster (distPs d.cluster) (distCtxs d.cluster) boot i := by
+      refine BigSepL.bigSepL_mono ?_
+      intro k m _
+      iintro H
+      iexists c
+      iexact H
+    iapply hm $$ Hms
+  iframe HO HN
+
 end start
 
 end k8s_dist

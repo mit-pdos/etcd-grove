@@ -8,6 +8,7 @@ public import Chord.Spec.github_com.armon.go_chord.localVnode__init
 public import Chord.Spec.github_com.armon.go_chord.localVnode__genId
 public import Chord.Spec.github_com.armon.go_chord.LocalTransport__Register
 public import Perennial.Proof.sync.Base
+public import Chord.Proof.github_com.armon.go_chord.SuccList
 
 @[expose] public section
 
@@ -74,7 +75,13 @@ theorem localVnode.init.wp_proof (wp_genId : localVnode.genId.spec (GF := GF) (h
       refine ⟨by simp, by simp, by decide, by decide, Or.inl (by simp; rfl), fun _ p hp => ?_⟩
       exact (List.eq_of_mem_replicate hp).trans (by rfl)
     isplitr
-    · iapply optVnodePtr_replicate_null
+    · ihave Hid : vnodeId (lv.[localVnode, go!"Vnode"]) (chordId cv.Hostname' (sint.nat idx)) $$ []
+      · iunfold vnodeId
+        iexists (github_com.armon.go_chord.Vnode.mk s cv.Hostname')
+        iframe HVn
+        rw [← hidx]
+        iexact Hs
+      iapply (succList_nulls (GF := GF) ok lv _ 8) $$ Hid
     isplitr
     · iapply optVnodePtr_replicate_null
     iunfold optVnodePtr; ileft; ipureintro; rfl

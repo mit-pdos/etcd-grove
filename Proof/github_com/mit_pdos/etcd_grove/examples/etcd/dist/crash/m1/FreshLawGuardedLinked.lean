@@ -52,7 +52,7 @@ private theorem freshFloor (a : Inputs) (L : GooseLocalGS etcdDistGF) (γd : GNa
 
 /-- A successful first start returns the pinned writer and the corresponding
 WAL view to the fresh branch of the member's built server. -/
-theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
+theorem newServerFresh_law_guarded_lx [π : NetProtoGS] (a : Inputs)
     (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
       codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h)
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
@@ -61,7 +61,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     (Hd : d.WellFormed)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
-    {lm : lease.Mode} (hlm : lmOf d = lm)
+    {lm : lease.Mode} (hlx : leaseModeOk d lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) :
     newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth := by
@@ -243,7 +243,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   have hbootlog : BootLog (distPs d) (distCtxs d) bl := Hbf.boot
   have hlmρ : ρ.rd.kv.lm = lm := hklg'.trans hklg
   have hbootLease : lease.bootCfg (GF := etcdDistGF) ρ.rd.kv.lm lm ρ.rd.kv.au := by
-    exact leaseBootCfg_at (GF := etcdDistGF) Hd hlm hlmρ (hau'.trans hcau) h3
+    exact leaseBootCfg_at_lx (GF := etcdDistGF) Hd hlx hlmρ (hau'.trans hcau) h3
   ihave #Hsls' : [∗map] n ↦ sl ∈ M, sl ↦*□ iuOf (gmsD d) n $$ []
   · rw [← iuP_peerOf]; iexact Hsls
   ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
@@ -505,6 +505,22 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   · iunfold srvMonitorCfg
     iframe Hmc Hmd Hmf Hlgm Hmw
   iExactEq Hkeep; rfl
+
+/-- `newServerFresh_law_guarded_lx` at the deployment's own lease mode. -/
+theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
+    (hcw : ∀ L γw γf h, a.codeWF L γw γf h =
+      codeWFL (G := G) (memberWalLoc (memberNameD d i)) (memberDataNU c d bl i).γsd L γw γf h)
+    (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
+      (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
+        bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf))
+    (Hd : d.WellFormed)
+    (hcret : c.γk.cret = cretOf d)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
+    {lm : lease.Mode} (hlm : lmOf d = lm)
+    (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
+    (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) :
+    newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth :=
+  newServerFresh_law_guarded_lx c d bl i a hcw hsd Hd hcret hb Henv (Or.inr hlm) hprefix hSO Hfips
 
 end X04
 

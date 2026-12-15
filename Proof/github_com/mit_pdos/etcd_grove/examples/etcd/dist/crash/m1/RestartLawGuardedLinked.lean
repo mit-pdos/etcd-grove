@@ -100,11 +100,11 @@ theorem bootCfg_of_kvCongr {d : Deployment} {k k' : KVNames} (hd : d.WellFormed)
   exact cretOf_bootCfg hd
 
 /-- Law (4) on disk images. The fresh constructor supplies the other case. -/
-theorem newServer_law_imageGuarded (a : Inputs)
+theorem newServer_law_imageGuarded_lx (a : Inputs)
     (Hd : d.WellFormed)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
-    {lm : lease.Mode} (hlm : lmOf d = lm)
+    {lm : lease.Mode} (hlx : leaseModeOk d lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
     (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
@@ -113,7 +113,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
   have hImgSelRt : imgRestartPreH.law (memberGuarded c d bl i π a) KS c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw)
       (memberRestartInst c d bl i) lm :=
-    restart_linkedPreH c d bl i a Hd hSO hlm hprefix hb Henv.disk.2
+    restart_linkedPreH_lx c d bl i a Hd hSO hlx hprefix hb Henv.disk.2
   have hCfg : cfgOk.law (memberGuarded c d bl i π a) d i :=
     facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0)
       (extra c d bl i (pinInputs a))
@@ -240,7 +240,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
   have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
   have hvsγ : ({ c.γ with reg := r } : SrvRaft).vs = distPs d := hvs
   have hbootLease : lease.bootCfg (GF := etcdDistGF) ρ.rd.kv.lm lm ρ.rd.kv.au := by
-    exact leaseBootCfg_at (GF := etcdDistGF) Hd hlm hlmρ hau' h3
+    exact leaseBootCfg_at_lx (GF := etcdDistGF) Hd hlx hlmρ hau' h3
   ihave #Hsls' : [∗map] n ↦ sl ∈ M, sl ↦*□ iuOf (gmsD d) n $$ []
   · rw [← iuP_peerOf]; iexact Hsls
   ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
@@ -386,6 +386,18 @@ theorem newServer_law_imageGuarded (a : Inputs)
   · iunfold srvMonitorCfg
     iframe Hmc Hmd Hmf Hlgm Hmw
   iExactEq Hkeep; rfl
+
+/-- `newServer_law_imageGuarded_lx` at the deployment's own lease mode. -/
+theorem newServer_law_imageGuarded (a : Inputs)
+    (Hd : d.WellFormed)
+    (hcret : c.γk.cret = cretOf d)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
+    {lm : lease.Mode} (hlm : lmOf d = lm)
+    (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
+    (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
+    (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
+    Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth :=
+  newServer_law_imageGuarded_lx c d bl i a Hd hcret hb Henv (Or.inr hlm) hprefix hSO hFresh
 
 end X04
 end member

@@ -13,6 +13,7 @@ public import Chord.Proof.github_com.armon.go_chord.FindSucDefs
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 import all Chord.Proof.github_com.armon.go_chord.Api
+import Chord.Proof.github_com.armon.go_chord.SuccList
 
 @[expose] public section
 
@@ -101,7 +102,7 @@ theorem localVnode.fixFingerTable.wp_proof
   (try wp_auto)
   wp_apply HI $$ [Hob Htok] as %sl %err ⟨Hob, Htok, #Herr, Hres⟩
   · iframe Hcore Hob Htok
-  icases Hres with (%Hne | ⟨%He, %ps, Hps, %Hpl, #Hpv⟩)
+  icases Hres with (%Hne | ⟨%He, %ps, Hps, %Hpl, #Hpv, -⟩)
   · obtain ⟨-, rfl⟩ := Hne
     (try wp_auto)
     repeat (wp_if_destruct; (try wp_auto))
@@ -179,7 +180,7 @@ theorem localVnode.fixFingerTable.wp_proof
     · iframe Hvid; ipureintro; word
     (try wp_auto)
     wp_apply (wp_bri vv.Id' pv.Id' off2 DFrac.discard DFrac.discard (DFrac.own 1) vid pid ob2) $$ [Hob2]
-      as %b ⟨-, -, Hob2⟩
+      as ⟨-, -, Hob2⟩
     · iframe Hvid Hpid Hob2
     wp_if_destruct
     all_goals first

@@ -6,6 +6,7 @@ module
 
 public import Chord.Spec.github_com.armon.go_chord.betweenRightIncl
 public import Perennial.Spec.bytes.Compare
+public import Chord.Proof.github_com.armon.go_chord.RingOrderB
 
 @[expose] public section
 
@@ -41,11 +42,15 @@ theorem betweenRightIncl.wp_proof (wp_Compare : bytes.Compare.spec (GF := GF) (h
     · iframe Ha Hk
     wp_if_destruct
     · (try wp_auto)
+      rw [show (true : Bool) = decide (ringBetweenRI A B K) by
+        unfold ringBetweenRI; simp_all [cmp_eq_one, cmp_eq_one', cmp_eq_neg, cmp_ge, cmp_ge']]
       iapply HΦ
       iframe Ha Hb Hk
     · wp_apply wp_Compare b k db dk B K $$ [Hb Hk] as ⟨Hb, Hk⟩
       · iframe Hb Hk
       (try wp_auto)
+      rw [show decide (sint.Z (W64 0) ≤ sint.Z (bytes.compareResult B K)) = decide (ringBetweenRI A B K) by
+        unfold ringBetweenRI; simp_all [cmp_eq_one, cmp_eq_one', cmp_eq_neg, cmp_ge, cmp_ge']]
       iapply HΦ
       iframe Ha Hb Hk
   · wp_apply wp_Compare a k da dk A K $$ [Ha Hk] as ⟨Ha, Hk⟩
@@ -54,9 +59,13 @@ theorem betweenRightIncl.wp_proof (wp_Compare : bytes.Compare.spec (GF := GF) (h
     · wp_apply wp_Compare b k db dk B K $$ [Hb Hk] as ⟨Hb, Hk⟩
       · iframe Hb Hk
       (try wp_auto)
+      rw [show decide (sint.Z (W64 0) ≤ sint.Z (bytes.compareResult B K)) = decide (ringBetweenRI A B K) by
+        unfold ringBetweenRI; simp_all [cmp_eq_one, cmp_eq_one', cmp_eq_neg, cmp_ge, cmp_ge']]
       iapply HΦ
       iframe Ha Hb Hk
     · (try wp_auto)
+      rw [show (false : Bool) = decide (ringBetweenRI A B K) by
+        unfold ringBetweenRI; simp_all [cmp_eq_one, cmp_eq_one', cmp_eq_neg, cmp_ge, cmp_ge']]
       iapply HΦ
       iframe Ha Hb Hk
 

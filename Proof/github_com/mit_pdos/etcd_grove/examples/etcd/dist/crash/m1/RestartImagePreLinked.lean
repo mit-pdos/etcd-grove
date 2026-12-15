@@ -73,8 +73,8 @@ attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
 variable [π : NetProtoGS]
 
 set_option maxHeartbeats 3200000 in
-theorem restart_linkedPreH (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
-    (hlm : lmOf d = lm)
+theorem restart_linkedPreH_lx (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
+    (hlx : leaseModeOk d lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk) :
     imgRestartPreH.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i
@@ -89,7 +89,7 @@ theorem restart_linkedPreH (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed) (h
     cases L; simp only [atCtx] at hL ⊢; subst hL; rfl
   iintro ⟨#Hpkg, #Hcf, Hcode⟩
   have hm : c.γk.lm = lm := hs.1.2.2.2.2.2.2.2.2.1
-  have hrun := lease.bootCfg_run (leaseBootCfg_at (GF := etcdDistGF) Hd hlm rfl rfl ht)
+  have hrun := lease.bootCfg_run (leaseBootCfg_at_lx (GF := etcdDistGF) Hd hlx rfl rfl ht)
   imod (restart_identity c d bl i (pinInputs a) L x E hs hI hpok (fun h => hprefix (hm.trans h)) hrun) $$ [$Hcf $Hcode] with
     ⟨%γw, %γd, %γf, %r, %ρ, %hk, #Hrf, Hreg, HW, HD, HR, #Hrcpt⟩
   imodintro
@@ -180,6 +180,17 @@ theorem restart_linkedPreH (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed) (h
   isplitr
   · iapply memStorCells_empty
   iexact Hrl
+
+set_option maxHeartbeats 3200000 in
+/-- `restart_linkedPreH_lx` at the deployment's own lease mode. -/
+theorem restart_linkedPreH (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
+    (hlm : lmOf d = lm)
+    (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk) :
+    imgRestartPreH.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i
+      (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw) (memberRestartInst c d bl i) lm :=
+  restart_linkedPreH_lx c d bl i a Hd hs (Or.inr hlm) hprefix hb hso
+
 end X04
 end member
 end Perennial.EtcdGrove.etcd_dist.Skel

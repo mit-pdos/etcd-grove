@@ -129,6 +129,8 @@ public import Chord.Proof.github_com.armon.go_chord.trimLeadingZeros
 public import Chord.Proof.github_com.armon.go_chord.powerOffset
 public import Chord.Proof.github_com.armon.go_chord.localVnode__firstSuccessor
 public import Chord.Proof.github_com.armon.go_chord.localVnode__dropFirstSuccessor
+public import Chord.Proof.github_com.armon.go_chord.localVnode__insertSuccessor
+public import Chord.Proof.github_com.armon.go_chord.localVnode__removeSuccessor
 public import Chord.Proof.github_com.armon.go_chord.localVnode__Notify
 public import Chord.Proof.github_com.armon.go_chord.localVnode__SkipSuccessor
 public import Chord.Proof.github_com.armon.go_chord.LocalTransport__Notify
@@ -292,8 +294,6 @@ theorem wp_TCPTransport_get : TCPTransport.get.spec (GF := GF) (hG := hG) :=
 theorem wp_TCPTransport_lookup : TCPTransport.lookup.spec (GF := GF) (hG := hG) :=
   TCPTransport.lookup.wp_proof wp_TCPTransport_get
 theorem wp_min : min.spec (GF := GF) (hG := hG) := min.wp_proof
-theorem wp_Ring_setLocalSuccessors : Ring.setLocalSuccessors.spec (GF := GF) (hG := hG) :=
-  Ring.setLocalSuccessors.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_min
 theorem wp_time_AfterFuncTok : time.AfterFunc.specTok (GF := GF) (hG := hG) :=
   time.AfterFunc.wp_proofTok time.wp_when time.wp_newTimer
 theorem wp_log_PrintfOk : log.PrintfOk.spec (GF := GF) (hG := hG) := log.PrintfOk.wp_proof
@@ -305,6 +305,13 @@ theorem wp_mergeErrors : mergeErrors.spec (GF := GF) (hG := hG) := mergeErrors.w
 theorem wp_localVnode_knownSuccessors : localVnode.knownSuccessors.spec (GF := GF) (hG := hG) :=
   localVnode.knownSuccessors.wp_proof
 theorem wp_between : between.spec (GF := GF) (hG := hG) := between.wp_proof bytes.wp_Compare
+theorem wp_localVnode_insertSuccessor : localVnode.insertSuccessor.spec (GF := GF) (hG := hG) :=
+  localVnode.insertSuccessor.wp_proof bytes.wp_Equal wp_between
+theorem wp_localVnode_removeSuccessor : localVnode.removeSuccessor.spec (GF := GF) (hG := hG) :=
+  localVnode.removeSuccessor.wp_proof bytes.wp_Equal
+theorem wp_Ring_setLocalSuccessors : Ring.setLocalSuccessors.spec (GF := GF) (hG := hG) :=
+  Ring.setLocalSuccessors.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_min
+    wp_localVnode_insertSuccessor
 theorem wp_betweenRightIncl : betweenRightIncl.spec (GF := GF) (hG := hG) :=
   betweenRightIncl.wp_proof bytes.wp_Compare
 theorem wp_localVnode_Notify : localVnode.Notify.spec (GF := GF) (hG := hG) :=
@@ -325,12 +332,14 @@ theorem wp_localVnode_checkNewSuccessor : localVnode.checkNewSuccessor.spec (GF 
   localVnode.checkNewSuccessor.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock fmt.wp_Errorf
     wp_between wp_localVnode_firstSuccessor wp_localVnode_dropFirstSuccessor
     wp_localVnode_knownSuccessors wp_LocalTransport_GetPredecessor wp_LocalTransport_Ping
+    wp_localVnode_insertSuccessor
 theorem wp_localVnode_notifySuccessor : localVnode.notifySuccessor.spec (GF := GF) (hG := hG) :=
   localVnode.notifySuccessor.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock fmt.wp_Errorf
-    wp_Vnode_String wp_localVnode_firstSuccessor wp_LocalTransport_Notify
+    wp_localVnode_firstSuccessor wp_LocalTransport_Notify wp_LocalTransport_Ping wp_between
+    bytes.wp_Equal wp_localVnode_insertSuccessor wp_localVnode_removeSuccessor
 theorem wp_TCPTransport_FindSuccessors : TCPTransport.FindSuccessors.spec (GF := GF) (hG := hG) :=
   TCPTransport.FindSuccessors.wp_proof wp_TCPTransport_callVnodes wp_putInt wp_putVnode wp_putBytes
--- the finger table's helpers (`fixFingerTable` and the iterator's `Next` still `sorry`)
+-- the finger table's helpers
 theorem wp_maskBits : maskBits.spec (GF := GF) (hG := hG) := maskBits.wp_proof
 theorem wp_trimLeadingZeros : trimLeadingZeros.spec (GF := GF) (hG := hG) := trimLeadingZeros.wp_proof
 theorem wp_powerOffset : powerOffset.spec (GF := GF) (hG := hG) :=
@@ -414,7 +423,7 @@ theorem wp_Create : Create.spec (GF := GF) (hG := hG) :=
 theorem wp_Join : Join.spec (GF := GF) (hG := hG) :=
   Join.wp_proof fmt.wp_Errorf wp_sha1_New wp_sha1_digest_Size wp_TCPTransport_ListVnodes
     wp_TCPTransport_FindSuccessors wp_nearestVnodeToKey wp_Ring_init wp_localVnode_stabilize
-    sync.Mutex.wp_Lock sync.Mutex.wp_Unlock
+    sync.Mutex.wp_Lock sync.Mutex.wp_Unlock wp_localVnode_insertSuccessor
 theorem wp_Ring_Lookup : Ring.Lookup.spec (GF := GF) (hG := hG) :=
   Ring.Lookup.wp_proof fmt.wp_Errorf wp_sha1_New crypto.sha1.digest.wp_Write wp_sha1_digest_Sum
     wp_Ring_nearestVnode wp_localVnode_FindSuccessors

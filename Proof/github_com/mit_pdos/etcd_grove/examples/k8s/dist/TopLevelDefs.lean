@@ -4,7 +4,8 @@
 
 The statement's definitions (the Spec file imports this module): the deployment as the programs receive
 it (a Go value: `Deployment`, `deploymentLit`), the machines and their boot programs (`orchProg`,
-`nodeProg`, `machines`) and the counts of machines (`orchCount`, `Deployment.nodeCount`). The members'
+`nodeProg`, `machines`; split by fault model for the crash statement, `memberMachines`, `orchMachines`,
+`clientMachines`) and the counts of machines (`orchCount`, `Deployment.nodeCount`). The members'
 programs, start states, bootstrap log, environment premises and bounds are etcd-dist's
 (`Proof/.../examples/etcd/dist/TopLevelDefs.lean`), at the deployment's cluster. No premise is on the
 deployment: every program checks it (Go's `dist.WellFormed`, the members `deployment.WellFormed` of the
@@ -134,6 +135,35 @@ def machines (d : Deployment) (σs σo σn : List state) : List (Expr × state) 
   σs.mapIdx (fun i σ => (serverProg d i, σ)) ++
   σo.mapIdx (fun j σ => (orchProg d j, σ)) ++
   σn.mapIdx (fun n σ => (nodeProg d n, σ))
+
+/-! ### The machines split by fault model (`k8s_robust.spec`)
+
+The crash statement lets the members crash and restart and keeps every k8s machine up, so it names the
+members' machines (`Robust`'s `crashing` list) apart from the orchestrators' and client machines'
+(its `stable` list). Together, in this order, they are `machines` (`machines_eq_split`). -/
+
+/-- **The members' machines** (the crashing ones in `k8s_robust.spec`), with their start states `σs`, in
+the cluster's members' order: etcd-dist's member program on the cluster (`serverProg`). -/
+def memberMachines (d : Deployment) (σs : List state) : List (Expr × state) :=
+  σs.mapIdx (fun i σ => (serverProg d i, σ))
+
+/-- **The two orchestrator machines**, with their start states `σo` (`orchProg`). -/
+def orchMachines (d : Deployment) (σo : List state) : List (Expr × state) :=
+  σo.mapIdx (fun j σ => (orchProg d j, σ))
+
+/-- **The client machines** (the store's API server machines, then the compactor's), with their start
+states `σn` (`nodeProg`). -/
+def clientMachines (d : Deployment) (σn : List state) : List (Expr × state) :=
+  σn.mapIdx (fun n σ => (nodeProg d n, σ))
+
+/-- `machines` is the members' machines, then the orchestrators', then the client machines'. -/
+theorem machines_eq_split (d : Deployment) (σs σo σn : List state) :
+    machines d σs σo σn = memberMachines d σs ++ (orchMachines d σo ++ clientMachines d σn) := by
+  simp only [machines, memberMachines, orchMachines, clientMachines, List.append_assoc]
+
+/-- The members' machines are etcd-dist's at the cluster (`etcd_dist.servers`). -/
+theorem memberMachines_eq (d : Deployment) (σs : List state) :
+    memberMachines d σs = etcd_dist.servers d.cluster σs := rfl
 
 /-- A machine's start state is one of the statement's (env80, 2026-12-02: for the per-machine
 environment premises). -/
