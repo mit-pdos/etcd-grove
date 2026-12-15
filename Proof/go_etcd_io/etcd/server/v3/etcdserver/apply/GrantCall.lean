@@ -48,6 +48,12 @@ def grantClauseClose (li : GoInterfaceOk) (γ : MvccName) (mt : w64)
               ⌜sint.Z ttl ≤ sint.Z t ∧ sint.Z t ≤ maxLeaseTTL ∧ t = lease.grantTTL mt ttl⌝ ∗
               RO (restGrantT id t rs))) }}))
 
+instance grantClauseClose_persistent (li : GoInterfaceOk) (γ : MvccName) (mt : w64)
+    (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
+    (RO : RestM → IProp GF) (Pr : mvcc.KBReal → backend.Data → IProp GF) :
+    Persistent (grantClauseClose li γ mt Pk f BT RO Pr) := by
+  unfold grantClauseClose; infer_instance
+
 /-- The backend's read-only options used by Grant and newHeader. -/
 def backendGrantOpts (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) : IProp GF :=
   iprop(zapLoggerOk opts.Logger' ∗ isApplyKV opts.KV' E.γ ∗ envAus E Ch ∗
