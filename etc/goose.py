@@ -1619,7 +1619,8 @@ PROJECTS = [
         name="chord",
         # chord (notes/chord-plain-plan.md): armon/go-chord at 725de0d (MIT) with the fork's fixes
         # (issues/go-chord-*; the successor list an ordered set, as MIT Chord's location table:
-        # issues/go-chord-lookup-repeats-vnodes) and rewrites (an explicit wire format over marshal in
+        # issues/go-chord-lookup-repeats-vnodes; Join's fallback when the answer names only the joining vnode:
+        # issues/go-chord-rejoin-no-successor) and rewrites (an explicit wire format over marshal in
         # place of gob, byte arithmetic in place of math/big, rand.Int63n in place of rand.Float64)
         # and our self-checking workload `examples/chordnet`,
         # `examples/dsverify/chord` (a Go module of its own, module path go-chord's). Into the part

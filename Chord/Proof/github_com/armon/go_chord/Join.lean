@@ -5,7 +5,9 @@ specs: `hashBits` as in `Create`; the existing ring's vnodes (`TCPTransport.List
 (`Ring.init`); then, per vnode, the nearest remote vnode (`nearestVnodeToKey`), its successors
 (`TCPTransport.FindSuccessors`), inserted under the vnode's lock into its successors, all nil before
 (its flag `started` is false: the creator's half), one at a time (`insertSuccessor`, which keeps the
-list an ordered set, `succList`), after which the flag is set; last, a stabilization round per vnode (`localVnode.stabilize`).
+list an ordered set, `succList`); if that left it no successor (the answer named only the vnode
+itself), the existing host's vnodes are inserted the same way (`issues/go-chord-rejoin-no-successor`);
+after which the flag is set; last, a stabilization round per vnode (`localVnode.stabilize`).
 -/
 module
 
@@ -231,25 +233,88 @@ theorem Join.wp_proof
       ipureintro; refine ⟨Hl', ?_⟩; word
     · simp only [decide_eq_false Hlt, Bool.false_eq_true, ↓reduceIte]
       try wp_auto
-      imod dghostVar_update_halves true γ false false $$ Hγ Hg with ⟨Hγ, -⟩
-      imod dghostVar_persist γ _ true $$ Hγ with Hγ
-      ihave %Hshape := succList_shape ok lv cur $$ Hsuc
-      wp_apply (wp_Unlock _ _ _) $$ [Hlocked Hsf Hss Hff Hfs Hlf Hpred Hstab Htmr Hγ Hfopt Hpopt]
-      · iframe Hmu Hlocked
-        inext
-        iunfold vnLockInv
-        iexists succS, fingS, cur, fings, lastf, pred, stab, tmr, true
+      obtain ⟨c0, Hc0⟩ : ∃ c0, cur[0]? = some c0 := by
+        cases cur with
+        | nil => simp at Hcl
+        | cons a l => exact ⟨a, rfl⟩
+      ihave %Hssl := ownSlice_len $$ Hss
+      have h0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z succS.len := by
+        have := Hssl.1; constructor <;> word
+      rw [ite_eq_left h0]
+      wp_apply (wp_load_slice_index succS (sint.Z (W64 0)) cur (DFrac.own 1) c0 h0.1) $$ [Hss] as Hss
+      · iframe Hss; ipureintro; simpa using Hc0
+      wp_if_destruct
+      · -- the answer named no vnode but this one: the existing host's vnodes
+        try wp_auto
+        ihave HJ2 : (∃ (j : w64) (x : Loc) (cur2 : List Loc), "i" ∷ i_ptr ↦ j ∗ "h" ∷ h_ptr ↦ x ∗
+            "Hsf" ∷ lv.[localVnode, go!"successors"] ↦ succS ∗ "Hss" ∷ succS ↦* cur2 ∗
+            "#Hsuc" ∷ succList ok lv cur2 ∗
+            "%Hj2" ∷ ⌜cur2.length = 8 ∧ 0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z hs.len⌝ : IProp GF) $$ [i h Hsf Hss Hsuc]
+        · iexists W64 0, _, cur
+          iframe i h Hsf Hss Hsuc
+          ipureintro; refine ⟨Hcl, ?_⟩; word
+        wp_for HJ2
+        obtain ⟨Hcl2, Hj2⟩ := Hj2
+        by_cases Hlt2 : sint.Z j < sint.Z hs.len
+        · simp only [decide_eq_true Hlt2, ↓reduceIte]
+          try wp_auto
+          simp only [Hj2.1, Hlt2, _root_.and_self, ↓reduceIte]
+          list_elem hps (sint.nat j) as x
+          wp_apply wp_load_slice_index hs (sint.Z j) hps _ x Hj2.1 $$ [Hhps] with Hhps
+          · iframe Hhps; ipureintro; exact Hx_lookup
+          ihave #Hxv := BigSepL.bigSepL_lookup Hx_lookup $$ Hhpsv
+          try wp_auto
+          wp_apply (wp_insertSuccessor ok lv x succS cur2 Hcl2) $$ [Hsf Hss]
+            as ⟨%cur', Hsf, Hss, #Hsuc', %Hl'⟩
+          · iframe Hsf Hss Hsuc
+            iunfold optVnodePtr; iright; iexact Hxv
+          try wp_auto
+          wp_for_post
+          iframe
+          iexists j + W64 1, x, cur'
+          iframe i h Hsf Hss Hsuc'
+          ipureintro; refine ⟨Hl', ?_⟩; word
+        · simp only [decide_eq_false Hlt2, Bool.false_eq_true, ↓reduceIte]
+          try wp_auto
+          imod dghostVar_update_halves true γ false false $$ Hγ Hg with ⟨Hγ, -⟩
+          imod dghostVar_persist γ _ true $$ Hγ with Hγ
+          ihave %Hshape := succList_shape ok lv cur2 $$ Hsuc
+          wp_apply (wp_Unlock _ _ _) $$ [Hlocked Hsf Hss Hff Hfs Hlf Hpred Hstab Htmr Hγ Hfopt Hpopt]
+          · iframe Hmu Hlocked
+            inext
+            iunfold vnLockInv
+            iexists succS, fingS, cur2, fings, lastf, pred, stab, tmr, true
+            iframe
+            isplitr
+            · ipureintro
+              exact ⟨Hcl2, Hfl, Hlf0, Hlf1, Hshape, fun h => by cases h⟩
+            iexact Hsuc
+          wp_for_post
+          iframe
+          iexists i + W64 1, lv
+          rw [show sint.nat (i + W64 1) = sint.nat i + 1 by word]
+          iframe
+          ipureintro; word
+      · try wp_auto
+        imod dghostVar_update_halves true γ false false $$ Hγ Hg with ⟨Hγ, -⟩
+        imod dghostVar_persist γ _ true $$ Hγ with Hγ
+        ihave %Hshape := succList_shape ok lv cur $$ Hsuc
+        wp_apply (wp_Unlock _ _ _) $$ [Hlocked Hsf Hss Hff Hfs Hlf Hpred Hstab Htmr Hγ Hfopt Hpopt]
+        · iframe Hmu Hlocked
+          inext
+          iunfold vnLockInv
+          iexists succS, fingS, cur, fings, lastf, pred, stab, tmr, true
+          iframe
+          isplitr
+          · ipureintro
+            exact ⟨Hcl, Hfl, Hlf0, Hlf1, Hshape, fun h => by cases h⟩
+          iexact Hsuc
+        wp_for_post
         iframe
-        isplitr
-        · ipureintro
-          exact ⟨Hcl, Hfl, Hlf0, Hlf1, Hshape, fun h => by cases h⟩
-        iexact Hsuc
-      wp_for_post
-      iframe
-      iexists i + W64 1, lv
-      rw [show sint.nat (i + W64 1) = sint.nat i + 1 by word]
-      iframe
-      ipureintro; word
+        iexists i + W64 1, lv
+        rw [show sint.nat (i + W64 1) = sint.nat i + 1 by word]
+        iframe
+        ipureintro; word
   · ihave #Hsh' : isRingSharedAt ok «$r0_ptr» lt t $$ []
     · iexact Hsh
     iunfold isRingSharedAt at Hsh'
