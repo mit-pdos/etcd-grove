@@ -344,17 +344,20 @@ theorem recSnap_rdBody (γl : GName) (γr : LessorRdNames) (mt : w64) (xs : List
     (hrq : ∀ p ∈ xs, sint.Z (rq p.1.1) ≤ sint.Z p.1.2.1) :
     monoListAuthOwn (GF := GF) γr.1 Qp.quarter [recSnap mt xs] ∗
       ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗
-      dghostVar γr.2.2.2.1 (DFrac.own (1 : Qp).half) (xs.map (·.1.1)) ∗
+      everHalf γr (xs.map (·.1.1)) ∗ domainHalf γr 0 (recMap xs) ∗
       ([∗list] p ∈ xs, lsF go!"ttl" p.2 ↦□ grantTTL mt p.1.2.1) ∗
       ([∗list] p ∈ xs, ttlRec γl p.1.1 (sint.Z (grantTTL mt p.1.2.1))) ∗
       ([∗map] l ↦ _S ∈ Sm, ∃ id : w64, lsF go!"ID" l ↦□ id) ∗
       monoListAuthOwn γr.2.2.2.2.2.1 (1 : Qp).half ([] : List LWinRec) ∗
       ghostMapAuth γr.2.2.2.2.1 (1 : Qp) Q ⊢
     lessorRdBody γl γr := by
-  iintro ⟨Ha, HS, HU, #Httls, #HRs, #Hids, Hw, HQ⟩
+  iintro ⟨Ha, HS, HU, HD, #Httls, #HRs, #Hids, Hw, HQ⟩
   iunfold lessorRdBody
   iexists [recSnap mt xs], Sm
-  iframe Ha HS Hids
+  ihave Hdom : domainRead γr [recSnap mt xs] $$ [HD]
+  · iunfold domainRead; iexists 0, recMap xs; iframe HD
+    ipureintro; exact domainRun_snoc [] (recSnap mt xs)
+  iframe Ha HS Hids Hdom
   isplitr
   · ipureintro; exact ⟨recSnap_setsOk mt xs Sm hnd hSm hSm2, recSnap_histOk mt xs hnd hnd2 (receiptBound_pos (GF := GF))⟩
   isplitr
@@ -418,7 +421,7 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
       monoListAuthOwn γr.1 (1 : Qp).half.half [recSnap mt xs] ∗
       monoListIdxOwn γr.1 0 (recSnap mt xs) ∗
       ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗
-      dghostVar γr.2.2.2.1 (DFrac.own (1 : Qp).half) (xs.map (·.1.1)) ∗
+      everHalf γr (xs.map (·.1.1)) ∗ domainHalf γr 0 (recMap xs) ∗
       □ ([∗list] id ∈ xs.map (·.1.1), id ↪[γr.2.2.2.2.1]□ rq id) ∗
       monoListAuthOwn γr.2.2.2.2.2.1 Qp.quarter ([] : List LWinRec) ∗
       monoListAuthOwn γr.2.2.2.2.2.1 Qp.quarter ([] : List LWinRec) ∗
@@ -443,8 +446,13 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
   ihave #Hidx := monoListIdxOwn_get (γ := γh) 0 (recSnap mt xs) rfl $$ Hhl
   -- the item sets' map, halved
   icases (ghostMapAuth_halves γS Sm).1 $$ HSa with ⟨HSa1, HSa2⟩
-  -- the ids ever had
+  -- The directory points to the ever-set and the current lease map.
+  imod (dghostVar_alloc (GF := GF) ((0 : Nat), recMap xs)) with ⟨%γD, HD⟩
+  icases dghostVar_split γD _ (.own (1 : Qp).half) (.own (1 : Qp).half) $$ [HD] with ⟨HD1, HD2⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact HD
   imod (dghostVar_alloc (GF := GF) (xs.map (·.1.1))) with ⟨%γU, HU⟩
+  imod (dghostVar_alloc (GF := GF) (γU, γD)) with ⟨%γP, HP⟩
+  imod dghostVar_persist γP 1 (γU, γD) $$ HP with #HP
   icases dghostVar_split γU _ (.own (1 : Qp).half) (.own (1 : Qp).half) $$ [HU] with ⟨HU1, HU2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact HU
   -- the requests
@@ -485,22 +493,31 @@ theorem lessor_rd_alloc (lp np : Loc) (mt : w64) (xs : List ((w64 × w64 × w64)
   imod ownTokAuth_alloc (GF := GF) with ⟨%γlp, Hlp⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γls, Hls⟩
   imodintro
-  iexists (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls, γt)
+  iexists (γh, γS, mono, γP, γQ, γw, γd, γx, γy, γk, γlp, γls, γt)
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
-  iframe Hninv Hdinv Hh1 Hh2 Hidx HSa1 HU1 Hw2 Hw3 Hd1 Hx Hy Hlp Hls HQe
+  let names : LessorRdNames := (γh, γS, mono, γP, γQ, γw, γd, γx, γy, γk, γlp, γls, γt)
+  ihave HU1 : everHalf names (xs.map (·.1.1)) $$ [HU1]
+  · iunfold everHalf; iexists γU, γD; iframe HU1; iexact HP
+  ihave HU2 : everHalf names (xs.map (·.1.1)) $$ [HU2]
+  · iunfold everHalf; iexists γU, γD; iframe HU2; iexact HP
+  ihave HD1 : domainHalf names 0 (recMap xs) $$ [HD1]
+  · iunfold domainHalf; iexists γD; iframe HD1; iunfold domainPin; iexists γU; iexact HP
+  ihave HD2 : domainHalf names 0 (recMap xs) $$ [HD2]
+  · iunfold domainHalf; iexists γD; iframe HD2; iunfold domainPin; iexists γU; iexact HP
+  iframe Hninv Hdinv Hh1 Hh2 Hidx HSa1 HU1 HD1 Hw2 Hw3 Hd1 Hx Hy Hlp Hls HQe
   -- the readers' invariant, at the caller's name
   iintro %γl %E #HRs
-  imod (inv_alloc lessorRdN E (lessorRdBody (GF := GF) γl (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls, γt)))
-    $$ [Hh3 HSa2 HU2 Hw1 HQ] with #Hrinv
+  imod (inv_alloc lessorRdN E (lessorRdBody (GF := GF) γl (γh, γS, mono, γP, γQ, γw, γd, γx, γy, γk, γlp, γls, γt)))
+    $$ [Hh3 HSa2 HU2 HD2 Hw1 HQ] with #Hrinv
   · inext
-    iapply recSnap_rdBody γl (γh, γS, mono, γU, γQ, γw, γd, γx, γy, γk, γlp, γls, γt) mt xs Sm Q rq hnd hnd2 hSm
+    iapply recSnap_rdBody γl (γh, γS, mono, γP, γQ, γw, γd, γx, γy, γk, γlp, γls, γt) mt xs Sm Q rq hnd hnd2 hSm
       hSm2 (fun id r h => by
         rcases HQ1 id r h with h | ⟨-, h1, h2⟩
         · simp at h
         · exact ⟨h1, h2⟩) hrq
     rw [← hqq]
-    iframe Hh3 HSa2 HU2 Httls HRs Hids Hw1 HQ
+    iframe Hh3 HSa2 HU2 HD2 Httls HRs Hids Hw1 HQ
   imodintro
   iexact Hrinv
 

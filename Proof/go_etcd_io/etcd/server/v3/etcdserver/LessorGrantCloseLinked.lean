@@ -187,10 +187,12 @@ theorem lease.lessor.Grant.wp_proofClose (secured : Bool)
         lease.leaseEver γl (U ++ [id]) ∗ lease.leaseReqIs γl id ttl)) }} := by
   iintro %Φ ⟨#Hpkg, #Hinv, #Hcfg, #HB, #Hhk, Hown, Hrvk, Hpre, Hrun, Hwt, Hln, Hrt,
     Hrb, #Hgr, HUo, Hfr, Heh, #Hreached, Hwgd, #HttlW, Hclose⟩ HΦ
-  iapply (hGrant lp γl id ttl L I
+  have hgrant := (hGrant lp γl id ttl L I
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be)
       (lessorBeOn lp d.be) (apply.bkRT d) (backend.rbCell secured d.γB mvcc.leaseName)
       rb Pre Post U w ε τ0)
+  simp only [domainIn_none, domainOut_none] at hgrant
+  iapply hgrant
     $$ %Φ [Hown Hrvk Hpre Hln Hrt Hrb HUo Hfr Heh Hwgd Hrun Hclose Hwt] HΦ
   iframe Hpkg Hinv Hcfg Hown Hrvk Hpre Hln Hrt Hrb Hgr HUo Hfr Heh Hreached Hwgd HttlW
   isplitr

@@ -349,6 +349,8 @@ theorem batchTxBuffered_wp_UnsafePutG (Gb : Data → IProp GF)
   wp_raise_receipt Hm
   ihave #Hbr' := bufRc_grow (st := st) (st' := st.put bi kb vb false k) m rfl
     (fun i => put_W_le st bi kb vb false i) Hfit Hrb $$ Hm
+  ihave Hrbp : rbPutCell false γ P bi.name st.S k $$ [Hrbp]
+  · iExactEq Hrbp; rfl
   imod batchGhost_step_put γ P (st := st) (st' := (st.put bi kb vb false k)) rfl rfl rfl
     (pend_succ_nat Hwf Hp) (fun i => put_W_le st bi kb vb false i) bi.name kb
     (hkData_put_other st bi kb vb false) (rbData_put_other st bi kb vb false)
@@ -364,6 +366,8 @@ theorem batchTxBuffered_wp_UnsafePutG (Gb : Data → IProp GF)
   wp_apply (backend.txWriteBuffer.wp_put (wbOf t) st.W bk bi key value kb vb Hlen) $$ [$HW] as HW
   · iframe #
   iapply HΦ
+  iunfold rbPutCell at Hrbp
+  simp only [Bool.false_eq_true, ↓reduceIte]
   iframe Hhkp Hrbp Hfkp
   iexists t, db
   iframe Ht' Hown Hg

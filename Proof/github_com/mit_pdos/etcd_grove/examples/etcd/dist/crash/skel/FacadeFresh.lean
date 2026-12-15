@@ -291,7 +291,7 @@ structure FreshSpecs (R : ImgR etcdDistGF) (c : ClusterNames) (d : Deployment) (
       Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
       etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
         (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
-      memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗
+      (memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ spRight c.γk (memberIdD d i)) ∗
       memberDistFacts c d bl i ∗ R.RestW (atCtx L) .none ∗ R.RestD (atCtx L) .none DA.fresh ∗ R.K.Clb [] ∗
       R.ProtoP (atCtx L) .fresh)
   ifFirst : R.K.armU [] .none DA.fresh
