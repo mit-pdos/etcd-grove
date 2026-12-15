@@ -25,17 +25,19 @@ def primaryForce (recorded : Bool) (row : LeaseSpenderRow GF) (k : KVNames) (mid
           Post ∗ (⌜k.lm = .revocable⌝ -∗ promoteInput recorded k mid a γl f (uint.nat c)) ∗
           (⌜k.lm = .revocable⌝ -∗ promoteOutput recorded k mid a (uint.nat c) -∗ row k mid a (uint.nat c)))
 
-def primaryEvidence (recorded : Bool) (row : LeaseSpenderRow GF) (k : KVNames)
+/-- An entry can promote this server only if its member id agrees.
+A foreign claim can arrive before this member's first WAL save. -/
+def primaryEvidence (s : Loc) (recorded : Bool) (row : LeaseSpenderRow GF) (k : KVNames)
     (lg : Bool) (mid c : w64) (L : List w64) (γl : GName) (d : mvcc.KBReal) (Post : IProp GF) : IProp GF :=
-  if recorded then iprop(srvLPEv k lg mid c L ∗ primaryForce recorded row k mid c γl d Post)
+  if recorded then iprop(srvLPEv k lg mid c L ∗ (srvMemberIDAddr s ↦□ mid -∗ primaryForce recorded row k mid c γl d Post))
   else srvLPEv k lg mid c L
 
-theorem primaryEvidence_open (recorded : Bool) (row : LeaseSpenderRow GF) (k : KVNames)
+theorem primaryEvidence_open (s : Loc) (recorded : Bool) (row : LeaseSpenderRow GF) (k : KVNames)
     (lg : Bool) (mid c : w64) (L : List w64) (γl : GName) (d : mvcc.KBReal) (Post : IProp GF)
     (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF)
     (h : recorded = false → row = spRow) :
-    primaryEvidence recorded row k lg mid c L γl d Post ∗ backend.isBackend d.γB d.P W Pk d.be Pr ⊢
-      srvLPEv k lg mid c L ∗ primaryForce recorded row k mid c γl d Post := by
+    primaryEvidence s recorded row k lg mid c L γl d Post ∗ backend.isBackend d.γB d.P W Pk d.be Pr ⊢
+      srvLPEv k lg mid c L ∗ (srvMemberIDAddr s ↦□ mid -∗ primaryForce recorded row k mid c γl d Post) := by
   iintro ⟨Hev, #Hb⟩
   cases recorded
   · have e := h rfl
@@ -43,6 +45,7 @@ theorem primaryEvidence_open (recorded : Bool) (row : LeaseSpenderRow GF) (k : K
     isplitl [Hev]
     · iExactEq Hev; rfl
     icases backend.isBackend_S d.γB d.P W Pk d.be Pr $$ Hb with ⟨%Pkh, %Sv, %Hk, #Hs⟩
+    iintro -
     iunfold primaryForce
     iintro Hpost
     iexists W, Pk, Pkh, Sv, Pr, Hk, iprop(True), (fun _ => iprop(True))
@@ -80,7 +83,7 @@ abbrev EtcdServer.ApplyLeasePrimary.specAt (recorded : Bool) (row : LeaseSpender
       -- (2026-12-14, #84 7703922381) the lease-primary write's contract: the claim put before the close
       apply.cPreLP (E.Pk d) E.f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) d E.γck c ∗ lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
       -- (S5c, pg19) the claim's evidence (`E.LPEv`, the server's): its spend, its prefix, the live list in its table
-      primaryEvidence recorded row γk E.lg member (c + W64 1) L (mvcc.api.mvccLeases E.γ) d Post }}
+      primaryEvidence s recorded row γk E.lg member (c + W64 1) L (mvcc.api.mvccLeases E.γ) d Post }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ApplyLeasePrimary")) (Val #member))
   {{ RET #(); Post ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (c + W64 1) ∗
       dghostVar E.γck (DFrac.own apply.claimFrac38) (c + W64 1) ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗
