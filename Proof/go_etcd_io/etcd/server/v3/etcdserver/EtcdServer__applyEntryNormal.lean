@@ -16,7 +16,8 @@ back with the attribute write (`restEntryV2`).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePublish
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTransfer
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ILLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.UberKit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NormalAdminOps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NormalRevokeOps
@@ -1151,20 +1152,25 @@ theorem lpClose_srvOpt (qo : Option Qp) (γ : ApplyNames) (γr : ReadNames) (γw
 /-- **The applier state with the tie's tokens, as `kvSpecL` takes it** (`apply.kvOwnPre_of_toks`). -/
 theorem applyKV_kvOwnPre {BLf : mvcc.KBReal → Loc → backend.RView → IProp GF} (v3 : Bool) (E : apply.AEnv GF) (wn : Option lease.LWin) (ua : GoInterface)
     (x : apply.ApplyKV) {rq : apply.IRRModel} (T : List w64) {X : apply.Outcome → Prop} (Pre Q Post : IProp GF) :
-    apply.applyKV { E with win := wn } Ch ua x ∗ apply.bkToks v3 E Ch x.chain rq x.log T X Pre Q Post cl BLf ∗ Pre ⊢
+    apply.applyKV { E with win := wn } Ch ua x ∗ apply.bkToks v3 E Ch x.chain rq x.log T X Pre Q Post cl BLf ∗ Pre ∗
+      apply.revokeTransfer v3 E rq T X cl ⊢
       ∃ p : Loc, ⌜ua = interface.mkOk
           (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
-        apply.uberOwn { E with win := wn } Ch p x.chain ∗ apply.kvOwnPre v3 { E with win := wn } Ch x.chain rq x.log T X Pre Q Post cl BLf ∗
+        apply.uberOwn { E with win := wn } Ch p x.chain ∗ apply.kvOwnPreRev false v3 { E with win := wn } Ch x.chain rq x.log T X Pre Q Post cl BLf ∗
         apply.cmpOwn { E with win := wn } x.crev Ch.loan := by
   have h : apply.bkToks v3 E Ch x.chain rq x.log T X Pre Q Post cl BLf = apply.bkToks v3 { E with win := wn } Ch x.chain rq x.log T X Pre Q Post cl BLf := rfl
   rw [h]
-  iintro ⟨Hkv, Ht, HP⟩
+  iintro ⟨Hkv, Ht, HP,Htransfer⟩
   iunfold apply.applyKV at Hkv
   icases Hkv with ⟨%p, %Hp, Ho, Hk, Hc⟩
   iexists p
   iframe Ho Hc
   isplitr
   · ipureintro; exact Hp
+  simp only [apply.kvOwnPreRev,Bool.false_eq_true,↓reduceIte]
+  isplitr [Htransfer]
+  rotate_left
+  · iExactEq Htransfer; rfl
   iapply apply.kvOwnPre_of_toks
   iframe Hk Ht HP
 
@@ -1343,7 +1349,7 @@ theorem Apply_kvSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG)) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.uberKVC ua { E with win := wn } Ch ci L ∗ waitOk w RD K G ∗ RD ∗ K ot id ∗ zapLoggerOk lg ∗ entryAt e m ∗
       (∃ p : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
-        apply.uberOwn { E with win := wn } Ch p x.chain ∗ apply.kvOwnPre v3 { E with win := wn } Ch x.chain rq x.log T
+        apply.uberOwn { E with win := wn } Ch p x.chain ∗ apply.kvOwnPreRev false v3 { E with win := wn } Ch x.chain rq x.log T
           (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T) Pre Q Post cl apply.bkRd ∗
         apply.cmpOwn { E with win := wn } x.crev Ch.loan) ∗
       apply.certPreVW v3 E x.chain rq x.log (fun oc => And (Not (apply.claimSkips cl rq v3))
@@ -2268,7 +2274,10 @@ local macro "masked_on" MC:term:max UK:term:max : tactic => `(tactic| (
               ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw)
             iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
               applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) $$ [HKV Hhk Hst Happ Hrtm Hbe HlhB HubB]
-        · iframe HKV Hhk Hst Happ Hrtm Hbe HlhB HubB HcpT; ipureintro; exact hpre
+        · iframe HKV Hhk Hst Happ Hrtm Hbe HlhB HubB HcpT
+          isplitr; · ipureintro; exact hpre
+          iunfold apply.revokeTransfer
+          iintro %h; exact absurd hsk h.2.2
         (try wp_auto)
         wp_apply Apply_kvSpecL_win (Ch := $MC) hK fv.lg e m ua fv.w true E wn
             iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
@@ -3061,8 +3070,11 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           have HEo2 := HEo
           obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hfix⟩ := HEo2
           exact ⟨by rw [hfix.gev, ← Hrd], by rw [hfix.gtev, ← Hrd]⟩
+        have hlgG : E.lg = true := apply.AEnv.lg_true_of_lm hgr.1
+        imod applyKV_lendTag E γr A (A ++ [m]) wn hlgG $$ [$HKV $HLt $Htag $HAm]
+          with ⟨HKV,HLt,Htransfer,HtakeTag⟩
         imod kv_grantEvs_on γr.raft γr.kv A m rq hdec hg.1 Htyp hdata $$ HkI' HrI' HAm with Hgev
-        ihave Hge : apply.grantEv E rq (kvClaim γr.kv A) (srvIds E (appliedTableM γr A).ids) true $$ [Hgev]
+        ihave Hge : apply.grantEv E rq (kvClaim γr.kv A) (srvIds E (appliedTableM γr A).ids) true $$ [Hgev Htransfer]
         · unfold apply.grantEv
           rw [ite_eq_left ⟨hg.1, rfl⟩]
           isplitr
@@ -3084,6 +3096,21 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iexists mvcc.api.mvccW gxg
             rw [Hbp.2.2.2.1]
             iapply (srvHookLock_backend _ _ _ _ _ _ _ _); iexact HlockG
+          isplitr [Htransfer]
+          rotate_left
+          · iintro %g %hgq
+            rw [srvIds_lg E _ hlgG]
+            iunfold apply.grantTransfer
+            iapply domainTransfer_for E _ _ _ _ ?_ ?_ $$ Htransfer
+            · intro hok
+              rw [hTt0]
+              unfold dispatchTable
+              rw [if_neg (by rw [hg.1]; decide), chainTable_grant x.chain rq g _ hg.1 hgq,
+                if_pos ⟨by rw [Hch]; rfl, (leaseGrantOk_iff _ _ _).2 hok⟩]
+              simp [LeaseTable.ids]
+            · intro _ heq
+              have := congrArg List.length heq
+              simp at this
           iunfold apply.grantPayload
           iintro %g %hgq %hok
           rw [hfixG.1, hfixG.2]
@@ -3161,6 +3188,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             Hstep0.1 Hfb
           iframe HGI HRq Hgrq HLt HRS HEv
           ipureintro; exact Hgo
+        imod srvApplyKVW_takeTag E γr (A ++ [m]) hlgG $$ [$HKV $HRS $HtakeTag] with ⟨HKV,HRS,Htag⟩
         ihave #Plea : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
         · iPkgInit
         ihave #HlI : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
@@ -3252,6 +3280,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           rw [← Hch]; iapply nxPair_withL E _ $$ HnxE
           iexact Hkc
         ihave #HcpW := apply.certPreVW_guard (kvClaim γr.kv A) true E x.chain rq x.log _ $$ HcpW
+        have hlgR : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [hgr.1]; decide)
+        imod applyKV_lendTag E γr A (A ++ [m]) wn hlgR $$ [$HKV $HLt $Htag $HAm]
+          with ⟨HKV,HLt,Htransfer,HtakeTag⟩
         ihave HKV := applyKV_kvOwnPre true E wn ua x (srvIds E (appliedTableM γr A).ids)
             iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
               ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
@@ -3260,8 +3291,29 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
               ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw)
             iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-              applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) $$ [HKV Hhk Hst Happ Hrtm Hbe HlhB HubB]
-        · iframe HKV Hhk Hst Happ Hrtm Hbe HlhB HubB HcpT; ipureintro; exact hpre
+              applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) $$ [HKV Hhk Hst Happ Hrtm Hbe HlhB HubB Htransfer]
+        · iframe HKV Hhk Hst Happ Hrtm Hbe HlhB HubB HcpT
+          isplitr; · ipureintro; exact hpre
+          iunfold apply.revokeTransfer
+          iintro %_hgate %lid %hlid %hpass
+          obtain ⟨oc,hX,hne⟩ := hpass
+          have hX' := hX.1
+          rw [hM] at hX'
+          obtain ⟨hno,-⟩ | ⟨-,hyes⟩ := kvGrantedL_of_kvOutL γa hs sa Hhl (.quota .backend) rq x.log oc hX'
+          · exact absurd hno hne
+          rw [srvIds_lg E _ hlgR]
+          iapply domainTransfer_for E _ _ _ _ ?_ ?_ $$ Htransfer
+          · intro hmem
+            have hnew : appliedTableM γr (A ++ [m]) = (appliedTableM γr A).filter (·.1 != lid) := by
+              exact congrArg Prod.fst (ilModel_revoke γr k0 A m rq lid Htyp hdata hdec hr hlid hv
+                (Hxch.symm.trans Hch) (by rw [hpreE,List.nil_append]; exact hrs)
+                (by rw [hpreE,List.nil_append,← hSm']; exact hyes) hmem)
+            rw [hnew]
+            simp only [LeaseTable.ids, List.filter_map]; rfl
+          · intro hmem heq
+            have hmem' := hmem
+            rw [← heq] at hmem'
+            simp at hmem'
         (try wp_auto)
         wp_apply Apply_kvSpecL_win hK fv.lg e m ua fv.w true E wn
             iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
@@ -3342,6 +3394,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
               srvRestTB E γr k0 (appliedTableM γr (A ++ [m])) (A ++ [m]) from rfl]
           iapply srvRestT_applyR E γr A m rq out f _ _ Htyp hdata hdec HkA.2 hgr hoT Hfb
           iframe HGI HRq HLt HRS HEv
+        imod srvApplyKVW_takeTag E γr (A ++ [m]) hlgR $$ [$HKV $HRS $HtakeTag] with ⟨HKV,HRS,Htag⟩
         ihave #Plea : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
         · iPkgInit
         ihave #HlI : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
@@ -3749,7 +3802,12 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
               ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw)
             iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
               applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) $$ [HKV Hhk Hst Happ Hrtm Hbe HlhB HubB]
-          · iframe HKV Hhk Hst Happ Hrtm Hbe HlhB HubB HcpT; ipureintro; exact hpre
+          · iframe HKV Hhk Hst Happ Hrtm Hbe HlhB HubB HcpT
+            isplitr; · ipureintro; exact hpre
+            iunfold apply.revokeTransfer
+            iintro %h
+            have hnr : apply.dispatchKind rq ≠ .leaseRevoke := fun h => by rw [h] at hkv; simp [apply.isKVKind] at hkv
+            exact absurd h.2.1 hnr
           (try wp_auto)
           wp_apply Apply_kvSpecL_win hK fv.lg e m ua fv.w true E wn
             iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
@@ -3882,7 +3940,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
               applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) x rq id0 RD
             (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ot F
-            _ _ U (kvClaim γr.kv A) ⟨fun h => absurd h (by decide), fun _ _ _ => HPrB⟩ $$ [Hclh Hlro Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD HFSE HSpT HRS HLt Hhk HEv Hrv Hlw Hle Hge] as %ar %id
+            _ _ U (kvClaim γr.kv A) ⟨fun h => absurd h (by decide), fun _ _ _ => ⟨HPrB, fun hn => absurd hn (plainOrCmp_nonLease rq (Or.inl hp)).2⟩⟩ $$ [Hclh Hlro Hst Happ Hrtm Hbe HlhB HubB HKV Htt HRD HFSE HSpT HRS HLt Hhk HEv Hrv Hlw Hle Hge] as %ar %id
               ⟨Hclh, Hlro, HRD, HFS, Htt, Hrt, #Har, HTr, %Hid, %x', %out, HKV, Hout, HLt, HEv, -, HRS, %Hgo, HGr, HVr, %Hstep0, HRes, -, #Hdel⟩
           · simp only [↓reduceIte]
             iframe Happl Hwok' HRD He HKV Htt Hcp HFSE HSpT HRS Hhk HLt HEv HGf Hrv Hgpq Hclh Hlro Hlw Hle Hge
@@ -5213,7 +5271,12 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
               ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw)
             iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
               applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) $$ [HKV Hhk Hst Happ Hrtm Hbe HlhB HubB]
-          · iframe HKV Hhk Hst Happ Hrtm Hbe HlhB HubB HcpT; ipureintro; exact hpre
+          · iframe HKV Hhk Hst Happ Hrtm Hbe HlhB HubB HcpT
+            isplitr; · ipureintro; exact hpre
+            iunfold apply.revokeTransfer
+            iintro %h
+            have hnr : apply.dispatchKind rq ≠ .leaseRevoke := fun h => by rw [h] at hkv; simp [apply.isKVKind] at hkv
+            exact absurd h.2.1 hnr
           (try wp_auto)
           wp_apply Apply_kvSpecL_win (Ch := { srvApi.srvChan γ ρ.lw with loan := loan }) hK fv.lg e m ua fv.w true E wn
             iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
