@@ -139,8 +139,13 @@ theorem srvRestOwnH_lens_cluster (M : auth.AuthMode) (γB : backend.BNames) (al 
 then only not `nil`). -/
 theorem snap_lg_nn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (lg : Loc) (Lk : TLink GF)
-    (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
-    isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) ∗ srvLgAddr s ↦□ lg ⊢ zapLoggerOk lg := by
+    (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    -- (D1, 2026-12-14) the server's CI predicate, hook predicate and batch-lock data family (`isServerM`'s)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ∗ srvLgAddr s ↦□ lg ⊢ zapLoggerOk lg := by
   iintro ⟨#HS, #Hlg⟩
   iunfold isServerM at HS
   icases HS with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
@@ -516,9 +521,14 @@ theorem snap_isRaftStatus
     (hTerm : EtcdServer.Term.spec (GF := GF) (hG := hG))
     (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF)
-    (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    -- (D1, 2026-12-14) the server's CI predicate, hook predicate and batch-lock data family (`isServerM`'s)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) ⊢
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ⊢
     apply.isRaftStatus (interface.mkOk EtcdServer.ty.PointerType #s) := by
   iintro ⟨#Hpkg, #HS⟩
   iunfold isServerM at HS
@@ -552,9 +562,14 @@ theorem snap_isSnapshotServer
     (hFS : EtcdServer.ForceSnapshot.spec (GF := GF) (hG := hG))
     (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF)
-    (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    -- (D1, 2026-12-14) the server's CI predicate, hook predicate and batch-lock data family (`isServerM`'s)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) ⊢
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ⊢
     apply.isSnapshotServer (interface.mkOk EtcdServer.ty.PointerType #s) E.FS := by
   iintro ⟨#Hpkg, #HS⟩
   iunfold isServerM at HS
@@ -579,9 +594,11 @@ admitted unloaded states until then, over which the contract is false once `γ.m
 snapshot). -/
 theorem snap_isConsistentIndexer
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
-    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (Lk : TLink GF) (hMove : lkMoveK γ Lk iprop(True)) :
+    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (Lk : TLink GF) (hMove : lkMoveK γ Lk iprop(True))
+    -- (D1, 2026-12-14) the server's CI pair predicate (`isServerCI`'s)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP cl) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerCI s γ ci cl TRow.triv Lk ⊢
+      isServerCI s γ ci cl TRow.triv Lk CIP ⊢
     apply.isConsistentIndexer (ciIface ci) (srvCiC γ ci) := by
   iintro ⟨#Hpkg, #HCI⟩
   ihave #Hcipkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex
@@ -604,7 +621,7 @@ theorem snap_isConsistentIndexer
   · iapply (wp_frame_step_l' (by rfl) Std.LawfulSet.subset_refl)
     iframe HΦ'
     icases Hpre with ⟨Hcst, Hcb, Hcrt⟩
-    iapply (wp_ci_getQ (Rw := TRow.triv) hCIg (srvCIP cl γ.reg γ.dn) γ cq ci cb crt cst hcp Lk
+    iapply (wp_ci_getQ (Rw := TRow.triv) hCIg (CIP γ.reg γ.dn) γ cq ci cb crt cst hcp Lk
       hMove) $$ [Hcst Hcb Hcrt]
     · iframe Hcipkg Hcons HisCI; iframe Hcst Hcb Hcrt
       ileft; ipureintro; exact stLoaded_self_k0 γ cst hld

@@ -1867,18 +1867,28 @@ theorem NewServer.wp_proofLent
       · iexact Hs1
       iexact Hc
     iexact Hs2
+  -- (2026-12-14, #92 7705547907) the backend's claim-key half split: `⅜` to the apply thread (`claimHalf`), `⅛` to
+  -- the link's claim slot, at the empty prefix's claim
+  ihave ⟨Hck, HckSl⟩ := apply.ckHalf_split γA.ph.ck _ $$ Hck
   imod (srvLink_publish_at γA TRow.triv γ ρ.lw ⟨E₀.γs, ρ.rd.kv, [], W64 0, ρ.lw, ρ.lw, ρ.lw, ρ.lw⟩
-      ⟨W64 0, W64 0, W64 0, false⟩ [] none (by simp)) $$ [HlwK Hthr Hst8] with ⟨%nmP, #HpubP, %HnmP, HlhP, HubP, Hthr⟩
+      ⟨W64 0, W64 0, W64 0, false⟩ [] none (by simp) [] (by simp)) $$ [HlwK Hthr Hst8 HckSl]
+      with ⟨%nmP, #HpubP, %HnmP, HlhP, HubP, Hthr⟩
   · iframe Hcons HbtEnd HlwK Hthr
     isplitl [Hst8]
     · rw [kvModel_nil, Hlog0]; iexact Hst8
     isplitr
     · rw [show lateRN γ ⟨E₀.γs, ρ.rd.kv, [], W64 0, ρ.lw, ρ.lw, ρ.lw, ρ.lw⟩ = ρ.rd.raft by rw [HρRaft]]
       iexact Hrlb
-    unfold idRows
-    imodintro
-    iintro %j %hj
-    exfalso; simp only at hj; word
+    isplitr
+    · unfold idRows
+      imodintro
+      iintro %j %hj
+      exfalso; simp only at hj; word
+    isplitr
+    · rw [show lateRN γ ⟨E₀.γs, ρ.rd.kv, [], W64 0, ρ.lw, ρ.lw, ρ.lw, ρ.lw⟩ = ρ.rd.raft by rw [HρRaft]]
+      iexact Hrlb
+    iExactEq HckSl
+    simp [srvClaimM, kvClaim, claimAfter]
   have h0T : (∅ : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) =
       srvApi.itemsOfLog ([[], []] : mvcc.Log) := GMap.ext fun _ => rfl
   ihave Hlown := (lease.leaseOwn_eq h0T) $$ Hlown
@@ -3233,7 +3243,11 @@ theorem NewServer.wp_proofLent
   -- write-back supply (`True` off; on, the stock's)
   isplitr [Hopn Hcr0]; rotate_left
   · iunfold apply.cmpOwn
-    iframe Hopn Hcr0
+    iframe Hopn
+    -- (live289) the ordinary right is the quarter: `cmpRight false` is `crOwn`
+    iExactEq Hcr0
+    unfold apply.cmpRight apply.cmpShare srvApi.crOwn
+    rfl
   iunfold apply.kvOwn
   isplitl [Hw0]
   · iexists _; iexact Hw0

@@ -123,8 +123,21 @@ theorem EtcdServer.snapshot.wp_proofLink
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (hTP : srvTermPos_of_cluster.law (GF := GF)) (qo : Option Qp := none) :
-    EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw qo := by
+    (hTP : srvTermPos_of_cluster.law (GF := GF)) (qo : Option Qp := none)
+    -- (I-L; option (b) C1, 2026-12-14) the server's CI and hook predicates, and the CI predicate's projection to
+    -- `srvCIP` (the commit's save, `commitReqD_freezeAt`)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
+    {TMsch : Cluster → ApplyNames → TMFam GF}
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
+    (hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
+      intros; iintro H; iexact H)
+    -- (I-L; D1b, 2026-12-14) the commit's relational freeze law at the batch lock's family
+    (hFzD : ∀ cl, tmFreezeDLawH (GF := GF) (hG := hG) cl (TMsc cl) (CIPc cl) (TMsch cl) := by
+      exact fun cl => tmFreezeDLawH_of (tmFreezeDLaw_default cl _ (fun _ _ _ _ _ => by iintro H; iexact H)))
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan) :
+    EtcdServer.snapshot.spec (GF := GF) (hG := hG) link raw qo CIPc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan) := by
   intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn Rm Rt Own Cb Hn rt k0 Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
   cases toDisk
@@ -225,7 +238,7 @@ theorem EtcdServer.snapshot.wp_proofLink
       iapply (wp_ci_getOpt (Rw := TRow.triv) hCI _ γ qo ci b rt st Hloop.1 (link γr ρ.lw)
         (hMove γ γr ρ.lw)) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
-        iapply ciLoadSup_get; iexact Hsup
+        iapply ciLoadSupC_get; iexact Hsup
       iintro ⟨Hst, Hbe, Hrtm⟩
       wp_apply hVer snap' (memSnapMade ai at' c []) (ciEff γ st.k) (by exact Hci) $$ []
       · iframe #
@@ -243,7 +256,7 @@ theorem EtcdServer.snapshot.wp_proofLink
       isplitl [Hcs]
       · iunfold epConfState; iframe Hcs Hcsok
       isplitr
-      · iapply (ciLoadSup_of_loaded _ _ _ (stLoaded_idem γ st))
+      · iapply (ciLoadSupC_of_loaded _ _ _ _ _ (stLoaded_idem γ st))
       ipureintro
       refine ⟨⟨by rw [hlp]; exact Hloop.1, by rw [hlpp, hlc]; exact Hloop.2⟩, hlc⟩
   · -- `toDisk`: the `Info` log, `forceDiskSnapshot := false`, `KV().Commit()`
@@ -289,7 +302,7 @@ theorem EtcdServer.snapshot.wp_proofLink
     -- (S6) `Commit()`: the writer's tokens lent by the row, a write token from the budget
     -- (strict M1) `KV.Commit.contract` at the KV's dynamic type (`shapes.law`), at the store's
     -- backend share (lent by the row) and the trivial commit request; the budget's token unused
-    imod srvApplyKVCore_commit s E γw x ua γp $$ Hwp Hr Hlc HKV with ⟨%B, Hmb, Htie, -, HKVc⟩
+    imod srvApplyKVCore_commit s E γw x ua γp (Chan γ ρ.lw) $$ Hwp Hr Hlc HKV with ⟨%B, Hmb, Htie, -, HKVc⟩
     ihave #Hmpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
     · iPkgInit
     ihave %Hsh := hsh.1 kv E.γ $$ Hiskv
@@ -309,16 +322,16 @@ theorem EtcdServer.snapshot.wp_proofLink
     ihave #Hschpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
     · iPkgInit
     iunfold srvHookLock at HbeB0
-    icases HbeB0 with ⟨%Hk, #HbeB0, #Hcap⟩
+    icases HbeB0 with ⟨%Hk, #HbeB0, #Hcap, #Hcv⟩
     iunfold srvAtomicsM at Hat0'
     icases Hat0' with ⟨-, -, #Hki⟩
     ihave #Hkis := srvKVInvsM_true s E γr $$ Hki
     iunfold srvKVInvs at Hkis
     icases Hkis with ⟨-, -, #Hrl, -⟩
     ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
-    ihave #Hreq := commitReqD_freezeAt (Rw := TRow.triv) (qo := qo) hOn hSave hPut hUR hID hName hSafe γr.raft.raft.cl γ ci
-      B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK hhP st Hloop.1 (link γr ρ.lw) (raw γr γ.ph.ls) Hk
-      $$ [Hspkg Hbpkg Hschpkg Pcix Hbhk HhkAt HbeB0 Hcap Hcii Htp Hcinv]
+    ihave #Hreq := hFzD γr.raft.raft.cl hOn hSave hPut hUR hID hName hSafe TRow.triv γ ci
+      B.γB B.P (mvcc.api.mvccW gx) B.be bh lgh hcK (KBReal_claimHk B) hhP st Hloop.1 (link γr ρ.lw) (raw γr γ.ph.ls) Hk qo
+      $$ [Hspkg Hbpkg Hschpkg Pcix Hbhk HhkAt HbeB0 Hcap Hcv Hcii Htp Hcinv]
     · iframe #
     ihave #Hsrq : mvcc.api.storageReqD (B : mvcc.api.MvccStorage) (E.Pk B) (applyThreadOpt γ qo st)
         (fun D => iprop(freezeYOpt γ qo st ∗ ⌜∃ t : w64, metaIs D (ciEff γ st.k, t)⌝)) $$ []
@@ -425,7 +438,7 @@ theorem EtcdServer.snapshot.wp_proofLink
       iapply (wp_ci_getOpt (Rw := TRow.triv) hCI _ γ qo ci b rt st Hloop.1 (link γr ρ.lw)
         (hMove γ γr ρ.lw)) $$ [Hst Hbe Hrtm]
       · iframe #; iframe Hst Hbe Hrtm
-        iapply ciLoadSup_get; iexact Hsup
+        iapply ciLoadSupC_get; iexact Hsup
       iintro ⟨Hst, Hbe, Hrtm⟩
       wp_apply hVer snap' (memSnapMade ai at' c []) (ciEff γ st.k) (by exact Hci) $$ []
       · iframe #
@@ -599,7 +612,7 @@ theorem EtcdServer.snapshot.wp_proofLink
       isplitl [Hcs]
       · iunfold epConfState; iframe Hcs Hcsok
       isplitr
-      · iapply (ciLoadSup_of_loaded _ _ _ (stLoaded_idem γ st))
+      · iapply (ciLoadSupC_of_loaded _ _ _ _ _ (stLoaded_idem γ st))
       ipureintro
       refine ⟨⟨by rw [hlp]; exact Hloop.1, by rw [hlpp, hlc]; exact Hloop.2⟩, hlc⟩
 

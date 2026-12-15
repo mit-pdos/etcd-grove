@@ -83,7 +83,7 @@ applierV3backend__newHeader: =mvcc.api.mvccApi_shapes_law
 applierV3backend__Put: context_TODO txn_Put
 applierV3backend__DeleteRange: context_TODO txn_DeleteRange
 applierV3backend__Range: context_TODO txn_Range
-applierV3backend__Compaction: context_TODO traceutil_EnsureTrace =mvcc.api.mvccApi_shapes_law
+applierV3backend__Compaction: context_TODO traceutil_EnsureTrace =mvcc.api.mvccApi_compactLoan_law_holds =mvcc.api.mvccApi_shapes_law
 applierV3backend__Txn: context_TODO txn_Txn
 applierV3backend__LeaseGrant: applierV3backend__newHeader
 applierV3backend__LeaseRevoke: applierV3backend__newHeader

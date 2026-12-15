@@ -27,6 +27,8 @@ axiom rand.Float64.wp_proof 770583207606792883
 axiom strings.SplitN.wp_proof 4703974774178232740
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom withVersion.wp_proof 2222335334449578799
+opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

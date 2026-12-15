@@ -29,6 +29,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.rest
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.C12ReadTx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadRBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootMetaRT0
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CISaved
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MemberBkts
 
 @[expose] public section
@@ -552,6 +553,230 @@ theorem borrowBR_realAtQ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       iframe HB HSC HV HH HRB HRd HDl HFk HSr HClo HOk
       iunfold bootLeft
       iframe Hwb HO
+
+/-! ### Saved-CI + generic lock-predicate `TM` counterparts for `walFromSnapR_wpQS` -/
+
+/-- Generic `bootBackendNewIn` parameterized over lock-data predicate `TM` (with `Q`, `Pr`, `Hk`). -/
+def bootBackendNewInQTM (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data) (tg : Option Fs.Ino)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(bootNewPostIn d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+      (fun γB => batchLockInv γA (TM γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D tg
+      (fun _ => Pr) (fun _ => Hk) ∗
+    backend.rbClaimToks d.γB d.P membership.memberBkts ∗
+    dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D))
+
+/-- Converting `bootBackendNewInMSelTM` (from `bootstrapBackend.specVseSelTM`) into `bootBackendNewInQTM`. -/
+theorem bootBackendNewInQTM_of_MSelTM
+    [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+    (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data) (tg : Option Fs.Ino)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) :
+    bootBackendNewInMSelTM (GF := GF) TM N γA d D tg Ir Q Pr Hk ⊢
+      bootBackendNewInQTM TM N γA d D tg Ir Q Pr Hk := by
+  iintro H
+  iunfold bootBackendNewInMSelTM at H
+  icases H with ⟨Hnk, Hck⟩
+  iunfold bootBackendNewInQTM
+  iframe Hck
+  iapply (newPostKMIn_to_bootNewPostIn (Pr := fun _ => Pr) (Hk := fun _ => Hk)) $$ Hnk
+
+/-- **Borrowing `realBRAtQ` out of `bootBackendRowsRXQS ∗ bootBackendNewInQTM` and returning it intact**
+(generic in `gBoot` and lock-data predicate `TM`). -/
+theorem borrowBR_realAtQS (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (cl : Cluster) (gBoot : GName)
+    (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (N : Nat) (γd : GName) (bk : bootstrappedBackend) (γA : ApplyNames) (q : Qp) (cil : Loc)
+    (d : mvcc.KBReal) (Dn : backend.Data) (tg : Option Fs.Ino) (Hp : IProp GF) (Lk : TLink GF) {rd : Bool}
+    (Ir : backend.BNames → IProp GF)
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (hbd : bootBackendDataR γA Dn) (hm0 : γA.m0.1 = Skel.metaIdx Dn)
+    (hdec : membership.membersDecode (backend.rbData d.P Dn))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) :
+    bootBackendRowsRXQS (GF := GF) cfg bk gBoot TM γA q cil d cl Hp Lk rd ∗
+        bootBackendNewInQTM TM N γA d Dn tg (Ir := Ir) (Q := Q) (Pr := Pr) (Hk := Hk) ⊢
+      ∃ k : w64,
+        realBRAtQ γA q d (mvcc.api.mvccW d.gx)
+          (batchLockInv γA (TM γA.ph d.γB d.P (Ir d.γB) (Q d.γB))) k Lk γd bk.be' Dn Pr ∗
+        (realBRAtQ γA q d (mvcc.api.mvccW d.gx)
+            (batchLockInv γA (TM γA.ph d.γB d.P (Ir d.γB) (Q d.γB))) k Lk γd bk.be' Dn Pr -∗
+          bootBackendRowsRXQS cfg bk gBoot TM γA q cil d cl Hp Lk rd ∗
+          bootBackendNewInQTM TM N γA d Dn tg (Ir := Ir) (Q := Q) (Pr := Pr) (Hk := Hk)) := by
+  iintro ⟨Hrows, Hnew⟩
+  iunfold bootBackendRowsRXQS at Hrows
+  iNamed Hrows
+  icases Hthr with ⟨%k, Hat, %hk, #Hsup⟩
+  iunfold bootBackendNewInQTM at Hnew
+  icases Hnew with ⟨Hn, Hcm, Hck⟩
+  iunfold bootNewPostIn at Hn
+  icases Hn with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HClo, HOk⟩
+  iunfold bootLeft at HK
+  icases HK with ⟨Hwb, HO⟩
+  icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HRd with ⟨HRd, Hrd1⟩
+  icases (backend.bOpen_one_shares d.γB).1 $$ HO with ⟨HOh, HOs⟩
+  icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HOs with ⟨HOs, HO1⟩
+  icases (backend.rbOwnIn_split_compl d.γB membership.memberBkts (backend.rbData d.P Dn)).1 $$ HRB
+    with ⟨HRBm, HRBo⟩
+  have Hbe1 := Hbe.1
+  have HbeM := Hbe.2.2.2.2.2.2.2.2.2.2.2.1
+  have HbeR := Hbe.2.2.2.2.2.2.2.2.2.2.2.2.1
+  ihave #HBp := backend.isBackendS_isBackend d.γB d.P _ _ _ _ d.be Pr $$ HB
+  iexists k
+  isplitl [Hrd1 HO1 HRBm Hcm Hat Hrt]
+  · iunfold realBRAtQ
+    iframe Hcons HBp HRBm Hcm Hat Hrt
+    isplitr
+    · ipureintro; exact ⟨Hbe1, hbd, hm0, hk, hdec, HbeM, HbeR⟩
+    · iunfold metaSlot; iframe Hrd1 HO1
+  · iintro HBR
+    iunfold realBRAtQ at HBR
+    icases HBR with ⟨-, -, -, Hslot, HRBm, Hcm, Hat, Hrt⟩
+    iunfold metaSlot at Hslot
+    icases Hslot with ⟨Hrd1, HO1⟩
+    ihave HRd := (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).2 $$ [HRd Hrd1]
+    · iframe HRd Hrd1
+    ihave HOs := (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).2 $$ [HOs HO1]
+    · iframe HOs HO1
+    ihave HO := (backend.bOpen_one_shares d.γB).2 $$ [HOh HOs]
+    · iframe HOh HOs
+    ihave HRB := (backend.rbOwnIn_split_compl d.γB membership.memberBkts (backend.rbData d.P Dn)).2 $$ [HRBm HRBo]
+    · iframe HRBm HRBo
+    isplitl [Hat Happ Hown Hrt HmetaB Hlate Hpath]
+    · iunfold bootBackendRowsRXQS
+      iframe Happ Hown Hrt HmetaB Hlate Hpath HisCI HbtEnd Hseal Hcons Hbh HbootM HbootRT0 HmetaSnap HhkAt Hbfile
+      isplitr; · ipureintro; exact Hci
+      isplitl [Hat]
+      · iexists k; iframe Hat Hsup; ipureintro; exact hk
+      ipureintro; exact ⟨HγB, Hbe⟩
+    · iunfold bootBackendNewInQTM
+      iframe Hcm Hck
+      iunfold bootNewPostIn
+      iframe HB HSC HV HH HRB HRd HDl HFk HSr HClo HOk
+      iunfold bootLeft
+      iframe Hwb HO
+
+/-- Generic `bootBackendNewM` parameterized over lock-data predicate `TM` (with `Q`, `Pr`, `Hk`). -/
+def bootBackendNewMTM (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data) (tg : Option Fs.Ino)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(backend.newPostKM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+      (fun γB => batchLockInv γA (TM γA.ph γB d.P (Ir γB) (Q γB))) (bootLeft N) d.be D tg
+      (fun _ => Pr) (fun _ => Hk) ∗
+    dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D))
+
+/-- Converting `bootBackendNewInQTM` to `bootBackendNewMTM` (exact TM-generic twin of `bootBackendNewIn_to_M`). -/
+theorem bootBackendNewInQTM_to_M
+    (TM : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : backend.Data) (tg : Option Fs.Ino)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True))
+    (Q : backend.BNames → w64 → IProp GF := fun _ _ => iprop(True))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (Hk : backend.Data → IProp GF := fun _ => iprop(True)) :
+    bootBackendNewInQTM (GF := GF) TM N γA d D tg Ir Q Pr Hk ⊢
+      bootBackendNewMTM TM N γA d D tg Ir Q Pr Hk := by
+  unfold bootBackendNewInQTM
+  iintro ⟨Hn, Hcm, Hck⟩
+  iunfold bootBackendNewMTM
+  iframe Hck
+  iapply (bootNewPostIn_newPostK (Pr := fun _ => Pr) (Hk := fun _ => Hk))
+  iframe Hn Hcm
+
+/-- (I-B, I-L, I-S, I-W) **`dataR.bootstrapBackend.specPrQ` at saved-CI (`ciSaved gBoot`), `bootSeal`, and
+provenance-indexed lock-data family `TMs`**: exact additive twin of `dataR.bootstrapBackend.specPrQ` returning
+`bootBackendRowsRXQS ... gBoot (TMs r)` and `bootBackendNewInQTM (TMs r)`. -/
+abbrev dataR.bootstrapBackend.specPrQTM
+    (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
+    (S : GName → GName → IProp GF) (rd : Bool) (q : Qp)
+    (TMs : Option Nat → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (Pr : ReqNames → ApplyNames → GMap GoString backend.BktData → IProp GF)
+    (LkP : ReqNames → TLink GF → IProp GF)
+    (HkOk : ReqNames → ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop := fun _ _ _ _ => True)
+    (QdAt : ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp GF :=
+      fun _ => DM.Qd) : Prop :=
+  ∀ (ρo : ReqNames) (N : Nat) (γw γd γf : GName) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
+  N + 7 + bootWB ≤ backend.wbInit →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
+      ⌜bootCfgOk cfg⌝ ∗ (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+      ⌜EtcdVerifyOff (GF := GF)⌝ ∗ srvTermPos γ.cl ∗ ⌜RestartTmp.kvPin γ ρo.rd.kv⌝ ∗
+      □ srvRaftLogInv ⟨γ, [], W64 0⟩ ∗ □ kvInv ⟨γ, [], W64 0⟩ ρo.rd.kv ∗ £ 8 ∗
+      S γd γf ∗ R.CodeW hG.goose_localGS γw γf ∗ W.sdAt γw γd γf ∗ memberReceipt R hG.goose_localGS γw γd ∗
+      Lk.B ∗ □ LkP ρo Lk ∗ □ (∀ γB : backend.BNames, Ir γB) }}
+    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #true))
+  {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
+      ⌜err ≠ GoInterface.nil⌝ ∨
+      (⌜err = GoInterface.nil⌝ ∗ R.CodeW hG.goose_localGS γw γf ∗
+        ∃ (gBoot : GName) (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal)
+          (Dn : backend.Data) (i : Fs.Ino) (r : Option Nat) (so : Option SnapC) (A : List EntryModel) (u : Bool)
+          (Hk : backend.Data → IProp GF),
+          bkl ↦ bk ∗ ⌜bk.beExist' = true ∧ bootBackendDataR γA Dn ∧ γA.m0.1 = Skel.metaIdx Dn⌝ ∗
+          snapOptCC bk.snapshot' (DFrac.own 1) so ∗ ⌜recoveredSnapShape so⌝ ∗
+          □ (W.newestR γw (snapPairOf (so.map SnapC.model)) ∨ W.tornR γw) ∗
+          ⌜uint.nat (snapPairOf (so.map SnapC.model)).1 ≤ uint.nat (Skel.metaIdx Dn)⌝ ∗
+          backend.wbTok d.γB ∗
+          bootBackendRowsRXQS cfg bk gBoot (TMs r) γA q cil d γ.cl
+            (∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J) (Lk := Lk)
+            (rd := rd) ∗
+          bootBackendNewInQTM (TMs r) N γA d Dn (some i) (Ir := Ir) (Pr := Pr ρo γA) (Hk := Hk) ∗
+          ⌜HkOk ρo γA d.P Hk⌝ ∗
+          □ RestartTmp.dbCert γ r Dn ∗ (□ ∀ j, ⌜r = some j⌝ → R.WLb hG.goose_localGS γf j ∨ ImgR.NRB R hG.goose_localGS γf) ∗
+          □ R.SD hG.goose_localGS γd γf (uint.nat (Skel.metaIdx Dn)) ∗
+          bootMetaAtRT0Q γA d.γB d.P d.be bk.be' ∗
+          ⌜uint.nat (Skel.metaIdx Dn) = A.length ∧
+            imageRestAtOn ρo.rd.kv γ.boot (Skel.metaIdx Dn) A A Dn ∧ imageStOk (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) ∧
+            claimNum (backend.dget Dn go_etcd_io.etcd.server.v3.storage.schema.metaName
+              go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes) = kvClaim ρo.rd.kv A ∧
+            (∀ f, ((restModelAt (W64 0) γ.boot (min (uint.nat (Skel.metaIdx Dn)) γ.boot.length) A).mem.lookup f).map
+                apply.MemberM.peerURLs =
+              ((memBoot (γ.boot.take (min (uint.nat (Skel.metaIdx Dn)) γ.boot.length))).lookup f).map
+                apply.MemberM.peerURLs) ∧
+            membership.allVoters (restModelAt (W64 0) γ.boot (min (uint.nat (Skel.metaIdx Dn)) γ.boot.length) A).mem ∧
+            clusterVerLogOk A ∧
+            membership.clusterImageOk (restModel (W64 0) γ.boot A).bk
+              (restModelAt (W64 0) γ.boot (min (uint.nat (Skel.metaIdx Dn)) γ.boot.length) A).mem ∧
+            (∀ f, ((restModel (W64 0) γ.boot A).mem.lookup f).map apply.MemberM.peerURLs =
+              ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs)⌝ ∗
+          srvRLogLb ⟨γ, [], W64 0⟩ A ∗ mvcc.api.mvccImage Dn (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
+          (⌜Skel.metaIdx Dn = W64 0⌝ ∨ srvCIPair γ.cl (Skel.metaIdx Dn) (metaTermOf Dn)) ∗
+          (∃ mb : Membership, confAt γ.cl (uint.nat (Skel.metaIdx Dn)) mb ∗ confRowW γ.cl (Skel.metaIdx Dn) Dn mb) ∗
+          QdAt γA γd γf d.γB i Dn) }}
+
+/-- **Restart walk hypotheses at saved-CI (`ciSaved gBoot`), `bootSeal`, and provenance-indexed `TMs`**
+(exact additive twin of `RestartHypsPrQ` using `dataR.bootstrapBackend.specPrQTM`). -/
+structure RestartHypsPrQTM [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+    (R : ImgR GF) (W : RestartWI GF) (DM : RestartDM GF)
+    (WOc : GName → bootstrappedWAL → Robust.WalAbs → RaftState → IProp GF) (CU : Robust.WalAbs → w64 → Prop)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64) (rd : Bool) (q : Qp)
+    (TMs : Option Nat → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (Pr : ReqNames → ApplyNames → GMap GoString backend.BktData → IProp GF)
+    (LkP : ReqNames → TLink GF → IProp GF)
+    (HkOk : ReqNames → ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop := fun _ _ _ _ => True)
+    (QdAt : ApplyNames → GName → GName → backend.BNames → Fs.Ino → backend.Data → IProp GF :=
+      fun _ => DM.Qd) : Prop where
+  wExist : walR.Exist.spec R cfg
+  wUnsaved : walR.Unsaved.spec R cfg
+  wDirW : walR.dirW.spec R cfg
+  wOpen : walR.open.spec R W cfg
+  wToC : walR.toC.law R W WOc γ.cl cfg id
+  wRows : walR.rows.law W WOc CU cfg id γ.cl
+  dDirs : ∃ (M S : GName → GName → IProp GF),
+    dataR.touchDir.spec R cfg M ∧ dataR.bootstrapSnapshot.spec cfg M S ∧
+      dataR.bootstrapBackend.specPrQTM R W DM cfg γ S rd q TMs Pr LkP HkOk QdAt
+  dProbe : ∀ γA, dataR.memberWritable.spec { DM with Qd := QdAt γA } cfg
+  dSnapDir : ∀ (γA : ApplyNames) (γd γf : GName) (γB : backend.BNames) (i : Fs.Ino) (D : backend.Data),
+    QdAt γA γd γf γB i D ⊢ QdAt γA γd γf γB i D ∗
+      ∃ γs : GName, ⌜γ.snapLoc id = some γs⌝ ∗
+        snapDirInvH (config.snapDirOf cfg.DataDir') γs (srvImageM γ) (DM.Rm γd γf)
 
 end realW68
 

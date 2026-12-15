@@ -622,14 +622,16 @@ batch lock's client resource at the apply thread's names `γA` (`batchLockInv γ
 keepfix (c): at the server's cluster `cl`, the resource `srvBeHooked` names; until then `metaTM d.γB d.P`),
 what `NewServer` and the snapshot walk open it with. `Cleanup`'s `backend.Close` gives the stopped
 lock's view at them (`bStopView`), which the apply thread's halves observe (the stop image). -/
-def srvStopChans (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) : IProp GF :=
+def srvStopChans (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal)
+    -- (D1b, 2026-12-14; ledger) the batch-lock data family, at `True`/`True` (default `metaTMR cl`)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ cl) : IProp GF :=
   -- (D11 (b) layer 2) the backend at its hooks' held resources (`newPostKM`'s), for the stop commit's request
-  iprop(backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P))
-      (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) iprop(True) d.be ∗
-    backend.isStopChans d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be)
+  iprop(backend.isBackendS d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
+      (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) iprop(True) d.be ∗
+    backend.isStopChans d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) d.be)
 
-instance srvStopChans_persistent (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) :
-    Persistent (srvStopChans (GF := GF) cl γA d) := by
+instance srvStopChans_persistent (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) (TMs : TMFam GF) :
+    Persistent (srvStopChans (GF := GF) cl γA d TMs) := by
   unfold srvStopChans; infer_instance
 
 /-- **The snapshot path's own resources at the current backend** (D22 J1b, 2026-10-31; spatial):
@@ -644,11 +646,13 @@ backend's `Close` goroutine takes them), the alarm store's field (until 2026-11-
 (2026-11-04, the restart plan's R2b-3d) the backend's file there. (Until strict M1, 2026-11-06,
 also the KV's closer, `srvKVCloserW`, for `store.Restore`: over the API, `Restore` takes mvcc's
 open token, the apply thread's `apply.cmpOwn`.) -/
-def srvSnapRes (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) : IProp GF :=
+def srvSnapRes (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster)
+    -- (2026-12-14, ledger "Amendment D1 applyAll.specSnapM") the stop channels' batch-lock family (default `metaTMR cl`)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ cl) : IProp GF :=
   iprop(∃ (d : mvcc.KBReal) (al : Loc) (dd : GoString),
     ⌜E.BkTie = srvBkTie d⌝ ∗
     -- (2026-11-04, the restart plan's R2b-3d stage 3) at the server's own resources (`srvStopChans`)
-    srvStopChans cl γA d ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+    srvStopChans cl γA d TMs ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
     srvAlarmStoreAddr s ↦□ al ∗
     -- MERGE-TODO(close): `lean`'s `srvKVCloserW s E` was here (see above)
     srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPath d.γB.db (config.backendPathOf dd) ∗
@@ -672,10 +676,12 @@ raise stays below it (`applySnapshot(j)` at `j > g`, `snapshot`'s `Release(ai')`
 (`srvSnapRes`; until J8a-6, 2026-11-01, also the reader-slot stock for the installs'
 `AddPeer`s). `run`'s loop invariant holds it (`applyRes`), at the current backend's environment
 `E`; `applyAll` passes it through a batch. The transport's live state is `srvApRes`'s (J-T). -/
-def srvSnapOwn (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :
+def srvSnapOwn (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64)
+    -- (2026-12-14, ledger "Amendment D1 applyAll.specSnapM") the stop channels' batch-lock family (default `metaTMR cl`)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
     IProp GF :=
   iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
-    monoNatAuthOwn γm 1 c ∗ srvSnapRes s E γA γr.raft.raft.cl)
+    monoNatAuthOwn γm 1 c ∗ srvSnapRes s E γA γr.raft.raft.cl TMs)
 
 /-- The resources hold at any larger applied index. -/
 theorem srvSnapOwn_mono (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames)

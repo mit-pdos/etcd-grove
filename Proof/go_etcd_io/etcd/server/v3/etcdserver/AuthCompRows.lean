@@ -60,10 +60,11 @@ def kvRunM (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x : apply
 /-- **The apply thread's applier state** at `x` and the model's auth state `st` (`srvApplyKV`
 off, `srvApplyKVOn` on: `srvApplyKVM`'s, with the auth part the component's). -/
 def srvApplyKVC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (γA : ApplyNames) (lw : GName)
-    (x : apply.ApplyKV) (st : auth.AuthState) : IProp GF :=
-  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
-    srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗
-    srvBeOwn s E lw ∗ revAuth E x.log ∗ acRes C s E (srvApi.srvChan γA lw) ua st ∗
+    (x : apply.ApplyKV) (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw)
+    (Ch : apply.KChan GF := srvApi.srvChan γA lw) : IProp GF :=
+  iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E Ch ∗
+    srvApplyKVW E Ch ua x ∗
+    B ∗ revAuth E x.log ∗ acRes C s E Ch ua st ∗
     (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
       waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
     -- (the lease-expiry merge) the lessor's range deleter (`srvApplyKV`'s, `srvApplyKVOn`'s)
@@ -106,17 +107,26 @@ instance srvAtomicsC_persistent (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr :
 def isServerC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk ∗
-    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v (PrW := PrW)) ∗
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    -- (D1b, 2026-12-14; ledger) the batch-lock data family (`srvFieldsAtM`'s)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    -- (ledger "Amendment D1 held family, layer 2") the hook lock's held family (`srvBeHooked`'s; default the lock's)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : IProp GF :=
+  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk CIP ∗
+    srvLatePub ρ.lw γr E ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v (PrW := PrW) (HkS := HkS) (TMs := TMs) (TMh := TMh)) ∗
     srvAtomicsC C s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
     -- (no-mode N3 m5a) `isServerM`'s: auth on
     ⌜E.authMode.isOn = true⌝)
 
 instance isServerC_persistent (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF) (PrW : GMap GoString backend.BktData → IProp GF) :
-    Persistent (isServerC C s γ ci TM E ρ γr Lk PrW) := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF) (PrW : GMap GoString backend.BktData → IProp GF)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
+    [∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] (TMs : TMFam GF) (TMh : ApplyNames → TMFam GF) :
+    Persistent (isServerC C s γ ci TM E ρ γr Lk PrW CIP HkS TMs TMh) := by
   unfold isServerC; infer_instance
 
 /-- **The apply thread's resources when `start` begins** (`applyBuilt` off, `applyBuiltOn` on,
@@ -169,7 +179,10 @@ snapshot path's `srvSnapOwn`). A first start's `applyBuiltC` is its instance `A�
 def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV)
     (A₀ : List EntryModel) (ai : w64) (rt₀ : w64) (lw : GName)
-    (qo : Option Qp := none) : IProp GF :=
+    (qo : Option Qp := none)
+    -- (ledger "Amendment D1 start at the families") the applier's channel and backend row
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn) : IProp GF :=
   iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool) (g₀ : w64) (sa₀ : auth.AuthState),
     applyThreadOpt γ qo st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
@@ -177,9 +190,9 @@ def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     -- I-L. Keep the exact term of the restored HardState until run starts.
     ciRaftTerm γ.ci rt₀ ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-    mvcc.api.mvccReaders E.γ 1 ∗ srvBeOwn s E lw ∗
-    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E (srvApi.srvChan γ lw) ua sa₀ ∗
-      apply.applierFor ua E (srvApi.srvChan γ lw) ∗ srvApplyKVW E (srvApi.srvChan γ lw) ua x₀) ∗
+    mvcc.api.mvccReaders E.γ 1 ∗ be s E lw ∗
+    (∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ acRes C s E (Chan γ lw) ua sa₀ ∗
+      apply.applierFor ua E (Chan γ lw) ∗ srvApplyKVW E (Chan γ lw) ua x₀) ∗
     revAuth E x₀.log ∗
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗
@@ -462,12 +475,12 @@ theorem kvRunM_nil_on (γr : ReadNames) (ai₀ c₀ : w64) (x : apply.ApplyKV) :
     · ipureintro; exact h
 
 theorem srvApplyKVM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) :
-    srvApplyKVM (GF := GF) s E γw γA lw x st ⊣⊢ srvApplyKVC C s E γw γA lw x st := by
-  refine (srvApplyKVM_open s E γw x st).trans ?_
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVM (GF := GF) s E γw γA lw x st B Ch ⊣⊢ srvApplyKVC C s E γw γA lw x st B Ch := by
+  refine (srvApplyKVM_open s E γw x st B Ch).trans ?_
   unfold srvApplyKVC
   exact exists_congr fun ua => sep_congr .rfl <| sep_congr .rfl <| sep_congr .rfl <| sep_congr .rfl <|
-    sep_congr .rfl <| sep_congr (acRes_any C s E ua st).symm .rfl
+    sep_congr .rfl <| sep_congr (acRes_any (Ch := Ch) C s E ua st).symm .rfl
 
 theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsU (GF := GF) s E γr ⊣⊢ srvKVInvsC C s E γr := by
@@ -514,8 +527,13 @@ theorem srvAtomicsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
 theorem isServerM_C (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ⊣⊢ isServerC C s γ ci TM E ρ γr Lk PrW := by
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ⊣⊢
+      isServerC C s γ ci TM E ρ γr Lk PrW CIP HkS TMs TMh := by
   unfold isServerM isServerC
   constructor
   · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb⟩
@@ -806,10 +824,11 @@ theorem readCompose_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
 /-- **The applier row lends its core and the component's part** (`srvApplyKV_core` off,
 `srvApplyKVOn_coreA` on). -/
 theorem srvApplyKVC_coreA (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) :
-    srvApplyKVC (GF := GF) C s E γw γA lw x st ⊢
-      ∃ ua, srvApplyKVCore s E γw γA lw x ua ∗ acRes C s E (srvApi.srvChan γA lw) ua st ∗
-        (srvApplyKVCore s E γw γA lw x ua -∗ acRes C s E (srvApi.srvChan γA lw) ua st -∗ srvApplyKVC C s E γw γA lw x st) := by
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVC (GF := GF) C s E γw γA lw x st B Ch ⊢
+      ∃ ua, srvApplyKVCore s E γw γA lw x ua B Ch ∗ acRes C s E Ch ua st ∗
+        (srvApplyKVCore s E γw γA lw x ua B Ch -∗ acRes C s E Ch ua st -∗
+          srvApplyKVC C s E γw γA lw x st B Ch) := by
   iintro H
   iunfold srvApplyKVC at H
   icases H with ⟨%ua, Hua, #Hap, Hkv, Hbo, Hra, Har, Hw, Hrd⟩
@@ -860,21 +879,25 @@ theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
     (x : apply.ApplyKV) (sa : auth.AuthState) (D : backend.Data) (hC : E.authMode = C.mode)
     (hlen : uint.Z ai = A.length) (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []])
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗
       ⌜∃ r, acImg C sa r ∧ ∀ n, acBkts C n → D.lookup n = r.lookup n⌝ ∗
-      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ∗
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ∗
       kvAppliedM γr.raft γr.kv A x sa ⊢
       |={⊤}=> kvAppliedM γr.raft γr.kv A x sa ∗
         □ (srvNet (GF := GF) γr.raft.raft).img ai D := by
   cases C with
   | off =>
     iintro ⟨-, -, #Hsrv, -⟩
-    iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hC, AuthC.mode, auth.AuthMode.isOn]) Lk PrW) $$ Hsrv
+    iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hC, AuthC.mode, auth.AuthMode.isOn]) Lk PrW CIP HkS TMs TMh) $$ Hsrv
   | on γa =>
     rw [kvAppliedM_true]
     iintro ⟨#Hmi, %hobs, #Hsrv, Hka⟩
-    iapply (merged_imageOn s γ ci TM E ρ γr γa ai A x sa D (by simpa [AuthC.mode] using hC) hlen h0 Lk PrW)
+    iapply (merged_imageOn s γ ci TM E ρ γr γa ai A x sa D (by simpa [AuthC.mode] using hC) hlen h0 Lk PrW CIP HkS TMs TMh)
     iframe Hmi Hsrv Hka
     ipureintro
     obtain ⟨r, hQ, hr⟩ := hobs
@@ -897,9 +920,13 @@ the KV names' lease mode the environment's. -/
 theorem isServerC_lm (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
-    isServerC (GF := GF) K s γ ci TM E ρ γr Lk PrW ⊢ ⌜ρ.rd = γr ∧ γr.kv.lm = E.lm⌝ := by
-  refine (isServerM_C (GF := GF) K s γ ci TM E ρ γr Lk PrW).2.trans ?_
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
+    isServerC (GF := GF) K s γ ci TM E ρ γr Lk PrW CIP HkS TMs TMh ⊢ ⌜ρ.rd = γr ∧ γr.kv.lm = E.lm⌝ := by
+  refine (isServerM_C (GF := GF) K s γ ci TM E ρ γr Lk PrW CIP HkS TMs TMh).2.trans ?_
   -- (auth-lease S3a) `srvKVInvs`'s lease-mode row (no-mode N3 m5a: in either component)
   iintro H
   iunfold isServerM at H

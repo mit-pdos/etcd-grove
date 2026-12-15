@@ -9,8 +9,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update. (2026-11-10: no baseline yet,
 # the build of record not up to date when the collection was added.)
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/(Link|Results)\.lean$
-axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
-axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 2973637138835603936
+axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 13405531986802281468
+axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 583854653928174310
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 14912861243348576816
 axiom Perennial.runtime.GOARCH_amd64 4149781558886266343
 axiom Perennial.runtime.GOOS_linux 3035051330998873930
@@ -33,6 +33,8 @@ axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom zap.Stack.wp_proof 17341584060487746617
+opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

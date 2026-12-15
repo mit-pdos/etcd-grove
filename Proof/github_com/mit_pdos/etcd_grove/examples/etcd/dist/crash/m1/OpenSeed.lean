@@ -218,6 +218,7 @@ theorem openSeed_at (c : DataNU) (γf γb : GName) (r : Option Nat) (IC : Data �
     isplitr
     · ipureintro; exact hLt
     iintro !> -
+    iapply cmtLastLawRLC_of_cmtLastLawR
     iexact Hlaw
   iunfold openSeedPr; iexact Hpr
 

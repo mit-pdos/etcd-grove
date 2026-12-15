@@ -21,7 +21,7 @@ These are the operations used by the snapshot walk and its new applier. -/
 structure SnapLink (γr : ReadNames) (γw : GName) (Lk : TLink GF) : Prop where
   move : ∀ γ : ApplyNames, lkMoveK γ Lk iprop(True)
   hook : ∀ (γ : ApplyNames) (s : ApplyState) (i : w64), s.pending = false →
-    lendHalf γw false ∗ consLk γ Lk s ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { s with k := i, pending := true })
+    lendRead γw false ∗ consLk γ Lk s ⊢ |==> (lendRead γw false ∗ consLk γ Lk { s with k := i, pending := true })
   mirror : ∀ (γ : ApplyNames) (nm : SrvLate) (s : ApplyState), s.pending = true →
     latePub γw nm ∗ consInv γ TRow.triv Lk ∗ ghostVar γ.st (1 : Qp).half s ⊢
       ghostVar γ.st (1 : Qp).half s ∗ ixLinkAt γr.raft.raft nm s ∗
@@ -31,12 +31,16 @@ structure SnapLink (γr : ReadNames) (γw : GName) (Lk : TLink GF) : Prop where
     uint.Z s'.p = uint.Z γr.raft.ai0 + A.length →
     lendHalf γw false ∗ unbumpWit γw ∗ lsOwn π ∗ srvRLogLb γr.raft A ∗ consLk γ Lk s ⊢
       |==> (unbumpWit γw ∗ consLk (γ.withPh π) Lk s' ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
-        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut γw nm (uint.nat s.p))
+        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut γw nm (uint.nat s.p) ∗
+        -- (2026-12-14, #92 7705547907) the OLD backend's claim slot, given back
+        lpSlotN γr.raft.raft nm γ.ph s)
   restore : ∀ (γ : ApplyNames) (nm : SrvLate) (n : Nat) (s : ApplyState)
     (A : List EntryModel) (pd : Option (List mvcc.Change)),
     n ≤ uint.nat s.p → ixLinkOk s (uint.Z nm.ai0 + A.length) → s.eff = s.p →
     lentOut γw nm n ∗ ghostVar nm.γs.st (1 : Qp).half.half.half (kvModel nm.γk A, pd) ∗
-      srvRLogLb (lateRN γr.raft.raft nm) A ∗ consLk γ Lk s ⊢ |==> (consLk γ Lk s ∗ lendHalf γw false)
+      srvRLogLb (lateRN γr.raft.raft nm) A ∗ consLk γ Lk s ∗
+      -- (2026-12-14) the incoming backend's claim slot
+      lpSlotN γr.raft.raft nm γ.ph s ⊢ |==> (consLk γ Lk s ∗ lendHalf γw false)
 
 /-- I-L. Plain servers already provide the swap and mirror operations. -/
 theorem snapLink_srvLink (γr : ReadNames) (γw : GName) :
@@ -56,7 +60,7 @@ abbrev SnapHook.spec : Prop :=
         (Lk : TLink GF) (γw : GName),
       lkMoveK γ Lk iprop(True) →
       (∀ (st : ApplyState) (i : w64), st.pending = false →
-        lendHalf γw false ∗ consLk γ Lk st ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { st with k := i, pending := true })) →
+        lendRead γw false ∗ consLk γ Lk st ⊢ |==> (lendRead γw false ∗ consLk γ Lk { st with k := i, pending := true })) →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
           isServerCI s γ ci cl TRow.triv Lk }}
         (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook")) (Val #()))

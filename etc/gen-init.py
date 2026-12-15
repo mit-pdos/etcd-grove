@@ -8,7 +8,9 @@ variables' initializers); an untranslated initializer (`X.init`, an axiom of the
 gets a trust-boundary axiom of the file: `opaqueInitsOk` (it runs), `errorsNewVarsInit` (it is
 `errors.New(msg)`) or `<X>_init` (what a fact reads of it); then its `func init()`s, `init.<k>` (as
 gc names them): a translated one is stepped into, an untranslated one (no `FuncUnfold`) gets the
-trust-boundary axiom `initFuncsOk` (it returns). The packages are the import closure
+trust-boundary axiom `initFuncsOk` (it returns), and a trusted one whose model is an `opaque` body
+(`opaque_initfn`, `opaque_initfn_cfg`, etcd-grove#94, 2026-12-15) gets a trust-boundary axiom about that body, with
+the theorem that a witness body satisfies it. The packages are the import closure
 of `ROOTS`, but Perennial's (with a `Link`), raft's (`Proof/go_etcd_io/raft/v3/Init.lean`), the
 B-tree's (`initialize.lean`) and `NOT_YET`; a package whose fact is not `True` or whose
 initializer runs translated code needs an entry in `SPECIAL` (the per-package doc, axioms, the
@@ -401,6 +403,28 @@ def newvars_cfg(cfg, names, cell=False, errorf={}):
     imps = cfg.setdefault('imports', [])
     imps += [m for m in NEWVAR_IMPORTS + (NEWVAR_CELL_IMPORTS if cell else []) +
              (['Proof.fmt.OutLemmas'] if errorf else []) if m not in imps]
+    return cfg
+
+
+def opaque_initfn_cfg(cfg, p, what, why, x='init.«0»'):
+    """(#94, 2026-12-15) The package config `cfg` of package `p` gets its trusted `init` function `x`
+    (goose `trusted`) whose `TrustedCode` model is the `opaque` body `x.impl`, instance-independent,
+    to which goose's `Assumptions` pin the function table (`FuncUnfold`): the trust-boundary axiom
+    `init_<k>_implOk` about that body (it returns) and its witness theorem. `what` is the Go code
+    (for the doc), `why` why it returns."""
+    k = x[len('init.«'):-1]
+    name = f'init_{k}_implOk'
+    tc = 'TrustedCode/' + p.replace('.«', '/').replace('».', '/').replace('.', '/') + '.lean'
+    cfg.setdefault('opaque_initfn', {})[x] = dict(
+        name=name,
+        doc=f'''/-- **The trust boundary: `{p}`'s `init` (`{x}`) returns.** Its body is the
+`opaque` `{x}.impl` (`{tc}`: {what}, untranslated), an uninterpreted constant the same in every
+semantics instance, to which the package's `Assumptions` pin the function table (`{x}_unfold`).
+{why} The axiom mentions no table entry, so no instance can refute it by binding `{x}` to another
+body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
+2026-12-15, etcd-grove#94); `{name}_witness` is its model. -/''',
+        witness='λ: <>, #()',
+        witness_proof=['wp_start', 'iapply HΦ', 'itrivial'])
     return cfg
 
 _ETCD_ERRMSGS = dict(ErrUnknownMethod="etcdserver: unknown method",
@@ -2823,7 +2847,10 @@ trust-boundary axiom `LeaseResponseChSize_init`), and the translated constants
 too: the three `errors.New` errors, the call options (grpc's `WaitForReady`, `MaxCallSendMsgSize`,
 `MaxCallRecvMsgSize`), `defaultCallOpts` (their slice) and `defaultBackoffJitterFraction` (until then
 `opaqueInitsOk` and the trust-boundary axioms `defaultCallOpts_init`,
-`defaultBackoffJitterFraction_init`).''',
+`defaultBackoffJitterFraction_init`). Its `init` function (`logger.go`: with `ETCD_CLIENT_DEBUG` set,
+`grpclog.SetLoggerV2` of a zap logger) is trusted, its model an `opaque` body, `init.«0».impl`
+(`TrustedCode/go_etcd_io/etcd/client/v3.lean`), which the trust-boundary axiom `init_0_implOk` says
+returns (etcd-grove#94, 2026-12-15; until then names-only, the trust-boundary axiom `initFuncsOk`).''',
     imports=['Proof.time.Unix', 'Proof.math.rand.Float64', 'Proof.go_etcd_io.etcd.client.v3.jitterUp',
              'Proof.go_etcd_io.etcd.client.v3.backoffLinearWithJitter'],
     alloc_types={'maxBackoff': 'w64', 'defaultOptions': 'Loc', 'zeroTime': '_root_.Perennial.time.Time', 'valCtxCh': 'GoChan',
@@ -3374,6 +3401,15 @@ _P['finish'] = ([f'ipersist S{t}' for t in _PB_SL] +
                  'repeat (first | (isplitl []; · (ipureintro; simp (config := {decide := true}) [go.arrayLiteralSize, EtcdGrove.sint_nat_ofNat64])) | (ipureintro; simp (config := {decide := true}) [go.arrayLiteralSize, EtcdGrove.sint_nat_ofNat64]))'])
 
 _C = SPECIAL['go_etcd_io.etcd.client.v3']
+# (#94, 2026-12-15) its `init` trusted, an `opaque` body pinned by goose's `Assumptions`: the axiom
+# about the body, with its witness (until then names-only, `initFuncsOk`)
+opaque_initfn_cfg(_C, 'go_etcd_io.etcd.client.v3',
+    'with `ETCD_CLIENT_DEBUG` set, `grpclog.SetLoggerV2` of a zap logger',
+    '''Go runs it at program start, and etcd starts, so it returns without panicking: without
+`ETCD_CLIENT_DEBUG` it does nothing; with it, `ClientLogLevel` falls back to `info` on an invalid level
+(`log.Print`), `CreateDefaultZapLogger` builds zap's JSON logger over `stderr` (no file opened, so no
+error), and `grpclog.SetLoggerV2` stores in `grpclog/internal`'s logger variables, write-only hook cells
+(`grpclogInternalInit`).''')
 # (prove-smallinits, 2026-11-20) the package's other variables translated (until then `opaqueInitsOk`
 # and the trust-boundary axioms `defaultCallOpts_init` and `defaultBackoffJitterFraction_init`): the
 # three `errors.New` errors, the call options (grpc's `WaitForReady`, `MaxCallSendMsgSize`,
@@ -4621,8 +4657,17 @@ SPECIAL[_GL]['doc'] = '''Its fact (`grpclogInit`, `cache/v3/Base.lean`; phase7-i
 `Component`, which package initializers call (`Spec/google_golang_org/grpc/grpclog/Component.lean`). Its
 initializer initializes its imports, allocates `cache` and runs its translated initializer, an empty map
 literal (prove-grpcext, 2026-11-20; until then the trust-boundary axiom `opaqueInitsOk`), and its
-untranslated `init` function (`SetLoggerV2(newLoggerV2())`), which the trust-boundary axiom
-`initFuncsOk` says returns.'''
+trusted `init` function (`SetLoggerV2(newLoggerV2())`), whose model is an `opaque` body,
+`init.«0».impl` (`TrustedCode/google_golang_org/grpc/grpclog.lean`), which the trust-boundary axiom
+`init_0_implOk` says returns (etcd-grove#94, 2026-12-15; until then the init was names-only and the
+axiom `initFuncsOk` was about the table entry `@! init.«0»`, which every semantics instance was free
+to bind).'''
+# (#94, 2026-12-15; prototyped on p2-opaqueimpl) the `init`'s body opaque and instance-independent,
+# pinned by goose's `Assumptions` (`init.«0»_unfold`), the axiom about the body, with its witness
+opaque_initfn_cfg(SPECIAL[_GL], _GL, '`SetLoggerV2(newLoggerV2())`',
+    '''Go runs it at program start, and etcd starts, so it returns without panicking (`newLoggerV2` reads three
+environment variables and builds a logger; `SetLoggerV2` stores it in `grpclog/internal`'s logger variables,
+write-only hook cells: `grpclogInternalInit`).''')
 SPECIAL[_GL]['imports'] = ['Proof.google_golang_org.grpc.internal.Hooks']
 SPECIAL[_GL]['finish'] = [
     'ipersist Hcache',
@@ -5371,9 +5416,11 @@ their translated initializers: `UnstructuredJSONScheme`, an empty struct literal
 # until then `opaqueInitsOk`)
 SPECIAL['k8s_io.apimachinery.pkg.apis.«meta».v1'] = dict(doc='''Its fact is `True`. Its initializer allocates
 `schemeBuilder` (no initializer: nil) and `localSchemeBuilder`, initializes its imports, runs
-`localSchemeBuilder`'s translated initializer (`&schemeBuilder`), its untranslated `init.0`
-(`register.go`: types registered into `scheme` through `reflect`), which the trust-boundary axiom
-`initFuncsOk` says returns, and its translated `init.1` (`zz_generated.conversion.go`;
+`localSchemeBuilder`'s translated initializer (`&schemeBuilder`), its trusted `init.0`
+(`register.go`: types registered into `scheme` through `reflect`), whose model is an `opaque` body,
+`init.«0».impl` (`TrustedCode/k8s_io/apimachinery/pkg/apis/meta/v1.lean`), which the trust-boundary
+axiom `init_0_implOk` says returns (etcd-grove#94, 2026-12-15; until then names-only, the
+trust-boundary axiom `initFuncsOk`), and its translated `init.1` (`zz_generated.conversion.go`;
 prove-metav1, 2026-11-27, until then `initFuncsOk`), which appends `RegisterConversions` to
 `schemeBuilder` (`runtime.SchemeBuilder.Register.wp_proof`). (`ParameterCodec`, until then
 `opaqueInitsOk`, is skipped: its goose config.)''',
@@ -5386,6 +5433,13 @@ prove-metav1, 2026-11-27, until then `initFuncsOk`), which appends `RegisterConv
                         'wp_apply (EtcdGrove.runtime.SchemeBuilder.Register.wp_proof (hG := hG) _ slice.nil [] _ _ _)'
                         ' $$ [HschemeBuilder Hn Hnc Hsl] as -',
                         '· iframe', '  isplitl [] <;> iassumption', 'try wp_auto']})
+# (#94, 2026-12-15) its `init.0` trusted, an `opaque` body pinned by goose's `Assumptions`: the axiom
+# about the body, with its witness (until then names-only, `initFuncsOk`)
+opaque_initfn_cfg(SPECIAL['k8s_io.apimachinery.pkg.apis.«meta».v1'], 'k8s_io.apimachinery.pkg.apis.«meta».v1',
+    '`register.go`\'s, types registered into `scheme`',
+    '''Go runs it at program start, and Kubernetes starts, so it returns without panicking: it registers fixed
+types and conversion functions into the fresh `scheme` (skipped: no Lean name, so no verified code reads
+it), the same registrations at every start.''')
 # (prove-k8s3, 2026-11-21) grpclog's `internal`, imported (types only) so that grpclog's `LoggerV2`
 # is its interface: its variables' initializers, translated.
 # (#81 D6, 2026-12-02) its fact: the logger variables `LoggerV2Impl` and `DepthLoggerV2Impl` as hook cells
@@ -6482,7 +6536,14 @@ def _gen(p, cfg=None):
     A('')
     A('open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode')
     A('')
-    if opq or opqf or newvars or custom or custom_initfn:
+    # (etcd-grove#94, 2026-12-15) a trusted `init` whose `TrustedCode` model is an `opaque`
+    # body `init.<k>.impl` (instance-independent): goose's `Assumptions` pin the table to it
+    # (`FuncUnfold`), the axiom `name` is about that body, and `name_witness` proves the same triple of
+    # the body `witness`, generically in the instance: reading the opaque as the witness is a model
+    opaque_initfn = cfg.get('opaque_initfn', {})
+    for x in opaque_initfn:
+        assert ('initfn', x) in items, (p, x, 'opaque_initfn: no FuncUnfold (not trusted?)')
+    if opq or opqf or newvars or custom or custom_initfn or opaque_initfn:
         A('section opaqueInits')
         A(f'namespace {p}')
         A('variable [GooseExts] [GooseSemantics] [GooseInterp]')
@@ -6541,6 +6602,19 @@ def _gen(p, cfg=None):
             A(f'axiom {c["name"]} :' + (f' {c["binder"]}' if 'binder' in c else ''))
             A(f'    {{{{ ({c.get("pre", "True")} : IProp GF) }}}} (App (Val (@! {x})) (Val #()))')
             A(f'    {{{{ RET #(); {c["post"]} }}}}')
+            A('')
+        for x, c in opaque_initfn.items():
+            A(c['doc'])
+            A(f'axiom {c["name"]} :')
+            A(f'    {{{{ (True : IProp GF) }}}} (App (Val {x}.impl) (Val #())) {{{{ RET #(); True }}}}')
+            A('')
+            A(f'/-- **`{c["name"]}` has a model.** The same triple, of the witness body `{c["witness"]}` in place')
+            A(f'of the `opaque` `{x}.impl`, holds in every instance: interpreting the opaque as the witness')
+            A('turns the axiom into this theorem. -/')
+            A(f'theorem {c["name"]}_witness :')
+            A(f'    {{{{ (True : IProp GF) }}}} (App (Val ({c["witness"]} : val)) (Val #())) {{{{ RET #(); True }}}} := by')
+            for l in c['witness_proof']:
+                A('  ' + l)
             A('')
         A(f'end {p}')
         A('end opaqueInits')
@@ -6708,6 +6782,10 @@ def _gen(p, cfg=None):
             A(f'  wp_call  -- {x}: its trusted initializer does nothing')
         elif kind == 'opaqueinitfn':
             A(f'  wp_apply (initFuncsOk {x} (by mem_tac))')
+        elif kind == 'initfn' and x in opaque_initfn:
+            A(f'  -- the trusted {x}: its `Assumptions` field unfolds it to its opaque body, of axiom `{opaque_initfn[x]["name"]}`')
+            A('  wp_func_call')
+            A(f'  wp_apply {opaque_initfn[x]["name"]}')
         elif kind == 'initfn' and x in cfg.get('initfn_apply', {}):
             # (dsv-retire-3, 2026-11-26) a translated `init` with a spec of its own (a loop: zerolog's
             # `internal/json`), applied instead of stepped into

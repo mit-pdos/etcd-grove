@@ -283,7 +283,7 @@ theorem apply.newApplierV3Corrupt.wp_proof
   · -- `Compaction`: the corrupt applier's (`ErrCorrupt`, nothing done)
     iunfold apply.cmpTriple
     imodintro
-    iintro %cr %rev %log %crev %Pre %Q %Post %info
+    iintro %loan %cr %rev %log %crev %Pre %Q %Post %info
     imodintro
     iintro %Φ' ⟨#Hcr, %Hadm, HCp, Htt, Hm, Hc⟩ HΦ'
     iunfold apply.compactionIs at Hcr
@@ -294,8 +294,15 @@ theorem apply.newApplierV3Corrupt.wp_proof
     iintro %resp %ch %trace %err ⟨%Hn, #He⟩
     iapply HΦ'
     iframe Htt
-    icases apply.mPre_split_chain _ _ _ _ _ _ _ _ $$ Hm with ⟨Hkv, Hres⟩
-    icases apply.mPreRest_reject _ _ _ _ _ $$ Hkv with ⟨Hkv, HPre⟩
+    iunfold apply.mPreCmp at Hm
+    icases Hm with ⟨Hw, Hll, Hrd, Hres, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
+    ihave Hkv : apply.kvOwn E log $$ [Hw Hll Hrd Hbk Htk Hhk Htie]
+    · iunfold apply.kvOwn
+      iframe Hw Hll Hrd
+      iunfold apply.kvBk; iexists B; iframe
+    ihave HPre : Pre $$ [Hcs]
+    · cases loan <;> isimp only [apply.cmpCS, srvApi.csContractA, Bool.true_eq_false, ↓reduceIte] at Hcs <;>
+        icases Hcs with ⟨Hpre,-⟩ <;> iexact Hpre
     iframe Hkv Hres
     isplitl [HPre]
     · iright; iframe HPre; ipureintro

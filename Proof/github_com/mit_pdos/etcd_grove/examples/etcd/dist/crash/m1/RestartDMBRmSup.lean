@@ -40,7 +40,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 every backend's names `γB` is the born store's run row at `γB`, whose removal facts include the generation's, whose local
 hook follows from the floor's lower bound and whose WAL bound gives the generation's (persistent, downward closed)
 `WLb`, the mode's removal supply holds. -/
-theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+theorem bornTicket_rmOptT (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
     [∀ j, Timeless (WLb j)] [∀ j, Persistent (WLb j)] (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j)) (Ld : SrvLent GF)
     (Px : IProp GF) [Persistent Px]
@@ -50,9 +50,11 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
       monoNatLbOwn (GF := GF) γf (uint.nat ai) ⊢ Ld.Own ai)
     (hCb : ∀ n, Ld.Cb n ⊢ WLb n)
     -- (I-W; WAL lead 82) the raise's positive-WAL witness is the mode's `Hn` (lead 80's `srvRmSup`)
-    (hHn : Ld.Hn ⊢ floorNz γf) :
+    (hHn : Ld.Hn ⊢ floorNz γf)
+    -- (ledger "Amendment D1 item 6") at any batch-lock family: the sync reads only the stop channels' tag
+    (TMf : Cluster → ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
-    SrvLent.rmOpt (GF := GF) (some Ld) := by
+    SrvLent.rmOptT (GF := GF) TMf (some Ld) := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
   intro s E γA cl a ai hle
   iunfold srvRmSup
@@ -78,14 +80,14 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
       iunfold cmtInvKc at Hci
       icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
       isimp only [runCapB]
-      iapply (srvKVSyncedAt_cap E ai d i cl γA r.2.2.2 gout hbk ⊤) $$ [$Hsync $Hst $Hg $Hsv]
+      iapply (srvKVSyncedAt_cap E ai d i cl γA r.2.2.2 gout hbk ⊤ (TMf cl)) $$ [$Hsync $Hst $Hg $Hsv]
     | some ρ =>
       isimp only [runWriterB] at Hrh
       icases Hrh with ⟨%P, %W, %Pk, %Pkh, %A, %Pr, %IC, %Hk, %gic, %gout, -, #Hci⟩
       iunfold cmtInvKcH at Hci
       icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
       isimp only [runCapB]
-      iapply (srvKVSyncedAt_live E ai d i cl γA ρ r.2.2.2 gout hbk ⊤) $$ [$Hsync $Hst $Hg $Hsv]
+      iapply (srvKVSyncedAt_live E ai d i cl γA ρ r.2.2.2 gout hbk ⊤ (TMf cl)) $$ [$Hsync $Hst $Hg $Hsv]
   have ha : uint.nat ai ≤ uint.nat a := by
     have := uint_nat_eq ai
     have := uint_nat_eq a
@@ -116,6 +118,23 @@ theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   have := uint_nat_eq j
   have := uint_nat_eq ai
   omega
+
+/-- `bornTicket_rmOptT` at the default batch-lock family (`SrvLent.rmOpt`, the statement before ledger "Amendment D1
+item 6"). -/
+theorem bornTicket_rmOpt (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF) (γd γf : GName) (WLb : Nat → IProp GF)
+    [∀ j, Timeless (WLb j)] [∀ j, Persistent (WLb j)] (hW : ∀ j k, j ≤ k → (WLb k ⊢ WLb j)) (Ld : SrvLent GF)
+    (Px : IProp GF) [Persistent Px]
+    (hTk : ∀ (γB : BNames) (i J : Ino) (a : w64), Ld.Tk γB i J a = iprop(bornActive c img eqD L γd γf WLb γB i a ∗ Px))
+    (hRm : ∀ j, rmTB (GF := GF) γf WLb j ⊢ Ld.Rm j)
+    (hOwn : ∀ ai : w64, letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+      monoNatLbOwn (GF := GF) γf (uint.nat ai) ⊢ Ld.Own ai)
+    (hCb : ∀ n, Ld.Cb n ⊢ WLb n)
+    (hHn : Ld.Hn ⊢ floorNz γf) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩;
+    SrvLent.rmOpt (GF := GF) (some Ld) :=
+  letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
+  bornTicket_rmOptT c img eqD L γd γf WLb hW Ld Px hTk hRm hOwn hCb hHn (@metaTMR _ _ _ _ _)
 
 end rmOpt
 

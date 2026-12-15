@@ -30,6 +30,7 @@ public import Code.google_golang_org.grpc.peer
 public import Perennial.Code.math.rand
 public import Code.go_etcd_io.etcd.api.v3.mvccpb
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.client.v3
 
 @[expose] public section
 

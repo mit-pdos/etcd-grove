@@ -10,6 +10,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapTake
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvSnapSend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRmSup
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.HookAt
 
 @[expose] public section
 
@@ -60,7 +61,14 @@ The applier row is `spec`'s, `srvApplyKVCore` (E3p; merged onto lean 2026-10-27)
 abbrev EtcdServer.snapshot.spec
     (link : ReadNames → GName → TLink GF := fun γr lw => srvLink γr.raft.raft lw)
     (raw : ReadNames → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ => iprop(True))
-    (qo : Option Qp := none) : Prop :=
+    (qo : Option Qp := none)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    -- (I-L; D1b, 2026-12-14; ledger) the server's batch-lock data family (`isServerM`'s `TMs`)
+    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    -- (ledger "Amendment D1 held family, layer 2") the hook lock's held family (`isServerM`'s `TMh`; default the lock's)
+    (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (γw : GName) (b : GoInterface) (ep : Loc)
     (st : ApplyState) (ai at' : w64) (cs : Loc) (a t : w64) (x : apply.ApplyKV) (toDisk : Bool)
@@ -80,7 +88,8 @@ abbrev EtcdServer.snapshot.spec
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       -- (keepfix (c) step 1) the apply thread's mirror of the raft term field, given back (`ConsistentIndex`'s)
       ciRaftTerm γ.ci rt ∗
-      isServerM s γ ci TM E ρ γr (Lk := link γr ρ.lw) (PrW := raw γr γ.ph.ls) ∗ isServerApplyAll s γr ∗
+      isServerM s γ ci TM E ρ γr (Lk := link γr ρ.lw) (PrW := raw γr γ.ph.ls) (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMsc γr.raft.raft.cl) (TMh := TMsch γr.raft.raft.cl) ∗
+      isServerApplyAll s γr ∗
       srvSnapState s ep ms γs ai sl ∗ srvSnapFrozen γs (uint.nat ai) ∗ (letI := srvStor (GF := GF) γr.raft.raft; nodeAppliedLb γr.raft.raft.cl nk (uint.nat ai)) ∗
       srvSnapStor ms γs γr nk ai at' ∗ srvSnapDisk s γr ∗ appliedAtLeast γr ai ∗
       -- (restart S6a; d4-hSC lentstart) `Release`'s directory at the removal facts `Rm`, the facts below `ai`
@@ -92,7 +101,7 @@ abbrev EtcdServer.snapshot.spec
       (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗ ⌜kv = E.kv⌝) ∗ srvWTPool E γp ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
       applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗
-      srvApplyKVCore s E γw γ ρ.lw x ua ∗
+      srvApplyKVCore s E γw γ ρ.lw x ua (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) ∗
       -- (2026-10-31) the WAL open (the apply thread's share of it); (2026-11-03, R2b-1 stage 5) with
       -- its token, and the log handed at the WAL's `Save`s at least `ai` long (`raftAdvancedC`'s)
       rnWalTokA γn (srvRAddr s) q Own Cb Hn ∗ rnWalHanded γn (uint.nat ai) ∗
@@ -100,13 +109,14 @@ abbrev EtcdServer.snapshot.spec
       -- reader token of the store, the commit's too (`apply.applyTok`)
       apply.applyTok E ∗
       -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk`
-      ciLoadSup γr.raft.raft.cl γ st }}
+      -- (I-L; option (b) C1, 2026-12-14) the load row at the mirror (`ciLoadSupC`)
+      ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st rt }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"snapshot")) (Val #ep))
       (Val #toDisk))
   {{ RET #(); ciRaftTerm γ.ci rt ∗ Rt ∗ ∃ st' : ApplyState, srvSnapState s ep ms γs ai ai ∗ srvSnapFrozen γs (uint.nat ai) ∗
       epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at' ∗ epConfState ep cs ∗
-      applyThreadOpt γ qo st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVCore s E γw γ ρ.lw x ua ∗
-      rnWalTokA γn (srvRAddr s) q Own Cb Hn ∗ apply.applyTok E ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
+      applyThreadOpt γ qo st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvLgReader s ∗ srvApplyKVCore s E γw γ ρ.lw x ua (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) ∗
+      rnWalTokA γn (srvRAddr s) q Own Cb Hn ∗ apply.applyTok E ∗ ciLoadSupC (CIPc γr.raft.raft.cl γ.reg γ.dn) γr.raft.raft.cl γ st' rt ∗
       ⌜loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k⌝ }}
 
 end spec

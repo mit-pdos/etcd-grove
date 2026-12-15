@@ -58,12 +58,12 @@ theorem srvPr_write_ofQ {Rw : TRow GF} (q : Qp) (γ : ApplyNames) (L : TLink GF)
     iExactEq HB
     rfl
   iunfold restLinkAt at Hil
-  icases Hil with ⟨%e, %he, Hil⟩
+  icases Hil with ⟨%e, %he, #Hmeta, Hil⟩
   imod il_write γr k0 γ.ph.ls {s with eff := e} hp C hC v0 v1 hW hW' $$ [$Hlog $HC $Hpr $Hil] with ⟨Hpr, Hil, #Hlb⟩
   ihave Hil : restLinkAt γr k0 γ.ph.ls s $$ [Hil]
   · iunfold restLinkAt
     iexists e
-    iframe Hil
+    iframe Hil Hmeta
     ipureintro; exact he
   imod Hclose $$ [Hci Hr Hk Hs Hm Hw Htok Hfzt Hother Hil] with -
   · inext
@@ -100,17 +100,18 @@ theorem hookClose_writer_unchangedQ (k0 : Nat) (γil : GName) (q : Qp) (γ : App
       uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
     {c : apply.Chain} {rq : apply.IRRModel} {log : mvcc.Log} {lg : Bool} {T : List w64} {X : apply.Outcome → Prop}
     (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A)
-    (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) :
+    (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗
       (hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
         unbumpWit γw) -∗
       ∃ x : (srvApi.srvChan γ γw).X, (srvApi.srvChan (GF := GF) γ γw).I x ∗
         ((((srvApi.srvChan γ γw).I x ∗ ⌜apply.closeOk c rq log lg T X log⌝) ∨ ∃ pend,
           (srvApi.srvChan γ γw).O pend x ∗ ⌜apply.closeOk c rq log lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗
         batchLockInv γ TM ∗ (applyThreadQ γ q ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
-          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)) := by
+          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)) := by
   obtain ⟨-, hi, hlt, -, -⟩ := hpre
   have hk : uint.Z ({ st with k := m.index, pending := true } : ApplyState).k =
       uint.Z ({ st with k := m.index, pending := true } : ApplyState).p + 1 := by
@@ -130,23 +131,36 @@ theorem hookClose_writer_unchangedQ (k0 : Nat) (γil : GName) (q : Qp) (γ : App
   ihave Hfin : iprop(|={⊤}=> applyThreadQ γ q ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗ unbumpWit γw)
     $$ [Hc Hcu]
   · icases Hc with (⟨⟨Hst, -, Hu⟩, %Hok⟩ | ⟨%pend, ⟨Hst, Hw⟩, %Hok⟩)
-    · iapply (closeRestSameQ q γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
+    · iapply (closeRestSameQ q γ _ γr γw E k0 γil A m rfl hk hlen' hiI hcl) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
       ileft; iframe Hu; ipureintro; exact hid Hok
       iunfold applyThreadQ; iframe Hst Hcu
     icases Hw with (⟨%hpd, Hu⟩ | Hw)
     · subst hpd
       have Hok' : apply.closeOk c rq log lg T X log := by
         simpa only [mvcc.commitLog, ↓reduceIte] using Hok
-      iapply (closeRestSameQ q γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
+      iapply (closeRestSameQ q γ _ γr γw E k0 γil A m rfl hk hlen' hiI hcl) $$ Hinv Hp Hlb [Hu] [Hst Hcu]
       ileft; iframe Hu; ipureintro; exact hid Hok'
       iunfold applyThreadQ; iframe Hst Hcu
-    iapply (closeRestSameQ q γ _ γr γw E k0 γil A m rfl hk hlen' hiI) $$ Hinv Hp Hlb [Hw] [Hst Hcu]
+    iapply (closeRestSameQ q γ _ γr γw E k0 γil A m rfl hk hlen' hiI hcl) $$ Hinv Hp Hlb [Hw] [Hst Hcu]
     iright; iexact Hw
     iunfold applyThreadQ; iframe Hst Hcu
   imod Hfin with ⟨Hst, Htok, Hu⟩
   imodintro
   iframe Happ Hrtm Hbe Hl Hu Hst
   iunfold batchLockInv; iexists mm; iframe; iexact Hreg
+
+/-- A writer may keep stronger evidence than the general boot predicate.
+The write itself supplies the lower bound needed to restore that evidence. -/
+structure WriterPr (GF : BundledGFunctors) [HeapGS .hasLC GF] where
+  P : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF
+  forget : ∀ γr k0 ls v, P γr k0 ls v ⊢ srvPr γr k0 ls v
+  restore : ∀ γr k0 ls (A : List EntryModel) (m : EntryModel) v,
+    monoNatLbOwn ls (A ++ [m]).length ∗ srvPr γr k0 ls v ⊢ P γr k0 ls v
+
+def WriterPr.ordinary : WriterPr GF where
+  P := srvPr
+  forget _ _ _ _ := by iintro H; iexact H
+  restore _ _ _ _ _ _ := by iintro ⟨-, H⟩; iexact H
 
 /-- `writerEntry_close` at any fraction `q`. -/
 theorem writerEntry_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
@@ -163,17 +177,18 @@ theorem writerEntry_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF)
     (hbk : bk = (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))).bk)
     (hbk' : ∀ n, membership.clusterBkts n → bk'.lookup n =
-      (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).bk.lookup n) :
+      (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).bk.lookup n)
+    (W : WriterPr GF := .ordinary) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ∗
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
       iprop(applyThreadQ γ q ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-        applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
+        applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
-      (srvPr γr k0 γ.ph.ls) membership.clusterBkts bk bk' := by
+      (W.P γr k0 γ.ph.ls) membership.clusterBkts bk bk' := by
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
   iunfold backend.rbCloseS
   iintro %v0 %v1 %h0 %h1 %hoff ⟨Hhd, Hst, Happ, Hrtm, Hbe, Hl, Hu, Ha, Hr⟩ Hpr Hv
@@ -190,11 +205,14 @@ theorem writerEntry_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF)
     iunfold srvLatePub at Hb
     icases Hb with ⟨%nm, #Hb, -⟩
     iapply srvLink_B_pub γr.raft.raft γw nm $$ [$Hb $HB]
+  ihave Hpr := W.forget γr k0 γ.ph.ls v0 $$ Hpr
   imod (srvPr_write_ofQ (Rw := TRow.triv) q γ (srvLink γr.raft.raft γw) γr k0 γil _ hB
     { st with k := m.index, pending := true }
     rfl (A ++ [m]) hc v0 v1 (fun h => hw (.inl (by rw [List.dropLast_concat] at h; exact h)))
     (fun h => hw (.inr h))) $$ [$Hinv $Hp $Hlog $Hlb $Hst $Hpr] with ⟨Hst, Hpr, %hk, #Hn, -⟩
-  imod (closeId_writerQ q γ { st with k := m.index, pending := true } γr γw E k0 γil A m rfl hk hlen.symm hid)
+  ihave Hpr := W.restore γr k0 γ.ph.ls A m v1 $$ [$Hn $Hpr]
+  imod (closeId_writerQ q γ { st with k := m.index, pending := true } γr γw E k0 γil A m rfl hk hlen.symm hid
+    (by rw [kvClaim_snoc, (claimStep_of_noop (Or.inr ht)).1]))
     $$ Hinv Hp Hlb Hn Hu Hst with ⟨Hst, Htok, Hu⟩
   iunfold hookDone at Hhd
   icases Hhd with ⟨%mm, Hmt, HTM, #Hreg⟩
@@ -215,17 +233,18 @@ theorem writerCluster_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp G
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq)
     (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
-    (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64) :
+    (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64)
+    (W : WriterPr GF := .ordinary) :
     let rs := apply.restLeasesWith f ids
       (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ∗
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       iprop(applyThreadQ γ q ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-        applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
-      (srvPr γr k0 γ.ph.ls) membership.clusterBkts rs.bk (apply.restAfter rq true rs).bk := by
+        applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
+      (W.P γr k0 γ.ph.ls) membership.clusterBkts rs.bk (apply.restAfter rq true rs).bk := by
   intro rs
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
   iunfold backend.rbCloseS
@@ -252,6 +271,8 @@ theorem writerCluster_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp G
     unfold rs
     rw [apply.restLeasesWith_comm _ (apply.restAfter_restGrantT rq true),
       restLeasesWith_lookup_other _ _ _ _ hne]
+  have hclC : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A :=
+    kvClaim_snoc_nonLP γr.kv A m (fun rq' hd' => by rw [hdec] at hd'; cases hd'; rcases hk with h | h <;> rw [h] <;> decide)
   have hw := restImg_cluster_step γr k0 A m rq ht hd hdec hk v0 v1 hnew hoff hn
   have hi : uint.Z m.index = uint.Z st.p + 1 := by
     have h1 := hpre.2.1; have h2 := hpre.2.2.1; rw [h1] at h2 ⊢; word
@@ -262,11 +283,13 @@ theorem writerCluster_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp G
     iunfold srvLatePub at Hb
     icases Hb with ⟨%nm, #Hb, -⟩
     iapply srvLink_B_pub γr.raft.raft γw nm $$ [$Hb $HB]
+  ihave Hpr := W.forget γr k0 γ.ph.ls v0 $$ Hpr
   imod (srvPr_write_ofQ (Rw := TRow.triv) q γ (srvLink γr.raft.raft γw) γr k0 γil _ hB
     { st with k := m.index, pending := true }
     rfl (A ++ [m]) hc v0 v1 (fun h => hw (.inl (by rw [List.dropLast_concat] at h; exact h)))
     (fun h => hw (.inr h))) $$ [$Hinv $Hp $Hlog $Hlb $Hst $Hpr] with ⟨Hst, Hpr, %hk, #Hn, -⟩
-  imod (closeId_writerQ q γ { st with k := m.index, pending := true } γr γw E k0 γil A m rfl hk hlen.symm hid)
+  ihave Hpr := W.restore γr k0 γ.ph.ls A m v1 $$ [$Hn $Hpr]
+  imod (closeId_writerQ q γ { st with k := m.index, pending := true } γr γw E k0 γil A m rfl hk hlen.symm hid hclC)
     $$ Hinv Hp Hlb Hn Hu Hst with ⟨Hst, Htok, Hu⟩
   iunfold hookDone at Hhd
   icases Hhd with ⟨%mm, Hmt, HTM, #Hreg⟩
@@ -300,19 +323,20 @@ theorem hookClose_writer_unchangedOpt (k0 : Nat) (γil : GName) (qo : Option Qp)
       uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
     {c : apply.Chain} {rq : apply.IRRModel} {log : mvcc.Log} {lg : Bool} {T : List w64} {X : apply.Outcome → Prop}
     (hiI : ilModel γr k0 (A ++ [m]) = ilModel γr k0 A)
-    (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) :
+    (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗
       (hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
         unbumpWit γw) -∗
       ∃ x : (srvApi.srvChan γ γw).X, (srvApi.srvChan (GF := GF) γ γw).I x ∗
         ((((srvApi.srvChan γ γw).I x ∗ ⌜apply.closeOk c rq log lg T X log⌝) ∨ ∃ pend,
           (srvApi.srvChan γ γw).O pend x ∗ ⌜apply.closeOk c rq log lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗
         batchLockInv γ TM ∗ (applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
-          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)) := by
+          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)) := by
   simp only [applyThreadOpt_eq_Q]
-  exact hookClose_writer_unchangedQ k0 γil (qo.getD (1 : Qp).half) γ TM γr γw E A m st ci b rt hlen hpre hiI hid
+  exact hookClose_writer_unchangedQ k0 γil (qo.getD (1 : Qp).half) γ TM γr γw E A m st ci b rt hlen hpre hiI hid hcl
 
 /-- `writerEntry_close` at `applyThreadOpt γ qo` (`writerEntry_closeQ` at `qo.getD (1/2)`). -/
 theorem writerEntry_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
@@ -329,19 +353,20 @@ theorem writerEntry_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI →
     (hbk : bk = (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))).bk)
     (hbk' : ∀ n, membership.clusterBkts n → bk'.lookup n =
-      (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).bk.lookup n) :
+      (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ (A ++ [m]))).bk.lookup n)
+    (W : WriterPr GF := .ordinary) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ∗
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-        applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw ∗
+        applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
         srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
-      (srvPr γr k0 γ.ph.ls) membership.clusterBkts bk bk' := by
+      (W.P γr k0 γ.ph.ls) membership.clusterBkts bk bk' := by
   simp only [applyThreadOpt_eq_Q]
-  exact writerEntry_closeQ (qo.getD (1 : Qp).half) γ TM γr γw E k0 γil A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk'
+  exact writerEntry_closeQ (qo.getD (1 : Qp).half) γ TM γr γw E k0 γil A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' W
 
 /-- `writerCluster_close` at `applyThreadOpt γ qo` (`writerCluster_closeQ` at `qo.getD (1/2)`). -/
 theorem writerCluster_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
@@ -353,18 +378,19 @@ theorem writerCluster_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI �
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq)
     (hk : apply.dispatchKind rq = .clusterVersionSet ∨ apply.dispatchKind rq = .clusterMemberAttrSet)
-    (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64) :
+    (hv : uint.Z γr.kv.c0 < uint.Z m.index) (d : mvcc.KBReal) (f : w64 → w64) (ids : List w64)
+    (W : WriterPr GF := .ordinary) :
     let rs := apply.restLeasesWith f ids
       (restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A))
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γil)) ∗
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
-        applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)
-      (srvPr γr k0 γ.ph.ls) membership.clusterBkts rs.bk (apply.restAfter rq true rs).bk := by
+        applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
+      (W.P γr k0 γ.ph.ls) membership.clusterBkts rs.bk (apply.restAfter rq true rs).bk := by
   simp only [applyThreadOpt_eq_Q]
-  exact writerCluster_closeQ (qo.getD (1 : Qp).half) γ TM γr γw E k0 γil A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids
+  exact writerCluster_closeQ (qo.getD (1 : Qp).half) γ TM γr γw E k0 γil A m st ci b rt hlen hpre rq ht hd hdec hk hv d f ids W
 
 end Perennial.EtcdGrove.etcd_dist.Skel

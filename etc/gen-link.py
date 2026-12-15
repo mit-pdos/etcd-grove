@@ -726,6 +726,7 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  # the reader tokens, 2026-11-06); (#81 F1, 2026-12-05) `dispatch`'s size law
                  # (`=apply.warnLend_law_holds`)
                  "--apply": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults",
+                             "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChanResults",
                              "Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLendLinked"],
                  # Perennial's `time` and `sync/atomic` results minibolt's proofs take as terms (`=` callees)
                  "--bboltfs": ["Perennial.Proof.time.Link", "Perennial.Proof.sync.atomic.Link",
@@ -1479,6 +1480,16 @@ variable [sem : go.Semantics]
     def hyp(fn):
         return "h_" + fn.replace("+", "_")
 
+    # the extensions the imported results need (`etc/link_exts.py`)
+    sys.dont_write_bytecode = True  # no etc/__pycache__
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import link_exts  # noqa: E402
+    import proof_roots  # noqa: E402
+
+    # Compaction is linked at every loan flag for the backend constructor.
+    # Keep the ordinary wp_Compaction result for callers using the default spec.
+    compact = "applierV3backend__Compaction" if sys.argv[1] == "--apply" else None
+
     def arg(fn, c):
         if c.startswith("="):
             # a term given as is (`=http.respWrite_ok`): a boundary statement's axiom, or another
@@ -1504,6 +1515,8 @@ variable [sem : go.Semantics]
         # calling `wp_evalCmp`; `bootstrappedRaft.wp_newRaftNode` calling `wp_newRaftNode`,
         # 2026-10-16) would resolve to the theorem itself: qualify it
         r = result(c)
+        if fn == "newApplierV3Backend" and c == compact:
+            return f"(fun loan => {r}At loan)"
         if c in ext_ref:
             return ext_ref[c]
         if "." in result(fn) and r == result(fn).split(".")[-1]:
@@ -1582,7 +1595,20 @@ variable [sem : go.Semantics]
             allg += " " + ANT_STOR_BINDER
         allg += "".join(" " + premise_binder(p) for p in SEM_PREMISES
                         if p in premises[fn] and premise_binder(p) not in em)
-        return (f"theorem {result(fn)}{allg} :\n    {specref(fn)}.spec{sfx(fn)} (GF := GF) (hG := hG) :=\n"
+        extra = ""
+        if fn == compact:
+            # Put the explicit loan before the clock instances, as in wp_proof.
+            name = result(fn)
+            ref = specref(fn)
+            # Wrap the argument list before the first law, preserving proof argument order.
+            split = next(i for i, c in enumerate(callees[fn]) if c.startswith("="))
+            calls = " ".join(arg(fn, c) for c in callees[fn][:split])
+            laws = " ".join(arg(fn, c) for c in callees[fn][split:])
+            extra = (f"theorem {name}At (loan : Bool) {link_exts.BINDERS['clockExt']}{allg} :\n"
+                     f"    {ref}.specAt (GF := GF) (hG := hG) loan :=\n"
+                     f"  {ref}.wp_proof loan {calls}\n    {laws}\n\n")
+            body = f"{name}At false"
+        return (f"{extra}theorem {result(fn)}{allg} :\n    {specref(fn)}.spec{sfx(fn)} (GF := GF) (hG := hG) :=\n"
                 f"  {body}\n")
 
     # an `=` callee declared in one of the mode's extra imports under the cache's assumptions (a
@@ -1772,10 +1798,5 @@ variable [sem : go.Semantics]
                     if per_fn else "") + emit_cache(fn) for fn in later)
         out.append("end links_pending\n")
     out.append((f"end {nsd}\n" if nsd else "") + "end EtcdGrove\nend Perennial")
-    # the extensions the imported results need (`etc/link_exts.py`)
-    sys.dont_write_bytecode = True  # no etc/__pycache__
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import link_exts  # noqa: E402
-    import proof_roots  # noqa: E402
     print(link_exts.add_ext_binders("\n".join(out), root, proof_roots.PERENNIAL))
     sys.exit(0)

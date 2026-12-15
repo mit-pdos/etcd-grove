@@ -128,6 +128,7 @@ public import Proof.go_uber_org.zap.String
 public import Proof.go_uber_org.zap.Stringer
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChanResults
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLendLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Link
@@ -489,13 +490,18 @@ theorem traceutil.wp_EnsureTrace [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     EtcdGrove.traceutil.EnsureTrace.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue
 
+theorem applierV3backend.wp_CompactionAt (loan : Bool) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    EtcdGrove.apply.applierV3backend.Compaction.specAt (GF := GF) (hG := hG) loan :=
+  EtcdGrove.apply.applierV3backend.Compaction.wp_proof loan context.wp_TODO traceutil.wp_EnsureTrace
+    mvcc.api.mvccApi_compactLoan_law_holds mvcc.api.mvccApi_shapes_law
+
 theorem applierV3backend.wp_Compaction [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.Compaction.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.applierV3backend.Compaction.wp_proof context.wp_TODO traceutil.wp_EnsureTrace mvcc.api.mvccApi_shapes_law
+  applierV3backend.wp_CompactionAt false
 
 theorem wp_newApplierV3Backend [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.newApplierV3Backend.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.newApplierV3Backend.wp_proof applierV3backend.wp_Apply applierV3backend.wp_Put applierV3backend.wp_DeleteRange applierV3backend.wp_Range applierV3backend.wp_Txn applierV3backend.wp_LeaseRevoke applierV3backend.wp_LeaseGrant applierV3backend.wp_LeaseCheckpoint applierV3backend.wp_Alarm applierV3backend.wp_Authenticate applierV3backend.wp_UserAdd applierV3backend.wp_UserDelete applierV3backend.wp_UserChangePassword applierV3backend.wp_UserGrantRole applierV3backend.wp_UserGet applierV3backend.wp_UserRevokeRole applierV3backend.wp_RoleAdd applierV3backend.wp_RoleGrantPermission applierV3backend.wp_RoleGet applierV3backend.wp_RoleRevokePermission applierV3backend.wp_RoleDelete applierV3backend.wp_UserList applierV3backend.wp_RoleList applierV3backend.wp_AuthEnable applierV3backend.wp_AuthDisable applierV3backend.wp_AuthStatus applierV3backend.wp_ClusterVersionSet applierV3backend.wp_ClusterMemberAttrSet applierV3backend.wp_DowngradeInfoSet applierV3backend.wp_Compaction
+  EtcdGrove.apply.newApplierV3Backend.wp_proof applierV3backend.wp_Apply applierV3backend.wp_Put applierV3backend.wp_DeleteRange applierV3backend.wp_Range applierV3backend.wp_Txn applierV3backend.wp_LeaseRevoke applierV3backend.wp_LeaseGrant applierV3backend.wp_LeaseCheckpoint applierV3backend.wp_Alarm applierV3backend.wp_Authenticate applierV3backend.wp_UserAdd applierV3backend.wp_UserDelete applierV3backend.wp_UserChangePassword applierV3backend.wp_UserGrantRole applierV3backend.wp_UserGet applierV3backend.wp_UserRevokeRole applierV3backend.wp_RoleAdd applierV3backend.wp_RoleGrantPermission applierV3backend.wp_RoleGet applierV3backend.wp_RoleRevokePermission applierV3backend.wp_RoleDelete applierV3backend.wp_UserList applierV3backend.wp_RoleList applierV3backend.wp_AuthEnable applierV3backend.wp_AuthDisable applierV3backend.wp_AuthStatus applierV3backend.wp_ClusterVersionSet applierV3backend.wp_ClusterMemberAttrSet applierV3backend.wp_DowngradeInfoSet (fun loan => applierV3backend.wp_CompactionAt loan)
 
 theorem storage.wp_NewBackendQuota :
     EtcdGrove.storage.NewBackendQuota.spec (GF := GF) (hG := hG) :=

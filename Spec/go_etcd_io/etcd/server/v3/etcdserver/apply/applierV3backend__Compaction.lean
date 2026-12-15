@@ -34,20 +34,24 @@ reader's token, the supply), then, on success, `KV.Range(context.TODO(), "compac
 instance of the chain's `Compaction` triple. (Strict M1, 2026-11-05: the draft's
 `applierV3backend.Compaction.specA`, with `1 ≤ rev` in `cmpAdmitRev`, decided by the coordinator.) (T10 step 2) Without the lock (`ErrCompacted`, `rev` at most `crev`)
 the compacted revision is unchanged. -/
-abbrev apply.applierV3backend.Compaction.spec : Prop :=
+abbrev apply.applierV3backend.Compaction.specAt (loan : Bool) : Prop :=
   ∀ (E : AEnv GF) (Ch : apply.KChan GF) (p cr : Loc) (rev : w64) (log : mvcc.Log) (crev : Int) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.backendIs E Ch p ∗ apply.compactionIs cr rev ∗ ⌜apply.cmpAdmitRev log rev⌝ ∗
       E.Cp (sint.Z rev) ∗ apply.applyTok E ∗
-      apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log
-        Pre Q Post apply.bkRd ∗ apply.cmpOwn E crev }}
+      apply.mPreCmp loan E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log
+        rev Pre Q Post ∗ apply.cmpOwnAt loan E crev }}
     (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"Compaction")) (Val #cr))
   {{ (resp : Loc) (ch : GoChan) (trace : Loc) (err : GoInterface),
       RET (PairV (PairV (PairV #resp #ch) #trace) #err);
       apply.applyTok E ∗ apply.kvOwn E log ∗ (Post ∨ (Pre ∗ ⌜apply.cmpRevAfter crev rev = crev⌝)) ∗
-      apply.cmpOwn E (apply.cmpRevAfter crev rev) ∗
+      apply.cmpOwnAt loan E (apply.cmpRevAfter crev rev) ∗
       apply.cmpAnswerIs .backend crev rev resp ch trace err ∗ apply.cmpChan crev rev ch }}
+
+/-- The ordinary chain holds the whole revision quarter. -/
+abbrev apply.applierV3backend.Compaction.spec : Prop :=
+  apply.applierV3backend.Compaction.specAt (GF := GF) false
 
 end spec
 

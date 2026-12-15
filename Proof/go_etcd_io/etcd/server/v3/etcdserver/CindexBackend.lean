@@ -45,6 +45,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.InvHooks
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Image
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPair
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CommitSaveAuL
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClaimNum
 
 @[expose] public section
 
@@ -79,20 +80,7 @@ def metaRaftTermOf (D : Data) : Option (w64 × w64) :=
   | some v => if v.length = 16 then some (beToU64 (v.take 8), beToU64 (v.drop 8)) else none
   | none => none
 
-/-- (claim tie step 4, ledger 2026-12-08; moved here from `ClaimKeyTie.lean` so that the batch lock's resource can
-name it) **The claim number of the claim key's stored bytes** (`UnsafeReadLeasePrimaryClaim`'s decoding): the first 8
-bytes big-endian of a 16-byte value, else `0` (no value, or not 16 bytes: `ok` false). -/
-def claimNum : Option GoString → w64
-  | some bs => if bs.length = 16 then beToU64 (bs.take 8) else W64 0
-  | none => W64 0
-
-/-- The claim `UnsafeUpdateLeasePrimaryClaim` writes decodes to its number. -/
-theorem claimNum_enc (n m : w64) : claimNum (some (u64Be n ++ u64Be m)) = n := by
-  have h1 : (u64Be n ++ u64Be m).length = 16 := by simp [u64Be_length]
-  have h2 : (u64Be n ++ u64Be m).take 8 = u64Be n := by
-    rw [List.take_append_of_le_length (by simp [u64Be_length])]
-    exact List.take_of_length_le (by simp [u64Be_length])
-  simp only [claimNum, h1, ↓reduceIte, h2, beToU64_u64Be]
+-- `claimNum`, `claimNum_enc`: `ClaimNum.lean` (2026-12-14).
 
 /-- bbolt's data holds the meta keys `m`. -/
 def metaIs (S : Data) (m : MetaCI) : Prop :=
@@ -210,12 +198,7 @@ theorem hkMetaIs_of_metaIs {P : BParams} (hP : ciKeys P) {S : Data} {m : MetaCI}
   simp only [hkData_lookup, ciKeys_hk hP (Or.inl rfl), ciKeys_hk hP (Or.inr rfl), ↓reduceIte]
   exact h
 
-/-- (claim tie step 4, ledger 2026-12-08) **The claim number the hook keys of `P` see in `S`**: `claimNum` of the
-lease-primary claim key's bytes when it is one of `P`'s hook keys (`KBReal.P`'s since A2a, `claimOfP_hk`), else `0`.
-Stated over `hkData` so that the batch lock's claim row follows the lock's data with no premise on `P`
-(`claimOfP_of_hkData`). -/
-def claimOfP (P : BParams) (S : Data) : w64 :=
-  claimNum ((hkData P S).lookup (schema.metaName, schema.leasePrimaryClaimKeyBytes))
+-- `claimOfP`: `ClaimNum.lean` (2026-12-14).
 
 theorem claimOfP_of_hkData {P : BParams} {S S' : Data} (h : hkData P S = hkData P S') :
     claimOfP P S' = claimOfP P S := by
@@ -279,17 +262,20 @@ def hookRun (P : BParams) (st0 st : BSess) (ui ut ur : Bool) : Prop :=
   sint.Z st.pend = sint.Z st0.pend + (if ui then 1 else 0) + (if ut then 1 else 0) +
     (if ur then 1 else 0) ∧
   st.ndel = st0.ndel ∧ st.tx = st0.tx ∧
-  (st.cnt = st0.cnt ∧ st.dl = st0.dl ∧ st.win = st0.win ∧ trkKept P st0 st)
+  (st.cnt = st0.cnt ∧ st.dl = st0.dl ∧ st.win = st0.win ∧ trkKept P st0 st) ∧
+  fkVals st.S = fkVals st0.S ∧
+  dget st.S schema.metaName schema.leasePrimaryClaimKeyBytes =
+    dget st0.S schema.metaName schema.leasePrimaryClaimKeyBytes
 
 theorem hookRun_refl (P : BParams) (st0 : BSess) :
     hookRun P st0 st0 false false false :=
-  ⟨rfl, rfl, rfl, rfl, fun _ _ _ _ => rfl, by simp, rfl, rfl, rfl, rfl, rfl,
-    fun _ _ _ _ => rfl, fun _ _ => rfl, rfl⟩
+  ⟨rfl, rfl, rfl, rfl, fun _ _ _ _ => rfl, by simp, rfl, rfl, ⟨rfl, rfl, rfl,
+    fun _ _ _ _ => rfl, fun _ _ => rfl, rfl⟩, rfl, rfl⟩
 
 /-- A run of the hook is a hook step (at most three puts). -/
 theorem hookStep_of_run {P : BParams} (hP : ciKeys P) {st0 st : BSess} {ui ut ur : Bool}
     (h : hookRun P st0 st ui ut ur) : hookStep P st0 st := by
-  obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc⟩ := h
+  obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc, -, -⟩ := h
   have h2 := hP.2.2.1
   refine ⟨hC, hR, hS, hB, hW, ?_, ?_, by rw [hn]; exact Int.le_refl _, htx, hc.1,
     by rw [hc.2.1], hc.2.2.1, hc.2.2.2⟩
@@ -303,10 +289,10 @@ theorem hookRun_put {P : BParams} (hPw : P.Wf) (hP : ciKeys P) {st0 st : BSess} 
       (kb = schema.raftTermKeyBytes ∧ ur = false)) :
     hookRun P st0 (st.put mvcc.metaBI kb vb false) (ui || decide (kb = schema.ciKeyBytes))
       (ut || decide (kb = schema.termKeyBytes)) (ur || decide (kb = schema.raftTermKeyBytes)) := by
-  obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc⟩ := h
+  obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc, hfk, hclm⟩ := h
   have hpz : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
-  refine ⟨hC, hR, ?_, ?_, ?_, ?_, hn, htx, hc.1, hc.2.1, hc.2.2.1,
-    trkKept_put_other hPw hP.1 hP.2.2.2.2.2.2.1 hc.2.2.2⟩
+  refine ⟨hC, hR, ?_, ?_, ?_, ?_, hn, htx, ⟨hc.1, hc.2.1, hc.2.2.1,
+    trkKept_put_other hPw hP.1 hP.2.2.2.2.2.2.1 hc.2.2.2⟩, ?_, ?_⟩
   · show sData P (st.S.insert mvcc.metaBI.name ((bktOf st.S mvcc.metaBI.name).insert kb vb)) = _
     rw [storage.sData_put_HB (n := mvcc.metaBI.name) hP.2.1]; exact hS
   · rw [rbData_put_other _ _ _ _ _ hP.2.2.2.2.2.2.1]; exact hB
@@ -327,6 +313,28 @@ theorem hookRun_put {P : BParams} (hPw : P.Wf) (hP : ciKeys P) {st0 st : BSess} 
     · cases ut <;> cases ur <;> simp [ci_ne_term, ci_ne_rt] <;> omega
     · cases ui <;> cases ur <;> simp [ci_ne_term.symm, term_ne_rt] <;> omega
     · cases ui <;> cases ut <;> simp [ci_ne_rt.symm, term_ne_rt.symm] <;> omega
+  · unfold fkVals at hfk ⊢
+    simp only [BSess.put]
+    rw [dget_put, dget_put]
+    rcases hk with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩
+    · have h1 : schema.ciKeyBytes ≠ go!"finishedCompactRev" := by decide
+      have h2 : schema.ciKeyBytes ≠ go!"scheduledCompactRev" := by decide
+      simp only [h1, h2, and_false, ↓reduceIte]; exact hfk
+    · have h1 : schema.termKeyBytes ≠ go!"finishedCompactRev" := by decide
+      have h2 : schema.termKeyBytes ≠ go!"scheduledCompactRev" := by decide
+      simp only [h1, h2, and_false, ↓reduceIte]; exact hfk
+    · have h1 : schema.raftTermKeyBytes ≠ go!"finishedCompactRev" := by decide
+      have h2 : schema.raftTermKeyBytes ≠ go!"scheduledCompactRev" := by decide
+      simp only [h1, h2, and_false, ↓reduceIte]; exact hfk
+  · simp only [BSess.put]
+    rw [dget_put]
+    rcases hk with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩
+    · have h1 : schema.ciKeyBytes ≠ schema.leasePrimaryClaimKeyBytes := by decide
+      simp only [h1, and_false, ↓reduceIte]; exact hclm
+    · have h1 : schema.termKeyBytes ≠ schema.leasePrimaryClaimKeyBytes := by decide
+      simp only [h1, and_false, ↓reduceIte]; exact hclm
+    · have h1 : schema.raftTermKeyBytes ≠ schema.leasePrimaryClaimKeyBytes := by decide
+      simp only [h1, and_false, ↓reduceIte]; exact hclm
 
 /-- The meta keys after a put of the index. -/
 theorem metaIs_put_ci {S : Data} {m : MetaCI} {x : w64} (h : metaIs S m) (hx : x ≠ W64 0) :
@@ -477,6 +485,44 @@ theorem metaTMR_agree (cl : Cluster) (π : ApplyPhys) (γ : BNames) {P : BParams
   iframe Hck Hr HIr
   ipureintro
   exact metaIs_of_hkData hP Heq Hm
+
+/-- (2026-12-14, #92 7696846918; ledger "The lease-primary claim write is generic in the batch lock's data family") The
+batch lock's data family: `metaTMR cl`'s shape (`π γB P Ir Q mm`), what `srvBeHooked`'s `TMs` ranges over. -/
+abbrev TMFam (GF : BundledGFunctors) : Type :=
+  ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF
+
+/-- (2026-12-14, #92 7696846918) **The claim write's law of a data family `TMs`**: under the batch lock at `st`, the
+row at `mm` opens to the hook keys' client half at `st.S`, `mm` its meta keys and the batch lock's half of the claim
+ghost at `st.S`, with a continuation that repacks the row at `mm` from the hook keys and the claim ghost at any `S1`
+with the same meta keys and raft-term key (`ApplyLeasePrimary`'s claim put). (codex-1 #92 7697480445) Under a
+persistent premise `□ R` (default `True`) that `srvBeHookedAny` carries: e.g. publication, before which a fresh
+startup's family keeps the claim key absent. -/
+def tmClaimLaw (TMs : TMFam GF) (R : IProp GF := iprop(True)) : Prop :=
+  ∀ (π : ApplyPhys) (γB : BNames) (P : BParams) (Ir : IProp GF) (Q : w64 → IProp GF), ciKeys P →
+  ∀ (b : Loc) (st : BSess) (mm : MetaCI),
+    iprop(□ R ∗ batchLocked (GF := GF) γB P b st ∗ TMs π γB P Ir Q mm) ⊢
+      iprop(batchLocked γB P b st ∗ hkOwn γB (hkData P st.S) ∗ ⌜metaIs st.S mm⌝ ∗ metaCk π P st.S ∗
+        (∀ S1 : Data, hkOwn γB (hkData P S1) -∗ ⌜metaIs S1 mm⌝ -∗
+          ⌜metaRaftTermOf S1 = metaRaftTermOf st.S⌝ -∗ metaCk π P S1 -∗ TMs π γB P Ir Q mm))
+
+/-- `metaTMR cl` (`srvBeHooked`'s default `TMs`) has the claim write's law (`metaTMR_agree`, `metaTMR_unfold`). -/
+theorem metaTMR_claimLaw (cl : Cluster) : tmClaimLaw (GF := GF) (@metaTMR _ _ _ _ _ cl) := by
+  intro π γB P Ir Q hP b st mm
+  iintro ⟨-, H⟩
+  icases metaTMR_agree cl π γB hP b st mm Ir Q $$ H with ⟨Hlk, Hhk, %Hmm, HLck, #Hrk, HIrQ⟩
+  iframe Hlk Hhk HLck
+  isplitr
+  · ipureintro; exact Hmm
+  iintro %S1 Hhk1 %Hm1 %Hr1 HLck1
+  rw [metaTMR_unfold]
+  isplitl [Hhk1 HLck1]
+  · iexists S1
+    iframe Hhk1 HLck1
+    isplitr
+    · ipureintro; exact Hm1
+    rw [Hr1]
+    iexact Hrk
+  · iexact HIrQ
 
 /-- (d6 step 4a) The default `Q`'s mover. -/
 theorem metaTMR_Q_true :
@@ -636,7 +682,7 @@ theorem hookTM_put_ci (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) 
   wp_apply (hPut γ P W Pk Pb b t st bk mvcc.metaBI key val schema.ciKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
       (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩))
-      (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1]; exact hpre.1) false false)
+      (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]
@@ -708,7 +754,7 @@ theorem hookTM_put_term (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
   wp_apply (hPut γ P W Pk Pb b t st bk mvcc.metaBI key val schema.termKeyBytes (u64Be x) hP.1
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
       (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun _ => ⟨x, Hx, rfl⟩))
-      (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1]; exact hpre.1) false false)
+      (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]
@@ -903,7 +949,7 @@ theorem hookTM_rtWriter (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF
       (by decide) (by decide) hpend hSB (fun h => absurd h (by decide))
       (fun _ => hP.2.2.2.2.2.2.2 _ _ (fun h => h.elim (fun h => (ci_ne_rt h.symm).elim)
         (fun h => (term_ne_rt h.symm).elim)))
-      (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1]; exact hpre.1) false false)
+      (fun _ _ => by rw [hr.2.2.2.2.2.2.2.2.1.1]; exact hpre.1) false false)
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval Hhk] as ⟨Hl, Hhk, -, -⟩
   · iframe #
     rw [fkPut_eq γ _ _ (by decide)]
@@ -1296,7 +1342,7 @@ theorem ci_hookFnSpec (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG :=
 theorem hookSaveStep_of_run {P : BParams} (hH : storage.hooksParams P) {st0 st : BSess}
     {ui ut ur : Bool} (h : hookRun P st0 st ui ut ur ∧ storage.saveAtZero st0 st) :
     storage.hookSaveStep P st0 st := by
-  obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc⟩ := h.1
+  obtain ⟨hC, hR, hS, hB, hW, hp, hn, htx, hc, -, -⟩ := h.1
   have h3 := hH.2.2.2.1
   refine ⟨hC, hR, hS, hB, hW, ?_, ?_, by rw [hn]; exact Int.le_refl _, htx, hc, h.2⟩
   · rw [hp]; split <;> split <;> split <;> omega
@@ -1412,11 +1458,16 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true)
     (Pb : GMap GoString BktData → IProp GF := fun _ => iprop(True))
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none)
+    -- (I-L; option (b), applyAll's callees, 2026-12-14) the index's pair predicate (default `srvCIP cl`; saved
+    -- restart: `ciSavedAt g cl`) and its projection to `srvCIP` (`ciSavedAt`'s first conjunct)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP cl)
+    (hCP : ∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
+      intros; iintro H; iexact H) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isBackend γ P W Pk b Pb ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
+      isBackend γ P W Pk b Pb ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (CIP γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       {{ batchLocked γ P b st ∗ batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q) ∗ applyThreadOpt γA qo s ∗
           ⌜hookPre P st⌝ }}
         (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeSave"))
@@ -1447,7 +1498,7 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
   imod applyRegd_of_threadOpt (Rw := Rw) γA qo s Lk $$ Hinv Hst with ⟨Hst, #Hrg⟩
   imod regd_mt_ge (Rw := Rw) γA mm.1 Lk $$ Hinv Hrg Hmt with ⟨Hmt, %Hge⟩
   iapply wp_fupd
-  iapply (hSave ci γA.ci (srvCIP cl γA.reg γA.dn) (btIface t) (hookTM γ P b st γi γt γr) (token γi) (token γt)
+  iapply (hSave ci γA.ci (CIP γA.reg γA.dn) (btIface t) (hookTM γ P b st γi γt γr) (token γi) (token γt)
     (token γr) mm (metaRaftTermOf st.S)) $$
     [HTM Hti Htt Htr] [Hmt Hpend Hst HΦ HIr Hck]
   · iframe Hcpkg Hci HTM Hti Htt Htr
@@ -1456,7 +1507,11 @@ theorem ci_hook_freeze_run (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (
   isplitr
   · ipureintro; exact Hmono
   isplitr; · iintro !> %_; iframe Hw Hwr
-  iintro %tm %rtm #HP #HrsP HTM
+  iintro %tm %rtm #HP0 #HrsP HTM
+  ihave #HP : (⌜k = W64 0⌝ ∨ □ srvCIP cl γA.reg γA.dn k tm rtm) $$ []
+  · icases HP0 with (%h0 | #H0)
+    · ileft; ipureintro; exact h0
+    · iright; imodintro; iapply (hCP _ _ _ _ _); iexact H0
   ihave %hrs := applyRegdF_rs γA $$ Hreg
   ihave #HrsP : rsP (GF := GF) γA.ph.rs rtm $$ [HrsP]
   · rw [hrs]; iexact HrsP
@@ -1497,17 +1552,22 @@ theorem ci_saveFreeze (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG :=
     (hP : ciKeys P) (hH : storage.hooksParams P) (s : ApplyState) (hps : s.pending = false) (Lk : TLink GF := TLink.triv)
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true)
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none)
+    -- (I-L; option (b), applyAll's callees, 2026-12-14) the index's pair predicate (default `srvCIP cl`; saved
+    -- restart: `ciSavedAt g cl`) and its projection to `srvCIP` (`ciSavedAt`'s first conjunct)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP cl)
+    (hCP : ∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
+      intros; iintro H; iexact H) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
+      isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (CIP γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       storage.saveReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q)) b t
         ⟨go.GoType.PointerType consistentIndex.ty, #ci⟩ (applyThreadOpt γA qo s) (freezeYOpt γA qo s) := by
   iintro #H
   unfold storage.saveReq
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, Hbl, Hst, -, %Hpre, Hpay⟩ HΦ
-  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s hps (qo := qo))
+  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s hps (qo := qo) (CIP := CIP) (hCP := hCP))
     $$ H [Hl Hbl Hst]
   · iframe Hl Hbl Hst; ipureintro; exact Hpre
   iintro !> ⟨%st', %ui, %ut, %ur, Hl, Hbl, HY, %Hr⟩

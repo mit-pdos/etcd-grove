@@ -10,3 +10,4 @@ roots ^Proof/k8s_io/client_go/tools/cache/Link\.lean$
 axiom cache.wp_Errorf_setArgs 2908758461337528414
 axiom trace.Trace.LogIfLong.wp_proof 18020150420392783988
 axiom utilruntime.HandleCrashWithLogger.wp_proof 6664002384868337616
+opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl

@@ -35,7 +35,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.ApplyLeasePrimary(member)`**, the apply thread (lease timing S5 stage B, the claim tie's ghost, ledger
 2026-12-07: what `dispatch` lends the `LeasePrimaryApplier`, `apply.lpOk`): the server's current backend with its
-hooks (`srvBeHooked` at the installed `PrW`, its post-lock hook `E.f` not nil), its lease-primary facts (`srvLeaseFacts`: the claim fields
+hooks (`srvBeHooked` at the installed `PrW` and a data family `TMs` with the claim write's law `tmClaimLaw` under `□ R`, its post-lock hook `E.f` not nil), its lease-primary facts (`srvLeaseFacts`: the claim fields
 at the claim ghost `E.γcl`, the wake-up channel, the lessor, the member id), the apply thread's half of the claim
 ghost at `c`, a reader slot of `bemu` (`s.Backend()`) with a share of the current backend's ghost variable `E.γbe` at
 `d`'s key (which ties `s.Backend()`'s backend to `d`) and the thread's token (the lessor's `Promote`); and (ledger
@@ -46,8 +46,10 @@ the claim key's tie) and puts the claim `(prev + 1, member)` into `Meta` (`schem
 unlocks and makes `leaseClaimLatest` the claim `c + 1`, the half with it; it returns the slot, the share, the token
 and the reader token. (G1(a) part 2, ledger 2026-12-08) The put of the claim key, an open-value key of the backend,
 takes the client's half of its flag (`E.γok`, the backend's `okOwn`) and gives it back (raised). (Lease timing stage
-B step 4, #84 7519754546, ledger 2026-12-08) The apply thread's share of `γck` is `⅜` and the parked `⅛`
-(`apply.claimPark`), named apart: the write updates `γck` with both and the batch lock's `½`. (Lease stage B, #90
+B step 4, #84 7519754546, ledger 2026-12-08) The apply thread's share of `γck` is `⅜`; (2026-12-14, coordinator-E #84
+7703922381) the contract is the lease-primary write's (`apply.cPreLP`): after the hook, its accessor (`apply.lpCl`)
+lends the hook keys and the other `⅝` of `γck` under the lock, the put moves all of `γck` to the new claim, and the
+close, given the thread's `⅜` back, ends the critical section after the put. (Lease stage B, #90
 ruling 1, ledger 2026-12-08) And the apply thread's half of the lessor's epoch (`srvLessorEpoch`), which the
 promotion moves and gives back; (#90 r47, ledger 2026-12-09 r47) at the claim (`c`, then `c + 1`), which bounds the
 epoch, the new claim not wrapping (the caller's, from the applied index), so the promotion raises the epoch to exactly
@@ -59,26 +61,31 @@ apply thread's share of `γcl` a `¼` (the floor holds the other `¼`). (I-B; D6
 is lent `d`'s batch-lock read (`rtHeldBL`), which `LockInsideApply` gives it and takes back. -/
 abbrev EtcdServer.ApplyLeasePrimary.spec : Prop :=
   ∀ (PrW : GMap GoString backend.BktData → IProp GF)
-    (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (γr : ReadNames) (member : w64) (d : mvcc.KBReal)
+    -- (2026-12-14, #92 7696846918) the batch lock's data family, at the claim write's law (`srvBeHookedAny`'s)
+    -- (codex-1 #92 7697480445) under its persistent premise `R`, given in the pre
+    -- (ledger "Amendment D1 held family, layer 2") and the hook lock's held family, any
+    (TMs : TMFam GF) (TMh : ApplyNames → TMFam GF) (R : IProp GF), tmClaimLaw TMs R →
+  ∀ (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) (γr : ReadNames) (member : w64) (d : mvcc.KBReal)
     (dq : DFrac) (c : w64) (Pre Q Post : IProp GF) (q : Qp) (L : List w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E (PrW := PrW) ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvBeHooked s γ ci cl E (PrW := PrW) (TMs := TMs) (TMh := TMh) ∗ □ R ∗
       ⌜E.f ≠ func.nil⌝ ∗ srvLeaseFacts s γk E.γcl E.lg ∗
       -- (#90 S7b, pg34, coordinator-E #84 7600057239, 7600276006) an applied index's invariant over `E`, whose
       -- floor (`appliedFloor`) holds a `¼` of `γcl`, the apply thread's share the other `¼`
       srvAppliedInvM s E γr ∗
       dghostVar E.γcl (DFrac.own (1 : Qp).half.half) c ∗
-      -- (claim tie step 4, ledger 2026-12-08) the apply thread's share of the backend's claim-key ghost: (lease
-      -- timing stage B step 4, ledger 2026-12-08) its `⅜` and the parked `⅛`, until (B)'s `TLink` takes the latter
-      dghostVar E.γck (DFrac.own apply.claimFrac38) c ∗ apply.claimPark E c ∗
+      -- (claim tie step 4, ledger 2026-12-08) the apply thread's share of the backend's claim-key ghost: its `⅜`
+      -- (2026-12-14, #84 7703922381: the parked `⅛` is the writer link's claim slot's, lent by `apply.lpCl`)
+      dghostVar E.γck (DFrac.own apply.claimFrac38) c ∗
       -- (G1(a) part 2, ledger 2026-12-08) the apply thread's half of the backend's open-value keys' flag
       (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗ srvBemuReaderAt s E.γbe E.γlv ∗ threadTok ∗
       srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ) c ∗ ⌜uint.Z c + 1 < 2 ^ 64⌝ ∗ E.BkTie d ∗ dghostVar E.γbe dq (bkKey d) ∗ backend.plHookRO d.γB E.f ∗ apply.bkWT d ∗ apply.bkWT d ∗ apply.bkRT d ∗
-      srvApi.csContractA (E.Pk d) E.f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) ∗ lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
+      -- (2026-12-14, #84 7703922381) the lease-primary write's contract: the claim put before the close
+      apply.cPreLP (E.Pk d) E.f Pre Q Post (backend.rtHeldBL d.γB d.P d.be) d E.γck c ∗ lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
       -- (S5c, pg19) the claim's evidence (`E.LPEv`, the server's): its spend, its prefix, the live list in its table
       srvLPEv γk E.lg member (c + W64 1) L }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"ApplyLeasePrimary")) (Val #member))
   {{ RET #(); Post ∗ dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (c + W64 1) ∗
-      dghostVar E.γck (DFrac.own apply.claimFrac38) (c + W64 1) ∗ apply.claimPark E (c + W64 1) ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗
+      dghostVar E.γck (DFrac.own apply.claimFrac38) (c + W64 1) ∗ (∃ n : Nat, monoNatAuthOwn E.γok (1 : Qp).half n) ∗
       srvBemuReaderAt s E.γbe E.γlv ∗
       threadTok ∗ srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ) (c + W64 1) ∗ dghostVar E.γbe dq (bkKey d) ∗ apply.bkRT d ∗
       lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L }}

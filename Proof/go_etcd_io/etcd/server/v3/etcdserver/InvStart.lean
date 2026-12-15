@@ -83,10 +83,17 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 /-- **`isServer`'s fields but `w`** (persistent): `srvFieldsAt` without `s.w` (which `start` sets). -/
 def srvFieldsBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (γk : KVNames) (γr0 : SrvRaft) (lw : GName) (v : SrvFields)
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    -- (2026-12-14, #92 7694885888; ledger) passed to `srvBeHooked`; and the stored hook's triple (default `hookSpec`,
+    -- certificate-free `srvCITriple0` at any apply-thread share; saved restart: `savedHookQ q`, at `srvCITriple`)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    -- (ledger "Amendment D1 held family, layer 2") the hook lock's held family (`srvBeHooked`'s; default the lock's)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : IProp GF :=
   iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
       ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γk γ ci E v.cluster γr0 lw⌝ ∗
-      hookSpec γ ci cl TM lw v.hook ∗
+      HkS γ ci cl TM lw v.hook ∗
       srvLessorAddr s ↦□ v.lessor ∗ lessorOk γk E.lg γk.au v.lessor ∗
       srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
       srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
@@ -94,15 +101,19 @@ def srvFieldsBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : M
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E (PrW := PrW) ∗
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E (PrW := PrW) (TMs := TMs) (TMh := TMh) ∗
       -- (lease timing S5 stage B, 2026-12-06) the claim fields (`NewServer`'s)
       srvLeaseClaimInv s E.γcl γk)
 
 instance srvFieldsBuilt_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γk : KVNames) (γr0 : SrvRaft) (lw : GName) (v : SrvFields)
-    (PrW : GMap GoString backend.BktData → IProp GF) :
-    Persistent (srvFieldsBuilt s γ ci cl TM E γk γr0 lw v PrW) := by
+    (PrW : GMap GoString backend.BktData → IProp GF)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
+    [∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] (TMh : ApplyNames → TMFam GF) :
+    Persistent (srvFieldsBuilt s γ ci cl TM E γk γr0 lw v PrW TMs HkS TMh) := by
   unfold srvFieldsBuilt; infer_instance
+  try dsimp only [SrvLent.tmhOpt]
 
 /-- **`isServerReq`'s fields but `w` and `done`** (persistent; `srvReqFieldsAt` without them and
 without the indices' invariants, which `isServerBuilt` states once). -/

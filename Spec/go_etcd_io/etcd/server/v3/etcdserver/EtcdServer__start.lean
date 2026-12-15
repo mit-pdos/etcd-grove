@@ -58,14 +58,28 @@ abbrev EtcdServer.start.spec (lent : Option (SrvLent GF) := none)
     (IL : SrvLent GF → ReadNames → RNNames GF → GoString → IProp GF := srvImgNone)
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
-    (qo : Option Qp := none) : Prop :=
+    (qo : Option Qp := none)
+    -- (ledger "Amendment D1 start at the families") `run.spec`'s families: the server's CI and hook predicates, the
+    -- batch lock's family per generation and the starting generation; the built row's persistent meta-snapshot bundle
+    -- `MSt` (`start.wp_proofLink`'s `hMS` reads `run`'s meta-snapshot rows and seed off it); the applier's channel and
+    -- backend row. Defaults as before.
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
+    (tag0 : Option Nat := none)
+    (MSt : Cluster → ApplyNames → RNNames GF → IProp GF := fun cl γ _ => srvMetaSnap cl γ)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family, by tag (default `TMt`'s)
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF := fun cl tag _ => TMt cl tag) : Prop :=
   ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (γa : auth.AuthNames) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧ receiptBound GF ≤ N + 1 ∧ ai₀ = W64 0⌝ ∗
       isServerBuiltCL lent (.on γa) s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM K γn (srvRAddr s))
-        (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) qo }}
+        (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) qo (TMt γr.raft.raft.cl tag0) HkSp (CIPc γr.raft.raft.cl)
+        (MSt γr.raft.raft.cl γ γn) Chan be (TMht γr.raft.raft.cl tag0) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"start")) (Val #()))
   {{ RET #(); ∃ γw : GName, isServerReqM γr.kv.au s E { ρ with wait := γw } ∗
       isServerReadM γr.kv.au s E γr ∗ srvAuthLb s E ∗

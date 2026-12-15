@@ -49,12 +49,12 @@ theorem apply.uberApplier.Apply.wp_proof
   wp_apply HApply $$ %r %rq %skip %v3
       %(methods (go.GoType.PointerType uberApplier.ty) go!"dispatch" #p)
       %(iprop(structFieldRef uberApplier go!"applyV3" p ↦ (GoInterface.ok ai) ∗
-        apply.kvOwnPreO cc v3 E Ch x.chain rq x.log T (fun _ => True) rs Pre Q Post apply.bkRd ∗ apply.applyTok E ∗ E.FS ∗
-        (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.cmpOwn E x.crev ∗
+        apply.kvOwnPreO cc v3 E Ch x.chain rq x.log T (fun _ => True) rs Pre Q Post cl apply.bkRd ∗ apply.applyTok E ∗ E.FS ∗
+        (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.cmpOwn E x.crev Ch.loan ∗
         apply.ltHalf E T ∗ apply.everOwn E U ∗ apply.revokeOwn E rq ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗
         apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 ∗ apply.grantEv E rq cl T v3))
       %(fun ar => iprop(apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗
-        apply.cmpOwn E (apply.dispatchCrev x.chain rq v3 x.crev) ∗ ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
+        apply.cmpOwn E (apply.dispatchCrev x.chain rq v3 x.crev) Ch.loan ∗ ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
         apply.kvOwn E (o.logAfter x.log) ∗
         apply.ltHalf E (apply.revokeIds rq v3 o (apply.grantIds rq v3 o T)) ∗
@@ -62,7 +62,7 @@ theorem apply.uberApplier.Apply.wp_proof
         (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRest T rq v3 o
           (apply.grantRest t rq v3 o (apply.restAfter rq v3 rs)))) ∗
         ⌜apply.grantOutOk x.chain rq v3 T o⌝ ∗
-        apply.cPost v3 Pre Post (apply.dispatchNoEff x.chain rq v3 x.log x.crev T rs o) ∗
+        apply.cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff x.chain rq v3 x.log x.crev T rs o) ∗
         ⌜apply.dispatchStepCl cl x.chain rq v3 x.log o ∧ apply.chainAfter rq v3 x.chain c' ∧
           apply.kvFloorOk rq v3 F x.log o ∧ a' = GoInterface.ok ai ∧ c' = x.chain⌝ ∗
         (∀ _ : v3 = true, apply.chainClass E.authMode (apply.principalOf rq) x.chain rq o) ∗
@@ -87,7 +87,7 @@ theorem apply.uberApplier.Apply.wp_proof
   · obtain ⟨-, -, -, ha, hc⟩ := id Hst
     subst ha hc
     ihave HPP := apply.cPost_mono v3 Pre Post _ _
-      (apply.applyNoEff_of_dispatchNoEff (T := T) (rs := rs) (sk := skip) (x := x) (rq := rq) (v3 := v3) (o := o))
+      (And.imp_right (apply.applyNoEff_of_dispatchNoEff (T := T) (rs := rs) (sk := skip) (x := x) (rq := rq) (v3 := v3) (o := o)))
       $$ HPP
     imodintro
     iapply HΦ
@@ -123,7 +123,8 @@ theorem apply.uberApplier.Apply.wp_proof
     isplitl [Ha]
     · iunfold apply.uberOwn; iexists _; iframe Ha HsW Hsh; ipureintro; exact HcE
     isplitl [HPre]
-    · iapply (apply.cPost_of_pre _ _ _ _ (apply.applyNoEff_rejected (T := T) (rs := rs) ⟨Hna, rfl⟩))
+    · iapply (apply.cPost_of_pre _ _ _ _ (And.intro (apply.not_leasePrimary_admin Hok.1 Hna)
+        (apply.applyNoEff_rejected (T := T) (rs := rs) ⟨Hna, rfl⟩)))
       iexact HPre
     isplitl [HRO]
     · iexists (apply.grantTTLW rq)

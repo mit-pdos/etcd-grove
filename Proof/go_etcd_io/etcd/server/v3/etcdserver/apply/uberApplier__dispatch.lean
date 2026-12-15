@@ -226,18 +226,18 @@ local macro "cpost_fin" : tactic => `(tactic| (
   | (simp only [apply.cPost, ↓reduceIte]
      icases HPP with (HP | ⟨HP, %hN⟩)
      · ileft; iexact HP
-     · iright; iframe HP; ipureintro; noeff)))
+     · iright; iframe HP; ipureintro; exact ⟨by simp [hk], by noeff⟩)))
 
 set_option hygiene false in
 /-- `HPP : cPost v3 Pre Post φ` restated at `dispatchNoEff` (a request that leaves the KV as it is). -/
 local macro "cpost_gen " φ:term : tactic => `(tactic| (
-  ihave HPP : iprop(apply.cPost v3 Pre Post (apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))) $$ [HPP]
+  ihave HPP : iprop(apply.cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))) $$ [HPP]
   · iapply (apply.cPost_mono v3 Pre Post $φ
-      (apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))
-      (fun h => apply.dispatchNoEff_rest _ _ _ _ _ _ _ _ rfl
+      (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))
+      (fun h => And.intro (by simp [hk]) (apply.dispatchNoEff_rest _ _ _ _ _ _ _ _ rfl
         (by first | (simp only [apply.restAfter, hs]; exact h)
                   | (simp only [apply.restAfter, zClusterVersionSet, hs]; exact h))
-        (by simp [hk]) (by simp [hk]) (by simp [hk])))
+        (by simp [hk]) (by simp [hk]) (by simp [hk]))))
     iexact HPP))
 
 set_option hygiene false in
@@ -451,7 +451,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)) _ (fun hv B => by
           have hP := Hcc.2 hv rfl (by unfold apply.clusterRq; rw [hk]; simp)
           simp only [apply.clusterClV]; rw [hP]; exact backend.rbCloseS_of_close _ _ _ _ _ _ _)
-        iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
+        iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hnc := by rw [hk]; decide) (hnl := by rw [hk]; decide) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
         iframe Hkv Hres
       · ihave Hkv := apply.kvOwnPreO_true _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
         iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (apply.clusterCl E rq rs Q Post) _ (fun hv B => by
@@ -497,7 +497,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)) _ (fun hv B => by
           have hP := Hcc.2 hv rfl (by unfold apply.clusterRq; rw [hk]; simp)
           simp only [apply.clusterClV]; rw [hP]; exact backend.rbCloseS_of_close _ _ _ _ _ _ _)
-        iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
+        iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hnc := by rw [hk]; decide) (hnl := by rw [hk]; decide) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
         iframe Hkv Hres
       · ihave Hkv := apply.kvOwnPreO_true _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
         iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (apply.clusterCl E rq rs Q Post) _ (fun hv B => by
@@ -552,8 +552,8 @@ theorem apply.uberApplier.dispatch.wp_proof
     claim_fin
     iframe HFS
     ihave ⟨Hkv, Hrt, HPP⟩ := apply.kvOwnPre_kvOwn v3 E _ _ _ log _ Pre Q Post $$ Hkv
-    ihave HPP : iprop(cPost v3 Pre Post (apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))) $$ [HPP]
-    · iapply (apply.cPost_of_pre v3 Pre Post (apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false)) (by noeff)); iexact HPP
+    ihave HPP : iprop(cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false))) $$ [HPP]
+    · iapply (apply.cPost_of_pre v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq v3 log crev T rs (Outcome.applied log false)) ⟨by simp [hk], by noeff⟩); iexact HPP
     fin_same
     ipureintro; exact ⟨rfl, rfl⟩
   have zDowngradeVersionTest : rq.downgradeVersionTest = false := nDT.1 (by simpa using Hif)
@@ -611,7 +611,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       a_ptr ↦ p ∗ r_ptr ↦ r ∗ ar_ptr ↦ «$r0_ptr» ∗ op_ptr ↦ opS ∗ ⌜utf8Valid opS⌝ ∗
       «$r0_ptr» ↦□ Result.mk resp err physc trace ∗ applyErrIs err ∗
       (apply.claimHalf E (apply.claimNext cl rq true) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
-        apply.chainResAny c (GoInterface.ok ai) ∗ apply.cmpOwn E (apply.dispatchCrev c rq true crev) ∗
+        apply.chainResAny c (GoInterface.ok ai) ∗ apply.cmpOwn E (apply.dispatchCrev c rq true crev) Ch.loan ∗
         ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
           structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
           apply.kvOwn E (o.logAfter log) ∗
@@ -620,7 +620,7 @@ theorem apply.uberApplier.dispatch.wp_proof
           (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq true o t⌝ ∗ E.RO (apply.revokeRest T rq true o
             (apply.grantRest t rq true o (apply.restAfter rq true rs)))) ∗
           ⌜apply.grantOutOk c rq true T o⌝ ∗
-          apply.cPost true Pre Post (apply.dispatchNoEff c rq true log crev T rs o) ∗
+          apply.cPost true Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq true log crev T rs o) ∗
           ⌜apply.dispatchStepCl cl c rq true log o ∧ apply.chainAfter rq true c c' ∧
             apply.kvFloorOk rq true F log o ∧ a' = GoInterface.ok ai ∧ c' = c⌝ ∗
           (∀ _ : true = true, apply.chainClass E.authMode info c rq o) ∗
@@ -661,7 +661,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     have hk : dispatchKind rq = .put := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, hs]
     have hok := Hok.1
     simp only [rqOk, hk] at hok
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave ⟨Hmp, HLt⟩ := apply.putPre_of_mPre E _ c _ info lPu rq x log Pre Q Post T Hwin.1 Hwin.2 ⟨hs, hk, hok.1, hok.2 _ hs⟩
       $$ [$HR $Hcp $Hmp $HLt]
     wp_apply HPut $$ %lPu %rq %x %log %F %Pre %Q %Post %info [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
@@ -682,7 +682,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     have hk : dispatchKind rq = .deleteRange := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, hs]
     have hok := Hok.1
     simp only [rqOk, hk] at hok
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
     wp_apply HDel $$ %lDe %rq %x %log %F %Pre %Q %Post %info [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
     · iframe Htt HF
@@ -713,7 +713,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     obtain ⟨hok, hz⟩ := hok
     ihave #HTx := apply.optReqIs_txnW lTx rq hz $$ HTx
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HTx
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave ⟨Hmp, HLt⟩ := apply.txnPre_of_mPre E _ c _ info lTx rq x log Pre Q Post T Hwin.1 Hwin.2
       (hok x hs).2.2.1 ⟨hs, hk, (hok x hs).1, (hok x hs).2.1, (hok x hs).2.2.2⟩ $$ [$HR $Hcp $Hmp $HLt]
     wp_apply HTxn $$ %lTx %skip %rq %x %log %F %Pre %Q %Post %info [Htt Hmp] as %resp %trace %err ⟨Hpost, Htrc, Htt⟩
@@ -733,10 +733,14 @@ theorem apply.uberApplier.dispatch.wp_proof
     ihave #HR := apply.optReqIs_some _ _ _ _ hs $$ HCo
     have hk : dispatchKind rq = .compaction := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, hs]
     have hadm : apply.cmpAdmitRev log x := Hok.2.2 hk x hs
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPre E _ c _ info _ log _ Pre Q Post (apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide)) $$ [$Hkv $Hres]
-    wp_apply HCmp $$ %lCo %x %log %crev %Pre %Q %Post %info [Htt Hmp Hco]
+    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreCmp E _ c _ info _ log _ Pre Q Post x hk hs
+      (apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
+      $$ [$Hkv $Hres]
+    have hown : apply.cmpOwnAt (Ch.loan) E = (fun c => apply.cmpOwn E c Ch.loan) := rfl
+    wp_apply HCmp $$ %(Ch.loan) %lCo %x %log %crev %Pre %Q %Post %info [Htt Hmp Hco]
       as %resp %physc %trace %err ⟨Htt, Hkv, Hres, HPP, Hco, Hans, -⟩
-    · iframe HR Htt Hmp Hco
+    · rw [hown]
+      iframe HR Htt Hmp Hco
       isplitr
       · ipureintro; exact hadm
       iunfold apply.cmpPermRq at Hcpr
@@ -753,6 +757,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       unfold apply.dispatchCrev
       cases apply.chainCompacts c <;> simp [hk, hs]
     rw [hcr]
+    isimp only [hown] at Hco
     iframe Hco
     -- (the outcome is the chain's: applied through the backend, the corrupt applier's rejection)
     iexists (GoInterface.ok ai), c, (apply.cmpOutcome c log)
@@ -803,10 +808,10 @@ theorem apply.uberApplier.dispatch.wp_proof
     iunfold apply.grantFresh at HGf
     ihave #HGf' := HGf $$ %hk %x %hs
     -- the grant over `kvOwnPre` (`kvOwnPre_mPreW`; `mPostW` gives the reader token back)
-    ihave Hmp := apply.kvOwnPre_mPreW E _ c _ info _ log _ Pre Q Post (apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide)) $$ [$Hkv $Hres]
+    ihave Hmp := apply.kvOwnPre_mPreW E _ c _ info _ log _ Pre Q Post (apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide)) (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     -- (lease stage B, ruling 1 (b)) the lessor-epoch resource `E.LE` lent out of `claimHalf` for the grant
     iunfold apply.claimHalf at Hcl
-    icases Hcl with ⟨Hcl1, Hck, Hpk, Hokn, HLE⟩
+    icases Hcl with ⟨Hcl1, Hck, Hokn, HLE⟩
     -- (#90 S8c, 5e text 3) the grant's evidence, for the request's grant (`grantEv`)
     iunfold apply.grantEv at Hge
     rw [if_pos (show dispatchKind rq = .leaseGrant ∧ true = true from ⟨hk, rfl⟩)]
@@ -821,8 +826,8 @@ theorem apply.uberApplier.dispatch.wp_proof
       iapply Hgr $$ %x %hs
     iunfold apply.grantPost at Hpost
     icases Hpost with ⟨Hmp, #HeI, HlE, %Hst, HLt, HRO, HEv, Hans, HLE⟩
-    ihave Hcl : apply.claimHalf E cl $$ [Hcl1 Hck Hpk Hokn HLE]
-    · iunfold apply.claimHalf; iframe Hcl1 Hck Hpk Hokn HLE
+    ihave Hcl : apply.claimHalf E cl $$ [Hcl1 Hck Hokn HLE]
+    · iunfold apply.claimHalf; iframe Hcl1 Hck Hokn HLE
     iunfold apply.mPostW at Hmp
     icases Hmp with ⟨Hmp, Hrt⟩
     iunfold apply.mPost at Hmp
@@ -942,6 +947,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         isplitl [HPre]
         · simp only [apply.cPost, ↓reduceIte]
           iright; iframe HPre; ipureintro
+          refine ⟨by simp [hk], ?_⟩
           exact ⟨by first | rfl | trivial, apply.dispatchCrev_nonCmp _ _ _ _ (by simp [hk]),
             by rw [apply.grantIds_rejected, apply.revokeIds_rejected],
             fun t => by
@@ -991,7 +997,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       have hd : decide (rq.leaseRevokeClaim = W64 0) = true := decide_eq_true hc0
       simp only [hd, Bool.not_true]
     all_goals
-      ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+      ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
       ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
       wp_auto
       wp_apply HRev $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info
@@ -1039,6 +1045,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         icases HPP with (HP | ⟨HP, %hN⟩)
         · ileft; iexact HP
         · iright; iframe HP; ipureintro
+          refine ⟨by simp [hk], ?_⟩
           refine ⟨hN.1, apply.dispatchCrev_nonCmp _ _ _ _ (by simp [hk]), ?_, fun t => ?_⟩
           · rw [apply.grantIds_nonGrant _ _ _ _ (by simp [hk])]; exact hN.2.1
           · have h2 := hN.2.2
@@ -1088,10 +1095,9 @@ theorem apply.uberApplier.dispatch.wp_proof
     icases Hlp with ⟨%li, %Hli, -, #HALP⟩
     iunfold apply.kvOwnPre at Hkv
     icases Hkv with ⟨Hst, HLl, HRD, %B, Hmb, Htok, #Hhk, Htie, Hwt, Hrt, Hcs⟩
-    -- (d6 round (B) merge) the KV contract at the channel, closed at the log kept (no KV step)
-    simp only [apply.cPreK, ↓reduceIte]
-    ihave Hcs := apply.csContractK_to_A _ _ _ _ _ _ _ _ _ _ _
-      (apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide)) $$ Hcs
+    -- (2026-12-14, #84 7703922381) the lease-primary write's contract (`cPreKL` at `LeasePrimary`)
+    isimp only [apply.cmpLoanRev_other true Ch rq (by rw [hk]; decide)] at Hcs
+    ihave Hcs := apply.cPreKL_lp_le hk $$ Hcs
     wp_auto
     rw [Hli]
     wp_auto
@@ -1124,7 +1130,7 @@ theorem apply.uberApplier.dispatch.wp_proof
     · iapply applyErrIs_nil
     join_ar
     ihave HPP : apply.cPost true Pre Post
-        (apply.dispatchNoEff c rq true log crev T rs (Outcome.applied log false)) $$ [HP]
+        (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq true log crev T rs (Outcome.applied log false)) $$ [HP]
     · simp only [apply.cPost, ↓reduceIte]; ileft; iexact HP
     fin_same
     ipureintro; exact ⟨rfl, rfl⟩

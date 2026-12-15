@@ -100,6 +100,23 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserve
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable (R : ImgR GF)
 
+/-- (I-S, I-B; ledger "W02 selected member guarantee: the install obligation as a parameter") **The install obligation
+of the store at a ticket mode**, per generation and store names: what `SrvLent.memOkSI` asks of the store beyond its
+equations and take, and what the crash arm of `applySnapshot` receives (`specSnapM`'s `Inst`). The ordinary member's is
+the store's static install law (`selInstG`); the selected owner's the store's identity at the open's apply names (its
+install, which changes the ticket, is paid by the snapshot arm). -/
+abbrev SelInstG : Type 1 := GooseLocalGS GF → GName → GName → GName → SrvStore GF → Prop
+
+/-- `SelInstG` per apply names. -/
+abbrev SelInst : Type 1 := ApplyNames → SelInstG (GF := GF)
+
+/-- The ordinary install obligation: the store's static install law. -/
+abbrev selInstG : SelInstG (GF := GF) :=
+  fun L _ _ _ => letI : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩; SrvStore.install.law
+
+/-- `selInstG` at every apply names. -/
+abbrev selInstDef : SelInst (GF := GF) := fun _ => selInstG
+
 /-- (restart walk piece 6; I-R, I-W, I-B, I-S, I-CU) **`R.BuiltR` is `builtRF` at the member's restart seam**
 `KS L γw γd γf` (the seam the member's walk and stores give at the generation `L` and the stores' names `γw γd γf`
 that `codeImg` binds) at `NewServer`'s configuration `cfg`, with the deployment's configuration facts (`startCfgOk`)
@@ -115,14 +132,14 @@ abbrev builtR.law (KS : RestartSeams GF) : Prop :=
 
 /-- I-L, I-B. Construct the member with the startup proof for the exact `(links, prs, qo)`
 triple used by its apply invariant and `applyThreadOpt`, for every mode the seam can choose. -/
-abbrev builtR.selLinkLaw (KS : RestartSeams GF) : Prop :=
+abbrev builtR.selLinkLaw (KS : RestartSeams GF) (I : SelInstG (GF := GF) := selInstG) : Prop :=
   ∀ (L : GooseLocalGS GF) (γw γd γf : GName) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     srv ρ E₀ lg γn idm lm γl
     (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (qo : Option Qp),
     letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩;
-    ⌜startCfgOk cfg ∧ ∀ (s : Loc) (c0 : Nat), SrvLent.startOk ((KS L γw γd γf).modeAt s c0)⌝ ∗
+    ⌜startCfgOk cfg ∧ ∀ (s : Loc) (c0 : Nat), SrvLent.startOkI (I L γw γd γf) ((KS L γw γd γf).modeAt s c0)⌝ ∗
       ⌜∀ (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
         (some ((KS L γw γd γf).modeAt s c0)) srvStopLeft links prs qo⌝ ∗
       builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs qo ⊢ R.BuiltR L srv ρ E₀ lg γn idm lm γl
@@ -148,9 +165,11 @@ def builtRE (KS : RestartSeams GF) (L : GooseLocalGS GF) (srv : Loc) (ρ : ReqNa
   iprop(∃ (γw γd γf : GName) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       (links : ReadNames → Nat → GName → TLink GF)
       (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
-      (qo : Option Qp) (T : ApplyNames → RestartSeam GF),
+      (qo : Option Qp) (T : ApplyNames → RestartSeam GF) (I : ApplyNames → SrvStore GF → Prop),
+    -- (ledger "W02 selected member guarantee: the install obligation as a parameter") the ticket seam's install
+    -- obligation `I` (the store's static install law, or the selected store's identity)
     ⌜startCfgOk cfg ∧ ∀ (γA : ApplyNames) (s : Loc) (c0 : Nat),
-      SrvLent.startOk (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)⌝ ∗
+      SrvLent.startOkI (I γA) (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)⌝ ∗
     ⌜∀ (γA : ApplyNames) (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
       (some (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)) srvStopLeft links prs qo⌝ ∗
     builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs qo
@@ -164,10 +183,10 @@ theorem builtR_selLinkLawT_of_E (KS : RestartSeams GF)
     srv ρ E₀ lg γn idm lm γl
     (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
-    (qo : Option Qp) (T : ApplyNames → RestartSeam GF) :
+    (qo : Option Qp) (T : ApplyNames → RestartSeam GF) (I : ApplyNames → SrvStore GF → Prop) :
     letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     ⌜startCfgOk cfg ∧ ∀ (γA : ApplyNames) (s : Loc) (c0 : Nat),
-        SrvLent.startOk (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)⌝ ∗
+        SrvLent.startOkI (I γA) (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)⌝ ∗
       ⌜∀ (γA : ApplyNames) (s : Loc) (c0 : Nat), EtcdServer.Start.spec (GF := GF) (hG := hG)
         (some (((KS L γw γd γf).withTickets (T γA)).modeAt s c0)) srvStopLeft links prs qo⌝ ∗
       builtRF (KS L γw γd γf) cfg srv ρ E₀ lg γn idm lm γl links prs qo
@@ -176,7 +195,7 @@ theorem builtR_selLinkLawT_of_E (KS : RestartSeams GF)
   rw [hR]
   unfold builtRE
   iintro H
-  iexists γw, γd, γf, cfg, links, prs, qo, T
+  iexists γw, γd, γf, cfg, links, prs, qo, T, I
   iexact H
 
 /-- I-L, I-B. Bind the chosen `(links, prs, qo)` triple and its matching startup proof together. -/
@@ -187,7 +206,7 @@ theorem builtR_selLinkLaw_of_E (KS : RestartSeams GF)
   -- the default ticket seam: `K.withTickets K` is `K` (structure eta), so the modes are `K.modeAt`
   iintro ⟨%Hok, %Hst, Hb⟩
   iapply (builtR_selLinkLawT_of_E R KS hR L γw γd γf cfg srv ρ E₀ lg γn idm lm γl links prs qo
-    (fun _ => KS L γw γd γf))
+    (fun _ => KS L γw γd γf) (fun _ => selInstG L γw γd γf))
   isplitr
   · ipureintro; exact ⟨Hok.1, fun _ s c0 => Hok.2 s c0⟩
   isplitr

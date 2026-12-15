@@ -530,3 +530,18 @@ entry Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.wp_proof 7:Pr:GMapGoStringb
 entry Perennial.EtcdGrove.EtcdServer.rangeStream.wp_proof 7:Pr:GMapGoStringbackend.BktData→IPropGF  as `leaseTimeToLive`'s entry above (E, #91 7708177814)
 entry Perennial.EtcdGrove.etcd_dist.NewPeerHandler_dist.wp_proof 7:Pr:GMapGoStringbackend.BktData→IPropGF  as `leaseTimeToLive`'s entry above, inside the consumed `srvPeerServeOk`'s server handles (E, #91 7708177814)
 entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 7:Pr:GMapGoStringbackend.BktData→IPropGF  as `leaseTimeToLive`'s entry above, inside `memberUpL`/`memberUpOnL`'s server handles (E, #91 7708177814)
+# --- (Stage 1 closed-boot landing, 2026-12-14; approved by coordinator-E, #91 7723976496) the four server-view rows whose
+# statements reach the lease-primary write's contract (`apply.cPreKL` -> `apply.cPreLP` -> `apply.lpCl`,
+# Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Chain.lean:1010, the `∃ Qd` at :1019; commits `da28ea5840e`,
+# `37e8505ae2a`, `b86cf8eafc5`). One key, `7:Qd:IPropGF`. coordinator-E's reason (#91 7723976496), verbatim:
+# `Qd` is the lease-primary write's accessor state (`apply.lpCl`, `Chain.lean:1019`). Its one producer, `lpCl_link`
+# (`EtcdServer__applyEntryNormal.lean:1030`), instantiates it as the apply thread's own state (meta ghost half, the
+# `TM` row, `applyThreadOpt`). Its one consumer, `ApplyLeasePrimary` (`EtcdServer__ApplyLeasePrimary.lean:291–292`),
+# only passes it back to the close it came with. Nothing is minted or duplicated. These four server-view axioms carry
+# it as a consumed persistent premise of the stored `Apply` triple, and their Go never runs `ApplyLeasePrimary`
+# (proving-2's Go check, #84 7703961011). It's the same grounds as the `Pr` entries (#91 7708177814). Source: the LP
+# claim handoff, #84 7703922381/7708090956. Approved by coordinator-E for Upamanyu, #91 (this post).
+entry Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.wp_proof 7:Qd:IPropGF  `Qd` is the lease-primary write's accessor state (`apply.lpCl`, `Chain.lean:1019`). Its one producer, `lpCl_link` (`EtcdServer__applyEntryNormal.lean:1030`), instantiates it as the apply thread's own state (meta ghost half, the `TM` row, `applyThreadOpt`). Its one consumer, `ApplyLeasePrimary` (`EtcdServer__ApplyLeasePrimary.lean:291–292`), only passes it back to the close it came with. Nothing is minted or duplicated. These four server-view axioms carry it as a consumed persistent premise of the stored `Apply` triple, and their Go never runs `ApplyLeasePrimary` (proving-2's Go check, #84 7703961011). It's the same grounds as the `Pr` entries (#91 7708177814). Source: the LP claim handoff, #84 7703922381/7708090956. Approved by coordinator-E for Upamanyu, #91 (this post). (#91 7723976496)
+entry Perennial.EtcdGrove.EtcdServer.rangeStream.wp_proof 7:Qd:IPropGF  as `leaseTimeToLive`'s entry above (E, #91 7723976496)
+entry Perennial.EtcdGrove.etcd_dist.NewPeerHandler_dist.wp_proof 7:Qd:IPropGF  as `leaseTimeToLive`'s entry above, inside the consumed `srvPeerServeOk`'s server handles (E, #91 7723976496)
+entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 7:Qd:IPropGF  as `leaseTimeToLive`'s entry above, inside `memberUpL`/`memberUpOnL`'s server handles (E, #91 7723976496)

@@ -21,21 +21,22 @@ theorem lkMoveK_writer (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (γr : Re
   iintro ⟨Hs, Hi⟩
   isplitl [Hs]
   · iapply srvLink_IL_mono γ γw (π := π) s { s with k := k } rfl
-      (fun _ h => h) (fun _ h => h) (fun h => h) $$ Hs
+      (fun _ h => h) (fun _ h => h) (fun h => h) (fun h => h) $$ Hs
   iunfold restLinkAt at Hi
   iunfold restLinkAt
-  icases Hi with ⟨%e, %he, Hi⟩
+  icases Hi with ⟨%e, %he, #Hmeta, Hi⟩
   iexists e
   isplitr
   · ipureintro; exact he
+  isplitr; · iexact Hmeta
   iapply il_k γr k0 π.ls {s with eff := e} {s with eff := e, k := k} rfl rfl rfl $$ Hi
 
 /-- I-L. The hook marks the write pending without moving the writer's
 counter. The returned lend half rules out a return to the boot phase. -/
 theorem lkStepR_writer_hook (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (γr : ReadNames) (k0 : Nat) (γl : GName)
     (s : ApplyState) (i : w64) (hp : s.pending = false) :
-    lendHalf (GF := GF) γw false ∗ consLk γA (writerLink (srvLink γ γw) γr k0 γl) s ⊢
-      |==> (lendHalf γw false ∗ consLk γA (writerLink (srvLink γ γw) γr k0 γl)
+    lendRead (GF := GF) γw false ∗ consLk γA (writerLink (srvLink γ γw) γr k0 γl) s ⊢
+      |==> (lendRead γw false ∗ consLk γA (writerLink (srvLink γ γw) γr k0 γl)
         { s with k := i, pending := true }) := by
   iintro ⟨Hh, HL⟩
   iunfold consLk at HL
@@ -48,7 +49,7 @@ theorem lkStepR_writer_hook (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (γr
   · iframe Hh; iunfold consLk; iright; iframe He Hs
   iunfold consLk at HL
   icases HL with (⟨HB, -⟩ | ⟨-, Hs⟩)
-  · iunfold lendHalf at Hh
+  · iunfold lendRead at Hh
     icases Hh with ⟨%nm, #Hp, -⟩
     iexfalso
     iapply srvLink_B_pub γ γw nm $$ [$Hp $HB]
@@ -59,10 +60,11 @@ theorem lkStepR_writer_hook (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (γr
   iframe He Hs
   iunfold restLinkAt at Hi
   iunfold restLinkAt
-  icases Hi with ⟨%e, %he, Hi⟩
+  icases Hi with ⟨%e, %he, #Hmeta, Hi⟩
   iexists e
   isplitr
   · ipureintro; exact he
+  isplitr; · iexact Hmeta
   iapply il_hook γr k0 γA.ph.ls {s with eff := e} {s with eff := e, k := i, pending := true} hp rfl rfl $$ Hi
 
 end Perennial.EtcdGrove.etcd_dist.Skel

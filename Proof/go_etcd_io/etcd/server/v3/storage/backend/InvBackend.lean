@@ -2832,6 +2832,41 @@ theorem cmtLastLawR_frame (γ : BNames) (P : BParams) (W Pk : IProp GF)
   imodintro
   iframe HK Hl Ho Hr
 
+open Classical in
+/-- (Option B, #84 7708368646) **Credit-assisted live-certificate commit law**: identical to
+`cmtLastLawR` with one later credit `£ 1` supplied at the backend commit point (manufactured from a
+real Goose step inside `batchTx.commit` and returned on abort). Existing credit-free producers keep
+`cmtLastLawR` and weaken once via `cmtLastLawRLC_of_cmtLastLawR`. -/
+def cmtLastLawRLC (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (KB : Data → Data → IProp GF) (Hk Last : Data → IProp GF) : IProp GF :=
+  iprop(□ ∀ (Dl Dn S : Data) (X : VData), £ 1 -∗ KB Dl Dn -∗ Last Dn -∗ obsInX γ P W Pk S X -∗
+    Pr (rbData P S) -∗ □ Hk S -∗ |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=>
+      KB (if S = Dn then Dl else Dn) S ∗ Last S ∗ obsInX γ P W Pk S X ∗ Pr (rbData P S))
+
+instance cmtLastLawRLC_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (KB : Data → Data → IProp GF) (Hk Last : Data → IProp GF) :
+    Persistent (cmtLastLawRLC γ P W Pk Pr KB Hk Last) := by
+  unfold cmtLastLawRLC; infer_instance
+
+/-- Any credit-free `cmtLastLawR` immediately satisfies `cmtLastLawRLC` (Option B weakening). -/
+theorem cmtLastLawRLC_of_cmtLastLawR (γ : BNames) (P : BParams) (W Pk : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (KB : Data → Data → IProp GF) (Hk Last : Data → IProp GF) :
+    cmtLastLawR γ P W Pk Pr KB Hk Last ⊢ cmtLastLawRLC γ P W Pk Pr KB Hk Last := by
+  unfold cmtLastLawR cmtLastLawRLC
+  iintro #H !> %Dl %Dn %S %X - HK Hl Ho Hr #Hh
+  iapply H $$ %Dl %Dn %S %X HK Hl Ho Hr Hh
+
+/-- Frame an arbitrary reader resource `Pr` into `cmtLastLawRLC` without changing `Last`. -/
+theorem cmtLastLawRLC_frame (γ : BNames) (P : BParams) (W Pk : IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (KB : Data → Data → IProp GF) (Hk Last : Data → IProp GF) :
+    cmtLastLawRLC γ P W Pk (fun _ => iprop(True)) KB Hk Last ⊢ cmtLastLawRLC γ P W Pk Pr KB Hk Last := by
+  unfold cmtLastLawRLC
+  iintro #H !> %Dl %Dn %S %X Hlc HK Hl Ho Hr #Hh
+  imod H $$ %Dl %Dn %S %X Hlc HK Hl Ho [] Hh with ⟨HK, Hl, Ho, -⟩
+  · itrivial
+  imodintro
+  iframe HK Hl Ho Hr
+
 /-! The commit invariant with the private row. This replaces the live record
 of cmtBodyK at the same namespace. The stopped, closed and crashed cases
 keep their original resources. -/
@@ -2852,7 +2887,7 @@ def cmtInvLastR (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (i0 : Fs.Ino)
     (KB : Data → Data → IProp GF) (γt : GName) (Hk : Data → IProp GF) : IProp GF :=
   iprop(∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗
-    cmtLastLawR γ P W Pkh Pr KB Hk Last ∗
+    cmtLastLawRLC γ P W Pkh Pr KB Hk Last ∗
     inv cmtN iprop(cmtBodyLast γ P W Pk i0 KB γt Last ∨ (crashed ∗ token γt)))
 
 instance cmtInvLastR_persistent (γ : BNames) (P : BParams) (W Pk Pkh : IProp GF)
@@ -2874,7 +2909,7 @@ theorem cmtInvLastR_frame (γ : BNames) (P : BParams) (W Pk : IProp GF)
   iframe Hi
   isplitr
   · ipureintro; exact ht
-  iapply cmtLastLawR_frame γ P W Pk Pr KB Hk Last $$ Hl
+  iapply cmtLastLawRLC_frame γ P W Pk Pr KB Hk Last $$ Hl
 
 /-- On crash, the handler can take the original crash record without
 knowing the generation or retaining a certificate across generations. -/
@@ -3054,12 +3089,12 @@ comes from the live frame, so Hk needs no Timeless instance. -/
 theorem certKR_step_last (γ : BNames) (P : BParams) (W Pk : IProp GF)
     (Pr : GMap GoString BktData → IProp GF) (F : IProp GF) (KB : Data → Data → IProp GF)
     (Dl Dn S : Data) {Hk Last : Data → IProp GF} [Timeless (KB Dl Dn)] [Timeless (Last Dn)] :
-    cmtLastLawR γ P W Pk Pr KB Hk Last ∗ certKR γ P W Pk Pr F S Hk ∗ ▷ KB Dl Dn ∗ ▷ Last Dn ∗ F
+    cmtLastLawRLC γ P W Pk Pr KB Hk Last ∗ certKR γ P W Pk Pr F S Hk ∗ £ 1 ∗ ▷ KB Dl Dn ∗ ▷ Last Dn ∗ F
       ={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=∗ KB (if S = Dn then Dl else Dn) S ∗ Last S ∗ F := by
-  unfold certKR cmtLastLawR
-  iintro ⟨#Hl, ⟨%X, %R, %Hs, #Hh⟩, >HK, >Hlast, HF⟩
+  unfold certKR cmtLastLawRLC
+  iintro ⟨#Hl, ⟨%X, %R, %Hs, #Hh⟩, Hlc, >HK, >Hlast, HF⟩
   icases Hs.1 $$ HF with ⟨Ho, HPr, HR⟩
-  imod Hl $$ %Dl %Dn %S %X HK Hlast Ho HPr Hh with ⟨HK, Hlast, Ho, HPr⟩
+  imod Hl $$ %Dl %Dn %S %X Hlc HK Hlast Ho HPr Hh with ⟨HK, Hlast, Ho, HPr⟩
   imodintro
   iframe HK Hlast
   iapply Hs.2
@@ -3136,7 +3171,13 @@ def kbIcMR (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (γ : 
   match md with
   | .plain => iprop(emp)
   | .crash _ KB _ _ _ _ _ _ _ => iprop(∃ Last : Data → IProp GF, ⌜∀ D, Timeless (Last D)⌝ ∗ Last D ∗
-      □ (⌜∃ path : GoString, γ.db.ns = dbNs path⌝ -∗ cmtLastLawR γ P (W γ) (Pk γ) Pr KB Hk Last))
+      □ (⌜∃ path : GoString, γ.db.ns = dbNs path⌝ -∗ cmtLastLawRLC γ P (W γ) (Pk γ) Pr KB Hk Last))
+
+/-- The crash opener provides its commit law for the state after the hook.
+The mutex and the crash record still use the idle predicate. -/
+def kbIcMRH (P : BParams) (W _Pk Pkh : BNames → IProp GF) (md : BMode hlc GF) (γ : BNames) (D : Data)
+    (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) : IProp GF :=
+  kbIcMR P W Pkh md γ D Pr Hk
 
 /-- (backend-il item (i)) `kbIcM`'s law gives `kbIcMR` at every `Pr`, with the trivial private row. -/
 theorem kbIcM_R (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (γ : BNames) (D : Data)
@@ -3153,6 +3194,7 @@ theorem kbIcM_R (P : BParams) (W Pk : BNames → IProp GF) (md : BMode hlc GF) (
     isplitr
     · itrivial
     iintro !> -
+    iapply cmtLastLawRLC_of_cmtLastLawR
     iapply cmtLastLawR_of_kbCmtLawR
     iapply kbCmtLawR_of
     iexact Hl

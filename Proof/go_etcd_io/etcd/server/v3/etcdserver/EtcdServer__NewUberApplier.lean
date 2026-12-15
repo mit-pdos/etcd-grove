@@ -43,7 +43,7 @@ theorem srv_lpOk
   -- (D67 lead 25) the backend at some installed write protocol `PrW` (`srvBeHookedAny`); `ApplyLeasePrimary` is
   -- generic over it (codex-1 #92 7686115785)
   iunfold srvBeHookedAny at Hbh
-  icases Hbh with ⟨%PrW, #Hbh⟩
+  icases Hbh with ⟨%PrW, %TMs, %TMh, %R, %hTM, #HR, #Hbh⟩
   obtain ⟨hfnn, hfix⟩ := Hf
   ihave #Hbh' := Hbh
   iunfold srvBeHooked at Hbh'
@@ -96,7 +96,7 @@ theorem srv_lpOk
     ihave #Hhk' : backend.plHookRO (GF := GF) B0.γB E.f $$ [Hhk]
     · rw [← mvcc.api.etcdStorage_hookIs]; iexact Hhk
     iunfold apply.claimHalf at Hch
-    icases Hch with ⟨Hch, Hck, Hpk, Hok, Hle⟩
+    icases Hch with ⟨Hch, Hck, Hok, Hle⟩
     -- (ruling 1) the apply thread's epoch half, the server's (`srvLpFix`)
     ihave Hle : srvLessorEpoch (GF := GF) s γk (mvcc.api.mvccLeases E.γ) cl' $$ [Hle]
     · rw [← hfix.le]; iexact Hle
@@ -106,18 +106,18 @@ theorem srv_lpOk
       isplitl [Hev]
       · rw [← hfix.lpev]; iexact Hev
       ipureintro; exact HLT
-    iapply (hALP PrW s γk γ ci cl E γr member B0 (DFrac.own (1 : Qp).half.half) cl' Pre Q Post q L)
-      $$ [Hch Hck Hpk Hok Hbr Htt Hle Hkey Hwt Hwt2 Hrt Hcs HLL Hev] [HΦ']
-    · iframe Hpkg Hbh Hlf Hainv Hch Hck Hpk Hok Hbr Htt Hle Hkey Hhk' Hwt Hwt2 Hrt Hcs HLL Hev %Hnw
+    iapply (hALP PrW TMs TMh R hTM s γk γ ci cl E γr member B0 (DFrac.own (1 : Qp).half.half) cl' Pre Q Post q L)
+      $$ [Hch Hck Hok Hbr Htt Hle Hkey Hwt Hwt2 Hrt Hcs HLL Hev] [HΦ']
+    · iframe Hpkg Hbh HR Hlf Hainv Hch Hck Hok Hbr Htt Hle Hkey Hhk' Hwt Hwt2 Hrt Hcs HLL Hev %Hnw
       isplitr
       · ipureintro; exact hfnn
       first | (rw [hTie]; iunfold srvBkTie; ipureintro; rfl) | (iunfold srvBkTie; ipureintro; rfl)
     inext
-    iintro ⟨HPost, Hch, Hck, Hpk, Hok, Hbr, Htt, Hle, Hkey, Hrt, HLL⟩
+    iintro ⟨HPost, Hch, Hck, Hok, Hbr, Htt, Hle, Hkey, Hrt, HLL⟩
     iapply HΦ'
     iframe HPost Hrt HLL
-    isplitl [Hch Hck Hpk Hok Hle]
-    · iunfold apply.claimHalf; iframe Hch Hck Hpk Hok; rw [hfix.le]; iexact Hle
+    isplitl [Hch Hck Hok Hle]
+    · iunfold apply.claimHalf; iframe Hch Hck Hok; rw [hfix.le]; iexact Hle
     isplitl [Hbr Htt Hkey]
     · iunfold apply.lrOwn
       iexists B0

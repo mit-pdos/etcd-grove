@@ -166,6 +166,7 @@ theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : aut
   · unfold srvFieldsBuiltNA
     iexists v
     unfold srvFieldsBuilt
+    try dsimp only [SrvLent.tmhOpt]
     iframe Hfb
   ihave #Hrdb2 : (∃ v : ReadFields, srvReadBuilt s E v) $$ []
   · unfold srvReadBuiltNK
@@ -177,7 +178,7 @@ theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : aut
   have HEr3 : Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧ (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0) :=
     ⟨h1, h2, h3⟩
   unfold srvBuiltRCL
-  dsimp only [SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt]
+  dsimp only [SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt, SrvLent.tmhOpt]
   iframe Hci Hlp Hfb2 Hreqb Hrdb2 Hrunb Hcrun Hsab Hai Hkvi2 Hti Hci' Hrn Hrunh Hwth Hwtl Hmid HmetaSnap HBr Hsend
   iframe Hrdone HNR Hcv Hcci Hwci Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu
   iframe Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok

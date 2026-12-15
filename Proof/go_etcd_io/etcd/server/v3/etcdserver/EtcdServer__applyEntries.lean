@@ -67,13 +67,20 @@ theorem EtcdServer.applyEntries.wp_proofBatchLink
     (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
-    {qo : Option Qp} (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG) links prs qo) :
-    EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs qo := by
+    {qo : Option Qp}
+    {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
+    {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
+    {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
+    {TMsc : Cluster → TMFam GF} {TMsch : Cluster → ApplyNames → TMFam GF}
+    {Chan : ApplyNames → GName → apply.KChan GF}
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
+    (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan)) :
+    EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan) := by
   have hGI := wp_entryAt_GetIndex hGI
   intro s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr k0 kv rp A γp dv w g sa rt hM hRB Hms
     Hai1 Hok Hci hEok hEpk hdv Hg0 Hrt0 hbt
   unfold EtcdServer.apply.spec EtcdServer.apply.specAt at hApply
-  wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hrac, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv, Hst, Hbe, Happ, Hlr, Hgr, Hmr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hfs, Hka, HRS, #Hkb, Hdv, #Hdvr, Hrun, HAR, HtokR, #Hsup⟩
+  wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hrac, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv, Hst, Hbe, Happ, Hlr, Hgr, Hmr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hfs, Hka, HRS, #Hkb, Hdv, #Hdvr, Hrun, HAR, HtokR, #Hsup, #HtS⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hesl
   iunfold entriesAt at Hentsat
   icases Hentsat with ⟨%Hlen2, #Hent⟩
@@ -185,6 +192,8 @@ theorem EtcdServer.applyEntries.wp_proofBatchLink
     have hrt0 : rt ≠ W64 0 := Hrt0.resolve_left (by rw [hun]; exact hne')
     ihave #Hdvr2 : iprop(dvRes s ρ.raft dv (A ++ ms.drop k)) $$ []
     · rw [← hun]; iexact Hdvr
+    ihave #HtS' : iprop(ciTripSup (Tripc γr.raft.raft.cl) γr.raft.raft.cl rt (ms.drop k)) $$ []
+    · rw [← hun]; iexact HtS
     ihave #Hkb' : iprop(kvBatchR γr (ciEff γ st.k) ai rp A (ms.drop k)) $$ []
     · rw [← hun]; iexact Hkb
     ihave #Hbw' : iprop(batchWaitOk ρ E (ms.drop k)) $$ []
@@ -209,7 +218,7 @@ theorem EtcdServer.applyEntries.wp_proofBatchLink
         ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #Hsup', %Hpost⟩
     · rw [show ai + 1 - 1 = ai by word]
       iframe Hrtm Hsrv Hbw' Hsub Hentsd Hst Hbe Happ Hcs Hcv Hlr Hgr Hmr HKV Hao HW HWA Hfs Hbc' Hlog Hka HRS Hkb'
-        Hdv Hdvr2 Hrun HAR HtokR Hsup
+        Hdv Hdvr2 Hrun HAR HtokR Hsup HtS'
       ipureintro; exact Hg0
     obtain ⟨hg', hli, hlt, hok2, hci2, hstop⟩ := Hpost
     -- `apply` never asks to stop (D19m: no member removed), so `stopWithDelay` is not reached

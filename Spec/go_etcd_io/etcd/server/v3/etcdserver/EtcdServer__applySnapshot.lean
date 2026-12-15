@@ -109,7 +109,27 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
     -- (2026-12-14, ledger "Agreement-only snapshot arm") the apply thread's share of `cur`, in the crash arm only
     (qo : Option Qp := none)
-    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True)) : Prop :=
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
+    -- (ledger "W02 selected member guarantee: the install obligation as a parameter") what the crash arm knows of the
+    -- store `S` beyond its equations (the member guarantee's `memOkSI Inst`): its static install law for the ordinary
+    -- member; a selected owner, whose install changes the ticket and is paid here, passes the store's identity
+    (Inst : SrvStore GF → Prop := SrvStore.install.law)
+    -- (D1, 2026-12-14; ledger "Amendment D1 specSnapM") the server's CI pair predicate and hook predicate at its cluster,
+    -- the batch-lock data family of a generation indexed by its tag, the incoming generation's tag, and the reloaded
+    -- pair's raft-term certificate. The old generation is at `TMt cl tag0`, the new one at
+    -- `TMt cl (some (uint.nat j))`, `j` the snapshot's `Metadata.Index` (codex-1's ruling). Defaults: `srvCIP`,
+    -- `hookSpec`, `metaTMR cl` at every tag, `none`, `True`. What the proof uses of them is the walk's laws, on the
+    -- proof theorems (`applySnapshot.wp_proof_snapM`, `wp_proof_snapCrash`), not here.
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
+    (tag0 : Option Nat := none)
+    (RtC : Cluster → w64 → w64 → IProp GF := fun _ _ _ => iprop(True))
+    -- The crash arm transfers the selected apply resources across backend replacement.
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    -- (ledger "Amendment D1 held family") the crash arm's stop channels' held-lock family, by tag (default `TMt`'s)
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF := fun cl tag _ => TMt cl tag) : Prop :=
   -- (M6b-6, hoisted from both arms' binders after `γp`) `OpenSnapshotBackend`'s receipt bound (`backend.New`'s)
   receiptBound GF ≤ 2 ^ 60 →
   match lent with
@@ -236,7 +256,9 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- (keepfix (c) step 1, #50) the image's stored pair is committed (its image certificate's term row,
            -- `srvImage`): the reload's `ConsistentIndex()` stores it at the mirror
            □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
-           isServerM s γ ci TM E ρ γr ∗
+           -- (D1 (b)) the reloaded pair's raft-term certificate (default `True`)
+           □ RtC γr.raft.raft.cl sv.Metadata'.Index' rt ∗
+           isServerM s γ ci TM E ρ γr (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMt γr.raft.raft.cl tag0) ∗
            taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
            -- (sweep repairs 1, W2) the first receive's payload: the storage's WAL records at or
            -- above the snapshot's index (what `Release` takes)
@@ -309,7 +331,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            srvCfgFieldAddr s go!"QuotaBackendBytes" ↦□ quota ∗
            srvCfgFieldAddr s go!"WarningApplyDuration" ↦□ wad ∗
            -- (review R1's F1, decision 5) the apply thread's quarter
-           srvStopChans γr.raft.raft.cl γ d ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+           srvStopChans γr.raft.raft.cl γ d (TMt γr.raft.raft.cl tag0) ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
            -- (F9) the auth store's `Recover` facts by the mode (`off`: `authRecoverOk`; `on`, Q2's
            -- candidate (ii): the store's invariant at the server's `E.RD` with the snapshot clause,
            -- and the image's committed log)
@@ -324,19 +346,22 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- (J8a-4, 2026-11-01, the user's decision: `notes/decisions.md`, "J8a-4") the meta reads of
            -- a backend the apply thread opens at the protocol's names `π` over an image whose meta keys
            -- are `π.m0`, from its fresh keys and payment rights (until then of any backend at any names
-           -- with `π.m0` the snapshot's, false); (keepfix (c), S2) `srvMetaSnap`'s text, at `metaTMR`
+           -- with `π.m0` the snapshot's, false); (keepfix (c), S2) `srvMetaSnap`'s text, at `metaTMR`; (D1) at the new
+           -- generation's family `TMt cl (some (uint.nat j))`
            □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
              ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
              backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
              backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
              ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
-               backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir' Q')) b -∗
+               backend.isBackend γB P W
+                 (batchLockInv (γ.withPh π) (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')) π γB P Ir' Q')) b -∗
                metaSlot γB P b -∗
                applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
                  go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
           (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
             (Val #ap))
-        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedM s ep sv γ ci E ρ γr k0 d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl ∗
+        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedM s ep sv γ ci E ρ γr k0 d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl
+            (CIPc γr.raft.raft.cl) HkS (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
           notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q }}
   | some L =>
     ∀ [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [ExtSemantics Fs.fsExt] [Fs.FsSemOk]
@@ -399,7 +424,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
         -- (M6b-6) the client's index reader is the meta bucket's consistent index (`dataLive_ren`'s `hjD` at the image;
         -- at the member `dataClAt`, `metaIdxOf_encMeta`; `DataRestartOpen.dataRen_step`'s `hIM`)
         (hIM : ∀ (D' : backend.Data) (m : MetaCI), metaIs D' m → S.idx D' = uint.nat m.1)
-        (hSdd : S.dd = cfg.DataDir') (hCb : L.Cb = S.Cb) (hic : S.icLaw γr.raft.raft.cl) (hinst : SrvStore.install.law S)
+        (hSdd : S.dd = cfg.DataDir') (hCb : L.Cb = S.Cb) (hic : S.icLaw γr.raft.raft.cl) (hinst : Inst S)
         -- (M6b-6) the database syncing: the crash-mode open's (`newFileM`'s crash arm; bbolt's crash-mode `Open`), as at the
         -- member's boot (`bootstrap.spec`'s premise)
         (hnf : cfg.UnsafeNoFsync' = false)
@@ -474,7 +499,10 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- (keepfix (c) step 1, #50) the image's stored pair is committed (its image certificate's term row,
            -- `srvImage`): the reload's `ConsistentIndex()` stores it at the mirror
            □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
-           isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) ∗
+           -- (D1 (b)) the reloaded pair's raft-term certificate (default `True`)
+           □ RtC γr.raft.raft.cl sv.Metadata'.Index' rt ∗
+           isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl)
+             (HkS := HkS) (TMs := TMt γr.raft.raft.cl tag0) (TMh := TMht γr.raft.raft.cl tag0) ∗
            taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
            -- (sweep repairs 1, W2) the first receive's payload: the storage's WAL records at or
            -- above the snapshot's index (what `Release` takes)
@@ -510,7 +538,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            storage.isBackendHooks hk
              ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh ∗
            applyThreadOpt γ qo st ∗ applyBackend γ ci b ∗
-           srvApplyKVM s E ρ.wait γ ρ.lw x (kvAuth γr.kv A) ∗ srvRestRpM E γr A r0 ∗
+           srvApplyKVM s E ρ.wait γ ρ.lw x (kvAuth γr.kv A) (be s E ρ.lw) (Chan γ ρ.lw) ∗ srvRestRpM E γr A r0 ∗
            -- (S2–S4, review r1 F1) in either auth mode, the image's log committed (until then the `on`
            -- arm's alone, `snapAuthResM`)
            srvRLogLb γr.raft A' ∗
@@ -558,7 +586,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            srvCfgFieldAddr s go!"WarningApplyDuration" ↦□ wad ∗
            -- (review R1's F1, decision 5) the apply thread's quarter
            -- (M6b-6) the old backend at the crash mode, at its inode `i0`
-           srvStopChansM (some i0) γr.raft.raft.cl γ d ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+           srvStopChansM (some i0) γr.raft.raft.cl γ d (TMt γr.raft.raft.cl tag0) (TMht γr.raft.raft.cl tag0) ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
            -- (F9) the auth store's `Recover` facts by the mode (`off`: `authRecoverOk`; `on`, Q2's
            -- candidate (ii): the store's invariant at the server's `E.RD` with the snapshot clause,
            -- and the image's committed log)
@@ -573,19 +601,23 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
            -- (J8a-4, 2026-11-01, the user's decision: `notes/decisions.md`, "J8a-4") the meta reads of
            -- a backend the apply thread opens at the protocol's names `π` over an image whose meta keys
            -- are `π.m0`, from its fresh keys and payment rights (until then of any backend at any names
-           -- with `π.m0` the snapshot's, false); (keepfix (c), S2) `srvMetaSnap`'s text, at `metaTMR`
+           -- with `π.m0` the snapshot's, false); (keepfix (c), S2) `srvMetaSnap`'s text, at `metaTMR`; (D1) at the new
+           -- generation's family `TMt cl (some (uint.nat j))`
            □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
              ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn ∧ π.hkc = γB.hkc⌝ -∗
              backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
              backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
              ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
-               backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir' Q')) b -∗
+               backend.isBackend γB P W
+                 (batchLockInv (γ.withPh π) (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')) π γB P Ir' Q')) b -∗
                metaSlot γB P b -∗
                applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
                  go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
           (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
             (Val #ap))
-        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl (links γr k0 ρ.lw) qo prs ∗
+        {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl (links γr k0 ρ.lw) qo prs
+            (CIPc γr.raft.raft.cl) HkS (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) be Chan
+            (TMht γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
           notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q L.Own L.Cb L.Hn }}
 
 /-- **`applySnapshot`'s spec** (J8b, 2026-11-01): the cases, the empty snapshot (`specEmpty`), a

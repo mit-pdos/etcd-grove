@@ -38,8 +38,13 @@ variable {lw : GName} {Ch : apply.KChan GF} {γA : ApplyNames} {γr0 : SrvRaft}
 /-- (#90 pg89, ledger pg88 T4) **The server's clock mirror** (its KV invariant's, `kvInv_clockTieX`), for `srvLeLend`. -/
 theorem isServerM_clockTieX (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF)
-    (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) ⊢ ⌜ρ.kv.lm = .revocable⌝ -∗ leasetiming.clockTieX ρ.kv := by
+    (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    -- (D1, 2026-12-14) the server's CI predicate, hook predicate and batch-lock data family (`isServerM`'s)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ⊢ ⌜ρ.kv.lm = .revocable⌝ -∗ leasetiming.clockTieX ρ.kv := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨%hρ, -, -, -, #Hat, -⟩
@@ -88,18 +93,25 @@ theorem snap_backendOptsOk {γL : GName}
       opts'.RaftStatus' = interface.mkOk EtcdServer.ty.PointerType #s ∧
       opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s)
     (PrNew : GMap GoString backend.BktData → IProp GF)
-    (hfix : srvLpFix s ρ.kv (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl
+    -- (D1, 2026-12-14) the new generation's batch-lock data family (default `metaTMR`)
+    (TMn : TMFam GF)
+    (hfix : srvLpFix s ρ.kv (snapE E (snapγ γ π0 γB) (TMn (futPhys π0 γB) γB P iprop(True) (fun _ => iprop(True))) ci d' g γB al ast lp cl
       d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew))
     (Lk : TLink GF) (hMove : lkMoveK (snapγ γ π0 γB) Lk iprop(True))
-    (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    -- (D1, 2026-12-14) the server's CI predicate, hook predicate and batch-lock data family (`isServerM`'s)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) ∗ srvLgAddr s ↦□ lg ∗
-      isServerCI s (snapγ γ π0 γB) ci γr.raft.raft.cl TRow.triv Lk ∗
-      backend.isBackend d'.γB d'.P W (batchLockInv (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P)) d'.be PrNew ∗
+      isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ∗ srvLgAddr s ↦□ lg ∗
+      isServerCI s (snapγ γ π0 γB) ci γr.raft.raft.cl TRow.triv Lk CIP ∗
+      backend.isBackend d'.γB d'.P W (batchLockInv (snapγ γ π0 γB) (TMn (futPhys π0 γB) γB P iprop(True) (fun _ => iprop(True)))) d'.be PrNew ∗
       backend.plHookRO γB g ∗
       □ mvcc.api.isMvcc E.kv E.γ ∗ apply.envAus E Ch ∗
       apply.isAlarmStore al (fun _ => batchLockInv (snapγ γ π0 γB)
-        (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P)) g (srvBkTie d') iprop(False) ∗
+        (TMn (futPhys π0 γB) γB P iprop(True) (fun _ => iprop(True)))) g (srvBkTie d') iprop(False) ∗
       □ (∀ (id : w64) (r r' : GMap GoString backend.BktData),
         lease.leaseGranted (mvcc.api.mvccLeases E.γ) id -∗ backend.rbUpdS PrNew (· = go!"lease") r r') ∗
       authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
@@ -109,7 +121,7 @@ theorem snap_backendOptsOk {γL : GName}
       lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
       -- (#90 S8c, ledger pg70 reading 2) the lessor's TTL pin, for `leLend`'s TTL conjunct
       lease.lessorTtlPin (mvcc.api.mvccLeases E.γ) (srvWlt ρ.kv) ⊢
-    apply.backendOptsOk (snapE E (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P) ci d' g γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) Ch
+    apply.backendOptsOk (snapE E (snapγ γ π0 γB) (TMn (futPhys π0 γB) γB P iprop(True) (fun _ => iprop(True))) ci d' g γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) Ch
       opts' := by
   subst hγB
   obtain ⟨Hu1, Hu2, Hu3, Hu4, Hu5, Hu6, Hu7, Hu8, Hu9⟩ := hopts
@@ -119,7 +131,7 @@ theorem snap_backendOptsOk {γL : GName}
   simp only [snapE, apply.AEnv.onBe]
   rw [Hu1, Hu2, Hu3, Hu4, Hu5, Hu6, Hu7, Hu8, Hu9]
   isplitr
-  · iapply snap_lg_nn s γ ci TM E ρ γr lg Lk PrOld $$ [$HS $Hlg]
+  · iapply snap_lg_nn s γ ci TM E ρ γr lg Lk PrOld CIP HkS TMs TMh $$ [$HS $Hlg]
   isplitr
   · iunfold apply.isApplyKV; iexact HisM
   isplitr
@@ -143,18 +155,18 @@ theorem snap_backendOptsOk {γL : GName}
   · iapply snap_isClusterP (U := membership.memUrls (memBoot γr.raft.raft.boot)) E.authMode al ast lp cl d' W _ PrNew g hgnn hclb
     iframe HclA HB Hhook Hvcn
   isplitr
-  · iapply snap_isRaftStatus hMID hLead hTerm s γ ci TM E ρ γr Lk PrOld $$ [$Hpkg $HS]
+  · iapply snap_isRaftStatus hMID hLead hTerm s γ ci TM E ρ γr Lk PrOld CIP HkS TMs TMh $$ [$Hpkg $HS]
   isplitr
-  · iapply snap_isSnapshotServer hFS s γ ci TM E ρ γr Lk PrOld $$ [$Hpkg $HS]
+  · iapply snap_isSnapshotServer hFS s γ ci TM E ρ γr Lk PrOld CIP HkS TMs TMh $$ [$Hpkg $HS]
   isplitr
-  · iapply snap_isConsistentIndexer hCIg s _ ci _ Lk hMove $$ [$Hpkg $HCI]
+  · iapply snap_isConsistentIndexer hCIg s _ ci _ Lk hMove CIP $$ [$Hpkg $HCI]
   · -- (lease stage B, ruling 1 (b)) `E.LE`'s lending, the server's (`srvLpFix`)
     have hle := srvLpFix.leLend (GF := GF) hfix
     simp only [snapE, apply.AEnv.onBe] at hle
     iapply hle
     isplitr
     · iexact HtPin
-    · iapply isServerM_clockTieX s γ ci TM E ρ γr Lk PrOld $$ HS
+    · iapply isServerM_clockTieX s γ ci TM E ρ γr Lk PrOld CIP HkS TMs TMh $$ HS
 
 end proof
 end EtcdGrove

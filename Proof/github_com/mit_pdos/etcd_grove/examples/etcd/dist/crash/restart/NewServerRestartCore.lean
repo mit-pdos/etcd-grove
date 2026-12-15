@@ -1813,16 +1813,27 @@ theorem NewServer.wp_proofRCore
     · rw [if_pos h]; exact Hm0.2.1
   imod (srvLink_effRaise γA γ ρ.lw ⟨kth, γA.m0.1, W64 0, false⟩ γA.m0.1 rfl (by simp only; rw [hci, Hm0.2.1]; exact Int.le_refl _))
     $$ [$Hcons $HlwK $Hthr] with ⟨HlwK, Hthr⟩
+  -- (2026-12-14, #92 7705547907) the backend's claim-key half split: `⅜` to the apply thread (`claimHalf`), `⅛` to
+  -- the link's claim slot, at the image's log's claim (`HclD'`)
+  ihave ⟨Hck, HckSl⟩ := apply.ckHalf_split γA.ph.ck _ $$ Hck
   imod (srvLink_publish_at γA TRow.triv γ ρ.lw ⟨E₀.γs, ρ.rd.kv, [], W64 0, ρ.lw, ρ.lw, ρ.lw, ρ.lw⟩
-      ⟨kth, γA.m0.1, γA.m0.1, false⟩ A none (by simp only; rw [Hm0.2.1]; have := HiA; word))
-    $$ [HlwK Hthr Hst8] with ⟨%nmP, #HpubP, %HnmP, HlhP, HubP, Hthr⟩
+      ⟨kth, γA.m0.1, γA.m0.1, false⟩ A none (by simp only; rw [Hm0.2.1]; have := HiA; word)
+      A (by simp only; rw [Hm0.2.1]; have := HiA; word))
+    $$ [HlwK Hthr Hst8 HckSl] with ⟨%nmP, #HpubP, %HnmP, HlhP, HubP, Hthr⟩
   · iframe Hcons HbtEnd HlwK Hthr Hst8
     isplitr
     · iExactEq HA0; rfl
-    unfold idRows
-    imodintro
-    iintro %j %hj
-    exfalso; simp only at hj; omega
+    isplitr
+    · unfold idRows
+      imodintro
+      iintro %j %hj
+      exfalso; simp only at hj; omega
+    isplitr
+    · iExactEq HA0; rfl
+    have hA3 : claimOfP d.P D = kvClaim ρ.rd.kv A := by rw [claimOfP_KB d D]; exact HclD'
+    simp only
+    rw [← hA3]
+    iexact HckSl
   ihave #HsupT2 := ciLoadSup_eff _ γA _ γA.m0.1 $$ HsupT
   have h0T : (∅ : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) =
       srvApi.itemsOfLog (kvModel ρ.rd.kv A) := by rw [← hpi]; rfl
@@ -2550,6 +2561,7 @@ theorem NewServer.wp_proofRCore
     iexists ⟨cfg.Logger', GoInterface.nil, lease.lessorIface lp, #hook, fcn, alst, bc.cl',
       cfg.QuotaBackendBytes', «$v2_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
     unfold srvFieldsBuilt srvLeadInv
+    try dsimp only [SrvLent.tmhOpt]
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, fun h => by simpa using HγB.2.2.2.2.symm.trans h⟩, d.γB, _, rfl, rfl,
@@ -2964,7 +2976,11 @@ theorem NewServer.wp_proofRCore
         rfl
       isplitr [Hopn Hcr0]; rotate_left
       · iunfold apply.cmpOwn
-        iframe Hopn Hcr0
+        iframe Hopn
+        -- (live289) the ordinary right is the quarter: `cmpRight false` is `crOwn`
+        iExactEq Hcr0
+        unfold apply.cmpRight apply.cmpShare srvApi.crOwn
+        rfl
       iunfold apply.kvOwn
       isplitl [Hw0]
       · iexists _; iexact Hw0

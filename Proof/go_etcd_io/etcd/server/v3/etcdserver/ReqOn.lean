@@ -797,7 +797,7 @@ instance isServerReqM_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ :
 token provider is ready (`auth.tpReady`, auth-schema-fix S1 option A). -/
 theorem srvAuthBound_of_uberBase (s : Loc) (ua : GoInterface) (E : apply.AEnv GF)
     (h : E.authMode.isOn = true) :
-    srvUberBase (GF := GF) s ua E (srvApi.srvChan γA lw) ⊢ □ (auth.tpReady E.authMode -∗ srvAuthBound s E) := by
+    srvUberBase (GF := GF) s ua E Ch ⊢ □ (auth.tpReady E.authMode -∗ srvAuthBound s E) := by
   iintro #Hb !> #Hrdy
   iunfold srvUberBase at Hb
   icases Hb with ⟨%au, %le, #Hauf, -, -, -, %stl, -, -, -, #HbB⟩

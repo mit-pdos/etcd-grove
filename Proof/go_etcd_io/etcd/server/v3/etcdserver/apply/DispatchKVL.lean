@@ -261,7 +261,7 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
-      apply.kvOwnPre v3 E Ch c rq log T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T) Pre Q Post apply.bkRd ∗
+      apply.kvOwnPre v3 E Ch c rq log T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T) Pre Q Post cl apply.bkRd ∗
       apply.certPreVW v3 E c rq log (fun oc => And (Not (apply.claimSkips cl rq v3))
         (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T oc)) ∗
       ⌜apply.rqOk E.lm log rq ∧ apply.dispatchOk E.authOn rq⌝ ∗
@@ -820,7 +820,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
     have hok := Hok.1
     simp only [rqOk, hk] at hok
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave ⟨%Lm, %HLm, Hmp, HLt⟩ := apply.mPreKL_at_ltHalf E _ c _ info _ log T Pre Q Post $$ [$Hmp $HLt]
     ihave Hmp := apply.mPreAt_monoX _ _ _ _ _ _ _ _
       (X' := apply.authOutLL E.authMode hh (auth.authInfoM info) ci rq log (apply.putPerms x)
@@ -862,7 +862,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
     have hok := Hok.1
     simp only [rqOk, hk] at hok
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
     ihave Hmp := apply.mPreK_monoX _ _ _ _ _ _ _
       (X' := fun oc => ∃ e, e = x.base.rangeEnd ∧ apply.authOutL E.authMode hh (auth.authInfoM info) ci rq log
@@ -911,7 +911,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       | none => rw [h'] at h; cases h
       | some tw => exact ⟨tw, rfl⟩
     ihave #HRW := apply.optReqIs_some _ _ _ _ htw $$ HTxW
-    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+    ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave ⟨%Lm, %HLm, Hmp, HLt⟩ := apply.mPreKL_at_ltHalf E _ c _ info _ log T Pre Q Post $$ [$Hmp $HLt]
     ihave Hmp := apply.mPreAt_monoX _ _ _ _ _ _ _ _
       (X' := apply.txnOutLL E.authMode hh (auth.authInfoM info) ci rq log tw
@@ -1067,7 +1067,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       have hd : decide (rq.leaseRevokeClaim = W64 0) = true := decide_eq_true hc0
       simp only [hd, Bool.not_true]
     all_goals
-      ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post $$ [$Hkv $Hres]
+      ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
       ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
       ihave Hmp := apply.mPreK_monoX _ _ _ _ _ _ _
         (X' := apply.authOutLL E.authMode hh (auth.authInfoM info) ci rq log []

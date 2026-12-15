@@ -49,7 +49,7 @@ lessor ever had, `U` (`everOwn`), a grant's id new to them unless the lessor is 
 record's TTL `t` at least the grant's request (`grantTTLOk`). (Auth-lease S4 item 7b, 2026-11-17)
 In a cluster that grants leases, the lessor window's target for the request (`winTgt`), asked only with `v3`
 (without it nothing reaches the backend) (T10 step 2) Its no-lock outcome (`cPost`'s `Pre` disjunct) changed nothing the
-server's models track (`dispatchNoEff`). (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) The apply
+server's models track, including the lease-primary claim (`dispatchNoEff`). (Lease timing S5 stage B, the claim tie's ghost, ledger 2026-12-07) The apply
 thread's half of the latest applied claim at `cl` (`claimHalf`) and the lease-primary applier's resource (`lrOwn`),
 which `LeaseClaimCurrent` and `ApplyLeasePrimary` borrow (`uberIs`'s `lpOk`); given back, the claim one more after a
 `LeasePrimary` request with `v3` (`claimNext`). (S5c of the promise ghost, ledger 2026-12-10 pg19) A lease-primary
@@ -62,7 +62,7 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
-      apply.kvOwnPreO cc v3 E Ch c rq log T (fun _ => True) rs Pre Q Post apply.bkRd ∗ apply.certPreV v3 E c rq log ∗
+      apply.kvOwnPreO cc v3 E Ch c rq log T (fun _ => True) rs Pre Q Post cl apply.bkRd ∗ apply.certPreV v3 E c rq log ∗
       ⌜apply.rqOk E.lm log rq ∧ apply.dispatchOk E.authOn rq ∧
         (v3 = true → apply.cmpAdmit log rq)⌝ ∗
       ⌜(E.lg = true → v3 = true → apply.winTgt E.win rq log T) ∧ (E.lg = false → E.win = none)⌝ ∗
@@ -71,10 +71,10 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
       apply.revokeOwn E rq ∗
       ⌜c.authOn = E.authOn⌝ ∗ srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗
       E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ ⌜apply.restReqOk rq rs⌝ ∗ ⌜apply.ccOk cc v3 E rq⌝ ∗ E.RO rs ∗
-      apply.cmpOwn E crev ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 ∗ apply.grantEv E rq cl T v3 }}
+      apply.cmpOwn E crev Ch.loan ∗ apply.claimHalf E cl ∗ apply.lrOwn E ∗ apply.lpWT E rq cl v3 ∗ apply.lpEv E rq cl T v3 ∗ apply.grantEv E rq cl T v3 }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗ E.FS ∗
-      apply.cmpOwn E (apply.dispatchCrev c rq v3 crev) ∗
+      apply.cmpOwn E (apply.dispatchCrev c rq v3 crev) Ch.loan ∗
       ∃ (a' : GoInterface) (c' : apply.Chain) (o : apply.Outcome),
         structFieldRef uberApplier go!"applyV3" p ↦ a' ∗ apply.applierSpec E Ch c' a' ∗
         apply.kvOwn E (o.logAfter log) ∗
@@ -83,7 +83,7 @@ abbrev apply.uberApplier.dispatch.spec : Prop :=
         (∃ t : w64, ⌜apply.grantTTLOk rq t ∧ apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRest T rq v3 o
           (apply.grantRest t rq v3 o (apply.restAfter rq v3 rs)))) ∗
         ⌜apply.grantOutOk c rq v3 T o⌝ ∗
-        apply.cPost v3 Pre Post (apply.dispatchNoEff c rq v3 log crev T rs o) ∗
+        apply.cPost v3 Pre Post (apply.dispatchKind rq ≠ .leasePrimary ∧ apply.dispatchNoEff c rq v3 log crev T rs o) ∗
         ⌜apply.dispatchStepCl cl c rq v3 log o ∧ apply.chainAfter rq v3 c c' ∧
           apply.kvFloorOk rq v3 F log o ∧ a' = a ∧ c' = c⌝ ∗
         (∀ _ : v3 = true, apply.chainClass E.authMode info c rq o) ∗ apply.grantRes E rq o ar ∗

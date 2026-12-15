@@ -84,16 +84,61 @@ theorem EtcdServer.wp_runL_of_jobs [ExtSemantics clockExt] [ClockSemOk] [HasExt 
     (hAS : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prs qo) :
     EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo :=
   EtcdServer.run.wp_proofLink links prs qo (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
-    (stop_cleanup_crash EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
+    (hCl := (stop_cleanup_crash EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
       backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
       schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccReaders_split_law_holds
       mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
-      srvTermPos_of_cluster_holds auth.authStore.wp_Close links prs qo L)
-    hAB hAS EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm
+      srvTermPos_of_cluster_holds auth.authStore.wp_Close links prs qo :
+        stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs qo) L)
+    EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm
     schedule.wp_NewFIFOScheduler EtcdServer.wp_getLead EtcdServer.wp_setLead EtcdServer.wp_isLeader
     notify.Notifier.wp_Notify v2stats.ServerStats.wp_BecomeLeader EtcdServer.wp_leaseDemote EtcdServer.wp_kickLeasePrimary EtcdServer.wp_getCommittedIndex
     EtcdServer.wp_setCommittedIndex raftNode.wp_start raftNode.wp_apply schedule.wp_NewJob
     schedule.Scheduler.wp_Schedule
+
+/-- I-L. (ledger "Amendment D1 run channel and row") **The run loop at a lent mode, at any families**: `wp_runL_of_jobs`
+with `run.wp_proofLink`'s families (the server's CI predicate, the hook's triple and predicate, the batch-lock family
+per generation, the starting generation, the mirror row, the reload's certificate and the row's seed, the applier's
+channel and backend row) and its laws as hypotheses, the stop's cleanup `stop_cleanup_crash` at them (its freeze law
+`hFz`, the row's quarter `rowOwn` and its view at the stop `hRowV`: ledger "Amendment D1 run row at stop"). The selected restart's instance (codex-1's `wp_applyEntryNormalCrRestart`) states its
+`hAB`/`hAS` at its families and passes them here. -/
+theorem EtcdServer.wp_runL_of_jobsF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF)
+    (qo : Option Qp)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
+    (HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
+    (TMt : Cluster → Option Nat → TMFam GF) (tag0 : Option Nat)
+    (MirK : RNNames GF → w64 → Nat → IProp GF) (RtC : Cluster → w64 → w64 → IProp GF)
+    (MirS : ApplyNames → RNNames GF → IProp GF)
+    (Chan : ApplyNames → GName → apply.KChan GF) (be : Loc → apply.AEnv GF → GName → IProp GF)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family, by tag
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)] [hMP : ∀ γn rt n, Persistent (MirK γn rt n)]
+    (hAB : ∀ tag : Option Nat, EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) links prs qo CIPc Tripc HkSp
+      (TMsc := fun cl => TMt cl tag) (be := be) (Chan := Chan) (TMsch := fun cl => TMht cl tag))
+    (hAS : ∀ tag : Option Nat,
+      EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) links prs qo CIPc HkSp TMt tag RtC be Chan TMht)
+    (hKit : runKitLaw MirK Tripc CIPc) (hNext : runNextLaw MirK) (hRtC : runRtCLaw MirK RtC)
+    (hSeed : runSeedLaw MirK MirS) (hLS : runLoadLaw CIPc MirK) (hRevL : runRevokeLaw (hG := hG) HkSp TMt)
+    (hFz : ∀ cl tag, tmFreezeLawH (GF := GF) (hG := hG) cl (TMt cl tag) (CIPc cl) (TMht cl tag))
+    (rowOwn : mvcc.api.MvccName → mvcc.KBReal → IProp GF)
+    (hRowV : ∀ s E lw, be s E lw ⊢ srvBeOwnLent (GF := GF) s E lw ∗ ∃ d : mvcc.KBReal,
+      ⌜E.BkTie = srvBkTie d⌝ ∗ inv shareN (srvShare E.γ d E.γl) ∗ rowOwn E.γ d) :
+    EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MirS Chan be TMht :=
+  EtcdServer.run.wp_proofLink links prs qo (some L) srvStopLeft schedule.Scheduler.wp_Stop raftNode.wp_stop
+    EtcdServer.wp_Logger raftpb.SnapshotMetadata.wp_GetIndex raftpb.SnapshotMetadata.wp_GetTerm
+    schedule.wp_NewFIFOScheduler EtcdServer.wp_getLead EtcdServer.wp_setLead EtcdServer.wp_isLeader
+    notify.Notifier.wp_Notify v2stats.ServerStats.wp_BecomeLeader EtcdServer.wp_leaseDemote EtcdServer.wp_kickLeasePrimary EtcdServer.wp_getCommittedIndex
+    EtcdServer.wp_setCommittedIndex raftNode.wp_start raftNode.wp_apply schedule.wp_NewJob
+    schedule.Scheduler.wp_Schedule CIPc Tripc HkSp TMt tag0 MirK RtC MirS Chan be TMht hAB hAS
+    (hCl := (stop_cleanup_crash EtcdServer.wp_Cleanup storage.BackendHooks.wp_OnPreCommitUnsafe consistentIndex.wp_UnsafeSave
+      backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID
+      schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_mvccReaders_split_law_holds
+      mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds
+      srvTermPos_of_cluster_holds auth.authStore.wp_Close links prs qo CIPc HkSp TMt TMht hFz Chan be rowOwn hRowV :
+        stopCleanupImage.specCrash (GF := GF) (hG := hG) links prs qo CIPc HkSp TMt Chan be TMht) L)
+    hKit hNext hRtC hSeed hLS hRevL
 
 /-- I-L. The ordinary batch is the only missing job once the selected
 link implements snapshot swap, restore and the new backend's hooks. -/
@@ -119,13 +164,41 @@ theorem EtcdServer.wp_startL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (qo : Option Qp := none)
     (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo) :
     EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo :=
-  EtcdServer.start.wp_proofLink (lent := some L) (IL := srvStopLeft) links prs qo
+  EtcdServer.start.wp_proofLinkF (lent := some L) (IL := srvStopLeft) links prs qo
     EtcdServer.wp_Logger zap.Logger.wp_Info zap.wp_String zap.wp_Uint64 wait.wp_New wait.wp_NewTimeList
     wait.timeList.wp_Wait wait.timeList.wp_Trigger read.wp_NewRead notify.wp_NewNotifier EtcdServer.wp_MemberID
     EtcdServer.wp_Cluster membership.RaftCluster.wp_ID types.ID.wp_String semver.Version.wp_String version.wp_Cluster
     prometheus.GaugeVec.wp_With hRun EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping
     EtcdServer.wp_LeaderChanged EtcdServer.wp_FirstCommitInTermNotify EtcdServer.wp_NextRequestID
     EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex srvApi_wp_Status
+    startMSLaw_default
+
+/-- I-L. (ledger "Amendment D1 start at the families") **`start` at a lent mode, at any families**: `wp_startL_of_run`
+with `run` at the families (`wp_runL_of_jobsF`'s) and the built row's meta-snapshot bundle `MSt` with its law `hMS`
+(`run`'s meta-snapshot rows at every generation and the mirror row's seed off it). -/
+theorem EtcdServer.wp_startL_of_runF [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]
+    (links : ReadNames → Nat → GName → TLink GF) (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF) (L : SrvLent GF)
+    (qo : Option Qp)
+    {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
+    {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
+    {TMt : Cluster → Option Nat → TMFam GF} {tag0 : Option Nat}
+    {MirS : ApplyNames → RNNames GF → IProp GF}
+    {Chan : ApplyNames → GName → apply.KChan GF} {be : Loc → apply.AEnv GF → GName → IProp GF}
+    {TMht : Cluster → Option Nat → ApplyNames → TMFam GF}
+    (MSt : Cluster → ApplyNames → RNNames GF → IProp GF) [hMSP : ∀ cl γ γn, Persistent (MSt cl γ γn)]
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
+    (hRun : EtcdServer.run.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MirS Chan be
+      TMht)
+    (hMS : ∀ cl γ γn, MSt cl γ γn ⊢ (∀ tag : Option Nat, srvMetaSnap (GF := GF) cl γ (TMt cl tag)) ∗ MirS γ γn) :
+    EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft links prs qo CIPc HkSp TMt tag0 MSt Chan be TMht :=
+  EtcdServer.start.wp_proofLinkF (lent := some L) (IL := srvStopLeft) links prs qo
+    EtcdServer.wp_Logger zap.Logger.wp_Info zap.wp_String zap.wp_Uint64 wait.wp_New wait.wp_NewTimeList
+    wait.timeList.wp_Wait wait.timeList.wp_Trigger read.wp_NewRead notify.wp_NewNotifier EtcdServer.wp_MemberID
+    EtcdServer.wp_Cluster membership.RaftCluster.wp_ID types.ID.wp_String semver.Version.wp_String version.wp_Cluster
+    prometheus.GaugeVec.wp_With hRun EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping
+    EtcdServer.wp_LeaderChanged EtcdServer.wp_FirstCommitInTermNotify EtcdServer.wp_NextRequestID
+    EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex raftNode.wp_ReadState raftNode.wp_ReadIndex srvApi_wp_Status
+    hMS
 
 /-- I-L. Link both startup calls to the running server at the selected link. -/
 theorem EtcdServer.wp_StartL_of_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt]

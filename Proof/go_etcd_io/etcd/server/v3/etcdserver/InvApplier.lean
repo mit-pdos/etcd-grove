@@ -1381,10 +1381,18 @@ from the crash mode's output (`KeepB`'s `srvOutK`, `srvRecMode`'s) in the crash 
 in the plain ones; every server today states it at the default `True`. -/
 def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
     (Pf : backend.Data → IProp GF := fun _ => iprop(True))
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    -- (2026-12-14, #92 7694885888; ledger) the installed lock's hook data at the backend `B` (default `metaTMR cl`, at
+    -- `True`/`True` as before; the saved restart passes `fun π γB P _ _ => rtMeta cl tag π γB P (Ir γB) (Q γB)`, its
+    -- installed `Ir`/`Q` at the open's tag). A constant default, not a `fun`: an instantiated `fun` default stays a
+    -- beta-redex that `iframe`/`rw` do not see through (applynormal-108/-109)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ cl)
+    -- (ledger "Amendment D1 held family, layer 2") the hook lock's held family (default the lock's)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : IProp GF :=
   iprop(∃ (B : mvcc.KBReal) (bh lgh : Loc) (gx : GName),
     ⌜E.BkTie = srvBkTie B ∧ ciKeys B.P ∧ storage.hooksParams B.P ∧
-      E.Pk B = batchLockInv γ (metaTMR cl γ.ph B.γB B.P) ∧
+      E.Pk B = batchLockInv γ (TMs γ.ph B.γB B.P iprop(True) (fun _ => iprop(True))) ∧
       γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls ∧
       -- (claim tie step 4, ledger 2026-12-08) the environment's claim-key ghost the backend's
       E.γck = γ.ph.ck ∧
@@ -1402,18 +1410,21 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply
     backend.hooksAt B.be (storage.hooksIface bh) ∗
     -- (D11 (b) layer 2, ledger 2026-12-11) the backend at its hooks' held resources (`newPostKM`'s), for the
     -- commit requests the hooks serve (`commitReq_freeze`)
-    srvHookLock γ B.γB B.P (mvcc.api.mvccW gx) (batchLockInv γ (metaTMR cl γ.ph B.γB B.P)) B.be PrW ∗
+    srvHookLock γ B.γB B.P (mvcc.api.mvccW gx) (batchLockInv γ (TMs γ.ph B.γB B.P iprop(True) (fun _ => iprop(True)))) B.be PrW
+      (batchLockInv γ (TMh γ γ.ph B.γB B.P iprop(True) (fun _ => iprop(True)))) ∗
     □ (∀ D : backend.Data, backend.bSynced B.γB D -∗ ▷ Pf D))
 
 instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
-    (Pf : backend.Data → IProp GF) (PrW : GMap GoString backend.BktData → IProp GF) :
-    Persistent (srvBeHooked (GF := GF) s γ ci cl E Pf PrW) := by
+    (Pf : backend.Data → IProp GF) (PrW : GMap GoString backend.BktData → IProp GF)
+    (TMs : TMFam GF) (TMh : ApplyNames → TMFam GF) :
+    Persistent (srvBeHooked (GF := GF) s γ ci cl E Pf PrW TMs TMh) := by
   unfold srvBeHooked; infer_instance
 
 /-- I-L. The cluster dispatch reads the same writer as the current backend hook. -/
 theorem srvBeHooked_prB {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E : apply.AEnv GF}
-    {Pf : backend.Data → IProp GF} {PrW : GMap GoString backend.BktData → IProp GF} :
-    srvBeHooked (GF := GF) s γ ci cl E Pf PrW ⊢ ⌜E.PrB = fun _ => PrW⌝ := by
+    {Pf : backend.Data → IProp GF} {PrW : GMap GoString backend.BktData → IProp GF} {TMs : TMFam GF}
+    {TMh : ApplyNames → TMFam GF} :
+    srvBeHooked (GF := GF) s γ ci cl E Pf PrW TMs TMh ⊢ ⌜E.PrB = fun _ => PrW⌝ := by
   iunfold srvBeHooked
   iintro ⟨%B, %bh, %lgh, %gx, %hp, -⟩
   obtain ⟨-, -, -, -, -, -, -, -, -, -, hpr⟩ := hp
@@ -1421,9 +1432,12 @@ theorem srvBeHooked_prB {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E
 
 /-- I-L. (D67 lead 25, codex-1 #92 7686115785) **`srvBeHooked` at some installed write protocol `PrW`**: what the
 uber applier's lease-primary context (`srvLpCtx`) keeps, so that a server whose backend is at its installed `srvPr`
-and one at the default `True` give the same context; its consumer (`srv_lpOk`) is generic over `PrW`. -/
+and one at the default `True` give the same context; its consumer (`srv_lpOk`) is generic over `PrW`. (2026-12-14, #92
+7696846918) And at some batch-lock data family `TMs` with the claim write's law (`tmClaimLaw`), so that the saved path's
+`rtMeta` gives it too; (codex-1 #92 7697480445) the law under a persistent premise `□ R`, carried here. -/
 def srvBeHookedAny (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) : IProp GF :=
-  iprop(∃ PrW : GMap GoString backend.BktData → IProp GF, srvBeHooked s γ ci cl E (PrW := PrW))
+  iprop(∃ (PrW : GMap GoString backend.BktData → IProp GF) (TMs : TMFam GF) (TMh : ApplyNames → TMFam GF) (R : IProp GF),
+    ⌜tmClaimLaw TMs R⌝ ∗ □ R ∗ srvBeHooked s γ ci cl E (PrW := PrW) (TMs := TMs) (TMh := TMh))
 
 instance srvBeHookedAny_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF) :
     Persistent (srvBeHookedAny (GF := GF) s γ ci cl E) := by
@@ -1434,15 +1448,50 @@ theorem srvBeHookedAny_of {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} 
     srvBeHooked (GF := GF) s γ ci cl E (PrW := PrW) ⊢ srvBeHookedAny s γ ci cl E := by
   iintro #H
   iunfold srvBeHookedAny
-  iexists PrW
+  iexists PrW, (@metaTMR _ _ _ _ _ cl), (fun _ => @metaTMR _ _ _ _ _ cl), iprop(True)
+  isplitr
+  · ipureintro; exact metaTMR_claimLaw cl
+  isplitr
+  · imodintro; itrivial
+  iexact H
+
+/-- (2026-12-14, #92 7696846918) `srvBeHookedAny` at a data family `TMs` with the claim write's law. -/
+theorem srvBeHookedAny_ofTM {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E : apply.AEnv GF}
+    {PrW : GMap GoString backend.BktData → IProp GF} {TMs : TMFam GF} {TMh : ApplyNames → TMFam GF}
+    (h : tmClaimLaw TMs) :
+    srvBeHooked (GF := GF) s γ ci cl E (PrW := PrW) (TMs := TMs) (TMh := TMh) ⊢ srvBeHookedAny s γ ci cl E := by
+  iintro #H
+  iunfold srvBeHookedAny
+  iexists PrW, TMs, TMh, iprop(True)
+  isplitr
+  · ipureintro; exact h
+  isplitr
+  · imodintro; itrivial
+  iexact H
+
+/-- (codex-1 #92 7697480445) `srvBeHookedAny` at a data family `TMs` whose claim-write law holds under the persistent
+premise `□ R`, given `□ R`. -/
+theorem srvBeHookedAny_ofTMR {s : Loc} {γ : ApplyNames} {ci : Loc} {cl : Cluster} {E : apply.AEnv GF}
+    {PrW : GMap GoString backend.BktData → IProp GF} {TMs : TMFam GF} {TMh : ApplyNames → TMFam GF} {R : IProp GF}
+    (h : tmClaimLaw TMs R) :
+    iprop(□ R ∗ srvBeHooked (GF := GF) s γ ci cl E (PrW := PrW) (TMs := TMs) (TMh := TMh)) ⊢
+      srvBeHookedAny s γ ci cl E := by
+  iintro ⟨#HR, #H⟩
+  iunfold srvBeHookedAny
+  iexists PrW, TMs, TMh, R
+  isplitr
+  · ipureintro; exact h
+  isplitr
+  · iexact HR
   iexact H
 
 /-- **The current backend's open-token names are the protocol's** (2026-11-29, the meta-read fix):
 what a `Close` of the backend needs to take the meta reader's share back (`applyMeta_share`). -/
 theorem srvBeHooked_names (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (E : apply.AEnv GF)
     (Pf : backend.Data → IProp GF := fun _ => iprop(True))
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
-    srvBeHooked (GF := GF) s γ ci cl E Pf PrW ⊢ ∃ B : mvcc.KBReal,
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    srvBeHooked (GF := GF) s γ ci cl E Pf PrW TMs TMh ⊢ ∃ B : mvcc.KBReal,
       ⌜E.BkTie = srvBkTie B ∧ γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ := by
   iintro #H
   iunfold srvBeHooked at H
@@ -1611,12 +1660,33 @@ def srvBeOwn (s : Loc) (E : apply.AEnv GF) (γw : GName) : IProp GF :=
 /-- (d6 step a2, 2026-12-08) **The apply thread's part of `s.be` with the row's quarter lent** (`srvBeOwn` without
 `srvShareQ`): what `Restore` leaves, having taken the old backend's share whole for good (`srvBeOwn_share`), until
 `s.be`'s swap (`srv_be_swap`). -/
-def srvBeOwnLent (s : Loc) (E : apply.AEnv GF) (γw : GName) : IProp GF :=
+def srvBeOwnLentFull (s : Loc) (E : apply.AEnv GF) (γw : GName) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
     srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false ∗
     inv shareN (srvShare E.γ d E.γl) ∗ lendHalf γw false ∗ unbumpWit γw)
+
+/-- The resource ordinary entries borrow while the caller keeps the other quarter. -/
+def srvBeOwnLent (s : Loc) (E : apply.AEnv GF) (γw : GName) : IProp GF :=
+  iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
+    srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
+    dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
+    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false ∗
+    inv shareN (srvShare E.γ d E.γl) ∗ lendRead γw false ∗ unbumpWit γw)
+
+theorem srvBeOwnLentFull_split (s : Loc) (E : apply.AEnv GF) (lw : GName) :
+    srvBeOwnLentFull (GF := GF) s E lw ⊣⊢ srvBeOwnLent s E lw ∗ lendRead lw false := by
+  unfold srvBeOwnLentFull srvBeOwnLent
+  constructor
+  · iintro ⟨%d, %hd, Hbe, Hg, Hro, Hpl, Hrt, Hlv, Hsh, Hlh, Hub⟩
+    ihave ⟨Ha, Hb⟩ := (lendHalf_split lw false).1 $$ Hlh
+    isplitr [Hb]
+    · iexists d; iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Ha Hub; ipureintro; exact hd
+    iexact Hb
+  iintro ⟨⟨%d, %hd, Hbe, Hg, Hro, Hpl, Hrt, Hlv, Hsh, Ha, Hub⟩, Hb⟩
+  ihave Hlh := (lendHalf_split lw false).2 $$ [$Ha $Hb]
+  iexists d; iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hlh Hub; ipureintro; exact hd
 
 /-- **The apply thread's applier state at its current lessor window** (auth-lease S4 item 7b F4, option (A)): the apply
 package's `applyKV` at a copy of `E` with the window `w` the apply thread holds open between entries (the server's base
@@ -1885,9 +1955,9 @@ kept in the closing wand). -/
 theorem srvApplyKVW_open (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) :
     srvApplyKVW E Ch ua x ⊢ ∃ (p : Loc) (c : Int),
       ⌜ua = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
-      apply.uberOwn E Ch p x.chain ∗ srvApi.wStQ E.γs E.stq x.log c ∗ apply.kvBk E ∗ apply.cmpOwn E x.crev ∗
+      apply.uberOwn E Ch p x.chain ∗ srvApi.wStQ E.γs E.stq x.log c ∗ apply.kvBk E ∗ apply.cmpOwn E x.crev Ch.loan ∗
       (∀ c' : Int, apply.uberOwn E Ch p x.chain -∗ srvApi.wStQ E.γs E.stq x.log c' -∗ apply.kvBk E -∗
-        apply.cmpOwn E x.crev -∗ srvApplyKVW E Ch ua x) := by
+        apply.cmpOwn E x.crev Ch.loan -∗ srvApplyKVW E Ch ua x) := by
   iintro H
   iunfold srvApplyKVW at H
   icases H with ⟨%wn, %Hwn, H⟩
@@ -1926,9 +1996,10 @@ theorem srvApplyKVW_open (E : apply.AEnv GF) (ua : GoInterface) (x : apply.Apply
     iframe Hll Hrd
   iExactEq Hc; rfl
 
-/-- **The apply thread's compaction right's quarter, lent** (`cmpOwn`'s `crOwn`, at its window). -/
-theorem srvApplyKVW_crOwn (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) :
-    srvApplyKVW E Ch ua x ⊢ srvApi.crOwn E.γs x.crev ∗ (srvApi.crOwn E.γs x.crev -∗ srvApplyKVW E Ch ua x) := by
+/-- **Lend the thread's share of the compaction right** across a window change. -/
+theorem srvApplyKVW_cmpRight (E : apply.AEnv GF) (ua : GoInterface) (x : apply.ApplyKV) :
+    srvApplyKVW E Ch ua x ⊢ apply.cmpRight (Ch.loan) E x.crev ∗
+      (apply.cmpRight (Ch.loan) E x.crev -∗ srvApplyKVW E Ch ua x) := by
   iintro H
   iunfold srvApplyKVW at H
   icases H with ⟨%wn, %Hwn, H⟩
@@ -1936,7 +2007,8 @@ theorem srvApplyKVW_crOwn (E : apply.AEnv GF) (ua : GoInterface) (x : apply.Appl
   icases H with ⟨%p, %Hp', Ho, Hk, Hc⟩
   iunfold apply.cmpOwn at Hc
   icases Hc with ⟨Hop, Hcr⟩
-  iframe Hcr
+  isplitl [Hcr]
+  · iExactEq Hcr; rfl
   iintro Hcr
   iunfold srvApplyKVW
   iexists wn
@@ -1948,7 +2020,8 @@ theorem srvApplyKVW_crOwn (E : apply.AEnv GF) (ua : GoInterface) (x : apply.Appl
   isplitr
   · ipureintro; exact Hp'
   iunfold apply.cmpOwn
-  iframe Hop Hcr
+  iframe Hop
+  iExactEq Hcr; rfl
 
 /-- **The apply thread's writer facts** (strict M1, 2026-11-05; until then `srvApplyKV_idxCert`,
 the sole writer's certificate of its log): at its log, a floor, the raft witness, the receipt,
@@ -2266,13 +2339,13 @@ theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
 (d6 step a2, 2026-12-08) the row's quarter taken out (`Restore`'s window: the old backend's share, whole for good),
 the part left lent (`srvBeOwnLent`). -/
 theorem srvBeOwn_share (s : Loc) (E : apply.AEnv GF) :
-    srvBeOwn (GF := GF) s E lw ⊢ srvBeOwnLent s E lw ∗ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
+    srvBeOwn (GF := GF) s E lw ⊢ srvBeOwnLentFull s E lw ∗ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
       inv shareN (srvShare E.γ d E.γl) ∗ srvShareQ E.γ d := by
   iintro H
   iunfold srvBeOwn at H
   icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ, Hlh, Hub⟩
   isplitl [Hbe Hg Hpl Hrt Hlv Hlh Hub]
-  · iunfold srvBeOwnLent
+  · iunfold srvBeOwnLentFull
     iexists d
     iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hlh Hub
     ipureintro; exact Hd
@@ -2304,11 +2377,67 @@ theorem srvShare_alloc (hP : mvcc.api.persistent.law (GF := GF)) (γm : mvcc.api
   iframe HmB Hi
   iunfold srvShareQ; iexists P; iexact HmR
 
-/-- **The whole share for a window** (B3, d6 §13.12.1; the apply thread's whole-share windows: `Restore`, the merged
-snapshot's freeze and the stop): the apply thread's half and lend token, (d6 step a2) the row's quarter, and the
-backend's share invariant give the whole share, the token left in the invariant. The shares are at different
-batch-lock invariants (the invariant's is some `Pk'`, the row's some `Pk''`), so they join by
-`mvccBackend_join.law`: the two quarters first, then the apply thread's half (its `P` kept). -/
+/-- The apply half plus the quarter borrowed from the server. The timer
+can keep the remaining quarter, including across a backend call. -/
+abbrev srvWindowShare : Qp := (1 : Qp).half + (1 : Qp).half.half
+
+theorem srvWindowShare_add : srvWindowShare + (1 : Qp).half.half = 1 := by
+  unfold srvWindowShare
+  rw [show (1 : Qp).half + (1 : Qp).half.half + (1 : Qp).half.half =
+    (1 : Qp).half + ((1 : Qp).half.half + (1 : Qp).half.half) from Subtype.ext (Rat.add_assoc _ _ _)]
+  rw [Qp.half_add_half, Qp.half_add_half]
+
+theorem srvShare_lendThree (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (γm : mvcc.api.MvccName) (bk : mvcc.KBReal)
+    (γl : GName) (P : IProp GF) :
+    inv shareN (srvShare γm bk γl) ⊢ mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) P -∗
+      token γl -∗ |={⊤}=> mvcc.api.mvccBackend γm srvWindowShare (mvcc.api.etcdStorage bk) P := by
+  iintro #Hi HmB Htk
+  iinv Hi with Hs Hclose
+  iunfold srvShare at Hs
+  icases Hs with (Hs | Htk2)
+  · imod later_exists_except0 $$ Hs with ⟨%Pk', HmS⟩
+    imod (hj γm (1 : Qp).half (1 : Qp).half.half (mvcc.api.etcdStorage bk) P Pk') $$ [HmB HmS] with HmB
+    · iframe HmB HmS
+    imod Hclose $$ [Htk] with -
+    · inext; iunfold srvShare; iright; iexact Htk
+    imodintro; iexact HmB
+  · imod Htk2
+    iexfalso
+    icases token_exclusive γl $$ Htk Htk2 with ⟨⟩
+
+/-- Return the server quarter while retaining the observer. A second
+quarter in the server invariant would give us the whole backend, which
+the observer excludes. Hence the invariant must contain the token. -/
+theorem srvShare_returnThree (hP : mvcc.api.persistent.law (GF := GF))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (γ : mvcc.api.MvccName) (d : mvcc.KBReal)
+    (γl : GName) (P R : IProp GF)
+    (hx : ∀ E : CoPset, ↑mvcc.api.mvccN ⊆ E →
+      R ∗ mvcc.api.mvccBackend γ 1 (mvcc.api.etcdStorage d) P ={E}=∗ False) :
+    inv shareN (srvShare γ d γl) ⊢ R -∗
+      mvcc.api.mvccBackend γ srvWindowShare (mvcc.api.etcdStorage d) P -∗
+      |={⊤}=> mvcc.api.mvccBackend γ (1 : Qp).half (mvcc.api.etcdStorage d) P ∗ R ∗ token γl := by
+  iintro #Hi HR Hm
+  iinv Hi with H Hclose
+  iunfold srvShare at H
+  icases H with (H | Htk)
+  · imod later_exists_except0 $$ H with ⟨%P', Hq⟩
+    imod hj γ srvWindowShare (1 : Qp).half.half (mvcc.api.etcdStorage d) P P'
+      $$ [$Hm $Hq] with Hwhole
+    isimp only [srvWindowShare_add] at Hwhole
+    have he : (↑mvcc.api.mvccN : CoPset) ⊆ ⊤ ∖ ↑shareN := by
+      have hd : (↑mvcc.api.mvccN : CoPset) ## ↑shareN := ndot_ne_disjoint nroot (by decide)
+      exact fun p h => CoPset.in_diff.2 ⟨CoPset.mem_full, fun e => hd p ⟨h, e⟩⟩
+    imod hx _ he $$ [$HR $Hwhole] with HF
+    iexfalso; iexact HF
+  imod Htk
+  icases ((hP.2.2.2.2.2.2.2.2.2 γ (mvcc.api.etcdStorage d) P).fractional
+    (1 : Qp).half (1 : Qp).half.half).1 $$ Hm with ⟨Hm, Hq⟩
+  imod Hclose $$ [Hq] with -
+  · inext; iunfold srvShare; ileft; iexists P; iexact Hq
+  imodintro; iframe Hm HR Htk
+
+/-- When the row's quarter is also available, as for Restore, join it
+last to obtain the whole backend at the apply thread's invariant. -/
 theorem srvShare_lend (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (γm : mvcc.api.MvccName) (bk : mvcc.KBReal)
     (γl : GName) (P : IProp GF) :
     inv shareN (srvShare γm bk γl) ⊢ mvcc.api.mvccBackend γm (1 : Qp).half (mvcc.api.etcdStorage bk) P -∗
@@ -2316,23 +2445,11 @@ theorem srvShare_lend (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (γm : mvc
   iintro #Hi HmB HmR Htk
   iunfold srvShareQ at HmR
   icases HmR with ⟨%Pk'', HmR⟩
-  iinv Hi with Hs Hclose
-  iunfold srvShare at Hs
-  icases Hs with (Hs | Htk2)
-  · imod later_exists_except0 $$ Hs with ⟨%Pk', HmS⟩
-    imod (hj γm (1 : Qp).half.half (1 : Qp).half.half (mvcc.api.etcdStorage bk) Pk'' Pk') $$ [HmR HmS] with HmR
-    · iframe HmR HmS
-    imod (hj γm (1 : Qp).half ((1 : Qp).half.half + (1 : Qp).half.half) (mvcc.api.etcdStorage bk) P Pk'')
-      $$ [HmB HmR] with HmB
-    · iframe HmB; inext; iexact HmR
-    imod Hclose $$ [Htk] with -
-    · inext; iunfold srvShare; iright; iexact Htk
-    imodintro
-    iExactEq HmB
-    rw [Qp.half_add_half, Qp.half_add_half]
-  · imod Htk2
-    iexfalso
-    icases token_exclusive γl $$ Htk Htk2 with ⟨⟩
+  imod srvShare_lendThree hj γm bk γl P $$ Hi HmB Htk with HmB
+  imod hj γm srvWindowShare (1 : Qp).half.half (mvcc.api.etcdStorage bk) P Pk''
+    $$ [HmB HmR] with HmB
+  · iframe HmB; inext; iexact HmR
+  imodintro; iExactEq HmB; rw [srvWindowShare_add]
 
 /-- **The shares back after a window that keeps the backend** (B3, d6 §13.12.1; the merged snapshot's freeze): the
 whole share, with the backend's share invariant (lent: the whole share excludes its quarter,
@@ -2659,11 +2776,11 @@ theorem hookSpec_runOpt (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI
     (qo : Option Qp) :
     hookSpec γ ci cl TM lw #f ⊢
       mvcc.api.hookRun (batchLockInv γ TM) f
-        iprop(applyThreadOpt γ qo st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+        iprop(applyThreadOpt γ qo st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗
           ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
             uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ srvCITriple0 cl i t rt ∗ U)
         iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := i, pending := true } ∗
-          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ U)
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ U)
         BL := by
   simp only [applyThreadOpt_eq_Q]
   cases hr : γ.rd
@@ -2709,11 +2826,11 @@ theorem hookSpec_run (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI �
     (hrd : γ.rd = true → γ.ph.bn = d.γB ∧ γ.ph.bP = d.P ∧ b = srvBeIface d.be ∧ BL = apply.bkRd d) :
     hookSpec γ ci cl TM lw #f ⊢
       mvcc.api.hookRun (batchLockInv γ TM) f
-        iprop(applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗
+        iprop(applyThread γ st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗
           ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
             uint.Z (ciEff γ st.k) < uint.Z i ∧ stLoaded γ st = st⌝ ∗ □ srvCITriple0 cl i t rt ∗ U)
         iprop(hookDone γ TM ∗ applyThread γ { st with k := i, pending := true } ∗
-          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf lw false ∗ U)
+          ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead lw false ∗ U)
         BL :=
   hookSpec_runOpt γ ci cl TM lw f d st i t rt b U BL hf hrd none
 

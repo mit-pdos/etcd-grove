@@ -40,14 +40,22 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`srvBuiltRestartR` at the start mode** (`srvBuiltRestartRL_none`): the snapshot path's resources `srvSnapOwnL lent`. -/
 def srvBuiltRestartRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (γn : RNNames GF) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (lw : GName)
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none)
+    -- (ledger "D1b item 1") the old generation's batch-lock family (`srvSnapOwnL`'s)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    -- (ledger "Amendment D1 start at the families") the applier's channel and backend row
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family (`srvSnapOwnL`'s)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
     IProp GF :=
   iprop(∃ P : List EntryModel, ⌜P <+: γn.a0 ∧ lastTermIs P at₀⌝ ∗
     (∃ ms : Loc, rnRaftStorageAddr (srvRAddr s) ↦□ ms ∗
       rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft γn.k0 γn.a0 γr.cursor γn.nl γn.snap0) ∗
     rnLoopTok γn P ∗ rnApplyTok γn P ∗
-    applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ γn.a0 (W64 P.length) γn.t0 lw qo ∗
-    srvSnapOwnL lent s ci E γr γ (ai₀ + W64 γn.a0.length))
+    applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ γn.a0 (W64 P.length) γn.t0 lw qo Chan be ∗
+    srvSnapOwnL lent s ci E γr γ (ai₀ + W64 γn.a0.length) TMs TMh)
 
 set_option linter.unusedVariables false in
 /-- **`srvBuiltRC` at the start mode** (`srvBuiltRCL_none`): the restart point `HBr` at the mode. -/
@@ -57,11 +65,25 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     (LW : IProp GF := rnWalTokL γn (srvRAddr s))
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none)
+    -- (2026-12-14, #92 7694885888; ledger) the lock's hook data (`srvBeHooked`), the stored hook's triple, the
+    -- index's pair predicate (`isServerCI`) and the meta-snapshot row; defaults as before (the saved restart binds
+    -- `gBoot` and the tag at its own spec)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (MS : IProp GF := srvMetaSnap γr.raft.raft.cl γ)
+    -- (ledger "Amendment D1 start at the families") the applier's channel and backend row
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family (`srvSnapOwnL`'s)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
     IProp GF :=
-  iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk ∗
+  iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk CIP ∗
     "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
-    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v PrW) ∗
+    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v PrW TMs HkS
+      (SrvLent.tmhOpt lent TMs TMh)) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuiltM s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuilt s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗
@@ -81,8 +103,8 @@ def srvBuiltRCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNa
     "%Hρrd" ∷ ⌜ρ.rd = γr⌝ ∗
     "#Hmid" ∷ srvMemberIDAddr s ↦□ γn.id ∗
     "%Hmidc" ∷ ⌜γn.id ∈ γr.raft.raft.cfg⌝ ∗
-    "#HmetaSnap" ∷ srvMetaSnap γr.raft.raft.cl γ ∗
-    "HBr" ∷ srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ ρ.lw qo ∗
+    "#HmetaSnap" ∷ MS ∗
+    "HBr" ∷ srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ ρ.lw qo TMs Chan be TMh ∗
     "Hsend" ∷ Er.S ∗
     "Hrdone" ∷ rnWorkerStartTok γn (srvRAddr s) ∗
     "#HNR" ∷ □ (|==> idCred ρ.ids 1) ∗
@@ -121,31 +143,60 @@ def isServerBuiltCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : App
     (LW : IProp GF := rnWalTokL γn (srvRAddr s))
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none)
+    -- (2026-12-14, #92 7694885888; ledger) the lock's hook data (`srvBeHooked`), the stored hook's triple, the
+    -- index's pair predicate (`isServerCI`) and the meta-snapshot row; defaults as before (the saved restart binds
+    -- `gBoot` and the tag at its own spec)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (MS : IProp GF := srvMetaSnap γr.raft.raft.cl γ)
+    -- (ledger "Amendment D1 start at the families") the applier's channel and backend row
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family (`srvSnapOwnL`'s)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
     IProp GF :=
-  iprop(srvBuiltRCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo ∗
+  iprop(srvBuiltRCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo TMs HkS CIP MS Chan be TMh ∗
     "Hskeep" ∷ srvStop.slotL lent s E γn Er)
 
 /-- **`srvRestartAtR` at the start mode** (`srvRestartAtRL_none`): the snapshot path's resources `srvSnapOwnL lent`. -/
 def srvRestartAtRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (γw : GName)
-    (A₀ : List EntryModel) (ai : w64) (rt₀ : w64) (lw : GName) (qo : Option Qp := none) : IProp GF :=
+    (A₀ : List EntryModel) (ai : w64) (rt₀ : w64) (lw : GName) (qo : Option Qp := none)
+    -- (ledger "Amendment D1 run.spec") the starting generation's batch-lock family (`srvSnapOwnL`'s)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    -- (ledger "Amendment D1 run channel and row") the applier's channel and backend row (`applyResRL`'s)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family (`srvSnapOwnL`'s)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : IProp GF :=
   iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool) (g₀ : w64) (sa₀ : auth.AuthState),
     applyThreadOpt γ qo st₀ ∗
     ⌜loopOk γ st₀ ai ∧ g₀ = ciEff γ st₀.k ∧ uint.Z g₀ = uint.Z ai₀ + A₀.length⌝ ∗
     applyBackend γ ci b ∗ ⌜srvBeTie E b⌝ ∗ ciApplying ci a t ∗
     ciRaftTerm γ.ci rt₀ ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-    srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVC C s E γw γ lw x₀ sa₀ ∗
+    srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVC C s E γw γ lw x₀ sa₀ (be s E lw) (Chan γ lw) ∗
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗
     srvRestM E γr k0 A₀ ∗ srvApRes s γr k0 A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k) ∗
-    srvSnapOwnL lent s ci E γr γ g₀ ∗
+    srvSnapOwnL lent s ci E γr γ g₀ TMs TMh ∗
     ciLoadSup γr.raft.raft.cl γ st₀)
 
 /-- **`srvRunRestartR` at the start mode** (`srvRunRestartRL_none`). -/
 def srvRunRestartRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (Er : RNEnv GF) (γn : RNNames GF)
-    (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (γw : GName) (qo : Option Qp := none) : IProp GF :=
+    (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (γw : GName) (qo : Option Qp := none)
+    -- (ledger "Amendment D1 run.spec") the starting generation's batch-lock family (`srvRestartAtRL`'s)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    -- (ledger "Amendment D1 run channel and row") the applier's channel and backend row (`applyResRL`'s)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family (`srvSnapOwnL`'s)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : IProp GF :=
   iprop(∃ (A₀ P : List EntryModel),
     ⌜Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧
       (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0) ∧
@@ -155,10 +206,12 @@ def srvRunRestartRL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : App
       (clusterNoSnap γn.node.cl → A₀ = [])⌝ ∗
     (∃ ms : Loc, rnRaftStorageAddr (srvRAddr s) ↦□ ms ∗
       rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft γn.k0 A₀ γr.cursor γn.nl γn.snap0) ∗
-    srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw A₀ (W64 P.length) γn.t0 ρ.lw qo ∗
+    srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw A₀ (W64 P.length) γn.t0 ρ.lw qo TMs Chan be TMh ∗
     rnLoopTok γn P ∗ rnApplyTok γn P)
 
-/-- **What `run` needs, at the start mode** (`isServerRunCL_none`): `HRr` and the stop's slot at the mode. -/
+/-- **What `run` needs, at the start mode**: `HRr` and the stop's slot at the mode. (Ledger "Amendment D1 run.spec":
+generic in the server's families, with the meta-snapshot row at every generation's family and the mirror row's seed
+`MirS`; `isServerRunCL_none`, unused, deleted: the plain mode is no longer `isServerRunC`'s text.) -/
 def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (k0 : Nat) (Er : RNEnv GF) (γn : RNNames GF)
     (γg : GoNames) (γcx : context.ContextNames) (γd : ChanNames) (v : RunFields)
@@ -167,13 +220,31 @@ def isServerRunCL (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     (LW : IProp GF := rnWalTokL γn (srvRAddr s))
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
-    (qo : Option Qp := none) : IProp GF :=
-  iprop("#Hsrv" ∷ isServerC C s γ ci TM E ρ γr Lk PrW ∗
+    (qo : Option Qp := none)
+    -- (ledger "Amendment D1 run.spec") the server's CI and hook predicates, the batch lock's family per backend
+    -- generation and the starting generation's tag (`applyResRL`'s), and the seed of the loop's mirror row
+    -- (`run.wp_proofLink`'s `runSeedLaw`); defaults as before
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMt : Cluster → Option Nat → TMFam GF := fun cl _ => @metaTMR _ _ _ _ _ cl)
+    (tag0 : Option Nat := none)
+    -- (ledger "Amendment D1 run channel and row") the seed at the apply names too
+    (MirS : ApplyNames → RNNames GF → IProp GF := fun _ _ => iprop(True))
+    -- (ledger "Amendment D1 run channel and row") the applier's channel and backend row (`applyResRL`'s)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family, by tag (`srvRunRestartRL`'s)
+    (TMht : Cluster → Option Nat → ApplyNames → TMFam GF := fun cl tag _ => TMt cl tag) : IProp GF :=
+  iprop("#Hsrv" ∷ isServerC C s γ ci TM E ρ γr Lk PrW (CIPc γr.raft.raft.cl) HkS (TMt γr.raft.raft.cl tag0)
+      (SrvLent.tmhOpt lent (TMt γr.raft.raft.cl tag0) (TMht γr.raft.raft.cl tag0)) ∗
     "#Hsa" ∷ isServerApplyAll s γr ∗
     "#Hmid" ∷ srvMemberIDAddr s ↦□ γn.id ∗
-    "#HmetaSnap" ∷ srvMetaSnap γr.raft.raft.cl γ ∗
+    -- (ledger "Amendment D1 run.spec") at every generation's family (the snapshot job's at `some j`)
+    "#HmetaSnap" ∷ (∀ tag : Option Nat, srvMetaSnap γr.raft.raft.cl γ (TMt γr.raft.raft.cl tag)) ∗
+    "Hmirs" ∷ MirS γ γn ∗
     "#Hrn" ∷ isRaftNode Er γn (srvRAddr s) ∗
-    "HRr" ∷ srvRunRestartRL lent C s γ ci b E ρ γr k0 Er γn ai₀ at₀ c₀ x₀ ρ.wait qo ∗
+    "HRr" ∷ srvRunRestartRL lent C s γ ci b E ρ γr k0 Er γn ai₀ at₀ c₀ x₀ ρ.wait qo (TMt γr.raft.raft.cl tag0) Chan be
+      (TMht γr.raft.raft.cl tag0) ∗
     "Hrunh" ∷ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half) ∗
     "Hwth" ∷ rnWalTokA γn (srvRAddr s) (1 : Qp).half (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗ "Hwtl" ∷ LW ∗
     "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗
@@ -229,13 +300,6 @@ theorem srvRunRestartRL_none (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) 
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (γw : GName) :
     srvRunRestartRL (GF := GF) none C s γ ci b E ρ γr k0 Er γn ai₀ at₀ c₀ x₀ γw =
       srvRunRestartR C s γ ci b E ρ γr k0 Er γn ai₀ at₀ c₀ x₀ γw := rfl
-
-theorem isServerRunCL_none (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) {k0 : Nat} (Er : RNEnv GF) (γn : RNNames GF)
-    (γg : GoNames) (γcx : context.ContextNames) (γd : ChanNames) (v : RunFields)
-    (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (SP DQ LW : IProp GF) :
-    isServerRunCL (GF := GF) none C s γ ci TM E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ SP DQ LW =
-      isServerRunC C s γ ci TM E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ SP DQ LW := rfl
 
 end bridges
 
@@ -333,6 +397,7 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
   · unfold srvFieldsBuiltNA
     iexists v
     unfold srvFieldsBuilt
+    try dsimp only [SrvLent.tmhOpt]
     iframe Hfb
   ihave #Hrdb2 : (∃ v : ReadFields, srvReadBuilt s E v) $$ []
   · unfold srvReadBuiltNK
@@ -344,7 +409,7 @@ theorem isServerBuiltC_of_gapL (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : 
   have HEr3 : Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧ (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0) :=
     ⟨h1, h2, h3⟩
   unfold isServerBuiltCL srvBuiltRCL
-  dsimp only [SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt]
+  dsimp only [SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt, SrvLent.tmhOpt]
   iframe Hsk
   iframe Hci Hlp Hfb2 Hreqb Hrdb2 Hrunb Hcrun Hsab Hai Hkvi2 Hti Hci' Hrn Hrunh Hwth Hwtl Hmid HmetaSnap HBr Hsend
   iframe Hrdone HNR Hcv Hcci Hwci Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu
@@ -449,13 +514,22 @@ theorem isServerBuiltCL_lead (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) 
 theorem srvBuiltRestartRL_verApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
     (hE : srvEnvOk s γk γ ci E cl γr0 lw) (lent : Option (SrvLent GF)) (C : AuthC) (b : GoInterface)
     (γr : ReadNames) {k0 : Nat} (γn : RNNames GF) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV)
-    (qo : Option Qp := none) :
-    srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ lw qo ⊢ ∃ γcv bv, membership.rcVerAppAt cl γcv bv ∗
-      (∀ b', membership.rcVerAppAt cl γcv b' -∗ srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ lw qo) := by
+    (qo : Option Qp := none)
+    (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    -- (ledger "Amendment D1 start at the families") the applier's channel and backend row
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    -- (ledger "Amendment D1 held family") the stop channels' held-lock family
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ lw qo TMs Chan be TMh ⊢ ∃ γcv bv,
+      membership.rcVerAppAt cl γcv bv ∗
+      (∀ b', membership.rcVerAppAt cl γcv b' -∗
+        srvBuiltRestartRL lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ lw qo TMs Chan be TMh) := by
   iintro H
   iunfold srvBuiltRestartRL at H
   icases H with ⟨%P, %HP, Hms, Hloop, Happ, Happly, Hso⟩
-  ihave ⟨%γcv, %bv, Hva, Hback⟩ := applyBuiltR_verApp hE C b γr ai₀ c₀ x₀ _ _ _ qo $$ Happly
+  ihave ⟨%γcv, %bv, Hva, Hback⟩ := applyBuiltR_verApp hE C b γr ai₀ c₀ x₀ _ _ _ qo Chan be $$ Happly
   iexists γcv, bv
   iframe Hva
   iintro %b' Hva

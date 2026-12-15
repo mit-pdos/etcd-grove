@@ -22,7 +22,7 @@ translate = ["!*", "StatusFailure", "StatusReasonTimeout", "CauseTypeResourceVer
   # `schemeBuilder`), `localSchemeBuilder` (`&schemeBuilder`), which it reads, and `schemeBuilder`
   # (no initializer: nil); until then the
   # `init` names-only (the trust-boundary axiom `initFuncsOk`) and the variable skipped. `init.0`
-  # (`register.go`) stays names-only: it registers types into `scheme` through `reflect`
+  # (`register.go`, registering types into `scheme` through `reflect`) is trusted (below)
   "init.1", "localSchemeBuilder", "schemeBuilder",
   # BEGIN etc/gen-k8s-deep.py: the deep copies the proofs need (generated; do not edit)
   "LabelSelector.DeepCopyInto",
@@ -39,6 +39,14 @@ imports = ["!*", "k8s.io/apimachinery/pkg/types", "k8s.io/apimachinery/pkg/runti
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
+
+# (etcd-grove#94, 2026-12-15: names-only axioms vs `go.Semantics` instances) its `init.0`
+# (`register.go`: types registered into `scheme`) trusted, its model an `opaque` body independent of
+# the semantics instance (TrustedCode/k8s_io/apimachinery/pkg/apis/meta/v1.lean), so that goose's
+# `Assumptions` pin the function table to it (`init.«0»_unfold`) and the trust-boundary axiom is about
+# that body (`init_0_implOk`, Proof/k8s_io/apimachinery/pkg/apis/meta/v1/Init.lean), not about the
+# table entry `@! init.«0»`, which every instance was free to bind (until then names-only, `initFuncsOk`).
+trusted = ["init.0"]
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22

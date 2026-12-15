@@ -1,8 +1,7 @@
-# #92 stage 1 (etcd_robust): theorem A closed over the real member (`etcdBootCOff_realOf`,
-# Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/ThmARealLinked.lean), over X04's open holes
-# (`Stage1.Holes`: W27's seams and the laws D29, W41/D39/D40, W07, W06, W02), one hypothesis, not an axiom, so not
-# listed below. The final landing proves the holes and adds `etcdBootCOff_real` (the closed theorem, no hypothesis)
-# to the same Results.lean; the baseline below must not grow then (a proved hole adds no axiom).
+# #92 Stage 1 boot for the deployed member. The Results module exports the conditional
+# etcdBootCOff_realOf and the closed etcdBootCOff_real. First startup and restart bring
+# in three existing server dependencies for HTTP GET, host normalization and ConfState.String.
+# Their fingerprints match the server collection and the repository-wide baseline.
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-robust-stage1.txt            what it rests on
 #   etc/tcb-report.py --collection etc/tcb-collections/etcd-robust-stage1.txt --check    against the lines below
@@ -14,14 +13,14 @@
 # (etc/tcb-baseline.txt, pending approval) carry their new fingerprint here; every entry is in the top-level baseline.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Results\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
-axiom EtcdServer.leaseTimeToLive.wp_proof 1479458044714877262
-axiom EtcdServer.monitorClusterVersions.wp_proof 3839131335787369145
-axiom EtcdServer.monitorStorageVersion.wp_proof 10577669371085194687
+axiom EtcdServer.leaseTimeToLive.wp_proof 12557196601859467638
+axiom EtcdServer.monitorClusterVersions.wp_proof 13894161583118690427
+axiom EtcdServer.monitorStorageVersion.wp_proof 1163332640314824301
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom NewRaftLoggerZap.wp_proof 10133778281789924017
-axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
+axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 13405531986802281468
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
-axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 2973637138835603936
+axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 583854653928174310
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 14912861243348576816
 axiom Perennial.net.http.initFuncsOk 1884630098427732621
 axiom Perennial.runtime.GOARCH_amd64 4149781558886266343
@@ -37,14 +36,14 @@ axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom context.WithValue.wp_proof 13744561784143388721
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 17295390404116809586
-axiom etcd_dist.RequestProgress_dist.wp_proof 1234206272279697019
-axiom etcd_dist.Watch_dist.wp_proof 14082367751952510789
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 1028841016063138225
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 5307293206438184131
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 15220579456165207012
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 15880975395946625421
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 12452631596679869271
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 6219765910441515890
+axiom etcd_dist.RequestProgress_dist.wp_proof 3824016991850475823
+axiom etcd_dist.Watch_dist.wp_proof 3513632140184981053
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 15054303918251371721
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 5164350497552100199
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 9043076437673653356
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 6243438693140459593
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 4410989779426031671
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
@@ -57,6 +56,7 @@ axiom grpc_prometheus.NewServerMetrics.wp_proof 17260699855752669009
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof 10272004084398321547
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof 8101295707899582949
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof 10896089230871019135
+axiom http.ClientGet_ok 7188140108172220937
 axiom http.CloseIdleConnections_ok 10973805896687735689
 axiom http.Flush_ok 8811736831964370388
 axiom http.NewRequest_ok 8494133907997385840
@@ -78,6 +78,7 @@ axiom io.Pipe.wp_proof 4041067848499441607
 axiom io.PipeWriter.CloseWithError.wp_proof 12704926842037801738
 axiom lease.leasesNoExpiryUntil.wp_proof 619432349139588784
 axiom membership.RaftCluster.String.wp_proof 2719431841806429796
+axiom netutil.normalizeHost.wp_proof 4304488247460465852
 axiom os.Getpagesize.wp_proof 906822807671832883
 axiom otelgrpc.NewServerHandler.wp_proof 8370043478155984890
 axiom pbAuthEnableRequestT_reg 17069413549252020874
@@ -106,8 +107,8 @@ axiom pbPutRequestT_reg 15458087354548748996
 axiom pbPutResponseT_reg 15615434814767575098
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 17903387546231624408
-axiom pbTxnRequestT_reg 616747004062510227
-axiom pbTxnResponseT_reg 18277063991521615133
+axiom pbTxnRequestT_reg 3227040675853192779
+axiom pbTxnResponseT_reg 16890411574112037861
 axiom probing.NewProber.wp_proof 14417265646789244327
 axiom promSrvMetrics 10664051920430689768
 axiom promSrvMetrics_persistent 8497508277533361519
@@ -133,6 +134,7 @@ axiom proto.UnmarshalRole.wp_proof 3821186275132093329
 axiom proto.UnmarshalUser.wp_proof 12511623003473811315
 axiom rafthttp.addPeerToProber.wp_proof 959709930424254042
 axiom rafthttp.netErrNotRemoved_ok 12836825037080999530
+axiom raftpb.ConfState.String.wp_proof 15528667810129333933
 axiom rand.Float64.wp_proof 770583207606792883
 axiom rand.Int63n.wp_proof 6826114086289734999
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
@@ -156,6 +158,8 @@ axiom v3rpc.pbWatchRequestT_reg 8645142109413682300
 axiom v3rpc.pbWatchResponseT_reg 16868547714882690416
 axiom withVersion.wp_proof 2222335334449578799
 axiom zap.Stack.wp_proof 17341584060487746617
+opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
 opaque auth.roleEncode

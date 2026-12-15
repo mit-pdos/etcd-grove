@@ -110,64 +110,132 @@ theorem memberSelected_read (L : GooseLocalGS etcdDistGF) (γd γf : GName)
   iintro ⟨Ht, #Hrd, Hrest⟩
   iframe Ht Hrd Hrest
 
+/-- I-S. Keep the writer's name visible from installation to the next take.
+Only the two tickets change. The directory, image, and floor are unchanged. -/
+def memberSelectedStoreAt (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γ : ApplyNames)
+    (ic : Cluster → Prop) (ρ : GName) : SrvStore etcdDistGF :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  let C := memberDataNU c d bl i
+  let Wlb := seamLbStar c d i L γf
+  let B := iprop(⌜γ.rd = true⌝ ∗ ∃ g : DataGB, ⌜gnAtB g γf⌝ ∗ bootClosed g.γb)
+  { memberSelectedStore c d bl i L γd γf γ ic with
+    Tk := fun γB I _ a => iprop(selectedActiveAt C (image c d bl) sameImage L γd γf Wlb γB I a γ ρ ∗ B)
+    Tkn := fun I J j D => iprop(selectedTakenAt false C (image c d bl) sameImage L γd γf Wlb I J j D ρ γ ∗ B) }
+
+/-- I-S. Ordinary apply steps advance the bound and preserve the owner. -/
+theorem memberSelected_mono_at (L : GooseLocalGS etcdDistGF) (γd γf : GName)
+    (γ : ApplyNames) (ic : Cluster → Prop) (ρ : GName) (γB : BNames) (I J : Ino)
+    (a a' : w64) (hle : uint.Z a ≤ uint.Z a') :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    let S := memberSelectedStoreAt c d bl i L γd γf γ ic ρ
+    S.Tk γB I J a ⊢ S.Tk γB I J a' := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  simp only [memberSelectedStoreAt, selectedActiveAt]
+  iintro ⟨⟨⟨%g, %u, %r, %hx, Hs, Hv, Hw⟩, Hm⟩, HB⟩
+  iframe HB Hm
+  iexists g, u, r
+  iframe Hs Hv Hw
+  ipureintro
+  refine ⟨hx.1, hx.2.1, Nat.le_trans hx.2.2 ?_⟩
+  have := uint_nat_eq a
+  have := uint_nat_eq a'
+  omega
+
+theorem memberSelected_forget (L : GooseLocalGS etcdDistGF) (γd γf : GName)
+    (γ : ApplyNames) (ic : Cluster → Prop) (ρ : GName) (γB : BNames) (I J : Ino) (a : w64) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    (memberSelectedStoreAt c d bl i L γd γf γ ic ρ).Tk γB I J a ⊢
+      memberSelectedTk c d bl i L γd γf γ γB I J a := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  simp only [memberSelectedStoreAt, memberSelectedTk]
+  iintro ⟨Ht, HB⟩
+  iframe HB
+  iapply selectedActiveAt_forget (memberDataNU c d bl i) (image c d bl) sameImage L γd γf
+    (seamLbStar c d i L γf) γB I a γ ρ $$ Ht
+
+/-- I-S. Specialize the directory operation to a single owner so taking
+a ticket cannot hide which writer will be retired. -/
+theorem memberSelected_take_at (L : GooseLocalGS etcdDistGF) (γd γf : GName)
+    (γ : ApplyNames) (ic : Cluster → Prop) (ρ : GName) (c0 : Nat) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    SrvStore.take.law (memberSelectedStoreAt c d bl i L γd γf γ ic ρ) c0 := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  haveI : ∀ j, Timeless (seamLbStar c d i L γf j) := seamLbStar_timeless c d i L γf
+  intro γB I J ai j hij hj
+  simp only [memberSelectedStoreAt, memberSelectedStore, selectedStore, selectedActiveAt, bornSrvStore]
+  iintro H1 H2 ⟨⟨Ht, Hm⟩, HB⟩ Hsv Hp Hnc
+  let C := memberDataNU c d bl i
+  have h := bornSrvStore_takeWith C (image c d bl) sameImage (seamLbStar c d i) L γd γf ic c0
+    (fun _ : Unit => some ρ) (fun _ γb r b => selectedWriterB C γb r b ρ γ) γB I J ai j hij hj
+  dsimp only [bornSrvStore] at h
+  imod h $$ H1 H2 [Ht Hm] Hsv Hp Hnc with
+    ⟨Hnc, Hp, %D, %js, %src, ⟨%_, Hout⟩, Himg, Hheld⟩
+  · iframe Hm; iexists (); iexact Ht
+  imodintro
+  iframe Hnc Hp
+  iexists D, js, src
+  iframe HB Himg Hheld
+  iExactEq Hout; rfl
+
 /-- I-S, I-B. Expose the boot stage for the hook on the opened database.
 The inner continuation consumes the new quarter of cur and issues the next
 ticket at the exact apply names selected by SetBackend. -/
 theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
-    (ic : Cluster → Prop)
+    (ic : Cluster → Prop) (ρ0 : GName)
     (γ : ApplyNames) (π : ApplyPhys) (j : w64) (J old : Ino) (D : Data)
     (γo : DBNames) (F : Ino → IProp etcdDistGF) (hlive : Robust.dbLive D) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let C := memberDataNU c d bl i
-    let T := fun δ => memberSelectedStore c d bl i L γd γf δ ic
+    let T := fun δ => memberSelectedStoreAt c d bl i L γd γf δ ic
     let Wlb := seamLbStar c d i L γf
     let path := config.backendPathOf C.dd;
     let E := ((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN;
     ⊢ dghostVar π.wr (DFrac.own 1) false -∗
       □ Wlb (uint.nat j) -∗ □ floorNz γf -∗
       (∃ m : Membership, confAt C.γ.cl (uint.nat j) m ∗ confRowW C.γ.cl j D m) -∗
-      (T γ).Tkn old J j D -∗
+      (T γ ρ0).Tkn old J j D -∗
       |==> ∃ (g : DataGB) (γt γc ρ gic gout : GName) (Qr : Ino → IProp etcdDistGF)
                (Qu Qo : Option (Nat × Nat × Ino) × Ino → IProp etcdDistGF),
         ⌜gnAtB g γf⌝ ∗ bootClosed g.γb ∗
+        ⌜∀ y, (Qo y ⊢ srvRetired ρ0)⌝ ∗
         renStep (snap.snapDBPath (config.snapDirOf C.dd) j) path γo
           (some (1 : Qp).half) (some srvRowShare) J F Qr ∗
         (∀ is : Ino, fileAtID path srvRowShare is J Qr -∗ £ 3 -∗
           ∀ (P : BParams) (W Pk : BNames → IProp etcdDistGF),
           newFileM path false D Qu Qo P W Pk
             (pendingMd C γc g.γb ρ (some (uint.nat j)) γ π (1 : Qp).half.half gic gout γt)) ∗
-        (∀ (i : Ino) (γB : BNames) (P : BParams) (W Pk : BNames → IProp etcdDistGF)
+        (∀ (i : Ino) (γB : BNames) (P : BParams) (W Pk Pkh : BNames → IProp etcdDistGF)
             (Pr : BNames → GMap GoString BktData → IProp etcdDistGF) (Hk : BNames → Data → IProp etcdDistGF)
-            (Lk : TLink etcdDistGF) (s : ApplyState),
-          inv applyN (consInv γ TRow.triv Lk) -∗
-          openOutM path γB P W Pk false Qo i
+            (ψ : ApplyPhys) (Lk : TLink etcdDistGF) (s : ApplyState),
+          applyRegd γ -∗ inv applyN (consInv (γ.withPh ψ) TRow.triv Lk) -∗
+          openOutMH path γB P W Pk Pkh false Qo i
             (pendingMd C γc g.γb ρ (some (uint.nat j)) γ π (1 : Qp).half.half gic gout γt) Pr Hk -∗
-          applyThreadQ γ (1 : Qp).half.half s -∗
-          |NC={⊤ ∖ ↑ciN, E}=> applyThread γ s ∗ dghostVar π.wr (DFrac.own 1) false ∗
+          applyThreadQ (γ.withPh ψ) (1 : Qp).half.half s -∗
+          |NC={⊤ ∖ ↑ciN, E}=> srvRetired ρ0 ∗ applyThread (γ.withPh ψ) s ∗ dghostVar π.wr (DFrac.own 1) false ∗
             (ghostVar γ.cur (1 : Qp).half.half (futPhys π γB) ={E, ⊤ ∖ ↑ciN}=∗
-              (T (γ.withPh (futPhys π γB))).Tk γB i J j ∗
+              (T (γ.withPh (futPhys π γB)) ρ).Tk γB i J j ∗
               onFs (nameAtFQJ path srvRowShare i J) ∗
               □ (∀ k : w64, ⌜uint.nat k ≤ uint.nat j⌝ -∗ rmTB γf Wlb k))) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro C T Wlb path E
-  dsimp only [T, memberSelectedStore, memberSelectedTk, selectedStore]
+  dsimp only [T, memberSelectedStoreAt]
   iintro Hwr Hwl #Hnz Hconf ⟨Htk, #Hrd, %g, %hg, #Hcl⟩
   have h := selectedStore_install C (image c d bl) sameImage (seamLbStar c d i) L γd γf
     (fun a b hab => walLbN_mono (memberNr c d i L) L γf a b hab)
-    ic g hg γ π j J old D γo F hlive rfl
-  dsimp only [selectedStore] at h
+    ρ0 g hg γ π j J old D γo F hlive rfl
   imod h $$ Hcl Hnz Hwr Hwl Hconf Htk with
-    ⟨%γt, %γc, %ρ, %gic, %gout, %Qr, %Qu, %Qo, Hren, Hnew, Hout⟩
+    ⟨%γt, %γc, %ρ, %gic, %gout, %Qr, %Qu, %Qo, %hRet, Hren, Hnew, Hout⟩
   imodintro
   iexists g, γt, γc, ρ, gic, gout, Qr, Qu, Qo
   iframe Hcl Hren Hnew
   isplitr
   · ipureintro; exact hg
-  iintro %k %γB %P %W %Pk %Pr %Hk %Lk %st Hinv Hoo Hst Hnc
-  imod Hout $$ %k %γB %P %W %Pk %Pr %Hk %Lk %st Hinv Hoo Hst Hnc with
-    ⟨Hnc, Hst, Hwr, Hclose⟩
+  isplitr; · ipureintro; exact hRet
+  iintro %k %γB %P %W %Pk %Pkh %Pr %Hk %ψ %Lk %st Hreg Hinv Hoo Hst Hnc
+  imod Hout $$ %k %γB %P %W %Pk %Pkh %Pr %Hk %ψ %Lk %st Hreg Hinv Hoo Hst Hnc with
+    ⟨Hnc, #Hret, Hst, Hwr, Hclose⟩
   imodintro
-  iframe Hnc Hst Hwr
+  iframe Hnc Hret Hst Hwr
   iintro Hcur
   imod Hclose $$ Hcur with ⟨Hact, Hname, Hrm⟩
   imodintro
@@ -180,10 +248,13 @@ theorem memberSelected_install (L : GooseLocalGS etcdDistGF) (γd γf : GName)
 
 /-- I-W. Sync gives the receipt at the current backend. Raise the floor
 under the data invariant while retaining the writer at the same owner. -/
-theorem memberSelected_rm (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
-    (δ : ApplyNames) (s0 : Loc) (c0 : Nat) :
+theorem memberSelected_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
+    (δ : ApplyNames) (s0 : Loc) (c0 : Nat)
+    -- (ledger "Amendment D1 item 6") at any batch-lock family: the sync reads only the stop channels' tag
+    (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
+      IProp etcdDistGF) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvLent.rmOpt (some ((memberSelectedSeam c d bl i π a L γw γd γf δ).modeAt s0 c0)) := by
+    SrvLent.rmOptT TMf (some ((memberSelectedSeam c d bl i π a L γw γd γf δ).modeAt s0 c0)) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro s E γA cl idx ai hle
   iunfold srvRmSup
@@ -206,7 +277,7 @@ theorem memberSelected_rm (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdD
   iunfold cmtInvKcH at Hci
   icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
   iunfold pendingOut at Hsv
-  imod srvKVSyncedAt_live E ai b I cl γA ρ r.2.2.2 gout hbk ⊤ $$ [$Hsync $Hst $Hg $Hsv] with #Hlb
+  imod srvKVSyncedAt_live E ai b I cl γA ρ r.2.2.2 gout hbk ⊤ (TMf cl) $$ [$Hsync $Hst $Hg $Hsv] with #Hlb
   -- Update the running half at this owner and retain the same writer.
   ihave #Hs2 := Hs
   iunfold dataStoreB at Hs2
@@ -252,6 +323,40 @@ theorem memberSelected_rm (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdD
   have := uint_nat_eq j
   have := uint_nat_eq ai
   omega
+
+
+/-- `memberSelected_rmT` at the default batch-lock family (`SrvLent.rmOpt`, the statement before ledger "Amendment D1
+item 6"). -/
+theorem memberSelected_rm (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
+    (δ : ApplyNames) (s0 : Loc) (c0 : Nat) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    SrvLent.rmOpt (some ((memberSelectedSeam c d bl i π a L γw γd γf δ).modeAt s0 c0)) :=
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  memberSelected_rmT c d bl i π a L γw γd γf δ s0 c0 (@metaTMR _ _ _ _ _)
+
+/-- I-S, I-B (ledger "W02 selected member guarantee: the install obligation as a parameter"; codex-1 #92 7697480468).
+**The selected owner's install obligation**: the store is the member's selected store at the open's apply names `γA`
+and the generation's store names (its install, which changes the ticket, is paid by the crash arm of `applySnapshot`). -/
+abbrev memberSelInst : SelInst (GF := etcdDistGF) :=
+  fun γA L _ γd γf S => ∃ ic : Cluster → Prop, S = memberSelectedStore c d bl i L γd γf γA ic
+
+/-- I-B, I-S, I-L. **The selected member guarantee** (`hmemSel` until 2026-12-14): at every selected mode, the member's
+selected store at `γA` (`memberSelected_eq`, `memberSelected_take`) with the cluster's commit obligation, at the
+install obligation `memberSelInst`. -/
+theorem memberSelected_memOkSI (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
+    (γA : ApplyNames) (s : Loc) (j : Nat) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    ((memberSelectedSeam c d bl i π a L γw γd γf γA).modeAt s j).memOkSI
+      (memberSelInst c d bl i γA L γw γd γf) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro s' γr nid c0 hM
+  have hM' := hM
+  obtain ⟨rfl, rfl, ⟨r, hr⟩, -⟩ := hM'
+  refine ⟨memberSelectedStore c d bl i L γd γf γA (fun cl => cl = c.γ.cl),
+    ⟨memberSelected_eq c d bl i π a L γw γd γf γA _ s' γr nid c0 hM,
+      memberSelected_take c d bl i L γd γf γA _ c0, _, rfl⟩, ?_⟩
+  show γr.raft.raft.cl = c.γ.cl
+  rw [hr]
 
 end X04
 end memberSel

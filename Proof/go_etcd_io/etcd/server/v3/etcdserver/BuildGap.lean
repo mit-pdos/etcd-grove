@@ -295,6 +295,7 @@ theorem isServerBuilt_of_gap (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI
   · unfold srvFieldsBuiltNA
     iexists v
     unfold srvFieldsBuilt
+    try dsimp only [SrvLent.tmhOpt]
     iframe Hfb
   isplitr
   · unfold srvReadBuiltNK

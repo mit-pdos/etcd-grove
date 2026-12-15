@@ -121,13 +121,13 @@ holds `d'`, `bemu`'s lock invariant and the apply
 thread's half of `s.be` and quarter of the ghost variable at `d'`. (2026-12-05, `/version`'s item 1) `bemu`'s
 open share swaps with them: the new backend's in (one of its pool's), the old one's out (for its `Close`), with the
 live flag that refutes the old share's closed case, given back. -/
-theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBReal) :
+theorem srv_be_swapRead (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBReal) :
     srvWTPool E γp ⊢ bemuP s E.γbe E.γlv 1 -∗ srvBeOwnLent s E lw -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
       apply.bkRT d' -∗ backend.bOpen d'.γB backend.rdOpen -∗ £ 1 -∗
       |={⊤}=> ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeAddr s ↦ srvBeIface d.be ∗
         (∃ d2 : mvcc.KBReal, ⌜bkKey d2 = bkKey d⌝ ∗ apply.bkRT d2) ∗ apply.bkRT d ∗ srvBeRO d ∗
         backend.bkRPool d.γB d.P d.be ∗ backend.bOpen d.γB backend.rdOpen ∗
-        dghostVar E.γlv (DFrac.own 1) false ∗ lendHalf lw false ∗ unbumpWit lw ∗
+        dghostVar E.γlv (DFrac.own 1) false ∗ lendRead lw false ∗ unbumpWit lw ∗
         (srvBeAddr s ↦ srvBeIface d'.be -∗ bemuP s E.γbe E.γlv 1 ∗
           srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
           dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d')) := by
@@ -196,6 +196,31 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
   iexists d'
   iframe Hb1 Hgm Hro'
   ileft; rw [bemuP_QpMul_one]; iexact HoN
+
+/-- A caller retaining both quarters recovers the original full loan. -/
+theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBReal) :
+    srvWTPool E γp ⊢ bemuP s E.γbe E.γlv 1 -∗ srvBeOwnLentFull s E lw -∗ srvBeRO d' -∗ srvWTStockInv γp.cnt d' -∗
+      apply.bkRT d' -∗ backend.bOpen d'.γB backend.rdOpen -∗ £ 1 -∗
+      |={⊤}=> ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeAddr s ↦ srvBeIface d.be ∗
+        (∃ d2 : mvcc.KBReal, ⌜bkKey d2 = bkKey d⌝ ∗ apply.bkRT d2) ∗ apply.bkRT d ∗ srvBeRO d ∗
+        backend.bkRPool d.γB d.P d.be ∗ backend.bOpen d.γB backend.rdOpen ∗
+        dghostVar E.γlv (DFrac.own 1) false ∗ lendHalf lw false ∗ unbumpWit lw ∗
+        (srvBeAddr s ↦ srvBeIface d'.be -∗ bemuP s E.γbe E.γlv 1 ∗
+          srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
+          dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d')) := by
+  iintro #Hp Hbm Hbo #Hro' #Hs' Hrt' HoN Hlc
+  iunfold srvBeOwnLentFull at Hbo
+  icases Hbo with ⟨%bk,%Hbk,Hb,Hg,#Hro,Hpl,Hrd,Hlv,#Hsh,Hlh,Hub⟩
+  icases (lendHalf_split lw false).1 $$ Hlh with ⟨Hread,Hother⟩
+  ihave Hbo : srvBeOwnLent s E lw $$ [Hb Hg Hpl Hrd Hlv Hread Hub]
+  · iunfold srvBeOwnLent
+    iexists bk; iframe Hb Hg Hro Hpl Hrd Hlv Hsh Hread Hub
+    ipureintro; exact Hbk
+  imod srv_be_swapRead (lw := lw) s E γp d' $$ Hp Hbm Hbo Hro' Hs' Hrt' HoN Hlc
+    with ⟨%d,Hd,Hbe,Hrt2,Hrt,Hro,Hpool,Hop,Hlv,Hread,Hub,Hback⟩
+  imodintro; iexists d
+  iframe Hd Hbe Hrt2 Hrt Hro Hpool Hop Hlv Hub Hback
+  iapply (lendHalf_split lw false).2 $$ [$Hread $Hother]
 
 end lemmas
 

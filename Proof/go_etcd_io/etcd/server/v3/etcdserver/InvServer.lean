@@ -88,12 +88,16 @@ variable [sem : go.Semantics]
 `applySnapshot`'s swap, `ci_swap_auR`, takes). (d6 step a1, 2026-12-08) The protocol invariant at the caller's
 link `Lk` (`consInv γ Rw Lk`; every user at the default `TLink.triv` until step a5 passes the server's `srvLink`). -/
 def isServerCI (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
-    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv) : IProp GF :=
-  iprop(srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (srvCIP cl γ.reg γ.dn) ∗ inv applyN (consInv γ Rw Lk) ∗
+    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
+    -- (2026-12-14, #92 7694885888; ledger) the index's pair predicate at the names' `reg`/`dn` (default `srvCIP cl`;
+    -- saved restart: `fun _ _ => ciSaved g cl γ`)
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP cl) : IProp GF :=
+  iprop(srvCIAddr s ↦□ ciIface ci ∗ isCI ci γ.ci (CIP γ.reg γ.dn) ∗ inv applyN (consInv γ Rw Lk) ∗
     bootEnded γ)
 
 instance isServerCI_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (Rw : TRow GF)
-    (Lk : TLink GF) : Persistent (isServerCI (GF := GF) s γ ci cl Rw Lk) := by
+    (Lk : TLink GF) (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP cl) :
+    Persistent (isServerCI (GF := GF) s γ ci cl Rw Lk CIP) := by
   unfold isServerCI; infer_instance
 
 /- (T10 session 10) The lemmas below are generic over the protocol's image row `Rw` (`consInv γ Rw`,
@@ -564,7 +568,7 @@ lead 8, ledger 11ae0cb3d21) At the names' mode: at `γ.rd = true` the caller len
 def hookSpec (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (γw : GName) (f : val) : IProp GF :=
   iprop(∀ (q : Qp) (st : ApplyState) (i t rt : w64) (b : GoInterface) (bl rtx : Loc) (rv : backend.RView),
     {{ batchLockInv γ TM ∗ applyThreadQ γ q st ∗ ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗
-        lendHalf γw false ∗
+        lendRead γw false ∗
         ⌜st.pending = false ∧ i = st.p + 1 ∧ uint.Z st.p < uint.Z i ∧
           uint.Z (ciEff γ st.k) < uint.Z i ∧
           -- (keepfix) the state loaded: the hook's `UnsafeConsistentIndex` loads only a 0 index
@@ -576,7 +580,7 @@ def hookSpec (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp 
           go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗ rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }}
       (App (Val f) (Val #()))
     {{ RET #(); hookDone γ TM ∗ applyThreadQ γ q { st with k := i, pending := true } ∗
-        ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
+        ciApplying ci i t ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
         rdHeld γ γ.ph.bn γ.ph.bP bl rtx rv }})
 
 instance hookSpec_persistent (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF) (γw : GName)

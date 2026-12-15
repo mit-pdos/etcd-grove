@@ -64,7 +64,6 @@ abbrev mvcc.store.Compact.core : Prop :=
         (∃ ef : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok ef ∗ ⌜err = GoInterface.ok ef⌝) ∗
         mvcc.compactRightR s γ c ∗ Pre ∗ Ffr ∗ X)) }}
 
-
 /-! ## `KV.Compact.contract` at `*store` and `*watchableStore` (2026-11-06)
 
 Over the core (`mvcc.store.Compact.spec`): the handle's store (`isMvccPlain`; the watchable store's
@@ -102,20 +101,49 @@ theorem mvcc.writerN_sub : (⊤ \ ↑mvcc.api.mvccN : CoPset) ⊆ ⊤ \ ↑mvcc.
   rw [CoPset.in_diff] at hp ⊢
   exact ⟨hp.1, fun h => hp.2 (nclose_subseteq mvcc.api.mvccN "writer" p h)⟩
 
+/-- Compact with a resource passed from the lock hook through the write to
+the close. Errors return Pre without borrowing from the hook. -/
+abbrev mvcc.store.Compact.loanCore : Prop :=
+  ∀ (s : Loc) (γ : mvcc.StoreNames) (trace : Loc) (rev : w64) (c : Int) (P : IProp GF)
+    (hk : Option val) (dq : DFrac) (Pre Q Post S U Fok Fce Ffr X Y : IProp GF) (te : Bool),
+  trace ≠ null → mvcc.storeCmp γ → -1 ≤ c → 1 ≤ sint.Z rev →
+  (mvcc.slotF γ ∗ S ⊢ False) → (ghostVar γ.wr 1 () ∗ mvcc.slotFr γ ∗ S ⊢ False) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+      mvcc.isStore s γ ∗ mvcc.compactRightR s γ c ∗
+      mvcc.crevPermAt γ (sint.Z rev) ∗ mvcc.lockCtxLoan γ P hk Pre Q Post U Fok dq ∗
+      traceutil.ownTrace trace te ∗ mvcc.storeRT γ ∗ mvcc.kbWTSupplyM γ.kb ∗ S ∗
+      mvcc.cmpCbLoan γ c c (sint.Z rev) Q U Fce Ffr ∗ X ∗ mvcc.storeReq γ X (fun _ => Y) }}
+    (App (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"Compact")) (Val #trace)) (Val #rev))
+  {{ (ch : GoChan) (err : GoInterface), RET (PairV #ch #err); traceutil.ownTrace trace te ∗
+      mvcc.storeRT γ ∗ mvcc.lockBackM γ P hk dq ∗ S ∗
+      ((⌜err = GoInterface.nil ∧ c < sint.Z rev⌝ ∗ mvcc.compactRightR s γ (sint.Z rev) ∗
+        mvcc.crevLb γ.idx (sint.Z rev) ∗ Post ∗ mvcc.compactChan ch (mvcc.compactDone s γ (sint.Z rev)) ∗
+        Fok ∗ Y) ∨
+      (⌜sint.Z rev ≤ c⌝ ∗
+        (∃ ec : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ GoInterface.ok ec ∗ ⌜err = GoInterface.ok ec⌝) ∗
+        mvcc.compactRightR s γ c ∗ Pre ∗ mvcc.compactChan ch iprop(True) ∗ Fce ∗ X) ∨
+      (⌜ch = chan.nil⌝ ∗
+        (∃ ef : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok ef ∗ ⌜err = GoInterface.ok ef⌝) ∗
+        mvcc.compactRightR s γ c ∗ Pre ∗ Ffr ∗ X)) }}
+
 /-- **The client's compaction update is the store's ghost step** (`cmpCb`, at `cp = c`): success, the
 view (the client's half, `s.revMu`'s and the writer's quarters) and the compaction authority (the
 client's half, `s.revMu`'s and the right's quarters) moved to `rev`, the state compacted
 (`MvccReachable.compact`: nothing pending, the writer's part at `none`); at the errors, the state
 read. -/
-theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev : Int) (h1 : 1 ≤ rev)
-    (Q : mvcc.api.MvccState → IProp GF) :
+theorem mvcc.compact_cmpCbWith (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev : Int) (h1 : 1 ≤ rev)
+    (T Z : IProp GF) (R Q : mvcc.api.MvccState → IProp GF)
+    (failed : mvcc.api.MvccState → mvcc.api.MvccState)
+    (hid : ∀ σ, ¬ (σ.crev < rev ∧ rev ≤ (σ.rev : Int)) → failed σ = σ) :
     mvcc.api.crevAuth γ0.api (1 : Qp).half.half c ∗
-      iprop(AU <{ ∃∃ (σ : mvcc.api.MvccState), mvcc.api.mvccStateI γ0.api σ }> @ ⊤ \ ↑mvcc.api.mvccN, ∅
+      iprop((T -∗ Z ∗ AU <{ ∃∃ (σ : mvcc.api.MvccState), mvcc.api.mvccStateI γ0.api σ }> @ ⊤ \ ↑mvcc.api.mvccN, ∅
         <{ mvcc.api.mvccStateI γ0.api (if σ.crev < rev ∧ rev ≤ (σ.rev : Int)
-              then σ.compactTo rev else σ), COMM Q σ }>) ⊢
-    mvcc.cmpCb (γ0.withPhys p) c c rev
+              then σ.compactTo rev else σ), COMM R σ }>) ∧
+      AU <{ ∃∃ (σ : mvcc.api.MvccState), mvcc.api.mvccStateI γ0.api σ }> @ ⊤ \ ↑mvcc.api.mvccN, ∅
+        <{ mvcc.api.mvccStateI γ0.api (failed σ), COMM Q σ }>) ⊢
+    mvcc.cmpCbLoan (γ0.withPhys p) c c rev T
       iprop(mvcc.api.crevAuth γ0.api (1 : Qp).half.half rev ∗
-        ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜σ.crev < rev ∧ rev ≤ (σ.rev : Int)⌝)
+        ∃ σ : mvcc.api.MvccState, Z ∗ R σ ∗ ⌜σ.crev < rev ∧ rev ≤ (σ.rev : Int)⌝)
       iprop(mvcc.api.crevAuth γ0.api (1 : Qp).half.half c ∗
         ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜rev ≤ σ.crev⌝)
       iprop(mvcc.api.crevAuth γ0.api (1 : Qp).half.half c ∗
@@ -124,9 +152,12 @@ theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev :
   have hapi : γ.api = γ0.api := by rw [← hγ]; rfl
   rw [← hapi]
   iintro ⟨Hcr, Hau⟩
-  iunfold mvcc.cmpCb
+  iunfold mvcc.cmpCbLoan
   isplit
   · -- success
+    icases Hau with ⟨Hok,-⟩
+    iintro HT
+    icases Hok $$ HT with ⟨HZ,Hau⟩
     iintro %L %Hf ⟨HX, HYa, HYp⟩
     obtain ⟨hlt, -, hrl⟩ := Hf
     ihave Hau := atomic_update_mask_weaken (Eo1 := ⊤ \ ↑mvcc.api.mvccN) (Eo2 := ⊤ \ ↑mvcc.writerN)
@@ -200,7 +231,8 @@ theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev :
     iframe HYa HYp Hcr
     isplitl [HXa HXc]
     · iunfold mvcc.slotX; iunfold mvcc.api.revMuAbs; iframe HXa HXc
-    iexists σ; iframe HQ; ipureintro; exact hcond
+    iexists σ; iframe HZ HQ; ipureintro; exact hcond
+  icases Hau with ⟨-,Hau⟩
   isplit
   · -- `ErrCompacted`
     iintro %L %Hle HX
@@ -223,7 +255,7 @@ theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev :
     obtain ⟨-, hcrev⟩ := Hag
     have hn : ¬ (σ.crev < rev ∧ rev ≤ (σ.rev : Int)) := by omega
     imod Hcommit $$ [Ha Hp Hcc Hnl] with HQ
-    · simp only [hn, ↓reduceIte]
+    · rw [hid σ hn]
       iunfold mvcc.api.mvccStateI
       iframe Ha Hp Hcc Hnl
       iframe Hrcm; ipureintro; exact Hreach
@@ -255,7 +287,7 @@ theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev :
       unfold mvcc.api.MvccState.rev; rw [hlog]; omega
     have hn : ¬ (σ.crev < rev ∧ rev ≤ (σ.rev : Int)) := by omega
     imod Hcommit $$ [Ha Hp Hcc Hnl] with HQ
-    · simp only [hn, ↓reduceIte]
+    · rw [hid σ hn]
       iunfold mvcc.api.mvccStateI
       iframe Ha Hp Hcc Hnl
       iframe Hrcm; ipureintro; exact Hreach
@@ -264,6 +296,60 @@ theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev :
     isplitl [HXa HXc]
     · iunfold mvcc.slotX; iunfold mvcc.api.revMuAbs; iframe HXa HXc
     iexists σ; iframe HQ; ipureintro; exact hlt
+
+theorem mvcc.compact_cmpCbLoan (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev : Int) (h1 : 1 ≤ rev)
+    (T Z : IProp GF) (R Q : mvcc.api.MvccState → IProp GF) :
+    mvcc.api.crevAuth γ0.api (1 : Qp).half.half c ∗
+      iprop((T -∗ Z ∗ AU <{ ∃∃ (σ : mvcc.api.MvccState), mvcc.api.mvccStateI γ0.api σ }> @ ⊤ \ ↑mvcc.api.mvccN, ∅
+        <{ mvcc.api.mvccStateI γ0.api (if σ.crev < rev ∧ rev ≤ (σ.rev : Int)
+              then σ.compactTo rev else σ), COMM R σ }>) ∧
+      AU <{ ∃∃ (σ : mvcc.api.MvccState), mvcc.api.mvccStateI γ0.api σ }> @ ⊤ \ ↑mvcc.api.mvccN, ∅
+        <{ mvcc.api.mvccStateI γ0.api σ, COMM Q σ }>) ⊢
+    mvcc.cmpCbLoan (γ0.withPhys p) c c rev T
+      iprop(mvcc.api.crevAuth γ0.api (1 : Qp).half.half rev ∗
+        ∃ σ : mvcc.api.MvccState, Z ∗ R σ ∗ ⌜σ.crev < rev ∧ rev ≤ (σ.rev : Int)⌝)
+      iprop(mvcc.api.crevAuth γ0.api (1 : Qp).half.half c ∗
+        ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜rev ≤ σ.crev⌝)
+      iprop(mvcc.api.crevAuth γ0.api (1 : Qp).half.half c ∗
+        ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜(σ.rev : Int) < rev⌝) := by
+
+  exact mvcc.compact_cmpCbWith γ0 p c rev h1 T Z R Q id (fun _ _ => rfl)
+theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev : Int) (h1 : 1 ≤ rev)
+    (Q : mvcc.api.MvccState → IProp GF) :
+    mvcc.api.crevAuth γ0.api (1 : Qp).half.half c ∗
+      iprop(AU <{ ∃∃ (σ : mvcc.api.MvccState), mvcc.api.mvccStateI γ0.api σ }> @ ⊤ \ ↑mvcc.api.mvccN, ∅
+        <{ mvcc.api.mvccStateI γ0.api (if σ.crev < rev ∧ rev ≤ (σ.rev : Int)
+              then σ.compactTo rev else σ), COMM Q σ }>) ⊢
+    mvcc.cmpCb (γ0.withPhys p) c c rev
+      iprop(mvcc.api.crevAuth γ0.api (1 : Qp).half.half rev ∗
+        ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜σ.crev < rev ∧ rev ≤ (σ.rev : Int)⌝)
+      iprop(mvcc.api.crevAuth γ0.api (1 : Qp).half.half c ∗
+        ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜rev ≤ σ.crev⌝)
+      iprop(mvcc.api.crevAuth γ0.api (1 : Qp).half.half c ∗
+        ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜(σ.rev : Int) < rev⌝) := by
+
+  iintro ⟨Hcr,HAU⟩
+  ihave Hcb := mvcc.compact_cmpCbWith γ0 p c rev h1 iprop(True) iprop(True) Q Q
+    (fun σ => if σ.crev < rev ∧ rev ≤ (σ.rev : Int) then σ.compactTo rev else σ)
+    (fun _ hn => ite_eq_right hn) $$ [Hcr HAU]
+  · iframe Hcr
+    isplit
+    · iintro -
+      isplitr; · itrivial
+      iexact HAU
+    iexact HAU
+  iunfold mvcc.cmpCbLoan at Hcb
+  iunfold mvcc.cmpCb
+  isplit
+  · icases Hcb with ⟨Hok,-⟩
+    iintro %L %h H
+    imod Hok $$ [] %L %h H with ⟨HX,Ha,Hp,Hcr,%σ,-,HQ,%hh⟩
+    · itrivial
+    imodintro
+    iframe HX Ha Hp Hcr
+    iexists σ; iframe HQ; ipureintro; exact hh
+  icases Hcb with ⟨-,Herr⟩
+  iexact Herr
 
 /-- `restore()`'s excluder, `s.mu`'s deposit ghost whole: the restoring state holds it too. -/
 theorem mvcc.wr_restoring_excl (γ : mvcc.StoreNames) :
@@ -290,7 +376,6 @@ theorem mvcc.wrFr_restoring_excl (γ : mvcc.StoreNames) :
   ihave %Hv := ghostVar_valid_2 γ.wr () 1 () 1 $$ H1 H2
   exact absurd Hv.1 (Qp_one_add_not_le _)
 
-
 /-- `restore`'s and a writer's restoring state excluded by a share of the backend token. -/
 theorem mvcc.slotFr_share_excl (γ : mvcc.StoreNames) (q : Qp) :
     ghostVar (GF := GF) γ.wr 1 () ∗ mvcc.slotFr γ ∗ mvcc.api.shareTok γ.api q ⊢ False := by
@@ -298,7 +383,6 @@ theorem mvcc.slotFr_share_excl (γ : mvcc.StoreNames) (q : Qp) :
   icases (mvcc.slotFr_some (γ := γ) rfl).1 $$ HFr with HFr
   iapply mvcc.api.shareTok_excl γ.api q $$ [HFr HS]
   iframe HFr HS
-
 
 end core
 

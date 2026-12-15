@@ -128,10 +128,10 @@ def kvAuthM (s : Loc) (E : apply.AEnv GF) (Ch : apply.KChan GF) (ua : GoInterfac
 
 /-- **The applier row with its auth part named** (both directions). -/
 theorem srvApplyKVM_open (s : Loc) (E : apply.AEnv GF) (γw : GName)
-    (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvApplyKVM (GF := GF) s E γw γA lw x st ⊣⊢
-      iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E (srvApi.srvChan γA lw) ∗
-        srvApplyKVW E (srvApi.srvChan γA lw) ua x ∗ srvBeOwn s E lw ∗ revAuth E x.log ∗ kvAuthM s E (srvApi.srvChan γA lw) ua st ∗
+    (x : apply.ApplyKV) (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVM (GF := GF) s E γw γA lw x st B Ch ⊣⊢
+      iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E Ch ∗
+        srvApplyKVW E Ch ua x ∗ B ∗ revAuth E x.log ∗ kvAuthM s E Ch ua st ∗
         (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
           waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
         (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ)) := by
@@ -203,7 +203,7 @@ log `A`'s state goes to the store, which comes back on the new backend `dn` at t
 (`A'`'s), with the new backend's idle auth buckets, its auth reader slots and the realization's
 quarter of its open token; the old backend's quarter comes back (its half whole again, for the
 close goroutine). -/
-theorem wp_authRecoverM
+theorem wp_authRecoverM_chan (Ch : apply.KChan GF)
     (s ast abl lg : Loc) (E : apply.AEnv GF) (γr : ReadNames) (ua : GoInterface)
     (A A' : List EntryModel) (d dn : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
     (r : GMap GoString backend.BktData)
@@ -217,7 +217,7 @@ theorem wp_authRecoverM
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
         srvAtomicsM s E γr ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
         snapAuthResM E.authMode s ast E.RD γr A' ∗ srvRLogLb γr.raft A' ∗
-        authBeOn ast d.be ∗ kvAuthM s E (srvApi.srvChan γA lw) ua (kvAuth γr.kv A) ∗
+        authBeOn ast d.be ∗ kvAuthM s E Ch ua (kvAuth γr.kv A) ∗
         ablOn abl dn.be lg ∗ backend.isBackend dn.γB dn.P W Pk dn.be Pr ∗
         backend.plHookRO dn.γB f ∗
         backend.bOpen dn.γB (1 : Qp).half ∗ backend.bkRPool dn.γB dn.P dn.be ∗ threadTok ∗
@@ -228,7 +228,7 @@ theorem wp_authRecoverM
     {{ RET #(); authBeOn ast dn.be ∗ backend.bOpen dn.γB (srvOpenQ E.authMode) ∗
         backend.bkRPool dn.γB dn.P dn.be ∗ threadTok ∗
         backend.rbOwnIn dn.γB (snapKeepS E.authMode) r ∗ backend.bOpen d.γB (1 : Qp).half ∗
-        snapAuthRowM E.authMode s E (srvApi.srvChan γA lw) ua ast γr A' dn Pk f }} := by
+        snapAuthRowM E.authMode s E Ch ua ast γr A' dn Pk f }} := by
   iintro %Φ ⟨#Hpkg, #Hat, #Hauf, HauR, #HA', Hbe, Hkv, #Habl, #HB, #Hhk, HnO, HnPl, HthT, HnRB, Hsl,
     HoO⟩ HΦ
   icases (backend.rbOwnIn_split_compl (GF := GF) dn.γB auth.authBkts r).1 $$ HnRB
@@ -306,6 +306,36 @@ theorem wp_authRecoverM
     iapply (backend.rbOwnIn_set (GF := GF) dn.γB (snapKeepS (.on γa)) (fun n => ¬ auth.authBkts n) r
       (fun _ => Iff.rfl)).2
     iexact HnRB
+
+/-- Specialize recovery to the ordinary server channel. -/
+theorem wp_authRecoverM
+    (s ast abl lg : Loc) (E : apply.AEnv GF) (γr : ReadNames) (ua : GoInterface)
+    (A A' : List EntryModel) (d dn : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
+    (r : GMap GoString backend.BktData)
+    (hkb : E.BkTie = srvBkTie d) (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true) (hr : snapAuthImgR E.authMode γr r A A') (hAA' : A <+: A')
+    (hhas : dn.P.has mvcc.authBI ∧ dn.P.has mvcc.authUsersBI ∧ dn.P.has mvcc.authRolesBI)
+    (hlg : lg ≠ null) (hf : f ≠ func.nil)
+    -- (2026-11-03) the store's `Recover` with auth on only (the mode off's path rests on no glue)
+    (hRecOn : E.authOn = true → authRecoverOn.spec (GF := GF) (hG := hG))
+    (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (hgate : γr.kv.au = true → Pr = fun _ => iprop(True) := by intro; rfl) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+        srvAtomicsM s E γr ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
+        snapAuthResM E.authMode s ast E.RD γr A' ∗ srvRLogLb γr.raft A' ∗
+        authBeOn ast d.be ∗ kvAuthM s E (srvApi.srvChan γA lw) ua (kvAuth γr.kv A) ∗
+        ablOn abl dn.be lg ∗ backend.isBackend dn.γB dn.P W Pk dn.be Pr ∗
+        backend.plHookRO dn.γB f ∗
+        backend.bOpen dn.γB (1 : Qp).half ∗ backend.bkRPool dn.γB dn.P dn.be ∗ threadTok ∗
+        backend.rbOwnIn dn.γB (fun _ => True) r ∗ authRdSlots dn ∗
+        backend.bOpen d.γB (srvOpenQ E.authMode) }}
+      (App (Val (ast @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty @!!
+        go!"Recover")) (Val #(authBkIface abl)))
+    {{ RET #(); authBeOn ast dn.be ∗ backend.bOpen dn.γB (srvOpenQ E.authMode) ∗
+        backend.bkRPool dn.γB dn.P dn.be ∗ threadTok ∗
+        backend.rbOwnIn dn.γB (snapKeepS E.authMode) r ∗ backend.bOpen d.γB (1 : Qp).half ∗
+        snapAuthRowM E.authMode s E (srvApi.srvChan γA lw) ua ast γr A' dn Pk f }} := by
+  exact wp_authRecoverM_chan (srvApi.srvChan γA lw) s ast abl lg E γr ua A A' d dn W Pk f r
+    hkb hany hon hr hAA' hhas hlg hf hRecOn Pr hgate
 
 end lemmas
 

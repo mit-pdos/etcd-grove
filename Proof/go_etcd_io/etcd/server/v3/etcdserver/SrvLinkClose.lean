@@ -3,7 +3,7 @@
 `EtcdServer.applyEntryNormal` and `EtcdServer.apply`: an entry's close at the server's channel (`hookClose_srv`, with
 `closeId_srv` and `lkStep_srvLink_doneBumped`), a skipped entry's identity row (`skip_done_srv`), the entry's target
 witness `srvNxT` for the KV certificates (`srvNxT_entry`), and the apply thread's link halves lent from `srvBeOwn`
-(`srvBeOwn_poolL`). Proof-internal; no spec, predicate or axiom text.
+(`srvBeOwnLent_poolL`). Proof-internal; no spec, predicate or axiom text.
 -/
 module
 
@@ -62,12 +62,38 @@ theorem idRow_of_pub (γw : GName) (γr : ReadNames) (E : apply.AEnv GF) (A : Li
   rw [List.dropLast_concat]; exact hid
 
 
+/-- (2026-12-14, the physical lease-primary claim) **An entry that is not a lease-primary request leaves the claim**:
+`claimStep` moves only at a `LeasePrimary`. What the non-LP closes' `hcl` comes from. -/
+theorem kvClaim_snoc_nonLP (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (h : ∀ rq, apply.irrDecode m.data = some rq → apply.dispatchKind rq ≠ .leasePrimary) :
+    kvClaim γk (A ++ [m]) = kvClaim γk A := by
+  rw [kvClaim_snoc]
+  unfold claimStep
+  by_cases hc : (m.typ = W32 0 ∧ m.data ≠ [] ∧ uint.Z γk.c0 < uint.Z m.index)
+  · rw [if_pos hc]
+    cases hd : apply.irrDecode m.data with
+    | none => rfl
+    | some rq => dsimp only; rw [if_neg (h rq hd)]
+  · rw [if_neg hc]
+
+/-- (2026-12-14) **A lease-primary entry above the start moves the claim by one**. -/
+theorem kvClaim_snoc_LP (γk : KVNames) (A : List EntryModel) (m : EntryModel) (rq : apply.IRRModel)
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (hc0 : uint.Z γk.c0 < uint.Z m.index)
+    (hdec : apply.irrDecode m.data = some rq) (hl : apply.dispatchKind rq = .leasePrimary) :
+    kvClaim γk (A ++ [m]) = kvClaim γk A + W64 1 := by
+  rw [kvClaim_snoc]
+  unfold claimStep
+  rw [if_pos ⟨ht, hd, hc0⟩, hdec]
+  dsimp only
+  rw [if_pos hl]
+
 /-- (d6 round (B) B2, layer C) **An entry processed with no writes, at the server's link** (`skip_doneR` with
 `lkStep_srvLink_skipId`): its identity row from `idRow_of_pub`. -/
 theorem skip_done_srv (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
     (A : List EntryModel) (m : EntryModel) (hp : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
     (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z i)
-    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) :
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗ applyThread γ s ={⊤}=∗ applyThread γ { s with p := i } := by
   iintro #Hinv #Hp #Hlb Hst
@@ -82,7 +108,8 @@ theorem skip_done_srv (γ : ApplyNames) (s : ApplyState) (i : w64) (γr : ReadNa
         iintro ⟨⟨Hp, -⟩, HB⟩
         iunfold srvLatePub at Hp
         icases Hp with ⟨%nm, Hp, -⟩
-        iapply srvLink_B_pub γr.raft.raft γw nm $$ [$Hp $HB]))) $$ Hinv Hw [Hp Hlb] Hst
+        iapply srvLink_B_pub γr.raft.raft γw nm $$ [$Hp $HB])
+      (lpAdv_id γw γ.ph γr E A m (uint.Z i) hlen.symm hcl))) $$ Hinv Hw [Hp Hlb] Hst
   iframe Hp Hlb
 
 
@@ -110,14 +137,14 @@ theorem monoNat_auth_lbL (γ : GName) (q : Qp) (n : Nat) :
 `nm0`) and not lent (the apply thread's half of the lend flag at `false`), the link holds the counter's authority at
 `s.p`. -/
 theorem srvLink_lb (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState) (nm0 : SrvLate) :
-    latePub (GF := GF) γw nm0 ∗ lendHalf γw false ∗ consLk γ0 (srvLink γ γw) s ⊢
-      lendHalf γw false ∗ consLk γ0 (srvLink γ γw) s ∗ monoNatLbOwn nm0.γp (uint.nat s.p) := by
+    latePub (GF := GF) γw nm0 ∗ lendRead γw false ∗ consLk γ0 (srvLink γ γw) s ⊢
+      lendRead γw false ∗ consLk γ0 (srvLink γ γw) s ∗ monoNatLbOwn nm0.γp (uint.nat s.p) := by
   iintro ⟨#Hp0, Hh, HL⟩
   iunfold consLk at HL
   icases HL with (HB | ⟨#He, HI⟩)
   · iexfalso; icases HB with ⟨HB, -⟩; iapply srvLink_B_pub γ γw nm0 $$ [$Hp0 $HB]
   rw [srvLink_IL]
-  iunfold lendHalf at Hh
+  iunfold lendRead at Hh
   icases Hh with ⟨%nm', #Hp', Hh⟩
   icases HI with ⟨%nm, #Hp, HL⟩
   iunfold latePub at Hp Hp' Hp0
@@ -129,7 +156,7 @@ theorem srvLink_lb (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplySta
   obtain ⟨-, Hn0⟩ := Hn0
   have Hn0' := Option.some_inj.mp Hn0
   subst nm0
-  icases HL with (⟨HL, Hf⟩ | HL)
+  icases HL with (⟨HL, Hf, Hsl⟩ | HL)
   rotate_left
   · iunfold lentAt at HL
     icases HL with ⟨-, Ht⟩
@@ -142,7 +169,7 @@ theorem srvLink_lb (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplySta
   icases monoNat_auth_lbL nm.γp 1 (uint.nat s.p) $$ Hc with ⟨#Hl, Hc⟩
   iframe Hl
   isplitl [Hh]
-  · iunfold lendHalf; iexists nm; iunfold latePub; iframe Hp Hh
+  · iunfold lendRead; iexists nm; iunfold latePub; iframe Hp Hh
   iunfold consLk
   iright
   iframe He
@@ -151,7 +178,7 @@ theorem srvLink_lb (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplySta
   iunfold latePub
   iframe Hp
   ileft
-  iframe Hf
+  iframe Hf Hsl
   iunfold ixLinkAt
   iexists pd, A
   iframe Hm Hlb Hc Hr Hb
@@ -164,11 +191,11 @@ theorem srvNxT_entry_at (γ : ApplyNames) (st : ApplyState) (γr : ReadNames) (�
     (A : List EntryModel) (m : EntryModel)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
     (hlt : uint.Z st.p < uint.Z m.index) (Lk : TLink GF)
-    (hread : ∀ nm : SrvLate, latePub γw nm ∗ lendHalf γw false ∗ consLk γ Lk st ⊢
-      lendHalf γw false ∗ consLk γ Lk st ∗ monoNatLbOwn nm.γp (uint.nat st.p)) :
+    (hread : ∀ nm : SrvLate, latePub γw nm ∗ lendRead γw false ∗ consLk γ Lk st ⊢
+      lendRead γw false ∗ consLk γ Lk st ∗ monoNatLbOwn nm.γp (uint.nat st.p)) :
     inv applyN (consInv (GF := GF) γ TRow.triv Lk) ⊢ srvLatePub γw γr E -∗
-      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThread γ st ={⊤}=∗
-      lendHalf γw false ∗ applyThread γ st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
+      srvRLogLb γr.raft (A ++ [m]) -∗ lendRead γw false -∗ applyThread γ st ={⊤}=∗
+      lendRead γw false ∗ applyThread γ st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
   have hn : uint.nat γr.raft.ai0 + (A ++ [m]).length - 1 = uint.nat st.p := by
     have hZ : uint.Z st.p = uint.Z γr.raft.ai0 + A.length := by rw [hi] at hlt hlen; word
     have e1 : ((uint.nat γr.raft.ai0 : Nat) : Int) = uint.Z γr.raft.ai0 := by word
@@ -223,8 +250,8 @@ theorem srvNxT_entry (γ : ApplyNames) (st : ApplyState) (γr : ReadNames) (γw 
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1) (hi : m.index = st.p + 1)
     (hlt : uint.Z st.p < uint.Z m.index) :
     inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
-      srvRLogLb γr.raft (A ++ [m]) -∗ lendHalf γw false -∗ applyThread γ st ={⊤}=∗
-      lendHalf γw false ∗ applyThread γ st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
+      srvRLogLb γr.raft (A ++ [m]) -∗ lendRead γw false -∗ applyThread γ st ={⊤}=∗
+      lendRead γw false ∗ applyThread γ st ∗ srvNxT γr.raft.raft γw (kvModel γr.kv (A ++ [m])) := by
   exact srvNxT_entry_at γ st γr γw E A m hlen hi hlt (srvLink γr.raft.raft γw)
     (srvLink_lb γ γr.raft.raft γw st)
 
@@ -261,7 +288,8 @@ theorem closeIdR_of_pub (γw : GName) (γr : ReadNames) (E : apply.AEnv GF) (A :
 theorem closeId_srv (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
     (A : List EntryModel) (m : EntryModel) (hp : s.pending = true) (hk : uint.Z s.k = uint.Z s.p + 1)
     (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z s.k)
-    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) :
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗ unbumpWit γw -∗ applyThread γ s ={⊤}=∗
       applyThread γ { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend ∗ unbumpWit γw := by
@@ -271,9 +299,91 @@ theorem closeId_srv (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw : 
   iapply (writes_doneR (Rw := TRow.triv) γ s hp (srvLink γr.raft.raft γw)
     iprop(unbumpWit γw ∗ (srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]))) iprop(unbumpWit γw)
     (lkStep_srvLink_closeId γ γr.raft.raft γw _ s hk
-      (fun nm => closeIdR_of_pub γw γr E A m s.k hlen hid nm))) $$ Hinv Ht [Hu] Hst
+      (fun nm => closeIdR_of_pub γw γr E A m s.k hlen hid nm)
+      (lpAdv_id γw γ.ph γr E A m (uint.Z s.k) hlen.symm hcl))) $$ Hinv Ht [Hu] Hst
   iframe Hu Hp Hlb
 
+
+/-- (2026-12-14, #92 7705547907) **The lease-primary put, at the server's link**: with the entry `m` in flight after the
+processed prefix `A` (whose claim is `cl`), the batch lock's `½` and the thread's `⅜` of the claim-key ghost at `cl`
+join the link's claim slot `⅛` (at `A`'s claim: the slot cannot already be at `A ++ [m]`, whose claim is `cl + 1`);
+the whole moves to `cl + 1`, and the slot to `A ++ [m]` (its pending case). -/
+theorem srvLink_lpPut (γ0 : ApplyNames) (γw : GName) (γr : ReadNames) (E : apply.AEnv GF) (s : ApplyState)
+    (A : List EntryModel) (m : EntryModel) (cl : w64) (hp : s.pending = true)
+    (hpA : uint.Z γr.raft.ai0 + A.length = uint.Z s.p)
+    (hcS : kvClaim γr.kv (A ++ [m]) = cl + W64 1) (hnw : cl + W64 1 ≠ cl) :
+    srvLatePub (GF := GF) γw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ lendRead γw false ∗
+      dghostVar γ0.ph.ck (DFrac.own (1 : Qp).half) cl ∗ dghostVar γ0.ph.ck (DFrac.own apply.claimFrac38) cl ∗
+      consLk γ0 (srvLink γr.raft.raft γw) s ⊢
+    |==> (lendRead (GF := GF) γw false ∗ dghostVar γ0.ph.ck (DFrac.own (1 : Qp).half) (cl + W64 1) ∗
+      dghostVar γ0.ph.ck (DFrac.own apply.claimFrac38) (cl + W64 1) ∗ consLk γ0 (srvLink γr.raft.raft γw) s) := by
+  iintro ⟨#Hl, #HAm, Hh, H1, H2, HL⟩
+  iunfold lendRead at Hh
+  icases Hh with ⟨%nm', #Hp', Hh⟩
+  iunfold consLk at HL
+  icases HL with (⟨HB, -⟩ | ⟨#He, HI⟩)
+  · iexfalso; iapply srvLink_B_pub γr.raft.raft γw nm' $$ [$Hp' $HB]
+  rw [srvLink_IL]
+  icases HI with ⟨%nm, #Hp, HL⟩
+  ihave #Hpc := Hp
+  iunfold latePub at Hpc Hp'
+  icombine Hpc Hp' gives %Hn
+  obtain ⟨-, Hn⟩ := Hn
+  have Hn' := Option.some_inj.mp Hn
+  subst nm'
+  icases HL with (⟨HL, Hf, Hs⟩ | HL)
+  rotate_left
+  · iunfold lentAt at HL
+    icases HL with ⟨-, Ht⟩
+    iexfalso
+    icombine Hh Ht gives %Hc
+    obtain ⟨-, Hc⟩ := Hc
+    exact absurd Hc (by decide)
+  iunfold lpSlotN at Hs
+  icases Hs with ⟨%D, %v, #HD, Hv, %hv⟩
+  ihave %hn := srvLatePub_nm γw γr E nm $$ [$Hl $Hp]
+  obtain ⟨hrn, hk⟩ := hn
+  have hai : nm.ai0 = γr.raft.ai0 := by rw [← hrn]
+  ihave #HD' : srvRLogLb γr.raft D $$ [HD]
+  · rw [← hrn]; iexact HD
+  icases srvRLogLb_prefix γr.raft D (A ++ [m]) $$ [HD' HAm] with %hc
+  · iframe HD' HAm
+  ihave %e := dghostVar_agree _ _ _ _ _ $$ H2 Hv
+  have hv1 : v = kvClaim γr.kv D := by rw [← hk]; exact hv.1
+  have hDA : D = A := by
+    rcases hv.2 with hl | ⟨-, hl⟩
+    · exact prefix_snoc_len hc (by rw [hai] at hl; omega)
+    · exfalso
+      have hD : D = A ++ [m] := by
+        rcases hc with hc | hc
+        · exact hc.eq_of_length (by rw [hai] at hl; simp; omega)
+        · exact (hc.eq_of_length (by rw [hai] at hl; simp; omega)).symm
+      apply hnw
+      rw [← hcS, ← hD, ← hv1, ← e]
+  ihave Hv : dghostVar γ0.ph.ck (DFrac.own (1 : Qp).half.half.half) cl $$ [Hv]
+  · rw [e]; iexact Hv
+  imod apply.ck_bump γ0.ph.ck cl (cl + W64 1) $$ [H1 H2 Hv] with ⟨H1, H2, Hv⟩
+  · iframe H1 H2 Hv
+  imodintro
+  isplitl [Hh]
+  · iunfold lendRead; iexists nm; iframe Hp Hh
+  iframe H1 H2
+  iunfold consLk
+  iright
+  iframe He
+  rw [srvLink_IL]
+  iexists nm
+  iframe Hp
+  ileft
+  iframe HL Hf
+  iunfold lpSlotN
+  iexists (A ++ [m]), (cl + W64 1)
+  iframe Hv
+  isplitr
+  · rw [hrn]; iexact HAm
+  ipureintro
+  refine ⟨by rw [hk, hcS], Or.inr ⟨hp, ?_⟩⟩
+  rw [hai]; simp only [List.length_append, List.length_singleton]; push_cast; omega
 
 /-- (d6 round (B) B2, layer C) **The hook's output, closed at the server's channel** (`srvApi.srvChan`): the input is
 the apply thread's state with the entry in flight and the unbumped witness; given back with no commit, or after a commit
@@ -286,17 +396,19 @@ theorem hookClose_srv (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNa
     (hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
       uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st)
     {c : apply.Chain} {rq : apply.IRRModel} {log : mvcc.Log} {lg : Bool} {T : List w64} {X : apply.Outcome → Prop}
-    (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A) :
+    (hid : apply.closeOk c rq log lg T X log → kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    -- (2026-12-14) the entry is not a lease-primary one: it leaves the claim
+    (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (srvLink γr.raft.raft γw)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗
       (hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
-        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗
+        ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗
         unbumpWit γw) -∗
       ∃ x : (srvApi.srvChan γ γw).X, (srvApi.srvChan (GF := GF) γ γw).I x ∗
         ((((srvApi.srvChan γ γw).I x ∗ ⌜apply.closeOk c rq log lg T X log⌝) ∨ ∃ pend,
           (srvApi.srvChan γ γw).O pend x ∗ ⌜apply.closeOk c rq log lg T X (mvcc.commitLog log pend)⌝) ={⊤}=∗
         batchLockInv γ TM ∗ (applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗
-          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendHalf γw false ∗ unbumpWit γw)) := by
+          ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)) := by
   obtain ⟨-, hi, hlt, -, -⟩ := hpre
   have hk : uint.Z ({ st with k := m.index, pending := true } : ApplyState).k =
       uint.Z ({ st with k := m.index, pending := true } : ApplyState).p + 1 := by
@@ -316,19 +428,27 @@ theorem hookClose_srv (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNa
   ihave Hfin : iprop(|={⊤}=> applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗ unbumpWit γw)
     $$ [Hc Hcu]
   · icases Hc with (⟨⟨Hst, -, Hu⟩, %Hok⟩ | ⟨%pend, ⟨Hst, Hw⟩, %Hok⟩)
-    · iapply (closeId_srv γ _ γr γw E A m rfl hk hlen' (hid Hok)) $$ Hinv Hp Hlb Hu [Hst Hcu]
+    · iapply (closeId_srv γ _ γr γw E A m rfl hk hlen' (hid Hok) hcl) $$ Hinv Hp Hlb Hu [Hst Hcu]
       iunfold applyThread; iframe Hst Hcu
     icases Hw with (⟨%hpd, Hu⟩ | Hw)
     · subst hpd
       have Hok' : apply.closeOk c rq log lg T X log := by
         simpa only [mvcc.commitLog, ↓reduceIte] using Hok
-      iapply (closeId_srv γ _ γr γw E A m rfl hk hlen' (hid Hok')) $$ Hinv Hp Hlb Hu [Hst Hcu]
+      iapply (closeId_srv γ _ γr γw E A m rfl hk hlen' (hid Hok') hcl) $$ Hinv Hp Hlb Hu [Hst Hcu]
       iunfold applyThread; iframe Hst Hcu
     ihave #Ht : iprop(□ (True : IProp GF)) $$ []
     · imodintro; itrivial
-    iapply (writes_doneR (Rw := TRow.triv) γ _ rfl (srvLink γr.raft.raft γw) (bumpWit γw) (unbumpWit γw)
-      (lkStep_srvLink_doneBumped γ γr.raft.raft γw _ hk rfl)) $$ Hinv Ht Hw [Hst Hcu]
-    iunfold applyThread; iframe Hst Hcu
+    ihave Hfin2 : iprop(|={⊤}=> applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ token γ.pend ∗
+        (unbumpWit γw ∗ (srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m])))) $$ [Hw Hst Hcu]
+    · iapply (writes_doneR (Rw := TRow.triv) γ _ rfl (srvLink γr.raft.raft γw)
+        iprop(bumpWit γw ∗ (srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m])))
+        iprop(unbumpWit γw ∗ (srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m])))
+        (lkStep_srvLink_doneBumped γ γr.raft.raft γw _ hk rfl _
+          (lpAdv_id γw γ.ph γr E A m _ hlen'.symm hcl))) $$ Hinv Ht [Hw] [Hst Hcu]
+      · iframe Hw Hp Hlb
+      iunfold applyThread; iframe Hst Hcu
+    imod Hfin2 with ⟨Hst, Htok, Hu, -⟩
+    imodintro; iframe Hst Htok Hu
   imod Hfin with ⟨Hst, Htok, Hu⟩
   imodintro
   iframe Happ Hrtm Hbe Hl Hu Hst
@@ -345,22 +465,22 @@ theorem cPost_true_cases (Pre Post : IProp GF) (φ : Prop) :
 /-- (d6 round (B) B2, layer C) **The apply thread's backend facts, pool and link halves, lent from its part of
 `s.be`** (`srvBeOwn_pool` with `srvBeOwn`'s last two conjuncts, the lend flag's half and the unbumped witness, which
 the hook's triple and the close take). -/
-theorem srvBeOwn_poolL (s : Loc) (E : apply.AEnv GF) :
-    srvBeOwn (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗
-      backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ lendHalf lw false ∗ unbumpWit lw ∗
-      (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ lendHalf lw false -∗ unbumpWit lw -∗
-        srvBeOwn s E lw) := by
+theorem srvBeOwnLent_poolL (s : Loc) (E : apply.AEnv GF) :
+    srvBeOwnLent (GF := GF) s E lw ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗
+      backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ lendRead lw false ∗ unbumpWit lw ∗
+      (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ lendRead lw false -∗ unbumpWit lw -∗
+        srvBeOwnLent s E lw) := by
   iintro H
-  iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, HrQ, Hlh, Hub⟩
+  iunfold srvBeOwnLent at H
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv, #Hsh, Hlh, Hub⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
   iframe Hro Hpl Hrt Hlh Hub
   iintro Hpl Hrt Hlh Hub
-  iunfold srvBeOwn
+  iunfold srvBeOwnLent
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh HrQ Hlh Hub
+  iframe Hbe Hg Hro Hpl Hrt Hlv Hsh Hlh Hub
   ipureintro; exact Hd
 
 
@@ -371,7 +491,9 @@ theorem srvLink_lendCore (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (π' : 
     (hps' : s'.pending = false) :
     lendHalf (GF := GF) γw false ∗ unbumpWit γw ∗ consLk γ0 (srvLink γ γw) s ⊢
       |==> (unbumpWit γw ∗ consLk (γ0.withPh π') (srvLink γ γw) s' ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
-        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut γw nm (uint.nat s.p)) := by
+        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut γw nm (uint.nat s.p) ∗
+        -- (2026-12-14) the OLD backend's claim slot, given back
+        lpSlotN γ nm γ0.ph s) := by
   iintro ⟨Hh, Hu, HL⟩
   iunfold lendHalf at Hh
   icases Hh with ⟨%nm, #Hp, Hh⟩
@@ -391,7 +513,7 @@ theorem srvLink_lendCore (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (π' : 
   obtain ⟨-, Hnu⟩ := Hnu
   have Hnu' := Option.some_inj.mp Hnu
   subst nmu
-  icases HL with (⟨HL, Hf⟩ | HL)
+  icases HL with (⟨HL, Hf, Hsl⟩ | HL)
   rotate_left
   · iunfold lentAt at HL
     icases HL with ⟨-, Ht⟩
@@ -421,7 +543,7 @@ theorem srvLink_lendCore (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (π' : 
     iframe Hf
     ipureintro; exact hps'
   iexists nm, (kvModel nm.γk A, pd)
-  iframe Hm
+  iframe Hm Hsl
   iunfold lentOut
   iunfold latePub
   iframe Hp Hc Hb Hh
@@ -432,7 +554,7 @@ theorem srvLink_lendU (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (π' : App
     (hps' : s'.pending = false) :
     lendHalf (GF := GF) γw false ∗ unbumpWit γw ∗ lsOwn π' ∗ consLk γ0 (srvLink γ γw) s ⊢
       |==> (unbumpWit γw ∗ consLk (γ0.withPh π') (srvLink γ γw) s' ∗ ∃ (nm : SrvLate) (v : mvcc.Log × Option (List mvcc.Change)),
-        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut γw nm (uint.nat s.p)) := by
+        ghostVar nm.γs.st (1 : Qp).half.half.half v ∗ lentOut γw nm (uint.nat s.p) ∗ lpSlotN γ nm γ0.ph s) := by
   iintro ⟨Hh, Hu, -, HL⟩
   iapply srvLink_lendCore γ0 γ γw π' s s' hps' $$ [$Hh $Hu $HL]
 
@@ -450,15 +572,18 @@ published, with fresh counter, bump, lend and unbumped names: the link goes to i
 gets its lend half at `false` and the unbumped witness. -/
 theorem srvLink_publish_at (γA : ApplyNames) (Rw : TRow GF) (γ : SrvRaft) (γw : GName) (nm0 : SrvLate)
     (s : ApplyState) (A : List EntryModel) (pd : Option (List mvcc.Change))
-    (hA : uint.Z s.eff ≤ uint.Z nm0.ai0 + A.length ∧ uint.Z nm0.ai0 + A.length ≤ uint.Z s.p) :
+    (hA : uint.Z s.eff ≤ uint.Z nm0.ai0 + A.length ∧ uint.Z nm0.ai0 + A.length ≤ uint.Z s.p)
+    -- (2026-12-14) the claim slot's first value: the claim of a committed prefix `D` ending at `p`
+    (D : List EntryModel) (hD : uint.Z nm0.ai0 + D.length = uint.Z s.p) :
     inv applyN (consInv (GF := GF) γA Rw (srvLink γ γw)) ∗
       dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThread γA s ∗ bootEnded γA ∗
       ghostVar nm0.γs.st (1 : Qp).half.half.half (kvModel nm0.γk A, pd) ∗ srvRLogLb (lateRN γ nm0) A ∗
-      idRows γ nm0 (uint.Z s.eff) (uint.Z s.p) ⊢
+      idRows γ nm0 (uint.Z s.eff) (uint.Z s.p) ∗
+      srvRLogLb (lateRN γ nm0) D ∗ dghostVar γA.ph.ck (DFrac.own lpQ) (kvClaim nm0.γk D) ⊢
       |={⊤}=> ∃ nm : SrvLate, latePub γw nm ∗
         ⌜nm.γs = nm0.γs ∧ nm.γk = nm0.γk ∧ nm.pre = nm0.pre ∧ nm.ai0 = nm0.ai0⌝ ∗
         lendHalf γw false ∗ unbumpWit γw ∗ applyThread γA s := by
-  iintro ⟨#Hinv, Hw, Hst, #He, Hm, #Hlb, #Hr⟩
+  iintro ⟨#Hinv, Hw, Hst, #He, Hm, #Hlb, #Hr, #HD, Hck⟩
   imod (mono_nat_own_alloc (GF := GF) (uint.nat s.p)) with ⟨%γp, Hc, -⟩
   imod (token_alloc (GF := GF)) with ⟨%γb, Hb⟩
   imod (token_alloc (GF := GF)) with ⟨%γu, Hu⟩
@@ -491,7 +616,8 @@ theorem srvLink_publish_at (γA : ApplyNames) (Rw : TRow GF) (γ : SrvRaft) (γw
     iright
     iframe Hb
     ipureintro; exact hA.2
-  imod (srvLink_publish _ γA γ γw nm s) $$ [$Hw $HL $He $Hix $Hl1] with ⟨HL, #Hp⟩
+  ihave Hsl := lpSlotN_intro γ nm γA.ph s D hD $$ [$HD $Hck]
+  imod (srvLink_publish _ γA γ γw nm s) $$ [$Hw $HL $He $Hix $Hl1 $Hsl] with ⟨HL, #Hp⟩
   imod Hclose $$ [Hci Hrst HL Hk Hs Hrest] with -
   · inext
     iapply consInv_close (Lk := srvLink γ γw) γA l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
@@ -604,15 +730,18 @@ theorem srvLink_effRaise (γA : ApplyNames) (γ : SrvRaft) (γw : GName) (s : Ap
 /-- `srvLink_publish_at` at any fraction `q` of `γA.cur` (agreement only, never mutates `γA.cur`). -/
 theorem srvLink_publish_atQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : SrvRaft) (γw : GName) (nm0 : SrvLate)
     (s : ApplyState) (A : List EntryModel) (pd : Option (List mvcc.Change))
-    (hA : uint.Z s.eff ≤ uint.Z nm0.ai0 + A.length ∧ uint.Z nm0.ai0 + A.length ≤ uint.Z s.p) :
+    (hA : uint.Z s.eff ≤ uint.Z nm0.ai0 + A.length ∧ uint.Z nm0.ai0 + A.length ≤ uint.Z s.p)
+    -- (2026-12-14) the claim slot's first value: the claim of a committed prefix `D` ending at `p`
+    (D : List EntryModel) (hD : uint.Z nm0.ai0 + D.length = uint.Z s.p) :
     inv applyN (consInv (GF := GF) γA Rw (srvLink γ γw)) ∗
       dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q s ∗ bootEnded γA ∗
       ghostVar nm0.γs.st (1 : Qp).half.half.half (kvModel nm0.γk A, pd) ∗ srvRLogLb (lateRN γ nm0) A ∗
-      idRows γ nm0 (uint.Z s.eff) (uint.Z s.p) ⊢
+      idRows γ nm0 (uint.Z s.eff) (uint.Z s.p) ∗
+      srvRLogLb (lateRN γ nm0) D ∗ dghostVar γA.ph.ck (DFrac.own lpQ) (kvClaim nm0.γk D) ⊢
       |={⊤}=> ∃ nm : SrvLate, latePub γw nm ∗
         ⌜nm.γs = nm0.γs ∧ nm.γk = nm0.γk ∧ nm.pre = nm0.pre ∧ nm.ai0 = nm0.ai0⌝ ∗
         lendHalf γw false ∗ unbumpWit γw ∗ applyThreadQ γA q s := by
-  iintro ⟨#Hinv, Hw, Hst, #He, Hm, #Hlb, #Hr⟩
+  iintro ⟨#Hinv, Hw, Hst, #He, Hm, #Hlb, #Hr, #HD, Hck⟩
   imod (mono_nat_own_alloc (GF := GF) (uint.nat s.p)) with ⟨%γp, Hc, -⟩
   imod (token_alloc (GF := GF)) with ⟨%γb, Hb⟩
   imod (token_alloc (GF := GF)) with ⟨%γu, Hu⟩
@@ -645,7 +774,8 @@ theorem srvLink_publish_atQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : Srv
     iright
     iframe Hb
     ipureintro; exact hA.2
-  imod (srvLink_publish _ γA γ γw nm s) $$ [$Hw $HL $He $Hix $Hl1] with ⟨HL, #Hp⟩
+  ihave Hsl := lpSlotN_intro γ nm γA.ph s D hD $$ [$HD $Hck]
+  imod (srvLink_publish _ γA γ γw nm s) $$ [$Hw $HL $He $Hix $Hl1 $Hsl] with ⟨HL, #Hp⟩
   imod Hclose $$ [Hci Hrst HL Hk Hs Hrest] with -
   · inext
     iapply consInv_close (Lk := srvLink γ γw) γA l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
@@ -668,14 +798,14 @@ theorem srvLink_publish_atQ (γA : ApplyNames) (q : Qp) (Rw : TRow GF) (γ : Srv
   · iunfold unbumpWit; iexists nm; iframe Hp Hu
   iunfold applyThreadQ; iframe Hst Hcu
 
-/-- `srvLink_effRaise_at` at any fraction `q` of `γA.cur` (agreement only, never mutates `γA.cur`). -/
-theorem srvLink_effRaise_atQ (γA : ApplyNames) (q : Qp) (γw : GName) (Lk : TLink GF)
-    (hpre : ∀ π t, dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ Lk.IL π t ⊢ False)
+/-- Both shares are read only. The caller keeps its entire unpublished share. -/
+theorem srvLink_effRaise_atShares (γA : ApplyNames) (q qw : Qp) (γw : GName) (Lk : TLink GF)
+    (hpre : ∀ π t, dghostVar γw (DFrac.own qw) (none : Option SrvLate) ∗ Lk.IL π t ⊢ False)
     (s : ApplyState) (e : w64)
     (hp : s.pending = false) (he : uint.Z e ≤ uint.Z (ciEff γA s.k)) :
     inv applyN (consInv (GF := GF) γA TRow.triv Lk) ∗
-      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q s ⊢
-      |={⊤}=> dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q { s with eff := e } := by
+      dghostVar γw (DFrac.own qw) (none : Option SrvLate) ∗ applyThreadQ γA q s ⊢
+      |={⊤}=> dghostVar γw (DFrac.own qw) (none : Option SrvLate) ∗ applyThreadQ γA q { s with eff := e } := by
   iintro ⟨#Hinv, Hw, Hst⟩
   iinv Hinv with Hi Hclose
   imod Hi with Hi
@@ -693,7 +823,7 @@ theorem srvLink_effRaise_atQ (γA : ApplyNames) (q : Qp) (γw : GName) (Lk : TLi
   rw [hp]
   icases Hrel with %Hok
   ihave HL : consLk (GF := GF) γA Lk { s with eff := e } ∗
-      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) $$ [HL Hw]
+      dghostVar γw (DFrac.own qw) (none : Option SrvLate) $$ [HL Hw]
   · iunfold consLk at HL
     icases HL with (HB | ⟨-, HI⟩)
     · iframe Hw; iunfold consLk; ileft; iexact HB
@@ -715,6 +845,16 @@ theorem srvLink_effRaise_atQ (γA : ApplyNames) (q : Qp) (γw : GName) (Lk : TLi
   imodintro
   iframe Hw
   iunfold applyThreadQ; iframe Hcu; (try rw [hp]); iexact Hst
+
+/-- `srvLink_effRaise_at` at any fraction `q` of `γA.cur` (agreement only, never mutates `γA.cur`). -/
+theorem srvLink_effRaise_atQ (γA : ApplyNames) (q : Qp) (γw : GName) (Lk : TLink GF)
+    (hpre : ∀ π t, dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ Lk.IL π t ⊢ False)
+    (s : ApplyState) (e : w64)
+    (hp : s.pending = false) (he : uint.Z e ≤ uint.Z (ciEff γA s.k)) :
+    inv applyN (consInv (GF := GF) γA TRow.triv Lk) ∗
+      dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q s ⊢
+      |={⊤}=> dghostVar γw (DFrac.own (1 : Qp).half) (none : Option SrvLate) ∗ applyThreadQ γA q { s with eff := e } :=
+  srvLink_effRaise_atShares γA q (1 : Qp).half γw Lk hpre s e hp he
 
 /-- `srvLink_effRaise` at any fraction `q` of `γA.cur`. -/
 theorem srvLink_effRaiseQ (γA : ApplyNames) (q : Qp) (γ : SrvRaft) (γw : GName) (s : ApplyState) (e : w64)

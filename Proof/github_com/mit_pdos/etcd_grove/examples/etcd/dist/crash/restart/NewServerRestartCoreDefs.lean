@@ -194,7 +194,15 @@ def bootContractRCQ (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.s
     (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF)
     (LkP : TLink GF → IProp GF)
     (HkOk : ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop)
-    (qo : Option Qp) (tickets : ApplyNames → RestartSeam GF := fun _ => K) :
+    (qo : Option Qp) (tickets : ApplyNames → RestartSeam GF := fun _ => K)
+    -- (2026-12-14, #92 7694157961; ledger) the boot row's CI and lock-data predicates at the boot cursor `g` and the
+    -- final open's provenance tag, and the binder `Sel` of both (with its evidence) at the applied index and names: by
+    -- default the plain restart's (`srvCIP`, `metaTMR`, no binder); the saved-CI restart binds `gBoot` once with its
+    -- seal (`fun i _ k => ∃ g tag, bootSeal g i ∗ k g tag`), `ciSaved g` and `rtMeta`
+    (CIPs : GName → ApplyNames → w64 → w64 → w64 → IProp GF := fun _ γA => srvCIP γ.cl γA.reg γA.dn)
+    (TMs : Option Nat → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI →
+      IProp GF := fun _ π γB P Ir' Q' => metaTMR γ.cl π γB P Ir' Q')
+    (Sel : w64 → ApplyNames → (GName → Option Nat → IProp GF) → IProp GF := fun _ _ k => k 0 none) :
     IProp GF :=
   letI : MemStorReg GF := ⟨γ.reg⟩
   iprop(□ ∀ (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
@@ -221,10 +229,11 @@ def bootContractRCQ (K : RestartSeam GF) (R : IProp GF) (cfg : go_etcd_io.etcd.s
               mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u ∗
               (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
               confAt γ.cl (uint.nat i) mb ∗ confRowW γ.cl i D mb ∗
-              bootOkRK cfg γ id N dir σ Hs i A D ∅ b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h)
-                (γo := some γB) (rd := rd) (Pr := Pr) (Hk := Hk)
-                (HkOk := fun δ P h => δ = γA ∧ HkOk δ P h) (qo := qo) ∗
-              (tickets γA).Qb γB i0 h σ Hs i A D) }}))
+              Sel i γA (fun g tag => iprop(
+                bootOkRK cfg γ id N dir σ Hs i A D ∅ b (some i0) (Lk := Lk) (Ir := Ir) (hw := some h)
+                  (γo := some γB) (rd := rd) (Pr := Pr) (Hk := Hk)
+                  (HkOk := fun δ P h => δ = γA ∧ HkOk δ P h) (qo := qo) (CIP := CIPs g) (TM := TMs tag) ∗
+                (tickets γA).Qb γB i0 h σ Hs i A D))) }}))
 
 instance bootContractRCQ_persistent (K : RestartSeam GF) (R : IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (N : Nat)
@@ -232,8 +241,12 @@ instance bootContractRCQ_persistent (K : RestartSeam GF) (R : IProp GF)
     (Pr : ApplyNames → GMap GoString backend.BktData → IProp GF)
     (LkP : TLink GF → IProp GF)
     (HkOk : ApplyNames → backend.BParams → (backend.Data → IProp GF) → Prop)
-    (qo : Option Qp) (tickets : ApplyNames → RestartSeam GF) :
-    Persistent (bootContractRCQ (GF := GF) K R cfg U γ id N dir ρo rd Pr LkP HkOk qo tickets) := by
+    (qo : Option Qp) (tickets : ApplyNames → RestartSeam GF)
+    (CIPs : GName → ApplyNames → w64 → w64 → w64 → IProp GF)
+    (TMs : Option Nat → ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI →
+      IProp GF)
+    (Sel : w64 → ApplyNames → (GName → Option Nat → IProp GF) → IProp GF) :
+    Persistent (bootContractRCQ (GF := GF) K R cfg U γ id N dir ρo rd Pr LkP HkOk qo tickets CIPs TMs Sel) := by
   unfold bootContractRCQ; infer_instance
 
 /-- **What code makes of `bootstrap`'s extra post at a crash-aware restart** (I-R, I-W, I-CU, I-S, I-B;

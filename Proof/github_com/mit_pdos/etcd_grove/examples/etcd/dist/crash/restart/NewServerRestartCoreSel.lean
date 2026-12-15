@@ -175,7 +175,9 @@ private theorem writerLink_restartNames {γ : SrvRaft} {ρo ρ : ReqNames} {k0 :
   unfold etcd_dist.Skel.writerLink ilTLink etcd_dist.Skel.restLinkAt ilLk ilRows ilReach
   congr 1
   funext π s
-  simp only [ilModel_restartNames hR hN, hR]
+  have h := ilModel_restartNames (k0 := k0) hR hN
+  obtain ⟨-, ⟨_, h2, h3, h4, _, _, _, _, _, _, _, _, _, _, _, _, _⟩, -, -⟩ := hN
+  simp only [h, etcd_dist.Skel.batchMetaRows, crevOf, kvClaim, hR, h2, h3, h4]
 
 /-- Four credits are `£ 4` (the lend law's). -/
 private theorem lc4_of : ⊢ (£ 1 : IProp GF) -∗ £ 1 -∗ £ 1 -∗ £ 1 -∗ £ 4 := by
@@ -255,7 +257,7 @@ theorem NewServer.wp_proofRCoreSel
         (Lk : TLink GF) (γw : GName),
       lkMoveK γ Lk iprop(True) →
       (∀ (st : ApplyState) (i : w64), st.pending = false →
-        lendHalf γw false ∗ consLk γ Lk st ⊢ |==> (lendHalf γw false ∗ consLk γ Lk { st with k := i, pending := true })) →
+        lendRead γw false ∗ consLk γ Lk st ⊢ |==> (lendRead γw false ∗ consLk γ Lk { st with k := i, pending := true })) →
       {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
           isServerCI s γ ci cl TRow.triv Lk }}
         (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook")) (Val #()))
@@ -1915,13 +1917,21 @@ theorem NewServer.wp_proofRCoreSel
   imod (etcd_dist.Skel.writerLink_effRaiseQ γA (1 : Qp).half.half γ ρ.lw ρ.rd γ.boot.length γil
       ⟨kth, γA.m0.1, W64 0, false⟩ γA.m0.1 rfl (by simp only; rw [hci, Hm0.2.1]; exact Int.le_refl _))
     $$ [$Hcons $HlwK $Hthr] with ⟨HlwK, Hthr⟩
+  -- (2026-12-14, #92 7705547907) the backend's claim-key half split: `⅜` to the apply thread (`claimHalf`), `⅛` to
+  -- the link's claim slot, at the image's log's claim (`HclD'`)
+  ihave ⟨Hck, HckSl⟩ := apply.ckHalf_split γA.ph.ck _ $$ Hck
   imod (etcd_dist.Skel.writerLink_publish_atQ γA (1 : Qp).half.half TRow.triv γ ρ.lw ρ.rd γ.boot.length γil
       ⟨E₀.γs, ρ.rd.kv, [], W64 0, ρ.lw, ρ.lw, ρ.lw, ρ.lw⟩
       ⟨kth, γA.m0.1, γA.m0.1, false⟩ A none HρRaft (by rw [HρRaft]) rfl
       (by simp only; rw [Hm0.2.1]; have := HiA; word))
-    $$ [HlwK HilK Hthr Hst8] with ⟨%nmP, #HpubP, %HnmP, HlhP, HubP, #HilInst, Hthr⟩
+    $$ [HlwK HilK Hthr Hst8 HckSl] with ⟨%nmP, #HpubP, %HnmP, HlhP, HubP, #HilInst, Hthr⟩
   · iframe Hcons HbtEnd HlwK HilK Hthr Hst8
-    rw [HρRaft]; iexact HA0
+    isplitr
+    · rw [HρRaft]; iexact HA0
+    have hA3 : claimOfP d.P D = kvClaim ρ.rd.kv A := by rw [claimOfP_KB d D]; exact HclD'
+    simp only
+    rw [← hA3]
+    iexact HckSl
   ihave #HsupT2 := ciLoadSup_eff _ γA _ γA.m0.1 $$ HsupT
   have h0T : (∅ : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) =
       srvApi.itemsOfLog (kvModel ρ.rd.kv A) := by rw [← hpi]; rfl
@@ -2308,7 +2318,9 @@ theorem NewServer.wp_proofRCoreSel
       · iExactEq HBS; rfl
       isplitr
       · iExactEq HfzC; rfl
-      iExactEq HSC; rfl
+      isplitr
+      · iExactEq HSC; rfl
+      iapply srvHeldConv_refl
     ihave HTki : (tickets γA).TkS s γrn.commit0 d.γB i0 J (W64 0 + W64 A.length) $$ [HTki]
     · rw [show (W64 0 + W64 A.length : w64) = i by have := HiA; word]; iExactEq HTki; rfl
     iframe Hopen alarmStore DataDirS Hpath HTki
@@ -2663,6 +2675,7 @@ theorem NewServer.wp_proofRCoreSel
     iexists ⟨cfg.Logger', GoInterface.nil, lease.lessorIface lp, #hook, fcn, alst, bc.cl',
       cfg.QuotaBackendBytes', «$v2_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
     unfold srvFieldsBuilt srvLeadInv
+    try dsimp only [SrvLent.tmhOpt]
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, fun h => by simpa using HγB.2.2.2.2.symm.trans h⟩, d.γB, _, rfl, rfl,
@@ -3076,7 +3089,11 @@ theorem NewServer.wp_proofRCoreSel
         rfl
       isplitr [Hopn Hcr0]; rotate_left
       · iunfold apply.cmpOwn
-        iframe Hopn Hcr0
+        iframe Hopn
+        -- (live289) the ordinary right is the quarter: `cmpRight false` is `crOwn`
+        iExactEq Hcr0
+        unfold apply.cmpRight apply.cmpShare srvApi.crOwn
+        rfl
       iunfold apply.kvOwn
       isplitl [Hw0]
       · iexists _; iexact Hw0

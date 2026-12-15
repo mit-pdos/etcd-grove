@@ -214,18 +214,51 @@ theorem storage.newBackend.wp_proofIn
     wp_DefaultBackendConfig wp_BackendPath wp_Info wp_Int wp_Duration wp_New
 
 set_option maxHeartbeats 8000000 in
-/-- Guarded twin of `storage.newBackend.wp_proofIn` returning `newPostKMGIn G`. -/
-theorem storage.newBackend.wp_proofInG
+/-- The configuration code passes the hook resources through unchanged.
+Fix the backend parameters here so the same proof covers both hook contracts. -/
+private theorem storage.newBackend.wp_proofGuarded
     (wp_DefaultBackendConfig : backend.DefaultBackendConfig.spec (GF := GF) (hG := hG))
     (wp_BackendPath : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_Int : zap.Int'.spec (GF := GF) (hG := hG))
     (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
-    (wp_New : backend.New.specInG (GF := GF) (hG := hG)) :
-    storage.newBackend.specInG (GF := GF) (hG := hG) := by
-  intro _ _ G cfg h P D W Pk K md Qc Qo Pr Hk
+    [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
+    (G : BNames → Data → IProp GF)
+    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
+    (D : Data) (W Pk Pkh K : BNames → IProp GF) (md : BModeF HasLC.hasLC GF)
+    (Qc Qo : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
+    (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF)
+    (wp_New : ∀ (cfg : go_etcd_io.etcd.server.v3.storage.backend.BackendConfig),
+        {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+            zapLoggerOrNil cfg.Logger' ∗
+            newFileM cfg.Path' cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
+            ⌜P.Wf ∧ P.limit = cfg.BatchLimit' ∧ cfg.Mlock' = false ∧ cfg.Timeout' = W64 0 ∧
+              sint.Z cfg.MmapSize' ≤ 0xFFFFFFFFFFFF⌝ ∗
+            hooksOkGH G P W Pk Pkh cfg.Hooks' Pr Hk ∗ ⌜EtcdVerifyOff (GF := GF)⌝ ∗
+            (∀ (i0 : Fs.Ino) (γ : BNames), hkOwn γ (hkData P D) ∗ hkcOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗
+              W γ ∗ Pk γ ∗ K γ ∗ kbIcMRH P W Pk Pkh (md.at i0) γ D (Pr γ) (Hk γ) ∗ Pr γ (rbData P D) ∗
+              G γ D ∗ hkcLaw γ P (W γ) (Pk γ)) ∗
+            threadTok }}
+          (App (Val (@! go_etcd_io.etcd.server.v3.storage.backend.New)) (Val #cfg))
+        {{ (r : val), RET r;
+            (∃ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
+              ⌜r = #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)⌝ ∗
+              newPostKMGInH G γ P W Pk Pkh K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b cfg.Hooks' ∗
+              bFile γ cfg.Path' ∗ threadTok ∗
+              newOutMH cfg.Path' γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 md Pr Hk) ∨
+            ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }}) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc Qo P W Pk md ∗
+      storage.openPreRGH G cfg h P D W Pk Pkh K md Pr Hk ∗ threadTok }}
+    (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.newBackend)) (Val #cfg)) (Val #h))
+  {{ (b : Loc) (γ : BNames) (i0 : Fs.Ino),
+      RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
+      newPostKMGInH G γ P W Pk Pkh K b D (md.at i0).tagOf Pr Hk ∗ hooksAt b h ∗
+      bFile γ (config.backendPathOf cfg.DataDir') ∗
+      openOutMH (config.backendPathOf cfg.DataDir') γ P W Pk Pkh cfg.UnsafeNoFsync' Qo i0 md Pr Hk ∗
+      threadTok }} := by
   wp_start as ⟨Hfile, Hpre, Htok⟩
-  iunfold openPreRG at Hpre
+  iunfold openPreRGH at Hpre
   icases Hpre with ⟨%Hc, #Hzl, #Hg, #Hh, Hmk, %Hvoff⟩
   obtain ⟨Hdb, ⟨Hmm, Hml⟩, HPwf, Hlim, Hdd⟩ := Hc
   ihave #Hbk : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
@@ -253,7 +286,7 @@ theorem storage.newBackend.wp_proofInG
          iintro %_ -)
       | wp_if_destruct); all_goals (try wp_auto))
     all_goals
-      wp_apply (wp_New G _ P D W Pk K md Qc Qo Pr Hk) $$ [Hfile Htok Hmk] as %r Hr
+      wp_apply (wp_New _) $$ [Hfile Htok Hmk] as %r Hr
       · iframe Hfile Htok Hmk
         isplitr
         · iapply zapLoggerOk_orNil; iexact Hzl
@@ -278,8 +311,8 @@ theorem storage.newBackend.wp_proofInG
       (try wp_auto)
       iapply HΦ
       iframe Hnew Hhk Hbf Htok
-      iunfold newOutM at Hout
-      iunfold openOutM
+      iunfold newOutMH at Hout
+      iunfold openOutMH
       iexact Hout
   · iunfold isFeatureGate at Hfg
     icases Hfg with ⟨%fi, %Kf, %Hfi, ⟨%HKs, -⟩, #HE, -⟩
@@ -293,7 +326,7 @@ theorem storage.newBackend.wp_proofInG
       | (wp_apply HE $$ [] as %_ - <;> try (ipureintro; exact HKs _ (by simp [serverFeatures])))
       | wp_if_destruct); all_goals (try wp_auto))
     all_goals
-      wp_apply (wp_New G _ P D W Pk K md Qc Qo Pr Hk) $$ [Hfile Htok Hmk] as %r Hr
+      wp_apply (wp_New _) $$ [Hfile Htok Hmk] as %r Hr
       · iframe Hfile Htok Hmk
         isplitr
         · iapply zapLoggerOk_orNil; iexact Hzl
@@ -318,9 +351,38 @@ theorem storage.newBackend.wp_proofInG
       (try wp_auto)
       iapply HΦ
       iframe Hnew Hhk Hbf Htok
-      iunfold newOutM at Hout
-      iunfold openOutM
+      iunfold newOutMH at Hout
+      iunfold openOutMH
       iexact Hout
+
+/-- Guarded twin of `storage.newBackend.wp_proofIn` returning `newPostKMGIn G`. -/
+theorem storage.newBackend.wp_proofInG
+    (wp_DefaultBackendConfig : backend.DefaultBackendConfig.spec (GF := GF) (hG := hG))
+    (wp_BackendPath : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (wp_Int : zap.Int'.spec (GF := GF) (hG := hG))
+    (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
+    (wp_New : backend.New.specInG (GF := GF) (hG := hG)) :
+    storage.newBackend.specInG (GF := GF) (hG := hG) := by
+  intro _ _ G cfg h P D W Pk K md Qc Qo Pr Hk
+  have openAt := storage.newBackend.wp_proofGuarded wp_DefaultBackendConfig wp_BackendPath wp_Info wp_Int wp_Duration
+    G cfg h P D W Pk Pk K md Qc Qo Pr Hk
+  have ctor := fun c => wp_New G c P D W Pk K md Qc Qo Pr Hk
+  cases md <;> exact openAt ctor
+
+/-- Preserve the commit law for the post-hook predicate until its release to the live lock. -/
+theorem storage.newBackend.wp_proofInGH
+    (wp_DefaultBackendConfig : backend.DefaultBackendConfig.spec (GF := GF) (hG := hG))
+    (wp_BackendPath : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
+    (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (wp_Int : zap.Int'.spec (GF := GF) (hG := hG))
+    (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
+    (wp_New : backend.New.specInGH (GF := GF) (hG := hG)) :
+    storage.newBackend.specInGH (GF := GF) (hG := hG) := by
+  intro _ _ G cfg h P D W Pk Pkh K md Qc Qo Pr Hk hrel
+  exact storage.newBackend.wp_proofGuarded wp_DefaultBackendConfig wp_BackendPath wp_Info wp_Int wp_Duration
+    G cfg h P D W Pk Pkh K md Qc Qo Pr Hk
+    (fun c => wp_New G c P D W Pk Pkh K md Qc Qo Pr Hk hrel)
 
 end proof
 

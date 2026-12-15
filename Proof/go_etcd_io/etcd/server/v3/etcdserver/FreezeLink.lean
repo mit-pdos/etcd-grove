@@ -36,14 +36,33 @@ instance srvFreezeCert_persistent (γ : ApplyNames) (P : BParams) (Pr : GMap GoS
     (Hk : Data → IProp GF) : Persistent (srvFreezeCert γ P Pr Hk) := by
   unfold srvFreezeCert; infer_instance
 
+/-- I-L. (ledger "Amendment D1 held family, layer 2"; codex-1 #92 7714455571) **The held-lock conversion** during a
+stored-index window: the lock `Pk` becomes the held lock `Pkh`, keeping the window. The identity at `Pkh = Pk`
+(`srvHeldConv_refl`); at the selected writer it is proved at the writer's actual link (codex-1's). -/
+def srvHeldConv (γ : ApplyNames) (Pk Pkh : IProp GF) : IProp GF :=
+  iprop(□ (∀ (qo : Option Qp) (s : ApplyState), freezeYOpt γ qo s ∗ Pk ={⊤}=∗ freezeYOpt γ qo s ∗ Pkh))
+
+instance srvHeldConv_persistent (γ : ApplyNames) (Pk Pkh : IProp GF) : Persistent (srvHeldConv γ Pk Pkh) := by
+  unfold srvHeldConv; infer_instance
+
+theorem srvHeldConv_refl (γ : ApplyNames) (Pk : IProp GF) : ⊢ srvHeldConv γ Pk Pk := by
+  iunfold srvHeldConv
+  iintro !> %qo %s ⟨HY, HP⟩
+  imodintro
+  iframe HY HP
+
 /-- I-L. Retain the hook's actual certificate predicate, abstracted with the operations
 required to serve a stored-index window. -/
 def srvHookLock (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
-    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(∃ Hk : Data → IProp GF, isBackendS γB P W Pk Pk iprop(True) b Pr Hk ∗ srvFreezeCert γ P Pr Hk)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
+    -- (ledger "Amendment D1 held family") the backend's held-lock predicate (default the lock's), with (layer 2) the
+    -- window's conversion from the lock to it (`srvHeldConv`)
+    (Pkh : IProp GF := Pk) : IProp GF :=
+  iprop(∃ Hk : Data → IProp GF, isBackendS γB P W Pk Pkh iprop(True) b Pr Hk ∗ srvFreezeCert γ P Pr Hk ∗
+    srvHeldConv γ Pk Pkh)
 
 instance srvHookLock_persistent (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
-    (Pr : GMap GoString BktData → IProp GF) : Persistent (srvHookLock γ γB P W Pk b Pr) := by
+    (Pr : GMap GoString BktData → IProp GF) (Pkh : IProp GF) : Persistent (srvHookLock γ γB P W Pk b Pr Pkh) := by
   unfold srvHookLock; infer_instance
 
 /-- I-L. The trivial hook certificate (`Hk := True`) at any `Pr`. -/
@@ -67,14 +86,16 @@ theorem srvHookLock_plain (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk :
   iunfold srvHookLock
   iexists (fun _ => iprop(True))
   iframe Hb
-  iunfold srvFreezeCert
   isplitr
-  · iintro !> %qo %s %S %m %_ HY HP
-    imodintro
-    iframe HY HP
-    imodintro; itrivial
-  iintro !> %st1 %st' %_ #H
-  iexact H
+  · iunfold srvFreezeCert
+    isplitr
+    · iintro !> %qo %s %S %m %_ HY HP
+      imodintro
+      iframe HY HP
+      imodintro; itrivial
+    iintro !> %st1 %st' %_ #H
+    iexact H
+  iapply srvHeldConv_refl
 
 /-- I-L. The hook lock at the installed `Pr` and the hook's actual certificate `Hk` (D67 lead 18, G1, codex-1 #92
 7680836469). -/
@@ -85,14 +106,26 @@ theorem srvHookLock_cert (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : 
   iunfold srvHookLock
   iexists Hk
   iframe Hb Hc
+  iapply srvHeldConv_refl
+
+/-- I-L. (ledger "Amendment D1 held family, layer 2") The hook lock at a held lock `Pkh`, with the window's
+conversion to it. -/
+theorem srvHookLock_certH (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) (Pkh : IProp GF) :
+    isBackendS γB P W Pk Pkh iprop(True) b Pr Hk ∗ srvFreezeCert γ P Pr Hk ∗ srvHeldConv γ Pk Pkh ⊢
+      srvHookLock γ γB P W Pk b Pr Pkh := by
+  iintro ⟨#Hb, #Hc, #Hv⟩
+  iunfold srvHookLock
+  iexists Hk
+  iframe Hb Hc Hv
 
 theorem srvHookLock_backend (γ : ApplyNames) (γB : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
-    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
-    srvHookLock γ γB P W Pk b Pr ⊢ isBackend γB P W Pk b Pr := by
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) (Pkh : IProp GF := Pk) :
+    srvHookLock γ γB P W Pk b Pr Pkh ⊢ isBackend γB P W Pk b Pr := by
   iintro #Hb
   iunfold srvHookLock at Hb
   icases Hb with ⟨%Hk, #Hb, -⟩
-  iapply isBackendS_isBackend γB P W Pk Pk iprop(True) b Pr $$ Hb
+  iapply isBackendS_isBackend γB P W Pk Pkh iprop(True) b Pr $$ Hb
 
 /-- I-L. During the stored-index window at arbitrary fraction `q` of `γ.cur`, the frozen link
 certifies the same raw map at the exact frozen index. It remains frozen after this read. -/
@@ -190,11 +223,15 @@ theorem ci_saveFreezeReq (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG
     (Q : w64 → IProp GF := fun _ => iprop(True))
     (hQ : ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ Q a ==∗ Q b) := by exact metaTMR_Q_true)
     (Pr : GMap GoString BktData → IProp GF) (Hs : Data → IProp GF)
-    (qo : Option Qp := none) :
+    (qo : Option Qp := none)
+    -- (I-L; option (b), applyAll's callees, 2026-12-14) the index's pair predicate and its projection to `srvCIP`
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP cl)
+    (hCP : ∀ greg gdn k tm rt, CIP greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
+      intros; iintro H; iexact H) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
+      isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ isCI ci γA.ci (CIP γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ∗
       srvFreezeCert γA P Pr Hs ⊢
       storage.saveReq γ P (batchLockInv γA (metaTMR cl γA.ph γ P (iprop(True)) Q)) b t
         ⟨go.GoType.PointerType consistentIndex.ty, #ci⟩ (applyThreadOpt γA qo s) (freezeYOpt γA qo s) Pr Hs := by
@@ -202,7 +239,7 @@ theorem ci_saveFreezeReq (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG
   unfold storage.saveReq
   iintro !> %st %stop %m %u %Φ !> ⟨Hl, Hbl, Hst, HPr, %Hpre, Hpay⟩ HΦ
   iapply wp_fupd
-  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s hps (Pb := Pr) (qo := qo))
+  iapply (ci_hook_freeze_run (Lk := Lk) (Q := Q) (hQ := hQ) (Rw := Rw) cl hSave hPut hUR hID hName hSafe γA ci γ P W Pk b t hP st s hps (Pb := Pr) (qo := qo) (CIP := CIP) (hCP := hCP))
     $$ [] [Hl Hbl Hst]
   · iframe #
   · iframe Hl Hbl Hst; ipureintro; exact Hpre

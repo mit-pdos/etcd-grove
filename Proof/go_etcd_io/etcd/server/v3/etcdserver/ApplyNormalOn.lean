@@ -508,8 +508,13 @@ theorem reqWaitRM_none (ρ : ReqNames) (E : apply.AEnv GF) (id : w64) :
 /-- The member's registry, from the server's view in the mode (`isServer_waitIs`'s). -/
 theorem isServerM_waitIs (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
-    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
-    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) ⊢ idWaitIs ρ.ids ρ.ids.key ρ.wait := by
+    (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs)
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)] :
+    isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ⊢
+      idWaitIs ρ.ids ρ.ids.key ρ.wait := by
   iintro #H
   iunfold isServerM at H
   icases H with ⟨-, -, -, ⟨%v, #Hf⟩, -⟩
@@ -581,9 +586,9 @@ theorem srvAuthApplyResB_open (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthName
 /-- **Publication at the apply thread's auth row** (the auth plan's E3t): with the built part's
 publication (`srvUberBase`'s `authPublishM`), the row at the model's auth state `st` (the latest of
 its history) gets a published index recording `st` (`authPubAt`), the row kept. -/
-theorem srvAuthApplyResB_publish (s : Loc) (ua : GoInterface) (E : apply.AEnv GF)
+theorem srvAuthApplyResB_publish {Ch : apply.KChan GF} (s : Loc) (ua : GoInterface) (E : apply.AEnv GF)
     (γa : auth.AuthNames) (st : auth.AuthState) (hM : E.authMode = .on γa) :
-    srvUberBase (GF := GF) s ua E (srvApi.srvChan γA lw) ⊢ srvAuthApplyResB s E st ={⊤}=∗
+    srvUberBase (GF := GF) s ua E Ch ⊢ srvAuthApplyResB s E st ={⊤}=∗
       srvAuthApplyResB s E st ∗ authPubAt E.authMode st := by
   iintro #Hb HR
   iunfold srvAuthApplyResB at HR
@@ -637,9 +642,10 @@ latest auth state `sa` and the model's tie of `sa` to the committed raft log `A`
 the log through `i` published (`appliedPubM`, what `setAppliedIndex.spec` takes with auth on). -/
 theorem srvApplyKVOn_appliedPub (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (sa : auth.AuthState) (γa : auth.AuthNames) (hM : E.authMode = .on γa) (γr : ReadNames)
-    (A : List EntryModel) (i : w64) (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length) :
-    srvApplyKVOn (GF := GF) s E γw γA lw x sa ⊢ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ={⊤}=∗
-      srvApplyKVOn s E γw γA lw x sa ∗ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
+    (A : List EntryModel) (i : w64) (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length) (B : IProp GF := srvBeOwn s E lw)
+    (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVOn (GF := GF) s E γw γA lw x sa B Ch ⊢ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ={⊤}=∗
+      srvApplyKVOn s E γw γA lw x sa B Ch ∗ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
       appliedPubM E γr i := by
   iintro HKV Hka
   iunfold srvApplyKVOn at HKV
@@ -732,8 +738,8 @@ variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 sole writer's certificate of its log, `srvApplyKVOn_idxCert`; the writer's facts are
 `srvApplyKVOn_writer`'s.) -/
 theorem srvApplyKVOn_authOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) :
-    srvApplyKVOn (GF := GF) s E γw γA lw x st ⊢ srvApplyKVOn s E γw γA lw x st ∗
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVOn (GF := GF) s E γw γA lw x st B Ch ⊢ srvApplyKVOn s E γw γA lw x st B Ch ∗
       ⌜x.chain.authOn = E.authOn⌝ := by
   iintro H
   iunfold srvApplyKVOn at H
@@ -757,8 +763,8 @@ theorem srvApplyKVOn_authOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : app
 theorem srvApplyKVOn_writer [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γw : GName)
-    (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvKVInvs E γr ⊢ srvApplyKVOn s E γw γA lw x st ={⊤}=∗ srvApplyKVOn s E γw γA lw x st ∗
+    (x : apply.ApplyKV) (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvKVInvs E γr ⊢ srvApplyKVOn s E γw γA lw x st B Ch ={⊤}=∗ srvApplyKVOn s E γw γA lw x st B Ch ∗
       srvApi.kvLogLb E.γs x.log ∗ E.Nx x.log ∗ ⧖ (mvcc.logCh x.log) ∗
       ⌜∃ c, MvccReachable (srvApi.stAt x.log c) ∧ x.log.length + 3 ≤ 2 ^ 63⌝ := by
   iintro #Hk H
@@ -786,14 +792,14 @@ theorem srvApplyKVOn_writer [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
 
 /-- `srvApplyKVOn`'s backend ownership, lent (`srvApplyKV_beOwn`'s). -/
 theorem srvApplyKVOn_beOwn (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) :
-    srvApplyKVOn (GF := GF) s E γw γA lw x st ⊢
-      srvBeOwn s E lw ∗ (srvBeOwn s E lw -∗ srvApplyKVOn s E γw γA lw x st) := by
+    (st : auth.AuthState) (B : IProp GF) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVOn (GF := GF) s E γw γA lw x st B Ch ⊢
+      B ∗ (∀ B2 : IProp GF, B2 -∗ srvApplyKVOn s E γw γA lw x st B2 Ch) := by
   iintro H
   iunfold srvApplyKVOn at H
   icases H with ⟨%ua, Hua, #Hb, #Hap, Hkv, Hbo, Hrest⟩
   iframe Hbo
-  iintro Hbo
+  iintro %B2 Hbo
   iunfold srvApplyKVOn
   iexists ua
   isplitl [Hua]
@@ -810,17 +816,17 @@ theorem srvApplyKVOn_beOwn (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : appl
 
 /-- **One write token, the count raised by one, with auth on** (`srvWTPool_take_n`'s). -/
 theorem srvWTPool_take_nOn (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) (n : Nat) :
-    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvWTTaken γp.cnt n -∗ srvApplyKVOn s E γw γA lw x st ={⊤}=∗
-      srvWT E ∗ srvWTTaken γp.cnt (n + 1) ∗ srvApplyKVOn s E γw γA lw x st := by
+    (st : auth.AuthState) (n : Nat) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvWTTaken γp.cnt n -∗ srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw) Ch ={⊤}=∗
+      srvWT E ∗ srvWTTaken γp.cnt (n + 1) ∗ srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw) Ch := by
   iintro #Hp Hr Hlc #Hv HKV
-  icases srvApplyKVOn_beOwn s E γw x st $$ HKV with ⟨Hbo, HKV⟩
-  icases srvBeOwn_frag s E $$ Hbo with ⟨%d, %Hd, Hg, Hbo⟩
+  icases srvApplyKVOn_beOwn s E γw x st (srvBeOwnLent s E lw) Ch $$ HKV with ⟨Hbo, HKV⟩
+  icases srvBeOwnLent_frag s E $$ Hbo with ⟨%d, %Hd, Hg, Hbo⟩
   imod srvWTPool_stockOf E γp d _ $$ Hp Hlc Hg with ⟨#Hs, Hg⟩
   unfold srvWTTaken
   imod srvWTStock_take E γp d n $$ Hp Hs Hr Hv with ⟨Ht, #Hlb⟩
   ihave Hbo := Hbo $$ Hg
-  ihave HKV := HKV $$ Hbo
+  ihave HKV := HKV $$ %(srvBeOwnLent s E lw) Hbo
   imodintro
   iframe HKV Hlb
   iunfold srvWT
@@ -833,13 +839,13 @@ theorem srvWTPool_take_nOn (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (γw : 
 and a credit, at its applier state (`srvWTPool_take_extra` over `srvApplyKVOn`; no count): an
 admin step's batch transactions'. -/
 theorem srvWTPool_take_extraOn (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (γw : GName)
-    (x : apply.ApplyKV) (st : auth.AuthState) :
-    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvApplyKVOn s E γw γA lw x st ={⊤}=∗
-      srvWT E ∗ srvApplyKVOn s E γw γA lw x st := by
+    (x : apply.ApplyKV) (st : auth.AuthState) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw) Ch ={⊤}=∗
+      srvWT E ∗ srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw) Ch := by
   iintro #Hp Hr Hlc HKV
-  icases srvApplyKVOn_beOwn s E γw x st $$ HKV with ⟨Hbo, HKV⟩
-  imod srvWTPool_take_extra s E γp $$ Hp Hr Hlc Hbo with ⟨Ht, Hbo⟩
-  ihave HKV := HKV $$ Hbo
+  icases srvApplyKVOn_beOwn s E γw x st (srvBeOwnLent s E lw) Ch $$ HKV with ⟨Hbo, HKV⟩
+  imod srvWTPool_take_extraLent s E γp $$ Hp Hr Hlc Hbo with ⟨Ht, Hbo⟩
+  ihave HKV := HKV $$ %(srvBeOwnLent s E lw) Hbo
   imodintro
   iframe Ht HKV
 
@@ -857,12 +863,13 @@ theorem srvApplyKVOn_small [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (hrb : receiptBound GF ≤ 2 ^ 48)
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γw : GName)
-    (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvKVInvs E γr ⊢ srvApplyKVOn s E γw γA lw x st ={⊤}=∗
+    (x : apply.ApplyKV) (st : auth.AuthState)
+    (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvKVInvs E γr ⊢ srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw) Ch ={⊤}=∗
       ⌜x.log.length ≤ mvcc.logCh x.log + 2 ∧ mvcc.logCh x.log < 2 ^ 48⌝ ∗
-        srvApplyKVOn s E γw γA lw x st := by
+        srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw) Ch := by
   iintro #Hk H
-  imod srvApplyKVOn_writer Hp Hr s E γr γw x st $$ Hk H with ⟨H, -, -, #Hrc, %Hre⟩
+  imod srvApplyKVOn_writer Hp Hr s E γr γw x st (srvBeOwnLent s E lw) Ch $$ Hk H with ⟨H, -, -, #Hrc, %Hre⟩
   ihave %Hlt := preceipt_lt _ $$ Hrc
   iframe H
   imodintro
@@ -875,8 +882,9 @@ theorem srvApplyKVOn_small [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
 /-- The frozen hook (`applyKV_hookRO`, R8, 2026-11-07), from the apply thread's applier state in
 the mode `on`. -/
 theorem srvApplyKVOn_hookRO (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d) :
-    srvApplyKVOn (GF := GF) s E γw γA lw x st ⊢ srvApplyKVOn s E γw γA lw x st ∗ backend.plHookRO d.γB E.f := by
+    (st : auth.AuthState) (d : mvcc.KBReal) (hd : E.BkTie = srvBkTie d)
+    (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVOn (GF := GF) s E γw γA lw x st (srvBeOwnLent s E lw) Ch ⊢ srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw) Ch ∗ backend.plHookRO d.γB E.f := by
   iintro H
   iunfold srvApplyKVOn at H
   icases H with ⟨%ua, Hua, #Hb, #Hap, Hkv, Hrest⟩
@@ -950,10 +958,10 @@ theorem srvApplyKVOn_ua_rt (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : appl
 /-- **The mode-`on` row lends its part shared with the mode-off row** (`srvApplyKV_core`'s; E3p, for
 `snapshot`). -/
 theorem srvApplyKVOn_core (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) :
-    srvApplyKVOn (GF := GF) s E γw γA lw x st ⊢
-      ∃ ua, srvApplyKVCore s E γw γA lw x ua ∗
-        (srvApplyKVCore s E γw γA lw x ua -∗ srvApplyKVOn s E γw γA lw x st) := by
+    (st : auth.AuthState) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVOn (GF := GF) s E γw γA lw x st (srvBeOwnLent s E lw) Ch ⊢
+      ∃ ua, srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) Ch ∗
+        (srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) Ch -∗ srvApplyKVOn s E γw γA lw x st (srvBeOwnLent s E lw) Ch) := by
   iintro H
   iunfold srvApplyKVOn at H
   icases H with ⟨%ua, Hua, #Hb, #Hap, Hkv, Hbo, Hra, Har, Hw, Hrd⟩
@@ -997,10 +1005,11 @@ theorem srvApplyKVOn_core (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply
 /-- **The mode-`on` row lends its shared part and its auth row** (`srvApplyKVOn_core`'s, with the
 auth row `srvAuthApplyResB`, which lends the auth buckets to the merged snapshot's window: #7-on). -/
 theorem srvApplyKVOn_coreA (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) :
-    srvApplyKVOn (GF := GF) s E γw γA lw x st ⊢
-      ∃ ua, srvApplyKVCore s E γw γA lw x ua ∗ srvAuthApplyResB s E st ∗
-        (srvApplyKVCore s E γw γA lw x ua -∗ srvAuthApplyResB s E st -∗ srvApplyKVOn s E γw γA lw x st) := by
+    (st : auth.AuthState) (B : IProp GF := srvBeOwn s E lw)
+    (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVOn (GF := GF) s E γw γA lw x st B Ch ⊢
+      ∃ ua, srvApplyKVCore s E γw γA lw x ua B Ch ∗ srvAuthApplyResB s E st ∗
+        (srvApplyKVCore s E γw γA lw x ua B Ch -∗ srvAuthApplyResB s E st -∗ srvApplyKVOn s E γw γA lw x st B Ch) := by
   iintro H
   iunfold srvApplyKVOn at H
   icases H with ⟨%ua, Hua, #Hb, #Hap, Hkv, Hbo, Hra, Har, Hw, Hrd⟩
@@ -1045,11 +1054,11 @@ theorem srvApplyKVOn_coreA (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : appl
 
 /-- `srvApplyKVM`'s part shared by both modes (`srvApplyKV_core`, `srvApplyKVOn_core`). -/
 theorem srvApplyKVM_core (s : Loc) (E : apply.AEnv GF) (γw : GName)
-    (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvApplyKVM (GF := GF) s E γw γA lw x st ⊢
-      ∃ ua, srvApplyKVCore s E γw γA lw x ua ∗
-        (srvApplyKVCore s E γw γA lw x ua -∗ srvApplyKVM s E γw γA lw x st) := by
-  exact srvApplyKVOn_core s E γw x st
+    (x : apply.ApplyKV) (st : auth.AuthState) (Ch : apply.KChan GF := srvApi.srvChan γA lw) :
+    srvApplyKVM (GF := GF) s E γw γA lw x st (srvBeOwnLent s E lw) Ch ⊢
+      ∃ ua, srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) Ch ∗
+        (srvApplyKVCore s E γw γA lw x ua (srvBeOwnLent s E lw) Ch -∗ srvApplyKVM s E γw γA lw x st (srvBeOwnLent s E lw) Ch) := by
+  exact srvApplyKVOn_core s E γw x st Ch
 
 end row
 

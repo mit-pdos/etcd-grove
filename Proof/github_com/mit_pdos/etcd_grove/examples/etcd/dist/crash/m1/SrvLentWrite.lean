@@ -51,10 +51,60 @@ theorem srvPr_rbUpdS_key_meta (γr : ReadNames) (k0 : Nat) (γls : GName)
 
 variable [sem : go.Semantics] [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
+/-- The compaction revision and the primary claim are constant from the
+last entry with writes through the last processed entry. These metadata
+can change even when the KV log and rest buckets stay the same. -/
+def batchMetaRows (γr : ReadNames) (eff p : w64) : IProp GF :=
+  iprop(□ ∀ A : List EntryModel, ∀ B : List EntryModel, srvRLogLb γr.raft A -∗ srvRLogLb γr.raft B -∗
+    ⌜uint.Z eff ≤ uint.Z γr.raft.ai0 + A.length → A.length ≤ B.length →
+      uint.Z γr.raft.ai0 + B.length ≤ uint.Z p →
+      crevOf γr.kv A = crevOf γr.kv B ∧ kvClaim γr.kv A = kvClaim γr.kv B⌝)
+
+instance batchMetaRows_persistent (γr : ReadNames) (eff p : w64) :
+    Persistent (batchMetaRows (GF := GF) γr eff p) := by
+  unfold batchMetaRows; infer_instance
+
+instance batchMetaRows_timeless (γr : ReadNames) (eff p : w64) :
+    Timeless (batchMetaRows (GF := GF) γr eff p) := by
+  unfold batchMetaRows; infer_instance
+
+theorem batchMetaRows_at (γr : ReadNames) (i : w64) : ⊢ batchMetaRows (GF := GF) γr i i := by
+  iunfold batchMetaRows
+  iintro !> %A %B #HA #HB
+  by_cases h : A.length = B.length
+  · ihave %he := srvRLogLb_eq_of_len γr A B h $$ [$HA $HB]
+    ipureintro; rw [he]; exact fun _ _ _ => ⟨rfl, rfl⟩
+  ipureintro; intro _ _ _; omega
+
+/-- A skip advances only p. If a prefix ends at the new p, identify it
+with the actual entry and use its no-effect proof once. -/
+theorem batchMetaRows_skip (γr : ReadNames) (eff p i : w64) (A : List EntryModel) (m : EntryModel)
+    (hi : uint.Z i = uint.Z p + 1) (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z i)
+    (hm : crevOf γr.kv (A ++ [m]) = crevOf γr.kv A ∧ kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A) :
+    batchMetaRows (GF := GF) γr eff p ∗ srvRLogLb γr.raft (A ++ [m]) ⊢ batchMetaRows γr eff i := by
+  iintro ⟨#Hr, #Hentry⟩
+  iunfold batchMetaRows at Hr
+  iunfold batchMetaRows
+  iintro !> %B %C #HB #HC
+  by_cases hc : uint.Z γr.raft.ai0 + C.length = uint.Z i
+  · ihave %he := srvRLogLb_eq_of_len γr C (A ++ [m]) (by simp; omega) $$ [$HC $Hentry]
+    by_cases hb : B.length = C.length
+    · ihave %h := srvRLogLb_eq_of_len γr B C hb $$ [$HB $HC]
+      ipureintro; rw [h]; exact fun _ _ _ => ⟨rfl, rfl⟩
+    ihave #HA := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append _ _) $$ Hentry
+    ihave %hr := Hr $$ %B %A HB HA
+    ipureintro; intro hlo hle _
+    obtain ⟨hc', hp'⟩ := hr hlo (by omega) (by omega)
+    rw [he]; exact ⟨hc'.trans hm.1.symm, hp'.trans hm.2.symm⟩
+  ihave %hr := Hr $$ %B %C HB HC
+  ipureintro; intro hlo hle _
+  exact hr hlo hle (by omega)
+
 /-- I-L. The effective index bounds the index of the last rest change from above.
     The original link supplies all intervening equalities, including the boot gap. -/
 def restLinkAt (γr : ReadNames) (k0 : Nat) (ls : GName) (s : ApplyState) : IProp GF :=
-  iprop(∃ e : w64, ⌜uint.Z e ≤ uint.Z s.eff⌝ ∗ ilLk γr k0 ls {s with eff := e})
+  iprop(∃ e : w64, ⌜uint.Z e ≤ uint.Z s.eff⌝ ∗ batchMetaRows γr s.eff s.p ∗
+    ilLk γr k0 ls {s with eff := e})
 
 instance restLinkAt_timeless (γr : ReadNames) (k0 : Nat) (ls : GName) (s : ApplyState) :
     Timeless (restLinkAt (GF := GF) γr k0 ls s) := by
@@ -67,13 +117,14 @@ theorem restLink_done (γr : ReadNames) (k0 : Nat) (ls : GName) (s : ApplyState)
     monoNatLbOwn (GF := GF) ls c ∗ ilReach γr (uint.Z s.k) ∗ restLinkAt γr k0 ls s ⊢
       |==> restLinkAt γr k0 ls ⟨s.k,s.k,s.k,false⟩ := by
   unfold restLinkAt
-  iintro ⟨#Hlb, #Hreach, ⟨%e, -, Hl⟩⟩
+  iintro ⟨#Hlb, #Hreach, ⟨%e, -, -, Hl⟩⟩
   imod il_done γr k0 ls {s with eff := e} ⟨s.k,s.k,s.k,false⟩ c hk hc rfl rfl
     $$ [$Hlb $Hreach $Hl] with Hl
   imodintro
   iexists s.k
   isplitr
   · ipureintro; exact Int.le_refl _
+  isplitr; · iapply batchMetaRows_at
   iexact Hl
 
 /-- I-L. Keep the server link and the writer agreement at the very same
@@ -126,12 +177,12 @@ theorem srvPr_write_of (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 : 
     iExactEq HB
     rfl
   iunfold restLinkAt at Hil
-  icases Hil with ⟨%e, %he, Hil⟩
+  icases Hil with ⟨%e, %he, #Hmeta, Hil⟩
   imod il_write γr k0 γ.ph.ls {s with eff := e} hp C hC v0 v1 hW hW' $$ [$Hlog $HC $Hpr $Hil] with ⟨Hpr, Hil, #Hlb⟩
   ihave Hil : restLinkAt γr k0 γ.ph.ls s $$ [Hil]
   · iunfold restLinkAt
     iexists e
-    iframe Hil
+    iframe Hil Hmeta
     ipureintro; exact he
   imod Hclose $$ [Hci Hr Hk Hs Hm Hw Htok Hfzt Hother Hil] with -
   · inext
@@ -209,22 +260,26 @@ theorem writerLink_done (γ : ApplyNames) (L : TLink GF) (γr : ReadNames) (k0 :
 reach and counter bound, returning the unbumped witness and batch token. -/
 theorem srvPr_doneBumped (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (γb γw : GName)
     (s : ApplyState) (hp : s.pending = true) (c : Nat)
-    (hk : uint.Z s.k = uint.Z s.p + 1) (hc : uint.Z γr.raft.ai0 + c = uint.Z s.k) :
+    (hk : uint.Z s.k = uint.Z s.p + 1) (hc : uint.Z γr.raft.ai0 + c = uint.Z s.k)
+    -- (2026-12-14) the claim slot's move to `k`, from `Rc`
+    (Rc : IProp GF) (hcR : lpAdv γr.raft.raft γw γ.ph (uint.Z s.k) Rc) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γb)) ∗
-    applyThread γ s ∗ bumpWit γw ∗ dghostVar γb DFrac.discard true ∗ monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k) ⊢
+    applyThread γ s ∗ bumpWit γw ∗ dghostVar γb DFrac.discard true ∗ monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k) ∗ Rc ⊢
     |={⊤}=> applyThread γ ⟨s.k,s.k,s.k,false⟩ ∗ token γ.pend ∗ unbumpWit γw := by
   have hB : unbumpWit (GF := GF) γw ∗ (srvLink γr.raft.raft γw).B ⊢ iprop(False) := by
     unfold unbumpWit
     iintro ⟨⟨%nm, #Hp, -⟩, HB⟩
     iapply srvLink_B_pub γr.raft.raft γw nm $$ [$Hp $HB]
-  iintro ⟨#Hinv, Hst, Hw, #Hb, #Hlb, #Hreach⟩
+  iintro ⟨#Hinv, Hst, Hw, #Hb, #Hlb, #Hreach, HRc⟩
   ihave #Ht : iprop(□ (True : IProp GF)) $$ []
   · imodintro; itrivial
-  iapply (writes_doneR (Rw := TRow.triv) γ s hp (writerLink (srvLink γr.raft.raft γw) γr k0 γb)
-    (iprop(bumpWit γw ∗ dghostVar γb DFrac.discard true ∗ monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k)))
-    (unbumpWit γw) (writerLink_done γ (srvLink γr.raft.raft γw) γr k0 γb s c hk hc _ _
-       (lkStep_srvLink_doneBumped γ γr.raft.raft γw s hk hp) hB)) $$ Hinv Ht [Hw] Hst
-  iframe Hw Hb Hlb Hreach
+  imod (writes_doneR (Rw := TRow.triv) γ s hp (writerLink (srvLink γr.raft.raft γw) γr k0 γb)
+    (iprop((bumpWit γw ∗ Rc) ∗ dghostVar γb DFrac.discard true ∗ monoNatLbOwn γ.ph.ls c ∗ ilReach γr (uint.Z s.k)))
+    iprop(unbumpWit γw ∗ Rc) (writerLink_done γ (srvLink γr.raft.raft γw) γr k0 γb s c hk hc _ _
+       (lkStep_srvLink_doneBumped γ γr.raft.raft γw s hk hp Rc hcR)
+       (by iintro ⟨⟨Hu, -⟩, HB⟩; iapply hB $$ [$Hu $HB]))) $$ Hinv Ht [Hw HRc] Hst with ⟨Hst, Htok, Hu, -⟩
+  · iframe Hw HRc Hb Hlb Hreach
+  imodintro; iframe Hst Htok Hu
 
 /-- I-L. The final write of a bumped entry followed by the actual server
 close. The lower bound consumed by the close comes from the write. -/
@@ -233,17 +288,18 @@ theorem srvPr_write_doneBumped (γ : ApplyNames) (γr : ReadNames) (k0 : Nat) (�
     (C : List EntryModel) (hC : uint.Z γr.raft.ai0 + C.length = uint.Z s.p + 1)
     (v0 v1 : GMap GoString backend.BktData)
     (hW : restImg γr k0 C.dropLast v0 → restImg γr k0 C v1)
-    (hW' : restImg γr k0 C v0 → restImg γr k0 C v1) :
+    (hW' : restImg γr k0 C v0 → restImg γr k0 C v1)
+    (Rc : IProp GF) (hcR : lpAdv γr.raft.raft γw γ.ph (uint.Z s.p + 1) Rc) :
     inv applyN (consInv (GF := GF) γ TRow.triv (writerLink (srvLink γr.raft.raft γw) γr k0 γb)) ∗
       dghostVar γb DFrac.discard true ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft C ∗
-      applyThread γ s ∗ srvPr γr k0 γ.ph.ls v0 ∗ bumpWit γw ⊢
+      applyThread γ s ∗ srvPr γr k0 γ.ph.ls v0 ∗ bumpWit γw ∗ Rc ⊢
     |={⊤}=> applyThread γ ⟨s.k, s.k, s.k, false⟩ ∗ token γ.pend ∗ unbumpWit γw ∗
       srvPr γr k0 γ.ph.ls v1 := by
-  iintro ⟨#Hinv, #Hb, #Hlog, #HC, Hst, Hpr, Hw⟩
+  iintro ⟨#Hinv, #Hb, #Hlog, #HC, Hst, Hpr, Hw, HRc⟩
   imod srvPr_write (Rw := TRow.triv) γ (srvLink γr.raft.raft γw) γr k0 γb s hp C hC v0 v1 hW hW'
     $$ [$Hinv $Hb $Hlog $HC $Hst $Hpr] with ⟨Hst, Hpr, %hk, #Hlb, #Hr⟩
-  imod srvPr_doneBumped γ γr k0 γb γw s hp C.length hk (hC.trans hk.symm)
-    $$ [$Hinv $Hst $Hw $Hb $Hlb $Hr] with ⟨Hst, Htok, Hu⟩
+  imod srvPr_doneBumped γ γr k0 γb γw s hp C.length hk (hC.trans hk.symm) Rc (by rw [hk]; exact hcR)
+    $$ [$Hinv $Hst $Hw $Hb $Hlb $Hr $HRc] with ⟨Hst, Htok, Hu⟩
   imodintro
   iframe Hst Htok Hu Hpr
 

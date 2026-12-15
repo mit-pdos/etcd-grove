@@ -255,7 +255,8 @@ theorem bornOpen_livePin (c : DataNU)
   iintro #Hhand Hlc Hextra Hl #Hrec
   imod bornOpen_slot c img L g γf WLb i p D γo γc (some ρ) path $$ Hhand Hlc [] with #Hpin
   · isimp only [recSlotB]
-    iexists A, IC, Out, gic, gout, P, W, Pk
+    iexists A, IC, Out, gic, gout, P, W, Pk, kbStageB c γc g.γb p
+    isplitr; · ipureintro; intro _ _; exact .rfl
     iexact Hrec
   imodintro
   isimp only [runPinB]
