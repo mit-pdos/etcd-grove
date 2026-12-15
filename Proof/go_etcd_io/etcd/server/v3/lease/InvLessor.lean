@@ -63,12 +63,8 @@ def promiseUntilK (τ0 : Rat) (t : w64) : Rat :=
 
 namespace lease
 
-/-- **The lease mode of a cluster** (the caller's choice): `none`, the cluster grants no lease;
-`mono`, it grants leases that never expire during the run (the deployment premise
-`lease.leasesNoExpiry`); `revocable`, it grants leases the server expires and revokes (admitted by
-the expiry stage's Part X-a, 2026-11-04, under the open premise `srvRevokeOpen`; until then
-`lease.bootCfg` and `lease.runCfg` were `False` there). (Moved from `LeaseApi.lean`, 2026-11-04, for
-`lease.runCfg`; to here, 2026-11-04, X7 option (iii): `KVNames.lm` and `AEnv.lm` name it.) -/
+/-- The cluster's lease mode. `none` grants no leases. `mono` is the legacy
+monotone model. `revocable` allows the server to expire and revoke leases. -/
 inductive Mode
   | none
   | mono
@@ -1301,9 +1297,7 @@ epochs' ends `Ee` and starts `Es`; each history's facts (`xhistOk`); each seal t
 lease's (current) history, which the clock has passed (milestone 2e: stated in the history's own clause, so that
 an append to a sealed epoch must refute the seal; until then over a lower bound of the history, which did not);
 per segment of the epoch (`sealOk`, keyed by `segIdx`; ruling 2 of #90 7522595641), so that a grant, which starts a
-new segment, needs refute none. (Milestone 2a) A seal also records what minting it took and what
-`Renew`'s re-check refutes it with: the premise `leasesNoExpiry` is false (an `Expired` reading found the lease
-past), and its entry's monotonic value below `2^62` (a
+new segment, needs refute none. A seal records that its entry's monotonic value is below `2^62` (a
 no-mono entry, `m ≥ 2^62`, is never sealed). (2026-12-08, the seal freeze) And half of the freeze `f` (`fz`; the
 other half is `le.mu`'s, at `none` in every reader's share): the frozen lease's current segment has no seal (`fzOk`),
 so that no seal of it is minted while the write lock holds the freeze (`Renew`, from its re-check to its append; a
@@ -1325,7 +1319,7 @@ def lessorTimeInv (γl : GName) (γt : LessorTimeNames) : IProp GF :=
       ⌜sealOk (fun ε n => Sl.lookup (id, ε, n)) h ∧ fzOk f id h (fun ε n => Sl.lookup (id, ε, n))⌝) ∗
     ⌜∀ (k : w64 × Nat × Nat) (x : XEntry), Sl.lookup k = some x →
       (H.lookup k.1).isSome ∧ (x.kind = .promote → (Es.lookup k.2.1).isSome)⌝ ∗
-    ([∗map] k ↦ x ∈ Sl, k ↪[γt.sl]□ x ∗ xClockPast x.m ∗ ⌜¬ leasesNoExpiry ∧ x.m < 2 ^ 62⌝) ∗
+    ([∗map] k ↦ x ∈ Sl, k ↪[γt.sl]□ x ∗ xClockPast x.m ∗ ⌜x.m < 2 ^ 62⌝) ∗
     ([∗map] ε ↦ _S ∈ Es, lessorWs γl ε))
 
 /-- The words of an expiry the time ghost records (`xe`): its wall and monotonic words, what `IsZero`, `hasMono`
@@ -1504,7 +1498,7 @@ instance xTtlTie_persistent (M : GMap w64 Loc) (T : GMap w64 Int) : Persistent (
   unfold xTtlTie xTtlAt; infer_instance
 
 /-- (#90 r28, gap (b) option (ii)) **If `R`, the epoch `ε` has a recorded start** (persistent): its start's element
-`ε ↪[γt.es]□ S`. In `lessorTimeMuX` at `R := xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ nil`: under S3, while primary (leases expiring; #90 r39), the current epoch is
+`ε ↪[γt.es]□ S`. In `lessorTimeMuX` at `R := xS3 ∧ dc ≠ nil`: under S3, while primary (leases expiring; #90 r39), the current epoch is
 started (`Promote` records its start under S3 always, proving its class itself), which `Expired`'s seal of a
 `.promote` entry asks (`lessorTimeInv`'s r26 conjunct). -/
 def epochStartedIf (γt : LessorTimeNames) (ε : Nat) (R : Prop) : IProp GF :=
@@ -1521,17 +1515,13 @@ def xTtlCap (dc : GoChan) (M : GMap w64 Loc) (T : GMap w64 Int) : Prop :=
   xS3 → dc ≠ chan.nil → ∀ (id : w64) (t : Int), (M.lookup id).isSome → T.lookup id = some t →
     0 ≤ t ∧ t ≤ 946080000
 
-/-- (#90 r24 item 2 (b)) **`le.mu`'s share `q` of the epochs' starts, at the current epoch `ε`, with `P` if `ε` has a
-recorded start**: `epochEsMu γt q (ε + 1)` whose starts `Es` are named, so that a fact of `le.mu`'s (`P`: in
-`lessorTimeMuX`, `xWallOk` of its records) can be conditional on `ε`'s start. (#90 r28) With `epochStartedIf … R`: the
-start is recorded if `R`. (#90 r53) And `P` unconditionally while the deployment premise `leasesNoExpiry` is false:
-in `lessorTimeMuX`, `xWallOk` of the records of a lessor that is not primary, or whose epoch has no recorded start
-(`Promote`'s end gives it from its class, which it proves under S3 with leases expiring; a non-primary lessor writes
-only `forever`), what `Expired`'s reading of a record without a monotonic reading asks. -/
+/-- The epochs' starts, the wall-clock property `P` of all records, and the current
+epoch's start under `R`. The wall-clock property holds even when the current epoch has no
+recorded start, as required when checking a non-monotonic expiry. -/
 def epochEsMuW (γt : LessorTimeNames) (q : Qp) (ε : Nat) (P R : Prop) : IProp GF :=
   iprop(∃ Es : GMap Nat (Rat × Int × Int), ghostMapAuth γt.es q.half Es ∗
     ⌜∀ (k : Nat) (S : Rat × Int × Int), Es.lookup k = some S → k < ε + 1⌝ ∗
-    ⌜(∀ S : Rat × Int × Int, Es.lookup ε = some S → P) ∧ (¬ leasesNoExpiry → P)⌝ ∗ epochEeMu γt q (ε + 1) ∗
+    ⌜P⌝ ∗ epochEeMu γt q (ε + 1) ∗
     epochStartedIf γt ε R)
 
 /-- **`le.mu`'s share `q` of the lessor's time ghost, with the ties, the leases `Z` exempt from the primacy
@@ -1562,7 +1552,7 @@ def lessorTimeMuX (γl : GName) (M : GMap w64 Loc) (dc : GoChan) (q : Qp) (Z : w
     xTtlTie M T ∗
     globalAddr _root_.Perennial.time.startNano ↦□ s ∗ primTie γt ε dc q ∗
     dghostVar γt.fz (DFrac.own q.half) (none : Option w64) ∗
-      epochEsMuW γt q ε (xWallOk X) (xS3 ∧ ¬ leasesNoExpiry ∧ dc ≠ chan.nil))
+      epochEsMuW γt q ε (xWallOk X) (xS3 ∧ dc ≠ chan.nil))
 
 /-- **`le.mu`'s share `q` of the lessor's time ghost, with the ties** (`lessorTimeMuX`, no lease exempt). To replace
 `lessorTimeMu` in `lessorMu` once every writer keeps it (`notes/STATUS.md`). -/
