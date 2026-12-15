@@ -2075,16 +2075,36 @@ untranslated `init` (`kube_features.go:347-350`, `DefaultMutableFeatureGate.AddV
 SPECIAL['k8s_io.apiserver.pkg.storage.feature'] = dict(
     doc='''Its fact (`checkerInit`, `storage/etcd3/Base.lean`): `CheckClient` on
 `DefaultFeatureSupportChecker`'s checker returns, stated as the call's own WP, the variable's load
-included (the interface type is axiomatized, Goose's gap G1). Its initializer initializes its
-imports and runs its variables' untranslated initializers (`feature_support_checker.go`); the
-trust-boundary axiom `DefaultFeatureSupportChecker_init` states the one the fact reads
-(`newDefaultFeatureSupportChecker()`, whose `CheckClient` starts, once per endpoint, a goroutine
-polling the endpoint's `Status`, and returns), `opaqueInitsOk` the others.''',
+included. Its initializer initializes its imports and runs its variables' untranslated initializers
+(`feature_support_checker.go`); the trust-boundary axiom `DefaultFeatureSupportChecker_init` states the
+one the fact reads (`newDefaultFeatureSupportChecker()`: a `*defaultFeatureSupportChecker`), and the
+fact is `storagefeature.checkerInit_of_pin` of it, over the axiom on the method's opaque body
+(`storagefeature.defaultFeatureSupportChecker.CheckClient.implOk`, `ImplOk.lean`; etcd-grove#94 N9b,
+2026-12-15: until then the init axiom's post was the fact itself, a WP of the interface's table entry);
+`opaqueInitsOk` the others.''',
+    imports=['Proof.k8s_io.apiserver.pkg.storage.feature.ImplOkWitness'],
     custom={'DefaultFeatureSupportChecker': dict(
-        doc='/-- `DefaultFeatureSupportChecker = newDefaultFeatureSupportChecker()` (`feature_support_checker.go`): a checker whose `CheckClient` returns for a constructed client and its context (`checkClientOk`; sweep repairs 1, B5: until then for any arguments) (the variable never changes after). -/',
-        post=f'_root_.Perennial.{_K3}.checkerInit (GF := GF)',
-        pat='#H@')},
-    finish=FIN_PRE[:6],
+        doc='/-- `DefaultFeatureSupportChecker = newDefaultFeatureSupportChecker()` (`feature_support_checker.go:42`, `:77`): a `*defaultFeatureSupportChecker` (etcd-grove#94 N9b: the dynamic type pinned, so that the fact `checkerInit` is about the method\'s opaque body, `checkerInit_of_pin`; until then the post was `checkerInit` itself) (the variable never changes after). -/',
+        post='∃ p : Loc, globalAddr DefaultFeatureSupportChecker ↦ (interface.mkOk (go.GoType.PointerType defaultFeatureSupportChecker.ty) #p : GoInterface)',
+        pat='⟨%p@, H@⟩',
+        # (etcd-grove#94 N9b) its model, as `DefaultMutableFeatureGate`'s: allocate the variable and
+        # store a `*defaultFeatureSupportChecker`, here nil
+        witness_doc='The witness allocates the variable and stores a `*defaultFeatureSupportChecker`, as '
+                    '`newDefaultFeatureSupportChecker()` returns (here a nil one: the post says only the dynamic type). '
+                    'It allocates the cell at the interface type `error`, as `DefaultMutableFeatureGate_init_witness` '
+                    'does: an interface cell is the same whatever its method set.',
+        witness='''λ: <>,
+      go.GlobalAlloc DefaultFeatureSupportChecker go.error #() ;;
+      GlobalVarAddr DefaultFeatureSupportChecker #() <-[go.error] #(interface.mkOk (go.GoType.PointerType
+          defaultFeatureSupportChecker.ty) #(null : Loc))''',
+        witness_proof=['wp_start',
+                       'wp_apply wp_GlobalAlloc (V := GoInterface) DefaultFeatureSupportChecker go.error as HG',
+                       'iapply HΦ',
+                       'iexists _',
+                       'iexact HG'])},
+    finish=['ipersist HDefaultFeatureSupportChecker',
+            'ihave #HChk := EtcdGrove.storagefeature.checkerInit_of_pin pDefaultFeatureSupportChecker $$ HDefaultFeatureSupportChecker']
+           + FIN_PRE[:6],
 )
 
 # (prove-b64clock, 2026-11-20) clockwork's `keyClock = contextKey("clock")`, translated (a string

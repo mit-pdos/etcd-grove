@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.k8s_io.apimachinery.pkg.conversion
 public import Perennial.GeneratedProof.reflect
 public import Perennial.Golang.Theory
 public import Code.k8s_io.apimachinery.pkg.conversion

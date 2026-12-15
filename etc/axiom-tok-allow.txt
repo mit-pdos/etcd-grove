@@ -72,10 +72,10 @@ trunc Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.implOk
 trunc Perennial.EtcdGrove.EtcdServer.rangeStream.implOk
 trunc Perennial.EtcdGrove.EtcdServer.monitorClusterVersions.implOk
 trunc Perennial.EtcdGrove.EtcdServer.monitorStorageVersion.implOk
-trunc Perennial.EtcdGrove.appsv1.DaemonSet.DeepCopyObject.wp_proof
+trunc Perennial.EtcdGrove.appsv1.DaemonSet.DeepCopyObject.implOk
 trunc Perennial.EtcdGrove.context.WithValue.wp_proof
-trunc Perennial.EtcdGrove.corev1.Node.DeepCopyObject.wp_proof
-trunc Perennial.EtcdGrove.corev1.Pod.DeepCopyObject.wp_proof
+trunc Perennial.EtcdGrove.corev1.Node.DeepCopyObject.implOk
+trunc Perennial.EtcdGrove.corev1.Pod.DeepCopyObject.implOk
 trunc Perennial.EtcdGrove.etcd_noRefusal
 trunc Perennial.EtcdGrove.grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk
 trunc Perennial.EtcdGrove.snap.NewMessage.wp_proof

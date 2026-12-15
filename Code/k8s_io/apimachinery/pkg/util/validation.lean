@@ -3,6 +3,7 @@ module
 
 public import Code.k8s_io.apimachinery.pkg.api.validate.content
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.apimachinery.pkg.util.validation
 
 @[expose] public section
 
@@ -274,9 +275,13 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (go.GlobalAlloc IsQualifiedName (go.GoType.FunctionType (go.signature.Signature [go.string] false [(go.GoType.SliceType go.string)])))) (Val #()))))))))
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  IsDomainPrefixedKey_unfold : FuncUnfold IsDomainPrefixedKey [] IsDomainPrefixedKey.impl
+  IsDNS1123Subdomain_unfold : FuncUnfold IsDNS1123Subdomain [] IsDNS1123Subdomain.impl
   import_content_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.api.validate.content.Assumptions
 
-attribute [instance] Assumptions.import_content_Assumption
+attribute [instance] Assumptions.IsDomainPrefixedKey_unfold
+  Assumptions.IsDNS1123Subdomain_unfold
+  Assumptions.import_content_Assumption
 
 end k8s_io.apimachinery.pkg.util.validation
 

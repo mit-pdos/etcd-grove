@@ -10,6 +10,11 @@ imports = ["!*", "k8s.io/apimachinery/pkg/api/validate/content"]
 # translate the definitions of all type declarations goose supports
 translate_types = true
 
+# (etcd-grove#94 N9b, 2026-12-15) the names-only functions and methods whose trust-boundary axioms named
+# the table entries (`X.wp_proof`), trusted: each an `opaque X.impl` (TrustedCode/k8s_io/apimachinery/pkg/util/validation.lean) to which the `Assumptions`
+# pin the entry (`FuncUnfold`/`MethodUnfold`), the axioms restated over the bodies (`X.implOk`, Proof/k8s_io/apimachinery/pkg/util/validation/ImplOk.lean)
+trusted = ["IsDNS1123Subdomain", "IsDomainPrefixedKey"]
+
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22
 # their initializers were untranslated, `opaqueInitsOk`). goose refuses a reference to one from

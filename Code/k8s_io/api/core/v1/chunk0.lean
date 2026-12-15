@@ -7,6 +7,7 @@ public import Code.k8s_io.apimachinery.pkg.runtime
 public import Code.k8s_io.apimachinery.pkg.types
 public import Code.k8s_io.apimachinery.pkg.util.intstr
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.api.core.v1
 
 @[expose] public section
 

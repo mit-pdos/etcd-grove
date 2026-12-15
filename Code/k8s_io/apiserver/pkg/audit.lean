@@ -356,6 +356,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Sink_instance : Sink.TypeAssumptions
   Backend_instance : Backend.TypeAssumptions
   union_instance : union.TypeAssumptions
+  GetAuditIDTruncated_unfold : FuncUnfold GetAuditIDTruncated [] GetAuditIDTruncated.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
 
@@ -366,6 +367,7 @@ attribute [instance] Assumptions.key_instance
   Assumptions.Sink_instance
   Assumptions.Backend_instance
   Assumptions.union_instance
+  Assumptions.GetAuditIDTruncated_unfold
   Assumptions.«init.0_unfold»
   Assumptions.«init.1_unfold»
 
