@@ -474,6 +474,8 @@ theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) 
     (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF)
     (Tripc : Cluster → w64 → w64 → w64 → IProp GF)
     (TMsc : Cluster → TMFam GF)
+    -- (ledger "Amendment D1 held family, layer 2") the server view's held family, carried
+    {TMsch : Cluster → ApplyNames → TMFam GF}
     (hci : ∀ cl greg gdn i t rt, Tripc cl i t rt ⊢ CIPc cl greg gdn i t rt)
     (claimGuard : IProp GF)
     (hguard : ∀ cl i t rt, iprop(□ Tripc cl i t rt) ⊢ □ claimGuard)
@@ -481,7 +483,7 @@ theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) 
     EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
       (fun γr _ lw => crLink γr lw γr.raft.raft.boot.length γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc
-      (crHookAt Tripc (qo.getD (1 : Qp).half)) (TMsc := TMsc)
+      (crHookAt Tripc (qo.getD (1 : Qp).half)) (TMsc := TMsc) (TMsch := TMsch)
       (Chan := fun γ lw => { srvApi.srvChan γ lw with loan := true }) :=
   EtcdServer.applyEntryNormal.wp_proofOnG raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm
     consistentIndex.wp_ConsistentIndex consistentIndex.wp_SetConsistentIndex notify.Notifier.wp_Notify
@@ -502,14 +504,16 @@ theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) 
 
 /-- Restart uses the saved index and the claim row held by the pre-save lock. -/
 theorem EtcdServer.wp_applyEntryNormalCrRestart (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
-    (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF) :
+    (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
+    -- (ledger "Amendment D1 held family, layer 2") the server view's held family, carried
+    {TMsch : Cluster → ApplyNames → TMFam GF} :
     EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
       (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g) srvCITriple
-      (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (TMsc := fun cl => rtClaimRow cl r lw IrB QB)
+      (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (TMsc := fun cl => rtClaimRow cl r lw IrB QB) (TMsch := TMsch)
       (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) := by
   refine EtcdServer.wp_applyEntryNormalCrBootOpt γil qo W (ciSavedAt g) srvCITriple
-    (fun cl => rtClaimRow cl r lw IrB QB) ?_ iprop(True) ?_ (fun cl => rtClaimRow_claimLaw cl r lw IrB QB)
+    (fun cl => rtClaimRow cl r lw IrB QB) (TMsch := TMsch) ?_ iprop(True) ?_ (fun cl => rtClaimRow_claimLaw cl r lw IrB QB)
   · intro cl greg gdn i t rt
     unfold srvCITriple ciSavedAt srvCIP
     iintro ⟨Hp, %hn, Hr⟩

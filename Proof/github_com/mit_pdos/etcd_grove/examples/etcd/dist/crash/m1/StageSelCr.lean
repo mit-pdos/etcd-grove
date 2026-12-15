@@ -75,8 +75,9 @@ theorem consInv_selCr_stage (γ : ApplyNames) (Rw : TRow GF) (γil : GName) (γr
 theorem isServerM_selCr_stage (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (γil : GName) (k0 : Nat) (Pf : backend.Data → IProp GF)
     (PrW : GMap GoString backend.BktData → IProp GF) (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
-    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF) (TMs : TMFam GF) :
-    isServerM s γ ci TM E ρ γr Pf (selCrLink γil γr k0 ρ.lw) PrW CIP HkS TMs ⊢ |={⊤}=> ⌜stageNames γr⌝ := by
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF) (TMs : TMFam GF)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    isServerM s γ ci TM E ρ γr Pf (selCrLink γil γr k0 ρ.lw) PrW CIP HkS TMs TMh ⊢ |={⊤}=> ⌜stageNames γr⌝ := by
   iintro H
   iunfold isServerM at H
   icases H with ⟨-, Hci, -⟩
@@ -106,18 +107,21 @@ theorem specOn_selCr (γil : GName) (W : WriterPr GF) {qo : Option Qp}
     {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF} {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
     {HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
     {TMsc : Cluster → TMFam GF}
+    -- (ledger "Amendment D1 held family, layer 2") the server view's held family, carried
+    {TMsch : Cluster → ApplyNames → TMFam GF}
     {Chan : ApplyNames → GName → apply.KChan GF}
     (hS : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
       (fun γr _ lw => crLink γr lw γr.raft.raft.boot.length γil) (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls)
-      qo CIPc Tripc HkS (TMsc := TMsc) (Chan := Chan)) :
+      qo CIPc Tripc HkS (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan)) :
     EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (selCrLink γil)
-      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc HkS (TMsc := TMsc) (Chan := Chan) := by
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc HkS (TMsc := TMsc) (TMsch := TMsch)
+      (Chan := Chan) := by
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt
   by_cases h : stageNames γr
   · rw [selCrLink_on γil γr k0 ρ.lw h]
     exact hS s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt h trivial
   · iintro %Φ ⟨-, -, -, Hif⟩ -
-    imod (if_guard v3 _ _ _ _ (isServerM_selCr_stage s γ ci TM E ρ γr γil k0 _ _ _ _ _)) $$ Hif with %hs
+    imod (if_guard v3 _ _ _ _ (isServerM_selCr_stage s γ ci TM E ρ γr γil k0 _ _ _ _ _ (TMsch γr.raft.raft.cl))) $$ Hif with %hs
     exact absurd hs h
 
 /-- An off-stage step of the guarded link is vacuous. -/
