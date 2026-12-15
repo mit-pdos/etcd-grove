@@ -1562,6 +1562,203 @@ theorem rbWrite (γ : BNames) (P : BParams) (st st' : BSess) (m : GoString) (k c
     simp only [↓reduceIte]
     iapply rbrSide_writeR γ P m st st' hC hR hO _ _ hI (fun h hRB => hcwT rfl (h hRB)) E hE
 
+
+set_option maxHeartbeats 1200000
+
+/-! ### A tracked bucket whose client writes are confined to a guarded session -/
+
+/-- One eighth of the bucket is kept in the invariant, the other eighth
+by the caller. They rejoin only at the ghost update for the physical
+operation. The batch lock and claim invariant still own their usual shares. -/
+abbrev rbCellN : Namespace := bN.@"rbcell"
+
+private def rbCellBody (γ : BNames) (n : GoString) : IProp GF :=
+  iprop(∃ v : Option BktData × Bool, rbElem γ n (1 : Qp).half.half.half v)
+
+private instance (γ : BNames) (n : GoString) : Timeless (rbCellBody (GF := GF) γ n) := by
+  unfold rbCellBody; infer_instance
+
+@[no_expose] def rbProtected (γ : BNames) (n : GoString) : IProp GF :=
+  iprop(⌜γ.rbD.lookup n ≠ none⌝ ∗ inv rbCellN (rbCellBody γ n))
+
+instance rbProtected_persistent (γ : BNames) (n : GoString) :
+    Persistent (rbProtected (GF := GF) γ n) := by
+  unfold rbProtected; infer_instance
+
+/-- A protected client keeps agreement with snapshots but can spend
+its token only through the guarded operation. -/
+def rbCell (secured : Bool) (γ : BNames) (n : GoString) (r : Data) : IProp GF :=
+  if secured then iprop(rbProtected γ n ∗
+    ∃ f : Bool, rbElem γ n (1 : Qp).half.half.half (r.lookup n, f))
+  else rbPart γ (· = n) r
+
+def rbPutCell (secured : Bool) (γ : BNames) (P : BParams) (n : GoString)
+    (D : Data) (k : Bool) : IProp GF :=
+  if secured then
+    if k then rbPut γ P n D k else
+    if P.RB n then rbCell true γ n (rbData P D) else iprop(True)
+  else rbPut γ P n D k
+
+theorem rbPutCell_tracked (secured : Bool) (γ : BNames) (P : BParams) (n : GoString)
+    (D : Data) (h : P.RB n = true) :
+    rbPutCell (GF := GF) secured γ P n D false = rbCell secured γ n (rbData P D) := by
+  cases secured <;> simp [rbPutCell, rbCell, rbPut, h]
+
+theorem rbCell_congr (secured : Bool) (γ : BNames) (n : GoString) (r r' : Data)
+    (h : r.lookup n = r'.lookup n) :
+    rbCell (GF := GF) secured γ n r ⊣⊢ rbCell secured γ n r' := by
+  cases secured
+  · simp only [rbCell, Bool.false_eq_true, ↓reduceIte]
+    exact rbPart_congr γ (· = n) r r' (by rintro m rfl; exact h)
+  simp only [rbCell, ↓reduceIte]
+  rw [h]
+  exact ⟨.rfl, .rfl⟩
+
+private theorem rbCell_split (γ : BNames) (n : GoString) (r : Data) (hd : γ.rbD.lookup n ≠ none) :
+    rbPart (GF := GF) γ (· = n) r ⊢
+      iprop(rbCellBody γ n ∗ ∃ f : Bool, rbElem γ n (1 : Qp).half.half.half (r.lookup n, f)) := by
+  unfold rbPart
+  iintro ⟨%F, H⟩
+  ihave H := (rbPartF_one γ n r F hd).1 $$ H
+  ihave H := gme_frac γ.rbk n _ _ _ (Qp.half_add_half (1 : Qp).half.half).symm $$ H
+  icases gme_split γ.rbk n _ _ _ $$ H with ⟨Ha, Hb⟩
+  isplitl [Ha]
+  · iunfold rbCellBody; iexists _; iexact Ha
+  iexists F n; iexact Hb
+
+/-- Deposit once, after creating the bucket. The caller already owns
+the full client part. This step neither touches the lock nor changes data. -/
+theorem rbCell_alloc (γ : BNames) (n : GoString) (r : Data) (h : (r.lookup n).isSome) :
+    rbPart (GF := GF) γ (· = n) r ⊢ |={⊤}=> rbProtected γ n ∗ rbCell true γ n r := by
+  iintro H
+  ihave %hd : ⌜γ.rbD.lookup n ≠ none⌝ $$ [H]
+  · iunfold rbPart at H; icases H with ⟨%F, H⟩; iunfold rbPartF at H
+    icases H with ⟨%ha, -⟩
+    ipureintro
+    intro hn
+    rw [ha n rfl hn] at h
+    cases h
+  icases rbCell_split γ n r hd $$ H with ⟨Hi, H⟩
+  imod inv_alloc rbCellN ⊤ (rbCellBody γ n) $$ [Hi] with #Hi
+  · inext; iexact Hi
+  ihave #Hp : rbProtected (GF := GF) γ n $$ []
+  · iunfold rbProtected; iframe Hi; ipureintro; exact hd
+  imodintro
+  simp only [rbCell, ↓reduceIte]
+  iframe H Hp
+
+theorem rbCell_rbOwn_agree (secured : Bool) (γ : BNames) (n : GoString) (r r' : Data) :
+    rbCell (GF := GF) secured γ n r ∗ rbOwn γ r' ⊢
+      rbCell secured γ n r ∗ rbOwn γ r' ∗ ⌜r.lookup n = r'.lookup n⌝ := by
+  cases secured
+  · simp only [rbCell, Bool.false_eq_true, ↓reduceIte, rbOwn]
+    iintro H
+    icases rbPart_agree γ (· = n) (fun _ => True) r r' $$ H with ⟨Hc, Ho, %ha⟩
+    iframe Hc Ho
+    ipureintro; exact ha n rfl trivial
+  simp only [rbCell, ↓reduceIte, rbOwn, rbPart]
+  iintro ⟨⟨#Hp, %f, Hc⟩, %F, Ho⟩
+  ihave %ha : ⌜r.lookup n = r'.lookup n⌝ $$ [Hc Ho]
+  · iunfold rbProtected at Hp
+    icases Hp with ⟨%hd, -⟩
+    icases rbPartF_split_compl γ (· = n) r' F $$ Ho with ⟨Ho, -⟩
+    ihave Ho := (rbPartF_one γ n r' F hd).1 $$ Ho
+    ihave %he := ghostMapElem_agree n γ.rbk _ _ _ _ $$ Hc Ho
+    ipureintro; exact congrArg Prod.fst he
+  iframe Hp
+  isplitl [Hc]
+  · iexists f; iexact Hc
+  isplitl [Ho]
+  · iexists F; iexact Ho
+  ipureintro; exact ha
+
+/-- An ordinary writer's full client part cannot coexist with the
+protected eighth *and a live batch lock*. The lock is essential because
+a stopped backend can expose its own quarter. -/
+theorem batchLocked_protected (γ : BNames) (P : BParams) (b : Loc) (st : BSess)
+    (n : GoString) (r : Data) :
+    rbProtected (GF := GF) γ n ∗ batchLocked γ P b st ∗ rbPart γ (· = n) r ⊢ |={⊤}=> False := by
+  unfold batchLocked batchLockedAt batchGhost batchGhostAt trkSide trkHalf rbSide rbProtected rbPart
+  iintro ⟨⟨%hd, #Hp⟩, ⟨%t, %db, -, -, -, ⟨-, %n0, %w, %u, -, -, -, -, -,
+    ⟨⟨-, -, ⟨%F, Hl, -⟩, -, #Hi⟩, -⟩, -⟩, -⟩, %G, Hc⟩
+  icases rbPartF_split_compl γ (· = n) _ F $$ Hl with ⟨Hl, -⟩
+  ihave Hl := (rbPartF_one γ n _ F hd).1 $$ Hl
+  ihave Hc := (rbPartF_one γ n _ G hd).1 $$ Hc
+  icases gme_join γ.rbk n _ _ _ _ $$ [$Hl $Hc] with ⟨Hlc, -⟩
+  iinv Hp with >Hsm Hps
+  iunfold rbCellBody at Hsm
+  icases Hsm with ⟨%v, Hsm⟩
+  iinv Hi with >Hb Hclose
+  iunfold rbClaimInv at Hb
+  icases Hb with ⟨%Mc, %Cl, -, -, Hm⟩
+  icases mapAcc γ.rbD (fun k => rbClaimOne (GF := GF) γ k (Cl k)) (fun k => rbClaimOne (GF := GF) γ k (Cl k))
+    n hd (fun _ _ => .rfl) $$ Hm with ⟨Hn, -⟩
+  cases hcl : Cl n
+  · ihave Hn := (rbClaimOne_U γ n _ rfl).1 $$ Hn
+    iunfold rbClaimU at Hn
+    icases Hn with ⟨%c, %f, %v, Hk, -⟩
+    icases gme_join γ.rbk n _ _ _ _ $$ [$Hk $Hsm] with ⟨Hk, -⟩
+    iexfalso
+    iapply gme_excl γ.rbk n _ _ _ _ q_over $$ [$Hlc $Hk]
+  · ihave Hn := (rbClaimOne_C γ n _ rfl).1 $$ Hn
+    iunfold rbClaimC at Hn
+    icases Hn with ⟨%c, %w, Hk, -⟩
+    iexfalso
+    iapply gme_excl γ.rbk n _ _ _ _ q_over $$ [$Hlc $Hk]
+
+theorem rbWriteCell (secured : Bool) (γ : BNames) (P : BParams) (st st' : BSess) (m : GoString) (k c : Bool)
+    (hC : st'.C = st.C) (hR : st'.R = st.R) (hhw : st'.cnt.hw = st.cnt.hw)
+    (hBT : P.RB m = true → ∃ i, P.BT.lookup m = some i)
+    (hB : P.RB m = false → rbData P st'.S = rbData P st.S)
+    (hO : ∀ n, n ≠ m → st'.tk n = st.tk n ∧ st'.S.lookup n = st.S.lookup n ∧ st'.cw n = st.cw n)
+    (hcw : k = false → st'.cw m = st.cw m)
+    (hcwT : k = true → st.tk m = .idle ∨ st.cw m = true → st'.tk m = .idle ∨ st'.cw m = true)
+    (hkc : k = true → c = true)  :
+    iprop(rbSide (GF := GF) γ P (rbData P st.S) (tkI P st) ∗ rbPutCell secured γ P m st.S k ∗ rbrSide γ P st c) ⊢
+      |={⊤}=> iprop(rbSide γ P (rbData P st'.S) (tkI P st') ∗ rbPutCell secured γ P m st'.S k ∗ rbrSide γ P st' c) := by
+  have hw := rbWrite (GF := GF) γ P st st' m k c hC hR hhw hBT hB hO hcw hcwT hkc
+  cases secured
+  · exact hw ⊤ (by solve_ndisj)
+  cases k
+  case true => exact hw ⊤ (by solve_ndisj)
+  cases h : P.RB m
+  · have ht := hw ⊤ (by solve_ndisj)
+    simpa only [rbPutCell, rbPut, h, Bool.false_eq_true, ↓reduceIte] using ht
+  rw [rbPutCell_tracked true γ P m _ h, rbPutCell_tracked true γ P m _ h]
+  simp only [rbCell, ↓reduceIte]
+  iintro ⟨Hs, ⟨#Hp, %f, Hc⟩, Hr⟩
+  ihave #Hp' := Hp
+  iunfold rbProtected at Hp'
+  icases Hp' with ⟨%hd, #Hi⟩
+  iinv Hi with >Hsm Hclose
+  iunfold rbCellBody at Hsm
+  icases Hsm with ⟨%v, Hsm⟩
+  icases gme_join γ.rbk m _ _ _ _ $$ [$Hc $Hsm] with ⟨Hc, -⟩
+  ihave Hc := gme_frac γ.rbk m _ _ _ (Qp.half_add_half (1 : Qp).half.half) $$ Hc
+  ihave Hc := (rbPartF_one γ m (rbData P st.S) (fun _ => f) hd).2 $$ Hc
+  ihave Hc := rbPartF_part γ _ _ _ $$ Hc
+  have hstep := hw (⊤ \ ↑rbCellN) (by solve_ndisj)
+  simp only [rbPut, h, Bool.false_eq_true, ↓reduceIte] at hstep
+  imod hstep $$ [$Hs $Hc $Hr] with ⟨Hs, Hc, Hr⟩
+  icases rbCell_split γ m _ hd $$ Hc with ⟨Hsm, Hc⟩
+  imod Hclose $$ [Hsm] with -
+  · inext; iexact Hsm
+  imodintro
+  iframe Hp Hs Hc Hr
+
+theorem rbCell_batchLocked_agree (secured : Bool) (γ : BNames) (P : BParams) (b : Loc) (st : BSess)
+    (n : GoString) (r : Data) :
+    batchLocked (GF := GF) γ P b st ∗ rbCell secured γ n r ⊢
+      ⌜(rbData P st.S).lookup n = r.lookup n⌝ := by
+  unfold batchLocked batchLockedAt batchGhost batchGhostAt trkSide trkHalf rbSide
+  iintro ⟨⟨%t, %db, -, -, -, ⟨-, %n0, %w, %u, -, -, -, -, -,
+    ⟨⟨-, -, ⟨%F, Hl, -⟩, -, -⟩, -⟩, -⟩, -⟩, Hc⟩
+  ihave Hl := rbPartF_part γ _ _ F $$ Hl
+  ihave Ho : rbOwn γ (rbData P st.S) $$ [Hl]
+  · iunfold rbOwn; iexact Hl
+  icases rbCell_rbOwn_agree secured γ n r _ $$ [$Hc $Ho] with ⟨-, -, %h⟩
+  ipureintro; exact h.symm
+
 end tracked
 
 end backend

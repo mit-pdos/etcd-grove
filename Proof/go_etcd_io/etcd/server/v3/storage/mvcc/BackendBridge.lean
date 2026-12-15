@@ -139,26 +139,6 @@ theorem bkRT_x (γ : BNames) (P : BParams) (b : Loc) :
   iintro ⟨H1, H2⟩
   iframe H1 H2
 
-/-- A session holding the puts `l` in the `Key` bucket: no delete pending, the write buffer's
-`Key` bucket the puts, one more pending operation a put at most (from the free lock's), at most
-`2^56` puts, out of the hook's window. -/
-def sessPuts (P : BParams) (st : BSess) (l : Puts) : Prop :=
-  st.ndel = W64 0 ∧ sint.Z st.pend < sint.Z P.limit + l.length ∧
-    (bkOf st.W.bks (W64 1) = l ∧ l.length ≤ 2 ^ 56 ∧ st.cnt.hw = false)
-
-/-- The batch lock held in a session holding the puts `l`, with a write-back's budget. (D11 (b) step (ii),
-ledger R-bk 52690ef39e) With the client's view-indexed `Pr` at the session's start: the puts are to `Key`, an
-untracked bucket, so the tracked view `rbData P st.S` is the start's (`rbData_put_other`): the written set,
-derived from the puts and the deletes, has no tracked bucket. -/
-def bkLockedAt (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (l : Puts)
-    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(batchLocked γ P b st ∗ wbTok γ ∗ ⌜sessPuts P st l⌝ ∗ Pr (rbData P st.S))
-
-/-- The batch lock held with the puts `l`. -/
-def bkLocked (γ : BNames) (P : BParams) (b : Loc) (l : Puts)
-    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
-  iprop(∃ st : BSess, bkLockedAt γ P b st l Pr)
-
 /-- **The batch lock held after a delete from a hook's bucket** in a session holding the puts `l`
 (the lessor's from `Lease`, `bt_leaseDel`; leases T3, 2026-10-25), with a write-back's budget:
 what only `Unlock` takes (`bt_unlockD`). -/
@@ -166,9 +146,9 @@ def bkLockedD (γ : BNames) (P : BParams) (b : Loc) (l : Puts)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ (st0 : BSess) (bi : BucketInfo) (k : GoString), batchLocked γ P b (st0.del bi k) ∗
     wbTok γ ∗ ⌜sessPuts P st0 l ∧ sessWf P st0 ∧ P.HB bi.name = true⌝ ∗
-    -- (D11 (b) step (ii)) `Pr` at the session's start, and the caller's one-shot update to the view the
-    -- delete leaves (`rbUpd`, taken at the delete), consumed at the `Unlock`
-    Pr (rbData P st0.S) ∗ (Pr (rbData P st0.S) ={⊤}=∗ Pr (rbData P (st0.del bi k).S)))
+    -- The ordinary caller defers its one-shot update. A revoke can also
+    -- supply the updated view directly after the MVCC commit step.
+    (|={⊤}=> Pr (rbData P (st0.del bi k).S)))
 
 /-- (D11 (b) step (ii), ledger R-bk 52690ef39e) **The caller's update of `Pr` for the lessor's delete of `k` from
 `Lease`**, its part of `Lease` being `r`: from any tracked view agreeing with `r` on `Lease`, to that view with the
@@ -187,6 +167,35 @@ def rbUpdAll (Pr : GMap GoString BktData → IProp GF) : IProp GF :=
 
 instance rbUpdAll_persistent (Pr : GMap GoString BktData → IProp GF) : Persistent (rbUpdAll (GF := GF) Pr) := by
   unfold rbUpdAll; infer_instance
+
+/-- A store can use the ordinary lease-delete law if arbitrary deletes
+preserve the installed predicate, or if the ordinary raw client part
+cannot be supplied while this batch is held. In the latter case the
+writer uses the guarded operation and closes the exact predicate. -/
+def rbUpdAllFor (γ : BNames) (Pr : Data → IProp GF) : IProp GF :=
+  iprop(rbUpdAll Pr ∨ rbProtected γ leaseName)
+
+instance rbUpdAllFor_persistent (γ : BNames) (Pr : Data → IProp GF) :
+    Persistent (rbUpdAllFor γ Pr) := by
+  unfold rbUpdAllFor; infer_instance
+
+theorem rbUpdAll_for (γ : BNames) (Pr : Data → IProp GF) :
+    rbUpdAll Pr ⊢ rbUpdAllFor γ Pr := by
+  iintro H
+  iunfold rbUpdAllFor; ileft; iexact H
+
+theorem rbProtected_for (γ : BNames) (Pr : Data → IProp GF) :
+    rbProtected γ leaseName ⊢ rbUpdAllFor γ Pr := by
+  iintro H
+  iunfold rbUpdAllFor; iright; iexact H
+
+theorem rbUpdAllFor_open (γ : BNames) (Pr : Data → IProp GF) :
+    rbUpdAllFor γ Pr ⊢ □ (∀ r k, True -∗ rbUpd Pr r k ∨ rbProtected γ leaseName) := by
+  iintro #H !> %r %k -
+  iunfold rbUpdAllFor at H
+  icases H with (H | H)
+  · ileft; iunfold rbUpdAll at H; iapply H
+  iright; iexact H
 
 theorem rbUpdAll_true : ⊢ rbUpdAll (GF := GF) (fun _ => iprop(True)) := by
   iunfold rbUpdAll
@@ -2123,8 +2132,8 @@ theorem bt_unlockD (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := 
   · iintro !> %Φ !> ⟨Hl, %Hn, HW, HPk⟩ HΦ
     subst Hn
     iunfold bkLockedD at Hl
-    icases Hl with ⟨%st0, %bi, %k, Hl, Hwb, %Hs, HPr, Hupd⟩
-    imod Hupd $$ HPr with HPr
+    icases Hl with ⟨%st0, %bi, %k, Hl, Hwb, %Hs, Hupd⟩
+    imod Hupd with HPr
     obtain ⟨hs, hwf, hb⟩ := Hs
     obtain ⟨-, hroom⟩ := sessPuts_del_room HPw hs hwf
     wp_apply ((backend.batchTxBuffered.Unlock.bareR hUL) γ P W Pk Pr b t (st0.del bi k) iprop(True) hs.2.2.2.2 hroom)
@@ -2135,8 +2144,8 @@ theorem bt_unlockD (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := 
     iapply HΦ; itrivial
   · iintro !> %m %Q %Φ !> ⟨Hl, Hv, Hwand, HPk⟩ HΦ
     iunfold bkLockedD at Hl
-    icases Hl with ⟨%st0, %bi, %k, Hl, Hwb, %Hs, HPr, Hupd⟩
-    imod Hupd $$ HPr with HPr
+    icases Hl with ⟨%st0, %bi, %k, Hl, Hwb, %Hs, Hupd⟩
+    imod Hupd with HPr
     obtain ⟨hs, hwf, hb⟩ := Hs
     obtain ⟨-, hroom⟩ := sessPuts_del_room HPw hs hwf
     iunfold bkView at Hv
@@ -2160,6 +2169,121 @@ theorem bt_unlockD (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := 
       relog_congr P vd (sData_del_HB hb) rfl rfl
     rw [hrel]
     exact keyView_relog hP hwf hs Hvd Hsub
+
+/-- A physical lease deletion exposes the tracked image under the batch lock.
+The caller can retain it through the MVCC commit step. Unlock requires
+the image with exactly this key deleted, even with no pending KV changes. -/
+theorem bt_leaseDelOpenCell (secured : Bool)
+    (hDel : backend.batchTxBuffered.UnsafeDelete.specCell (GF := GF) (hG := hG) secured)
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b t : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ⊢
+      □ (∀ (l : Puts) (bk : GoInterface) (key : GoSlice) (k : GoString) (dq : DFrac)
+          (r : GMap GoString BktData),
+        {{ globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ bk ∗ bkLocked γ P b l Pr ∗
+            key ↦*{dq} k ∗ iprop(rbCell secured γ leaseName r ∗ ⌜leaseParams P⌝) }}
+          (App (App (Val #(methods (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"UnsafeDelete" #t))
+            (Val #bk)) (Val #key))
+        {{ RET #(); (∃ (v : GMap GoString BktData) (U : IProp GF),
+            ⌜v.lookup leaseName = r.lookup leaseName⌝ ∗ Pr v ∗
+            ((|={⊤}=> Pr (rbDel v leaseName k)) -∗ U) ∗
+            unlockAt ⟨go.GoType.PointerType
+              go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #t⟩ (bkView γ) W Pk U l) ∗
+            key ↦*{dq} k ∗
+            iprop(rbCell secured γ leaseName (rbDel r leaseName k) ∗ ⌜leaseParams P⌝) }}) := by
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Ht⟩ !> %l %bk %key %k %dq %r %Φ !> ⟨#HL, Hl, Hkey, ⟨Hrb, %HLp⟩⟩ HΦ
+  obtain ⟨hhas, hrb, hhk⟩ := HLp
+  icases isBackend_b γ P W Pk b (Pr := Pr) $$ Hb with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -, -, -, -,
+    %HPw⟩
+  iunfold bkLocked at Hl
+  icases Hl with ⟨%st, Hl⟩
+  iunfold bkLockedAt at Hl
+  icases Hl with ⟨Hl, Hwb, %Hs, HPr⟩
+  icases batchLocked_wf γ P b st $$ Hl with ⟨Hl, %Hwf⟩
+  icases batchLocked_rbCell secured γ P b st leaseName r $$ [$Hl $Hrb] with ⟨Hl, Hrb, %Hr⟩
+  ihave #Hbk := lease_isBucket hID hName hSafe bk $$ [$Hsch $HL]
+  obtain ⟨hroom, -⟩ := sessPuts_del_room HPw Hs Hwf
+  have hHB : P.HB leaseBI.name = true := by rw [hP.2.2.1]; decide
+  have hrp : rbPutCell (GF := GF) secured γ P leaseBI.name st.S false =
+      rbCell secured γ leaseName (rbData P st.S) :=
+    rbPutCell_tracked secured γ P leaseName st.S hrb
+  have hdS : (st.del leaseBI k).S = st.S.insert leaseName ((bktOf st.S leaseName).delete k) := rfl
+  have hrp' : rbPutCell (GF := GF) secured γ P leaseName
+      (st.S.insert leaseName ((bktOf st.S leaseName).delete k)) false =
+      rbCell secured γ leaseName (rbDel (rbData P st.S) leaseName k) := by
+    rw [rbPutCell_tracked secured γ P leaseName _ hrb, rbData_del hrb]
+  have hcg : ∀ n, n = leaseName →
+      (rbDel (rbData P st.S) leaseName k).lookup n = (rbDel r leaseName k).lookup n := by
+    rintro n rfl
+    unfold rbDel
+    rw [GMap.lookup_insert, GMap.lookup_insert, Hr _ rfl]
+  ihave Hrb : rbPutCell secured γ P leaseBI.name st.S false $$ [Hrb]
+  · rw [hrp]
+    iapply (rbCell_congr secured γ leaseName (rbData P st.S) r (Hr _ rfl)).2 $$ Hrb
+  have hsbL : P.SB leaseBI.name = false := by
+    rw [hP.2.2.2.1]; exact decide_eq_false (by decide)
+  have hDel' := hDel γ P W Pk Pr b t st bk leaseBI key k dq true hhas hroom (hhk k) (lease_not_fk k)
+    (fun h => absurd h (by rw [hsbL]; decide))
+  simp only [↓reduceIte] at hDel'
+  ihave Hdlp := dlPut_other (GF := GF) γ P leaseBI.name hsbL
+  wp_apply hDel' $$ [$Hb $Ht $Hl $Hbk $Hkey $Hrb $Hdlp] as ⟨Hl, Hkey, Hrb, -⟩
+  ihave Hrb : rbCell secured γ leaseName (rbDel r leaseName k) $$ [Hrb]
+  · ihave Hrb : rbPutCell secured γ P leaseName (st.S.insert leaseName ((bktOf st.S leaseName).delete k)) false
+        $$ [Hrb]
+    · rw [← hdS, show leaseName = leaseBI.name from rfl]; iexact Hrb
+    rw [hrp']
+    iapply (rbCell_congr secured γ leaseName _ _ (hcg _ rfl)).1 $$ Hrb
+  iapply HΦ
+  isplitl [Hl Hwb HPr]
+  · iexists (rbData P st.S), (bkLockedD γ P b l Pr)
+    iframe HPr
+    isplitr
+    · ipureintro; exact Hr _ rfl
+    isplitl [Hl Hwb]
+    · iintro Hupd
+      iunfold bkLockedD
+      iexists st, leaseBI, k
+      iframe Hl Hwb
+      isplitr
+      · ipureintro; exact ⟨Hs, Hwf, hHB⟩
+      rw [hdS, show leaseBI.name = leaseName from rfl, rbData_del hrb]
+      iexact Hupd
+    iapply bt_unlockD hUL hP γ W Pk b t l Pr $$ [$Hpkg $Hb $Ht]
+  iframe Hkey Hrb
+  ipureintro; exact ⟨hhas, hrb, hhk⟩
+
+theorem bt_leaseDelOpen (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b t : Loc)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ⊢
+      □ (∀ (l : Puts) (bk : GoInterface) (key : GoSlice) (k : GoString) (dq : DFrac)
+          (r : GMap GoString BktData),
+        {{ globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ bk ∗ bkLocked γ P b l Pr ∗
+            key ↦*{dq} k ∗ iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝) }}
+          (App (App (Val #(methods (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"UnsafeDelete" #t))
+            (Val #bk)) (Val #key))
+        {{ RET #(); (∃ (v : GMap GoString BktData) (U : IProp GF),
+            ⌜v.lookup leaseName = r.lookup leaseName⌝ ∗ Pr v ∗
+            ((|={⊤}=> Pr (rbDel v leaseName k)) -∗ U) ∗
+            unlockAt ⟨go.GoType.PointerType
+              go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #t⟩ (bkView γ) W Pk U l) ∗
+            key ↦*{dq} k ∗
+            iprop(rbPart γ (· = leaseName) (rbDel r leaseName k) ∗ ⌜leaseParams P⌝) }}) :=
+  bt_leaseDelOpenCell false hDel hUL hID hName hSafe hP γ W Pk b t Pr
 
 /-- **The lessor's delete from `Lease` under the batch lock** (leases T3, 2026-10-25), as mvcc's
 contract states it (`batchTxSpecG`'s last clause), with the client part of the `Lease` bucket
@@ -2188,67 +2312,21 @@ theorem bt_leaseDel (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF)
               go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #t⟩ (bkView γ) W Pk U l) ∗
             key ↦*{dq} k ∗
             iprop(rbPart γ (· = leaseName) (rbDel r leaseName k) ∗ ⌜leaseParams P⌝) }}) := by
-  iintro ⟨#Hpkg, #Hsch, #Hb, #Ht⟩ !> %l %bk %key %k %dq %r %Φ !> ⟨#HL, Hl, Hkey, ⟨Hrb, %HLp⟩, HU⟩ HΦ
-  obtain ⟨hhas, hrb, hhk⟩ := HLp
-  icases isBackend_b γ P W Pk b (Pr := Pr) $$ Hb with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -, -, -, -,
-    %HPw⟩
-  iunfold bkLocked at Hl
-  icases Hl with ⟨%st, Hl⟩
-  iunfold bkLockedAt at Hl
-  icases Hl with ⟨Hl, Hwb, %Hs, HPr⟩
-  icases batchLocked_wf γ P b st $$ Hl with ⟨Hl, %Hwf⟩
-  icases batchLocked_rbPart γ P b st (· = leaseName) r $$ [$Hl $Hrb] with ⟨Hl, Hrb, %Hr⟩
-  ihave #Hbk := lease_isBucket hID hName hSafe bk $$ [$Hsch $HL]
-  obtain ⟨hroom, -⟩ := sessPuts_del_room HPw Hs Hwf
-  have hHB : P.HB leaseBI.name = true := by rw [hP.2.2.1]; decide
-  have hrp : rbPut (GF := GF) γ P leaseBI.name st.S =
-      rbPart γ (· = leaseName) (rbData P st.S) := by
-    unfold rbPut; rw [show leaseBI.name = leaseName from rfl, hrb]; rfl
-  have hdS : (st.del leaseBI k).S = st.S.insert leaseName ((bktOf st.S leaseName).delete k) := rfl
-  have hrp' : rbPut (GF := GF) γ P leaseName
-      (st.S.insert leaseName ((bktOf st.S leaseName).delete k)) =
-      rbPart γ (· = leaseName) (rbDel (rbData P st.S) leaseName k) := by
-    unfold rbPut; rw [hrb]
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [rbData_del hrb]
-  have hcg : ∀ n, n = leaseName →
-      (rbDel (rbData P st.S) leaseName k).lookup n = (rbDel r leaseName k).lookup n := by
-    rintro n rfl
-    unfold rbDel
-    rw [GMap.lookup_insert, GMap.lookup_insert, Hr _ rfl]
-  ihave Hrb : rbPut γ P leaseBI.name st.S $$ [Hrb]
-  · rw [hrp]
-    iapply (rbPart_congr γ _ (rbData P st.S) r (fun n hn => Hr n hn)).2 $$ Hrb
-  have hsbL : P.SB leaseBI.name = false := by
-    rw [hP.2.2.2.1]; exact decide_eq_false (by decide)
-  have hDel' := hDel γ P W Pk Pr b t st bk leaseBI key k dq true hhas hroom (hhk k) (lease_not_fk k)
-    (fun h => absurd h (by rw [hsbL]; decide))
-  simp only [↓reduceIte] at hDel'
-  ihave Hdlp := dlPut_other (GF := GF) γ P leaseBI.name hsbL
-  wp_apply hDel' $$ [$Hb $Ht $Hl $Hbk $Hkey $Hrb $Hdlp] as ⟨Hl, Hkey, Hrb, -⟩
-  ihave Hrb : rbPart γ (· = leaseName) (rbDel r leaseName k) $$ [Hrb]
-  · ihave Hrb : rbPut γ P leaseName (st.S.insert leaseName ((bktOf st.S leaseName).delete k))
-        $$ [Hrb]
-    · rw [← hdS, show leaseName = leaseBI.name from rfl]; iexact Hrb
-    rw [hrp']
-    iapply (rbPart_congr γ _ _ _ hcg).1 $$ Hrb
-  ihave Hupd : iprop(Pr (rbData P st.S) ={⊤}=∗ Pr (rbData P (st.del leaseBI k).S)) $$ [HU]
-  · iintro HPr0
-    rw [hdS, show leaseBI.name = leaseName from rfl, rbData_del hrb]
-    iunfold rbUpd at HU
-    ispecialize HU $$ %(rbData P st.S) %(Hr _ rfl) HPr0
-    iexact HU
+  iintro H
+  ihave #Hdel := bt_leaseDelOpen hDel hUL hID hName hSafe hP γ W Pk b t Pr $$ H
+  iintro !> %l %bk %key %k %dq %r %Φ !> ⟨#HL, Hl, Hkey, Hrb, HU⟩ HΦ
+  iapply Hdel $$ %l %bk %key %k %dq %r %Φ [$HL $Hl $Hkey $Hrb]
+  inext
+  iintro ⟨⟨%v, %U, %hv, Hpr, Hback, #Hul⟩, Hkey, Hrb⟩
   iapply HΦ
-  isplitl [Hl Hwb HPr Hupd]
-  · iexists (bkLockedD γ P b l Pr)
-    isplitl [Hl Hwb HPr Hupd]
-    · iunfold bkLockedD
-      iexists st, leaseBI, k
-      iframe
-      ipureintro; exact ⟨Hs, Hwf, hHB⟩
-    iapply bt_unlockD hUL hP γ W Pk b t l Pr $$ [$Hpkg $Hb $Ht]
-  iframe Hkey Hrb
-  ipureintro; exact ⟨hhas, hrb, hhk⟩
+  isplitr [Hkey Hrb]
+  rotate_left
+  · iframe Hkey Hrb
+  iexists U
+  iframe Hul
+  iapply Hback
+  iunfold rbUpd at HU
+  iapply HU $$ %v %hv Hpr
 
 end batch
 
@@ -3594,18 +3672,20 @@ theorem isKeyBackendG_of_backendCI
     (hFV : Cmp → ∀ v, P.FV v ↔ metaRevVal v)
     (γ : BNames) (W Pk : IProp GF) (b : Loc)
     (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
-    (RbU : GMap GoString BktData → GoString → IProp GF := fun _ _ => iprop(True)) :
+    (RbU : GMap GoString BktData → GoString → IProp GF := fun _ _ => iprop(True))
+    (Op : (Puts → IProp GF) → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γ P W Pk b Pr ∗ backend.rdPool γ P b ∗ keySized γ P b ∗ fkV γ true ∗
-      □ (∀ r k, RbU r k -∗ rbUpd Pr r k) ⊢
+      □ (∀ r k, RbU r k -∗ rbUpd Pr r k ∨ rbProtected γ leaseName) ∗
+      □ Op (fun l => bkLocked γ P b l Pr) ⊢
       isKeyBackendG
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk (bkDel γ) W W iprop(True) Cmp Pk
         (bkHookIs γ) (bkReq γ P b) (bSynced γ) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
-        (bkBt b) (backend.srSlot b) (backend.srHeld b) (bkMW γ)
+        (bkBtWith b Op) (backend.srSlot b) (backend.srHeld b) (bkMW γ)
         (fun dq => plHookAt γ dq func.nil) (bOpen γ rdOpen) RbU (backend.rtHeldBL γ P b) := by
-  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsafe, #Hfv, #HUw⟩
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsafe, #Hfv, #HUw, #Hop⟩
   iunfold isKeyBackendG
   iexists ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty, #b⟩
   isplitr
@@ -3656,8 +3736,16 @@ theorem isKeyBackendG_of_backendCI
       · -- (D11 (b) step (ii)) the lessor's delete, the caller's update `RbU` as `rbUpd` at `Pr` (`hU`)
         ihave #HLD := bt_leaseDel hDel hUL hID hName hSafe hP γ W Pk b t Pr $$ [$Hpkg $Hsch $Hb $Ht]
         iintro !> %l %bk %key %k %dq %r %Φ' !> ⟨#HL, Hl, Hkey, Hrb, HU⟩ HΦ'
-        ihave HU' : rbUpd Pr r k $$ [HU]
-        · iapply HUw $$ %r %k HU
+        icases HUw $$ %r %k HU with (HU' | Hp)
+        rotate_left
+        · iapply wp_fupd
+          iunfold bkLocked at Hl
+          icases Hl with ⟨%st, Hl⟩
+          iunfold bkLockedAt at Hl
+          icases Hl with ⟨Hl, -⟩
+          icases Hrb with ⟨Hrb, -⟩
+          imod batchLocked_protected γ P b st leaseName r $$ [$Hp $Hl $Hrb] with Hfalse
+          iexfalso; iexact Hfalse
         iapply HLD $$ %l %bk %key %k %dq %r %Φ' [Hl Hkey Hrb HU'] HΦ'
         iframe HL Hl Hkey Hrb HU'
       iintro !> %dq
@@ -3670,8 +3758,10 @@ theorem isKeyBackendG_of_backendCI
       · iapply bt_create hCB hID hName hSafe hP γ W Pk b t (Pr := Pr) $$ [$Hpkg $Hsch $Hb $Ht]
       iapply bt_unlockO hUL γ P W Pk b t (Pr := Pr) $$ [$Hpkg $Hb $Ht]
     -- the read-only `batchTx` field, which `BatchTx()` returns
-    iunfold bkBt
+    iunfold bkBtWith
     iintro !>
+    iframe Hop
+    iunfold bkBt
     iexists t
     iframe Ht
     isplitr
@@ -3825,14 +3915,16 @@ theorem isKeyBackendG_of_backendC
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk (bkDel γ) W W iprop(True) Cmp Pk
         (bkHookIs γ) (bkReq γ P b) (bSynced γ) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
-        (bkBt b) (backend.srSlot b) (backend.srHeld b) (bkMW γ)
+        (bkBtWith b) (backend.srSlot b) (backend.srHeld b) (bkMW γ)
         (fun dq => plHookAt γ dq func.nil) (bOpen γ rdOpen) RbU (backend.rtHeldBL γ P b) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsafe, #Hfv⟩
   iapply isKeyBackendG_of_backendCI hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe Cmp hLSR hUSR hUP hP hHK hFV γ W Pk b Pr RbU
     $$ [$Hpkg $Hsch $Hb $Hrp $Hsafe $Hfv]
-  iintro !> %r %k HU
-  iapply (hU r k) $$ HU
+  isplitr
+  · iintro !> %r %k HU
+    ileft; iapply (hU r k) $$ HU
+  iintro !>; itrivial
 
 /-- **The bridge** (units 4 and 5; the compaction's clauses, the merge with mvcc's unit 5a): the
 backend `b` (`isBackend`), with mvcc's parameters (`bridgeParams`: schema's buckets, the hook's
@@ -3886,7 +3978,7 @@ theorem isKeyBackendG_of_backend
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk Del W W iprop(True) Cmp Pk
         (bkHookIs γ) (bkReq γ P b) (bSynced γ) (fun r => iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝))
-        (bkBt b) (MW := bkMW γ) (HN := fun dq => plHookAt γ dq func.nil) (RO := bOpen γ rdOpen)
+        (bkBtWith b) (MW := bkMW γ) (HN := fun dq => plHookAt γ dq func.nil) (RO := bOpen γ rdOpen)
         (BL := backend.rtHeldBL γ P b) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsafe, #Hnd, #Hfv⟩
   ihave #HC := isKeyBackendG_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
@@ -3966,8 +4058,8 @@ theorem storeBackendT_of_backend
     unfold storeSyn kbSyn; rw [hk]
   have hrb : storeRb (GF := GF) γ = fun r => iprop(rbPart d.γB (· = leaseName) r ∗ ⌜leaseParams d.P⌝) := by
     unfold storeRb kbRb; rw [hk]
-  have hbt : storeBt (GF := GF) γ = bkBt d.be := by
-    unfold storeBt kbBt; rw [hk]
+  have hbt : storeBtWith (GF := GF) γ = bkBtWith d.be := by
+    rw [storeBtWith_some hk, lockAt, if_neg (by simp [hcm])]
   have hbl : kbBL (GF := GF) γ.kb = backend.rtHeldBL d.γB d.P d.be := by rw [hk]; rfl
   iunfold storeBackendT
   rw [hv, hrt, hro, hwt, hpo, hw, hhf, hrq, hsy, hrb, hbt, hbl, hk]
@@ -4038,6 +4130,14 @@ theorem KBReal_P_HK (d : KBReal) (k : GoString) (h : metaCompactKey k) :
     simp only [schedKeyBytes, finKeyBytes, go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes,
       go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes] <;> decide
 
+theorem lockAt_bkLocked (d : KBReal) (Pr : Data → IProp GF) :
+    prStamp d.gx Pr ⊢ □ lockAt d (fun l => bkLocked d.γB d.P d.be l Pr) := by
+  iintro #H !>
+  unfold lockAt
+  split
+  · iexists Pr; iframe H; ipureintro; rfl
+  · itrivial
+
 /-- **The store's backend contract of a compacting real backend** (question 5's core stage, part
 (4), the flip; `storeBackendT`, the deposit witness `True`): a backend made for the real instance
 `d` in compaction mode (`d.cm = true`), whose deletable keys its creator registered as the keys the
@@ -4081,12 +4181,12 @@ theorem storeBackendT_of_backendC
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend d.γB d.P (lateW d.gx) Pk d.be Pr ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
-        storeDlReg d.γB γi ∗ fkV d.γB true ∗ rbUpdAll Pr ⊢
+        storeDlReg d.γB γi ∗ fkV d.γB true ∗ rbUpdAllFor d.γB Pr ∗ prStamp d.gx Pr ⊢
       ∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
         storeBackendT
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be) s γ Pk := by
-  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, #Hreg, #Hfv, #HU⟩ %s %γ %hγ
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, #Hreg, #Hfv, #HU, #Hstamp⟩ %s %γ %hγ
   obtain ⟨-, hk, hi⟩ := hγ
   have hv : bucketView (GF := GF) γ = bkView d.γB := by
     funext q m; unfold bucketView kbView; rw [hk]
@@ -4108,8 +4208,7 @@ theorem storeBackendT_of_backendC
     unfold storeSyn kbSyn; rw [hk]
   have hrb : storeRb (GF := GF) γ = fun r => iprop(rbPart d.γB (· = leaseName) r ∗ ⌜leaseParams d.P⌝) := by
     unfold storeRb kbRb; rw [hk]
-  have hbt : storeBt (GF := GF) γ = bkBt d.be := by
-    unfold storeBt kbBt; rw [hk]
+  have hbt := storeBtWith_some (GF := GF) hk
   have hsr : kbSR (GF := GF) γ.kb = srSlot d.be := by unfold kbSR; rw [hk]
   have hsrh : kbSRh (GF := GF) γ.kb = srHeld d.be := by unfold kbSRh; rw [hk]
   have hmw : kbMWv (GF := GF) γ.kb γ.bucket = bkMW d.γB := by unfold kbMWv; rw [hk]
@@ -4124,10 +4223,11 @@ theorem storeBackendT_of_backendC
   ihave #HC := isKeyBackendG_of_backendCI hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe (storeCmp γ) (fun _ => hLSR) (fun _ => hUSR)
     (fun _ => hUP) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be Pr
+    (Op := lockAt d)
     $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hfv]
-  · iunfold rbUpdAll at HU
-    iintro !> %r %k -
-    iapply HU
+  · isplitr
+    · iapply rbUpdAllFor_open $$ HU
+    iapply lockAt_bkLocked $$ Hstamp
   -- the backend's deletable keys are the store's (the registration, `storeDlReg_congr`)
   have hreg : storeDlReg (GF := GF) d.γB γi = storeDlReg d.γB γ.idx := by rw [hi]
   rw [hreg] at *
@@ -4170,16 +4270,17 @@ theorem storeBackend_of_backendC
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
-        storeDlReg d.γB γi ∗ fkV d.γB true ⊢
+        storeDlReg d.γB γi ∗ fkV d.γB true ∗ prStamp d.gx (fun _ => iprop(True)) ⊢
       ∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
         storeBackend
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be) s γ Pk := by
-  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, #Hreg, #Hfv⟩ %s %γ %hγ
-  ihave #HU := rbUpdAll_true (GF := GF)
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, #Hreg, #Hfv, #Hstamp⟩ %s %γ %hγ
+  ihave #HU0 := rbUpdAll_true (GF := GF)
+  ihave #HU := rbUpdAll_for d.γB _ $$ HU0
   ihave #HT := (storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB hLI
     hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi)
-    $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hreg $Hfv $HU] %s %γ %hγ
+    $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hreg $Hfv $HU $Hstamp] %s %γ %hγ
   iunfold storeBackendT at HT
   iunfold storeBackend
   iexists iprop(True)

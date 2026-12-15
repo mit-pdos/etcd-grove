@@ -199,9 +199,9 @@ theorem EtcdServer.Put.wp_proof
   -- (2026-10-19, D21 M6) the token of the put's result
   imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
   -- the two modes differ from the proposal on (the permission, the result, the grant)
-  iunfold putPermitM at Hperm
   cases hon : ρ.kv.au
   · -- auth off
+    iunfold putPermitM at Hperm
     unfold putPermit
     icases Hperm with ⟨%Hl0, Hperm⟩
     have hRR := hRR s E ρ
@@ -211,8 +211,10 @@ theorem EtcdServer.Put.wp_proof
         $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hperm]
-      · iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrPut op) _
+      · iapply reqPropOkMC_intro
+        iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrPut op) _
           (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrPut, apply.irrEmpty]))
+          (by simp [apply.dispatchKind, irrPut, apply.irrEmpty])
         iapply putPermit_reqPropOk ρ.kv op Q γc wl
         iunfold kvWlIsM at Hpin
         iframe Hpin
@@ -317,8 +319,7 @@ theorem EtcdServer.Put.wp_proof
         $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hperm]
-      · iapply putPermitOn_reqPropOk ρ.raft ρ.kv _ _ op Q γc
-          (fun _ => BIBase.Entails.rfl) $$ Hperm
+      · iapply putPermitM_reqPropOk_on _ rfl ρ.raft ρ.kv _ op Q γc $$ Hperm
       iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, Hfail⟩)

@@ -260,9 +260,11 @@ P6.2, 2026-11-03): what the store's construction gives from the admin steps' spe
 (`isAuthStepsX_of_authInvTB`, for all `bel Pk f T`), so that an install can rebuild
 `authApplyResB`'s hook facts at the new backend. (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) At any gate `G'`
 stronger than `G`, given the backend's `GetUser` on `bel` and, under `G'`, its write contract
-(`apply.isAuthStepsX_of_authInvTBU`). -/
+(`apply.isAuthStepsX_of_authInvTBU`). Keep the store invariant for the session-based
+methods on this same store. -/
 def authStepsAny (stl : Loc) (γa : auth.AuthNames) (RD : IProp GF) (G : Prop := True) : IProp GF :=
-  iprop(□ ∀ (G' : Prop) (bel : Loc) (Pk : IProp GF) (f : GoFunc) (T Wb : IProp GF),
+  iprop((∃ R : IProp GF, auth.authInv stl R (.on γa)) ∗
+    □ ∀ (G' : Prop) (bel : Loc) (Pk : IProp GF) (f : GoFunc) (T Wb : IProp GF),
     ⌜G' → G⌝ -∗ authGetUserAt bel (.on γa) T -∗ □ (⌜G'⌝ -∗ authWBackendAt bel (.on γa) Pk f T Wb) -∗
     apply.isAuthStepsX (auth.authIface stl) Pk f (.on γa) (auth.tieRes stl (.on γa))
       (adminW stl bel (.on γa) Pk f T Wb) Wb RD G')
@@ -339,7 +341,7 @@ def authApplyResPre (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState) (d : m
       (∃ K : IProp GF, auth.authBkLife γa T K) ∗ auth.authPubTok γa ∗
       auth.tpAdmin stl (.on γa) ∗
       ⌜hs.getLast? = some st⌝ ∗ authStepsAtHook stl d γa (auth.authWTok T) RD G ∗
-      ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ∗ authInstallPre stl γa T d RD G)
+      ghostMapAuth γa.tok 1 (∅ : GMap GoString GoString) ∗ authInstallPre stl γa T d RD G)
   | _ => iprop(True)
 
 /-- **The rest resource lends the store's half of `be` at the same rest value** (E3n; persistent):
@@ -625,7 +627,9 @@ theorem authApplyResB_kb_congr (M : auth.AuthMode) (stl : Loc) (st : auth.AuthSt
 theorem authStepsAny_gate (stl : Loc) (γa : auth.AuthNames) (RD : IProp GF) {G G' : Prop} (h : G' → G) :
     authStepsAny (GF := GF) stl γa RD G ⊢ authStepsAny stl γa RD G' := by
   unfold authStepsAny
-  iintro #H !> %G'' %bel %Pk %f %T %Wb %hG #Hgu #Hwr
+  iintro ⟨#Hinv, #H⟩
+  iframe Hinv
+  iintro !> %G'' %bel %Pk %f %T %Wb %hG #Hgu #Hwr
   iapply H $$ %G'' %bel %Pk %f %T %Wb %(fun g => h (hG g)) Hgu Hwr
 
 /-- What an install needs, at a weaker gate. -/
@@ -682,9 +686,10 @@ theorem authApplyResB_noAdmin (M : auth.AuthMode) (stl : Loc) (st : auth.AuthSta
     icases Hj with ⟨-, #HwAt, #Hsteps, -⟩
     -- (I-A, I-L) the backend's `GetUser` at the real backend, whatever the gate (`authWAtHook`'s second clause)
     iunfold authWAtHook at HwAt
-    icases HwAt with ⟨-, #Hgu⟩
+    icases HwAt with ⟨-, #Hgu, -⟩
     ihave #Hgu := Hgu $$ %W' %Pk' %Pr' HB
     iunfold authStepsAny at Hsteps
+    icases Hsteps with ⟨-, #Hsteps⟩
     ihave #Hst := Hsteps $$ %G %d.be %Pk %f %(auth.authWTok T) %(backend.wbTok d.γB) %(fun _ => trivial) Hgu []
     · iintro !> %hg; exact (hGoff hg).elim
     iframe Hfr
@@ -764,20 +769,24 @@ theorem rwLens_authBeOn (γB : backend.BNames) (al stl lp cl bel : Loc) {U : w64
 
 /-- **The server's rest resource lends the store's half on its backend** (E3n): of
 `srvRestOwnH`'s objects (`srvObjsOn`), as the server builds `E.RO`. -/
-theorem roLends_authBeOn (M : auth.AuthMode) (γB : backend.BNames) (c al stl lp cl bel : Loc) {U : w64 → Option (List GoString)} :
-    ⊢ roLendsAuthBe (GF := GF) (srvRestOwnH M γB c (srvObjsOn al stl lp cl bel U)) stl bel := by
+theorem roLends_authBeOnAt (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (c al stl lp cl bel : Loc) {U : w64 → Option (List GoString)} :
+    ⊢ roLendsAuthBe (GF := GF) (srvRestOwnAtH secured M γB c (srvObjsOn al stl lp cl bel U)) stl bel := by
   iunfold roLendsAuthBe
   iintro !> %r HRO
-  iunfold srvRestOwnH at HRO
+  iunfold srvRestOwnAtH at HRO
   icases HRO with ⟨Hr, Hobj⟩
   iunfold srvObjsOn at Hobj
   icases Hobj with ⟨Hal, Hau, Hle, Hcl⟩
   iframe Hau
   iintro Hau
-  iunfold srvRestOwnH
+  iunfold srvRestOwnAtH
   iframe Hr
   iunfold srvObjsOn
   iframe Hal Hau Hle Hcl
+
+theorem roLends_authBeOn (M : auth.AuthMode) (γB : backend.BNames) (c al stl lp cl bel : Loc) {U : w64 → Option (List GoString)} :
+    ⊢ roLendsAuthBe (GF := GF) (srvRestOwnH M γB c (srvObjsOn al stl lp cl bel U)) stl bel :=
+  roLends_authBeOnAt (U := U) false M γB c al stl lp cl bel
 
 /-- **The authority with the tie and the admin steps' resource lend the latest-state resource
 with the write token** (the auth-on snapshot plan's Prove step, 2026-11-03): `auth.ownFuT_lend`'s

@@ -1,11 +1,9 @@
 /- Lean-first (no Rocq counterpart).
 
 **The positive-WAL witness of a generation's floor** (I-W, I-S; WAL lead 77, codex-1 #92 7680658731, 7681013406,
-7681022972; lead 71's `floorNz`, moved below `ImgR`'s realization): `floorNz γf`, the member's `ImgR.HN`. Either the
-generation's boot WAL (`walBootPin`) already has a synced record (a restart: `walSyncedPos_restart`), or the keep's
-handed log through the live slot (`walPinNz`, a first start). The keep's crash reads either arm as a synced record:
-the restart keep from its boot bound (`hBoot.2 hb`, `real/WalCrashW33{,R}`), the first start's keep by refuting the
-boot arm at its unsynced boot pin and reading the handed log (`floorNz_fresh`).
+7681022972; lead 71's `floorNz`, moved below `ImgR`'s realization): `floorNz γf`, the member's `ImgR.HN`. The boot
+pin certifies a restart. At a first start, the live pin ties a handed log
+or a positive durable commit to the WAL owner at the crash.
 
 Defs tier: definitions and lemmas; no proof of a Go function. -/
 module
@@ -31,12 +29,13 @@ attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
 section floorNz
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
 
-/-- (I-W, I-S; WAL lead 77, codex-1 #92 7681022972: one `HN := floorNz γf` with both alternatives) **The positive-WAL
-witness of the generation `γf`**: the boot WAL already has a synced record, or the live slot's handed log is
-non-empty (`walPinNz`). The floor rows hold `□ (⌜0 < f⌝ → floorNz γf)`; the member's crash reads it through the keep's
-wand `□ (floorNz γf -∗ ⌜walSyncedPos …⌝)`. Persistent. -/
+/-- The generation either starts with a synced WAL or holds a
+receipt at its live pin. An application snapshot uses the handed log.
+A lease promotion can arrive before its own batch is handed, so it
+uses the durable commit of the bootstrap configuration. -/
 def floorNz (γf : GName) : IProp GF :=
-  iprop((∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜Skel.Model.walSyncedPos (walOf w0)⌝) ∨ walPinNz γf)
+  iprop((∃ w0 : WalAbs, walBootPin γf w0 ∗ ⌜Skel.Model.walSyncedPos (walOf w0)⌝) ∨ walPinNz γf ∨
+    ∃ κ : GName × GName, walPinF γf κ ∗ monoNatLbOwn κ.2 1)
 
 instance floorNz_persistent (γf : GName) : Persistent (floorNz (GF := GF) γf) := by
   unfold floorNz; infer_instance
@@ -58,8 +57,15 @@ theorem floorNz_boot (γf : GName) (w0 : WalAbs) (h : Skel.Model.walSyncedPos (w
 theorem floorNz_handed (γf : GName) : walPinNz (GF := GF) γf ⊢ floorNz γf := by
   iintro #H
   iunfold floorNz
-  iright
+  iright; ileft
   iexact H
+
+theorem floorNz_commit (γf γw γc : GName) :
+    walPinF (GF := GF) γf (γw, γc) ∗ monoNatLbOwn γc 1 ⊢ floorNz γf := by
+  iintro ⟨#Hp, #Hc⟩
+  iunfold floorNz; iright; iright
+  iexists (γw, γc)
+  iframe Hp Hc
 
 end floorNz
 
@@ -81,12 +87,11 @@ theorem floorNz_restart (γf : GName) {md : WalMeta} {Hs : WalHist}
     (hnz : walNz Hs ≠ []) : walBootPin (GF := GF) γf (walAbsOfHist md Hs Hs.length) ⊢ floorNz γf :=
   floorNz_boot γf _ (walSyncedPos_restart hnz)
 
-/-- **The first start's conversion** (I-W; WAL lead 77): at a boot pin of an unsynced WAL (`PreDB`'s) the boot arm is
-refuted (`walBootPin_agree`), and at the live shot naming the keep's list `ν.cm` the handed arm is the keep's
-`walHandedNz ν` (`walPinNz_handed`). -/
+/-- At a first start the boot pin is unsynced. Both live
+receipts name the actual keep, so the crash can check either one. -/
 theorem floorNz_fresh (γf γw γc : GName) (ν : WalNames GF) {w0 : WalAbs}
     (hns : ¬ Skel.Model.walSyncedPos (walOf w0)) :
-    ⊢ walBootPin (GF := GF) γf w0 -∗ walPinK γf γw ν.cm γc -∗ □ (floorNz γf -∗ walHandedNz ν) := by
+    ⊢ walBootPin (GF := GF) γf w0 -∗ walPinK γf γw ν.cm γc -∗ □ (floorNz γf -∗ walHandedNz ν ∨ rnCommitLb γc 1) := by
   iintro #Hb #Hk
   ihave #Hh := walPinNz_handed γf γw γc ν $$ Hk
   iintro !> Hn
@@ -95,7 +100,11 @@ theorem floorNz_fresh (γf γw γc : GName) (ν : WalNames GF) {w0 : WalAbs}
   · ihave %he := walBootPin_agree γf w1 w0 $$ Hb1 Hb
     subst he
     exact (hns hs).elim
-  · iapply Hh $$ Hn
+  · icases Hn with (Hn | ⟨%κ, #Hpin, #Hlb⟩)
+    · ileft; iapply Hh $$ Hn
+    ihave #Hp := walPinK_F γf γw ν.cm γc $$ Hk
+    ihave %he := walPinF_agree γf (γw, γc) κ $$ Hp Hpin
+    subst κ; iright; iExactEq Hlb; rfl
 
 end fresh
 

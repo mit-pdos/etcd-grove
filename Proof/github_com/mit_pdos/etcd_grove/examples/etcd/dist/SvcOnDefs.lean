@@ -20,6 +20,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DistViewDef
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TokLog
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TokCmt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposeOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminOn
@@ -33,6 +34,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvLease
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
 public import Proof.go_etcd_io.etcd.client.v3.InvAuthConn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchDnB
 
 @[expose] public section
 
@@ -56,24 +58,17 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ### From `AuthOnView` -/
 
-/-- **R1 at a member, restated** (C1's review, `notes/p2-AO.md` "R1 restated"; persistent): every token the
-member's authority `γa` issued at an index `≥ 1` is bound by the requested log `γl`. A member fact, owed by
-the serving member (M1 + M2, waiting on the N3 lead); the bridges take it as a hypothesis. -/
-def R1At (γa : auth.AuthNames) (γl : GName) : IProp GF :=
-  iprop(□ (∀ (t u : GoString), auth.tokIssued γa t u -∗ ⌜auth.tokIdxPos t⌝ -∗ tokLogD γl t u))
-
-instance R1At_persistent (γa : auth.AuthNames) (γl : GName) : Persistent (R1At (GF := GF) γa γl) := by
-  unfold R1At; infer_instance
 
 /-- **A stamped header's user at the view** (persistent; see the file header): the empty user, or the call's
-token is `token` and either the log binds it to the header's user, or it has the simple shape at index `0`
+token is `token` and either the committed log binds it to the header's user at its physical index (`tokCmtV`, #84 T2,
+2026-12-15), or it has the simple shape at index `0`
 (`WithRoot`'s internal token: a member's own, which no client is given). -/
-def hdrBindV (γl : GName) (tok : Option GoString) (hm : apply.HeaderModel) : IProp GF :=
+def hdrBindV (cl : Option Cluster) (tok : Option GoString) (hm : apply.HeaderModel) : IProp GF :=
   iprop(⌜hm.username = (zeroValDef : GoString)⌝ ∨ ∃ token : GoString, ⌜tok = some token⌝ ∗
-    (⌜auth.tokShape token ∧ ¬ auth.tokIdxPos token⌝ ∨ tokLogD γl token hm.username))
+    (⌜auth.tokShape token ∧ ¬ auth.tokIdxPos token⌝ ∨ tokCmtV cl token hm.username))
 
-instance hdrBindV_persistent (γl : GName) (tok : Option GoString) (hm : apply.HeaderModel) :
-    Persistent (hdrBindV (GF := GF) γl tok hm) := by
+instance hdrBindV_persistent (cl : Option Cluster) (tok : Option GoString) (hm : apply.HeaderModel) :
+    Persistent (hdrBindV (GF := GF) cl tok hm) := by
   unfold hdrBindV; infer_instance
 
 /-- **`histAu` at the view** (`ProposeOn.lean`'s text, the requested log's name `γl` in place of a member's
@@ -100,25 +95,25 @@ instance histAuV_persistent (γl : GName) (γk : KVNames) (Gb : apply.HeaderMode
 /-- **What an admin call's success tells the caller, at the view** (persistent; `v3rpc.adminReplied` at the
 view's names: the requested log `γl` in place of the member's committed one, the publication dropped, the
 header bound by `hdrBindV`). -/
-def adminRepliedV (γl : GName) (γk : KVNames) (tok : Option GoString) (rq : apply.IRRModel)
+def adminRepliedV (γl : GName) (cl : Option Cluster) (γk : KVNames) (tok : Option GoString) (rq : apply.IRRModel)
     (Q : List auth.AuthState → IProp GF) : IProp GF :=
   iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel),
     ⌜adminDoneM true γk (apply.withHeader rq hm) L⌝ ∗ monoListLbOwn γl L ∗ adminQh γk rq Q hm L ∗
-    hdrBindV γl tok hm)
+    hdrBindV cl tok hm)
 
-instance adminRepliedV_persistent (γl : GName) (γk : KVNames) (tok : Option GoString)
+instance adminRepliedV_persistent (γl : GName) (cl : Option Cluster) (γk : KVNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    Persistent (adminRepliedV (GF := GF) γl γk tok rq Q) := by
+    Persistent (adminRepliedV (GF := GF) γl cl γk tok rq Q) := by
   unfold adminRepliedV adminQh adminPropRes; infer_instance
 
 /-- **What a successful `UserAdd` of `name` tells the caller, at the view** (`v3rpc.userAddReplied`'s). -/
-def userAddRepliedV (γl : GName) (γk : KVNames) (tok : Option GoString) (name : GoString)
+def userAddRepliedV (γl : GName) (cl : Option Cluster) (γk : KVNames) (tok : Option GoString) (name : GoString)
     (Q : List auth.AuthState → IProp GF) : IProp GF :=
   iprop(∃ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false ∧ um.pwSure⌝ ∗
-    adminRepliedV γl γk tok (irrUserAdd um) Q)
+    adminRepliedV γl cl γk tok (irrUserAdd um) Q)
 
-instance userAddRepliedV_persistent (γl : GName) (γk : KVNames) (tok : Option GoString) (name : GoString)
-    (Q : List auth.AuthState → IProp GF) : Persistent (userAddRepliedV (GF := GF) γl γk tok name Q) := by
+instance userAddRepliedV_persistent (γl : GName) (cl : Option Cluster) (γk : KVNames) (tok : Option GoString) (name : GoString)
+    (Q : List auth.AuthState → IProp GF) : Persistent (userAddRepliedV (GF := GF) γl cl γk tok name Q) := by
   unfold userAddRepliedV; infer_instance
 
 /-! ### From `AuthOnKVW` -/
@@ -132,9 +127,9 @@ instance writeGrantG_persistent (γk : KVNames) (Gb : apply.HeaderModel → IPro
 
 /-- **A write's reply grant at the view** (`v3rpc.writeGrantOn` at the view's names: the publication dropped, the
 header bound by `hdrBindV`). -/
-def writeGrantVOn (γl : GName) (γk : KVNames) (tok : Option GoString) (rq : apply.IRRModel) : IProp GF :=
+def writeGrantVOn (cl : Option Cluster) (γk : KVNames) (tok : Option GoString) (rq : apply.IRRModel) : IProp GF :=
   iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel),
-    ⌜grantedAt γk (apply.withHeader rq hm) L⌝ ∗ hdrBindV γl tok hm)
+    ⌜grantedAt γk (apply.withHeader rq hm) L⌝ ∗ hdrBindV cl tok hm)
 
 /-- **A `Put`'s reply at the view** (`putStOkV` without the revision's lower bound, which the auth-on member
 does not give). -/
@@ -152,9 +147,9 @@ def etcdPutSpecVOn (Γ : DistView) :
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : KVState → IProp GF, ⌜o.leaseID = W64 0 ∨ Γ.kv.lm = .revocable⌝ ∗
       (∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
         kvAu1G Γ.kv (kvOpStep (.put o))
-          (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrPut o) L₀) Q) ∗
+          (writeGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrPut o) L₀) Q) ∗
       ∀ m : PutRespM, putStOkVOn o Q m -∗
-        writeGrantVOn Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrPut o) -∗ Φ m)
+        writeGrantVOn Γ.cl Γ.kv (auth.mdTokenOf md) (irrPut o) -∗ Φ m)
 
 /-- **The auth-on `KV/DeleteRange` entry of `Γ`** (`client.etcdDeleteSpecOnW` at the view; the update told
 C2's grant). -/
@@ -164,26 +159,20 @@ def etcdDeleteSpecVOn (Γ : DistView) :
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : KVState → IProp GF,
       (∃ L₀ : List EntryModel, monoListLbOwn Γ.kv.rlog L₀ ∗
         kvAu1G Γ.kv (kvOpStep (.deleteRange o))
-          (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrDeleteRange o) L₀) Q) ∗
+          (writeGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrDeleteRange o) L₀) Q) ∗
       ∀ m : DelRespM, delStOkV o Q m -∗
-        writeGrantVOn Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrDeleteRange o) -∗ Φ m)
-
-/-! ### From `AuthOnKVW` -/
-
-/-- The member facts the write entries' server side takes (persistent). -/
-abbrev memberWV (T : IProp GF) (Γ : DistView) (mid : w64) : IProp GF :=
-  iprop(□ (T -∗ False) ∗ R1At (Γ.au mid) Γ.kv.rlog)
+        writeGrantVOn Γ.cl Γ.kv (auth.mdTokenOf md) (irrDeleteRange o) -∗ Φ m)
 
 /-! ### From `AuthOnTxn` -/
 
 /-- **An auth info's user at the view** (`hdrBindV` at a header with the info's user; `v3rpc.infoBoundT` is
 `v3rpc.hdrBoundT` there, `infoBoundT_eq`). -/
-def infoBindV (γl : GName) (tok : Option GoString) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) :
+def infoBindV (cl : Option Cluster) (tok : Option GoString) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) :
     IProp GF :=
-  hdrBindV γl tok ⟨W64 0, info.Username', W64 0⟩
+  hdrBindV cl tok ⟨W64 0, info.Username', W64 0⟩
 
-instance infoBindV_persistent (γl : GName) (tok : Option GoString)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) : Persistent (infoBindV (GF := GF) γl tok info) := by
+instance infoBindV_persistent (cl : Option Cluster) (tok : Option GoString)
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) : Persistent (infoBindV (GF := GF) cl tok info) := by
   unfold infoBindV; infer_instance
 
 /-- **A linearizable read's floor at the view, above the caller's `L₀`** (`authFloorD` without its published
@@ -204,7 +193,7 @@ bound by `infoBindV`, the floor above `L₀`). -/
 def txnAuthedV (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Option GoString) (t : TxnModel) :
     IProp GF :=
   iprop(∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat),
-    txnClassFrom (.on (Γ.au mid)) m info t ∗ infoBindV Γ.kv.rlog tok info ∗
+    txnClassFrom (.on (Γ.au mid)) m info t ∗ infoBindV Γ.cl tok info ∗
     auth.authPubLbM (.on (Γ.au mid)) m ∗
     (if txn.txnSerializable t then iprop(True) else authFloorV Γ mid L₀ m))
 
@@ -212,7 +201,7 @@ def txnAuthedV (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Optio
 def txnAuthVOn (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Option GoString) (t : TxnModel) :
     IProp GF :=
   if txn.txnReadonly t then txnAuthedV Γ mid L₀ tok t
-  else iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantVOn Γ.kv.rlog Γ.kv tok (irrTxn tw))
+  else iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantVOn Γ.cl Γ.kv tok (irrTxn tw))
 
 /-- **A `Txn`'s reply at the view** (`txnStOkV` without the writing case's revision lower bound, which the
 auth-on member does not give). -/
@@ -252,7 +241,7 @@ def etcdTxnSpecVOn (Γ : DistView) (mid : w64) :
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t)) ∧
             txnNestOk t⌝ ∗
-          kvAu1G Γ.kv (kvOpStep (.txn t)) (txnGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) t L₀) Q)) ∗
+          kvAu1G Γ.kv (kvOpStep (.txn t)) (txnGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) t L₀) Q)) ∗
       ∀ m : TxnRespM, txnStOkVOn t Q m -∗ txnAuthVOn Γ mid L₀ (auth.mdTokenOf md) t -∗ Φ m)
 
 /-! ### From `AuthOnRange` -/
@@ -276,7 +265,7 @@ instance readPermV_persistent (Γ : DistView) (L₀ : List EntryModel)
 def rangeAuthedV (Γ : DistView) (mid : w64) (L₀ : List EntryModel) (tok : Option GoString) (o : OpFull) :
     IProp GF :=
   iprop(∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat),
-    apply.rangeClassFrom (.on (Γ.au mid)) m info o ∗ infoBindV Γ.kv.rlog tok info ∗
+    apply.rangeClassFrom (.on (Γ.au mid)) m info o ∗ infoBindV Γ.cl tok info ∗
     auth.authPubLbM (.on (Γ.au mid)) m ∗
     (if o.base.serializable then iprop(True) else authFloorV Γ mid L₀ m ∗ readPermV Γ L₀ info o))
 
@@ -295,48 +284,46 @@ def etcdRangeSpecVOn (Γ : DistView) (mid : w64) :
 
 /-- **A principal's user at the view** (persistent; `hdrBindV` without the empty user): the call's token is `token`,
 and either the log binds it to `u`, or it has the simple shape at index `0` (a member's own internal token). -/
-def principalBindV (γl : GName) (tok : Option GoString) (u : GoString) : IProp GF :=
+def principalBindV (cl : Option Cluster) (tok : Option GoString) (u : GoString) : IProp GF :=
   iprop(∃ token : GoString, ⌜tok = some token⌝ ∗
-    (⌜auth.tokShape token ∧ ¬ auth.tokIdxPos token⌝ ∨ tokLogD γl token u))
+    (⌜auth.tokShape token ∧ ¬ auth.tokIdxPos token⌝ ∨ tokCmtV cl token u))
 
-instance principalBindV_persistent (γl : GName) (tok : Option GoString) (u : GoString) :
-    Persistent (principalBindV (GF := GF) γl tok u) := by
+instance principalBindV_persistent (cl : Option Cluster) (tok : Option GoString) (u : GoString) :
+    Persistent (principalBindV (GF := GF) cl tok u) := by
   unfold principalBindV; infer_instance
 
 /-- **A passed lease check at the view** (`leaseCheckFrom` at `.on γa`, the principal bound by `principalBindV`). -/
-def leaseCheckV (γa : auth.AuthNames) (γl : GName) (tok : Option GoString) (n : Nat)
+def leaseCheckV (γa : auth.AuthNames) (cl : Option Cluster) (tok : Option GoString) (n : Nat)
     (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) : IProp GF :=
   iprop(auth.enabledVerdictFrom (.on γa) n false ∨
-    ∃ info : go_etcd_io.etcd.server.v3.auth.AuthInfo, principalBindV γl tok info.Username' ∗
+    ∃ info : go_etcd_io.etcd.server.v3.auth.AuthInfo, principalBindV cl tok info.Username' ∗
       (auth.adminVerdictFrom (.on γa) n info GoInterface.nil ∨ K info))
 
 /-! ### From `AuthOnLease` -/
 
-/-- **The auth-on `Lease/LeaseLeases` entry of `Γ` at member `mid`** (`client.etcdLeaseLeasesSpecMdW` at the view). -/
+/-- **The auth-on `Lease/LeaseLeases` entry of `Γ` at member `mid`** (`client.etcdLeaseLeasesSpecMdW` at the view; since
+#84 7728922654, 2026-12-15, the reply's check only, with no fact at the view's lessor `Γ.ls mid`: a restarted generation
+serves it at a fresh lessor). -/
 def etcdLeaseLeasesSpecVOn (Γ : DistView) (mid : w64) :
     GrpcMd → Unit → (LeaseLeasesRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (_ : Unit) (Φ : LeaseLeasesRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ n m : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗ lease.lessorLb (Γ.ls mid) m ∗
+    iprop((□ ∀ d, Ψe d) ∗ ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
       ∀ r : LeaseLeasesRespM, ⌜r.ids.Nodup⌝ -∗
-        (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseIdsAt (Γ.ls mid) i r.ids ∗
-          leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n
-            (fun info => iprop([∗list] id ∈ r.ids,
-              leaseKeysVerdictFrom (.on (Γ.au mid)) n info (Γ.ls mid) i id .read))) -∗
+        leaseCheckV (Γ.au mid) Γ.cl (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
         Φ r)
 
 /-- **The auth-on `Lease/LeaseTimeToLive` entry of `Γ` at member `mid`** (`client.etcdLeaseTTLSpecMdW` at the view,
 #84 part 2 TTL, 2026-12-07): the reply's lease is the request's; the check passed at the token (with keys, read on every
-key the lease holds from `m` on); with keys, the check passed on each key the reply returns. The TTL row's fact is left
+key the lease holds from `m` on, until #84 7728922654, 2026-12-15: now no fact at the view's lessor); with keys, the
+check passed on each key the reply returns. The TTL row's fact is left
 out (`R` is not heap-free; `Lease_TimeToLiveOn_dist` claims nothing of TTL or GrantedTTL). -/
 def etcdLeaseTTLSpecVOn (Γ : DistView) (mid : w64) :
     GrpcMd → w64 × Bool → (LeaseTTLRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (req : w64 × Bool) (Φ : LeaseTTLRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ n m : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗ lease.lessorLb (Γ.ls mid) m ∗
+    iprop((□ ∀ d, Ψe d) ∗ ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
       ∀ r : LeaseTTLRespM, ⌜r.id = req.1⌝ -∗
-        leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n
-          (fun info => if req.2 then leaseKeysVerdictFrom (.on (Γ.au mid)) n info (Γ.ls mid) m req.1 .read
-            else iprop(True)) -∗
-        (if req.2 then leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n
+        leaseCheckV (Γ.au mid) Γ.cl (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
+        (if req.2 then leaseCheckV (Γ.au mid) Γ.cl (auth.mdTokenOf md) n
             (fun info => [∗list] k ∈ r.keys,
               auth.permVerdictFrom (.on (Γ.au mid)) n info k [] .read GoInterface.nil)
          else iprop(True)) -∗
@@ -345,18 +332,18 @@ def etcdLeaseTTLSpecVOn (Γ : DistView) (mid : w64) :
 /-! ### From `AuthOnLeaseW` -/
 
 /-- **The auth-on `Lease/LeaseGrant` entry of `Γ` at member `mid`** (`client.etcdLeaseGrantSpecOnW` at the view;
-the update told C2's grant at whichever id the member fixes). -/
+the update told C2's grant at whichever id the member fixes; since #84 7728922654, 2026-12-15, no `leaseLiveFrom`/
+`leaseReqIs` at the view's lessor `Γ.ls mid`). -/
 def etcdLeaseGrantSpecVOn (Γ : DistView) (mid : w64) :
     GrpcMd → w64 × w64 → (LeaseGrantRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ⌜req.2 = W64 0⌝ ∗ ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
       ∃ (Q : w64 → KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
       (∀ id : w64, kvAu1G Γ.kv (kvOpStep (.leaseGrant id req.1))
-        (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrLeaseGrant id req.1) L₀) (Q id)) ∗
+        (writeGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrLeaseGrant id req.1) L₀) (Q id)) ∗
       ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
-        (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id req.1) -∗
         (∃ σ : KVState, Q m.id σ) -∗
-        leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
+        leaseCheckV (Γ.au mid) Γ.cl (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
         Φ m)
 
 /-- **The auth-on `Lease/LeaseRevoke` entry of `Γ` at member `mid`** (`client.etcdLeaseRevokeSpecOnW` at the view;
@@ -367,9 +354,9 @@ def etcdLeaseRevokeSpecVOn (Γ : DistView) (mid : w64) :
     iprop((□ ∀ d, Ψe d) ∗ ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
       ∃ (Q : KVState → IProp GF) (L₀ : List EntryModel), monoListLbOwn Γ.kv.rlog L₀ ∗
       kvAu1G Γ.kv (kvOpStep (.leaseRevoke id))
-        (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrLeaseRevoke id) L₀) Q ∗
+        (writeGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrLeaseRevoke id) L₀) Q ∗
       ∀ m : LeaseRevokeRespM, (∃ σ : KVState, Q σ) -∗
-        leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
+        leaseCheckV (Γ.au mid) Γ.cl (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
         Φ m)
 
 /-! ### From `AuthOnAuthn` -/
@@ -386,7 +373,8 @@ def passwordOkV (γa : auth.AuthNames) (u : GoString) (rev : w64) : IProp GF :=
     ⌜uint.nat rev = v.atAuth.revision ∧ (v.atUsers.users.lookup u).isSome⌝)
 
 /-- **`Authenticate` at member `mid`, auth on** (#84 part 2 (a3)): `client.etcdAuthenticateSpecWMd` at the member's
-names `Γ.au mid`, the token's issue replaced by its binding in the requested log (`tokLogD`, R1) and the store's check
+names `Γ.au mid`, the token's issue replaced by its binding in the committed log at its physical index (`tokCmtV Γ.cl`,
+#84 T2, 2026-12-15; until then `tokLogD` over the requested log, false of Go after an election) and the store's check
 by its heap-free content (`passwordOkV`). In `etcdSvcOn`.
 AO2's entry (a reply's binding, every error allowed with no content) was refuted as a table entry
 (`notes/axiom-review/p2-AO3.md`); this one adds the store's check on success (`passwordOkV`, `passwordChecked … nil`'s content) and the error
@@ -395,7 +383,7 @@ def etcdAuthenticateSpecV (Γ : DistView) (mid : w64) :
     GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _md m Φ Ψe => iprop(
     (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on (Γ.au mid)) false) -∗ Ψe d) ∗
-    ∀ t, tokLogD Γ.kv.rlog t m.1 -∗
+    ∀ t, tokCmtV Γ.cl t m.1 -∗
       (∃ rev : w64, passwordOkV (Γ.au mid) m.1 rev) -∗ Φ t)
 
 /-! ### From `AuthOnAdminV` -/
@@ -406,24 +394,24 @@ def etcdUserAddSpecV (Γ : DistView) :
   fun md (m : UserAddW) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF, ⌜m.name.length ≤ backend.maxKeySize⌝ ∗
       □ (∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false ∧ um.pwSure⌝ →
-        histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrUserAdd um) Q) ∗
-      (userAddRepliedV Γ.kv.rlog Γ.kv (auth.mdTokenOf md) m.name Q -∗ Φ ()))
+        histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserAdd um) Q) ∗
+      (userAddRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) m.name Q -∗ Φ ()))
 
 /-- **The auth-on `Auth/UserGrantRole` entry of `Γ`** (`v3rpc.etcdUserGrantRoleSpecW` at the view). -/
 def etcdUserGrantRoleSpecV (Γ : DistView) :
     GrpcMd → GoString × GoString → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (ur : GoString × GoString) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF, ⌜ur.1.length ≤ backend.maxKeySize⌝ ∗
-      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrUserGrantRole ur.1 ur.2) Q ∗
-      (adminRepliedV Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrUserGrantRole ur.1 ur.2) Q -∗ Φ ()))
+      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrUserGrantRole ur.1 ur.2) Q ∗
+      (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrUserGrantRole ur.1 ur.2) Q -∗ Φ ()))
 
 /-- **The auth-on `Auth/RoleAdd` entry of `Γ`** (`v3rpc.etcdRoleAddSpecW` at the view). -/
 def etcdRoleAddSpecV (Γ : DistView) :
     GrpcMd → GoString → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (name : GoString) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF, ⌜name.length ≤ backend.maxKeySize⌝ ∗
-      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) (irrRoleAdd name) Q ∗
-      (adminRepliedV Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrRoleAdd name) Q -∗ Φ ()))
+      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrRoleAdd name) Q ∗
+      (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleAdd name) Q -∗ Φ ()))
 
 /-- **The auth-on `Auth/RoleGrantPermission` entry of `Γ`** (`v3rpc.etcdRoleGrantPermissionSpecW` at the
 view). -/
@@ -431,9 +419,9 @@ def etcdRoleGrantPermissionSpecV (Γ : DistView) :
     GrpcMd → GoString × auth.PermW → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (nw : GoString × auth.PermW) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF, ⌜nw.1.length ≤ backend.maxKeySize⌝ ∗
-      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md))
+      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md))
         (irrRoleGrantPermission nw.1 (some nw.2)) Q ∗
-      (adminRepliedV Γ.kv.rlog Γ.kv (auth.mdTokenOf md) (irrRoleGrantPermission nw.1 (some nw.2)) Q -∗
+      (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) (irrRoleGrantPermission nw.1 (some nw.2)) Q -∗
         Φ ()))
 
 /-- **The auth-on `Auth/AuthEnable` entry of `Γ`** (`v3rpc.etcdAuthEnableSpecW` at the view). -/
@@ -441,8 +429,8 @@ def etcdAuthEnableSpecV (Γ : DistView) :
     GrpcMd → Unit → (Unit → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (_ : Unit) (Φ : Unit → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ Q : List auth.AuthState → IProp GF,
-      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) irrAuthEnable Q ∗
-      (adminRepliedV Γ.kv.rlog Γ.kv (auth.mdTokenOf md) irrAuthEnable Q -∗ Φ ()))
+      histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) irrAuthEnable Q ∗
+      (adminRepliedV Γ.kv.rlog Γ.cl Γ.kv (auth.mdTokenOf md) irrAuthEnable Q -∗ Φ ()))
 
 /-! ### From `AuthOnWatch` -/
 
@@ -469,13 +457,16 @@ def watchUpVOn (Γ : DistView) (mid : w64) (_i : Nat) (m : v3rpc.WatchReqM) : IP
     | _ => iprop(True)))
 
 /-- **The server's content of the `j`-th response `m` of a watch stream `γs`, auth on** (not persistent): a member
-`mid`'s `watchDnT` at the stream's token, at a TLS fact `tls` the member refutes, with R1 (`memberWV`), its server
-bound to the view (`watchSrvAtVOn`). -/
+`mid`'s response content at its server bound to the view (`watchSrvAtVOn`), at a TLS fact `tls` the member refutes,
+with a created response's principal bound at the view (`v3rpc.watchDnB` at `infoBindV Γ.cl` of the stream's token:
+the committed log binds it at its physical index, or it is `WithRoot`'s index-0 token, or the user is empty).
+(#84 T1, 2026-12-15, #92 7728983590: until then `v3rpc.watchDnT` at the member's mode's issued tokens, with
+`memberWV (tls R.s) Γ mid`, R1 over every issued token at the filler-free requested log, false of Go.) -/
 def etcdWatchDnVOn (Γ : DistView) (mid : w64) (md : GrpcMd) (γs : StreamNames) (j : Nat)
     (m : v3rpc.WatchRespM) : IProp GF :=
   iprop(∃ (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) (tls : Loc → IProp GF),
-    watchSrvAtVOn Γ mid R W ∗ memberWV (tls R.s) Γ mid ∗
-    v3rpc.watchDnT tls γs R W (auth.mdTokenOf md) j m)
+    watchSrvAtVOn Γ mid R W ∗ □ (tls R.s -∗ False) ∗
+    v3rpc.watchDnB (fun info => infoBindV Γ.cl (auth.mdTokenOf md) info) γs R W j m)
 
 /-- **What a client learns of a watch stream, auth on** (persistent): every response's content gives
 `etcdWatchDnVOn`. -/

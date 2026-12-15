@@ -85,8 +85,7 @@ theorem wp_ci_installOpened
     (hbm : (bm.at i).tagOf = some i) (hret : ∀ y, Qo y ⊢ srvRetired ρ0)
     (loc : Loc) (δ : BNames) (γp : Perennial.EtcdGrove.WTNames)
     (hT : threadBound GF ≤ rdPoolN) (hrbw : receiptBound GF ≤ 2 ^ 60)
-    (hP : mvcc.bridgeParams n.P) (hlp : mvcc.leaseParams n.P) (hcm : n.cm = true)
-    (hpre : γr.raft.pre = []) (hlg : γr.kv.lg = false) :
+    (hP : mvcc.bridgeParams n.P) (hlp : mvcc.leaseParams n.P) (hcm : n.cm = true) :
     let M := ((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN
     let π' := futPhys π n.γB
     let q := (1 : Qp).half.half
@@ -108,7 +107,6 @@ theorem wp_ci_installOpened
         lsOwn π' ∗ srvLatePub lw γr E ∗ lastWriteHalf π'.q π'.m0.1 ∗
         (SnapshotRow.guarded p hSnap).be srv E lw ∗ ghostVar p (1 : Qp).half ρ0 ∗
         srvWTPool E γp ∗ mvccWReg n.gx ∗ (□ (∀ a x, mvcc.keySized a n.P x)) ∗
-        kvInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
         opened ∗ applyThreadQ γ q s ∗
         (opened -∗ applyThreadQ γ q s -∗
           |NC={⊤ ∖ ↑ciN, M}=> srvRetired ρ0 ∗ applyThread γ s ∗ dghostVar π'.wr (DFrac.own 1) false ∗
@@ -129,13 +127,15 @@ theorem wp_ci_installOpened
         (∃ (A : List EntryModel) (u : Bool) (g : GName), srvRLogLb γr.raft A ∗
           ⌜uint.nat (metaIdx D) = A.length ∧ imageStOk (kvModel γr.kv A) (crevOf γr.kv A) ∧
             claimOfP n.P D = kvClaim γr.kv A⌝ ∗ mvccImage D (kvModel γr.kv A) (crevOf γr.kv A) u ∗
-          mvccStorageForPre n (Pk n.γB) (kvModel γr.kv A) (crevOf γr.kv A) u D ∗
+          (rbProtected n.γB mvcc.leaseName ∗ apply.bkRT n ∗ apply.bkRT n ={⊤}=∗
+            mvcc.prStamp n.gx (Pr n.γB) ∗ mvccStorageForPre n (Pk n.γB) (kvModel γr.kv A) (crevOf γr.kv A) u D ∗
+            apply.bkRT n ∗ apply.bkRT n) ∗
           incomingState incomingN g (incomingShares γ π n D E.γs γr A lw s')
             (incomingPermission E.γ n ρ) ∗ ghostVar g (1 : Qp).half IncomingPhase.installed) -∗ Φ #()) -∗
       WP (App (Val (ci @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty @!! go!"SetBackend"))
         (Val #be)) {{ Φ }} := by
   intro M π' q Lk G W Pr Hk Pk K J opened be
-  iintro %Φ ⟨#Hpkg,#Hci,#Hi,#Hend,Hown,Hrt,Hnew,Hls,#Hpub,Hin,Hbo,Hp,#HWP,HwReg,#Hsz,#Hkv,#Hlog,
+  iintro %Φ ⟨#Hpkg,#Hci,#Hi,#Hend,Hown,Hrt,Hnew,Hls,#Hpub,Hin,Hbo,Hp,#HWP,HwReg,#Hsz,
     Ho,Hst,Hinstall⟩ HΦ
   imod incomingPool hT ⊤ G n.γB n.P W Pk Pkh (fun a => iprop(K a ∗ J a)) n.be D (some i) Pr Hk
     $$ Hnew with ⟨⟨HK,HJ⟩,Htok,Hrx,Hok,#Hpool,#Hhv,Hrelease,Hh,Hrb,Hra,Hv,Hstock,Hdl,Hfk,Hsr⟩
@@ -143,7 +143,7 @@ theorem wp_ci_installOpened
   · iintro !> %S; itrivial
   icases Hrelease $$ Hall with ⟨#HBS,#Hsc⟩
   ihave #HB := isBackendS_isBackend _ _ _ _ _ _ _ (Pr n.γB) $$ HBS
-  icases etcdStorage_openM.reserve_pre n (Pk n.γB) D (Pr n.γB) hP hlp hcm $$ [$Hv $Hfk]
+  icases etcdStorage_openM.reserve_preForStamped n (Pk n.γB) D (Pr n.γB) hP hlp hcm $$ [$Hv $Hfk]
     with ⟨Hw,Hopen⟩
   iunfold mvcc.preNewImageWit at Hw
   icases Hw with ⟨Hv,Hd,Hf⟩
@@ -173,12 +173,10 @@ theorem wp_ci_installOpened
   icases toks_take n.γB.wb _ 1 (by unfold wbInit; omega) $$ Hwb with ⟨Hwb,Hw2⟩
   imod srvWTStock_alloc γp.cnt n (wbInit - 6 - 1 - 1) (by unfold wbInit; omega) ⊤ $$ Hwb with #Hs
   ihave #Hsup := wbSupply_of_stock E γp n $$ [$HWP $Hs]
-  ihave #HU := srvPrI_rbUpdAll_noGrant γr k0 π.ls hpre hlg $$ [$Hkv $Hlog]
-  imod Hopen $$ %(kvModel γr.kv A) %(crevOf γr.kv A) %u [Hstock Hdl Hsr HwReg Hw1 Hw2 Hos]
-    with ⟨Hfor,Hrt1,Hrt2⟩
-  · rw [etcdStorage_rest]
-    iframe Hsz Hmv HB Hpool Hstock Hdl Hsr HwReg HU Hsup Hos
-    iunfold wbTok; iframe Hw1 Hw2
+  -- Allow the lease claim reader to run before Recover returns the new
+  -- lease bucket. Registration consumes that bucket's protection witness.
+  iunfold rdStock at Hstock
+  icases (rdStock_split2 (rdTok (GF := GF) n.γB n.P n.be)).1 $$ Hstock with ⟨Hstock,Hrt1,Hrt2⟩
   ihave Hra1 : apply.bkRT (GF := GF) n $$ [Hrt1 Hoa]
   · iunfold apply.bkRT; iframe Hrt1 Hoa
   ihave Hra2 : apply.bkRT (GF := GF) n $$ [Hrt2 Hom]
@@ -187,8 +185,27 @@ theorem wp_ci_installOpened
   iapply HΦ
   iframe Hcur Hreg Hown Hrt Htk HR Hpin Hsh Hq Hback Hout Hclaim Hmeta HBS Hsc Htok Hok Hhv
     Hh Hrb Hra Hpl Hoh Hob Hra1 Hra2 Hs Hsix
-  iexists A,u,g; iframe HA Hmv Hfor Hg
+  iexists A,u,g; iframe HA Hmv Hg
   isplitr; · ipureintro; exact himg
+  isplitr [Hstate]
+  · iintro ⟨#Hprot,Hra1,Hra2⟩
+    iunfold apply.bkRT at Hra1 Hra2
+    icases Hra1 with ⟨Hrt1,Hoa⟩
+    icases Hra2 with ⟨Hrt2,Hom⟩
+    ihave Hstock : rdStock (GF := GF) n.γB n.P n.be $$ [Hstock Hrt1 Hrt2]
+    · iunfold rdStock
+      iapply (rdStock_split2 (rdTok (GF := GF) n.γB n.P n.be)).2
+      iframe Hstock Hrt1 Hrt2
+    ihave #HU := mvcc.rbProtected_for n.γB (Pr n.γB) $$ Hprot
+    imod Hopen $$ %(kvModel γr.kv A) %(crevOf γr.kv A) %u [Hstock Hdl Hsr HwReg Hw1 Hw2 Hos]
+      with ⟨#Hstamp,Hfor,Hrt1,Hrt2⟩
+    · rw [etcdStorage_rest]
+      iframe Hsz Hmv HB Hpool Hstock Hdl Hsr HwReg HU Hsup Hos
+      iunfold wbTok; iframe Hw1 Hw2
+    imodintro
+    iframe Hstamp Hfor
+    iunfold apply.bkRT
+    iframe Hrt1 Hrt2 Hoa Hom
   iExactEq Hstate; rfl
 
 end Perennial.EtcdGrove.etcd_dist.Skel

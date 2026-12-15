@@ -50,6 +50,7 @@ the lessor's by their contracts), from which `outcomeErrIs` (`UberLemmas.lean`) 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Contracts
+public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseDomain
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClaimNum
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Write
@@ -936,6 +937,10 @@ structure AEnv (GF : BundledGFunctors) where
   `T` (the rest buckets' half of `γlt`, `ltHalf`), what `ApplyLeasePrimary` promotes with (the server's `srvLPEv`:
   the claim's spend, the committed prefix through it, the live set within its lease table); `True` by default -/
   LPEv : w64 → w64 → List w64 → IProp GF := fun _ _ _ => iprop(True)
+  /-- A restartable lessor can retain a member's claim across a crash.
+  The caller supplies the action for its backend and its actual postcondition. -/
+  lpRow : Option (w64 → GName → Nat → IProp GF) := none
+  lpForce : w64 → w64 → mvcc.KBReal → IProp GF → IProp GF := fun _ _ _ _ => iprop(True)
   /-- (#90 S8c, 5e text 3, ledger pg68/pg70) the evidence an applied grant of `id` carries at the apply thread's claim
   `ε` (`grantEv`, `grantPre`), which `leLend`'s primary arm turns into the lessor's grant payload (the server's
   `srvGrantEv`); `True` by default -/
@@ -948,6 +953,20 @@ structure AEnv (GF : BundledGFunctors) where
   member's `minLeaseTTL`, `lease.minTTLCfg`), at which an applied grant's record TTL is `lease.grantTTL mt` of its
   request (`grantTTLMt`, `srvRestAt`'s `leaseTTLsMt`); the server's `ρ.rd.kv.lt.mt` -/
   mt : w64 := W64 2
+
+open Classical in
+/-- The ordinary lease calls operate directly on the lease bucket.
+Installed writers use separate calls with a close for the actual write. -/
+def AEnv.legacyRO {GF : BundledGFunctors} (E : AEnv GF) : RestM → IProp GF :=
+  if E.PrB = (fun _ _ => iprop(True)) then E.RO else fun _ => iprop(False)
+
+theorem AEnv.legacyRO_eq {GF : BundledGFunctors} (E : AEnv GF)
+    (h : E.PrB = (fun _ _ => iprop(True))) : E.legacyRO = E.RO := by
+  unfold AEnv.legacyRO; rw [if_pos h]
+
+theorem AEnv.legacyRO_installed {GF : BundledGFunctors} (E : AEnv GF)
+    (h : E.PrB ≠ (fun _ _ => iprop(True))) : E.legacyRO = fun _ => iprop(False) := by
+  unfold AEnv.legacyRO; rw [if_neg h]
 
 /-- **The apply thread's ghost channel through a write's commit** (d6 a5 P1, round (B) B1, 2026-12-08; ledger "d6 a5
 P1 (envAus argument)"): what the end builder of `envAus` takes from the commit's caller (`I x`) and gives back after
@@ -1382,10 +1401,58 @@ def winTgt (w : Option lease.LWin) (rq : IRRModel) (log : mvcc.Log) (L : List w6
 theorem winTgt_none (rq : IRRModel) (log : mvcc.Log) (L : List w64) : winTgt none rq log L := by
   intro s T h; cases h
 
+/-- A non-journaled server owns the raw update right. The ordinary
+applier also requires it whenever the batch predicate is trivial. -/
+def rawDomain (E : AEnv GF) : Prop :=
+  E.lpRow = none ∨ E.PrB = fun _ _ => iprop(True)
+
+def domainGate (E : AEnv GF) : IProp GF :=
+  iprop(⌜rawDomain E⌝ -∗ lease.domainOwn (mvccLeases E.γ))
+
+def liveHalf (E : AEnv GF) (L : List w64) : IProp GF :=
+  iprop(ltHalf E L ∗ domainGate E)
+
+open Iris.ProofMode in
+theorem liveHalf_raw (E : AEnv GF) (L : List w64) :
+    ltHalf E L ∗ lease.leaseRevokers (mvccLeases E.γ) L ⊢
+      liveHalf E L ∗ lease.leaseHandles (mvccLeases E.γ) L := by
+  unfold liveHalf lease.leaseRevokers domainGate
+  iintro ⟨Hl,Hh,Hd⟩; iframe Hl Hh; iintro -; iexact Hd
+
+open Iris.ProofMode in
+theorem domainGate_empty (E : AEnv GF) (h : ¬ rawDomain E) :
+    ⊢ domainGate E := by
+  unfold domainGate; iintro %hr; contradiction
+
+/-- The backend chooses the result of the physical write and joins
+it with the result of the atomic domain change on success. -/
+def domainPlan (E : AEnv GF) (ok : Prop) (L : List w64)
+    (Close : IProp GF → IProp GF) (Post : IProp GF) : IProp GF :=
+  iprop(domainGate E -∗ ∃ (D : Option (IProp GF)) (X : IProp GF),
+    ⌜D = none ∨ E.PrB ≠ fun _ _ => iprop(True)⌝ ∗
+    lease.domainPre D (mvccLeases E.γ) L ok ∗ (⌜ok⌝ -∗ Close X) ∗
+    (lease.domainPost D (mvccLeases E.γ) -∗ domainGate E ∗ (X -∗ Post)))
+
+open Iris.ProofMode in
+theorem domainPlan_raw (E : AEnv GF) (ok : Prop) (L : List w64)
+    (Close : IProp GF → IProp GF) (Post : IProp GF) (h : rawDomain E) :
+    (⌜ok⌝ -∗ Close Post) ⊢ domainPlan E ok L Close Post := by
+  unfold domainPlan domainGate
+  iintro H Hg
+  ihave Hd := Hg $$ %h
+  iexists none,Post
+  simp only [lease.domainPost,Option.getD_none,lease.domainPre]
+  iframe Hd H
+  isplitr
+  · ipureintro; exact .inl trivial
+  iintro Hd; isplitl [Hd]
+  · iintro -; iexact Hd
+  iintro H; iexact H
+
 /-- **`leasesLive` at the live set `T`** (auth-lease S3a2, Draft §1): the lease owner's resource at `T`, every
 lease of `s` in `T`, the apply thread's half of `T` (`leasesLive_iff_at`). -/
 def leasesLiveAt (E : AEnv GF) (s : List EtcdKv) (T : List w64) : IProp GF :=
-  iprop(txn.leasesKnown T s ∗ lease.lessorUserW (mvccLeases E.γ) T (mvcc.leaseItemsOf s) E.win ∗ ltHalf E T ∗
+  iprop(txn.leasesKnown T s ∗ lease.lessorUserW (mvccLeases E.γ) T (mvcc.leaseItemsOf s) E.win ∗ liveHalf E T ∗
     E.Wt E.win)
 
 /-- **The live leases of the state `s`** (2026-10-13, unit 8 of the backend): the lease owner's
@@ -1395,7 +1462,7 @@ lessor's `itemMap` and the leases' item sets); (the lease-grant stage, 2.0) the 
 of the live set (`ltHalf`). Strict M1: at the store's lessor names `mvccLeases E.γ`. -/
 def leasesLive (E : AEnv GF) (s : List EtcdKv) : IProp GF :=
   iprop(∃ L : List w64, txn.leasesKnown L s ∗ lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf s) E.win ∗
-    ltHalf E L ∗ E.Wt E.win)
+    liveHalf E L ∗ E.Wt E.win)
 
 open Iris.ProofMode in
 /-- (S5 step 5b of the promise ghost, ledger 2026-12-10 pg16) The owner's half of the live set, lent out of
@@ -1435,6 +1502,8 @@ theorem leasesLive_liveList_lt (E : AEnv GF) (s : List EtcdKv) (T : List w64) :
       icombine H1 H2 gives %Hv
       iframe H1 H2
       ipureintro; exact fun _ => Hv.2
+  iunfold liveHalf at Hlt
+  icases Hlt with ⟨Hlt, Hg⟩
   ihave ⟨%Heq, Hlt, HT⟩ := hag $$ [$Hlt $HT]
   isplitr
   · ipureintro; exact Heq
@@ -1443,7 +1512,7 @@ theorem leasesLive_liveList_lt (E : AEnv GF) (s : List EtcdKv) (T : List w64) :
   iframe HT
   iintro Hf
   iexists L
-  iframe
+  iunfold liveHalf; iframe
 
 open Iris.ProofMode in
 /-- `leasesLive` is `leasesLiveAt` at some live set. -/
@@ -1522,7 +1591,7 @@ def kvOwn (E : AEnv GF) (log : mvcc.Log) : IProp GF :=
 def kvOwnAt (E : AEnv GF) (log : mvcc.Log) (L : List w64) : IProp GF :=
   iprop((∃ c : Int, wStQ E.γs E.stq log c) ∗ kvBk E ∗
     (txn.leasesKnown L (mvcc.stateAfter log) ∗
-      lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win ∗ ltHalf E L ∗
+      lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win ∗ liveHalf E L ∗
       E.Wt E.win) ∗
     E.RD)
 
@@ -1570,7 +1639,7 @@ open Iris.ProofMode in
 of the live set `T` (`ltHalf E T`) agrees with `kvOwnAt`'s; both given back. -/
 theorem kvOwnAt_ltHalf (E : AEnv GF) (log : mvcc.Log) (L T : List w64) :
     kvOwnAt E log L ∗ ltHalf E T ⊢ ⌜E.lg = true → L = T⌝ ∗ kvOwnAt E log L ∗ ltHalf E T := by
-  unfold kvOwnAt ltHalf
+  unfold kvOwnAt liveHalf ltHalf
   cases h : E.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro ⟨H, -⟩
@@ -1579,9 +1648,9 @@ theorem kvOwnAt_ltHalf (E : AEnv GF) (log : mvcc.Log) (L T : List w64) :
     iframe H
     try itrivial
   · simp only [↓reduceIte]
-    iintro ⟨⟨Hw, Hbk, ⟨Hk, Hu, Hlt, Hwt⟩, Hrd⟩, HT⟩
+    iintro ⟨⟨Hw, Hbk, ⟨Hk, Hu, ⟨Hlt,Hg⟩, Hwt⟩, Hrd⟩, HT⟩
     icombine Hlt HT gives %H
-    iframe Hw Hbk Hk Hu Hlt Hwt Hrd HT
+    iframe Hw Hbk Hk Hu Hlt Hg Hwt Hrd HT
     ipureintro; intro _; exact H.2
 
 /-- `kvOwn` at a rejection above the backend: lease-exact at its live set. -/
@@ -2592,7 +2661,7 @@ def kvOwnPreO (cc v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRR
 /-- I-L. (D67 lead 24, codex-1 7684378427) **Which close a write brings**: the installed writer's only for a cluster
 save, and the ordinary one for a cluster save with `v3` only where `E.PrB` is trivial. -/
 def ccOk (cc v3 : Bool) (E : AEnv GF) (rq : IRRModel) : Prop :=
-  (cc = true → clusterRq rq) ∧ (v3 = true → cc = false → clusterRq rq → E.PrB = fun _ _ => iprop(True))
+  (cc = true → clusterRq rq) ∧ (v3 = true → cc = false → (clusterRq rq ∨ dispatchKind rq = .leaseRevoke) → E.PrB = fun _ _ => iprop(True))
 
 /-- The postcondition of a KV method on `rq`: an outcome of the chain, its answer `R`, the log
 it commits, and the request's class for the principal `info` (A3, `chainClass`) and its lease class
@@ -2668,7 +2737,7 @@ range deleter held (`rdHeld`), the revocable lessor, the rest at `rs`; (the leas
 that granted none, `E.lg = false`.) -/
 def revokeRes (E : AEnv GF) (T : List w64) (rs : RestM) : IProp GF :=
   iprop(rdHeld E ∗ lease.lessorRevocable (mvccLeases E.γ) ∗ ltHalf E T ∗ E.RO rs ∗
-    ⌜E.lm = .revocable⌝)
+    ⌜E.lm = .revocable ∧ E.PrB = (fun _ _ => iprop(True))⌝)
 
 /-- **What `dispatch` holds for a revocation** (the lease-expiry plan's X7, 2026-11-04): the
 lessor's range deleter (`rdHeld`, the apply thread's) and its mode revocable, for a request
@@ -2705,27 +2774,38 @@ theorem lpWT_primary (E : AEnv GF) (rq : IRRModel) (cl : w64) (v3 : Bool) (h : d
 request dispatched as a lease-primary claim with `v3`, the environment's evidence `E.LPEv` for the claim `cl + 1` of
 its member at the live set `T`; nothing otherwise (as `lpWT`). Consumed: `dispatch` hands it to `lpOk`'s
 `ApplyLeasePrimary`. -/
-def lpEv (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool) : IProp GF :=
+def lpEv (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool) (Post : IProp GF) : IProp GF :=
   if dispatchKind rq = .leasePrimary ∧ v3 = true then
-    iprop(∀ member : w64, ⌜rq.leasePrimary = some member⌝ -∗ E.LPEv member (cl + W64 1) T)
+    iprop(∀ member : w64, ⌜rq.leasePrimary = some member⌝ -∗ E.LPEv member (cl + W64 1) T ∗
+      ∀ B : mvcc.KBReal, E.BkTie B -∗ E.BkTie B ∗ E.lpForce member (cl + W64 1) B Post)
   else iprop(True)
 
-theorem lpEv_nonPrimary (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool)
-    (h : dispatchKind rq ≠ .leasePrimary) : lpEv (GF := GF) E rq cl T v3 = iprop(True) := by
+theorem lpEv_nonPrimary {Post : IProp GF} (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool)
+    (h : dispatchKind rq ≠ .leasePrimary) : lpEv (GF := GF) E rq cl T v3 Post = iprop(True) := by
   unfold lpEv; rw [if_neg (fun h' => h h'.1)]
 
-theorem lpEv_v2 (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) :
-    lpEv (GF := GF) E rq cl T false = iprop(True) := by
+theorem lpEv_v2 {Post : IProp GF} (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) :
+    lpEv (GF := GF) E rq cl T false Post = iprop(True) := by
   unfold lpEv; rw [if_neg (fun h' => Bool.false_ne_true h'.2)]
 
-/-- (#90 S8c, 5e text 3, ledger pg70 reading 1) **A grant's evidence**: for a request dispatched as a grant with `v3`,
-the environment's evidence of the grant `g` at the claim `cl` (`E.GrantEv`) and of its request TTL (`E.GrantTtlEv`), at
-a grant that succeeds at the live set `T` (`grantIdsOk`); nothing otherwise (as `lpEv`). Consumed: `dispatch` hands it
-to `grantPre`. -/
+/-- The grant's evidence at the claim and requested TTL. The ordinary
+and crash writers both consume this only at a successful grant. -/
+def grantPayload (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) : IProp GF :=
+  iprop(∀ g : LeaseGrantModel, ⌜rq.leaseGrant = some g⌝ -∗ ⌜grantIdsOk T g.id g.ttl⌝ -∗
+    E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl)
+
+/-- The ordinary grant caller supplies its actual tied backend. This
+avoids requiring the installed crash writer to authorize arbitrary writes. -/
+def grantBackendAt (E : AEnv GF) : IProp GF :=
+  iprop(⌜E.PrB = (fun _ _ => iprop(True))⌝ ∗
+    □ ∀ B : mvcc.KBReal, E.BkTie B -∗ E.BkTie B ∗ grantBackend B (E.Pk B))
+
+instance grantBackendAt_persistent (E : AEnv GF) : Persistent (grantBackendAt E) := by
+  unfold grantBackendAt; infer_instance
+
 def grantEv (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool) : IProp GF :=
   if dispatchKind rq = .leaseGrant ∧ v3 = true then
-    iprop(∀ g : LeaseGrantModel, ⌜rq.leaseGrant = some g⌝ -∗ ⌜grantIdsOk T g.id g.ttl⌝ -∗
-      E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl)
+    iprop(grantBackendAt E ∗ grantPayload E rq cl T)
   else iprop(True)
 
 theorem grantEv_nonGrant (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) (v3 : Bool)
@@ -3085,7 +3165,7 @@ def grantPre (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd
     lease.leaseGranted (mvccLeases E.γ) g.id ∗ ltHalf E T ∗
     E.RO rs ∗ mPreW E c a info log Pre Q Post bkRd ∗ ciSplit E Pre ∗
     lease.leaseEver (mvccLeases E.γ) U ∗ (lease.lessorModeIs (mvccLeases E.γ) true ∨ ⌜g.id ∉ U⌝) ∗ E.LE cl ∗
-    -- (#90 S8c, 5e text 3, ledger pg70 reading 1) the grant's evidence at the claim (`grantEv`'s)
+    grantBackendAt E ∗
     (⌜grantIdsOk T g.id g.ttl⌝ -∗ E.GrantEv g.id (uint.nat cl) ∗ E.GrantTtlEv g.id g.ttl))
 
 /-- **The grant triple's postcondition** (2.11) at the outcome `o`: the chain's step
@@ -3260,7 +3340,7 @@ components with their contracts at the batch lock `E.Pk B` of the current backen
 `E.BkTie`) and the hook `E.f`; (lease stage B, ruling 1 (b), 2026-12-08) and `E.LE`'s lending (`leLend`). -/
 def backendOptsOk (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) : IProp GF :=
   iprop(zapLoggerOk opts.Logger' ∗ isApplyKV opts.KV' E.γ ∗ ⌜opts.KV' = E.kv⌝ ∗ envAus E Ch ∗
-    isApplyLessor opts.Lessor' E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW ∗
+    isApplyLessor opts.Lessor' E.γ E.mt E.Pk E.f E.BkTie E.legacyRO E.RW ∗
     isAuthStore opts.AuthStore' E.Pk E.f E.BkTie E.RD E.authMode E.RW ∗
     isAlarmStore opts.AlarmStore' E.Pk E.f E.BkTie E.RW ∗
     isCluster opts.Cluster' E.Pk E.f E.BkTie E.RO E.RW E.PrB ∗
@@ -3321,8 +3401,8 @@ def authIs (E : AEnv GF) (p : Loc) (inner : GoInterface) : IProp GF :=
     (∃ st : GoInterface, structFieldRef authApplierV3 go!"as" p ↦□ st ∗
       isAuthStore st E.Pk E.f E.BkTie E.RD E.authMode E.RW) ∗
     (∃ le : GoInterface, structFieldRef authApplierV3 go!"lessor" p ↦□ le ∗
-      isApplyLessor le E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW) ∗
-    (∃ γm, sync.isMutex γm (structFieldRef authApplierV3 go!"mu" p) (authInfoIdle p)))
+      isApplyLessor le E.γ E.mt E.Pk E.f E.BkTie E.legacyRO E.RW) ∗
+    sync.isMutex (structFieldRef authApplierV3 go!"mu" p) (authInfoIdle p))
 
 instance authIs_persistent (E : AEnv GF) (p : Loc) (inner : GoInterface) :
     Persistent (authIs E p inner) := by
@@ -3337,7 +3417,8 @@ def baseShape (opts : ApplierOptions) (a : GoInterface) : IProp GF :=
       (interface.mkOk (go.GoType.PointerType quotaApplierV3.ty) #pq : GoInterface) ∗
     structFieldRef quotaApplierV3 go!"applierV3" pq ↦□
       (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #pb : GoInterface) ∗
-    structFieldRef applierV3backend go!"options" pb ↦□ opts)
+    structFieldRef applierV3backend go!"options" pb ↦□ opts ∗
+    quotaIs pq (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #pb))
 
 instance baseShape_persistent (opts : ApplierOptions) (a : GoInterface) :
     Persistent (baseShape (GF := GF) opts a) := by

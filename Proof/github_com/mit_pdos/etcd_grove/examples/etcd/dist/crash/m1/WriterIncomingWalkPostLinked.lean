@@ -57,6 +57,7 @@ def incomingWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) 
       opts'.QuotaBackendBytesCfg' = quota ∧ opts'.WarningApplyDuration' = wad ∧
       opts'.RaftStatus' = interface.mkOk EtcdServer.ty.PointerType #s ∧
       opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s⌝ ∗
+    mvcc.prStamp d'.gx (srvPrI γr k0 π0.ls) ∗
     -- Preserve the held writer and its certificate through the stop and freeze paths.
     backend.isBackendS d'.γB d'.P (mvcc.api.mvccW d'.gx) (incomingPk γ π0 d.P TMn d'.γB)
       (incomingHeld T γ π0 d.P ρ.lw Ir Q d'.γB) iprop(True) d'.be
@@ -80,13 +81,14 @@ def incomingWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) 
     SnapshotRow.timerOwn p E.γ d' q ∗ S.Tk d'.γB isN J' sv.Metadata'.Index' ∗
     authBeOn ast d'.be ∗ clusterBeOnU cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) ∗
     lease.lessorBeOn lp d'.be ∗ lease.leaseOwn (mvccLeases E.γ) Lr (mvcc.leaseItemsOf (mvcc.stateAfter log)) ∗
-    lease.lessorRdOf (mvccLeases E.γ) ∗ lease.leaseRevokers (mvccLeases E.γ) Lr ∗
+    lease.lessorRdOf (mvccLeases E.γ) ∗ lease.leaseHandles (mvccLeases E.γ) Lr ∗
+    apply.domainGate E ∗ srvTag E γr A' ∗
     apply.ltHalf E Lr ∗ apply.ltHalf E Lr ∗ apply.everOwn E (U ++ recs.map (·.1)) ∗
     □ ([∗list] x ∈ recs, lease.leaseReqIs (mvccLeases E.γ) x.1 (reqOf x.1)) ∗
     (∃ rd : GoFunc, lease.rdOwn (mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     apply.envAus E (C (snapγ γ π0 d'.γB)) ∗ apply.bkRT d' ∗
     backend.rbOwnIn d'.γB membership.clusterBkts (r.insert go!"alarm" ∅) ∗
-    backend.rbPart d'.γB (restSet E.authMode) (r.insert go!"alarm" ∅) ∗
+    srvRestPart true E.authMode d'.γB (r.insert go!"alarm" ∅) ∗
     membership.clusterMem cl memI ∗ backend.bOpen d'.γB (srvOpenQ E.authMode) ∗
     backend.bkRPool d'.γB d'.P d'.be ∗
     mvcc.api.mvccOpen E.γ ∗

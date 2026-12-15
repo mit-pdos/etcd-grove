@@ -19,6 +19,7 @@ are derived.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeReg
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVApplyOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthApplyRes
@@ -233,7 +234,7 @@ theorem srvRestM_floor (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : Lis
     omega
   iintro ⟨HR, #HA⟩
   iunfold srvRestM at HR
-  icases HR with ⟨HB, Hch⟩
+  icases HR with ⟨HB, Hch, Htag⟩
   iunfold apply.claimHalf at Hch
   icases Hch with ⟨Hq, Hck, Hok, Hle⟩
   iframe Hq
@@ -241,7 +242,7 @@ theorem srvRestM_floor (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : Lis
   · iapply claimFloor_of_log γr i (srvClaimM γr A) A hi hs (by unfold srvClaimM; exact Int.le_refl _) $$ HA
   iintro Hq
   iunfold srvRestM
-  iframe HB
+  iframe HB Htag
   iunfold apply.claimHalf
   iframe Hq Hck Hok Hle
 
@@ -269,6 +270,28 @@ instance srvAtomicsM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) 
   unfold srvAtomicsM; infer_instance
 
 
+/-- The lessor tied to the apply thread's current backend. The lease bucket
+and the lessor address belong to the same server generation. -/
+def srvLeaseSite (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  iprop(∃ (d : mvcc.KBReal) (al ast lp cl : Loc) (u : w64 → Option (List GoString)),
+    ⌜E.BkTie = srvBkTie d ∧ mvcc.leaseParams d.P ∧
+      srvRestShape E d.γB cl (srvObjsOn al ast lp cl d.be u)⌝ ∗
+    srvLessorAddr s ↦□ lease.lessorIface lp ∗
+    lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗ lease.lessorCfg lp ∗
+    lease.lF go!"minLeaseTTL" lp ↦□ E.mt ∗
+    □ (⌜E.lm ≠ .none⌝ -∗ srvRevokeReg E d))
+
+instance srvLeaseSite_persistent (s : Loc) (E : apply.AEnv GF) :
+    Persistent (srvLeaseSite (GF := GF) s E) := by
+  unfold srvLeaseSite; infer_instance
+
+theorem srvLeaseSite_revokeReg (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal)
+    (hb : E.BkTie = srvBkTie d) : srvLeaseSite s E ⊢ □ (⌜E.lm ≠ .none⌝ -∗ srvRevokeReg E d) := by
+  iunfold srvLeaseSite
+  iintro ⟨%dn, %al, %ast, %lp, %cl, %u, %hn, -, -, -, -, #Hreg⟩
+  obtain rfl := srvBkTie_inj dn d (hn.1.symm.trans hb)
+  iexact Hreg
+
 /-- **The apply thread's view of the server in the mode `on`** (`isServer` at `false`): the
 fields with the wait in the mode (`srvFieldsAtM`) and the atomics in the mode (`srvAtomicsM`). -/
 def isServerM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
@@ -288,7 +311,7 @@ def isServerM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     -- (the backend-auth-split stage, 2026-11-02) `isServer`'s thread bound
     ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
     -- (no-mode N3 m5a) every server runs the auth applier (`NewServer.spec`'s `E.authMode = .on γa`)
-    ⌜E.authMode.isOn = true⌝)
+    ⌜E.authMode.isOn = true⌝ ∗ srvLeaseSite s E)
 
 instance isServerM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Pf : backend.Data → IProp GF)
@@ -311,7 +334,7 @@ theorem isServerM_isOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     isServerM (GF := GF) s γ ci TM E ρ γr (Lk := Lk) (PrW := PrW) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ⊢ ⌜E.authMode.isOn = true⌝ := by
   iintro #H
   iunfold isServerM at H
-  icases H with ⟨-, -, -, -, -, -, -, -, %h⟩
+  icases H with ⟨-, -, -, -, -, -, -, -, %h, -⟩
   ipureintro; exact h
 
 /-- (no-mode N3 m5a) **No server runs with auth off**: an `isServerM` at a mode-off environment is

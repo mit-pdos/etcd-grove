@@ -212,7 +212,13 @@ theorem walLbF_freeze_zero (γf : GName) (w0 : WalAbs) (hw0 : ¬ Skel.Model.walS
     · ihave %he := walBootPin_agree γf w1 w0 $$ Hb1 Hbp
       subst he
       exact (hw0 hs).elim
-    · iapply Hnn $$ Hn
+    · icases Hn with (Hn | ⟨%κ, #Hp, #Hlb⟩)
+      · iapply Hnn $$ Hn
+      ihave %he := walPinF_agree γf (0, γc) κ $$ Hpin Hp
+      subst κ
+      ihave %hle := rnCommitFrozen_lb γc 0 1 $$ Hfr []
+      · iExactEq Hlb; rfl
+      exfalso; omega
 
 /-- Corollary: the boxed `WLb` wand needed by `dataStoreB`'s crash cores holds for **any** WAL `w` once `walPinPend γf`
 is frozen at `0`, beside the refuted floor witness (WAL lead 88). -/

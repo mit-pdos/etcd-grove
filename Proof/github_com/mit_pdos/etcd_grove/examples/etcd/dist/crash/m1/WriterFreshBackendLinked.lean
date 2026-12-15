@@ -200,9 +200,9 @@ def freshStorageReserve (bk : mvcc.KBReal) (Pk : IProp GF) (D : Data)
   iprop(∀ (L : mvcc.Log) (c : Int) (u : Bool), □ (∀ γ b', mvcc.keySized γ bk.P b') ∗ mvccImage D L c u ∗
     backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ rdPool bk.γB bk.P bk.be ∗
     rdStock bk.γB bk.P bk.be ∗ dlInit bk.γB ∗ srSlot bk.be ∗
-    mvccWReg bk.gx ∗ mvcc.rbUpdAll Pr ∗ wbTok bk.γB ∗ wbTok bk.γB ∗
+    mvccWReg bk.gx ∗ mvcc.rbUpdAllFor bk.γB Pr ∗ wbTok bk.γB ∗ wbTok bk.γB ∗
     □ (⧗ 1 ={⊤}=∗ wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
-    mvccStorageForPre bk Pk L c u D ∗ rdTok bk.γB bk.P bk.be ∗ rdTok bk.γB bk.P bk.be)
+    mvcc.prStamp bk.gx Pr ∗ mvccStorageForPre bk Pk L c u D ∗ rdTok bk.γB bk.P bk.be ∗ rdTok bk.γB bk.P bk.be)
 
 /-- The observer reads only the physical names and parameters. Turning on
 compaction for New leaves the previously allocated phase invariant intact. -/
@@ -238,7 +238,7 @@ theorem freshPhase_install (γr : ReadNames) (π : ApplyPhys) (γB : BNames) (gx
   obtain ⟨hbr, _, _, _, _, hlp, _⟩ := bootKB_P γB b gx lim h0 h1
   iintro ⟨Hticket,Hun,Hv,Hfk⟩
   icases fkCl_hvV_keep γB (bootP lim) D $$ Hfk with ⟨Hfk,#Hhv⟩
-  icases etcdStorage_openM.reserve_pre d Pk D Pr hbr hlp rfl $$ [Hv Hfk] with ⟨Hw,Hopen⟩
+  icases etcdStorage_openM.reserve_preForStamped d Pk D Pr hbr hlp rfl $$ [Hv Hfk] with ⟨Hw,Hopen⟩
   · isplitl [Hv]; · iExactEq Hv; rfl
     iExactEq Hfk; rfl
   iunfold freshPhaseTicket at Hticket

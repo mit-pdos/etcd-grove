@@ -258,13 +258,31 @@ def opGrantT (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option Go
     writeGrantG ρ.kv (hdrBoundT T E.authMode tok) (irrLeaseRevoke id) L₀
   | _, _ => fun _ => iprop(True)
 
+/-- **A write's grant at a binding `Gb`** (`opGrantT`'s at any binding; #92 7730059901). -/
+def opGrantG (γk : KVNames) (Gb : apply.HeaderModel → IProp GF) :
+    KVOp → List EntryModel → KVState → IProp GF
+  | .put o, L₀ => writeGrantG γk Gb (irrPut o) L₀
+  | .deleteRange o, L₀ => writeGrantG γk Gb (irrDeleteRange o) L₀
+  | .txn t, L₀ => fun σ => iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
+      writeGrantG γk Gb (irrTxn tw) L₀ σ)
+  | .leaseGrant id ttl, L₀ => writeGrantG γk Gb (irrLeaseGrant id ttl) L₀
+  | .leaseRevoke id, L₀ => writeGrantG γk Gb (irrLeaseRevoke id) L₀
+  | _, _ => fun _ => iprop(True)
+
+theorem opGrantT_eq (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString) (op : KVOp) :
+    opGrantT (GF := GF) T E ρ tok op = opGrantG ρ.kv (hdrBoundT T E.authMode tok) op := by
+  cases op <;> rfl
+
 /-- **A write's update with auth on, at the token `tok`** (the auth-mode merge's 5a, 2026-10-29):
 fired at most once, at a lower bound `L₀` of the requested log the caller holds (`srvReqLogLb`),
-told the write's grant (`opGrantT`) when it fires. -/
+told the write's grant (`opGrantG`) when it fires, at a binding `G` the header's binding to the token
+(`hdrBoundT`) converts to (`grantConv`, #92 7730059901: an auth-on bridge's view binding; `G := hdrBoundT …`,
+`kvOpAuOn_intro`, is today's form). -/
 def kvOpAuOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString) (op : KVOp)
     (Q : KVState → IProp GF) : IProp GF :=
-  iprop(∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
-    kvAu1G ρ.kv (kvOpStep op) (opGrantT T E ρ tok op L₀) Q)
+  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundT T E.authMode tok) G ∗
+    ∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
+    kvAu1G ρ.kv (kvOpStep op) (opGrantG ρ.kv G op L₀) Q)
 
 end defsHF
 
@@ -294,6 +312,9 @@ theorem kvDepOwnOn_of_dep (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     iintro H
     imod srvReqLogLb_nil (GF := GF) ρ.raft with #H0
     imodintro
+    iexists (hdrBoundT (srvTLSId s) E.authMode tok)
+    isplitr
+    · iapply grantConv_refl
     iexists []
     iframe H0
     unfold kvOpAu1
@@ -347,8 +368,9 @@ most once, at a lower bound `L₀` of the requested log the caller holds, told t
 (`opGrantT`) when it fires with auth on (`⌜on = true⌝ → …`). -/
 def kvOpAuM (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (op : KVOp) (Q : KVState → IProp GF) : IProp GF :=
-  iprop(∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
-    kvAu1G ρ.kv (kvOpStep op) (fun σ => iprop(⌜on = true⌝ → opGrantT T E ρ tok op L₀ σ)) Q)
+  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundT T E.authMode tok) G ∗
+    ∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
+    kvAu1G ρ.kv (kvOpStep op) (fun σ => iprop(⌜on = true⌝ → opGrantG ρ.kv G op L₀ σ)) Q)
 
 end defsHF
 
@@ -378,6 +400,9 @@ theorem kvDepOwnM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqName
     iintro H
     imod srvReqLogLb_nil (GF := GF) ρ.raft with #H0
     imodintro
+    iexists (hdrBoundT (srvTLSId s) E.authMode tok)
+    isplitr
+    · iapply grantConv_refl
     iexists []
     iframe H0
     unfold kvOpAu1
@@ -393,9 +418,9 @@ theorem kvDepOwnM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
   cases d with
   | op1 o Q =>
     simp only [kvDepOwn, kvDepOwnM, kvOpAuM]
-    iintro ⟨%L₀, -, Hau⟩
+    iintro ⟨%G, -, %L₀, -, Hau⟩
     have hG : kvAu1G (GF := GF) ρ.kv (kvOpStep o)
-        (fun σ => iprop(⌜false = true⌝ → opGrantT (srvTLSId s) E ρ tok o L₀ σ)) Q ⊢
+        (fun σ => iprop(⌜false = true⌝ → opGrantG ρ.kv G o L₀ σ)) Q ⊢
         kvAu1 ρ.kv (kvOpStep o) Q := by
       unfold kvAu1G kvAu1
       exact aupd_post_mono (fun _ _ => sep_mono_right (sep_emp.2.trans (sep_mono_right (by
@@ -414,11 +439,15 @@ theorem kvDepOwnM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Read
   | op1 o Q =>
     simp only [kvDepOwnM, kvDepOwnOn, kvOpAuM, kvOpAuOn]
     constructor
-    · iintro ⟨%L₀, #HL₀, Hau⟩
+    · iintro ⟨%G, #Hc, %L₀, #HL₀, Hau⟩
+      iexists G
+      iframe Hc
       iexists L₀
       iframe HL₀
       iapply (kvAu1G_mono ρ.kv _ _ _ Q (fun σ => by iintro H %_; iexact H)) $$ Hau
-    · iintro ⟨%L₀, #HL₀, Hau⟩
+    · iintro ⟨%G, #Hc, %L₀, #HL₀, Hau⟩
+      iexists G
+      iframe Hc
       iexists L₀
       iframe HL₀
       iapply (kvAu1G_mono ρ.kv _ _ _ Q (fun σ => by iintro H; iapply H; ipureintro; first | rfl | trivial)) $$ Hau
@@ -540,8 +569,11 @@ theorem putPermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
     iintro H
     ihave H := (kvDepOwnM_true s E ρ γr tok _).1 $$ H
     simp only [putPermitM]
-    iapply putPermitOn_mono ρ.raft ρ.kv (hdrBoundT (srvTLSId s) E.authMode tok) Gb o _ (hGb rfl)
-    simp only [kvDepOwnOn, kvOpAuOn, opDepQ, opGrantT]
+    simp only [kvDepOwnOn, kvOpAuOn, opDepQ, opGrantG]
+    icases H with ⟨%G, #Hc, H⟩
+    iexists G
+    isplitr
+    · iapply grantConv_pre Gb (hdrBoundT (srvTLSId s) E.authMode tok) G (hGb rfl) $$ Hc
     iunfold putPermitOn
     isplitr
     · ipureintro; exact hl.imp id (fun h => h.2)
@@ -568,8 +600,11 @@ theorem deletePermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
     iintro H
     ihave H := (kvDepOwnM_true s E ρ γr tok _).1 $$ H
     simp only [deletePermitM]
-    iapply deletePermitOn_mono ρ.raft ρ.kv (hdrBoundT (srvTLSId s) E.authMode tok) Gb o _ (hGb rfl)
-    simp only [kvDepOwnOn, kvOpAuOn, opDepQ, opGrantT]
+    simp only [kvDepOwnOn, kvOpAuOn, opDepQ, opGrantG]
+    icases H with ⟨%G, #Hc, H⟩
+    iexists G
+    isplitr
+    · iapply grantConv_pre Gb (hdrBoundT (srvTLSId s) E.authMode tok) G (hGb rfl) $$ Hc
     iunfold deletePermitOn
     iexact H
 
@@ -583,21 +618,29 @@ theorem txnPermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
     (hs : txn.txnShape t ∧ txn.txnKeysNodup t) :
     kvDepOwnM on s E ρ γr tok d ⊢ txnPermitM on ρ.raft ρ.kv Gb t (opDepQ d) := by
   obtain ⟨⟨Q, rfl⟩, hp⟩ := hd
-  simp only [kvDepOwnM, kvOpAuM, opDepQ, opGrantT]
-  iintro ⟨%L₀, #HL₀, Hau⟩
-  iunfold txnPermitM
-  isplitr
-  · ipureintro; exact ⟨hp, hs⟩
-  iexists L₀
-  iframe HL₀
-  iapply (kvAu1G_mono ρ.kv _ _ _ Q (fun σ => by
-    iintro H %h
-    ihave ⟨%tw, %htw, Hg⟩ := H $$ %h
-    iexists tw
+  simp only [kvDepOwnM, kvOpAuM, opDepQ, opGrantG]
+  iintro ⟨%G, #Hc, %L₀, #HL₀, Hau⟩
+  cases on with
+  | false =>
+    unfold txnPermitM txnPermitMG
+    iexists Gb
     isplitr
-    · ipureintro; exact htw
-    iapply writeGrantG_mono ρ.kv (hdrBoundT (srvTLSId s) E.authMode tok) Gb _ L₀ σ (hGb h) $$ Hg))
-    $$ Hau
+    · iapply grantConv_refl
+    isplitr
+    · ipureintro; exact ⟨hp, hs⟩
+    iexists L₀
+    iframe HL₀
+    iapply (kvAu1G_mono ρ.kv _ _ _ Q (fun σ => by iintro - %h; cases h)) $$ Hau
+  | true =>
+    unfold txnPermitM txnPermitMG
+    iexists G
+    isplitr
+    · iapply grantConv_pre Gb (hdrBoundT (srvTLSId s) E.authMode tok) G (hGb rfl) $$ Hc
+    isplitr
+    · ipureintro; exact ⟨hp, hs⟩
+    iexists L₀
+    iframe HL₀
+    iexact Hau
 
 end defs
 
@@ -4046,11 +4089,12 @@ theorem kvOpAuOn_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (to
     (op : KVOp) (Q : KVState → IProp GF) :
     iprop(□ (T1 -∗ T2)) ∗ kvOpAuOn T2 E ρ tok op Q ⊢ kvOpAuOn T1 E ρ tok op Q := by
   unfold kvOpAuOn
-  iintro ⟨#HT, %L₀, #HL, H⟩
-  iexists L₀
-  iframe HL
-  iapply kvAu1G_mono_with _ _ _ _ _ iprop(□ (T1 -∗ T2)) (fun σ => opGrantT_mono T1 T2 E ρ tok op L₀ σ)
-  iframe HT H
+  iintro ⟨#HT, %G, #Hc, H⟩
+  iexists G
+  iframe H
+  iapply grantConv_pre_with _ (hdrBoundT T2 E.authMode tok) G iprop(□ (T1 -∗ T2))
+    (fun hm => hdrBoundT_mono T1 T2 E.authMode tok hm)
+  iframe HT Hc
 
 open Iris.ProofMode in
 /-- `kvOpAuOn_mono` in the auth mode `on`. -/
@@ -4058,17 +4102,50 @@ theorem kvOpAuM_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : Re
     (tok : Option GoString) (op : KVOp) (Q : KVState → IProp GF) :
     iprop(□ (T1 -∗ T2)) ∗ kvOpAuM on T2 E ρ tok op Q ⊢ kvOpAuM on T1 E ρ tok op Q := by
   unfold kvOpAuM
-  iintro ⟨#HT, %L₀, #HL, H⟩
-  iexists L₀
-  iframe HL
-  iapply kvAu1G_mono_with _ _ _ _ _ iprop(□ (T1 -∗ T2))
-  rotate_left
-  · iframe HT H
-  intro σ
-  iintro ⟨#HT', H'⟩ %h
-  iapply opGrantT_mono T1 T2 E ρ tok op L₀ σ
-  iframe HT'
-  iapply H' $$ %h
+  iintro ⟨#HT, %G, #Hc, H⟩
+  iexists G
+  iframe H
+  iapply grantConv_pre_with _ (hdrBoundT T2 E.authMode tok) G iprop(□ (T1 -∗ T2))
+    (fun hm => hdrBoundT_mono T1 T2 E.authMode tok hm)
+  iframe HT Hc
+
+/-- **Today's update is one** (`G := hdrBoundT …`, the identity conversion; #92 7730059901). -/
+theorem kvOpAuOn_intro (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (op : KVOp) (Q : KVState → IProp GF) :
+    (∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
+      kvAu1G ρ.kv (kvOpStep op) (opGrantT T E ρ tok op L₀) Q) ⊢ kvOpAuOn (GF := GF) T E ρ tok op Q := by
+  unfold kvOpAuOn
+  iintro H
+  iexists (hdrBoundT T E.authMode tok)
+  isplitr
+  · iapply grantConv_refl
+  rw [← opGrantT_eq]
+  iexact H
+
+theorem kvOpAuM_intro (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (op : KVOp) (Q : KVState → IProp GF) :
+    (∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
+      kvAu1G ρ.kv (kvOpStep op) (fun σ => iprop(⌜on = true⌝ → opGrantT T E ρ tok op L₀ σ)) Q) ⊢
+      kvOpAuM (GF := GF) on T E ρ tok op Q := by
+  unfold kvOpAuM
+  iintro H
+  iexists (hdrBoundT T E.authMode tok)
+  isplitr
+  · iapply grantConv_refl
+  rw [← opGrantT_eq]
+  iexact H
+
+/-- **An update under a conversion** (#92 7730059901): one at a binding `G` the token's binding
+converts to through `G'` is one at `G'`'s conversion composed. -/
+theorem kvOpAuOn_conv (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (op : KVOp) (Q : KVState → IProp GF) (G : apply.HeaderModel → IProp GF) :
+    grantConv (hdrBoundT T E.authMode tok) G ∗
+      (∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗ kvAu1G ρ.kv (kvOpStep op) (opGrantG ρ.kv G op L₀) Q) ⊢
+      kvOpAuOn (GF := GF) T E ρ tok op Q := by
+  unfold kvOpAuOn
+  iintro ⟨#Hc, H⟩
+  iexists G
+  iframe Hc H
 
 end monoT
 

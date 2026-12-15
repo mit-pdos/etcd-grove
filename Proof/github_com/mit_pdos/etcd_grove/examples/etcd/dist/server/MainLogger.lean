@@ -795,7 +795,7 @@ theorem MainLogger.wp_proof
     · isplitr
       · iexact Hzlg
       isplitr
-      · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inr Hhist⟩
+      · ipureintro; exact ⟨Hms, Hbuq, Hrf, HLv, Hcg, Or.inr ⟨Hhist, by rw [hraft]; rfl⟩⟩
       isplitl [Hup]
       · -- the auth-on branch, at the view's auth names `c.au idm`, lessor `c.ls idm` and mode `c.γk.lm = lm`
         simp only [ClusterNames.view, ↓reduceIte, hklg]

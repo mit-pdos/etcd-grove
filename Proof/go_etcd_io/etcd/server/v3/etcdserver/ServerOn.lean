@@ -133,7 +133,7 @@ def applyBuiltNAOn (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (E :
     -- merge of `lean`, 2026-11-06: `lease.rdAt` restated over the API's deleter)
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     srvAppliedOwn γr ai₀ ∗ appliedLogAt γr ai₀ x₀.log ∗ kvRun γr ai₀ c₀ [] x₀ ∗ srvRest E γr γr.raft.raft.boot.length [] ∗
-    srvApRes s γr γr.raft.raft.boot.length [] ∗ srvForceSnapAddr s ↦ f ∗ srvTokRights E (ciEff γ st₀.k))
+    srvApRes s γr γr.raft.raft.boot.length [] ∗ srvForceSnapAddr s ↦ f ∗ srvTokRights γr.raft E (ciEff γ st₀.k))
 
 /-- **`applyBuiltNA` in the auth mode `on`**: `applyBuiltNA` at `on = false` (by definition),
 `applyBuiltNAOn` at `on = true`. -/
@@ -451,7 +451,7 @@ theorem clusterWorkloadOkOn_of (ρ : ReqNames) (E : apply.AEnv GF) :
   imod Hclose $$ [HL' Hσ Hh HG] with -
   · inext; iexists L'; iframe HL' Hσ Hh Hw HG; ipureintro; exact Hok
   iunfold kvWork at Hw
-  icases Hw with ⟨%Hsh, #Hcl, -⟩
+  icases Hw with ⟨%Hsh, ⟨#Hcl, -⟩, -⟩
   obtain ⟨Hsh, Hccl, Hpk, -, Hatt⟩ := Hsh
   -- (S1b) the committed log's puts are short (`clusterWorkloadOk_of`'s)
   have HpkL : logPutsOk L := srv_entry_transfer_nv _ L L' entryPutsOk
@@ -766,7 +766,8 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     · ipureintro; exact hok
     isplitr
     · iunfold kvWork
-      iframe Hcl
+      ihave #Hlead := entryLead_conf (GF := GF) γs.raft.cl _ hconf
+      iframe Hcl Hlead
       isplitr
       · ipureintro
         exact ⟨hshape, hccl, fun m hm => entryPutsOk_conf m (by rw [hty m hm]; decide), hlk,

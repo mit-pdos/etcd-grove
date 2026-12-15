@@ -29,11 +29,12 @@ lends), and the workload admits none of their requests (`apply.rqOk`, `plainCove
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTagWriter
 public import Proof.unicode.utf8.Valid
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedTable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestModel
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.TrackedLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.IdleRead
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
@@ -881,6 +882,37 @@ def srvRestOwnH (M : auth.AuthMode) (γB : backend.BNames) (c : Loc) (H : IProp 
     (r : apply.RestM) : IProp GF :=
   iprop(srvRestOwn M γB c r ∗ H)
 
+/-- The ordinary rest resource holds one raw part for all non-cluster
+buckets. The crash writer separates out the protected lease client. -/
+def srvRestPart (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (r : backend.Data) :
+    IProp GF :=
+  if secured then iprop(backend.rbCell true γB mvcc.leaseName r ∗
+    backend.rbPart γB (fun n => restSet M n ∧ n ≠ mvcc.leaseName) r)
+  else backend.rbPart γB (restSet M) r
+
+def srvRestOwnAt (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (c : Loc)
+    (r : apply.RestM) : IProp GF :=
+  iprop(backend.rbOwnIn γB membership.clusterBkts r.bk ∗
+    srvRestPart secured M γB r.bk ∗ membership.clusterMem c r.mem ∗
+    ⌜memIdOk r.mem ∧ restPresent r.bk⌝)
+
+def srvRestOwnAtH (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (c : Loc) (H : IProp GF)
+    (r : apply.RestM) : IProp GF :=
+  iprop(srvRestOwnAt secured M γB c r ∗ H)
+
+theorem srvRestOwnAtH_false (M : auth.AuthMode) (γB : backend.BNames) (c : Loc) (H : IProp GF) :
+    srvRestOwnAtH false M γB c H = srvRestOwnH M γB c H := rfl
+
+/-- The server's rest predicate records which client owns the lease
+bucket. A backend with an ordinary writer always has the raw client. -/
+def srvRestShape (E : apply.AEnv GF) (γB : backend.BNames) (cl : Loc) (H : IProp GF) : Prop :=
+  ∃ secured : Bool, E.RO = srvRestOwnAtH secured E.authMode γB cl H ∧
+    (E.PrB = (fun _ _ => iprop(True)) → secured = false)
+
+theorem srvRestShape_raw {E : apply.AEnv GF} {γB : backend.BNames} {cl : Loc} {H : IProp GF}
+    (h : E.RO = srvRestOwnH E.authMode γB cl H) : srvRestShape E γB cl H :=
+  ⟨false, h, fun _ => rfl⟩
+
 /-- **The server's `AEnv.RW` with its objects' backend parts `H`** (S7c). -/
 def srvRestRWH (γB : backend.BNames) (H : IProp GF) : IProp GF := iprop(srvRestRW γB ∗ H)
 
@@ -1166,13 +1198,13 @@ theorem srvRestB_eq_T (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List
 applied log `A`, with its half of the claim ghost** at the claim of the log through `A` (`srvClaimM`): the
 rows `srvRestB`. -/
 def srvRest (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (A : List EntryModel) : IProp GF :=
-  iprop(srvRestB E γr k0 A ∗ apply.claimHalf E (kvClaim γr.kv (γr.raft.pre ++ A)))
+  iprop(srvRestB E γr k0 A ∗ apply.claimHalf E (kvClaim γr.kv (γr.raft.pre ++ A)) ∗ srvTag E γr A)
 
 /-- (the claim tie's ghost) **`srvRest` at a given lease table `T` and claim `c`**: the rows `srvRestTB`, the
 apply thread's half of the claim ghost at `c`. -/
 def srvRestT (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (T : LeaseTable) (c : w64) (A : List EntryModel) :
     IProp GF :=
-  iprop(srvRestTB E γr k0 T A ∗ apply.claimHalf E c)
+  iprop(srvRestTB E γr k0 T A ∗ apply.claimHalf E c ∗ srvTag E γr A)
 
 theorem srvRest_eq_T (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) :
     srvRest E γr k0 A = srvRestT E γr k0 (appliedTable γr A) (kvClaim γr.kv (γr.raft.pre ++ A)) A := rfl

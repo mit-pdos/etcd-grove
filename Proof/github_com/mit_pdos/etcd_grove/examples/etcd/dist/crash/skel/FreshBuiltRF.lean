@@ -51,7 +51,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- (I-B, I-S) **A first start's snapshot boot rows at the mode**: the rows of `srvSnapBootF (some i0) L.Rm` (the
 release evidence at the mode's removal facts, P0) and the install ticket at the applied index `0` from the backend designated by E.BkTie. -/
 theorem srvSnapBootL_of_F (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply.AEnv GF)
-    (γr : ReadNames) (γA : ApplyNames) :
+    (γr : ReadNames) (γA : ApplyNames) (hlm : γr.kv.lm ≠ .revocable) :
     srvSnapBootF (GF := GF) (some i0) L.Rm s ci E γr γA ∗
         (∃ D : mvcc.KBReal, ⌜E.BkTie = srvBkTie D⌝ ∗ ∀ J : Fs.Ino, L.Tk D.γB i0 J (W64 0)) ⊢
       srvSnapBootL (some L) s ci E γr γA := by
@@ -64,6 +64,8 @@ theorem srvSnapBootL_of_F (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply
   ihave Htk := Htk $$ %J
   isplitr
   · iexact Hro
+  isplitr
+  · ipureintro; exact fun h => absurd h hlm
   iexists i0, J, d, al, dd
   iframe Hsc Hbo Hal Hdd Hp Hbf Htk
   ipureintro; exact Htie
@@ -76,7 +78,7 @@ the empty applied log (`γn.a0 = []`, `γn.t0 = 0`, the first start's) with the 
 theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : auth.AuthNames) (s : Loc)
     (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (hC : E.authMode = (AuthC.on γa).mode) (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
+    (hC : E.authMode = (AuthC.on γa).mode) (hlm : γr.kv.lm ≠ .revocable) (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
     (PrW : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (qo : Option Qp := none) :
     srvBuiltGF (some i0) L.Rm s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N L.Own L.Cb L.Hn Lk PrW qo ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
@@ -98,14 +100,14 @@ theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : aut
   ihave Hloop := rnLoopTok_of_preKF γn f $$ [Hloop Hview]
   · iframe Hloop Hview
   -- the snapshot path's rows at the mode, with the ticket
-  ihave Hsnapb := srvSnapBootL_of_F L i0 s ci E γr γ $$ [Hsnapb Htk]
+  ihave Hsnapb := srvSnapBootL_of_F L i0 s ci E γr γ hlm $$ [Hsnapb Htk]
   · iframe Hsnapb Htk
   -- the apply thread's resources directly at `applyBuiltR ... qo`
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hkvi
   have hcEq : c₀ = ai₀ := by have := h3.1; have := h3.2.2; subst ai₀; word
   ihave Happ : applyBuiltR (.on γa) s γ ci b E γr γr.raft.raft.boot.length ai₀ c₀ x₀ [] ai₀ (W64 0) ρ.lw qo $$ [Happ Hua Hakv]
-  · have hT : ∀ k, srvTokRights E k = acTok (GF := GF) (.on γa) k :=
-      fun k => srvTokRights_eq (.on γa) E k hC
+  · have hT : ∀ k, srvTokRights γr.raft E k = acTok (GF := GF) γr.raft (.on γa) k :=
+      fun k => srvTokRights_eq γr.raft (.on γa) E k hC
     cases qo with
     | none =>
       unfold applyBuiltNAMOpt applyBuiltNAM applyBuiltNAOn applyBuiltR
@@ -178,7 +180,12 @@ theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : aut
   have HEr3 : Er.C = srvCM ρ E ai₀ c₀ x₀ ∧ Er.γr = γr ∧ (uint.Z c₀ ≤ uint.Z ai₀ ∧ γn.pre = [] ∧ ai₀ = W64 0) :=
     ⟨h1, h2, h3⟩
   unfold srvBuiltRCL
-  dsimp only [SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt, SrvLent.tmhOpt]
+  try dsimp only [SrvLent.tmhOpt]
+  ihave Hwth : srvWalAt (some L) γn s (1 : Qp).half γr $$ [Hwth]
+  · simp only [srvWalAt]
+    iframe Hwth
+    iintro !> %h
+    exact absurd h hlm
   iframe Hci Hlp Hfb2 Hreqb Hrdb2 Hrunb Hcrun Hsab Hai Hkvi2 Hti Hci' Hrn Hrunh Hwth Hwtl Hmid HmetaSnap HBr Hsend
   iframe Hrdone HNR Hcv Hcci Hwci Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu
   iframe Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok
@@ -195,7 +202,7 @@ snapshot). -/
 theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (srv : Loc)
     (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (idm : w64) (lm : lease.Mode) (γl : GName)
     (hlog : ρ.rd.kv.log0 = [[], []]) (hch : ρ.rd.kv.ch0 = apply.alarmChain true false false)
-    (hau : ρ.rd.kv.au = false)
+    (hau : ρ.rd.kv.au = false) (hlm : ρ.rd.kv.lm ≠ .revocable)
     (γa : auth.AuthNames) (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (i0 : Fs.Ino) (h : WalH GF)
     (f : Bool)
@@ -226,7 +233,7 @@ theorem builtRF_of_fresh (K : RestartSeam GF) (cfg : go_etcd_io.etcd.server.v3.c
   iintro ⟨Hqo, Hqs, Hstk, Hwb, Hsb, Hgap, Hview, Htk, Hserve, Hsv, Hmc, #Hoff, Hrc, Hnm, Htr, Hslots,
     #Hls, #Hcca, #Hau, Hkeep⟩
   ihave Hsb := srvBuiltRCL_of_gapF (K.modeAt srv γrn.commit0) i0 f γa srv γA ci TM E ρ ρ.rd _ γrn b
-    (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1) (by rw [hγa]; rfl)
+    (W64 0) (W64 0) (W64 0) bootKVOn (2 ^ 48 - 1) (by rw [hγa]; rfl) hlm
     (links ρ.rd ρ.rd.raft.raft.boot.length ρ.lw) (prs ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) qo $$ [Hsb Hgap Hview Htk]
   · have hRm : (K.modeAt srv γrn.commit0).Rm = K.Rm := rfl
     have hTk : (K.modeAt srv γrn.commit0).Tk = K.TkS srv γrn.commit0 := rfl

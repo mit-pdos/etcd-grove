@@ -25,7 +25,13 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.As
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **`etcdstart.Serve` on a member machine** (trust boundary until #24's S2;
-`notes/putget-dist-plan.md` §12). What it asserts of etcd v3.6's `v3rpc.Server` and grpc-go
+`notes/putget-dist-plan.md` §12). With auth on, `Γ.cl = some ρ.rd.raft.raft.cl` ties
+the table to the member's committed log. Apply reads the preceding physical index for
+a simple token (`server/etcdserver/apply/backend.go:158`, `server/auth/simple_token.go:215–225`).
+Even empty entries advance that index (`server/etcdserver/server.go:2012–2025`).
+See #84 7731793575 for the replay and configuration change paths.
+
+What it asserts of etcd v3.6's `v3rpc.Server` and grpc-go
 v1.84's `Server.Serve` (the model, `models/grpc`), over the net extension: `Serve` builds the gRPC
 server from the started member (`v3rpc.Server`), listens at `a` (`net.Listen`), starts
 `gs.Serve(l)` on its own goroutine and returns, and no thread it starts gets stuck or panics on

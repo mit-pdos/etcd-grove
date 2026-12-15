@@ -19,7 +19,7 @@ an index waiter with its contract (since the auth plan's E2g, 2026-10-25, derive
 `newTokenProviderSimple.wp_proof`, which takes neither): it allocates the provider, its mutex with the lock invariant (no token, no keeper, the issued tokens' authority and
 the keepers' ghost set fresh) and returns, under fresh names, the provider's read-only facts
 (`simpleOk`), its index waiter (`simpleWaitOk`), the admin side's share (`simpleAdmin`, no keeper)
-and the authority over the rights to issue tokens (`γf`, empty: whoever chooses tokens, the
+and the authority over the rights to issue tokens (`γt`, empty: whoever chooses tokens, the
 server's apply thread, mints them, one per raft index).
 -/
 module
@@ -126,7 +126,7 @@ theorem keeper_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : RunS
         iprop(∃ (tv : GoString) (ev : time.Time) (pm : GMap GoString GoString),
           "Hmp" ∷ tsF go!"simpleTokens" p ↦ mp ∗ "Hm" ∷ mp ↦$ pm ∗
           "Hbig" ∷ ([∗map] t ↦ u ∈ pm, iprop(ghostMapElem (GF := GF) γt t DFrac.discard u ∗
-            ghostMapElem γf t DFrac.discard ())) ∗
+            ghostMapElem γf t DFrac.discard u)) ∗
           "t" ∷ t_ptr ↦ tv ∗ "tokenendtime" ∷ tokenendtime_ptr ↦ ev ∗ "nowtime" ∷ nowtime_ptr ↦ now))
       _ go.string time.Time.ty km tmap $$ Htm
     iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
@@ -233,7 +233,7 @@ theorem tokenSimple_new (h_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
         □ (∀ idx : w64, {{ tpShot γy }} (App (Val #iw) (Val #idx)) {{ (ch : Loc), RET #ch; anyRecv ch }}) }}
       (App (App (App (Val (@! newTokenProviderSimple)) (Val #lg)) (Val #iw)) (Val #ttl))
     {{ (p : Loc), RET #p; ∃ γt γf : GName, simpleOk p γt γf ∗ simpleWaitOk p γy ∗ simpleAdmin p ∗
-        ghostMapAuth γf 1 (∅ : GMap GoString Unit) }} := by
+        ghostMapAuth γt 1 (∅ : GMap GoString GoString) }} := by
   iintro %Φ ⟨#Hpkg, #Hzl, #Hiw⟩ HΦ
   wp_apply newTokenProviderSimple.wp_proof h_NewNop lg iw ttl $$ [$Hpkg $Hzl] as %p ⟨#Hw, Hp⟩
   icases Hp with (⟨%Hneg, -⟩ | ⟨%γt, %γf, #Hok, Had, Hf⟩)

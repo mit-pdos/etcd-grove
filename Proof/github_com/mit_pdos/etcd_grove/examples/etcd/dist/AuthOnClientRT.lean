@@ -75,7 +75,7 @@ theorem etcdRangeSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
     (mid : w64) (md : GrpcMd) (o : OpFull) (hser : o.base.serializable = false) (L₀ : List EntryModel)
     (Q : KVState → IProp GF) (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.kv.rlog P om md ∗ srvReqLogLb γR L₀ ∗
+    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         (⌜Q = fun _ => iprop(True)⌝ ∨ kvReadAu Γ.kv Q) ⊢
       etcdRangeSpecVOn Γ mid md o (fun m => iprop(|={⊤}=> rangePostD eps Γ γR P L₀ o Q mid m)) Ψe := by
   unfold etcdRangeSpecVOn
@@ -94,7 +94,7 @@ theorem etcdRangeSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView)
       iexact Hau
   iintro %m Hm Hc
   iunfold attTokV at Hat
-  imod (tokAttV_of_attempt conn Γ.kv.rlog P om md ⊤ (fun _ _ => CoPset.mem_full)) $$ Hat with #Ha
+  imod (tokAttV_of_attempt conn Γ.cl P om md ⊤ (fun _ _ => CoPset.mem_full)) $$ Hat with #Ha
   imodintro
   unfold rangePostD rangeStOkV rangeAuthedV readPermV
   rw [hser]
@@ -107,7 +107,7 @@ theorem etcdRangeSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView)
   isplitr
   · ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.2.1, Hp.2.2.2.2⟩
   ihave %Hu : iprop(⌜userOk P info.Username'⌝) $$ [Ha Hb]
-  · iapply (userOk_of_bindV Γ.kv.rlog P om ho _ ⟨W64 0, info.Username', W64 0⟩)
+  · iapply (userOk_of_bindV Γ.cl P om ho _ ⟨W64 0, info.Username', W64 0⟩)
     iframe Ha
     iunfold infoBindV at Hb
     iexact Hb
@@ -126,11 +126,11 @@ theorem etcdRangeSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView)
 theorem kvAu1G_txn_of_Datt (Γ : DistView) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
     (conn : Loc) (md : GrpcMd) (f : KVState → KVState) (t : TxnModel) (L₀ : List EntryModel)
     (Q : KVState → IProp GF) :
-    attTokV (GF := GF) conn Γ.kv.rlog P om md ∗ kvAu1G Γ.kv f (opGrantD Γ.kv P (.txn t) L₀) Q ⊢
-      kvAu1G Γ.kv f (txnGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) t L₀)
+    attTokV (GF := GF) conn Γ.cl P om md ∗ kvAu1G Γ.kv f (opGrantD Γ.kv P (.txn t) L₀) Q ⊢
+      kvAu1G Γ.kv f (txnGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) t L₀)
         (fun σ => iprop(Q σ ∗ txnGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) t L₀ σ)) :=
-  kvAu1G_stash_upd Γ.kv f _ _ Q _ _ (tokAttV Γ.kv.rlog P om (auth.mdTokenOf md))
-    (by unfold attTokV; exact tokAttV_of_attempt conn Γ.kv.rlog P om md _ grpcConnN_kvAuM)
+  kvAu1G_stash_upd Γ.kv f _ _ Q _ _ (tokAttV Γ.cl P om (auth.mdTokenOf md))
+    (by unfold attTokV; exact tokAttV_of_attempt conn Γ.cl P om md _ grpcConnN_kvAuM)
     (fun σ => txnGrantD_of_V Γ P om ho _ t L₀ σ)
 
 /-- **`etcdTxnSpecVOn_D` at an attempt**: the token fact from the attempt (`attTokV`), in a writing
@@ -140,7 +140,7 @@ theorem etcdTxnSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
     (mid : w64) (md : GrpcMd) (t : TxnModel) (L₀ : List EntryModel) (Q : KVState → IProp GF)
     (Ψe : GoString → IProp GF) (hin : txnModelIn t) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.kv.rlog P om md ∗ srvReqLogLb γR L₀ ∗
+    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         ((⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
           (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t)) ∧
               txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
@@ -164,7 +164,7 @@ theorem etcdTxnSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
       iexact Hau
     iintro %m Hm Hc
     iunfold attTokV at Hat
-    imod (tokAttV_of_attempt conn Γ.kv.rlog P om md ⊤ (fun _ _ => CoPset.mem_full)) $$ Hat with #Ha
+    imod (tokAttV_of_attempt conn Γ.cl P om md ⊤ (fun _ _ => CoPset.mem_full)) $$ Hat with #Ha
     imodintro
     unfold txnPostD txnStOkVOn txnAuthVOn txnAuthedV
     rw [Hro.1, Hro.2]
@@ -177,7 +177,7 @@ theorem etcdTxnSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
     isplitr
     · ipureintro; exact Hp
     ihave %Hu : iprop(⌜userOk P info.Username'⌝) $$ [Ha Hb]
-    · iapply (userOk_of_bindV Γ.kv.rlog P om ho _ ⟨W64 0, info.Username', W64 0⟩)
+    · iapply (userOk_of_bindV Γ.cl P om ho _ ⟨W64 0, info.Username', W64 0⟩)
       iframe Ha
       iunfold infoBindV at Hb
       iexact Hb

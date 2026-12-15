@@ -162,6 +162,10 @@ body itself). -/
     IProp GF :=
   lease.srvInvAt s E m (∅, ∅, ∅)
 
+theorem lease.srvInv_at_empty (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
+    lease.srvInv s E m ⊢ lease.srvInvAt s E m (∅, ∅, ∅) := by
+  unfold lease.srvInv; exact .rfl
+
 instance lease.srvInv_persistent (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
     Persistent (lease.srvInv s E m) := by
   unfold lease.srvInv; infer_instance
@@ -208,6 +212,15 @@ theorem lease.srvInvAt_peerRt (s : Loc) (E : apply.AEnv GF) (m : lease.Mode)
 theorem lease.srvInv_peerRt (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
     lease.srvInv s E m ⊢ srvPeerRt s := by
   unfold lease.srvInv; exact lease.srvInvAt_peerRt s E m _
+
+/-- The local mode is fixed when the lessor opens, also on recovery. -/
+theorem lease.srvInvAt_mode (s : Loc) (E : apply.AEnv GF) (m : lease.Mode)
+    (σ₀ : lease.LSnap) :
+    lease.srvInvAt s E m σ₀ ⊢
+      lease.lessorModeIs (mvcc.api.mvccLeases E.γ) (decide (m = .mono)) := by
+  unfold lease.srvInvAt
+  iintro ⟨-, -, -, #Hm, -⟩
+  iexact Hm
 
 /-- **What the served lease reads take from `lease.srvInvAt`** (`raftLeaseRead_server`, through
 `etcdstart.srvLeaseRd`): the lessor's reader side and its reader pool. -/

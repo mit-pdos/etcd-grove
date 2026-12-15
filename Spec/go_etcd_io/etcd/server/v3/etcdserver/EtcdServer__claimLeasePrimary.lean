@@ -34,12 +34,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.claimLeasePrimary()`** (`leasePrimaryLoop`), at the proposer's and the reader's views (`s.ctx`,
 the member id, the logger), with what `raftRequest` takes (a reader slot of `leadTimeMu`, the auth
-store's reader resource, an id credential) and a reader slot of the logger's lock: it returns them. The
-proposal is outside the KV model until it tracks the latest claim (ledger 2026-12-06: `rqOk` admits no
-`LeasePrimary` request): the proof's one `sorry`. -/
+store's reader resource, an id credential) and a reader slot of the logger's lock. A nonzero
+member has observed itself elected before proposing this claim. -/
 abbrev EtcdServer.claimLeasePrimary.spec : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvLeadTimeReader s ∗ E.RD ∗
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (id : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
+      srvMemberIDAddr s ↦□ id ∗ □ (⌜id ≠ W64 0⌝ -∗ enteredByCluster ρ.raft.raft.cl id) ∗
+      srvLeadTimeReader s ∗ E.RD ∗
       □ (|==> idCred ρ.ids 1) ∗ srvLgReader s }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"claimLeasePrimary")) (Val #()))
   {{ RET #(); srvLeadTimeReader s ∗ E.RD ∗ srvLgReader s }}

@@ -56,11 +56,19 @@ structure DistView [GooseExts] where
   au : w64 → EtcdGrove.auth.AuthNames
   lp : w64 → Nat → GName := fun _ _ => 0
   rt : w64 → Nat → GName := fun _ _ => 0
+  /-- (#84 Part T2, coordinator-E 7727465826, option (a′); `Option`, #84 7727556924) **The cluster's raft cluster**,
+  whose committed log (fillers included) a token's physical index is read in (`tokCmtV`, `TokCmt.lean`):
+  `ClusterNames.view` sets it to `some c.γ.cl`. Every incarnation of every member has raft names
+  `{ c.γ with reg := r }` (first start and restart), so its committed log is at this name; `Serve_dist` takes the tie
+  `Γ.cl = some ρ.rd.raft.raft.cl` with auth on. `none` (the default) at a start that allocates no cluster: such a view
+  binds no token. On the view, not on `KVNames`, which must stay countable (`SrvLate`'s slot) where `Cluster` is
+  not. -/
+  cl : Option Cluster := none
 
 /-- **The auth-off view at the KV names `γk`**, its lessor names a constant until P-L1 and its auth names a
 constant until P-A1's start (no contract reads either yet): a start's view (`ClusterNames.view`). -/
 def DistView.ofKV [GooseExts] (γk : KVNames) : DistView :=
-  ⟨γk, fun _ => 0, false, fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩, fun _ _ => 0, fun _ _ => 0⟩
+  ⟨γk, fun _ => 0, false, fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩, fun _ _ => 0, fun _ _ => 0, none⟩
 
 
 end etcd_dist

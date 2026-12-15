@@ -110,7 +110,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
     (Hp : mvcc.api.persistent.law (GF := etcdDistGF)) (hsh : mvcc.api.shapes.law (GF := etcdDistGF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := etcdDistGF))
     (hj : mvcc.api.mvccBackend_join.law (GF := etcdDistGF))
-    (hLR : lease.lessor.Recover.spec (GF := etcdDistGF) (hG := hG))
+    (hLR : ∀ D, lease.lessor.Recover.specDomain (GF := etcdDistGF) (hG := hG) D)
     (hSTP : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := etcdDistGF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := etcdDistGF) (hG := hG))
     (hNAB : schema.NewAlarmBackend.spec (GF := etcdDistGF) (hG := hG))
@@ -162,7 +162,6 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
     (γnc : NotifyNames) (w : Nat) (nid : w64) (nk : GName) (q : Qp) (γn : RNNames etcdDistGF) (rt : w64) (n : Nat)
     (sa : auth.AuthState)
     (g : w64) (r0 : apply.RestM) (rtm : w64)
-    (hlg : γr.kv.lg = false) (hau : γr.kv.au = false)
     (reg : GName) (hrPin : γr.raft.raft = { (memberDataNU cn dep bl i).γ with reg := reg })
     (hγPin : γ = δ.withPh γ.ph),
     Mpin.Mem s γr nid γn.commit0 →
@@ -254,7 +253,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
     hClose hCRec hRAP hAP hMID hMembers hNUA hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hLead hTerm hFS hAG hRec
     hTODO hAE hBk hV hSINC hMsgGT hCM hSMS hGTo hRSn hImg hx hOnPlain hSRT Mpin hLA hHn TMo TMoh
   intro s γ ci TM E ρ γr k0 b ep ap es sn sv rac nc st ai at0 a t cs x A mst γs γp γnc w nid nk q γn rt n
-    sa ag r0 rtm hlg hau reg hrPin hγPin hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
+    sa ag r0 rtm reg hrPin hγPin hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
     links prsW qo CIPc HkS IrIn QIn TMt TMht Chan row
   have hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
     exact incomingCIP_srvCIP fresh gBoot ρ.lw
@@ -302,7 +301,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
   obtain ⟨⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hkvp
   icases kvAppliedOn_sa γr A x sa $$ Hka with ⟨Hka, %hsa⟩
   subst hsa
-  icases Hso with ⟨#Hro0, Hsres⟩
+  icases Hso with ⟨#Hro0, %HleaseRow, Hsres⟩
   ihave #Hro : srvSnapROL S.Rm s ci E γr $$ []
   · rw [← hRm]; iexact Hro0
   ihave #Hro' := Hro
@@ -310,7 +309,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
   icases Hro' with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d,
     %Hp, #Hcflg, #Hcfzl, #Hcfdd, #Hcffg, #Hfg, #Hvoff, #Hcfq, #Hcfw, #Hssf, #Hssi, #Hhkf, #Hhk, #Hstp, #Hidm,
     #Hdinv, #Half, #Hauf, #Hlpf, #Hclf, #Hal, #HalOk, #HauOk, #HauR, #HauSK, #HlpOk, #HlpCfg, #HlpMt, #Hrc,
-    #HclOk, #Hvc, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, #Hsws⟩
+    #HclOk, #Hvc, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, -, #Hsws⟩
   obtain ⟨hkb, hdbo, hmm, hbuq, hsl, hdirps, hsop, hbr, hci, hhk, hwf, hlim, hlp,
     halbi, hmbP, hRO, hrb, hdd, hnf⟩ := Hp
   icases HlpM with ⟨%Hmo, #HlpM, #HgrantGuard⟩
@@ -429,7 +428,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
     hTODO hrb TMo TMoh Mpin.Own Mpin.Cb Mpin.Hn s ep ap sn sv γ ci TM E ρ γr ai at0 sd0 nc
       { cfg with SnapshotCount' := sc, SnapshotCatchUpEntries' := scu } ss hk hai hcsz d D lgh hkb
       hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega) (by omega)
-      al ast lp cl x A r0 hRO A' u HxA Hif.hst
+      al ast lp cl x A r0 hRO A' u HxA Hif.hst Hif.nolease
       hbr hlp γp stp
       i0 J HddS' hCb hHn hnf Hif.halarm
       halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl sm0 cs
@@ -441,7 +440,8 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
       (by first | exact Hif.hA' | (rw [hon]; exact Hif.hA')) hcatch (by first | exact Hif.hlease | (rw [hon]; exact Hif.hlease)) (by rw [hraft]) (by rw [hraft]) Hmo hany
       (by rw [hM]; exact ⟨⟨halbi.2.1, halbi.2.2.1, halbi.2.2.2⟩, Hif.hauthI,
         by have := Hif.len; omega⟩)
-      γnc γn q hns (rtMax rtm rt) hrtP hc0 hch hlog0 hlg hau reg hrPin hγPin
+      γnc γn q hns (rtMax rtm rt) hrtP hc0 hch hlog0
+      reg hrPin hγPin
   ihave #HsrvG := Hsrv
   iunfold isServerM at HsrvG
   icases HsrvG with ⟨-, #HsciG, -, -⟩
@@ -511,7 +511,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
   (try wp_auto)
   ihave #Hsrv1' := Hsrv1
   iunfold isServerM at Hsrv1'
-  icases Hsrv1' with ⟨-, -, -, -, #Hatm1, -, -⟩
+  icases Hsrv1' with ⟨-, -, -, -, #Hatm1, -, -, -, -, #HnewSite⟩
   iunfold srvAtomicsM at Hatm1
   icases Hatm1 with ⟨#Hainv1, -, #HkiM1⟩
   ihave #Hkvi1 := srvKVInvsM_true s E' γr $$ HkiM1
@@ -583,10 +583,12 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
       iframe Htlive
       ipureintro; rw [hcatch]; exact ⟨Hcl, hmdI, hdkI k0 A'⟩
     ipureintro; exact ⟨hcov, hmo⟩
+  ihave #HnewReg := srvLeaseSite_revokeReg s E' d' hkb' $$ HnewSite
   ihave #Hro1 := srvSnapROL_succ Mpin.Rm s ci γr d d' al ast lp cl hbs hkb hkb' hP'
-    hRO' $$ [Hro0 Half Hauf Hlpf Hclf]
-  · iframe Hro0 Half Hauf Hlpf Hclf
-  ihave Hso' : srvSnapROL Mpin.Rm s ci E' γr ∗ (∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
+    hRO' $$ [HnewReg Hro0 Half Hauf Hlpf Hclf]
+  · iframe HnewReg Hro0 Half Hauf Hlpf Hclf
+  ihave Hso' : srvSnapROL Mpin.Rm s ci E' γr ∗ ⌜γr.kv.lm = .revocable → Mpin.rowOk E'.lpRow γr⌝ ∗
+      (∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E'.BkTie = srvBkTie d⌝ ∗
       srvStopChansM (some i) γr.raft.raft.cl γ' d (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
         (TMht γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ∗
@@ -595,6 +597,10 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
       backend.bFile d.γB (config.backendPathOf dd) ∗ Mpin.Tk d.γB i J sv.Metadata'.Index') $$ [Hstopc Hbo Hpath HLtk]
   · iframe Hro1
+    isplitr
+    · ipureintro
+      obtain ⟨-, _, _, _, _, _, _, _, _, _, _, hE⟩ := hbs
+      rw [hE]; exact HleaseRow
     iexists is, J', d', al, cfg.DataDir'
     iframe Hstopc Hbo Half Hcfdd Hpath Hbf'
     isplitr

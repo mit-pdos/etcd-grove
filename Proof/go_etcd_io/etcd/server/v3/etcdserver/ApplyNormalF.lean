@@ -11,6 +11,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyRec
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EntryLinkOps
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BatchWrites
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyLeaseTicket
 
 @[expose] public section
 
@@ -246,7 +247,8 @@ def EtcdServer.applyEntryNormal.specOnF
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
     (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
-    (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl) : Prop :=
+    (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl)
+    (tk : Option (ApplyLeaseTicket GF) := none) : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (b : GoInterface) (e : Loc) (m : EntryModel) (st : ApplyState) (v3 : Bool) (x : apply.ApplyKV)
     (γr : ReadNames) (k0 : Nat) (ot : Option GName) (v : w64) (A : List EntryModel) (γa : auth.AuthNames)
@@ -269,7 +271,7 @@ def EtcdServer.applyEntryNormal.specOnF
             uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
           ⌜uint.Z (ciEff γ st.k) + 1 = uint.Z m.index ∧ 1 ≤ uint.Z (ciEff γ st.k)⌝) ∗
         -- (C1's A1, 2026-10-28) the rights to issue tokens at the consistent index
-        srvTokRights E (ciEff γ st.k))
+        applyRights tk s γ E γr m.index (ciEff γ st.k))
       else iprop(
         isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMsc γr.raft.raft.cl) (TMh := TMsch γr.raft.raft.cl) ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThreadOpt γ qo st ∗
         applyBackend γ ci b ∗ srvLgReader s ∗ srvGoResLp s ρ.kv E ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVOn s E ρ.wait γ ρ.lw x sa (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) ∗
@@ -288,7 +290,7 @@ def EtcdServer.applyEntryNormal.specOnF
           kvAppliedOn γr.raft γr.kv (A ++ [m]) x' sa' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM E γr k0 (A ++ [m])) ∗
         (ciApplying ci m.index m.term ∗
           ∃ eff : w64, applyThreadOpt γ qo ⟨m.index, m.index, eff, false⟩) ∗
-        srvTokRights E m.index)
+        applyRights tk s γ E γr m.index m.index)
       else iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKVOn s E ρ.wait γ ρ.lw x' sa (srvBeOwnLent s E ρ.lw) (Chan γ ρ.lw) ∗
           ⌜entryStep (W64 0) m false x x' out⌝) ∗
@@ -349,6 +351,21 @@ abbrev EtcdServer.applyEntryNormal.specOnStage
     (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
     (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl) : Prop :=
   EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs stageNames (fun _ _ => True) qo CIPc Tripc HkS (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan)
+
+/-- The combined crash writer supports every lease mode in either auth configuration. -/
+def crApplyNames (_γr : ReadNames) : Prop := True
+
+abbrev EtcdServer.applyEntryNormal.specOnCr
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
+    (qo : Option Qp := none)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF := srvCITriple0)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl) (tk : Option (ApplyLeaseTicket GF) := none) : Prop :=
+  EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs crApplyNames (fun _ _ => True) qo CIPc Tripc HkS (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan) (tk := tk)
 
 end variants
 

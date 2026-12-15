@@ -51,10 +51,10 @@ any other way to make `grpcServes` provable for a server with a `Watch` registra
 `Watch` entry is defined (`etcdWatchSvc Γ.kv mid`, `S2Interim.lean`), and it binds the handler to `Γ`
 (`watchSrvAtV`: a response is a member `mid`'s `watchDn`, auth off, whose certified logs are prefixes of states
 of `Γ.kv` any read update fires at, persistent (since the review's refutation of 2026-12-05: without it an
-exclusive `histLb` made the fire law vacuous), and whose compaction revisions are `Γ.kv`'s permits). For an auth-on view the
-entry is defined since #84 part 2 AO3 (`authon.etcdWatchSvcOn Γ mid`, over `watchSrvAtVOn`: the member's
-`watchDnT` at `memberWV`'s names, the create's `authPubLbM (.on (Γ.au mid))`), binding the handler to `Γ` and
-`Γ.au mid` as the auth-off entry does; the argument below applies to it, rechecked at step O4 (2026-12-05, a
+exclusive `histLb` made the fire law vacuous), and whose compaction revisions are `Γ.kv`'s permits). For an auth-on view,
+`authon.etcdWatchSvcOn Γ mid` binds the handler to `Γ` and `Γ.au mid` through `watchSrvAtVOn`.
+The stream's `watchDnB` uses `infoBindV Γ.cl` with the token from its own metadata.
+The argument below applies to it, rechecked at step O4 (2026-12-05, a
 fresh non-author review, `notes/axiom-review/p2-watch-c.md` "O4": `Watch_dist`, `RequestProgress_dist` and
 `WatchOn_dist` survive at auth-on views, statements unchanged). For an auth-off view a program like C's can now
 prove `grpcServes` for its `grpc.start`ed server only by serving every defined entry with a handler bound to

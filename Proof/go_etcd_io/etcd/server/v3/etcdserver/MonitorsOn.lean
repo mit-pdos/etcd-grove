@@ -83,8 +83,10 @@ theorem srvMonitorPermitM_of (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
   iframe Hid
   iintro !> %rq %Gb %hrq
   have hat := attrIdOk_of_monitorReq _ lid rq hrq hl
+  have hn : apply.dispatchKind rq ≠ .leasePrimary := by
+    rcases hrq.1.2.2 with h | ⟨h, -⟩ <;> rw [h] <;> decide
   cases on
-  · iapply (reqPropOkM_of_false ρ.raft ρ.kv Gb rq (fun _ => iprop(True)) hat)
+  · iapply (reqPropOkM_of_false ρ.raft ρ.kv Gb rq (fun _ => iprop(True)) hat hn)
     iapply reqPropOk_of_W
     iunfold reqPropOkW
     ileft
@@ -92,6 +94,8 @@ theorem srvMonitorPermitM_of (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
     obtain ⟨h1, h2, h4⟩ := monitorReq_prop lid rq hrq
     exact ⟨h1, h2, rqShape_mono _ _ h4, rfl⟩
   · iunfold reqPropOkM
+    isplitr
+    · iapply primaryStamp_other _ _ (hn)
     isplitl
     rotate_left
     · ipureintro; exact hat

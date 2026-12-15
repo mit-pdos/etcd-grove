@@ -8,7 +8,7 @@ removed exactly when no stored permission is on it.
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__RoleRevokePermission
-public import Proof.go_etcd_io.etcd.server.v3.auth.LatestTie
+public import Proof.go_etcd_io.etcd.server.v3.auth.AdminBatch
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCache
 public import Proof.go_etcd_io.etcd.server.v3.auth.VerdictLemmas
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__commitRevision
@@ -111,14 +111,24 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-theorem auth.authStore.RoleRevokePermission.wp_tieB
-    (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
+/-- RoleRevokePermission uses the same locked operations with either kind of close. -/
+theorem auth.authStore.RoleRevokePermission.wp_batch
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
-    auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post r role key rangeEnd b0 sc0 be BL
-  wp_start as ⟨#Hinv, #Hr, %Hrolelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩
+  ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (T Wb Start X : IProp GF) (Close : AuthState → IProp GF)
+    (hs : List AuthState) (Pre Post : IProp GF) (r : Loc) (role key rangeEnd : GoString) (b0 : Bool) (sc0 : AuthState) (be : AuthBackend),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
+      roleRevokePermissionReqIs r role key rangeEnd ∗ ⌜roleKeysOk M hs⌝ ∗
+      authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ Wb ∗ Wb ∗ adminBatchAt be M T Wb Pre Start X Post Close ∗
+      Pre ∗ Start ∗ finishStep M hs (roleRevokePermissionR role key rangeEnd) Close ∗
+      ⌜stepOk M hs (roleRevokePermissionR role key rangeEnd)⌝ ∗ capNextM M hs (roleRevokePermissionR role key rangeEnd) }}
+    (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"RoleRevokePermission")) (Val #r))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); ∃ (b : Bool) (sc : AuthState), (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ authWRxU st M T b sc be ∗
+      respOk etcdserverpb.AuthRoleRevokePermissionResponse resp err ∗
+      adminOutP M hs (roleRevokePermissionR role key rangeEnd) noExtra err (tieStep M hs b0 sc0 b sc) }} := by
+  intro st R M T Wb Start X Close hs Pre Post r role key rangeEnd b0 sc0 be
+  wp_start as ⟨#Hinv, #Hr, %Hrolelen, Hown, HWR, Hw1, Hw2, Hbatch, Hpre, Hstart, Hfinish, %Hok, #Hcap⟩
   have HMon : M.isOn = true := by
     first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   icases authErrVar_of_init .roleNotFound $$ Hpkg with ⟨%eRNF, #HeRNF⟩
@@ -131,28 +141,27 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, -, -, -⟩
   iunfold roleRevokePermissionReqIs at Hr
   icases Hr with ⟨%Hrnn, #HRole, ⟨%ks, #HKey, #Hks⟩, ⟨%res, #HRE, #Hres⟩⟩
-  iunfold authWRxB at HWR
+  iunfold authWRxU at HWR
   icases HWR with ⟨⟨Hbe, #Hbeok⟩, HT, Hfl, #Hev, Hca, #Hcsn⟩
-  ihave #Hbeok' := Hbeok
-  iunfold authWBackendOk at Hbeok'
-  icases Hbeok' with ⟨%bi, %Hbi, #HBatch, #HFC⟩
+  iunfold adminBatchAt at Hbatch
+  icases Hbatch with ⟨%bi, %Hbi, #HBatch⟩
+  iunfold finishStep at Hfinish
   subst Hbi
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   wp_apply HBatch as %tx Htx
-  iunfold authBatchTxOk at Htx
-  icases Htx with ⟨%ti, %Hti, %Lk, %Sw, #HLk⟩
+  icases Htx with ⟨%ti, %Hti, %Lk, %Sw, #HLock, Hops, Hcommit, #HUnlock⟩
   subst Hti
-  ihave #HLk' := HLk
-  iunfold authBatchTxLk at HLk'
-  icases HLk' with ⟨#HLock, #HRd, -, -, #HPutR, -, -, -, #HUnlock, -, -⟩
+  iunfold adminCommit at Hcommit
+  iunfold authReal.batchOps at Hops
+  icases Hops with ⟨#HRd, -, -, #HPutR, -, -, -, -, -⟩
   (try wp_auto)
   wp_bind (App (Val #(methods ti.ty go!"Lock" ti.v)) (Val #()))
-  iapply HLock $$ %hs %Pre %Q %Post [$Hcs $HT $Hown]
+  iapply HLock $$ %hs [$Hpre $Hstart $HT $Hown]
   inext
   iintro ⟨%st0, HL, Hsw, Hown, %Hl0⟩
-  ihave #HRd' := HRd $$ %Post
+  ihave #HRd' := HRd $$ %X
   iunfold authReaderOk at HRd'
   icases HRd' with ⟨-, #HGR, -, -, -⟩
   wp_take_receipt as Hrc
@@ -165,7 +174,10 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
   wp_if_destruct
   · -- no such role
     ihave %Hnone := roleOut_null st0 role $$ Hrole
-    wp_apply HUnlock $$ %st0 %Post %hs [$HL $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
+    have hout : (roleRevokePermissionR role key rangeEnd) st0 (.err .roleNotFound) := by
+      simp [roleRevokePermissionR, Hnone]
+    ihave Hclose := Hfinish $$ %st0 %(.err .roleNotFound) %st0 %(⟨Hl0, hout, Hl0⟩)
+    wp_apply HUnlock $$ %st0 %hs [$HL $Hclose $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
     · ipureintro; exact Hl0
     (try wp_auto)
     iapply HΦ
@@ -173,7 +185,7 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]
-    · iunfold authWRxB; iframe HT Hfl Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxU; iframe HT Hfl Hev Hca Hcsn; iframe Hbe Hbeok
     isplitr
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -185,8 +197,7 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
     · ipureintro; exact tieStep_same _ _ _ _
     isplitr
     · ipureintro
-      refine ⟨Hl0, ?_⟩
-      simp [roleRevokePermissionR, Hnone]
+      exact ⟨Hl0, hout⟩
     simp only [outRes, authErrOf, AuthErr.var]
     iframe Hown
     iexists eRNF; iframe HeRNF; ipureintro; rfl
@@ -361,7 +372,11 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
     have hnone : ∀ p ∈ ps, ¬ permAt key rangeEnd p := by
       intro p hp
       exact auth.none_on_of_all_kept rr.perms key rangeEnd hallk p (by show p ∈ rr.toRole; rw [Hrrps]; exact hp)
-    wp_apply HUnlock $$ %st0 %Post %hs [$HL $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
+    have hout : (roleRevokePermissionR role key rangeEnd) st0 (.err .permissionNotGranted) := by
+      have hnc : ¬ ∃ p ∈ ps, permAt key rangeEnd p := fun ⟨p, hp, hpa⟩ => hnone p hp hpa
+      simp only [roleRevokePermissionR, Hlook, hnc, ↓reduceIte]
+    ihave Hclose := Hfinish $$ %st0 %(.err .permissionNotGranted) %st0 %(⟨Hl0, hout, Hl0⟩)
+    wp_apply HUnlock $$ %st0 %hs [$HL $Hclose $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
     · ipureintro; exact Hl0
     (try wp_auto)
     iapply HΦ
@@ -369,7 +384,7 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]
-    · iunfold authWRxB; iframe HT Hfl Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxU; iframe HT Hfl Hev Hca Hcsn; iframe Hbe Hbeok
     isplitr
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -381,9 +396,7 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
     · ipureintro; exact tieStep_same _ _ _ _
     isplitr
     · ipureintro
-      refine ⟨Hl0, ?_⟩
-      have hnc : ¬ ∃ p ∈ ps, permAt key rangeEnd p := fun ⟨p, hp, hpa⟩ => hnone p hp hpa
-      simp only [roleRevokePermissionR, Hlook, hnc, ↓reduceIte]
+      exact ⟨Hl0, hout⟩
     simp only [outRes, authErrOf, AuthErr.var]
     iframe Hown
     iexists ePNG; iframe HePNG; ipureintro; rfl
@@ -412,7 +425,7 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
     first | exact Hif heq | exact Hif heq.symm | exact Hif (by rw [heq]) | (simp [heq] at Hif)
   imod (ownSlice_persist _ _ _) $$ Hsl with #Hsl'
   wp_bind (App (Val #(methods ti.ty go!"UnsafePutRole" ti.v)) (Val #uu))
-  iapply HPutR $$ %st0 %Post %uu %rr' %(ps.filter (fun p => ¬ permAt key rangeEnd p)) %AuthSess.init [HL Hrc Hsw Huu]
+  iapply HPutR $$ %st0 %X %uu %rr' %(ps.filter (fun p => ¬ permAt key rangeEnd p)) %AuthSess.init [HL Hrc Hsw Huu]
   · iframe HL Hrc Hsw
     isplitl [Huu]
     · iunfold ownRole
@@ -432,19 +445,17 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
   iintro ⟨HL, Hsw, Huu⟩
   (try wp_auto)
   obtain ⟨ps', hps'eq⟩ : ∃ l, l = ps.filter (fun p => ¬ permAt key rangeEnd p) := ⟨_, rfl⟩
-  ihave HL : Lk (putRole st0 role ps') Post $$ [HL]
-  · iExactEq HL; show Lk (putRole st0 rr.name _) Post = _; rw [Hrrn, hps'eq]
+  ihave HL : Lk (putRole st0 role ps') X $$ [HL]
+  · iExactEq HL; show Lk (putRole st0 rr.name _) X = _; rw [Hrrn, hps'eq]
   ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
   have hstep : roleRevokePermissionR role key rangeEnd st0 (.next (bump (putRole st0 role ps'))) := by
     simp only [roleRevokePermissionR, Hlook, hsome, ↓reduceIte, hps'eq]
   obtain ⟨Hrevfit, Hfit, -⟩ := stepOk_at Hok st0 Hl0
   have Hfit' := (Hfit _ _ hstep rfl).1
   ihave #Hcn := capNextM_use M hs _ st0 (bump (putRole st0 role ps')) Hl0 hstep $$ Hcap
-  wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putRole st0 role ps') Post hs st0 BL (fun _ _ => iprop(True)))
-    $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-  · isplitr
-    · iapply saveRevRb_true
-    ipureintro
+  wp_apply Hcommit $$ %st %R %(putRole st0 role ps') %hs %st0 [$Hpkg $Hinv $HL $Hown $Hcn]
+    as ⟨%rev, %Hrev, HL, Hown⟩
+  · ipureintro
     refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putRole _ _ _ (Hpk st0 Hl0 h1 h2)
       (fun p hp => Hpk st0 Hl0 h1 h2 role ps Hlook p (by rw [hps'eq] at hp; exact (List.mem_filter.mp hp).1)), ?_⟩
     intro hM; exact absurd hM (by simp [HMon])
@@ -454,7 +465,7 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
   wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
     (Val #(GoInterface.ok ti)))
   icases (authOwnF_split _ _).1 $$ Hown with ⟨Hown, HshR⟩
-  iapply (h_refresh st R M ti (fun x => Lk x Post)
+  iapply (h_refresh st R M ti (fun x => Lk x X)
       ({ putRole st0 role ps' with revision := rev } : AuthState) (hs ++ [bump (putRole st0 role ps')]))
     $$ [HL Hca Hown]
   · iframe Hpkg Hinv
@@ -497,7 +508,9 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
   simp only [TypedPointsto.typedPointstoDef]
   iNamed Hresp
   (try wp_auto)
-  wp_apply HUnlock $$ %_ %Post %(hs ++ [bump (putRole st0 role ps')]) [HL $Hsw $Hown $Hw1 $Hw2]
+  ihave Hclose := Hfinish $$ %st0 %(.next (bump (putRole st0 role ps')))
+    %({ (putRole st0 role ps') with revision := rev } : AuthState) %(⟨Hl0, hstep, Hl1⟩)
+  wp_apply HUnlock $$ %_ %(hs ++ [bump (putRole st0 role ps')]) [HL $Hclose $Hsw $Hown $Hw1 $Hw2]
     as ⟨HPost, HT, Hown⟩
   · isplitl [HL]
     · iExactEq HL
@@ -509,7 +522,7 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
   isplitl [HPost]
   · ileft; iexact HPost
   isplitl [Hbe HT Hfl Hca]
-  · iunfold authWRxB; iframe HT Hfl Hev Hca Hsnap; iframe Hbe Hbeok
+  · iunfold authWRxU; iframe HT Hfl Hev Hca Hsnap; iframe Hbe Hbeok
   isplitl [Header state sizeCache unknownFields]
   · iunfold respOk; isplitr
     · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩
@@ -527,6 +540,26 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
     all_goals rfl
   · ipureintro; trivial
 
+theorem auth.authStore.RoleRevokePermission.wp_tieB
+    (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
+    (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
+    (h_String : zap.String.spec (GF := GF) (hG := hG))
+    (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
+    auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG) := by
+  intro st R M P f T Wb hs Pre Q Post r role key rangeEnd b0 sc0 be BL
+  iintro %Φ ⟨#Hpkg, #Hinv, #Hr, %Hrolelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
+  icases ordinaryBatch true (fun _ => h_commitRevision) st be M P f T Wb Pre Q Post BL hs (roleRevokePermissionR role key rangeEnd) b0 sc0
+    $$ [$HWR $Hcs] with ⟨HWR, HB, Hpre, Hstart, Hfinish, -, Hback⟩
+  iapply (auth.authStore.RoleRevokePermission.wp_batch h_refresh h_String h_Info
+    st R M T Wb (ordinaryStart P f Pre Q Post BL) Post (fun _ => iprop(True))
+    hs Pre Post r role key rangeEnd b0 sc0 be)
+    $$ %Φ [$Hpkg $Hinv $Hr $Hown $HWR $Hw1 $Hw2 $HB $Hpre $Hstart $Hfinish $Hcap]
+  · ipureintro; exact ⟨Hrolelen, Hok⟩
+  iintro !> %resp %err ⟨%b, %sc, HPP, HWR, Hresp⟩
+  iapply HΦ
+  iexists b, sc
+  iframe HPP Hresp
+  iapply Hback $$ %b %sc HWR
 
 theorem auth.authStore.RoleRevokePermission.wp_tie
     (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))

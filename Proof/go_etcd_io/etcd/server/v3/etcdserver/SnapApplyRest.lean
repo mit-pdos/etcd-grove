@@ -58,13 +58,14 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
     -- (`restModelAt_catch`)
     (hcatch : restModelAt γr.kv.c0 γr.raft.raft.boot k0 (γr.raft.pre ++ A') =
       restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))
-    (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f ∧ leaseTTLsMt E.mt (appliedTableM γr A') f) (PrNew : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True)) :
+    (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f ∧ leaseTTLsMt E.mt (appliedTableM γr A') f) (PrNew : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
+    (secured : Bool := false) :
     backend.rbOwnIn d'.γB membership.clusterBkts bk ∗
-      backend.rbPart d'.γB (restSet E.authMode) bk ∗ membership.clusterMem cl memI ∗
+      srvRestPart secured E.authMode d'.γB bk ∗ membership.clusterMem cl memI ∗
       alarmBeOn al d'.be ∗ authBeOn ast d'.be ∗ clusterBeOnU cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) ∗ lease.lessorBeOn lp d'.be ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A').ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A') ∗ srvEver E A' ⊢
-    srvRestMB (snapE E γ' TM' ci d' g γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) γr k0 A' := by
+    srvRestMB (snapE E γ' TM' ci d' g γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured) γr k0 A' := by
   subst hγB
   iintro ⟨H0, H1, H2, H3, H4, H5, H6, HLt, #HG, #HQ, HU⟩
   iapply srvRestMB_close
@@ -78,19 +79,19 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
   have hmi : memIdOk memI := hmem ▸ restModel_memIdOk' _ _ _
   have hrp : restPresent r.bk := hr ▸ restPresent_restLeasesWith _ _ _
     (restPresent_restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))
-  rw [show srvIds (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) (appliedTableM γr A').ids =
+  rw [show srvIds (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured) (appliedTableM γr A').ids =
     srvIds E (appliedTableM γr A').ids from rfl, hr, snapE_RO,
-    show apply.ltHalf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew)
+    show apply.ltHalf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured)
       (srvIds E (appliedTableM γr A').ids) = apply.ltHalf E (srvIds E (appliedTableM γr A').ids) from rfl,
-    show srvGrantIf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) = srvGrantIf E from rfl,
-    show srvReqsIf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) (appliedTableM γr A') =
+    show srvGrantIf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured) = srvGrantIf E from rfl,
+    show srvReqsIf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured) (appliedTableM γr A') =
       srvReqsIf E (appliedTableM γr A') from rfl,
-    show srvEver (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) A' = srvEver E A' from rfl]
+    show srvEver (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured) A' = srvEver E A' from rfl]
   iframe HLt HG HQ HU
-  unfold srvRestOwnH srvRestOwn srvObjsOn
+  unfold srvRestOwnAtH srvRestOwnAt srvObjsOn
   rw [hrm]
   ihave H0 := (backend.rbOwnIn_congr (GF := GF) _ _ _ _ (fun n h => (hbk n (.inl h)).symm)).1 $$ H0
-  ihave H1 := (backend.rbPart_congr (GF := GF) _ _ _ _ (fun n h => (hbk n (.inr h)).symm)).1 $$ H1
+  ihave H1 := (srvRestPart_congr (GF := GF) secured _ _ _ _ (fun n h => (hbk n (.inr h)).symm)).1 $$ H1
   iframe
   ipureintro; exact ⟨hmi, hrp⟩
 

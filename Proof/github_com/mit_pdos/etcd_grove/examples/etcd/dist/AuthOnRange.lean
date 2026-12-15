@@ -131,11 +131,8 @@ theorem rangeAuthedV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γr : 
   unfold v3rpc.rangeAuthed rangeAuthedV
   rw [hM]
   iintro ⟨#HM, #HF, %info, %m, -, #Hc, #Hb, #Hp, Hf⟩
-  ihave #Hb' : infoBindV Γ.kv.rlog tok info $$ [Hb]
-  · unfold infoBindV
-    iapply (hdrBindV_of_T T (.on (Γ.au mid)) (Γ.au mid) rfl Γ.kv.rlog tok _)
-    iframe HM
-    rw [← infoBoundT_eq]; iexact Hb
+  icases HM with ⟨#Ht, #HR⟩
+  imod infoBindV_of_R1Upd T (Γ.au mid) Γ.cl tok info ⊤ CoPset.subseteq_top $$ [$Ht $HR $Hb] with #Hb'
   cases hs : o.base.serializable
   · simp only [Bool.false_eq_true, ↓reduceIte]
     imod HF $$ Hf with #Hf'
@@ -221,7 +218,7 @@ theorem etcdRangeSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (�
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (mid : w64)
     (md : GrpcMd) (o : OpFull) (hser : o.base.serializable = false) (L₀ : List EntryModel)
     (Q : KVState → IProp GF) (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
+    (□ ∀ d, Ψe d) ∗ tokAttV Γ.cl P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
         (⌜Q = fun _ => iprop(True)⌝ ∨ kvReadAu Γ.kv Q) ⊢
       etcdRangeSpecVOn Γ mid md o (rangePostD eps Γ γR P L₀ o Q mid) Ψe := by
   unfold etcdRangeSpecVOn
@@ -250,7 +247,7 @@ theorem etcdRangeSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (�
   isplitr
   · ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.2.1, Hp.2.2.2.2⟩
   ihave %Hu : iprop(⌜userOk P info.Username'⌝) $$ [Ha Hb]
-  · iapply (userOk_of_bindV Γ.kv.rlog P om ho _ ⟨W64 0, info.Username', W64 0⟩)
+  · iapply (userOk_of_bindV Γ.cl P om ho _ ⟨W64 0, info.Username', W64 0⟩)
     iframe Ha
     iunfold infoBindV at Hb
     iexact Hb

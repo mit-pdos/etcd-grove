@@ -35,7 +35,7 @@ process serves fewer than `2 ^ 48` requests).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RecvLimit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
 public import Proof.go_etcd_io.etcd.server.v3.features.Defs
@@ -437,9 +437,9 @@ def srvDoneChan (ch : GoChan) : IProp GF :=
 instance srvDoneChan_persistent (ch : GoChan) : Persistent (srvDoneChan (GF := GF) ch) := by
   unfold srvDoneChan; infer_instance
 
-/-- An atomic `uint64` field of the server, in an invariant (any value). -/
+/-- Read access to the atomic lead field, hiding its election evidence. -/
 def srvAtomicU64 (a : Loc) : IProp GF :=
-  inv (nroot.@"server") iprop(∃ v : w64, sync.atomic.ownUint64 a (DFrac.own 1) v)
+  iprop(∃ cl id, leadCell a cl id)
 
 instance srvAtomicU64_persistent (a : Loc) : Persistent (srvAtomicU64 (GF := GF) a) := by
   unfold srvAtomicU64; infer_instance

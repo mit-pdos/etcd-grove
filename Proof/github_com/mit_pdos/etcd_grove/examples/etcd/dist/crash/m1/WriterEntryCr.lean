@@ -18,7 +18,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 
 /-- Reconcile the updated membership buckets and return both last-write halves
 at this configuration entry's index, for any apply-thread share. -/
-theorem writerEntryCr_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
+theorem writerEntryCr_closeQ (secured : Bool) (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
     (γw : GName) (E : apply.AEnv GF) (k0 : Nat) (γil : GName)
     (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
@@ -41,15 +41,15 @@ theorem writerEntryCr_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp G
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       iprop(applyThreadQ γ q ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       (W.P γr k0 γ.ph.ls) membership.clusterBkts bk bk' := by
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
   iunfold backend.rbCloseS
   iintro %v0 %v1 %h0 %h1 %hoff ⟨Hhd, Hst, Happ, Hrtm, Hbe, Hl, Hu, Ha, Hr⟩ Hpr Hv
-  imod observeRest s E γr A γa hm d hb bk v1 $$ [$Ha $Hr $Hv] with ⟨Ha, Hr, Hv, %hobs⟩
+  imod observeRest secured s E γr A γa hm d hb bk v1 $$ [$Ha $Hr $Hv] with ⟨Ha, Hr, Hv, %hobs⟩
   have hboot := bootFromParts γr k0 A E γa hm f v0 v1 (hbk ▸ h0) hoff (hbk ▸ hobs.1) hobs.2
   have hw := restImg_member_step γr k0 A m cm ht hd v0 v1
     (fun n hn => (h1 n hn).trans (hbk' n hn)) hoff (fun ha hp _ _ => hboot ha hp)
@@ -85,7 +85,7 @@ theorem writerEntryCr_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp G
   iexact Hreg
 
 /-- The membership close for the share selected by the apply loop. -/
-theorem writerEntryCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
+theorem writerEntryCr_closeOpt (secured : Bool) (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
     (γw : GName) (E : apply.AEnv GF) (k0 : Nat) (γil : GName)
     (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
@@ -108,17 +108,17 @@ theorem writerEntryCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI �
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       (W.P γr k0 γ.ph.ls) membership.clusterBkts bk bk' := by
   simp only [applyThreadOpt_eq_Q]
-  exact writerEntryCr_closeQ (qo.getD (1 : Qp).half) γ TM γr γw E k0 γil A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hwrites W
+  exact writerEntryCr_closeQ secured (qo.getD (1 : Qp).half) γ TM γr γw E k0 γil A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hwrites W
 
 /-- The installed link uses the full boot length even when the caller presents
 a different start for the same membership image. -/
-theorem writerEntryCr_closeBootOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
+theorem writerEntryCr_closeBootOpt (secured : Bool) (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
     (γw : GName) (E : apply.AEnv GF) (k0 : Nat) (γil : GName)
     (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
@@ -142,10 +142,10 @@ theorem writerEntryCr_closeBootOpt (qo : Option Qp) (γ : ApplyNames) (TM : Meta
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       (W.P γr γr.raft.raft.boot.length γ.ph.ls) membership.clusterBkts bk bk' := by
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
   ihave #HlbA := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append A [m]) $$ Hlb
@@ -163,7 +163,7 @@ theorem writerEntryCr_closeBootOpt (qo : Option Qp) (γ : ApplyNames) (TM : Meta
   have hbk'B : ∀ n, membership.clusterBkts n → bk'.lookup n =
       (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ (A ++ [m]))).bk.lookup n :=
     fun n hn => (hbk' n hn).trans (by rw [hAm])
-  iapply writerEntryCr_closeOpt qo γ TM γr γw E γr.raft.raft.boot.length γil A m st ci b rt hlen hpre hid cm ht hd
+  iapply writerEntryCr_closeOpt secured qo γ TM γr γw E γr.raft.raft.boot.length γil A m st ci b rt hlen hpre hid cm ht hd
     s γa hm d hb f bk bk' hbkB hbk'B hwrites W $$ [$Hinv $Hp $Hlog $Hlb]
 
 end Perennial.EtcdGrove.etcd_dist.Skel

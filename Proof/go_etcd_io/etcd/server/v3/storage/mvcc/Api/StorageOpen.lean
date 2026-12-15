@@ -6,6 +6,8 @@ the client's rest (`backendRest`). Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.PrStamp
+
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackend
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackend
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
@@ -48,6 +50,7 @@ theorem etcdStorage_open.law_holds : etcdStorage_open.law (GF := GF) := by
   simp only [List.replicate]
   icases BigSepL.bigSepL_cons.1 $$ Hrt2 with ⟨Hrt1, Hrt2⟩
   icases BigSepL.bigSepL_cons.1 $$ Hrt2 with ⟨Hrt2, -⟩
+  imod mvccWReg_fix bk.gx (fun _ => iprop(True)) $$ Hreg with ⟨Hreg, #Hstamp⟩
   imodintro
   iframe Hrt1 Hrt2
   isplitr [HnK HnH HnRB HnPool HnRA]
@@ -56,10 +59,9 @@ theorem etcdStorage_open.law_holds : etcdStorage_open.law (GF := GF) := by
     isplitr
     · ipureintro; exact ⟨rfl, hP, hcm, Himg, hlp⟩
     iunfold mvccW at HnB
-    iunfold mvccWReg at Hreg
     iframe Hrc
     isplitr
-    · iexists _; iframe HnB; iapply rbUpdAll_true
+    · iexists _; iframe HnB Hstamp; iintro !>; iapply rbUpdAll_for; iapply rbUpdAll_true
     iframe HnPool Hsz HnV HnDl HnFk HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
   · iunfold backendRest
     iframe HnK HnH HnRB HnPool HnRA

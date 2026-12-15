@@ -7,9 +7,9 @@ plan"). Lean-first (no Rocq counterpart).
 `simpleTokensMu`, and a TTL keeper (`simpleTokenTTLKeeper`, while auth is enabled) whose goroutine
 deletes expired tokens. The binding (`tokenProviderOk`'s `info` clause): every token in the map was
 issued to its user. The lock invariant (`simpleLk`) holds, for every entry `t ↦ u` of the map, the
-persistent `tokIssued`-element `t ↦ u` and the spent right to issue `t` (read-only; the auth plan's
-E2c: issuing spends the exclusive `tokFresh`), so that `assign`'s caller, who holds the right to
-issue its token (`authnCtx`), knows the token is not in the map: `assignSimpleTokenToUser`'s panic on a token issued twice is unreachable.
+persistent binding `t ↦ u` in both the externally visible map (`γt`) and the provider's local
+map (`γf`). The caller of `assign` holds an exclusive right to issue that token to its user
+(`authnCtx`). This excludes a second issuance and rules out the panic in `assignSimpleTokenToUser`.
 
 **Two hypotheses, not axioms** (`tokenSimple_okA`'s premises): the keeper's `run` (a `time.Ticker`,
 `Time.After`) and `stop` (the channel protocol between them) are assumed to return given the
@@ -21,7 +21,7 @@ on a context whose `Done()` returns nil or a channel a receive may complete on
 then it was a hypothesis over every context, `ValidSpec`, which is false: a nil context panics at the `select`'s
 `ctx.Done()`, `notes/auth-validspec-false.md`.)
 
-**The mode**: the provider is created with the names of the issued tokens and of the fresh tokens
+**The mode**: the provider is created with the names of the token bindings and its local map
 (`γt`, `γf`), before the store's history exists; it meets the contract in the mode `on γa` for the
 history allocated with those names (`authHist_alloc`). In `off` and `any` the contract's `assign`
 premise carries no right to issue the token, which the panic's refutation needs.
@@ -77,20 +77,15 @@ def keeperMap (k : Loc) : IProp GF :=
   iprop(∃ (km : Loc) (tm : GMap GoString time.Time) (ttl : time.Duration),
     kpF go!"tokens" k ↦□ km ∗ km ↦$ tm ∗ kpF go!"simpleTokenTTL" k ↦□ ttl)
 
-/-- **What `simpleTokensMu` guards** (the provider `p`, the issued tokens' names `γt`, the fresh
-tokens' `γf`, the keepers' `γk`): the map `simpleTokens` with, for each entry `t ↦ u`, the persistent
-issued element `t ↦ u` and the spent right to issue `t` (read-only; the auth plan's E2c); the issued
-tokens' authority; half the current
-keeper field (the other half is the admin side's, `simpleAdmin`: `invalidateUser` reads the field
-outside the mutex; the auth plan's S5d) and the keeper (`nil`, or one of the keepers created, `K`,
-a ghost set whose elements their goroutines hold, so that a keeper's `run` finds its map after
-relocking: S5d), with the maps of all of them; the TTL (positive: `enable` then never reads the
-package default). -/
+/-- The provider's mutex guards the physical token map, the authority for the local map
+`γf`, and persistent elements of both `γt` and `γf` for each entry. It also guards half
+the keeper field (the admin side reads the other half outside the lock), the keeper
+maps indexed by the ghost set `γk`, and the positive TTL. -/
 def simpleLk (p : Loc) (γt γf γk : GName) : IProp GF :=
   iprop(∃ (mp : Loc) (m : GMap GoString GoString) (k : Loc) (K : GMap Loc Unit) (ttl : time.Duration)
       (S : GMap GoString GoString),
     tsF go!"simpleTokens" p ↦ mp ∗ mp ↦$ m ∗
-    ([∗map] t ↦ u ∈ m, ghostMapElem γt t DFrac.discard u ∗ ghostMapElem γf t DFrac.discard ()) ∗
+    ([∗map] t ↦ u ∈ m, ghostMapElem γt t DFrac.discard u ∗ ghostMapElem γf t DFrac.discard u) ∗
     tokAuth γt γf S ∗
     tsF go!"simpleTokenKeeper" p ↦{DFrac.own (1 : Qp).half} k ∗ ⌜k = null ∨ K.lookup k = some ()⌝ ∗
     ghostMapAuth γk 1 K ∗ ([∗map] k' ↦ _u ∈ K, keeperMap k' ∗ ghostMapElem γk k' DFrac.discard ()) ∗
@@ -133,9 +128,9 @@ authority's resources kept. -/
 theorem big_issued (γt γf : GName) (S : GMap GoString GoString) (m : GMap GoString GoString)
     (t : GoString) :
     ([∗map] t ↦ u ∈ m, iprop(ghostMapElem (GF := GF) γt t DFrac.discard u ∗
-        ghostMapElem γf t DFrac.discard ())) ∗ tokAuth γt γf S ⊢
+        ghostMapElem γf t DFrac.discard u)) ∗ tokAuth γt γf S ⊢
       ([∗map] t ↦ u ∈ m, iprop(ghostMapElem (GF := GF) γt t DFrac.discard u ∗
-        ghostMapElem γf t DFrac.discard ())) ∗ tokAuth γt γf S ∗
+        ghostMapElem γf t DFrac.discard u)) ∗ tokAuth γt γf S ∗
       □ (∀ u : GoString, ⌜m !! t = some u⌝ → ghostMapElem γt t DFrac.discard u ∗ ⌜tokShape t⌝) := by
   cases h : m !! t with
   | none =>
@@ -147,26 +142,26 @@ theorem big_issued (γt γf : GName) (S : GMap GoString GoString) (m : GMap GoSt
     icases (BigSepM.bigSepM_lookup_acc h).1 $$ H with ⟨⟨#Hi, #Hf⟩, Hback⟩
     ihave H := Hback $$ [Hf]
     · iframe Hf Hi
-    icases tokAuth_lookup γt γf S t u0 $$ [$Ha $Hi] with ⟨Ha, %Hsh⟩
+    icases tokAuth_lookup γt γf S t u0 $$ [$Ha $Hf] with ⟨Ha, %Hsh⟩
     iframe H Ha
     iintro !> %u %hu
     simp only [Option.some.injEq] at hu
     subst hu; iframe Hi; ipureintro; exact Hsh
 
 /-- A token whose right to issue is held is not in the map. -/
-theorem big_fresh_none (γt γf : GName) (m : GMap GoString GoString) (t : GoString) :
+theorem big_fresh_none (γt γf : GName) (m : GMap GoString GoString) (t user : GoString) :
     ([∗map] t ↦ u ∈ m, iprop(ghostMapElem (GF := GF) γt t DFrac.discard u ∗
-        ghostMapElem γf t DFrac.discard ())) ∗ ghostMapElem γf t (DFrac.own 1) () ⊢
+        ghostMapElem γf t DFrac.discard u)) ∗ ghostMapElem γt t (DFrac.own 1) user ⊢
       ([∗map] t ↦ u ∈ m, iprop(ghostMapElem (GF := GF) γt t DFrac.discard u ∗
-        ghostMapElem γf t DFrac.discard ())) ∗ ghostMapElem γf t (DFrac.own 1) () ∗
+        ghostMapElem γf t DFrac.discard u)) ∗ ghostMapElem γt t (DFrac.own 1) user ∗
       ⌜m !! t = none⌝ := by
   cases h : m !! t with
   | none =>
     iintro ⟨H, Hf⟩; iframe H Hf; ipureintro; trivial
   | some u0 =>
     iintro ⟨H, Hf⟩
-    icases (BigSepM.bigSepM_lookup_acc h).1 $$ H with ⟨⟨-, #Hsp⟩, -⟩
-    ihave %Hne := tokSpent_ne γf t t $$ [$Hsp $Hf]
+    icases (BigSepM.bigSepM_lookup_acc h).1 $$ H with ⟨⟨#Hsp, -⟩, -⟩
+    ihave %Hne := tokSpent_ne γt t t u0 user $$ [$Hsp $Hf]
     exact absurd rfl Hne
 
 /-- `tm.resetSimpleToken(token)`: the keeper's map, kept. -/
@@ -321,7 +316,7 @@ theorem tokenSimple_info_of [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
 theorem tokenSimple_assignToUser [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
     (hγf : γa.fresh = γf) (user tok : GoString) (hsh : tokShape tok) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γt γf ∗
-        tokFresh γa tok }}
+        tokFresh γa tok user }}
       (App (App (Val #(methods (go.GoType.PointerType tokenSimple.ty) go!"assignSimpleTokenToUser" #p))
         (Val #user)) (Val #tok))
     {{ RET #(); tokIssued γa tok user }} := by
@@ -337,7 +332,7 @@ theorem tokenSimple_assignToUser [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   iunfold simpleLk at HI
   icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩
   -- the token is not in the map (its right is held), then issued (whichever branch is taken)
-  icases big_fresh_none γa.tok γa.fresh m tok $$ [Hbig Hfr] with ⟨Hbig, Hfr, %Hnone⟩
+  icases big_fresh_none γa.tok γa.fresh m tok user $$ [Hbig Hfr] with ⟨Hbig, Hfr, %Hnone⟩
   · iframe Hbig; iunfold tokFresh at Hfr; iexact Hfr
   imod tokIssue γa S tok user hsh $$ [$Hauth Hfr] with ⟨%S', Hauth, #Hiss, #Hsp⟩
   · iunfold tokFresh; iexact Hfr
@@ -370,7 +365,7 @@ theorem tokenSimple_assignToUser [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   ihave Hks := Hback $$ Hkp
   (try wp_auto)
   ihave Hbig : [∗map] t ↦ u ∈ (<[tok := user]> m),
-      iprop(ghostMapElem (GF := GF) γa.tok t DFrac.discard u ∗ ghostMapElem γa.fresh t DFrac.discard ()) $$
+      iprop(ghostMapElem (GF := GF) γa.tok t DFrac.discard u ∗ ghostMapElem γa.fresh t DFrac.discard u) $$
       [Hbig]
   · iapply (BigSepM.bigSepM_insert hlk).2
     iframe Hbig Hsp
@@ -390,7 +385,7 @@ theorem tokenSimple_assignToUser [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
 theorem tokenSimple_assign [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
     (hγf : γa.fresh = γf) (ctx : GoInterface) (user : GoString) (rev : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γt γf ∗
-        authnCtx (.on γa) ctx }}
+        authnCtx (.on γa) ctx user }}
       (App (App (App (Val #(methods (go.GoType.PointerType tokenSimple.ty) go!"assign" #p))
         (Val #ctx)) (Val #user)) (Val #rev))
     {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);

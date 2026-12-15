@@ -104,7 +104,7 @@ theorem floorRet_congr (γf : GName) {d d' : DA} (hdb : d'.db = d.db) (hs : d'.s
   iexists f, γrc, rc
   iframe Hia Him
   ipureintro
-  exact ⟨hp.1, fun j hj => openOkW_congr hdb hs pw j (hp.2.1 j hj),
+  exact ⟨hp.1, ⟨by unfold floorDB; rw [hdb]; exact hp.2.1.1, hp.2.1.2⟩,
     fun k hk => openOkW_congr hdb hs pw _ (hp.2.2 k hk)⟩
 
 /-- (I-S; WAL lead 55) **The retired floor at a weaker evidence.** -/
@@ -117,7 +117,7 @@ theorem floorRet_mono (γf : GName) (d : DA) {pw pw' : Prop} (h : pw → pw') :
   iexists f, γrc, rc
   iframe Hia Him
   ipureintro
-  exact ⟨hp.1, fun j hj => openOkW_mono h (hp.2.1 j hj), fun k hk => openOkW_mono h (hp.2.2 k hk)⟩
+  exact ⟨hp.1, ⟨hp.2.1.1, h ∘ hp.2.1.2⟩, fun k hk => openOkW_mono h (hp.2.2 k hk)⟩
 
 /-- (I-S; WAL lead 55) **The retired floor crosses a crash of the WAL before the next open** (`walSyncedIn_crash`;
 at rest the crash is the identity, `walAbsCrash_of_rest`). -/
@@ -128,7 +128,7 @@ theorem floorRet_crash (γf : GName) (d : DA) {w w' : Perennial.EtcdGrove.Robust
 
 /-- (I-S) **Producer, at the crash**: the floor's authority (`0 < f → pw`) and the receipt map, frozen. -/
 theorem floorRet_freeze (E : CoPset) (γf γrc : GName) (f : Nat) (rc : GMap w64 Unit) (d : DA) (pw : Prop)
-    (hrc : rcAtF γf γrc) (hf : ∀ j, j ≤ f → openOk d j) (hfp : 0 < f → pw)
+    (hrc : rcAtF γf γrc) (hf : ∀ j, j ≤ f → floorDB d j) (hfp : 0 < f → pw)
     (hr : ∀ k, rc !! k ≠ none → openOkW d pw (uint.nat k)) :
     monoNatAuthOwn (GF := GF) γf 1 f ∗ ghostMapAuth γrc 1 rc ⊢ |={E}=> floorRet γf d pw := by
   iintro ⟨Ha, Hm⟩
@@ -141,10 +141,7 @@ theorem floorRet_freeze (E : CoPset) (γf γrc : GName) (f : Nat) (rc : GMap w64
   iexists f, γrc, rc
   iframe Hia Him
   ipureintro
-  refine ⟨hrc, fun j hj => ⟨hf j hj, fun hn => .inl ?_⟩, hr⟩
-  by_cases h0 : j = 0
-  · exact h0
-  · exact absurd (hfp (by omega)) hn
+  exact ⟨hrc, ⟨hf f (Nat.le_refl _), hfp⟩, hr⟩
 
 /-- (I-S; WAL lead 55, codex-1 #92 7679200531) **A removal's receipt gives the surviving WAL's synced record**:
 `rmLiveB`'s `WLb (rmAt k)` through the keep's crash wand (`rmAt k` positive). -/
@@ -160,11 +157,11 @@ theorem rmLiveB_pw (γf : GName) (WLb : Nat → IProp GF) {w w' : Perennial.Etcd
 
 /-- (I-S) **Producer at any crash arm** (WAL lead 30; `pw`, WAL lead 55): the floor's authority at `f` (`0 < f → pw`)
 and the receipt rows of the data `d` before the crash, frozen as the floor retired beside the data `d'` the arm leaves,
-given that every index at most `f` is `openOk` of `d'`, every image `d` held is `openOkW` of `d'`, and a removal's
+given that every index at most `f` satisfies `floorDB` of `d'`, every image `d` held is `openOkW` of `d'`, and a removal's
 receipt gives `pw` (`rmLiveB_pw`; a removed receipt is at most the floor, by its row's lower bound). The
 `run`/`ropen`/`ren` arms instantiate `hf`/`hs` from their own bounds. -/
 theorem floorRet_freezeAt (E : CoPset) (γf γrc : GName) (WLb : Nat → IProp GF) (f : Nat) (d d' : DA) (pw : Prop)
-    (hrc : rcAtF γf γrc) (hf : ∀ j, j ≤ f → openOk d' j) (hfp : 0 < f → pw)
+    (hrc : rcAtF γf γrc) (hf : ∀ j, j ≤ f → floorDB d' j) (hfp : 0 < f → pw)
     (hs : ∀ j, d.snaps !! j ≠ none → openOkW d' pw j) :
     (□ ∀ k, rmLiveB (GF := GF) γf WLb k -∗ ⌜pw⌝) ∗ monoNatAuthOwn (GF := GF) γf 1 f ∗ recRowB γrc γf WLb d ⊢
       |={E}=> floorRet γf d' pw := by
@@ -179,14 +176,14 @@ theorem floorRet_freezeAt (E : CoPset) (γf γrc : GName) (WLb : Nat → IProp G
       iunfold rmLiveB at Hrm
       icases Hrm with ⟨-, #Hlb⟩
       ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Ha Hlb
-      ipureintro; exact ⟨hf _ hv.2, fun hn => absurd hp hn⟩
+      ipureintro; exact ⟨(hf _ hv.2).openOk, fun hn => absurd hp hn⟩
   iapply floorRet_freeze E γf γrc f rc d' pw hrc hf hfp hr
   iframe Ha Hm
 
 /-- (I-S; WAL lead 55) **`floorRet_freezeAt` without positive-WAL evidence** (`pw := True`): what the crash arms
 freeze until the floor row carries lead 53's `0 < f → □ HN` (then they freeze at `walSyncedIn (walOf w')`). -/
 theorem floorRet_freezeAtT (E : CoPset) (γf γrc : GName) (WLb : Nat → IProp GF) (f : Nat) (d d' : DA)
-    (hrc : rcAtF γf γrc) (hf : ∀ j, j ≤ f → openOk d' j) (hs : ∀ j, d.snaps !! j ≠ none → openOk d' j) :
+    (hrc : rcAtF γf γrc) (hf : ∀ j, j ≤ f → floorDB d' j) (hs : ∀ j, d.snaps !! j ≠ none → openOk d' j) :
     monoNatAuthOwn (GF := GF) γf 1 f ∗ recRowB γrc γf WLb d ⊢ |={E}=> floorRet γf d' True := by
   iintro ⟨Ha, Hrow⟩
   iapply floorRet_freezeAt E γf γrc WLb f d d' True hrc hf (fun _ => trivial)
@@ -214,7 +211,7 @@ theorem floorPw_true (γf : GName) : ⊢ floorPw (GF := GF) γf True := by
 row's `□ (⌜0 < f⌝ → floorNz γf)` and `floorPw`; a removal's receipt `k` is at most `f` (its lower bound), so it is
 `0` (`openOk` at `0`) or `0 < f`, hence `pw`. At any bound `WLb`. -/
 theorem floorRet_freezeNz (E : CoPset) (γf γrc : GName) (WLb : Nat → IProp GF) (f : Nat) (d d' : DA) (pw : Prop)
-    (hrc : rcAtF γf γrc) (hf : ∀ j, j ≤ f → openOk d' j)
+    (hrc : rcAtF γf γrc) (hf : ∀ j, j ≤ f → floorDB d' j)
     (hs : ∀ j, d.snaps !! j ≠ none → openOkW d' pw j) :
     floorPw (GF := GF) γf pw ∗ □ (⌜0 < f⌝ → floorNz (GF := GF) γf) ∗ monoNatAuthOwn (GF := GF) γf 1 f ∗
       recRowB γrc γf WLb d ⊢ |={E}=> floorRet γf d' pw := by
@@ -236,10 +233,24 @@ theorem floorRet_freezeNz (E : CoPset) (γf γrc : GName) (WLb : Nat → IProp G
       icases Hrm with ⟨-, #Hlb⟩
       ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat k) $$ Ha Hlb
       ipureintro
-      refine ⟨hf _ hv.2, fun hn => .inl ?_⟩
+      refine ⟨(hf _ hv.2).openOk, fun hn => .inl ?_⟩
       exact Classical.byContradiction fun h0 => hn (hfp (by have := hv.2; omega))
   iapply floorRet_freeze E γf γrc f rc d' pw hrc hf hfp hr
   iframe Ha Hm
+
+/-- A generation floor receipt survives through the actual database index.
+A snapshot map entry alone would not justify spending a claim at restart. -/
+theorem floorRet_db (E : CoPset) (hE : ↑floorRetN ⊆ E) (γf : GName) (d : DA) (pw : Prop) (j : Nat) :
+    floorRet (GF := GF) γf d pw ∗ monoNatLbOwn γf j ⊢ |={E}=> ⌜floorDB d j ∧ (0 < j → pw)⌝ := by
+  iintro ⟨#Hr, #Hlb⟩
+  iunfold floorRet at Hr
+  icases Hr with ⟨%f, %γrc, %rc, #Hia, -, %hp⟩
+  iinv Hia with >Ha Hclose
+  ihave %hv := monoNatLbOwn_valid γf 1 f j $$ Ha Hlb
+  imod Hclose $$ Ha with -
+  imodintro
+  ipureintro
+  exact ⟨hp.2.1.1.mono hv.2, fun h => hp.2.1.2 (Nat.lt_of_lt_of_le h hv.2)⟩
 
 /-- (I-S) **Consumer, at the next open**: a certificate at the retired floor is `openOkW` of the data the crash left. -/
 theorem floorRet_open (E : CoPset) (hE : ↑floorRetN ⊆ E) (γs γf : GName) (d : DA) (pw : Prop) (x : w64) :
@@ -263,7 +274,9 @@ theorem floorRet_open (E : CoPset) (hE : ↑floorRetN ⊆ E) (γs γf : GName) (
     ihave %hv := monoNatLbOwn_valid γf 1 f (uint.nat x) $$ Ha Hlb
     imod Hclose $$ Ha with -
     imodintro
-    ipureintro; exact hf _ hv.2
+    ipureintro
+    refine ⟨(hf.1.mono hv.2).openOk, fun hn => .inl ?_⟩
+    exact Nat.eq_zero_of_le_zero (Nat.le_trans hv.2 (Nat.le_of_not_lt (fun h => hn (hf.2 h))))
 
 /-- (I-S) **The conversion at the next open** (WAL lead 30; codex-1 #92 7677494578; `pw`, WAL lead 55): a certificate
 at the retired floor `γf` is, at the new floor `γf'`, re-certified where the open re-certifies (`dataOpenB_pin`'s `hA`

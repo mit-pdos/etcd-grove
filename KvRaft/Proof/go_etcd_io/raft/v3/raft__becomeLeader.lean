@@ -37,20 +37,6 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [StorageMode
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
-/-- `raft.wp_store_stateC` at the value the Go code stores (raft-final P2a: at a term past `0`,
-`XfOk`'s last clause; the premise added, the lemma being private). -/
-private theorem wp_store_state_leader (c : CfgM) (r : Loc) (id : w64) (s : NState)
-    (Hcfg : id ∈ c.voters) (Hpr : ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p ∧ PrActOk s v p)
-    (Ht : s.term ≠ W64 0) (Ht0 : uint.Z s.gh.sn.t0 < uint.Z s.term)
-    (Hhs : s.stepfn = stepFuncOf .leader → s.lead = id)
-    (Hpa : s.stepfn = stepFuncOf .leader → ∀ v p, s.prvals !! v = some p → v ≠ s.lead → PrAk 0 s v p) :
-    {{ ownRaftPhysCV (GF := GF) c c.voters r id s }}
-      (App (Val (GoInstruction (GoStore StateType.ty)))
-        (Val (PairV #(r.[raft, go!"state"]) go_etcd_io.raft.v3.StateLeader)))
-    {{ RET #(); ownRaftPhysCV c c.voters r id { s with role := .leader } }} :=
-  raft.wp_store_stateC c r id s .leader (fun _ _ => Hcfg) (Hpr := fun _ => Hpr)
-    (Hrt := fun _ => Ht) (Hrt0 := fun _ => Ht0) (Hhs := fun _ => Hhs) (Hpa := fun _ => Hpa)
-
 theorem raft.becomeLeader.wp_proof
     (wp_raft_reset : raft.reset.spec (GF := GF) (hG := hG))
     (wp_traceBecomeLeader : traceBecomeLeader.spec (GF := GF) (hG := hG))
@@ -84,17 +70,14 @@ theorem raft.becomeLeader.wp_proof
   -- `r.tick`, `r.lead := r.id`, `r.state := StateLeader`
   wp_apply raft.wp_store_tickC (Hf := .inr rfl) $$ Hphys as Hphys
   wp_apply raft.wp_load_idC $$ Hphys as Hphys
-  wp_apply raft.wp_store_leadC (Hhl := by intro h; exact absurd h Hnl) $$ Hphys as Hphys
-  -- the state, named, so that the progress premise is stated at it
-  ihave Hphys : ownRaftPhysCV c c.voters r id
+  wp_apply raft.wp_store_leadRoleC c r id
       { resetTo { s with stepfn := functions stepLeader [] } s.term with
-          prvals := pvs, ticking := true, lead := id } $$ [Hphys]
-  · iapply ownRaftPhysC_eq c r id _ _ (by rfl) $$ Hphys
-  wp_apply wp_store_state_leader c r id
-      { resetTo { s with stepfn := functions stepLeader [] } s.term with
-          prvals := pvs, ticking := true, lead := id }
-      Hcfg (fun v p hv => ⟨(Hrp v p hv).prOkN Hnw Hli1, PrActOk.of_inactive (Hrp v p hv).2.2.2.2⟩) Hnz Hlt0 (fun _ => rfl)
-      (by intro _ v p hv _; exact ResetPr.prAk (Hrp v p hv) Hnw) $$ Hphys as Hphys
+          prvals := pvs, ticking := true } id .leader (fun _ _ => Hcfg)
+      (Hpr := fun _ v p hv => ⟨(Hrp v p hv).prOkN Hnw Hli1, PrActOk.of_inactive (Hrp v p hv).2.2.2.2⟩)
+      (Hrt := fun _ => Hnz) (Hrt0 := fun _ => Hlt0) (Hhs := fun _ _ => rfl)
+      (Hpa := by intro _ _ v p hv _; exact ResetPr.prAk (Hrp v p hv) Hnw) $$ Hphys as Hpending
+  rw [show go_etcd_io.raft.v3.StateLeader = #(stateW64 .leader) from rfl]
+  wp_apply raft.wp_store_rolePending $$ Hpending as Hphys
   -- the state is now `becomeLeaderPre` up to the order of the record updates
   ihave Hphys : ownRaftPhysCV c c.voters r id { becomeLeaderPre id s with prvals := pvs } $$ [Hphys]
   · iapply ownRaftPhysC_eq c r id _ _ ?_ $$ Hphys

@@ -4,6 +4,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.W
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterIncomingWalkPostLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterIncomingOpenLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyWalkCrash
+public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__Recover
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrv
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStageLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SavedHookRun
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterIncomingKVLinked
@@ -172,9 +174,9 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     (st : ApplyState) (b : GoInterface)
     (hle : uint.Z (ciEff γ st.k) ≤ uint.Z sv.Metadata'.Index')
     (hp : uint.Z st.p ≤ uint.Z sv.Metadata'.Index')
-    (hLR : lease.lessor.Recover.spec (GF := etcdDistGF) (hG := hG))
+    (hLR : ∀ D, lease.lessor.Recover.specDomain (GF := etcdDistGF) (hG := hG) D)
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A : List EntryModel)
-    (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
+    (hRO : srvRestShape E d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
     -- (P6.2, 2026-11-03, F9) a mode the server runs in, in place of `hoff`; `Recover` with auth on
     (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true)
     (hRecOn : E.authOn = true → authRecoverOn.spec (GF := etcdDistGF) (hG := hG))
@@ -221,6 +223,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     (hNAuB : schema.NewAuthBackend.spec (GF := etcdDistGF) (hG := hG))
     -- (P6.2, F9) the image's auth facts by the mode (off, `hauthb`), its log `A'`
     (A' : List EntryModel) (hauthI : snapAuthImgM E.authMode γr d.P D A A') (hAA' : A <+: A')
+    (ht : E.lpRow ≠ none → ∀ id, id ∈ (appliedTableM γr A').ids ↔ id ∈ Lr)
     -- (d6 round (B) B2, Finding 13, proposed) the image's committed log ends at the snapshot's index
     (hiA : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length)
     -- (strict M1, 2026-11-06) the image's state reachable and short (`dbImage`'s `imageStOk`; the
@@ -281,7 +284,8 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     -- The old backend retains its own lock predicate through the swap.
     (TMo : TMFam etcdDistGF) (TMoh : ApplyNames → TMFam etcdDistGF)
     (hc0 : γr.kv.c0 = W64 0) (hch : γr.kv.ch0 = apply.alarmChain true false false)
-    (hlog0 : γr.kv.log0 = [[], []]) (hlg : γr.kv.lg = false) (hau : γr.kv.au = false)
+    (hlog0 : γr.kv.log0 = [[], []])
+    (hgate : ¬ E.adminGate)
     (reg : GName) (hr : γr.raft.raft = { (memberDataNU cn dep bl i).γ with reg := reg })
     (hγ : γ = δ.withPh γ.ph)
     (hCb : Cb = (memberPinStore cn dep bl i L γd γf owner δ ic p).Cb)
@@ -294,7 +298,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     let QIn := fun (_ : backend.BNames) (_ : w64) => (iprop(True) : IProp etcdDistGF)
     let TMn := incomingTM fresh γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')) ρ.lw IrIn QIn
     {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-       (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) cw ∗ E.LE cw) ∗
+       (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) cw ∗ E.LE cw) ∗ srvTag E γr A ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
        ciRaftTerm γ.ci rt ∗ □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
        -- (D1 (b)) the reloaded pair's raft-term certificate (default `True`)
@@ -386,12 +390,12 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe Hp hsh hWA hj s ep ap sn sv γ ci TM E ρ γr ai
     at0 dsi nc cfg ss hk hi d D lgh hkb hdbo hsop hP hmmap hdd tI hmeta st b hle hp hLR al ast lp cl x A hRO
     hany hon hRecOn mono recs U reqOf Lr L0 hbe0 hrmono hrUL hmlg hreq hperm hrem hcap hlgf r0 u hxA hbr
-    hstart hSTP hCIg γp hrbw stp i0 J hSdd hnf hNAB halarm halbi hmbP hlpw hNAuB A' hauthI hAA' hiA hst
+    hstart hSTP hCIg γp hrbw stp i0 J hSdd hnf hNAB halarm halbi hmbP hlpw hNAuB A' hauthI hAA' ht hiA hst
     hnl hNMB hmemb hClose hCRec memI himg hmem hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm
     hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt cw hcl hcwA
-    PrOld TMo TMoh hc0 hch hlog0 hlg hau reg hr hγ hCb hHn S Lk CIP HkS IrIn QIn TMn
+    PrOld TMo TMoh hc0 hch hlog0 hgate reg hr hγ hCb hHn S Lk CIP HkS IrIn QIn TMn
   subst Hn
-  wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, ⟨%js, %isrc, HSsrc⟩, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, %Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA'⟩
+  wp_start as ⟨⟨Hclh, Hle⟩, Htag, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, ⟨%js, %isrc, HSsrc⟩, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, %Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA'⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨-, -, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
@@ -681,7 +685,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
       γr ρ.lw k0 γil d' D hmeta rfl rfl
       ⟨by simp [s', ciEff, π', π0], by simp [s', ciEff, π', π0]⟩ (by simpa [π', π0] using hle)
       hstart rfl rfl p ρ0 ρIn (S.Tk γB iN J sv.Metadata'.Index') RIn (config.backendPathOf cfg.DataDir')
-      TMin PkhIn Qo iN bm hbm hret d.be d.γB γp Htb0 hrbw hbr' hlpw hcm' hpre hlg)
+      TMin PkhIn Qo iN bm hbm hret d.be d.γB γp Htb0 hrbw hbr' hlpw hcm')
     $$ [Hown Hrtm Hnew Hls' Hlast Hbo Hpin0 HwReg Hoo Hst Hout] as
       ⟨Hcur, #Hreg', Hown, Hrtm, HTk, ⟨Hnm, #HRmF⟩, Hpin, #HshO, HrQ, Hback, Hswap, HnCk, HmB',
        #HnBS, #HnSC, HnTok, HnOk, #Hhv0, HnH, HnRB, HnRA, HnPl, HnOh, HnOB, HrtA, HrtM, #HnS, Hnwb,
@@ -700,8 +704,6 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     isplitr; · iExactEq HWP; rfl
     isplitl [HwReg]; · iExactEq HwReg; rfl
     isplitr; · iintro !>; iExactEq HkSz; rfl
-    isplitr; · iExactEq HkvIn; rfl
-    isplitr; · iExactEq HlogIn; rfl
     isplitl [Hoo]; · iExactEq Hoo; rfl
     isplitl [Hst]; · iExactEq Hst; rfl
     iExactEq Hout
@@ -730,11 +732,11 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   ihave #HkSz' : □ (∀ (γ' : backend.BNames) (b' : Loc), mvcc.keySized (GF := etcdDistGF) γ' d'.P b') $$ []
   · rw [hP']; iexact HkSz
   -- the old backend's objects, from the rest resource
-  -- (the lease-grant stage, 2.9; the lease-expiry plan's X2) a cluster that grants none
+  obtain ⟨secured, hRO, -⟩ := hRO
   rw [hRO]
-  iunfold srvRestOwnH at HRS
+  iunfold srvRestOwnAtH at HRS
   icases HRS with ⟨HoRO, HoObj⟩
-  iunfold srvRestOwn at HoRO
+  iunfold srvRestOwnAt at HoRO
   -- (P6.2) the old backend's buckets: nothing uses them after the install
   icases HoRO with ⟨-, -, HoMem, -⟩
   iunfold srvObjsOn at HoObj
@@ -748,7 +750,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   have hstq : E.stq = (1 : Qp).half.half.half := HenvW.2.2.1.2.1
   imod incomingReleaseKV hj s γ π' E γr ρ.lw ua x d L0 Lr hkb hwin hstq hns
       $$ [$HkvAll $Hufor $HaKV $HshO $HrQ $HL0] with
-        ⟨#Haus, HmO, HmB, HwSt, HcrO, HERD, HLt1, HLt2,
+        ⟨#Haus, HmO, HmB, HwSt, HcrO, HERD, HLt1, HLt2, Hdom,
          ⟨%up, %Hup, HuOwn⟩, ⟨%Ll, %HLeq, #HlK, HlUser⟩, %γtw, %HWt, #Hti, HlWt⟩
   iunfold lease.lessorUserW at HlUser
   icases HlUser with ⟨HlOwn, HlRd, HlRv⟩
@@ -798,9 +800,9 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   -- (#90 r36, ledger 2026-12-09 r36) with the apply thread's half of the lessor's epoch (`E.LE`, the server's
   -- `srvLessorEpoch`, `srvEnvOk`'s `srvLpFix`), lent: the epoch ends (`epochEnded`), what `Recover` takes
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hfixE⟩ := HenvW.2.2.2
-  ihave Hle : srvLessorEpoch (GF := etcdDistGF) s ρ.kv (mvcc.api.mvccLeases E.γ) cw $$ [Hle]
+  ihave Hle : srvLessorEpochAt (GF := etcdDistGF) (srvRowOf E.lpRow) s ρ.kv (mvcc.api.mvccLeases E.γ) cw $$ [Hle]
   · rw [← hfixE.le]; iexact Hle
-  iunfold srvLessorEpoch at Hle
+  iunfold srvLessorEpochAt at Hle
   icases Hle with ⟨%lE, %εE, #HlE, HepE, #HpoolE, %HεE, HrvE⟩
   ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlE Hlpf
   subst HlEq
@@ -908,7 +910,9 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     · iexact HtpE
     · imodintro; iapply HWltR $$ %(mvccLeases E.γ) %id %tr %hm
   ihave HU0 := srvPrI_rbUpdS_lease (GF := etcdDistGF) γr k0 π0.ls (fun _ => True) (backend.rbData d.P D) trivial
-  wp_apply hLR lp (mvccLeases E.γ) d.be d' (mvcc.api.mvccW d'.gx)
+  icases incomingDomain E γr A A' Ll Lr hAA' ht $$ [Htag HA' Hdom HlRv] with ⟨%Dtag,HlRv,HbackTag⟩
+  · iframe Htag HA' Hdom HlRv
+  wp_apply hLR Dtag lp (mvccLeases E.γ) d.be d' (mvcc.api.mvccW d'.gx)
       (PkIn d'.γB) (1 : Qp).half
       (fun _ => True) (backend.rbData d.P D) _ rd0 Ll _ mono recs U reqOf Lr εE PrNew
       trivial (by rw [hP']; exact hlpw) hbe0 hmonoL hULL hreq hperm hrem hcap
@@ -919,10 +923,11 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     ihave HnRB := backend.rbOwnIn_part (GF := etcdDistGF) _ _ _ $$ HnRB
     isimp only [hP'] at HnRB
     rw [hP']; iframe #; iframe HoLe HlOwn HlRv HnOh Hwb2 HnRB Hro HEvR HehE
+  ihave ⟨HlRv,Hdom,Htag⟩ := HbackTag $$ HlRv
   -- (#90 r36) the epoch half back into `E.LE`
   ihave Hle : E.LE (srvClaimM γr A') $$ [HehE HrvE]
   · rw [hfixE.le]
-    iunfold srvLessorEpoch
+    iunfold srvLessorEpochAt
     iexists lease.lessorIface lp, εE
     iframe Hlpf HpoolE
     isplitl [HehE]
@@ -953,6 +958,12 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     iexact HnRB
   -- the image's lease bucket, kept (opaque from here: the later calls' posts would unfold it)
   generalize hlb : (((backend.rbData d.P D).lookup go!"lease").getD ∅) = lb
+  -- Recover returns the raw lease bucket after its last initialization write.
+  -- Keep the client share for the applier and finish MVCC registration.
+  imod srvLeaseProtect d'.γB ((backend.rbData d.P D).insert go!"lease" lb)
+    (by simp [mvcc.leaseName, go_etcd_io.etcd.server.v3.storage.schema.leaseName])
+    $$ HnRB with ⟨#Hprot, Hlease, HnRB⟩
+  imod HsF $$ [$Hprot $HrtA $HrtM] with ⟨#Hstamp, HsF, HrtA, HrtM⟩
   ihave HEv : apply.everOwn E (U ++ recs.map (·.1)) $$ [HEvP HEvK]
   · by_cases hrn : recs = []
     · irevert HEvK
@@ -1169,7 +1180,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   ihave #Halpkg : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
   · iPkgInit
   icases toks_take d'.γB.wb 2 1 (by omega) $$ Hwb2' with ⟨Hwb2', Hwba⟩
-  ihave HnRB := backend.rbOwnIn_part (GF := etcdDistGF) _ (fun _ => True) _ $$ HnRB
+  ihave HnRB := backend.rbOwnIn_part (GF := etcdDistGF) _ (fun n => n ≠ mvcc.leaseName) _ $$ HnRB
   -- Split the alarm, auth and cluster claims before the three recovery calls.
   ihave HnTok := backend.rbClaimToks_sub d'.γB d.P (fun n => ¬ membership.memberBkts n)
     (fun n => (n = go!"alarm" ∨ authBkts n) ∨ n = go!"cluster") (fun n h => by
@@ -1190,7 +1201,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   isimp only [hP'] at HnPl
   wp_apply v3alarm.AlarmStore.wp_RecoverPr al d.be abl sfv.lg d'.be d'.γB d.P
       (mvcc.api.mvccW d'.gx) PkClose (1 : Qp).half
-      (fun _ => True) ((backend.rbData d.P D).insert go!"lease" lb) [] PrClose trivial
+      (fun n => n ≠ mvcc.leaseName) ((backend.rbData d.P D).insert go!"lease" lb) [] PrClose (by decide)
       (by simp [mvcc.KBReal.P, mvcc.restBuckets]) halbi.1
     $$ [HoAl HnOh Hwba Hwa2 HnRB HnPl HthT HnTokA]
     as %aerr ⟨%Haerr, HnAl, HnOh, HnPl, HthT, HnRB, -⟩
@@ -1208,8 +1219,8 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     · ipureintro
       rw [GMap.lookup_insert_ne _ _ (by decide)]
       exact ⟨halarm, List.nodup_nil⟩
-    iapply srvPrI_rbUpdS_alarm γr k0 π0.ls (fun _ => True)
-      ((backend.rbData d.P D).insert go!"lease" lb) trivial
+    iapply srvPrI_rbUpdS_alarm γr k0 π0.ls (fun n => n ≠ mvcc.leaseName)
+      ((backend.rbData d.P D).insert go!"lease" lb) (by decide)
       (by rw [GMap.lookup_insert_ne _ _ (by decide)]; exact halarm)
   rw [alarmBk_nil]
   ihave HnAl : alarmEmpty al d'.be $$ [HnAl]
@@ -1231,11 +1242,20 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   · iPkgInit
   imod (backend.plHook_persist (GF := etcdDistGF) d'.γB g) $$ HnH with #HplRO
   let ChOld := {srvApi.srvChan (GF := etcdDistGF) γ ρ.lw with loan := true}
+  let K := fun n => kitSet E.authMode n ∧ n ≠ mvcc.leaseName
+  have hsplit (r : backend.Data) :
+      backend.rbOwnIn (GF := etcdDistGF) d'.γB (fun n => n ≠ mvcc.leaseName) r ⊢
+        backend.rbOwnIn d'.γB auth.authBkts r ∗ backend.rbOwnIn d'.γB K r := by
+    unfold K
+    cases hM : E.authMode with
+    | any => exact absurd hM hany
+    | offN γo => simp [hM, auth.AuthMode.isOn] at hon
+    | on γa => exact (rbOwnIn_auth_split_protected d'.γB r).1
   wp_apply (wp_authRecoverM_chan ChOld s ast aubl sfv.lg E γr ua A A' d d'
       (mvcc.api.mvccW d'.gx) PkClose g
       (((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅) hkb hany hon
       (snapAuthImgR_of _ γr d.P D A A' hauthI) hAA' (by rw [hP']; exact halbi.2)
-      Hlgnn Hgnn hRecOn PrClose (by simp [hau]))
+      Hlgnn Hgnn hRecOn PrClose (fun hg => (hgate hg).elim) (fun n => n ≠ mvcc.leaseName) K (hsplit _))
     $$ [HauR HoAu Hauar HnOh HnPl HthT HnRB HnRA HnTok HoOh]
     as ⟨HnAu, HnOh, HnPl, HthT, HnRB, HoOh, Hauar⟩
   · rw [hP']; iframe #; iframe HauR HoAu Hauar HnOh HnPl HthT HnRB HoOh
@@ -1254,13 +1274,13 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   ihave #Hmempkg : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
   wp_apply membership.RaftCluster.wp_SetBackendPr cl d.be mbl sfv.lg d' (mvcc.api.mvccW d'.gx) PkClose
-      (srvOpenQ E.authMode) (snapKeepS E.authMode)
+      (srvOpenQ E.authMode) K
       (((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)
       (membership.memUrls (memBoot γr.raft.raft.boot)) PrClose
-      (fun n h => snapKeepS_cluster _ n h) (by rw [hP']; exact hmbP.1) (by rw [hP']; exact hmbP.2.1)
+      (fun n h => ⟨kitSet_of _ n (clusterBkts_not_auth n h), fun he => lease_not_clusterBkts (he ▸ h)⟩) (by rw [hP']; exact hmbP.1) (by rw [hP']; exact hmbP.2.1)
       (by rw [hP']; exact hmbP.2.2)
     $$ [HoCl HnOh Hwbm HnRB] as ⟨HnCl, HnOh, HnRB⟩
-  · ihave HnRB := backend.rbOwnIn_part (GF := etcdDistGF) _ (snapKeepS E.authMode) _ $$ HnRB
+  · ihave HnRB := backend.rbOwnIn_part (GF := etcdDistGF) _ K _ $$ HnRB
     rw [hP']; iframe #; iframe HoCl HnOh HnRB
     isplitr
     · ipureintro; exact Hlgnn
@@ -1340,9 +1360,12 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
       GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),
       GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide)]
     exact himg
-  icases (rbOwnIn_keep_split (GF := etcdDistGF) E.authMode d'.γB _).1 $$ HnRB
+  ihave Hlease := (backend.rbCell_congr true d'.γB mvcc.leaseName
+    ((backend.rbData d.P D).insert go!"lease" lb)
+    (((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)
+    (by symm; rw [GMap.lookup_insert_ne _ _ (by decide)])).1 $$ Hlease
+  icases rbOwnIn_kit_rest_protected E.authMode d'.γB _ $$ [$HnRB $Hlease]
     with ⟨HnRC, HnRB⟩
-  ihave HnRB := backend.rbOwnIn_part (GF := etcdDistGF) _ _ _ $$ HnRB
   wp_apply hCRec cl d' (mvcc.api.mvccW d'.gx) PkClose PrClose
       ((((backend.rbData d.P D).insert go!"lease" lb).insert go!"alarm" ∅)) _ memI (membership.memUrls (memBoot γr.raft.raft.boot)) himg' hurl hmsz hvoters
       (by rw [hP']; exact hmbP.2.2) (by rw [hP']; exact hmbP.1) (by rw [hP']; exact hmbP.2.1)
@@ -1470,7 +1493,10 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
         rw [Hn1]
         exact membersCov_step mps idm L (L ++ [px.2]) _ px Hpx Hcov
           (fun x hx => List.mem_append_left _ hx) (fun _ => List.mem_append_right _ (by simp))
-    · wp_join_done
+    · first
+      | wp_join_done
+      | simp only [decide_eq_false Hif, decide_true, ↓reduceIte]
+        isplitl []; · itrivial
       iexists L
       iframe
       iframe s
@@ -1566,6 +1592,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   · ipureintro
     obtain ⟨h1, h2, h3⟩ := Hopts'
     exact ⟨hP', rfl, hcm', rfl, hbr', Hcov, Hgnn, h1, h2.trans Hkveq.symm, h3⟩
+  isplitr; · iExactEq Hstamp; rfl
   isplitr
   · first | iExactEq HnBS; rfl | rw [hP']; iExactEq HnBS; rfl
   isplitr; · iExactEq HnFreeze; rfl

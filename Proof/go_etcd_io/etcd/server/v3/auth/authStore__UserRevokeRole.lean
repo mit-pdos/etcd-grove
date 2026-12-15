@@ -6,7 +6,7 @@ counterpart). The loop over the user's roles keeps those other than the revoked 
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__UserRevokeRole
-public import Proof.go_etcd_io.etcd.server.v3.auth.LatestTie
+public import Proof.go_etcd_io.etcd.server.v3.auth.AdminBatch
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCache
 public import Spec.go_uber_org.zap.Strings
 public import Spec.go_uber_org.zap.Logger__Error
@@ -36,16 +36,27 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-theorem auth.authStore.UserRevokeRole.wp_tieB
-    (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
+/-- UserRevokeRole uses the same locked operations with either kind of close. -/
+theorem auth.authStore.UserRevokeRole.wp_batch
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Strings : zap.Strings.spec (GF := GF) (hG := hG))
     (h_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
-    auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post r name role en sc0 be BL
-  wp_start as ⟨#Hinv, #Hr, %Hnamelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩
+  ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (T Wb Start X : IProp GF) (Close : AuthState → IProp GF)
+    (hs : List AuthState) (Pre Post : IProp GF) (r : Loc) (name role : GoString) (b0 : Bool) (sc0 : AuthState) (be : AuthBackend),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
+      userRevokeRoleReqIs r name role ∗ ⌜userKeysOk M hs⌝ ∗ authOwn M hs ∗
+      authWRxU st M T b0 sc0 be ∗ Wb ∗ Wb ∗ adminBatchAt be M T Wb Pre Start X Post Close ∗
+      Pre ∗ Start ∗ finishStep M hs (stepOf (userRevokeRoleF b0 name role)) Close ∗
+      ⌜∀ en : Bool, stepOk M hs (stepOf (userRevokeRoleF en name role))⌝ ∗
+      capNextM M hs (stepOf (userRevokeRoleF b0 name role)) }}
+    (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"UserRevokeRole")) (Val #r))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); ∃ (b : Bool) (sc : AuthState), (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ authWRxU st M T b sc be ∗
+      respOk etcdserverpb.AuthUserRevokeRoleResponse resp err ∗ ∃ en : Bool, ⌜en = b0⌝ ∗ enabledVerdict M en ∗
+      adminOutP M hs (stepOf (userRevokeRoleF en name role)) noExtra err (tieStep M hs b0 sc0 b sc) }} := by
+  intro st R M T Wb Start X Close hs Pre Post r name role en sc0 be
+  wp_start as ⟨#Hinv, #Hr, %Hnamelen, Hown, HWR, Hw1, Hw2, Hbatch, Hpre, Hstart, Hfinish, %Hok, #Hcap⟩
   have HMon : M.isOn = true := by
     first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   icases authErrVar_of_init .userNotFound $$ Hpkg with ⟨%eUNF, #HeUNF⟩
@@ -57,13 +68,13 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, -, -, -⟩
   iunfold userRevokeRoleReqIs at Hr
   icases Hr with ⟨%Hrnn, #HN, #HR⟩
-  iunfold authWRxB at HWR
+  iunfold authWRxU at HWR
   icases HWR with ⟨⟨Hbe, #Hbeok⟩, HT, Hen, #Hev, Hca, #Hcsn⟩
   ihave Hen := flagAt_F _ _ _ HMon $$ Hen
   icases Hen with ⟨Hen, HenQ⟩
-  ihave #Hbeok' := Hbeok
-  iunfold authWBackendOk at Hbeok'
-  icases Hbeok' with ⟨%bi, %Hbi, #HBatch, #HFC⟩
+  iunfold adminBatchAt at Hbatch
+  icases Hbatch with ⟨%bi, %Hbi, #HBatch⟩
+  iunfold finishStep at Hfinish
   subst Hbi
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -99,10 +110,10 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
     (try wp_auto)
     iapply HΦ
     iexists true, sc0
-    isplitl [Hcs]
-    · iapply csContract_noWriteF P f Pre Q Post (by nofun) $$ Hcs
+    isplitl [Hpre]
+    · iright; iframe Hpre; ipureintro; nofun
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxU; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     isplitr
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -128,18 +139,17 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
   have hnr : ¬ (en = true ∧ name = rootRole ∧ role = rootRole) := Hif
   clear Hif
   wp_apply HBatch as %tx Htx
-  iunfold authBatchTxOk at Htx
-  icases Htx with ⟨%ti, %Hti, %Lk, %Sw, #HLk⟩
+  icases Htx with ⟨%ti, %Hti, %Lk, %Sw, #HLock, Hops, Hcommit, #HUnlock⟩
   subst Hti
-  ihave #HLk' := HLk
-  iunfold authBatchTxLk at HLk'
-  icases HLk' with ⟨#HLock, #HRd, #HPutU, -, -, -, -, -, #HUnlock, -, -⟩
+  iunfold adminCommit at Hcommit
+  iunfold authReal.batchOps at Hops
+  icases Hops with ⟨#HRd, #HPutU, -, -, -, -, -, -, -⟩
   (try wp_auto)
   wp_bind (App (Val #(methods ti.ty go!"Lock" ti.v)) (Val #()))
-  iapply HLock $$ %hs %Pre %Q %Post [$Hcs $HT $Hown]
+  iapply HLock $$ %hs [$Hpre $Hstart $HT $Hown]
   inext
   iintro ⟨%st0, HL, Hsw, Hown, %Hl0⟩
-  ihave #HRd' := HRd $$ %Post
+  ihave #HRd' := HRd $$ %X
   iunfold authReaderOk at HRd'
   icases HRd' with ⟨#HUG, -, -, -, -⟩
   wp_take_receipt as Hrc
@@ -152,7 +162,10 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
   wp_if_destruct
   · -- no such user
     ihave %Hnone := userOut_null st0 name $$ Hu
-    wp_apply HUnlock $$ %st0 %Post %hs [$HL $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
+    have hout : (stepOf (userRevokeRoleF en name role)) st0 (.err .userNotFound) := by
+      simp [stepOf, userRevokeRoleF, hnr, Hnone]
+    ihave Hclose := Hfinish $$ %st0 %(.err .userNotFound) %st0 %(⟨Hl0, hout, Hl0⟩)
+    wp_apply HUnlock $$ %st0 %hs [$HL $Hclose $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
     · ipureintro; exact Hl0
     (try wp_auto)
     iapply HΦ
@@ -160,7 +173,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxU; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     isplitr
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -176,8 +189,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
     · ipureintro; exact tieStep_same _ _ _ _
     isplitr
     · ipureintro
-      refine ⟨Hl0, ?_⟩
-      simp [stepOf, userRevokeRoleF, hnr, Hnone]
+      exact ⟨Hl0, hout⟩
     simp only [outRes, authErrOf, AuthErr.var]
     iframe Hown
     iexists eUNF; iframe HeUNF; ipureintro; rfl
@@ -280,7 +292,11 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
       apply hlen_iff.mp
       have h1 := Hsll.1; have h2 := Hrl.1
       first | (rw [h1, h2]; word) | (revert Hif; word) | omega
-    wp_apply HUnlock $$ %st0 %Post %hs [$HL $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
+    have hout : (stepOf (userRevokeRoleF en name role)) st0 (.err .roleNotGranted) := by
+      have : role ∉ roles := Hurr ▸ hnot
+      simp [stepOf, userRevokeRoleF, hnr, Hlook, this]
+    ihave Hclose := Hfinish $$ %st0 %(.err .roleNotGranted) %st0 %(⟨Hl0, hout, Hl0⟩)
+    wp_apply HUnlock $$ %st0 %hs [$HL $Hclose $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
     · ipureintro; exact Hl0
     (try wp_auto)
     iapply HΦ
@@ -288,7 +304,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxU; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     isplitr
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -304,9 +320,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
     · ipureintro; exact tieStep_same _ _ _ _
     isplitr
     · ipureintro
-      refine ⟨Hl0, ?_⟩
-      have : role ∉ roles := Hurr ▸ hnot
-      simp [stepOf, userRevokeRoleF, hnr, Hlook, this]
+      exact ⟨Hl0, hout⟩
     simp only [outRes, authErrOf, AuthErr.var]
     iframe Hown
     iexists eRNG; iframe HeRNG; ipureintro; rfl
@@ -320,7 +334,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
   imod (ownSlice_persist _ _ _) $$ Hsl with #Hsl'
   have hsorted' : roles'.Pairwise go.GoStringLt := by rw [hroles']; exact (Hurr ▸ Hsorted).filter _
   wp_bind (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #uu))
-  iapply HPutU $$ %st0 %Post %uu
+  iapply HPutU $$ %st0 %X %uu
     %({ ur with roles := roles' } : UserRec) %AuthSess.init
     [HL Hrc Hsw Huu]
   · iframe HL Hrc Hsw
@@ -342,7 +356,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
   have hstep : userRevokeRoleF en name role st0 = .next (bump (putUser st0 name roles')) := by
     have : role ∈ roles := Hurr ▸ hin
     simp only [userRevokeRoleF, hnr, Hlook, this, if_false, if_true, hroles', Hurr]
-  ihave HL : Lk (putUser st0 name roles') Post $$ [HL]
+  ihave HL : Lk (putUser st0 name roles') X $$ [HL]
   · iExactEq HL
     rw [putUserRec_same st0 ({ ur with roles := roles' } : UserRec) (by show ur.noPassword = st0.noPw ur.name; rw [Hunp, Hurn])]
     rw [Hurn]
@@ -351,11 +365,9 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
   ihave #Hcap1 := Hcap
   ihave #Hcn := capNextM_step M hs (userRevokeRoleF en name role) st0 (bump (putUser st0 name roles')) Hl0
     (by rw [hstep]; try simp_all) $$ Hcap1
-  wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putUser st0 name roles') Post hs st0 BL (fun _ _ => iprop(True)))
-    $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-  · isplitr
-    · iapply saveRevRb_true
-    ipureintro
+  wp_apply Hcommit $$ %st %R %(putUser st0 name roles') %hs %st0 [$Hpkg $Hinv $HL $Hown $Hcn]
+    as ⟨%rev, %Hrev, HL, Hown⟩
+  · ipureintro
     refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putUser _ _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
     intro hM; exact absurd hM (by simp [HMon])
   have Hl1 := histLast_after M hs (putUser st0 name roles') rev (fun h => absurd h (by simp [HMon])) Hrev
@@ -364,7 +376,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
   wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
     (Val #(GoInterface.ok ti)))
   icases (authOwnF_split _ _).1 $$ Hown with ⟨Hown, HshR⟩
-  iapply (h_refresh st R M ti (fun x => Lk x Post)
+  iapply (h_refresh st R M ti (fun x => Lk x X)
       ({ putUser st0 name roles' with revision := rev } : AuthState) (hs ++ [bump (putUser st0 name roles')]))
     $$ [HL Hca Hown]
   · iframe Hpkg Hinv
@@ -412,7 +424,9 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
   simp only [TypedPointsto.typedPointstoDef]
   iNamed Hresp
   (try wp_auto)
-  wp_apply HUnlock $$ %_ %Post %(hs ++ [bump (putUser st0 name roles')]) [HL $Hsw $Hown $Hw1 $Hw2]
+  ihave Hclose := Hfinish $$ %st0 %(.next (bump (putUser st0 name roles')))
+    %({ (putUser st0 name roles') with revision := rev } : AuthState) %(⟨Hl0, hstep.symm, Hl1⟩)
+  wp_apply HUnlock $$ %_ %(hs ++ [bump (putUser st0 name roles')]) [HL $Hclose $Hsw $Hown $Hw1 $Hw2]
     as ⟨HPost, HT, Hown⟩
   · isplitl [HL]
     · iExactEq HL
@@ -424,7 +438,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
   isplitl [HPost]
   · ileft; iexact HPost
   isplitl [Hbe HT Hen HenQ Hca]
-  · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hsnap; iframe Hbe Hbeok
+  · iunfold authWRxU; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hsnap; iframe Hbe Hbeok
   isplitl [Header state sizeCache unknownFields]
   · iunfold respOk; isplitr
     · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩
@@ -446,6 +460,28 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
     all_goals rfl
   · ipureintro; trivial
 
+theorem auth.authStore.UserRevokeRole.wp_tieB
+    (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
+    (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
+    (h_String : zap.String.spec (GF := GF) (hG := hG))
+    (h_Strings : zap.Strings.spec (GF := GF) (hG := hG))
+    (h_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
+    auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG) := by
+  intro st R M P f T Wb hs Pre Q Post r name role en sc0 be BL
+  iintro %Φ ⟨#Hpkg, #Hinv, #Hr, %Hnamelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
+  icases ordinaryBatch true (fun _ => h_commitRevision) st be M P f T Wb Pre Q Post BL hs (stepOf (userRevokeRoleF en name role)) en sc0
+    $$ [$HWR $Hcs] with ⟨HWR, HB, Hpre, Hstart, Hfinish, -, Hback⟩
+  iapply (auth.authStore.UserRevokeRole.wp_batch h_refresh h_String h_Strings h_Error h_Info
+    st R M T Wb (ordinaryStart P f Pre Q Post BL) Post (fun _ => iprop(True))
+    hs Pre Post r name role en sc0 be)
+    $$ %Φ [$Hpkg $Hinv $Hr $Hown $HWR $Hw1 $Hw2 $HB $Hpre $Hstart $Hfinish $Hcap]
+  · ipureintro; exact ⟨Hnamelen, Hok⟩
+  iintro !> %resp %err ⟨%b, %sc, HPP, HWR, Hresp⟩
+  iapply HΦ
+  iexists b, sc
+  iframe HPP Hresp
+  iapply Hback $$ %b %sc HWR
 
 theorem auth.authStore.UserRevokeRole.wp_tie
     (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))

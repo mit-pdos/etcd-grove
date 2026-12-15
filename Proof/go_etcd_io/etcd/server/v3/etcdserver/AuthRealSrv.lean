@@ -13,7 +13,7 @@ receipt bound: the link (A7) discharges them.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthRealNew
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthRealSession
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthRealRd
 
 

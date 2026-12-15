@@ -265,7 +265,8 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           imodintro
           iframe Hnc
           ihave Hns := (hLaws.newServer ⟨fl, lctx, nh, gs, th, cr⟩ γm ds cv lg rfl h3 HEnvOff) $$
-            Hpk Hzlg Hcfg Hdf Hcfe Hcode
+            Hpk Hzlg Hcfg Hdf Hcfe [Hcode]
+          · simp only [if_neg (by decide : lease.Mode.none ≠ lease.Mode.revocable)]; iexact Hcode
           iunfold server.MainLogger.nsStepB at Hns
           iapply Hns $$ %cfg %cluster %M %pu %cu %fgp %Φ' Hpre
           iintro %srv %err Hr
@@ -340,6 +341,7 @@ theorem member_bootonly_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   ihave Hosi : Fs.osInv (L := ⟨fl', lctx, nh', gs', th', cr'⟩) $$ [Hosi]
   · iexact Hosi
   iinv Hslot with Hs Hclose
+  all_goals try exact (show (↑Robust.memberRobustN : CoPset) ⊆ ⊤ from fun _ _ => CoPset.mem_full)
   icases Hs with (Hg | ⟨Hl1, -, Hb⟩ | Htk2)
   · -- unbooted: (5), the disk at rest under its later, with the handler's credit
     imod Hclose $$ [Htkh] with -

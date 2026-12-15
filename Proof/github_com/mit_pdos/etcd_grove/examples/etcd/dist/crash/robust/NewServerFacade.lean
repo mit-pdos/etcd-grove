@@ -26,6 +26,7 @@ keep's handover inputs at `Start`) and takes (6) as a hypothesis. The boot-only 
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseGeneration
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.robust.Facade
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartC
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberBoot
@@ -110,13 +111,26 @@ abbrev MemberDiskI.first.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     [go_etcd_io.etcd.client.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : Prop :=
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (lm : lease.Mode := .none) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
     L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
-    ⊢ memberShareD c .none d (distPs d) (distCtxs d) boot i -∗
+    ⊢ memberShareD c lm d (distPs d) (distCtxs d) boot i -∗
       Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
       ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗
       memberPcRD I c d boot i L
+
+/-- The first generation also returns the original address's store names. -/
+abbrev MemberDiskI.firstNames.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [go_etcd_io.etcd.client.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (lm : lease.Mode := .none) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
+    L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
+    ⊢ memberShareD c lm d (distPs d) (distCtxs d) boot i -∗
+      Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
+      ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗
+      (memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ spRight c.γk (memberIdD d i)) ∗ memberPcRD I c d boot i L
 
 /-- **(4) newServer**: in generation `L` (at the statement's Go context, its thread bound `etcdThreads`, `ETCD_VERIFY`
 off), from the dist server package's initialization, the logger, member `i`'s configuration `cv`, its address facts,
@@ -133,7 +147,7 @@ abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem 
     [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : Prop :=
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (lm : lease.Mode := .none) (au : Bool := false) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γm : GName) (ds : MemberDur)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc),
     L.goose_go_local_context = lctx →
@@ -146,10 +160,11 @@ abbrev MemberDiskI.newServer.law [GoGlobalContext] [lctx : GoLocalContext] [sem 
       memberDistFacts c d boot i -∗
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
-      I.code γm L ds -∗
+      (if lm = .revocable then iprop(I.code γm L ds ∗
+          spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i))) else I.code γm L ds) -∗
       server.MainLogger.nsStepB
-        (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none γl)
-        (fun _ => True) cv lg (d.members.map peerOf) (c.view false))
+        (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm γl)
+        (fun _ => True) cv lg (d.members.map peerOf) (c.view au) au)
 
 /-- **(4) at the plain row** (`MainLogger.nsStepC`, the statement before batch 3; no `atCtx` shadow): what a
 realization with the default row (`builtO = none`) proves; `MemberDiskI.newServer.law_of_none` turns it into (4). -/
@@ -201,7 +216,7 @@ abbrev MemberDiskI.start.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) : Prop :=
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (au : Bool := false) (lm : lease.Mode := .none) : Prop :=
   ∀ (L : GooseLocalGS etcdDistGF) (γm : GName) (ds : MemberDur) (lg : Loc),
     L.goose_go_local_context = lctx →
     letI : GooseLocalGS etcdDistGF := atCtx L;
@@ -212,9 +227,11 @@ abbrev MemberDiskI.start.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     (∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (ℓ : SrvLent etcdDistGF),
       SrvLent.startOk (hG := hG) ℓ → EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) (some ℓ) srvStopLeft) →
     receiptBound etcdDistGF ≤ 2 ^ 48 →
-    server.MainLogger.startB
-      (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none γl)
-      true lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none
+    ∀ high : List EntryModel,
+    server.MainLogger.startBAt au
+      (fun srv ρ E₀ γl => iprop(I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm γl ∗
+        monoListLbOwn ρ.kv.rlog high))
+      true lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm high
 
 /-- **(6) at the default row** (every realization with `builtO = none`): `MainLogger.startB_builtLK`. -/
 theorem MemberDiskI.start_of_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -229,6 +246,7 @@ theorem MemberDiskI.start_of_none [GoGlobalContext] [lctx : GoLocalContext] [sem
   dsimp only at h
   subst h
   intro L γm ds lg _ wpS _ hrb
+  apply server.MainLogger.startBAt_of_off (hG := ⟨G, atCtx L⟩)
   exact server.MainLogger.startB_builtLK (hG := ⟨G, atCtx L⟩) wpS true lg _ _ _ hrb
 
 /-- **What the start gives of the names** the laws are required at (item 6, `SlotRealize.lean` R4): the member's
@@ -238,8 +256,8 @@ the laws are asked only at names that have them. (F8, C3) And the bootstrap log'
 protocol-level premise the caller already holds: `clusterStartDCC_R` takes it, and A's `BootPremises` gives it), which
 `NewServer`'s step reads at the law's `boot` (`bootstrap`'s first-start contract's log, the crash contract's deployment
 facts `crashLawFacts_dist`). -/
-def MemberDiskI.StartOk (c : ClusterNames) (d : Deployment) (boot : List LogEntry) : Prop :=
-  memberClOk (memberClD c d boot) ∧ (c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot) ∧
+def MemberDiskI.StartOk (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (au : Bool := false) (lm : lease.Mode := .none) : Prop :=
+  memberClOk (memberClD c d boot) au lm ∧ (c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot) ∧
     BootFacts d boot
 
 /-- **The interface's laws for member `i` before `Start`** of a deployment `d` at the start's names `c` and bootstrap
@@ -251,12 +269,12 @@ structure MemberDiskI.LawsB [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
     [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : Prop where
-  first : MemberDiskI.first.law I c d bl i
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (lm : lease.Mode := .none) (au : Bool := false) : Prop where
+  first : MemberDiskI.first.law I c d bl i lm
   boot : MemberDiskI.boot.law I (memberClD c d bl) (memberIdD d i)
   crash : MemberDiskI.crash.law I etcdCQ
   restCrash : MemberDiskI.restCrash.law I (memberClD c d bl) etcdCQ
-  newServer : MemberDiskI.newServer.law I c d bl i
+  newServer : MemberDiskI.newServer.law I c d bl i lm au
 
 /-- **The interface's laws for member `i`**: `LawsB` and (6) `start` (skeleton batch 3, L8), by default
 `MemberDiskI.start_of_none` (a realization with the default built row). -/
@@ -266,9 +284,16 @@ structure MemberDiskI.Laws [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
     [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
-    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) : Prop
-    extends MemberDiskI.LawsB I c d bl i where
-  start : MemberDiskI.start.law I c d bl i := by exact MemberDiskI.start_of_none _ _ _ _ _ rfl
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (au : Bool := false) (lm : lease.Mode := .none) : Prop
+    extends MemberDiskI.LawsB I c d bl i lm au where
+  /-- Server generations allocate their own local stores. The original names
+  belong to the client-visible histories and survive every generation. -/
+  firstNames : (au = true ∨ lm ≠ .none) → MemberDiskI.firstNames.law I c d bl i lm := by
+    intro h
+    rcases h with h | h
+    · cases h
+    exact (h rfl).elim
+  start : MemberDiskI.start.law I c d bl i au lm := by exact MemberDiskI.start_of_none _ _ _ _ _ rfl
 
 end laws
 

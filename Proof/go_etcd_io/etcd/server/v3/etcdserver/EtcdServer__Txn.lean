@@ -773,8 +773,10 @@ theorem EtcdServer.Txn.wp_proof
           $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
         isplitl [Hnp]
-        · iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrTxn tw) _
+        · iapply reqPropOkMC_intro
+          iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrTxn tw) _
             (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty]))
+            (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty])
           iapply txnPermit_reqPropOk ρ.kv tw Q γc wl Htz
           iframe Hpin
           isplitr
@@ -911,7 +913,7 @@ theorem EtcdServer.Txn.wp_proof
       rw [hon] at hRR
       (try isimp only [Bool.false_eq_true, ↓reduceIte] at Hnp)
       icases Hnp with ⟨-, -, Hnp⟩
-      ihave Hnp := (txnPermitM_true _ _ _ _ _).1 $$ Hnp
+      ihave ⟨%Gc, #HGc, Hnp⟩ := (txnPermitM_true _ _ _ _ _).1 $$ Hnp
       iunfold txnPermitOn at Hnp
       icases Hnp with ⟨%Ht, Hau⟩
       (try wp_auto)
@@ -1023,7 +1025,9 @@ theorem EtcdServer.Txn.wp_proof
         isplitr
         · iintro !> -; iapply HtokR; first | itrivial | (ipureintro; trivial)
         isplitl [Hau]
-        · iapply txnPermitOn_reqPropOk ρ.raft ρ.kv _ _ tw Q γc
+        · iapply reqPropOkMC_of_conv _ ρ.raft ρ.kv _ Gc
+          iframe HGc
+          iapply txnPermitOn_reqPropOk ρ.raft ρ.kv Gc Gc tw Q γc
             (fun _ => BIBase.Entails.rfl) Htz
           iunfold txnPermitOn
           isplitr

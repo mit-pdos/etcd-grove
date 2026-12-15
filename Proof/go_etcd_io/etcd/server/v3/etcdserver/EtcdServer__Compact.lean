@@ -435,6 +435,8 @@ theorem EtcdServer.Compact.wp_proof
       (irrCompaction rv.Revision') (fun _ _ => iprop(True)) $$ []
   · cases ρ.kv.au
     · iunfold reqPropOkM
+      isplitr
+      · iapply primaryStamp_other _ _ (by simp [apply.dispatchKind, irrCompaction, apply.irrEmpty])
       isplitl
       · iexists (fun _ => iprop(True))
         isplitl
@@ -449,6 +451,8 @@ theorem EtcdServer.Compact.wp_proof
         ipureintro; rfl
       ipureintro; exact hka
     · iunfold reqPropOkM
+      isplitr
+      · iapply primaryStamp_other _ _ (by simp [apply.dispatchKind, irrCompaction, apply.irrEmpty])
       isplitl
       · iintro %hm
         iunfold reqPropOkOn
@@ -461,6 +465,7 @@ theorem EtcdServer.Compact.wp_proof
         · ipureintro; rfl
         iexact Hreach
       ipureintro; exact hka
+  ihave Hprop := reqPropOkMC_intro _ _ _ _ _ _ $$ Hprop
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HcF00
   ihave #HcF0 : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HcF00

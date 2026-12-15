@@ -40,9 +40,9 @@ theorem snap_applyKV_at (B : IProp GF) (C : apply.KChan GF) {γL : GName}
       mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id → id ∈ L)
     (hEw : E.win = none ∧ E.stq = (1 : Qp).half.half.half) (PrNew : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     -- (D1, 2026-12-14) the new generation's batch-lock data family (default `metaTMR`)
-    (TMn : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
+    (TMn : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (secured : Bool := false) :
     let E' := snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True)))
-      ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew;
+      ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured;
     apply.uberIs E' C up' opts' ∗
       apply.uberOwn E' C up' (apply.alarmChain E'.authOn false false) ∗
       srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
@@ -54,7 +54,7 @@ theorem snap_applyKV_at (B : IProp GF) (C : apply.KChan GF) {γL : GName}
       backend.plHookRO d'.γB g ∗
       lease.leaseOwn (mvcc.api.mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
       lease.lessorRdOf (mvcc.api.mvccLeases E.γ) ∗
-      lease.leaseRevokers (mvcc.api.mvccLeases E.γ) L ∗ apply.ltHalf E L ∗
+      lease.leaseHandles (mvcc.api.mvccLeases E.γ) L ∗ apply.ltHalf E L ∗ apply.domainGate E' ∗
       (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗ E.RD ∗
       revAuth E x.log ∗
       kvAuthM s E' C (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) st ∗
@@ -66,7 +66,7 @@ theorem snap_applyKV_at (B : IProp GF) (C : apply.KChan GF) {γL : GName}
         x'.crev = crevOf γr.kv A'⌝ ∗
       srvApplyKVM s E' ρ.wait γA lw x' st B C := by
   dsimp only
-  iintro ⟨#Hub, Huo, Hua, HwSt, HcrO, HWtn, HmO, HmB, HtkL, Hbe, #Hhk, Hlo, Hlr, Hrv, HLt, Hrdat, HRD, Hra, Hauar, #Hw, #Hwok, HRD0⟩
+  iintro ⟨#Hub, Huo, Hua, HwSt, HcrO, HWtn, HmO, HmB, HtkL, Hbe, #Hhk, Hlo, Hlr, Hrv, HLt, Hdom, Hrdat, HRD, Hra, Hauar, #Hw, #Hwok, HRD0⟩
   ihave #Hlk := leasesKnown_of_items (GF := GF) L _ hnl
   imodintro
   iexists ⟨kvModel γr.kv A', apply.alarmChain E.authOn false false, crevOf γr.kv A'⟩
@@ -80,7 +80,7 @@ theorem snap_applyKV_at (B : IProp GF) (C : apply.KChan GF) {γL : GName}
     iexists up', opts'
     iframe Hub
     ipureintro; rfl
-  isplitl [Huo HwSt HcrO HWtn HmO HmB HtkL Hlo Hlr Hrv HRD HLt]
+  isplitl [Huo HwSt HcrO HWtn HmO HmB HtkL Hlo Hlr Hrv HRD HLt Hdom]
   · iapply srvApplyKVW_of_none _ _ _ (by simp only [snapE_win]; exact hEw.1)
     iunfold apply.applyKV
     iexists up'
@@ -88,7 +88,7 @@ theorem snap_applyKV_at (B : IProp GF) (C : apply.KChan GF) {γL : GName}
     · ipureintro; rfl
     simp only [snapE_authOn]
     iframe Huo
-    isplitl [HwSt HWtn HmB HtkL Hlo Hlr Hrv HRD HLt]
+    isplitl [HwSt HWtn HmB HtkL Hlo Hlr Hrv HRD HLt Hdom]
     · iunfold apply.kvOwn
       simp only [snapE_γs, snapE_RD]
       isplitl [HwSt]
@@ -112,8 +112,10 @@ theorem snap_applyKV_at (B : IProp GF) (C : apply.KChan GF) {γL : GName}
       iunfold lease.lessorUserW
       simp only [snapE_γ]
       iframe Hlo Hlr Hrv
+      iunfold apply.liveHalf
+      iframe Hdom
       rw [show apply.ltHalf (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl
-        d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) L = apply.ltHalf E L from rfl]
+        d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured) L = apply.ltHalf E L from rfl]
       iframe HLt
     iunfold apply.cmpOwn
     simp only [snapE_γ]
@@ -194,11 +196,15 @@ theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
       srvApplyKVM s (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) ρ.wait γA lw x' st := by
   iintro ⟨#Hub, Huo, Hua, HwSt, HcrO, HWtn, HmO, HmB, HtkL, #HshL, HrQL, HlhK, HubK, #Hhk,
     Hlo, Hlr, Hrv, HLt, Hrdat, HRD, Hbe, Hγbe, #Hro, Hpl, Hrt, Hlv, Hra, Hauar, #Hw, #Hwok, HRD0⟩
+  iunfold lease.leaseRevokers at Hrv
+  icases Hrv with ⟨Hrv,Hdom⟩
   iapply snap_applyKV_at (γL := γL) _ (srvApi.srvChan γA lw) s γ ci E ρ γr π0 P d' g up' opts'
     w0 RD0 al ast lp cl x A' L st hxl hnl hEw PrNew TMn
   iframe Hub Huo Hua HwSt HWtn HmO HmB HtkL Hhk Hlo Hlr Hrv HLt Hrdat HRD Hra Hauar Hw Hwok HRD0
   isplitl [HcrO]
   · iExactEq HcrO; rfl
+  isplitr [Hdom]; rotate_left
+  · iunfold apply.domainGate; iintro -; iExactEq Hdom; rfl
   iunfold srvBeOwn
   iexists d'
   simp only [snapE_γbe, snapE_γlv, snapE_BkTie, snapE_γ, snapE_γl]
@@ -215,9 +221,9 @@ theorem kvAuthM_snap_at (C : apply.KChan GF) {γL : GName}
     (ua : GoInterface) (γr : ReadNames) (A' : List EntryModel) (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true)
     (hopts : opts'.AuthStore' = auth.authIface ast ∧ opts'.Lessor' = lease.lessorIface lp) (PrNew : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     -- (D1, 2026-12-14) the new generation's batch-lock data family (default `metaTMR`)
-    (TMn : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
+    (TMn : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (secured : Bool := false) :
     let E' := snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True)))
-      ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew;
+      ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured;
     apply.uberIs E' C up' opts' ∗
       srvAuthStoreAddr s ↦□ auth.authIface ast ∗ srvLessorAddr s ↦□ lease.lessorIface lp ∗
       snapAuthRowM E.authMode s E Ch ua ast γr A' d' (batchLockInv (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True)))) g ⊢
@@ -264,7 +270,7 @@ theorem kvAuthM_snap_at (C : apply.KChan GF) {γL : GName}
     · ipureintro; first | exact ⟨rfl, rfl⟩ | trivial
     isplitr
     · iapply rwLens_false
-    iapply roLends_authBeOn
+    iapply roLends_authBeOnAt secured
 
 theorem kvAuthM_snap {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (π0 : ApplyPhys)
     (P : backend.BParams) (d' : mvcc.KBReal) (g : GoFunc) (up' : Loc) (opts' : apply.ApplierOptions) (al ast lp cl : Loc)

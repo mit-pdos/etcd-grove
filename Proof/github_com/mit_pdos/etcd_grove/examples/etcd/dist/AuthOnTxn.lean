@@ -81,6 +81,15 @@ theorem infoBoundT_eq (T : IProp GF) (M : auth.AuthMode) (tok : Option GoString)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) :
     v3rpc.infoBoundT T M tok info = v3rpc.hdrBoundT T M tok ⟨W64 0, info.Username', W64 0⟩ := rfl
 
+/-- **The per-token R1 of a generation gives the view's binding of a principal the generation bound** (for the
+generation's Watch bridge, #92 7728983590): the TLS disjunct refuted, an index-0 token by its shape, a positive one by
+`R1Upd` under an update at a mask holding `tokCmtN`. -/
+theorem infoBindV_of_R1Upd (T : IProp GF) (γa : auth.AuthNames) (cl : Option Cluster) (tok : Option GoString)
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (E : CoPset) (hE : (↑tokCmtN : CoPset) ⊆ E) :
+    □ (T -∗ False) ∗ R1Upd γa cl ∗ v3rpc.infoBoundT T (.on γa) tok info ⊢ |={E}=> infoBindV cl tok info := by
+  rw [infoBoundT_eq]
+  exact hdrBindV_of_R1Upd T γa cl tok ⟨W64 0, info.Username', W64 0⟩ E hE
+
 /-- `txnReplied` gives `txnStOkVOn` (`txnAns_st`'s argument, the revision's lower bound left out). -/
 theorem txnReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (γw γr : ReadNames) (c : w64)
     (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (cid mid : w64) (m : TxnRespM) :
@@ -135,22 +144,19 @@ theorem txnReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (
     · unfold kvRevFits; rw [kvStateOf_rev]; omega
 
 /-- **The entry's write update meets the member's**, at the member's names tied to the view. -/
-theorem kvAu1G_txnGrant_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView)
-    (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist)
+theorem kvAu1G_txnGrant_M (ρ : ReqNames) (Γ : DistView)
+    (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist)
     (tok : Option GoString) (t : TxnModel) (L₀ : List EntryModel) (Q : KVState → IProp GF) :
-    memberWV T Γ mid ∗ kvAu1G Γ.kv (kvOpStep (.txn t)) (txnGrantG Γ.kv (hdrBindV Γ.kv.rlog tok) t L₀) Q ⊢
-      kvAu1G ρ.kv (kvOpStep (.txn t)) (v3rpc.opGrantT T E ρ tok (.txn t) L₀) Q := by
+    kvAu1G Γ.kv (kvOpStep (.txn t)) (txnGrantG Γ.kv (hdrBindV Γ.cl tok) t L₀) Q ⊢
+      kvAu1G ρ.kv (kvOpStep (.txn t)) (txnGrantG ρ.kv (hdrBindV Γ.cl tok) t L₀) Q := by
   rw [kvAu1G_kvCongr hk]
-  refine kvAu1G_mono_with Γ.kv _ _ _ Q _ (fun σ => ?_)
-  simp only [v3rpc.opGrantT, txnGrantG]
-  iintro ⟨#HM, %tw, %htw, #Hg⟩
+  refine kvAu1G_mono Γ.kv _ _ _ Q (fun σ => ?_)
+  unfold txnGrantG
+  iintro ⟨%tw, %htw, #Hg⟩
   iexists tw
   isplitr
   · ipureintro; exact htw
-  rw [writeGrantG_kvCongr hk hh]
-  iapply (writeGrantG_mono_with Γ.kv _ _ (irrTxn tw) L₀ σ _
-    (fun hm => hdrBindV_of_T T E.authMode (Γ.au mid) hM Γ.kv.rlog tok hm))
-  iframe HM Hg
+  rw [writeGrantG_kvCongr hk hh]; iexact Hg
 
 /-- **A member's read-only checks give the view's**, after the floor's conversion. -/
 theorem txnAuthedV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γr : ReadNames) (Γ : DistView)
@@ -163,11 +169,8 @@ theorem txnAuthedV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γr : Re
   unfold v3rpc.txnAuthed txnAuthedV
   rw [hM]
   iintro ⟨#HM, #HF, %info, %m, -, #Hc, #Hb, #Hp, Hf⟩
-  ihave #Hb' : infoBindV Γ.kv.rlog tok info $$ [Hb]
-  · unfold infoBindV
-    iapply (hdrBindV_of_T T (.on (Γ.au mid)) (Γ.au mid) rfl Γ.kv.rlog tok _)
-    iframe HM
-    rw [← infoBoundT_eq]; iexact Hb
+  icases HM with ⟨#HT, #HR⟩
+  imod infoBindV_of_R1Upd T (Γ.au mid) Γ.cl tok info ⊤ CoPset.subseteq_top $$ [$HT $HR $Hb] with #Hb'
   cases hs : txn.txnSerializable t
   · simp only [Bool.false_eq_true, ↓reduceIte]
     imod HF $$ Hf with #Hf'
@@ -191,12 +194,9 @@ theorem txnAuthVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : Req
   cases hro : txn.txnReadonly t
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro ⟨#HM, -, %tw, %htw, #Hg⟩
+    imod writeGrantVOn_M T E ρ Γ mid hM hk tok (irrTxn tw) $$ [$HM $Hg] with Hg'
     imodintro
-    iexists tw
-    isplitr
-    · ipureintro; exact htw
-    iapply (writeGrantVOn_M T E ρ Γ mid hM hk tok (irrTxn tw))
-    iframe HM Hg
+    iexists tw; iframe Hg'; ipureintro; exact htw
   · simp only [↓reduceIte]
     exact txnAuthedV_M T E γr Γ mid hM c n L₀ tok t
 
@@ -233,11 +233,14 @@ theorem etcdTxnSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (HF : authFloorV_M.l
       isplitr
       · ipureintro; rw [hk.2.2.2.2.2.2.2.2.1]; exact H
       unfold v3rpc.kvOpAuOn
+      iexists (hdrBindV Γ.cl (auth.mdTokenOf md))
+      isplitr
+      · iapply hdrBindV_conv_of_R1Upd T E.authMode (Γ.au mid) hM Γ.cl _ $$ HM
       iexists L₀
       isplitr
       · unfold srvReqLogLb; rw [hr]; iexact HL0
-      iapply (kvAu1G_txnGrant_M T E ρ Γ mid hM hk hh _ t L₀ Q)
-      iframe HM Ha
+      ihave Hgr := kvAu1G_txnGrant_M ρ Γ hk hh (auth.mdTokenOf md) t L₀ Q $$ Ha
+      iExactEq Hgr; rfl
   iexists c, [], 0
   iframe Hc HF0 Hn
   iintro %m Hm Ha
@@ -268,7 +271,7 @@ def txnPostD [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaf
 /-- **The told grant of a writing transaction, in the client's terms** (`grantD_of_V` per wire transaction). -/
 theorem txnGrantD_of_V (Γ : DistView) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
     (tok : Option GoString) (t : TxnModel) (L₀ : List EntryModel) (σ : KVState) :
-    tokAttV (GF := GF) Γ.kv.rlog P om tok ∗ txnGrantG Γ.kv (hdrBindV Γ.kv.rlog tok) t L₀ σ ⊢
+    tokAttV (GF := GF) Γ.cl P om tok ∗ txnGrantG Γ.kv (hdrBindV Γ.cl tok) t L₀ σ ⊢
       opGrantD Γ.kv P (.txn t) L₀ σ ∗ txnGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) t L₀ σ := by
   simp only [opGrantD, txnGrantG]
   iintro ⟨#Ha, %tw, %htw, #Hg⟩
@@ -292,7 +295,7 @@ theorem etcdTxnSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (mid : w64)
     (md : GrpcMd) (t : TxnModel) (L₀ : List EntryModel) (Q : KVState → IProp GF) (Ψe : GoString → IProp GF)
     (hin : txnModelIn t) :
-    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
+    (□ ∀ d, Ψe d) ∗ tokAttV Γ.cl P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
         ((⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu Γ.kv Q) ∨
           (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (Γ.kv.lm = .revocable ∧ txnPlainL t)) ∧
               txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
@@ -326,7 +329,7 @@ theorem etcdTxnSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR
     isplitr
     · ipureintro; exact Hp
     ihave %Hu : iprop(⌜userOk P info.Username'⌝) $$ [Ha Hb]
-    · iapply (userOk_of_bindV Γ.kv.rlog P om ho _ ⟨W64 0, info.Username', W64 0⟩)
+    · iapply (userOk_of_bindV Γ.cl P om ho _ ⟨W64 0, info.Username', W64 0⟩)
       iframe Ha
       iunfold infoBindV at Hb
       iexact Hb

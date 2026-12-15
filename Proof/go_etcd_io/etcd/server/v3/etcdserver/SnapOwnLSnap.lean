@@ -64,7 +64,7 @@ theorem srvSnapDirR_of_ROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv 
   iunfold srvSnapROL at Hro
   icases Hro with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d, %Hp,
     #HL, #Hzl, #HD, #HF, #HFg, #Hvo, #HQ, #HW, #HSs, #HSi, #HH, #HHi, #HSt, #HM, #Hinv,
-    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hsws⟩
+    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hsws⟩
   iunfold srvSnapDirR
   iexists stp, ss, config.snapDirOf cfg.DataDir', γd, srvImageM γr.raft.raft
   iframe HSt HSi Hinv Hsws
@@ -104,7 +104,7 @@ theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
     ipureintro; exact Hc'
   | some L =>
     dsimp only [srvSnapOwnL, SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt]
-    icases H with ⟨#Hro, Hres⟩
+    icases H with ⟨#Hro, #Hrow, Hres⟩
     ihave #HsdR := srvSnapDirR_of_ROL L.Rm s ci E γr $$ Hro
     ihave #HrmS := hrm s E γA γr.raft.raft.cl g' ai' hag
     imodintro
@@ -113,7 +113,7 @@ theorem srvSnapOwnL_snap (lent : Option (SrvLent GF)) (hmono : SrvLent.monoOpt l
     iintro Hres
     isplitr
     · iexact Hro
-    iexact Hres
+    iframe Hrow Hres
 
 end snap
 

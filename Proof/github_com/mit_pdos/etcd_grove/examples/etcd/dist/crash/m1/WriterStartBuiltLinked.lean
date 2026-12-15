@@ -62,7 +62,7 @@ def builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEn
       (γil ρw p : GName),
     ⌜startCfgOk cfg ∧ cfg.Logger' = lg ∧ envAgree E E₀ ∧ E.authMode = .on γa ∧
       mvcc.api.mvccLeases E.γ = γl ∧ γrn.wal.h = h ∧
-      (K γw γd γf γA ρw p).Mem srv ρ.rd γrn.id γrn.commit0 ∧ stageNames ρ.rd⌝ ∗
+      (K γw γd γf γA ρw p).Mem srv ρ.rd γrn.id γrn.commit0 ∧ crApplyNames ρ.rd ∧ ρ.kv.au = dep.cfg.auth⌝ ∗
     dghostVar γil DFrac.discard true ∗
     (K γw γd γf γA ρw p).Qo γrn ∗ (K γw γd γf γA ρw p).Qs i0 h ∗
     srvServeStock srv E ∗ srvWatchBuilt srv E ∗
@@ -87,27 +87,30 @@ def builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEn
       ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
         ls.length = recs.length⌝ ∗
       lease.srvInvAt srv E lm (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
+    □ (⌜lm = .revocable⌝ -∗ etcd_dist.server.memberTag E ρ.rd) ∗
     srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-    □ srvAuthStoreOn srv E.authMode E.RD ∗
+    □ srvAuthStoreOn srv E.authMode E.RD ∗ tokRegistry ρ.rd.raft γa.tok ∗
     srvStop.keepL srv cfg E γrn γk (K γw γd γf γA ρw p).RD)
 
 /-- Public Start consumes the constructor row at the restored tag and
 returns the serving member and stop right in keep mode. -/
 theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat)
-    (π : NetProtoGS) (a : Inputs) (lg : Loc) (γn : NetNames etcdDistGF) (idm : w64) :
+    (π : NetProtoGS) (a : Inputs) (lg : Loc) (γn : NetNames etcdDistGF) (idm : w64) (lm : lease.Mode) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     receiptBound etcdDistGF ≤ 2 ^ 48 →
-    etcd_dist.server.MainLogger.startB (fun srv ρ E₀ γl =>
-      builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm .none γl) true lg γn idm .none := by
+    ∀ high : List EntryModel,
+    etcd_dist.server.MainLogger.startBAt dep.cfg.auth (fun srv ρ E₀ γl =>
+      iprop(builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm lm γl ∗ monoListLbOwn ρ.kv.rlog high))
+      true lg γn idm lm high := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro Hrb48 srv ρ E₀ γl
-  iintro %Φ ⟨#Psrv, Hb, Htok⟩ HΦ
+  intro Hrb48 high srv ρ E₀ γl
+  iintro %Φ ⟨#Psrv, ⟨Hb, #Hhigh⟩, Htok⟩ HΦ
   iunfold builtRFRestartPinned at Hb
   icases Hb with ⟨%γw0, %γd, %γf, %cfg, %γa, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b,
     %γk, %τ, %at₀, %A', %D', %i0, %h, %k0, %γil, %ρw, %p, %HE, -, -, -, Hstk, #Hwb, Hsb,
-    Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Hcca, -, Hkeep⟩
+    Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Htag, #Hcca, #Hauth, #HtokReg, Hkeep⟩
   obtain ⟨⟨hct, hcw, hmto, hcca⟩, hcl, hagree, hγa, hγl, -, hMem, hstage⟩ := HE
   have hau := hstage.2
   let K := memberRestartPinnedSeam cn dep bl i π a L γw0 γd γf γA ρw p
@@ -137,7 +140,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
       crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
       (crRestartTMht ρ.lw IrB QB ρ.rd.raft.raft.cl tag) $$ [Hsb Hslot]
   · iunfold isServerBuiltCL
-    simp only [rnWalTokLM, Bool.cond_true, selCrLink_on γil ρ.rd k0 ρ.lw hstage]
+    simp only [rnWalTokLM, Bool.cond_true, selCrLink_on γil ρ.rd k0 ρ.lw hstage.1]
     isplitl [Hsb]
     · iExactEq Hsb; rfl
     iexact Hslot
@@ -150,18 +153,24 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     (crRestartMSt gBoot ρ.rd ρ.lw γil ρ.rd.raft.raft.boot.length (restartBootSeed gBoot)
       ρ.rd.raft.raft.cl γA γrn)
     crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
-    (crRestartTMht ρ.lw IrB QB ρ.rd.raft.raft.cl tag) $$ Hsb with ⟨Hsb, -, -, -, -, #Hcvo⟩
-  have h' := wp_StartRestartPinned L cn dep bl i π a γw0 γd γf p γil gBoot ρw γA srv γrn.commit0 ρ tag
+    (crRestartTMht ρ.lw IrB QB ρ.rd.raft.raft.cl tag) $$ Hsb with ⟨Hsb, -, -, -, -, #Hkv, #Hcvo⟩
+  have h' := wp_StartRestartPinned L cn dep bl i π a γw0 γd γf p γil gBoot ρw γA srv γrn.commit0 ρ tag true (some high)
     true srv γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
+  simp only [readyCloserFrom, readyPrefix] at h'
   iapply wp_fupd
+  imod etcd_dist.server.kvInv_startLog ρ.raft ρ.kv $$ Hkv with %hrl
+  ihave #HreqHigh : srvReqLogLb ρ.raft high $$ []
+  · iunfold srvReqLogLb; rw [← hrl]; iexact Hhigh
   wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hmres Hrch Hrc]
-    as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
+    as ⟨%γw, #Hreq, #Hrd, Hlb0, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · try iframe Psrv
     isplitr
-    · ipureintro; exact ⟨hγa, Hrb48, by omega, rfl⟩
-    iframe Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres
+    · ipureintro; exact ⟨hγa, Hrb48, by omega, trivial⟩
+    iframe Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres HreqHigh
     iunfold srvReadyCloser
     iframe Hrch Hrc
+  simp only [Bool.cond_true]
+  icases Hlb0 with ⟨#Hlb, #Hready⟩
   iunfold srvStartReaders at Hsr
   icases Hsr with ⟨Hsr, -⟩
   icases srvStartReaders_split srv ρ.rd $$ Hsr with ⟨Hrslots, Hrun⟩
@@ -171,26 +180,36 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     · iexact Hstk
     iexact Hrun
   imod Hpool with ⟨#Hrp, #Hrvb⟩
-  -- the lessor's row at the lease mode `.none`: `srvLeaseRd`'s second arm
-  ihave Hlr : srvLeaseRd srv E .none $$ [Hlease]
+  ihave Hlr : etcd_dist.server.memberLeaseAt srv E lm $$ [Hlease]
   · icases Hlease with ⟨%recs, %ls, %mt, -, Hinv⟩
-    iunfold srvLeaseRd
-    iexists true
-    iright
-    isplitr
-    · ipureintro; rfl
-    iexists _
-    iexact Hinv
+    iapply etcd_dist.server.memberLeaseAt_of_snapshot $$ Hinv
+  ihave Hlr : etcd_dist.server.memberLeaseReady srv E ρ.rd lm $$ [Hlr]
+  · iunfold etcd_dist.server.memberLeaseReady
+    split
+    · rename_i hm
+      iframe Hlr; iapply Htag $$ %hm
+    · iexact Hlr
   ihave #Hcca' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
   · rw [← hcca]; iexact Hcca
   imodintro
   iapply HΦ
   isplitl [Hrp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hnm Htr Hlr Hright Hcca']
-  · iunfold memberUpLK
+  · iunfold etcd_dist.server.memberUpAt
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact ⟨hagree, hau, ⟨γa, hγa⟩, hcl, hct, hcw, hγl, hmto⟩
-    iframe Hrp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr Hcca'
+    ihave #HrToken := etcd_dist.server.memberRegistry_intro E ρ.rd.raft γa hγa $$ HtokReg
+    ihave Hlogin : (bif dep.cfg.auth then iprop(srvAuthLb srv E ∗ srvAuthStoreOn srv E.authMode E.RD ∗ etcd_dist.server.memberRegistry E ρ.rd.raft ∗ srvReadyRecvAt srv (readyPublished E ρ high)) else
+        if lm = .none then srvAuthLb srv E else
+          iprop(srvAuthLb srv E ∗ srvReadyRecvAt srv (readyPublished E ρ high))) $$ []
+    · cases dep.cfg.auth
+      · simp only [Bool.cond_false]
+        split
+        · iexact Hlb
+        · iframe Hlb Hready
+      · simp only [Bool.cond_true]; iframe Hlb Hauth HrToken Hready
+    simp only [Bool.cond_false]
+    iframe Hrp Hrvb Hcvo Hreq Hrd Hlogin Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr Hcca'
     isplitl [Htr]
     · iunfold srvPeerCtl
       iexists τ

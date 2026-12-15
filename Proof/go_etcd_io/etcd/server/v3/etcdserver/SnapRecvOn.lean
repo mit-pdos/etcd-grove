@@ -534,7 +534,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) {k0 : Nat} (E : apply.
     (hch : γr.kv.ch0 = apply.alarmChain true false false) (hlog0 : γr.kv.log0 = [[], []])
     (hai : uint.Z ai = uint.Z γr.raft.ai0 + A.length) (hi : uint.Z ai < uint.Z i)
     (hboot : (γ.boot.length : Int) ≤ uint.Z i)
-    (hRO : E.RO = srvRestOwnH E.authMode d.γB cl H) :
+    (hRO : srvRestShape E d.γB cl H) :
     ⊢ srvKVInvs E γr -∗ srvImageOn γ i D -∗
       kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) -∗ srvRestM E γr k0 A -∗
       membership.isRaftCluster cl ={⊤}=∗
@@ -598,10 +598,11 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) {k0 : Nat} (E : apply.
   imod kv_log_verOkOn γr.raft γr.kv A' $$ HkI HrI HA' with %Hver
   imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HA' with %Hpl
   -- the cluster's in-memory members, from the rest resource
+  obtain ⟨secured, hRO, -⟩ := hRO
   rw [hRO]
-  iunfold srvRestOwnH at Hrest
+  iunfold srvRestOwnAtH at Hrest
   icases Hrest with ⟨Hro, HH⟩
-  iunfold srvRestOwn at Hro
+  iunfold srvRestOwnAt at Hro
   icases Hro with ⟨Hrb, Hrn, Hmem, %Hmi⟩
   ihave #HA'' : srvRLogLb γr.raft (γr.raft.pre ++ A') $$ []
   · rw [hpre0, List.nil_append]; iexact HA'
@@ -655,9 +656,9 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) {k0 : Nat} (E : apply.
     isplitr
     · ipureintro; exact Hf0
     rw [hRO]
-    iunfold srvRestOwnH
+    iunfold srvRestOwnAtH
     iframe HH
-    iunfold srvRestOwn
+    iunfold srvRestOwnAt
     iframe Hrb Hrn Hmem
     ipureintro; exact Hmi
   iexists A', u

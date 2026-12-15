@@ -45,6 +45,7 @@ contracts, as the rest of them: true of etcd's `auth` errors (`errors.New` error
 `errors.Is(ar.Err, ErrNoSpace)` need of the applier's result.
 -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseDomain
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestModel
@@ -433,7 +434,9 @@ the owner's resource at `w`, the window dropping the lease's items, the end unde
 `csContractA`, the end update taking the hook's `Q` and giving the batch lock's invariant back with `Y`
 (`… -∗ Q -∗ auEnd γ σ₀ dels (|={⊤}=> Pk B ∗ Y)`), no `Post`: the caller closes inside the end, after the commit. -/
 def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
-    (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) : IProp GF :=
+    (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
+    (Close : mvcc.KBReal → GoString → IProp GF → IProp GF → IProp GF :=
+      fun _ _ P Y => iprop(|={⊤}=> P ∗ Y)) (D : Option (IProp GF) := none) : IProp GF :=
   iprop(□ (∀ (id : w64) (σ₀ : MvccState) (L : List w64) (rs : RestM) (q : Qp) (B : mvcc.KBReal)
       (Pre Q Y : IProp GF) (w : Option lease.LWin),
     {{ mvcc.api.mvccReaders γ 1 ∗
@@ -445,12 +448,13 @@ def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IPro
         (if decide (id ∈ L) then
           auBegin γ σ₀ iprop(lease.winWit (mvccLeases γ) w (mvcc.leaseItemsOf (mvcc.stateAfter
               (mvcc.commitLog σ₀.log (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id)))) -∗
-            Q -∗ auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id) iprop(|={⊤}=> Pk B ∗ Y))
+            Q -∗ auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id)
+              (Close B (u64Le id).reverse (Pk B) Y))
         else iprop(True)) ∗
         lease.leaseOwnW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)) w ∗
         ⌜lease.winDrops w (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log))
           (fun it => (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)).lookup it = some id)⌝ ∗
-        lease.leaseRevokers (mvccLeases γ) L ∗ txn.leasesKnown L (mvcc.stateAfter σ₀.log) ∗ RO rs }}
+        lease.domainIn D (mvccLeases γ) L (L.filter (· != id)) (id ∈ L) ∗ txn.leasesKnown L (mvcc.stateAfter σ₀.log) ∗ RO rs }}
       (App (Val #(methods le.ty go!"Revoke" le.v)) (Val #id))
     {{ (err : GoInterface), RET #err; mvcc.api.mvccReaders γ 1 ∗
         (∃ rd : GoFunc, lease.rdOwn (mvccLeases γ) rd ∗ mvccDeleter rd γ) ∗
@@ -459,14 +463,23 @@ def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IPro
             (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□
               GoInterface.ok e ∗ ⌜err = GoInterface.ok e⌝) ∗ Pre ∗
             lease.leaseOwnW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)) w ∗
-            lease.leaseRevokers (mvccLeases γ) L ∗ txn.leasesKnown L (mvcc.stateAfter σ₀.log) ∗
+            lease.domainOut D (mvccLeases γ) L ∗ txn.leasesKnown L (mvcc.stateAfter σ₀.log) ∗
             RO rs) ∨
          (⌜id ∈ L ∧ err = GoInterface.nil⌝ ∗ Y ∗
             lease.leaseOwnW (mvccLeases γ) (L.filter (· != id)) (mvcc.leaseItemsOf (mvcc.stateAfter
               (revokeLog σ₀.log id))) w ∗
-            lease.leaseRevokers (mvccLeases γ) (L.filter (· != id)) ∗
+            lease.domainOut D (mvccLeases γ) (L.filter (· != id)) ∗
             txn.leasesKnown (L.filter (· != id)) (mvcc.stateAfter (revokeLog σ₀.log id)) ∗
             RO (restRevoke id rs))) }}))
+
+/-- The ordinary Grant method runs with the default raw invariant.
+A crash writer instead supplies a close for the particular lease write. -/
+def grantBackend (B : mvcc.KBReal) (Pk : IProp GF) : IProp GF :=
+  iprop(∃ W : IProp GF, backend.isBackend B.γB B.P W Pk B.be)
+
+instance grantBackend_persistent (B : mvcc.KBReal) (Pk : IProp GF) :
+    Persistent (grantBackend B Pk) := by
+  unfold grantBackend; infer_instance
 
 /-- **The `lease.Lessor` `le`** as the apply package uses it (trust boundary: `lease` is
 names-only; strict M1, 2026-11-05: over mvcc's API, the store `γ`, the batch lock `Pk B` of the
@@ -504,7 +517,7 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBRea
         (ε : Nat) (τ0 : Rat),
       -- the grant writes `le.b` through `RO rs` (lean's `lessorBackend` lent part `Ln`, from the
       -- rest resource's lens: `LessorDerive.revokeLens`) beside the backend's tokens
-      {{ csContractA (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ lease.leaseOwnW (mvccLeases γ) L I w ∗
+      {{ grantBackend B (Pk B) ∗ csContractA (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be) ∗ lease.leaseOwnW (mvccLeases γ) L I w ∗
           lease.leaseRevokers (mvccLeases γ) L ∗ bkWT B ∗ bkRT B ∗ BT B ∗
           lease.leaseGranted (mvccLeases γ) id ∗ RO rs ∗ lease.leaseEver (mvccLeases γ) U ∗
           (lease.lessorModeIs (mvccLeases γ) true ∨ ⌜id ∉ U⌝) ∗
@@ -535,8 +548,9 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBRea
       {{ (err : GoInterface), RET #err; (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗ RW ∗ applyErrIs err }}))
 
 instance revokeClause_persistent (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF)
-    (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) :
-    Persistent (revokeClause le γ Pk f BT RO) := by
+    (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
+    (Close : mvcc.KBReal → GoString → IProp GF → IProp GF → IProp GF) :
+    Persistent (revokeClause le γ Pk f BT RO Close) := by
   unfold revokeClause; infer_instance
 
 instance isApplyLessor_persistent (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF)

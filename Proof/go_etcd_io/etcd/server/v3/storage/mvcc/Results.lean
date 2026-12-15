@@ -228,7 +228,7 @@ theorem mvcc_backend_bridge [ExtSemantics clockExt] [ClockSemOk] [HasExt clockEx
         (mvcc.bkView γ) (mvcc.bkRTx γ P b) (backend.wbTok γ) (mvcc.bkNoCmpF γ) mvcc.keyPutOk Del W W
         iprop(True) Cmp
         Pk (mvcc.bkHookIs γ) (mvcc.bkReq γ P b) (backend.bSynced γ)
-        (fun r => iprop(backend.rbPart γ (· = mvcc.leaseName) r ∗ ⌜mvcc.leaseParams P⌝)) (mvcc.bkBt b)
+        (fun r => iprop(backend.rbPart γ (· = mvcc.leaseName) r ∗ ⌜mvcc.leaseParams P⌝)) (mvcc.bkBtWith b)
         (MW := mvcc.bkMW γ) (RO := backend.bOpen γ backend.rdOpen) := by
   -- (M2, item 31) the bridge's nil-hook clause dropped (`isKeyBackendG_noNil`)
   iintro H

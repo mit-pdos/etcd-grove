@@ -19,6 +19,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposerLemmas
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.StartLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTimeGhost
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.GrantReceipt
 
 @[expose] public section
 
@@ -90,7 +91,7 @@ theorem grantOut_mint (γs : ServerRaftNames) (γk : KVNames) (rq : apply.IRRMod
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem EtcdServer.LeaseGrant.wp_proof
+theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
     (hNext : idutil.Generator.Next.spec (GF := GF) (hG := hG))
     (hAuth : EtcdServer.requireAuthInfo.specC (GF := GF) (hG := hG))
     (hRR0 : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
@@ -98,10 +99,10 @@ theorem EtcdServer.LeaseGrant.wp_proof
     (hTS : traceutil.Tracer.Start.spec (GF := GF) (hG := hG))
     (hWA : trace.WithAttributes.spec (GF := GF) (hG := hG))
     (hI64 : «attribute».Int64.spec (GF := GF) (hG := hG)) :
-    EtcdServer.LeaseGrant.spec (GF := GF) (hG := hG) := by
+    EtcdServer.LeaseGrant.specAt (GF := GF) (hG := hG) G := by
   intro s E ρ ctx cd tok r ttl id0 Q n oτ0
   have hRR := hRR0 s E ρ
-  wp_start as ⟨%hg, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hdis, #Hspc, #Hst, Hreq, Hperm, #Hrto⟩
+  wp_start as ⟨%hg, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hdis, #Hspc, #Hst, Hreq, Hperm, #Hrto, #Hobserve⟩
   -- (#90 S8c) the request's time bound, or `0` (`realTimeLbKO_getD`); the KV names' facts for the grant's promise
   imod realTimeLbKO_getD ρ.kv oτ0 $$ Hrto with #Hrt
   ihave %hmtE := isServerReqM_mt _ s E ρ $$ Hsrv
@@ -318,8 +319,11 @@ theorem EtcdServer.LeaseGrant.wp_proof
         $$ [Hlt Hrd Hc Header Hgo Hdo Hau] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
       isplitl [Hgo Hdo Hau]
-      · iunfold reqPropOkM
+      · iapply reqPropOkMC_intro
+        iunfold reqPropOkM
         try dsimp only
+        isplitr
+        · iapply primaryStamp_other _ _ (by rw [Hgk.1]; decide)
         isplitl
         rotate_left
         · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hgk.1]; intro hk; cases hk)
@@ -339,7 +343,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
         ipureintro; rfl
       iexists _; iexact Header
     (try wp_auto)
-    icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, -, Hok, -, #HQq, -⟩ | ⟨%Hre, #HaE, -⟩)
+    icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, -, Hok, #HpAf, #HQq, -⟩ | ⟨%Hre, #HaE, -⟩)
     · subst Herr
       have Hrq : rq' = apply.withHeader rq hm := Hwire
       subst Hrq
@@ -371,6 +375,16 @@ theorem EtcdServer.LeaseGrant.wp_proof
       imod (grantOut_mint ρ.raft ρ.kv rq i ttl t oτ0 γg Lq _
         (fun hrv => by unfold rqRevGrantId; rw [if_pos ⟨hrv, Hk⟩]; rfl) rfl Htt)
         $$ HkvI Hout Htokg Hlc2 Hlc3 Hid' Ht with Hgp
+      imod grantReceipt_of_pub s E ρ false i ttl hm Lq hid (Int.le_trans Htt.1 Htt.2.1)
+        $$ [$Hsrv $HpAf] with #Hreceipt
+      iapply wp_notCrashed_acc _ _ rfl
+      iintro Hnc
+      iunfold grantObserve at Hobserve
+      imod Hobserve $$ %i [] Hnc with ⟨Hnc, HG⟩
+      · iexact Hreceipt
+      imodintro
+      isplitl [Hnc]
+      · iexact Hnc
       (try wp_auto)
       wp_apply HEnd
       (try wp_auto)
@@ -401,6 +415,8 @@ theorem EtcdServer.LeaseGrant.wp_proof
       · iexact Hae
       isplitr
       · iexact Hfr
+      isplitl [HG]
+      · iexists i; iframe Hid' HG
       isplitl [HQ]
       · iunfold leaseGrantResM
         iexists i, Lq
@@ -425,6 +441,8 @@ theorem EtcdServer.LeaseGrant.wp_proof
     -- (auth-lease S3b) the client's update at the id the loop fixed, fired at the commit
     imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
     iunfold leaseGrantPermitM at Hperm
+    icases Hperm with ⟨%Gc, #HGc, Hperm⟩
+    iunfold leaseGrantPermitOn at Hperm
     ispecialize Hperm $$ %i
     imod Hcred with Hc
     imod kvResTok_alloc (GF := GF) with ⟨%γg, Htokg⟩
@@ -433,7 +451,9 @@ theorem EtcdServer.LeaseGrant.wp_proof
         $$ [Hlt Hrd Hc Header Hgo Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
       isplitl [Hgo Hperm]
-      · iapply leaseGrantPermit_reqPropOk ρ.raft ρ.kv _ _ i ttl Q γc γg ((oτ0.getD 0 : Nat) : Rat)
+      · iapply reqPropOkMC_of_conv _ ρ.raft ρ.kv _ Gc
+        iframe HGc
+        iapply leaseGrantPermit_reqPropOk ρ.raft ρ.kv Gc Gc i ttl Q γc γg ((oτ0.getD 0 : Nat) : Rat)
           (fun _ => BIBase.Entails.rfl) Hgp
         iframe Hperm Hgo
         iintro %_; iexact Hrt
@@ -475,6 +495,16 @@ theorem EtcdServer.LeaseGrant.wp_proof
       imod (grantOut_mint ρ.raft ρ.kv (apply.withHeader rq hm) i ttl t oτ0 γg Lq _
         (fun hrv => by unfold rqRevGrantId; rw [if_pos ⟨hrv, Hk'⟩]; rfl) hlg' Htt)
         $$ HkvI Hout Htokg Hlc2 Hlc3 Hid' Ht with Hgp
+      imod grantReceipt_of_pub s E ρ true i ttl hm Lq hid (Int.le_trans Htt.1 Htt.2.1)
+        $$ [$Hsrv $HpAf] with #Hreceipt
+      iapply wp_notCrashed_acc _ _ rfl
+      iintro Hnc
+      iunfold grantObserve at Hobserve
+      imod Hobserve $$ %i [] Hnc with ⟨Hnc, HG⟩
+      · iexact Hreceipt
+      imodintro
+      isplitl [Hnc]
+      · iexact Hnc
       (try wp_auto)
       wp_apply HEnd
       (try wp_auto)
@@ -505,6 +535,8 @@ theorem EtcdServer.LeaseGrant.wp_proof
       · iexact Hae
       isplitr
       · iexact Hfr
+      isplitl [HG]
+      · iexists i; iframe Hid' HG
       isplitl [HQ]
       · iunfold leaseGrantResM
         iexists i, hm, Lq
@@ -523,6 +555,31 @@ theorem EtcdServer.LeaseGrant.wp_proof
         iframe HaE
         ipureintro; exact ⟨rfl, Hne⟩
       · exact absurd rfl Hne
+
+theorem EtcdServer.LeaseGrant.wp_proof
+    (hNext : idutil.Generator.Next.spec (GF := GF) (hG := hG))
+    (hAuth : EtcdServer.requireAuthInfo.specC (GF := GF) (hG := hG))
+    (hRR0 : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
+    (hTTL : LeaseGrantRequest.GetTTL.spec (GF := GF) (hG := hG))
+    (hTS : traceutil.Tracer.Start.spec (GF := GF) (hG := hG))
+    (hWA : trace.WithAttributes.spec (GF := GF) (hG := hG))
+    (hI64 : «attribute».Int64.spec (GF := GF) (hG := hG)) :
+    EtcdServer.LeaseGrant.spec (GF := GF) (hG := hG) := by
+  intro s E ρ ctx cd tok r ttl id0 Q n oτ0
+  iintro %Φ ⟨#Hpkg, H⟩ HΦ
+  wp_apply (EtcdServer.LeaseGrant.wp_proofAt (fun _ _ => iprop(True))
+    hNext hAuth hRR0 hTTL hTS hWA hI64 s E ρ ctx cd tok r ttl id0 Q n oτ0)
+    $$ [H] as %resp %err ⟨Hlt, Hrd, Hres⟩
+  · icases H with ⟨Ha, Hb, Hc, Hd, He, Hf, Hg, Hh, Hi, Hj, Hk, Hl, Hm, Hn, Ho, Hp⟩
+    iframe # Ha Hb Hc Hd He Hf Hg Hh Hi Hj Hk Hl Hm Hn Ho Hp
+    iunfold grantObserve
+    iintro !> %id - Hnc
+    imodintro; iframe Hnc
+  iapply HΦ
+  iframe Hlt Hrd
+  icases Hres with (⟨Ha, Hb, Hc, Hd, -, He, Hf⟩ | Herr)
+  · ileft; iframe Ha Hb Hc Hd He Hf
+  · iright; iexact Herr
 
 end proof
 

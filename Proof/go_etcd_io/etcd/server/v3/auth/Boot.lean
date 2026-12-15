@@ -186,13 +186,13 @@ theorem authBoot_givenR (γa : AuthNames) :
 empty, with the provider): one for any token not minted before. The server's apply thread, which
 runs `Authenticate`, would hold the authority and mint the right of the token it is about to issue
 (`<prefix>.<raft index>`, the index unique per entry). -/
-theorem tokFresh_mint (γa : AuthNames) (m : GMap GoString Unit) (token : GoString)
+theorem tokFresh_mint (γa : AuthNames) (m : GMap GoString GoString) (token user : GoString)
     (h : m.lookup token = none) :
-    ghostMapAuth (GF := GF) γa.fresh 1 m ⊢
-      |==> (ghostMapAuth γa.fresh 1 (m.insert token ()) ∗ tokFresh γa token) := by
+    ghostMapAuth (GF := GF) γa.tok 1 m ⊢
+      |==> (ghostMapAuth γa.tok 1 (m.insert token user) ∗ tokFresh γa token user) := by
   iintro H
   unfold tokFresh
-  imod (ghost_map_insert token () h) $$ H with ⟨Ha, He⟩
+  imod (ghost_map_insert token user h) $$ H with ⟨Ha, He⟩
   imodintro
   iframe Ha
   iexact He
@@ -273,8 +273,7 @@ theorem newAuthStore_boot
         ⌜γa.tok = γt ∧ γa.fresh = γf ∧ γa.rdy = γy⌝ ∗ ⌜st = authIface stp⌝ ∗ authInv stp R (.on γa) ∗
         authWR stp (.on γa) P f T Wb (BL := BL) ∗ tpAdmin stp (.on γa) ∗ Post ∗
         authOwn (.on γa) [bootState, bump bootState] ∗ capAuth γa [bootState, bump bootState] ∗
-        ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
-          enabledRd stp (.on γa) ∗ cacheRd stp (.on γa) ∗ beRd stp R (.on γa)) }} := by
+        storeReadSlots (Int.toNat sync.rwmutex.actualMaxReaders) stp R γa }} := by
   wp_start_folded as ⟨#Hlg, %Hab, HD, HT, Hw1, Hw2, Hw3, Hw4, Hcs, #Htp, HA⟩
   ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
   · iPkgInit

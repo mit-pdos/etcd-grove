@@ -250,8 +250,11 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   · iframe # Hltr HRD Hc Hctx Hlib Htk Hspan Hst
     isplitl [Hev]
     · rw [hoff]
+      iapply reqPropOkMC_intro
       iunfold reqPropOkM
       try dsimp only
+      isplitr
+      · iapply primaryStamp_other _ _ (by rw [Hk]; decide)
       isplitl
       rotate_left
       · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hk]; intro hk; cases hk)

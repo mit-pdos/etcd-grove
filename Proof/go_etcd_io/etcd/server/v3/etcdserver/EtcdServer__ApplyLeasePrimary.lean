@@ -14,7 +14,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ApplyLeasePrimary
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Backend
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leasePromote
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryCall
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leaseDemote
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__BatchTx
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ForceCommit
@@ -115,7 +115,8 @@ theorem ApplyLeasePrimary.bt_claimRange
     · iexact Hl
 
 set_option maxHeartbeats 2000000 in
-theorem EtcdServer.ApplyLeasePrimary.wp_proof
+theorem EtcdServer.ApplyLeasePrimary.wp_proofAt
+    (recorded : Bool) (row : LeaseSpenderRow GF) (hraw : recorded = false → row = spRow)
     (hB : EtcdServer.Backend.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
@@ -128,17 +129,17 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hM : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
-    (hP : EtcdServer.leasePromote.spec (GF := GF) (hG := hG))
+    (hP : EtcdServer.leasePromote.specAt (GF := GF) (hG := hG) recorded)
     (hD : EtcdServer.leaseDemote.spec (GF := GF) (hG := hG))
     (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
     (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
-    EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) := by
+    EtcdServer.ApplyLeasePrimary.specAt (GF := GF) (hG := hG) recorded row := by
   intro PrW TMs TMh R hTM s γk γ ci cl E γr member d dq c Pre Q Post q L
-  wp_start as ⟨#Hbh, #HR, %hfnn, #Hlf, #Hainv, Hch, Hck, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, #Hev⟩
+  wp_start as ⟨#Hbh, #HR, %hfnn, #Hlf, #Hainv, Hch, Hck, ⟨%nok, Hok⟩, Hbr, Htt, Hep, %Hnw, Htie, Hkey, #Hhk, Hwt, Hwt2, Hrt, Hcs, HLL, Hev⟩
   iunfold srvLeaseFacts at Hlf
   icases Hlf with ⟨%l, %id, %lon, #Hci, #Hcf, #Hl, #Hlok, #Hmid, #Hlead⟩
   -- (ruling 1) the apply thread's epoch half, at the lessor field's `l`
-  iunfold srvLessorEpoch at Hep
+  iunfold srvLessorEpochAt at Hep
   icases Hep with ⟨%l', %ε, #Hl', Hep, #Hpool, %Hεc, Hrv⟩
   icombine Hl Hl' gives %Hll
   subst Hll
@@ -151,6 +152,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   obtain ⟨hTie, hKeys, -, hPkd, -, -, hγck, hγok, -⟩ := HBp
   ihave #HBd : backend.isBackend d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be PrW $$ []
   · rw [hPkd]; iapply (srvHookLock_backend _ _ _ _ _ _ PrW _); iexact HBe
+  ihave ⟨#Hev, Hforce⟩ := primaryEvidence_open s recorded row γk E.lg member (c + W64 1) L
+    (mvcc.api.mvccLeases E.γ) d Post (mvcc.api.mvccW gx) (E.Pk d) PrW hraw $$ [$Hev $HBd]
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave #Psc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
@@ -322,7 +325,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
   wp_if_destruct
   · -- (lease-fix8, 2026-12-08) a claim of this member's own: `s.Backend().ForceCommit()` with the second
     -- write-back token (ledger 2026-12-08 "fix8's promote branch"), the backend's open share lent from the
-    -- reader token and no hook request (`commitReqD`'s left disjunct); then `s.leasePromote(number)`
+    -- reader token and the caller's commit request, then `s.leasePromote(number)`
     wp_apply (hB s E.γbe E.γlv (some (dq, bkKey d))) $$ [Hbr Hkey] as %b2 ⟨Hbr, Hkey, %d2, ⟨%Hb2, %Hk2⟩, -⟩
     · iframe #; iframe Hbr; iexact Hkey
     have hk2 : bkKey d = bkKey d2 := Hk2 _ rfl
@@ -331,23 +334,19 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     rw [hbe2]
     (try wp_auto)
     iunfold apply.bkWT at Hwt2
-    icases backend.isBackend_S d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be PrW $$ HBd with ⟨%Pkh, %Sv, %HkC, #HbS⟩
-    wp_apply (hFC d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) Pkh Sv PrW HkC d.be backend.rdOpen iprop(True)
-        (fun _ => iprop(True))) $$ [$Pbe $HbS $Ho $Hwt2] as ⟨Ho, -⟩
-    · isplitr
-      · itrivial
-      iunfold backend.commitReqD
-      ileft
-      iintro !> - %D
-      itrivial
-    (try wp_auto)
+    ispecialize Hforce $$ []
+    · first | (rw [Hif]; iexact Hmid) | (rw [← Hif]; iexact Hmid)
+    iunfold primaryForce at Hforce
+    ihave ⟨%Wc, %Pk, %Pkh, %Sv, %Pr, %HkC, %X, %Y, #HbS, HX, Hreq, Hafter⟩ := Hforce $$ HPost
+    wp_apply (hFC d.γB d.P Wc Pk Pkh Sv Pr HkC d.be backend.rdOpen X Y)
+      $$ [$Pbe $HbS $Ho $Hwt2 $HX $Hreq] as ⟨Ho, %D, HY, #Hsync⟩
     -- (#90 r47) `Promote(n)` at the new claim itself: the epoch is at most the old claim (`srvLessorEpoch`'s tie) and
     -- the new one is one more (no wrap, the caller's)
     -- (S5c of the promise ghost, ledger 2026-12-10 pg19) in a revocable deployment, the apply thread's spender row
     -- (`srvLessorEpoch`'s, of the member in `memberID`, the claim's member here), below the new claim: what
     -- `leasePromote` spends with the claim's evidence
-    ihave Hrow : ∃ (γa : GName) (f0 : Nat), ⌜γk.lm = .revocable⌝ -∗ srvMemberIDAddr s ↦□ member ∗
-        spRow (GF := GF) γk member γa f0 ∗ ⌜f0 < uint.nat (prev + W64 1)⌝ $$ [Hrv]
+    ihave Hrow : ∃ (γa : GName) (f0 : Nat), ⌜γk.lm = .revocable⌝ -∗
+        row γk member γa f0 ∗ ⌜f0 < uint.nat (prev + W64 1)⌝ $$ [Hrv]
     · by_cases hlm : γk.lm = .revocable
       · ihave ⟨-, %mid, %γa, %f0, #Hm, Hr, %hf⟩ := Hrv $$ %hlm
         icombine Hm Hmid gives %Hmm
@@ -356,23 +355,35 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
         iexists γa, f0
         iintro -
         rw [← hmm]
-        iframe Hm Hr
+        iframe Hr
         ipureintro; rw [hn1]; omega
       · iexists E.γcl, 0
         iintro %h
         exact absurd h hlm
     icases Hrow with ⟨%γa, %f0, Hrow⟩
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    ispecialize Hafter $$ %D HY Hsync %γa %f0 Hrow
+    imod Hafter $$ Hnc with ⟨Hnc, HPost, Hinput, Hout⟩
+    imodintro; iframe Hnc
+    (try wp_auto)
     wp_apply (hP s γk E.γcl E.lg lon l (prev + W64 1) (mvcc.api.mvccLeases E.γ) ε q L member γa f0)
-        $$ [Htt Hep HLL Hrow] as ⟨Htt, Hep, HLL, Hsp⟩
-    · iframe #; iframe Htt Hep HLL Hrow; ipureintro; rw [hn1]; omega
+        $$ [Htt Hep HLL Hinput] as ⟨Htt, Hep, HLL, Hsp⟩
+    · iframe #; iframe Htt Hep HLL
+      isplitr
+      · ipureintro; rw [hn1]; omega
+      iintro %hlm; isplitr
+      · first | (rw [Hif]; iexact Hmid) | (rw [← Hif]; iexact Hmid)
+      iapply Hinput $$ %hlm
     (try wp_auto)
     -- (S5c) the epoch is primary at the new claim, with the evidence's prefix through its entry, and the row at it
-    ihave Hep : srvLessorEpoch (GF := GF) s γk (mvcc.api.mvccLeases E.γ) (prev + W64 1) $$ [Hep Hsp]
-    · iunfold srvLessorEpoch; iexists l, uint.nat (prev + W64 1); iframe Hl Hep Hpool
+    ihave Hep : srvLessorEpochAt (GF := GF) row s γk (mvcc.api.mvccLeases E.γ) (prev + W64 1) $$ [Hep Hsp Hout]
+    · iunfold srvLessorEpochAt; iexists l, uint.nat (prev + W64 1); iframe Hl Hep Hpool
       isplitr
       · ipureintro; exact Nat.le_refl _
       iintro %hlm
       ihave ⟨Hr, #Heo, Hτ⟩ := Hsp $$ %hlm
+      ihave Hr := Hout $$ %hlm Hr
       isplitl [Hτ]
       · iright
         isplitr
@@ -400,8 +411,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     · iframe #; iexact HepO
     (try wp_auto)
     ihave #Hee := Hend $$ %(mvcc.api.mvccLeases E.γ) %ε %rfl
-    ihave Hep : srvLessorEpoch (GF := GF) s γk (mvcc.api.mvccLeases E.γ) (prev + W64 1) $$ [HepO Hrv]
-    · iunfold srvLessorEpoch; iexists l, ε; iframe Hl Hpool
+    ihave Hep : srvLessorEpochAt (GF := GF) row s γk (mvcc.api.mvccLeases E.γ) (prev + W64 1) $$ [HepO Hrv]
+    · iunfold srvLessorEpochAt; iexists l, ε; iframe Hl Hpool
       isplitl [HepO]
       · iExactEq HepO; rfl
       isplitr
@@ -416,6 +427,27 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proof
     iapply HΦ
     iframe
     iunfold apply.bkRT; iframe
+
+theorem EtcdServer.ApplyLeasePrimary.wp_proof
+    (hB : EtcdServer.Backend.spec (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
+    (hUR : schema.UnsafeReadLeasePrimaryClaim.spec (GF := GF) (hG := hG))
+    (hRg : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hUU : schema.UnsafeUpdateLeasePrimaryClaim.spec (GF := GF) (hG := hG))
+    (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (hM : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
+    (hP : EtcdServer.leasePromote.spec (GF := GF) (hG := hG))
+    (hD : EtcdServer.leaseDemote.spec (GF := GF) (hG := hG))
+    (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
+    (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG)) :
+    EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) :=
+  EtcdServer.ApplyLeasePrimary.wp_proofAt false spRow (fun _ => rfl)
+    hB hBT hLI hUR hRg hUU hUP hUL hID hName hSafe hM hP hD hU64 hFC
 
 end proof
 

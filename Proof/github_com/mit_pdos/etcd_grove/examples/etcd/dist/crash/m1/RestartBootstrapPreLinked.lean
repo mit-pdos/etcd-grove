@@ -308,8 +308,7 @@ theorem bootstrap.wp_restartWalkPreH
   icases HnewG with ⟨HpostG, Hck⟩
   iunfold backend.newPostKMGInH at HpostG
   icases HpostG with ⟨#HBSG, #HSCG, HK, Hview, Hhook, Hrb, Hrd, Hdl, Hfk, Hsr, HclaimTok, Hok⟩
-  icases mvcc.api.etcdStorage_openM.of_parts_pre bkR (PkR d.γB) Dn (kvModel ρ.rd.kv A)
-    (crevOf ρ.rd.kv A) u PrR Hbe.2.1 Hbe.2.2.2.2.2.2.1 rfl $$ [Hview Hfk] with ⟨Hwit, HpreW⟩
+  icases mvcc.api.etcdStorage_openM.reserve_preForStamped bkR (PkR d.γB) Dn PrR Hbe.2.1 Hbe.2.2.2.2.2.2.1 rfl $$ [Hview Hfk] with ⟨Hwit, HpreW⟩
   · isplitl [Hview]; · iExactEq Hview; rfl
     iExactEq Hfk; rfl
   icases dghostVar_split γA.ph.ck (claimOfP d.P Dn) (DFrac.own (1 : Qp).half.half)
@@ -571,7 +570,7 @@ theorem bootstrap.wp_restartWalkPreH
   · simp only [bootPathRow]; iexact Hrows
   ihave HpreOpen : mvccPreOpenWand bkR (PkR d.γB) Dn (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u PrR $$ [HpreW]
   · iunfold mvccPreOpenWand
-    iexact HpreW
+    iapply HpreW $$ %(kvModel ρ.rd.kv A) %(crevOf ρ.rd.kv A) %u
   ihave Hok := bootRestartG.okRKPreH hC.hRows cfg γ ρ.rd id N dir σ Hs (metaIdx Dn) A Dn u ∅ _ _
     (bootstrappedStorage.mk bkl bwl) bk v bc bv gBoot r ρw ρ.lw γsNew γA cil d cid cc.model ps h i0
     hM ⟨Hpsne, Hpsnd, Hps0, Hidps, Hvs, Hlog⟩ hsort (restMemAt_dir γ.boot A ps _ dir Hst Hlog Hpsnd Hdir)

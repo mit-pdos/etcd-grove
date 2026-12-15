@@ -3,10 +3,11 @@
 `LeaseReadServed.lean` and `LeaseGrantServed.lean`, names and statements unchanged, so that specs and
 definitions can name them without importing a linking module: CLAUDE.md, "Import tiers"):
 `etcdLeaseTTLSpecMd`, `etcdLeaseLeasesSpecMd`, `etcdLeaseGrantSpecOn`, `etcdLeaseRevokeSpecOn`; and the
-permits' unfoldings `kvOpAuOn_leaseGrant`/`kvOpAuOn_leaseRevoke` (out of `ResultsOn.lean`).
+auth-on permits for each client attempt.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.KVServiceOn
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseRead
 public import Proof.go_etcd_io.etcd.client.v3.InvLeaseGrant
@@ -243,23 +244,27 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- A lease grant's update at a token is the grant's permit's (`opGrantT`'s lease row, Freeze C1). -/
-theorem kvOpAuOn_leaseGrant (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (id ttl : w64) (Q : KVState → IProp GF) :
-    v3rpc.kvOpAuOn (GF := GF) T E ρ tok (.leaseGrant id ttl) Q ⊢
-      ∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
-        kvAu1G ρ.kv (kvOpStep (.leaseGrant id ttl))
-          (writeGrantG ρ.kv (v3rpc.hdrBoundT T E.authMode tok) (irrLeaseGrant id ttl) L₀) Q := by
-  unfold v3rpc.kvOpAuOn v3rpc.opGrantT; exact .rfl
+/-- Use the attempt's token for every ID the member could assign. -/
+theorem clientOpAuOn_leaseGrant_on (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (conn : Loc) (om md : GrpcMd) (ttl : w64) (Q : w64 → KVState → IProp GF) :
+    clientAttemptMd conn om md ⊢ (∀ id : w64, clientOpAuOn T E ρ conn om (.leaseGrant id ttl) (Q id)) -∗
+      leaseGrantPermitOn ρ.raft ρ.kv (v3rpc.hdrBoundT T E.authMode (auth.mdTokenOf md)) ttl Q := by
+  iintro #Hmd Hau
+  iunfold leaseGrantPermitOn
+  iintro %id
+  ihave H := Hau $$ %id
+  ihave Hraw := clientOpAuOn_attempt_grant T E ρ conn om md (.leaseGrant id ttl) (Q id) $$ Hmd H
+  iExactEq Hraw; rfl
 
-/-- A lease revocation's update at a token is the revocation's permit's. -/
-theorem kvOpAuOn_leaseRevoke (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (id : w64) (Q : KVState → IProp GF) :
-    v3rpc.kvOpAuOn (GF := GF) T E ρ tok (.leaseRevoke id) Q ⊢
-      ∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
-        kvAu1G ρ.kv (kvOpStep (.leaseRevoke id))
-          (writeGrantG ρ.kv (v3rpc.hdrBoundT T E.authMode tok) (irrLeaseRevoke id) L₀) Q := by
-  unfold v3rpc.kvOpAuOn v3rpc.opGrantT; exact .rfl
+/-- Specialize the revocation permit to the token of this attempt. -/
+theorem clientOpAuOn_leaseRevoke_on (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+    (conn : Loc) (om md : GrpcMd) (id : w64) (Q : KVState → IProp GF) :
+    clientAttemptMd conn om md ⊢ clientOpAuOn T E ρ conn om (.leaseRevoke id) Q -∗
+      leaseRevokePermitOn ρ.raft ρ.kv (v3rpc.hdrBoundT T E.authMode (auth.mdTokenOf md)) id Q := by
+  iintro #Hmd Hau
+  iunfold leaseRevokePermitOn
+  ihave Hraw := clientOpAuOn_attempt_grant T E ρ conn om md (.leaseRevoke id) Q $$ Hmd Hau
+  iExactEq Hraw; rfl
 
 section monoT
 variable [GooseExts] [GooseSemantics] [GooseInterp]

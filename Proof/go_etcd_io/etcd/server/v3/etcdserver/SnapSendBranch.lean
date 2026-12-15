@@ -1252,23 +1252,24 @@ theorem mergedCreate_window_replay
   imod srvWTPool_take_extra_d E γp d _ $$ Hpool Hr1 Hl1 Hg with ⟨Ht1, Hg⟩
   -- the rest buckets, at the image of the applied log's leases (lease-expiry)
   iunfold srvRestRpM at HRs
-  icases HRs with ⟨HRs, Hclh⟩
+  icases HRs with ⟨HRs, Hclh, Htag⟩
   -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost, lent to the observation
   ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
   icases Hclh with ⟨Hcl1, Hck, Hokf⟩
   ihave Hck : dghostVar (GF := GF) γ.ph.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A) $$ [Hck]
   · rw [← hγck]; iexact Hck
   ihave ⟨%f, %Hfb, HRs, HLt, #HGI, #HRq, HEv⟩ := srvRestRpMB_open E γr A rest $$ HRs
+  obtain ⟨secured, hRO, -⟩ := hRO
   rw [hRO]
-  iunfold srvRestOwnH at HRs
+  iunfold srvRestOwnAtH at HRs
   icases HRs with ⟨Hro, HH⟩
-  iunfold srvRestOwn at Hro
+  iunfold srvRestOwnAt at Hro
   icases Hro with ⟨Hrc, Hrn, Hcl, %Hmi⟩
   have hbk := restLeasesWith_bk_congr f (srvIds E (appliedTableM γr A).ids) _ _ hbuckets
   ihave Hrb : iprop(backend.rbOwnIn (GF := GF) d.γB membership.clusterBkts
       (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
-    backend.rbPart d.γB (restSet E.authMode)
+    srvRestPart secured E.authMode d.γB
       (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
     RL) $$ [Hrc Hrn Hpa]
@@ -1289,7 +1290,7 @@ theorem mergedCreate_window_replay
       (freezeYOpt γ qo st ∗ iprop(backend.rbOwnIn d.γB membership.clusterBkts
           (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
-        backend.rbPart d.γB (restSet E.authMode)
+        srvRestPart secured E.authMode d.γB
           (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
         RL) ∗ dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A)) ∗
@@ -1298,7 +1299,7 @@ theorem mergedCreate_window_replay
       backend.rdTok d.γB d.P d.be ∗ (freezeYOpt γ qo st ∗ iprop(backend.rbOwnIn d.γB membership.clusterBkts
           (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
-        backend.rbPart d.γB (restSet E.authMode)
+        srvRestPart secured E.authMode d.γB
           (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
         RL) ∗ dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A)) ∗
@@ -1336,7 +1337,7 @@ theorem mergedCreate_window_replay
         iprop(freezeYOpt γ qo st ∗ iprop(backend.rbOwnIn d.γB membership.clusterBkts
             (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
               (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
-          backend.rbPart d.γB (restSet E.authMode)
+          srvRestPart secured E.authMode d.γB
             (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
               (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
           RL) ∗ dghostVar γ.ph.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A))
@@ -1354,13 +1355,21 @@ theorem mergedCreate_window_replay
       iintro !> %dd %r ⟨HY, ⟨Hrc, Hrn, HRL⟩, Hck⟩ HPk Hhk Hrb'
       icases Hlaw $$ %r HRL Hrb' with ⟨%Hra, -, Hrb'⟩
       ihave Hnone := backend.rbPart_none (GF := GF) d.γB ∅
-      ihave %Hob := (hOb γ d.γB d.P hcK st tk (restSet E.authMode)
+      -- Read the full rest image using either client. The observation
+      -- law now only needs the cluster part and two empty masks.
+      icases srvRestPart_agree secured E.authMode d.γB _ r $$ [$Hrn $Hrb'] with ⟨-, Hrb', %Hrest⟩
+      ihave Hrn := backend.rbPart_none (GF := GF) d.γB
+        (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
+          (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk
+      ihave %Hob := (hOb γ d.γB d.P hcK st tk (fun _ => False)
         (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk (fun _ => False) ∅
         (srvClaimM γr A) qo)
         $$ Hpair [HY Hrc Hrn Hnone Hck] HPk Hhk Hrb'
       · iframe HY Hrc Hrn Hnone Hck
-      ipureintro; exact ⟨Hob.1, Hob.2.1, Hra, Hob.2.2.2⟩
+      ipureintro
+      exact ⟨Hob.1, fun n h => h.elim (fun hc => Hob.2.1 n (Or.inl hc))
+        (fun hr => (Hrest n hr).symm), Hra, Hob.2.2.2⟩
     iapply HΦ
     simp only []
     iframe Hsn Hmr Ho Hrd HR HmB Hws
@@ -1445,18 +1454,18 @@ theorem mergedCreate_window_replay
       isplitl [Hra]
       · iexact Hra
       iexact Hw
-    isplitl [Hrc Hrn Hcl HH HLt HEv Hclh]
+    isplitl [Hrc Hrn Hcl HH HLt HEv Hclh Htag]
     · iunfold srvRestRpM
-      iframe Hclh
+      iframe Hclh Htag
       iapply srvRestRpMB_close
       iframe HLt HGI HRq HEv
       iexists f
       isplitr
       · ipureintro; exact Hfb
       rw [hRO]
-      iunfold srvRestOwnH
+      iunfold srvRestOwnAtH
       iframe HH
-      iunfold srvRestOwn
+      iunfold srvRestOwnAt
       rw [hbk]
       iframe Hrc Hrn Hcl
       ipureintro; simpa only [hbk] using Hmi

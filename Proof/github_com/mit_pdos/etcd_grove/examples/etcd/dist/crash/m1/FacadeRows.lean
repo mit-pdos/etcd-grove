@@ -331,9 +331,37 @@ abbrev facade_files.law (Q : ImgR.Parts etcdDistGF) (RD0 : GooseLocalGS etcdDist
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
     (⊢ Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗ Q.RestW (atCtx L) .none ∗ RD0 L)
 
+/-- The crash protocol carries the unrestricted workload pin in every generation.
+With auth enabled the member share omits the pin, but the cluster's KV invariant
+still stores it and requires the unrestricted workload. -/
+private theorem facade_clusterFacts [π : NetProtoGS] (on : Bool) (hau : c.γk.au = on) :
+    ⊢ clusterFactsOf (G := G) c on ={⊤}=∗ clusterFactsOf (G := G) c := by
+  cases on with
+  | false => iintro H; imodintro; iexact H
+  | true =>
+    iintro #Hcf
+    iunfold clusterFactsOf at Hcf
+    iunfold etcdstart.clusterFacts at Hcf
+    icases Hcf with ⟨#Hsrl, #Hid, #H0, #Hpm, #Hrc, #Hkv, -⟩
+    ihave #Hi := Hkv
+    iunfold kvInv at Hi
+    icases Hi with ⟨#Hi, -⟩
+    iinv Hi with >H Hclose
+    icases H with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+    imod Hclose $$ [HL Hσ Hh HG] with -
+    · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+    iunfold kvWork at Hw
+    icases Hw with ⟨-, -, %wl, #Hpin, %Hwl⟩
+    obtain rfl := Hwl.2 hau
+    imodintro
+    iunfold clusterFactsOf
+    iunfold etcdstart.clusterFacts
+    rw [kvWlIsM_false]
+    iframe Hsrl Hid H0 Hpm Hrc Hkv Hpin
+
 /-- `FreshSpecs.first` (F3; I-R, I-W, I-B; `memberFirst_of_share_law_holds`'s shape, crash/MemberFirstShare.lean):
 member `i`'s share of the start gives:
-* the cluster's facts (auth off: `Hauth`);
+* the cluster's facts with the unrestricted pin;
 * the address facts, and raft's boot fact out of the slice;
 * the stores' first representation at rest (`hFiles`, then the data's `hRest`, the stores' groups);
 * the empty committed log's bound (`skelClb_nil`, the maps' `Clb`);
@@ -342,16 +370,17 @@ The WAL at rest is unsaved (B7: `walOf none = none`). The slice's per-run exclus
 facade rows review decided ("DROP: allocate per run"): key 0's entry and wait token, the store's fresh names, the
 `cok`/`rev`/`reg` maps. (WAL lead 81) With the member's torn flag's authority, clear (`memberShareD`'s last
 conjunct), which the member's realization keeps in its at-rest WAL (`walRestWM`); `facade_first` drops it. -/
-theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth = false)
+theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed)
     (RD0 : GooseLocalGS etcdDistGF → IProp etcdDistGF) (hFiles : facade_files.law (Q := Q) (d := d) (i := i) RD0)
-    (hRest : facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i RD0) :
+    (hRest : facade_restFirst.law (ImgR.bootOnly (ImgR.ofParts Q c d bl i)) c d bl i RD0) (lm : lease.Mode := .none) :
     ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
       L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
       letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
-      (⊢ memberShareD c .none d (distPs d) (distCtxs d) bl i -∗
+      (⊢ memberShareD c lm d (distPs d) (distCtxs d) bl i -∗
         Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
         etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
           (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
+        (memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ spRight c.γk (memberIdD d i)) ∗
         memberDistFacts c d bl i ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW (atCtx L) .none ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD (atCtx L) .none DA.fresh ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K.Clb [] ∗
@@ -359,22 +388,24 @@ theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth 
         monoNatAuthOwn (c.tornF (memberIdD d i)) 1 0) := by
   intro L m σ hL hm Hσ
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  show ⊢ memberShareD c .none d (distPs d) (distCtxs d) bl i -∗
+  show ⊢ memberShareD c lm d (distPs d) (distCtxs d) bl i -∗
       Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
       etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
         (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
-      memberDistFacts c d bl i ∗ iprop(⌜Perennial.EtcdGrove.Skel.Model.hist
+      (memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ spRight c.γk (memberIdD d i)) ∗
+        memberDistFacts c d bl i ∗ iprop(⌜Perennial.EtcdGrove.Skel.Model.hist
           ((skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).αw .none) = []⌝ ∗
         Q.RestW (atCtx L) .none) ∗
       Q.RestD (atCtx L) .none DA.fresh ∗ (skelK (GF := etcdDistGF) (memberClD c d bl).γ.cl).Clb [] ∗
       protoFresh (memberClD c d bl).γ.cl (memberIdD d i) (memberRowsD c d bl i) ∗
       monoNatAuthOwn (c.tornF (memberIdD d i)) 1 0
   unfold memberShareD memberDistFacts memberSliceOf
-  rw [Hauth]
   iintro Hshare Hfs
-  icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -, Hfr, Hfa⟩
-  -- (#90 pg13) the slice's registration right dropped (a crash first start runs at the mode `none`)
-  icases Hslice with ⟨Hslice, -⟩
+  icases Hshare with ⟨%cret, %Hok, #Hcf, #Hpeers, Hslice, #Haddr, Hnames, Hfr, Hfa⟩
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hau, -⟩ := Hok.1
+  imod (facade_clusterFacts c d.cfg.auth hau) $$ Hcf with #Hcf
+  -- Keep the registration right beside the client names across restarts.
+  icases Hslice with ⟨Hslice, Hsp⟩
   iunfold etcdstart.memberSlice at Hslice
   icases Hslice with ⟨⟨-, #Hkf, ⟨#Hnbg, Hrs, Hv⟩, Hsd⟩, -, -, Ht⟩
   icases Hsd with ⟨%γd, %hsl, Hsa⟩
@@ -398,7 +429,7 @@ theorem facade_firstT [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth 
   ihave #HC := skelClb_nil (GF := etcdDistGF) (memberClD c d bl).γ.cl
   imodintro
   simp only [memberClD, memberClOf, memberIdD]
-  iframe Hcf Hpeers Haddr Hnbg Hw HdR HC Hfa
+  iframe Hnames Hsp Hcf Hpeers Haddr Hnbg Hw HdR HC Hfa
   isplitr
   · ipureintro; rfl
   iunfold protoFresh
@@ -425,6 +456,7 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
         Net.fsStartResG L (extLocal Fs.fsExt σ.world) ={⊤}=∗
         etcdstart.clusterFacts (memberClD c d bl).γ (memberClD c d bl).γk (memberClD c d bl).issued
           (memberClD c d bl).cnt (memberClD c d bl).wn (memberClD c d bl).fs (memberClD c d bl).gen ∗
+        (memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ spRight c.γk (memberIdD d i)) ∗
         memberDistFacts c d bl i ∗ (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestW (atCtx L) .none ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).RestD (atCtx L) .none DA.fresh ∗
         (ImgR.bootOnly (ImgR.ofParts Q c d bl i)).K.Clb [] ∗
@@ -432,9 +464,9 @@ theorem facade_first [π : NetProtoGS] (Hd : d.WellFormed) (Hauth : d.cfg.auth =
   intro L m σ hL hm Hσ
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   iintro Hs Hf
-  imod facade_firstT Q c d bl i Hd Hauth RD0 hFiles hRest L m σ hL hm Hσ $$ Hs Hf with ⟨H1, H2, H3, H4, H5, H6, -⟩
+  imod facade_firstT Q c d bl i Hd RD0 hFiles hRest .none L m σ hL hm Hσ $$ Hs Hf with ⟨H1, Hn, H2, H3, H4, H5, H6, -⟩
   imodintro
-  iframe H1 H2 H3 H4 H5 H6
+  iframe H1 Hn H2 H3 H4 H5 H6
 
 /-- **The fresh path's hypotheses, assembled** (`FreshSpecs` at the boot-only realization over
 `ImgR.ofParts Q c d bl i`; the integration point). Discharged here: `rowsP`, `relFresh`, `clEq`, `idEq`, `whEq`,

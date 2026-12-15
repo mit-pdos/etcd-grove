@@ -64,6 +64,7 @@ dev WatchOn_dist.wp_proof <<< □ ||| watchCheckedD eps Γ γR >>> the row: `wat
 dev WatchOn_dist.wp_proof <<< ⌜ V.nm = 1 ⌝ → watchCheckOk ( V.mem 0 ||| principalOf cfg >>> the rest of the row's replacement: no one-member gate; the principal in place of member 0's tag and server
 dev WatchOn_dist.wp_proof <<< .2.tag ( V.mem 0 ) .2.s V.conn om n ||| L₀ >>> the rest of the row's replacement: no server, connection, metadata or bound (the principal by name, `outTokOkS` premise; the floor's prefix `L₀`); the key and range end are the source's
 dev WatchOn_dist.wp_proof <<< ) |||  >>> the closing parenthesis of the source's `□ (…)` (layout)
+# The auth-on lease contracts now use the serving member's current lessor internally (#84, 7729381129).
 # F2/F7's (leases, auth) distributed-deployment interim axioms (2026-11-26): F2's lease rows at member `mid` (`Γ.ls mid`, after P-L1)
 # and F7's auth-on rows (`principalOf cfg`, the member's names `Γ.au mid`); each mirrors the in-process client spec at etcd's service spec.
 
@@ -102,7 +103,7 @@ dev Lease_GrantOn_dist.wp_proof <<< T ||| V >>> binders: the client's environmen
 dev Lease_GrantOn_dist.wp_proof <<< IProp GF ) [ Persistent T ] ( E : apply.AEnv ||| WEnv >>> binders: `V`'s type; no `[Persistent T]`, no apply environment `E` (the member's, hidden behind the view)
 dev Lease_GrantOn_dist.wp_proof <<< ρ ||| Γ >>> binders: the cluster's view `Γ` in place of the request names `ρ` (`ρ.kv` is `Γ.kv`)
 dev Lease_GrantOn_dist.wp_proof <<< ReqNames ||| DistView >>> binders: `Γ`'s type
-dev Lease_GrantOn_dist.wp_proof <<< γl ||| mid >>> binders: the member `mid` in place of its lessor names `γl` (`Γ.ls mid`)
+dev Lease_GrantOn_dist.wp_proof <<< γl ||| mid >>> The distributed call selects a member by `mid`. The proof no longer carries a lease witness from that member across restarts.
 dev Lease_GrantOn_dist.wp_proof <<< GName ||| w64 >>> binders: `mid`'s type
 dev Lease_GrantOn_dist.wp_proof <<< ci ||| cfg : go_etcd_io.etcd.client.v3.Config ) ( γR : ServerRaftNames ) ( L₀ : List EntryModel ) ( n₀ : Nat ) ( ctx >>> binders: the configuration `cfg` (its principal), the raft names `γR`, the requested prefix `L₀`, the auth index lower bound `n₀` (the theorem's `n`); the context is `ctx`
 dev Lease_GrantOn_dist.wp_proof <<< ) ( om : GrpcMd |||  >>> binders: `om` and `n` reordered (`n` is `n₀`, above)
@@ -120,12 +121,13 @@ dev Lease_GrantOn_dist.wp_proof <<< ( |||  >>> layout: a parenthesis of the in-p
 dev Lease_GrantOn_dist.wp_proof <<< ) ( h : Loc ) |||  >>> no header location `h` (a weaker post)
 dev Lease_GrantOn_dist.wp_proof <<< structFieldRef go_etcd_io.etcd.client.v3.LeaseGrantResponse go!"ResponseHeader" resp ↦□ h ∗ hdrFull h m.hdr ∗ |||  >>> no header facts (a weaker post)
 dev Lease_GrantOn_dist.wp_proof <<< etcdReached ( EM := v3rpc.etcdModelOfServer E ρ.rd E.authOn ) m.hdr.revision ∗ |||  >>> no `etcdReached` of the reply's revision (a weaker post; no revision fact claimed)
-dev Lease_GrantOn_dist.wp_proof <<< lo ||| l >>> the lease's location (renamed)
-dev Lease_GrantOn_dist.wp_proof <<< γl ||| ( Γ.ls mid ) >>> the lessor names `γl` are member `mid`'s, `Γ.ls mid`
-dev Lease_GrantOn_dist.wp_proof <<<  ||| ( >>> layout: a parenthesis of the in-process grouping
-dev Lease_GrantOn_dist.wp_proof <<< md ||| σ : KVState >>> `leaseGrantResT` (at `E.authOn = true`) gives `Q m.id` at the `kvModel` state after its `L`: here `∃ σ, Q m.id σ` (its `hdrBoundT`, `pubAfterM` dropped: a weaker post)
-dev Lease_GrantOn_dist.wp_proof <<< clientAttemptMd conn om md ||| Q m.id σ ) >>> (the same)
-dev Lease_GrantOn_dist.wp_proof <<< v3rpc.leaseGrantResT E.authOn T E ρ ||| ∃ n : Nat , ⌜ n₀ ≤ n ⌝ ∗ auth.authPubLbM >>> (the same); `leaseCheckFrom … n` at some `n ≥ n₀` with its `authPubLbM` (at `n = n₀`, the pre's)
+dev Lease_GrantOn_dist.wp_proof <<< ( i ||| σ >>> the source binds the proof's lease index and location here. The distributed post instead binds the KV state witnessing `Q m.id`
+dev Lease_GrantOn_dist.wp_proof <<< Nat ) ( lo : Loc ) ||| KVState >>> the state witness has type `KVState`. The lease index and location disappear with the lessor facts
+dev Lease_GrantOn_dist.wp_proof <<< lease.leaseLiveFrom γl i ||| Q >>> (#84 7728922654) a restart may allocate a fresh lessor. Drop the source's `leaseLiveFrom` fact and retain `Q m.id` from its auth-on `leaseGrantResT`
+dev Lease_GrantOn_dist.wp_proof <<< lo ∗ lease.leaseReqIs γl m.id ttl ||| σ >>> drop `leaseReqIs` at the old lessor for the same reason. The remaining grant result is `∃ σ, Q m.id σ`
+dev Lease_GrantOn_dist.wp_proof <<< md ||| n : Nat >>> the post names a published auth index `n` in place of the successful attempt's metadata
+dev Lease_GrantOn_dist.wp_proof <<< clientAttemptMd conn om md ||| ⌜ n₀ ≤ n ⌝ >>> hide the attempt metadata. The published index is at least the caller's auth bound `n₀`
+dev Lease_GrantOn_dist.wp_proof <<< v3rpc.leaseGrantResT E.authOn T E ρ ||| auth.authPubLbM >>> keep the state witness above from `leaseGrantResT`, omitting its `hdrBoundT` and `pubAfterM`. The auth check retains `authPubLbM` at member `mid`
 dev Lease_GrantOn_dist.wp_proof <<< auth.mdTokenOf md ||| .on ( Γ.au mid >>> (the same: member `mid`'s auth names)
 dev Lease_GrantOn_dist.wp_proof <<< ttl m.id Q ||| ) n >>> (the same)
 dev Lease_GrantOn_dist.wp_proof <<< leaseCheckFrom T E ||| leaseCheckD >>> `leaseCheckFrom` at the cluster: `leaseCheckD` (the token's binding `principalBound` replaced by the principal `cfg`'s, via `outTokOk`; F7/F9, `f9-auth-combined-review.md`)
@@ -145,22 +147,22 @@ dev Lease_LeasesOn_dist.wp_proof <<< List |||  >>> binders: one endpoint (`ep : 
 dev Lease_LeasesOn_dist.wp_proof <<< Spec ||| V >>> binders: the client's environment `V` (`isNewClient`) in place of the service spec `Spec` (no registration)
 dev Lease_LeasesOn_dist.wp_proof <<< GrpcSpecMd ( GF := ||| WEnv >>> binders: `V`'s type in place of `Spec`'s
 dev Lease_LeasesOn_dist.wp_proof <<< pbLeaseLeasesRequest pbLeaseLeasesResponse ||| ( Γ : DistView >>> binders: the cluster's view `Γ`
-dev Lease_LeasesOn_dist.wp_proof <<< Q ||| mid >>> binders: the member `mid` in place of the caller's `Q` (the post is the service spec's at `Γ.ls mid`)
-dev Lease_LeasesOn_dist.wp_proof <<< LeaseLeasesRespM → IProp GF ||| w64 ) ( cfg : go_etcd_io.etcd.client.v3.Config ) ( n₀ m₀ : Nat >>> binders: `mid`'s type; the configuration `cfg` (its principal), the caller's auth index `n₀` and lessor index `m₀`
+dev Lease_LeasesOn_dist.wp_proof <<< Q ||| mid >>> The call selects a member by `mid` and fixes the published auth checks in the post. The member supplies its current lessor bound internally.
+dev Lease_LeasesOn_dist.wp_proof <<< LeaseLeasesRespM → IProp GF ||| w64 ) ( cfg : go_etcd_io.etcd.client.v3.Config ) ( n₀ : Nat >>> `mid` identifies the member and `cfg` determines the principal. Only the auth index `n₀` remains, since no postcondition depends on a caller's lessor index
 dev Lease_LeasesOn_dist.wp_proof <<< ) ( om : GrpcMd |||  >>> binders: `om` moved (below)
 dev Lease_LeasesOn_dist.wp_proof <<<  ||| ( om : GrpcMd ) >>> binders: `om`, moved
 dev Lease_LeasesOn_dist.wp_proof <<<  ||| ( ∀ a b : w64 , Γ.au a = Γ.au b → a = b ) → ( ∀ a b : w64 , Γ.ls a = Γ.ls b → a = b ) → Γ.auth = true → Γ.kv.lm = .revocable → outTokOk ( principalOf cfg ) om → >>> auth on, revocable lease mode, `outTokOk` (no token of the caller's own), the members' auth names (`Γ.au`, F7 F1) and lessor names (`Γ.ls`, F2) distinct; more premises: a weaker axiom
 dev Lease_LeasesOn_dist.wp_proof <<< ( lessorRemoteAtC l conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Lease/LeaseLeases" Spec ||| leaseUserAt cl lp ep V Γ mid cfg >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view (`leaseUserAt`: `leaseClientAt` and the configuration `cfg`)
 dev Lease_LeasesOn_dist.wp_proof <<< ∗ □ ▷ attemptPre conn om Spec ( ) Q |||  >>> the registration's `attemptPre` (replaced, with the service spec, by the post below)
 dev Lease_LeasesOn_dist.wp_proof <<<  ||| ∗ auth.authPubLbM ( .on ( Γ.au mid >>> the member's published auth index `n₀` (`checkLeaseLeases`' check is at the member's state)
-dev Lease_LeasesOn_dist.wp_proof <<<  ||| ) n₀ ∗ lease.lessorLb ( Γ.ls mid ) m₀ >>> and the lessor's lower bound `m₀` (`Lease_LeasesLive_dist`'s premise)
+dev Lease_LeasesOn_dist.wp_proof <<<  ||| ) n₀ >>> (#84 7729381129, 7729675801) retain the published auth bound `n₀`. Dropping the caller's `lessorLb` strengthens the axiom. `etcdLeaseLeasesSpecVOn_live` obtains the bound from the running member via `lease.lessorLb_get`
 dev Lease_LeasesOn_dist.wp_proof <<< l ||| lp >>> the receiver: the `*lessor` `lp`
 dev Lease_LeasesOn_dist.wp_proof <<< m ||| ids >>> the reply's model: its listed ids `ids` (the post's only use of `m`)
 dev Lease_LeasesOn_dist.wp_proof <<< LeaseLeasesRespM ) ( h : Loc ||| List w64 >>> binders: `ids`' type; no header `h` (dropped, below)
-dev Lease_LeasesOn_dist.wp_proof <<<  ||| ( j n : Nat ) >>> binders: the lessor snapshot's index `j` and the check's auth index `n`
+dev Lease_LeasesOn_dist.wp_proof <<<  ||| ( n : Nat ) >>> bind the published auth index `n` only. The reply no longer witnesses a lessor snapshot
 dev Lease_LeasesOn_dist.wp_proof <<< structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"ResponseHeader" resp ↦□ h ∗ hdrFull h m.hdr ∗ |||  >>> the reply's `ResponseHeader` and `hdrFull` dropped from the post (the service spec's `etcdReached` not claimed; a weaker post)
 dev Lease_LeasesOn_dist.wp_proof <<< m.ids.map ||| ids.map >>> the reply's ids (as above)
-dev Lease_LeasesOn_dist.wp_proof <<< Q m ||| ⌜ m₀ ≤ j ∧ n₀ ≤ n ⌝ ∗ lease.leaseIdsAt ( Γ.ls mid ) j ids ∗ auth.authPubLbM ( .on ( Γ.au mid ) ) n ∗ leaseCheckD ( Γ.au mid ) ( principalOf cfg ) n ( fun info => iprop ( [ ∗ list ] id ∈ ids , leaseKeysVerdictFrom ( .on ( Γ.au mid ) ) n info ( Γ.ls mid ) j id .read ) ) >>> `Lease_LeasesLive_dist`'s reply (the lessor's listing at `j ≥ m₀`) with `checkLeaseLeases`' verdict at the member's published index `n ≥ n₀` (`leaseCheckD`, binding `P = some info.Username'`: an admin, or every listed lease's keys readable)
+dev Lease_LeasesOn_dist.wp_proof <<< Q m ||| ⌜ n₀ ≤ n ⌝ ∗ auth.authPubLbM ( .on ( Γ.au mid ) ) n ∗ leaseCheckD ( Γ.au mid ) ( principalOf cfg ) n ( fun _ => iprop ( True ) ) >>> (#84 7728922654) keep the returned IDs above and the auth check at `n ≥ n₀`. Its continuation is `True`, with no `leaseIdsAt` or attached-key verdict at a lessor that may have changed on restart
 dev Lease_LeasesOn_dist.wp_proof <<< ( |||  >>> layout: a parenthesis of the in-process grouping
 dev Lease_LeasesOn_dist.wp_proof <<< clientErr err ∧ |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post)
 dev Lease_LeasesOn_dist.wp_proof <<< ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ) |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post); its closing parenthesis
@@ -210,21 +212,21 @@ dev Lease_TimeToLiveOn_dist.wp_proof <<< List |||  >>> binders: one endpoint (`e
 dev Lease_TimeToLiveOn_dist.wp_proof <<< Spec ||| V >>> binders: the client's environment `V` (`isNewClient`) in place of the service spec `Spec` (no registration)
 dev Lease_TimeToLiveOn_dist.wp_proof <<< GrpcSpecMd ( GF := ||| WEnv >>> binders: `V`'s type in place of `Spec`'s
 dev Lease_TimeToLiveOn_dist.wp_proof <<< pbLeaseTimeToLiveRequest pbLeaseTimeToLiveResponse ||| ( Γ : DistView >>> binders: the cluster's view `Γ`
-dev Lease_TimeToLiveOn_dist.wp_proof <<< Q ||| mid >>> binders: the member `mid` in place of the caller's `Q` (the post is the service spec's at `Γ.ls mid`)
-dev Lease_TimeToLiveOn_dist.wp_proof <<< LeaseTTLRespM → IProp GF ||| w64 ) ( cfg : go_etcd_io.etcd.client.v3.Config ) ( n₀ m₀ : Nat >>> binders: `mid`'s type; the configuration `cfg` (its principal), the caller's auth index `n₀` and lessor index `m₀`
+dev Lease_TimeToLiveOn_dist.wp_proof <<< Q ||| mid >>> The call selects a member by `mid` and fixes the published auth checks in the post. The member supplies its current lessor bound internally.
+dev Lease_TimeToLiveOn_dist.wp_proof <<< LeaseTTLRespM → IProp GF ||| w64 ) ( cfg : go_etcd_io.etcd.client.v3.Config ) ( n₀ : Nat >>> `mid` identifies the member and `cfg` determines the principal. Only the auth index `n₀` remains, since no postcondition depends on a caller's lessor index
 dev Lease_TimeToLiveOn_dist.wp_proof <<< ) ( om : GrpcMd |||  >>> binders: `om` moved (below)
 dev Lease_TimeToLiveOn_dist.wp_proof <<<  ||| ) ( om : GrpcMd >>> binders: `om`, moved
 dev Lease_TimeToLiveOn_dist.wp_proof <<<  ||| ( ∀ a b : w64 , Γ.au a = Γ.au b → a = b ) → ( ∀ a b : w64 , Γ.ls a = Γ.ls b → a = b ) → Γ.auth = true → Γ.kv.lm = .revocable → outTokOk ( principalOf cfg ) om → >>> auth on, revocable lease mode, `outTokOk` (no token of the caller's own), the members' auth names (`Γ.au`, F7 F1) and lessor names (`Γ.ls`, F2) distinct; more premises: a weaker axiom
 dev Lease_TimeToLiveOn_dist.wp_proof <<< ( lessorRemoteAtC l conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Lease/LeaseTimeToLive" Spec ||| leaseUserAt cl lp ep V Γ mid cfg >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view (`leaseUserAt`: `leaseClientAt` and the configuration `cfg`)
 dev Lease_TimeToLiveOn_dist.wp_proof <<< ∗ □ ▷ attemptPre conn om Spec ( id , leaseKeysFold gs false ) Q ∗ leaseOptsAt sl gs |||  >>> the registration's `attemptPre` (replaced by the post below); `leaseOptsAt` moved (next line)
 dev Lease_TimeToLiveOn_dist.wp_proof <<<  ||| ∗ leaseOptsAt sl gs ∗ auth.authPubLbM ( .on ( Γ.au mid >>> `leaseOptsAt` (moved), and the member's published auth index `n₀`
-dev Lease_TimeToLiveOn_dist.wp_proof <<<  ||| ) n₀ ∗ lease.lessorLb ( Γ.ls mid ) m₀ >>> and the lessor's lower bound `m₀` (the keys verdict's lessor index)
+dev Lease_TimeToLiveOn_dist.wp_proof <<<  ||| ) n₀ >>> (#84 7729381129, 7729675801) retain the published auth bound `n₀`. Dropping the caller's `lessorLb` strengthens the axiom. `etcdLeaseTTLSpecVOn_live` obtains the bound from the running member via `lease.lessorLb_get`
 dev Lease_TimeToLiveOn_dist.wp_proof <<< l ||| lp >>> the receiver: the `*lessor` `lp`
 dev Lease_TimeToLiveOn_dist.wp_proof <<<  ||| structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"ID" resp ↦□ id ∗ >>> the echoed `ID` is the request's `id` (F2's view-free claim, `etcdLeaseTTLSpecMdW`), stated without a model `m`
-dev Lease_TimeToLiveOn_dist.wp_proof <<<  ||| n j : Nat , ⌜ n₀ ≤ n ∧ m₀ ≤ j ⌝ ∗ auth.authPubLbM >>> the check's indices: member `mid`'s published auth index `n ≥ n₀` and its lessor's index `j ≥ m₀`
-dev Lease_TimeToLiveOn_dist.wp_proof <<< m : LeaseTTLRespM ||| .on ( Γ.au mid ) ) n ∗ lease.lessorLb ( Γ.ls mid ) j ∗ leaseCheckD ( Γ.au mid >>> no model `m` (nothing of the header, `TTL`, `GrantedTTL`: a weaker post); the published bounds at `n`, `j` and `checkLeaseTimeToLive`'s verdict (`leaseCheckD`)
+dev Lease_TimeToLiveOn_dist.wp_proof <<<  ||| n : Nat , ⌜ n₀ ≤ n ⌝ ∗ auth.authPubLbM >>> the member's published auth index `n` remains bounded below by `n₀`. No lessor index is returned
+dev Lease_TimeToLiveOn_dist.wp_proof <<< m : LeaseTTLRespM ||| .on ( Γ.au mid ) ) n ∗ leaseCheckD ( Γ.au mid >>> omit the reply model and the lessor bound. Retain the published auth bound and `leaseCheckD` at member `mid`
 dev Lease_TimeToLiveOn_dist.wp_proof <<< h : Loc ||| principalOf cfg >>> no header location `h` (the reply's header not claimed); `leaseCheckD`'s principal
-dev Lease_TimeToLiveOn_dist.wp_proof <<<  ||| n ( fun info => if leaseKeysFold gs false then leaseKeysVerdictFrom ( .on ( Γ.au mid ) ) n info ( Γ.ls mid ) j id .read else iprop ( ⌜ principalOf cfg = some info.Username' ⌝ ) ) ∗ ( if leaseKeysFold gs false then iprop ( ∃ >>> `Q` at `etcdLeaseTTLSpecMdW`: `checkLeaseTimeToLive`'s verdict at the member (`leaseCheckD`, binding `P = some info.Username'`): with keys, the lease's keys readable; without, `requireAuthInfo`'s alone (the principal, redundant); then (F7 fork, SPECULATIVE) with keys, the reply's keys: ∃ the `Keys` slice and its byte lists (read-only)
+dev Lease_TimeToLiveOn_dist.wp_proof <<<  ||| n ( fun info => if leaseKeysFold gs false then iprop ( True ) else iprop ( ⌜ principalOf cfg = some info.Username' ⌝ ) ) ∗ ( if leaseKeysFold gs false then iprop ( ∃ >>> (#84 7728922654) with keys, drop the first check's verdict over the lessor's attached keys. The separate read-permission claim for each returned key below remains. Without keys, keep the principal check
 dev Lease_TimeToLiveOn_dist.wp_proof <<<  ||| ( kbs : List GoSlice ) ( kss : List ( List w8 ) ) >>> (F7 fork, SPECULATIVE) the reply-keys claim's binders: the keys' slices `kbs` and bytes `kss`
 dev Lease_TimeToLiveOn_dist.wp_proof <<< structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"ResponseHeader" resp ↦□ h ∗ hdrFull h m.hdr ∗ structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"ID" resp ↦□ m.id ∗ structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"TTL" resp ↦□ m.ttl ∗ structFieldRef go_etcd_io.etcd.client.v3.LeaseTimeToLiveResponse go!"GrantedTTL" resp ↦□ m.grantedTtl ∗ |||  >>> nothing of the header, `TTL` or `GrantedTTL` (a weaker post; `TTL` is the leader's answer: keep claiming nothing); `Keys` kept (next line), its contents claimed
 dev Lease_TimeToLiveOn_dist.wp_proof <<< Q m ||| ks ↦*□ kbs ∗ ( [ ∗ list ] kb;k ∈ kbs;kss , kb ↦*□ k ) ∗ leaseCheckD ( Γ.au mid ) ( principalOf cfg ) n ( fun info => [ ∗ list ] k ∈ kss , auth.permVerdictFrom ( .on ( Γ.au mid ) ) n info k [ ] .read GoInterface.nil ) ) else iprop ( True ) ) >>> (F7 fork, SPECULATIVE; `notes/axiom-review/f7fork-ttl-dist-keys.md`) `Q m` replaced by the reply-keys claim: each returned key readable by the principal at member `mid`'s auth state of index `≥ n` (`leaseCheckD` over `permVerdictFrom … .read nil`), true at the fork `d26dd5da6` (`checkLeaseTimeToLiveKeys`); nothing without keys

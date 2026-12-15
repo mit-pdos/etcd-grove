@@ -149,6 +149,21 @@ theorem OutTermOk.reply_pos {st : MsgSt} {t tc : w64}
   · exact False.elim (hr.elim ha hb)
 
 variable [CrashGS GF] in
+/-- A SoftState reporting its own node as leader comes from a winning campaign.
+The winner owns an entered record even before the next Ready is persisted. -/
+theorem ownRaftGhost_selfEntered (γ : RaftNames) (id : w64) (s : PState) {md : Bool} :
+    ownRaftGhost (GF := GF) γ id s md ⊢
+      □ (⌜s.lead = id ∧ γ.reBoot ≠ []⌝ -∗ enteredPositive γ id) := by
+  iintro H
+  by_cases hl : s.role = .leader
+  · ihave #Hlead := ownRaftGhost_isLeader γ id s hl $$ H
+    iintro !> %h
+    iapply enteredPositive_of_isLeader γ id s.term h.2 $$ Hlead
+  · ihave %hok := ownRaftGhost_lead_ok γ id s $$ H
+    iintro !> %h
+    exact absurd h.1 (hok hl)
+
+variable [CrashGS GF] in
 /-- I-R. The actual leader supplies the witness even if a response was queued
 before election. No fragments of the outstanding batch are required. -/
 theorem ownRaftGhost_leader_entered (γ : RaftNames) (id : w64) (s : PState) {md : Bool} :
@@ -1602,6 +1617,15 @@ theorem advRS_none {rs : RNState} (t : w64) (ca : Nat) (h : rs.slent = none) :
     advRS rs t ca = { rs with steps := [], term := t, capplied := ca, flw := false } := by
   unfold advRS; rw [h]
 
+/-- The election witness follows the pointer across abandoning and later sending
+a stale Ready. Its current role need no longer be the role at the earlier read. -/
+def readySelf (γ : RaftNames) (id : w64) (p : Loc) : IProp GF :=
+  iprop(□ ∀ role : StateType, softStateIs p (some (id, role)) -∗
+    ⌜γ.reBoot ≠ []⌝ -∗ enteredPositive γ id)
+
+instance readySelf_persistent (γ : RaftNames) (id : w64) (p : Loc) :
+    Persistent (readySelf (GF := GF) γ id p) := by unfold readySelf; infer_instance
+
 /-- The node between `readyWithoutAccept` and `acceptReady` (see the file header): the
 conjuncts of `ownRawNode γ rn id rs` at a state `s` with an empty queue and nothing
 unpersisted (`Ready`'s premises), the struct open with the outbox's messages handed out
@@ -1661,6 +1685,7 @@ abbrev ownRawNodeReadyS (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r
   "%Hrnfl" ∷ ⌜(rs.flw = false → uint.Z s.logst.fl ≤ uint.Z s.logst.applied) ∧
     uint.Z s.logst.applying ≤ uint.Z s.logst.applied⌝ ∗
   -- the `Ready`, as `acceptReady` reads it
+  "#Hrdself" ∷ readySelf γ id rd.SoftState' ∗
   "#Hrdsoft" ∷ (⌜rd.SoftState' = null⌝ ∨ ∃ v : SoftState, rd.SoftState' ↦□ v) ∗
   -- (D22l) with its witness (`phsWit`), for `prevHardSt`'s
   "#Hrdhard" ∷ (∃ hrd : HardStateM, hsOptC rd.HardState' hrd ∗ phsWit γ hrd ∗
@@ -1755,6 +1780,17 @@ theorem lentPend_none {o : Option SnapLoan} (h : o = none) (P : IProp GF) :
 theorem lentPend_none_elim {o : Option SnapLoan} (h : o = none) (P : IProp GF) :
     lentPend o P ⊢ P := by
   subst h; exact .rfl
+
+/-- The witness at handout, for a freshly computed or an older Ready. -/
+theorem ownRawNodeReady_self (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
+    (rd : Ready) (ce es : List EntryM) (ms : List QMsg) (h : Bool) (L : Option SnapLoan) :
+    ownRawNodeReady (GF := GF) γ rn id rs rd ce es ms h L ⊢
+      readySelf γ id rd.SoftState' := by
+  iintro H
+  iunfold ownRawNodeReady at H
+  icases H with ⟨%s, %cf, %fp, %ds, %rnv, %sv, %hprev, H⟩
+  iNamed H
+  iexact Hrdself
 
 /-- The `Ready`'s `SoftState`, read-only for the application (`softStateRO`; 2026-10-16, stage R7a):
 from `Hrdsoft`, keeping the node. -/
@@ -2997,7 +3033,7 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
   isplitr [Hout Hcr Htk Hlive Hpb]
   · iexists c, fp, ds, rnv, sv, hprev, gc
     simp only [named, ↓reduceIte]
-    iframe Hrn Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hcommitted Hrdsoft
+    iframe Hrn Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hcommitted Hrdself Hrdsoft
       Hrdrs Hce Hce_cap Hents Hsloc Hhist Hledger Hmsgl Hsrcs Hmsnap Hout2 Hstrecs2 Hrdz2 Hdur2 Hrdhard2 Hrdlead2 Hrntr Hdd
     isplitl
     · iunfold ownRaftPhysReady
@@ -3307,7 +3343,8 @@ theorem ownRawNodeIdle_ready (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
     -- (2026-11-01, durability stage II (m)) the hard state after it is the node's lower bound
     -- (`ownRawNodeReady_abandon_keep` raised it to the node's hard state then), above `prevHardSt`'s
     (Hhlb : phsNext rs.phs hrd = rs.hlb) (Hphl : HsLe rs.phs rs.hlb) :
-    ⊢ (⌜rd.SoftState' = null⌝ ∨ ∃ v : SoftState, rd.SoftState' ↦□ v) -∗
+    ⊢ readySelf γ id rd.SoftState' -∗
+      (⌜rd.SoftState' = null⌝ ∨ ∃ v : SoftState, rd.SoftState' ↦□ v) -∗
       hsOptC rd.HardState' hrd -∗
       -- (D22l) its witness (as `readyWithoutAccept` computed it)
       phsWit γ hrd -∗
@@ -3316,7 +3353,7 @@ theorem ownRawNodeIdle_ready (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
       entsRO rd.Entries' [] -∗
       isCommitted γ (rs.delivered ++ ce) -∗ readStatesPts rd.ReadStates' sts -∗
       ownRawNodeIdle (GF := GF) γ rn id rs -∗ ownRawNodeReady γ rn id rs rd ce [] [] false := by
-  iintro #Hrdsoft #Hrdh #Hrdw #Hce Hce_cap #Hents #Hcommitted #Hrsts H
+  iintro #Hrdself #Hrdsoft #Hrdh #Hrdw #Hce Hce_cap #Hents #Hcommitted #Hrsts H
   iNamed H
   icases ownRaftPhysC_persistCut cf rnv.raft' id s $$ Hphys with ⟨%Hpst, Hphys⟩
   have Hsl : rs.slent = none := Hloan.none_of_nil Hsteps0
@@ -3390,7 +3427,7 @@ theorem ownRawNodeIdle_ready (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
   iunfold ownRawNodeReady
   iexists s, cf, fp, ds, rnv, sv, hprev
   simp only [named, Bool.false_eq_true, ↓reduceIte]
-  iframe Hrn Hghost Hsdrf Hout Hsoft Hhard Hsteps Hsteps_cap Hcommitted Hstrecs Hrdsoft Hrdrs
+  iframe Hrn Hghost Hsdrf Hout Hsoft Hhard Hsteps Hsteps_cap Hcommitted Hstrecs Hrdself Hrdsoft Hrdrs
     Hce Hce_cap Hents Hrdhard Hrdz Hsloc Hhist Hledger Hdur Hmsgl Hsrcs Hmsnap Hrdlead Hrntr Hdd
   isplitl
   · iunfold ownRaftPhysReady

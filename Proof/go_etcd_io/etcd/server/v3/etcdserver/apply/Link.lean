@@ -565,7 +565,10 @@ theorem wp_newAuthApplierV3 :
 
 theorem wp_newApplierV3 [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.apply.newApplierV3.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apply.newApplierV3.wp_proof wp_newApplierV3Backend wp_newQuotaApplierV3 wp_newAuthApplierV3
+  EtcdGrove.apply.newApplierV3.wp_proof wp_newApplierV3Backend
+    (EtcdGrove.apply.newQuotaApplierV3.wp_withQuota storage.wp_NewBackendQuota
+      quotaApplierV3.wp_Put quotaApplierV3.wp_Txn quotaApplierV3.wp_LeaseGrant)
+    wp_newAuthApplierV3
 
 theorem applierV3Capped.wp_Put :
     EtcdGrove.apply.applierV3Capped.Put.spec (GF := GF) (hG := hG) :=

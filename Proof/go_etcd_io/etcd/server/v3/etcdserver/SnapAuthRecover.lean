@@ -633,7 +633,7 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
   -- The new writer's GetUser read works with the actual predicate on this lock.
   ihave #Hgu : authGetUserAt dn.be (.on γa) (auth.authWTok γc) $$ []
   · iunfold authWAtHook at HwH
-    icases HwH with ⟨-, #Hread⟩
+    icases HwH with ⟨-, #Hread, -⟩
     iapply Hread $$ %W %Pk %Pr HisB
   ihave #Hwa : □ (⌜G⌝ -∗ authWBackendAt dn.be (.on γa) Pk f (auth.authWTok γc)
       (backend.wbTok dn.γB)) $$ []
@@ -684,6 +684,7 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
   · iexact Hwa
   isplitr
   · iunfold authStepsAny at Hsteps
+    icases Hsteps with ⟨-, #Hsteps⟩
     iapply Hsteps $$ %G %dn.be %Pk %f %(auth.authWTok γc) %(backend.wbTok dn.γB) %(fun g => g) Hgu Hwa
   isplitr
   · iunfold authInstallPre; iframe Hlife' HwH Hsteps HLend Hcinv

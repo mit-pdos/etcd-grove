@@ -87,7 +87,7 @@ def srvKVInvsC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IPr
     -- (auth-lease S4 item 7b F4) the lessor-window tie (`srvKVInvsOff`'s, `srvKVInvs`'s)
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ∗
     -- (D11 (β′), ledger amendment 2) the admin gate the KV names' auth flag (`srvKVInvs`'s; I-L)
-    ⌜E.adminGate = (γr.kv.au = true)⌝)
+    ⌜E.adminGate → γr.kv.au = true⌝)
 
 instance srvKVInvsC_persistent (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvKVInvsC (GF := GF) C s E γr) := by
@@ -119,7 +119,7 @@ def isServerC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI �
     srvAtomicsC C s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
     -- (no-mode N3 m5a) `isServerM`'s: auth on
-    ⌜E.authMode.isOn = true⌝)
+    ⌜E.authMode.isOn = true⌝ ∗ srvLeaseSite s E)
 
 instance isServerC_persistent (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF) (PrW : GMap GoString backend.BktData → IProp GF)
@@ -146,7 +146,7 @@ def applyBuiltC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     -- (the lease-expiry merge) the lessor's range deleter (`applyBuilt`'s, `applyBuiltOn`'s)
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     srvAppliedOwn γr ai₀ ∗ appliedLogAt γr ai₀ x₀.log ∗ kvRunM γr ai₀ c₀ [] x₀ srvAuthSt0 ∗
-    srvRestM E γr γr.raft.raft.boot.length [] ∗ srvApRes s γr γr.raft.raft.boot.length [] ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k))
+    srvRestM E γr γr.raft.raft.boot.length [] ∗ srvApRes s γr γr.raft.raft.boot.length [] ∗ srvForceSnapAddr s ↦ f ∗ acTok γr.raft C (ciEff γ st₀.k))
 
 /-- **`Hsnap`'s restart form** (R2d'a A9; `rnSnapOnce`'s, `InvRunRes.lean:334`): `run`'s one call of
 the raft storage's `Snapshot()` (`server.go:760` at `673da07c8`) answers a snapshot at index `i` and
@@ -196,7 +196,7 @@ def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     revAuth E x₀.log ∗
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗
-    srvRestM E γr k0 A₀ ∗ srvApRes s γr k0 A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k) ∗
+    srvRestM E γr k0 A₀ ∗ srvApRes s γr k0 A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok γr.raft C (ciEff γ st₀.k) ∗
     -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk`: a restart whose backend
     -- `recoverSnapshot` made from the WAL's snapshot starts unloaded
     ciLoadSup γr.raft.raft.cl γ st₀)
@@ -351,7 +351,7 @@ def srvRestartAtR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInte
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVC C s E γw γ lw x₀ sa₀ ∗
     srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗
-    srvRestM E γr k0 A₀ ∗ srvApRes s γr k0 A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k) ∗
+    srvRestM E γr k0 A₀ ∗ srvApRes s γr k0 A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok γr.raft C (ciEff γ st₀.k) ∗
     -- (restart S6, CP2 route (C), 2026-11-13) at the ghost index `g₀` (until then Go's `ai`)
     srvSnapOwn s ci E γr γ g₀ ∗
     -- (AR-9, 2026-12-02) the consistent index's load supply (`applyBuiltR`'s)
@@ -536,20 +536,20 @@ theorem isServerM_C (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Met
       isServerC C s γ ci TM E ρ γr Lk PrW CIP HkS TMs TMh := by
   unfold isServerM isServerC
   constructor
-  · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb⟩
-    iframe Hci Hlp Hf Hg Hn
+  · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb, %Hon, #Hsite⟩
+    iframe Hci Hlp Hf Hg Hn Hsite
     isplitr
     · ipureintro; exact Hr
     isplitr
     · iapply (srvAtomicsM_C C s E γr).1 $$ Ha
-    ipureintro; exact Hb
-  · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb⟩
-    iframe Hci Hlp Hf Hg Hn
+    ipureintro; exact ⟨Hb, Hon⟩
+  · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb, %Hon, #Hsite⟩
+    iframe Hci Hlp Hf Hg Hn Hsite
     isplitr
     · ipureintro; exact Hr
     isplitr
     · iapply (srvAtomicsM_C C s E γr).2 $$ Ha
-    ipureintro; exact Hb
+    ipureintro; exact ⟨Hb, Hon⟩
 
 /-- `applyBuiltOn` is the on component's (`kvRunOn []` at `srvAuthSt0`). -/
 theorem applyBuiltOn_C (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci : Loc)
@@ -557,8 +557,8 @@ theorem applyBuiltOn_C (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci : 
     (hC : E.authMode = (AuthC.on γa).mode) :
     applyBuiltOn (GF := GF) s γ ci b E γr ai₀ c₀ x₀ lw ⊣⊢
       applyBuiltC (.on γa) s γ ci b E γr ai₀ c₀ x₀ lw := by
-  have hT : ∀ k, srvTokRights E k = acTok (GF := GF) (.on γa) k :=
-    fun k => srvTokRights_eq (.on γa) E k hC
+  have hT : ∀ k, srvTokRights γr.raft E k = acTok (GF := GF) γr.raft (.on γa) k :=
+    fun k => srvTokRights_eq γr.raft (.on γa) E k hC
   unfold applyBuiltOn applyBuiltC
   simp only [← hT, ← kvAuthM_eq]
   dsimp only [AuthC.isOn, kvAuthM]
@@ -716,6 +716,7 @@ theorem isServerBuiltC_lead (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
   icases Hfb' with ⟨%v, Hfb'⟩
   iunfold srvFieldsBuilt at Hfb'
   icases Hfb' with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hli, -⟩
+  ihave #Hli := leadCell_read s _ _ $$ Hli
   iframe Hli
   iunfold isServerBuiltC
   iframe Hskeep

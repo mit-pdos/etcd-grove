@@ -7,7 +7,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__applyEntries
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SDRun
 public import Spec.go_etcd_io.raft.v3.raftpb.Entry__GetIndex
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__apply
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyNormalF
 
 @[expose] public section
 
@@ -63,7 +63,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 corollaries; the restart form was `ApplyEntriesR.lean`'s `wp_proofBatchROff` and
 `ApplyEntriesROn.lean`'s `wp_proofBatchROnC`): one proof for both modes, over `apply.spec` (the loop
 only cuts the batch and hands `apply` the mode's rows). -/
-theorem EtcdServer.applyEntries.wp_proofBatchLink
+theorem EtcdServer.applyEntries.wp_proofBatchLinkTicket (tk : Option (ApplyLeaseTicket GF))
     (links : ReadNames → Nat → GName → TLink GF)
     (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
@@ -74,12 +74,12 @@ theorem EtcdServer.applyEntries.wp_proofBatchLink
     {TMsc : Cluster → TMFam GF} {TMsch : Cluster → ApplyNames → TMFam GF}
     {Chan : ApplyNames → GName → apply.KChan GF}
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
-    (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan)) :
-    EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan) := by
+    (hApply : EtcdServer.apply.specTicket (GF := GF) (hG := hG) tk links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan)) :
+    EtcdServer.applyEntries.specBatchTicket (GF := GF) (hG := hG) tk links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan) := by
   have hGI := wp_entryAt_GetIndex hGI
   intro s γ ci TM E ρ b ep ap es ents ms f0 rac st ai at0 a t cs x γr k0 kv rp A γp dv w g sa rt hM hRB Hms
     Hai1 Hok Hci hEok hEpk hdv Hg0 Hrt0 hbt
-  unfold EtcdServer.apply.spec EtcdServer.apply.specAt at hApply
+  unfold EtcdServer.apply.specTicket EtcdServer.apply.specTicketAt at hApply
   wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hrac, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv, Hst, Hbe, Happ, Hlr, Hgr, Hmr, HKV, Hao, #Hlog, #Hbc, #HW, #HWA, Hfs, Hka, HRS, #Hkb, Hdv, #Hdvr, Hrun, HAR, HtokR, #Hsup, #HtS⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hesl
   iunfold entriesAt at Hentsat
@@ -299,6 +299,21 @@ theorem EtcdServer.applyEntries.wp_proofBatchLink
     simp only [Option.map_some, Option.getD_some]
     have : ¬ uint.Z ai + 1 - uint.Z f0 < ents.length := by rw [← hoff, ← hlenu]; exact Hif
     omega
+
+theorem EtcdServer.applyEntries.wp_proofBatchLink
+    (links : ReadNames → Nat → GName → TLink GF)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF)
+    (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
+    {qo : Option Qp}
+    {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
+    {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
+    {HkSp : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
+    {TMsc : Cluster → TMFam GF} {TMsch : Cluster → ApplyNames → TMFam GF}
+    {Chan : ApplyNames → GName → apply.KChan GF}
+    [hHkP : ∀ γ ci cl TM lw f, Persistent (HkSp γ ci cl TM lw f)]
+    (hApply : EtcdServer.apply.spec (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan)) :
+    EtcdServer.applyEntries.specBatch (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan) := by
+  apply EtcdServer.applyEntries.wp_proofBatchLinkTicket none links prs hGI hApply
 
 /-- I-L. The plain server instance of the batch link. -/
 theorem EtcdServer.applyEntries.wp_proofBatch

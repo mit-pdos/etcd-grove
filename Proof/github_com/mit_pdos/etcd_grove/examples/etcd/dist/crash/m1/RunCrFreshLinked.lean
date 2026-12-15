@@ -43,7 +43,7 @@ theorem EtcdServer.wp_runCrFreshH [ExtSemantics clockExt] [ClockSemOk] [HasExt c
     (tag0 : Option Nat)
     (MirK : RNNames GF → w64 → Nat → IProp GF) (RtC : Cluster → w64 → w64 → IProp GF)
     (MirS : ApplyNames → RNNames GF → IProp GF) [hMP : ∀ γn rt n, Persistent (MirK γn rt n)]
-    (hmono : SrvLent.monoOpt (some L))
+    (hmono : SrvLent.monoOpt (some L)) (hpri : PrimaryLaw L)
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptTH (fun cl => crFreshTMt lw IrB QB cl tag)
       (fun cl => crFreshTMht lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
@@ -62,7 +62,7 @@ theorem EtcdServer.wp_runCrFreshH [ExtSemantics clockExt] [ClockSemOk] [HasExt c
     (crFreshTMht lw IrB QB)
     (fun tag => wp_batch_withNames δ (TMsch := fun cl => crFreshTMht lw IrB QB cl tag)
       (EtcdServer.wp_batchCrFreshH γil g lw qo tag (IrB tag) (QB tag) L hmono (hrm tag) (hQ tag)
-        (crRestartRow p lw hSnap)))
+        (crRestartRow p lw hSnap) hpri))
     hAS hKit hNext hRtC hSeed hLS (runRevokeLaw_any _ _)
     (fun cl tag => freshClaimRow_freezeH cl tag lw g (IrB tag) (QB tag) (hQ tag)) (crRestartRow p lw hSnap).own
     (SnapshotRow.stopView (crRestartRow p lw hSnap))
@@ -76,7 +76,7 @@ theorem EtcdServer.wp_startCrFreshH [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (MirK : RNNames GF → w64 → Nat → IProp GF) (RtC : Cluster → w64 → w64 → IProp GF)
     (MirS : ApplyNames → RNNames GF → IProp GF) [hMP : ∀ γn rt n, Persistent (MirK γn rt n)]
     (MSt : Cluster → ApplyNames → RNNames GF → IProp GF) [hMSP : ∀ cl γ γn, Persistent (MSt cl γ γn)]
-    (hmono : SrvLent.monoOpt (some L))
+    (hmono : SrvLent.monoOpt (some L)) (hpri : PrimaryLaw L)
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptTH (fun cl => crFreshTMt lw IrB QB cl tag)
       (fun cl => crFreshTMht lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
@@ -93,7 +93,7 @@ theorem EtcdServer.wp_startCrFreshH [ExtSemantics clockExt] [ClockSemOk] [HasExt
       (hookWithNames δ (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half))) (crFreshTMt lw IrB QB) tag0 MSt
       crRestartChan (crRestartRow p lw hSnap).be (crFreshTMht lw IrB QB) :=
   EtcdServer.wp_startL_of_runF _ _ L qo (TMht := crFreshTMht lw IrB QB) MSt
-    (EtcdServer.wp_runCrFreshH γil g lw p hSnap qo L δ IrB QB tag0 MirK RtC MirS hmono hrm hQ hAS hKit hNext
+    (EtcdServer.wp_runCrFreshH γil g lw p hSnap qo L δ IrB QB tag0 MirK RtC MirS hmono hpri hrm hQ hAS hKit hNext
       hRtC hSeed hLS) hMS
 
 end linked
@@ -201,7 +201,7 @@ theorem EtcdServer.wp_startCrFreshH_saved [ExtSemantics clockExt] [ClockSemOk] [
     (δ : ApplyNames)
     (IrB : Option Nat → backend.BNames → IProp GF) (QB : Option Nat → backend.BNames → w64 → IProp GF)
     (tag0 : Option Nat)
-    (hmono : SrvLent.monoOpt (some L))
+    (hmono : SrvLent.monoOpt (some L)) (hpri : PrimaryLaw L)
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptTH (fun cl => crFreshTMt lw IrB QB cl tag)
       (fun cl => crFreshTMht lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
@@ -218,7 +218,7 @@ theorem EtcdServer.wp_startCrFreshH_saved [ExtSemantics clockExt] [ClockSemOk] [
   EtcdServer.wp_startCrFreshH γil gBoot lw p hSnap qo L δ IrB QB tag0
     (savedFreshMirK gBoot lw) (fun cl j rt => srvRtCert cl j rt) (freshBootSeed gBoot lw)
     (crRestartMSt gBoot γr lw γil k0 (freshBootSeed gBoot lw))
-    hmono hrm hQ hAS
+    hmono hpri hrm hQ hAS
     (fun γ γn rtm n => savedFreshMirK_kit gBoot lw γ.reg γ.dn γn rtm n)
     (savedFreshMirK_next gBoot lw)
     (runRtCLaw_savedFresh gBoot lw)

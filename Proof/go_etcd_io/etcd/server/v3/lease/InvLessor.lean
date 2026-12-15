@@ -191,7 +191,7 @@ to its item set); (the lease-grant plan's D2, 2026-11-02) and the lessor's **mod
 `true` for a lessor whose history is monotone (no lease ever leaves its map: `histMono`, which its
 `Revoke` and `Recover` would break, so they take the other mode, `lessorRevocable`), fixed by
 `NewLessor`'s caller; (the lease-expiry plan's E3 (c), 2026-11-05) and the ids the lessor ever
-had (`γr.2.2.2.1`, a ghost variable `U` in halves: `lessorRdBody`'s and the owner's, `leaseEver`);
+had (`γr.2.2.2.1`, a directory of the domain marker and a ghost variable `U` in halves: `lessorRdBody`'s and the owner's, `leaseEver`);
 (the lease-expiry plan's S2–S4, Q-S6, 2026-11-05) and the TTLs the leases were requested at
 (`γr.2.2.2.2.1`, a ghost map of discarded elements, id to requested TTL: `leaseReqIs`, `reqOk`);
 (auth-lease S4 item 7b, 2026-11-17) and the windows' mono-list (`γr.2.2.2.2.2.1`: `winsOk`, `lastWin`,
@@ -281,6 +281,27 @@ def lessorPinT (γl : GName) (γt : LessorTimeNames) : IProp GF :=
 instance lessorPinT_persistent (γl : GName) (γt : LessorTimeNames) :
     Persistent (lessorPinT (GF := GF) γl γt) := by
   unfold lessorPinT; infer_instance
+
+/-- The tag directory is initially unregistered. A server may permanently
+bind it to its private history of domain changes. -/
+def tagPin (γr : LessorRdNames) (t : GName) : IProp GF :=
+  iprop(∃ u d : GName, dghostVar γr.2.2.2.1 .discard (u, d, t))
+
+instance tagPin_persistent (γr : LessorRdNames) (t : GName) :
+    Persistent (tagPin (GF := GF) γr t) := by unfold tagPin; infer_instance
+
+def tagRaw (γr : LessorRdNames) : IProp GF :=
+  iprop(∃ t, tagPin γr t ∗ dghostVar t (.own 1) (none : Option GName))
+
+def tagAt (γl : GName) (δ : GName) : IProp GF :=
+  iprop(∃ γr t, lessorPinR γl γr ∗ tagPin γr t ∗ dghostVar t .discard (some δ))
+
+instance tagAt_persistent (γl δ : GName) :
+    Persistent (tagAt (GF := GF) γl δ) := by unfold tagAt; infer_instance
+
+instance tagAt_timeless (γl δ : GName) :
+    Timeless (tagAt (GF := GF) γl δ) := by
+  unfold tagAt lessorPinR lessorPinAll tagPin; infer_instance
 
 end defsHF
 
@@ -880,6 +901,59 @@ instance lessorWinBody_timeless (γr : LessorRdNames) (hs : List LSnap) :
     Timeless (lessorWinBody (GF := GF) γr hs) := by
   unfold lessorWinBody; infer_instance
 
+/-- The directory of the ever-set and the lease map. Its second name
+marks the last change of the map, independent of changes to item sets. -/
+def domainPin (γr : LessorRdNames) (d : GName) : IProp GF :=
+  iprop(∃ u t : GName, dghostVar γr.2.2.2.1 .discard (u, d, t))
+
+instance domainPin_persistent (γr : LessorRdNames) (d : GName) :
+    Persistent (domainPin (GF := GF) γr d) := by unfold domainPin; infer_instance
+
+def everHalf (γr : LessorRdNames) (U : List w64) : IProp GF :=
+  iprop(∃ (u : GName) (d : GName × GName), dghostVar γr.2.2.2.1 .discard (u, d) ∗
+    dghostVar u (.own (1 : Qp).half) U)
+
+instance everHalf_timeless (γr : LessorRdNames) (U : List w64) :
+    Timeless (everHalf (GF := GF) γr U) := by unfold everHalf; infer_instance
+
+theorem everHalf_agree (γr : LessorRdNames) (U V : List w64) :
+    everHalf (GF := GF) γr U ∗ everHalf γr V ⊢ ⌜U = V⌝ := by
+  unfold everHalf
+  iintro ⟨⟨%u, %d, #Hp, H⟩, %u', %d', #Hp', H'⟩
+  ihave %h := dghostVar_agree _ _ _ _ _ $$ Hp Hp'
+  cases h
+  iapply dghostVar_agree _ _ _ _ _ $$ H H'
+
+theorem everHalf_update (γr : LessorRdNames) (U V : List w64) :
+    everHalf (GF := GF) γr U ∗ everHalf γr U ==∗ everHalf γr V ∗ everHalf γr V := by
+  unfold everHalf
+  iintro ⟨⟨%u, %d, #Hp, H⟩, %u', %d', #Hp', H'⟩
+  ihave %h := dghostVar_agree _ _ _ _ _ $$ Hp Hp'
+  cases h
+  imod dghostVar_update_halves V u U U $$ H H' with ⟨H, H'⟩
+  imodintro
+  isplitl [H] <;> iexists u, d <;> iframe Hp <;> iframe
+
+/-- The current run of snapshots of a single lease map starts at `b`.
+Attach and Detach leave that map unchanged. -/
+def domainRun (hs : List LSnap) (b : Nat) (M : GMap w64 Loc) : Prop :=
+  b < hs.length ∧ ∀ i σ, b ≤ i → hs[i]? = some σ → σ.1 = M
+
+def domainHalf (γr : LessorRdNames) (b : Nat) (M : GMap w64 Loc) : IProp GF :=
+  iprop(∃ d, domainPin γr d ∗ dghostVar d (.own (1 : Qp).half) (b, M))
+
+def domainRead (γr : LessorRdNames) (hs : List LSnap) : IProp GF :=
+  iprop(∃ b M, domainHalf γr b M ∗ ⌜domainRun hs b M⌝)
+
+instance domainRead_timeless (γr : LessorRdNames) (hs : List LSnap) :
+    Timeless (domainRead (GF := GF) γr hs) := by
+  unfold domainRead domainHalf domainPin; infer_instance
+
+/-- A standalone lessor keeps the other half of the marker. A server
+may instead deposit it in an invariant shared with listing RPCs. -/
+def domainOwn (γl : GName) : IProp GF :=
+  iprop(∃ γr b M, lessorPinR γl γr ∗ domainHalf γr b M ∗ tagRaw γr)
+
 /-- **The lessor's reader-side invariant** at the names `γr`: a quarter of the history's
 authority (`hs`; the owner holds half, `leaseClosers`, and `le.mu`'s invariant a quarter, so that
 the owner appends holding the write lock), half of the item sets' map's authority (`Sm`; the owner
@@ -899,10 +973,10 @@ def lessorRdBody (γl : GName) (γr : LessorRdNames) : IProp GF :=
   iprop(∃ (hs : List LSnap) (Sm : GMap Loc (GMap LeaseItem Unit)),
     monoListAuthOwn γr.1 Qp.quarter hs ∗ ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗
     ⌜setsOk hs Sm ∧ histOk (receiptBound GF) hs⌝ ∗ ⌜γr.2.2.1 = true → histMono hs⌝ ∗
-    (∃ U : List w64, dghostVar γr.2.2.2.1 (DFrac.own (1 : Qp).half) U ∗
+    (∃ U : List w64, everHalf γr U ∗
       ⌜histOnce hs ∧ histIn hs U ∧ histCover hs U⌝) ∗
     ([∗list] σ ∈ hs, ttlTie γl σ) ∗
-    ([∗map] l ↦ _S ∈ Sm, ∃ id : w64, lsF go!"ID" l ↦□ id) ∗ lessorWinBody γr hs ∗
+    ([∗map] l ↦ _S ∈ Sm, ∃ id : w64, lsF go!"ID" l ↦□ id) ∗ lessorWinBody γr hs ∗ domainRead γr hs ∗
     ∃ Q : GMap w64 w64, ghostMapAuth γr.2.2.2.2.1 (1 : Qp) Q ∗ ⌜reqOk hs Q⌝)
 
 /-- The namespace of the lessor's reader pool. -/
@@ -1526,7 +1600,7 @@ theorem winWit_none (γl : GName) (I : GMap LeaseItem w64) : winWit (GF := GF) �
 holds, with every id of the history in `U` (`histIn`). `NewLessor` gives it at `[]`; `Grant` adds
 its id, `Recover` its records' ids; `Revoke`, `Attach` and `Detach` leave it. -/
 def leaseEver (γl : GName) (U : List w64) : IProp GF :=
-  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ dghostVar γr.2.2.2.1 (DFrac.own (1 : Qp).half) U)
+  iprop(∃ γr : LessorRdNames, lessorPinR γl γr ∗ everHalf γr U)
 
 end defs
 
@@ -2542,11 +2616,16 @@ the other half of the closers' map's element and the right to close its `revokec
 `leaseOwn` (which the store's puts and deletes take): `Revoke` keeps it while it deletes the
 lease's keys, so that its half of the element says the lessor's map still has the lease it
 looked up (`Grant` and `Revoke` take both). -/
-def leaseRevokers (γl : GName) (L : List w64) : IProp GF :=
+def leaseHandles (γl : GName) (L : List w64) : IProp GF :=
   iprop(∃ (lp : Loc) (γga γcl : GName) (C : GMap w64 Loc), lessorPinG γl lp γga γcl ∗
     ⌜∀ id : w64, id ∈ L ↔ (C.lookup id).isSome⌝ ∗
     [∗map] id ↦ l ∈ C, ghostMapElem γcl id (DFrac.own (1 : Qp).half) l ∗
       ∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeCloser c)
+
+/-- The lessor's standalone grant, revoke and recovery contracts carry
+the exclusive right to change the domain alongside the close rights. -/
+def leaseRevokers (γl : GName) (L : List w64) : IProp GF :=
+  iprop(leaseHandles γl L ∗ domainOwn γl)
 
 /-- **The lease owner's half** of the live set: holding it, `L` is the live set (the apply
 thread's); (unit T3) with the live leases' closers and (L2b) the item map `I` (item to lease id)
@@ -2625,7 +2704,7 @@ abbrev leaseSlotRight (γl : GName) (T : IProp GF) : Prop :=
 /-- **The lease owner's resource** at the txn layer: its half of the live set and a reader slot
 of the lessor's lock (`Lookup`); (unit T3) its revokers. -/
 def lessorUserW (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (w : Option LWin) : IProp GF :=
-  iprop(leaseOwnW γl L I w ∗ lessorRdOf γl ∗ leaseRevokers γl L)
+  iprop(leaseOwnW γl L I w ∗ lessorRdOf γl ∗ leaseHandles γl L)
 
 /-- The txn layer's owner resource with no window open (auth-lease S4 item 7b). -/
 abbrev lessorUser (γl : GName) (L : List w64) (I : GMap LeaseItem w64) : IProp GF :=
@@ -2654,7 +2733,7 @@ it was, or the reader slot, the revokers and the owner's resource opened at `l`.
 def lessorUserOpenW (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (id : w64) (l : Loc)
     (w : Option LWin) : IProp GF :=
   iprop((⌜l = null⌝ ∗ lessorUserW γl L I w) ∨
-    (lessorRdOf γl ∗ leaseRevokers γl L ∗ leaseOwnOpenW γl L I id l w))
+    (lessorRdOf γl ∗ leaseHandles γl L ∗ leaseOwnOpenW γl L I id l w))
 
 /-- The txn layer's owner resource after `Lookup`, with no window open (auth-lease S4 item 7b). -/
 abbrev lessorUserOpen (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (id : w64) (l : Loc) :
@@ -3039,7 +3118,8 @@ theorem lessorAt_empty (γl : GName) (E : CoPset) (hE : ↑lessorRdN ⊆ E) :
   ihave HtieH := ttlTies_heap γl hs $$ Htie
   icases HtieH with #>HtieH
   icases HU with ⟨%U0, HU, %HUi⟩
-  ihave %HUe := dghostVar_agree γr.2.2.2.1 _ _ _ _ $$ HUo HU
+  ihave %HUe := everHalf_agree γr _ _ $$ [HUo HU]
+  · iframe HUo HU
   subst HUe
   obtain ⟨σ, hσ⟩ : ∃ σ, hs[0]? = some σ := by
     cases hs with

@@ -161,7 +161,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   imod lessor_rd_alloc lp np mt (recs.zip ls) mono reqOf γS Sm ⟨γep, γxh, γsl, γee, γes, γwv, γxe, γfz, γwt, γws⟩ hndx H4 hSm
       hSm2 hrqx
     $$ [$HSa $Hids $Httls $Hnf2 $Hnot]
-    with ⟨%γr, ⟨%HγS, %Hmono, %Hγt⟩, Hrinv, #Hninv, #Hdinv, Hho, Hhm, #Hidx, HSo, HUo, #HQe, Hwo, Hwt,
+    with ⟨%γr, ⟨%HγS, %Hmono, %Hγt⟩, Hrinv, #Hninv, #Hdinv, Hho, Hhm, #Hidx, HSo, HUo, HD, HTraw, #HQe, Hwo, Hwt,
       Hdm, Hx, Hy, Hlpa, Hls⟩
   subst HγS
   -- the grant guard, the closers' map, the lessor's ghost map
@@ -421,8 +421,12 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   · iunfold lessorWinTie; iexists γr; iframe HpinR Hwt
   isplitl [HUo]
   · iunfold leaseEver; iexists γr; iframe HpinR; rw [← hids]; iexact HUo
-  isplitl [Hrv]
+  isplitl [Hrv HD HTraw]
   · iunfold leaseRevokers
+    isplitr [HD HTraw]
+    rotate_left
+    · iunfold domainOwn; iexists γr, 0, recMap (recs.zip ls); iframe HpinR HD HTraw
+    iunfold leaseHandles
     iexists lp, γga, γcl, recMap (recs.zip ls)
     iframe HpinG Hrv
     ipureintro; exact hmem

@@ -127,10 +127,10 @@ committed log and the uber-applier's latest-state contracts. -/
 
 /-- **The rights to issue tokens at the consistent index `k`**: nothing off; on, the rights'
 authority below an index at most `k`. -/
-@[no_expose] def acTok (C : AuthC) (k : w64) : IProp GF :=
+@[no_expose] def acTok (r : ServerRaftNames) (C : AuthC) (k : w64) : IProp GF :=
   match C with
   | .off => iprop(True)
-  | .on γa => iprop(∃ n : Int, auth.freshBelow γa.fresh n ∗ ⌜n ≤ uint.Z k⌝)
+  | .on γa => iprop(∃ n : Int, tokIssuer r γa.tok n ∗ ⌜n ≤ uint.Z k⌝)
 
 /-- **A published index recording the auth state `st`** (persistent). -/
 @[no_expose] def acPub (C : AuthC) (st : auth.AuthState) : IProp GF :=
@@ -212,8 +212,8 @@ theorem kvAuthM_eq (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
     (st : auth.AuthState) : kvAuthM s E (srvApi.srvChan γA lw) ua st = acRes C s E (srvApi.srvChan γA lw) ua st := by
   cases C <;> rfl
 
-theorem srvTokRights_eq (C : AuthC) (E : apply.AEnv GF) (k : w64) (hC : E.authMode = C.mode) :
-    srvTokRights E k = acTok C k := by
+theorem srvTokRights_eq (r : ServerRaftNames) (C : AuthC) (E : apply.AEnv GF) (k : w64) (hC : E.authMode = C.mode) :
+    srvTokRights r E k = acTok r C k := by
   cases C <;> simp only [srvTokRights, acTok, hC, AuthC.mode]
 
 theorem snapAuthResM_eq (C : AuthC) (s ast : Loc) (RD : IProp GF) (γr : ReadNames)
@@ -268,17 +268,17 @@ theorem acCost_on (C : AuthC) (γa : auth.AuthNames) (hM : C = .on γa) :
 
 /-! ### Introduction (`NewServer` builds each piece from the store's kit in its mode) -/
 
-theorem acTok_init (C : AuthC) (E : apply.AEnv GF) (k : w64) (hC : E.authMode = C.mode) :
-    authFreshInit (GF := GF) E.authMode ⊢ acTok C k := by
-  rw [← srvTokRights_eq C E k hC]
-  exact srvTokRights_init E k
+theorem acTok_init (r : ServerRaftNames) (C : AuthC) (E : apply.AEnv GF) (k : w64) (hC : E.authMode = C.mode) :
+    authFreshInit (GF := GF) E.authMode ⊢ acTok r C k := by
+  rw [← srvTokRights_eq r C E k hC]
+  exact srvTokRights_init r E k
 
 /-- (no-mode N3 m5a) The component's invariants, in either arm. -/
 theorem acInv_eq (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     acInv (GF := GF) C s E γr ⊣⊢ authHistTie E γr ∗ srvUberOn s := .rfl
 
 /-- Off, the token rights are nothing (whatever the environment). -/
-theorem acTok_off (k : w64) : acTok (GF := GF) .off k = iprop(True) := by
+theorem acTok_off (r : ServerRaftNames) (k : w64) : acTok (GF := GF) r .off k = iprop(True) := by
   dsimp only [acTok]
 
 theorem acCost_off : ⊢ acCost (GF := GF) .off := by
@@ -292,8 +292,8 @@ theorem acCost_of (C : AuthC) : ⧗ 1 ⊢ acCost (GF := GF) C := by
 
 /-! ### Token rights -/
 
-theorem acTok_mono (C : AuthC) (k k' : w64) (h : uint.Z k ≤ uint.Z k') :
-    acTok (GF := GF) C k ⊢ acTok C k' := by
+theorem acTok_mono (r : ServerRaftNames) (C : AuthC) (k k' : w64) (h : uint.Z k ≤ uint.Z k') :
+    acTok (GF := GF) r C k ⊢ acTok r C k' := by
   cases C with
   | off => dsimp only [acTok, AuthC.mode, AuthC.isOn]; iintro -; itrivial
   | on γa =>
@@ -305,13 +305,13 @@ theorem acTok_mono (C : AuthC) (k k' : w64) (h : uint.Z k ≤ uint.Z k') :
 
 /-- **Mint an `Authenticate` token's right** at the consistent index `x` it reads, the rights
 moving to `k > x`. -/
-theorem acTok_mint (C : AuthC) (γa : auth.AuthNames) (hM : C = .on γa) (x k : w64)
-    (h : uint.Z x < uint.Z k) (pre : GoString) :
-    acTok (GF := GF) C x ⊢ |==> (acTok C k ∗ auth.tokFresh γa (auth.simpleTok pre x)) := by
+theorem acTok_mint (r : ServerRaftNames) (C : AuthC) (γa : auth.AuthNames) (hM : C = .on γa) (x k : w64)
+    (h : uint.Z x < uint.Z k) (pre user : GoString) :
+    acTok (GF := GF) r C x ∗ tokOrigin r (auth.simpleTok pre x) user ⊢ |={⊤}=> (acTok r C k ∗ auth.tokFresh γa (auth.simpleTok pre x) user) := by
   subst hM
   dsimp only [acTok, AuthC.mode, AuthC.isOn]
-  iintro ⟨%n, Hf, %hn⟩
-  imod auth.freshBelow_mint (GF := GF) γa.fresh n x pre hn $$ Hf with ⟨Hf, Ht⟩
+  iintro ⟨⟨%n, Hf, %hn⟩, #Ho⟩
+  imod tokIssuer_mint (GF := GF) r γa.tok n x pre user hn $$ [$Hf $Ho] with ⟨Hf, Ht⟩
   imodintro
   isplitl [Hf]
   · iexists (uint.Z x + 1)

@@ -97,7 +97,9 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
   iNamed Hr'
   ihave #Henv0 := Henv
   iunfold rnEnvOk at Henv0
-  icases Henv0 with ⟨-, %HEn, -⟩
+  icases Henv0 with ⟨-, %HEn, -, #HriL, -⟩
+  ihave %hbootL := srvRaftLogInv_bootLen_pos E.γr.raft $$ HriL
+  rw [HEn.1] at hbootL
   have HEai : uint.Z E.γr.raft.ai0 = γ.pre.length := HEn.2.2
   wp_auto
   iunfold isRNTicker at Htki
@@ -127,9 +129,11 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
   · iPkgInit
   iunfold rnStopBag at Hstci
   icases Hstci with ⟨%γst, #Hstb⟩
-  ihave #Hrh0 := Hrh
+  ihave #Hrh0 := isReadyHandler_hide rh R E.γr γ.id $$ Hrh
   iunfold isReadyHandler at Hrh
-  icases Hrh with ⟨%gl, %ul, %uls, %uci, #Hgl, #Hul, #Huls, #Huci, #Hglt, #Hult, #Hulst, #Hucit⟩
+  icases Hrh with ⟨%gl, %ul, %uls, %uci, %mid, %hme, #Hgl, #Hul, #Huls, #Huci, #Hglt, #Hult, #Hulst, #Hucit⟩
+  have hm : mid = γ.id := hme _ rfl
+  subst mid
   iunfold isRNTimeoutDetector at Htdi
   icases Htdi with ⟨%Htdnn, #HtdReset, #HtdObserve⟩
   ihave Hsi : (srvInit : IProp GF) $$ []
@@ -316,6 +320,9 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
             · wp_apply Hghls
               wp_join_done
             wp_apply Hult
+            · unfold leadSeen
+              iintro !> %_
+              rw [HEn.1]; iexact Hentered
             -- `isLeader.Set(1 or 0)`
             wp_join with [rh rd]
             · wp_apply Hgils
@@ -1202,7 +1209,7 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
       icases Hbusy with ⟨Hpend, Hcv⟩
       iunfold rnReadyData at Hdata
       icases Hdata with ⟨%ceL, %esL, %msL, %hs, #Hce, #Hcea, #HC, #Hes, #Hesa, #Hesz, Happ, #Hms, %HmsL, Hraw,
-        ⟨%ss, #Hss, %Hr'⟩, #Hhs, #HhsC, %Hp', ⟨%rsL, #Hrs, #Hrsok⟩, %Hentries, %Hsnapnil, #Hdc, #Hcfz, %HwStep2⟩
+        ⟨%ss, #Hss, %Hr', #Hself⟩, #Hhs, #HhsC, %Hp', ⟨%rsL, #Hrs, #Hrsok⟩, %Hentries, %Hsnapnil, #Hdc, #Hcfz, %HwStep2⟩
       subst HmsL
       wp_auto
       -- the `SoftState`: the leader, the gauges, the ready handler
@@ -1256,6 +1263,12 @@ theorem raftNode.start.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clo
           · wp_apply Hghls
             wp_join_done
           wp_apply Hult
+          · unfold leadSeen
+            iintro !> %hself
+            rw [HEn.1]
+            iapply Hself
+            ipureintro
+            exact ⟨hbootL, rs, by rw [hself.1]⟩
           -- `isLeader.Set(1 or 0)`
           wp_join with [rh rd]
           · wp_apply Hgils

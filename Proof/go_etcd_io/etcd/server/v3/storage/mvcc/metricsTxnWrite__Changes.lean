@@ -3,6 +3,8 @@ Proof of the spec of the same name. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.EndDue
+
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.metricsTxnWrite__Changes
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.storeTxnWrite__Changes
 
@@ -24,12 +26,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-theorem mvcc.metricsTxnWrite.Changes.wp_proof
-    (hCh : mvcc.storeTxnWrite.Changes.spec (GF := GF) (hG := hG)) :
-    mvcc.metricsTxnWrite.Changes.spec (GF := GF) (hG := hG) := by
+theorem mvcc.metricsTxnWrite.Changes.wp_proofDue (D : Option (IProp GF))
+    (hCh : mvcc.storeTxnWrite.Changes.specDue (GF := GF) (hG := hG) D) :
+    mvcc.metricsTxnWrite.Changes.specDue (GF := GF) (hG := hG) D := by
   intro trace mw s γ ilog pend puts deletes putSize crev Z ld Tr
   wp_start as Htx
-  iunfold mvcc.isTxnWriteT at Htx
+  iunfold mvcc.isTxnWriteTDue at Htx
   iNamed Htx
   (try wp_auto)
   wp_apply (hCh trace tw s γ ilog pend crev Z ld) $$ [$Htw] as %chs %ps ⟨Hchs, Hkvs, %Hps, Htw⟩
@@ -38,10 +40,15 @@ theorem mvcc.metricsTxnWrite.Changes.wp_proof
   iframe Hchs Hkvs
   isplitl []
   · ipureintro; exact Hps
-  iunfold mvcc.isTxnWriteCoreY
+  iunfold mvcc.isTxnWriteCoreYDue
   iexists tw, ranges
-  rw [← mvcc.storeTxnWriteCore_Y]
+  rw [← mvcc.storeTxnWriteCore_YDue]
   iframe
+
+theorem mvcc.metricsTxnWrite.Changes.wp_proof
+    (hCh : mvcc.storeTxnWrite.Changes.spec (GF := GF) (hG := hG)) :
+    mvcc.metricsTxnWrite.Changes.spec (GF := GF) (hG := hG) :=
+  mvcc.metricsTxnWrite.Changes.wp_proofDue none hCh
 
 end proof
 

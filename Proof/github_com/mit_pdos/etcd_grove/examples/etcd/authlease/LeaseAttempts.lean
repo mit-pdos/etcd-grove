@@ -64,11 +64,8 @@ theorem grant_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γl
     iapply Hno $$ %_ %_ %m Hs Hck
   iexists Q
   isplitr
-  · simp only [leaseGrantPermitM]
-    iintro %id
-    ihave Hau1 := Hau $$ %id
-    ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ (Q id) $$ Hmd Hau1
-    iapply kvOpAuOn_leaseGrant $$ H
+  · iapply leaseGrantPermitM_intro_on _ rfl
+    iapply clientOpAuOn_leaseGrant_on (srvTLSId s) E ρ conn c md ttl Q $$ Hmd Hau
   iintro %m %_ #_ _ _ #Hck
   ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
   iapply Hno $$ %_ %_ %m Hs Hck
@@ -106,9 +103,8 @@ theorem revoke_attempt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc
     iintro %h; cases h
   iexists Q
   isplitr
-  · simp only [leaseRevokePermitM]
-    ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ Q $$ Hmd Hau
-    iapply kvOpAuOn_leaseRevoke $$ H
+  · iapply leaseRevokePermitM_intro_on _ rfl
+    iapply clientOpAuOn_leaseRevoke_on (srvTLSId s) E ρ conn c md id Q $$ Hmd Hau
   iintro %m #_ Hres #Hck
   iapply HΦ $$ %md %m Hmd Hres Hck
 
@@ -146,9 +142,8 @@ theorem revoke_attempt_refuted (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γ
     iapply Hno $$ %_ %_ %m Hs Hck
   iexists Q
   isplitr
-  · simp only [leaseRevokePermitM]
-    ihave H := clientOpAuOn_attempt (srvTLSId s) E ρ conn c md _ Q $$ Hmd Hau
-    iapply kvOpAuOn_leaseRevoke $$ H
+  · iapply leaseRevokePermitM_intro_on _ rfl
+    iapply clientOpAuOn_leaseRevoke_on (srvTLSId s) E ρ conn c md id Q $$ Hmd Hau
   iintro %m #_ - #Hck
   ihave Hs := akTokSeen_md γa who conn c md hout ⊤ CoPset.subseteq_top $$ Hmd Htok
   iapply Hno $$ %_ %_ %m Hs Hck
