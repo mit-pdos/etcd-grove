@@ -2704,7 +2704,7 @@ abbrev leaseSlotRight (γl : GName) (T : IProp GF) : Prop :=
 /-- **The lease owner's resource** at the txn layer: its half of the live set and a reader slot
 of the lessor's lock (`Lookup`); (unit T3) its revokers. -/
 def lessorUserW (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (w : Option LWin) : IProp GF :=
-  iprop(leaseOwnW γl L I w ∗ lessorRdOf γl ∗ leaseRevokers γl L)
+  iprop(leaseOwnW γl L I w ∗ lessorRdOf γl ∗ leaseHandles γl L)
 
 /-- The txn layer's owner resource with no window open (auth-lease S4 item 7b). -/
 abbrev lessorUser (γl : GName) (L : List w64) (I : GMap LeaseItem w64) : IProp GF :=
@@ -2733,7 +2733,7 @@ it was, or the reader slot, the revokers and the owner's resource opened at `l`.
 def lessorUserOpenW (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (id : w64) (l : Loc)
     (w : Option LWin) : IProp GF :=
   iprop((⌜l = null⌝ ∗ lessorUserW γl L I w) ∨
-    (lessorRdOf γl ∗ leaseRevokers γl L ∗ leaseOwnOpenW γl L I id l w))
+    (lessorRdOf γl ∗ leaseHandles γl L ∗ leaseOwnOpenW γl L I id l w))
 
 /-- The txn layer's owner resource after `Lookup`, with no window open (auth-lease S4 item 7b). -/
 abbrev lessorUserOpen (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (id : w64) (l : Loc) :

@@ -792,7 +792,7 @@ theorem newServerFresh_to_handover_of_core (R : ImgR etcdDistGF) (c : ClusterNam
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
     srv ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) lg
     (memberNet c.net (dirD d) c.γ) (memberIdD d i) .none γl
-    (hlog'.trans hlog) (hch'.trans hch) (hau'.trans hcau)
+    (hlog'.trans hlog) (hch'.trans hch) (hau'.trans hcau) (by rw [hlmρ]; decide)
     γa γA ci TM E γrn b γk τ i0 γrn.wal.h f
     ⟨rfl, HE.1, HE.2.1, HE.2.2.1, rfl⟩ hk.2.1
     (stageLink γil) stagePr qo)

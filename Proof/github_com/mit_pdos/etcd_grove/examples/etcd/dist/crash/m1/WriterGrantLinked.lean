@@ -58,9 +58,9 @@ theorem srvGrantClose_of_real (secured : Bool)
   · iexact Hl
   rw [hPk, htie, hPr, hro]
   iapply apply.grantClauseClose_of_real secured
-    (lease.lessor.Grant.wp_proofWithPersist lease.wp_NewLease lease.lessor.wp_isPrimary
+    (fun D => lease.lessor.Grant.wp_proofWithPersist lease.wp_NewLease lease.lessor.wp_isPrimary
       lease.Lease.wp_refresh lease.Lease.wp_forever lease.LeaseExpiredNotifier.wp_RegisterOrUpdate
-      lease.lessor.wp_scheduleCheckpointIfNeeded)
+      lease.lessor.wp_scheduleCheckpointIfNeeded D)
     schema.wp_MustUnsafePutLease backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply
     (backend.batchTxBuffered.UnsafePut.wp_proofCell secured backend.batchTx.wp_UnsafePut backend.txWriteBuffer.wp_put)
     backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID

@@ -142,6 +142,8 @@ theorem apply.applierV3backend.LeaseGrant.wp_proofClose
   icases Hkv with ⟨Hbk, Htk, Hhk, Hlive, Hard⟩
   iunfold apply.leasesLive at Hlive
   icases Hlive with ⟨%L, #Hknown, Hu, HltL, HWt⟩
+  iunfold apply.liveHalf at HltL
+  icases HltL with ⟨HltL, Hgate⟩
   ihave %HLT := apply.ltHalf_agree E L T Hlg $$ [HltL HltT]
   · iframe HltL HltT
   subst HLT
@@ -155,6 +157,16 @@ theorem apply.applierV3backend.LeaseGrant.wp_proofClose
   iunfold apply.grantClauseClose at HGrant
   isimp only [grantGoes] at Hcs
   iunfold apply.grantClV at Hcs
+  isimp only [apply.cPreC, ↓reduceIte] at Hcs
+  icases Hcs with ⟨Hpr, Hrun, Hplan⟩
+  iunfold apply.domainPlan at Hplan
+  icases Hplan $$ Hgate with ⟨%D,%X,-,Hd,Hclose,Hjoin⟩
+  ihave Hrvk : lease.domainIn D (mvcc.api.mvccLeases E.γ) L (L ++ [g.id]) (grantIdsOk L g.id g.ttl) $$ [Hrvk Hd]
+  · iunfold lease.domainIn; iframe Hrvk Hd
+  ihave Hcs : apply.cPreC true (E.Pk B) E.f Pre Q X (backend.rtHeldBL B.γB B.P B.be)
+    iprop(⌜grantIdsOk L g.id g.ttl⌝ -∗ backend.rbCloseS B.γB (E.Pk B) Q X (E.PrB B) (· = mvcc.leaseName)
+      rs.bk (apply.restGrantT g.id (lease.grantTTL E.mt g.ttl) rs).bk) $$ [Hpr Hrun Hclose]
+  · simp only [apply.cPreC, ↓reduceIte]; iframe Hpr Hrun Hclose
   -- (lease stage B, ruling 1 (b)) the lessor's epoch half and the grant's payload out of `E.LE` (`leLend`)
   iunfold apply.leLend at Hlend
   icases Hlend with ⟨#Hlend, #Hlttl⟩
@@ -211,15 +223,18 @@ theorem apply.applierV3backend.LeaseGrant.wp_proofClose
   ihave HLE := Hback $$ Heh
   icases Hres' with (⟨%Hne, #HlE, HPre, Hown, Hrvk, HRO, HU⟩ |
     ⟨%Hok, HPost, Hown, Hrvk, #Hlease, #Hlf, HU, #Hreq, ⟨%t, #Hlt, %Htge, HRO⟩⟩)
-  · ihave HPP : iprop(Post ∨ (Pre ∗ ⌜∃ e, Outcome.rejected .backend = .rejected e⌝)) $$ [HPre]
+  · iunfold lease.domainOut at Hrvk
+    icases Hrvk with ⟨Hrvk,Hd⟩
+    icases Hjoin $$ Hd with ⟨Hgate,-⟩
+    ihave HPP : iprop(Post ∨ (Pre ∗ ⌜∃ e, Outcome.rejected .backend = .rejected e⌝)) $$ [HPre]
     · iright; iframe HPre; ipureintro; exact ⟨_, rfl⟩
-    ihave Hlive : apply.leasesLive E (mvcc.stateAfter log) $$ [Hown Hrdo Hrvk HltL HWt]
+    ihave Hlive : apply.leasesLive E (mvcc.stateAfter log) $$ [Hown Hrdo Hrvk HltL Hgate HWt]
     · iunfold apply.leasesLive
       iexists L
       isplitl []
       · iexact Hknown
       iunfold EtcdGrove.lease.lessorUserW
-      iframe Hown Hrdo Hrvk HltL HWt
+      iunfold apply.liveHalf; iframe Hown Hrdo Hrvk HltL Hgate HWt
     cases err with
     | nil => exact absurd rfl Hne.1
     | ok ei =>
@@ -291,17 +306,21 @@ theorem apply.applierV3backend.LeaseGrant.wp_proofClose
       ileft; iexact Header
   · obtain ⟨He, Hgi⟩ := Hok
     subst He
+    iunfold lease.domainOut at Hrvk
+    icases Hrvk with ⟨Hrvk,Hd⟩
+    icases Hjoin $$ Hd with ⟨Hgate,Hpost⟩
+    ihave HPost := Hpost $$ HPost
     ihave HPP : iprop(Post ∨ (Pre ∗ ⌜∃ e, Outcome.applied log false = .rejected e⌝)) $$ [HPost]
     · ileft; iexact HPost
     imod apply.ltHalf_update E L L (L ++ [g.id]) $$ HltL HltT with ⟨HltL, HltT⟩
-    ihave Hlive : apply.leasesLive E (mvcc.stateAfter log) $$ [Hown Hrdo Hrvk HltL HWt]
+    ihave Hlive : apply.leasesLive E (mvcc.stateAfter log) $$ [Hown Hrdo Hrvk HltL Hgate HWt]
     · iunfold apply.leasesLive
       iexists (L ++ [g.id])
       isplitl []
       · iapply EtcdGrove.apply.leasesKnown_mono L (L ++ [g.id]) _
           (fun x hx => List.mem_append_left _ hx) $$ Hknown
       iunfold EtcdGrove.lease.lessorUserW
-      iframe Hown Hrdo Hrvk HltL HWt
+      iunfold apply.liveHalf; iframe Hown Hrdo Hrvk HltL Hgate HWt
     iunfold apply.leaseTTLIs at Hlease
     icases Hlease with ⟨%Hln, #HlID, #HTTL⟩
     icases (typedPointsto_not_null_dup _ _ _) $$ «$r0» with ⟨Hr0, %Hnn⟩

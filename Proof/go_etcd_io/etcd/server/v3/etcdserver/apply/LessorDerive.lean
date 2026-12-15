@@ -184,14 +184,14 @@ rest resource's lens (`revokeLens`). The state's size premise is the clause's ow
 theorem revokeClause_of_lessorInvAt
     (Own : mvcc.KBReal → mvcc.KBReal → IProp GF → backend.Data → IProp GF)
     (Close : mvcc.KBReal → GoString → IProp GF → IProp GF → IProp GF)
-    (hRv : ∀ d, lease.lessor.Revoke.specAt (Own d) (Close d))
+    (D : Option (IProp GF)) (hRv : ∀ d, lease.lessor.Revoke.specAt (Own d) (Close d) D)
     (lp : Loc) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       lease.lessorInv lp (mvccLeases γ) ∗ revokeLens lp BT RO (fun B => Own B B (Pk B)) ⊢
       revokeClause ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty, #lp⟩ γ Pk f BT
-        RO Close := by
+        RO Close D := by
   iintro ⟨#Hpkg, #Hmpkg, #Hinv, #Hlens⟩
   iunfold revokeClause
   iintro !> %id %σ₀ %L %rs %q %B %Pre %Q %Y %w %Φ !>
@@ -256,7 +256,7 @@ theorem revokeClause_of_lessorInv (hRv : lease.lessor.Revoke.spec (GF := GF) (hG
         RO :=
   revokeClause_of_lessorInvAt
     (fun _ B _ => backend.rbPart B.γB (· = mvcc.leaseName))
-    (fun _ _ P Y => iprop(|={⊤}=> P ∗ Y)) (fun _ => hRv) lp γ Pk f BT RO
+    (fun _ _ P Y => iprop(|={⊤}=> P ∗ Y)) none (fun _ => hRv) lp γ Pk f BT RO
 
 /-- **The apply package's lessor contract, of the real lessor** at `lp` (the mvcc merge,
 2026-11-06: over mvcc's API, at the store's name `γ`, the batch lock `Pk B` of the backend `B` the

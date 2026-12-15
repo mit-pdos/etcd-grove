@@ -152,4 +152,19 @@ theorem etcd_safe_nonrevocable_of_linked
 
 end
 
+/-- Auth-enabled deployments run either the lease-free auth workload or
+authLease. The latter uses revocable leases. The boot proof handles all
+three lease modes on the auth-disabled path. -/
+theorem etcd_safe_of_auth_services
+    (hNone : Serve_dist.CrashOn .none)
+    (hLease : Serve_dist.CrashOn .revocable) : etcd_robust.spec := by
+  intro _ _ _ _ _ d boot Hbf Henv Hexp σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  refine etcd_safe_modes_of_serve d boot Hbf Henv (fun _ => Hexp) ?_
+    σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  intro hd ha
+  by_cases hm : lmOf d = .revocable
+  · rw [hm]; exact hLease
+  rw [lmOf_auth_nonrevocable hd ha hm]
+  exact hNone
+
 end Perennial.EtcdGrove.etcd_dist

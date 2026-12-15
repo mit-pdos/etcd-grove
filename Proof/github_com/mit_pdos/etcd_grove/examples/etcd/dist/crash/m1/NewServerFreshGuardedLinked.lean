@@ -1,6 +1,7 @@
 /- The guarded first-start constructor uses the installed fresh writer,
 the pinned WAL handover and the held batch family. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseWalFloorLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeasePrimaryForce
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
@@ -415,6 +416,7 @@ theorem NewServer.wp_proofFreshGuarded
       (γf : GName),
     let KPin := X04.memberPinnedSeam cn dep bl i π a L γw γds γf
     Sd = SdL L γf →
+    id ≠ W64 0 →
     ρ.rd.raft = ⟨γ, [], W64 0⟩ →
     γ = { (memberDataNU cn dep bl i).γ with reg := γ.reg } →
     γ.rule = srvRule (W64 0) γ.boot →
@@ -538,7 +540,7 @@ theorem NewServer.wp_proofFreshGuarded
     h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92
     h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR hMem hBSCM hLend
   haveI := Hp.1
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Sd γf KPin HSdL HρRaft HregPin Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Sd γf KPin HSdL Hidnz HρRaft HregPin Hrule Hscum Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0
     Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := etcdDistGF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -2880,6 +2882,10 @@ theorem NewServer.wp_proofFreshGuarded
   isplitl [Hnc]
   · iexact Hnc
   wp_auto
+  ihave %hbPos := srvRaftLogInv_bootLen_pos ρ.rd.raft $$ Hsrl
+  have hbPos' : 0 < γrn.node.cl.bootLen := by rw [Hrn1]; rw [HρRaft] at hbPos; exact hbPos
+  icases X04.freshPinnedReturn_lease cn dep bl i π a (atCtx L₀) γw γds γf γA d.γB i0 p s γrn hw hbPos' $$
+      HKo with ⟨HKo, #HleaseWal⟩
   iunfold X04.freshPinnedReturn at HKo
   icases HKo with ⟨HQo, HQs, HRDk, Hview, #HcbK, #HhnK, Htk⟩
   ihave Hloop := rnLoopTok_of_preKF γrn true $$ [Hloop Hview]
@@ -2909,6 +2915,10 @@ theorem NewServer.wp_proofFreshGuarded
   · simp only [srvSnapOwnL, RestartSeam.modeAt]
     isplitr [Hopen Hpath HTki]
     · rw [← hRmK]; iexact HsroK
+    isplitr
+    · ipureintro; intro _
+      change spenderRowOk (memberDataNU cn dep bl i).γr Eguard.lpRow ρ.rd
+      exact ⟨by rw [HρRaft], rfl⟩
     simp only [srvSnapResL]
     iexists i0, J, ({ d with cm := true } : mvcc.KBReal), alst, cfg.DataDir'
     ihave #HSCE : srvStopChansM (some i0) γ.cl γA ({ d with cm := true } : mvcc.KBReal) TMr ThR $$ []
@@ -2964,10 +2974,21 @@ theorem NewServer.wp_proofFreshGuarded
   · icases HM with %HM0
     iunfold srvTpPend; iexists γy, srv_ptr; iframe Htpp Htpinv srv
     ipureintro; exact HM0.2.2.1
+  have hidr : γrn.id = id := by rw [Hrn5, Hrid]
   unfold srvBuiltRCL
-  rw [show SrvLent.ownOpt (some (K.modeAt s γrn.commit0)) = K.Sd from rfl,
-    show SrvLent.cbOpt (some (K.modeAt s γrn.commit0)) = K.Cb from rfl,
-    show SrvLent.hnOpt (some (K.modeAt s γrn.commit0)) = K.Hn from rfl]
+  ihave Hwth : srvWalAt (some (K.modeAt s γrn.commit0)) γrn s (1 : Qp).half ρ.rd $$ [Hwth]
+  · simp only [srvWalAt]
+    isplitl [Hwth]
+    · iExactEq Hwth; rfl
+    iintro !> _
+    simp only [srvLeaseWal, show (K.modeAt s γrn.commit0).leaseWal = true from rfl, ↓reduceIte]
+    isplitr
+    · rw [hidr, ← Hid]; iexact memberID
+    isplitr
+    · ipureintro; rw [hidr]; exact Hidnz
+    iintro !> %q
+    ispecialize HleaseWal $$ %(srvRAddr s) %q
+    iExactEq HleaseWal; rfl
   simp only
   ihave #HsCIρ : isServerCI (GF := etcdDistGF) s γA cil ρ.rd.raft.raft.cl TRow.triv LkW
       (ciSavedFreshAt gBoot ρ.lw ρ.rd.raft.raft.cl) $$ []

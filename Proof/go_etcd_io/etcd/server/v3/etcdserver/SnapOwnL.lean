@@ -94,7 +94,7 @@ def srvSnapBootL (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (
   match lent with
   | none => iprop(∃ γm : GName, srvSnapRO s ci E γr γm ∗ monoNatAuthOwn γm 1 0 ∗
       srvSnapResL none s E γA γr.raft.raft.cl (W64 0))
-  | some L => iprop(srvSnapROL L.Rm s ci E γr ∗ ⌜L.rowOk E.lpRow γr⌝ ∗
+  | some L => iprop(srvSnapROL L.Rm s ci E γr ∗ ⌜γr.kv.lm = .revocable → L.rowOk E.lpRow γr⌝ ∗
       srvSnapResL (some L) s E γA γr.raft.raft.cl (W64 0))
 
 theorem srvSnapBootL_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) :
@@ -105,7 +105,7 @@ its bundle at the server's own counter is dropped) with the bundle at the store'
 at the applied index `0`, which the ticket's provider `Htk` gives from code's share of the backend's path (at its
 directory `J`, which `srvSnapBootM` keeps existential; the provider reads it off the share, which it gives back). -/
 theorem srvSnapBootL_of_M (L : SrvLent GF) (i0 : Fs.Ino) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
-    (γA : ApplyNames) (hrow : L.rowOk E.lpRow γr) :
+    (γA : ApplyNames) (hrow : γr.kv.lm = .revocable → L.rowOk E.lpRow γr) :
     srvSnapBootM (GF := GF) (some i0) s ci E γr γA ∗ srvSnapROL L.Rm s ci E γr ∗
         (∀ (γB : backend.BNames) (p : GoString) (J : Fs.Ino), backend.bPathQ γB.db p srvRowShare J -∗
           backend.bPathQ γB.db p srvRowShare J ∗ L.Tk γB i0 J (W64 0)) ⊢

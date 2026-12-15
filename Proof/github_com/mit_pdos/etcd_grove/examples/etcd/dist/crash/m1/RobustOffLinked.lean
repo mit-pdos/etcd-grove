@@ -32,11 +32,10 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     (Henv : EtcdEnv d)
 include boot Hbf Henv
 
-/-- Robustness for every non-revocable deployment, given a service proof only
+/-- Robustness for every deployment, given a service proof only
 when the deployment is well formed and uses auth. -/
-theorem etcd_safe_nonrevocable_of_serve
+theorem etcd_safe_modes_of_serve
     (Hexp : d.WellFormed → (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
-    (Hcls : d.WellFormed → lmOf d ≠ .revocable)
     (hServe : d.WellFormed → d.cfg.auth = true → Serve_dist.CrashOn (lmOf d))
     (σs σc σn : List state) (g : GlobalState)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
@@ -59,8 +58,8 @@ theorem etcd_safe_nonrevocable_of_serve
       · cases hm : lmOf d with
         | none => exact Skel.etcdBootCOff_retention
         | mono => exact Skel.etcdBootCOff_mono
-        | revocable => exact (Hcls Hd hm).elim
-      · exact Skel.etcdBootCMode_of_serve true (lmOf d) (Hcls Hd) (hServe Hd ha)
+        | revocable => exact Skel.etcdBootCOff_revocable
+      · exact Skel.etcdBootCMode_of_serve true (lmOf d) (hServe Hd ha)
     exact robust_of_dist_crash_adequacy_etcdNet idIssue_crash_interp (GF := etcdDistGF) d.addrs
       (servers d σs) (clients d σc ++ nodeMachines d σn) g etcdThreads etcdSteps 0 (Nat.zero_le _)
       Hd.addrs.1 Hd.addrs.2 Hfs
@@ -88,6 +87,43 @@ theorem etcd_safe_nonrevocable_of_serve
       iempintro
     · iapply (BigSepL.bigSepL_intro (P := (iprop(emp) : IProp etcdDistGF)) (fun _ _ _ => BI.true_intro))
       iempintro
+
+/-- Robustness for every non-revocable deployment, given a service proof only
+when the deployment is well formed and uses auth. -/
+theorem etcd_safe_nonrevocable_of_serve
+    (Hexp : d.WellFormed → (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
+    (Hcls : d.WellFormed → lmOf d ≠ .revocable)
+    (hServe : d.WellFormed → d.cfg.auth = true → Serve_dist.CrashOn (lmOf d))
+    (σs σc σn : List state) (g : GlobalState)
+    (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
+    (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
+    (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
+    (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
+      crypto.fips140.godebugFips140 = go!"off")
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
+    @RobustWithAssumption _ etcdNetExtsReal _ lctx (@etcdEnvAssumption _ etcdNetExtsReal _ _)
+      (servers d σs) (clients d σc ++ nodeMachines d σn) g etcdThreads etcdSteps := by
+  exact etcd_safe_modes_of_serve d boot Hbf Henv Hexp hServe σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+
+/-- All three lease modes when authentication is disabled. -/
+theorem etcd_safe_off_modes
+    (Hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
+    (Hcls : d.WellFormed → d.cfg.auth = false)
+    (σs σc σn : List state) (g : GlobalState)
+    (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
+    (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)
+    (Hσn : σn.length = d.nodeList.length ∧ ∀ σ ∈ σn, ClientStart σ)
+    (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (Hbinlog : ∀ σ ∈ σs ++ σc ++ σn, (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
+      crypto.fips140.godebugFips140 = go!"off")
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
+    @RobustWithAssumption _ etcdNetExtsReal _ lctx (@etcdEnvAssumption _ etcdNetExtsReal _ _)
+      (servers d σs) (clients d σc ++ nodeMachines d σn) g etcdThreads etcdSteps := by
+  exact etcd_safe_modes_of_serve d boot Hbf Henv (fun _ => Hexp)
+    (fun hd ha => by simp [Hcls hd] at ha) σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
 
 /-- The auth-off class includes both `.none` and `.mono`. -/
 theorem etcd_safe_off_nonrevocable

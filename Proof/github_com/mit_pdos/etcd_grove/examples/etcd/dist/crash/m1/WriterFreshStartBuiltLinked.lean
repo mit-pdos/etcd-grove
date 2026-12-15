@@ -84,6 +84,7 @@ def builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntr
     srvNetMember γn srv idm τ ∗ srvTrTok γn τ ∗
     srvServeSlots γn τ ∗
     lease.srvInv srv E lm ∗
+    □ (⌜lm = .revocable⌝ -∗ etcd_dist.server.memberTag E ρ.rd) ∗
     srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
     □ srvAuthStoreOn srv E.authMode E.RD ∗
     srvStop.keepL srv cfg E γrn γk (K γw γd γf γA p).RD)
@@ -106,7 +107,7 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
   iunfold builtRFFreshPinned at Hb
   icases Hb with ⟨%γw0, %γd, %γf, %cfg, %γa, %gBoot, %γA, %ci, %TM, %E, %γrn, %b,
     %γk, %τ, %i0, %h, %γil, %p, %HE, -, -, -, Hstk, #Hwb, Hsb,
-    Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Hcca, #Hauth, Hkeep⟩
+    Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Htag, #Hcca, #Hauth, Hkeep⟩
   obtain ⟨⟨hct, hcw, hmto, hcca⟩, hcl, hagree, hγa, hγl, -, hMem, hstage⟩ := HE
   have hau := hstage.2
   let K := memberPinnedSeam cn dep bl i π a L γw0 γd γf γA p
@@ -180,6 +181,12 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
   ihave Hlr : etcd_dist.server.memberLeaseAt srv E lm $$ [Hlease]
   · iapply etcd_dist.server.memberLeaseAt_of_snapshot srv E lm (∅, ∅, ∅)
     iapply lease.srvInv_at_empty $$ Hlease
+  ihave Hlr : etcd_dist.server.memberLeaseReady srv E ρ.rd lm $$ [Hlr]
+  · iunfold etcd_dist.server.memberLeaseReady
+    split
+    · rename_i hm
+      iframe Hlr; iapply Htag $$ %hm
+    · iexact Hlr
   ihave #Hcca' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
   · rw [← hcca]; iexact Hcca
   imodintro

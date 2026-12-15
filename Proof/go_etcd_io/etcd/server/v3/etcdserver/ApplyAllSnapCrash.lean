@@ -486,7 +486,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
     hRO' $$ [HnewReg Hro0 Half Hauf Hlpf Hclf]
   · iframe HnewReg Hro0 Half Hauf Hlpf Hclf
   -- the snapshot path's resources at the mode, the ticket back at the new backend's inode `is` and directory `J'`
-  ihave Hso' : srvSnapROL L.Rm s ci E' γr ∗ ⌜L.rowOk E'.lpRow γr⌝ ∗
+  ihave Hso' : srvSnapROL L.Rm s ci E' γr ∗ ⌜γr.kv.lm = .revocable → L.rowOk E'.lpRow γr⌝ ∗
       (∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E'.BkTie = srvBkTie d⌝ ∗
       srvStopChansM (some i) γr.raft.raft.cl γ' d (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))

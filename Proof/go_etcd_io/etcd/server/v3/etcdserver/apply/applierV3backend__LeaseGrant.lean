@@ -43,6 +43,8 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   icases Hkv with ⟨Hbk, Htk, Hhk, Hlive, Hard⟩
   iunfold apply.leasesLive at Hlive
   icases Hlive with ⟨%L, #Hknown, Hu, HltL, HWt⟩
+  iunfold apply.liveHalf at HltL
+  icases HltL with ⟨HltL, Hgate⟩
   ihave %HLT := apply.ltHalf_agree E L T Hlg $$ [HltL HltT]
   · iframe HltL HltT
   subst HLT
@@ -55,6 +57,9 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   icases Hok with ⟨-, -, -, -, #Hle, -, -, -, -, -, -, #Hlend⟩
   iunfold apply.grantBackendAt at Hgb
   icases Hgb with ⟨%hplain, #Hgb⟩
+  ihave Hrvk : lease.leaseRevokers (mvcc.api.mvccLeases E.γ) L $$ [Hrvk Hgate]
+  · iunfold lease.leaseRevokers; iframe Hrvk
+    iunfold apply.domainGate at Hgate; iapply Hgate; ipureintro; exact Or.inr hplain
   rw [apply.AEnv.legacyRO_eq E hplain]
   iunfold apply.isApplyLessor at Hle
   -- (lease stage B, ruling 1 (b)) the lessor's epoch half and the grant's payload out of `E.LE` (`leLend`)
@@ -117,6 +122,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     ⟨%Hok, HPost, Hown, Hrvk, #Hlease, #Hlf, HU, #Hreq, ⟨%t, #Hlt, %Htge, HRO⟩⟩)
   · ihave HPP : iprop(Post ∨ (Pre ∗ ⌜∃ e, Outcome.rejected .backend = .rejected e⌝)) $$ [HPre]
     · iright; iframe HPre; ipureintro; exact ⟨_, rfl⟩
+    icases apply.liveHalf_raw E L $$ [$HltL $Hrvk] with ⟨HltL,Hrvk⟩
     ihave Hlive : apply.leasesLive E (mvcc.stateAfter log) $$ [Hown Hrdo Hrvk HltL HWt]
     · iunfold apply.leasesLive
       iexists L
@@ -198,6 +204,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     ihave HPP : iprop(Post ∨ (Pre ∗ ⌜∃ e, Outcome.applied log false = .rejected e⌝)) $$ [HPost]
     · ileft; iexact HPost
     imod apply.ltHalf_update E L L (L ++ [g.id]) $$ HltL HltT with ⟨HltL, HltT⟩
+    icases apply.liveHalf_raw E (L ++ [g.id]) $$ [$HltL $Hrvk] with ⟨HltL,Hrvk⟩
     ihave Hlive : apply.leasesLive E (mvcc.stateAfter log) $$ [Hown Hrdo Hrvk HltL HWt]
     · iunfold apply.leasesLive
       iexists (L ++ [g.id])

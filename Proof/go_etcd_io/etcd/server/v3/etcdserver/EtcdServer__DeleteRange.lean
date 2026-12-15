@@ -178,6 +178,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       isplitl [Hnp]
       · iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrDeleteRange op) _
           (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty]))
+          (by simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty])
         iapply deletePermit_reqPropOk ρ.kv op Q γc wl
         iunfold kvWlIsM at Hpin
         iframe Hpin Hnp

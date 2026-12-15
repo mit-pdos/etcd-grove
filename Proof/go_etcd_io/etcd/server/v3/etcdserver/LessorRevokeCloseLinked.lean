@@ -62,12 +62,12 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueE
 
 /-- The lessor's actual Revoke, including the empty-delete and missing-id
 cases, using the installed image predicate throughout the batch session. -/
-theorem lease.lessor.wp_RevokeAt (secured : Bool) (Pr : backend.Data → IProp GF) :
-    lease.lessor.Revoke.specAt (lease.revokeCellAt secured Pr) (lease.revokeClose Pr) :=
+theorem lease.lessor.wp_RevokeAt (secured : Bool) (Pr : backend.Data → IProp GF) (D : Option (IProp GF) := none) :
+    lease.lessor.Revoke.specAt (lease.revokeCellAt secured Pr) (lease.revokeClose Pr) D :=
   lease.lessor.Revoke.wp_proofAt _ _ lease.Lease.wp_Keys sort.StringSlice.wp_Sort
     schema.wp_UnsafeDeleteLease backend.backend.wp_BatchTx mvccApi_shapes_law
     mvccApi_mvccBackend_isBackend_law_holds
-    (lease.lessor.Revoke.deleteAt_holds secured Pr (mvccApi_leaseSession_deleteAt secured))
+    (lease.lessor.Revoke.deleteAt_holds secured Pr (mvccApi_leaseSession_deleteAt secured)) D
 
 theorem lease.lessor.wp_RevokeProtected (Pr : backend.Data → IProp GF) :
     lease.lessor.Revoke.specAt (lease.revokeCellAt true Pr) (lease.revokeClose Pr) :=

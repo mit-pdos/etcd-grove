@@ -1,6 +1,7 @@
 /- The fresh batch keeps the publication guard when the writer freezes
 the backend for a snapshot. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeasePrimaryPinnedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPinnedBatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSnapshotName
 
@@ -34,15 +35,19 @@ set_option maxHeartbeats 1600000
 needed by the lease-primary claim. -/
 theorem EtcdServer.wp_applyEntryNormalCrFreshH (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
-    {TMsch : Cluster → ApplyNames → TMFam GF} :
-    EtcdServer.applyEntryNormal.specOnCr (GF := GF) (hG := hG)
+    {TMsch : Cluster → ApplyNames → TMFam GF}
+    (tk : Option (ApplyLeaseTicket GF))
+    (hpri : NormalPrimaryOps tk (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw)
+      (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half)) (fun cl => freshClaimRow cl r lw IrB QB) TMsch) :
+    EtcdServer.applyEntryNormal.specOnCr (tk := tk) (GF := GF) (hG := hG)
       (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw) (freshCITriple lw)
       (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half)) (TMsc := fun cl => freshClaimRow cl r lw IrB QB) (TMsch := TMsch)
       (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) := by
   refine EtcdServer.wp_applyEntryNormalCrBootOpt γil qo W (ciSavedFreshAt g lw) (freshCITriple lw)
     (fun cl => freshClaimRow cl r lw IrB QB) (TMsch := TMsch) (ciKitOk_savedFresh g lw (qo.getD (1 : Qp).half)).2
-    (latePublished lw) ?_ (fun cl => freshClaimRow_claimLaw cl r lw IrB QB)
+    (latePublished lw) ?_ (fun cl => freshClaimRow_claimLaw cl r lw IrB QB) tk hpri
   intro cl i t rt
   iintro #Ht
   iunfold freshCITriple at Ht
@@ -51,14 +56,18 @@ theorem EtcdServer.wp_applyEntryNormalCrFreshH (γil g lw : GName) (qo : Option 
 
 theorem EtcdServer.wp_applyCrFreshH (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
-    {TMsch : Cluster → ApplyNames → TMFam GF} :
-    EtcdServer.apply.spec (GF := GF) (hG := hG) (selCrLink γil)
+    {TMsch : Cluster → ApplyNames → TMFam GF}
+    (tk : Option (ApplyLeaseTicket GF))
+    (hpri : NormalPrimaryOps tk (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw)
+      (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half)) (fun cl => freshClaimRow cl r lw IrB QB) TMsch) :
+    EtcdServer.apply.specTicket (GF := GF) (hG := hG) tk (selCrLink γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw) (freshCITriple lw)
       (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half)) (TMsc := fun cl => freshClaimRow cl r lw IrB QB) (TMsch := TMsch)
       (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) := by
-  have hN := EtcdServer.wp_applyEntryNormalCrFreshH γil g lw qo W r IrB QB (TMsch := TMsch)
+  have hN := EtcdServer.wp_applyEntryNormalCrFreshH γil g lw qo W r IrB QB (TMsch := TMsch) tk hpri
   have hci := (ciKitOk_savedFresh (GF := GF) g lw (qo.getD (1 : Qp).half)).2
-  exact EtcdServer.apply.wp_proofAt _ _ (entryOpsSelCr γil qo W)
+  exact EtcdServer.apply.wp_proofAtTicket tk _ _ (entryOpsSelCr γil qo W)
     zap.Logger.wp_Debug zap.wp_Int' zap.wp_Uint64 zap.wp_Stringer consistentIndex.wp_ConsistentIndex
     consistentIndex.wp_SetConsistentApplyingIndex consistentIndex.wp_SetConsistentIndex
     raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm raftpb.Entry.wp_GetType (specOn_selCr γil W (TMsch := TMsch) hN)
@@ -79,13 +88,13 @@ theorem EtcdServer.wp_batchCrFreshH (γil g lw : GName) (qo : Option Qp)
     (L : SrvLent GF) (hmono : SrvLent.monoOpt (some L))
     (hrm : SrvLent.rmOptTH (fun cl => freshClaimRow cl r lw IrB QB) (fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB) (some L))
     (hQ : ∀ γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB γ a ==∗ QB γ b))
-    (row : SnapshotRow (GF := GF)) :
+    (row : SnapshotRow (GF := GF)) (hpri : PrimaryLaw L) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw) (freshCITriple lw)
       (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half)) (TMsc := fun cl => freshClaimRow cl r lw IrB QB)
       (TMsch := fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB)
       (be := row.be) (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) :=
-  EtcdServer.wp_batchCr γil qo savedWriterPr (TMsch := fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB) L hmono hrm
+  EtcdServer.wp_batchCr γil qo savedWriterPr (TMsch := fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB) L hmono hrm hpri
     (EtcdServer.wp_applyCrFreshH γil g lw qo savedWriterPr r IrB QB
       (TMsch := fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB))
     (ciSavedFreshAt_srvCIP g lw)
@@ -142,7 +151,8 @@ theorem memberPinned_batchFreshH (π : NetProtoGS) (a : Inputs) (L : GooseLocalG
     r IrB QB M (memberPinned_mono c d bl i π a L γw γd γf δ p s k0)
     (memberPinned_rmT c d bl i π a L γw γd γf δ p s k0
       (fun cl => freshClaimRow cl r lw IrB QB) (TMfh := fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB)) hQ
-    (SnapshotRow.guarded p backend.backend.wp_Snapshot))
+    (SnapshotRow.guarded p backend.backend.wp_Snapshot)
+    (memberPinned_primaryLaw c d bl i π a L γw γd γf δ p s k0))
 
 /-- The same pinned job with the writer name carried in the snapshot row. -/
 theorem memberPinned_batchFreshH_atWriter (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
@@ -167,7 +177,8 @@ theorem memberPinned_batchFreshH_atWriter (π : NetProtoGS) (a : Inputs) (L : Go
     r IrB QB M (memberPinned_mono c d bl i π a L γw γd γf δ p s k0)
     (memberPinned_rmT c d bl i π a L γw γd γf δ p s k0
       (fun cl => freshClaimRow cl r lw IrB QB) (TMfh := fun cl => heldClaimRow (freshRtMeta cl r lw) lw IrB QB)) hQ
-    ((SnapshotRow.guarded p backend.backend.wp_Snapshot).atWriter lw))
+    ((SnapshotRow.guarded p backend.backend.wp_Snapshot).atWriter lw)
+    (memberPinned_primaryLaw c d bl i π a L γw γd γf δ p s k0))
 
 end X04
 end memberPin

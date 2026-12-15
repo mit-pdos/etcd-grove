@@ -147,6 +147,11 @@ theorem newServer_law_imageGuarded (a : Inputs)
   have Hrb48 : receiptBound etcdDistGF ≤ 2 ^ 48 := ReceiptBoundLe.receiptBound_le
   have Htb : threadBound etcdDistGF ≤ 2 ^ 28 := by rw [h3]; unfold etcdThreads; omega
   obtain ⟨Hidnd, -⟩ := Hd.idsNodup
+  have hidnz : memberIdD d i ≠ W64 0 := by
+    intro he
+    apply Hd.idsNodup.2
+    rw [← he, memberIdD, ids_getD d i m hm]
+    exact List.mem_of_getElem? (ids_getElem? d i m hm)
   have hidm' : memberIdD d i = memberId (go!"http://" ++ m.peer) d.token := ids_getD d i m hm
   have Hdirm : go!"http://" ++ m.peer ∈ dirD d (memberIdD d i) := by
     rw [hidm', dirD_self d Hidnd i m hm]; simp
@@ -280,7 +285,9 @@ theorem newServer_law_imageGuarded (a : Inputs)
       (memberDataNU c d bl i).γr
       (memberRestartPinned_seed c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
       (memberRestart_spender_at c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf ρ.rd.raft ρ.rd.kv (memberIdD d i))
-      hraft Hrn (by show c.γ.rule = _; exact Hγb.2) Hnsn hc0' hch'
+      (fun _ _ _ => ⟨rfl, rfl⟩) (floorNz_persistent γf)
+      (memberRestart_floorNz c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
+      hidnz hraft Hrn (by show c.γ.rule = _; exact Hγb.2) Hnsn hc0' hch'
       hlog'
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
       (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by

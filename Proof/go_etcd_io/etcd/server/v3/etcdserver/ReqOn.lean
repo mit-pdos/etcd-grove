@@ -872,17 +872,22 @@ configuration (`attrIdOk`), which the KV invariant keeps of the committed log (`
 def reqPropOkM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF) : IProp GF :=
   match on with
-  | false => iprop((∃ Qr : List EntryModel → IProp GF, reqPropOk γk rq Qr ∗ ⌜Qh = fun _ => Qr⌝) ∗
+  | false => iprop(primaryStamp γ.raft.cl rq ∗
+      (∃ Qr : List EntryModel → IProp GF, reqPropOk γk rq Qr ∗ ⌜Qh = fun _ => Qr⌝) ∗
       ⌜attrIdOk γ.raft.cfg rq⌝)
-  | true => iprop((∀ hm : apply.HeaderModel, reqPropOkOn γ γk Gb rq hm (Qh hm)) ∗
+  | true => iprop(primaryStamp γ.raft.cl rq ∗
+      (∀ hm : apply.HeaderModel, reqPropOkOn γ γk Gb rq hm (Qh hm)) ∗
       ⌜attrIdOk γ.raft.cfg rq⌝)
 
 /-- `reqPropOk` gives the mode-off `reqPropOkM` at a constant result. -/
 theorem reqPropOkM_of_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
-    (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) (ha : attrIdOk γ.raft.cfg rq) :
+    (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) (ha : attrIdOk γ.raft.cfg rq)
+    (hn : apply.dispatchKind rq ≠ .leasePrimary) :
     reqPropOk (GF := GF) γk rq Qr ⊢ reqPropOkM false γ γk Gb rq (fun _ => Qr) := by
   iintro H
   iunfold reqPropOkM
+  isplitr
+  · iapply primaryStamp_other γ.raft.cl rq hn
   isplitl
   · iexists Qr
     iframe H
@@ -905,6 +910,8 @@ theorem reqPropOkM_true_write (γ : ServerRaftNames) (γk : KVNames)
           grantOutK γk (apply.withHeader rq hm) τ0 γg L)) := by
   iintro ⟨#Hrt, #HL₀, Hau⟩
   iunfold reqPropOkM
+  isplitr
+  · iapply primaryStamp_other γ.raft.cl rq (fun h => by unfold reqKVOp at hop; rw [h] at hop; simp at hop)
   isplitl
   rotate_left
   · ipureintro
@@ -939,6 +946,8 @@ theorem reqPropOkM_true_writeL (γ : ServerRaftNames) (γk : KVNames)
           grantOutK γk (apply.withHeader rq hm) τ0 γg L)) := by
   iintro ⟨#Hrt, #HL₀, Hau, Hgo⟩
   iunfold reqPropOkM
+  isplitr
+  · iapply primaryStamp_other γ.raft.cl rq (fun h => by unfold reqKVOp at hop; rw [h] at hop; simp at hop)
   isplitl
   rotate_left
   · ipureintro
@@ -962,6 +971,8 @@ theorem reqPropOkM_true_nowrite (γ : ServerRaftNames) (γk : KVNames)
     (hat : attrIdOk γ.raft.cfg rq) :
     ⊢ reqPropOkM (GF := GF) true γ γk Gb rq (fun _ _ => iprop(True)) := by
   iunfold reqPropOkM
+  isplitr
+  · iapply primaryStamp_other γ.raft.cl rq (fun h => by have hk := hp.2; rw [h] at hk; simp [putgetKind] at hk)
   isplitl
   rotate_left
   · ipureintro; exact hat
@@ -999,12 +1010,14 @@ theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : Lis
   cases on
   · iintro #Hinv - - #Hcl #Hreg - Hok
     iunfold reqPropOkM at Hok
-    icases Hok with ⟨⟨%Qr, Hok, %HQh⟩, %Ha⟩
+    icases Hok with ⟨#Hlead, ⟨%Qr, Hok, %HQh⟩, %Ha⟩
     subst HQh
     ihave Hok' := reqPropOk_wire γk rq rq' hm Qr hw $$ Hok
     ihave ⟨Hok', Hq⟩ := reqPropOk_qinvOn γ γk rq' Qr $$ Hok'
+    ihave #Hlead : primaryStamp γ.raft.cl rq' $$ []
+    · rw [hw]; iExactEq Hlead; rfl
     imod kv_prop_au_off γ γk d rq' Qr hd hdec hk id γf hid (attrIdOk_wire _ rq rq' hm hw Ha)
-      E hE hau $$ Hinv Hcl Hreg Hok'
+      E hE hau $$ Hinv Hcl Hreg Hlead Hok'
       with Hau
     imodintro
     iframe Hau
@@ -1013,13 +1026,15 @@ theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : Lis
     ihave #Hgb' : □ Gb hm $$ []
     · iintro !>; iapply Hgb; ipureintro; rfl
     iunfold reqPropOkM at Hok
-    icases Hok with ⟨Hok, %Ha⟩
+    icases Hok with ⟨#Hlead, Hok, %Ha⟩
     have Ha' := attrIdOk_wire _ rq rq' hm hw Ha
     ispecialize Hok $$ %hm
     subst hw
     ihave ⟨Hok, Hq⟩ := reqPropOkOn_qinv γ γ γk Gb rq hm (Qh hm) $$ Hok
+    ihave #Hlead : primaryStamp γ.raft.cl (apply.withHeader rq hm) $$ []
+    · iExactEq Hlead; rfl
     imod kv_prop_au_on γ γk d Gb rq hm (Qh hm) hd hdec hk id γf hid Ha' E hE hau
-      $$ Hinv Hcl Hreg Hgb' Hok with Hau
+      $$ Hinv Hcl Hreg Hgb' Hlead Hok with Hau
     imodintro
     iframe Hau
     iapply Hq $$ Hinv

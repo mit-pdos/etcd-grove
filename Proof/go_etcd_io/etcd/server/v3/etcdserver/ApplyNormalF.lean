@@ -364,8 +364,8 @@ abbrev EtcdServer.applyEntryNormal.specOnCr
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
     (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
-    (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl) : Prop :=
-  EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs crApplyNames (fun _ _ => True) qo CIPc Tripc HkS (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan)
+    (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl) (tk : Option (ApplyLeaseTicket GF) := none) : Prop :=
+  EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs crApplyNames (fun _ _ => True) qo CIPc Tripc HkS (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan) (tk := tk)
 
 end variants
 

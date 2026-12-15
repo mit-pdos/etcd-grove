@@ -59,11 +59,11 @@ workload `wl`: the entry within it). -/
 theorem kvWorkOn_snoc_pin (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) (e : EntryModel)
     (hs : entryShapeOn γk.lm e) (hc : e.typ ≠ W32 0 → ccPolOk cfg e.data) (hk : entryPutsOk e)
     (ha : attrEntryOk cfg.cfg e) (wl : Option KVWl) (hw : ∀ w, wl = some w → entryInW w e) :
-    ⊢ kvWork (GF := GF) cfg γk L -∗ entryClaim γk.ids e -∗ kvWlIs γk wl -∗
+    ⊢ kvWork (GF := GF) cfg γk L -∗ entryClaim γk.ids e -∗ entryLead cfg.cl e -∗ kvWlIs γk wl -∗
       kvWork cfg γk (L ++ [e]) := by
-  iintro Hw #He #Hpin'
+  iintro Hw #He #Hel #Hpin'
   iunfold kvWork at Hw
-  icases Hw with ⟨%Hsh, #Hcl, %wl', #Hpin, %Hwl⟩
+  icases Hw with ⟨%Hsh, ⟨#Hcl, #Hls⟩, %wl', #Hpin, %Hwl⟩
   ihave %Heq := kvWlIs_agree γk wl wl' $$ Hpin' Hpin
   subst Heq
   iunfold kvWork
@@ -81,8 +81,11 @@ theorem kvWorkOn_snoc_pin (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) 
       · exact hc0 m hm
       · subst hm; exact hc
   isplitr
-  · iapply BigSepL.bigSepL_snoc.2
-    iframe Hcl He
+  · isplitr
+    · iapply BigSepL.bigSepL_snoc.2
+      iframe Hcl He
+    · iapply BigSepL.bigSepL_snoc.2
+      iframe Hls Hel
   iexists wl
   iframe Hpin
   ipureintro
@@ -163,10 +166,14 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
         kvModelOn_snoc_nonwrite γk L e rq (by rw [hed]; exact hdec) (plainReq_noAdminP rq hplain) hnw
       have hentL : kvLeases γk (L ++ [e]) = kvLeases γk L :=
         kvLeasesOn_snoc_nonwrite γk L e rq (by rw [hed]; exact hdec) (plainReq_noAdminP rq hplain) hnw
+      ihave #Hlead := primaryStamp_other (GF := GF) γ.raft.cl rq (fun hk => by
+        have h := hplain.2; rw [hk] at h; simp [putgetKind] at h)
+      ihave #HentryLead := entryLead_data γ.raft.cl e d _ hed hdec $$ Hlead
       ihave #Hw' := kvWorkOn_snoc γ.raft γk L e (hsh e het hed hshape)
         (fun h => absurd het h) (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
         (Or.inr fun w => entryInW_of_data w e d rq hed hdec (reqInW_of_nonwrite w rq hnw))
         $$ Hw (Hecl $$ %e %hed)
+        HentryLead
       ihave HG := kvGrantDepM_snoc_keep γk L e (entryRevGrantId_nonGrant _ e (fun _ rq' h' => by
         rw [hed, hdec] at h'; cases h'
         exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)))
@@ -242,9 +249,13 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
           (not_revokeSkipped_of_dec (by rw [hed]; exact hdec)
             (fun h => by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] at h <;> cases h)), Hag]
         unfold kvReqStep; rw [hop]
+      ihave #Hlead := primaryStamp_other (GF := GF) γ.raft.cl rq (fun hk => by
+        have h := (plainReqL_facts _ rq hplain).2.2; rw [hk] at h; simp [putgetKind] at h)
+      ihave #HentryLead := entryLead_data γ.raft.cl e d _ hed hdec $$ Hlead
       ihave #Hw' := kvWorkOn_snoc_pin γ.raft γk L e (hsh e het hed hshape)
         (fun h => absurd het h) (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
-        wl (fun w hw => entryInW_of_data w e d rq hed hdec (Hwl w hw)) $$ Hw (Hecl $$ %e %hed) Hpin
+        wl (fun w hw => entryInW_of_data w e d rq hed hdec (Hwl w hw)) $$ Hw (Hecl $$ %e %hed)
+        HentryLead Hpin
       ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk rq (fun hk => by
         have h := (plainReqL_facts _ rq hplain).2.2; rw [hk] at h; simp [putgetKind] at h)
       ihave HG := kvGrantDepM_snoc_off γk hau L e d rq het hed hdec (by
@@ -327,9 +338,13 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
           (not_revokeSkipped_of_dec (by rw [hed]; exact hdec)
             (fun h => by rcases (plainReqL_facts _ rq hplain).2.2 with h' | h' | h' | h' | h' <;> rw [h'] at h <;> cases h)), Hag]
         unfold kvReqStep; rw [hop]
+      ihave #Hlead := primaryStamp_other (GF := GF) γ.raft.cl rq (fun hk => by
+        have h := (plainReqL_facts _ rq hplain).2.2; rw [hk] at h; simp [putgetKind] at h)
+      ihave #HentryLead := entryLead_data γ.raft.cl e d _ hed hdec $$ Hlead
       ihave #Hw' := kvWorkOn_snoc_pin γ.raft γk L e (hsh e het hed hshape)
         (fun h => absurd het h) (entryPutsOk_of_data e d rq hed hdec hk) (attrEntryOk_of _ e d rq hed hdec ha)
-        wl (fun w hw => entryInW_of_data w e d rq hed hdec (Hwl w hw)) $$ Hw (Hecl $$ %e %hed) Hpin
+        wl (fun w hw => entryInW_of_data w e d rq hed hdec (Hwl w hw)) $$ Hw (Hecl $$ %e %hed)
+        HentryLead Hpin
       ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk rq (fun hk => by
         have h := (plainReqL_facts _ rq hplain).2.2; rw [hk] at h; simp [putgetKind] at h)
       ihave HG := kvGrantDepM_snoc_off γk hau L e d rq het hed hdec (by
@@ -512,6 +527,8 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
       iunfold idClaim at Hcl
       iframe Hcl Hreg
       ipureintro; exact ⟨hdec, hid⟩
+    ihave #Hlead := primaryStamp_other (GF := GF) γ.raft.cl rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
+    ihave #HentryLead := entryLead_data γ.raft.cl e d _ hed hdec $$ Hlead
     ihave #Hw' := kvWorkOn_snoc γ.raft γk L e hsh (fun h => absurd het h)
       (entryPutsOk_of_data e d rq hed hdec hk)
       (attrEntryOk_of _ e d rq hed hdec (attrIdOk_of_kind _ rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)))
@@ -519,6 +536,7 @@ theorem kv_prop_au_leaseC_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
         (reqInW_of_kind w rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
           (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
           (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide))) $$ Hw Hecl
+      HentryLead
     -- (#90 pg67, pg69) the grant's commit output
     have hme : entryRevGrantId γk.lm e = rqRevGrantId γk.lm rq := by
       unfold entryRevGrantId; rw [if_pos het, hed, hdec]; rfl
@@ -687,11 +705,14 @@ theorem kv_prop_au_expiry_off (γ : ServerRaftNames) (γk : KVNames) (d : List w
       iunfold idClaim at Hcl
       iframe Hcl Hreg
       ipureintro; exact ⟨hdec, hid⟩
+    ihave #Hlead := primaryStamp_other (GF := GF) γ.raft.cl rq (by rw [hkk]; decide)
+    ihave #HentryLead := entryLead_data γ.raft.cl e d _ hed hdec $$ Hlead
     ihave #Hw' := kvWorkOn_snoc γ.raft γk L e hsh (fun h => absurd het h)
       (entryPutsOk_of_data e d rq hed hdec hk)
       (attrEntryOk_of _ e d rq hed hdec (attrIdOk_of_kind _ rq (by rw [hkk]; decide)))
       (Or.inr fun w => entryInW_of_data w e d rq hed hdec
         (reqInW_of_kind w rq (by rw [hkk]; decide) (by rw [hkk]; decide) (by rw [hkk]; decide))) $$ Hw Hecl
+      HentryLead
     ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk rq (by rw [hkk]; decide)
     ihave HG := kvGrantIds_snoc γk L e d rq het hed hdec $$ HG Hgo
     ihave HG' : kvGrantDepM γk (L ++ [e]) $$ [HG HD]
@@ -726,12 +747,13 @@ theorem kv_prop_au_primary_off (γ : ServerRaftNames) (γk : KVNames) (d : List 
     (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (E : CoPset) (hE : ↑kvN ⊆ E)
     (hform : primaryPropOk rq ∧ rqShape γk.lm rq) :
-    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id ={E}=∗
+    ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗
+      primaryStamp γ.raft.cl rq ={E}=∗
       srvPropAu1 γ d (fun _ => iprop(True)) := by
   have hkk : apply.dispatchKind rq = .leasePrimary := hform.1.1
   have hnw := primaryPropOk_nonwrite rq hform.1
   have hna : apply.needAdminPermission rq = false := plainP_noAdmin rq (Or.inr hform.1)
-  iintro #Hinv #Hcl #Hreg
+  iintro #Hinv #Hcl #Hreg #Hlead
   imodintro
   unfold srvPropAu1
   iauintro
@@ -773,10 +795,12 @@ theorem kv_prop_au_primary_off (γ : ServerRaftNames) (γk : KVNames) (d : List 
       iunfold idClaim at Hcl
       iframe Hcl Hreg
       ipureintro; exact ⟨hdec, hid⟩
+    ihave #HentryLead := entryLead_data γ.raft.cl e d _ hed hdec $$ Hlead
     ihave #Hw' := kvWorkOn_snoc γ.raft γk L e hsh (fun h => absurd het h)
       (entryPutsOk_of_data e d rq hed hdec hk)
       (attrEntryOk_of _ e d rq hed hdec (attrIdOk_of_kind _ rq (by rw [hkk]; decide)))
       (Or.inr fun w => entryInW_of_data w e d rq hed hdec (reqInW_of_nonwrite w rq hnw)) $$ Hw Hecl
+      HentryLead
     ihave HG := kvGrantDepM_snoc_keep γk L e (entryRevGrantId_nonGrant _ e (fun _ rq' h' => by
       rw [hed, hdec] at h'; cases h'
       exact plainP_nonGrant γk.lm _ (Or.inr hform.1)))
@@ -807,14 +831,14 @@ theorem kv_prop_au_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq 
     (hk : apply.irrPutsLe etcdKeyMax rq) (id : w64) (γf : GName) (hid : apply.irrId rq = some id)
     (ha : attrIdOk γ.raft.cfg rq) (E : CoPset) (hE : ↑kvN ⊆ E) (hau : γk.au = false) :
     ⊢ kvInv (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗
-      idRegd γk.ids id -∗ reqPropOk γk rq Qr ={E}=∗ srvPropAu1 γ d Qr := by
-  iintro #Hinv #Hcl #Hreg Hok
+      idRegd γk.ids id -∗ primaryStamp γ.raft.cl rq -∗ reqPropOk γk rq Qr ={E}=∗ srvPropAu1 γ d Qr := by
+  iintro #Hinv #Hcl #Hreg #Hlead Hok
   iunfold reqPropOk at Hok
   icases Hok with (Hok | ⟨%Hc, %r, %hr, #Hr⟩ | Hgo | %Hl)
   rotate_right
   · obtain ⟨hl, hs, hQ⟩ := Hl
     subst hQ
-    iapply (kv_prop_au_primary_off γ γk d rq hdec hk id γf hid E hE ⟨hl, hs⟩) $$ Hinv Hcl Hreg
+    iapply (kv_prop_au_primary_off γ γk d rq hdec hk id γf hid E hE ⟨hl, hs⟩) $$ Hinv Hcl Hreg Hlead
   · iapply (kv_prop_auW_off γ γk d rq Qr hd hdec hk id γf hid ha E hE hau) $$ Hinv Hcl Hreg Hok
   · obtain ⟨hcp, hs, hQ⟩ := Hc
     subst hQ

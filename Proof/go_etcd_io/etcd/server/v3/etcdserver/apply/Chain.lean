@@ -50,6 +50,7 @@ the lessor's by their contracts), from which `outcomeErrIs` (`UberLemmas.lean`) 
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Contracts
+public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseDomain
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClaimNum
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthClass
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Write
@@ -1400,10 +1401,58 @@ def winTgt (w : Option lease.LWin) (rq : IRRModel) (log : mvcc.Log) (L : List w6
 theorem winTgt_none (rq : IRRModel) (log : mvcc.Log) (L : List w64) : winTgt none rq log L := by
   intro s T h; cases h
 
+/-- A non-journaled server owns the raw update right. The ordinary
+applier also requires it whenever the batch predicate is trivial. -/
+def rawDomain (E : AEnv GF) : Prop :=
+  E.lpRow = none ∨ E.PrB = fun _ _ => iprop(True)
+
+def domainGate (E : AEnv GF) : IProp GF :=
+  iprop(⌜rawDomain E⌝ -∗ lease.domainOwn (mvccLeases E.γ))
+
+def liveHalf (E : AEnv GF) (L : List w64) : IProp GF :=
+  iprop(ltHalf E L ∗ domainGate E)
+
+open Iris.ProofMode in
+theorem liveHalf_raw (E : AEnv GF) (L : List w64) :
+    ltHalf E L ∗ lease.leaseRevokers (mvccLeases E.γ) L ⊢
+      liveHalf E L ∗ lease.leaseHandles (mvccLeases E.γ) L := by
+  unfold liveHalf lease.leaseRevokers domainGate
+  iintro ⟨Hl,Hh,Hd⟩; iframe Hl Hh; iintro -; iexact Hd
+
+open Iris.ProofMode in
+theorem domainGate_empty (E : AEnv GF) (h : ¬ rawDomain E) :
+    ⊢ domainGate E := by
+  unfold domainGate; iintro %hr; contradiction
+
+/-- The backend chooses the result of the physical write and joins
+it with the result of the atomic domain change on success. -/
+def domainPlan (E : AEnv GF) (ok : Prop) (L : List w64)
+    (Close : IProp GF → IProp GF) (Post : IProp GF) : IProp GF :=
+  iprop(domainGate E -∗ ∃ (D : Option (IProp GF)) (X : IProp GF),
+    ⌜D = none ∨ E.PrB ≠ fun _ _ => iprop(True)⌝ ∗
+    lease.domainPre D (mvccLeases E.γ) L ok ∗ (⌜ok⌝ -∗ Close X) ∗
+    (lease.domainPost D (mvccLeases E.γ) -∗ domainGate E ∗ (X -∗ Post)))
+
+open Iris.ProofMode in
+theorem domainPlan_raw (E : AEnv GF) (ok : Prop) (L : List w64)
+    (Close : IProp GF → IProp GF) (Post : IProp GF) (h : rawDomain E) :
+    (⌜ok⌝ -∗ Close Post) ⊢ domainPlan E ok L Close Post := by
+  unfold domainPlan domainGate
+  iintro H Hg
+  ihave Hd := Hg $$ %h
+  iexists none,Post
+  simp only [lease.domainPost,Option.getD_none,lease.domainPre]
+  iframe Hd H
+  isplitr
+  · ipureintro; exact .inl trivial
+  iintro Hd; isplitl [Hd]
+  · iintro -; iexact Hd
+  iintro H; iexact H
+
 /-- **`leasesLive` at the live set `T`** (auth-lease S3a2, Draft §1): the lease owner's resource at `T`, every
 lease of `s` in `T`, the apply thread's half of `T` (`leasesLive_iff_at`). -/
 def leasesLiveAt (E : AEnv GF) (s : List EtcdKv) (T : List w64) : IProp GF :=
-  iprop(txn.leasesKnown T s ∗ lease.lessorUserW (mvccLeases E.γ) T (mvcc.leaseItemsOf s) E.win ∗ ltHalf E T ∗
+  iprop(txn.leasesKnown T s ∗ lease.lessorUserW (mvccLeases E.γ) T (mvcc.leaseItemsOf s) E.win ∗ liveHalf E T ∗
     E.Wt E.win)
 
 /-- **The live leases of the state `s`** (2026-10-13, unit 8 of the backend): the lease owner's
@@ -1413,7 +1462,7 @@ lessor's `itemMap` and the leases' item sets); (the lease-grant stage, 2.0) the 
 of the live set (`ltHalf`). Strict M1: at the store's lessor names `mvccLeases E.γ`. -/
 def leasesLive (E : AEnv GF) (s : List EtcdKv) : IProp GF :=
   iprop(∃ L : List w64, txn.leasesKnown L s ∗ lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf s) E.win ∗
-    ltHalf E L ∗ E.Wt E.win)
+    liveHalf E L ∗ E.Wt E.win)
 
 open Iris.ProofMode in
 /-- (S5 step 5b of the promise ghost, ledger 2026-12-10 pg16) The owner's half of the live set, lent out of
@@ -1453,6 +1502,8 @@ theorem leasesLive_liveList_lt (E : AEnv GF) (s : List EtcdKv) (T : List w64) :
       icombine H1 H2 gives %Hv
       iframe H1 H2
       ipureintro; exact fun _ => Hv.2
+  iunfold liveHalf at Hlt
+  icases Hlt with ⟨Hlt, Hg⟩
   ihave ⟨%Heq, Hlt, HT⟩ := hag $$ [$Hlt $HT]
   isplitr
   · ipureintro; exact Heq
@@ -1461,7 +1512,7 @@ theorem leasesLive_liveList_lt (E : AEnv GF) (s : List EtcdKv) (T : List w64) :
   iframe HT
   iintro Hf
   iexists L
-  iframe
+  iunfold liveHalf; iframe
 
 open Iris.ProofMode in
 /-- `leasesLive` is `leasesLiveAt` at some live set. -/
@@ -1540,7 +1591,7 @@ def kvOwn (E : AEnv GF) (log : mvcc.Log) : IProp GF :=
 def kvOwnAt (E : AEnv GF) (log : mvcc.Log) (L : List w64) : IProp GF :=
   iprop((∃ c : Int, wStQ E.γs E.stq log c) ∗ kvBk E ∗
     (txn.leasesKnown L (mvcc.stateAfter log) ∗
-      lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win ∗ ltHalf E L ∗
+      lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win ∗ liveHalf E L ∗
       E.Wt E.win) ∗
     E.RD)
 
@@ -1588,7 +1639,7 @@ open Iris.ProofMode in
 of the live set `T` (`ltHalf E T`) agrees with `kvOwnAt`'s; both given back. -/
 theorem kvOwnAt_ltHalf (E : AEnv GF) (log : mvcc.Log) (L T : List w64) :
     kvOwnAt E log L ∗ ltHalf E T ⊢ ⌜E.lg = true → L = T⌝ ∗ kvOwnAt E log L ∗ ltHalf E T := by
-  unfold kvOwnAt ltHalf
+  unfold kvOwnAt liveHalf ltHalf
   cases h : E.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro ⟨H, -⟩
@@ -1597,9 +1648,9 @@ theorem kvOwnAt_ltHalf (E : AEnv GF) (log : mvcc.Log) (L T : List w64) :
     iframe H
     try itrivial
   · simp only [↓reduceIte]
-    iintro ⟨⟨Hw, Hbk, ⟨Hk, Hu, Hlt, Hwt⟩, Hrd⟩, HT⟩
+    iintro ⟨⟨Hw, Hbk, ⟨Hk, Hu, ⟨Hlt,Hg⟩, Hwt⟩, Hrd⟩, HT⟩
     icombine Hlt HT gives %H
-    iframe Hw Hbk Hk Hu Hlt Hwt Hrd HT
+    iframe Hw Hbk Hk Hu Hlt Hg Hwt Hrd HT
     ipureintro; intro _; exact H.2
 
 /-- `kvOwn` at a rejection above the backend: lease-exact at its live set. -/

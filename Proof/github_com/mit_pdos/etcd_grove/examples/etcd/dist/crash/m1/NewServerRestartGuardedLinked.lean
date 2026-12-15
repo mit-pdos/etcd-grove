@@ -97,6 +97,12 @@ abbrev NewServer.specRCoreGuarded : Prop :=
       (⌜ρ.rd.kv.lm = .revocable⌝ -∗ ∃ b f, spLive ρ.rd.raft ρ.rd.kv id b reg f) ⊢ |NC={⊤}=>
     (tickets γA ρw).TkS s c0 γB I J idx ∗ (⌜ρ.rd.kv.lm = .revocable⌝ -∗
       ∃ b f, spLive ρ.rd.raft ρ.rd.kv id b reg f ∗ ⌜f ≤ uint.nat (kvClaim ρ.rd.kv A)⌝)) →
+  (∀ γA ρw p, (pinned γA ρw p).rowOk = spenderRowOk (GF := GF) reg ∧
+    (pinned γA ρw p).leaseWal = true) →
+  Persistent K.Hn →
+  (∀ γA ρw γB i0 h σ Hs idx A D,
+    (tickets γA ρw).Qb γB i0 h σ Hs idx A D ⊢ (tickets γA ρw).Qb γB i0 h σ Hs idx A D ∗ K.Hn) →
+  id ≠ W64 0 →
   ρ.rd.raft = ⟨γ, [], W64 0⟩ →
   restartNames ρo ρ →
   γ.rule = srvRule (W64 0) γ.boot →
@@ -482,7 +488,7 @@ theorem NewServer.wp_proofRCoreGuarded
     (hMem : membership.RaftCluster.Members.specMem (GF := GF) (hG := hG)) :
     NewServer.specRCoreGuarded (GF := GF) (hG := hG) := by
   haveI := Hp.1
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg hSeedPin hSpend HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m γl γa R KL tickets pinned reg hSeedPin hSpend hrow hpn hNZ Hidnz HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hfnc
     Hdwd Hbwb Hbind Hcbw Hhnl hNS
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -722,6 +728,8 @@ theorem NewServer.wp_proofRCoreGuarded
   · iexact Hpath
   icases Hpath with ⟨%J, Hpath⟩
   ihave Hlc := lc4_of $$ Hlc1 Hlc2 Hlc3 Hlc4
+  haveI := hpn
+  icases hNZ γA ρw d.γB i0 hw σ Hs i A D $$ HQb with ⟨HQb, #Hfloor⟩
   ispecialize Hfacts $$ %γA %ρw
   iunfold restartFactsLaw at Hfacts
   isimp only [RestartSeam.withTickets] at Hfacts
@@ -2480,6 +2488,10 @@ theorem NewServer.wp_proofRCoreGuarded
     -- (D22 J1b) the backend's stop channels and the constructors' half of its open token, the
     -- alarm store's field; (2026-11-01) the KV's closer, the backend file's directory entry
     -- (P-NSR) the lent rows: the stop channels at the inode `i0`, code's share of the path, the install's ticket
+    isplitr
+    · ipureintro; intro _
+      rw [(hrow γA ρw p).1]
+      exact ⟨by rw [HρRaft], rfl⟩
     simp only [srvSnapResL]
     iexists i0, J, ({ d with cm := true } : mvcc.KBReal), alst, cfg.DataDir'
     ihave #HSCE : srvStopChansM (some i0) γ.cl γA ({ d with cm := true } : mvcc.KBReal) TMr ThR $$ []
@@ -2839,9 +2851,18 @@ theorem NewServer.wp_proofRCoreGuarded
   have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
   have hidr : γrn.id = id := by rw [Hrn5, Hrid]
   unfold srvBuiltRCL
-  rw [show SrvLent.ownOpt (some ((KL.withTickets (pinned γA ρw p)).modeAt s γrn.commit0)) = KL.Sd from rfl,
-    show SrvLent.cbOpt (some ((KL.withTickets (pinned γA ρw p)).modeAt s γrn.commit0)) = KL.Cb from rfl,
-    show SrvLent.hnOpt (some ((KL.withTickets (pinned γA ρw p)).modeAt s γrn.commit0)) = KL.Hn from rfl]
+  ihave Hwth : srvWalAt (some ((KL.withTickets (pinned γA ρw p)).modeAt s γrn.commit0)) γrn s (1 : Qp).half ρ.rd $$ [Hwth]
+  · simp only [srvWalAt]
+    isplitl [Hwth]
+    · iExactEq Hwth; rfl
+    iintro !> _
+    simp only [srvLeaseWal, show ((KL.withTickets (pinned γA ρw p)).modeAt s γrn.commit0).leaseWal = true from (hrow γA ρw p).2, ↓reduceIte]
+    isplitr
+    · rw [hidr, ← Hid]; iexact memberID
+    isplitr
+    · ipureintro; rw [hidr]; exact Hidnz
+    iintro !> %q ⟨Hw, -, -⟩ Hnc
+    imodintro; iframe Hnc Hw; iExactEq Hfloor; rfl
   simp only [AuthC.isOn]
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv LkW (ciSavedAt gBoot γ.cl) $$ []
   · rw [HρRaft]; iexact HsCI

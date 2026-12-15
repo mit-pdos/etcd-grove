@@ -2315,6 +2315,8 @@ theorem NewServer.wp_proofRCoreSel
     -- (D22 J1b) the backend's stop channels and the constructors' half of its open token, the
     -- alarm store's field; (2026-11-01) the KV's closer, the backend file's directory entry
     -- (P-NSR) the lent rows: the stop channels at the inode `i0`, code's share of the path, the install's ticket
+    isplitr
+    · ipureintro; exact fun h => absurd h Hlmr
     simp only [srvSnapResL]
     iexists i0, J, ({ d with cm := true } : mvcc.KBReal), alst, cfg.DataDir'
     ihave #HSCE : srvStopChansM (some i0) γ.cl γA ({ d with cm := true } : mvcc.KBReal) $$ []
@@ -2663,9 +2665,11 @@ theorem NewServer.wp_proofRCoreSel
   have hpre : ρ.rd.raft.pre = [] := by simp [HρRaft]
   have hidr : γrn.id = id := by rw [Hrn5, Hrid]
   unfold srvBuiltRCL
-  rw [show SrvLent.ownOpt (some ((KL.withTickets (tickets γA)).modeAt s γrn.commit0)) = KL.Sd from rfl,
-    show SrvLent.cbOpt (some ((KL.withTickets (tickets γA)).modeAt s γrn.commit0)) = KL.Cb from rfl,
-    show SrvLent.hnOpt (some ((KL.withTickets (tickets γA)).modeAt s γrn.commit0)) = KL.Hn from rfl]
+  ihave Hwth : srvWalAt (some ((KL.withTickets (tickets γA)).modeAt s γrn.commit0)) γrn s (1 : Qp).half ρ.rd $$ [Hwth]
+  · simp only [srvWalAt, RestartSeam.modeAt, RestartSeam.withTickets]
+    iframe Hwth
+    iintro !> %h
+    exact absurd h Hlmr
   simp only [AuthC.isOn]
   ihave #HsCIρ : isServerCI (GF := GF) s γA cil ρ.rd.raft.raft.cl TRow.triv LkW $$ []
   · rw [HρRaft]; iexact HsCI

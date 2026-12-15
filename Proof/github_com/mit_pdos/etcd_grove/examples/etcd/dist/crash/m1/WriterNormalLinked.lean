@@ -483,8 +483,12 @@ theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) 
     (hci : ∀ cl greg gdn i t rt, Tripc cl i t rt ⊢ CIPc cl greg gdn i t rt)
     (claimGuard : IProp GF)
     (hguard : ∀ cl i t rt, iprop(□ Tripc cl i t rt) ⊢ □ claimGuard)
-    (hTMc : ∀ cl, tmClaimLaw (GF := GF) (TMsc cl) claimGuard) :
-    EtcdServer.applyEntryNormal.specOnCr (GF := GF) (hG := hG)
+    (hTMc : ∀ cl, tmClaimLaw (GF := GF) (TMsc cl) claimGuard)
+    (tk : Option (ApplyLeaseTicket GF))
+    (hpri : NormalPrimaryOps tk (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc
+      (crHookAt Tripc (qo.getD (1 : Qp).half)) TMsc TMsch) :
+    EtcdServer.applyEntryNormal.specOnCr (tk := tk) (GF := GF) (hG := hG)
       (fun γr _ lw => crLink γr lw γr.raft.raft.boot.length γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc
       (crHookAt Tripc (qo.getD (1 : Qp).half)) (TMsc := TMsc) (TMsch := TMsch)
@@ -510,20 +514,24 @@ theorem EtcdServer.wp_applyEntryNormalCrBootOpt (γil : GName) (qo : Option Qp) 
       (TMsch := TMsch) (writerNormalOpsCrBootOpt γil qo) hci)
     true (fun _ => EtcdServer.wp_applyEntryRevokeCrBootOpt γil qo W CIPc Tripc TMsc
       (TMsch := TMsch) (writerNormalOpsCrBootOpt γil qo) hci)
-    (fun _ => writerMaskedOpsCrBootOpt γil qo)
+    (fun _ => writerMaskedOpsCrBootOpt γil qo) tk (fun _ => hpri)
 
 /-- Restart uses the saved index and the claim row held by the pre-save lock. -/
 theorem EtcdServer.wp_applyEntryNormalCrRestart (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     -- (ledger "Amendment D1 held family, layer 2") the server view's held family, carried
-    {TMsch : Cluster → ApplyNames → TMFam GF} :
-    EtcdServer.applyEntryNormal.specOnCr (GF := GF) (hG := hG)
+    {TMsch : Cluster → ApplyNames → TMFam GF}
+    (tk : Option (ApplyLeaseTicket GF))
+    (hpri : NormalPrimaryOps tk (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
+      (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (fun cl => rtClaimRow cl r lw IrB QB) TMsch) :
+    EtcdServer.applyEntryNormal.specOnCr (tk := tk) (GF := GF) (hG := hG)
       (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g) srvCITriple
       (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (TMsc := fun cl => rtClaimRow cl r lw IrB QB) (TMsch := TMsch)
       (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) := by
   refine EtcdServer.wp_applyEntryNormalCrBootOpt γil qo W (ciSavedAt g) srvCITriple
-    (fun cl => rtClaimRow cl r lw IrB QB) (TMsch := TMsch) ?_ iprop(True) ?_ (fun cl => rtClaimRow_claimLaw cl r lw IrB QB)
+    (fun cl => rtClaimRow cl r lw IrB QB) (TMsch := TMsch) ?_ iprop(True) ?_ (fun cl => rtClaimRow_claimLaw cl r lw IrB QB) tk hpri
   · intro cl greg gdn i t rt
     unfold srvCITriple ciSavedAt srvCIP
     iintro ⟨Hp, %hn, Hr⟩
@@ -535,15 +543,19 @@ theorem EtcdServer.wp_applyEntryNormalCrRestart (γil g lw : GName) (qo : Option
 /-- On fresh boot the incoming entry already carries the publication guard
 needed to change the lease-primary claim. -/
 theorem EtcdServer.wp_applyEntryNormalCrFresh (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
-    (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF) :
-    EtcdServer.applyEntryNormal.specOnCr (GF := GF) (hG := hG)
+    (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
+    (tk : Option (ApplyLeaseTicket GF))
+    (hpri : NormalPrimaryOps tk (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw)
+      (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half)) (fun cl => freshClaimRow cl r lw IrB QB) (fun cl _ => freshClaimRow cl r lw IrB QB)) :
+    EtcdServer.applyEntryNormal.specOnCr (tk := tk) (GF := GF) (hG := hG)
       (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw) (freshCITriple lw)
       (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half)) (TMsc := fun cl => freshClaimRow cl r lw IrB QB)
       (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) := by
   refine EtcdServer.wp_applyEntryNormalCrBootOpt γil qo W (ciSavedFreshAt g lw) (freshCITriple lw)
     (fun cl => freshClaimRow cl r lw IrB QB) (ciKitOk_savedFresh g lw (qo.getD (1 : Qp).half)).2
-    (latePublished lw) ?_ (fun cl => freshClaimRow_claimLaw cl r lw IrB QB)
+    (latePublished lw) ?_ (fun cl => freshClaimRow_claimLaw cl r lw IrB QB) tk hpri
   intro cl i t rt
   iintro #Ht
   iunfold freshCITriple at Ht

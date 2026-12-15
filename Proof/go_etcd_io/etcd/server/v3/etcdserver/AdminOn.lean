@@ -218,6 +218,8 @@ theorem reqPropOkM_true_admin (γ : ServerRaftNames) (γk : KVNames)
     histAu (GF := GF) γ γk Gb rq Q ⊢ reqPropOkM true γ γk Gb rq (adminQh γk rq Q) := by
   iintro #Hha
   iunfold reqPropOkM
+  isplitr
+  · iapply primaryStamp_other _ _ (fun hk => by have h := ha.1; unfold apply.adminKindOk at h; rw [hk] at h; exact h)
   isplitl
   rotate_left
   · ipureintro; exact hat

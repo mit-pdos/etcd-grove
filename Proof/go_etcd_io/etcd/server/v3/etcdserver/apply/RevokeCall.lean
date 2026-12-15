@@ -24,7 +24,8 @@ actual lease cell. The ordinary clause remains available to raw callers. -/
 def backendRevokeIs (E : AEnv GF) (Ch : KChan GF) (p : Loc) : IProp GF :=
   iprop(∃ opts : ApplierOptions, structFieldRef applierV3backend go!"options" p ↦□ opts ∗
     backendOptsOk E Ch opts ∗ ∃ li : GoInterfaceOk, ⌜opts.Lessor' = GoInterface.ok li⌝ ∗
-      revokeClause li E.γ E.Pk E.f E.BkTie E.RO (revokeClose E))
+      □ ∀ D, ⌜D = none ∨ E.PrB ≠ fun _ _ => iprop(True)⌝ -∗
+        revokeClause li E.γ E.Pk E.f E.BkTie E.RO (revokeClose E) D)
 
 instance backendRevokeIs_persistent (E : AEnv GF) (Ch : KChan GF) (p : Loc) :
     Persistent (backendRevokeIs E Ch p) := by
@@ -33,9 +34,9 @@ instance backendRevokeIs_persistent (E : AEnv GF) (Ch : KChan GF) (p : Loc) :
 /-- The channel output is for the exact key deletions of this lease. -/
 def revokeUpdate (E : AEnv GF) (Ch : KChan GF) (B : mvcc.KBReal) (id : w64)
     (log : mvcc.Log) (T : List w64) (Q Post : IProp GF) : IProp GF :=
-  iprop(⌜id ∈ T⌝ -∗ Q -∗ ∃ x : Ch.X, Ch.I x ∗
+  domainPlan E (id ∈ T) (T.filter (· != id)) (fun X => iprop(Q -∗ ∃ x : Ch.X, Ch.I x ∗
     (Ch.O (mvcc.leaseDels (mvcc.stateAfter log) id) x -∗
-      revokeClose E B (leaseKey id) (E.Pk B) Post))
+      revokeClose E B (leaseKey id) (E.Pk B) X))) Post
 
 def revokePreClose (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (r : Loc) (rq : IRRModel) (id : w64)
@@ -90,6 +91,9 @@ theorem backendRevokeIs_plain (E : AEnv GF) (Ch : KChan GF) (p : Loc)
   iexists li
   isplitr
   · ipureintro; exact Hli
+  iintro !> %D %hd
+  have he := hd.resolve_right (fun hn => hn h)
+  subst D
   iapply revokeClause_plain E li h $$ HRv
 
 /-- A revocation call uses the writer's channel only for a live lease. -/

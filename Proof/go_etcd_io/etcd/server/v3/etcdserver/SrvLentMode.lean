@@ -106,21 +106,23 @@ instance (lent : Option (SrvLent GF)) (γn : RNNames GF) (s : Loc) :
   unfold srvLeaseWal; split <;> repeat' first | infer_instance | split
 
 /-- The batch job carries the persistent callback alongside its linear WAL share. -/
-def srvWalAt (lent : Option (SrvLent GF)) (γn : RNNames GF) (s : Loc) (q : Qp) : IProp GF :=
+def srvWalAt (lent : Option (SrvLent GF)) (γn : RNNames GF) (s : Loc) (q : Qp) (γr : ReadNames) : IProp GF :=
   match lent with
   | none => rnWalTokA γn (srvRAddr s) q
-  | some L => iprop(rnWalTokA γn (srvRAddr s) q L.Own L.Cb L.Hn ∗ srvLeaseWal (some L) γn s)
+  | some L => iprop(rnWalTokA γn (srvRAddr s) q L.Own L.Cb L.Hn ∗
+      □ (⌜γr.kv.lm = .revocable⌝ -∗ srvLeaseWal (some L) γn s))
 
 open Iris.ProofMode in
-theorem srvWalAt_iff (lent : Option (SrvLent GF)) (γn : RNNames GF) (s : Loc) (q : Qp) :
-    srvWalAt lent γn s q ⊣⊢
+theorem srvWalAt_iff (lent : Option (SrvLent GF)) (γn : RNNames GF) (s : Loc) (q : Qp) (γr : ReadNames) :
+    srvWalAt lent γn s q γr ⊣⊢
       rnWalTokA γn (srvRAddr s) q (SrvLent.ownOpt lent) (SrvLent.cbOpt lent) (SrvLent.hnOpt lent) ∗
-        srvLeaseWal lent γn s := by
+        □ (⌜γr.kv.lm = .revocable⌝ -∗ srvLeaseWal lent γn s) := by
   cases lent with
   | none =>
     simp only [srvWalAt, SrvLent.ownOpt, SrvLent.cbOpt, SrvLent.hnOpt]
     constructor
     · iintro H; isplitl; · iexact H
+      iintro !> %_
       unfold srvLeaseWal; itrivial
     · iintro ⟨H, -⟩; iexact H
   | some L => exact .rfl
@@ -168,7 +170,7 @@ def srvSnapOwnL (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (�
   match lent with
   | none => iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
       monoNatAuthOwn γm 1 c ∗ srvSnapResL none s E γA γr.raft.raft.cl ai TMs TMh)
-  | some L => iprop(srvSnapROL L.Rm s ci E γr ∗ ⌜L.rowOk E.lpRow γr⌝ ∗
+  | some L => iprop(srvSnapROL L.Rm s ci E γr ∗ ⌜γr.kv.lm = .revocable → L.rowOk E.lpRow γr⌝ ∗
       srvSnapResL (some L) s E γA γr.raft.raft.cl ai TMs TMh)
 
 theorem srvSnapOwnL_none (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :

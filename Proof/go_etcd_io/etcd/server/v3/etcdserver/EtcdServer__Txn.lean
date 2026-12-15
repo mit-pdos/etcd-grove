@@ -775,6 +775,7 @@ theorem EtcdServer.Txn.wp_proof
         isplitl [Hnp]
         · iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrTxn tw) _
             (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty]))
+            (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty])
           iapply txnPermit_reqPropOk ρ.kv tw Q γc wl Htz
           iframe Hpin
           isplitr

@@ -1596,6 +1596,12 @@ variable [sem : go.Semantics]
         allg += "".join(" " + premise_binder(p) for p in SEM_PREMISES
                         if p in premises[fn] and premise_binder(p) not in em)
         extra = ""
+        if fn == "EtcdServer__ApplyLeasePrimary+At":
+            # The linked callback is polymorphic in the installed lease row.
+            return (f"theorem {result(fn)}{allg}\n"
+                    f"    (recorded : Bool) (row : LeaseSpenderRow GF) (hr : recorded = false → row = spRow) :\n"
+                    f"    {specref(fn)}.specAt (GF := GF) (hG := hG) recorded row :=\n"
+                    f"  {body}\n")
         if fn == compact:
             # Put the explicit loan before the clock instances, as in wp_proof.
             name = result(fn)

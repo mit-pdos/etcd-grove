@@ -451,7 +451,7 @@ theorem clusterWorkloadOkOn_of (ρ : ReqNames) (E : apply.AEnv GF) :
   imod Hclose $$ [HL' Hσ Hh HG] with -
   · inext; iexists L'; iframe HL' Hσ Hh Hw HG; ipureintro; exact Hok
   iunfold kvWork at Hw
-  icases Hw with ⟨%Hsh, #Hcl, -⟩
+  icases Hw with ⟨%Hsh, ⟨#Hcl, -⟩, -⟩
   obtain ⟨Hsh, Hccl, Hpk, -, Hatt⟩ := Hsh
   -- (S1b) the committed log's puts are short (`clusterWorkloadOk_of`'s)
   have HpkL : logPutsOk L := srv_entry_transfer_nv _ L L' entryPutsOk
@@ -766,7 +766,8 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     · ipureintro; exact hok
     isplitr
     · iunfold kvWork
-      iframe Hcl
+      ihave #Hlead := entryLead_conf (GF := GF) γs.raft.cl _ hconf
+      iframe Hcl Hlead
       isplitr
       · ipureintro
         exact ⟨hshape, hccl, fun m hm => entryPutsOk_conf m (by rw [hty m hm]; decide), hlk,
