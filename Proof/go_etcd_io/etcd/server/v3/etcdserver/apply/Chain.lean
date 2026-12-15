@@ -3337,7 +3337,8 @@ def baseShape (opts : ApplierOptions) (a : GoInterface) : IProp GF :=
       (interface.mkOk (go.GoType.PointerType quotaApplierV3.ty) #pq : GoInterface) ∗
     structFieldRef quotaApplierV3 go!"applierV3" pq ↦□
       (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #pb : GoInterface) ∗
-    structFieldRef applierV3backend go!"options" pb ↦□ opts)
+    structFieldRef applierV3backend go!"options" pb ↦□ opts ∗
+    quotaIs pq (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #pb))
 
 instance baseShape_persistent (opts : ApplierOptions) (a : GoInterface) :
     Persistent (baseShape (GF := GF) opts a) := by

@@ -517,7 +517,7 @@ theorem applierAdmin_baseG (E : AEnv GF) {Ch : apply.KChan GF} (W : IProp GF)
       applierAdmin E (baseChain E.authOn) a W Own G := by
   iintro ⟨#Hpkg, #Hsh, #Hopts, #Hst⟩
   iunfold baseShape at Hsh
-  icases Hsh with ⟨%pa, %pq, %pb, %Ha, #Hpa, #Hpq, #Hpb⟩
+  icases Hsh with ⟨%pa, %pq, %pb, %Ha, #Hpa, #Hpq, #Hpb, -⟩
   subst Ha
   ihave #Hbk : backendIs E Ch pb $$ []
   · iunfold backendIs; iexists opts; iframe Hpb Hopts
