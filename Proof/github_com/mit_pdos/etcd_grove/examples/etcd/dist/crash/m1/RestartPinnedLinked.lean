@@ -1,6 +1,7 @@
 /- A restart installs one writer from the recovered backend. After the first
    replacement the same store holds the ordinary pinned snapshot ticket. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseGeneration
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartTicketUseLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPinnedModeLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPinnedRmLinked
@@ -63,6 +64,8 @@ def memberRestartPinnedSeam (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etc
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   let tk := memberRestartPinnedTk c d bl i L γd γf δ ρw p
   { memberRestartSeam c d bl i π a L γw γd γf δ ρw with
+    rowOk := spenderRowOk (memberDataNU c d bl i).γr
+    leaseWal := true
     Tk := tk
     TkS := fun s _ γB I J idx =>
       iprop(tk γB I J idx ∗ srvCfgFieldAddr s go!"DataDir" ↦□ (memberDataNU c d bl i).dd) }

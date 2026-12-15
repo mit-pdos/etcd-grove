@@ -87,6 +87,8 @@ structure RestartSeam (GF : BundledGFunctors) where
   /-- I-W (WAL lead 84). The mode's floor-raise witness (`modeAt`'s `Hn`, `SrvLent.Hn`; at the member `floorNz γf`),
   which a non-empty handed log converts to (`hn.law`). -/
   Hn : IProp GF
+  rowOk : Option (w64 → GName → Nat → IProp GF) → ReadNames → Prop := fun _ _ => True
+  leaseWal : Bool := false
 
 /-- **The member's restart seams** (I-W, I-B, I-R): one per generation `L` and the stores' names `γw γd γf` that
 `codeImg` binds (the WAL keep's, the data store's, its floor), since the start mode's rows are the data store's at its
@@ -97,14 +99,14 @@ abbrev RestartSeams (GF : BundledGFunctors) : Type _ :=
 /-- I-B, I-S. The provider chosen by backend open determines just the file
 receipt and its two tickets. All WAL, node and directory parameters stay fixed. -/
 def RestartSeam.withTickets (K T : RestartSeam GF) : RestartSeam GF :=
-  { K with Qb := T.Qb, Tk := T.Tk, TkS := T.TkS }
+  { K with Qb := T.Qb, Tk := T.Tk, TkS := T.TkS, rowOk := T.rowOk, leaseWal := T.leaseWal }
 
 /-- The crash-aware start mode of a restart's post at the server `s` and raft's restart commit `c0` (`srvBuiltRCL`,
 `srvStop.keepL`; I-B, I-S; ledger 2026-12-12 (a) change 1): the seam's rows, the ticket `TkS s c0`, the member's
 guarantee only at that server and commit (so that the mode's `memOk` can equate its ticket with the store's at them),
 and the local `SaveSnap` evidence the seam's snapshot hook `K.Sd` (member-start lead 22; I-S, I-W). -/
 def RestartSeam.modeAt (K : RestartSeam GF) (s : Loc) (c0 : Nat) : SrvLent GF :=
-  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm, K.Sd, K.Cb, K.Hn⟩
+  ⟨K.RD, K.TkS s c0, fun s' γr nid c0' => s' = s ∧ c0' = c0 ∧ K.Mem s' γr nid c0', K.Rm, K.Sd, K.Cb, K.Hn, K.rowOk, K.leaseWal⟩
 
 /-- **The ticket's bind at the server** (I-B, I-S; ledger 2026-12-12 (a) change 1, the coordinator's "law turning the
 pre-server ticket into `srvLiveTkS srv S c0`"): once `NewServer` has allocated `s` with its data directory field at

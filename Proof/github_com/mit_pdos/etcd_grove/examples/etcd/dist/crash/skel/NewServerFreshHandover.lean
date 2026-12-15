@@ -867,6 +867,7 @@ theorem newServerFresh_law_of_handover (R : ImgR etcdDistGF) (KSA : ApplyNames �
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx ⟨fl, lctx, nh, gs, th, cr⟩⟩
   intro HEnvOff
   iintro #Hpkg #Hzlg #Hcfg #Hdf #Hcf Hcode
+  isimp only [↓reduceIte, show lease.Mode.none ≠ .revocable by decide] at Hcode
   ihave Hns := hH ⟨fl, lctx, nh, gs, th, cr⟩ γm cv lg rfl h3 HEnvOff $$ Hpkg Hzlg Hcfg Hdf Hcf Hcode
   iunfold server.MainLogger.nsStepB at Hns
   iunfold server.MainLogger.nsStepB
