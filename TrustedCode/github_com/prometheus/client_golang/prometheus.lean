@@ -155,6 +155,52 @@ def init.«0».impl : val :=
   (App (Val doExecute) (Val #())))))))
   (Val #())))
 
+/-! ### #94 N1: the names-only functions the trust-boundary axioms are about, as `opaque` bodies
+
+(etcd-grove#94, 2026-12-15, approved by coordinator-E 7742502006.) Each is an uninterpreted constant
+of the language, the same in every `go.Semantics` instance (no `GoLocalContext`, no
+`GoSemanticsFunctions`): goose's `Assumptions` pin the function table to it (`X_unfold`,
+`ptr_X_unfold`), and the claims made about it are the trust-boundary axioms `X.implOk`
+(`Proof/github_com/prometheus/client_golang/prometheus/ImplOk.lean`), each with a witness that reads the
+constant as a model body. Until then these were names-only, and the axioms were about the table entry
+`@! X`, which an instance was free to bind to any body. -/
+
+/-- client_golang v1.24.1 `counter.go:87` `NewCounter(opts)`: a `*counter` (its descriptor `V2.NewDesc(BuildFQName(..), help, nil, ConstLabels, WithUnit(Unit))`, `selfCollector.init(result)`, `createdTs`). Not translated: see the file header of `ImplOk.lean`. -/
+opaque NewCounter.impl : val
+
+/-- client_golang v1.24.1 `counter.go:195` `NewCounterVec(opts, labelNames)`: `V2.NewCounterVec`, a `*CounterVec` over a `*MetricVec` whose metrics are `*counter`s. Not translated: see the file header of `ImplOk.lean`. -/
+opaque NewCounterVec.impl : val
+
+/-- client_golang v1.24.1 `gauge.go:78` `NewGauge(opts)`: a `*gauge`. Not translated: see the file header of `ImplOk.lean`. -/
+opaque NewGauge.impl : val
+
+/-- client_golang v1.24.1 `gauge.go:153` `NewGaugeVec(opts, labelNames)`: a `*GaugeVec` over a `*MetricVec` whose metrics are `*gauge`s. Not translated: see the file header of `ImplOk.lean`. -/
+opaque NewGaugeVec.impl : val
+
+/-- client_golang v1.24.1 `gauge.go:306` `NewGaugeFunc(opts, function)`: `newValueFunc(..)`, a `*valueFunc`. Not translated: see the file header of `ImplOk.lean`. -/
+opaque NewGaugeFunc.impl : val
+
+/-- client_golang v1.24.1 `histogram.go:526` `NewHistogram(opts)`: `newHistogram(V2.NewDesc(..), opts)`, a `*histogram`. Not translated: see the file header of `ImplOk.lean`. -/
+opaque NewHistogram.impl : val
+
+/-- client_golang v1.24.1 `histogram.go:1183` `NewHistogramVec(opts, labelNames)`: a `*HistogramVec` over a `*MetricVec` whose metrics are `*histogram`s. Not translated: see the file header of `ImplOk.lean`. -/
+opaque NewHistogramVec.impl : val
+
+/-- client_golang v1.24.1 `counter.go:283` `(*CounterVec).WithLabelValues(lvs...)`: `GetMetricWithLabelValues`, `panic(err)` on an error, the vector's `*counter` for the values (created on first use). Not translated: see the file header of `ImplOk.lean`. -/
+opaque CounterVec.WithLabelValues.impl : val
+
+/-- client_golang v1.24.1 `gauge.go:237` `(*GaugeVec).WithLabelValues(lvs...)`: the vector's `*gauge` for the values. Not translated: see the file header of `ImplOk.lean`. -/
+opaque GaugeVec.WithLabelValues.impl : val
+
+/-- client_golang v1.24.1 `gauge.go:249` `(*GaugeVec).With(labels)`: the vector's `*gauge` for the label map. Not translated: see the file header of `ImplOk.lean`. -/
+opaque GaugeVec.With.impl : val
+
+/-- client_golang v1.24.1 `histogram.go:1263` `(*HistogramVec).WithLabelValues(lvs...)`: the vector's `*histogram` for the values, as an `Observer`. Not translated: see the file header of `ImplOk.lean`. -/
+opaque HistogramVec.WithLabelValues.impl : val
+
+/-- client_golang v1.24.1 `histogram.go:770` `(*histogram).Observe(v)`: `h.observe(v, h.findBucket(v))`. Not translated: see the file header of `ImplOk.lean`. -/
+opaque histogram.Observe.impl : val
+
 end
 
 end github_com.prometheus.client_golang.prometheus

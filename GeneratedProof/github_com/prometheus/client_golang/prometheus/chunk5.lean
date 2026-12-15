@@ -6,6 +6,7 @@ public import ManualProof.github_com.prometheus.client_golang.prometheus
 public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.prometheus.client_model.go
+public import GeneratedProof.google_golang_org.protobuf.types.known.timestamppb
 public import Perennial.GeneratedProof.math
 public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.sync.atomic
@@ -25,6 +26,165 @@ namespace Perennial
 open Iris Iris.BI
 noncomputable section
 namespace github_com.prometheus.client_golang.prometheus
+
+namespace counter
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.prometheus.client_golang.prometheus.Assumptions]
+
+noncomputable instance counter_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.prometheus.client_golang.prometheus.counter where
+  typedPointstoDef l v dq := iprop(
+    "valBits" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"valBits" l) v.valBits' dq ∗
+    "valInt" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"valInt" l) v.valInt' dq ∗
+    "selfCollector" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"selfCollector" l) v.selfCollector' dq ∗
+    "desc" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"desc" l) v.desc' dq ∗
+    "createdTs" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"createdTs" l) v.createdTs' dq ∗
+    "labelPairs" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"labelPairs" l) v.labelPairs' dq ∗
+    "exemplar" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"exemplar" l) v.exemplar' dq ∗
+    "now" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"now" l) v.now' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance counter_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.prometheus.client_golang.prometheus.counter github_com.prometheus.client_golang.prometheus.counter.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance counter_access_load_valBits (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"valBits" l) v.valBits' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"valBits" l) v.valBits' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_store_valBits (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (valBits' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"valBits" l) v.valBits' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"valBits" l) valBits' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with valBits' := valBits' } : github_com.prometheus.client_golang.prometheus.counter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_load_valInt (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"valInt" l) v.valInt' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"valInt" l) v.valInt' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_store_valInt (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (valInt' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"valInt" l) v.valInt' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"valInt" l) valInt' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with valInt' := valInt' } : github_com.prometheus.client_golang.prometheus.counter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_load_selfCollector (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"selfCollector" l) v.selfCollector' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"selfCollector" l) v.selfCollector' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_store_selfCollector (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (selfCollector' : github_com.prometheus.client_golang.prometheus.selfCollector) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"selfCollector" l) v.selfCollector' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"selfCollector" l) selfCollector' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with selfCollector' := selfCollector' } : github_com.prometheus.client_golang.prometheus.counter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_load_desc (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"desc" l) v.desc' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"desc" l) v.desc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_store_desc (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (desc' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"desc" l) v.desc' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"desc" l) desc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with desc' := desc' } : github_com.prometheus.client_golang.prometheus.counter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_load_createdTs (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"createdTs" l) v.createdTs' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"createdTs" l) v.createdTs' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_store_createdTs (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (createdTs' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"createdTs" l) v.createdTs' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"createdTs" l) createdTs' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with createdTs' := createdTs' } : github_com.prometheus.client_golang.prometheus.counter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_load_labelPairs (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"labelPairs" l) v.labelPairs' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"labelPairs" l) v.labelPairs' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_store_labelPairs (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (labelPairs' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"labelPairs" l) v.labelPairs' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"labelPairs" l) labelPairs' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with labelPairs' := labelPairs' } : github_com.prometheus.client_golang.prometheus.counter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_load_exemplar (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"exemplar" l) v.exemplar' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"exemplar" l) v.exemplar' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_store_exemplar (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (exemplar' : _root_.Perennial.sync.atomic.Value) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"exemplar" l) v.exemplar' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"exemplar" l) exemplar' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with exemplar' := exemplar' } : github_com.prometheus.client_golang.prometheus.counter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_load_now (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"now" l) v.now' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"now" l) v.now' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance counter_access_store_now (l : Loc) (v : github_com.prometheus.client_golang.prometheus.counter) (now' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"now" l) v.now' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.counter go!"now" l) now' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with now' := now' } : github_com.prometheus.client_golang.prometheus.counter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end counter
 
 namespace gauge
 section def_
@@ -701,6 +861,148 @@ noncomputable instance SummaryVecOpts_access_store_VariableLabels (l : Loc) (v :
 
 end def_
 end SummaryVecOpts
+
+namespace noObjectivesSummary
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.prometheus.client_golang.prometheus.Assumptions]
+
+noncomputable instance noObjectivesSummary_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.prometheus.client_golang.prometheus.noObjectivesSummary where
+  typedPointstoDef l v dq := iprop(
+    "countAndHotIdx" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"countAndHotIdx" l) v.countAndHotIdx' dq ∗
+    "selfCollector" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"selfCollector" l) v.selfCollector' dq ∗
+    "desc" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"desc" l) v.desc' dq ∗
+    "writeMtx" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"writeMtx" l) v.writeMtx' dq ∗
+    "counts" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"counts" l) v.counts' dq ∗
+    "labelPairs" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"labelPairs" l) v.labelPairs' dq ∗
+    "createdTs" ∷ typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"createdTs" l) v.createdTs' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance noObjectivesSummary_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.prometheus.client_golang.prometheus.noObjectivesSummary github_com.prometheus.client_golang.prometheus.noObjectivesSummary.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance noObjectivesSummary_access_load_countAndHotIdx (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"countAndHotIdx" l) v.countAndHotIdx' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"countAndHotIdx" l) v.countAndHotIdx' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance noObjectivesSummary_access_store_countAndHotIdx (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (countAndHotIdx' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"countAndHotIdx" l) v.countAndHotIdx' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"countAndHotIdx" l) countAndHotIdx' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with countAndHotIdx' := countAndHotIdx' } : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance noObjectivesSummary_access_load_selfCollector (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"selfCollector" l) v.selfCollector' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"selfCollector" l) v.selfCollector' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance noObjectivesSummary_access_store_selfCollector (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (selfCollector' : github_com.prometheus.client_golang.prometheus.selfCollector) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"selfCollector" l) v.selfCollector' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"selfCollector" l) selfCollector' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with selfCollector' := selfCollector' } : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance noObjectivesSummary_access_load_desc (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"desc" l) v.desc' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"desc" l) v.desc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance noObjectivesSummary_access_store_desc (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (desc' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"desc" l) v.desc' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"desc" l) desc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with desc' := desc' } : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance noObjectivesSummary_access_load_writeMtx (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"writeMtx" l) v.writeMtx' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"writeMtx" l) v.writeMtx' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance noObjectivesSummary_access_store_writeMtx (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (writeMtx' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"writeMtx" l) v.writeMtx' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"writeMtx" l) writeMtx' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with writeMtx' := writeMtx' } : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance noObjectivesSummary_access_load_counts (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"counts" l) v.counts' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"counts" l) v.counts' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance noObjectivesSummary_access_store_counts (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (counts' : (GoArray Loc 2)) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"counts" l) v.counts' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"counts" l) counts' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with counts' := counts' } : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance noObjectivesSummary_access_load_labelPairs (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"labelPairs" l) v.labelPairs' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"labelPairs" l) v.labelPairs' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance noObjectivesSummary_access_store_labelPairs (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (labelPairs' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"labelPairs" l) v.labelPairs' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"labelPairs" l) labelPairs' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with labelPairs' := labelPairs' } : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance noObjectivesSummary_access_load_createdTs (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"createdTs" l) v.createdTs' dq)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"createdTs" l) v.createdTs' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance noObjectivesSummary_access_store_createdTs (l : Loc) (v : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (createdTs' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"createdTs" l) v.createdTs' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.prometheus.client_golang.prometheus.noObjectivesSummary go!"createdTs" l) createdTs' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with createdTs' := createdTs' } : github_com.prometheus.client_golang.prometheus.noObjectivesSummary) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end noObjectivesSummary
 
 namespace valueFunc
 section def_

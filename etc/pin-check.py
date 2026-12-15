@@ -16,6 +16,10 @@ statement depends on, and calls a dependency
   flaw one level up (coordinator-E, #94 7740193200), listed apart;
 - `dyn`: a method called through an interface (or a receiver type the axiom quantifies over): no
   table entry of a fixed type; listed apart, by method name;
+  (TODO, coordinator-E #94 7745505443: a statement that pins the receiver's type, `⌜c.ty = ptr T⌝` or a
+  rep fixing it, should discharge `methods c.ty m` under that `c` as `methods (ptr T) m`, so that the
+  `dyn` rows of the restated prometheus axioms (`dyn prometheus.X.implOk .M`) can clear once the `dyn`
+  design lands)
 - `trunc`: the walk ran out of fuel (`--fuel`), so the axiom's list may be incomplete.
 
 A dependency named only negatively in the conclusion (a precondition, typically a package fact inside

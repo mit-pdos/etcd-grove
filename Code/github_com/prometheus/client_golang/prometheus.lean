@@ -6,6 +6,7 @@ public import Perennial.Code.math
 public import Perennial.Code.sync.atomic
 public import Perennial.Code.time
 public import Code.github_com.prometheus.client_model.go
+public import Code.google_golang_org.protobuf.types.known.timestamppb
 public import Perennial.Code.fmt
 public import Perennial.Code.sync
 public import Perennial.Golang.Defn
@@ -468,21 +469,13 @@ noncomputable def wrappingMetric.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] wrappingMetric.ty
 
-opaque counter.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque memStatsMetrics.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque goCollector.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque rmMetricDesc.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
-opaque constHistogram.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
 opaque summary.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque noObjectivesSummary.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque constSummary.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque offset64 [GooseExts] [GoGlobalContext] : val
 
@@ -918,6 +911,106 @@ noncomputable def WrapCollectorWithPrefix [GooseExts] [GoGlobalContext] : GoStri
 noncomputable def wrapDesc [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/prometheus/client_golang/prometheus.wrapDesc"
 
+/-- Describe implements Collector.
+
+    go: collector.go:113:25 -/
+noncomputable def selfCollector.Describe.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "ch"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType selfCollector.ty)))) (Var "c"))
+  (Let "ch" (App (Val (GoInstruction (GoAlloc (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))))) (Var "ch"))
+  (App (Val doExecute)
+  (Let "$chan" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))))) (Var "ch"))
+  (Let "$v" (App (App (Val (GoInstruction (MethodResolve Metric.ty go!"Desc"))) (App (Val (GoInstruction (GoLoad Metric.ty))) (App (Val (GoInstruction (StructFieldRef selfCollector.ty go!"self"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType selfCollector.ty)))) (Var "c"))))) (Val #()))
+  (App (App (Val (chan.send (go.GoType.PointerType Desc.ty))) (Var "$chan")) (Var "$v"))))))))
+  (Val #()))))
+
+/-- go: counter.go:123:19 -/
+noncomputable def counter.Desc.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Desc.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Desc.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType counter.ty)))) (Var "c"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Desc.ty)))) (App (Val (GoInstruction (StructFieldRef counter.ty go!"desc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Desc.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Desc.ty)))) (Var "$res0"))))))
+
+/-- go: counter.go:127:19 -/
+noncomputable def counter.Add.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam "v"
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType counter.ty)))) (Var "c"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "v"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.float64 go.uint64))) (App (Val (GoInstruction (GoLoad go.float64))) (Var "v")))
+  (Let "ival" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (Val #true))) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (StructFieldRef counter.ty go!"valBits"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.LoadUint64 []))) (Val #())) (Var "$a0")))
+  (Let "oldBits" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.float64))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "oldBits"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.Float64frombits []))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.Float64bits []))) (Val #())) (Var "$a0")))
+  (Let "newBits" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (Let "$a0" (App (Val (GoInstruction (StructFieldRef counter.ty go!"valBits"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "oldBits"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "newBits"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.CompareAndSwapUint64 []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "newBits") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "oldBits") (Var "$r0")))))))))
+  (Lam BAnon
+  (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.float64))) (Pair (App (Val (GoInstruction (Convert go.uint64 go.float64))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "ival"))) (App (Val (GoInstruction (GoLoad go.float64))) (Var "v")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef counter.ty go!"valInt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "ival"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.AddUint64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "ival") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (Var "v")) (Val #(W64 0)))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.error (go.GoType.InterfaceType [])))) (Let "$a0" (Val #(go!"counter cannot decrease in value"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Val #()))))
+
+/-- go: counter.go:152:19 -/
+noncomputable def counter.Inc.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "c"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType counter.ty)))) (Var "c"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef counter.ty go!"valInt"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType counter.ty)))) (Var "c")))
+  (Let "$a1" (Val #(W64 1))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.AddUint64 []))) (Val #())) (Var "$a0")) (Var "$a1")))))))
+  (Val #()))))
+
 /-- NewInvalidDesc returns an invalid descriptor, i.e. a descriptor with the
     provided error set. If a collector returning such a descriptor is registered,
     registration will fail with the provided error. NewInvalidDesc can be used by
@@ -958,6 +1051,21 @@ noncomputable def Desc.Err.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- go: gauge.go:103:17 -/
+noncomputable def gauge.Desc.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "g"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Desc.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Desc.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "g" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType gauge.ty)))) (Var "g"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Desc.ty)))) (App (Val (GoInstruction (StructFieldRef gauge.ty go!"desc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType gauge.ty)))) (Var "g"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Desc.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Desc.ty)))) (Var "$res0"))))))
 
 /-- go: gauge.go:107:17 -/
 noncomputable def gauge.Set.impl [GooseExts] [GoGlobalContext] : val :=
@@ -1108,6 +1216,21 @@ noncomputable def ExponentialBuckets.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.float64)))) (Var "$res0")))))))
+
+/-- go: histogram.go:766:21 -/
+noncomputable def histogram.Desc.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "h"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Desc.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Desc.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType histogram.ty)))) (Var "h"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Desc.ty)))) (App (Val (GoInstruction (StructFieldRef histogram.ty go!"desc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histogram.ty)))) (Var "h"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Desc.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Desc.ty)))) (Var "$res0"))))))
 
 /-- NewRegistry creates a new vanilla Registry without any Collectors
     pre-registered.
@@ -1514,6 +1637,51 @@ noncomputable def Registry.MustRegister.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore Collector.ty))) (Pair (Var "c") (Var "$value")))))))))))))
   (Val #()))))
 
+/-- go: value.go:90:21 -/
+noncomputable def valueFunc.Desc.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "v"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Desc.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Desc.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType valueFunc.ty)))) (Var "v"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Desc.ty)))) (App (Val (GoInstruction (StructFieldRef valueFunc.ty go!"desc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType valueFunc.ty)))) (Var "v"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Desc.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Desc.ty)))) (Var "$res0"))))))
+
+/-- Describe implements Collector.
+
+    go: vec.go:124:21 -/
+noncomputable def MetricVec.Describe.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "ch"
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType MetricVec.ty)))) (Var "m"))
+  (Let "ch" (App (Val (GoInstruction (GoAlloc (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))))) (Var "ch"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))))) (Var "ch"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType metricMap.ty) go!"Describe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricMap.ty)))) (App (Val (GoInstruction (StructFieldRef MetricVec.ty go!"metricMap"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MetricVec.ty)))) (Var "m"))))) (Var "$a0")))))))
+  (Val #()))))
+
+/-- Describe implements Collector. It will send exactly one Desc to the provided
+    channel.
+
+    go: vec.go:328:21 -/
+noncomputable def metricMap.Describe.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "ch"
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType metricMap.ty)))) (Var "m"))
+  (Let "ch" (App (Val (GoInstruction (GoAlloc (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))))) (Var "ch"))
+  (App (Val doExecute)
+  (Let "$chan" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))))) (Var "ch"))
+  (Let "$v" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Desc.ty)))) (App (Val (GoInstruction (StructFieldRef metricMap.ty go!"desc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType metricMap.ty)))) (Var "m"))))
+  (App (App (Val (chan.send (go.GoType.PointerType Desc.ty))) (Var "$chan")) (Var "$v"))))))))
+  (Val #()))))
+
 /-- The package variables goose does not translate (the `skip` entries of the package's
 goose config): no Lean name, allocation or initialization step, so no translated code names
 them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
@@ -1579,12 +1747,13 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"github.com/prometheus/client_golang/prometheus.V2", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var V2 = v2{}"⟩]
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.prometheus.client_golang.prometheus where
-  pkgImportedPkgs := [pkg_id.errors, pkg_id.math, pkg_id.sync.atomic, pkg_id.time, pkg_id.github_com.prometheus.client_model.go, pkg_id.fmt, pkg_id.sync]
+  pkgImportedPkgs := [pkg_id.errors, pkg_id.math, pkg_id.sync.atomic, pkg_id.time, pkg_id.github_com.prometheus.client_model.go, pkg_id.google_golang_org.protobuf.types.known.timestamppb, pkg_id.fmt, pkg_id.sync]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.prometheus.client_golang.prometheus)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1619,6 +1788,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.time.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.prometheus.client_model.go.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.google_golang_org.protobuf.types.known.timestamppb.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.fmt.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -1685,6 +1856,7 @@ class selfCollector.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_self : ∀ (x : selfCollector) (y : Metric), go.IsGoStepPureDetTagged under (StructFieldSet selfCollector.underlying go!"self") (PairV #x #y) (Val #(({ x with self' := y } : selfCollector)))
   method_set : go.MethodSetIs selfCollector.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType selfCollector.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"github.com/prometheus/client_golang/prometheus.init", (some (go.signature.Signature [Metric.ty] false [])))]
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType selfCollector.ty) go!"Describe" selfCollector.Describe.impl
 
 attribute [instance] selfCollector.TypeAssumptions.type_repr
   selfCollector.TypeAssumptions.underlying
@@ -1692,6 +1864,7 @@ attribute [instance] selfCollector.TypeAssumptions.type_repr
   selfCollector.TypeAssumptions.set_self
   selfCollector.TypeAssumptions.method_set
   selfCollector.TypeAssumptions.ptr_method_set
+  selfCollector.TypeAssumptions.ptr_Describe_unfold
 
 abbrev collectorMetric [GooseExts] : Type := GoInterface
 
@@ -1903,24 +2076,91 @@ attribute [instance] CounterVecOpts.TypeAssumptions.type_repr
   CounterVecOpts.TypeAssumptions.method_set
   CounterVecOpts.TypeAssumptions.ptr_method_set
 
-opaque counter.nonempty_type : NonemptyType.{0}
-def counter : Type := counter.nonempty_type.type
-instance counter.nonempty : Nonempty counter := counter.nonempty_type.property
-opaque counter.zero_val : ZeroVal counter := ⟨Classical.ofNonempty⟩
-attribute [instance] counter.zero_val
+structure counter [GooseExts] where
+  mk ::
+  valBits' : w64
+  valInt' : w64
+  selfCollector' : selfCollector
+  desc' : Loc
+  createdTs' : Loc
+  labelPairs' : GoSlice
+  exemplar' : _root_.Perennial.sync.atomic.Value
+  now' : GoFunc
+
+noncomputable instance counter.zero_val [GooseExts] : ZeroVal counter :=
+  ⟨counter.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def counter.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"valBits" go.uint64),
+(go.field_decl.FieldDecl go!"valInt" go.uint64),
+(go.field_decl.EmbeddedField go!"selfCollector" selfCollector.ty),
+(go.field_decl.FieldDecl go!"desc" (go.GoType.PointerType Desc.ty)),
+(go.field_decl.FieldDecl go!"createdTs" (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.types.known.timestamppb.Timestamp.ty)),
+(go.field_decl.FieldDecl go!"labelPairs" (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.LabelPair.ty))),
+(go.field_decl.FieldDecl go!"exemplar" _root_.Perennial.sync.atomic.Value.ty),
+(go.field_decl.FieldDecl go!"now" (go.GoType.FunctionType (go.signature.Signature [] false [_root_.Perennial.time.Time.ty])))]
+
+@[irreducible] noncomputable def counter.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  counter.fieldsUnsealed
+
+noncomputable instance equals_unfold_counter [GooseExts] [GoGlobalContext] :
+    EqualsUnfold counter.fields counter.fieldsUnsealed :=
+  ⟨by unfold counter.fields; rfl⟩
+
+@[reducible] noncomputable def counter.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType counter.fields)
 
 class counter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying counter.underlying counter
   underlying : go.UnderlyingDirectedEq counter.ty counter.underlying
-  isUnderlying : go.IsUnderlying counter.underlying counter.underlying
+  get_valBits : ∀ (x : counter), go.IsGoStepPureDetTagged under (StructFieldGet counter.underlying go!"valBits") #x (Val #(x.valBits'))
+  set_valBits : ∀ (x : counter) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet counter.underlying go!"valBits") (PairV #x #y) (Val #(({ x with valBits' := y } : counter)))
+  get_valInt : ∀ (x : counter), go.IsGoStepPureDetTagged under (StructFieldGet counter.underlying go!"valInt") #x (Val #(x.valInt'))
+  set_valInt : ∀ (x : counter) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet counter.underlying go!"valInt") (PairV #x #y) (Val #(({ x with valInt' := y } : counter)))
+  get_selfCollector : ∀ (x : counter), go.IsGoStepPureDetTagged under (StructFieldGet counter.underlying go!"selfCollector") #x (Val #(x.selfCollector'))
+  set_selfCollector : ∀ (x : counter) (y : selfCollector), go.IsGoStepPureDetTagged under (StructFieldSet counter.underlying go!"selfCollector") (PairV #x #y) (Val #(({ x with selfCollector' := y } : counter)))
+  get_desc : ∀ (x : counter), go.IsGoStepPureDetTagged under (StructFieldGet counter.underlying go!"desc") #x (Val #(x.desc'))
+  set_desc : ∀ (x : counter) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet counter.underlying go!"desc") (PairV #x #y) (Val #(({ x with desc' := y } : counter)))
+  get_createdTs : ∀ (x : counter), go.IsGoStepPureDetTagged under (StructFieldGet counter.underlying go!"createdTs") #x (Val #(x.createdTs'))
+  set_createdTs : ∀ (x : counter) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet counter.underlying go!"createdTs") (PairV #x #y) (Val #(({ x with createdTs' := y } : counter)))
+  get_labelPairs : ∀ (x : counter), go.IsGoStepPureDetTagged under (StructFieldGet counter.underlying go!"labelPairs") #x (Val #(x.labelPairs'))
+  set_labelPairs : ∀ (x : counter) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet counter.underlying go!"labelPairs") (PairV #x #y) (Val #(({ x with labelPairs' := y } : counter)))
+  get_exemplar : ∀ (x : counter), go.IsGoStepPureDetTagged under (StructFieldGet counter.underlying go!"exemplar") #x (Val #(x.exemplar'))
+  set_exemplar : ∀ (x : counter) (y : _root_.Perennial.sync.atomic.Value), go.IsGoStepPureDetTagged under (StructFieldSet counter.underlying go!"exemplar") (PairV #x #y) (Val #(({ x with exemplar' := y } : counter)))
+  get_now : ∀ (x : counter), go.IsGoStepPureDetTagged under (StructFieldGet counter.underlying go!"now") #x (Val #(x.now'))
+  set_now : ∀ (x : counter) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet counter.underlying go!"now") (PairV #x #y) (Val #(({ x with now' := y } : counter)))
   method_set : go.MethodSetIs counter.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType counter.ty) [(go!"Add", (some (go.signature.Signature [go.float64] false []))), (go!"AddWithExemplar", (some (go.signature.Signature [go.float64, Labels.ty] false []))), (go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Desc", (some (go.signature.Signature [] false [(go.GoType.PointerType Desc.ty)]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"Inc", (some (go.signature.Signature [] false []))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Metric.ty)] false [go.error]))), (go!"github.com/prometheus/client_golang/prometheus.get", (some (go.signature.Signature [] false [go.float64]))), (go!"github.com/prometheus/client_golang/prometheus.init", (some (go.signature.Signature [Metric.ty] false []))), (go!"github.com/prometheus/client_golang/prometheus.updateExemplar", (some (go.signature.Signature [go.float64, Labels.ty] false [])))]
+  ptr_Add_unfold : MethodUnfold (go.GoType.PointerType counter.ty) go!"Add" counter.Add.impl
+  ptr_Desc_unfold : MethodUnfold (go.GoType.PointerType counter.ty) go!"Desc" counter.Desc.impl
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType counter.ty) go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType selfCollector.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldRef counter.ty go!"selfCollector"))) (Var "$r"))))
+  ptr_Inc_unfold : MethodUnfold (go.GoType.PointerType counter.ty) go!"Inc" counter.Inc.impl
 
 attribute [instance] counter.TypeAssumptions.type_repr
   counter.TypeAssumptions.underlying
-  counter.TypeAssumptions.isUnderlying
+  counter.TypeAssumptions.get_valBits
+  counter.TypeAssumptions.set_valBits
+  counter.TypeAssumptions.get_valInt
+  counter.TypeAssumptions.set_valInt
+  counter.TypeAssumptions.get_selfCollector
+  counter.TypeAssumptions.set_selfCollector
+  counter.TypeAssumptions.get_desc
+  counter.TypeAssumptions.set_desc
+  counter.TypeAssumptions.get_createdTs
+  counter.TypeAssumptions.set_createdTs
+  counter.TypeAssumptions.get_labelPairs
+  counter.TypeAssumptions.set_labelPairs
+  counter.TypeAssumptions.get_exemplar
+  counter.TypeAssumptions.set_exemplar
+  counter.TypeAssumptions.get_now
+  counter.TypeAssumptions.set_now
   counter.TypeAssumptions.method_set
   counter.TypeAssumptions.ptr_method_set
+  counter.TypeAssumptions.ptr_Add_unfold
+  counter.TypeAssumptions.ptr_Desc_unfold
+  counter.TypeAssumptions.ptr_Describe_unfold
+  counter.TypeAssumptions.ptr_Inc_unfold
 
 structure CounterVec [GooseExts] where
   mk ::
@@ -1949,6 +2189,11 @@ class CounterVec.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   set_MetricVec : ∀ (x : CounterVec) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet CounterVec.underlying go!"MetricVec") (PairV #x #y) (Val #(({ x with MetricVec' := y } : CounterVec)))
   method_set : go.MethodSetIs CounterVec.ty [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Delete", (some (go.signature.Signature [Labels.ty] false [go.bool]))), (go!"DeleteLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [go.bool]))), (go!"DeletePartialMatch", (some (go.signature.Signature [Labels.ty] false [go.int]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByLabels", (some (go.signature.Signature [Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.int]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [go.uint64, go.error]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabels", (some (go.signature.Signature [Labels.ty] false [go.uint64, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType CounterVec.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"CurryWith", (some (go.signature.Signature [Labels.ty] false [(go.GoType.PointerType CounterVec.ty), go.error]))), (go!"Delete", (some (go.signature.Signature [Labels.ty] false [go.bool]))), (go!"DeleteLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [go.bool]))), (go!"DeletePartialMatch", (some (go.signature.Signature [Labels.ty] false [go.int]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"GetMetricWith", (some (go.signature.Signature [Labels.ty] false [Counter.ty, go.error]))), (go!"GetMetricWithLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [Counter.ty, go.error]))), (go!"MustCurryWith", (some (go.signature.Signature [Labels.ty] false [(go.GoType.PointerType CounterVec.ty)]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"With", (some (go.signature.Signature [Labels.ty] false [Counter.ty]))), (go!"WithLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [Counter.ty]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByLabels", (some (go.signature.Signature [Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.int]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [go.uint64, go.error]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabels", (some (go.signature.Signature [Labels.ty] false [go.uint64, go.error])))]
+  Describe_unfold : MethodUnfold CounterVec.ty go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MetricVec.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldGet CounterVec.ty go!"MetricVec"))) (Var "$r"))))
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType CounterVec.ty) go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MetricVec.ty) go!"Describe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MetricVec.ty)))) (App (Val (GoInstruction (StructFieldRef CounterVec.ty go!"MetricVec"))) (Var "$r")))))
+  ptr_WithLabelValues_unfold : MethodUnfold (go.GoType.PointerType CounterVec.ty) go!"WithLabelValues" CounterVec.WithLabelValues.impl
 
 attribute [instance] CounterVec.TypeAssumptions.type_repr
   CounterVec.TypeAssumptions.underlying
@@ -1956,6 +2201,9 @@ attribute [instance] CounterVec.TypeAssumptions.type_repr
   CounterVec.TypeAssumptions.set_MetricVec
   CounterVec.TypeAssumptions.method_set
   CounterVec.TypeAssumptions.ptr_method_set
+  CounterVec.TypeAssumptions.Describe_unfold
+  CounterVec.TypeAssumptions.ptr_Describe_unfold
+  CounterVec.TypeAssumptions.ptr_WithLabelValues_unfold
 
 abbrev CounterFunc [GooseExts] : Type := GoInterface
 
@@ -2209,6 +2457,9 @@ class gauge.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType gauge.ty) [(go!"Add", (some (go.signature.Signature [go.float64] false []))), (go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Dec", (some (go.signature.Signature [] false []))), (go!"Desc", (some (go.signature.Signature [] false [(go.GoType.PointerType Desc.ty)]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"Inc", (some (go.signature.Signature [] false []))), (go!"Set", (some (go.signature.Signature [go.float64] false []))), (go!"SetToCurrentTime", (some (go.signature.Signature [] false []))), (go!"Sub", (some (go.signature.Signature [go.float64] false []))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Metric.ty)] false [go.error]))), (go!"github.com/prometheus/client_golang/prometheus.init", (some (go.signature.Signature [Metric.ty] false [])))]
   ptr_Add_unfold : MethodUnfold (go.GoType.PointerType gauge.ty) go!"Add" gauge.Add.impl
   ptr_Dec_unfold : MethodUnfold (go.GoType.PointerType gauge.ty) go!"Dec" gauge.Dec.impl
+  ptr_Desc_unfold : MethodUnfold (go.GoType.PointerType gauge.ty) go!"Desc" gauge.Desc.impl
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType gauge.ty) go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType selfCollector.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldRef gauge.ty go!"selfCollector"))) (Var "$r"))))
   ptr_Inc_unfold : MethodUnfold (go.GoType.PointerType gauge.ty) go!"Inc" gauge.Inc.impl
   ptr_Set_unfold : MethodUnfold (go.GoType.PointerType gauge.ty) go!"Set" gauge.Set.impl
   ptr_Sub_unfold : MethodUnfold (go.GoType.PointerType gauge.ty) go!"Sub" gauge.Sub.impl
@@ -2227,6 +2478,8 @@ attribute [instance] gauge.TypeAssumptions.type_repr
   gauge.TypeAssumptions.ptr_method_set
   gauge.TypeAssumptions.ptr_Add_unfold
   gauge.TypeAssumptions.ptr_Dec_unfold
+  gauge.TypeAssumptions.ptr_Desc_unfold
+  gauge.TypeAssumptions.ptr_Describe_unfold
   gauge.TypeAssumptions.ptr_Inc_unfold
   gauge.TypeAssumptions.ptr_Set_unfold
   gauge.TypeAssumptions.ptr_Sub_unfold
@@ -2258,6 +2511,12 @@ class GaugeVec.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   set_MetricVec : ∀ (x : GaugeVec) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet GaugeVec.underlying go!"MetricVec") (PairV #x #y) (Val #(({ x with MetricVec' := y } : GaugeVec)))
   method_set : go.MethodSetIs GaugeVec.ty [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Delete", (some (go.signature.Signature [Labels.ty] false [go.bool]))), (go!"DeleteLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [go.bool]))), (go!"DeletePartialMatch", (some (go.signature.Signature [Labels.ty] false [go.int]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByLabels", (some (go.signature.Signature [Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.int]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [go.uint64, go.error]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabels", (some (go.signature.Signature [Labels.ty] false [go.uint64, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType GaugeVec.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"CurryWith", (some (go.signature.Signature [Labels.ty] false [(go.GoType.PointerType GaugeVec.ty), go.error]))), (go!"Delete", (some (go.signature.Signature [Labels.ty] false [go.bool]))), (go!"DeleteLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [go.bool]))), (go!"DeletePartialMatch", (some (go.signature.Signature [Labels.ty] false [go.int]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"GetMetricWith", (some (go.signature.Signature [Labels.ty] false [Gauge.ty, go.error]))), (go!"GetMetricWithLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [Gauge.ty, go.error]))), (go!"MustCurryWith", (some (go.signature.Signature [Labels.ty] false [(go.GoType.PointerType GaugeVec.ty)]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"With", (some (go.signature.Signature [Labels.ty] false [Gauge.ty]))), (go!"WithLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [Gauge.ty]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByLabels", (some (go.signature.Signature [Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.int]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [go.uint64, go.error]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabels", (some (go.signature.Signature [Labels.ty] false [go.uint64, go.error])))]
+  Describe_unfold : MethodUnfold GaugeVec.ty go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MetricVec.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldGet GaugeVec.ty go!"MetricVec"))) (Var "$r"))))
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType GaugeVec.ty) go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MetricVec.ty) go!"Describe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MetricVec.ty)))) (App (Val (GoInstruction (StructFieldRef GaugeVec.ty go!"MetricVec"))) (Var "$r")))))
+  ptr_With_unfold : MethodUnfold (go.GoType.PointerType GaugeVec.ty) go!"With" GaugeVec.With.impl
+  ptr_WithLabelValues_unfold : MethodUnfold (go.GoType.PointerType GaugeVec.ty) go!"WithLabelValues" GaugeVec.WithLabelValues.impl
 
 attribute [instance] GaugeVec.TypeAssumptions.type_repr
   GaugeVec.TypeAssumptions.underlying
@@ -2265,6 +2524,10 @@ attribute [instance] GaugeVec.TypeAssumptions.type_repr
   GaugeVec.TypeAssumptions.set_MetricVec
   GaugeVec.TypeAssumptions.method_set
   GaugeVec.TypeAssumptions.ptr_method_set
+  GaugeVec.TypeAssumptions.Describe_unfold
+  GaugeVec.TypeAssumptions.ptr_Describe_unfold
+  GaugeVec.TypeAssumptions.ptr_With_unfold
+  GaugeVec.TypeAssumptions.ptr_WithLabelValues_unfold
 
 abbrev GaugeFunc [GooseExts] : Type := GoInterface
 
@@ -2447,6 +2710,8 @@ class batchHistogram.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
   set_sum : ∀ (x : batchHistogram) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet batchHistogram.underlying go!"sum") (PairV #x #y) (Val #(({ x with sum' := y } : batchHistogram)))
   method_set : go.MethodSetIs batchHistogram.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType batchHistogram.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Desc", (some (go.signature.Signature [] false [(go.GoType.PointerType Desc.ty)]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Metric.ty)] false [go.error]))), (go!"github.com/prometheus/client_golang/prometheus.init", (some (go.signature.Signature [Metric.ty] false []))), (go!"github.com/prometheus/client_golang/prometheus.update", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"runtime/metrics.Float64Histogram" [])), go.float64] false [])))]
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType batchHistogram.ty) go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType selfCollector.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldRef batchHistogram.ty go!"selfCollector"))) (Var "$r"))))
 
 attribute [instance] batchHistogram.TypeAssumptions.type_repr
   batchHistogram.TypeAssumptions.underlying
@@ -2466,6 +2731,7 @@ attribute [instance] batchHistogram.TypeAssumptions.type_repr
   batchHistogram.TypeAssumptions.set_sum
   batchHistogram.TypeAssumptions.method_set
   batchHistogram.TypeAssumptions.ptr_method_set
+  batchHistogram.TypeAssumptions.ptr_Describe_unfold
 
 abbrev Histogram [GooseExts] : Type := GoInterface
 
@@ -2872,6 +3138,10 @@ class histogram.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   set_afterFunc : ∀ (x : histogram) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet histogram.underlying go!"afterFunc") (PairV #x #y) (Val #(({ x with afterFunc' := y } : histogram)))
   method_set : go.MethodSetIs histogram.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType histogram.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Desc", (some (go.signature.Signature [] false [(go.GoType.PointerType Desc.ty)]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"Observe", (some (go.signature.Signature [go.float64] false []))), (go!"ObserveWithExemplar", (some (go.signature.Signature [go.float64, Labels.ty] false []))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Metric.ty)] false [go.error]))), (go!"github.com/prometheus/client_golang/prometheus.doubleBucketWidth", (some (go.signature.Signature [(go.GoType.PointerType histogramCounts.ty), (go.GoType.PointerType histogramCounts.ty)] false []))), (go!"github.com/prometheus/client_golang/prometheus.findBucket", (some (go.signature.Signature [go.float64] false [go.int]))), (go!"github.com/prometheus/client_golang/prometheus.init", (some (go.signature.Signature [Metric.ty] false []))), (go!"github.com/prometheus/client_golang/prometheus.limitBuckets", (some (go.signature.Signature [(go.GoType.PointerType histogramCounts.ty), go.float64, go.int] false []))), (go!"github.com/prometheus/client_golang/prometheus.maybeReset", (some (go.signature.Signature [(go.GoType.PointerType histogramCounts.ty), (go.GoType.PointerType histogramCounts.ty), go.uint64, go.float64, go.int] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.maybeWidenZeroBucket", (some (go.signature.Signature [(go.GoType.PointerType histogramCounts.ty), (go.GoType.PointerType histogramCounts.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.observe", (some (go.signature.Signature [go.float64, go.int] false []))), (go!"github.com/prometheus/client_golang/prometheus.reset", (some (go.signature.Signature [] false []))), (go!"github.com/prometheus/client_golang/prometheus.resetCounts", (some (go.signature.Signature [(go.GoType.PointerType histogramCounts.ty)] false []))), (go!"github.com/prometheus/client_golang/prometheus.updateExemplar", (some (go.signature.Signature [go.float64, go.int, Labels.ty] false [])))]
+  ptr_Desc_unfold : MethodUnfold (go.GoType.PointerType histogram.ty) go!"Desc" histogram.Desc.impl
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType histogram.ty) go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType selfCollector.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldRef histogram.ty go!"selfCollector"))) (Var "$r"))))
+  ptr_Observe_unfold : MethodUnfold (go.GoType.PointerType histogram.ty) go!"Observe" histogram.Observe.impl
 
 attribute [instance] histogram.TypeAssumptions.type_repr
   histogram.TypeAssumptions.underlying
@@ -2913,6 +3183,9 @@ attribute [instance] histogram.TypeAssumptions.type_repr
   histogram.TypeAssumptions.set_afterFunc
   histogram.TypeAssumptions.method_set
   histogram.TypeAssumptions.ptr_method_set
+  histogram.TypeAssumptions.ptr_Desc_unfold
+  histogram.TypeAssumptions.ptr_Describe_unfold
+  histogram.TypeAssumptions.ptr_Observe_unfold
 
 structure HistogramVec [GooseExts] where
   mk ::
@@ -2941,6 +3214,11 @@ class HistogramVec.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   set_MetricVec : ∀ (x : HistogramVec) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet HistogramVec.underlying go!"MetricVec") (PairV #x #y) (Val #(({ x with MetricVec' := y } : HistogramVec)))
   method_set : go.MethodSetIs HistogramVec.ty [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Delete", (some (go.signature.Signature [Labels.ty] false [go.bool]))), (go!"DeleteLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [go.bool]))), (go!"DeletePartialMatch", (some (go.signature.Signature [Labels.ty] false [go.int]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByLabels", (some (go.signature.Signature [Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.int]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [go.uint64, go.error]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabels", (some (go.signature.Signature [Labels.ty] false [go.uint64, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType HistogramVec.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"CurryWith", (some (go.signature.Signature [Labels.ty] false [ObserverVec.ty, go.error]))), (go!"Delete", (some (go.signature.Signature [Labels.ty] false [go.bool]))), (go!"DeleteLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [go.bool]))), (go!"DeletePartialMatch", (some (go.signature.Signature [Labels.ty] false [go.int]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"GetMetricWith", (some (go.signature.Signature [Labels.ty] false [Observer.ty, go.error]))), (go!"GetMetricWithLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [Observer.ty, go.error]))), (go!"MustCurryWith", (some (go.signature.Signature [Labels.ty] false [ObserverVec.ty]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"With", (some (go.signature.Signature [Labels.ty] false [Observer.ty]))), (go!"WithLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [Observer.ty]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByLabels", (some (go.signature.Signature [Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.int]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [go.uint64, go.error]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabels", (some (go.signature.Signature [Labels.ty] false [go.uint64, go.error])))]
+  Describe_unfold : MethodUnfold HistogramVec.ty go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MetricVec.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldGet HistogramVec.ty go!"MetricVec"))) (Var "$r"))))
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType HistogramVec.ty) go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MetricVec.ty) go!"Describe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MetricVec.ty)))) (App (Val (GoInstruction (StructFieldRef HistogramVec.ty go!"MetricVec"))) (Var "$r")))))
+  ptr_WithLabelValues_unfold : MethodUnfold (go.GoType.PointerType HistogramVec.ty) go!"WithLabelValues" HistogramVec.WithLabelValues.impl
 
 attribute [instance] HistogramVec.TypeAssumptions.type_repr
   HistogramVec.TypeAssumptions.underlying
@@ -2948,23 +3226,72 @@ attribute [instance] HistogramVec.TypeAssumptions.type_repr
   HistogramVec.TypeAssumptions.set_MetricVec
   HistogramVec.TypeAssumptions.method_set
   HistogramVec.TypeAssumptions.ptr_method_set
+  HistogramVec.TypeAssumptions.Describe_unfold
+  HistogramVec.TypeAssumptions.ptr_Describe_unfold
+  HistogramVec.TypeAssumptions.ptr_WithLabelValues_unfold
 
-opaque constHistogram.nonempty_type : NonemptyType.{0}
-def constHistogram : Type := constHistogram.nonempty_type.type
-instance constHistogram.nonempty : Nonempty constHistogram := constHistogram.nonempty_type.property
-opaque constHistogram.zero_val : ZeroVal constHistogram := ⟨Classical.ofNonempty⟩
-attribute [instance] constHistogram.zero_val
+structure constHistogram [GooseExts] where
+  mk ::
+  desc' : Loc
+  count' : w64
+  sum' : w64
+  buckets' : GoMap
+  labelPairs' : GoSlice
+  createdTs' : Loc
+
+noncomputable instance constHistogram.zero_val [GooseExts] : ZeroVal constHistogram :=
+  ⟨constHistogram.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def constHistogram.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"desc" (go.GoType.PointerType Desc.ty)),
+(go.field_decl.FieldDecl go!"count" go.uint64),
+(go.field_decl.FieldDecl go!"sum" go.float64),
+(go.field_decl.FieldDecl go!"buckets" (go.GoType.MapType go.float64 go.uint64)),
+(go.field_decl.FieldDecl go!"labelPairs" (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.LabelPair.ty))),
+(go.field_decl.FieldDecl go!"createdTs" (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.types.known.timestamppb.Timestamp.ty))]
+
+@[irreducible] noncomputable def constHistogram.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  constHistogram.fieldsUnsealed
+
+noncomputable instance equals_unfold_constHistogram [GooseExts] [GoGlobalContext] :
+    EqualsUnfold constHistogram.fields constHistogram.fieldsUnsealed :=
+  ⟨by unfold constHistogram.fields; rfl⟩
+
+@[reducible] noncomputable def constHistogram.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType constHistogram.fields)
 
 class constHistogram.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying constHistogram.underlying constHistogram
   underlying : go.UnderlyingDirectedEq constHistogram.ty constHistogram.underlying
-  isUnderlying : go.IsUnderlying constHistogram.underlying constHistogram.underlying
+  get_desc : ∀ (x : constHistogram), go.IsGoStepPureDetTagged under (StructFieldGet constHistogram.underlying go!"desc") #x (Val #(x.desc'))
+  set_desc : ∀ (x : constHistogram) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet constHistogram.underlying go!"desc") (PairV #x #y) (Val #(({ x with desc' := y } : constHistogram)))
+  get_count : ∀ (x : constHistogram), go.IsGoStepPureDetTagged under (StructFieldGet constHistogram.underlying go!"count") #x (Val #(x.count'))
+  set_count : ∀ (x : constHistogram) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet constHistogram.underlying go!"count") (PairV #x #y) (Val #(({ x with count' := y } : constHistogram)))
+  get_sum : ∀ (x : constHistogram), go.IsGoStepPureDetTagged under (StructFieldGet constHistogram.underlying go!"sum") #x (Val #(x.sum'))
+  set_sum : ∀ (x : constHistogram) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet constHistogram.underlying go!"sum") (PairV #x #y) (Val #(({ x with sum' := y } : constHistogram)))
+  get_buckets : ∀ (x : constHistogram), go.IsGoStepPureDetTagged under (StructFieldGet constHistogram.underlying go!"buckets") #x (Val #(x.buckets'))
+  set_buckets : ∀ (x : constHistogram) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet constHistogram.underlying go!"buckets") (PairV #x #y) (Val #(({ x with buckets' := y } : constHistogram)))
+  get_labelPairs : ∀ (x : constHistogram), go.IsGoStepPureDetTagged under (StructFieldGet constHistogram.underlying go!"labelPairs") #x (Val #(x.labelPairs'))
+  set_labelPairs : ∀ (x : constHistogram) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet constHistogram.underlying go!"labelPairs") (PairV #x #y) (Val #(({ x with labelPairs' := y } : constHistogram)))
+  get_createdTs : ∀ (x : constHistogram), go.IsGoStepPureDetTagged under (StructFieldGet constHistogram.underlying go!"createdTs") #x (Val #(x.createdTs'))
+  set_createdTs : ∀ (x : constHistogram) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet constHistogram.underlying go!"createdTs") (PairV #x #y) (Val #(({ x with createdTs' := y } : constHistogram)))
   method_set : go.MethodSetIs constHistogram.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType constHistogram.ty) [(go!"Desc", (some (go.signature.Signature [] false [(go.GoType.PointerType Desc.ty)]))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Metric.ty)] false [go.error])))]
 
 attribute [instance] constHistogram.TypeAssumptions.type_repr
   constHistogram.TypeAssumptions.underlying
-  constHistogram.TypeAssumptions.isUnderlying
+  constHistogram.TypeAssumptions.get_desc
+  constHistogram.TypeAssumptions.set_desc
+  constHistogram.TypeAssumptions.get_count
+  constHistogram.TypeAssumptions.set_count
+  constHistogram.TypeAssumptions.get_sum
+  constHistogram.TypeAssumptions.set_sum
+  constHistogram.TypeAssumptions.get_buckets
+  constHistogram.TypeAssumptions.set_buckets
+  constHistogram.TypeAssumptions.get_labelPairs
+  constHistogram.TypeAssumptions.set_labelPairs
+  constHistogram.TypeAssumptions.get_createdTs
+  constHistogram.TypeAssumptions.set_createdTs
   constHistogram.TypeAssumptions.method_set
   constHistogram.TypeAssumptions.ptr_method_set
 
@@ -3016,7 +3343,7 @@ class constNativeHistogram.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
   get_labelPairs : ∀ (x : constNativeHistogram), go.IsGoStepPureDetTagged under (StructFieldGet constNativeHistogram.underlying go!"labelPairs") #x (Val #(x.labelPairs'))
   set_labelPairs : ∀ (x : constNativeHistogram) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet constNativeHistogram.underlying go!"labelPairs") (PairV #x #y) (Val #(({ x with labelPairs' := y } : constNativeHistogram)))
   method_set : go.MethodSetIs constNativeHistogram.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType constNativeHistogram.ty) [(go!"Desc", (some (go.signature.Signature [] false [(go.GoType.PointerType Desc.ty)]))), (go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetBucket", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Bucket.ty))]))), (go!"GetCreatedTimestamp", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"google.golang.org/protobuf/types/known/timestamppb.Timestamp" []))]))), (go!"GetExemplars", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Exemplar.ty))]))), (go!"GetNegativeCount", (some (go.signature.Signature [] false [(go.GoType.SliceType go.float64)]))), (go!"GetNegativeDelta", (some (go.signature.Signature [] false [(go.GoType.SliceType go.int64)]))), (go!"GetNegativeSpan", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.BucketSpan.ty))]))), (go!"GetPositiveCount", (some (go.signature.Signature [] false [(go.GoType.SliceType go.float64)]))), (go!"GetPositiveDelta", (some (go.signature.Signature [] false [(go.GoType.SliceType go.int64)]))), (go!"GetPositiveSpan", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.BucketSpan.ty))]))), (go!"GetSampleCount", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetSampleCountFloat", (some (go.signature.Signature [] false [go.float64]))), (go!"GetSampleSum", (some (go.signature.Signature [] false [go.float64]))), (go!"GetSchema", (some (go.signature.Signature [] false [go.int32]))), (go!"GetZeroCount", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetZeroCountFloat", (some (go.signature.Signature [] false [go.float64]))), (go!"GetZeroThreshold", (some (go.signature.Signature [] false [go.float64]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Metric.ty)] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType constNativeHistogram.ty) [(go!"Desc", (some (go.signature.Signature [] false [(go.GoType.PointerType Desc.ty)]))), (go!"Descriptor", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.int)]))), (go!"GetBucket", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Bucket.ty))]))), (go!"GetCreatedTimestamp", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.types.known.timestamppb.Timestamp.ty)]))), (go!"GetExemplars", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Exemplar.ty))]))), (go!"GetNegativeCount", (some (go.signature.Signature [] false [(go.GoType.SliceType go.float64)]))), (go!"GetNegativeDelta", (some (go.signature.Signature [] false [(go.GoType.SliceType go.int64)]))), (go!"GetNegativeSpan", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.BucketSpan.ty))]))), (go!"GetPositiveCount", (some (go.signature.Signature [] false [(go.GoType.SliceType go.float64)]))), (go!"GetPositiveDelta", (some (go.signature.Signature [] false [(go.GoType.SliceType go.int64)]))), (go!"GetPositiveSpan", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.BucketSpan.ty))]))), (go!"GetSampleCount", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetSampleCountFloat", (some (go.signature.Signature [] false [go.float64]))), (go!"GetSampleSum", (some (go.signature.Signature [] false [go.float64]))), (go!"GetSchema", (some (go.signature.Signature [] false [go.int32]))), (go!"GetZeroCount", (some (go.signature.Signature [] false [go.uint64]))), (go!"GetZeroCountFloat", (some (go.signature.Signature [] false [go.float64]))), (go!"GetZeroThreshold", (some (go.signature.Signature [] false [go.float64]))), (go!"ProtoMessage", (some (go.signature.Signature [] false []))), (go!"ProtoReflect", (some (go.signature.Signature [] false [(go.GoType.Named go!"google.golang.org/protobuf/reflect/protoreflect.Message" [])]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Metric.ty)] false [go.error])))]
 
 attribute [instance] constNativeHistogram.TypeAssumptions.type_repr
   constNativeHistogram.TypeAssumptions.underlying
@@ -4005,12 +4332,15 @@ class summary.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   isUnderlying : go.IsUnderlying summary.underlying summary.underlying
   method_set : go.MethodSetIs summary.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType summary.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Desc", (some (go.signature.Signature [] false [(go.GoType.PointerType Desc.ty)]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"Observe", (some (go.signature.Signature [go.float64] false []))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Metric.ty)] false [go.error]))), (go!"github.com/prometheus/client_golang/prometheus.asyncFlush", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false []))), (go!"github.com/prometheus/client_golang/prometheus.flushColdBuf", (some (go.signature.Signature [] false []))), (go!"github.com/prometheus/client_golang/prometheus.init", (some (go.signature.Signature [Metric.ty] false []))), (go!"github.com/prometheus/client_golang/prometheus.maybeRotateStreams", (some (go.signature.Signature [] false []))), (go!"github.com/prometheus/client_golang/prometheus.newStream", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"github.com/beorn7/perks/quantile.Stream" []))]))), (go!"github.com/prometheus/client_golang/prometheus.swapBufs", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [])))]
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType summary.ty) go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType selfCollector.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldRef summary.ty go!"selfCollector"))) (Var "$r"))))
 
 attribute [instance] summary.TypeAssumptions.type_repr
   summary.TypeAssumptions.underlying
   summary.TypeAssumptions.isUnderlying
   summary.TypeAssumptions.method_set
   summary.TypeAssumptions.ptr_method_set
+  summary.TypeAssumptions.ptr_Describe_unfold
 
 structure summaryCounts [GooseExts] where
   mk ::
@@ -4053,24 +4383,79 @@ attribute [instance] summaryCounts.TypeAssumptions.type_repr
   summaryCounts.TypeAssumptions.method_set
   summaryCounts.TypeAssumptions.ptr_method_set
 
-opaque noObjectivesSummary.nonempty_type : NonemptyType.{0}
-def noObjectivesSummary : Type := noObjectivesSummary.nonempty_type.type
-instance noObjectivesSummary.nonempty : Nonempty noObjectivesSummary := noObjectivesSummary.nonempty_type.property
-opaque noObjectivesSummary.zero_val : ZeroVal noObjectivesSummary := ⟨Classical.ofNonempty⟩
-attribute [instance] noObjectivesSummary.zero_val
+structure noObjectivesSummary [GooseExts] where
+  mk ::
+  countAndHotIdx' : w64
+  selfCollector' : selfCollector
+  desc' : Loc
+  writeMtx' : _root_.Perennial.sync.Mutex
+  counts' : (GoArray Loc 2)
+  labelPairs' : GoSlice
+  createdTs' : Loc
+
+noncomputable instance noObjectivesSummary.zero_val [GooseExts] : ZeroVal noObjectivesSummary :=
+  ⟨noObjectivesSummary.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def noObjectivesSummary.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"countAndHotIdx" go.uint64),
+(go.field_decl.EmbeddedField go!"selfCollector" selfCollector.ty),
+(go.field_decl.FieldDecl go!"desc" (go.GoType.PointerType Desc.ty)),
+(go.field_decl.FieldDecl go!"writeMtx" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"counts" (go.GoType.ArrayType 2 (go.GoType.PointerType summaryCounts.ty))),
+(go.field_decl.FieldDecl go!"labelPairs" (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.LabelPair.ty))),
+(go.field_decl.FieldDecl go!"createdTs" (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.types.known.timestamppb.Timestamp.ty))]
+
+@[irreducible] noncomputable def noObjectivesSummary.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  noObjectivesSummary.fieldsUnsealed
+
+noncomputable instance equals_unfold_noObjectivesSummary [GooseExts] [GoGlobalContext] :
+    EqualsUnfold noObjectivesSummary.fields noObjectivesSummary.fieldsUnsealed :=
+  ⟨by unfold noObjectivesSummary.fields; rfl⟩
+
+@[reducible] noncomputable def noObjectivesSummary.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType noObjectivesSummary.fields)
 
 class noObjectivesSummary.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying noObjectivesSummary.underlying noObjectivesSummary
   underlying : go.UnderlyingDirectedEq noObjectivesSummary.ty noObjectivesSummary.underlying
-  isUnderlying : go.IsUnderlying noObjectivesSummary.underlying noObjectivesSummary.underlying
+  get_countAndHotIdx : ∀ (x : noObjectivesSummary), go.IsGoStepPureDetTagged under (StructFieldGet noObjectivesSummary.underlying go!"countAndHotIdx") #x (Val #(x.countAndHotIdx'))
+  set_countAndHotIdx : ∀ (x : noObjectivesSummary) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet noObjectivesSummary.underlying go!"countAndHotIdx") (PairV #x #y) (Val #(({ x with countAndHotIdx' := y } : noObjectivesSummary)))
+  get_selfCollector : ∀ (x : noObjectivesSummary), go.IsGoStepPureDetTagged under (StructFieldGet noObjectivesSummary.underlying go!"selfCollector") #x (Val #(x.selfCollector'))
+  set_selfCollector : ∀ (x : noObjectivesSummary) (y : selfCollector), go.IsGoStepPureDetTagged under (StructFieldSet noObjectivesSummary.underlying go!"selfCollector") (PairV #x #y) (Val #(({ x with selfCollector' := y } : noObjectivesSummary)))
+  get_desc : ∀ (x : noObjectivesSummary), go.IsGoStepPureDetTagged under (StructFieldGet noObjectivesSummary.underlying go!"desc") #x (Val #(x.desc'))
+  set_desc : ∀ (x : noObjectivesSummary) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet noObjectivesSummary.underlying go!"desc") (PairV #x #y) (Val #(({ x with desc' := y } : noObjectivesSummary)))
+  get_writeMtx : ∀ (x : noObjectivesSummary), go.IsGoStepPureDetTagged under (StructFieldGet noObjectivesSummary.underlying go!"writeMtx") #x (Val #(x.writeMtx'))
+  set_writeMtx : ∀ (x : noObjectivesSummary) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet noObjectivesSummary.underlying go!"writeMtx") (PairV #x #y) (Val #(({ x with writeMtx' := y } : noObjectivesSummary)))
+  get_counts : ∀ (x : noObjectivesSummary), go.IsGoStepPureDetTagged under (StructFieldGet noObjectivesSummary.underlying go!"counts") #x (Val #(x.counts'))
+  set_counts : ∀ (x : noObjectivesSummary) (y : (GoArray Loc 2)), go.IsGoStepPureDetTagged under (StructFieldSet noObjectivesSummary.underlying go!"counts") (PairV #x #y) (Val #(({ x with counts' := y } : noObjectivesSummary)))
+  get_labelPairs : ∀ (x : noObjectivesSummary), go.IsGoStepPureDetTagged under (StructFieldGet noObjectivesSummary.underlying go!"labelPairs") #x (Val #(x.labelPairs'))
+  set_labelPairs : ∀ (x : noObjectivesSummary) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet noObjectivesSummary.underlying go!"labelPairs") (PairV #x #y) (Val #(({ x with labelPairs' := y } : noObjectivesSummary)))
+  get_createdTs : ∀ (x : noObjectivesSummary), go.IsGoStepPureDetTagged under (StructFieldGet noObjectivesSummary.underlying go!"createdTs") #x (Val #(x.createdTs'))
+  set_createdTs : ∀ (x : noObjectivesSummary) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet noObjectivesSummary.underlying go!"createdTs") (PairV #x #y) (Val #(({ x with createdTs' := y } : noObjectivesSummary)))
   method_set : go.MethodSetIs noObjectivesSummary.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType noObjectivesSummary.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Desc", (some (go.signature.Signature [] false [(go.GoType.PointerType Desc.ty)]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"Observe", (some (go.signature.Signature [go.float64] false []))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Metric.ty)] false [go.error]))), (go!"github.com/prometheus/client_golang/prometheus.init", (some (go.signature.Signature [Metric.ty] false [])))]
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType noObjectivesSummary.ty) go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType selfCollector.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldRef noObjectivesSummary.ty go!"selfCollector"))) (Var "$r"))))
 
 attribute [instance] noObjectivesSummary.TypeAssumptions.type_repr
   noObjectivesSummary.TypeAssumptions.underlying
-  noObjectivesSummary.TypeAssumptions.isUnderlying
+  noObjectivesSummary.TypeAssumptions.get_countAndHotIdx
+  noObjectivesSummary.TypeAssumptions.set_countAndHotIdx
+  noObjectivesSummary.TypeAssumptions.get_selfCollector
+  noObjectivesSummary.TypeAssumptions.set_selfCollector
+  noObjectivesSummary.TypeAssumptions.get_desc
+  noObjectivesSummary.TypeAssumptions.set_desc
+  noObjectivesSummary.TypeAssumptions.get_writeMtx
+  noObjectivesSummary.TypeAssumptions.set_writeMtx
+  noObjectivesSummary.TypeAssumptions.get_counts
+  noObjectivesSummary.TypeAssumptions.set_counts
+  noObjectivesSummary.TypeAssumptions.get_labelPairs
+  noObjectivesSummary.TypeAssumptions.set_labelPairs
+  noObjectivesSummary.TypeAssumptions.get_createdTs
+  noObjectivesSummary.TypeAssumptions.set_createdTs
   noObjectivesSummary.TypeAssumptions.method_set
   noObjectivesSummary.TypeAssumptions.ptr_method_set
+  noObjectivesSummary.TypeAssumptions.ptr_Describe_unfold
 
 abbrev quantSort [GooseExts] : Type := GoSlice
 
@@ -4113,6 +4498,10 @@ class SummaryVec.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   set_MetricVec : ∀ (x : SummaryVec) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet SummaryVec.underlying go!"MetricVec") (PairV #x #y) (Val #(({ x with MetricVec' := y } : SummaryVec)))
   method_set : go.MethodSetIs SummaryVec.ty [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Delete", (some (go.signature.Signature [Labels.ty] false [go.bool]))), (go!"DeleteLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [go.bool]))), (go!"DeletePartialMatch", (some (go.signature.Signature [Labels.ty] false [go.int]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByLabels", (some (go.signature.Signature [Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.int]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [go.uint64, go.error]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabels", (some (go.signature.Signature [Labels.ty] false [go.uint64, go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType SummaryVec.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"CurryWith", (some (go.signature.Signature [Labels.ty] false [ObserverVec.ty, go.error]))), (go!"Delete", (some (go.signature.Signature [Labels.ty] false [go.bool]))), (go!"DeleteLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [go.bool]))), (go!"DeletePartialMatch", (some (go.signature.Signature [Labels.ty] false [go.int]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"GetMetricWith", (some (go.signature.Signature [Labels.ty] false [Observer.ty, go.error]))), (go!"GetMetricWithLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [Observer.ty, go.error]))), (go!"MustCurryWith", (some (go.signature.Signature [Labels.ty] false [ObserverVec.ty]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"With", (some (go.signature.Signature [Labels.ty] false [Observer.ty]))), (go!"WithLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [Observer.ty]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByLabels", (some (go.signature.Signature [Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.int]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [go.uint64, go.error]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabels", (some (go.signature.Signature [Labels.ty] false [go.uint64, go.error])))]
+  Describe_unfold : MethodUnfold SummaryVec.ty go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MetricVec.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldGet SummaryVec.ty go!"MetricVec"))) (Var "$r"))))
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType SummaryVec.ty) go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType MetricVec.ty) go!"Describe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType MetricVec.ty)))) (App (Val (GoInstruction (StructFieldRef SummaryVec.ty go!"MetricVec"))) (Var "$r")))))
 
 attribute [instance] SummaryVec.TypeAssumptions.type_repr
   SummaryVec.TypeAssumptions.underlying
@@ -4120,23 +4509,71 @@ attribute [instance] SummaryVec.TypeAssumptions.type_repr
   SummaryVec.TypeAssumptions.set_MetricVec
   SummaryVec.TypeAssumptions.method_set
   SummaryVec.TypeAssumptions.ptr_method_set
+  SummaryVec.TypeAssumptions.Describe_unfold
+  SummaryVec.TypeAssumptions.ptr_Describe_unfold
 
-opaque constSummary.nonempty_type : NonemptyType.{0}
-def constSummary : Type := constSummary.nonempty_type.type
-instance constSummary.nonempty : Nonempty constSummary := constSummary.nonempty_type.property
-opaque constSummary.zero_val : ZeroVal constSummary := ⟨Classical.ofNonempty⟩
-attribute [instance] constSummary.zero_val
+structure constSummary [GooseExts] where
+  mk ::
+  desc' : Loc
+  count' : w64
+  sum' : w64
+  quantiles' : GoMap
+  labelPairs' : GoSlice
+  createdTs' : Loc
+
+noncomputable instance constSummary.zero_val [GooseExts] : ZeroVal constSummary :=
+  ⟨constSummary.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def constSummary.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"desc" (go.GoType.PointerType Desc.ty)),
+(go.field_decl.FieldDecl go!"count" go.uint64),
+(go.field_decl.FieldDecl go!"sum" go.float64),
+(go.field_decl.FieldDecl go!"quantiles" (go.GoType.MapType go.float64 go.float64)),
+(go.field_decl.FieldDecl go!"labelPairs" (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.LabelPair.ty))),
+(go.field_decl.FieldDecl go!"createdTs" (go.GoType.PointerType _root_.Perennial.google_golang_org.protobuf.types.known.timestamppb.Timestamp.ty))]
+
+@[irreducible] noncomputable def constSummary.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  constSummary.fieldsUnsealed
+
+noncomputable instance equals_unfold_constSummary [GooseExts] [GoGlobalContext] :
+    EqualsUnfold constSummary.fields constSummary.fieldsUnsealed :=
+  ⟨by unfold constSummary.fields; rfl⟩
+
+@[reducible] noncomputable def constSummary.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType constSummary.fields)
 
 class constSummary.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying constSummary.underlying constSummary
   underlying : go.UnderlyingDirectedEq constSummary.ty constSummary.underlying
-  isUnderlying : go.IsUnderlying constSummary.underlying constSummary.underlying
+  get_desc : ∀ (x : constSummary), go.IsGoStepPureDetTagged under (StructFieldGet constSummary.underlying go!"desc") #x (Val #(x.desc'))
+  set_desc : ∀ (x : constSummary) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet constSummary.underlying go!"desc") (PairV #x #y) (Val #(({ x with desc' := y } : constSummary)))
+  get_count : ∀ (x : constSummary), go.IsGoStepPureDetTagged under (StructFieldGet constSummary.underlying go!"count") #x (Val #(x.count'))
+  set_count : ∀ (x : constSummary) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet constSummary.underlying go!"count") (PairV #x #y) (Val #(({ x with count' := y } : constSummary)))
+  get_sum : ∀ (x : constSummary), go.IsGoStepPureDetTagged under (StructFieldGet constSummary.underlying go!"sum") #x (Val #(x.sum'))
+  set_sum : ∀ (x : constSummary) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet constSummary.underlying go!"sum") (PairV #x #y) (Val #(({ x with sum' := y } : constSummary)))
+  get_quantiles : ∀ (x : constSummary), go.IsGoStepPureDetTagged under (StructFieldGet constSummary.underlying go!"quantiles") #x (Val #(x.quantiles'))
+  set_quantiles : ∀ (x : constSummary) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet constSummary.underlying go!"quantiles") (PairV #x #y) (Val #(({ x with quantiles' := y } : constSummary)))
+  get_labelPairs : ∀ (x : constSummary), go.IsGoStepPureDetTagged under (StructFieldGet constSummary.underlying go!"labelPairs") #x (Val #(x.labelPairs'))
+  set_labelPairs : ∀ (x : constSummary) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet constSummary.underlying go!"labelPairs") (PairV #x #y) (Val #(({ x with labelPairs' := y } : constSummary)))
+  get_createdTs : ∀ (x : constSummary), go.IsGoStepPureDetTagged under (StructFieldGet constSummary.underlying go!"createdTs") #x (Val #(x.createdTs'))
+  set_createdTs : ∀ (x : constSummary) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet constSummary.underlying go!"createdTs") (PairV #x #y) (Val #(({ x with createdTs' := y } : constSummary)))
   method_set : go.MethodSetIs constSummary.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType constSummary.ty) [(go!"Desc", (some (go.signature.Signature [] false [(go.GoType.PointerType Desc.ty)]))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Metric.ty)] false [go.error])))]
 
 attribute [instance] constSummary.TypeAssumptions.type_repr
   constSummary.TypeAssumptions.underlying
-  constSummary.TypeAssumptions.isUnderlying
+  constSummary.TypeAssumptions.get_desc
+  constSummary.TypeAssumptions.set_desc
+  constSummary.TypeAssumptions.get_count
+  constSummary.TypeAssumptions.set_count
+  constSummary.TypeAssumptions.get_sum
+  constSummary.TypeAssumptions.set_sum
+  constSummary.TypeAssumptions.get_quantiles
+  constSummary.TypeAssumptions.set_quantiles
+  constSummary.TypeAssumptions.get_labelPairs
+  constSummary.TypeAssumptions.set_labelPairs
+  constSummary.TypeAssumptions.get_createdTs
+  constSummary.TypeAssumptions.set_createdTs
   constSummary.TypeAssumptions.method_set
   constSummary.TypeAssumptions.ptr_method_set
 
@@ -4266,6 +4703,9 @@ class valueFunc.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   set_labelPairs : ∀ (x : valueFunc) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet valueFunc.underlying go!"labelPairs") (PairV #x #y) (Val #(({ x with labelPairs' := y } : valueFunc)))
   method_set : go.MethodSetIs valueFunc.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType valueFunc.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Desc", (some (go.signature.Signature [] false [(go.GoType.PointerType Desc.ty)]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_model.go.Metric.ty)] false [go.error]))), (go!"github.com/prometheus/client_golang/prometheus.init", (some (go.signature.Signature [Metric.ty] false [])))]
+  ptr_Desc_unfold : MethodUnfold (go.GoType.PointerType valueFunc.ty) go!"Desc" valueFunc.Desc.impl
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType valueFunc.ty) go!"Describe" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType selfCollector.ty) go!"Describe"))) (App (Val (GoInstruction (StructFieldRef valueFunc.ty go!"selfCollector"))) (Var "$r"))))
 
 attribute [instance] valueFunc.TypeAssumptions.type_repr
   valueFunc.TypeAssumptions.underlying
@@ -4281,6 +4721,8 @@ attribute [instance] valueFunc.TypeAssumptions.type_repr
   valueFunc.TypeAssumptions.set_labelPairs
   valueFunc.TypeAssumptions.method_set
   valueFunc.TypeAssumptions.ptr_method_set
+  valueFunc.TypeAssumptions.ptr_Desc_unfold
+  valueFunc.TypeAssumptions.ptr_Describe_unfold
 
 structure constMetric [GooseExts] where
   mk ::
@@ -4362,6 +4804,7 @@ class MetricVec.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   set_hashAddByte : ∀ (x : MetricVec) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet MetricVec.underlying go!"hashAddByte") (PairV #x #y) (Val #(({ x with hashAddByte' := y } : MetricVec)))
   method_set : go.MethodSetIs MetricVec.ty [(go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByLabels", (some (go.signature.Signature [Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.int]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType MetricVec.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"CurryWith", (some (go.signature.Signature [Labels.ty] false [(go.GoType.PointerType MetricVec.ty), go.error]))), (go!"Delete", (some (go.signature.Signature [Labels.ty] false [go.bool]))), (go!"DeleteLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [go.bool]))), (go!"DeletePartialMatch", (some (go.signature.Signature [Labels.ty] false [go.int]))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"GetMetricWith", (some (go.signature.Signature [Labels.ty] false [Metric.ty, go.error]))), (go!"GetMetricWithLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] true [Metric.ty, go.error]))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByLabels", (some (go.signature.Signature [Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.int]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabelValues", (some (go.signature.Signature [(go.GoType.SliceType go.string)] false [go.uint64, go.error]))), (go!"github.com/prometheus/client_golang/prometheus.hashLabels", (some (go.signature.Signature [Labels.ty] false [go.uint64, go.error])))]
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType MetricVec.ty) go!"Describe" MetricVec.Describe.impl
 
 attribute [instance] MetricVec.TypeAssumptions.type_repr
   MetricVec.TypeAssumptions.underlying
@@ -4375,6 +4818,7 @@ attribute [instance] MetricVec.TypeAssumptions.type_repr
   MetricVec.TypeAssumptions.set_hashAddByte
   MetricVec.TypeAssumptions.method_set
   MetricVec.TypeAssumptions.ptr_method_set
+  MetricVec.TypeAssumptions.ptr_Describe_unfold
 
 structure metricWithLabelValues [GooseExts] where
   mk ::
@@ -4497,6 +4941,7 @@ class metricMap.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   set_newMetric : ∀ (x : metricMap) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet metricMap.underlying go!"newMetric") (PairV #x #y) (Val #(({ x with newMetric' := y } : metricMap)))
   method_set : go.MethodSetIs metricMap.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType metricMap.ty) [(go!"Collect", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly Metric.ty)] false []))), (go!"Describe", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType Desc.ty))] false []))), (go!"Reset", (some (go.signature.Signature [] false []))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByHashWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.deleteByLabels", (some (go.signature.Signature [Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [go.int]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getMetricWithHashAndLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty, go.bool]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabelValues", (some (go.signature.Signature [go.uint64, (go.GoType.SliceType go.string), (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty]))), (go!"github.com/prometheus/client_golang/prometheus.getOrCreateMetricWithLabels", (some (go.signature.Signature [go.uint64, Labels.ty, (go.GoType.SliceType curriedLabelValue.ty)] false [Metric.ty])))]
+  ptr_Describe_unfold : MethodUnfold (go.GoType.PointerType metricMap.ty) go!"Describe" metricMap.Describe.impl
 
 attribute [instance] metricMap.TypeAssumptions.type_repr
   metricMap.TypeAssumptions.underlying
@@ -4510,6 +4955,7 @@ attribute [instance] metricMap.TypeAssumptions.type_repr
   metricMap.TypeAssumptions.set_newMetric
   metricMap.TypeAssumptions.method_set
   metricMap.TypeAssumptions.ptr_method_set
+  metricMap.TypeAssumptions.ptr_Describe_unfold
 
 structure v2 [GooseExts] where
   mk ::
@@ -4771,8 +5217,15 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   wrappingRegisterer_instance : wrappingRegisterer.TypeAssumptions
   wrappingCollector_instance : wrappingCollector.TypeAssumptions
   wrappingMetric_instance : wrappingMetric.TypeAssumptions
+  NewCounter_unfold : FuncUnfold NewCounter [] NewCounter.impl
+  NewCounterVec_unfold : FuncUnfold NewCounterVec [] NewCounterVec.impl
   NewInvalidDesc_unfold : FuncUnfold NewInvalidDesc [] NewInvalidDesc.impl
+  NewGauge_unfold : FuncUnfold NewGauge [] NewGauge.impl
+  NewGaugeVec_unfold : FuncUnfold NewGaugeVec [] NewGaugeVec.impl
+  NewGaugeFunc_unfold : FuncUnfold NewGaugeFunc [] NewGaugeFunc.impl
   ExponentialBuckets_unfold : FuncUnfold ExponentialBuckets [] ExponentialBuckets.impl
+  NewHistogram_unfold : FuncUnfold NewHistogram [] NewHistogram.impl
+  NewHistogramVec_unfold : FuncUnfold NewHistogramVec [] NewHistogramVec.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   NewRegistry_unfold : FuncUnfold NewRegistry [] NewRegistry.impl
   Register_unfold : FuncUnfold Register [] Register.impl
@@ -4782,6 +5235,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_io_prometheus_client_Assumption : _root_.Perennial.github_com.prometheus.client_model.go.Assumptions
+  import_timestamppb_Assumption : _root_.Perennial.google_golang_org.protobuf.types.known.timestamppb.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
 
@@ -4873,8 +5327,15 @@ attribute [instance] Assumptions.Collector_instance
   Assumptions.wrappingRegisterer_instance
   Assumptions.wrappingCollector_instance
   Assumptions.wrappingMetric_instance
+  Assumptions.NewCounter_unfold
+  Assumptions.NewCounterVec_unfold
   Assumptions.NewInvalidDesc_unfold
+  Assumptions.NewGauge_unfold
+  Assumptions.NewGaugeVec_unfold
+  Assumptions.NewGaugeFunc_unfold
   Assumptions.ExponentialBuckets_unfold
+  Assumptions.NewHistogram_unfold
+  Assumptions.NewHistogramVec_unfold
   Assumptions.«init.0_unfold»
   Assumptions.NewRegistry_unfold
   Assumptions.Register_unfold
@@ -4884,6 +5345,7 @@ attribute [instance] Assumptions.Collector_instance
   Assumptions.import_atomic_Assumption
   Assumptions.import_time_Assumption
   Assumptions.import_io_prometheus_client_Assumption
+  Assumptions.import_timestamppb_Assumption
   Assumptions.import_fmt_Assumption
   Assumptions.import_sync_Assumption
 

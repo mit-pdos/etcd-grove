@@ -995,6 +995,8 @@ PROJECTS = [
             # (status-bodies) types only: the message `internal/status.Status` holds
             "google.golang.org/genproto/googleapis/rpc/status",
             "google.golang.org/protobuf/types/known/anypb",
+            # (#94 N1, 2026-12-15) types only: `Timestamp`, the type of prometheus `counter`'s `createdTs`
+            "google.golang.org/protobuf/types/known/timestamppb",
             # (phase7-inits, 2026-11-25; first phase 7 S2 core, 2026-11-23) names only but the hook
             # variables the translated `init`s of grpc, `codes`, `metadata` and `health` set
             # (`Code/google_golang_org/grpc/internal.toml`), and `FromOutgoingContextRaw`, which grpc's

@@ -1,41 +1,41 @@
 /-
-Trust boundary: prometheus's `NewGaugeVec` (an axiom; see
-`Spec/github_com/prometheus/client_golang/prometheus/NewGaugeVec.lean`).
+Proof of `Spec/github_com/prometheus/client_golang/prometheus/NewGaugeVec.lean`: the table entry is the `opaque`
+body `NewGaugeVec.impl` (`TrustedCode/github_com/prometheus/client_golang/prometheus.lean`, goose `trusted`), whose
+trust-boundary axiom `prometheus.NewGaugeVec.implOk` (`ImplOk.lean`; its witness `prometheus.NewGaugeVec.implOk_witness`, `ImplOkWitness.lean`, imported so that the pin gate sees it) gives the spec
+(etcd-grove#94 N1, 2026-12-15; until then the axiom `prometheus.NewGaugeVec.wp_proof` over the table entry).
 -/
 module
 
 public import Spec.github_com.prometheus.client_golang.prometheus.NewGaugeVec
+public import Proof.github_com.prometheus.client_golang.prometheus.ImplOkWitness
 
 @[expose] public section
+
+set_option linter.unusedSectionVars false
 
 noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptions]
 
-/-- **Trust boundary** (metric-vecs, 2026-11-19). True of prometheus's Go code (client_golang
-v1.24.1, `gauge.go`, `desc.go`, `vec.go`): `NewGaugeVec(opts, labelNames)` calls `V2.NewGaugeVec`
-with `VariableLabels: UnconstrainedLabels(labelNames)`, which makes the descriptor as
-`NewCounterVec` does (the slice `labelNames` kept as its `variableLabels.names`; an error recorded,
-not a panic, on an invalid name or label name or duplicate label names, which the premises
-exclude) and returns `&GaugeVec{MetricVec: NewMetricVec(desc, newMetric)}` (a fresh pointer;
-nothing panics). Its `WithLabelValues` panics only on an error of `validateLabelValues`, its `With`
-only on one of `validateValuesInLabels`/`hashLabels` (the map's keys not the label names, a value
-not valid UTF-8), the closure only on a wrong count: what `GaugeVec.WithLabelValues.spec` and
-`GaugeVec.With.spec` take from `vecLabels`. (mustreg, 2026-11-20) Its post's `collectorName`: the
-result, as a `Collector` (`*GaugeVec`), describes one descriptor, `desc` (`MetricVec.Describe`,
-`vec.go:124`, is `metricMap.Describe`, which sends `m.desc` alone), named `BuildFQName(ns, sub,
-name)` (`fqName`), valid (as above), without const labels (`counterOpts`/`histOpts`: `ConstLabels`
-nil); its variable labels enter `desc.dimHash`, not `desc.id` (`NewDesc`, `desc.go`). -/
-axiom prometheus.NewGaugeVec.wp_proof : prometheus.NewGaugeVec.spec (GF := GF) (hG := hG)
+theorem prometheus.NewGaugeVec.wp_proof : prometheus.NewGaugeVec.spec (GF := GF) (hG := hG) := by
+  intro o ns sub name help ls s dq ho hn hl
+  wp_start as Hs
+  wp_apply (prometheus.NewGaugeVec.implOk o ns sub name help ls s dq ho hn hl) $$ [$Hs]
+  iintro %v ⟨%Hv, #HN⟩
+  iapply HΦ
+  isplitr
+  · ipureintro; exact Hv
+  iexact HN
 
 end proof
 
