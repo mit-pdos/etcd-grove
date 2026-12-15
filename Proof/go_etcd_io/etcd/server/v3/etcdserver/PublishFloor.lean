@@ -113,6 +113,11 @@ theorem kv_prop_au_for (floor on : Bool) (γ : ServerRaftNames) (γk : KVNames) 
   iframe Hhigh Hau
 open go_etcd_io.etcd.api.v3
 
+/-- The grant carried by a stamped proposal requires the authenticated binding.
+The proposal rule uses it only when auth is enabled. -/
+abbrev stampedHeaderBound (s : Loc) (E : apply.AEnv GF) (tok : Option GoString) :=
+  hdrBoundM true s E tok
+
 abbrev EtcdServer.processInternalRaftRequestOnce.specFloor (floor : Bool) : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
@@ -123,7 +128,7 @@ abbrev EtcdServer.processInternalRaftRequestOnce.specFloor (floor : Bool) : Prop
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkFor floor ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) rq Qh ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkFor floor ρ.kv.au ρ.raft ρ.kv (stampedHeaderBound s E tok) rq Qh ∗
       (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
       srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"processInternalRaftRequestOnce"))
@@ -147,7 +152,7 @@ abbrev EtcdServer.raftRequest.specFloor (floor : Bool) : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkFor floor ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) rq Qh ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkFor floor ρ.kv.au ρ.raft ρ.kv (stampedHeaderBound s E tok) rq Qh ∗
       (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
       srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"raftRequest"))

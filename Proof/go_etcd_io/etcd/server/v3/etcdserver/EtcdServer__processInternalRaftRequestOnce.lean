@@ -250,10 +250,10 @@ local macro "piro_tail" : tactic => `(tactic| (
       iexists ρ.wait, γh.takenName
       iframe Hwn Hregd
     -- (step 5) with auth on, the stamped header's binding, which the write's grant carries
-    ihave #Hgb : □ (⌜on = true⌝ → hdrBoundM true s E tok
+    ihave #Hgb : □ (⌜on = true⌝ → stampedHeaderBound s E tok
         ⟨id, hv.Username', hv.AuthRevision'⟩) $$ []
     · iintro !> %hon; subst hon; iexact Hhb
-    imod kv_prop_au_for floor on ρ.raft ρ.kv bs (hdrBoundM true s E tok) rq rq'
+    imod kv_prop_au_for floor on ρ.raft ρ.kv bs (stampedHeaderBound s E tok) rq rq'
       ⟨id, hv.Username', hv.AuthRevision'⟩ Qh
       (Hbsne (by simp [apply.withHeader])) Hdec Hwire Hk id γf Hidrq ⊤
       CoPset.subseteq_top CoPset.subseteq_top CoPset.subseteq_top HauOn
