@@ -21677,3 +21677,30 @@ Closed 2026-12-07 (branch `i88b-fdp/2026-12-07`): one spec per level, `syscall.F
 - 2026-12-14 (**#92 Stage 1 snapshot replacement** on `live514-codex1/2026-12-14`, WIP). SnapshotRow.retireOpened recovers both the flag and the MVCC share from the matching open receipt and preserves the receipt for SetBackend. The scheduler carries the flag recovery rule. Publication needs the commit observer to supply that rule. The selected snapshot walk and first replacement after restart remain open.
 - 2026-12-14 (**#92 Stage 1 snapshot replacement** on `live528-codex1/2026-12-14`, WIP). The hook records the server’s stable logical names. The ordinary fresh and restart batch proofs at the pinned member and guarded timer preserve them. Startup and the snapshot postcondition supply the equality. The actual selected snapshot walk is still open.
 - 2026-12-14 (**#92 Stage 1 snapshot replacement** on `live539-codex1/2026-12-14`, WIP). The fresh and restart creation proofs put one last-write share in the batch lock and keep one for `SetBackend`. `wp_ci_swapOpened` consumes that share and the open receipt to replace the writer and return the resources for Restore. Calling these lemmas in the selected snapshot walk remains open.
+
+
+2026-12-14 (**#92 Stage 1 held writer** on `live931-codex1/2026-12-14`, WIP). Both member startup paths now supply the incoming snapshot job and reach public Start. X04.startB_builtRFFreshPinned and X04.startB_builtRFRestartPinned take constructed servers to serving members. The fresh backend derives its first commit law and WriterFreshPublicationLinked proves the handoff through first publication. The fresh bootstrap walk now checks through Finalize and WAL creation. The guarded restart NewServer core returns the writer registration and selected server resources given the bootstrap and ticket laws. X04.newServer_law_imageGuarded instantiates the restart core at the member given the fresh branch. X04.start_guarded serves both branches. X04.fresh_callWriter supplies the fresh bootstrap result at the current registry. MemberGuardedLinked assembles ImgR.Hyps and the distributed boot proof conditional on Stage1.FreshGuarded. After publication, freshRest_backend transfers the backend and stop channels to srvPrI. freshStorage_to_guardedRow assembles the snapshot resources from the published shares. fresh_selected_writer carries pending writes into the running commit invariant after activation. X04.freshPinnedHandover links the WAL and backend to the same writer. Their use in the fresh NewServer constructor, the unconditional proof and end-to-end validation remain open.
+
+## #92 stage 1: theorem A closed over the real member, X04's holes named (2026-12-12, branch `z4-land-prep/2026-12-12`)
+
+Stage 1's final theorem is `Skel.etcdBootCOff_realOf` (`Proof/.../dist/crash/skel/ThmARealLinked.lean`, a linking
+module): theorem A's conclusion (`etcdBootCOff_img` less its realization `Rf`, its hypotheses `hH` and the canonical
+`Serve`) for the first class (auth off, lease `.none`, retention 0), with `Rf := Stage1.realR H.seams` (RealCheck's
+`realR`, `X04.member` at the member's names), `hH := Stage1.realR_hyps H` and X03 (`Stage1.hServe`) proved, over one
+hypothesis `H : ∀ [G], Stage1.Holes`: the six holes of `notes/x04/RealCheck.lean`, stated as there (each law with
+RealCheck's context `Hd`, `Hcls`, `hb`, `he`, `hs` as premises):
+
+| field      | hole          | still needed (`notes/x04/README.md`)                         |
+|------------|---------------|--------------------------------------------------------------|
+| `seams`    | W27           | the concrete restart seams (a definition)                    |
+| `dataOpen` | D29           | the data store's open at the member                          |
+| `alloc`    | W41/D39/D40   | the fresh allocation (the fresh-state restriction)           |
+| `core`     | W07           | the conditional `NewServer.wp_proofRCore`, linked            |
+| `walk`     | W06           | the restart walk at the seams                                |
+| `fresh`    | W02           | the fresh walk (W49 and D53/D54 passed as RealCheck does)    |
+
+It is restated in `skel/Results.lean` (`#print axioms`: no `sorry`), the root of
+`etc/tcb-collections/etcd-robust-stage1.txt`. The final landing builds a `Stage1.Holes` from the linked proofs and
+states `etcdBootCOff_real` (RealCheck's type, which RealCheck's ClosureChk compares with theorem A) as
+`etcdBootCOff_realOf holes`, restated beside it in `skel/Results.lean`; theorem A's statement and every trusted text
+are unchanged. RealCheck stays the diagnostic until then.
