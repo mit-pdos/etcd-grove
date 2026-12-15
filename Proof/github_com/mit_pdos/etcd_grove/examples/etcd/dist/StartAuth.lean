@@ -247,6 +247,7 @@ theorem etcd_startAuthLease (d : Deployment) (Hd : d.WellFormed) (h6 : d.workloa
   ihave #Hkvi := kvInvOn_of_clusterFacts (Gg := Gg) c $$ Hcf
   imod (show ⊢ |==> srvReqLogLb (GF := GF) γR [] by unfold srvReqLogLb; exact monoListLbOwn_nil _) with #HL0
   have hax := bootStOn_absent c.γk hlog (distPs d) _ hbl go!"a/x"
+  imod etcd_authlease.cell_boot c.γk _ hax $$ Hetcd with ⟨Hetcd, -⟩
   imodintro
   iexists ρ0
   isplitl [Hms]
