@@ -260,9 +260,11 @@ P6.2, 2026-11-03): what the store's construction gives from the admin steps' spe
 (`isAuthStepsX_of_authInvTB`, for all `bel Pk f T`), so that an install can rebuild
 `authApplyResB`'s hook facts at the new backend. (I-A, I-L; zeldovich-4, codex-1 #92 7688440732) At any gate `G'`
 stronger than `G`, given the backend's `GetUser` on `bel` and, under `G'`, its write contract
-(`apply.isAuthStepsX_of_authInvTBU`). -/
+(`apply.isAuthStepsX_of_authInvTBU`). Keep the store invariant for the session-based
+methods on this same store. -/
 def authStepsAny (stl : Loc) (γa : auth.AuthNames) (RD : IProp GF) (G : Prop := True) : IProp GF :=
-  iprop(□ ∀ (G' : Prop) (bel : Loc) (Pk : IProp GF) (f : GoFunc) (T Wb : IProp GF),
+  iprop((∃ R : IProp GF, auth.authInv stl R (.on γa)) ∗
+    □ ∀ (G' : Prop) (bel : Loc) (Pk : IProp GF) (f : GoFunc) (T Wb : IProp GF),
     ⌜G' → G⌝ -∗ authGetUserAt bel (.on γa) T -∗ □ (⌜G'⌝ -∗ authWBackendAt bel (.on γa) Pk f T Wb) -∗
     apply.isAuthStepsX (auth.authIface stl) Pk f (.on γa) (auth.tieRes stl (.on γa))
       (adminW stl bel (.on γa) Pk f T Wb) Wb RD G')
@@ -625,7 +627,9 @@ theorem authApplyResB_kb_congr (M : auth.AuthMode) (stl : Loc) (st : auth.AuthSt
 theorem authStepsAny_gate (stl : Loc) (γa : auth.AuthNames) (RD : IProp GF) {G G' : Prop} (h : G' → G) :
     authStepsAny (GF := GF) stl γa RD G ⊢ authStepsAny stl γa RD G' := by
   unfold authStepsAny
-  iintro #H !> %G'' %bel %Pk %f %T %Wb %hG #Hgu #Hwr
+  iintro ⟨#Hinv, #H⟩
+  iframe Hinv
+  iintro !> %G'' %bel %Pk %f %T %Wb %hG #Hgu #Hwr
   iapply H $$ %G'' %bel %Pk %f %T %Wb %(fun g => h (hG g)) Hgu Hwr
 
 /-- What an install needs, at a weaker gate. -/
@@ -682,9 +686,10 @@ theorem authApplyResB_noAdmin (M : auth.AuthMode) (stl : Loc) (st : auth.AuthSta
     icases Hj with ⟨-, #HwAt, #Hsteps, -⟩
     -- (I-A, I-L) the backend's `GetUser` at the real backend, whatever the gate (`authWAtHook`'s second clause)
     iunfold authWAtHook at HwAt
-    icases HwAt with ⟨-, #Hgu⟩
+    icases HwAt with ⟨-, #Hgu, -⟩
     ihave #Hgu := Hgu $$ %W' %Pk' %Pr' HB
     iunfold authStepsAny at Hsteps
+    icases Hsteps with ⟨-, #Hsteps⟩
     ihave #Hst := Hsteps $$ %G %d.be %Pk %f %(auth.authWTok T) %(backend.wbTok d.γB) %(fun _ => trivial) Hgu []
     · iintro !> %hg; exact (hGoff hg).elim
     iframe Hfr

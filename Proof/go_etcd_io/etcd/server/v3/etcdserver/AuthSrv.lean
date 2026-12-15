@@ -961,6 +961,8 @@ theorem authStoreKitH_on
     iunfold authInstallPre
     iframe Hlife HwAt HLend Hci
     iunfold authStepsAny
+    isplitr
+    · iexists R; iexact Hinv
     iintro !> %G' %bel %Pk' %f' %T' %Wb' %_ #Hgu #Hwr
     iapply (authStepsX_adminW hEnableB hUserAddB hRoleAddB hUserGrantRoleB
         hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB stp R (.on γa) bel Pk' f' T' Wb')

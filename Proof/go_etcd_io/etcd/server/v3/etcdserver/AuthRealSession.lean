@@ -68,13 +68,6 @@ theorem pendingPr_write (Pr : Data → IProp GF) (st : auth.AuthState) (wr : aut
     authRolesBI_name, GMap.lookup_insert_ne _ _ hA, GMap.lookup_insert_ne _ _ hU,
     GMap.lookup_insert_ne _ _ hR, hoff n hn]
 
-/-- The final auth state determines the update. The hook result and original
-image are both linear resources held by the session. -/
-def sessionClose (Pk Q Post : IProp GF) (Pr : Data → IProp GF) (st : auth.AuthState) : IProp GF :=
-  iprop(⌜1 ≤ st.revision⌝ ∗ ∀ v0 : Data, ∀ v1 : Data, ⌜authBucketsAt st v1⌝ -∗
-    ⌜∀ n, ¬ auth.authBkts n → v1.lookup n = v0.lookup n⌝ -∗
-    Q -∗ Pr v0 ={⊤}=∗ Pk ∗ Post ∗ Pr v1)
-
 /-- Recover the ordinary unlock precondition from the actual final session
 view. The original batch lock stays held throughout this update. -/
 theorem lk_close_pending (γ : RNames) (d : mvcc.KBReal) (q0 : Qp)
@@ -129,39 +122,6 @@ theorem lk_unlock_pending [go_etcd_io.etcd.server.v3.storage.backend.Assumptions
   imod lk_close_pending γ d q0 W Pk Hk Q Post Pr st $$ [$Hlk $Hclose] with Hlk
   iapply (lk_unlock hUL hRB γ d s0 q0 W Pk Hk Pr t)
     $$ [$Hpkg $Hb $Ht $Hinv] %st %Post %w %Y %Φ [$Hlk $Hsw $HI $Hw $HY] HΦ
-
-/-- The hook output Q selects the resources kept inside the lock. Every
-intermediate operation preserves them and the schema Unlock returns Post
-after running the close and committing the batch. -/
-def batchSession (ti : GoInterfaceOk) (M : auth.AuthMode) (Pk : IProp GF) (f : GoFunc)
-    (T Wb : IProp GF) (Pr : Data → IProp GF)
-    (Lk : IProp GF → auth.AuthState → IProp GF → IProp GF)
-    (Sw : auth.AuthSess → IProp GF) (BL : Loc → RView → IProp GF) : IProp GF :=
-  iprop(□ (∀ (Pre Q : IProp GF),
-      {{ Pre ∗ mvcc.api.hookRun Pk f Pre Q BL ∗ T }}
-        (App (Val #(methods ti.ty go!"Lock" ti.v)) (Val #()))
-      {{ RET #(); ∃ st : auth.AuthState, Lk Q st iprop(True) ∗ Sw auth.AuthSess.init ∗ auth.authLockI M st }}) ∗
-    □ (∀ Q : IProp GF, batchOps ti (Lk Q) Sw (fun _ _ => iprop(True))) ∗
-    □ (∀ (st : auth.AuthState) (Q Post : IProp GF) (w : auth.AuthSess),
-      {{ Lk Q st iprop(True) ∗ sessionClose Pk Q Post Pr st ∗ Sw w ∗ auth.authLockI M st ∗ Wb ∗ Wb }}
-        (App (Val #(methods ti.ty go!"Unlock" ti.v)) (Val #()))
-      {{ RET #(); Post ∗ T }}))
-
-instance batchSession_persistent (ti : GoInterfaceOk) (M : auth.AuthMode) (Pk : IProp GF) (f : GoFunc)
-    (T Wb : IProp GF) (Pr : Data → IProp GF) (Lk : IProp GF → auth.AuthState → IProp GF → IProp GF)
-    (Sw : auth.AuthSess → IProp GF) (BL : Loc → RView → IProp GF) :
-    Persistent (batchSession ti M Pk f T Wb Pr Lk Sw BL) := by
-  unfold batchSession; infer_instance
-
-/-- The caller gets the same transaction for an entire auth operation.
-The session token and the lock implementation stay private to the backend. -/
-def batchSessionAt (be : GoInterface) (M : auth.AuthMode) (Pk : IProp GF) (f : GoFunc)
-    (T Wb : IProp GF) (Pr : Data → IProp GF) (BL : Loc → RView → IProp GF) : IProp GF :=
-  iprop(∃ bi : GoInterfaceOk, ⌜be = GoInterface.ok bi⌝ ∗
-    □ ({{ True }} (App (Val #(methods bi.ty go!"BatchTx" bi.v)) (Val #()))
-      {{ (tx : GoInterface), RET #tx; ∃ ti : GoInterfaceOk, ⌜tx = GoInterface.ok ti⌝ ∗
-         ∃ (Lk : IProp GF → auth.AuthState → IProp GF → IProp GF) (Sw : auth.AuthSess → IProp GF),
-           batchSession ti M Pk f T Wb Pr Lk Sw BL }}))
 
 variable [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
   [go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
@@ -263,5 +223,102 @@ theorem real_batchSession
   iframe HX
   iapply hT.2
   iframe HW HHk
+
+/-- **The write contract at `d`'s frozen hook** (`authWAtHook`, `authSchemaSrv`'s): at any schema auth backend on `d`'s
+backend, any hook `f'` frozen (`plHookRO`), the write token `authWTok` alone (`Hk = emp`). -/
+theorem real_wAtHook
+    (hLk : schema.authBatchTx.Lock.spec (GF := GF) (hG := hG))
+    (hUn : schema.authBatchTx.Unlock.spec (GF := GF) (hG := hG))
+    (hPU : schema.authBatchTx.UnsafePutUser.spec (GF := GF) (hG := hG))
+    (hDU : schema.authBatchTx.UnsafeDeleteUser.spec (GF := GF) (hG := hG))
+    (hPR : schema.authBatchTx.UnsafePutRole.spec (GF := GF) (hG := hG))
+    (hDR : schema.authBatchTx.UnsafeDeleteRole.spec (GF := GF) (hG := hG))
+    (hSE : schema.authBatchTx.UnsafeSaveAuthEnabled.spec (GF := GF) (hG := hG))
+    (hSR : schema.authBatchTx.UnsafeSaveAuthRevision.spec (GF := GF) (hG := hG))
+    (hGU : schema.authBatchTx.UnsafeGetUser.spec (GF := GF) (hG := hG))
+    (hGR : schema.authBatchTx.UnsafeGetRole.spec (GF := GF) (hG := hG))
+    (hEn : schema.authBatchTx.UnsafeReadAuthEnabled.spec (GF := GF) (hG := hG))
+    (hRev : schema.authBatchTx.UnsafeReadAuthRevision.spec (GF := GF) (hG := hG))
+    (hGA : schema.authBatchTx.UnsafeGetAllUsers.spec (GF := GF) (hG := hG))
+    (hBTs : schema.authBackend.BatchTx.spec (GF := GF) (hG := hG))
+    (hFCs : schema.authBackend.ForceCommit.spec (GF := GF) (hG := hG))
+    (hGUb : schema.authBackend.GetUser.spec (GF := GF) (hG := hG))
+    (hGRb : schema.authBackend.GetRole.spec (GF := GF) (hG := hG))
+    (hGAb : schema.authBackend.GetAllUsers.spec (GF := GF) (hG := hG))
+    (hGARs : schema.authBackend.GetAllRoles.spec (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG))
+    (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
+    (hRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
+    (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
+    (hURr : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hFEr : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
+    (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hCm : backend.batchTxBuffered.Commit.spec (GF := GF) (hG := hG))
+    (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hFE : backend.batchTxBuffered.UnsafeForEach.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (hRB : receiptBound GF ≤ 2 ^ 48)
+    (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (hP : schema.authHas d.P) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      realInv γ d s0 q0 ⊢ authWAtHook γ.γa d γ.γc := by
+  iintro ⟨#Hp1, #Hp2, #Hinv⟩
+  iunfold authWAtHook
+  isplitr
+  rotate_left
+  isplitr
+  · iintro !> %W %Pk %Pr #Hb
+    iunfold authGetUserAt
+    iintro !> %abl %lg #Habl
+    ihave ⟨#Hgu, -, -⟩ := real_reads3 hRT hRL hRU hURr hFEr hID hName hSafe hGUb hGRb hGAb
+      γ d s0 q0 W Pk hP iprop(emp) abl lg (Pr := Pr) $$ [$Hp1 $Hp2 $Hb $Hinv $Habl]
+    iunfold auth.authGetUserOk
+    iexists (ablIface abl)
+    isplitr
+    · ipureintro; rfl
+    iintro !> %hs %name %Φ !> ⟨HT, Ho⟩ HΦ
+    iapply Hgu $$ %hs %name [HT Ho]
+    · iframe HT Ho
+    inext
+    iintro %u ⟨⟨HT, -⟩, Ho, Hu⟩
+    iapply HΦ
+    iframe HT Ho Hu
+  isplitr
+  · iintro !> %abl %lg %W %Pk %Pr %f #Habl #Hb #Hpl
+    icases isBackend_b d.γB d.P W Pk d.be Pr $$ Hb with
+      ⟨%t, %rt, %db, %lg', -, -, -, -, -, -, -, -, -, -, -, %HPw⟩
+    iapply real_batchSession hBTs hBT hLk hUn hPU hDU hPR hDR hSE hSR hGU hGR hEn hRev hGA
+      hLI hUL hCm hUP hDel hUR hFE hID hName hSafe hRB γ d s0 q0 W Pk iprop(emp) Pr HPw hP abl lg
+      DFrac.discard f (auth.authWTok γ.γc) sep_emp.symm
+    iframe #
+    iintro !> - -; iempintro
+  · iintro !> %abl %lg %W %Pk %Pr #Habl #Hb
+    iunfold ablOn at Habl
+    icases Habl with ⟨#Hbf, -⟩
+    ihave #HFC := real_forceCommit hFC γ d s0 q0 W Pk iprop(emp) Pr $$ [$Hp1 $Hb $Hinv]
+    iunfold auth.forceCommitAt
+    iintro !> %bi %hbi
+    have h : ablIface abl = bi := GoInterface.ok.inj hbi
+    subst bi
+    iintro !> %Φ ⟨HT, Hw⟩ HΦ
+    wp_apply (hFCs abl (schema.beIface d.be) iprop((auth.authWTok γ.γc ∗ emp) ∗ wbTok d.γB)
+        iprop(auth.authWTok γ.γc ∗ emp)) $$ [$Hp2 $Hbf HT Hw] as ⟨HT, -⟩
+    · isplitl [HT Hw]
+      · iframe HT Hw
+      iexact HFC
+    iapply HΦ
+    iexact HT
+  iintro !> %abl' %lg' %W' %Pk' %f' #Habl #Hb #Hpl %-
+  icases isBackend_b d.γB d.P W' Pk' d.be $$ Hb with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -, -, -, -, %HPw⟩
+  iapply real_wbackendOkR hLk hUn hPU hDU hPR hDR hSE hSR hGU hGR hEn hRev hGA hBTs hFCs hGUb hGRb hGAb hGARs hBT hFC hRT hRL hRU hURr hFEr hLI hUL hCm hUP hDel hUR hFE hID hName hSafe hRB γ d s0 q0 W' Pk' iprop(emp) (fun _ => iprop(True)) HPw hP abl' lg' DFrac.discard f'
+    (auth.authWTok γ.γc) sep_emp.symm (fun _ _ => iprop(True)) RbA_Pr_true
+  iframe #
+  iintro !> - -; iempintro
 
 end Perennial.EtcdGrove.authReal

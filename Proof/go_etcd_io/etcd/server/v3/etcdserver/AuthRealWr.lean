@@ -12,6 +12,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthRealLife
+public import Proof.go_etcd_io.etcd.server.v3.auth.BatchOps
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeRange
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeForEach
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafePut
@@ -1928,51 +1929,6 @@ theorem lk_reads (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG 
     · iunfold lkT; iexists bs; iframe Hl HR
     iapply schema.roleOutDX_are st _ u name dR hr $$ Hu
 
-open auth in
-/-- All operations performed while holding the schema lock. The immediate
-and deferred contracts share the same readers and all six writers. -/
-def batchOps (ti : GoInterfaceOk) (Lk : AuthState → IProp GF → IProp GF)
-    (Sw : AuthSess → IProp GF) (RbA : AuthState → AuthWr → IProp GF) : IProp GF :=
-  iprop(□ (∀ X : IProp GF, authReaderOk ti (fun st => Lk st X)) ∗
-    □ (∀ (st : AuthState) (X : IProp GF) (u : Loc) (ur : UserRec) (w : AuthSess),
-      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownUser u ur ∗ RbA st (.putUser ur) ∗
-          ⌜w.users ≠ .dels ∧ ur.roles.Pairwise go.GoStringLt ∧ 0 < ur.name.length ∧
-            ur.name.length ≤ backend.maxKeySize ∧ ∀ x ∈ ur.roles, utf8Valid x⌝ }}
-        (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #u))
-      {{ RET #(); Lk (putUserRec st ur) X ∗ Sw { w with users := .puts } ∗
-          ownUser u ur }}) ∗
-    □ (∀ (st : AuthState) (X : IProp GF) (name : GoString) (w : AuthSess),
-      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ RbA st (.delUser name) ∗ ⌜w.users ≠ .puts⌝ }}
-        (App (Val #(methods ti.ty go!"UnsafeDeleteUser" ti.v)) (Val #name))
-      {{ RET #(); Lk (delUser st name) X ∗ Sw { w with users := .dels } }}) ∗
-    □ (∀ (st : AuthState) (X : IProp GF) (r : Loc) (rr : RoleRec) (ps : auth.Role) (w : AuthSess),
-      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownRole r rr ∗ RbA st (.putRole rr.name rr) ∗
-          ⌜w.roles ≠ .dels ∧ 0 < rr.name.length ∧ rr.name.length ≤ backend.maxKeySize ∧
-            rr.toRole = ps ∧ ps.Pairwise permLt⌝ }}
-        (App (Val #(methods ti.ty go!"UnsafePutRole" ti.v)) (Val #r))
-      {{ RET #(); Lk (putRole st rr.name ps) X ∗ Sw { w with roles := .puts } ∗ ownRole r rr }}) ∗
-    □ (∀ (st : AuthState) (X : IProp GF) (name : GoString) (w : AuthSess),
-      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ RbA st (.delRole name) ∗ ⌜w.roles ≠ .puts⌝ }}
-        (App (Val #(methods ti.ty go!"UnsafeDeleteRole" ti.v)) (Val #name))
-      {{ RET #(); Lk { st with roles := GMap.delete name st.roles } X ∗
-          Sw { w with roles := .dels } }}) ∗
-    □ (∀ (st : AuthState) (X : IProp GF) (b : Bool),
-      {{ Lk st X ∗ ⧗ 1 ∗ RbA st (.saveEnabled b) }} (App (Val #(methods ti.ty go!"UnsafeSaveAuthEnabled" ti.v)) (Val #b))
-      {{ RET #(); Lk { st with enabled := b } X }}) ∗
-    □ (∀ (st : AuthState) (X : IProp GF) (rev : w64),
-      {{ Lk st X ∗ ⧗ 1 ∗ RbA st (.saveRev rev) }} (App (Val #(methods ti.ty go!"UnsafeSaveAuthRevision" ti.v)) (Val #rev))
-      {{ RET #(); Lk { st with revision := uint.nat rev } X }}) ∗
-    -- the reads with the message as `proto.Unmarshal` returns it, the caller's (appended; the
-    -- auth plan's S4c): `UserGrantRole` appends to a user's `Roles`, `RoleGrantPermission` to a
-    -- role's `KeyPermission` and writes an entry (schema's `unsafeGetUser`/`unsafeGetRole` return
-    -- them so: `userOutDX`, `roleOutDX`)
-    □ (∀ (st : AuthState) (X : IProp GF) (name : GoString),
-      {{ Lk st X }} (App (Val #(methods ti.ty go!"UnsafeGetUser" ti.v)) (Val #name))
-      {{ (u : Loc), RET #u; Lk st X ∗ userOutX u st name }}) ∗
-    □ (∀ (st : AuthState) (X : IProp GF) (name : GoString),
-      {{ Lk st X }} (App (Val #(methods ti.ty go!"UnsafeGetRole" ti.v)) (Val #name))
-      {{ (r : Loc), RET #r; Lk st X ∗ roleOutX r st name }}))
-
 /-- The installed backend predicates need only hold at the lock boundaries.
 The session carries its own resources through reads, puts and deletes. -/
 theorem real_batchOps
@@ -2949,77 +2905,6 @@ theorem real_createAuthBuckets
       iframe HT HHk
   iapply HΦ
   iframe HT HHk
-
-/-- **The write contract at `d`'s frozen hook** (`authWAtHook`, `authSchemaSrv`'s): at any schema auth backend on `d`'s
-backend, any hook `f'` frozen (`plHookRO`), the write token `authWTok` alone (`Hk = emp`). -/
-theorem real_wAtHook
-    (hLk : schema.authBatchTx.Lock.spec (GF := GF) (hG := hG))
-    (hUn : schema.authBatchTx.Unlock.spec (GF := GF) (hG := hG))
-    (hPU : schema.authBatchTx.UnsafePutUser.spec (GF := GF) (hG := hG))
-    (hDU : schema.authBatchTx.UnsafeDeleteUser.spec (GF := GF) (hG := hG))
-    (hPR : schema.authBatchTx.UnsafePutRole.spec (GF := GF) (hG := hG))
-    (hDR : schema.authBatchTx.UnsafeDeleteRole.spec (GF := GF) (hG := hG))
-    (hSE : schema.authBatchTx.UnsafeSaveAuthEnabled.spec (GF := GF) (hG := hG))
-    (hSR : schema.authBatchTx.UnsafeSaveAuthRevision.spec (GF := GF) (hG := hG))
-    (hGU : schema.authBatchTx.UnsafeGetUser.spec (GF := GF) (hG := hG))
-    (hGR : schema.authBatchTx.UnsafeGetRole.spec (GF := GF) (hG := hG))
-    (hEn : schema.authBatchTx.UnsafeReadAuthEnabled.spec (GF := GF) (hG := hG))
-    (hRev : schema.authBatchTx.UnsafeReadAuthRevision.spec (GF := GF) (hG := hG))
-    (hGA : schema.authBatchTx.UnsafeGetAllUsers.spec (GF := GF) (hG := hG))
-    (hBTs : schema.authBackend.BatchTx.spec (GF := GF) (hG := hG))
-    (hFCs : schema.authBackend.ForceCommit.spec (GF := GF) (hG := hG))
-    (hGUb : schema.authBackend.GetUser.spec (GF := GF) (hG := hG))
-    (hGRb : schema.authBackend.GetRole.spec (GF := GF) (hG := hG))
-    (hGAb : schema.authBackend.GetAllUsers.spec (GF := GF) (hG := hG))
-    (hGARs : schema.authBackend.GetAllRoles.spec (GF := GF) (hG := hG))
-    (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
-    (hFC : backend.backend.ForceCommit.spec (GF := GF) (hG := hG))
-    (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
-    (hRL : backend.readTx.RLock.spec (GF := GF) (hG := hG))
-    (hRU : backend.readTx.RUnlock.spec (GF := GF) (hG := hG))
-    (hURr : backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG))
-    (hFEr : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
-    (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
-    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
-    (hCm : backend.batchTxBuffered.Commit.spec (GF := GF) (hG := hG))
-    (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
-    (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
-    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
-    (hFE : backend.batchTxBuffered.UnsafeForEach.spec (GF := GF) (hG := hG))
-    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
-    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
-    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
-    (hRB : receiptBound GF ≤ 2 ^ 48)
-    (γ : RNames) (d : mvcc.KBReal) (s0 q0 : Qp) (hP : schema.authHas d.P) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      realInv γ d s0 q0 ⊢ authWAtHook γ.γa d γ.γc := by
-  iintro ⟨#Hp1, #Hp2, #Hinv⟩
-  iunfold authWAtHook
-  isplitr
-  rotate_left
-  · iintro !> %W %Pk %Pr #Hb
-    iunfold authGetUserAt
-    iintro !> %abl %lg #Habl
-    ihave ⟨#Hgu, -, -⟩ := real_reads3 hRT hRL hRU hURr hFEr hID hName hSafe hGUb hGRb hGAb
-      γ d s0 q0 W Pk hP iprop(emp) abl lg (Pr := Pr) $$ [$Hp1 $Hp2 $Hb $Hinv $Habl]
-    iunfold auth.authGetUserOk
-    iexists (ablIface abl)
-    isplitr
-    · ipureintro; rfl
-    iintro !> %hs %name %Φ !> ⟨HT, Ho⟩ HΦ
-    iapply Hgu $$ %hs %name [HT Ho]
-    · iframe HT Ho
-    inext
-    iintro %u ⟨⟨HT, -⟩, Ho, Hu⟩
-    iapply HΦ
-    iframe HT Ho Hu
-  iintro !> %abl' %lg' %W' %Pk' %f' #Habl #Hb #Hpl %-
-  icases isBackend_b d.γB d.P W' Pk' d.be $$ Hb with ⟨%t', %rt, %db, %lg, -, -, -, -, -, -, -, -, -, -, -, %HPw⟩
-  iapply real_wbackendOkR hLk hUn hPU hDU hPR hDR hSE hSR hGU hGR hEn hRev hGA hBTs hFCs hGUb hGRb hGAb hGARs hBT hFC hRT hRL hRU hURr hFEr hLI hUL hCm hUP hDel hUR hFE hID hName hSafe hRB γ d s0 q0 W' Pk' iprop(emp) (fun _ => iprop(True)) HPw hP abl' lg' DFrac.discard f'
-    (auth.authWTok γ.γc) sep_emp.symm (fun _ _ => iprop(True)) RbA_Pr_true
-  iframe #
-  iintro !> - -; iempintro
 
 /-- **The boot write contract** (`authSchemaSrv`'s `authWBackendOkR` at the unset hook): the write token with the
 clients' half of the unset hook (`Hk = plHook nil`), the hook `nil`. -/

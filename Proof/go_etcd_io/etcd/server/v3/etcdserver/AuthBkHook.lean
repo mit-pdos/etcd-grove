@@ -8,6 +8,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSessionDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
 
 @[expose] public section
@@ -61,14 +62,22 @@ instance authGetUserAt_persistent (bel : Loc) (M : auth.AuthMode) (T : IProp GF)
 (`authSchemaSrv`'s E3l/E3n clause), at the backend `γc`'s write token. (I-A, I-B; D67 step 3b, ledger
 4ca16693ab7/5b4bcc60623) The contract lends its hook `d`'s batch-lock read (`backend.rtHeldBL`), which
 `LockInsideApply` gives the hook and takes back. I-A, I-L. The separate GetUser clause works at any
-installed batch-lock predicate. Its read transaction never invokes the write hook. -/
+installed batch-lock predicate. Its read transaction never invokes the write hook.
+The last two clauses give the batch session and ForceCommit at the installed backend predicate. -/
 def authWAtHook (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) : IProp GF :=
   iprop((□ ∀ (abl' lg' : Loc) (W' Pk' : IProp GF) (f' : GoFunc),
     ablOn abl' d.be lg' -∗ backend.isBackend d.γB d.P W' Pk' d.be -∗ backend.plHookRO d.γB f' -∗
     ⌜f' ≠ func.nil⌝ -∗ auth.authWBackendOkR (authBkIface abl') (.on γa) Pk' f' (auth.authWTok γc)
       (backend.wbTok d.γB) (BL := backend.rtHeldBL d.γB d.P d.be)) ∗
-    □ ∀ (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
-      backend.isBackend d.γB d.P W Pk d.be Pr -∗ authGetUserAt d.be (.on γa) (auth.authWTok γc))
+    (□ ∀ (W Pk : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF),
+      backend.isBackend d.γB d.P W Pk d.be Pr -∗ authGetUserAt d.be (.on γa) (auth.authWTok γc)) ∗
+    (□ ∀ (abl lg : Loc) (W Pk : IProp GF) (Pr : backend.Data → IProp GF) (f : GoFunc),
+      ablOn abl d.be lg -∗ backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
+      authReal.batchSessionAt (authBkIface abl) (.on γa) Pk f (auth.authWTok γc)
+        (backend.wbTok d.γB) Pr (backend.rtHeldBL d.γB d.P d.be)) ∗
+    □ ∀ (abl lg : Loc) (W Pk : IProp GF) (Pr : backend.Data → IProp GF),
+      ablOn abl d.be lg -∗ backend.isBackend d.γB d.P W Pk d.be Pr -∗
+      auth.forceCommitAt (authBkIface abl) (auth.authWTok γc) (backend.wbTok d.γB))
 
 instance authWAtHook_persistent (γa : auth.AuthNames) (d : mvcc.KBReal) (γc : auth.AuthBkNames) :
     Persistent (authWAtHook (GF := GF) γa d γc) := by
