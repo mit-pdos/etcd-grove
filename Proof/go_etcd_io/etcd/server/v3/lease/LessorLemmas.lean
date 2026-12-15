@@ -7,6 +7,7 @@ string).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorHist
+public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseDomain
 public import Perennial.Proof.sync.RWMutexThreads
 public import Perennial.Proof.time
 public import Perennial.Golang.Theory.Map
@@ -377,7 +378,7 @@ theorem win_push (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (w : Opti
   ihave #Hidx := monoListIdxOwn_get (hs.length - 1) (C, I, T) hσ $$ Hlb
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs0, %Sm0, >Hh, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HQ⟩
+  icases Hb with ⟨%hs0, %Sm0, >Hh, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HDom, >HQ⟩
   ihave %Hh := monoListAuthOwn_agree γr.1 _ _ hs hs0 $$ Ha Hh
   obtain ⟨-, rfl⟩ := Hh
   iunfold lessorWinBody at HW
@@ -387,8 +388,8 @@ theorem win_push (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (w : Opti
   ihave Hfull := (win_full γr.2.2.2.2.2.1 ws0).2 $$ [$Hwi $Hwo $Hwt]
   imod monoListAuthOwn_update_app [(hs.length - 1, x)] $$ Hfull with ⟨Hfull, -⟩
   icases (win_full γr.2.2.2.2.2.1 _).1 $$ Hfull with ⟨Hwi, Hwo, Hwt⟩
-  imod Hclose $$ [Hh HS HU HQ Hwi] with -
-  · inext; iunfold lessorRdBody; iexists hs, Sm0; iframe Hh HS HU Htie Hids HQ
+  imod Hclose $$ [Hh HS HU HDom HQ Hwi] with -
+  · inext; iunfold lessorRdBody; iexists hs, Sm0; iframe Hh HS HU Htie Hids HQ HDom
     isplitr
     · ipureintro; exact Hok
     isplitr
@@ -435,7 +436,7 @@ theorem win_wit (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (w : Optio
   ihave #Hidx := monoListIdxOwn_get (hs.length - 1) (C, I, T) hσ $$ Hlb
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs0, %Sm0, >Hh, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HQ⟩
+  icases Hb with ⟨%hs0, %Sm0, >Hh, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HDom, >HQ⟩
   ihave %Hh := monoListAuthOwn_agree γr.1 _ _ hs hs0 $$ Ha Hh
   obtain ⟨-, rfl⟩ := Hh
   iunfold lessorWinBody at HW
@@ -450,8 +451,8 @@ theorem win_wit (γl : GName) (L : List w64) (I : GMap LeaseItem w64) (w : Optio
       obtain ⟨rfl, -⟩ := Hw
       exact HWok.1.1 _ _ (List.getLast?_eq_getElem? ▸ hl)
     · cases Hw
-  imod Hclose $$ [Hh HS HU HQ Hwi] with -
-  · inext; iunfold lessorRdBody; iexists hs, Sm0; iframe Hh HS HU Htie Hids HQ
+  imod Hclose $$ [Hh HS HU HDom HQ Hwi] with -
+  · inext; iunfold lessorRdBody; iexists hs, Sm0; iframe Hh HS HU Htie Hids HQ HDom
     isplitr
     · ipureintro; exact Hok
     isplitr
@@ -485,19 +486,20 @@ theorem hist_append (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
     (hstep : setsOk hs Sm → histOk (receiptBound GF) hs → setsOk (hs ++ [σ']) Sm ∧ histOk (receiptBound GF) (hs ++ [σ']))
     (hmono : γr.2.2.1 = true → histMono hs → histMono (hs ++ [σ']))
     (honce : histOnce hs → histOnce (hs ++ [σ'])) (hhas : ∀ id : w64, snapHas σ' id → snapHas τ id)
-    (w : Option LWin) (hwstep : winStep w τ.2.1 σ'.2.1) (hlive : itemsLive τ → itemsLive σ') :
-    lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗ monoListAuthOwn γr.1 (1 : Qp).half hs ∗
+    (w : Option LWin) (hwstep : winStep w τ.2.1 σ'.2.1) (hlive : itemsLive τ → itemsLive σ')
+    (D : List w64) (hd : ∀ x, x ∈ D ↔ (σ'.1.lookup x).isSome) (R : IProp GF) :
+    domainStep γl D E R ∗ lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗ monoListAuthOwn γr.1 (1 : Qp).half hs ∗
       monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗ winOwn γr w ⊢
-    |={E}=> monoListAuthOwn γr.1 (1 : Qp).half (hs ++ [σ']) ∗
+    |={E}=> R ∗ monoListAuthOwn γr.1 (1 : Qp).half (hs ++ [σ']) ∗
       monoListAuthOwn γr.1 (1 : Qp).half.half (hs ++ [σ']) ∗ ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗
       winOwn γr w := by
   unfold lessorRdInv
-  iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, #Hp, Ho, Hl, HSo, Hwo⟩
+  iintro ⟨HstepD, ⟨%γr1, #Hp1, #Hinv, -⟩, #Hp, Ho, Hl, HSo, Hwo⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
   subst H1
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs0, %Sm0, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HQ⟩
+  icases Hb with ⟨%hs0, %Sm0, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HDom, >HQ⟩
   icases HU with ⟨%U, HU, %HUo⟩
   icases HQ with ⟨%Q, HQ, %HQo⟩
   ihave %Hh := monoListAuthOwn_agree γr.1 _ _ hs hs0 $$ Ho Ha
@@ -509,12 +511,15 @@ theorem hist_append (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   icases HτD with >%HτD
   ihave #Hσ' := later_mono (ttlTie_sub γl (htie HτD)) $$ Hτ
   ihave #Htie' := ties_snoc γl hs σ' $$ [$Htie $Hσ']
+  ihave #Hpast := monoListLbOwn_get γr.1 _ hs $$ Ha
+  iunfold domainStep at HstepD
+  imod HstepD $$ %γr %hs %σ' %hd Hp Hpast HDom with ⟨HDom, HbackD⟩
   ihave Hfull := (hist_full γr.1 hs).2 $$ [$Ho $Hl $Ha]
   imod monoListAuthOwn_update_app [σ'] $$ Hfull with ⟨Hfull, -⟩
   icases (hist_full γr.1 _).1 $$ Hfull with ⟨Ho, Hl, Ha⟩
   ihave ⟨HW, Hwo⟩ := winBody_push γr hs τ σ' w hlast hwstep hlive $$ [$HW $Hwo]
-  imod Hclose $$ [Ha HS HU HQ HW] with -
-  · inext; iunfold lessorRdBody; iexists hs ++ [σ'], Sm; iframe Ha HS Htie' Hids HW
+  imod Hclose $$ [Ha HS HU HDom HQ HW] with -
+  · inext; iunfold lessorRdBody; iexists hs ++ [σ'], Sm; iframe Ha HS Htie' Hids HW HDom
     isplitr
     · ipureintro; exact hstep Hok.1 Hok.2
     isplitr
@@ -523,13 +528,14 @@ theorem hist_append (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
     · iexists U; iframe HU; ipureintro; exact ⟨honce HUo.1, histIn_snoc hlast hhas HUo.2.1, histCover_snoc σ' HUo.2.2⟩
     iexists Q; iframe HQ; ipureintro; exact reqOk_snoc_sub hlast (htie HτD) HQo
   imodintro
+  iframe HbackD
   iframe
 
 /-- **The owner appends a snapshot and changes the lease `l`'s item set** (`Attach`,
 `Detach`: under `l.mu`'s write lock too, whose element of the item sets' map it holds whole). -/
 theorem hist_append_set (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
     (Sm : GMap Loc (GMap LeaseItem Unit)) (τ σ' : LSnap) (l : Loc) (S S' : GMap LeaseItem Unit)
-    (E : CoPset) (hE : ↑lessorRdN ⊆ E) (hlast : hs.getLast? = some τ)
+    (E : CoPset) (hE : ↑lessorRdN ⊆ E) (hlast : hs.getLast? = some τ) (hmap : σ'.1 = τ.1)
     (htie : (∀ id : w64, (τ.2.2.lookup id).isSome ↔ (τ.1.lookup id).isSome) → tieSub τ σ')
     (hstep : setsOk hs Sm → histOk (receiptBound GF) hs → Sm.lookup l = some S →
       setsOk (hs ++ [σ']) (Sm.insert l S') ∧ histOk (receiptBound GF) (hs ++ [σ']))
@@ -549,7 +555,7 @@ theorem hist_append_set (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   subst H1
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs0, %Sm0, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HQ⟩
+  icases Hb with ⟨%hs0, %Sm0, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HDom, >HQ⟩
   icases HU with ⟨%U, HU, %HUo⟩
   icases HQ with ⟨%Q, HQ, %HQo⟩
   ihave %Hh := monoListAuthOwn_agree γr.1 _ _ hs hs0 $$ Ho Ha
@@ -569,8 +575,9 @@ theorem hist_append_set (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   imod ghost_map_update S' $$ HSf He with ⟨HSf, He⟩
   icases (ghostMapAuth_halves γr.2.1 _).1 $$ HSf with ⟨HSo, HS⟩
   ihave ⟨HW, Hwo⟩ := winBody_push γr hs τ σ' w hlast hwstep hlive $$ [$HW $Hwo]
-  imod Hclose $$ [Ha HS HU HQ HW] with -
-  · inext; iunfold lessorRdBody; iexists hs ++ [σ'], Sm.insert l S'; iframe Ha HS Htie' HW
+  ihave HDom := domainRead_stutter γr hs τ σ' hlast hmap $$ HDom
+  imod Hclose $$ [Ha HS HU HDom HQ HW] with -
+  · inext; iunfold lessorRdBody; iexists hs ++ [σ'], Sm.insert l S'; iframe Ha HS Htie' HW HDom
     isplitr
     · ipureintro; exact hstep Hok.1 Hok.2 HlS
     isplitr
@@ -611,9 +618,9 @@ theorem lessor_fresh_absent (γl : GName) (γr : LessorRdNames) (hs : List LSnap
     · ipureintro; exact Or.inr Hn
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs0, %Sm0, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HQ⟩
+  icases Hb with ⟨%hs0, %Sm0, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HDom, >HQ⟩
   icases HU with ⟨%U0, HU, %HUi⟩
-  ihave %HUe := dghostVar_agree γr.2.2.2.1 _ _ _ _ $$ HUo HU
+  ihave %HUe := everHalf_agree γr _ _ $$ [$HUo $HU]
   subst HUe
   ihave %Hh := monoListAuthOwn_agree γr.1 _ _ hs hs0 $$ Hl Ha
   obtain ⟨-, rfl⟩ := Hh
@@ -621,11 +628,11 @@ theorem lessor_fresh_absent (γl : GName) (γr : LessorRdNames) (hs : List LSnap
     rcases Hfr' with h | h
     · exact not_everIn_of_mono hlast (Hmono h) hM
     · exact not_everIn_of_histIn HUi.2.1 h
-  imod Hclose $$ [Ha HS HU HQ HW] with -
+  imod Hclose $$ [Ha HS HU HDom HQ HW] with -
   · inext
     iunfold lessorRdBody
     iexists hs, Sm0
-    iframe Ha HS Htie Hids HW HQ
+    iframe Ha HS Htie Hids HW HQ HDom
     isplitr
     · ipureintro; exact Hok
     isplitr
@@ -649,27 +656,28 @@ theorem grant_hist (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
     (T : GMap w64 w64) (id : w64) (t : w64)
     (l : Loc) (E : CoPset) (hE : ↑lessorRdN ⊆ E) (hlast : hs.getLast? = some (M, I, T))
     (hM : M.lookup id = none) (hI : ∀ it : LeaseItem, I.lookup it ≠ some id) (U : List w64)
-    (hfresh : γr.2.2.1 = true ∨ id ∉ U) (r : w64) (hrt : sint.Z r ≤ sint.Z t) (w : Option LWin) :
-    lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗ monoListAuthOwn γr.1 (1 : Qp).half hs ∗
+    (hfresh : γr.2.2.1 = true ∨ id ∉ U) (r : w64) (hrt : sint.Z r ≤ sint.Z t) (w : Option LWin)
+    (D : List w64) (hd : ∀ x, x ∈ D ↔ ((M.insert id l).lookup x).isSome) (R : IProp GF) :
+    domainStep γl D E R ∗ lessorRdInv (GF := GF) γl ∗ lessorPinR γl γr ∗ monoListAuthOwn γr.1 (1 : Qp).half hs ∗
       monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ghostMapAuth γr.2.1 (1 : Qp).half Sm ∗
       lsF go!"ID" l ↦ id ∗ lsF go!"ttl" l ↦□ t ∗ ttlRec γl id (sint.Z t) ∗ leaseEver γl U ∗ winOwn γr w ⊢
-    |={E}=> winOwn γr w ∗ monoListAuthOwn γr.1 (1 : Qp).half (hs ++ [(M.insert id l, I, T.insert id t)]) ∗
+    |={E}=> R ∗ winOwn γr w ∗ monoListAuthOwn γr.1 (1 : Qp).half (hs ++ [(M.insert id l, I, T.insert id t)]) ∗
       monoListAuthOwn γr.1 (1 : Qp).half.half (hs ++ [(M.insert id l, I, T.insert id t)]) ∗
       ghostMapAuth γr.2.1 (1 : Qp).half (Sm.insert l (∅ : GMap LeaseItem Unit)) ∗
       ghostMapElem γr.2.1 l (DFrac.own 1) (∅ : GMap LeaseItem Unit) ∗ lsF go!"ID" l ↦□ id ∗
       leaseEver γl (U ++ [id]) ∗ leaseReqIs γl id r := by
   unfold lessorRdInv leaseEver leaseReqIs
-  iintro ⟨⟨%γr1, #Hp1, #Hinv, -⟩, #Hp, Ho, Hl, HSo, HID, #Httl, #HttlR, ⟨%γr2, #Hp2, HUo⟩, Hwo⟩
+  iintro ⟨HstepD, ⟨%γr1, #Hp1, #Hinv, -⟩, #Hp, Ho, Hl, HSo, HID, #Httl, #HttlR, ⟨%γr2, #Hp2, HUo⟩, Hwo⟩
   ihave %H1 := lessorPinR_agree γl γr γr1 $$ [$Hp $Hp1]
   subst H1
   ihave %H2 := lessorPinR_agree γl γr γr2 $$ [$Hp $Hp2]
   subst H2
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs0, %Sm0, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HQ⟩
+  icases Hb with ⟨%hs0, %Sm0, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HDom, >HQ⟩
   icases HU with ⟨%U0, HU, %HUi⟩
   icases HQ with ⟨%Q, HQ, %HQo⟩
-  ihave %HUe := dghostVar_agree γr.2.2.2.1 _ _ _ _ $$ HUo HU
+  ihave %HUe := everHalf_agree γr _ _ $$ [$HUo $HU]
   subst HUe
   ihave %Hh := monoListAuthOwn_agree γr.1 _ _ hs hs0 $$ Ho Ha
   obtain ⟨-, rfl⟩ := Hh
@@ -686,6 +694,9 @@ theorem grant_hist (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   ihave #Hτ := ties_last γl hlast $$ Htie
   ihave #Hσ' := ttlTie_insertL γl M I I T id l t hM $$ [$Hτ $Httl $HttlR]
   ihave #Htie' := ties_snoc γl hs _ $$ [$Htie $Hσ']
+  ihave #Hpast := monoListLbOwn_get γr.1 _ hs $$ Ha
+  iunfold domainStep at HstepD
+  imod HstepD $$ %γr %hs %(M.insert id l, I, T.insert id t) %hd Hp Hpast HDom with ⟨HDom, HbackD⟩
   ihave Hfull := (hist_full γr.1 hs).2 $$ [$Ho $Hl $Ha]
   imod monoListAuthOwn_update_app [(M.insert id l, I, T.insert id t)] $$ Hfull with ⟨Hfull, -⟩
   icases (hist_full γr.1 _).1 $$ Hfull with ⟨Ho, Hl, Ha⟩
@@ -693,7 +704,7 @@ theorem grant_hist (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
   imod ghost_map_insert l (∅ : GMap LeaseItem Unit) Hfresh $$ HSf with ⟨HSf, He⟩
   icases (ghostMapAuth_halves γr.2.1 _).1 $$ HSf with ⟨HSo, HS⟩
   ipersist HID
-  imod dghostVar_update_halves (U ++ [id]) γr.2.2.2.1 U U $$ HUo HU with ⟨HUo, HU⟩
+  imod everHalf_update γr U (U ++ [id]) $$ [$HUo $HU] with ⟨HUo, HU⟩
   have hev : ¬ everIn hs id := by
     rcases hfresh with h | h
     · exact not_everIn_of_mono hlast (Hmono h) hM
@@ -712,9 +723,9 @@ theorem grant_hist (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
       by_cases h : id = x
       · exact Or.inl h
       · exact Or.inr ⟨h, this⟩) $$ [$HW $Hwo]
-  imod Hclose $$ [Ha HS HU HQ HW] with -
+  imod Hclose $$ [Ha HS HU HDom HQ HW] with -
   · inext; iunfold lessorRdBody; iexists hs ++ [(M.insert id l, I, T.insert id t)], Sm.insert l ∅
-    iframe Ha HS Htie' HW
+    iframe Ha HS Htie' HW HDom
     isplitr
     · ipureintro; exact setsOk_grant hlast Hok.1 Hok.2 hM hI hnew
     isplitr
@@ -749,6 +760,7 @@ theorem grant_hist (γl : GName) (γr : LessorRdNames) (hs : List LSnap)
       iexact Hids
     iexists Q.insert id r; iframe HQ; ipureintro; exact reqOk_grant hlast hev hrt HQo
   imodintro
+  iframe HbackD
   iframe Ho Hl HSo He HID Hwo
   isplitl [HUo]
   · iexists γr; iframe Hp HUo
@@ -784,11 +796,11 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
     (l : Loc) (c : GoChan) (I I0 : GMap LeaseItem w64) (sm : Loc) (t : w64) (E : CoPset)
     (hE : ↑lessorRdN ⊆ E) (hl : l ≠ null) (hM : M.lookup id = none)
     (hL : ∀ x : w64, x ∈ L ↔ (M.lookup x).isSome) (U : List w64) (r : w64)
-    (hrt : sint.Z r ≤ sint.Z t) (w : Option LWin) :
+    (hrt : sint.Z r ≤ sint.Z t) (w : Option LWin) (R : IProp GF) :
     lessorRdInv (GF := GF) γl ∗ (lessorModeIs γl true ∨ ⌜id ∉ U⌝) ∗ leaseEver γl U ∗
         lessorAuth γl 1 lp L M ∗
         leaseClosers γl L I0 w ∗
-        leaseRevokers γl L ∗
+        leaseHandles γl L ∗ domainStep γl (L ++ [id]) E R ∗
         (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR γl γr ∗
           monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝) ∗
         lsF go!"ttl" l ↦□ t ∗ ttlRec γl id (sint.Z t) ∗ lsF go!"revokec" l ↦□ c ∗ revokeCloser c ∗
@@ -799,13 +811,13 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
         ([∗list] _x ∈ List.replicate (sync.rwmutex.actualMaxReaders.toNat - 1) (),
           sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) ⊢
       |={E}=> lessorAuth γl 1 lp L (M.insert id l) ∗ leaseClosers γl (L ++ [id]) I0 w ∗
-        leaseRevokers γl (L ++ [id]) ∗
+        leaseHandles γl (L ++ [id]) ∗ R ∗
         (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR γl γr ∗
           monoListAuthOwn γr.1 (1 : Qp).half.half hs ∗
           ⌜∃ T, hs.getLast? = some (M.insert id l, I, T)⌝) ∗
         isLeaseObj γl l ∗ lsF go!"ID" l ↦□ id ∗ leaseLiveFrom γl 0 id l ∗ leaseEver γl (U ++ [id]) ∗
         leaseReqIs γl id r := by
-  iintro ⟨#Hrd, Hfr, HUo, Ha, Hcls, Hrvk, ⟨%γrl, %hsl, #Hprl, Hl, %Hlastl⟩, #Httl, #HttlR, #Hrc, Hrcl, HiS, Hsm,
+  iintro ⟨#Hrd, Hfr, HUo, Ha, Hcls, Hrvk, HstepD, ⟨%γrl, %hsl, #Hprl, Hl, %Hlastl⟩, #Httl, #HttlR, #Hrc, Hrcl, HiS, Hsm,
     Hmu0, HID, #HexG, HexRest⟩
   iunfold leaseClosers at Hcls
   icases Hcls with ⟨%lp', %γga, %γcl, %C, %im, #Hp, %HC, Him, HI, %HIL, %HIS, Hcs, %γr, %hs, %Sm,
@@ -818,7 +830,7 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
   obtain ⟨-, rfl⟩ := Hh
   rw [Hlast] at Hlastl
   cases Hlastl
-  iunfold leaseRevokers at Hrvk
+  iunfold leaseHandles at Hrvk
   icases Hrvk with ⟨%lp'', %γga', %γcl', %C', #Hp', %HC', Hrs⟩
   ihave %Hpp := lessorPinG_agree γl lp' lp'' γga γga' γcl γcl' $$ [$Hp $Hp']
   obtain ⟨rfl, rfl, rfl⟩ := Hpp
@@ -837,8 +849,12 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
     · ihave %Hm := lessorModeIs_pin γl true γr $$ [$Hmode $Hpr]
       ipureintro; exact Or.inl Hm
     · ipureintro; exact Or.inr Hn
-  imod grant_hist γl γr hs Sm M I T id t l E hE Hlast hM hI U Hfr r hrt w
-    $$ [$Hrd $Hpr $Ho $Hl $HSo $HID $Httl $HttlR $HUo $Hwo] with ⟨Hwo, Ho, Hl, HSo, He, #HID, HUo, #Hreq⟩
+  have hd : ∀ x, x ∈ L ++ [id] ↔ ((M.insert id l).lookup x).isSome := by
+    intro x
+    rw [List.mem_append, List.mem_singleton, hL x, GMap.lookup_insert_is_Some]
+    grind
+  imod grant_hist γl γr hs Sm M I T id t l E hE Hlast hM hI U Hfr r hrt w (L ++ [id]) hd R
+    $$ [$HstepD $Hrd $Hpr $Ho $Hl $HSo $HID $Httl $HttlR $HUo $Hwo] with ⟨HbackD, Hwo, Ho, Hl, HSo, He, #HID, HUo, #Hreq⟩
   -- (the lease-grant plan's D2) the new snapshot, with the lease, at the history's last index
   ihave #Hlb0 := monoListLbOwn_get γr.1 _ _ $$ Ho
   ihave #Hidx0 := monoListIdxOwn_get hs.length (M.insert id l, I, T.insert id t)
@@ -877,7 +893,7 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
   have hlast' : (hs ++ [(M.insert id l, I, T.insert id t)]).getLast? =
       some (M.insert id l, I, T.insert id t) := by simp
   imodintro
-  iframe Ha Hlo HID Hlive HUo Hreq
+  iframe HbackD Ha Hlo HID Hlive HUo Hreq
   isplitl [Him HI Hcs He2 HiS' Hsm' HmuR Ho HSo Hwo]
   · iunfold leaseClosers
     iexists lp, γga, γcl, (M.insert id l), im
@@ -918,7 +934,7 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
     iframe Hpr Ho HSo Hwo
     ipureintro; exact ⟨_, hlast'⟩
   isplitl [Hrs He2' Hrcl]
-  · iunfold leaseRevokers
+  · iunfold leaseHandles
     iexists lp, γga, γcl, (C'.insert id l)
     iframe Hp
     isplitr
@@ -1110,7 +1126,7 @@ theorem lessor_ttlRec (γl : GName) (γr : LessorRdNames) (q : Qp) (hs : List LS
   obtain ⟨T, hT⟩ := hlast
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs0, %Sm0, >Hh, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HQ⟩
+  icases Hb with ⟨%hs0, %Sm0, >Hh, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HDom, >HQ⟩
   ihave %Hh := monoListAuthOwn_agree γr.1 _ _ hs hs0 $$ Ho Hh
   obtain ⟨-, rfl⟩ := Hh
   ihave #Hτ := ties_last γl hT $$ Htie
@@ -1124,8 +1140,8 @@ theorem lessor_ttlRec (γl : GName) (γr : LessorRdNames) (q : Qp) (hs : List LS
     icombine Httl Ht2 gives %Heq
     subst Heq
     iexact Hr
-  imod Hclose $$ [Hh HS HU HQ HW] with -
-  · inext; iunfold lessorRdBody; iexists hs, Sm0; iframe Hh HS HU Htie Hids HQ HW
+  imod Hclose $$ [Hh HS HU HDom HQ HW] with -
+  · inext; iunfold lessorRdBody; iexists hs, Sm0; iframe Hh HS HU Htie Hids HQ HW HDom
     isplitr
     · ipureintro; exact Hok
     ipureintro; exact Hmono
@@ -1148,12 +1164,12 @@ theorem lessor_ttlRecs (γl : GName) (γr : LessorRdNames) (q : Qp) (hs : List L
   obtain ⟨T, hT⟩ := hlast
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs0, %Sm0, >Hh, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HQ⟩
+  icases Hb with ⟨%hs0, %Sm0, >Hh, >HS, >%Hok, >%Hmono, >HU, #Htie, #>Hids, >HW, >HDom, >HQ⟩
   ihave %Hh := monoListAuthOwn_agree γr.1 _ _ hs hs0 $$ Ho Hh
   obtain ⟨-, rfl⟩ := Hh
   ihave #Hτ := ties_last γl hT $$ Htie
-  imod Hclose $$ [Hh HS HU HQ HW] with -
-  · inext; iunfold lessorRdBody; iexists hs, Sm0; iframe Hh HS HU Htie Hids HQ HW
+  imod Hclose $$ [Hh HS HU HDom HQ HW] with -
+  · inext; iunfold lessorRdBody; iexists hs, Sm0; iframe Hh HS HU Htie Hids HQ HW HDom
     isplitr
     · ipureintro; exact Hok
     ipureintro; exact Hmono

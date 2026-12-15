@@ -75,8 +75,8 @@ theorem lease.lessor.Revoke.wp_proofAt (Own : mvcc.KBReal → IProp GF → backe
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
     (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
     (hisB : mvcc.api.mvccBackend_isBackend.law (GF := GF) (hG := hG))
-    (hLD : lease.lessor.Revoke.deleteAt Own Close) :
-    lease.lessor.Revoke.specAt Own Close := by
+    (hLD : lease.lessor.Revoke.deleteAt Own Close) (D : Option (IProp GF) := none) :
+    lease.lessor.Revoke.specAt Own Close D := by
   intro lp γ id rd q B P f σ₀ L r Pre Q Y w
   dsimp only
   wp_start as ⟨#Hinv, #Hrev, Hrdr, Hro, Hrd, Hbk, #Hhook, HPre, Htr, %Hlen, Hau, Hown, Hrvk, Hrb, %Hlpar,
@@ -122,6 +122,7 @@ theorem lease.lessor.Revoke.wp_proofAt (Own : mvcc.KBReal → IProp GF → backe
     iapply HΦ
     iframe Hrdr Hro Hbk Hbeon
     ileft
+    ihave Hrvk := domainIn_err D (mvccLeases γ) L (L.filter (· != id)) hnot $$ Hrvk
     iframe HPre Hrb Hrvk
     isplitr
     · ipureintro; exact hnot
@@ -150,7 +151,8 @@ theorem lease.lessor.Revoke.wp_proofAt (Own : mvcc.KBReal → IProp GF → backe
     injection HMl with HMl
     subst HMl
     -- the revokers' half of the element and the right to close `l.revokec`, kept until the end
-    iunfold leaseRevokers at Hrvk
+    ihave ⟨Hrvk, HstepD⟩ := domainIn_ok D (mvccLeases γ) L (L.filter (· != id)) hidL $$ Hrvk
+    iunfold leaseHandles at Hrvk
     icases Hrvk with ⟨%lp3, %γga3, %γcl3, %C3, #Hp3, %HC3, Hrs⟩
     ihave %Hpp := lessorPinG_agree _ lp lp3 γga γga3 γcl γcl3 $$ [$Hp $Hp3]
     obtain ⟨rfl, rfl, rfl⟩ := Hpp
@@ -508,7 +510,8 @@ theorem lease.lessor.Revoke.wp_proofAt (Own : mvcc.KBReal → IProp GF → backe
           · left; dsimp only at hx ⊢
             exact (HC4 x).1 (HIL4 it x hx))
         w (winStep_same w _) (fun _ => itemsLive_of _ hIL5 hC5)
-        $$ [$Hrdi $Hpr $Ho $Hhl $HSo $Hwo] with ⟨Ho, Hhl, HSo, Hwo⟩
+        (L.filter (· != id)) hC5 (domainPost D (mvccLeases γ))
+        $$ [$HstepD $Hrdi $Hpr $Ho $Hhl $HSo $Hwo] with ⟨HdoneD, Ho, Hhl, HSo, Hwo⟩
       imodintro
       have hlast' : (hs ++ [(C4.delete id, mvcc.pendItems σ₀.log (ks'.map mvcc.Change.del),
           T.delete id)]).getLast? =
@@ -571,7 +574,8 @@ theorem lease.lessor.Revoke.wp_proofAt (Own : mvcc.KBReal → IProp GF → backe
         isplitr
         · ipureintro; exact HIS4
         iexists γr, _, Sm; iframe Hpr Ho HSo Hwo; ipureintro; exact ⟨_, hlast'⟩
-      iunfold leaseRevokers
+      iunfold domainOut; iframe HdoneD
+      iunfold leaseHandles
       iexists lp, γga, γcl, (C3.delete id)
       iframe Hp Hrs
       ipureintro
@@ -592,7 +596,7 @@ theorem lease.lessor.Revoke.wp_proof
     lease.lessor.Revoke.spec (GF := GF) (hG := hG) := by
   apply lease.lessor.Revoke.wp_proofAt
     (fun B _ r => backend.rbPart B.γB (· = mvcc.leaseName) r)
-    (fun _ P Y => iprop(|={⊤}=> P ∗ Y)) hKeys hSort hUDL hBT hsh hisB
+    (fun _ P Y => iprop(|={⊤}=> P ∗ Y)) hKeys hSort hUDL hBT hsh hisB (D := none)
   intro tw γ trace σ pend q bk Pk t b key k dq r Φ
   iintro ⟨-, H⟩
   iapply hLD tw γ trace σ pend q bk Pk t b key k dq (· = mvcc.leaseName) r Φ rfl $$ H

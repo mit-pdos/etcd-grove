@@ -673,7 +673,7 @@ theorem leaseTTLAt_ge_req (γl : GName) (j : Nat) (id r t : w64) (E : CoPset)
   subst H1; subst H2
   iinv Hinv with Hb Hclose
   iunfold lessorRdBody at Hb
-  icases Hb with ⟨%hs, %Sm, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, Hids, >HW, >HQ⟩
+  icases Hb with ⟨%hs, %Sm, >Ha, >HS, >%Hok, >%Hmono, >HU, #Htie, Hids, >HW, >HDom, >HQ⟩
   icases HQ with ⟨%Q, HQ, %HQo⟩
   ihave %Hhj := mono_list_auth_idx_lookup γr.1 _ hs j τ $$ Ha Hj
   ihave %Hqr := ghost_map_lookup $$ HQ Hq
@@ -682,8 +682,8 @@ theorem leaseTTLAt_ge_req (γl : GName) (j : Nat) (id r t : w64) (E : CoPset)
   ihave #Hτt := BigSepL.bigSepL_lookup (Φ := fun _ σ => ttlTieH (GF := GF) σ) Hhj $$ HtieH
   iunfold ttlTieH at Hτt
   icases Hτt with ⟨%Hdom, -⟩
-  imod Hclose $$ [Ha HS HU Hids HW HQ] with -
-  · inext; iunfold lessorRdBody; iexists hs, Sm; iframe Ha HS HU Htie Hids HW
+  imod Hclose $$ [Ha HS HU Hids HW HDom HQ] with -
+  · inext; iunfold lessorRdBody; iexists hs, Sm; iframe Ha HS HU Htie Hids HW HDom
     isplitr
     · ipureintro; exact Hok
     isplitr
@@ -720,7 +720,8 @@ theorem ever_live_mono (γl : GName) (U L : List w64) (I : GMap LeaseItem w64) (
   iunfold lessorRdBody at Hb
   icases Hb with ⟨%hs0, %Sm0, >Ho, >HS, >%Hok, >%Hmono, >HU, Hrest⟩
   icases HU with ⟨%U0, HU, %HUi⟩
-  ihave %HUe := dghostVar_agree γr.2.2.2.1 _ _ _ _ $$ HUo HU
+  ihave %HUe := everHalf_agree γr _ _ $$ [HUo HU]
+  · iframe HUo HU
   subst HUe
   ihave %Hh := monoListAuthOwn_agree γr.1 _ _ hs hs0 $$ Ha Ho
   obtain ⟨-, rfl⟩ := Hh

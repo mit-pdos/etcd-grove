@@ -130,7 +130,7 @@ theorem lease.lessor.Attach.wp_proof : lease.lessor.Attach.spec (GF := GF) (hG :
       · simp only [hi, ↓reduceIte] at h; exact HIL it id' h
     iapply fupd_wp
     imod hist_append_set γl γr hs Sm (M, I, Tl) (M, insertAll I ys id, Tl) l S (insertAll S ys ()) ⊤
-      (fun _ _ => CoPset.mem_full) Hlastl (fun hT => tieSub_items M I _ Tl hT)
+      (fun _ _ => CoPset.mem_full) Hlastl rfl (fun hT => tieSub_items M I _ Tl hT)
       (fun hok hh hS => setsOk_items Hlastl hok hh HMl hS (itemsFor_attach I id S ys)
         (fun id' hne it => attach_other I id id' ys Hxs0 hne it)
         (fun _ => ⟨Hcost, Nat.lt_of_lt_of_le Hcost Hrb⟩))

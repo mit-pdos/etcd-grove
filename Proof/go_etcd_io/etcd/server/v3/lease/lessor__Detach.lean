@@ -133,7 +133,7 @@ theorem lease.lessor.Detach.wp_proof : lease.lessor.Detach.spec (GF := GF) (hG :
       · simp only [hi, ↓reduceIte] at h; exact HIL it id' h
     iapply fupd_wp
     imod hist_append_set γl γr hs Sm (M, I, Tl) (M, deleteAll I ys, Tl) l S (deleteAll S ys) ⊤
-      (fun _ _ => CoPset.mem_full) Hlastl (fun hT => tieSub_items M I _ Tl hT)
+      (fun _ _ => CoPset.mem_full) Hlastl rfl (fun hT => tieSub_items M I _ Tl hT)
       (fun hok hh hS => setsOk_items Hlastl hok hh HMl hS (itemsFor_detach I id S ys)
         (fun id' hne it => detach_other I id id' ys Hxs0 hne it)
         (fun h => itemCostLt_deleteAll I ys h))
