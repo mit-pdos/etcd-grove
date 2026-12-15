@@ -91,12 +91,23 @@ def authKitOut (M : auth.AuthMode) (d : mvcc.KBReal) (r : GMap GoString backend.
 `on γa`, the cap's authority at the start's history `[bootState, bump bootState]`, with the store's
 invariant (which keeps the history below the cap, `auth.authStateAt_capped`), for the server to put
 in its tie of the history to the log (`authHistTie`); `True` in the other modes. -/
-def authCapM (M : auth.AuthMode) (stl : Loc)
-    (hs : List auth.AuthState := [auth.bootState, auth.bump auth.bootState]) : IProp GF :=
+def authCapM (M : auth.AuthMode) (stl : Loc) : IProp GF :=
   match M with
-  | .on γa => iprop(auth.capAuth γa hs ∗
+  | .on γa => iprop(auth.capAuth γa [auth.bootState, auth.bump auth.bootState] ∗
       ∃ R : IProp GF, auth.authInv stl R (.on γa))
   | _ => iprop(True)
+
+/-- **`authCapM` at the history `hs` the store starts at** (#92 auth-on recovery, 2026-12-14; `authStoreKitH`'s
+post): the cap at `hs` with the store's invariant; `authCapM` is it at the first start's history
+(`authCapMAt_boot`). -/
+def authCapMAt (M : auth.AuthMode) (stl : Loc) (hs : List auth.AuthState) : IProp GF :=
+  match M with
+  | .on γa => iprop(auth.capAuth γa hs ∗ ∃ R : IProp GF, auth.authInv stl R (.on γa))
+  | _ => iprop(True)
+
+theorem authCapMAt_boot (M : auth.AuthMode) (stl : Loc) :
+    authCapMAt (GF := GF) M stl [auth.bootState, auth.bump auth.bootState] = authCapM M stl := by
+  cases M <;> rfl
 
 -- `authSnapKitM`: `AuthSnapKit.lean`'s.
 
@@ -424,7 +435,7 @@ def authStoreKitH (M : auth.AuthMode) (tp : GoInterface) : IProp GF :=
         authPublishM M stl ∗
         -- (E3zb) with auth on, the request side bound to the request context's token
         □ (⌜M.isOn = true⌝ → auth.tpReady M -∗ isReqAuthBound st RD M) ∗
-        authApplyResPre M stl st0 d RD ∗ authCapM M stl hs0 ∗
+        authApplyResPre M stl st0 d RD ∗ authCapMAt M stl hs0 ∗
         -- (R-D1, 2026-11-04) the store abandoned on `NewServer`'s error path
         authAbandonM M stl d RD ∗
         -- (D22 J1a, 2026-10-26) in the mode `off`, the store's `Recover` on a new backend
@@ -651,6 +662,7 @@ theorem authStoreKitP_of_H (M : auth.AuthMode) (tp : GoInterface) :
     · exact Or.inl ⟨h1, h2, h3, rfl, rfl⟩
     · exact Or.inr ⟨h1, h2, auth.authRestartHist_boot⟩
   iapply HΦ
+  simp only [← authCapMAt_boot]
   iexact Hpost
 
 set_option maxRecDepth 16384 in
@@ -976,7 +988,7 @@ theorem authStoreKitH_on
   isplitr
   · iintro !> -; iexact HbB
   isplitl [Hcap]
-  · unfold authCapM
+  · unfold authCapMAt
     isplitl [Hcap]
     · iexact Hcap
     iexists R; iexact Hinv

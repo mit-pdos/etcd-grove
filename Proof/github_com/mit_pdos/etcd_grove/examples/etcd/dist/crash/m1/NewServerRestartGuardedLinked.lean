@@ -2131,7 +2131,7 @@ theorem NewServer.wp_proofRCoreGuarded
     $$ [HcapM]
   · have hM := HM0.2.1 trivial
     subst hM
-    iunfold authCapM at HcapM
+    iunfold authCapMAt at HcapM
     icases HcapM with ⟨Hcap, %R, #Hinv⟩
     iframe Hcap
     iexists R; iexact Hinv
