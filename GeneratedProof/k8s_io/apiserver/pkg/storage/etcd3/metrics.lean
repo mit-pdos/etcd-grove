@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.k8s_io.apiserver.pkg.storage.etcd3.metrics
 public import Perennial.GeneratedProof.errors
 public import GeneratedProof.k8s_io.apimachinery.pkg.runtime.schema
 public import GeneratedProof.k8s_io.component_base.metrics

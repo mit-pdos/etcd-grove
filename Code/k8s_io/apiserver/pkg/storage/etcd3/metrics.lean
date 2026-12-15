@@ -5,6 +5,7 @@ public import Perennial.Code.errors
 public import Code.k8s_io.apimachinery.pkg.runtime.schema
 public import Code.k8s_io.component_base.metrics
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.apiserver.pkg.storage.etcd3.metrics
 
 @[expose] public section
 
@@ -363,6 +364,7 @@ class OperationLatencyTracker.TypeAssumptions [GooseExts] [GoGlobalContext] [GoL
   set_requests : ∀ (x : OperationLatencyTracker) (y : _root_.Perennial.k8s_io.component_base.metrics.CounterMetric), go.IsGoStepPureDetTagged under (StructFieldSet OperationLatencyTracker.underlying go!"requests") (PairV #x #y) (Val #(({ x with requests' := y } : OperationLatencyTracker)))
   method_set : go.MethodSetIs OperationLatencyTracker.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType OperationLatencyTracker.ty) [(go!"Record", (some (go.signature.Signature [go.error, (go.GoType.Named go!"time.Time" [])] false [])))]
+  ptr_Record_unfold : MethodUnfold (go.GoType.PointerType OperationLatencyTracker.ty) go!"Record" OperationLatencyTracker.Record.impl
 
 attribute [instance] OperationLatencyTracker.TypeAssumptions.type_repr
   OperationLatencyTracker.TypeAssumptions.underlying
@@ -376,6 +378,7 @@ attribute [instance] OperationLatencyTracker.TypeAssumptions.type_repr
   OperationLatencyTracker.TypeAssumptions.set_requests
   OperationLatencyTracker.TypeAssumptions.method_set
   OperationLatencyTracker.TypeAssumptions.ptr_method_set
+  OperationLatencyTracker.TypeAssumptions.ptr_Record_unfold
 
 structure EtcdMetricsTracker [GooseExts] where
   mk ::
@@ -458,6 +461,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   EtcdMetricsTracker_instance : EtcdMetricsTracker.TypeAssumptions
   timestampedResourceGaugeCollector_instance : timestampedResourceGaugeCollector.TypeAssumptions
   timestampedSample_instance : timestampedSample.TypeAssumptions
+  RecordEtcdRequest_unfold : FuncUnfold RecordEtcdRequest [] RecordEtcdRequest.impl
+  RecordListLatency_unfold : FuncUnfold RecordListLatency [] RecordListLatency.impl
+  RecordEtcdEvent_unfold : FuncUnfold RecordEtcdEvent [] RecordEtcdEvent.impl
+  RecordEtcdBookmark_unfold : FuncUnfold RecordEtcdBookmark [] RecordEtcdBookmark.impl
+  RecordStorageListMetrics_unfold : FuncUnfold RecordStorageListMetrics [] RecordStorageListMetrics.impl
+  NewEtcdMetricsTracker_unfold : FuncUnfold NewEtcdMetricsTracker [] NewEtcdMetricsTracker.impl
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_schema_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.Assumptions
   import_metrics_Assumption : _root_.Perennial.k8s_io.component_base.metrics.Assumptions
@@ -469,6 +478,12 @@ attribute [instance] Assumptions.Monitor_instance
   Assumptions.EtcdMetricsTracker_instance
   Assumptions.timestampedResourceGaugeCollector_instance
   Assumptions.timestampedSample_instance
+  Assumptions.RecordEtcdRequest_unfold
+  Assumptions.RecordListLatency_unfold
+  Assumptions.RecordEtcdEvent_unfold
+  Assumptions.RecordEtcdBookmark_unfold
+  Assumptions.RecordStorageListMetrics_unfold
+  Assumptions.NewEtcdMetricsTracker_unfold
   Assumptions.import_errors_Assumption
   Assumptions.import_schema_Assumption
   Assumptions.import_metrics_Assumption

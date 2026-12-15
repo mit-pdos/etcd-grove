@@ -6,6 +6,7 @@ public import Perennial.Code.sync
 public import Perennial.Code.time
 public import Code.k8s_io.klog.v2
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.utils.trace
 
 @[expose] public section
 
@@ -338,6 +339,7 @@ class Trace.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   set_traceItems : ∀ (x : Trace) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet Trace.underlying go!"traceItems") (PairV #x #y) (Val #(({ x with traceItems' := y } : Trace)))
   method_set : go.MethodSetIs Trace.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Trace.ty) [(go!"Log", (some (go.signature.Signature [] false []))), (go!"LogIfLong", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"Nest", (some (go.signature.Signature [go.string, (go.GoType.SliceType Field.ty)] true [(go.GoType.PointerType Trace.ty)]))), (go!"Step", (some (go.signature.Signature [go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"TotalTime", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"k8s.io/utils/trace.calculateStepThreshold", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.time.Duration.ty)]))), (go!"k8s.io/utils/trace.durationIsWithinThreshold", (some (go.signature.Signature [] false [go.bool]))), (go!"k8s.io/utils/trace.logTrace", (some (go.signature.Signature [] false []))), (go!"k8s.io/utils/trace.rLock", (some (go.signature.Signature [] false []))), (go!"k8s.io/utils/trace.rUnlock", (some (go.signature.Signature [] false []))), (go!"k8s.io/utils/trace.time", (some (go.signature.Signature [] false [_root_.Perennial.time.Time.ty]))), (go!"k8s.io/utils/trace.writeItem", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"bytes.Buffer" [])), go.string, _root_.Perennial.time.Time.ty, (go.GoType.PointerType _root_.Perennial.time.Duration.ty)] false []))), (go!"k8s.io/utils/trace.writeTraceSteps", (some (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"bytes.Buffer" [])), go.string, (go.GoType.PointerType _root_.Perennial.time.Duration.ty)] false [])))]
+  ptr_LogIfLong_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"LogIfLong" Trace.LogIfLong.impl
 
 attribute [instance] Trace.TypeAssumptions.type_repr
   Trace.TypeAssumptions.underlying
@@ -359,6 +361,7 @@ attribute [instance] Trace.TypeAssumptions.type_repr
   Trace.TypeAssumptions.set_traceItems
   Trace.TypeAssumptions.method_set
   Trace.TypeAssumptions.ptr_method_set
+  Trace.TypeAssumptions.ptr_LogIfLong_unfold
 
 structure ContextTraceKey [GooseExts] where
   mk ::
