@@ -34,12 +34,6 @@ def catchupGrant (E : apply.AEnv GF) (ρ : ReqNames) :
     (etcdLeaseGrantSpecLive (EM := v3rpc.etcdModelOfServer E ρ.rd false) (mvcc.api.mvccLeases E.γ))
     req Φ ∨ etcd_dist.leaseGrantBarrierV (mvcc.api.mvccLeases E.γ) ρ.kv req Φ)
 
-abbrev bridgeGrantLaw : Prop :=
-  ∀ (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E : apply.AEnv GF)
-    (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft),
-    cluster3.memberAt γn s id ρ E cid mid R b c γ .revocable ⊢
-      isGrpcRpc b go!"/etcdserverpb.Lease/LeaseGrant" (catchupGrant E ρ)
-
 abbrev catchupMissing.spec : Prop :=
   ∀ (cl : Loc) (V : client.WEnv GF) (ρ : ReqNames) (E : apply.AEnv GF) (id : w64) (P : List EntryModel),
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →

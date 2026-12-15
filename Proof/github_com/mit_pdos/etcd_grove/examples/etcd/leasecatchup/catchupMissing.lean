@@ -38,9 +38,23 @@ theorem bridge_listing (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) 
   icases Hm with ⟨#Hb, -⟩
   iunfold cluster3.memberRegs at Hb
   icases Hb with ⟨#Hs, -⟩
-  isimp only [cluster3.servedRegs, etcdstart.etcdLeaseServedAt, etcdstart.etcdLeaseGrantLiveAt] at Hs
+  isimp only [cluster3.servedRegs, etcdstart.etcdLeaseGrantPastAt] at Hs
   icases Hs with ⟨-, -, -, #HL⟩
   iframe #
+
+/-- The local grant handler also accepts the client's prefix. -/
+theorem bridge_grant (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E : apply.AEnv GF)
+    (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft) :
+    cluster3.memberAt γn s id ρ E cid mid R b c γ .revocable ⊢
+      isGrpcRpc b go!"/etcdserverpb.Lease/LeaseGrant" (catchupGrant E ρ) := by
+  iintro #Hm
+  iunfold cluster3.memberAt at Hm
+  icases Hm with ⟨#Hb, -⟩
+  iunfold cluster3.memberRegs at Hb
+  icases Hb with ⟨#Hs, -⟩
+  isimp only [cluster3.servedRegs, etcdstart.etcdLeaseGrantPastAt] at Hs
+  icases Hs with ⟨-, #HG, -⟩
+  iExactEq HG; rfl
 
 set_option maxHeartbeats 1200000 in
 theorem catchupMissing.wp_proof
