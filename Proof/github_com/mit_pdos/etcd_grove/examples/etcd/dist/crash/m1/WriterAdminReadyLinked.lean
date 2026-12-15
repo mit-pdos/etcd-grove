@@ -1,7 +1,8 @@
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterRoleAddCallLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterRoleAddLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterAdminCallLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposeOn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterAdminProvider
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthTie
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSessionAtLinked
@@ -10,6 +11,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AdminReady
 
 @[expose] public section
 set_option linter.unusedSectionVars false
+set_option maxHeartbeats 2400000
 set_option synthInstance.maxSize 4096
 set_option synthInstance.maxHeartbeats 400000
 noncomputable section
@@ -101,17 +103,18 @@ theorem adminCall_borrow (E : apply.AEnv GF) (pb store bel : Loc) (γa : auth.Au
   iexists be
   iframe Hbe HT Hon
 
-/-- Instantiate the entry handler at a real RoleAdd. In particular the
-caller need not assume the method will succeed or have admin permission. -/
-theorem roleAdd_ready [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+/-- Prepare one authorized call, or restore the original resources on
+permission failure. No method assumes the decision in advance. -/
+theorem admin_ready [HasExt idIssueExt] [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)
     (hstore : opts.AuthStore' = auth.authIface store)
     (d : mvcc.KBReal) (hdB : E.BkTie = srvBkTie d)
     (R : IProp GF) (T : auth.AuthBkNames) (γa : auth.AuthNames) (hM : E.authMode = .on γa)
-    (γk : KVNames) (A : List EntryModel) (m : EntryModel) (rq : apply.IRRModel) (name : GoString)
+    (γk : KVNames) (A : List EntryModel) (m : EntryModel) (rq : apply.IRRModel)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hv : uint.Z γk.c0 < uint.Z m.index)
-    (hk : apply.dispatchKind rq = .authRoleAdd) (hn : rq.authRoleAdd = some name)
+    (ha : adminDispatchKind (apply.dispatchKind rq) = true)
+    (hna : apply.needAdminPermission rq = true) (hdet : authDet rq (kvAuth γk A))
     (hs : List auth.AuthState) (hl : hs.getLast? = some (kvAuth γk A))
     (log : mvcc.Log) (Pre Q Post : IProp GF) (AG : Prop) :
     let W := adminWC store d.be γa (E.Pk d) E.f T (apply.bkWT d)
@@ -121,6 +124,7 @@ theorem roleAdd_ready [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [Ha
       authGetUserAt d.be (.on γa) (auth.authWTok T) ∗
       (□ ∀ be, beOn d.be be -∗ authReal.batchSessionAt be (.on γa) (E.Pk d) E.f
         (auth.authWTok T) (apply.bkWT d) (E.PrB d) (apply.bkRd d)) ∗
+      (□ ∀ be, beOn d.be be -∗ auth.forceCommitAt be (auth.authWTok T) (apply.bkWT d)) ∗
       apply.kvOwn E log ∗ Pre ∗
       (∀ B, E.BkTie B -∗ E.BkTie B ∗ apply.bkWT B ∗ apply.bkRT B ∗
         mvcc.api.hookRun (E.Pk B) E.f Pre Q (apply.bkRd B) ∗
@@ -130,6 +134,7 @@ theorem roleAdd_ready [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [Ha
   let S := iprop(auth.authInv store R (.on γa) ∗ authGetUserAt d.be (.on γa) (auth.authWTok T) ∗
       (□ ∀ be, beOn d.be be -∗ authReal.batchSessionAt be (.on γa) (E.Pk d) E.f
         (auth.authWTok T) (apply.bkWT d) (E.PrB d) (apply.bkRd d)) ∗
+      (□ ∀ be, beOn d.be be -∗ auth.forceCommitAt be (auth.authWTok T) (apply.bkWT d)) ∗
       mvcc.api.hookRun (E.Pk d) E.f Pre Q (apply.bkRd d) ∗
       authReal.sessionClose (E.Pk d) Q Post (E.PrB d) (kvAuth γk (A ++ [m])))
   have hbackend : apply.adminPassL E.authMode hs rq → ∀ pb : Loc,
@@ -139,32 +144,78 @@ theorem roleAdd_ready [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [Ha
         apply.adminCall E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #pb)
           W Own AG (apply.adminReqOf rq) (apply.needAdminPermission rq) γa hs log Pre Post := by
     intro hpass pb
-    have hp := hpass (by simp [apply.needAdminPermission, hn])
+    have hp := hpass hna
     rw [hM] at hp
-    have hfinal : ∀ x, hs.getLast? = some x →
-        outState x (auth.roleAddF name x) = kvAuth γk (A ++ [m]) := by
-      intro x hx
-      rw [hl] at hx
-      cases hx
-      exact roleAdd_final γk A m rq name ht hd hdec hv hk hn (hp _ hl) _ (srvHist_last γk A)
     iintro ⟨#Hpkg, #Hbackend, #Hopts, HS, Hpre, Hkv⟩
     iunfold S at HS
-    icases HS with ⟨#Hinv, #Hgu, #Hbatch, Hrun, Hclose⟩
-    simp only [apply.adminReqOf, hk, hn, Option.map_some]
+    icases HS with ⟨#Hinv, #Hgu, #Hbatch, #Hfc, Hrun, Hclose⟩
     iapply adminCall_borrow E pb store d.be γa T (E.Pk d) (apply.bkWT d) Own AG
-      (some (.roleAdd name)) (apply.needAdminPermission rq) hs log Pre Post
+      (apply.adminReqOf rq) (apply.needAdminPermission rq) hs log Pre Post
     isplitr
     · iexact Hgu
     iintro %be #Hon %ad %had
-    cases had
-    iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
+    have hfinal := admin_final γk A m rq ht hd hdec hv ha hdet (hp _ hl) hs hl ad had
     ihave Hbatch := Hbatch $$ %be Hon
-    iapply writerRoleAdd_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
-      be d γa hs name _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
-    iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose
-    iintro !> Hw
-    iapply apply.bkWTFor_tie E d hdB $$ Hw
-  iintro ⟨#Hpkg, #Hu, #Hinv, #Hget, #Hbatch, Hkv, Hpre, Hinit⟩
+    ihave Hforce := Hfc $$ %be Hon
+    ihave #Hconv : iprop(□ (apply.bkWTFor E -∗ apply.bkWT d)) $$ []
+    · iintro !> Hw
+      iapply apply.bkWTFor_tie E d hdB $$ Hw
+    cases ad with
+    | authenticate n pre =>
+      rw [adminReqOf_authn rq n pre had] at ha
+      contradiction
+    | userAdd name nob =>
+      iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
+      iapply writerUserAdd_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+        be d γa hs name nob _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
+      iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
+    | roleAdd name =>
+      iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
+      iapply writerRoleAdd_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+        be d γa hs name _ (fun x hx => hfinal x _ hx rfl) log Pre Q Post AG (apply.needAdminPermission rq)
+      iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
+    | userGrantRole u role =>
+      iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
+      iapply writerUserGrantRole_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+        be d γa hs u role _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
+      iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
+    | roleGrantPermission name w =>
+      iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
+      iapply writerRoleGrantPermission_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+        be d γa hs name w _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
+      iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
+    | authEnable =>
+      iapply writerAuthEnable_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+        be d γa hs _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
+      iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv Hforce
+    | authDisable =>
+      iapply writerAuthDisable_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+        be d γa hs _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
+      iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv Hforce
+    | userDelete name =>
+      iapply writerUserDelete_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+        be d γa hs name _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
+      iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
+    | userChangePassword name pw hpw =>
+      iapply writerUserChangePassword_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+        be d γa hs name pw hpw _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
+      iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
+    | userRevokeRole name role =>
+      iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
+      iapply writerUserRevokeRole_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+        be d γa hs name role _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
+      iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
+    | roleDelete role =>
+      iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
+      iapply writerRoleDelete_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+        be d γa hs role _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
+      iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
+    | roleRevokePermission role key rangeEnd =>
+      iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
+      iapply writerRoleRevokePermission_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
+        be d γa hs role key rangeEnd _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)
+      iframe Hpkg Hbackend Hopts Hinv Hkv Hbatch Hpre Hrun Hclose Hconv
+  iintro ⟨#Hpkg, #Hu, #Hinv, #Hget, #Hbatch, #Hfc, Hkv, Hpre, Hinit⟩
   ihave Htie : E.BkTie d $$ []
   · rw [hdB]; iunfold srvBkTie; ipureintro; rfl
   ihave ⟨Htie, Hwt, Hrt, Hrun, Hclose⟩ := Hinit $$ %d Htie
@@ -174,6 +225,6 @@ theorem roleAdd_ready [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [Ha
   iapply apply.adminReady_backend E Ch p opts rq log Pre Post W γa hs Own AG S hbackend
   iframe Hpkg Hu Hpre Hkv Hrt
   iunfold S
-  iframe Hinv Hget Hbatch Hrun Hclose
+  iframe Hinv Hget Hbatch Hfc Hrun Hclose
 
 end Perennial.EtcdGrove.etcd_dist.Skel
