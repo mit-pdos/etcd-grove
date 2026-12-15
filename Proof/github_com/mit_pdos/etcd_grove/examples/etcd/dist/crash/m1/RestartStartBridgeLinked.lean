@@ -12,7 +12,7 @@ directly to:
 
 Contents:
 1. `srvBuiltRCLRt_eq_srvBuiltRCL`: exact definitional equality between `NewServerRestartCoreSelRtSpec`'s
-   `srvBuiltRCLRt (some L)` and `AuthCompRowsL.srvBuiltRCL (some L)` at default `(srvChan, srvBeOwn)`.
+   `srvBuiltRCLRt (some L)` and `AuthCompRowsL.srvBuiltRCL (some L)` at the same channel, backend and held-lock families.
 2. `restartBootSeed` (`MirS`, carrying persistent `monoNatLbOwn gBoot 0`, `bootSeal gBoot γ.m0.1`,
    `committedAtTerm`, and `1 ≤ uint.Z c → 1 ≤ uint.Z γn.t0`) and `restartBootSeed_runSeedLaw`
    discharging `runSeedLaw (savedMirK gBoot) (restartBootSeed gBoot)`.
@@ -88,10 +88,13 @@ theorem srvBuiltRCLRt_eq_srvBuiltRCL (L : SrvLent GF) (C : AuthC) (s : Loc) (γ 
     (N : Nat) (LW : IProp GF) (Lk : TLink GF) (PrW : GMap GoString backend.BktData → IProp GF)
     (qo : Option Qp) (TMs : TMFam GF)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
-    (CIP : GName → GName → w64 → w64 → w64 → IProp GF) (MS : IProp GF) :
-    srvBuiltRCLRt (some L) C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo TMs HkS CIP MS =
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF) (MS : IProp GF)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    srvBuiltRCLRt (some L) C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo TMs HkS CIP MS Chan be TMh =
       srvBuiltRCL (some L) C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo TMs HkS CIP MS
-        srvApi.srvChan srvBeOwn := rfl
+        Chan be TMh := rfl
 
 /-! ### 2. Persistent boot seed `restartBootSeed` (`MirS`) and `runSeedLaw` -/
 
@@ -442,6 +445,14 @@ theorem bootStorage_to_guardedRow (hP : mvcc.api.persistent.law (GF := GF))
   iframe Hsh Hown
   ipureintro; exact htie
 
+/-- The guarded backend from `bootStorage_to_guardedRow` supplies the `applyBuiltR` row
+at the writer selected for this restart. -/
+theorem guardedRow_to_crRestartRow (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (p lw : GName) :
+    (SnapshotRow.guarded p hSnap).be s E lw ⊢ (crRestartRow p lw hSnap).be s E lw := by
+  unfold crRestartRow
+  rw [SnapshotRow.atWriter_be]
+
 /-! ### 8. `consInv_crLink_at` and `envAus_crRestartChan` -/
 
 /-- I-L. `consInv_writerLink_at` lifted to `crLink`: when `s.pending = true`, `crLink` excludes the
@@ -554,6 +565,39 @@ theorem EtcdServer.wp_startCrRestart_saved [ExtSemantics clockExt] [ClockSemOk] 
       crRestartChan (SnapshotRow.guarded p backend.backend.wp_Snapshot).be :=
   EtcdServer.wp_startCrRestart γil gBoot lw qo L δ IrB QB
     (SnapshotRow.guarded p backend.backend.wp_Snapshot) tag0
+    (savedMirK gBoot) (fun cl j rt => srvRtCert cl j rt) (restartBootSeed gBoot)
+    (crRestartMSt gBoot γr lw γil k0 (restartBootSeed gBoot))
+    hmono hrm hQ hAS
+    (fun γ γn rtm n => savedMirK_kit gBoot γ γn rtm n)
+    (fun γn old r m n => savedMirK_next gBoot γn old r m n)
+    (runRtCLaw_saved gBoot)
+    (restartBootSeed_runSeedLaw gBoot)
+    (restartRunLoad_of_mirK gBoot)
+    (crRestartMSt_hMS gBoot γr lw γil k0 IrB QB (restartBootSeed gBoot))
+
+/-- Start the selected restart with the saved CI seed and the held row at each generation. -/
+theorem EtcdServer.wp_startCrRestartH_saved [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [HasExt reflectExt] [HasExt idIssueExt]
+    (γil gBoot p lw : GName) (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
+    (γr : ReadNames) (k0 : Nat) (qo : Option Qp) (L : SrvLent GF)
+    (δ : ApplyNames)
+    (IrB : Option Nat → backend.BNames → IProp GF) (QB : Option Nat → backend.BNames → w64 → IProp GF)
+    (tag0 : Option Nat)
+    (hmono : SrvLent.monoOpt (some L))
+    (hrm : ∀ tag : Option Nat, SrvLent.rmOptTH (fun cl => crRestartTMt lw IrB QB cl tag)
+      (fun cl => crRestartTMht lw IrB QB cl tag) (some L))
+    (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
+    (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
+      (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt gBoot)
+      (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag
+      (fun cl j rt => srvRtCert cl j rt) (crRestartRow p lw hSnap).be crRestartChan
+      (crRestartTMht lw IrB QB)) :
+    EtcdServer.start.spec (GF := GF) (hG := hG) (some L) srvStopLeft (selCrLink γil)
+      (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt gBoot)
+      (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half))) (crRestartTMt lw IrB QB) tag0
+      (crRestartMSt gBoot γr lw γil k0 (restartBootSeed gBoot))
+      crRestartChan (crRestartRow p lw hSnap).be (crRestartTMht lw IrB QB) :=
+  EtcdServer.wp_startCrRestartH γil gBoot lw p hSnap qo L δ IrB QB tag0
     (savedMirK gBoot) (fun cl j rt => srvRtCert cl j rt) (restartBootSeed gBoot)
     (crRestartMSt gBoot γr lw γil k0 (restartBootSeed gBoot))
     hmono hrm hQ hAS

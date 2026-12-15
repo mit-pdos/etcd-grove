@@ -195,16 +195,17 @@ theorem memberRestartPinned_image (L : GooseLocalGS etcdDistGF) (γd γf : GName
 theorem memberRestartPinned_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
     (γw γd γf : GName) (δ : ApplyNames) (ρw p : GName) (s0 : Loc) (c0 : Nat)
     (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
-      IProp etcdDistGF) :
+      IProp etcdDistGF)
+    (TMfh : Cluster → ApplyNames → TMFam etcdDistGF := fun cl _ => TMf cl) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvLent.rmOptT TMf (some ((memberRestartPinnedSeam c d bl i π a L γw γd γf δ ρw p).modeAt s0 c0)) := by
+    SrvLent.rmOptTH TMf TMfh (some ((memberRestartPinnedSeam c d bl i π a L γw γd γf δ ρw p).modeAt s0 c0)) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro s E γA cl idx ai hle
   simp only [srvRmSup, srvSnapResL, memberRestartPinnedSeam, memberRestartSeam, memberRestartPinnedTk, RestartSeam.modeAt]
   iintro !> Hsync Hnz Hres Hnc
   icases Hres with ⟨%I, %J, %b, %al, %dd, %hbk, #Hst, Hbo, #Hal, #Hdd, Hp, #Hbf, Htk, #Hpx⟩
   icases Htk with (⟨Hpin, #Hreg, Htk⟩ | Htk)
-  · have h := memberRestart_rmT c d bl i π a L γw γd γf δ ρw s0 c0 TMf s E γA cl idx ai hle
+  · have h := memberRestart_rmT c d bl i π a L γw γd γf δ ρw s0 c0 TMf TMfh s E γA cl idx ai hle
     simp only [srvRmSup, srvSnapResL, memberRestartSeam, RestartSeam.modeAt] at h
     imod h $$ Hsync Hnz [Hbo Hp Htk] Hnc with ⟨Hnc, Hres, Hown, Hrm⟩
     · iexists I, J, b, al, dd
@@ -217,7 +218,7 @@ theorem memberRestartPinned_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS
     iframe Hst' Hbo' Hal' Hdd' Hp' Hbf' Hpx'
     isplitr; · ipureintro; exact hbk'
     ileft; iframe Hpin Hreg Htk'
-  · have h := memberPinned_rmT c d bl i π a L γw γd γf δ p s0 c0 TMf s E γA cl idx ai hle
+  · have h := memberPinned_rmT c d bl i π a L γw γd γf δ p s0 c0 TMf TMfh s E γA cl idx ai hle
     simp only [srvRmSup, srvSnapResL, memberPinnedSeam, memberSelectedSeam, RestartSeam.modeAt] at h
     imod h $$ Hsync Hnz [Hbo Hp Htk] Hnc with ⟨Hnc, Hres, Hown, Hrm⟩
     · iexists I, J, b, al, dd

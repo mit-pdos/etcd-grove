@@ -170,7 +170,7 @@ theorem EtcdServer.wp_runCrRestartH [ExtSemantics clockExt] [ClockSemOk] [HasExt
   EtcdServer.wp_runL_of_jobsF _ _ L qo (ciSavedAt g) srvCITriple (hookWithNames δ (crHookAt srvCITriple (qo.getD (1 : Qp).half)))
     (crRestartTMt lw IrB QB) tag0 MirK RtC MirS crRestartChan (crRestartRow p lw hSnap).be
     (crRestartTMht lw IrB QB)
-    (fun tag => wp_batch_withNames δ
+    (fun tag => wp_batch_withNames δ (TMsch := fun cl => crRestartTMht lw IrB QB cl tag)
       (EtcdServer.wp_batchCrRestartH γil g lw qo tag (IrB tag) (QB tag) L hmono (hrm tag) (hQ tag)
         (crRestartRow p lw hSnap)))
     hAS hKit hNext hRtC hSeed hLS (runRevokeLaw_any _ _)

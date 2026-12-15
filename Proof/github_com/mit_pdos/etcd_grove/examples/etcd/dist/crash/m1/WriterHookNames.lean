@@ -45,9 +45,9 @@ theorem isServerC_withNames (δ : ApplyNames) (C : AuthC) (s : Loc) (γ : ApplyN
     (PrW : GMap GoString backend.BktData → IProp GF)
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
-    (TMs : TMFam GF) :
-    isServerC C s γ ci TM E ρ γr Lk PrW CIP (hookWithNames δ HkS) TMs ⊣⊢
-      ⌜γ = δ.withPh γ.ph⌝ ∗ isServerC C s γ ci TM E ρ γr Lk PrW CIP HkS TMs := by
+    (TMs : TMFam GF) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    isServerC C s γ ci TM E ρ γr Lk PrW CIP (hookWithNames δ HkS) TMs TMh ⊣⊢
+      ⌜γ = δ.withPh γ.ph⌝ ∗ isServerC C s γ ci TM E ρ γr Lk PrW CIP HkS TMs TMh := by
   by_cases h : γ = δ.withPh γ.ph
   · simp only [isServerC, srvFieldsAtM, hookWithNames, ite_eq_left h]
     constructor
@@ -66,9 +66,9 @@ theorem isServerM_withNames (δ : ApplyNames) (s : Loc) (γ : ApplyNames) (ci : 
     (PrW : GMap GoString backend.BktData → IProp GF)
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
-    (TMs : TMFam GF) :
-    isServerM s γ ci TM E ρ γr Pf Lk PrW CIP (hookWithNames δ HkS) TMs ⊣⊢
-      ⌜γ = δ.withPh γ.ph⌝ ∗ isServerM s γ ci TM E ρ γr Pf Lk PrW CIP HkS TMs := by
+    (TMs : TMFam GF) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    isServerM s γ ci TM E ρ γr Pf Lk PrW CIP (hookWithNames δ HkS) TMs TMh ⊣⊢
+      ⌜γ = δ.withPh γ.ph⌝ ∗ isServerM s γ ci TM E ρ γr Pf Lk PrW CIP HkS TMs TMh := by
   by_cases h : γ = δ.withPh γ.ph
   · simp only [isServerM, srvFieldsAtM, hookWithNames, ite_eq_left h]
     constructor

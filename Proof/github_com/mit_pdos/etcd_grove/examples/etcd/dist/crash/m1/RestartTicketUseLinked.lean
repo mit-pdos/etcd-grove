@@ -117,9 +117,10 @@ under the data invariant while retaining the writer at the same owner. -/
 theorem memberRestart_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
     (δ : ApplyNames) (ρw : GName) (s0 : Loc) (c0 : Nat)
     (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
-      IProp etcdDistGF) :
+      IProp etcdDistGF)
+    (TMfh : Cluster → ApplyNames → TMFam etcdDistGF := fun cl _ => TMf cl) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvLent.rmOptT TMf (some ((memberRestartSeam c d bl i π a L γw γd γf δ ρw).modeAt s0 c0)) := by
+    SrvLent.rmOptTH TMf TMfh (some ((memberRestartSeam c d bl i π a L γw γd γf δ ρw).modeAt s0 c0)) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro s E γA cl idx ai hle
   iunfold srvRmSup
@@ -141,7 +142,7 @@ theorem memberRestart_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdD
   iunfold cmtInvKcH at Hci
   icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
   iunfold pendingOut at Hsv
-  imod srvKVSyncedAt_live E ai b I cl γA ρw r.2.2.2 gout hbk ⊤ (TMf cl) $$ [$Hsync $Hst $Hg $Hsv] with #Hlb
+  imod srvKVSyncedAt_live E ai b I cl γA ρw r.2.2.2 gout hbk ⊤ (TMf cl) (TMfh cl) $$ [$Hsync $Hst $Hg $Hsv] with #Hlb
   -- Update the running half at this owner and retain the same writer.
   ihave #Hs2 := Hs
   iunfold dataStoreB at Hs2

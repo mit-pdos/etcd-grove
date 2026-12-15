@@ -57736,3 +57736,13 @@ The isolated before and after checks against the merged server view both report 
 Before changing three internal proof statements in WriterIncomingSnapLinked and WriterIncomingApplyAllLinked. The selected writer uses the boot log length in selCrLink and savedWriterPr.P. The caller also supplies a replay index k0 for membership. The pinned helpers currently identify the two. Keep k0 for replay, specialize only the writer to the boot length and check the proofs without any extra equality premise. No change to server specifications or trusted statements.
 
 The before and after dependency lists for `etcd_robust.spec` match exactly (49,564 entries). None of the 191 project axioms depends on the three edited proofs. See dispatch851 and dispatch880.
+
+### Amendment D1 held family, layer 2: the restart instance (2026-12-14, #92 7718714082)
+
+Taking over zeldovich-4's four-file draft. Its StageSelCr and WriterNormalLinked proofs pass the held family from apply into WriterApplyCrLinked. RunCrRestartLinked needs the same family at wp_batch_withNames. Pass it through the two hook equivalences and the batch proof. Keep the existing hook defaults. The restart producer and saved start bridge also need the held family at the server fields and stop channels, with the original default when omitted. These are internal proof parameters. The server specifications and trusted statements stay fixed.
+
+### 2026-12-14, #92, zeldovich-codex-1, synchronization and snapshot removal
+
+Pass the held family to srvKVSyncedAt_live and the restart, pinned and restart-pinned member removal laws. Sync reads the stop tag only. It works with either held predicate, so the member laws can return rmOptTH directly. Preserve the old family as the default. Proof lemmas only.
+
+Dispatch893 matches dispatch851 on all 49,564 specification dependencies. None of the 191 project axioms depends on any of the 18 checked helper declarations.

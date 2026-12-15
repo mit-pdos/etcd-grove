@@ -38,9 +38,10 @@ theorem memberPinned_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDi
     (δ : ApplyNames) (p : GName) (s0 : Loc) (c0 : Nat)
     -- (ledger "Amendment D1 item 6") at any batch-lock family: the sync reads only the stop channels' tag
     (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
-      IProp etcdDistGF) :
+      IProp etcdDistGF)
+    (TMfh : Cluster → ApplyNames → TMFam etcdDistGF := fun cl _ => TMf cl) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvLent.rmOptT TMf (some ((memberPinnedSeam c d bl i π a L γw γd γf δ p).modeAt s0 c0)) := by
+    SrvLent.rmOptTH TMf TMfh (some ((memberPinnedSeam c d bl i π a L γw γd γf δ p).modeAt s0 c0)) := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro s E γA cl idx ai hle
   iunfold srvRmSup
@@ -63,7 +64,7 @@ theorem memberPinned_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDi
   iunfold cmtInvKcH at Hci
   icases Hci with ⟨-, -, -, -, #Hg, #Hsv, -⟩
   iunfold pendingOut at Hsv
-  imod srvKVSyncedAt_live E ai b I cl γA ρ r.2.2.2 gout hbk ⊤ (TMf cl) $$ [$Hsync $Hst $Hg $Hsv] with #Hlb
+  imod srvKVSyncedAt_live E ai b I cl γA ρ r.2.2.2 gout hbk ⊤ (TMf cl) (TMfh cl) $$ [$Hsync $Hst $Hg $Hsv] with #Hlb
   -- Update the running half at this owner and retain the same writer.
   ihave #Hs2 := Hs
   iunfold dataStoreB at Hs2

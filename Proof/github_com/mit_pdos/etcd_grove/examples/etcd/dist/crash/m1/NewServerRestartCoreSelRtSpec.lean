@@ -30,18 +30,17 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **Saved-CI twin of `srvSnapResL`** threading `TMs` into `srvStopChansM` (the exact single missing
-parameter in `SrvLentMode.srvSnapResL` / `srvSnapOwnL` / `AuthCompRowsL.srvBuiltRestartRL` / `srvBuiltRCL`,
-kept local here to avoid editing `SrvLentMode.lean` and `AuthCompRowsL.lean` before coordinator/z4 sign-off). -/
+/-- The lent mode carries the held-lock family through the stop channels. -/
 def srvSnapResLRt (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster)
     (ai : w64)
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
-      @metaTMR _ _ _ _ _ cl) : IProp GF :=
+      @metaTMR _ _ _ _ _ cl)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : IProp GF :=
   match lent with
   | none => srvSnapRes s E γA cl
   | some L => iprop(∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E.BkTie = srvBkTie d⌝ ∗
-      srvStopChansM (some i) cl γA d TMs ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+      srvStopChansM (some i) cl γA d TMs TMh ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
       srvAlarmStoreAddr s ↦□ al ∗
       srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPathQ d.γB.db (config.backendPathOf dd) srvRowShare J ∗
       backend.bFile d.γB (config.backendPathOf dd) ∗ L.Tk d.γB i J ai)
@@ -50,24 +49,28 @@ def srvSnapResLRt (lent : Option (SrvLent GF)) (s : Loc) (E : apply.AEnv GF) (γ
 def srvSnapOwnLRt (lent : Option (SrvLent GF)) (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames)
     (ai : w64)
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
-      @metaTMR _ _ _ _ _ γr.raft.raft.cl) : IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : IProp GF :=
   match lent with
   | none => iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
-      monoNatAuthOwn γm 1 c ∗ srvSnapResLRt none s E γA γr.raft.raft.cl ai TMs)
-  | some L => iprop(srvSnapROL L.Rm s ci E γr ∗ srvSnapResLRt (some L) s E γA γr.raft.raft.cl ai TMs)
+      monoNatAuthOwn γm 1 c ∗ srvSnapResLRt none s E γA γr.raft.raft.cl ai TMs TMh)
+  | some L => iprop(srvSnapROL L.Rm s ci E γr ∗ srvSnapResLRt (some L) s E γA γr.raft.raft.cl ai TMs TMh)
 
 /-- **Saved-CI twin of `srvBuiltRestartRL`** threading `TMs` into `srvSnapOwnLRt`. -/
 def srvBuiltRestartRLRt (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (E : apply.AEnv GF) (γr : ReadNames) (k0 : Nat) (γn : RNNames GF) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (lw : GName)
     (qo : Option Qp := none)
     (TMs : ApplyPhys → backend.BNames → backend.BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF :=
-      @metaTMR _ _ _ _ _ γr.raft.raft.cl) : IProp GF :=
+      @metaTMR _ _ _ _ _ γr.raft.raft.cl)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : IProp GF :=
   iprop(∃ P : List EntryModel, ⌜P <+: γn.a0 ∧ lastTermIs P at₀⌝ ∗
     (∃ ms : Loc, rnRaftStorageAddr (srvRAddr s) ↦□ ms ∗
       rnSnapOnceR γn.node.reg γn.node.cl γn.key ms γn.γs (W64 P.length) at₀ γr.raft γn.k0 γn.a0 γr.cursor γn.nl γn.snap0) ∗
     rnLoopTok γn P ∗ rnApplyTok γn P ∗
-    applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ γn.a0 (W64 P.length) γn.t0 lw qo ∗
-    srvSnapOwnLRt lent s ci E γr γ (ai₀ + W64 γn.a0.length) TMs)
+    applyBuiltR C s γ ci b E γr k0 ai₀ c₀ x₀ γn.a0 (W64 P.length) γn.t0 lw qo Chan be ∗
+    srvSnapOwnLRt lent s ci E γr γ (ai₀ + W64 γn.a0.length) TMs TMh)
 
 /-- **Saved-CI twin of `srvBuiltRCL`** threading `TMs` to `srvBuiltRestartRLRt` (`HBr`) as well as
 `srvFieldsBuilt` (`#Hfb`). Definitionally identical to `srvBuiltRCL` at default `TMs := @metaTMR _ _ _ _ _ γr.raft.raft.cl`. -/
@@ -82,10 +85,14 @@ def srvBuiltRCLRt (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
       @metaTMR _ _ _ _ _ γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
-    (MS : IProp GF := srvMetaSnap γr.raft.raft.cl γ) : IProp GF :=
+    (MS : IProp GF := srvMetaSnap γr.raft.raft.cl γ)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    (TMh : ApplyNames → TMFam GF := fun _ => TMs) : IProp GF :=
   iprop("#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl TRow.triv Lk CIP ∗
     "#Hlp" ∷ srvLatePub ρ.lw γr E ∗
-    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v PrW TMs HkS) ∗
+    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv γr.raft.raft ρ.lw v PrW TMs HkS
+      (SrvLent.tmhOpt lent TMs TMh)) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuiltM s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuilt s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗
@@ -106,7 +113,7 @@ def srvBuiltRCLRt (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) (γ : Apply
     "#Hmid" ∷ srvMemberIDAddr s ↦□ γn.id ∗
     "%Hmidc" ∷ ⌜γn.id ∈ γr.raft.raft.cfg⌝ ∗
     "#HmetaSnap" ∷ MS ∗
-    "HBr" ∷ srvBuiltRestartRLRt lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ ρ.lw qo TMs ∗
+    "HBr" ∷ srvBuiltRestartRLRt lent C s γ ci b E γr k0 γn ai₀ at₀ c₀ x₀ ρ.lw qo TMs Chan be TMh ∗
     "Hsend" ∷ Er.S ∗
     "Hrdone" ∷ rnWorkerStartTok γn (srvRAddr s) ∗
     "#HNR" ∷ □ (|==> idCred ρ.ids 1) ∗
@@ -143,11 +150,14 @@ theorem srvBuiltRCLRt_default (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF) (Lk : TLink GF) (PrW : GMap GoString backend.BktData → IProp GF) (qo : Option Qp)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF)
-    (CIP : GName → GName → w64 → w64 → w64 → IProp GF) (MS : IProp GF) :
+    (CIP : GName → GName → w64 → w64 → w64 → IProp GF) (MS : IProp GF)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (be : Loc → apply.AEnv GF → GName → IProp GF := srvBeOwn)
+    (TMh : ApplyNames → TMFam GF := fun _ => @metaTMR _ _ _ _ _ γr.raft.raft.cl) :
     srvBuiltRCLRt lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo
-        (@metaTMR _ _ _ _ _ γr.raft.raft.cl) HkS CIP MS =
+        (@metaTMR _ _ _ _ _ γr.raft.raft.cl) HkS CIP MS Chan be TMh =
       srvBuiltRCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo
-        (@metaTMR _ _ _ _ _ γr.raft.raft.cl) HkS CIP MS := by
+        (@metaTMR _ _ _ _ _ γr.raft.raft.cl) HkS CIP MS Chan be TMh := by
   cases lent <;> rfl
 
 /-- **Saved-CI selected-owner `NewServer(cfg)` at a crash-aware restart** (I-B, I-L, I-S, I-W, I-F, I-CU):

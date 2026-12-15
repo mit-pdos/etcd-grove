@@ -23,17 +23,18 @@ theorem wp_batch_withNames (δ : ApplyNames)
     {qo : Option Qp} {CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF}
     {Tripc : Cluster → w64 → w64 → w64 → IProp GF}
     {HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF}
-    {TMsc : Cluster → TMFam GF} {be : Loc → apply.AEnv GF → GName → IProp GF}
+    {TMsc : Cluster → TMFam GF} {TMsch : Cluster → ApplyNames → TMFam GF}
+    {be : Loc → apply.AEnv GF → GName → IProp GF}
     {Chan : ApplyNames → GName → apply.KChan GF}
     (hBatch : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG)
-      lent links prs qo CIPc Tripc HkS TMsc be Chan) :
+      lent links prs qo CIPc Tripc HkS TMsc be Chan TMsch) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG)
-      lent links prs qo CIPc Tripc (hookWithNames δ HkS) TMsc be Chan := by
+      lent links prs qo CIPc Tripc (hookWithNames δ HkS) TMsc be Chan TMsch := by
   intro s γ ci TM C E ρ γr k0 b ep ap es ents ms f0 rac nc st ai at0 a t cs x sa A mst γs γp dv γnc
     w nk q γn rt n rp g rtm hrt hbe
   iintro %Φ ⟨Hpkg, Hrtm, Hfacts, Hsrv, Hrest⟩ HΦ
   icases (isServerC_withNames δ C s γ ci TM E ρ γr (links γr k0 ρ.lw)
-    (prs γr k0 γ.ph.ls) (CIPc γr.raft.raft.cl) HkS (TMsc γr.raft.raft.cl)).1 $$ Hsrv with ⟨%hγ, Hsrv⟩
+    (prs γr k0 γ.ph.ls) (CIPc γr.raft.raft.cl) HkS (TMsc γr.raft.raft.cl) (TMsch γr.raft.raft.cl)).1 $$ Hsrv with ⟨%hγ, Hsrv⟩
   iapply (hBatch s γ ci TM C E ρ γr k0 b ep ap es ents ms f0 rac nc st ai at0 a t cs x sa A mst γs γp
     dv γnc w nk q γn rt n rp g rtm hrt hbe) $$ [Hpkg Hrtm Hfacts Hsrv Hrest]
   · iframe Hpkg Hrtm Hfacts Hsrv Hrest
@@ -44,7 +45,7 @@ theorem wp_batch_withNames (δ : ApplyNames)
   isplitr; · ipureintro; exact hsucc
   iframe Hrtm Hcursor Hcfg Hnode Hrest
   iapply (isServerC_withNames δ C s γ' ci TM' E' ρ γr (links γr k0 ρ.lw)
-    (prs γr k0 γ'.ph.ls) (CIPc γr.raft.raft.cl) HkS (TMsc γr.raft.raft.cl)).2
+    (prs γr k0 γ'.ph.ls) (CIPc γr.raft.raft.cl) HkS (TMsc γr.raft.raft.cl) (TMsch γr.raft.raft.cl)).2
   iframe Hsrv
   ipureintro
   exact beSucc_withNames hγ hsucc
