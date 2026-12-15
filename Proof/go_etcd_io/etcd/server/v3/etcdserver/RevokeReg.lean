@@ -3,7 +3,6 @@ when opening the backend. Ordinary callers use the untracked alternative. -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Chain
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.PrStamp
 
 @[expose] public section
 set_option linter.unusedSectionVars false
