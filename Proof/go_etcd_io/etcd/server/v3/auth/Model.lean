@@ -460,12 +460,11 @@ authority (`authOwn`, `Steps.lean`) holds one half, the store's revision invaria
 (`revInv`, `InvAuth.lean`), so that `commitRevision`'s atomic add is to the latest state's
 revision and the step it records is the model's; and the token providers' issued tokens (`tok`;
 the auth plan's S5, 2026-10-24: `tokIssued`, `Tokens.lean`), a ghost map whose persistent
-elements say which user a token was issued to; and the tokens not yet issued (`fresh`; the auth
-plan's S5b, 2026-10-24: `tokFresh`, `Tokens.lean`), a ghost map whose exclusive elements are the
-right to issue a token, which the simple provider's `assign` needs to rule out its panic on a
-token issued twice; and the history's published index (`pub`; the auth plan's E3g, 2026-10-27:
-`authPubLb`, a monotone natural whose lower bound a reader holds: every state up to it is
-committed to the backend, so a read begun afterwards sees a state no older). -/
+elements identify each token's user. Exclusive elements of the same map give `assign` the
+right to issue a token to that user (`tokFresh`). The provider keeps a separate local map
+(`fresh`) of the tokens it has issued. The history's published index (`pub`) is a monotone
+natural. A reader holds a lower bound (`authPubLb`) through which the history has been
+committed to the backend, so a read begun afterwards sees a state no older. -/
 structure AuthNames where
   hist : GName
   cur : GName
@@ -753,8 +752,7 @@ theorem authHist_full (γa : AuthNames) (hs : List AuthState) :
   exact h
 
 /-- A history and its latest state's ghost variable, both halves, with the token providers'
-issued tokens under `γt` (allocated with the provider, `tokAlloc`, `Tokens.lean`) and the fresh
-tokens under `γf` (`Tokens.lean`, S5b). -/
+token bindings under `γt` and local issued-token map under `γf` (`tokAlloc`, `Tokens.lean`). -/
 theorem authHist_alloc (γt γf γy : GName) (hs : List AuthState) (cur : AuthState) (C : List AuthState)
     (hk : ∀ st ∈ hs, permKeysOk st) :
     ⊢ |==> ∃ γa : AuthNames, ⌜γa.tok = γt ∧ γa.fresh = γf ∧ γa.rdy = γy⌝ ∗ authHist (GF := GF) γa hs ∗

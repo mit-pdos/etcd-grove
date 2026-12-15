@@ -919,12 +919,12 @@ the token providers' `assign` reads of it. Its `Value` method returns, for the k
 in; C1's A2, 2026-10-28: `Value` is promised at those two keys only, not "any key, unconstrained
 but for those two", since `context.WithValue`'s trust-boundary axiom does not speak of a key of
 one of the stored keys' types but a different value), and the caller holds the right to issue the token they make
-(`freshOk M (simpleTok pre idx)`: a token is `<prefix>.<raft index>`, issued once; the simple
+(`freshOk M (simpleTok pre idx) user`: a token is `<prefix>.<raft index>`, issued once; the simple
 provider panics on a token issued twice, `assignSimpleTokenToUser`); the prefix one the provider
 makes (`tokPrefixOk`, no space; 2026-10-30); the index positive (`1 ≤ idx`: the consistent index
 an `Authenticate` entry's apply reads, its entry's index - 1, after the bootstrap conf change at index 1;
 #84 part 2 authnPos A′, 2026-12-08). -/
-def authnCtx (M : AuthMode) (ctx : GoInterface) : IProp GF :=
+def authnCtx (M : AuthMode) (ctx : GoInterface) (user : GoString) : IProp GF :=
   iprop(∃ (ci : GoInterfaceOk) (idx : w64) (pre : GoString), ⌜ctx = GoInterface.ok ci⌝ ∗
     □ (∀ x : AuthenticateParamIndex,
       {{ True }} (App (Val #(methods ci.ty go!"Value" ci.v))
@@ -934,7 +934,7 @@ def authnCtx (M : AuthMode) (ctx : GoInterface) : IProp GF :=
       {{ True }} (App (Val #(methods ci.ty go!"Value" ci.v))
         (Val #(interface.mkOk AuthenticateParamSimpleTokenPrefix.ty #x)))
       {{ (v : GoInterface), RET #v; ⌜v = interface.mkOk go.string #pre⌝ }}) ∗
-    freshOk M (simpleTok pre idx) ∗ ⌜tokPrefixOk pre⌝ ∗ ⌜1 ≤ uint.Z idx⌝)
+    freshOk M (simpleTok pre idx) user ∗ ⌜tokPrefixOk pre⌝ ∗ ⌜1 ≤ uint.Z idx⌝)
 
 /-- **The token provider** `tp` (a `TokenProvider`, not nil; a contract) in the mode `M`, with the
 admin side's resource `A` (the auth plan's S5d, 2026-10-25):
@@ -977,7 +977,7 @@ def tokenProviderOkA (tp : GoInterface) (M : AuthMode) (A : IProp GF) : IProp GF
     □ (∀ name : GoString,
       {{ A }} (App (Val #(methods ti.ty go!"invalidateUser" ti.v)) (Val #name)) {{ RET #(); A }}) ∗
     □ (∀ (ctx : GoInterface) (user : GoString) (rev : w64),
-      {{ authnCtx M ctx }}
+      {{ authnCtx M ctx user }}
         (App (App (App (Val #(methods ti.ty go!"assign" ti.v)) (Val #ctx))
           (Val #user)) (Val #rev))
       {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
@@ -1007,7 +1007,7 @@ def tokenProviderOkF (tp : GoInterface) (M : AuthMode) : IProp GF :=
     □ (∀ name : GoString,
       {{ A }} (App (Val #(methods ti.ty go!"invalidateUser" ti.v)) (Val #name)) {{ RET #(); A }}) ∗
     □ (∀ (ctx : GoInterface) (user : GoString) (rev : w64),
-      {{ authnCtx M ctx }}
+      {{ authnCtx M ctx user }}
         (App (App (App (Val #(methods ti.ty go!"assign" ti.v)) (Val #ctx))
           (Val #user)) (Val #rev))
       {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
@@ -1041,7 +1041,7 @@ def tokenProviderOk (tp : GoInterface) (M : AuthMode) : IProp GF :=
       □ (∀ name : GoString,
         {{ A }} (App (Val #(methods ti.ty go!"invalidateUser" ti.v)) (Val #name)) {{ RET #(); A }}) ∗
       □ (∀ (ctx : GoInterface) (user : GoString) (rev : w64),
-        {{ authnCtx M ctx }}
+        {{ authnCtx M ctx user }}
           (App (App (App (Val #(methods ti.ty go!"assign" ti.v)) (Val #ctx))
             (Val #user)) (Val #rev))
         {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);

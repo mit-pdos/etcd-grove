@@ -186,13 +186,13 @@ theorem authBoot_givenR (γa : AuthNames) :
 empty, with the provider): one for any token not minted before. The server's apply thread, which
 runs `Authenticate`, would hold the authority and mint the right of the token it is about to issue
 (`<prefix>.<raft index>`, the index unique per entry). -/
-theorem tokFresh_mint (γa : AuthNames) (m : GMap GoString Unit) (token : GoString)
+theorem tokFresh_mint (γa : AuthNames) (m : GMap GoString GoString) (token user : GoString)
     (h : m.lookup token = none) :
-    ghostMapAuth (GF := GF) γa.fresh 1 m ⊢
-      |==> (ghostMapAuth γa.fresh 1 (m.insert token ()) ∗ tokFresh γa token) := by
+    ghostMapAuth (GF := GF) γa.tok 1 m ⊢
+      |==> (ghostMapAuth γa.tok 1 (m.insert token user) ∗ tokFresh γa token user) := by
   iintro H
   unfold tokFresh
-  imod (ghost_map_insert token () h) $$ H with ⟨Ha, He⟩
+  imod (ghost_map_insert token user h) $$ H with ⟨Ha, He⟩
   imodintro
   iframe Ha
   iexact He
