@@ -203,7 +203,10 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
   · iframe #
     iintro !> %m -
     iunfold grantObserve
-    iintro !> %id - Hnc
+    iexists []
+    isplitr
+    · ileft; ipureintro; rfl
+    iintro !> %id - - Hnc
     imodintro; iframe Hnc
   iapply lessorGrantOkGM_mono ρ.kv.au s E ρ S (fun m id => iprop(grantLiveG E m id ∗ True))
     _ R R (fun _ hr => hr)

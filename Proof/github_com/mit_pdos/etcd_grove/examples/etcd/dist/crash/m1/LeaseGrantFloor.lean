@@ -48,7 +48,11 @@ theorem grantObserve_mono (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : Di
     isServerReadM ρ.kv.au s E ρ.rd ∗ serveLeaseLink Γ mid E ⊢
       grantObserve E ρ (fun _ id => iprop(∃ i : Nat, lease.leaseGrantedAt (Γ.ls mid) i id)) m := by
   unfold grantObserve
-  iintro ⟨#Hrd, #Hlink⟩ !> %id #Hr Hnc
+  iintro ⟨#Hrd, #Hlink⟩
+  iexists []
+  isplitr
+  · ileft; ipureintro; rfl
+  iintro !> %id - #Hr Hnc
   have hn : Γ.kv.lm ≠ .none := by rw [hm]; decide
   imod grantSeen s E ρ Γ mid id m.1 hk hn $$ [$Hrd $Hlink $Hr $Hnc] with ⟨Hnc, %L, %hl, #HL, #Hseen⟩
   simp only [serveLeaseLink, hn, ↓reduceIte]
@@ -63,7 +67,11 @@ theorem grantObserve_live (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : Di
       grantObserve E ρ (fun req id => iprop(∃ (i : Nat) (l : Loc),
         lease.leaseLiveFrom (Γ.ls mid) i id l ∗ lease.leaseReqIs (Γ.ls mid) id req.1)) m := by
   unfold grantObserve
-  iintro ⟨#Hrd, #Hlink⟩ !> %id #Hr Hnc
+  iintro ⟨#Hrd, #Hlink⟩
+  iexists []
+  isplitr
+  · ileft; ipureintro; rfl
+  iintro !> %id - #Hr Hnc
   have hn : Γ.kv.lm ≠ .none := by rw [hm]; decide
   imod grantSeen s E ρ Γ mid id m.1 hk hn $$ [$Hrd $Hlink $Hr $Hnc] with ⟨Hnc, %L, %hl, #HL, #Hseen⟩
   simp only [serveLeaseLink, hn, ↓reduceIte]

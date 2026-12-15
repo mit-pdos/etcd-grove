@@ -118,9 +118,14 @@ theorem grantReceipt_of_pub (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (on : 
   have hc := srvIdxOkW_above _ _ _ hidx Hok.2.2.2.1 e (by simp)
   exact ⟨hp.1, hn, grant_prefix_table ρ.kv L e id ttl hm hid htt hc hp.2.2 he.1 he.2.1 he.2.2 hn⟩
 
+/-- A caller may supply a log prefix before the grant id is chosen. The
+server compares its unused id with this prefix before proposing. The empty
+prefix recovers the ordinary observation in every mode. -/
 def grantObserve (E : apply.AEnv GF) (ρ : ReqNames) (G : w64 × w64 → w64 → IProp GF)
     (m : w64 × w64) : IProp GF :=
-  iprop(□ ∀ id : w64, grantReceipt E ρ id m.1 -∗
+  iprop(∃ P : List EntryModel,
+    (⌜P = []⌝ ∨ (⌜ρ.kv.lm = .revocable⌝ ∗ monoListLbOwn ρ.kv.rlog P)) ∗
+    □ ∀ id : w64, ⌜id ∉ srvGrantLog P⌝ -∗ grantReceipt E ρ id m.1 -∗
     notCrashed (hC := hG.goose_localGS.goose_crashGS) ={⊤}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ G m id)
 
