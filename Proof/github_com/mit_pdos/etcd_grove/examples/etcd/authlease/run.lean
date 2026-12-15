@@ -4,7 +4,7 @@ its callees' specs. Lean-first (no Rocq counterpart). authN's `run.wp_proof` (`a
 serve loop (`serve_member_lease`: authN's `serve_member` in the revocable lease mode, then
 `etcdstart.lease_served_on`), the set-up and the clients, with:
 
-- the driver's cell (`Cell.lean`) allocated over member `0`'s KV state before the set-up, the set-up's
+- the driver's cell (`Cell.lean`) allocated over member `0`'s KV state before startup, the set-up's
   puts through it (`cell_setupAu`);
 - the two barrier rounds through `barriers` (`bArg`: each member's barrier arguments; the second
   round's read update `cell_readAu`, its floor past all three writes);
@@ -338,7 +338,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     (hlaw : lessor_keys_of_read_stmt (GF := GF)) :
     run.spec (GF := GF) (hG := hG) := by
   intro ES FS RS srvsl msl lg ss xs x0 γn σ0 hx0 hxl Hpe Htb HLv Hrb48 Hbuq Hrf Hms hAs hc0
-    hlog hlm hLp hns hsc hx hx1
+    hlog hlm hLp hns hsc hx1
   have Htb31 : threadBound GF ≤ 2 ^ 31 := by omega
   have hk1 : 1 ≤ xs.length := by
     cases xs with
@@ -346,8 +346,8 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
     | cons _ _ => simp
   have hlogx : ∀ x ∈ xs, x.2.ρ.rd.kv.log0 = [[], []] := fun x hx => by rw [(hsc x hx).2.2.2.1, hlog]
   wp_start as ⟨#Hlgz, Hss, #Hmsl, Htok, Hcfree, Hups, HkV, Hview⟩
-  -- the driver's cell, over member 0's KV state (before the set-up)
-  imod (cell_alloc x0.2.ρ.rd.kv σ0 hx) $$ HkV with ⟨%γc, %Hγp0, #Hinv, #Hi0, #Hp0, #Hg0, #Hd0, Ha, Hids⟩
+  iunfold cellStart at HkV
+  icases HkV with ⟨%γc, %Hγp0, #Hinv, #Hi0, #Hp0, #Hg0, #Hd0, Ha, Hids⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hlgz
   ihave #Hcci : context.isClosedchanInit (GF := GF) $$ []
   · iapply context.isClosedchanInit_of_init
