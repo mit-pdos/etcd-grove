@@ -385,13 +385,21 @@ instance metaReadTx_persistent (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI 
 /-- `b` is a `Backend` whose `ReadTx()` returns a `metaReadTx` of the view `View` for the reader's
 token `RT`, whose reads without `RLock` (`schema.UnsafeReadConsistentIndex(be.ReadTx())`, by the
 holder of the backend's batch lock: `UnsafeConsistentIndex`) hold `BL`, the batch lock holder's
-resource (2026-11-29, the meta-read fix: until then none). -/
+resource (2026-11-29, the meta-read fix: until then none).
+(etcd-grove#94 dyn, 2026-12-15, ledger "`isMetaBackend` names the real backend") `b` is a `*backend.backend` and the
+`ReadTx` it returns a `*backend.readTx`, so the methods it claims are those types' (translated), not whatever a method
+table binds at an unknown type. True of Go: every backend the consistent index is given is `backend.New`'s `*backend`
+(`server/etcdserver/bootstrap.go:326,341,557,562`, `server/storage/backend.go:62,82`, `backend/backend.go:192-193,218`),
+whose `ReadTx()` returns `b.readTx`, a `*readTx` (`backend/backend.go:127,299`). -/
 def isMetaBackend (b : GoInterface) (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF) :
     IProp GF :=
-  iprop(∃ bi : GoInterfaceOk, ⌜b = GoInterface.ok bi⌝ ∗
-    □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
+  iprop(∃ bv : val,
+    ⌜b = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) bv⌝ ∗
+    □ ({{ True }} (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
+          go!"ReadTx" bv)) (Val #()))
        {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt);
-          metaReadTx rt E View RT ∗ metaReader rt E View (fun _ => iprop(True)) BL }}))
+          metaReadTx rt E View RT ∗ metaReader rt E View (fun _ => iprop(True)) BL ∗
+          ⌜rt.ty = go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.readTx.ty⌝ }}))
 
 instance isMetaBackend_persistent (b : GoInterface) (E : CoPset) (View : MetaCI → IProp GF)
     (RT BL : IProp GF) : Persistent (isMetaBackend b E View RT BL) := by

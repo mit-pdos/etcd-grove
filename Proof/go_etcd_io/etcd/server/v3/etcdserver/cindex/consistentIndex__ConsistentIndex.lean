@@ -105,7 +105,7 @@ theorem consistentIndex.ConsistentIndex.wp_proof
   iintro Hrtm
   (try wp_auto)
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hb1]
-  · inext; iunfold ciLockInv; iexists (GoInterface.ok bi); iexact Hb1
+  · inext; iunfold ciLockInv; iexists _; iexact Hb1
   iapply Hm $$ [Hown] Hrtm HRT
   iunfold ciOwner
   iexact Hown
