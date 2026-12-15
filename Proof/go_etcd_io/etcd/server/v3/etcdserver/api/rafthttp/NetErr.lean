@@ -25,7 +25,7 @@ variable [sem : go.Semantics]
 against rafthttp's `errMemberRemoved` is `false`. The snapshot sender's `send` asks it of every
 error its `post` returns; the server's error channel receives none (its predicate is `False`: a
 static cluster's member is never removed). -/
-axiom rafthttp.netErrNotRemoved_ok : netErrNotRemoved_spec (GF := GF)
+axiom rafthttp.netErrNotRemoved_ok [_root_.Perennial.errors.Assumptions] : netErrNotRemoved_spec (GF := GF)
 
 end proof
 

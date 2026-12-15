@@ -123,7 +123,7 @@ disabled state carried by the server's invariants), and the remaining entries de
 proof (review F5):** today's `Serve.spec` returns the served member's id existentially (`grpcUpM`), while this
 statement fixes the table's `mid` to `memberUpL`'s (`memberUpOnL`'s) id; S2's proof must show the id the server
 registers is the member's (`mid = id`), or the statement changes at retirement. -/
-axiom Serve_dist.wp_proof : Serve_dist.spec (GF := GF) (hG := hG)
+axiom Serve_dist.wp_proof [_root_.Perennial.context.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [_root_.Perennial.os.Assumptions] : Serve_dist.spec (GF := GF) (hG := hG)
 
 end proof
 

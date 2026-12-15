@@ -24,7 +24,7 @@ variable [sem : go.Semantics]
 `handler(srv, ss')` once, `ss'` the stream wrapped in a counting `monitoredServerStream` (its
 `RecvMsg`/`SendMsg` are the stream's, counted; its context the stream's), records the end and
 returns the handler's error unchanged. What `etcd_watch_served_chain` assumed of it until item 4. -/
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof : grpc_prometheus.ServerMetrics.StreamServerInterceptor.spec (GF := GF) (hG := hG)
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof [_root_.Perennial.context.Assumptions] : grpc_prometheus.ServerMetrics.StreamServerInterceptor.spec (GF := GF) (hG := hG)
 
 end proof
 

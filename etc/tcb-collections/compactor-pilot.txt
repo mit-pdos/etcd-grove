@@ -9,16 +9,16 @@
 roots ^v3compactor\.
 roots ^clockwork\.
 roots ^EtcdServer\.wp_Compact$
-axiom context.WithValue.wp_proof 13744561784143388721
+axiom context.WithValue.wp_proof 13373486472089185988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof 37426796730554770
-axiom proto.Marshal.wp_proof 14370961001810150382
-axiom proto.MarshalIRR.wp_proof 2514320530952112749
-axiom proto.Unmarshal.wp_proof 2059461344003298597
+axiom proto.Marshal.wp_proof 456025481542121744
+axiom proto.MarshalIRR.wp_proof 10276295464073147502
+axiom proto.Unmarshal.wp_proof 13348587000803964113
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
 axiom strings.ToLower.wp_proof 16457426576493060671
-axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
+axiom traceutil.Tracer.Start.wp_proof 10435875112353122571
 axiom zap.Stack.wp_proof 17341584060487746617
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl

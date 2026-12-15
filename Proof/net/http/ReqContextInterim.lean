@@ -54,7 +54,7 @@ child of the connection's context, itself a cancel child of value contexts over 
 library, which Perennial's `context` model covers (`isContext`: `Deadline`, `Done`, `Err`, `Value` at
 `&cancelCtxKey`). Of a request the program allocated it would not be (a `WithContext` of the program's own
 context), hence `reqAt`'s `srvHanded r` (#90 D.1). -/
-axiom ReqContext_isContext_interim : ReqContextCtx_spec (GF := GF)
+axiom ReqContext_isContext_interim [_root_.Perennial.context.Assumptions] : ReqContextCtx_spec (GF := GF)
 
 end defs
 

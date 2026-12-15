@@ -23,7 +23,7 @@ variable [sem : go.Semantics]
 /-- **Trust boundary** (item 4, the server start): it calls `gs.GetServiceInfo()` (which reads the
 server's registered services under its mutex, changing nothing) and initializes, for each method,
 the metrics' label values (counters at zero). -/
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof : grpc_prometheus.ServerMetrics.InitializeMetrics.spec (GF := GF) (hG := hG)
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof [_root_.Perennial.context.Assumptions] [_root_.Perennial.google_golang_org.grpc.Assumptions] : grpc_prometheus.ServerMetrics.InitializeMetrics.spec (GF := GF) (hG := hG)
 
 end proof
 

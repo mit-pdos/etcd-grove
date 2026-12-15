@@ -43,7 +43,7 @@ promoted `GetTo`) also `rs`'s read-only content, the precondition's persistent `
 handed back. What would discharge it: translating `snap/message.go` (with
 `snap.Message` a translated struct: its imports, `io` and raftpb, in `snap.toml`) and
 `ioutil.NewExactReadCloser`, over a spec of `proto.Size` of a raft message. -/
-axiom snap.NewMessage.wp_proof : snap.NewMessage.spec (GF := GF) (hG := hG)
+axiom snap.NewMessage.wp_proof [_root_.Perennial.errors.Assumptions] : snap.NewMessage.spec (GF := GF) (hG := hG)
 
 end proof
 
