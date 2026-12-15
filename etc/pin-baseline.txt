@@ -960,7 +960,6 @@ unpinned proto.EqualStatus.implOk google.golang.org/protobuf/proto.Equal
 dyn proto.MarshalIRR.wp_proof .Error
 dyn proto.MarshalIRR.wp_proof .Is
 dyn proto.MarshalIRR.wp_proof .Unwrap
-unpinned rafthttp.addPeerToProber.wp_proof go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.addPeerToProber
 unpinned rand.Float64.wp_proof math/rand.Float64
 unpinned raxos.hyp.fmt.Println.wp_proof fmt.Println
 dyn raxos.msg.pbDecideRequestT_reqReg .Error
