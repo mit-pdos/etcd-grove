@@ -8,13 +8,14 @@ authlease's `run` minus its members' serving): authkv's set-up through `eps[0]` 
 **The triple** (authlease's `run.spec`, at the cluster view `Γ`): auth on (`Γ.auth = true`, the deployment
 with the token provider), revocable lease mode, the members' auth and lessor names distinct, each endpoint a
 valid address serving etcd's table for a member of `Γ` (`leaseMember`), at least one; the orchestrator's
-shares from the start (`notes/etcd-dist-f7.md`, "How the workloads link"): the client half of `etcdKV Γ.kv
-σ0` (no `a/x` in it) and of `authHistView Γ.kv [srvAuthSt0]`, the KV invariant `kvInv γR Γ.kv`
+shares from the start (`notes/etcd-dist-f7.md`, "How the workloads link"): the initial client resources `cellStart Γ.kv
+σ0` (with `a/x` initially absent) and `authHistView Γ.kv [srvAuthSt0]`, the KV invariant `kvInv γR Γ.kv`
 and the empty requested log's lower bound. It does not panic: every check's refusal is derived from the
 cluster's auth and lease facts. It returns a `Result`, `levelTok 0` kept.
 Lean-first (no Rocq counterpart); F7 stage S5.
 -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthLeaseCellBoot
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvDefs
@@ -61,7 +62,7 @@ abbrev RunAuthLease.spec : Prop :=
   mvcc.findKey go!"a/x" σ0.kvs = none →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ eps ↦*□ addrs ∗ ([∗list] a ∈ addrs, leaseMember (Gg := hG.goose_globalGS) Γ a) ∗
-      readySpec ready ∗ kvInv γR Γ.kv ∗ srvReqLogLb γR [] ∗ etcdKV Γ.kv σ0 ∗
+      readySpec ready ∗ kvInv γR Γ.kv ∗ srvReqLogLb γR [] ∗ etcd_authlease.cellStart Γ.kv σ0 ∗
       authHistView Γ.kv [srvAuthSt0] }}
     (App (App (Val (@! client.RunAuthLease)) (Val #eps)) (Val #ready))
   {{ (r : client.Result), RET #r; levelTok 0 }}
