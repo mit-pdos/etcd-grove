@@ -32,7 +32,6 @@ public import Proof.context.ReqKeys
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Perennial.Proof.fmt.Link
 public import Proof.fmt.SprintfPure
-
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadyPublished
 
 @[expose] public section
@@ -86,12 +85,35 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+private def publishResult (floor : Bool) (H L : List EntryModel) : IProp GF :=
+  bif floor then iprop(⌜publishFloor H L⌝) else iprop(True)
+
+private theorem publishResult_ok (floor on : Bool) (γ : ServerRaftNames) (γk : KVNames)
+    (Gb : apply.HeaderModel → IProp GF) (rq : apply.IRRModel) (H : List EntryModel) :
+    srvReqLogLb (GF := GF) γ H ∗ reqPropOkM on γ γk Gb rq (fun _ _ => iprop(True)) ⊢
+      reqPropOkFor floor on γ γk Gb rq (fun _ => publishResult floor H) := by
+  cases floor
+  · iintro ⟨-, Hok⟩; iExactEq Hok; rfl
+  iintro ⟨#HH, Hok⟩
+  simp only [reqPropOkFor, Bool.cond_true, reqPropOkPublish]
+  iexists H
+  iframe HH Hok
+  ipureintro; rfl
+
+private theorem publishResult_floor (floor : Bool) (H L : List EntryModel)
+    (hH : floor = false → H = []) :
+    publishResult (GF := GF) floor H L ⊢ ⌜publishFloor H L⌝ := by
+  cases floor
+  · iintro -; ipureintro
+    rw [hH rfl]; exact List.nil_prefix
+  iintro Hp; iExactEq Hp; rfl
+
 /-- The publish goroutine releases the ready channel only on a successful
 raft request. The closer takes the request's committed prefix and publication. -/
-theorem EtcdServer.publishV3.wp_after [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem EtcdServer.publishV3.wp_after (floor : Bool) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
-    (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
+    (hRR : EtcdServer.raftRequest.specFloor (GF := GF) (hG := hG) floor)
     (hIDS : types.ID.String.spec (GF := GF) (hG := hG))
     (hCID : membership.RaftCluster.ID.spec (GF := GF) (hG := hG))
     (hZS : zap.String.spec (GF := GF) (hG := hG))
@@ -101,7 +123,7 @@ theorem EtcdServer.publishV3.wp_after [ExtSemantics clockExt] [ClockSemOk] [HasE
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (wp_Sprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
     (wp_Join : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG)) :
-    EtcdServer.publishV3.specAfter (GF := GF) (hG := hG) := by
+    EtcdServer.publishV3.specAfter (GF := GF) (hG := hG) floor := by
   intro on s d E ρ γr
   wp_start as ⟨%Hon, Hperm, Hrc, #HrP, G1, #Hrd, #HNR⟩
   subst Hon
@@ -110,7 +132,7 @@ theorem EtcdServer.publishV3.wp_after [ExtSemantics clockExt] [ClockSemOk] [HasE
   iunfold srvLoggerOk at HlgOk
   icases HlgOk with ⟨%l, #Hlgf, #Hlgok⟩
   iunfold srvPublishResAfter at Hrc
-  icases Hrc with ⟨Hch, #Hattr, Hlt, HRD⟩
+  icases Hrc with ⟨%H, %hH, #Hhigh, Hch, #Hattr, Hlt, HRD⟩
   iunfold srvAttrsRO at Hattr
   icases Hattr with ⟨%name, %sl, %urls, #Hname, #Hcu, #Hsl, %Hufit⟩
   iunfold isServerReadM at Hrd
@@ -318,10 +340,13 @@ theorem EtcdServer.publishV3.wp_after [ExtSemantics clockExt] [ClockSemOk] [HasE
     iexists _; iframe #; try (ipureintro; simp)
   imod HNR with Hid
   -- `s.raftRequest(ctx, …)`, with the monitors' permission for the request
-  wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) (fun _ _ => iprop(True))
+  wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) (fun _ => publishResult floor H)
       log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Header]
     as %resp %err ⟨Hlt, HRD, Hpub⟩
   · iframe; iframe #
+    iapply publishResult_ok
+    isplitr
+    · iexact Hhigh
     iapply Hprop
     ipureintro; exact monitorReq_irrMemberAttrSet lid name urls
   (try wp_auto)
@@ -331,14 +356,15 @@ theorem EtcdServer.publishV3.wp_after [ExtSemantics clockExt] [ClockSemOk] [HasE
   · -- published: `close(s.readych)`, a log line, return
     subst he
     (try wp_auto)
-    icases Hpub with (⟨-, %hm, %rq, %L, -, #HL, -, #Hafter, -⟩ | ⟨%hbad, -⟩)
+    icases Hpub with (⟨-, %hm, %rq, %L, -, #HL, -, #Hafter, #Hmark, -⟩ | ⟨%hbad, -⟩)
     rotate_left
     · exact absurd rfl hbad.2
     iapply fupd_wp
     imod Hch $$ [] with Hch
     · iunfold readyPublished
       iexists rq, L
-      iframe HL Hafter
+      iframe HL Hafter Hhigh
+      iapply publishResult_floor floor H L hH $$ Hmark
     imodintro
     iunfold srvReadyCh at Hch
     icases Hch with ⟨%rdc, %γy, #Hrdf, Hown⟩
@@ -454,16 +480,25 @@ theorem EtcdServer.publishV3.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasE
     (wp_Sprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
     (wp_Join : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG)) :
     EtcdServer.publishV3.spec (GF := GF) (hG := hG) := by
-  have hPub := EtcdServer.publishV3.wp_after hMID hLg hRR hIDS hCID hZS hZD hZE hInfo hWarn wp_Sprintf wp_Join
+  have hPub := EtcdServer.publishV3.wp_after false hMID hLg hRR hIDS hCID hZS hZD hZE hInfo hWarn wp_Sprintf wp_Join
   intro on s d E ρ γr
   iintro %Φ ⟨#Hp, %Hon, Hperm, Hrc, #Hpool, G1, #Hrd, #HNR⟩ HΦ
+  iapply fupd_wp
+  imod monoListLbOwn_nil (GF := GF) (A := EntryModel) ρ.raft.raft.log with #Hnil
+  imodintro
   iapply (hPub on s d E ρ γr) $$ [Hperm Hrc G1] HΦ
   iunfold srvPublishRes at Hrc
   icases Hrc with ⟨Hch, Hattr, Hlt, HRD⟩
-  iunfold srvPublishResAfter
-  iframe Hp Hperm Hpool G1 Hrd HNR Hattr Hlt HRD
+  iframe Hp Hperm Hpool G1 Hrd HNR
   isplitr
   · ipureintro; exact Hon
+  iunfold srvPublishResAfter
+  iexists []
+  iframe Hattr Hlt HRD
+  isplitr
+  · ipureintro; exact fun _ => rfl
+  isplitr
+  · iunfold srvReqLogLb; iexact Hnil
   iintro -
   imodintro; iexact Hch
 

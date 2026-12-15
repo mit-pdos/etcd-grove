@@ -5,6 +5,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PublishFloor
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__processInternalRaftRequestOnce
 public import Spec.go_opentelemetry_io.otel.trace.SpanFromContext
@@ -66,15 +67,16 @@ local macro "rr_ok" : tactic => `(tactic| (
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem EtcdServer.raftRequest.wp_proof
-    (hP : EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG))
+/-- Retain the requested-log bound when the caller supplies the publishing permission. -/
+theorem EtcdServer.raftRequest.wp_floor (floor : Bool)
+    (hP : EtcdServer.processInternalRaftRequestOnce.specFloor (GF := GF) (hG := hG) floor)
     (hSp : trace.SpanFromContext.spec (GF := GF) (hG := hG))
     (hV : context.ValueStartTime.spec (GF := GF) (hG := hG))
     (hGS : traceutil.Trace.GetStartTime.spec (GF := GF) (hG := hG))
     (hSS : traceutil.Trace.SetStartTime.spec (GF := GF) (hG := hG))
     (hIS : traceutil.Trace.InsertStep.spec (GF := GF) (hG := hG))
     (hLL : traceutil.Trace.LogIfLong.spec (GF := GF) (hG := hG)) :
-    EtcdServer.raftRequest.spec (GF := GF) (hG := hG) := by
+    EtcdServer.raftRequest.specFloor (GF := GF) (hG := hG) floor := by
   intro s E ρ ctx cd tok p rq Qh F Hid0 Hdpt
   wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #Htok, #Hspc, #Hst, #Hirr, Hok, Hhdr, #HF⟩
   ihave #Ptrace : isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.trace $$ []
@@ -222,6 +224,17 @@ theorem EtcdServer.raftRequest.wp_proof
       · iexact HaE
       iright; iframe HpE HpF Hdep HnA
     · exact absurd rfl Hne
+
+theorem EtcdServer.raftRequest.wp_proof
+    (hP : EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG))
+    (hSp : trace.SpanFromContext.spec (GF := GF) (hG := hG))
+    (hV : context.ValueStartTime.spec (GF := GF) (hG := hG))
+    (hGS : traceutil.Trace.GetStartTime.spec (GF := GF) (hG := hG))
+    (hSS : traceutil.Trace.SetStartTime.spec (GF := GF) (hG := hG))
+    (hIS : traceutil.Trace.InsertStep.spec (GF := GF) (hG := hG))
+    (hLL : traceutil.Trace.LogIfLong.spec (GF := GF) (hG := hG)) :
+    EtcdServer.raftRequest.spec (GF := GF) (hG := hG) := by
+  exact EtcdServer.raftRequest.wp_floor false hP hSp hV hGS hSS hIS hLL
 
 end proof
 

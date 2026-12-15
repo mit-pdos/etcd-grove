@@ -151,14 +151,15 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
       ρ.rd.raft.raft.cl γA γrn)
     crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
     (crRestartTMht ρ.lw IrB QB ρ.rd.raft.raft.cl tag) $$ Hsb with ⟨Hsb, -, -, -, -, #Hcvo⟩
-  have h' := wp_StartRestartPinned L cn dep bl i π a γw0 γd γf p γil gBoot ρw γA srv γrn.commit0 ρ tag true
+  have h' := wp_StartRestartPinned L cn dep bl i π a γw0 γd γf p γil gBoot ρw γA srv γrn.commit0 ρ tag true none
     true srv γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
+  simp only [readyCloserFrom, readyPrefix] at h'
   iapply wp_fupd
   wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hmres Hrch Hrc]
     as ⟨%γw, #Hreq, #Hrd, Hlb0, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · try iframe Psrv
     isplitr
-    · ipureintro; exact ⟨hγa, Hrb48, by omega, rfl⟩
+    · ipureintro; exact ⟨hγa, Hrb48, by omega, trivial⟩
     iframe Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres
     iunfold srvReadyCloser
     iframe Hrch Hrc

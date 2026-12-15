@@ -5,6 +5,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PublishFloor
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__processInternalRaftRequestOnce
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getAppliedIndex
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getCommittedIndex
@@ -252,7 +253,7 @@ local macro "piro_tail" : tactic => `(tactic| (
     ihave #Hgb : □ (⌜on = true⌝ → hdrBoundM true s E tok
         ⟨id, hv.Username', hv.AuthRevision'⟩) $$ []
     · iintro !> %hon; subst hon; iexact Hhb
-    imod kv_prop_au_M on ρ.raft ρ.kv bs (hdrBoundM true s E tok) rq rq'
+    imod kv_prop_au_for floor on ρ.raft ρ.kv bs (hdrBoundM true s E tok) rq rq'
       ⟨id, hv.Username', hv.AuthRevision'⟩ Qh
       (Hbsne (by simp [apply.withHeader])) Hdec Hwire Hk id γf Hidrq ⊤
       CoPset.subseteq_top CoPset.subseteq_top CoPset.subseteq_top HauOn
@@ -554,7 +555,8 @@ local macro "piro_tail" : tactic => `(tactic| (
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
+/-- Retain the requested-log bound when the caller supplies the publishing permission. -/
+theorem EtcdServer.processInternalRaftRequestOnce.wp_floor (floor : Bool)
     (hAI : EtcdServer.getAppliedIndex.spec (GF := GF) (hG := hG))
     (hCI : EtcdServer.getCommittedIndex.spec (GF := GF) (hG := hG))
     (hFE : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
@@ -570,7 +572,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
     (hFB : strconv.FormatBool.spec (GF := GF) (hG := hG))
     (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hWL : prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG)) :
-    EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG) := by
+    EtcdServer.processInternalRaftRequestOnce.specFloor (GF := GF) (hG := hG) floor := by
   intro s E ρ ctx cd tok p rq Qh F Hid0 Hdpt
   -- the proof is over the mode as a variable `on` (it cases on it at the handoff's receipt)
   have hPE := hPE s E ρ
@@ -766,6 +768,25 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
       simp only [Bool.false_eq_true, ↓reduceIte]
       itrivial
     iapply (authNA_errVar rq go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) eTMR) $$ Pauth Perr HeTMR
+
+theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
+    (hAI : EtcdServer.getAppliedIndex.spec (GF := GF) (hG := hG))
+    (hCI : EtcdServer.getCommittedIndex.spec (GF := GF) (hG := hG))
+    (hFE : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
+    (hEx : exceedsRequestLimit.spec (GF := GF) (hG := hG))
+    (hNext : idutil.Generator.Next.spec (GF := GF) (hG := hG))
+    (hAuth : EtcdServer.AuthInfoFromCtx.spec (GF := GF) (hG := hG))
+    (hRT : getRequestType.spec (GF := GF) (hG := hG))
+    (hM : proto.MarshalIRR.spec (GF := GF) (hG := hG))
+    (hTO : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
+    (hSp : trace.SpanFromContext.spec (GF := GF) (hG := hG))
+    (hPE : EtcdServer.parseProposeCtxErr.spec (GF := GF) (hG := hG))
+    (hED : context.ErrDone.spec (GF := GF) (hG := hG))
+    (hFB : strconv.FormatBool.spec (GF := GF) (hG := hG))
+    (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG))
+    (hWL : prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG)) :
+    EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG) := by
+  exact EtcdServer.processInternalRaftRequestOnce.wp_floor false hAI hCI hFE hEx hNext hAuth hRT hM hTO hSp hPE hED hFB hSec hWL
 
 end proof
 

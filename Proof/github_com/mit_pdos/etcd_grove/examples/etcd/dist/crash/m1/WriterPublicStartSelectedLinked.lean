@@ -47,7 +47,7 @@ theorem wp_StartRestartPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     ∀ (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat) (π : NetProtoGS) (a : Inputs)
     (γw γd γf p γil gBoot ρw : GName) (δ : ApplyNames) (s : Loc) (c0 : Nat)
-    (ρ : ReqNames) (tag0 : Option Nat) (ready : optParam Bool false),
+    (ρ : ReqNames) (tag0 : Option Nat) (ready : Bool) (high : Option (List EntryModel)),
     let Mpin := (memberRestartPinnedSeam cn dep bl i π a L γw γd γf δ ρw p).modeAt s c0
     let IrB : Option Nat → backend.BNames → IProp etcdDistGF := fun _ _ => iprop(True)
     let QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF := fun _ _ _ => iprop(True)
@@ -56,12 +56,12 @@ theorem wp_StartRestartPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.
       (ciSavedAt gBoot) (hookWithNames δ (crHookAt srvCITriple (1 : Qp).half.half))
       (crRestartTMt ρ.lw IrB QB) tag0
       (crRestartMSt gBoot ρ.rd ρ.lw γil ρ.rd.raft.raft.boot.length (restartBootSeed gBoot))
-      crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be (crRestartTMht ρ.lw IrB QB) ready := by
+      crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be (crRestartTMht ρ.lw IrB QB) ready high := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro cn dep bl i π a γw γd γf p γil gBoot ρw δ s c0 ρ tag0 ready Mpin IrB QB
+  intro cn dep bl i π a γw γd γf p γil gBoot ρw δ s c0 ρ tag0 ready high Mpin IrB QB
   exact EtcdServer.wp_StartL_of_startF
-    (wp_startRestartPinned L cn dep bl i π a γw γd γf p γil gBoot ρw δ s c0 ρ tag0) ready
+    (wp_startRestartPinned L cn dep bl i π a γw γd γf p γil gBoot ρw δ s c0 ρ tag0) ready high
 
 end X04
 end memberPin
