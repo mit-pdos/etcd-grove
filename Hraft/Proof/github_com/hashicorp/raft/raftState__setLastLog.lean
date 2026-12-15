@@ -39,6 +39,7 @@ theorem github_com.hashicorp.raft.raftState.setLastLog.wp_proof :
   icases Hcl with ⟨-, -, -, -, -, -, -, #Hnone⟩
   wp_method_call; wp_call
   wp_auto
+  icases Hm with ⟨%γHm, #Hm⟩
   wp_apply (sync.Mutex.wp_Lock _ _ (lastLockInv r γ rc i)) $$ [$Hm] with ⟨Hown, HL⟩
   iunfold lastLockInv at HL
   icases HL with ⟨%x0, %y0, %si, %st, Hx, Hy, Hsi, Hst, Hg', #Hsnap, Hllb⟩

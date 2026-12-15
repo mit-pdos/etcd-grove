@@ -41,6 +41,7 @@ theorem Server.Get.wp_proof : Server.Get.spec (GF := GF) (hG := hG) := by
   wp_method_call
   wp_call
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ (muAddr s) (logkvcompactR γ γr s) $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold logkvcompactR at HR
   icases HR with ⟨%sl, %rs, %b, %a, %st, Hlog, Hsl, Hcap, Hstart, Happ, Hst, Hg, Hrs, Hrc, %Ha,

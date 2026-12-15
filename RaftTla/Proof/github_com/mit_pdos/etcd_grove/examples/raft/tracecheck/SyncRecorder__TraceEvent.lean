@@ -41,6 +41,7 @@ theorem SyncRecorder.TraceEvent.wp_proof
   · iPkgInit
   -- the event's time receipt, at `Lock`'s resolution
   wp_take_receipt as Hr1
+  icases Hm with ⟨%γHm, #Hm⟩
   wp_apply wp_Lock $$ [$Hsync $Hm] as ⟨Hlocked, Hinv⟩
   iunfold recLockInv at Hinv
   icases Hinv with ⟨%sl, %L, Hevs, #Hrep, Hcap, Ha, Hrs⟩

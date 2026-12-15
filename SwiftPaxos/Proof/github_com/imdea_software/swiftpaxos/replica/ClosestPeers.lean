@@ -245,6 +245,7 @@ theorem replica.Replica.UpdatePreferredPeerOrder.wp_proof :
           · exact hin2 x hx
           · left; exact hqQ
     · obtain ⟨h0, h1, hal2, hg0, hgN, hall2, hgme, hin2⟩ := Hk2
+      icases Hmu with ⟨%γHmu, #Hmu⟩
       wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
       · iexact Hmu
       try wp_auto
@@ -319,6 +320,7 @@ theorem replica.Replica.ComputeClosestPeers.wp_proof
       · wp_for_post
         iframe; iexists _; iframe; ipureintro
         have : sint.Z (iv + W32 1) = sint.Z iv + 1 := cp_add1_w32 iv Hiv (by omega)
+        icases Hmu with ⟨%γHmu, #Hmu⟩
         omega
       · wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
         · iexact Hmu
@@ -389,6 +391,7 @@ theorem replica.Replica.ComputeClosestPeers.wp_proof
     · ipureintro; have := cp_Nz N hN7; omega
     rw [cp_Nn N hN7]
     try wp_auto
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
     · iexact Hmu
     iunfold replica.lockInv at HR

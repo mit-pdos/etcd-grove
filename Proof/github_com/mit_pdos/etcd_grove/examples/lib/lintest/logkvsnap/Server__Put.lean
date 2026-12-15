@@ -49,6 +49,7 @@ theorem Server.Put.wp_proof : Server.Put.spec (GF := GF) (hG := hG) := by
   · iPkgInit
   iunfold isServer at Hs
   icases Hs with ⟨%γr, %c, #Hc, #Hcond, #Hmu⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   ihave #Hlocker := sync.Mutex_is_Locker _ (muAddr s) (logkvsnapR γ γr s) $$ Hsync Hmu
   wp_method_call
   wp_call
@@ -100,7 +101,7 @@ theorem Server.Put.wp_proof : Server.Put.spec (GF := GF) (hG := hG) := by
       iframe
       iframe #
       ipureintro; exact Ha1
-    wp_apply sync.Cond.wp_Wait c (muLocker s) (iprop(sync.ownMutex (muAddr s) ∗ logkvsnapR γ γr s))
+    wp_apply sync.Cond.wp_Wait c (muLocker s) (iprop(sync.ownMutex γHmu (muAddr s) ∗ logkvsnapR γ γr s))
       $$ [Hlocked HR] as ⟨Hlocked, HR⟩
     · isplitr
       · iexact Hcond

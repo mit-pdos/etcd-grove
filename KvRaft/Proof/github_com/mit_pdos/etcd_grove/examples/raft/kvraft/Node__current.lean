@@ -33,6 +33,7 @@ theorem Node.current.wp_proof (F : KvFacts GF) (rep : Loc → w64 → IProp GF) 
   iunfold isNodeS at Hnd
   icases Hnd with ⟨%cfg, %M, %sp, %f, #Hcfg, %Hid, #HM, #Hst, #Hstats, #HnewT, #Hstep, %Htr, -, #Hmu⟩
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold nodeLockInv at HL
   icases HL with ⟨%r, %tv, %n, Hr, Ht, #Hrn, #Hrep, #Hn, Hstp⟩

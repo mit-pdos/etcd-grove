@@ -35,6 +35,7 @@ theorem Slot.SetHasRecvDec.wp_proof : Slot.SetHasRecvDec.spec (GF := GF) := fun 
   wp_method_call
   wp_call
   wp_auto
+  icases Hm with ⟨%γHm, #Hm⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hm] as ⟨Hlocked, Hinv⟩
   iNamed Hinv
   iNamed Hf

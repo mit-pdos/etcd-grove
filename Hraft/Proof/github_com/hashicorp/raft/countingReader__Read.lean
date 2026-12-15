@@ -36,6 +36,7 @@ theorem github_com.hashicorp.raft.countingReader.Read.wp_proof :
   wp_auto
   wp_apply HRd $$ %p %buf %cs [] HR Hp as %n %err %Hn Hp HR
   · ipureintro; exact Hbuf
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply (sync.Mutex.wp_Lock _ _ _) $$ [$Hmu] with ⟨Hown, ⟨%nb, Hb⟩⟩
   wp_apply (sync.Mutex.wp_Unlock _ _ _) $$ [Hmu Hown Hb]
   · iframe #; iframe

@@ -66,6 +66,7 @@ theorem localVnode.scheduleI_holds
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
   · iframe Hmu
   iunfold vnLockInv at Hinv

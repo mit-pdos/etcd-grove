@@ -40,6 +40,7 @@ theorem SyncRecorder.Events.wp_proof
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   try wp_auto
+  icases Hm with ⟨%γHm, #Hm⟩
   wp_apply wp_Lock $$ [$Hsync $Hm] as ⟨Hlocked, Hinv⟩
   iunfold recLockInv at Hinv
   icases Hinv with ⟨%sl, %L', Hevs, #Hrep, Hcap, Ha, Hrs⟩

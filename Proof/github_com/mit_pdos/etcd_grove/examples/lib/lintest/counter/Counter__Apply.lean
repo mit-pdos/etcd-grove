@@ -48,6 +48,7 @@ theorem Counter.Apply.wp_proof :
   wp_call
   wp_auto
   iunfold isCounter at Hc
+  icases Hc with ⟨%γHc, #Hc⟩
   wp_apply sync.Mutex.wp_Lock _ (muAddr c) (counterR γ c) $$ [$Hc] as ⟨Hlocked, %n, Hn, Hg⟩
   -- the linearization point
   simp only [LawfulSet.diff_empty]

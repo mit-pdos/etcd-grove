@@ -85,7 +85,7 @@ theorem conditionalProgressRequestor.run.wp_proof
   wp_apply wp_with_defer as %d2 d2
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   try wp_auto
-  ihave HI : (sync.ownMutex (prMuxAddr p) ∗ prLockInv p : IProp GF) $$ [Hlocked Hinv]
+  ihave HI : (sync.ownMutex γHmu (prMuxAddr p) ∗ prLockInv p : IProp GF) $$ [Hlocked Hinv]
   · iframe
   wp_for HI
   icases HI with ⟨Hlocked, Hinv⟩
@@ -99,7 +99,7 @@ theorem conditionalProgressRequestor.run.wp_proof
       simp only [Bool.not_false, _root_.decide_true, ↓reduceIte]
       try wp_auto
       wp_apply sync.Cond.wp_Wait cp (interface.mk (go.GoType.PointerType sync.Mutex.ty)
-          #(prMuxAddr p)) (iprop(sync.ownMutex (prMuxAddr p) ∗ prLockInv p))
+          #(prMuxAddr p)) (iprop(sync.ownMutex γHmu (prMuxAddr p) ∗ prLockInv p))
         $$ [Hlocked Hw Hb] as HI
       · isplitr
         · iexact Hcond

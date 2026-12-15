@@ -44,6 +44,7 @@ theorem DB.Close.wp_proof_crash (wp_close : DB.close.specCrash (GF := GF) (hG :=
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hrw with ⟨%γHrw, #Hrw⟩
   wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"rwlock"] (rwRC (GF := GF) γ γc db f fd p) $$ [$Hrw $Hsync]
     as ⟨Hl1, HW⟩
   (try wp_auto)

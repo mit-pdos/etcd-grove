@@ -115,6 +115,7 @@ theorem grpc.serverTransportStream.Write.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold srvHdrLk at HR
   icases HR with ⟨%hs, Hhd, Htr, Hhs⟩

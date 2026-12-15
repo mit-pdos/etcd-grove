@@ -51,7 +51,7 @@ theorem Typed.ShutDownWithDrain.wp_proof
   (try wp_auto)
   imod sdGhost_shut $$ Hsdg_i with #Hsdlb
   wp_apply sync.Cond.wp_Broadcast $$ [$Hcv]
-  ihave HI : (sync.ownMutex L.mu ∗ qLockInv (K := K) q L γ : IProp GF)
+  ihave HI : (sync.ownMutex γHmu L.mu ∗ qLockInv (K := K) q L γ : IProp GF)
     $$ [Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i]
   · iframe; iunfold qLockInv
     iexists ({ σ with shuttingDown := true } : QState K), true
@@ -86,7 +86,7 @@ theorem Typed.ShutDownWithDrain.wp_proof
       simp only [_root_.decide_true, ↓reduceIte]
       wp_auto
       wp_apply sync.Cond.wp_Wait L.cond (interface.mk (go.GoType.PointerType sync.Mutex.ty) #L.mu)
-          (iprop(sync.ownMutex L.mu ∗ qLockInv (K := K) q L γ))
+          (iprop(sync.ownMutex γHmu L.mu ∗ qLockInv (K := K) q L γ))
         $$ [Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i] as HI
       · isplitr
         · iexact Hcv

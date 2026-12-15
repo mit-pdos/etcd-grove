@@ -38,6 +38,7 @@ theorem grpc.connectivityStateManager.updateState.wp_proof
   iunfold csMgrOk at Hcsm
   wp_apply wp_with_defer as %defer defer
   try wp_auto
+  icases Hcsm with ⟨%γHcsm, #Hcsm⟩
   wp_apply wp_Lock $$ [$Hcsm] as ⟨Hlk, HR⟩
   icases HR with ⟨%s, %ch, Hst, Hch, Hbc⟩
   try wp_auto

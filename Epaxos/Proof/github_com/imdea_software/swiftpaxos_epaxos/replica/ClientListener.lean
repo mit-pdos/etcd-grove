@@ -236,6 +236,7 @@ theorem replica.Replica.clientListener.spec_holds (hPrintln : dlog.Logger.Printl
     · iPkgInit
     iframe Hwrok Hsend
     imodintro; unfold repAccP; ileft; ipureintro; rfl
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   wp_apply EpNetDeps.connRemoteAddr t cid true a la _ $$ [$Hca]
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.any))))

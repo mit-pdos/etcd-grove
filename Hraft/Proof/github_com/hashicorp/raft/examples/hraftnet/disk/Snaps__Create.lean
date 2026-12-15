@@ -39,6 +39,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.Snaps.Create.wp_proof
   iunfold isSnaps at Hsn2
   icases Hsn2 with ⟨%mu, #Hpkg, #Hmu, #Hisl, #Hfile, #Hinv, #Hdinv, #Hos, #Hsh, %Hf⟩
   wp_auto
+  icases Hisl with ⟨%γHisl, #Hisl⟩
   wp_apply wp_Lock $$ [$Hisl] as ⟨Hlocked, HR⟩
   iunfold snapsLockInv at HR
   icases HR with ⟨%lat, %lt, %nid, %has, %mv, %dt, %qc, Hmem, %Hmv, #Hr, Hrec, Hdh, Hcp⟩

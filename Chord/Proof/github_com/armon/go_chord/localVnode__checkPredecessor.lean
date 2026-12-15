@@ -53,6 +53,7 @@ theorem localVnode.checkPredecessor.wp_proof
   iunfold isRingSharedAt at Hsh'
   icases Hsh' with ⟨%cfg, %cv, #Hcfg, #Hcv, %Hcok, #Htr, #Hrmu, #Hlt⟩
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
   · iframe Hmu
   iunfold vnLockInv at Hinv

@@ -62,6 +62,7 @@ theorem TCPTransport.getConn.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasE
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock $$ [Hmu] as ⟨Hlk, Hpool⟩
   · iframe Hmu
   (try wp_auto)

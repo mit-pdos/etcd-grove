@@ -187,6 +187,7 @@ theorem Join.wp_proof
       iapply HΦ
       iframe Htok
       ileft; ipureintro; intro h; cases h
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply (wp_Lock _ _ _) $$ [] as ⟨Hlocked, Hinv⟩
     · iexact Hmu
     iunfold vnLockInv at Hinv

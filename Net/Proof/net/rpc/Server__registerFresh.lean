@@ -193,6 +193,7 @@ theorem Server.register.wp_proof_fresh (wp_Lock : sync.Mutex.Lock.spec (GF := GF
     ihave #HMT := HMT
     iunfold isServerO at Hs
     icases Hs with ⟨#Hsync, #Hmu, -, -⟩
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
     iunfold svcMapInvO at Hinv
     icases Hinv with ⟨%smp, %M3, Hsm, HM3, Hγ, Hels⟩

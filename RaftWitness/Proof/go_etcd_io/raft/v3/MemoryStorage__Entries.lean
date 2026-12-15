@@ -37,6 +37,7 @@ theorem MemoryStorage.Entries.wp_proof
   -- `ms.Lock()`: the method of the embedded `sync.Mutex`
   wp_method_call
   wp_call
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
   icases Hinv with ⟨%σL, %c, Hinv⟩

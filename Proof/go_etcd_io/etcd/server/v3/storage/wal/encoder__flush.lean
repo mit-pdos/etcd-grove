@@ -41,6 +41,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.wp_proofPNE
   try wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock $$ [] as ⟨Hown, -⟩
   · iexact Hmu
   try wp_auto

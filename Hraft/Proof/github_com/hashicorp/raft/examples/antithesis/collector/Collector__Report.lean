@@ -60,6 +60,7 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
     iframe Ev Hes Hq
     ipureintro; exact Hrel
   wp_auto
+  icases Hlk with ⟨%γHlk, #Hlk⟩
   wp_apply wp_Lock _ cl.mu (collLockInv P p cl) as ⟨Hown, Hinv⟩
   · iexact Hlk
   iunfold collLockInv at Hinv

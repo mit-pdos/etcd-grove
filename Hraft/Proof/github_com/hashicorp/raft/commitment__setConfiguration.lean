@@ -57,6 +57,7 @@ theorem github_com.hashicorp.raft.commitment.setConfiguration.wp_proof
   icases Hcm with ⟨%γcm, -, #Hmu⟩
   wp_method_call
   wp_call
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   unfold commitInv
   icases Hinv with ⟨%ch, %mi, %mm, %ci, %si, %n0, %p', %e, Hch, #Hchn, Hmi, Hmm, Hcc', #He, %Hdom, #Hacks, Hci, Hcia, #Hcio, #Hsip, #Hn0, %Hsi, #Hl, -⟩

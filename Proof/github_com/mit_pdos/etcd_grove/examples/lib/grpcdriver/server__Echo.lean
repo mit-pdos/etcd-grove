@@ -53,6 +53,7 @@ theorem server.Echo.wp_proof (wp_FormatUint : strconv.FormatUint.spec (GF := GF)
   icases Hspec with ⟨%id, %w, %Hvw, Htok, HΦ'⟩
   obtain ⟨Hv, Hw⟩ := Hvw
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ (drvSrvInv γid s) $$ [$Hsync $Hmu] as ⟨Hlk, Hinv⟩
   iunfold drvSrvInv at Hinv
   icases Hinv with ⟨%mref, %m, %ids, Hruns, Hmap, %Hok, Htoks⟩

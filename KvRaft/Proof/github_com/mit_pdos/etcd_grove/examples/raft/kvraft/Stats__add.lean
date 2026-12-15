@@ -29,6 +29,7 @@ theorem Stats.add.wp_proof : Stats.add.spec (GF := GF) (hG := hG) := by
   wp_start as #Hs
   unfold isStats
   wp_auto
+  icases Hs with ⟨%γHs, #Hs⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hs] as ⟨Hlocked, HL⟩
   unfold statsInv
   icases HL with ⟨%a, Ha⟩

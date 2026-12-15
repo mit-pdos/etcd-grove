@@ -209,6 +209,7 @@ theorem replica.Replica.ReplyBeacon.wp_proof
     #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hmu
   iunfold replica.lockInv at HR
@@ -291,6 +292,7 @@ theorem replica.Replica.SendBeacon.wp_proof
     #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hmu
   iunfold replica.lockInv at HR
@@ -386,6 +388,7 @@ theorem replica.Replica.SendMsg.wp_proof
     #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hmu
   iunfold replica.lockInv at HR
@@ -477,6 +480,7 @@ theorem replica.Replica.SendClientMsg.wp_proof
     #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hmu
   iunfold replica.lockInv at HR
@@ -583,6 +587,7 @@ theorem replica.Replica.SendMsgP.wp_proof
     #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hmu
   iunfold replica.lockInv at HR
@@ -646,6 +651,7 @@ theorem replica.Replica.SendClientMsgP.wp_proof
     #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hmu
   iunfold replica.lockInv at HR

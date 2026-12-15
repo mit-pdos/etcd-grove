@@ -40,6 +40,7 @@ theorem Svc.Echo.wp_proof : Svc.Echo.spec (GF := GF) (hG := hG) := by
   iunfold isSvc at Hsvc
   icases Hsvc with ⟨#Hpkg, #Hmu⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ (muAddr s) (svcInv γid s) $$ [$Hmu] as ⟨Hlk, Hinv⟩
   iunfold svcInv at Hinv
   icases Hinv with ⟨%mref, %m, Hruns, Hm, Hbig⟩

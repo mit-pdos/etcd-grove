@@ -44,6 +44,7 @@ theorem github_com.mit_pdos.etcd_grove.examples.lib.durable.Read.wp_proof
   wp_func_call; (try wp_call); (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ (globalAddr github_com.mit_pdos.etcd_grove.examples.lib.durable.mu)
     iprop(True) $$ [$Hmu $Hsync] as ⟨Hlocked, -⟩
   (try wp_auto)

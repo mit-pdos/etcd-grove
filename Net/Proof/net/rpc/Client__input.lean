@@ -316,6 +316,7 @@ theorem Client.input.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := 
   icases Hres with (⟨%seq, %sm, %e, ⟨%Hnil, %Hgot, %Hlen⟩, Hr⟩ | ⟨%Hne, Hr, #HE⟩)
   · subst Hnil Hgot
     wp_auto_lc 4
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
     iunfold muInv at Hinv
     icases Hinv with ⟨%sq, %n, %mp, %m, %sd, %cls, %NM, Hseq, Hpend, Hmp, Hsd, Hcls, Hsq, Hr,
@@ -707,6 +708,7 @@ theorem Client.input.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := 
     icases HEOF with ⟨%x0, #Hx0, -⟩
     icombine Heof Hx0 gives %Heq0
     subst Heq0
+    icases Hsmu with ⟨%γHsmu, #Hsmu⟩
     wp_apply wp_Lock _ _ _ $$ [$Hsync $Hsmu] as ⟨Hsown, Hsinv⟩
     iunfold sendInv at Hsinv
     icases Hsinv with ⟨%rq, %w0, %L, %Wd, %n1, Hreq, Hwerr, Hsend, Hreqs, Hsq1, ⟨%sd1, Hd1⟩,

@@ -84,6 +84,7 @@ theorem DB.Snapshot.wp_reader (wp_meta : DB.«meta».spec (GF := GF) (hG := hG))
   icases Hrd with ⟨%f', %fd', %p', #Hfile', #Hpath', Hrd⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hmeta with ⟨%γHmeta, #Hmeta⟩
   wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p) $$ [$Hmeta $Hsync]
     as ⟨Hlocked, HR⟩
   iunfold metaR at HR

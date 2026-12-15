@@ -55,6 +55,7 @@ theorem GetClientWriter_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model
   wp_start as ⟨#Hgen, Hw⟩
   ihave ⟨%mu, %cwm, %crm, #Hmuf, #Hcw, #Hmu⟩ := genericOk_clients γ ρ k r gR h $$ Hgen
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, ⟨%RM, %WM, Hrm, Hwm, Hauth, Hpl⟩⟩
   unfold writerIs
   ihave %Hlk := ghost_map_lookup $$ Hauth Hw

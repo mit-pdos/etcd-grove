@@ -68,6 +68,7 @@ theorem wp_cr_lock (cr : Loc) (γ : CrNames) (cn : Nat) (P : Proto GF) (hs : Lis
   iunfold crIs at Hcr
   icases Hcr with ⟨#Hsync, #Hmu⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hown, Hinv⟩
   iunfold crInv at Hinv
   icases Hinv with ⟨(Hc | ⟨%cv, #Hc⟩), Hph⟩
@@ -120,6 +121,7 @@ theorem wp_closeNotify (w : Loc) :
   unfold respNotify
   wp_start as #Hn
   wp_apply wp_with_defer as %defer defer
+  icases Hn with ⟨%γHn, #Hn⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hn] as ⟨Hown, %t, Ht, Hch⟩
   cases t
   · wp_auto

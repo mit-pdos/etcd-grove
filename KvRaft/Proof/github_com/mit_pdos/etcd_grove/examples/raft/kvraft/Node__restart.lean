@@ -39,6 +39,7 @@ theorem Node.restart.wp_proof (F : KvFacts GF) (rep : Loc → w64 → IProp GF) 
     ⟨%AP, %R, #Hctor, #Hstop, #Hstart⟩, #Hmu⟩
   subst Hid
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold nodeLockInv at HL
   icases HL with ⟨%r, %tv, %n, Hr, Ht, #Hrn, #Hrep, #Hn, Hstp⟩

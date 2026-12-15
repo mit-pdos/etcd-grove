@@ -34,6 +34,7 @@ theorem getCodec.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
   unfold codecSet
   icases Hset with ⟨#Hsync, #Hmu, %c, %Hcnn, #Hcodec, #Hc⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
   unfold codecInv
   icases Hinv with ⟨%c', Hhalf⟩

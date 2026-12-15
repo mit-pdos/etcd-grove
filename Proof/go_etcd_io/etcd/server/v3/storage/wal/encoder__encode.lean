@@ -80,6 +80,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofGNE
   · exact absurd Hif Htnn
   iunfold encEnv at Henv
   icases Henv with ⟨#Hproto, #Hbin, #Hsync, #Htime, #Hmet⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock $$ [] as ⟨Hown, -⟩
   · iexact Hmu
   try wp_auto

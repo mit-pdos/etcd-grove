@@ -44,6 +44,7 @@ theorem localVnode.firstSuccessor.wp_proof
   icases Hloc' with ⟨#Hvp, #Hring, #Hmu⟩
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
   · iframe Hmu
   iunfold vnLockInv at Hinv

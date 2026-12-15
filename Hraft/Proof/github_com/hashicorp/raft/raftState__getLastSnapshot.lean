@@ -35,6 +35,7 @@ theorem github_com.hashicorp.raft.raftState.getLastSnapshot.wp_proof :
   ihave #Hm := isRaft_lastLock r γ rc i $$ His
   wp_method_call; wp_call
   wp_auto
+  icases Hm with ⟨%γHm, #Hm⟩
   wp_apply (sync.Mutex.wp_Lock _ _ (lastLockInv r γ rc i)) $$ [$Hm] with ⟨Hown, HL⟩
   iunfold lastLockInv at HL
   icases HL with ⟨%x, %y, %si, %st, Hx, Hy, Hsi, Hst, Hg', #Hsnap, Hllb⟩

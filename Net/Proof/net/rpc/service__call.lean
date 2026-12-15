@@ -50,6 +50,7 @@ theorem service.call.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := 
   wp_auto
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType net.rpc.methodType.ty) (m := go!"Lock")]
   wp_auto
+  icases Hmmu with ⟨%γHmmu, #Hmmu⟩
   wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmmu] as ⟨Hlk, ⟨%n, Hn⟩⟩
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType net.rpc.methodType.ty) (m := go!"Unlock")]
   wp_auto

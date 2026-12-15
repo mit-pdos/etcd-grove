@@ -34,6 +34,7 @@ theorem udpNet.forgetAck.wp_proof :
   icases Hu with ⟨%c, %s, %a, %am, %A, #Hid, #Hc, #Hconn, #Ha, #Ham, #HA, #Haddrs, #Hboot, #Hinv,
     #Hmu⟩
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold udpNetLockInv at HL
   icases HL with ⟨%sq, %km, %K, Hsq, Hctr, Hkm, HK, HKs⟩

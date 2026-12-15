@@ -138,6 +138,7 @@ theorem wp_QPush (hPush : heapPush.spec (GF := GF)) (γ : Names) (k : Nat) (γl 
   icases Hro with ⟨%ledger, %ql, %wg, #HId, #HWg, #HDone, #Hn2h, #Hh2n, #Hn2e, #He2n, #HQL, #HL,
     #HQm, #HSm, #HCh, #HLro, #HSI, #HSC, #HK⟩
   wp_auto
+  icases HQm with ⟨%γHQm, #HQm⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HQm] as ⟨Hlocked, Hinv⟩
   unfold pqInv
   icases Hinv with ⟨%xs, Hq, Hoks⟩
@@ -172,6 +173,7 @@ theorem wp_QPop (hPop : heapPop.spec (GF := GF)) (hLen : PQueue.Len.spec (GF := 
   · iPkgInit
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases HQm with ⟨%γHQm, #HQm⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HQm] as ⟨Hlocked, Hinv⟩
   unfold pqInv
   icases Hinv with ⟨%xs, Hq, Hoks⟩

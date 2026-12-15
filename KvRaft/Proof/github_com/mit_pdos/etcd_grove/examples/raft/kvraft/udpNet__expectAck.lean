@@ -44,6 +44,7 @@ theorem udpNet.expectAck.wp_proof :
   ipersist to
   ipersist done
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold udpNetLockInv at HL
   icases HL with ⟨%sq, %km, %K, Hsq, Hctr, Hkm, HK, HKs⟩

@@ -36,6 +36,7 @@ theorem counter.take.wp_proof : counter.take.spec (GF := GF) (hG := hG) := by
   iunfold isCtr at Hc
   icases Hc with ⟨#Hsync, %start, #Hmu⟩
   try wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ (ctrInv γid γb start c) $$ [$Hsync $Hmu] as ⟨Hlk, Hinv⟩
   iunfold ctrInv at Hinv
   icases Hinv with ⟨%n, %k, Hnext, Hauth, Htoks, %Hb⟩

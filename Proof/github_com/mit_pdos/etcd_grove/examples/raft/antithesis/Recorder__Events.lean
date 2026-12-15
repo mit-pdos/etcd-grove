@@ -38,6 +38,7 @@ theorem Recorder.Events.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
+  icases Hrec with ⟨%γHrec, #Hrec⟩
   wp_apply wp_Lock $$ [$Hsync $Hrec] as ⟨Hlocked, Hinv⟩
   iunfold recLockInv at Hinv
   icases Hinv with ⟨%sl, %evs', Hevs, #Hrep, Hcap, Ha, Hrs⟩

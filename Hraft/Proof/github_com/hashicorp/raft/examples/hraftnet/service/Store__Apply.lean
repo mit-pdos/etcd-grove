@@ -41,6 +41,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.Apply.wp_proof
   iStructNamed Hlv2
   wp_auto
   wp_apply (lc := 1) wp_with_defer as %defer Hdefer
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply wp_Mutex_Lock $$ [$Hlock] as ⟨Hlocked, Hinv⟩
   unfold storeInv fsmOwn
   icases Hinv with ⟨%es, #Hpre, #Hflb, Halb2, Hlog, Hidx, %Hes⟩

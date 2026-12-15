@@ -133,6 +133,7 @@ theorem replica.sendToAll.wp_proof
   by_cases hlt : sint.Z pv < N
   · rw [if_pos (by simp [hlt])]
     try wp_auto
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
     · iexact Hmu
     iunfold replica.lockInv at HR

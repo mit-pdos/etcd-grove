@@ -986,6 +986,7 @@ theorem setLastLog_pinned (r : Loc) (li lt si st li' lt' : w64) (Φ : val → IP
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"setLastLog")]
   wp_call
   wp_auto
+  icases HlastLock with ⟨%γHlastLock, #HlastLock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HlastLock] as ⟨Hlocked, HR⟩
   iunfold lastLockInv at HR
   icases HR with ⟨%li0, %lt0, %si0, %st0, HlI, HlT, HsI, HsT, Hgll', #Hsn, Hb⟩
@@ -1020,6 +1021,7 @@ theorem getLastSnapshot_pinned (r : Loc) (li lt si st : w64) (Φ : val → IProp
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"getLastSnapshot")]
   wp_call
   wp_auto
+  icases HlastLock with ⟨%γHlastLock, #HlastLock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HlastLock] as ⟨Hlocked, HR⟩
   iunfold lastLockInv at HR
   icases HR with ⟨%li0, %lt0, %si0, %st0, HlI, HlT, HsI, HsT, Hgll', #Hsn, Hb⟩

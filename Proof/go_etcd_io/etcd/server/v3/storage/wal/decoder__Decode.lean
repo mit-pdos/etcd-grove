@@ -41,6 +41,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.decoder.Decode.wp_proof
   icases Hd with ⟨%sl, %fbrs, %h, %rs, #Hmu, Hd⟩
   iunfold decEnv at Henv
   icases Henv with ⟨#Hio, #Hbin, #Hfmt, #Hsync, Henv⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply HLock $$ [] as ⟨Hown, -⟩
   · iexact Hmu
   wp_apply HDecRec C d rp IoE eof ueof fs off c hC $$ [Hd Hr] as %err Hpost

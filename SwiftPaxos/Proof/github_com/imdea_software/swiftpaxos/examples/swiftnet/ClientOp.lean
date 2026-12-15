@@ -106,6 +106,7 @@ theorem Sys.returned.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (s : Loc) :
   iunfold isSysL at Hs
   icases Hs with ⟨%conf, %v, -, -, -, -, -, #Hmu, -⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hmu
   icases HR with ⟨%d, Hd⟩
@@ -279,6 +280,7 @@ theorem op.wp_proof (γ : SwiftNames netDistGF) (γk : GName) (c : Nat)
   iunfold isSysL at Hs'
   icases Hs' with ⟨%conf, %v, -, -, -, -, -, -, #Hopmu, -⟩
   wp_auto
+  icases Hopmu with ⟨%γHopmu, #Hopmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hopmu
   iunfold opInv at HR

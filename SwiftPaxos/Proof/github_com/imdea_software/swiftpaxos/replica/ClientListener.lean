@@ -170,6 +170,7 @@ theorem replica.Replica.clientListener.wp_proof
     iapply HΦ; itrivial
   subst Hcv
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hmu
   try wp_auto

@@ -896,6 +896,7 @@ theorem DB.commit.wp_proof (wp_mmap : DB.mmap.spec (GF := GF) (hG := hG))
   ihave #Hpkg2 := Hpkg
   iunfold pkgFacts at Hpkg2
   icases Hpkg2 with ⟨#Hsync, -⟩
+  icases Hmeta with ⟨%γHmeta, #Hmeta⟩
   wp_apply sync.Mutex.wp_Lock _ db.[DB, go!"metalock"] (metaR (GF := GF) γ db p) $$ [$Hmeta $Hsync]
     as ⟨Hlocked, HR⟩
   iunfold metaR at HR

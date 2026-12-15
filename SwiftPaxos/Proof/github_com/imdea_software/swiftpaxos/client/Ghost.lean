@@ -57,6 +57,7 @@ theorem client.Ghost.Invoke.wp_proof : client.Ghost.Invoke.specG (hG := hG) := b
   iunfold client.isNodeGhost at Hg
   icases Hg with ⟨%p, %Hne, #Hp, #Hmu⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hmu
   iunfold client.nodeLockR at HR
@@ -106,6 +107,7 @@ theorem client.Ghost.Accept.wp_proof : client.Ghost.Accept.specG (hG := hG) := b
   iunfold client.isNodeGhost at Hg
   icases Hg with ⟨%p, %Hne, #Hp, #Hmu⟩
   wp_auto_lc 1
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hmu
   iunfold client.nodeLockR at HR
@@ -151,6 +153,7 @@ theorem client.Ghost.Step.wp_proof : client.Ghost.Step.specG (hG := hG) := by
   iunfold client.isNodeGhost at Hg
   icases Hg with ⟨%p, %Hne, #Hp, #Hmu⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
   · iexact Hmu
   iunfold client.nodeLockR at HR

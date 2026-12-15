@@ -59,6 +59,7 @@ theorem wp_Write (Hassign : assign.spec (GF := GF)) (Hcollect : collect.spec (GF
   icases Hc with ⟨#Hctx, -, %Hbound, %f, #Htport, #Hfac, #Hmu⟩
   ihave ⟨#HerrE, #HerrL, #HerrD, #HerrV⟩ := coord_pkg_errs $$ Hpkg
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hlk⟩
   iNamed Hlk
   wp_auto

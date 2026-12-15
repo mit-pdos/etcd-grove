@@ -95,6 +95,7 @@ theorem wp_Sys_end (s : Loc) (dv : Deployment) (conf : Conf) :
   unfold sysOk
   icases Hs with ⟨-, -, -, -, -, %Hok, #Hmu⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hi⟩
   unfold endedInv
   icases Hi with ⟨%n, Hn⟩
@@ -403,6 +404,7 @@ theorem wp_Sys_remove [LogSpecs GF]
         "After" ∷ r_ptr.[removal, go!"After"] ↦ e.After' : IProp GF) $$ [Client Node After]
     · iframe
     wp_for HJ
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hi⟩
     unfold endedInv
     icases Hi with ⟨%n, Hn⟩

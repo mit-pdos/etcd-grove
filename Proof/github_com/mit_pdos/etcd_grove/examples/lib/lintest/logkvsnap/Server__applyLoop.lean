@@ -46,6 +46,7 @@ theorem Server.applyLoop.wp_proof : Server.applyLoop.spec (GF := GF) (hG := hG) 
   · iPkgInit
   iunfold isServer at Hs
   icases Hs with ⟨%γr, %c, #Hc, #Hcond, #Hmu⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   ihave #Hlocker := sync.Mutex_is_Locker _ (muAddr s) (logkvsnapR γ γr s) $$ Hsync Hmu
   wp_auto
   wp_apply sync.Mutex.wp_Lock _ (muAddr s) (logkvsnapR γ γr s) $$ [$Hmu] as ⟨Hlocked, HR⟩
@@ -128,7 +129,7 @@ theorem Server.applyLoop.wp_proof : Server.applyLoop.spec (GF := GF) (hG := hG) 
     simp only [Hd, Bool.false_eq_true, ite_false]
     wp_auto
     wp_apply sync.Cond.wp_Broadcast $$ [$Hcond]
-    wp_apply sync.Cond.wp_Wait c (muLocker s) (iprop(sync.ownMutex (muAddr s) ∗ logkvsnapR γ γr s))
+    wp_apply sync.Cond.wp_Wait c (muLocker s) (iprop(sync.ownMutex γHmu (muAddr s) ∗ logkvsnapR γ γr s))
       $$ [Hlocked HR] as ⟨Hlocked, HR⟩
     · isplitr
       · iexact Hcond

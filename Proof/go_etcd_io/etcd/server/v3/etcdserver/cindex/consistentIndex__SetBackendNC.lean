@@ -64,6 +64,7 @@ theorem consistentIndex.SetConsistentIndex.wp_proofNC (ci : Loc) (γ : CINames)
   unfold isCI
   icases Hci with ⟨#Hinv, -, #Hpmu⟩
   (try wp_auto)
+  icases Hpmu with ⟨%γHpmu, #Hpmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hpmu] as ⟨Hlocked, HL⟩
   iunfold ciPairInv at HL
   icases HL with ⟨%kl, %tl, %rtl, Hpk, Hterm, Hrtf, Hrtg, -, #HrsP⟩
@@ -120,6 +121,7 @@ theorem consistentIndex.SetBackend.wp_proofNC :
   wp_apply wp_with_defer as %defer defer
   unfold isCI
   icases Hci with ⟨#Hinv, #Hmu, #Hpmu⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold ciLockInv at HL
   iunfold ciOwner at Hown

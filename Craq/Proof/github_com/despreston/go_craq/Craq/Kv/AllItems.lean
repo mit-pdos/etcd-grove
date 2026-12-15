@@ -64,6 +64,7 @@ theorem wp_AllCommitted (p : Loc) (γs : GName) :
   wp_method_call
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hi⟩
   unfold lockInv
   icases Hi with ⟨%m, %S0, Hm, Hγ, %Hnone, Hmap⟩
@@ -224,6 +225,7 @@ theorem wp_AllDirty (p : Loc) (γs : GName) :
   wp_method_call
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hi⟩
   unfold lockInv
   icases Hi with ⟨%m, %S0, Hm, Hγ, %Hnone, Hmap⟩

@@ -38,6 +38,7 @@ theorem grpc.recvQueue.take.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) 
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   try wp_auto
+  icases Hq with ⟨%γHq, #Hq⟩
   wp_apply wp_Lock $$ [$Hq] as ⟨Hlk, HR⟩
   iunfold recvQueueLockInv at HR
   iNamed HR

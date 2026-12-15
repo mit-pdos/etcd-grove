@@ -34,6 +34,7 @@ theorem checker.fresh.wp_proof : checker.fresh.spec (GF := GF) (hG := hG) := by
   iunfold isChecker at Hc
   icases Hc with ⟨%sl, #Ha, #Hsl, #Hmu⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold checkerInv at HL
   icases HL with ⟨%a, %b, %lc, %cs, Hop, Hrd, Hlc, Hcs, HMa, HMb⟩

@@ -69,6 +69,7 @@ theorem localVnode.SkipSuccessor.wp_proof
   iunfold optVnodePtr at Hp
   icases Hp with (%Hpn | #Hpv)
   · exact absurd Hpn Hif
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
   · iframe Hmu
   iunfold vnLockInv at Hinv

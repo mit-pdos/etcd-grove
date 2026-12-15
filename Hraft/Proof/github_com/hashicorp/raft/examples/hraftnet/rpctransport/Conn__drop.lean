@@ -41,6 +41,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.drop.wp_pr
   iunfold isConn at Hc
   icases Hc with ⟨#Haddr, #Hmu, -, -⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, Hinv⟩
   iunfold connInv at Hinv
   icases Hinv with ⟨%c0, Hc0, Hcc⟩

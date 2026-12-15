@@ -470,6 +470,7 @@ theorem wp_decision_set (Γ : Names) (dp : Loc) (v : GoString) :
   unfold is_decision
   icases Hd with ⟨%mu, #Hmu, #Hlock⟩
   wp_auto
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HR⟩
   unfold decisionInv
   icases HR with ⟨%v0, %k, %n, Hval, Hknown, Hch0, -⟩
@@ -491,6 +492,7 @@ theorem wp_decision_get (Γ : Names) (dp : Loc) :
   unfold is_decision
   icases Hd with ⟨%mu, #Hmu, #Hlock⟩
   wp_auto
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HR⟩
   unfold decisionInv
   icases HR with ⟨%v0, %k, %n, Hval, Hknown, Hch0, Hif⟩
@@ -751,6 +753,7 @@ theorem NetCluster.Propose.wp_proof
   wp_method_call
   wp_call
   wp_auto
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HR⟩
   unfold clusterLock
   icases HR with ⟨%used, Husl, %Hlen, Htoks⟩

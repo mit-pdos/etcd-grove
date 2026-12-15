@@ -49,6 +49,7 @@ theorem MemoryStorage.CreateSnapshot.wp_proof
   · iPkgInit
   wp_method_call
   wp_call
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply +noauto sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold memstorageInv at Hinv
   icases Hinv with ⟨%σL, %c, Hinv⟩

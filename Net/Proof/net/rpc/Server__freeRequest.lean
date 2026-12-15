@@ -35,6 +35,7 @@ theorem Server.freeRequest.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (
   unfold isServerAny isServerO
   icases Hs with ⟨%o, #Hsync, #Hmu, #Hrq, #Hrs⟩
   wp_auto
+  icases Hrq with ⟨%γHrq, #Hrq⟩
   wp_apply wp_Lock _ _ _ $$ [$Hsync $Hrq] as ⟨Hown, Hinv⟩
   iunfold reqFreeInv at Hinv
   icases Hinv with ⟨%fr, %rs, Hfr, Hch⟩

@@ -53,8 +53,9 @@ theorem masterGetReplicaList.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF)) 
       : IProp GF) $$ []
   · iexact Hcond
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
-  ihave HI : (sync.ownMutex mu ∗ masterLockInv γ m : IProp GF) $$ [Hlocked Hinv]
+  ihave HI : (sync.ownMutex γHmu mu ∗ masterLockInv γ m : IProp GF) $$ [Hlocked Hinv]
   · iframe
   wp_for HI
   icases HI with ⟨Hlocked, Hinv⟩
@@ -66,7 +67,7 @@ theorem masterGetReplicaList.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF)) 
     cleanup_bool_decide
     wp_auto
     wp_apply sync.Cond.wp_Wait ic (interface.mk (go.GoType.PointerType sync.Mutex.ty) #mu)
-        iprop(sync.ownMutex mu ∗ masterLockInv γ m)
+        iprop(sync.ownMutex γHmu mu ∗ masterLockInv γ m)
       $$ [Hlocked Hlists Hld Halv Hlat Hfi] as ⟨Hlocked, Hinv⟩
     · isplitr
       · iexact Hcond'

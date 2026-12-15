@@ -43,6 +43,7 @@ theorem github_com.hashicorp.raft.raftState.getLastIndex.wp_proof
     wp_method_call; wp_call
     wp_auto
     wp_apply (lc := 0) wp_with_defer as %defer Hdefer
+    icases Hm with ⟨%γHm, #Hm⟩
     wp_apply (sync.Mutex.wp_Lock _ _ (lastLockInv r γ rc i)) $$ [$Hm] with ⟨Hown, HL⟩
     iunfold lastLockInv at HL
     icases HL with ⟨%x, %y, %si, %st, Hx, Hy, Hsi, Hst, Hg', #Hsnap, Hllb⟩
@@ -75,6 +76,7 @@ theorem github_com.hashicorp.raft.raftState.getLastIndex.wp_proof
     wp_method_call; wp_call
     wp_auto
     wp_apply (lc := 0) wp_with_defer as %defer Hdefer
+    icases Hm with ⟨%γHm, #Hm⟩
     wp_apply (sync.Mutex.wp_Lock _ _ (lastLockInv r γ rc i)) $$ [$Hm] with ⟨Hown, HL⟩
     iunfold lastLockInv at HL
     icases HL with ⟨%x, %y, %si, %st, Hx, Hy, Hsi, Hst, Hg', #Hsnap, Hllb⟩

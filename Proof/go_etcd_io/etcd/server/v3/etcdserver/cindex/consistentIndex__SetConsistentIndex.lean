@@ -36,6 +36,7 @@ theorem consistentIndex.SetConsistentIndex.wp_proof :
   icases Hci with ⟨#Hinv, -, #Hpmu⟩
   (try wp_auto)
   -- (keepfix-d) the pair mutex: the term field and the index's second mirror
+  icases Hpmu with ⟨%γHpmu, #Hpmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hpmu] as ⟨Hlocked, HL⟩
   iunfold ciPairInv at HL
   icases HL with ⟨%kl, %tl, %rtl, Hpk, Hterm, Hrtf, Hrtg, -, #HrsP⟩

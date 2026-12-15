@@ -37,6 +37,7 @@ theorem CounterApply.wp_proof : CounterApply.spec (GF := GF) (hG := hG) := by
   icases Hpre with ⟨#Hc, HAU⟩
   wp_auto
   iunfold isCounter at Hc
+  icases Hc with ⟨%γHc, #Hc⟩
   wp_apply sync.Mutex.wp_Lock _ (muAddr c) (counterR γ c) $$ [$Hc] as ⟨Hlocked, %n, Hn, Hg⟩
   iapply fupd_wp
   imod HAU with ⟨%s, Hs, Hcommit⟩

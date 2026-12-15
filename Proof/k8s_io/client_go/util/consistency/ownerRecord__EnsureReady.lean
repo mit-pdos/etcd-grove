@@ -78,7 +78,7 @@ theorem ownerRecord.EnsureReady.wp_proof
   obtain ⟨rfl, HVwf⟩ := HV
   -- the deferred `Unlock`, as a triple
   ihave ⟨%dv, defer, #Hdv⟩ : iprop(∃ dv : GoFunc, defer ↦ dv ∗
-      □ (∀ Ψ : val → IProp GF, sync.ownMutex (structFieldRef ownerRecord go!"versionsLock" r) ∗
+      □ (∀ Ψ : val → IProp GF, sync.ownMutex γHmu (structFieldRef ownerRecord go!"versionsLock" r) ∗
         ▷ recLockInv s -∗ ▷ Ψ #() -∗ WP (App (Val #dv) (Val #())) {{ Ψ }})) $$ [defer]
   · iexists _; iframe
     iintro !> %Ψ ⟨Hl, HI⟩ HΨ
@@ -90,7 +90,7 @@ theorem ownerRecord.EnsureReady.wp_proof
   iapply wp_map_for_range (fun (keys : List GR) (i : Int) => iprop(∃ (g : GR) (w : GoString),
       "gr" ∷ gr_ptr ↦ g ∗ "wroteRV" ∷ wroteRV_ptr ↦ w ∗
       "Htok" ∷ ensTok γ s.owner ⟨r, V', false⟩ ∗ "HAU" ∷ auEns γ S G s.owner K ∗
-      "Hlocked" ∷ sync.ownMutex (structFieldRef ownerRecord go!"versionsLock" r) ∗
+      "Hlocked" ∷ sync.ownMutex γHmu (structFieldRef ownerRecord go!"versionsLock" r) ∗
       "Hg" ∷ ghostVar s.γv (1 : Qp).half V' ∗ "c" ∷ c_ptr ↦ c ∗
       "defer" ∷ defer ↦ dv ∗ "res0" ∷ «$res0_ptr» ↦ GoInterface.nil ∗
       "#Hready" ∷ □ (∀ k wrv, ⌜k ∈ keys.take i.toNat ∧ V' !! k = some wrv⌝ -∗

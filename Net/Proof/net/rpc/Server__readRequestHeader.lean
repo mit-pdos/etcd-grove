@@ -283,6 +283,7 @@ theorem Server.readRequestHeader.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF :=
     icases Hs2 with ⟨%o, #Hs2⟩
     iunfold isServerO at Hs2
     icases Hs2 with ⟨-, #Hmu, -, -⟩
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
     iunfold svcMapInvO at Hinv
     icases Hinv with ⟨%smp, %M3, Hsm, HM3, Hγ, Ho⟩

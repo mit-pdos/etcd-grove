@@ -186,6 +186,7 @@ theorem replica.Replica.replicaListener.wp_proof
             ihave ⟨-, %Hst⟩ := sp.stream_next k cid ext2 done (W8 7) (sp.le64 ts) (.beaconReply ts)
               hpre (sp.decodes_of_body rfl trivial) (fun d hd => (hdone d hd).1) $$ [$Hkind $HP2]
             wp_auto
+            icases Hmu with ⟨%γHmu, #Hmu⟩
             wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
             · iexact Hmu
             iunfold replica.lockInv at HR
