@@ -683,11 +683,14 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_leasePrimaryLoop_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"leasePrimaryLoop" EtcdServer.leasePrimaryLoop.impl
   ptr_leasePromote_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"leasePromote" EtcdServer.leasePromote.impl
   ptr_leaseRenewAsPrimary_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"leaseRenewAsPrimary" EtcdServer.leaseRenewAsPrimary.impl
+  ptr_leaseTimeToLive_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"leaseTimeToLive" EtcdServer.leaseTimeToLive.impl
   ptr_leaseTimeToLiveAsPrimary_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"leaseTimeToLiveAsPrimary" EtcdServer.leaseTimeToLiveAsPrimary.impl
   ptr_loadLeaseClaim_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"loadLeaseClaim" EtcdServer.loadLeaseClaim.impl
+  ptr_monitorClusterVersions_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"monitorClusterVersions" EtcdServer.monitorClusterVersions.impl
   ptr_monitorCompactHash_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"monitorCompactHash" EtcdServer.monitorCompactHash.impl
   ptr_monitorDowngrade_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"monitorDowngrade" EtcdServer.monitorDowngrade.impl
   ptr_monitorKVHash_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"monitorKVHash" EtcdServer.monitorKVHash.impl
+  ptr_monitorStorageVersion_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"monitorStorageVersion" EtcdServer.monitorStorageVersion.impl
   ptr_newHeader_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"newHeader" EtcdServer.newHeader.impl
   ptr_parseProposeCtxErr_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"parseProposeCtxErr" EtcdServer.parseProposeCtxErr.impl
   ptr_processInternalRaftRequestOnce_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"processInternalRaftRequestOnce" EtcdServer.processInternalRaftRequestOnce.impl
@@ -696,6 +699,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_purgeFile_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"purgeFile" EtcdServer.purgeFile.impl
   ptr_raftRequest_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"raftRequest" EtcdServer.raftRequest.impl
   ptr_raftStatus_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"raftStatus" EtcdServer.raftStatus.impl
+  ptr_rangeStream_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"rangeStream" EtcdServer.rangeStream.impl
   ptr_requireAuthInfo_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"requireAuthInfo" EtcdServer.requireAuthInfo.impl
   ptr_restoreAlarms_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"restoreAlarms" EtcdServer.restoreAlarms.impl
   ptr_revokeExpiredLease_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"revokeExpiredLease" EtcdServer.revokeExpiredLease.impl
@@ -936,11 +940,14 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_leasePrimaryLoop_unfold
   EtcdServer.TypeAssumptions.ptr_leasePromote_unfold
   EtcdServer.TypeAssumptions.ptr_leaseRenewAsPrimary_unfold
+  EtcdServer.TypeAssumptions.ptr_leaseTimeToLive_unfold
   EtcdServer.TypeAssumptions.ptr_leaseTimeToLiveAsPrimary_unfold
   EtcdServer.TypeAssumptions.ptr_loadLeaseClaim_unfold
+  EtcdServer.TypeAssumptions.ptr_monitorClusterVersions_unfold
   EtcdServer.TypeAssumptions.ptr_monitorCompactHash_unfold
   EtcdServer.TypeAssumptions.ptr_monitorDowngrade_unfold
   EtcdServer.TypeAssumptions.ptr_monitorKVHash_unfold
+  EtcdServer.TypeAssumptions.ptr_monitorStorageVersion_unfold
   EtcdServer.TypeAssumptions.ptr_newHeader_unfold
   EtcdServer.TypeAssumptions.ptr_parseProposeCtxErr_unfold
   EtcdServer.TypeAssumptions.ptr_processInternalRaftRequestOnce_unfold
@@ -949,6 +956,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_purgeFile_unfold
   EtcdServer.TypeAssumptions.ptr_raftRequest_unfold
   EtcdServer.TypeAssumptions.ptr_raftStatus_unfold
+  EtcdServer.TypeAssumptions.ptr_rangeStream_unfold
   EtcdServer.TypeAssumptions.ptr_requireAuthInfo_unfold
   EtcdServer.TypeAssumptions.ptr_restoreAlarms_unfold
   EtcdServer.TypeAssumptions.ptr_revokeExpiredLease_unfold

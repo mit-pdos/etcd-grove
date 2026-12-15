@@ -113,6 +113,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   walMetaReadVarint_unfold : FuncUnfold walMetaReadVarint [] walMetaReadVarint.impl
   walMetaSkipFixed_unfold : FuncUnfold walMetaSkipFixed [] walMetaSkipFixed.impl
   unmarshalWALMetadata_unfold : FuncUnfold unmarshalWALMetadata [] unmarshalWALMetadata.impl
+  NewRaftLoggerZap_unfold : FuncUnfold NewRaftLoggerZap [] NewRaftLoggerZap.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_semver_Assumption : _root_.Perennial.github_com.Masterminds.semver.v3.Assumptions
   import_etcdserverpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions
@@ -273,6 +274,7 @@ attribute [instance] Assumptions.serverVersionAdapter_instance
   Assumptions.walMetaReadVarint_unfold
   Assumptions.walMetaSkipFixed_unfold
   Assumptions.unmarshalWALMetadata_unfold
+  Assumptions.NewRaftLoggerZap_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_semver_Assumption
   Assumptions.import_etcdserverpb_Assumption
