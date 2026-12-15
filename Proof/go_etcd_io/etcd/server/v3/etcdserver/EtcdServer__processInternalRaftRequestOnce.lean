@@ -255,8 +255,7 @@ local macro "piro_tail" : tactic => `(tactic| (
     · iintro !> %hon; subst hon; iexact Hhb
     imod kv_prop_au_for floor on ρ.raft ρ.kv bs (stampedHeaderBound s E tok) rq rq'
       ⟨id, hv.Username', hv.AuthRevision'⟩ Qh
-      (Hbsne (by simp [apply.withHeader])) Hdec Hwire Hk id γf Hidrq ⊤
-      CoPset.subseteq_top CoPset.subseteq_top CoPset.subseteq_top HauOn
+      (Hbsne (by simp [apply.withHeader])) Hdec Hwire Hk id γf Hidrq HauOn
       $$ Hclog Hkci HrLog Hclaim Hireg Hgb Hok with ⟨Hau, #Hqi⟩
     rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Propose")]
     -- (2026-10-27) a later credit for the node API's `Propose` (its registry's invariant)

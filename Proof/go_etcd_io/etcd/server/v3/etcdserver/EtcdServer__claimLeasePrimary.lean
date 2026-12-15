@@ -192,6 +192,9 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
         isplitl
         rotate_left
         · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hk]; intro hk; cases hk)
+        iexists _
+        isplitr
+        · iapply grantConv_refl
         iintro %hm
         iunfold reqPropOkOn
         ileft

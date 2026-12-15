@@ -440,6 +440,8 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
     -- (auth-lease S3b) the client's update at the id the loop fixed, fired at the commit
     imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
     iunfold leaseGrantPermitM at Hperm
+    icases Hperm with ⟨%Gc, #HGc, Hperm⟩
+    iunfold leaseGrantPermitOn at Hperm
     ispecialize Hperm $$ %i
     imod Hcred with Hc
     imod kvResTok_alloc (GF := GF) with ⟨%γg, Htokg⟩
@@ -448,7 +450,9 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
         $$ [Hlt Hrd Hc Header Hgo Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
       isplitl [Hgo Hperm]
-      · iapply leaseGrantPermit_reqPropOk ρ.raft ρ.kv _ _ i ttl Q γc γg ((oτ0.getD 0 : Nat) : Rat)
+      · iapply reqPropOkM_conv true ρ.raft ρ.kv _ Gc
+        iframe HGc
+        iapply leaseGrantPermit_reqPropOk ρ.raft ρ.kv Gc Gc i ttl Q γc γg ((oτ0.getD 0 : Nat) : Rat)
           (fun _ => BIBase.Entails.rfl) Hgp
         iframe Hperm Hgo
         iintro %_; iexact Hrt

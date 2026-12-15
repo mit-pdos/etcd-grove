@@ -85,10 +85,11 @@ instance userAddReplied_persistent (T : IProp GF) [Persistent T] (E : apply.AEnv
   unfold userAddReplied; infer_instance
 
 /-- **A client's update of the auth history by `rq`, at the token `tok`** (persistent; 5b):
-`histAu` with the header bound to `tok` (`hdrBoundT`). -/
+`histAu` at a binding `G` the header's binding to `tok` (`hdrBoundT`) converts to (`grantConv`, #92
+7730059901: an auth-on bridge's view binding; `G := hdrBoundT …`, `authHistAuT_intro`, is today's form). -/
 def authHistAuT (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
-  histAu ρ.raft ρ.kv (hdrBoundT T E.authMode tok) rq Q
+  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv (hdrBoundT T E.authMode tok) G ∗ histAu ρ.raft ρ.kv G rq Q)
 
 instance authHistAuT_persistent (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (tok : Option GoString) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
@@ -287,7 +288,20 @@ theorem adminHistAu_of_tok (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : 
     authHistAuT (GF := GF) (srvTLSId s) E ρ tok rq Q ⊢
       adminHistAu s E ρ tok rq Q := by
   unfold authHistAuT adminHistAu
-  exact histAu_mono _ _ _ _ _ _ (fun hm => hdrBoundM_tok s E _ hm)
+  iintro ⟨%G, #Hc, #H⟩
+  iexists G
+  iframe H
+  iapply grantConv_pre _ _ G (fun hm => hdrBoundM_tok s E _ hm) $$ Hc
+
+/-- **Today's update is one** (`G := hdrBoundT …`; #92 7730059901). -/
+theorem authHistAuT_intro (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
+    histAu ρ.raft ρ.kv (hdrBoundT T E.authMode tok) rq Q ⊢ authHistAuT (GF := GF) T E ρ tok rq Q := by
+  unfold authHistAuT
+  iintro #H
+  iexists (hdrBoundT T E.authMode tok)
+  iframe H
+  iapply grantConv_refl
 
 /-- **An admin answer gives the run's slot back and, on success, the reply** (`adminOutOn`'s
 success: `appliedOkM true`'s `adminDoneM`, the log's bound, the publication, the step's
@@ -406,7 +420,12 @@ theorem authHistAuT_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) 
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
     iprop(□ (T1 -∗ T2)) ∗ authHistAuT T2 E ρ tok rq Q ⊢ authHistAuT T1 E ρ tok rq Q := by
   unfold authHistAuT
-  exact histAu_mono_with _ _ _ _ _ _ _ (fun hm => hdrBoundT_mono T1 T2 E.authMode tok hm)
+  iintro ⟨#HT, %G, #Hc, #H⟩
+  iexists G
+  iframe H
+  iapply grantConv_pre_with _ (hdrBoundT T2 E.authMode tok) G iprop(□ (T1 -∗ T2))
+    (fun hm => hdrBoundT_mono T1 T2 E.authMode tok hm)
+  iframe HT Hc
 
 open Iris.ProofMode in
 /-- (O2) **`Auth.UserAdd`'s spec is antitone in the TLS fact**: a registration at `T1` serves a
