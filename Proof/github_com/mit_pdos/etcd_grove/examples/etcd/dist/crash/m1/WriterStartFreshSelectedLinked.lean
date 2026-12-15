@@ -1,4 +1,5 @@
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeasePrimaryPinnedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterSnapSelectedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RunCrFreshLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPublicStartLinked
@@ -71,6 +72,7 @@ theorem wp_startFreshPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
   exact EtcdServer.wp_startCrFreshH_saved γil gBoot p ρ.lw backend.backend.wp_Snapshot
     ρ.rd ρ.rd.raft.raft.boot.length (some (1 : Qp).half.half) Mpin δ IrB QB tag0
     (memberPinned_mono cn dep bl i π a L γw γd γf δ p s c0)
+    (memberPinned_primaryLaw cn dep bl i π a L γw γd γf δ p s c0)
     (fun tag => memberPinned_rmT cn dep bl i π a L γw γd γf δ p s c0
       (fun cl => crFreshTMt ρ.lw IrB QB cl tag)
       (TMfh := fun cl => crFreshTMht ρ.lw IrB QB cl tag))
