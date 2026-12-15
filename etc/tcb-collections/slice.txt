@@ -30,7 +30,8 @@ axiom pbRangeResponseT_reg 17903387546231624408
 axiom pbTxnRequestT_reg 3227040675853192779
 axiom pbTxnResponseT_reg 16890411574112037861
 axiom promSrvMetrics 10664051920430689768
-axiom prometheus.HistogramVec.WithLabelValues.wp_proof 37426796730554770
+axiom prometheus.HistogramVec.WithLabelValues.implOk 16544337400080449927
+axiom prometheus.histogram.Observe.implOk 15999510379505035312
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 axiom proto.Marshal.wp_proof 456025481542121744
 axiom proto.MarshalIRR.wp_proof 10276295464073147502
@@ -38,13 +39,26 @@ axiom proto.Size.wp_proof 14803234291184421461
 axiom proto.Unmarshal.wp_proof 13348587000803964113
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 10481622723459742558
+axiom storage.NewBackendQuota.wp_proof 7119415544260699932
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 10435875112353122571
 axiom zap.Stack.wp_proof 17341584060487746617
+opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.HistogramVec.WithLabelValues.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewCounter.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewCounterVec.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGauge.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeFunc.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeVec.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
 opaque apply.backendUnderQuota
@@ -60,6 +74,7 @@ opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
+opaque prometheus.metric.histogramOk
 opaque prometheus.vecLabels
 opaque streamRepModelOf
 opaque streamReqModelOf
