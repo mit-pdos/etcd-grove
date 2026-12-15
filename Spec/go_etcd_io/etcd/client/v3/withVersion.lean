@@ -36,7 +36,11 @@ when `ctx` has none, else `MD.Copy` and `MD.Set`; `FromOutgoingContext` reads wh
 the outgoing metadata models). (errdesc stage 1, 2026-11-20) The metadata is a per-run relation: of a
 context whose outgoing metadata is `md` (`metadata.outMD ctx md` in the precondition), the result's is
 `mdSet md …`; until then the post equated the pure `metadata.outgoingOf` of the fresh context, which no
-implementation can meet (`notes/errdesc-ghost-plan.md`). -/
+implementation can meet (`notes/errdesc-ghost-plan.md`). (#94 `dyn`, class G1, 2026-12-15) The result
+is a `*valueCtx` (`⌜ci.ty = ptr valueCtx.ty⌝`), so the methods `ctxOk ci` claims are `*valueCtx`'s,
+which `context.Assumptions` pin: both branches of `ctx.go:41-51` return
+`metadata.NewOutgoingContext(ctx, md)`, `context.WithValue(ctx, mdOutgoingKey{}, rawMD{md})` (grpc v1.84.0
+`metadata/metadata.go:243-245`), `&valueCtx{parent, key, val}` (go1.27.3 `context/context.go:728-738`). -/
 abbrev withVersion.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (md : Option (GoString → Option (List GoString))),
@@ -44,7 +48,9 @@ abbrev withVersion.spec : Prop :=
       metadata.outMD ctx md }}
     (App (Val (@! go_etcd_io.etcd.client.v3.withVersion)) (Val #(GoInterface.ok ctx)))
   {{ (c' : GoInterface), RET #c'; ∃ (ci : GoInterfaceOk) (vs : GMap GoInterface GoInterface),
-      ⌜c' = GoInterface.ok ci⌝ ∗ ctxOk ci { cd with Values := vs } ∗
+      ⌜c' = GoInterface.ok ci⌝ ∗
+      ⌜ci.ty = go.GoType.PointerType _root_.Perennial.context.valueCtx.ty⌝ ∗
+      ctxOk ci { cd with Values := vs } ∗
       ∃ v : GoString, metadata.outMD ci (metadata.mdSet md go!"client-api-version" [v]) }}
 
 end spec
