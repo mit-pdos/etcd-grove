@@ -38,7 +38,7 @@ axiom prometheus.CounterVec.WithLabelValues.wp_proof 6477393383372360701
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 axiom proto.Marshal.wp_proof 456025481542121744
 axiom proto.Unmarshal.wp_proof 13348587000803964113
-axiom rand.Int63n.wp_proof 6826114086289734999
+axiom rand.Int63n.wp_proof 11893565243430953844
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
 axiom streamKeyFromCtx.wp_proof 6256187275587751740

@@ -31,7 +31,7 @@ axiom Perennial.runtime.init_7_implOk 16742976902888979974
 axiom Perennial.runtime.init_8_implOk 6263247269750456361
 axiom backend.newBoltLoggerZap.wp_proof 13117440054845116641
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
-axiom lease.leasesNoExpiryUntil.wp_proof 619432349139588784
+axiom lease.leasesNoExpiryUntil.wp_proof 13030536294664016386
 axiom os.Getpagesize.wp_proof 906822807671832883
 axiom prometheus.NewCounter.wp_proof 1029523364073239884
 axiom prometheus.NewGauge.wp_proof 13353710112871038048

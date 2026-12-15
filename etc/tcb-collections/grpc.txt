@@ -51,10 +51,10 @@ axiom Perennial.net.http.init_1_implOk 2861122438053701294
 axiom WithRequireLeader.wp_proof 3829187328738195188
 axiom addrClaim 10817172934494456732
 axiom addrUnclaimed 9531974037257815896
-axiom bridge.New.wp_proof 11478272971276595358
-axiom bridge.bridge.Blackhole.wp_proof 4285648123956199385
-axiom bridge.bridge.DropConnections.wp_proof 10989733706734314121
-axiom bridge.bridge.Unblackhole.wp_proof 5271156722091986411
+axiom bridge.New.wp_proof 6055284418776262114
+axiom bridge.bridge.Blackhole.wp_proof 3348822583809674021
+axiom bridge.bridge.DropConnections.wp_proof 1975910314999328822
+axiom bridge.bridge.Unblackhole.wp_proof 17243813674162395341
 axiom bridge.bridgeAt 8078017878415512143
 axiom etcd_noRefusal 528610398490249330
 axiom grpc.ClientConn.Close.wp_proof 9408240934776570181
@@ -88,8 +88,8 @@ axiom http.RespCloseAny_ok 2353879038106368784
 axiom http.RespClose_ok 5792789483315630972
 axiom http.RespHeader_ok 4587683779454141725
 axiom http.Serve_ok 10351326453324344768
-axiom http.URLStringAny_ok 6077668984987763764
-axiom http.URLString_ok 6870241916195485172
+axiom http.URLStringAny_ok 15415394859929659293
+axiom http.URLString_ok 7774232885824858454
 axiom http.WithContext_ok 7315189238634370149
 axiom http.bodyRead_ok 6603230033725291590
 axiom http.bodyStreamRead_ok 16813480229944277473
