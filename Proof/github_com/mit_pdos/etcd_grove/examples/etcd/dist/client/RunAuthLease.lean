@@ -5,9 +5,10 @@ orchestrator's `etcdKV Γ.kv σ0`, the set-up's puts offered from it (`cell_setu
 the member of each address used, root's and u's grants recorded in the cell (`fixZD`, `fixAD`), u's leased
 transaction (`cell_txnTAu`); then the checks: `noAuth`'s refutations from the frozen floor
 (`noAuth_refutesD`), u's refused put/txn (`refused_updateD`), `foreign`'s revocations (`refused_updateD`,
-`revokeLu_updateD`) and its TimeToLive checks (`foreign_refutesD`, from the frozen floor; the lessor lower bound
-its calls take at u's member from u's grant, at v's from v's own lease, `ownLease`, recorded in the cell's grant
-ids only), root's reads from the cell (`seenD_z`, `seenD_gone`).
+`revokeLu_updateD`) and its TimeToLive checks (`foreign_refutesD`, from the frozen floor; v's own lease,
+`ownLease`, is recorded in the cell's grant ids only), root's reads from the cell (`seenD_z`, `seenD_gone`).
+(Until #84 7728922654, 2026-12-15, the lease calls also took a lower bound of the member's lessor, from u's grant
+and v's own lease.)
 Lean-first (no Rocq counterpart); F7 stage S5.
 -/
 module
@@ -309,7 +310,7 @@ theorem RunAuthLease.wp_proof
         ⌜id ≠ W64 0⌝))
       hau hls hauth hlm hγR (fun id => hszL zK id (by decide)) hAs) $$ [$Hlt Hids HFz] as %lz %okz ⟨Hlt, Hz⟩
   · iframe Hids HFz; iframe #
-  icases Hz with (%Hz | ⟨%Hz, ⟨HidsZ, #HlbZ, %hlz0⟩, ⟨%σz, #HpsZ⟩, ⟨%iz, %lzl, #Hlvz⟩, #Hckz⟩)
+  icases Hz with (%Hz | ⟨%Hz, ⟨HidsZ, #HlbZ, %hlz0⟩, ⟨%σz, #HpsZ⟩, #Hckz⟩)
   · subst Hz
     (try wp_auto)
     wp_apply wp_ended as %r -
@@ -332,7 +333,7 @@ theorem RunAuthLease.wp_proof
   · iframe HidsZ; iframe #
     rw [hPu]
     iexact HFa
-  icases Hu with (%Hu | ⟨%Hu, ⟨HidsU, #HlbU, %hlu0⟩, ⟨%σu, #HpsU⟩, ⟨%iu, %lul, #Hlvu⟩, #Hcku⟩)
+  icases Hu with (%Hu | ⟨%Hu, ⟨HidsU, #HlbU, %hlu0⟩, ⟨%σu, #HpsU⟩, #Hcku⟩)
   · subst Hu
     (try wp_auto)
     wp_apply wp_ended as %r -
@@ -432,19 +433,16 @@ theorem RunAuthLease.wp_proof
   iunfold psAtLeast at HQt
   icases HQt with ⟨%ps3, #Hps3, %hps3⟩
   (try wp_auto)
-  -- `ownLease(vcli)`: v's own lease at `av`, holding no key (its grant recorded in the cell's `gs` only); its
-  -- lessor lower bound at v's member is what `foreign`'s calls there take
+  -- `ownLease(vcli)`: v's own lease at `av`, holding no key (its grant recorded in the cell's `gs` only)
   ihave #Hgov := cell_grantWriteAuD Γ.kv γc (principalOf vcfg) (W64 946080000) Lset (by decide) hlm $$ Hinv
   wp_apply (wp_ownLease vcl av V Γ midv vcfg γR Lset mv (gsHas γc) hau hls hauth hlm hγR hAs) $$ [$Hlt]
-    as %okv ⟨Hlt, Hov⟩
+    as %okv Hlt
   · iframe #
-  icases Hov with (%Hov | ⟨%Hov, %mvl, #Hlbv⟩)
-  · subst Hov
-    (try wp_auto)
+  cases okv
+  · (try wp_auto)
     wp_apply wp_ended as %r -
     (try wp_auto)
     iapply HΦ; iframe Hlt
-  subst Hov
   (try wp_auto)
   -- `barriers(eps)` again: only its result is used
   wp_apply (wp_barriers eps addrs V Γ γR Lset Htb hpe hAs hau hauth hγR) $$ [$Hlt] as %ok2 ⟨Hlt, Hb2⟩
@@ -462,8 +460,6 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   -- `noAuth(cli, "anon", lu)` at `a0`, `noAuth(bcli, "bad", lu)` at `au`: the frozen floor refutes
   -- every anonymous lease check; the revocation's update from the cell (`revokeLu_updateD`)
-  ihave ⟨%mz', -, #Hlbz, -⟩ := lease.leaseLiveFrom_lb (Γ.ls mid0) iz lz lzl $$ Hlvz
-  ihave ⟨%mu', -, #Hlbu, -⟩ := lease.leaseLiveFrom_lb (Γ.ls midu) iu lu lul $$ Hlvu
   ihave #HnoA := noAuth_refutesD Γ γR mid0 Lset m0 γz hs rr hadm hst $$ HkvI Hfz Hfd0
   ihave #HnoB := noAuth_refutesD Γ γR midu Lset mu γz hs rr hadm hst $$ HkvI Hfz Hfdu
   ihave #HgoN := cell_grantWriteAuD Γ.kv γc none (W64 946080000) Lset (by decide) hlm $$ Hinv
@@ -473,11 +469,11 @@ theorem RunAuthLease.wp_proof
   ihave #HrvB := revokeLu_updateD Γ.kv γc γz hs Lset Lset rr none go!"bad" lz lu ps3 hps3 hlu0
     (List.prefix_refl _) hadm hst (userOk_none_akUser _) (Or.inr (Or.inl rfl)) $$ [Hinv HlbU Hps3 Hfz]
   · iframe #
-  wp_apply (wp_noAuth cl go!"anon" a0 lu V Γ mid0 cfg0 γR Lset m0 mz' (gsHas γc) (revoked γc)
+  wp_apply (wp_noAuth cl go!"anon" a0 lu V Γ mid0 cfg0 γR Lset m0 (gsHas γc) (revoked γc)
       hau hls hauth hlm hγR hP0 hAs) $$ [$Hlt] as Hlt
   · rw [hP0]; iframe #
   (try wp_auto)
-  wp_apply (wp_noAuth bcl go!"bad" au lu V Γ midu bcfg γR Lset mu mu' (gsHas γc) (revoked γc)
+  wp_apply (wp_noAuth bcl go!"bad" au lu V Γ midu bcfg γR Lset mu (gsHas γc) (revoked γc)
       hau hls hauth hlm hγR hPb hAs) $$ [$Hlt] as Hlt
   · rw [hPb]; iframe #
   (try wp_auto)
@@ -649,7 +645,7 @@ theorem RunAuthLease.wp_proof
       monoNatAuthOwn γc.a (1 : Qp).half 0 ={⊤}=∗ False) $$ []
   · iintro !> %n %hn Hc _
     iapply Hru $$ %n %hn Hc
-  wp_apply (wp_foreign ucl go!"u" au lz zK V Γ midu ucfg γR Lset mu mu' (fun _ => iprop(False))
+  wp_apply (wp_foreign ucl go!"u" au lz zK V Γ midu ucfg γR Lset mu (fun _ => iprop(False))
       (monoNatAuthOwn γc.a (1 : Qp).half 0) hau hls hauth hlm hγR (fun h => absurd h (by decide)) hAs)
     $$ [$Hlt Ha] as ⟨Hlt, Ha⟩
   · rw [hPu]
@@ -659,7 +655,7 @@ theorem RunAuthLease.wp_proof
   (try wp_auto)
   -- `foreign(vcli, "v", lu, aKey)` at `av`: a revocation of `Lu` tells `revoked`, refuted while the main
   -- thread holds u's revocation unpermitted (`cell_not_revoked`); its TimeToLive check at `a/lease` refuted from
-  -- the frozen floor, its lessor lower bound v's own lease's (`Hlbv`)
+  -- the frozen floor
   ihave #Hrvv := revokeLu_updateD Γ.kv γc γz hs Lset Lset rr (some go!"v") go!"v" lz lu ps3 hps3 hlu0
     (List.prefix_refl _) hadm hst (userOk_some_akUser _ (Or.inr rfl)) (Or.inr (Or.inr rfl))
     $$ [Hinv HlbU Hps3 Hfz]
@@ -672,7 +668,7 @@ theorem RunAuthLease.wp_proof
       monoNatAuthOwn γc.a (1 : Qp).half 0 ={⊤}=∗ False) $$ []
   · iintro !> %n %hn Hc _
     iapply Hrv $$ %n %hn Hc
-  wp_apply (wp_foreign vcl go!"v" av lu aK V Γ midv vcfg γR Lset mv mvl (revoked γc)
+  wp_apply (wp_foreign vcl go!"v" av lu aK V Γ midv vcfg γR Lset mv (revoked γc)
       (monoNatAuthOwn γc.a (1 : Qp).half 0) hau hls hauth hlm hγR (fun h => absurd h (by decide)) hAs)
     $$ [$Hlt Ha] as ⟨Hlt, Ha⟩
   · rw [hPv]

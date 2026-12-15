@@ -36,6 +36,8 @@ statement: the grant's update persistent at every id (`□ ∀ id`, `writeAuD`),
 member's own check (`requireAuthInfo`'s, `leaseCheckD … True`) at its published index at least the
 caller's `n₀`).
 
+**Weakened** (#84 7728922654, coordinator-E, 2026-12-15): the post no longer gives `leaseLiveFrom (Γ.ls mid) i m.id l ∗ leaseReqIs (Γ.ls mid) m.id ttl`, which no proved result used; a restarted generation serves the table at a fresh lessor, so the view's lessor name `Γ.ls mid` carries no reply fact (`notes/specs-only/ledger.md`, "the auth-on lease entries").
+
 **Strengthened before approval** (F7 S5, 2026-11-26, the lead's approval #50 06:35Z; needs a fresh review): `leaseCheckD`'s binding is `P = some info.Username'` (`requireAuthInfo`'s condition: a nil `AuthInfo` is refused with auth on), no longer `userOk P`, which admitted the empty user and so made the check vacuous for an anonymous principal (`f7-c.md`).
 
 An interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
@@ -58,8 +60,7 @@ abbrev Lease_GrantOn_dist.spec : Prop :=
       ((⌜err = GoInterface.nil⌝ ∗ ∃ m : LeaseGrantRespM,
         structFieldRef go_etcd_io.etcd.client.v3.LeaseGrantResponse go!"ID" resp ↦□ m.id ∗
         structFieldRef go_etcd_io.etcd.client.v3.LeaseGrantResponse go!"TTL" resp ↦□ m.ttl ∗
-        ⌜m.id ≠ W64 0⌝ ∗ (∃ (i : Nat) (l : Loc),
-          lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id ttl) ∗
+        ⌜m.id ≠ W64 0⌝ ∗
         (∃ σ : KVState, Q m.id σ) ∗
         ∃ n : Nat, ⌜n₀ ≤ n⌝ ∗ auth.authPubLbM (.on (Γ.au mid)) n ∗
           leaseCheckD (Γ.au mid) (principalOf cfg) n (fun _ => iprop(True))) ∨

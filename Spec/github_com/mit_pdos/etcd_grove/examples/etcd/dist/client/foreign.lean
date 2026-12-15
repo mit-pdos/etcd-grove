@@ -5,7 +5,8 @@ the user may not write or read: `Revoke(id)`, which must be refused (`refused` p
 `TimeToLive(id, WithAttachedKeys())`, which panics only if it succeeds and returns the key `forbidden`; and
 `Leases()`, its result ignored (its replies carry lease IDs only). Auth on, revocable mode, at the cluster view,
 `cli` a user client (`userCli`) of the endpoint `addr` serving member `mid`: each call over its `Lease_*On_dist`
-contract at `mid`, which takes a published auth index `n₀` and a lower bound `m₀` of `mid`'s lessor. As the
+contract at `mid`, which takes a published auth index `n₀` (and until #84 7728922654, 2026-12-15, a lower bound of
+`mid`'s lessor). As the
 single-process `etcd_authlease.foreign.spec`, the caller refutes what would panic, with its resource `R`
 (returned): `Revoke`'s success (its result `Qr σ` and its check `writeCheckedD`), and member `mid`'s read verdict
 granting the principal the key `forbidden` at a published index `n ≥ n₀` (what `TimeToLive`'s post says of each
@@ -18,8 +19,8 @@ policy (`checkLeaseTimeToLive`, `checkLeaseLeases`: refused when the lease holds
 which etcd does not keep during a snapshot's apply. `applySnapshot` calls `lessor.Recover`, which reloads every lease
 with no key attached (`lessor.go:820-826`, `initAndRecover`), before `kv.Restore` re-attaches the keys
 (`server.go:1067,1074`, at etcd `main` `4e090c033`; `mvcc/kvstore.go:403-413`); both checks read the member's own
-lessor and pass in between. `Lease_TimeToLiveOn_dist` and `Lease_LeasesOn_dist` state the checks over some lessor state
-of index `≥ m₀`, so they give no refusal; a Go test at etcd `main` fails on both refusals
+lessor and pass in between. `Lease_TimeToLiveOn_dist` and `Lease_LeasesOn_dist` state no lessor verdict, so they
+give no refusal; a Go test at etcd `main` fails on both refusals
 (`issues/etcd-lease-auth-snapshot-restore-keyless.md`).
 -/
 module
@@ -53,7 +54,7 @@ abbrev foreign.spec : Prop :=
   ∀ [π : NetProtoGS] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     (cl : Loc) (who addr : GoString) (id : w64) (forbidden : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64)
-    (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames) (L₀ : List EntryModel) (n₀ m₀ : Nat)
+    (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames) (L₀ : List EntryModel) (n₀ : Nat)
     (Qr : KVState → IProp GF) (R : IProp GF),
   (∀ a b : w64, Γ.au a = Γ.au b → a = b) → (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) →
   Γ.auth = true → Γ.kv.lm = .revocable → γR.raft.log = Γ.kv.rlog →
@@ -61,7 +62,7 @@ abbrev foreign.spec : Prop :=
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ userCli cl addr V Γ cfg ∗ etcdAddrAt (Gg := hG.goose_globalGS) addr Γ mid ∗
-      srvReqLogLb γR L₀ ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ∗ lease.lessorLb (Γ.ls mid) m₀ ∗ R ∗
+      srvReqLogLb γR L₀ ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ∗ R ∗
       writeAuD Γ.kv (principalOf cfg) (.leaseRevoke id) L₀ Qr ∗
       □ (∀ σ : KVState, Qr σ -∗ writeCheckedD [addr] Γ γR (principalOf cfg) (irrLeaseRevoke id) L₀ -∗
           R ={⊤}=∗ False) ∗

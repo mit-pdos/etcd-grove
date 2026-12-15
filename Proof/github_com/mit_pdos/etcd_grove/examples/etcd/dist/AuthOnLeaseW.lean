@@ -49,14 +49,14 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-! ## Server side -/
 
 /-- **Server side of `LeaseGrant`**: a caller of the entry meets the member's `client.etcdLeaseGrantSpecOnW`, at a member
-whose names are tied to the view and whose lessor is `Γ.ls mid`. -/
+whose names are tied to the view, at any lessor `γl` (since #84 7728922654, 2026-12-15, the entry gives no fact at the
+view's lessor). -/
 theorem etcdLeaseGrantSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (γl : GName)
     (Γ : DistView) (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv)
-    (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog) (hl : γl = Γ.ls mid) :
+    (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog) :
     ∀ md req Φ Ψe, memberWV T Γ mid ∗ etcdLeaseGrantSpecVOn Γ mid md req Φ Ψe ⊢
       client.etcdLeaseGrantSpecOnW T E ρ γl md req Φ Ψe := by
   intro md req Φ Ψe
-  subst hl
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hM]; rfl
   unfold etcdLeaseGrantSpecVOn client.etcdLeaseGrantSpecOnW
   iintro ⟨#HM, #HΨe, %Hz, %n, #Hn, %Q, %L₀, #HL0, Hau, Hk⟩
@@ -77,7 +77,7 @@ theorem etcdLeaseGrantSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF
     ispecialize Hau $$ %id
     iapply (kvAu1G_grant_M T E ρ Γ mid hM hk hh _ _ _ L₀ (Q id))
     iframe HM Hau
-  iintro %m %Hid - Hlive Hres Hc
+  iintro %m %Hid - - Hres Hc
   ihave HQ : iprop(∃ σ : KVState, Q m.id σ) $$ [Hres]
   · unfold v3rpc.leaseGrantResT
     ihave Hr := Hres $$ %hon
@@ -86,7 +86,7 @@ theorem etcdLeaseGrantSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF
     iexact HQ
   ihave Hc' := leaseCheckV_M T E (Γ.au mid) hM Γ.cl _ n _ $$ [HM Hc]
   · iframe HM Hc
-  iapply Hk $$ %m %Hid Hlive HQ Hc'
+  iapply Hk $$ %m %Hid HQ Hc'
 
 /-- **Server side of `LeaseRevoke`** (as `etcdLeaseGrantSpecVOn_M`). -/
 theorem etcdLeaseRevokeSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
@@ -125,10 +125,9 @@ theorem etcdLeaseRevokeSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv G
 /-! ## Client side -/
 
 /-- **The `authd` grant post at member `mid`** (`Lease_GrantOn_dist`'s, at the reply's model). -/
-def grantPostD (Γ : DistView) (mid : w64) (P : Option GoString) (n₀ : Nat) (ttl : w64)
+def grantPostD (Γ : DistView) (mid : w64) (P : Option GoString) (n₀ : Nat) (_ttl : w64)
     (Q : w64 → KVState → IProp GF) (m : LeaseGrantRespM) : IProp GF :=
   iprop(⌜m.id ≠ W64 0⌝ ∗
-    (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id ttl) ∗
     (∃ σ : KVState, Q m.id σ) ∗
     ∃ n : Nat, ⌜n₀ ≤ n⌝ ∗ auth.authPubLbM (.on (Γ.au mid)) n ∗
       leaseCheckD (Γ.au mid) P n (fun _ => iprop(True)))
@@ -162,9 +161,8 @@ theorem etcdLeaseGrantSpecVOn_D (Γ : DistView) (mid : w64) (γR : ServerRaftNam
     iframe Ha
     simp only [opGrantD]
     iexact Hau'
-  iintro %m %Hid Hlive ⟨%σ, HQ, -⟩ Hc
+  iintro %m %Hid ⟨%σ, HQ, -⟩ Hc
   unfold grantPostD
-  iframe Hlive
   isplitr
   · ipureintro; exact Hid
   isplitl [HQ]

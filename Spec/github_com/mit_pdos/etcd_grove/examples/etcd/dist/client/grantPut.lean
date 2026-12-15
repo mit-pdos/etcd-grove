@@ -39,8 +39,9 @@ abbrev grantPutOp (k : GoString) (id : w64) : OpFull :=
   putWireOf (opPutModel k go!"v" [withLeaseM id])
 
 /-- `grantPut(cli, k)`, auth on, revocable mode, `cli` a user client (`userCli`) of the endpoint `addr` serving
-member `mid`: `(id, true)`, the lease `id` (non-zero) live at member `mid`'s lessor, the caller's `R' id` (its step
-at the grant), the put's result `Qp id σ` and its check; or `false`. -/
+member `mid`: `(id, true)`, the lease `id` non-zero, the caller's `R' id` (its step at the grant), the put's result
+`Qp id σ` and its check; or `false`. (Until #84 7728922654, 2026-12-15, also `leaseLiveFrom` at member `mid`'s lessor
+`Γ.ls mid`: no auth-on table fact at the view's lessor since.) -/
 abbrev grantPut.spec : Prop :=
   ∀ [π : NetProtoGS] (cl : Loc) (addr k : GoString) (V : WEnv GF) (Γ : DistView) (mid : w64)
     (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames) (L₀ : List EntryModel) (n₀ : Nat)
@@ -58,7 +59,6 @@ abbrev grantPut.spec : Prop :=
     (App (App (Val (@! client.grantPut)) (Val #cl)) (Val #k))
   {{ (id : w64) (ok : Bool), RET (PairV #id #ok); levelTok 0 ∗ (⌜ok = false⌝ ∨
       (⌜ok = true ∧ id ≠ W64 0⌝ ∗ R' id ∗ (∃ σ, Qp id σ) ∗
-        (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom (Γ.ls mid) i id l) ∗
         writeCheckedD [addr] Γ γR (principalOf cfg) (irrPut (grantPutOp k id)) L₀)) }}
 
 end spec

@@ -2,9 +2,9 @@
 `ownLease(cli)` (`examples/etcd/dist/client/authlease.go`): a lease of TTL `maxLeaseTTL` granted through `cli`, in
 a context with the request timeout; whether the grant returned. Auth on, revocable mode, at the cluster view, `cli`
 a user client (`userCli`) of the endpoint `addr` serving member `mid`: the grant over
-`etcd_dist.authd.Lease_GrantOn_dist` at `mid`, its update a persistent offer (`writeAuD`) at every id. On success,
-a lower bound of member `mid`'s lessor (what `foreign`'s lessor reads there take). The lease is the principal's
-own and holds no key: nothing else of it is claimed. Lean-first (no Rocq counterpart); F7 (fork), option (3).
+`etcd_dist.authd.Lease_GrantOn_dist` at `mid`, its update a persistent offer (`writeAuD`) at every id. Nothing of
+the result is claimed (until #84 7728922654, 2026-12-15, a lower bound of member `mid`'s lessor on success, which
+`foreign`'s lease calls took; they take none since). The lease is the principal's own and holds no key. Lean-first (no Rocq counterpart); F7 (fork), option (3).
 -/
 module
 
@@ -45,8 +45,7 @@ abbrev ownLease.spec : Prop :=
       srvReqLogLb γR L₀ ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ∗
       □ (∀ id : w64, writeAuD Γ.kv (principalOf cfg) (.leaseGrant id (W64 946080000)) L₀ (Qg id)) }}
     (App (Val (@! client.ownLease)) (Val #cl))
-  {{ (ok : Bool), RET #ok; levelTok 0 ∗ (⌜ok = false⌝ ∨
-      (⌜ok = true⌝ ∗ ∃ m : Nat, lease.lessorLb (Γ.ls mid) m)) }}
+  {{ (ok : Bool), RET #ok; levelTok 0 }}
 
 end spec
 

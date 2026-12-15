@@ -387,7 +387,9 @@ as possibly refusing (`nr = false`: an auth-on member refuses a call its check r
 * `KV`: `Put`, `Range`, `DeleteRange`, `Txn` (`authon.etcdPutSpecVOn Γ`, `etcdRangeSpecVOn Γ mid`,
   `etcdDeleteSpecVOn Γ`, `etcdTxnSpecVOn Γ mid`);
 * `Lease`: `LeaseGrant`, `LeaseRevoke`, `LeaseLeases`, `LeaseTimeToLive` (`etcdLeaseGrantSpecVOn Γ mid`,
-  `etcdLeaseRevokeSpecVOn Γ mid`, `etcdLeaseLeasesSpecVOn Γ mid`, `etcdLeaseTTLSpecVOn Γ mid`);
+  `etcdLeaseRevokeSpecVOn Γ mid`, `etcdLeaseLeasesSpecVOn Γ mid`, `etcdLeaseTTLSpecVOn Γ mid`), only in the revocable
+  lease mode (`Γ.kv.lm = .revocable`; #84 7728922654, 2026-12-15: a lease-free table promises nothing about leases, as
+  the auth-off `etcdLeaseSvc` at `.none`);
 * `Watch` (`etcdWatchSvcOn Γ mid`, a stream);
 * `Auth`: `Authenticate` (`authon.etcdAuthenticateSpecV Γ mid`, since #84 part 2 (a3), 2026-12-06), `UserAdd`,
   `UserGrantRole`, `RoleAdd`, `RoleGrantPermission`, `AuthEnable` (`etcdUserAddSpecV Γ`, ...).
@@ -412,13 +414,13 @@ def etcdSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
   else if name = go!"/etcdserverpb.KV/Txn" then
     some (.unary ⟨client.txnReqWire, client.txnRespWire, authon.etcdTxnSpecVOn Γ mid, false⟩)
   else if name = go!"/etcdserverpb.Lease/LeaseGrant" then
-    some (.unary ⟨leaseGrantReqWire, leaseGrantRespWire, authon.etcdLeaseGrantSpecVOn Γ mid, false⟩)
+    if Γ.kv.lm = .revocable then some (.unary ⟨leaseGrantReqWire, leaseGrantRespWire, authon.etcdLeaseGrantSpecVOn Γ mid, false⟩) else none
   else if name = go!"/etcdserverpb.Lease/LeaseRevoke" then
-    some (.unary ⟨leaseRevokeReqWire, leaseRevokeRespWire, authon.etcdLeaseRevokeSpecVOn Γ mid, false⟩)
+    if Γ.kv.lm = .revocable then some (.unary ⟨leaseRevokeReqWire, leaseRevokeRespWire, authon.etcdLeaseRevokeSpecVOn Γ mid, false⟩) else none
   else if name = go!"/etcdserverpb.Lease/LeaseLeases" then
-    some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire, authon.etcdLeaseLeasesSpecVOn Γ mid, false⟩)
+    if Γ.kv.lm = .revocable then some (.unary ⟨leaseLeasesReqWire, leaseLeasesRespWire, authon.etcdLeaseLeasesSpecVOn Γ mid, false⟩) else none
   else if name = go!"/etcdserverpb.Lease/LeaseTimeToLive" then
-    some (.unary ⟨leaseTTLReqWire, leaseTTLRespWire, authon.etcdLeaseTTLSpecVOn Γ mid, false⟩)
+    if Γ.kv.lm = .revocable then some (.unary ⟨leaseTTLReqWire, leaseTTLRespWire, authon.etcdLeaseTTLSpecVOn Γ mid, false⟩) else none
   else if name = go!"/etcdserverpb.Watch/Watch" then
     authon.etcdWatchSvcOn Γ mid name
   else if name = go!"/etcdserverpb.Auth/Authenticate" then

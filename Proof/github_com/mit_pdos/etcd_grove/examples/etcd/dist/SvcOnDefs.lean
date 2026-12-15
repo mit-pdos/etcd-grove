@@ -317,30 +317,28 @@ def leaseCheckV (γa : auth.AuthNames) (cl : Option Cluster) (tok : Option GoStr
 
 /-! ### From `AuthOnLease` -/
 
-/-- **The auth-on `Lease/LeaseLeases` entry of `Γ` at member `mid`** (`client.etcdLeaseLeasesSpecMdW` at the view). -/
+/-- **The auth-on `Lease/LeaseLeases` entry of `Γ` at member `mid`** (`client.etcdLeaseLeasesSpecMdW` at the view; since
+#84 7728922654, 2026-12-15, the reply's check only, with no fact at the view's lessor `Γ.ls mid`: a restarted generation
+serves it at a fresh lessor). -/
 def etcdLeaseLeasesSpecVOn (Γ : DistView) (mid : w64) :
     GrpcMd → Unit → (LeaseLeasesRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (_ : Unit) (Φ : LeaseLeasesRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ n m : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗ lease.lessorLb (Γ.ls mid) m ∗
+    iprop((□ ∀ d, Ψe d) ∗ ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
       ∀ r : LeaseLeasesRespM, ⌜r.ids.Nodup⌝ -∗
-        (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseIdsAt (Γ.ls mid) i r.ids ∗
-          leaseCheckV (Γ.au mid) Γ.cl (auth.mdTokenOf md) n
-            (fun info => iprop([∗list] id ∈ r.ids,
-              leaseKeysVerdictFrom (.on (Γ.au mid)) n info (Γ.ls mid) i id .read))) -∗
+        leaseCheckV (Γ.au mid) Γ.cl (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
         Φ r)
 
 /-- **The auth-on `Lease/LeaseTimeToLive` entry of `Γ` at member `mid`** (`client.etcdLeaseTTLSpecMdW` at the view,
 #84 part 2 TTL, 2026-12-07): the reply's lease is the request's; the check passed at the token (with keys, read on every
-key the lease holds from `m` on); with keys, the check passed on each key the reply returns. The TTL row's fact is left
+key the lease holds from `m` on, until #84 7728922654, 2026-12-15: now no fact at the view's lessor); with keys, the
+check passed on each key the reply returns. The TTL row's fact is left
 out (`R` is not heap-free; `Lease_TimeToLiveOn_dist` claims nothing of TTL or GrantedTTL). -/
 def etcdLeaseTTLSpecVOn (Γ : DistView) (mid : w64) :
     GrpcMd → w64 × Bool → (LeaseTTLRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (req : w64 × Bool) (Φ : LeaseTTLRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ n m : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗ lease.lessorLb (Γ.ls mid) m ∗
+    iprop((□ ∀ d, Ψe d) ∗ ∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
       ∀ r : LeaseTTLRespM, ⌜r.id = req.1⌝ -∗
-        leaseCheckV (Γ.au mid) Γ.cl (auth.mdTokenOf md) n
-          (fun info => if req.2 then leaseKeysVerdictFrom (.on (Γ.au mid)) n info (Γ.ls mid) m req.1 .read
-            else iprop(True)) -∗
+        leaseCheckV (Γ.au mid) Γ.cl (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
         (if req.2 then leaseCheckV (Γ.au mid) Γ.cl (auth.mdTokenOf md) n
             (fun info => [∗list] k ∈ r.keys,
               auth.permVerdictFrom (.on (Γ.au mid)) n info k [] .read GoInterface.nil)
@@ -350,7 +348,8 @@ def etcdLeaseTTLSpecVOn (Γ : DistView) (mid : w64) :
 /-! ### From `AuthOnLeaseW` -/
 
 /-- **The auth-on `Lease/LeaseGrant` entry of `Γ` at member `mid`** (`client.etcdLeaseGrantSpecOnW` at the view;
-the update told C2's grant at whichever id the member fixes). -/
+the update told C2's grant at whichever id the member fixes; since #84 7728922654, 2026-12-15, no `leaseLiveFrom`/
+`leaseReqIs` at the view's lessor `Γ.ls mid`). -/
 def etcdLeaseGrantSpecVOn (Γ : DistView) (mid : w64) :
     GrpcMd → w64 × w64 → (LeaseGrantRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (req : w64 × w64) (Φ : LeaseGrantRespM → IProp GF) (Ψe : GoString → IProp GF) =>
@@ -359,7 +358,6 @@ def etcdLeaseGrantSpecVOn (Γ : DistView) (mid : w64) :
       (∀ id : w64, kvAu1G Γ.kv (kvOpStep (.leaseGrant id req.1))
         (writeGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) (irrLeaseGrant id req.1) L₀) (Q id)) ∗
       ∀ m : LeaseGrantRespM, ⌜m.id ≠ W64 0⌝ -∗
-        (∃ (i : Nat) (l : Loc), lease.leaseLiveFrom (Γ.ls mid) i m.id l ∗ lease.leaseReqIs (Γ.ls mid) m.id req.1) -∗
         (∃ σ : KVState, Q m.id σ) -∗
         leaseCheckV (Γ.au mid) Γ.cl (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
         Φ m)

@@ -55,8 +55,8 @@ theorem noAuth.wp_proof
     (wp_TimeToLive : Lease_TimeToLiveOn_dist.spec (GF := GF) (hG := hG))
     (wp_Leases : Lease_LeasesOn_dist.spec (GF := GF) (hG := hG)) :
     noAuth.spec (GF := GF) (hG := hG) := by
-  intro π _ _ _ cl who addr id V Γ mid cfg γR L₀ n₀ m₀ Qg Qr Hau Hls Hauth Hrev HγR hP hAs
-  wp_start as ⟨Hlt, #Hu, #Hat, #HL0, #Hn0, #Hm0, #HQg, #HQr, #Hno⟩
+  intro π _ _ _ cl who addr id V Γ mid cfg γR L₀ n₀ Qg Qr Hau Hls Hauth Hrev HγR hP hAs
+  wp_start as ⟨Hlt, #Hu, #Hat, #HL0, #Hn0, #HQg, #HQr, #Hno⟩
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   ihave ⟨%lp, #Hlu⟩ := leaseUserAt_of_userCli cl addr V cfg Γ mid $$ [Hu Hat]
@@ -78,7 +78,7 @@ theorem noAuth.wp_proof
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
-  icases Hr with (⟨-, %mg, -, -, -, -, -, %n, %Hn, -, Hck⟩ | %Herr)
+  icases Hr with (⟨-, %mg, -, -, -, -, %n, %Hn, -, Hck⟩ | %Herr)
   · imod Hno $$ %n %_ %Hn Hck with ⟨⟩
   wp_apply (wp_refused who _ err Herr.1)
   (try wp_auto)
@@ -101,14 +101,14 @@ theorem noAuth.wp_proof
   subst Hc
   (try wp_auto)
   ihave #Hnil := leaseOptsAt_nil_d (GF := GF)
-  wp_apply (wp_TimeToLive cl lp addr V Γ mid cfg n₀ m₀ ci cd (reqMd who) id slice.nil [] Hau Hls Hauth Hrev
+  wp_apply (wp_TimeToLive cl lp addr V Γ mid cfg n₀ ci cd (reqMd who) id slice.nil [] Hau Hls Hauth Hrev
       hout) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
-  icases Hr with (⟨-, -, %n, %j, %Hnj, -, -, Hck, -⟩ | %Herr)
-  · imod Hno $$ %n %_ %Hnj.1 Hck with ⟨⟩
+  icases Hr with (⟨-, -, %n, %Hn, -, Hck, -⟩ | %Herr)
+  · imod Hno $$ %n %_ %Hn Hck with ⟨⟩
   wp_apply (wp_refused who _ err Herr.1)
   (try wp_auto)
   -- `TimeToLive(id, WithAttachedKeys())`
@@ -125,28 +125,28 @@ theorem noAuth.wp_proof
   ihave #Hopts := leaseOptsAt_one_d (GF := GF) _ f (fun _ => true) $$ [Hslo Hf]
   · iframe #
   (try wp_auto)
-  wp_apply (wp_TimeToLive cl lp addr V Γ mid cfg n₀ m₀ ci cd (reqMd who) id _ [fun _ => true] Hau Hls Hauth
+  wp_apply (wp_TimeToLive cl lp addr V Γ mid cfg n₀ ci cd (reqMd who) id _ [fun _ => true] Hau Hls Hauth
       Hrev hout) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
-  icases Hr with (⟨-, -, %n, %j, %Hnj, -, -, Hck, -⟩ | %Herr)
-  · imod Hno $$ %n %_ %Hnj.1 Hck with ⟨⟩
+  icases Hr with (⟨-, -, %n, %Hn, -, Hck, -⟩ | %Herr)
+  · imod Hno $$ %n %_ %Hn Hck with ⟨⟩
   wp_apply (wp_refused who _ err Herr.1)
   (try wp_auto)
   -- `Leases()`
   wp_apply (wp_reqCtx who hAs) as %c %cancel ⟨#Hcancel, %ci, %cd, %Hc, #Hctx, #Hce, #Hout⟩
   subst Hc
   (try wp_auto)
-  wp_apply (wp_Leases cl lp addr V Γ mid cfg n₀ m₀ ci cd (reqMd who) Hau Hls Hauth Hrev hout)
+  wp_apply (wp_Leases cl lp addr V Γ mid cfg n₀ ci cd (reqMd who) Hau Hls Hauth Hrev hout)
       $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
-  icases Hr with (⟨-, %ids, %sl, %j, %n, -, -, %Hjn, -, -, Hck⟩ | %Herr)
-  · imod Hno $$ %n %_ %Hjn.2 Hck with ⟨⟩
+  icases Hr with (⟨-, %ids, %sl, %n, -, -, %Hn, -, Hck⟩ | %Herr)
+  · imod Hno $$ %n %_ %Hn Hck with ⟨⟩
   wp_apply (wp_refused who _ err Herr.1)
   (try wp_auto)
   iapply HΦ; iframe Hlt
