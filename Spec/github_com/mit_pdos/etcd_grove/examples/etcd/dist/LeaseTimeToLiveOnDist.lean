@@ -35,8 +35,8 @@ or without attached keys** (F2's `Lease_TimeToLiveKeys_dist` row; mirrors `lesso
 `etcdLeaseTTLSpecMdW`, any options: `checkLeaseTimeToLive` runs at the member that
 received the call, over its own auth store and its own lessor (`s.lessor.Lookup`), before the TTL itself
 is asked of the leader. So the success is the echoed `ID` (F2's view-free claim: nothing of the TTL, which
-the leader answers) and member `mid`'s keys verdict (`leaseKeysVerdictFrom`: the lease absent, or each
-attached key readable) at its published auth index `n ≥ n₀` and its lessor's index `j ≥ m₀`; or the
+the leader answers) and member `mid`'s keys verdict (since the weakening below, the returned keys'
+`permVerdictFrom`) at its published auth index `n ≥ n₀`; or the
 member's admin pass). Without attached keys (`leaseKeysFold gs false = false`, `r.Keys` false) the check
 is `requireAuthInfo`'s alone (`v3_server.go:700`, run whatever `r.Keys`): with auth on, the context's
 `AuthInfo` is non-nil, so it came from a token the member accepted, which (`outTokOk`: the caller adds no

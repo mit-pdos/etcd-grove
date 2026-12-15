@@ -84,41 +84,9 @@ theorem watchBindConv_memberWV (Γ : DistView) (mid : w64) (T : IProp GF) (tag :
   iintro ⟨#Hm, #Htag⟩ !> %M %info %_ #Htag' Hb
   ihave %hM := auth.modeTag_agree tag M (.on (Γ.au mid)) $$ Htag' Htag
   subst hM
-  imodintro
-  unfold infoBindV
-  iapply (hdrBindV_of_T T (.on (Γ.au mid)) (Γ.au mid) rfl Γ.cl tok ⟨W64 0, info.Username', W64 0⟩)
-  isplitl []
-  · iexact Hm
-  rw [← infoBoundT_eq]
-  iexact Hb
-
-/-- **The per-token R1 of a generation gives the view's binding of a principal the generation bound** (for the
-generation's Watch bridge, #92 7728983590): the TLS disjunct refuted, an index-0 token by its shape, a positive one by
-`R1Upd` under an update at a mask holding `tokCmtN`. -/
-theorem infoBindV_of_R1Upd (T : IProp GF) (γa : auth.AuthNames) (cl : Option Cluster) (tok : Option GoString)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (E : CoPset) (hE : (↑tokCmtN : CoPset) ⊆ E) :
-    □ (T -∗ False) ∗ R1Upd γa cl ∗ v3rpc.infoBoundT T (.on γa) tok info ⊢ |={E}=> infoBindV cl tok info := by
-  rw [infoBoundT_eq]
-  unfold v3rpc.hdrBoundT infoBindV hdrBindV R1Upd
-  simp only [auth.tokOk]
-  iintro ⟨#HT, #HR, (%h | (⟨%tk, %ht, #Hk⟩ | HTt))⟩
-  · imodintro; ileft; ipureintro; exact h
-  · ihave %Hsh := auth.tokIssued_shape γa tk info.Username' $$ Hk
-    by_cases hpos : auth.tokIdxPos tk
-    · imod HR $$ %E %tk %info.Username' %hE Hk %hpos with #Hc
-      imodintro
-      iright
-      iexists tk
-      isplitl []
-      · ipureintro; exact ht
-      iright; iexact Hc
-    · imodintro
-      iright
-      iexists tk
-      isplitl []
-      · ipureintro; exact ht
-      ileft; ipureintro; exact ⟨Hsh, hpos⟩
-  · iexfalso; iapply HT $$ HTt
+  icases Hm with ⟨#HT, #HR⟩
+  iapply infoBindV_of_R1Upd T (Γ.au mid) Γ.cl tok info ⊤ CoPset.subseteq_top
+  iframe HT HR Hb
 
 /-- **The member's response content is the entry's** (`watchDn` is `watchDnT srvTLSId`), given the member's facts
 (`memberWV` at its TLS fact) and its binding to the view. -/

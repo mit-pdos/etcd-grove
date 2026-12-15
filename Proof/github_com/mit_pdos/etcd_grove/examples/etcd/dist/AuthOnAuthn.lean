@@ -9,13 +9,13 @@ is `authNotEnabledDesc` only under `enabledVerdict … false`.
 
 - **The member's spec, strengthened**, `etcdAuthenticateSpecWLMd γa` (#84 part 2 (a3): the metadata form, with the
   error clause and the store's check, `client.etcdAuthenticateSpecWMd`'s): its continuation also
-  told that the token's index is positive (`auth.tokIdxPos t`). R1 (`R1At`, the restated member fact) binds only such
+  told that the token's index is positive (`auth.tokIdxPos t`). R1 (`R1Upd`, the restated member fact) binds only such
   tokens: `WithRoot`'s internal `<prefix>.0` is in the provider's table with no log entry (`notes/p2-AO-C1.md`, fix 4).
   A token `Authenticate` answers is assigned at the apply of its entry (`<simpleToken>.<ci>`, `ci` the consistent
   index there), never `WithRoot`'s. `Serve_dist.authnPos.law` (`AuthOnKVLaws.lean`) takes the handler at this spec;
   proved, `Serve_dist.authnPos_law_holds` (`AuthOnKVLawsLinked.lean`, #84 part 2 authnPos, 2026-12-08), from the
   member's handler at the same text (`client.etcd_authenticateHandlerOkMdP`).
-- `etcdAuthenticateSpecV_M` (server): under `memberWV` (`R1At`), a caller of the entry meets the strengthened spec.
+- `etcdAuthenticateSpecV_M` (server): under `memberWV` (`R1Upd`), a caller of the entry meets the strengthened spec.
 - `etcdAuthenticateSpecV_D` (client): the entry holds at `New_user_dist`'s continuations: the log binding with the
   store's check, and `enabledVerdict … false` at `ErrAuthNotEnabled`'s description.
 -/
@@ -95,18 +95,18 @@ member's strengthened spec at its auth slot `Γ.au mid`; the error clause passes
 entry's `passwordOkV` (`passwordOkV_iff`). -/
 theorem etcdAuthenticateSpecV_M (T : IProp GF) (Γ : DistView) (mid : w64) :
     ∀ md m Φ Ψe, memberWV T Γ mid ∗ etcdAuthenticateSpecV Γ mid md m Φ Ψe ⊢
-      etcdAuthenticateSpecWLMd (Γ.au mid) md m Φ Ψe := by
+      etcdAuthenticateSpecWLMd (Γ.au mid) md m (fun t => iprop(|={⊤}=> Φ t)) Ψe := by
   intro md m Φ Ψe
-  unfold etcdAuthenticateSpecV etcdAuthenticateSpecWLMd memberWV R1At
+  unfold etcdAuthenticateSpecV etcdAuthenticateSpecWLMd memberWV R1Upd
   iintro ⟨⟨-, #HR⟩, #HΨ, H⟩
   isplitr
   · iexact HΨ
   iintro %t Hi ⟨%rev, Hp⟩ %hp
-  iapply H $$ %t [Hi] [Hp]
-  · iapply HR $$ Hi
-    ipureintro; exact hp
-  · iexists rev
-    iapply (passwordOkV_iff _ _ _).1 $$ Hp
+  imod HR $$ %⊤ %t %m.1 %CoPset.subseteq_top Hi %hp with Htok
+  imodintro
+  iapply H $$ %t Htok [Hp]
+  iexists rev
+  iapply (passwordOkV_iff _ _ _).1 $$ Hp
 
 /-- **Client side of `Authenticate`**: the entry holds at `New_user_dist`'s continuations, a reply's token at the log
 binding of the request's user with the store's check (`userTokAt`'s, the post's left disjunct), and an error's

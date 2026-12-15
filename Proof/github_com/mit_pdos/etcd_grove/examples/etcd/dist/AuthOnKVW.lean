@@ -16,7 +16,7 @@ entry"). Since 2026-12-07 `writeGrantG` gives it (`monoListLbOwn γk.rlog L`, fr
 Both directions, per entry:
 
 - `…_M` (server): a caller of the entry meets the member's strengthened spec (after an update allocating the
-  start's floor, `srvStart_free`), under `memberWV`'s `□ (T -∗ False)` and `R1At`, the member's names tied to
+  start's floor, `srvStart_free`), under `memberWV`'s `□ (T -∗ False)` and `R1Upd`, the member's names tied to
   the view (`hM`, `hk`, `hh`, `hr`) and the receipts' bound (`hrb`). No update in the continuation: the reply
   carries no log to convert.
 - `…_D` (client): the `KV_{Put,Delete}On_dist` premises (`writeAuD`, `srvReqLogLb γR L₀`, `outTokOk`, `γR.raft.log
@@ -119,35 +119,26 @@ theorem kvAu1G_stash (γk : KVNames) (f : KVState → KVState) (G G' Q R : KVSta
 -- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-- **The entry's update meets the member's**, at the member's names tied to the view. -/
-theorem kvAu1G_grant_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView)
-    (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist)
-    (tok : Option GoString) (f : KVState → KVState) (rq : apply.IRRModel) (L₀ : List EntryModel)
-    (Q : KVState → IProp GF) :
-    memberWV T Γ mid ∗ kvAu1G Γ.kv f (writeGrantG Γ.kv (hdrBindV Γ.cl tok) rq L₀) Q ⊢
-      kvAu1G ρ.kv f (writeGrantG ρ.kv (v3rpc.hdrBoundT T E.authMode tok) rq L₀) Q := by
-  rw [kvAu1G_kvCongr hk]
-  have he : writeGrantG (GF := GF) ρ.kv (v3rpc.hdrBoundT T E.authMode tok) rq L₀ =
-      writeGrantG Γ.kv (v3rpc.hdrBoundT T E.authMode tok) rq L₀ :=
-    funext (writeGrantG_kvCongr hk hh _ rq L₀)
-  rw [he]
-  refine kvAu1G_mono_with Γ.kv f _ _ Q _ (fun σ => ?_)
-  exact writeGrantG_mono_with Γ.kv _ _ rq L₀ σ _
-    (fun hm => hdrBindV_of_T T E.authMode (Γ.au mid) hM Γ.cl tok hm)
+theorem kvAu1G_grant_M (ρ : ReqNames) (Γ : DistView) (hk : kvCongr ρ.kv Γ.kv)
+    (hh : ρ.kv.hist = Γ.kv.hist) (tok : Option GoString) (f : KVState → KVState) (rq : apply.IRRModel)
+    (L₀ : List EntryModel) (Q : KVState → IProp GF) :
+    kvAu1G Γ.kv f (writeGrantG Γ.kv (hdrBindV Γ.cl tok) rq L₀) Q ⊢
+      kvAu1G ρ.kv f (writeGrantG ρ.kv (hdrBindV Γ.cl tok) rq L₀) Q := by
+  rw [kvAu1G_kvCongr hk, funext (writeGrantG_kvCongr hk hh (hdrBindV Γ.cl tok) rq L₀)]
 
 /-- **A member's reply grant gives the view's.** -/
 theorem writeGrantVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView)
     (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv) (tok : Option GoString)
     (rq : apply.IRRModel) :
-    memberWV T Γ mid ∗ v3rpc.writeGrantOn T E ρ tok rq ⊢ writeGrantVOn Γ.cl Γ.kv tok rq := by
+    memberWV T Γ mid ∗ v3rpc.writeGrantOn T E ρ tok rq ⊢ |={⊤}=> writeGrantVOn Γ.cl Γ.kv tok rq := by
   unfold v3rpc.writeGrantOn writeGrantVOn
   iintro ⟨⟨#HT, #HR⟩, %hm, %L, %Hgr, #Hb, -⟩
+  imod hdrBindV_of_R1Upd T (Γ.au mid) Γ.cl tok hm ⊤ CoPset.subseteq_top $$ [Hb] with #HbV
+  · iframe HT HR; rw [← hM]; iexact Hb
+  imodintro
   iexists hm, L
-  isplitr
-  · ipureintro; exact (grantedAt_kvCongr hk _ _).1 Hgr
-  iapply (hdrBindV_of_T T E.authMode (Γ.au mid) hM Γ.cl tok hm)
-  isplitl []
-  · iframe HT HR
-  iexact Hb
+  iframe HbV
+  ipureintro; exact (grantedAt_kvCongr hk _ _).1 Hgr
 
 /-- `putReplied` gives `putStOkVOn` (`putAns_st`'s argument, the revision's lower bound left out). -/
 theorem putReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (γr : ReadNames)
@@ -185,7 +176,7 @@ theorem etcdPutSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Pers
     (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist)
     (hr : ρ.raft.raft.log = Γ.kv.rlog) :
     ∀ md o Φ Ψe, memberWV T Γ mid ∗ etcdPutSpecVOn Γ md o Φ Ψe ⊢
-      |==> client.etcdPutSpecOnW T E ρ cid mid md o Φ Ψe := by
+      |={⊤}=> client.etcdPutSpecOnW T E ρ cid mid md o (fun m => iprop(|={⊤}=> Φ m)) Ψe := by
   intro md o Φ Ψe
   unfold etcdPutSpecVOn client.etcdPutSpecOnW
   iintro ⟨#HM, #HΨe, %Q, %Hl, ⟨%L₀, #HL0, Hau⟩, Hk⟩
@@ -201,16 +192,18 @@ theorem etcdPutSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [Pers
   · ipureintro; rw [hk.2.2.2.2.2.2.2.2.1]; exact Hl
   isplitl [Hau]
   · unfold v3rpc.kvOpAuOn
+    iexists (hdrBindV Γ.cl (auth.mdTokenOf md))
+    isplitr
+    · iapply hdrBindV_conv_of_R1Upd T E.authMode (Γ.au mid) hM Γ.cl _ $$ HM
     iexists L₀
     isplitr
     · unfold srvReqLogLb; rw [hr]; iexact HL0
-    simp only [v3rpc.opGrantT]
-    iapply (kvAu1G_grant_M T E ρ Γ mid hM hk hh _ _ _ L₀ Q)
-    iframe HM Hau
+    simp only [v3rpc.opGrantG]
+    iapply kvAu1G_grant_M ρ Γ hk hh _ _ _ L₀ Q $$ Hau
   iintro %m Hm Hg
   ihave Hs := putReplied_stOn hrb _ _ _ _ _ _ _ _ $$ Hm
-  ihave Hg' := writeGrantVOn_M T E ρ Γ mid hM hk _ _ $$ [HM Hg]
-  · iframe HM Hg
+  imod writeGrantVOn_M T E ρ Γ mid hM hk _ _ $$ [$HM $Hg] with Hg'
+  imodintro
   iapply Hk $$ Hs Hg'
 
 /-- **Server side of `DeleteRange`**: a caller of the entry meets the member's `client.etcdDeleteSpecOnW` (after an
@@ -220,7 +213,7 @@ theorem etcdDeleteSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [P
     (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist)
     (hr : ρ.raft.raft.log = Γ.kv.rlog) :
     ∀ md o Φ Ψe, memberWV T Γ mid ∗ etcdDeleteSpecVOn Γ md o Φ Ψe ⊢
-      |==> client.etcdDeleteSpecOnW T E ρ cid mid md o Φ Ψe := by
+      |={⊤}=> client.etcdDeleteSpecOnW T E ρ cid mid md o (fun m => iprop(|={⊤}=> Φ m)) Ψe := by
   intro md o Φ Ψe
   unfold etcdDeleteSpecVOn client.etcdDeleteSpecOnW
   iintro ⟨#HM, #HΨe, %Q, ⟨%L₀, #HL0, Hau⟩, Hk⟩
@@ -234,12 +227,14 @@ theorem etcdDeleteSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [P
   iexists Q
   isplitl [Hau]
   · unfold v3rpc.kvOpAuOn
+    iexists (hdrBindV Γ.cl (auth.mdTokenOf md))
+    isplitr
+    · iapply hdrBindV_conv_of_R1Upd T E.authMode (Γ.au mid) hM Γ.cl _ $$ HM
     iexists L₀
     isplitr
     · unfold srvReqLogLb; rw [hr]; iexact HL0
-    simp only [v3rpc.opGrantT]
-    iapply (kvAu1G_grant_M T E ρ Γ mid hM hk hh _ _ _ L₀ Q)
-    iframe HM Hau
+    simp only [v3rpc.opGrantG]
+    iapply kvAu1G_grant_M ρ Γ hk hh _ _ _ L₀ Q $$ Hau
   iintro %m Hm Hg
   ihave Hs : delStOkV o Q m $$ [Hm]
   · iapply (delStOk_V o Q m)
@@ -250,8 +245,8 @@ theorem etcdDeleteSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (T : IProp GF) [P
     isplitr
     · ipureintro; exact List.mem_singleton_self _
     iexact Hm
-  ihave Hg' := writeGrantVOn_M T E ρ Γ mid hM hk _ _ $$ [HM Hg]
-  · iframe HM Hg
+  imod writeGrantVOn_M T E ρ Γ mid hM hk _ _ $$ [$HM $Hg] with Hg'
+  imodintro
   iapply Hk $$ Hs Hg'
 
 /-! ## Client side -/

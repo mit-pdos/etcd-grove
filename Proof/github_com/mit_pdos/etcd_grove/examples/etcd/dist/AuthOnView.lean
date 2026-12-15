@@ -17,8 +17,8 @@ what the auth-on entries of `etcdSvcOn Γ mid` are written in, at the view's nam
 The bridges, each taking the member fact it needs as a NAMED hypothesis (never a law over an existentially
 chosen name):
 
-- **Server side** (member ⊢ view): `hdrBindV_of_T` (from `□ (T -∗ False)`, `memberUpOn`'s, and `R1At`, R1
-  restated: `tokIssued γa t u ∗ ⌜auth.tokIdxPos t⌝ ⊢ tokLogD γl t u`); `authHistAuT_of_V`; `adminReplied_V` (also
+- **Server side** (member ⊢ view) uses `hdrBindV_of_R1Upd` to look up the issued token before commit,
+  `authHistAuT_of_V`; `adminReplied_V` (also
   `srvRaftLogInv`: the member's committed log converted to the requested one, `srvReqLogLb_of_rlogLb`, so an
   update; and the start's index bound `hc`).
 - **Client side** (view ⊢ `authd`'s posts): `userOk_of_bindV` (from `tokAttV` and `outTokOk`), `histAuV_of_D`,
@@ -185,28 +185,40 @@ theorem tokShape_of_tokLogD (γl : GName) (t u : GoString) :
 
 /-! ## Server side: a member's facts give the view's -/
 
-/-- **A member's header binding gives the view's** (`hdrBoundT` at the member's mode `M = .on γa`): its TLS
-disjunct refuted by `□ (T -∗ False)`, its token one `γa` issued, so bound by the log (`R1At`) if its index is
-`≥ 1`, and of the shape at index `0` otherwise. -/
-theorem hdrBindV_of_T (T : IProp GF) (M : auth.AuthMode) (γa : auth.AuthNames) (hM : M = .on γa)
-    (cl : Option Cluster) (tok : Option GoString) (hm : apply.HeaderModel) :
-    (□ (T -∗ False) ∗ R1At γa cl) ∗ v3rpc.hdrBoundT T M tok hm ⊢ hdrBindV cl tok hm := by
-  subst hM
-  unfold v3rpc.hdrBoundT hdrBindV R1At
+/-- Resolve a stamped header under a mask containing the serving generation's token registry. -/
+theorem hdrBindV_of_R1Upd (T : IProp GF) (γa : auth.AuthNames) (cl : Option Cluster) (tok : Option GoString)
+    (hm : apply.HeaderModel) (E : CoPset) (hE : (↑tokCmtN : CoPset) ⊆ E) :
+    □ (T -∗ False) ∗ R1Upd γa cl ∗ v3rpc.hdrBoundT T (.on γa) tok hm ⊢ |={E}=> hdrBindV cl tok hm := by
+  unfold v3rpc.hdrBoundT hdrBindV R1Upd
   simp only [auth.tokOk]
-  iintro ⟨⟨#HT, #HR⟩, (%h | (⟨%tk, %ht, #Hk⟩ | HTt))⟩
-  · ileft; ipureintro; exact h
-  · iright
-    iexists tk
-    isplitl []
-    · ipureintro; exact ht
-    ihave %Hsh := auth.tokIssued_shape γa tk hm.username $$ Hk
+  iintro ⟨#HT, #HR, (%h | (⟨%tk, %ht, #Hk⟩ | HTt))⟩
+  · imodintro; ileft; ipureintro; exact h
+  · ihave %Hsh := auth.tokIssued_shape γa tk hm.username $$ Hk
     by_cases hpos : auth.tokIdxPos tk
-    · iright
-      iapply HR $$ Hk
-      ipureintro; exact hpos
-    · ileft; ipureintro; exact ⟨Hsh, hpos⟩
+    · imod HR $$ %E %tk %hm.username %hE Hk %hpos with #Hc
+      imodintro
+      iright
+      iexists tk
+      isplitl []
+      · ipureintro; exact ht
+      iright; iexact Hc
+    · imodintro
+      iright
+      iexists tk
+      isplitl []
+      · ipureintro; exact ht
+      ileft; ipureintro; exact ⟨Hsh, hpos⟩
   · iexfalso; iapply HT $$ HTt
+
+/-- Supply the header conversion before a proposal opens the client update. -/
+theorem hdrBindV_conv_of_R1Upd (T : IProp GF) (M : auth.AuthMode) (γa : auth.AuthNames) (hM : M = .on γa)
+    (cl : Option Cluster) (tok : Option GoString) :
+    (□ (T -∗ False) ∗ R1Upd γa cl) ⊢ grantConv (v3rpc.hdrBoundT T M tok) (hdrBindV cl tok) := by
+  subst hM
+  unfold grantConv
+  iintro ⟨#HT, #HR⟩ !> %hm #Hb
+  imod hdrBindV_of_R1Upd T γa cl tok hm ⊤ CoPset.subseteq_top $$ [$HT $HR $Hb] with #H
+  imodintro; iintro !>; iexact H
 
 /-- **The view's history update gives the member's** (`v3rpc.authHistAuT`), for a member whose auth mode is
 `.on γa` (`hM`), whose KV names are congruent to the view's `γk` with its history (`hk`, `hh`), whose requested
@@ -215,12 +227,15 @@ theorem authHistAuT_of_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ :
     (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
     (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (cl : Option Cluster) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    (□ (T -∗ False) ∗ R1At γa cl) ∗ histAuV γk.rlog γk (hdrBindV cl tok) rq Q ⊢
+    (□ (T -∗ False) ∗ R1Upd γa cl) ∗ histAuV γk.rlog γk (hdrBindV cl tok) rq Q ⊢
       v3rpc.authHistAuT T E ρ tok rq Q := by
   unfold v3rpc.authHistAuT
+  iintro ⟨#HM, H⟩
+  iexists (hdrBindV cl tok)
+  isplitr
+  · iapply hdrBindV_conv_of_R1Upd T E.authMode γa hM cl tok $$ HM
   rw [histAu_eq_V, hr, histAuV_kvCongr hk hh]
-  refine histAuV_mono_with γk.rlog γk _ _ rq Q _ (fun hm => ?_)
-  exact hdrBindV_of_T T E.authMode γa hM cl tok hm
+  iexact H
 
 /-- **A member's admin reply gives the view's** (after an update: the member's committed prefix converted to
 the requested one, `srvReqLogLb_of_rlogLb`, at the member's `srvRaftLogInv`), under the hypotheses of
@@ -229,13 +244,15 @@ theorem adminReplied_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
     (γa : auth.AuthNames) (γk : KVNames) (hM : E.authMode = .on γa) (hk : kvCongr ρ.kv γk)
     (hh : ρ.kv.hist = γk.hist) (hr : ρ.raft.raft.log = γk.rlog) (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0)
     (cl : Option Cluster) (tok : Option GoString) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    (□ (T -∗ False) ∗ R1At γa cl ∗ srvRaftLogInv ρ.raft) ∗ v3rpc.adminReplied T E ρ tok rq Q ⊢
+    (□ (T -∗ False) ∗ R1Upd γa cl ∗ srvRaftLogInv ρ.raft) ∗ v3rpc.adminReplied T E ρ tok rq Q ⊢
       |={⊤}=> adminRepliedV γk.rlog cl γk tok rq Q := by
   have hE0 : (↑srvRaftN : CoPset) ⊆ ⊤ := fun _ _ => CoPset.mem_full
   iintro ⟨⟨#HT, #HR, #Hinv⟩, H⟩
   iunfold v3rpc.adminReplied at H
   icases H with ⟨%hm, %rq', %L, %Hp, #HL, -, #Hq, #Hb⟩
   obtain ⟨rfl, hd⟩ := Hp
+  imod hdrBindV_of_R1Upd T γa cl tok hm ⊤ CoPset.subseteq_top $$ [Hb] with #HbV
+  · iframe HT HR; rw [← hM]; iexact Hb
   imod srvReqLogLb_of_rlogLb ρ.raft ⊤ hE0 L $$ Hinv HL with ⟨%L₀, #HL0, %Heq⟩
   have hf : kvFold ρ.kv L = kvFold γk L₀ :=
     (kvFold_eqv ρ.raft ρ.kv L L₀ Heq hc).trans (kvFold_kvCongr hk L₀)
@@ -250,10 +267,7 @@ theorem adminReplied_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
   · rw [← hr]; iunfold srvReqLogLb at HL0; iexact HL0
   isplitr
   · iapply (adminQh_transfer ρ.kv γk rq Q hm L L₀ hf hs hh) $$ Hq
-  iapply (hdrBindV_of_T T E.authMode γa hM cl tok hm)
-  isplitl []
-  · iframe HT HR
-  iexact Hb
+  iexact HbV
 
 /-! ## Client side: the view's facts give `authd`'s -/
 
