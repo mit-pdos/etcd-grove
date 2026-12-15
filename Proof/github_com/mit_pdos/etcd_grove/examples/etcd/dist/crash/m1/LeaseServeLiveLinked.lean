@@ -113,16 +113,19 @@ variable [HasExt idIssueExt] [HasExt Net.netExt] [HasExt reflectExt] [go_etcd_io
 variable [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 variable [go_etcd_io.etcd.client.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-theorem listingFloor_of_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
-    (Γ : DistView) (mid : w64)
+theorem leasesRun_live (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (Γ : DistView) (mid : w64) (ql : Loc) (ics : List GoFunc)
     (hk : kvCongr ρ.kv Γ.kv) (hm : Γ.kv.lm = .revocable) :
     isServerReadM ρ.kv.au s E ρ.rd ∗ serveLeaseLink Γ mid E ∗
-      server.memberTag E ρ.rd ∗ lease.lessorRdInv (mvcc.api.mvccLeases E.γ) ⊢
-      □ ∀ i : Nat, seen (Γ.ls mid) i -∗ |NC={⊤}=> listingFloor Γ.kv (mvcc.api.mvccLeases E.γ) i := by
+      server.memberTag E ρ.rd ∗ lease.lessorRdInv (mvcc.api.mvccLeases E.γ) ∗
+      leasesRun ql ics (GrpcSpec.md (etcdLeaseLeasesSpecLive (mvcc.api.mvccLeases E.γ))) ⊢
+      leasesRun ql ics (GrpcSpec.md (etcdLeaseLeasesSpecLive (Γ.ls mid))) := by
   have hn : Γ.kv.lm ≠ .none := by rw [hm]; decide
   simp only [serveLeaseLink, hn, ↓reduceIte, server.memberTag]
-  iintro ⟨#Hrd, ⟨-, #Hlive, -⟩, ⟨%ht, #Hmonitor⟩, #Hri⟩
+  iintro ⟨#Hrd, ⟨#Hs, #Hlive, -⟩, ⟨%ht, #Hmonitor⟩, #Hri, #Hrun⟩
   let γl := mvcc.api.mvccLeases E.γ
+  iapply leasesRun_live_at (Γ.ls mid) Γ.kv γl ql ics
+  iframe Hs Hlive Hrun
   iintro !> %i #Hi Hnc
   imod local_floor (Γ.ls mid) Γ.kv γl i ⊤ CoPset.subseteq_top $$ [$Hlive $Hnc $Hi]
     with ⟨Hnc, %P, %j, %hp, #HP, #Hids, #Htag⟩
@@ -161,21 +164,6 @@ theorem listingFloor_of_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
   · iunfold markedAt; rw [ite_eq_left hm]
     iexists B; iframe Htag'; ipureintro; exact Nat.le_of_eq hlen'
   ipureintro; exact ⟨hle,hv,he⟩
-
-theorem leasesRun_live (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
-    (Γ : DistView) (mid : w64) (ql : Loc) (ics : List GoFunc)
-    (hk : kvCongr ρ.kv Γ.kv) (hm : Γ.kv.lm = .revocable) :
-    isServerReadM ρ.kv.au s E ρ.rd ∗ serveLeaseLink Γ mid E ∗
-      server.memberTag E ρ.rd ∗ lease.lessorRdInv (mvcc.api.mvccLeases E.γ) ∗
-      leasesRun ql ics (GrpcSpec.md (etcdLeaseLeasesSpecLive (mvcc.api.mvccLeases E.γ))) ⊢
-      leasesRun ql ics (GrpcSpec.md (etcdLeaseLeasesSpecLive (Γ.ls mid))) := by
-  iintro ⟨#Hrd, #Hlink, #Htag, #Hri, #Hrun⟩
-  ihave #Hfloor := listingFloor_of_server s E ρ Γ mid hk hm $$ [$Hrd $Hlink $Htag $Hri]
-  have hn : Γ.kv.lm ≠ .none := by rw [hm]; decide
-  simp only [serveLeaseLink, hn, ↓reduceIte]
-  icases Hlink with ⟨#Hs, #Hlive, -⟩
-  iapply leasesRun_live_at (Γ.ls mid) Γ.kv (mvcc.api.mvccLeases E.γ) ql ics
-  iframe Hs Hlive Hfloor Hrun
 
 end Perennial.EtcdGrove.etcd_dist.leaseview
 

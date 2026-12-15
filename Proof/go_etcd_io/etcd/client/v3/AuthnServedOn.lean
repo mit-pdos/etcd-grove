@@ -578,10 +578,13 @@ theorem etcd_kv_auth_served_on [ExtSemantics clockExt] [ClockSemOk] [HasExt cloc
   iapply (isGrpcRpc_md _ _ _).2
   iexact H10
 
-/-- The grant entry exposes the lessor history supplied by the grant contract. -/
-def etcdLeaseMethodsOnAt (γl : GName) (q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : List (GrpcMethod GF) :=
+/-- **etcd's Lease methods with auth on** as registered (auth-lease S3c, Draft §7.3): `LeaseGrant`
+and `LeaseRevoke`, the generated handlers of `Lease_ServiceDesc` on the `*quotaLeaseServer` `q`, at
+etcd's metadata specs with auth on (`etcdLeaseGrantSpecOn` at the lessor `mvccLeases E.γ`,
+`etcdLeaseRevokeSpecOn`). -/
+def etcdLeaseMethodsOn (q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : List (GrpcMethod GF) :=
   [⟨go!"/etcdserverpb.Lease/LeaseGrant", pbLeaseGrantRequestT, pbLeaseGrantResponseT,
-     etcdLeaseGrantSpecOn (srvTLSId s) E ρ γl,
+     etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ),
      (functions etcdserverpb._Lease_LeaseGrant_Handler []),
      interface.mkOk (go.GoType.PointerType
        go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q, pbLeaseGrantRequestT_reg, pbLeaseGrantResponseT_reg⟩,
@@ -591,28 +594,14 @@ def etcdLeaseMethodsOnAt (γl : GName) (q s : Loc) (E : apply.AEnv GF) (ρ : Req
      interface.mkOk (go.GoType.PointerType
        go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #q, pbLeaseRevokeRequestT_reg, pbLeaseRevokeResponseT_reg⟩]
 
-/-- **etcd's Lease methods with auth on** as registered (auth-lease S3c, Draft §7.3): `LeaseGrant`
-and `LeaseRevoke`, the generated handlers of `Lease_ServiceDesc` on the `*quotaLeaseServer` `q`, at
-etcd's metadata specs with auth on (`etcdLeaseGrantSpecOn` at the lessor `mvccLeases E.γ`,
-`etcdLeaseRevokeSpecOn`). -/
-def etcdLeaseMethodsOn (q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : List (GrpcMethod GF) :=
-  etcdLeaseMethodsOnAt (mvcc.api.mvccLeases E.γ) q s E ρ
-
-theorem etcdKVSlot_lease (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    ⊢ iprop(□ (etcdKVSlot (GF := GF) s E γr -∗ srvLeadTimeReader s ∗ E.RD ∗
-      (srvLeadTimeReader s ∗ E.RD -∗ etcdKVSlot s E γr))) := by
-    unfold etcdKVSlot
-    iintro !> ⟨Hlt, Hm, Hrr, Hrd⟩
-    iframe Hlt Hrd
-    iintro ⟨Hlt, Hrd⟩
-    iframe
-
-/-- Serve the lease writes with the grant fact at a supplied history. -/
-theorem etcd_leaseRunOks_onAt (γl : GName) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ql pl s : Loc) (A : v3rpc.KVAns GF)
+/-- **etcd's `LeaseGrant` and `LeaseRevoke` with auth on meet grpc's run contract** (`etcd_lease_auth_served_on`'s
+part before `grpc.serve`, as `etcd_kvRunOksM` is `etcd_kv_servedM_with`'s; #84 part 2 C2, 2026-12-07): in the revocable
+lease mode, the generated handlers on the `*quotaLeaseServer` `ql` over the `*LeaseServer` `pl`, under the chain
+`[il, im, iu]`, at etcd's metadata specs with auth on (`etcdLeaseMethodsOn`), the runs borrowing the KV's run slot. -/
+theorem etcd_leaseRunOks_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ql pl s : Loc) (A : v3rpc.KVAns GF)
     (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (il im iu : GoFunc) (γa : auth.AuthNames)
     (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (hρ : ρ.rd = γr) (HL : srvLevels (GF := GF)) :
-    v3rpc.lessorGrantOkGM E.authOn s E ρ (etcdKVSlot s E γr) (grantLiveAt γl) (fun m => m.2 = W64 0) ∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗ □ (|==> idCred ρ.ids 1) ∗
       v3rpc.quotaLeaseServerAt ql
@@ -621,31 +610,46 @@ theorem etcd_leaseRunOks_onAt (γl : GName) [ExtSemantics clockExt] [ClockSemOk]
       srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗ srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
-    □ [∗list] m ∈ etcdLeaseMethodsOnAt γl ql s E ρ, grpcRunOkMd #m.handler m.srv [il, im, iu] m.spec := by
-  iintro ⟨#HG, #Pv, #Ps, #Hsrv, #Hsrd, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hb, #Hrpl⟩
+    □ [∗list] m ∈ etcdLeaseMethodsOn ql s E ρ, grpcRunOkMd #m.handler m.srv [il, im, iu] m.spec := by
+  iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hb, #Hrpl⟩
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hγa]; rfl
+  have hlg : srvGrantsLeases E ρ := by
+    unfold srvGrantsLeases; rw [KVNames.lg_eq, hlm]; decide
   ihave #Hcore := srvKVCoreM_of_readM true s E γr $$ Hsrd
   ihave %hNx := srvKVCoreM_Nx true E γr $$ Hcore
   have hNx' : E.Nx = srvApi.kvNx ρ.rd := by rw [hρ]; exact hNx
   ihave %hau := isServerReqM_au true s E ρ $$ Hsrv
   ihave #Hauth := srvAuthAt_of_viewsM true s E ρ γr $$ [Hsrv Hsrd]
   · iframe #
+  -- the lessor contracts with auth on, at the KV handlers' slot without its `lgMu` reader
+  have hS : ⊢ iprop(□ (etcdKVSlot (GF := GF) s E γr -∗ srvLeadTimeReader s ∗ E.RD ∗
+      (srvLeadTimeReader s ∗ E.RD -∗ etcdKVSlot s E γr))) := by
+    unfold etcdKVSlot
+    iintro !> ⟨Hlt, Hm, Hrr, Hrd⟩
+    iframe Hlt Hrd
+    iintro ⟨Hlt, Hrd⟩
+    iframe
+  have hG := v3rpc.lessorGrantOkLiveM_server (GF := GF) s E ρ γr (etcdKVSlot s E γr)
+    (fun m => m.2 = W64 0) (fun _ h _ => h) hlg
   have hR := v3rpc.lessorRevokeOkM_server (GF := GF) s E ρ γr (etcdKVSlot s E γr) hlm
   -- the contracts at the deployment's setting, which is the store's here (both on)
   have hae : ρ.kv.au = E.authOn := by rw [hau, hon]
-  rw [hae] at hR
+  rw [hae] at hG hR
+  ihave #HG := hG $$ []
+  · rw [hon]; iframe #
+    iapply hS
   ihave #HR := hR $$ []
   · rw [hon]; iframe #
-    iapply etcdKVSlot_lease
+    iapply hS
   -- the handlers, through the quota wrapper, at the run's lent form
-  ihave #Hg := etcdLeaseGrantHandlerOkMdAt γl pl s A lcid lmid E ρ hNx' (etcdKVSlot s E γr) $$ []
+  ihave #Hg := etcdLeaseGrantHandlerOkMd pl s A lcid lmid E ρ hNx' (etcdKVSlot s E γr) $$ []
   · iframe #
   ihave #Hr := etcdLeaseRevokeHandlerOkMd pl s A lcid lmid E ρ hNx' (etcdKVSlot s E γr) $$ []
   · iframe #
   ihave #Hg' := v3rpc.grpcHandlerOwnOkMd_frame _ _ (srvLgReader s)
-    (etcdLeaseGrantSpecOn (srvTLSId s) E ρ γl) $$ Hg
+    (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) $$ Hg
   ihave #Hqg := v3rpc.quotaLease_grantHandlerOkMd_of v3rpc.quotaLeaseServer.wp_LeaseGrant
-    (etcdLeaseGrantSpecOn (srvTLSId s) E ρ γl) ql s
+    (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) ql s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #pl⟩
     (etcdKVSlot s E γr) $$ [Hg']
   · iframe #
@@ -673,10 +677,10 @@ theorem etcd_leaseRunOks_onAt (γl : GName) [ExtSemantics clockExt] [ClockSemOk]
     (etcdIcRs s) $$ [Hqr' Ppb Hics]
   · iframe #
   -- the methods at the KV's run slot, then as grpc runs them (the run pools)
-  ihave #Hms : iprop(□ [∗list] m ∈ etcdLeaseMethodsOnAt γl ql s E ρ,
+  ihave #Hms : iprop(□ [∗list] m ∈ etcdLeaseMethodsOn ql s E ρ,
       grpcMethodOkMd #m.handler m.srv [il, im, iu] (etcdGrpcSlot s E γr) m.spec) $$ []
   · iintro !>
-    unfold etcdLeaseMethodsOnAt etcdGrpcSlot
+    unfold etcdLeaseMethodsOn etcdGrpcSlot
     iapply bigSepL_cons_intro'
     isplitl []
     · change Iris.ProofMode.Entails' _ (grpcMethodOkMd (Req := pbLeaseGrantRequest)
@@ -684,7 +688,7 @@ theorem etcd_leaseRunOks_onAt (γl : GName) [ExtSemantics clockExt] [ClockSemOk]
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql) [il, im, iu]
           iprop((etcdKVSlot s E γr ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R)
-          (etcdLeaseGrantSpecOn (srvTLSId s) E ρ γl))
+          (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)))
       iexact Hmg
     iapply bigSepL_cons_intro'
     isplitl []
@@ -697,47 +701,9 @@ theorem etcd_leaseRunOks_onAt (γl : GName) [ExtSemantics clockExt] [ClockSemOk]
       iexact Hmr
     iapply BigSepL.bigSepL_nil.2
     itrivial
-  ihave #Hks := etcd_runOks_of_slot [il, im, iu] s E γr HL (etcdLeaseMethodsOnAt γl ql s E ρ) $$ [Hms]
+  ihave #Hks := etcd_runOks_of_slot [il, im, iu] s E γr HL (etcdLeaseMethodsOn ql s E ρ) $$ [Hms]
   · iframe #
   iexact Hks
-
-/-- **etcd's `LeaseGrant` and `LeaseRevoke` with auth on meet grpc's run contract** (`etcd_lease_auth_served_on`'s
-part before `grpc.serve`, as `etcd_kvRunOksM` is `etcd_kv_servedM_with`'s; #84 part 2 C2, 2026-12-07): in the revocable
-lease mode, the generated handlers on the `*quotaLeaseServer` `ql` over the `*LeaseServer` `pl`, under the chain
-`[il, im, iu]`, at etcd's metadata specs with auth on (`etcdLeaseMethodsOn`), the runs borrowing the KV's run slot. -/
-theorem etcd_leaseRunOks_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (ql pl s : Loc) (A : v3rpc.KVAns GF)
-    (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (il im iu : GoFunc) (γa : auth.AuthNames)
-    (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (hρ : ρ.rd = γr) (HL : srvLevels (GF := GF)) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗ □ (|==> idCred ρ.ids 1) ∗
-      v3rpc.quotaLeaseServerAt ql
-        ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #pl⟩ s ∗
-      v3rpc.leaseServerAt pl s A lcid lmid ∗
-      srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗ srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
-      srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
-      srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
-    □ [∗list] m ∈ etcdLeaseMethodsOn ql s E ρ, grpcRunOkMd #m.handler m.srv [il, im, iu] m.spec := by
-  iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hb, #Hrpl⟩
-  have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hγa]; rfl
-  have hlg : srvGrantsLeases E ρ := by
-    unfold srvGrantsLeases; rw [KVNames.lg_eq, hlm]; decide
-  ihave %hau := isServerReqM_au true s E ρ $$ Hsrv
-  ihave #Hauth := srvAuthAt_of_viewsM true s E ρ γr $$ [Hsrv Hsrd]
-  · iframe #
-  have hG := v3rpc.lessorGrantOkLiveM_server (GF := GF) s E ρ γr (etcdKVSlot s E γr)
-    (fun m => m.2 = W64 0) (fun _ h _ => h) hlg
-  -- the contracts at the deployment's setting, which is the store's here (both on)
-  have hae : ρ.kv.au = E.authOn := by rw [hau, hon]
-  rw [hae] at hG
-  ihave #HG := hG $$ []
-  · rw [hon]; iframe #
-    iapply etcdKVSlot_lease
-  iunfold etcdLeaseMethodsOn
-  iapply etcd_leaseRunOks_onAt (mvcc.api.mvccLeases E.γ) ql pl s A lcid lmid E ρ γr il im iu γa hγa hlm hρ HL
-  isplitr
-  · iExactEq HG; rfl
-  iframe #
 
 /-- **etcd's server serves `LeaseGrant` and `LeaseRevoke` with auth on** (auth-lease S3c, Draft §7.3,
 decision C8; as `etcd_kv_auth_served_on`, from the persistent server token `grpcServerAt`, so that the
@@ -771,14 +737,14 @@ theorem etcd_lease_auth_served_on [ExtSemantics clockExt] [ClockSemOk] [HasExt c
     (by
       intro x hx
       apply hregs
-      simp only [etcdLeaseMethodsOn, etcdLeaseMethodsOnAt, List.mem_cons, List.mem_nil_iff, _root_.or_false] at hx
+      simp only [etcdLeaseMethodsOn, List.mem_cons, List.mem_nil_iff, _root_.or_false] at hx
       rcases hx with rfl | rfl <;> simp [v3rpc.leaseRegs])
     (by
       intro x hx
-      simp only [etcdLeaseMethodsOn, etcdLeaseMethodsOnAt, List.mem_cons, List.mem_nil_iff, _root_.or_false] at hx
+      simp only [etcdLeaseMethodsOn, List.mem_cons, List.mem_nil_iff, _root_.or_false] at hx
       rcases hx with rfl | rfl <;> simp)) $$ [] with Hrpcs
   · iframe #
-  simp only [etcdLeaseMethodsOn, etcdLeaseMethodsOnAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT, pbLeaseRevokeRequestT,
+  simp only [etcdLeaseMethodsOn, pbLeaseGrantRequestT, pbLeaseGrantResponseT, pbLeaseRevokeRequestT,
     pbLeaseRevokeResponseT]
   icases Hrpcs with ⟨#H1, #H2, -⟩
   imodintro

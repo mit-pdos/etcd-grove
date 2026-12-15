@@ -73,7 +73,7 @@ theorem localLeaseRuns_of_server (ql pl s : Loc) (A : v3rpc.KVAns GF)
   · iframe #
   ihave #Hwr := client.etcd_leaseRunOks_on ql pl s A lcid lmid E ρ ρ.rd il im iu γa hγa hlm rfl HL $$ []
   · rw [← hau]; iframe #
-  simp only [client.etcdLeaseMethodsOn, client.etcdLeaseMethodsOnAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
+  simp only [client.etcdLeaseMethodsOn, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
     pbLeaseRevokeRequestT, pbLeaseRevokeResponseT]
   ihave ⟨#HG, #Hwr⟩ := BigSepL.bigSepL_cons.1 $$ Hwr
   ihave ⟨#HR, -⟩ := BigSepL.bigSepL_cons.1 $$ Hwr
