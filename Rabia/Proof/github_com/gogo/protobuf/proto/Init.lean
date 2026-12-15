@@ -115,6 +115,7 @@ theorem opaqueInitsOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `github_com.gogo.protobuf.proto`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`Rabia/TrustedCode/github_com/gogo/protobuf/proto.lean`: `duration_gogo.go:47`'s, `RegisterType` of `duration`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
@@ -139,6 +140,7 @@ theorem init_0_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `github_com.gogo.protobuf.proto`'s `init` (`init.«1»`) returns.** Its body is the
 `opaque` `init.«1».impl` (`Rabia/TrustedCode/github_com/gogo/protobuf/proto.lean`: `timestamp_gogo.go:47`'s, `RegisterType` of `timestamp`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«1»_unfold`).
@@ -163,6 +165,7 @@ theorem init_1_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `github_com.gogo.protobuf.proto`'s `init` (`init.«2»`) returns.** Its body is the
 `opaque` `init.«2».impl` (`Rabia/TrustedCode/github_com/gogo/protobuf/proto.lean`: `wrappers_gogo.go:103`'s, `RegisterType` of the nine wrapper types, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«2»_unfold`).

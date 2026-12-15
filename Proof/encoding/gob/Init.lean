@@ -103,6 +103,7 @@ theorem opaqueInitsOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `encoding.gob`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`TrustedCode/encoding/gob.lean`: `decode.go:1285`'s, `decOpTable`'s `Int`, `Uint`, `Uintptr` entries by the word size, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
@@ -125,6 +126,7 @@ theorem init_0_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `encoding.gob`'s `init` (`init.«1»`) returns.** Its body is the
 `opaque` `init.«1».impl` (`TrustedCode/encoding/gob.lean`: `type.go:280`'s, the predefined wire types' ids checked and the basic types registered, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«1»_unfold`).
@@ -147,6 +149,7 @@ theorem init_1_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `encoding.gob`'s `init` (`init.«2»`) returns.** Its body is the
 `opaque` `init.«2».impl` (`TrustedCode/encoding/gob.lean`: `type.go:940`'s, `typeInfoMap.Store(typeInfoMapInit)`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«2»_unfold`).

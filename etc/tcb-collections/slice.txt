@@ -31,7 +31,7 @@ axiom pbTxnRequestT_reg 15739211731267582181
 axiom pbTxnResponseT_reg 11846293774601542711
 axiom promSrvMetrics 10664051920430689768
 axiom prometheus.HistogramVec.WithLabelValues.implOk 7123024361340058861
-axiom prometheus.histogram.Observe.implOk 2297587934509637481
+axiom prometheus.histogram.Observe.implOk 6546286413456723588
 axiom proto.EqualStatus.implOk 2377374252607344121
 axiom proto.Marshal.wp_proof 178587828533889538
 axiom proto.MarshalIRR.wp_proof 9593399813278313972

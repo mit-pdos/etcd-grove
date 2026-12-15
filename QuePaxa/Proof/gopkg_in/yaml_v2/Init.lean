@@ -77,6 +77,7 @@ theorem opaqueInitsOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `gopkg_in.yaml_v2`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`QuePaxa/TrustedCode/gopkg_in/yaml_v2.lean`: `resolve.go:20`'s, `resolveTable` and `resolveMap` filled from constants, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).

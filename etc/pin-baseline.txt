@@ -1,7 +1,6 @@
 # The pin gate's known findings (etc/pin-check.py --check; etcd-grove#94). One line per
 # unpinned table entry an axiom depends on: `unpinned|hyp|dyn|dyn-cb AXIOM KEY`, or `trunc AXIOM -`.
 # It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.
-dyn-cb Client.Close.implOk .Error
 dyn EtcdServer.leaseTimeToLive.implOk .?
 dyn EtcdServer.leaseTimeToLive.implOk .BatchTx
 dyn EtcdServer.leaseTimeToLive.implOk .ConcurrentReadTx

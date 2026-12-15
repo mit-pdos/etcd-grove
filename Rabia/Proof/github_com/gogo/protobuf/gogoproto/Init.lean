@@ -145,6 +145,7 @@ theorem opaqueInitsOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `github_com.gogo.protobuf.gogoproto`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`Rabia/TrustedCode/github_com/gogo/protobuf/gogoproto.lean`: `gogo.pb.go:708`'s, `proto.RegisterExtension` of the package's 76 extensions, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
@@ -169,6 +170,7 @@ theorem init_0_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `github_com.gogo.protobuf.gogoproto`'s `init` (`init.«1»`) returns.** Its body is the
 `opaque` `init.«1».impl` (`Rabia/TrustedCode/github_com/gogo/protobuf/gogoproto.lean`: `gogo.pb.go:787`'s, `proto.RegisterFile("gogo.proto", ...)`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«1»_unfold`).

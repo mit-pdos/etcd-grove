@@ -140,7 +140,7 @@ axiom prometheus.NewGaugeFunc.implOk 13906235787703703081
 axiom prometheus.NewGaugeVec.implOk 209530223123179832
 axiom prometheus.NewHistogram.implOk 18199866039540724342
 axiom prometheus.NewHistogramVec.implOk 12421793511554868754
-axiom prometheus.histogram.Observe.implOk 2297587934509637481
+axiom prometheus.histogram.Observe.implOk 6546286413456723588
 axiom proto.EqualStatus.implOk 2377374252607344121
 axiom proto.Marshal.wp_proof 178587828533889538
 axiom proto.MarshalIRR.wp_proof 9593399813278313972

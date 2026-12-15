@@ -88,7 +88,7 @@ axiom prometheus.CounterVec.WithLabelValues.implOk 11004962190625902558
 axiom prometheus.GaugeVec.With.implOk 11416116856288100853
 axiom prometheus.GaugeVec.WithLabelValues.implOk 141220612209789171
 axiom prometheus.HistogramVec.WithLabelValues.implOk 7123024361340058861
-axiom prometheus.histogram.Observe.implOk 2297587934509637481
+axiom prometheus.histogram.Observe.implOk 6546286413456723588
 axiom proto.Marshal.wp_proof 178587828533889538
 axiom proto.MarshalIRR.wp_proof 9593399813278313972
 axiom proto.MarshalRole.wp_proof 4581750679999552915

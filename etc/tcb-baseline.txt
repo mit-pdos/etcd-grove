@@ -256,7 +256,7 @@ axiom prometheus.NewGaugeFunc.implOk 13906235787703703081
 axiom prometheus.NewGaugeVec.implOk 209530223123179832
 axiom prometheus.NewHistogram.implOk 18199866039540724342
 axiom prometheus.NewHistogramVec.implOk 12421793511554868754
-axiom prometheus.histogram.Observe.implOk 2297587934509637481
+axiom prometheus.histogram.Observe.implOk 6546286413456723588
 axiom proto.CloneConfState.wp_proof 15377563837730763989
 axiom proto.CloneEntry.wp_proof 12815955360151359508
 axiom proto.CloneSnapshot.wp_proof 6889347714837179342

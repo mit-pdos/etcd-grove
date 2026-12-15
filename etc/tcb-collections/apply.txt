@@ -10,7 +10,7 @@ axiom context.WithValue.wp_proof 13373486472089185988
 axiom go_humanize.Bytes.implOk 11051002245504177322
 axiom prometheus.GaugeVec.WithLabelValues.implOk 141220612209789171
 axiom prometheus.HistogramVec.WithLabelValues.implOk 7123024361340058861
-axiom prometheus.histogram.Observe.implOk 2297587934509637481
+axiom prometheus.histogram.Observe.implOk 6546286413456723588
 axiom proto.Marshal.wp_proof 178587828533889538
 axiom proto.Size.wp_proof 12048738017217938731
 axiom proto.Unmarshal.wp_proof 3993576783665941183
