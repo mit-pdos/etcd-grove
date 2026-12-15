@@ -144,8 +144,8 @@ theorem lease.Lease.persistTo.wp_proofClose (secured : Bool)
 
 /-- The installed grant consumes exactly one close for the fresh record it
 writes. An existing ID or invalid request returns the original resources. -/
-theorem lease.lessor.Grant.wp_proofClose (secured : Bool)
-    (hGrant : lease.lessor.Grant.specWithPersist (GF := GF) (hG := hG))
+theorem lease.lessor.Grant.wp_proofClose (secured : Bool) (D : Option (IProp GF))
+    (hGrant : lease.lessor.Grant.specWithPersist (GF := GF) (hG := hG) D)
     (hPut : schema.MustUnsafePutLease.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
@@ -160,7 +160,7 @@ theorem lease.lessor.Grant.wp_proofClose (secured : Bool)
     (hlp : mvcc.leaseParams d.P) (hf : f ≠ func.nil) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lease.lessorInv lp γl ∗
       lease.lessorCfg lp ∗ backend.isBackend d.γB d.P W P d.be Pr ∗ backend.plHookRO d.γB f ∗
-      lease.leaseOwnW γl L I w ∗ lease.leaseRevokers γl L ∗ Pre ∗
+      lease.leaseOwnW γl L I w ∗ lease.domainIn D γl L (L ++ [id]) (id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L) ∗ Pre ∗
       mvcc.api.hookRun P f Pre Q (backend.rtHeldBL d.γB d.P d.be) ∗ apply.bkWT d ∗
       lessorBeOn lp d.be ∗ apply.bkRT d ∗ backend.rbCell secured d.γB mvcc.leaseName rb ∗
       lease.leaseGranted γl id ∗ lease.leaseEver γl U ∗ (lease.lessorModeIs γl true ∨ ⌜id ∉ U⌝) ∗
@@ -175,10 +175,10 @@ theorem lease.lessor.Grant.wp_proofClose (secured : Bool)
       @!! go!"Grant")) (Val #id)) (Val #ttl))
   {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); apply.bkRT d ∗ lessorBeOn lp d.be ∗ lease.epochHalf γl ε ∗
       ((⌜err ≠ GoInterface.nil ∧ (id = W64 0 ∨ 946080000 < sint.Z ttl ∨ id ∈ L)⌝ ∗
-        lease.lessorErrIs err ∗ lease.leaseOwnW γl L I w ∗ lease.leaseRevokers γl L ∗ Pre ∗ backend.rbCell secured d.γB mvcc.leaseName rb ∗
+        lease.lessorErrIs err ∗ lease.leaseOwnW γl L I w ∗ lease.domainOut D γl L ∗ Pre ∗ backend.rbCell secured d.γB mvcc.leaseName rb ∗
         lease.leaseEver γl U) ∨
       (⌜err = GoInterface.nil ∧ l ≠ null ∧ id ≠ W64 0 ∧ sint.Z ttl ≤ 946080000 ∧ id ∉ L⌝ ∗
-        lease.leaseOwnW γl (L ++ [id]) I w ∗ lease.leaseRevokers γl (L ++ [id]) ∗ Post ∗
+        lease.leaseOwnW γl (L ++ [id]) I w ∗ lease.domainOut D γl (L ++ [id]) ∗ Post ∗
         lease.lsF go!"ID" l ↦□ id ∗ lease.leaseLiveFrom γl 0 id l ∗
         ∃ mt : w64, lease.lF go!"minLeaseTTL" lp ↦□ mt ∗
         lease.lsF go!"ttl" l ↦□ lease.grantTTL mt ttl ∗
@@ -191,7 +191,6 @@ theorem lease.lessor.Grant.wp_proofClose (secured : Bool)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be)
       (lessorBeOn lp d.be) (apply.bkRT d) (backend.rbCell secured d.γB mvcc.leaseName)
       rb Pre Post U w ε τ0)
-  simp only [domainIn_none, domainOut_none] at hgrant
   iapply hgrant
     $$ %Φ [Hown Hrvk Hpre Hln Hrt Hrb HUo Hfr Heh Hwgd Hrun Hclose Hwt] HΦ
   iframe Hpkg Hinv Hcfg Hown Hrvk Hpre Hln Hrt Hrb Hgr HUo Hfr Heh Hreached Hwgd HttlW

@@ -33,17 +33,19 @@ theorem revokeClauseClose_of_real (secured : Bool)
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       lease.lessorInv lp (mvccLeases E.γ) ∗ srvRevokeReg E d ⊢
     ⌜E.PrB = fun _ _ => iprop(True)⌝ ∨
+      □ ∀ D, ⌜D = none ∨ E.PrB ≠ fun _ _ => iprop(True)⌝ -∗
       revokeClause ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty, #lp⟩
-        E.γ E.Pk E.f E.BkTie E.RO (revokeClose E) := by
+        E.γ E.Pk E.f E.BkTie E.RO (revokeClose E) D := by
   iintro ⟨#Hpkg, #Hinv, #Hreg⟩
   iunfold srvRevokeReg at Hreg
   icases Hreg with (Hplain | ⟨#Hstamp, #Hbe, %hP⟩)
   · ileft; iexact Hplain
   iright
+  iintro !> %D -
   have closeEq : revokeClose E = (fun B => lease.revokeClose (E.PrB B)) := rfl
   rw [closeEq]
   iapply revokeClause_of_lessorInvAt (fun B => lease.revokeCellAt secured (E.PrB B)) _
-    (fun B => lease.lessor.wp_RevokeAt secured (E.PrB B))
+    D (fun B => lease.lessor.wp_RevokeAt secured (E.PrB B) D)
   iframe Hinv
   isplitr
   · iPkgInit
@@ -101,7 +103,8 @@ theorem backendRevokeIs_of_opts (E : AEnv GF) (Ch : KChan GF) (p : Loc)
     structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend go!"options" p ↦□ opts ∗
       backendOptsOk E Ch opts ∗
       (⌜E.PrB = fun _ _ => iprop(True)⌝ ∨
-        revokeClause li E.γ E.Pk E.f E.BkTie E.RO (revokeClose E)) ⊢
+        □ ∀ D, ⌜D = none ∨ E.PrB ≠ fun _ _ => iprop(True)⌝ -∗
+          revokeClause li E.γ E.Pk E.f E.BkTie E.RO (revokeClose E) D) ⊢
     backendRevokeIs E Ch p := by
   iintro ⟨#Hopts, #Hok, (%h | #Hcl)⟩
   · iapply backendRevokeIs_plain E Ch p h

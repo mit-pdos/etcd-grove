@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- The installed server lends the lease bucket and its lessor backend cell
 through the rest resource and takes both back at the actual grant result. -/
 theorem grantClauseClose_of_real (secured : Bool)
-    (hGrant : lease.lessor.Grant.specWithPersist (GF := GF) (hG := hG))
+    (hGrant : ∀ D, lease.lessor.Grant.specWithPersist (GF := GF) (hG := hG) D)
     (hPut : schema.MustUnsafePutLease.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
     (hLI : backend.batchTxBuffered.LockInsideApply.spec (GF := GF) (hG := hG))
@@ -51,7 +51,7 @@ theorem grantClauseClose_of_real (secured : Bool)
   iintro ⟨#Hpkg, #Hinv, #Hcfg, #Hmtc, #HB, #Hhk⟩
   iunfold grantClauseClose
   simp only [cPreC, ↓reduceIte]
-  iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %τ0 %Φ !>
+  iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %τ0 %D %Φ !>
     ⟨Hcs, Hown, Hrvk, Hwt, Hrt, HBT, #Hgr, HRO, HU, HUf, Heh, #Hreached, Hwg, #HttlA⟩ HΦ
   iunfold srvBkTie at HBT
   icases HBT with %hB
@@ -68,7 +68,7 @@ theorem grantClauseClose_of_real (secured : Bool)
     subst Hmteq
     iapply HttlA
     ipureintro; exact hok
-  iapply (lease.lessor.Grant.wp_proofClose secured hGrant hPut hBT hLI hUP hUL hID hName hSafe lp
+  iapply (lease.lessor.Grant.wp_proofClose secured D (hGrant D) hPut hBT hLI hUP hUL hID hName hSafe lp
     (mvccLeases γ) id ttl L I B W P Pr f rs.bk Pre Q Post U w ε τ0 hlp hf)
       $$ [Hpre Hrun Hclose Hown Hrvk Hwt Hrt Hbe Hrb HU HUf Heh Hwg]
   · iframe; iframe #
@@ -180,7 +180,7 @@ theorem backendGrantOpts_of_real [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   isplitr
   · ipureintro; rfl
   iapply grantClauseClose_of_real false
-    (lease.lessor.Grant.wp_proofWithPersist hNew hPrim hRefresh hForever hReg hSched)
+    (fun D => lease.lessor.Grant.wp_proofWithPersist hNew hPrim hRefresh hForever hReg hSched D)
     hPut hBT hLI hUP hUL hID hName hSafe hTTL lp E.γ E.mt d W P Pr E.f E.authMode al ast cl hlp hf
   iframe Hpkg Hinv Hcfg Hmt HB Hhk
 

@@ -21,12 +21,12 @@ def grantClauseClose (li : GoInterfaceOk) (γ : MvccName) (mt : w64)
     (RO : RestM → IProp GF) (Pr : mvcc.KBReal → backend.Data → IProp GF) : IProp GF :=
   iprop(□ (∀ (id ttl : w64) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
         (B : mvcc.KBReal) (rs : RestM) (Pre Q Post : IProp GF) (U : List w64) (w : Option lease.LWin)
-        (ε : Nat) (τ0 : Rat),
+        (ε : Nat) (τ0 : Rat) (D : Option (IProp GF)),
       {{ cPreC true (Pk B) f Pre Q Post (backend.rtHeldBL B.γB B.P B.be)
             iprop(⌜grantIdsOk L id ttl⌝ -∗ backend.rbCloseS B.γB (Pk B) Q Post (Pr B) (· = mvcc.leaseName)
               rs.bk (restGrantT id (lease.grantTTL mt ttl) rs).bk) ∗
           lease.leaseOwnW (mvccLeases γ) L I w ∗
-          lease.leaseRevokers (mvccLeases γ) L ∗ bkWT B ∗ bkRT B ∗ BT B ∗
+          lease.domainIn D (mvccLeases γ) L (L ++ [id]) (grantIdsOk L id ttl) ∗ bkWT B ∗ bkRT B ∗ BT B ∗
           lease.leaseGranted (mvccLeases γ) id ∗ RO rs ∗ lease.leaseEver (mvccLeases γ) U ∗
           (lease.lessorModeIs (mvccLeases γ) true ∨ ⌜id ∉ U⌝) ∗
           lease.epochHalf (mvccLeases γ) ε ∗ (lease.reachedBy τ0 ∨ ⌜τ0 ≤ 0⌝) ∗
@@ -37,11 +37,11 @@ def grantClauseClose (li : GoInterfaceOk) (γ : MvccName) (mt : w64)
       {{ (l : Loc) (err : GoInterface), RET (PairV #l #err); bkRT B ∗ BT B ∗ applyErrIs err ∗
           lease.epochHalf (mvccLeases γ) ε ∗
           ((⌜err ≠ GoInterface.nil ∧ ¬ grantIdsOk L id ttl⌝ ∗ lease.lessorErrIs err ∗ Pre ∗
-              lease.leaseOwnW (mvccLeases γ) L I w ∗ lease.leaseRevokers (mvccLeases γ) L ∗ RO rs ∗
+              lease.leaseOwnW (mvccLeases γ) L I w ∗ lease.domainOut D (mvccLeases γ) L ∗ RO rs ∗
               lease.leaseEver (mvccLeases γ) U) ∨
             (⌜err = GoInterface.nil ∧ grantIdsOk L id ttl⌝ ∗ Post ∗
               lease.leaseOwnW (mvccLeases γ) (L ++ [id]) I w ∗
-              lease.leaseRevokers (mvccLeases γ) (L ++ [id]) ∗
+              lease.domainOut D (mvccLeases γ) (L ++ [id]) ∗
               leaseTTLIs l id ∗ lease.leaseLiveFrom (mvccLeases γ) 0 id l ∗
               lease.leaseEver (mvccLeases γ) (U ++ [id]) ∗ lease.leaseReqIs (mvccLeases γ) id ttl ∗
               ∃ t : w64, lease.lsF go!"ttl" l ↦□ t ∗
@@ -78,9 +78,9 @@ instance backendGrantIs_persistent (E : AEnv GF) (Ch : KChan GF) (p : Loc) :
 /-- Only a fresh valid grant writes the lease record. -/
 def grantClV (E : AEnv GF) (g : LeaseGrantModel) (T : List w64) (rs : RestM)
     (Q Post : IProp GF) (B : mvcc.KBReal) : IProp GF :=
-  iprop(⌜grantIdsOk T g.id g.ttl⌝ -∗
-    backend.rbCloseS B.γB (E.Pk B) Q Post (E.PrB B) (· = mvcc.leaseName)
-      rs.bk (restGrantT g.id (lease.grantTTL E.mt g.ttl) rs).bk)
+  domainPlan E (grantIdsOk T g.id g.ttl) (T ++ [g.id]) (fun X =>
+    backend.rbCloseS B.γB (E.Pk B) Q X (E.PrB B) (· = mvcc.leaseName)
+      rs.bk (restGrantT g.id (lease.grantTTL E.mt g.ttl) rs).bk) Post
 
 def grantPreClose (E : AEnv GF) (c : Chain) (a : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (r : Loc) (rq : IRRModel) (g : LeaseGrantModel) (log : mvcc.Log) (T : List w64) (rs : RestM)

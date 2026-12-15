@@ -108,6 +108,8 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proofClose
   have Hlgt : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [Hlm]; decide)
   iunfold apply.leasesLive at Hlive
   icases Hlive with ⟨%L, #Hknown, Hu, HltL, HWt⟩
+  iunfold apply.liveHalf at HltL
+  icases HltL with ⟨HltL, Hgate⟩
   ihave %HLT := apply.ltHalf_agree E L T Hlgt $$ [HltL HltT]
   · iframe HltL HltT
   subst HLT
@@ -132,6 +134,11 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proofClose
   -- ((R-a), 2026-12-08) the contract's hook for `Revoke`; its closing wand runs inside the end update, on the hook's
   -- `Q`, after the commit, with `Post` beside the writer's half
   iunfold apply.revokeUpdate at Hupd
+  iunfold apply.domainPlan at Hupd
+  icases Hupd $$ Hgate with ⟨%D,%X,%hd,Hd,Hupd,Hjoin⟩
+  ihave #HRv := HRv $$ %D %hd
+  ihave Hrvk : lease.domainIn D (mvcc.api.mvccLeases E.γ) L (L.filter (· != id)) (id ∈ L) $$ [Hrvk Hd]
+  · iunfold lease.domainIn; iframe Hrvk Hd
   -- the revocation's update, for a live lease only: the deleter's begin, its payload the end of
   -- the lease's deletions; otherwise the writer's half kept
   ihave Hau2 : (if decide (id ∈ L) then srvApi.auBegin E.γ (srvApi.stAt log c)
@@ -140,7 +147,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proofClose
         Q -∗ srvApi.auEnd E.γ (srvApi.stAt log c)
         (mvcc.leaseDels (mvcc.stateAfter (srvApi.stAt log c).log) id)
         (apply.revokeClose E B (u64Le id).reverse (E.Pk B)
-          iprop((srvApi.wStQ E.γs E.stq (apply.revokeLog log id) c ∗ E.Wt E.win) ∗ Post)))
+          iprop((srvApi.wStQ E.γs E.stq (apply.revokeLog log id) c ∗ E.Wt E.win) ∗ X)))
         else iprop(True)) ∗
       (if decide (id ∈ L) then iprop(True) else iprop(srvApi.wStQ E.γs E.stq log c ∗ E.Wt E.win))
       $$ [Hw Hnx HnxT HWt Hupd]
@@ -188,7 +195,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proofClose
   -- (D67 step 3b, the chain) the contract's lent read is the storage's (`storageBL_etcd`)
   rw [show apply.bkRd B = mvcc.api.storageBL (mvcc.api.etcdStorage B) from (mvcc.api.storageBL_etcd B).symm]
   wp_apply HRv $$ %id %(srvApi.stAt log c) %L %rs %(1 : Qp).half %B %Pre %Q
-      %iprop((srvApi.wStQ E.γs E.stq (apply.revokeLog log id) c ∗ E.Wt E.win) ∗ Post) %E.win
+      %iprop((srvApi.wStQ E.γs E.stq (apply.revokeLog log id) c ∗ E.Wt E.win) ∗ X) %E.win
       [$Hmr $Hrdat $Hrev $Hbk $Hhk $Htie $HPre $Htr $Hau $Hown $Hrvk $Hknown0 $HRO]
     as %err ⟨Hmr, Hrdat, Hbk, Htie, #Herr, Hcase⟩
   · ipureintro
@@ -200,6 +207,9 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proofClose
      ⟨%Hok, ⟨Hw, HPost⟩, Hown, Hrvk, #Hknown', HRO⟩)
   · -- not live: the error, nothing changed (the live set's filter the identity)
     -- the writer's half, kept: no update was taken for a lease not live
+    iunfold lease.domainOut at Hrvk
+    icases Hrvk with ⟨Hrvk,Hd⟩
+    icases Hjoin $$ Hd with ⟨Hgate,-⟩
     ihave Hw2 : iprop(srvApi.wStQ E.γs E.stq log c ∗ E.Wt E.win) $$ [Hwr]
     · simp only [Hnf, decide_false, Bool.false_eq_true, ↓reduceIte]
       iexact Hwr
@@ -285,7 +295,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proofClose
       iframe Hbk Htk Hhk Hard
       iunfold apply.leasesLive
       iexists L
-      iframe Hknown HltL HWt
+      iunfold apply.liveHalf; iframe Hknown HltL Hgate HWt
       iunfold lease.lessorUserW
       simp only [srvApi.stAt]
       iframe
@@ -297,6 +307,10 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proofClose
     · rw [apply.revokeRest_applied _ rq id _ _ rs Hrq.2.1 Hrq.1, if_neg Hnf]
   · -- live: the lease's keys deleted, the lease gone from both halves of the live set
     simp only [srvApi.stAt] at *
+    iunfold lease.domainOut at Hrvk
+    icases Hrvk with ⟨Hrvk,Hd⟩
+    icases Hjoin $$ Hd with ⟨Hgate,Hpost⟩
+    ihave HPost := Hpost $$ HPost
     imod apply.ltHalf_update E L L (L.filter (· != id)) $$ HltL HltT with ⟨HltL, HltT⟩
     icases Hw with ⟨Hw, HWt⟩
     (try wp_auto)
@@ -370,7 +384,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proofClose
       iframe Hbk Htk Hhk Hard
       iunfold apply.leasesLive
       iexists (L.filter (· != id))
-      iframe Hknown' HltL HWt
+      iunfold apply.liveHalf; iframe Hknown' HltL Hgate HWt
       iunfold lease.lessorUserW
       iframe
     isplitr
@@ -404,6 +418,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   icases Hcs with ⟨HPre, Htr, Hupd⟩
   iframe HPre Htr
   iunfold apply.revokeUpdate
+  iapply apply.domainPlan_raw E _ _ _ _ (Or.inr hplain)
   iintro - HQ
   icases Hupd $$ HQ with ⟨%x, Hx, Hcl⟩
   iexists x

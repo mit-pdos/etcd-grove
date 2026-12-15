@@ -45,6 +45,7 @@ contracts, as the rest of them: true of etcd's `auth` errors (`errors.New` error
 `errors.Is(ar.Err, ErrNoSpace)` need of the applier's result.
 -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseDomain
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestModel
@@ -435,7 +436,7 @@ the owner's resource at `w`, the window dropping the lease's items, the end unde
 def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
     (Close : mvcc.KBReal → GoString → IProp GF → IProp GF → IProp GF :=
-      fun _ _ P Y => iprop(|={⊤}=> P ∗ Y)) : IProp GF :=
+      fun _ _ P Y => iprop(|={⊤}=> P ∗ Y)) (D : Option (IProp GF) := none) : IProp GF :=
   iprop(□ (∀ (id : w64) (σ₀ : MvccState) (L : List w64) (rs : RestM) (q : Qp) (B : mvcc.KBReal)
       (Pre Q Y : IProp GF) (w : Option lease.LWin),
     {{ mvcc.api.mvccReaders γ 1 ∗
@@ -453,7 +454,7 @@ def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IPro
         lease.leaseOwnW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)) w ∗
         ⌜lease.winDrops w (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log))
           (fun it => (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)).lookup it = some id)⌝ ∗
-        lease.leaseRevokers (mvccLeases γ) L ∗ txn.leasesKnown L (mvcc.stateAfter σ₀.log) ∗ RO rs }}
+        lease.domainIn D (mvccLeases γ) L (L.filter (· != id)) (id ∈ L) ∗ txn.leasesKnown L (mvcc.stateAfter σ₀.log) ∗ RO rs }}
       (App (Val #(methods le.ty go!"Revoke" le.v)) (Val #id))
     {{ (err : GoInterface), RET #err; mvcc.api.mvccReaders γ 1 ∗
         (∃ rd : GoFunc, lease.rdOwn (mvccLeases γ) rd ∗ mvccDeleter rd γ) ∗
@@ -462,12 +463,12 @@ def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IPro
             (∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound ↦□
               GoInterface.ok e ∗ ⌜err = GoInterface.ok e⌝) ∗ Pre ∗
             lease.leaseOwnW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)) w ∗
-            lease.leaseRevokers (mvccLeases γ) L ∗ txn.leasesKnown L (mvcc.stateAfter σ₀.log) ∗
+            lease.domainOut D (mvccLeases γ) L ∗ txn.leasesKnown L (mvcc.stateAfter σ₀.log) ∗
             RO rs) ∨
          (⌜id ∈ L ∧ err = GoInterface.nil⌝ ∗ Y ∗
             lease.leaseOwnW (mvccLeases γ) (L.filter (· != id)) (mvcc.leaseItemsOf (mvcc.stateAfter
               (revokeLog σ₀.log id))) w ∗
-            lease.leaseRevokers (mvccLeases γ) (L.filter (· != id)) ∗
+            lease.domainOut D (mvccLeases γ) (L.filter (· != id)) ∗
             txn.leasesKnown (L.filter (· != id)) (mvcc.stateAfter (revokeLog σ₀.log id)) ∗
             RO (restRevoke id rs))) }}))
 
