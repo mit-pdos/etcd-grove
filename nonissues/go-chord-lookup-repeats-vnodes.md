@@ -43,3 +43,19 @@ distinctness: both fail in its model, where any call may time out.
 ## Notes
 
 A user replicating data on a key's successors would place two replicas on one vnode.
+
+**What the literature's corrected Chord would give (2026-12-15).** Zave's corrected protocol
+("Reasoning about identifier spaces: how to make Chord correct", IEEE TSE 2017, arXiv:1610.01140)
+keeps an inductive invariant (OneLiveSuccessor and SufficientPrincipals, §IV) that implies
+OrderedSuccessorLists, NoDuplicates and OrderedRing "in all states" (§VII: "the properties it implies
+are the ones Chord users can count on at all times"): exactly order and distinctness. But it assumes
+(§II) reliable, bidirectional communication, that "a member or live node always responds to queries in
+a timely fashion", and that "members can detect the failure of other members perfectly by observing
+whether they respond to a query before a timeout occurs"; a failure is an atomic step that never leaves
+a member without a live successor (§VII-A), and the network starts with r+1 principal members, not
+go-chord's one-node `Create` (§IV). §IX: "the assumptions of reliable network communication,
+bidirectional network communication, and perfect detection of failures through timeouts are all
+related and all suspect." The network model of `chord_robust` (any call may fail or time out, time not
+modeled) violates the failure-detection assumption at every step, which is what the runs above
+exercise: adopting her protocol would not, by her proof, make order or distinctness hold in that model.
+
