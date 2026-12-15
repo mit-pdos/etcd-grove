@@ -1799,7 +1799,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
       have h1 : γr.kv.lg = false := by rw [KVNames.lg_eq, lease.runCfg_lm Hmo]; rfl
       have h2 : γr.kv.lg = E.lg := by simp only [KVNames.lg, apply.AEnv.lg, Hlgt.2]
       iexfalso; ipureintro
-      rw [h1, Hg.1] at h2
+      rw [h1, Hg] at h2
       exact Bool.false_ne_true h2
     | mono =>
       iexfalso; ipureintro

@@ -1022,7 +1022,7 @@ theorem NewServer.wp_proofRCoreGuarded
       · iapply (BigSepL.bigSepL_intro (P := iprop(emp))
           (fun {_ _} _ => by
             unfold srvGrantGuard
-            exact pure_intro ⟨hg, fun hon => lease.bootCfg_noExpiry HlbcOn hon (fun h => by simp [KVNames.lg_eq, h] at hg)⟩))
+            exact pure_intro hg))
         iempintro
       · rw [hn]; iapply BigSepL.bigSepL_nil.2; itrivial
     isplitr; · iexact HWt
@@ -3428,8 +3428,7 @@ theorem NewServer.wp_proofRCoreGuarded
             iintro !>
             iunfold srvGrantGuard
             ipureintro
-            refine ⟨rfl, fun hon => lease.bootCfg_noExpiry HlbcOn hon ?_⟩
-            intro h; simp [KVNames.lg_eq, h] at hlg
+            rfl
           rw [show (decide (ρ.rd.kv.lm = .mono)) = decide (m = .mono) by
             rw [lease.bootCfg_lm Hlbc]]
           iexact Hlmode

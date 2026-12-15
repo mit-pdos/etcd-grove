@@ -330,7 +330,7 @@ theorem MainLogger.wp_proof
           (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
           (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) Hbc'
           (memberCfg_tokenOk _ _ _ _ _ _)
-          (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
+          (lease.bootCfg_of_run hslg)
           (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
           ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
         $$ [Htok Hnboot Hids Hwtok Hsp Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres
@@ -594,7 +594,7 @@ theorem MainLogger.wp_proof
         (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
         (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl hmlt.1 hmlt.2) Hbc'
         (memberCfg_tokenOk _ _ _ _ _ _)
-        (lease.bootCfg_of_run hslg (fun _ => hnoexp))
+        (lease.bootCfg_of_run hslg)
         (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)
         ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
       $$ [Htok Hnboot Hids Hwtok Hsp Hidx Hcok Hrev Hnk Hlw Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres

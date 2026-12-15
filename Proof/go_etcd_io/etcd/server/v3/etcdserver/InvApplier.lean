@@ -764,53 +764,25 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-! At `HeapGS HasLC.hasLC GF` (later credits), as the notifier `s.firstCommitInTerm`'s
 predicate is (Perennial's channel specs are), and the apply package's. -/
 
-/-- **The server's grant guard** (D19n, 2026-10-18; D19q: the workload's): the predicate on lease
-ids the server gives its lessor (`lease.NewLessor`'s `GA`): only a lease that meets it can be
-granted, and the lessor's `expiredC` carries only such leases. (The lease-grant plan's D1,
-2026-11-02; until then `False`, D45.) It holds in a cluster whose requests may grant leases
-(`lg`, the KV names' `KVNames.lg`, which is whether the lease mode grants: `lease.runCfg_lg`); with
-auth on, also "no lease expires during the run" (`lease.leasesNoExpiry`; auth-lease S3c, decision C1,
-2026-11-15: until then auth off was required, the guard `False` at auth on, because the auth layer's
-leased-put checks assumed the lessor finds no lease, which they no longer do since S2). With
-`lg = false` it is `False`, so `run`'s receive from `expiredC` is dead there; with auth on it is dead
-too, by the payload's `¬ leasesNoExpiry` (`srvGrantGuard_expired_off`). `NewServer` proves the auth-on
-half from its boot slot (`lease.bootCfg_noExpiry`). (The lease-expiry plan's X1, 2026-11-04: the
-monotone mode's receive is dead by `lease.runCfg_noExpiry` and the revocable mode's revokes.)
-It takes the grant flag `lg`, not the mode: the guard is the lessor's, whose callers (`NewServer`,
-the server's field predicates through `E.lg`) have the flag, and the mode is `lg`'s refinement
-only where the expiry arm needs it (`run`, from `lease.runCfg`). -/
-def srvGrantGuard (lg on : Bool) : w64 → IProp GF :=
-  fun _ => iprop(⌜lg = true ∧ (on = true → lease.leasesNoExpiry)⌝)
+/-- Only granting clusters can receive a nonempty expired slice. Authentication
+is handled by the expiry worker at Start, independently of the lessor's guard. -/
+def srvGrantGuard (lg _on : Bool) : w64 → IProp GF :=
+  fun _ => iprop(⌜lg = true⌝)
 
 instance srvGrantGuard_persistent (lg on : Bool) (id : w64) :
     Persistent (srvGrantGuard (GF := GF) lg on id) := by
   unfold srvGrantGuard; infer_instance
 
 omit package_sem in
-/-- (the lease-expiry plan's X1) **An expired slice meets the guard**: the cluster grants leases and,
-with auth on, no lease expires (the slice is non-empty). -/
+/-- A lease in the expired slice witnesses that grants are enabled. -/
 theorem srvGrantGuard_expired (lg on : Bool) (ls : GoSlice) :
     lease.expiredLeases (srvGrantGuard (GF := GF) lg on) ls ⊢
-      ⌜lg = true ∧ (on = true → lease.leasesNoExpiry)⌝ := by
+      ⌜lg = true⌝ := by
   unfold lease.expiredLeases srvGrantGuard
   iintro ⟨%ps, %Hne, -, Hps⟩
   obtain ⟨p, ps', rfl⟩ := List.exists_cons_of_ne_nil Hne
   icases BigSepL.bigSepL_cons.1 $$ Hps with ⟨⟨-, %id, -, %Hg⟩, -⟩
   ipureintro; exact Hg
-
-omit package_sem in
-/-- (auth-lease S3c) **An expired slice delivered with `¬ leasesNoExpiry` (the lessor's `expiredC`
-payload) is of a granting cluster with auth off**: `run`'s expiry arm's auth-off fact. -/
-theorem srvGrantGuard_expired_off (lg on : Bool) (ls : GoSlice) :
-    iprop(⌜¬ lease.leasesNoExpiry⌝ ∗ lease.expiredLeases (srvGrantGuard (GF := GF) lg on) ls) ⊢
-      ⌜lg = true ∧ on = false⌝ := by
-  iintro ⟨%Hnx, Hls⟩
-  ihave %Hg := srvGrantGuard_expired lg on ls $$ Hls
-  ipureintro
-  refine ⟨Hg.1, ?_⟩
-  cases h : on
-  · rfl
-  · exact absurd (Hg.2 h) Hnx
 
 /-- (#90 S8c, pg70's step 3) At the server's pins, `Wg` of `id` from the server's (`srvWlg`). -/
 theorem srvWPins_wg (γk : KVNames) (γl : GName) (id : w64) (ε : Nat) (τ0 : Rat) :

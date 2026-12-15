@@ -309,7 +309,7 @@ theorem rbUpdS_of_granted_noGrant (γl : GName) (on : Bool) (id : w64)
   iunfold backend.rbUpdS
   iintro %v0 %v1 %_ %_ %_ -
   imod Hl with %h
-  exact absurd h.1 (by decide)
+  exact absurd h (by decide)
 
 /-- **The new options' lessor** (R4, 2026-11-07: over mvcc's API, `apply.isApplyLessor_of_lessorInv`
 as restated by R2, at the store's name `γ`, the tie `srvBkTie d'`, the batch lock `Pk` and hook `g`;

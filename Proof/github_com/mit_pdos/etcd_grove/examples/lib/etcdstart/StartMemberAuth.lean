@@ -93,7 +93,7 @@ theorem StartMemberAuth.wp_proof
       ⟨rfl, by word, by word⟩
       -- (2026-11-04, the lease-expiry plan's Part C) the lease slot; (auth-lease S4) at the member's
       -- mode, with auth on no lease expiring in the revocable mode (`memberBootOn`'s row)
-      (lease.bootCfg_of_run hslg (fun _ => hlgf))
+      (lease.bootCfg_of_run hslg)
       -- (2026-11-03, the whole-`bootOk` review) `bootstrap`'s configuration conditions, from the
       -- literal, and the write budget
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl)

@@ -26,8 +26,8 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- The workload assumption covers monotone leases and authLease. A deployment
-that exercises expiry instead needs the server's expiry worker. -/
+/-- Only monotone leases require the workload assumption. Revocable leases
+use the server's expiry worker in both auth modes. -/
 theorem leaseBootCfg_of_revoke {d : Deployment} {lm km : lease.Mode} {au : Bool}
     (hd : d.WellFormed)
     (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
@@ -40,8 +40,6 @@ theorem leaseBootCfg_of_revoke {d : Deployment} {lm km : lease.Mode} {au : Bool}
     | none => exact lease.runCfg_none
     | mono => exact lease.runCfg_mono (lmOf_mono_noExpiry hexp hlm)
     | revocable => exact lease.runCfg_revocable hl ho
-  · intro hon hm
-    exact lmOf_auth_revocable hd hexp hon (hlm.trans hm)
 
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
