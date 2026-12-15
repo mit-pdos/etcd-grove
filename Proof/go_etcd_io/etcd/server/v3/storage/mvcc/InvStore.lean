@@ -6348,6 +6348,28 @@ theorem changesAre_snoc (ps : List Loc) (ilog : Log) (pend : List Change) (c : C
     · ipureintro; exact hkv
     iexact H
 
+/-- A lease deletion can leave the lock token waiting for the tracked
+image until the commit. The ordinary case is definitionally unchanged. -/
+abbrev lockDue (D : Option (IProp GF)) (L : IProp GF) : IProp GF :=
+  match D with
+  | none => L
+  | some X => iprop(X -∗ L)
+
+/-- The resource returned by the commit callback together with the
+batch lock invariant. The deferred part is spent before Unlock. -/
+abbrev lockPaid (D : Option (IProp GF)) (P : IProp GF) : IProp GF :=
+  match D with
+  | none => P
+  | some X => iprop(X ∗ P)
+
+theorem lockDue_pay (D : Option (IProp GF)) (P L : IProp GF) :
+    lockDue D L ∗ lockPaid D P ⊢ L ∗ P := by
+  cases D
+  · iintro H; iexact H
+  · simp only [lockDue, lockPaid]
+    iintro ⟨H, HX, HP⟩
+    iframe HP; iapply H $$ HX
+
 /-- The `storeTxnWrite` at `tw` of a write transaction of the store `s` at the committed log
 `ilog`, with the pending changes `pend` (the next revision's, not yet visible to readers): its
 fields (`beginRev` is `ilog`'s last revision, `changes` the key-values written), the batch
@@ -6363,7 +6385,7 @@ given back at `End`). By default the frozen transaction (`crev = -1`, `Z = crevF
 never compacted, as the packages above mvcc state it; 2026-10-13, unit 6a). (M4, track B,
 2026-11-06) The batch lock's invariant by the store's name of it (`hookP`), not the hook's facts: a
 store without a hook has none (`store.Write`'s nil arm). -/
-def storeTxnWriteIs (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
+abbrev storeTxnWriteIsDue (D : Option (IProp GF)) (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
     (crev : Int) (Z : IProp GF := iprop(True)) (ld : Bool := false) : IProp GF :=
   iprop(∃ (ti : Loc) (bt : GoInterfaceOk) (Locked : Puts → IProp GF) (chs : GoSlice)
     (ps : List Loc) (ntok : Nat) (Pw : IProp GF) (fw : val) (Dep : IProp GF),
@@ -6386,7 +6408,7 @@ def storeTxnWriteIs (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (p
     "#HbtB" ∷ storeBt γ bt ∗
     "#Hreg" ∷ storeRegd s γ ∗
     "Hrt" ∷ storeRT γ ∗
-    "Hlocked" ∷ lockedIs ld bt (bucketView γ) (storeW s γ) Pw Locked (pendPuts ilog pend) ∗
+    "Hlocked" ∷ lockDue D (lockedIs ld bt (bucketView γ) (storeW s γ) Pw Locked (pendPuts ilog pend)) ∗
     "Hw" ∷ idxWriter γ.idx ilog pend ∗
     "Hclog" ∷ ghostVar γ.clog (1 : Qp).half ilog ∗
     "Hcur" ∷ (s.[store, go!"currentRev"] ↦{DFrac.own (1 : Qp).half}
@@ -6408,12 +6430,16 @@ def storeTxnWriteIs (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (p
     "%Hcrev" ∷ ⌜-1 ≤ crev ∧ crev < ilog.length⌝ ∗
     "#HZ" ∷ □ Z)
 
+def storeTxnWriteIs (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
+    (crev : Int) (Z : IProp GF := iprop(True)) (ld : Bool := false) : IProp GF :=
+  storeTxnWriteIsDue none tw s γ trace ilog pend crev Z ld
+
 /-- The write transaction of `storeTxnWriteIs` without its `changes` slice's contents and their
 key-values (`chs ↦* ps`, `changesAre ps ilog pend`: the caller's, `storeTxnWrite.Changes`):
 the slice is `chs`, of `ps.length = pend.length` pointers, and the index writer may be sealed
 (`idxWriterB`: the watchable store seals the pending revision before it notifies). What
 `storeTxnWrite.End` needs (it reads the slice's length only). -/
-def storeTxnWriteCore (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
+abbrev storeTxnWriteCoreDue (D : Option (IProp GF)) (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
     (chs : GoSlice) (ps : List Loc) (sealed : Bool) (crev : Int)
     (Z : IProp GF := iprop(True)) (ld : Bool := false) : IProp GF :=
   iprop(∃ (ti : Loc) (bt : GoInterfaceOk) (Locked : Puts → IProp GF) (ntok : Nat)
@@ -6435,7 +6461,7 @@ def storeTxnWriteCore (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) 
     "#HbtB" ∷ storeBt γ bt ∗
     "#Hreg" ∷ storeRegd s γ ∗
     "Hrt" ∷ storeRT γ ∗
-    "Hlocked" ∷ lockedIs ld bt (bucketView γ) (storeW s γ) Pw Locked (pendPuts ilog pend) ∗
+    "Hlocked" ∷ lockDue D (lockedIs ld bt (bucketView γ) (storeW s γ) Pw Locked (pendPuts ilog pend)) ∗
     "Hw" ∷ idxWriterB γ.idx ilog pend sealed ∗
     "Hclog" ∷ ghostVar γ.clog (1 : Qp).half ilog ∗
     "Hcur" ∷ (s.[store, go!"currentRev"] ↦{DFrac.own (1 : Qp).half}
@@ -6456,6 +6482,11 @@ def storeTxnWriteCore (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) 
     "Hlrd" ∷ lease.lessorRdOf γ.leases ∗
     "%Hcrev" ∷ ⌜-1 ≤ crev ∧ crev < ilog.length⌝ ∗
     "#HZ" ∷ □ Z)
+
+def storeTxnWriteCore (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
+    (chs : GoSlice) (ps : List Loc) (sealed : Bool) (crev : Int)
+    (Z : IProp GF := iprop(True)) (ld : Bool := false) : IProp GF :=
+  storeTxnWriteCoreDue none tw s γ trace ilog pend chs ps sealed crev Z ld
 
 /-- A write transaction's revision (`writeRev`) is not negative (kept). -/
 theorem storeTxnWriteIs_writeRev (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
@@ -6491,23 +6522,30 @@ theorem storeTxnWriteIs_small' (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend
   ipureintro; exact ⟨h, HrbS⟩
 
 /-- The write transaction as its core, its `changes` and their key-values. -/
-theorem storeTxnWriteIs_split (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
+theorem storeTxnWriteIs_splitDue (D : Option (IProp GF)) (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
     (crev : Int) (Z : IProp GF := iprop(True)) (ld : Bool := false) :
-    storeTxnWriteIs (GF := GF) tw s γ trace ilog pend crev Z ld ⊢
-      ∃ (chs : GoSlice) (ps : List Loc), storeTxnWriteCore tw s γ trace ilog pend chs ps false crev Z ld ∗
+    storeTxnWriteIsDue (GF := GF) D tw s γ trace ilog pend crev Z ld ⊢
+      ∃ (chs : GoSlice) (ps : List Loc), storeTxnWriteCoreDue D tw s γ trace ilog pend chs ps false crev Z ld ∗
         chs ↦* ps ∗ changesAre ps ilog pend := by
   iintro Htw
-  iunfold storeTxnWriteIs at Htw
+  iunfold storeTxnWriteIsDue at Htw
   iNamed Htw
   ihave %Hlen := ownSlice_len _ _ _ $$ Hchs
   iexists chs, ps
   iframe Hchs Hkvs
-  iunfold storeTxnWriteCore
+  iunfold storeTxnWriteCoreDue
   iexists ti, bt, Locked, ntok, Pw, fw, Dep
   simp only [named, idxWriterB_false]
   iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
   ipureintro; exact ⟨Hbudget, ⟨Hps, Hlen.1, Hlen.2⟩, Hne, Hsh, Htrnn, Hcrev⟩
+
+theorem storeTxnWriteIs_split (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
+    (crev : Int) (Z : IProp GF := iprop(True)) (ld : Bool := false) :
+    storeTxnWriteIs (GF := GF) tw s γ trace ilog pend crev Z ld ⊢
+      ∃ (chs : GoSlice) (ps : List Loc), storeTxnWriteCore tw s γ trace ilog pend chs ps false crev Z ld ∗
+        chs ↦* ps ∗ changesAre ps ilog pend :=
+  storeTxnWriteIs_splitDue none tw s γ ilog pend crev Z ld
 
 theorem storeTxnWriteIs_join (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
     (chs : GoSlice) (ps : List Loc) (crev : Int) (Z : IProp GF := iprop(True))
@@ -6566,47 +6604,64 @@ theorem storeTxnWriteIs_leaseDel (tw s : Loc) (γ : StoreNames) (ilog : Log) (pe
 /-- **Seal** the write transaction's pending revision (not empty): the log with the revision
 committed is sealed (`idxSealed`: its history's lower bound and its well-formedness),
 persistent. -/
-theorem storeTxnWriteCore_seal (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
+theorem storeTxnWriteCore_sealDue (D : Option (IProp GF)) (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
     (chs : GoSlice) (ps : List Loc) (hne : pend ≠ []) (crev : Int)
     (Z : IProp GF := iprop(True)) (ld : Bool := false) :
-    storeTxnWriteCore (GF := GF) tw s γ trace ilog pend chs ps false crev Z ld ==∗
-      storeTxnWriteCore tw s γ trace ilog pend chs ps true crev Z ld ∗
+    storeTxnWriteCoreDue (GF := GF) D tw s γ trace ilog pend chs ps false crev Z ld ==∗
+      storeTxnWriteCoreDue D tw s γ trace ilog pend chs ps true crev Z ld ∗
         idxSealed γ.idx (ilog ++ [pend]) := by
   iintro Hc
-  iunfold storeTxnWriteCore at Hc
+  iunfold storeTxnWriteCoreDue at Hc
   iNamed Hc
   simp only [idxWriterB_false]
   imod idxWriter_seal γ.idx ilog pend hne $$ Hw with ⟨Hw, #Hlb⟩
   imodintro
   iframe Hlb
-  iunfold storeTxnWriteCore
+  iunfold storeTxnWriteCoreDue
   iexists ti, bt, Locked, ntok, Pw, fw, Dep
   simp only [named, idxWriterB_true]
   iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
   ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
 
+theorem storeTxnWriteCore_seal (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
+    (chs : GoSlice) (ps : List Loc) (hne : pend ≠ []) (crev : Int)
+    (Z : IProp GF := iprop(True)) (ld : Bool := false) :
+    storeTxnWriteCore (GF := GF) tw s γ trace ilog pend chs ps false crev Z ld ==∗
+      storeTxnWriteCore tw s γ trace ilog pend chs ps true crev Z ld ∗
+        idxSealed γ.idx (ilog ++ [pend]) :=
+  storeTxnWriteCore_sealDue none tw s γ ilog pend chs ps hne crev Z ld
+
 /-- The write transaction's facts: the writer's log is well formed, and its committed log is
 the store's view of `currentRev` (kept). -/
-theorem storeTxnWriteCore_wf (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
+theorem storeTxnWriteCore_wfDue (D : Option (IProp GF)) (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
     (chs : GoSlice) (ps : List Loc) (b : Bool) (crev : Int) (Z : IProp GF := iprop(True))
     (ld : Bool := false) :
-    storeTxnWriteCore (GF := GF) tw s γ trace ilog pend chs ps b crev Z ld ⊢
-      storeTxnWriteCore tw s γ trace ilog pend chs ps b crev Z ld ∗
+    storeTxnWriteCoreDue (GF := GF) D tw s γ trace ilog pend chs ps b crev Z ld ⊢
+      storeTxnWriteCoreDue D tw s γ trace ilog pend chs ps b crev Z ld ∗
         ⌜IdxWf ilog pend ∧ ps.length = pend.length ∧ ps.length = sint.nat chs.len ∧
           0 ≤ sint.Z chs.len ∧ ilog ≠ []⌝ := by
   iintro Hc
-  iunfold storeTxnWriteCore at Hc
+  iunfold storeTxnWriteCoreDue at Hc
   iNamed Hc
   ihave %Hwf := idxWriterB_wf γ.idx ilog pend b $$ Hw
   isplitl
-  · iunfold storeTxnWriteCore
+  · iunfold storeTxnWriteCoreDue
     iexists ti, bt, Locked, ntok, Pw, fw, Dep
     simp only [named]
     iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
     iframe #
     ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
   ipureintro; exact ⟨Hwf, Hps.1, Hps.2.1, Hps.2.2, Hne⟩
+
+theorem storeTxnWriteCore_wf (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend : List Change)
+    (chs : GoSlice) (ps : List Loc) (b : Bool) (crev : Int) (Z : IProp GF := iprop(True))
+    (ld : Bool := false) :
+    storeTxnWriteCore (GF := GF) tw s γ trace ilog pend chs ps b crev Z ld ⊢
+      storeTxnWriteCore tw s γ trace ilog pend chs ps b crev Z ld ∗
+        ⌜IdxWf ilog pend ∧ ps.length = pend.length ∧ ps.length = sint.nat chs.len ∧
+          0 ≤ sint.Z chs.len ∧ ilog ≠ []⌝ :=
+  storeTxnWriteCore_wfDue none tw s γ ilog pend chs ps b crev Z ld
 
 /-- The write transaction `store.Write` returns, as the caller sees it: the `metricsTxnWrite`
 wrapper at `mw` (its counters `puts`, `deletes`, `putSize`) around the `storeTxnWrite`. -/

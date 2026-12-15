@@ -3,6 +3,8 @@ Proof of the spec of the same name. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.EndDue
+
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.CmpSteps
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.storeTxnWrite__End
 
@@ -24,10 +26,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF) (hG := hG) := by
+theorem mvcc.storeTxnWrite.End.wp_proofDue (D : Option (IProp GF)) : mvcc.storeTxnWrite.End.specDue (GF := GF) (hG := hG) D := by
   intro trace tw s γ ilog pend chs ps sealed P crev Z ld Y G R Zu
   wp_start as ⟨Htw, #HhookC, HPu, #HokN, Hq, HG, #HFG, Hcb⟩
-  iunfold mvcc.storeTxnWriteCoreY at Htw
+  iunfold mvcc.storeTxnWriteCoreYDue at Htw
   iNamed Htw
   icases Hcres with ⟨Hcres, Hloan, Hrtk⟩
   obtain ⟨Hps, Hlen⟩ := Hps
@@ -40,11 +42,6 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
   · ihave %h1 := mvcc.idxSealed_small γ.idx ilog $$ [Hcert]
     · iapply mvcc.idxCert_sealed; iexact Hcert
     ipureintro; omega
-  -- the lock token, the batch transaction's or the one the lessor's delete left: its `Unlock`s
-  icases mvcc.lockedIs_unlock ld bt _ _ _ _ _ _ _ _ _ _ _ _ _ (mvcc.pendPuts ilog pend)
-    $$ [$Hbt $Hlocked] with ⟨%U, Hlocked, #Hul⟩
-  iunfold mvcc.unlockAt at Hul
-  icases Hul with ⟨#HUnlock0, #HUnlock⟩
   have hsplit := dfrac_own_half_half (1 : Qp)
   have hpend : pend = [] ↔ chs.len = 0 := by
     obtain ⟨h1, h2⟩ := Hlen
@@ -97,10 +94,15 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
       iframe #
       ipureintro; exact ⟨Hne, Hsh⟩
     ihave HW := mvcc.storeW_put s γ $$ [$Hreg $HW]
-    rw [mvcc.pendPuts_nil]
     -- ((O5)) the caller's update, after its step: the batch lock's invariant
-    imod HPu $$ HR with ⟨HP, HZu⟩
+    imod HPu $$ HR with ⟨Hpaid, HZu⟩
+    icases mvcc.lockDue_pay D P _ $$ [$Hlocked $Hpaid] with ⟨Hlocked, HP⟩
     ihave HP := HPPw $$ HP
+    icases mvcc.lockedIs_unlock ld bt _ _ _ _ _ _ _ _ _ _ _ _ _ (mvcc.pendPuts ilog [])
+      $$ [$Hbt $Hlocked] with ⟨%U, Hlocked, #Hul⟩
+    iunfold mvcc.unlockAt at Hul
+    icases Hul with ⟨#HUnlock0, -⟩
+    rw [mvcc.pendPuts_nil]
     wp_apply HUnlock0 $$ [$Hlocked $HW $HP]
     · ipureintro; rfl
     (try wp_auto)
@@ -223,16 +225,21 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
         (mvcc.slotF_excl_of γ G) (ilog ++ [pend]) _ o $$ Hlc2 HwiS [HG] Hpin HL HwvW
       with ⟨Hwk, Hwr, ⟨HG, -⟩, HwvW, Hpin⟩
     · iframe HG HFG
-    ihave #HUnlock' := HUnlock $$ %m
-      %(iprop(mvcc.bucketViewL γ (1 : Qp).half (ilog ++ [pend])))
     ihave #Hc3 := Hcert'
     iunfold mvcc.idxCert at Hc3
     icases Hc3 with ⟨-, %Hlwf', -⟩
     have hb' : mvcc.LogB (ilog ++ [pend]) := ⟨Hlwf'.2.1, Hlwf'.2.2⟩
     ihave HtrC := mvcc.cmpTrack_append γ ilog pend hb' Hne m ⟨fin, sched⟩ $$ HtrC
     -- ((O5)) the caller's update, after the bump: the batch lock's invariant
-    imod HPu $$ HR with ⟨HP, HZu⟩
+    imod HPu $$ HR with ⟨Hpaid, HZu⟩
+    icases mvcc.lockDue_pay D P _ $$ [$Hlocked $Hpaid] with ⟨Hlocked, HP⟩
     ihave HP := HPPw $$ HP
+    icases mvcc.lockedIs_unlock ld bt _ _ _ _ _ _ _ _ _ _ _ _ _ (mvcc.pendPuts ilog pend)
+      $$ [$Hbt $Hlocked] with ⟨%U, Hlocked, #Hul⟩
+    iunfold mvcc.unlockAt at Hul
+    icases Hul with ⟨-, #HUnlock⟩
+    ihave #HUnlock' := HUnlock $$ %m
+      %(iprop(mvcc.bucketViewL γ (1 : Qp).half (ilog ++ [pend])))
     wp_apply HUnlock' $$ [$Hlocked $Hview $HP Hwk HwvW Hmeta Hfin Hmk HtrC] as Hbucket
     · iintro Hv
       icases (mvcc.bucketView_halves γ 1 _).1 $$ Hv with ⟨Hv1, Hv2⟩
@@ -307,6 +314,9 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
       rw [ite_eq_right hne']
       try rw [ite_eq_right hne']
       iframe Hcert' Hq HG HZu
+
+theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF) (hG := hG) :=
+  mvcc.storeTxnWrite.End.wp_proofDue none
 end proof
 
 end EtcdGrove

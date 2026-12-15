@@ -3,6 +3,8 @@ Proof of the spec of the same name. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.EndDue
+
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.metricsTxnWrite__End
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.storeTxnRead__End
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.storeTxnWrite__End
@@ -25,10 +27,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-theorem mvcc.metricsTxnWrite.End.wp_proof
+theorem mvcc.metricsTxnWrite.End.wp_proofDue (D : Option (IProp GF))
     (hEnd : mvcc.storeTxnRead.End.spec (GF := GF) (hG := hG))
-    (hEndW : mvcc.storeTxnWrite.End.spec (GF := GF) (hG := hG)) :
-    mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG) := by
+    (hEndW : mvcc.storeTxnWrite.End.specDue (GF := GF) (hG := hG) D) :
+    mvcc.metricsTxnWrite.End.specDue (GF := GF) (hG := hG) D := by
   intro trace mw s γ kind crev Z Y G R Tr Zu
   wp_start as ⟨Htx, Hpre, Hx⟩
   ihave Hmi : (mvccInit : IProp GF) $$ []
@@ -44,7 +46,7 @@ theorem mvcc.metricsTxnWrite.End.wp_proof
   icases HgS with ⟨-, -, #HgA⟩
   cases kind with
   | read log rev =>
-    simp only [mvcc.isTxnEndY, mvcc.txnEndPostH, mvcc.txnEndXPost]
+    simp only [mvcc.isTxnEndYDue, mvcc.txnEndPostH, mvcc.txnEndXPost]
     iunfold mvcc.isTxnReadT at Htx
     iNamed Htx
     wp_apply wp_with_defer as %defer defer
@@ -77,11 +79,11 @@ theorem mvcc.metricsTxnWrite.End.wp_proof
       iframe Hrd HZ Htrc
       (try itrivial)
   | write ilog pend puts deletes putSize =>
-    simp only [mvcc.isTxnEndY, mvcc.txnEndPostH, mvcc.txnEndPreH, mvcc.txnEndX, mvcc.txnEndXPost]
+    simp only [mvcc.isTxnEndYDue, mvcc.txnEndPostH, mvcc.txnEndPreHDue, mvcc.txnEndX, mvcc.txnEndXPost]
     icases Hpre with ⟨%P, #Hhook, HP, #Hok, Hq⟩
     icases Hx with ⟨HG, #HFG, Hcb⟩
     icases Htx with ⟨%chs, %ps, %sealed, %ld, Htx⟩
-    iunfold mvcc.isTxnWriteCoreY at Htx
+    iunfold mvcc.isTxnWriteCoreYDue at Htx
     iNamed Htx
     wp_apply wp_with_defer as %defer defer
     (try wp_auto)
@@ -104,6 +106,12 @@ theorem mvcc.metricsTxnWrite.End.wp_proof
       (try wp_auto)
       iapply HΦ
       iframe Hrd HZ Hcert Htrc HqP HG HZu
+
+theorem mvcc.metricsTxnWrite.End.wp_proof
+    (hEnd : mvcc.storeTxnRead.End.spec (GF := GF) (hG := hG))
+    (hEndW : mvcc.storeTxnWrite.End.spec (GF := GF) (hG := hG)) :
+    mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG) :=
+  mvcc.metricsTxnWrite.End.wp_proofDue none hEnd hEndW
 
 theorem mvcc.metricsTxnWrite.End.wp_proofBare
     (hEnd : mvcc.storeTxnRead.End.specBare (GF := GF) (hG := hG)) :

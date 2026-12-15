@@ -8,7 +8,7 @@ write transaction (`mvccTxnI`'s write arm) holds the inner store's transaction, 
 `storeTxnWriteIs_leaseDel` gives that delete (the right `storeRb`: the lease bucket's part of the
 tracked buckets and `leaseParams`, which the backend share records, `mvccBackend`), leaving a
 transaction whose lock token only `Unlock` takes (`ld = true`). Its `End` is `Txn.End.contract`'s
-at the transaction's type, at `ld = true` (`txnW_end`: `EndApi`'s and `WatchTxnApi`'s write arms
+at the transaction's type, at `ld = true` (`txnW_endDue`: `EndApi`'s and `WatchTxnApi`'s write arms
 with `ld` general).
 -/
 module
@@ -17,6 +17,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackend
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.EndDue
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.EndApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.WatchTxnApi
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.TrackedLemmas
@@ -45,21 +46,21 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc
 
 /-- `isTxnWriteT_endY` at any lock token `ld`. -/
-theorem isTxnWriteT_endY_ld (mw s : Loc) (γ : StoreNames) (p p' : PhysNames) (trace : Loc)
+theorem isTxnWriteT_endY_ldDue (D : Option (IProp GF)) (mw s : Loc) (γ : StoreNames) (p p' : PhysNames) (trace : Loc)
     (ilog : Log) (pend : List Change) (puts deletes putSize : w64) (crev : Int) (Z Tr : IProp GF)
     (ld : Bool) (σ : MvccState) (dq : DFrac) (o' : StoreObjs) (hl : σ.log = ilog)
     (hc : σ.crev = crev) :
-    isTxnWriteT (GF := GF) mw s (γ.withPhys p) trace ilog pend puts deletes putSize crev Z ld Tr ∗
+    isTxnWriteTDue (GF := GF) D mw s (γ.withPhys p) trace ilog pend puts deletes putSize crev Z ld Tr ∗
       curAt (γ.withPhys p') dq o' ⊢
-      isTxnEndY mw s (γ.withPhys p) trace (.write ilog pend puts deletes putSize) crev Z
+      isTxnEndYDue D mw s (γ.withPhys p) trace (.write ilog pend puts deletes putSize) crev Z
         (Yat (γ.withPhys p) σ) Tr ∗ curAt (γ.withPhys p') dq o' ∗ ⌜p = p'⌝ := by
   subst hl hc
   iintro ⟨H, Hc⟩
-  iunfold isTxnWriteT at H
+  iunfold isTxnWriteTDue at H
   iNamed H
-  icases storeTxnWriteIs_split tw s (γ.withPhys p) σ.log pend σ.crev Z ld $$ Htw
+  icases storeTxnWriteIs_splitDue D tw s (γ.withPhys p) σ.log pend σ.crev Z ld $$ Htw
     with ⟨%chs, %ps, Hcore, -, -⟩
-  iunfold storeTxnWriteCore at Hcore
+  iunfold storeTxnWriteCoreDue at Hcore
   iNamed Hcore
   icases muHeld_cur s (γ.withPhys p) σ.crev ti $$ Hmu with ⟨%o, %Ho, Hpin, Hmub⟩
   ihave %Hv := curAt_agree (γ.withPhys p) (γ.withPhys p') rfl _ _ o o' $$ [Hpin Hc]
@@ -72,12 +73,12 @@ theorem isTxnWriteT_endY_ld (mw s : Loc) (γ : StoreNames) (p p' : PhysNames) (t
   subst Hcy
   iframe Hc
   isplitl
-  · simp only [isTxnEndY]
+  · simp only [isTxnEndYDue]
     iexists chs, ps, false, ld
-    iunfold isTxnWriteCoreY
+    iunfold isTxnWriteCoreYDue
     iexists tw, ranges
     iframe Hmw Htrc
-    iunfold storeTxnWriteCoreY
+    iunfold storeTxnWriteCoreYDue
     iexists ti, bt, Locked, ntok, Pw, fw, Dep
     simp only [named]
     iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv Htko Hmu HrevMu Hti Hrt Hcres Hlrd
@@ -89,17 +90,17 @@ theorem isTxnWriteT_endY_ld (mw s : Loc) (γ : StoreNames) (p p' : PhysNames) (t
 
 /-- **The write transaction's `End`, at any lock token `ld`** (`Txn.End.contract`'s write arm, over
 the transaction's contents: `mvccTxnI`'s write arm with `ld` in place of `false`). -/
-private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG))
-    (hEndW : mvcc.watchableStoreTxnWrite.End.spec (GF := GF) (hG := hG))
+private theorem txnW_endDue (D : Option (IProp GF)) (hEndM : mvcc.metricsTxnWrite.End.specDue (GF := GF) (hG := hG) D)
+    (hEndW : mvcc.watchableStoreTxnWrite.End.specDue (GF := GF) (hG := hG) D)
     (ty : go.GoType) (v : val) (γ : StoreNames) (trace : Loc) (σ₀ : MvccState) (pend : List Change)
     (mw s : Loc) (p : PhysNames) (puts deletes putSize : w64) (ld : Bool) :
     ⌜σ₀.pending = none ∧ ChPutsLe etcdKeyMax pend⌝ ∗
-      isTxnWriteT mw s (γ.withPhys p) trace σ₀.log pend puts deletes putSize σ₀.crev iprop(True) ld
+      isTxnWriteTDue D mw s (γ.withPhys p) trace σ₀.log pend puts deletes putSize σ₀.crev iprop(True) ld
         iprop(True) ∗
       tokBack s (γ.withPhys p) ∗ certFree (γ.withPhys p) ∗
       wrWrap (interface.mkOk ty v) (γ.withPhys p) s mw σ₀.log ⊢
     ∀ (q : Qp) (B : MvccStorage) (P Q Z : IProp GF) (Φ : val → IProp GF),
-      pkgInit ∗ mvccBackend γ q B P ∗ (Q -∗ |={⊤}=> P ∗ Z) ∗
+      pkgInit ∗ mvccBackend γ q B P ∗ (Q -∗ |={⊤}=> lockPaid D P ∗ Z) ∗
           AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
             <{ ⌜σ = σ₀⌝ ∗ mvccState γ (σ.notify pend) ∗ ⧖ (logCh (σ.log ++ [pend])), COMM
                 AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
@@ -116,7 +117,7 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
   · -- a store without watchers: `*metricsTxnWrite`
     rw [interface_mkOk_inj] at Hk
     obtain ⟨rfl, rfl⟩ := Hk
-    icases isTxnWriteT_endY_ld mw s γ p p' trace σ₀.log pend puts deletes putSize σ₀.crev iprop(True)
+    icases isTxnWriteT_endY_ldDue D mw s γ p p' trace σ₀.log pend puts deletes putSize σ₀.crev iprop(True)
         iprop(True) ld σ₀ _ o' rfl rfl $$ [$Htx $Hcur'] with ⟨Hte, Hcur', %hpp⟩
     subst hpp
     have hwq' : (γ.withPhys p).watchQ = false := by simpa using Hwq
@@ -133,7 +134,7 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
         $$ [Hte HP HF Hcb] [HΦ Hback Hcur']
     · iframe Hpkg Hte
       isplitl [HP]
-      · simp only [txnEndPreH]
+      · simp only [txnEndPreHDue]
         iexists P
         iframe Hhp HP Hok
         rw [logQPre_plain _ _ _ hwq']
@@ -160,10 +161,12 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
   · -- a watchable store's: `*watchableStoreTxnWrite`
     rw [interface_mkOk_inj] at Hk
     obtain ⟨rfl, rfl⟩ := Hk
-    icases isTxnWriteT_names mw s γ p p' trace σ₀.log pend puts deletes putSize σ₀.crev iprop(True)
-        ld iprop(True) _ o' $$ [$Htx $Hcur'] with ⟨Htx, Hcur', %hpp⟩
+    ihave %hpp : ⌜p = p'⌝ $$ [Htx Hcur']
+    · icases isTxnWriteT_endY_ldDue D mw s γ p p' trace σ₀.log pend puts deletes putSize σ₀.crev
+          iprop(True) iprop(True) ld σ₀ _ o' rfl rfl $$ [$Htx $Hcur'] with ⟨-, -, %he⟩
+      ipureintro; exact he
     subst hpp
-    ihave Htx : isTxnWriteT mw s γw.st trace σ₀.log pend puts deletes putSize σ₀.crev iprop(True)
+    ihave Htx : isTxnWriteTDue D mw s γw.st trace σ₀.log pend puts deletes putSize σ₀.crev iprop(True)
         ld iprop(True) $$ [Htx]
     · rw [hγw]; iexact Htx
     ihave #Hwq : ⌜γw.st.watchQ = true⌝ $$ [Hwrap]
@@ -173,8 +176,14 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
       iNamed Hws
       ipureintro; exact Hwq
     icases Hwq with %Hwq
-    ihave Htw := wsWrap_join tw sw s γw mw trace σ₀.log pend puts deletes putSize σ₀.crev ld
-      iprop(True) $$ [$Hwrap $Htx]
+    ihave Htw : isWatchTxnWriteTDue D tw sw s γw trace σ₀.log pend puts deletes putSize σ₀.crev ld
+        iprop(True) $$ [Hwrap Htx]
+    · iunfold wsWrap at Hwrap
+      icases Hwrap with ⟨#Htw, #Hws, #Hcert⟩
+      iunfold isWatchTxnWriteTDue
+      iexists mw
+      simp only [named]
+      iframe Htw Hws Htx Hcert
     iunfold mvccState at Hau
     have hcb := wsEndCbY_of_au (GF := GF) γw σ₀ pend Q Hwq Hpn Hpl
     have ha : γw.st.api = γ.api := by rw [hγw]; rfl
@@ -206,6 +215,16 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
     iexists p, o', d
     iframe Hcur' Hbk Hrg Hhp Hwts
     ipureintro; exact ⟨Hd, Hlp⟩
+
+theorem isTxnWriteT_endY_ld (mw s : Loc) (γ : StoreNames) (p p' : PhysNames) (trace : Loc)
+    (ilog : Log) (pend : List Change) (puts deletes putSize : w64) (crev : Int) (Z Tr : IProp GF)
+    (ld : Bool) (σ : MvccState) (dq : DFrac) (o' : StoreObjs) (hl : σ.log = ilog)
+    (hc : σ.crev = crev) :
+    isTxnWriteT (GF := GF) mw s (γ.withPhys p) trace ilog pend puts deletes putSize crev Z ld Tr ∗
+      curAt (γ.withPhys p') dq o' ⊢
+      isTxnEndY mw s (γ.withPhys p) trace (.write ilog pend puts deletes putSize) crev Z
+        (Yat (γ.withPhys p) σ) Tr ∗ curAt (γ.withPhys p') dq o' ∗ ⌜p = p'⌝ :=
+  isTxnWriteT_endY_ldDue none mw s γ p p' trace ilog pend puts deletes putSize crev Z Tr ld σ dq o' hl hc
 
 /-- `S`'s part of the tracked buckets: the lease bucket's and the rest's. -/
 private theorem rbPart_lease_split (γB : backend.BNames) (S : GoString → Prop) (hS : S leaseName)
@@ -285,14 +304,108 @@ theorem mvccTxn_leaseDelete.law_holds (hEndM : mvcc.metricsTxnWrite.End.spec (GF
   · iapply (rbPart_lease_split d.γB S hS _).2; iframe HrbL' HrbR'
   -- `End`'s triple: the transaction at `ld = true`
   iintro %Q %Z
-  iapply (txnW_end hEndM hEndW twI.ty twI.v γ trace σ pend mw s p puts deletes putSize true) $$
+  iapply (txnW_endDue none hEndM hEndW twI.ty twI.v γ trace σ pend mw s p puts deletes putSize true) $$
     [Hmw Htw' Htrc Hback Hwrap] %q %(etcdStorage d) %Pk %Q %Z
   iframe Hback Hfree Hwrap
   isplitr
   · ipureintro; exact ⟨Hk0.1, Hk0.2.2⟩
-  iunfold isTxnWriteT
+  iunfold isTxnWriteTDue
   iexists tw, ranges
-  iframe Hmw Htw' Htrc
+  simp only [named]
+  iframe Hmw Htrc
+  iunfold storeTxnWriteIs at Htw'
+  iexact Htw'
+
+
+section physical
+
+variable [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+  [go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
+
+/-- The physical transaction token to supply once the lease image has been
+restored. The same puts are used before deletion and at the final unlock. -/
+def leaseUnlock (d : KBReal) (t : Loc) (P : IProp GF) (l : Puts) : IProp GF :=
+  iprop(∃ U : IProp GF, U ∗
+    unlockAt ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #t⟩
+      (bkView d.γB) (lateW d.gx) P U l)
+
+/-- An open batch session attached to the write transaction. The transaction
+itself is ready to end when the batch token is supplied. -/
+@[no_expose] def leaseSession (γ : MvccName) (tw : GoInterfaceOk) (trace : Loc) (σ : MvccState)
+    (pend : List Change) (d : KBReal) (t : Loc) (P : IProp GF) (Pr : backend.Data → IProp GF) : IProp GF :=
+  iprop(∃ (mw s : Loc) (p : PhysNames) (puts deletes putSize : w64),
+    bkLocked d.γB d.P d.be (pendPuts σ.log pend) Pr ∗
+    ⌜σ.pending = none ∧ ChPutsLe etcdKeyMax pend⌝ ∗
+    isTxnWriteTDue (some (leaseUnlock d t P (pendPuts σ.log pend))) mw s ((γ : StoreNames).withPhys p)
+      trace σ.log pend puts deletes putSize σ.crev iprop(True) true iprop(True) ∗
+    tokBack s ((γ : StoreNames).withPhys p) ∗ certFree ((γ : StoreNames).withPhys p) ∗
+    wrWrap (GoInterface.ok tw) ((γ : StoreNames).withPhys p) s mw σ.log)
+
+/-- The physical lease deletion and its one-shot End. Only the caller's
+commit result can spend the old image. The updated image returns to the
+batch along with its invariant. No unrestricted lease update is required. -/
+abbrev leaseSession_delete.law : Prop :=
+  ∀ (γ : MvccName) (tw : GoInterfaceOk) (trace : Loc) (σ : MvccState) (pend : List Change)
+    (q : Qp) (d : KBReal) (t : Loc) (P : IProp GF) (Pr : backend.Data → IProp GF)
+    (b : GoInterface) (key : GoSlice) (k : GoString) (dq : DFrac) (r : backend.Data) (Φ : val → IProp GF)
+    (hP : bridgeParams d.P) (hlp : leaseParams d.P),
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+    backend.isBackend d.γB d.P (lateW d.gx) P d.be Pr ∗ backend.bF go!"batchTx" d.be ↦□ t ∗
+    leaseSession γ tw trace σ pend d t P Pr ∗ mvccBackend γ q (etcdStorage d) P ∗
+    globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ b ∗ key ↦*{dq} k ∗
+    backend.rbPart d.γB (· = leaseName) r ∗
+    ▷ (mvccBackend γ q (etcdStorage d) P -∗ key ↦*{dq} k -∗
+      backend.rbPart d.γB (· = leaseName) (rbDel r leaseName k) -∗
+      (∀ (Q Z : IProp GF) (Ψ : val → IProp GF),
+        pkgInit ∗ mvccBackend γ q (etcdStorage d) P ∗
+          (Q -∗ ∀ v, Pr v ={⊤}=∗ P ∗ Z ∗ Pr (rbDel v leaseName k)) ∗
+          AU <{ ∃∃ (σ1 : MvccState), mvccState γ σ1 }> @ ⊤ \ ↑mvccN, ∅
+            <{ ⌜σ1 = σ⌝ ∗ mvccState γ (σ1.notify pend) ∗ ⧖ (logCh (σ1.log ++ [pend])), COMM
+              AU <{ ∃∃ (σ2 : MvccState), mvccState γ σ2 }> @ ⊤ \ ↑mvccN, ∅
+                <{ ⌜σ2 = σ.notify pend⌝ ∗ mvccState γ σ2.commitPending, COMM Q }> }> -∗
+        ▷ (mvccReaders γ 1 ∗ mvccBackend γ q (etcdStorage d) P ∗ Z -∗ Ψ #()) -∗
+        WP (App (Val #(methods tw.ty go!"End" tw.v)) (Val #())) {{ Ψ }}) -∗ Φ #()) ⊢
+    WP (App (App (Val #(methods (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"UnsafeDelete" #t))
+      (Val #b)) (Val #key)) {{ Φ }}
+
+theorem leaseSession_delete.law_holds
+    (hEndM : ∀ D, mvcc.metricsTxnWrite.End.specDue (GF := GF) (hG := hG) D)
+    (hEndW : ∀ D, mvcc.watchableStoreTxnWrite.End.specDue (GF := GF) (hG := hG) D)
+    (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
+    leaseSession_delete.law (GF := GF) := by
+  intro γ tw trace σ pend q d t P Pr b key k dq r Φ hP hlp
+  iintro ⟨#Hpkg, #Hsch, #Hbe, #Ht, Hses, HB, #HL, Hkey, Hrb, HΦ⟩
+  iunfold leaseSession at Hses
+  icases Hses with ⟨%mw, %s, %p, %puts, %deletes, %putSize, Hlocked, Hrest⟩
+  ihave #Hdel := bt_leaseDelOpen hDel hUL hID hName hSafe hP d.γB (lateW d.gx) P d.be t Pr
+    $$ [$Hpkg $Hsch $Hbe $Ht]
+  iapply Hdel $$ %(pendPuts σ.log pend) %b %key %k %dq %r %Φ [$HL $Hlocked $Hkey $Hrb]
+  · ipureintro; exact hlp
+  inext
+  iintro ⟨⟨%v, %U, -, Hpr, Hback, #Hul⟩, Hkey, Hrb, -⟩
+  iapply HΦ $$ HB Hkey Hrb
+  iintro %Q %Z %Ψ ⟨#Hmv, HB, Hclose, Hau⟩ HΨ
+  let D := some (leaseUnlock (GF := GF) d t P (pendPuts σ.log pend))
+  iapply (txnW_endDue D (hEndM D) (hEndW D) tw.ty tw.v γ trace σ pend mw s p puts deletes putSize true)
+    $$ Hrest %q %(etcdStorage d) %P %Q %Z %Ψ [$Hmv $HB $Hau Hclose Hpr Hback] HΨ
+  iintro HQ
+  imod Hclose $$ HQ %v Hpr with ⟨HP, HZ, Hpr⟩
+  imodintro
+  simp only [D, lockPaid]
+  iframe HP HZ
+  iunfold leaseUnlock
+  iexists U
+  iframe Hul
+  iapply Hback
+  imodintro; iexact Hpr
+
+end physical
 
 end proof
 

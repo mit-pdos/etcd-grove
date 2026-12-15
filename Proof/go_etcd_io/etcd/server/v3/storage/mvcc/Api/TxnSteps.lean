@@ -50,7 +50,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- `storeTxnWriteCore` with the writer's slot `Y`. -/
-def storeTxnWriteCoreY (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
+abbrev storeTxnWriteCoreYDue (D : Option (IProp GF)) (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
     (chs : GoSlice) (ps : List Loc) (sealed : Bool) (crev : Int) (Z : IProp GF) (ld : Bool)
     (Y : IProp GF) : IProp GF :=
   iprop(∃ (ti : Loc) (bt : GoInterfaceOk) (Locked : Puts → IProp GF) (ntok : Nat)
@@ -72,7 +72,7 @@ def storeTxnWriteCoreY (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
     "#HbtB" ∷ storeBt γ bt ∗
     "#Hreg" ∷ storeRegd s γ ∗
     "Hrt" ∷ storeRT γ ∗
-    "Hlocked" ∷ lockedIs ld bt (bucketView γ) (storeW s γ) Pw Locked (pendPuts ilog pend) ∗
+    "Hlocked" ∷ lockDue D (lockedIs ld bt (bucketView γ) (storeW s γ) Pw Locked (pendPuts ilog pend)) ∗
     "Hw" ∷ idxWriterB γ.idx ilog pend sealed ∗
     "Hclog" ∷ ghostVar γ.clog (1 : Qp).half ilog ∗
     "Hcur" ∷ (s.[store, go!"currentRev"] ↦{DFrac.own (1 : Qp).half}
@@ -94,7 +94,18 @@ def storeTxnWriteCoreY (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
     "%Hcrev" ∷ ⌜-1 ≤ crev ∧ crev < ilog.length⌝ ∗
     "#HZ" ∷ □ Z)
 
+def storeTxnWriteCoreY (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
+    (chs : GoSlice) (ps : List Loc) (sealed : Bool) (crev : Int) (Z : IProp GF) (ld : Bool)
+    (Y : IProp GF) : IProp GF :=
+  storeTxnWriteCoreYDue none tw s γ trace ilog pend chs ps sealed crev Z ld Y
+
 /-- The core is the one at the writer's slot. -/
+theorem storeTxnWriteCore_YDue (D : Option (IProp GF)) (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
+    (pend : List Change) (chs : GoSlice) (ps : List Loc) (sealed : Bool) (crev : Int)
+    (Z : IProp GF) (ld : Bool) :
+    storeTxnWriteCoreDue (GF := GF) D tw s γ trace ilog pend chs ps sealed crev Z ld =
+      storeTxnWriteCoreYDue D tw s γ trace ilog pend chs ps sealed crev Z ld (slotY γ ilog) := rfl
+
 theorem storeTxnWriteCore_Y (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
     (pend : List Change) (chs : GoSlice) (ps : List Loc) (sealed : Bool) (crev : Int)
     (Z : IProp GF) (ld : Bool) :
@@ -102,6 +113,17 @@ theorem storeTxnWriteCore_Y (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog :
       storeTxnWriteCoreY tw s γ trace ilog pend chs ps sealed crev Z ld (slotY γ ilog) := rfl
 
 /-- `isTxnWriteCore` with the writer's slot `Y`. -/
+abbrev isTxnWriteCoreYDue (D : Option (IProp GF)) (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
+    (puts deletes putSize : w64) (chs : GoSlice) (ps : List Loc) (sealed : Bool)
+    (crev : Int) (Z : IProp GF) (ld : Bool) (Y : IProp GF)
+    (Tr : IProp GF := iprop(∃ te : Bool, traceutil.ownTrace trace te)) : IProp GF :=
+  iprop(∃ (tw : Loc) (ranges : w64),
+    "Hmw" ∷ mw ↦ ({
+        TxnWrite' := interface.mkOk (go.GoType.PointerType storeTxnWrite.ty) #tw,
+        ranges' := ranges, puts' := puts, deletes' := deletes, putSize' := putSize } : metricsTxnWrite) ∗
+    "Htw" ∷ storeTxnWriteCoreYDue D tw s γ trace ilog pend chs ps sealed crev Z ld Y ∗
+    "Htrc" ∷ Tr)
+
 def isTxnWriteCoreY (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
     (puts deletes putSize : w64) (chs : GoSlice) (ps : List Loc) (sealed : Bool)
     (crev : Int) (Z : IProp GF) (ld : Bool) (Y : IProp GF)
@@ -214,6 +236,16 @@ theorem isTxnRead_ofT (mw s : Loc) (γ : StoreNames) (trace : Loc) (log : Log) (
   iexists te; iexact Ht
 
 /-- **`isTxnWrite` with its trace part `Tr`** (as `isTxnReadT`). -/
+abbrev isTxnWriteTDue (D : Option (IProp GF)) (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
+    (puts deletes putSize : w64) (crev : Int) (Z : IProp GF) (ld : Bool) (Tr : IProp GF) :
+    IProp GF :=
+  iprop(∃ (tw : Loc) (ranges : w64),
+    "Hmw" ∷ mw ↦ ({
+        TxnWrite' := interface.mkOk (go.GoType.PointerType storeTxnWrite.ty) #tw,
+        ranges' := ranges, puts' := puts, deletes' := deletes, putSize' := putSize } : metricsTxnWrite) ∗
+    "Htw" ∷ storeTxnWriteIsDue D tw s γ trace ilog pend crev Z ld ∗
+    "Htrc" ∷ Tr)
+
 def isTxnWriteT (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
     (puts deletes putSize : w64) (crev : Int) (Z : IProp GF) (ld : Bool) (Tr : IProp GF) :
     IProp GF :=
@@ -308,6 +340,15 @@ theorem isTxnWriteCoreY_tr (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : 
   iframe
 
 /-- `isTxnEnd` with a write transaction's slot `Y`. -/
+abbrev isTxnEndYDue (D : Option (IProp GF)) (mw s : Loc) (γ : StoreNames) (trace : Loc) (kind : TxnKind) (crev : Int)
+    (Z : IProp GF) (Y : IProp GF)
+    (Tr : IProp GF := iprop(∃ te : Bool, traceutil.ownTrace trace te)) : IProp GF :=
+  match kind with
+  | .read log rev => isTxnReadT mw s γ trace log rev crev Z Tr
+  | .write ilog pend puts deletes putSize =>
+    iprop(∃ (chs : GoSlice) (ps : List Loc) (sealed ld : Bool),
+      isTxnWriteCoreYDue D mw s γ trace ilog pend puts deletes putSize chs ps sealed crev Z ld Y Tr)
+
 def isTxnEndY (mw s : Loc) (γ : StoreNames) (trace : Loc) (kind : TxnKind) (crev : Int)
     (Z : IProp GF) (Y : IProp GF)
     (Tr : IProp GF := iprop(∃ te : Bool, traceutil.ownTrace trace te)) : IProp GF :=
@@ -412,6 +453,13 @@ theorem txnEndX_read (γ : StoreNames) (log : Log) (rev : w64) (crev : Int) (Y G
 hook `hookIs`; the API's `End` has the backend's `hookP`, not the writer's fragment). ((O5), 2026-12-05) The invariant
 from the caller's update `|={⊤}=> P ∗ Zu`. ((S), 2026-12-08) The update takes the commit step's result `R`
 (`R -∗ |={⊤}=> P ∗ Zu`): it runs after the step, as in Go. -/
+abbrev txnEndPreHDue (D : Option (IProp GF)) (γ : StoreNames) (kind : TxnKind) (R : IProp GF := iprop(True))
+    (Zu : IProp GF := iprop(True)) : IProp GF :=
+  match kind with
+  | .read _ _ => iprop(True)
+  | .write ilog pend _ _ _ => iprop(∃ P : IProp GF, hookP γ P ∗ (R -∗ |={⊤}=> lockPaid D P ∗ Zu) ∗
+      certOkNext γ ilog pend ∗ logQPre γ ilog pend)
+
 def txnEndPreH (γ : StoreNames) (kind : TxnKind) (R : IProp GF := iprop(True))
     (Zu : IProp GF := iprop(True)) : IProp GF :=
   match kind with
