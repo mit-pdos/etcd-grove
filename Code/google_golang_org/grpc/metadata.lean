@@ -95,6 +95,64 @@ noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.any))) (Pair (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.google_golang_org.grpc.internal.FromOutgoingContextRaw))) (Val #())) (Var "$r0"))))))
   (Val #())))
 
+/-- New creates an MD from a given key-value map.
+
+    Only the following ASCII characters are allowed in keys:
+      - digits: 0-9
+      - uppercase letters: A-Z (normalized to lower)
+      - lowercase letters: a-z
+      - special characters: -_.
+
+    Uppercase letters are automatically converted to lowercase.
+
+    Keys beginning with "grpc-" are reserved for grpc-internal use only and may
+    result in errors if set in metadata.
+
+    go: metadata.go:60:6 -/
+noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc MD.ty))) (App (Val (GoInstruction (GoZeroVal MD.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string go.string)))) (Var "m"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [MD.ty]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (Var "m"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.MapType go.string go.string)]))) (Val #())) (Var "$a0"))))
+  (Let "md" (App (Val (GoInstruction (GoAlloc MD.ty))) (App (Val (GoInstruction (GoZeroVal MD.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad MD.ty))) (Var "md"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MD.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (Var "m"))
+  (Let "val" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (map.forRange go.string go.string)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.ToLower []))) (Val #())) (Var "$a0")))
+  (Let "key" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (App (Val (map.lookup1 go.string (go.GoType.SliceType go.string))) (App (Val (GoInstruction (GoLoad MD.ty))) (Var "md"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "key")))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.string))) (Var "val"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad MD.ty))) (Var "md"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "key") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "val") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore MD.ty))) (Pair (Var "md") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad MD.ty))) (Var "$res0")))))
+
 /-- Len returns the number of items in md.
 
     go: metadata.go:165:14 -/
@@ -844,6 +902,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   mdOutgoingKey_instance : mdOutgoingKey.TypeAssumptions
   rawMD_instance : rawMD.TypeAssumptions
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  New_unfold : FuncUnfold New [] New.impl
   Join_unfold : FuncUnfold Join [] Join.impl
   NewIncomingContext_unfold : FuncUnfold NewIncomingContext [] NewIncomingContext.impl
   AppendToOutgoingContext_unfold : FuncUnfold AppendToOutgoingContext [] AppendToOutgoingContext.impl
@@ -861,6 +920,7 @@ attribute [instance] Assumptions.MD_instance
   Assumptions.mdOutgoingKey_instance
   Assumptions.rawMD_instance
   Assumptions.«init.0_unfold»
+  Assumptions.New_unfold
   Assumptions.Join_unfold
   Assumptions.NewIncomingContext_unfold
   Assumptions.AppendToOutgoingContext_unfold

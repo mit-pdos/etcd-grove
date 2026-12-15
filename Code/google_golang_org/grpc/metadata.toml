@@ -15,9 +15,10 @@
 # Perennial's `isContext_valueCtx`, until then a trust-boundary axiom).
 # (grpc-sa4, 2026-12-04, #81 stage A11) `MD.Len`, `MD.Copy` and `Join` with their bodies: the server
 # stream's `SendHeader`/`SetHeader`/`SetTrailer`, `writeHeaderLocked` and `WriteStatus` call them.
+# Translate New for the singleton token map passed into authenticated requests.
 translate = ["!*", "MD.Get", "MD.Len", "MD.Copy", "Join", "loggableMetadataKeys", "init.0", "fromOutgoingContextRaw", "FromOutgoingContext", "copyOf",
   "AppendToOutgoingContext",
-  "NewIncomingContext", "FromIncomingContext"]
+  "New", "NewIncomingContext", "FromIncomingContext"]
 imports = ["!*", "strings", "context", "fmt", "google.golang.org/grpc/internal"]
 
 # translate the definitions of all type declarations goose supports
