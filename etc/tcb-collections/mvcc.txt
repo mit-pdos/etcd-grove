@@ -6,9 +6,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Link\.lean$
-axiom go_humanize.Bytes.implOk 2102407641134397013
-axiom proto.Marshal.wp_proof 10967778360573376607
-axiom proto.Unmarshal.wp_proof 1158173309852693986
+axiom go_humanize.Bytes.implOk 11051002245504177322
+axiom proto.Marshal.wp_proof 178587828533889538
+axiom proto.Unmarshal.wp_proof 3993576783665941183
 axiom strings.ToLower.wp_proof 16457426576493060671
 opaque Perennial.github_com.dustin.go_humanize.Bytes.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
@@ -24,7 +24,14 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.imp
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
 opaque Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
+opaque Perennial.go_etcd_io.etcd.client.v3.Client.Close.impl
+opaque Perennial.go_etcd_io.etcd.client.v3.WithRequireLeader.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
+opaque Perennial.go_etcd_io.etcd.client.v3.withVersion.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.auth.authStore.AuthInfoFromTLS.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.auth.newTokenProviderJWT.impl
+opaque Perennial.go_etcd_io.etcd.server.v3.auth.redactToken.impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
 opaque Perennial.go_uber_org.zap.Stack.impl

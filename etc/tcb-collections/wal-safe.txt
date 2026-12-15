@@ -24,9 +24,9 @@ axiom Perennial.runtime.init_7_implOk 16742976902888979974
 axiom Perennial.runtime.init_8_implOk 6263247269750456361
 axiom fmt.ErrorfStrs.wp_proof 17331059029822018156
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
-axiom prometheus.NewGauge.implOk 17782357507799090950
-axiom prometheus.NewHistogram.implOk 16400458473469479650
-axiom prometheus.histogram.Observe.implOk 15999510379505035312
+axiom prometheus.NewGauge.implOk 278275734089917495
+axiom prometheus.NewHistogram.implOk 3589542048435435913
+axiom prometheus.histogram.Observe.implOk 11179632979440947955
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom time.Time.Format.wp_proofBroken 11567448289793140287
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl

@@ -203,7 +203,6 @@ unpinned backend.newBoltLoggerZap.wp_proof go.etcd.io/etcd/server/v3/storage/bac
 dyn backend.newBoltLoggerZap.wp_proof .?
 unpinned bcrypt.GenerateFromPassword.wp_proof golang.org/x/crypto/bcrypt.GenerateFromPassword
 dyn bcrypt.GenerateFromPassword.wp_proof .Error
-unpinned bootstrap.wp_proofOne go.etcd.io/etcd/server/v3/etcdserver/api/snap.fsyncSnapDir
 dyn bootstrap.wp_proofOne .?
 dyn bootstrap.wp_proofOne .Add
 dyn bootstrap.wp_proofOne .Error
@@ -217,7 +216,6 @@ dyn bootstrap.wp_proofOne .RoundTrip
 dyn bootstrap.wp_proofOne .String
 dyn bootstrap.wp_proofOne .UnsafeRange
 dyn bootstrap.wp_proofOne .Unwrap
-unpinned bootstrap.wp_proofRestart go.etcd.io/etcd/server/v3/etcdserver/api/snap.fsyncSnapDir
 dyn bootstrap.wp_proofRestart .?
 dyn bootstrap.wp_proofRestart .Add
 dyn bootstrap.wp_proofRestart .Error
@@ -231,7 +229,6 @@ dyn bootstrap.wp_proofRestart .RoundTrip
 dyn bootstrap.wp_proofRestart .String
 dyn bootstrap.wp_proofRestart .UnsafeRange
 dyn bootstrap.wp_proofRestart .Unwrap
-unpinned bootstrap.wp_proofUnserved go.etcd.io/etcd/server/v3/etcdserver/api/snap.fsyncSnapDir
 dyn bootstrap.wp_proofUnserved .?
 dyn bootstrap.wp_proofUnserved .Add
 dyn bootstrap.wp_proofUnserved .Error
@@ -245,7 +242,6 @@ dyn bootstrap.wp_proofUnserved .RoundTrip
 dyn bootstrap.wp_proofUnserved .String
 dyn bootstrap.wp_proofUnserved .UnsafeRange
 dyn bootstrap.wp_proofUnserved .Unwrap
-unpinned bootstrap.wp_proof_dist go.etcd.io/etcd/server/v3/etcdserver/api/snap.fsyncSnapDir
 dyn bootstrap.wp_proof_dist .?
 dyn bootstrap.wp_proof_dist .Add
 dyn bootstrap.wp_proof_dist .Error
@@ -275,9 +271,6 @@ unpinned encoding.gob.Decoder.Decode.implOk ?[?]
 unpinned encoding.gob.Encoder.EncodeW.implOk ?[?]
 unpinned encoding.gob.NewDecoder.implOk ?[?]
 unpinned encoding.gob.NewEncoder.implOk ?[?]
-unpinned encoding.gob.wp_initialize' encoding/gob.init.0
-unpinned encoding.gob.wp_initialize' encoding/gob.init.1
-unpinned encoding.gob.wp_initialize' encoding/gob.init.2
 dyn etcd_dist.RequestProgress_dist.wp_proof .?
 dyn etcd_dist.RequestProgress_dist.wp_proof .BatchTx
 dyn etcd_dist.RequestProgress_dist.wp_proof .Build
@@ -690,12 +683,6 @@ unpinned github_com.despreston.go_craq.LoggerPrintf.wp_proof *log.Logger.Printf
 dyn github_com.despreston.go_craq.LoggerPrintf.wp_proof .Error
 unpinned github_com.despreston.go_craq.LoggerPrintln.wp_proof *log.Logger.Println
 dyn github_com.despreston.go_craq.LoggerPrintln.wp_proof .Error
-unpinned github_com.gogo.protobuf.gogoproto.wp_initialize' github.com/gogo/protobuf/gogoproto.init.0
-unpinned github_com.gogo.protobuf.gogoproto.wp_initialize' github.com/gogo/protobuf/gogoproto.init.1
-unpinned github_com.gogo.protobuf.proto.wp_initialize' github.com/gogo/protobuf/proto.init.0
-unpinned github_com.gogo.protobuf.proto.wp_initialize' github.com/gogo/protobuf/proto.init.1
-unpinned github_com.gogo.protobuf.proto.wp_initialize' github.com/gogo/protobuf/proto.init.2
-unpinned gopkg_in.yaml_v2.wp_initialize' gopkg.in/yaml.v2.init.0
 dyn grpc.ClientConn.Close.wp_proof .ParseServiceConfig
 dyn grpc.ClientConn.Close.wp_proof .UpdateState
 dyn grpc.ClientConn.Invoke.wp_proof .Error
@@ -836,15 +823,12 @@ unpinned io.PipeWriter.CloseWithError.wp_proof *io.PipeWriter.CloseWithError
 unpinned k8s_io.apiserver.pkg.features.init_0_ok k8s.io/apiserver/pkg/features.init.0
 dyn k8s_io.apiserver.pkg.features.init_0_ok .Enabled
 dyn k8s_io.apiserver.pkg.features.init_0_ok .Set
-unpinned k8s_io.apiserver.pkg.storage.feature.DefaultFeatureSupportChecker_init k8s.io/apiserver/pkg/storage/feature.FeatureSupportChecker.CheckClient
 dyn klog.Errorf.implOk .Error
 dyn klog.Errorf.implOk .String
 dyn klog.Verbose.Infof.implOk .Error
 dyn klog.Verbose.Infof.implOk .String
 dyn klog.Warningf.implOk .Error
 dyn klog.Warningf.implOk .String
-unpinned kmetrics.HistogramVec.WithContext.implOk *k8s.io/component-base/metrics.HistogramVecWithContext.WithLabelValues
-unpinned kmetrics.HistogramVec.WithContext.implOk *k8s.io/component-base/metrics.exemplarHistogramVec.Observe
 dyn labels.LabelSelectorAsSelector.implOk .Empty
 dyn labels.LabelSelectorAsSelector.implOk .Matches
 dyn leasehttp.ClientDo.implOk .Error
@@ -956,7 +940,6 @@ dyn prometheus.NewGaugeFunc.implOk .Describe
 dyn prometheus.NewGaugeVec.implOk .Describe
 dyn prometheus.NewHistogram.implOk .Describe
 dyn prometheus.NewHistogramVec.implOk .Describe
-unpinned proto.EqualStatus.implOk google.golang.org/protobuf/proto.Equal
 dyn proto.MarshalIRR.wp_proof .Error
 dyn proto.MarshalIRR.wp_proof .Is
 dyn proto.MarshalIRR.wp_proof .Unwrap

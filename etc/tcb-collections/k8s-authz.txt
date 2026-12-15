@@ -11,11 +11,14 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update. (2026-11-20: written by hand from
 # `#print axioms Perennial.EtcdGrove.k8s_authz.k8s_authz_robust`, not yet by --check --update.)
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/authz/(Results|TopLevelRobustness)\.lean$
-axiom Perennial.net.http.init_0_implOk 12392540923735204091
-axiom Perennial.net.http.init_1_implOk 2861122438053701294
+axiom Perennial.net.http.init_0_implOk 16523273082890469183
+axiom Perennial.net.http.init_1_implOk 17482017639026116929
 axiom rand.Int63n.wp_proof 11893565243430953844
-axiom validation.IsDNS1123Subdomain.wp_proof 10592837036122148379
-axiom validation.IsDomainPrefixedKey.wp_proof 11689281504765427018
+axiom validation.IsDNS1123Subdomain.implOk 16503011181651238726
+axiom validation.IsDomainPrefixedKey.implOk 4498511715946675908
+opaque Perennial.k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
+opaque Perennial.k8s_io.apimachinery.pkg.util.validation.IsDNS1123Subdomain.impl
+opaque Perennial.k8s_io.apimachinery.pkg.util.validation.IsDomainPrefixedKey.impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
