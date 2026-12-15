@@ -2,6 +2,7 @@
 installed hook and writer. At a membership close the hook lends the write
 evidence just as it does at a normal close. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeasePrimaryEntryLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshFreezeCi
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterClaimSnapLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStageLinked
@@ -41,16 +42,17 @@ private theorem applyCr (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     -- (ledger "Amendment D1 held family, layer 2") the server view's held family, carried
     {TMsch : Cluster → ApplyNames → TMFam GF}
     (hci : ∀ cl greg gdn i t rt, Tripc cl i t rt ⊢ CIPc cl greg gdn i t rt)
-    (hN : EtcdServer.applyEntryNormal.specOnCr (GF := GF) (hG := hG)
+    {tk : Option (ApplyLeaseTicket GF)}
+    (hN : EtcdServer.applyEntryNormal.specOnCr (tk := tk) (GF := GF) (hG := hG)
       (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc
       (crHookAt Tripc (qo.getD (1 : Qp).half)) (TMsc := TMsc) (TMsch := TMsch)
       (Chan := fun γ w => { srvApi.srvChan γ w with loan := true })) :
-    EtcdServer.apply.spec (GF := GF) (hG := hG) (selCrLink γil)
+    EtcdServer.apply.specTicket (GF := GF) (hG := hG) tk (selCrLink γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc
       (crHookAt Tripc (qo.getD (1 : Qp).half)) (TMsc := TMsc) (TMsch := TMsch)
       (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) :=
-  EtcdServer.apply.wp_proofAt _ _ (entryOpsSelCr γil qo W)
+  EtcdServer.apply.wp_proofAtTicket tk _ _ (entryOpsSelCr γil qo W)
     zap.Logger.wp_Debug zap.wp_Int' zap.wp_Uint64 zap.wp_Stringer consistentIndex.wp_ConsistentIndex
     consistentIndex.wp_SetConsistentApplyingIndex consistentIndex.wp_SetConsistentIndex
     raftpb.Entry.wp_GetIndex raftpb.Entry.wp_GetTerm raftpb.Entry.wp_GetType (specOn_selCr γil W (TMsch := TMsch) hN)
@@ -67,13 +69,17 @@ private theorem applyCr (γil : GName) (qo : Option Qp) (W : WriterPr GF)
 theorem EtcdServer.wp_applyCrRestart (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     -- (ledger "Amendment D1 held family, layer 2") the server view's held family, carried
-    {TMsch : Cluster → ApplyNames → TMFam GF} :
-    EtcdServer.apply.spec (GF := GF) (hG := hG) (selCrLink γil)
+    {TMsch : Cluster → ApplyNames → TMFam GF}
+    (tk : Option (ApplyLeaseTicket GF))
+    (hpri : NormalPrimaryOps tk (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g)
+      (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (fun cl => rtClaimRow cl r lw IrB QB) TMsch) :
+    EtcdServer.apply.specTicket (GF := GF) (hG := hG) tk (selCrLink γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g) srvCITriple
       (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (TMsc := fun cl => rtClaimRow cl r lw IrB QB) (TMsch := TMsch)
       (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) := by
   refine applyCr γil qo W (TMsch := TMsch) ?_
-    (EtcdServer.wp_applyEntryNormalCrRestart γil g lw qo W r IrB QB (TMsch := TMsch))
+    (EtcdServer.wp_applyEntryNormalCrRestart γil g lw qo W r IrB QB (TMsch := TMsch) tk hpri)
   intro cl greg gdn i t rt
   unfold srvCITriple ciSavedAt srvCIP
   iintro ⟨Hp, %hn, Hr⟩
@@ -82,12 +88,16 @@ theorem EtcdServer.wp_applyCrRestart (γil g lw : GName) (qo : Option Qp) (W : W
   iright; iexact Hr
 
 theorem EtcdServer.wp_applyCrFresh (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
-    (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF) :
-    EtcdServer.apply.spec (GF := GF) (hG := hG) (selCrLink γil)
+    (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
+    (tk : Option (ApplyLeaseTicket GF))
+    (hpri : NormalPrimaryOps tk (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw)
+      (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half)) (fun cl => freshClaimRow cl r lw IrB QB) (fun cl _ => freshClaimRow cl r lw IrB QB)) :
+    EtcdServer.apply.specTicket (GF := GF) (hG := hG) tk (selCrLink γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw) (freshCITriple lw)
       (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half)) (TMsc := fun cl => freshClaimRow cl r lw IrB QB)
       (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) := by
-  refine applyCr γil qo W ?_ (EtcdServer.wp_applyEntryNormalCrFresh γil g lw qo W r IrB QB)
+  refine applyCr γil qo W ?_ (EtcdServer.wp_applyEntryNormalCrFresh γil g lw qo W r IrB QB tk hpri)
   exact (ciKitOk_savedFresh g lw (qo.getD (1 : Qp).half)).2
 
 /-- A batch at one backend generation. Both ways of taking a snapshot
@@ -99,7 +109,11 @@ theorem EtcdServer.wp_batchCr (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     -- laws at it (the default's laws by `tmFreezeLawH_of`/`tmFreezeDLawH_of`)
     {TMsch : Cluster → ApplyNames → TMFam GF}
     (L : SrvLent GF) (hmono : SrvLent.monoOpt (some L)) (hrm : SrvLent.rmOptTH TMsc TMsch (some L))
-    (ha : EtcdServer.apply.spec (GF := GF) (hG := hG) (selCrLink γil)
+    (hpri : PrimaryLaw L)
+    (ha : ∀ (tk : Option (ApplyLeaseTicket GF)),
+      NormalPrimaryOps tk (selCrLink γil) (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls)
+        qo CIPc (crHookAt Tripc (qo.getD (1 : Qp).half)) TMsc TMsch →
+      EtcdServer.apply.specTicket (GF := GF) (hG := hG) tk (selCrLink γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc
       (crHookAt Tripc (qo.getD (1 : Qp).half)) (TMsc := TMsc) (TMsch := TMsch)
       (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }))
@@ -113,8 +127,12 @@ theorem EtcdServer.wp_batchCr (γil : GName) (qo : Option Qp) (W : WriterPr GF)
       (crHookAt Tripc (qo.getD (1 : Qp).half)) (TMsc := TMsc) (TMsch := TMsch)
       (be := row.be) (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) :=
   let prs := fun (γr : ReadNames) (_ : Nat) ls => W.P γr γr.raft.raft.boot.length ls
-  EtcdServer.applyAll.wp_proofBatchLink _ prs (some L) (TMsch := TMsch) hmono hrm EtcdServer.wp_applySnapshot
-    (EtcdServer.applyEntries.wp_proofBatchLink _ prs raftpb.Entry.wp_GetIndex (TMsch := TMsch) ha)
+  EtcdServer.applyAll.wp_proofBatchLinkTicket true _ prs (some L) (TMsch := TMsch) hmono hrm EtcdServer.wp_applySnapshot
+    (fun γn q => EtcdServer.applyEntries.wp_proofBatchLinkTicket _ _ prs raftpb.Entry.wp_GetIndex
+      (TMsch := TMsch) (ha _ (normalPrimary_live storage.BackendHooks.wp_OnPreCommitUnsafe
+        consistentIndex.wp_UnsafeSave backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange
+        schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+        (selCrLink γil) prs qo CIPc (crHookAt Tripc (qo.getD (1 : Qp).half)) TMsc TMsch hFzD L hmono γn q hpri)))
     EtcdServer.wp_Backend EtcdServer.wp_Logger backend.wp_VerifyBackendConsistency
     (fun k0 => EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatchLink _ (fun γr ls => prs γr k0 ls) (TMsch := TMsch)
       EtcdServer.wp_shouldSnapshotToDisk EtcdServer.wp_shouldSnapshotToMemory
@@ -146,12 +164,12 @@ theorem EtcdServer.wp_batchCrFresh (γil g lw : GName) (qo : Option Qp)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     (L : SrvLent GF) (hmono : SrvLent.monoOpt (some L)) (hrm : SrvLent.rmOptT (fun cl => freshClaimRow cl r lw IrB QB) (some L))
     (hQ : ∀ γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB γ a ==∗ QB γ b))
-    (row : SnapshotRow (GF := GF)) :
+    (row : SnapshotRow (GF := GF)) (hpri : PrimaryLaw L) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw) (freshCITriple lw)
       (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half)) (TMsc := fun cl => freshClaimRow cl r lw IrB QB)
       (be := row.be) (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) :=
-  EtcdServer.wp_batchCr γil qo savedWriterPr (TMsch := fun cl _ => freshClaimRow cl r lw IrB QB) L hmono hrm
+  EtcdServer.wp_batchCr γil qo savedWriterPr (TMsch := fun cl _ => freshClaimRow cl r lw IrB QB) L hmono hrm hpri
     (EtcdServer.wp_applyCrFresh γil g lw qo savedWriterPr r IrB QB) (ciSavedFreshAt_srvCIP g lw)
     (fun cl => tmFreezeDLawH_of (freezeAtD_freshClaimRow cl r lw g IrB QB hQ))
     (fun cl => tmFreezeLawH_of (freezeAt_freshClaimRow cl r lw g IrB QB hQ))
@@ -162,12 +180,12 @@ theorem EtcdServer.wp_batchCrRestart (γil g lw : GName) (qo : Option Qp)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     (L : SrvLent GF) (hmono : SrvLent.monoOpt (some L)) (hrm : SrvLent.rmOptT (fun cl => rtClaimRow cl r lw IrB QB) (some L))
     (hQ : ∀ γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB γ a ==∗ QB γ b))
-    (row : SnapshotRow (GF := GF)) :
+    (row : SnapshotRow (GF := GF)) (hpri : PrimaryLaw L) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g) srvCITriple
       (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (TMsc := fun cl => rtClaimRow cl r lw IrB QB)
       (be := row.be) (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) :=
-  EtcdServer.wp_batchCr γil qo savedWriterPr (TMsch := fun cl _ => rtClaimRow cl r lw IrB QB) L hmono hrm
+  EtcdServer.wp_batchCr γil qo savedWriterPr (TMsch := fun cl _ => rtClaimRow cl r lw IrB QB) L hmono hrm hpri
     (EtcdServer.wp_applyCrRestart γil g lw qo savedWriterPr r IrB QB (TMsch := fun cl _ => rtClaimRow cl r lw IrB QB))
     (by intros; unfold ciSavedAt; iintro ⟨H, -⟩; iexact H)
     (fun cl => tmFreezeDLawH_of (rtClaimRow_freezeD cl r lw IrB QB g hQ))
@@ -183,13 +201,13 @@ theorem EtcdServer.wp_batchCrRestartH (γil g lw : GName) (qo : Option Qp)
     (L : SrvLent GF) (hmono : SrvLent.monoOpt (some L))
     (hrm : SrvLent.rmOptTH (fun cl => rtClaimRow cl r lw IrB QB) (fun cl => heldClaimRow (rtMeta cl r) lw IrB QB) (some L))
     (hQ : ∀ γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB γ a ==∗ QB γ b))
-    (row : SnapshotRow (GF := GF)) :
+    (row : SnapshotRow (GF := GF)) (hpri : PrimaryLaw L) :
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) (some L) (selCrLink γil)
       (fun γr _ ls => savedWriterPr.P γr γr.raft.raft.boot.length ls) qo (ciSavedAt g) srvCITriple
       (crHookAt srvCITriple (qo.getD (1 : Qp).half)) (TMsc := fun cl => rtClaimRow cl r lw IrB QB)
       (TMsch := fun cl => heldClaimRow (rtMeta cl r) lw IrB QB)
       (be := row.be) (Chan := fun γ w => { srvApi.srvChan γ w with loan := true }) :=
-  EtcdServer.wp_batchCr γil qo savedWriterPr (TMsch := fun cl => heldClaimRow (rtMeta cl r) lw IrB QB) L hmono hrm
+  EtcdServer.wp_batchCr γil qo savedWriterPr (TMsch := fun cl => heldClaimRow (rtMeta cl r) lw IrB QB) L hmono hrm hpri
     (EtcdServer.wp_applyCrRestart γil g lw qo savedWriterPr r IrB QB
       (TMsch := fun cl => heldClaimRow (rtMeta cl r) lw IrB QB))
     (by intros; unfold ciSavedAt; iintro ⟨H, -⟩; iexact H)
