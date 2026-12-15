@@ -119,7 +119,7 @@ func dist(a, b []byte) []byte {
 // vnodes of the nodes that are in the ring.
 type stats struct {
 	lookups, errs, unordered, repeats, churns, okLookups int64
-	firstUnordered                              atomic.Value
+	firstUnordered                                       atomic.Value
 }
 
 // node is Node's loop with the stress run's extra checks (stats); it stops when stop is closed.
@@ -163,7 +163,7 @@ func node(t *testing.T, d Deployment, i uint64, churn bool, st *stats, stop chan
 			continue
 		}
 		atomic.AddInt64(&st.okLookups, 1)
-		if !LookupOk(d, n, res) {
+		if !LookupOk(d, n, key, res) {
 			t.Errorf("node %d: Lookup(%d, %q) = %v: not LookupOk", i, n, key, res)
 			continue
 		}
@@ -223,5 +223,41 @@ func TestStress(t *testing.T) {
 		st.errs, st.okLookups, st.unordered, st.repeats, st.churns)
 	if f := st.firstUnordered.Load(); f != nil {
 		t.Logf("first unordered: %s", f)
+	}
+}
+
+// TestLookupOkOrder: LookupOk accepts a deployment's vnodes in clockwise order from the key's hash
+// and refuses them repeated or out of that order.
+func TestLookupOkOrder(t *testing.T) {
+	d := Deployment{Nodes: []string{"127.0.0.1:7401", "127.0.0.1:7402"}}
+	var vns []*chord.Vnode
+	for _, a := range d.Nodes {
+		for idx := uint64(0); idx < NumVnodes; idx++ {
+			vns = append(vns, &chord.Vnode{Id: VnodeId(a, idx), Host: a})
+		}
+	}
+	key := []byte("k42")
+	h := keyHash(key)
+	// The deployment's vnodes sorted clockwise from h.
+	for i := 1; i < len(vns); i++ {
+		for j := i; j > 0 && bytes.Compare(dist(h, vns[j].Id), dist(h, vns[j-1].Id)) < 0; j-- {
+			vns[j], vns[j-1] = vns[j-1], vns[j]
+		}
+	}
+	ok := vns[:4]
+	if !LookupOk(d, 4, key, ok) {
+		t.Fatalf("ordered list refused")
+	}
+	if LookupOk(d, 4, key, []*chord.Vnode{vns[0], vns[1], vns[1], vns[2]}) {
+		t.Errorf("repeated vnode accepted")
+	}
+	if LookupOk(d, 4, key, []*chord.Vnode{vns[0], vns[2], vns[1], vns[3]}) {
+		t.Errorf("out of order accepted")
+	}
+	if LookupOk(d, 2, key, []*chord.Vnode{vns[len(vns)-1], vns[0]}) {
+		t.Errorf("a list wrapping past the key accepted")
+	}
+	if !Before(h, h, vns[0].Id) || Before(h, vns[0].Id, h) {
+		t.Errorf("the key's hash itself is not first")
 	}
 }

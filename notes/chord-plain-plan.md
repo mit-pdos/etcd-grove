@@ -6,7 +6,7 @@ property on 2026-12-11: **lookup safety**. It follows the plain-part form of vr,
 `notes/vr-plain-plan.md`; `Paxos/`, `notes/paxos-plain-plan.md`): a part `Chord/`, goose project
 `chord`, the statement `chord_robust`, trust base `etc/tcb-collections/chord.txt`.
 
-## State (2026-12-12): phase 3 done: `chord_robust` proved, on Lean's three axioms only (no `sorry`; `randStabilize` rewritten in the fork over `rand.Int63n`, Q5); interface frozen with changes H1, H2, H4 (change log, §7); H5 (`AcceptTCP` translated in `Net/`)
+## State (2026-12-15): `chord_robust` proved again, on Lean's three axioms only, with the stronger `LookupOk` (order from the key, no repeats: O1, §7, and the fork's ordered successor list, §3); earlier: phase 3 done 2026-12-12, interface frozen with changes H1, H2, H4 (change log, §7); H5 (`AcceptTCP` translated in `Net/`)
 
 No Lean yet. Done on the branch:
 
@@ -37,10 +37,14 @@ host, then the index as two big-endian bytes) of one of that host's 8 vnodes. So
 under every fault the net extension allows, no Chord node panics, races or gets stuck, and every lookup
 answer names real vnodes of the deployment, at most as many as asked for.
 
+**Since 2026-12-15 (O1, §7)** `LookupOk` also checks that the answer's ids increase strictly clockwise
+from the key's SHA-1 hash (chordnet's `Before`), so no vnode appears twice. It holds because the fork keeps
+each successor list an ordered set, as MIT Chord's location table (`issues/go-chord-lookup-repeats-vnodes`).
+
 **Not checked, on purpose:**
 - That the vnodes are the key's true successors. Under faults and churn the ring need not be correct
   (Zave 2017), and nothing makes it correct in bounded time.
-- That the list is in ring order without repeats. That is false of go-chord under churn: in
+- (Until 2026-12-15) That the list is in ring order without repeats. That is false of go-chord under churn: in
   `TestStress` with churn, 254 of 875 answers were out of order or repeated a vnode
   (`nonissues/go-chord-lookup-repeats-vnodes.md`). The user's choice of 2026-12-11 named order as part
   of the check; on this evidence it was dropped (Q4, §5).
@@ -156,6 +160,14 @@ needs the user's approval. Internal statements (go-chord's slot bodies, internal
 
 ### Change log
 
+- **2026-12-15, O1 (tag C: a code change, the fork's fix of `issues/go-chord-lookup-repeats-vnodes`),
+  approved by the user ("go ahead with the check and the proofs")**: the workload's check `LookupOk`
+  also asks for the answer's ids strictly increasing clockwise from the key's SHA-1 hash (chordnet's
+  `Before`; so no vnode twice): `chord_robust.spec`'s text is unchanged, its program checks more.
+  `Ring.Lookup.spec`'s post gains `ptrsSorted (crypto.sha1.sha1 kb) ps`; `repFor`'s
+  `findSuc _ n k` reply gains `ringSorted k` of its ids (`Wire.lean`, over `RingOrder.lean`). The
+  fork keeps each vnode's successor list an ordered set, as MIT Chord's location table (`succList`,
+  internal); `between` and `betweenRightIncl` get functional specs.
 - **2026-12-12, H4 (tag F), approved by the user** (over a change to go-chord's list handler):
   `chordNet ok` also carries `⌜okFew ok⌝` (at most `2^32` `ok` vnodes, as a list containing them), so
   the TCP transport's map of registered vnodes is bounded and a `tcpListReq` reply fits `putVnodes`'s

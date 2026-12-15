@@ -235,6 +235,17 @@ axiom GOOS_linux [GooseExts] [GoGlobalContext] :
 axiom GOARCH_amd64 [GooseExts] [GoGlobalContext] :
     _root_.Perennial.runtime.GOARCH = #(go!"amd64")
 
+/-- **`GOOS_linux` has a model.** The same equation, of the witness value `#(go!"linux")` in
+place of the `opaque` `runtime.GOOS`: interpreting the opaque as the witness turns the axiom into
+this theorem (etcd-grove#94). -/
+theorem GOOS_linux_witness [GooseExts] [GoGlobalContext] :
+    (#(go!"linux") : val) = #(go!"linux") := rfl
+
+/-- **`GOARCH_amd64` has a model.** The same equation, of the witness value `#(go!"amd64")` in
+place of the `opaque` `runtime.GOARCH` (etcd-grove#94). -/
+theorem GOARCH_amd64_witness [GooseExts] [GoGlobalContext] :
+    (#(go!"amd64") : val) = #(go!"amd64") := rfl
+
 end runtime
 
 section init

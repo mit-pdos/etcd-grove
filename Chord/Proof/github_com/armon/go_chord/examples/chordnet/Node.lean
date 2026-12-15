@@ -139,10 +139,10 @@ theorem Node.wp_proof
     wp_apply wp_digits as %s -
     wp_apply wp_string_to_bytes as %ks ⟨Hks, -⟩
     wp_apply wp_Lookup (chord_dist.isDeplVnode d) r (W64 1 + x3) ks _ _ hfips $$ [Hks Htok]
-      as %sl %err ⟨-, Htok, Hres⟩
+      as %sl %err ⟨Hks, Htok, Hres⟩
     · iframe #
       iframe
-    icases Hres with (%Herr | ⟨%Herr, %ps, #Hsl, %Hlen, #Hps⟩)
+    icases Hres with (%Herr | ⟨%Herr, %ps, #Hsl, %Hlen, #Hps, #Hsrt⟩)
     · obtain ⟨e, rfl⟩ : ∃ e, err = GoInterface.ok e := by
         cases err with
         | nil => exact absurd rfl Herr
@@ -156,8 +156,9 @@ theorem Node.wp_proof
     subst Herr
     wp_auto
     have hn : ps.length ≤ uint.nat (W64 1 + x3) := by word
-    wp_apply wp_LookupOk v d (W64 1 + x3) sl ps hfips Hlen.1 hn $$ []
-    · iframe #
+    wp_apply wp_LookupOk v d (W64 1 + x3) ks _ _ sl ps hfips Hlen.1 hn $$ [Hks] as -
+    · iframe Hks
+      iframe #
     wp_for_post
     iframe
     iexists r

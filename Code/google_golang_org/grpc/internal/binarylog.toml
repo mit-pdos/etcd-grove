@@ -17,3 +17,13 @@ translate = ["!*", "init.0", "binLogger", "grpclogLogger", "AllLogger",
 imports = ["!*", "os", "strings", "errors", "fmt", "strconv", "regexp", "google.golang.org/grpc/grpclog"]
 
 translate_types = true
+
+# (etcd-grove#94, 2026-12-15) the seven untranslated variable initializers trusted, each model an
+# `opaque` body `X.init` in TrustedCode/google_golang_org/grpc/internal/binarylog.lean (as goose's
+# names-only `opaque X.init` was, but in the trust base's own file, with its Go and why it returns):
+# the trust-boundary axioms `X_initOk` (Proof/google_golang_org/grpc/internal/binarylog/Init.lean),
+# one per variable, each with its witness, replace `opaqueInitsOk`. Still not allocated (no
+# `GlobalAlloc`): the translated `parseHeaderMessageLengthConfig`'s loads of the three `{h..}`/`{m..}`
+# patterns are stuck, and no proof takes that path (only the empty and `*` configurations).
+trusted = ["MdToMetadataProto", "AddrToProto", "longMethodConfigRegexp", "headerConfigRegexp",
+  "messageConfigRegexp", "headerMessageConfigRegexp", "DefaultSink"]

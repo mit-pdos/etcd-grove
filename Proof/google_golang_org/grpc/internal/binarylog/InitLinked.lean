@@ -78,17 +78,17 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply (EtcdGrove.grpclog.Component.wp_proof (hG := hG) _ _ _) $$ [Hown] as %llogger ⟨Hown, -⟩
   · iframe Hown; try iexact Hd3
   try wp_auto
-  wp_apply (opaqueInitsOk MdToMetadataProto.init (by mem_tac))
-  wp_apply (opaqueInitsOk AddrToProto.init (by mem_tac))
-  wp_apply (opaqueInitsOk longMethodConfigRegexp.init (by mem_tac))
-  wp_apply (opaqueInitsOk headerConfigRegexp.init (by mem_tac))
-  wp_apply (opaqueInitsOk messageConfigRegexp.init (by mem_tac))
-  wp_apply (opaqueInitsOk headerMessageConfigRegexp.init (by mem_tac))
+  wp_apply MdToMetadataProto_initOk  -- MdToMetadataProto: its trusted initializer, an opaque body
+  wp_apply AddrToProto_initOk  -- AddrToProto: its trusted initializer, an opaque body
+  wp_apply longMethodConfigRegexp_initOk  -- longMethodConfigRegexp: its trusted initializer, an opaque body
+  wp_apply headerConfigRegexp_initOk  -- headerConfigRegexp: its trusted initializer, an opaque body
+  wp_apply messageConfigRegexp_initOk  -- messageConfigRegexp: its trusted initializer, an opaque body
+  wp_apply headerMessageConfigRegexp_initOk  -- headerMessageConfigRegexp: its trusted initializer, an opaque body
   -- translated initializer of AllLogger))
   try wp_auto
   wp_apply (EtcdGrove.binarylog.NewLoggerFromConfigString.wp_linked go!"*" (Or.inr rfl)) $$ [Hd7] as %lAll -
   try wp_auto
-  wp_apply (opaqueInitsOk DefaultSink.init (by mem_tac))
+  wp_apply DefaultSink_initOk  -- DefaultSink: its trusted initializer, an opaque body
   -- the translated init.«0»
   wp_func_call
   wp_call

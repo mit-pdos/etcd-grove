@@ -21,7 +21,13 @@ axiom NewRaftLoggerZap.wp_proof 979192242203182539
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 13405531986802281468
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 583854653928174310
-axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 14912861243348576816
+axiom Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto_initOk 11542028977239128226
+axiom Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink_initOk 5170479257261396460
+axiom Perennial.google_golang_org.grpc.internal.binarylog.MdToMetadataProto_initOk 15478855515715765868
+axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_initOk 11201288286534359012
+axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 6755054124373821167
+axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 16783752804615521438
+axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 3250520963617279161
 axiom Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init_0_implOk 7483714877482036867
 axiom Perennial.k8s_io.apiserver.pkg.features.init_0_ok 7421872217559202637
 axiom Perennial.k8s_io.apiserver.pkg.storage.feature.DefaultFeatureSupportChecker_init 935903780990101814
@@ -214,6 +220,13 @@ axiom zap.Stack.wp_proof 17341584060487746617
 opaque Perennial.encoding.json.tokJson
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto.init
+opaque Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink.init
+opaque Perennial.google_golang_org.grpc.internal.binarylog.MdToMetadataProto.init
+opaque Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp.init
+opaque Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp.init
+opaque Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp.init
+opaque Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp.init
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque Perennial.net.http.init.«0».impl

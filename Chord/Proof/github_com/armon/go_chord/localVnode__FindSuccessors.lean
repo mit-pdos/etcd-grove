@@ -19,6 +19,7 @@ public import Perennial.Spec.fmt.Errorf
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 public import Chord.Proof.github_com.armon.go_chord.FindSucDefs
+public import Chord.Proof.github_com.armon.go_chord.SuccList
 import all Chord.Proof.github_com.armon.go_chord.Api
 
 @[expose] public section
@@ -77,7 +78,8 @@ theorem localVnode.FindSuccessors.wp_proofS
   wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [$Hmu] as ⟨Hlk, Hinv⟩
   iunfold vnLockInv at Hinv
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
-    Hsf, Hss, Hff, Hfs, Hlf, Hpr, Hst, Htm, Hg2, %Hinvp, #Hsp, #Hfp, #Hpp⟩
+    Hsf, Hss, Hff, Hfs, Hlf, Hpr, Hst, Htm, Hg2, %Hinvp, #Hsucc, #Hfp, #Hpp⟩
+  ihave #Hsp := succList_opt ok lv succs $$ Hsucc
   wp_auto_lc 1
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 IH with #HI
   ihave %Hsl := ownSlice_len $$ Hss
@@ -173,6 +175,7 @@ theorem localVnode.FindSuccessors.wp_proofS
   iunfold optVnodePtr at Hs0o
   icases Hs0o with (%Hn | #Hs0p)
   · exact absurd Hn Hif
+  have hs0n : s0 ≠ null := Hif
   have hshape : shapeAB succs := by
     refine succShape_shapeAB Hinvp.2.2.2.2.1 ?_ Hif
     have : sint.nat (W64 0) = 0 := by word
@@ -184,6 +187,10 @@ theorem localVnode.FindSuccessors.wp_proofS
   ihave #Hvp' := Hvp
   iunfold vnodePtr at Hvp'
   icases Hvp' with ⟨%vv, %vid, -, #Hvv, #Hvid, -⟩
+  ihave #HvId : vnodeId (GF := GF) (lv.[localVnode, go!"Vnode"]) vid $$ []
+  · unfold vnodeId; iexists vv; iframe Hvv Hvid
+  ihave #Hs0Id : vnodeId (GF := GF) s0 s0id $$ []
+  · unfold vnodeId; iexists s0v; iframe Hs0v Hs0id
   iStructNamed Hs0v
   iStructNamed Hvv
   (try wp_auto)
@@ -192,11 +199,10 @@ theorem localVnode.FindSuccessors.wp_proofS
   · iframe Hcs; ipureintro; exact Hs0_lookup
   (try wp_auto)
   wp_apply (wp_bri vv.Id' s0v.Id' key DFrac.discard DFrac.discard dq vid s0id kb) $$ [Hkey]
-    as %bres ⟨-, -, Hkey⟩
+    as ⟨-, -, Hkey⟩
   · iframe Hvid Hs0id Hkey
   have hs0 : sint.nat (W64 0) = 0 := by word
   wp_if_destruct
-  rotate_left
   · -- the key is the first successor's: the first `n` successors
     ihave %Hcsw := ownSlice_wf $$ Hcs
     simp only [show 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z n ∧ sint.Z n ≤ sint.Z cs.cap from
@@ -224,9 +230,17 @@ theorem localVnode.FindSuccessors.wp_proofS
       rw [hs0] at Hs0_lookup
       have hn0 : 0 < sint.nat n := by word
       rw [List.head?_take, if_neg (by omega), List.head?_eq_getElem?, Hs0_lookup] at hp
-      cases hp; exact Hif
+      cases hp; exact hs0n
+    isplitr
     · iapply vnPrefix_of_shape ok _ (shapeAB_take hshape _)
       iapply optPtrs_sub ok succs _ (fun p hp => List.mem_of_mem_take hp) $$ Hsp
+    · have hk : ringBetweenRI vid s0id kb := Hif
+      have hd0 : succs[0]? = some s0 := by rw [hs0] at Hs0_lookup; exact Hs0_lookup
+      have h := succList_ptrsSorted (GF := GF) ok lv succs vid s0id kb s0 0 (sint.nat n) hd0 hs0n hk
+      simp only [List.drop_zero] at h
+      iapply h
+      iframe Hsucc HvId Hs0Id
+  (try wp_auto)
   ihave %Hcfl := ownSlice_len $$ Hcf
   wp_apply (wp_init cp_ptr _ lv cs cf key) $$ [cp] as Hcp
   · iframe cp
@@ -278,6 +292,8 @@ theorem localVnode.FindSuccessors.wp_proofS
       ihave #Hpp'' := Hpp'
       iunfold vnodePtr at Hpp''
       icases Hpp'' with ⟨%pv, %pid, -, #Hpv, #Hpid, -⟩
+      ihave #HpId : vnodeId (GF := GF) p pid $$ []
+      · unfold vnodeId; iexists pv; iframe Hpv Hpid
       iStructNamed Hpv
       (try wp_auto)
       simp only [hkb, _root_.and_self, ↓reduceIte]
@@ -285,11 +301,13 @@ theorem localVnode.FindSuccessors.wp_proofS
       · iframe Hcs; ipureintro; exact Hp_lookup
       (try wp_auto)
       wp_apply (wp_bri vv.Id' pv.Id' key DFrac.discard DFrac.discard dq vid pid kb) $$ [Hkey]
-        as %bres ⟨-, -, Hkey⟩
+        as ⟨-, -, Hkey⟩
       · iframe Hvid Hpid Hkey
       wp_if_destruct
-      rotate_left
       · -- the key is this successor's: from it on, at most `n`
+        have hkp : ringBetweenRI vid pid kb := Hif
+        have hsortk := fun m => succList_ptrsSorted (GF := GF) ok lv succs vid pid kb p (sint.nat k) m
+          Hp_lookup hpn hkp
         ihave %Hcsw := ownSlice_wf $$ Hcs
         simp only [show 0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z cs.len ∧ sint.Z cs.len ≤ sint.Z cs.cap from
           ⟨by word, by word, Hcsw.2⟩, ↓reduceIte]
@@ -345,8 +363,11 @@ theorem localVnode.FindSuccessors.wp_proofS
             intro q hq
             rw [List.head?_take, if_neg (by omega)] at hq
             exact hhead q hq
+          isplitr
           · iapply vnPrefix_of_shape ok _ (shapeAB_take hsh _)
             iapply optPtrs_sub ok _ _ (fun q hq => List.mem_of_mem_take hq) $$ Hdrop
+          · iapply (hsortk (sint.nat n))
+            iframe Hsucc HvId HpId
         · -- at most `n`: all of them
           (try wp_auto)
           wp_for_post
@@ -365,7 +386,12 @@ theorem localVnode.FindSuccessors.wp_proofS
             have hle : sint.Z (slice.slice cs Loc k cs.len).len ≤ sint.Z n := by
               show sint.Z (cs.len - k) ≤ sint.Z n; omega
             refine ⟨by rw [Hrl.1]; exact Int.toNat_le_toNat hle, by simp; omega, hhead⟩
+          isplitr
           · iapply vnPrefix_of_shape ok _ hsh $$ Hdrop
+          · have h := hsortk (succs.drop (sint.nat k)).length
+            rw [List.take_length] at h
+            iapply h
+            iframe Hsucc HvId HpId
       (try wp_auto)
       wp_for_post
       iframe
@@ -391,7 +417,7 @@ theorem localVnode.FindSuccessors.wp_proofS
   ihave #Hltfs := wp_LTFS ok r lt t cl n key kb dq $$ HI
   wp_apply Hltfs $$ [Hkey Htok] as %res %err ⟨Hkey, Htok, #Herr, Hres⟩
   · iframe Hsat Hclp Hkey Htok
-  icases Hres with (%Hne | ⟨%He, %ps, Hps, %Hpl, #Hpv⟩)
+  icases Hres with (%Hne | ⟨%He, %ps, Hps, %Hpl, #Hpv, #Hpsort⟩)
   · -- it failed: log, and try the next
     cases err with
     | nil => exact absurd rfl Hne
@@ -430,7 +456,7 @@ theorem localVnode.FindSuccessors.wp_proofS
     isplitr
     · ipureintro; rfl
     iexists ps
-    iframe Hps Hpv
+    iframe Hps Hpv Hpsort
     ipureintro
     have hsu : sint.nat n = uint.nat n := by word
     have hn8 : sint.nat n ≤ 8 := by word
@@ -450,13 +476,13 @@ theorem localVnode.FindSuccessors.wp_proof (h : localVnode.FindSuccessors.specS 
   iintro %sl %err ⟨Hkey, Htok, #He, Hres⟩
   iapply HΦ
   iframe Hkey Htok He
-  icases Hres with (%Hn | ⟨%He2, %ps, Hps, %Hpl, #Hpv⟩)
+  icases Hres with (%Hn | ⟨%He2, %ps, Hps, %Hpl, #Hpv, #Hpsort⟩)
   · ileft; ipureintro; exact Hn
   · iright
     isplitr
     · ipureintro; exact He2
     iexists ps
-    iframe Hps Hpv
+    iframe Hps Hpv Hpsort
     ipureintro; exact ⟨Hpl.1, Hpl.2.1⟩
 
 end proof
