@@ -157,7 +157,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (hp : uint.Z st.p ≤ uint.Z sv.Metadata'.Index')
     (hLR : lease.lessor.Recover.spec (GF := GF) (hG := hG))
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A : List EntryModel)
-    (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
+    (hRO : srvRestShape E d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
     -- (P6.2, 2026-11-03, F9) a mode the server runs in, in place of `hoff`; `Recover` with auth on
     (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true)
     (hRecOn : E.authOn = true → authRecoverOn.spec (GF := GF) (hG := hG))
@@ -696,10 +696,11 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   · iunfold apply.bkRT; iframe Hrt2 HnOm
   -- the old backend's objects, from the rest resource
   -- (the lease-grant stage, 2.9; the lease-expiry plan's X2) a cluster that grants none
+  obtain ⟨secured, hRO, -⟩ := hRO
   rw [hRO]
-  iunfold srvRestOwnH at HRS
+  iunfold srvRestOwnAtH at HRS
   icases HRS with ⟨HoRO, HoObj⟩
-  iunfold srvRestOwn at HoRO
+  iunfold srvRestOwnAt at HoRO
   -- (P6.2) the old backend's buckets: nothing uses them after the install
   icases HoRO with ⟨-, -, HoMem, -⟩
   iunfold srvObjsOn at HoObj
