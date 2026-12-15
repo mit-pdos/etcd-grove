@@ -26,15 +26,23 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- The workload assumption covers monotone leases and authLease. A deployment
-that exercises expiry instead needs the server's expiry worker. -/
-theorem leaseBootCfg_of_revoke {d : Deployment} {lm km : lease.Mode} {au : Bool}
-    (hd : d.WellFormed)
-    (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
-    (hlm : lmOf d = lm) (hkm : km = lm) (ha : au = d.cfg.auth)
+/-- **The member's lease-mode premise**: either the cluster runs without leases (`lm = .none`, any
+deployment class: nothing about the workloads is needed), or `lm` is the deployment's own mode `lmOf d` with
+the workload assumption on non-expiring leases (the premise pair the etcd_safe path takes). -/
+abbrev leaseModeOk (d : Deployment) (lm : lease.Mode) : Prop :=
+  lm = .none ∨ (lmOf d = lm ∧ ((∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry))
+
+/-- `leaseBootCfg_of_revoke` over `leaseModeOk`: at `.none` no premise on the deployment. -/
+theorem leaseBootCfg_of_revoke_lx {d : Deployment} {lm km : lease.Mode} {au : Bool}
+    (hd : d.WellFormed) (hlx : leaseModeOk d lm) (hkm : km = lm) (ha : au = d.cfg.auth)
     (hl : srvRevokeLevels (GF := GF)) (ho : srvRevokeOpen (GF := GF)) :
     lease.bootCfg (GF := GF) km lm au := by
   subst km au
+  rcases hlx with hn | ⟨hlm, hexp⟩
+  · subst hn
+    apply lease.bootCfg_of_run lease.runCfg_none
+    intro _ hm
+    exact absurd hm (by decide)
   apply lease.bootCfg_of_run
   · cases lm with
     | none => exact lease.runCfg_none
@@ -43,8 +51,31 @@ theorem leaseBootCfg_of_revoke {d : Deployment} {lm km : lease.Mode} {au : Bool}
   · intro hon hm
     exact lmOf_auth_revocable hd hexp hon (hlm.trans hm)
 
+/-- The workload assumption covers monotone leases and authLease. A deployment
+that exercises expiry instead needs the server's expiry worker. -/
+theorem leaseBootCfg_of_revoke {d : Deployment} {lm km : lease.Mode} {au : Bool}
+    (hd : d.WellFormed)
+    (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
+    (hlm : lmOf d = lm) (hkm : km = lm) (ha : au = d.cfg.auth)
+    (hl : srvRevokeLevels (GF := GF)) (ho : srvRevokeOpen (GF := GF)) :
+    lease.bootCfg (GF := GF) km lm au :=
+  leaseBootCfg_of_revoke_lx hd (Or.inr ⟨hlm, hexp⟩) hkm ha hl ho
+
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+
+/-- `leaseBootCfg_at` over `leaseModeOk`. -/
+theorem leaseBootCfg_at_lx {d : Deployment} {lm km : lease.Mode} {au : Bool}
+    (hd : d.WellFormed) (hlx : leaseModeOk d lm) (hkm : km = lm) (ha : au = d.cfg.auth)
+    (ht : threadBound GF = etcdThreads) :
+    lease.bootCfg (GF := GF) km lm au := by
+  have hlev : srvLevels (GF := GF) := by
+    unfold srvLevels
+    rw [ht]
+    unfold etcdThreads srvLevelK srvRevokeK
+    omega
+  exact leaseBootCfg_of_revoke_lx hd hlx hkm ha (srvRevokeLevels_of_srvLevels hlev)
+    (srvRevokeOpen_intro EtcdServer.wp_revokeExpiredLeases)
 
 /-- The real expiry worker and the deployment thread bound discharge the
 revocation premises in every generation. -/
@@ -53,14 +84,8 @@ theorem leaseBootCfg_at {d : Deployment} {lm km : lease.Mode} {au : Bool}
     (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
     (hlm : lmOf d = lm) (hkm : km = lm) (ha : au = d.cfg.auth)
     (ht : threadBound GF = etcdThreads) :
-    lease.bootCfg (GF := GF) km lm au := by
-  have hlev : srvLevels (GF := GF) := by
-    unfold srvLevels
-    rw [ht]
-    unfold etcdThreads srvLevelK srvRevokeK
-    omega
-  exact leaseBootCfg_of_revoke hd hexp hlm hkm ha (srvRevokeLevels_of_srvLevels hlev)
-    (srvRevokeOpen_intro EtcdServer.wp_revokeExpiredLeases)
+    lease.bootCfg (GF := GF) km lm au :=
+  leaseBootCfg_at_lx hd (Or.inr ⟨hlm, hexp⟩) hkm ha ht
 
 end
 

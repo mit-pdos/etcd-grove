@@ -52,12 +52,11 @@ private theorem fresh_withBuilt (R : ImgR etcdDistGF)
 
 /-- The guarded member uses the existing recovery and early crash proofs.
 The constructor at a fresh disk supplies the remaining case of NewServer. -/
-theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry)
+theorem hypsGuarded_lx [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry)
     (i : Nat) (a : Inputs) (Hd : d.WellFormed)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
-    {lm : lease.Mode} (hlm : lmOf d = lm)
-    (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
+    {lm : lease.Mode} (hlx : leaseModeOk d lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
     (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
@@ -78,8 +77,21 @@ theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : 
     rel := fun x m hm => ⟨rsOf x.σ, dataOf x.D, hm⟩
     fr := fresh_withBuilt R B c d bl i
       (freshCfg c d bl i (pinInputs a) Hd hb h crashCoreUF_law_holds crashCoreRF_law_holds lm)
-    newServer := newServer_law_imageGuarded c d bl i a Hd hcret hb he hlm hexp hprefix hs hf
+    newServer := newServer_law_imageGuarded_lx c d bl i a Hd hcret hb he hlx hprefix hs hf
     start := start_guarded c d bl i a lm }
+
+/-- `hypsGuarded_lx` at the deployment's own lease mode, with the workload assumption `hexp`. -/
+theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : List LogEntry)
+    (i : Nat) (a : Inputs) (Hd : d.WellFormed)
+    (hcret : c.γk.cret = cretOf d)
+    (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
+    {lm : lease.Mode} (hlm : lmOf d = lm)
+    (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
+    (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
+    (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
+    (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
+    ImgR.Hyps (memberGuarded c d bl i π a) c d bl i d.cfg.auth lm :=
+  hypsGuarded_lx c d bl i a Hd hcret hb he (Or.inr ⟨hlm, hexp⟩) hprefix hs hf
 
 end X04
 
