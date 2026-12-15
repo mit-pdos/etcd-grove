@@ -1,10 +1,12 @@
 /-
-**Trust boundary**: the client's `Close` returns (an axiom; see
-`Spec/go_etcd_io/etcd/client/v3/Client__Close.lean`). Lean-first (no Rocq counterpart).
+**Trust boundary**: the client's `Close` returns (the axiom `Client.Close.implOk`, `ImplOk.lean`, on the
+`opaque` body the `Assumptions` pin the entry to; until etcd-grove#94 N6, 2026-12-15, this file's axiom;
+see `Spec/go_etcd_io/etcd/client/v3/Client__Close.lean`). Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.Client__Close
+public import Proof.go_etcd_io.etcd.client.v3.ImplOk
 
 @[expose] public section
 
@@ -13,7 +15,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -22,7 +24,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **Trust boundary** (the auth plan's E2d): `Close` (`client.go`) cancels the client's context
+/-- From the trust boundary `Client.Close.implOk` (`ImplOk.lean`; etcd-grove#94 N6, 2026-12-15: until then
+this was the axiom). The claim (the auth plan's E2d): `Close` (`client.go`) cancels the client's context
 (its own `cancel`), closes its `Watcher` (under the watcher's lock, each stream closed and the
 streams map set to `nil`, which `watcherMu` allows at every environment; each stream's `close` returns,
 also for streams the cross-machine watch contracts opened, `notes/axiom-review/n3-watch-dist.md` T5,
@@ -34,7 +37,11 @@ the context's error. Every step keeps the invariants the proofs state of the cli
 result is not specified. Not translated: `Close` reaches `lessor.Close` and grpc's `Close`, and
 `ContextError` needs the client context's error facts (`ctxErrClient`), none of which `newClient`,
 its one caller here, holds. -/
-axiom Client.Close.wp_proof : Client.Close.spec (GF := GF) (hG := hG)
+theorem Client.Close.wp_proof : Client.Close.spec (GF := GF) (hG := hG) := by
+  intro c
+  wp_start as Hpre
+  wp_apply (Client.Close.implOk c) $$ [$Hpre]
+  iexact HΦ
 
 end proof
 
