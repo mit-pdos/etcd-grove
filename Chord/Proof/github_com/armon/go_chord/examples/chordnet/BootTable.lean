@@ -71,7 +71,6 @@ def ownedPkgs : List GoString :=
 
 /-- A program's table gives every package of `chordnet`'s import closure its fact. -/
 structure BootG (G : GoString → IProp GF) : Prop where
-  e_crypto_internal_boring_sig : G pkg_id.crypto.internal.boring.sig = isPkgInit (PROP := IProp GF) pkg_id.crypto.internal.boring.sig
   e_internal_abi : G pkg_id.internal.abi = isPkgInit (PROP := IProp GF) pkg_id.internal.abi
   e_unsafe : G pkg_id.«unsafe» = isPkgInit (PROP := IProp GF) pkg_id.«unsafe»
   e_internal_gomodel : G pkg_id.internal.gomodel = isPkgInit (PROP := IProp GF) pkg_id.internal.gomodel
@@ -84,6 +83,8 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_internal_synctest : G pkg_id.internal.synctest = isPkgInit (PROP := IProp GF) pkg_id.internal.synctest
   e_sync : G pkg_id.sync = isPkgInit (PROP := IProp GF) pkg_id.sync
   e_io : G pkg_id.io = isPkgInit (PROP := IProp GF) pkg_id.io
+  e_bytes : G pkg_id.bytes = isPkgInit (PROP := IProp GF) pkg_id.bytes
+  e_crypto_internal_boring_sig : G pkg_id.crypto.internal.boring.sig = isPkgInit (PROP := IProp GF) pkg_id.crypto.internal.boring.sig
   e_hash : G pkg_id.hash = isPkgInit (PROP := IProp GF) pkg_id.hash
   e_crypto_internal_boring : G pkg_id.crypto.internal.boring = isPkgInit (PROP := IProp GF) pkg_id.crypto.internal.boring
   e_crypto_fips140 : G pkg_id.crypto.fips140 = isPkgInit (PROP := IProp GF) pkg_id.crypto.fips140
@@ -119,16 +120,11 @@ structure BootG (G : GoString → IProp GF) : Prop where
   e_github_com_goose_lang_std_std_core : G pkg_id.github_com.goose_lang.std.std_core = isPkgInit (PROP := IProp GF) pkg_id.github_com.goose_lang.std.std_core
   e_github_com_goose_lang_std : G pkg_id.github_com.goose_lang.std = isPkgInit (PROP := IProp GF) pkg_id.github_com.goose_lang.std
   e_github_com_tchajed_marshal : G pkg_id.github_com.tchajed.marshal = isPkgInit (PROP := IProp GF) pkg_id.github_com.tchajed.marshal
-  e_bytes : G pkg_id.bytes = isPkgInit (PROP := IProp GF) pkg_id.bytes
   e_log : G pkg_id.log = isPkgInit (PROP := IProp GF) pkg_id.log
   e_sort : G pkg_id.sort = isPkgInit (PROP := IProp GF) pkg_id.sort
   e_github_com_armon_go_chord : G pkg_id.github_com.armon.go_chord = isPkgInit (PROP := IProp GF) pkg_id.github_com.armon.go_chord
   e_github_com_mit_pdos_etcd_grove_examples_lib_scw : G pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw = isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.scw
   e_github_com_armon_go_chord_examples_chordnet : G pkg_id.github_com.armon.go_chord.examples.chordnet = isPkgInit (PROP := IProp GF) pkg_id.github_com.armon.go_chord.examples.chordnet
-
-theorem wf_crypto_internal_boring_sig {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.crypto.internal.boring.sig G :=
-  And.intro h.e_crypto_internal_boring_sig True.intro
 
 theorem wf_internal_abi {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.internal.abi G :=
@@ -177,6 +173,14 @@ theorem wf_sync {G : GoString → IProp GF} (h : BootG G) :
 theorem wf_io {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.io G :=
   And.intro h.e_io ⟨wf_errors h, wf_sync h, True.intro⟩
+
+theorem wf_bytes {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.bytes G :=
+  And.intro h.e_bytes ⟨wf_errors h, wf_io h, True.intro⟩
+
+theorem wf_crypto_internal_boring_sig {G : GoString → IProp GF} (h : BootG G) :
+    GetIsPkgInitProp pkg_id.crypto.internal.boring.sig G :=
+  And.intro h.e_crypto_internal_boring_sig True.intro
 
 theorem wf_hash {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.hash G :=
@@ -318,10 +322,6 @@ theorem wf_github_com_tchajed_marshal {G : GoString → IProp GF} (h : BootG G) 
     GetIsPkgInitProp pkg_id.github_com.tchajed.marshal G :=
   And.intro h.e_github_com_tchajed_marshal ⟨wf_encoding_binary h, wf_github_com_goose_lang_std h, True.intro⟩
 
-theorem wf_bytes {G : GoString → IProp GF} (h : BootG G) :
-    GetIsPkgInitProp pkg_id.bytes G :=
-  And.intro h.e_bytes ⟨wf_errors h, wf_io h, True.intro⟩
-
 theorem wf_log {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.log G :=
   And.intro h.e_log ⟨wf_io h, wf_sync h, wf_sync_atomic h, True.intro⟩
@@ -340,12 +340,7 @@ theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_scw {G : GoString → IPr
 
 theorem wf_github_com_armon_go_chord_examples_chordnet {G : GoString → IProp GF} (h : BootG G) :
     GetIsPkgInitProp pkg_id.github_com.armon.go_chord.examples.chordnet G :=
-  And.intro h.e_github_com_armon_go_chord_examples_chordnet ⟨wf_crypto_sha1 h, wf_math_rand h, wf_time h, wf_github_com_armon_go_chord h, wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, True.intro⟩
-
-theorem wfO_crypto_internal_boring_sig {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.internal.boring.sig (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.internal.boring.sig ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_crypto_internal_boring_sig) True.intro
+  And.intro h.e_github_com_armon_go_chord_examples_chordnet ⟨wf_bytes h, wf_crypto_sha1 h, wf_math_rand h, wf_time h, wf_github_com_armon_go_chord h, wf_github_com_mit_pdos_etcd_grove_examples_lib_scw h, True.intro⟩
 
 theorem wfO_internal_abi {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.abi (gOff S G) :=
@@ -406,6 +401,16 @@ theorem wfO_io {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.io (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.io ∉ ownedPkgs) (hS _ hm))).trans
     h.e_io) ⟨wfO_errors h S hS, wfO_sync h S hS, True.intro⟩
+
+theorem wfO_bytes {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.bytes (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.bytes ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_bytes) ⟨wfO_errors h S hS, wfO_io h S hS, True.intro⟩
+
+theorem wfO_crypto_internal_boring_sig {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.crypto.internal.boring.sig (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.crypto.internal.boring.sig ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_crypto_internal_boring_sig) True.intro
 
 theorem wfO_hash {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.hash (gOff S G) :=
@@ -581,11 +586,6 @@ theorem wfO_github_com_tchajed_marshal {G : GoString → IProp GF} (h : BootG G)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.github_com.tchajed.marshal (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.github_com.tchajed.marshal ∉ ownedPkgs) (hS _ hm))).trans
     h.e_github_com_tchajed_marshal) ⟨wfO_encoding_binary h S hS, wfO_github_com_goose_lang_std h S hS, True.intro⟩
-
-theorem wfO_bytes {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.bytes (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.bytes ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_bytes) ⟨wfO_errors h S hS, wfO_io h S hS, True.intro⟩
 
 theorem wfO_log {G : GoString → IProp GF} (h : BootG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.log (gOff S G) :=

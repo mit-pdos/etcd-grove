@@ -158,12 +158,10 @@ func Join(conf *Config, trans Transport, existing string) (*Ring, error) {
 			return nil, fmt.Errorf("Failed to find successor for vnodes! Got no vnodes!")
 		}
 
-		// Assign the successors
+		// Assign the successors (in order, without ourselves or repeats: insertSuccessor)
 		vn.mu.Lock()
-		for idx, s := range succs {
-			if idx < len(vn.successors) {
-				vn.successors[idx] = s
-			}
+		for _, s := range succs {
+			vn.insertSuccessor(s)
 		}
 		vn.mu.Unlock()
 	}

@@ -8,6 +8,7 @@ nils (`nilsuffix_dropLast`) and stops at a non-nil last element, when no nil is 
 -/
 module
 
+public import Chord.Proof.github_com.armon.go_chord.SuccList
 public import Chord.Spec.github_com.armon.go_chord.Ring__Lookup
 public import Chord.Spec.github_com.armon.go_chord.Ring__nearestVnode
 public import Chord.Spec.github_com.armon.go_chord.localVnode__FindSuccessors
@@ -84,7 +85,7 @@ theorem Ring.Lookup.wp_proof
     iexists lt, t, cfg, cv
     iframe Hcfg Hcv Htr Hmu Hlt
     ipureintro; exact ⟨⟨Hnv, Hns, Hhf, Hdel⟩, Hhb⟩
-  icases Hres with (%Hne | ⟨%Heq, %ps, Hps, %Hpsn, #Hpre⟩)
+  icases Hres with (%Hne | ⟨%Heq, %ps, Hps, %Hpsn, #Hpre, #Hsort⟩)
   · cases err with
     | nil => exact absurd rfl Hne.1
     | ok e =>
@@ -93,13 +94,15 @@ theorem Ring.Lookup.wp_proof
       iframe
       ileft; ipureintro; exact Hne.1
   subst Heq
+  rw [show ([] : List w8) ++ crypto.sha1.sha1 ([] ++ kb) = crypto.sha1.sha1 kb by simp]
   wp_auto
   ipersist Hps
   ihave HI : (∃ (s' : GoSlice) (qs : List Loc), "successors" ∷ successors_ptr ↦ s' ∗
-      "#Hs'" ∷ s' ↦*□ qs ∗ "#Hqs" ∷ vnPrefix ok qs ∗ "%Hqsn" ∷ ⌜qs.length ≤ sint.nat n⌝ : IProp GF)
+      "#Hs'" ∷ s' ↦*□ qs ∗ "#Hqs" ∷ vnPrefix ok qs ∗ "#Hqo" ∷ ptrsSorted (crypto.sha1.sha1 kb) qs ∗
+      "%Hqsn" ∷ ⌜qs.length ≤ sint.nat n⌝ : IProp GF)
       $$ [successors]
   · iexists sl, ps
-    iframe successors Hps Hpre
+    iframe successors Hps Hpre Hsort
     ipureintro; exact Hpsn.1
   wp_for HI
   ihave %Hsl := ownSlice_len _ _ _ $$ Hs'
@@ -131,8 +134,10 @@ theorem Ring.Lookup.wp_proof
       ihave #Hs4 : (slice.slice s' Loc (W64 0) (s'.len - W64 1) ↦*□ qs.dropLast : IProp GF) $$ [Hs3]
       · rw [← htake]; iexact Hs3
       iframe HΦ «$res0» «$res1» Hkey Hd Hkhcap Hkh Htok
+      ihave #Hqo2 : ptrsSorted (GF := GF) (crypto.sha1.sha1 kb) qs.dropLast $$ [Hqo]
+      · rw [← htake]; iapply ptrsSorted_take $$ Hqo
       iexists slice.slice s' Loc (W64 0) (s'.len - W64 1), qs.dropLast
-      iframe successors Hs4
+      iframe successors Hs4 Hqo2
       isplitl
       · iunfold vnPrefix
         iexists a, b'
@@ -156,7 +161,7 @@ theorem Ring.Lookup.wp_proof
       isplitr
       · ipureintro; rfl
       iexists qs
-      iframe Hs' Ha
+      iframe Hs' Ha Hqo
       ipureintro
       constructor <;> word
   · wp_if_destruct

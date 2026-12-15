@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
-`betweenRightIncl`'s spec: a boolean (whether `key` is between `id1` and `id2`, right
-inclusive; nothing is promised of it: safety never rests on it); the three byte slices kept.
+`betweenRightIncl`'s spec: whether `key` is between `id1` and `id2` on the ring, right inclusive
+(`ringBetweenRI`: a lookup's answer is in order from the key because of it); the three byte slices kept.
 -/
 module
 
@@ -34,7 +34,7 @@ abbrev betweenRightIncl.spec : Prop :=
   ∀ (a b k : GoSlice) (da db dk : DFrac) (A B K : List w8),
   {{ isPkgInit (PROP := IProp GF) pkg ∗ a ↦*{da} A ∗ b ↦*{db} B ∗ k ↦*{dk} K }}
     (App (App (App (Val (@! github_com.armon.go_chord.betweenRightIncl)) (Val #a)) (Val #b)) (Val #k))
-  {{ (r : Bool), RET #r; a ↦*{da} A ∗ b ↦*{db} B ∗ k ↦*{dk} K }}
+  {{ RET #(decide (ringBetweenRI A B K)); a ↦*{da} A ∗ b ↦*{db} B ∗ k ↦*{dk} K }}
 
 end spec
 

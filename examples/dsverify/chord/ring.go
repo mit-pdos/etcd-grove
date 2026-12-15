@@ -96,7 +96,7 @@ func (r *Ring) setLocalSuccessors() {
 	for idx, vnode := range r.vnodes {
 		vnode.mu.Lock()
 		for i := 0; i < numSuc; i++ {
-			vnode.successors[i] = &r.vnodes[(idx+i+1)%numV].Vnode
+			vnode.insertSuccessor(&r.vnodes[(idx+i+1)%numV].Vnode)
 		}
 		vnode.mu.Unlock()
 	}

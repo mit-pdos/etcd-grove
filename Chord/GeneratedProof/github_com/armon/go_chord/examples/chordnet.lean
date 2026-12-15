@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.bytes
 public import Perennial.GeneratedProof.crypto.sha1
 public import Chord.GeneratedProof.github_com.armon.go_chord
 public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.scw

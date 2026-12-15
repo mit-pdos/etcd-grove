@@ -189,10 +189,9 @@ macro "next_scan2" : tactic => `(tactic| (
       · iframe Hfs; ipureintro; exact Hp_lookup
       (try wp_auto)
       wp_apply (wp_between vv.Id' key pv.Id' DFrac.discard dk DFrac.discard vid kb pid) $$ [Hkey]
-        as %bres ⟨-, Hkey, -⟩
+        as ⟨-, Hkey, -⟩
       · iframe Hvid Hkey Hpid
       wp_if_destruct
-      rotate_left
       · -- found: break
         (try wp_auto)
         simp only [hbf, _root_.and_self, ↓reduceIte]
@@ -309,10 +308,9 @@ theorem closestPreceedingVnodeIterator.Next.wp_proof
       · iframe Hss; ipureintro; exact Hp_lookup
       (try wp_auto)
       wp_apply (wp_between vv.Id' key pv.Id' DFrac.discard dk DFrac.discard vid kb pid) $$ [Hkey]
-        as %bres ⟨-, Hkey, -⟩
+        as ⟨-, Hkey, -⟩
       · iframe Hvid Hkey Hpid
       wp_if_destruct
-      rotate_left
       · -- found: break
         (try wp_auto)
         simp only [hbs, _root_.and_self, ↓reduceIte]

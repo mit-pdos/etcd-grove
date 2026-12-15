@@ -3,9 +3,9 @@
 The proof of `Join.spec` (`Chord/Spec/github_com/armon/go_chord/Join.lean`), over its callees'
 specs: `hashBits` as in `Create`; the existing ring's vnodes (`TCPTransport.ListVnodes`); the ring
 (`Ring.init`); then, per vnode, the nearest remote vnode (`nearestVnodeToKey`), its successors
-(`TCPTransport.FindSuccessors`), copied under the vnode's lock into its successors, all nil before
-(its flag `started` is false: the creator's half), one index at a time (`succFill`), after which
-the flag is set; last, a stabilization round per vnode (`localVnode.stabilize`).
+(`TCPTransport.FindSuccessors`), inserted under the vnode's lock into its successors, all nil before
+(its flag `started` is false: the creator's half), one at a time (`insertSuccessor`, which keeps the
+list an ordered set, `succList`), after which the flag is set; last, a stabilization round per vnode (`localVnode.stabilize`).
 -/
 module
 
@@ -21,6 +21,8 @@ public import Perennial.Spec.fmt.Errorf
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 public import Chord.Proof.github_com.armon.go_chord.Defs
+public import Chord.Spec.github_com.armon.go_chord.localVnode__insertSuccessor
+public import Chord.Proof.github_com.armon.go_chord.SuccList
 import all Chord.Proof.github_com.armon.go_chord.Api
 
 @[expose] public section
@@ -52,7 +54,8 @@ theorem Join.wp_proof
     (wp_init : Ring.init.spec (GF := GF) (hG := hG))
     (wp_stabilize : localVnode.stabilize.spec (GF := GF) (hG := hG))
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
-    (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
+    (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
+    (wp_insertSuccessor : localVnode.insertSuccessor.spec (GF := GF) (hG := hG)) :
     Join.spec (GF := GF) (hG := hG) := by
   intro ok c cv t existing Hoff Hcfg Hown Hb
   wp_start as ⟨Hc, #Htcp, Htok, #Hex⟩
@@ -147,7 +150,7 @@ theorem Join.wp_proof
     rw [Hns]
     wp_apply (wp_FindSuccessors ok t np (W64 8) vv.Id' vid _) as %ss %err ⟨-, #Herr2, Hres2⟩
     · iframe Hout Hnpv Hvid
-    icases Hres2 with (%Hne2 | ⟨%Heq2, %news, Hnews, %Hnewsl, #Hnewsv⟩)
+    icases Hres2 with (%Hne2 | ⟨%Heq2, %news, Hnews, %Hnewsl, #Hnewsv, -⟩)
     · cases err with
       | nil => exact absurd rfl Hne2
       | ok e =>
@@ -198,55 +201,49 @@ theorem Join.wp_proof
     have Holdn := eq_replicate_null Hol (Hold rfl)
     subst Holdn
     try wp_auto
-    ihave HJ : (∃ (j k : w64) (x : Loc), "i" ∷ i_ptr ↦ j ∗ "idx" ∷ idx_ptr ↦ k ∗ "s" ∷ s_ptr ↦ x ∗
-        "Hss" ∷ succS ↦* succFill news (sint.nat j) ∗
-        "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z ss.len⌝ : IProp GF) $$ [i idx s Hss]
-    · iexists W64 0, _, _
-      rw [show sint.nat (W64 0) = 0 from rfl, succFill_zero]
-      iframe
-      ipureintro; word
+    ihave HJ : (∃ (j : w64) (x : Loc) (cur : List Loc), "i" ∷ i_ptr ↦ j ∗ "s" ∷ s_ptr ↦ x ∗
+        "Hsf" ∷ lv.[localVnode, go!"successors"] ↦ succS ∗ "Hss" ∷ succS ↦* cur ∗
+        "#Hsuc" ∷ succList ok lv cur ∗
+        "%Hj" ∷ ⌜cur.length = 8 ∧ 0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z ss.len⌝ : IProp GF) $$ [i s Hsf Hss Hsopt]
+    · iexists W64 0, _, List.replicate 8 null
+      iframe i s Hsf Hss Hsopt
+      ipureintro; refine ⟨by simp, ?_⟩; word
     wp_for HJ
-    wp_if_destruct
-    · simp only [Hj.1, Hif, and_self, ↓reduceIte]
+    obtain ⟨Hcl, Hj⟩ := Hj
+    by_cases Hlt : sint.Z j < sint.Z ss.len
+    · simp only [decide_eq_true Hlt, ↓reduceIte]
+      try wp_auto
+      simp only [Hj.1, Hlt, _root_.and_self, ↓reduceIte]
       list_elem news (sint.nat j) as x
       wp_apply wp_load_slice_index ss (sint.Z j) news _ x Hj.1 $$ [Hnews] with Hnews
       · iframe Hnews; ipureintro; exact Hx_lookup
-      ihave %Hssl := ownSlice_len _ _ _ $$ Hss
-      rw [succFill_length (by word)] at Hssl
-      wp_if_destruct
-      · have hb : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z succS.len := ⟨Hj.1, by word⟩
-        simp only [hb, and_self, ↓reduceIte]
-        wp_apply wp_store_slice_index succS (sint.Z j) (succFill news (sint.nat j)) x $$ [Hss] as Hss
-        · iframe Hss; ipureintro; constructor; word; rw [succFill_length (by word)]; word
-        have hset := succFill_set (j := sint.nat j) (by word) (by word) Hx_lookup
-        wp_for_post
-        iframe
-        iexists j + W64 1, j, x
-        rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word]
-        rw [show (sint.Z j).toNat = sint.nat j from rfl, hset]
-        iframe
-        ipureintro; word
-      · wp_for_post
-        iframe
-        iexists j + W64 1, j, x
-        rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word, succFill_ge (by word)]
-        iframe
-        ipureintro; word
-    · have hjn : sint.nat j = news.length := by word
-      rw [hjn]
+      ihave #Hxv := BigSepL.bigSepL_lookup Hx_lookup $$ Hnewsv
+      try wp_auto
+      wp_apply (wp_insertSuccessor ok lv x succS cur Hcl) $$ [Hsf Hss]
+        as ⟨%cur', Hsf, Hss, #Hsuc', %Hl'⟩
+      · iframe Hsf Hss Hsuc
+        iunfold optVnodePtr; iright; iexact Hxv
+      try wp_auto
+      wp_for_post
+      iframe
+      iexists j + W64 1, x, cur'
+      iframe i s Hsf Hss Hsuc'
+      ipureintro; refine ⟨Hl', ?_⟩; word
+    · simp only [decide_eq_false Hlt, Bool.false_eq_true, ↓reduceIte]
+      try wp_auto
       imod dghostVar_update_halves true γ false false $$ Hγ Hg with ⟨Hγ, -⟩
       imod dghostVar_persist γ _ true $$ Hγ with Hγ
-      ihave Hsopt2 := succFill_opt ok news news.length $$ Hnewsv
-      wp_apply (wp_Unlock _ _ _) $$ [Hlocked Hsf Hss Hff Hfs Hlf Hpred Hstab Htmr Hγ Hfopt Hpopt Hsopt2]
+      ihave %Hshape := succList_shape ok lv cur $$ Hsuc
+      wp_apply (wp_Unlock _ _ _) $$ [Hlocked Hsf Hss Hff Hfs Hlf Hpred Hstab Htmr Hγ Hfopt Hpopt]
       · iframe Hmu Hlocked
         inext
         iunfold vnLockInv
-        iexists succS, fingS, succFill news news.length, fings, lastf, pred, stab, tmr, true
+        iexists succS, fingS, cur, fings, lastf, pred, stab, tmr, true
         iframe
         isplitr
         · ipureintro
-          exact ⟨succFill_length (Nat.le_refl _), Hfl, Hlf0, Hlf1, succFill_shape Hnn, fun h => by cases h⟩
-        · iexact Hsopt2
+          exact ⟨Hcl, Hfl, Hlf0, Hlf1, Hshape, fun h => by cases h⟩
+        iexact Hsuc
       wp_for_post
       iframe
       iexists i + W64 1, lv
@@ -268,8 +265,10 @@ theorem Join.wp_proof
       iframe
       ipureintro; word
     wp_for HK
-    wp_if_destruct
-    · simp only [Hk.1, Hif, _root_.and_self, ↓reduceIte]
+    by_cases Hklt : sint.Z k < sint.Z vsl.len
+    · simp only [decide_eq_true Hklt, ↓reduceIte]
+      try wp_auto
+      simp only [Hk.1, Hklt, _root_.and_self, ↓reduceIte]
       list_elem lvs (sint.nat k) as lv
       wp_apply wp_load_slice_index vsl (sint.Z k) lvs _ lv Hk.1 $$ [] with -
       · iframe Hvs; ipureintro; exact Hlv_lookup
@@ -286,7 +285,9 @@ theorem Join.wp_proof
       iexists k + W64 1, lv
       iframe
       ipureintro; word
-    · iapply HΦ
+    · simp only [decide_eq_false Hklt, Bool.false_eq_true, ↓reduceIte]
+      try wp_auto
+      iapply HΦ
       iframe Htok
       iright
       isplitr
