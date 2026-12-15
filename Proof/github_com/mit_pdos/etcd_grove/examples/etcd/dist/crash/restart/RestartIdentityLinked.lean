@@ -46,7 +46,9 @@ incarnation in memberRestartFacts_alloc. -/
 theorem restart_identity {au : Bool} {lm : lease.Mode} (L : GooseLocalGS etcdDistGF) (x : DiskImage) (E : CoPset)
     (hs : Robust.MemberDiskI.StartOk c d bl au lm) (HE : (↑idClusterN : CoPset) ⊆ E)
     (hpok : idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i)))))
-    (hnr : lm ≠ .revocable := by decide) (hexp : lm = .mono → lease.leasesNoExpiry := by intro h; cases h) :
+    (hprefix : lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps := by intro h; cases h)
+    (hrun : letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+            lease.runCfg (GF := etcdDistGF) lm lm := by exact lease.runCfg_none) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     let R := member c d bl i a
@@ -82,7 +84,7 @@ theorem restart_identity {au : Bool} {lm : lease.Mode} (L : GooseLocalGS etcdDis
   ihave #H0k : idNoZero c.γk.ids $$ []
   · iunfold idNoZero; rw [hiss]; iexact H00
   imod (srvMemberBoot_allocK_hist (GF := etcdDistGF) { c.γ with reg := γr } c.cnt c.γk (memberIdD d i) cok slog inc
-    (fun h => by rw [hklg] at h; exact (hnr h).elim) hpo) $$ Hkvr Hclk Hpik Hkfk H0k Hkey [Hwt0]
+    (fun h => hprefix (hklg.symm.trans h)) hpo) $$ Hkvr Hclk Hpik Hkfk H0k Hkey [Hwt0]
     with ⟨%ρ, %Hρ, #Hkvρ, Hrdn, Hlw, Hmem⟩
   · rw [hwn]; iexact Hwt0
   obtain ⟨Hρ, hhist⟩ := Hρ
@@ -110,10 +112,7 @@ theorem restart_identity {au : Bool} {lm : lease.Mode} (L : GooseLocalGS etcdDis
       refine ⟨hraft, hc0'.trans hc0, hch'.trans hch, hlog'.trans hlog, hpfx, ?_, hau'.trans hcau,
         memberLtOk_of_kvCongr hcg hlt⟩
       rw [hklg', hklg]
-      cases lm with
-      | none => exact lease.runCfg_none
-      | mono => exact lease.runCfg_mono (hexp rfl)
-      | revocable => exact (hnr rfl).elim
+      exact hrun
     isplitr
     · ipureintro; exact hns
     iframe Hsrl Hidc Hpfxi HNZ0 Hpmint Hrdctx

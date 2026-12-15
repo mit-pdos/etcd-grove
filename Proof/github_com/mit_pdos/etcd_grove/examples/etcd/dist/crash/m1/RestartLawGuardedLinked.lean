@@ -1,4 +1,5 @@
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseFreshLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartCoreGuardedLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartImagePreLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStartBuiltLinked
@@ -103,7 +104,9 @@ theorem newServer_law_imageGuarded (a : Inputs)
     (Hd : d.WellFormed)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
-    {lm : lease.Mode} (hnr : lm ≠ .revocable) (hexp : lm = .mono → lease.leasesNoExpiry)
+    {lm : lease.Mode} (hlm : lmOf d = lm)
+    (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
+    (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
     (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth := by
@@ -111,7 +114,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
   have hImgSelRt : imgRestartPreH.law (memberGuarded c d bl i π a) KS c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw)
       (memberRestartInst c d bl i) lm :=
-    restart_linkedPreH c d bl i a Hd hSO hnr hexp hb Henv.disk.2
+    restart_linkedPreH c d bl i a Hd hSO hlm hexp hprefix hb Henv.disk.2
   have hCfg : cfgOk.law (memberGuarded c d bl i π a) d i :=
     facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0)
       (extra c d bl i (pinInputs a))
@@ -131,6 +134,8 @@ theorem newServer_law_imageGuarded (a : Inputs)
   obtain ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hcok
   simp only [ImgR.IB, ImgR.I, codeI]
   iintro Hcode
+  ihave ⟨Hcode, Hsp⟩ := spenderRun_split _ ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i))
+    lm hklg $$ Hcode
   iunfold memberDistFacts at Hdf
   icases Hdf with ⟨#Hpaf, #Hat, #Hnbg⟩
   simp only [memberClD, memberClOf]
@@ -230,10 +235,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
   have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
   have hvsγ : ({ c.γ with reg := r } : SrvRaft).vs = distPs d := hvs
   have hbootLease : lease.bootCfg (GF := etcdDistGF) ρ.rd.kv.lm lm ρ.rd.kv.au := by
-    cases lm with
-    | none => exact lease.bootCfg_none _ _ hlmρ
-    | mono => exact lease.bootCfg_mono _ _ hlmρ (hexp rfl)
-    | revocable => exact (hnr rfl).elim
+    exact leaseBootCfg_at (GF := etcdDistGF) Hd hexp hlm hlmρ hau' h3
   ihave #Hsls' : [∗map] n ↦ sl ∈ M, sl ↦*□ iuOf (gmsD d) n $$ []
   · rw [← iuP_peerOf]; iexact Hsls
   ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
@@ -264,6 +266,8 @@ theorem newServer_law_imageGuarded (a : Inputs)
     isplitr
     · iExactEq Hsls'; rfl
     ipureintro; exact fun _ => etcd_dist.advOk_iuOf Hd m (List.mem_of_getElem? hm)
+  ihave Hspn := spenderRun_open (γ := c.γ) ρ (memberIdD d i) (memberDataNU c d bl i).γr r hcg hraft $$ [Hsp]
+  · iExactEq Hsp; rfl
   letI : MemStorReg etcdDistGF := ⟨r⟩
   iapply (coreGuarded ⟨fl, lctx, nh, gs, th, cr⟩
       (memberCfg (configOf d m cl) lg cluster pu cu
@@ -273,9 +277,11 @@ theorem newServer_law_imageGuarded (a : Inputs)
       (KS ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
       (fun γA ρw => memberRestartSeam c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf γA ρw)
       (memberRestartPinnedSeam c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
+      (memberDataNU c d bl i).γr
       (memberRestartPinned_seed c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf)
+      (memberRestart_spender_at c d bl i π a ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf ρ.rd.raft ρ.rd.kv (memberIdD d i))
       hraft Hrn (by show c.γ.rule = _; exact Hγb.2) Hnsn hc0' hch'
-      (by rw [hlmρ]; exact hnr) hlog'
+      hlog'
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
       (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
@@ -289,8 +295,8 @@ theorem newServer_law_imageGuarded (a : Inputs)
       hbootLease
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) rfl hwd HwbN hbind hcbl hhnl
       (lawSeam c d bl i π ⟨fl, lctx, nh, gs, th, cr⟩ γw γd γf r))
-    $$ [Hγa' Hlh Hls Htok HRf HPb Hrauth Hfacts Hsh Hwt Hkvs Hcok' Hrev Hrdn Hlw]
-  · iframe Hγa' Htok Hro HRf HPb Hrauth Hfacts Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx Hsh Hwt Hkvs Hcok' Hrev
+    $$ [Hγa' Hspn Hlh Hls Htok HRf HPb Hrauth Hfacts Hsh Hwt Hkvs Hcok' Hrev Hrdn Hlw]
+  · iframe Hγa' Hspn Htok Hro HRf HPb Hrauth Hfacts Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx Hsh Hwt Hkvs Hcok' Hrev
       Hrdn Hlw Hkvρ Hnet Hpao Hcci
     isplitl [Hlh Hls]
     · ihave Hlsl : iprop(ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗

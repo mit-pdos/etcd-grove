@@ -125,7 +125,8 @@ abbrev newServerFresh.law (I : Robust.MemberDiskI etcdDistGF) (c : ClusterNames)
       memberDistFacts c d boot i -∗
       etcdstart.clusterFacts (memberClD c d boot).γ (memberClD c d boot).γk (memberClD c d boot).issued
         (memberClD c d boot).cnt (memberClD c d boot).wn (memberClD c d boot).fs (memberClD c d boot).gen -∗
-      I.code γm L .fresh -∗
+      (if lm = .revocable then iprop(I.code γm L .fresh ∗
+          spenderRun ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i))) else I.code γm L .fresh) -∗
       server.MainLogger.nsStepB
         (fun srv ρ E₀ γl => I.built γm L .fresh srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm γl)
         (fun _ => True) cv lg (d.members.map peerOf) (c.view au) au)
@@ -170,7 +171,7 @@ theorem newServer_law_image (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
   iintro #Hpkg #Hzlg #Hcfg #Hdf #Hcf
   simp only [memberClOk, memberClD, memberClOf] at Hcok
   obtain ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hcok
-  simp only [ImgR.IB, ImgR.I, codeI]
+  simp only [ImgR.IB, ImgR.I, codeI, ↓reduceIte, show lease.Mode.none ≠ .revocable by decide]
   iintro Hcode
   -- the deployment's facts
   iunfold memberDistFacts at Hdf

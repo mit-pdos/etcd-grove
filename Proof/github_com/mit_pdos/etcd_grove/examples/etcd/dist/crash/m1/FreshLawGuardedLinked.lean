@@ -61,7 +61,9 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     (Hd : d.WellFormed)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
-    {lm : lease.Mode} (hnr : lm ≠ .revocable) (hexp : lm = .mono → lease.leasesNoExpiry)
+    {lm : lease.Mode} (hlm : lmOf d = lm)
+    (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
+    (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) :
     newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth := by
   let R := member c d bl i (pinInputs a)
@@ -102,6 +104,8 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   obtain ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hcok
   simp only [ImgR.IB, ImgR.I, codeI]
   iintro Hcode
+  ihave ⟨Hcode, Hsp⟩ := spenderRun_split _ ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i))
+    lm hklg $$ Hcode
   ihave Hfresh : codeFresh R ⟨fl, lctx, nh, gs, th, cr⟩ $$ [Hcode]
   · iExactEq Hcode; rfl
   iunfold codeFresh at Hfresh
@@ -164,7 +168,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   ihave #H0k : idNoZero c.γk.ids $$ []
   · iunfold idNoZero; rw [hiss]; iexact H00
   imod (srvMemberBoot_allocK_hist (GF := etcdDistGF) { c.γ with reg := γr } c.cnt c.γk (memberIdD d i) cok slog inc
-    (fun h => by rw [hklg] at h; exact (hnr h).elim) hpo) $$ Hkvr Hclk Hpik Hkfk H0k Hkey [Hwt0]
+    hprefix hpo) $$ Hkvr Hclk Hpik Hkfk H0k Hkey [Hwt0]
     with ⟨%ρ, %Hρ, #Hkvρ, Hrdn, Hlw, Hmem⟩
   · rw [hwn]; iexact Hwt0
   obtain ⟨Hρ, hhist⟩ := Hρ
@@ -234,10 +238,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   have hbootlog : BootLog (distPs d) (distCtxs d) bl := Hbf.boot
   have hlmρ : ρ.rd.kv.lm = lm := hklg'.trans hklg
   have hbootLease : lease.bootCfg (GF := etcdDistGF) ρ.rd.kv.lm lm ρ.rd.kv.au := by
-    cases lm with
-    | none => exact lease.bootCfg_none _ _ hlmρ
-    | mono => exact lease.bootCfg_mono _ _ hlmρ (hexp rfl)
-    | revocable => exact (hnr rfl).elim
+    exact leaseBootCfg_at (GF := etcdDistGF) Hd hexp hlm hlmρ (hau'.trans hcau) h3
   ihave #Hsls' : [∗map] n ↦ sl ∈ M, sl ↦*□ iuOf (gmsD d) n $$ []
   · rw [← iuP_peerOf]; iexact Hsls
   ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
@@ -276,9 +277,14 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     isplitr
     · iexact Hpeers
     iexact Hnp
-  -- (#90 pg13) at the mode `none` no registration right (as `CompFirst.compCodeRows_first`)
-  ihave Hspn := spWand_vac (GF := etcdDistGF) (γk := ρ.rd.kv) (memberIdD d i) (ρ.rd.kv.lm = .revocable)
-    (by rw [hlmρ]; exact hnr)
+  ihave Hsp0 := spenderRun_open (γ := c.γ) ρ (memberIdD d i) (memberDataNU c d bl i).γr γr hcg hraft $$ [Hsp]
+  · iExactEq Hsp; rfl
+  iapply wp_notCrashed_acc _ _ rfl
+  try imodintro
+  iintro Hnc
+  imod fresh_spender_at c d bl i a ⟨fl, lctx, nh, gs, th, cr⟩ γds ρ.rd.raft ρ.rd.kv (memberIdD d i)
+    $$ [$Hds $Hsp0] Hnc with ⟨Hnc, Hds, Hspn⟩
+  imodintro; iframe Hnc
   -- Use the same pinned member for the node lend and the constructor.
   have hLend := facadeI_codeRLend_at c d bl i im pB (W64 0) X R ⟨fl, lctx, nh, gs, th, cr⟩ rfl
   have hNS := Perennial.EtcdGrove.NewServer.wp_proofFreshGuarded (G := G) (π := π)
@@ -500,7 +506,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- The two boot paths and all client machines, parameterized by the RPC
 server proof for the deployment's auth mode. -/
-theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode) (hnr : lm ≠ .revocable)
+theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
     (hServe : ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
@@ -514,19 +520,18 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode) (hnr : lm ≠ .revo
   have he : EtcdEnv d := by
     obtain ⟨_, _, h, _⟩ := Hp
     exact h
-  have hexp : lm = .mono → lease.leasesNoExpiry := by
-    rw [← Hcls.2]
+  have hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry := by
     obtain ⟨_, _, _, h, _⟩ := Hp
-    exact lmOf_mono_noExpiry h
-  refine etcdBootCMode_R_retention d Hd Hcls.2 hnr σs σc σn Hp Hfips Hmux hb
+    exact h
+  refine etcdBootCMode_R_retention d Hd Hcls.2 σs σc σn Hp Hfips Hmux hb
     (fun π boot c i => ImgR.IB (Stage1.realRGuarded (G := G) d π boot c i))
     ?_ ?_
-  · intro π bl c i hcret hs
+  · intro π bl c i hcret hprefix hs
     let a := Stage1.inputs Stage1.seamsX π bl c d i
     apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
-    exact X04.hypsGuarded c d bl i a Hd hcret hb he hnr hexp hs
+    exact X04.hypsGuarded c d bl i a Hd hcret hb he Hcls.2 hexp hprefix hs
       (X04.newServerFresh_law_guarded c d bl i a (fun _ _ _ _ => rfl)
-        (fun _ _ _ _ => rfl) Hd hcret hb he hnr hexp hs Hfips)
+        (fun _ _ _ _ => rfl) Hd hcret hb he Hcls.2 hexp hprefix hs Hfips)
   · intro π L
     rw [Hcls.1]
     exact hServe L
@@ -541,7 +546,7 @@ theorem etcdBootCNone_of_serve (au : Bool)
       ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
         Serve_dist.specAtNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) au) :
     EtcdBootCAt (fun d => d.cfg.auth = au ∧ lmOf d = .none) := by
-  exact etcdBootCMode_of_serve au .none (by decide) hServe
+  exact etcdBootCMode_of_serve au .none hServe
 
 /-- Both startup paths accept the deployment's configured compactor. -/
 theorem etcdBootCOff_retention : EtcdBootCAt (fun d => d.cfg.auth = false ∧ lmOf d = .none) := by

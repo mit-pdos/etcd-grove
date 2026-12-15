@@ -2,6 +2,7 @@
    corresponding NewServer ticket. Start consumes the ticket separately. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartDeploymentPreLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseBootCfgLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartTicketUseLinked
 
 @[expose] public section
@@ -73,7 +74,8 @@ variable [π : NetProtoGS]
 
 set_option maxHeartbeats 3200000 in
 theorem restart_linkedPreH (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
-    (hnr : lm ≠ .revocable) (hexp : lm = .mono → lease.leasesNoExpiry)
+    (hlm : lmOf d = lm) (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
+    (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk) :
     imgRestartPreH.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw) (memberRestartInst c d bl i) lm := by
@@ -86,7 +88,9 @@ theorem restart_linkedPreH (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed) (h
   have hLat : atCtx L = L := by
     cases L; simp only [atCtx] at hL ⊢; subst hL; rfl
   iintro ⟨#Hpkg, #Hcf, Hcode⟩
-  imod (restart_identity c d bl i (pinInputs a) L x E hs hI hpok hnr hexp) $$ [$Hcf $Hcode] with
+  have hm : c.γk.lm = lm := hs.1.2.2.2.2.2.2.2.2.1
+  have hrun := lease.bootCfg_run (leaseBootCfg_at (GF := etcdDistGF) Hd hexp hlm rfl rfl ht)
+  imod (restart_identity c d bl i (pinInputs a) L x E hs hI hpok (fun h => hprefix (hm.trans h)) hrun) $$ [$Hcf $Hcode] with
     ⟨%γw, %γd, %γf, %r, %ρ, %hk, #Hrf, Hreg, HW, HD, HR, #Hrcpt⟩
   imodintro
   iunfold etcdstart.clusterFacts at Hcf

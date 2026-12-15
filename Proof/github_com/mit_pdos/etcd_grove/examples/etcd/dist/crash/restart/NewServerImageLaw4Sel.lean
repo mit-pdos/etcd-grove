@@ -255,7 +255,7 @@ theorem newServer_law_imageSel (R : ImgR etcdDistGF) (KS : RestartSeams etcdDist
   iintro #Hpkg #Hzlg #Hcfg #Hdf #Hcf
   simp only [memberClOk, memberClD, memberClOf] at Hcok
   obtain ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hcok
-  simp only [ImgR.IB, ImgR.I, codeI]
+  simp only [ImgR.IB, ImgR.I, codeI, ↓reduceIte, show lease.Mode.none ≠ .revocable by decide]
   iintro Hcode
   iunfold memberDistFacts at Hdf
   icases Hdf with ⟨#Hpaf, #Hat, #Hnbg⟩

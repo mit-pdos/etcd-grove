@@ -1,6 +1,7 @@
 /- The guarded first-start constructor uses the installed fresh writer,
 the pinned WAL handover and the held batch family. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeasePrimaryForce
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyThreadQ
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MetaReadAnyBackend
@@ -472,8 +473,8 @@ theorem NewServer.wp_proofFreshGuarded
         "#Hpmint" ∷ srvPropMint ρ.rd.raft ρ.ids ∗ "#Hrdctx" ∷ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗
         "Hids" ∷ idShare ρ.ids ∗
         "Hwtok" ∷ idWaitTok ρ.ids ∗
-        -- (pg14) the registration right (`NewServer.specGAtA`'s `"Hsp"`; registered at step 4)
-        "Hsp" ∷ (⌜ρ.rd.kv.lm = .revocable⌝ -∗ spRight ρ.rd.kv id) ∗
+        "Hspw" ∷ (⌜ρ.rd.kv.lm = .revocable⌝ -∗
+          ∃ b, spLive ρ.rd.raft ρ.rd.kv id b (memberDataNU cn dep bl i).γr 0) ∗
         "Hkvs" ∷ srvApi.newServerStoreFreshA E₀.γs ∗
         "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
         "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
@@ -548,10 +549,6 @@ theorem NewServer.wp_proofFreshGuarded
   wp_start
   imod machineClockLb_min with #Hmclk
   iNamed Hpre
-  -- (#90, the promise ghost's S6 step 4, pg14) the spender's registration (`notes/lease-promise-ghost-s6.md` §1.3): in a
-  -- revocable deployment the member's right becomes its spender row at floor `0` (`kvInv_spRegisterW`); 5c carries the
-  -- row into the apply thread's `srvLessorEpoch`, unused until then
-  imod (kvInv_spRegisterW (GF := etcdDistGF) ρ.rd.raft ρ.rd.kv id ⊤ (fun _ _ => CoPset.mem_full)) $$ Hkvinv Hsp with Hspw
   -- (D19r (C)) the raft status's mutex, from the package's facts
   ihave #Hrs : rnRaftStatusOk (GF := etcdDistGF) $$ []
   · ihave Hsi0 : (srvInit : IProp etcdDistGF) $$ []
@@ -2241,7 +2238,8 @@ theorem NewServer.wp_proofFreshGuarded
       iframe Hlown HWt
       ipureintro; intro h; cases h
   imod Hwb with ⟨%wb, %Hwb, Hlown, HWt⟩
-  let Eguard := (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnAtH true M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := False, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls } : apply.AEnv etcdDistGF) : apply.AEnv etcdDistGF)
+  let row := if ρ.rd.kv.lm = .revocable then some (liveRow (GF := etcdDistGF) ρ.rd.raft (memberDataNU cn dep bl i).γr ρ.rd.kv) else none
+  let Eguard := (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnAtH true M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := False, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), lpRow := row, lpForce := srvLPForce s ρ.rd.kv (mvcc.api.mvccLeases γm) row, LE := srvLessorEpochAt (srvRowOf row) s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls } : apply.AEnv etcdDistGF) : apply.AEnv etcdDistGF)
   have hγs : envAgree (GF := etcdDistGF)
       Eguard E₀ :=
     -- (R8) the stand-in's witness the server's (`specG`'s premise `E₀.Nx = kvNxM ρ.rd`)
@@ -2993,7 +2991,7 @@ theorem NewServer.wp_proofFreshGuarded
     iframe HhksR
     iframe #
     ihave %hne := srvPrI_ne_trivial (GF := etcdDistGF) ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls d
-    ipureintro; exact ⟨⟨by first | rfl | trivial, by first | rfl | trivial, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, ⟨fun he => (hne he).elim, False.elim⟩⟩, d.γB, _, ⟨true, rfl, fun he => (hne he).elim⟩, rfl,
+    ipureintro; exact ⟨⟨by first | rfl | trivial, by first | rfl | trivial, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, ⟨⟨fun he => (hne he).elim, fun h => show row = none from if_neg h⟩, False.elim⟩⟩, d.γB, _, ⟨true, rfl, fun he => (hne he).elim⟩, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   ·
@@ -3285,7 +3283,7 @@ theorem NewServer.wp_proofFreshGuarded
           inext; iintro Hfs; iapply HΦ'; iexact Hfs
         isplitr; rotate_left
         ·
-          iunfold apply.leLend; (try simp only); iapply (srvLeLend s ρ.rd.kv (mvcc.api.mvccLeases γm)); rw [Hγl]
+          iunfold apply.leLend; (try simp only); iapply (srvLeLendAt (srvRowOf row) s ρ.rd.kv (mvcc.api.mvccLeases γm)); rw [Hγl]
           isplitr
           · iexact HltPin
           · iapply kvInv_clockTieX; iexact Hkvinv
@@ -3457,14 +3455,16 @@ theorem NewServer.wp_proofFreshGuarded
             · isplitl []
               · iexact Hlpins
               · iframe HltPin HlsPin
-            iapply (srvLessorEpoch_intro s lp ρ.rd.kv (mvcc.api.mvccLeases γm) 0 _ (Nat.zero_le _)); rw [Hγl]
+            iapply (srvLessorEpoch_introAt (srvRowOf row) s lp ρ.rd.kv (mvcc.api.mvccLeases γm) 0 _ (Nat.zero_le _)); rw [Hγl]
             iframe lessor Hlinv Hleh HlpinsW HlPool Hlee
             iintro %hlm
             ihave ⟨%γa, Hr⟩ := Hspw $$ %hlm
             iexists id, γa, 0
-            iframe Hr
             isplitl []
             · first | iexact memberID | (rw [← Hid]; iexact memberID) | (rw [Hid]; iexact memberID)
+            isplitl [Hr]
+            · iExactEq Hr
+              simp only [row, hlm, ↓reduceIte, srvRowOf, liveRow]
             ipureintro; exact Nat.zero_le _
         iapply srvRestB_init _ _ hpre
         rw [restModelAt_len, restModel_nil]
