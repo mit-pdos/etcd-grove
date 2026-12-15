@@ -87,6 +87,7 @@ def builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEn
       ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
         ls.length = recs.length⌝ ∗
       lease.srvInvAt srv E lm (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
+    □ (⌜lm = .revocable⌝ -∗ etcd_dist.server.memberTag E ρ.rd) ∗
     srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
     □ srvAuthStoreOn srv E.authMode E.RD ∗
     srvStop.keepL srv cfg E γrn γk (K γw γd γf γA ρw p).RD)
@@ -109,7 +110,7 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
   iunfold builtRFRestartPinned at Hb
   icases Hb with ⟨%γw0, %γd, %γf, %cfg, %γa, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b,
     %γk, %τ, %at₀, %A', %D', %i0, %h, %k0, %γil, %ρw, %p, %HE, -, -, -, Hstk, #Hwb, Hsb,
-    Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Hcca, #Hauth, Hkeep⟩
+    Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Htag, #Hcca, #Hauth, Hkeep⟩
   obtain ⟨⟨hct, hcw, hmto, hcca⟩, hcl, hagree, hγa, hγl, -, hMem, hstage⟩ := HE
   have hau := hstage.2
   let K := memberRestartPinnedSeam cn dep bl i π a L γw0 γd γf γA ρw p
@@ -182,6 +183,12 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
   ihave Hlr : etcd_dist.server.memberLeaseAt srv E lm $$ [Hlease]
   · icases Hlease with ⟨%recs, %ls, %mt, -, Hinv⟩
     iapply etcd_dist.server.memberLeaseAt_of_snapshot $$ Hinv
+  ihave Hlr : etcd_dist.server.memberLeaseReady srv E ρ.rd lm $$ [Hlr]
+  · iunfold etcd_dist.server.memberLeaseReady
+    split
+    · rename_i hm
+      iframe Hlr; iapply Htag $$ %hm
+    · iexact Hlr
   ihave #Hcca' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
   · rw [← hcca]; iexact Hcca
   imodintro
