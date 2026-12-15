@@ -249,9 +249,18 @@ instance grpcStateOk_persistent (addrs : List GoString) (st : State) :
 it builds** (persistent): `UpdateState(st)` of a state of addresses among `addrs` returns (any error),
 and `ParseServiceConfig(js)` of a config `grpcScJsonOk` returns a parse `grpcScOk` (non-nil). These are
 the wrapper's methods the resolvers of the dials grpc proves (etcd's `EtcdManualResolver`, through its
-manual resolver, and the passthrough resolver) call; they may call them from any goroutine. -/
+manual resolver, and the passthrough resolver) call; they may call them from any goroutine.
+(#94 dyn, 2026-12-15) `ccv` is a `*ccResolverWrapper`, the one grpc makes for the build: the model's
+`exitIdleMode` passes `ccr := newCCResolverWrapper(cc)` (`models/grpc/model_clientconn.go:216,231`),
+as grpc-go v1.84.0 does on a dial with a custom dialer or without a proxy (`resolver_wrapper.go:89-90`,
+`ccr.resolver, err = ccr.cc.resolverBuilder.Build(ccr.cc.parsedTarget, ccr, opts)`, `ccr` a
+`*ccResolverWrapper`; etcd's client dials with `WithContextDialer`; otherwise grpc-go builds through
+`delegatingresolver.New`, `:92`, whose wrapper the model does not have); so its `UpdateState` and
+`ParseServiceConfig` are the model's translated methods (`model_clientconn.go:150,183`), not whatever an
+instance's method table holds. -/
 def grpcResolverCCOk (ccv : GoInterface) (addrs : List GoString) : IProp GF :=
   iprop(∃ ii : GoInterfaceOk, ⌜ccv = GoInterface.ok ii⌝ ∗
+    ⌜ii.ty = go.GoType.PointerType google_golang_org.grpc.ccResolverWrapper.ty⌝ ∗
     (□ ∀ st : State, {{ grpcStateOk addrs st }}
       (App (Val #(methods ii.ty go!"UpdateState" ii.v)) (Val #st))
     {{ (err : GoInterface), RET #err; True }}) ∗
