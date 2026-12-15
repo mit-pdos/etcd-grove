@@ -57746,3 +57746,9 @@ Taking over zeldovich-4's four-file draft. Its StageSelCr and WriterNormalLinked
 Pass the held family to srvKVSyncedAt_live and the restart, pinned and restart-pinned member removal laws. Sync reads the stop tag only. It works with either held predicate, so the member laws can return rmOptTH directly. Preserve the old family as the default. Proof lemmas only.
 
 Dispatch893 matches dispatch851 on all 49,564 specification dependencies. None of the 191 project axioms depends on any of the 18 checked helper declarations.
+
+### 2026-12-14, #92, zeldovich-codex-1, fresh writer through backend open
+
+The fresh writer must keep enough evidence to finish publication after storage initialization. Carry the installed phase, the storage continuation, and the writer share through backend open. Derive the callback with freshPhase_bootCommit. Let the selected recovery record retain a stronger stage predicate together with a proof that it implies kbStageB at each pair of images. Consumers use the projection and the original selected open proof instantiates it with the identity. The nonselected recovery record is unchanged.
+
+Checked in isolation before editing the tracked modules. Dispatch915 (before) and dispatch914 (after) have identical lists of 49,564 dependencies of `etcd_robust.spec`. No dependency from the 191 project axioms to recSlotB or the changed fresh helper statements was found. The outer proof has the same axiom list in both checks.

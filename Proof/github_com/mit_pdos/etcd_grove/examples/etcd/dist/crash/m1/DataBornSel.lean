@@ -486,7 +486,7 @@ theorem bornOpen_spine_sel (c : DataNU) (eqD : backend.Data → backend.Data →
 /-- I-B, I-F, I-L. Selected-owner atomic open (`md0 = pendingMd`): deposits `dghostVar π0.wr 1 false`
 into `pendingKB`, lends `ghostVar γ0.cur (1/2) γ0.ph` to refute the selected arm on abort (returning it
 in `Qu`), registers `recSlotB ... (some ρ0, ...)`, and transitions `g.γv` to `.ropen js γo γc odb (some ρ0)`. -/
-theorem bornOpenGlue_sel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+theorem bornOpenGlue_selStage (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
@@ -500,9 +500,15 @@ theorem bornOpenGlue_sel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       iprop(ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb (some ρ0)) ∗
         ghostVar g.γpv (1 : Qp).half (p, some D) ∗
         ghostVar γ0.cur (1 : Qp).half γ0.ph ∗
-        ((∃ x, Q x ()) ∨ ⌜isRestart = true ∧ odb ≠ none⌝)) ⊢ Qu y) :
+        ((∃ x, Q x ()) ∨ ⌜isRestart = true ∧ odb ≠ none⌝)) ⊢ Qu y)
+    (S : backend.Data → backend.Data → IProp GF)
+    (hS : letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+      ∀ Dl Dn, S Dl Dn ⊢ kbStageB c γc g.γb p Dl Dn) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    ⊢ dataStoreB c img eqD L g γd γf WLb -∗
+    ⊢ (□ ∀ (w : Robust.WalAbs) (n : Nat), ⌜noRecord w → n < 3⌝ -∗ walBootPin γf w -∗
+        monoNatAuthOwn g.γb (1 : Qp).half n ∗ kbStageB c γc g.γb p D D -∗
+        monoNatAuthOwn g.γb (1 : Qp).half n ∗ S D D) -∗
+      dataStoreB c img eqD L g γd γf WLb -∗
       inv applyN (consInv γ0 TRow.triv Lk) -∗
       ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs, hs)) none) -∗
       ghostVar g.γpv (1 : Qp).half (p, odb) -∗
@@ -512,7 +518,7 @@ theorem bornOpenGlue_sel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       □ (⌜odb = none⌝ → dsKB c.γ p D D) -∗
       bornClient L γd g.γb D odb isRestart Q -∗
       dataOpenUpdC (dataBkPath cfg) js hs D
-        (pendingKB c γc g.γb ρ0 p γ0 π0 (1 : Qp).half.half)
+        (fun Dl Dn => iprop(srvRetired ρ0 ∨ pendingGuard γ0 π0 (1 : Qp).half.half ∗ S Dl Dn))
         (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo Qu (fun _ => iprop(True)) := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
@@ -526,7 +532,7 @@ theorem bornOpenGlue_sel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       token γo ∗ £ 4 ∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) ∗
       □ (⌜odb = none⌝ → dsKB c.γ p D D) ∗
       bornClient L γd g.γb D odb isRestart Q)
-  iintro #Hs #HinvA Hv Hpc Hcu0 Hl0 Hwr0 Htok Hlc Hcap #Htie Hau
+  iintro #Hinit #Hs #HinvA Hv Hpc Hcu0 Hl0 Hwr0 Htok Hlc Hcap #Htie Hau
   ihave Hin : pre $$ [Hv Hpc Hcu0 Hl0 Hwr0 Htok Hlc Hcap Hau]
   · iunfold pre; iframe Hs HinvA Hv Hpc Hcu0 Hl0 Hwr0 Htok Hlc Hcap Htie Hau
   ihave %hfs : ⌜∃ cx, theFs GF = some cx⌝ $$ []
@@ -583,8 +589,10 @@ theorem bornOpenGlue_sel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
   icases bornOpen_spine_sel c eqD L g γf WLb d n js hs D γo γc ρ0 hD hz hn0 hn1 $$ Hc Hds with
     ⟨Hdbn, Hfile, #Hcert, Hds, Hsp⟩
   icases bornOpen_payload c g.γb γc d.prov D n $$ Hds Hcert Hstage Hst Hcap with ⟨Hds, HKs, #Hlb⟩
-  ihave HK : pendingKB c γc g.γb ρ0 d.prov γ0 π0 (1 : Qp).half.half D D $$ [Hwr0 HKs]
-  · iunfold pendingKB; iright; iframe HKs; iunfold pendingGuard; ileft; iexact Hwr0
+  icases Hinit $$ %w0 %n [] HB0 [$Hn $HKs] with ⟨Hn, HKs⟩
+  · ipureintro; intro hw; rcases hn.1 hw with h | ⟨h, -⟩ <;> omega
+  ihave HK : iprop(srvRetired ρ0 ∨ pendingGuard γ0 π0 (1 : Qp).half.half ∗ S D D) $$ [Hwr0 HKs]
+  · iright; iframe HKs; iunfold pendingGuard; ileft; iexact Hwr0
   imodintro
   isplitl [Hdbn Hfile HK]
   · isplitl [Hdbn]; · iExactEq Hdbn; rfl
@@ -596,7 +604,6 @@ theorem bornOpenGlue_sel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     iintro ⟨Hdbn, Hfile, HK⟩
     icases Hclient with ⟨Hab, -⟩
     imod Hab with ⟨Hau, Hd⟩
-    iunfold pendingKB at HK
     icases HK with (#Hret | ⟨HG, HKs⟩)
     · iexfalso; iapply srvLive_retired ρ0 $$ [$Hl0 $Hret]
     iunfold pendingGuard at HG
@@ -616,6 +623,7 @@ theorem bornOpenGlue_sel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     · iExactEq Hfile; rfl
     icases Hfl with ⟨Hback, -⟩
     ihave Hf := Hback $$ Hds
+    ihave HKs := hS D D $$ HKs
     icases bornOpen_abort c g.γb γc d.prov D n $$ Hn HKs with ⟨Hn, Hst, Hcap⟩
     imod Hclose $$ [Hd Hl1 Hl2 Hpv Hrow Hn Hpf Hv' Htr Hc Hf Hst] with -
     · inext; ileft
@@ -644,7 +652,8 @@ theorem bornOpenGlue_sel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     icases (lc_split (n := 1) (m := 1)).1 $$ Hrest with ⟨H2, H3⟩
     imod bornOpen_slot c img L g γf WLb y.2 d.prov D γo γc (some ρ0) path $$ Hhand Hlc [] with #Hpo
     · isimp only [recSlotB]
-      iexists pendingGuard γ0 π0 (1 : Qp).half.half, kbStageIC c g.γb, pendingOut ρ0 γc, gic, gout, P, W, Pk
+      iexists pendingGuard γ0 π0 (1 : Qp).half.half, kbStageIC c g.γb, pendingOut ρ0 γc, gic, gout, P, W, Pk, S
+      isplitr; · ipureintro; exact hS
       iExactEq Hrec; rfl
     icases Hsp with ⟨-, Hcommit⟩
     ihave Hb := Hcommit $$ %y.1 %y.2 %hcr Hout Hl0 Hpo Htok H1 H2 H3 Hfl Hfz Hfr
@@ -667,6 +676,44 @@ theorem bornOpenGlue_sel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     imodintro
     iapply hQu y
     iframe Hv Hpc Hcu0 HQ
+
+/-- The ordinary selected-owner payload keeps only the stage row. -/
+theorem bornOpenGlue_sel (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+    (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
+    (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
+    (js : Ino) (hs : NamesH) (p : Option Nat) (odb : Option backend.Data) (D : backend.Data)
+    (γo γc ρ0 gic gout : GName) (γ0 : ApplyNames) (π0 : ApplyPhys) (Lk : TLink GF)
+    (isRestart : Bool) (Q : DA → Unit → IProp GF)
+    (hD : odb = some D ∨ (odb = none ∧ D = ∅))
+    (Qu : Option (Nat × Nat × Ino) × Ino → IProp GF)
+    (hQu : ∀ y,
+      letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+      iprop(ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb (some ρ0)) ∗
+        ghostVar g.γpv (1 : Qp).half (p, some D) ∗
+        ghostVar γ0.cur (1 : Qp).half γ0.ph ∗
+        ((∃ x, Q x ()) ∨ ⌜isRestart = true ∧ odb ≠ none⌝)) ⊢ Qu y) :
+    letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
+    ⊢ dataStoreB c img eqD L g γd γf WLb -∗
+      inv applyN (consInv γ0 TRow.triv Lk) -∗
+      ghostVar g.γv (1 : Qp).half (BornPh.rest (some (js, hs, hs)) none) -∗
+      ghostVar g.γpv (1 : Qp).half (p, odb) -∗
+      ghostVar γ0.cur (1 : Qp).half γ0.ph -∗
+      srvLive ρ0 -∗ dghostVar π0.wr (DFrac.own 1) false -∗
+      token γo -∗ £ 4 -∗ monoNatAuthOwn γc 1 (uint.nat (metaIdx D)) -∗
+      □ (⌜odb = none⌝ → dsKB c.γ p D D) -∗
+      bornClient L γd g.γb D odb isRestart Q -∗
+      dataOpenUpdC (dataBkPath cfg) js hs D
+        (pendingKB c γc g.γb ρ0 p γ0 π0 (1 : Qp).half.half)
+        (kbStageIC c g.γb) (pendingOut ρ0 γc) gic gout γo Qu (fun _ => iprop(True)) := by
+  letI : GooseLocalGS GF := atCtxD L
+  letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
+  iintro #Hs #Hi Hv Hpc Hcu Hl Hwr Htok Hlc Hcap #Htie Hau
+  ihave Hupd := bornOpenGlue_selStage cfg c img eqD L g γd γf WLb js hs p odb D γo γc ρ0 gic gout
+    γ0 π0 Lk isRestart Q hD Qu hQu (kbStageB c γc g.γb p) (fun _ _ => .rfl)
+    $$ [] Hs Hi Hv Hpc Hcu Hl Hwr Htok Hlc Hcap Htie Hau
+  · iintro !> %w %n - - H; iexact H
+  iExactEq Hupd; rfl
 
 /-- I-B, I-L. **First `SetBackend.specNC` swap AU (`SwapAu0`)** at `BornPh.ropen js γo γc odb (some ρ0)`:
 combines `Hs0` with `Hcu0` from `Qc0`/`QcS` into full `applyThread γ0 s0`, opens `dataBN` to borrow

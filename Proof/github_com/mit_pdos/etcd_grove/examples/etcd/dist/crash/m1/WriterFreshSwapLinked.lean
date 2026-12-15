@@ -1,6 +1,6 @@
 /- Fresh selected-owner swap with distinct idle and held lock rows. -/
 module
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.DataBornSel
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshInitLinked
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -21,7 +21,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- The swap borrows the writer token from the selected data invariant.
 It restores the same commit invariant with its held row intact. -/
-theorem bornROpen_swap0H (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
+theorem bornROpen_swap0H (gr : GName) (c : DataNU) (img : GooseLocalGS GF → w64 → backend.Data → IProp GF)
     (eqD : backend.Data → backend.Data → Prop) (L : GooseLocalGS GF)
     (g : DataGB) (γd γf : GName) (WLb : Nat → IProp GF) [∀ j, Timeless (WLb j)]
     (js : Ino) (γo γc ρ0 gic gout : GName) (r : Option Nat) (odb : Option backend.Data)
@@ -30,7 +30,7 @@ theorem bornROpen_swap0H (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     (R : Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF) (io : Fs.Ino)
     (Pr : BNames → GMap GoString BktData → IProp GF) (Hk : BNames → Data → IProp GF) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩;
-    let md := pendingMd c γc g.γb ρ0 r γ0 π0 (1 : Qp).half.half gic gout γo;
+    let md := freshPendingMd gr c γc g.γb ρ0 r γ0 π0 (1 : Qp).half.half gic gout γo;
     let Qo := fun y => iprop(ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb (some ρ0)) ∗
       ghostVar γ0.cur (1 : Qp).half γ0.ph ∗ R y);
     let QoOut := fun y => iprop(ghostVar g.γv (1 : Qp).half (BornPh.ropen js γo γc odb (some ρ0)) ∗ R y);
@@ -46,7 +46,7 @@ theorem bornROpen_swap0H (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   intro md Qo QoOut
   iintro #Hs #HinvA Hout Hs0 Hnc
   iunfold openOutMH at Hout
-  isimp only [md, pendingMd] at Hout
+  isimp only [md, freshPendingMd] at Hout
   icases Hout with ⟨#Hcmt, ⟨%oc, Hv, Hcu0, HR⟩, Hdir⟩
   ihave Hst : applyThread γ0 s0 $$ [Hs0 Hcu0]
   · iunfold applyThread; iunfold curOwn; iframe Hs0 Hcu0
@@ -71,11 +71,13 @@ theorem bornROpen_swap0H (c : DataNU) (img : GooseLocalGS GF → w64 → backend
   iunfold cmtInvKcH at Hcmt
   icases Hcmt with ⟨-, -, -, -, -, -, #Hlast⟩
   ihave #Hlast' : cmtInvLastR γB P (W γB) (Pk γB) (Pkh γB) (Pr γB) io
-      (fun Dl Dn => iprop(srvRetired ρ0 ∨ pendingGuard γ0 (futPhys π0 γB) (1 : Qp).half.half ∗ kbStageB c γc g.γb r Dl Dn))
+      (fun Dl Dn => iprop(srvRetired ρ0 ∨ pendingGuard γ0 (futPhys π0 γB) (1 : Qp).half.half ∗ freshKBStage gr c γc g.γb r Dl Dn))
       γo (Hk γB) $$ []
   · iExactEq Hlast; rfl
+  haveI : ∀ Dl Dn, Timeless (freshKBStage (GF := GF) gr c γc g.γb r Dl Dn) := by
+    intro Dl Dn; unfold freshKBStage; infer_instance
   imod writer_pending_access_tok γ0 s0 (futPhys π0 γB) TRow.triv Lk ρ0 (1 : Qp).half.half
-      γB P (W γB) (Pk γB) (Pkh γB) (Pr γB) io (kbStageB c γc g.γb r) γo (Hk γB)
+      γB P (W γB) (Pk γB) (Pkh γB) (Pr γB) io (freshKBStage gr c γc g.γb r) γo (Hk γB)
       ((⊤ \ ↑ciN) \ ↑dataBN) hM.2.1 hM.2.2 $$ [$HinvA $Hst $Hl0 $Hlast' $Htok]
     with ⟨Hst, Hwr0, HcloseC⟩
   imodintro
@@ -99,7 +101,7 @@ theorem bornROpen_swap0H (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     isimp only [ropenPinB]; iframe Hl0 Hpin0
   imodintro
   iunfold openOutMH
-  dsimp only [md, pendingMd]
+  dsimp only [md, freshPendingMd]
   iframe Hcmt0 Hdir
   iexists oc
   dsimp only [QoOut]

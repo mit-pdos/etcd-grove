@@ -1,0 +1,209 @@
+module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPublicStartSelectedLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.StartImageRow
+
+@[expose] public section
+set_option linter.unusedSectionVars false
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+set_option maxRecDepth 100000
+set_option maxHeartbeats 5500000
+noncomputable section
+namespace Perennial.EtcdGrove.etcd_dist.Skel
+open Iris Iris.BI Iris.ProofMode Iris.Std Fs backend storage
+  go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.server.v3.etcdserver.cindex go_etcd_io.raft.v3
+
+section memberPin
+open Iris.ProgramLogic Robustness Net etcdstart github_com.mit_pdos.etcd_grove.examples.etcd.dist
+
+variable [ExtSemantics clockExt] [ClockSemOk]
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
+  etcdFsSemOk
+
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+  [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+  [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+  [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+  [G : GooseGlobalGS .hasLC etcdDistGF]
+
+namespace X04
+open WalKeepR
+
+open mvcc.api (mvccLeases)
+set_option maxRecDepth 100000
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+set_option maxHeartbeats 6000000
+variable (L : GooseLocalGS etcdDistGF)
+
+open Perennial.EtcdGrove.Robust
+open _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3 _root_.Perennial.go_etcd_io.etcd.pkg.v3 go_uber_org
+variable [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+/-- The member built by a successful restart. The same pin selects the
+snapshot ticket and backend, and the same boot name selects the CI and
+the run seed. The caller keeps its thread token separately. -/
+def builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat)
+    (π : NetProtoGS) (a : Inputs) (srv : Loc) (ρ : ReqNames) (E₀ : apply.AEnv etcdDistGF)
+    (lg : Loc) (γn : NetNames etcdDistGF) (idm : w64) (lm : lease.Mode) (γl : GName) : IProp etcdDistGF :=
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  let K := memberRestartPinnedSeam cn dep bl i π a L
+  let IrB : Option Nat → backend.BNames → IProp etcdDistGF := fun _ _ => iprop(True)
+  let QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF := fun _ _ _ => iprop(True)
+  iprop(∃ (γw γd γf : GName) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+      (γa : auth.AuthNames) (gBoot : GName) (tag : Option Nat) (γA : ApplyNames)
+      (ci : Loc) (TM : MetaCI → IProp etcdDistGF) (E : apply.AEnv etcdDistGF)
+      (γrn : RNNames etcdDistGF) (b : GoInterface) (γk : GName) (τ : SrvTr etcdDistGF) (at₀ : w64)
+      (A' : List EntryModel) (D' : backend.Data) (i0 : Fs.Ino) (h : WalH etcdDistGF) (k0 : Nat)
+      (γil ρw p : GName),
+    ⌜startCfgOk cfg ∧ cfg.Logger' = lg ∧ envAgree E E₀ ∧ E.authMode = .on γa ∧
+      mvcc.api.mvccLeases E.γ = γl ∧ γrn.wal.h = h ∧
+      (K γw γd γf γA ρw p).Mem srv ρ.rd γrn.id γrn.commit0 ∧ stageNames ρ.rd⌝ ∗
+    dghostVar γil DFrac.discard true ∗
+    (K γw γd γf γA ρw p).Qo γrn ∗ (K γw γd γf γA ρw p).Qs i0 h ∗
+    srvServeStock srv E ∗ srvWatchBuilt srv E ∗
+    srvBuiltRCLRt (some ((K γw γd γf γA ρw p).modeAt srv γrn.commit0)) (.on γa) srv γA ci TM E ρ ρ.rd k0
+      (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk))
+      γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLK γrn (srvRAddr srv))
+      (crLink ρ.rd ρ.lw ρ.rd.raft.raft.boot.length γil)
+      (savedWriterPr.P ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (some (1 : Qp).half.half)
+      (crRestartTMt ρ.lw IrB QB ρ.rd.raft.raft.cl tag)
+      (hookWithNames γA (crHookAt srvCITriple (1 : Qp).half.half)) (ciSavedAt gBoot ρ.rd.raft.raft.cl)
+      (crRestartMSt gBoot ρ.rd ρ.lw γil ρ.rd.raft.raft.boot.length (restartBootSeed gBoot)
+        ρ.rd.raft.raft.cl γA γrn)
+      crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
+      (crRestartTMht ρ.lw IrB QB ρ.rd.raft.raft.cl tag) ∗
+    srvServeBuilt srv E cfg ∗
+    srvSVRes srv E ∗
+    srvMonitorCfg srv cfg ∗ srvMonitorsOff srv ∗
+    srvReadyCloser srv E ∗
+    srvNetMember γn srv idm τ ∗ srvTrTok γn τ ∗
+    srvServeSlots γn τ ∗
+    (∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
+      ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
+        ls.length = recs.length⌝ ∗
+      lease.srvInvAt srv E lm (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
+    srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
+    □ srvAuthStoreOn srv E.authMode E.RD ∗
+    srvStop.keepL srv cfg E γrn γk (K γw γd γf γA ρw p).RD)
+
+/-- Public Start consumes the constructor row at the restored tag and
+returns the serving member and stop right in keep mode. -/
+theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl : List LogEntry) (i : Nat)
+    (π : NetProtoGS) (a : Inputs) (lg : Loc) (γn : NetNames etcdDistGF) (idm : w64) :
+    letI : GooseLocalGS etcdDistGF := atCtx L
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    receiptBound etcdDistGF ≤ 2 ^ 48 →
+    etcd_dist.server.MainLogger.startB (fun srv ρ E₀ γl =>
+      builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm .none γl) true lg γn idm .none := by
+  letI : GooseLocalGS etcdDistGF := atCtx L
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro Hrb48 srv ρ E₀ γl
+  iintro %Φ ⟨#Psrv, Hb, Htok⟩ HΦ
+  iunfold builtRFRestartPinned at Hb
+  icases Hb with ⟨%γw0, %γd, %γf, %cfg, %γa, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b,
+    %γk, %τ, %at₀, %A', %D', %i0, %h, %k0, %γil, %ρw, %p, %HE, -, -, -, Hstk, #Hwb, Hsb,
+    Hserve, Hsv, Hmc, #Hoff, Hrc, #Hnm, Htr, Hslots, Hlease, #Hcca, -, Hkeep⟩
+  obtain ⟨⟨hct, hcw, hmto, hcca⟩, hcl, hagree, hγa, hγl, -, hMem, hstage⟩ := HE
+  have hau := hstage.2
+  let K := memberRestartPinnedSeam cn dep bl i π a L γw0 γd γf γA ρw p
+  let Mpin := K.modeAt srv γrn.commit0
+  let IrB : Option Nat → backend.BNames → IProp etcdDistGF := fun _ _ => iprop(True)
+  let QB : Option Nat → backend.BNames → w64 → IProp etcdDistGF := fun _ _ _ => iprop(True)
+  let Er := srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') idm (srvTrKey γn γk) (srvTrStopK γk)
+  iunfold srvServeBuilt at Hserve
+  icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
+  iunfold srvMonitorCfg at Hmc
+  icases Hmc with ⟨-, -, -, Hmres, -⟩
+  -- the ready channel's receiver share (`memberBuiltLK_split`'s)
+  iunfold srvReadyCloser at Hrc
+  icases Hrc with ⟨Hrch, Hrc⟩
+  icases srvReadyCh_recv srv $$ Hrch with ⟨Hrch, #Hrr⟩
+  have hslot : srvStop.keepL srv cfg E γrn γk K.RD ⊢ srvStop.slotL (some Mpin) srv E γrn Er :=
+    srvStop.slot_introL Mpin srv cfg E γrn γk Er rfl ⟨rfl, rfl, hMem⟩
+  ihave Hslot := hslot $$ Hkeep
+  ihave Hsb : isServerBuiltCL (some Mpin) (.on γa) srv γA ci TM E ρ ρ.rd k0 Er
+      γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
+      (selCrLink γil ρ.rd k0 ρ.lw)
+      (savedWriterPr.P ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (some (1 : Qp).half.half)
+      (crRestartTMt ρ.lw IrB QB ρ.rd.raft.raft.cl tag)
+      (hookWithNames γA (crHookAt srvCITriple (1 : Qp).half.half)) (ciSavedAt gBoot ρ.rd.raft.raft.cl)
+      (crRestartMSt gBoot ρ.rd ρ.lw γil ρ.rd.raft.raft.boot.length (restartBootSeed gBoot)
+        ρ.rd.raft.raft.cl γA γrn)
+      crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
+      (crRestartTMht ρ.lw IrB QB ρ.rd.raft.raft.cl tag) $$ [Hsb Hslot]
+  · iunfold isServerBuiltCL
+    simp only [rnWalTokLM, Bool.cond_true, selCrLink_on γil ρ.rd k0 ρ.lw hstage]
+    isplitl [Hsb]
+    · iExactEq Hsb; rfl
+    iexact Hslot
+  icases isServerBuiltCL_startFactsF (some Mpin) (.on γa) srv γA ci TM E ρ ρ.rd (k0 := k0) Er
+    γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
+    (selCrLink γil ρ.rd k0 ρ.lw)
+    (savedWriterPr.P ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (some (1 : Qp).half.half)
+    (crRestartTMt ρ.lw IrB QB ρ.rd.raft.raft.cl tag)
+    (hookWithNames γA (crHookAt srvCITriple (1 : Qp).half.half)) (ciSavedAt gBoot ρ.rd.raft.raft.cl)
+    (crRestartMSt gBoot ρ.rd ρ.lw γil ρ.rd.raft.raft.boot.length (restartBootSeed gBoot)
+      ρ.rd.raft.raft.cl γA γrn)
+    crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
+    (crRestartTMht ρ.lw IrB QB ρ.rd.raft.raft.cl tag) $$ Hsb with ⟨Hsb, -, -, -, -, #Hcvo⟩
+  have h' := wp_StartRestartPinned L cn dep bl i π a γw0 γd γf p γil gBoot ρw γA srv γrn.commit0 ρ tag
+    true srv γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
+  iapply wp_fupd
+  wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hmres Hrch Hrc]
+    as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
+  · try iframe Psrv
+    isplitr
+    · ipureintro; exact ⟨hγa, Hrb48, by omega, rfl⟩
+    iframe Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres
+    iunfold srvReadyCloser
+    iframe Hrch Hrc
+  iunfold srvStartReaders at Hsr
+  icases Hsr with ⟨Hsr, -⟩
+  icases srvStartReaders_split srv ρ.rd $$ Hsr with ⟨Hrslots, Hrun⟩
+  -- (#85 S3) the gRPC run pool from the raw stocks and the read loop's slots
+  ihave Hpool := srvRunPool_init srv E ρ.rd ⊤ $$ [Hstk Hrun]
+  · isplitl [Hstk]
+    · iexact Hstk
+    iexact Hrun
+  imod Hpool with ⟨#Hrp, #Hrvb⟩
+  -- the lessor's row at the lease mode `.none`: `srvLeaseRd`'s second arm
+  ihave Hlr : srvLeaseRd srv E .none $$ [Hlease]
+  · icases Hlease with ⟨%recs, %ls, %mt, -, Hinv⟩
+    iunfold srvLeaseRd
+    iexists true
+    iright
+    isplitr
+    · ipureintro; rfl
+    iexists _
+    iexact Hinv
+  ihave #Hcca' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
+  · rw [← hcca]; iexact Hcca
+  imodintro
+  iapply HΦ
+  isplitl [Hrp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hnm Htr Hlr Hright Hcca']
+  · iunfold memberUpLK
+    iexists E, cfg, γw
+    isplitr
+    · ipureintro; exact ⟨hagree, hau, ⟨γa, hγa⟩, hcl, hct, hcw, hγl, hmto⟩
+    iframe Hrp Hrvb Hcvo Hreq Hrd Hlb Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr Hcca'
+    isplitl [Htr]
+    · iunfold srvPeerCtl
+      iexists τ
+      iframe Hnm Htr
+    iexists dd, γrn.wal.stop
+    simp only [Bool.cond_true]
+    iexists _
+    iexact Hright
+  isplitr
+  · iexact Hrr
+  iexists τ
+  iframe Hnm Hslots
+
+end X04
+end memberPin
+end Perennial.EtcdGrove.etcd_dist.Skel

@@ -431,7 +431,9 @@ theorem bornOpenGlue_selRt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     icases (lc_split (n := 1) (m := 1)).1 $$ Hrest with ⟨H2, H3⟩
     imod bornOpen_slot c img L g γf WLb y.2 d.prov D γo γc (some ρ0) path $$ Hhand Hlc [] with #Hpo
     · isimp only [recSlotB]
-      iexists restartPendingGuard γ0 π0 (1 : Qp).half.half, kbStageIC c g.γb, pendingOut ρ0 γc, gic, gout, P, W, Pk
+      iexists restartPendingGuard γ0 π0 (1 : Qp).half.half, kbStageIC c g.γb, pendingOut ρ0 γc, gic, gout, P, W, Pk,
+        kbStageB c γc g.γb d.prov
+      isplitr; · ipureintro; intro _ _; exact .rfl
       iExactEq Hrec; rfl
     icases Hsp with ⟨-, Hcommit⟩
     ihave Hb := Hcommit $$ %y.1 %y.2 %hcr Hout Hl0 Hpo Htok H1 H2 H3 Hfl Hfz Hfr

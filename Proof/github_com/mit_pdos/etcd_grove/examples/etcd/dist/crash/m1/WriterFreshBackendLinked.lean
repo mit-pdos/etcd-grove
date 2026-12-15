@@ -5,7 +5,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootFirstExistSelDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CISavedGH
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshInit
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshInitLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterFreshHooksLinked
 
 @[expose] public section
@@ -190,19 +190,104 @@ variable [go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 open etcd_dist.Skel srvApi
 
-/-- The commit law and the SetBackend update are the caller's two
-protocol inputs. The opener creates the lock and supplies both hook rows.
-The cold half is a separate linear resource. -/
+namespace etcd_dist.Skel
+open mvcc.api
+
+/-- The unconsumed part of the image split. The storage client can finish
+the open once it has the image proof, reader pool and hook registration. -/
+def freshStorageReserve (bk : mvcc.KBReal) (Pk : IProp GF) (D : Data)
+    (Pr : GMap GoString BktData → IProp GF) : IProp GF :=
+  iprop(∀ (L : mvcc.Log) (c : Int) (u : Bool), □ (∀ γ b', mvcc.keySized γ bk.P b') ∗ mvccImage D L c u ∗
+    backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ rdPool bk.γB bk.P bk.be ∗
+    rdStock bk.γB bk.P bk.be ∗ dlInit bk.γB ∗ srSlot bk.be ∗
+    mvccWReg bk.gx ∗ mvcc.rbUpdAll Pr ∗ wbTok bk.γB ∗ wbTok bk.γB ∗
+    □ (⧗ 1 ={⊤}=∗ wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
+    mvccStorageForPre bk Pk L c u D ∗ rdTok bk.γB bk.P bk.be ∗ rdTok bk.γB bk.P bk.be)
+
+/-- The observer reads only the physical names and parameters. Turning on
+compaction for New leaves the previously allocated phase invariant intact. -/
+private theorem freshPhaseState_cm (g : GName) (γr : ReadNames) (π : ApplyPhys)
+    (d : mvcc.KBReal) (D : Data) (γs : KVSNames) (lw gr ρ : GName) :
+    freshPhaseState (GF := GF) incomingN g (freshPhaseShares π d D γs lw)
+      (freshPhasePermission γr d ρ γs lw gr) =
+    freshPhaseState incomingN g (freshPhaseShares π {d with cm := true} D γs lw)
+      (freshPhasePermission γr {d with cm := true} ρ γs lw gr) := by
+  have hL : freshPhaseShares (GF := GF) π d D γs lw =
+      freshPhaseShares π {d with cm := true} D γs lw := by funext i; cases i <;> rfl
+  have hF : freshPhasePermission (GF := GF) γr d ρ γs lw gr =
+      freshPhasePermission γr {d with cm := true} ρ γs lw gr := by funext i; cases i <;> rfl
+  rw [hL, hF]
+
+/-- After the open the backend view can replace the spare mirror half.
+SetBackend needs this mirror to update the apply invariant. -/
+theorem freshPhase_install (γr : ReadNames) (π : ApplyPhys) (γB : BNames) (gx : GName)
+    (lim : w64) (D : Data) (γs : KVSNames) (lw gr ρ : GName) (b : Loc)
+    (Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (h0 : 0 < sint.Z lim) (h1 : sint.Z lim ≤ 2 ^ 57) :
+    let d := {bootKB γB b gx lim with cm := true}
+    freshPhaseTicket γr π (bootKB γB null gx lim) D γs lw gr ρ .unopened ∗
+      dghostVar lw (DFrac.own (1 : Qp).half.half) (none : Option SrvLate) ∗
+      bViewC γB 1 (vData (bootP lim) (D, ⟨∅, W64 0⟩)) true ∗ fkCl γB (bootP lim) D ={⊤}=∗
+    ghostVar π.mt (1 : Qp).half π.m0.1 ∗ freshPhaseTicket γr (futPhys π γB) d D γs lw gr ρ .installed ∗
+      freshStorageReserve d Pk D Pr ∗ hvV γB (hvWInit (bootP lim) D) := by
+  intro d
+  let L := freshPhaseShares (GF := GF) (futPhys π γB) d D γs lw
+  let F := freshPhasePermission (GF := GF) γr d ρ γs lw gr
+  haveI : ∀ g, Persistent (freshPhaseState incomingN g L F) := by
+    intro g; unfold freshPhaseState; infer_instance
+  obtain ⟨hbr, _, _, _, _, hlp, _⟩ := bootKB_P γB b gx lim h0 h1
+  iintro ⟨Hticket,Hun,Hv,Hfk⟩
+  icases fkCl_hvV_keep γB (bootP lim) D $$ Hfk with ⟨Hfk,#Hhv⟩
+  icases etcdStorage_openM.reserve_pre d Pk D Pr hbr hlp rfl $$ [Hv Hfk] with ⟨Hw,Hopen⟩
+  · isplitl [Hv]; · iExactEq Hv; rfl
+    iExactEq Hfk; rfl
+  iunfold freshPhaseTicket at Hticket
+  icases Hticket with ⟨%gp,Hi,Hg⟩
+  ihave #Hi : freshPhaseState incomingN gp L F $$ [Hi]
+  · isimp only [freshPhaseState_bootKB gp γr π γB gx lim D γs lw gr ρ b,
+        freshPhaseState_cm gp γr (futPhys π γB) (bootKB γB b gx lim) D γs lw gr ρ] at Hi
+    iExactEq Hi; rfl
+  imod freshPhaseState_exchange incomingN ⊤ CoPset.subseteq_top gp L F .unopened .installed
+    $$ [$Hi $Hg] with ⟨Hmt,Hback⟩
+  imod Hback $$ [Hun Hw] with Hg
+  · simp only [L, F, freshPhaseShares, freshPhasePermission]; iframe Hun Hw
+  imodintro
+  iframe Hhv
+  isplitl [Hmt]; · iExactEq Hmt; rfl
+  isplitl [Hg]
+  · iunfold freshPhaseTicket; iexists gp; iframe Hi Hg
+  iExactEq Hopen; rfl
+
+/-- Guarded backend output after the timer has taken its share of the
+initial view. The hook flag and the storage continuation remain available. -/
+def freshBootBackendNew (G : BNames → Data → IProp GF)
+    (TM TMh : ApplyPhys → BNames → BParams → IProp GF → (w64 → IProp GF) → MetaCI → IProp GF)
+    (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal) (D : Data) (t : Option Fs.Ino)
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
+    (Pr : GMap GoString BktData → IProp GF) (Hk : Data → IProp GF) : IProp GF :=
+  let Pk := batchLockInv γA (TM γA.ph d.γB d.P (Ir d.γB) (Q d.γB))
+  let Pkh := batchLockInv γA (TMh γA.ph d.γB d.P (Ir d.γB) (Q d.γB))
+  iprop(isBackendSG (G d.γB) d.γB d.P (mvccW d.gx) Pk Pkh iprop(True) d.be Pr Hk ∗
+    isStopChansMG (G d.γB) d.γB d.P (mvccW d.gx) Pk d.be t Pr ∗ bootLeft N d.γB ∗
+    freshStorageReserve {d with cm := true} Pk D Pr ∗ plHook d.γB func.nil ∗
+    rbOwnIn d.γB (fun _ => True) (rbData d.P D) ∗ backendReaderTokens rdSlotsN d.γB d.P d.be ∗
+    dlInit d.γB ∗ hvV d.γB (hvWInit d.P D) ∗ srSlot d.be ∗ rbClaimToks d.γB d.P (fun _ => True) ∗
+    okCl d.γB d.P D ∗ dghostVar γA.ph.ck (DFrac.own (1 : Qp).half) (claimOfP d.P D))
+
+end etcd_dist.Skel
+
+/-- The opener establishes the timer's commit law from the spare mirror
+half. Its return value includes the storage reserve and installed phase. -/
 abbrev bootstrapBackend.specFirstFreshWriter (E_swap : CoPset) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)]
-    (c : DataNU) (γr : ReadNames) (k0 : Nat) (lw g γl γc γb ρ gic gout γt : GName) (r : Option Nat)
+    (c : DataNU) (γr : ReadNames) (γs : KVSNames) (k0 : Nat) (lw g γl γc γb ρ gic gout γt : GName) (r : Option Nat)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (N : Nat)
     (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF)
     (Fx : IProp GF)
     (D0 : backend.Data)
     (Qc0 Qo0 Qs0 Qo0Out Qs0Out : ApplyNames → ApplyPhys → Option (Nat × Nat × Fs.Ino) × Fs.Ino → IProp GF)
     (xb : Prop),
-  γr.raft.pre = [] → γr.kv.c0 = W64 0 →
+  γr.raft = ⟨c.γ, [], W64 0⟩ → kvPin c.γ γr.kv →
   cfg.DataDir'.length < 2 ^ 60 →
   bootCfgOk cfg → N + 7 + bootWB ≤ backend.wbInit → storage.dbOpensOk →
   bootQMono Q →
@@ -222,7 +307,7 @@ abbrev bootstrapBackend.specFirstFreshWriter (E_swap : CoPset) : Prop :=
     iprop(openedHk (GF := GF) 2 γb γr k0 γ π (bootP (storage.openLimit cfg)) γB S ∗
       applyRegd (γ.withPh (futPhys π γB)))
   let mf := fun (γ : ApplyNames) (π : ApplyPhys) =>
-    pendingMd (GF := GF) c γc γb ρ r γ π (1 : Qp).half.half gic gout γt
+    freshPendingMd (GF := GF) g c γc γb ρ r γ π (1 : Qp).half.half gic gout γt
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
@@ -237,13 +322,7 @@ abbrev bootstrapBackend.specFirstFreshWriter (E_swap : CoPset) : Prop :=
           ∀ (P : backend.BParams) (W Pk : backend.BNames → IProp GF),
             backend.newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D0
               (Qc0 γ0 π0) (Qo0 γ0 π0) P W Pk (mf γ0 π0)) ∗
-        (∀ (γ0 : ApplyNames) (π0 : ApplyPhys) (gx : GName), ⌜metaIs D0 π0.m0⌝ -∗
-          inv applyN (consInv γ0 TRow.triv Lk) ={⊤}=∗
-          □ ∀ (γB : BNames) (path : GoString), ⌜γB.db.ns = dbNs path⌝ -∗
-            cmtLastLawRLC γB (bootP (storage.openLimit cfg)) (mvcc.api.mvccW gx)
-              (incomingHeld (freshRtMeta cl none lw) γ0 π0 (bootP (storage.openLimit cfg)) lw Ir Q γB)
-              (freshRestPr γr k0 π0.ls lw g) (pendingKB c γc γb ρ r γ0 π0 (1 : Qp).half.half)
-              (hook γ0 π0 γB) (savedLast π0.q (uint.nat (metaIdx D0)))) ∗
+        dghostVar lw (DFrac.own (1 : Qp).half.half) (none : Option SrvLate) ∗
         (∀ γB : backend.BNames, Q γB (W64 0)) ∗
         (∀ γ0 π0, bootSyncLaw (mf γ0 π0) (Qo0 γ0 π0) (Qs0 γ0 π0)) ∗
         □ (∀ (γ0 : ApplyNames) (π0 : ApplyPhys) (γB : backend.BNames) (io : Fs.Ino) (gx : GName)
@@ -286,12 +365,16 @@ abbrev bootstrapBackend.specFirstFreshWriter (E_swap : CoPset) : Prop :=
               (fun γB => batchLockInv γA (TMh γA γA.ph γB d.P (Ir γB) (Q γB))) cfg.UnsafeNoFsync'
               (bootQoS bk.beExist' (Qo0Out γ0 π0) (Qs0Out γ0 π0)) i0 (mf γ0 π0)
               (fun _ => Pr γA) (fun _ => Hk d.γB)) ∗
-          bootBackendNewInMSelTMGH (G_f γ0 π0) TM (TMh γA) N γA d D ((mf γ0 π0).at i0).tagOf
+          freshPhaseTicket γr γA.ph {d with cm := true} D γs lw g ρ .installed ∗
+          freshBootBackendNew (G_f γ0 π0) TM (TMh γA) N γA d D ((mf γ0 π0).at i0).tagOf
             (Ir := Ir) (Q := Q) (Pr := Pr γA) (Hk := Hk d.γB) ∗
             backend.wbTok d.γB ∗ £ 1 ∗ £ 1 }}
 
 set_option maxRecDepth 100000 in
 theorem bootstrapBackend.wp_proofFirstFreshWriter
+    (Hp : mvcc.api.persistent.law (GF := GF))
+    (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
+    (hfresh : mvcc.api.mvccImage_fresh.law (GF := GF))
     (E_swap : CoPset) (hE_swap : (↑applyN : CoPset) ⊆ E_swap)
     (hBP : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
     (hNCI : NewConsistentIndex.spec (GF := GF) (hG := hG))
@@ -316,10 +399,10 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter
     (hClose : backend.backend.Close.specG (GF := GF) (hG := hG))
     (hSBD : syncBackendDir.spec (GF := GF) (hG := hG)) :
     bootstrapBackend.specFirstFreshWriter (GF := GF) (hG := hG) E_swap := by
-  intro _ _ c γr k0 lw g γl γc γb ρ gic gout γt r cfg N Ir Q Fx D0 Qc0 Qo0 Qs0 Qo0Out Qs0Out xb
-    hpreLog hc0 hdd hcfg hN hdbo hQm hEx cl R G_f CP Lk TM TMh Pr hook mf
+  intro _ _ c γr γs k0 lw g γl γc γb ρ gic gout γt r cfg N Ir Q Fx D0 Qc0 Qo0 Qs0 Qo0Out Qs0Out xb
+    hra hpin hdd hcfg hN hdbo hQm hEx cl R G_f CP Lk TM TMh Pr hook mf
   wp_start as ⟨#Hzlg, Hfg, #Hvoff, #Htp, #Hlog, #Hlb, Hcold,
-    ⟨%hpre, Hfx, HnewF, Hcommit, HQ, Hlaw, #Hswap0⟩, HLB, HIr⟩
+    ⟨%hpre, Hfx, HnewF, Hun, HQ, Hlaw, #Hswap0⟩, HLB, HIr⟩
   wp_auto
   wp_apply (lc := 3) wp_with_defer as %defer defer
   ipersist cfg
@@ -375,11 +458,10 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter
     dsimp only [backend.BParams.hk, bootP]
     decide
   have hrs0 : π0.rs = γ0.ci.rs := by rw [hγci]
-  imod Hcommit $$ %γ0 %π0 %gx %hm0 Hinv with #Hcmt
-  ihave ⟨Hlwh0,Hinit⟩ := freshRest_openInit γr k0 lw g γl γ0 π0
-    (bootP (storage.openLimit cfg)) D0 (mvcc.api.mvccW gx) Ir Q c γc γb ρ gic gout γt r
-    hMS0 hγrd hm0 hr0 hrs0 hciK hclaim hpre hpreLog hc0
-    $$ Hcold Hlb HlsP HesPkg4 Hinv Hpd0 Hmt0a Hck0 HlateW HIr HQ Hwrites Hcmt
+  ihave ⟨Hlwh0,Hinit⟩ := freshRest_openInit Hp Hr hfresh γr k0 lw g γl γ0 π0 γs
+    (storage.openLimit cfg) D0 gx Ir Q c γc γb ρ gic gout γt r
+    hMS0 hγrd hm0 hr0 hrs0 hciK hclaim hpre hlim0 hlim1 hra hpin
+    $$ Hcold Hlb HlsP HesPkg4 Hinv Hpd0 Hmt0a Hck0 HlateW HIr HQ Hwrites Hlog Hmt0b
   ihave #HisCI0 : isCI cil γ0.ci (CP gBoot γ0.reg γ0.dn) $$ []
   · rw [hγci, hγreg, hγdn]; iexact HisCI
   ihave Hrt0 : ciRaftTerm (GF := GF) γ0.ci (W64 0) $$ [Hrt]
@@ -402,6 +484,7 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter
       (incomingHeld (freshRtMeta cl none lw) γ0 π0 (bootP (storage.openLimit cfg)) lw Ir Q)
       (fun γ => iprop(snapOpenKR_TM TM γ0 π0 (bootP (storage.openLimit cfg)) D0
           (fun _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ => freshRestPr γr k0 π0.ls lw g) γ ∗
+        freshPhaseTicket γr π0 (bootKB γ null gx (storage.openLimit cfg)) D0 γs lw g ρ .unopened ∗
         ∀ (Ir' : IProp GF) (Q' : w64 → IProp GF) (W : IProp GF) (b : Loc),
           backend.isBackendG (G_f γ0 π0 γ) γ (bootP (storage.openLimit cfg)) W
             (batchLockInv (γ0.withPh (futPhys π0 γ)) (TM (futPhys π0 γ) γ (bootP (storage.openLimit cfg)) Ir' Q'))
@@ -426,12 +509,12 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter
       (Pr (γ0.withPh (futPhys π0 γ))) $$ [$Hinv $HesPkg4]
     icases HmSP $$ %(futPhys π0 γ) %γ %(bootP (storage.openLimit cfg)) %D0 [] Hhk Hbf with ⟨Hhk, Hbf, HmW⟩
     · ipureintro; exact ⟨hciK, hm0, hr0, rfl, rfl, rfl⟩
-    imod Hinit $$ %i0 %γ [Hhk Hhkc Hbf] with ⟨HW, HPk, HK, Hic, HPr, HG, Hhl⟩
+    imod Hinit $$ %i0 %γ [Hhk Hhkc Hbf] with ⟨HW, HPk, HK, Hphase, Hic, HPr, HG, Hhl⟩
     · iframe Hhk Hhkc Hbf
     imodintro
     iframe HW HPk Hic HPr HG Hhl
     try dsimp only
-    iframe HK
+    iframe HK Hphase
     iintro %Ir' %Q' %W %b' Hb Hsl
     iapply HmW $$ %(G_f γ0 π0 γ) %Ir' %Q' %W %b' Hb Hsl
   (try wp_auto)
@@ -447,7 +530,7 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter
       b ((mf γ0 π0).at io).tagOf (Pr (γ0.withPh (futPhys π0 γB))) $$ []
   · iExactEq HnSC; rfl
   ihave #HnB := backend.isBackendSG_isBackendG (G_f γ0 π0 γB) _ _ _ _ _ _ _ _ $$ HnBS
-  icases HnK with ⟨HnK, HmetaN⟩
+  icases HnK with ⟨HnK, Hphase, HmetaN⟩
   iunfold snapOpenKR_TM at HnK
   icases HnK with ⟨HnCls, HnCk, -, %jf, %γcf, Htcf, #Hidxf⟩
   generalize hnb : (!beE) = nb
@@ -473,6 +556,10 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter
     (try wp_auto)
     wp_join_done
   let π' := futPhys π0 γB
+  imod freshPhase_install γr π0 γB gx (storage.openLimit cfg) D0 γs lw g ρ b
+    (batchLockInv (γ0.withPh π') (TM π' γB (bootP (storage.openLimit cfg)) (Ir γB) (Q γB)))
+    (Pr (γ0.withPh π')) hlim0 hlim1 $$ [$Hphase $Hun $HnV $HnFk]
+    with ⟨Hmt0b,Hphase,Hreserve,#Hhv⟩
   ihave Hls' : lsOwn (GF := GF) π' $$ [Hls0]
   · iunfold lsOwn; iexact Hls0
   wp_apply (firstSel_wp_ci_swapBoot_au hSBNC E_swap hE_swap (CP gBoot γ0.reg γ0.dn) γ0 cil
@@ -582,7 +669,7 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter
     isplitr
     · ipureintro; rfl
     iexists gBoot, _, γ0, π0, γ0.withPh π', cil, bootKB γB b gx (storage.openLimit cfg), D0, io, Hk
-    iframe «$r0» Hseal0 Hlwh0
+    iframe «$r0» Hseal0 Hlwh0 Hphase
     isplitr
     · ipureintro
       exact ⟨rfl, rfl, bootKB_P_eq γB b gx (storage.openLimit cfg),
@@ -628,16 +715,11 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter
       · imodintro; iintro %TM'; iunfold srvMetaSnap; ihave #H := HmSAll $$ %TM'; iunfold srvMetaSnap at H; iExactEq H; rfl
       ipureintro
       exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP', hclP'⟩
-    isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk HwbL HoAB HnCk]
-    · iunfold bootBackendNewInMSelTMGH
-      isplitr [HnCk]
-      rotate_left
-      · rw [bootKB_P_eq]
-        iExactEq HnCk
-        rfl
-      iunfold backend.newPostKMGInH
+    isplitl [Hreserve HnH HnRB HnRd HnDl HnSr HnTok HnOk HwbL HoAB HnCk]
+    · iunfold freshBootBackendNew
+      try dsimp only
       rw [bootKB_P_eq]
-      iframe HnBS HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk
+      iframe HnBS HnSC Hreserve HnH HnRB HnRd HnDl Hhv HnSr HnTok HnOk HnCk
       iunfold bootLeft
       iframe HwbL HoAB
     iunfold backend.wbTok
@@ -735,7 +817,7 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter
       isplitr
       · ipureintro; rfl
       iexists gBoot, _, γ0, π0, γ0.withPh π', cil, bootKB γB b gx (storage.openLimit cfg), D0, io, Hk
-      iframe «$r0» Hseal0 Hlwh0
+      iframe «$r0» Hseal0 Hlwh0 Hphase
       isplitr
       · ipureintro
         exact ⟨rfl, rfl, bootKB_P_eq γB b gx (storage.openLimit cfg),
@@ -781,16 +863,11 @@ theorem bootstrapBackend.wp_proofFirstFreshWriter
         · imodintro; iintro %TM'; iunfold srvMetaSnap; ihave #H := HmSAll $$ %TM'; iunfold srvMetaSnap at H; iExactEq H; rfl
         ipureintro
         exact ⟨rfl, hbr', hciK', hhP', hWf', rfl, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP', hclP'⟩
-      isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk HwbL HoAB HnCk]
-      · iunfold bootBackendNewInMSelTMGH
-        isplitr [HnCk]
-        rotate_left
-        · rw [bootKB_P_eq]
-          iExactEq HnCk
-          rfl
-        iunfold backend.newPostKMGInH
+      isplitl [Hreserve HnH HnRB HnRd HnDl HnSr HnTok HnOk HwbL HoAB HnCk]
+      · iunfold freshBootBackendNew
+        try dsimp only
         rw [bootKB_P_eq]
-        iframe HnBS HnSC HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HnOk
+        iframe HnBS HnSC Hreserve HnH HnRB HnRd HnDl Hhv HnSr HnTok HnOk HnCk
         iunfold bootLeft
         iframe HwbL HoAB
       iunfold backend.wbTok

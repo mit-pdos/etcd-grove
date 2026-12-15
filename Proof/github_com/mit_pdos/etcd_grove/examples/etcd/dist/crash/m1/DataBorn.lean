@@ -332,7 +332,9 @@ instance recHB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
   unfold recHB; infer_instance
 
 /-- I-B, I-L. Plain records retain the original backend contract. A
-live writer's record names the same retirement cell as its directory. -/
+live writer's record names the same retirement cell as its directory.
+The registered payload may retain additional startup facts. Its projection
+must recover the stage at the same durable and pending images. -/
 def recSlotB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
     (x : Option GName × Ino × backend.Data × GName × Option Nat × GName) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, Robust.atCtxD L⟩
@@ -340,8 +342,10 @@ def recSlotB (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
   | (none, y) => recHB c L γf γs y
   | (some ρ, i, D, γt, p, γc) =>
     iprop(∃ (A : IProp GF) (IC : backend.Data → backend.Data → IProp GF)
-      (Out : backend.Data → IProp GF) (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF),
-      bkRecAt i D (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c γc γs p Dl Dn))
+      (Out : backend.Data → IProp GF) (gic gout : GName) (P : BParams) (W Pk : BNames → IProp GF)
+      (S : backend.Data → backend.Data → IProp GF),
+      ⌜∀ Dl Dn, S Dl Dn ⊢ kbStageB c γc γs p Dl Dn⌝ ∗
+      bkRecAt i D (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ S Dl Dn))
         IC Out gic gout γt P W Pk)
 
 instance recSlotB_persistent (c : DataNU) (L : GooseLocalGS GF) (γf γs : GName)
@@ -574,9 +578,9 @@ theorem runPinB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataG
     iframe Ho Hk
     iright
     isimp only [recSlotB] at Hrec
-    icases Hrec with ⟨%A, %IC, %Out, %gic, %gout, %P, %W, %Pk, #Hci⟩
+    icases Hrec with ⟨%A, %IC, %Out, %gic, %gout, %P, %W, %Pk, %S, %hS, #Hci⟩
     iexists D, IC, Out, gic, gout, P, W, Pk,
-      (fun Dl Dn => iprop(srvRetired (GF := GF) ρ ∨ A ∗ kbStageB c γc g.γb p Dl Dn))
+      (fun Dl Dn => iprop(srvRetired (GF := GF) ρ ∨ A ∗ S Dl Dn))
     iframe Hlc Hci
     iintro %Dl %Dn HK
     icases HK with (#Hr | ⟨-, HK⟩)
@@ -584,7 +588,7 @@ theorem runPinB_read (c : DataNU) (L : GooseLocalGS GF) (γf : GName) (g : DataG
       iunfold srvRetired at Hr
       ihave %he := dghostVar_agree ρ false _ true _ $$ Hl Hr
       exact absurd he (by decide)
-    iexact HK
+    iapply hS Dl Dn $$ HK
   isimp only [runPinB] at Hpin
   icases Hpin with (#Hkpin | ⟨%D, #Hopin, Hlc⟩)
   · ihave ⟨Hk, #Hrun⟩ := Robust.dataReg_lookup g.γK (runHB c L γf g.γb) (γt, i, p, γc) $$ [Hk]
@@ -1642,9 +1646,9 @@ theorem bornROpen_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend
     iintro %Dl %Dn HK; iexact HK
   | some ρ =>
     isimp only [recSlotB] at Hrec
-    icases Hrec with ⟨%A, %IC, %Out, %gic, %gout, %P, %W, %Pk, #Hrec⟩
+    icases Hrec with ⟨%A, %IC, %Out, %gic, %gout, %P, %W, %Pk, %S, %hS, #Hrec⟩
     iexists R, jd, jm, js, i0, hd, hm, hs, D, M, E,
-      (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ kbStageB c γc g.γb d.prov Dl Dn)),
+      (fun Dl Dn => iprop(srvRetired ρ ∨ A ∗ S Dl Dn)),
       IC, Out, gic, gout, γo, γc, P, W, Pk, nl
     iframe Hcpy H1 H2 H3 Hcd Htd Hcm Htm Hsc Hdbn Hnl Hrec Htok Hc1 Hc2 Hfl Hraw Hfr Hroot
     isplitr
@@ -1659,7 +1663,7 @@ theorem bornROpen_revive (c : DataNU) (img : GooseLocalGS GF → w64 → backend
       iunfold srvRetired at Hr
       icombine Hlive Hr gives %hv
       exact absurd hv.2 (by decide)
-    · iexact HK
+    · iapply hS Dl Dn $$ HK
 
 /-- (β) **The `ren j` arm with the handles is its full form**: one of its later credits reads the registry (the
 snapshot files' and the image's certificates). -/
