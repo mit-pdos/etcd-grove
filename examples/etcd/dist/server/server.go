@@ -29,10 +29,12 @@ import (
 	"go.uber.org/zap"
 
 	"go.etcd.io/etcd/client/pkg/v3/types"
+	"go.etcd.io/etcd/pkg/v3/featuregate"
 	"go.etcd.io/etcd/server/v3/config"
 	"go.etcd.io/etcd/server/v3/etcdserver"
 	"go.etcd.io/etcd/server/v3/etcdserver/api/etcdhttp"
 	"go.etcd.io/etcd/server/v3/features"
+	"go.etcd.io/etcd/server/v3/storage/wal"
 
 	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/deployment"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
@@ -60,6 +62,14 @@ type Config struct {
 	SnapCount     uint64 // a disk snapshot every SnapCount applied entries (etcd's --snapshot-count)
 	CatchUp       uint64 // raft's log kept CatchUp entries below a snapshot
 	Auth          bool   // the deployment runs with auth (its clients enable it); the server configuration is the same either way
+	// etcd's corruption checks (deployment.ServerCfg's): the periodic KV hash check's period (0:
+	// off), the compaction hash check's (0: its feature gate off), in nanoseconds, and the initial
+	// check at a restart (its feature gate).
+	CorruptCheckTime     int64
+	CompactHashCheckTime int64
+	InitialCorruptCheck  bool
+	// BlockingDefrag turns the NonBlockingDefrag feature gate off (deployment.Member's; this member's own).
+	BlockingDefrag bool
 }
 
 // holdForever keeps the process alive: a member runs until its machine crashes.
@@ -78,7 +88,9 @@ func ConfigOf(d deployment.Deployment, i int) Config {
 	m := d.Members[i]
 	return Config{Name: m.Name, Peer: m.Peer, Client: m.Client, Cluster: cl, Token: d.Token,
 		CompactorMode: d.Cfg.CompactorMode, Retention: d.Cfg.Retention, SnapCount: d.Cfg.SnapCount,
-		CatchUp: d.Cfg.CatchUp, Auth: d.Cfg.Auth}
+		CatchUp: d.Cfg.CatchUp, Auth: d.Cfg.Auth, CorruptCheckTime: d.Cfg.CorruptCheckTime,
+		CompactHashCheckTime: d.Cfg.CompactHashCheckTime, InitialCorruptCheck: d.Cfg.InitialCorruptCheck,
+		BlockingDefrag: m.BlockingDefrag}
 }
 
 // MainDeployment is member i's machine of the deployment d (Lean: serverProg d i), with no logging
@@ -170,7 +182,10 @@ func serverConfig(c Config, lg *zap.Logger) config.ServerConfig {
 		AutoCompactionMode:      mode,
 		AutoCompactionRetention: time.Duration(c.Retention),
 		Logger:                  lg,
-		ServerFeatureGate:       features.NewDefaultServerFeatureGate(c.Name, lg),
+		ServerFeatureGate:       featureGate(c, lg),
+		InitialCorruptCheck:     c.InitialCorruptCheck,
+		CorruptCheckTime:        time.Duration(c.CorruptCheckTime),
+		CompactHashCheckTime:    time.Duration(c.CompactHashCheckTime),
 		// etcd's default token provider (embed's DefaultAuthToken "simple" and AuthTokenTTL 300),
 		// with auth on or off: with auth disabled it starts nothing and is never read
 		// (examples/premisefix/simpletoken)
@@ -178,6 +193,22 @@ func serverConfig(c Config, lg *zap.Logger) config.ServerConfig {
 		TokenTTL:  300,
 	}
 	return cfg
+}
+
+// featureGate is etcd's default server feature gate with c's corruption checks and
+// defragmentation path: InitialCorruptCheck as c says, CompactHashCheck on exactly when its period is
+// positive, NonBlockingDefrag (etcd's default: on) off when c.BlockingDefrag. (etcd's embed sets the
+// gates from its --feature-gates flag the same way, through SetFromMap.)
+func featureGate(c Config, lg *zap.Logger) featuregate.FeatureGate {
+	fg := features.NewDefaultServerFeatureGate(c.Name, lg)
+	if m, ok := fg.(featuregate.MutableFeatureGate); ok {
+		m.SetFromMap(map[string]bool{
+			string(features.InitialCorruptCheck): c.InitialCorruptCheck,
+			string(features.CompactHashCheck):    c.CompactHashCheckTime > 0,
+			string(features.NonBlockingDefrag):   !c.BlockingDefrag,
+		})
+	}
+	return fg
 }
 
 // proxyEnvSet says whether the environment names an HTTP proxy: one of the variables net/http's
@@ -219,9 +250,21 @@ func MainLogger(c Config, lg *zap.Logger) {
 		return
 	}
 	// a first start, or a restart from the WAL
-	s, err := etcdserver.NewServer(serverConfig(c, lg))
+	cfg := serverConfig(c, lg)
+	restart := wal.Exist(cfg.WALDir())
+	s, err := etcdserver.NewServer(cfg)
 	if err != nil {
 		return
+	}
+	// The initial corruption check passes: at a restart (embed's memberInitialized: the WAL exists),
+	// before the member starts, its hash of the key space at its revision agrees with every peer's
+	// that answers at that revision with the same compaction revision (as etcd's embed runs it; embed
+	// exits on its error, here it is a failed check). Its only other error, reading the member's own
+	// hash, cannot happen (bbolt's ForEach fails only by its visitor, which never does).
+	if restart && c.InitialCorruptCheck {
+		if err := s.CorruptionChecker().InitialCheck(); err != nil {
+			panic("dist server: the initial corruption check failed: " + err.Error())
+		}
 	}
 	s.Start()
 	pl, err := net.Listen("tcp", c.Peer)

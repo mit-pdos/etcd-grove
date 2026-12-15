@@ -75,8 +75,8 @@ func TestWellFormed(t *testing.T) {
 			kinds[w.Kind] = true
 		}
 	}
-	if len(kinds) != 11 {
-		t.Errorf("random deployments covered %d kinds of workload, not 11", len(kinds))
+	if len(kinds) != 12 {
+		t.Errorf("random deployments covered %d kinds of workload, not 12", len(kinds))
 	}
 	d := random()
 	bad := d
@@ -267,7 +267,43 @@ func TestWellFormed(t *testing.T) {
 	if err := WellFormed(bad); err != nil {
 		t.Errorf("leaseRead beside putget failed: %v", err)
 	}
-	bad.Workloads = []Workload{{Kind: deployment.Durable + 1}}
+	// the maint workload beside every workload that does not run alone, and not beside auth; the
+	// corruption checks' periods 0 (off) or positive; either defragmentation path at every member
+	for _, x := range []Workload{{Kind: deployment.KV, Clients: 2, Ops: 3}, {Kind: deployment.Watch, Clients: 1, Ops: 3},
+		{Kind: deployment.Cache, Clients: 1, Ops: 3}, {Kind: deployment.PutGet}, {Kind: deployment.LeaseExpiry}} {
+		ws := []Workload{x, {Kind: deployment.Maint, Clients: 2, Ops: 5}}
+		good, err := RandomDeployment("wfm", 3, addr, ws, testNodes(ws))
+		if err != nil {
+			t.Errorf("maint beside %v failed: %v", x.Kind, err)
+			continue
+		}
+		for _, p := range [][2]int64{{0, 0}, {1, 1}, {0, int64(time.Minute)}} {
+			good.Cfg.CorruptCheckTime, good.Cfg.CompactHashCheckTime = p[0], p[1]
+			good.Members[0].BlockingDefrag = !good.Members[0].BlockingDefrag
+			if err := WellFormed(good); err != nil {
+				t.Errorf("corruption check periods %v failed: %v", p, err)
+			}
+		}
+		for _, p := range [][2]int64{{-1, 0}, {0, -1}} {
+			good.Cfg.CorruptCheckTime, good.Cfg.CompactHashCheckTime = p[0], p[1]
+			if WellFormed(good) == nil {
+				t.Errorf("corruption check periods %v passed", p)
+			}
+		}
+	}
+	bad.Workloads = []Workload{{Kind: deployment.Auth}, {Kind: deployment.Maint}}
+	bad.Nodes = [][]string{testNodes(bad.Workloads)[0], {}}
+	bad.Cfg.Auth = true
+	if WellFormed(bad) == nil {
+		t.Error("maint beside auth passed")
+	}
+	bad.Cfg.Auth = false
+	bad.Workloads = []Workload{{Kind: deployment.Maint, Clients: -1}}
+	bad.Nodes = [][]string{{}}
+	if WellFormed(bad) == nil {
+		t.Error("maint with negative loops passed")
+	}
+	bad.Workloads = []Workload{{Kind: deployment.Maint + 1}}
 	bad.Nodes = [][]string{{}}
 	if WellFormed(bad) == nil {
 		t.Error("an unknown kind passed")

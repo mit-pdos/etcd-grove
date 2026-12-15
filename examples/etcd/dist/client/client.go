@@ -172,6 +172,8 @@ func MainReady(w deployment.Workload, eps []string, nodes []string, ready func()
 		return RunLeaseExpiry(eps)
 	case deployment.Durable:
 		return RunDurable(eps, w.Clients)
+	case deployment.Maint:
+		return RunMaint(eps, w.Clients, w.Ops)
 	}
 	return ended("unknown workload")
 }
