@@ -15,6 +15,7 @@ Not proved yet: `etc/gen-k8s-deep.py` proves the deep copies of the structs this
 module
 
 public import Spec.k8s_io.api.apps.v1.DaemonSet__DeepCopyObject
+public import Proof.k8s_io.api.apps.v1.ImplOkWitness
 
 @[expose] public section
 
@@ -35,7 +36,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.api.apps.v1.Assumptions]
 
-axiom DaemonSet.DeepCopyObject.wp_proof : DaemonSet.DeepCopyObject.spec (GF := GF) (hG := hG)
+/-- `DaemonSet.DeepCopyObject.spec` from its trust-boundary axiom `DaemonSet.DeepCopyObject.implOk` (`ImplOk.lean`) on the body the
+`Assumptions` pin the entry to (etcd-grove#94 N9b, 2026-12-15; until then this was the axiom). -/
+theorem DaemonSet.DeepCopyObject.wp_proof : DaemonSet.DeepCopyObject.spec (GF := GF) (hG := hG) := by
+  intro l v dq d
+  wp_start as Hpre
+  wp_apply (DaemonSet.DeepCopyObject.implOk l v dq d) $$ [$Hpre]
+  iexact HΦ
 
 end proof
 

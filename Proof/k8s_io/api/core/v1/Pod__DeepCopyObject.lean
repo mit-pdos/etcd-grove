@@ -18,6 +18,7 @@ places), although its destination was allocated on the line before.
 module
 
 public import Spec.k8s_io.api.core.v1.Pod__DeepCopyObject
+public import Proof.k8s_io.api.core.v1.ImplOkWitness
 
 @[expose] public section
 
@@ -38,7 +39,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.api.core.v1.Assumptions]
 
-axiom Pod.DeepCopyObject.wp_proof : Pod.DeepCopyObject.spec (GF := GF) (hG := hG)
+/-- `Pod.DeepCopyObject.spec` from its trust-boundary axiom `Pod.DeepCopyObject.implOk` (`ImplOk.lean`) on the body the
+`Assumptions` pin the entry to (etcd-grove#94 N9b, 2026-12-15; until then this was the axiom). -/
+theorem Pod.DeepCopyObject.wp_proof : Pod.DeepCopyObject.spec (GF := GF) (hG := hG) := by
+  intro l v dq d
+  wp_start as Hpre
+  wp_apply (Pod.DeepCopyObject.implOk l v dq d) $$ [$Hpre]
+  iexact HΦ
 
 end proof
 

@@ -4,6 +4,7 @@ module
 public import Code.k8s_io.apimachinery.pkg.apis.«meta».v1
 public import Perennial.Code.fmt
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.apimachinery.pkg.api.«meta»
 
 @[expose] public section
 
@@ -1297,6 +1298,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   DefaultRESTMapper_instance : DefaultRESTMapper.TypeAssumptions
   kindByPreferredGroupVersion_instance : kindByPreferredGroupVersion.TypeAssumptions
   resourceByPreferredGroupVersion_instance : resourceByPreferredGroupVersion.TypeAssumptions
+  GetItemsPtr_unfold : FuncUnfold GetItemsPtr [] GetItemsPtr.impl
+  SetList_unfold : FuncUnfold SetList [] SetList.impl
   ListAccessor_unfold : FuncUnfold ListAccessor [] ListAccessor.impl
   Accessor_unfold : FuncUnfold Accessor [] Accessor.impl
   import_v1_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Assumptions
@@ -1332,6 +1335,8 @@ attribute [instance] Assumptions.AmbiguousResourceError_instance
   Assumptions.DefaultRESTMapper_instance
   Assumptions.kindByPreferredGroupVersion_instance
   Assumptions.resourceByPreferredGroupVersion_instance
+  Assumptions.GetItemsPtr_unfold
+  Assumptions.SetList_unfold
   Assumptions.ListAccessor_unfold
   Assumptions.Accessor_unfold
   Assumptions.import_v1_Assumption

@@ -5236,6 +5236,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Condition_instance : Condition.TypeAssumptions
   WatchEvent_instance : WatchEvent.TypeAssumptions
   InternalEvent_instance : InternalEvent.TypeAssumptions
+  LabelSelectorAsSelector_unfold : FuncUnfold LabelSelectorAsSelector [] LabelSelectorAsSelector.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   Now_unfold : FuncUnfold Now [] Now.impl
   «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
@@ -5314,6 +5315,7 @@ attribute [instance] Assumptions.Duration_instance
   Assumptions.Condition_instance
   Assumptions.WatchEvent_instance
   Assumptions.InternalEvent_instance
+  Assumptions.LabelSelectorAsSelector_unfold
   Assumptions.«init.0_unfold»
   Assumptions.Now_unfold
   Assumptions.«init.1_unfold»
