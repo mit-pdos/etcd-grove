@@ -7,7 +7,6 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.alone
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.needsSoleWriter
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.writesKeys
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.needsNoExpiry
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.grantsLeases
 
 @[expose] public section
@@ -34,7 +33,6 @@ theorem compatible.wp_proof
     (hAlone : etcd_dist.alone.spec (GF := GF) (hG := hG))
     (hSole : etcd_dist.needsSoleWriter.spec (GF := GF) (hG := hG))
     (hWrites : etcd_dist.writesKeys.spec (GF := GF) (hG := hG))
-    (hNoExp : etcd_dist.needsNoExpiry.spec (GF := GF) (hG := hG))
     (hGrants : etcd_dist.grantsLeases.spec (GF := GF) (hG := hG)) :
     etcd_dist.compatible.spec (GF := GF) (hG := hG) := by
   intro sl ws
@@ -43,21 +41,18 @@ theorem compatible.wp_proof
   wp_apply (wp_map_make1 (K := w64) (V := Bool)) as %m Hm
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
   rw [List.length_map] at Hlen
-  ihave HI : (∃ (j : Nat) (wv : deployment.Workload) (mp : GMap w64 Bool) (hE hN : Bool),
+  ihave HI : (∃ (j : Nat) (wv : deployment.Workload) (mp : GMap w64 Bool),
       "i" ∷ i_ptr ↦ W64 j ∗ "w" ∷ w_ptr ↦ wv ∗ "Hm" ∷ m ↦$ mp ∗
-      "hasExpiry" ∷ hasExpiry_ptr ↦ hE ∗ "hasNoExpiry" ∷ hasNoExpiry_ptr ↦ hN ∗
       "%Hj" ∷ ⌜j ≤ ws.length ∧ ((ws.take j).map Workload.kind).Nodup ∧
         (∀ k, mp !! k = if k ∈ (ws.take j).map Workload.kind then some true else none) ∧
-        (∀ w ∈ ws.take j, kindAlone w.kind = true → ws.length = 1) ∧
-        (hE = true ↔ ∃ w ∈ ws.take j, w.kind = W64 9) ∧
-        (hN = true ↔ ∃ w ∈ ws.take j, kindNeedsNoExpiry w.kind = true)⌝ : IProp GF)
-    $$ [i w Hm hasExpiry hasNoExpiry]
-  · iexists 0, _, ∅, false, false
+        (∀ w ∈ ws.take j, kindAlone w.kind = true → ws.length = 1)⌝ : IProp GF)
+    $$ [i w Hm]
+  · iexists 0, _, ∅
     iframe
     ipureintro
-    refine ⟨by omega, List.nodup_nil, fun k => by simp, fun w hw => by simp at hw, by simp, by simp⟩
+    refine ⟨by omega, List.nodup_nil, fun k => by simp, fun w hw => by simp at hw⟩
   wp_for HI
-  obtain ⟨Hj1, Hj2, Hj3, Hj4, Hj5, Hj6⟩ := Hj
+  obtain ⟨Hj1, Hj2, Hj3, Hj4⟩ := Hj
   wp_if_destruct
   · have hj : j < ws.length := by word
     have hc : sint.Z (W64 (j : Int)) < sint.Z sl.len := by word
@@ -104,87 +99,34 @@ theorem compatible.wp_proof
         wp_auto
         wp_if_destruct
         · have hl1 : ws.length = 1 := by word
-          wp_if_destruct
-          all_goals wp_apply hNoExp
-          all_goals (by_cases hn : kindNeedsNoExpiry x.kind = true <;>
-            simp only [hn, Bool.not_eq_true] <;> wp_auto)
-          all_goals (wp_for_post; iframe; iexists (j + 1), x.val, _, _, _; rw [hw]; iframe; ipureintro)
-          all_goals (
-            refine ⟨by omega, hnd', hmp', ?_, ?_, ?_⟩
-            · intro w hw hal
-              rw [htake, List.mem_append, List.mem_singleton] at hw
-              rcases hw with hw | rfl
-              · exact Hj4 w hw hal
-              · first | assumption | (rw [ha] at hal; cases hal)
-            · rw [htake]
-              first
-                | (exact ⟨fun _ => ⟨x, List.mem_append_right _ (List.mem_singleton_self _), by assumption⟩,
-                    fun _ => rfl⟩)
-                | (rw [Hj5]
-                   constructor
-                   · rintro ⟨w, hw, hk⟩; exact ⟨w, List.mem_append_left _ hw, hk⟩
-                   · rintro ⟨w, hw, hk⟩
-                     rcases List.mem_append.1 hw with hw | hw
-                     · exact ⟨w, hw, hk⟩
-                     · rw [List.mem_singleton] at hw; subst hw
-                       first | exact absurd hk ‹_› | (rw [‹kindNeedsNoExpiry _ = false›] at hk; cases hk))
-            · rw [htake]
-              first
-                | (exact ⟨fun _ => ⟨x, List.mem_append_right _ (List.mem_singleton_self _), by assumption⟩,
-                    fun _ => rfl⟩)
-                | (rw [Hj6]
-                   constructor
-                   · rintro ⟨w, hw, hk⟩; exact ⟨w, List.mem_append_left _ hw, hk⟩
-                   · rintro ⟨w, hw, hk⟩
-                     rcases List.mem_append.1 hw with hw | hw
-                     · exact ⟨w, hw, hk⟩
-                     · rw [List.mem_singleton] at hw; subst hw
-                       first | exact absurd hk ‹_› | (rw [‹kindNeedsNoExpiry _ = false›] at hk; cases hk)))
+          wp_for_post
+          iframe
+          iexists (j + 1), x.val, _
+          rw [hw]
+          iframe
+          ipureintro
+          exact ⟨by omega, hnd', hmp', fun _ _ _ => hl1⟩
         · wp_for_post
           iapply HΦ
           ipureintro; intro h; cases h
       · rw [Bool.not_eq_true] at ha
         rw [ha]
         wp_auto
-        wp_if_destruct
-        all_goals wp_apply hNoExp
-        all_goals (by_cases hn : kindNeedsNoExpiry x.kind = true <;>
-          simp only [hn, Bool.not_eq_true] <;> wp_auto)
-        all_goals (wp_for_post; iframe; iexists (j + 1), x.val, _, _, _; rw [hw]; iframe; ipureintro)
-        all_goals (
-          refine ⟨by omega, hnd', hmp', ?_, ?_, ?_⟩
-          · intro w hw hal
-            rw [htake, List.mem_append, List.mem_singleton] at hw
-            rcases hw with hw | rfl
-            · exact Hj4 w hw hal
-            · first | assumption | (rw [ha] at hal; cases hal)
-          · rw [htake]
-            first
-              | (exact ⟨fun _ => ⟨x, List.mem_append_right _ (List.mem_singleton_self _), by assumption⟩,
-                  fun _ => rfl⟩)
-              | (rw [Hj5]
-                 constructor
-                 · rintro ⟨w, hw, hk⟩; exact ⟨w, List.mem_append_left _ hw, hk⟩
-                 · rintro ⟨w, hw, hk⟩
-                   rcases List.mem_append.1 hw with hw | hw
-                   · exact ⟨w, hw, hk⟩
-                   · rw [List.mem_singleton] at hw; subst hw
-                     first | exact absurd hk ‹_› | (rw [‹kindNeedsNoExpiry _ = false›] at hk; cases hk))
-          · rw [htake]
-            first
-              | (exact ⟨fun _ => ⟨x, List.mem_append_right _ (List.mem_singleton_self _), by assumption⟩,
-                  fun _ => rfl⟩)
-              | (rw [Hj6]
-                 constructor
-                 · rintro ⟨w, hw, hk⟩; exact ⟨w, List.mem_append_left _ hw, hk⟩
-                 · rintro ⟨w, hw, hk⟩
-                   rcases List.mem_append.1 hw with hw | hw
-                   · exact ⟨w, hw, hk⟩
-                   · rw [List.mem_singleton] at hw; subst hw
-                     first | exact absurd hk ‹_› | (rw [‹kindNeedsNoExpiry _ = false›] at hk; cases hk)))
+        wp_for_post
+        iframe
+        iexists (j + 1), x.val, _
+        rw [hw]
+        iframe
+        ipureintro
+        refine ⟨by omega, hnd', hmp', ?_⟩
+        intro w hw hal
+        rw [htake, List.mem_append, List.mem_singleton] at hw
+        rcases hw with hw | rfl
+        · exact Hj4 w hw hal
+        · rw [ha] at hal; cases hal
   · have hjl : j = ws.length := by word
     subst hjl
-    rw [List.take_length] at Hj2 Hj3 Hj4 Hj5 Hj6
+    rw [List.take_length] at Hj2 Hj3 Hj4
     rename_i gi_ptr
     irename : (gi_ptr ↦ zero_val w64 : IProp GF) => gi
     ihave HO : (∃ (a : Nat) (wv : deployment.Workload) (gi : w64),
@@ -299,17 +241,12 @@ theorem compatible.wp_proof
           · exact Ha2 i' j' w x (by omega) hw hx hne hsw)
     · have hal : a = ws.length := by word
       subst hal
-      have hcomp : (!(hE && hN)) = true → goCompatible ws := by
-        intro hr
-        refine ⟨Hj2, Hj4, ?_, ?_⟩
-        · intro i' j' w x hw hx hne hsw
-          exact Ha2 i' j' w x (List.getElem?_eq_some_iff.1 hw).1 hw hx hne hsw
-        · rintro ⟨he, hn⟩
-          have h1 := Hj5.2 he
-          have h2 := Hj6.2 hn
-          subst h1; subst h2
-          cases hr
-      cases hE <;> wp_auto <;> iapply HΦ <;> ipureintro <;> exact hcomp
+      iapply HΦ
+      ipureintro
+      intro _
+      refine ⟨Hj2, Hj4, ?_⟩
+      intro i' j' w x hw hx hne hsw
+      exact Ha2 i' j' w x (List.getElem?_eq_some_iff.1 hw).1 hw hx hne hsw
 
 end proof
 
