@@ -163,12 +163,6 @@ def etcdDeleteSpecVOn (Γ : DistView) :
       ∀ m : DelRespM, delStOkV o Q m -∗
         writeGrantVOn Γ.cl Γ.kv (auth.mdTokenOf md) (irrDeleteRange o) -∗ Φ m)
 
-/-! ### From `AuthOnKVW` -/
-
-/-- The member facts the write entries' server side takes (persistent). -/
-abbrev memberWV (T : IProp GF) (Γ : DistView) (mid : w64) : IProp GF :=
-  iprop(□ (T -∗ False) ∗ R1Upd (Γ.au mid) Γ.cl)
-
 /-! ### From `AuthOnTxn` -/
 
 /-- **An auth info's user at the view** (`hdrBindV` at a header with the info's user; `v3rpc.infoBoundT` is

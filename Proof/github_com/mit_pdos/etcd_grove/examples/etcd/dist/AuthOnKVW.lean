@@ -42,6 +42,20 @@ namespace authon
 open Iris Iris.BI Iris.ProofMode Net client go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver
 open authd
 
+section member
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [GoLocalContext] [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- The serving member supplies these facts to the RPC proofs. The server rules
+out TLS authentication and uses its token registry to bind the caller's token
+to the committed log. These facts stay local to the server. -/
+abbrev memberWV (T : IProp GF) (Γ : DistView) (mid : w64) : IProp GF :=
+  iprop(□ (T -∗ False) ∗ R1Upd (Γ.au mid) Γ.cl)
+
+end member
+
 /-! ## An atomic update's commit, stashing what the committer told -/
 
 open Iris.ProofMode in

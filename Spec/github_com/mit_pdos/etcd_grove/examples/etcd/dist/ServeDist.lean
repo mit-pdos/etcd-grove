@@ -38,10 +38,12 @@ cluster has, `notes/etcd-dist-plan.md` §18.3), and the address `a` set to serve
 
 The member is tied to the view (F7 and F2's P-L1, 2026-11-26; until then auth off only, `etcdstart.memberUp` at the
 lease mode `.none`, nothing tying `Γ.ls mid`):
-* with auth on, its serving resources are `etcdstart.memberUpOnL … (Γ.au mid) Γ.kv.lm (Γ.ls mid)` (`memberUpOn`'s,
-  its `E.authMode = .on (Γ.au mid)`: the member's auth names the view's), its history the view's
-  (`ρ.rd.kv.hist = Γ.kv.hist`: `kvCongr` leaves `hist` out; with auth on every member's history is the cluster's,
-  `kvCongrOn`), and the view's auth names distinct per member;
+* with auth on, `etcdstart.memberUpOnL … (Γ.au mid) Γ.kv.lm (Γ.ls mid)` uses the view's
+  auth names, distinct per member. The history agrees (`ρ.rd.kv.hist = Γ.kv.hist`) and
+  `Γ.cl = some ρ.rd.raft.raft.cl` ties the physical committed log to the serving member.
+  A simple token uses the consistent index read at the start of Authenticate apply
+  (`server/etcdserver/apply/backend.go:158`, `server/auth/simple_token.go:215–225`).
+  That index counts empty entries too (`server/etcdserver/server.go:2012–2025`).
 * with auth off, `etcdstart.memberUpL … Γ.kv.lm (Γ.ls mid)` (`memberUp`'s);
 * in both, the member's lessor is at the view's name `Γ.ls mid` and its lease subsystem at the view's mode `Γ.kv.lm`.
 Why (F7 reviews A and C, 2026-11-26): address facts are minted for any `Γ` (`etcdAddr_set`), so without these
@@ -121,9 +123,9 @@ abbrev Serve_dist.specOff : Prop :=
       (Val #a))
   {{ (err : GoInterface), RET #err; True }}
 
-/-- **`Serve_dist.spec`'s auth-on half** (#84 part 2, step C): the statement at `Γ.auth = true`, which stays a
-trust-boundary axiom (its docstring, Condition C) once the auth-off half is proved. Its text is
-`Serve_dist.spec`'s at `Γ.auth = true`. -/
+/-- The auth-on half of `Serve_dist.spec` carries the same history and committed-log
+equalities, including `Γ.cl = some ρ.rd.raft.raft.cl`. The crash proof uses the proved
+`Serve_dist.specAtOn_live` for this case. -/
 abbrev Serve_dist.specOn : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
