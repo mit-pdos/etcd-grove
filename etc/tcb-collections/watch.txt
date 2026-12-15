@@ -30,9 +30,9 @@ roots \bv3rpc\.(watch_handler|watch_streamHandlerOk|etcd_watchMethodOk|etcd_watc
 roots \bclient\.watchClient_Watch$
 roots \bv3rpc\.(new_stream_interceptor|etcd_watch_served_etcd_chain)$
 roots \bclient\.(client_watcher_rangeWatcher|client_newWatcher_rangeWatcher|client_watcher_etcdWatcher|client_watcher_progressNotifier)$
-axiom context.WithCancelValCtx.wp_proof 230590178252144836
+axiom context.WithCancelValCtx.wp_proof 17617193339486796618
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
-axiom grpc.ClientConn.NewStream.wp_proof 8857069508531034979
+axiom grpc.ClientConn.NewStream.wp_proof 4219930898789845102
 axiom promSrvMetrics 10664051920430689768
 axiom prometheus.CounterVec.WithLabelValues.implOk 17291418849358604866
 axiom proto.EqualStatus.wp_proof 7395344603139587556

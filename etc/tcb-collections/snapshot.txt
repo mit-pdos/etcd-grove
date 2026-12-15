@@ -23,7 +23,7 @@ roots ^EtcdServer\.wp_sendMergedSnap$
 axiom DescribeConfChange.wp_proof 16116971110493574196
 axiom backend.newBoltLoggerZap.wp_proof 3226672844087844843
 axiom binary.WriteUint8.wp_proof 501770912656633933
-axiom context.WithValue.wp_proof 13373486472089185988
+axiom context.WithValue.wp_proof 17883456205200451341
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom http.Flush_ok 8811736831964370388
 axiom http.NewRequest_implOk 16008910403381792579
@@ -60,7 +60,7 @@ axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom snap.NewMessage.wp_proof 10266298239924132298
 axiom snap.Snapshotter.DBFilePath.wp_proof 1981915878629870299
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 6950427744719167160
+axiom storage.NewBackendQuota.wp_proof 11034100337211083980
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom types.NewURLs.wp_proof 12086854144772096467
 axiom zap.Stack.wp_proof 17341584060487746617

@@ -12,9 +12,9 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \bclient\.(client_lessor_isEtcdLease|client_new_isEtcdLeaseClient)$
-axiom context.WithValue.wp_proof 13373486472089185988
-axiom grpc.ClientConn.Invoke.wp_proof 5536160986791014622
-axiom grpc.ClientConn.NewStream.wp_proof 8857069508531034979
+axiom context.WithValue.wp_proof 17883456205200451341
+axiom grpc.ClientConn.Invoke.wp_proof 9171627557297343080
+axiom grpc.ClientConn.NewStream.wp_proof 4219930898789845102
 axiom pbLeaseGrantRequestT_reg 15030233785281608849
 axiom pbLeaseGrantResponseT_reg 542167341946238475
 axiom pbLeaseKeepAliveRequestT_reg 10725650881423363490
