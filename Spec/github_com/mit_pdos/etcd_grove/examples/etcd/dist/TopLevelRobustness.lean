@@ -1,13 +1,14 @@
 /- Lean-first (no Rocq counterpart).
 
-# `etcd/dist`: the distributed etcd theorem, stated (DRAFT)
+# `etcd/dist`: the distributed etcd theorem
 
 **Two statements** (`notes/etcd-dist-plan.md` §11-§15): `etcd_robust.spec` (`etcd_safe`, with crashes)
 and `etcd_robust_nocrash.spec` (`etcd_safe_nocrash`, no machine crashing), both over the fixed bundle
 `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt, clockExt]`, each extension's own semantics, `etcdNetExtsReal`),
 for the executions that satisfy etcd's environment assumptions (`RobustWithAssumption etcdEnvAssumption`,
 below). **The covered executions exclude a WAL or bbolt file (or any file) reaching ext4's 16 TiB limit.**
-Not proved yet.
+The crash proof is in `dist/crash/m1/Results.lean` and the no-crash proof in
+`dist/TopLevelRobustness.lean` under `Proof/`.
 
 **For every deployment** of one etcd cluster and its clients -- `k ≥ 1` members, each running
 `examples/etcd/dist/server` on a machine of its own **that may crash at any step and restart** (with the
@@ -84,12 +85,15 @@ only fail, not after); no `flock`/`mmap`/`munmap` error (`NoMapLockErr`); a cras
 is not torn (bbolt's `BoltCrashDb`), and every frame a fresh WAL reader accepts in a `.wal` file has its core
 but its `Type` field as of one moment (the WAL's `W1`; no CRC-32C collision on a torn frame).
 
-**What the semantics assumes**:
-- the request ids' issue record survives a machine's crash and must tell a restarted member's generator
-  from the one before the crash: today it keys generators by heap address and has no crash
-  interpretation, so the crash statement is **not provable over today's extension** (stage D4b keys it
-  by incarnation). The idutil model's clock assumption (the wall clock does not step back across a
-  restart, `nonissues/etcd-request-id-restart-reuse.md`) then spans machine restarts.
+**Request IDs and token prefixes**
+- The request ID issue record survives a crash. `idIssue_crash_interp` distinguishes
+  incarnations of a restarted generator. The clock assumption spans restarts
+  (`nonissues/etcd-request-id-restart-reuse.md`). Validation requires distinct low 16
+  bits of member IDs, and distinct low 15 bits when a workload grants leases because
+  the server clears the sign bit of generated lease IDs.
+- The simple token provider assumes that successful prefix generation never repeats
+  a previously issued prefix, even after a token expires. The implementation samples
+  with replacement. See `nonissues/etcd-auth-withroot-token-collision-panic.md`.
 
 **Trusted gap**: the binaries (`cmd/{server,client,node}`) parse a JSON file the harness writes from the
 deployment; the parsing is not translated, so the boot programs are the entry points applied to the

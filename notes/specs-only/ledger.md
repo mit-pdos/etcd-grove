@@ -57911,5 +57911,6 @@ rules out its reappearance in an ordered later listing. The revocable server sup
 `srvJournal` and either writer path publishes the receipt.
 
 **Decision.** E approved the successful Revoke strengthening subject to the same pre-state
-and a proved server bridge (#89 7736452605, evidence 7737111266). The journal's effect on
-the two server RPC preconditions requires separate fingerprint review (#89 7738409088).
+and a proved server bridge (#89 7736452605, evidence 7737111266). E approved the 20 changed deep fingerprints after independent review
+(#89 7741968937). See #89 7741659936 for the individual rows, 7741809087 for the client's
+choice of the ordered grant contract and 7742024484 for prefix separation at issuance.
