@@ -1,11 +1,8 @@
 /-
-Proof of `RunLeaseCatchup.spec` (leasecatchup's `run` argument, `Proof/.../examples/etcd/leasecatchup/run.lean`,
-at members at other machines): the clients `c3` (of the last member, `mid3`) and `c1` (of the first), each
-`Close`d at return (`defer`); `g1 := leaseGrant(c3, maxLeaseTTL)` is granted at `Γ.ls mid3`
-(`leaseGrant.specMono`); `ready()`; the fillers' grants (their facts unused); each poll's listing of `c3` has
-`g1` (`leaseList.specGranted` at `G = [g1]`), so `listed(ls, g1.ID)` is `true` and the panic is unreachable.
-Every step's error returns `ended(...)`.
-Lean-first (no Rocq counterpart); #50 N9b (`notes/etcd-dist-n9b.md`).
+The first grant supplies a lower bound on listings at the final member. A subsequent listing
+can therefore certify a missing lease in a committed prefix. If it lists the last filler but omits the original
+lease, the first member checks the absence after a fresh grant. The independent short
+lease supplies the test's expiry observation.
 -/
 module
 
@@ -14,7 +11,8 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.newC
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leaseGrant
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.leaseList
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.listed
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checked
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.catchupMissing
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.catchupResult
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.ended
 public import Perennial.Spec.time.Sleep
 public import Spec.go_etcd_io.etcd.client.v3.Client__Close
@@ -47,14 +45,17 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [esrv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
-set_option maxHeartbeats 3200000 in
+set_option maxHeartbeats 4400000 in
 /-- See the file header. -/
 theorem RunLeaseCatchup.wp_proof
+    (hfirst : grantFirstLaw (GF := GF) (hG := hG))
+    (wp_barrier : leaseGrant.specBarrier (GF := GF) (hG := hG))
     (wp_newClient : newClient.spec (GF := GF) (hG := hG))
-    (wp_leaseGrant : leaseGrant.specMono (GF := GF) (hG := hG))
-    (wp_leaseList : leaseList.specGranted (GF := GF) (hG := hG))
+    (wp_leaseGrant : leaseGrant.spec (GF := GF) (hG := hG))
+    (wp_leaseList : leaseList.specLive (GF := GF) (hG := hG))
     (wp_listed : listed.spec (GF := GF) (hG := hG))
-    (wp_checked : checked.spec (GF := GF) (hG := hG))
+    (wp_missing : catchupMissing.spec (GF := GF) (hG := hG))
+    (wp_result : catchupResult.spec (GF := GF) (hG := hG))
     (wp_ended : ended.spec (GF := GF) (hG := hG))
     (wp_Sleep : time.Sleep.spec (GF := GF) (hG := hG))
     (wp_Close : EtcdGrove.Client.Close.spec (GF := GF) (hG := hG)) :
@@ -143,13 +144,12 @@ theorem RunLeaseCatchup.wp_proof
   ihave #Hmc1 : memberCli c1 x1 (Classical.choice hV) Γ mid1 $$ []
   · iunfold memberCli; iframe #
   (try wp_auto)
-  -- `g1, err := leaseGrant(c3, maxLeaseTTL)`: granted at the last member's lessor
-  wp_apply (wp_leaseGrant c3 x3 (Classical.choice hV) Γ mid3 _ hAs hauth hlm hinj) $$ [$Hlt] as %g1 %gerr ⟨Hlt, Hg⟩
-  · iframe #
-  icases Hg with (⟨%Hgerr, %mg, #Hg1id, #Hg1ttl, %Hg1nz, %gi, #Hg1gr⟩ | %Hgfail)
+  -- `g1, err := leaseGrant(c3, catchupTTL)`: granted at the last member's lessor
+  wp_apply (wp_barrier c3 x3 (Classical.choice hV) Γ mid3 _ [] hAs hauth hlm hinj) $$ [$Hlt] as %g1 %gerr ⟨Hlt, Hg⟩
+  · iframe #; ileft; ipureintro; rfl
+  icases Hg with (⟨%Hgerr, %mg, #Hg1id, Hpast⟩ | %Hgerr)
   rotate_left
-  · obtain ⟨Hgerr, -⟩ := Hgfail
-    cases gerr with
+  · cases gerr with
     | nil => exact absurd rfl Hgerr
     | ok ei => ?_
     (try wp_auto)
@@ -163,12 +163,25 @@ theorem RunLeaseCatchup.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   subst Hgerr
-  ihave #HG : [∗list] id ∈ [mg.id], ∃ i : Nat, lease.leaseGrantedAt (Γ.ls mid3) i id $$ []
-  · iapply BigSepL.bigSepL_singleton.2
-    iexists gi; iexact Hg1gr
+  icases hfirst _ _ mg.id $$ Hpast with ⟨%i, #Hlb, #Hfirst⟩
   (try wp_auto)
-  -- `ready()`
   wp_apply Hready
+  (try wp_auto)
+  wp_apply (wp_leaseGrant c1 x1 (Classical.choice hV) Γ mid1 _ hAs hauth hlm hinj) $$ [$Hlt]
+    as %pr %perr ⟨Hlt, Hpr⟩
+  · iframe #
+  ihave #Hprobe : probeResult (Γ.ls mid1) pr perr $$ [Hpr]
+  · iunfold probeResult
+    icases Hpr with (⟨%Hpe, %mp, #Hpid, -, -, %pi, %pl, #Hpl, -⟩ | %Hfail)
+    · iunfold lease.leaseLiveFrom at Hpl
+      icases Hpl with ⟨%j, %τ, -, #Hat⟩
+      ileft
+      isplitr
+      · ipureintro; exact Hpe
+      iexists mp.id, j
+      iframe Hpid
+      iapply lease.lessorAt_lb _ _ τ; iexact Hat
+    · iright; ipureintro; exact Hfail.1
   (try wp_auto)
   -- the fillers, through the first member (their facts unused)
   ihave IF : (∃ (n lv : w64) (gb : Bool), "i" ∷ i_ptr ↦ n ∗ "last" ∷ last_ptr ↦ lv ∗
@@ -208,19 +221,18 @@ theorem RunLeaseCatchup.wp_proof
     (try wp_auto)
     iapply HΦ; iframe Hlt
   (try wp_auto)
-  -- the polls of the last member's listing: each has `g1`
+  -- Poll from the floor established by the first grant.
   ihave IP : (∃ (n : w64), "p" ∷ p_ptr ↦ n ∗ "Hlt" ∷ levelTok 0 : IProp GF) $$ [p Hlt]
   · iexists _; iframe
   wp_for IP
   wp_if_destruct
   · (try wp_auto)
-    wp_apply (wp_leaseList c3 x3 (Classical.choice hV) Γ mid3 [mg.id] hAs hauth hlm hinj) $$ [$Hlt]
+    wp_apply (wp_leaseList c3 x3 (Classical.choice hV) Γ mid3 i hAs hauth hlm hinj) $$ [$Hlt]
       as %ls %lerr ⟨Hlt, Hls⟩
     · iframe #
-    icases Hls with (⟨%Hlerr, %ids, %sl, #Hslf, Hsl, %Hids⟩ | %Hlfail)
+    icases Hls with (⟨%Hlerr, %ids, %sl, %j, #Hslf, Hsl, %Hij, #Hids⟩ | %Hlfail)
     · subst Hlerr
       imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
-      have hg1 : mg.id ∈ ids := Hids.2 mg.id (List.mem_singleton_self _)
       (try wp_auto)
       wp_apply (wp_listed ls sl ids lv) $$ []
       · iframe #
@@ -229,18 +241,41 @@ theorem RunLeaseCatchup.wp_proof
         (try wp_auto)
         wp_apply (wp_listed ls sl ids mg.id) $$ []
         · iframe #
-        rw [decide_eq_true hg1]
-        (try wp_auto)
-        wp_apply wp_checked as %r -
-        (try wp_auto)
-        wp_for_post
-        wp_apply wp_Close as %ce -
-        · iframe #
-        (try wp_auto)
-        wp_apply wp_Close as %ce' -
-        · iframe #
-        (try wp_auto)
-        iapply HΦ; iframe Hlt
+        by_cases hg1 : mg.id ∈ ids
+        case' pos => rw [decide_eq_true hg1]
+        case' neg =>
+          rw [decide_eq_false hg1]
+          imod Hfirst $$ %j %ids %Hij Hids with (%hin | ⟨%P, #HP, %hp⟩)
+          · exact absurd hin hg1
+          (try wp_auto)
+          wp_apply (wp_missing c1 x1 (Classical.choice hV) Γ mid1 mg.id P hAs hauth hlm hinj
+              hp.1 hp.2) $$ [$Hlt] as %confirmed Hlt
+          · iframe #
+          cases confirmed
+          · (try wp_auto)
+            wp_apply wp_ended as %r -
+            (try wp_auto)
+            wp_for_post
+            wp_apply wp_Close as %ce -
+            · iframe #
+            (try wp_auto)
+            wp_apply wp_Close as %ce' -
+            · iframe #
+            (try wp_auto)
+            iapply HΦ; iframe Hlt
+        all_goals
+          (try wp_auto)
+          wp_apply (wp_result c1 x1 (Classical.choice hV) Γ mid1 pr perr hAs hauth hlm hinj) $$ [$Hlt] as %r Hlt
+          · iframe #
+          (try wp_auto)
+          wp_for_post
+          wp_apply wp_Close as %ce -
+          · iframe #
+          (try wp_auto)
+          wp_apply wp_Close as %ce' -
+          · iframe #
+          (try wp_auto)
+          iapply HΦ; iframe Hlt
       · rw [decide_eq_false hin]
         (try wp_auto)
         wp_apply wp_Sleep
