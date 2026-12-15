@@ -614,7 +614,7 @@ theorem EtcdServer.applyEntryNormal.wp_grant [ExtSemantics clockExt] [ClockSemOk
       ihave HAu : authnArM true E ar rq out $$ []
       · iapply (authnArM_of_ne true E ar rq out (by rw [hg.1]; decide))
       ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
-      ihave HVA0 := revokeArM_of_resW E _ ar rq out $$ HVr
+      ihave HVA0 := revokeArM_not_revokeW E (kvLeases γr.kv A).ids ar rq out (by rw [hg.1]; decide)
       ihave Hj : iprop(|={⊤}=> ∃ st1 : ApplyState, applyThreadOpt γ qo st1 ∗
           ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
           unbumpWit ρ.lw ∗ srvTag E γr (A ++ [m]) ∗ ⌜st1 = ⟨m.index, m.index, m.index, false⟩ ∨ st1 = { st with p := m.index }⌝) $$ [Hout Hskip]

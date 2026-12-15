@@ -775,6 +775,7 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt (γil : GName) (qo : Option Qp) 
       have Har0 : ar ≠ null := Hif
       ihave HGA := HGA0 $$ %Har0
       ihave HVA := HVA0 $$ %Har0
+      rw [srvIds_lg E _ (apply.AEnv.lg_true_of_lm (by rw [hgr.1]; decide)), appliedTableM, hpreE, List.nil_append] at HVA
       ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
       · iapply isPkgInit_access $$ Perrs
       icases Hei with ⟨⟨%ens, #Hens, %Hensp⟩, -⟩
