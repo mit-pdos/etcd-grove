@@ -739,6 +739,7 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  # (rafthttp stage 6f) the HTTP boundary's axioms and Perennial's linked results
                  # rafthttp's proofs take as terms (`=` callees)
                  "--server": ["Proof.net.http.Axioms", "Perennial.Proof.time.Link",
+                              "Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.LessorDomainLinked",
                               "Perennial.Proof.sync.Link", "Perennial.Proof.context.Link",
                               "Perennial.Proof.strings.Link",
                               # (stdlib4, 2026-11-21) `binary.Read`/`Write`'s fast path proved over
