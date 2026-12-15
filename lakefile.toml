@@ -8,7 +8,15 @@ defaultTargets = ["EtcdGrove", "RaftTla", "RaftWitness", "RaftNoAx", "PorcupineD
 # 16% more with `-j4` (12% and 1% on 24 saturated cores, CI's shape), at 91-93% of the default's
 # speed. Untraced (`weakLeanArgs`): changing it rebuilds nothing. Only this package's modules (not Perennial's); `etc/timed-build.py --lean-threads`
 # overrides it.
-weakLeanArgs = ["-j4"]
+#
+# `-Dweak.goose.wp.fvAnnot=false`: `wp_auto` without its free-variable annotation of continuations
+# (Perennial's `goose.wp.fvAnnot`, on by default; notes/STATUS.md, "Build performance (2026-12-15)").
+# On 47 of the slowest modules the annotation cost 8.9% of their CPU (the type switch of
+# `vsrnetjson.PayloadEnc`: its 11 `wp_auto`s 99s -> 36s), and every proof elaborates without it. A
+# tactic option: what the kernel checks is unchanged. `weak.`: ignored in a module that does not import
+# the option. Here, not in `leanOptions`: Lake hands those to `lean` in its setup file, where `weak.`
+# is not stripped (measured: no effect). Untraced, so the editor (`lake serve`) keeps the default.
+weakLeanArgs = ["-j4", "-Dweak.goose.wp.fvAnnot=false"]
 
 # The Perennial framework, including the Goose translator that produced `Code/` and
 # `GeneratedProof/` (checked by `etc/goose.py --check`). The pin follows branch `lean` of

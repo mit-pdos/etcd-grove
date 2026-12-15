@@ -7,6 +7,7 @@
 #   entry NAME KEY[,KEY...]  reason   the axiom's findings with these keys are accepted, for the
 #                                     reason given; any other finding of it is still reported, and
 #                                     a key no finding has is reported as stale (CP1a review M2)
+#   entry14, entry15                  like entry, restricted to one depth of the four dual walks
 #   pair NAME PARTNER                 a transfer of NAME (rule 7) is matched by PARTNER consuming
 #                                     the type
 #   trunc NAME                        the ratchet of truncated walks: NAME's walk truncates today (a
@@ -205,7 +206,7 @@ entry Perennial.EtcdGrove.http.ReadAll_ok 3:Fail:produced1/consumed0,3:Src:produ
 # scenario cap, so its rule-3 counts are merged ones. `7:P:IPropGF` is not among `leaseTimeToLive`'s keys;
 # most likely it is the per-request context the gRPC server picks for the handlers (harmless: those contracts
 # are generic in it); not traced.
-entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 3:A:produced3/consumed2,3:Pre:produced2/consumed1,3:Pre:produced3/consumed2,3:Y:produced1/consumed0,3:Ψ:produced1/consumed0,7:A:IPropGF,7:C:IPropGF,7:Dep:IPropGF,7:GA:w64→IPropGF,7:Locked:mvcc.Puts→IPropGF,7:Pw:IPropGF,7:R:IPropGF,7:sDoneAny:context.ContextDesc(IPropGF),7:Φ:Unit-n>IPropGF,7:P:IPropGF  see the section header: `memberUpL`/`memberUpOnL`'s server handles, as leaseTimeToLive's and rangeStream's keys (re-keyed 2026-11-26 for F7's reviewed text, eb138f6f8c: the auth-on handles add `A`/`Pre`/`Y`/`C`/`R`/`Lk`/`Sw`, every one of them a key of leaseTimeToLive's entry; the walk hits the scenario cap, so its rule-3 counts are leaseTimeToLive's merged ones); the handles' contracts are discharged by the proved in-process `etcdstart.Serve.wp_proof` over the corresponding in-process handles (`memberUp`; `memberUpOn` via `memberUpOn_served`), and the post is `True`; `Lk`/`Sw` dropped 2026-12-14 (robust-int r37, `453943717eb`, ledger "correction to D67 lead 26's admin gate", notes/specs-only/ledger.md:55891, E 7689429938): `adminW`, the resource `srvUberOn`'s `isAuthStepsX` threads, no longer holds the write contract `authWBackendOk` whose `authBatchTxOk` binds them
+entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 3:A:produced3/consumed2,3:Pre:produced2/consumed1,3:Pre:produced3/consumed2,3:Y:produced1/consumed0,3:Ψ:produced1/consumed0,7:A:IPropGF,7:C:IPropGF,7:Dep:IPropGF,7:GA:w64→IPropGF,7:Locked:mvcc.Puts→IPropGF,7:Pw:IPropGF,7:R:IPropGF,7:sDoneAny:context.ContextDesc(IPropGF),7:Φ:Unit-n>IPropGF  see the section header: `memberUpL`/`memberUpOnL`'s server handles, as leaseTimeToLive's and rangeStream's keys (re-keyed 2026-11-26 for F7's reviewed text, eb138f6f8c: the auth-on handles add `A`/`Pre`/`Y`/`C`/`R`/`Lk`/`Sw`, every one of them a key of leaseTimeToLive's entry; the walk hits the scenario cap, so its rule-3 counts are leaseTimeToLive's merged ones); the handles' contracts are discharged by the proved in-process `etcdstart.Serve.wp_proof` over the corresponding in-process handles (`memberUp`; `memberUpOn` via `memberUpOn_served`), and the post is `True`; `Lk`/`Sw` dropped 2026-12-14 (robust-int r37, `453943717eb`, ledger "correction to D67 lead 26's admin gate", notes/specs-only/ledger.md:55891, E 7689429938): `adminW`, the resource `srvUberOn`'s `isAuthStepsX` threads, no longer holds the write contract `authWBackendOk` whose `authBatchTxOk` binds them
 # `bootstrap.wp_proofOne` (Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapOne.lean; interim, retired
 # when #34 proves `bootstrap`): `bootstrap.spec` at one member of one URL; until 2026-11-24 the same
 # content was the closed theorems' Iris premise `etcdstart.premises`, which this gate did not walk. Its
@@ -560,9 +561,21 @@ entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 7:Qd:IPropGF  as `leaseT
 # The extra storeTxnWriteIsDue layer shifts the depth cut in revokeClause. At batchTxSpecG the
 # distributed walks lose rule 3's Dep and rule 7's Rd/T/U. The readers reach that contract but
 # cut at lockNilSpec, rdCap, rdCap2, keyVals, pairVals and unlockAt, losing rule 3's Locked/Rd/U
-# counts. The r40 rule-3 imbalances (Locked, Rd, U, Dep) remain unverified beyond the cutoff.
+# counts. At depth 15 the r40 findings are visible again (see below).
 # All four walks still truncate. The earlier Serve_dist cap note is historical (capped=false).
 entry Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.wp_proof 7:W:IPropGF,7:X:IPropGF  W under grantBackend, X under revokeUpdate, as above
 entry Perennial.EtcdGrove.EtcdServer.rangeStream.wp_proof 7:W:IPropGF,7:X:IPropGF  W under grantBackend, X under revokeUpdate, as above
 entry Perennial.EtcdGrove.etcd_dist.NewPeerHandler_dist.wp_proof 7:W:IPropGF,7:X:IPropGF,7:Φ:GoString×GoString→IPropGF  W under grantBackend, X under revokeUpdate, as above, and Φ under dlIs inside srvPeerServeOk
 entry Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 7:W:IPropGF,7:X:IPropGF,7:Φ:GoString×GoString→IPropGF  W under grantBackend, X under revokeUpdate, as above, and Φ under dlIs inside memberUpL and memberUpOnL
+
+# Four additional depth-15 walks (coordinator-E, #84 7732930567, results 7732883309).
+# Keep the original depth-14 checks, including Serve_dist's P at isCancelCtxOf. Depth 15
+# recovers the r40 counts and transfers unchanged. The r40 explanations above still apply.
+# In the readers, Q is mvcc.compactQueue's saved postcondition of the preceding compaction job.
+# schedule.savedProp p Q fixes its identity. Q is consumed once with R to obtain compactTok.
+# Nothing is minted or duplicated.
+entry14 Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 7:P:IPropGF  isCancelCtxOf, as in the original Serve_dist entry above
+entry15 Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.wp_proof 3:Locked:produced7/consumed6,3:Rd:produced1/consumed0,3:Rd:produced4/consumedlen(List.take(sint.Zlimit).toNat(mvcc.bucketRangem'klokhi))+len(List.take(sint.Zlimit).toNat(mvcc.bucketRangem'klokhi)),3:U:produced2/consumed1,7:Q:IPropGF  r40 Locked/Rd/U counts and compactQueue Q as above
+entry15 Perennial.EtcdGrove.EtcdServer.rangeStream.wp_proof 3:Locked:produced7/consumed6,3:Rd:produced1/consumed0,3:Rd:produced4/consumedlen(List.take(sint.Zlimit).toNat(mvcc.bucketRangem'klokhi))+len(List.take(sint.Zlimit).toNat(mvcc.bucketRangem'klokhi)),3:U:produced2/consumed1,7:Q:IPropGF  r40 Locked/Rd/U counts and compactQueue Q as above
+entry15 Perennial.EtcdGrove.etcd_dist.NewPeerHandler_dist.wp_proof 3:Dep:produced1/consumed0,7:Rd:GoSlice→GoString→IPropGF,7:T:IPropGF,7:U:IPropGF,7:U:Nat→IPropGF  r40 Dep count and Rd/T/U transfers as above
+entry15 Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof 3:Dep:produced1/consumed0,7:Rd:GoSlice→GoString→IPropGF,7:T:IPropGF,7:U:IPropGF,7:U:Nat→IPropGF  r40 Dep count and Rd/T/U transfers as above

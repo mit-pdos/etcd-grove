@@ -16,6 +16,8 @@ when a Lean run fails.
     etc/axiom-tok-check.py --selftest [--reuse-raw MAIN.jsonl]
 
 `--raw` keeps the Lean runs' output; `--reuse-raw` judges a kept output without running Lean.
+At the default depth (14), four axioms also get an independent depth-15 check (#84).
+Both results must be present in a reused run. Other explicit depths are single-depth probes.
 `--selftest` elaborates `etc/axiom-tok-selftest/Selftest.lean` over a small import and checks each
 toy axiom's verdict against its name (`st_refuse_*` refused, `st_pass_*` passed without truncation, `st_unknown_*` truncated), the pairs of
 `etc/axiom-tok-selftest/allow.txt`, `--check`'s failure on a stale entry, and (with `--reuse-raw`
@@ -44,6 +46,12 @@ SELFTEST = os.path.join(ROOT, "etc", "axiom-tok-selftest", "Selftest.lean")
 SELFTEST_ALLOW = os.path.join(ROOT, "etc", "axiom-tok-selftest", "allow.txt")
 SELFTEST_MODULES = ["Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt", "Perennial.ProgramLogic.Bounds"]
 DEFAULT_ALLOW = os.path.join(ROOT, "etc", "axiom-tok-allow.txt")
+DEEPER = (
+    "Perennial.EtcdGrove.EtcdServer.leaseTimeToLive.wp_proof",
+    "Perennial.EtcdGrove.EtcdServer.rangeStream.wp_proof",
+    "Perennial.EtcdGrove.etcd_dist.NewPeerHandler_dist.wp_proof",
+    "Perennial.EtcdGrove.etcd_dist.Serve_dist.wp_proof",
+)
 
 
 def lean_env():
@@ -156,7 +164,7 @@ def finding_key(f):
     return f"{r}:{why.replace(' ', '')}"
 
 
-def read_allow(path):
+def read_allow(path, depth=14):
     """`entry NAME KEY[,KEY...] reason`: the axiom's findings with these keys (`finding_key`) are
     accepted; any other finding of it is still reported. `pair NAME PARTNER`, `real-pass NAME`,
     `trunc NAME` (the ratchet of truncated walks: NAME's walk truncates today, a known unknown that
@@ -169,10 +177,15 @@ def read_allow(path):
             if not line:
                 continue
             w = line.split(None, 3)
-            if w[0] == "entry":
+            if w[0] in ("entry", "entry14", "entry15"):
                 if len(w) < 3 or ":" not in w[2]:
                     sys.exit(f"{PROG}: {path}: an entry names the findings it accepts "
                              f"(entry NAME KEY[,KEY...] reason): {line[:120]}")
+                if w[0] != "entry":
+                    if w[1] not in DEEPER:
+                        sys.exit(f"{PROG}: {path}: expected a dual-walk axiom: {w[1]}")
+                    if w[0] != f"entry{depth}":
+                        continue
                 e = entries.setdefault(w[1], {"keys": set(), "reason": ""})
                 e["keys"] |= set(w[2].split(","))
                 e["reason"] = (e["reason"] + " " + (w[3] if len(w) > 3 else "")).strip()
@@ -407,6 +420,26 @@ def axiom_names(path, locs=None):
     return names
 
 
+def check_deeper(objs, path, locs, verbose, show_all):
+    """Judge the second stream separately. Combining by name would drop one verdict and
+    combining findings would hide keys that have gone stale at only one depth."""
+    deep = [o["result"] for o in objs if o["t"] == "depth15"]
+    walked = {o["name"] for o in deep if o["t"] == "ax"}
+    mismatch = walked.symmetric_difference(DEEPER)
+    if mismatch:
+        for n in sorted(mismatch):
+            print(f"    {'unexpected' if n in walked else 'missing'} depth-15 walk: {short(n)}")
+        return {"missing or unexpected depth-15 walks": len(mismatch)}
+    entries, pairs, _, truncs = read_allow(path, 15)
+    allow = ({n: e for n, e in entries.items() if n in DEEPER},
+             {n: p for n, p in pairs.items() if n in DEEPER}, [], truncs.intersection(DEEPER))
+    axs = judge(deep, allow, locs)
+    print("\nAdditional walks at depth 15:")
+    report(axs, deep, verbose, show_all)
+    bad, _, _, _ = failures(axs, deep, allow, locs, DEEPER)
+    return {f"at depth 15, {k}": v for k, v in bad.items() if v}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--json", default=os.path.join(ROOT, ".lake", "tcb.json"))
@@ -430,13 +463,16 @@ def main():
                          "complete modules below it (report which)")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
-    extra = [f"--depth={a.depth}"] if a.depth else []
+    extra = [f"--depth={a.depth}"] if a.depth is not None else []
 
     if a.selftest:
         return selftest(a, extra)
     if a.dump_names:
         sys.stdout.write("".join(n + "\n" for n in axiom_names(a.json)))
         return 0
+    dual = a.depth in (None, 14)
+    if dual:
+        extra.extend(f"--also15={n}" for n in DEEPER)
 
     locs = {}
     names = []
@@ -480,10 +516,12 @@ def main():
             raw.close()
     if a.lean_only:
         return 0
-    allow = read_allow(a.allow)
+    allow = read_allow(a.allow, 15 if a.depth == 15 else 14)
     axs = judge(objs, allow, locs)
     report(axs, objs, a.v, a.all)
     bad, gone, unwalked, absent = failures(axs, objs, allow, locs, names)
+    if dual:
+        bad.update(check_deeper(objs, a.allow, locs, a.v, a.all))
     if gone:
         print(f"\nStale entries: {len(gone)} entry or pair line(s) name an axiom that no longer "
               f"exists (not in {os.path.relpath(a.json)}); remove or rename them:")
@@ -504,9 +542,10 @@ def main():
         if nbad:
             print(f"\n{PROG}: FAILED: " + ", ".join(f"{v} {k}" for k, v in bad.items() if v))
             return 1
+        detail = f", {len(DEEPER)} rechecked at depth 15" if dual else ""
         print(f"\n{PROG}: ok ({len(axs)} Prop axioms walked: "
               f"{sum(1 for o in axs.values() if not o.get('accepted') and not o.get('resolved'))} pass, "
-              f"{sum(1 for o in axs.values() if o.get('accepted') or o.get('resolved'))} by an entry or pair)")
+              f"{sum(1 for o in axs.values() if o.get('accepted') or o.get('resolved'))} by an entry or pair{detail})")
     else:
         print(f"\n{PROG}: report-only (--check would " + ("fail: " + ", ".join(f"{v} {k}" for k, v in bad.items() if v) if nbad else "pass") + ")")
     return 0
