@@ -3142,11 +3142,16 @@ theorem NewServer.wp_proofRCoreSelRt
       iunfold lease.lessorUserW
       simp only
       rw [Hγl]
+      iunfold lease.leaseRevokers at Hlrvk
+      icases Hlrvk with ⟨Hlrvk, Hdom⟩
       iframe Hlrd2 Hlrvk
       isplitl [Hlown]
       · iexact Hlown
       isplitr [HWt]; rotate_left
       · iexact HWt
+      iunfold apply.liveHalf
+      isplitr [Hdom]; rotate_left
+      · iunfold apply.domainGate; iintro -; iExactEq Hdom; simp [Hγl]
       iunfold apply.ltHalf
       simp only [apply.AEnv.lg_eq, KVNames.lg_fold]
       cases ρ.rd.kv.lg
@@ -3179,7 +3184,9 @@ theorem NewServer.wp_proofRCoreSelRt
       iunfold srvRestM
       isplitr [HclA Hck HokO Hleh]
       rotate_left
-      · iapply (apply.claimHalf_split _ _).2
+      · isplitr []; rotate_left
+        · iapply srvTag_none; rfl
+        iapply (apply.claimHalf_split _ _).2
         isplitl [HclA]
         · iExactEq HclA
           first | rfl | simp [srvClaimM, hpre]
