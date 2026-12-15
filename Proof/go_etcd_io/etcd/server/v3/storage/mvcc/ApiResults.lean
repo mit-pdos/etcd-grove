@@ -99,22 +99,23 @@ theorem mvccApi_mvccTxn_leaseDelete_law_holds : mvccTxn_leaseDelete.law (GF := G
     mvcc.metricsTxnWrite.wp_End mvcc.watchableStoreTxnWrite.wp_End
 
 /-- The physical lease delete followed by either concrete transaction End. -/
-theorem mvccApi_leaseSession_deleteAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (held : Bool) :
-    leaseSession_delete.lawAt (GF := GF) held :=
+theorem mvccApi_leaseSession_deleteAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (secured : Bool) :
+    leaseSession_delete.lawAt (GF := GF) secured :=
   let metrics := fun D => mvcc.metricsTxnWrite.End.wp_proofDue (GF := GF) D
     mvcc.storeTxnRead.wp_End (mvcc.storeTxnWrite.End.wp_proofDue D)
-  leaseSession_delete.lawAt_holds held metrics (fun D => mvcc.watchableStoreTxnWrite.End.wp_proofDue D
+  leaseSession_delete.lawAt_holds secured metrics (fun D => mvcc.watchableStoreTxnWrite.End.wp_proofDue D
     (mvcc.metricsTxnWrite.Changes.wp_proofDue D (mvcc.storeTxnWrite.Changes.wp_proofDue D))
     (metrics D) (mvcc.storeTxnWrite.Rev.wp_proofDue D) mvcc.watchableStore.wp_notify)
-    backend.batchTxBuffered.wp_UnsafeDelete backend.batchTxBuffered.wp_Unlock
+    (backend.batchTxBuffered.UnsafeDelete.wp_proofCell secured backend.batchTx.wp_UnsafeDelete)
+    backend.batchTxBuffered.wp_Unlock
     schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
 theorem mvccApi_leaseSession_delete [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     leaseSession_delete.law (GF := GF) :=
   mvccApi_leaseSession_deleteAt false
 
-/-- The physical delete and End when the only lease part lives in the lock. -/
-theorem mvccApi_leaseSession_deleteHeld [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+/-- The physical delete and End using the protected lease client. -/
+theorem mvccApi_leaseSession_deleteProtected [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     leaseSession_delete.lawAt (GF := GF) true :=
   mvccApi_leaseSession_deleteAt true
 
@@ -411,7 +412,7 @@ set_option pp.fullNames true
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_metricsTxnWrite_End_wp_api
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_mvccTxn_leaseDelete_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_leaseSession_delete
-#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_leaseSession_deleteHeld
+#print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_leaseSession_deleteProtected
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_names_nonempty_law_holds
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_New_wp_proof
 #print axioms Perennial.EtcdGrove.mvcc.api.mvccApi_NewStore_wp_proof
