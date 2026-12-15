@@ -208,6 +208,24 @@ theorem cell_writeAu (γk : KVNames) (γc : CellNames) (op : KVOp) (G Q : KVStat
   iframe Hids Ha' HQ
   ipureintro; exact ⟨HS', hop σ⟩
 
+/-- Any lease can expire between client updates. The cell records this server-side revoke
+without consuming the main thread's permission for an explicit revoke. -/
+theorem cell_expiryAu (γk : KVNames) (γc : CellNames) :
+    cellInv (GF := GF) γk γc ⊢ □ ∀ id, depositAU γk id := by
+  iintro #Hinv !> %id
+  ihave #Hau := cell_writeAu γk γc (.leaseRevoke id) (fun _ => expiryEvK γk id)
+    (fun _ => iprop(True)) (etcd_auth.opOnce_revoke _) $$ []
+  · isplitl []
+    · iexact Hinv
+    iintro !> %σ %ids %ps %gs %d %HS Hids Ha -
+    imodintro
+    iexists ps, gs, d
+    iframe Hids Ha
+    ipureintro; exact cellOk_expire HS id
+  iunfold depositAU
+  iexists (fun _ => iprop(True))
+  iexact Hau
+
 /-- **The plan's read under the cell** (the `cmp` removal's Stage B): when the starting state wrote
 no key twice (`γc.p0`), the read's state writes none twice (the members' watch condition,
 `etcdstart.srvOnce_of_plan`). -/
@@ -297,6 +315,15 @@ theorem cell_readAu (γk : KVNames) (γc : CellNames) (ps1 : List Nat) (d1 : Nat
 def gsHas (γc : CellNames) (id : w64) (_σ : KVState) : IProp GF :=
   iprop(∃ gs : List w64, monoListLbOwn γc.gs gs ∗ ⌜id ∈ gs⌝)
 
+/-- A missing lease makes the operation a no-op. Its success rule excludes this disjunct
+using membership at the same prestate. -/
+abbrev orMissing (L : w64) (Q : KVState → IProp GF) (σ : KVState) : IProp GF :=
+  iprop(⌜L ∉ σ.leases.ids⌝ ∨ Q σ)
+
+instance orMissing_persistent (L : w64) (Q : KVState → IProp GF) (σ : KVState)
+    [Persistent (Q σ)] : Persistent (orMissing L Q σ) := by
+  unfold orMissing; infer_instance
+
 /-- **At least `n` attachments recorded** (persistent; what a put's update tells the caller). -/
 def psAtLeast (γc : CellNames) (n : Nat) (_σ : KVState) : IProp GF :=
   iprop(∃ ps : List Nat, monoListLbOwn γc.ps ps ∗ ⌜n ≤ ps.length⌝)
@@ -384,9 +411,9 @@ id): it records `z/lease`'s first attachment and tells the caller so. -/
 theorem cell_putZAu (γk : KVNames) (γc : CellNames) (Lz : w64) (gs0 : List w64) (hg : Lz ∈ gs0)
     (G : KVState → IProp GF) :
     cellInv (GF := GF) γk γc ∗ monoListLbOwn γc.ids [Lz] ∗ monoListLbOwn γc.gs gs0 ⊢
-      □ kvAu1G γk (kvOpStep (.put (leasePutOp zK Lz))) G (psAtLeast γc 1) := by
+      □ kvAu1G γk (kvOpStep (.put (leasePutOp zK Lz))) G (orMissing Lz (psAtLeast γc 1)) := by
   iintro ⟨#Hinv, #Hi0, #Hg0⟩
-  iapply cell_writeAu (hop := etcd_auth.opOnce_put _) γk γc (.put (leasePutOp zK Lz)) G (psAtLeast γc 1)
+  iapply cell_writeAu (hop := etcd_auth.opOnce_put _) γk γc (.put (leasePutOp zK Lz)) G (orMissing Lz (psAtLeast γc 1))
   isplitl []
   · iexact Hinv
   iintro !> %σ %ids %ps %gs %d %HS Hids Ha -
@@ -396,6 +423,18 @@ theorem cell_putZAu (γk : KVNames) (γc : CellNames) (Lz : w64) (gs0 : List w64
   icases Ha with ⟨Hp, Hg, Hd, Hdo⟩
   ihave %Hgs := mem_of_lb γc gs gs0 Lz hg $$ Hg Hg0
   subst hz
+  by_cases hlive : lzOf ids ∈ σ.leases.ids
+  rotate_left
+  · imodintro
+    iexists ps, gs, d
+    iframe Hids
+    isplitr
+    · ipureintro
+      rw [step_leasePut_missing _ _ _ ⟨HS.1.lz_ne h1, hlive⟩]
+      exact HS
+    isplitl [Hp Hg Hd Hdo]
+    · iunfold cellAuth; iframe Hp Hg Hd Hdo
+    ileft; ipureintro; exact hlive
   imod (monoListAuthOwn_update (GF := GF) (γ := γc.ps) (l := ps)
     (if ps = [] then [(kvOpStep (.put (leasePutOp zK (lzOf ids))) σ).rev] else ps)
     (by split <;> simp_all)) $$ Hp with ⟨Hp, #Hpl⟩
@@ -403,9 +442,10 @@ theorem cell_putZAu (γk : KVNames) (γc : CellNames) (Lz : w64) (gs0 : List w64
   iexists (if ps = [] then [(kvOpStep (.put (leasePutOp zK (lzOf ids))) σ).rev] else ps), gs, d
   iframe Hids
   isplitr
-  · ipureintro; exact cellOk_putZ HS h1 Hgs
+  · ipureintro; exact cellOk_putZ HS h1 Hgs hlive
   isplitl [Hp Hg Hd Hdo]
   · iunfold cellAuth; iframe Hp Hg Hd Hdo
+  iright
   iunfold psAtLeast
   iexists _
   iframe Hpl
@@ -421,9 +461,9 @@ theorem cell_putAAu (γk : KVNames) (γc : CellNames) (Lz Lu : w64) (gs0 : List 
     cellInv (GF := GF) γk γc ∗ monoListLbOwn γc.ids [Lz, Lu] ∗ monoListLbOwn γc.gs gs0 ∗
       monoListLbOwn γc.ps ps0 ∗
       □ (∀ σ, ⌜leaseOf zK σ.kvs = some Lz⌝ -∗ G σ ={cellM}=∗ ⌜Lu ≠ Lz⌝) ⊢
-      □ kvAu1G γk (kvOpStep (.put (leasePutOp aK Lu))) G (psAtLeast γc 2) := by
+      □ kvAu1G γk (kvOpStep (.put (leasePutOp aK Lu))) G (orMissing Lu (psAtLeast γc 2)) := by
   iintro ⟨#Hinv, #Hi0, #Hg0, #Hp0, #Hne⟩
-  iapply cell_writeAu (hop := etcd_auth.opOnce_put _) γk γc (.put (leasePutOp aK Lu)) G (psAtLeast γc 2)
+  iapply cell_writeAu (hop := etcd_auth.opOnce_put _) γk γc (.put (leasePutOp aK Lu)) G (orMissing Lu (psAtLeast γc 2))
   isplitl []
   · iexact Hinv
   iintro !> %σ %ids %ps %gs %d %HS Hids Ha HG
@@ -433,9 +473,26 @@ theorem cell_putAAu (γk : KVNames) (γc : CellNames) (Lz Lu : w64) (gs0 : List 
   icases Ha with ⟨Hp, Hg, Hd, Hdo⟩
   ihave %Hgs := mem_of_lb γc gs gs0 Lu hg $$ Hg Hg0
   ihave %Hps := len_of_lb γc ps ps0 $$ Hp Hp0
-  have hza : leaseOf zK σ.kvs = some Lz := by rw [← hz]; exact HS.1.z_at (by omega)
-  imod Hne $$ %σ %hza HG with %Hne'
   subst hz hu
+  by_cases hlive : luOf ids ∈ σ.leases.ids
+  rotate_left
+  · imodintro
+    iexists ps, gs, d
+    iframe Hids
+    isplitr
+    · ipureintro
+      rw [step_leasePut_missing _ _ _ ⟨HS.1.lu_ne h2, hlive⟩]
+      exact HS
+    isplitl [Hp Hg Hd Hdo]
+    · iunfold cellAuth; iframe Hp Hg Hd Hdo
+    ileft; ipureintro; exact hlive
+  ihave HneF : (|={cellM}=> ⌜luOf ids ≠ lzOf ids⌝ : IProp GF) $$ [HG]
+  · by_cases hzlive : lzOf ids ∈ σ.leases.ids
+    · have hza := HS.1.z_at (by omega) hzlive
+      imod Hne $$ %σ %hza HG with %hne
+      imodintro; ipureintro; exact hne
+    · imodintro; ipureintro; exact fun he => hzlive (he ▸ hlive)
+  imod HneF with %Hne'
   imod (monoListAuthOwn_update (GF := GF) (γ := γc.ps) (l := ps)
     (if ps.length = 1 then ps ++ [(kvOpStep (.put (leasePutOp aK (luOf ids))) σ).rev] else ps)
     (by split <;> simp)) $$ Hp with ⟨Hp, #Hpl⟩
@@ -443,9 +500,10 @@ theorem cell_putAAu (γk : KVNames) (γc : CellNames) (Lz Lu : w64) (gs0 : List 
   iexists (if ps.length = 1 then ps ++ [(kvOpStep (.put (leasePutOp aK (luOf ids))) σ).rev] else ps), gs, d
   iframe Hids
   isplitr
-  · ipureintro; exact cellOk_putA HS (by omega) h2 Hgs Hne'
+  · ipureintro; exact cellOk_putA HS (by omega) h2 Hgs Hne' hlive
   isplitl [Hp Hg Hd Hdo]
   · iunfold cellAuth; iframe Hp Hg Hd Hdo
+  iright
   iunfold psAtLeast
   iexists _
   iframe Hpl
@@ -474,9 +532,9 @@ theorem opOnce_leaseTxn (k : GoString) (L : w64) :
 theorem cell_txnTAu (γk : KVNames) (γc : CellNames) (Lz Lu : w64) (ps0 : List Nat)
     (h2 : 2 ≤ ps0.length) (G : KVState → IProp GF) :
     cellInv (GF := GF) γk γc ∗ monoListLbOwn γc.ids [Lz, Lu] ∗ monoListLbOwn γc.ps ps0 ⊢
-      □ kvAu1G γk (kvOpStep (.txn (txnWireOf (leaseTxn tK Lu)))) G (psAtLeast γc 3) := by
+      □ kvAu1G γk (kvOpStep (.txn (txnWireOf (leaseTxn tK Lu)))) G (orMissing Lu (psAtLeast γc 3)) := by
   iintro ⟨#Hinv, #Hi0, #Hp0⟩
-  iapply cell_writeAu (hop := opOnce_leaseTxn _ _) γk γc (.txn (txnWireOf (leaseTxn tK Lu))) G (psAtLeast γc 3)
+  iapply cell_writeAu (hop := opOnce_leaseTxn _ _) γk γc (.txn (txnWireOf (leaseTxn tK Lu))) G (orMissing Lu (psAtLeast γc 3))
   isplitl []
   · iexact Hinv
   iintro !> %σ %ids %ps %gs %d %HS Hids Ha -
@@ -486,6 +544,18 @@ theorem cell_txnTAu (γk : KVNames) (γc : CellNames) (Lz Lu : w64) (ps0 : List 
   icases Ha with ⟨Hp, Hg, Hd, Hdo⟩
   ihave %Hps := len_of_lb γc ps ps0 $$ Hp Hp0
   subst hu
+  by_cases hlive : luOf ids ∈ σ.leases.ids
+  rotate_left
+  · imodintro
+    iexists ps, gs, d
+    iframe Hids
+    isplitr
+    · ipureintro
+      rw [step_leaseTxn_missing _ _ _ (HS.1.lu_ne (HS.1.ps_ids.2.2 (by omega))) hlive]
+      exact HS
+    isplitl [Hp Hg Hd Hdo]
+    · iunfold cellAuth; iframe Hp Hg Hd Hdo
+    ileft; ipureintro; exact hlive
   imod (monoListAuthOwn_update (GF := GF) (γ := γc.ps) (l := ps)
     (if ps.length = 2 then ps ++ [(kvOpStep (.txn (txnWireOf (leaseTxn tK (luOf ids)))) σ).rev] else ps)
     (by split <;> simp)) $$ Hp with ⟨Hp, #Hpl⟩
@@ -494,9 +564,10 @@ theorem cell_txnTAu (γk : KVNames) (γc : CellNames) (Lz Lu : w64) (ps0 : List 
     gs, d
   iframe Hids
   isplitr
-  · ipureintro; exact cellOk_txnT HS (by omega)
+  · ipureintro; exact cellOk_txnT HS (by omega) hlive
   isplitl [Hp Hg Hd Hdo]
   · iunfold cellAuth; iframe Hp Hg Hd Hdo
+  iright
   iunfold psAtLeast
   iexists _
   iframe Hpl
@@ -549,41 +620,48 @@ theorem cell_refusedAu (γk : KVNames) (γc : CellNames) (op : KVOp) (G Q : KVSt
   iintro !> %σ %ids %ps %gs %d %HS Hids Ha HG
   imod HF $$ %σ %ids %ps %gs %d %HS Hids Ha HG with ⟨⟩
 
-/-- **A revocation of `Lu` refused while `a/lease` holds it** (v's, the no-token client's, the invalid
-token's): before u's revocation its grant is refuted (`a/lease` holds `Lu`, which the principal may not
-write); after it, it changes nothing. -/
+/-- A refused operation is impossible with a live lease. When the lease is absent,
+its state transition is the identity and the result records absence. -/
+theorem cell_refusedLeaseAu (γk : KVNames) (γc : CellNames) (op : KVOp) (G Q : KVState → IProp GF)
+    (L : w64) (hskip : ∀ σ : KVState, L ∉ σ.leases.ids → kvOpStep op σ = σ) :
+    cellInv (GF := GF) γk γc ∗
+      □ (∀ σ ids ps gs d, ⌜CellOk σ ids ps gs d⌝ -∗ ⌜L ∈ σ.leases.ids⌝ -∗
+          monoListAuthOwn γc.ids (1 : Qp).half ids -∗ cellAuth γc ps gs d -∗ G σ ={cellM}=∗ False) ⊢
+    □ kvAu1G γk (kvOpStep op) G (orMissing L Q) := by
+  iintro ⟨#Hinv, #HF⟩
+  iapply cell_writeAu_core γk γc op G (orMissing L Q)
+  isplitl []
+  · iexact Hinv
+  iintro !> %σ %ids %ps %gs %d %HS Hids Ha HG
+  by_cases hl : L ∈ σ.leases.ids
+  · imod HF $$ %σ %ids %ps %gs %d %HS %hl Hids Ha HG with ⟨⟩
+  imodintro
+  iexists ps, gs, d
+  iframe Hids Ha
+  isplitr
+  · ipureintro; rw [hskip σ hl]; exact ⟨HS, id⟩
+  ileft; ipureintro; exact hl
+
+/-- A foreign revocation cannot succeed while `Lu` holds `a/lease`. The lease may
+already be gone following either expiry or u's explicit revocation. -/
 theorem cell_revokeLuAu (γk : KVNames) (γc : CellNames) (Lz Lu : w64) (ps0 : List Nat)
     (h3 : 3 ≤ ps0.length) (G : KVState → IProp GF) :
     cellInv (GF := GF) γk γc ∗ monoListLbOwn γc.ids [Lz, Lu] ∗ monoListLbOwn γc.ps ps0 ∗
       □ (∀ σ, ⌜leaseOf aK σ.kvs = some Lu⌝ -∗ G σ ={cellM}=∗ False) ⊢
-      □ kvAu1G γk (kvOpStep (.leaseRevoke Lu)) G (revoked γc) := by
+      □ kvAu1G γk (kvOpStep (.leaseRevoke Lu)) G (orMissing Lu (revoked γc)) := by
   iintro ⟨#Hinv, #Hi0, #Hp0, #HF⟩
-  iapply cell_writeAu (hop := etcd_auth.opOnce_revoke _) γk γc (.leaseRevoke Lu) G (revoked γc)
+  iapply cell_refusedLeaseAu γk γc (.leaseRevoke Lu) G (revoked γc) Lu (step_revoke_missing Lu)
   isplitl []
   · iexact Hinv
-  iintro !> %σ %ids %ps %gs %d %HS Hids Ha HG
+  iintro !> %σ %ids %ps %gs %d %HS %hl Hids Ha HG
   ihave %Hpre := ids_of_lb γc ids [Lz, Lu] $$ Hids Hi0
   obtain ⟨-, -, hu⟩ := luOf_of_prefix Hpre
   iunfold cellAuth at Ha
-  icases Ha with ⟨Hp, Hg, Hd, Hdo⟩
+  icases Ha with ⟨Hp, -, -, -⟩
   ihave %Hps := len_of_lb γc ps ps0 $$ Hp Hp0
-  by_cases hd : d = 1
-  · -- after the revocation: nothing changes
-    subst hd
-    ihave #Hdl := monoNatLbOwn_get γc.d 1 1 $$ Hd
-    have hst : kvOpStep (.leaseRevoke Lu) σ = σ := by rw [← hu]; exact cellOk_revokeLu_done HS
-    imodintro
-    iexists ps, gs, 1
-    iframe Hids
-    isplitr
-    · ipureintro; rw [hst]; exact HS
-    isplitl [Hp Hg Hd Hdo]
-    · iunfold cellAuth; iframe Hp Hg Hd Hdo
-    iunfold revoked
-    iexact Hdl
-  · have hd0 : d = 0 := by have := HS.1.d_le; omega
-    have ha : leaseOf aK σ.kvs = some Lu := by rw [← hu]; exact HS.1.a_at (by have := HS.1.ps_len; omega) hd0
-    imod HF $$ %σ %ha HG with ⟨⟩
+  subst hu
+  have ha := (HS.1.a_key (by omega)).1 hl
+  imod HF $$ %σ %ha HG with ⟨⟩
 
 /-- **Before u's revocation is permitted, no update's `revoked` holds** (the main thread's half of
 the permission at `0`). -/
