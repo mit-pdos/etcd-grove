@@ -87,6 +87,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
+/-- Reader slots retained by the serving member, in all auth and keep modes. -/
+abbrev memberReadSlots (s : Loc) (γr : ReadNames) : IProp GF :=
+  iprop([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s γr)
+
 /-- **`memberUp` with the lessor at `γl`** (PROPOSED, see the file header): `memberUp`'s body, and
 `mvcc.api.mvccLeases E.γ = γl` for its environment `E`; but in place of the raw stocks `memberUp` keeps (`srvServeStock s E ∗
 srvRunReadStock s ρ.rd`), the gRPC run pool built from them and the revocation's built part (`srvRunPool s E ρ.rd ∗
@@ -104,7 +108,7 @@ def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn :
     srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
     srvGoRes s ∗ srvLgReader s ∗
-    ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
+    memberReadSlots s ρ.rd ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
@@ -124,7 +128,7 @@ def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
     srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
     srvGoRes s ∗ srvLgReader s ∗
-    ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
+    memberReadSlots s ρ.rd ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
@@ -266,7 +270,7 @@ def memberUpOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn
     isServerReqM (AuthC.on γa).isOn s E { ρ with wait := γw } ∗ isServerReadM (AuthC.on γa).isOn s E ρ.rd ∗
     srvAuthLb s E ∗
     srvGoRes s ∗ srvLgReader s ∗
-    ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
+    memberReadSlots s ρ.rd ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     srvPeerCtl γn s id ∗
@@ -285,7 +289,7 @@ theorem memberUpOnL_eq (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
         srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
         isServerReqM b s E { ρ with wait := γw } ∗ isServerReadM b s E ρ.rd ∗ srvAuthLb s E ∗
         srvGoRes s ∗ srvLgReader s ∗
-        ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
+        memberReadSlots s ρ.rd ∗
         srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
         srvBemuReader s ∗
         srvPeerCtl γn s id ∗

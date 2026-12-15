@@ -166,6 +166,11 @@ theorem rdSlots_take (P : IProp GF) (n M : Nat) (h : n ≤ M) :
   icases BigSepL.bigSepL_append.1 $$ H with ⟨H1, -⟩
   iexact H1
 
+/-- The three read permissions allocated together by the auth store constructor. -/
+abbrev storeReadSlots (n : Nat) (st : Loc) (R : IProp GF) (γa : AuthNames) : IProp GF :=
+  iprop([∗list] _x ∈ List.replicate n (),
+    enabledRd st (.on γa) ∗ cacheRd st (.on γa) ∗ beRd st R (.on γa))
+
 /-- The three locks' slot lists and `2 * n` tickets' tokens as one list of a slot of each with a
 ticket (`n` abstract: the readers' bound `2 ^ 30 - 1` is never unfolded, which the kernel would
 otherwise do; R-D2, 2026-11-04: with the tickets). -/
@@ -309,8 +314,7 @@ theorem newAuthStore_onT
         (∃ c : w64, aF go!"bcryptCost" stp ↦□ c) ∗
         -- (R-D2, 2026-11-04) `N` readers, the tickets out of the construction all theirs
         authRdTotal γa N ∗
-        ([∗list] _x ∈ List.replicate N (),
-          enabledRd stp (.on γa) ∗ cacheRd stp (.on γa) ∗ beRd stp R (.on γa)) }} := by
+        storeReadSlots N stp R γa }} := by
   wp_start as ⟨#Hlgz, %Hab, #Hrdok, Hbk, Hcu, #HwokR, #HRb0, #HCreate, HT, Hw1, Hw2, Hw3, Hw4, Hcs, #HtpA, HA, Hown, Hcur, #Hcn⟩
   iunfold authStoreInit at Hcur
   icases Hcur with ⟨Hcur, Hrq, #Hcl, Hpub, Hrdt, ⟨%b0, Hfe⟩, %v0, Hfc⟩
@@ -706,8 +710,7 @@ theorem newAuthStore_on
         ⌜(stl.revision ≠ 0 ∧ hs' = hs) ∨ (stl.revision = 0 ∧ hs' = hs ++ [bump stl])⌝ ∗
         (∃ c : w64, aF go!"bcryptCost" stp ↦□ c) ∗
         authRdTotal γa N ∗
-        ([∗list] _x ∈ List.replicate N (),
-          enabledRd stp (.on γa) ∗ cacheRd stp (.on γa) ∗ beRd stp R (.on γa)) }} := by
+        storeReadSlots N stp R γa }} := by
   iintro %Φ Hpre HΦ
   iapply (newAuthStore_onT h_Warn h_Int h_Revision h_commit h_metrics h_refresh lg ab tp cost bi γa γc R P f
     T Wb A Pre Q Post hs stl hlast hfit hempty N hN BL RbA) $$ Hpre

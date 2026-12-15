@@ -273,8 +273,7 @@ theorem newAuthStore_boot
         ⌜γa.tok = γt ∧ γa.fresh = γf ∧ γa.rdy = γy⌝ ∗ ⌜st = authIface stp⌝ ∗ authInv stp R (.on γa) ∗
         authWR stp (.on γa) P f T Wb (BL := BL) ∗ tpAdmin stp (.on γa) ∗ Post ∗
         authOwn (.on γa) [bootState, bump bootState] ∗ capAuth γa [bootState, bump bootState] ∗
-        ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
-          enabledRd stp (.on γa) ∗ cacheRd stp (.on γa) ∗ beRd stp R (.on γa)) }} := by
+        storeReadSlots (Int.toNat sync.rwmutex.actualMaxReaders) stp R γa }} := by
   wp_start_folded as ⟨#Hlg, %Hab, HD, HT, Hw1, Hw2, Hw3, Hw4, Hcs, #Htp, HA⟩
   ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
   · iPkgInit
