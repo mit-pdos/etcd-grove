@@ -16,7 +16,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.apply go_e
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
     {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
     [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
-    [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 
 private theorem roleAddBackend
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (p store : Loc) (opts : ApplierOptions)

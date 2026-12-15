@@ -41,7 +41,7 @@ private theorem applyCr (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     -- (ledger "Amendment D1 held family, layer 2") the server view's held family, carried
     {TMsch : Cluster → ApplyNames → TMFam GF}
     (hci : ∀ cl greg gdn i t rt, Tripc cl i t rt ⊢ CIPc cl greg gdn i t rt)
-    (hN : EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+    (hN : EtcdServer.applyEntryNormal.specOnCr (GF := GF) (hG := hG)
       (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc
       (crHookAt Tripc (qo.getD (1 : Qp).half)) (TMsc := TMsc) (TMsch := TMsch)

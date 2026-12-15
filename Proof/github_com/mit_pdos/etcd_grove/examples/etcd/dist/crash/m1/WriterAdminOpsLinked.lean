@@ -19,7 +19,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 
 /-- The installed hook and the auth session refer to the current
 backend. An install can change the backend without changing the store. -/
-theorem writerAdminOpsCrBootOpt [HasExt Fs.fsExt] [HasExt idIssueExt]
+theorem writerAdminOpsCrBootOpt [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
     [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γil : GName) (qo : Option Qp) (W : WriterPr GF)
     (Tripc : Cluster → w64 → w64 → w64 → IProp GF) :
     NormalAdminOps (GF := GF) (hG := hG)

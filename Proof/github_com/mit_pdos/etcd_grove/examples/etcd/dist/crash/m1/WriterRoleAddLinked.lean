@@ -38,7 +38,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
 /-- The caller supplies the decoded, authorized entry and the hook's run.
 The log justifies closing the actual session. If the store rejects the name
 before taking the lock, the caller keeps Pre for the no-write path. -/
-theorem writerRoleAdd_entry [HasExt Fs.fsExt] (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
+theorem writerRoleAdd_entry [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
     (γw : GName) (E : apply.AEnv GF) (k0 : Nat) (γil : GName)
     (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)

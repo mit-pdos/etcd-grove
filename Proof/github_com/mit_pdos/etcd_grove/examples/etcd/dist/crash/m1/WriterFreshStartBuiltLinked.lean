@@ -135,7 +135,7 @@ theorem startB_builtRFFreshPinned (cn : ClusterNames) (dep : Deployment) (bl : L
       crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
       (crFreshTMht ρ.lw IrB QB ρ.rd.raft.raft.cl none) $$ [Hsb Hslot]
   · iunfold isServerBuiltCL
-    simp only [rnWalTokLM, Bool.cond_true, selCrLink_on γil ρ.rd k0 ρ.lw hstage]
+    simp only [rnWalTokLM, Bool.cond_true, selCrLink_on γil ρ.rd k0 ρ.lw hstage.1]
     isplitl [Hsb]
     · iExactEq Hsb; rfl
     iexact Hslot

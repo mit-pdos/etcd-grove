@@ -35,7 +35,7 @@ needed by the lease-primary claim. -/
 theorem EtcdServer.wp_applyEntryNormalCrFreshH (γil g lw : GName) (qo : Option Qp) (W : WriterPr GF)
     (r : Option Nat) (IrB : backend.BNames → IProp GF) (QB : backend.BNames → w64 → IProp GF)
     {TMsch : Cluster → ApplyNames → TMFam GF} :
-    EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG)
+    EtcdServer.applyEntryNormal.specOnCr (GF := GF) (hG := hG)
       (fun γr _ w => crLink γr w γr.raft.raft.boot.length γil)
       (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo (ciSavedFreshAt g lw) (freshCITriple lw)
       (crHookAt (freshCITriple lw) (qo.getD (1 : Qp).half)) (TMsc := fun cl => freshClaimRow cl r lw IrB QB) (TMsch := TMsch)

@@ -35,7 +35,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.apply go_e
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
     {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
     [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-    [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt idIssueExt]
+    [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt idIssueExt]
 
 -- These proofs share the applier prologue and the two reply branches.
 -- The method-specific part opens a single store session at the selected step.

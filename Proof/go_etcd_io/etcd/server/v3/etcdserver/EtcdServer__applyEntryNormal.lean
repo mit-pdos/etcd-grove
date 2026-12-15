@@ -17,6 +17,8 @@ back with the attribute write (`restEntryV2`).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.UberKit
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NormalAdminOps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminEntryReplay
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkCloseQ
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.Lemmas
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__applyEntryNormal
@@ -1611,17 +1613,7 @@ private theorem skip_crev_nonCmp (γk : KVNames) (A : List EntryModel) (m : Entr
   · rfl
 
 set_option hygiene false in
-/-- `tail_on` at the link `links`: the skip of an entry that leaves the rest image alone (`nops.skip`, `HKr :
-keepsRestE m` in scope). -/
-local macro "tail_onG" sa':term:max lt':term:max hidS:term:max hmeta:term:max : tactic => `(tactic| (
-  ihave Hj : iprop(|={⊤}=> ∃ st1 : ApplyState, applyThreadOpt γ qo st1 ∗
-      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
-      unbumpWit ρ.lw ∗ ⌜st1 = ⟨m.index, m.index, m.index, false⟩ ∨ st1 = { st with p := m.index }⌝) $$ [Hout]
-  · ihave Hout := cPost_true_cases _ _ _ $$ Hout
-    icases Hout with (⟨Hst, Happ, Hrtm, Hbe, Hlh, Hub⟩ | ⟨⟨Hst, Happ, Hrtm, Hbe, Hlh, -, -, Hub⟩, %Hne⟩)
-    · imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; left; rfl
-    · imod nops.skip γ st m.index γr ρ.lw E k0 A m Hp hi hlt hiA.symm HKr $hidS $hmeta $$ Hinv Hlp HAm Hst with Hst
-      imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; right; rfl
+local macro "tail_finishG" sa':term:max lt':term:max : tactic => `(tactic| (
   imod Hj with ⟨%st1, Hst, Happ, Hrtm, Hbe, Hlh, Hub, %hst1⟩
   ihave ⟨Hgr, Hq⟩ := Hlrb $$ Hlro
   ihave Hrt := bkRTOf_srv E dB Hd $$ Hrt
@@ -1733,6 +1725,20 @@ local macro "tail_onG" sa':term:max lt':term:max hidS:term:max hmeta:term:max : 
       · trig_on
       (try wp_auto)
       tail_anyG))
+
+set_option hygiene false in
+/-- `tail_on` at the link `links`: the skip of an entry that leaves the rest image alone (`nops.skip`, `HKr :
+keepsRestE m` in scope). -/
+local macro "tail_onG" sa':term:max lt':term:max hidS:term:max hmeta:term:max : tactic => `(tactic| (
+  ihave Hj : iprop(|={⊤}=> ∃ st1 : ApplyState, applyThreadOpt γ qo st1 ∗
+      ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
+      unbumpWit ρ.lw ∗ ⌜st1 = ⟨m.index, m.index, m.index, false⟩ ∨ st1 = { st with p := m.index }⌝) $$ [Hout]
+  · ihave Hout := cPost_true_cases _ _ _ $$ Hout
+    icases Hout with (⟨Hst, Happ, Hrtm, Hbe, Hlh, Hub⟩ | ⟨⟨Hst, Happ, Hrtm, Hbe, Hlh, -, -, Hub⟩, %Hne⟩)
+    · imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; left; rfl
+    · imod nops.skip γ st m.index γr ρ.lw E k0 A m Hp hi hlt hiA.symm HKr $hidS $hmeta $$ Hinv Hlp HAm Hst with Hst
+      imodintro; iexists _; iframe Hst Happ Hrtm Hbe Hlh Hub; ipureintro; right; rfl
+  tail_finishG $sa' $lt'))
 
 set_option hygiene false in
 /-- `tail_onG` at a cluster save: the skip of a save that changed nothing (`cops.skip`, at `restAfter_bk_of_leased`). -/
@@ -2052,6 +2058,14 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
     iunfold srvFieldsAtM at Hfv
     icases Hfv with ⟨#Hlg, #Hlgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hlv, #Hlok, #Hfc, #Has, #Hcl,
       #Hrc, #Hq, #Hlgmu, #Hmid, #Hlead, #Het, #Htm, #Hnot, #Halm⟩
+    ihave %hplain : ⌜E.PrB = (fun _ _ => iprop(True))⌝ $$ []
+    · icases Halm with ⟨-, #Hbh, -⟩
+      iapply srvBeHooked_prB $$ Hbh
+    have hlegacy : γr.kv.au = true → γ.rd = false ∧ E.adminGate := by
+      have h := srvEnvOk_legacy HEo hplain
+      simp only [ReqNames.kv, Hrd] at h
+      exact h
+    have Hgate : E.adminGate = (γr.kv.au = true) := propext ⟨Hgate, fun ha => (hlegacy ha).2⟩
     ihave ⟨%Hnn, %d, #Hfd, #Hds⟩ := entryAt_fields _ _ $$ He
     ihave %Hdlen := ownSlice_len _ _ _ $$ Hds
     ihave #Papp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply $$ []
@@ -2725,6 +2739,14 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
   iunfold srvFieldsAtM at Hfv
   icases Hfv with ⟨#Hlg, #Hlgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hlv, #Hlok, #Hfc, #Has, #Hcl,
     #Hrc, #Hq, #Hlgmu, #Hmid, #Hlead, #Het, #Htm, #Hnot, #Halm⟩
+  ihave %hplain : ⌜E.PrB = (fun _ _ => iprop(True))⌝ $$ []
+  · icases Halm with ⟨-, #Hbh, -⟩
+    iapply srvBeHooked_prB $$ Hbh
+  have hlegacy : γr.kv.au = true → γ.rd = false ∧ E.adminGate := by
+    have h := srvEnvOk_legacy HEo hplain
+    simp only [ReqNames.kv, Hrd] at h
+    exact h
+  have Hgate : E.adminGate = (γr.kv.au = true) := propext ⟨Hgate, fun ha => (hlegacy ha).2⟩
   ihave ⟨%Hnn, %d, #Hfd, #Hds⟩ := entryAt_fields _ _ $$ He
   ihave %Hdlen := ownSlice_len _ _ _ $$ Hds
   ihave #Pnot : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.notify $$ []
@@ -2956,7 +2978,25 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         imod kv_grantEvs_on γr.raft γr.kv A m rq hdec hg.1 Htyp hdata $$ HkI' HrI' HAm with Hgev
         ihave Hge : apply.grantEv E rq (kvClaim γr.kv A) (srvIds E (appliedTableM γr A).ids) true $$ [Hgev]
         · unfold apply.grantEv
-          rw [if_pos ⟨hg.1, rfl⟩]
+          rw [ite_eq_left ⟨hg.1, rfl⟩]
+          isplitr
+          · ihave #HbhG : srvBeHooked s γ ci γr.raft.raft.cl E (TMs := TMsc γr.raft.raft.cl) (TMh := TMsch γr.raft.raft.cl) $$ []
+            · icases Halm with ⟨-, #Hbh, -⟩; iexact Hbh
+            iunfold srvBeHooked at HbhG
+            icases HbhG with ⟨%Bg, %bhg, %lgg, %gxg, %Hbp, -, -, -, #HlockG, -⟩
+            iunfold apply.grantBackendAt
+            rw [Hbp.1]
+            iintro !> %B Htie
+            iunfold srvBkTie at Htie
+            icases Htie with %hB
+            subst B
+            isplitr
+            · iunfold srvBkTie; ipureintro; rfl
+            iunfold apply.grantBackend
+            iexists mvcc.api.mvccW gxg
+            rw [Hbp.2.2.2.1]
+            iapply (srvHookLock_backend _ _ _ _ _ _ _ _); iexact HlockG
+          iunfold apply.grantPayload
           iintro %g %hgq %hok
           rw [hfixG.1, hfixG.2]
           iapply Hgev $$ %g %hgq
@@ -3852,7 +3892,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
             isplitr
             · ipureintro; exact hpre
             isplitr
-            · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, adminGate_of_noAdmin Hgate (fun hau => Hna0 hau m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec) hadm, fun h => absurd (hna.symm.trans h) (by decide)⟩
+            · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, (fun h => absurd (hna.symm.trans h) (by decide)), fun h => absurd (hna.symm.trans h) (by decide)⟩
             isplitr
             · ipureintro; rw [Hch, hAuthOn]; rfl
             isplitl [Hfu Htie]
@@ -3900,7 +3940,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         -- (`srvEnvOk_au`, `Hna0`), so the arm keeps today's `noRd`
         hook_pre (fun _ : apply.Outcome => True) (fun _ => hidA) apply.noRd (fun hr => by
           have hau : γr.kv.au = false := by
-            have h := srvEnvOk_au HEo hr; simp only [ReqNames.kv, Hrd] at h; exact h
+            cases he : γr.kv.au with
+            | false => rfl
+            | true => exact absurd ((hlegacy he).1.symm.trans hr) Bool.false_ne_true
           have h1 := Hna0 hau m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec
           rw [adminDispatchKind_of_adminKindOk rq hadm hna] at h1
           exact Bool.noConfusion h1) (adminKindOk_nonLP rq hadm)
@@ -4010,17 +4052,9 @@ theorem revokeSkipped_lmNone {c₀ c : w64} {m : EntryModel} (hpe : plainEntryOn
   · have h := hcp.1.1
     rw [hk] at h; cases h
 
-set_option maxHeartbeats 3200000 in
-/-- (I-L; zeldovich-4's applyNormal lead, 2026-12-13/14) **`applyEntryNormal.specOnStage` at any link `links` and
-batch-lock view resource `prs`** (`specOnF` at the Stage 1 names `stageNames`: no lease, no auth; codex-1's ruling, #92
-7685089364). A cluster save through `Apply_specRec_winC` (`cc := true`, D67 lead 24), its close and no-change skip the
-link's (`NormalClusterOps`), its `PrB` the installed `prs` (`srvBeHooked_prB`). The replay (`v3 = false`, every kind: nothing
-link-specific but the lease-primary lend, `srvLrOwn_lend` at `Lk`/`PrW`); with `v3`: an entry with no data (the link's
-skip `hskip0`, its moves `nops.move`/`nops.advance`), and the arms whose request leaves the rest image alone
-(`keepsRestE`: KV, lease-primary, compaction, `Authenticate`), through the link's target, skip and close
-(`NormalLinkOps`). At these names a grant, a revocation (masked or not) and any other admin step are not admitted
-(`grantPropOk_false`, `revokePropOk_none`, `Hna0` at `au = false`). The installed writer's instance is
-`m1/WriterNormalLinked.lean`'s. -/
+set_option maxHeartbeats 4300000 in
+/-- Normal entries at the installed writer. The guarded admin path can
+lend the writer's read while keeping all writes in one batch session. -/
 theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
     (hGT : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG))
@@ -4068,11 +4102,28 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
       ⌜loan = true → ∀ mm, TM mm ⊢ batchWrites lw γ.ph.q γ.ph.m0.1 ∗ (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ TM mm)⌝
       := by intros; iintro -; ipureintro; intro h; cases h)
     (hcmp : NormalCmpOps links qo Tripc HkSp (fun γ lw => { srvApi.srvChan γ lw with loan := loan }))
-    (hkit : loan = true → uberKitM (GF := GF) (hG := hG) := by intro h; cases h) :
-    EtcdServer.applyEntryNormal.specOnStage (GF := GF) (hG := hG) links prs qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch)
+    (hkit : loan = true → uberKitM (GF := GF) (hG := hG) := by intro h; cases h)
+    (admins : Bool := false)
+    (hadmOps : admins = true → NormalAdminOps (GF := GF) links prs qo Tripc HkSp := by intro h; cases h) :
+    EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs
+      (if admins then fun r => r.kv.lm = .none else stageNames) (fun _ _ => True)
+      qo CIPc Tripc HkSp (TMsc := TMsc) (TMsch := TMsch)
       (Chan := fun γ lw => { srvApi.srvChan γ lw with loan := loan }) := by
   intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt0 hbt hP hFm
-  obtain ⟨hlm0, hau0⟩ := hP
+  have hlm0 : γr.kv.lm = .none := by split at hP; exact hP; exact hP.1
+  have adminOps (hau : γr.kv.au = true) : NormalAdminOps (GF := GF) links prs qo Tripc HkSp := by
+    split at hP
+    · exact hadmOps ‹admins = true›
+    · exact absurd (hP.2.symm.trans hau) Bool.false_ne_true
+  have hD := fun hau => (adminOps hau).dispatch
+  have hApplyL : γr.kv.au = true → apply.authApplierV3.Apply.specL (GF := GF) (hG := hG) := by
+    intro hau
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h, _⟩ := (adminOps hau).kit
+    exact h
+  have hApply : γr.kv.au = true → apply.applierV3backend.Apply.spec (GF := GF) (hG := hG) := by
+    intro hau
+    obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := (adminOps hau).kit
+    exact h
   have hA := apply.Apply.spec_rec hA0 hUb
   have hK := apply.Apply.wp_kvL hA0
   have hAd := apply_admin_entry_on (apply.Apply.wp_adminL hA0)
@@ -4251,28 +4302,38 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
             ipureintro; exact Hfb
           iunfold srvEver; iexists U; iframe HEv; ipureintro; exact HUok
         tailR
-      · -- an admin request: the auth row's admin steps (`adminEntryOn`), nothing applied
+      · -- A replay can check permission but cannot dispatch a write.
         icases srvAuthApplyResB_open s E γa sa hM $$ HAR with ⟨%stl, %bel, %T, %Pk, %Wb, %hs, %HPk, #Hwbc, #Hasf, #Hlend,
           #Hwba, #Hsteps, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
-        ihave #HUA := srvUberOn_adm_winLoan (γA := γ) (lw := ρ.lw) loan hkit s E wn γa ua stl bel T Pk Wb hM HPk (G := E.adminGate) $$ []
-        · iframe Huon Papp Hb Hasf Hwbc
-          iexact Hsteps
-        ihave Htk := apply.bkToks_false (BLf' := apply.noRd) _ _ _ _ _ _ _ _ _ _ $$ Htk
         iapply wp_fupd
         (try wp_auto)
-        wp_apply adminEntryOn_win (Ch := { srvApi.srvChan γ ρ.lw with loan := loan }) hAd E.adminGate fv.lg e m ua fv.w false E wn iprop(True) iprop(True) iprop(True) x rq id0 RD
+        wp_apply adminEntryReplay γr.kv.au hA0 hD hApplyL hApply s { srvApi.srvChan γ ρ.lw with loan := loan }
+          fv.lg e m ua fv.w E wn iprop(True) iprop(True) iprop(True) x rq id0 RD
           (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) none γa stl
-          bel T Pk Wb sa _ hs (srvIds E (appliedTableM γr A₀).ids) apply.noRd _ hM hns HPk $$ [HKV Htk Htt HRD Hfu Htie HT Htp HRS Hlc Hawt]
+          bel T Pk Wb sa _ hs (srvIds E (appliedTableM γr A₀).ids) apply.bkRd _ hM hns HPk $$ [HKV Htk Htt HRD Hfu Htie HT Htp HRS Hlc Hawt]
           as %ar %id ⟨HRD, Htt, Hrt, #Har, -, %Hid, %x', %out, HKV, %Hstep0, -, -, -, -, HRS, HT,
             Htp, %hs', %sa', Hfu, Htie, %Hsa', -, -, -⟩
-        · simp only [↓reduceIte, Bool.false_eq_true]
-          iframe HUA Hwok' HRD He HKV Htk Htt HT Htp Hlend HRS Hlc Hawt
+        · iframe Hb Hasf Hwok' HRD He HKV Htk Htt HT Htp Hlend HRS Hlc Hawt
+          isplitr
+          · cases γr.kv.au
+            · simp only [Bool.false_eq_true, ↓reduceIte]
+              iapply srvUberOn_adm_winLoan (γA := γ) (lw := ρ.lw) loan hkit s E wn γa ua stl bel T Pk Wb hM HPk (G := E.adminGate)
+              iframe Huon Papp Hb Hasf Hwbc
+              iexact Hsteps
+            · simp only [↓reduceIte]; itrivial
           isplitr
           · simp only [waitRegdOpt]; itrivial
           isplitr
           · iexact Hlgnn
           isplitr
-          · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, adminGate_of_noAdmin Hgate (fun hau => Hna0 hau m HmA Htyp hdata rq hdec) hadm, fun _ => by first | rfl | trivial⟩
+          · ipureintro
+            refine ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, ?_⟩
+            intro hn
+            cases hau : γr.kv.au
+            · have hno := Hna0 hau m HmA Htyp hdata rq hdec
+              rw [adminDispatchKind_of_adminKindOk rq hadm hn] at hno
+              cases hno
+            · rfl
           isplitr
           · ipureintro; rw [Hch, hAuthOn]; rfl
           iframe Hfu Htie; ipureintro; exact Hhl
@@ -5206,7 +5267,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
             isplitr
             · ipureintro; exact hpre
             isplitr
-            · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, adminGate_of_noAdmin Hgate (fun hau => Hna0 hau m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec) hadm, fun h => absurd (hna.symm.trans h) (by decide)⟩
+            · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, (fun h => absurd (hna.symm.trans h) (by decide)), fun h => absurd (hna.symm.trans h) (by decide)⟩
             isplitr
             · ipureintro; rw [Hch, hAuthOn]; rfl
             isplitl [Hfu Htie]
@@ -5246,12 +5307,124 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           tail_onG sa (kvLeases γr.kv A) hidA
             (skip_metadata γr.kv A m rq hdec (skip_crev_nonCmp γr.kv A m rq hdec
               (by rw [hka]; decide)) (adminKindOk_nonPrimary rq hadm))
-        -- (codex-1's ruling) no other admin step at the Stage 1 names (`au = false`, `Hna0`)
-        exfalso
+        icases HtokA with ⟨Htok, -⟩
         have hna := adminKindOk_needAdmin rq hadm hka
-        have h1 := Hna0 hau0 m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec
-        rw [adminDispatchKind_of_adminKindOk rq hadm hna] at h1
-        exact Bool.noConfusion h1
+        obtain ⟨hkv', hfl⟩ := adminKindOk_kinds rq hadm
+        have hidA : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A := hidE (by
+          rw [kvEntryOn_admin γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hv
+            (adminDispatchKind_of_adminKindOk rq hadm hna)] <;> rfl)
+        have ha := adminDispatchKind_of_adminKindOk rq hadm hna
+        have hau : γr.kv.au = true := by
+          cases h : γr.kv.au
+          · have he := Hna0 h m (List.mem_append_right A (List.mem_singleton_self m)) Htyp hdata rq hdec
+            rw [ha] at he
+            cases he
+          · rfl
+        have aops := adminOps hau
+        icases srvAuthApplyResB_installed s E γa sa hM $$ HAR with
+          ⟨%stl, %da, %T, %hs, %Hda, #Hasf, #Hlend, #Hins, Hfu, Htie, %Hhl, HT, Htp, Hcl⟩
+        -- (H5) the cap raised to the log with `m`, and the step's cap permission
+        have hsaA : kvAuth γr.kv A = sa := by
+          unfold kvAuth; rw [← Hxl]
+        have hdetA : authDet rq sa := Hdet Htyp hdata rq hdec hv hna
+        iunfold auth.authOwnFu at Hfu
+        icases Hfu with ⟨Hown, Hfuel⟩
+        imod authHistTie_raise E γr γa A m rq hs sa
+            iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
+              ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+                uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
+            □ Tripc γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+            ⊤ hM Htyp hdata hdec hv hna hka hsaA hdetA Hhl (by simp) (by simp) $$ [Hown]
+          with ⟨Hown, Hx⟩
+        · try simp only [srvAuthSt0] at *
+          iframe Htie0 HAm Hown
+        ihave Hfu : auth.authOwnFu γa hs $$ [Hown Hfuel]
+        · iunfold auth.authOwnFu; iframe Hown Hfuel
+        icases srvBeOwnLent_poolQ s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hpl, Hrt, HlhB, HubB, Hq, Hbo⟩
+        -- (the claim tie's ghost) the lease-primary applier's resource, lent (`srvLrOwn_lend`)
+        ihave ⟨Hlro, Hlrb⟩ := srvLrOwn_lend s γ ci TM E ρ γr dB Hd (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (CIP := CIPc γr.raft.raft.cl) (HkS := HkSp) (TMs := TMsc γr.raft.raft.cl) (TMh := TMsch γr.raft.raft.cl) $$ HsrvL Hgr Hq
+        ihave #HbhB : srvBeHooked s γ ci γr.raft.raft.cl E (PrW := prs γr k0 γ.ph.ls) (TMs := TMsc γr.raft.raft.cl) (TMh := TMsch γr.raft.raft.cl) $$ []
+        · icases Halm with ⟨-, #Hbh, -⟩; iexact Hbh
+        have hda := srvBkTie_inj da dB (Hda.symm.trans Hd)
+        subst da
+        ihave Hwt := srvWT_at E dB Hd $$ Hwt
+        ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
+        · iunfold apply.applyTok; iexact Hmr
+        ihave #HhookE : HkSp γ ci γr.raft.raft.cl TM ρ.lw #E.f $$ []
+        · rw [← HEf]; iexact Hhook
+        imod aops.prepare γ TM γr ρ.lw E k0 A m st ci b rt hiA rq Htyp hdata hdec hadm ha hv
+          (TMsc γr.raft.raft.cl) (TMsch γr.raft.raft.cl) s dB Hd HEnn (congrFun HEP dB)
+          (fun _ => hbt dB Hd) _ wn rfl { srvApi.srvChan γ ρ.lw with loan := loan } x ua γa hM stl T hs
+          (by rw [hsaA]; exact Hhl) hna (by rw [hsaA]; exact hdetA)
+          $$ [Hst Happ Hrtm Hbe HlhB HubB Hwt Hrt HKV] with ⟨#HnxT, #HUA, HKV⟩
+        · iframe Hinv Hlp HrIg HAm HbhB HhookE Papp Hb Hasf Hins Hwt Hrt HKV
+          iframe Hst Happ Hrtm Hbe HlhB HubB HcpT
+          ipureintro; exact hpre
+        ihave #HnxE : iprop(□ E.NxT (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1) $$ []
+        · rw [srvEnvOk_nxT HEo]; simp only [ReqNames.raft, Hrd]; rw [← hKm]; imodintro; iexact HnxT
+        (try wp_auto)
+        wp_apply adminEntryCall_win (apply_admin_entry_call (apply.Apply.wp_callL hA0)) True
+            fv.lg e m ua fv.w true E wn { srvApi.srvChan γ ρ.lw with loan := loan }
+            iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
+              ⌜st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
+                uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝ ∗
+            □ Tripc γr.raft.raft.cl m.index m.term rt ∗ unbumpWit ρ.lw)
+            iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
+              applyBackend γ ci b ∗ lendRead ρ.lw false ∗ unbumpWit ρ.lw) x rq id0 RD
+            (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ot γa stl
+            dB.be T (E.Pk dB) (apply.bkWT dB) sa _ hs hM hns $$ [HKV Htt HRD Hfu Htie HT Htp HRS Hlc Hawt Hx]
+            as %ar %id ⟨HRD, Htt, Hrt, #Har, HTr, %Hid, %x', %out, HKV, %Hstep0, HRes, #Hdel, -, HNS,
+              HRS, HT, Htp, %hs', %sa', Hfu, Htie, %Hsa', Hout, #HtA0, -⟩
+        · simp only [↓reduceIte]
+          iframe HUA Hwok' HRD He HKV Htt HT Htp Hlend HRS Hlc Hawt
+          isplitr
+          · iunfold entryRegd at Hreg
+            ihave ⟨#Hr1, -⟩ := Hreg $$ %rq %id0 %(⟨hdec, hid⟩)
+            iexact Hr1
+          isplitr
+          · iexact Hlgnn
+          isplitr
+          · ipureintro; exact ⟨hdec, hid, hadm, HaOn ▸ hdk, Hrb, fun _ => trivial⟩
+          isplitr
+          · ipureintro; rw [Hch, hAuthOn]; rfl
+          isplitl [Hfu Htie]
+          · iframe Hfu Htie; ipureintro; exact Hhl
+          iexact Hx
+        ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
+        obtain ⟨Hstep, hl', hc'⟩ := Hstep0
+        have Hstep0 : apply.applyStep rq true x x' out ∧ apply.applyFloorOk rq true F x.log out :=
+          ⟨Hstep, applyFloorOk_nonFloor rq true F x.log out hfl⟩
+        have HnSk : ¬ apply.claimSkips (kvClaim γr.kv A) rq true :=
+          apply.not_claimSkips_kind (adminKindOk_nonRevoke rq hadm)
+        have hR : adminStateR rq sa sa' := by simpa using Hsa'.2
+        have hmod : (sa', x'.log, kvLeases γr.kv A) = kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m := by
+          rw [hl']
+          exact outcomeOn_eq γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) (sa', x.log, kvLeases γr.kv A) m Hdet
+            (outcomeOn_of_adminStateR γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq sa' Htyp hdata hdec hv (adminDispatchKind_of_adminKindOk rq hadm hna) hR)
+        have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
+          authTie_nonAuthKV sa x.log _ rq out (adminKindOk_nonAuthKV rq hadm)
+        -- (E3x) the result's tie at the model's step
+        have hsa : sa' = adminNext rq sa :=
+          (Prod.mk.inj (hmod.trans (kvEntryOn_admin γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata
+            hdec hv (adminDispatchKind_of_adminKindOk rq hadm hna)))).1
+        ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
+        · rw [← hsa]; iexact HtA0
+        ihave HAR := Hcl $$ %hs' %sa' Hfu Htie %Hsa'.1 HT Htp
+        ihave HRS : srvRestMB E γr k0 (A ++ [m]) $$ [HRS HLt HEv]
+        · iapply srvRestM_admin E γr A m rq Htyp hdata hdec hadm; iapply srvRestMB_close; iframe HLt HGI HRq HEv; iexists f; iframe HRS; ipureintro; exact Hfb
+        ihave #Hnn : iprop(⌜ar = null⌝ ∨ ∃ err : GoInterface,
+            structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
+            notNoSpaceErr err) $$ [HNS]
+        · iexact HNS
+        ihave HAu : authnArM true E ar rq out $$ []
+        · iapply (authnArM_of_ne true E ar rq out hka)
+        ihave HGA0 := grantArM_not_grantW E ar rq out (adminKindOk_nonGrant rq hadm)
+        ihave HVA0 := revokeArM_not_revokeW E ar rq out (adminKindOk_nonRevoke rq hadm)
+        ihave Hclh : apply.claimHalf E (apply.claimNext (kvClaim γr.kv A) rq true) $$ [Hclh]
+        · rw [apply.claimNext_other (adminKindOk_nonPrimary rq hadm)]; iexact Hclh
+        ihave Hj := aops.finish γ γr ρ.lw E k0 A m st ci b rt hiA rq Htyp hdata hdec hadm ha hv sa sa' hsaA hsa
+          $$ [$Hinv $Hlp $HAm $Hout]
+        tail_finishG sa' (kvLeases γr.kv A)
 
 /-- **`applyEntryNormal.spec`**, in the environment's auth mode (step 6 of the auth-mode merge,
 2026-10-30): with auth on `wp_proofOn`'s, case by case on `v3`; an off mode excluded by the server's

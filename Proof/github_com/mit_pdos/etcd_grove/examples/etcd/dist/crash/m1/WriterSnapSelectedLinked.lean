@@ -100,7 +100,7 @@ theorem applyAll_snapSelected (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v
   let Hk := crHookAt (GF := etcdDistGF) (incomingTrip fresh ρ.lw) (1 : Qp).half.half
   imod isServerM_selCr_stage s γ ci TM E ρ γr γil k0 (fun _ => iprop(True)) Pr CIP
     (hookWithNames δ Hk) To Th $$ Hsrv with %hs
-  have hlg : γr.kv.lg = false := by simp [KVNames.lg, hs.1]
+  have hlg : γr.kv.lg = false := by simp [KVNames.lg, show γr.kv.lm = .none from hs]
   rw [selCrLink_on γil γr k0 ρ.lw hs]
   let Lk := crLink (GF := etcdDistGF) γr ρ.lw γr.raft.raft.boot.length γil
   icases (isServerM_withNames δ s γ ci TM E ρ γr (fun _ => iprop(True)) Lk Pr CIP Hk To Th).1

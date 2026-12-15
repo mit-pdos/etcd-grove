@@ -350,6 +350,21 @@ abbrev EtcdServer.applyEntryNormal.specOnStage
     (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl) : Prop :=
   EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs stageNames (fun _ _ => True) qo CIPc Tripc HkS (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan)
 
+/-- The crash writer handles both auth configurations. Lease writes still need separate proofs. -/
+def crApplyNames (γr : ReadNames) : Prop := γr.kv.lm = .none
+
+abbrev EtcdServer.applyEntryNormal.specOnCr
+    (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)
+    (prs : ReadNames → Nat → GName → GMap GoString backend.BktData → IProp GF := fun _ _ _ _ => iprop(True))
+    (qo : Option Qp := none)
+    (CIPc : Cluster → GName → GName → w64 → w64 → w64 → IProp GF := srvCIP)
+    (Tripc : Cluster → w64 → w64 → w64 → IProp GF := srvCITriple0)
+    (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
+    (TMsc : Cluster → TMFam GF := @metaTMR _ _ _ _ _)
+    (Chan : ApplyNames → GName → apply.KChan GF := srvApi.srvChan)
+    (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl) : Prop :=
+  EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs crApplyNames (fun _ _ => True) qo CIPc Tripc HkS (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan)
+
 end variants
 
 end EtcdGrove
