@@ -656,12 +656,12 @@ theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
           env go!"ETCD_VERIFY" = go!"" → env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
           Net.CrashBootWpGT etcdCQ (etcdIdCrashRest idIssue_crash_interp) etcdThreads 0 etcdSteps
             (serverProg d i) env (Robust.memberPcView (GF := etcdDistGF) (I c i) c d boot i)⌝ ∗
-        [∗list] i ↦ m ∈ d.members, ∀ (L : GooseLocalGS etcdDistGF) (σ : state),
+        (authExpiryCap d.cfg.auth c.γk -∗ [∗list] i ↦ m ∈ d.members, ∀ (L : GooseLocalGS etcdDistGF) (σ : state),
           ⌜L.goose_go_local_context = lctx⌝ -∗
           ⌜@ThreadGS.threadBound etcdDistGF L.goose_threadGS = etcdThreads⌝ -∗
           ⌜ServerStart m σ⌝ -∗
           Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
-          ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Robust.memberPcView (GF := etcdDistGF) (I c i) c d boot i L) :=
+          ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Robust.memberPcView (GF := etcdDistGF) (I c i) c d boot i L)) :=
   clusterStartDCC_R_lx d Hd (Or.inr hlm) boot Hbf Henv Hfips Hmux Hrb I hLaws hServe
 
 set_option maxHeartbeats 1600000 in

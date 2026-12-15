@@ -76,11 +76,19 @@ theorem clusterStartDCC_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go
           (fun _ _ _ _ => rfl) Hd hcret Hrb Henv (Or.inl rfl) hprefix hs Hfips))
     hServe
   iintro #Hreg Hs
-  imod hcs $$ Hreg Hs with ⟨%c, H⟩
+  imod hcs $$ Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, %Hwp, Hfirst⟩
   imodintro
   iexists c, (fun i => Robust.memberPcView (GF := etcdDistGF)
     (Skel.ImgR.IB (Skel.Stage1.realRGuarded (G := G) d π boot c i)) c d boot i)
-  iexact H
+  isplitr
+  · ipureintro; exact Hc
+  iframe Hcf Hetcd Hcs Hsl
+  isplitr
+  · ipureintro; exact Hwp
+  iapply Hfirst
+  iunfold authExpiryCap
+  iintro !> - %hrev
+  exact absurd (Hc.2.1.symm.trans hrev) (by decide)
 
 end Perennial.EtcdGrove.etcd_dist
 
