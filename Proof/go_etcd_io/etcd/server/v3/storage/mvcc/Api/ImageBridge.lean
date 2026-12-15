@@ -53,7 +53,7 @@ def mvccStorageForPre (bk : KBReal) (Pk : IProp GF) (L : Log) (c : Int) (u : Boo
   iprop(⌜bridgeParams bk.P ∧ bk.cm = true ∧ snap.imageOk D L c u ∧ leaseParams bk.P⌝ ∗
     ⧖ (logCh L) ∗
     □ (∃ Pr : GMap GoString backend.BktData → IProp GF,
-      backend.isBackend bk.γB bk.P (lateW bk.gx) Pk bk.be Pr ∗ rbUpdAll Pr) ∗
+      backend.isBackend bk.γB bk.P (lateW bk.gx) Pk bk.be Pr ∗ rbUpdAllFor bk.γB Pr) ∗
     □ backend.rdPool bk.γB bk.P bk.be ∗
     □ (∀ γ b', keySized γ bk.P b') ∗
     backend.bViewC bk.γB (1 : Qp).half (backend.sData bk.P D) true ∗

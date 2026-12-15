@@ -67,7 +67,7 @@ theorem storeSessT_of_backendC
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend d.γB d.P (lateW d.gx) Pk d.be Pr ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
-        fkV d.γB true ∗ rbUpdAll Pr ⊢
+        fkV d.γB true ∗ rbUpdAllFor d.γB Pr ⊢
       ∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
         mvcc.storeSessT
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
@@ -111,9 +111,7 @@ theorem storeSessT_of_backendC
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe (storeCmp γ) (fun _ => hLSR) (fun _ => hUSR)
     (fun _ => hUP) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be (Pr := Pr)
     $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hfv]
-  iunfold rbUpdAll at HU
-  iintro !> %r %k -
-  iapply HU
+  iapply rbUpdAllFor_open $$ HU
 
 end sess
 

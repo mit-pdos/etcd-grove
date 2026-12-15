@@ -115,7 +115,7 @@ theorem mvccStorageFor_split (bk : KBReal) (Pk : IProp GF) (L : Log) (c : Int) (
 needed to open MVCC storage. Split the image while its data `D` is still named. The timer
 keeps its witness throughout the swap, and the caller can open the remaining storage
 afterwards without taking that witness back. -/
-theorem etcdStorage_openM.reserve_pre (bk : KBReal) (Pk : IProp GF)
+theorem etcdStorage_openM.reserve_preFor (bk : KBReal) (Pk : IProp GF)
     (D : backend.Data)
     (Pr : GMap GoString backend.BktData → IProp GF)
     (hP : bridgeParams bk.P) (hlp : leaseParams bk.P) (hcm : bk.cm = true) :
@@ -125,7 +125,7 @@ theorem etcdStorage_openM.reserve_pre (bk : KBReal) (Pk : IProp GF)
       (∀ (L : Log) (c : Int) (u : Bool), □ (∀ γ b', keySized γ bk.P b') ∗ mvccImage D L c u ∗
         backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
         backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
-        mvccWReg bk.gx ∗ rbUpdAll Pr ∗ backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗
+        mvccWReg bk.gx ∗ rbUpdAllFor bk.γB Pr ∗ backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗
         □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
         mvccStorageForPre bk Pk L c u D ∗
         backend.rdTok bk.γB bk.P bk.be ∗ backend.rdTok bk.γB bk.P bk.be) := by
@@ -179,6 +179,46 @@ theorem etcdStorage_openM.reserve_pre (bk : KBReal) (Pk : IProp GF)
   · iexists Pr; iframe HnB HU
   iframe HnPool Hsz Hcv2 Hcl2 Ho Hd1 Hx1 Hvr HnDl HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
   iunfold backend.bViewC; iframe Hv1 Hcv1 Hcl1
+
+theorem etcdStorage_openM.reserve_pre (bk : KBReal) (Pk : IProp GF)
+    (D : backend.Data)
+    (Pr : GMap GoString backend.BktData → IProp GF)
+    (hP : bridgeParams bk.P) (hlp : leaseParams bk.P) (hcm : bk.cm = true) :
+    backend.bViewC (GF := GF) bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗
+      backend.fkCl bk.γB bk.P D ⊢
+    mvcc.preNewImageWit bk D ∗
+      (∀ (L : Log) (c : Int) (u : Bool), □ (∀ γ b', keySized γ bk.P b') ∗ mvccImage D L c u ∗
+        backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
+        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
+        mvccWReg bk.gx ∗ rbUpdAll Pr ∗ backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗
+        □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
+        mvccStorageForPre bk Pk L c u D ∗
+        backend.rdTok bk.γB bk.P bk.be ∗ backend.rdTok bk.γB bk.P bk.be) := by
+  iintro H
+  icases etcdStorage_openM.reserve_preFor bk Pk D Pr hP hlp hcm $$ H with ⟨Hw, Hopen⟩
+  iframe Hw
+  iintro %L %c %u ⟨#Hsz, Himg, #HnB, #HnPool, HnRT, HnDl, HnSr, Hreg, #HU, Hw1, Hw2, #Hsup, Hops⟩
+  ihave #HU' := rbUpdAll_for bk.γB Pr $$ HU
+  iapply Hopen $$ %L %c %u [$Hsz $Himg $HnB $HnPool $HnRT $HnDl $HnSr $Hreg $HU' $Hw1 $Hw2 $Hsup $Hops]
+
+theorem etcdStorage_openM.of_parts_preFor (bk : KBReal) (Pk : IProp GF)
+    (D : backend.Data) (L : Log) (c : Int) (u : Bool)
+    (Pr : GMap GoString backend.BktData → IProp GF)
+    (hP : bridgeParams bk.P) (hlp : leaseParams bk.P) (hcm : bk.cm = true) :
+    backend.bViewC (GF := GF) bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗
+      backend.fkCl bk.γB bk.P D ⊢
+    mvcc.preNewImageWit bk D ∗
+      (□ (∀ γ b', keySized γ bk.P b') ∗ mvccImage D L c u ∗
+        backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
+        backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.srSlot bk.be ∗
+        mvccWReg bk.gx ∗ rbUpdAllFor bk.γB Pr ∗ backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗
+        □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗ storageRest (etcdStorage bk) ={⊤}=∗
+        mvccStorageForPre bk Pk L c u D ∗
+        backend.rdTok bk.γB bk.P bk.be ∗ backend.rdTok bk.γB bk.P bk.be) := by
+  iintro H
+  icases etcdStorage_openM.reserve_preFor bk Pk D Pr hP hlp hcm $$ H with ⟨Hw, Hopen⟩
+  iframe Hw
+  iapply Hopen $$ %L %c %u
 
 theorem etcdStorage_openM.of_parts_pre (bk : KBReal) (Pk : IProp GF)
     (D : backend.Data) (L : Log) (c : Int) (u : Bool)

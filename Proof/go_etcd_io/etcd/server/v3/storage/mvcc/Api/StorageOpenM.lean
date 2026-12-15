@@ -34,7 +34,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 A snapshot may need its announcement before the storage opens. The caller
 keeps the named hook, stop channels, tracked buckets and auth readers.
 The existential backend handle accepts a distinct post-hook resource. -/
-theorem etcdStorage_openM.of_parts (bk : KBReal) (Pk : IProp GF)
+theorem etcdStorage_openM.of_partsFor (bk : KBReal) (Pk : IProp GF)
     (D : backend.Data) (L : Log) (c : Int) (u : Bool)
     (Pr : GMap GoString backend.BktData → IProp GF)
     (hP : bridgeParams bk.P) (hlp : leaseParams bk.P) (hcm : bk.cm = true) :
@@ -42,7 +42,7 @@ theorem etcdStorage_openM.of_parts (bk : KBReal) (Pk : IProp GF)
       backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
       backend.bViewC bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗
       backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.fkCl bk.γB bk.P D ∗
-      backend.srSlot bk.be ∗ mvccWReg bk.gx ∗ mvcc.rbUpdAll Pr ∗
+      backend.srSlot bk.be ∗ mvccWReg bk.gx ∗ mvcc.rbUpdAllFor bk.γB Pr ∗
       backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗ □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗
       storageRest (etcdStorage bk) ={⊤}=∗
       mvccStorageFor (etcdStorage bk) Pk L c u ∗
@@ -68,6 +68,24 @@ theorem etcdStorage_openM.of_parts (bk : KBReal) (Pk : IProp GF)
   isplitr
   · iexists Pr; iframe HnB HU
   iframe HnPool Hsz HnV HnDl HnFk HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
+
+theorem etcdStorage_openM.of_parts (bk : KBReal) (Pk : IProp GF)
+    (D : backend.Data) (L : Log) (c : Int) (u : Bool)
+    (Pr : GMap GoString backend.BktData → IProp GF)
+    (hP : bridgeParams bk.P) (hlp : leaseParams bk.P) (hcm : bk.cm = true) :
+    □ (∀ γ b', keySized (GF := GF) γ bk.P b') ∗ mvccImage D L c u ∗
+      backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
+      backend.bViewC bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗
+      backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.fkCl bk.γB bk.P D ∗
+      backend.srSlot bk.be ∗ mvccWReg bk.gx ∗ mvcc.rbUpdAll Pr ∗
+      backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗ □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗
+      storageRest (etcdStorage bk) ={⊤}=∗
+      mvccStorageFor (etcdStorage bk) Pk L c u ∗
+      backend.rdTok bk.γB bk.P bk.be ∗ backend.rdTok bk.γB bk.P bk.be := by
+  iintro ⟨#Hsz, Himg, #HnB, #HnPool, HnV, HnRT, HnDl, HnFk, HnSr, Hreg, #HU, Hw1, Hw2, #Hsup, Hops⟩
+  ihave #HU' := rbUpdAll_for bk.γB Pr $$ HU
+  iapply etcdStorage_openM.of_partsFor bk Pk D L c u Pr hP hlp hcm
+    $$ [$Hsz $Himg $HnB $HnPool $HnV $HnRT $HnDl $HnFk $HnSr $Hreg $HU' $Hw1 $Hw2 $Hsup $Hops]
 
 /-- **`etcdStorage_openM.law`**: as `etcdStorage_open.law_holds`, the stop channels at the tag `t`, into
 `backendRestM … t`. -/

@@ -188,6 +188,35 @@ def rbUpdAll (Pr : GMap GoString BktData → IProp GF) : IProp GF :=
 instance rbUpdAll_persistent (Pr : GMap GoString BktData → IProp GF) : Persistent (rbUpdAll (GF := GF) Pr) := by
   unfold rbUpdAll; infer_instance
 
+/-- A store can use the ordinary lease-delete law if arbitrary deletes
+preserve the installed predicate, or if the ordinary raw client part
+cannot be supplied while this batch is held. In the latter case the
+writer uses the guarded operation and closes the exact predicate. -/
+def rbUpdAllFor (γ : BNames) (Pr : Data → IProp GF) : IProp GF :=
+  iprop(rbUpdAll Pr ∨ rbProtected γ leaseName)
+
+instance rbUpdAllFor_persistent (γ : BNames) (Pr : Data → IProp GF) :
+    Persistent (rbUpdAllFor γ Pr) := by
+  unfold rbUpdAllFor; infer_instance
+
+theorem rbUpdAll_for (γ : BNames) (Pr : Data → IProp GF) :
+    rbUpdAll Pr ⊢ rbUpdAllFor γ Pr := by
+  iintro H
+  iunfold rbUpdAllFor; ileft; iexact H
+
+theorem rbProtected_for (γ : BNames) (Pr : Data → IProp GF) :
+    rbProtected γ leaseName ⊢ rbUpdAllFor γ Pr := by
+  iintro H
+  iunfold rbUpdAllFor; iright; iexact H
+
+theorem rbUpdAllFor_open (γ : BNames) (Pr : Data → IProp GF) :
+    rbUpdAllFor γ Pr ⊢ □ (∀ r k, True -∗ rbUpd Pr r k ∨ rbProtected γ leaseName) := by
+  iintro #H !> %r %k -
+  iunfold rbUpdAllFor at H
+  icases H with (H | H)
+  · ileft; iunfold rbUpdAll at H; iapply H
+  iright; iexact H
+
 theorem rbUpdAll_true : ⊢ rbUpdAll (GF := GF) (fun _ => iprop(True)) := by
   iunfold rbUpdAll
   iintro !> %r %k
@@ -3770,7 +3799,7 @@ theorem isKeyBackendG_of_backendCI
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γ P W Pk b Pr ∗ backend.rdPool γ P b ∗ keySized γ P b ∗ fkV γ true ∗
-      □ (∀ r k, RbU r k -∗ rbUpd Pr r k) ⊢
+      □ (∀ r k, RbU r k -∗ rbUpd Pr r k ∨ rbProtected γ leaseName) ⊢
       isKeyBackendG
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)
         (bkView γ) (bkRTx γ P b) (wbTok γ) (bkNoCmpF γ) keyPutOk (bkDel γ) W W iprop(True) Cmp Pk
@@ -3828,8 +3857,16 @@ theorem isKeyBackendG_of_backendCI
       · -- (D11 (b) step (ii)) the lessor's delete, the caller's update `RbU` as `rbUpd` at `Pr` (`hU`)
         ihave #HLD := bt_leaseDel hDel hUL hID hName hSafe hP γ W Pk b t Pr $$ [$Hpkg $Hsch $Hb $Ht]
         iintro !> %l %bk %key %k %dq %r %Φ' !> ⟨#HL, Hl, Hkey, Hrb, HU⟩ HΦ'
-        ihave HU' : rbUpd Pr r k $$ [HU]
-        · iapply HUw $$ %r %k HU
+        icases HUw $$ %r %k HU with (HU' | Hp)
+        rotate_left
+        · iapply wp_fupd
+          iunfold bkLocked at Hl
+          icases Hl with ⟨%st, Hl⟩
+          iunfold bkLockedAt at Hl
+          icases Hl with ⟨Hl, -⟩
+          icases Hrb with ⟨Hrb, -⟩
+          imod batchLocked_protected γ P b st leaseName r $$ [$Hp $Hl $Hrb] with Hfalse
+          iexfalso; iexact Hfalse
         iapply HLD $$ %l %bk %key %k %dq %r %Φ' [Hl Hkey Hrb HU'] HΦ'
         iframe HL Hl Hkey Hrb HU'
       iintro !> %dq
@@ -4004,7 +4041,7 @@ theorem isKeyBackendG_of_backendC
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe Cmp hLSR hUSR hUP hP hHK hFV γ W Pk b Pr RbU
     $$ [$Hpkg $Hsch $Hb $Hrp $Hsafe $Hfv]
   iintro !> %r %k HU
-  iapply (hU r k) $$ HU
+  ileft; iapply (hU r k) $$ HU
 
 /-- **The bridge** (units 4 and 5; the compaction's clauses, the merge with mvcc's unit 5a): the
 backend `b` (`isBackend`), with mvcc's parameters (`bridgeParams`: schema's buckets, the hook's
@@ -4253,7 +4290,7 @@ theorem storeBackendT_of_backendC
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend d.γB d.P (lateW d.gx) Pk d.be Pr ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
-        storeDlReg d.γB γi ∗ fkV d.γB true ∗ rbUpdAll Pr ⊢
+        storeDlReg d.γB γi ∗ fkV d.γB true ∗ rbUpdAllFor d.γB Pr ⊢
       ∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
         storeBackendT
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
@@ -4297,9 +4334,7 @@ theorem storeBackendT_of_backendC
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe (storeCmp γ) (fun _ => hLSR) (fun _ => hUSR)
     (fun _ => hUP) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be Pr
     $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hfv]
-  · iunfold rbUpdAll at HU
-    iintro !> %r %k -
-    iapply HU
+  · iapply rbUpdAllFor_open $$ HU
   -- the backend's deletable keys are the store's (the registration, `storeDlReg_congr`)
   have hreg : storeDlReg (GF := GF) d.γB γi = storeDlReg d.γB γ.idx := by rw [hi]
   rw [hreg] at *
@@ -4348,7 +4383,8 @@ theorem storeBackend_of_backendC
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be) s γ Pk := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, #Hreg, #Hfv⟩ %s %γ %hγ
-  ihave #HU := rbUpdAll_true (GF := GF)
+  ihave #HU0 := rbUpdAll_true (GF := GF)
+  ihave #HU := rbUpdAll_for d.γB _ $$ HU0
   ihave #HT := (storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB hLI
     hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi)
     $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hreg $Hfv $HU] %s %γ %hγ
