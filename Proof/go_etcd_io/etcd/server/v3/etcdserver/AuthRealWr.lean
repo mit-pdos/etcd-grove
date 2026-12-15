@@ -1928,6 +1928,191 @@ theorem lk_reads (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG 
     · iunfold lkT; iexists bs; iframe Hl HR
     iapply schema.roleOutDX_are st _ u name dR hr $$ Hu
 
+open auth in
+/-- All operations performed while holding the schema lock. The immediate
+and deferred contracts share the same readers and all six writers. -/
+def batchOps (ti : GoInterfaceOk) (Lk : AuthState → IProp GF → IProp GF)
+    (Sw : AuthSess → IProp GF) (RbA : AuthState → AuthWr → IProp GF) : IProp GF :=
+  iprop(□ (∀ X : IProp GF, authReaderOk ti (fun st => Lk st X)) ∗
+    □ (∀ (st : AuthState) (X : IProp GF) (u : Loc) (ur : UserRec) (w : AuthSess),
+      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownUser u ur ∗ RbA st (.putUser ur) ∗
+          ⌜w.users ≠ .dels ∧ ur.roles.Pairwise go.GoStringLt ∧ 0 < ur.name.length ∧
+            ur.name.length ≤ backend.maxKeySize ∧ ∀ x ∈ ur.roles, utf8Valid x⌝ }}
+        (App (Val #(methods ti.ty go!"UnsafePutUser" ti.v)) (Val #u))
+      {{ RET #(); Lk (putUserRec st ur) X ∗ Sw { w with users := .puts } ∗
+          ownUser u ur }}) ∗
+    □ (∀ (st : AuthState) (X : IProp GF) (name : GoString) (w : AuthSess),
+      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ RbA st (.delUser name) ∗ ⌜w.users ≠ .puts⌝ }}
+        (App (Val #(methods ti.ty go!"UnsafeDeleteUser" ti.v)) (Val #name))
+      {{ RET #(); Lk (delUser st name) X ∗ Sw { w with users := .dels } }}) ∗
+    □ (∀ (st : AuthState) (X : IProp GF) (r : Loc) (rr : RoleRec) (ps : auth.Role) (w : AuthSess),
+      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ ownRole r rr ∗ RbA st (.putRole rr.name rr) ∗
+          ⌜w.roles ≠ .dels ∧ 0 < rr.name.length ∧ rr.name.length ≤ backend.maxKeySize ∧
+            rr.toRole = ps ∧ ps.Pairwise permLt⌝ }}
+        (App (Val #(methods ti.ty go!"UnsafePutRole" ti.v)) (Val #r))
+      {{ RET #(); Lk (putRole st rr.name ps) X ∗ Sw { w with roles := .puts } ∗ ownRole r rr }}) ∗
+    □ (∀ (st : AuthState) (X : IProp GF) (name : GoString) (w : AuthSess),
+      {{ Lk st X ∗ ⧗ 1 ∗ Sw w ∗ RbA st (.delRole name) ∗ ⌜w.roles ≠ .puts⌝ }}
+        (App (Val #(methods ti.ty go!"UnsafeDeleteRole" ti.v)) (Val #name))
+      {{ RET #(); Lk { st with roles := GMap.delete name st.roles } X ∗
+          Sw { w with roles := .dels } }}) ∗
+    □ (∀ (st : AuthState) (X : IProp GF) (b : Bool),
+      {{ Lk st X ∗ ⧗ 1 ∗ RbA st (.saveEnabled b) }} (App (Val #(methods ti.ty go!"UnsafeSaveAuthEnabled" ti.v)) (Val #b))
+      {{ RET #(); Lk { st with enabled := b } X }}) ∗
+    □ (∀ (st : AuthState) (X : IProp GF) (rev : w64),
+      {{ Lk st X ∗ ⧗ 1 ∗ RbA st (.saveRev rev) }} (App (Val #(methods ti.ty go!"UnsafeSaveAuthRevision" ti.v)) (Val #rev))
+      {{ RET #(); Lk { st with revision := uint.nat rev } X }}) ∗
+    -- the reads with the message as `proto.Unmarshal` returns it, the caller's (appended; the
+    -- auth plan's S4c): `UserGrantRole` appends to a user's `Roles`, `RoleGrantPermission` to a
+    -- role's `KeyPermission` and writes an entry (schema's `unsafeGetUser`/`unsafeGetRole` return
+    -- them so: `userOutDX`, `roleOutDX`)
+    □ (∀ (st : AuthState) (X : IProp GF) (name : GoString),
+      {{ Lk st X }} (App (Val #(methods ti.ty go!"UnsafeGetUser" ti.v)) (Val #name))
+      {{ (u : Loc), RET #u; Lk st X ∗ userOutX u st name }}) ∗
+    □ (∀ (st : AuthState) (X : IProp GF) (name : GoString),
+      {{ Lk st X }} (App (Val #(methods ti.ty go!"UnsafeGetRole" ti.v)) (Val #name))
+      {{ (r : Loc), RET #r; Lk st X ∗ roleOutX r st name }}))
+
+/-- The installed backend predicates need only hold at the lock boundaries.
+The session carries its own resources through reads, puts and deletes. -/
+theorem real_batchOps
+    (hPU : schema.authBatchTx.UnsafePutUser.spec (GF := GF) (hG := hG))
+    (hDU : schema.authBatchTx.UnsafeDeleteUser.spec (GF := GF) (hG := hG))
+    (hPR : schema.authBatchTx.UnsafePutRole.spec (GF := GF) (hG := hG))
+    (hDR : schema.authBatchTx.UnsafeDeleteRole.spec (GF := GF) (hG := hG))
+    (hSE : schema.authBatchTx.UnsafeSaveAuthEnabled.spec (GF := GF) (hG := hG))
+    (hSR : schema.authBatchTx.UnsafeSaveAuthRevision.spec (GF := GF) (hG := hG))
+    (hGU : schema.authBatchTx.UnsafeGetUser.spec (GF := GF) (hG := hG))
+    (hGR : schema.authBatchTx.UnsafeGetRole.spec (GF := GF) (hG := hG))
+    (hEn : schema.authBatchTx.UnsafeReadAuthEnabled.spec (GF := GF) (hG := hG))
+    (hRev : schema.authBatchTx.UnsafeReadAuthRevision.spec (GF := GF) (hG := hG))
+    (hGA : schema.authBatchTx.UnsafeGetAllUsers.spec (GF := GF) (hG := hG))
+    (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hFE : backend.batchTxBuffered.UnsafeForEach.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (hRB : receiptBound GF ≤ 2 ^ 48)
+    (γ : RNames) (d : mvcc.KBReal) (q0 : Qp) (W Pk Hk : IProp GF) (Pr : GMap GoString BktData → IProp GF)
+    (PkB : IProp GF) (PrB : Data → IProp GF) (hPw : d.P.Wf) (hP : schema.authHas d.P)
+    (l t lg : Loc)
+    (RbA : auth.AuthState → auth.AuthWr → IProp GF) (hRbA : ∀ st w, RbA st w ⊢ RbA_Pr Pr st w) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend d.γB d.P W PkB d.be PrB ∗ bF go!"batchTx" d.be ↦□ t ∗
+      schema.abtF go!"tx" l ↦□ (GoInterface.ok (btIface t) : GoInterface) ∗ schema.abtF go!"lg" l ↦□ lg ⊢
+      batchOps (abtIface l) (lkT γ d q0 W Pk Hk Pr) (fun w => bkSw γ (1 : Qp).half w) RbA := by
+  iintro ⟨#Hp1, #Hp2, #Hb, #Ht, #Htx, #Hlg⟩
+  ihave ⟨#Hrd, #HGUX, #HGRX⟩ := lk_reads hUR hFE hID hName hSafe hGU hGR hEn hRev hGA γ d q0 W Pk Hk Pr PkB PrB l t lg
+    $$ [$Hp1 $Hp2 $Hb $Ht $Htx $Hlg]
+  iunfold batchOps
+  isplitr
+  · iexact Hrd
+  -- UnsafePutUser
+  isplitr
+  · iintro !> %st %X %u %ur %w !> %Φ ⟨Hlk, Hr1, Hsw, Hown, HRb, %Hc⟩ HΦ
+    ihave HRb := hRbA st (.putUser ur) $$ HRb
+    obtain ⟨hw, hs, hk0, hk1, hutf⟩ := Hc
+    wp_apply (hPU l (btIface t) lg u ur iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.putUser ur))
+        iprop(lkT γ d q0 W Pk Hk Pr (auth.putUserRec st ur) X ∗
+          bkSw γ (1 : Qp).half { w with users := .puts }) hutf)
+      $$ [$Hp2 $Htx $Hlg $Hown Hlk Hr1 Hsw HRb] as ⟨Hown, Hlk, Hsw⟩
+    · iframe Hlk Hr1 Hsw HRb
+      iintro !> %bk %key %val !> %Ψ ⟨#Hg, #Hkey, #Hval, Hlk, Hr1, Hsw, HRb⟩ HΨ
+      ihave #Hbk := schema.authUsers_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
+      iapply (lk_put hUP hRB γ d q0 W Pk Hk Pr PkB PrB t hPw mvcc.authUsersBI (by simp [authBktL, authUsersBI_name]) hP.2.1
+        ur.name (auth.userEncode ur) hk0 hk1 (.putUser ur) rfl st (auth.putUserRec st ur) X w { w with users := .puts }
+        (fun bs x k h hb => lkOk_putUser hPw hP.2.1 ur h hb hw hs hutf)) $$ [$Hp1 $Hb $Ht] %bk %key %val %Ψ
+        [$Hbk $Hkey $Hval $Hlk $Hr1 $Hsw $HRb] HΨ
+    iapply HΦ
+    iframe Hown Hlk Hsw
+  -- UnsafeDeleteUser
+  isplitr
+  · iintro !> %st %X %name %w !> %Φ ⟨Hlk, Hr1, Hsw, HRb, %Hc⟩ HΦ
+    ihave HRb := hRbA st (.delUser name) $$ HRb
+    wp_apply (hDU l (btIface t) name iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.delUser name))
+        iprop(lkT γ d q0 W Pk Hk Pr (auth.delUser st name) X ∗ bkSw γ (1 : Qp).half { w with users := .dels }))
+      $$ [$Hp2 $Htx Hlk Hr1 Hsw HRb] as ⟨Hlk, Hsw⟩
+    · iframe Hlk Hr1 Hsw HRb
+      iintro !> %bk %key !> %Ψ ⟨#Hg, Hkey, Hlk, Hr1, Hsw, HRb⟩ HΨ
+      ihave #Hbk := schema.authUsers_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
+      iapply (lk_del hDel hRB γ d q0 W Pk Hk Pr PkB PrB t hPw mvcc.authUsersBI (by simp [authBktL, authUsersBI_name]) hP.2.1
+        name (.delUser name) rfl st (auth.delUser st name) X w { w with users := .dels }
+        (fun bs x k h hb => lkOk_delUser name h hb Hc)) $$ [$Hp1 $Hb $Ht] %bk %key %Ψ
+        [$Hbk $Hkey $Hlk $Hr1 $Hsw $HRb] HΨ
+    iapply HΦ
+    iframe Hlk Hsw
+  -- UnsafePutRole
+  isplitr
+  · iintro !> %st %X %r %rr %ps %w !> %Φ ⟨Hlk, Hr1, Hsw, Hown, HRb, %Hc⟩ HΦ
+    ihave HRb := hRbA st (.putRole rr.name rr) $$ HRb
+    obtain ⟨hw, hk0, hk1, hp⟩ := Hc
+    wp_apply (hPR l (btIface t) lg r rr iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.putRole rr.name rr))
+        iprop(lkT γ d q0 W Pk Hk Pr (auth.putRole st rr.name ps) X ∗
+          bkSw γ (1 : Qp).half { w with roles := .puts }))
+      $$ [$Hp2 $Htx $Hlg $Hown Hlk Hr1 Hsw HRb] as ⟨Hown, Hlk, Hsw⟩
+    · iframe Hlk Hr1 Hsw HRb
+      iintro !> %bk %key %val !> %Ψ ⟨#Hg, #Hkey, #Hval, Hlk, Hr1, Hsw, HRb⟩ HΨ
+      ihave #Hbk := schema.authRoles_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
+      iapply (lk_put hUP hRB γ d q0 W Pk Hk Pr PkB PrB t hPw mvcc.authRolesBI (by simp [authBktL, authRolesBI_name]) hP.2.2
+        rr.name (auth.roleEncode rr) hk0 hk1 (.putRole rr.name rr) rfl st (auth.putRole st rr.name ps) X w { w with roles := .puts }
+        (fun bs x k h hb => lkOk_putRole hPw hP.2.2 rr ps h hb hw hp)) $$ [$Hp1 $Hb $Ht] %bk %key %val %Ψ
+        [$Hbk $Hkey $Hval $Hlk $Hr1 $Hsw $HRb] HΨ
+    iapply HΦ
+    iframe Hown Hlk Hsw
+  -- UnsafeDeleteRole
+  isplitr
+  · iintro !> %st %X %name %w !> %Φ ⟨Hlk, Hr1, Hsw, HRb, %Hc⟩ HΦ
+    ihave HRb := hRbA st (.delRole name) $$ HRb
+    wp_apply (hDR l (btIface t) name iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.delRole name))
+        iprop(lkT γ d q0 W Pk Hk Pr { st with roles := GMap.delete name st.roles } X ∗
+          bkSw γ (1 : Qp).half { w with roles := .dels }))
+      $$ [$Hp2 $Htx Hlk Hr1 Hsw HRb] as ⟨Hlk, Hsw⟩
+    · iframe Hlk Hr1 Hsw HRb
+      iintro !> %bk %key !> %Ψ ⟨#Hg, Hkey, Hlk, Hr1, Hsw, HRb⟩ HΨ
+      ihave #Hbk := schema.authRoles_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
+      iapply (lk_del hDel hRB γ d q0 W Pk Hk Pr PkB PrB t hPw mvcc.authRolesBI (by simp [authBktL, authRolesBI_name]) hP.2.2
+        name (.delRole name) rfl st { st with roles := GMap.delete name st.roles } X w { w with roles := .dels }
+        (fun bs x k h hb => lkOk_delRole name h hb Hc)) $$ [$Hp1 $Hb $Ht] %bk %key %Ψ
+        [$Hbk $Hkey $Hlk $Hr1 $Hsw $HRb] HΨ
+    iapply HΦ
+    iframe Hlk Hsw
+  -- UnsafeSaveAuthEnabled
+  isplitr
+  · iintro !> %st %X %b !> %Φ ⟨Hlk, Hr1, HRb⟩ HΦ
+    ihave HRb := hRbA st (.saveEnabled b) $$ HRb
+    wp_apply (hSE l (btIface t) b iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ RbA_Pr Pr st (.saveEnabled b))
+        iprop(lkT γ d q0 W Pk Hk Pr { st with enabled := b } X))
+      $$ [$Hp2 $Htx Hlk Hr1 HRb] as Hlk
+    · iframe Hlk Hr1 HRb
+      iintro !> %bk %key %val !> %Ψ ⟨#Hg, #Hkey, #Hval, Hlk, Hr1, HRb⟩ HΨ
+      ihave #Hbk := schema.auth_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
+      iapply (lk_putA hUP hRB γ d q0 W Pk Hk Pr PkB PrB t hPw mvcc.authBI (by simp [authBktL, authBI_name]) hP.1
+        schema.authEnabledKey (if b then [W8 1] else [W8 0]) (by decide) (by decide) (.saveEnabled b) rfl st { st with enabled := b } X
+        (fun bs x w k h hb => lkOk_putAuth hPw hP.1 _ _ h hb rfl rfl rfl (authAt_enabled b)))
+        $$ [$Hp1 $Hb $Ht] %bk %key %val %Ψ [$Hbk $Hkey $Hval $Hlk $Hr1 $HRb] HΨ
+    iapply HΦ
+    iexact Hlk
+  -- UnsafeSaveAuthRevision
+  isplitr
+  · iintro !> %st %X %rev !> %Φ ⟨Hlk, Hr1, HRb⟩ HΦ
+    ihave HRb := hRbA st (.saveRev rev) $$ HRb
+    wp_apply (hSR l (btIface t) rev iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ RbA_Pr Pr st (.saveRev rev))
+        iprop(lkT γ d q0 W Pk Hk Pr { st with revision := uint.nat rev } X))
+      $$ [$Hp2 $Htx Hlk Hr1 HRb] as Hlk
+    · iframe Hlk Hr1 HRb
+      iintro !> %bk %key %val !> %Ψ ⟨#Hg, #Hkey, #Hval, Hlk, Hr1, HRb⟩ HΨ
+      ihave #Hbk := schema.auth_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
+      iapply (lk_putA hUP hRB γ d q0 W Pk Hk Pr PkB PrB t hPw mvcc.authBI (by simp [authBktL, authBI_name]) hP.1
+        schema.authRevisionKey (u64Be rev) (by decide) (by decide) (.saveRev rev) rfl st { st with revision := uint.nat rev } X
+        (fun bs x w k h hb => lkOk_putAuth hPw hP.1 _ _ h hb rfl rfl rfl (authAt_revision rev)))
+        $$ [$Hp1 $Hb $Ht] %bk %key %val %Ψ [$Hbk $Hkey $Hval $Hlk $Hr1 $HRb] HΨ
+    iapply HΦ
+    iexact Hlk
+  iframe HGUX HGRX
+
 /-- **Schema's batch transaction over the real backend meets the store's write contract** (`auth.authBatchTxLkR` in
 `on γa`, at the hook `f` with the hooks' resource `Pk`, the write token `T = authWTok ∗ Hk` and the write-back token):
 the lock token `lkT`, the session token half `bkSw`. -/
@@ -1968,8 +2153,10 @@ theorem real_batchTxLkR
       auth.authBatchTxLkR (abtIface l) (.on γ.γa) Pk f T (wbTok d.γB)
         (lkT γ d q0 W Pk Hk Pr) (fun w => bkSw γ (1 : Qp).half w) RbA (backend.rtHeldBL d.γB d.P d.be) := by
   iintro ⟨#Hp1, #Hp2, #Hb, #Ht, #Hinv, #Htx, #Hlg, #Hhk⟩
-  ihave ⟨#Hrd, #HGUX, #HGRX⟩ := lk_reads hUR hFE hID hName hSafe hGU hGR hEn hRev hGA γ d q0 W Pk Hk Pr Pk Pr l t lg
-    $$ [$Hp1 $Hp2 $Hb $Ht $Htx $Hlg]
+  ihave Hops := real_batchOps hPU hDU hPR hDR hSE hSR hGU hGR hEn hRev hGA hUP hDel hUR hFE hID hName
+    hSafe hRB γ d q0 W Pk Hk Pr Pk Pr hPw hP l t lg RbA hRbA $$ [$Hp1 $Hp2 $Hb $Ht $Htx $Hlg]
+  iunfold batchOps at Hops
+  icases Hops with ⟨#Hrd, #HPU, #HDU, #HPR, #HDR, #HSE, #HSR, #HGUX, #HGRX⟩
   ihave #Hlock := lk_lock hLI γ d s0 q0 W Pk Hk Pr t dq f $$ [$Hp1 $Hb $Ht $Hinv $Hhk]
   ihave #Hunl := lk_unlock hUL hRB γ d s0 q0 W Pk Hk Pr t $$ [$Hp1 $Hb $Ht $Hinv]
   ihave #Hcom := lk_commit hCm γ d s0 q0 W Pk Hk Pr t $$ [$Hp1 $Hb $Ht $Hinv]
@@ -1984,109 +2171,7 @@ theorem real_batchTxLkR
       iapply Hlock
     iapply HΦ
     iexact H
-  isplitr
-  · iexact Hrd
-  -- UnsafePutUser
-  isplitr
-  · iintro !> %st %X %u %ur %w !> %Φ ⟨Hlk, Hr1, Hsw, Hown, HRb, %Hc⟩ HΦ
-    ihave HRb := hRbA st (.putUser ur) $$ HRb
-    obtain ⟨hw, hs, hk0, hk1, hutf⟩ := Hc
-    wp_apply (hPU l (btIface t) lg u ur iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.putUser ur))
-        iprop(lkT γ d q0 W Pk Hk Pr (auth.putUserRec st ur) X ∗
-          bkSw γ (1 : Qp).half { w with users := .puts }) hutf)
-      $$ [$Hp2 $Htx $Hlg $Hown Hlk Hr1 Hsw HRb] as ⟨Hown, Hlk, Hsw⟩
-    · iframe Hlk Hr1 Hsw HRb
-      iintro !> %bk %key %val !> %Ψ ⟨#Hg, #Hkey, #Hval, Hlk, Hr1, Hsw, HRb⟩ HΨ
-      ihave #Hbk := schema.authUsers_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
-      iapply (lk_put hUP hRB γ d q0 W Pk Hk Pr Pk Pr t hPw mvcc.authUsersBI (by simp [authBktL, authUsersBI_name]) hP.2.1
-        ur.name (auth.userEncode ur) hk0 hk1 (.putUser ur) rfl st (auth.putUserRec st ur) X w { w with users := .puts }
-        (fun bs x k h hb => lkOk_putUser hPw hP.2.1 ur h hb hw hs hutf)) $$ [$Hp1 $Hb $Ht] %bk %key %val %Ψ
-        [$Hbk $Hkey $Hval $Hlk $Hr1 $Hsw $HRb] HΨ
-    iapply HΦ
-    iframe Hown Hlk Hsw
-  -- UnsafeDeleteUser
-  isplitr
-  · iintro !> %st %X %name %w !> %Φ ⟨Hlk, Hr1, Hsw, HRb, %Hc⟩ HΦ
-    ihave HRb := hRbA st (.delUser name) $$ HRb
-    wp_apply (hDU l (btIface t) name iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.delUser name))
-        iprop(lkT γ d q0 W Pk Hk Pr (auth.delUser st name) X ∗ bkSw γ (1 : Qp).half { w with users := .dels }))
-      $$ [$Hp2 $Htx Hlk Hr1 Hsw HRb] as ⟨Hlk, Hsw⟩
-    · iframe Hlk Hr1 Hsw HRb
-      iintro !> %bk %key !> %Ψ ⟨#Hg, Hkey, Hlk, Hr1, Hsw, HRb⟩ HΨ
-      ihave #Hbk := schema.authUsers_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
-      iapply (lk_del hDel hRB γ d q0 W Pk Hk Pr Pk Pr t hPw mvcc.authUsersBI (by simp [authBktL, authUsersBI_name]) hP.2.1
-        name (.delUser name) rfl st (auth.delUser st name) X w { w with users := .dels }
-        (fun bs x k h hb => lkOk_delUser name h hb Hc)) $$ [$Hp1 $Hb $Ht] %bk %key %Ψ
-        [$Hbk $Hkey $Hlk $Hr1 $Hsw $HRb] HΨ
-    iapply HΦ
-    iframe Hlk Hsw
-  -- UnsafePutRole
-  isplitr
-  · iintro !> %st %X %r %rr %ps %w !> %Φ ⟨Hlk, Hr1, Hsw, Hown, HRb, %Hc⟩ HΦ
-    ihave HRb := hRbA st (.putRole rr.name rr) $$ HRb
-    obtain ⟨hw, hk0, hk1, hp⟩ := Hc
-    wp_apply (hPR l (btIface t) lg r rr iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.putRole rr.name rr))
-        iprop(lkT γ d q0 W Pk Hk Pr (auth.putRole st rr.name ps) X ∗
-          bkSw γ (1 : Qp).half { w with roles := .puts }))
-      $$ [$Hp2 $Htx $Hlg $Hown Hlk Hr1 Hsw HRb] as ⟨Hown, Hlk, Hsw⟩
-    · iframe Hlk Hr1 Hsw HRb
-      iintro !> %bk %key %val !> %Ψ ⟨#Hg, #Hkey, #Hval, Hlk, Hr1, Hsw, HRb⟩ HΨ
-      ihave #Hbk := schema.authRoles_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
-      iapply (lk_put hUP hRB γ d q0 W Pk Hk Pr Pk Pr t hPw mvcc.authRolesBI (by simp [authBktL, authRolesBI_name]) hP.2.2
-        rr.name (auth.roleEncode rr) hk0 hk1 (.putRole rr.name rr) rfl st (auth.putRole st rr.name ps) X w { w with roles := .puts }
-        (fun bs x k h hb => lkOk_putRole hPw hP.2.2 rr ps h hb hw hp)) $$ [$Hp1 $Hb $Ht] %bk %key %val %Ψ
-        [$Hbk $Hkey $Hval $Hlk $Hr1 $Hsw $HRb] HΨ
-    iapply HΦ
-    iframe Hown Hlk Hsw
-  -- UnsafeDeleteRole
-  isplitr
-  · iintro !> %st %X %name %w !> %Φ ⟨Hlk, Hr1, Hsw, HRb, %Hc⟩ HΦ
-    ihave HRb := hRbA st (.delRole name) $$ HRb
-    wp_apply (hDR l (btIface t) name iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ bkSw γ (1 : Qp).half w ∗ RbA_Pr Pr st (.delRole name))
-        iprop(lkT γ d q0 W Pk Hk Pr { st with roles := GMap.delete name st.roles } X ∗
-          bkSw γ (1 : Qp).half { w with roles := .dels }))
-      $$ [$Hp2 $Htx Hlk Hr1 Hsw HRb] as ⟨Hlk, Hsw⟩
-    · iframe Hlk Hr1 Hsw HRb
-      iintro !> %bk %key !> %Ψ ⟨#Hg, Hkey, Hlk, Hr1, Hsw, HRb⟩ HΨ
-      ihave #Hbk := schema.authRoles_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
-      iapply (lk_del hDel hRB γ d q0 W Pk Hk Pr Pk Pr t hPw mvcc.authRolesBI (by simp [authBktL, authRolesBI_name]) hP.2.2
-        name (.delRole name) rfl st { st with roles := GMap.delete name st.roles } X w { w with roles := .dels }
-        (fun bs x k h hb => lkOk_delRole name h hb Hc)) $$ [$Hp1 $Hb $Ht] %bk %key %Ψ
-        [$Hbk $Hkey $Hlk $Hr1 $Hsw $HRb] HΨ
-    iapply HΦ
-    iframe Hlk Hsw
-  -- UnsafeSaveAuthEnabled
-  isplitr
-  · iintro !> %st %X %b !> %Φ ⟨Hlk, Hr1, HRb⟩ HΦ
-    ihave HRb := hRbA st (.saveEnabled b) $$ HRb
-    wp_apply (hSE l (btIface t) b iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ RbA_Pr Pr st (.saveEnabled b))
-        iprop(lkT γ d q0 W Pk Hk Pr { st with enabled := b } X))
-      $$ [$Hp2 $Htx Hlk Hr1 HRb] as Hlk
-    · iframe Hlk Hr1 HRb
-      iintro !> %bk %key %val !> %Ψ ⟨#Hg, #Hkey, #Hval, Hlk, Hr1, HRb⟩ HΨ
-      ihave #Hbk := schema.auth_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
-      iapply (lk_putA hUP hRB γ d q0 W Pk Hk Pr Pk Pr t hPw mvcc.authBI (by simp [authBktL, authBI_name]) hP.1
-        schema.authEnabledKey (if b then [W8 1] else [W8 0]) (by decide) (by decide) (.saveEnabled b) rfl st { st with enabled := b } X
-        (fun bs x w k h hb => lkOk_putAuth hPw hP.1 _ _ h hb rfl rfl rfl (authAt_enabled b)))
-        $$ [$Hp1 $Hb $Ht] %bk %key %val %Ψ [$Hbk $Hkey $Hval $Hlk $Hr1 $HRb] HΨ
-    iapply HΦ
-    iexact Hlk
-  -- UnsafeSaveAuthRevision
-  isplitr
-  · iintro !> %st %X %rev !> %Φ ⟨Hlk, Hr1, HRb⟩ HΦ
-    ihave HRb := hRbA st (.saveRev rev) $$ HRb
-    wp_apply (hSR l (btIface t) rev iprop(lkT γ d q0 W Pk Hk Pr st X ∗ ⧗ 1 ∗ RbA_Pr Pr st (.saveRev rev))
-        iprop(lkT γ d q0 W Pk Hk Pr { st with revision := uint.nat rev } X))
-      $$ [$Hp2 $Htx Hlk Hr1 HRb] as Hlk
-    · iframe Hlk Hr1 HRb
-      iintro !> %bk %key %val !> %Ψ ⟨#Hg, #Hkey, #Hval, Hlk, Hr1, HRb⟩ HΨ
-      ihave #Hbk := schema.auth_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
-      iapply (lk_putA hUP hRB γ d q0 W Pk Hk Pr Pk Pr t hPw mvcc.authBI (by simp [authBktL, authBI_name]) hP.1
-        schema.authRevisionKey (u64Be rev) (by decide) (by decide) (.saveRev rev) rfl st { st with revision := uint.nat rev } X
-        (fun bs x w k h hb => lkOk_putAuth hPw hP.1 _ _ h hb rfl rfl rfl (authAt_revision rev)))
-        $$ [$Hp1 $Hb $Ht] %bk %key %val %Ψ [$Hbk $Hkey $Hval $Hlk $Hr1 $HRb] HΨ
-    iapply HΦ
-    iexact Hlk
+  iframe Hrd HPU HDU HPR HDR HSE HSR
   -- Unlock
   isplitr
   · iintro !> %st %X %w !> %Φ ⟨Hlk, Hsw, HI, Hw1, Hw2⟩ HΦ
