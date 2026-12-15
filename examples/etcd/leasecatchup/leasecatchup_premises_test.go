@@ -290,6 +290,10 @@ func scenario(t *testing.T, cfg cluster3.Config,
 	o := &obs{ids: memberIDsOf(t, cfg), rc: newRunCounts()}
 	o.revoked0, o.granted0 = leaseCounter(t, "revoked"), leaseCounter(t, "granted")
 	o.start = time.Now()
+	// A snapshot during cluster startup can pause compaction for 30 seconds.
+	// Delay the first snapshot past the boot entries so that the 20 fillers
+	// compact out member 3's log position. TestMainRun uses the original setting.
+	cfg.SnapCount = 10
 	o.srvs = start(cfg, zap.New(o.rc))
 	t.Cleanup(func() {
 		for _, s := range o.srvs {
@@ -325,6 +329,19 @@ func scenario(t *testing.T, cfg cluster3.Config,
 
 	// 3. a short lease and the fillers through member 1
 	o.c1 = c1
+	// If member 3 was the leader, a proposal during the election can time out.
+	// Wait for member 1 to see a leader on the majority side before the probe.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		leader := o.srvs[0].Leader()
+		if leader != 0 && leader != o.srvs[2].MemberID() {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no leader on the majority side after the cut")
+		}
+		time.Sleep(pollDelay)
+	}
 	probe, err := grant(c1, expiryTTL)
 	if err != nil {
 		t.Fatalf("minimum-TTL grant through member 1: %v", err)
