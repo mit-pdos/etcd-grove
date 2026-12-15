@@ -56600,6 +56600,13 @@ The swap must first rebind PrB as in 7687128068.
 - Reach. Before and after the edit (applynormal-99, -104): no axiom statement (204 checked) and neither `etcd_robust.spec`
   nor `etcd_robust_nocrash.spec` reaches `bootOkRK`, `bootOkR`, `bootContractRCQ` or `bootstrapRestartContract` (nor
   `srvBeHooked`, `srvHookLock`, `srvFieldsBuilt`, `srvBuiltRCL`, `hookSpec`). Every user builds unchanged at the defaults.
+  **Correction (2026-12-14, Stage 1 landing `z4-land-r41`):** wrong for one axiom. `bootstrap.wp_proofRestart`'s statement
+  (`bootstrap.specRestart` → `bootstrapRestartContract` → `bootOkR` → `bootOkRK`) does reach `bootOkRK` and `bootOkR`: its
+  deep fingerprint moved with them (`fp_diff` against r40's run). It is the same statement by `rfl`: r40's
+  (`e019e86d852`) text of `bootOkRK`, `bootOkR`, `bootstrapRestartContract` and `bootstrap.specRestart`, replayed under
+  `old_` names, equals this text (`bootstrap.specRestart = old_specRestart`, `bootOkR = old_bootOkR`, and `bootOkRK` at the
+  `CIP`/`TM` defaults `= old_bootOkRK` for every other argument, each `:= rfl`, std three axioms; probe EqR41,
+  `/shared/tmp/zeldovich-4/land-r41/eq/`). Approved by coordinator-E, #91 7723976496.
 - Decision (zeldovich-codex-1 #92 7694157961; parameters proposed to zeldovich-agy-1 in post-23a).
 ### 2026-12-14 · I-W · W02 `hVseTorn`: the torn blank WAL carries its pre-crash history's shape (#92)
 

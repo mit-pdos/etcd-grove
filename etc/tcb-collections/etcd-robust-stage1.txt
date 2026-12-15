@@ -13,9 +13,9 @@
 # (etc/tcb-baseline.txt, pending approval) carry their new fingerprint here; every entry is in the top-level baseline.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/skel/Results\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
-axiom EtcdServer.leaseTimeToLive.wp_proof 1479458044714877262
-axiom EtcdServer.monitorClusterVersions.wp_proof 3839131335787369145
-axiom EtcdServer.monitorStorageVersion.wp_proof 10577669371085194687
+axiom EtcdServer.leaseTimeToLive.wp_proof 10460439955100778262
+axiom EtcdServer.monitorClusterVersions.wp_proof 13894161583118690427
+axiom EtcdServer.monitorStorageVersion.wp_proof 1163332640314824301
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom NewRaftLoggerZap.wp_proof 10133778281789924017
 axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
@@ -36,14 +36,14 @@ axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
 axiom context.WithValue.wp_proof 13744561784143388721
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 17295390404116809586
-axiom etcd_dist.RequestProgress_dist.wp_proof 1234206272279697019
-axiom etcd_dist.Watch_dist.wp_proof 14082367751952510789
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 1028841016063138225
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 5307293206438184131
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 15220579456165207012
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 15880975395946625421
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 12452631596679869271
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 6219765910441515890
+axiom etcd_dist.RequestProgress_dist.wp_proof 5087435828845176431
+axiom etcd_dist.Watch_dist.wp_proof 17916780122185243025
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 13406151325981470397
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 5065258048917175431
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 2256630137946280196
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 10302175257654586477
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 9617079233465681427
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
