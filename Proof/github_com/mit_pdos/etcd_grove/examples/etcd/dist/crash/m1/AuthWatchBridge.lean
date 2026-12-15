@@ -79,39 +79,21 @@ theorem watchUp_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     · ipureintro; exact hok
     itrivial
 
-/-- The additional token provenance needed by the current Watch entry.
-The client receives a token witness at the member's persistent auth names. -/
-def watchTokens (γa γ : auth.AuthNames) : IProp GF :=
-  iprop(□ ∀ t u, auth.tokIssued γa t u ={⊤}=∗ auth.tokIssued γ t u)
-
-instance watchTokens_persistent (γa γ : auth.AuthNames) :
-    Persistent (watchTokens (GF := GF) γa γ) := by unfold watchTokens; infer_instance
-
-theorem watchInfo_live (γa γ : auth.AuthNames) (T : IProp GF) [Persistent T]
-    (tok : Option GoString) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) :
-    watchTokens γa γ ∗ v3rpc.infoBoundT T (.on γa) tok info ⊢
-      |={⊤}=> v3rpc.infoBoundT T (.on γ) tok info := by
-  rw [infoBoundT_eq, infoBoundT_eq]
-  unfold v3rpc.hdrBoundT watchTokens auth.tokOk
-  iintro ⟨#Ht, (%he | (⟨%t, %he, #Hi⟩ | #HT))⟩
-  · imodintro; ileft; ipureintro; exact he
-  · imod Ht $$ %t %_ Hi with #Hi'
-    imodintro; iright; ileft; iexists t; iframe Hi'; ipureintro; exact he
-  · imodintro; iright; iright; iexact HT
-
-theorem watchAuthed_live (γa γ : auth.AuthNames) (k : KVNames) (tag tag' : GName)
+/-- Reindex the permission verdict in the stable history. Bind the checked
+principal directly to the committed log using the issuing generation's token. -/
+theorem watchAuthed_live (γa γ : auth.AuthNames) (k : KVNames) (cl : Option Cluster) (tag tag' : GName)
     (T : IProp GF) [Persistent T] (tok : Option GoString) (n : Nat) (key e : GoString) :
-    readBridge γa γ k ∗ watchTokens γa γ ∗ auth.modeTag tag (.on γa) ∗ auth.modeTag tag' (.on γ) ∗
-      v3rpc.watchAuthedT tag T tok n key e ⊢ |={⊤}=> v3rpc.watchAuthedT tag' T tok n key e := by
-  unfold readBridge v3rpc.watchAuthedT
-  iintro ⟨⟨-, #Hst, -⟩, #Ht, #Htag, #Hnew, %M, %info, #Htag', #Hcl, #Hb⟩
+    readBridge γa γ k ∗ R1Upd γa cl ∗ □ (T -∗ False) ∗
+      auth.modeTag tag (.on γa) ∗ auth.modeTag tag' (.on γ) ∗
+      v3rpc.watchAuthedT tag T tok n key e ⊢ |={⊤}=> v3rpc.watchAuthedB tag' (fun info => infoBindV cl tok info) n key e := by
+  unfold readBridge v3rpc.watchAuthedT v3rpc.watchAuthedB
+  iintro ⟨⟨-, #Hst, -⟩, #Ht, #HT, #Htag, #Hnew, %M, %info, #Htag', #Hcl, #Hb⟩
   ihave %hM := auth.modeTag_agree tag M (.on γa) $$ Htag' Htag
   subst M
   ihave ⟨%i, %st, #Hi, %hp⟩ := apply.watchClassFrom_on γa n info key e $$ Hcl
   imod Hst $$ %i %st Hi with #Hi'
   ihave #Hbi := Hb $$ %(rfl)
-  imod watchInfo_live γa γ T tok info $$ [Ht Hbi] with #Hb'
-  · iframe Ht Hbi
+  imod infoBindV_of_R1Upd T γa cl tok info ⊤ CoPset.subseteq_top $$ [$HT $Ht $Hbi] with #Hb'
   imodintro; iexists (.on γ : auth.AuthMode), info; iframe Hnew
   isplitr
   · iunfold apply.watchClassFrom; iunfold apply.classResFrom
@@ -125,21 +107,22 @@ stable auth mode. The actual server continues to use its own tag. -/
 def watchViewSrv (R : v3rpc.WSrv GF) (γ : auth.AuthNames) (tag : GName) : v3rpc.WSrv GF :=
   { R with E := { R.E with authMode := .on γ, authOff := by intro h; cases h }, tag := tag }
 
-theorem watchCtrl_live (γa γ : auth.AuthNames) (k : KVNames) (tag : GName)
+theorem watchCtrl_live (γa γ : auth.AuthNames) (k : KVNames) (cl : Option Cluster) (tag : GName)
     (r : v3rpc.WRun GF) (tok : Option GoString) (req : v3rpc.WatchReqM) (m : v3rpc.WatchRespM) :
-    readBridge γa γ k ∗ watchTokens γa γ ∗ auth.modeTag r.srv.tag (.on γa) ∗ auth.modeTag tag (.on γ) ∗
+    readBridge γa γ k ∗ R1Upd γa cl ∗ □ (srvTLSId r.srv.s -∗ False) ∗
+      auth.modeTag r.srv.tag (.on γa) ∗ auth.modeTag tag (.on γ) ∗
       v3rpc.ctrlWatcherT srvTLSId r tok req m ⊢ |={⊤}=>
-      v3rpc.ctrlWatcherT srvTLSId { r with srv := watchViewSrv r.srv γ tag } tok req m := by
-  unfold v3rpc.ctrlWatcherT
+      v3rpc.ctrlWatcherB (fun info => infoBindV cl tok info) { r with srv := watchViewSrv r.srv γ tag } req m := by
+  unfold v3rpc.ctrlWatcherT v3rpc.ctrlWatcherB
   cases req with
   | create c =>
     by_cases hc : m.canceled = true
     · simp only [hc, ↓reduceIte]; iintro -; imodintro; itrivial
     simp only [hc, Bool.false_eq_true, ↓reduceIte]
-    iintro ⟨#Hb, #Ht, #Htag, #Hnew, %i, %hrg, Hreg, Hid, Hpk, Hws, Hrev, #Hauth⟩
-    imod watchAuthed_live γa γ k r.srv.tag tag (srvTLSId r.srv.s) tok c.bound c.key c.rangeEnd
-        $$ [Hb Ht Htag Hnew Hauth] with #Hauth'
-    · iframe Hb Ht Htag Hnew Hauth
+    iintro ⟨#Hb, #Ht, #HT, #Htag, #Hnew, %i, %hrg, Hreg, Hid, Hpk, Hws, Hrev, #Hauth⟩
+    imod watchAuthed_live γa γ k cl r.srv.tag tag (srvTLSId r.srv.s) tok c.bound c.key c.rangeEnd
+        $$ [Hb Ht HT Htag Hnew Hauth] with Hauth'
+    · iframe Hb Ht HT Htag Hnew Hauth
     imodintro
     iexists i
     isplitr
@@ -151,8 +134,8 @@ theorem watchCtrl_live (γa γ : auth.AuthNames) (k : KVNames) (tag : GName)
 theorem watchDn_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) (md : GrpcMd) (γs : StreamNames)
     (j : Nat) (m : v3rpc.WatchRespM) :
-    readBridge γa (Γ.au mid) Γ.kv ∗ watchTokens γa (Γ.au mid) ∗
-      memberWV (srvTLSId R.s) Γ mid ∗ watchSrvAtVOn (memberView Γ γa) mid R W ∗
+    readBridge γa (Γ.au mid) Γ.kv ∗ R1Upd γa Γ.cl ∗
+      □ (srvTLSId R.s -∗ False) ∗ watchSrvAtVOn (memberView Γ γa) mid R W ∗
       v3rpc.watchDn γs R W (auth.mdTokenOf md) j m ⊢ |={⊤}=> etcdWatchDnVOn Γ mid md γs j m := by
   rw [v3rpc.watchDn_eq]
   unfold v3rpc.watchDnT watchSrvAtVOn memberView
@@ -161,8 +144,9 @@ theorem watchDn_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
   imod auth.modeTag_alloc (GF := GF) (.on (Γ.au mid)) with ⟨%tag, #Hnew⟩
   let R' := watchViewSrv r.srv (Γ.au mid) tag
   let r' := { r with srv := R' }
-  ihave HD : iprop(|={⊤}=> v3rpc.watchDnT srvTLSId r.γs R' r.W (auth.mdTokenOf md) j m) $$ [Haux Hout]
-  · iunfold v3rpc.watchDnT
+  ihave HD : iprop(|={⊤}=> v3rpc.watchDnB
+      (fun info => infoBindV Γ.cl (auth.mdTokenOf md) info) r.γs R' r.W j m) $$ [Haux Hout]
+  · iunfold v3rpc.watchDnB
     iexists r'
     isplitr
     · ipureintro; exact ⟨rfl, rfl, rfl⟩
@@ -173,26 +157,18 @@ theorem watchDn_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     icases Hout with (⟨%hsrc, Hctrl, Hafter⟩ | Hmv)
     · iunfold v3rpc.ctrlOkT at Hctrl
       icases Hctrl with ⟨%i, %req, Hup, %hans, Hc, Htok⟩
-      imod watchCtrl_live γa (Γ.au mid) Γ.kv tag r (auth.mdTokenOf md) req m $$ [Hc] with Hc
-      · iframe Hb Ht Hnew Hc; iExactEq Htag; rfl
+      imod watchCtrl_live γa (Γ.au mid) Γ.kv Γ.cl tag r (auth.mdTokenOf md) req m $$ [Hc] with Hc
+      · iframe Hb Ht Hm Hnew Hc; iExactEq Htag; rfl
       imodintro; ileft
       isplitr
       · ipureintro; exact hsrc
       isplitl [Hup Htok Hc]
-      · iunfold v3rpc.ctrlOkT; iexists i, req
+      · iunfold v3rpc.ctrlOkB; iexists i, req
         dsimp only [r', R']
         iframe Hup Htok Hc; ipureintro; exact hans
       iExactEq Hafter; rfl
     · imodintro; iright; iExactEq Hmv; rfl
   imod HD with HD
-  ihave #Hc := watchBindConv_memberWV Γ mid (srvTLSId R'.s) R'.tag (auth.mdTokenOf md) $$ [Hm Hnew]
-  · isplitl []
-    · iExactEq Hm; rfl
-    · iExactEq Hnew; rfl
-  imod (v3rpc.watchDnT_to_B srvTLSId r.γs R' r.W (auth.mdTokenOf md)
-    (fun info => infoBindV Γ.cl (auth.mdTokenOf md) info) j m) $$ [Hc HD] with HD
-  · iframe Hc HD
-  icases Hm with ⟨#HT, -⟩
   imodintro
   iunfold etcdWatchDnVOn
   iexists R', r.W, srvTLSId
@@ -204,7 +180,7 @@ theorem watchDn_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     · iExactEq Hnew; rfl
     iExactEq Hw; rfl
   isplitr
-  · imodintro; iExactEq HT; rfl
+  · imodintro; iExactEq Hm; rfl
   iexact HD
 
 /-- The server establishes the entry content for every response it sends. -/
@@ -224,8 +200,8 @@ theorem watchSendSpec_self (Γ : DistView) (mid : w64) :
 theorem watchRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) (hM : R.E.authMode = .on γa)
     (mh : val) (srv : GoInterface) (sics : List GoFunc) :
-    readBridge γa (Γ.au mid) Γ.kv ∗ floorLive (Γ.au mid) Γ.kv γa ∗ watchTokens γa (Γ.au mid) ∗
-      memberWV (srvTLSId R.s) Γ mid ∗ watchSrvAtVOn (memberView Γ γa) mid R W ∗
+    readBridge γa (Γ.au mid) Γ.kv ∗ floorLive (Γ.au mid) Γ.kv γa ∗ R1Upd γa Γ.cl ∗
+      □ (srvTLSId R.s -∗ False) ∗ watchSrvAtVOn (memberView Γ γa) mid R W ∗
       grpcStreamRunOk (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) mh srv sics
         (v3rpc.watchUp R) (fun md => v3rpc.watchSpec R W (auth.mdTokenOf md)) ⊢
       grpcStreamRunOk (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) mh srv sics
