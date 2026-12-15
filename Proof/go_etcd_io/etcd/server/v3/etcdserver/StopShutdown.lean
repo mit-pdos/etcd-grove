@@ -828,10 +828,11 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave Hck : dghostVar (GF := GF) B.γ.ph.ck (DFrac.own apply.claimFrac38) (srvClaimM C.γr G) $$ [Hck]
   · rw [← hγck]; iexact Hck
   ihave ⟨%f, %Hfb, HRs, -, -, -⟩ := srvRestRpMB_open B.E C.γr G rG $$ HRs
+  obtain ⟨secured, hRO, -⟩ := hRO
   rw [hRO]
-  iunfold srvRestOwnH at HRs
+  iunfold srvRestOwnAtH at HRs
   icases HRs with ⟨Hro, -⟩
-  iunfold srvRestOwn at Hro
+  iunfold srvRestOwnAt at Hro
   icases Hro with ⟨Hrc, Hrn', -, -⟩
   -- the image's buckets are the model's at `G` (inside the window: the replay changes only the
   -- members)
@@ -854,7 +855,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- (#90 pg64) the server's minimum lease TTL its KV names' (`isServerM_mt`)
   ihave %hmtB := isServerM_mt C.s B.γ C.ci B.TM B.E C.ρ C.γr (CIP := CIPc C.γr.raft.raft.cl) (HkS := HkS)
     (TMs := TMt C.γr.raft.raft.cl tag) (TMh := _) $$ HsrvI
-  icases stop_obs C.γr.raft.raft.cl B.γ B.E C.γr ai G d f st (mvcc.api.mvccW d.gx) D hcK hRB hci Hfb
+  icases stop_obs secured C.γr.raft.raft.cl B.γ B.E C.γr ai G d f st (mvcc.api.mvccW d.gx) D hcK hRB hci Hfb
     (srvClaimM C.γr G) hmtB qo (TMt C.γr.raft.raft.cl tag) (hOb _ tag) $$ [HY Hrc Hrn' Hsv Hck] with ⟨%hobs, #Hpo⟩
   · iframe HY Hrc Hrn' Hsv Hck
   ihave #Hmi : mergedImgM (GF := GF) B.E.authMode B.E.lg C.γr ai G x.log x.crev D $$ []
