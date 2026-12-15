@@ -332,7 +332,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
-    %k0, %γil, %ρw, %p, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, Hkeep⟩)
+    %k0, %γil, %ρw, %p, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, #Hroot, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
@@ -373,7 +373,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
     refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'⟩⟩
     rw [HE.2.2.2.2.1]
     exact hmem srv ρ.rd γrn.commit0 (by rw [hraft])
-  iframe Hil Hauth HtokReg Hoff
+  iframe Hil Hauth HtokReg Hroot Hoff
   have hraftR : ρ.rd.raft.raft = { c.γ with reg := r } := by rw [hraft]
   iframe Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
   isplitl [HQo]
