@@ -46,7 +46,7 @@ variable [sem : go.Semantics]
 
 /-- The trust boundary of `utilruntime.HandleCrashWithLogger` (until etcd-grove#94 N9b the axiom `utilruntime.HandleCrashWithLogger.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/apimachinery/pkg/util/runtime/HandleCrashWithLogger.lean`) and its proof file. -/
-axiom utilruntime.HandleCrashWithLogger.implOk : utilruntime.HandleCrashWithLogger.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
+axiom utilruntime.HandleCrashWithLogger.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.util.runtime.Assumptions] : utilruntime.HandleCrashWithLogger.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.util.runtime.HandleCrashWithLogger.impl
 
 end axioms
 

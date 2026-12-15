@@ -119,23 +119,23 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- The trust boundary of `NewRaftLoggerZap` (until etcd-grove#94 N3 the axiom `NewRaftLoggerZap.wp_proof`, over the table entry);
 see its spec's docstring (`Spec/go_etcd_io/etcd/server/v3/etcdserver/NewRaftLoggerZap.lean`). -/
-axiom NewRaftLoggerZap.implOk : NewRaftLoggerZap.implSpec (GF := GF) (hG := hG) NewRaftLoggerZap.impl
+axiom NewRaftLoggerZap.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions] : NewRaftLoggerZap.implSpec (GF := GF) (hG := hG) NewRaftLoggerZap.impl
 
 /-- The trust boundary of `EtcdServer.monitorClusterVersions` (until etcd-grove#94 N3 the axiom `EtcdServer.monitorClusterVersions.wp_proof`, over the table entry);
 see its spec's docstring (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__monitorClusterVersions.lean`). -/
-axiom EtcdServer.monitorClusterVersions.implOk [_root_.Perennial.context.Assumptions] : EtcdServer.monitorClusterVersions.implSpec (GF := GF) (hG := hG) EtcdServer.monitorClusterVersions.impl
+axiom EtcdServer.monitorClusterVersions.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [_root_.Perennial.context.Assumptions] : EtcdServer.monitorClusterVersions.implSpec (GF := GF) (hG := hG) EtcdServer.monitorClusterVersions.impl
 
 /-- The trust boundary of `EtcdServer.monitorStorageVersion` (until etcd-grove#94 N3 the axiom `EtcdServer.monitorStorageVersion.wp_proof`, over the table entry);
 see its spec's docstring (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__monitorStorageVersion.lean`). -/
-axiom EtcdServer.monitorStorageVersion.implOk [_root_.Perennial.context.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.os.Assumptions] : EtcdServer.monitorStorageVersion.implSpec (GF := GF) (hG := hG) EtcdServer.monitorStorageVersion.impl
+axiom EtcdServer.monitorStorageVersion.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [_root_.Perennial.context.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.os.Assumptions] : EtcdServer.monitorStorageVersion.implSpec (GF := GF) (hG := hG) EtcdServer.monitorStorageVersion.impl
 
 /-- The trust boundary of `EtcdServer.rangeStream` (until etcd-grove#94 N3 the axiom `EtcdServer.rangeStream.wp_proof`, over the table entry);
 see its spec's docstring (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__rangeStream.lean`). -/
-axiom EtcdServer.rangeStream.implOk [_root_.Perennial.context.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [_root_.Perennial.os.Assumptions] : EtcdServer.rangeStream.implSpec (GF := GF) (hG := hG) EtcdServer.rangeStream.impl
+axiom EtcdServer.rangeStream.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [_root_.Perennial.context.Assumptions] [_root_.Perennial.errors.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions] [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Assumptions] [_root_.Perennial.os.Assumptions] : EtcdServer.rangeStream.implSpec (GF := GF) (hG := hG) EtcdServer.rangeStream.impl
 
 /-- The trust boundary of `EtcdServer.leaseTimeToLive` (until etcd-grove#94 N3 the axiom `EtcdServer.leaseTimeToLive.wp_proof`, over the table entry);
 see its spec's docstring (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`). -/
-axiom EtcdServer.leaseTimeToLive.implOk : EtcdServer.leaseTimeToLive.implSpec (GF := GF) (hG := hG) EtcdServer.leaseTimeToLive.impl
+axiom EtcdServer.leaseTimeToLive.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions] : EtcdServer.leaseTimeToLive.implSpec (GF := GF) (hG := hG) EtcdServer.leaseTimeToLive.impl
 
 end axioms
 

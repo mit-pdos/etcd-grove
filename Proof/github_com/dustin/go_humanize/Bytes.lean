@@ -35,7 +35,7 @@ abbrev go_humanize.Bytes.implSpec (impl : val) : Prop :=
 /-- **Trust boundary**: `go_humanize.Bytes.spec` of the `opaque` body `github_com.dustin.go_humanize.Bytes.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `go_humanize.Bytes.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom go_humanize.Bytes.implOk : go_humanize.Bytes.implSpec (GF := GF) (hG := hG) _root_.Perennial.github_com.dustin.go_humanize.Bytes.impl
+axiom go_humanize.Bytes.implOk [_root_.Perennial.github_com.dustin.go_humanize.Assumptions] : go_humanize.Bytes.implSpec (GF := GF) (hG := hG) _root_.Perennial.github_com.dustin.go_humanize.Bytes.impl
 
 /-- **A model of `github_com.dustin.go_humanize.Bytes.impl`**: the body that returns the empty string has `go_humanize.Bytes.implSpec`, in every
 semantics instance, so interpreting the `opaque` as it turns `go_humanize.Bytes.implOk` into this theorem. -/

@@ -35,7 +35,7 @@ abbrev os.Getpagesize.implSpec (impl : val) : Prop :=
 (etcd-grove#94 N8, 2026-12-15) Stated of the `opaque` body `os.Getpagesize.impl` (`TrustedCode/`, goose
 `trusted`), to which the package's `Assumptions` pin the table entry; until then the axiom
 `os.Getpagesize.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom os.Getpagesize.implOk : os.Getpagesize.implSpec (GF := GF) (hG := hG) _root_.Perennial.os.Getpagesize.impl
+axiom os.Getpagesize.implOk [_root_.Perennial.os.Assumptions] : os.Getpagesize.implSpec (GF := GF) (hG := hG) _root_.Perennial.os.Getpagesize.impl
 
 /-- **A model of `os.Getpagesize.impl`**: the body that returns 4096 has `os.Getpagesize.implSpec`, in every
 semantics instance, so interpreting the `opaque` as it turns `os.Getpagesize.implOk` into this theorem. -/

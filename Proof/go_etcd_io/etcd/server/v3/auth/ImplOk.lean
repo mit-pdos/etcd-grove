@@ -41,7 +41,7 @@ abbrev auth.redactToken.implSpec (impl : val) : Prop :=
 
 /-- The trust boundary of `redactToken` (until etcd-grove#94 N7 the axiom `auth.redactToken.wp_proof`,
 over the table entry); see its spec's docstring (`Spec/go_etcd_io/etcd/server/v3/auth/redactToken.lean`). -/
-axiom auth.redactToken.implOk : auth.redactToken.implSpec (GF := GF) (hG := hG) redactToken.impl
+axiom auth.redactToken.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.auth.Assumptions] : auth.redactToken.implSpec (GF := GF) (hG := hG) redactToken.impl
 
 end redact
 
@@ -63,7 +63,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 /-- The trust boundary of `newTokenProviderJWT` (until etcd-grove#94 N7 the axiom
 `auth.newTokenProviderJWT.wp_proof`, over the table entry); see its spec's docstring
 (`Spec/go_etcd_io/etcd/server/v3/auth/newTokenProviderJWT.lean`). -/
-axiom auth.newTokenProviderJWT.implOk :
+axiom auth.newTokenProviderJWT.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.auth.Assumptions] :
     auth.newTokenProviderJWT.implSpec (GF := GF) (hG := hG) newTokenProviderJWT.impl
 
 end jwt
@@ -87,7 +87,7 @@ abbrev auth.authStore.AuthInfoFromTLS.implSpec (impl : val) : Prop :=
 /-- The trust boundary of `(*authStore).AuthInfoFromTLS` (until etcd-grove#94 N7 the axiom
 `auth.authStore.AuthInfoFromTLS.wp_proof`, over the table entry); see its spec's docstring
 (`Spec/go_etcd_io/etcd/server/v3/auth/authStore__AuthInfoFromTLS.lean`). -/
-axiom auth.authStore.AuthInfoFromTLS.implOk :
+axiom auth.authStore.AuthInfoFromTLS.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.auth.Assumptions] :
     auth.authStore.AuthInfoFromTLS.implSpec (GF := GF) (hG := hG) authStore.AuthInfoFromTLS.impl
 
 end tls

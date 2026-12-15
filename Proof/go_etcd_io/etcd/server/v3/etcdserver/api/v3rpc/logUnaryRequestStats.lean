@@ -41,7 +41,7 @@ abbrev v3rpc.logUnaryRequestStats.implSpec (impl : val) : Prop :=
 /-- **Trust boundary**: `v3rpc.logUnaryRequestStats.spec` of the `opaque` body `go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `v3rpc.logUnaryRequestStats.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom v3rpc.logUnaryRequestStats.implOk : v3rpc.logUnaryRequestStats.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl
+axiom v3rpc.logUnaryRequestStats.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] : v3rpc.logUnaryRequestStats.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl
 
 /-- **A model of `go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl`**: the body that returns has `v3rpc.logUnaryRequestStats.implSpec`, in every
 semantics instance, so interpreting the `opaque` as it turns `v3rpc.logUnaryRequestStats.implOk` into this theorem. -/

@@ -69,7 +69,7 @@ runs `checkClient`: under `f.lock`, for each of `c.Endpoints()` not yet checked,
 endpoint's `Status` with backoff until the client's context is done; for any other feature
 `runtime.HandleError` (it logs). (Until etcd-grove#94 N9b the post of `DefaultFeatureSupportChecker_init`,
 `checkerInit`, over the interface's table entry.) -/
-axiom defaultFeatureSupportChecker.CheckClient.implOk :
+axiom defaultFeatureSupportChecker.CheckClient.implOk [_root_.Perennial.k8s_io.apiserver.pkg.storage.feature.Assumptions] :
     defaultFeatureSupportChecker.CheckClient.implSpec (GF := GF) (hG := hG)
       k8s_io.apiserver.pkg.storage.feature.defaultFeatureSupportChecker.CheckClient.impl
 

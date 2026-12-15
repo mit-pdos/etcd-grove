@@ -36,7 +36,7 @@ abbrev bcrypt.CompareHashAndPassword.implSpec (impl : val) : Prop :=
 /-- **Trust boundary**: `bcrypt.CompareHashAndPassword.spec` of the `opaque` body `golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `bcrypt.CompareHashAndPassword.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom bcrypt.CompareHashAndPassword.implOk : bcrypt.CompareHashAndPassword.implSpec (GF := GF) (hG := hG) _root_.Perennial.golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl
+axiom bcrypt.CompareHashAndPassword.implOk [_root_.Perennial.golang_org.x.crypto.bcrypt.Assumptions] : bcrypt.CompareHashAndPassword.implSpec (GF := GF) (hG := hG) _root_.Perennial.golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl
 
 /-- **A model of `golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl`**: the body that returns a nil error, the slices untouched has `bcrypt.CompareHashAndPassword.implSpec`, in every
 semantics instance, so interpreting the `opaque` as it turns `bcrypt.CompareHashAndPassword.implOk` into this theorem. -/

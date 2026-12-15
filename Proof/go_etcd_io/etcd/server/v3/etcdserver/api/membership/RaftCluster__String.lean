@@ -36,7 +36,7 @@ abbrev membership.RaftCluster.String.implSpec (impl : val) : Prop :=
 /-- **Trust boundary**: `membership.RaftCluster.String.spec` of the `opaque` body `go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `membership.RaftCluster.String.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom membership.RaftCluster.String.implOk : membership.RaftCluster.String.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
+axiom membership.RaftCluster.String.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] : membership.RaftCluster.String.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl
 
 /-- **A model of `go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl`**: the body that returns the empty string has `membership.RaftCluster.String.implSpec`, in every
 semantics instance, so interpreting the `opaque` as it turns `membership.RaftCluster.String.implOk` into this theorem. -/

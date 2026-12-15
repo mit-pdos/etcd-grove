@@ -48,7 +48,7 @@ variable [sem : go.Semantics]
 
 /-- The trust boundary of `LabelSelectorAsSelector` (until etcd-grove#94 N9b the axiom `LabelSelectorAsSelector.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/apimachinery/pkg/apis/meta/v1/LabelSelectorAsSelector.lean`) and its proof file. -/
-axiom LabelSelectorAsSelector.implOk : LabelSelectorAsSelector.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.apis.«meta».v1.LabelSelectorAsSelector.impl
+axiom LabelSelectorAsSelector.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Assumptions] : LabelSelectorAsSelector.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.apis.«meta».v1.LabelSelectorAsSelector.impl
 
 end axioms
 

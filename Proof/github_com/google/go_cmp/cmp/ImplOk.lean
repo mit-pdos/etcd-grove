@@ -58,7 +58,7 @@ variable [sem : go.Semantics]
 /-- **Trust-boundary axiom** (until etcd-grove#94 N10 the axiom `cmp.Diff.wp_proof_eventRefs`, over the
 table entry): go-cmp's `cmp.Diff` with no options on two `[]eventReference` returns `""` iff they have the
 same nil-ness and equal elements; why that is true of Go is in the spec's file header, with its Go tests. -/
-axiom cmp.Diff.implOk_eventRefs :
+axiom cmp.Diff.implOk_eventRefs [_root_.Perennial.github_com.google.go_cmp.cmp.Assumptions] :
   cmp.Diff.implSpec_eventRefs (GF := GF) (hG := hG) _root_.Perennial.github_com.google.go_cmp.cmp.Diff.impl
 
 end axioms

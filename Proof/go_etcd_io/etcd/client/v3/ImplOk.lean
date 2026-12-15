@@ -46,7 +46,7 @@ abbrev Client.Close.implSpec (impl : val) : Prop :=
 
 /-- The trust boundary of `Client.Close` (until etcd-grove#94 N6 the axiom `Client.Close.wp_proof`, over the
 table entry); see its docstring (`Proof/go_etcd_io/etcd/client/v3/Client__Close.lean`). -/
-axiom Client.Close.implOk : Client.Close.implSpec (GF := GF) (hG := hG) go_etcd_io.etcd.client.v3.Client.Close.impl
+axiom Client.Close.implOk [_root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions] : Client.Close.implSpec (GF := GF) (hG := hG) go_etcd_io.etcd.client.v3.Client.Close.impl
 
 end close
 
@@ -68,7 +68,7 @@ abbrev streamKeyFromCtx.implSpec (impl : val) : Prop :=
 
 /-- The trust boundary of `streamKeyFromCtx` (until etcd-grove#94 N6 the axiom `streamKeyFromCtx.wp_proof`,
 over the table entry); see its spec's docstring (`Spec/go_etcd_io/etcd/client/v3/streamKeyFromCtx.lean`). -/
-axiom streamKeyFromCtx.implOk : streamKeyFromCtx.implSpec (GF := GF) (hG := hG) go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
+axiom streamKeyFromCtx.implOk [_root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions] : streamKeyFromCtx.implSpec (GF := GF) (hG := hG) go_etcd_io.etcd.client.v3.streamKeyFromCtx.impl
 
 end streamKey
 
@@ -132,7 +132,7 @@ abbrev WithRequireLeader.implSpec (impl : val) : Prop :=
 
 /-- The trust boundary of `WithRequireLeader` (until etcd-grove#94 N6 the axiom `WithRequireLeader.wp_proof`, over
 the table entry); see its docstring (`Proof/go_etcd_io/etcd/client/v3/WithRequireLeader.lean`). -/
-axiom WithRequireLeader.implOk [_root_.Perennial.context.Assumptions] : WithRequireLeader.implSpec (GF := GF) (hG := hG) go_etcd_io.etcd.client.v3.WithRequireLeader.impl
+axiom WithRequireLeader.implOk [_root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.context.Assumptions] : WithRequireLeader.implSpec (GF := GF) (hG := hG) go_etcd_io.etcd.client.v3.WithRequireLeader.impl
 
 /-- `withVersion.spec` of the body `impl` in place of the table entry (etcd-grove#94 N6). -/
 abbrev withVersion.implSpec (impl : val) : Prop :=
@@ -149,7 +149,7 @@ abbrev withVersion.implSpec (impl : val) : Prop :=
 
 /-- The trust boundary of `withVersion` (until etcd-grove#94 N6 the axiom `withVersion.wp_proof`, over the table
 entry); see its spec's docstring (`Spec/go_etcd_io/etcd/client/v3/withVersion.lean`). -/
-axiom withVersion.implOk [_root_.Perennial.context.Assumptions] : withVersion.implSpec (GF := GF) (hG := hG) go_etcd_io.etcd.client.v3.withVersion.impl
+axiom withVersion.implOk [_root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions] [_root_.Perennial.context.Assumptions] : withVersion.implSpec (GF := GF) (hG := hG) go_etcd_io.etcd.client.v3.withVersion.impl
 
 end ctxs
 

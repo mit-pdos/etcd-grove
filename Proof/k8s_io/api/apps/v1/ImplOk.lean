@@ -58,11 +58,11 @@ variable [package_sem : k8s_io.api.apps.v1.Assumptions]
 
 /-- The trust boundary of `Resource` (until etcd-grove#94 N9b the axiom `Resource.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/api/apps/v1/Resource.lean`) and its proof file. -/
-axiom Resource.implOk : Resource.implSpec (GF := GF) (hG := hG) k8s_io.api.apps.v1.Resource.impl
+axiom Resource.implOk [_root_.Perennial.k8s_io.api.apps.v1.Assumptions] : Resource.implSpec (GF := GF) (hG := hG) k8s_io.api.apps.v1.Resource.impl
 
 /-- The trust boundary of `DaemonSet.DeepCopyObject` (until etcd-grove#94 N9b the axiom `DaemonSet.DeepCopyObject.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/api/apps/v1/DaemonSet__DeepCopyObject.lean`) and its proof file. -/
-axiom DaemonSet.DeepCopyObject.implOk : DaemonSet.DeepCopyObject.implSpec (GF := GF) (hG := hG) k8s_io.api.apps.v1.DaemonSet.DeepCopyObject.impl
+axiom DaemonSet.DeepCopyObject.implOk [_root_.Perennial.k8s_io.api.apps.v1.Assumptions] : DaemonSet.DeepCopyObject.implSpec (GF := GF) (hG := hG) k8s_io.api.apps.v1.DaemonSet.DeepCopyObject.impl
 
 end axioms
 

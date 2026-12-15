@@ -70,7 +70,7 @@ variable [package_sem : k8s_io.component_base.metrics.Assumptions]
 and `(*exemplarHistogramVec).Observe` its post speaks of (until etcd-grove#94 N9a the axiom
 `kmetrics.HistogramVec.WithContext.wp_proof`, over the table entries); see its spec
 (`Spec/k8s_io/component_base/metrics/HistogramVec__WithContext.lean`). -/
-axiom kmetrics.HistogramVec.WithContext.implOk :
+axiom kmetrics.HistogramVec.WithContext.implOk [_root_.Perennial.k8s_io.component_base.metrics.Assumptions] :
   kmetrics.HistogramVec.WithContext.implSpec (GF := GF) (hG := hG) HistogramVec.WithContext.impl
     HistogramVecWithContext.WithLabelValues.impl exemplarHistogramVec.Observe.impl
 

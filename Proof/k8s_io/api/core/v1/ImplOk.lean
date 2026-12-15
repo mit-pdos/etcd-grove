@@ -67,15 +67,15 @@ variable [package_sem : k8s_io.api.core.v1.Assumptions]
 
 /-- The trust boundary of `Resource` (until etcd-grove#94 N9b the axiom `Resource.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/api/core/v1/Resource.lean`) and its proof file. -/
-axiom Resource.implOk : Resource.implSpec (GF := GF) (hG := hG) k8s_io.api.core.v1.Resource.impl
+axiom Resource.implOk [_root_.Perennial.k8s_io.api.core.v1.Assumptions] : Resource.implSpec (GF := GF) (hG := hG) k8s_io.api.core.v1.Resource.impl
 
 /-- The trust boundary of `Node.DeepCopyObject` (until etcd-grove#94 N9b the axiom `Node.DeepCopyObject.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/api/core/v1/Node__DeepCopyObject.lean`) and its proof file. -/
-axiom Node.DeepCopyObject.implOk : Node.DeepCopyObject.implSpec (GF := GF) (hG := hG) k8s_io.api.core.v1.Node.DeepCopyObject.impl
+axiom Node.DeepCopyObject.implOk [_root_.Perennial.k8s_io.api.core.v1.Assumptions] : Node.DeepCopyObject.implSpec (GF := GF) (hG := hG) k8s_io.api.core.v1.Node.DeepCopyObject.impl
 
 /-- The trust boundary of `Pod.DeepCopyObject` (until etcd-grove#94 N9b the axiom `Pod.DeepCopyObject.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/api/core/v1/Pod__DeepCopyObject.lean`) and its proof file. -/
-axiom Pod.DeepCopyObject.implOk : Pod.DeepCopyObject.implSpec (GF := GF) (hG := hG) k8s_io.api.core.v1.Pod.DeepCopyObject.impl
+axiom Pod.DeepCopyObject.implOk [_root_.Perennial.k8s_io.api.core.v1.Assumptions] : Pod.DeepCopyObject.implSpec (GF := GF) (hG := hG) k8s_io.api.core.v1.Pod.DeepCopyObject.impl
 
 end axioms
 

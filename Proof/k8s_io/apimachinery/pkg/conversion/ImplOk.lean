@@ -50,7 +50,7 @@ variable [reflect.Assumptions]
 
 /-- The trust boundary of `conversion.EnforcePtr` (until etcd-grove#94 N9b the axiom `conversion.EnforcePtr.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/apimachinery/pkg/conversion/EnforcePtr.lean`) and its proof file. -/
-axiom conversion.EnforcePtr.implOk : conversion.EnforcePtr.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
+axiom conversion.EnforcePtr.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.conversion.Assumptions] : conversion.EnforcePtr.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.conversion.EnforcePtr.impl
 
 end axioms
 

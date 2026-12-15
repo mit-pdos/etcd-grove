@@ -47,7 +47,7 @@ variable [package_sem : k8s_io.utils.trace.Assumptions]
 
 /-- The trust boundary of `(*Trace).LogIfLong` (until etcd-grove#94 N9a the axiom `trace.Trace.LogIfLong.wp_proof`, over
 the table entry); see its spec (`Spec/k8s_io/utils/trace/Trace__LogIfLong.lean`). -/
-axiom trace.Trace.LogIfLong.implOk :
+axiom trace.Trace.LogIfLong.implOk [_root_.Perennial.k8s_io.utils.trace.Assumptions] :
   trace.Trace.LogIfLong.implSpec (GF := GF) (hG := hG) k8s_io.utils.trace.Trace.LogIfLong.impl
 
 end axioms

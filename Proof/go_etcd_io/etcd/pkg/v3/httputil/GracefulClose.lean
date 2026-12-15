@@ -40,7 +40,7 @@ guarantee (`respReadAny`), whose reads return any bytes.
 (etcd-grove#94 N8, 2026-12-15) Stated of the `opaque` body `go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl` (`TrustedCode/`, goose
 `trusted`), to which the package's `Assumptions` pin the table entry; until then the axiom
 `httputil.GracefulClose.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom httputil.GracefulClose.implOk : httputil.GracefulClose.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl
+axiom httputil.GracefulClose.implOk [_root_.Perennial.go_etcd_io.etcd.pkg.v3.httputil.Assumptions] : httputil.GracefulClose.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl
 
 /-- **A model of `go_etcd_io.etcd.pkg.v3.httputil.GracefulClose.impl`**: the body that returns has `httputil.GracefulClose.implSpec`, in every
 semantics instance, so interpreting the `opaque` as it turns `httputil.GracefulClose.implOk` into this theorem. -/

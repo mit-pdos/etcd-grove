@@ -38,7 +38,7 @@ abbrev zap.Stack.implSpec (impl : val) : Prop :=
 /-- **Trust boundary**: `zap.Stack.spec` of the `opaque` body `go_uber_org.zap.Stack.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `zap.Stack.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom zap.Stack.implOk : zap.Stack.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_uber_org.zap.Stack.impl
+axiom zap.Stack.implOk [_root_.Perennial.go_uber_org.zap.Assumptions] : zap.Stack.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_uber_org.zap.Stack.impl
 
 /-- **A model of `go_uber_org.zap.Stack.impl`**: the body that returns the zero `Field` has `zap.Stack.implSpec`, in every
 semantics instance, so interpreting the `opaque` as it turns `zap.Stack.implOk` into this theorem. -/

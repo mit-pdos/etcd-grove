@@ -43,7 +43,7 @@ abbrev txn.WarnOfExpensiveRequest.implSpec (impl : val) : Prop :=
 /-- **Trust boundary**: `txn.WarnOfExpensiveRequest.spec` of the `opaque` body `go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `txn.WarnOfExpensiveRequest.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom txn.WarnOfExpensiveRequest.implOk : txn.WarnOfExpensiveRequest.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest.impl
+axiom txn.WarnOfExpensiveRequest.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions] : txn.WarnOfExpensiveRequest.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest.impl
 
 /-- **A model of `go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest.impl`**: the body that returns, `P` given back has `txn.WarnOfExpensiveRequest.implSpec`, in every
 semantics instance, so interpreting the `opaque` as it turns `txn.WarnOfExpensiveRequest.implOk` into this theorem. -/

@@ -40,11 +40,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantic
 
 /-- **Trust-boundary axiom, environment claim** (`Notify.lean`'s header; until etcd-grove#94 N10 the
 axiom `os.signal.Notify.wp_proofQuietSigs`, over the table entry): nobody sends SIGINT or SIGTERM. -/
-axiom Notify.implOkQuietSigs : NotifyQuiet.implSpec (GF := GF) Notify.impl quietSigs
+axiom Notify.implOkQuietSigs [_root_.Perennial.os.signal.Assumptions] : NotifyQuiet.implSpec (GF := GF) Notify.impl quietSigs
 
 /-- **Trust-boundary axiom, environment claim** (`Notify.lean`'s header; until etcd-grove#94 N10 the
 axiom `os.signal.Notify.wp_proofUsr1Sigs`, over the table entry): nobody sends SIGUSR1. -/
-axiom Notify.implOkUsr1Sigs : NotifyQuiet.implSpec (GF := GF) Notify.impl usr1Sigs
+axiom Notify.implOkUsr1Sigs [_root_.Perennial.os.signal.Assumptions] : NotifyQuiet.implSpec (GF := GF) Notify.impl usr1Sigs
 
 end axioms
 

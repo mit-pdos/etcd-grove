@@ -46,7 +46,7 @@ variable [sem : go.Semantics]
 
 /-- The trust boundary of `wait.Jitter` (until etcd-grove#94 N9b the axiom `wait.Jitter.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/apimachinery/pkg/util/wait/Jitter.lean`) and its proof file. -/
-axiom wait.Jitter.implOk : wait.Jitter.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.util.wait.Jitter.impl
+axiom wait.Jitter.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.util.wait.Assumptions] : wait.Jitter.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.util.wait.Jitter.impl
 
 end axioms
 

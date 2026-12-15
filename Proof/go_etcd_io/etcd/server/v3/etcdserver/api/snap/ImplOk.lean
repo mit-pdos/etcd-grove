@@ -50,7 +50,7 @@ abbrev snap.NewMessage.implSpec (impl : val) : Prop :=
 /-- The trust boundary of `snap.NewMessage` (until etcd-grove#94 N4 the axiom `snap.NewMessage.wp_proof`,
 over the table entry); see `NewMessage.lean`'s docstring and the spec's
 (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/NewMessage.lean`). -/
-axiom snap.NewMessage.implOk [_root_.Perennial.errors.Assumptions] :
+axiom snap.NewMessage.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] [_root_.Perennial.errors.Assumptions] :
   snap.NewMessage.implSpec (GF := GF) (hG := hG)
     _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage.impl
 
@@ -75,7 +75,7 @@ abbrev snap.Snapshotter.DBFilePath.implSpec (impl : val) : Prop :=
 /-- The trust boundary of `snap.Snapshotter.DBFilePath` (until etcd-grove#94 N4 the axiom
 `snap.Snapshotter.DBFilePath.wp_proof`, over the table entry); see `Snapshotter__DBFilePath.lean`'s
 docstring and the spec's. -/
-axiom snap.Snapshotter.DBFilePath.implOk :
+axiom snap.Snapshotter.DBFilePath.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] :
   snap.Snapshotter.DBFilePath.implSpec (GF := GF) (hG := hG)
     _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.DBFilePath.impl
 
@@ -105,7 +105,7 @@ abbrev snap.Snapshotter.ReleaseSnapDBs.implSpec (impl : val) : Prop :=
 /-- The trust boundary of `snap.Snapshotter.ReleaseSnapDBs` (until etcd-grove#94 N4 the axiom
 `snap.Snapshotter.ReleaseSnapDBs.wp_proof`, over the table entry); see the spec's docstring
 (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__ReleaseSnapDBs.lean`). -/
-axiom snap.Snapshotter.ReleaseSnapDBs.implOk :
+axiom snap.Snapshotter.ReleaseSnapDBs.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] :
   snap.Snapshotter.ReleaseSnapDBs.implSpec (GF := GF) (hG := hG)
     _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ReleaseSnapDBs.impl
 
@@ -126,7 +126,7 @@ abbrev snap.Snapshotter.SaveDBFrom.implSpec (impl : val) : Prop :=
 /-- The trust boundary of `snap.Snapshotter.SaveDBFrom` (until etcd-grove#94 N4 the axiom
 `snap.Snapshotter.SaveDBFrom.wp_proof`, over the table entry); see `Snapshotter__SaveDBFrom.lean`'s
 docstring and the spec's. -/
-axiom snap.Snapshotter.SaveDBFrom.implOk :
+axiom snap.Snapshotter.SaveDBFrom.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Assumptions] :
   snap.Snapshotter.SaveDBFrom.implSpec (GF := GF) (hG := hG)
     _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.SaveDBFrom.impl
 

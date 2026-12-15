@@ -56,7 +56,7 @@ The spec says nothing of the string and gives the resource back. False over a `c
 (etcd-grove#94 N8, 2026-12-15) Stated of the `opaque` body `go_etcd_io.raft.v3.raftpb.ConfState.String.impl` (`TrustedCode/`, goose
 `trusted`), to which the package's `Assumptions` pin the table entry; until then the axiom
 `raftpb.ConfState.String.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom raftpb.ConfState.String.implOk : raftpb.ConfState.String.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
+axiom raftpb.ConfState.String.implOk [_root_.Perennial.go_etcd_io.raft.v3.raftpb.Assumptions] : raftpb.ConfState.String.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
 
 /-- **A model of `go_etcd_io.raft.v3.raftpb.ConfState.String.impl`**: the body that returns the empty string, the message untouched has `raftpb.ConfState.String.implSpec`, in every
 semantics instance, so interpreting the `opaque` as it turns `raftpb.ConfState.String.implOk` into this theorem. -/

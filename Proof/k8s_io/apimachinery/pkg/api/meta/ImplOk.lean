@@ -70,12 +70,12 @@ variable [dpkg : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 
 /-- The trust boundary of `apimeta.GetItemsPtr` (until etcd-grove#94 N9b the axiom `apimeta.GetItemsPtr.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/apimachinery/pkg/api/meta/GetItemsPtr.lean`) and its proof file. -/
-axiom apimeta.GetItemsPtr.implOk : apimeta.GetItemsPtr.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.api.«meta».GetItemsPtr.impl
+axiom apimeta.GetItemsPtr.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.api.«meta».Assumptions] : apimeta.GetItemsPtr.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.api.«meta».GetItemsPtr.impl
 
 omit dpkg in
 /-- The trust boundary of `meta.SetList` (until etcd-grove#94 N9b the axiom `meta.SetList.wp_proof_objList`, over the table entry);
 see its spec (`Spec/k8s_io/apimachinery/pkg/api/meta/SetList.lean`) and its proof file. -/
-axiom meta.SetList.implOk_objList : meta.SetList.implSpec_objList (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.api.«meta».SetList.impl
+axiom meta.SetList.implOk_objList [_root_.Perennial.k8s_io.apimachinery.pkg.api.«meta».Assumptions] : meta.SetList.implSpec_objList (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.api.«meta».SetList.impl
 
 end axioms
 

@@ -82,7 +82,7 @@ variable [sem : go.Semantics]
 /-- The trust boundary of `NewServerMetrics` (until etcd-grove#94 N5 the axiom `grpc_prometheus.NewServerMetrics.wp_proof`, over the table entry);
 see its spec's docstring (`Spec/github_com/grpc_ecosystem/go_grpc_middleware/providers/prometheus/NewServerMetrics.lean`) and the
 former axiom's (`NewServerMetrics.lean`): it applies the options to a configuration and allocates the counters and histograms. -/
-axiom grpc_prometheus.NewServerMetrics.implOk :
+axiom grpc_prometheus.NewServerMetrics.implOk [_root_.Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.Assumptions] :
     grpc_prometheus.NewServerMetrics.implSpec (GF := GF) (hG := hG)
       github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.NewServerMetrics.impl
 
@@ -90,7 +90,7 @@ axiom grpc_prometheus.NewServerMetrics.implOk :
 `grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof`, over the table entry): it calls `gs.GetServiceInfo()`
 (which reads the server's registered services under its mutex, changing nothing) and initializes, for each method,
 the metrics' label values (counters at zero). -/
-axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk [_root_.Perennial.context.Assumptions]
+axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk [_root_.Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.Assumptions] [_root_.Perennial.context.Assumptions]
     [_root_.Perennial.google_golang_org.grpc.Assumptions] :
     grpc_prometheus.ServerMetrics.InitializeMetrics.implSpec (GF := GF) (hG := hG)
       github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.InitializeMetrics.impl
@@ -100,7 +100,7 @@ axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk [_root_.Perennial.c
 stream's start, calls `handler(srv, ss')` once, `ss'` the stream wrapped in a counting `monitoredServerStream` (its
 `RecvMsg`/`SendMsg` are the stream's, counted; its context the stream's), records the end and returns the handler's
 error unchanged. -/
-axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk [_root_.Perennial.context.Assumptions] :
+axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk [_root_.Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.Assumptions] [_root_.Perennial.context.Assumptions] :
     grpc_prometheus.ServerMetrics.StreamServerInterceptor.implSpec (GF := GF) (hG := hG)
       github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.StreamServerInterceptor.impl
 
@@ -110,7 +110,7 @@ axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.implOk [_root_.Peren
 `handler(ctx, req)` once with the same context and request, records its end and returns the handler's result
 unchanged, never refusing a call on its own (review `/shared/tmp/etcd-grove-d4/hserve/g1d/REVIEW.md`, Go test
 `examples/axiomcx/promutf8`). -/
-axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk :
+axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implOk [_root_.Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.Assumptions] :
     grpc_prometheus.ServerMetrics.UnaryServerInterceptor.implSpec (GF := GF) (hG := hG)
       github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.UnaryServerInterceptor.impl
 

@@ -44,7 +44,7 @@ abbrev proto.EqualStatus.implSpec (impl : val) : Prop :=
 (etcd-grove#94 N8, 2026-12-15) Stated of the `opaque` body `google_golang_org.protobuf.proto.Equal.impl` (`TrustedCode/`, goose
 `trusted`), to which the package's `Assumptions` pin the table entry; until then the axiom
 `proto.EqualStatus.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom proto.EqualStatus.implOk : proto.EqualStatus.implSpec (GF := GF) (hG := hG) _root_.Perennial.google_golang_org.protobuf.proto.Equal.impl
+axiom proto.EqualStatus.implOk [_root_.Perennial.google_golang_org.protobuf.proto.Assumptions] : proto.EqualStatus.implSpec (GF := GF) (hG := hG) _root_.Perennial.google_golang_org.protobuf.proto.Equal.impl
 
 /-- **A model of `google_golang_org.protobuf.proto.Equal.impl`**: the body that returns `false` has `proto.EqualStatus.implSpec`, in every
 semantics instance, so interpreting the `opaque` as it turns `proto.EqualStatus.implOk` into this theorem. -/

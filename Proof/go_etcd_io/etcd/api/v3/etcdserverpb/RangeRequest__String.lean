@@ -40,7 +40,7 @@ abbrev RangeRequest.String.implSpec (impl : val) : Prop :=
 /-- **Trust boundary**: `RangeRequest.String.spec` of the `opaque` body `go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `RangeRequest.String.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom RangeRequest.String.implOk : RangeRequest.String.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
+axiom RangeRequest.String.implOk [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions] : RangeRequest.String.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl
 
 /-- **A model of `go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl`**: the body that returns the empty string has `RangeRequest.String.implSpec`, in every
 semantics instance, so interpreting the `opaque` as it turns `RangeRequest.String.implOk` into this theorem. -/

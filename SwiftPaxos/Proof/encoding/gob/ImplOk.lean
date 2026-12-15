@@ -98,25 +98,25 @@ variable [github_com.imdea_software.swiftpaxos.examples.swiftnet.Assumptions]
 
 /-- **Trust-boundary axiom** of `NewEncoder` (until etcd-grove#94 N10 the axiom
 `encoding.gob.NewEncoder.wp_proof`, over the table entry): `NewEncoder.lean`'s header. -/
-axiom NewEncoder.implOk (π : Net.NetProtoGS) :
+axiom NewEncoder.implOk [_root_.Perennial.encoding.gob.Assumptions] (π : Net.NetProtoGS) :
   letI := encoding.gob.swiftLibsOf (GF := GF) π
   NewEncoder.implSpec (GF := GF) NewEncoder.impl
 
 /-- **Trust-boundary axiom** of `NewDecoder` (until etcd-grove#94 N10 the axiom
 `encoding.gob.NewDecoder.wp_proof`, over the table entry): `NewDecoder.lean`'s header. -/
-axiom NewDecoder.implOk (π : Net.NetProtoGS) :
+axiom NewDecoder.implOk [_root_.Perennial.encoding.gob.Assumptions] (π : Net.NetProtoGS) :
   letI := encoding.gob.swiftLibsOf (GF := GF) π
   NewDecoder.implSpec (GF := GF) NewDecoder.impl
 
 /-- **Trust-boundary axiom** of `(*Encoder).Encode` (until etcd-grove#94 N10 the axiom
 `encoding.gob.Encoder.EncodeW.wp_proof`, over the table entry): `Encoder__EncodeW.lean`'s header. -/
-axiom Encoder.EncodeW.implOk (π : Net.NetProtoGS) :
+axiom Encoder.EncodeW.implOk [_root_.Perennial.encoding.gob.Assumptions] (π : Net.NetProtoGS) :
   letI := encoding.gob.swiftLibsOf (GF := GF) π
   Encoder.EncodeW.implSpec (GF := GF) Encoder.Encode.impl
 
 /-- **Trust-boundary axiom** of `(*Decoder).Decode` (until etcd-grove#94 N10 the axiom
 `encoding.gob.Decoder.Decode.wp_proof`, over the table entry): `Decoder__Decode.lean`'s header. -/
-axiom Decoder.Decode.implOk (π : Net.NetProtoGS) :
+axiom Decoder.Decode.implOk [_root_.Perennial.encoding.gob.Assumptions] (π : Net.NetProtoGS) :
   letI := encoding.gob.swiftLibsOf (GF := GF) π
   Decoder.Decode.implSpec (GF := GF) Decoder.Decode.impl
 

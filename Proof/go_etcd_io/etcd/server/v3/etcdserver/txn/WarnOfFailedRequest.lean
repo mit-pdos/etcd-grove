@@ -43,7 +43,7 @@ abbrev txn.WarnOfFailedRequest.implSpec (impl : val) : Prop :=
 /-- **Trust boundary**: `txn.WarnOfFailedRequest.spec` of the `opaque` body `go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `txn.WarnOfFailedRequest.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom txn.WarnOfFailedRequest.implOk : txn.WarnOfFailedRequest.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest.impl
+axiom txn.WarnOfFailedRequest.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions] : txn.WarnOfFailedRequest.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest.impl
 
 /-- **A model of `go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest.impl`**: the body that returns, `P` given back has `txn.WarnOfFailedRequest.implSpec`, in every
 semantics instance, so interpreting the `opaque` as it turns `txn.WarnOfFailedRequest.implOk` into this theorem. -/

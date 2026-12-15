@@ -53,7 +53,7 @@ Retirement: translate `net` (`SplitHostPort`, `ParseIP`, `IP.To4`, `IP.String`) 
 (etcd-grove#94 N8, 2026-12-15) Stated of the `opaque` body `go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl` (`TrustedCode/`, goose
 `trusted`), to which the package's `Assumptions` pin the table entry; until then the axiom
 `netutil.normalizeHost.wp_proof` over the entry itself, which an instance could bind to another body. -/
-axiom netutil.normalizeHost.implOk : netutil.normalizeHost.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl
+axiom netutil.normalizeHost.implOk [_root_.Perennial.go_etcd_io.etcd.pkg.v3.netutil.Assumptions] : netutil.normalizeHost.implSpec (GF := GF) (hG := hG) _root_.Perennial.go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl
 
 /-- **A model of `go_etcd_io.etcd.pkg.v3.netutil.normalizeHost.impl`**: the body that returns its argument has `netutil.normalizeHost.implSpec`, in every
 semantics instance, so interpreting the `opaque` as it turns `netutil.normalizeHost.implOk` into this theorem. -/
