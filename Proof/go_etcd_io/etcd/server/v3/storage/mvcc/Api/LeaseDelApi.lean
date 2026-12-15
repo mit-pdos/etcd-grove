@@ -341,22 +341,85 @@ itself is ready to end when the batch token is supplied. -/
     tokBack s ((γ : StoreNames).withPhys p) ∗ certFree ((γ : StoreNames).withPhys p) ∗
     wrWrap (GoInterface.ok tw) ((γ : StoreNames).withPhys p) s mw σ.log)
 
+/-- The client part is either supplied by the lessor, or already held
+with the image in the backend's batch lock. -/
+def leaseImage (held : Bool) (γ : backend.BNames) (Pr : backend.Data → IProp GF) :=
+  if held then leaseHeld γ Pr else Pr
+
+def leasePart (held : Bool) (γ : backend.BNames) (r : backend.Data) : IProp GF :=
+  if held then iprop(True) else backend.rbPart γ (· = leaseName) r
+
+private theorem leaseDelete_open (held : Bool)
+    (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    (d : KBReal) (t : Loc) (P : IProp GF) (Pr : backend.Data → IProp GF)
+    (hP : bridgeParams d.P) (hlp : leaseParams d.P)
+    (l : Puts) (b : GoInterface) (key : GoSlice) (k : GoString) (dq : DFrac)
+    (r : backend.Data) (Φ : val → IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+    backend.isBackend d.γB d.P (lateW d.gx) P d.be (leaseImage held d.γB Pr) ∗
+    backend.bF go!"batchTx" d.be ↦□ t ∗
+    bkLocked d.γB d.P d.be l (leaseImage held d.γB Pr) ∗
+    globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ b ∗ key ↦*{dq} k ∗
+    leasePart held d.γB r ∗
+    ▷ ((∃ v, Pr v ∗ (Pr (rbDel v leaseName k) -∗ leaseUnlock d t P l)) -∗ key ↦*{dq} k -∗
+      leasePart held d.γB (rbDel r leaseName k) -∗ Φ #()) ⊢
+    WP (App (App (Val #(methods (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"UnsafeDelete" #t))
+      (Val #b)) (Val #key)) {{ Φ }} := by
+  cases held <;> simp only [leaseImage, leasePart, Bool.false_eq_true, ↓reduceIte]
+  · iintro ⟨#Hpkg, #Hsch, #Hbe, #Ht, Hlocked, #HL, Hkey, Hrb, HΦ⟩
+    ihave #Hdel := bt_leaseDelOpen hDel hUL hID hName hSafe hP d.γB (lateW d.gx) P d.be t Pr
+      $$ [$Hpkg $Hsch $Hbe $Ht]
+    iapply Hdel $$ %l %b %key %k %dq %r %Φ [$HL $Hlocked $Hkey $Hrb]
+    · ipureintro; exact hlp
+    inext
+    iintro ⟨⟨%v, %U, -, Hpr, Hback, #Hul⟩, Hkey, Hrb, -⟩
+    iapply HΦ $$ [Hpr Hback] Hkey Hrb
+    iexists v
+    iframe Hpr
+    iintro Hpr
+    iunfold leaseUnlock
+    iexists U
+    iframe Hul
+    iapply Hback
+    imodintro; iexact Hpr
+  · iintro ⟨#Hpkg, #Hsch, #Hbe, #Ht, Hlocked, #HL, Hkey, -, HΦ⟩
+    ihave #Hdel := bt_leaseDelHeld hDel hUL hID hName hSafe hP hlp d.γB (lateW d.gx) P d.be t Pr
+      $$ [$Hpkg $Hsch $Hbe $Ht]
+    iapply Hdel $$ %l %b %key %k %dq %Φ [$HL $Hlocked $Hkey]
+    inext
+    iintro ⟨⟨%v, %U, Hpr, Hback, #Hul⟩, Hkey⟩
+    iapply HΦ $$ [Hpr Hback] Hkey []
+    · iexists v
+      iframe Hpr
+      iintro Hpr
+      iunfold leaseUnlock
+      iexists U
+      iframe Hul
+      iapply Hback $$ Hpr
+    itrivial
+
 /-- The physical lease deletion and its one-shot End. Only the caller's
 commit result can spend the old image. The updated image returns to the
 batch along with its invariant. No unrestricted lease update is required. -/
-abbrev leaseSession_delete.law : Prop :=
+abbrev leaseSession_delete.lawAt (held : Bool) : Prop :=
   ∀ (γ : MvccName) (tw : GoInterfaceOk) (trace : Loc) (σ : MvccState) (pend : List Change)
     (q : Qp) (d : KBReal) (t : Loc) (P : IProp GF) (Pr : backend.Data → IProp GF)
     (b : GoInterface) (key : GoSlice) (k : GoString) (dq : DFrac) (r : backend.Data) (Φ : val → IProp GF)
     (hP : bridgeParams d.P) (hlp : leaseParams d.P),
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-    backend.isBackend d.γB d.P (lateW d.gx) P d.be Pr ∗ backend.bF go!"batchTx" d.be ↦□ t ∗
-    leaseSession γ tw trace σ pend d t P Pr ∗ mvccBackend γ q (etcdStorage d) P ∗
+    backend.isBackend d.γB d.P (lateW d.gx) P d.be (leaseImage held d.γB Pr) ∗ backend.bF go!"batchTx" d.be ↦□ t ∗
+    leaseSession γ tw trace σ pend d t P (leaseImage held d.γB Pr) ∗ mvccBackend γ q (etcdStorage d) P ∗
     globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ b ∗ key ↦*{dq} k ∗
-    backend.rbPart d.γB (· = leaseName) r ∗
+    leasePart held d.γB r ∗
     ▷ (mvccBackend γ q (etcdStorage d) P -∗ key ↦*{dq} k -∗
-      backend.rbPart d.γB (· = leaseName) (rbDel r leaseName k) -∗
+      leasePart held d.γB (rbDel r leaseName k) -∗
       (∀ (Q Z : IProp GF) (Ψ : val → IProp GF),
         pkgInit ∗ mvccBackend γ q (etcdStorage d) P ∗
           (Q -∗ ∀ v, Pr v ={⊤}=∗ P ∗ Z ∗ Pr (rbDel v leaseName k)) ∗
@@ -370,7 +433,7 @@ abbrev leaseSession_delete.law : Prop :=
       go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"UnsafeDelete" #t))
       (Val #b)) (Val #key)) {{ Φ }}
 
-theorem leaseSession_delete.law_holds
+theorem leaseSession_delete.lawAt_holds (held : Bool)
     (hEndM : ∀ D, mvcc.metricsTxnWrite.End.specDue (GF := GF) (hG := hG) D)
     (hEndW : ∀ D, mvcc.watchableStoreTxnWrite.End.specDue (GF := GF) (hG := hG) D)
     (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
@@ -378,17 +441,15 @@ theorem leaseSession_delete.law_holds
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
-    leaseSession_delete.law (GF := GF) := by
+    leaseSession_delete.lawAt (GF := GF) held := by
   intro γ tw trace σ pend q d t P Pr b key k dq r Φ hP hlp
   iintro ⟨#Hpkg, #Hsch, #Hbe, #Ht, Hses, HB, #HL, Hkey, Hrb, HΦ⟩
   iunfold leaseSession at Hses
   icases Hses with ⟨%mw, %s, %p, %puts, %deletes, %putSize, Hlocked, Hrest⟩
-  ihave #Hdel := bt_leaseDelOpen hDel hUL hID hName hSafe hP d.γB (lateW d.gx) P d.be t Pr
-    $$ [$Hpkg $Hsch $Hbe $Ht]
-  iapply Hdel $$ %(pendPuts σ.log pend) %b %key %k %dq %r %Φ [$HL $Hlocked $Hkey $Hrb]
-  · ipureintro; exact hlp
+  iapply leaseDelete_open held hDel hUL hID hName hSafe d t P Pr hP hlp (pendPuts σ.log pend)
+    b key k dq r Φ $$ [$Hpkg $Hsch $Hbe $Ht $Hlocked $HL $Hkey $Hrb HΦ Hrest HB]
   inext
-  iintro ⟨⟨%v, %U, -, Hpr, Hback, #Hul⟩, Hkey, Hrb, -⟩
+  iintro ⟨%v, Hpr, Hback⟩ Hkey Hrb
   iapply HΦ $$ HB Hkey Hrb
   iintro %Q %Z %Ψ ⟨#Hmv, HB, Hclose, Hau⟩ HΨ
   let D := some (leaseUnlock (GF := GF) d t P (pendPuts σ.log pend))
@@ -399,11 +460,20 @@ theorem leaseSession_delete.law_holds
   imodintro
   simp only [D, lockPaid]
   iframe HP HZ
-  iunfold leaseUnlock
-  iexists U
-  iframe Hul
-  iapply Hback
-  imodintro; iexact Hpr
+  iapply Hback $$ Hpr
+
+abbrev leaseSession_delete.law : Prop := leaseSession_delete.lawAt (GF := GF) false
+
+theorem leaseSession_delete.law_holds
+    (hEndM : ∀ D, mvcc.metricsTxnWrite.End.specDue (GF := GF) (hG := hG) D)
+    (hEndW : ∀ D, mvcc.watchableStoreTxnWrite.End.specDue (GF := GF) (hG := hG) D)
+    (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
+    leaseSession_delete.law (GF := GF) :=
+  leaseSession_delete.lawAt_holds false hEndM hEndW hDel hUL hID hName hSafe
 
 end physical
 

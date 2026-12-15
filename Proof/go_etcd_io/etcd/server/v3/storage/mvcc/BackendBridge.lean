@@ -202,6 +202,75 @@ theorem rbUpd_true (r : GMap GoString BktData) (k : GoString) :
   iintro %v0 %_ -
   imodintro; itrivial
 
+/-- The batch lock keeps the client's lease part with the tracked image.
+Outside the lease bucket the physical image is explicit. At the lease
+bucket agreement with the batch lock determines the precise contents. -/
+def leaseHeld (γ : BNames) (Pr : Data → IProp GF) (v : Data) : IProp GF :=
+  iprop(∃ r : Data, Pr r ∗ rbPart γ (· = leaseName) r ∗
+    ⌜∀ n, n ≠ leaseName → r.lookup n = v.lookup n⌝)
+
+theorem leaseHeld_intro (γ : BNames) (Pr : Data → IProp GF) (v : Data) :
+    Pr v ∗ rbPart γ (· = leaseName) v ⊢ leaseHeld γ Pr v := by
+  iintro ⟨Hpr, Hrb⟩
+  iunfold leaseHeld
+  iexists v
+  iframe Hpr Hrb
+  ipureintro; exact fun _ _ => rfl
+
+/-- This update changes only the explicit index. The lease part stays
+at its actual physical value, which must agree with the lock at unlock. -/
+theorem leaseHeld_rbUpdAll (γ : BNames) (Pr : Data → IProp GF) :
+    ⊢ rbUpdAll (leaseHeld γ Pr) := by
+  iunfold rbUpdAll
+  iintro !> %r %k
+  iunfold rbUpd
+  iintro %v %_ H
+  iunfold leaseHeld at H
+  icases H with ⟨%r₀, Hpr, Hrb, %h⟩
+  imodintro
+  iunfold leaseHeld
+  iexists r₀
+  iframe Hpr Hrb
+  ipureintro
+  intro n hn
+  unfold rbDel
+  rw [GMap.lookup_insert_ne _ _ (Ne.symm hn)]
+  exact h n hn
+
+/-- Observing the lock's tracked buckets recovers the exact predicate
+and the client's lease part. -/
+theorem leaseHeld_rbOwn (γ : BNames) (Pr : Data → IProp GF) (v : Data) :
+    leaseHeld γ Pr v ∗ rbOwn γ v ⊢ Pr v ∗ rbPart γ (· = leaseName) v ∗ rbOwn γ v := by
+  iintro ⟨H, Hv⟩
+  iunfold leaseHeld at H
+  icases H with ⟨%r, Hpr, Hrb, %h⟩
+  iunfold rbOwn at Hv
+  icases rbPart_agree γ (· = leaseName) (fun _ => True) r v $$ [$Hrb $Hv] with ⟨Hrb, Hv, %ha⟩
+  have he : r = v := GMap.ext fun n => by
+    by_cases hn : n = leaseName
+    · exact ha n hn trivial
+    exact h n hn
+  subst he
+  iframe Hpr Hrb
+  iunfold rbOwn; iexact Hv
+
+/-- Borrow the lease part from the held physical batch. The state of
+the batch, including any pending writes to Key, is unchanged. -/
+theorem leaseHeld_batchLocked (γ : BNames) (P : BParams) (b : Loc) (st : BSess)
+    (Pr : Data → IProp GF) :
+    leaseHeld γ Pr (rbData P st.S) ∗ batchLocked γ P b st ⊢
+      Pr (rbData P st.S) ∗ rbPart γ (· = leaseName) (rbData P st.S) ∗ batchLocked γ P b st := by
+  iintro ⟨H, Hl⟩
+  iunfold leaseHeld at H
+  icases H with ⟨%r, Hpr, Hrb, %h⟩
+  icases batchLocked_rbPart γ P b st (· = leaseName) r $$ [$Hl $Hrb] with ⟨Hl, Hrb, %ha⟩
+  have he : r = rbData P st.S := GMap.ext fun n => by
+    by_cases hn : n = leaseName
+    · exact (ha n hn).symm
+    exact h n hn
+  subst he
+  iframe Hpr Hrb Hl
+
 /-- `NewStore`'s session after `n` bucket creations: no delete pending, `n` more operations
 than at the free lock (at most two), nothing the readers see changed, out of the hook's window,
 a write-back's budget. -/
@@ -2170,19 +2239,20 @@ theorem bt_leaseDelOpen (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF :=
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     {P : BParams} (hP : bridgeParams P) (γ : BNames) (W Pk : IProp GF) (b t : Loc)
-    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) :
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True))
+    (Pi : Data → IProp GF := Pr) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ⊢
       □ (∀ (l : Puts) (bk : GoInterface) (key : GoSlice) (k : GoString) (dq : DFrac)
           (r : GMap GoString BktData),
-        {{ globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ bk ∗ bkLocked γ P b l Pr ∗
+        {{ globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ bk ∗ bkLocked γ P b l Pi ∗
             key ↦*{dq} k ∗ iprop(rbPart γ (· = leaseName) r ∗ ⌜leaseParams P⌝) }}
           (App (App (Val #(methods (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"UnsafeDelete" #t))
             (Val #bk)) (Val #key))
         {{ RET #(); (∃ (v : GMap GoString BktData) (U : IProp GF),
-            ⌜v.lookup leaseName = r.lookup leaseName⌝ ∗ Pr v ∗
+            ⌜v.lookup leaseName = r.lookup leaseName⌝ ∗ Pi v ∗
             ((|={⊤}=> Pr (rbDel v leaseName k)) -∗ U) ∗
             unlockAt ⟨go.GoType.PointerType
               go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #t⟩ (bkView γ) W Pk U l) ∗
@@ -2250,6 +2320,64 @@ theorem bt_leaseDelOpen (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF :=
     iapply bt_unlockD hUL hP γ W Pk b t l Pr $$ [$Hpkg $Hb $Ht]
   iframe Hkey Hrb
   ipureintro; exact ⟨hhas, hrb, hhk⟩
+
+/-- When the lease part lives under the lock, the lessor supplies no
+additional client share. Its single share is borrowed here and given
+back with the updated image before the backend's Unlock. -/
+theorem bt_leaseDelHeld (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
+    (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
+    {P : BParams} (hP : bridgeParams P) (hlp : leaseParams P) (γ : BNames) (W Pk : IProp GF) (b t : Loc)
+    (Pr : Data → IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      isBackend γ P W Pk b (leaseHeld γ Pr) ∗ bF go!"batchTx" b ↦□ t ⊢
+      □ (∀ (l : Puts) (bk : GoInterface) (key : GoSlice) (k : GoString) (dq : DFrac),
+        {{ globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ bk ∗
+            bkLocked γ P b l (leaseHeld γ Pr) ∗ key ↦*{dq} k }}
+          (App (App (Val #(methods (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"UnsafeDelete" #t))
+            (Val #bk)) (Val #key))
+        {{ RET #(); (∃ (v : Data) (U : IProp GF), Pr v ∗
+            (Pr (rbDel v leaseName k) -∗ U) ∗
+            unlockAt ⟨go.GoType.PointerType
+              go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #t⟩ (bkView γ) W Pk U l) ∗
+            key ↦*{dq} k }}) := by
+  iintro H
+  ihave #Hdel := bt_leaseDelOpen hDel hUL hID hName hSafe hP γ W Pk b t (leaseHeld γ Pr) Pr $$ H
+  iintro !> %l %bk %key %k %dq %Φ !> ⟨#HL, Hl, Hkey⟩ HΦ
+  iunfold bkLocked at Hl
+  icases Hl with ⟨%st, Hl⟩
+  iunfold bkLockedAt at Hl
+  icases Hl with ⟨Hl, Hwb, %Hs, Hpr⟩
+  icases leaseHeld_batchLocked γ P b st Pr $$ [$Hpr $Hl] with ⟨Hpr, Hrb, Hl⟩
+  iapply Hdel $$ %l %bk %key %k %dq %(rbData P st.S) %Φ [$HL $Hkey $Hrb Hl Hpr Hwb]
+  · isplitl
+    · iunfold bkLocked
+      iexists st
+      iunfold bkLockedAt
+      iframe Hl Hpr Hwb
+      ipureintro; exact Hs
+    ipureintro; exact hlp
+  inext
+  iintro ⟨⟨%v, %U, %hv, Hpr, Hback, #Hul⟩, Hkey, Hrb, -⟩
+  iapply HΦ
+  isplitr [Hkey]
+  rotate_left
+  · iexact Hkey
+  iexists v, U
+  iframe Hpr Hul
+  iintro Hpr
+  iapply Hback
+  imodintro
+  iapply leaseHeld_intro γ Pr _
+  iframe Hpr
+  iapply (rbPart_congr γ (· = leaseName) _ _ ?_).1 $$ Hrb
+  rintro n rfl
+  unfold rbDel
+  rw [GMap.lookup_insert, GMap.lookup_insert, hv]
 
 /-- **The lessor's delete from `Lease` under the batch lock** (leases T3, 2026-10-25), as mvcc's
 contract states it (`batchTxSpecG`'s last clause), with the client part of the `Lease` bucket
