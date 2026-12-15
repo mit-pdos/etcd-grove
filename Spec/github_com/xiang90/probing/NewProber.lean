@@ -42,12 +42,15 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`probing.NewProber(rt)`**: a prober (`probing.proberOk`). -/
+/-- **`probing.NewProber(rt)`**: a prober (`probing.proberOk`), a `*prober` (`prober.go:31-39` at
+probing `a49e3df8f510`: `p := &prober{...}; ...; return p`; the dynamic type pinned since
+etcd-grove#94 dyn, 2026-12-15, so that `proberOk`'s `RemoveAll`/`Remove` are that type's methods). -/
 abbrev probing.NewProber.spec : Prop :=
   ∀ (rt : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.xiang90.probing }}
     (App (Val (@! _root_.Perennial.github_com.xiang90.probing.NewProber)) (Val #rt))
-  {{ (p : GoInterface), RET #p; probing.proberOk p }}
+  {{ (l : Loc), RET #(interface.mkOk (go.GoType.PointerType _root_.Perennial.github_com.xiang90.probing.prober.ty) #l);
+      probing.proberOk (interface.mkOk (go.GoType.PointerType _root_.Perennial.github_com.xiang90.probing.prober.ty) #l) }}
 
 end spec
 

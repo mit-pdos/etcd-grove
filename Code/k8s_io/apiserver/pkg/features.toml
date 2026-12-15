@@ -11,6 +11,13 @@ imports = ["!*", "k8s.io/apiserver/pkg/util/feature"]
 # translate the definitions of all type declarations goose supports
 translate_types = true
 
+# (etcd-grove#94 dyn, 2026-12-15) its `init` (`kube_features.go`: `AddVersioned` of the package's features
+# into `DefaultMutableFeatureGate`, under `runtime.Must`) trusted, its model an `opaque` body independent of
+# the semantics instance (TrustedCode/k8s_io/apiserver/pkg/features.lean), so that goose's `Assumptions`
+# pin the function table to it (`init.«0»_unfold`) and the trust-boundary axiom is about that body
+# (`init_0_implOk`, Proof/k8s_io/apiserver/pkg/features/Init.lean), not about the table entry `@! init.«0»`.
+trusted = ["init.0"]
+
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22
 # their initializers were untranslated, `opaqueInitsOk`). goose refuses a reference to one from
