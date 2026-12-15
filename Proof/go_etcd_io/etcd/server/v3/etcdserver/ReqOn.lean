@@ -876,9 +876,46 @@ def reqPropOkM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.He
       (∃ Qr : List EntryModel → IProp GF, reqPropOk γk rq Qr ∗ ⌜Qh = fun _ => Qr⌝) ∗
       ⌜attrIdOk γ.raft.cfg rq⌝)
   | true => iprop(primaryStamp γ.raft.cl rq ∗
-      (∃ G : apply.HeaderModel → IProp GF, grantConv Gb G ∗
-        ∀ hm : apply.HeaderModel, reqPropOkOn γ γk G rq hm (Qh hm)) ∗
+      (∀ hm : apply.HeaderModel, reqPropOkOn γ γk Gb rq hm (Qh hm)) ∗
       ⌜attrIdOk γ.raft.cfg rq⌝)
+
+/-- **A proposal's permission with its binding's conversion** (#92 7730059901): `reqPropOkM` at a binding `G`
+the caller's `Gb` converts to (`grantConv`), applied at the proposal (`kv_prop_au_M`, at `⊤`, before the
+commit), so that an auth-on bridge may bind the header as its view says. `G := Gb` (`reqPropOkMC_intro`) is
+`reqPropOkM`'s own. Off, the binding is not read. -/
+def reqPropOkMC (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
+    (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF) : IProp GF :=
+  iprop(∃ G : apply.HeaderModel → IProp GF, grantConv Gb G ∗ reqPropOkM on γ γk G rq Qh)
+
+/-- A permission is one with the identity conversion. -/
+theorem reqPropOkMC_intro (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
+    (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF) :
+    reqPropOkM (GF := GF) on γ γk Gb rq Qh ⊢ reqPropOkMC on γ γk Gb rq Qh := by
+  unfold reqPropOkMC
+  iintro H
+  iexists Gb
+  iframe H
+  iapply grantConv_refl
+
+/-- A permission at `G` with a conversion from `Gb` to `G`. -/
+theorem reqPropOkMC_of_conv (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb G : apply.HeaderModel → IProp GF)
+    (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF) :
+    grantConv (GF := GF) Gb G ∗ reqPropOkM on γ γk G rq Qh ⊢ reqPropOkMC on γ γk Gb rq Qh := by
+  unfold reqPropOkMC
+  iintro ⟨#Hc, H⟩
+  iexists G
+  iframe Hc H
+
+/-- Conversions compose. -/
+theorem reqPropOkMC_conv (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb G : apply.HeaderModel → IProp GF)
+    (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF) :
+    grantConv (GF := GF) Gb G ∗ reqPropOkMC on γ γk G rq Qh ⊢ reqPropOkMC on γ γk Gb rq Qh := by
+  unfold reqPropOkMC
+  iintro ⟨#Hc, %G', #Hc', H⟩
+  iexists G'
+  iframe H
+  iapply grantConv_trans Gb G G'
+  iframe Hc Hc'
 
 /-- `reqPropOk` gives the mode-off `reqPropOkM` at a constant result. -/
 theorem reqPropOkM_of_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
@@ -917,9 +954,6 @@ theorem reqPropOkM_true_write (γ : ServerRaftNames) (γk : KVNames)
   rotate_left
   · ipureintro
     exact attrIdOk_of_kind _ _ (fun h => by unfold reqKVOp at hop; rw [h] at hop; simp at hop)
-  iexists Gb
-  isplitr
-  · iapply grantConv_refl
   iintro %hm
   iunfold reqPropOkOn
   iright
@@ -956,9 +990,6 @@ theorem reqPropOkM_true_writeL (γ : ServerRaftNames) (γk : KVNames)
   rotate_left
   · ipureintro
     exact attrIdOk_of_kind _ _ (fun h => by unfold reqKVOp at hop; rw [h] at hop; simp at hop)
-  iexists Gb
-  isplitr
-  · iapply grantConv_refl
   iintro %hm
   iunfold reqPropOkOn
   iright
@@ -983,9 +1014,6 @@ theorem reqPropOkM_true_nowrite (γ : ServerRaftNames) (γk : KVNames)
   isplitl
   rotate_left
   · ipureintro; exact hat
-  iexists Gb
-  isplitr
-  · iapply grantConv_refl
   iintro %hm
   iunfold reqPropOkOn
   ileft
@@ -1016,10 +1044,12 @@ theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : Lis
     ⊢ kvInv (GF := GF) γ γk -∗ kvCertInv γ γk -∗ srvRaftLogInv γ -∗
       idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗
       □ (⌜on = true⌝ → Gb hm) -∗
-      reqPropOkM on γ γk Gb rq Qh ={⊤}=∗ srvPropAu1 γ d (Qh hm) ∗ srvQInv γ (Qh hm) := by
+      reqPropOkMC on γ γk Gb rq Qh ={⊤}=∗ srvPropAu1 γ d (Qh hm) ∗ srvQInv γ (Qh hm) := by
   have hE : ↑kvN ⊆ (⊤ : CoPset) := CoPset.subseteq_top
   cases on
   · iintro #Hinv - - #Hcl #Hreg - Hok
+    iunfold reqPropOkMC at Hok
+    icases Hok with ⟨%G, -, Hok⟩
     iunfold reqPropOkM at Hok
     icases Hok with ⟨#Hlead, ⟨%Qr, Hok, %HQh⟩, %Ha⟩
     subst HQh
@@ -1036,8 +1066,10 @@ theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : Lis
   · iintro #Hinv - - #Hcl #Hreg #Hgb Hok
     ihave #Hgb' : □ Gb hm $$ []
     · iintro !>; iapply Hgb; ipureintro; rfl
+    iunfold reqPropOkMC at Hok
+    icases Hok with ⟨%G, #Hcv, Hok⟩
     iunfold reqPropOkM at Hok
-    icases Hok with ⟨#Hlead, ⟨%G, #Hcv, Hok⟩, %Ha⟩
+    icases Hok with ⟨#Hlead, Hok, %Ha⟩
     -- (#92 7730059901) the caller's conversion of the stamped header's binding, at `⊤`
     imod grantConv_apply Gb G hm $$ [$Hcv $Hgb'] with #HG
     have Ha' := attrIdOk_wire _ rq rq' hm hw Ha
@@ -1051,34 +1083,6 @@ theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : Lis
     imodintro
     iframe Hau
     iapply Hq $$ Hinv
-
-/-- **A proposal's permission under a conversion** (#92 7730059901): a permission at `G` with a conversion from
-`Gb` to `G` is one at `Gb`. -/
-theorem reqPropOkM_conv (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb G : apply.HeaderModel → IProp GF)
-    (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF) :
-    grantConv (GF := GF) Gb G ∗ reqPropOkM on γ γk G rq Qh ⊢ reqPropOkM on γ γk Gb rq Qh := by
-  cases on
-  · unfold reqPropOkM; iintro ⟨-, H⟩; iexact H
-  · iintro ⟨#Hc, H⟩
-    iunfold reqPropOkM at H
-    simp only [reqPropOkM]
-    icases H with ⟨#Hl, ⟨%G', #Hc', Hok⟩, %Ha⟩
-    iframe Hl
-    isplitl
-    · iexists G'
-      iframe Hok
-      iapply grantConv_trans Gb G G'
-      iframe Hc Hc'
-    · ipureintro; exact Ha
-
-/-- A permission is one at a binding admitting less (`Gb' ⊢ Gb`). -/
-theorem reqPropOkM_mono (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb Gb' : apply.HeaderModel → IProp GF)
-    (rq : apply.IRRModel) (Qh : apply.HeaderModel → List EntryModel → IProp GF) (h : ∀ hm, Gb' hm ⊢ Gb hm) :
-    reqPropOkM (GF := GF) on γ γk Gb rq Qh ⊢ reqPropOkM on γ γk Gb' rq Qh := by
-  iintro H
-  iapply reqPropOkM_conv on γ γk Gb' Gb rq Qh
-  iframe H
-  iapply grantConv_of_mono Gb' Gb h
 
 /-- **An admin result without error, as the proposer reads it** (E3x): the tie (`adminTieM`) of a
 dispatched result whose `Err` is `nil` gives the step's success (`adminDoneM`). -/
@@ -2176,22 +2180,22 @@ theorem txnPermitM_conv (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb G
 /-- **An on-permit is its proposal's permission** (`putPermitOn_reqPropOk` at the permit's converted binding). -/
 theorem putPermitM_reqPropOk_on (on : Bool) (hon : on = true) (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (op : OpFull) (Q : KVState → IProp GF) (γc : GName) :
-    putPermitM (GF := GF) on γ γk Gb op Q ⊢ reqPropOkM on γ γk Gb (irrPut op) (putQhOn γk op γc Q) := by
+    putPermitM (GF := GF) on γ γk Gb op Q ⊢ reqPropOkMC on γ γk Gb (irrPut op) (putQhOn γk op γc Q) := by
   subst hon
   unfold putPermitM
   iintro ⟨%G, #Hc, H⟩
-  iapply reqPropOkM_conv _ γ γk Gb G
+  iapply reqPropOkMC_of_conv _ γ γk Gb G
   iframe Hc
   iapply putPermitOn_reqPropOk γ γk G G op Q γc (fun _ => BIBase.Entails.rfl) $$ H
 
 theorem deletePermitM_reqPropOk_on (on : Bool) (hon : on = true) (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (op : OpFull) (Q : KVState → IProp GF) (γc : GName) :
     deletePermitM (GF := GF) on γ γk Gb op Q ⊢
-      reqPropOkM on γ γk Gb (irrDeleteRange op) (deleteQhOn γk op γc Q) := by
+      reqPropOkMC on γ γk Gb (irrDeleteRange op) (deleteQhOn γk op γc Q) := by
   subst hon
   unfold deletePermitM
   iintro ⟨%G, #Hc, H⟩
-  iapply reqPropOkM_conv _ γ γk Gb G
+  iapply reqPropOkMC_of_conv _ γ γk Gb G
   iframe Hc
   iapply deletePermitOn_reqPropOk γ γk G G op Q γc (fun _ => BIBase.Entails.rfl) $$ H
 

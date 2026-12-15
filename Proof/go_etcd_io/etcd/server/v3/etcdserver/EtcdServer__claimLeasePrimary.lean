@@ -173,7 +173,8 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
     as %resp %err ⟨Hltr, HRD, -⟩
   · iframe # Hltr HRD Hc
     isplitr
-    · cases hon : ρ.kv.au
+    · iapply reqPropOkMC_intro
+      cases hon : ρ.kv.au
       · iunfold reqPropOkM
         try dsimp only
         iframe Hstamp
@@ -192,9 +193,6 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
         isplitl
         rotate_left
         · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hk]; intro hk; cases hk)
-        iexists _
-        isplitr
-        · iapply grantConv_refl
         iintro %hm
         iunfold reqPropOkOn
         ileft

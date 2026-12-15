@@ -99,9 +99,6 @@ theorem srvMonitorPermitM_of (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
     isplitl
     rotate_left
     · ipureintro; exact hat
-    iexists Gb
-    isplitr
-    · iapply grantConv_refl
     iintro %hm
     iunfold reqPropOkOn
     ileft

@@ -75,9 +75,6 @@ theorem reqPropOkM_true_authn (γ : ServerRaftNames) (γk : KVNames)
   rotate_left
   · ipureintro
     exact attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrAuthenticate, apply.irrEmpty])
-  iexists Gb
-  isplitr
-  · iapply grantConv_refl
   iintro %hm
   iunfold reqPropOkOn
   iright
@@ -177,9 +174,10 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   have hRR := hRR s E ρ
   ihave %hau := isServerReqM_au true s E ρ $$ Hsrv
   rw [hau] at hRR
-  ihave #Hperm := reqPropOkM_true_authn (GF := GF) ρ.raft ρ.kv
+  ihave #Hperm0 := reqPropOkM_true_authn (GF := GF) ρ.raft ρ.kv
     (hdrBoundM true s E tok) name pre hpre
-  wp_apply hRR ctx cd tok p (irrAuthenticate ⟨name, [], pre⟩) _ F rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt Hrd Hid Hhdr]
+  ihave Hperm := reqPropOkMC_intro _ _ _ _ _ _ $$ Hperm0
+  wp_apply hRR ctx cd tok p (irrAuthenticate ⟨name, [], pre⟩) _ F rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt Hrd Hid Hhdr Hperm]
     as %resp %err ⟨Hlt, Hrd, Hres⟩
   · iframe; iframe #
   icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, -, Hok, -, -, -⟩ | ⟨%Hre, #HaE, Hx⟩)

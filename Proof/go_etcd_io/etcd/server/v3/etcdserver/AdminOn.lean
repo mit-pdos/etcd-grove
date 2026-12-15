@@ -223,9 +223,6 @@ theorem reqPropOkM_true_admin (γ : ServerRaftNames) (γk : KVNames)
   isplitl
   rotate_left
   · ipureintro; exact hat
-  iexists Gb
-  isplitr
-  · iapply grantConv_refl
   iintro %hm
   iunfold reqPropOkOn
   iright
@@ -243,10 +240,10 @@ theorem reqPropOkM_adminC (on : Bool) (hon : on = true) (γ : ServerRaftNames) (
     (ha : adminPropOk rq)
     (hna : apply.needAdminPermission rq = true) (hat : attrIdOk γ.raft.cfg rq) :
     (∃ G : apply.HeaderModel → IProp GF, grantConv Gb G ∗ histAu (GF := GF) γ γk G rq Q) ⊢
-      reqPropOkM on γ γk Gb rq (adminQh γk rq Q) := by
+      reqPropOkMC on γ γk Gb rq (adminQh γk rq Q) := by
   subst hon
   iintro ⟨%G, #Hc, #Hha⟩
-  iapply reqPropOkM_conv _ γ γk Gb G
+  iapply reqPropOkMC_of_conv _ γ γk Gb G
   iframe Hc
   iapply reqPropOkM_true_admin γ γk G rq Q ha hna hat $$ Hha
 
@@ -302,7 +299,7 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   · iintro !> -; iapply HtokC; ipureintro; first | rfl | exact hon
   have hRR := hRR s E ρ
   rw [hau] at hRR
-  ihave Hperm : reqPropOkM true ρ.raft ρ.kv (hdrBoundM true s E tok) rq
+  ihave Hperm : reqPropOkMC true ρ.raft ρ.kv (hdrBoundM true s E tok) rq
       (adminQh ρ.kv rq Qa) $$ []
   · iapply reqPropOkM_adminC (GF := GF) _ rfl ρ.raft ρ.kv _ rq Qa ha hna
       (attrIdOk_of_kind _ _ (fun h => by rw [h] at hT; simp [adminRespTy] at hT))

@@ -1024,7 +1024,7 @@ theorem EtcdServer.Txn.wp_proof
         isplitr
         · iintro !> -; iapply HtokR; first | itrivial | (ipureintro; trivial)
         isplitl [Hau]
-        · iapply reqPropOkM_conv true ρ.raft ρ.kv _ Gc
+        · iapply reqPropOkMC_of_conv _ ρ.raft ρ.kv _ Gc
           iframe HGc
           iapply txnPermitOn_reqPropOk ρ.raft ρ.kv Gc Gc tw Q γc
             (fun _ => BIBase.Entails.rfl) Htz

@@ -464,10 +464,10 @@ theorem leaseRevokePermit_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
     (Gb Gb' : apply.HeaderModel → IProp GF) (id : w64) (Q : KVState → IProp GF) (γc : GName)
     (hb : ∀ hm, Gb' hm ⊢ Gb hm) (hr : revokePropOk γk.lm (irrLeaseRevoke id)) :
     leaseRevokePermitM (GF := GF) true γ γk Gb id Q ⊢
-      reqPropOkM true γ γk Gb' (irrLeaseRevoke id) (revokeQhOn γk id γc Q) := by
+      reqPropOkMC true γ γk Gb' (irrLeaseRevoke id) (revokeQhOn γk id γc Q) := by
   unfold leaseRevokePermitM leaseRevokePermitOn
   iintro ⟨%G, #Hc, %L₀, #HL₀, Hau⟩
-  iapply reqPropOkM_conv true γ γk Gb' G
+  iapply reqPropOkMC_of_conv _ γ γk Gb' G
   isplitr
   · iapply grantConv_pre Gb' Gb G hb $$ Hc
   have hk := irrLeaseRevoke_kind id

@@ -93,11 +93,15 @@ private theorem publishResult_ok (floor on : Bool) (γ : ServerRaftNames) (γk :
     srvReqLogLb (GF := GF) γ H ∗ reqPropOkM on γ γk Gb rq (fun _ _ => iprop(True)) ⊢
       reqPropOkFor floor on γ γk Gb rq (fun _ => publishResult floor H) := by
   cases floor
-  · iintro ⟨-, Hok⟩; iExactEq Hok; rfl
+  · iintro ⟨-, Hok⟩
+    ihave Hok := reqPropOkMC_intro on γ γk Gb rq _ $$ Hok
+    iExactEq Hok; rfl
   iintro ⟨#HH, Hok⟩
   simp only [reqPropOkFor, Bool.cond_true, reqPropOkPublish]
   iexists H
-  iframe HH Hok
+  iframe HH
+  isplitl
+  · iapply reqPropOkMC_intro $$ Hok
   ipureintro; rfl
 
 private theorem publishResult_floor (floor : Bool) (H L : List EntryModel)
