@@ -163,7 +163,12 @@ metadata, not only at the attempts': the content `Dn a md` is the address's tabl
 dispatch (`grpcStreamSvcAt`'s `dn₀ md γ`), which meets its specification at every `md`
 (`grpcStreamSvcAt`'s `□ ∀ md γ, spec₀ md γ (dn₀ md γ)`); until this branch the axiom stated it only
 at the attempts' metadata, which a stream interceptor whose metadata is known up to a relation
-(etcd's `withVersion`: some API version) cannot carry over to the caller's. -/
+(etcd's `withVersion`: some API version) cannot carry over to the caller's. (#94 dyn, 2026-12-15) The
+stream is a `*clientStream`, stated as that value so that the `SendMsg`/`RecvMsg`/`CloseSend`/`Context`
+`cliStreamIs` calls are the model's translated methods, not an instance's choice: the model's
+`newClientStreamWithParams` returns `cs := &clientStream{...}` (`models/grpc/stream.go:395,446`), as
+grpc-go v1.84.0 does (`stream.go:465`, `newClientStream`'s only success; a config selector's
+interceptor, `rpcConfig.Interceptor`, xDS-only, is not set on these connections). -/
 def grpcStreamerOk (Opts : List GoInterface → IProp GF) (conn : Loc) (addrs : List GoString)
     (Ok : IProp GF → Prop) (str : GoFunc) : IProp GF :=
   iprop(□ ∀ (method : GoString) (Req Rep : StreamMsgT GF)
@@ -178,9 +183,10 @@ def grpcStreamerOk (Opts : List GoInterface → IProp GF) (conn : Loc) (addrs : 
         opts ↦*□ vs ∗ Opts vs }}
       (streamerCall str #(GoInterface.ok ctx) #desc #conn #method #opts)
     {{ (cs err : GoInterface), RET (PairV #cs #err); R ∗
-        ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : StreamNames)
+        ((⌜err = GoInterface.nil⌝ ∗ ∃ (l : Loc) (γ : StreamNames)
             (Dn : GoString → GrpcMd → Nat → Rep.M → IProp GF) (cd' : context.ContextDesc (IProp GF)),
-          cliStreamIs cs γ Req.toStreamMsg Rep.toStreamMsg Up
+          ⌜cs = interface.mkOk (go.GoType.PointerType google_golang_org.grpc.clientStream.ty) #l⌝ ∗
+          cliStreamIs (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.clientStream.ty) #l) γ Req.toStreamMsg Rep.toStreamMsg Up
             (fun a md => iprop(⌜a ∈ addrs⌝ ∗ grpcAttemptMd conn om md)) Dn cd' Ok grpcErrShape ∗
           cliSendTok (Req := Req.toStreamMsg) γ [] ∗ cliRecvTok (Rep := Rep.toStreamMsg) γ [] ∗
           □ (∀ a md, ⌜a ∈ addrs⌝ -∗ Spec a md γ (Dn a md))) ∨
