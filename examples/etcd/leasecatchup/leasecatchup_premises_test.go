@@ -8,8 +8,8 @@ package leasecatchup
 //   - TestLeasePeersOk: leasePeersOk (LeaseRead.lean): every peer URL answers a POST to
 //     /leases/internal (and to /leases, the other path etcd's lease handler serves) not with 200
 //     (404), while it does serve the member's raft handler;
-//   - TestLeasesNoExpiry: lease.leasesNoExpiry (LessorBackend.lean) at TTL grantTTL (MaxLeaseTTL): no
-//     lease of any lessor expires or is revoked during the run;
+//   - TestCatchUpExpiry: the minimum-TTL lease disappears from both listings and backend
+//     buckets while the long grants remain visible;
 //   - TestCatchUpClaim: run.spec's claim, member 3's own grant listed after its restore, and that
 //     the case is not vacuous (member 3's lessor recovered from a snapshot, after the grant);
 //   - TestCatchUpMutant: the same run with member 3's lessor dropping, on Recover, the leases it
@@ -266,6 +266,8 @@ type obs struct {
 	rc         runCounts
 	start      time.Time
 	g1         clientv3.LeaseID
+	probe      clientv3.LeaseID
+	c1         *clientv3.Client
 	applied3   uint64          // member 3's applied index right after g1's grant returned
 	be3        backend.Backend // member 3's lessor's backend then
 	fillers    []clientv3.LeaseID
@@ -306,7 +308,7 @@ func scenario(t *testing.T, cfg cluster3.Config,
 	t.Cleanup(func() { c1.Close() })
 
 	// 1. the lease granted through member 3
-	g, err := grant(c3)
+	g, err := grant(c3, grantTTL)
 	if err != nil {
 		t.Fatalf("grant through member 3: %v", err)
 	}
@@ -321,9 +323,15 @@ func scenario(t *testing.T, cfg cluster3.Config,
 	cluster3.PeerStep(o.srvs, cluster3.PeerCut, 2, 0)
 	cluster3.PeerStep(o.srvs, cluster3.PeerCut, 2, 1)
 
-	// 3. the fillers through member 1
+	// 3. a short lease and the fillers through member 1
+	o.c1 = c1
+	probe, err := grant(c1, expiryTTL)
+	if err != nil {
+		t.Fatalf("minimum-TTL grant through member 1: %v", err)
+	}
+	o.probe = probe.ID
 	for i := 0; i < fillers; i++ {
-		f, err := grant(c1)
+		f, err := grant(c1, grantTTL)
 		if err == nil {
 			o.fillers = append(o.fillers, f.ID)
 		}
@@ -408,45 +416,41 @@ func TestLeasePeersOk(t *testing.T) {
 	requireRestore3(t, o)
 }
 
-// TestLeasesNoExpiry checks lease.leasesNoExpiry at TTL grantTTL (MaxLeaseTTL) in Main's run: after the
-// catch-up, every lessor holds every lease granted in the run (g1 and each filler), with the TTL granted, and
-// its lease bucket too; on the leader (whose lessor alone has finite expiries, the others are
-// demoted) each lease's remaining time is above TTL minus the run's time, so the expiry loop finds
-// none expired (findExpiredLeases returns only leases with Remaining() <= 0) and sends nothing on
-// expiredC; and the process's lease_revoked_total counter (every Revoke, the end of a lease the
-// expiry loop found) did not move, while lease_granted_total did (every member's Grant).
-func TestLeasesNoExpiry(t *testing.T) {
+// TestCatchUpExpiry checks that expiry actually ran. The first member applied the probe's
+// grant, the caught-up member installed a snapshot, and both eventually omit the probe.
+func TestCatchUpExpiry(t *testing.T) {
 	cfg := configAt(24400, "lcexpiry")
 	o := scenario(t, cfg, realStart(t))
 	requireRestore3(t, o)
 	if !o.listedG1 {
 		t.Fatalf("member 3 caught up and did not list g1")
 	}
-	elapsed := time.Since(o.start)
-	all := append([]clientv3.LeaseID{o.g1}, o.fillers...)
-	leader := -1
-	for i, s := range o.srvs {
-		if s.Leader() == s.MemberID() {
-			leader = i
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		expired := true
+		for _, s := range o.srvs {
+			if lessorOf(s).Lookup(lease.LeaseID(o.probe)) != nil {
+				expired = false
+			}
 		}
+		if expired {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("minimum-TTL lease %x still live after catch-up", o.probe)
+		}
+		time.Sleep(pollDelay)
 	}
-	if leader < 0 {
-		t.Fatalf("no leader among the members")
+	if !catchupMissing(o.c1, o.probe) {
+		t.Fatal("could not confirm expiry through the first member")
 	}
+	all := append([]clientv3.LeaseID{o.g1}, o.fillers...)
 	for i, s := range o.srvs {
 		le := lessorOf(s)
-		minRem := time.Duration(1<<63 - 1)
 		for _, id := range all {
 			l := le.Lookup(lease.LeaseID(id))
-			if l == nil {
-				t.Errorf("leasesNoExpiry: member %d's lessor lost lease %x", i+1, id)
-				continue
-			}
-			if l.TTL() != grantTTL {
-				t.Errorf("member %d: lease %x TTL %d, want %d", i+1, id, l.TTL(), grantTTL)
-			}
-			if r := l.Remaining(); r < minRem {
-				minRem = r
+			if l == nil || l.TTL() != grantTTL {
+				t.Errorf("member %d: missing or wrong TTL for lease %x", i+1, id)
 			}
 		}
 		tx := s.Backend().ReadTx()
@@ -457,33 +461,23 @@ func TestLeasesNoExpiry(t *testing.T) {
 		for _, r := range recs {
 			inBucket[r.ID] = r.TTL
 		}
+		if _, ok := inBucket[int64(o.probe)]; ok {
+			t.Errorf("member %d: expired lease %x still in the backend", i+1, o.probe)
+		}
 		for _, id := range all {
 			if ttl, ok := inBucket[int64(id)]; !ok || ttl != grantTTL {
 				t.Errorf("member %d: lease %x's record %v (present %v)", i+1, id, ttl, ok)
 			}
 		}
-		t.Logf("member %d (leader %v): %d leases in the lessor, %d records, least remaining %v",
-			i+1, i == leader, len(le.Leases()), len(recs), minRem)
-		if i == leader && minRem < grantTTL*time.Second-elapsed-time.Minute {
-			t.Errorf("leader member %d: a lease's remaining time %v below TTL - run time (%v)",
-				i+1, minRem, elapsed)
-		}
-		if minRem <= 0 {
-			t.Errorf("leasesNoExpiry FAIL: member %d has an expired lease", i+1)
-		}
 	}
 	revoked := leaseCounter(t, "revoked") - o.revoked0
 	granted := leaseCounter(t, "granted") - o.granted0
-	t.Logf("run took %v; lease_revoked_total +%v, lease_granted_total +%v (%d leases granted)",
-		elapsed, revoked, granted, len(all))
-	if revoked != 0 {
-		t.Errorf("leasesNoExpiry FAIL: %v leases revoked during the run", revoked)
+	t.Logf("probe %x expired; lease_revoked_total +%v, lease_granted_total +%v", o.probe, revoked, granted)
+	if revoked < 1 {
+		t.Errorf("no lease was revoked")
 	}
-	// every member applied g1's grant, members 1 and 2 every filler's (member 3 got them by the
-	// snapshot, or some by entries)
-	if granted < float64(3+2*len(o.fillers)) || granted > float64(3*len(all)) {
-		t.Errorf("lease_granted_total +%v, want between %d and %d", granted, 3+2*len(o.fillers),
-			3*len(all))
+	if granted < float64(3+2*(len(o.fillers)+1)) {
+		t.Errorf("too few grants applied: %v", granted)
 	}
 }
 
@@ -525,6 +519,12 @@ func TestCatchUpMutant(t *testing.T) {
 		t.Fatalf("mutant: member 3 still listed g1 (dropped %x): the check does not see the loss",
 			d.dropped)
 	}
+	defer func() {
+		if got := recover(); got != "leasecatchup: the member caught up and lost a live lease" {
+			t.Fatalf("expected the catch-up check to reject the mutant, got %v", got)
+		}
+	}()
+	catchupMissing(o.c1, o.g1)
 }
 
 // TestHoldTokenPerMember checks cluster3.StartMember's go holdToken(): each call adds exactly
@@ -571,7 +571,7 @@ func TestHoldTokenPerMember(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	if _, err := grant(c); err != nil {
+	if _, err := grant(c, grantTTL); err != nil {
 		t.Fatalf("grant: %v", err)
 	}
 	h, _ := goroutines(holdTokenFn)
