@@ -279,7 +279,7 @@ theorem NewServer.wp_proofFreshGuarded
     (h22 : time.Duration.Seconds_ptr.spec (GF := etcdDistGF) (hG := hG))
     (h23 : math.Ceil.spec (GF := etcdDistGF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := etcdDistGF) (hG := hG))
-    (hTP : authSrvTPBuiltP (GF := etcdDistGF) (hG := hG))
+    (hTP : authSrvTPBuiltH (GF := etcdDistGF) (hG := hG))
     -- (step 6 of the auth-mode merge) what the uber-applier's contracts with auth on are built from
     (hKit : uberKitM (GF := etcdDistGF) (hG := hG))
     (Hp : mvcc.api.persistent.law (GF := etcdDistGF)) (Hr : mvcc.api.mvccState_reachable.law (GF := etcdDistGF))
@@ -524,7 +524,7 @@ theorem NewServer.wp_proofFreshGuarded
             lease.srvInv srv E m ∗
           □ (⌜m = .revocable⌝ -∗ etcd_dist.server.memberTag E ρ.rd) ∗
             srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-            □ srvAuthStoreOn srv E.authMode E.RD ∗ tokRegistry ρ.rd.raft γa.tok ∗
+            □ srvAuthStoreOn srv E.authMode E.RD ∗ tokRegistry ρ.rd.raft γa.tok ∗ srvRootAuth srv γa ∗
             srvStop.keepL srv cfg E γrn γk (KPin γA p).RD) }} := by
   intro L R SdL Rc Rn
   have hL : L.goose_go_local_context = lctx := rfl
@@ -1318,12 +1318,12 @@ theorem NewServer.wp_proofFreshGuarded
   ihave Hkit := Hkit $$ []
   · ipureintro; rfl
   -- (the mode's equation kept in the Iris context: `word` would substitute `on` in the Lean one)
-  imod Hkit with ⟨%M, #HM, Hkit⟩
+  imod Hkit with ⟨%M, #HM, #HtpExact, Hkit⟩
   ihave %HM0 := HM
   -- (#89 1d.2) the server's off mode is at the fixed names (`apply.AEnv.authOff`)
   -- (no-mode N3 m5a) the mode `on` at `γa` (`HM0`); the env's `authOff` vacuous
   have hMoff : apply.offFixed M := fun h => by rw [HM0.1] at h; cases h
-  iunfold authStoreKitP at Hkit
+  iunfold authStoreKitH at Hkit
   icases Hkit with ⟨%K, HK, #HKt⟩
   (try wp_auto)
   -- `mvcc.New` over the storage `boot_storage` opened (R8, 2026-11-07: `mvcc.api.New.spec`, in place of
@@ -1480,11 +1480,11 @@ theorem NewServer.wp_proofFreshGuarded
     iframe HrdA HtokA
   ihave HKt' := HKt $$ %cfg.Logger' %ab %abl %d %(mvcc.api.mvccW d.gx)
     %PkMV %(srvOpenQ M) %((backend.rbData d.P D).insert go!"lease" ∅)
-    %_ %PrF
+    %_ %PrF %([auth.bootState, auth.bump auth.bootState] : List auth.AuthState) %(auth.bump auth.bootState)
   ihave #HkWin := freshRestPr_authKitWin (GF := etcdDistGF) ρ.rd kF γA.ph.ls ρ.lw gr
   wp_apply HKt'
     $$ [HK Hopen Hhook Hwa HrbA HkIn]
-    as %ast ⟨Hopen, Hhook, HkOut, %RD, %astl, %Hastl, HauthOn, HRDs, #HisReq, #HisAuth,
+    as %ast ⟨#HstExact, Hopen, Hhook, HkOut, %RD, %astl, %Hastl, HauthOn, HRDs, #HisReq, #HisAuth,
       #HstL, #HstLb, #HstPub, #HbBk, HAres, HcapM, #HAb, #HauR, #HauC, #HauSK, #Hbc⟩
   · iframe Habbe Hablg HB HkWin
     iframe Hapkg HK Hopen Hhook Hwa HrbA HkIn Hzlg
@@ -1494,7 +1494,7 @@ theorem NewServer.wp_proofFreshGuarded
     isplitr
     · iPkgInit
     ipureintro
-    refine ⟨by omega, Htpnn, Hab, Or.inl ⟨?_, ?_, ?_⟩, HauB, HauUB, HauRB⟩
+    refine ⟨by omega, Htpnn, Hab, Or.inl ⟨?_, ?_, ?_, rfl, rfl⟩, HauB, HauUB, HauRB⟩
     · rw [GMap.lookup_insert_ne _ _ (by decide)]; exact Or.inl (hDl go!"auth" (by decide))
     · rw [GMap.lookup_insert_ne _ _ (by decide)]; exact hDl go!"authUsers" (by decide)
     · rw [GMap.lookup_insert_ne _ _ (by decide)]; exact hDl go!"authRoles" (by decide)
@@ -2651,8 +2651,10 @@ theorem NewServer.wp_proofFreshGuarded
   icases HABfi with ⟨HAresB, HFI⟩
   imod guardedTok_install ρ.rd.raft Eguard γa
       (ciEff γA (⟨W64 0, W64 0, W64 0, false⟩ : ApplyState).k) (HM0.2.1 trivial)
-    $$ [HFI] with ⟨HTR, #HtokReg⟩
+    $$ [HFI] with ⟨HTR, #HtokReg, #HrootSource⟩
   · iExactEq HFI; rfl
+  ihave #Hroot := srvRootAuth_pack s γa M tp ast (HM0.2.1 trivial)
+    $$ [$authStore $HtpExact $HstExact $HrootSource]
   -- (the auth plan's E2k) the auth store's resources for the apply thread
   ihave HAR : srvAuthApplyResB s
       (Eguard : apply.AEnv etcdDistGF) srvAuthSt0 $$ [HAresB]
@@ -2950,7 +2952,7 @@ theorem NewServer.wp_proofFreshGuarded
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hserve HSV HMon Hrc Hnm HtokP HServe
-  iframe HLsrv HmemberTag HBF HtokReg ClientCertAuthEnabledS HStopK
+  iframe HLsrv HmemberTag HBF HtokReg Hroot ClientCertAuthEnabledS HStopK
   isplitr
   · unfold srvWatchBuilt
     iexists ws
