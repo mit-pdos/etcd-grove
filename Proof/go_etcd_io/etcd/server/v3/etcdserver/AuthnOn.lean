@@ -75,6 +75,9 @@ theorem reqPropOkM_true_authn (γ : ServerRaftNames) (γk : KVNames)
   rotate_left
   · ipureintro
     exact attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrAuthenticate, apply.irrEmpty])
+  iexists Gb
+  isplitr
+  · iapply grantConv_refl
   iintro %hm
   iunfold reqPropOkOn
   iright

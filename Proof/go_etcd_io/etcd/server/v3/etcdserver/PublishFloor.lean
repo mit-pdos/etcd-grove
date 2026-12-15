@@ -96,17 +96,17 @@ theorem kv_prop_au_for (floor on : Bool) (γ : ServerRaftNames) (γk : KVNames) 
     (Qh : apply.HeaderModel → List EntryModel → IProp GF) (hd : d ≠ [])
     (hdec : apply.irrDecode d = some rq') (hw : rq' = apply.withHeader rq hm)
     (hk : apply.irrPutsLe etcdKeyMax rq') (id : w64) (γf : GName) (hid : apply.irrId rq' = some id)
-    (E : CoPset) (hE : ↑kvN ⊆ E) (hE1 : ↑kvcN ⊆ E) (hE2 : ↑srvRaftN ⊆ E) (hau : γk.au = on) :
+    (hau : γk.au = on) :
     ⊢ kvInv (GF := GF) γ γk -∗ kvCertInv γ γk -∗ srvRaftLogInv γ -∗
       idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗
       □ (⌜on = true⌝ → Gb hm) -∗
-      reqPropOkFor floor on γ γk Gb rq Qh ={E}=∗ srvPropAu1 γ d (Qh hm) ∗ srvQInv γ (Qh hm) := by
+      reqPropOkFor floor on γ γk Gb rq Qh ={⊤}=∗ srvPropAu1 γ d (Qh hm) ∗ srvQInv γ (Qh hm) := by
   cases floor
-  · exact kv_prop_au_M on γ γk d Gb rq rq' hm Qh hd hdec hw hk id γf hid E hE hE1 hE2 hau
+  · exact kv_prop_au_M on γ γk d Gb rq rq' hm Qh hd hdec hw hk id γf hid hau
   simp only [reqPropOkFor, Bool.cond_true, reqPropOkPublish]
   iintro #Hkv #Hcert #Hlog #Hcl #Hreg #Hhdr ⟨%H, #Hhigh, Hok, %hq⟩
   subst Qh
-  imod kv_prop_au_M on γ γk d Gb rq rq' hm (fun _ _ => iprop(True)) hd hdec hw hk id γf hid E hE hE1 hE2 hau
+  imod kv_prop_au_M on γ γk d Gb rq rq' hm (fun _ _ => iprop(True)) hd hdec hw hk id γf hid hau
       $$ Hkv Hcert Hlog Hcl Hreg Hhdr Hok with ⟨Hau, -⟩
   imodintro
   iapply publishFloor_au γ d H
