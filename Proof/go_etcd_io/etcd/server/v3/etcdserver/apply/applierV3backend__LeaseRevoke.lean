@@ -6,6 +6,8 @@ coordinator, 2026-11-06; `notes/mvcc-migration/server.md`.)
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RevokeCall
+
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiLaws
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__LeaseRevoke
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__newHeader
@@ -82,20 +84,27 @@ theorem apply.revokeWinDrops (w : Option lease.LWin) (rq : apply.IRRModel) (id :
 
 /-- **`a.LeaseRevoke(lc)`** (the lease-revoke plan, 2026-10-31; until then vacuous, D14h): the
 lessor's `Revoke` (the contract's clause), then a response with `newHeader()`'s header. -/
-theorem apply.applierV3backend.LeaseRevoke.wp_proof
+abbrev apply.applierV3backend.LeaseRevoke.specClose : Prop :=
+  ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (p r : Loc) (rq : IRRModel) (id : w64) (log : mvcc.Log)
+    (T : List w64) (rs : apply.RestM) (Pre Q Post : IProp GF)
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendRevokeIs E Ch p ∗
+      apply.applyTok E ∗ apply.revokePreClose E Ch .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info r rq id log T rs Pre Q Post }}
+    (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"LeaseRevoke")) (Val #r))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+      apply.applyTok E ∗ apply.kvPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info rq log
+        (fun o => iprop(apply.revokeOutcomeIs resp err o ∗ apply.revokeResAfter E rq T rs resp err o)) Pre Post
+        (apply.revokeNoEff rq T rs) }}
+
+theorem apply.applierV3backend.LeaseRevoke.wp_proofClose
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
-    apply.applierV3backend.LeaseRevoke.spec (GF := GF) (hG := hG) := by
+    apply.applierV3backend.LeaseRevoke.specClose (GF := GF) (hG := hG) := by
   intro E Ch p r rq id log T rs Pre Q Post info
-  -- the proof over the API (`revokeClause`, `envAus`) with `lean`'s revoke-open (`revokeRes`'s
-  -- revocable lessor and half of the live set `T`, the post by the outcome, X6's answer)
   wp_start as ⟨#Hb, Htt, Hpre⟩
-  iunfold apply.revokePre at Hpre
-  icases Hpre with ⟨%Hrq, #Hcp, #Hr, Hpre, Hrr, %Hwt⟩
-  iunfold apply.mPreK at Hpre
-  icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Htk, #Hhk, Htie, Hcs⟩
-  iunfold apply.revokeRes at Hrr
-  icases Hrr with ⟨Hrdat, #Hrev, HltT, HRO, %Hlm⟩
-  obtain ⟨Hlm, hplain⟩ := Hlm
+  iunfold apply.revokePreClose at Hpre
+  icases Hpre with ⟨%Hrq, #Hcp, #Hr, ⟨%c, Hw⟩, Hlive, Hard, Hres, Hrdat, #Hrev, HltT, HRO, %Hmode,
+    %B, Hbk, Htk, #Hhk, Htie, HPre, Htr, Hupd⟩
+  obtain ⟨Hlm, Hwt⟩ := Hmode
   have Hlgt : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [Hlm]; decide)
   iunfold apply.leasesLive at Hlive
   icases Hlive with ⟨%L, #Hknown, Hu, HltL, HWt⟩
@@ -104,16 +113,14 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   subst HLT
   iunfold lease.lessorUserW at Hu
   icases Hu with ⟨Hown, Hlrd, Hrvk⟩
-  ihave #Hb' := Hb
-  iunfold apply.backendIs at Hb'
-  icases Hb' with ⟨%opts, #Hopts, #Hok⟩
+  iunfold apply.backendRevokeIs at Hb
+  icases Hb with ⟨%opts, #Hopts, #Hok, %li, %Hli, #HRv⟩
+  ihave #Hb : apply.backendIs E Ch p $$ []
+  · iunfold apply.backendIs; iexists opts; iframe Hopts Hok
   iunfold apply.backendOptsOk at Hok
   icases Hok with ⟨#Hlg, -, -, #Haus, #Hle, -⟩
   iunfold apply.envAus at Haus
   icases Haus with ⟨#HauB, -, #HauE, -, #Hfacts, -⟩
-  rw [apply.AEnv.legacyRO_eq E hplain]
-  iunfold apply.isApplyLessor at Hle
-  icases Hle with ⟨-, %li, %Hli, -, #HRv, -⟩
   iunfold apply.leaseRevokeIs at Hr
   icases Hr with ⟨%Hrn, #HrID⟩
   have hstep : apply.backendStep rq log (.applied (apply.revokeLog log id) false) := by
@@ -124,8 +131,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   imod Hfacts $$ %log %c Hw with ⟨Hw, -, -, -, %Hreach⟩
   -- ((R-a), 2026-12-08) the contract's hook for `Revoke`; its closing wand runs inside the end update, on the hook's
   -- `Q`, after the commit, with `Post` beside the writer's half
-  iunfold apply.csContractK at Hcs
-  icases Hcs with ⟨HPre, Htr, Hupd⟩
+  iunfold apply.revokeUpdate at Hupd
   -- the revocation's update, for a live lease only: the deleter's begin, its payload the end of
   -- the lease's deletions; otherwise the writer's half kept
   ihave Hau2 : (if decide (id ∈ L) then srvApi.auBegin E.γ (srvApi.stAt log c)
@@ -133,7 +139,8 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
           (mvcc.commitLog (srvApi.stAt log c).log (mvcc.leaseDels (mvcc.stateAfter (srvApi.stAt log c).log) id)))) -∗
         Q -∗ srvApi.auEnd E.γ (srvApi.stAt log c)
         (mvcc.leaseDels (mvcc.stateAfter (srvApi.stAt log c).log) id)
-        iprop(|={⊤}=> E.Pk B ∗ ((srvApi.wStQ E.γs E.stq (apply.revokeLog log id) c ∗ E.Wt E.win) ∗ Post)))
+        (apply.revokeClose E B (u64Le id).reverse (E.Pk B)
+          iprop((srvApi.wStQ E.γs E.stq (apply.revokeLog log id) c ∗ E.Wt E.win) ∗ Post)))
         else iprop(True)) ∗
       (if decide (id ∈ L) then iprop(True) else iprop(srvApi.wStQ E.γs E.stq log c ∗ E.Wt E.win))
       $$ [Hw Hnx HnxT HWt Hupd]
@@ -144,16 +151,20 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
         iintro Hw
         rw [show (srvApi.stAt log c).log = log from rfl]
         iintro #Hwit HQ
-        icases Hupd $$ HQ with ⟨%x, Hx, Hcl⟩
+        icases Hupd $$ %trivial HQ with ⟨%x, Hx, Hcl⟩
         ihave He := HauE $$ %log %c %_ %E.win %x Hw HWt Hx Hnx [HnxT]
           %(fun _ => apply.revokeWinTgt E.win rq id log L Hwt Hrq.1 Hrq.2.1) Hwit
         · iintro -; iexact HnxT
         iapply srvApi.auEnd_wand $$ He
         iintro ⟨Hw, HWt, Ho⟩
-        imod apply.csCloseK_commit (lg := false) (T := []) x _ ⟨_, by unfold apply.chainStep; exact hstep, trivial, fun h => absurd h (by decide), rfl⟩ $$ Hcl Ho
-          with ⟨HP, HPost⟩
+        ihave Hcl := Hcl $$ Ho
+        iunfold apply.revokeClose at Hcl
+        iunfold apply.revokeClose
+        iintro %v Hv
+        imod Hcl $$ %v Hv with ⟨HP, HPost, Hv⟩
         imodintro
-        iframe HP HPost Hw HWt
+        simp only [apply.leaseKey]
+        iframe HP HPost Hw HWt Hv
       itrivial
     · simp only [hid, decide_false, Bool.false_eq_true, ↓reduceIte]
       isplitr
@@ -365,6 +376,50 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
     isplitr
     · simp only [apply.chainRes]; itrivial
     ileft; iexact HPost
+
+theorem apply.applierV3backend.LeaseRevoke.wp_proof
+    (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
+    apply.applierV3backend.LeaseRevoke.spec (GF := GF) (hG := hG) := by
+  intro E Ch p r rq id log T rs Pre Q Post info
+  iintro %Φ ⟨#Hpkg, #Hb, Htt, Hpre⟩ HΦ
+  iunfold apply.revokePre at Hpre
+  icases Hpre with ⟨%Hrq, #Hcp, #Hr, Hpre, Hrr, %Hwt⟩
+  iunfold apply.mPreK at Hpre
+  icases Hpre with ⟨Hw, Hlive, Hard, Hres, %B, Hbk, Htk, #Hhk, Htie, Hcs⟩
+  iunfold apply.revokeRes at Hrr
+  icases Hrr with ⟨Hrdat, #Hrev, HltT, HRO, %Hlm⟩
+  obtain ⟨Hlm, hplain⟩ := Hlm
+  ihave #Hbr := apply.backendRevokeIs_plain E Ch p hplain $$ Hb
+  iapply apply.applierV3backend.LeaseRevoke.wp_proofClose hHdr E Ch p r rq id log T rs Pre Q Post info
+    $$ [$Hpkg $Hbr $Htt Hw Hlive Hard Hres Hbk Htk Htie Hcs Hrdat HltT HRO] HΦ
+  iunfold apply.revokePreClose
+  iframe Hcp Hr Hw Hlive Hard Hres Hrdat Hrev HltT HRO
+  isplitr
+  · ipureintro; exact Hrq
+  isplitr
+  · ipureintro; exact ⟨Hlm, Hwt⟩
+  iexists B
+  iframe Hbk Htk Hhk Htie
+  iunfold apply.csContractK at Hcs
+  icases Hcs with ⟨HPre, Htr, Hupd⟩
+  iframe HPre Htr
+  iunfold apply.revokeUpdate
+  iintro - HQ
+  icases Hupd $$ HQ with ⟨%x, Hx, Hcl⟩
+  iexists x
+  iframe Hx
+  iintro Ho
+  have hstep : apply.backendStep rq log (.applied (apply.revokeLog log id) false) := by
+    unfold apply.backendStep; rw [Hrq.2.1]; exact ⟨id, Hrq.1, rfl⟩
+  iunfold apply.revokeClose
+  iintro %v Hv
+  imod apply.csCloseK_commit (lg := false) (T := []) x _
+    ⟨_, by unfold apply.chainStep; exact hstep, trivial, fun h => absurd h (by decide), rfl⟩ $$ Hcl Ho
+    with ⟨HP, HPost⟩
+  imodintro
+  iframe HP HPost
+  rw [hplain]
+  itrivial
 
 end proof
 
