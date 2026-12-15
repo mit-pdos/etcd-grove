@@ -31,7 +31,8 @@ instance srvPlainPeerUrls_persistent (s : Loc) : Persistent (srvPlainPeerUrls (G
 theorem isServerReqM_plainPeerUrls (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isServerReqM (GF := GF) au s E ρ ⊢ srvPlainPeerUrls s := by
   iintro #Hreq
-  ihave ⟨⟨%rv, #Hrf⟩, -⟩ := (isServerReqM_split _ _ _ _).1 $$ Hreq
+  iunfold isServerReqM at Hreq
+  icases Hreq with ⟨⟨%rv, #Hrf⟩, -⟩
   iunfold srvReqFieldsAtM at Hrf
   icases Hrf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hcl, -, #Hpeers, -⟩
   iunfold srvPeersOk at Hpeers
