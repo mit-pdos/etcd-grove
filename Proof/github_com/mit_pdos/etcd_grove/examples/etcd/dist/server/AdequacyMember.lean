@@ -18,12 +18,11 @@ trust-boundary axioms
 axiom until 2026-12-03 and since a theorem over the protobuf model, #37 S3d). Each interim axiom enters
 here only, as its spec is a hypothesis of the proof that uses it.
 
-Its one hypothesis beyond `EtcdBootNC`'s premises: the scope `Hauth : d.cfg.auth = true → lm = .revocable →
-lease.leasesNoExpiry` (option (a), `notes/specs-only/ledger.md` 2026-11-26: with auth on, in the revocable lease mode
-no lease expires). Go's values at the members' URLs (`BootGoD`) follow from the well-formed deployment at the
-pinned `BootFacts` (`BootGoD.of_wf`, at `distPs d`, `distCtxs d`).
--/
+Each member receives the shared revocation updates required by authenticated expiry.
+Only monotone lease mode needs a no-expiry premise. The URLs in the well-formed deployment at the
+Go URL values follow from the well-formed deployment and pinned boot facts (`BootGoD.of_wf`).
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ExpiryLinked
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainDeployment
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.BootGoD
@@ -80,12 +79,11 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (lm : lease.Mode) (Hlm : lm = .mono → lease.leasesNoExpiry)
-    (Hauth : d.cfg.auth = true → lm = .revocable → lease.leasesNoExpiry)
     (i : Nat) (m : Member) (hm : d.members[i]? = some m) (σ : state) (Hσ : ServerStart m σ)
     (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
-      (iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c lm d (distPs d) (distCtxs d) boot i)) := by
+      (iprop(∃ c : ClusterNames, authExpiryCap d.cfg.auth c.γk ∗ memberShareD (GF := etcdDistGF) c lm d (distPs d) (distCtxs d) boot i)) := by
   intro hG hGG hL hlo hrb hT
   obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
@@ -142,7 +140,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   -- `MainDeployment(d, i)`, every callee plugged in
   wp_apply (MainDeployment.wp_proof zap.NewNop.wp_proof
       (MainDeploymentLogger.wp_proof wp_WellFormed ConfigOf.wp_proof
-        (MainLogger.wp_proof (proxyEnvSet.wp_proof os.Getenv.wp_linked) inCluster.wp_proof
+        (MainLogger.wp_proof srvWithRoot_linked (proxyEnvSet.wp_proof os.Getenv.wp_linked) inCluster.wp_proof
           (serverConfig.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate)
           (fun on => NewServer_dist.wp_proof wp_NewServerGAtA on) EtcdServer.wp_Start
           (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof)
@@ -151,7 +149,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
           (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist) hCd
           mvcc.api.mvccApi_names_nonempty_law_holds))
-      v d i m (distPs d) (distCtxs d) boot lm hm Hauth Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
+      v d i m (distPs d) (distCtxs d) boot lm hm Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
       Henv.underQuota Henv.repliesFit Henv.disk inferInstance)
     $$ [Htok Hwa Hshare]
   · iframe; iframe #

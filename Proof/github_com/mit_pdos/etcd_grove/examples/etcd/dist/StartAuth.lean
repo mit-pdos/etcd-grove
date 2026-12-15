@@ -134,7 +134,7 @@ theorem etcd_startAuth (d : Deployment) (Hd : d.WellFormed) (h5 : d.workloads.ma
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   rw [hns, List.flatten_cons, List.flatten_nil, List.append_nil]
   imod hcs $$ Hreg Hm with ⟨%c, -, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
-  obtain ⟨hlog, -, -, hinj⟩ := Hc
+  obtain ⟨hlog, hlm, -, hinj⟩ := Hc
   let Γ : DistView := c.view true
   let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩
   ihave #Hmem : membersAt (Gg := Gg) eps Γ $$ []
@@ -156,7 +156,20 @@ theorem etcd_startAuth (d : Deployment) (Hd : d.WellFormed) (h5 : d.workloads.ma
   imodintro
   iexists ρ
   isplitl [Hms]
-  · iapply (members_shares (ρ := ρ) d boot c) $$ Hms
+  · iapply (members_shares (ρ := ρ) d boot c) $$ [Hms]
+    iframe Hms
+    iunfold authExpiryCap
+    iintro !> - %hr
+    have hno : ∀ k : w64, k ≠ W64 5 → d.hasKind k = false := by
+      intro k hk
+      apply d.hasKind_false
+      intro w hw e
+      have hm : k ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, e⟩
+      rw [h5] at hm
+      simp at hm
+      exact hk hm
+    rw [hlm, lmOf, hno _ (by decide), hno _ (by decide), hno _ (by decide)] at hr
+    contradiction
   isplitl [Hetcd Hview Hu]
   · obtain ⟨ns', hns', he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ) Hd (boot := boot) hj
     rw [hns0] at hns'
@@ -247,11 +260,14 @@ theorem etcd_startAuthLease (d : Deployment) (Hd : d.WellFormed) (h6 : d.workloa
   ihave #Hkvi := kvInvOn_of_clusterFacts (Gg := Gg) c $$ Hcf
   imod (show ⊢ |==> srvReqLogLb (GF := GF) γR [] by unfold srvReqLogLb; exact monoListLbOwn_nil _) with #HL0
   have hax := bootStOn_absent c.γk hlog (distPs d) _ hbl go!"a/x"
-  imod etcd_authlease.cell_boot c.γk _ hax $$ Hetcd with ⟨Hetcd, -⟩
+  imod etcd_authlease.cell_boot c.γk _ hax $$ Hetcd with ⟨Hetcd, #Hcap⟩
   imodintro
   iexists ρ0
   isplitl [Hms]
-  · iapply (members_shares (ρ := ρ0) d boot c) $$ Hms
+  · iapply (members_shares (ρ := ρ0) d boot c) $$ [Hms]
+    iframe Hms
+    rw [hon]
+    iexact Hcap
   rw [hnl]
   isplitl [Hetcd Hview]
   · obtain ⟨ns', -, he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ0) Hd (boot := boot) hj
