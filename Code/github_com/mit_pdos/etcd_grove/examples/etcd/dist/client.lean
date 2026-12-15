@@ -124,6 +124,9 @@ attribute [irreducible] Result.ty
 @[reducible] noncomputable def expiryEvery [GooseExts] [GoGlobalContext] : val :=
   #(W64 250000000)
 
+@[reducible] noncomputable def catchupTTL [GooseExts] [GoGlobalContext] : val :=
+  #(60 : Int)
+
 @[reducible] noncomputable def catchupFillers [GooseExts] [GoGlobalContext] : val :=
   #(20 : Int)
 
@@ -255,6 +258,12 @@ noncomputable def leaseReadCheck [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def RunLeaseRead [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunLeaseRead"
+
+noncomputable def catchupMissing [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.catchupMissing"
+
+noncomputable def catchupResult [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.catchupResult"
 
 noncomputable def RunLeaseCatchup [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/client.RunLeaseCatchup"
@@ -3821,7 +3830,7 @@ noncomputable def RunKV.impl [GooseExts] [GoGlobalContext] : val :=
 /-- leaseGrant grants a lease of TTL ttl through cli, in a context with the request timeout
     (leasecatchup's and leaseexpiryN's grant, copied, with the TTL a parameter).
 
-    go: lease.go:38:6 -/
+    go: lease.go:39:6 -/
 noncomputable def leaseGrant.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "ttl"
@@ -3878,7 +3887,7 @@ noncomputable def leaseGrant.impl [GooseExts] [GoGlobalContext] : val :=
 /-- leaseList lists the leases of cli's member, in a context with the request timeout (the lease
     drivers' leases, copied).
 
-    go: lease.go:47:6 -/
+    go: lease.go:48:6 -/
 noncomputable def leaseList.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseLeasesResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseLeasesResponse.ty)))) (Val #())))
@@ -3931,7 +3940,7 @@ noncomputable def leaseList.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- listed says whether the listing ls has the lease id (the lease drivers', copied).
 
-    go: lease.go:55:6 -/
+    go: lease.go:56:6 -/
 noncomputable def listed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ls"
   (Lam "id"
@@ -3971,7 +3980,7 @@ noncomputable def listed.impl [GooseExts] [GoGlobalContext] : val :=
     at addr and panics if either answers wrongly: Leases lists no id twice, TimeToLive answers about
     the lease asked. It reports whether both answered.
 
-    go: lease.go:68:6 -/
+    go: lease.go:69:6 -/
 noncomputable def leaseReadCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -4120,7 +4129,7 @@ noncomputable def leaseReadCheck.impl [GooseExts] [GoGlobalContext] : val :=
     Workload.leaseRead): leaseReadCheck at every member in turn. Unlike leaseN's, a member whose
     reads fail does not end the workload: the others are still checked.
 
-    go: lease.go:100:6 -/
+    go: lease.go:101:6 -/
 noncomputable def RunLeaseRead.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Result.ty))) (App (Val (GoInstruction (GoZeroVal Result.ty))) (Val #())))
@@ -4168,16 +4177,121 @@ noncomputable def RunLeaseRead.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0")))))
 
-/-- RunLeaseCatchup is the leaseCatchup workload (leasecatchup's run minus its start and its cut,
-    copied; Lean: Workload.leaseCatchup): a lease of etcd's MaxLeaseTTL (no lease of the workload
-    expires: Workload.needsNoExpiry) granted through the last member; fillers granted through the
-    first; then the last member's listing polled until it lists the last filler that was granted,
-    and then it must list the first lease too. leasecatchup cuts the last member off while the
-    fillers are granted so that it catches up by a snapshot; here any cut, and any catch-up, is the
-    network's and the crashes' (a run that takes the snapshot path is one execution among those
-    the theorem covers; plan §6).
+/-- catchupMissing checks a missing lease through the first member. A successful fresh Grant
+    means the first member has applied the preceding Raft entries, including any revocation
+    already seen by the lagging member. Its local listing can now distinguish expiry from loss.
 
-    go: lease.go:121:6 -/
+    go: lease.go:117:6 -/
+noncomputable def catchupMissing.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "cli"
+  (Lam "id"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "id" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseID.ty))) (Var "id"))
+  (Let "cli" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "cli"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "cli"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (Val expiryTTL))
+  (App (App (App (Val (GoInstruction (FuncResolve leaseGrant []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "cli"))
+  (App (App (Val (GoInstruction (FuncResolve leaseList []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ls" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseLeasesResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseLeasesResponse.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseLeasesResponse.ty)))) (Var "ls"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseID.ty))) (Var "id"))
+  (App (App (App (Val (GoInstruction (FuncResolve listed []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"dist leaseCatchup: the member caught up and lost a live lease")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseLeasesResponse.ty)))) (Pair (Var "ls") (Var "$r0")))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- catchupResult records expiry of the short lease for TestDist, independently of the check.
+
+    go: lease.go:133:6 -/
+noncomputable def catchupResult.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "cli"
+  (Lam "probe"
+  (Lam "grantErr"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc Result.ty))) (App (Val (GoInstruction (GoZeroVal Result.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "grantErr" (App (Val (GoInstruction (GoAlloc go.error))) (Var "grantErr"))
+  (Let "probe" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty)))) (Var "probe"))
+  (Let "cli" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "cli"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve checked []))) (Val #())) (Val #()))
+  (Let "res" (App (Val (GoInstruction (GoAlloc Result.ty))) (App (Val (GoInstruction (GoZeroVal Result.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Result.ty))) (Var "res"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "grantErr")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "cli"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseID.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty go!"ID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty)))) (Var "probe"))))
+  (App (App (App (Val (GoInstruction (FuncResolve gone []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #false))
+  (Let "$r0" (Val #(go!"minimum TTL expired"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Result.ty go!"Note"))) (Var "res")) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "res") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0")))))))
+
+/-- RunLeaseCatchup grants a lease through the last member, then a minimum-TTL lease and fillers
+    through the first. Once the last member lists the last filler it must list its own lease or
+    confirm that it is gone. The network and crashes determine whether catch-up uses a snapshot.
+
+    go: lease.go:144:6 -/
 noncomputable def RunLeaseCatchup.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Lam "ready"
@@ -4216,7 +4330,7 @@ noncomputable def RunLeaseCatchup.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "c3"))
-  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (Val maxLeaseTTL))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (Val catchupTTL))
   (App (App (App (Val (GoInstruction (FuncResolve leaseGrant []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -4225,6 +4339,17 @@ noncomputable def RunLeaseCatchup.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "g1" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "c1"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (Val expiryTTL))
+  (App (App (App (Val (GoInstruction (FuncResolve leaseGrant []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "probeErr" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "probe" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "last" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseID.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseID.ty))) (Val #())))
@@ -4264,18 +4389,27 @@ noncomputable def RunLeaseCatchup.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseID.ty))) (Var "last"))
   (App (App (App (Val (GoInstruction (FuncResolve listed []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #false))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve checked []))) (Val #())) (Val #()))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "c1"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty)))) (Var "probe"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.error))) (Var "probeErr"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve catchupResult []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseLeasesResponse.ty)))) (Var "ls"))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseLeasesResponse.ty)))) (Var "ls"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseID.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty go!"ID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty)))) (Var "g1"))))
-  (App (App (App (Val (GoInstruction (FuncResolve listed []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (App (App (Val (GoInstruction (FuncResolve listed []))) (Val #())) (Var "$a0")) (Var "$a1"))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "c1"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseID.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty go!"ID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty)))) (Var "g1"))))
+  (App (App (App (Val (GoInstruction (FuncResolve catchupMissing []))) (Val #())) (Var "$a0")) (Var "$a1"))))) (Val #false))
+  (Let "$r0" (Let "$a0" (Val #(go!"leaseCatchup: the expiry check failed"))
+  (App (App (Val (GoInstruction (FuncResolve ended []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"dist leaseCatchup: the member caught up and lost the lease granted through it")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))
   (App (Val doExecute)
@@ -4305,7 +4439,7 @@ noncomputable def RunLeaseCatchup.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val catchupFillers)))))) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.Client.ty)))) (Var "c1"))
-  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (Val maxLeaseTTL))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.untypedInt go.int64))) (Val catchupTTL))
   (App (App (App (Val (GoInstruction (FuncResolve leaseGrant []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -4336,6 +4470,10 @@ noncomputable def RunLeaseCatchup.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "granted") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "probeErr") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.LeaseGrantResponse.ty)))) (Pair (Var "probe") (Var "$r0"))))))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "ready")) (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
@@ -4400,7 +4538,7 @@ noncomputable def RunLeaseCatchup.impl [GooseExts] [GoGlobalContext] : val :=
     reports whether it saw that within the polls. Unlike leaseexpiryN's, a listing's error does not
     end the polling (the member may be down a while).
 
-    go: lease.go:166:6 -/
+    go: lease.go:190:6 -/
 noncomputable def gone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "id"
@@ -4462,7 +4600,7 @@ noncomputable def gone.impl [GooseExts] [GoGlobalContext] : val :=
     it, then listed once more: panics if that listing has the lease again. A member whose grant
     failed is skipped (its lease may exist: an unknown outcome, which the check never looks at).
 
-    go: lease.go:182:6 -/
+    go: lease.go:206:6 -/
 noncomputable def RunLeaseExpiry.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Result.ty))) (App (Val (GoInstruction (GoZeroVal Result.ty))) (Val #())))
@@ -7078,6 +7216,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   listed_unfold : FuncUnfold listed [] listed.impl
   leaseReadCheck_unfold : FuncUnfold leaseReadCheck [] leaseReadCheck.impl
   RunLeaseRead_unfold : FuncUnfold RunLeaseRead [] RunLeaseRead.impl
+  catchupMissing_unfold : FuncUnfold catchupMissing [] catchupMissing.impl
+  catchupResult_unfold : FuncUnfold catchupResult [] catchupResult.impl
   RunLeaseCatchup_unfold : FuncUnfold RunLeaseCatchup [] RunLeaseCatchup.impl
   gone_unfold : FuncUnfold gone [] gone.impl
   RunLeaseExpiry_unfold : FuncUnfold RunLeaseExpiry [] RunLeaseExpiry.impl
@@ -7171,6 +7311,8 @@ attribute [instance] Assumptions.Result_instance
   Assumptions.listed_unfold
   Assumptions.leaseReadCheck_unfold
   Assumptions.RunLeaseRead_unfold
+  Assumptions.catchupMissing_unfold
+  Assumptions.catchupResult_unfold
   Assumptions.RunLeaseCatchup_unfold
   Assumptions.gone_unfold
   Assumptions.RunLeaseExpiry_unfold

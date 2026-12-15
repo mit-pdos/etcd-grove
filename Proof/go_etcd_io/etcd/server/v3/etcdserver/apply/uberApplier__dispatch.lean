@@ -449,7 +449,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       cases cc
       · ihave Hkv := apply.kvOwnPreO_false _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
         iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)) _ (fun hv B => by
-          have hP := Hcc.2 hv rfl (Or.inl (by unfold apply.clusterRq; rw [hk]; simp))
+          have hP := (Hcc.2 hv rfl (Or.inl (by unfold apply.clusterRq; rw [hk]; simp))).1
           simp only [apply.clusterClV]; rw [hP]; exact backend.rbCloseS_of_close _ _ _ _ _ _ _)
         iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hnc := by rw [hk]; decide) (hnl := by rw [hk]; decide) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
         iframe Hkv Hres
@@ -495,7 +495,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       cases cc
       · ihave Hkv := apply.kvOwnPreO_false _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
         iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)) _ (fun hv B => by
-          have hP := Hcc.2 hv rfl (Or.inl (by unfold apply.clusterRq; rw [hk]; simp))
+          have hP := (Hcc.2 hv rfl (Or.inl (by unfold apply.clusterRq; rw [hk]; simp))).1
           simp only [apply.clusterClV]; rw [hP]; exact backend.rbCloseS_of_close _ _ _ _ _ _ _)
         iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hnc := by rw [hk]; decide) (hnl := by rw [hk]; decide) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
         iframe Hkv Hres
@@ -815,16 +815,17 @@ theorem apply.uberApplier.dispatch.wp_proof
     -- (#90 S8c, 5e text 3) the grant's evidence, for the request's grant (`grantEv`)
     iunfold apply.grantEv at Hge
     rw [if_pos (show dispatchKind rq = .leaseGrant ∧ true = true from ⟨hk, rfl⟩)]
-    icases Hge with ⟨#Hgb, Hge⟩
+    icases Hge with ⟨#Hgb, Hge,Htransfer⟩
+    ihave Htransfer := Htransfer $$ %x %hs
     iunfold apply.grantPayload at Hge
     ihave Hge := Hge $$ %x %hs
     wp_apply HGrant $$ %lLG %rq %x %log %T %(apply.restAfter rq true rs) %U %cl %Pre %Q %Post %info
-      [Htt HLt HRO Hmp HEv HLE Hge] as %resp %err ⟨Htt, %o, Hpost⟩
+      [Htt HLt HRO Hmp HEv HLE Hge Htransfer] as %resp %err ⟨Htt, %o, Hpost⟩
     · iframe Htt
       iunfold apply.grantPre
       isplitr
       · ipureintro; exact ⟨by simpa [apply.AEnv.lg_eq] using hok.1, hs, hk⟩
-      iframe HR HSp HGf' Hmp HLt HRO HEv HLE Hgb Hge
+      iframe HR HSp HGf' Hmp HLt HRO HEv HLE Hgb Hge Htransfer
       iapply Hgr $$ %x %hs
     iunfold apply.grantPost at Hpost
     icases Hpost with ⟨Hmp, #HeI, HlE, %Hst, HLt, HRO, HEv, Hans, HLE⟩
@@ -1010,10 +1011,11 @@ theorem apply.uberApplier.dispatch.wp_proof
         · ipureintro; exact ⟨hs, hk, hok.2.1, hok.2.2⟩
         iframe HR Hcp Hmp
         iunfold apply.revokeRes
+        simp only [apply.domainTransfer, (Hcc.2 rfl rfl (Or.inr hk)).2 hk]
         iframe
         iframe #
         ipureintro
-        refine ⟨⟨hok.1, Hcc.2 rfl rfl (Or.inr hk)⟩, ?_⟩
+        refine ⟨⟨trivial, hok.1, (Hcc.2 rfl rfl (Or.inr hk)).1⟩, ?_⟩
         cases hlg : E.lg
         · rw [Hwin.2 hlg]; exact apply.winTgt_none _ _ _
         · exact Hwin.1 hlg

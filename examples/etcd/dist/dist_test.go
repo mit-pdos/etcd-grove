@@ -531,6 +531,9 @@ func deployRound(t *testing.T, round int, netns bool, crash string, sz Sizes, de
 		return
 	}
 	for _, l := range res.Lines {
+		if strings.HasPrefix(l, "leaseCatchup: checked") && l != "leaseCatchup: checked (minimum TTL expired)" {
+			t.Errorf("round %d: leaseCatchup did not observe the minimum-TTL lease expire", round)
+		}
 		if err := cacheNonVacuous(l); err != nil {
 			t.Errorf("round %d: %v", round, err)
 		}

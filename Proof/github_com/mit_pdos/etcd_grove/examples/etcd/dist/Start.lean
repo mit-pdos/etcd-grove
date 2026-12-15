@@ -355,7 +355,7 @@ kind needs, injective lessor names and auth off, and (#90, ledger 2026-12-08) fo
 lease right at the view's KV names. -/
 theorem lease_arm [ρ : RemoteGS] {w : Workload} {eps ns : List GoString} (Γ : DistView)
     (hk : w.kind = W64 7 ∨ w.kind = W64 8 ∨ w.kind = W64 9)
-    (h8 : w.kind = W64 8 → Γ.kv.lm = .mono) (h9 : w.kind = W64 9 → Γ.kv.lm = .revocable)
+    (h8 : w.kind = W64 8 → Γ.kv.lm = .revocable) (h9 : w.kind = W64 9 → Γ.kv.lm = .revocable)
     (hinj : ∀ a b : w64, Γ.ls a = Γ.ls b → a = b) (hauth : Γ.auth = false) :
     ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ∗
       □ (⌜w.kind = W64 8 ∨ w.kind = W64 9⌝ → kvLeaseRight Γ.kv) ⊢ wlShare (Gg := Gg) w eps ns := by

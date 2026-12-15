@@ -10,7 +10,7 @@ The full start (`dist/Start.lean`) allocates a deployment's cluster and its work
 - P: `compact` 3, `putget` 4, `durable` 10 (at least one) and maybe `leaseRead`;
 and with auth on they are `[auth]` (5) or `[authLease]` (6) (`auth_class`; decisions Q1/Q2 of §27.7, which
 `Compatible`/`WellFormed` carry). Here, over Go's deployment value:
-- `lmOf d` (D4): the cluster's lease mode, `.revocable` with a `leaseExpiry` workload, `.mono` with a
+- `lmOf d` (D4): the cluster's lease mode, `.revocable` with a `leaseExpiry` workload, `.revocable` with a
   `leaseCatchup` one, `.none` otherwise; its side conditions as `clusterAllocN` (`lmOf_revocable_apart`) and
   `member_boot_dist` (`lmOf_mono_noExpiry`, `lmOf_auth_revocable`) take them;
 - `cretOf d` (D4): the cluster's retention, `1` with a `compact` workload, otherwise by the compactor (off `0`,
@@ -234,11 +234,11 @@ theorem Deployment.hasKind_false (d : Deployment) (k : w64) (h : ∀ w ∈ d.wor
     exact absurd e (h w hw)
 
 /-- **The cluster's lease mode** (D4): `.revocable` with a `leaseExpiry` workload (kind 9) or an `authLease` one
-(kind 6: it revokes `Lu`; started with auth on, F7 fork), `.mono` with a `leaseCatchup` one (kind 8), `.none`
+(kind 6: it revokes `Lu`; started with auth on, F7 fork), `.revocable` with a `leaseCatchup` one (kind 8), `.none`
 otherwise (the `auth` class is started with auth on at `.none`). -/
 def lmOf (d : Deployment) : lease.Mode :=
   if d.hasKind (W64 9) then .revocable else if d.hasKind (W64 6) then .revocable
-  else if d.hasKind (W64 8) then .mono else .none
+  else if d.hasKind (W64 8) then .revocable else .none
 
 /-- **The cluster's retention** (D4, §27.2's table; until the `cmp` removal's Stage B′, 2026-12-06, `cmpOf`, with
 the KV's compaction mode): `1` with a `compact` workload (kind 3); `0` with the token provider (whose workloads
@@ -407,87 +407,49 @@ theorem lmOf_revocable_apart {d : Deployment} (Hd : d.WellFormed) :
   have e : t.ids = d.ids := by simp only [typed.Deployment.ids, Deployment.ids, he.1, he.2.1]
   rw [← e]
   apply hap
-  have h96 : d.hasKind (W64 9) = true ∨ d.hasKind (W64 6) = true := by
+  obtain ⟨w, hwm, hk⟩ : ∃ w ∈ d.workloads, w.kind = W64 9 ∨ w.kind = W64 6 ∨ w.kind = W64 8 := by
     unfold lmOf at hlm
-    cases h : d.hasKind (W64 9)
-    · cases h6 : d.hasKind (W64 6)
-      · rw [h, h6] at hlm
-        simp only [Bool.false_eq_true, ↓reduceIte] at hlm
-        split at hlm <;> cases hlm
-      · exact Or.inr rfl
-    · exact Or.inl rfl
-  obtain ⟨w, hwm, hk⟩ : ∃ w ∈ d.workloads, w.kind = W64 9 ∨ w.kind = W64 6 := by
-    rcases h96 with h9 | h6
-    · obtain ⟨w, hwm, hk⟩ := (d.hasKind_iff _).1 h9; exact ⟨w, hwm, Or.inl hk⟩
-    · obtain ⟨w, hwm, hk⟩ := (d.hasKind_iff _).1 h6; exact ⟨w, hwm, Or.inr hk⟩
+    split at hlm
+    · rename_i h
+      obtain ⟨w, hw, hk⟩ := (d.hasKind_iff _).1 h
+      exact ⟨w, hw, Or.inl hk⟩
+    split at hlm
+    · rename_i h
+      obtain ⟨w, hw, hk⟩ := (d.hasKind_iff _).1 h
+      exact ⟨w, hw, Or.inr (Or.inl hk)⟩
+    split at hlm
+    · rename_i h
+      obtain ⟨w, hw, hk⟩ := (d.hasKind_iff _).1 h
+      exact ⟨w, hw, Or.inr (Or.inr hk)⟩
+    cases hlm
   obtain ⟨tw, htw, hen⟩ := wf_mem he hwm
   refine ⟨tw, htw, ?_⟩
   have := hen.kind
   clear htw hen
-  rcases hk with hk | hk <;> rw [hk] at this <;>
+  rcases hk with hk | hk | hk <;> rw [hk] at this <;>
   cases tw <;> simp only [typed.Workload.kindW, typed.Workload.kind] at this <;>
     first | rfl | exact absurd this (by decide)
 
-/-- **The non-expiring mode's premise** (`member_boot_dist`'s `Hlm`): with a `leaseCatchup` workload, which needs
-that no lease expires, `EtcdEnv`'s `noExpiry` gives it. -/
+/-- All distributed workloads that grant leases now use the expiry worker. -/
+theorem lmOf_ne_mono (d : Deployment) : lmOf d ≠ .mono := by
+  unfold lmOf
+  split <;> first | decide | split <;> first | decide | split <;> decide
+
 theorem lmOf_mono_noExpiry {d : Deployment}
-    (H : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry) :
-    lmOf d = .mono → lease.leasesNoExpiry := by
-  intro hlm
-  apply H
-  have h8 : d.hasKind (W64 8) = true := by
-    unfold lmOf at hlm
-    split at hlm
-    · cases hlm
-    · split at hlm
-      · cases hlm
-      · split at hlm
-        · assumption
-        · cases hlm
-  obtain ⟨w, hwm, hk⟩ := (d.hasKind_iff _).1 h8
-  exact ⟨w, hwm, by simp [Workload.needsNoExpiry, hk]⟩
+    (_H : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry) :
+    lmOf d = .mono → lease.leasesNoExpiry := fun h => absurd h (lmOf_ne_mono d)
 
 /-- With a `leaseExpiry` workload the lease mode is revocable. -/
 theorem lmOf_expiry {d : Deployment} (h : ∃ w ∈ d.workloads, w.kind = W64 9) : lmOf d = .revocable := by
   unfold lmOf
   rw [if_pos ((d.hasKind_iff _).2 h)]
 
-/-- **With a `leaseCatchup` workload the lease mode is `mono`** (`Compatible`: no `leaseExpiry` beside a workload
-that needs no lease to expire). -/
-theorem lmOf_catchup {d : Deployment} (Hd : d.WellFormed) (h : ∃ w ∈ d.workloads, w.kind = W64 8) :
-    lmOf d = .mono := by
-  obtain ⟨t, he, hw⟩ := Hd
-  have hcomp : typed.Compatible t.workloads := by grind [typed.Deployment.WellFormed]
-  have h9 : d.hasKind (W64 9) = false := by
-    apply d.hasKind_false
-    intro w9 hw9 e9
-    obtain ⟨w8, hw8, e8⟩ := h
-    obtain ⟨t9, ht9, hen9⟩ := wf_mem he hw9
-    obtain ⟨t8, ht8, hen8⟩ := wf_mem he hw8
-    have k9 := hen9.kind
-    have k8 := hen8.kind
-    rw [e9] at k9
-    rw [e8] at k8
-    have hx9 : t9 = .leaseExpiry := by
-      clear hen9 ht9
-      cases t9 <;> simp only [typed.Workload.kindW, typed.Workload.kind] at k9 <;>
-        first | rfl | exact absurd k9 (by decide)
-    have hx8 : t8 = .leaseCatchup := by
-      clear hen8 ht8
-      cases t8 <;> simp only [typed.Workload.kindW, typed.Workload.kind] at k8 <;>
-        first | rfl | exact absurd k8 (by decide)
-    subst hx9 hx8
-    exact hcomp.2.2.2.1 ⟨ht9, _, ht8, rfl⟩
-  have h6 : d.hasKind (W64 6) = false := by
-    apply d.hasKind_false
-    intro w6 hw6 e6
-    obtain ⟨w8, hw8, e8⟩ := h
-    have hm : W64 8 ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w8, hw8, e8⟩
-    rw [kinds_of_authLease ⟨t, he, hw⟩ ⟨w6, hw6, e6⟩] at hm
-    simp at hm
+/-- A catch-up grant orders two observations even when an earlier lease expires. -/
+theorem lmOf_catchup {d : Deployment} (_Hd : d.WellFormed) (h : ∃ w ∈ d.workloads, w.kind = W64 8) :
+    lmOf d = .revocable := by
   unfold lmOf
-  rw [h9, h6, if_pos ((d.hasKind_iff _).2 h)]
-  rfl
+  rw [if_pos ((d.hasKind_iff _).2 h)]
+  simp
 
 /-- **The `authLease` class's lease mode is revocable** (its workload revokes `Lu`). -/
 theorem lmOf_authLease {d : Deployment} (h6 : d.workloads.map (·.kind) = [W64 6]) : lmOf d = .revocable := by

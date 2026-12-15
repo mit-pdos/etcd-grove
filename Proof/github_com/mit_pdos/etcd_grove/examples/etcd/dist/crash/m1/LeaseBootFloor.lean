@@ -216,7 +216,7 @@ theorem published_mark (E : apply.AEnv GF) (r : ReadNames) (k : KVNames)
   iunfold leaseview.markedAt
   split
   · rename_i hm
-    ihave #Htag := Htag $$ %(ht hm)
+    ihave #Htag := Htag $$ %(Or.inl (ht hm))
     iexists A; iframe Htag; ipureintro; exact Nat.le_of_eq hlen
   · itrivial
 

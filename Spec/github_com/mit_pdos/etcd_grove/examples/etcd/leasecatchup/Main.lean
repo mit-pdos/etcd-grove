@@ -1,11 +1,8 @@
 /-
-`Main()` (`examples/etcd/leasecatchup/leasecatchup.go`; lease-mono3 step 1, 2026-11-06,
-`notes/lease-mono3-plan.md`): `run(zap.NewNop())`. Lean-first (no Rocq counterpart).
-
-**The triple:** `run`'s (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/leasecatchup/run.lean`),
-at `zap.NewNop()`'s logger: from the package's `isPkgInit`, the cluster's start bundle, the main
-thread's token and the cluster's named premises, `Main()` returns: it does not panic (member 3, once
-caught up, still lists the lease granted through it).
+The three-member catch-up check uses revocable leases. The first grant is live in the
+final member's history. If a later listing omits it after recovery, a fresh grant
+at the first member precedes the confirming listing there. The revocable cluster
+requires distinct lease prefixes, checked by TestMemberIDs on the configured addresses.
 -/
 module
 
@@ -41,7 +38,7 @@ abbrev Main.spec : Prop :=
       -- (#85) with the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
       ⌜apply.backendUnderQuota ∧ grpcRepliesFit ∧ storage.diskOk ∧
         net.http.godebugHttpmuxgo121 ≠ go!"1"⌝ ∗
-      ⌜leasePeersOk ∧ lease.leasesNoExpiry⌝ ∗
+      ⌜leasePeersOk ∧ leaseIdsApart [id₁, id₂, id₃]⌝ ∗
       ⌜v3rpc.ServerMethodSets ∧ errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty⌝ }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.Main)) (Val #()))
   {{ RET #(); True }}

@@ -509,7 +509,7 @@ theorem EtcdServer.applyEntryNormal.wp_grant [ExtSemantics clockExt] [ClockSemOk
             (fun hr => ⟨hbn, hbP, hbt dB Hd, rfl⟩))
           iapply (hCIK.1 _ _ _ _ _ _); rw [← HEf]; iexact Hhook
         · iunfold apply.grantClV
-          iapply srvTag_plan E γr (A ++ [m]) _ _ _ _ (fun h => (HEo.2.2.1.2.2.2.1.1 h).1) ?_
+          iapply srvTag_plan E γr (A ++ [m]) _ _ _ _ _ ?_
           · intro _ hok id
             have hgE : E.lg = true := apply.AEnv.lg_true_of_lm hgr.1
             rw [srvIds_lg E _ hgE] at hok ⊢

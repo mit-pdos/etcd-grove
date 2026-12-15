@@ -28,6 +28,7 @@ const (
 // leaseCatchup's fillers, and how many times, how far apart, its member's listing is polled
 // (leasecatchup's; more polls, since a member may be down for a while).
 const (
+	catchupTTL     = 60
 	catchupFillers = 20
 	catchupPolls   = 120
 	catchupEvery   = 250 * time.Millisecond
@@ -110,14 +111,36 @@ func RunLeaseRead(eps []string) Result {
 	return checked()
 }
 
-// RunLeaseCatchup is the leaseCatchup workload (leasecatchup's run minus its start and its cut,
-// copied; Lean: Workload.leaseCatchup): a lease of etcd's MaxLeaseTTL (no lease of the workload
-// expires: Workload.needsNoExpiry) granted through the last member; fillers granted through the
-// first; then the last member's listing polled until it lists the last filler that was granted,
-// and then it must list the first lease too. leasecatchup cuts the last member off while the
-// fillers are granted so that it catches up by a snapshot; here any cut, and any catch-up, is the
-// network's and the crashes' (a run that takes the snapshot path is one execution among those
-// the theorem covers; plan §6).
+// catchupMissing checks a missing lease through the first member. A successful fresh Grant
+// means the first member has applied the preceding Raft entries, including any revocation
+// already seen by the lagging member. Its local listing can now distinguish expiry from loss.
+func catchupMissing(cli *clientv3.Client, id clientv3.LeaseID) bool {
+	_, err := leaseGrant(cli, expiryTTL)
+	if err != nil {
+		return false
+	}
+	ls, err := leaseList(cli)
+	if err != nil {
+		return false
+	}
+	if listed(ls, id) {
+		panic("dist leaseCatchup: the member caught up and lost a live lease")
+	}
+	return true
+}
+
+// catchupResult records expiry of the short lease for TestDist, independently of the check.
+func catchupResult(cli *clientv3.Client, probe *clientv3.LeaseGrantResponse, grantErr error) Result {
+	res := checked()
+	if grantErr == nil && gone(cli, probe.ID) {
+		res.Note = "minimum TTL expired"
+	}
+	return res
+}
+
+// RunLeaseCatchup grants a lease through the last member, then a minimum-TTL lease and fillers
+// through the first. Once the last member lists the last filler it must list its own lease or
+// confirm that it is gone. The network and crashes determine whether catch-up uses a snapshot.
 func RunLeaseCatchup(eps []string, ready func()) Result {
 	k := len(eps)
 	c3, err := newClient([]string{eps[k-1]})
@@ -130,15 +153,16 @@ func RunLeaseCatchup(eps []string, ready func()) Result {
 		return ended("leaseCatchup: a client failed to connect")
 	}
 	defer c1.Close()
-	g1, err := leaseGrant(c3, maxLeaseTTL)
+	g1, err := leaseGrant(c3, catchupTTL)
 	if err != nil {
 		return ended("leaseCatchup: the first grant failed")
 	}
 	ready()
+	probe, probeErr := leaseGrant(c1, expiryTTL)
 	var last clientv3.LeaseID
 	granted := false
 	for i := 0; i < catchupFillers; i++ {
-		f, err := leaseGrant(c1, maxLeaseTTL)
+		f, err := leaseGrant(c1, catchupTTL)
 		if err == nil {
 			last = f.ID
 			granted = true
@@ -150,10 +174,10 @@ func RunLeaseCatchup(eps []string, ready func()) Result {
 	for p := 0; p < catchupPolls; p++ {
 		ls, err := leaseList(c3)
 		if err == nil && listed(ls, last) {
-			if !listed(ls, g1.ID) {
-				panic("dist leaseCatchup: the member caught up and lost the lease granted through it")
+			if !listed(ls, g1.ID) && !catchupMissing(c1, g1.ID) {
+				return ended("leaseCatchup: the expiry check failed")
 			}
-			return checked()
+			return catchupResult(c1, probe, probeErr)
 		}
 		time.Sleep(catchupEvery)
 	}

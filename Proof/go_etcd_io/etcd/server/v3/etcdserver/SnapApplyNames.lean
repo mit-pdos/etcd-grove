@@ -156,6 +156,20 @@ theorem revAuth_snapE (log : mvcc.Log) :
 theorem srvWTPool_snapE (γp : WTNames) :
     srvWTPool (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr secured) γp = srvWTPool E γp := rfl
 
+/-- A backend swap preserves the writer gate. On the untagged path the old
+domain is available whenever the new generation requires it. -/
+theorem domainGateAt_cast (E F : apply.AEnv GF) (L : List w64)
+    (ht : F.rawTag = E.rawTag) (hγ : F.γ = E.γ) (hr : apply.rawDomain F → apply.rawDomain E) :
+    apply.domainGateAt E L ⊢ apply.domainGateAt F L := by
+  unfold apply.domainGateAt
+  rw [ht]
+  cases E.rawTag with
+  | none =>
+    unfold apply.domainGate
+    rw [hγ]
+    iintro H %h; iapply H; ipureintro; exact hr h
+  | some p => iintro H; iexact H
+
 /-- The lease resources survive a backend swap that preserves the domain update protocol. -/
 theorem leasesLive_snapE (st : List EtcdKv)
     (hPr : Pr = (fun _ => iprop(True)) ↔ E.PrB = (fun _ _ => iprop(True))) :
@@ -169,8 +183,7 @@ theorem leasesLive_snapE (st : List EtcdKv)
     apply or_congr Iff.rfl
     refine Iff.trans ?_ hPr
     exact ⟨fun h => congrFun h d', fun h => by rw [h]⟩
-  unfold apply.leasesLive apply.liveHalf apply.domainGate
-  rw [h]
+  simp only [apply.leasesLive, apply.liveHalf, apply.domainGateAt, apply.domainGate, h]
   rfl
 
 end snapE

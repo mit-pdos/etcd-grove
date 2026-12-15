@@ -1,7 +1,7 @@
 /- Select the grant observation for each invocation, before entering the
 handler. Retrying the call reuses only a persistent log lower bound. -/
 module
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.LeaseGrantBarrier
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S2Interim
 @[expose] public section
 set_option linter.unusedSectionVars false
 noncomputable section
@@ -10,10 +10,6 @@ open Iris Iris.BI Iris.ProofMode Net go_etcd_io.etcd.server.v3.etcdserver
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
   [EM : EtcdModel GF]
-
-def grantBothV (γ : GName) (k : KVNames) :
-    w64 × w64 → (LeaseGrantRespM → IProp GF) → IProp GF :=
-  fun req Φ => iprop(etcdLeaseGrantSpecLiveV γ k req Φ ∨ leaseGrantBarrierV γ k req Φ)
 
 theorem grantRun_both (γ : GName) (k localK : KVNames) (hk : kvCongr localK k)
     (mh : val) (srv : GoInterface) (ics : List GoFunc) :
@@ -24,20 +20,20 @@ theorem grantRun_both (γ : GName) (k localK : KVNames) (hk : kvCongr localK k)
         (GrpcSpec.md (leaseRightPre localK (etcdLeaseGrantSpecGR
           (fun _ id => grantPast γ k P id) (fun m => m.2 = W64 0))))) ⊢
       grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
-        mh srv ics (leaseSpecMd (grantBothV γ k)) := by
+        mh srv ics (leaseSpecMd (etcdLeaseGrantSpecLiveV γ k)) := by
   unfold grpcRunOkMd
   iintro ⟨#Hplain, #Hpast⟩
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, Hctx, Hrc, Hd, Hch, HSpec⟩ HΨ
   iunfold grpcSpecAt at HSpec
   icases HSpec with ⟨%md, #Hmd, Hspec, Herr⟩
-  iunfold grantBothV at Hspec
+  iunfold etcdLeaseGrantSpecLiveV at Hspec
   icases Hspec with (Hspec | Hspec)
   · iapply Hplain $$ %m %Φ %Ψe %ci %cd %dec %ui [HT Hlc Hctx Hrc Hd Hch Hspec Herr] HΨ
     iframe HT Hlc Hctx Hrc Hd Hch
     iunfold grpcSpecAt
     iexists md; iframe Hmd
     isplitr [Herr]
-    · have h := etcdLeaseGrantSpecLiveV_M (Gg := hG.goose_globalGS) (EM := EM) γ k localK hk m Φ
+    · have h := etcdLeaseGrantSpecPlainV_M (Gg := hG.goose_globalGS) (EM := EM) γ k localK hk m Φ
       unfold leaseRightPre at h
       unfold leaseRightPre etcdLeaseGrantSpecLive
       iapply h $$ Hspec
