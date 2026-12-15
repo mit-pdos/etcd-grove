@@ -229,28 +229,36 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptions]
 
+include sem in
 /-- **Trust boundary: `NewCounter`** (`prometheus.NewCounter.implSpec`, witness
 `prometheus.NewCounter.implOk_witness`). -/
 axiom prometheus.NewCounter.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewCounter.implSpec (GF := GF) (hG := hG) NewCounter.impl
+include sem in
 /-- **Trust boundary: `NewCounterVec`** (witness `prometheus.NewCounterVec.implOk_witness`). -/
 axiom prometheus.NewCounterVec.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewCounterVec.implSpec (GF := GF) (hG := hG) NewCounterVec.impl prometheus.vecLabels
+include sem in
 /-- **Trust boundary: `NewGauge`** (witness `prometheus.NewGauge.implOk_witness`). -/
 axiom prometheus.NewGauge.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewGauge.implSpec (GF := GF) (hG := hG) NewGauge.impl
+include sem in
 /-- **Trust boundary: `NewGaugeVec`** (witness `prometheus.NewGaugeVec.implOk_witness`). -/
 axiom prometheus.NewGaugeVec.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewGaugeVec.implSpec (GF := GF) (hG := hG) NewGaugeVec.impl prometheus.vecLabels
+include sem in
 /-- **Trust boundary: `GaugeVec.With`** (witness `prometheus.GaugeVec.With.implOk_witness`). -/
 axiom prometheus.GaugeVec.With.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.GaugeVec.With.implSpec (GF := GF) (hG := hG) GaugeVec.With.impl prometheus.vecLabels
+include sem in
 /-- **Trust boundary: `NewGaugeFunc`** (witness `prometheus.NewGaugeFunc.implOk_witness`). -/
 axiom prometheus.NewGaugeFunc.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewGaugeFunc.implSpec (GF := GF) (hG := hG) NewGaugeFunc.impl
+include sem in
 /-- **Trust boundary: `NewHistogram`** (witness `prometheus.NewHistogram.implOk_witness`). -/
 axiom prometheus.NewHistogram.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewHistogram.implSpec (GF := GF) (hG := hG) NewHistogram.impl prometheus.metric.histogramOk
+include sem in
 /-- **Trust boundary: `NewHistogramVec`** (witness `prometheus.NewHistogramVec.implOk_witness`). -/
 axiom prometheus.NewHistogramVec.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.NewHistogramVec.implSpec (GF := GF) (hG := hG) NewHistogramVec.impl prometheus.vecLabels
@@ -263,16 +271,19 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.prometheus.client_golang.prometheus.Assumptions]
 
+include sem in
 /-- **Trust boundary: `CounterVec.WithLabelValues`** (witness
 `prometheus.CounterVec.WithLabelValues.implOk_witness`). -/
 axiom prometheus.CounterVec.WithLabelValues.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.CounterVec.WithLabelValues.implSpec (GF := GF) (hG := hG) CounterVec.WithLabelValues.impl
     prometheus.vecLabels
+include sem in
 /-- **Trust boundary: `GaugeVec.WithLabelValues`** (witness
 `prometheus.GaugeVec.WithLabelValues.implOk_witness`). -/
 axiom prometheus.GaugeVec.WithLabelValues.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :
   prometheus.GaugeVec.WithLabelValues.implSpec (GF := GF) (hG := hG) GaugeVec.WithLabelValues.impl
     prometheus.vecLabels
+include sem in
 /-- **Trust boundary: `HistogramVec.WithLabelValues`** (witness
 `prometheus.HistogramVec.WithLabelValues.implOk_witness`). -/
 axiom prometheus.HistogramVec.WithLabelValues.implOk [_root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions] :

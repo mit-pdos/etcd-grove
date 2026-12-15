@@ -68,6 +68,7 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apimachinery.pkg.api.«meta».Assumptions]
 variable [dpkg : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 
+include sem in
 /-- The trust boundary of `apimeta.GetItemsPtr` (until etcd-grove#94 N9b the axiom `apimeta.GetItemsPtr.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/apimachinery/pkg/api/meta/GetItemsPtr.lean`) and its proof file. -/
 axiom apimeta.GetItemsPtr.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.api.«meta».Assumptions] : apimeta.GetItemsPtr.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.api.«meta».GetItemsPtr.impl

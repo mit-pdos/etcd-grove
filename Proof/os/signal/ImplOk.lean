@@ -38,10 +38,12 @@ section axioms
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
+include sem in
 /-- **Trust-boundary axiom, environment claim** (`Notify.lean`'s header; until etcd-grove#94 N10 the
 axiom `os.signal.Notify.wp_proofQuietSigs`, over the table entry): nobody sends SIGINT or SIGTERM. -/
 axiom Notify.implOkQuietSigs [_root_.Perennial.os.signal.Assumptions] : NotifyQuiet.implSpec (GF := GF) Notify.impl quietSigs
 
+include sem in
 /-- **Trust-boundary axiom, environment claim** (`Notify.lean`'s header; until etcd-grove#94 N10 the
 axiom `os.signal.Notify.wp_proofUsr1Sigs`, over the table entry): nobody sends SIGUSR1. -/
 axiom Notify.implOkUsr1Sigs [_root_.Perennial.os.signal.Assumptions] : NotifyQuiet.implSpec (GF := GF) Notify.impl usr1Sigs

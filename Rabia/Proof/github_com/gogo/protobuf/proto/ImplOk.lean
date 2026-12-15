@@ -59,19 +59,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 
 /-- **Trust-boundary axiom** (`RegisterEnum.lean`'s header; until etcd-grove#94 N10 the axiom
 `github_com.gogo.protobuf.proto.RegisterEnum.wp_proofMsgType`, over the table entry). -/
-axiom github_com.gogo.protobuf.proto.RegisterEnum.implOkMsgType [_root_.Perennial.github_com.gogo.protobuf.proto.Assumptions] :
+axiom github_com.gogo.protobuf.proto.RegisterEnum.implOkMsgType [go.Semantics] [_root_.Perennial.github_com.gogo.protobuf.proto.Assumptions] :
   github_com.gogo.protobuf.proto.RegisterEnum.implSpecMsgType (GF := GF)
     github_com.gogo.protobuf.proto.RegisterEnum.impl
 
 /-- **Trust-boundary axiom** (`RegisterFile.lean`'s header; until etcd-grove#94 N10 the axiom
 `github_com.gogo.protobuf.proto.RegisterFile.wp_proof`, over the table entry). -/
-axiom github_com.gogo.protobuf.proto.RegisterFile.implOk [_root_.Perennial.github_com.gogo.protobuf.proto.Assumptions] :
+axiom github_com.gogo.protobuf.proto.RegisterFile.implOk [go.Semantics] [_root_.Perennial.github_com.gogo.protobuf.proto.Assumptions] :
   github_com.gogo.protobuf.proto.RegisterFile.implSpec (GF := GF)
     github_com.gogo.protobuf.proto.RegisterFile.impl
 
 /-- **Trust-boundary axiom** (`RegisterType.lean`'s header; until etcd-grove#94 N10 the axiom
 `github_com.gogo.protobuf.proto.RegisterType.wp_proof`, over the table entry). -/
-axiom github_com.gogo.protobuf.proto.RegisterType.implOk [_root_.Perennial.github_com.gogo.protobuf.proto.Assumptions] :
+axiom github_com.gogo.protobuf.proto.RegisterType.implOk [go.Semantics] [_root_.Perennial.github_com.gogo.protobuf.proto.Assumptions] :
   github_com.gogo.protobuf.proto.RegisterType.implSpec (GF := GF)
     github_com.gogo.protobuf.proto.RegisterType.impl
 

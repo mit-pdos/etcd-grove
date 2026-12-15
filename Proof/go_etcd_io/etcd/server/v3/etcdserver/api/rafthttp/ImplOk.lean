@@ -44,6 +44,7 @@ abbrev rafthttp.addPeerToProber.implSpec (impl : val) : Prop :=
       (Val #id)) (Val #us)) (Val #name)) (Val #h))
   {{ RET #(); us ↦*{dq} ss }}
 
+include sem in
 /-- **Trust boundary** (rafthttp stage 6c, D39, the user's choice; until etcd-grove#94 the axiom
 `rafthttp.addPeerToProber.wp_proof`, over the table entry): `addPeerToProber` (`probing_status.go:41-58`)
 builds the probe URLs (`us[i] + ProbingPrefix`, reading `us`), adds them to the prober `p`

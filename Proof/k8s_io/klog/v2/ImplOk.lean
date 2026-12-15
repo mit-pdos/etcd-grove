@@ -79,22 +79,27 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.klog.v2.Assumptions]
 
+include sem in
 /-- The trust boundary of `Background` (until etcd-grove#94 N9a the axiom `klog.Background.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/klog/v2/Background.lean`). -/
 axiom klog.Background.implOk [_root_.Perennial.k8s_io.klog.v2.Assumptions] : klog.Background.implSpec (GF := GF) (hG := hG) k8s_io.klog.v2.Background.impl
 
+include sem in
 /-- The trust boundary of `Errorf` (until etcd-grove#94 N9a the axiom `klog.Errorf.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/klog/v2/Errorf.lean`). -/
 axiom klog.Errorf.implOk [_root_.Perennial.k8s_io.klog.v2.Assumptions] : klog.Errorf.implSpec (GF := GF) (hG := hG) k8s_io.klog.v2.Errorf.impl
 
+include sem in
 /-- The trust boundary of `Warningf` (until etcd-grove#94 N9a the axiom `klog.Warningf.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/klog/v2/Warningf.lean`). -/
 axiom klog.Warningf.implOk [_root_.Perennial.k8s_io.klog.v2.Assumptions] : klog.Warningf.implSpec (GF := GF) (hG := hG) k8s_io.klog.v2.Warningf.impl
 
+include sem in
 /-- The trust boundary of `Verbose.InfoS` (until etcd-grove#94 N9a the axiom `klog.Verbose.InfoS.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/klog/v2/Verbose__InfoS.lean`). -/
 axiom klog.Verbose.InfoS.implOk [_root_.Perennial.k8s_io.klog.v2.Assumptions] : klog.Verbose.InfoS.implSpec (GF := GF) (hG := hG) k8s_io.klog.v2.Verbose.InfoS.impl
 
+include sem in
 /-- The trust boundary of `Verbose.Infof` (until etcd-grove#94 N9a the axiom `klog.Verbose.Infof.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/klog/v2/Verbose__Infof.lean`). -/
 axiom klog.Verbose.Infof.implOk [_root_.Perennial.k8s_io.klog.v2.Assumptions] : klog.Verbose.Infof.implSpec (GF := GF) (hG := hG) k8s_io.klog.v2.Verbose.Infof.impl

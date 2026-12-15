@@ -33,6 +33,7 @@ abbrev bcrypt.CompareHashAndPassword.implSpec (impl : val) : Prop :=
     (App (App (Val impl) (Val #hash)) (Val #pw))
   {{ (err : GoInterface), RET #err; hash ↦*{dh} h ∗ pw ↦*{dp} p }}
 
+include sem in
 /-- **Trust boundary**: `bcrypt.CompareHashAndPassword.spec` of the `opaque` body `golang_org.x.crypto.bcrypt.CompareHashAndPassword.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `bcrypt.CompareHashAndPassword.wp_proof` over the entry itself, which an instance could bind to another body. -/

@@ -45,6 +45,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+include sem in
 /-- The trust boundary of `audit.GetAuditIDTruncated` (until etcd-grove#94 N9b the axiom `audit.GetAuditIDTruncated.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/apiserver/pkg/audit/GetAuditIDTruncated.lean`) and its proof file. -/
 axiom audit.GetAuditIDTruncated.implOk [_root_.Perennial.k8s_io.apiserver.pkg.audit.Assumptions] : audit.GetAuditIDTruncated.implSpec (GF := GF) (hG := hG) k8s_io.apiserver.pkg.audit.GetAuditIDTruncated.impl

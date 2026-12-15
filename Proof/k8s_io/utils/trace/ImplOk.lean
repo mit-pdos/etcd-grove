@@ -45,6 +45,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.utils.trace.Assumptions]
 
+include sem in
 /-- The trust boundary of `(*Trace).LogIfLong` (until etcd-grove#94 N9a the axiom `trace.Trace.LogIfLong.wp_proof`, over
 the table entry); see its spec (`Spec/k8s_io/utils/trace/Trace__LogIfLong.lean`). -/
 axiom trace.Trace.LogIfLong.implOk [_root_.Perennial.k8s_io.utils.trace.Assumptions] :

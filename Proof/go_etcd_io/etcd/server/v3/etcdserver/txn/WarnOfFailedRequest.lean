@@ -40,6 +40,7 @@ abbrev txn.WarnOfFailedRequest.implSpec (impl : val) : Prop :=
       (Val #req)) (Val #resp)) (Val #err))
   {{ RET #(); P }}
 
+include sem in
 /-- **Trust boundary**: `txn.WarnOfFailedRequest.spec` of the `opaque` body `go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `txn.WarnOfFailedRequest.wp_proof` over the entry itself, which an instance could bind to another body. -/

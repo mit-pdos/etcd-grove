@@ -44,6 +44,7 @@ abbrev Client.Close.implSpec (impl : val) : Prop :=
     (App (App (Val impl) (Val #c)) (Val #()))
   {{ (err : GoInterface), RET #err; True }}
 
+include sem in
 /-- The trust boundary of `Client.Close` (until etcd-grove#94 N6 the axiom `Client.Close.wp_proof`, over the
 table entry); see its docstring (`Proof/go_etcd_io/etcd/client/v3/Client__Close.lean`). -/
 axiom Client.Close.implOk [_root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions] : Client.Close.implSpec (GF := GF) (hG := hG) go_etcd_io.etcd.client.v3.Client.Close.impl

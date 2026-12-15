@@ -33,6 +33,7 @@ abbrev membership.RaftCluster.String.implSpec (impl : val) : Prop :=
     (App (App (Val impl) (Val #c)) (Val #()))
   {{ (s : GoString), RET #s; True }}
 
+include sem in
 /-- **Trust boundary**: `membership.RaftCluster.String.spec` of the `opaque` body `go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.String.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `membership.RaftCluster.String.wp_proof` over the entry itself, which an instance could bind to another body. -/

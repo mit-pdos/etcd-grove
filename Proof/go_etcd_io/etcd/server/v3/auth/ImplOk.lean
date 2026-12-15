@@ -39,6 +39,7 @@ abbrev auth.redactToken.implSpec (impl : val) : Prop :=
     (App (Val impl) (Val #token))
   {{ (s : GoString), RET #s; True }}
 
+include sem in
 /-- The trust boundary of `redactToken` (until etcd-grove#94 N7 the axiom `auth.redactToken.wp_proof`,
 over the table entry); see its spec's docstring (`Spec/go_etcd_io/etcd/server/v3/auth/redactToken.lean`). -/
 axiom auth.redactToken.implOk [_root_.Perennial.go_etcd_io.etcd.server.v3.auth.Assumptions] : auth.redactToken.implSpec (GF := GF) (hG := hG) redactToken.impl
@@ -60,6 +61,7 @@ abbrev auth.newTokenProviderJWT.implSpec (impl : val) : Prop :=
 
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
+include sem in
 /-- The trust boundary of `newTokenProviderJWT` (until etcd-grove#94 N7 the axiom
 `auth.newTokenProviderJWT.wp_proof`, over the table entry); see its spec's docstring
 (`Spec/go_etcd_io/etcd/server/v3/auth/newTokenProviderJWT.lean`). -/
@@ -84,6 +86,7 @@ abbrev auth.authStore.AuthInfoFromTLS.implSpec (impl : val) : Prop :=
     (App (App (Val impl) (Val #st)) (Val #(GoInterface.ok ctx)))
   {{ (a : Loc), RET #a; authInfoRO a }}
 
+include sem in
 /-- The trust boundary of `(*authStore).AuthInfoFromTLS` (until etcd-grove#94 N7 the axiom
 `auth.authStore.AuthInfoFromTLS.wp_proof`, over the table entry); see its spec's docstring
 (`Spec/go_etcd_io/etcd/server/v3/auth/authStore__AuthInfoFromTLS.lean`). -/

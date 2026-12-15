@@ -36,6 +36,7 @@ abbrev raftpb.ConfState.String.implSpec (impl : val) : Prop :=
     (App (App (Val impl) (Val #p)) (Val #()))
   {{ (s : GoString), RET #s; csOptCC p dq o }}
 
+include sem in
 /-- **Trust boundary** (M1 csStr, 2026-12-11; E #92). Why it is true (raft `b867cf13` + fork, protobuf-go v1.36.12,
 measured under go1.27.3: `/shared/tmp/zeldovich-proving-3/m1/goev/t/pb/`):
 - `ConfState.String` is `protoimpl.X.MessageStringOf(x)` (`raftpb/raft.pb.go`), that is

@@ -66,16 +66,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.component_base.tracing.Assumptions]
 
+include sem in
 /-- The trust boundary of `tracing.Start` (until etcd-grove#94 N9a the axiom `tracing.Start.wp_proof`, over the
 table entry); see its spec (`Spec/k8s_io/component_base/tracing/Start.lean`). -/
 axiom tracing.Start.implOk [_root_.Perennial.k8s_io.component_base.tracing.Assumptions] [_root_.Perennial.context.Assumptions] :
   tracing.Start.implSpec (GF := GF) (hG := hG) k8s_io.component_base.tracing.Start.impl
 
+include sem in
 /-- The trust boundary of `(*Span).AddEvent` (until etcd-grove#94 N9a the axiom `tracing.Span.AddEvent.wp_proof`);
 see its spec (`Spec/k8s_io/component_base/tracing/Span__AddEvent.lean`). -/
 axiom tracing.Span.AddEvent.implOk [_root_.Perennial.k8s_io.component_base.tracing.Assumptions] :
   tracing.Span.AddEvent.implSpec (GF := GF) (hG := hG) k8s_io.component_base.tracing.Span.AddEvent.impl
 
+include sem in
 /-- The trust boundary of `(*Span).End` (until etcd-grove#94 N9a the axiom `tracing.Span.End.wp_proof`);
 see its spec (`Spec/k8s_io/component_base/tracing/Span__End.lean`). -/
 axiom tracing.Span.End.implOk [_root_.Perennial.k8s_io.component_base.tracing.Assumptions] :

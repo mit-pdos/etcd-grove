@@ -39,6 +39,7 @@ abbrev proto.EqualStatus.implSpec (impl : val) : Prop :=
         (go.GoType.PointerType google_golang_org.genproto.googleapis.rpc.status.Status.ty) #q)))
   {{ (b : Bool), RET #b; ⌜b = true → c = c' ∧ m = m'⌝ }}
 
+include sem in
 /-- protobuf's `proto` is not translated; see the comment at the spec.
 
 (etcd-grove#94 N8, 2026-12-15) Stated of the `opaque` body `google_golang_org.protobuf.proto.Equal.impl` (`TrustedCode/`, goose

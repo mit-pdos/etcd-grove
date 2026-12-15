@@ -31,6 +31,7 @@ abbrev httputil.GracefulClose.implSpec (impl : val) : Prop :=
     (App (Val impl) (Val #resp))
   {{ RET #(); True }}
 
+include sem in
 /-- **Trust boundary** (rafthttp stage 5e-3): etcd's `GracefulClose` (`pkg/httputil/httputil.go`)
 is `io.Copy(io.Discard, resp.Body)` (reads to the end, any error ignored) then `resp.Body.Close()`
 (an error ignored): a response body's reads and close, which the HTTP boundary allows of its

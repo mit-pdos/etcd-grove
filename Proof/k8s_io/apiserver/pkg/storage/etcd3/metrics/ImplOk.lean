@@ -108,36 +108,43 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apiserver.pkg.storage.etcd3.metrics.Assumptions]
 
+include sem in
 /-- The trust boundary of `NewEtcdMetricsTracker` (until etcd-grove#94 N9a the axiom `metrics.NewEtcdMetricsTracker.wp_proof`, over the
 table entry); see its spec (`Spec/k8s_io/apiserver/pkg/storage/etcd3/metrics/NewEtcdMetricsTracker.lean`). -/
 axiom metrics.NewEtcdMetricsTracker.implOk [_root_.Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.Assumptions] :
   metrics.NewEtcdMetricsTracker.implSpec (GF := GF) (hG := hG) k8s_io.apiserver.pkg.storage.etcd3.metrics.NewEtcdMetricsTracker.impl metrics.latencyTrackerOk
 
+include sem in
 /-- The trust boundary of `OperationLatencyTracker.Record` (until etcd-grove#94 N9a the axiom `metrics.OperationLatencyTracker.Record.wp_proof`, over the
 table entry); see its spec (`Spec/k8s_io/apiserver/pkg/storage/etcd3/metrics/OperationLatencyTracker__Record.lean`). -/
 axiom metrics.OperationLatencyTracker.Record.implOk [_root_.Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.Assumptions] :
   metrics.OperationLatencyTracker.Record.implSpec (GF := GF) (hG := hG) k8s_io.apiserver.pkg.storage.etcd3.metrics.OperationLatencyTracker.Record.impl metrics.latencyTrackerOk
 
+include sem in
 /-- The trust boundary of `RecordEtcdBookmark` (until etcd-grove#94 N9a the axiom `metrics.RecordEtcdBookmark.wp_proof`, over the
 table entry); see its spec (`Spec/k8s_io/apiserver/pkg/storage/etcd3/metrics/RecordEtcdBookmark.lean`). -/
 axiom metrics.RecordEtcdBookmark.implOk [_root_.Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.Assumptions] :
   metrics.RecordEtcdBookmark.implSpec (GF := GF) (hG := hG) k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdBookmark.impl
 
+include sem in
 /-- The trust boundary of `RecordEtcdEvent` (until etcd-grove#94 N9a the axiom `metrics.RecordEtcdEvent.wp_proof`, over the
 table entry); see its spec (`Spec/k8s_io/apiserver/pkg/storage/etcd3/metrics/RecordEtcdEvent.lean`). -/
 axiom metrics.RecordEtcdEvent.implOk [_root_.Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.Assumptions] :
   metrics.RecordEtcdEvent.implSpec (GF := GF) (hG := hG) k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdEvent.impl
 
+include sem in
 /-- The trust boundary of `RecordEtcdRequest` (until etcd-grove#94 N9a the axiom `metrics.RecordEtcdRequest.wp_proof`, over the
 table entry); see its spec (`Spec/k8s_io/apiserver/pkg/storage/etcd3/metrics/RecordEtcdRequest.lean`). -/
 axiom metrics.RecordEtcdRequest.implOk [_root_.Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.Assumptions] :
   metrics.RecordEtcdRequest.implSpec (GF := GF) (hG := hG) k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordEtcdRequest.impl
 
+include sem in
 /-- The trust boundary of `RecordListLatency` (until etcd-grove#94 N9a the axiom `metrics.RecordListLatency.wp_proof`, over the
 table entry); see its spec (`Spec/k8s_io/apiserver/pkg/storage/etcd3/metrics/RecordListLatency.lean`). -/
 axiom metrics.RecordListLatency.implOk [_root_.Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.Assumptions] :
   metrics.RecordListLatency.implSpec (GF := GF) (hG := hG) k8s_io.apiserver.pkg.storage.etcd3.metrics.RecordListLatency.impl
 
+include sem in
 /-- The trust boundary of `RecordStorageListMetrics` (until etcd-grove#94 N9a the axiom `metrics.RecordStorageListMetrics.wp_proof`, over the
 table entry); see its spec (`Spec/k8s_io/apiserver/pkg/storage/etcd3/metrics/RecordStorageListMetrics.lean`). -/
 axiom metrics.RecordStorageListMetrics.implOk [_root_.Perennial.k8s_io.apiserver.pkg.storage.etcd3.metrics.Assumptions] :

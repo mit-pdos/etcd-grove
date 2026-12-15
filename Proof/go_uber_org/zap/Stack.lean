@@ -35,6 +35,7 @@ abbrev zap.Stack.implSpec (impl : val) : Prop :=
     (App (Val impl) (Val #k))
   {{ (f : zap.zapcore.Field), RET #f; True }}
 
+include sem in
 /-- **Trust boundary**: `zap.Stack.spec` of the `opaque` body `go_uber_org.zap.Stack.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `zap.Stack.wp_proof` over the entry itself, which an instance could bind to another body. -/

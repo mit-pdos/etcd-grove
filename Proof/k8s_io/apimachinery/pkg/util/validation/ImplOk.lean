@@ -59,10 +59,12 @@ variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.k8s_io.apimachinery.pkg.util.validation.field.Assumptions]
 
 omit package_sem in
+include sem in
 /-- The trust boundary of `IsDNS1123Subdomain` (until etcd-grove#94 N9b the axiom `IsDNS1123Subdomain.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/apimachinery/pkg/util/validation/IsDNS1123Subdomain.lean`) and its proof file. -/
 axiom IsDNS1123Subdomain.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.util.validation.Assumptions] : IsDNS1123Subdomain.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.util.validation.IsDNS1123Subdomain.impl
 
+include sem in
 /-- The trust boundary of `IsDomainPrefixedKey` (until etcd-grove#94 N9b the axiom `IsDomainPrefixedKey.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/apimachinery/pkg/util/validation/IsDomainPrefixedKey.lean`) and its proof file. -/
 axiom IsDomainPrefixedKey.implOk [_root_.Perennial.k8s_io.apimachinery.pkg.util.validation.Assumptions] : IsDomainPrefixedKey.implSpec (GF := GF) (hG := hG) k8s_io.apimachinery.pkg.util.validation.IsDomainPrefixedKey.impl

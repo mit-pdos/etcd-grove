@@ -30,6 +30,7 @@ abbrev os.Getpagesize.implSpec (impl : val) : Prop :=
     (App (Val impl) (Val #()))
   {{ RET #(W64 4096); True }}
 
+include sem in
 /-- The trust boundary (see the spec's file header).
 
 (etcd-grove#94 N8, 2026-12-15) Stated of the `opaque` body `os.Getpagesize.impl` (`TrustedCode/`, goose

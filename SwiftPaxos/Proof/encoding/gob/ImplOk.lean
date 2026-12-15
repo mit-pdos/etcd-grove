@@ -114,6 +114,7 @@ axiom Encoder.EncodeW.implOk [_root_.Perennial.encoding.gob.Assumptions] (π : N
   letI := encoding.gob.swiftLibsOf (GF := GF) π
   Encoder.EncodeW.implSpec (GF := GF) Encoder.Encode.impl
 
+include sem in
 /-- **Trust-boundary axiom** of `(*Decoder).Decode` (until etcd-grove#94 N10 the axiom
 `encoding.gob.Decoder.Decode.wp_proof`, over the table entry): `Decoder__Decode.lean`'s header. -/
 axiom Decoder.Decode.implOk [_root_.Perennial.encoding.gob.Assumptions] (π : Net.NetProtoGS) :

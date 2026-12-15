@@ -62,6 +62,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+include sem in
 /-- **The trust boundary** of `(*defaultFeatureSupportChecker).CheckClient`
 (`feature_support_checker.go:113`): on the default checker, for a client `checkClientOk` accepts (its
 context, its `Maintenance` and its endpoint mutex, read-only), it returns. For `RequestWatchProgress` it

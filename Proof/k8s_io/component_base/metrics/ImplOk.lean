@@ -66,6 +66,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.component_base.metrics.Assumptions]
 
+include sem in
 /-- The trust boundary of `(*HistogramVec).WithContext`, and of the `(*HistogramVecWithContext).WithLabelValues`
 and `(*exemplarHistogramVec).Observe` its post speaks of (until etcd-grove#94 N9a the axiom
 `kmetrics.HistogramVec.WithContext.wp_proof`, over the table entries); see its spec

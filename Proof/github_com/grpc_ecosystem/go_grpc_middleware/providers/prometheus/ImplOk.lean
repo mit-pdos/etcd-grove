@@ -86,6 +86,7 @@ axiom grpc_prometheus.NewServerMetrics.implOk [_root_.Perennial.github_com.grpc_
     grpc_prometheus.NewServerMetrics.implSpec (GF := GF) (hG := hG)
       github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.NewServerMetrics.impl
 
+include sem in
 /-- The trust boundary of `(*ServerMetrics).InitializeMetrics` (until etcd-grove#94 N5 the axiom
 `grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof`, over the table entry): it calls `gs.GetServiceInfo()`
 (which reads the server's registered services under its mutex, changing nothing) and initializes, for each method,
@@ -95,6 +96,7 @@ axiom grpc_prometheus.ServerMetrics.InitializeMetrics.implOk [_root_.Perennial.g
     grpc_prometheus.ServerMetrics.InitializeMetrics.implSpec (GF := GF) (hG := hG)
       github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.InitializeMetrics.impl
 
+include sem in
 /-- The trust boundary of `(*ServerMetrics).StreamServerInterceptor` (until etcd-grove#94 N5 the axiom
 `grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof`, over the table entry): the interceptor records the
 stream's start, calls `handler(srv, ss')` once, `ss'` the stream wrapped in a counting `monitoredServerStream` (its

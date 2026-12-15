@@ -65,6 +65,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : k8s_io.api.core.v1.Assumptions]
 
+include sem in
 /-- The trust boundary of `Resource` (until etcd-grove#94 N9b the axiom `Resource.wp_proof`, over the table entry);
 see its spec (`Spec/k8s_io/api/core/v1/Resource.lean`) and its proof file. -/
 axiom Resource.implOk [_root_.Perennial.k8s_io.api.core.v1.Assumptions] : Resource.implSpec (GF := GF) (hG := hG) k8s_io.api.core.v1.Resource.impl

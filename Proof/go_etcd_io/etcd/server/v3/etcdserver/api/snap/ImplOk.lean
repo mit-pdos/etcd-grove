@@ -47,6 +47,7 @@ abbrev snap.NewMessage.implSpec (impl : val) : Prop :=
           go!"TotalSize" m ↦□ tsz ∗
         msgCloseC m c ∗ isChanBag γc c (V := Bool) (fun _ => iprop(True)) }}
 
+include sem in
 /-- The trust boundary of `snap.NewMessage` (until etcd-grove#94 N4 the axiom `snap.NewMessage.wp_proof`,
 over the table entry); see `NewMessage.lean`'s docstring and the spec's
 (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/NewMessage.lean`). -/
@@ -102,6 +103,7 @@ abbrev snap.Snapshotter.ReleaseSnapDBs.implSpec (impl : val) : Prop :=
       sn.[raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗
       ⌜err = GoInterface.nil ∨ ¬ dirReadOk ss⌝ }}
 
+include sem in
 /-- The trust boundary of `snap.Snapshotter.ReleaseSnapDBs` (until etcd-grove#94 N4 the axiom
 `snap.Snapshotter.ReleaseSnapDBs.wp_proof`, over the table entry); see the spec's docstring
 (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__ReleaseSnapDBs.lean`). -/
@@ -123,6 +125,7 @@ abbrev snap.Snapshotter.SaveDBFrom.implSpec (impl : val) : Prop :=
       ∃ t : List w8, Src (r0 ++ t) ∗
         (⌜err = GoInterface.nil⌝ -∗ ⌜Φ (r0 ++ t) ∧ 0 ≤ sint.Z n⌝ ∗ snapSaved γd id) }}
 
+include sem in
 /-- The trust boundary of `snap.Snapshotter.SaveDBFrom` (until etcd-grove#94 N4 the axiom
 `snap.Snapshotter.SaveDBFrom.wp_proof`, over the table entry); see `Snapshotter__SaveDBFrom.lean`'s
 docstring and the spec's. -/

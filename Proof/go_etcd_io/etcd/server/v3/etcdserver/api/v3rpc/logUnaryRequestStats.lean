@@ -38,6 +38,7 @@ abbrev v3rpc.logUnaryRequestStats.implSpec (impl : val) : Prop :=
       (Val #lg)) (Val #warn)) (Val #info)) (Val #start)) (Val #req)) (Val #resp))
   {{ RET #(); True }}
 
+include sem in
 /-- **Trust boundary**: `v3rpc.logUnaryRequestStats.spec` of the `opaque` body `go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `v3rpc.logUnaryRequestStats.wp_proof` over the entry itself, which an instance could bind to another body. -/

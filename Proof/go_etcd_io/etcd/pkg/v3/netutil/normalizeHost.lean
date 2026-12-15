@@ -33,6 +33,7 @@ abbrev netutil.normalizeHost.implSpec (impl : val) : Prop :=
     (App (Val impl) (Val #h))
   {{ RET #h; True }}
 
+include sem in
 /-- **Trust boundary** (m1-adv, 2026-12-11; narrowed 2026-12-12, ledger "adv: `netutil.normalizeHost`'s axiom narrowed
 to canonical dotted-IPv4 hosts", coordinator-E #92): `normalizeHost(h)` returns `h` for a canonical dotted-IPv4
 `host:port` (`netutil.ipv4HostPort`: four decimal octets at most 255 without leading zeros, joined by `.`, one `:`, a

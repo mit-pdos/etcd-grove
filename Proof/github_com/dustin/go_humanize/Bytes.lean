@@ -32,6 +32,7 @@ abbrev go_humanize.Bytes.implSpec (impl : val) : Prop :=
     (App (Val impl) (Val #n))
   {{ (str : GoString), RET #str; True }}
 
+include sem in
 /-- **Trust boundary**: `go_humanize.Bytes.spec` of the `opaque` body `github_com.dustin.go_humanize.Bytes.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `go_humanize.Bytes.wp_proof` over the entry itself, which an instance could bind to another body. -/

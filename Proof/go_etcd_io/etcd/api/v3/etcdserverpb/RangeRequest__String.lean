@@ -37,6 +37,7 @@ abbrev RangeRequest.String.implSpec (impl : val) : Prop :=
       (Val #()))
   {{ (s : GoString), RET #s; True }}
 
+include sem in
 /-- **Trust boundary**: `RangeRequest.String.spec` of the `opaque` body `go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest.String.impl` (`TrustedCode/`, goose
 `trusted`; etcd-grove#94 N8, 2026-12-15), to which the package's `Assumptions` pin the table entry. Until
 then the axiom `RangeRequest.String.wp_proof` over the entry itself, which an instance could bind to another body. -/
