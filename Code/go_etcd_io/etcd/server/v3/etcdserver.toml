@@ -276,4 +276,10 @@ translate_types = true
 # (etcd-small-3, 2026-11-23, etcd-grove#39) the two `init`s that publish `expvar` variables (`raft.go`,
 # `server.go`) trusted: models that do nothing (TrustedCode/go_etcd_io/etcd/server/v3/etcdserver.lean;
 # until then names-only, the axiom `initFuncsOk`)
-trusted = ["init.1", "init.2"]
+# (etcd-grove#94, 2026-12-15, E's ruling (a) 7740193200) and `metrics.go`'s `init` (`init.0`: the 19
+# `prometheus.MustRegister` calls and the two version gauges' `Set`), its model an `opaque` body
+# independent of the semantics instance, so that goose's `Assumptions` pin the function table to it
+# (`init.«0»_unfold`) and the trust-boundary axiom is about that body (`init_0_implOk`, which consumes
+# the 19 metrics' registration rights; Proof/go_etcd_io/etcd/server/v3/etcdserver/Init.lean), not about
+# the table entry (until then names-only, `initFuncsOk`, whose `{True}` pre consumed no right)
+trusted = ["init.0", "init.1", "init.2"]

@@ -723,7 +723,6 @@ unpinned github_com.gogo.protobuf.proto.RegisterType.wp_proof github.com/gogo/pr
 unpinned github_com.gogo.protobuf.proto.wp_initialize' github.com/gogo/protobuf/proto.init.0
 unpinned github_com.gogo.protobuf.proto.wp_initialize' github.com/gogo/protobuf/proto.init.1
 unpinned github_com.gogo.protobuf.proto.wp_initialize' github.com/gogo/protobuf/proto.init.2
-unpinned go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk go.etcd.io/etcd/server/v3/etcdserver.init.0
 unpinned go_humanize.Bytes.wp_proof github.com/dustin/go-humanize.Bytes
 unpinned gopkg_in.yaml_v2.wp_initialize' gopkg.in/yaml.v2.init.0
 dyn grpc.ClientConn.Close.wp_proof .ParseServiceConfig

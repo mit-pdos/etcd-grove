@@ -22,7 +22,7 @@ axiom EtcdServer.monitorClusterVersions.wp_proof 17687034217395338347
 axiom EtcdServer.monitorStorageVersion.wp_proof 5226093540755695825
 axiom NewRaftLoggerZap.wp_proof 979192242203182539
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 13405531986802281468
-axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
+axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 7553884048655819047
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 583854653928174310
 axiom Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto_initOk 11542028977239128226
 axiom Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink_initOk 5170479257261396460
@@ -52,17 +52,17 @@ axiom backend.newBoltLoggerZap.wp_proof 13117440054845116641
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 501770912656633933
-axiom bootstrap.wp_proof_dist 2697918045084858509
+axiom bootstrap.wp_proof_dist 17691855745106104608
 axiom context.WithValue.wp_proof 13373486472089185988
 axiom context.madeCancelCtx_of_isCancelCtx 12872362788805384868
-axiom etcd_dist.RequestProgress_dist.wp_proof 104727138133905613
-axiom etcd_dist.Serve_dist.wp_proof 11191907504946774370
-axiom etcd_dist.Watch_dist.wp_proof 5662383583982266979
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 15870359242413104152
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 14567304581059913886
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 12044026777825452479
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 6177699146273491474
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 1114504222027781852
+axiom etcd_dist.RequestProgress_dist.wp_proof 15779907377705314544
+axiom etcd_dist.Serve_dist.wp_proof 9773814508714522847
+axiom etcd_dist.Watch_dist.wp_proof 17164087998464126742
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 4108242156174213473
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 13739996062227781443
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 9906036466646974394
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 10238425811361762087
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 4099218573192203685
 axiom fmt.ErrorfStrs.wp_proof 17331059029822018156
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
@@ -175,6 +175,7 @@ axiom types.NewURLs.wp_proof 12086854144772096467
 axiom withVersion.wp_proof 2588678736943414531
 axiom zap.Stack.wp_proof 17341584060487746617
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink.init

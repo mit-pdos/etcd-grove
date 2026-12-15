@@ -383,8 +383,26 @@ noncomputable def Join.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Vnode.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (App (Val (GoInstruction (StructFieldRef localVnode.ty go!"successors"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn")))) (Val #(W64 0))))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Vnode.ty)))) (Val UntypedNil)))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Var "hosts"))
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Vnode.ty)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.PointerType Vnode.ty))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Vnode.ty)))) (Var "h"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType localVnode.ty) go!"insertSuccessor"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType localVnode.ty)))) (Var "vn"))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Vnode.ty)))) (Pair (Var "h") (Var "$value"))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType Vnode.ty))))) (Var "succs"))
   (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Vnode.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Vnode.ty)))) (Val #())))
   (App (App (Val (slice.forRange (go.GoType.PointerType Vnode.ty))) (Var "$range"))
@@ -488,7 +506,7 @@ noncomputable def Join.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Leaves a given Chord ring and shuts down the local vnodes
 
-    go: chord.go:182:16 -/
+    go: chord.go:191:16 -/
 noncomputable def Ring.Leave.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -530,7 +548,7 @@ noncomputable def Ring.Leave.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Shutdown shuts down the local processes in a given Chord ring
     Blocks until all the vnodes terminate.
 
-    go: chord.go:199:16 -/
+    go: chord.go:208:16 -/
 noncomputable def Ring.Shutdown.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -545,7 +563,7 @@ noncomputable def Ring.Shutdown.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Does a key lookup for up to N successors of a key
 
-    go: chord.go:205:16 -/
+    go: chord.go:214:16 -/
 noncomputable def Ring.Lookup.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "n"

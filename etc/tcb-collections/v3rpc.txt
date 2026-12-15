@@ -22,7 +22,7 @@
 # (`grpc.serve`, `grpcServerAt`, `grpcServes`, `grpcServes_persistent`; `etcd_kv_served`'s, in the
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.wp_proof 3360029438426507738
+axiom EtcdServer.leaseTimeToLive.wp_proof 8301246025156556423
 axiom EtcdServer.rangeStream.wp_proof 5054662250681675025
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom RangeRequest.String.wp_proof 1657697191162851352
@@ -72,6 +72,7 @@ axiom v3rpc.pbWatchResponseT_reg 16868547714882690416
 axiom v3rpc.wp_WithTimeout_weak 13293092439776094992
 axiom zap.Stack.wp_proof 17341584060487746617
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl

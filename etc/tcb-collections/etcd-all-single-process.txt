@@ -16,7 +16,7 @@ axiom EtcdServer.monitorClusterVersions.wp_proof 17687034217395338347
 axiom EtcdServer.monitorStorageVersion.wp_proof 5226093540755695825
 axiom NewRaftLoggerZap.wp_proof 979192242203182539
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 13405531986802281468
-axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
+axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 7553884048655819047
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 583854653928174310
 axiom Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto_initOk 11542028977239128226
 axiom Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink_initOk 5170479257261396460
@@ -48,9 +48,9 @@ axiom backend.newBoltLoggerZap.wp_proof 13117440054845116641
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 501770912656633933
-axiom bootstrap.wp_proofOne 4711760973023725165
-axiom bootstrap.wp_proofRestart 2007661402522109842
-axiom bootstrap.wp_proofUnserved 10341774146846616983
+axiom bootstrap.wp_proofOne 11299710099854117016
+axiom bootstrap.wp_proofRestart 2444491568183804631
+axiom bootstrap.wp_proofUnserved 16653152126530275638
 axiom context.WithValue.wp_proof 13373486472089185988
 axiom dataDirAbsent 9693417785279362440
 axiom dataDirFresh 17186240341461054813
@@ -131,6 +131,7 @@ axiom txn.WarnOfFailedRequest.wp_proof 17391891314128642608
 axiom types.NewURLs.wp_proof 12086854144772096467
 axiom zap.Stack.wp_proof 17341584060487746617
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink.init
