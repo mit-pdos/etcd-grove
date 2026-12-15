@@ -74,9 +74,17 @@ server gets back its own state: S5 instantiates them with its invariants):
   commit (the header map, `hdrOwn`, lent until given back), `WriteHeader(st)` before the commit
   (`200 ≤ st ≤ 999`, a status with a body, `hdrsOk`, `□ P.resp … st hs []`), `Write(b)` (committing
   `200` if uncommitted; `□ P.resp … (bs ++ ys)`; all written, or an error with a prefix written and
-  the writer failed).
+  the writer failed). The writer is net/http's `*response` (`conn.readRequest` allocates it, Go 1.27.3
+  `net/http/server.go:1105`, and `conn.serve` hands it to the handler, `server.go:2157`; the model's
+  `models/net/http/server.go:1105`, `:2103`), whose methods are translated (2026-12-15, #94 dyn:
+  producer-pins-type, so `Serve`'s claim of these methods names fixed, translated table entries).
 * `bodyOps rd R τ P S E`: the request body `rd` reads by `io.readerOk` with the state `S` and the
-  errors' evidence `E`: every prefix read meets `P.bodyPre`, and `io.EOF` comes with `P.body`.
+  errors' evidence `E`: every prefix read meets `P.bodyPre`, and `io.EOF` comes with `P.body`. The
+  body is one of the three types net/http's server gives a handler (2026-12-15, #94 dyn): `NoBody`
+  (`noBody`, a value: Go 1.27.3 `net/http/http.go:190`, set by `readTransfer`, `transfer.go:574`,
+  `:579`, `:589`), a `*body` (`transfer.go:576`, `:581`, `:586`), or, for an `Expect: 100-continue`
+  request with a body, the `*expectContinueReader` wrapping it (`server.go:2129-2131`); the model's
+  the same (`models/net/http/transfer.go:571-587`, `server.go:2075-2077`), each `Read` translated.
 * `srvReq r R rd` (persistent): the request's `Method`, `URL` (the URL of `R.path` alone: the model's
   parse of a `reqPath`), `RequestURI` (`R.path`), `Host`, protocol (`HTTP/1.1`), `Header` (`hdrRO`,
   read-only, the lines of `R.hdr`), `Body` (`rd`) and `RemoteAddr`: what the handler and the
@@ -290,6 +298,7 @@ instance srvReq_persistent (r : Loc) (R : HReq) (rd : GoInterface) :
 def respOps (w : GoInterface) (R : HReq) (τ : GName) (P : HProto GF) (I : RespSt → IProp GF) :
     IProp GF :=
   iprop(∃ i : GoInterfaceOk, ⌜w = interface.ok i⌝ ∗
+    ⌜i.ty = go.GoType.PointerType net.http.response.ty⌝ ∗
     (□ ∀ (hs : List HdrLine) (bs : List w8) (ok : Bool) (Φ : val → IProp GF),
       I (none, hs, bs, ok) -∗
       ▷ (∀ hm : Loc, hdrOwn hm hs -∗ (∀ hs', hdrOwn hm hs' -∗ I (none, hs', bs, ok)) -∗ Φ #hm) -∗
@@ -318,7 +327,10 @@ instance respOps_persistent (w : GoInterface) (R : HReq) (τ : GName) (P : HProt
 /-- See the file header. -/
 def bodyOps (rd : GoInterface) (R : HReq) (τ : GName) (P : HProto GF) (S : List w8 → IProp GF)
     (E : List w8 → GoInterface → IProp GF) : IProp GF :=
-  iprop(∃ ri : GoInterfaceOk, ⌜rd = interface.ok ri⌝ ∗ io.readerOk ri (fun _ _ => True) S E ∗
+  iprop(∃ ri : GoInterfaceOk, ⌜rd = interface.ok ri⌝ ∗
+    ⌜ri.ty = go.GoType.PointerType net.http.body.ty ∨ ri.ty = net.http.noBody.ty ∨
+      ri.ty = go.GoType.PointerType net.http.expectContinueReader.ty⌝ ∗
+    io.readerOk ri (fun _ _ => True) S E ∗
     □ (∀ (r : List w8) (e : GoInterface), E r e -∗
       □ P.bodyPre R τ r ∗ (globalAddr io.EOF ↦□ e -∗ □ P.body R τ r)))
 

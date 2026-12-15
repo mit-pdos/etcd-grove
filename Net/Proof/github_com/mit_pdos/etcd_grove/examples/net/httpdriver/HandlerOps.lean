@@ -106,7 +106,7 @@ theorem wp_resp_Header (wi : GoInterfaceOk) (R : HReq) (τ : GName) (P : HProto 
         (∀ hs', net.http.hdrOwn hm hs' -∗ I (none, hs', bs, ok)) }} := by
   iintro %Φ ⟨#Hops, HI⟩ HΦ
   iunfold net.http.respOps at Hops
-  icases Hops with ⟨%i, %Hi, #Hh, -, -⟩
+  icases Hops with ⟨%i, %Hi, -, #Hh, -, -⟩
   cases Hi
   iapply Hh $$ %hs %bs %ok %Φ HI
   inext
@@ -124,7 +124,7 @@ theorem wp_resp_WriteHeader (wi : GoInterfaceOk) (R : HReq) (τ : GName) (P : HP
     {{ RET #(); I (some st, hs, bs, ok) }} := by
   iintro %Φ ⟨#Hops, HI, #Hr⟩ HΦ
   iunfold net.http.respOps at Hops
-  icases Hops with ⟨%i, %Hi, -, #Hw, -⟩
+  icases Hops with ⟨%i, %Hi, -, -, #Hw, -⟩
   cases Hi
   iapply Hw $$ %hs %bs %ok %st %Φ %h HI Hr
   inext
@@ -142,7 +142,7 @@ theorem wp_resp_Write (wi : GoInterfaceOk) (R : HReq) (τ : GName) (P : HProto G
          (∃ bs', I (some (c.getD (W64 200)), hs, bs', false))) }} := by
   iintro %Φ ⟨#Hops, HI, Hb, #Hr⟩ HΦ
   iunfold net.http.respOps at Hops
-  icases Hops with ⟨%i, %Hi, -, -, #Hw⟩
+  icases Hops with ⟨%i, %Hi, -, -, -, #Hw⟩
   cases Hi
   iapply Hw $$ %c %hs %bs %ok %b %ys %dq %Φ %h HI Hb Hr
   inext
