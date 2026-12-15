@@ -28,7 +28,8 @@ def srvPlainPeerUrls (s : Loc) : IProp GF :=
 instance srvPlainPeerUrls_persistent (s : Loc) : Persistent (srvPlainPeerUrls (GF := GF) s) := by
   unfold srvPlainPeerUrls; infer_instance
 
-theorem isServerReqM_plainPeerUrls (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+theorem isServerReqM_plainPeerUrls [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isServerReqM (GF := GF) au s E ρ ⊢ srvPlainPeerUrls s := by
   iintro #Hreq
   iunfold isServerReqM at Hreq
