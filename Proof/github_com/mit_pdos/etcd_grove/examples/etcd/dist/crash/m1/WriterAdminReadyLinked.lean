@@ -3,7 +3,9 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterRoleAddCallLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterRoleAddLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterAdminProvider
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminEntryCall
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthTie
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSessionAtLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminInstalled
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AdminReady
 
 @[expose] public section
@@ -18,8 +20,45 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [go_etcd_io.raft.v3.Assumptions]
 
+/-- All outcomes of the selected method, including a store-level error,
+agree with the committed prefix. The permission check precedes this step. -/
+theorem admin_final (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
+    (hdec : apply.irrDecode m.data = some rq) (hv : uint.Z γk.c0 < uint.Z m.index)
+    (ha : adminDispatchKind (apply.dispatchKind rq) = true)
+    (hdet : authDet rq (kvAuth γk A))
+    (hok : auth.adminOk (kvAuth γk A) (some (auth.authInfoM (apply.principalOf rq))))
+    (hs : List auth.AuthState) (hl : hs.getLast? = some (kvAuth γk A))
+    (ad : apply.AdminReq) (had : apply.adminReqOf rq = some ad)
+    (x : auth.AuthState) (o : auth.Outcome) (hx : hs.getLast? = some x) (ho : ad.capRel x o) :
+    outState x o = kvAuth γk (A ++ [m]) := by
+  rw [hl] at hx
+  cases hx
+  rw [srvAuthAtLog_snoc_adm γk A m rq ht hd hdec hv ha]
+  exact (adminNext_of_det _ _ _ hdet (capRel_outState rq ad _ o had hok ho)).symm
+
+/-- Frame resources unused by a particular method, such as the token
+provider for a RoleAdd. -/
+theorem adminCall_frame (E : apply.AEnv GF) (a : GoInterface)
+    (W F : IProp GF) (Own : auth.AuthNames → List auth.AuthState → IProp GF)
+    (G : Prop) (sel : Option apply.AdminReq) (need : Bool) (γa : auth.AuthNames)
+    (hs : List auth.AuthState) (log : mvcc.Log) (Pre Post : IProp GF) :
+    apply.adminCall E .backend a W Own G sel need γa hs log Pre Post ⊢
+      apply.adminCall E .backend a iprop(W ∗ F) Own G sel need γa hs log Pre Post := by
+  unfold apply.adminCall
+  iintro ⟨%ai, %hai, Hcall⟩
+  iexists ai
+  isplitr
+  · ipureintro; exact hai
+  iintro %ar %r %info %hok %Φ ⟨Hr, Ho, Hrc, Hw, ⟨HW, HF⟩, Htt, Hchain, Hex⟩ HΦ
+  iapply Hcall $$ %ar %r %info %hok %Φ [$Hr $Ho $Hrc $Hw $HW $Htt $Hchain $Hex]
+  inext
+  iintro %resp %err ⟨Htt, He, HW, Hro, Hres⟩
+  iapply HΦ
+  iframe Htt He HW HF Hro Hres
+
 /-- The apply thread lends its backend field and write token for one
-method. The name share and the token provider stay with the caller. -/
+method. The caller retains its share of the current backend name. -/
 theorem adminCall_borrow (E : apply.AEnv GF) (pb store bel : Loc) (γa : auth.AuthNames)
     (T : auth.AuthBkNames) (Pk Wb : IProp GF) (Own : auth.AuthNames → List auth.AuthState → IProp GF)
     (G : Prop) (sel : Option apply.AdminReq) (need : Bool) (hs : List auth.AuthState)
@@ -27,10 +66,10 @@ theorem adminCall_borrow (E : apply.AEnv GF) (pb store bel : Loc) (γa : auth.Au
     let a := interface.mkOk (go.GoType.PointerType applierV3backend.ty) #pb
     authGetUserAt bel (.on γa) (auth.authWTok T) ∗
       (∀ be : go_etcd_io.etcd.server.v3.auth.AuthBackend, beOn bel be -∗
-        apply.adminCall E .backend a
-          iprop((auth.aF go!"be" store ↦{DFrac.own (1 : Qp).half} be ∗
-            auth.authGetUserOk be (.on γa) (auth.authWTok T)) ∗ auth.authWTok T)
-          Own G sel need γa hs log Pre Post) ⊢
+        ∀ ad : apply.AdminReq, ⌜sel = some ad⌝ -∗ apply.adminCall E .backend a
+          iprop(((auth.aF go!"be" store ↦{DFrac.own (1 : Qp).half} be ∗
+            auth.authGetUserOk be (.on γa) (auth.authWTok T)) ∗ auth.authWTok T) ∗ auth.tpAdmin store (.on γa))
+          Own G (some ad) need γa hs log Pre Post) ⊢
       apply.adminCall E .backend a (adminWC store bel γa Pk E.f T Wb)
         Own G sel need γa hs log Pre Post := by
   intro a
@@ -45,14 +84,14 @@ theorem adminCall_borrow (E : apply.AEnv GF) (pb store bel : Loc) (γa : auth.Au
   iunfold adminW at HW
   icases HW with ⟨⟨%be, ⟨Hbe, HT⟩, #Hon⟩, Htp⟩
   ihave #Hgu := getUser_of_beOn bel (.on γa) (auth.authWTok T) be $$ [$Hget $Hon]
-  ihave Hcall := Hcall $$ %be Hon
+  ihave Hcall := Hcall $$ %be Hon %ar %hok.2.2.2.2.2
   iunfold apply.adminCall at Hcall
   icases Hcall with ⟨%ai, %hai, Hcall⟩
   change GoInterface.ok _ = GoInterface.ok ai at hai
   cases hai
-  iapply Hcall $$ %ar %r %info %hok %Φ [$Hr $Ho $Hrc $Hw $Hbe $Hgu $HT $Htt $Hchain $Hex]
+  iapply Hcall $$ %ar %r %info %(⟨hok.1, hok.2.1, hok.2.2.1, hok.2.2.2.1, hok.2.2.2.2.1, rfl⟩) %Φ [$Hr $Ho $Hrc $Hw $Hbe $Hgu $HT $Htp $Htt $Hchain $Hex]
   inext
-  iintro %resp %err ⟨Htt, He, ⟨⟨Hbe, -⟩, HT⟩, Hro, Hres⟩
+  iintro %resp %err ⟨Htt, He, ⟨⟨⟨Hbe, -⟩, HT⟩, Htp⟩, Hro, Hres⟩
   iapply HΦ
   iframe Htt He Hro Hres
   iunfold adminWC
@@ -116,7 +155,9 @@ theorem roleAdd_ready [HasExt Fs.fsExt] [ExtSemantics clockExt] [ClockSemOk] [Ha
       (some (.roleAdd name)) (apply.needAdminPermission rq) hs log Pre Post
     isplitr
     · iexact Hgu
-    iintro %be #Hon
+    iintro %be #Hon %ad %had
+    cases had
+    iapply adminCall_frame E _ _ (auth.tpAdmin store (.on γa)) Own AG _ _ _ _ _ _ _
     ihave Hbatch := Hbatch $$ %be Hon
     iapply writerRoleAdd_adminCall E Ch pb store opts hstore R (auth.authWTok T) (apply.bkWT d)
       be d γa hs name _ hfinal log Pre Q Post AG (apply.needAdminPermission rq)

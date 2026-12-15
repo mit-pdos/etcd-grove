@@ -1126,6 +1126,23 @@ def srvPrI (γr : ReadNames) (k0 : Nat) (γls : GName) (v : GMap GoString BktDat
   iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗ monoNatAuthOwn γls (1 : Qp).half A.length ∗
     ⌜restImgI γr k0 A v⌝)
 
+/-- Every restart image has a recorded auth revision. -/
+theorem srvPrI_ne_true (γr : ReadNames) (k0 : Nat) (γls : GName) :
+    ⊢ (⌜srvPrI (GF := GF) γr k0 γls ≠ (fun _ => iprop(True))⌝ : IProp GF) := by
+  by_cases h : srvPrI (GF := GF) γr k0 γls = (fun _ => iprop(True))
+  · ihave H : srvPrI (GF := GF) γr k0 γls ∅ $$ []
+    · rw [h]; itrivial
+    iunfold srvPrI at H
+    icases H with ⟨%A, -, -, %hi⟩
+    have hr := hi.2.1.2.2.1
+    simp [authDataOf] at hr
+  ipureintro; exact h
+
+theorem srvPrI_ne_trivial (γr : ReadNames) (k0 : Nat) (γls : GName) (d : mvcc.KBReal) :
+    ⊢ (⌜(fun _ : mvcc.KBReal => srvPrI (GF := GF) γr k0 γls) ≠ (fun _ _ => iprop(True))⌝ : IProp GF) := by
+  ihave %hne := srvPrI_ne_true (GF := GF) γr k0 γls
+  ipureintro; exact fun h => hne (congrFun h d)
+
 theorem srvPrI_to_srvPr (γr : ReadNames) (k0 : Nat) (γls : GName) (v : GMap GoString BktData) :
     srvPrI (GF := GF) γr k0 γls v ⊢ srvPr γr k0 γls v := by
   unfold srvPrI srvPr
