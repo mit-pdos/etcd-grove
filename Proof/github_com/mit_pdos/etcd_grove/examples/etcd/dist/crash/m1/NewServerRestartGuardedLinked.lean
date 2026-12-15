@@ -1190,7 +1190,8 @@ theorem NewServer.wp_proofRCoreGuarded
   -- its plain form and the image's auth buckets at `kvAuth ρ.rd.kv A` (codex-1's `restart_authInputs`; the
   -- image premise is at the start state, `imageRestAt`, read at the recovered state through `HauA0`)
   have HimgG := (imageRestAt_iff_G ((restartNames_kvAuth HrN A).symm.trans HauA0)).1 Himg
-  imod restart_authInputs HrN HimgG d $$ HkvI Hsrl HAr with %⟨hlenA, hplA, hbkA⟩
+  imod restart_authInputs HrN HimgG d $$ HkvI Hsrl HAr with %HauIn
+  obtain ⟨hlenA, hplA, hbkA⟩ := HauIn
   have h0A : ([[], []] : mvcc.Log) <+: kvModel ρ.rd.kv A := by
     have := kvModel_prefix ρ.rd.kv [] A (List.nil_prefix)
     rwa [show kvModel ρ.rd.kv [] = ρ.rd.kv.log0 from rfl, Hlog0] at this
@@ -1788,7 +1789,7 @@ theorem NewServer.wp_proofRCoreGuarded
     ihave HRDa : authRdSupply RD $$ [HRDa]
     · unfold authRdSupply; iexact HRDa
     iunfold authAbandonM at HAb
-    imod HAb $$ %(auth.bump auth.bootState) HRDa HAres with HAo
+    imod HAb $$ %srvAuthSt0 HRDa HAres with HAo
     ihave Hhalf := authOpenM_join M d $$ [Hopen HAo]
     · iframe Hopen HAo
     -- (2026-11-29, the meta-read fix) with the meta reader's share, its slot not yet paid
