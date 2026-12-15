@@ -25,10 +25,37 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-theorem auth.authStore.commitRevision.wp_proof
+/-- The one operation commitRevision needs from the held batch transaction. -/
+def auth.saveRevisionOp (ti : GoInterfaceOk) (Lk : AuthState → IProp GF → IProp GF)
+    (RbA : AuthState → AuthWr → IProp GF) : IProp GF :=
+  iprop(□ (∀ (st : AuthState) (X : IProp GF) (rev : w64),
+    {{ Lk st X ∗ ⧗ 1 ∗ RbA st (.saveRev rev) }}
+      (App (Val #(methods ti.ty go!"UnsafeSaveAuthRevision" ti.v)) (Val #rev))
+    {{ RET #(); Lk { st with revision := uint.nat rev } X }}))
+
+instance auth.saveRevisionOp_persistent (ti : GoInterfaceOk) (Lk : AuthState → IProp GF → IProp GF)
+    (RbA : AuthState → AuthWr → IProp GF) : Persistent (saveRevisionOp ti Lk RbA) := by
+  unfold saveRevisionOp; infer_instance
+
+/-- Updating the in-memory revision and saving it only need the current
+session. The caller decides when to close the batch and return its resources. -/
+theorem auth.authStore.commitRevision.wp_save
     (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG)) :
-    auth.authStore.commitRevision.spec (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb ti Lk Sw sta X hs st0 BL RbA
+    ∀ (st : Loc) (R : IProp GF) (M : AuthMode)
+    (ti : GoInterfaceOk) (Lk : AuthState → IProp GF → IProp GF)
+    (sta : AuthState) (X : IProp GF)
+    (hs : List AuthState) (st0 : AuthState)
+    (RbA : AuthState → AuthWr → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
+      saveRevisionOp ti Lk RbA ∗ Lk sta X ∗ authOwnF M hs ∗ capNext M hs (bump sta) ∗
+      saveRevRb RbA M sta ∗
+      ⌜histLast M hs st0 ∧ sta.revision = st0.revision ∧ sta.revision + 1 < 2 ^ 64 ∧
+        (M.isOn = true → M ≠ .any → permKeysOk sta) ∧ (M.isOn = false → M ≠ .any → sta.enabled = false)⌝ }}
+    (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"commitRevision"))
+      (Val #(GoInterface.ok ti)))
+  {{ RET #(); ∃ rev : Nat, ⌜revAfter M sta rev⌝ ∗ Lk { sta with revision := rev } X ∗
+      authOwnF M (hs ++ [bump sta]) }} := by
+  intro st R M ti Lk sta X hs st0 RbA
   wp_start as ⟨#Hinv, #Hlk, HLk, Hown, #Hcap, #HRb, %Hp⟩
   obtain ⟨Hlast, Hsrev, Hfit, Hk, Hoff⟩ := Hp
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
@@ -36,9 +63,7 @@ theorem auth.authStore.commitRevision.wp_proof
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, #Hrevinv, -⟩
-  ihave #Hlk' := Hlk
-  iunfold authBatchTxLk at Hlk'
-  icases Hlk' with ⟨-, -, -, -, -, -, -, #HSaveRev, -⟩
+  iunfold saveRevisionOp at Hlk
   wp_auto
   wp_apply_core sync.atomic.wp_AddUint64 $$ [] [-Hatomic]
   · iexact Hatomic
@@ -95,7 +120,7 @@ theorem auth.authStore.commitRevision.wp_proof
   iunfold saveRevRb at HRb
   ihave #HRbx := HRb $$ %x %hrev
   wp_bind (App (Val #(methods ti.ty go!"UnsafeSaveAuthRevision" ti.v)) (Val #x))
-  iapply HSaveRev $$ %sta %X %x [$HLk $Hrc $HRbx]
+  iapply Hlk $$ %sta %X %x [$HLk $Hrc $HRbx]
   inext
   iintro HLk
   wp_auto
@@ -104,6 +129,19 @@ theorem auth.authStore.commitRevision.wp_proof
   iframe HLk Hown'
   ipureintro
   exact hrev
+
+theorem auth.authStore.commitRevision.wp_proof
+    (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG)) :
+    auth.authStore.commitRevision.spec (GF := GF) (hG := hG) := by
+  intro st R M P f T Wb ti Lk Sw sta X hs st0 BL RbA
+  iintro %Φ ⟨#Hpkg, #Hinv, #Hlk, HLk, Hown, #Hcap, #HRb, %Hp⟩ HΦ
+  iunfold authBatchTxLk at Hlk
+  icases Hlk with ⟨-, -, -, -, -, -, -, #HSaveRev, -⟩
+  iapply (auth.authStore.commitRevision.wp_save h_Revision st R M ti Lk sta X hs st0 RbA)
+    $$ %Φ [$Hpkg $Hinv $HLk $Hown $Hcap $HRb] HΦ
+  isplitr
+  · iunfold saveRevisionOp; iexact HSaveRev
+  ipureintro; exact Hp
 
 end proof
 
