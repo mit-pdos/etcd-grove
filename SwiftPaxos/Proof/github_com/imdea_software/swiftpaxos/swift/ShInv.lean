@@ -135,20 +135,21 @@ variable [go_gctx : GoGlobalContext]
 variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [π : NetProtoGS] [Perennial.github_com.imdea_software.swiftpaxos.sp.GobFmt] [SwCfg]
 variable [swift.Assumptions]
 
-/-- A lock's `state` cell is never owned whole (the lock invariant holds a quarter of it). (Ported
-2026-11-24 to Perennial's `internal/sync` Go model: the cell is the `Mutex`'s `state`, a `w32`.) -/
-theorem swift.isLock_own_false (m : Loc) (R : IProp netDistGF) (v : w32) :
-    isLock m R ∗
+/-- A lock's `state` cell is never owned whole (the lock invariant holds it). (Ported
+2026-12-15 to Perennial's verified `internal/sync.Mutex`: the invariant holds the whole cell.) -/
+theorem swift.isLock_own_false (γ : _root_.Perennial.internal.sync.LockNames) (m : Loc)
+    (R : IProp netDistGF) (v : w32) :
+    isLock γ m R ∗
       typedPointsto (structFieldRef _root_.Perennial.internal.sync.Mutex go!"state" m) v (DFrac.own 1)
       ⊢ |={⊤}=> False := by
   iintro ⟨#Hm, Hp⟩
   rw [isLock_unseal]; unfold isLockDef
   iNamed Hm
   iinv Hinv with Hi Hclose
-  icases Hi with ⟨%v', >Hq, -⟩
+  icases Hi with ⟨%v', %c, %tr, >Hq, -⟩
   icases typedPointsto_w32_frac_valid _ _ _ _ _ $$ Hq Hp with %Hbad
   exfalso
-  have h : (Qp.quarter : Rat) + (1 : Qp) ≤ 1 := Hbad
+  have h : ((1 : Qp) : Rat) + (1 : Qp) ≤ 1 := Hbad
   simp at h
   grind
 
@@ -156,7 +157,7 @@ theorem swift.isLock_own_false (m : Loc) (R : IProp netDistGF) (v : w32) :
 Perennial's `sync.Mutex` is now a struct whose field `mu` is the lock. -/
 theorem swift.isMutex_own_false (m : Loc) (R : IProp netDistGF) (v : sync.Mutex) :
     (∃ γm, sync.isMutex γm m R) ∗ typedPointsto m v (DFrac.own 1) ⊢ |={⊤}=> False := by
-  iintro ⟨#Hm, Hp⟩
+  iintro ⟨⟨%γm, #Hm⟩, Hp⟩
   iStructNamed Hp
   iStructNamed mu
   rw [sync.isMutex_unseal]; unfold sync.isMutexDef
@@ -188,7 +189,7 @@ theorem swift.shInv_fresh (γsh : GName) (d : Loc) (q : Qp) :
     · iframe Hmd; iexact Hl
     iexfalso; iexact Hf
   | none =>
-    imod sync.init_Mutex (swift.succInv d) (⊤ \ ↑swift.shN) _ $$ Hl HR with #Hmx
+    imod sync.init_Mutex (swift.succInv d) (⊤ \ ↑swift.shN) _ $$ Hl HR with ⟨%γHmx, #Hmx⟩
     imod ghost_map_insert d q hd $$ Ha with ⟨Ha, He⟩
     imod Hclose $$ [Ha] with -
     · inext; iunfold swift.shInv; iexists (m.insert d q); iframe Ha
