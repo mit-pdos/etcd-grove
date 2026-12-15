@@ -260,11 +260,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ (fun _ => iprop(True)) TMn hfix5
     (srvLink γr.raft.raft ρ.lw) (lkMoveK_srvLink (snapγ γ π0 d'.γB) γr.raft.raft ρ.lw) (CIP := CIP) (HkS := HkS) (TMs := TMo) $$ []
   · iframe #
-    isplitr
-    · iapply isAlarmStore_noRW _ _ _ _ (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot))))
-      iexact HnewAl
-    · iintro !> %id %r %r' -
-      iapply backend.rbUpdS_true
+    iapply isAlarmStore_noRW _ _ _ _ (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot))))
+    iexact HnewAl
   -- step 4: the applier state
   -- (P6.2) the new applier at `E'`, and the auth part of the row there, by the mode (`kvAuthM_snap`)
   -- (the claim tie's ghost) the lease-primary applier's context at the new environment, from the server's view
