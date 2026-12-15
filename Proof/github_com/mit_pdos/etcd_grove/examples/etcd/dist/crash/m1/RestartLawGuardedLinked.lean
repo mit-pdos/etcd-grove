@@ -343,7 +343,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
   iframe Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist, trivial⟩
+  · ipureintro; exact ⟨server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist (by rw [hraft]; rfl), trivial⟩
   simp only [Robust.MemberDiskI.built, builtI, memberGuarded_built]
   iunfold builtPinned
   iright

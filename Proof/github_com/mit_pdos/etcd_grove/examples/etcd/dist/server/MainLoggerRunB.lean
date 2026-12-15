@@ -64,10 +64,11 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- The auth-on service uses the cluster's history name for grants.
-The auth-off service needs only the ordinary KV agreement. -/
+/-- The auth-on service uses the cluster's history name for grants, and the cluster's committed log for tokens
+(`Γ.cl`, #84 T2, 2026-12-15). The auth-off service needs only the ordinary KV agreement. -/
 def kvServeCongr (au : Bool) (ρ : ReqNames) (Γ : DistView) : Prop :=
-  bif au then kvCongr ρ.rd.kv Γ.kv ∧ ρ.rd.kv.hist = Γ.kv.hist else kvCongr ρ.rd.kv Γ.kv
+  bif au then kvCongr ρ.rd.kv Γ.kv ∧ ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl
+  else kvCongr ρ.rd.kv Γ.kv
 
 theorem kvServeCongr.basic {au : Bool} {ρ : ReqNames} {Γ : DistView} (h : kvServeCongr au ρ Γ) :
     kvCongr ρ.rd.kv Γ.kv := by
@@ -76,10 +77,11 @@ theorem kvServeCongr.basic {au : Bool} {ρ : ReqNames} {Γ : DistView} (h : kvSe
   · exact h.1
 
 theorem kvServeCongr.of_hist (au : Bool) (ρ : ReqNames) (Γ : DistView)
-    (h : kvCongr ρ.rd.kv Γ.kv) (hh : ρ.rd.kv.hist = Γ.kv.hist) : kvServeCongr au ρ Γ := by
+    (h : kvCongr ρ.rd.kv Γ.kv) (hh : ρ.rd.kv.hist = Γ.kv.hist) (hc : Γ.cl = some ρ.rd.raft.raft.cl) :
+    kvServeCongr au ρ Γ := by
   cases au
   · exact h
-  · exact ⟨h, hh⟩
+  · exact ⟨h, hh, hc⟩
 
 /-- **The `NewServer` step over a built row `Bt`** (I-F, I-R; `server.go` `MainLogger`'s `NewServer(cfg)`): as
 `MainLogger.nsStepC`, the success arm's `memberBuiltLK K srv ρ E₀ lg γn idm (2^48-1) false lm γl` replaced by

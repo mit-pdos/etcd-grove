@@ -75,6 +75,17 @@ theorem watchUpOn_M (Γ : DistView) (mid : w64) (R : v3rpc.WSrv GF) (h : R.E.aut
   | progress => itrivial
   | other => itrivial
 
+/-- **R1 gives the stream's own token's binding** (`hdrBindV_of_T` at the info's header). -/
+theorem watchTokBindV_of_memberWV (Γ : DistView) (mid : w64) (T : IProp GF) (tok : Option GoString) :
+    memberWV T Γ mid ⊢ watchTokBindV Γ mid T tok := by
+  unfold watchTokBindV infoBindV
+  iintro #Hm !> %info Hb
+  iapply (hdrBindV_of_T T (.on (Γ.au mid)) (Γ.au mid) rfl Γ.cl tok ⟨W64 0, info.Username', W64 0⟩)
+  isplitl []
+  · iexact Hm
+  rw [← infoBoundT_eq]
+  iexact Hb
+
 /-- **The member's response content is the entry's** (`watchDn` is `watchDnT srvTLSId`), given the member's facts
 (`memberWV` at its TLS fact) and its binding to the view. -/
 theorem watchDnOn_M (Γ : DistView) (mid : w64) (s : Loc) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF)
@@ -84,10 +95,12 @@ theorem watchDnOn_M (Γ : DistView) (mid : w64) (s : Loc) (R : v3rpc.WSrv GF) (W
         v3rpc.watchDn γs R W (auth.mdTokenOf md) j m -∗ etcdWatchDnVOn Γ mid md γs j m := by
   subst hs
   iintro ⟨#Hm, #Hb⟩ !> %md %γs %j %m H
+  ihave #Hk := watchTokBindV_of_memberWV Γ mid (srvTLSId R.s) (auth.mdTokenOf md) $$ Hm
+  icases Hm with ⟨#HT, -⟩
   rw [v3rpc.watchDn_eq]
   unfold etcdWatchDnVOn
   iexists R, W, srvTLSId
-  iframe Hm Hb H
+  iframe HT Hk Hb H
 
 section member
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
@@ -143,12 +156,12 @@ end member
 /-! ## Client side -/
 
 /-- **A create's check at the view**: the member's check (`watchAuthedT` at its tag, `.on (Γ.au mid)`, at the bound
-`n`), its binding (`memberWV`), the client's floor at `m ≤ n` and its token fact give a user `userOk` allows,
+`n`), the stream's token's binding (`watchTokBindV`), the client's floor at `m ≤ n` and its token fact give a user `userOk` allows,
 permitted to read the watched range at `kvAuth Γ.kv L` for a committed `L ⊒ L₀` (`watchCheckedD`'s content). -/
 theorem watchCheckV_D (Γ : DistView) (γR : ServerRaftNames) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (mid : w64) (L₀ : List EntryModel) (m n : Nat) (hmn : m ≤ n) (tag : GName)
     (T : IProp GF) (tok : Option GoString) (key rangeEnd : GoString) :
-    tokAttV Γ.kv.rlog P om tok ∗ authFloorD Γ γR mid L₀ m ∗ memberWV T Γ mid ∗
+    tokAttV Γ.cl P om tok ∗ authFloorD Γ γR mid L₀ m ∗ watchTokBindV Γ mid T tok ∗
         auth.modeTag tag (.on (Γ.au mid)) ∗ v3rpc.watchAuthedT tag T tok n key rangeEnd ⊢
       |={⊤}=> ∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (L : List EntryModel), srvReqLogLb γR L ∗
         ⌜userOk P info.Username' ∧ L₀ <+: L ∧
@@ -165,14 +178,13 @@ theorem watchCheckV_D (Γ : DistView) (γR : ServerRaftNames) (P : Option GoStri
   ihave Hw' := Hwnd $$ %⊤ %i %st %hE Hst
   imod Hw' with ⟨%L', %HL', HL'⟩
   ihave Hbi := Hb $$ %(rfl)
-  ihave #Hh : iprop(hdrBindV Γ.kv.rlog tok ⟨W64 0, info.Username', W64 0⟩) $$ [Hbi]
-  · iapply (hdrBindV_of_T T (.on (Γ.au mid)) (Γ.au mid) rfl)
-    isplitl []
-    · iexact Hm
-    rw [← infoBoundT_eq]
-    iexact Hbi
+  ihave #Hh : iprop(hdrBindV Γ.cl tok ⟨W64 0, info.Username', W64 0⟩) $$ [Hbi]
+  · iunfold watchTokBindV at Hm
+    ihave Hi := Hm $$ %info Hbi
+    iunfold infoBindV at Hi
+    iexact Hi
   ihave %Hu : iprop(⌜userOk P info.Username'⌝) $$ []
-  · iapply (userOk_of_bindV Γ.kv.rlog P om ho tok ⟨W64 0, info.Username', W64 0⟩)
+  · iapply (userOk_of_bindV Γ.cl P om ho tok ⟨W64 0, info.Username', W64 0⟩)
     iframe Ha Hh
   imodintro
   iexists info, L'
@@ -189,8 +201,8 @@ theorem watchCreatedV_D (Γ : DistView) (γR : ServerRaftNames) (P : Option GoSt
     (ho : outTokOk P om) (mid : w64) (L₀ : List EntryModel) (m₀ : Nat) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF)
     (tls : Loc → IProp GF) (r : v3rpc.WRun GF) (hr : r.srv = R) (tok : Option GoString)
     (c : v3rpc.CreateReqM) (m : v3rpc.WatchRespM) (hc : m.canceled = false) (hmn : m₀ ≤ c.bound) :
-    tokAttV Γ.kv.rlog P om tok ∗ authFloorD Γ γR mid L₀ m₀ ∗ watchSrvAtVOn Γ mid R W ∗
-        memberWV (tls R.s) Γ mid ∗ v3rpc.ctrlWatcherT tls r tok (.create c) m ⊢
+    tokAttV Γ.cl P om tok ∗ authFloorD Γ γR mid L₀ m₀ ∗ watchSrvAtVOn Γ mid R W ∗
+        watchTokBindV Γ mid (tls R.s) tok ∗ v3rpc.ctrlWatcherT tls r tok (.create c) m ⊢
       |={⊤}=> ∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (L : List EntryModel), srvReqLogLb γR L ∗
         ⌜userOk P info.Username' ∧ L₀ <+: L ∧
           auth.permitted (kvAuth Γ.kv L) (auth.authInfoM info) (apply.watchKey c.key) c.rangeEnd .read⌝ := by

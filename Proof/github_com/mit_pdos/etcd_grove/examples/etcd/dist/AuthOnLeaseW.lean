@@ -84,7 +84,7 @@ theorem etcdLeaseGrantSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF
     icases Hr with ⟨%hm, %L, -, -, HQ⟩
     iexists _
     iexact HQ
-  ihave Hc' := leaseCheckV_M T E (Γ.au mid) hM Γ.kv.rlog _ n _ $$ [HM Hc]
+  ihave Hc' := leaseCheckV_M T E (Γ.au mid) hM Γ.cl _ n _ $$ [HM Hc]
   · iframe HM Hc
   iapply Hk $$ %m %Hid Hlive HQ Hc'
 
@@ -118,7 +118,7 @@ theorem etcdLeaseRevokeSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv G
     icases Hr with ⟨%hm, %L, -, -, -, HQ⟩
     iexists _
     iexact HQ
-  ihave Hc' := leaseCheckV_M T E (Γ.au mid) hM Γ.kv.rlog _ n _ $$ [HM Hc]
+  ihave Hc' := leaseCheckV_M T E (Γ.au mid) hM Γ.cl _ n _ $$ [HM Hc]
   · iframe HM Hc
   iapply Hk $$ HQ Hc'
 
@@ -138,7 +138,7 @@ fact give the entry's precondition at member `mid`; its reply gives the axiom's 
 theorem etcdLeaseGrantSpecVOn_D (Γ : DistView) (mid : w64) (γR : ServerRaftNames) (hr : γR.raft.log = Γ.kv.rlog)
     (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (md : GrpcMd) (ttl : w64) (L₀ : List EntryModel)
     (n₀ : Nat) (Q : w64 → KVState → IProp GF) (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
+    (□ ∀ d, Ψe d) ∗ tokAttV Γ.cl P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
         auth.authPubLbM (.on (Γ.au mid)) n₀ ∗ □ (∀ id : w64, writeAuD Γ.kv P (.leaseGrant id ttl) L₀ (Q id)) ⊢
       etcdLeaseGrantSpecVOn Γ mid md (ttl, W64 0) (grantPostD Γ mid P n₀ ttl Q) Ψe := by
   unfold etcdLeaseGrantSpecVOn
@@ -173,7 +173,7 @@ theorem etcdLeaseGrantSpecVOn_D (Γ : DistView) (mid : w64) (γR : ServerRaftNam
   iframe Hn
   isplitr
   · ipureintro; exact Nat.le_refl _
-  iapply (leaseCheckD_of_V (Γ.au mid) Γ.kv.rlog P om ho _ n₀ _)
+  iapply (leaseCheckD_of_V (Γ.au mid) Γ.cl P om ho _ n₀ _)
   iframe Ha Hc
 
 /-- **The `authd` revocation post at member `mid`** (`Lease_RevokeOn_dist`'s, at the reply's model; the write check
@@ -191,7 +191,7 @@ theorem etcdLeaseRevokeSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistVi
     (γR : ServerRaftNames) (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
     (md : GrpcMd) (id : w64) (L₀ : List EntryModel) (n₀ : Nat) (Q : KVState → IProp GF)
     (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
+    (□ ∀ d, Ψe d) ∗ tokAttV Γ.cl P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
         auth.authPubLbM (.on (Γ.au mid)) n₀ ∗ writeAuD Γ.kv P (.leaseRevoke id) L₀ Q ⊢
       etcdLeaseRevokeSpecVOn Γ mid md id (revokePostD eps Γ γR mid P n₀ id L₀ Q) Ψe := by
   unfold etcdLeaseRevokeSpecVOn writeAuD
@@ -221,7 +221,7 @@ theorem etcdLeaseRevokeSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistVi
   iframe Hn
   isplitr
   · ipureintro; exact Nat.le_refl _
-  iapply (leaseCheckD_of_V (Γ.au mid) Γ.kv.rlog P om ho _ n₀ _)
+  iapply (leaseCheckD_of_V (Γ.au mid) Γ.cl P om ho _ n₀ _)
   iframe Ha Hc
 
 end leaseW

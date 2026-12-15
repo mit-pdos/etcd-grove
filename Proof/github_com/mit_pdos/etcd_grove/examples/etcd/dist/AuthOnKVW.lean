@@ -123,7 +123,7 @@ theorem kvAu1G_grant_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
     (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist)
     (tok : Option GoString) (f : KVState → KVState) (rq : apply.IRRModel) (L₀ : List EntryModel)
     (Q : KVState → IProp GF) :
-    memberWV T Γ mid ∗ kvAu1G Γ.kv f (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog tok) rq L₀) Q ⊢
+    memberWV T Γ mid ∗ kvAu1G Γ.kv f (writeGrantG Γ.kv (hdrBindV Γ.cl tok) rq L₀) Q ⊢
       kvAu1G ρ.kv f (writeGrantG ρ.kv (v3rpc.hdrBoundT T E.authMode tok) rq L₀) Q := by
   rw [kvAu1G_kvCongr hk]
   have he : writeGrantG (GF := GF) ρ.kv (v3rpc.hdrBoundT T E.authMode tok) rq L₀ =
@@ -132,19 +132,19 @@ theorem kvAu1G_grant_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
   rw [he]
   refine kvAu1G_mono_with Γ.kv f _ _ Q _ (fun σ => ?_)
   exact writeGrantG_mono_with Γ.kv _ _ rq L₀ σ _
-    (fun hm => hdrBindV_of_T T E.authMode (Γ.au mid) hM Γ.kv.rlog tok hm)
+    (fun hm => hdrBindV_of_T T E.authMode (Γ.au mid) hM Γ.cl tok hm)
 
 /-- **A member's reply grant gives the view's.** -/
 theorem writeGrantVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView)
     (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hk : kvCongr ρ.kv Γ.kv) (tok : Option GoString)
     (rq : apply.IRRModel) :
-    memberWV T Γ mid ∗ v3rpc.writeGrantOn T E ρ tok rq ⊢ writeGrantVOn Γ.kv.rlog Γ.kv tok rq := by
+    memberWV T Γ mid ∗ v3rpc.writeGrantOn T E ρ tok rq ⊢ writeGrantVOn Γ.cl Γ.kv tok rq := by
   unfold v3rpc.writeGrantOn writeGrantVOn
   iintro ⟨⟨#HT, #HR⟩, %hm, %L, %Hgr, #Hb, -⟩
   iexists hm, L
   isplitr
   · ipureintro; exact (grantedAt_kvCongr hk _ _).1 Hgr
-  iapply (hdrBindV_of_T T E.authMode (Γ.au mid) hM Γ.kv.rlog tok hm)
+  iapply (hdrBindV_of_T T E.authMode (Γ.au mid) hM Γ.cl tok hm)
   isplitl []
   · iframe HT HR
   iexact Hb
@@ -266,12 +266,12 @@ def writePostD [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerR
 `authd` update's grant (`opGrantD`'s) and the one it stashes, at `userOk P`. -/
 theorem grantD_of_V (Γ : DistView) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
     (tok : Option GoString) (rq : apply.IRRModel) (L₀ : List EntryModel) (σ : KVState) :
-    tokAttV (GF := GF) Γ.kv.rlog P om tok ∗ writeGrantG Γ.kv (hdrBindV Γ.kv.rlog tok) rq L₀ σ ⊢
+    tokAttV (GF := GF) Γ.cl P om tok ∗ writeGrantG Γ.kv (hdrBindV Γ.cl tok) rq L₀ σ ⊢
       writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq L₀ σ ∗
         writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq L₀ σ := by
   iintro ⟨#Ha, Hg⟩
   ihave #Hg' := writeGrantG_mono_with Γ.kv _ _ rq L₀ σ _
-    (fun hm => userOk_of_bindV Γ.kv.rlog P om ho tok hm) $$ [Ha Hg]
+    (fun hm => userOk_of_bindV Γ.cl P om ho tok hm) $$ [Ha Hg]
   · iframe Ha Hg
   isplitl []
   · iexact Hg'
@@ -295,9 +295,9 @@ theorem writeCheckedD_of_GL [NetProtoGS] (eps : List GoString) (Γ : DistView) (
 theorem kvAu1G_of_D (Γ : DistView) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
     (tok : Option GoString) (f : KVState → KVState) (rq : apply.IRRModel) (L₀ : List EntryModel)
     (Q : KVState → IProp GF) :
-    tokAttV (GF := GF) Γ.kv.rlog P om tok ∗
+    tokAttV (GF := GF) Γ.cl P om tok ∗
         kvAu1G Γ.kv f (writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq L₀) Q ⊢
-      kvAu1G Γ.kv f (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog tok) rq L₀)
+      kvAu1G Γ.kv f (writeGrantG Γ.kv (hdrBindV Γ.cl tok) rq L₀)
         (fun σ => iprop(Q σ ∗ writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq L₀ σ)) :=
   kvAu1G_stash Γ.kv f _ _ Q _ _ (fun σ => grantD_of_V Γ P om ho tok rq L₀ σ)
 
@@ -307,7 +307,7 @@ theorem etcdPutSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (md : GrpcMd)
     (o : OpFull) (L₀ : List EntryModel) (Q : KVState → IProp GF) (Ψe : GoString → IProp GF)
     (hl : o.leaseID = W64 0 ∨ Γ.kv.lm = .revocable) :
-    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
+    (□ ∀ d, Ψe d) ∗ tokAttV Γ.cl P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
         writeAuD Γ.kv P (.put o) L₀ Q ⊢
       etcdPutSpecVOn Γ md o (fun m => writePostD eps Γ γR P (irrPut o) L₀ Q
         (fun σ => m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ)) Ψe := by
@@ -342,7 +342,7 @@ theorem etcdPutSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR
 theorem etcdDeleteSpecVOn_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (md : GrpcMd)
     (o : OpFull) (L₀ : List EntryModel) (Q : KVState → IProp GF) (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
+    (□ ∀ d, Ψe d) ∗ tokAttV Γ.cl P om (auth.mdTokenOf md) ∗ srvReqLogLb γR L₀ ∗
         writeAuD Γ.kv P (.deleteRange o) L₀ Q ⊢
       etcdDeleteSpecVOn Γ md o (fun m => writePostD eps Γ γR P (irrDeleteRange o) L₀ Q
         (fun σ => m.deleted = W64 ((rangeIn σ.kvs o).length : Int) ∧

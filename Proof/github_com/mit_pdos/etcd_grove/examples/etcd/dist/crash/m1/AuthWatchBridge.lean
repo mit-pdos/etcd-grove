@@ -157,6 +157,8 @@ theorem watchDn_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
   rw [v3rpc.watchDn_eq]
   unfold v3rpc.watchDnT watchSrvAtVOn memberView
   iintro ⟨#Hb, #Ht, #Hm, ⟨%hR, #Htag, #Hw⟩, %r, %he, Haux, %hh, Hout⟩
+  ihave #Hk := watchTokBindV_of_memberWV Γ mid (srvTLSId R.s) (auth.mdTokenOf md) $$ Hm
+  icases Hm with ⟨#Hm, -⟩
   obtain ⟨rfl, rfl, rfl⟩ := he
   imod auth.modeTag_alloc (GF := GF) (.on (Γ.au mid)) with ⟨%tag, #Hnew⟩
   let R' := watchViewSrv r.srv (Γ.au mid) tag
@@ -171,7 +173,9 @@ theorem watchDn_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     · imodintro; iExactEq Hnew; rfl
     imodintro; iExactEq Hw; rfl
   isplitr
-  · imodintro; iExactEq Hm; rfl
+  · imodintro; imodintro; iExactEq Hm; rfl
+  isplitr
+  · imodintro; iExactEq Hk; rfl
   iunfold v3rpc.watchDnT
   iexists r'
   isplitr
