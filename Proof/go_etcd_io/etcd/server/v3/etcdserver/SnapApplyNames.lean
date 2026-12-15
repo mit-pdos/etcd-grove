@@ -156,10 +156,22 @@ theorem revAuth_snapE (log : mvcc.Log) :
 theorem srvWTPool_snapE (γp : WTNames) :
     srvWTPool (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr secured) γp = srvWTPool E γp := rfl
 
-/-- The apply thread's KV half and leases are the logical names' (step 4). -/
-theorem leasesLive_snapE (st : List EtcdKv) :
+/-- The lease resources survive a backend swap that preserves the domain update protocol. -/
+theorem leasesLive_snapE (st : List EtcdKv)
+    (hPr : Pr = (fun _ => iprop(True)) ↔ E.PrB = (fun _ _ => iprop(True))) :
     apply.leasesLive (GF := GF) (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr secured) st =
-      apply.leasesLive E st := rfl
+      apply.leasesLive E st := by
+  have h : apply.rawDomain (snapE E γ' TM' ci d' g γB al ast lp cl be U γL Pr secured) =
+      apply.rawDomain E := by
+    apply propext
+    change (E.lpRow = none ∨ (fun _ : mvcc.KBReal => Pr) = (fun _ _ => iprop(True))) ↔ _
+    unfold apply.rawDomain
+    apply or_congr Iff.rfl
+    refine Iff.trans ?_ hPr
+    exact ⟨fun h => congrFun h d', fun h => by rw [h]⟩
+  unfold apply.leasesLive apply.liveHalf apply.domainGate
+  rw [h]
+  rfl
 
 end snapE
 

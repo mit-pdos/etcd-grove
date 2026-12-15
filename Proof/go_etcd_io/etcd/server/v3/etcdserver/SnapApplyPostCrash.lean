@@ -189,6 +189,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   icases Hs5 with ⟨-, -, -, ⟨%v5, Hf5⟩, -⟩
   iunfold srvFieldsAtM at Hf5
   icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
+  have hRow := (Henv5.2.2.1.2.2.2.1.1 (by change (fun _ : mvcc.KBReal => PrNew) = _; rw [hTrue])).1
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
   ihave #HnewBe := srvHookLock_backend (snapγ γ π0 d'.γB) _ _ _ _ _ PrNew _ $$ Hlock
   iunfold alarmApplyOk at HalA
@@ -279,6 +280,8 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
       ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) γr k0 A' $$ [HRest Hclh HckN HokN Hle]
   · iunfold srvRestM
     iframe HRest
+    isplitr []; rotate_left
+    · iapply srvTag_none; exact hRow
     iapply (apply.claimHalf_split _ _).2
     isplitl [Hclh]
     · iExactEq Hclh
