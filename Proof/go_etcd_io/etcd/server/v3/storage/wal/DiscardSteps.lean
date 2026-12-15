@@ -134,8 +134,7 @@ theorem walInvBody_unregister (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr :
     isplitr; · ipureintro; exact hwn
     isplitr; · ipureintro; exact hAt
     isplitl
-    · iexists ⟨none, some dir, []⟩, Wn'.erase nm
-      iframe Ha Hs Hsp Hl
+    · iframe Ha Hsp Hl
       isplitr
       · ipureintro
         refine ⟨fun y hy => hf.1 y (List.mem_of_mem_erase hy), fun dir' lay' hl' _ hd' => ?_⟩
