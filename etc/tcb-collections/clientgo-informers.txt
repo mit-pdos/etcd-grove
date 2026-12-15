@@ -18,3 +18,4 @@ axiom labels.LabelSelectorAsSelector.wp_proof 4209026330779337461
 axiom labels.reqsValid 7267550142239928810
 axiom trace.Trace.LogIfLong.wp_proof 18020150420392783988
 axiom utilruntime.HandleCrashWithLogger.wp_proof 6664002384868337616
+opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl

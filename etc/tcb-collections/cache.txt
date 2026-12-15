@@ -8,3 +8,5 @@
 roots ^Proof/go_etcd_io/etcd/cache/v3/Link\.lean$
 roots \bcache_(New|Get|Watch|Watch_delivery|WaitForRevision|WaitForNextResync|Close)$
 axiom proto.EqualStatus.wp_proof 7395344603139587556
+opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl

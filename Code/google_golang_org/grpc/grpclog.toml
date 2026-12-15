@@ -15,3 +15,11 @@ imports = ["!*", "google.golang.org/grpc/grpclog/internal"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
+
+# (etcd-grove#94, 2026-12-15: names-only axioms vs `go.Semantics` instances) its `init`
+# (`SetLoggerV2(newLoggerV2())`, `grpclog.go`) trusted, its model an `opaque` body independent of the
+# semantics instance (TrustedCode/google_golang_org/grpc/grpclog.lean), so that goose's `Assumptions`
+# pin the function table to it (`init.«0»_unfold`) and the trust-boundary axiom is about that body
+# (`init_0_implOk`, Proof/google_golang_org/grpc/grpclog/Init.lean), not about the table entry
+# `@! init.«0»`, which every instance was free to bind (until then names-only, `initFuncsOk`).
+trusted = ["init.0"]

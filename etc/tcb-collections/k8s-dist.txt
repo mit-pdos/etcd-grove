@@ -11,14 +11,14 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/k8s-dist.txt --check --update
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/TopLevelRobustness\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
-axiom EtcdServer.monitorClusterVersions.wp_proof 3839131335787369145
-axiom EtcdServer.monitorStorageVersion.wp_proof 10577669371085194687
+axiom EtcdServer.monitorClusterVersions.wp_proof 13894161583118690427
+axiom EtcdServer.monitorStorageVersion.wp_proof 1163332640314824301
 axiom NewRaftLoggerZap.wp_proof 10133778281789924017
-axiom Perennial.go_etcd_io.etcd.client.v3.initFuncsOk 17050912225716068501
+axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 13405531986802281468
 axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk 9560925219918067075
-axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 2973637138835603936
+axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 583854653928174310
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 14912861243348576816
-axiom Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.initFuncsOk 4703447092634623612
+axiom Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init_0_implOk 7483714877482036867
 axiom Perennial.k8s_io.apiserver.pkg.features.init_0_ok 7421872217559202637
 axiom Perennial.k8s_io.apiserver.pkg.storage.feature.DefaultFeatureSupportChecker_init 935903780990101814
 axiom Perennial.k8s_io.apiserver.pkg.util.feature.DefaultMutableFeatureGate_init 1733140817527351105
@@ -36,13 +36,13 @@ axiom backend.newBoltLoggerZap.wp_proof 13117440054845116641
 axiom bcrypt.CompareHashAndPassword.wp_proof 13242314595407377901
 axiom bcrypt.GenerateFromPassword.wp_proof 12530634971599229037
 axiom binary.WriteUint8.wp_proof 13110954387036021724
-axiom bootstrap.wp_proof_dist 7905772431814905554
+axiom bootstrap.wp_proof_dist 3350164670026080982
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom conversion.EnforcePtr.wp_proof 14268421783568413215
 axiom encoding.json.Marshal.wp_proof 8220924598357446967
-axiom etcd_dist.NewPeerHandler_dist.wp_proof 17295390404116809586
-axiom etcd_dist.Serve_dist.wp_proof 17025203667076878260
-axiom etcd_dist.Watch_dist.wp_proof 14082367751952510789
+axiom etcd_dist.NewPeerHandler_dist.wp_proof 6219765910441515890
+axiom etcd_dist.Serve_dist.wp_proof 6488792804453866688
+axiom etcd_dist.Watch_dist.wp_proof 3513632140184981053
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
@@ -91,8 +91,8 @@ axiom pbPutRequestT_reg 15458087354548748996
 axiom pbPutResponseT_reg 15615434814767575098
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 17903387546231624408
-axiom pbTxnRequestT_reg 616747004062510227
-axiom pbTxnResponseT_reg 18277063991521615133
+axiom pbTxnRequestT_reg 3227040675853192779
+axiom pbTxnResponseT_reg 16890411574112037861
 axiom probing.NewProber.wp_proof 14417265646789244327
 axiom promSrvMetrics 10664051920430689768
 axiom prometheus.CounterVec.WithLabelValues.wp_proof 6477393383372360701
@@ -149,6 +149,9 @@ axiom wait.Jitter.wp_proof 3651215074107232939
 axiom withVersion.wp_proof 2222335334449578799
 axiom zap.Stack.wp_proof 17341584060487746617
 opaque Perennial.encoding.json.tokJson
+opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
 opaque auth.roleEncode

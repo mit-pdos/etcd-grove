@@ -13,7 +13,7 @@
 # trust-boundary specs (#37's S3/S4), the `StringValue` registrations (#37's S3). (The context axiom
 # `WithCancelBackground.wp_proof_canceled` was retired 2026-11-25 by perennial#705: now a theorem.)
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/lib/grpcdriver/TopLevelRobustness\.lean$
-axiom Perennial.google_golang_org.grpc.grpclog.initFuncsOk 2973637138835603936
+axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 583854653928174310
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 14912861243348576816
 axiom grpc.ClientConn.Close.wp_proof 1199645818948012516
 axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
@@ -27,6 +27,7 @@ axiom pbStringValueST_reqReg 8532414803654531009
 axiom pbStringValueT_reqReg 17630684650249118219
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 axiom strings.ToLower.wp_proof 16457426576493060671
+opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcRepliesFit

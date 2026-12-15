@@ -21,6 +21,8 @@ axiom strings.ToLower.wp_proof 16457426576493060671
 axiom txn.WarnOfExpensiveRequest.wp_proof 2498554820451042705
 axiom txn.WarnOfFailedRequest.wp_proof 2984267085077798252
 axiom zap.Stack.wp_proof 17341584060487746617
+opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque apply.backendUnderQuota
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
