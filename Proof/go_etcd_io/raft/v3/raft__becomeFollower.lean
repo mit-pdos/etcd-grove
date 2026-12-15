@@ -23,16 +23,6 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [StorageMode
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
-/-- `raft.wp_store_stateC` at the value the Go code stores, the generated constant
-`go_etcd_io.raft.v3.StateFollower` (`#(W64 0)`), which `wp_apply` does not unify with
-`#(stateW64 .follower)` by itself. -/
-private theorem wp_store_state_follower (c : CfgM) (r : Loc) (id : w64) (s : NState) :
-    {{ ownRaftPhysCV (GF := GF) c V r id s }}
-      (App (Val (GoInstruction (GoStore StateType.ty)))
-        (Val (PairV #(r.[raft, go!"state"]) go_etcd_io.raft.v3.StateFollower)))
-    {{ RET #(); ownRaftPhysCV c V r id { s with role := .follower } }} :=
-  raft.wp_store_stateC (c := c) r id s .follower (fun h => absurd rfl h)
-
 theorem raft.becomeFollower.wp_proof
     (wp_raft_reset : raft.reset.spec (GF := GF) (hG := hG))
     (wp_traceBecomeFollower : traceBecomeFollower.spec (GF := GF) (hG := hG)) :
@@ -49,8 +39,9 @@ theorem raft.becomeFollower.wp_proof
   -- `Match` is irrelevant for a non-leader (`toPState`)
   -- `r.tick`, `r.lead := lead`, `r.state := StateFollower`
   wp_apply raft.wp_store_tickC (Hf := .inl rfl) $$ Hphys as Hphys
-  wp_apply raft.wp_store_leadC (Hhl := by intro _ hf; exact absurd hf (stepFuncOf_ne_leader (ro := .follower) (by decide))) $$ Hphys as Hphys
-  wp_apply wp_store_state_follower $$ Hphys as Hphys
+  wp_apply raft.wp_store_leadRoleC (ro := .follower) (Hro := fun h => absurd rfl h) $$ Hphys as Hpending
+  rw [show go_etcd_io.raft.v3.StateFollower = #(stateW64 .follower) from rfl]
+  wp_apply raft.wp_store_rolePending $$ Hpending as Hphys
   wp_apply raft.wp_load_idC $$ Hphys as Hphys
   wp_apply raft.wp_load_TermC $$ Hphys as Hphys
   wp_raft_logC
