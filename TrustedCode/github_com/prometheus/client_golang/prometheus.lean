@@ -166,40 +166,40 @@ constant as a model body. Until then these were names-only, and the axioms were 
 `@! X`, which an instance was free to bind to any body. -/
 
 /-- client_golang v1.24.1 `counter.go:87` `NewCounter(opts)`: a `*counter` (its descriptor `V2.NewDesc(BuildFQName(..), help, nil, ConstLabels, WithUnit(Unit))`, `selfCollector.init(result)`, `createdTs`). Not translated: see the file header of `ImplOk.lean`. -/
-opaque NewCounter.impl : val
+opaque NewCounter.impl [GooseExts] [GoGlobalContext] : val
 
 /-- client_golang v1.24.1 `counter.go:195` `NewCounterVec(opts, labelNames)`: `V2.NewCounterVec`, a `*CounterVec` over a `*MetricVec` whose metrics are `*counter`s. Not translated: see the file header of `ImplOk.lean`. -/
-opaque NewCounterVec.impl : val
+opaque NewCounterVec.impl [GooseExts] [GoGlobalContext] : val
 
 /-- client_golang v1.24.1 `gauge.go:78` `NewGauge(opts)`: a `*gauge`. Not translated: see the file header of `ImplOk.lean`. -/
-opaque NewGauge.impl : val
+opaque NewGauge.impl [GooseExts] [GoGlobalContext] : val
 
 /-- client_golang v1.24.1 `gauge.go:153` `NewGaugeVec(opts, labelNames)`: a `*GaugeVec` over a `*MetricVec` whose metrics are `*gauge`s. Not translated: see the file header of `ImplOk.lean`. -/
-opaque NewGaugeVec.impl : val
+opaque NewGaugeVec.impl [GooseExts] [GoGlobalContext] : val
 
 /-- client_golang v1.24.1 `gauge.go:306` `NewGaugeFunc(opts, function)`: `newValueFunc(..)`, a `*valueFunc`. Not translated: see the file header of `ImplOk.lean`. -/
-opaque NewGaugeFunc.impl : val
+opaque NewGaugeFunc.impl [GooseExts] [GoGlobalContext] : val
 
 /-- client_golang v1.24.1 `histogram.go:526` `NewHistogram(opts)`: `newHistogram(V2.NewDesc(..), opts)`, a `*histogram`. Not translated: see the file header of `ImplOk.lean`. -/
-opaque NewHistogram.impl : val
+opaque NewHistogram.impl [GooseExts] [GoGlobalContext] : val
 
 /-- client_golang v1.24.1 `histogram.go:1183` `NewHistogramVec(opts, labelNames)`: a `*HistogramVec` over a `*MetricVec` whose metrics are `*histogram`s. Not translated: see the file header of `ImplOk.lean`. -/
-opaque NewHistogramVec.impl : val
+opaque NewHistogramVec.impl [GooseExts] [GoGlobalContext] : val
 
 /-- client_golang v1.24.1 `counter.go:283` `(*CounterVec).WithLabelValues(lvs...)`: `GetMetricWithLabelValues`, `panic(err)` on an error, the vector's `*counter` for the values (created on first use). Not translated: see the file header of `ImplOk.lean`. -/
-opaque CounterVec.WithLabelValues.impl : val
+opaque CounterVec.WithLabelValues.impl [GooseExts] [GoGlobalContext] : val
 
 /-- client_golang v1.24.1 `gauge.go:237` `(*GaugeVec).WithLabelValues(lvs...)`: the vector's `*gauge` for the values. Not translated: see the file header of `ImplOk.lean`. -/
-opaque GaugeVec.WithLabelValues.impl : val
+opaque GaugeVec.WithLabelValues.impl [GooseExts] [GoGlobalContext] : val
 
 /-- client_golang v1.24.1 `gauge.go:249` `(*GaugeVec).With(labels)`: the vector's `*gauge` for the label map. Not translated: see the file header of `ImplOk.lean`. -/
-opaque GaugeVec.With.impl : val
+opaque GaugeVec.With.impl [GooseExts] [GoGlobalContext] : val
 
 /-- client_golang v1.24.1 `histogram.go:1263` `(*HistogramVec).WithLabelValues(lvs...)`: the vector's `*histogram` for the values, as an `Observer`. Not translated: see the file header of `ImplOk.lean`. -/
-opaque HistogramVec.WithLabelValues.impl : val
+opaque HistogramVec.WithLabelValues.impl [GooseExts] [GoGlobalContext] : val
 
 /-- client_golang v1.24.1 `histogram.go:770` `(*histogram).Observe(v)`: `h.observe(v, h.findBucket(v))`. Not translated: see the file header of `ImplOk.lean`. -/
-opaque histogram.Observe.impl : val
+opaque histogram.Observe.impl [GooseExts] [GoGlobalContext] : val
 
 end
 
