@@ -449,7 +449,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       cases cc
       · ihave Hkv := apply.kvOwnPreO_false _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
         iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)) _ (fun hv B => by
-          have hP := Hcc.2 hv rfl (by unfold apply.clusterRq; rw [hk]; simp)
+          have hP := Hcc.2 hv rfl (Or.inl (by unfold apply.clusterRq; rw [hk]; simp))
           simp only [apply.clusterClV]; rw [hP]; exact backend.rbCloseS_of_close _ _ _ _ _ _ _)
         iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hnc := by rw [hk]; decide) (hnl := by rw [hk]; decide) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
         iframe Hkv Hres
@@ -495,7 +495,7 @@ theorem apply.uberApplier.dispatch.wp_proof
       cases cc
       · ihave Hkv := apply.kvOwnPreO_false _ _ _ _ _ _ _ _ _ _ _ _ $$ Hkv
         iapply apply.mPreV_CL _ _ _ _ _ _ _ _ _ (fun B => iprop(Q ={⊤}=∗ E.Pk B ∗ Post)) _ (fun hv B => by
-          have hP := Hcc.2 hv rfl (by unfold apply.clusterRq; rw [hk]; simp)
+          have hP := Hcc.2 hv rfl (Or.inl (by unfold apply.clusterRq; rw [hk]; simp))
           simp only [apply.clusterClV]; rw [hP]; exact backend.rbCloseS_of_close _ _ _ _ _ _ _)
         iapply apply.kvOwnPre_mPreV (rq := rq) (T := T) (hnc := by rw [hk]; decide) (hnl := by rw [hk]; decide) (hkeep := fun _ => apply.closeOk_keep _ _ _ _ _ (by simp [apply.backendStep, hk]) (by rw [hk]; decide) (by rw [hk]; decide))
         iframe Hkv Hres
@@ -1013,7 +1013,7 @@ theorem apply.uberApplier.dispatch.wp_proof
         iframe
         iframe #
         ipureintro
-        refine ⟨hok.1, ?_⟩
+        refine ⟨⟨hok.1, Hcc.2 rfl rfl (Or.inr hk)⟩, ?_⟩
         cases hlg : E.lg
         · rw [Hwin.2 hlg]; exact apply.winTgt_none _ _ _
         · exact Hwin.1 hlg

@@ -949,6 +949,20 @@ structure AEnv (GF : BundledGFunctors) where
   request (`grantTTLMt`, `srvRestAt`'s `leaseTTLsMt`); the server's `ρ.rd.kv.lt.mt` -/
   mt : w64 := W64 2
 
+open Classical in
+/-- The ordinary lease calls operate directly on the lease bucket.
+Installed writers use separate calls with a close for the actual write. -/
+def AEnv.legacyRO {GF : BundledGFunctors} (E : AEnv GF) : RestM → IProp GF :=
+  if E.PrB = (fun _ _ => iprop(True)) then E.RO else fun _ => iprop(False)
+
+theorem AEnv.legacyRO_eq {GF : BundledGFunctors} (E : AEnv GF)
+    (h : E.PrB = (fun _ _ => iprop(True))) : E.legacyRO = E.RO := by
+  unfold AEnv.legacyRO; rw [if_pos h]
+
+theorem AEnv.legacyRO_installed {GF : BundledGFunctors} (E : AEnv GF)
+    (h : E.PrB ≠ (fun _ _ => iprop(True))) : E.legacyRO = fun _ => iprop(False) := by
+  unfold AEnv.legacyRO; rw [if_neg h]
+
 /-- **The apply thread's ghost channel through a write's commit** (d6 a5 P1, round (B) B1, 2026-12-08; ledger "d6 a5
 P1 (envAus argument)"): what the end builder of `envAus` takes from the commit's caller (`I x`) and gives back after
 the commit of `pend` (`O pend x`). A KV applier gets `I x` from the hook's output through its contract
@@ -2592,7 +2606,7 @@ def kvOwnPreO (cc v3 : Bool) (E : AEnv GF) (Ch : KChan GF) (c : Chain) (rq : IRR
 /-- I-L. (D67 lead 24, codex-1 7684378427) **Which close a write brings**: the installed writer's only for a cluster
 save, and the ordinary one for a cluster save with `v3` only where `E.PrB` is trivial. -/
 def ccOk (cc v3 : Bool) (E : AEnv GF) (rq : IRRModel) : Prop :=
-  (cc = true → clusterRq rq) ∧ (v3 = true → cc = false → clusterRq rq → E.PrB = fun _ _ => iprop(True))
+  (cc = true → clusterRq rq) ∧ (v3 = true → cc = false → (clusterRq rq ∨ dispatchKind rq = .leaseRevoke) → E.PrB = fun _ _ => iprop(True))
 
 /-- The postcondition of a KV method on `rq`: an outcome of the chain, its answer `R`, the log
 it commits, and the request's class for the principal `info` (A3, `chainClass`) and its lease class
@@ -2668,7 +2682,7 @@ range deleter held (`rdHeld`), the revocable lessor, the rest at `rs`; (the leas
 that granted none, `E.lg = false`.) -/
 def revokeRes (E : AEnv GF) (T : List w64) (rs : RestM) : IProp GF :=
   iprop(rdHeld E ∗ lease.lessorRevocable (mvccLeases E.γ) ∗ ltHalf E T ∗ E.RO rs ∗
-    ⌜E.lm = .revocable⌝)
+    ⌜E.lm = .revocable ∧ E.PrB = (fun _ _ => iprop(True))⌝)
 
 /-- **What `dispatch` holds for a revocation** (the lease-expiry plan's X7, 2026-11-04): the
 lessor's range deleter (`rdHeld`, the apply thread's) and its mode revocable, for a request
@@ -2727,7 +2741,8 @@ def grantPayload (E : AEnv GF) (rq : IRRModel) (cl : w64) (T : List w64) : IProp
 /-- The ordinary grant caller supplies its actual tied backend. This
 avoids requiring the installed crash writer to authorize arbitrary writes. -/
 def grantBackendAt (E : AEnv GF) : IProp GF :=
-  iprop(□ ∀ B : mvcc.KBReal, E.BkTie B -∗ E.BkTie B ∗ grantBackend B (E.Pk B))
+  iprop(⌜E.PrB = (fun _ _ => iprop(True))⌝ ∗
+    □ ∀ B : mvcc.KBReal, E.BkTie B -∗ E.BkTie B ∗ grantBackend B (E.Pk B))
 
 instance grantBackendAt_persistent (E : AEnv GF) : Persistent (grantBackendAt E) := by
   unfold grantBackendAt; infer_instance
@@ -3269,7 +3284,7 @@ components with their contracts at the batch lock `E.Pk B` of the current backen
 `E.BkTie`) and the hook `E.f`; (lease stage B, ruling 1 (b), 2026-12-08) and `E.LE`'s lending (`leLend`). -/
 def backendOptsOk (E : AEnv GF) (Ch : KChan GF) (opts : ApplierOptions) : IProp GF :=
   iprop(zapLoggerOk opts.Logger' ∗ isApplyKV opts.KV' E.γ ∗ ⌜opts.KV' = E.kv⌝ ∗ envAus E Ch ∗
-    isApplyLessor opts.Lessor' E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW ∗
+    isApplyLessor opts.Lessor' E.γ E.mt E.Pk E.f E.BkTie E.legacyRO E.RW ∗
     isAuthStore opts.AuthStore' E.Pk E.f E.BkTie E.RD E.authMode E.RW ∗
     isAlarmStore opts.AlarmStore' E.Pk E.f E.BkTie E.RW ∗
     isCluster opts.Cluster' E.Pk E.f E.BkTie E.RO E.RW E.PrB ∗
@@ -3330,7 +3345,7 @@ def authIs (E : AEnv GF) (p : Loc) (inner : GoInterface) : IProp GF :=
     (∃ st : GoInterface, structFieldRef authApplierV3 go!"as" p ↦□ st ∗
       isAuthStore st E.Pk E.f E.BkTie E.RD E.authMode E.RW) ∗
     (∃ le : GoInterface, structFieldRef authApplierV3 go!"lessor" p ↦□ le ∗
-      isApplyLessor le E.γ E.mt E.Pk E.f E.BkTie E.RO E.RW) ∗
+      isApplyLessor le E.γ E.mt E.Pk E.f E.BkTie E.legacyRO E.RW) ∗
     sync.isMutex (structFieldRef authApplierV3 go!"mu" p) (authInfoIdle p))
 
 instance authIs_persistent (E : AEnv GF) (p : Loc) (inner : GoInterface) :

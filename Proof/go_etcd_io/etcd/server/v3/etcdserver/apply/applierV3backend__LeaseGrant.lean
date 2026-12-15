@@ -53,6 +53,9 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   icases Hb' with ⟨%opts, #Hopts, #Hok⟩
   iunfold apply.backendOptsOk at Hok
   icases Hok with ⟨-, -, -, -, #Hle, -, -, -, -, -, -, #Hlend⟩
+  iunfold apply.grantBackendAt at Hgb
+  icases Hgb with ⟨%hplain, #Hgb⟩
+  rw [apply.AEnv.legacyRO_eq E hplain]
   iunfold apply.isApplyLessor at Hle
   -- (lease stage B, ruling 1 (b)) the lessor's epoch half and the grant's payload out of `E.LE` (`leLend`)
   iunfold apply.leLend at Hlend
@@ -106,7 +109,6 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   wp_auto
   rw [Hli]
   wp_auto
-  iunfold apply.grantBackendAt at Hgb
   ihave ⟨Htie, #Hgb⟩ := Hgb $$ %B Htie
   wp_apply HGrant $$ [$Hgb $Hcs $HRO $Hown $Hrvk $Hwt $Hrt $Htie $Hgr $HU $HUf $Heh $Hrb $Hpay $HttlW] as %l %err
     ⟨Hrt, Htie, #HeI, Heh, Hres'⟩

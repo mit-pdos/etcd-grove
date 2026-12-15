@@ -270,7 +270,9 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗ E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
       apply.ltHalf E T ∗ apply.revokeOwn E rq ∗
       apply.applierKVL E Ch c ci a L ∗ L hs ∗
-      ⌜apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗ apply.claimHalf E cl ∗ apply.lrOwn E }}
+      ⌜apply.authKVKind (apply.dispatchKind rq) = true ∧
+        (v3 = true → apply.dispatchKind rq = .leaseRevoke → ¬ apply.claimSkips cl rq v3 →
+          E.PrB = fun _ _ => iprop(True))⌝ ∗ apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗
       E.FS ∗ apply.revokeOwn E rq ∗ apply.revokeAnsR E rq ar ∗
@@ -594,7 +596,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     cases hlg : E.lg
     · rw [Hwin.2 hlg]; exact apply.winTgt_none _ _ _
     · rw [h hlg]; exact Hwin.1 hlg hns hx
-  have Hkk := Hx
+  obtain ⟨Hkk, Hraw⟩ := Hx
   ihave #Hu' := Hu
   iunfold apply.uberIs at Hu'
   icases Hu' with ⟨%Hpn, #Hopts, #Hlg, #Has, #Hwad, %base, #Hbase, #Hbs, -, -, #Hlpf, #Hlp⟩
@@ -1089,7 +1091,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
         iframe
         iframe #
         ipureintro
-        exact ⟨hok.1, fun ⟨oc, hX, hne⟩ => hwL T hns (fun _ => rfl) ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩⟩
+        exact ⟨⟨hok.1, Hraw rfl hk hns⟩, fun ⟨oc, hX, hne⟩ => hwL T hns (fun _ => rfl) ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩⟩
       iunfold apply.kvPostFL at Hpost
       icases Hpost with ⟨%oc, %Hst0, ⟨Hans, HRa⟩, Hkv, Hres, HPP, #Hcls, -⟩
       ihave Hkv := apply.kvOwn_of_atP E _ _ $$ Hkv

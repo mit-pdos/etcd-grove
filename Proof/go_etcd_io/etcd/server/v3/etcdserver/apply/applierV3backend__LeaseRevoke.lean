@@ -95,6 +95,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Htk, #Hhk, Htie, Hcs⟩
   iunfold apply.revokeRes at Hrr
   icases Hrr with ⟨Hrdat, #Hrev, HltT, HRO, %Hlm⟩
+  obtain ⟨Hlm, hplain⟩ := Hlm
   have Hlgt : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [Hlm]; decide)
   iunfold apply.leasesLive at Hlive
   icases Hlive with ⟨%L, #Hknown, Hu, HltL, HWt⟩
@@ -110,6 +111,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   icases Hok with ⟨#Hlg, -, -, #Haus, #Hle, -⟩
   iunfold apply.envAus at Haus
   icases Haus with ⟨#HauB, -, #HauE, -, #Hfacts, -⟩
+  rw [apply.AEnv.legacyRO_eq E hplain]
   iunfold apply.isApplyLessor at Hle
   icases Hle with ⟨-, %li, %Hli, -, #HRv, -⟩
   iunfold apply.leaseRevokeIs at Hr
