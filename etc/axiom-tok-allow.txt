@@ -82,7 +82,7 @@ trunc Perennial.EtcdGrove.snap.NewMessage.wp_proof
 trunc Perennial.EtcdGrove.traceutil.Tracer.Start.wp_proof
 trunc Perennial.EtcdGrove.tracing.Start.implOk
 trunc Perennial.EtcdGrove.v3rpc.wp_WithTimeout_weak
-trunc Perennial.EtcdGrove.withVersion.wp_proof
+trunc Perennial.EtcdGrove.withVersion.implOk
 
 # --- k8s 7f-4 Revision 1, T-e' (2026-11-12; for etcd-grove-81's re-review, notes/k8s-7f4-freeze.md, "Revision 1") ---
 # `isReqAuth`'s triples take `auth.ctxDoneAny ctx` (Proof/go_etcd_io/etcd/server/v3/auth/CtxDone.lean), whose `Done()` post is
