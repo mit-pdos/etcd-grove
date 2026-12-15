@@ -23,8 +23,8 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- The stable machines consume the client side of `clusterStartDC` in either
-auth mode. The member shares remain with the crash proof. Without revocation, the only auth workload is the one with four principals. -/
-theorem etcd_start_stable_nonrevocable (d : Deployment) (Hd : d.WellFormed) (hnr : lmOf d ≠ .revocable) (boot : List LogEntry)
+auth mode. The member shares remain with the crash proof. The auth workloads use either four principal machines or one lease orchestrator. -/
+theorem etcd_start_stable_modes (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
     (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
@@ -45,10 +45,54 @@ theorem etcd_start_stable_nonrevocable (d : Deployment) (Hd : d.WellFormed) (hnr
   | false =>
     exact etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc
   | true =>
-    have h5 : d.workloads.map (·.kind) = [W64 5] := by
-      rcases auth_class Hd ha with h | h
-      · exact h
-      · exact (hnr (lmOf_authLease h)).elim
+    rcases auth_class Hd ha with h5 | h6
+    case inr =>
+      have Hbc : BootCore (distPs d) (distCtxs d) boot := Hbf
+      have hbl := srvBootLogOk_of_BootLog _ _ _ Hbc.boot
+      obtain ⟨-, w, hw, hk, hns⟩ := class_authLease Hd h6
+      have hlmr : lmOf d = .revocable := lmOf_authLease h6
+      have hj : d.workloads[0]? = some w := by rw [hw]; rfl
+      have hnl : d.nodeList = [] := nodeList_nil (by rw [hns]; simp)
+      let ρ0 : RemoteGS := ⟨0, fun _ => none, fun _ _ => 0⟩
+      simp only [↓reduceIte]
+      iintro #Hreg #Hcf ⟨%hrl, Hetcd, Hview⟩ #Hcs #Hsl -
+      obtain ⟨hlog, hlm, -, hinj⟩ := Hc
+      let Γ : DistView := c.view true
+      let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩
+      ihave #Hlm := leaseMembers_of (Gg := Gg) d Hd c true $$ [Hcs Hsl]
+      · isplitl []
+        · iexact Hcs
+        · iexact Hsl
+      iunfold clusterFactsOf at Hcf
+      iunfold etcdstart.clusterFacts at Hcf
+      icases Hcf with ⟨-, -, -, -, -, #Hkvi, -⟩
+      imod (show ⊢ |==> srvReqLogLb (GF := GF) γR [] by unfold srvReqLogLb; exact monoListLbOwn_nil _) with #HL0
+      have hax := bootStOn_absent c.γk hlog (distPs d) _ hbl go!"a/x"
+      imodintro
+      iexists ρ0
+      rw [hnl]
+      isplitl [Hetcd Hview]
+      · obtain ⟨ns', -, he⟩ := startShares_orch' (Gg := Gg) (ρ := ρ0) Hd (boot := boot) hj
+        rw [hw]
+        iapply BigSepL.bigSepL_singleton.2
+        simp only [Nat.add_zero] at he ⊢
+        rw [he, wlShare_authLease hk]
+        iunfold authLeaseShare
+        iexists Γ, γR, kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))
+        isplitr
+        · ipureintro
+          exact ⟨rfl, show c.γk.lm = _ by rw [hlm, hlmr], hrl.symm, hinj.2, hinj.1, hax⟩
+        isplitr
+        · iexact Hlm
+        isplitr
+        · rw [show γR = ⟨c.γ, [], W64 0⟩ from rfl, show Γ.kv = c.γk from rfl]
+          iexact Hkvi
+        isplitr
+        · iexact HL0
+        rw [show Γ.kv = c.γk from rfl]
+        iframe Hetcd
+        iexact Hview
+      · iapply BigSepL.bigSepL_nil.2; iempintro
     have Hbc : BootCore (distPs d) (distCtxs d) boot := Hbf
     have hbl := srvBootLogOk_of_BootLog _ _ _ Hbc.boot
     obtain ⟨-, w, ns, hw, hk, hns, hlen⟩ := class_auth Hd h5
@@ -142,4 +186,26 @@ theorem etcd_start_stable_nonrevocable (d : Deployment) (Hd : d.WellFormed) (hnr
       · iexact Hmem
       · unfold svcAddr; iexact Ha
 
+/-- The original instance used by nonrevocable deployments. -/
+theorem etcd_start_stable_nonrevocable (d : Deployment) (Hd : d.WellFormed) (_hnr : lmOf d ≠ .revocable) (boot : List LogEntry)
+    (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
+    (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
+    (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
+    ⊢ regCtx (Gg := Gg) -∗ clusterFactsOf (GF := GF) c d.cfg.auth -∗
+      (if d.cfg.auth then
+        iprop(⌜c.γk.rlog = c.γ.log⌝ ∗
+          etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
+          authHistView c.γk [srvAuthSt0])
+      else etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) -∗
+      clientSvcFacts (cmsD d) (c.view d.cfg.auth) -∗
+      ([∗list] id ∈ d.ids, lease.lessorSlot (GF := GF) (c.ls id)) -∗
+      ([∗list] a ∈ d.nodes.flatten, addrUnset (Gg := Gg) a) ={⊤}=∗
+      ∃ ρ : RemoteGS,
+        ([∗list] j ↦ _w ∈ d.workloads, startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + j)) ∗
+        [∗list] n ↦ _x ∈ d.nodeList,
+          startShares (Gg := Gg) (ρ := ρ) d boot (d.members.length + d.workloads.length + n) :=
+  etcd_start_stable_modes d Hd boot Hbf Hrb hV hAs c Hc
+
 end Perennial.EtcdGrove.etcd_dist
+
+#print axioms Perennial.EtcdGrove.etcd_dist.etcd_start_stable_modes
