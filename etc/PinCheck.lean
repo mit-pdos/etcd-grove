@@ -23,7 +23,9 @@ flaw one level up); such dependencies are reported apart (`where: "hyp"`).
 split into instance-implicit ones (the pins, from their classes' fields, recursively), explicit or
 implicit `Prop` ones (hypotheses) and the rest (`∀ f ∈ [a, ...]` is expanded, one walk per element).
 The binders, and every bound variable the walk goes under, are replaced by one dummy constant, so
-that the terms it unfolds are closed and their dependencies cached across the walk and across axioms.
+that the terms it unfolds are closed and their dependencies cached across the walk and across axioms;
+but a binder whose type can hold an interface value is a fresh free variable of its own, which type
+facts can be about (a term's free variables are renamed canonically for the cache).
 The hypotheses' types and the conclusion are walked for table references:
 `GoSemanticsFunctions.functions _ f targs` (`@! f`), `GoSemanticsFunctions.methods _ t m`
 (`r @!! t @!! m`), and the instructions `GoInstruction.FuncResolve f targs` and
@@ -35,7 +37,10 @@ atoms. The walk keeps a polarity (`→`, `-∗`, `→` of Iris and `⊢` flip th
 dependency of the conclusion is either claimed (`concl`: positive somewhere) or only assumed (`pre`:
 a precondition); one only in a hypothesis is `hyp`. A method of an interface type, or of a type the
 walk cannot name (a bound variable), is a dynamic dispatch: reported as `dyn` (the method name
-only). Past `--fuel` unfoldings of uncached terms the walk stops and notes `trunc`.
+only), and `direct` when the conclusion claims it directly rather than through a callback's or a
+precondition's own hypothesis ("Direct claims" below); a type fact in force makes the receiver's
+type a fixed one ("Type facts" below). Past `--fuel` unfoldings of uncached terms the walk stops
+and notes `trunc`.
 
 Keys: a function is its Go name (the string its constant unfolds to; both branches of an `if`) and
 its type arguments; a method is its receiver type (`*pkg.T`, a `Named` type's Go name) and its name.
@@ -44,9 +49,10 @@ instantiation of its name.
 
 Each dependency is also classified by its body's constant (`X.impl`, `T.M.impl`): `translated` (a
 definition outside `TrustedCode`), `trusted` (in `TrustedCode`), `trusted-opaque` (an `opaque`), or
-`names-only` (none). And for each `opaque` constant of type `val` the statement names (a goose
-`X.init`, a trusted `X.impl`), whether a theorem `<axiom>_witness` exists (the design's model
-obligation; informational).
+`names-only` (none). And for an axiom with an interface-method claim or an `opaque` constant of
+type `val` (a goose `X.init`, a trusted `X.impl`), its valid witness, if any ("Witnesses" below:
+checked mechanically; it clears the axiom's `dyn`/`dyn-cb` findings), and the candidates rejected,
+with why.
 -/
 import Lean
 open Lean Meta
@@ -275,6 +281,8 @@ structure PinSet where
   wild : Std.HashSet String := {}    -- `kind base` of the pins with a `?` (generic fields)
   base : Std.HashSet String := {}    -- `kind base` of every pin
   size : Nat := 0
+  impl : Std.HashMap String String := {}      -- `kind key` → its body's kind
+  wildImpl : Std.HashMap String String := {}  -- `kind base` of a generic pin → its body's kind
 
 def baseOf (key : String) : String := (key.splitOn "[").head!
 
@@ -286,7 +294,8 @@ def pinSet (env : Environment) (memo : ClassMemo) (tys : Array Expr) : IO PinSet
     match unfoldPin? env t with
     | some p =>
       ps := { ps with exact := ps.exact.insert (p.kind ++ " " ++ p.key),
-                      base := ps.base.insert (p.kind ++ " " ++ baseOf p.key), size := ps.size + 1 }
+                      base := ps.base.insert (p.kind ++ " " ++ baseOf p.key), size := ps.size + 1,
+                      impl := ps.impl.insert (p.kind ++ " " ++ p.key) p.impl }
     | none => if let some c := classHead? t then todo := todo.push c
   while !todo.isEmpty do
     let c := todo.back!
@@ -298,7 +307,8 @@ def pinSet (env : Environment) (memo : ClassMemo) (tys : Array Expr) : IO PinSet
       let b := p.kind ++ " " ++ baseOf p.key
       ps := { ps with exact := ps.exact.insert (p.kind ++ " " ++ p.key), base := ps.base.insert b,
                       wild := if p.key.contains '?' then ps.wild.insert b else ps.wild,
-                      size := ps.size + 1 }
+                      size := ps.size + 1, impl := ps.impl.insert (p.kind ++ " " ++ p.key) p.impl,
+                      wildImpl := if p.key.contains '?' then ps.wildImpl.insert b p.impl else ps.wildImpl }
     for c' in subs do
       unless seen.contains c' do todo := todo.push c'
   return ps
@@ -311,33 +321,63 @@ def PinSet.pins (ps : PinSet) (kind key : String) : Bool :=
   ps.exact.contains (kind ++ " " ++ key) || ps.wild.contains b ||
     (key.contains '?' && ps.base.contains b)
 
+/-- The kind of the body an entry is pinned to (`none`: unpinned; a key with `?` pinned only by its
+name: `?`). -/
+def PinSet.pinImpl (ps : PinSet) (kind key : String) : Option String :=
+  match ps.impl[kind ++ " " ++ key]? with
+  | some i => some i
+  | none => match ps.wildImpl[kind ++ " " ++ baseOf key]? with
+    | some i => some i
+    | none => if ps.pins kind key then some "?" else none
+
 /-- A dependency found by a walk: the innermost constant whose body names it (its provenance),
-the Lean constant of the function's body where one exists (`X.impl`, `T.M.impl`), and whether it
+the Lean constant of the function's body where one exists (`X.impl`, `T.M.impl`), whether it
 occurs at positive polarity (a claim of the statement) rather than only negatively (assumed: a
-hypothesis, a precondition). -/
+hypothesis, a precondition), and whether some positive occurrence is **direct**: not inside a
+precondition's own hypothesis (see `pushFlip`). -/
 structure DepInfo where
   prov : String
   impl : Name
   pos : Bool
+  direct : Bool := false
+  /-- a method a type fact made a fixed entry (`dynT`): its name, for its `dyn` line if unpinned -/
+  meth : String := ""
 deriving Inhabited
 
 abbrev DepSet := Std.HashMap (String × String) DepInfo
 
 def DepSet.add (s : DepSet) (k : String × String) (d : DepInfo) : DepSet :=
   match s[k]? with
-  | some d0 => if d.pos && !d0.pos then s.insert k { d0 with pos := true, prov := d.prov } else s
+  | some d0 =>
+    let d1 := if d.pos && !d0.pos then { d0 with pos := true, prov := d.prov } else d0
+    if d.direct && !d1.direct then s.insert k { d1 with direct := true, prov := d.prov }
+    else if d1.pos != d0.pos then s.insert k d1 else s
   | none => s.insert k d
+
+/-- Type facts in scope: `(x, T)` for `x.ty = T` (`x : GoInterfaceOk`, a term naming a bound
+variable of the walk; `T` a type the walk can name). -/
+abbrev Eqs := List (Expr × Expr)
+
+/-- The cache's key: a closed term (its bound variables renamed canonically, `canon`), the polarity,
+the flip stack and the type facts about the term's variables. -/
+abbrev CacheKey := Expr × Bool × List UInt8 × Eqs
 
 structure Ctx where
   env : Environment
   rmemo : IO.Ref (Std.HashMap Name Bool)
   /-- The dependencies of a closed term the walk unfolded, at a polarity, shared across axioms. -/
-  cache : IO.Ref (Std.HashMap (Expr × Bool) (DepSet × Bool))
+  cache : IO.Ref (Std.HashMap CacheKey (DepSet × Bool))
   fuel : IO.Ref Nat
   trunc : IO.Ref Bool
   opaqueVals : IO.Ref (Std.HashSet Name)
   /-- unfoldings per constant (`--stats`) -/
   stats : IO.Ref (Std.HashMap Name Nat)
+  /-- the next fresh variable -/
+  fresh : IO.Ref Nat
+  /-- `needsName` per type constant -/
+  nmemo : IO.Ref (Std.HashMap Name Bool)
+  /-- `--no-tyeq`: type facts not used (for comparison) -/
+  tyeq : Bool := true
 
 /-- `∀ x, x ∈ [a, b, ...] → P x`: the list literal and the body `P` (with `x` as `bvar 1`, the
 membership proof `bvar 0`). -/
@@ -369,11 +409,263 @@ partial def methImplName (env : Environment) (t m : Expr) : Name :=
                            else .anonymous
   | _, _ => .anonymous
 
-/-- What every bound variable is instantiated with before the walk goes under its binder (and the
-axiom's own binders): so that the terms the walk unfolds are closed, and their dependencies cached
-across the walk and across axioms. It names nothing, so a key part that depends on a bound
-variable is `?`. -/
+/-- What a bound variable is instantiated with before the walk goes under its binder (and the
+axiom's own binders), unless its type can hold an interface value (`needsName`): so that the terms
+the walk unfolds are closed, and their dependencies cached across the walk and across axioms. It
+names nothing, so a key part that depends on a bound variable is `?`. -/
 def dummy : Expr := mkConst `_pinCheckVar
+
+/-! ### Type facts (etcd-grove#94 `dyn`, change 1)
+
+A method called through an interface value `x : GoInterfaceOk` is `methods x.ty m`: no fixed table
+entry (`dyn`). When a fact `x.ty = T` is in force where it occurs, the occurrence is
+`methods T m`, an ordinary key, pinned or not by the axiom's classes like any other. The facts in
+force: `⌜x.ty = T⌝` or `⌜x = interface.mk T v⌝` (or `GoInterface.ok x = interface.mkOk T v`, the
+equation either way round) among the `∗`/`∧` siblings of the occurrence (pure facts hold in the
+whole conjunction), on the left of a `-∗`/`→` it is on the right of, an `if x.ty = T then A else B`
+condition inside `A`, and the axiom's own hypotheses in its conclusion. A disjunction
+`x.ty = T₁ ∨ x.ty = T₂` (or a `∨` of conjunctions of facts, Lean's or Iris's) is a case split: the
+scope is walked once per alternative (at most `maxAlts`), each with its own facts, as `branches`
+does for `ite`. Each variable the walk can name a type fact about (a binder whose type holds a
+`GoInterfaceOk`) is a fresh free variable of its own, so a fact is about that variable and no other;
+`T` must render without `?` (no bound variable) and not be an interface type. The rewrite is an
+equivalence (`⌜x.ty = T⌝ ∗ P x.ty ⊣⊢ ⌜x.ty = T⌝ ∗ P T`), so it neither adds nor hides a claim. The
+facts are found through `∗`/`∧`, `∨`, `⌜⌝`, the persistence modalities, an `∃` (a fact whose type does
+not name the bound variable) and up to `factFuel` definitions (a rep that fixes the type:
+`isGauge g := ∃ l, ⌜g = ⟨ptr gauge.ty, #l⟩⌝ ∗ ...`). A method so fixed (`dynT`, key `T.m`) pinned by
+the axiom's classes is no finding; unpinned, it stays the finding it was, `dyn .m` (listed with its
+type as `dyn-typed`), so that the rewrite only ever clears findings. -/
+
+def nGoIfaceOk : Name := `Perennial.GoInterfaceOk
+def nGoIface : Name := `Perennial.GoInterface
+def nIfaceTy : Name := `Perennial.GoInterfaceOk.ty
+def nIfaceOkMk : Name := `Perennial.GoInterfaceOk.mk
+def nIfaceMk : Name := `Perennial.interface.mk
+def nIfaceMkOk : Name := `Perennial.interface.mkOk
+def nIfaceOk : Name := `Perennial.GoInterface.ok
+
+def nWand : Name := `Iris.BI.BIBase.wand
+def nImp : Name := `Iris.BI.BIBase.imp
+def nEntails : Name := `Iris.BI.BIBase.Entails
+def nForall : Name := `Iris.BI.BIBase.forall
+def nExists : Name := `Iris.BI.BIBase.exists
+def nSep : Name := `Iris.BI.BIBase.sep
+def nAnd : Name := `Iris.BI.BIBase.and
+def nOr : Name := `Iris.BI.BIBase.or
+def nPure : Name := `Iris.BI.BIBase.pure
+def nPers : Name := `Iris.BI.BIBase.persistently
+def nIntu : Name := `Iris.BI.intuitionistically
+def nAff : Name := `Iris.BI.affinely
+/-- Facts that hold both ways (an equation, an invariant's content): a claim under them is not a
+direct claim (`pushFlip`'s mark 2). -/
+def bothWays : List Name := [``Eq, ``Iff, ``HEq, `Iris.inv, `Iris.NonAtomicInvariant.inv]
+
+/-- Whether a binder's type can hold an interface value (`GoInterfaceOk`, `GoInterface`, or a
+structure with a field of such a type, recursively): such a binder is named by a fresh variable. -/
+partial def needsNameP (env : Environment) (ty : Expr) (fuel : Nat := 4) : Bool :=
+  match ty.consumeMData.getAppFn with
+  | .const c _ =>
+    if c == nGoIfaceOk || c == nGoIface then true
+    else if fuel = 0 || !isStructure env c || isClass env c then false
+    else match env.find? (getStructureCtor env c).name with
+      | some (.ctorInfo ci) => go ci.type ci.numParams 0
+      | _ => false
+  | _ => false
+where
+  go (t : Expr) (np i : Nat) : Bool :=
+    match t with
+    | .forallE _ d b _ => (i ≥ np && needsNameP env d (fuel - 1)) || go b np (i + 1)
+    | _ => false
+
+def needsName (cx : Ctx) (ty : Expr) : IO Bool := do
+  match ty.consumeMData.getAppFn with
+  | .const c _ =>
+    if let some b := (← cx.nmemo.get)[c]? then return b
+    let b := needsNameP cx.env ty
+    cx.nmemo.modify (·.insert c b)
+    return b
+  | _ => return false
+
+def freshVar (cx : Ctx) : IO Expr := do
+  let n ← cx.fresh.modifyGet fun n => (n, n + 1)
+  return .fvar ⟨.num `_pinV n⟩
+
+/-- `x` of `x.ty` (`GoInterfaceOk.ty x`, or its projection). -/
+def ifaceOf? (e : Expr) : Option Expr :=
+  let e := e.consumeMData
+  if e.isAppOf nIfaceTy && e.getAppNumArgs ≥ 1 then some e.appArg!.consumeMData
+  else match e with
+    | .proj s 0 x => if s == nGoIfaceOk then some x.consumeMData else none
+    | _ => none
+
+/-- `T` of `interface.mk T v` / `⟨T, v⟩ : GoInterfaceOk`. -/
+def mkTy? (e : Expr) : Option Expr :=
+  let e := e.consumeMData
+  if (e.isAppOf nIfaceMk || e.isAppOf nIfaceOkMk) && e.getAppNumArgs ≥ 2 then
+    some (e.getArg! (e.getAppNumArgs - 2))
+  else none
+
+/-- `T` of `interface.mkOk T v` / `GoInterface.ok (interface.mk T v)`. -/
+def mkOkTy? (e : Expr) : Option Expr :=
+  let e := e.consumeMData
+  if e.isAppOf nIfaceMkOk && e.getAppNumArgs ≥ 2 then some (e.getArg! (e.getAppNumArgs - 2))
+  else if e.isAppOf nIfaceOk && e.getAppNumArgs ≥ 1 then mkTy? e.appArg!
+  else none
+
+/-- `x` of `GoInterface.ok x`. -/
+def okArg? (e : Expr) : Option Expr :=
+  let e := e.consumeMData
+  if e.isAppOf nIfaceOk && e.getAppNumArgs ≥ 1 then some e.appArg!.consumeMData else none
+
+/-- A term a type fact can be about: it names a fresh variable and no dummy. -/
+def validX (x : Expr) : Bool :=
+  x.hasFVar && !x.hasLooseBVars && (x.find? (·.isConstOf `_pinCheckVar)).isNone
+
+def okTy (env : Environment) (t : Expr) : Bool :=
+  !t.hasLooseBVars && !t.hasFVar &&
+  let r := renderType env t
+  !r.contains '?' && !r.startsWith "InterfaceType"
+
+/-- The type fact an equation `a = b` states, if any. -/
+def eqOf? (env : Environment) (a b : Expr) : Option (Expr × Expr) :=
+  let one (a b : Expr) : Option (Expr × Expr) :=
+    let a := a.consumeMData
+    let ok (x t : Expr) := if validX x && okTy env t then some (x, t) else none
+    match ifaceOf? a with
+    | some x => ok x b
+    | none => match mkTy? b with
+      | some t => ok a t
+      | none => match okArg? a, mkOkTy? b with
+        | some x, some t => ok x t
+        | _, _ => none
+  (one a b).orElse fun _ => one b a
+
+def maxAlts : Nat := 32
+
+/-- The alternatives of a conjunction of two scopes (`[[]]`, no fact, if more than `maxAlts`). -/
+def prodAlts (a b : List Eqs) : List Eqs :=
+  let r := (a.flatMap fun x => b.map (x ++ ·)).eraseDups
+  if r.length > maxAlts then [[]] else r
+
+def sumAlts (a b : List Eqs) : List Eqs :=
+  let r := (a ++ b).eraseDups
+  if r.length > maxAlts then [[]] else r
+
+/-- The body of `∃ x, P x` (Lean's or Iris's) with `x` the dummy: a fact of `P` whose type does not
+mention `x` holds of the whole (`okTy` refuses a type naming the dummy). -/
+def existsBody? (e : Expr) : Option Expr :=
+  let n := e.getAppNumArgs
+  if (e.isAppOf ``Exists && n == 2) || (e.isAppOf nExists && n == 4) then
+    match e.getArg! (n - 1) |>.consumeMData with
+    | .lam _ _ b _ => some (b.instantiate1 dummy)
+    | _ => none
+  else none
+
+/-- How many definitions `propAlts`/`eqAlts` unfold to find a fact (a rep that fixes the type,
+`isGauge g := ∃ l, ⌜g = ⟨ptr gauge.ty, #l⟩⌝ ∗ ...`). -/
+def factFuel : Nat := 3
+
+mutual
+/-- The type facts a `Prop` gives, as alternatives (`∨` splits). -/
+partial def propAlts (env : Environment) (p : Expr) (fuel : Nat := factFuel) : List Eqs :=
+  let p := p.consumeMData
+  if p.isAppOfArity ``And 2 then prodAlts (propAlts env (p.getArg! 0) fuel) (propAlts env (p.getArg! 1) fuel)
+  else if p.isAppOfArity ``Or 2 then sumAlts (propAlts env (p.getArg! 0) fuel) (propAlts env (p.getArg! 1) fuel)
+  else if p.isAppOfArity ``Eq 3 then
+    match eqOf? env (p.getArg! 1) (p.getArg! 2) with
+    | some q => [[q]]
+    | none => [[]]
+  else match existsBody? p with
+    | some b => propAlts env b fuel
+    | none => unfolded env p fuel
+
+/-- The type facts an Iris proposition (or a `Prop`) gives, as alternatives: through `∗`/`∧`
+(both), `∨` (each), `⌜⌝`, `□`/`<pers>`/`<affine>`, `∃` (a fact not about the bound variable) and
+up to `factFuel` definitions. -/
+partial def eqAlts (env : Environment) (e : Expr) (fuel : Nat := factFuel) : List Eqs :=
+  let e := e.consumeMData
+  match e.getAppFn with
+  | .const c _ =>
+    let n := e.getAppNumArgs
+    if (c == nSep || c == nAnd) && n == 4 then prodAlts (eqAlts env (e.getArg! 2) fuel) (eqAlts env (e.getArg! 3) fuel)
+    else if c == nOr && n == 4 then sumAlts (eqAlts env (e.getArg! 2) fuel) (eqAlts env (e.getArg! 3) fuel)
+    else if c == nPure && n == 3 then propAlts env (e.getArg! 2) fuel
+    else if (c == nPers || c == nIntu || c == nAff) && n == 3 then eqAlts env (e.getArg! 2) fuel
+    else if c == nExists && n == 4 then
+      match existsBody? e with
+      | some b => eqAlts env b fuel
+      | none => [[]]
+    else propAlts env e fuel
+  | _ => [[]]
+
+/-- The facts of a definition's body (`fuel` unfoldings). -/
+partial def unfolded (env : Environment) (e : Expr) (fuel : Nat) : List Eqs :=
+  if fuel = 0 then [[]] else
+  match e.getAppFn with
+  | .const c _ =>
+    if c == nWand || c == nImp || c == nEntails || c == nForall || targets.contains c then [[]] else
+    match unfoldHead? env e with
+    | some e' => eqAlts env e'.headBeta (fuel - 1)
+    | none => [[]]
+  | _ => [[]]
+end
+
+/-- The conjuncts of a `∗`/`∧` (Iris's or Lean's) tree. -/
+partial def conjuncts (e : Expr) : List Expr :=
+  let e' := e.consumeMData
+  match e'.getAppFn with
+  | .const c _ =>
+    let n := e'.getAppNumArgs
+    if (c == nSep || c == nAnd) && n == 4 then conjuncts (e'.getArg! 2) ++ conjuncts (e'.getArg! 3)
+    else if c == ``And && n == 2 then conjuncts (e'.getArg! 0) ++ conjuncts (e'.getArg! 1)
+    else [e]
+  | _ => [e]
+
+/-- A method's receiver type, with the type facts in force: `x.ty` is `T` for `x = interface.mk T v`
+or a fact `x.ty = T`. -/
+def normTy (eqs : Eqs) (t : Expr) : Expr :=
+  match ifaceOf? t with
+  | some x => match mkTy? x with
+    | some ty => ty
+    | none => match eqs.find? (fun (y, _) => y == x) with
+      | some (_, ty) => ty
+      | none => t
+  | none => t
+
+/-- A term with its free variables renamed in order of occurrence, and the type facts about them
+(the others dropped): the cache key of a term, shared by the terms equal up to renaming. -/
+def canon (e : Expr) (eqs : Eqs) : Expr × Eqs :=
+  if !e.hasFVar then (e, []) else
+  let st := collectFVars {} e
+  let olds := st.fvarIds.map mkFVar
+  let news := (Array.range st.fvarIds.size).map fun i => mkFVar ⟨.num `_pinC i⟩
+  let rel := eqs.filter fun (x, _) => !x.hasAnyFVar (fun f => !st.fvarSet.contains f)
+  (e.replaceFVars olds news, rel.map fun (x, t) => (x.replaceFVars olds news, t))
+
+/-- Whether a proposition is a continuation's application (`Φ v`, `Φ` a bound variable): the right
+side of the wand whose left side is a triple's postcondition. -/
+def isVarApp (e : Expr) : Bool :=
+  match e.consumeMData.getAppFn with
+  | .fvar _ => true
+  | .const c _ => c == `_pinCheckVar
+  | _ => false
+
+/-! ### Direct claims and claims through a callback (etcd-grove#94 `dyn`, change 2)
+
+The walk keeps, beside the polarity, the stack of the left sides it is in: `0` the left side of a
+`-∗`/`→`/`⊢` (a precondition, an assumption), `1` the left side of a wand whose right side is a
+continuation `Φ v` (a postcondition: `∀ Φ, P -∗ ▷ (∀ v, Q -∗ Φ v) -∗ WP e {{Φ}}`), `2` the arguments
+of a fact that holds both ways (`bothWays`). A postcondition's left side cancels the enclosing one:
+`Q` above is at `[0, 1]`, which is empty, as is a nested triple's postcondition inside a
+postcondition (a produced closure's spec). A positive occurrence at the empty stack is **direct**
+(`dyn`: the axiom claims the method's behaviour); a positive one under a non-empty stack is a claim
+only through a flip pair (`dyn-cb`: inside a precondition, the argument spec of a callback the
+caller supplies, a package fact's own hypothesis, or both ways). -/
+
+def pushFlip (fl : List UInt8) (k : UInt8) : List UInt8 :=
+  match k, fl with
+  | 1, 0 :: rest => rest
+  | _, _ => k :: fl
 
 /-- The alternatives of a name: both branches of an `if` (`fileutil.lockFn ofd`). -/
 partial def branches (e : Expr) : List Expr :=
@@ -381,30 +673,45 @@ partial def branches (e : Expr) : List Expr :=
   if e.isAppOfArity ``ite 5 then branches (e.getArg! 3) ++ branches (e.getArg! 4)
   else [e]
 
-def nWand : Name := `Iris.BI.BIBase.wand
-def nImp : Name := `Iris.BI.BIBase.imp
-def nEntails : Name := `Iris.BI.BIBase.Entails
-def nForall : Name := `Iris.BI.BIBase.forall
-def nExists : Name := `Iris.BI.BIBase.exists
+abbrev SeenKey := Expr × Bool × UInt64
 
-partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet (Expr × Bool)))
-    (prov : String) (pos : Bool) (e : Expr) : IO Unit := do
-  if (← seen.get).contains (e, pos) then return
-  seen.modify (·.insert (e, pos))
+partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet SeenKey))
+    (prov : String) (pos : Bool) (fl : List UInt8) (eqs : Eqs) (e : Expr) : IO Unit := do
+  let sk : SeenKey := (e, pos, mixHash (hash fl) (hash eqs))
+  if (← seen.get).contains sk then return
+  seen.modify (·.insert sk)
   let env := cx.env
-  let add (kind key : String) (impl : Name) : IO Unit :=
-    acc.modify (·.add (kind, key) { prov, impl, pos })
-  let go := walk cx acc seen prov pos
-  let neg := walk cx acc seen prov (!pos)
+  let add (kind key : String) (impl : Name) (meth : String := "") : IO Unit :=
+    acc.modify (·.add (kind, key) { prov, impl, pos, direct := pos && fl.isEmpty, meth })
+  -- a method call: through an interface (`dyn`), on a type a type fact fixed (`dynT`), or on a
+  -- named type
+  let meth (t0 m : Expr) : IO Unit := do
+    let t := if cx.tyeq then normTy eqs t0 else t0
+    let ms := (strOf? env m).getD "?"
+    if isInterfaceType env t then add "dyn" ("." ++ ms) .anonymous
+    else if cx.tyeq && t != t0 && isInterfaceType env t0 then
+      add "dynT" (methKey env t m) (methImplName env t m) ms
+    else add "method" (methKey env t m) (methImplName env t m)
+  let walkAt := walk cx acc seen prov
+  let go := walkAt pos fl eqs
+  let alts (l : Expr) : List Eqs := if cx.tyeq then eqAlts env l else [[]]
+  let inst (d b : Expr) : IO Expr := do
+    if cx.tyeq && (← needsName cx d) then return b.instantiate1 (← freshVar cx)
+    return b.instantiate1 dummy
   match e with
   | .forallE _ d b _ =>
-    neg d
+    let nondep := !b.hasLooseBVar 0
+    walkAt (!pos) (pushFlip fl (if nondep && isVarApp b then 1 else 0)) eqs d
     match memForall? b with
     | some (xs, body) =>
       -- `∀ x ∈ [a, ...], P x`: walk `P a`, ... (the membership proof instantiated by a dummy)
       for x in xs do go (body.instantiate #[dummy, x])
-    | none => go (b.instantiate1 dummy)
-  | .lam _ d b _ => go d; go (b.instantiate1 dummy)
+    | none =>
+      let b' ← inst d b
+      if nondep then
+        for alt in alts d do walkAt pos fl (eqs ++ alt) b'
+      else go b'
+  | .lam _ d b _ => go d; go (← inst d b)
   | .letE _ t v b _ => go t; go v; go (b.instantiate1 v)
   | .mdata _ e => go e
   | .proj _ _ e => go e
@@ -416,48 +723,64 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet (E
       let n := args.size
       if (c == nWand || c == nImp || c == nEntails) && n ≥ 2 then
         for a in args[:n-2] do go a
-        neg args[n-2]!; go args[n-1]!; return
+        let l := args[n-2]!; let r := args[n-1]!
+        walkAt (!pos) (pushFlip fl (if isVarApp r then 1 else 0)) eqs l
+        for alt in alts l do walkAt pos fl (eqs ++ alt) r
+        return
+      if ((c == nSep || c == nAnd) && n == 4) || (c == ``And && n == 2) then
+        let cs := conjuncts e
+        let as := if cx.tyeq then cs.foldl (fun a l => prodAlts a (eqAlts env l)) [[]] else [[]]
+        for alt in as do
+          for l in cs do walkAt pos fl (eqs ++ alt) l
+        return
+      if (c == ``ite || c == ``dite) && n == 5 then
+        go args[0]!; go args[1]!; go args[2]!
+        for alt in (if cx.tyeq then propAlts env args[1]! else [[]]) do walkAt pos fl (eqs ++ alt) args[3]!
+        go args[4]!
+        return
+      if bothWays.contains c then
+        for a in args do walkAt pos (pushFlip fl 2) eqs a
+        return
       if (c == nForall || c == nExists) then
         for a in args do go a
         return
       if c == nFunctions && n ≥ 4 then
         for f in branches args[2]! do add "func" (funcKey env f args[3]!) (funcImplName f)
       else if c == nMethods && n ≥ 4 then
-        let t := args[2]!
-        if isInterfaceType env t then add "dyn" ("." ++ (strOf? env args[3]!).getD "?") .anonymous
-        else add "method" (methKey env t args[3]!) (methImplName env t args[3]!)
+        meth args[2]! args[3]!
       else if c == nFuncResolve && n ≥ 2 then
         for f in branches args[n-2]! do add "func" (funcKey env f args[n-1]!) (funcImplName f)
       else if c == nMethodResolve && n ≥ 2 then
-        let t := args[n-2]!
-        if isInterfaceType env t then add "dyn" ("." ++ (strOf? env args[n-1]!).getD "?") .anonymous
-        else add "method" (methKey env t args[n-1]!) (methImplName env t args[n-1]!)
+        meth args[n-2]! args[n-1]!
       match env.find? c with
       | some (.opaqueInfo oi) =>
         if oi.type.getForallBody.consumeMData.getAppFn.isConstOf `Perennial.val then cx.opaqueVals.modify (·.insert c)
       | _ => pure ()
       let unfolded ← if targets.contains c then pure false else do
         if ← reaches env cx.rmemo c then
-          match unfoldHead? env e with
-          | none => pure false
-          | some e' =>
-            cx.stats.modify fun m => m.insert c (m.getD c 0 + 1)
-            if !e.hasLooseBVars && !e.hasFVar then
-              let found ← match (← cx.cache.get)[(e, pos)]? with
+          if !e.hasLooseBVars then
+            -- a closed term (its variables renamed canonically): its dependencies cached
+            let (ce, ceqs) := canon e eqs
+            match unfoldHead? env ce with
+            | none => pure false
+            | some e' =>
+              cx.stats.modify fun m => m.insert c (m.getD c 0 + 1)
+              let key : CacheKey := (ce, pos, fl, ceqs)
+              let found ← match (← cx.cache.get)[key]? with
                 | some r => pure (some r)
                 | none =>
                   if (← cx.fuel.get) = 0 then cx.trunc.set true; pure none
                   else
                     cx.fuel.modify (· - 1)
                     let acc' ← IO.mkRef ({} : DepSet)
-                    let seen' ← IO.mkRef ({} : Std.HashSet (Expr × Bool))
+                    let seen' ← IO.mkRef ({} : Std.HashSet SeenKey)
                     let t0 ← cx.trunc.get
                     cx.trunc.set false
-                    walk cx acc' seen' c.toString pos e'.headBeta
+                    walk cx acc' seen' c.toString pos fl ceqs e'.headBeta
                     let r := (← acc'.get, ← cx.trunc.get)
                     cx.trunc.set (t0 || r.2)
                     -- a truncated walk is not cached (a later walk may have fuel left)
-                    unless r.2 do cx.cache.modify (·.insert (e, pos) r)
+                    unless r.2 do cx.cache.modify (·.insert key r)
                     pure (some r)
               match found with
               | some (ds, tr) =>
@@ -465,11 +788,15 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet (E
                 for (k, d) in ds do acc.modify (·.add k d)
                 pure true
               | none => pure false
-            else
+          else
+            match unfoldHead? env e with
+            | none => pure false
+            | some e' =>
+              cx.stats.modify fun m => m.insert c (m.getD c 0 + 1)
               if (← cx.fuel.get) = 0 then cx.trunc.set true; pure false
               else
                 cx.fuel.modify (· - 1)
-                walk cx acc seen c.toString pos e'.headBeta; pure true
+                walk cx acc seen c.toString pos fl eqs e'.headBeta; pure true
         else pure false
       unless unfolded do
         for a in args do go a
@@ -478,17 +805,19 @@ partial def walk (cx : Ctx) (acc : IO.Ref DepSet) (seen : IO.Ref (Std.HashSet (E
       for a in args do go a
   | _ => pure ()
 
-def runMeta (env : Environment) (x : MetaM α) : IO α := do
+def runMeta (env : Environment) (x : MetaM α) (hb : Nat := 0) : IO α := do
   let opts : Options := ({} : Options) |>.insert `maxRecDepth (.ofNat 100000)
   let ctx : Core.Context := { fileName := "<pin-check>", fileMap := default, options := opts,
-                              maxHeartbeats := 0 }
+                              maxHeartbeats := hb }
   let (a, _) ← (x.run' {} {}).toIO ctx { env }
   return a
 
 /-- The leading binders of a type: instance class types, hypothesis types, other binder types and
 the conclusion; a hypothesis `x ∈ [a, ...]` on a binder `x` is not a hypothesis but a range: the
-others and the conclusion are given once per element (`∀ f ∈ [init.«0»], ...`). -/
-def splitBinders (env : Environment) (ty : Expr) :
+others and the conclusion are given once per element (`∀ f ∈ [init.«0»], ...`). A binder whose type
+can hold an interface value (`needsNameP`) is a free variable of its own (`_pinA.i`), the others
+the dummy. -/
+def splitBinders (env : Environment) (tyeq : Bool) (ty : Expr) :
     IO (Array Expr × List (Array Expr × Array Expr × Expr)) :=
   runMeta env do
     forallTelescope ty fun xs concl => do
@@ -508,8 +837,13 @@ def splitBinders (env : Environment) (ty : Expr) :
       for (fv, elems) in ranges do
         insts := insts.flatMap fun (h, o, c) => elems.map fun el =>
           (h.map (·.replaceFVarId fv el), o.map (·.replaceFVarId fv el), c.replaceFVarId fv el)
-      -- the binders as the dummy (the walk's terms closed); the classes keep their fvars
-      let ds := xs.map fun _ => dummy
+      -- the binders as the dummy (the walk's terms closed), or a variable of their own; the
+      -- classes keep their fvars
+      let mut ds := #[]
+      for x in xs, i in [0:xs.size] do
+        let d ← x.fvarId!.getDecl
+        ds := ds.push (if tyeq && !d.binderInfo.isInstImplicit && needsNameP env d.type
+          then mkFVar ⟨.num `_pinA i⟩ else dummy)
       let cl (e : Expr) := e.replaceFVars xs ds
       return (inst, insts.map fun (h, o, c) => (h.map cl, o.map cl, cl c))
 
@@ -522,24 +856,237 @@ def implOf (env : Environment) (n : Name) : String :=
     if (modName env n).components.any (· == `TrustedCode) then "trusted" else "translated"
   | _ => "names-only"
 
-def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo)
+/-! ### Witnesses (etcd-grove#94 `dyn`, change 3)
+
+A **witness** of an axiom is a theorem that is the axiom's statement with its `opaque` constants
+replaced by closed terms: proved in every instance, it says that interpreting the opaques as those
+terms turns the axiom into a theorem, so no choice of the function table refutes it, which the
+syntactic `dyn` rule only approximates. A valid witness clears the axiom's `dyn`/`dyn-cb` findings.
+Checked mechanically, whatever its name (coordinator-E, #94 7746664961):
+
+- **the statement**: in the axiom's conclusion (as written, unfolding nothing), every application
+  of an `opaque` constant `c a₁ … aₖ` is replaced by a metavariable; the witness's binders become
+  metavariables in the axiom's context; the two must be definitionally equal (`isDefEq`, at
+  instance transparency); and each opaque must then have been replaced by one closed term: every
+  occurrence's value depends on no variable but its own arguments (`GooseExts`, ...), and all are
+  `λ a₁ … aₖ, t` for the same `t`;
+- **the axioms**: `collectAxioms` of the witness (as `#print axioms`) is within `propext`,
+  `Classical.choice`, `Quot.sound`;
+- **the hypotheses**: a binder of the witness left unassigned is a hypothesis; each must be the type
+  of one of the axiom's own binders (definitionally), or a class the translation generates (declared
+  in a `Code` module: a package's `Assumptions`, a type's `TypeAssumptions`; or `FuncUnfold`/
+  `MethodUnfold`), or a `Prop` that is a function's spec (`F.spec`) whose every positive table entry
+  is pinned, by the classes the witness takes, to a translated body (a spec proved over the real
+  code); any other binder (a value the axiom does not fix) fails.
+
+The candidates: `<axiom>_witness`, then the theorems of the axiom's module, of the modules it
+imports and of the modules importing it, whose conclusion has the axiom's head and every constant of
+the axiom's statement but its opaques. -/
+
+def leanAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
+
+/-- The `opaque` constants of a term, with their universe levels. -/
+def opaquesOf (env : Environment) (e : Expr) : Array (Name × List Level) := Id.run do
+  let mut out := #[]
+  for c in e.getUsedConstants do
+    if let some (.opaqueInfo _) := env.find? c then
+      if let some (.const _ ls) := e.find? (·.isConstOf c) then out := out.push (c, ls)
+  return out
+
+/-- The result of matching a witness: the unassigned binders, by kind. -/
+structure WitMatch where
+  classes : Array Expr := #[]
+  hyps : Array Expr := #[]
+  instTys : Array Expr := #[]
+  subst : Array (Name × String) := #[]
+
+def witnessMatch (axTy wTy : Expr) : MetaM (Except String WitMatch) := do
+  let env ← getEnv
+  let ops := (opaquesOf env axTy).map (·.1)
+  forallTelescope axTy fun xs ca => do
+    -- every application of an opaque, `c a₁ … aₖ`, a metavariable (in the axiom's context)
+    let occs ← IO.mkRef (#[] : Array (Name × Array Expr × Expr))
+    let ca' ← Meta.transform ca (pre := fun e => do
+      match e.getAppFn with
+      | .const c _ =>
+        if ops.contains c then
+          let mv ← mkFreshExprMVar (← inferType e)
+          occs.modify (·.push (c, e.getAppArgs, mv))
+          return .done mv
+        return .continue
+      | _ => return .continue)
+    let (ms, bis, cw) ← forallMetaTelescope wTy
+    unless ← isDefEq ca' cw do return .error "statement differs"
+    let mut r : WitMatch := {}
+    -- each opaque replaced by one closed term: the value of `c a₁ … aₖ` depends on the arguments only
+    let mut closed : Std.HashMap Name Expr := {}
+    for (c, as, mv) in ← occs.get do
+      let v ← instantiateMVars mv
+      if v.hasMVar then return .error s!"{c}'s replacement is not determined"
+      let afv := (as.filter (·.isFVar)).toList.eraseDups.toArray
+      -- an instance argument the opaque does not take, used only where it reduces away
+      -- (`intoVal ()` takes `GoGlobalContext`): the subterms naming it put in weak head normal form
+      let isBad (f : FVarId) : Bool := !afv.contains (.fvar f)
+      let v ← if !v.hasAnyFVar isBad then pure v else
+        Meta.transform v (post := fun e => do
+          if e.hasAnyFVar isBad then
+            let e' ← withTransparency .default (whnf e)
+            if !e'.hasAnyFVar isBad then return .done e'
+          return .continue)
+      -- `g a₁ … aₖ` (the opaque's arguments as they are): the replacement is `g`
+      let v := v.headBeta
+      let k := as.size
+      if k > 0 && v.getAppNumArgs ≥ k && v.getAppArgs.extract (v.getAppNumArgs - k) v.getAppNumArgs == as then
+        let g := mkAppN v.getAppFn (v.getAppArgs.extract 0 (v.getAppNumArgs - k))
+        if g.hasFVar then return .error s!"{c} not replaced by a closed term ({← ppExpr g})"
+        match closed[c]? with
+        | some t0 => unless t0 == g do return .error s!"{c} replaced by different terms"
+        | none =>
+          closed := closed.insert c g
+          r := { r with subst := r.subst.push (c, toString (← ppExpr g)) }
+        continue
+      if v.hasAnyFVar (fun f => !afv.contains (.fvar f)) then
+        let bad := (collectFVars {} v).fvarIds.filter (fun f => !afv.contains (.fvar f))
+        let names ← bad.mapM fun f => do return toString (← f.getUserName)
+        return .error s!"{c} not replaced by a closed term (its replacement {← ppExpr v} depends on the statement's variables {names.toList})"
+      if !as.all (·.isFVar) && v.hasFVar then return .error s!"{c} applied to non-variables"
+      let t ← mkLambdaFVars afv v
+      match closed[c]? with
+      | some t0 => unless t0 == t do return .error s!"{c} replaced by different terms"
+      | none =>
+        closed := closed.insert c t
+        r := { r with subst := r.subst.push (c, toString (← ppExpr t)) }
+    let mut axBinders : Array Expr := #[]
+    for x in xs do
+      let d ← x.fvarId!.getDecl
+      axBinders := axBinders.push x
+      if d.binderInfo.isInstImplicit then r := { r with instTys := r.instTys.push d.type }
+    for m in ms, bi in bis do
+      let v ← instantiateMVars m
+      unless v.isMVar do continue
+      let t ← instantiateMVars (← inferType m)
+      -- one of the axiom's own binders?
+      let mut done := false
+      for x in axBinders do
+        if ← isDefEq t (← inferType x) then
+          if ← isDefEq m x then done := true; break
+      if done then continue
+      if bi.isInstImplicit then r := { r with classes := r.classes.push t }
+      else if ← isProp t then r := { r with hyps := r.hyps.push t }
+      else return .error s!"binder of type {← ppExpr t} not fixed by the statement"
+    return .ok r
+
+/-- The candidates for an axiom's witness (see above). -/
+def witnessCandidates (env : Environment) (importers : Std.HashMap Name (Array Name))
+    (ax : Name) (axTy : Expr) : Array Name := Id.run do
+  let mut out := #[]
+  if let .str p s := ax then
+    let w := Name.str p (s ++ "_witness")
+    if (env.find? w).isSome then out := out.push w
+  let some idx := env.getModuleIdxFor? ax | return out
+  let m := env.header.moduleNames[idx.toNat]!
+  let ops := (opaquesOf env axTy).map (·.1)
+  let need := axTy.getUsedConstants.filter (!ops.contains ·)
+  let head := (stripForalls axTy).getAppFn.constName?
+  let mut mods : Array Name := #[m]
+  for i in env.header.moduleData[idx.toNat]!.imports do mods := mods.push i.module
+  mods := mods ++ importers.getD m #[]
+  for mn in mods do
+    let some j := env.getModuleIdx? mn | continue
+    for c in env.header.moduleData[j.toNat]!.constNames do
+      if c == ax || out.contains c then continue
+      let some (.thmInfo ti) := env.find? c | continue
+      if (stripForalls ti.type).getAppFn.constName? != head then continue
+      let used := ti.type.getUsedConstants
+      if need.all used.contains then out := out.push c
+  return out
+
+def classDeclaredInCode (env : Environment) (t : Expr) : Bool :=
+  match classHead? t with
+  | some c => c == nFuncUnfold || c == nMethodUnfold || (modName env c).components.contains `Code
+  | none => false
+
+/-- A `Prop` hypothesis of a witness: a function's spec over translated bodies (see above). -/
+def checkSpecHyp (cx : Ctx) (cmemo : ClassMemo) (pinTys : Array Expr) (t : Expr) :
+    IO (Option String) := do
+  let env := cx.env
+  let some hc := t.consumeMData.getAppFn.constName? | return some "hypothesis is not a spec"
+  unless hc.isStr && hc.getString! == "spec" do return some s!"hypothesis {hc} is not a spec"
+  let ps ← pinSet env cmemo pinTys
+  let acc ← IO.mkRef ({} : DepSet)
+  let seen ← IO.mkRef ({} : Std.HashSet SeenKey)
+  let f0 ← cx.fuel.get
+  cx.fuel.set 20000
+  walk cx acc seen "" true [] [] t
+  cx.fuel.set f0
+  for ((kind, key), d) in (← acc.get) do
+    unless d.pos do continue
+    if kind == "dyn" then return some s!"{hc} claims the interface method {key}"
+    match ps.pinImpl kind key with
+    | some "translated" => pure ()
+    | some i => return some s!"{hc}: {key} is pinned to a {i} body"
+    | none => return some s!"{hc}: {key} is not pinned"
+  return none
+
+/-- A valid witness of the axiom, or the reasons the candidates failed. -/
+def findWitness (cx : Ctx) (cmemo : ClassMemo) (importers : Std.HashMap Name (Array Name))
+    (ax : Name) : IO (Option (Name × Array (Name × String)) × Array (Name × String)) := do
+  let env := cx.env
+  let some ci := env.find? ax | return (none, #[])
+  let mut why := #[]
+  for w in witnessCandidates env importers ax ci.type do
+    let some (.thmInfo wi) := env.find? w | continue
+    let axs ← runMeta env (collectAxioms w)
+    let bad := axs.filter (!leanAxioms.contains ·)
+    unless bad.isEmpty do why := why.push (w, s!"rests on {bad.toList}"); continue
+    let r ← try runMeta env (withTransparency .instances (witnessMatch ci.type wi.type)) (hb := 200000000)
+      catch e => pure (.error s!"error: {e}")
+    match r with
+    | .error s => why := why.push (w, s)
+    | .ok m =>
+      let mut bad := none
+      for c in m.classes do
+        unless classDeclaredInCode env c do bad := some s!"takes a class {c.getAppFn} the translation does not generate"; break
+      if bad.isNone then
+        for h in m.hyps do
+          if let some s ← checkSpecHyp cx cmemo (m.instTys ++ m.classes) h then bad := some s; break
+      match bad with
+      | some s => why := why.push (w, s)
+      | none => return (some (w, m.subst), why)
+  return (none, why)
+
+def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo) (importers : Std.HashMap Name (Array Name))
     (n : Name) : IO Json := do
   let env := cx.env
   let some ci := env.find? n | return Json.mkObj [("t", "absent"), ("name", n.toString)]
   let t0 ← IO.monoMsNow
-  let (inst, insts) ← splitBinders env ci.type
+  let (inst, insts) ← splitBinders env cx.tyeq ci.type
   let pins ← pinSet env cmemo inst
   cx.fuel.set fuel; cx.trunc.set false; cx.opaqueVals.set {}
   let accH ← IO.mkRef ({} : DepSet)
   let accC ← IO.mkRef ({} : DepSet)
-  let seenH ← IO.mkRef ({} : Std.HashSet (Expr × Bool))
-  let seenC ← IO.mkRef ({} : Std.HashSet (Expr × Bool))
+  let seenH ← IO.mkRef ({} : Std.HashSet SeenKey)
+  let seenC ← IO.mkRef ({} : Std.HashSet SeenKey)
   for (hyps, other, concl) in insts do
-    for h in hyps do walk cx accH seenH "" true h
-    for o in other do walk cx accC seenC "" false o
-    walk cx accC seenC "" true concl
-  let dC ← accC.get
-  let dH ← accH.get
+    for h in hyps do walk cx accH seenH "" true [] [] h
+    for o in other do walk cx accC seenC "" false [] [] o
+    -- the hypotheses' type facts hold in the conclusion
+    let alts := if cx.tyeq then hyps.foldl (fun a h => prodAlts a (eqAlts env h)) [[]] else [[]]
+    for alt in alts do walk cx accC seenC "" true [] alt concl
+  -- a method a type fact fixed (`dynT`, its key `T.m`): pinned, it is no finding; unpinned, it stays
+  -- the interface-method finding it was (`dyn .m`, so that the rewrite only clears findings); both
+  -- listed (`dyn-typed`) with the type
+  let typed (ds : DepSet) : DepSet × Array ((String × String) × DepInfo) := Id.run do
+    let mut out : DepSet := {}
+    let mut info := #[]
+    for ((kind, key), d) in ds do
+      if kind == "dynT" then
+        info := info.push ((kind, key), d)
+        unless pins.pins "method" key do out := out.add ("dyn", "." ++ d.meth) d
+      else out := out.add (kind, key) d
+    return (out, info)
+  let (dC, infoC) := typed (← accC.get)
+  let (dH, _) := typed (← accH.get)
   -- where: `concl` (a claim: positive in the conclusion), `hyp` (in an explicit hypothesis, not
   -- claimed), `pre` (only negative in the conclusion: a precondition, not in a hypothesis)
   let mut all : Array ((String × String) × DepInfo × String) := #[]
@@ -551,21 +1098,32 @@ def checkAxiom (cx : Ctx) (fuel : Nat) (cmemo : ClassMemo)
   for (k, d) in dH do
     unless dC.contains k do all := all.push (k, d, "hyp")
   let mut deps := #[]
+  for ((_, key), d) in infoC do
+    deps := deps.push (Json.mkObj [("kind", "dyn-typed"), ("key", key), ("where", if d.pos then "concl" else "pre"),
+      ("pinned", pins.pins "method" key), ("direct", d.direct), ("impl", implOf env d.impl),
+      ("implName", d.impl.toString), ("via", d.prov)])
+  let mut needWit := !(← cx.opaqueVals.get).isEmpty
   for ((kind, key), d, wh) in all.qsort (fun a b => a.1.2 < b.1.2) do
     let pinned := kind != "dyn" && pins.pins kind key
     let impl := if kind == "dyn" then "dyn" else implOf env d.impl
+    if kind == "dyn" && wh == "concl" then needWit := true
     deps := deps.push (Json.mkObj [("kind", kind), ("key", key), ("where", wh),
-      ("pinned", pinned),
+      ("pinned", pinned), ("direct", d.direct),
       ("impl", impl), ("implName", d.impl.toString), ("via", d.prov)])
-  let witness := match n with
-    | .str p s => env.contains (.str p (s ++ "_witness"))
-    | _ => false
+  let trunc ← cx.trunc.get
+  let opaques ← cx.opaqueVals.get
+  let (wit, why) ← if needWit then findWitness cx cmemo importers n else pure (none, #[])
   return Json.mkObj [("t", "ax"), ("name", n.toString), ("module", (modName env n).toString),
-    ("deps", Json.arr deps), ("trunc", ← cx.trunc.get), ("npins", toJson pins.size),
+    ("deps", Json.arr deps), ("trunc", trunc), ("npins", toJson pins.size),
     ("pinClasses", Json.arr ((inst.filterMap fun t => match t.getAppFn with
       | .const c _ => some (Json.str c.toString) | _ => none))),
-    ("opaqueVals", Json.arr ((← cx.opaqueVals.get).toArray.map (Json.str ·.toString))),
-    ("witness", witness), ("ms", toJson ((← IO.monoMsNow) - t0))]
+    ("opaqueVals", Json.arr (opaques.toArray.map (Json.str ·.toString))),
+    ("witness", match wit with | some (w, _) => Json.str w.toString | none => Json.null),
+    ("witnessSubst", match wit with
+      | some (_, s) => Json.arr (s.map fun (c, v) => Json.arr #[Json.str c.toString, Json.str v])
+      | none => Json.null),
+    ("witnessRejected", Json.arr (why.map fun (w, s) => Json.arr #[Json.str w.toString, Json.str s])),
+    ("ms", toJson ((← IO.monoMsNow) - t0))]
 
 unsafe def main (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot)
@@ -575,7 +1133,7 @@ unsafe def main (args : List String) : IO UInt32 := do
     if let some d := a.dropPrefix? "--fuel=" then cfg := { cfg with fuel := d.toString.toNat! }
   let axFile := args.findSome? fun a => (a.dropPrefix? "--axioms=").map (·.toString)
   let mods : Array Name := (args.filter (!·.startsWith "--")).toArray.map String.toName
-  let some f := axFile | IO.eprintln "usage: etc/PinCheck.lean --axioms=FILE [--fuel=N] MODULE..."; return 2
+  let some f := axFile | IO.eprintln "usage: etc/PinCheck.lean --axioms=FILE [--fuel=N] [--no-tyeq] MODULE..."; return 2
   if mods.isEmpty then IO.eprintln "no modules"; return 2
   let out ← IO.getStdout
   let emit := fun (j : Json) => do out.putStrLn j.compress; out.flush
@@ -583,15 +1141,21 @@ unsafe def main (args : List String) : IO UInt32 := do
   let env ← importModules (mods.map fun m => { module := m, importAll := true }) {} (loadExts := true)
   let t1 ← IO.monoMsNow
   emit (Json.mkObj [("t", "imported"), ("ms", t1 - t0), ("modules", mods.size)])
+  -- the modules importing each module (witness candidates)
+  let mut importers : Std.HashMap Name (Array Name) := {}
+  for mn in env.header.moduleNames, md in env.header.moduleData do
+    for i in md.imports do importers := importers.insert i.module ((importers.getD i.module #[]).push mn)
   let rmemo ← IO.mkRef {}
   let cmemo ← IO.mkRef {}
   let cx : Ctx := { env, rmemo, cache := ← IO.mkRef {}, fuel := ← IO.mkRef 0,
-                    trunc := ← IO.mkRef false, opaqueVals := ← IO.mkRef {}, stats := ← IO.mkRef {} }
+                    trunc := ← IO.mkRef false, opaqueVals := ← IO.mkRef {}, stats := ← IO.mkRef {},
+                    fresh := ← IO.mkRef 0, nmemo := ← IO.mkRef {},
+                    tyeq := !args.contains "--no-tyeq" }
   let names := (← IO.FS.lines f).filter (· ≠ "") |>.map String.toName
   let mut n : Nat := 0
   for nm in names do
     cx.stats.set {}
-    emit (← checkAxiom cx cfg.fuel cmemo nm)
+    emit (← checkAxiom cx cfg.fuel cmemo importers nm)
     if args.contains "--stats" then
       let top := (← cx.stats.get).toArray.qsort (fun a b => a.2 > b.2)
       emit (Json.mkObj [("t", "stats"), ("name", nm.toString),

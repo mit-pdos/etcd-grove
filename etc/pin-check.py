@@ -15,11 +15,26 @@ statement depends on, and calls a dependency
 - `hyp`: unpinned, named only in an explicit hypothesis of the axiom (a callee's spec): the same
   flaw one level up (coordinator-E, #94 7740193200), listed apart;
 - `dyn`: a method called through an interface (or a receiver type the axiom quantifies over): no
-  table entry of a fixed type; listed apart, by method name;
+  table entry of a fixed type; listed apart, by method name. A type fact in force where the call
+  occurs (`⌜c.ty = T⌝`, `c = interface.mk T v`, a disjunction of them case by case; see
+  `etc/PinCheck.lean`, "Type facts") makes it the ordinary entry `methods T m`: pinned by a class
+  the axiom takes, it is no finding (coordinator-E #94 7745505443, 7746664961); unpinned, it stays
+  its `dyn` line (`-v` lists it with its type, `dyn-typed`), so the rewrite only clears findings;
+- `dyn-cb`: the same, claimed only through a flip pair: inside a precondition's own hypothesis (the
+  argument spec of a callback the caller supplies, a package fact's hypothesis) or a fact that holds
+  both ways (an equation, an invariant), never directly by the conclusion (`etc/PinCheck.lean`,
+  "Direct claims");
 - `trunc`: the walk ran out of fuel (`--fuel`), so the axiom's list may be incomplete.
 
 A dependency named only negatively in the conclusion (a precondition, typically a package fact inside
 `isPkgInit`: `where: "pre"` in the raw output) is assumed by the axiom, not claimed, and not gated.
+
+An axiom with a valid **witness** has no `dyn`/`dyn-cb` finding: a theorem, found whatever its name,
+that is the axiom's statement with its `opaque` constants replaced by closed terms, resting only on
+Lean's three axioms, whose hypotheses are the axiom's own binders, classes the translation generates
+and specs over translated bodies, all checked mechanically (`etc/PinCheck.lean`, "Witnesses";
+coordinator-E #94 7746664961). Such a witness holds in every instance, so no table choice refutes
+the axiom.
 
 and classifies the Go function by the pins of the whole environment: `translated` (some package's
 `Assumptions` pins it to a translated body), `trusted` (to a `TrustedCode` definition),
@@ -28,13 +43,14 @@ which top-level results reach it (the roots of `.lake/tcb.json` named in `HEADLI
 collections of `etc/tcb-collections/` whose baseline lists it).
 
     etc/pin-check.py [--check [--update]] [--json TCB.json] [--raw OUT.jsonl] [--reuse-raw OUT.jsonl]
-                     [--md FILE] [--fuel N] [-v]
+                     [--md FILE] [--fuel N] [--no-tyeq] [--no-witness] [-v]
 
 `--check` exits 1 when a finding is not in `etc/pin-baseline.txt` or a baseline line is stale (its
 finding is gone); `--check --update` removes the stale lines (the baseline only shrinks: a new
 finding still fails). `--init` writes the baseline from scratch (for the gate's introduction only).
 `--md FILE` writes the full list grouped by package. `--raw` keeps the Lean runs' output,
-`--reuse-raw` judges a kept output without running Lean.
+`--reuse-raw` judges a kept output without running Lean. `--no-tyeq` (the walk without type facts)
+and `--no-witness` (witnesses ignored) show what those rules clear; never with `--check --update`.
 
 Never builds: the `.olean`s must be up to date (`lake build --no-build` is checked). `$LAKE_OPTS`
 is passed to `lake`.
@@ -60,7 +76,7 @@ LEAN_AXIOMS = {"propext", "Classical.choice", "Quot.sound", "sorryAx", "Lean.ofR
                "Lean.trustCompiler", "Lean.ofReduceNat"}
 # the headline results whose reach the report shows first (by the last component of the root name)
 HEADLINE = ["etcd_safe", "etcd_safe_nocrash", "k8s_robust", "k8s_safe_nocrash"]
-KINDS = ("unpinned", "hyp", "dyn", "trunc")
+KINDS = ("unpinned", "hyp", "dyn", "dyn-cb", "trunc")
 
 
 def lean_env():
@@ -144,7 +160,7 @@ def collections_reach():
 
 def package_of(kind, key):
     """The Go package of a dependency key (`pkg/path.Name[...]`, `*pkg/path.T.M`, `.M`)."""
-    if kind == "dyn":
+    if kind.startswith("dyn"):
         return "(interface)"
     k = key.lstrip("*").split("[", 1)[0]
     slash = k.rfind("/")
@@ -152,13 +168,20 @@ def package_of(kind, key):
     return k[:dot] if dot > 0 else k
 
 
-def category(d):
-    """The finding a dependency is (`None`: pinned, or not gated)."""
-    if d["pinned"]:
-        return None
+USE_WITNESS = True
+
+
+def category(d, o=None):
+    """The finding a dependency of the axiom `o` is (`None`: pinned, or not gated)."""
+    if d["pinned"] or d["kind"] == "dyn-typed":
+        return None  # `dyn-typed`: a method a type fact fixed (informational; unpinned, it is a `dyn` line)
     w = d.get("where", "concl")
     if w == "concl":
-        return "dyn" if d["kind"] == "dyn" else "unpinned"
+        if d["kind"] != "dyn":
+            return "unpinned"
+        if USE_WITNESS and o is not None and o.get("witness"):
+            return None  # a valid witness: no table choice refutes the axiom
+        return "dyn" if d.get("direct", True) else "dyn-cb"
     if w == "hyp" and d["kind"] != "dyn":
         return "hyp"
     return None  # a precondition (`pre`), or an interface method named in a hypothesis
@@ -177,7 +200,7 @@ def finding_lines(axs):
     lines = set()
     for n, o in axs.items():
         for d in o["deps"]:
-            kind = category(d)
+            kind = category(d, o)
             if kind:
                 lines.add(f"{kind} {short(n)} {d['key']}")
         if o.get("trunc"):
@@ -199,7 +222,7 @@ def read_baseline(path):
 
 def write_baseline(path, lines):
     head = ("# The pin gate's known findings (etc/pin-check.py --check; etcd-grove#94). One line per\n"
-            "# unpinned table entry an axiom depends on: `unpinned|hyp|dyn AXIOM KEY`, or `trunc AXIOM -`.\n"
+            "# unpinned table entry an axiom depends on: `unpinned|hyp|dyn|dyn-cb AXIOM KEY`, or `trunc AXIOM -`.\n"
             "# It only shrinks: `etc/pin-check.py --check --update` removes the lines whose finding is gone.\n")
     order = {k: i for i, k in enumerate(KINDS)}
     with open(path, "w", encoding="utf-8") as f:
@@ -214,23 +237,45 @@ def reach_of(n, reach, colls):
 
 def report(axs, reach, colls, verbose):
     bad = {n: o for n, o in axs.items()
-           if any(category(d) for d in o["deps"]) or o.get("trunc")}
+           if any(category(d, o) for d in o["deps"]) or o.get("trunc")}
     print(f"{PROG}: {len(axs)} axioms walked; {len(bad)} with an unpinned dependency\n")
     print("axiom | unpinned (kind impl key) | headline results | collections")
     for n in sorted(bad, key=lambda n: (-len(reach.get(n, ())), short(n))):
         o = bad[n]
         h, c = reach_of(n, reach, colls)
-        ds = [d for d in o["deps"] if category(d)]
+        ds = [d for d in o["deps"] if category(d, o)]
         print(f"{short(n)} | " + "; ".join(
-            f"{category(d)} {d['impl']} {d['key']}" + (f" (via {short(d['via'])})" if verbose else "")
+            f"{category(d, o)} {d['impl']} {d['key']}" + (f" (via {short(d['via'])})" if verbose else "")
             for d in ds) + (" ; TRUNC" if o.get("trunc") else "")
               + f" | {','.join(h) or '-'} | {len(c)}" + (f" ({','.join(c)})" if verbose else ""))
+    wit = sorted(n for n, o in axs.items() if o.get("witness")
+                 and any(d["kind"] == "dyn" and not d["pinned"] and d.get("where") == "concl"
+                         for d in o["deps"]))
+    if wit:
+        print(f"\n{PROG}: {len(wit)} axioms whose interface-method findings a valid witness clears:")
+        for n in wit:
+            print(f"    {short(n)}  by {short(axs[n]['witness'])}"
+                  + (f"  ({', '.join(f'{short(c)} := {v}' for c, v in axs[n].get('witnessSubst') or [])})"
+                     if verbose else ""))
     nowit = sorted(n for n, o in axs.items() if o.get("opaqueVals") and not o.get("witness"))
     if nowit:
-        print(f"\n{PROG}: {len(nowit)} axioms name an `opaque` body but have no `<axiom>_witness` "
-              "theorem (informational):")
+        print(f"\n{PROG}: {len(nowit)} axioms name an `opaque` body but have no valid witness "
+              "(informational):")
         for n in nowit:
             print(f"    {short(n)}  ({', '.join(short(x) for x in axs[n]['opaqueVals'])})")
+    if verbose:
+        typed = [(n, d) for n, o in sorted(axs.items()) for d in o["deps"]
+                 if d["kind"] == "dyn-typed" and not d["pinned"] and d.get("where") == "concl"]
+        if typed:
+            print(f"\n{PROG}: interface methods a type fact fixes, unpinned (their `dyn` lines):")
+            for n, d in typed:
+                print(f"    {short(n)}: {d['key']} ({d['impl']}{'' if d.get('direct') else ', through a callback'})")
+        rej = [(n, w, why) for n, o in sorted(axs.items()) if not o.get("witness")
+               for w, why in o.get("witnessRejected") or []]
+        if rej:
+            print(f"\n{PROG}: witness candidates rejected:")
+            for n, w, why in rej:
+                print(f"    {short(n)}: {short(w)}: {why}")
 
 
 def write_md(path, axs, reach, colls):
@@ -239,7 +284,7 @@ def write_md(path, axs, reach, colls):
     impls = {}
     for n, o in axs.items():
         for d in o["deps"]:
-            kind = category(d)
+            kind = category(d, o)
             if not kind:
                 continue
             p = package_of(d["kind"], d["key"])
@@ -261,7 +306,9 @@ def write_md(path, axs, reach, colls):
                 f"{len(by_pkg)} packages; findings: "
                 + ", ".join(f"{cnt[k]} {k}" for k in KINDS if cnt[k]) + ".\n\n"
                 "Kinds: `unpinned` (named in the conclusion, no `FuncUnfold`/`MethodUnfold` in a class "
-                "the axiom takes), `hyp` (only in an explicit hypothesis), `dyn` (an interface method). "
+                "the axiom takes), `hyp` (only in an explicit hypothesis), `dyn` (an interface method "
+                "the conclusion claims directly), `dyn-cb` (one claimed only through a callback's or "
+                "a precondition's own hypothesis). "
                 "Impl: how the function is translated anywhere in the environment.\n\n")
         f.write("| package | axioms | entries | impl | headline results |\n|---|---|---|---|---|\n")
         for p in order:
@@ -281,7 +328,7 @@ def write_md(path, axs, reach, colls):
             f.write("\n## Truncated walks\n\n" + "".join(f"- `{n}`\n" for n in tr))
         nowit = sorted(n for n, o in axs.items() if o.get("opaqueVals") and not o.get("witness"))
         if nowit:
-            f.write("\n## Axioms over an `opaque` body without a `_witness` theorem\n\n"
+            f.write("\n## Axioms over an `opaque` body without a valid witness\n\n"
                     + "".join(f"- `{short(n)}` ({', '.join(short(x) for x in axs[n]['opaqueVals'])})\n"
                               for n in nowit))
 
@@ -297,8 +344,14 @@ def main():
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--update", action="store_true")
     ap.add_argument("--init", action="store_true")
+    ap.add_argument("--no-tyeq", action="store_true")
+    ap.add_argument("--no-witness", action="store_true")
     ap.add_argument("-v", action="store_true")
     a = ap.parse_args()
+    global USE_WITNESS
+    USE_WITNESS = not a.no_witness
+    if (a.no_tyeq or a.no_witness) and (a.update or a.init):
+        sys.exit(f"{PROG}: --no-tyeq/--no-witness are for comparison, not for writing the baseline")
     if not os.path.exists(a.json):
         sys.exit(f"{PROG}: no {os.path.relpath(a.json)}: run etc/tcb-report.py first")
     names = read_tcb(a.json)
@@ -309,7 +362,7 @@ def main():
         objs = [json.loads(l) for l in open(a.reuse_raw, encoding="utf-8") if l.startswith("{")]
     else:
         proof_roots.check_built(PROG, lean_env())
-        extra = [f"--fuel={a.fuel}"] if a.fuel is not None else []
+        extra = ([f"--fuel={a.fuel}"] if a.fuel is not None else []) + (["--no-tyeq"] if a.no_tyeq else [])
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False,
                                          dir=os.environ.get("TMPDIR")) as nf:
             nf.write("\n".join(names) + "\n")
