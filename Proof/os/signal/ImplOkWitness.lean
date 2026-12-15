@@ -31,6 +31,16 @@ theorem Notify.implOk_witness (sigs : List os.Signal) :
   iapply HΦ
   iexact Hs
 
+/-- `Notify.implOkQuietSigs`'s witness: the model above at `quietSigs` (the pin gate looks for `<axiom>_witness`). -/
+theorem Notify.implOkQuietSigs_witness :
+    NotifyQuiet.implSpec (GF := GF) (λ: "c", λ: "sig", #() : val) quietSigs :=
+  Notify.implOk_witness quietSigs
+
+/-- `Notify.implOkUsr1Sigs`'s witness: the model above at `usr1Sigs`. -/
+theorem Notify.implOkUsr1Sigs_witness :
+    NotifyQuiet.implSpec (GF := GF) (λ: "c", λ: "sig", #() : val) usr1Sigs :=
+  Notify.implOk_witness usr1Sigs
+
 end witnesses
 
 end Perennial.os.signal

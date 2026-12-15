@@ -3,7 +3,7 @@ Trust boundary: grpc-prometheus's `ServerMetrics.InitializeMetrics` (etcd-grove#
 -/
 module
 
-public import Proof.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ImplOk
+public import Proof.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ImplOkWitness
 public import Spec.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics__InitializeMetrics
 
 @[expose] public section

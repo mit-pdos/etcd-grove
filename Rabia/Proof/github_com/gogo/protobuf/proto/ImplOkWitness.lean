@@ -25,7 +25,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 
 /-- `RegisterEnum`'s model: it returns. -/
-theorem github_com.gogo.protobuf.proto.RegisterEnum.implOk_witness :
+theorem github_com.gogo.protobuf.proto.RegisterEnum.implOkMsgType_witness :
     github_com.gogo.protobuf.proto.RegisterEnum.implSpecMsgType (GF := GF)
       (λ: "typeName", λ: "unusedNameMap", λ: "valueMap", #() : val) := by
   intro σ nameMap valueMap

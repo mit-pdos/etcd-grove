@@ -6,7 +6,7 @@ see `Spec/go_etcd_io/etcd/client/v3/Client__Close.lean`). Lean-first (no Rocq co
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.Client__Close
-public import Proof.go_etcd_io.etcd.client.v3.ImplOk
+public import Proof.go_etcd_io.etcd.client.v3.ImplOkWitness
 
 @[expose] public section
 
