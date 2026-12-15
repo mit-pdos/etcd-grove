@@ -12,11 +12,13 @@
 // (Ring.Leave) and joins it again through another node.
 //
 // What a lookup is checked for (LookupOk), when it returns no error: it returns 1 to n vnodes, n
-// the number asked for, none nil, and each is a vnode of the deployment: its host is a node's
-// address and its id is the id go-chord gives that host's vnode of some index below NumVnodes
-// (VnodeId). It is not checked that they are the key's true successors: under faults and churn
-// Chord's ring need not be correct (Zave, "Reasoning about identifier spaces: how to make Chord
-// correct", 2017), and nothing makes it correct in a bounded time.
+// the number asked for, none nil, each a vnode of the deployment (its host is a node's address and
+// its id is the id go-chord gives that host's vnode of some index below NumVnodes, VnodeId), in
+// clockwise order on the identifier ring from the key's hash (SHA-1, go-chord's), each strictly
+// after the one before it: so no vnode twice. It is not checked that they are the key's true
+// successors: under faults and churn Chord's ring need not be correct (Zave, "Reasoning about
+// identifier spaces: how to make Chord correct", 2017), and nothing makes it correct in a bounded
+// time.
 //
 // Faults (lost, late, cut connections, refused dials, machines that crash and restart) come from
 // the network and the machines; nothing here makes any. Time is not modeled in the theorem: the
@@ -24,6 +26,7 @@
 package chordnet
 
 import (
+	"bytes"
 	"crypto/sha1"
 	"math/rand"
 	"time"
@@ -124,14 +127,37 @@ func IsVnode(d Deployment, vn *chord.Vnode) bool {
 	return false
 }
 
-// LookupOk is the check of a lookup for n successors that returned res and no error: 1 to n
-// vnodes, none nil, each a vnode of d (IsVnode).
-func LookupOk(d Deployment, n uint64, res []*chord.Vnode) bool {
+// Before reports whether id a comes strictly before id b going clockwise around the identifier ring
+// from h (where h itself comes first): the ids are compared as big-endian numbers, as go-chord does.
+func Before(h []byte, a []byte, b []byte) bool {
+	if bytes.Equal(a, b) {
+		return false
+	}
+	if bytes.Equal(a, h) {
+		return true
+	}
+	// a is strictly between h and b, clockwise (go-chord's between(h, b, a))
+	if bytes.Compare(h, b) == 1 {
+		return bytes.Compare(h, a) == -1 || bytes.Compare(b, a) == 1
+	}
+	return bytes.Compare(h, a) == -1 && bytes.Compare(b, a) == 1
+}
+
+// LookupOk is the check of a lookup of key for n successors that returned res and no error: 1 to n
+// vnodes, none nil, each a vnode of d (IsVnode), each strictly after the one before it clockwise
+// from the key's hash (Before).
+func LookupOk(d Deployment, n uint64, key []byte, res []*chord.Vnode) bool {
 	if len(res) < 1 || n < uint64(len(res)) {
 		return false
 	}
 	for _, vn := range res {
 		if vn == nil || !IsVnode(d, vn) {
+			return false
+		}
+	}
+	h := sha1.Sum(key)
+	for j := 1; j < len(res); j++ {
+		if !Before(h[:], res[j-1].Id, res[j].Id) {
 			return false
 		}
 	}
@@ -197,8 +223,8 @@ func Node(d Deployment, i uint64) {
 		n := uint64(1 + rand.Intn(int(NumSuccessors)))
 		key := []byte("k" + digits(uint64(rand.Intn(int(KeyRange)))))
 		res, err := r.Lookup(int(n), key)
-		if err == nil && !LookupOk(d, n, res) {
-			panic("chordnet: a lookup returned a vnode list that is not the deployment's")
+		if err == nil && !LookupOk(d, n, key, res) {
+			panic("chordnet: a lookup returned a vnode list that is not the deployment's, in order")
 		}
 	}
 }
