@@ -867,9 +867,8 @@ dyn io.Pipe.wp_proof .Is
 dyn io.Pipe.wp_proof .Unwrap
 dyn io.Pipe.wp_proof .Write
 unpinned io.PipeWriter.CloseWithError.wp_proof *io.PipeWriter.CloseWithError
-unpinned k8s_io.apiserver.pkg.features.init_0_ok k8s.io/apiserver/pkg/features.init.0
-dyn k8s_io.apiserver.pkg.features.init_0_ok .Enabled
-dyn k8s_io.apiserver.pkg.features.init_0_ok .Set
+dyn k8s_io.apiserver.pkg.features.init_0_implOk .Enabled
+dyn k8s_io.apiserver.pkg.features.init_0_implOk .Set
 unpinned k8s_io.apiserver.pkg.storage.feature.DefaultFeatureSupportChecker_init k8s.io/apiserver/pkg/storage/feature.FeatureSupportChecker.CheckClient
 unpinned klog.Background.wp_proof k8s.io/klog/v2.Background
 unpinned klog.Errorf.wp_proof k8s.io/klog/v2.Errorf
