@@ -132,7 +132,7 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
   subst hLr
   iunfold incomingWalkPost at Hw
   icases Hw with ⟨%d', %π0, %g, %up', %opts', %L, %spc, %w0, %RD0, %lg, %ua, %isN, %J',
-    %Hpure, #HBS, #Hfreeze, #HhkAt', #HbhF', #HSC, #HCI', #HhkS, #Hreg, #Hro', #Hwa, #Hlga, Hwok,
+    %Hpure, #Hstamp, #HBS, #Hfreeze, #HhkAt', #HbhF', #HSC, #HCI', #HhkS, #Hreg, #Hro', #Hwa, #Hlga, Hwok,
     #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, HlhW, HubW, Hret, Htimer, HLtk, Haub, Hclb, Hleb, Hlo, Hlrd,
     Hlrv, HLt1, HLt2, HEv, #HRqs, Hrdat, #Haus, Hrt, Hrb, Hrn, Hcm, Hbo, Hpl', HmO, HmB, HwSt,
     HcrO, HWtn, Htl, Hlgr, Hai, Hatt, Hds, Hms, Hcsa, Hcso, Hpath, #Hbf, Halb, HRD2, Hube, Hua, Hra,
@@ -163,12 +163,19 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
     isplitr; · iExactEq Hfreeze; rfl
     ihave #Hcv := freezeHeld fresh γr.raft.raft.cl tag α γr ρ.lw γr.raft.raft.boot.length γil Ir Q d'.γB d.P $$ HinvN
     iunfold srvHeldConv; iintro !>; iExactEq Hcv; rfl
+  ihave #HnewBe := srvHookLock_backend (snapγ γ π0 d'.γB) _ _ _ _ _ PrNew _ $$ Hlock
+  ihave #Hrr : srvRevokeReg (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))
+      ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew true) d' $$ []
+  · iunfold srvRevokeReg; iright
+    isplitr; · iExactEq Hstamp; rfl
+    isplitr; · iExactEq HnewBe; rfl
+    ipureintro; exact hbr'
   ihave %hOld := srvPrI_ne_true (GF := GF) γr γr.raft.raft.boot.length γ.ph.ls
   ihave %hNew := srvPrI_ne_true (GF := GF) γr γr.raft.raft.boot.length (futPhys π0 d'.γB).ls
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hlp hk Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh
     (iff_of_false hNew hOld) true (fun h => (hNew h).elim) $$ []
-  · iframe Hsrv Hclf HCI' HhkS HhkAt' HbhF' Hlpf Hlinv Hlcfg Hmtc
+  · iframe Hsrv Hclf HCI' HhkS HhkAt' HbhF' Hlpf Hlinv Hlcfg Hmtc Hrr
     iExactEq Hlock; rfl
   ihave #HsrvA := Hsrv
   iunfold isServerM at HsrvA
@@ -184,7 +191,6 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
   iunfold srvFieldsAtM at Hf5
   icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
-  ihave #HnewBe := srvHookLock_backend (snapγ γ π0 d'.γB) _ _ _ _ _ PrNew _ $$ Hlock
   iunfold alarmApplyOk at HalA
   icases HalA with ⟨%hann, -⟩
   ihave #HalPkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []

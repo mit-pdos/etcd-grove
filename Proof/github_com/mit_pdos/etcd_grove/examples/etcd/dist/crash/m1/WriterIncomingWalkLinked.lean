@@ -800,7 +800,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hfixE⟩ := HenvW.2.2.2
   ihave Hle : srvLessorEpoch (GF := etcdDistGF) s ρ.kv (mvcc.api.mvccLeases E.γ) cw $$ [Hle]
   · rw [← hfixE.le]; iexact Hle
-  iunfold srvLessorEpoch at Hle
+  iunfold srvLessorEpoch at Hle; iunfold srvLessorEpochAt at Hle
   icases Hle with ⟨%lE, %εE, #HlE, HepE, #HpoolE, %HεE, HrvE⟩
   ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlE Hlpf
   subst HlEq
@@ -922,7 +922,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   -- (#90 r36) the epoch half back into `E.LE`
   ihave Hle : E.LE (srvClaimM γr A') $$ [HehE HrvE]
   · rw [hfixE.le]
-    iunfold srvLessorEpoch
+    iunfold srvLessorEpoch; iunfold srvLessorEpochAt
     iexists lease.lessorIface lp, εE
     iframe Hlpf HpoolE
     isplitl [HehE]
@@ -958,7 +958,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   imod srvLeaseProtect d'.γB ((backend.rbData d.P D).insert go!"lease" lb)
     (by simp [mvcc.leaseName, go_etcd_io.etcd.server.v3.storage.schema.leaseName])
     $$ HnRB with ⟨#Hprot, Hlease, HnRB⟩
-  imod HsF $$ [$Hprot $HrtA $HrtM] with ⟨HsF, HrtA, HrtM⟩
+  imod HsF $$ [$Hprot $HrtA $HrtM] with ⟨#Hstamp, HsF, HrtA, HrtM⟩
   ihave HEv : apply.everOwn E (U ++ recs.map (·.1)) $$ [HEvP HEvK]
   · by_cases hrn : recs = []
     · irevert HEvK
@@ -1587,6 +1587,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   · ipureintro
     obtain ⟨h1, h2, h3⟩ := Hopts'
     exact ⟨hP', rfl, hcm', rfl, hbr', Hcov, Hgnn, h1, h2.trans Hkveq.symm, h3⟩
+  isplitr; · iExactEq Hstamp; rfl
   isplitr
   · first | iExactEq HnBS; rfl | rw [hP']; iExactEq HnBS; rfl
   isplitr; · iExactEq HnFreeze; rfl

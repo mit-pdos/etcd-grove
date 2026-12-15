@@ -57,6 +57,7 @@ def incomingWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) 
       opts'.QuotaBackendBytesCfg' = quota ∧ opts'.WarningApplyDuration' = wad ∧
       opts'.RaftStatus' = interface.mkOk EtcdServer.ty.PointerType #s ∧
       opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s⌝ ∗
+    mvcc.prStamp d'.gx (srvPrI γr k0 π0.ls) ∗
     -- Preserve the held writer and its certificate through the stop and freeze paths.
     backend.isBackendS d'.γB d'.P (mvcc.api.mvccW d'.gx) (incomingPk γ π0 d.P TMn d'.γB)
       (incomingHeld T γ π0 d.P ρ.lw Ir Q d'.γB) iprop(True) d'.be

@@ -60,6 +60,8 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
       lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗ lease.lessorCfg lp ∗
       lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
       backend.hooksAt d'.be (storage.hooksIface hk) ∗ structFieldRef EtcdServer go!"beHooks" s ↦□ hk ∗
+      srvRevokeReg (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True)))
+        ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured) d' ∗
       -- (D11 (b) layer 2) at its hooks' held resources (`srvBeHooked`'s)
       srvHookLock (snapγ γ π0 d'.γB) d'.γB d'.P (mvcc.api.mvccW d'.gx)
         (batchLockInv (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True)))) d'.be PrNew
@@ -71,7 +73,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   subst hP
   unfold isServerM srvFieldsAtM
   iintro ⟨⟨%Hrd, #Hci, #Hlp, Hv, #Hat, #Hgen, #Hrn, %Htb, %Hon, -⟩, #Hcl, #Hci', #Hhook,
-    #Hlpf, #Hlinv, #Hlcfg, #Hlmt, #HhkAt, #HbhF, #Hlock⟩
+    #Hlpf, #Hlinv, #Hlcfg, #Hlmt, #HhkAt, #HbhF, #Hrr, #Hlock⟩
   icases Hv with ⟨%v, Hf⟩
   icases Hf with ⟨#Hlg, #Hlgn, #Hw, #Hwi, %HP, %Henv, #Hhk, #Hles, #Hlok, #Hfc, #Hal,
     #Hclv, #Hrc, #Hq, #Hlm, #Hmid, #Hli, #He, #Ht, #Hn, #Has, #Hbeh, #Hlcl⟩
@@ -146,6 +148,8 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   simp only [snapE_γ, snapE, apply.AEnv.onBe]
   rw [srvLpFix.mt hfix]
   iframe Hlpf Hlinv Hlcfg Hlmt
+  iintro !> _
+  iExactEq Hrr; rfl
 
 end proof
 end EtcdGrove
