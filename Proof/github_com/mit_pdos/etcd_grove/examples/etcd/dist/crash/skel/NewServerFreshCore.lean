@@ -3166,7 +3166,7 @@ theorem NewServer.wp_proofFreshCore
         isplitr [HclA Hck HokO Hleh Hspw]
         rotate_left
         · isplitr []; rotate_left
-          · iapply srvTag_none; rfl
+          · iapply srvTag_none _ _ _ ?_ ?_ <;> rfl
           iapply (apply.claimHalf_split _ _).2
           -- (claim tie step 4) and the backend's claim-key ghost's half, at no claim (`bootOk`'s `Hck`)
           isplitl [HclA]
@@ -3543,7 +3543,7 @@ theorem NewServer.wp_proofFreshCore
   · iexact HWt
   iunfold apply.liveHalf
   isplitr [Hdom]; rotate_left
-  · iunfold apply.domainGate; iintro -; iExactEq Hdom; simp [Hγl]
+  · simp only [apply.domainGateAt, apply.domainGate]; iintro -; iExactEq Hdom; simp [Hγl]
   iunfold apply.ltHalf
   simp only [apply.AEnv.lg_eq, KVNames.lg_fold]
   cases ρ.rd.kv.lg
