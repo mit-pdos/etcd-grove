@@ -1,0 +1,14 @@
+# k8s-robust (examples/k8s/dist, #92): the crash robustness theorem of the distributed Kubernetes deployment,
+# `k8s_robust` (`k8s_robust.spec`, stated in Spec/github_com/mit_pdos/etcd_grove/examples/k8s/dist/TopLevelRobustness.lean:
+# the etcd members crash and restart, the orchestrator and node machines never crash), proved in
+# Proof/.../k8s/dist/crash/Results.lean from `k8s_robust_of_law` (k8s/dist/CrashBootLinked.lean) and
+# `etcd_dist.clusterStartDCC_none` (etcd/dist/crash/m1/ClusterStartNoneLinked.lean: the crash member path at
+# lease mode .none), with no hypothesis. A separate Results.lean, so k8s-dist's closure is unchanged.
+# Expected set: k8s-dist's minus `Serve_dist.wp_proof`/`bootstrap.wp_proof_dist` (the nocrash member path),
+# plus the crash member path's (etcd-robust-stage1's gRPC/prometheus/registration/v3rpc axioms) and
+# `pbLeaseRevoke{Request,Response}T_reg` (auth-on serve at .none); all within k8s-dist ∪ etcd-robust.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/k8s-robust.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/k8s-robust.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/k8s-robust.txt --check --update
+roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/crash/Results\.lean$
