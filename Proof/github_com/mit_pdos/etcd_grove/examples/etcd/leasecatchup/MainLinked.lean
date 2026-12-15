@@ -64,7 +64,10 @@ theorem etcd_leasecatchup.wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
     etcd_leasecatchup.run.spec (GF := GF) (hG := hG) :=
   etcd_leasecatchup.run.wp_proof etcd_leasecatchup.wp_config cluster3.wp_StartCluster
     etcdstart.wp_NewClients etcd_leasecatchup.wp_grant etcd_leasecatchup.wp_leases
-    etcd_leasecatchup.wp_listed cluster3.wp_PeerStep
+    etcd_leasecatchup.wp_listed
+    (etcd_leasecatchup.catchupMissing.wp_proof etcd_leasecatchup.wp_grant etcd_leasecatchup.wp_leases
+      etcd_leasecatchup.wp_listed)
+    (srvRevokeOpen_intro EtcdServer.wp_revokeExpiredLeases) cluster3.wp_PeerStep
 
 /-- **The multi-member lease example's `Main` does not panic** (see the file header;
 `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/leasecatchup/Main.lean`), under `run`'s
