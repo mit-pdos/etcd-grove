@@ -28,10 +28,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions]
 
-theorem backend.batchTxBuffered.UnsafePut.wp_proof
+theorem backend.batchTxBuffered.UnsafePut.wp_proofCell (secured : Bool)
     (hBT : backend.batchTx.UnsafePut.spec (GF := GF) (hG := hG))
     (hBuf : backend.txWriteBuffer.put.spec (GF := GF) (hG := hG)) :
-    backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG) := by
+    backend.batchTxBuffered.UnsafePut.specCell (GF := GF) (hG := hG) secured := by
   intro γ P W Pk Pr b t st bk bi key value kb vb Hhas Hk0 Hk1 Hp Hsb Hfv Hhv Hhw c k Hkc
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, #Hkey, #Hval, Hhkp, Hrbp, Hfkp⟩
   icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
@@ -60,7 +60,7 @@ theorem backend.batchTxBuffered.UnsafePut.wp_proof
   wp_raise_receipt Hm
   ihave #Hbr' := bufRc_grow (st := st) (st' := st.put bi kb vb false k) m rfl
     (fun i => put_W_le st bi kb vb false i) Hfit Hrb $$ Hm
-  imod batchGhost_step_put γ P (st := st) (st' := (st.put bi kb vb false k)) rfl rfl rfl
+  imod batchGhost_step_put (secured := secured) γ P (st := st) (st' := (st.put bi kb vb false k)) rfl rfl rfl
     (pend_succ_nat Hwf Hp) (fun i => put_W_le st bi kb vb false i) bi.name kb
     (hkData_put_other st bi kb vb false) (rbData_put_other st bi kb vb false)
     (fun hk => fkOkG_put false HP Hhas hk (fun h => (Hsb h).2.2) Hhv)
@@ -86,6 +86,12 @@ theorem backend.batchTxBuffered.UnsafePut.wp_proof
     iframe #
   · ipureintro
     exact sessWf_put HP Hwf Hhas (by simp) Hp (fun h => (Hsb h).1) Hhw
+
+theorem backend.batchTxBuffered.UnsafePut.wp_proof
+    (hBT : backend.batchTx.UnsafePut.spec (GF := GF) (hG := hG))
+    (hBuf : backend.txWriteBuffer.put.spec (GF := GF) (hG := hG)) :
+    backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG) :=
+  backend.batchTxBuffered.UnsafePut.wp_proofCell false hBT hBuf
 
 end proof
 
