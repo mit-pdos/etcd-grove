@@ -6,7 +6,6 @@ public import Code.go_uber_org.zap
 public import Code.google_golang_org.grpc.metadata
 public import Code.go_etcd_io.etcd.client.v3
 public import Code.go_etcd_io.etcd.server.v3.etcdserver
-public import Code.go_etcd_io.etcd.server.v3.lease
 public import Code.github_com.mit_pdos.etcd_grove.examples.etcd.auth
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.authwork
 public import Code.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
@@ -39,7 +38,7 @@ namespace github_com.mit_pdos.etcd_grove.examples.etcd.authlease
   #(go!"authlease-1787")
 
 @[reducible] noncomputable def grantTTL [GooseExts] [GoGlobalContext] : val :=
-  #(946080000 : Int)
+  #(60 : Int)
 
 @[reducible] noncomputable def rootPw [GooseExts] [GoGlobalContext] : val :=
   #(go!"root-pw")
@@ -101,7 +100,7 @@ noncomputable def Main [GooseExts] [GoGlobalContext] : GoString :=
 /-- newUserClient connects a client of addr that authenticates as user name with password pw
     (auth3's).
 
-    go: authlease.go:93:6 -/
+    go: authlease.go:88:6 -/
 noncomputable def newUserClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Lam "name"
@@ -141,7 +140,7 @@ noncomputable def newUserClient.impl [GooseExts] [GoGlobalContext] : val :=
 /-- reqCtx is a request's context, with the request timeout; the bad principal's carries its token
     (authkv's).
 
-    go: authlease.go:107:6 -/
+    go: authlease.go:102:6 -/
 noncomputable def reqCtx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "who"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
@@ -195,7 +194,7 @@ noncomputable def reqCtx.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- refused panics if err is nil: a request the auth state refuses who returned no error.
 
-    go: authlease.go:116:6 -/
+    go: authlease.go:111:6 -/
 noncomputable def refused.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "who"
   (Lam "what"
@@ -216,7 +215,7 @@ noncomputable def refused.impl [GooseExts] [GoGlobalContext] : val :=
     reports whether it succeeded (auth3's): the member has then applied every entry committed
     before the read.
 
-    go: authlease.go:125:6 -/
+    go: authlease.go:120:6 -/
 noncomputable def barrier.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Lam "lg"
@@ -293,7 +292,7 @@ noncomputable def barrier.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- barriers runs barrier at every member, and reports whether every one succeeded.
 
-    go: authlease.go:137:6 -/
+    go: authlease.go:132:6 -/
 noncomputable def barriers.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ms"
   (Lam "lg"
@@ -335,7 +334,7 @@ noncomputable def barriers.impl [GooseExts] [GoGlobalContext] : val :=
 /-- grantPut grants a lease through cli and puts k with it; it reports the lease and whether both
     succeeded.
 
-    go: authlease.go:148:6 -/
+    go: authlease.go:143:6 -/
 noncomputable def grantPut.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "k"
@@ -453,7 +452,7 @@ noncomputable def grantPut.impl [GooseExts] [GoGlobalContext] : val :=
 /-- noAuth is check 1: who (the client with no token, or the one with the invalid token) is refused
     every lease method on id.
 
-    go: authlease.go:166:6 -/
+    go: authlease.go:161:6 -/
 noncomputable def noAuth.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "who"
@@ -641,7 +640,7 @@ noncomputable def noAuth.impl [GooseExts] [GoGlobalContext] : val :=
 /-- foreign checks that who cannot revoke id or read forbidden via TimeToLive.
     The listing contains only IDs.
 
-    go: authlease.go:191:6 -/
+    go: authlease.go:186:6 -/
 noncomputable def foreign.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "who"
@@ -772,7 +771,7 @@ noncomputable def foreign.impl [GooseExts] [GoGlobalContext] : val :=
 /-- absent reports whether root's Get of k through cli succeeded and found no key; it panics if
     the Get succeeded and found one (what the caller expects to be absent).
 
-    go: authlease.go:213:6 -/
+    go: authlease.go:208:6 -/
 noncomputable def absent.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "root"
   (Lam "k"
@@ -845,7 +844,7 @@ noncomputable def absent.impl [GooseExts] [GoGlobalContext] : val :=
 /-- run is the set-up, the lease set-up and the checks (see the package comment) on the started
     members srvs of the members ms (len(srvs) = len(ms) >= 1).
 
-    go: authlease.go:228:6 -/
+    go: authlease.go:223:6 -/
 noncomputable def run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "srvs"
   (Lam "ms"
@@ -1409,7 +1408,7 @@ noncomputable def run.impl [GooseExts] [GoGlobalContext] : val :=
     then runs the lease set-up and checks across them (run), and returns its result (auth.Ok,
     auth.Failed); k = 0, or a member that fails to start, ends Main with auth.Failed.
 
-    go: authlease.go:336:6 -/
+    go: authlease.go:331:6 -/
 noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -1479,13 +1478,12 @@ noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")))))
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.authlease where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc.metadata, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.server.v3.etcdserver, pkg_id.go_etcd_io.etcd.server.v3.lease, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.auth, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc.metadata, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.server.v3.etcdserver, pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.auth, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.authwork, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.authlease)) (Lam BAnon
   (App (Val exceptionDo)
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1503,8 +1501,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.go_etcd_io.etcd.client.v3.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.initialize') (Val #()))))))
-  (App (Val doExecute)
-  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.lease.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.auth.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -1529,7 +1525,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
   import_clientv3_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions
   import_etcdserver_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions
-  import_lease_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.lease.Assumptions
   import_auth_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.auth.Assumptions
   import_authwork_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Assumptions
   import_etcdstart_Assumption : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions
@@ -1550,7 +1545,6 @@ attribute [instance] Assumptions.newUserClient_unfold
   Assumptions.import_metadata_Assumption
   Assumptions.import_clientv3_Assumption
   Assumptions.import_etcdserver_Assumption
-  Assumptions.import_lease_Assumption
   Assumptions.import_auth_Assumption
   Assumptions.import_authwork_Assumption
   Assumptions.import_etcdstart_Assumption

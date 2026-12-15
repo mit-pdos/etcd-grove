@@ -24,7 +24,7 @@
 //
 // A refusal is any error. Nothing requires a permitted call to succeed: an error from a step of the
 // set-up, of the lease set-up, of a barrier, of root's reads or of u's last revocation ends Main
-// with Failed. The TTL is etcd's lease.MaxLeaseTTL. Expiry can remove an
+// with Failed. The requested TTL is 60 seconds. Expiry can remove an
 // attachment before a check, so foreign checks the returned keys. Leases returns only IDs.
 //
 // The members take the examples' no-snapshot settings (etcdstart.NoSnapCount, NoSnapCatchUp).
@@ -39,7 +39,6 @@ import (
 	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"go.etcd.io/etcd/server/v3/etcdserver"
-	"go.etcd.io/etcd/server/v3/lease"
 
 	"github.com/mit-pdos/etcd-grove/examples/etcd/auth"
 	"github.com/mit-pdos/etcd-grove/examples/lib/authwork"
@@ -64,12 +63,8 @@ const (
 // (issues/etcd-lease-id-mask-member-prefix.md): with these ids no two members' lease ids collide.
 const Token = "authlease-1787"
 
-// The TTL the leases are granted with, in seconds: etcd's lease.MaxLeaseTTL, the largest Grant
-// accepts (lessor.go refuses only a TTL above it; 30 years since lease-fix12, etcd-grove#90), so
-// that no lease of the run ever expires, however long a run goes (examples/etcd/all's etcd_safe
-// composes this example with workloads of any length, under the one process-wide premise
-// lease.leasesNoExpiry).
-const grantTTL = lease.MaxLeaseTTL
+// The checks allow expiry at any point after a grant.
+const grantTTL = 60
 
 // The users' passwords (authkv's SetUp's), and the token no provider issued (authkv's).
 const (
