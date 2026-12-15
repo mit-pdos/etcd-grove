@@ -4,6 +4,7 @@ module
 public import Code.os
 public import Perennial.Code.sync
 public import Perennial.Golang.Defn
+public import TrustedCode.os.signal
 
 @[expose] public section
 
@@ -336,6 +337,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   stringer_instance : stringer.TypeAssumptions
   signalError_instance : signalError.TypeAssumptions
   «struct#c69a5a71_instance» : «struct#c69a5a71».TypeAssumptions
+  Notify_unfold : FuncUnfold Notify [] Notify.impl
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   import_os_Assumption : _root_.Perennial.os.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
@@ -346,6 +348,7 @@ attribute [instance] Assumptions.stopping_instance
   Assumptions.stringer_instance
   Assumptions.signalError_instance
   Assumptions.«struct#c69a5a71_instance»
+  Assumptions.Notify_unfold
   Assumptions.«init.0_unfold»
   Assumptions.import_os_Assumption
   Assumptions.import_sync_Assumption
