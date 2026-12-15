@@ -1,6 +1,7 @@
 /- Preserve the highest published lease observation at a member across
 crashes. On readiness the new lessor must have caught up to that prefix. -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTags
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseStableView
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthMemberFloor
 
@@ -16,9 +17,23 @@ variable [sem : go.Semantics] [pkg : go_etcd_io.etcd.server.v3.lease.Assumptions
 
 def floorN : Namespace := nroot .@ "member_lease_floor"
 
+/-- The revocable view remembers the physical prefix that certified
+this local observation. The log position counts requested operations. -/
+def markedAt (localL : GName) (k : KVNames) (j n : Nat) : IProp GF :=
+  if k.lm = .revocable then iprop(∃ A, leaseTags.receipt localL j A ∗
+    ⌜n ≤ (opsOf (A.map EntryModel.toLE)).length⌝) else iprop(True)
+
+instance markedAt_persistent (localL : GName) (k : KVNames) (j n : Nat) :
+    Persistent (markedAt (GF := GF) localL k j n) := by
+  unfold markedAt; split <;> infer_instance
+
+instance markedAt_timeless (localL : GName) (k : KVNames) (j n : Nat) :
+    Timeless (markedAt (GF := GF) localL k j n) := by
+  unfold markedAt; split <;> infer_instance
+
 def covers (localL : GName) (k : KVNames) (H : List EntryModel) : IProp GF :=
   iprop(∃ (P : List EntryModel) (j : Nat), ⌜H <+: P ∧ validLog k P⌝ ∗ monoListLbOwn k.rlog P ∗
-    lease.leaseIdsAt localL j (kvLeases k P).ids)
+    lease.leaseIdsAt localL j (kvLeases k P).ids ∗ markedAt localL k j P.length)
 
 instance covers_persistent (localL : GName) (k : KVNames) (H : List EntryModel) :
     Persistent (covers (GF := GF) localL k H) := by unfold covers; infer_instance
@@ -135,9 +150,9 @@ private theorem memberFloor_live (γ : GName) (k : KVNames) (localL : GName)
 theorem observe (γ : GName) (k : KVNames) (localL : GName) (L : List EntryModel)
     (hv : validLog k L) (E : CoPset) (hE : ↑floorN ⊆ E) :
     floorLive (GF := GF) γ k localL ∗ notCrashed ∗ monoListLbOwn k.rlog L ∗
-      (∃ j, lease.leaseIdsAt localL j (kvLeases k L).ids) ⊢
+      (∃ j, lease.leaseIdsAt localL j (kvLeases k L).ids ∗ markedAt localL k j L.length) ⊢
       |={E}=> notCrashed ∗ seen γ L.length := by
-  iintro ⟨#Hlive, Hnc, #HL, %j, #Hj⟩
+  iintro ⟨#Hlive, Hnc, #HL, %j, #Hj, #Hmark⟩
   iapply memberFloor_live γ k localL E hE
   iframe Hlive Hnc
   iintro %H ⟨Hf, #HC⟩
@@ -145,13 +160,13 @@ theorem observe (γ : GName) (k : KVNames) (localL : GName) (L : List EntryModel
   imodintro; iexists P; iframe Hf Hs
   rcases hp with ⟨rfl, -⟩ | ⟨rfl, -⟩
   · iexact HC
-  · iunfold covers; iexists P, j; iframe HL Hj; ipureintro; exact ⟨List.prefix_rfl, hv⟩
+  · iunfold covers; iexists P, j; iframe HL Hj Hmark; ipureintro; exact ⟨List.prefix_rfl, hv⟩
 
 theorem local_floor (γ : GName) (k : KVNames) (localL : GName) (i : Nat)
     (E : CoPset) (hE : ↑floorN ⊆ E) :
     floorLive (GF := GF) γ k localL ∗ notCrashed ∗ seen γ i ⊢ |={E}=> notCrashed ∗
       ∃ (P : List EntryModel) (j : Nat), ⌜i ≤ P.length ∧ validLog k P⌝ ∗ monoListLbOwn k.rlog P ∗
-        lease.leaseIdsAt localL j (kvLeases k P).ids := by
+        lease.leaseIdsAt localL j (kvLeases k P).ids ∗ markedAt localL k j P.length := by
   iintro ⟨#Hlive, Hnc, #Hs⟩
   iapply memberFloor_live γ k localL E hE
   iframe Hlive Hnc
@@ -159,8 +174,8 @@ theorem local_floor (γ : GName) (k : KVNames) (localL : GName) (i : Nat)
   ihave ⟨Hf, %hi⟩ := member_seen γ k H i $$ [$Hf $Hs]
   imodintro; iexists H; iframe Hf HC
   iunfold covers at HC
-  icases HC with ⟨%P, %j, %hp, #HP, #Hj⟩
-  iexists P, j; iframe HP Hj; ipureintro
+  icases HC with ⟨%P, %j, %hp, #HP, #Hj, #Hmark⟩
+  iexists P, j; iframe HP Hj Hmark; ipureintro
   exact ⟨Nat.le_trans hi hp.1.length_le, hp.2⟩
 
 theorem granted_prefix (γ : GName) (k : KVNames) (i : Nat) (id : w64)
@@ -193,7 +208,7 @@ theorem granted_local (γ : GName) (k : KVNames) (localL : GName) (i : Nat) (id 
       |={E}=> notCrashed ∗ ∃ j, lease.leaseGrantedAt localL j id := by
   iintro ⟨#Hs, #Hlive, #Hmode, Hnc, #Hi⟩
   imod granted_prefix γ k i id E hV $$ [$Hs $Hi] with ⟨#Hseen, %L, #HL, %hl⟩
-  imod local_floor γ k localL i E hF $$ [$Hlive $Hnc $Hseen] with ⟨Hnc, %P, %j, %hp, #HP, #Hj⟩
+  imod local_floor γ k localL i E hF $$ [$Hlive $Hnc $Hseen] with ⟨Hnc, %P, %j, %hp, #HP, #Hj, -⟩
   ihave %hc := mono_list_lb_valid k.rlog L P $$ HL HP
   have hLP : L <+: P := by
     rcases hc with h | h

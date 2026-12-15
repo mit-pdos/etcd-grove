@@ -203,6 +203,27 @@ theorem memberLeaseAt_of_snapshot (s : Loc) (E : apply.AEnv GF) (m : lease.Mode)
   rw [if_neg h]
   iexists σ₀; iexact Hinv
 
+/-- The revocable service reads this generation's journal at the
+same lessor used by the apply worker. -/
+def memberTag (E : apply.AEnv GF) (r : ReadNames) : IProp GF :=
+  iprop(⌜E.lpRow ≠ none ∧ r.raft.pre = []⌝ ∗
+    leaseTags.monitor (mvcc.api.mvccLeases E.γ) r)
+
+instance memberTag_persistent (E : apply.AEnv GF) (r : ReadNames) :
+    Persistent (memberTag (GF := GF) E r) := by unfold memberTag; infer_instance
+
+def memberLeaseReady (s : Loc) (E : apply.AEnv GF) (r : ReadNames) (m : lease.Mode) : IProp GF :=
+  if m = .revocable then iprop(memberLeaseAt s E m ∗ memberTag E r) else memberLeaseAt s E m
+
+instance memberLeaseReady_persistent (s : Loc) (E : apply.AEnv GF) (r : ReadNames) (m : lease.Mode) :
+    Persistent (memberLeaseReady s E r m) := by unfold memberLeaseReady; split <;> infer_instance
+
+theorem memberLeaseReady_reader (s : Loc) (E : apply.AEnv GF) (r : ReadNames) (m : lease.Mode) :
+    memberLeaseReady s E r m ⊢ memberLeaseAt s E m := by
+  unfold memberLeaseReady; split
+  · iintro ⟨H,-⟩; iexact H
+  · iintro H; iexact H
+
 /-- A started member keeps its own auth store through peer startup and the
 wait for readiness. The store belongs to this incarnation. With auth and leases off the
 resource reduces to `memberUpLK` definitionally. -/
@@ -223,7 +244,7 @@ def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AE
     memberReadSlots s ρ.rd ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
-    srvPeerCtl γn s id ∗ memberLeaseAt s E m ∗
+    srvPeerCtl γn s id ∗ memberLeaseReady s E ρ.rd m ∗
     -- (restart walk G5, ledger 2026-12-11) at `K = true` the stop right at some escrow `Img`: a crash-mode `Start`
     -- escrows the stop's leftovers (`stopCleanupImage.specCrash`), not the stopped member's image
     (∃ (dd : GoString) (w : GName),
@@ -240,7 +261,8 @@ theorem memberUpAt_req (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : 
   iunfold memberUpAt at H
   icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hlb, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
     Hright, #Hcca⟩
-  ihave #Hl := memberLeaseAt_lessorRd s E lm $$ Hlrd
+  ihave #Hlr := memberLeaseReady_reader s E ρ.rd lm $$ Hlrd
+  ihave #Hl := memberLeaseAt_lessorRd s E lm $$ Hlr
   icases Hl with ⟨#Hl1, #Hl2⟩
   isplitl [Hlb Hgo Hrr Hwb Hsf Hbemu Hpc Hright]
   · iintro Hlg

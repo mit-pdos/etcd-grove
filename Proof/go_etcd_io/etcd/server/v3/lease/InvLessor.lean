@@ -282,6 +282,27 @@ instance lessorPinT_persistent (γl : GName) (γt : LessorTimeNames) :
     Persistent (lessorPinT (GF := GF) γl γt) := by
   unfold lessorPinT; infer_instance
 
+/-- The tag directory is initially unregistered. A server may permanently
+bind it to its private history of domain changes. -/
+def tagPin (γr : LessorRdNames) (t : GName) : IProp GF :=
+  iprop(∃ u d : GName, dghostVar γr.2.2.2.1 .discard (u, d, t))
+
+instance tagPin_persistent (γr : LessorRdNames) (t : GName) :
+    Persistent (tagPin (GF := GF) γr t) := by unfold tagPin; infer_instance
+
+def tagRaw (γr : LessorRdNames) : IProp GF :=
+  iprop(∃ t, tagPin γr t ∗ dghostVar t (.own 1) (none : Option GName))
+
+def tagAt (γl : GName) (δ : GName) : IProp GF :=
+  iprop(∃ γr t, lessorPinR γl γr ∗ tagPin γr t ∗ dghostVar t .discard (some δ))
+
+instance tagAt_persistent (γl δ : GName) :
+    Persistent (tagAt (GF := GF) γl δ) := by unfold tagAt; infer_instance
+
+instance tagAt_timeless (γl δ : GName) :
+    Timeless (tagAt (GF := GF) γl δ) := by
+  unfold tagAt lessorPinR lessorPinAll tagPin; infer_instance
+
 end defsHF
 
 section defs
@@ -927,27 +948,6 @@ def domainRead (γr : LessorRdNames) (hs : List LSnap) : IProp GF :=
 instance domainRead_timeless (γr : LessorRdNames) (hs : List LSnap) :
     Timeless (domainRead (GF := GF) γr hs) := by
   unfold domainRead domainHalf domainPin; infer_instance
-
-/-- The tag directory is initially unregistered. A server may permanently
-bind it to its private history of domain changes. -/
-def tagPin (γr : LessorRdNames) (t : GName) : IProp GF :=
-  iprop(∃ u d : GName, dghostVar γr.2.2.2.1 .discard (u, d, t))
-
-instance tagPin_persistent (γr : LessorRdNames) (t : GName) :
-    Persistent (tagPin (GF := GF) γr t) := by unfold tagPin; infer_instance
-
-def tagRaw (γr : LessorRdNames) : IProp GF :=
-  iprop(∃ t, tagPin γr t ∗ dghostVar t (.own 1) (none : Option GName))
-
-def tagAt (γl : GName) (δ : GName) : IProp GF :=
-  iprop(∃ γr t, lessorPinR γl γr ∗ tagPin γr t ∗ dghostVar t .discard (some δ))
-
-instance tagAt_persistent (γl δ : GName) :
-    Persistent (tagAt (GF := GF) γl δ) := by unfold tagAt; infer_instance
-
-instance tagAt_timeless (γl δ : GName) :
-    Timeless (tagAt (GF := GF) γl δ) := by
-  unfold tagAt lessorPinR lessorPinAll tagPin; infer_instance
 
 /-- A standalone lessor keeps the other half of the marker. A server
 may instead deposit it in an invariant shared with listing RPCs. -/

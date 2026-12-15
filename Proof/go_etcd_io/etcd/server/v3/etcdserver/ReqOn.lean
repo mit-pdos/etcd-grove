@@ -35,6 +35,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthBound
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthInfoFromCtx
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVRefused
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseTags
 
 @[expose] public section
 
@@ -75,15 +76,16 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- The live ids the local lessor had after applying this entry. The
 snapshot is taken while the serial apply worker owns both halves of the
 table agreement. The waiter can keep the observation after the worker moves on. -/
-def leasePublished (E : apply.AEnv GF) (T : LeaseTable) : IProp GF :=
-  if E.lg then iprop(∃ i : Nat, lease.leaseIdsAt (mvcc.api.mvccLeases E.γ) i T.ids) else iprop(True)
+def leasePublished (E : apply.AEnv GF) (T : LeaseTable) (P : List EntryModel) : IProp GF :=
+  if E.lg then iprop(∃ i : Nat, lease.leaseIdsAt (mvcc.api.mvccLeases E.γ) i T.ids ∗
+    □ (⌜E.lpRow ≠ none⌝ -∗ leaseTags.receipt (mvcc.api.mvccLeases E.γ) i P)) else iprop(True)
 
-instance leasePublished_persistent (E : apply.AEnv GF) (T : LeaseTable) :
-    Persistent (leasePublished E T) := by
+instance leasePublished_persistent (E : apply.AEnv GF) (T : LeaseTable) (P : List EntryModel) :
+    Persistent (leasePublished E T P) := by
   unfold leasePublished; split <;> infer_instance
 
-instance leasePublished_timeless (E : apply.AEnv GF) (T : LeaseTable) :
-    Timeless (leasePublished E T) := by
+instance leasePublished_timeless (E : apply.AEnv GF) (T : LeaseTable) (P : List EntryModel) :
+    Timeless (leasePublished E T P) := by
   unfold leasePublished lease.leaseIdsAt lease.lessorAt lease.lessorPinR lease.lessorPinAll
   split <;> infer_instance
 
@@ -222,7 +224,7 @@ def entryWitOn (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (lb : m
       apply.irrId rq = some id ∧
       kvFold ρ.kv (L.take m) = (st, lb, lt) ∧ reqClaim ρ (L.take m) = cl⌝ ∗
     authPubAt E.authMode (kvFold ρ.kv (L.take (m + 1))).1 ∗
-    leasePublished E (kvLeases ρ.kv (L.take (m + 1))))
+    leasePublished E (kvLeases ρ.kv (L.take (m + 1))) (L.take (m + 1)))
 
 instance entryWitOn_persistent (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel)
     (lb : mvcc.Log) (st : auth.AuthState) (lt : LeaseTable) (cl : w64) :
@@ -325,11 +327,11 @@ def pubAfterM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRMo
   match on with
   | false => iprop(∃ e : EntryModel, srvRLogLb ρ.raft (L ++ [e]) ∗
       ⌜e.typ = W32 0 ∧ e.data ≠ [] ∧ apply.irrDecode e.data = some rq'⌝ ∗
-      leasePublished E (kvLeases ρ.kv (L ++ [e])))
+      leasePublished E (kvLeases ρ.kv (L ++ [e])) (L ++ [e]))
   | true => iprop(∃ e : EntryModel, srvRLogLb ρ.raft (L ++ [e]) ∗
       ⌜e.typ = W32 0 ∧ e.data ≠ [] ∧ apply.irrDecode e.data = some rq'⌝ ∗
       authPubAt E.authMode (kvRaftOfOn ρ.kv.c0 ρ.kv.ch0 (srvAuthSt0, ρ.kv.log0, []) (L ++ [e])).1 ∗
-      leasePublished E (kvLeases ρ.kv (L ++ [e])))
+      leasePublished E (kvLeases ρ.kv (L ++ [e])) (L ++ [e]))
 
 instance pubAfterM_persistent (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
     (L : List EntryModel) : Persistent (pubAfterM (GF := GF) on E ρ rq' L) := by

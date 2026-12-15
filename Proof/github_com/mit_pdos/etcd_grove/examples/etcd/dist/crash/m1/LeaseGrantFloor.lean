@@ -21,21 +21,23 @@ theorem grantSeen (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView) 
           (Γ.kv.lm = .revocable → (id,ttl) ∈ kvLeases Γ.kv L)⌝ ∗
         monoListLbOwn Γ.kv.rlog L ∗ leaseview.seen (Γ.ls mid) L.length := by
   simp only [serveLeaseLink, hm, ↓reduceIte, grantReceipt]
-  iintro ⟨#Hrd, ⟨#Hs, #Hlive⟩, ⟨%P, #HP, %hp, #Hids⟩, Hnc⟩
+  iintro ⟨#Hrd, ⟨#Hs, #Hlive, %hrow⟩, ⟨%P, #HP, %hp, #Hids⟩, Hnc⟩
   ihave ⟨#Hrl, #Hkv, %hrows⟩ := leaseReadFacts s E ρ $$ Hrd
   have heq : ρ.kv.lm = Γ.kv.lm := hk.2.2.2.2.2.2.2.2.1
   have hlg : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [← hrows, heq]; exact hm)
   imod authon.kvInvOn_c0 ρ.raft ρ.kv ⊤ (fun _ _ => CoPset.mem_full) $$ Hkv with %hc
   imod server.kvInv_startLog ρ.raft ρ.kv $$ Hkv with %hr
   have hr' : ρ.raft.raft.log = Γ.kv.rlog := hr.symm.trans hk.2.2.2.2.2.2.1
-  imod leaseRequested_of_applied ρ P hc $$ [$Hrl $Hkv $HP] with ⟨%L, %hl, #HL⟩
+  imod leaseRequested_eqv ρ P hc $$ [$Hrl $Hkv $HP] with ⟨%L, %h, #HL⟩
+  obtain ⟨he,hl⟩ := h
   rw [heq] at hl hp
   have hv : leaseview.validLog Γ.kv L := ⟨fun h => h ▸ hl.1, hl.2.1⟩
   have ht := hl.2.2.trans (kvLeases_kvCongr hk L)
   rw [ht] at hp
-  iunfold leasePublished at Hids
+  rw [ht]
+  imod published_mark E ρ.rd Γ.kv P L he hlg hrow $$ [$Hrl $HL $Hids] with #Hids
   iunfold srvReqLogLb at HL
-  simp only [hlg, ite_true, ht, hr']
+  rw [hr']
   imod leaseview.observe (Γ.ls mid) Γ.kv (mvcc.api.mvccLeases E.γ) L hv ⊤ (fun _ _ => CoPset.mem_full)
       $$ [$Hlive $Hnc $HL $Hids] with ⟨Hnc, #Hseen⟩
   imodintro; iframe Hnc; iexists L; iframe HL Hseen

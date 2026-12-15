@@ -63,7 +63,7 @@ theorem readyPublished_auth (E : apply.AEnv GF) (ρ : ReqNames) (H : List EntryM
 
 /-- A physical entry's applied prefix and its corresponding requested
 prefix have the same lease table. The KV invariant certifies the latter. -/
-private theorem leaseRequested_eqv (ρ : ReqNames) (P : List EntryModel)
+theorem leaseRequested_eqv (ρ : ReqNames) (P : List EntryModel)
     (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
     srvRaftLogInv (GF := GF) ρ.raft ∗ kvInv ρ.raft ρ.kv ∗ srvRLogLb ρ.raft P ⊢ |={⊤}=>
       ∃ L', ⌜srvEqv ρ.raft P L' ∧ plainLogOn ρ.kv.lm L' ∧
@@ -106,11 +106,11 @@ theorem readyPublished_lease (E : apply.AEnv GF) (ρ : ReqNames) (H : List Entry
     (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0) :
     srvRaftLogInv ρ.raft ∗ kvInv ρ.raft ρ.kv ∗ readyPublished E ρ H ⊢ |={⊤}=>
       ∃ L', ⌜H <+: L' ∧ plainLogOn ρ.kv.lm L' ∧ (ρ.kv.lm = .revocable → (srvGrantLog L').Nodup)⌝ ∗
-        srvReqLogLb ρ.raft L' ∗ leasePublished E (kvLeases ρ.kv L') := by
+        srvReqLogLb ρ.raft L' ∗ ∃ P, ⌜srvEqv ρ.raft P L'⌝ ∗ leasePublished E (kvLeases ρ.kv L') P := by
   unfold readyPublished
   iintro ⟨#Hrl, #Hkv, %rq, %L, -, #Hpub, #Hhigh, %h⟩
   ihave ⟨%e, #HL, %hne, #Hs⟩ : iprop(∃ e : EntryModel, srvRLogLb ρ.raft (L ++ [e]) ∗
-      ⌜e.data ≠ []⌝ ∗ leasePublished E (kvLeases ρ.kv (L ++ [e]))) $$ []
+      ⌜e.data ≠ []⌝ ∗ leasePublished E (kvLeases ρ.kv (L ++ [e])) (L ++ [e])) $$ []
   · iunfold pubAfterM at Hpub
     cases ρ.kv.au
     · icases Hpub with ⟨%e, #HL, %he, #Hs⟩
@@ -125,6 +125,8 @@ theorem readyPublished_lease (E : apply.AEnv GF) (ρ : ReqNames) (H : List Entry
   isplitr
   · ipureintro
     exact ⟨publishFloor_extend H L L' ρ.raft e h hne heq.1 hcomp, heq.2.1, heq.2.2.1⟩
+  iexists L ++ [e]; isplitr
+  · ipureintro; exact heq.1
   rw [← heq.2.2.2]; iexact Hs
 
 def srvReadyRecvAt (s : Loc) (P : IProp GF) : IProp GF :=

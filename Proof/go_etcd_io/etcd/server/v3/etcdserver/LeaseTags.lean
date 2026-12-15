@@ -63,6 +63,21 @@ theorem marked_step (r : ReadNames) (ts : List Tag) (old hs : List lease.LSnap)
     contradiction
 
 variable [GooseSemantics] [GooseInterp] [GoGlobalContext]
+section receipts
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+def receipt (γl : GName) (n : Nat) (P : List EntryModel) : IProp GF :=
+  iprop(∃ (t : GName) (i j : Nat), lease.tagAt γl t ∗ monoListIdxOwn t j (i,P) ∗ ⌜i ≤ n⌝)
+
+instance receipt_persistent (γl : GName) (n : Nat) (P : List EntryModel) :
+    Persistent (receipt (GF := GF) γl n P) := by unfold receipt; infer_instance
+
+instance receipt_timeless (γl : GName) (n : Nat) (P : List EntryModel) :
+    Timeless (receipt (GF := GF) γl n P) := by unfold receipt; infer_instance
+
+end receipts
+
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [go_etcd_io.raft.v3.Assumptions]
 
@@ -96,15 +111,6 @@ theorem writer_mono (γl : GName) (r : ReadNames) (A B : List EntryModel) (h : A
   unfold writer
   iintro ⟨%lr, %t, %v, %P, #Hp, #Hk, #Hi, Hv, %hp⟩
   iexists lr, t, v, P; iframe Hp Hk Hi Hv; ipureintro; exact hp.trans h
-
-def receipt (γl : GName) (n : Nat) (P : List EntryModel) : IProp GF :=
-  iprop(∃ (t : GName) (i j : Nat), lease.tagAt γl t ∗ monoListIdxOwn t j (i,P) ∗ ⌜i ≤ n⌝)
-
-instance receipt_persistent (γl : GName) (n : Nat) (P : List EntryModel) :
-    Persistent (receipt (GF := GF) γl n P) := by unfold receipt; infer_instance
-
-instance receipt_timeless (γl : GName) (n : Nat) (P : List EntryModel) :
-    Timeless (receipt (GF := GF) γl n P) := by unfold receipt; infer_instance
 
 variable [go_etcd_io.etcd.server.v3.lease.Assumptions]
 
