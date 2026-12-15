@@ -506,7 +506,7 @@ def leaseRevokeResM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (t
   | false => iprop(∃ L : List EntryModel, Q (kvModelSt ρ.kv L))
   | true => iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel),
       hdrBoundM true s E tok hm ∗
-      ⌜grantedAt ρ.kv (apply.withHeader (irrLeaseRevoke id) hm) L⌝ ∗
+      ⌜grantedAt ρ.kv (apply.withHeader (irrLeaseRevoke id) hm) L ∧ id ∈ (kvLeases ρ.kv L).ids⌝ ∗
       pubAfterM true E ρ (apply.withHeader (irrLeaseRevoke id) hm) L ∗
       Q (kvStateOf (kvModel ρ.kv L) (kvLeases ρ.kv L)))
 
@@ -533,7 +533,7 @@ theorem leaseRevokeResM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok 
     leaseRevokeResM (GF := GF) true s E ρ tok id Q ⊣⊢
       ∃ (hm : apply.HeaderModel) (L : List EntryModel),
         hdrBoundM true s E tok hm ∗
-        ⌜grantedAt ρ.kv (apply.withHeader (irrLeaseRevoke id) hm) L⌝ ∗
+        ⌜grantedAt ρ.kv (apply.withHeader (irrLeaseRevoke id) hm) L ∧ id ∈ (kvLeases ρ.kv L).ids⌝ ∗
         pubAfterM true E ρ (apply.withHeader (irrLeaseRevoke id) hm) L ∗
         Q (kvStateOf (kvModel ρ.kv L) (kvLeases ρ.kv L)) := .rfl
 

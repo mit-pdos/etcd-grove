@@ -293,7 +293,7 @@ local macro "trig" : tactic => `(tactic| (
   isplitr
   · ipureintro; exact Har0
   iexists x, x', out
-  iframe HRes Hcert HMint Hcx' Hrcx' HGA HVA
+  iframe HRes Hcert HMint Hcx' Hrcx' HGA
   isplitr
   · ipureintro
     first
@@ -306,7 +306,9 @@ local macro "trig" : tactic => `(tactic| (
     iexists m.index
     rw [Hrd]
     iframe Hcm HLpre Hmono
-  ipureintro; exact Hwfl))
+  isplitr
+  · ipureintro; exact Hwfl
+  iexists _; iexact HVA))
 
 set_option hygiene false in
 /-- The deferred update in either state. -/
@@ -555,6 +557,38 @@ local macro "hook_pre_nonx" MC:term:max X:term:max hid:term:max bl:term:max hbl:
   ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
   · iunfold apply.applyTok; iexact Hmr))
 
+/-- The backend sees the applied table before this entry. When lease tracking is
+disabled it sees no ids, so its success branch still implies membership. -/
+private theorem revokeArM_applied (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel)
+    (ar : Loc) (rq : apply.IRRModel) (out : apply.ApplyOut) (hp : γr.raft.pre = []) :
+    revokeArM E (srvIds E (appliedTableM γr A).ids) ar rq out ⊢
+      revokeArM E (kvLeases γr.kv A).ids ar rq out := by
+  have hs : ∀ id, id ∈ srvIds E (appliedTableM γr A).ids → id ∈ (kvLeases γr.kv A).ids := by
+    unfold srvIds appliedTableM
+    split <;> simp [hp]
+  unfold revokeArM
+  split
+  · split
+    · iintro ⟨%v, #Hv, Hr⟩
+      iexists v; iframe Hv
+      icases Hr with (Hr | Hskip)
+      · ileft
+        iunfold apply.revokeAnswer at Hr
+        iunfold apply.revokeAnswer
+        split
+        · icases Hr with ⟨%r, %he, Hr⟩
+          iexists r
+          isplitr
+          · ipureintro; exact he
+          icases Hr with (⟨%hok, Hresp⟩ | Herr)
+          · ileft; iframe Hresp
+            ipureintro; exact ⟨hok.1, hs _ hok.2⟩
+          iright; iexact Herr
+        itrivial
+      iright; iexact Hskip
+    iintro; itrivial
+  iintro; itrivial
+
 set_option hygiene false in
 /-- `Trigger(id, ar)`'s premise in the mode `on`: every expectation registered under the entry's
 id is the proposer's `resultΨOn` of the entry's request, which the result meets. -/
@@ -590,7 +624,11 @@ local macro "trig_on" : tactic => `(tactic| (
   isplitr
   · ipureintro; exact Har0
   iexists x, x', out
-  iframe HRes Hcert HMint Hcx' Hrcx' HGA HVA
+  first
+    | iframe HVA
+    | ihave HVA := revokeArM_applied E γr A ar rq out hpreE $$ HVA
+      iframe HVA
+  iframe HRes Hcert HMint Hcx' Hrcx' HGA
   isplitr
   · ipureintro
     first
@@ -1189,7 +1227,7 @@ theorem Apply_specRec_win (h : apply.Apply.specRec (GF := GF) (hG := hG)) :
             ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRestA T rq v3 out
           (apply.grantRestA t rq v3 out (apply.restOut rq v3 out rs)))) ∗
         ⌜apply.grantOutOkA x.chain rq v3 T out⌝ ∗ apply.grantResA E rq out ar ∗
-        apply.revokeAnsRA E rq out ar ∗
+        apply.revokeAnsRA E rq T out ar ∗
         ⌜apply.applyStepCl cl rq v3 x x' out ∧ apply.applyFloorOk rq v3 F x.log out⌝ ∗
         apply.applyResultIs rq v3 x.log ar out ∗ apply.applyAuthRes E.authMode x.chain rq v3 out ∗
         (⌜out.waived = false⌝ ∨ G ot id) }} := by
@@ -1247,7 +1285,7 @@ theorem Apply_specRec_winC (h : apply.Apply.specRec (GF := GF) (hG := hG)) :
             ∀ o skip, out = .dispatched o skip → apply.grantTTLMt E.mt rq v3 o t⌝ ∗ E.RO (apply.revokeRestA T rq v3 out
           (apply.grantRestA t rq v3 out (apply.restOut rq v3 out rs)))) ∗
         ⌜apply.grantOutOkA x.chain rq v3 T out⌝ ∗ apply.grantResA E rq out ar ∗
-        apply.revokeAnsRA E rq out ar ∗
+        apply.revokeAnsRA E rq T out ar ∗
         ⌜apply.applyStepCl cl rq v3 x x' out ∧ apply.applyFloorOk rq v3 F x.log out⌝ ∗
         apply.applyResultIs rq v3 x.log ar out ∗ apply.applyAuthRes E.authMode x.chain rq v3 out ∗
         (⌜out.waived = false⌝ ∨ G ot id) }} := by
@@ -1329,7 +1367,7 @@ theorem Apply_kvSpecL_win (h : apply.Apply.kvSpecL (GF := GF) (hG := hG)) :
       ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV { E with win := wn } Ch ua x' ∗
         apply.cPost v3 Pre Post (apply.applyNoEff rq v3 x x' T rs out) ∗
         apply.ltHalf E (apply.revokeIdsA rq v3 out T) ∗
-        E.RO (apply.revokeRestA T rq v3 out (apply.restOut rq v3 out rs)) ∗ apply.revokeAnsRA E rq out ar ∗
+        E.RO (apply.revokeRestA T rq v3 out (apply.restOut rq v3 out rs)) ∗ apply.revokeAnsRA E rq T out ar ∗
         ⌜apply.applyStepCl cl rq v3 x x' out ∧ apply.applyFloorOk rq v3 F x.log out⌝ ∗
         apply.applyResultIs rq v3 x.log ar out ∗ apply.applyAuthRes E.authMode x.chain rq v3 out ∗
         L hs ∗
@@ -2292,7 +2330,7 @@ local macro "masked_on" MC:term:max UK:term:max : tactic => `(tactic| (
         icases HnS with ⟨HRes, #Hnn⟩
         ihave HAu := authnArM_of_ne (GF := GF) true E ar rq out (by rw [hk]; decide)
         ihave HGA0 := grantArM_not_grantW E ar rq out (by rw [hk]; decide)
-        ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
+        ihave HVA0 := revokeArM_of_resW E _ ar rq out $$ HVr
         -- `tail_on` at the kept state (`x' = x`, the auth state `sa`, the table `kvLeases γr.kv A`)
         ihave Hj : iprop(|={⊤}=> ∃ st1 : ApplyState, applyThreadOpt γ qo st1 ∗
             ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead ρ.lw false ∗
@@ -3132,7 +3170,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave HAu : authnArM true E ar rq out $$ []
         · iapply (authnArM_of_ne true E ar rq out (by rw [hg.1]; decide))
         ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
-        ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
+        ihave HVA0 := revokeArM_of_resW E _ ar rq out $$ HVr
         tail_on sa (kvTable γr.kv.c0 x.chain (kvLeases γr.kv A) m) (hidE (by rw [hkeepM]))
       · -- (auth-lease S3a §6) a revocation: the latest-state triple (`kvSpecL`: the auth layer checks a
         -- revocation, `authKVKind`), the verdict at the row's history; refused, the model's table kept,
@@ -3313,7 +3351,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave HAu : authnArM true E ar rq out $$ []
         · iapply (authnArM_of_ne true E ar rq out (by rw [hk]; decide))
         ihave HGA0 := grantArM_not_grantW E ar rq out (by rw [hk]; decide)
-        ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
+        ihave HVA0 := revokeArM_of_resW E _ ar rq out $$ HVr
         tail_on sa lt'' (hidE (by rw [← hmod]; exact Hne.1))
       · -- (lease timing S5 stage B, ledger 2026-12-07) a lease-primary claim: `apply.Apply` (no admin
         -- permission, no check of the auth layer), nothing written: the model's state kept (`kvEntryOn_primary`);
@@ -3490,7 +3528,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           $$ Hev HlI HGr HRes
         ihave HAu := authnArM_of_ne (GF := GF) true E ar rq out (by rw [hl.1]; decide)
         ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
-        ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
+        ihave HVA0 := revokeArM_of_resW E _ ar rq out $$ HVr
         tail_on sa (kvTable γr.kv.c0 x.chain (kvLeases γr.kv A) m) (hidE (by rw [hkeepM]))
       rotate_left
       · -- (N3 3a-ii) a compaction in the cluster's compaction mode (`plainEntryOn`'s last disjunct):
@@ -3615,7 +3653,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           $$ Hev HRes
         ihave HAu := authnArM_of_ne true E ar rq out (by rw [hk]; decide)
         ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
-        ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
+        ihave HVA0 := revokeArM_of_resW E _ ar rq out $$ HVr
         tail_on sa (kvLeases γr.kv A) (hidE (by rw [hkeepM]))
       · -- (auth-lease S3a2 §4) a request of the auth-on log at the lease mode: plain, or a leased put or
         -- transaction (`plainReqL`); the arms read only `kvCover`'s facts
@@ -3792,7 +3830,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           ihave HAu : authnArM true E ar rq out $$ []
           · iapply (authnArM_of_ne true E ar rq out (by intro h; rw [h] at hpk; simp [putgetKind] at hpk))
           ihave HGA0 := grantArM_not_grantW E ar rq out hnl.1
-          ihave HVA0 := revokeArM_not_revokeW E ar rq out hnl.2
+          ihave HVA0 := revokeArM_not_revokeW E (kvLeases γr.kv A).ids ar rq out hnl.2
           tail_on sa (kvLeases γr.kv A) (hidE (by rw [← hmod]; exact Hne.1))
         · -- a cluster request: `apply.Apply`, the log kept
           have hkv' : apply.isKVKind (apply.dispatchKind rq) = false := by simpa using hkv
@@ -3888,7 +3926,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           ihave HAu : authnArM true E ar rq out $$ []
           · iapply (authnArM_of_ne true E ar rq out (by intro h; rw [h] at hpk; simp [putgetKind] at hpk))
           ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
-          ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
+          ihave HVA0 := revokeArM_of_resW E _ ar rq out $$ HVr
           tail_on sa (kvLeases γr.kv A) (hidE (by rw [hkeepM]))
       · -- an admin request: the auth row's admin steps (`adminEntryOn`)
         by_cases hka : apply.dispatchKind rq = .authenticate
@@ -3994,7 +4032,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           ihave HAu : authnArM true E ar rq out $$ [HAu0]
           · iapply (authnArM_of_on E γa ar rq out hM) $$ HAu0
           ihave HGA0 := grantArM_not_grantW E ar rq out (adminKindOk_nonGrant rq hadm)
-          ihave HVA0 := revokeArM_not_revokeW E ar rq out (adminKindOk_nonRevoke rq hadm)
+          ihave HVA0 := revokeArM_not_revokeW E (kvLeases γr.kv A).ids ar rq out (adminKindOk_nonRevoke rq hadm)
           ihave Hclh : apply.claimHalf E (apply.claimNext (kvClaim γr.kv A) rq true) $$ [Hclh]
           · rw [apply.claimNext_other (adminKindOk_nonPrimary rq hadm)]; iexact Hclh
           tail_on sa (kvLeases γr.kv A) hidA
@@ -4097,7 +4135,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
         ihave HAu : authnArM true E ar rq out $$ []
         · iapply (authnArM_of_ne true E ar rq out hka)
         ihave HGA0 := grantArM_not_grantW E ar rq out (adminKindOk_nonGrant rq hadm)
-        ihave HVA0 := revokeArM_not_revokeW E ar rq out (adminKindOk_nonRevoke rq hadm)
+        ihave HVA0 := revokeArM_not_revokeW E (kvLeases γr.kv A).ids ar rq out (adminKindOk_nonRevoke rq hadm)
         ihave Hclh : apply.claimHalf E (apply.claimNext (kvClaim γr.kv A) rq true) $$ [Hclh]
         · rw [apply.claimNext_other (adminKindOk_nonPrimary rq hadm)]; iexact Hclh
         tail_on sa' (kvLeases γr.kv A) hidA
@@ -4940,7 +4978,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           $$ Hev HlI HGr HRes
         ihave HAu := authnArM_of_ne (GF := GF) true E ar rq out (by rw [hl.1]; decide)
         ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
-        ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
+        ihave HVA0 := revokeArM_of_resW E _ ar rq out $$ HVr
         ihave Hout := cPost_true_cases _ _ _ $$ Hout
         icases Hout with (⟨⟨Hst, Happ, Hrtm, Hbe, Hlh, Hub⟩, HTicket⟩ | ⟨-, %Hne⟩)
         rotate_left
@@ -5074,7 +5112,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           $$ Hev HRes
         ihave HAu := authnArM_of_ne true E ar rq out (by rw [hk]; decide)
         ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
-        ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
+        ihave HVA0 := revokeArM_of_resW E _ ar rq out $$ HVr
         have hcrStep := crevOf_applyStepOn γr.kv A m rq true x x' out (fun hk => plainEntryOn_cmpOk Hpe Htyp hdata rq hdec hk)
           Htyp hdata hdec (decide_eq_true hv) Hstep0.1 Hxch Hxcr
         tail_onG sa (kvLeases γr.kv A) (hidE (by rw [hkeepM]))
@@ -5256,7 +5294,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           ihave HAu : authnArM true E ar rq out $$ []
           · iapply (authnArM_of_ne true E ar rq out (by intro h; rw [h] at hpk; simp [putgetKind] at hpk))
           ihave HGA0 := grantArM_not_grantW E ar rq out hnl.1
-          ihave HVA0 := revokeArM_not_revokeW E ar rq out hnl.2
+          ihave HVA0 := revokeArM_not_revokeW E (kvLeases γr.kv A).ids ar rq out hnl.2
           tail_onG sa (kvLeases γr.kv A) (hidE (by rw [← hmod]; exact Hne.1))
             (skip_metadata γr.kv A m rq hdec (skip_crev_nonCmp γr.kv A m rq hdec
               (fun he => by rw [he] at hkv; cases hkv)) (fun he => by rw [he] at hkv; cases hkv))
@@ -5354,7 +5392,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           ihave HAu : authnArM true E ar rq out $$ []
           · iapply (authnArM_of_ne true E ar rq out (by intro h; rw [h] at hpk; simp [putgetKind] at hpk))
           ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
-          ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
+          ihave HVA0 := revokeArM_of_resW E _ ar rq out $$ HVr
           tail_onC sa (kvLeases γr.kv A) (hidE (by rw [hkeepM]))
       · -- an admin request: the auth row's admin steps (`adminEntryOn`)
         by_cases hka : apply.dispatchKind rq = .authenticate
@@ -5462,7 +5500,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           ihave HAu : authnArM true E ar rq out $$ [HAu0]
           · iapply (authnArM_of_on E γa ar rq out hM) $$ HAu0
           ihave HGA0 := grantArM_not_grantW E ar rq out (adminKindOk_nonGrant rq hadm)
-          ihave HVA0 := revokeArM_not_revokeW E ar rq out (adminKindOk_nonRevoke rq hadm)
+          ihave HVA0 := revokeArM_not_revokeW E (kvLeases γr.kv A).ids ar rq out (adminKindOk_nonRevoke rq hadm)
           ihave Hclh : apply.claimHalf E (apply.claimNext (kvClaim γr.kv A) rq true) $$ [Hclh]
           · rw [apply.claimNext_other (adminKindOk_nonPrimary rq hadm)]; iexact Hclh
           tail_onG sa (kvLeases γr.kv A) hidA
@@ -5580,7 +5618,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
         ihave HAu : authnArM true E ar rq out $$ []
         · iapply (authnArM_of_ne true E ar rq out hka)
         ihave HGA0 := grantArM_not_grantW E ar rq out (adminKindOk_nonGrant rq hadm)
-        ihave HVA0 := revokeArM_not_revokeW E ar rq out (adminKindOk_nonRevoke rq hadm)
+        ihave HVA0 := revokeArM_not_revokeW E (kvLeases γr.kv A).ids ar rq out (adminKindOk_nonRevoke rq hadm)
         ihave Hclh : apply.claimHalf E (apply.claimNext (kvClaim γr.kv A) rq true) $$ [Hclh]
         · rw [apply.claimNext_other (adminKindOk_nonPrimary rq hadm)]; iexact Hclh
         ihave Hj := aops.finish γ γr ρ.lw E k0 A m st ci b rt hiA rq Htyp hdata hdec hadm ha hv sa sa' hsaA hsa

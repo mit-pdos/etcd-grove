@@ -135,7 +135,7 @@ theorem grantPut.wp_proof
   (try wp_auto)
   wp_apply Hpcancel
   (try wp_auto)
-  icases Hp with (⟨%Hperr, %mp, %σ, -, HQp, -, #Hck⟩ | %Hperr)
+  icases Hp with (⟨%Hperr, %mp, %σ, -, HQp, %Hlive, #Hck⟩ | %Hperr)
   · subst Hperr
     (try wp_auto)
     iapply HΦ
@@ -144,7 +144,8 @@ theorem grantPut.wp_proof
     isplitl []
     · ipureintro; exact ⟨rfl, Hid⟩
     iframe HR' Hck
-    iexists σ; iexact HQp
+    iexists σ; iframe HQp
+    ipureintro; exact Classical.byContradiction fun h => Hlive.2.2.2 ⟨Hid, h⟩
   · cases perr with
     | nil => exact absurd rfl Hperr.1
     | ok ei =>

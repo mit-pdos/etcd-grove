@@ -412,6 +412,9 @@ local macro "piro_tail" : tactic => `(tactic| (
             isplitr
             · ipureintro; exact Hnn
             iexists y, y', out
+            have heqT : (kvLeases ρ.kv (Lw.take mw)).ids = ltw.ids := by
+              unfold kvLeases; rw [hlbw]
+            rw [heqT]
             iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hg Hv
             isplitr
             · ipureintro
@@ -481,6 +484,9 @@ local macro "piro_tail" : tactic => `(tactic| (
             isplitr
             · ipureintro; exact Hnn
             iexists y, y', out
+            have heqT : (kvLeases ρ.kv (Lw.take mw)).ids = ltw.ids := by
+              unfold kvLeases; rw [hlbw]
+            rw [heqT]
             iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hg Hv
             isplitr
             · ipureintro

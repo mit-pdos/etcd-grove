@@ -35,6 +35,15 @@ theorem leaseTxnD_model (k : GoString) (L : w64) :
   · intro o ho
     simp [txnWireOf, opWire] at ho
 
+/-- A successful lease transaction used the live lease in the prestate of its put. -/
+theorem leaseTxnD_present (k : GoString) (L : w64) (σ : KVState) (hne : L ≠ W64 0)
+    (h : txn.PathsLeaseOk σ.kvs σ.leases.ids
+      ((txnWireOf (leaseTxn k L)).branch (txn.txnOk σ.kvs (txnWireOf (leaseTxn k L))))) :
+    L ∈ σ.leases.ids := by
+  refine Classical.byContradiction fun hn => ?_
+  simp [txnWireOf, opWire, TxnModel.branch, txn.txnOk, txn.PathsLeaseOk, txn.PathLeaseOk, hn] at h
+  exact hne h
+
 end pure
 
 section lemmas

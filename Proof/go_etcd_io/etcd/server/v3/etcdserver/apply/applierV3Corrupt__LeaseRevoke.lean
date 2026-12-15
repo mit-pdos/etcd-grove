@@ -59,7 +59,7 @@ theorem apply.applierV3Corrupt.LeaseRevoke.wp_proof :
     iframe Hkv Hres Hcls Hlc
     iunfold apply.revokeResAfter
     rw [apply.revokeIds_rejected, apply.revokeRest_rejected]
-    ihave #Hra := apply.revokeAnswer_err (GF := GF) E rq null (GoInterface.ok eC)
+    ihave #Hra := apply.revokeAnswer_err (GF := GF) E rq T null (GoInterface.ok eC)
       (by intro h; cases h)
     iframe Hrdat Hrev HltT HRO Hra
     isplitl []

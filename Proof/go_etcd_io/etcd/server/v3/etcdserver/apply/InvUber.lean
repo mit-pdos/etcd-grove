@@ -816,20 +816,20 @@ theorem grantRes_null (E : AEnv GF) (rq : IRRModel) (o : Outcome) :
 /-- **A dispatched revocation's answer through `dispatch`'s result `ar`** (the lease-expiry plan's
 X6, 2026-11-04, the user's (a): `grantRes` mirrored): `revokeAnswer` of the result's `Resp` and
 `Err`, for a request dispatched as a revocation; `True` otherwise, and when `ar` is `nil`. -/
-def revokeAnsR (E : AEnv GF) (rq : IRRModel) (ar : Loc) : IProp GF :=
+def revokeAnsR (E : AEnv GF) (rq : IRRModel) (T : List w64) (ar : Loc) : IProp GF :=
   if dispatchKind rq = .leaseRevoke ∧ ar ≠ null then
-    iprop(∃ v : Result, ar ↦□ v ∗ (revokeAnswer E rq v.Resp' v.Err' ∨
+    iprop(∃ v : Result, ar ↦□ v ∗ (revokeAnswer E rq T v.Resp' v.Err' ∨
       -- (lease timing S5 stage B, ledger 2026-12-07) a claimed revocation the claim check skipped: no
       -- response, `ErrNotPrimary` (only a claimed one: a client's carries claim `0`)
       (⌜rq.leaseRevokeClaim ≠ W64 0 ∧ v.Resp' = GoInterface.nil⌝ ∗
         txn.errVarIs go_etcd_io.etcd.server.v3.lease.ErrNotPrimary v.Err')))
   else iprop(True)
 
-theorem revokeAnsR_not_revoke (E : AEnv GF) (rq : IRRModel) (ar : Loc)
-    (h : dispatchKind rq ≠ .leaseRevoke) : ⊢ revokeAnsR (GF := GF) E rq ar := by
+theorem revokeAnsR_not_revoke (E : AEnv GF) (rq : IRRModel) (T : List w64) (ar : Loc)
+    (h : dispatchKind rq ≠ .leaseRevoke) : ⊢ revokeAnsR (GF := GF) E rq T ar := by
   unfold revokeAnsR; rw [if_neg (fun h' => h h'.1)]; iintro; itrivial
 
-theorem revokeAnsR_null (E : AEnv GF) (rq : IRRModel) : ⊢ revokeAnsR (GF := GF) E rq null := by
+theorem revokeAnsR_null (E : AEnv GF) (rq : IRRModel) (T : List w64) : ⊢ revokeAnsR (GF := GF) E rq T null := by
   unfold revokeAnsR; rw [if_neg (fun h' => h'.2 rfl)]; iintro; itrivial
 
 /-- **The trace of `dispatch`'s result** `ar` (unit P1b, 2026-10-14): owned (`traceRes`), unless
@@ -886,15 +886,15 @@ theorem grantResA_not_grant (E : AEnv GF) (rq : IRRModel) (out : ApplyOut) (ar :
   · iintro; itrivial
 
 /-- `revokeAnsR` over `apply.Apply`'s outcome: a dispatched request's (X6). -/
-def revokeAnsRA (E : AEnv GF) (rq : IRRModel) (out : ApplyOut) (ar : Loc) : IProp GF :=
+def revokeAnsRA (E : AEnv GF) (rq : IRRModel) (T : List w64) (out : ApplyOut) (ar : Loc) : IProp GF :=
   match out with
-  | .dispatched _ _ => revokeAnsR E rq ar
+  | .dispatched _ _ => revokeAnsR E rq T ar
   | _ => iprop(True)
 
-theorem revokeAnsRA_not_revoke (E : AEnv GF) (rq : IRRModel) (out : ApplyOut) (ar : Loc)
-    (h : dispatchKind rq ≠ .leaseRevoke) : ⊢ revokeAnsRA (GF := GF) E rq out ar := by
+theorem revokeAnsRA_not_revoke (E : AEnv GF) (rq : IRRModel) (T : List w64) (out : ApplyOut) (ar : Loc)
+    (h : dispatchKind rq ≠ .leaseRevoke) : ⊢ revokeAnsRA (GF := GF) E rq T out ar := by
   unfold revokeAnsRA; split
-  · exact revokeAnsR_not_revoke E rq ar h
+  · exact revokeAnsR_not_revoke E rq T ar h
   · iintro; itrivial
 
 end defs

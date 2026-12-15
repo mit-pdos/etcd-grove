@@ -100,11 +100,12 @@ theorem txnReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (
   cases hro : txn.txnReadonly t
   · -- writing
     simp only [Bool.false_eq_true, ↓reduceIte]
-    icases H with ⟨%tw, %hm, %rq', %t', %y, %y', %l, %skip, %Hp, #Hc, -, -, %Hk, ⟨%lt, -, HQ⟩⟩
+    icases H with ⟨%tw, %hm, %rq', %t', %y, %y', %l, %skip, %Hp, #Hc, -, -, %Hk, ⟨%lt, %Hlease, HQ⟩⟩
     ihave %Hl0 := srvLogCert_logOk _ _ hrb $$ Hc
     have Hl := And.intro Hl0.1 (And.intro Hl0.2.1 (And.intro Hl0.2.2 Hk))
     obtain ⟨htw, hw, ht', Hz, hst, hrev, -, -, -, hlen, hb4, hok, hrel, hsk⟩ := Hp
     have hlog := kvs_txn_applied_log _ _ hm rq' y y' l skip hw ht' hst
+    have hlease := kvs_txn_applied_leases tw _ hm rq' y y' l skip lt.ids hw ht' hst Hlease.2
     have ht : t' = t := Hz
     subst ht hsk
     have hne : y.log ≠ [] := by intro he; rw [he] at hlen; simp at hlen
@@ -114,7 +115,8 @@ theorem txnReplied_stOn (hrb : receiptBound GF ≤ 2 ^ 62) (E : apply.AEnv GF) (
     iframe HQ
     ipureintro
     rw [hr, hs]
-    refine ⟨hok, hrel, ?_, ?_, kvLogOk_of_step hst hlen Hl, fun _ => ?_⟩
+    refine ⟨hok, hrel, ?_, ?_, kvLogOk_of_step hst hlen Hl,
+      fun _ => ⟨?_, hlease⟩⟩
     · rw [hrev, ← hs, kvStateOf_commit_rev _ _ hlen]
     · unfold kvRevFits; rw [kvStateOf_rev]; omega
     · refine kvLogOk_commit _ ?_ hne Hl
@@ -264,7 +266,8 @@ def txnPostD [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaf
         (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1).rev : Nat) : Int) ∧
       kvRevFits σ.rev ∧ kvLogOk σ ∧
       (txn.txnReadonly t = false →
-        kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1))⌝ ∗
+        kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs t).2.1) ∧
+        txn.PathsLeaseOk σ.kvs σ.leases.ids (t.branch (txn.txnOk σ.kvs t)))⌝ ∗
     (if txn.txnReadonly t then txnReadCheckedD eps Γ γR P L₀ t
     else iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeCheckedD eps Γ γR P (irrTxn tw) L₀)))
 

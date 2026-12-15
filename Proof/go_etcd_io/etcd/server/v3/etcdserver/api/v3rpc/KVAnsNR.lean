@@ -1002,8 +1002,9 @@ theorem kvPutOk_of_serverNR [_root_.Perennial.context.Assumptions]
     iunfold kvAnswer
     obtain ⟨Hstep, ⟨l, rfl⟩, HFx⟩ := Hst
     subst Herr
-    ihave HQv : iprop(∃ lt, ⌜ρ.kv.lm = .none → lt = []⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
-    · iexists ltq; iframe HQv; ipureintro; exact Hltq.1
+    ihave HQv : iprop(∃ lt, ⌜(ρ.kv.lm = .none → lt = []) ∧
+        ¬ (kvStateOf x.log lt).leaseMissing o.leaseID⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
+    · iexists ltq; iframe HQv; ipureintro; exact Hltq
     simp only [apply.putOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
     icases Hpo with ⟨#Hresp, -⟩
     ihave #Hresp' := Hresp

@@ -96,9 +96,9 @@ theorem foreign.wp_proof
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
-  icases Hr with (⟨-, %mr, -, ⟨%σ, HQ⟩, #Hwc, -⟩ | %Herr)
+  icases Hr with (⟨-, %mr, -, ⟨%σ, %Hlive, HQ⟩, #Hwc, -⟩ | %Herr)
   · iapply fupd_wp
-    imod HnoR $$ %σ HQ Hwc HR with ⟨⟩
+    imod HnoR $$ %σ %Hlive HQ Hwc HR with ⟨⟩
   wp_apply (wp_refused who _ err Herr.1)
   (try wp_auto)
   -- `TimeToLive(id, WithAttachedKeys())`
