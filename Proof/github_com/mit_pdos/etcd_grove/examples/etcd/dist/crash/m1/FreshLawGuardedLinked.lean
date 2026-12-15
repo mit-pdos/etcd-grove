@@ -131,6 +131,11 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   have Hrb48 : receiptBound etcdDistGF ≤ 2 ^ 48 := ReceiptBoundLe.receiptBound_le
   have Htb : threadBound etcdDistGF ≤ 2 ^ 28 := by rw [h3]; unfold etcdThreads; omega
   obtain ⟨Hidnd, -⟩ := Hd.idsNodup
+  have hidnz : memberIdD d i ≠ W64 0 := by
+    intro he
+    apply Hd.idsNodup.2
+    rw [← he, memberIdD, ids_getD d i m hm]
+    exact List.mem_of_getElem? (ids_getElem? d i m hm)
   have hidm' : memberIdD d i = memberId (go!"http://" ++ m.peer) d.token := ids_getD d i m hm
   have Hdirm : go!"http://" ++ m.peer ∈ dirD d (memberIdD d i) := by
     rw [hidm', dirD_self d Hidnd i m hm]; simp
@@ -379,7 +384,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
       (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) γsd lm γl γa
       γw γds γc γmt γma γh γp γcl γst γil x dd0
       (memberSdL (G := G) γsd ⟨fl, lctx, nh, gs, th, cr⟩ γf) γf rfl
-      hraft rfl (by show c.γ.rule = _; exact Hγb.2) (fun h => absurd h hns)
+      hidnz hraft rfl (by show c.γ.rule = _; exact Hγb.2) (fun h => absurd h hns)
       (by rw [hc0', hc0]) (by rw [hch', hch]) (by rw [hlog', hlog])
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
       (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
