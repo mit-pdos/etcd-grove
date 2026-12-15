@@ -238,15 +238,8 @@ structure KVNames where
   compaction of the cluster is at least `cret` revisions behind a revision its KV has reached
   (`reqPropOk`'s compaction form, `kvCmpPermit`); `0`, no more than the store's own check. -/
   cret : Nat := 0
-  /-- (The lease-grant plan's D1/D3, 2026-11-02) **Whether the cluster's requests may grant
-  leases**: one for every member, as `cret`. `false` (the default): no grant is proposed, every
-  member's grant guard is `False` (`srvGrantGuard`) and its lessor revocable (`lease.NewLessor`'s
-  `mono := false`), so a snapshot can be restored (`lease.lessor.Recover`). `true`: grants are
-  proposed (under `lease.leasesNoExpiry` in the monotone mode, and with auth on in either granting
-  mode: auth-lease S3c, 2026-11-15, until then with auth off only), each member's lessor is monotone (its
-  live leases stay live: no revocation, no restore), which `LeaseLeases` reads rely on. (The
-  lease-expiry plan's X7 option (iii), 2026-11-04, the user's: the field is the cluster's lease mode
-  `lm`, `KVNames.lg` its grant flag; `.revocable` admits the server's revocations.) -/
+  /-- All members share a lease mode. A running cluster either disallows grants or
+  processes revocations, including expiry, in either auth mode. -/
   lm : lease.Mode := .none
   /-- (lease-mono3 step 2, 2026-11-14, `notes/lease-mono3-plan.md`, "Step 2 Scope") **The cluster's
   grant prefixes**: its members' request-id generators' prefixes, one for every member, as `cret`.

@@ -106,7 +106,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
   -- one level-0 token is the lessor pool's; `notes/lease-fix5-race.md`, "Levels")
   (try wp_auto)
   -- (#90 r46) `Expired`'s epoch bound: the claim (the tie's `epochLb`)
-  wp_apply (hExp lp γl lid m (uint.nat claim)) $$ [$Hrd $Hloan $Hlc3] as %ex ⟨Hrd, Hloan, %Hnle, Hpost⟩
+  wp_apply (hExp lp γl lid m (uint.nat claim)) $$ [$Hrd $Hloan $Hlc3] as %ex ⟨Hrd, Hloan, Hpost⟩
   · iframe Hinv Hmlb HcLb
     ipureintro; exact Hbound
   -- the slot back, for the level token
@@ -233,7 +233,7 @@ theorem EtcdServer.revokeExpiredLease.wp_proof [ExtSemantics clockExt] [ClockSem
       iapply (lease.renewTok_other_seg_false γl lid ε (lease.segIdx h ε) n' h x x' _
         lessorTimeN_sub_promise hxs (Ne.symm hn'))
       iframe Hrdi Hlb Htok
-    imod (promisesPast_of_seal ρ.raft ρ.kv γl lid claim ε x h (τn : Rat) hlm h0 hS3 (Hnle rfl) hcε hE) $$
+    imod (promisesPast_of_seal ρ.raft ρ.kv γl lid claim ε x h (τn : Rat) hlm h0 hS3 hcε hE) $$
       Hkv Hpins Hrdi Hlc4 Hlc5 HτK Hsl Hlb Htr Hinc Hx0 with #Hpp
     imodintro
     iintro -

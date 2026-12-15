@@ -49,7 +49,7 @@ def srvExpirySupport (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
 /-- Startup passes this fact to the run loop. It depends on the installed
 store and KV names, independently of the fresh wait queue. -/
 def srvExpiryReady (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
-  iprop(□ (⌜ρ.kv.lm = .revocable⌝ -∗ ⌜¬ lease.leasesNoExpiry⌝ -∗ srvAuthAt s E -∗ srvExpirySupport s E ρ))
+  iprop(□ (⌜ρ.kv.lm = .revocable⌝ -∗ srvAuthAt s E -∗ srvExpirySupport s E ρ))
 
 instance (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     Persistent (srvExpiryReady (GF := GF) s E ρ) := by
@@ -59,17 +59,8 @@ theorem srvExpiryReady_off (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (h : ρ.kv.lm = .revocable → ρ.kv.au = false) :
     ⊢ srvExpiryReady (GF := GF) s E ρ := by
   unfold srvExpiryReady srvExpirySupport
-  iintro !> %hm - -
+  iintro !> %hm -
   ileft; ipureintro; exact h hm
-
-/-- A caller already restricted to executions without expiry cannot receive
-a nonempty batch from the expiry channel. -/
-theorem srvExpiryReady_quiet (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
-    (h : ρ.kv.lm = .revocable → lease.leasesNoExpiry) :
-    ⊢ srvExpiryReady (GF := GF) s E ρ := by
-  unfold srvExpiryReady
-  iintro !> %hm %hnx -
-  exact False.elim (hnx (h hm))
 
 /-- **`s.revokeExpiredLeases(leases)`**, `run`'s expiry arm (the lease-expiry plan's X5; 2026-11-04,
 X-a: the call's statement, its proof a later step): with the server's persistent facts at that

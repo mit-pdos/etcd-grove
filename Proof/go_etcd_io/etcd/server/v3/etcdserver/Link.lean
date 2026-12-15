@@ -972,7 +972,6 @@ public import Proof.bytes.BufferLinked
 public import Proof.net.url.Results
 public import Proof.time.ClockAtomicLinked
 public import Proof.time.AddMonoInterim
-public import Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil
 public import Perennial.Proof.math.bits.Link
 public import Proof.math.bits.Div64Linked
 public import Perennial.Proof.errors.Link
@@ -1342,7 +1341,7 @@ theorem lease.lessor.wp_isPrimary :
 
 theorem lease.Lease.wp_Remaining [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
-  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof
+  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic
 
 theorem lease.Lease.wp_getRemainingTTL :
     lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG) :=

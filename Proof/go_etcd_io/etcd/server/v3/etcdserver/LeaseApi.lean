@@ -1,29 +1,12 @@
 /-
-**The lease subsystem's slots in the boot hub** (2026-11-04; the lease-expiry plan's Part C,
-`notes/lease-expiry-plan.md`, revision 4's C1; the slot convention, `notes/spec-first-plan.md`, "The
-slot convention"). Lean-first.
+Lease resources at server startup.
 
-`NewServer.specG` named the lease subsystem's premises and facts inline: the auth/lease coupling
-(`on = true → lg = false`), the open cases of a cluster that grants leases (`lg = true →
-leasesNoExpiry ∧ srvGrantOpen`, the latter gone since S2–S4), the lessor's checkpointer (`ckptEffectsOk`, deleted 2026-11-12), and four conjuncts of
-its postcondition (the lessor finding no lease with auth on, deleted by auth-lease S3c, 2026-11-15;
-the peers' round tripper, the lessor's reader side and its reader pool). They are now two sealed slots (`etc/import-all.txt`):
+`lease.bootCfg lm m on` relates the KV mode and the server mode. Both auth settings allow
+revocable leases. The expiry worker obtains credentials separately when the server starts.
 
-- `lease.bootCfg lm m on`, the subsystem's pure boot premise, at the lease mode `m` the caller
-  chooses (`lease.Mode`: no grants, monotone grants, or revocable grants);
-- `lease.srvInv s E m`, the subsystem's part of the built server (a first start's: the
-  lessor's history from the empty snapshot; `lease.srvInvAt s E m σ₀`, from `σ₀`, a restart's).
-
-A later change inside the lease subsystem (the expiry stage's Part X: admitting the revocable mode)
-changes their bodies and laws, not the hub's text. No `lease.Names` yet: the mode is the only datum
-the caller chooses (the lessor's ghost name is `NewLessor`'s, in the post's `(mvcc.api.mvccLeases E.γ)`), and
-`lg` stays `KVNames.lg` (the plan's C2).
-
-Couplings: `bootCfg`'s `on` is the auth mode; the coupling (with auth on, in a granting mode no lease
-expires; auth-lease S3c, 2026-11-15: until then "auth on grants no lease") is owned by lease, with
-auth's mode as its parameter; `lg` is the KV names' grant flag, tied to the mode by
-`lg = decide (m ≠ none)`; since X7 option (iii) (2026-11-04) the KV names' mode `lm`, tied by
-`lm = m` (`lease.bootCfg_lm`).
+`lease.srvInv s E m` records the lessor's history from the empty snapshot on a first start.
+`lease.srvInvAt s E m σ₀` records it from the restored snapshot on restart. The lessor
+allocates its ghost name at construction.
 -/
 module
 
@@ -62,12 +45,6 @@ theorem lease.bootCfg_none (lm : lease.Mode) (on : Bool) (hlm : lm = .none) :
     lease.bootCfg (GF := GF) lm .none on := by
   subst lm
   exact lease.runCfg_none
-
-theorem lease.bootCfg_mono (lm : lease.Mode) (on : Bool) (hlm : lm = .mono)
-    (hne : lease.leasesNoExpiry) :
-    lease.bootCfg (GF := GF) lm .mono on := by
-  subst lm
-  exact lease.runCfg_mono hne
 
 theorem lease.bootCfg_lm {lm m : lease.Mode} {on : Bool}
     (h : lease.bootCfg (GF := GF) lm m on) : lm = m :=

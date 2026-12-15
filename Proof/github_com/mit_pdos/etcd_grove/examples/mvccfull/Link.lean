@@ -189,7 +189,6 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChanResults
 public import Proof.errors.IsPathErrnoNotExist
 public import Proof.time.ClockAtomicLinked
 public import Proof.time.AddMonoInterim
-public import Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Link
 
 @[expose] public section
@@ -389,7 +388,7 @@ theorem time.Time.wp_IsZero :
 
 theorem lease.Lease.wp_Remaining [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof
+  EtcdGrove.lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.wp_atomic
 
 theorem lease.Lease.wp_expired [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdGrove.lease.Lease.expired.spec (GF := GF) (hG := hG) :=

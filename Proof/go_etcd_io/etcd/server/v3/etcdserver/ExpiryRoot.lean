@@ -52,7 +52,7 @@ theorem srvExpiryReady_of_root (hWR : auth.authStore.WithRoot.specOn (GF := GF) 
     srvExpiryReady s E ρ := by
   iintro ⟨#Hpkg, #Hroot, #Hau⟩
   iunfold srvExpiryReady
-  iintro !> %hm - #Hauth
+  iintro !> %hm #Hauth
   cases hon : ρ.kv.au with
   | false => iunfold srvExpirySupport; ileft; ipureintro; exact hon
   | true =>

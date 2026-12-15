@@ -1772,11 +1772,8 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     iunfold named
     iintro !> ⟨H, -⟩
     iexact H
-  -- `leases := <-expiredLeaseC` (the lease-expiry plan's X1, 2026-11-04; until then dead in every
-  -- mode): a slice of expired leases under the server's grant guard (`lessorOk`), so the cluster
-  -- grants leases and the deployment never enables auth (`ρ.kv.au = false`); by the lease mode (`lease.runCfg`): `none` grants none (dead),
-  -- `mono` lets none expire (dead: `leasesNoExpiry`), `revocable` revokes them
-  -- (`revokeExpiredLeases`, through the open premise `srvRevokeOpen`)
+  -- A nonempty expiry batch rules out the no-grant mode. Every running
+  -- server that grants leases has a revocation worker.
   iapply BigAndL.bigAndL_cons.2
   isplit
   · simp only [chan.blockingClausePre]
@@ -1787,7 +1784,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     · iapply is_bag_is_chan $$ Helc
     iapply bag_recv_au γel elc _ _ $$ [$Hlc1 $Hlc2] Helc
     inext
-    iintro %ls ⟨%Hnx, #Hls⟩
+    iintro %ls #Hls
     -- A nonempty expiry batch implies that this cluster grants leases.
     -- The worker obtains its authorization separately at Start.
     ihave %Hg := srvGrantGuard_expired E.lg ρ.kv.au ls $$ Hls
@@ -1803,7 +1800,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
       exact Bool.false_ne_true h2
     | mono =>
       iexfalso; ipureintro
-      exact Hnx (lease.runCfg_noExpiry Hmo)
+      exact lease.runCfg_ne_mono Hmo rfl
     | revocable =>
       -- (revoke-open, 2026-11-06) the revocation with `#Hrvk` and the loop's thread token
       obtain ⟨hlev, hrevo⟩ := lease.runCfg_revoke Hmo
@@ -1819,7 +1816,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
         · ipureintro; exact ⟨hlm, hlev⟩
         iintro !>
         iunfold srvExpiryReady at HexReady
-        iapply HexReady $$ %hlm %Hnx []
+        iapply HexReady $$ %hlm []
         ihave ⟨#HreqEx, #HrdEx⟩ := srvRevokeCtx_viewsM s E ρ γr γg $$ Hrvk
         iapply srvAuthAt_of_viewsM ρ.kv.au s E ρ γr $$ [$HreqEx $HrdEx]
       (try wp_auto)

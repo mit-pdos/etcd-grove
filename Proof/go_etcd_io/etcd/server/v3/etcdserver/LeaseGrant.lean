@@ -2,10 +2,8 @@
 **The server's lease grant** (the lease-grant plan's D3/D4, 2026-11-02, `notes/lease-grant-plan.md`):
 the vocabulary of `EtcdServer.LeaseGrant`'s triple. Lean-first (no Rocq counterpart).
 
-A cluster **grants leases** (`srvGrantsLeases`) when its KV names say so (`KVNames.lg`: its lessor
-monotone, `NewServer`'s `NewLessor` call; auth-lease S3b: in either auth mode); the deployment premise `lease.leasesNoExpiry` (no lease expires: the expiry loop sends nothing) is
-`NewServer`'s, for a cluster that grants. There a grant the server answers is in the lessor's history
-(`lease.leaseGrantedAt`), so every later `Leases()` lists it (`lease.leaseGrantedAt_listed`).
+The grant flag permits new leases. A later listing can omit a grant after
+revocation, so the revocable protocol records the log prefix of the observation.
 -/
 module
 
@@ -32,13 +30,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **The cluster grants leases** (see the file header): the KV names' `lg` (the cluster's requests
-may grant leases: its lessor monotone). (Auth-lease S3b, 2026-11-15: until then also auth off; the
-auth-on request side is `LeaseGrant.spec`'s at `isServerReqM E.authOn`; since S3c a built auth-on
-server grants too, its grant guard `srvGrantGuard` carrying `leasesNoExpiry` at auth on.) (The review's S1, 2026-11-02: until then also the
-deployment premise `lease.leasesNoExpiry`, which only the apply thread's grant needs: it is
-`NewServer`'s row `ρ.rd.kv.lg = true → lease.leasesNoExpiry ∧ srvGrantOpen`, so a result over this
-spec is conditional on it through `NewServer`.) -/
+/-- The cluster accepts lease grants in this mode. -/
 def srvGrantsLeases (E : apply.AEnv GF) (ρ : ReqNames) : Prop :=
   ρ.rd.kv.lg = true
 

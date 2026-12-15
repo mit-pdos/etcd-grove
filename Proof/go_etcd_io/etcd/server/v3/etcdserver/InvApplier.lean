@@ -888,9 +888,7 @@ holding its token (`threadTok`, given back; prove-ps2-promote, 2026-11-21: the r
 and `Remaining()` borrow reader slots of the leases' `expiryMu` with its level 0); and
 (2026-10-13, the request path's unit 4c: the server's `run`) whose `Demote` returns and whose
 `ExpiredLeasesC` returns a channel of slices of expired leases under the server's grant guard
-`srvGrantGuard lg on` (`lease.expiredLeases`; the lease-expiry plan's X4, 2026-11-04: until then a
-bag of `False`, review M1, 2026-11-02, the guard implying `lease.leasesNoExpiry`, which the slices
-refute), each refuting `lease.leasesNoExpiry`. The lessor's `expiredC` at the server's guard
+`srvGrantGuard lg on` (`lease.expiredLeases`). The lessor's `expiredC` at the server's guard
 (`lease.lessorExpiredC`, D19n, the lease-grant plan's D1) is that (`lessorOk_of_lessorInv`). Until
 D19n a bag with no logical content, which `run` passed to the names-only `revokeExpiredLeases`. A
 trust-boundary contract (the lessor is names-only), derived of the real lessor
@@ -910,7 +908,7 @@ and then that epoch ended (`lease.lessor.Demote.spec`'s `epochEnded`): what `app
 `Wp` of each id of that share at the new epoch (`lease.lessorWp`, persistent), which the caller makes from the
 server's pins (`srvWPins_wpL`). (S7c of the promise ghost, rulings #84 7602833783 (1) and 7603320159; ledger
 2026-12-11 pg41, pg42) `Promote`'s reading check and record (`lease.lessor.Promote.spec`'s): a bound `X` real time has
-reached (`lease.reachedBy X`) or a non-positive one, and, in the class `xS3 ∧ ¬ leasesNoExpiry`, the new epoch's start
+reached (`lease.reachedBy X`) or a non-positive one, and, in the class `xS3`, the new epoch's start
 recorded at or after it (`lease.epochRec`). (#90 pg86, W4, ledger pg86) And the caller's start pin's fact of the new
 epoch from that record (`lease.lessorWs`; the server's from `srvWPins`, `srvWPins_ws`). -/
 def lessorOk (γk : KVNames) (lg on : Bool) (l : GoInterface) : IProp GF :=
@@ -922,14 +920,13 @@ def lessorOk (γk : KVNames) (lg on : Bool) (l : GoInterface) : IProp GF :=
           □ (∀ τs : Rat, ∀ ms : Int, lease.epochRec γl n τs ms (sint.Z d) -∗ ⌜X ≤ τs⌝ -∗ lease.lessorWs γl n) }}
         (App (Val #(methods li.ty go!"Promote" li.v)) (Val #d))
       {{ RET #(); threadTok ∗ lessorEpoch γk l γl n ∗ lease.leaseLiveList γl q L ∗
-          (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗
+          (⌜lease.xS3⌝ -∗
             ∃ (τs : Rat) (ms D : Int), lease.epochRec γl n τs ms D ∗ ⌜X ≤ τs⌝) }}) ∗
     □ (∀ oγ : Option (GName × Nat), {{ lessorEpochO γk l oγ }} (App (Val #(methods li.ty go!"Demote" li.v)) (Val #()))
       {{ RET #(); lessorEpochO γk l oγ ∗ ∀ (γl : GName) (ε : Nat), ⌜oγ = some (γl, ε)⌝ -∗ lease.epochEnded γl ε }}) ∗
     □ ({{ True }} (App (Val #(methods li.ty go!"ExpiredLeasesC" li.v)) (Val #()))
       {{ (c : GoChan), RET #c; ∃ γc : ChanNames,
-        isChanBag γc c (V := GoSlice) (fun ls => iprop(⌜¬ lease.leasesNoExpiry⌝ ∗
-          lease.expiredLeases (srvGrantGuard lg on) ls)) }}) ∗
+        isChanBag γc c (V := GoSlice) (lease.expiredLeases (srvGrantGuard lg on)) }}) ∗
     (∃ (lp : Loc) (γl : GName), ⌜li = interface.mk (go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty) #lp⌝ ∗
       lease.lessorInv lp γl ∗ lease.lessorRdPool γl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝))
 
@@ -1070,7 +1067,7 @@ happens at a claim and raises the epoch to it, `Demote` keeps it, claims only gr
 revocable deployment, the epoch ended or primary at the claim `c` with a committed prefix through its entry, and the
 apply thread's spender row (`spRow`, of the member in `memberID`), its floor at most the claim. (#90 pg56, 5e text 2′,
 coordinator-E #84 7606839405) The primary arm also holds the epoch's `eo` record, the claim's promotion record `τp`, and,
-under `xS3 ∧ ¬ leasesNoExpiry` (S7c's guard), the epoch's record at a time at least `τp`: `leasePromote`'s post. -/
+under `xS3` (S7c's guard), the epoch's record at a time at least `τp`: `leasePromote`'s post. -/
 def srvLessorEpochAt (row : LeaseSpenderRow GF) (s : Loc) (γk : KVNames) (γl : GName) (c : w64) : IProp GF :=
   iprop(∃ (l : GoInterface) (ε : Nat), srvLessorAddr s ↦□ l ∗ lessorEpoch γk l γl ε ∗ lease.lessorRdPool γl ∗
     ⌜ε ≤ uint.nat c⌝ ∗
@@ -1080,7 +1077,7 @@ def srvLessorEpochAt (row : LeaseSpenderRow GF) (s : Loc) (γk : KVNames) (γl :
       -- record at least as late as the promotion (`leasePromote`'s post)
       (lease.epochEnded γl ε ∨ ⌜ε = uint.nat c⌝ ∗ ε ↪[γk.lt.eo]□ (some γl : Option GName) ∗
         (∃ τp : Rat, promoRecK γk c τp γl ∗
-          (⌜lease.xS3 ∧ ¬ lease.leasesNoExpiry⌝ -∗
+          (⌜lease.xS3⌝ -∗
             ∃ (τs : Rat) (ms D : Int), lease.epochRec γl ε τs ms D ∗ ⌜τp ≤ τs⌝)) ∗
         ∃ Pc : List EntryModel, monoListLbOwn γk.rlog Pc ∗ ⌜lastIsClaim γk Pc ε⌝) ∗
       -- (S6) the apply thread's spender row, its floor at most the claim
