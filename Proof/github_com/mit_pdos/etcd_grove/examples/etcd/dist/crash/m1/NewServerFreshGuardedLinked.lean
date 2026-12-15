@@ -420,8 +420,6 @@ theorem NewServer.wp_proofFreshGuarded
     (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
     ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false →
     ρ.rd.kv.log0 = [[], []] →
-    -- (D67 lead 12; stage 1, auth off, as `NewServer.specRCore`) the boot's meta-read mode `!au = true`
-    ρ.rd.kv.au = false →
     -- (I-L; G1, D67 lead 18) no lease grant in the cluster (theorem A's `lmOf d = .none`): the store's lease deletes keep
     -- the installed `srvPr` (`srvPr_rbUpdAll_noGrant`)
     ρ.rd.kv.lg = false →
@@ -542,7 +540,7 @@ theorem NewServer.wp_proofFreshGuarded
     h72 h73 h74 h75 h76 h77 h78 h79 h80 h81 h82 h83 h84 h85 h86 h86d h86e h86f h86g h86h h87 h88 h89 h90 h91 h92
     h93 h94 h95 hAG hBSC hLSR hUSR hUP hCmpS hNodeStart hTermPos hClR hMem hBSCM hLend
   haveI := Hp.1
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Sd γf KPin HSdL HρRaft HregPin Hrule Hscum Hc0 Hch0 Hlog0 Hau Hlg Hcbl Hmrb Hmto Hcb HNx0
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa γw γds γc γmt γma γh γp γcl γst γil x dd0 Sd γf KPin HSdL HρRaft HregPin Hrule Hscum Hc0 Hch0 Hlog0 Hlg Hcbl Hmrb Hmto Hcb HNx0
     Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hmtc Hdirs Hauthcfg Hlbc Hbco Hbcf Hbwb HRcl HRid Hcfg0 Hdn0 HbFok Hid0 Hctx0 Hdir0 Hmem0
   -- (2026-11-04, the lease-expiry plan's Part C) what the construction takes of the lease slot
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := etcdDistGF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -2258,7 +2256,7 @@ theorem NewServer.wp_proofFreshGuarded
       iframe Hlown HWt
       ipureintro; intro h; cases h
   imod Hwb with ⟨%wb, %Hwb, Hlown, HWt⟩
-  let Eguard := (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls } : apply.AEnv etcdDistGF) : apply.AEnv etcdDistGF)
+  let Eguard := (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := False, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls } : apply.AEnv etcdDistGF) : apply.AEnv etcdDistGF)
   have hγs : envAgree (GF := etcdDistGF)
       Eguard E₀ :=
     -- (R8) the stand-in's witness the server's (`specG`'s premise `E₀.Nx = kvNxM ρ.rd`)
@@ -2652,9 +2650,9 @@ theorem NewServer.wp_proofFreshGuarded
     iframe Hrdb
   -- (E3n) the construction's resource at the server's frozen hook, and (C1's A1) the token rights'
   -- empty authority
-  -- (D67 lead 26, codex-1 #92 7686840546) with the admin gate closed (`Hau`), no backend at the default `Pr`
+  -- The batch session is the only writer to the installed backend.
   ihave HABfi := authApplyResB_noAdmin M astl srvAuthSt0 d
-      (PkMV) RD hook (ρ.rd.kv.au = true) (by simp [Hau]) _ _ _ $$ [HAres HRD]
+      (PkMV) RD hook False (fun h => h) _ _ _ $$ [HAres HRD]
   · isplitl [HAres]
     · iExactEq HAres
       rfl
@@ -2680,7 +2678,7 @@ theorem NewServer.wp_proofFreshGuarded
     isplitl [HAresB]
     · -- (D67 lead 26) the row already at the server's gate (`authApplyResB_noAdmin`)
       rw [authApplyResB_kb_congr _ _ _ d ({ d with cm := true } : mvcc.KBReal)
-        _ _ _ rfl rfl rfl (ρ.rd.kv.au = true)]
+        _ _ _ rfl rfl rfl False]
       iexact HAresB
     -- (E3l) the equation of the backend names: the write right lends the store's half on `d.be`
     isplitr
@@ -3009,7 +3007,8 @@ theorem NewServer.wp_proofFreshGuarded
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe HhksR
     iframe #
-    ipureintro; exact ⟨⟨by first | rfl | trivial, by first | rfl | trivial, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, fun _ => Hau⟩, d.γB, _, rfl, rfl,
+    ihave %hne := srvPrI_ne_trivial (GF := etcdDistGF) ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls d
+    ipureintro; exact ⟨⟨by first | rfl | trivial, by first | rfl | trivial, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, ⟨fun he => (hne he).elim, False.elim⟩⟩, d.γB, _, rfl, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   ·
@@ -3129,7 +3128,7 @@ theorem NewServer.wp_proofFreshGuarded
         refine ⟨by first | rfl | exact True.intro, by simp [HρRaft], by first | rfl | exact True.intro⟩
       isplitr
       rotate_left
-      · ipureintro; first | rfl | simp [HρRaft]
+      · ipureintro; exact False.elim
       iunfold srvApi.winTieRes
       iexists γwt
       isplitr

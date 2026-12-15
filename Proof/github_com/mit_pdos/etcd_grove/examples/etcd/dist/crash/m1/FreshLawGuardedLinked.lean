@@ -369,7 +369,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
       γw γds γc γmt γma γh γp γcl γst γil x dd0
       (memberSdL (G := G) γsd ⟨fl, lctx, nh, gs, th, cr⟩ γf) γf rfl
       hraft rfl (by show c.γ.rule = _; exact Hγb.2) (fun h => absurd h hns)
-      (by rw [hc0', hc0]) (by rw [hch', hch]) (by rw [hlog', hlog]) (hau'.trans hcau)
+      (by rw [hc0', hc0]) (by rw [hch', hch]) (by rw [hlog', hlog])
       (by simp [hlmρ])
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
       (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
