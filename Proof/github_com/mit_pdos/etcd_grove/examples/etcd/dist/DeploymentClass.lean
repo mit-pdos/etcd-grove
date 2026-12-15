@@ -132,7 +132,7 @@ theorem class_typed {t : Deployment} (hw : t.WellFormed) (ha : t.cfg.auth = fals
   have hcomp : Compatible t.workloads := by grind [Deployment.WellFormed]
   have hauth : ∀ w ∈ t.workloads, w.needsAuth = true → t.cfg.auth = true := by
     grind [Deployment.WellFormed]
-  obtain ⟨hnd, -, hsole, -, hgr⟩ := hcomp
+  obtain ⟨hnd, -, hsole, hgr⟩ := hcomp
   have hna : ∀ w ∈ t.workloads, w.needsAuth = false := fun w hw => by
     cases h : w.needsAuth
     · rfl
