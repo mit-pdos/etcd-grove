@@ -12,6 +12,8 @@ public import Chord.Spec.github_com.armon.go_chord.Ring__invokeDelegate
 public import Chord.Spec.github_com.armon.go_chord.Vnode__String
 public import Chord.Spec.github_com.armon.go_chord.localVnode__knownSuccessors
 import Chord.Proof.github_com.armon.go_chord.SuccLemmas
+import Chord.Proof.github_com.armon.go_chord.SuccList
+import Chord.Proof.github_com.armon.go_chord.SuccInsert
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 import all Chord.Proof.github_com.armon.go_chord.Api
@@ -74,6 +76,7 @@ theorem localVnode.SkipSuccessor.wp_proof
   iunfold vnLockInv at Hinv
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
     Hsf, Hss, Hff, Hfs, Hlf, Hpr, Hst, Htm, Hg2, %Hinvp, #Hsp, #Hfp, #Hpp⟩
+  ihave #Hspo := succList_opt ok lv succs $$ Hsp
   obtain ⟨p0, hp0⟩ : ∃ p0, succs[0]? = some p0 := by
     cases succs with
     | nil => simp at Hinvp
@@ -82,7 +85,7 @@ theorem localVnode.SkipSuccessor.wp_proof
   have hb0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z succS.len := by
     have := Hinvp.1; constructor <;> word
   ihave #Hp0 : optVnodePtr ok p0 $$ []
-  · iapply (BigSepL.bigSepL_lookup (Φ := fun _ p => optVnodePtr (GF := GF) ok p) hp0) $$ Hsp
+  · iapply (BigSepL.bigSepL_lookup (Φ := fun _ p => optVnodePtr (GF := GF) ok p) hp0) $$ Hspo
   (try wp_auto)
   simp only [hb0, _root_.and_self, ↓reduceIte]
   wp_apply wp_load_slice_index succS (sint.Z (W64 0)) succs _ p0 hb0.1 $$ [Hss] as Hss
@@ -215,11 +218,19 @@ theorem localVnode.SkipSuccessor.wp_proof
         exfalso
         exact hp0n (Hinvp.2.2.2.2.2 hs p0 (List.mem_of_getElem? hp0))
     iframe Hfp Hpp
-    iapply (optVnodes_sub ok (a ++ b) (a.drop 1 ++ t) ?_) $$ Hsp
-    intro x hx
-    rcases List.mem_append.1 hx with h | h
-    · exact Or.inr (List.mem_append_left _ (List.mem_of_mem_drop h))
-    · exact Or.inl (htn x h)
+    have htr : t = List.replicate t.length null := List.eq_replicate_iff.2 ⟨rfl, htn⟩
+    have hbr : b ++ [null] = List.replicate (b.length + 1) null := by
+      refine List.eq_replicate_iff.2 ⟨by simp, fun x hx => ?_⟩
+      rcases List.mem_append.1 hx with h | h
+      · exact hb x h
+      · simpa using h
+    have htl' : t.length = b.length + 1 := by
+      simp only [List.length_append, List.length_drop] at htl hlen8; omega
+    have hT : a.drop 1 ++ t = (a ++ b).drop 1 ++ [null] := by
+      rw [List.drop_append_of_le_length (by omega), List.append_assoc, hbr, htr, htl']
+    rw [hT]
+    iapply (succList_dropFirst ok lv (a ++ b) p0 ?_ hp0n) $$ Hsp
+    rw [List.head?_eq_getElem?]; exact hp0
   (try wp_auto)
   wp_apply wp_invokeDelegate ok r as %c -
   · unfold isRingShared isRingSharedAt isLocalTr isTCPOut

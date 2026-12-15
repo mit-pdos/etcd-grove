@@ -6157,3 +6157,12 @@ locally** in `InvWalCrash.lean`, clearly marked: `rnCommitFrozen γ c := own γ 
 (`MonoNat.both_dfrac_valid`). **The general fix**: `monoNatAuthOwn` over a `DFrac` (or a `monoNatAuthDiscarded`),
 with `mono_nat_own_persist : monoNatAuthOwn γ q n ==∗ monoNatAuthDiscarded γ n`, its `Persistent` instance, and
 `monoNatLbOwn_le_discarded`. Status: recorded; to propose on a Perennial branch once G5 is green (coordinator).
+
+## `go.GoStringLt` is a strict total order (2026-12-15, chord O1)
+
+`Perennial/Golang/Defn/String.lean` defines `GoStringLt` (byte strings, lexicographic) with no lemmas.
+chord's `RingOrder.lean` proves `goStringLt_irrefl`, `goStringLt_trans` and `goStringLt_trichotomy` locally
+(by induction on `List.Lex`) for its ring order. **The general change**: these three next to the definition
+in Perennial (with `GoStringLe`'s reflexivity and totality), and `compareResult`'s readings as `GoStringLt`
+(chord's `RingOrderB.lean`: `cmp_eq_one`, `cmp_eq_neg`, `cmp_ge`) next to `bytes.Compare`'s spec. Status:
+recorded, to propose on a Perennial branch.

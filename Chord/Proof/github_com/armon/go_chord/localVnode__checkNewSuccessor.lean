@@ -4,15 +4,17 @@ The proof of `localVnode.checkNewSuccessor.spec`: a loop (`continue` after a liv
 found): the first successor (`firstSuccessor`), its predecessor through the ring's
 `LocalTransport` (`GetPredecessor`); on an error, the known successors counted under `vn.mu`
 (`knownSuccessors`), then pinged in turn, the dead ones dropped (`dropFirstSuccessor`); otherwise,
-if the predecessor is `between` this vnode and its successor and alive, the successors shifted
-right with it first, under `vn.mu`, if the first is still `succ` (`succShape_shiftRight`: its head
-non-nil, so the flag `started` is true).
+if the predecessor is `between` this vnode and its successor and alive, it is inserted in its place
+(`insertSuccessor`), under `vn.mu`, if the first is still `succ` (non-nil, so the flag `started` is
+true; the shape from `succList_shape`).
 -/
 module
 
 public import Chord.Spec.github_com.armon.go_chord.localVnode__checkNewSuccessor
 public import Chord.Spec.github_com.armon.go_chord.localVnode__firstSuccessor
 public import Chord.Spec.github_com.armon.go_chord.localVnode__dropFirstSuccessor
+public import Chord.Spec.github_com.armon.go_chord.localVnode__insertSuccessor
+public import Chord.Proof.github_com.armon.go_chord.SuccList
 public import Chord.Spec.github_com.armon.go_chord.localVnode__knownSuccessors
 public import Chord.Spec.github_com.armon.go_chord.between
 public import Chord.Spec.github_com.armon.go_chord.LocalTransport__GetPredecessor
@@ -52,7 +54,8 @@ theorem localVnode.checkNewSuccessor.wp_proof
     (wp_dropFirstSuccessor : localVnode.dropFirstSuccessor.spec (GF := GF) (hG := hG))
     (wp_knownSuccessors : localVnode.knownSuccessors.spec (GF := GF) (hG := hG))
     (wp_GetPredecessor : LocalTransport.GetPredecessor.spec (GF := GF) (hG := hG))
-    (wp_Ping : LocalTransport.Ping.spec (GF := GF) (hG := hG)) :
+    (wp_Ping : LocalTransport.Ping.spec (GF := GF) (hG := hG))
+    (wp_insertSuccessor : localVnode.insertSuccessor.spec (GF := GF) (hG := hG)) :
     localVnode.checkNewSuccessor.spec (GF := GF) (hG := hG) := by
   intro ok lv
   wp_start as ⟨#Hcore, Htok⟩
@@ -221,10 +224,10 @@ theorem localVnode.checkNewSuccessor.wp_proof
     iStructNamed Hvvp
     (try wp_auto)
     wp_apply (wp_between vv.Id' sv.Id' mv.Id' DFrac.discard DFrac.discard DFrac.discard vid sid mid)
-      as %b -
+      as ⟨-, -, -⟩
     · iframe Hvid Hsid Hmid
     (try wp_auto)
-    cases b
+    cases hbw : decide (ringBetween vid sid mid)
     · (try wp_auto)
       wp_for_post
       (try wp_auto)
@@ -270,49 +273,25 @@ theorem localVnode.checkNewSuccessor.wp_proof
     · iframe Hss; ipureintro; simpa using Hs0
     (try wp_auto)
     wp_if_destruct
-    · ihave %Hwf := ownSlice_wf $$ Hss
-      have hn8 : sint.Z succS.len = 8 := by have := Hssl.1; word
-      have hs1 : 0 ≤ sint.Z (W64 1) ∧ sint.Z (W64 1) ≤ sint.Z succS.len ∧
-          sint.Z succS.len ≤ sint.Z succS.cap := ⟨by word, by word, Hwf.2⟩
-      rw [ite_eq_left hs1]
-      (try wp_auto)
-      have hs2 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (succS.len - W64 1) ∧
-          sint.Z (succS.len - W64 1) ≤ sint.Z succS.cap := ⟨by word, by word, by word⟩
-      rw [ite_eq_left hs2]
-      wp_apply (wp_slice_copy_within succS succs (W64 1) succS.len (W64 0) (succS.len - W64 1)
-        ⟨by word, by word, by word⟩ ⟨by word, by word, by word⟩) $$ [Hss] as %n ⟨-, Hss⟩
-      · iexact Hss
-      have e1 : sint.nat succS.len = 8 := by word
-      have e2 : sint.nat (succS.len - W64 1) = 7 := by word
-      rw [e1, e2]
-      rw [ite_eq_left h0]
-      wp_apply (wp_store_slice_index succS (sint.Z (W64 0)) _ ms) $$ [Hss] as Hss
-      · iframe Hss; ipureintro; simp only [List.length_append, List.length_take, List.length_drop,
-          subslice, Hlen]; constructor <;> word
-      rw [shiftRight_eq succs ms Hlen]
-      subst Hif
-      have hhd : succs.head? ≠ some null := by
-        rw [List.head?_eq_getElem?, Hs0]; intro h; exact Hif (Option.some.inj h)
-      obtain ⟨-, hfl, hl0, hl1, hsh, hst⟩ := Hinvp
+    · subst Hif
+      obtain ⟨-, hfl, hl0, hl1, -, hst⟩ := Hinvp
       ihave #Hmo : optVnodePtr (GF := GF) ok ms $$ []
       · iunfold optVnodePtr; iright; iexact Hmv
-      ihave #Hnew := optPtrs_of_mem (GF := GF) ok succs (ms :: succs.take 7) ms
-        (by
-          intro x hx
-          simp only [List.mem_cons] at hx
-          rcases hx with rfl | hx
-          · exact Or.inr (Or.inr rfl)
-          · exact Or.inl (List.mem_of_mem_take hx)) $$ Hsp Hmo
+      (try wp_auto)
+      wp_apply (wp_insertSuccessor ok lv ms succS succs Hlen) $$ [Hsf Hss]
+        as ⟨%succs', Hsf, Hss, #Hsp', %Hlen'⟩
+      · iframe Hsf Hss Hsp Hmo
+      ihave %Hsh' := succList_shape ok lv succs' $$ Hsp'
       (try wp_auto)
       wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
       · iframe Hmu Hlk
         inext
         iunfold vnLockInv
-        iexists succS, fingS, ms :: succs.take 7, fings, lastf, pred, stab, tmr, started
+        iexists succS, fingS, succs', fings, lastf, pred, stab, tmr, started
         iframe
         isplitr
         · ipureintro
-          refine ⟨by simp [Hlen], hfl, hl0, hl1, succShape_shiftRight succs ms 7 Hmn hsh hhd, ?_⟩
+          refine ⟨Hlen', hfl, hl0, hl1, Hsh', ?_⟩
           intro hf
           exact absurd (hst hf s0 (List.mem_of_getElem? Hs0)) Hif
         iframe #

@@ -32,6 +32,42 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.armon.go_chord.Assumptions]
 variable [π : NetProtoGS]
 
+/-- A decoded list of `ok` vnodes, all present: its pointers are not nil, and their ids are the
+list's. -/
+theorem vnodeIs_ids (ok : VnodeV → Prop) (ps : List Loc) (vs : List (Option VnodeV))
+    (h : ∀ o ∈ vs, someOk ok o) :
+    ([∗list] p; o ∈ ps; vs, vnodeIs (GF := GF) o p) ⊢
+      ⌜∀ p ∈ ps, p ≠ null⌝ ∗ [∗list] p; id ∈ ps; (vs.filterMap _root_.id).map (·.id), vnodeId p id := by
+  induction ps generalizing vs with
+  | nil =>
+    iintro H
+    ihave %Hl := BigSepL2.bigSepL2_length $$ H
+    cases vs with
+    | nil => isplitl; · ipureintro; simp
+             simp; iapply BigSepL2.bigSepL2_nil.2; iempintro
+    | cons _ _ => simp at Hl
+  | cons p ps ih =>
+    cases vs with
+    | nil =>
+      iintro H
+      ihave %Hl := BigSepL2.bigSepL2_length $$ H
+      simp at Hl
+    | cons o vs =>
+      iintro H
+      icases BigSepL2.bigSepL2_cons.1 $$ H with ⟨Hp, Hr⟩
+      icases ih vs (fun x hx => h x (by simp [hx])) $$ Hr with ⟨%Hnn, Hr⟩
+      cases o with
+      | none => exact absurd (h none (by simp)) (by simp [someOk])
+      | some v =>
+        unfold vnodeIs
+        icases Hp with ⟨%vv, ⟨%Hpn, -⟩, Hpv, Hid⟩
+        isplitl []
+        · ipureintro; intro q hq; simp at hq; rcases hq with rfl | hq; exact Hpn; exact Hnn q hq
+        simp only [List.filterMap_cons, _root_.id, List.map_cons]
+        iapply BigSepL2.bigSepL2_cons.2
+        iframe Hr
+        unfold vnodeId; iexists vv; iframe Hpv Hid
+
 theorem TCPTransport.FindSuccessors.wp_proof
     (wp_callVnodes : TCPTransport.callVnodes.spec (GF := GF) (hG := hG))
     (wp_putInt : putInt.spec (GF := GF) (hG := hG))
@@ -92,7 +128,17 @@ theorem TCPTransport.FindSuccessors.wp_proof
   iframe Hsl
   isplitr
   · ipureintro; omega
-  iapply vnodeIs_ptrs ok ps vs Hrf.1 $$ Hps
+  ihave #Hps' : [∗list] p; o ∈ ps; vs, vnodeIs (GF := GF) o p $$ [Hps]
+  · iexact Hps
+  isplitl
+  · iapply vnodeIs_ptrs ok ps vs Hrf.1 $$ Hps'
+  icases vnodeIs_ids ok ps vs Hrf.1 $$ Hps' with ⟨%Hnn, Hids⟩
+  unfold ptrsSorted
+  iexists ((vs.filterMap _root_.id).map (·.id))
+  isplitr
+  · ipureintro; exact Hrf.2.2
+  rw [List.filter_eq_self.2 (fun q hq => by simpa using Hnn q hq)]
+  iexact Hids
 
 end proof
 
