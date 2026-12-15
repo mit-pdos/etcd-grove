@@ -211,7 +211,7 @@ theorem ilModel_revoke [GooseSemantics] [GooseInterp] [GoGlobalContext] (γr : R
     (rq : apply.IRRModel) (id : w64) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hk : apply.revokeKindOk rq)
     (hid : rq.leaseRevoke = some id) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
-    (hch : γr.kv.ch0 = apply.alarmChain γr.kv.au false false)
+    {authOn : Bool} (hch : γr.kv.ch0 = apply.alarmChain authOn false false)
     (hs : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m)
     (hgr : let s := kvFold γr.kv (γr.raft.pre ++ A)
            kvGrantedL s.1 (mvcc.leaseItemsOf (mvcc.stateAfter s.2.1)) rq)
@@ -226,7 +226,7 @@ theorem ilModel_revoke [GooseSemantics] [GooseInterp] [GoGlobalContext] (γr : R
     simp only [kvTable, ht, hd, hdec, ↓reduceIte, decide_eq_true hv, dispatchTable, hk.1,
       apply.preV3Kind, Bool.false_eq_true, Bool.true_eq_false, _root_.or_self]
     rw [hch]
-    cases γr.kv.au <;> simp [apply.alarmChain, apply.baseChain, chainTable, backendTable,
+    cases authOn <;> simp [apply.alarmChain, apply.baseChain, chainTable, backendTable,
       hk.1, hid, hmem] <;> congr 1 <;> funext p <;> by_cases h : p.1 = id <;> simp [h]
   have hau (s : OnState) : (kvEntryOn γr.kv.c0 γr.kv.ch0 s m).1 = s.1 := by
     apply kvEntryOn_fst_of_not_adm
