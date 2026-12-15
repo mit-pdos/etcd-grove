@@ -12,7 +12,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/TopLevelRobustness\.lean$
-axiom Perennial.google_golang_org.protobuf.types.known.timestamppb.init_0_implOk 11236456027345502808
+axiom Perennial.google_golang_org.protobuf.types.known.timestamppb.init_0_implOk 7462413456443742910
 axiom Perennial.runtime.init_0_implOk 12988533992991919253
 axiom Perennial.runtime.init_1_implOk 2199744767097696870
 axiom Perennial.runtime.init_2_implOk 11007551638308378591
@@ -24,9 +24,9 @@ axiom Perennial.runtime.init_7_implOk 16742976902888979974
 axiom Perennial.runtime.init_8_implOk 6263247269750456361
 axiom fmt.ErrorfStrs.wp_proof 17331059029822018156
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
-axiom prometheus.NewGauge.implOk 278275734089917495
-axiom prometheus.NewHistogram.implOk 3589542048435435913
-axiom prometheus.histogram.Observe.implOk 11179632979440947955
+axiom prometheus.NewGauge.implOk 11208853257026249395
+axiom prometheus.NewHistogram.implOk 3205148192264209190
+axiom prometheus.histogram.Observe.implOk 6546286413456723588
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom time.Time.Format.wp_proofBroken 11567448289793140287
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
@@ -41,9 +41,5 @@ opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
-opaque Perennial.go_etcd_io.raft.v3.raftpb.ConfState.String.impl
-opaque Perennial.go_uber_org.zap.Stack.impl
-opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
 opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
-opaque Perennial.os.Getpagesize.impl
 opaque prometheus.metric.histogramOk
