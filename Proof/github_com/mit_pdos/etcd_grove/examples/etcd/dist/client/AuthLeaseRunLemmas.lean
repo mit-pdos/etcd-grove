@@ -96,7 +96,7 @@ theorem fixZD (γk : KVNames) (γc : CellNames) (P : Option GoString) (L₀ : Li
     cellInv (GF := GF) γk γc ∗ monoListLbOwn γc.ps ([] : List Nat) ⊢
       ∀ id : w64, ⌜id ≠ W64 0⌝ -∗ (∃ σ, gsHas γc id σ) -∗ monoListAuthOwn γc.ids (1 : Qp).half ([] : List w64)
         ={⊤}=∗ (monoListAuthOwn γc.ids (1 : Qp).half [id] ∗ monoListLbOwn γc.ids [id] ∗ ⌜id ≠ W64 0⌝) ∗
-          writeAuD γk P (.put (putWireOf (opPutModel zK go!"v" [withLeaseM id]))) L₀ (psAtLeast γc 1) := by
+          writeAuD γk P (.put (putWireOf (opPutModel zK go!"v" [withLeaseM id]))) L₀ (orMissing id (psAtLeast γc 1)) := by
   iintro ⟨#Hinv, #Hp0⟩ %id %hid ⟨%σ, Hg⟩ HR
   iunfold gsHas at Hg
   icases Hg with ⟨%gs, #Hgs, %hgs⟩
@@ -127,7 +127,7 @@ theorem fixAD (γk : KVNames) (γc : CellNames) (γz : GName) (hs : List auth.Au
         ={⊤}=∗ (monoListAuthOwn γc.ids (1 : Qp).half [Lz, id] ∗ monoListLbOwn γc.ids [Lz, id] ∗
             ⌜id ≠ W64 0⌝) ∗
           writeAuD γk (some go!"u") (.put (putWireOf (opPutModel aK go!"v" [withLeaseM id]))) Lset
-            (psAtLeast γc 2) := by
+            (orMissing id (psAtLeast γc 2)) := by
   iintro ⟨#Hinv, #Hps1, #Hz⟩ %id %hid ⟨%σ, Hg⟩ HR
   iunfold gsHas at Hg
   icases Hg with ⟨%gs, #Hgs, %hgs⟩
