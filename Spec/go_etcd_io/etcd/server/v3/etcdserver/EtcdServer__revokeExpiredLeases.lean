@@ -46,6 +46,22 @@ def srvExpirySupport (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
         _root_.Perennial.context.ctxValueFrom _root_.Perennial.context.backgroundCtxVal ctx -∗
         _root_.Perennial.context.innerCancelCtx ctx cd -∗ srvRootCall st E.RD ctx cd))
 
+/-- Startup passes this fact to the run loop. It depends on the installed
+store and KV names, independently of the fresh wait queue. -/
+def srvExpiryReady (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
+  iprop(□ (⌜ρ.kv.lm = .revocable⌝ -∗ srvAuthAt s E -∗ srvExpirySupport s E ρ))
+
+instance (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    Persistent (srvExpiryReady (GF := GF) s E ρ) := by
+  unfold srvExpiryReady; infer_instance
+
+theorem srvExpiryReady_off (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (h : ρ.kv.lm = .revocable → ρ.kv.au = false) :
+    ⊢ srvExpiryReady (GF := GF) s E ρ := by
+  unfold srvExpiryReady srvExpirySupport
+  iintro !> %hm -
+  ileft; ipureintro; exact h hm
+
 /-- **`s.revokeExpiredLeases(leases)`**, `run`'s expiry arm (the lease-expiry plan's X5; 2026-11-04,
 X-a: the call's statement, its proof a later step): with the server's persistent facts at that
 point of `run` (its fields, `srvFieldsAtM`, and its run fields, `srvRunFieldsAt`:
@@ -55,7 +71,7 @@ as the lessor's `expiredC` delivers it (`lease.expiredLeases`: read-only, non-em
 `LeaseRevoke` per lease, each in a goroutine of its own; the caller waits for none).
 
 (revoke-open, 2026-11-06, Q8; `notes/revoke-open-plan.md`, "Draft pass 1", I.1) In a cluster that
-revokes leases (the KV names' lease mode `revocable`, with it `srvRevokesLeases`) with the deployment’s expiry support, with levels `0 … srvRevokeK - 1` of a
+revokes leases (the KV names' lease mode `revocable`, with it `srvRevokesLeases`) with the deployment's expiry support, with levels `0 … srvRevokeK - 1` of a
 thread token (`srvRevokeLevels`), the revocation's persistent bundle (`srvRevokeCtx`: the pools its
 goroutines borrow from, the request side's views, the server context) and the caller's thread
 token, which it returns (its goroutines' reader slots come from pools backed by it). (Review round 1,

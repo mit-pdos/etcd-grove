@@ -71,7 +71,7 @@ theorem EtcdServer.Start.wp_proofLink {lent : Option (SrvLent GF)} {IL : SrvLent
     (hLPL : EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG)) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) lent IL links prs qo := by
   intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
-  wp_start as ⟨%hC, Hb, Htok, Hlg, Hlgm, Hsv, #Hoff, Hlgd, Hrc⟩
+  wp_start as ⟨%hC, #HexReady, Hb, Htok, Hlg, Hlgm, Hsv, #Hoff, Hlgd, Hrc⟩
   -- (rdslot) `monitorDowngrade`'s `lgMu` slot; `adjustTicks`'s transport slot and switch
   iunfold srvMonitorRes at Hlgd
   icases Hlgd with ⟨Hlgd, HtrA, #Hie⟩

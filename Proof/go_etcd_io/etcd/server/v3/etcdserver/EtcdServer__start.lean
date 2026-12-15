@@ -161,7 +161,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     EtcdServer.start.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MSt Chan be TMht := by
   intro K s γ ci TM γa E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N
   let C : AuthC := .on γa
-  wp_start as ⟨%hC, Hb⟩
+  wp_start as ⟨%hC, #HexReady, Hb⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
   have hm : E.authMode = C.mode := hm
   have hon : E.authOn = true := by rw [apply.AEnv.authOn_eq, hm]; rfl
@@ -819,6 +819,9 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
       as Htok
     · simp only [srvStopReqK_wait, srvStopImgL_wait]
       iframe Htok
+      ihave #HexRun : srvExpiryReady s E { ρ with wait := γw } $$ []
+      · iExactEq HexReady; rfl
+      iframe HexRun
       iunfold isServerRunCL
       iframe
       iframe Hrf Hrvk Hsa Hsrv Hrn Hmid HmetaSnapT Hmirs

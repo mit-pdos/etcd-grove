@@ -1,7 +1,7 @@
 /- The expiry worker uses the server's own simple-token store. No statement
 about a token remaining valid until the proposal is required. -/
 module
-public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__WithRootOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RootAuth
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLeases
 
 @[expose] public section
@@ -42,5 +42,24 @@ theorem srvExpirySupport_on (hWR : auth.authStore.WithRoot.specOn (GF := GF) (hG
   icases Hctx' with ⟨Hc, Hl, Hs, Ht, -⟩
   iapply HΦ $$ %out [HRD Hc Hl Hs Ht]
   iframe
+
+theorem srvExpiryReady_of_root (hWR : auth.authStore.WithRoot.specOn (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γa : auth.AuthNames)
+    (ha : E.authMode = .on γa) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+      srvRootAuth s γa ∗
+      (□ (⌜ρ.kv.au = true⌝ -∗ ⌜ρ.kv.lm = .revocable⌝ -∗ ∀ id, depositAU ρ.kv id)) ⊢
+    srvExpiryReady s E ρ := by
+  iintro ⟨#Hpkg, #Hroot, #Hau⟩
+  iunfold srvExpiryReady
+  iintro !> %hm #Hauth
+  cases hon : ρ.kv.au with
+  | false => iunfold srvExpirySupport; ileft; ipureintro; exact hon
+  | true =>
+    ihave #Hex := srvExpirySupport_on hWR s E ρ γa ha $$ []
+    · iunfold srvRootAuth at Hroot
+      iframe Hpkg Hauth Hroot
+      iintro !>; iapply Hau $$ %rfl %hm
+    iexact Hex
 
 end Perennial.EtcdGrove

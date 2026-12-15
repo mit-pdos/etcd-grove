@@ -1146,7 +1146,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     (hRevL : runRevokeLaw (hG := hG) HkSp TMt := by exact runRevokeLaw_default) :
     EtcdServer.run.spec (GF := GF) (hG := hG) lent IL links prs qo CIPc HkSp TMt tag0 MirS Chan be TMht := by
   intro K s γ ci TM C E ρ γr k0 Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ dd c
-  wp_start as ⟨%hP, Hpre, Htok⟩
+  wp_start as ⟨%hP, #HexReady, Hpre, Htok⟩
   imod machineClockLb_min with #Hmclk
   obtain ⟨hM, hRB⟩ := hP
   iunfold isServerRunCL at Hpre
@@ -1791,8 +1791,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
     -- (auth-lease S3c; no-mode N3 m5a: keyed on the deployment's auth setting `ρ.kv.au`, the fields' grant
     -- guard `lessorOk E.lg ρ.kv.au`) the deployment never enables auth, from the payload's `¬ leasesNoExpiry`
     -- and the slice's guard
-    ihave %Hg := srvGrantGuard_expired_off E.lg ρ.kv.au ls $$ []
-    · iframe Hls; ipureintro; exact Hnx
+    ihave %Hg := srvGrantGuard_expired E.lg ρ.kv.au ls $$ Hls
     ihave %Hlgt := isServerC_lm C s γ ci TM E ρ γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls) (CIPc γr.raft.raft.cl) HkSp
       (TMt γr.raft.raft.cl tag0) _ $$ Hsrv
     obtain ⟨mo, Hmo⟩ := Hslg
@@ -1819,7 +1818,11 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
       · iframe #; iframe Htok
         isplitr
         · ipureintro; exact ⟨hlm, hlev⟩
-        iintro !>; iunfold srvExpirySupport; ileft; ipureintro; exact Hg.2
+        iintro !>
+        iunfold srvExpiryReady at HexReady
+        iapply HexReady $$ %hlm []
+        ihave ⟨#HreqEx, #HrdEx⟩ := srvRevokeCtx_viewsM s E ρ γr γg $$ Hrvk
+        iapply srvAuthAt_of_viewsM ρ.kv.au s E ρ γr $$ [$HreqEx $HrdEx]
       (try wp_auto)
       wp_for_post
       iframe
