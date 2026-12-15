@@ -14,7 +14,15 @@ axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 583854653928174310
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 14912861243348576816
 axiom Perennial.runtime.GOARCH_amd64 4149781558886266343
 axiom Perennial.runtime.GOOS_linux 3035051330998873930
-axiom Perennial.runtime.initFuncsOk 1977400571805749543
+axiom Perennial.runtime.init_0_implOk 12988533992991919253
+axiom Perennial.runtime.init_1_implOk 2199744767097696870
+axiom Perennial.runtime.init_2_implOk 11007551638308378591
+axiom Perennial.runtime.init_3_implOk 2572242091369612865
+axiom Perennial.runtime.init_4_implOk 5499501069409963400
+axiom Perennial.runtime.init_5_implOk 5373674988745054825
+axiom Perennial.runtime.init_6_implOk 706120392563945126
+axiom Perennial.runtime.init_7_implOk 16742976902888979974
+axiom Perennial.runtime.init_8_implOk 6263247269750456361
 axiom backend.newBoltLoggerZap.wp_proof 13117440054845116641
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom lease.leasesNoExpiryUntil.wp_proof 619432349139588784
@@ -35,6 +43,8 @@ axiom strings.ToLower.wp_proof 16457426576493060671
 axiom zap.Stack.wp_proof 17341584060487746617
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.net.http.init.«0».impl
+opaque Perennial.net.http.init.«1».impl
 opaque lease.leasesNoExpiry
 opaque mvcc.kvEncode
 opaque mvcc.viewFk

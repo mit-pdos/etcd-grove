@@ -11,7 +11,7 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/Results\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
 axiom WithRequireLeader.wp_proof 2731446324167266627
-axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
+axiom grpc.ClientConn.Invoke.wp_proof 11313218164365564223
 axiom grpc.WithKeepaliveParams.wp_proof 13473557127604946288
 axiom pbAuthenticateRequestT_reg 738730324971720547
 axiom pbAuthenticateResponseT_reg 4336181283199979652
@@ -29,6 +29,8 @@ axiom strings.ToLower.wp_proof 16457426576493060671
 axiom withVersion.wp_proof 2222335334449578799
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.net.http.init.«0».impl
+opaque Perennial.net.http.init.«1».impl
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

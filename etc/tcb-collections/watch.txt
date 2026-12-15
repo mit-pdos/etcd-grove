@@ -32,7 +32,7 @@ roots \bv3rpc\.(new_stream_interceptor|etcd_watch_served_etcd_chain)$
 roots \bclient\.(client_watcher_rangeWatcher|client_newWatcher_rangeWatcher|client_watcher_etcdWatcher|client_watcher_progressNotifier)$
 axiom context.WithCancelValCtx.wp_proof 5487953390384989526
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
-axiom grpc.ClientConn.NewStream.wp_proof 1958976752750640885
+axiom grpc.ClientConn.NewStream.wp_proof 10389337116753465891
 axiom promSrvMetrics 10664051920430689768
 axiom prometheus.CounterVec.WithLabelValues.wp_proof 6477393383372360701
 axiom proto.EqualStatus.wp_proof 7395344603139587556
@@ -50,6 +50,8 @@ axiom v3rpc.pbWatchResponseT_reg 16868547714882690416
 axiom zap.Stack.wp_proof 17341584060487746617
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.net.http.init.«0».impl
+opaque Perennial.net.http.init.«1».impl
 opaque grpcCliPI
 opaque grpcSrvPI
 opaque lease.leasesNoExpiry
