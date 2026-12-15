@@ -110,7 +110,8 @@ theorem incomingApplyKV (Hp : mvcc.api.persistent.law (GF := GF))
     (hEw : E.win = none ∧ E.stq = (1 : Qp).half.half.half)
     (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true)
     (hopts : opts.AuthStore' = auth.authIface ast ∧ opts.Lessor' = lease.lessorIface lp)
-    (Pr : GMap GoString backend.BktData → IProp GF) (TM : TMFam GF) :
+    (Pr : GMap GoString backend.BktData → IProp GF) (TM : TMFam GF)
+    (hpr : Pr ≠ fun _ => iprop(True)) :
     let α := snapγ γ π d.γB
     let T := TM α.ph d.γB P iprop(True) (fun _ => iprop(True))
     let E' := snapE E α T ci d g d.γB al ast lp cl d.be
@@ -131,7 +132,7 @@ theorem incomingApplyKV (Hp : mvcc.api.persistent.law (GF := GF))
       mvccBackend E.γ TimerSlot.callerShare (etcdStorage d) (batchLockInv α T) ∗
       token γL ∗ backend.plHookRO d.γB g ∗
       lease.leaseOwn (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) ∗
-      lease.lessorRdOf (mvccLeases E.γ) ∗ lease.leaseHandles (mvccLeases E.γ) L ∗ apply.ltHalf E L ∗ apply.domainGate E' ∗
+      lease.lessorRdOf (mvccLeases E.γ) ∗ lease.leaseHandles (mvccLeases E.γ) L ∗ apply.ltHalf E L ∗ apply.domainGate E ∗
       (∃ rd : GoFunc, lease.rdOwn (mvccLeases E.γ) rd ∗ mvccDeleter rd E.γ) ∗ E.RD ∗
       srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
@@ -152,6 +153,16 @@ theorem incomingApplyKV (Hp : mvcc.api.persistent.law (GF := GF))
     $$ [Hmv Hbe Hg Hpool Hrt Hlv Hread Hub Hreturn Htimer] with ⟨Hmv,-,HB⟩
   · simp only [E',snapE_γ,snapE_γbe,snapE_γlv]
     iframe Hmv Hbe Hg Hro Hpool Hrt Hlv Hread Hub Hreturn Htimer
+  ihave Hdom : apply.domainGate E' $$ [Hdom]
+  · iunfold apply.domainGate at Hdom
+    iunfold apply.domainGate
+    iintro %h
+    have hr : apply.rawDomain E := by
+      rcases h with h|h
+      · exact Or.inl h
+      exact absurd (congrFun h d) hpr
+    ihave Hd := Hdom $$ %hr
+    iExactEq Hd; rfl
   iapply snap_applyKV_at (γL := γL) (γA := α) (lw := ρ.lw) B C s γ ci E ρ γr π P d g up opts
     w RD al ast lp cl x A L (kvAuth γr.kv A) hxl hnl hEw Pr TM true
   iframe Hup Hown Hua Hst Hwt HmO Htok HB Hhk Hlo Hlr Hrv Hlt Hdom Hrd HRD Hrev Hauth Hw Hwok HRD0

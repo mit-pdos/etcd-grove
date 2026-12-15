@@ -114,7 +114,7 @@ theorem applyAll_snapSelected (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v
     raftpb.SnapshotMetadata.wp_GetTerm storage.wp_OpenSnapshotBackendInGH hOn consistentIndex.wp_UnsafeSave
     backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name
     schema.bucket.wp_IsSafeRangeBucket mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_shapes_law
-    mvcc.api.mvccApi_mvccW_alloc_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds lease.lessor.wp_Recover
+    mvcc.api.mvccApi_mvccW_alloc_law_holds mvcc.api.mvccApi_mvccBackend_join_law_holds (fun D => lease.lessor.Recover.wp_proofDomain D lease.lessor.wp_initAndRecover)
     backend.backend.wp_SetTxPostLockInsideApplyHook consistentIndex.wp_ConsistentIndex schema.wp_NewAlarmBackend
     schema.wp_NewAuthBackend schema.wp_NewMembershipBackend backend.backend.wp_Close membership.RaftCluster.wp_Recover
     rafthttp.Transport.wp_RemoveAllPeers rafthttp.Transport.wp_AddPeer EtcdServer.wp_MemberID
