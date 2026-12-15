@@ -3899,7 +3899,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn [ExtSemantics clockExt] [ClockSem
           obtain ⟨am, ham⟩ := Option.isSome_iff_exists.mp (apply.dispatchKind_authenticate rq hka)
           -- the right to the token `<prefix>.<ci>` at the consistent index the backend reads
           icases HtokA with ⟨-, Hmint⟩
-          ihave Hm := Hmint $$ %γa %am.simpleToken []
+          ihave Hm := Hmint $$ %γa %am.simpleToken %am.name []
           · ipureintro; exact hM
           imod Hm with ⟨Htok, Hfr⟩
           ihave #HSpA : apply.ciSplitAt E iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -5360,7 +5360,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOnG [ExtSemantics clockExt] [ClockSe
           obtain ⟨am, ham⟩ := Option.isSome_iff_exists.mp (apply.dispatchKind_authenticate rq hka)
           -- the right to the token `<prefix>.<ci>` at the consistent index the backend reads
           icases HtokA with ⟨-, Hmint⟩
-          ihave Hm := Hmint $$ %γa %am.simpleToken []
+          ihave Hm := Hmint $$ %γa %am.simpleToken %am.name []
           · ipureintro; exact hM
           imod Hm with ⟨Htok, Hfr⟩
           ihave #HSpA : apply.ciSplitAt E iprop(applyThreadOpt γ qo st ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗

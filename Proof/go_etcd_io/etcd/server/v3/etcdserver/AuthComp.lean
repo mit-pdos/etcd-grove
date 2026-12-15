@@ -130,7 +130,7 @@ authority below an index at most `k`. -/
 @[no_expose] def acTok (C : AuthC) (k : w64) : IProp GF :=
   match C with
   | .off => iprop(True)
-  | .on γa => iprop(∃ n : Int, auth.freshBelow γa.fresh n ∗ ⌜n ≤ uint.Z k⌝)
+  | .on γa => iprop(∃ n : Int, auth.freshBelow γa.tok n ∗ ⌜n ≤ uint.Z k⌝)
 
 /-- **A published index recording the auth state `st`** (persistent). -/
 @[no_expose] def acPub (C : AuthC) (st : auth.AuthState) : IProp GF :=
@@ -306,12 +306,12 @@ theorem acTok_mono (C : AuthC) (k k' : w64) (h : uint.Z k ≤ uint.Z k') :
 /-- **Mint an `Authenticate` token's right** at the consistent index `x` it reads, the rights
 moving to `k > x`. -/
 theorem acTok_mint (C : AuthC) (γa : auth.AuthNames) (hM : C = .on γa) (x k : w64)
-    (h : uint.Z x < uint.Z k) (pre : GoString) :
-    acTok (GF := GF) C x ⊢ |==> (acTok C k ∗ auth.tokFresh γa (auth.simpleTok pre x)) := by
+    (h : uint.Z x < uint.Z k) (pre user : GoString) :
+    acTok (GF := GF) C x ⊢ |==> (acTok C k ∗ auth.tokFresh γa (auth.simpleTok pre x) user) := by
   subst hM
   dsimp only [acTok, AuthC.mode, AuthC.isOn]
   iintro ⟨%n, Hf, %hn⟩
-  imod auth.freshBelow_mint (GF := GF) γa.fresh n x pre hn $$ Hf with ⟨Hf, Ht⟩
+  imod auth.freshBelow_mint (GF := GF) γa.tok n x pre user hn $$ Hf with ⟨Hf, Ht⟩
   imodintro
   isplitl [Hf]
   · iexists (uint.Z x + 1)

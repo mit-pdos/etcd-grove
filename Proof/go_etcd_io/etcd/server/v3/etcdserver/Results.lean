@@ -1748,7 +1748,7 @@ theorem token_simple_new (lg : Loc) (iw : GoFunc) (ttl : time.Duration) (hpos : 
       (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.newTokenProviderSimple)) (Val #lg)) (Val #iw))
         (Val #ttl))
     {{ (p : Loc), RET #p; ∃ γt γf : GName, auth.simpleOk p γt γf ∗ auth.simpleWaitOk p γy ∗
-        auth.simpleAdmin p ∗ ghostMapAuth γf 1 (∅ : GMap GoString Unit) }} :=
+        auth.simpleAdmin p ∗ ghostMapAuth γt 1 (∅ : GMap GoString GoString) }} :=
   auth.tokenSimple_new zap.NewNop.wp_proof lg iw ttl hpos γy
 
 /-- **The simple token provider meets the token contract** (`auth.tokenProviderOkA`, whose `info`

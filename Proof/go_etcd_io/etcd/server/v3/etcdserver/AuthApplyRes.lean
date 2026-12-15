@@ -86,14 +86,14 @@ in the other modes. Carried beside the apply thread's state at `k = ciEff γ st.
 grows. -/
 def srvTokRights (E : apply.AEnv GF) (k : w64) : IProp GF :=
   match E.authMode with
-  | .on γa => iprop(∃ n : Int, auth.freshBelow γa.fresh n ∗ ⌜n ≤ uint.Z k⌝)
+  | .on γa => iprop(∃ n : Int, auth.freshBelow γa.tok n ∗ ⌜n ≤ uint.Z k⌝)
   | _ => iprop(True)
 
 /-- **The rights' empty authority** in the mode `M` (A1): with auth on, `NewTokenProvider`'s, which
 the store's construction hands to the server's (`authApplyResPre`); `True` in the other modes. -/
 def authFreshInit (M : auth.AuthMode) : IProp GF :=
   match M with
-  | .on γa => iprop(ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit))
+  | .on γa => iprop(ghostMapAuth γa.tok 1 (∅ : GMap GoString GoString))
   | _ => iprop(True)
 
 end defs
@@ -151,17 +151,17 @@ entry that issues nothing) or, with auth on, after the right to the token `<pre>
 resource (`∧`). -/
 theorem srvTokRights_next (E : apply.AEnv GF) (x k : w64) (h : uint.Z x < uint.Z k) :
     srvTokRights (GF := GF) E x ⊢ srvTokRights E k ∧
-      ∀ (γa : auth.AuthNames) (pre : GoString), ⌜E.authMode = .on γa⌝ -∗
-        |==> (srvTokRights E k ∗ auth.tokFresh γa (auth.simpleTok pre x)) := by
+      ∀ (γa : auth.AuthNames) (pre user : GoString), ⌜E.authMode = .on γa⌝ -∗
+        |==> (srvTokRights E k ∗ auth.tokFresh γa (auth.simpleTok pre x) user) := by
   iintro H
   isplit
   · iapply srvTokRights_mono E x k (Int.le_of_lt h) $$ H
-  iintro %γa %pre %hM
+  iintro %γa %pre %user %hM
   unfold srvTokRights
   rw [hM]
   simp only
   icases H with ⟨%n, Hf, %hn⟩
-  imod auth.freshBelow_mint γa.fresh n x pre hn $$ Hf with ⟨Hf, Ht⟩
+  imod auth.freshBelow_mint γa.tok n x pre user hn $$ Hf with ⟨Hf, Ht⟩
   imodintro
   isplitl [Hf]
   · iexists (uint.Z x + 1)

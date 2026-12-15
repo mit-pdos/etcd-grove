@@ -41,7 +41,7 @@ def authNamesFreshG (γa : auth.AuthNames) : IProp GF :=
   iprop(monoListAuthOwn γa.hist 1 [auth.bootState] ∗
     ghostVar γa.cur 1 auth.bootState ∗
     auth.tokAuth γa.tok γa.fresh ∅ ∗
-    ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit) ∗
+    ghostMapAuth γa.tok 1 (∅ : GMap GoString GoString) ∗
     auth.authPubAuth γa 0 ∗
     ghostVar γa.fen 1 false ∗
     ghostVar γa.fca 1 ((null : Loc), 0) ∗
@@ -54,8 +54,8 @@ def authNamesFreshG (γa : auth.AuthNames) : IProp GF :=
 /-- **L1: the start allocates a member's auth names** with their fresh authorities. -/
 theorem authNamesFreshG_alloc : ⊢ |==> ∃ γa : auth.AuthNames, authNamesFreshG (GF := GF) γa := by
   iintro
-  imod (ghost_map_alloc_empty (GF := GF) (K := GoString) (V := Unit)) with ⟨%γf, Hf⟩
-  imod (auth.tokAlloc (GF := GF) γf) with ⟨%γt, Ht⟩
+  imod (ghost_map_alloc_empty (GF := GF) (K := GoString) (V := GoString)) with ⟨%γt, Hf⟩
+  imod (auth.tokAlloc (GF := GF) γt) with ⟨%γf, Ht⟩
   imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%γy, Hy, -⟩
   imod (auth.authHist_alloc (GF := GF) γt γf γy [auth.bootState] auth.bootState
       [auth.bootState, auth.bump auth.bootState]
