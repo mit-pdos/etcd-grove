@@ -35,8 +35,8 @@ axiom grpc_prometheus.NewServerMetrics.wp_proof 17260699855752669009
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof 13345611544121778295
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof 10451632703666392846
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof 10896089230871019135
-axiom lease.leasesNoExpiryUntil.wp_proof 619432349139588784
-axiom leasehttp.RenewHTTP.wp_proof 4178484007271086549
+axiom lease.leasesNoExpiryUntil.wp_proof 13030536294664016386
+axiom leasehttp.RenewHTTP.wp_proof 11826854672771251186
 axiom otelgrpc.NewServerHandler.wp_proof 7171768554229645256
 axiom pbAuthEnableRequestT_reg 17069413549252020874
 axiom pbAuthEnableResponseT_reg 490523037031972631
@@ -57,10 +57,10 @@ axiom proto.Marshal.wp_proof 456025481542121744
 axiom proto.MarshalIRR.wp_proof 10276295464073147502
 axiom proto.Size.wp_proof 14803234291184421461
 axiom proto.Unmarshal.wp_proof 13348587000803964113
-axiom rand.Int63n.wp_proof 6826114086289734999
+axiom rand.Int63n.wp_proof 11893565243430953844
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 17056930465358272381
+axiom storage.NewBackendQuota.wp_proof 10481622723459742558
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 10435875112353122571
 axiom types.NewURLs.wp_proof 12086854144772096467

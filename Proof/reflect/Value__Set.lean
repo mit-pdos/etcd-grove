@@ -23,7 +23,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [reflect.Assumptions]
 
-axiom reflect.Value.Set.wp_proof : reflect.Value.Set.spec (GF := GF) (hG := hG)
+axiom reflect.Value.Set.wp_proof [_root_.Perennial.reflect.Assumptions] : reflect.Value.Set.spec (GF := GF) (hG := hG)
 
 end proof
 

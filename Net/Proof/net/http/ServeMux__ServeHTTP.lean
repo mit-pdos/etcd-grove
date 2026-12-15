@@ -25,7 +25,7 @@ variable [package_sem' : net.http.Assumptions]
 
 /-- **Trust-boundary axiom, interim**: `(*ServeMux).ServeHTTP` meets its spec. Interim, retired by
 phase 7's S5 (the mux's dispatch proved, `MuxDefs` refined). -/
-axiom ServeMux.ServeHTTP.wp_proof : ServeMux.ServeHTTP.spec (GF := GF) (hG := hG)
+axiom ServeMux.ServeHTTP.wp_proof [_root_.Perennial.net.http.Assumptions] : ServeMux.ServeHTTP.spec (GF := GF) (hG := hG)
 
 end proof
 

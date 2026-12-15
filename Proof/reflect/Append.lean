@@ -24,7 +24,7 @@ variable [sem : go.Semantics]
 variable [reflect.Assumptions]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 
-axiom reflect.Append.wp_proof : reflect.Append.spec (GF := GF) (hG := hG)
+axiom reflect.Append.wp_proof [_root_.Perennial.reflect.Assumptions] : reflect.Append.spec (GF := GF) (hG := hG)
 
 end proof
 

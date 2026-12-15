@@ -29,7 +29,7 @@ transition, each change and the context into a `strings.Builder`, and `b.String(
 translated, but `fmt.Fprintf` (to an `io.Writer` interface) and `strings.Builder` have no specs in
 Perennial or here, so its triple is assumed: it returns some string and gives the conf change's
 ownership back, reading nothing else and writing nothing. -/
-axiom DescribeConfChange.wp_proof : DescribeConfChange.spec (GF := GF) (hG := hG)
+axiom DescribeConfChange.wp_proof [_root_.Perennial.go_etcd_io.raft.v3.Assumptions] : DescribeConfChange.spec (GF := GF) (hG := hG)
 
 end proof
 

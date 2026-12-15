@@ -13,7 +13,7 @@
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/k8s/authz/(Results|TopLevelRobustness)\.lean$
 axiom Perennial.net.http.init_0_implOk 12392540923735204091
 axiom Perennial.net.http.init_1_implOk 2861122438053701294
-axiom rand.Int63n.wp_proof 6826114086289734999
+axiom rand.Int63n.wp_proof 11893565243430953844
 axiom validation.IsDNS1123Subdomain.wp_proof 10592837036122148379
 axiom validation.IsDomainPrefixedKey.wp_proof 11689281504765427018
 opaque Perennial.net.http.init.«0».impl

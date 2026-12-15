@@ -158,14 +158,14 @@ canonical `Net.addrOk`. -/
 axiom ClientGet_ok (H : HttpNet GF) : ClientGet_spec H
 
 /-- (stage 5e-3) `url.URL.String` of a plain URL (`URLString_spec`). -/
-axiom URLString_ok : URLString_spec (GF := GF)
+axiom URLString_ok [_root_.Perennial.net.url.Assumptions] : URLString_spec (GF := GF)
 
 /-- (rafthttp stage 6e) a request's `URL` field, read-only (`reqURL_spec`). -/
 axiom reqURL_ok : reqURL_spec (GF := GF)
 
 /-- (rafthttp stage 6e) `url.URL.String` of any URL (`URLStringAny_spec`; restated 2026-10-27, D22
 J-T: a URL of only `http` and a plain host renders as `http://` and the host). -/
-axiom URLStringAny_ok : URLStringAny_spec (GF := GF)
+axiom URLStringAny_ok [_root_.Perennial.net.url.Assumptions] : URLStringAny_spec (GF := GF)
 
 /-- (2026-10-23, stage 5f: the stream writer's) `ResponseWriter.Write` (`respWrite_spec`): writes a
 prefix of its bytes, all unless it fails (`io.Writer`'s contract). -/

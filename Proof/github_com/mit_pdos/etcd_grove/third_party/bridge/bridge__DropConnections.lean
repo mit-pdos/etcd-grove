@@ -22,7 +22,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.third_party.bridge.Assump
 /-- **Trust boundary** (D26: the bridge is part of the network, its code not verified).
 `DropConnections` closes every connection and waits for their goroutines; the bridge keeps
 accepting. -/
-axiom bridge.DropConnections.wp_proof : bridge.DropConnections.spec (GF := GF) (hG := hG)
+axiom bridge.DropConnections.wp_proof [_root_.Perennial.github_com.mit_pdos.etcd_grove.third_party.bridge.Assumptions] : bridge.DropConnections.spec (GF := GF) (hG := hG)
 
 end proof
 

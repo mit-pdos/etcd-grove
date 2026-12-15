@@ -23,7 +23,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : github_com.rs.zerolog.Assumptions]
 
 /-- **Trust-boundary axiom** (the file header). -/
-axiom github_com.rs.zerolog.Event.Bool.wp_proof :
+axiom github_com.rs.zerolog.Event.Bool.wp_proof [_root_.Perennial.github_com.rs.zerolog.Assumptions] :
   ∀ (e : Loc) (k : GoString) (x : Bool),
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.rs.zerolog ∗ github_com.rs.zerolog.eventTok e }}
       (App (App (Val (e @!! go.GoType.PointerType github_com.rs.zerolog.Event.ty @!! go!"Bool")) (Val #k)) (Val #x))

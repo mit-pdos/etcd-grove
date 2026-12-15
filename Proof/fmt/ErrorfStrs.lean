@@ -36,7 +36,7 @@ otherwise is printed as an integer. Basic values call nothing. `Errorf` (`src/fm
 then returns `errors.New(s)` (no `%w` with an argument), a `*wrapError` (one) or a `*wrapErrors`
 (several): each has `Error() string` returning `s` and no `Format` (`errOk`). The argument slice is
 only read. -/
-axiom fmt.ErrorfStrs.wp_proof :
+axiom fmt.ErrorfStrs.wp_proof [_root_.Perennial.fmt.Assumptions] :
     fmt.ErrorfStrs.spec (GF := GF) (hG := hG)
 
 end proof

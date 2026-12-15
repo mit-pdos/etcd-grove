@@ -536,7 +536,7 @@ variable [package_sem' : net.http.Assumptions]
 /-- **Trust-boundary axiom, interim**: `http.ReadResponse` meets `ReadResponse.spec_resp` (a stream of
 responses; httpdriver). Interim, retired by phase 7's S5 (the client half: the model's head parser on
 general heads, `readTransfer`, the body reader). -/
-axiom ReadResponse.wp_proof_resp : ReadResponse.spec_resp (GF := GF) (hG := hG)
+axiom ReadResponse.wp_proof_resp [_root_.Perennial.errors.Assumptions] [_root_.Perennial.net.http.Assumptions] : ReadResponse.spec_resp (GF := GF) (hG := hG)
 
 end resp
 

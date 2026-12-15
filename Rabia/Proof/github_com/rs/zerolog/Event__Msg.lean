@@ -23,7 +23,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : github_com.rs.zerolog.Assumptions]
 
 /-- **Trust-boundary axiom** (the file header). -/
-axiom github_com.rs.zerolog.Event.Msg.wp_proof :
+axiom github_com.rs.zerolog.Event.Msg.wp_proof [_root_.Perennial.github_com.rs.zerolog.Assumptions] :
   github_com.rs.zerolog.Event.Msg.spec (GF := GF) github_com.rs.zerolog.eventTok
 
 end ax
