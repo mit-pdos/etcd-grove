@@ -1,0 +1,32 @@
+/- Instantiate the same deployment and client proof with the lease handlers
+that connect recovered member generations. -/
+module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.FreshLawGuardedLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseServeOffLinked
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+set_option maxHeartbeats 12000000
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+set_option maxRecDepth 100000
+
+noncomputable section
+
+namespace Perennial.EtcdGrove.etcd_dist.Skel
+open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Robustness Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
+open github_com.mit_pdos.etcd_grove.examples.etcd.dist
+open Perennial.EtcdGrove.Robust (MemberDur WalAbs DiskImage)
+open Perennial.EtcdGrove.Skel.Model (MOk WOk recover)
+variable [ExtSemantics clockExt] [ClockSemOk]
+attribute [local instance] etcdNetExts etcdNetExtsStallC etcdNetExtsInterpC etcdNetExtsC_hasIdIssue
+  etcdNetExtsC_hasReflect etcdNetExtsC_hasClock etcdNetExtsC_hasFs etcdNetExtsC_hasNet etcdFsSemStall
+  etcdFsSemOk
+
+theorem etcdBootCOff_mono : EtcdBootCAt (fun d => d.cfg.auth = false ∧ lmOf d = .mono) := by
+  apply etcdBootCMode_of_serve false .mono (by decide)
+  intro _ _ _ _ _ _ _ _ _ G π L
+  exact Serve_dist.specAtOffMono_holds (hG := ⟨G, atCtx L⟩)
+
+end Perennial.EtcdGrove.etcd_dist.Skel
