@@ -540,11 +540,8 @@ theorem client_lease_grant_on [HasExt reflectExt] (l conn : Loc) (addr : GoStrin
     iintro %h; cases h
   iexists Q
   isplitr
-  · simp only [leaseGrantPermitM]
-    iintro %id
-    ihave Hau1 := Hau $$ %id
-    ihave H := clientOpAuOn_attempt T E ρ conn om md _ (Q id) $$ Hmd Hau1
-    iapply kvOpAuOn_leaseGrant $$ H
+  · iapply leaseGrantPermitM_true_intro
+    iapply clientOpAuOn_leaseGrant_on T E ρ conn om md ttl Q $$ Hmd Hau
   iintro %m %Hid #Hre Hlive Hres #Hck
   isplitr
   · ipureintro; exact Hid
@@ -610,9 +607,8 @@ theorem client_lease_revoke_on [HasExt reflectExt] (l conn : Loc) (addr : GoStri
     iintro %h; cases h
   iexists Q
   isplitr
-  · simp only [leaseRevokePermitM]
-    ihave H := clientOpAuOn_attempt T E ρ conn om md _ Q $$ Hmd Hau
-    iapply kvOpAuOn_leaseRevoke $$ H
+  · iapply leaseRevokePermitM_true_intro
+    iapply clientOpAuOn_leaseRevoke_on T E ρ conn om md id Q $$ Hmd Hau
   iintro %m #Hre Hres #Hck
   isplitr
   · iexact Hre
