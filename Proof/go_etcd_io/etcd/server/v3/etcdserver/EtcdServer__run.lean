@@ -1170,6 +1170,8 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
   iunfold srvFieldsAtM at Hfv'
   icases Hfv' with ⟨#Hlgf, #Hslgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hlv, #Hlok, #Hfc, #Has,
     #Hcl, #Hrc, #Hq, #Hlgmu, #Hmid, #Hlead, #Het, #Htm, #Hnot, #Halm, -, #Hlci⟩
+  ihave #HleadRead := leadCell_read s _ _ $$ Hlead
+  icombine Hmid HmidN0 gives %HmidEq
   ihave #Hrf' := Hrf
   iunfold srvRunFieldsAt at Hrf'
   icases Hrf' with ⟨#Hecf, ⟨%γe, #Hecb⟩, #Hscf, #Hscb, #Hdcf, #Hcff, #Hcfs, #Hcpf, #Hcpok, #Hstf,
@@ -1251,25 +1253,30 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
   ipersist updateLead
   ipersist updateLeadership
   ipersist updateCommittedIndex
-  ihave #Hrh : iprop(isReadyHandler «$r0_ptr» (∃ c : w64, srvCommittedOwn γr c) γr) $$ []
+  ihave #Hrh : iprop(isReadyHandler «$r0_ptr» (∃ c : w64, srvCommittedOwn γr c) γr (some γn.id)) $$ []
   · iunfold isReadyHandler
-    iexists _, _, _, _
+    iexists _, _, _, _, γn.id
+    isplitr
+    · ipureintro; intro x hx; exact Option.some.inj hx
     iframe getLead updateLead updateLeadership updateCommittedIndex
     isplitr
     · -- `getLead`
       iintro !> %Φ' !> - HΦ'
       wp_auto
       wp_apply hGL s $$ [] as %ld -
-      · iframe Hlead
+      · iframe HleadRead
       (try wp_auto)
       iapply HΦ'
       itrivial
     isplitr
     · -- `updateLead`
-      iintro %ld !> %Φ' !> - HΦ'
+      iintro %ld !> %Φ' !> #Hseen HΦ'
       wp_auto
       wp_apply hSL s ld $$ []
-      · iframe Hlead
+      · iunfold srvLeadSet
+        iright; iexists γr.raft.raft.cl, γn.id
+        iframe Hseen
+        rw [← HmidEq]; iexact Hlead
       (try wp_auto)
       iapply HΦ'
       itrivial
@@ -1278,7 +1285,7 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
       iintro %nl !> %Φ' !> - HΦ'
       wp_auto
       wp_apply hIL s fv.memberID $$ [] as %isl -
-      · iframe Hlead Hmid
+      · iframe HleadRead Hmid
       (try wp_auto)
       ihave #Hlok' := Hlok
       ihave #Hcpok' := Hcpok

@@ -504,6 +504,7 @@ theorem isServerBuiltCL_lead (lent : Option (SrvLent GF)) (C : AuthC) (s : Loc) 
   icases Hfb' with ⟨%v, Hfb'⟩
   iunfold srvFieldsBuilt at Hfb'
   icases Hfb' with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hli, -⟩
+  ihave #Hli := leadCell_read s _ _ $$ Hli
   iframe Hli
   iunfold isServerBuiltCL
   iframe Hskeep

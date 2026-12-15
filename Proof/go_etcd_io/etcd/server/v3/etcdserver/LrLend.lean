@@ -88,7 +88,7 @@ theorem srvLrOwn_lend (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
   icases Hf with ⟨-, -, -, -, -, %Henv, -, #Hlp, #Hlok, -, -, -, -, -, -, #Hmid, #Hlead, -, -, -, -, -, #Hcl⟩
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix⟩ := Henv
   iapply srvLrOwn_lend_core s E d v.lessor v.memberID hd hfix
-  iframe Hcl Hlp Hlok Hmid Hlead
+  iframe Hcl Hlp Hlok Hmid; iapply leadCell_read s _ _ $$ Hlead
 
 /-- `srvLrOwn_lend_core` from `isServer` (the mode off). -/
 theorem srvLrOwn_lendOff (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
@@ -104,7 +104,7 @@ theorem srvLrOwn_lendOff (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI →
   icases Hf with ⟨-, -, -, -, -, %Henv, -, #Hlp, #Hlok, -, -, -, -, -, -, #Hmid, #Hlead, -, -, -, -, -, #Hcl⟩
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix⟩ := Henv
   iapply srvLrOwn_lend_core s E d v.lessor v.memberID hd hfix
-  iframe Hcl Hlp Hlok Hmid Hlead
+  iframe Hcl Hlp Hlok Hmid; iapply leadCell_read s _ _ $$ Hlead
 
 /-- **The apply thread's pool of readers, reader token, link halves and quarter of `E.γbe`, lent from its part of
 `s.be`** (`srvBeOwnLent_poolL` with `srvBeOwnLent_frag`'s quarter; the link halves, the lend flag's half and the unbumped

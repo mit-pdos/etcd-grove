@@ -2288,9 +2288,9 @@ theorem NewServer.wp_proofFreshGuarded
   · iexact Hpmint
   · iexact Hrdctx
   -- `lead`, `leadTimeMu`, `bemu`
-  imod (inv_alloc srvN ⊤ iprop(∃ v : w64, sync.atomic.ownUint64 (srvLeadAddr s) (DFrac.own 1) v))
-    $$ [lead] with #Hlead
-  · inext; iexists W64 0; iapply hU64; iexact lead
+  imod leadCell_alloc (srvLeadAddr s) γ.cl bc.nodeID' $$ [lead] with #HleadCell
+  · iapply hU64; iexact lead
+  ihave #Hlead := leadCell_read s _ _ $$ HleadCell
   ihave #Hsyncpkg : isPkgInit (PROP := IProp etcdDistGF) pkg_id.sync $$ []
   · iPkgInit
   imod sync.init_RWMutex (leadTimeP s) (E := ⊤) (srvLeadTimeMuAddr s) $$ [leadElectedTime] leadTimeMu
@@ -2985,7 +2985,7 @@ theorem NewServer.wp_proofFreshGuarded
   ·
     iexists ⟨cfg.Logger', GoInterface.nil, lease.lessorIface lp, #hook, fcn, alst, bc.cl',
       cfg.QuotaBackendBytes', «$v2_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
-    unfold srvFieldsBuilt srvLeadInv
+    unfold srvFieldsBuilt
     try simp only [SrvLent.tmhOpt]
     rw [show ρ.rd.raft.raft.cl = γ.cl by rw [HρRaft]]
     iframe HbeHk
@@ -3008,6 +3008,7 @@ theorem NewServer.wp_proofFreshGuarded
         (by rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]; exact Hγn.1))
       iframe Hrcd Hpao
     unfold srvReqBuiltM srvAtomicU64 srvPeersOk
+    iunfold srvLeadInv at Hlead
     dsimp only
     rw [Hfgi]
     iframe ClientCertAuthEnabledS MaxRequestBytesS reqIDGen Htrf Hlead Hmint HtrrE memberID cluster authStore HisReq ServerFeatureGateS TickMsS ElectionTicksS Hcid Hrc Hpup Hkvinv Hfg
@@ -3267,7 +3268,7 @@ theorem NewServer.wp_proofFreshGuarded
           · iintro !> !> %Φ' - HΦ'
             iapply (h80 s) $$ [] [HΦ']
             · iframe Hpkg
-              iunfold srvLeadInv; iexact Hlead
+              iexact Hlead
             inext; iintro %l -; iapply HΦ'; itrivial
           · iintro !> !> %Φ' - HΦ'
             iapply (h81 s) $$ [] [HΦ']

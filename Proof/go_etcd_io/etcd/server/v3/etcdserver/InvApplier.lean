@@ -32,7 +32,7 @@ public import Proof.go_etcd_io.etcd.pkg.v3.idutil.Lemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRaftpb
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Wait
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvLead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthApplyRes
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCfgView
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
@@ -417,8 +417,24 @@ theorem ciLoadSup_get (cl : Cluster) (γ : ApplyNames) (st : ApplyState) (rt : w
 
 /-- The server's atomic `s.lead` (the leader's id, which raft's goroutine stores; the apply
 thread loads it in `isLeader`). -/
-def srvLeadInv (s : Loc) : IProp GF :=
+def srvLeadWrite (s : Loc) : IProp GF :=
   iprop(inv srvN (∃ v : w64, sync.atomic.ownUint64 (srvLeadAddr s) (DFrac.own 1) v))
+
+instance (s : Loc) : Persistent (srvLeadWrite (GF := GF) s) := by
+  unfold srvLeadWrite; infer_instance
+
+/-- A reader need not know which cluster and member the cell records. -/
+def srvLeadInv (s : Loc) : IProp GF :=
+  iprop(∃ cl id, leadCell (srvLeadAddr s) cl id)
+
+theorem leadCell_read (s : Loc) (cl : Cluster) (id : w64) :
+    leadCell (GF := GF) (srvLeadAddr s) cl id ⊢ srvLeadInv s := by
+  iintro H; unfold srvLeadInv; iexists cl, id; iexact H
+
+/-- Only unrestricted writers may store arbitrary values. The Ready loop
+supplies the matching election witness when updating a guarded cell. -/
+def srvLeadSet (s : Loc) (v : w64) : IProp GF :=
+  iprop(srvLeadWrite s ∨ ∃ cl id, leadCell (srvLeadAddr s) cl id ∗ leadSeen cl id v)
 
 instance srvLeadInv_persistent (s : Loc) : Persistent (srvLeadInv (GF := GF) s) := by
   unfold srvLeadInv; infer_instance
@@ -1549,7 +1565,7 @@ def srvFieldsAt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Meta
       srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
       srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
       srvQuotaAddr s ↦□ v.quota ∗
-      srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
+      srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ leadCell (srvLeadAddr s) cl v.memberID ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
       isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E Pf ∗

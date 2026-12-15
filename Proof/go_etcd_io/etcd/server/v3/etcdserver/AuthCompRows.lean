@@ -716,6 +716,7 @@ theorem isServerBuiltC_lead (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
   icases Hfb' with ⟨%v, Hfb'⟩
   iunfold srvFieldsBuilt at Hfb'
   icases Hfb' with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hli, -⟩
+  ihave #Hli := leadCell_read s _ _ $$ Hli
   iframe Hli
   iunfold isServerBuiltC
   iframe Hskeep

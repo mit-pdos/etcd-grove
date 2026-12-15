@@ -145,6 +145,7 @@ theorem isServerBuiltCL_startFactsF (lent : Option (SrvLent GF)) (C : AuthC) (s 
     iframe % # ∗
   iunfold srvKVInvsC at Hkvi
   icases Hkvi with ⟨#Hkv, -⟩
+  ihave #Hli := leadCell_read s _ _ $$ Hli
   iframe Hmid Hrn Hli Hcv Hkv
   ipureintro; exact hm
 

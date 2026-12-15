@@ -2143,9 +2143,9 @@ theorem NewServer.wp_proofFreshCore
   · iexact Hpmint
   · iexact Hrdctx
   -- `lead`, `leadTimeMu`, `bemu`
-  imod (inv_alloc srvN ⊤ iprop(∃ v : w64, sync.atomic.ownUint64 (srvLeadAddr s) (DFrac.own 1) v))
-    $$ [lead] with #Hlead
-  · inext; iexists W64 0; iapply hU64; iexact lead
+  imod leadCell_alloc (srvLeadAddr s) γ.cl bc.nodeID' $$ [lead] with #HleadCell
+  · iapply hU64; iexact lead
+  ihave #Hlead := leadCell_read s _ _ $$ HleadCell
   ihave #Hsyncpkg : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   imod sync.init_RWMutex (leadTimeP s) (E := ⊤) (srvLeadTimeMuAddr s) $$ [leadElectedTime] leadTimeMu
@@ -2836,7 +2836,7 @@ theorem NewServer.wp_proofFreshCore
   · -- `#Hfb`
     iexists ⟨cfg.Logger', GoInterface.nil, lease.lessorIface lp, #hook, fcn, alst, bc.cl',
       cfg.QuotaBackendBytes', «$v2_ptr», bc.nodeID', cfg.ElectionTicks', cfg.TickMs'⟩
-    unfold srvFieldsBuiltNA srvLeadInv
+    unfold srvFieldsBuiltNA
     -- (D67 lead 25/26) the backend at the installed `srvPr` first, explicitly (before the rewrite of `ρ.rd.raft.raft`):
     -- the row's cluster is `ρ.rd.raft.raft.cl`, `HbeHk`'s `γ.cl` (as `HsCIρ`); `PrW`'s `boot.length` left as is
     rw [show ρ.rd.raft.raft.cl = γ.cl by rw [HρRaft]]
@@ -2863,6 +2863,7 @@ theorem NewServer.wp_proofFreshCore
         (by rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]; exact Hγn.1))
       iframe Hrcd Hpao
     unfold srvReqBuiltM srvAtomicU64 srvPeersOk
+    iunfold srvLeadInv at Hlead
     dsimp only
     rw [Hfgi]
     iframe ClientCertAuthEnabledS MaxRequestBytesS reqIDGen Htrf Hlead Hmint HtrrE memberID cluster authStore HisReq ServerFeatureGateS TickMsS ElectionTicksS Hcid Hrc Hpup Hkvinv Hfg
@@ -3367,7 +3368,7 @@ theorem NewServer.wp_proofFreshCore
       · iintro !> !> %Φ' - HΦ'
         iapply (h80 s) $$ [] [HΦ']
         · iframe Hpkg
-          iunfold srvLeadInv; iexact Hlead
+          iexact Hlead
         inext; iintro %l -; iapply HΦ'; itrivial
       · iintro !> !> %Φ' - HΦ'
         iapply (h81 s) $$ [] [HΦ']

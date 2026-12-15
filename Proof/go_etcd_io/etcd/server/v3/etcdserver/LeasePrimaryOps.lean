@@ -447,6 +447,7 @@ theorem isServer_leasePrimary (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaC
   iunfold srvFieldsAt at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, #Hlf, #Hlok, -, -, -, -, -, -, #Hmid, #Hlead, -, -, -, -, -, #Hc⟩
   iexists v.lessor, v.memberID
+  ihave #Hlead := leadCell_read s _ _ $$ Hlead
   iframe Hc Hlf Hlok Hmid Hlead
 
 /-- The configuration's tick fields, from the proposer's view (`srvReqFieldsAtM`'s tenth and eleventh
