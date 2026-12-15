@@ -118,7 +118,7 @@ def applyResStopR (K : AuthC) (C : ApplyCtx GF) (k0 : Nat) (rp : RestartPt) (A :
     srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
     srvRestRM B.E C.γr k0 rp A ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
     (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv B.E.γ ∗ ⌜kv = B.E.kv⌝) ∗
-    (∃ w : Nat, srvWTTaken C.wt.cnt w) ∗ acTok K (ciEff B.γ st.k) ∗
+    (∃ w : Nat, srvWTTaken C.wt.cnt w) ∗ acTok C.γr.raft K (ciEff B.γ st.k) ∗
     -- (restart S6, CP2 route (C), 2026-11-13) at the ghost index `g` (until then Go's `ai`)
     srvSnapOwn C.s C.ci B.E C.γr B.γ g ∗
     ⌜loopOk B.γ st ai ∧ uint.Z ai = uint.Z C.ai₀ + A.length ∧ ciJ (ciEff B.γ st.k) C.c₀ g ∧
@@ -158,7 +158,7 @@ def applyResStopRL (lent : Option (SrvLent GF)) (K : AuthC) (C : ApplyCtx GF) (k
     srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
     srvRestRM B.E C.γr k0 rp A ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
     (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv B.E.γ ∗ ⌜kv = B.E.kv⌝) ∗
-    (∃ w : Nat, srvWTTaken C.wt.cnt w) ∗ acTok K (ciEff B.γ st.k) ∗
+    (∃ w : Nat, srvWTTaken C.wt.cnt w) ∗ acTok C.γr.raft K (ciEff B.γ st.k) ∗
     srvSnapOwnL lent C.s C.ci B.E C.γr B.γ g (TMt C.γr.raft.raft.cl tag) (TMht C.γr.raft.raft.cl tag) ∗
     ⌜loopOk B.γ st ai ∧ uint.Z ai = uint.Z C.ai₀ + A.length ∧ ciJ (ciEff B.γ st.k) C.c₀ g ∧
       uint.Z g ≤ uint.Z (ciEff B.γ st.k) ∧

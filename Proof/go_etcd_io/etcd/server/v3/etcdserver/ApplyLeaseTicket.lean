@@ -31,19 +31,19 @@ structure ApplyLeaseTicket (GF : BundledGFunctors) where
 def applyRights (tk : Option (ApplyLeaseTicket GF)) (s : Loc) (γ : ApplyNames) (E : apply.AEnv GF)
     (γr : ReadNames) (idx ci : w64) : IProp GF :=
   match tk with
-  | none => srvTokRights E ci
-  | some t => iprop(srvTokRights E ci ∗ t.own s γ E γr idx)
+  | none => srvTokRights γr.raft E ci
+  | some t => iprop(srvTokRights γr.raft E ci ∗ t.own s γ E γr idx)
 
 theorem applyRights_mono (tk : Option (ApplyLeaseTicket GF)) (s : Loc) (γ : ApplyNames) (E : apply.AEnv GF)
     (γr : ReadNames) (idx idx' ci ci' : w64) (hi : uint.Z idx ≤ uint.Z idx') (hc : uint.Z ci ≤ uint.Z ci') :
     applyRights tk s γ E γr idx ci ⊢ applyRights tk s γ E γr idx' ci' := by
   cases tk with
-  | none => exact srvTokRights_mono E ci ci' hc
+  | none => exact srvTokRights_mono γr.raft E ci ci' hc
   | some t =>
     simp only [applyRights]
     iintro ⟨Hr, Ht⟩
     isplitl [Hr]
-    · iapply srvTokRights_mono E ci ci' hc $$ Hr
+    · iapply srvTokRights_mono γr.raft E ci ci' hc $$ Hr
     iapply t.mono s γ E γr idx idx' hi $$ Ht
 
 abbrev EtcdServer.apply.specTicketAt (tk : Option (ApplyLeaseTicket GF)) (P : auth.AuthMode → Prop)

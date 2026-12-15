@@ -106,8 +106,8 @@ theorem srvBuiltRCL_of_gapF (L : SrvLent GF) (i0 : Fs.Ino) (f : Bool) (γa : aut
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hkvi
   have hcEq : c₀ = ai₀ := by have := h3.1; have := h3.2.2; subst ai₀; word
   ihave Happ : applyBuiltR (.on γa) s γ ci b E γr γr.raft.raft.boot.length ai₀ c₀ x₀ [] ai₀ (W64 0) ρ.lw qo $$ [Happ Hua Hakv]
-  · have hT : ∀ k, srvTokRights E k = acTok (GF := GF) (.on γa) k :=
-      fun k => srvTokRights_eq (.on γa) E k hC
+  · have hT : ∀ k, srvTokRights γr.raft E k = acTok (GF := GF) γr.raft (.on γa) k :=
+      fun k => srvTokRights_eq γr.raft (.on γa) E k hC
     cases qo with
     | none =>
       unfold applyBuiltNAMOpt applyBuiltNAM applyBuiltNAOn applyBuiltR
