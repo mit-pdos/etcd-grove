@@ -262,6 +262,29 @@ func TestWellFormed(t *testing.T) {
 			t.Errorf("%v beside leaseRead failed: %v", g, err)
 		}
 	}
+	// A lease can expire while another member catches up. Both grant workloads
+	// also run alongside leaseRead, in either order.
+	for _, ws := range [][]Workload{
+		{{Kind: deployment.LeaseCatchup}, {Kind: deployment.LeaseExpiry}},
+		{{Kind: deployment.LeaseExpiry}, {Kind: deployment.LeaseRead}, {Kind: deployment.LeaseCatchup}},
+	} {
+		bad.Workloads, bad.Nodes = ws, testNodes(ws)
+		if err := WellFormed(bad); err != nil {
+			t.Errorf("compatible lease workloads %v failed: %v", ws, err)
+		}
+	}
+	// Only Auth and AuthLease need the token provider, and each runs alone.
+	bad.Cfg.Auth = true
+	for _, ws := range [][]Workload{
+		{{Kind: deployment.LeaseExpiry}},
+		{{Kind: deployment.AuthLease}, {Kind: deployment.LeaseExpiry}},
+	} {
+		bad.Workloads, bad.Nodes = ws, testNodes(ws)
+		if WellFormed(bad) == nil {
+			t.Errorf("workloads %v with the token provider passed", ws)
+		}
+	}
+	bad.Cfg.Auth = false
 	bad.Workloads = []Workload{{Kind: deployment.PutGet}, {Kind: deployment.LeaseRead}}
 	bad.Nodes = [][]string{{}, {}}
 	if err := WellFormed(bad); err != nil {
