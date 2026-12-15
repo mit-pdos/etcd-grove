@@ -1279,12 +1279,17 @@ other; HTTP/2 starts `go sc.runHandler(...)` for each stream (`internal/http2/se
 `listenerGroup` counts `Serve` calls, `:3210,3747`), so the forked goroutine's whole token is the
 handler's while it runs, as the model's `Fork` gives a forked thread its token (`wp_fork_tok_body`).
 Go check: `examples/axiomcx/servethread/`. -/
-def Serve_spec (H : HttpNet GF) : Prop :=
+def Serve_specOf (serve : val) (H : HttpNet GF) : Prop :=
   ∀ (l h : GoInterface) (a : GoString) (Rs : IProp GF),
     ⊢ {{ httpListenerAt (GF := GF) l a (H.proto a) ∗ handlerOk H a iprop(Rs ∗ threadTok) h ∗
           [∗list] _x ∈ List.replicate httpProcSlots (), Rs }}
-        (App (App (Val (@! _root_.Perennial.net.http.Serve)) (Val #l)) (Val #h))
+        (App (App (Val serve) (Val #l)) (Val #h))
       {{ (err : GoInterface), RET #err; True }}
+
+/-- `Serve_specOf` of `http.Serve`'s table entry. (etcd-grove#94 N2, 2026-12-15) The triple is stated once,
+in `Serve_specOf`, of any body, so that the axiom on the `opaque` body (`Serve_implOk`, `Axioms.lean`)
+states the same triple of `Serve.impl` without a second copy of the reader-slot stock. -/
+def Serve_spec (H : HttpNet GF) : Prop := Serve_specOf (@! _root_.Perennial.net.http.Serve) H
 
 /-- **An error `errors.AsType[*http.MaxBytesError]` can walk** (persistent; #85 R4, pending
 Upamanyu's approval): a tree of errors containing it, each with its typing and its `Unwrap`/`As`

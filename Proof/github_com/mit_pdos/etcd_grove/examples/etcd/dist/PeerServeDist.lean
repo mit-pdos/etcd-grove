@@ -24,6 +24,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [HasExt refl
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : _root_.Perennial.net.http.Assumptions]
 
 /-- **A member's peer handler served at its peer address, over the address's HTTP protocol** (#84 track A,
 2026-12-04; a theorem, `notes/net-http-multimachine-axioms.md` §1.7): `http.Serve_ok` at the raft network's

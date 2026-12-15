@@ -22,7 +22,7 @@
 # (`grpc.serve`, `grpcServerAt`, `grpcServes`, `grpcServes_persistent`; `etcd_kv_served`'s, in the
 # client's collection).
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.wp_proof 8301246025156556423
+axiom EtcdServer.leaseTimeToLive.wp_proof 12233184118073406802
 axiom EtcdServer.rangeStream.wp_proof 5054662250681675025
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom RangeRequest.String.wp_proof 1657697191162851352
@@ -36,7 +36,7 @@ axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof 13345611544121778
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof 10451632703666392846
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof 10896089230871019135
 axiom lease.leasesNoExpiryUntil.wp_proof 13030536294664016386
-axiom leasehttp.RenewHTTP.wp_proof 11826854672771251186
+axiom leasehttp.RenewHTTP.wp_proof 14988500795146940654
 axiom otelgrpc.NewServerHandler.wp_proof 7171768554229645256
 axiom pbAuthEnableRequestT_reg 17069413549252020874
 axiom pbAuthEnableResponseT_reg 490523037031972631
@@ -60,7 +60,7 @@ axiom proto.Unmarshal.wp_proof 13348587000803964113
 axiom rand.Int63n.wp_proof 11893565243430953844
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 10481622723459742558
+axiom storage.NewBackendQuota.wp_proof 7922546356961692232
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 10435875112353122571
 axiom types.NewURLs.wp_proof 12086854144772096467
@@ -74,6 +74,18 @@ axiom zap.Stack.wp_proof 17341584060487746617
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.net.http.Client.Do.impl
+opaque Perennial.net.http.Client.Get.impl
+opaque Perennial.net.http.Error.impl
+opaque Perennial.net.http.MaxBytesReader.impl
+opaque Perennial.net.http.NewRequest.impl
+opaque Perennial.net.http.NewServeMux.impl
+opaque Perennial.net.http.Request.Context.impl
+opaque Perennial.net.http.Request.WithContext.impl
+opaque Perennial.net.http.Serve.impl
+opaque Perennial.net.http.ServeMux.Handle.impl
+opaque Perennial.net.http.ServeMux.HandleFunc.impl
+opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
 opaque apply.backendUnderQuota

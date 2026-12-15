@@ -40,7 +40,7 @@ axiom proto.Unmarshal.wp_proof 13348587000803964113
 axiom rand.Int63n.wp_proof 11893565243430953844
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 10481622723459742558
+axiom storage.NewBackendQuota.wp_proof 7922546356961692232
 axiom streamKeyFromCtx.wp_proof 6256187275587751740
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 10435875112353122571
@@ -50,6 +50,18 @@ axiom zap.Stack.wp_proof 17341584060487746617
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.net.http.Client.Do.impl
+opaque Perennial.net.http.Client.Get.impl
+opaque Perennial.net.http.Error.impl
+opaque Perennial.net.http.MaxBytesReader.impl
+opaque Perennial.net.http.NewRequest.impl
+opaque Perennial.net.http.NewServeMux.impl
+opaque Perennial.net.http.Request.Context.impl
+opaque Perennial.net.http.Request.WithContext.impl
+opaque Perennial.net.http.Serve.impl
+opaque Perennial.net.http.ServeMux.Handle.impl
+opaque Perennial.net.http.ServeMux.HandleFunc.impl
+opaque Perennial.net.http.Transport.CloseIdleConnections.impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
 opaque apply.backendUnderQuota
