@@ -26,10 +26,10 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/robust/Results\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
-axiom EtcdServer.monitorClusterVersions.wp_proof 17687034217395338347
-axiom EtcdServer.monitorStorageVersion.wp_proof 5226093540755695825
+axiom EtcdServer.monitorClusterVersions.wp_proof 3301278755335293250
+axiom EtcdServer.monitorStorageVersion.wp_proof 7199034034277572268
 axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 13405531986802281468
-axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 7553884048655819047
+axiom Perennial.go_etcd_io.etcd.server.v3.etcdserver.init_0_implOk 13452089388331078676
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 583854653928174310
 axiom Perennial.google_golang_org.grpc.internal.binarylog.AddrToProto_initOk 11542028977239128226
 axiom Perennial.google_golang_org.grpc.internal.binarylog.DefaultSink_initOk 5170479257261396460
@@ -38,6 +38,7 @@ axiom Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp_ini
 axiom Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp_initOk 6755054124373821167
 axiom Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp_initOk 16783752804615521438
 axiom Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp_initOk 3250520963617279161
+axiom Perennial.google_golang_org.protobuf.types.known.timestamppb.init_0_implOk 11236456027345502808
 axiom Perennial.net.http.init_0_implOk 12392540923735204091
 axiom Perennial.net.http.init_1_implOk 2861122438053701294
 axiom Perennial.runtime.GOARCH_amd64 4149781558886266343
@@ -52,17 +53,17 @@ axiom Perennial.runtime.init_6_implOk 706120392563945126
 axiom Perennial.runtime.init_7_implOk 16742976902888979974
 axiom Perennial.runtime.init_8_implOk 6263247269750456361
 axiom WithRequireLeader.wp_proof 3829187328738195188
-axiom backend.newBoltLoggerZap.wp_proof 13117440054845116641
+axiom backend.newBoltLoggerZap.wp_proof 3226672844087844843
 axiom binary.WriteUint8.wp_proof 501770912656633933
 axiom context.WithValue.wp_proof 13373486472089185988
 axiom context.madeCancelCtx_of_isCancelCtx 12872362788805384868
-axiom etcd_dist.RequestProgress_dist.wp_proof 5776506119767915041
-axiom etcd_dist.Watch_dist.wp_proof 7670296180567049123
-axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 4800061805693541700
-axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 11501063364988315302
-axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 6871364908589179787
-axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 11607844237276095234
-axiom etcd_dist.authd.WatchOn_dist.wp_proof 2505873770255197076
+axiom etcd_dist.RequestProgress_dist.wp_proof 9364344924768635886
+axiom etcd_dist.Watch_dist.wp_proof 8172814896092648608
+axiom etcd_dist.authd.Lease_GrantOn_dist.wp_proof 10838917799931858747
+axiom etcd_dist.authd.Lease_LeasesOn_dist.wp_proof 16237419929864329517
+axiom etcd_dist.authd.Lease_RevokeOn_dist.wp_proof 11552246278636947588
+axiom etcd_dist.authd.Lease_TimeToLiveOn_dist.wp_proof 14388567746461500329
+axiom etcd_dist.authd.WatchOn_dist.wp_proof 2383080779769213175
 axiom fmt.ErrorfStrs.wp_proof 17331059029822018156
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
 axiom grpc.ClientConn.Invoke.wp_proof 16013802326384825416
@@ -128,23 +129,24 @@ axiom pbTxnRequestT_reg 3227040675853192779
 axiom pbTxnResponseT_reg 16890411574112037861
 axiom probing.NewHandler.wp_proof 327428440631568413
 axiom promSrvMetrics 10664051920430689768
-axiom prometheus.CounterVec.WithLabelValues.wp_proof 6477393383372360701
-axiom prometheus.GaugeVec.With.wp_proof 13265621369236586775
-axiom prometheus.GaugeVec.WithLabelValues.wp_proof 11298569610173685102
-axiom prometheus.HistogramVec.WithLabelValues.wp_proof 37426796730554770
-axiom prometheus.NewCounter.wp_proof 1029523364073239884
-axiom prometheus.NewCounterVec.wp_proof 8452742980072144275
-axiom prometheus.NewGauge.wp_proof 13353710112871038048
-axiom prometheus.NewGaugeFunc.wp_proof 10726093543439263569
-axiom prometheus.NewGaugeVec.wp_proof 543026350843666
-axiom prometheus.NewHistogram.wp_proof 6389729452996484855
-axiom prometheus.NewHistogramVec.wp_proof 5985293773140216167
+axiom prometheus.CounterVec.WithLabelValues.implOk 11707899977250134948
+axiom prometheus.GaugeVec.With.implOk 13700557607560282176
+axiom prometheus.GaugeVec.WithLabelValues.implOk 7790226485679538843
+axiom prometheus.HistogramVec.WithLabelValues.implOk 16544337400080449927
+axiom prometheus.NewCounter.implOk 11222139093841198200
+axiom prometheus.NewCounterVec.implOk 16316628758913114401
+axiom prometheus.NewGauge.implOk 17782357507799090950
+axiom prometheus.NewGaugeFunc.implOk 16662208962434545349
+axiom prometheus.NewGaugeVec.implOk 2348479560927430577
+axiom prometheus.NewHistogram.implOk 16400458473469479650
+axiom prometheus.NewHistogramVec.implOk 8481152835724472464
+axiom prometheus.histogram.Observe.implOk 15999510379505035312
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 axiom proto.Marshal.wp_proof 456025481542121744
 axiom proto.MarshalIRR.wp_proof 10276295464073147502
 axiom proto.Size.wp_proof 14803234291184421461
 axiom proto.Unmarshal.wp_proof 13348587000803964113
-axiom rafthttp.addPeerToProber.wp_proof 4504829703670258992
+axiom rafthttp.addPeerToProber.wp_proof 474824668782401721
 axiom rand.Float64.wp_proof 770583207606792883
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom semver.NewVersion.wp_proof 5021943431836690282
@@ -152,14 +154,26 @@ axiom snap.NewMessage.wp_proof 10266298239924132298
 axiom snap.Snapshotter.DBFilePath.wp_proof 1981915878629870299
 axiom snap.Snapshotter.SaveDBFrom.wp_proof 2913635402485898528
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 7922546356961692232
+axiom storage.NewBackendQuota.wp_proof 1422340926684114950
 axiom strings.SplitN.wp_proof 4703974774178232740
 axiom strings.ToLower.wp_proof 16457426576493060671
-axiom txn.WarnOfExpensiveRequest.wp_proof 12821540604885303333
-axiom txn.WarnOfFailedRequest.wp_proof 17391891314128642608
+axiom txn.WarnOfExpensiveRequest.wp_proof 7070828876125111136
+axiom txn.WarnOfFailedRequest.wp_proof 6276582228448449861
 axiom types.NewURLs.wp_proof 12086854144772096467
 axiom withVersion.wp_proof 2588678736943414531
 axiom zap.Stack.wp_proof 17341584060487746617
+opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.WithLabelValues.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.HistogramVec.WithLabelValues.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewCounter.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewCounterVec.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGauge.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeFunc.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeVec.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogram.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.NewHistogramVec.impl
+opaque Perennial.github_com.prometheus.client_golang.prometheus.histogram.Observe.impl
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
@@ -170,6 +184,7 @@ opaque Perennial.google_golang_org.grpc.internal.binarylog.headerConfigRegexp.in
 opaque Perennial.google_golang_org.grpc.internal.binarylog.headerMessageConfigRegexp.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.longMethodConfigRegexp.init
 opaque Perennial.google_golang_org.grpc.internal.binarylog.messageConfigRegexp.init
+opaque Perennial.google_golang_org.protobuf.types.known.timestamppb.init.«0».impl
 opaque Perennial.net.http.Client.Do.impl
 opaque Perennial.net.http.Client.Get.impl
 opaque Perennial.net.http.Error.impl
@@ -219,6 +234,7 @@ opaque leasePeersOk
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque noRefusalAt
+opaque prometheus.metric.histogramOk
 opaque prometheus.vecLabels
 opaque snap.dirReadOk
 opaque streamRepModelOf
