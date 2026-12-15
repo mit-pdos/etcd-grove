@@ -262,7 +262,8 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   ihave HRest := snap_srvRest (γL := γL) E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))) ci g d'.γB d' γr al ast lp
     cl _ memI A' rfl f hbkG hmem hcatch hf PrNew
     $$ [Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HEv]
-  · iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv
+  · simp only [srvRestPart, Bool.false_eq_true, ↓reduceIte]
+    iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv
   -- (the claim tie's ghost) the rows with the apply thread's half of the claim ghost (`snapE` keeps `γcl`)
   -- (claim tie step 4) the new backend's claim ghost's apply-thread half, at the claim the walk loaded
   have hA3 : claimOfP d.P D = srvClaimM γr A' := by
@@ -305,7 +306,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
     snapSt (snapγ γ π0 d'.γB) sv.Metadata'.Index', d', x', spc, L, isN, J'
   isplitr
   · ipureintro
-    refine ⟨by apply snapE_beSucc, rfl, hP', rfl, snapSt_loopOk γ π0 d'.γB _ _ hm0,
+    refine ⟨by apply snapE_beSucc, rfl, hP', ⟨false, rfl, fun _ => rfl⟩, snapSt_loopOk γ π0 d'.γB _ _ hm0,
       snapSt_ciEff γ π0 d'.γB _ _ hm0, Hx'.1, Hx'.2.2, Hx'.2.1, hcov, rfl⟩
   iunfold epConfState
   simp only [snapE_authMode]

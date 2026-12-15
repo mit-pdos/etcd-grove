@@ -173,12 +173,12 @@ theorem backendGrantOpts_of_real [ExtSemantics clockExt] [ClockSemOk] [HasExt cl
   iunfold backendGrantOpts
   iframe Hlg Hkv Haus Hrs Hle
   rw [hC, hL, htie, hPk, hPr, hro, hrw]
+  rw [← srvRestOwnAtH_false]
   isplitr
   · iapply snap_isClusterP E.authMode al ast lp cl d W P Pr E.f hf hclb $$ [$Hcl $HB $Hhk $Hvcn]
   iexists (interface.mk (go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty) #lp)
   isplitr
   · ipureintro; rfl
-  rw [← srvRestOwnAtH_false]
   iapply grantClauseClose_of_real false
     (lease.lessor.Grant.wp_proofWithPersist hNew hPrim hRefresh hForever hReg hSched)
     hPut hBT hLI hUP hUL hID hName hSafe hTTL lp E.γ E.mt d W P Pr E.f E.authMode al ast cl hlp hf

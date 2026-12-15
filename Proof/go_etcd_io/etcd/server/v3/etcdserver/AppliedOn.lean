@@ -274,7 +274,7 @@ and the lessor address belong to the same server generation. -/
 def srvLeaseSite (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(∃ (d : mvcc.KBReal) (al ast lp cl : Loc) (u : w64 → Option (List GoString)),
     ⌜E.BkTie = srvBkTie d ∧ mvcc.leaseParams d.P ∧
-      ∃ secured, E.RO = srvRestOwnAtH secured E.authMode d.γB cl (srvObjsOn al ast lp cl d.be u)⌝ ∗
+      srvRestShape E d.γB cl (srvObjsOn al ast lp cl d.be u)⌝ ∗
     srvLessorAddr s ↦□ lease.lessorIface lp ∗
     lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗ lease.lessorCfg lp ∗
     lease.lF go!"minLeaseTTL" lp ↦□ E.mt)

@@ -106,7 +106,7 @@ theorem srvSnapROM_leaseSite (lent : Option (SrvLent GF)) (s ci : Loc)
   iunfold srvLeaseSite
   iexists d, al, ast, lp, cl, (membership.memUrls (memBoot γr.raft.raft.boot))
   iframe Hlpf Hcfg Hmt Hinv
-  ipureintro; exact ⟨htie, hlp, false, hRO⟩
+  ipureintro; exact ⟨htie, hlp, hRO⟩
 
 set_option maxHeartbeats 0 in
 
