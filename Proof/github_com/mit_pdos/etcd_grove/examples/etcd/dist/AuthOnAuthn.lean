@@ -3,7 +3,7 @@
 **The auth-on view's `Auth/Authenticate` entry** (#84 part 2, AO2 group 6, `notes/p2-AO.md` §1 and "AO2 group 6"):
 the entry `etcdAuthenticateSpecV Γ mid` the table holds at `/etcdserverpb.Auth/Authenticate` (`etcdSvcOn`, since #84
 part 2 (a3), 2026-12-06, `notes/p2-authn.md` §9), the member's `client.etcdAuthenticateSpecWMd` with its binding at the
-view: a reply's token is bound by the requested log to the user named in the request (`tokLogD Γ.kv.rlog t m.1`), what
+view: a reply's token is bound by the requested log to the user named in the request (`tokCmtV Γ.cl t m.1`), what
 `New_user_dist`'s `userTokAt` reads (C1, OK 7440330124), with the store's check (`passwordOkV`); an error's description
 is `authNotEnabledDesc` only under `enabledVerdict … false`.
 
@@ -114,7 +114,7 @@ description `authNotEnabledDesc` with `enabledVerdict … false` (what `getToken
 right disjunct). -/
 theorem etcdAuthenticateSpecV_D (Γ : DistView) (mid : w64) (md : GrpcMd) (u pw : GoString) :
     ⊢ etcdAuthenticateSpecV (GF := GF) Γ mid md (u, pw)
-      (fun t => iprop(tokLogD Γ.kv.rlog t u ∗
+      (fun t => iprop(tokCmtV Γ.cl t u ∗
         ∃ rev : w64, auth.passwordChecked (.on (Γ.au mid)) u rev GoInterface.nil))
       (fun d => iprop(⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗
         auth.enabledVerdict (.on (Γ.au mid)) false)) := by

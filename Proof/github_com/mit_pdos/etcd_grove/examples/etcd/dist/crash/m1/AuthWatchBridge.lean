@@ -152,7 +152,7 @@ theorem watchDn_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) (md : GrpcMd) (γs : StreamNames)
     (j : Nat) (m : v3rpc.WatchRespM) :
     readBridge γa (Γ.au mid) Γ.kv ∗ watchTokens γa (Γ.au mid) ∗
-      memberWV (srvTLSId R.s) Γ mid ∗ watchSrvAtVOn (memberView Γ γa) mid R W ∗
+      □ (srvTLSId R.s -∗ False) ∗ watchSrvAtVOn (memberView Γ γa) mid R W ∗
       v3rpc.watchDn γs R W (auth.mdTokenOf md) j m ⊢ |={⊤}=> etcdWatchDnVOn Γ mid md γs j m := by
   rw [v3rpc.watchDn_eq]
   unfold v3rpc.watchDnT watchSrvAtVOn memberView
@@ -213,7 +213,7 @@ theorem watchRun_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) (hM : R.E.authMode = .on γa)
     (mh : val) (srv : GoInterface) (sics : List GoFunc) :
     readBridge γa (Γ.au mid) Γ.kv ∗ floorLive (Γ.au mid) Γ.kv γa ∗ watchTokens γa (Γ.au mid) ∗
-      memberWV (srvTLSId R.s) Γ mid ∗ watchSrvAtVOn (memberView Γ γa) mid R W ∗
+      □ (srvTLSId R.s -∗ False) ∗ watchSrvAtVOn (memberView Γ γa) mid R W ∗
       grpcStreamRunOk (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) mh srv sics
         (v3rpc.watchUp R) (fun md => v3rpc.watchSpec R W (auth.mdTokenOf md)) ⊢
       grpcStreamRunOk (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) mh srv sics

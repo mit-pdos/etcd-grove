@@ -161,6 +161,53 @@ theorem tokCmtD_agree_gens (γ : SrvRaft) (r1 r2 : GName) (pre1 pre2 : List Entr
   iapply (tokCmtD_agree γ.cl _ am1.name am2.name)
   iframe T1 T2
 
+/-- `tokShape` of a committed-log token. -/
+theorem tokShape_of_tokCmtD (cl : Cluster) (t u : GoString) :
+    tokCmtD (GF := GF) cl t u ⊢ ⌜auth.tokShape t⌝ := by
+  unfold tokCmtD
+  iintro ⟨%l, %e, %am, %idx, -, %H⟩
+  ipureintro; exact H.2.2.2.2.2
+
+/-- **The binding at a view's cluster** (`DistView.cl : Option Cluster`, #84 T2 (a′)): the view names a cluster and
+the token is bound at its committed log; at a view with no cluster (`none`, a start that allocates none) no token is
+bound. -/
+def tokCmtV (cl : Option Cluster) (t u : GoString) : IProp GF :=
+  iprop(∃ c : Cluster, ⌜cl = some c⌝ ∗ tokCmtD c t u)
+
+instance tokCmtV_persistent (cl : Option Cluster) (t u : GoString) :
+    Persistent (tokCmtV (GF := GF) cl t u) := by
+  unfold tokCmtV; infer_instance
+
+theorem tokCmtV_some (c : Cluster) (t u : GoString) :
+    tokCmtD (GF := GF) c t u ⊢ tokCmtV (some c) t u := by
+  unfold tokCmtV
+  iintro #H
+  iexists c
+  iframe H
+  ipureintro; rfl
+
+theorem tokIdxPos_of_tokCmtV (cl : Option Cluster) (t u : GoString) :
+    tokCmtV (GF := GF) cl t u ⊢ ⌜auth.tokIdxPos t⌝ := by
+  unfold tokCmtV
+  iintro ⟨%c, -, #H⟩
+  iapply tokIdxPos_of_tokCmtD; iexact H
+
+theorem tokShape_of_tokCmtV (cl : Option Cluster) (t u : GoString) :
+    tokCmtV (GF := GF) cl t u ⊢ ⌜auth.tokShape t⌝ := by
+  unfold tokCmtV
+  iintro ⟨%c, -, #H⟩
+  iapply tokShape_of_tokCmtD; iexact H
+
+/-- Two bindings of a token at one view name the same user. -/
+theorem tokCmtV_agree (cl : Option Cluster) (t u u' : GoString) :
+    tokCmtV (GF := GF) cl t u ∗ tokCmtV cl t u' ⊢ ⌜u = u'⌝ := by
+  unfold tokCmtV
+  iintro ⟨⟨%c, %hc, #H⟩, ⟨%c', %hc', #H'⟩⟩
+  rw [hc] at hc'
+  obtain rfl := Option.some.inj hc'
+  iapply (tokCmtD_agree c t u u')
+  iframe H H'
+
 end ghost
 
 end EtcdGrove
