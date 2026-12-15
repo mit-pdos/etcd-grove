@@ -31,8 +31,9 @@ A dependency named only negatively in the conclusion (a precondition, typically 
 
 An axiom with a valid **witness** has no `dyn`/`dyn-cb` finding: a theorem, found whatever its name,
 that is the axiom's statement with its `opaque` constants replaced by closed terms, resting only on
-Lean's three axioms, whose hypotheses are the axiom's own binders, classes the translation generates
-and specs over translated bodies, all checked mechanically (`etc/PinCheck.lean`, "Witnesses";
+Lean's three axioms, whose hypotheses are the axiom's own binders, classes the translation generates,
+the framework classes of `witnessFrameworkClasses` (only `go.Semantics`) and specs over translated
+bodies, all checked mechanically (`etc/PinCheck.lean`, "Witnesses";
 coordinator-E #94 7746664961). Such a witness holds in every instance, so no table choice refutes
 the axiom.
 
