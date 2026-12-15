@@ -2611,7 +2611,8 @@ theorem NewServer.wp_proofLent
     unfold srvFieldsBuiltNA srvLeadInv
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
-    ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl, fun h => absurd (h.symm.trans HγB.2.2.2.2) (by decide)⟩, d.γB, _, rfl, rfl,
+    ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl,
+      ⟨fun _ ha => ⟨HγB.2.2.2.2, ha⟩, fun _ => rfl⟩⟩, d.γB, _, rfl, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   · -- `#Hreqb`
@@ -2737,7 +2738,7 @@ theorem NewServer.wp_proofLent
       -- (D11 (β′), ledger amendment 2) the admin gate's tie (I-L)
       isplitr
       rotate_left
-      · ipureintro; first | rfl | simp [HρRaft]
+      · ipureintro; exact fun ha => ha
       iunfold srvApi.winTieRes
       iexists γwt
       isplitr
