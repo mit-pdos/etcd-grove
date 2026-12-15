@@ -366,7 +366,7 @@ local macro "piro_tail" : tactic => `(tactic| (
             subst Hx
             wp_auto_lc 3
             iunfold entryWitOn at HeW
-            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA⟩
+            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA, #HleasePub⟩
             obtain ⟨hlk, het, hdecw, hidw, hlbw, hclw⟩ := Hew
             have hidd : idw = id := by rw [Hidrq] at hidw; cases hidw; rfl
             subst hidd
@@ -397,7 +397,16 @@ local macro "piro_tail" : tactic => `(tactic| (
             iframe HLt HQr Hhb
             isplitl [Hri]
             rotate_left
-            · unfold pubAfterM; itrivial
+            · -- The committed entry is also needed by lease clients with auth off.
+              have htk : Lw.take mw ++ [ew] = Lw.take (mw + 1) := by
+                rw [List.take_succ, hlk]; rfl
+              unfold pubAfterM
+              iexists ew
+              isplitr
+              · rw [htk]; iapply srvRLogLb_mono ρ.raft _ _ (List.take_prefix _ _) $$ HLw
+              isplitr
+              · ipureintro; exact ⟨het, by rw [Hdd]; exact Hbsne (by simp [apply.withHeader]), hdecw⟩
+              rw [htk]; iexact HleasePub
             iunfold resultIsWOn at Hri
             icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, Hr7, #Hr8, %Hr9, Hg, Hv⟩
             iunfold resPostM
@@ -425,7 +434,7 @@ local macro "piro_tail" : tactic => `(tactic| (
             subst Hx
             wp_auto_lc 3
             iunfold entryWitOn at HeW
-            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA⟩
+            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA, #HleasePub⟩
             obtain ⟨hlk, het, hdecw, hidw, hlbw, hclw⟩ := Hew
             have hidd : idw = id := by rw [Hidrq] at hidw; cases hidw; rfl
             subst hidd
@@ -465,7 +474,8 @@ local macro "piro_tail" : tactic => `(tactic| (
               · rw [htk]; iapply srvRLogLb_mono ρ.raft _ _ (List.take_prefix _ _) $$ HLw
               isplitr
               · ipureintro; exact ⟨het, by rw [Hdd]; exact Hbsne (by simp [apply.withHeader]), hdecw⟩
-              rw [htk, ← kvAuth_unmasked]; unfold kvAuth; iexact HpA
+              rw [htk]; iframe HleasePub
+              rw [← kvAuth_unmasked]; unfold kvAuth; iexact HpA
             iunfold resultIsWOn at Hri
             icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, Hr7, #Hr8, %Hr9, Hg, Hv⟩
             iunfold resPostM

@@ -98,12 +98,14 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
     receiptBound etcdDistGF ≤ 2 ^ 48 →
+    ∀ high : List EntryModel,
     etcd_dist.server.MainLogger.startBAt dep.cfg.auth (fun srv ρ E₀ γl =>
-      builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm lm γl) true lg γn idm lm := by
+      iprop(builtRFRestartPinned L cn dep bl i π a srv ρ E₀ lg γn idm lm γl ∗ monoListLbOwn ρ.kv.rlog high))
+      true lg γn idm lm high := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro Hrb48 srv ρ E₀ γl
-  iintro %Φ ⟨#Psrv, Hb, Htok⟩ HΦ
+  intro Hrb48 high srv ρ E₀ γl
+  iintro %Φ ⟨#Psrv, ⟨Hb, #Hhigh⟩, Htok⟩ HΦ
   iunfold builtRFRestartPinned at Hb
   icases Hb with ⟨%γw0, %γd, %γf, %cfg, %γa, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b,
     %γk, %τ, %at₀, %A', %D', %i0, %h, %k0, %γil, %ρw, %p, %HE, -, -, -, Hstk, #Hwb, Hsb,
@@ -150,17 +152,20 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     (crRestartMSt gBoot ρ.rd ρ.lw γil ρ.rd.raft.raft.boot.length (restartBootSeed gBoot)
       ρ.rd.raft.raft.cl γA γrn)
     crRestartChan (crRestartRow p ρ.lw backend.backend.wp_Snapshot).be
-    (crRestartTMht ρ.lw IrB QB ρ.rd.raft.raft.cl tag) $$ Hsb with ⟨Hsb, -, -, -, -, #Hcvo⟩
-  have h' := wp_StartRestartPinned L cn dep bl i π a γw0 γd γf p γil gBoot ρw γA srv γrn.commit0 ρ tag true none
+    (crRestartTMht ρ.lw IrB QB ρ.rd.raft.raft.cl tag) $$ Hsb with ⟨Hsb, -, -, -, -, #Hkv, #Hcvo⟩
+  have h' := wp_StartRestartPinned L cn dep bl i π a γw0 γd γf p γil gBoot ρw γA srv γrn.commit0 ρ tag true (some high)
     true srv γA ci TM γa E ρ ρ.rd k0 Er γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') (2 ^ 48 - 1)
   simp only [readyCloserFrom, readyPrefix] at h'
   iapply wp_fupd
+  imod etcd_dist.server.kvInv_startLog ρ.raft ρ.kv $$ Hkv with %hrl
+  ihave #HreqHigh : srvReqLogLb ρ.raft high $$ []
+  · iunfold srvReqLogLb; rw [← hrl]; iexact Hhigh
   wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hmres Hrch Hrc]
     as ⟨%γw, #Hreq, #Hrd, Hlb0, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · try iframe Psrv
     isplitr
     · ipureintro; exact ⟨hγa, Hrb48, by omega, trivial⟩
-    iframe Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres
+    iframe Hsb Htok Hlg1 Hlg2 Hsv Hoff Hmres HreqHigh
     iunfold srvReadyCloser
     iframe Hrch Hrc
   simp only [Bool.cond_true]
@@ -186,9 +191,14 @@ theorem startB_builtRFRestartPinned (cn : ClusterNames) (dep : Deployment) (bl :
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact ⟨hagree, hau, ⟨γa, hγa⟩, hcl, hct, hcw, hγl, hmto⟩
-    ihave Hlogin : (bif dep.cfg.auth then iprop(srvAuthLb srv E ∗ srvAuthStoreOn srv E.authMode E.RD ∗ srvReadyRecvAt srv (readyPublished E ρ)) else srvAuthLb srv E) $$ []
+    ihave Hlogin : (bif dep.cfg.auth then iprop(srvAuthLb srv E ∗ srvAuthStoreOn srv E.authMode E.RD ∗ srvReadyRecvAt srv (readyPublished E ρ high)) else
+        if lm = .none then srvAuthLb srv E else
+          iprop(srvAuthLb srv E ∗ srvReadyRecvAt srv (readyPublished E ρ high))) $$ []
     · cases dep.cfg.auth
-      · simp only [Bool.cond_false]; iexact Hlb
+      · simp only [Bool.cond_false]
+        split
+        · iexact Hlb
+        · iframe Hlb Hready
       · simp only [Bool.cond_true]; iframe Hlb Hauth Hready
     simp only [Bool.cond_false]
     iframe Hrp Hrvb Hcvo Hreq Hrd Hlogin Hgo Hlg3 Hrslots Hwb Hsf Hbemu Hlr Hcca'

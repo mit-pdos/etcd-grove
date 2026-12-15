@@ -64,6 +64,31 @@ theorem principalOf_withHeader (rq : apply.IRRModel) (hm : apply.HeaderModel) :
 
 end pure
 
+section defsHF
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- The live ids the local lessor had after applying this entry. The
+snapshot is taken while the serial apply worker owns both halves of the
+table agreement. The waiter can keep the observation after the worker moves on. -/
+def leasePublished (E : apply.AEnv GF) (T : LeaseTable) : IProp GF :=
+  if E.lg then iprop(∃ i : Nat, lease.leaseIdsAt (mvcc.api.mvccLeases E.γ) i T.ids) else iprop(True)
+
+instance leasePublished_persistent (E : apply.AEnv GF) (T : LeaseTable) :
+    Persistent (leasePublished E T) := by
+  unfold leasePublished; split <;> infer_instance
+
+instance leasePublished_timeless (E : apply.AEnv GF) (T : LeaseTable) :
+    Timeless (leasePublished E T) := by
+  unfold leasePublished lease.leaseIdsAt lease.lessorAt lease.lessorPinR lease.lessorPinAll
+  split <;> infer_instance
+
+end defsHF
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -188,19 +213,20 @@ theorem resultIsW_of_on (E : apply.AEnv GF) (γr : ReadNames) (rq : apply.IRRMod
 /-- **The committed entry a result is of, in the mode `on`** (`entryWit`'s, see the file header):
 the mode-`on` model of the raft prefix before it is `(st, lb, lt)`, the auth state, the log and
 (auth-lease S3b) the table the entry met; (the auth plan's E3t, 2026-10-27) and the auth state after it, the model's of the prefix
-through it, published (`authPubAt M`: a reader holding it is checked at states no older). -/
-def entryWitOn (M : auth.AuthMode) (ρ : ReqNames) (rq : apply.IRRModel) (lb : mvcc.Log)
+through it, published (`authPubAt E.authMode`: a reader holding it is checked at states no older). -/
+def entryWitOn (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (lb : mvcc.Log)
     (st : auth.AuthState) (lt : LeaseTable) (cl : w64) : IProp GF :=
   iprop(∃ (L : List EntryModel) (m : Nat) (e : EntryModel) (id : w64) (γf : GName),
     srvRLogLb ρ.raft L ∗ idClaimAny ρ.ids id e.data γf ∗
     ⌜L[m]? = some e ∧ e.typ = W32 0 ∧ apply.irrDecode e.data = some rq ∧
       apply.irrId rq = some id ∧
       kvFold ρ.kv (L.take m) = (st, lb, lt) ∧ reqClaim ρ (L.take m) = cl⌝ ∗
-    authPubAt M (kvFold ρ.kv (L.take (m + 1))).1)
+    authPubAt E.authMode (kvFold ρ.kv (L.take (m + 1))).1 ∗
+    leasePublished E (kvLeases ρ.kv (L.take (m + 1))))
 
-instance entryWitOn_persistent (M : auth.AuthMode) (ρ : ReqNames) (rq : apply.IRRModel)
+instance entryWitOn_persistent (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel)
     (lb : mvcc.Log) (st : auth.AuthState) (lt : LeaseTable) (cl : w64) :
-    Persistent (entryWitOn (GF := GF) M ρ rq lb st lt cl) := by
+    Persistent (entryWitOn (GF := GF) E ρ rq lb st lt cl) := by
   unfold entryWitOn; infer_instance
 
 /-- **The result the proposer expects in the mode `on`** (`resultΨ`'s, with `resultIsWOn` and
@@ -209,7 +235,7 @@ def resultΨOn (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mv
     (x : GoInterface) : IProp GF :=
   iprop(∃ (ar : Loc) (lb : mvcc.Log) (st : auth.AuthState) (lt : LeaseTable) (cl : w64),
     ⌜x = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.Result.ty) #ar⌝ ∗
-    apply.resTrace ar ∗ resultIsWOn E ρ.rd rq F ar lb st lt cl ∗ entryWitOn E.authMode ρ rq lb st lt cl)
+    apply.resTrace ar ∗ resultIsWOn E ρ.rd rq F ar lb st lt cl ∗ entryWitOn E ρ rq lb st lt cl)
 
 /-- **The result the proposer expects, in the auth mode `on`**: `resultΨ` off, `resultΨOn` on. -/
 def resultΨM (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mvcc.Log) :
@@ -290,17 +316,20 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **The auth state after a request's entry, published, in the auth mode `on`** (the auth plan's
-E3t, 2026-10-27; persistent): `True` off; on, the entry `e` of `rq'` committed right after the
-prefix `L` (`L ++ [e]`), and the mode-`on` model's auth state after it published (`authPubAt`: a
+E3t, 2026-10-27; persistent): the entry `e` of `rq'` committed right after the
+prefix `L` (`L ++ [e]`), and with auth on the mode-`on` model's auth state after it published (`authPubAt`: a
 reader holding it is checked at states no older, `Range.spec` with auth on). What the apply thread hands the
 waiter (`entryWitOn`), as the proposer reports it. -/
 def pubAfterM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
     (L : List EntryModel) : IProp GF :=
   match on with
-  | false => iprop(True)
+  | false => iprop(∃ e : EntryModel, srvRLogLb ρ.raft (L ++ [e]) ∗
+      ⌜e.typ = W32 0 ∧ e.data ≠ [] ∧ apply.irrDecode e.data = some rq'⌝ ∗
+      leasePublished E (kvLeases ρ.kv (L ++ [e])))
   | true => iprop(∃ e : EntryModel, srvRLogLb ρ.raft (L ++ [e]) ∗
       ⌜e.typ = W32 0 ∧ e.data ≠ [] ∧ apply.irrDecode e.data = some rq'⌝ ∗
-      authPubAt E.authMode (kvRaftOfOn ρ.kv.c0 ρ.kv.ch0 (srvAuthSt0, ρ.kv.log0, []) (L ++ [e])).1)
+      authPubAt E.authMode (kvRaftOfOn ρ.kv.c0 ρ.kv.ch0 (srvAuthSt0, ρ.kv.log0, []) (L ++ [e])).1 ∗
+      leasePublished E (kvLeases ρ.kv (L ++ [e])))
 
 instance pubAfterM_persistent (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
     (L : List EntryModel) : Persistent (pubAfterM (GF := GF) on E ρ rq' L) := by

@@ -152,7 +152,7 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proofAt
   obtain ⟨hTie, hKeys, -, hPkd, -, -, hγck, hγok, -⟩ := HBp
   ihave #HBd : backend.isBackend d.γB d.P (mvcc.api.mvccW gx) (E.Pk d) d.be PrW $$ []
   · rw [hPkd]; iapply (srvHookLock_backend _ _ _ _ _ _ PrW _); iexact HBe
-  ihave ⟨#Hev, Hforce⟩ := primaryEvidence_open recorded row γk E.lg member (c + W64 1) L
+  ihave ⟨#Hev, Hforce⟩ := primaryEvidence_open s recorded row γk E.lg member (c + W64 1) L
     (mvcc.api.mvccLeases E.γ) d Post (mvcc.api.mvccW gx) (E.Pk d) PrW hraw $$ [$Hev $HBd]
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
@@ -334,6 +334,8 @@ theorem EtcdServer.ApplyLeasePrimary.wp_proofAt
     rw [hbe2]
     (try wp_auto)
     iunfold apply.bkWT at Hwt2
+    ispecialize Hforce $$ []
+    · first | (rw [Hif]; iexact Hmid) | (rw [← Hif]; iexact Hmid)
     iunfold primaryForce at Hforce
     ihave ⟨%Wc, %Pk, %Pkh, %Sv, %Pr, %HkC, %X, %Y, #HbS, HX, Hreq, Hafter⟩ := Hforce $$ HPost
     wp_apply (hFC d.γB d.P Wc Pk Pkh Sv Pr HkC d.be backend.rdOpen X Y)

@@ -225,9 +225,11 @@ abbrev MemberDiskI.start.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go
     (∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt] (ℓ : SrvLent etcdDistGF),
       SrvLent.startOk (hG := hG) ℓ → EtcdServer.Start.spec (GF := etcdDistGF) (hG := hG) (some ℓ) srvStopLeft) →
     receiptBound etcdDistGF ≤ 2 ^ 48 →
+    ∀ high : List EntryModel,
     server.MainLogger.startBAt au
-      (fun srv ρ E₀ γl => I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm γl)
-      true lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm
+      (fun srv ρ E₀ γl => iprop(I.built γm L ds srv ρ E₀ lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm γl ∗
+        monoListLbOwn ρ.kv.rlog high))
+      true lg (memberNet c.net (dirD d) c.γ) (memberIdD d i) lm high
 
 /-- **(6) at the default row** (every realization with `builtO = none`): `MainLogger.startB_builtLK`. -/
 theorem MemberDiskI.start_of_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -242,6 +244,7 @@ theorem MemberDiskI.start_of_none [GoGlobalContext] [lctx : GoLocalContext] [sem
   dsimp only at h
   subst h
   intro L γm ds lg _ wpS _ hrb
+  apply server.MainLogger.startBAt_of_off (hG := ⟨G, atCtx L⟩)
   exact server.MainLogger.startB_builtLK (hG := ⟨G, atCtx L⟩) wpS true lg _ _ _ hrb
 
 /-- **What the start gives of the names** the laws are required at (item 6, `SlotRealize.lean` R4): the member's

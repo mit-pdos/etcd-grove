@@ -127,7 +127,7 @@ theorem isServerBuiltCL_startFactsF (lent : Option (SrvLent GF)) (C : AuthC) (s 
     isServerBuiltCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo TMs HkS CIP MS Chan be TMh ⊢
       isServerBuiltCL lent C s γ ci TM E ρ γr k0 Er γn b ai₀ at₀ c₀ x₀ N LW Lk PrW qo TMs HkS CIP MS Chan be TMh ∗
       srvMemberIDAddr s ↦□ γn.id ∗ ⌜γn.id ∈ ρ.raft.raft.cfg⌝ ∗ isRaftNode Er γn (srvRAddr s) ∗
-      srvLeadInv s ∗ clusterVersionOk s := by
+      srvLeadInv s ∗ kvInv γr.raft γr.kv ∗ clusterVersionOk s := by
   iintro H
   iunfold isServerBuiltCL at H
   icases H with ⟨H, Hskeep⟩
@@ -143,7 +143,9 @@ theorem isServerBuiltCL_startFactsF (lent : Option (SrvLent GF)) (C : AuthC) (s 
     iframe Hskeep
     iunfold srvBuiltRCL
     iframe % # ∗
-  iframe Hmid Hrn Hli Hcv
+  iunfold srvKVInvsC at Hkvi
+  icases Hkvi with ⟨#Hkv, -⟩
+  iframe Hmid Hrn Hli Hcv Hkv
   ipureintro; exact hm
 
 set_option maxHeartbeats 0 in

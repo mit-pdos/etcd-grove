@@ -352,8 +352,8 @@ abbrev EtcdServer.applyEntryNormal.specOnStage
     (TMsch : Cluster → ApplyNames → TMFam GF := fun cl _ => TMsc cl) : Prop :=
   EtcdServer.applyEntryNormal.specOnF (GF := GF) (hG := hG) links prs stageNames (fun _ _ => True) qo CIPc Tripc HkS (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan)
 
-/-- The crash writer supports both auth configurations with disabled or monotone leases. -/
-def crApplyNames (γr : ReadNames) : Prop := γr.kv.lm ≠ .revocable
+/-- The combined crash writer supports every lease mode in either auth configuration. -/
+def crApplyNames (_γr : ReadNames) : Prop := True
 
 abbrev EtcdServer.applyEntryNormal.specOnCr
     (links : ReadNames → Nat → GName → TLink GF := fun γr _ lw => srvLink γr.raft.raft lw)

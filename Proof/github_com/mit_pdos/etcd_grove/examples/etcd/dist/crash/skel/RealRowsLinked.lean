@@ -786,6 +786,7 @@ theorem create
 carried by that member. -/
 theorem start : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i := by
   intro L γm ds lg _ _ _ hrb
+  apply etcd_dist.server.MainLogger.startBAt_of_off (hG := ⟨G, atCtx L⟩)
   exact start_of_E (member c d bl i a) a.seams (by intros; rfl) L γm ds lg _ _ hrb
 
 /-- I-F, I-B, I-S. D28: `ImgR.Specs.restTransferD` at this member on `RestDBw`. -/
