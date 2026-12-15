@@ -179,6 +179,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   obtain ⟨Hρ, hhist⟩ := Hρ
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hrl', hcr', hklg', hwn', hfs', hinc',
     hgen', hcg, hau'⟩ := Hρ
+  imod server.kvInv_startLog ⟨{ c.γ with reg := γr }, [], W64 0⟩ c.γk $$ Hkvr with %hrlog
   icases idutil.idMember_elim ρ.ids slog _ srvFloorFacts $$ Hmem with ⟨%-, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hsh, Hwt⟩
   -- raft's names, the cluster's rows at them
   have hγ : ρ.rd.raft.raft = { c.γ with reg := γr } := by rw [hraft]
@@ -452,7 +453,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err Hres
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h,
-    %p, %HE, #Hil, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, Hkeep⟩)
+    %p, %HE, #Hil, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
@@ -464,7 +465,9 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   iframe Htok
   iexists ρ, env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd), γl
   isplitr
-  · ipureintro; exact ⟨server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist (by rw [hraft]; rfl), trivial⟩
+  · ipureintro; exact ⟨server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist
+      (by rw [hraft]; rfl) (by rw [hraft]; exact hrlog) (by rw [hraft, hc0', hc0]; exact Int.le_refl _)
+      (by rw [hraft]; rfl), trivial⟩
   simp only [Robust.MemberDiskI.built, builtI, memberGuarded_built]
   iunfold builtPinned
   ileft
@@ -491,7 +494,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'.trans hcau⟩⟩
     rw [HE.2.2.2.2]
     exact ⟨⟨γr, hγ⟩, hRows'⟩
-  iframe Hil Hauth Hoff
+  iframe Hil Hauth HtokReg Hoff
   iframe Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
   isplitl [HQo]
   · iExactEq HQo; rfl

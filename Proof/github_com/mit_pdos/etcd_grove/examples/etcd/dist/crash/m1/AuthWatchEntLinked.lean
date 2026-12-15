@@ -36,8 +36,8 @@ theorem watchEnt_live (Γ : DistView) (mid : w64) (γa : auth.AuthNames) (pw : L
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isServerReadM r.kv.au R.s R.E r ∗ v3rpc.isWatchServer pw R ∗ srvStreamInterceptorOk ims iprop(True) ∗
         srvStreamInterceptorWOk is (levelTok 0) ∗ srvRevokeBuilt R.s R.E ∗ srvRunPool R.s R.E r ∗
-        readBridge γa (Γ.au mid) Γ.kv ∗ floorLive (Γ.au mid) Γ.kv γa ∗ watchTokens γa (Γ.au mid) ∗
-        memberWV (srvTLSId R.s) Γ mid ⊢
+        readBridge γa (Γ.au mid) Γ.kv ∗ floorLive (Γ.au mid) Γ.kv γa ∗ R1Upd γa Γ.cl ∗
+        □ (srvTLSId R.s -∗ False) ⊢
       grpcServesEnt ics [ims, is] regs sregs go!"/etcdserverpb.Watch/Watch"
         (.stream ⟨watchReqWire, watchRespWire, watchUpVOn Γ mid, etcdWatchDnVOn Γ mid,
           etcdWatchSpecVOn Γ mid⟩) := by

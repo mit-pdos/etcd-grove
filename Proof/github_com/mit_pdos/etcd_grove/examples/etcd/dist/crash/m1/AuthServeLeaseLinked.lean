@@ -1,8 +1,8 @@
 /- Authenticated lease RPCs at the active member's handler table. -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRunB
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthServeKVLinked
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseServeAtLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthReadBridge
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.AuthServeTableLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnLeaseW
 public import Proof.go_etcd_io.etcd.client.v3.AuthnServedOn
 public import Proof.go_etcd_io.etcd.client.v3.LeaseReadServed
@@ -34,11 +34,11 @@ variable [github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
 open go_etcd_io.etcd.api.v3 authon
 set_option maxHeartbeats 2200000
 
-abbrev localLeaseRuns (γl : GName) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ql : Loc) (ics : List GoFunc) : IProp GF :=
+abbrev localLeaseRuns (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ql : Loc) (ics : List GoFunc) : IProp GF :=
   iprop(grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
       (@! etcdserverpb._Lease_LeaseGrant_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
-      ics (client.etcdLeaseGrantSpecOn (srvTLSId s) E ρ γl) ∗
+      ics (client.etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) ∗
     grpcRunOkMd (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse)
       (@! etcdserverpb._Lease_LeaseRevoke_Handler)
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
@@ -54,11 +54,10 @@ abbrev localLeaseRuns (γl : GName) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames
 
 theorem localLeaseRuns_of_server (ql pl s : Loc) (A : v3rpc.KVAns GF)
     (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (il im iu : GoFunc) (γa : auth.AuthNames)
-    (Γ : DistView) (mid : w64) (hk : kvCongr ρ.kv Γ.kv) (hm : Γ.kv.lm = .revocable)
     (hγa : E.authMode = .on γa) (hlm : ρ.rd.kv.lm = .revocable) (HL : srvLevels (GF := GF))
     (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
     (HT : threadBound GF ≤ 2 ^ 30 - 1) (Hrb : receiptBound GF ≤ 2 ^ 62) (hP : leasePeersOk) :
-    serveLeaseLink Γ mid E ∗ server.memberLeaseReady s E ρ.rd .revocable ∗ srvAuthLb s E ∗
+    server.memberLeaseReady s E ρ.rd .revocable ∗ srvAuthLb s E ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ □ (|==> idCred ρ.ids 1) ∗
@@ -68,24 +67,13 @@ theorem localLeaseRuns_of_server (ql pl s : Loc) (A : v3rpc.KVAns GF)
       srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗ srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ⊢
-    □ localLeaseRuns (Γ.ls mid) s E ρ ql [il, im, iu] := by
-  iintro ⟨#Hlink, #Hready, #Hlb, #Pv, #Ps, #HreqM, #HrdM, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hb, #Hrpl⟩
+    □ localLeaseRuns s E ρ ql [il, im, iu] := by
+  iintro ⟨#Hready, #Hlb, #Pv, #Ps, #HreqM, #HrdM, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hb, #Hrpl⟩
   ihave #Hauth := srvAuthAt_of_viewsM ρ.kv.au s E ρ ρ.rd $$ []
   · iframe #
-  have hlg : srvGrantsLeases E ρ := by
-    unfold srvGrantsLeases; rw [KVNames.lg_eq, hlm]; decide
-  ihave #Hgrant := v3rpc.lessorGrantOkReceipt_server (client.grantLiveAt (Γ.ls mid))
-    s E ρ ρ.rd (client.etcdKVSlot s E ρ.rd) hlg (fun m => m.2 = W64 0) (fun _ h _ => h) $$ []
-  · iframe #
-    isplitr
-    · iintro !> %m -
-      iunfold client.grantLiveAt
-      iapply grantObserve_live s E ρ Γ mid hk hm m $$ [$HrdM $Hlink]
-    iapply client.etcdKVSlot_lease
-  have hae : ρ.kv.au = E.authOn := by unfold apply.AEnv.authOn; rw [hγa, hau]; rfl
-  ihave #Hwr := client.etcd_leaseRunOks_onAt (Γ.ls mid) ql pl s A lcid lmid E ρ ρ.rd il im iu γa hγa hlm rfl HL $$ []
-  · rw [← hau, ← hae]; iframe #
-  simp only [client.etcdLeaseMethodsOnAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
+  ihave #Hwr := client.etcd_leaseRunOks_on ql pl s A lcid lmid E ρ ρ.rd il im iu γa hγa hlm rfl HL $$ []
+  · rw [← hau]; iframe #
+  simp only [client.etcdLeaseMethodsOn, client.etcdLeaseMethodsOnAt, pbLeaseGrantRequestT, pbLeaseGrantResponseT,
     pbLeaseRevokeRequestT, pbLeaseRevokeResponseT]
   ihave ⟨#HG, #Hwr⟩ := BigSepL.bigSepL_cons.1 $$ Hwr
   ihave ⟨#HR, -⟩ := BigSepL.bigSepL_cons.1 $$ Hwr
@@ -161,9 +149,9 @@ theorem grpcRunOkMd_lease {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
     iintro %h; contradiction
 
 theorem readBridge_leaseCheck (γa γ : auth.AuthNames) (k : KVNames)
-    (tok : Option GoString) (n : Nat) (K K' : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) :
-    readBridge γa γ k ∗ (∀ info, K info ={⊤}=∗ K' info) ∗ leaseCheckV γa k.rlog tok n K ⊢
-      |={⊤}=> leaseCheckV γ k.rlog tok n K' := by
+    (cl : Option Cluster) (tok : Option GoString) (n : Nat) (K K' : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) :
+    readBridge γa γ k ∗ (∀ info, K info ={⊤}=∗ K' info) ∗ leaseCheckV γa cl tok n K ⊢
+      |={⊤}=> leaseCheckV γ cl tok n K' := by
   unfold readBridge leaseCheckV auth.enabledVerdictFrom auth.adminVerdictFrom
   iintro ⟨⟨-, #Hst, -⟩, Hk, H⟩
   icases H with (H | H)
@@ -198,7 +186,7 @@ theorem etcdLeaseRevokeSpecVOn_live (T : IProp GF) [Persistent T] (s : Loc)
   iframe HΨe; iexists n; simp only [memberView, auth.authPubLbM]; iframe Hn'
   iexists Q, L₀; iframe HL0 Hau
   iintro %m Hq Hchk Hnc
-  imod readBridge_leaseCheck γa (Γ.au mid) Γ.kv (auth.mdTokenOf md) n
+  imod readBridge_leaseCheck γa (Γ.au mid) Γ.kv Γ.cl (auth.mdTokenOf md) n
     (fun _ => iprop(True)) (fun _ => iprop(True)) $$ [Hchk] with Hchk
   · iframe Hb Hchk
     iintro %i H; imodintro; iexact H
@@ -226,7 +214,7 @@ theorem etcdLeaseGrantSpecVOn_live (T : IProp GF) [Persistent T] (s : Loc)
     (hM : E.authMode = .on γa) (hau : ρ.kv.au = true)
     (hk : kvCongr ρ.kv Γ.kv) (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog) :
     ∀ md id Φ Ψe, readMember T s E ρ.rd Γ mid γa ∗ etcdLeaseGrantSpecVOn Γ mid md id Φ Ψe ⊢
-      |NC={⊤}=> client.etcdLeaseGrantSpecOnW T E ρ (Γ.ls mid) md id (fun m => iprop(|NC={⊤}=> Φ m)) Ψe := by
+      |NC={⊤}=> client.etcdLeaseGrantSpecOnW T E ρ (mvcc.api.mvccLeases E.γ) md id (fun m => iprop(|NC={⊤}=> Φ m)) Ψe := by
   intro md id Φ Ψe
   unfold readMember etcdLeaseGrantSpecVOn
   iintro ⟨⟨#Hs, #Hl, #Hw, #Hrd⟩, #HΨe, %hz, %n, #Hn, %Q, %L₀, #HL0, Hau, Hk⟩ Hnc
@@ -234,7 +222,7 @@ theorem etcdLeaseGrantSpecVOn_live (T : IProp GF) [Persistent T] (s : Loc)
   simp only [auth.authPubLbM]
   imod memberFloor_watch (Γ.au mid) Γ.kv γa n $$ [$Hl $Hnc $Hn] with ⟨Hnc, #Hn'⟩
   imodintro; iframe Hnc
-  iapply etcdLeaseGrantSpecVOn_M T E ρ (Γ.ls mid) (memberView Γ γa) mid hM hk hh hr rfl md id _ Ψe
+  iapply etcdLeaseGrantSpecVOn_M T E ρ (mvcc.api.mvccLeases E.γ) (memberView Γ γa) mid hM hk hh hr md id _ Ψe
   iframe Hw
   iunfold etcdLeaseGrantSpecVOn
   iframe HΨe
@@ -242,101 +230,65 @@ theorem etcdLeaseGrantSpecVOn_live (T : IProp GF) [Persistent T] (s : Loc)
   · ipureintro; exact hz
   iexists n; simp only [memberView, auth.authPubLbM]; iframe Hn'
   iexists Q, L₀; iframe HL0 Hau
-  iintro %m %hid Hlive Hq Hchk Hnc
-  imod readBridge_leaseCheck γa (Γ.au mid) Γ.kv (auth.mdTokenOf md) n
+  iintro %m %hid Hq Hchk Hnc
+  imod readBridge_leaseCheck γa (Γ.au mid) Γ.kv Γ.cl (auth.mdTokenOf md) n
     (fun _ => iprop(True)) (fun _ => iprop(True)) $$ [Hchk] with Hchk
   · iframe Hb Hchk
     iintro %i H; imodintro; iexact H
   imodintro; iframe Hnc
-  iapply Hk $$ %m %hid Hlive Hq Hchk
-
-/-- The lease table survives restarts by id. Authentication follows the
-member's auth history. The per-key verdicts stay with the local lessor. -/
-def leaseListEntry (Γ : DistView) (mid : w64) :
-    GrpcMd → Unit → (LeaseLeasesRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md _ Φ Ψe =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ n m : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗ lease.lessorLb (Γ.ls mid) m ∗
-      ∀ r : LeaseLeasesRespM, ⌜r.ids.Nodup⌝ -∗
-        (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseIdsAt (Γ.ls mid) i r.ids ∗
-          leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n (fun _ => iprop(True))) -∗ Φ r)
-
-/-- With keys requested, the response carries the permission verdict for
-every returned key in the stable auth history. -/
-def leaseTTLEntry (Γ : DistView) (mid : w64) :
-    GrpcMd → w64 × Bool → (LeaseTTLRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun md req Φ Ψe =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ n m : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗ lease.lessorLb (Γ.ls mid) m ∗
-      ∀ r : LeaseTTLRespM, ⌜r.id = req.1⌝ -∗
-        leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n (fun _ => iprop(True)) -∗
-        (if req.2 then leaseCheckV (Γ.au mid) Γ.kv.rlog (auth.mdTokenOf md) n
-            (fun info => [∗list] k ∈ r.keys,
-              auth.permVerdictFrom (.on (Γ.au mid)) n info k [] .read GoInterface.nil)
-         else iprop(True)) -∗ Φ r)
+  iapply Hk $$ %m %hid Hq Hchk
 
 def leaseReadMember (T : IProp GF) (s : Loc) (E : apply.AEnv GF) (r : ReadNames)
     (Γ : DistView) (mid : w64) (γa : auth.AuthNames) : IProp GF :=
-  iprop(readMember T s E r Γ mid γa ∗ serveLeaseLink Γ mid E ∗
-    server.memberTag E r ∗ lease.lessorRdInv (mvcc.api.mvccLeases E.γ))
+  iprop(readMember T s E r Γ mid γa ∗ lease.lessorRdInv (mvcc.api.mvccLeases E.γ))
 
 instance leaseReadMember_persistent (T : IProp GF) [Persistent T] (s : Loc) (E : apply.AEnv GF)
     (r : ReadNames) (Γ : DistView) (mid : w64) (γa : auth.AuthNames) :
     Persistent (leaseReadMember T s E r Γ mid γa) := by
   unfold leaseReadMember; infer_instance
 
-theorem leaseListEntry_live (T : IProp GF) [Persistent T] (s : Loc)
+theorem etcdLeaseLeasesSpecVOn_live (T : IProp GF) [Persistent T] (s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
-    (hM : E.authMode = .on γa) (hau : ρ.kv.au = true) (hm : Γ.kv.lm = .revocable)
+    (hM : E.authMode = .on γa) (hau : ρ.kv.au = true)
     (hk : kvCongr ρ.kv Γ.kv) (hr : ρ.raft.raft.log = Γ.kv.rlog) :
-    ∀ md u Φ Ψe, leaseReadMember T s E ρ.rd Γ mid γa ∗ leaseListEntry Γ mid md u Φ Ψe ⊢
+    ∀ md u Φ Ψe, leaseReadMember T s E ρ.rd Γ mid γa ∗ etcdLeaseLeasesSpecVOn Γ mid md u Φ Ψe ⊢
       |NC={⊤}=> client.etcdLeaseLeasesSpecMdW T E (mvcc.api.mvccLeases E.γ) md u
         (fun m => iprop(|NC={⊤}=> Φ m)) Ψe := by
   intro md u Φ Ψe
-  unfold leaseReadMember readMember leaseListEntry
-  iintro ⟨⟨⟨#Hs, #Hl, #Hw, #Hrd⟩, #Hlink, #Htag, #Hri⟩, #HΨe, %n, %i, #Hn, #Hi, Hk⟩ Hnc
+  unfold leaseReadMember readMember etcdLeaseLeasesSpecVOn
+  iintro ⟨⟨⟨#Hs, #Hl, #Hw, #Hrd⟩, #Hri⟩, #HΨe, %n, #Hn, Hk⟩ Hnc
   imod readBridge_of_live s E ρ.rd γa (Γ.au mid) Γ.kv hM hk hr hau $$ [$Hs $Hl $Hrd] with #Hb
   simp only [auth.authPubLbM]
   imod memberFloor_watch (Γ.au mid) Γ.kv γa n $$ [$Hl $Hnc $Hn] with ⟨Hnc, #Hn'⟩
-  ihave #Hstart := leaseview.listingFloor_of_server s E ρ Γ mid hk hm $$ [$Hrd $Hlink $Htag $Hri]
-  have hn : Γ.kv.lm ≠ .none := by rw [hm]; decide
-  simp only [serveLeaseLink, hn, ↓reduceIte]
-  icases Hlink with ⟨#Hstable, #Hlive, -⟩
   let γl := mvcc.api.mvccLeases E.γ
-  imod leaseview.stable_lb (Γ.ls mid) Γ.kv i ⊤ CoPset.subseteq_top $$ [$Hstable $Hi] with #Hseen
-  imod Hstart $$ %i Hseen Hnc with ⟨Hnc, #Hfloor⟩
-  iunfold leaseview.listingFloor at Hfloor
-  icases Hfloor with ⟨%j, #Hj, #Hlater⟩
+  imod lease.lessorLb_get γl ⊤ (fun _ _ => CoPset.mem_full) $$ Hri with ⟨%j, #Hj⟩
   imodintro; iframe Hnc
   iunfold client.etcdLeaseLeasesSpecMdW
   rw [hM]; simp only [auth.authPubLbM]
   iframe HΨe; iexists n, j; iframe Hn' Hj
-  iintro %r %hnd ⟨%a, %hja, #Hids, Hchk⟩ Hnc
-  imod Hlater $$ %a %r.ids %hja Hids with ⟨%P, #HP, #Htag', %hp⟩
-  imod leaseview.ids_observe (Γ.ls mid) Γ.kv γl P r.ids a hp.2.1 hp.2.2
-    $$ [$Hstable $Hlive $HP $Hids $Htag' $Hnc] with ⟨Hnc, #Hids'⟩
-  ihave Hchk := leaseCheckV_M T E γa hM Γ.kv.rlog _ n _ $$ [Hw Hchk]
+  iintro %r %hnd ⟨%a, -, -, Hchk⟩ Hnc
+  ihave Hchk := leaseCheckV_M T E γa hM Γ.cl _ n _ $$ [Hw Hchk]
   · isplitr [Hchk]
     · iExactEq Hw; rfl
     iexact Hchk
-  imod readBridge_leaseCheck γa (Γ.au mid) Γ.kv (auth.mdTokenOf md) n
+  imod readBridge_leaseCheck γa (Γ.au mid) Γ.kv Γ.cl (auth.mdTokenOf md) n
     (fun info => iprop([∗list] id ∈ r.ids, leaseKeysVerdictFrom (.on γa) n info γl a id .read))
     (fun _ => iprop(True)) $$ [Hchk] with Hchk
   · iframe Hb Hchk
     iintro %info -; imodintro; itrivial
   imodintro; iframe Hnc
-  iapply Hk $$ %r %hnd
-  iexists P.length; iframe Hids' Hchk
-  ipureintro; exact hp.1
+  iapply Hk $$ %r %hnd Hchk
 
-theorem leaseTTLEntry_live (T R : IProp GF) [Persistent T] (s : Loc)
+theorem etcdLeaseTTLSpecVOn_live (T R : IProp GF) [Persistent T] (s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (Γ : DistView) (mid : w64) (γa : auth.AuthNames)
     (hM : E.authMode = .on γa) (hau : ρ.kv.au = true)
     (hk : kvCongr ρ.kv Γ.kv) (hr : ρ.raft.raft.log = Γ.kv.rlog) :
-    ∀ md req Φ Ψe, leaseReadMember T s E ρ.rd Γ mid γa ∗ leaseTTLEntry Γ mid md req Φ Ψe ⊢
+    ∀ md req Φ Ψe, leaseReadMember T s E ρ.rd Γ mid γa ∗ etcdLeaseTTLSpecVOn Γ mid md req Φ Ψe ⊢
       |NC={⊤}=> client.etcdLeaseTTLSpecMdW T R E (mvcc.api.mvccLeases E.γ) md req
         (fun m => iprop(|NC={⊤}=> Φ m)) Ψe := by
   intro md req Φ Ψe
-  unfold leaseReadMember readMember leaseTTLEntry
-  iintro ⟨⟨⟨#Hs, #Hl, #Hw, #Hrd⟩, -, -, #Hri⟩, #HΨe, %n, %i, #Hn, -, Hk⟩ Hnc
+  unfold leaseReadMember readMember etcdLeaseTTLSpecVOn
+  iintro ⟨⟨⟨#Hs, #Hl, #Hw, #Hrd⟩, #Hri⟩, #HΨe, %n, #Hn, Hk⟩ Hnc
   imod readBridge_of_live s E ρ.rd γa (Γ.au mid) Γ.kv hM hk hr hau $$ [$Hs $Hl $Hrd] with #Hb
   simp only [auth.authPubLbM]
   imod memberFloor_watch (Γ.au mid) Γ.kv γa n $$ [$Hl $Hnc $Hn] with ⟨Hnc, #Hn'⟩
@@ -347,11 +299,11 @@ theorem leaseTTLEntry_live (T R : IProp GF) [Persistent T] (s : Loc)
   rw [hM]; simp only [auth.authPubLbM]
   iframe HΨe; iexists n, j; iframe Hn' Hj
   iintro %r %hid - Hchk Hkeys Hnc
-  ihave Hchk := leaseCheckV_M T E γa hM Γ.kv.rlog _ n _ $$ [Hw Hchk]
+  ihave Hchk := leaseCheckV_M T E γa hM Γ.cl _ n _ $$ [Hw Hchk]
   · isplitr [Hchk]
     · iExactEq Hw; rfl
     iexact Hchk
-  imod readBridge_leaseCheck γa (Γ.au mid) Γ.kv (auth.mdTokenOf md) n
+  imod readBridge_leaseCheck γa (Γ.au mid) Γ.kv Γ.cl (auth.mdTokenOf md) n
     (fun info => if req.2 then leaseKeysVerdictFrom (.on γa) n info γl j req.1 .read else iprop(True))
     (fun _ => iprop(True)) $$ [Hchk] with Hchk
   · iframe Hb Hchk
@@ -363,11 +315,11 @@ theorem leaseTTLEntry_live (T R : IProp GF) [Persistent T] (s : Loc)
     iapply Hk $$ %r %hid Hchk Hkeys
   | true =>
     simp only [↓reduceIte]
-    ihave Hkeys := leaseCheckV_M T E γa hM Γ.kv.rlog _ n _ $$ [Hw Hkeys]
+    ihave Hkeys := leaseCheckV_M T E γa hM Γ.cl _ n _ $$ [Hw Hkeys]
     · isplitr [Hkeys]
       · iExactEq Hw; rfl
       iexact Hkeys
-    imod readBridge_leaseCheck γa (Γ.au mid) Γ.kv (auth.mdTokenOf md) n
+    imod readBridge_leaseCheck γa (Γ.au mid) Γ.kv Γ.cl (auth.mdTokenOf md) n
       (fun info => [∗list] k ∈ r.keys, auth.permVerdictFrom (.on γa) n info k [] .read GoInterface.nil)
       (fun info => [∗list] k ∈ r.keys, auth.permVerdictFrom (.on (Γ.au mid)) n info k [] .read GoInterface.nil)
       $$ [Hkeys] with Hkeys
@@ -377,33 +329,15 @@ theorem leaseTTLEntry_live (T R : IProp GF) [Persistent T] (s : Loc)
     imodintro; iframe Hnc
     iapply Hk $$ %r %hid Hchk Hkeys
 
-abbrev authLeaseRunsAt (Γ : DistView) (mid : w64) (ql : Loc) (ics : List GoFunc) : IProp GF :=
-  iprop(grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
-      (@! etcdserverpb._Lease_LeaseGrant_Handler)
-      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
-      ics (etcdLeaseGrantSpecVOn Γ mid) ∗
-    grpcRunOkMd (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse)
-      (@! etcdserverpb._Lease_LeaseRevoke_Handler)
-      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
-      ics (etcdLeaseRevokeSpecVOn Γ mid) ∗
-    grpcRunOkMd (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse)
-      (@! etcdserverpb._Lease_LeaseLeases_Handler)
-      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
-      ics (leaseListEntry Γ mid) ∗
-    grpcRunOkMd (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse)
-      (@! etcdserverpb._Lease_LeaseTimeToLive_Handler)
-      (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql)
-      ics (leaseTTLEntry Γ mid))
-
 theorem authLeaseRuns_of_server (ql pl s : Loc) (A : v3rpc.KVAns GF)
     (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (il im iu : GoFunc) (γa : auth.AuthNames)
-    (Γ : DistView) (mid : w64) (hk : kvCongr ρ.kv Γ.kv) (hm : Γ.kv.lm = .revocable)
+    (Γ : DistView) (mid : w64) (hk : kvCongr ρ.kv Γ.kv)
     (hh : ρ.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
     (hM : E.authMode = .on γa) (HL : srvLevels (GF := GF))
     (hau : ρ.kv.au = true) (hA : A.revR = mvcc.api.mvccReaders E.γ 1)
     (HT : threadBound GF ≤ 2 ^ 30 - 1) (Hrb : receiptBound GF ≤ 2 ^ 62) (hP : leasePeersOk) :
     readMember (srvTLSId s) s E ρ.rd Γ mid γa ∗
-    serveLeaseLink Γ mid E ∗ server.memberLeaseReady s E ρ.rd Γ.kv.lm ∗ srvAuthLb s E ∗
+    server.memberLeaseReady s E ρ.rd Γ.kv.lm ∗ srvAuthLb s E ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ □ (|==> idCred ρ.ids 1) ∗
@@ -413,11 +347,11 @@ theorem authLeaseRuns_of_server (ql pl s : Loc) (A : v3rpc.KVAns GF)
       srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗ srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
       srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
       srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ⊢
-    □ authLeaseRunsAt Γ mid ql [il, im, iu] := by
+    □ (⌜Γ.kv.lm = .revocable⌝ -∗ authLeaseRuns Γ mid ql [il, im, iu]) := by
+  iintro ⟨#Hmem, #Hready, #Hlb, #Pv, #Ps, #HreqM, #HrdM, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hb, #Hrpl⟩ !> %hm
   have hlm : ρ.rd.kv.lm = .revocable := hk.2.2.2.2.2.2.2.2.1.trans hm
   rw [hm]
-  iintro ⟨#Hmem, #Hlink, #Hready, #Hlb, #Pv, #Ps, #HreqM, #HrdM, #HNR, #Hq, #Hat, #Hil, #Him, #Hiu, #Hb, #Hrpl⟩
-  ihave #Hruns := localLeaseRuns_of_server ql pl s A lcid lmid E ρ il im iu γa Γ mid hk hm hM hlm HL
+  ihave #Hruns := localLeaseRuns_of_server ql pl s A lcid lmid E ρ il im iu γa hM hlm HL
     hau hA HT Hrb hP $$ []
   · iframe #
   iunfold localLeaseRuns at Hruns
@@ -428,18 +362,17 @@ theorem authLeaseRuns_of_server (ql pl s : Loc) (A : v3rpc.KVAns GF)
   · iunfold leaseReadMember
     iunfold server.memberLeaseReady at Hready
     simp only [ite_true]
-    icases Hready with ⟨#Hl, #Htag⟩
+    icases Hready with ⟨#Hl, -⟩
     ihave ⟨#Hlrd, -⟩ := server.memberLeaseAt_lessorRd s E .revocable $$ Hl
     iunfold srvLessorRd at Hlrd
     icases Hlrd with ⟨%lp, -, #Hinv⟩
     iunfold lease.lessorInv at Hinv
     icases Hinv with ⟨-, -, -, #Hri⟩
-    iframe Hmem Hlink Htag Hri
-  imodintro
-  iunfold authLeaseRunsAt
+    iframe Hmem Hri
+  iunfold authLeaseRuns
   isplitr
   · iapply (grpcRunOkMd_lease (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse) _ _ _
-      (readMember T s E ρ.rd Γ mid γa) (client.etcdLeaseGrantSpecOn T E ρ (Γ.ls mid))
+      (readMember T s E ρ.rd Γ mid γa) (client.etcdLeaseGrantSpecOn T E ρ (mvcc.api.mvccLeases E.γ))
       (etcdLeaseGrantSpecVOn Γ mid) (etcdLeaseGrantSpecVOn_live T s E ρ Γ mid γa hM hau hk hh hr))
     iframe Hmem HG
   isplitr
@@ -450,11 +383,11 @@ theorem authLeaseRuns_of_server (ql pl s : Loc) (A : v3rpc.KVAns GF)
   isplitr
   · iapply (grpcRunOkMd_lease (Req := pbLeaseLeasesRequest) (Rep := pbLeaseLeasesResponse) _ _ _
       (leaseReadMember T s E ρ.rd Γ mid γa) (client.etcdLeaseLeasesSpecMd T E γl)
-      (leaseListEntry Γ mid) (leaseListEntry_live T s E ρ Γ mid γa hM hau hm hk hr))
+      (etcdLeaseLeasesSpecVOn Γ mid) (etcdLeaseLeasesSpecVOn_live T s E ρ Γ mid γa hM hau hk hr))
     iframe Hread HLs
   iapply (grpcRunOkMd_lease (Req := pbLeaseTimeToLiveRequest) (Rep := pbLeaseTimeToLiveResponse) _ _ _
     (leaseReadMember T s E ρ.rd Γ mid γa) (client.etcdLeaseTTLSpecMd T (leaseTTLRow s γl) E γl)
-    (leaseTTLEntry Γ mid) (leaseTTLEntry_live T (leaseTTLRow s γl) s E ρ Γ mid γa hM hau hk hr))
+    (etcdLeaseTTLSpecVOn Γ mid) (etcdLeaseTTLSpecVOn_live T (leaseTTLRow s γl) s E ρ Γ mid γa hM hau hk hr))
   iframe Hread HTTL
 
 end served

@@ -36,7 +36,7 @@ theorem memberUpAt_on_none (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AE
   icases Hup with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hauth, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
     -, #Hcca⟩
   simp only [Bool.cond_true, serveLink, serveAuthLink]
-  icases Hauth with ⟨#Hlb, #Hstore, ⟨%γa, %ha, #Hhist, #Hlive⟩, -⟩
+  icases Hauth with ⟨#Hlb, #Hstore, -, ⟨%γa, %ha, #Hhist, #Hlive⟩, -⟩
   iexists γa
   iframe Hhist Hlive
   rw [etcdstart.memberUpOnL_eq _ _ _ _ _ _ _ _ _ ρ.kv.au HE.2.1]

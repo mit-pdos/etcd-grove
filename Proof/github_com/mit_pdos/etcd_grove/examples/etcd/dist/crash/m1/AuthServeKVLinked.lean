@@ -51,7 +51,7 @@ theorem grpcRunOkMd_update_with {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInte
   iexists md; iframe Hmd H
 
 theorem authKVRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p q s : Loc)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64) (il im iu : GoFunc)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64) (mid' : w64) (il im iu : GoFunc)
     (hau : ρ.kv.au = true) (hrd : γr = ρ.rd) (hw : wl = none)
     (HL : srvLevels (GF := GF)) (hrb : receiptBound GF ≤ 2 ^ 62)
     (Γ : DistView) (γa : auth.AuthNames) (hM : E.authMode = .on γa)
@@ -61,7 +61,7 @@ theorem authKVRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗
         srvAuthLb s E ∗
-        v3rpc.kvServerAt p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none) cid mid n ∗
+        v3rpc.kvServerAt p s (v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none) cid mid' n ∗
         □ (|==> idCred ρ.ids 1) ∗
         v3rpc.quotaKVServerAt q ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
@@ -72,50 +72,50 @@ theorem authKVRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       □ authKVRuns Γ mid q [il, im, iu] := by
   subst γr wl
   iintro ⟨#Hmem, #Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, #Hb, #Hrp, #Hpin⟩
-  ihave #⟨Hp, Hr, Hd, Ht, -⟩ := client.etcd_kvRunOksM p q s E ρ ρ.rd none cid mid n il im iu
+  ihave #⟨Hp, Hr, Hd, Ht, -⟩ := client.etcd_kvRunOksM p q s E ρ ρ.rd none cid mid' n il im iu
     (fun _ => rfl) HL (by simp [hau]) $$ []
   · iframe #; ipureintro; exact Hany
   rw [hau]
   let T : IProp GF := srvTLSId s
-  ihave #Hw : memberWV T (memberView Γ γa) mid $$ []
+  ihave #Hw : memberWV T (memberView Γ γa) mid' $$ []
   · iunfold readMember at Hmem
     icases Hmem with ⟨-, -, #H, -⟩
-    iexact H
+    iExactEq H; rfl
   imodintro
   iunfold authKVRuns
-  ihave HpOn := grpcRunOkMd_mono _ _ _ _ (client.etcdPutSpecOn T E ρ cid mid)
+  ihave HpOn := grpcRunOkMd_mono _ _ _ _ (client.etcdPutSpecOn T E ρ cid mid')
     (by
       intro md o Φ Ψ
-      refine .trans ?_ (client.etcdPutSpecMWl_none true T E ρ cid mid md o Φ Ψ)
-      exact client.etcdPutSpecM_true T E ρ cid mid md o Φ Ψ) $$ Hp
+      refine .trans ?_ (client.etcdPutSpecMWl_none true T E ρ cid mid' md o Φ Ψ)
+      exact client.etcdPutSpecM_true T E ρ cid mid' md o Φ Ψ) $$ Hp
   isplitl [HpOn]
   · iapply (grpcRunOkMd_update_with (Req := pbPutRequest) (Rep := pbPutResponse) _ _ _
-      (memberWV T (memberView Γ γa) mid) (client.etcdPutSpecOn T E ρ cid mid) (etcdPutSpecVOn Γ)
-      (etcdPutSpecVOn_M hrb T E ρ cid mid (memberView Γ γa) hM hk hh hr))
+      (memberWV T (memberView Γ γa) mid') (client.etcdPutSpecOn T E ρ cid mid') (etcdPutSpecVOn Γ)
+      (etcdPutSpecVOn_M hrb T E ρ cid mid' (memberView Γ γa) hM hk hh hr))
     iframe Hw HpOn
-  ihave HrOn := grpcRunOkMd_mono _ _ _ _ (client.etcdRangeSpecOn T E ρ.rd cid mid)
+  ihave HrOn := grpcRunOkMd_mono _ _ _ _ (client.etcdRangeSpecOn T E ρ.rd cid mid')
     (by
       intro md o Φ Ψ
-      exact client.etcdRangeSpecM_true T E ρ.rd cid mid md o Φ Ψ) $$ Hr
+      exact client.etcdRangeSpecM_true T E ρ.rd cid mid' md o Φ Ψ) $$ Hr
   isplitl [HrOn]
-  · iapply (rangeRun_live hrb T s E ρ.rd cid mid Γ γa hM hau hk hh hr _ _ _)
+  · iapply (rangeRun_live hrb T s E ρ.rd cid mid mid' Γ γa hM hau hk hh hr _ _ _)
     iframe Hmem HrOn
-  ihave HdOn := grpcRunOkMd_mono _ _ _ _ (client.etcdDeleteSpecOn T E ρ cid mid)
+  ihave HdOn := grpcRunOkMd_mono _ _ _ _ (client.etcdDeleteSpecOn T E ρ cid mid')
     (by
       intro md o Φ Ψ
-      refine .trans ?_ (client.etcdDeleteSpecMWl_none true T E ρ cid mid md o Φ Ψ)
-      exact client.etcdDeleteSpecM_true T E ρ cid mid md o Φ Ψ) $$ Hd
+      refine .trans ?_ (client.etcdDeleteSpecMWl_none true T E ρ cid mid' md o Φ Ψ)
+      exact client.etcdDeleteSpecM_true T E ρ cid mid' md o Φ Ψ) $$ Hd
   isplitl [HdOn]
   · iapply (grpcRunOkMd_update_with (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) _ _ _
-      (memberWV T (memberView Γ γa) mid) (client.etcdDeleteSpecOn T E ρ cid mid) (etcdDeleteSpecVOn Γ)
-      (etcdDeleteSpecVOn_M hrb T E ρ cid mid (memberView Γ γa) hM hk hh hr))
+      (memberWV T (memberView Γ γa) mid') (client.etcdDeleteSpecOn T E ρ cid mid') (etcdDeleteSpecVOn Γ)
+      (etcdDeleteSpecVOn_M hrb T E ρ cid mid' (memberView Γ γa) hM hk hh hr))
     iframe Hw HdOn
-  ihave HtOn := grpcRunOkMd_mono _ _ _ _ (client.etcdTxnSpecOn T E ρ ρ.rd cid mid)
+  ihave HtOn := grpcRunOkMd_mono _ _ _ _ (client.etcdTxnSpecOn T E ρ ρ.rd cid mid')
     (by
       intro md o Φ Ψ
-      refine .trans ?_ (client.etcdTxnSpecMWl_none true T E ρ ρ.rd cid mid md o Φ Ψ)
-      exact client.etcdTxnSpecM_true T E ρ ρ.rd cid mid md o Φ Ψ) $$ Ht
-  iapply (txnRun_live hrb T s E ρ ρ.rd cid mid Γ γa hM hau hk hh hr hk hh hr _ _ _)
+      refine .trans ?_ (client.etcdTxnSpecMWl_none true T E ρ ρ.rd cid mid' md o Φ Ψ)
+      exact client.etcdTxnSpecM_true T E ρ ρ.rd cid mid' md o Φ Ψ) $$ Ht
+  iapply (txnRun_live hrb T s E ρ ρ.rd cid mid mid' Γ γa hM hau hk hh hr hk hh hr _ _ _)
   iframe Hmem HtOn
 
 end served
