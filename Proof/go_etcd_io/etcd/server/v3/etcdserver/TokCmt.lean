@@ -154,6 +154,23 @@ theorem tokCmtV_agree (cl : Option Cluster) (t u u' : GoString) :
   iapply (tokCmtD_agree c t u u')
   iframe H H'
 
+/-- **The namespace of the local generation's token registry** (#92 7728853931, 2026-12-15): disjoint from
+`srvRaftN`, `kvN`, `grpcConnN`, `authTieN` (all `nroot .@ _` with other strings). -/
+def tokCmtN : Namespace := nroot .@ "tok_cmt"
+
+/-- **R1 for one generation, per token** (#92 7728853931/7728933295, 2026-12-15; the apply side produces it): a token
+the generation's auth names `γa` issued, at an index `≥ 1`, is bound at the view's committed log, under an update at
+any mask holding `tokCmtN`. Per token (only issued tokens; no universal claim over a held authority, so consistent
+with `R1At_incompatible`). Consumed where the member checks a request's token (a WP: an update is available), not at
+an atomic update's commit. -/
+def R1Upd (γa : auth.AuthNames) (cl : Option Cluster) : IProp GF :=
+  iprop(□ ∀ (E : CoPset) (t u : GoString), ⌜(↑tokCmtN : CoPset) ⊆ E⌝ -∗ auth.tokIssued γa t u -∗
+    ⌜auth.tokIdxPos t⌝ ={E}=∗ tokCmtV cl t u)
+
+instance R1Upd_persistent (γa : auth.AuthNames) (cl : Option Cluster) :
+    Persistent (R1Upd (GF := GF) γa cl) := by
+  unfold R1Upd; infer_instance
+
 end api
 
 section ghost
