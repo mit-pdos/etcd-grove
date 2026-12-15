@@ -57850,6 +57850,17 @@ Update (2026-12-15, zeldovich-proving-2, coordinator's go-ahead): the check foun
 - Each producer wraps its `reqPropOkM` with `reqPropOkMC_intro` (`G := Gb`).
 - The other changed permits (`putPermitM`, `deletePermitM`, `txnPermitM`, `leaseGrantPermitM`/`leaseRevokePermitM`, `adminHistAu`, `v3rpc.kvOpAuOn`/`kvOpAuM`/`authHistAuT`) are named by no axiom statement and not by `etcd_robust.spec`'s closure (`etc/theorem-loc.py`, the etcd-dist collections).
 
+### 2026-12-15, #94 N1, zeldovich-proving-2, prometheus constructors restated over their `opaque` bodies (`NewCounter`'s pre)
+
+Spec: `prometheus.NewCounter.spec` (`Spec/github_com/prometheus/client_golang/prometheus/NewCounter.lean`). Until now it was the trust-boundary axiom `NewCounter.wp_proof`; now it is a theorem over the axiom `NewCounter.implOk` (`Proof/.../prometheus/ImplOk.lean`).
+
+Defect: its pre was `True`, and its post claims `metric.counterSpec c` (`Inc`/`Add` return). Since `counter`'s methods are translated (`counter.go:123-160`, #94 N1), the witness of the restated axiom proves that claim from their proofs. Those need `sync/atomic`'s and `math`'s `isPkgInit`, which only the package's own `isPkgInitSome` gives. With pre `True`, no model satisfies the claim in every instance.
+
+Evidence: `counter.Inc` calls `atomic.AddUint64`, and `counter.Add` calls `math.Float64bits` and `atomic.CompareAndSwapUint64` (client_golang v1.24.1). Go runs `NewCounter` only after the package's initializer, so every caller holds `isPkgInitSome`; `wp_apply`'s `iPkgInit` discharges it at each call site.
+
+Proposed change: the pre `True` becomes `isPkgInitSome pkg_id.github_com.prometheus.client_golang.prometheus`. This strengthens a pre, and it takes the package's `Assumptions`. The other ten constructors' specs are unchanged.
+
+Decision: proposed (proving-2), with N1's review request (coordinator-E, #94).
 ### 2026-12-15, #94 7740193200 (ruling (a), also 7729877262), zeldovich-proving-2, etcdserver's `init.0` consumes its 19 metrics' registration rights
 
 Spec: `Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk` (trust-boundary axiom, the names-only `init.«0»` of `metrics.go`), and etcdserver's `wp_initialize'_res` (generated, `etc/gen-init.py`) with the `regQs` of every package whose import closure holds etcdserver.
