@@ -331,7 +331,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
-    %k0, %γil, %ρw, %p, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Hcca, #Hauth, Hkeep⟩)
+    %k0, %γil, %ρw, %p, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
@@ -372,7 +372,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
     exact hmem srv ρ.rd γrn.commit0 (by rw [hraft])
   iframe Hil Hauth Hoff
   have hraftR : ρ.rd.raft.raft = { c.γ with reg := r } := by rw [hraft]
-  iframe Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Hcca
+  iframe Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
   isplitl [HQo]
   · iExactEq HQo; rfl
   isplitl [HQs]
