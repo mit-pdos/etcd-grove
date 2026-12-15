@@ -1,8 +1,7 @@
 /- Install the lookup invariant before handing token issuance to the apply worker. -/
 module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthComp
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TokIssuer
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RootAuth
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RootTok
 
 @[expose] public section
 set_option linter.unusedSectionVars false
@@ -19,15 +18,6 @@ registry for the same provider and the same committed log. -/
 theorem guardedTok_install (r : ServerRaftNames) (E : apply.AEnv GF) (γa : auth.AuthNames)
     (k : w64) (h : E.authMode = .on γa) :
     authFreshInit (GF := GF) E.authMode ⊢ |={⊤}=> acTok r (.on γa) k ∗ tokRegistry r γa.tok ∗ auth.rootSource γa.tok := by
-  rw [← srvTokRights_eq r (.on γa) E k h]
-  unfold srvTokRights authFreshInit
-  rw [h]
-  iintro H
-  imod auth.rootSource_alloc ⊤ with ⟨%γp, #Hsrc⟩
-  imod tokIssuer_install_at r γa.tok γp ⊤ $$ H with ⟨Hist, #Hreg, #Hroot⟩
-  ihave #Hsrc := Hsrc $$ %γa.tok Hroot
-  imodintro; iframe Hreg Hsrc
-  iexists (0 : Int); iframe Hist
-  ipureintro; word
+  exact srvAcTok_install r E γa k h
 
 end Perennial.EtcdGrove

@@ -21,6 +21,21 @@ def srvRootAuth (s : Loc) (γa : auth.AuthNames) : IProp GF :=
 instance (s : Loc) (γa : auth.AuthNames) : Persistent (srvRootAuth (GF := GF) s γa) := by
   unfold srvRootAuth; infer_instance
 
+/-- Carry the root resources even where the server contract hides the auth names. -/
+def srvRootAuthAt (s : Loc) (M : auth.AuthMode) : IProp GF :=
+  iprop(□ ∀ γa : auth.AuthNames, ⌜M = .on γa⌝ -∗ srvRootAuth s γa)
+
+instance (s : Loc) (M : auth.AuthMode) : Persistent (srvRootAuthAt (GF := GF) s M) := by
+  unfold srvRootAuthAt; infer_instance
+
+theorem srvRootAuthAt_intro (s : Loc) (M : auth.AuthMode) (γa : auth.AuthNames) (h : M = .on γa) :
+    srvRootAuth (GF := GF) s γa ⊢ srvRootAuthAt s M := by
+  subst M
+  unfold srvRootAuthAt
+  iintro #H !> %γ %he
+  cases he
+  iexact H
+
 theorem srvRootAuth_pack (s : Loc) (γa : auth.AuthNames) (M : auth.AuthMode)
     (tp st : GoInterface) (hm : M = .on γa) :
     srvAuthStoreAddr s ↦□ st ∗
