@@ -321,6 +321,8 @@ opaque Perennial.github_com.despreston.go_craq.StdLogger
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
+opaque Perennial.k8s_io.client_go.features.init.«0».impl
+opaque Perennial.k8s_io.client_go.util.consistencydetector.init.«0».impl
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl
