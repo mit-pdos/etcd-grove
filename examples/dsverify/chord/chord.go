@@ -163,6 +163,15 @@ func Join(conf *Config, trans Transport, existing string) (*Ring, error) {
 		for _, s := range succs {
 			vn.insertSuccessor(s)
 		}
+		// The answer may name no vnode but this one: the ring still lists it when it restarts with
+		// the same id. Then take the existing host's vnodes, in their clockwise places: a successor
+		// too far along the ring, which stabilization moves back to the true one
+		// (issues/go-chord-rejoin-no-successor).
+		if vn.successors[0] == nil {
+			for _, h := range hosts {
+				vn.insertSuccessor(h)
+			}
+		}
 		vn.mu.Unlock()
 	}
 

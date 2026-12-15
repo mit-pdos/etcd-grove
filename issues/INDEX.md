@@ -4,7 +4,7 @@
 
 The bugs with a valid failing Go test (format: [README.md](README.md)); the findings without one are in [../nonissues/](../nonissues/INDEX.md).
 
-## Not reported (120)
+## Not reported (121)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -103,6 +103,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [clientv3: Watcher.Close can hang forever after the member refuses a watch](etcd-watch-close-hang-refused-create.md) | no | etcd-io/etcd#10131 issue closed; etcd-io/etcd#14296 pr merged |
 | [clientv3: after a reconnect, a watch from the current revision delivers an event committed before the watch](etcd-watch-current-resume-past-event.md) | no | etcd-io/etcd#15248 pr merged |
 | [watch: a PrevKv watch's first events can arrive without PrevKv when the key is written while the watch is created](etcd-watch-prevkv-before-created.md) | no | kubernetes/kubernetes#121285 issue closed; kubernetes/kubernetes#100112 issue closed; etcd-io/etcd#6120 issue closed |
+| [Join: a node that restarts and rejoins can be left without a successor, and lookups fail from then on](go-chord-rejoin-no-successor.md) | no |  |
 | [grpc-go: marshaling a message whose encoding is over 2^48 bytes panics instead of failing with ResourceExhausted](grpc-codec-alloc-before-size-check.md) | no | grpc/grpc-go#9056 issue closed |
 | [gryff: at five replicas, the optimized fast quorum makes RMWs either non-linearizable or blocked by two crashes](gryff-epaxos-five-replicas-fast-quorum-rmw.md) | no |  |
 | [gryff: with six or more replicas, the first read-modify-write crashes its replica](gryff-epaxos-rmw-six-replicas-panic.md) | no |  |

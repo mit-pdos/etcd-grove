@@ -94,7 +94,10 @@ def chord_robust.spec : Prop :=
 | `issues/go-chord-tcp-ping-misdispatched`: a Ping on a reused connection runs as the previous request; it reads a live vnode as dead, or crashes the server. gob omits the zero `ReqType`, and the header is decoded into a reused value; upstream #9 patched one symptom | yes | a fresh header per request |
 | `issues/go-chord-joining-node-panic`: a lookup reaching a joining vnode dereferences its nil successor; also stabilization's `panic("Node has no successor!")`, and `Lookup`'s `[-1]` on an empty answer | yes | errors instead |
 | `issues/go-chord-vnode-state-data-race`: vnode state read and written by timers, RPC handlers and `Lookup`'s caller with no lock (upstream #13, closed unfixed); `Lookup` returns the live successor slice | yes | a mutex per vnode, never held across an RPC; copies out; conditional updates after RPCs |
-| `nonissues/go-chord-lookup-repeats-vnodes`: out-of-order and repeated vnodes under churn | no | none (not checked) |
+| `issues/go-chord-lookup-repeats-vnodes`: out-of-order and repeated vnodes when calls fail, no churn needed | yes | the successor list an ordered set, as MIT Chord's location table (O1, §7) |
+| `issues/go-chord-rejoin-no-successor`: a vnode that rejoins under the same id can be told its successor is itself, and is stuck (liveness) | no | `Join` falls back to the existing host's vnodes |
+| `nonissues/go-chord-loopy-ring`: after faults, a ring winding twice that stabilization does not repair (liveness) | no | none |
+| `nonissues/go-chord-all-successors-dead`: a vnode whose known successors all died keeps the last forever (liveness) | no | none |
 | `nonissues/go-chord-gob-error-replies-dropped`: every error reply fails to encode (gob, the `error` interface) and closes the connection | no | none yet (Q1) |
 
 The fork's own tests pass (`go test -vet=off .`). One of them, `TestVnodeCheckNewSuccAlivePanic`,
