@@ -14,11 +14,11 @@
 roots \bv3rpc\.(etcd_model_of_server|etcdReached_of_hdr|etcdState_of_range|etcdState_of_txnRead|revToken_of_put)$
 roots \bclient\.(client_(put|get|delete|txn)_end_to_end|client_get_after_put|etcd_kv_served)$
 roots \brecipes\.(recipes_kv_of_km|recipes_client_of_km|queue_vertical)$
-axiom NewLoggableTxnRequest.wp_proof 4706489188378337108
+axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom RangeRequest.String.wp_proof 1657697191162851352
-axiom context.WithValue.wp_proof 17883456205200451341
+axiom context.WithValue.wp_proof 13373486472089185988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
-axiom grpc.ClientConn.Invoke.wp_proof 11276660679038344366
+axiom grpc.ClientConn.Invoke.wp_proof 5536160986791014622
 axiom pbCompactionRequestT_reg 15088682823916518653
 axiom pbCompactionResponseT_reg 4831859109151333355
 axiom pbDeleteRangeRequestT_reg 16976528564264494080
@@ -27,11 +27,11 @@ axiom pbPutRequestT_reg 15458087354548748996
 axiom pbPutResponseT_reg 15615434814767575098
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 17903387546231624408
-axiom pbTxnRequestT_reg 3227040675853192779
-axiom pbTxnResponseT_reg 16890411574112037861
+axiom pbTxnRequestT_reg 18256044683274968493
+axiom pbTxnResponseT_reg 12345864164884906319
 axiom promSrvMetrics 10664051920430689768
-axiom prometheus.HistogramVec.WithLabelValues.implOk 16544337400080449927
-axiom prometheus.histogram.Observe.implOk 15999510379505035312
+axiom prometheus.HistogramVec.WithLabelValues.implOk 15188985095694314941
+axiom prometheus.histogram.Observe.implOk 6546286413456723588
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 axiom proto.Marshal.wp_proof 456025481542121744
 axiom proto.MarshalIRR.wp_proof 10276295464073147502
@@ -39,7 +39,7 @@ axiom proto.Size.wp_proof 14803234291184421461
 axiom proto.Unmarshal.wp_proof 13348587000803964113
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 14006659893552300010
+axiom storage.NewBackendQuota.wp_proof 6950427744719167160
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 10435875112353122571
 axiom zap.Stack.wp_proof 17341584060487746617

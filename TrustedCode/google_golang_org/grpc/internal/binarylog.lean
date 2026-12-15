@@ -38,39 +38,39 @@ variable [GooseExts] [GoGlobalContext]
 top-level function value into the variable. Cannot panic; writes only the variable. Untranslated
 because its type names `metadata.MD` and `binarylog/grpc_binarylog_v1`'s `*Metadata`, a protobuf
 package not translated. -/
-opaque MdToMetadataProto.init : val
+opaque MdToMetadataProto.init [GooseExts] [GoGlobalContext] : val
 
 /-- `AddrToProto = addrToProto` (`binarylog_testutil.go`, "for testing only"): stores a top-level
 function value into the variable. Cannot panic; writes only the variable. Untranslated because its
 type names `net.Addr` and `grpc_binarylog_v1`'s `*Address`. -/
-opaque AddrToProto.init : val
+opaque AddrToProto.init [GooseExts] [GoGlobalContext] : val
 
 /-- `longMethodConfigRegexp = regexp.MustCompile(longMethodConfigRegexpStr)` (`env_config.go`), the
 constant pattern `` ^([\w./]+)/((?:\w+)|[*])(.+)?$ ``. `MustCompile` panics only if the pattern does
 not compile; this constant compiles (checked with Go's `regexp.Compile`, go1.26, `nil` error; and Go
 runs it at the start of every program importing grpc, whatever its environment). Allocates the
 compiled `*Regexp` and writes only the variable. -/
-opaque longMethodConfigRegexp.init : val
+opaque longMethodConfigRegexp.init [GooseExts] [GoGlobalContext] : val
 
 /-- `headerConfigRegexp = regexp.MustCompile(headerConfigRegexpStr)` (`env_config.go`), the constant
 pattern `` ^{h(?::(\d+))?}$ ``: compiles (as `longMethodConfigRegexp.init`), so no panic; writes only
 the variable. -/
-opaque headerConfigRegexp.init : val
+opaque headerConfigRegexp.init [GooseExts] [GoGlobalContext] : val
 
 /-- `messageConfigRegexp = regexp.MustCompile(messageConfigRegexpStr)` (`env_config.go`), the constant
 pattern `` ^{m(?::(\d+))?}$ ``: compiles (as `longMethodConfigRegexp.init`), so no panic; writes only
 the variable. -/
-opaque messageConfigRegexp.init : val
+opaque messageConfigRegexp.init [GooseExts] [GoGlobalContext] : val
 
 /-- `headerMessageConfigRegexp = regexp.MustCompile(headerMessageConfigRegexpStr)` (`env_config.go`),
 the constant pattern `` ^{h(?::(\d+))?;m(?::(\d+))?}$ ``: compiles (as `longMethodConfigRegexp.init`),
 so no panic; writes only the variable. -/
-opaque headerMessageConfigRegexp.init : val
+opaque headerMessageConfigRegexp.init [GooseExts] [GoGlobalContext] : val
 
 /-- `DefaultSink Sink = &noopSink{}` (`sink.go`): allocates an empty struct and stores the interface
 value into the variable. Cannot panic; writes only the variable. Untranslated because the interface
 `Sink`'s method set names `*grpc_binarylog_v1.GrpcLogEntry`. -/
-opaque DefaultSink.init : val
+opaque DefaultSink.init [GooseExts] [GoGlobalContext] : val
 
 end code
 end

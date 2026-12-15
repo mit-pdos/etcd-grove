@@ -8,15 +8,15 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update (none yet: no Link.lean).
 roots ^Proof/go_etcd_io/etcd/client/v3/experimental/recipes/(Link|Results)\.lean$
 axiom fmt.Sscanf.wp_proof 11889587505916394951
-axiom grpc.ClientConn.Invoke.wp_proof 11276660679038344366
+axiom grpc.ClientConn.Invoke.wp_proof 5536160986791014622
 axiom pbDeleteRangeRequestT_reg 16976528564264494080
 axiom pbDeleteRangeResponseT_reg 7409490869152864787
 axiom pbPutRequestT_reg 15458087354548748996
 axiom pbPutResponseT_reg 15615434814767575098
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 17903387546231624408
-axiom pbTxnRequestT_reg 3227040675853192779
-axiom pbTxnResponseT_reg 16890411574112037861
+axiom pbTxnRequestT_reg 18256044683274968493
+axiom pbTxnResponseT_reg 12345864164884906319
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl

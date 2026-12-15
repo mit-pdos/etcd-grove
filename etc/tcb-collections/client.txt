@@ -10,16 +10,16 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/(Link|Results)\.lean$
 axiom Client.Close.wp_proof 17262419144879280991
-axiom NewLoggableTxnRequest.wp_proof 4706489188378337108
+axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
 axiom RangeRequest.String.wp_proof 1657697191162851352
-axiom WithRequireLeader.wp_proof 1189739801969037909
+axiom WithRequireLeader.wp_proof 3829187328738195188
 axiom addrClaim 10817172934494456732
-axiom context.WithCancelValCtx.wp_proof 17617193339486796618
-axiom context.WithValue.wp_proof 17883456205200451341
+axiom context.WithCancelValCtx.wp_proof 230590178252144836
+axiom context.WithValue.wp_proof 13373486472089185988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
-axiom grpc.ClientConn.Invoke.wp_proof 11276660679038344366
-axiom grpc.ClientConn.NewStream.wp_proof 13281678728165830568
-axiom grpc.WithKeepaliveParams.wp_proof 14488431120724895702
+axiom grpc.ClientConn.Invoke.wp_proof 5536160986791014622
+axiom grpc.ClientConn.NewStream.wp_proof 8857069508531034979
+axiom grpc.WithKeepaliveParams.wp_proof 9228955068405902320
 axiom grpcProtoCodec 16319175714384247652
 axiom grpcSrvAtLis 1169965414712807519
 axiom pbAuthEnableRequestT_reg 17069413549252020874
@@ -52,11 +52,11 @@ axiom pbPutRequestT_reg 15458087354548748996
 axiom pbPutResponseT_reg 15615434814767575098
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 17903387546231624408
-axiom pbTxnRequestT_reg 3227040675853192779
-axiom pbTxnResponseT_reg 16890411574112037861
+axiom pbTxnRequestT_reg 18256044683274968493
+axiom pbTxnResponseT_reg 12345864164884906319
 axiom promSrvMetrics 10664051920430689768
-axiom prometheus.HistogramVec.WithLabelValues.implOk 16544337400080449927
-axiom prometheus.histogram.Observe.implOk 15999510379505035312
+axiom prometheus.HistogramVec.WithLabelValues.implOk 15188985095694314941
+axiom prometheus.histogram.Observe.implOk 6546286413456723588
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 axiom proto.Marshal.wp_proof 456025481542121744
 axiom proto.MarshalIRR.wp_proof 10276295464073147502
@@ -65,14 +65,14 @@ axiom proto.Unmarshal.wp_proof 13348587000803964113
 axiom rand.Float64.wp_proof 770583207606792883
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 14006659893552300010
+axiom storage.NewBackendQuota.wp_proof 6950427744719167160
 axiom streamKeyFromCtx.wp_proof 6256187275587751740
 axiom strings.SplitN.wp_proof 4703974774178232740
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 10435875112353122571
 axiom v3rpc.pbWatchRequestT_reg 8645142109413682300
 axiom v3rpc.pbWatchResponseT_reg 16868547714882690416
-axiom withVersion.wp_proof 10652680955364984197
+axiom withVersion.wp_proof 2588678736943414531
 axiom zap.Stack.wp_proof 17341584060487746617
 opaque Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.WithLabelValues.impl
 opaque Perennial.github_com.prometheus.client_golang.prometheus.GaugeVec.With.impl
