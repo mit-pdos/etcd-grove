@@ -818,7 +818,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hfixE⟩ := HenvW.2.2.2
   ihave Hle : srvLessorEpoch (GF := GF) s ρ.kv (mvcc.api.mvccLeases E.γ) cw $$ [Hle]
   · rw [← hfixE.le]; iexact Hle
-  iunfold srvLessorEpoch at Hle
+  iunfold srvLessorEpoch at Hle; iunfold srvLessorEpochAt at Hle
   icases Hle with ⟨%lE, %εE, #HlE, HepE, #HpoolE, %HεE, HrvE⟩
   ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlE Hlpf
   subst HlEq
@@ -940,7 +940,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   -- (#90 r36) the epoch half back into `E.LE`
   ihave Hle : E.LE (srvClaimM γr A') $$ [HehE HrvE]
   · rw [hfixE.le]
-    iunfold srvLessorEpoch
+    iunfold srvLessorEpoch; iunfold srvLessorEpochAt
     iexists lease.lessorIface lp, εE
     iframe Hlpf HpoolE
     isplitl [HehE]
