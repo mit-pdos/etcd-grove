@@ -66,9 +66,9 @@ abbrev foreign.spec : Prop :=
       writeAuD Γ.kv (principalOf cfg) (.leaseRevoke id) L₀ Qr ∗
       □ (∀ σ : KVState, ⌜id ∈ σ.leases.ids⌝ -∗ Qr σ -∗ writeCheckedD [addr] Γ γR (principalOf cfg) (irrLeaseRevoke id) L₀ -∗
           R ={⊤}=∗ False) ∗
-      □ (∀ n : Nat, ⌜n₀ ≤ n⌝ -∗
+      □ (∀ k : GoString, ⌜who = go!"v" ∨ k = forbidden⌝ -∗ ∀ n : Nat, ⌜n₀ ≤ n⌝ -∗
           leaseCheckD (Γ.au mid) (principalOf cfg) n
-            (fun info => auth.permVerdictFrom (.on (Γ.au mid)) n info forbidden [] .read GoInterface.nil) -∗
+            (fun info => auth.permVerdictFrom (.on (Γ.au mid)) n info k [] .read GoInterface.nil) -∗
           R ={⊤}=∗ False) }}
     (App (App (App (App (Val (@! client.foreign)) (Val #cl)) (Val #who)) (Val #id)) (Val #forbidden))
   {{ RET #(); levelTok 0 ∗ R }}

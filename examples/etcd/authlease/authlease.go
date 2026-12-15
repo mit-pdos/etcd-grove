@@ -14,10 +14,11 @@
 //     1 mod k): Grant, Revoke(Lu), TimeToLive(Lu) with and without keys, and Leases are refused;
 //  2. u: a put of a/x with Lz and the same put inside a transaction are refused, and
 //     root's Get(a/x) then finds no key;
-//  3. u: Revoke(Lz) is refused. If root finds z/lease, it still has Lz;
+//  3. u: Revoke(Lz) is refused. If root finds z/lease, it still has Lz.
+//     An empty result is allowed. The driver does not check why the key disappeared.
 //  4. u: TimeToLive(Lz) with keys does not return z/lease;
 //  5. v (member 2 mod k, no role): Revoke(Lu) is refused and TimeToLive(Lu) with keys
-//     does not return a/lease.
+//     returns no keys.
 //
 // and finally u revokes its own Lu (permitted: u may write a/lease and a/txn), and root's Get of
 // a/lease and of a/txn, through member 0, find no key: the revocation or expiry deleted the attached keys.
@@ -181,7 +182,7 @@ func noAuth(cli *clientv3.Client, who string, id clientv3.LeaseID) {
 	refused(who, "Leases", err)
 }
 
-// foreign checks that who cannot revoke id or read forbidden via TimeToLive.
+// foreign requires a failed revoke. TimeToLive must return no keys to v and must never return z/lease to u.
 // The listing contains only IDs.
 func foreign(cli *clientv3.Client, who string, id clientv3.LeaseID, forbidden string) {
 	ctx, cancel := reqCtx(who)
@@ -193,6 +194,9 @@ func foreign(cli *clientv3.Client, who string, id clientv3.LeaseID, forbidden st
 	cancel()
 	if err == nil {
 		for _, kb := range resp.Keys {
+			if who == "v" {
+				panic("authlease: v's TimeToLive with keys returned a key")
+			}
 			if string(kb) == forbidden {
 				panic("authlease: " + who + "'s TimeToLive with keys returned " + forbidden)
 			}

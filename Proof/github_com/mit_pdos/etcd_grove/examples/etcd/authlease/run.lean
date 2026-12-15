@@ -1214,7 +1214,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
       (Or.inr (Or.inr (Or.inr ⟨rfl, not_inRangeK_zK⟩)))
       (step_revoke_missing lz) $$ [Hinvu HlbZ Hps1 Hfix₂ Htls₂]
   · iframe #
-  ihave #Hfu1 := foreign_key_refuted su wu.E wu.γa _ Lset i₂ go!"u" zK HR₂.1 (by decide) (Or.inl ⟨rfl, not_inRangeK_zK⟩)
+  ihave #Hfu1 := foreign_key_refuted su wu.E wu.γa _ Lset i₂ go!"u" zK HR₂.1 (Or.inl ⟨rfl, not_inRangeK_zK⟩)
       $$ [Hfix₂ Htls₂]
   · iframe #
   wp_apply (wp_foreign ucl go!"u" xu.1.Client' lz zK su wu.E { xu.2.ρ with wait := wu.γw } wu.γa i₂ mz
@@ -1240,7 +1240,7 @@ theorem run.wp_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [Has
   ihave #Hrvv := revokeLu_update sv wv.E wv.γa { xv.2.ρ with wait := wv.γw } Lset i₃ go!"v" γc lz lu ps3
     hps3 hlu0 HR₃.1 (Or.inr (Or.inr rfl)) $$ [Hinvv HlbU Hps3 Hfix₃ Htls₃]
   · iframe #
-  ihave #Hfv1 := foreign_key_refuted sv wv.E wv.γa _ Lset i₃ go!"v" aK HR₃.1 (by decide) (Or.inr rfl)
+  ihave #Hfv1 := foreign_key_refuted sv wv.E wv.γa _ Lset i₃ go!"v" aK HR₃.1 (Or.inr rfl)
       $$ [Hfix₃ Htls₃]
   · iframe #
   wp_apply (wp_foreign vcl go!"v" xv.1.Client' lu aK sv wv.E { xv.2.ρ with wait := wv.γw } wv.γa i₃ mu

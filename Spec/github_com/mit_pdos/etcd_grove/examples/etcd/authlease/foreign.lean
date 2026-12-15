@@ -2,7 +2,7 @@
 A client acting as `who` tries to revoke another principal's lease. A successful revocation
 requires the lease to be live, in which case the caller refutes its update. A successful
 `TimeToLive` response with keys must pass a read check for each key it returns. The caller
-refutes this for `forbidden`. The ID listing may succeed, including after expiry.
+refutes this for any key for v and for `forbidden` for u. The ID listing may succeed, including after expiry.
 -/
 module
 
@@ -38,7 +38,8 @@ abbrev foreign.spec : Prop :=
       □ (∀ (conn : Loc) (ctx : GrpcMd), attemptTokOk conn (akTokP γa who) -∗
           ⌜ctx = akOut who⌝ -∗ clientOpAuOn (srvTLSId s) E ρ conn ctx (.leaseRevoke id) Qr) ∗
       □ (∀ σ : KVState, ⌜id ∈ σ.leases.ids⌝ -∗ Qr σ -∗ R ={⊤}=∗ False) ∗
-      □ (∀ (tok : Option GoString) (keys : List GoString), ⌜forbidden ∈ keys⌝ -∗ akTokSeen γa who tok -∗
+      □ (∀ k : GoString, ⌜who = go!"v" ∨ k = forbidden⌝ -∗
+          ∀ (tok : Option GoString) (keys : List GoString), ⌜k ∈ keys⌝ -∗ akTokSeen γa who tok -∗
           leaseCheckFrom (srvTLSId s) E tok n (fun info =>
             [∗list] j ∈ keys, auth.permVerdictFrom E.authMode n info j [] .read GoInterface.nil) ={⊤}=∗ False)) }}
     (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.authlease.foreign)) (Val #cli))

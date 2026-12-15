@@ -143,15 +143,20 @@ theorem foreign.wp_proof
       wp_apply wp_load_slice_index ks (sint.Z i) kbs DFrac.discard kb Hi.1 $$ [Hks] as -
       · iframe #; ipureintro; exact Hkb_lookup
       ihave #Hkb := BigSepL2.bigSepL2_lookup Hkb_lookup hkv $$ Hkbs
+      by_cases hbad : who = go!"v" ∨ k = forbidden
+      · iapply fupd_wp
+        imod Hs with #Hs
+        have hin : k ∈ m'.keys := List.mem_of_getElem? hkv
+        imod HnoT $$ %k %hbad %tok %(m'.keys) %hin Hs Hck with ⟨⟩
+      (try wp_auto)
+      wp_if_destruct
+      · exact absurd (Or.inl rfl) hbad
       (try wp_auto)
       wp_apply wp_bytes_to_string kb k DFrac.discard $$ [Hkb] as -
       · iframe #
       (try wp_auto)
       wp_if_destruct
-      · iapply fupd_wp
-        imod Hs with #Hs
-        have hin : forbidden ∈ m'.keys := Hif ▸ List.mem_of_getElem? hkv
-        imod HnoT $$ %tok %(m'.keys) %hin Hs Hck with ⟨⟩
+      · exact absurd (Or.inr Hif) hbad
       · (try wp_auto)
         wp_for_post
         iframe

@@ -646,14 +646,14 @@ theorem RunAuthLease.wp_proof
     (opChecksLeaseD_revoke Γ.kv _ lz) (userOk_some_akUser _ (Or.inl rfl)) hcellZ hwu
     (step_revoke_missing lz) $$ [Hinv HlbZ Hps1 Hfz]
   · iframe #
-  ihave #Hru := foreign_refutesD Γ γR midu Lset mu γz hs rr hadm hst (some go!"u") zK (Or.inl ⟨rfl, rfl⟩)
+  ihave #Hru := foreign_refutesD Γ γR midu Lset mu γz hs rr hadm hst go!"u" zK (Or.inl ⟨rfl, rfl⟩)
     $$ HkvI Hfz Hfdu
-  ihave #HnoTu : □ (∀ n : Nat, ⌜mu ≤ n⌝ -∗
+  ihave #HnoTu : □ (∀ k : GoString, ⌜go!"u" = go!"v" ∨ k = zK⌝ -∗ ∀ n : Nat, ⌜mu ≤ n⌝ -∗
       leaseCheckD (Γ.au midu) (some go!"u") n
-        (fun info => auth.permVerdictFrom (.on (Γ.au midu)) n info zK [] .read GoInterface.nil) -∗
+        (fun info => auth.permVerdictFrom (.on (Γ.au midu)) n info k [] .read GoInterface.nil) -∗
       monoNatAuthOwn γc.a (1 : Qp).half 0 ={⊤}=∗ False) $$ []
-  · iintro !> %n %hn Hc _
-    iapply Hru $$ %n %hn Hc
+  · iintro !> %k %hbad %n %hn Hc _
+    iapply Hru $$ %k %hbad %n %hn Hc
   wp_apply (wp_foreign ucl go!"u" au lz zK V Γ midu ucfg γR Lset mu (orMissing lz (fun _ => iprop(False)))
       (monoNatAuthOwn γc.a (1 : Qp).half 0) hau hls hauth hlm hγR (fun h => absurd h (by decide)) hAs)
     $$ [$Hlt Ha] as ⟨Hlt, Ha⟩
@@ -665,20 +665,20 @@ theorem RunAuthLease.wp_proof
     iexfalso; iexact Hf
   (try wp_auto)
   -- `foreign(vcli, "v", lu, aKey)` at `av`: a revocation of `Lu` tells `revoked`, refuted while the main
-  -- thread holds u's revocation unpermitted (`cell_not_revoked`); its TimeToLive check at `a/lease` refuted from
+  -- thread holds u's revocation unpermitted (`cell_not_revoked`); its TimeToLive check at any key refuted from
   -- the frozen floor
   ihave #Hrvv := revokeLu_updateD Γ.kv γc γz hs Lset Lset rr (some go!"v") go!"v" lz lu ps3 hps3 hlu0
     (List.prefix_refl _) hadm hst (userOk_some_akUser _ (Or.inr rfl)) (Or.inr (Or.inr rfl))
     $$ [Hinv HlbU Hps3 Hfz]
   · iframe #
-  ihave #Hrv := foreign_refutesD Γ γR midv Lset mv γz hs rr hadm hst (some go!"v") aK (Or.inr ⟨rfl, rfl⟩)
+  ihave #Hrv := foreign_refutesD Γ γR midv Lset mv γz hs rr hadm hst go!"v" aK (Or.inr rfl)
     $$ HkvI Hfz Hfdv
-  ihave #HnoTv : □ (∀ n : Nat, ⌜mv ≤ n⌝ -∗
+  ihave #HnoTv : □ (∀ k : GoString, ⌜go!"v" = go!"v" ∨ k = aK⌝ -∗ ∀ n : Nat, ⌜mv ≤ n⌝ -∗
       leaseCheckD (Γ.au midv) (some go!"v") n
-        (fun info => auth.permVerdictFrom (.on (Γ.au midv)) n info aK [] .read GoInterface.nil) -∗
+        (fun info => auth.permVerdictFrom (.on (Γ.au midv)) n info k [] .read GoInterface.nil) -∗
       monoNatAuthOwn γc.a (1 : Qp).half 0 ={⊤}=∗ False) $$ []
-  · iintro !> %n %hn Hc _
-    iapply Hrv $$ %n %hn Hc
+  · iintro !> %k %hbad %n %hn Hc _
+    iapply Hrv $$ %k %hbad %n %hn Hc
   wp_apply (wp_foreign vcl go!"v" av lu aK V Γ midv vcfg γR Lset mv (orMissing lu (revoked γc))
       (monoNatAuthOwn γc.a (1 : Qp).half 0) hau hls hauth hlm hγR (fun h => absurd h (by decide)) hAs)
     $$ [$Hlt Ha] as ⟨Hlt, Ha⟩

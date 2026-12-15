@@ -1340,7 +1340,7 @@ noncomputable def noAuth.impl [GooseExts] [GoGlobalContext] : val :=
     TimeToLive with keys is refused or returns no key forbidden (the key of id who may not read), and
     its Leases returns lease IDs only (the result ignored: it carries no key).
 
-    Both drivers check the keys returned by a successful TimeToLive call.
+    The TTL response may contain no keys for v. For u it must omit z/lease.
     Expiry can remove an attachment before the check. Leases returns only IDs.
 
     During snapshot installation, lessor.Recover loads the leases before kv.Restore
@@ -1438,12 +1438,19 @@ noncomputable def foreign.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "kb"))) (App (Val (GoInstruction (GoLoad go.string))) (Var "forbidden")))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"dist authLease: ")) (App (Val (GoInstruction (GoLoad go.string))) (Var "who")))) (Val #(go!"'s TimeToLive with keys returned ")))) (App (Val (GoInstruction (GoLoad go.string))) (Var "forbidden")))))
   (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
   (App (Val doExecute)
   (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "who")) (Val #(go!"v")))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"dist authLease: v's TimeToLive with keys returned a key")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)
@@ -1480,7 +1487,7 @@ noncomputable def foreign.impl [GooseExts] [GoGlobalContext] : val :=
 /-- absent (authlease's, copied) reports whether root's Get of k succeeded and found no key; it
     panics if the Get succeeded and found one.
 
-    go: authlease.go:135:6 -/
+    go: authlease.go:138:6 -/
 noncomputable def absent.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "root"
   (Lam "k"
@@ -1558,10 +1565,12 @@ noncomputable def absent.impl [GooseExts] [GoGlobalContext] : val :=
     1-5, each principal through its own member (v: eps[2 mod k]), and u's revocation of Lu, after
     which root finds neither a/lease nor a/txn. A refusal is any error. Root checks
     the keys after the refused requests. If z/lease is present, it must still have Lz.
+    Root accepts an empty result without checking why the key disappeared.
+    The proof establishes that Lz is absent at that Get.
     A follower can forward TimeToLive to the leader. In that case foreign checks
     the keys in the forwarded reply.
 
-    go: authlease.go:158:6 -/
+    go: authlease.go:163:6 -/
 noncomputable def RunAuthLease.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Lam "ready"

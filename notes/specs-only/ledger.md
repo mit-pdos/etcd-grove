@@ -57890,7 +57890,9 @@ returned key. A successful empty reply after expiry discloses no key.
 
 **Decision.** E approved the prefix boundary and the associated precondition changes in
 `AuthInfoFromTLS`, `leaseTimeToLive` and `rangeStream` (#89 7735646313, 7738409088).
-The executable authLease checks are under review (#89 7737200639, 7740955259).
+Frans approved the executable authLease checks (#89 7741203371). User v may
+receive no keys and u may never receive z/lease. In the empty Get case root makes no additional
+call. The invariant relates the Get to the absence of Lz internally.
 
 ### Revoke pre-state and ordered observations
 

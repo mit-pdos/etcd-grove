@@ -145,20 +145,24 @@ theorem foreign.wp_proof
       wp_apply wp_load_slice_index ks (sint.Z i) kbs DFrac.discard kb Hi.1 $$ [Hks] as -
       · iframe #; ipureintro; exact Hkb_lookup
       ihave #Hkb := BigSepL2.bigSepL2_lookup Hkb_lookup hkv $$ Hkbs
+      by_cases hbad : who = go!"v" ∨ k = forbidden
+      · iapply fupd_wp
+        ihave Hc := leaseCheckD_wand (Γ.au mid) (principalOf cfg) n _
+          (fun info => auth.permVerdictFrom (.on (Γ.au mid)) n info k [] .read GoInterface.nil) $$ [] Hckk
+        · iintro !> %info Hl
+          ihave H := BigSepL.bigSepL_lookup (Φ := fun _ k' =>
+            auth.permVerdictFrom (GF := GF) (.on (Γ.au mid)) n info k' [] .read GoInterface.nil) hkv $$ Hl
+          iexact H
+        imod HnoT $$ %k %hbad %n %Hnj Hc HR with ⟨⟩
+      (try wp_auto)
+      wp_if_destruct
+      · exact absurd (Or.inl rfl) hbad
       (try wp_auto)
       wp_apply wp_bytes_to_string kb k DFrac.discard $$ [Hkb] as -
       · iframe #
       (try wp_auto)
       wp_if_destruct
-      · iapply fupd_wp
-        ihave Hc := leaseCheckD_wand (Γ.au mid) (principalOf cfg) n _
-          (fun info => auth.permVerdictFrom (.on (Γ.au mid)) n info forbidden [] .read GoInterface.nil) $$ [] Hckk
-        · iintro !> %info Hl
-          ihave H := BigSepL.bigSepL_lookup (Φ := fun _ k' =>
-            auth.permVerdictFrom (GF := GF) (.on (Γ.au mid)) n info k' [] .read GoInterface.nil) hkv $$ Hl
-          rw [← Hif]
-          iexact H
-        imod HnoT $$ %n %Hnj Hc HR with ⟨⟩
+      · exact absurd (Or.inr Hif) hbad
       · (try wp_auto)
         wp_for_post
         iframe

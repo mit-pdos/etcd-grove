@@ -44,7 +44,7 @@ theorem not_adminOk_setupSt (r : Nat) (info : go_etcd_io.etcd.server.v3.auth.Aut
 
 /-- u may not read a key outside `[a, b)`, v no key, at `setupSt`. -/
 theorem not_permitted_setupSt (r : Nat) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (k : GoString)
-    (hk : k ≠ []) (hu : (info.Username' = go!"u" ∧ ¬ inRangeK k) ∨ info.Username' = go!"v") :
+    (hu : (info.Username' = go!"u" ∧ ¬ inRangeK k) ∨ info.Username' = go!"v") :
     ¬ auth.permitted (setupSt r) (auth.authInfoM info) k [] .read := by
   intro hp
   rcases hp with hen | hg
@@ -131,14 +131,15 @@ theorem noAuth_refutes (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ρ 
 /-- A successful TTL read cannot return a key that the requesting user may not read.
 This uses the check on the actual returned keys and permits an empty result after expiry. -/
 theorem foreign_key_refuted (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ρ : ReqNames)
-    (Lset : List EntryModel) (n : Nat) (who k : GoString) (hγa : E.authMode = .on γa) (hk : k ≠ [])
-    (hwho : (who = go!"u" ∧ ¬ inRangeK k) ∨ who = go!"v") :
+    (Lset : List EntryModel) (n : Nat) (who forbidden : GoString) (hγa : E.authMode = .on γa)
+    (hwho : (who = go!"u" ∧ ¬ inRangeK forbidden) ∨ who = go!"v") :
     akAuthFixed (GF := GF) γa ρ Lset n ∗ □ (srvTLSId s -∗ False) ⊢
-      □ ∀ (tok : Option GoString) (keys : List GoString), ⌜k ∈ keys⌝ -∗ akTokSeen γa who tok -∗
+      □ ∀ k : GoString, ⌜who = go!"v" ∨ k = forbidden⌝ -∗
+        ∀ (tok : Option GoString) (keys : List GoString), ⌜k ∈ keys⌝ -∗ akTokSeen γa who tok -∗
         leaseCheckFrom (srvTLSId s) E tok n (fun info =>
           [∗list] j ∈ keys, auth.permVerdictFrom E.authMode n info j [] .read GoInterface.nil) ={⊤}=∗ False := by
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hγa]; rfl
-  iintro ⟨#Hf, #Htls⟩ !> %tok %keys %hmem #Hs Hck
+  iintro ⟨#Hf, #Htls⟩ !> %k %hbad %tok %keys %hmem #Hs Hck
   iunfold leaseCheckFrom at Hck
   icases Hck with (Hen | ⟨%info, #Hpb, Hv⟩)
   · rw [hγa]
@@ -175,9 +176,11 @@ theorem foreign_key_refuted (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames)
   subst hr
   have hu' : (info.Username' = go!"u" ∧ ¬ inRangeK k) ∨ info.Username' = go!"v" := by
     rcases hwho with ⟨rfl, hnk⟩ | rfl
-    · exact Or.inl ⟨Hw.1, hnk⟩
+    · have h : k = forbidden := hbad.resolve_left (by decide)
+      subst h
+      exact Or.inl ⟨Hw.1, hnk⟩
     · exact Or.inr Hw.1
-  exact absurd (Hi.2 rfl) (not_permitted_setupSt r info k hk hu')
+  exact absurd (Hi.2 rfl) (not_permitted_setupSt r info k hu')
 
 /-- **`foreign`'s refutation of a passed lease check over a held lease** (u against `Lz`, v against
 `Lu`): auth enabled, the principal no admin, and its keys verdict over the held lease refuted
@@ -235,7 +238,7 @@ theorem foreign_check_refuted (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthName
     rcases hwho with ⟨rfl, hnk⟩ | rfl
     · exact Or.inl ⟨Hw.1, hnk⟩
     · exact Or.inr Hw.1
-  exact absurd (Hi.2 rfl) (not_permitted_setupSt r info k hk hu')
+  exact absurd (Hi.2 rfl) (not_permitted_setupSt r info k hu')
 
 /-- `holdsFrom` from a later index on. -/
 theorem holdsFrom_mono (γc : CellNames) (γl : GName) (m i : Nat) (id : w64) (k : GoString) (hmi : m ≤ i) :

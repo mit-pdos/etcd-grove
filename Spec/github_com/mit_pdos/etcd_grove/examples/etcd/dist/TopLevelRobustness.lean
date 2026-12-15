@@ -21,6 +21,12 @@ dial refused; a partition is such an execution) of fewer than `etcdSteps` (`2 ^ 
 every machine keeps fewer than `etcdThreads` (`2 ^ 28`) live threads, **no thread of any machine is stuck
 or has an unrecovered panic**. Each client panics if its check fails, so no check fails.
 
+**Not covered by the executable checks**
+- In `authLease`, root checks the attachment of a present `z/lease` after u's refused revoke.
+  Root accepts an empty Get without checking whether Lz expired. The proof establishes that
+  Lz is absent in the state of that empty Get. The theorem makes no separate assertion
+  about the disappearance of `z/lease` after expiry.
+
 **The two bounds** (`Robust`'s; `TopLevelDefs.lean`, `notes/etcd-dist-plan.md` §14):
 - `etcdThreads = 2 ^ 28`, a bound on the execution (one where a machine reaches `2 ^ 28` live threads is
   covered up to the configuration before): the server's and clients' specs cap their thread pools by it;

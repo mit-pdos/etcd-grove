@@ -102,7 +102,7 @@ func noAuth(cli *clientv3.Client, who string, id clientv3.LeaseID) {
 // TimeToLive with keys is refused or returns no key forbidden (the key of id who may not read), and
 // its Leases returns lease IDs only (the result ignored: it carries no key).
 //
-// Both drivers check the keys returned by a successful TimeToLive call.
+// The TTL response may contain no keys for v. For u it must omit z/lease.
 // Expiry can remove an attachment before the check. Leases returns only IDs.
 //
 // During snapshot installation, lessor.Recover loads the leases before kv.Restore
@@ -120,6 +120,9 @@ func foreign(cli *clientv3.Client, who string, id clientv3.LeaseID, forbidden st
 	cancel()
 	if err == nil {
 		for _, kb := range resp.Keys {
+			if who == "v" {
+				panic("dist authLease: v's TimeToLive with keys returned a key")
+			}
 			if string(kb) == forbidden {
 				panic("dist authLease: " + who + "'s TimeToLive with keys returned " + forbidden)
 			}
@@ -153,6 +156,8 @@ func absent(root *clientv3.Client, k string, why string) bool {
 // 1-5, each principal through its own member (v: eps[2 mod k]), and u's revocation of Lu, after
 // which root finds neither a/lease nor a/txn. A refusal is any error. Root checks
 // the keys after the refused requests. If z/lease is present, it must still have Lz.
+// Root accepts an empty result without checking why the key disappeared.
+// The proof establishes that Lz is absent at that Get.
 // A follower can forward TimeToLive to the leader. In that case foreign checks
 // the keys in the forwarded reply.
 func RunAuthLease(eps []string, ready func()) Result {
