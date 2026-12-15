@@ -56,7 +56,7 @@ variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
 /-- Advance the fresh member's history and its cap together before dividing ownership
 between the constructor, the store and the backend lock. Publication starts at zero
 because readers of this incarnation have yet to see the recovered state. -/
-theorem auth.authBoot_givenHist (γa : AuthNames) (hs : List AuthState) (st : AuthState)
+theorem authBoot_givenHist (γa : AuthNames) (hs : List AuthState) (st : AuthState)
     (hp : [bootState, bump bootState] <+: hs) (hl : hs.getLast? = some st)
     (hk : ∀ x ∈ hs, permKeysOk x) :
     authBootFresh (GF := GF) γa ⊢ |==> (
