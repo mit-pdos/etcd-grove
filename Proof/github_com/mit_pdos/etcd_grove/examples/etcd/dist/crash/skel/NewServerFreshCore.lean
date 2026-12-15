@@ -3216,8 +3216,7 @@ theorem NewServer.wp_proofFreshCore
             iintro !>
             iunfold srvGrantGuard
             ipureintro
-            refine ⟨rfl, fun hon => lease.bootCfg_noExpiry Hlbc hon ?_⟩
-            intro h; simp [KVNames.lg_eq, h] at hlg
+            rfl
           rw [show (decide (ρ.rd.kv.lm = .mono)) = decide (m = .mono) by
             rw [lease.bootCfg_lm Hlbc]]
           iexact Hlmode

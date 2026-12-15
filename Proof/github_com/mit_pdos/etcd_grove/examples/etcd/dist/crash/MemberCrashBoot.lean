@@ -582,7 +582,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                   rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
                   (v3compactor.bootCfg_off _ _ _ Hret)
                   (memberCfg_tokenOk _ _ _ _ _ _)
-                  (lease.bootCfg_of_run hslg (fun h => absurd (hrau.symm.trans h) Bool.false_ne_true))
+                  (lease.bootCfg_of_run hslg)
                   hraft Hγb.2 (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl)
                   (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdir)
                   (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)
@@ -954,7 +954,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 { (memberClD c d boot).γ with reg := r } (memberIdD d i) ρ E₀ (2 ^ 48 - 1)
                 γn (dirD d) .none γl γa iprop(emp)
                 ⟨hrau, by
-                  have h := lease.bootCfg_lm (lease.bootCfg_of_run (on := false) hslg (fun h => absurd h (by decide)))
+                  have h := lease.bootCfg_lm (lease.bootCfg_of_run (on := false) hslg)
                   rw [h]; decide⟩
             generalize hcfgv : memberCfg
                     { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
@@ -1035,7 +1035,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                   rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
                   (v3compactor.bootCfg_off _ _ _ Hret)
                   (memberCfg_tokenOk _ _ _ _ _ _)
-                  (lease.bootCfg_of_run hslg (fun h => absurd (hrau.symm.trans h) Bool.false_ne_true))
+                  (lease.bootCfg_of_run hslg)
                   hraft Hγb.2 (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl)
                   (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdir)
                   (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)
