@@ -279,7 +279,8 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (hHks : snapHooksLaw (GF := GF) (hG := hG) γr.raft.raft.cl CIP TMn := by exact snapHooksLaw_default _)
     (hRl : snapReloadLaw (GF := GF) γr.raft.raft.cl CIP RtC ρ.lw γr E := by exact snapReloadLaw_default _ _ _ _ _)
     (hCr : snapCreateLaw (GF := GF) γr.raft.raft.cl TMn := by exact snapCreateLaw_default _)
-    (hIn : SrvStore.installTM.law (GF := GF) S γr.raft.raft.cl TMn := by exact SrvStore.installTM_default _ _) :
+    (hIn : SrvStore.installTM.law (GF := GF) S γr.raft.raft.cl TMn := by exact SrvStore.installTM_default _ _)
+    (hPlain : PrOld = (fun _ => iprop(True)) := by rfl) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) cw ∗ E.LE cw) ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
@@ -761,15 +762,24 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   iunfold isServerM at HsrvW
   icases HsrvW with ⟨-, -, -, ⟨%vW, HfW⟩, -⟩
   iunfold srvFieldsAtM at HfW
-  icases HfW with ⟨-, -, -, -, -, %HenvW, -⟩
+  icases HfW with ⟨-, -, -, -, -, %HenvW, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HbhW, -⟩
+  ihave %hPrW := srvBeHooked_prB $$ HbhW
+  rw [hPlain] at hPrW
   have hwin : E.win = none := HenvW.2.2.1.1
   iunfold apply.leasesLive at HlLive
   icases HlLive with ⟨%Ll, #HlK, HlUser, HlLt, HlWt⟩
   rw [hwin]
   -- (S2–S4, Probe 4) the two halves of the live set agree, and move to the records' ids
+  iunfold apply.liveHalf at HlLt
+  icases HlLt with ⟨HlLt, Hdom⟩
   imod ltHalf_agree_upd E Ll L0 Lr $$ HlLt HL0 with ⟨%HLeq, HLt1, HLt2⟩
   iunfold lease.lessorUserW at HlUser
   icases HlUser with ⟨HlOwn, HlRd, HlRv⟩
+  -- The ordinary restore call uses the uninstalled backend's domain right.
+  iunfold apply.domainGate at Hdom
+  ihave Hdom := Hdom $$ %(Or.inr hPrW)
+  ihave HlRv : lease.leaseRevokers (mvcc.api.mvccLeases E.γ) Ll $$ [HlRv Hdom]
+  · iunfold lease.leaseRevokers; iframe HlRv Hdom
   -- the store invariant and the store's handle (`isServer`'s `srvKVInvsOff`)
   ihave #Hsrv3 := Hsrv
   iunfold isServerM at Hsrv3

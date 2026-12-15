@@ -68,9 +68,10 @@ def NormalPrimaryOps (tk : Option (ApplyLeaseTicket GF))
     apply.dispatchKind rq = .leasePrimary → rq.leasePrimary = some member →
     uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1 → uint.Z γr.kv.c0 < uint.Z m.index →
     uint.Z (kvClaim γr.kv A) + 1 < 2 ^ 64 →
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
     isServerM s γ ci TM E ρ γr (Lk := links γr k0 ρ.lw) (PrW := prs γr k0 γ.ph.ls)
         (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMsc γr.raft.raft.cl) (TMh := TMsch γr.raft.raft.cl) ∗
-      kvInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢ |={⊤}=>
+      kvInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ∗ £ 1 ⊢ |={⊤}=>
       ∀ B : mvcc.KBReal, E.BkTie B -∗ E.BkTie B ∗ E.lpForce member (kvClaim γr.kv A + W64 1) B
         iprop((applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ Rest) ∗ primaryTicket tk s γ E γr m.index)
 

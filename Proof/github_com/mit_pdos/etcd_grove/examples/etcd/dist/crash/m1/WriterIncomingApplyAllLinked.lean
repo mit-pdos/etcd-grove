@@ -110,7 +110,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
     (Hp : mvcc.api.persistent.law (GF := etcdDistGF)) (hsh : mvcc.api.shapes.law (GF := etcdDistGF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := etcdDistGF))
     (hj : mvcc.api.mvccBackend_join.law (GF := etcdDistGF))
-    (hLR : lease.lessor.Recover.spec (GF := etcdDistGF) (hG := hG))
+    (hLR : ∀ D, lease.lessor.Recover.specDomain (GF := etcdDistGF) (hG := hG) D)
     (hSTP : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := etcdDistGF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := etcdDistGF) (hG := hG))
     (hNAB : schema.NewAlarmBackend.spec (GF := etcdDistGF) (hG := hG))

@@ -808,15 +808,23 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iunfold isServerM at HsrvW
   icases HsrvW with ⟨-, -, -, ⟨%vW, HfW⟩, -⟩
   iunfold srvFieldsAtM at HfW
-  icases HfW with ⟨-, -, -, -, -, %HenvW, -⟩
+  icases HfW with ⟨-, -, -, -, -, %HenvW, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HbhW, -⟩
+  ihave %hPrW := srvBeHooked_prB $$ HbhW
   have hwin : E.win = none := HenvW.2.2.1.1
   iunfold apply.leasesLive at HlLive
   icases HlLive with ⟨%Ll, #HlK, HlUser, HlLt, HlWt⟩
   rw [hwin]
   -- (S2–S4, Probe 4) the two halves of the live set agree, and move to the records' ids
+  iunfold apply.liveHalf at HlLt
+  icases HlLt with ⟨HlLt, Hdom⟩
   imod ltHalf_agree_upd E Ll L0 Lr $$ HlLt HL0 with ⟨%HLeq, HLt1, HLt2⟩
   iunfold lease.lessorUserW at HlUser
   icases HlUser with ⟨HlOwn, HlRd, HlRv⟩
+  -- The ordinary restore call uses the uninstalled backend's domain right.
+  iunfold apply.domainGate at Hdom
+  ihave Hdom := Hdom $$ %(Or.inr hPrW)
+  ihave HlRv : lease.leaseRevokers (mvcc.api.mvccLeases E.γ) Ll $$ [HlRv Hdom]
+  · iunfold lease.leaseRevokers; iframe HlRv Hdom
   -- the store invariant and the store's handle (`isServer`'s `srvKVInvsOff`)
   ihave #Hsrv3 := Hsrv
   iunfold isServerM at Hsrv3
