@@ -16,9 +16,18 @@ proved laws, `floorBody` off `nroot`, `srvLsLink` ruled separately); a fresh `ax
 text and a fresh `axiom`-skill review).** The committed log's name is `DistView.cl : Option Cluster` (E's option (a′),
 #84 7727465826: on the view, as `KVNames` must stay countable), `some c.γ.cl` at `ClusterNames.view`; every binding is
 `tokCmtV Γ.cl` (`etcdserver/TokCmt.lean`: `isCommittedLogLb` with an `Authenticate` of the user at the token's physical
-index); Watch's entry states `□ (tls R.s -∗ False)` and the stream's own token's binding (`watchTokBindV`) in place of
+index); Watch's entry states `□ (tls R.s -∗ False)` and uses
+`v3rpc.watchDnB` with `infoBindV Γ.cl (auth.mdTokenOf md)` for the stream in place of
 `memberWV`; `Serve_dist`'s auth-on premise adds `Γ.cl = some ρ.rd.raft.raft.cl` (`server.kvServeCongr`'s auth arm),
 discharged at both starts by `ρ.rd.raft.raft = { c.γ with reg := r }`. Until it lands the status above stands.
+
+**Integration on `stage2-combine/2026-12-15`.** The proposal for the restart
+premise below is historical. The crash proof uses `Serve_dist.specAtOn_live`
+in `dist/crash/m1/AuthServerLinked.lean`. It obtains `R1Upd` from the token registry
+at the member's committed log. The write path converts the stamped header's binding
+at proposal time, before the atomic update. The read and Watch paths use the
+binding when proving what the client learns. The existing no-crash proof
+continues to use `Serve_dist.wp_proof` with the corrected table.
 
 ## Findings (summary; the review itself follows in "Confirmation review")
 
