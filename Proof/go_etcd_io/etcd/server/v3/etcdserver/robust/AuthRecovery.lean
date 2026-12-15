@@ -108,6 +108,23 @@ theorem authBoot_restart (γa : auth.AuthNames) (γk : KVNames) (A : List EntryM
   cases hx
   exact ⟨by omega, hsmall⟩
 
+/-- **The recovered history is a restart history** (#92, `authStoreKitH`'s restart case): the image's committed
+prefix `A`, of length below `2 ^ 61`, in the lease mode's plain form. -/
+theorem srvHist_restartHist (γk : KVNames) (A : List EntryModel)
+    (hlen : A.length < 2 ^ 61) (hp : plainLogOn γk.lm A) :
+    auth.authRestartHist (srvHist γk A) (kvAuth γk A) := by
+  obtain ⟨hk, hfit, hsmall, hrev⟩ := srvHist_wf γk A hlen hp
+  have hpre := srvHist_prefix γk [] A List.nil_prefix
+  rw [srvHist_nil] at hpre
+  have hl := srvHist_last γk A
+  have hn := Nat.ne_of_gt (srvAuthAtLog_rev_pos γk A)
+  refine ⟨hpre, hl, hk, hfit, hn, ?_⟩
+  refine auth.fuelOk_of_base _ 0 A.length (Nat.le_of_lt hlen) ?_
+  intro x hx
+  rw [hl] at hx
+  cases hx
+  exact ⟨by omega, hsmall⟩
+
 /-- Tie the recovered cap to the same committed lower bound as the backend image. -/
 theorem authHistTie_alloc_restart (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNames)
     (stl : Loc) (A : List EntryModel) (Eu : CoPset) (hm : E.authMode = .on γa) :

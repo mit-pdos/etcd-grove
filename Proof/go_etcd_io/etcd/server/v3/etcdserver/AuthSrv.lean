@@ -1219,6 +1219,24 @@ theorem authSrvTPAt_of_P (on : Bool) (h : authSrvTPAtP (GF := GF) on) : authSrvT
   · ipureintro; exact HM
   iapply authStoreKit_of_P $$ Hk
 
+/-- **`authSrvTPAtH` gives `authSrvTPAtP`** (#92 auth-on recovery; `authStoreKitP_of_H`). -/
+theorem authSrvTPAtP_of_H (on : Bool) (h : authSrvTPAtH (GF := GF) on) : authSrvTPAtP (GF := GF) on := by
+  intro lg opts iw ttl γy γa
+  iintro %Φ Hpre HΦ
+  iapply (h lg opts iw ttl γy γa) $$ [Hpre]
+  · iexact Hpre
+  iintro !> %tp %err ⟨%H1, H2⟩
+  iapply HΦ
+  isplitr
+  · ipureintro; exact H1
+  iintro %he
+  imod H2 $$ %he with ⟨%M, %HM, Hk⟩
+  imodintro
+  iexists M
+  isplitr
+  · ipureintro; exact HM
+  iapply authStoreKitP_of_H $$ Hk
+
 /-! ### The kit's resources at `NewServer` (the Prove step's P5), by the mode -/
 
 /-- **The buckets the constructing thread holds idle after the store's construction, by the

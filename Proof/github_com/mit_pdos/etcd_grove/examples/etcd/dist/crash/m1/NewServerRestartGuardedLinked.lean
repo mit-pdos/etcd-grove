@@ -54,6 +54,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStart
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.restart.RestartWindow
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartImagePreLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterStartBuiltLinked
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.robust.AuthRecovery
 import Perennial.Golang.Theory.FloatRound
 
 @[expose] public section
@@ -350,7 +351,7 @@ theorem NewServer.wp_proofRCoreGuarded
     (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
-    (hTP : authSrvTPBuiltP (GF := GF) (hG := hG))
+    (hTP : authSrvTPBuiltH (GF := GF) (hG := hG))
     -- (step 6 of the auth-mode merge) what the uber-applier's contracts with auth on are built from
     (hKit : uberKitM (GF := GF) (hG := hG))
     (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
@@ -1145,7 +1146,7 @@ theorem NewServer.wp_proofRCoreGuarded
   ihave %HM0 := HM
   -- (m5a) the mode `on` at `γa` (`HM0`); the env's `authOff` vacuous
   have hMoff : apply.offFixed M := fun h => by rw [HM0.1] at h; cases h
-  iunfold authStoreKitP at Hkit
+  iunfold authStoreKitH at Hkit
   icases Hkit with ⟨%K, HK, #HKt⟩
   wp_auto_lc 3
   -- The three credits pay for handoff, transfer to the KV invariant and publication.
@@ -1185,6 +1186,11 @@ theorem NewServer.wp_proofRCoreGuarded
     rw [restartNames_kvModel HrN, restartNames_crevOf HrN]; exact Hist.1
   imod kvInvOn_keysA ρ.rd A $$ HkvI Hsrl HAr with %hkA
   imod kvAuth_st0_of_lb ρ.rd.raft ρ.rd.kv A Hau $$ HkvI Hsrl HAr with %HauA0
+  -- (#92 auth-on recovery) the constructor's inputs at the recovered history: the prefix's length bound,
+  -- its plain form and the image's auth buckets at `kvAuth ρ.rd.kv A` (codex-1's `restart_authInputs`; the
+  -- image premise is at the start state, `imageRestAt`, read at the recovered state through `HauA0`)
+  have HimgG := (imageRestAt_iff_G ((restartNames_kvAuth HrN A).symm.trans HauA0)).1 Himg
+  imod restart_authInputs HrN HimgG d $$ HkvI Hsrl HAr with %⟨hlenA, hplA, hbkA⟩
   have h0A : ([[], []] : mvcc.Log) <+: kvModel ρ.rd.kv A := by
     have := kvModel_prefix ρ.rd.kv [] A (List.nil_prefix)
     rwa [show kvModel ρ.rd.kv [] = ρ.rd.kv.log0 from rfl, Hlog0] at this
@@ -1343,7 +1349,7 @@ theorem NewServer.wp_proofRCoreGuarded
   ihave HKt' := HKt $$ %cfg.Logger' %ab %abl %d %(mvcc.api.mvccW d.gx)
     %(batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) %(srvOpenQ M)
     %((backend.rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅))
-    %_ %(etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls)
+    %_ %(etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls) %(srvHist ρ.rd.kv A) %(kvAuth ρ.rd.kv A)
   ihave #HkWin := srvPrI_authKitWin (GF := GF) ρ.rd γ.boot.length γA.ph.ls
   wp_apply HKt'
     $$ [HK Hopen Hhook Hwa HrbA HkIn]
@@ -1357,16 +1363,18 @@ theorem NewServer.wp_proofRCoreGuarded
     isplitr
     · iPkgInit
     ipureintro
-    -- (m5a) the mode `on`: the kit reads the image's auth buckets, at the start state (`imageRestAt`'s)
-    refine ⟨by omega, Htpnn, Hab, Or.inr ⟨HM0.1, ?_⟩, HauB, HauUB, HauRB⟩
-    exact authBucketsAt_congr srvAuthSt0 _ (backend.rbData d.P D)
-      (fun n hn => by rcases hn with rfl | rfl | rfl <;> rw [GMap.lookup_insert_ne _ _ (by decide)])
-      (authBucketsAt_rbData d D srvAuthSt0 (imageRestAt_authAt Himg))
+    -- (#92 auth-on recovery) the mode `on`: the kit reads the image's auth buckets at the recovered state,
+    -- recording the recovered history
+    exact ⟨by omega, Htpnn, Hab, Or.inr ⟨HM0.1, hbkA, srvHist_restartHist _ _ hlenA hplA⟩, HauB, HauUB, HauRB⟩
   (try wp_auto)
   ihave Hrbo := authKitOut_join M d _ $$ [Hrbo HkOut]
   · iframe Hrbo HkOut
   -- (E3u) the start's auth state published, for the applied index's invariant
   imod authApplyResPre_publish M astl _ _ RD $$ HstPub HAres with ⟨HAres, #Hpub0⟩
+  -- (#92 checkpoint) below, the apply thread's resource at the start state, which the recovered state is with
+  -- `au = false` (`HauA0`)
+  ihave HAres : authApplyResPre M astl srvAuthSt0 d RD $$ [HAres]
+  · rw [← HauA0]; iexact HAres
   -- the compactor (`if num := cfg.AutoCompactionRetention; num != 0 { srv.compactor, err =
   -- v3compactor.New(…, srv.kv, srv) … }`): off, none; on (M2), `v3compactor.New`'s (in revision
   -- mode, no error), over the server's KV and itself, the resource its calls borrow `srvCompactR`'s
@@ -2105,7 +2113,8 @@ theorem NewServer.wp_proofRCoreGuarded
   · iexact Hlb0
   · -- (m5a) the published start state at the image's index (`au = false`: the image's auth state the
     -- start's, `kvAuth_st0_of_lb`)
-    iapply (appliedPubM_restart _ ρ.rd A i (by rw [HρRaft]) (by have := HiA; word) HauA0)
+    -- (#92) at the recovered state (`appliedPubM_restartAt`, codex-1's)
+    iapply (appliedPubM_restartAt _ ρ.rd A i (by rw [HρRaft]) (by have := HiA; word))
     · iexact HAr
     · iExactEq Hpub0; rfl
   -- the KV invariants (restart: the certificates at the image's KV model)
@@ -2116,20 +2125,19 @@ theorem NewServer.wp_proofRCoreGuarded
   · iexact Hcok
   -- (m5a, the stop design (c)) the auth store's invariant out of the cap's resource, before the tie takes
   -- it: the stop's closer (`srvCleanupOn`)
-  ihave HcapM2 : iprop(authCapM M astl ∗ ∃ R : IProp GF, auth.authInv astl R (.on γa)) $$ [HcapM]
+  -- (#92) the cap at the recovered history, tied to the image's committed prefix (`authHistTie_alloc_restart`)
+  ihave HcapM2 : iprop(auth.capAuth γa (srvHist ρ.rd.kv A) ∗ ∃ R : IProp GF, auth.authInv astl R (.on γa))
+    $$ [HcapM]
   · have hM := HM0.2.1 trivial
     subst hM
     iunfold authCapM at HcapM
     icases HcapM with ⟨Hcap, %R, #Hinv⟩
-    isplitl [Hcap]
-    · dsimp only [authCapM]
-      isplitl [Hcap]
-      · iexact Hcap
-      · iexists R; iexact Hinv
-    · iexists R; iexact Hinv
-  icases HcapM2 with ⟨HcapM, %Rau, #HauInv⟩
-  imod authHistTie_alloc (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF) ρ.rd astl ⊤ $$ HcapM Hrlb
+    iframe Hcap
+    iexists R; iexact Hinv
+  icases HcapM2 with ⟨Hcap, %Rau, #HauInv⟩
+  imod authHistTie_alloc_restart (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be (membership.memUrls (memBoot γ.boot))), RW := iprop(False), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, adminGate := (ρ.rd.kv.au = true), γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half.half, NxT := srvNxT γ ρ.lw, γcl := γcl, γck := γA.ph.ck, γok := d.γB.okf, LR := srvLR s ρ.rd.kv γcl γbe γlv (decide (ρ.rd.kv.lm ≠ .none)), LE := srvLessorEpoch s ρ.rd.kv (mvcc.api.mvccLeases γm), LPEv := srvLPEv ρ.rd.kv (decide (ρ.rd.kv.lm ≠ .none)), GrantEv := srvGrantEv ρ.rd.kv, GrantTtlEv := srvGrantTtlEv ρ.rd.kv, mt := ρ.rd.kv.lt.mt, PrB := fun _ => etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls } : apply.AEnv GF) : apply.AEnv GF) ρ.rd γa astl A ⊤ (HM0.2.1 trivial) $$ Hcap [] HAr
     with #Htie
+  · iexists Rau; iexact HauInv
   -- the mints
   have hργ : ρ.raft.raft = γ := by simp only [ReqNames.raft, HρRaft]
   imod (srvMintInv_alloc ρ ⊤) $$ [] [] with #Hmint
