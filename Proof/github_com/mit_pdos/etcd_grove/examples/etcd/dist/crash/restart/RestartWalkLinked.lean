@@ -138,7 +138,7 @@ theorem restart_linked (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDiskI
   iexists γw, γd, γf, r, ρ, (iprop(True) : IProp etcdDistGF)
   isplit
   · ipureintro
-    exact ⟨hk.1, hk.2, fun s j => ⟨seams_tkMono c d bl i π L γw γd γf s j,
+    exact ⟨hk.1, hk.2.1, fun s j => ⟨seams_tkMono c d bl i π L γw γd γf s j,
         seams_rmOpt c d bl i π L γw γd γf s j, hloan L γw γd γf s j⟩,
       seams_bind c d bl i π L γw γd γf _ hc.1, seams_cb c d bl i π L γw γd γf, seams_hn c d bl i π L γw γd γf,
       seams_mem c d bl i π L γw γd γf r hrow.1⟩

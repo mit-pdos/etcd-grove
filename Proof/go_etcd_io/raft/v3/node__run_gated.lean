@@ -302,7 +302,7 @@ theorem node.run.gated_of
       wp_auto_lc 1
       imod cellRO_alloc $$ «$r0» with #c0
       ihave Hm := Hback $$ %_ %id Hpf c0
-      ihave Hhead := runMid_head γ id nv ac rc' rdv' $$ Hmid
+      ihave Hhead := runMid_head γ id nv ac rc' rdv' Hgid $$ Hmid
       iunfold runHead at Hhead
       icases Hhead with ⟨%rs, Hrn, Hrest⟩
       ihave #Hm0 := isMessage_propMsg γ.raft d $$ Hent
@@ -344,7 +344,7 @@ theorem node.run.gated_of
       wp_auto_lc 1
       imod cellRO_alloc $$ «$r0» with #c0
       ihave Hm := Hback $$ %_ %id Hpf c0
-      ihave Hhead := runMid_head γ id nv ac rc' rdv' $$ Hmid
+      ihave Hhead := runMid_head γ id nv ac rc' rdv' Hgid $$ Hmid
       iunfold runHead at Hhead
       icases Hhead with ⟨%rs, Hrn, Hrest⟩
       ihave #Hm1 := isMessage_propose_from γ.raft st.msg st.ents id $$ Hm0
@@ -393,7 +393,7 @@ theorem node.run.gated_of
       icases Hhup with ⟨Hm, Htc⟩
       generalize Hst : hupSt = st
       wp_auto_lc 1
-      ihave Hhead := runMid_head γ id nv ac rc' rdv' $$ Hmid
+      ihave Hhead := runMid_head γ id nv ac rc' rdv' Hgid $$ Hmid
       iunfold runHead at Hhead
       icases Hhead with ⟨%rs, Hrn, Hrest⟩
       wp_apply wp_GetType.1 ml _ _ _ _ $$ [$Hm] as Hm
@@ -453,7 +453,7 @@ theorem node.run.gated_of
         iframe Hrn Hrest)
     have Hty0 : 0 ≤ sint.Z st.msg.Type' := netStepTypes_nonneg Hok.1
     wp_auto_lc 1
-    ihave Hhead := runMid_head γ id nv ac rc' rdv' $$ Hmid
+    ihave Hhead := runMid_head γ id nv ac rc' rdv' Hgid $$ Hmid
     iunfold runHead at Hhead
     icases Hhead with ⟨%rs, Hrn, Hrest⟩
     -- (out_size C3) read through half of it (`msgInC_halfD`), rebuilt for the step
@@ -547,7 +547,7 @@ theorem node.run.gated_of
     iunfold confcP at HP
     icases HP with ⟨%ccs, Hccs, HP⟩
     wp_auto_lc 1
-    ihave Hhead := runMid_head γ id nv ac rc' rdv' $$ Hmid
+    ihave Hhead := runMid_head γ id nv ac rc' rdv' Hgid $$ Hmid
     iunfold runHead at Hhead
     icases Hhead with ⟨%rs, Hrn, Hrest⟩
     icases headRest_mode γ nv rs ac rc' rdv' $$ Hrest with ⟨%Hrm, Hrest⟩
@@ -857,7 +857,7 @@ theorem node.run.gated_of
     inext
     iintro Hcr
     wp_auto
-    ihave Hhead := runMid_head γ id nv ac rc' rdv' $$ Hmid
+    ihave Hhead := runMid_head γ id nv ac rc' rdv' Hgid $$ Hmid
     iunfold runHead at Hhead
     icases Hhead with ⟨%rs, Hrn, Hrest⟩
     icases headRest_termLB γ nv rs ac rc' rdv' $$ Hrest with ⟨#Hlb', Hrest⟩
@@ -924,7 +924,7 @@ theorem node.run.gated_of
       · icases ownRawNodeIdle_facts γ.raft nv.rn' id rs Hsl0 $$ Hrn with ⟨%Hidf, Hrn⟩
         iunfold staleOk at Hstale
         icases Hstale with
-          ⟨%ce, %es, %k, %hrd, #Hrdsoft, #Hrdh, #Hhsw, #Hce, Hce_cap, #Hcommitted, #Hents, #Hrsts,
+          ⟨%ce, %es, %k, %hrd, #Hrdself, #Hrdsoft, #Hrdh, #Hhsw, #Hce, Hce_cap, #Hcommitted, #Hents, #Hrsts,
             %Hsf⟩
         icases Hrsts with ⟨%sts, #Hrs, #Hrs_ok⟩
         obtain ⟨Hrdz', Hes, Hshape, Hk, Hce_ok, Hhlb, Hphl⟩ := Hsf
@@ -945,8 +945,10 @@ theorem node.run.gated_of
         subst Hes0 Hk0
         -- (D22l) its hard state's witness, for `prevHardSt`
         ihave #Hrdw := phsWit_of_hsWit_next γ.raft rs.phs hrd _ $$ Hhsw
+        ihave #Hself : readySelf γ.raft id rdv'.SoftState' $$ []
+        · rw [← Hgid]; iexact Hrdself
         ihave Hrn := ownRawNodeIdle_ready γ.raft nv.rn' id rs rdv' ce sts hrd Hsteps Hunp Hrdz
-          Hce_ok Hhlb Hphl $$ Hrdsoft Hrdh Hrdw Hce Hce_cap Hents Hcommitted Hrs Hrn
+          Hce_ok Hhlb Hphl $$ Hself Hrdsoft Hrdh Hrdw Hce Hce_cap Hents Hcommitted Hrs Hrn
         ihave #Hents := entsROz_of_nil γ.raft.maxData.isSome _ $$ Hents
         iexists ce, [], [], none
         iframe Hrn Hce Hcommitted Hents
@@ -1035,6 +1037,7 @@ theorem node.run.gated_of
       have := uint_nat_eq (phsNext rs.phs h).Commit'
       omega
     ihave #HhhO := hsOptC_hsOpt _ _ $$ Hhh
+    ihave #Hself := ownRawNodeReady_self γ.raft nv.rn' id rs rdv' ce es ms false L $$ Hrn
     imod ownRawNodeReady_handout ⊤ γ.raft nv.rn' id rs rdv' ce es ms L γ.cx (1 : Qp).half γ.gen h
       CoPset.subseteq_top CoPset.subseteq_top $$ HhhO Hnc Hsl Hfree Hrn
       with ⟨Hnc, %W, %ss, Hrn, Happ, #Hcef, #Hdk, Hcr, Htk, #Hri, Hsl, Hpb, #Hss1, %Hssn1, Hmw, #Hlead, #Hmss, #Hsrcs, #Hobs, %Hrf, %Hdtv, #Hlw⟩
@@ -1133,7 +1136,7 @@ theorem node.run.gated_of
       · rw [← Hsnγ]; iexact Hsrcs
       ihave #HobsN : handoutOrigins γ.raft id γ.sn (phsNext rs.phs h).Term' ms (dlvAfter rs.delivered ce L).length (L.map (fun l => l.snap.Metadata'.Index')) $$ []
       · rw [← Hsnγ]; iexact Hobs
-      iframe Hdur Hbw1 Hpb Hmw Hss1 Hlead Hmss HsrcsN HobsN
+      iframe Hdur Hbw1 Hpb Hmw Hss1 Hself Hlead Hmss HsrcsN HobsN
       isplitr
       · ipureintro; rfl
       -- (2026-11-02, durability stage II (q)) the hand-out's `ReadyFacts`
@@ -1314,7 +1317,7 @@ theorem node.run.gated_of
     iunfold statusChP at Hch
     icases Hch with ⟨%γc, #Hc⟩
     wp_auto
-    ihave Hhead := runMid_head γ id nv ac rc' rdv' $$ Hmid
+    ihave Hhead := runMid_head γ id nv ac rc' rdv' Hgid $$ Hmid
     iunfold runHead at Hhead
     icases Hhead with ⟨%rs, Hrn, Hrest⟩
     icases ownRawNode_borrow γ.raft nv.rn' id rs r $$ Hrn Hrnraft with ⟨%cf, %s, Hphys, Hback⟩
@@ -1351,7 +1354,7 @@ theorem node.run.gated_of
     · ipureintro; rfl
     isplitr
     · iapply isHandshake_isChan $$ Hstop
-    ihave Hhead := runMid_head γ id nv ac rc' rdv' $$ Hmid
+    ihave Hhead := runMid_head γ id nv ac rc' rdv' Hgid $$ Hmid
     iunfold runHead at Hhead
     icases Hhead with ⟨%rs, Hrn, -⟩
     ihave Hg := ownRawNode_ghost γ.raft nv.rn' id rs $$ Hrn

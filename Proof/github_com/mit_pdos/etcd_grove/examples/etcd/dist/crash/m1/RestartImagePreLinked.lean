@@ -49,7 +49,7 @@ abbrev imgRestartPreH.law (R : ImgR etcdDistGF) (KS : RestartSeams etcdDistGF)
     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       etcdstart.clusterFacts c.γ c.γk c.issued c.cnt c.wn c.fs c.gen ∗ codeImg R L (.image x) ⊢
     |={E}=> ∃ (γw γd γf : GName) (r : GName) (ρo : ReqNames) (Rf : IProp etcdDistGF),
-      ⌜kvCongr ρo.rd.kv c.γk ∧ ρo.ids.gen = c.γk.ids.gen ∧
+      ⌜kvCongr ρo.rd.kv c.γk ∧ ρo.ids.gen = c.γk.ids.gen ∧ ρo.rd.kv.hist = c.γk.hist ∧
         (∀ (γA : ApplyNames) (ρw : GName) (s : Loc) (c0 : Nat),
           SrvLent.startOkI (Inst γA ρw L γw γd γf) (((KS L γw γd γf).withTickets (tickets γA ρw L γw γd γf)).modeAt s c0)) ∧
         (∀ γA ρw, RestartSeam.bind.law ((KS L γw γd γf).withTickets (tickets γA ρw L γw γd γf)) cfg.DataDir') ∧ RestartSeam.cb.law (KS L γw γd γf) ∧
@@ -147,7 +147,7 @@ theorem restart_linkedPreH (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed) (h
   iexists γw, γd, γf, r, ρ, (iprop(True) : IProp etcdDistGF)
   isplit
   · ipureintro
-    exact ⟨hk.1, hk.2,
+    exact ⟨hk.1, hk.2.1, hk.2.2,
       fun γA ρw s j => ⟨memberRestart_mono c d bl i π a L γw γd γf γA ρw s j,
         memberRestart_rm c d bl i π a L γw γd γf γA ρw s j,
         memberRestart_memOkSI c d bl i π a L γw γd γf γA ρw s j⟩,

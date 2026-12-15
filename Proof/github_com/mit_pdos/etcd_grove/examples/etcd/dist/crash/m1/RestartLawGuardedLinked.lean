@@ -105,8 +105,8 @@ theorem newServer_law_imageGuarded (a : Inputs)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
     {lm : lease.Mode} (hnr : lm ≠ .revocable) (hexp : lm = .mono → lease.leasesNoExpiry)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
-    (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm) :
-    Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm := by
+    (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
+    Robust.MemberDiskI.newServer.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth := by
   let KS := seams G π bl c d i
   have hImgSelRt : imgRestartPreH.law (memberGuarded c d bl i π a) KS c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw)
@@ -193,12 +193,13 @@ theorem newServer_law_imageGuarded (a : Inputs)
       (hImgSelRt ⟨fl, lctx, nh, gs, th, cr⟩ x _ _ ⊤ rfl h3
         CoPset.subseteq_top CoPset.subseteq_top hpok hCfgOk hwcfg))
     $$ [$HpkgR $Hcf $Hcode] with ⟨%γw, %γd, %γf, %r, %ρo, %Rf, %Hρo, #Hrf, Hrauth, #Hboot, HRf, HPb, Hfacts⟩
-  obtain ⟨hcgo, hgeno, hok, hbind, hcbl, hhnl, hmem⟩ := Hρo
+  obtain ⟨hcgo, hgeno, hhisto, hok, hbind, hcbl, hhnl, hmem⟩ := Hρo
   imod (Robust.lessorSlot_allocR (hG := hG)) with ⟨%γl, -, Hlh, Hls⟩
   imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
-  imod (etcdstart.memberRestartFacts_alloc hnn { c.γ with reg := r } ρo (memberIdD d i) (au := d.cfg.auth) (lm := lm)) $$ Hrf
+  imod (etcdstart.memberRestartFacts_alloc_hist hnn { c.γ with reg := r } ρo (memberIdD d i) (au := d.cfg.auth) (lm := lm)) $$ Hrf
     with ⟨%ρ, %E₀, %Φs, %Hρr, Hrb⟩
-  obtain ⟨Hrn, -⟩ := Hρr
+  obtain ⟨Hrn, -, hhistR⟩ := Hρr
+  have hhist := hhistR.trans hhisto
   iunfold etcdstart.memberRestartBoot at Hrb
   icases Hrb with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hsh, Hwt, Hkvs, Hcok',
     Hrev, Hrdn, Hlw, #Hkvρ⟩
@@ -329,7 +330,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
   iframe Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨hcg, trivial⟩
+  · ipureintro; exact ⟨server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist, trivial⟩
   simp only [Robust.MemberDiskI.built, builtI, memberGuarded_built]
   iunfold builtPinned
   iright

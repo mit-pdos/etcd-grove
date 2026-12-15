@@ -51,7 +51,7 @@ structure ImgR.Hyps [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantic
   rel : ∀ x m, R.RecRel (.image x) m → ∃ σ D, m = .image σ D
   /-- (1), (2) at a fresh disk and (3) of a fresh-booted generation: K2-boot's fresh path (`FacadeFresh.lean`). -/
   fr : FreshSpecs R c d bl i lm
-  newServer : Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i lm
+  newServer : Robust.MemberDiskI.newServer.law (ImgR.IB R) c d bl i lm au
   /-- (6) `start` (K3, batch 3 L8; I-F, I-R, I-W, I-B; `etcdserver/server.go:531`): a crash-aware `EtcdServer.Start`
   from `builtI`'s row, one row at every disk state (a first start's fresh keep's handover, `fresh_handover`, runs at
   the end of `NewServer`, before the raft loop's first `Ready`); `start_of_E` gives it from the crash-mode `Start`. -/

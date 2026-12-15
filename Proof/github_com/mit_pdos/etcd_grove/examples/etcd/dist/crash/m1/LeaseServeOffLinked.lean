@@ -34,9 +34,10 @@ theorem Serve_dist.specAtOffMono_holds :
     etcdstart.Serve.wp_proofAt etcdstart.grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server
       (net.Listen.wp_proofProto _root_.Perennial.net.Listen.wp_proof) etcdstart.grpc.Server.wp_Serve
       client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds
-  intro hTB hRB π s a ρ E₀ lg γn mid Γ γl K hA hlmN hlp
+  intro hTB hRB π s a ρ E₀ lg γn mid Γ γl K hA hlmN hlp _
   wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
   obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
+  have Hcg := Hcg.basic
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   iunfold server.memberUpAt at Hm
   icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,

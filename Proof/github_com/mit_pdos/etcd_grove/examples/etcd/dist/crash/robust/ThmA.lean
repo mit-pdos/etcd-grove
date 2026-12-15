@@ -73,10 +73,11 @@ abbrev Serve_dist.specAtMode (au : Bool) (lm : lease.Mode) : Prop :=
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (mid : w64) (Γ : DistView) (γl : GName) (K : Bool),
   Γ.auth = au → Γ.kv.lm = lm → leasePeersOk →
+  (Γ.auth = true → ∀ a b, Γ.au a = Γ.au b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
       ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
-        kvCongr ρ.rd.kv Γ.kv⌝ ∗
+        server.kvServeCongr au ρ Γ⌝ ∗
       server.memberUpAt au K s ρ E₀ lg γn mid Γ.kv.lm γl true [] (serveLink au Γ mid) ∗
       kvWlIsM Γ.auth Γ.kv none ∗
       etcdAddrAtW (Gg := hG.goose_globalGS) a Γ none mid }}
@@ -88,7 +89,7 @@ abbrev Serve_dist.specAtNone (au : Bool) := Serve_dist.specAtMode (GF := GF) (hG
 
 theorem Serve_dist.offNone_of_canon (h : Serve_dist.specCanonOffNone (GF := GF) (hG := hG)) :
     Serve_dist.specAtNone (GF := GF) (hG := hG) false := by
-  intro _ _ π s a ρ E₀ lg γn mid Γ γl K hau hlm hlp
+  intro _ _ π s a ρ E₀ lg γn mid Γ γl K hau hlm hlp _
   have hw := h s a ρ E₀ lg γn mid Γ γl K hau hlm hlp
   rw [hlm] at hw ⊢
   exact hw
@@ -118,7 +119,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
     (HEnv : env go!"ETCD_VERIFY" = go!"") (Hbl : env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (c : ClusterNames) (i : Nat) (m : Member) (hm : d.members[i]? = some m)
-    (Hcok : memberClOk (memberClD c d boot) d.cfg.auth lm)
+    (Hcok : memberClOk (memberClD c d boot) d.cfg.auth lm) (hinj : c.NamesInj)
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (I : Robust.MemberDiskI etcdDistGF) (hLaws : Robust.MemberDiskI.Laws I c d boot i d.cfg.auth lm)
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specAtMode (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) d.cfg.auth lm) :
@@ -226,12 +227,12 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
         wp_start_folded as ⟨#Hz, Hup, Hstart, #Hpin, #Ha⟩
         iapply (wp_notCrashed_acc _ _ rfl)
         iintro Hnc
-        imod memberUpAt_ready d.cfg.auth true s ρ' E₀' lg γn' (memberIdD d i) lm γl (c.view d.cfg.auth) high Hcg'
+        imod memberUpAt_ready d.cfg.auth true s ρ' E₀' lg γn' (memberIdD d i) lm γl (c.view d.cfg.auth) high Hcg'.basic
             $$ [Hup Hstart Hnc] with ⟨Hnc, Hup⟩
         · iframe Hup Hstart Hnc
         imodintro; iframe Hnc
         wp_apply ((hServe ⟨fl, lctx, nh, gs, th, cr⟩) s m.client ρ' E₀' lg γn' (memberIdD d i) (c.view d.cfg.auth) γl
-            true rfl Hlm Henv.leasePeers) $$ [Hup] as %serr -
+            true rfl Hlm Henv.leasePeers (fun _ => hinj.2)) $$ [Hup] as %serr -
         · isplitr
           · iexact Hz
           isplitr
@@ -268,7 +269,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
           monoListLbOwn ρ.kv.rlog high)
       ihave HNS : server.MainLogger.nsStepB (GF := etcdDistGF) (hG := hG)
           (fun srv ρ E₀ γl => iprop(∃ x, Bt x srv ρ E₀ γl)) (fun _ => True) cv lg
-          (d.members.map peerOf) (c.view d.cfg.auth) $$ [Hslot' Htkb Hlc4]
+          (d.members.map peerOf) (c.view d.cfg.auth) d.cfg.auth $$ [Hslot' Htkb Hlc4]
       · iunfold server.MainLogger.nsStepB
         iintro %cfg %cluster %M %pu %cu %fgp %Φ' Hpre HΦ'
         iapply (wp_notCrashed_acc _ _ rfl)
@@ -313,7 +314,7 @@ theorem member_crash_boot_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.
           iexists (γm, ds)
           isplitl [Hb]
           · iexact Hb
-          rw [show ρ.kv.rlog = (c.view d.cfg.auth).kv.rlog from hc.1.2.2.2.2.2.2.1]
+          rw [show ρ.kv.rlog = (c.view d.cfg.auth).kv.rlog from hc.1.basic.2.2.2.2.2.2.1]
           iexact Hhigh
         · imod Htkb2 with Htkb2
           iexfalso
@@ -513,7 +514,7 @@ theorem clusterStartDCC_R [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   isplitr
   · ipureintro
     intro i m env hm hE hB
-    exact member_crash_boot_R d Hd hlm hnr boot Hbf Henv env hE hB Hfips Hmux c i m hm Hcok (I c i)
+    exact member_crash_boot_R d Hd hlm hnr boot Hbf Henv env hE hB Hfips Hmux c i m hm Hcok hinj (I c i)
       (hLaws c i hcret ⟨Hcok, Hγb, Hbf⟩) hServe
   iapply (BigSepL.bigSepL_mono (fun {i m} hm => ?_)) $$ Hms
   iintro Hsh %L %σ %hL %hth %hS Hfs Hgs

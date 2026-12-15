@@ -139,6 +139,7 @@ theorem RawNode.readyWithoutAccept.wp_proof
   | nil =>
   -- ghost facts, read before anything moves
   icases ownRaftPhysC_nsOut γ _ cf rnv.raft' id s $$ Hphys Hghost with ⟨%Hnsout, Hphys, Hghost⟩
+  icases ownRaftPhysC_preLead cf rnv.raft' id s $$ Hphys with ⟨%HpreLead, Hphys⟩
   icases ownRaftPhysC_precand cf rnv.raft' id s $$ Hphys with ⟨%Hprecand, Hphys⟩
   icases ownRaftPhysC_ns cf rnv.raft' id s $$ Hphys with ⟨%Hlns, -, Hphys⟩
   iunfold ownStepGhost at Hghost
@@ -602,6 +603,24 @@ theorem RawNode.readyWithoutAccept.wp_proof
   -- `rd.SoftState`: `nil`, or the node's soft state, read-only
   ihave #Hrdsoft : iprop(⌜sp = null⌝ ∨ ∃ v : SoftState, sp ↦□ v) $$ []
   · iapply soft_or _ _ _ $$ Hsoftp
+  ihave #Hself := ownRaftGhost_selfEntered γ id (toPState s) $$ Hghost
+  ihave #Hrdself : readySelf γ id sp $$ []
+  · unfold readySelf
+    iintro !> %role Hread %hboot
+    iunfold softStateIs at Hread
+    icases Hread with ⟨%hn, Hlead, -⟩
+    by_cases He : nodeSoftstate s = soft0
+    · rw [ite_pos' He]
+      icases Hsoftp with %Hn
+      exact absurd Hn hn
+    · rw [ite_neg' He]
+      icases typedPointsto_split _ _ _ $$ Hsoftp with Hv'
+      simp only [TypedPointsto.typedPointstoDef, softstateVal, nodeSoftstate]
+      iNamed Hv'
+      icombine Lead Hlead gives %h
+      iapply Hself
+      ipureintro
+      exact ⟨(toPState_lead_nonpre s (fun hh => HpreLead hh h)).trans h, hboot⟩
   -- `rd.ReadStates`: the node's `ReadState`s, read-only (`nil` if there are none)
   ihave #Hrdrs : readStatesPts RS s.rd.states $$ []
   · rw [← HRS]
@@ -839,7 +858,7 @@ theorem RawNode.readyWithoutAccept.wp_proof
     iexists cf, fp, ds, rnv, sv, hprev, gc
     simp only [named, Bool.false_eq_true, ↓reduceIte]
     rw [show s.outbox = (toPState s).outbox from rfl]
-    iframe Hrn Hphys Hsdrf Hout Hsoft Hhard Hsteps Hsteps_cap Hdeliv' Hstrecs Hrdsoft Hrdrs' Hce
+    iframe Hrn Hphys Hsdrf Hout Hsoft Hhard Hsteps Hsteps_cap Hdeliv' Hstrecs Hrdself Hrdsoft Hrdrs' Hce
       Hce_cap Hents Hrdhard Hrdz Hsloc Hhist Hledger Hdur Hmsgl Hsrcs Hmsnap Hrdlead Hrntr Hdd
     isplitl [Hghost Hrest]
     · iunfold ownStepGhost; iframe Hghost Hrest

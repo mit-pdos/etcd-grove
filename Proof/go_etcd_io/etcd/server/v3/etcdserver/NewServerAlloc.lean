@@ -679,7 +679,7 @@ prefix); with its read names' fresh rows (`srvReadNamesFreshNK`), the KV invaria
 (`kvInv_congr`) and its share of the claims as idutil's bundle `idutil.idMember` over the key `x` (the one-spec
 plan's M1 decision 3: its users build `srvReqIds` with `srvReqIds_intro` where they form `E₀`), from the cluster's
 rows at the cluster's names (`srvClusterBoot_alloc`'s) and its prefix's entry, at the incarnation `n`. -/
-theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w64)
+theorem srvMemberBoot_allocK_hist (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w64)
     (cok : GName) (x : GName) (n : Nat)
     -- (lease-mono3 step 2, 2026-11-14; until then `γk.ids.pfx = idPfxOf id`, one member's) in the
     -- revocable mode the member's prefix is one of the cluster's grant prefixes, and the cluster's
@@ -693,7 +693,7 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
       (idPfxOf (W16 (uint.Z id)), n) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) -∗
       idWaitTokAt γk.ids.wn (idPfxOf (W16 (uint.Z id)), n) ==∗
       ∃ ρ : ReqNames,
-        ⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧ ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧
+        ⌜(ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧ ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧
           ρ.rd.kv.ch0 = γk.ch0 ∧ ρ.rd.kv.log0 = γk.log0 ∧
           ρ.rd.kv.cok = cok ∧ ρ.ids.issued = γk.ids.issued ∧ ρ.ids.cnt = cnt ∧
           ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ ρ.rd.kv.rlog = γk.rlog ∧
@@ -702,7 +702,7 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
           -- (O1-B, 2026-11-25) the read names' KV names `kvCongr` to the cluster's: what `Serve_dist` takes
           kvCongr ρ.rd.kv γk ∧
           -- (no-mode N3 m5a) the deployment's auth setting the cluster's
-          ρ.rd.kv.au = γk.au⌝ ∗
+          ρ.rd.kv.au = γk.au) ∧ ρ.rd.kv.hist = γk.hist⌝ ∗
         kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗
         idutil.idMember ρ.ids x (idPfxOf (W16 (uint.Z id))) srvFloorFacts := by
   unfold idNoZero
@@ -724,6 +724,7 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
       γk.cret, γk.lm, γk.gps, γk.wlg, γk.au, γk.lp, γk.rt, γk.clk, γk.dep, γk.lt⟩⟩, γlw⟩
   isplitr
   · ipureintro
+    refine ⟨?_, rfl⟩
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
         ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩, rfl, rfl, rfl, rfl, rfl⟩, rfl⟩
@@ -759,6 +760,41 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
   · iunfold idShare
     iframe Hp Hsl Hpend
   iexact Hwt
+
+/-- Allocation for callers that only need ordinary KV agreement. -/
+theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w64)
+    (cok : GName) (x : GName) (n : Nat)
+    -- (lease-mono3 step 2, 2026-11-14; until then `γk.ids.pfx = idPfxOf id`, one member's) in the
+    -- revocable mode the member's prefix is one of the cluster's grant prefixes, and the cluster's
+    -- names meet the grant prefixes' condition
+    (hpfx : γk.lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk) :
+    ⊢ kvInv (GF := GF) ⟨γ, [], W64 0⟩ γk -∗
+      idClusterInv γk.ids.issued cnt γk.ids.wn γk.ids.fs γk.ids.gen srvFloorFacts -∗
+      idPfxInv γk.ids.gen (idPfxOf (W16 (uint.Z id))) -∗
+      idKeyFactAt γk.ids.fs (idPfxOf (W16 (uint.Z id)), n) x -∗
+      idNoZero γk.ids -∗
+      (idPfxOf (W16 (uint.Z id)), n) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) -∗
+      idWaitTokAt γk.ids.wn (idPfxOf (W16 (uint.Z id)), n) ==∗
+      ∃ ρ : ReqNames,
+        ⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧ ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧
+          ρ.rd.kv.ch0 = γk.ch0 ∧ ρ.rd.kv.log0 = γk.log0 ∧
+          ρ.rd.kv.cok = cok ∧ ρ.ids.issued = γk.ids.issued ∧ ρ.ids.cnt = cnt ∧
+          ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ ρ.rd.kv.rlog = γk.rlog ∧
+          ρ.rd.kv.cret = γk.cret ∧ ρ.rd.kv.lm = γk.lm ∧ ρ.ids.wn = γk.ids.wn ∧ ρ.ids.fs = γk.ids.fs ∧ ρ.ids.inc = n ∧
+          ρ.ids.gen = γk.ids.gen ∧
+          -- (O1-B, 2026-11-25) the read names' KV names `kvCongr` to the cluster's: what `Serve_dist` takes
+          kvCongr ρ.rd.kv γk ∧
+          -- (no-mode N3 m5a) the deployment's auth setting the cluster's
+          ρ.rd.kv.au = γk.au⌝ ∗
+        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ srvReadNamesFreshNK ρ.rd ∗ srvLateFresh ρ ∗
+        idutil.idMember ρ.ids x (idPfxOf (W16 (uint.Z id))) srvFloorFacts := by
+  iintro #Hkv #Hcl #Hpi #Hkf #H0 Hp Hwt
+  imod srvMemberBoot_allocK_hist γ cnt γk id cok x n hpfx hpo $$ Hkv Hcl Hpi Hkf H0 Hp Hwt with
+    ⟨%ρ, %h, #Hkv', Hrd, Hlate, Hmem⟩
+  imodintro
+  iexists ρ
+  iframe Hkv' Hrd Hlate Hmem
+  ipureintro; exact h.1
 
 /-- **A member's names and share at its prefix's first key** (`srvMemberBoot_allocK` at the incarnation `0`). -/
 theorem srvMemberBoot_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w64)

@@ -52,7 +52,7 @@ theorem restart_identity {au : Bool} {lm : lease.Mode} (L : GooseLocalGS etcdDis
     let R := member c d bl i a
     etcdstart.clusterFacts c.γ c.γk c.issued c.cnt c.wn c.fs c.gen ∗ codeImg R L (.image x) ⊢
       |={E}=> ∃ (γw γd γf r : GName) (ρ : ReqNames),
-        ⌜kvCongr ρ.rd.kv c.γk ∧ ρ.ids.gen = c.γk.ids.gen⌝ ∗
+        ⌜kvCongr ρ.rd.kv c.γk ∧ ρ.ids.gen = c.γk.ids.gen ∧ ρ.rd.kv.hist = c.γk.hist⌝ ∗
         memberRestartFacts { c.γ with reg := r } ρ (memberIdD d i) (au := au) (lm := lm) ∗
         (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
         R.CodeW L γw γf ∗ R.CodeD L γd γf ∗ R.CodeR L γw (.image x) ∗ memberReceipt R L γw γd := by
@@ -81,10 +81,11 @@ theorem restart_identity {au : Bool} {lm : lease.Mode} (L : GooseLocalGS etcdDis
   · rw [hfs]; iexact Hkf0
   ihave #H0k : idNoZero c.γk.ids $$ []
   · iunfold idNoZero; rw [hiss]; iexact H00
-  imod (srvMemberBoot_allocK (GF := etcdDistGF) { c.γ with reg := γr } c.cnt c.γk (memberIdD d i) cok slog inc
+  imod (srvMemberBoot_allocK_hist (GF := etcdDistGF) { c.γ with reg := γr } c.cnt c.γk (memberIdD d i) cok slog inc
     (fun h => by rw [hklg] at h; exact (hnr h).elim) hpo) $$ Hkvr Hclk Hpik Hkfk H0k Hkey [Hwt0]
     with ⟨%ρ, %Hρ, #Hkvρ, Hrdn, Hlw, Hmem⟩
   · rw [hwn]; iexact Hwt0
+  obtain ⟨Hρ, hhist⟩ := Hρ
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hrl', hcr', hklg', hwn', hfs', hinc',
     hgen', hcg, hau'⟩ := Hρ
   icases idutil.idMember_elim ρ.ids slog _ srvFloorFacts $$ Hmem with ⟨%-, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hsh, Hwt⟩
@@ -101,7 +102,7 @@ theorem restart_identity {au : Bool} {lm : lease.Mode} (L : GooseLocalGS etcdDis
   iexists γw, γd, γf, γr, ρ
   iframe HW HD HR Hrcpt
   isplitr
-  · ipureintro; exact ⟨hcg, hgen'⟩
+  · ipureintro; exact ⟨hcg, hgen', hhist⟩
   isplitl []
   · iunfold memberRestartFacts
     isplitr
