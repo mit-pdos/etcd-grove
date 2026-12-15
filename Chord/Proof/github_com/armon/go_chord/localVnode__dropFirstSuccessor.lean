@@ -2,7 +2,7 @@
 
 The proof of `localVnode.dropFirstSuccessor.spec`: under `vn.mu`, if `successors[0]` is still `s`
 (non-nil, so the flag `started` is true), the shift left (`copy`) and the last entry nil keep the
-invariant (`succShape_shiftLeft`, `optPtrs_of_mem`).
+invariant (`succShape_shiftLeft`, `succList_dropFirst`).
 -/
 module
 
@@ -11,6 +11,8 @@ public import Chord.Proof.github_com.armon.go_chord.SuccShift
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 import all Chord.Proof.github_com.armon.go_chord.Api
+import Chord.Proof.github_com.armon.go_chord.SuccList
+import Chord.Proof.github_com.armon.go_chord.SuccInsert
 
 @[expose] public section
 
@@ -53,12 +55,13 @@ theorem localVnode.dropFirstSuccessor.wp_proof
   iunfold vnLockInv at Hinv
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
     Hsf, Hss, Hff, Hfs, Hlf, Hpr, Hst, Htm, Hg2, %Hinvp, #Hsp, #Hfp, #Hpp⟩
+  ihave #Hspo := succList_opt ok lv succs $$ Hsp
   have Hlen := Hinvp.1
   obtain ⟨s0, Hs0⟩ : ∃ s0, succs[0]? = some s0 := by
     cases succs with
     | nil => simp at Hlen
     | cons a l => exact ⟨a, rfl⟩
-  ihave #Hs0p := BigSepL.bigSepL_lookup (Φ := fun _ p => optVnodePtr (GF := GF) ok p) Hs0 $$ Hsp
+  ihave #Hs0p := BigSepL.bigSepL_lookup (Φ := fun _ p => optVnodePtr (GF := GF) ok p) Hs0 $$ Hspo
   (try wp_auto)
   ihave %Hssl := ownSlice_len $$ Hss
   have h0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z succS.len := by
@@ -100,14 +103,7 @@ theorem localVnode.dropFirstSuccessor.wp_proof
     have hhd : succs.head? = some s0 := by
       rw [List.head?_eq_getElem?]; exact Hs0
     obtain ⟨-, hfl, hl0, hl1, hsh, hst⟩ := Hinvp
-    ihave #Hnull : optVnodePtr (GF := GF) ok null $$ []
-    · iunfold optVnodePtr; ileft; ipureintro; rfl
-    ihave #Hnew := optPtrs_of_mem (GF := GF) ok succs (List.drop 1 succs ++ [null]) null
-      (by
-        intro x hx
-        rcases List.mem_append.1 hx with hx | hx
-        · exact Or.inl (List.mem_of_mem_drop hx)
-        · simp at hx; exact Or.inr (Or.inl hx)) $$ Hsp Hnull
+    ihave #Hnew := succList_dropFirst ok lv succs s0 hhd hsn $$ Hsp
     (try wp_auto)
     wp_apply wp_Unlock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [Hlk Hsf Hss Hff Hfs Hlf Hpr Hst Htm Hg2]
     · iframe Hmu Hlk
