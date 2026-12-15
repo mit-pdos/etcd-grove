@@ -68,20 +68,24 @@ variable [π : NetProtoGS]
 /-- Law (6) for both constructors at the same member. -/
 theorem start_guarded (a : Inputs) (lm : lease.Mode) :
     Robust.MemberDiskI.start.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i d.cfg.auth lm := by
-  intro L γm ds lg _ _ _ hrb
+  intro L γm ds lg _ _ _ hrb high
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
   intro srv ρ E₀ γl
-  iintro %Φ ⟨#Hpkg, Hb, Htok⟩ HΦ
+  iintro %Φ ⟨#Hpkg, ⟨Hb, #Hhigh⟩, Htok⟩ HΦ
   simp only [Robust.MemberDiskI.built, ImgR.IB, builtI, memberGuarded_built]
   iunfold builtPinned at Hb
   icases Hb with (Hb | Hb)
   · iapply (startB_builtRFFreshPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ)
-      (memberIdD d i) lm hrb srv ρ E₀ γl) $$ [Hb Htok] HΦ
-    iframe Hpkg Hb Htok
+      (memberIdD d i) lm hrb high srv ρ E₀ γl) $$ [Hb Htok] HΦ
+    iframe Hpkg Htok; isplitl [Hb]
+    · iexact Hb
+    iexact Hhigh
   iapply (startB_builtRFRestartPinned L c d bl i π a lg (memberNet c.net (dirD d) c.γ)
-    (memberIdD d i) lm hrb srv ρ E₀ γl) $$ [Hb Htok] HΦ
-  iframe Hpkg Hb Htok
+    (memberIdD d i) lm hrb high srv ρ E₀ γl) $$ [Hb Htok] HΦ
+  iframe Hpkg Htok; isplitl [Hb]
+  · iexact Hb
+  iexact Hhigh
 
 /-- The cluster allocation fixes the abstract retention. A fresh member and a
 restarted member agree with that cluster through the same KV names relation. -/
@@ -349,7 +353,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
     γa, gBoot, tag, γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D', i0, h, k0, γil, ρw, p
   isplitr
   · ipureintro
-    refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨(by rw [crApplyNames, hlmρ]; exact hnr), hau'⟩⟩
+    refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'⟩⟩
     rw [HE.2.2.2.2.1]
     exact hmem srv ρ.rd γrn.commit0 (by rw [hraft])
   iframe Hil Hauth Hoff
