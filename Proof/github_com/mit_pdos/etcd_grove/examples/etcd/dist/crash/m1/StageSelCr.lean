@@ -84,13 +84,14 @@ theorem specOn_selCr (γil : GName) (W : WriterPr GF) {qo : Option Qp}
     -- (ledger "Amendment D1 held family, layer 2") the server view's held family, carried
     {TMsch : Cluster → ApplyNames → TMFam GF}
     {Chan : ApplyNames → GName → apply.KChan GF}
+    {tk : Option (ApplyLeaseTicket GF)}
     (hS : EtcdServer.applyEntryNormal.specOnCr (GF := GF) (hG := hG)
       (fun γr _ lw => crLink γr lw γr.raft.raft.boot.length γil) (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls)
-      qo CIPc Tripc HkS (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan)) :
-    EtcdServer.applyEntryNormal.specOn (GF := GF) (hG := hG) (selCrLink γil)
-      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo CIPc Tripc HkS (TMsc := TMsc) (TMsch := TMsch)
+      qo CIPc Tripc HkS (TMsc := TMsc) (TMsch := TMsch) (Chan := Chan) (tk := tk)) :
+    EtcdServer.applyEntryNormal.specOnF (tk := tk) (GF := GF) (hG := hG) (selCrLink γil)
+      (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) (fun _ => True) (fun _ _ => True) qo CIPc Tripc HkS (TMsc := TMsc) (TMsch := TMsch)
       (Chan := Chan) := by
-  intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt
+  intro s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt _ _
   exact hS s γ ci TM E ρ b e m st v3 x γr k0 ot v A γa sa A₀ r rt hM hrt hbt trivial trivial
 
 /-- An off-stage step of the guarded link is vacuous. -/
