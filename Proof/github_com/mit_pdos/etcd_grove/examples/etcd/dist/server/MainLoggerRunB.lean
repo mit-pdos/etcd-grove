@@ -11,6 +11,7 @@ which the plain row has no slot for. `MainLogger.wp_runB` is `MainLogger.wp_runC
 Defs tier (lemmas over specs taken as hypotheses).
 -/
 module
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TokIssuer
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLoggerRun
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadyPublished
@@ -64,10 +65,13 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- The auth-on service uses the cluster's history name for grants.
+/-- The auth-on service shares the grant history and committed log with its apply worker.
 The auth-off service needs only the ordinary KV agreement. -/
 def kvServeCongr (au : Bool) (ρ : ReqNames) (Γ : DistView) : Prop :=
-  bif au then kvCongr ρ.rd.kv Γ.kv ∧ ρ.rd.kv.hist = Γ.kv.hist else kvCongr ρ.rd.kv Γ.kv
+  bif au then kvCongr ρ.rd.kv Γ.kv ∧ ρ.rd.kv.hist = Γ.kv.hist ∧
+    uint.Z ρ.rd.raft.ai0 = ρ.rd.raft.pre.length ∧ Γ.kv.rlog = ρ.rd.raft.raft.log ∧
+    uint.Z ρ.rd.kv.c0 ≤ uint.Z ρ.rd.raft.ai0
+  else kvCongr ρ.rd.kv Γ.kv
 
 theorem kvServeCongr.basic {au : Bool} {ρ : ReqNames} {Γ : DistView} (h : kvServeCongr au ρ Γ) :
     kvCongr ρ.rd.kv Γ.kv := by
@@ -76,10 +80,12 @@ theorem kvServeCongr.basic {au : Bool} {ρ : ReqNames} {Γ : DistView} (h : kvSe
   · exact h.1
 
 theorem kvServeCongr.of_hist (au : Bool) (ρ : ReqNames) (Γ : DistView)
-    (h : kvCongr ρ.rd.kv Γ.kv) (hh : ρ.rd.kv.hist = Γ.kv.hist) : kvServeCongr au ρ Γ := by
+    (h : kvCongr ρ.rd.kv Γ.kv) (hh : ρ.rd.kv.hist = Γ.kv.hist)
+    (hp : uint.Z ρ.rd.raft.ai0 = ρ.rd.raft.pre.length) (hl : Γ.kv.rlog = ρ.rd.raft.raft.log)
+    (hc : uint.Z ρ.rd.kv.c0 ≤ uint.Z ρ.rd.raft.ai0) : kvServeCongr au ρ Γ := by
   cases au
   · exact h
-  · exact ⟨h, hh⟩
+  · exact ⟨h, hh, hp, hl, hc⟩
 
 /-- **The `NewServer` step over a built row `Bt`** (I-F, I-R; `server.go` `MainLogger`'s `NewServer(cfg)`): as
 `MainLogger.nsStepC`, the success arm's `memberBuiltLK K srv ρ E₀ lg γn idm (2^48-1) false lm γl` replaced by
@@ -224,6 +230,23 @@ theorem memberLeaseReady_reader (s : Loc) (E : apply.AEnv GF) (r : ReadNames) (m
   · iintro ⟨H,-⟩; iexact H
   · iintro H; iexact H
 
+/-- The auth service may look up only tokens issued by this generation's
+provider. Its registry refers to the same log used by the apply worker. -/
+def memberRegistry (E : apply.AEnv GF) (r : ServerRaftNames) : IProp GF :=
+  iprop(□ ∀ γa : auth.AuthNames, ⌜E.authMode = .on γa⌝ -∗ tokRegistry r γa.tok)
+
+instance memberRegistry_persistent (E : apply.AEnv GF) (r : ServerRaftNames) :
+    Persistent (memberRegistry (GF := GF) E r) := by unfold memberRegistry; infer_instance
+
+theorem memberRegistry_intro (E : apply.AEnv GF) (r : ServerRaftNames) (γa : auth.AuthNames)
+    (h : E.authMode = .on γa) :
+    tokRegistry (GF := GF) r γa.tok ⊢ memberRegistry E r := by
+  iintro #H
+  iunfold memberRegistry
+  iintro !> %γa' %h'
+  have he : γa = γa' := by injection (h.symm.trans h')
+  subst γa'; iexact H
+
 /-- A started member keeps its own auth store through peer startup and the
 wait for readiness. The store belongs to this incarnation. With auth and leases off the
 resource reduces to `memberUpLK` definitionally. -/
@@ -236,7 +259,7 @@ def memberUpAt (au : Bool) (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AE
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl ∧ cfg.MaxTxnOps' = W64 128⌝ ∗
     srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗
-    (bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗
+    (bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ memberRegistry E ρ.rd.raft ∗
       (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high))) else
       if m = .none then srvAuthLb s E else
         iprop(srvAuthLb s E ∗ (bif ready then Ready E else srvReadyRecvAt s (readyPublished E ρ high)))) ∗
@@ -314,7 +337,7 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
     Hright, #Hcca⟩
   simp only [Bool.cond_false]
   ihave ⟨#Hready, Hnext⟩ : iprop(srvReadyRecvAt s (readyPublished E ρ high) ∗ (readyPublished E ρ high -∗
-      (bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ readyPublished E ρ high)
+      (bif au then iprop(srvAuthLb s E ∗ srvAuthStoreOn s E.authMode E.RD ∗ memberRegistry E ρ.rd.raft ∗ readyPublished E ρ high)
        else if lm = .none then srvAuthLb s E else iprop(srvAuthLb s E ∗ readyPublished E ρ high)))) $$ [Hauth]
   · cases au
     · have hm : lm ≠ .none := fun h => hold ⟨rfl, h⟩
@@ -324,10 +347,10 @@ theorem readyForServe (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (
       · iexact Hready
       iintro Hpub; iframe Hlb Hpub
     · simp only [Bool.cond_true]
-      icases Hauth with ⟨#Hlb, #Hstore, #Hready⟩
+      icases Hauth with ⟨#Hlb, #Hstore, #Hreg, #Hready⟩
       isplitr
       · iexact Hready
-      iintro Hpub; iframe Hlb Hstore Hpub
+      iintro Hpub; iframe Hlb Hstore Hreg Hpub
   wp_apply (EtcdServer.ReadyNotify.wp_at s (readyPublished E ρ high)) $$ [] as %rdc ⟨%γ, #Hc⟩
   · iexact Hready
   iapply HΦ

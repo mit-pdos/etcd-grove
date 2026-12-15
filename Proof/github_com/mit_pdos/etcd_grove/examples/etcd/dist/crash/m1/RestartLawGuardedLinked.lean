@@ -215,6 +215,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
     Hrev, Hrdn, Hlw, #Hkvρ⟩
   obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hrun, hau', -⟩ := Hρ
   have hcg : kvCongr ρ.rd.kv c.γk := kvCongr_trans (kvCongr_symmR Hrn.2.1) hcgo
+  imod server.kvInv_startLog ρ.rd.raft ρ.rd.kv $$ Hkvρ with %hrlog
   have hlmρ : ρ.rd.kv.lm = lm := hcg.2.2.2.2.2.2.2.2.1.trans hklg
   have Hbgo := BootGoD.of_wf Hd
   obtain ⟨-, -, Hnok, Hmlen, Hnlen⟩ := Hd.members
@@ -331,7 +332,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err ⟨-, Hres⟩
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %tag, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %i0, %h,
-    %k0, %γil, %ρw, %p, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, Hkeep⟩)
+    %k0, %γil, %ρw, %p, %HE, #Hil, #Hseal, #HcatR, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
@@ -343,7 +344,8 @@ theorem newServer_law_imageGuarded (a : Inputs)
   iframe Htok
   iexists ρ, E₀, γl
   isplitr
-  · ipureintro; exact ⟨server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist, trivial⟩
+  · ipureintro; exact ⟨server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist
+      (by rw [hraft]; rfl) (hcg.2.2.2.2.2.2.1.symm.trans hrlog) (by rw [hraft, hc0']; exact Int.le_refl _), trivial⟩
   simp only [Robust.MemberDiskI.built, builtI, memberGuarded_built]
   iunfold builtPinned
   iright
@@ -370,7 +372,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
     refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'⟩⟩
     rw [HE.2.2.2.2.1]
     exact hmem srv ρ.rd γrn.commit0 (by rw [hraft])
-  iframe Hil Hauth Hoff
+  iframe Hil Hauth HtokReg Hoff
   have hraftR : ρ.rd.raft.raft = { c.γ with reg := r } := by rw [hraft]
   iframe Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
   isplitl [HQo]
