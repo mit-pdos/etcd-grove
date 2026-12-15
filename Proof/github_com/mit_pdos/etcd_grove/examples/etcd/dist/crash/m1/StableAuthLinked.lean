@@ -23,9 +23,8 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- The stable machines consume the client side of `clusterStartDC` in either
-auth mode. The member shares remain with the crash proof. In lease mode
-`.none` the only auth workload is the one with four principals. -/
-theorem etcd_start_stable_none (d : Deployment) (Hd : d.WellFormed) (hlm : lmOf d = .none) (boot : List LogEntry)
+auth mode. The member shares remain with the crash proof. Without revocation, the only auth workload is the one with four principals. -/
+theorem etcd_start_stable_nonrevocable (d : Deployment) (Hd : d.WellFormed) (hnr : lmOf d ≠ .revocable) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
     (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
@@ -49,9 +48,7 @@ theorem etcd_start_stable_none (d : Deployment) (Hd : d.WellFormed) (hlm : lmOf 
     have h5 : d.workloads.map (·.kind) = [W64 5] := by
       rcases auth_class Hd ha with h | h
       · exact h
-      · have hr := lmOf_authLease h
-        rw [hlm] at hr
-        contradiction
+      · exact (hnr (lmOf_authLease h)).elim
     have Hbc : BootCore (distPs d) (distCtxs d) boot := Hbf
     have hbl := srvBootLogOk_of_BootLog _ _ _ Hbc.boot
     obtain ⟨-, w, ns, hw, hk, hns, hlen⟩ := class_auth Hd h5
