@@ -1,7 +1,7 @@
 /-
 Trusted code for `go.etcd.io/etcd/client/v3`, in namespace `go_etcd_io.etcd.client.v3` like the
-generated package (`Code/go_etcd_io/etcd/client/v3.toml`): its `init` function, `Client.Close` and
-`streamKeyFromCtx`, as `opaque` bodies.
+generated package (`Code/go_etcd_io/etcd/client/v3.toml`): its `init` function, `Client.Close`,
+`streamKeyFromCtx`, `WithRequireLeader` and `withVersion`, as `opaque` bodies.
 -/
 module
 
@@ -47,7 +47,7 @@ read this constant as `λ: <>, #()` and it is the theorem `init_0_implOk_witness
 of whatever instance, which an instance binding it to a non-returning body refuted (etcd-grove#94). -/
 opaque init.«0».impl : val
 
-/-! ### The names-only function and method etcd's axioms speak of (etcd-grove#94 N6, 2026-12-15)
+/-! ### The names-only functions and method etcd's axioms speak of (etcd-grove#94 N6, 2026-12-15)
 
 Each is goose `trusted`: an `opaque` body, the same in every semantics instance, to which the package's
 `Assumptions` pin the table entry (`FuncUnfold`/`MethodUnfold (ptr Client)`). **An `opaque` body, not a
@@ -63,6 +63,16 @@ opaque Client.Close.impl : val
 `fmt.Sprintf("%+v", map[string][]string(md))` of `metadata.FromOutgoingContext(ctx)`'s metadata when
 there is some, else `""`. Claim: `streamKeyFromCtx.implOk`. -/
 opaque streamKeyFromCtx.impl : val
+
+/-- `ctx.go:28-38` (etcd fork `8b012706e4ed`) `func WithRequireLeader(ctx context.Context) context.Context`:
+`metadata.NewOutgoingContext(ctx, md)`, `md` the outgoing metadata of `ctx` copied (or new) with
+`hasleader` set. Claim: `WithRequireLeader.implOk`. -/
+opaque WithRequireLeader.impl : val
+
+/-- `ctx.go:41-51` (etcd fork `8b012706e4ed`) `func withVersion(ctx context.Context) context.Context`:
+`metadata.NewOutgoingContext(ctx, md)`, `md` the outgoing metadata of `ctx` copied (or new) with
+`client-api-version` set to `version.APIVersion`. Claim: `withVersion.implOk`. -/
+opaque withVersion.impl : val
 
 end code
 end
