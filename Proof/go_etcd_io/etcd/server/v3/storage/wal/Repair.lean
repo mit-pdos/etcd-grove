@@ -273,13 +273,11 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
           [interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.pkg.v3.fileutil.fileReader.ty) #rl] := by
         rw [← hF]; rfl
       rw [e]; iexact Hrsl
-    isplitl
-    · rw [← hF]
-      simp only [walDecFile]
-      iunfold walFileS
-      iframe
-      ipureintro; exact ⟨List.nil_prefix, hfd⟩
-    · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
+    rw [← hF]
+    simp only [walDecFile]
+    iunfold walFileS
+    iframe
+    ipureintro; exact ⟨List.nil_prefix, hfd⟩
   subst hdI
   try wp_auto
   -- the loop (law L2): the decoder at the end of a prefix of the segment's records
