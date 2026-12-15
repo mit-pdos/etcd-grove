@@ -119,7 +119,7 @@ def isServerC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI �
     srvAtomicsC C s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
     -- (no-mode N3 m5a) `isServerM`'s: auth on
-    ⌜E.authMode.isOn = true⌝)
+    ⌜E.authMode.isOn = true⌝ ∗ srvLeaseSite s E)
 
 instance isServerC_persistent (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Lk : TLink GF) (PrW : GMap GoString backend.BktData → IProp GF)
@@ -536,20 +536,20 @@ theorem isServerM_C (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Met
       isServerC C s γ ci TM E ρ γr Lk PrW CIP HkS TMs TMh := by
   unfold isServerM isServerC
   constructor
-  · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb⟩
-    iframe Hci Hlp Hf Hg Hn
+  · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb, %Hon, #Hsite⟩
+    iframe Hci Hlp Hf Hg Hn Hsite
     isplitr
     · ipureintro; exact Hr
     isplitr
     · iapply (srvAtomicsM_C C s E γr).1 $$ Ha
-    ipureintro; exact Hb
-  · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb⟩
-    iframe Hci Hlp Hf Hg Hn
+    ipureintro; exact ⟨Hb, Hon⟩
+  · iintro ⟨%Hr, #Hci, #Hlp, #Hf, #Ha, #Hg, #Hn, %Hb, %Hon, #Hsite⟩
+    iframe Hci Hlp Hf Hg Hn Hsite
     isplitr
     · ipureintro; exact Hr
     isplitr
     · iapply (srvAtomicsM_C C s E γr).2 $$ Ha
-    ipureintro; exact Hb
+    ipureintro; exact ⟨Hb, Hon⟩
 
 /-- `applyBuiltOn` is the on component's (`kvRunOn []` at `srvAuthSt0`). -/
 theorem applyBuiltOn_C (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci : Loc)

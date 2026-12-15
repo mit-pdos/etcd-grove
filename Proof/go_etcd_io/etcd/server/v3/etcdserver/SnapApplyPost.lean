@@ -217,7 +217,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   imod srvShare_alloc Hp E.γ d' γL _ $$ HmB with ⟨HmB, HrQL, #HshL⟩
   -- step 2: the server's view
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
-    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk (CIP := CIP) (HkS := HkS) (TMo := TMo) (TMn := TMn) $$ []
+    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hlp hk (CIP := CIP) (HkS := HkS) (TMo := TMo) (TMn := TMn) $$ []
   · iframe #
     iapply srvHookLock_plain
     iexact HB

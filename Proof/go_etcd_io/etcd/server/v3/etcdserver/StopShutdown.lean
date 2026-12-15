@@ -576,8 +576,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- (no-mode N3 m5a) every server's auth applier is on (`isServerC`'s), so the component is `on`
   ihave %hon : ⌜C.E.authMode.isOn = true⌝ $$ [Hsrv0]
   · iunfold isServerC at Hsrv0
-    icases Hsrv0 with ⟨-, -, -, -, -, -, -, %h⟩
-    ipureintro; exact h.2
+    icases Hsrv0 with ⟨-, -, -, -, -, -, -, -, %h, -⟩
+    ipureintro; exact h
   cases K with
   | off =>
     exfalso

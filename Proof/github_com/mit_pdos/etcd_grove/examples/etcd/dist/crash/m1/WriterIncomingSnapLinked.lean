@@ -166,9 +166,9 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
   ihave %hOld := srvPrI_ne_true (GF := GF) γr γr.raft.raft.boot.length γ.ph.ls
   ihave %hNew := srvPrI_ne_true (GF := GF) γr γr.raft.raft.boot.length (futPhys π0 d'.γB).ls
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
-    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh
+    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hlp hk Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh
     (iff_of_false hNew hOld) $$ []
-  · iframe Hsrv Hclf HCI' HhkS HhkAt' HbhF'
+  · iframe Hsrv Hclf HCI' HhkS HhkAt' HbhF' Hlpf Hlinv Hlcfg Hmtc
     iExactEq Hlock; rfl
   ihave #HsrvA := Hsrv
   iunfold isServerM at HsrvA

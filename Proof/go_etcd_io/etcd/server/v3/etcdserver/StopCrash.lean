@@ -162,8 +162,8 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · iframe Hrest Hdd
   ihave %hon : ⌜C.E.authMode.isOn = true⌝ $$ [Hsrv0]
   · iunfold isServerC at Hsrv0
-    icases Hsrv0 with ⟨-, -, -, -, -, -, -, %h⟩
-    ipureintro; exact h.2
+    icases Hsrv0 with ⟨-, -, -, -, -, -, -, -, %h, -⟩
+    ipureintro; exact h
   cases K with
   | off =>
     exfalso

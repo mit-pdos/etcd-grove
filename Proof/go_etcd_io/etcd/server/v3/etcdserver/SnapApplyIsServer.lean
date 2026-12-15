@@ -36,7 +36,7 @@ law.) (The mvcc merge, 2026-11-06: in the server's auth mode `on`, `isServerM`, 
 theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (π0 : ApplyPhys) (P : backend.BParams)
     (d' : mvcc.KBReal) (g : GoFunc) (al ast lp cl : Loc) (hP : d'.P = P) (hbP : π0.bP = P) (hgnn : g ≠ func.nil)
-    (hcK : ciKeys d'.P) (hhP : storage.hooksParams d'.P) (hmb : d'.P.has mvcc.membersBI) (hk : Loc)
+    (hcK : ciKeys d'.P) (hhP : storage.hooksParams d'.P) (hmb : d'.P.has mvcc.membersBI) (hlp : mvcc.leaseParams P) (hk : Loc)
     (Lk : TLink GF := srvLink γr.raft.raft ρ.lw)
     (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     (PrNew : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
@@ -55,7 +55,10 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
       srvClusterAddr s ↦□ cl ∗
       isServerCI s (snapγ γ π0 d'.γB) ci γr.raft.raft.cl TRow.triv Lk CIP ∗ HkS (snapγ γ π0 d'.γB) ci γr.raft.raft.cl (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ρ.lw #g ∗
       -- (2026-11-02, branch `snap-window`) the new backend's hooks, the server's `s.beHooks`
-      backend.hooksAt d'.be (storage.hooksIface hk) ∗ structFieldRef EtcdServer go!"beHooks" s ↦□ hk ∗
+      srvLessorAddr s ↦□ lease.lessorIface lp ∗
+    lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗ lease.lessorCfg lp ∗
+    lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
+    backend.hooksAt d'.be (storage.hooksIface hk) ∗ structFieldRef EtcdServer go!"beHooks" s ↦□ hk ∗
       -- (D11 (b) layer 2) at its hooks' held resources (`srvBeHooked`'s)
       srvHookLock (snapγ γ π0 d'.γB) d'.γB d'.P (mvcc.api.mvccW d'.gx)
         (batchLockInv (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True)))) d'.be PrNew
@@ -66,7 +69,8 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
       (TMh := TMnh) := by
   subst hP
   unfold isServerM srvFieldsAtM
-  iintro ⟨⟨%Hrd, #Hci, #Hlp, Hv, #Hat, #Hgen, #Hrn, %Hrdb⟩, #Hcl, #Hci', #Hhook, #HhkAt, #HbhF, #Hlock⟩
+  iintro ⟨⟨%Hrd, #Hci, #Hlp, Hv, #Hat, #Hgen, #Hrn, %Htb, %Hon, -⟩, #Hcl, #Hci', #Hhook,
+    #Hlpf, #Hlinv, #Hlcfg, #Hlmt, #HhkAt, #HbhF, #Hlock⟩
   icases Hv with ⟨%v, Hf⟩
   icases Hf with ⟨#Hlg, #Hlgn, #Hw, #Hwi, %HP, %Henv, #Hhk, #Hles, #Hlok, #Hfc, #Hal,
     #Hclv, #Hrc, #Hq, #Hlm, #Hmid, #Hli, #He, #Ht, #Hn, #Has, #Hbeh, #Hlcl⟩
@@ -130,7 +134,17 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
     · ipureintro; exact hok
     iExactEq Hlcl; rfl
   iframe #
-  ipureintro; simp only [snapE_authMode]; exact Hrdb
+  isplitr
+  · ipureintro; exact Htb
+  isplitr
+  · ipureintro; exact Hon
+  iunfold srvLeaseSite
+  iexists d', al, ast, lp, v.cluster, (membership.memUrls (memBoot γr.raft.raft.boot))
+  isplitr
+  · ipureintro; exact ⟨rfl, hlp, rfl⟩
+  simp only [snapE_γ, snapE, apply.AEnv.onBe]
+  rw [srvLpFix.mt hfix]
+  iframe Hlpf Hlinv Hlcfg Hlmt
 
 end proof
 end EtcdGrove

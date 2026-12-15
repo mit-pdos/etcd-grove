@@ -91,6 +91,23 @@ theorem startMSLaw_default (cl : Cluster) (γ : ApplyNames) (γn : RNNames GF) :
   · iintro %_; iexact H
   ipureintro; trivial
 
+/-- Project the lessor information from the initial snapshot resources
+before transferring the snapshot ticket to the apply thread. -/
+theorem srvSnapROM_leaseSite (lent : Option (SrvLent GF)) (s ci : Loc)
+    (E : apply.AEnv GF) (γr : ReadNames) :
+    srvSnapROM (GF := GF) lent s ci E γr ⊢ srvLeaseSite s E := by
+  iintro #Hro
+  ihave ⟨%Rm, #H⟩ := srvSnapROM_ex lent s ci E γr $$ Hro
+  iunfold srvSnapROL at H
+  icases H with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d,
+    %Hp, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hlpf, -, -, -, -, -, -, -, #Hcfg, #Hmt,
+    -, -, -, -, #Hinv, -⟩
+  obtain ⟨htie, -, -, -, -, -, -, -, -, -, -, -, hlp, -, -, hRO, -⟩ := Hp
+  iunfold srvLeaseSite
+  iexists d, al, ast, lp, cl, (membership.memUrls (memBoot γr.raft.raft.boot))
+  iframe Hlpf Hcfg Hmt Hinv
+  ipureintro; exact ⟨htie, hlp, hRO⟩
+
 set_option maxHeartbeats 0 in
 
 /-- **`start.spec`**, in both auth modes (the auth component's 2c, 2026-11-04: one proof over the
@@ -508,6 +525,13 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     iunfold srvWgReader
     iexists γg
     iexact Hslot
+  iunfold srvBuiltRestartRL at HBr
+  icases HBr with ⟨%P, %HPa, ⟨%ms, #Hms, Hsnap⟩, Hloop, Happly, Happ, Hso⟩
+  -- (D22 J1b) the snapshot path's resources to the apply thread, its persistent bundle to `run`
+  -- (restart S6, CP2: from the restart point's `srvSnapOwn`, route (C) at the ghost index
+  -- `ai₀ + |γn.a0| = g₀`)
+  icases srvSnapOwnL_ro lent s ci E γr γ _ $$ Hso with ⟨Hso, #Hsnapb⟩
+  ihave #Hsite := srvSnapROM_leaseSite lent s ci E γr $$ Hsnapb
   -- the views `run` needs
   ihave #HkviM := (srvKVInvsM_C (GF := GF) C s E γr).2 $$ Hkvi
   ihave #Hsrv : isServerC C s γ ci TM E { ρ with wait := γw } γr (links γr k0 ρ.lw) (prs γr k0 γ.ph.ls)
@@ -555,7 +579,7 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
     · iunfold srvGenAt
       iexists vq0.gen
       iframe G1 G2
-    iframe G3
+    iframe G3 Hsite
     ipureintro; exact ⟨Hbound, by rw [hm]; rfl⟩
   ihave #Hsa : isServerApplyAll s γr $$ []
   · iunfold isServerApplyAll
@@ -580,17 +604,11 @@ theorem EtcdServer.start.wp_proofLinkF {lent : Option (SrvLent GF)} {IL : SrvLen
   -- the apply thread's resources
   -- (restart S4) the restart point: `P`, the storage's snapshot at `|P|`, the tokens at `P`, the apply
   -- thread's resources at the backend's ghost log `γn.a0`, Go's index `|P|`
-  iunfold srvBuiltRestartRL at HBr
-  icases HBr with ⟨%P, %HPa, ⟨%ms, #Hms, Hsnap⟩, Hloop, Happly, Happ, Hso⟩
   iunfold applyBuiltR at Happ
   icases Happ with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, Hth, %Hlo, Hbe, %Hbt, Hca, Hrt, Halg, Hbm, Hrdk, Hbo,
     ⟨%ua, Hua, Hres, #Hfor, Hkv⟩, HRA, Hrdat, Hao, #Hlog, Hkr, Hrest, Hap, Hfs, Htok, #Hsup⟩
   -- the read side, from the component's row (`acRes_read`)
   icases acRes_read C s E ua sa₀ hm $$ Hres with ⟨Hres, #HaR⟩
-  -- (D22 J1b) the snapshot path's resources to the apply thread, its persistent bundle to `run`
-  -- (restart S6, CP2: from the restart point's `srvSnapOwn`, route (C) at the ghost index
-  -- `ai₀ + |γn.a0| = g₀`)
-  icases srvSnapOwnL_ro lent s ci E γr γ _ $$ Hso with ⟨Hso, #Hsnapb⟩
   have hg₀ : ai₀ + W64 γn.a0.length = g₀ := by obtain ⟨-, -, h⟩ := Hlo; word
   rw [hg₀]
   ihave Hstart : srvRestartAtRL lent C s γ ci b E γr k0 ai₀ c₀ x₀ γw γn.a0 (W64 P.length) γn.t0 ρ.lw qo

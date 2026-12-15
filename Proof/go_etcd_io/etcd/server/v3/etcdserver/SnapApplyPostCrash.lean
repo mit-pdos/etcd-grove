@@ -153,7 +153,7 @@ theorem srvSnapApplied_of_walkCrash [bkSem : go_etcd_io.etcd.server.v3.storage.b
   let PrNew := prs γr k0 (futPhys π0 d'.γB).ls
   -- step 2: the server's view
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
-    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk Lk (prs γr k0 γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh (hPr _) $$ []
+    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hlp hk Lk (prs γr k0 γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh (hPr _) $$ []
   · iframe #
   -- step 3: the new applier's options
   ihave #HsrvA := Hsrv
