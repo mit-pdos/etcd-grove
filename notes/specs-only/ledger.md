@@ -58145,7 +58145,7 @@ Proposed change: the success arm `⌜err = nil⌝ ∗ ∃ l γ Dn cd', ⌜cs = m
 
 Polarity: a strengthening of the streamer's post (claimed by the `NewStream` axiom only). Callers adjusted (destructuring only): `NewStreamNoIc`, `Client.streamClientInterceptor`. No top-level statement changes.
 
-Decision: pending (coordinator-E, with the dyn batch).
+Decision: REJECTED by coordinator-E (#94 7753660214): false. The chain always ends with `defaultStreamInterceptor` (grpc-go `clientconn.go:549-567`, `stream.go:225-237`; the model's `clientconn.go:365`, called at `:161`), so the stream an interceptor's streamer returns is a `&clientStreamWrapper{…}`, observably different. The pin is dropped from the dyn batch. The four rows stay. The spec defect (ours) is in `notes/axiom-review/grpc-streamer-wrapper.md`, and the follow-up fix is branch `p2-pinwrap/2026-12-15`.
 
 ### 2026-12-15, #94 dyn (N8's finding), zeldovich-proving-2 (dyn helper grpc), `otelgrpc.NewServerHandler` returns a `*serverHandler`
 

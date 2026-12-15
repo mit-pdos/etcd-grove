@@ -37,7 +37,7 @@ top-level statement changed.
 | net/http (Net part) | `net.http.Serve.wp_proof`, `ServeMux.ServeHTTP.wp_proof` | handler argument: `w.ty = ptr response`, body `ptr body ∨ noBody ∨ ptr expectContinueReader`; `body.Read` etc. translated | go1.27.3 `server.go:1105,2129-2157,3427`, `transfer.go:574-589` |
 | net/http (Net part) | `net.http.ReadResponse.wp_proof_resp` | body `ptr body ∨ noBody` | `response.go:203`, `transfer.go:574-589` |
 | etcdserver | `bootstrap.wp_proof{One,Restart,Unserved,_dist}` | `isMetaBackend`: receiver `ptr backend.backend`, `ReadTx` returns `ptr readTx`; `transport.peerRtOk` exposes `ptr http.Transport` | `bootstrap.go:326,341,557`, `backend.go:127,192,218`, `read_tx.go:78,130` |
-| grpc | `ClientConn.{Invoke,NewStream,Close}` | `grpcResolverCCOk`: `ptr ccResolverWrapper`; Invoke errors `ptr status.Error ∨ ptr errorString`; NewStream stream `ptr clientStream` | grpc-go v1.84.0 `resolver_wrapper.go:89`, `call.go:69-97`, `stream.go:465`; `models/grpc` |
+| grpc | `ClientConn.{Invoke,NewStream,Close}` | `grpcResolverCCOk`: `ptr ccResolverWrapper`; Invoke errors `ptr status.Error ∨ ptr errorString`; (NewStream's stream pin dropped: false, E 7753660214, `grpc-streamer-wrapper.md`) | grpc-go v1.84.0 `resolver_wrapper.go:89`, `call.go:69-97`, `stream.go:465`; `models/grpc` |
 | otelgrpc | `otelgrpc.NewServerHandler.wp_proof` | returns `mkOk (ptr serverHandler) #l` | otelgrpc v0.71.0 `stats_handler.go:55,91` |
 
 Measured rows (gate changes 1–3 merged): see "Measured" below.

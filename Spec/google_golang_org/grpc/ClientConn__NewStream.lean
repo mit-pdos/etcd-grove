@@ -28,14 +28,22 @@ variable [sem : go.Semantics]
 /-- **`conn.NewStream(ctx, desc, method, opts...)`** on a connection with no default call options
 (`grpcConn conn addrs ics [] Ok`) dialed with the options `d` (`grpcConnOpts conn d`, `NewClient`'s):
 grpc calls the connection's stream interceptor (`d.streamIc`, the last `WithStreamInterceptor`'s)
-with grpc's streamer and the caller's arguments, or, with none, the streamer itself, whose contract is
+with grpc's streamer and the caller's arguments, whose contract is
 `grpcStreamerOk streamCallOptsOk conn addrs Ok` (`InvGrpcStreamer.lean`: one client stream of a
 streaming method registered at `addrs`, the caller's metadata delivered, grpc's errors). Stated as a
 weakest precondition, for any postcondition `Ψ`: the call's behavior is the interceptor's, or the
 streamer's (as `ClientConn.Invoke`'s, and SpecPlan's `ClientConn.NewStream`). True of grpc-go v1.84
 (`stream.go`: `NewStream` combines the connection's default call options, none here, with `opts`,
 which `combine` then returns unchanged, and calls `cc.dopts.streamInt(ctx, desc, cc, method,
-newClientStream, opts...)` if set, else `newClientStream(ctx, desc, cc, method, opts...)`).
+newClientStream, opts...)` if set, else `newClientStream(ctx, desc, cc, method, opts...)`). **The
+`else` never runs, and the streamer an interceptor sees is not `newClientStream`** (#94 7753660214,
+2026-12-15): `chainStreamClientInterceptors` (`clientconn.go:549-567`, called by `NewClient` at `:223`;
+the model's `models/grpc/clientconn.go:365`, called at `:161`) always appends
+`defaultStreamInterceptor`, so `cc.dopts.streamInt` is always set, and the chain's last streamer wraps
+`newClientStream`'s stream as `&clientStreamWrapper{…}` (`stream.go:225-237`), whose `SendMsg`/`RecvMsg`
+differ observably (`stream.go:163-223`). `grpcStreamerOk` describes the stream at the level of
+`cliStreamIs`, which does not fix its dynamic type; whether its text holds of the wrapper is the open spec
+defect recorded in `notes/axiom-review/grpc-streamer-wrapper.md` (ours, not grpc's).
 History: until phase7-s3-interceptor (2026-11-26) a Hoare triple stating the stream's post at a
 metadata relation `F` the connection's stream interceptor met (`streamMdOk d F`, over the
 axiomatized property `streamIcMdIs`), and the stream specification only at the attempts' metadata;

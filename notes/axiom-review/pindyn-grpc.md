@@ -164,3 +164,5 @@ pinned: `*ccResolverWrapper.UpdateState/ParseServiceConfig`, `*clientStream.Send
 `Serve` `*errors.errorString.Unwrap` (pre). `NewServerHandler`: the four `*serverHandler` methods typed,
 unpinned (names only), and `*status.Error.Error` unpinned there because the axiom takes only
 `context.Assumptions` (adding `internal/status`'s would pin it, but `.Error` has other sources there).
+
+**Correction (2026-12-15, coordinator-E #94 7753660214).** The `grpcStreamerOk` pin above (`*clientStream`) was false and is dropped from the batch. The chain always ends with `defaultStreamInterceptor`, whose stream is a `*clientStreamWrapper`. NewStream's four rows (`.CloseSend .Context .RecvMsg .SendMsg`) stay. See `grpc-streamer-wrapper.md`.
