@@ -60,13 +60,13 @@ instance floorBody_timeless (γ : auth.AuthNames) (k : KVNames) (H₀ : List Ent
   unfold floorBody auth.authPubLb; infer_instance
 
 def floorStart (γ : auth.AuthNames) (k : KVNames) (H : List EntryModel) : IProp GF :=
-  iprop(∃ n, inv nroot (floorBody γ k H n) ∗ token n.start)
+  iprop(∃ n, inv authTieN (floorBody γ k H n) ∗ token n.start)
 
 def floorCrash (γ : auth.AuthNames) (k : KVNames) : IProp GF :=
-  iprop(∃ n H, inv nroot (floorBody γ k H n) ∗ token n.stop)
+  iprop(∃ n H, inv authTieN (floorBody γ k H n) ∗ token n.stop)
 
 def floorLive (γ : auth.AuthNames) (k : KVNames) (γa : auth.AuthNames) : IProp GF :=
-  iprop(∃ n H, inv nroot (floorBody γ k H n) ∗ dghostVar n.phase .discard (some γa.pub))
+  iprop(∃ n H, inv authTieN (floorBody γ k H n) ∗ dghostVar n.phase .discard (some γa.pub))
 
 instance floorLive_persistent (γ : auth.AuthNames) (k : KVNames) (γa : auth.AuthNames) :
     Persistent (floorLive (GF := GF) γ k γa) := by unfold floorLive; infer_instance
@@ -83,7 +83,7 @@ theorem memberFloor_alloc (γ : auth.AuthNames) (k : KVNames) (H : List EntryMod
   imod token_alloc (GF := GF) with ⟨%s, Hs⟩
   imod token_alloc (GF := GF) with ⟨%t, Ht⟩
   let n : MemberFloorNames := ⟨φ, s, t⟩
-  imod inv_alloc nroot ⊤ (floorBody γ k H n) $$ [Hp Hph] with #Hinv
+  imod inv_alloc authTieN ⊤ (floorBody γ k H n) $$ [Hp Hph] with #Hinv
   · inext; iunfold floorBody; ileft; iexists H
     isplitl [Hp]
     · iunfold memberFloor; iframe Hp HL
@@ -132,11 +132,11 @@ theorem memberFloor_start (γ : auth.AuthNames) (k : KVNames) (H₀ A : List Ent
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
 
 private theorem memberFloor_live (γ : auth.AuthNames) (k : KVNames) (γa : auth.AuthNames)
-    (P : IProp GF) :
+    (E : CoPset) (hE : ↑authTieN ⊆ E) (P : IProp GF) :
     floorLive γ k γa ∗ notCrashed ∗
       (∀ H, memberFloor γ k H ∗ auth.authPubLb γa (floorIdx k H) ==∗
         ∃ A, memberFloor γ k A ∗ auth.authPubLb γa (floorIdx k A) ∗ P) ⊢
-      |={⊤}=> notCrashed ∗ P := by
+      |={E}=> notCrashed ∗ P := by
   unfold floorLive
   iintro ⟨⟨%n, %H₀, #Hi, #Hph⟩, Hnc, Hk⟩
   iinv Hi with >H Hcl
@@ -156,11 +156,12 @@ private theorem memberFloor_live (γ : auth.AuthNames) (k : KVNames) (γa : auth
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
 
 /-- A bound received from a client holds in this live generation. -/
-theorem memberFloor_watch (γ : auth.AuthNames) (k : KVNames) (γa : auth.AuthNames) (i : Nat) :
+theorem memberFloor_watch_mask (γ : auth.AuthNames) (k : KVNames) (γa : auth.AuthNames) (i : Nat)
+    (E : CoPset) (hE : ↑authTieN ⊆ E) :
     floorLive (GF := GF) γ k γa ∗ notCrashed ∗ auth.authPubLb γ i ⊢
-      |={⊤}=> notCrashed ∗ auth.authPubLb γa i := by
+      |={E}=> notCrashed ∗ auth.authPubLb γa i := by
   iintro ⟨#Hlive, Hnc, #Hlb⟩
-  iapply memberFloor_live γ k γa
+  iapply memberFloor_live γ k γa E hE
   iframe Hlive Hnc
   iintro %H ⟨Hf, #HL⟩
   iunfold memberFloor at Hf
@@ -173,13 +174,19 @@ theorem memberFloor_watch (γ : auth.AuthNames) (k : KVNames) (γa : auth.AuthNa
   iframe HL
   iapply auth.authPubLb_le γa i hi $$ HL
 
+theorem memberFloor_watch (γ : auth.AuthNames) (k : KVNames) (γa : auth.AuthNames) (i : Nat) :
+    floorLive (GF := GF) γ k γa ∗ notCrashed ∗ auth.authPubLb γ i ⊢
+      |={⊤}=> notCrashed ∗ auth.authPubLb γa i :=
+  memberFloor_watch_mask γ k γa i ⊤ (fun _ _ => CoPset.mem_full)
+
 /-- Publish a bound for clients, keeping the larger index if reads race. -/
-theorem memberFloor_read (γ : auth.AuthNames) (k : KVNames) (γa : auth.AuthNames)
-    (A : List EntryModel) :
+theorem memberFloor_read_mask (γ : auth.AuthNames) (k : KVNames) (γa : auth.AuthNames)
+    (A : List EntryModel)
+    (E : CoPset) (hE : ↑authTieN ⊆ E) :
     floorLive (GF := GF) γ k γa ∗ notCrashed ∗ monoListLbOwn k.rlog A ∗
-      auth.authPubLb γa (floorIdx k A) ⊢ |={⊤}=> notCrashed ∗ auth.authPubLb γ (floorIdx k A) := by
+      auth.authPubLb γa (floorIdx k A) ⊢ |={E}=> notCrashed ∗ auth.authPubLb γ (floorIdx k A) := by
   iintro ⟨#Hlive, Hnc, #HA, #HL⟩
-  iapply memberFloor_live γ k γa
+  iapply memberFloor_live γ k γa E hE
   iframe Hlive Hnc
   iintro %H ⟨Hf, #HHpub⟩
   iunfold memberFloor at Hf
@@ -198,5 +205,11 @@ theorem memberFloor_read (γ : auth.AuthNames) (k : KVNames) (γa : auth.AuthNam
     · iunfold memberFloor; iframe Hp HH
     iframe HHpub
     iapply auth.authPubLb_le γ _ (floorIdx_mono k h) $$ Hlb
+
+theorem memberFloor_read (γ : auth.AuthNames) (k : KVNames) (γa : auth.AuthNames)
+    (A : List EntryModel) :
+    floorLive (GF := GF) γ k γa ∗ notCrashed ∗ monoListLbOwn k.rlog A ∗
+      auth.authPubLb γa (floorIdx k A) ⊢ |={⊤}=> notCrashed ∗ auth.authPubLb γ (floorIdx k A) :=
+  memberFloor_read_mask γ k γa A ⊤ (fun _ _ => CoPset.mem_full)
 
 end Perennial.EtcdGrove.etcd_dist.authon

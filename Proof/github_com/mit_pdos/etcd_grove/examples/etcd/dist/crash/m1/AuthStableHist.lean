@@ -93,4 +93,18 @@ theorem stableHist_floor (γ : auth.AuthNames) (k : KVNames) (L₀ L : List Entr
     · ipureintro; exact ⟨hL.trans hLL', hst⟩
     iapply monoListLbOwn_le _ hL'M $$ HM
 
+/-- The history tie used in both Range and Txn replies. Its proof needs
+only the stable history and works after the serving generation has stopped. -/
+theorem stableHist_tie (γ : auth.AuthNames) (k : KVNames) :
+    stableHist (GF := GF) γ k ⊢
+      □ ∀ (E : CoPset) (L₀ L : List EntryModel) (i j : Nat) (st : auth.AuthState),
+        ⌜authTieReadMask ⊆ E ∧ L₀ <+: L ∧ i ≤ j⌝ -∗
+        monoListLbOwn k.rlog L -∗ auth.authStateAt γ i (kvAuth k L) -∗
+        auth.authStateAt γ j st ={E}=∗
+        ∃ L' : List EntryModel, ⌜L₀ <+: L' ∧ st = kvAuth k L'⌝ ∗ monoListLbOwn k.rlog L' := by
+  iintro #Hstable !> %E %L₀ %L %i %j %st %h #HL #Hi #Hj
+  ihave #Hfloor := stableHist_floor γ k L₀ L i h.2.1 $$ [Hstable HL Hi]
+  · iframe Hstable HL Hi
+  iapply Hfloor $$ %E %j %st %(And.intro h.1 h.2.2) Hj
+
 end Perennial.EtcdGrove.etcd_dist.authon
