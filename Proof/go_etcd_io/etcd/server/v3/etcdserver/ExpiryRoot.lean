@@ -1,0 +1,46 @@
+/- The expiry worker uses the server's own simple-token store. No statement
+about a token remaining valid until the proposal is required. -/
+module
+public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__WithRootOn
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLeases
+
+@[expose] public section
+set_option linter.unusedSectionVars false
+noncomputable section
+namespace Perennial.EtcdGrove
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
+variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+theorem srvExpirySupport_on (hWR : auth.authStore.WithRoot.specOn (GF := GF) (hG := hG))
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γa : auth.AuthNames)
+    (ha : E.authMode = .on γa) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+      srvAuthAt s E ∗ (∃ st : Loc, srvAuthStoreAddr s ↦□ auth.authIface st ∗
+        auth.rootStore st γa ∗ auth.rootSource γa.tok) ∗
+      (□ ∀ id, depositAU ρ.kv id) ⊢ □ srvExpirySupport s E ρ := by
+  iintro ⟨#Hpkg, #Hauth, ⟨%st, #Hfield, #Hstore, #Hsource⟩, #Hau⟩
+  ihave ⟨%v, #Hv, #HAS⟩ := srvAuthAt_isAuthStore s E $$ Hauth
+  icombine Hfield Hv gives %he
+  subst he
+  ihave #Hen := apply.isAuthStore_isAuthEnabled $$ HAS
+  rw [ha]
+  iintro !>
+  iunfold srvExpirySupport
+  iright; iframe Hau
+  iexists st; iframe Hfield
+  iintro !> %ctx %cd #Hctx #Hbg #Hinner
+  iunfold srvRootCall
+  iintro !> %Φ !> HRD HΦ
+  iapply hWR st γa E.RD ctx cd $$ [HRD] [HΦ]
+  · iframe #; iframe HRD
+  inext
+  iintro %out ⟨HRD, %tok, Hctx', -⟩
+  iunfold auth.rootCtx at Hctx'
+  icases Hctx' with ⟨Hc, Hl, Hs, Ht, -⟩
+  iapply HΦ $$ %out [HRD Hc Hl Hs Ht]
+  iframe
+
+end Perennial.EtcdGrove

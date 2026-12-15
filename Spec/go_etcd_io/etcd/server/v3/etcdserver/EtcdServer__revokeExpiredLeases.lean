@@ -26,6 +26,26 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- One invocation of WithRoot by an expiry worker. The credential may change
+the context. Its cancellation and request metadata must remain usable. -/
+def srvRootCall (st : Loc) (RD : IProp GF) (ctx : GoInterfaceOk)
+    (cd : context.ContextDesc (IProp GF)) : IProp GF :=
+  iprop(□ ({{ RD }}
+    (App (Val (st @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty
+      @!! go!"WithRoot")) (Val #(GoInterface.ok ctx)))
+    {{ (out : GoInterfaceOk), RET #(GoInterface.ok out); RD ∗ context.isContext out cd ∗
+      context.libCtxOk out ∗ trace.spanCtxOk out ∗ context.startTimeOk out }}))
+
+/-- An authenticated deployment supplies the context operation at its installed
+store and may justify an expiry proposal for any lease. The disabled case
+obtains the context operation from the server's disabled-state invariant. -/
+def srvExpirySupport (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
+  iprop(⌜ρ.kv.au = false⌝ ∨
+    ((□ ∀ id, depositAU ρ.kv id) ∗ ∃ st : Loc, srvAuthStoreAddr s ↦□ auth.authIface st ∗
+      □ ∀ ctx cd, context.isContext ctx cd -∗
+        _root_.Perennial.context.ctxValueFrom _root_.Perennial.context.backgroundCtxVal ctx -∗
+        _root_.Perennial.context.innerCancelCtx ctx cd -∗ srvRootCall st E.RD ctx cd))
+
 /-- **`s.revokeExpiredLeases(leases)`**, `run`'s expiry arm (the lease-expiry plan's X5; 2026-11-04,
 X-a: the call's statement, its proof a later step): with the server's persistent facts at that
 point of `run` (its fields, `srvFieldsAtM`, and its run fields, `srvRunFieldsAt`:
@@ -35,10 +55,7 @@ as the lessor's `expiredC` delivers it (`lease.expiredLeases`: read-only, non-em
 `LeaseRevoke` per lease, each in a goroutine of its own; the caller waits for none).
 
 (revoke-open, 2026-11-06, Q8; `notes/revoke-open-plan.md`, "Draft pass 1", I.1) In a cluster that
-revokes leases (the KV names' lease mode `revocable`, with it `srvRevokesLeases`) with auth off (a premise, auth-lease
-S3c, 2026-11-15: with auth on no lease expires, `lease.bootCfg`, and `run`'s expiry arm derives auth off
-from the slice's guard and the payload's `¬ leasesNoExpiry`, `srvGrantGuard_expired_off`; S5 lifts it;
-until then from the slice's grant guard), with levels `0 … srvRevokeK - 1` of a
+revokes leases (the KV names' lease mode `revocable`, with it `srvRevokesLeases`) with the deployment’s expiry support, with levels `0 … srvRevokeK - 1` of a
 thread token (`srvRevokeLevels`), the revocation's persistent bundle (`srvRevokeCtx`: the pools its
 goroutines borrow from, the request side's views, the server context) and the caller's thread
 token, which it returns (its goroutines' reader slots come from pools backed by it). (Review round 1,
@@ -60,7 +77,8 @@ abbrev EtcdServer.revokeExpiredLeases.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvFieldsAtM s γ ci cl TM E ρ v (PrW := PrW) (HkS := HkS) (TMs := TMs) (TMh := TMh) ∗ srvRunFieldsAt s γr γg γcx rv SP ∗
       lease.expiredLeases (srvGrantGuard E.lg ρ.kv.au) ls ∗
-      srvRevokeCtx s E ρ γr γg ∗ ⌜ρ.rd.kv.lm = .revocable ∧ srvRevokeLevels (GF := GF) ∧ ρ.kv.au = false⌝ ∗
+      srvRevokeCtx s E ρ γr γg ∗ ⌜ρ.rd.kv.lm = .revocable ∧ srvRevokeLevels (GF := GF)⌝ ∗
+      □ srvExpirySupport s E ρ ∗
       threadTok }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"revokeExpiredLeases")) (Val #ls))
   {{ RET #(); threadTok }}

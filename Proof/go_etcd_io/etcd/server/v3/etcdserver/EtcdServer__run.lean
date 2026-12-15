@@ -1817,7 +1817,9 @@ theorem EtcdServer.run.wp_proofLink [ExtSemantics clockExt] [ClockSemOk] [HasExt
       (try wp_auto)
       wp_apply hrev s γ ci γr.raft.raft.cl TM E ρ fv γr γg γcx v _ ls _ tag0 _ $$ [Htok] as Htok
       · iframe #; iframe Htok
-        ipureintro; exact ⟨hlm, hlev, Hg.2⟩
+        isplitr
+        · ipureintro; exact ⟨hlm, hlev⟩
+        iintro !>; iunfold srvExpirySupport; ileft; ipureintro; exact Hg.2
       (try wp_auto)
       wp_for_post
       iframe
