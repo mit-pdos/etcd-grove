@@ -60,6 +60,14 @@ pattern, for a parent the client's watch takes (`watchCtx ctx s`) or `Background
   goes from the `*cancelCtx` to the `*valueCtx`, never written, whose key is `mdOutgoingKey{}` and
   value that `rawMD`).
 
+(#94 `dyn`, class G1, 2026-12-15) `c`'s type is `*valueCtx` (`⌜c.ty = ptr valueCtx.ty⌝`), and the
+`WithCancel` triple's `ctx'` a `*cancelCtx`: both branches of `ctx.go:28-38` return
+`metadata.NewOutgoingContext(ctx, md)`, which is `context.WithValue(ctx, mdOutgoingKey{}, rawMD{md})`
+(grpc v1.84.0 `metadata/metadata.go:243-245`), `&valueCtx{parent, key, val}` (go1.27.3
+`context/context.go:728-738`); `WithCancel` returns `withCancel(parent)`'s `&cancelCtx{}`
+(`context.go:241-243,274-281`). So the methods the post claims are `*valueCtx`'s (`*cancelCtx`'s),
+which `context.Assumptions` pin to their translated bodies.
+
 The metadata's content (the parent's with `hasleader` set) is not stated (decision D3): no user reads
 it (the watch's stream key is generic in it). -/
 abbrev WithRequireLeader.spec : Prop :=
@@ -99,12 +107,14 @@ abbrev WithRequireLeader.spec : Prop :=
             (Val #(GoInterface.ok ctx))) {{ Φ }} -∗
           WP (App (Val (@! _root_.Perennial.context.parentCancelCtx))
             (Val #(GoInterface.ok c))) {{ Φ }}) ∗
+      ⌜c.ty = go.GoType.PointerType _root_.Perennial.context.valueCtx.ty⌝ ∗
       ⌜c.ty ≠ _root_.Perennial.context.stopCtx.ty⌝ ∗
       (⌜ctx = _root_.Perennial.context.backgroundCtxVal⌝ -∗
         □ iprop({{ isPkgInit (PROP := IProp GF) pkg_id.context }}
           (App (Val (@! _root_.Perennial.context.WithCancel)) (Val #(GoInterface.ok c)))
         {{ (ctx' : GoInterfaceOk) (γ' : context.ContextNames) (cancel : GoFunc),
             RET (PairV #(interface.ok ctx') #cancel);
+            ⌜ctx'.ty = go.GoType.PointerType _root_.Perennial.context.cancelCtx.ty⌝ ∗
             context.cancelSpec cancel γ' iprop(True) ∗
             context.isContext ctx'
               { Values := ∅, Deadline := none, Done_gn := γ', PDone := iprop(True) } ∗
