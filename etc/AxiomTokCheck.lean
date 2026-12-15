@@ -2,7 +2,7 @@
 **The `axiom-tok` gate** (per-type stage B: B0, enforcing from CP3; the Scope's §5.1, rules 1-8:
 `/shared/tmp/stageB/scope-r5.md`). Not part of the lakefile; run with
 
-    lake env lean --run etc/AxiomTokCheck.lean --axioms=FILE [--depth=N] [--part=ROOT]... MODULE...
+    lake env lean --run etc/AxiomTokCheck.lean --axioms=FILE [--depth=N] [--also15=NAME]... [--part=ROOT]... MODULE...
     lake env lean --run etc/AxiomTokCheck.lean --selftest=FILE [--depth=N] MODULE...
 
 normally through `etc/axiom-tok-check.py`, which takes the axioms from `.lake/tcb.json` and the
@@ -1471,6 +1471,13 @@ unsafe def main (args : List String) : IO UInt32 := do
   let some f := axFile | IO.eprintln "need --axioms= or --selftest="; return 2
   let names := (← IO.FS.lines f).filter (· ≠ "") |>.map String.toName
   let (ok, bad) ← checkAxioms cfg env names emit
+  -- Reuse the imports, but compute credits, taint and verdicts independently at each
+  -- depth. Tag the second stream so a walk cannot replace the first walk of the same name.
+  let deeper := args.filterMap fun a => (a.dropPrefix? "--also15=").map (·.toString.toName)
+  let selected := names.filter fun n => deeper.contains n && env.contains n
+  unless selected.isEmpty do
+    let _ ← checkAxioms { cfg with depth := 15 } env selected fun j =>
+      emit (Json.mkObj [("t", "depth15"), ("result", j)])
   for u in ← runMeta env (modelUnfolds env) do
     emit (Json.mkObj [("t", "modelUnfold"), ("inst", u)])
   emit (Json.mkObj [("t", "done"), ("ok", ok), ("findings", bad), ("ms", (← IO.monoMsNow) - t1)])
