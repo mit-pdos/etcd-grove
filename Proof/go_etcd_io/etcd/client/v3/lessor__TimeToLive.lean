@@ -31,12 +31,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 set_option maxHeartbeats 0 in
-theorem lessor.TimeToLive.wp_proof
+theorem lessor.TimeToLive.wp_proofWith
+    (post : LeaseTTLRespM → GoSlice → IProp GF → IProp GF)
+    (hpost : ∀ m ks q, (∃ ss : List GoSlice, ks ↦*□ ss ∗ [∗list] s;k ∈ ss;m.keys, s ↦*□ k) ∗ q ⊢ post m ks q)
     (wp_toReq : toLeaseTimeToLiveRequest.spec (GF := GF) (hG := hG))
     (wp_retry : retryLeaseClient.LeaseTimeToLive.spec (GF := GF) (hG := hG))
     (wp_GetHeader : LeaseTimeToLiveResponse.GetHeader.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
-    lessor.TimeToLive.spec (GF := GF) (hG := hG) := by
+    lessor.TimeToLive.specWith (GF := GF) (hG := hG) post := by
   intro l conn addr Spec Q ctx om cd id osl gs
   wp_start as ⟨Hlt, #Hrem, #Hrpc, #Hom, #Hpre, #Hopts, #Hctx, #Hce⟩
   iunfold lessorRemoteAtC at Hrem
@@ -59,7 +61,7 @@ theorem lessor.TimeToLive.wp_proof
   · subst Herr
     wp_auto
     iunfold leaseTTLRespMsg at Hm
-    icases Hm with ⟨%Hnn, %h, %ks, %ss, #Hh, #Hhdr, #Hid, #Httl, #Hgttl, #Hks, -⟩
+    icases Hm with ⟨%Hnn, %h, %ks, %ss, #Hh, #Hhdr, #Hid, #Httl, #Hgttl, #Hks, #Hss, #Hkeys⟩
     ihave #Hpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
     · iPkgInit
     iapply wp_fupd
@@ -81,7 +83,10 @@ theorem lessor.TimeToLive.wp_proof
     · ipureintro; rfl
     iexists m, h, ks
     iframe #
-    iframe
+    iapply hpost
+    iframe HQ
+    iexists ss
+    iframe #
   · obtain ⟨Hne, Hce', Hnull⟩ := Herr
     cases err with
     | nil => exact absurd rfl Hne
@@ -96,6 +101,28 @@ theorem lessor.TimeToLive.wp_proof
       iframe #
       ipureintro
       exact ⟨(Herr'.2 Hne).1, (Herr'.2 Hne).2, rfl⟩
+
+theorem lessor.TimeToLive.wp_proof
+    (wp_toReq : toLeaseTimeToLiveRequest.spec (GF := GF) (hG := hG))
+    (wp_retry : retryLeaseClient.LeaseTimeToLive.spec (GF := GF) (hG := hG))
+    (wp_GetHeader : LeaseTimeToLiveResponse.GetHeader.spec (GF := GF) (hG := hG))
+    (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
+    lessor.TimeToLive.spec (GF := GF) (hG := hG) := by
+  apply lessor.TimeToLive.wp_proofWith _ _ wp_toReq wp_retry wp_GetHeader wp_ContextError
+  intro m ks q
+  iintro ⟨-, H⟩
+  iexact H
+
+theorem lessor.TimeToLive.wp_keys
+    (wp_toReq : toLeaseTimeToLiveRequest.spec (GF := GF) (hG := hG))
+    (wp_retry : retryLeaseClient.LeaseTimeToLive.spec (GF := GF) (hG := hG))
+    (wp_GetHeader : LeaseTimeToLiveResponse.GetHeader.spec (GF := GF) (hG := hG))
+    (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
+    lessor.TimeToLive.specKeys (GF := GF) (hG := hG) := by
+  apply lessor.TimeToLive.wp_proofWith _ _ wp_toReq wp_retry wp_GetHeader wp_ContextError
+  intro m ks q
+  iintro H
+  iexact H
 
 end proof
 
