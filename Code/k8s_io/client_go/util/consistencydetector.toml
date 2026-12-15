@@ -6,6 +6,15 @@ imports = ["!*"]
 # translate the definitions of all type declarations goose supports
 translate_types = true
 
+# (etcd-grove#94, 2026-12-15: names-only axioms vs `go.Semantics` instances) its `init`
+# (`data_consistency_detector.go`: `KUBE_WATCHLIST_INCONSISTENCY_DETECTOR` parsed into the skipped
+# `dataConsistencyDetectionForWatchListEnabled`) trusted, its model an `opaque` body independent of the
+# semantics instance (TrustedCode/k8s_io/client_go/util/consistencydetector.lean), so that goose's
+# `Assumptions` pin the function table to it (`init.«0»_unfold`) and the trust-boundary axiom is about
+# that body (`init_0_implOk`, Proof/k8s_io/client_go/util/consistencydetector/Init.lean), not about the
+# table entry `@! init.«0»`, which every instance was free to bind (until then names-only, `initFuncsOk`).
+trusted = ["init.0"]
+
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22
 # their initializers were untranslated, `opaqueInitsOk`). goose refuses a reference to one from
