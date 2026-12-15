@@ -137,55 +137,72 @@ theorem adminStateR_authn (rq : apply.IRRModel) (st : auth.AuthState)
   rw [hk]
   split <;> rfl
 
-/-- **An admin entry's application with auth on** (see the file header). -/
-theorem apply_admin_entry_on
-    (hAL : Perennial.EtcdGrove.apply.Apply.adminSpecL (GF := GF) (hG := hG)) :
-    adminEntryOn.spec (GF := GF) (hG := hG) := by
-  intro AG lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM hns hPk
-  iintro %Φ ⟨#Hpkg, #Hsteps, #Hwok, HRD, HK, #Hlg, #He, Htoks, HPre, Hkv, Htt, %Hprem, %Hch,
-    ⟨Hfu, Htie, %Hl⟩, HT, Htp, #Hro, HRO, Hrc, Hwb, Hx⟩ HΦ
-  obtain ⟨Hdec, Hid, Hadm, Hdk, Hrb, Hag, Hbl⟩ := Hprem
+/-- Borrow the store's backend share for an admin entry, retaining its return obligation. -/
+theorem adminEntryOn.borrow (E : apply.AEnv GF) (rs : apply.RestM) (γa : auth.AuthNames)
+    (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) :
+    roLendsAuthBe E.RO stl bel ⊢ E.RO rs -∗ auth.authWHeld γa T -∗ auth.tpAdmin stl (.on γa) -∗
+      adminWC stl bel γa Pk E.f T Wb ∗ (authBeOn stl bel -∗ E.RO rs) := by
+  iintro #Hro HRO HT Htp
+  iunfold roLendsAuthBe at Hro
+  ihave ⟨Hbe, Hback⟩ := Hro $$ %rs HRO
+  iunfold auth.authWHeld at HT
+  icases HT with ⟨HT, Hbk⟩
+  iframe Hback
+  iunfold adminWC
+  iframe Hbk
+  iunfold adminW
+  iframe Htp
+  iapply adminW_of_beOn stl bel (auth.authWTok T)
+  iframe Hbe HT
+
+/-- Return the borrowed share and recover the model step from the outcome.
+The result is independent of the resources used to run the admin method. -/
+theorem adminEntryOn.finish (ua : GoInterface) (v3 : Bool) (E : apply.AEnv GF) (Ch : apply.KChan GF)
+    (Pre Post : IProp GF) (x : apply.ApplyKV) (rq : apply.IRRModel) (id : w64) (RD : IProp GF)
+    (G : Option GName → w64 → IProp GF) (ot : Option GName) (γa : auth.AuthNames)
+    (stl bel : Loc) (T : auth.AuthBkNames) (Pk Wb : IProp GF) (st : auth.AuthState) (rs : apply.RestM)
+    (hs : List auth.AuthState) (ar : Loc) (id' : w64)
+    (hM : E.authMode = .on γa) (hns : apply.noSideEffect rq = false)
+    (Hadm : apply.adminKindOk rq) (Hl : hs.getLast? = some st) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ⊢
+      (authBeOn stl bel -∗ E.RO rs) -∗
+      (apply.applyTok E ∗ apply.bkRTOf E ∗
+        RD ∗ apply.resultErrOk ar ∗ apply.resTrace ar ∗
+        ⌜id' = id⌝ ∗
+        ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (k : Prop), apply.applyKV E Ch ua x' ∗
+          apply.cPost v3 Pre Post k ∗
+          ⌜apply.applyStep rq v3 x x' out⌝ ∗
+          ⌜(out = .rejected → apply.needAdminPermission rq = true ∧ apply.adminRejL E.authMode hs rq) ∧
+            (∀ o s, out = .dispatched o s → apply.adminPassL E.authMode hs rq)⌝ ∗
+          apply.applyResultIs rq v3 x.log ar out ∗
+          (⌜out.waived = false⌝ ∨ G ot id) ∗ adminWC stl bel γa Pk E.f T Wb ∗
+          apply.adminOut (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
+            γa E.authMode hs rq v3 ar k out ∗
+          apply.adminRejErr ar out) -∗
+      RD ∗ apply.applyTok E ∗ apply.bkRTOf E ∗
+        apply.resultErrOk ar ∗ apply.resTrace ar ∗ ⌜id' = id⌝ ∗
+        ∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), apply.applyKV E Ch ua x' ∗
+          ⌜apply.applyStep rq v3 x x' out ∧ x'.log = x.log ∧ x'.chain = x.chain⌝ ∗
+          apply.applyResultIs rq v3 x.log ar out ∗ (⌜out.waived = false⌝ ∨ G ot id) ∗
+          apply.adminRejErr ar out ∗
+          (if v3 then iprop(⌜ar = null⌝ ∨ ∃ err : GoInterface,
+              structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
+              notNoSpaceErr err)
+           else iprop(True)) ∗
+          E.RO rs ∗ auth.authWHeld γa T ∗ auth.tpAdmin stl (.on γa) ∗
+          ∃ (hs' : List auth.AuthState) (st' : auth.AuthState),
+            auth.authOwnFu γa hs' ∗ auth.tieRes stl (.on γa) hs' ∗
+            ⌜hs'.getLast? = some st' ∧ (if v3 then adminStateR rq st st' else st' = st)⌝ ∗
+            apply.cPost v3 Pre Post (st' = st) ∗
+            (if v3 then adminTieAr ar rq st st' out else iprop(True)) ∗
+          (if v3 then adminAuthnAr γa ar rq out else iprop(True)) := by
+  iintro #Hpkg Hback
   ihave #Pauth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
   · iPkgInit
   ihave Hai : (go_etcd_io.etcd.server.v3.etcdserver.apply.applyInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hai with ⟨-, -, #Hev⟩
-  -- the store's half of `be` borrowed from the rest, as the admin steps' write resource
-  iunfold roLendsAuthBe at Hro
-  ihave ⟨Hbe, Hback⟩ := Hro $$ %rs HRO
-  -- (the auth-on snapshot plan's Prove step) with the token's half of the backend's name
-  iunfold auth.authWHeld at HT
-  icases HT with ⟨HT, Hbk⟩
-  ihave HW : iprop(adminWC stl bel γa Pk E.f T Wb) $$ [Hbe HT Htp Hbk]
-  · iunfold adminWC
-    iframe Hbk
-    iunfold adminW
-    iframe Htp
-    iapply adminW_of_beOn stl bel (auth.authWTok T)
-    iframe Hbe HT
-  -- the applier state with the tie's backend's tokens and the contract (`kvOwnPre`)
-  iunfold apply.applyKV at Hkv
-  icases Hkv with ⟨%p, %Hp, Hown, Hkv, Hco⟩
-  ihave Hkp := apply.kvOwnPre_of_toks v3 E Ch x.chain rq x.log TL Pre Q Post $$ [Hkv Htoks HPre]
-  · iframe Hkv Htoks HPre
-  ihave Hkv : iprop(∃ p : Loc, ⌜ua = interface.mkOk
-      (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
-      apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post cl BLf ∗ apply.cmpOwn E x.crev Ch.loan)
-    $$ [Hown Hkp Hco]
-  · iexists p; iframe Hown Hkp Hco; ipureintro; exact Hp
-  iapply (hAL AG lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot (adminWC stl bel γa Pk E.f T Wb) γa
-      hs (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
-      (auth.latestResC stl (.on γa) T) TL BLf cl (fun h => ownFuT_lendC stl bel γa Pk E.f T Wb h))
-    $$ [HRD HK Hkv Htt Hfu Htie Hrc Hwb HW Hx]
-  · iframe Hpkg Hsteps Hwok HRD HK He Hkv Htt Hrc Hwb HW Hx
-    isplitr
-    · iexact Hlg
-    isplitr
-    · ipureintro; exact ⟨Hdec, Hid, Hadm, Hdk, hM, Hrb, Hag, Hbl⟩
-    isplitr
-    · ipureintro; exact Hch
-    iframe Hfu Htie
-  iintro !> %ar %id' ⟨Htt, Hrt, HRD, #Hok, Htr, %Hid', %x', %out, %k, Hkv, HPP, %Hst, %Hlat, Hres, Hwv, HW, Hout,
+  iintro ⟨Htt, Hrt, HRD, #Hok, Htr, %Hid', %x', %out, %k, Hkv, HPP, %Hst, %Hlat, Hres, Hwv, HW, Hout,
     #HRE⟩
   have hout : out = .rejected ∨ ∃ o b, out = .dispatched o b := by
     cases out with
@@ -225,7 +242,6 @@ theorem apply_admin_entry_on
         iexact Hout
     icases Hown with ⟨Hfu, Htie⟩
     simp only [Bool.false_eq_true, ↓reduceIte] at *
-    iapply HΦ
     iframe HRD Htt Hrt Hok Htr Hkv Hres Hwv HRE HRO HT Htp
     isplitr
     · ipureintro; exact Hid'
@@ -256,7 +272,6 @@ theorem apply_admin_entry_on
         have h := Hadm; unfold apply.adminKindOk at h; rw [hka] at h; exact h.1
       icases Hown with ⟨Hfu, Htie⟩
       simp only [↓reduceIte] at *
-      iapply HΦ
       iframe HRD Htt Hrt Hok Htr Hkv Hres Hwv HRE HRO HT Htp Hnn
       isplitr
       · ipureintro; exact Hid'
@@ -276,7 +291,6 @@ theorem apply_admin_entry_on
       hn Hadm hrj (fun o b h => hps o b h) hout $$ Hout
     icases Hown with ⟨Hfu, Htie⟩
     simp only [↓reduceIte] at *
-    iapply HΦ
     iframe HRD Htt Hrt Hok Htr Hkv Hres Hwv HRE HRO HT Htp Hnn
     isplitr
     · ipureintro; exact Hid'
@@ -291,6 +305,42 @@ theorem apply_admin_entry_on
     iunfold adminAuthnAr
     ileft
     ipureintro; exact Or.inl hka
+
+/-- **An admin entry's application with auth on** (see the file header). -/
+theorem apply_admin_entry_on
+    (hAL : Perennial.EtcdGrove.apply.Apply.adminSpecL (GF := GF) (hG := hG)) :
+    adminEntryOn.spec (GF := GF) (hG := hG) := by
+  intro AG lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs TL BLf cl hM hns hPk
+  iintro %Φ ⟨#Hpkg, #Hsteps, #Hwok, HRD, HK, #Hlg, #He, Htoks, HPre, Hkv, Htt, %Hprem, %Hch,
+    ⟨Hfu, Htie, %Hl⟩, HT, Htp, #Hro, HRO, Hrc, Hwb, Hx⟩ HΦ
+  obtain ⟨Hdec, Hid, Hadm, Hdk, Hrb, Hag, Hbl⟩ := Hprem
+  ihave ⟨HW, Hback⟩ := adminEntryOn.borrow E rs γa stl bel T Pk Wb $$ Hro HRO HT Htp
+  -- the applier state with the tie's backend's tokens and the contract (`kvOwnPre`)
+  iunfold apply.applyKV at Hkv
+  icases Hkv with ⟨%p, %Hp, Hown, Hkv, Hco⟩
+  ihave Hkp := apply.kvOwnPre_of_toks v3 E Ch x.chain rq x.log TL Pre Q Post $$ [Hkv Htoks HPre]
+  · iframe Hkv Htoks HPre
+  ihave Hkv : iprop(∃ p : Loc, ⌜ua = interface.mkOk
+      (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.uberApplier.ty) #p⌝ ∗
+      apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log TL (fun _ => True) Pre Q Post cl BLf ∗ apply.cmpOwn E x.crev Ch.loan)
+    $$ [Hown Hkp Hco]
+  · iexists p; iframe Hown Hkp Hco; ipureintro; exact Hp
+  iapply (hAL AG lg e m ua w v3 E Ch Pre Q Post x rq id RD K G ot (adminWC stl bel γa Pk E.f T Wb) γa
+      hs (fun γa' h => iprop(auth.authOwnFu γa' h ∗ auth.tieRes stl (.on γa) h))
+      (auth.latestResC stl (.on γa) T) TL BLf cl (fun h => ownFuT_lendC stl bel γa Pk E.f T Wb h))
+    $$ [HRD HK Hkv Htt Hfu Htie Hrc Hwb HW Hx]
+  · iframe Hpkg Hsteps Hwok HRD HK He Hkv Htt Hrc Hwb HW Hx
+    isplitr
+    · iexact Hlg
+    isplitr
+    · ipureintro; exact ⟨Hdec, Hid, Hadm, Hdk, hM, Hrb, Hag, Hbl⟩
+    isplitr
+    · ipureintro; exact Hch
+    iframe Hfu Htie
+  iintro !> %ar %id' HQ
+  iapply HΦ
+  iapply adminEntryOn.finish ua v3 E Ch Pre Post x rq id RD G ot γa stl bel T Pk Wb st rs hs ar id'
+    hM hns Hadm Hl $$ Hpkg Hback HQ
 
 end proof
 
