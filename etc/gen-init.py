@@ -410,15 +410,15 @@ def newvars_cfg(cfg, names, cell=False, errorf={}):
     return cfg
 
 
-def opaque_initfn_cfg(cfg, p, what, why, x='init.«0»'):
+def opaque_initfn_cfg(cfg, p, what, why, x='init.«0»', tc=None):
     """(#94, 2026-12-15) The package config `cfg` of package `p` gets its trusted `init` function `x`
     (goose `trusted`) whose `TrustedCode` model is the `opaque` body `x.impl`, instance-independent,
     to which goose's `Assumptions` pin the function table (`FuncUnfold`): the trust-boundary axiom
     `init_<k>_implOk` about that body (it returns) and its witness theorem. `what` is the Go code
-    (for the doc), `why` why it returns."""
+    (for the doc), `why` why it returns; `tc` the `TrustedCode` file (default the main tree's)."""
     k = x[len('init.«'):-1]
     name = f'init_{k}_implOk'
-    tc = 'TrustedCode/' + p.replace('.«', '/').replace('».', '/').replace('.', '/') + '.lean'
+    tc = tc or 'TrustedCode/' + p.replace('.«', '/').replace('».', '/').replace('.', '/') + '.lean'
     cfg.setdefault('opaque_initfn', {})[x] = dict(
         name=name,
         doc=f'''/-- **The trust boundary: `{p}`'s `init` (`{x}`) returns.** Its body is the
@@ -6865,6 +6865,20 @@ def _gen(p, cfg=None):
             A('    ∀ v ∈ ([' + ',\n        '.join(f'{x}.init' for x in opq) + '] : List val),')
             A('    {{ (True : IProp GF) }} (App (Val v) (Val #())) {{ RET #(); True }}')
             A('')
+            if cfg.get('opaque_witness'):
+                # (etcd-grove#94, init-pin batch, 2026-12-15) the model the pin gate asks of an axiom
+                # over `opaque`s: each names-only `X.init` read as `λ: <>, #()`
+                A('/-- **`opaqueInitsOk` has a model.** The same statement, with each `opaque` `X.init` read as the')
+                A('body `λ: <>, #()`, holds in every instance (etcd-grove#94). -/')
+                A('theorem opaqueInitsOk_witness :')
+                A(f'    ∀ v ∈ (List.replicate {len(opq)} (λ: <>, #()) : List val),')
+                A('    {{ (True : IProp GF) }} (App (Val v) (Val #())) {{ RET #(); True }} := by')
+                A('  intro v hv')
+                A('  rw [List.eq_of_mem_replicate hv]')
+                A('  wp_start')
+                A('  iapply HΦ')
+                A('  itrivial')
+                A('')
         if opqf:
             A(f'/-- **The trust boundary: `{p}`\'s untranslated `init` functions return.** Goose')
             A('names a package\'s `func init()`s `init.<k>`, as gc does, and translates them names-only')
@@ -8412,6 +8426,15 @@ calls).''',
 RABIA_PKG = 'rabia'
 
 
+GG_WHY = """Go runs them at program start (gogo/protobuf v1.3.2), and rabia's program starts (the variables'
+initializers are the package's maps, errors, extension descriptors and descriptor bytes, the same at every
+start; `RegisterType` logs a duplicate, `RegisterFile` is a map store, and the only panic,
+`RegisterExtension`'s on a field number already registered for the same type, is unreachable: gogoproto's
+numbers are its own, each registered once), so each returns without panicking; they write only `proto`'s
+registries and the packages' own variables, names-only and not allocated in the model (rabia's registration
+specs, the hypotheses `proto.Hyps`, frame nothing of them)."""
+
+
 def rabia_special(g):
     """Configurations of rabia's packages (`g`: this file's globals)."""
     SPECIAL, newvars_cfg, FIN_PRE = {}, g.newvars_cfg, g.FIN_PRE
@@ -8612,6 +8635,19 @@ then names only, its `wp_initialize'` a trust-boundary axiom.)''',
             'try wp_auto']},
         finish=g.FIN_PRE[:6] + ZL_FIN,
     )
+    # (etcd-grove#94, the init-pin batch, 2026-12-15) gogo's `proto` and `gogoproto` (names only): their
+    # `Init.lean` generated (until then hand-written, `wp_initialize'` a trust-boundary axiom, `hyp_inits`)
+    SPECIAL['github_com.gogo.protobuf.proto'] = g.initpin_cfg(
+        'github_com.gogo.protobuf.proto', 'Rabia/TrustedCode/github_com/gogo/protobuf/proto.lean', [
+            ('0', '`duration_gogo.go:47`\'s, `RegisterType` of `duration`'),
+            ('1', '`timestamp_gogo.go:47`\'s, `RegisterType` of `timestamp`'),
+            ('2', '`wrappers_gogo.go:103`\'s, `RegisterType` of the nine wrapper types')], GG_WHY)
+    SPECIAL['github_com.gogo.protobuf.gogoproto'] = g.initpin_cfg(
+        'github_com.gogo.protobuf.gogoproto', 'Rabia/TrustedCode/github_com/gogo/protobuf/gogoproto.lean', [
+            ('0', '`gogo.pb.go:708`\'s, `proto.RegisterExtension` of the package\'s 76 extensions'),
+            ('1', '`gogo.pb.go:787`\'s, `proto.RegisterFile("gogo.proto", ...)`')], GG_WHY,
+        extra=''' (Go initializes `proto`, which `gogoproto` imports, before them; the translation, which
+translates no import, does not.)''')
     return SPECIAL
 
 
@@ -8970,6 +9006,16 @@ in `TrustedCode/` that do nothing).''',
                 'iframe HConsensus_ServiceDesc', 'isplitr', '· ipureintro; exact ⟨rfl, rfl, rfl⟩',
                 'isplitr', '· iexact Hml', 'iexact Hsl'],
     )
+    # (etcd-grove#94, the init-pin batch, 2026-12-15) yaml.v2 (names only): its `Init.lean` generated
+    # (until then hand-written, `wp_initialize'` a trust-boundary axiom, `hyp_inits`)
+    SPECIAL['gopkg_in.yaml_v2'] = g.initpin_cfg(
+        'gopkg_in.yaml_v2', 'QuePaxa/TrustedCode/gopkg_in/yaml_v2.lean', [
+            ('0', '`resolve.go:20`\'s, `resolveTable` and `resolveMap` filled from constants')],
+        """Go runs them at program start (yaml.v2 v2.4.0), and quepaxa's program starts (the variables'
+initializers are the package's tables, maps, regular expressions and errors, the same at every start; the
+`init` stores at constant indices below 128 into a 256-byte slice and into a fresh map), so each returns
+without panicking; they write only the package's own variables, names-only and not allocated in the model
+(no proof owns them).""")
     return SPECIAL
 
 
@@ -8999,8 +9045,9 @@ PLAIN_PARTS = [
     # `client`'s node ghost: `swift.mutGlobalsInit`, `client.freshAt`), which Perennial's
     # `wp_initialize'` cannot return: their initializations are hand-written first-run proofs
     # (`BootLinked.lean`, over the main tree's `Proof/runtime/PkgInitFirst.lean`). gods, os/signal
-    # and encoding/gob are the main tree's (`main`); encoding/gob's `wp_initialize'` is the main
-    # tree's trust-boundary axiom (`Proof/encoding/gob/Init.lean`: `hyp_inits`). (Until 2026-12-01
+    # and encoding/gob are the main tree's (`main`); encoding/gob's `wp_initialize'` is proved over its
+    # init axioms (#94, the init-pin batch, 2026-12-15; until then a hand-written trust-boundary axiom,
+    # `hyp_inits`). (Until 2026-12-01
     # the kit `etc/dsv/swiftpaxos.py`, into `Dsverify/`.)
     Part(
         name='swiftpaxos', root='SwiftPaxos',
@@ -9013,17 +9060,17 @@ PLAIN_PARTS = [
         # net/http's; gods, os/signal, encoding/gob's names)
         main=['bufio', 'encoding.hex', 'encoding.json', 'path', 'internal.bytealg', 'net.url',
               'crypto.tls', 'os.signal', 'encoding.gob'] + GODS,
-        main_gen=['bufio', 'encoding.hex', 'encoding.json', 'os.signal'] + GODS,
-        hyp_inits=['encoding.gob'],
+        main_gen=['bufio', 'encoding.hex', 'encoding.json', 'os.signal', 'encoding.gob'] + GODS,
         special=swift_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
     # rabia (notes/rabia-plain-plan.md): its own part `Rabia/` (etc/goose.py's project rabia): Rabia's
     # packages, zerolog (with its bodies, its `Init.lean` generated with a proved `wp_initialize'`) and
     # the driver `rabianet` (every machine's program: `rabianet`'s initialization, then its entry
-    # point; its package table, `PkgTable.lean`). gogo's `proto` and `gogoproto` (names only) are
-    # hypotheses (their `wp_initialize'` trust-boundary axioms, `Rabia/Proof/<pkg>/Init.lean`), and so
-    # are go-redis's two packages (the main tree's, project goredis; its `wp_initialize'` still the
+    # point; its package table, `PkgTable.lean`). gogo's `proto` and `gogoproto` (names only) are the
+    # part's packages, their `wp_initialize'` proved over their init axioms (#94, the init-pin batch,
+    # 2026-12-15; until then hand-written trust-boundary axioms, `hyp_inits`); go-redis's two packages are
+    # hypotheses (the main tree's, project goredis; its `wp_initialize'` still the
     # class `InitHyp`, `DSV_PREMISE_INITS`: notes/rabia-plain-plan.md §7 Q1). os/signal and io/ioutil
     # (project dist-std) are the main tree's, their `Init.lean` generated with the part's and shared.
     # Not math/rand: Perennial proves its `wp_initialize'`. (Until 2026-12-01 the kit
@@ -9035,23 +9082,23 @@ PLAIN_PARTS = [
                                            'internal.system', 'roles.server.layers.network',
                                            'roles.server.layers.consensus', 'roles.server.layers.proxy',
                                            'roles.server', 'examples.rabianet']]
-        + ['github_com.rs.zerolog.internal.json', 'github_com.rs.zerolog'],
+        + ['github_com.rs.zerolog.internal.json', 'github_com.rs.zerolog',
+           'github_com.gogo.protobuf.proto', 'github_com.gogo.protobuf.gogoproto'],
         programs={f'{RABIA_PKG}.examples.rabianet': 'Proof/rabia/examples/rabianet/PkgTable.lean'},
         main=['bufio', 'container.heap', 'path', 'path.filepath', 'internal.filepathlite',
               'encoding.json', 'os.signal', 'io.ioutil', 'github_com.go_redis.redis.v8',
               'github_com.go_redis.redis.v8.internal.proto'],
-        hyp_inits=['github_com.gogo.protobuf.proto', 'github_com.gogo.protobuf.gogoproto',
-                   'github_com.go_redis.redis.v8', 'github_com.go_redis.redis.v8.internal.proto'],
+        hyp_inits=['github_com.go_redis.redis.v8', 'github_com.go_redis.redis.v8.internal.proto'],
         special=rabia_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
     # quepaxa (notes/quepaxa-plain-plan.md): its own part `QuePaxa/` (etc/goose.py's project quepaxa):
-    # QuePaxa's packages, yaml.v2 (names only; its `wp_initialize'` the part's trust-boundary axiom,
-    # `QuePaxa/Proof/gopkg_in/yaml_v2/Init.lean`) and the driver `quepaxanet` (every machine's program:
+    # QuePaxa's packages, yaml.v2 (names only; its `wp_initialize'` proved over its init axioms, #94,
+    # 2026-12-15; until then a hand-written trust-boundary axiom) and the driver `quepaxanet` (every machine's program:
     # `quepaxanet`'s initialization, then its entry point; its package table, `PkgTable.lean`). grpc (the
     # model with its bodies, its initializer proved), protobuf's runtime, bufio, io/ioutil, go-redis
     # (its `wp_initialize'` the main tree's axiom under the `fips140` condition, `FIPS_INITS`) and
-    # encoding/gob (its `wp_initialize'` the main tree's axiom) are the main tree's. Not protobuf's
+    # encoding/gob (its `wp_initialize'` the main tree's, proved over its init axioms) are the main tree's. Not protobuf's
     # `proto`: its `wp_initialize'` is the main tree's, in raft's `Init`, which grpc's initializer reaches.
     # (Until 2026-12-02 the kit `etc/dsv/quepaxa.py`, into `Dsverify/`, with the driver's twelve `cmd`
     # packages.)
@@ -9067,7 +9114,7 @@ PLAIN_PARTS = [
               'google_golang_org.protobuf.internal.pragma',
               'encoding.gob', 'github_com.go_redis.redis.v8', 'io.ioutil',
               'google_golang_org.grpc', 'google_golang_org.grpc.codes', 'google_golang_org.grpc.status'],
-        hyp_inits=['gopkg_in.yaml_v2', 'github_com.go_redis.redis.v8', 'encoding.gob'],
+        hyp_inits=['github_com.go_redis.redis.v8'],
         special=quepaxa_special,
         where="etc/gen-init.py's PLAIN_PARTS",
     ),
@@ -9197,9 +9244,9 @@ PLAIN_PARTS = [
 # (2026-12-01, mit-pdos/etcd-grove#76) gods (project gods: the model with its bodies) and os/signal
 # (project dist-std), the main tree's, for swiftpaxos's part and the kits epaxos (gods) and rabia
 # (os/signal): roots, so that their `Init.lean` are the main tree's (the kits' `MAIN_GEN` and the
-# parts' `main_gen` share them). (encoding/gob, names only, is no root: its `wp_initialize'` is the
-# trust-boundary axiom `Proof/encoding/gob/Init.lean`, hand-written, the kits' `HYP_INITS` and the
-# parts' `hyp_inits`.) `GODS` is defined above, before `PLAIN_PARTS`.
+# parts' `main_gen` share them). (encoding/gob is a root too since 2026-12-15, below; until then its
+# `wp_initialize'` was a hand-written trust-boundary axiom, the parts' `hyp_inits`.) `GODS` is defined
+# above, before `PLAIN_PARTS`.
 ROOTS += GODS + ['os.signal']
 # os/signal (dsv-retire-1-inits, 2026-11-25; until 2026-12-01 kit rabia's): the zero-valued
 # `handlers`, `watchSignalLoopOnce`, `watchSignalLoop`, and `init.0` (`watchSignalLoop = loop`)
@@ -9210,6 +9257,41 @@ stores the function value `loop` (not called) in `watchSignalLoop`.''',
     alloc_types={'handlers': '_root_.Perennial.os.signal.«struct#c69a5a71»',
                  'watchSignalLoopOnce': '_root_.Perennial.sync.Once',
                  'watchSignalLoop': 'GoFunc'})
+
+
+def initpin_cfg(p, tc, inits, why_all, extra=''):
+    """(etcd-grove#94, the init-pin batch, 2026-12-15) A names-only package (no import translated, so its
+    `initialize'` initializes none) whose `wp_initialize'` was a hand-written trust-boundary axiom over
+    its whole initializer, whose conclusion named its `init` functions' table entries (`@! init.«k»`), unpinned:
+    now proved, over `opaqueInitsOk` (its names-only `X.init`s, goose's `opaque`s; with a witness) and,
+    for each `init` (goose-`trusted`, its model the `opaque` body `init.«k».impl` in `tc`, pinned by its
+    `Assumptions`), `init_k_implOk` with its witness. `inits`: `(k, what)`, the Go of each."""
+    cfg = dict(opaque_witness=True, doc=f'''Its fact is `True`. It is translated names (and types) only, no import
+translated, so its initializer initializes none of its imports; it runs the untranslated initializers of
+its variables (`X.init`, `opaque`s of the translation), which the trust-boundary axiom `opaqueInitsOk` says
+run without panicking, and its trusted `init` functions, whose models are `opaque` bodies
+(`init.«k».impl`, `{tc}`), which the trust-boundary axioms `init_k_implOk` say return.
+{why_all}{extra} Until 2026-12-15 the whole initializer was the hand-written trust-boundary axiom
+`wp_initialize\'`, whose conclusion named the `init` functions\' table entries, which no class it took
+pinned (pin gate, etcd-grove#94).''')
+    for k, what in inits:
+        opaque_initfn_cfg(cfg, p, what, why_all, x=f'init.«{k}»', tc=tc)
+    return cfg
+
+
+# (etcd-grove#94, the init-pin batch, 2026-12-15) encoding/gob (project dist-std, names and types
+# only), the main tree's, for swiftpaxos's and quepaxa's parts: a root, its `Init.lean` generated
+# (until then hand-written, its `wp_initialize'` a trust-boundary axiom, the parts' `hyp_inits`)
+ROOTS.append('encoding.gob')
+SPECIAL['encoding.gob'] = initpin_cfg('encoding.gob', 'TrustedCode/encoding/gob.lean', [
+    ('0', '`decode.go:1285`\'s, `decOpTable`\'s `Int`, `Uint`, `Uintptr` entries by the word size'),
+    ('1', '`type.go:280`\'s, the predefined wire types\' ids checked and the basic types registered'),
+    ('2', '`type.go:940`\'s, `typeInfoMap.Store(typeInfoMapInit)`')],
+    '''Go runs them at program start (go1.27.3\'s `encoding/gob`), and every program importing the package
+starts (the variables\' initializers build the package\'s predefined wire types and operation tables, the
+same at every start, whatever the environment; the `init`s\' checks hold for the same reason, its
+`panic`s are unreachable on a 64-bit target), so each returns without panicking; they write only the
+package\'s own variables, names-only and not allocated in the model (no proof owns them).''')
 
 
 # (rabia-plain, 2026-12-01) io/ioutil (project dist-std: names only but `Discard`), the main tree's, for
