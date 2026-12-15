@@ -115,7 +115,8 @@ peer handler, `etcdhttp/peer.go`, is not translated): that check is the caller's
 path), as `PromoteMember` passes the leader's (`waitLeader`): the request's path is then
 `/members/promote/<id>`. (peer-exclusion, 2026-12-12) `http.namesOnlyReq` excludes `/members/promote/`, so
 `promoteHTTPOk` is never instantiated by any names-only axiom (`ClusterServer.MemberPromote` is not in the
-served KV/Lease/Auth RPC set). -/
+served KV/Lease/Auth RPC set). Supplying `promoteHTTPOk` or adding a covered driver that
+calls `MemberPromote` invalidates the exclusion and requires a new ruling. -/
 def promoteHTTPOk (id : w64) (Qfw : GoSlice → GoInterface → IProp GF) : IProp GF :=
   iprop(□ ∀ (cctx : GoInterfaceOk) (url : GoString) (rt : GoInterface),
     {{ ⌜types.plainPeerURL url⌝ }}
