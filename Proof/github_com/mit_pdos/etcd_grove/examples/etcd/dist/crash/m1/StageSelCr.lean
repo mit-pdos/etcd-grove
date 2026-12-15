@@ -1,5 +1,5 @@
 /- I-L. (2026-12-14, #92 7710133744) **The Stage 1 selection at the combined writer link, for apply's unrestricted
-`specOn`**. `selCrLink γil` is `crLink γr lw γr.raft.raft.boot.length γil` at the lease-free names (`crApplyNames γr`), and
+`specOn`**. `selCrLink γil` is `crLink γr lw γr.raft.raft.boot.length γil` at the nonrevocable lease modes (`crApplyNames γr`), and
 off them a link whose boot and live parts both carry `⌜crApplyNames γr⌝` (`guardLink`), so an off-stage server refutes
 itself through `isServerM`'s `consInv`/`consLk` (`isServerM_selCr_stage`). No assumption that all `ReadNames` are Stage 1.
 * `selCrLink_on`: the reduction at the deployment (definitional after rewriting `crApplyNames γr`);
@@ -48,13 +48,13 @@ theorem consInv_guard (γ : ApplyNames) (Rw : TRow GF) (φ : Prop) (L : TLink GF
   exact absurd h hφ
 
 open Classical in
-/-- **The Stage 1 selection at the combined writer link**: `crLink` at the boot length at the lease-free names, else the
+/-- **The Stage 1 selection at the combined writer link**: `crLink` at the boot length at the nonrevocable lease modes, else the
 guarded link that refutes itself. -/
 def selCrLink (γil : GName) (γr : ReadNames) (_k0 : Nat) (lw : GName) : TLink GF :=
   if crApplyNames γr then crLink γr lw γr.raft.raft.boot.length γil
   else guardLink (crApplyNames γr) (crLink γr lw γr.raft.raft.boot.length γil)
 
-/-- The reduction at the deployment: at the lease-free names the selection is `crLink` at the boot length. -/
+/-- The reduction at the deployment: at the nonrevocable lease modes the selection is `crLink` at the boot length. -/
 theorem selCrLink_on (γil : GName) (γr : ReadNames) (k0 : Nat) (lw : GName) (h : crApplyNames γr) :
     selCrLink (GF := GF) γil γr k0 lw = crLink γr lw γr.raft.raft.boot.length γil := by
   simp only [selCrLink, ite_eq_left h]
@@ -63,7 +63,7 @@ theorem selCrLink_off (γil : GName) (γr : ReadNames) (k0 : Nat) (lw : GName) (
     selCrLink (GF := GF) γil γr k0 lw = guardLink (crApplyNames γr) (crLink γr lw γr.raft.raft.boot.length γil) := by
   simp only [selCrLink, ite_eq_right h]
 
-/-- The protocol invariant at the selection gives the lease-free names, in either arm. -/
+/-- The protocol invariant at the selection gives the nonrevocable lease modes, in either arm. -/
 theorem consInv_selCr_stage (γ : ApplyNames) (Rw : TRow GF) (γil : GName) (γr : ReadNames) (k0 : Nat) (lw : GName) :
     inv applyN (consInv γ Rw (selCrLink γil γr k0 lw)) ⊢ |={⊤}=> ⌜crApplyNames γr⌝ := by
   by_cases h : crApplyNames γr
@@ -71,7 +71,7 @@ theorem consInv_selCr_stage (γ : ApplyNames) (Rw : TRow GF) (γil : GName) (γr
   rw [selCrLink_off γil γr k0 lw h]
   exact consInv_guard γ Rw _ _
 
-/-- **A server at the selection is at the lease-free names** (`isServerM`'s `consInv`, `consLk` in either arm). -/
+/-- **A server at the selection is at the nonrevocable lease modes** (`isServerM`'s `consInv`, `consLk` in either arm). -/
 theorem isServerM_selCr_stage (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (γil : GName) (k0 : Nat) (Pf : backend.Data → IProp GF)
     (PrW : GMap GoString backend.BktData → IProp GF) (CIP : GName → GName → w64 → w64 → w64 → IProp GF)
@@ -85,7 +85,7 @@ theorem isServerM_selCr_stage (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaC
   icases Hci with ⟨-, -, #Hinv, -⟩
   iapply consInv_selCr_stage $$ Hinv
 
-/-- **Installing the selection at the actual deployment**: at the lease-free names a server at `crLink` (boot length) is a
+/-- **Installing the selection at the actual deployment**: at the nonrevocable lease modes a server at `crLink` (boot length) is a
 server at `selCrLink` (the two are equal). -/
 theorem isServerM_selCr_install (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (γil : GName) (k0 : Nat) (Pf : backend.Data → IProp GF)
@@ -138,7 +138,7 @@ theorem guard_step (γ : ApplyNames) (φ : Prop) (L : TLink GF) (R : IProp GF) (
   ihave %hφ := consLk_guard γ φ L s $$ HL
   exact absurd hφ h
 
-/-- **The membership operations at the selection**, loan set: `writerEntryOpsCrBootOpt` at the lease-free names, refuted
+/-- **The membership operations at the selection**, loan set: `writerEntryOpsCrBootOpt` at the nonrevocable lease modes, refuted
 by the guarded link's invariant elsewhere. -/
 theorem entryOpsSelCr (γil : GName) (qo : Option Qp) (W : WriterPr GF := .ordinary) :
     EntryLinkOps (GF := GF) (selCrLink γil) (fun γr _ ls => W.P γr γr.raft.raft.boot.length ls) qo true where
