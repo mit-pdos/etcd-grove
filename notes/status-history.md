@@ -21704,3 +21704,9 @@ It is restated in `skel/Results.lean` (`#print axioms`: no `sorry`), the root of
 states `etcdBootCOff_real` (RealCheck's type, which RealCheck's ClosureChk compares with theorem A) as
 `etcdBootCOff_realOf holes`, restated beside it in `skel/Results.lean`; theorem A's statement and every trusted text
 are unchanged. RealCheck stays the diagnostic until then.
+
+2026-12-14 (**#92 Stage 1 snapshot replacement** on `live594-codex1/2026-12-14`, WIP). `incomingOpenReady` derives the timer commit law from the received snapshot at open. `wp_ci_swapIncoming` installs its ticket at SetBackend. `incomingRestore_exchange` specifies the update for MVCC Restore, and `incomingRelink` returns the apply resources and retirement wand. Still open are the call inside Restore that performs this exchange, the selected snapshot walk and shutdown integration.
+
+2026-12-14 (**#92 Stage 1 snapshot replacement** on `live573-codex1/2026-12-14`, WIP). `incomingCommit` checks the registered writer at bbolt commit given `incomingRead`. Separate readers now cover the opened image, the restored store before relink, and the live store. The atomic transfer of evidence at SetBackend, Restore and relink still needs wiring to produce `incomingRead`. The selected snapshot walk and shutdown callers remain open.
+
+2026-12-14 (**#92 Stage 1 snapshot replacement** on `live552-codex1/2026-12-14`, WIP). Both pre-commit hooks now supply registration and the saved-write evidence for an initialized snapshot. The ticket supplies the image, and MVCC can open while the caller keeps the held lock predicate. `incomingOpenPre` still requires the selected commit law. The snapshot walk and shutdown callers remain open.

@@ -4,8 +4,8 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterEntryCr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvLinkCloseQ
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MergedImageOn
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthRealWr
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthRealNew
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthRealSession
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthTie
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyNormalOn
 
 @[expose] public section
@@ -144,22 +144,22 @@ theorem writerAdminCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI �
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hk : apply.adminKindOk rq)
     (ha : adminDispatchKind (apply.dispatchKind rq) = true) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
-    (d : mvcc.KBReal) (bk bk' : backend.Data)
-    (hnew : authBucketsAt (adminNext rq (ilModel γr k0 A).2.2) bk')
     (hTM : ∀ mm, TM mm ⊢ batchWrites γw γ.ph.q γ.ph.m0.1 ∗ (batchWrites γw γ.ph.q γ.ph.m0.1 -∗ TM mm))
     (W : WriterPr GF := .ordinary) :
     inv applyN (consInv (GF := GF) γ TRow.triv (crLink γr γw k0 γil)) ∗
       srvLatePub γw γr E ∗ srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft (A ++ [m]) ⊢
-      backend.rbCloseS d.γB (batchLockInv γ TM)
+      authReal.sessionClose (batchLockInv γ TM)
         iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
           ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
         iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
           applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw)
-        (W.P γr k0 γ.ph.ls) auth.authBkts bk bk' := by
+        (W.P γr k0 γ.ph.ls) (kvAuth γr.kv (A ++ [m])) := by
   simp only [applyThreadOpt_eq_Q]
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
-  iunfold backend.rbCloseS
-  iintro %v0 %v1 %h0 %h1 %hoff ⟨Hhd, Hst, Happ, Hrtm, Hbe, Hl, Hu⟩ Hpr Hv
+  iunfold authReal.sessionClose
+  isplitr
+  · ipureintro; exact srvAuthAtLog_rev_pos _ _
+  iintro %v0 %v1 %hfinal %hoff ⟨Hhd, Hst, Happ, Hrtm, Hbe, Hl, Hu⟩ Hpr
   by_cases hn : A = []
   · subst A
     ihave %hf := srv_first_boot γr.raft ([] ++ [m]) m rfl $$ [$Hlog $Hlb]
@@ -167,7 +167,10 @@ theorem writerAdminCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI �
     rw [ht] at this
     exact absurd this (by decide)
   have hstep := ilModel_admin γr k0 A m rq ht hd hdec hk ha hv
-  have hfinal := authBucketsAt_congr _ v1 bk' h1 hnew
+  have hend : kvAuth γr.kv (A ++ [m]) = adminNext rq (ilModel γr k0 A).2.2 := by
+    rw [kvAuth_unmasked]
+    exact congrArg (fun x => x.2.2) hstep
+  rw [hend] at hfinal
   have hw : restImg γr k0 (A ++ [m]).dropLast v0 → restImg γr k0 (A ++ [m]) v1 := by
     rw [List.dropLast_concat]
     rintro (h | ⟨he, -⟩)
@@ -213,7 +216,7 @@ theorem writerAdminCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI �
     $$ Hinv Hp Hlb Hn Hu Hbw Hst with ⟨Hst, Htok, Hu, Hbw⟩
   ihave HTM := Hback $$ Hbw
   imodintro
-  iframe Hst Happ Hrtm Hbe Hl Hu Hpr Hv
+  iframe Hst Happ Hrtm Hbe Hl Hu Hpr
   iunfold batchLockInv
   iexists mm
   iframe
