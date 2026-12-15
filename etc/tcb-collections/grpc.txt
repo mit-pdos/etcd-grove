@@ -30,13 +30,14 @@ axioms ^Proof/github_com/xiang90/probing/
 axioms ^Proof/github_com/mit_pdos/etcd_grove/third_party/bridge/
 axioms ^addrUnclaimed$
 axioms (^|\.)pb\w+T_reg$
-axioms (^|\.)(toGRPCErrorMap_init|client\.v3\.initFuncsOk)$
+axioms (^|\.)(toGRPCErrorMap_init|client\.v3\.(initFuncsOk|init_0_implOk))$
 axioms ^(etcdStreamInterceptor|etcdResolver_grpc|etcd_noRefusal|etcd_noOtherRefusal|v3rpc\.codec_proto)$
 axioms ^(Client\.(Close|Endpoints|streamClientInterceptor)|WithRequireLeader|withVersion|streamKeyFromCtx)\.wp_proof$
 axioms ^(credentials\.perRPCCredential\.GetRequestMetadata|endpoint\.RequiresCredentials|errors\.IsStatusErr|v3rpc\.logUnaryRequestStats)\.wp_proof$
 axioms ^(transport\.NewTimeoutTransport|httputil\.GracefulClose|types\.NewURLs|leasehttp\.RenewHTTP|rafthttp\.addPeerToProber)\.wp_proof$
 axioms ^rafthttp\.netErrNotRemoved_ok$
 axiom Client.Close.wp_proof 17262419144879280991
+axiom Perennial.go_etcd_io.etcd.client.v3.init_0_implOk 13405531986802281468
 axiom Perennial.google_golang_org.grpc.grpclog.init_0_implOk 583854653928174310
 axiom Perennial.google_golang_org.grpc.internal.binarylog.opaqueInitsOk 14912861243348576816
 axiom Perennial.net.http.initFuncsOk 1884630098427732621
