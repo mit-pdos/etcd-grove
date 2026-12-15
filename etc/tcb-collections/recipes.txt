@@ -19,6 +19,7 @@ axiom pbTxnRequestT_reg 3227040675853192779
 axiom pbTxnResponseT_reg 16890411574112037861
 axiom proto.EqualStatus.wp_proof 7395344603139587556
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.go_etcd_io.etcd.server.v3.etcdserver.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.net.http.init.«0».impl
 opaque Perennial.net.http.init.«1».impl

@@ -78,3 +78,39 @@ per-variable axioms with witnesses), which changes axiom rows: a separate, revie
 | `github_com.gogo.protobuf.proto.wp_initialize'` | `init.0`, `init.1`, `init.2` (names-only), besides 51 `X.init` | no |
 | `gopkg_in.yaml_v2.wp_initialize'` | `init.0` (names-only), besides 15 `X.init` | no |
 | `net.http.wp_init_first`, `net.http.wp_initialize'` (Net part) | `net/http.init.0` (names-only), `net/http.init.1` (trusted), `context.init.0`, `errors.New`, ... (unpinned: the axioms take no `Assumptions` of those packages), besides 107 `X.init` | no |
+
+## etcdserver's `init.0`, converted (branch `p2-pin-etcdsrv/2026-12-15`; E's ruling (a), #94 7740193200)
+
+The row above, fixed as ruled: `init_0_implOk` is stated over the opaque `init.«0».impl` and **consumes
+the 19 names' rights**. etcdserver is in `PRE_RES` (`regNames`: the 19 fully-qualified names, `regKeys
+:= []`), so its entry is in its own `regQs` and in every importer's, and its `wp_initialize'_res` takes the
+entry `HR` (`wp_package_init_resL_self`) and hands it to the axiom. The axiom's pre is what the real body
+needs not to panic:
+- `isPkgInit` of prometheus and of `api/v3/version` (the body reads `version.Version`);
+- for each of the 19 variables a persistent points-to of its value and that collector's `collectorName`
+  at its name (what `NewGauge`/`NewCounter`/`New<Kind>Vec`'s specs give: one valid descriptor, no const
+  labels);
+- `vecLabels` of `currentVersion` (`["server_version"]`) and `currentGoVersion` (`["server_go_version"]`):
+  the two `With` calls pass exactly that label, whose values (`version.Version`, `runtime.Version()`)
+  are ASCII, so `GetMetricWith` does not fail and `With` does not panic; `Set(1)` on the gauge returns;
+- `prometheus.MustRegister.spec` (a hypothesis; the function is translated and its `wp_proof` proved);
+- `idToks γ (regNames.map descId ++ regKeys)`: consumed.
+Post `True`. Each `MustRegister` in the real body registers one descriptor ID, unregistered before
+(the right is exclusive and the registry's invariant owns registered IDs), so none panics.
+
+Witness `init_0_implOk_witness`: the same triple of `init_0_implOk_model`, goose's shape of the 19
+registrations in order (without the two `Set`s), proved from the `MustRegister.spec` hypothesis.
+
+Closure check (the 19 names are free at program start and claimed by no other package's init):
+- In the etcd fork at the pin (`8b012706e4ed`, `git grep`, non-test Go files) each of the 19 name
+  strings occurs only in `server/etcdserver/metrics.go`; the only other `Name: "version"` is
+  membership's, subsystem `cluster` (`etcd_cluster_version`). In the Go module cache (every
+  dependency the examples build against), the only matches are other revisions of the same
+  `etcdserver/metrics.go` (fork snapshots, and etcd v3.3.27's, which no example imports).
+- The default registry starts with the Go and process collectors only (`builtinNames`/`builtinKeys`), and
+  `regQsOk` (decided by the kernel in each closed proof) checks that no ID of the closure's registering
+  packages is a built-in's and that they are pairwise distinct: etcdserver's 19 against auth, membership,
+  rafthttp, snap, v3rpc (with grpc-prometheus's keys), apply, read, txn, lease, storage, backend, mvcc, wal.
+- The real etcd binary (whose closure holds etcdserver) runs this `init` at startup without panicking.
+The closed proofs' literal ID lists (`etcdRegKeys`, `k8sRegKeys`, `putgetRegKeys`) gain the 19 IDs
+(xxhash64 of `name ++ [0xff]`) after auth's; the others compute theirs (`regQsOk_of_keys _ _ rfl`).
