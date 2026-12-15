@@ -1024,7 +1024,7 @@ theorem NewServer.wp_proofRCoreGuarded
       (by simp [mvcc.leaseName, go_etcd_io.etcd.server.v3.storage.schema.leaseName]) $$ Hrbo
     with ⟨#Hprotected, HleaseCell, Hrbo⟩
   ihave #HU := mvcc.rbProtected_for d.γB PrR $$ Hprotected
-  imod HstoreLater $$ HU with ⟨HstoF, HrtA, HrtX⟩
+  imod HstoreLater $$ HU with ⟨#HprReg, HstoF, HrtA, HrtX⟩
   -- fkVR records the value used to open the hook. Read it before New
   -- consumes the storage, retaining all of the storage's linear resources.
   have hvPre : mvcc.api.mvccStorageForPre (GF := GF) bkR (PkR d.γB)
@@ -2453,6 +2453,13 @@ theorem NewServer.wp_proofRCoreGuarded
       · iframe kv HisKV
       -- (J8a-3) the configuration's rebuild
       iframe HcfgRb
+      isplitr
+      · iintro !> _
+        iunfold srvRevokeReg
+        iright
+        isplitr; · iExactEq HprReg; rfl
+        isplitr; · iExactEq HBs; rfl
+        ipureintro; exact HbP
       -- (wal-link L3) the storage over the snapshotter, the WAL contract's (`NodeStart`'s)
       iexists γrn.wal.h
       rw [← Hrnss]

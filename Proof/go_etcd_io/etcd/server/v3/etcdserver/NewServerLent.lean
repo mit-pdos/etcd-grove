@@ -2237,6 +2237,10 @@ theorem NewServer.wp_proofLent
       · iframe kv HisKV
       -- (J8a-3) the configuration's rebuild
       iframe HcfgRb
+      isplitr
+      · iintro !> _
+        iunfold srvRevokeReg
+        ileft; ipureintro; rfl
       -- (wal-link L3) the storage over the snapshotter, the WAL contract's (`NodeStart`'s)
       iexists γrn.wal.h
       rw [← Hrnss]

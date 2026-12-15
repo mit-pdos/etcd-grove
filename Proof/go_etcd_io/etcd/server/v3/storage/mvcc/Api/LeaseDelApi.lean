@@ -389,15 +389,17 @@ private theorem storeTxnWriteIs_session (tw s : Loc) (γ : StoreNames) (trace : 
   iunfold bkLockedAt at Hheld
   icases Hheld with ⟨Hbatch, Hwb, %Hputs, Hpr⟩
   let v := backend.rbData d.P st.S
-  ihave Heq : ▷ ((Pw ≡ P) ∗ (Pr' v ≡ Pr v)) $$ []
+  iunfold prStamp at Hstamp Hstamp'
+  icases Hstamp with ⟨%Preg, #Hr, #Hrto, -⟩
+  icases Hstamp' with ⟨%Preg', #Hr', -, #Hrfrom⟩
+  ihave Heq : ▷ ((Pw ≡ P) ∗ (Preg' v ≡ Preg v)) $$ []
   · iunfold hookP at Hhook Hhp
-    iunfold prStamp at Hstamp Hstamp'
     ihave Hh := saved_prop_agree γ.hook DFrac.discard DFrac.discard Pw P $$ Hhook Hhp
-    ihave Hp := saved_pred_agree (prSlot d.gx) DFrac.discard DFrac.discard Pr' Pr v $$ Hstamp' Hstamp
+    ihave Hp := saved_pred_agree (prSlot d.gx) DFrac.discard DFrac.discard Preg' Preg v $$ Hr' Hr
     inext; iframe Hh Hp
   imod lc_fupd_elim_later $$ Hlc Heq with ⟨#Heqh, #Heqp⟩
   icases internalEq_iff Pw P $$ Heqh with ⟨#Hpw, -⟩
-  icases internalEq_iff (Pr' v) (Pr v) $$ Heqp with ⟨#Hpv, -⟩
+  icases internalEq_iff (Preg' v) (Preg v) $$ Heqp with ⟨#Hpv, -⟩
   imodintro
   isplitl [Hbatch Hwb Hpr]
   · iunfold bkLocked
@@ -406,7 +408,9 @@ private theorem storeTxnWriteIs_session (tw s : Loc) (γ : StoreNames) (trace : 
     iframe Hbatch Hwb
     isplitr
     · ipureintro; exact Hputs
-    iapply Hpv $$ Hpr
+    iapply Hrto $$ %v
+    iapply Hpv
+    iapply Hrfrom $$ %v Hpr
   iunfold storeTxnWriteIsDue
   iexists ti, _, _, chs, ps, ntok, Pw, fw, Dep
   simp only [named]

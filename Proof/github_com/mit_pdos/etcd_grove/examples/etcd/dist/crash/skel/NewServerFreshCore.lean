@@ -2426,6 +2426,11 @@ theorem NewServer.wp_proofFreshCore
       · iframe kv HisKV
       -- (J8a-3) the configuration's rebuild
       iframe HcfgRb
+      isplitr
+      · iintro !> %hgrant
+        have hnr : ρ.rd.kv.lm ≠ .none := hgrant
+        have hfalse : ρ.rd.kv.lg = true := by rw [KVNames.lg_eq, decide_eq_true hnr]
+        exact False.elim (Bool.false_ne_true (Hlg.symm.trans hfalse))
       -- (wal-link L3) the storage over the snapshotter, the WAL contract's (`NodeStart`'s)
       iexists γrn.wal.h
       rw [← Hrnss]

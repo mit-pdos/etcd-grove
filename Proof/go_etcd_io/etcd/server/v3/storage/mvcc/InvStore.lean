@@ -2802,7 +2802,8 @@ theorem prSlot_infinite (g : GName) : PredInfinite (fun gx => prSlot gx = g) := 
 
 /-- The batch predicate of a compacting backend, fixed when storage opens. -/
 def prStamp (gx : GName) (Pr : backend.Data → IProp GF) : IProp GF :=
-  savedPredOwn (prSlot gx) DFrac.discard Pr
+  iprop(∃ P : backend.Data → IProp GF, savedPredOwn (prSlot gx) DFrac.discard P ∗
+    (□ ∀ v : backend.Data, P v -∗ Pr v) ∗ (□ ∀ v : backend.Data, Pr v -∗ P v))
 
 instance prStamp_persistent (gx : GName) (Pr : backend.Data → IProp GF) :
     Persistent (prStamp gx Pr) := by unfold prStamp; infer_instance

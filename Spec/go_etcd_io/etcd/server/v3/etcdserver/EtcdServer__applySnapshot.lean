@@ -161,7 +161,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
         -- (R2d'a swap batch 2, 2026-11-06) the rest buckets' image `r0`: any, at `A`'s table
         -- (`srvRestRp`; until then the model of `A`, `srvRest E γr A`, its instance `srvRestRp_model`)
         (r0 : apply.RestM)
-        (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
+        (hRO : srvRestShape E d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
         -- (strict M1, 2026-11-06) the image's committed log `A'` (bound below, `hAA'`), the KV at the
         -- applied `A`'s model (`kvApplied`'s; the mvcc merge: by the mode), the image's state reachable
         -- and short (`dbImage`'s `imageStOk`), recording an unfinished compaction iff `u`
@@ -393,7 +393,7 @@ abbrev EtcdServer.applySnapshot.specSnapM (lent : Option (SrvLent GF) := none)
         -- (R2d'a swap batch 2, 2026-11-06) the rest buckets' image `r0`: any, at `A`'s table
         -- (`srvRestRp`; until then the model of `A`, `srvRest E γr A`, its instance `srvRestRp_model`)
         (r0 : apply.RestM)
-        (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
+        (hRO : srvRestShape E d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
         -- (strict M1, 2026-11-06) the image's committed log `A'` (bound below, `hAA'`), the KV at the
         -- applied `A`'s model (`kvApplied`'s; the mvcc merge: by the mode), the image's state reachable
         -- and short (`dbImage`'s `imageStOk`), recording an unfinished compaction iff `u`

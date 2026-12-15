@@ -53,15 +53,15 @@ theorem srvSnapROL_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (Rm : w64 �
     (hb : beSucc γ E γ' E') (hkb : E.BkTie = srvBkTie d) (hkb' : E'.BkTie = srvBkTie d')
     (hP : d'.P = d.P)
     (hRO : srvRestShape E' d'.γB cl (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)))) :
-    srvSnapROL Rm s ci E γr ∗ srvAlarmStoreAddr s ↦□ al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
+    (□ (⌜E'.lm ≠ .none⌝ -∗ srvRevokeReg E' d')) ∗ srvSnapROL Rm s ci E γr ∗ srvAlarmStoreAddr s ↦□ al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
       srvLessorAddr s ↦□ lease.lessorIface lp ∗ srvClusterAddr s ↦□ cl ⊢
     srvSnapROL Rm s ci E' γr := by
   obtain ⟨-, b, P, f, c, RO, RW, γl, γk, γo, PB, rfl⟩ := hb
-  iintro ⟨#H, #Hal, #Hau, #Hle, #Hcl⟩
+  iintro ⟨#HregNew, #H, #Hal, #Hau, #Hle, #Hcl⟩
   iunfold srvSnapROL at H
   icases H with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al0, %ast0, %lp0, %cl0, %ps, %dir, %d0,
     %Hp, #H1, #Hzl, #H2, #H3, #H4, #Hvo, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12, #H13, #H14, #H15, #H16, #H17,
-    #H18, #H19, #H20, #H21, #H22, #H23, #H24, #Hmtc, #H26, #H27, #H28, #H30, #H31, #H32, #H33, #H34⟩
+    #H18, #H19, #H20, #H21, #H22, #H23, #H24, #Hmtc, #H26, #H27, #H28, #H30, #H31, #H32, #H33, #H34, #H35, -, #H36⟩
   icombine Hal H14 gives %e1
   icombine Hau H15 gives %e2
   icombine Hle H16 gives %e3
@@ -89,6 +89,7 @@ theorem srvSnapROL_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (Rm : w64 �
   have e8 : (E.onBe b P f c RO RW γl γk γo PB).kv = E.kv := rfl
   have e9 : (E.onBe b P f c RO RW γl γk γo PB).lm = E.lm := rfl
   have e10 : (E.onBe b P f c RO RW γl γk γo PB).mt = E.mt := rfl
+  iframe HregNew
   rw [e5, e6, e7, e8, e9, e10, hP]
   iframe #
 

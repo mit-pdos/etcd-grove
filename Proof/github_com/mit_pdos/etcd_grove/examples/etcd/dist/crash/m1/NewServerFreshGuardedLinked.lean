@@ -1194,7 +1194,7 @@ theorem NewServer.wp_proofFreshGuarded
   ihave #HU := mvcc.rbProtected_for d.γB PrF $$ Hprotected
   iunfold freshStorageReserve at Hreserve
   imod Hreserve $$ %(mvcc.api.mvccStart.log) %(mvcc.api.mvccStart.crev) %false
-      [HnRT HdlF HsrF Hlate Hwa HwbStore Hos] with ⟨HstoF, HrtAm, HrtXm⟩
+      [HnRT HdlF HsrF Hlate Hwa HwbStore Hos] with ⟨#HprOpen, HstoF, HrtAm, HrtXm⟩
   · rw [mvcc.api.etcdStorage_rest]
     iframe HimD0
     isplitr
@@ -2194,6 +2194,11 @@ theorem NewServer.wp_proofFreshGuarded
   rw [HρRaft] at HnmP
   imod applyRegd_of_threadQ (Rw := TRow.triv) γA (1 : Qp).half.half
       ⟨W64 0, W64 0, W64 0, false⟩ LkW $$ Hcons Hthr with ⟨Hthr, #HregPin⟩
+  icases freshRestPr_published ρ.rd kF γA.ph.ls ρ.lw gr nmP $$ [$Hhot $HpubP] with ⟨#HtoPr, #HfromPr⟩
+  ihave #HprReg := mvcc.api.prStamp_transport d.gx PrF (srvPrI ρ.rd kF γA.ph.ls)
+    $$ [HprOpen HtoPr HfromPr]
+  · isplitr; · iExactEq HprOpen; rfl
+    iframe HtoPr HfromPr
   icases freshRest_backend ρ.rd kF γA.ph.ls ρ.lw gr nmP d.γB d.P (mvcc.api.mvccW d.gx)
       PkMV Pkh iprop(True) d.be Hk (some i0)
       $$ [$Hhot $HpubP $HBS $HSC] with ⟨#HBS, #HSC⟩
@@ -2558,6 +2563,13 @@ theorem NewServer.wp_proofFreshGuarded
     isplitr
     · iframe kv HisKV
     iframe HcfgRb
+    isplitr
+    · iintro !> _
+      iunfold srvRevokeReg
+      iright
+      isplitr; · iExactEq HprReg; rfl
+      isplitr; · iExactEq HBs; rfl
+      ipureintro; exact HbP
     iexists γrn.wal.h
     rw [← Hrnss]
     iexact Hsws

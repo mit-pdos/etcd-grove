@@ -162,7 +162,7 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
   icases Hro' with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d,
     %Hp, #Hcflg, #Hcfzl, #Hcfdd, #Hcffg, #Hfg, #Hvoff, #Hcfq, #Hcfw, #Hssf, #Hssi, #Hhkf, #Hhk, #Hstp, #Hidm,
     #Hdinv, #Half, #Hauf, #Hlpf, #Hclf, #Hal, #HalOk, #HauOk, #HauR, #HauSK, #HlpOk, #HlpCfg, #HlpMt, #Hrc,
-    #HclOk, #Hvc, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, #Hsws⟩
+    #HclOk, #Hvc, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, -, #Hsws⟩
   obtain ⟨hkb, hdbo, hmm, hbuq, hsl, hdirps, hsop, hbr, hci, hhk, hwf, hlim, hlp,
     halbi, hmbP, hRO, hrb, hdd, hnf⟩ := Hp
   -- (auth-lease S3a §5) the lessor's mode the KV names' (`Hmo`), any lease mode
@@ -478,9 +478,13 @@ theorem EtcdServer.applyAll.wp_proofSnapCrash (links : ReadNames → Nat → GNa
       iframe Htlive
       ipureintro; rw [hcatch]; exact ⟨Hcl, hmdI, hdkI k0 A'⟩
     ipureintro; exact ⟨hcov, hmo⟩
+  ihave #HsaSite := Hsrv1
+  iunfold isServerM at HsaSite
+  icases HsaSite with ⟨-, -, -, -, -, -, -, -, -, #HnewSite⟩
+  ihave #HnewReg := srvLeaseSite_revokeReg s E' d' hkb' $$ HnewSite
   ihave #Hro1 := srvSnapROL_succ L.Rm s ci γr d d' al ast lp cl hbs hkb hkb' hP'
-    hRO' $$ [Hro0 Half Hauf Hlpf Hclf]
-  · iframe Hro0 Half Hauf Hlpf Hclf
+    hRO' $$ [HnewReg Hro0 Half Hauf Hlpf Hclf]
+  · iframe HnewReg Hro0 Half Hauf Hlpf Hclf
   -- the snapshot path's resources at the mode, the ticket back at the new backend's inode `is` and directory `J'`
   ihave Hso' : srvSnapROL L.Rm s ci E' γr ∗ (∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E'.BkTie = srvBkTie d⌝ ∗
