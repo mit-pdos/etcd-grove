@@ -180,7 +180,9 @@ theorem etcdLeaseRevokeSpecVOn_live (T : IProp GF) [Persistent T] (s : Loc)
   simp only [auth.authPubLbM]
   imod memberFloor_watch (Γ.au mid) Γ.kv γa n $$ [$Hl $Hnc $Hn] with ⟨Hnc, #Hn'⟩
   imodintro; iframe Hnc
-  iapply etcdLeaseRevokeSpecVOn_M T E ρ (memberView Γ γa) mid hM hk hh hr md id _ Ψe
+  iapply etcdLeaseRevokeSpecVOn_M T E ρ (memberView Γ γa) mid hM hk hh hr md id
+    (fun m => iprop(|NC={⊤}=> Φ m)) Ψe (by
+      intro _; iintro H Hnc; imod H with H; iapply H $$ Hnc)
   iframe Hw
   iunfold etcdLeaseRevokeSpecVOn
   iframe HΨe; iexists n; simp only [memberView, auth.authPubLbM]; iframe Hn'
@@ -222,7 +224,9 @@ theorem etcdLeaseGrantSpecVOn_live (T : IProp GF) [Persistent T] (s : Loc)
   simp only [auth.authPubLbM]
   imod memberFloor_watch (Γ.au mid) Γ.kv γa n $$ [$Hl $Hnc $Hn] with ⟨Hnc, #Hn'⟩
   imodintro; iframe Hnc
-  iapply etcdLeaseGrantSpecVOn_M T E ρ (mvcc.api.mvccLeases E.γ) (memberView Γ γa) mid hM hk hh hr md id _ Ψe
+  iapply etcdLeaseGrantSpecVOn_M T E ρ (mvcc.api.mvccLeases E.γ) (memberView Γ γa) mid hM hk hh hr md id
+    (fun m => iprop(|NC={⊤}=> Φ m)) Ψe (by
+      intro _; iintro H Hnc; imod H with H; iapply H $$ Hnc)
   iframe Hw
   iunfold etcdLeaseGrantSpecVOn
   iframe HΨe
@@ -267,7 +271,7 @@ theorem etcdLeaseLeasesSpecVOn_live (T : IProp GF) [Persistent T] (s : Loc)
   rw [hM]; simp only [auth.authPubLbM]
   iframe HΨe; iexists n, j; iframe Hn' Hj
   iintro %r %hnd ⟨%a, -, -, Hchk⟩ Hnc
-  ihave Hchk := leaseCheckV_M T E γa hM Γ.cl _ n _ $$ [Hw Hchk]
+  imod leaseCheckV_M T E γa hM Γ.cl _ n _ $$ [Hw Hchk] with Hchk
   · isplitr [Hchk]
     · iExactEq Hw; rfl
     iexact Hchk
@@ -299,7 +303,7 @@ theorem etcdLeaseTTLSpecVOn_live (T R : IProp GF) [Persistent T] (s : Loc)
   rw [hM]; simp only [auth.authPubLbM]
   iframe HΨe; iexists n, j; iframe Hn' Hj
   iintro %r %hid - Hchk Hkeys Hnc
-  ihave Hchk := leaseCheckV_M T E γa hM Γ.cl _ n _ $$ [Hw Hchk]
+  imod leaseCheckV_M T E γa hM Γ.cl _ n _ $$ [Hw Hchk] with Hchk
   · isplitr [Hchk]
     · iExactEq Hw; rfl
     iexact Hchk
@@ -315,7 +319,7 @@ theorem etcdLeaseTTLSpecVOn_live (T R : IProp GF) [Persistent T] (s : Loc)
     iapply Hk $$ %r %hid Hchk Hkeys
   | true =>
     simp only [↓reduceIte]
-    ihave Hkeys := leaseCheckV_M T E γa hM Γ.cl _ n _ $$ [Hw Hkeys]
+    imod leaseCheckV_M T E γa hM Γ.cl _ n _ $$ [Hw Hkeys] with Hkeys
     · isplitr [Hkeys]
       · iExactEq Hw; rfl
       iexact Hkeys

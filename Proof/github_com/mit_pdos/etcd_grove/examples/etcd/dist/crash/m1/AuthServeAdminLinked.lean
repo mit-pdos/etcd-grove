@@ -39,49 +39,6 @@ variable [HasExt netExt] [go_etcd_io.etcd.client.v3.Assumptions]
 
 open client
 
-theorem grpcRunOkMd_reply {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
-    (ics : List GoFunc) (P : IProp GF) [Persistent P] (S S' : GrpcSpecMd Req Rep)
-    (err : Bool)
-    (h : ∀ md m Φ Ψe, P ∗ S' md m Φ Ψe ⊢ |={⊤}=> S md m (fun x => iprop(|={⊤}=> Φ x))
-      (if err then fun d => iprop(|={⊤}=> Ψe d) else Ψe)) :
-    P ∗ grpcRunOkMd mh srv ics S ⊢ grpcRunOkMd mh srv ics S' := by
-  iintro ⟨#HP, #Hm⟩
-  unfold grpcRunOkMd
-  iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, Hctx, Hrc, Hd, Hch, HSpec⟩ HΨ
-  iunfold grpcSpecAt at HSpec
-  icases HSpec with ⟨%md, #Hmd, H⟩
-  imod h md m Φ Ψe $$ [H] with H
-  · iframe HP H
-  iapply wp_ncfupd_post _ _ rfl
-  iapply Hm $$ %m %(fun x => iprop(|={⊤}=> Φ x))
-    %(if err then fun d => iprop(|={⊤}=> Ψe d) else Ψe) %ci %cd %dec %ui
-    [HT Hlc Hctx Hrc Hd Hch H]
-  · iframe HT Hlc Hctx Hrc Hd Hch
-    iunfold grpcSpecAt; iexists md; iframe Hmd H
-  inext
-  iintro %resp %e ⟨HT, Hout, He, #Hse⟩ Hnc
-  ihave He : iprop(|={⊤}=> handlerErrOut Ψe e) $$ [He]
-  · cases err <;> simp only [Bool.false_eq_true, ↓reduceIte]
-    · imodintro; iexact He
-    iunfold handlerErrOut
-    iunfold handlerErrOut at He
-    icases He with ⟨%d, Hd, H⟩
-    by_cases he : e ≠ GoInterface.nil ∧ d ∈ handlerDescs
-    · imod H $$ %he with H
-      imodintro; iexists d; iframe Hd; iintro -; iexact H
-    imodintro; iexists d; iframe Hd; iintro %h; contradiction
-  imod He with He
-  by_cases he : e = GoInterface.nil
-  · icases Hout $$ %he with ⟨%l, %m', %hresp, Hsend, HΦ⟩
-    imod HΦ with HΦ
-    imodintro; iframe Hnc
-    iapply HΨ; iframe HT He Hse
-    iintro -
-    iexists l, m'; iframe Hsend HΦ; ipureintro; exact hresp
-  imodintro; iframe Hnc
-  iapply HΨ; iframe HT He Hse
-  iintro %h; contradiction
-
 theorem enabled_live (γa γ : auth.AuthNames) (k : KVNames) (b : Bool) :
     readBridge γa γ k ∗ auth.enabledVerdict (.on γa) b ⊢ |={⊤}=> auth.enabledVerdict (.on γ) b := by
   unfold readBridge auth.enabledVerdict

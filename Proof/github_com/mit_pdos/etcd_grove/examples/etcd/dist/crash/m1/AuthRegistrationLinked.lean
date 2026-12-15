@@ -44,7 +44,7 @@ theorem Serve_dist.servesOnAt
       srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗
       server.memberLeaseReady s E ρ.rd Γ.kv.lm ∗ srvAuthStoreOn s E.authMode E.RD ∗
       stableHist (Γ.au mid) Γ.kv ∗ floorLive (Γ.au mid) Γ.kv γa ∗
-      memberWV (srvTLSId s) (memberView Γ γa) mid ∗ R1Upd γa Γ.cl ∗
+      □ (srvTLSId s -∗ False) ∗ R1Upd γa Γ.cl ∗
       etcdstart.srvPeerCtl γn s mid ∗
       etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd none gs lis a cid mid' R ⊢ |={⊤}=>
     ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
@@ -58,7 +58,9 @@ theorem Serve_dist.servesOnAt
   have Htbr : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders := by
     rw [sync.rwmutex.actualMaxReaders_unseal]; omega
   iintro ⟨#Pv3, #Psrv, #HreqM, #HrdM, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hstore, #Hhist, #Hlive,
-    #Hmem, #Hupd, Hpc, Hup⟩
+    #Htls, #Hupd, Hpc, Hup⟩
+  ihave #Hmem : memberWV (srvTLSId s) (memberView Γ γa) mid $$ []
+  · iunfold memberWV; simp only [memberView]; iframe Htls Hupd
   iunfold etcdstart.grpcUpMAt at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hcfg,
     Hgsn, #Hq, #Hkvs, #Has, #Hws, #Hil, #Him, #Hiu, #Hnr, #HilNR, #HimNR, #Hims, #His, -, -, -, Hlis, #Hlu, -⟩
@@ -104,11 +106,8 @@ theorem Serve_dist.servesOnAt
   ihave #HleaseRuns := authLeaseRuns_of_server ql pl s C.A lcid lmid E ρ il im iu γa Γ mid
       hk hh hr hM HL hau (by rw [hA]; rfl) HT Hrb62 hlp $$ []
   · iframe #
-  ihave #Hmem' := Hmem
-  iunfold memberWV at Hmem'
-  icases Hmem' with ⟨#Htls, #Hbind⟩
   ihave #Hadmin : memberAdmV (srvTLSId s) ρ (memberView Γ γa) mid $$ []
-  · iunfold memberAdmV; iframe Htls Hbind Hraft
+  · iunfold memberAdmV; simp only [memberView]; iframe Htls Hupd Hraft
   ihave #HadminRuns := authAdminRuns_of_server pa s E ρ ρ.rd mid il im iu
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty, #stl⟩ γa hM HL Γ hk hh hr hc $$ []
   · iframe #

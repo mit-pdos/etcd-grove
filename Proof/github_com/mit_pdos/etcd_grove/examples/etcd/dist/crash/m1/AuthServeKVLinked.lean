@@ -34,10 +34,14 @@ set_option maxHeartbeats 2200000
 
 variable [HasExt netExt] [go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem grpcRunOkMd_update_with {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
-    (ics : List GoFunc) (P : IProp GF) [Persistent P] (Spec Spec' : GrpcSpecMd Req Rep)
-    (h : ∀ md m Φ Ψe, P ∗ Spec' md m Φ Ψe ⊢ |==> Spec md m Φ Ψe) :
-    P ∗ grpcRunOkMd mh srv ics Spec ⊢ grpcRunOkMd mh srv ics Spec' := by
+open client
+
+theorem grpcRunOkMd_reply {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInterface)
+    (ics : List GoFunc) (P : IProp GF) [Persistent P] (S S' : GrpcSpecMd Req Rep)
+    (err : Bool)
+    (h : ∀ md m Φ Ψe, P ∗ S' md m Φ Ψe ⊢ |={⊤}=> S md m (fun x => iprop(|={⊤}=> Φ x))
+      (if err then fun d => iprop(|={⊤}=> Ψe d) else Ψe)) :
+    P ∗ grpcRunOkMd mh srv ics S ⊢ grpcRunOkMd mh srv ics S' := by
   iintro ⟨#HP, #Hm⟩
   unfold grpcRunOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨HT, Hlc, Hctx, Hrc, Hd, Hch, HSpec⟩ HΨ
@@ -45,10 +49,35 @@ theorem grpcRunOkMd_update_with {Req Rep : ProtoMsg GF} (mh : val) (srv : GoInte
   icases HSpec with ⟨%md, #Hmd, H⟩
   imod h md m Φ Ψe $$ [H] with H
   · iframe HP H
-  iapply Hm $$ %m %Φ %Ψe %ci %cd %dec %ui [HT Hlc Hctx Hrc Hd Hch H] HΨ
-  iframe HT Hlc Hctx Hrc Hd Hch
-  iunfold grpcSpecAt
-  iexists md; iframe Hmd H
+  iapply wp_ncfupd_post _ _ rfl
+  iapply Hm $$ %m %(fun x => iprop(|={⊤}=> Φ x))
+    %(if err then fun d => iprop(|={⊤}=> Ψe d) else Ψe) %ci %cd %dec %ui
+    [HT Hlc Hctx Hrc Hd Hch H]
+  · iframe HT Hlc Hctx Hrc Hd Hch
+    iunfold grpcSpecAt; iexists md; iframe Hmd H
+  inext
+  iintro %resp %e ⟨HT, Hout, He, #Hse⟩ Hnc
+  ihave He : iprop(|={⊤}=> handlerErrOut Ψe e) $$ [He]
+  · cases err <;> simp only [Bool.false_eq_true, ↓reduceIte]
+    · imodintro; iexact He
+    iunfold handlerErrOut
+    iunfold handlerErrOut at He
+    icases He with ⟨%d, Hd, H⟩
+    by_cases he : e ≠ GoInterface.nil ∧ d ∈ handlerDescs
+    · imod H $$ %he with H
+      imodintro; iexists d; iframe Hd; iintro -; iexact H
+    imodintro; iexists d; iframe Hd; iintro %h; contradiction
+  imod He with He
+  by_cases he : e = GoInterface.nil
+  · icases Hout $$ %he with ⟨%l, %m', %hresp, Hsend, HΦ⟩
+    imod HΦ with HΦ
+    imodintro; iframe Hnc
+    iapply HΨ; iframe HT He Hse
+    iintro -
+    iexists l, m'; iframe Hsend HΦ; ipureintro; exact hresp
+  imodintro; iframe Hnc
+  iapply HΨ; iframe HT He Hse
+  iintro %h; contradiction
 
 theorem authKVRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] (p q s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64) (mid' : w64) (il im iu : GoFunc)
@@ -89,8 +118,8 @@ theorem authKVRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       refine .trans ?_ (client.etcdPutSpecMWl_none true T E ρ cid mid' md o Φ Ψ)
       exact client.etcdPutSpecM_true T E ρ cid mid' md o Φ Ψ) $$ Hp
   isplitl [HpOn]
-  · iapply (grpcRunOkMd_update_with (Req := pbPutRequest) (Rep := pbPutResponse) _ _ _
-      (memberWV T (memberView Γ γa) mid') (client.etcdPutSpecOn T E ρ cid mid') (etcdPutSpecVOn Γ)
+  · iapply (grpcRunOkMd_reply (Req := pbPutRequest) (Rep := pbPutResponse) _ _ _
+      (memberWV T (memberView Γ γa) mid') (client.etcdPutSpecOn T E ρ cid mid') (etcdPutSpecVOn Γ) false
       (etcdPutSpecVOn_M hrb T E ρ cid mid' (memberView Γ γa) hM hk hh hr))
     iframe Hw HpOn
   ihave HrOn := grpcRunOkMd_mono _ _ _ _ (client.etcdRangeSpecOn T E ρ.rd cid mid')
@@ -106,8 +135,8 @@ theorem authKVRuns_of_server [ExtSemantics clockExt] [ClockSemOk] [HasExt clockE
       refine .trans ?_ (client.etcdDeleteSpecMWl_none true T E ρ cid mid' md o Φ Ψ)
       exact client.etcdDeleteSpecM_true T E ρ cid mid' md o Φ Ψ) $$ Hd
   isplitl [HdOn]
-  · iapply (grpcRunOkMd_update_with (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) _ _ _
-      (memberWV T (memberView Γ γa) mid') (client.etcdDeleteSpecOn T E ρ cid mid') (etcdDeleteSpecVOn Γ)
+  · iapply (grpcRunOkMd_reply (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) _ _ _
+      (memberWV T (memberView Γ γa) mid') (client.etcdDeleteSpecOn T E ρ cid mid') (etcdDeleteSpecVOn Γ) false
       (etcdDeleteSpecVOn_M hrb T E ρ cid mid' (memberView Γ γa) hM hk hh hr))
     iframe Hw HdOn
   ihave HtOn := grpcRunOkMd_mono _ _ _ _ (client.etcdTxnSpecOn T E ρ ρ.rd cid mid')
