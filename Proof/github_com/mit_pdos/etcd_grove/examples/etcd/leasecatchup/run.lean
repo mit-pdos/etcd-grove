@@ -13,7 +13,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.lis
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.StartCluster
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.PeerStep
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NewClients
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.catchupMissing
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.catchupMissing
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClockMirror
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 
@@ -37,6 +37,34 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.Assumptions]
+
+/-- Extract the listing registration used by the revocable catch-up client. -/
+theorem bridge_listing (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E : apply.AEnv GF)
+    (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft) :
+    cluster3.memberAt γn s id ρ E cid mid R b c γ .revocable ⊢
+      isGrpcRpc b go!"/etcdserverpb.Lease/LeaseLeases" (etcdLeaseLeasesSpecLive (mvcc.api.mvccLeases E.γ)) := by
+  iintro #Hm
+  iunfold cluster3.memberAt at Hm
+  icases Hm with ⟨#Hb, -⟩
+  iunfold cluster3.memberRegs at Hb
+  icases Hb with ⟨#Hs, -⟩
+  isimp only [cluster3.servedRegs, etcdstart.etcdLeaseGrantPastAt] at Hs
+  icases Hs with ⟨-, -, -, #HL⟩
+  iframe #
+
+/-- The local grant handler also accepts the client's prefix. -/
+theorem bridge_grant (γn : NetNames GF) (s : Loc) (id : w64) (ρ : ReqNames) (E : apply.AEnv GF)
+    (cid mid : w64) (R : v3rpc.WSrv GF) (b c : GoString) (γ : SrvRaft) :
+    cluster3.memberAt γn s id ρ E cid mid R b c γ .revocable ⊢
+      isGrpcRpc b go!"/etcdserverpb.Lease/LeaseGrant" (catchupGrant E ρ) := by
+  iintro #Hm
+  iunfold cluster3.memberAt at Hm
+  icases Hm with ⟨#Hb, -⟩
+  iunfold cluster3.memberRegs at Hb
+  icases Hb with ⟨#Hs, -⟩
+  isimp only [cluster3.servedRegs, etcdstart.etcdLeaseGrantPastAt] at Hs
+  icases Hs with ⟨-, #HG, -⟩
+  iExactEq HG; rfl
 
 /-- A loop counter below its bound `b` (`b < 2 ^ 62`) stays in `[0, b]` once incremented. -/
 theorem incr_le (j : w64) (b : Nat) (h0 : 0 ≤ sint.Z j) (h1 : sint.Z j < (b : Int))

@@ -10,6 +10,7 @@ says). `Results.lean` restates it.
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.Main
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.catchupMissing
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.run
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.config
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.leasecatchup.grant
