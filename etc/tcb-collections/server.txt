@@ -24,7 +24,7 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.wp_proof 10460439955100778262
+axiom EtcdServer.leaseTimeToLive.wp_proof 12557196601859467638
 axiom EtcdServer.monitorClusterVersions.wp_proof 13894161583118690427
 axiom EtcdServer.monitorStorageVersion.wp_proof 1163332640314824301
 axiom EtcdServer.rangeStream.wp_proof 17668851524597421802
@@ -115,6 +115,8 @@ axiom txn.WarnOfFailedRequest.wp_proof 2984267085077798252
 axiom types.NewURLs.wp_proof 12086854144772096467
 axiom v3rpc.wp_WithTimeout_weak 15043480583654001299
 axiom zap.Stack.wp_proof 17341584060487746617
+opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
 opaque auth.roleEncode

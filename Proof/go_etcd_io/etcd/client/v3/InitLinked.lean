@@ -186,7 +186,9 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   -- translated initializer of maxBackoff))
   wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩
   wp_apply EtcdGrove.time.Unix.wp_proof as %zt -
-  wp_apply (initFuncsOk init.«0» (by mem_tac))
+  -- the trusted init.«0»: its `Assumptions` field unfolds it to its opaque body, of axiom `init_0_implOk`
+  wp_func_call
+  wp_apply init_0_implOk
   -- translated initializer of defaultMaxCallRecvMsgSize))
   -- translated initializer of defaultMaxCallSendMsgSize))
   -- translated initializer of defaultWaitForReady))

@@ -149,6 +149,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewKV_unfold : FuncUnfold NewKV [] NewKV.impl
   NewLease_unfold : FuncUnfold NewLease [] NewLease.impl
   NewLeaseFromLeaseClient_unfold : FuncUnfold NewLeaseFromLeaseClient [] NewLeaseFromLeaseClient.impl
+  «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   NewMaintenance_unfold : FuncUnfold NewMaintenance [] NewMaintenance.impl
   NewOp_unfold : FuncUnfold NewOp [] NewOp.impl
   OpGet_unfold : FuncUnfold OpGet [] OpGet.impl
@@ -366,6 +367,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.NewKV_unfold
   Assumptions.NewLease_unfold
   Assumptions.NewLeaseFromLeaseClient_unfold
+  Assumptions.«init.0_unfold»
   Assumptions.NewMaintenance_unfold
   Assumptions.NewOp_unfold
   Assumptions.OpGet_unfold

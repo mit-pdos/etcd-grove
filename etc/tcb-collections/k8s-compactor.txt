@@ -20,6 +20,9 @@ axiom pbPutResponseT_reg 15615434814767575098
 axiom pbRangeRequestT_reg 15182432202141484587
 axiom pbRangeResponseT_reg 17903387546231624408
 axiom proto.EqualStatus.wp_proof 7395344603139587556
+opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
+opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.k8s_io.apimachinery.pkg.apis.meta.v1.init.«0».impl
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

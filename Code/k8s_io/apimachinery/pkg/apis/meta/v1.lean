@@ -6,6 +6,7 @@ public import Code.k8s_io.apimachinery.pkg.types
 public import Code.k8s_io.apimachinery.pkg.runtime
 public import Perennial.Code.time
 public import Perennial.Golang.Defn
+public import TrustedCode.k8s_io.apimachinery.pkg.apis.«meta».v1
 
 @[expose] public section
 
@@ -5235,6 +5236,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Condition_instance : Condition.TypeAssumptions
   WatchEvent_instance : WatchEvent.TypeAssumptions
   InternalEvent_instance : InternalEvent.TypeAssumptions
+  «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   Now_unfold : FuncUnfold Now [] Now.impl
   «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
   import_schema_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.Assumptions
@@ -5312,6 +5314,7 @@ attribute [instance] Assumptions.Duration_instance
   Assumptions.Condition_instance
   Assumptions.WatchEvent_instance
   Assumptions.InternalEvent_instance
+  Assumptions.«init.0_unfold»
   Assumptions.Now_unfold
   Assumptions.«init.1_unfold»
   Assumptions.import_schema_Assumption
