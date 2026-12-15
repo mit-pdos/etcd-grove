@@ -19,7 +19,7 @@ axiom until 2026-12-03 and since a theorem over the protobuf model, #37 S3d). Ea
 here only, as its spec is a hypothesis of the proof that uses it.
 
 Each member receives the shared revocation updates required by authenticated expiry.
-Only monotone lease mode needs a no-expiry premise. The URLs in the well-formed deployment at the
+The deployment excludes monotone leases. The URLs in the well-formed deployment at the
 Go URL values follow from the well-formed deployment and pinned boot facts (`BootGoD.of_wf`).
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ExpiryLinked
@@ -78,7 +78,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     (d : Deployment) (Hd : d.WellFormed)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
     (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
-    (lm : lease.Mode) (Hlm : lm = .mono → lease.leasesNoExpiry)
+    (lm : lease.Mode) (Hlm : lm ≠ .mono)
     (i : Nat) (m : Member) (hm : d.members[i]? = some m) (σ : state) (Hσ : ServerStart m σ)
     (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] :
@@ -100,7 +100,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
   have Hrun : lease.runCfg (GF := etcdDistGF) lm lm := by
     cases lm with
     | none => exact lease.runCfg_none
-    | mono => exact lease.runCfg_mono (Hlm rfl)
+    | mono => exact absurd rfl Hlm
     | revocable =>
       exact lease.runCfg_revocable (srvRevokeLevels_of_srvLevels HLv)
         (srvRevokeOpen_intro EtcdServer.wp_revokeExpiredLeases)
@@ -157,6 +157,39 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     itrivial
   ipureintro
   rfl
+
+/-- A member that grants no leases cannot run the expiry worker. -/
+theorem member_boot_none [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
+    (d : Deployment) (Hd : d.WellFormed)
+    (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
+    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
+    (i : Nat) (m : Member) (hm : d.members[i]? = some m) (σ : state) (Hσ : ServerStart m σ)
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"") (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] :
+    Net.DistBootWpSLT etcdThreads 0 etcdSteps (serverProg d i) σ
+      (iprop(∃ c : ClusterNames, memberShareD (GF := etcdDistGF) c .none d (distPs d) (distCtxs d) boot i)) := by
+  intro hG hGG hL hlo hrb hT
+  refine .trans ?_ (member_boot_dist d Hd boot Hbf Henv Hfips Hmux .none (by decide)
+    i m hm σ Hσ HEnv Hbl hG hGG hL hlo hrb hT)
+  iintro ⟨%c, Hshare⟩
+  iunfold memberShareD at Hshare
+  icases Hshare with ⟨%cret, %hs, Hrest⟩
+  iexists c
+  isplitr
+  · iunfold authExpiryCap
+    iintro !> - %hr
+    have h := hs.1
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hlm, -⟩ := h
+    rw [hlm] at hr
+    cases hr
+  iunfold memberShareD
+  iexists cret
+  iframe Hrest
+  ipureintro
+  exact hs
 
 end server
 end etcd_dist

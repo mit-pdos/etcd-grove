@@ -74,7 +74,7 @@ variable [π : NetProtoGS]
 
 set_option maxHeartbeats 3200000 in
 theorem restart_linkedPreH (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
-    (hlm : lmOf d = lm) (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
+    (hlm : lmOf d = lm)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (hso : storage.snapOpensOk) :
     imgRestartPreH.law (member c d bl i (pinInputs a)) (seams G π bl c d i) c d i
@@ -89,7 +89,7 @@ theorem restart_linkedPreH (a : Inputs) {lm : lease.Mode} (Hd : d.WellFormed) (h
     cases L; simp only [atCtx] at hL ⊢; subst hL; rfl
   iintro ⟨#Hpkg, #Hcf, Hcode⟩
   have hm : c.γk.lm = lm := hs.1.2.2.2.2.2.2.2.2.1
-  have hrun := lease.bootCfg_run (leaseBootCfg_at (GF := etcdDistGF) Hd hexp hlm rfl rfl ht)
+  have hrun := lease.bootCfg_run (leaseBootCfg_at (GF := etcdDistGF) Hd hlm rfl rfl ht)
   imod (restart_identity c d bl i (pinInputs a) L x E hs hI hpok (fun h => hprefix (hm.trans h)) hrun) $$ [$Hcf $Hcode] with
     ⟨%γw, %γd, %γf, %r, %ρ, %hk, #Hrf, Hreg, HW, HD, HR, #Hrcpt⟩
   imodintro

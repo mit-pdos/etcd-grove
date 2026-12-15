@@ -105,7 +105,6 @@ theorem newServer_law_imageGuarded (a : Inputs)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
     {lm : lease.Mode} (hlm : lmOf d = lm)
-    (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
     (hFresh : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
@@ -114,7 +113,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
   have hImgSelRt : imgRestartPreH.law (memberGuarded c d bl i π a) KS c d i
       (fun γA ρw L γw γd γf => memberRestartSeam c d bl i π a L γw γd γf γA ρw)
       (memberRestartInst c d bl i) lm :=
-    restart_linkedPreH c d bl i a Hd hSO hlm hexp hprefix hb Henv.disk.2
+    restart_linkedPreH c d bl i a Hd hSO hlm hprefix hb Henv.disk.2
   have hCfg : cfgOk.law (memberGuarded c d bl i π a) d i :=
     facadeL_cfgOk c d bl i (image c d bl) ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩ (W64 0)
       (extra c d bl i (pinInputs a))
@@ -241,7 +240,7 @@ theorem newServer_law_imageGuarded (a : Inputs)
   have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
   have hvsγ : ({ c.γ with reg := r } : SrvRaft).vs = distPs d := hvs
   have hbootLease : lease.bootCfg (GF := etcdDistGF) ρ.rd.kv.lm lm ρ.rd.kv.au := by
-    exact leaseBootCfg_at (GF := etcdDistGF) Hd hexp hlm hlmρ hau' h3
+    exact leaseBootCfg_at (GF := etcdDistGF) Hd hlm hlmρ hau' h3
   ihave #Hsls' : [∗map] n ↦ sl ∈ M, sl ↦*□ iuOf (gmsD d) n $$ []
   · rw [← iuP_peerOf]; iexact Hsls
   ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []

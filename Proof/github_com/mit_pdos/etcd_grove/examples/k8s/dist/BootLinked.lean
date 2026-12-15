@@ -221,8 +221,7 @@ theorem k8sBootNC_holds : K8sBootNC := by
         ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
       show Net.DistBootWpSLT _ _ _ _ _ (if i < m then MS i else _)
       rw [ite_eq_left hi]
-      exact etcd_dist.server.member_boot_dist d.cluster Hd.1 boot Hbf Henv Hfips Hmux lease.Mode.none (nomatch ·)
-        (fun h => by rw [hauth] at h; cases h) i d.cluster.members[i] (List.getElem?_eq_getElem hi') σs[i] Hst
+      exact etcd_dist.server.member_boot_none d.cluster Hd.1 boot Hbf Henv Hfips Hmux i d.cluster.members[i] (List.getElem?_eq_getElem hi') σs[i] Hst
         (HEnv σs[i] (List.getElem_mem hiσ)) hbl
     · rcases Nat.lt_or_ge i (m + orchCount) with hi2 | hi2
       · obtain ⟨j, rfl⟩ : ∃ j, i = m + j := ⟨i - m, by omega⟩

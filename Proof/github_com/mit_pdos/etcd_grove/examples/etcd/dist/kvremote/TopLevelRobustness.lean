@@ -122,8 +122,7 @@ theorem kvMemberBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
   have hl : i < d.members.length := Hσs.1 ▸ hiσ
   have Hst := Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
     ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
-  exact server.member_boot_dist d Hd boot Hbf Henv Hfips Hmux .none (fun h => nomatch h)
-    (fun _ h => nomatch h) i d.members[i]
+  exact server.member_boot_none d Hd boot Hbf Henv Hfips Hmux i d.members[i]
     (List.getElem?_eq_getElem hl) σs[i] Hst (HEnv σs[i] (List.getElem_mem hiσ)) Hbl
 
 

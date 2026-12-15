@@ -10,9 +10,8 @@ The full start (`dist/Start.lean`) allocates a deployment's cluster and its work
 - P: `compact` 3, `putget` 4, `durable` 10 (at least one) and maybe `leaseRead`;
 and with auth on they are `[auth]` (5) or `[authLease]` (6) (`auth_class`; decisions Q1/Q2 of §27.7, which
 `Compatible`/`WellFormed` carry). Here, over Go's deployment value:
-- `lmOf d` (D4): the cluster's lease mode, `.revocable` with a `leaseExpiry` workload, `.revocable` with a
-  `leaseCatchup` one, `.none` otherwise; its side conditions as `clusterAllocN` (`lmOf_revocable_apart`) and
-  `member_boot_dist` (`lmOf_mono_noExpiry`, `lmOf_auth_revocable`) take them;
+- `lmOf d` chooses revocable leases for all three workloads that grant leases.
+  The remaining workloads grant none. See `lmOf_revocable_apart` and `lmOf_ne_mono`.
 - `cretOf d` (D4): the cluster's retention, `1` with a `compact` workload, otherwise by the compactor (off `0`,
   revision `r` `r`, periodic `0`): `cretOf_bootCfg` (the compactor's slot `v3compactor.bootCfg`), `cretOf_auth`
   (with auth on `0`, `clusterAllocN`'s `Hon`), `cretOf_compact`;
@@ -433,11 +432,11 @@ theorem lmOf_revocable_apart {d : Deployment} (Hd : d.WellFormed) :
 /-- All distributed workloads that grant leases now use the expiry worker. -/
 theorem lmOf_ne_mono (d : Deployment) : lmOf d ≠ .mono := by
   unfold lmOf
-  split <;> first | decide | split <;> first | decide | split <;> decide
-
-theorem lmOf_mono_noExpiry {d : Deployment}
-    (_H : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry) :
-    lmOf d = .mono → lease.leasesNoExpiry := fun h => absurd h (lmOf_ne_mono d)
+  split
+  · decide
+  split
+  · decide
+  split <;> decide
 
 /-- With a `leaseExpiry` workload the lease mode is revocable. -/
 theorem lmOf_expiry {d : Deployment} (h : ∃ w ∈ d.workloads, w.kind = W64 9) : lmOf d = .revocable := by
@@ -465,31 +464,6 @@ theorem lmOf_authLease {d : Deployment} (h6 : d.workloads.map (·.kind) = [W64 6
   unfold lmOf
   rw [h9, h6']
   rfl
-
-/-- **With auth on and the lease mode revocable, no lease expires** (`member_boot_dist`'s `Hauth`): the class is
-`[authLease]` (`[auth]`'s mode is `.none`), whose workload needs that no lease expires, which `EtcdEnv`'s
-`noExpiry` gives. -/
-theorem lmOf_auth_revocable {d : Deployment} (Hd : d.WellFormed)
-    (H : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry) :
-    d.cfg.auth = true → lmOf d = .revocable → lease.leasesNoExpiry := by
-  intro ha hlm
-  rcases auth_class Hd ha with h | h
-  · exfalso
-    have hno : ∀ k : w64, k ≠ W64 5 → d.hasKind k = false := by
-      intro k hk
-      apply d.hasKind_false
-      intro w hw e
-      have hm : k ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, e⟩
-      rw [h] at hm
-      simp at hm
-      exact hk hm
-    unfold lmOf at hlm
-    rw [hno _ (by decide), hno _ (by decide), hno _ (by decide)] at hlm
-    simp only [Bool.false_eq_true, ↓reduceIte] at hlm
-    cases hlm
-  · apply H
-    obtain ⟨w, hw, e⟩ := List.mem_map.1 (show W64 6 ∈ d.workloads.map (·.kind) by rw [h]; simp)
-    exact ⟨w, hw, by simp [Workload.needsNoExpiry, e]⟩
 
 section compactor
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]

@@ -26,11 +26,9 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [go.Semantics]
 variable [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- Only monotone leases require the workload assumption. Revocable leases
-use the server's expiry worker in both auth modes. -/
+/-- Distributed leases use the expiry worker in both auth modes. -/
 theorem leaseBootCfg_of_revoke {d : Deployment} {lm km : lease.Mode} {au : Bool}
     (hd : d.WellFormed)
-    (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
     (hlm : lmOf d = lm) (hkm : km = lm) (ha : au = d.cfg.auth)
     (hl : srvRevokeLevels (GF := GF)) (ho : srvRevokeOpen (GF := GF)) :
     lease.bootCfg (GF := GF) km lm au := by
@@ -38,7 +36,7 @@ theorem leaseBootCfg_of_revoke {d : Deployment} {lm km : lease.Mode} {au : Bool}
   apply lease.bootCfg_of_run
   · cases lm with
     | none => exact lease.runCfg_none
-    | mono => exact lease.runCfg_mono (lmOf_mono_noExpiry hexp hlm)
+    | mono => exact absurd hlm (lmOf_ne_mono d)
     | revocable => exact lease.runCfg_revocable hl ho
 
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
@@ -48,7 +46,6 @@ variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
 revocation premises in every generation. -/
 theorem leaseBootCfg_at {d : Deployment} {lm km : lease.Mode} {au : Bool}
     (hd : d.WellFormed)
-    (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
     (hlm : lmOf d = lm) (hkm : km = lm) (ha : au = d.cfg.auth)
     (ht : threadBound GF = etcdThreads) :
     lease.bootCfg (GF := GF) km lm au := by
@@ -57,7 +54,7 @@ theorem leaseBootCfg_at {d : Deployment} {lm km : lease.Mode} {au : Bool}
     rw [ht]
     unfold etcdThreads srvLevelK srvRevokeK
     omega
-  exact leaseBootCfg_of_revoke hd hexp hlm hkm ha (srvRevokeLevels_of_srvLevels hlev)
+  exact leaseBootCfg_of_revoke hd hlm hkm ha (srvRevokeLevels_of_srvLevels hlev)
     (srvRevokeOpen_intro EtcdServer.wp_revokeExpiredLeases)
 
 end

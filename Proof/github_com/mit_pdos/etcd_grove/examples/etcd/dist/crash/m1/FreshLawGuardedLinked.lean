@@ -62,7 +62,6 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
     {lm : lease.Mode} (hlm : lmOf d = lm)
-    (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
     (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
     (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) :
     newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth := by
@@ -244,7 +243,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   have hbootlog : BootLog (distPs d) (distCtxs d) bl := Hbf.boot
   have hlmρ : ρ.rd.kv.lm = lm := hklg'.trans hklg
   have hbootLease : lease.bootCfg (GF := etcdDistGF) ρ.rd.kv.lm lm ρ.rd.kv.au := by
-    exact leaseBootCfg_at (GF := etcdDistGF) Hd hexp hlm hlmρ (hau'.trans hcau) h3
+    exact leaseBootCfg_at (GF := etcdDistGF) Hd hlm hlmρ (hau'.trans hcau) h3
   ihave #Hsls' : [∗map] n ↦ sl ∈ M, sl ↦*□ iuOf (gmsD d) n $$ []
   · rw [← iuP_peerOf]; iexact Hsls
   ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
@@ -528,18 +527,15 @@ theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
   have he : EtcdEnv d := by
     obtain ⟨_, _, h, _⟩ := Hp
     exact h
-  have hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry := by
-    obtain ⟨_, _, _, h, _⟩ := Hp
-    exact h
   refine etcdBootCMode_R_retention d Hd Hcls.2 σs σc σn Hp Hfips Hmux hb
     (fun π boot c i => ImgR.IB (Stage1.realRGuarded (G := G) d π boot c i))
     ?_ ?_
   · intro π bl c i hcret hprefix hs
     let a := Stage1.inputs Stage1.seamsX π bl c d i
     apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
-    exact X04.hypsGuarded c d bl i a Hd hcret hb he Hcls.2 hexp hprefix hs
+    exact X04.hypsGuarded c d bl i a Hd hcret hb he Hcls.2 hprefix hs
       (X04.newServerFresh_law_guarded c d bl i a (fun _ _ _ _ => rfl)
-        (fun _ _ _ _ => rfl) Hd hcret hb he Hcls.2 hexp hprefix hs Hfips)
+        (fun _ _ _ _ => rfl) Hd hcret hb he Hcls.2 hprefix hs Hfips)
   · intro π L
     rw [Hcls.1]
     exact hServe L
