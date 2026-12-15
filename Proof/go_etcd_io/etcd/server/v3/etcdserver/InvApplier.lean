@@ -1117,6 +1117,42 @@ def srvLessorEpochAt (row : LeaseSpenderRow GF) (s : Loc) (γk : KVNames) (γl :
 def srvLessorEpoch (s : Loc) (γk : KVNames) (γl : GName) (c : w64) : IProp GF :=
   srvLessorEpochAt spRow s γk γl c
 
+def promoteReceipt (γk : KVNames) (γl : GName) (c : Nat) : IProp GF :=
+  iprop(c ↪[γk.lt.eo]□ (some γl : Option GName) ∗
+    ∃ (k : w64) (τp : Rat), ⌜uint.nat k = c⌝ ∗ promoRecK γk k τp γl ∗ realTimeLbK γk τp ∗
+      leasetiming.clockTieX γk)
+
+def promoteInput (recorded : Bool) (γk : KVNames) (mid : w64) (γa γl : GName) (f c : Nat) : IProp GF :=
+  if recorded then promoteReceipt γk γl c else iprop(spRow γk mid γa f ∗ ⌜f < c⌝)
+
+def promoteOutput (recorded : Bool) (γk : KVNames) (mid : w64) (γa : GName) (c : Nat) : IProp GF :=
+  if recorded then iprop(True) else spRow γk mid γa c
+
+def primaryForce (recorded : Bool) (row : LeaseSpenderRow GF) (k : KVNames) (mid c : w64)
+    (γl : GName) (d : mvcc.KBReal) (Post : IProp GF) : IProp GF :=
+  iprop(Post -∗ ∃ (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF)
+    (Hk : backend.Data → IProp GF) (X : IProp GF) (Y : backend.Data → IProp GF),
+      backend.isBackendS d.γB d.P W Pk Pkh Sv d.be Pr Hk ∗ X ∗
+      backend.commitReqD d.γB d.P Pk Pkh Sv d.be X Y Pr Hk ∗
+      ∀ D, Y D -∗ backend.bSynced d.γB D -∗ ∀ (a : GName) (f : Nat),
+        (⌜k.lm = .revocable⌝ -∗ row k mid a f ∗ ⌜f < uint.nat c⌝) -∗ |NC={⊤}=>
+          Post ∗ (⌜k.lm = .revocable⌝ -∗ promoteInput recorded k mid a γl f (uint.nat c)) ∗
+          (⌜k.lm = .revocable⌝ -∗ promoteOutput recorded k mid a (uint.nat c) -∗ row k mid a (uint.nat c)))
+
+/-- During one generation the member's row stays with the lessor across
+backend swaps. The ordinary, non-crash handler spends directly at promotion. -/
+def srvRowOf (r : Option (w64 → GName → Nat → IProp GF)) : LeaseSpenderRow GF :=
+  match r with
+  | none => spRow
+  | some row => fun _ => row
+
+def srvLPForce (s : Loc) (k : KVNames) (γl : GName) (r : Option (w64 → GName → Nat → IProp GF)) :
+    w64 → w64 → mvcc.KBReal → IProp GF → IProp GF :=
+  match r with
+  | none => fun _ _ _ _ => iprop(True)
+  | some row => fun mid c B Post =>
+      iprop(srvMemberIDAddr s ↦□ mid -∗ primaryForce true (fun _ => row) k mid c γl B Post)
+
 /-- (the claim tie's ghost) **The environment's lease-primary resource is the server's** (`srvEnvOk`'s); (lease stage
 B, ruling 1, ledger 2026-12-08) and its lessor-epoch resource (`E.LE`, in `apply.claimHalf`) the server's
 `srvLessorEpoch` at the store's lessor name; (S5c of the promise ghost, ledger 2026-12-10 pg19) and its claim evidence
@@ -1125,9 +1161,10 @@ TTL (`E.mt`, `isApplyLessor`'s) the cluster's `γk.lt.mt`; (#90 S8c, 5e texts 3/
 (`E.GrantEv`, `E.GrantTtlEv`, `apply.grantEv`'s) the server's `srvGrantEv`, `srvGrantTtlEv`. A tuple, so that a literal
 environment proves it by `rfl`. -/
 def srvLpFix (s : Loc) (γk : KVNames) (E : apply.AEnv GF) : Prop :=
-  (E.LR, E.LE, E.LPEv, E.GrantEv, E.GrantTtlEv, E.mt) =
-    (srvLR s γk E.γcl E.γbe E.γlv E.lg, srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ), srvLPEv γk E.lg,
-      srvGrantEv γk, srvGrantTtlEv γk, γk.lt.mt)
+  (E.LR, E.LE, E.LPEv, E.GrantEv, E.GrantTtlEv, E.mt, E.lpForce) =
+    (srvLR s γk E.γcl E.γbe E.γlv E.lg, srvLessorEpochAt (srvRowOf E.lpRow) s γk (mvcc.api.mvccLeases E.γ), srvLPEv γk E.lg,
+      srvGrantEv γk, srvGrantTtlEv γk, γk.lt.mt,
+      srvLPForce s γk (mvcc.api.mvccLeases E.γ) E.lpRow)
 
 /-- `srvLessorEpoch` from the lessor field, the lessor's invariant and its epoch half, at a claim `c` at least the
 epoch; (S5c, ledger 2026-12-10 pg19) in a revocable deployment with the epoch ended (`NewLessor`'s at `0`) and the
@@ -1314,7 +1351,7 @@ theorem srvLpFix.lr {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix 
   (Prod.mk.inj h).1
 
 theorem srvLpFix.le {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
-    E.LE = srvLessorEpoch s γk (mvcc.api.mvccLeases E.γ) :=
+    E.LE = srvLessorEpochAt (srvRowOf E.lpRow) s γk (mvcc.api.mvccLeases E.γ) :=
   (Prod.mk.inj (Prod.mk.inj h).2).1
 
 /-- (S5c of the promise ghost, ledger 2026-12-10 pg19) A server environment's claim evidence is the server's. -/
@@ -1335,7 +1372,11 @@ theorem srvLpFix.gtev {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFi
 /-- (#90 pg57 (3)) A server environment's lessor minimum TTL is the cluster's. -/
 theorem srvLpFix.mt {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
     E.mt = γk.lt.mt :=
-  (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).2).2).2
+  (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).2).2).2).1
+
+theorem srvLpFix.force {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) :
+    E.lpForce = srvLPForce s γk (mvcc.api.mvccLeases E.γ) E.lpRow :=
+  (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj (Prod.mk.inj h).2).2).2).2).2).2
 
 /-- (Ruling 1 (b)) **A server environment's `E.LE` lends its half** (`apply.leLend`, `backendOptsOk`'s); (#90 S8c,
 ledger pg70 reading 2) from the lessor's TTL pin. -/
@@ -1344,13 +1385,13 @@ theorem srvLpFix.leLend {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLp
       (⌜γk.lm = .revocable⌝ -∗ leasetiming.clockTieX γk) ⊢ apply.leLend (GF := GF) E := by
   unfold apply.leLend
   rw [h.le, h.gev, h.gtev, h.mt]
-  exact srvLeLend s γk _
+  exact srvLeLendAt (srvRowOf E.lpRow) s γk _
 
 /-- (#90 S8c) A server environment's `E.LE` holds the lessor's TTL pin (`srvLessorEpoch_ttlPin`). -/
 theorem srvLpFix.ttlPin {s : Loc} {γk : KVNames} {E : apply.AEnv GF} (h : srvLpFix s γk E) (c : w64) :
     E.LE c ⊢ E.LE c ∗ lease.lessorTtlPin (GF := GF) (mvcc.api.mvccLeases E.γ) (srvWlt γk) := by
   rw [h.le]
-  exact srvLessorEpoch_ttlPin s γk _ c
+  exact srvLessorEpoch_ttlPinAt (srvRowOf E.lpRow) s γk _ c
 
 /-- The apply environment's threaded resources are the server's (D14i); (D22, 2026-10-23) its rest
 buckets' resource the backend's tracked buckets with the cluster `cl`'s in-memory members, its
@@ -1385,7 +1426,8 @@ def srvEnvOk (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (E : apply.A
     (E.win = none ∧ E.stq = (1 : Qp).half.half.half ∧ E.NxT = srvNxT γr γw ∧
       -- The per-write contract is only used without an installed writer.
       -- With a crash writer, the session lends its read to the hook.
-      ((E.PrB = (fun _ _ => iprop(True)) → γk.au = true → γ.rd = false ∧ E.adminGate) ∧
+      (((E.PrB = (fun _ _ => iprop(True)) → E.lpRow = none ∧ (γk.au = true → γ.rd = false ∧ E.adminGate)) ∧
+        (γk.lm ≠ .revocable → E.lpRow = none)) ∧
         (E.adminGate → E.PrB = (fun _ _ => iprop(True))))) ∧
     ∃ (γB : backend.BNames) (H : IProp GF), srvRestShape E γB cl H ∧ E.RW = iprop(False) ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
@@ -1399,7 +1441,7 @@ theorem srvEnvOk_nxT {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E :
 theorem srvEnvOk_legacy {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}
     {γw : GName} (h : srvEnvOk s γk γ ci E cl γr γw) (hp : E.PrB = (fun _ _ => iprop(True)))
     (ha : γk.au = true) : γ.rd = false ∧ E.adminGate :=
-  h.2.2.1.2.2.2.1 hp ha
+  (h.2.2.1.2.2.2.1.1 hp).2 ha
 
 /-- (#90 pg77 (c)) The server's environment is at its KV names' minimum TTL (`srvLpFix`). -/
 theorem srvEnvOk_mt {s : Loc} {γk : KVNames} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc} {γr : SrvRaft}

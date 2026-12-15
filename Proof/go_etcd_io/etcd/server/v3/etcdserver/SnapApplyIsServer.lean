@@ -100,9 +100,9 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   have hfix : srvLpFix s ρ.kv E := by
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h⟩ := Henv; exact h
   have hgate : ((fun _ : mvcc.KBReal => PrNew) = (fun _ _ => iprop(True)) →
-      ρ.kv.au = true → γ.rd = false ∧ E.adminGate) ∧
+      E.lpRow = none ∧ (ρ.kv.au = true → γ.rd = false ∧ E.adminGate)) ∧
       (E.adminGate → (fun _ : mvcc.KBReal => PrNew) = (fun _ _ => iprop(True))) := by
-    obtain ⟨hopen, hwrite⟩ := Henv.2.2.1.2.2.2
+    obtain ⟨⟨hopen, -⟩, hwrite⟩ := Henv.2.2.1.2.2.2
     constructor
     · intro h
       apply hopen
@@ -113,7 +113,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   have hok : srvEnvOk s ρ.kv (snapγ γ π0 d'.γB) ci
       (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d'.P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp v.cluster d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured) v.cluster
       ρ.raft.raft ρ.lw :=
-    ⟨Henv.1, rfl, ⟨Henv.2.2.1.1, Henv.2.2.1.2.1, srvEnvOk_nxT (E := E) Henv, hgate⟩,
+    ⟨Henv.1, rfl, ⟨Henv.2.2.1.1, Henv.2.2.1.2.1, srvEnvOk_nxT (E := E) Henv, ⟨⟨hgate.1, Henv.2.2.1.2.2.2.1.2⟩, hgate.2⟩⟩,
       d'.γB, _, ⟨secured, rfl, fun h => hsec (congrFun h d')⟩, rfl, d', al, ast, lp, rfl, rfl, by rw [ReqNames.raft, Hrd], hmb, hfix⟩
   rw [srvAtomicsM_snapE (on := true), srvGenAt_snapE]
   isplitr

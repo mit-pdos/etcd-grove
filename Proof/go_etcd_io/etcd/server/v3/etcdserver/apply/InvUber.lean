@@ -584,7 +584,7 @@ def lpOk (E : AEnv GF) (lp : GoInterface) : IProp GF :=
           lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L ∗
           -- (S5c, pg19) the claim's evidence at the image's live set `T`, which is the lent share's in a cluster
           -- that grants leases
-          E.LPEv member (cl + W64 1) T ∗ ⌜E.lg = true → L = T⌝ }}
+          E.LPEv member (cl + W64 1) T ∗ E.lpForce member (cl + W64 1) B Post ∗ ⌜E.lg = true → L = T⌝ }}
         (App (Val #(methods li.ty go!"ApplyLeasePrimary" li.v)) (Val #member))
       {{ RET #(); Post ∗ claimHalf E (cl + W64 1) ∗ lrOwn E ∗ E.BkTie B ∗ bkRT B ∗
           lease.leaseLiveList (mvcc.api.mvccLeases E.γ) q L }}))

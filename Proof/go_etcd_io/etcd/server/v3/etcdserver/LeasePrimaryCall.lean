@@ -14,17 +14,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-def primaryForce (recorded : Bool) (row : LeaseSpenderRow GF) (k : KVNames) (mid c : w64)
-    (γl : GName) (d : mvcc.KBReal) (Post : IProp GF) : IProp GF :=
-  iprop(Post -∗ ∃ (W Pk Pkh Sv : IProp GF) (Pr : GMap GoString backend.BktData → IProp GF)
-    (Hk : backend.Data → IProp GF) (X : IProp GF) (Y : backend.Data → IProp GF),
-      backend.isBackendS d.γB d.P W Pk Pkh Sv d.be Pr Hk ∗ X ∗
-      backend.commitReqD d.γB d.P Pk Pkh Sv d.be X Y Pr Hk ∗
-      ∀ D, Y D -∗ backend.bSynced d.γB D -∗ ∀ (a : GName) (f : Nat),
-        (⌜k.lm = .revocable⌝ -∗ row k mid a f ∗ ⌜f < uint.nat c⌝) -∗ |NC={⊤}=>
-          Post ∗ (⌜k.lm = .revocable⌝ -∗ promoteInput recorded k mid a γl f (uint.nat c)) ∗
-          (⌜k.lm = .revocable⌝ -∗ promoteOutput recorded k mid a (uint.nat c) -∗ row k mid a (uint.nat c)))
-
 /-- An entry can promote this server only if its member id agrees.
 A foreign claim can arrive before this member's first WAL save. -/
 def primaryEvidence (s : Loc) (recorded : Bool) (row : LeaseSpenderRow GF) (k : KVNames)

@@ -2845,7 +2845,7 @@ theorem NewServer.wp_proofFreshCore
     iframe Hhks
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl,
-      ⟨fun _ h => by simp [Hau] at h, fun h => by simp [Hau] at h⟩⟩, d.γB, _, ⟨false, rfl, fun _ => rfl⟩, rfl,
+      ⟨⟨fun _ => ⟨rfl, fun h => by simp [Hau] at h⟩, fun _ => rfl⟩, fun h => by simp [Hau] at h⟩⟩, d.γB, _, ⟨false, rfl, fun _ => rfl⟩, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   · -- `#Hreqb`

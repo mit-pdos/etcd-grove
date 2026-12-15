@@ -1115,9 +1115,10 @@ theorem apply.uberApplier.dispatch.wp_proof
     -- (S5c) the claim's evidence, for the request's member
     iunfold apply.lpEv at Hle
     rw [if_pos (show dispatchKind rq = .leasePrimary ∧ true = true from ⟨hk, rfl⟩)]
-    ihave Hle := Hle $$ %x %hs
-    wp_apply HALP $$ [Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL Hle] as ⟨HP, Hcl, Hlr, Htie, Hrt, HLL⟩
-    · iframe Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL Hle; ipureintro; exact ⟨Hnw rfl, HLT⟩
+    ihave ⟨Hle, Hforce⟩ := Hle $$ %x %hs
+    ihave ⟨Htie, Hforce⟩ := Hforce $$ %B Htie
+    wp_apply HALP $$ [Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL Hle Hforce] as ⟨HP, Hcl, Hlr, Htie, Hrt, HLL⟩
+    · iframe Hcl Hlr Htie Hhk Hwt Hwt2 Hrt Hcs HLL Hle Hforce; ipureintro; exact ⟨Hnw rfl, HLT⟩
     ihave HLl := HLb $$ HLL
     ihave ⟨Htie, Hrt⟩ := apply.bkRTOf_intro E B $$ [$Htie $Hrt]
     ihave Hkv : apply.kvOwn E log $$ [Hst Hmb Htok Htie HLl HRD]
