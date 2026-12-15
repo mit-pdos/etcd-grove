@@ -34,6 +34,9 @@ def rootCtx (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
   iprop(context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗
     context.startTimeOk ctx ∗ ctxToken (.ok ctx) tok)
 
+instance (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (tok : Option GoString) :
+    Persistent (rootCtx ctx cd tok) := by unfold rootCtx; infer_instance
+
 theorem rootCtx_bg (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.context ∗ context.isContext ctx cd ∗
       context.ctxValueFrom context.backgroundCtxVal ctx ⊢ rootCtx ctx cd none := by
