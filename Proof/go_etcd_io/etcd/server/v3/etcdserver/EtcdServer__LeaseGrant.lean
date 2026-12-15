@@ -319,7 +319,8 @@ theorem EtcdServer.LeaseGrant.wp_proofAt (G : w64 × w64 → w64 → IProp GF)
         $$ [Hlt Hrd Hc Header Hgo Hdo Hau] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
       isplitl [Hgo Hdo Hau]
-      · iunfold reqPropOkM
+      · iapply reqPropOkMC_intro
+        iunfold reqPropOkM
         try dsimp only
         isplitr
         · iapply primaryStamp_other _ _ (by rw [Hgk.1]; decide)

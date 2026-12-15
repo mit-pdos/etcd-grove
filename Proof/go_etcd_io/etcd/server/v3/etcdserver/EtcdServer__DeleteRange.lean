@@ -176,7 +176,8 @@ theorem EtcdServer.DeleteRange.wp_proof
         $$ [Hrd Hard Hcred Header Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hnp]
-      · iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrDeleteRange op) _
+      · iapply reqPropOkMC_intro
+        iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrDeleteRange op) _
           (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty]))
           (by simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty])
         iapply deletePermit_reqPropOk ρ.kv op Q γc wl

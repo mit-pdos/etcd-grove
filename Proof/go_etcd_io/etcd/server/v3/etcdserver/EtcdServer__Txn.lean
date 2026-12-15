@@ -773,7 +773,8 @@ theorem EtcdServer.Txn.wp_proof
           $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
         isplitl [Hnp]
-        · iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrTxn tw) _
+        · iapply reqPropOkMC_intro
+          iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrTxn tw) _
             (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty]))
             (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty])
           iapply txnPermit_reqPropOk ρ.kv tw Q γc wl Htz

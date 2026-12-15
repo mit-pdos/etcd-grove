@@ -211,7 +211,8 @@ theorem EtcdServer.Put.wp_proof
         $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
     · iframe # Hrd Hard Hcred
       isplitl [Hperm]
-      · iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrPut op) _
+      · iapply reqPropOkMC_intro
+        iapply reqPropOkM_of_false ρ.raft ρ.kv _ (irrPut op) _
           (attrIdOk_of_kind _ _ (by simp [apply.dispatchKind, irrPut, apply.irrEmpty]))
           (by simp [apply.dispatchKind, irrPut, apply.irrEmpty])
         iapply putPermit_reqPropOk ρ.kv op Q γc wl

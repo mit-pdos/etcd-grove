@@ -201,7 +201,8 @@ theorem EtcdServer.LeaseRevoke.wp_proof
         $$ [Hlt Hrd Hc Header Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
     · iframe # Hlt Hrd Hc
       isplitl [Hperm]
-      · iunfold reqPropOkM
+      · iapply reqPropOkMC_intro
+        iunfold reqPropOkM
         try dsimp only
         isplitr
         · iapply primaryStamp_other _ _ (by rw [Hk]; decide)
