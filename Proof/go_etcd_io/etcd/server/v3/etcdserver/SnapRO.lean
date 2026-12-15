@@ -201,6 +201,76 @@ theorem lease_not_clusterBkts : ¬ membership.clusterBkts mvcc.leaseName := by
   simp [membership.clusterBkts, membership.memberBkts, mvcc.leaseName,
     go_etcd_io.etcd.server.v3.storage.schema.leaseName]
 
+/-- Both modes expose a single lease client and the same remaining
+buckets. Only the ordinary mode has an unrestricted client part. -/
+theorem srvRestPart_split (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (r : backend.Data) :
+    srvRestPart (GF := GF) secured M γB r ⊣⊢
+      iprop(backend.rbCell secured γB mvcc.leaseName r ∗
+        backend.rbPart γB (fun n => restSet M n ∧ n ≠ mvcc.leaseName) r) := by
+  cases secured
+  case true => exact ⟨.rfl, .rfl⟩
+  have hls : restSet M mvcc.leaseName := restSet_of M _ lease_not_clusterBkts (by
+    simp [auth.authBkts, mvcc.leaseName, go_etcd_io.etcd.server.v3.storage.schema.leaseName])
+  have hset : ∀ n, restSet M n ↔
+      (n = mvcc.leaseName ∨ (restSet M n ∧ n ≠ mvcc.leaseName)) := by
+    intro n
+    by_cases h : n = mvcc.leaseName
+    · subst h; exact ⟨fun _ => Or.inl rfl, fun _ => hls⟩
+    · exact ⟨fun hc => Or.inr ⟨hc, h⟩, fun hx => hx.elim (fun e => absurd e h) And.left⟩
+  simp only [srvRestPart, backend.rbCell, Bool.false_eq_true, ↓reduceIte]
+  refine (backend.rbPart_set γB _ _ r hset).trans ?_
+  exact backend.rbPart_split γB _ _ r (fun n h1 h2 => h2.2 h1)
+
+/-- The handoff at the return of NewLessor or Recover. No hook or
+timer is involved. The installed predicate stays in the batch lock. -/
+theorem srvLeaseProtect (γB : backend.BNames) (r : backend.Data) (h : (r.lookup mvcc.leaseName).isSome) :
+    backend.rbOwnIn (GF := GF) γB (fun _ => True) r ⊢ |={⊤}=>
+      backend.rbProtected γB mvcc.leaseName ∗ backend.rbCell true γB mvcc.leaseName r ∗
+      backend.rbOwnIn γB (fun n => n ≠ mvcc.leaseName) r := by
+  iintro H
+  icases (backend.rbOwnIn_split_compl γB (· = mvcc.leaseName) r).1 $$ H with ⟨Hl, Hr⟩
+  ihave Hl := backend.rbOwnIn_part γB _ r $$ Hl
+  imod backend.rbCell_alloc γB mvcc.leaseName r h $$ Hl with ⟨#Hp, Hl⟩
+  imodintro
+  iframe Hp Hl Hr
+
+theorem srvRestPart_congr (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (r r' : backend.Data)
+    (h : ∀ n, restSet M n → r.lookup n = r'.lookup n) :
+    srvRestPart (GF := GF) secured M γB r ⊣⊢ srvRestPart secured M γB r' := by
+  have hl := h mvcc.leaseName (restSet_of M _ lease_not_clusterBkts (by
+    simp [auth.authBkts, mvcc.leaseName, go_etcd_io.etcd.server.v3.storage.schema.leaseName]))
+  have hc := backend.rbCell_congr (GF := GF) secured γB _ r r' hl
+  have hn := backend.rbPart_congr (GF := GF) γB (fun n => restSet M n ∧ n ≠ mvcc.leaseName)
+    r r' (fun n h' => h n h'.1)
+  refine (srvRestPart_split secured M γB r).trans ?_
+  refine .trans ?_ (srvRestPart_split secured M γB r').symm
+  constructor
+  · iintro ⟨Hc, Hn⟩
+    isplitl [Hc]; iapply hc.1 $$ Hc
+    iapply hn.1 $$ Hn
+  iintro ⟨Hc, Hn⟩
+  isplitl [Hc]; iapply hc.2 $$ Hc
+  iapply hn.2 $$ Hn
+
+theorem srvRestPart_agree (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (r r' : backend.Data) :
+    srvRestPart (GF := GF) secured M γB r ∗ backend.rbOwn γB r' ⊢
+      srvRestPart secured M γB r ∗ backend.rbOwn γB r' ∗
+        ⌜∀ n, restSet M n → r.lookup n = r'.lookup n⌝ := by
+  iintro ⟨Hp, Ho⟩
+  icases (srvRestPart_split secured M γB r).1 $$ Hp with ⟨Hl, Hn⟩
+  icases backend.rbCell_rbOwn_agree secured γB _ r r' $$ [$Hl $Ho] with ⟨Hl, Ho, %hl⟩
+  iunfold backend.rbOwn at Ho
+  icases backend.rbPart_agree γB _ (fun _ => True) r r' $$ [$Hn $Ho] with ⟨Hn, Ho, %hn⟩
+  isplitl [Hl Hn]
+  · iapply (srvRestPart_split secured M γB r).2; iframe Hl Hn
+  isplitl [Ho]
+  · iunfold backend.rbOwn; iexact Ho
+  ipureintro
+  intro n h
+  by_cases he : n = mvcc.leaseName
+  · subst n; exact hl
+  exact hn n ⟨h, he⟩ trivial
+
 /-- **The server's rest resource lends the lessor's revocation its buckets** (the lease-revoke
 plan, 2026-10-31; `apply.isApplyLessor_of_lessorInv`'s lens): at the store's real backend `d` (its
 parameters naming the `Lease` bucket, tracked, with no hook keys: `leaseParams`, a boot fact), the
@@ -209,6 +279,40 @@ strict M1, 2026-11-06: until then mvcc's `storeRb`, the same) and the lessor's h
 any buckets agreeing with the model's off `lease`. (2026-11-02, the backend-auth-split stage: the
 part of `Lease`, split off `srvRestOwn`'s part of the non-cluster buckets; until then the whole
 client half, given back at any buckets.) -/
+theorem srvRestOwnAtH_lens_revoke (secured : Bool) [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] {U : w64 → Option (List GoString)}
+    (d : mvcc.KBReal) (hlp : mvcc.leaseParams d.P) (M : auth.AuthMode) (al ast lp cl : Loc) :
+    ⊢ □ (∀ rs : apply.RestM, srvRestOwnAtH secured (GF := GF) M d.γB cl (srvObjsOn al ast lp cl d.be U) rs -∗
+      backend.rbCell secured d.γB mvcc.leaseName rs.bk ∗ ⌜mvcc.leaseParams d.P⌝ ∗
+        lease.lessorBeOn lp d.be ∗
+        (∀ bk, ⌜∀ n, n ≠ mvcc.leaseName → bk.lookup n = rs.bk.lookup n⌝ -∗
+          ⌜(rs.bk.lookup mvcc.leaseName).isSome → (bk.lookup mvcc.leaseName).isSome⌝ -∗
+          backend.rbCell secured d.γB mvcc.leaseName bk ∗ lease.lessorBeOn lp d.be -∗
+          srvRestOwnAtH secured M d.γB cl (srvObjsOn al ast lp cl d.be U) { rs with bk := bk })) := by
+  have hlc := lease_not_clusterBkts
+  iintro !> %rs Hro
+  iunfold srvRestOwnAtH at Hro
+  iunfold srvObjsOn at Hro
+  icases Hro with ⟨Hro, Hal, Hau, Hle, Hcb⟩
+  iunfold srvRestOwnAt at Hro
+  icases Hro with ⟨Hcl, Hnc, Hmem, %Hmi⟩
+  icases (srvRestPart_split secured M d.γB rs.bk).1 $$ Hnc with ⟨Hl, Hnc⟩
+  iframe Hl Hle
+  isplitr
+  · ipureintro; exact hlp
+  iintro %bk %hbk %hl ⟨Hl, Hle⟩
+  iunfold srvRestOwnAtH
+  iunfold srvObjsOn
+  iunfold srvRestOwnAt
+  iframe Hmem Hal Hau Hle Hcb
+  isplitl [Hcl]
+  · iapply (backend.rbOwnIn_congr (GF := GF) d.γB _ rs.bk bk
+      (fun n hn => (hbk n (fun e => hlc (e ▸ hn))).symm)).1 $$ Hcl
+  isplitl [Hl Hnc]
+  · iapply (srvRestPart_split secured M d.γB bk).2
+    iframe Hl
+    iapply (backend.rbPart_congr (GF := GF) d.γB _ rs.bk bk (fun n hn => (hbk n hn.2).symm)).1 $$ Hnc
+  · ipureintro; exact ⟨Hmi.1, restPresent_lens _ _ hbk hl Hmi.2⟩
+
 theorem srvRestOwnH_lens_revoke [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] {U : w64 → Option (List GoString)}
     (d : mvcc.KBReal) (hlp : mvcc.leaseParams d.P) (M : auth.AuthMode) (al ast lp cl : Loc) :
     ⊢ □ (∀ rs : apply.RestM, srvRestOwnH (GF := GF) M d.γB cl (srvObjsOn al ast lp cl d.be U) rs -∗
@@ -217,45 +321,8 @@ theorem srvRestOwnH_lens_revoke [go_etcd_io.etcd.server.v3.storage.backend.Assum
         (∀ bk, ⌜∀ n, n ≠ mvcc.leaseName → bk.lookup n = rs.bk.lookup n⌝ -∗
           ⌜(rs.bk.lookup mvcc.leaseName).isSome → (bk.lookup mvcc.leaseName).isSome⌝ -∗
           backend.rbPart d.γB (· = mvcc.leaseName) bk ∗ lease.lessorBeOn lp d.be -∗
-          srvRestOwnH M d.γB cl (srvObjsOn al ast lp cl d.be U) { rs with bk := bk })) := by
-  have hlc := lease_not_clusterBkts
-  have hls : restSet M mvcc.leaseName := restSet_of M _ hlc (by
-    simp [auth.authBkts, mvcc.leaseName, go_etcd_io.etcd.server.v3.storage.schema.leaseName])
-  have hset : ∀ n, restSet M n ↔
-      (n = mvcc.leaseName ∨ (restSet M n ∧ n ≠ mvcc.leaseName)) := by
-    intro n
-    by_cases h : n = mvcc.leaseName
-    · subst h; exact ⟨fun _ => Or.inl rfl, fun _ => hls⟩
-    · exact ⟨fun hc => Or.inr ⟨hc, h⟩, fun hx => hx.elim (fun e => absurd e h) And.left⟩
-  have hd : ∀ n, n = mvcc.leaseName →
-      (restSet M n ∧ n ≠ mvcc.leaseName) → False := fun _ h1 h2 => h2.2 h1
-  iintro !> %rs Hro
-  iunfold srvRestOwnH at Hro
-  iunfold srvObjsOn at Hro
-  icases Hro with ⟨Hro, Hal, Hau, Hle, Hcb⟩
-  iunfold srvRestOwn at Hro
-  icases Hro with ⟨Hcl, Hnc, Hmem, %Hmi⟩
-  ihave Hnc := (backend.rbPart_set (GF := GF) d.γB _ _ rs.bk hset).1 $$ Hnc
-  icases (backend.rbPart_split (GF := GF) d.γB (· = mvcc.leaseName)
-    (fun n => restSet M n ∧ n ≠ mvcc.leaseName) rs.bk hd).1 $$ Hnc with ⟨Hl, Hnc⟩
-  iframe Hl Hle
-  isplitr
-  · ipureintro; exact hlp
-  iintro %bk %hbk %hl ⟨Hl, Hle⟩
-  iunfold srvRestOwnH
-  iunfold srvObjsOn
-  iunfold srvRestOwn
-  iframe Hmem Hal Hau Hle Hcb
-  isplitl [Hcl]
-  · iapply (backend.rbOwnIn_congr (GF := GF) d.γB _ rs.bk bk
-      (fun n hn => (hbk n (fun e => hlc (e ▸ hn))).symm)).1 $$ Hcl
-  isplitl [Hl Hnc]
-  · iapply (backend.rbPart_set (GF := GF) d.γB _ _ bk hset).2
-    iapply (backend.rbPart_split (GF := GF) d.γB (· = mvcc.leaseName)
-      (fun n => restSet M n ∧ n ≠ mvcc.leaseName) bk hd).2
-    iframe Hl
-    iapply (backend.rbPart_congr (GF := GF) d.γB _ rs.bk bk (fun n hn => (hbk n hn.2).symm)).1 $$ Hnc
-  · ipureintro; exact ⟨Hmi.1, restPresent_lens _ _ hbk hl Hmi.2⟩
+          srvRestOwnH M d.γB cl (srvObjsOn al ast lp cl d.be U) { rs with bk := bk })) :=
+  srvRestOwnAtH_lens_revoke (U := U) false d hlp M al ast lp cl
 
 /-- **The cluster `c`'s apply contract on whichever backend it is on** (persistent; D22 receiver
 epochs, S7e, 2026-10-23; `bootOk`'s, the bootstrap contract): for a real backend `d` (its

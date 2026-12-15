@@ -33,7 +33,7 @@ public import Proof.unicode.utf8.Valid
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedTable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestModel
-public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.TrackedLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.IdleRead
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
@@ -880,6 +880,27 @@ them. -/
 def srvRestOwnH (M : auth.AuthMode) (γB : backend.BNames) (c : Loc) (H : IProp GF)
     (r : apply.RestM) : IProp GF :=
   iprop(srvRestOwn M γB c r ∗ H)
+
+/-- The ordinary rest resource holds one raw part for all non-cluster
+buckets. The crash writer separates out the protected lease client. -/
+def srvRestPart (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (r : backend.Data) :
+    IProp GF :=
+  if secured then iprop(backend.rbCell true γB mvcc.leaseName r ∗
+    backend.rbPart γB (fun n => restSet M n ∧ n ≠ mvcc.leaseName) r)
+  else backend.rbPart γB (restSet M) r
+
+def srvRestOwnAt (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (c : Loc)
+    (r : apply.RestM) : IProp GF :=
+  iprop(backend.rbOwnIn γB membership.clusterBkts r.bk ∗
+    srvRestPart secured M γB r.bk ∗ membership.clusterMem c r.mem ∗
+    ⌜memIdOk r.mem ∧ restPresent r.bk⌝)
+
+def srvRestOwnAtH (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (c : Loc) (H : IProp GF)
+    (r : apply.RestM) : IProp GF :=
+  iprop(srvRestOwnAt secured M γB c r ∗ H)
+
+theorem srvRestOwnAtH_false (M : auth.AuthMode) (γB : backend.BNames) (c : Loc) (H : IProp GF) :
+    srvRestOwnAtH false M γB c H = srvRestOwnH M γB c H := rfl
 
 /-- **The server's `AEnv.RW` with its objects' backend parts `H`** (S7c). -/
 def srvRestRWH (γB : backend.BNames) (H : IProp GF) : IProp GF := iprop(srvRestRW γB ∗ H)
