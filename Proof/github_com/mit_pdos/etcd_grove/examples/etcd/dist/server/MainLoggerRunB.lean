@@ -64,13 +64,30 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
+/-- The auth-on service uses the cluster's history name for grants.
+The auth-off service needs only the ordinary KV agreement. -/
+def kvServeCongr (au : Bool) (ρ : ReqNames) (Γ : DistView) : Prop :=
+  bif au then kvCongr ρ.rd.kv Γ.kv ∧ ρ.rd.kv.hist = Γ.kv.hist else kvCongr ρ.rd.kv Γ.kv
+
+theorem kvServeCongr.basic {au : Bool} {ρ : ReqNames} {Γ : DistView} (h : kvServeCongr au ρ Γ) :
+    kvCongr ρ.rd.kv Γ.kv := by
+  cases au
+  · exact h
+  · exact h.1
+
+theorem kvServeCongr.of_hist (au : Bool) (ρ : ReqNames) (Γ : DistView)
+    (h : kvCongr ρ.rd.kv Γ.kv) (hh : ρ.rd.kv.hist = Γ.kv.hist) : kvServeCongr au ρ Γ := by
+  cases au
+  · exact h
+  · exact ⟨h, hh⟩
+
 /-- **The `NewServer` step over a built row `Bt`** (I-F, I-R; `server.go` `MainLogger`'s `NewServer(cfg)`): as
 `MainLogger.nsStepC`, the success arm's `memberBuiltLK K srv ρ E₀ lg γn idm (2^48-1) false lm γl` replaced by
 `Bt srv ρ E₀ γl` (the member's built row, at the server `srv`, its request names `ρ`, its apply environment `E₀` and
 its lessor name `γl`). -/
 def MainLogger.nsStepB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IProp GF) (Pl : GName → Prop)
     (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config)
-    (lg : Loc) (pl : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer) (Γ : DistView) : IProp GF :=
+    (lg : Loc) (pl : List github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Peer) (Γ : DistView) (au : Bool := false) : IProp GF :=
   iprop(∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (cluster : Loc) (M : GMap GoString GoSlice)
       (pu cu : GoSlice) (fgp : Loc) (Φ : val → IProp GF),
     (⌜cfg = memberCfg cv lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) ∧ fgp ≠ null ∧
@@ -85,7 +102,7 @@ def MainLogger.nsStepB (Bt : Loc → ReqNames → apply.AEnv GF → GName → IP
       ((⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗
           ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γl : GName),
-            ⌜kvCongr ρ.rd.kv Γ.kv ∧ Pl γl⌝ ∗ Bt srv ρ E₀ γl)) -∗
+            ⌜kvServeCongr au ρ Γ ∧ Pl γl⌝ ∗ Bt srv ρ E₀ γl)) -∗
         Φ (PairV #srv #err)) -∗
     WP (App (Val (@! NewServer)) (Val #cfg)) {{ Φ }})
 
@@ -314,7 +331,7 @@ abbrev MainLogger.startBAt (au : Bool) (Bt : Loc → ReqNames → apply.AEnv GF 
 
 abbrev MainLogger.serveAt [π : NetProtoGS] (au : Bool) (K : Bool) (γl : GName) (lg : Loc) (m : Member) (idm : w64)
     (lm : lease.Mode) (Γ : DistView) (high : List EntryModel) (R : IProp GF) : Prop :=
-  ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF), kvCongr ρ.rd.kv Γ.kv →
+  ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF), kvServeCongr au ρ Γ →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
         zapLoggerOk lg ∗ memberUpAt au K s ρ E₀ lg γn idm lm γl true high ∗ R ∗
         -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
@@ -373,7 +390,7 @@ theorem MainLogger.wp_runB {au : Bool}
         http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) ∗
         etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm ∗
         kvWlIs Γ.kv none ∗ R ∗
-        MainLogger.nsStepB Bt Pl cv lg (d.members.map peerOf) Γ }}
+        MainLogger.nsStepB Bt Pl cv lg (d.members.map peerOf) Γ au }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
         (Val #lg))
     {{ RET #(); True }} := by

@@ -58,7 +58,7 @@ theorem hypsGuarded [π : NetProtoGS] (c : ClusterNames) (d : Deployment) (bl : 
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (he : EtcdEnv d)
     {lm : lease.Mode} (hnr : lm ≠ .revocable) (hexp : lm = .mono → lease.leasesNoExpiry)
     (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
-    (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm) :
+    (hf : newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth) :
     ImgR.Hyps (memberGuarded c d bl i π a) c d bl i d.cfg.auth lm := by
   have hname := memberNameD_len d i Hd
   let R := member c d bl i (pinInputs a)

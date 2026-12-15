@@ -170,7 +170,7 @@ theorem restart_linkedSel (a : Inputs) (Hd : d.WellFormed) (hs : Robust.MemberDi
   iexists γw, γd, γf, r, ρ, (iprop(True) : IProp etcdDistGF)
   isplit
   · ipureintro
-    exact ⟨hk.1, hk.2, fun γA s j => ⟨memberSelected_mono c d bl i π a L γw γd γf γA s j,
+    exact ⟨hk.1, hk.2.1, fun γA s j => ⟨memberSelected_mono c d bl i π a L γw γd γf γA s j,
         memberSelected_rm c d bl i π a L γw γd γf γA s j,
         memberSelected_memOkSI c d bl i π a L γw γd γf γA s j⟩,
       fun γA => memberSelected_bind c d bl i π a L γw γd γf γA _ hc.1,

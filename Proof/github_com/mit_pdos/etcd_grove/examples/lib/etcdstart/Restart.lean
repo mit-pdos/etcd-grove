@@ -250,11 +250,11 @@ store's names (`newServerNames_alloc`), the key's facts at its store index. The 
 carry over (`srvPropMint_congr`, `kvInv_congr`). (B4 S8, 2026-12-04) The new names keep the prefixes' map `gen`
 (the generation slot's `idPfxInv` at the cluster's). At any mask `E` holding the identifier cluster's invariant
 (P4-20; `idKeyFact_pfxOk` and `idIncarnation_alloc` open it). -/
-theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRaft) (ρ : ReqNames)
+theorem memberRestartFacts_alloc_hist (hne : mvcc.api.names_nonempty.law) (γ : SrvRaft) (ρ : ReqNames)
     (id : w64) (E : CoPset := ⊤) (HE : ↑idClusterN ⊆ E := by simp) (lt : LeaseTimeNames := {}) (au : Bool := false) (lm : lease.Mode := .none) :
     ⊢ memberRestartFacts (GF := GF) γ ρ id lt au lm ={E}=∗
       ∃ (ρ' : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF),
-        ⌜restartNames ρ ρ' ∧ ρ'.ids.gen = ρ.ids.gen⌝ ∗ memberRestartBoot γ ρ' E₀ Φs id lt au lm := by
+        ⌜restartNames ρ ρ' ∧ ρ'.ids.gen = ρ.ids.gen ∧ ρ'.rd.kv.hist = ρ.rd.kv.hist⌝ ∗ memberRestartBoot γ ρ' E₀ Φs id lt au lm := by
   iintro #Hf
   iunfold memberRestartFacts at Hf
   icases Hf with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hnz, #Hpm, #Hrc, #Hkv, %x, #Hkf⟩
@@ -280,7 +280,7 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
     env₀ γm γs rev (srvApi.kvNx (restartReqNames ρ γlw cursor γa γc γn γl γp cok γhi γsl γpd inc).rd),
     (fun _ => srvFloorFacts γs.slog)
   isplitr
-  · ipureintro; exact ⟨hR, rfl⟩
+  · ipureintro; exact ⟨hR, rfl, rfl⟩
   iunfold memberRestartBoot
   obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17⟩ := hR.2.1.symm
   rw [kvInvOn_congr _ _ _ ⟨c1, c2, c3, c4, c5, c6, rfl, c9, c10, c12, c8, c7, rfl, c11, c13, c14, c15, c16, c17⟩, hR.1,
@@ -306,6 +306,20 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
     iexact Hn
   iunfold srvLateFresh
   iexact Hlw
+
+open Iris.ProofMode in
+/-- Restart without retaining the equality of history names. -/
+theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRaft) (ρ : ReqNames)
+    (id : w64) (E : CoPset := ⊤) (HE : ↑idClusterN ⊆ E := by simp) (lt : LeaseTimeNames := {}) (au : Bool := false) (lm : lease.Mode := .none) :
+    ⊢ memberRestartFacts (GF := GF) γ ρ id lt au lm ={E}=∗
+      ∃ (ρ' : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF),
+        ⌜restartNames ρ ρ' ∧ ρ'.ids.gen = ρ.ids.gen⌝ ∗ memberRestartBoot γ ρ' E₀ Φs id lt au lm := by
+  iintro #H
+  imod memberRestartFacts_alloc_hist hne γ ρ id E HE lt au lm $$ H with ⟨%ρ', %E₀, %Φs, %h, Hb⟩
+  imodintro
+  iexists ρ', E₀, Φs
+  iframe Hb
+  ipureintro; exact ⟨h.1, h.2.1⟩
 
 end restartAlloc
 
