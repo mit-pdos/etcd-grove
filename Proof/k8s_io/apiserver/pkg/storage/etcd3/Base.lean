@@ -110,11 +110,14 @@ instance labelsInit_persistent : Persistent (labelsInit (GF := GF)) := by
   unfold labelsInit; infer_instance
 
 /-- `util/feature`'s fact: `DefaultMutableFeatureGate` and `DefaultFeatureGate` hold the same
-feature gate, for good (Go never writes the variables after). (Sweep repairs 1, B5: until then
+feature gate, a `*featureGate` (`featuregate.NewFeatureGate()`'s, `feature_gate.go:352-355`; the dynamic
+type since etcd-grove#94 dyn, 2026-12-15, so that `features`' registration axiom is about that type's
+pinned methods), for good (Go never writes the variables after). (Sweep repairs 1, B5: until then
 `DefaultFeatureGate`'s `Enabled` answered any `bool` for any feature, false of an unregistered one;
 the gate's specs are now `features`' fact, `featuresInit`.) -/
 abbrev featureInit : IProp GF :=
   iprop(∃ g : GoInterfaceOk,
+    ⌜g.ty = go.GoType.PointerType k8s_io.component_base.featuregate.featureGate.ty⌝ ∗
     globalAddr k8s_io.apiserver.pkg.util.feature.DefaultMutableFeatureGate ↦□ GoInterface.ok g ∗
     globalAddr k8s_io.apiserver.pkg.util.feature.DefaultFeatureGate ↦□ GoInterface.ok g)
 

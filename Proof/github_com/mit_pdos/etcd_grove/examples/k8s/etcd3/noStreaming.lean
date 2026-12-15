@@ -37,7 +37,7 @@ theorem noStreaming.wp_proof : noStreaming.spec (GF := GF) (hG := hG) := by
   · iPkgInit
   ihave #Hfi : (k8s_io.apiserver.pkg.storage.etcd3.featureInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Puf
-  icases Hfi with ⟨%g', #Hm, #Hd⟩
+  icases Hfi with ⟨%g', %-, #Hm, #Hd⟩
   icombine Hd Hg gives %Heq
   cases Heq
   iunfold EtcdGrove.k8sfeature.featureGateOk at Hgate

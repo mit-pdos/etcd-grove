@@ -1905,29 +1905,31 @@ initializer was untranslated, the trust-boundary axiom `DefaultFeatureGate_init`
     alloc_types={'DefaultFeatureGate': 'GoInterface'},
     custom={
         'DefaultMutableFeatureGate': dict(
-            doc='/-- `DefaultMutableFeatureGate = featuregate.NewFeatureGate()` (`feature_gate.go`): a feature gate, no Kubernetes feature registered yet (`features`\' `init` registers them, `features.init_0_ok`). -/',
-            post='∃ g : GoInterfaceOk, globalAddr DefaultMutableFeatureGate ↦ GoInterface.ok g',
-            pat='⟨%g@, H@⟩',
+            doc='/-- `DefaultMutableFeatureGate = featuregate.NewFeatureGate()` (`feature_gate.go`): a feature gate, a `*featureGate` (`NewFeatureGate` returns one, `feature_gate.go:352-355`; the dynamic type pinned since etcd-grove#94 dyn, 2026-12-15), no Kubernetes feature registered yet (`features`\' `init` registers them, `features.init_0_implOk`). -/',
+            post='∃ g : GoInterfaceOk, ⌜g.ty = go.GoType.PointerType k8s_io.component_base.featuregate.featureGate.ty⌝ ∗ globalAddr DefaultMutableFeatureGate ↦ GoInterface.ok g',
+            pat='⟨%g@, %hg@, H@⟩',
             # (etcd-grove#94, 2026-12-15) its model: allocate the variable (goose emits no allocation
             # for an untranslated variable: its `init` is its whole initialization) and store a non-nil
             # interface value, a `*featureGate` (`NewFeatureGate`'s result type), here nil
             witness_doc='The witness allocates the variable and stores a non-nil interface value, a '
                         '`*featureGate` as `featuregate.NewFeatureGate()` returns (here a nil one: the post '
-                        'says only that the interface is not nil). It allocates the cell at the interface type `error`: the '
+                        'says only that the interface is not nil and its dynamic type). It allocates the cell at the interface type `error`: the '
                         'variable\'s own type `featuregate.MutableVersionedFeatureGate` is axiomatized (goose\'s gap G1), '
                         'with no typed-value instance, and an interface cell is the same whatever its method set.',
             witness='''λ: <>,
       go.GlobalAlloc DefaultMutableFeatureGate go.error #() ;;
       GlobalVarAddr DefaultMutableFeatureGate #() <-[go.error] #(interface.mkOk (go.GoType.PointerType
-          (go.GoType.Named go!"k8s.io/component-base/featuregate.featureGate" [])) #(null : Loc))''',
+          k8s_io.component_base.featuregate.featureGate.ty) #(null : Loc))''',
             witness_proof=['wp_start',
                            'wp_apply wp_GlobalAlloc (V := GoInterface) DefaultMutableFeatureGate go.error as HG',
                            'iapply HΦ',
                            'iexists _',
-                           'iexact HG'])},
+                           'iframe HG',
+                           'ipureintro; rfl'])},
     before={'DefaultFeatureGate': ['try wp_auto']},
     finish=['ipersist HDefaultMutableFeatureGate', 'ipersist HDefaultFeatureGate'] + FIN_PRE[:6] + [
-            'imodintro', 'iexists _', 'iframe #'],
+            'imodintro', 'iexists gDefaultMutableFeatureGate', 'iframe #',
+            'try (ipureintro; exact hgDefaultMutableFeatureGate)'],
 )
 
 # (k8s 7e Freeze review, etcd-grove-81, 2026-11-10) pflag's opaque initializers: what they assumed
@@ -2054,23 +2056,50 @@ SPECIAL['k8s_io.apiserver.pkg.features'] = dict(
     doc='''Its fact (`featuresInit`, `storage/etcd3/Base.lean`): `DefaultFeatureGate` holds a gate with
 the specs of `k8sfeature.featureGateOk` (`util/feature/Gate.lean`: `Enabled` of the queried
 features, `Set` of one to its `k8sSetValue`). Its initializer initializes its import (`util/feature`, whose
-fact gives the gate) and runs its variable's untranslated initializer (`opaqueInitsOk`) and its
-untranslated `init` (`kube_features.go:347-350`, `DefaultMutableFeatureGate.AddVersioned(...)` and
-`zpagesfeatures.AddFeatureGates(...)` under `runtime.Must`), whose trust-boundary axiom
-`init_0_ok` says it registers the package's features with that gate.''',
-    custom_initfn={'init.«0»': dict(
-        name='init_0_ok',
-        doc='/-- `init.«0»` (`kube_features.go:347-350`): registers the package\'s features (and component-base\'s zpages features) with the default gate `DefaultMutableFeatureGate` holds, under `runtime.Must`; after it the gate has the specs of `featureGateOk` (`util/feature/Gate.lean`). -/',
-        binder='∀ g : GoInterfaceOk,',
-        pre='globalAddr k8s_io.apiserver.pkg.util.feature.DefaultMutableFeatureGate ↦□ GoInterface.ok g',
-        post='EtcdGrove.k8sfeature.featureGateOk g',
-        apply=['ihave #Hfi : (_root_.Perennial.k8s_io.apiserver.pkg.storage.etcd3.featureInit : IProp GF) $$ []',
-               '· iapply isPkgInit_access $$ {Hd:k8s_io.apiserver.pkg.util.feature}',
-               'icases Hfi with ⟨%g0, #Hmg, #Hdg⟩',
-               'wp_apply (init_0_ok g0) $$ [] as #Hgate',
-               '· iframe #'])},
+fact gives the gate, a `*featureGate`) and runs its trusted `init` (`kube_features.go:347-350`,
+`DefaultMutableFeatureGate.AddVersioned(...)` and `zpagesfeatures.AddFeatureGates(...)` under
+`runtime.Must`), whose model is the `opaque` body `init.«0».impl` (`TrustedCode/k8s_io/apiserver/pkg/features.lean`)
+and whose trust-boundary axiom `init_0_implOk` says it registers the package's features with that gate
+(etcd-grove#94 dyn, 2026-12-15; until then the axiom `init_0_ok`, about the table entry `@! init.«0»` and
+a gate of any dynamic type).''',
     finish=FIN_PRE[:6] + ['imodintro', 'iexists _', 'iframe #'],
 )
+
+# (etcd-grove#94 dyn, 2026-12-15) `features`' `init`, trusted (an `opaque` body): its axiom is about that
+# body and the `*featureGate` `DefaultMutableFeatureGate` holds (`util/feature`'s fact pins the dynamic
+# type), and it takes the package's `Assumptions`, which pin `(*featureGate).Enabled`/`Set` (trusted,
+# `opaque`) that `featureGateOk` claims; no witness (`featureGateOk` is over the opaque `featureOffRaw`/
+# `featureOnRaw` and the opaque methods: notes/axiom-review/pindyn-prod.md)
+opaque_initfn_cfg(SPECIAL['k8s_io.apiserver.pkg.features'], 'k8s_io.apiserver.pkg.features',
+    "`runtime.Must(utilfeature.DefaultMutableFeatureGate.AddVersioned(defaultVersionedKubernetesFeatureGates))`; "
+    "`runtime.Must(zpagesfeatures.AddFeatureGates(utilfeature.DefaultMutableFeatureGate))`",
+    "Go runs it at program start, and the k8s programs start.")
+SPECIAL['k8s_io.apiserver.pkg.features']['opaque_initfn']['init.«0»'].update(
+    doc='''/-- **The trust boundary: `k8s_io.apiserver.pkg.features`' `init` (`init.«0»`, `kube_features.go:347-350`)
+registers the package's features (and component-base's zpages features) with the default gate.** Its body
+is the `opaque` `init.«0».impl` (`TrustedCode/k8s_io/apiserver/pkg/features.lean`), to which the package's
+`Assumptions` pin the function table (`init.«0»_unfold`). Given the `*featureGate` `g`
+`DefaultMutableFeatureGate` holds (`featuregate.NewFeatureGate()` returns a `*featureGate`,
+`feature_gate.go:352-355`; `util/feature`'s fact), it returns (`AddVersioned` of the registered table
+succeeds: Go runs it at every start, under `runtime.Must`), and the gate then has the specs of
+`featureGateOk` (`util/feature/Gate.lean`). It takes the package's `Assumptions`, whose
+`featureGate.TypeAssumptions` pin `(*featureGate).Enabled` and `Set` to their `opaque` bodies
+(`TrustedCode/k8s_io/component_base/featuregate.lean`), the methods `featureGateOk` names. (Until
+etcd-grove#94 dyn, 2026-12-15, `init_0_ok`: about the table entry `@! init.«0»` and a gate `g` of any
+dynamic type, whose `Enabled`/`Set` no class constrained.) No model: `featureGateOk`'s answers are over the
+opaque `featureOffRaw`/`featureOnRaw`. -/''',
+    custom=['axiom init_0_implOk [_root_.Perennial.k8s_io.apiserver.pkg.features.Assumptions] : ∀ g : GoInterfaceOk,',
+            '    {{ (⌜g.ty = go.GoType.PointerType k8s_io.component_base.featuregate.featureGate.ty⌝ ∗',
+            '        globalAddr k8s_io.apiserver.pkg.util.feature.DefaultMutableFeatureGate ↦□ GoInterface.ok g : IProp GF) }}',
+            '      (App (Val init.«0».impl) (Val #()))',
+            '    {{ RET #(); EtcdGrove.k8sfeature.featureGateOk g }}',
+            ''],
+    apply=['ihave #Hfi : (_root_.Perennial.k8s_io.apiserver.pkg.storage.etcd3.featureInit : IProp GF) $$ []',
+           '· iapply isPkgInit_access $$ {Hd:k8s_io.apiserver.pkg.util.feature}',
+           'icases Hfi with ⟨%g0, %hg0, #Hmg, #Hdg⟩',
+           'wp_func_call',
+           'wp_apply (init_0_implOk g0) $$ [] as #Hgate',
+           '· iframe #; ipureintro; exact hg0'])
 
 SPECIAL['k8s_io.apiserver.pkg.storage.feature'] = dict(
     doc='''Its fact (`checkerInit`, `storage/etcd3/Base.lean`): `CheckClient` on
