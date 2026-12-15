@@ -12,6 +12,14 @@ name, kept by `kvCongr`, set by `clusterAllocN` from `c.γ`), after `isCommitted
 generations and the physical `index` are shown in checked Lean. Part A approved with conditions (proved producer,
 proved laws, `floorBody` off `nroot`, `srvLsLink` ruled separately); a fresh `axiom`-skill review before landing.
 
+**Part T implemented (2026-12-15, branch `p2-rpcauth/2026-12-15`, not landed; awaiting coordinator-E's check of the
+text and a fresh `axiom`-skill review).** The committed log's name is `DistView.cl : Option Cluster` (E's option (a′),
+#84 7727465826: on the view, as `KVNames` must stay countable), `some c.γ.cl` at `ClusterNames.view`; every binding is
+`tokCmtV Γ.cl` (`etcdserver/TokCmt.lean`: `isCommittedLogLb` with an `Authenticate` of the user at the token's physical
+index); Watch's entry states `□ (tls R.s -∗ False)` and the stream's own token's binding (`watchTokBindV`) in place of
+`memberWV`; `Serve_dist`'s auth-on premise adds `Γ.cl = some ρ.rd.raft.raft.cl` (`server.kvServeCongr`'s auth arm),
+discharged at both starts by `ρ.rd.raft.raft = { c.γ with reg := r }`. Until it lands the status above stands.
+
 ## Findings (summary; the review itself follows in "Confirmation review")
 
 - **Verdict C (trusted text false of real Go): the auth-on table's token bindings.** Every auth-on token binding the
