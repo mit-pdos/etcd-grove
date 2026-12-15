@@ -54,6 +54,7 @@ theorem wp_SetFrameDecoder [examples.vsrwire.Assumptions] :
   iunfold hookState at Hk
   icases Hk with ⟨%mu, #Hmu, #Hlock⟩
   wp_auto
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply sync.Mutex.wp_Lock _ mu (hookLockInvFull (GF := GF) γh) $$ [$Hlock] as ⟨Hown, Hinv⟩
   iunfold hookLockInvFull at Hinv
   icases Hinv with ⟨%g, Hg, (⟨%Hnil, Ha⟩ | ⟨%Hgn, Ha⟩)⟩

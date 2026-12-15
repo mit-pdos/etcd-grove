@@ -42,8 +42,7 @@ theorem Ring.shutdownCh.wp_proof
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   icases Hmu with ⟨%γHmu, #Hmu⟩
-  wp_apply wp_Lock _ _ (ringMuInv (GF := GF) r) $$ [] as ⟨Hlk, Hinv⟩
-  · iframe Hmu
+  wp_apply wp_Lock _ _ (ringMuInv (GF := GF) r) $$ [$Hmu] as ⟨Hlk, Hinv⟩
   iunfold ringMuInv at Hinv
   icases Hinv with ⟨%sd, Hsd, #Hok⟩
   (try wp_auto)

@@ -466,6 +466,7 @@ theorem wp_tryConnect (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
   unfold isReplica
   icases Hr with ⟨#Hf, #Hmu⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   unfold repInv
   icases HR with ⟨%cv, %w, Hc, Hw, (%Hnil | Hconn)⟩
@@ -500,6 +501,7 @@ theorem wp_reset (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
   unfold isReplica
   icases Hr with ⟨#Hf, #Hmu⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   unfold repInv
   icases HR with ⟨%cv, %w, Hc, Hw, (%Hnil | Hconn)⟩
@@ -541,6 +543,7 @@ theorem wp_send (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
   icases Hf2 with ⟨%hck, -, -, #Hsh⟩
   obtain ⟨hc, hk⟩ := hck
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   unfold repInv
   icases HR with ⟨%cv, %w, Hc, Hw, HR⟩

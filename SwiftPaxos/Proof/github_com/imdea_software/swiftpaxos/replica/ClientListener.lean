@@ -78,7 +78,7 @@ theorem replica.Replica.clientListener.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   -- the writer
   ihave #Hpc := sp.outQ_prefixClosed (γ := γ) (γc := γc) (γm := γm) cid
   ihave #Hpc' : (bufio.prefixClosed (sp.outQ γ γc γm cid) : IProp netDistGF) $$ []
@@ -170,9 +170,7 @@ theorem replica.Replica.clientListener.wp_proof
     iapply HΦ; itrivial
   subst Hcv
   wp_auto
-  icases Hmu with ⟨%γHmu, #Hmu⟩
-  wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-  · iexact Hmu
+  wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   try wp_auto
   wp_apply wp_RemoteAddr cl0 cid true $$ [$Hown] as %ad %Had
   try wp_auto

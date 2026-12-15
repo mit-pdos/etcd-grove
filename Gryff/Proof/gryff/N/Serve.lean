@@ -526,7 +526,7 @@ theorem serveClient_wp (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR)
   icombine HgR HgR2 gives %Heq
   subst Heq
   ihave ⟨%ct, %st, %mu, %cwm, %crm, %CM, #Hct, #HCM, #Hctab, #Hst, #Hsto, #Hmuf, #Hcwf, #Hcrf,
-    #Hmu, #Hesc, #HId, #HSh, #Hgp⟩ := genericOk_serve γ ρ k r gR h $$ Hgen
+    ⟨%γmu, #Hmu⟩, #Hesc, #HId, #HSh, #Hgp⟩ := genericOk_serve γ ρ k r gR h $$ Hgen
   iunfold clientConnIn at Hcc
   icases Hcc with ⟨%t, %c, %a, %a0, %la, %ra, %ed, %eof, %I, %Hconn, #Hcat, #HEOFv, #Hrdok, Hown,
     #Hbr, #Hwok, Hsend, #Hbridge, #Hca, Hfresh, #Hsh⟩

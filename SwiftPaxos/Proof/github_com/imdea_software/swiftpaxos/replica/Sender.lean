@@ -118,7 +118,7 @@ theorem replica.sendToAll.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   wp_auto
   ihave HL : (∃ pv : w32, "p" ∷ p_ptr ↦ pv ∗ "HP" ∷ Pm ∗
       "%Hp" ∷ ⌜0 ≤ pv.toInt ∧ pv.toInt ≤ N⌝ : IProp netDistGF) $$ [p HP]
@@ -133,9 +133,7 @@ theorem replica.sendToAll.wp_proof
   by_cases hlt : sint.Z pv < N
   · rw [if_pos (by simp [hlt])]
     try wp_auto
-    icases Hmu with ⟨%γHmu, #Hmu⟩
-    wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-    · iexact Hmu
+    wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
     iunfold replica.lockInv at HR
     icases HR with ⟨%alive, %lats, Hal, Hlat, %Hl, Hpw, Hcw⟩
     ihave %Hall := ownSlice_len _ _ _ $$ Hal
@@ -209,7 +207,7 @@ theorem replica.sendToAllExcept.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   wp_auto
   ihave HL : (∃ pv : w32, "p" ∷ p_ptr ↦ pv ∗ "HP" ∷ Pm ∗
       "%Hp" ∷ ⌜0 ≤ pv.toInt ∧ pv.toInt ≤ N⌝ : IProp netDistGF) $$ [p HP]
@@ -246,7 +244,7 @@ theorem replica.sendToQuorum.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   wp_auto
   ihave HL : (∃ pv : w32, "p" ∷ p_ptr ↦ pv ∗ "HP" ∷ Pm ∗
       "Hq" ∷ replica.quorum.qOwn q dq qs ∗
@@ -287,7 +285,7 @@ theorem replica.sendExcept.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   wp_auto
   ihave HL : (∃ pv : w32, "p" ∷ p_ptr ↦ pv ∗ "HP" ∷ Pm ∗
       "Hq" ∷ replica.quorum.qOwn q dq qs ∗

@@ -57,6 +57,7 @@ theorem swift.Replica.drainRechecks.wp_gen (rp : Loc) (γ : sp.Names) (r : Nat) 
   ihave HL : ("HI" ∷ I : IProp netDistGF) $$ [HI]
   · iframe
   wp_for HL
+  icases HacL with ⟨%γHacL, #HacL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HacL] as ⟨Hlk, HA⟩
   iunfold swift.acceptInv at HA
   icases HA with ⟨%am, %wm, %A, %W, %bA, Haf, HAm, Hwf, HWm, HWents, Ha, #HAents, Hrk⟩

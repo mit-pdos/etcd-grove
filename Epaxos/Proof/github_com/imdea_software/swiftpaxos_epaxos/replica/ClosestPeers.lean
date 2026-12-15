@@ -566,6 +566,7 @@ theorem wp_UpdatePreferredPeerOrder (γ : EpNames) (r : Loc) (id : Nat) (L : Lis
     rw [(updOrder_perm q ord id hid5 hq ho).1.length_eq, R5_length]
   rw [hul]
   simp only [Nat.sub_self, List.replicate_zero, List.append_nil]
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked $HR]
   iapply HΦ
@@ -620,6 +621,7 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
       · rw [show decide (W32 (n : Int) = W32 (id : Int)) = false by
           simp only [decide_eq_false_iff_not]; intro h; apply hni; word]
         wp_auto
+        icases Hmu with ⟨%γHmu, #Hmu⟩
         wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
         iunfold fwLockInv at HR
         icases HR with ⟨Hcore, HRext⟩
@@ -684,6 +686,7 @@ theorem replica.Replica.ComputeClosestPeers.spec_holds (hSB : replica.Replica.Se
   wp_apply (wp_slice_make2 (V := w32) (W64 ((nR : Nat) : Int))) as %qsl ⟨Hqs, -⟩
   · ipureintro; word
   try rw [sintNat_nR]
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold fwLockInv at HR
   icases HR with ⟨Hcore, HRext⟩

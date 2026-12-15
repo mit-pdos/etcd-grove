@@ -177,6 +177,7 @@ theorem wp_espImpl (γ : QNames) (k : Nat) (re : Loc) (idx s : w64) (pl : Loc)
   icases Hre with ⟨%cb, %γs, %ch, %γc, %mu, #Hcb, #Hst, #Hch, #Hchb, #Hname, #Hmu, #Hmux, #Hinv, %Hk⟩
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hmux with ⟨%γHmux, #Hmux⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmux] as ⟨Hlocked, HR⟩
   iunfold recInv at HR
   icases HR with ⟨%sl, %ss, %m, Hslots, Hsl, Hcap, Hhalf, #Hrel, %Hout⟩

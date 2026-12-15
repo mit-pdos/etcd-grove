@@ -34,16 +34,12 @@ theorem Sink.End.wp_proof (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := 
     Sink.End.spec (GF := GF) := by
   intro s sc r
   wp_start as ⟨#Hs, Hh, HR⟩
-  iunfold isTraceSink at Hs
-  icases Hs with ⟨%mu, %x, #Hmu, -, -, -, -, -, #Hlk⟩
   iunfold sinkHeld at Hh
-  icases Hh with ⟨%mu', #Hmu', Hown, Hseq, %hr⟩
-  icombine Hmu Hmu' gives %he
-  subst he
+  icases Hh with ⟨%mu, %γm, #Hmu, #Hlk, Hown, Hseq, %hr⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   try wp_auto
-  wp_apply wp_Unlock _ mu (sinkInv s sc) $$ [Hown Hseq HR]
+  wp_apply wp_Unlock γm mu (sinkInv s sc) $$ [Hown Hseq HR]
   · iframe Hlk Hown
     inext
     iunfold sinkInv

@@ -54,8 +54,7 @@ theorem Ring.stopVnodes.wp_proof
     iexists γ; iexact Hbag
   (try wp_auto)
   icases Hmu with ⟨%γHmu, #Hmu⟩
-  wp_apply wp_Lock _ _ (ringMuInv (GF := GF) r) $$ [] as ⟨Hlk, Hinv⟩
-  · iframe Hmu
+  wp_apply wp_Lock _ _ (ringMuInv (GF := GF) r) $$ [$Hmu] as ⟨Hlk, Hinv⟩
   iunfold ringMuInv at Hinv
   icases Hinv with ⟨%sd0, Hsd, -⟩
   (try wp_auto)

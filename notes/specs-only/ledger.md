@@ -56604,3 +56604,13 @@ The swap must first rebind PrB as in 7687128068.
   the field `mu` (the batch lock's `LockNames`, allocated before the lock, `Proof/sync/MutexNames.lean`). Ghost-name
   threading only: nothing else in the statements changed.
 - **Decision.** Taken with the port (branch `sync-mutex-port/2026-12-15`).
+
+### 2026-12-15 · sync.Mutex port · Hraft's tracer `Sink`: the held lock carries its ghost name (forced API change)
+
+- **Spec.** `Hraft/Spec/.../examples/antithesis/tracer/Sink__Begin.lean` (post), `Sink__End.lean` (pre).
+- **Cause.** As the entry above: `sync.ownMutex γ m` needs the γ of the `isMutex` the unlocking `End` uses, and
+  `isTraceSink` holds the mutex existentially.
+- **Change.** `sinkHeld s r` → `sinkHeld s sc r`, now `∃ mu γm, s.mu ↦□ mu ∗ sync.isMutex γm mu (sinkInv s sc) ∗
+  sync.ownMutex γm mu ∗ s.seq ↦ W64 r ∗ ⌜r < 2^64⌝` (the held lock packaged with its lock fact). What `Begin` gives and `End`
+  takes is otherwise unchanged.
+- **Decision.** Taken with the port (branch `sync-mutex-port/2026-12-15`).

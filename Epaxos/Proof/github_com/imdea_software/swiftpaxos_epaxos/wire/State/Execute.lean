@@ -144,7 +144,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
       isplitr
       · iexact Hst
       isplitr
-      · iexact Hmu
+      · iexists _; iexact Hmu
       isplitr
       · ipureintro
         intro k
@@ -194,7 +194,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
           isplitr
           · iexact Hst
           isplitr
-          · iexact Hmu
+          · iexists _; iexact Hmu
           isplitr
           · ipureintro; exact HMS
           · iexact Hvals
@@ -220,7 +220,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
           isplitr
           · iexact Hst
           isplitr
-          · iexact Hmu
+          · iexists _; iexact Hmu
           isplitr
           · ipureintro; exact HMS
           · iexact Hvals
@@ -353,7 +353,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
             isplitr
             · iexact Hst
             isplitr
-            · iexact Hmu
+            · iexists _; iexact Hmu
             isplitr
             · ipureintro; exact HMS
             · iexact Hvals
@@ -399,7 +399,7 @@ theorem state.Command.Execute.wp_bounded (c : Loc) (dq : DFrac) (cv : state.Comm
         isplitr
         · iexact Hst
         isplitr
-        · iexact Hmu
+        · iexists _; iexact Hmu
         isplitr
         · ipureintro; exact HMS
         · iexact Hvals

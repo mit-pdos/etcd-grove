@@ -89,6 +89,7 @@ theorem swift.Replica.newDesc.wp_proofc (c : swift.DC) (RC : Loc → w32 → IPr
   wp_apply chan.wp_make2 (V := GoInterface) (W64 8) as %mc %γm ⟨#Hmc, %Hmcap, Hmown⟩
   · ipureintro; decide
   try wp_auto
+  icases Hmx with ⟨%γHmx, #Hmx⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmx] as ⟨Hlk, HS⟩
   iunfold swift.succInv at HS
   icases HS with ⟨%ssl, %sll, Hsucc, -, -⟩
@@ -101,6 +102,7 @@ theorem swift.Replica.newDesc.wp_proofc (c : swift.DC) (RC : Loc → w32 → IPr
     · iapply (ownSlice_nil (V := swift.CommandId) (DFrac.own 1))
     · iapply ownSliceCap_nil
   try wp_auto
+  icases HcntL with ⟨%γHcntL, #HcntL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HcntL] as ⟨Hclk, HC⟩
   iunfold swift.cntLInvR at HC
   icases HC with ⟨%n, %cnt, %T, Hn, Hcnt, HG⟩

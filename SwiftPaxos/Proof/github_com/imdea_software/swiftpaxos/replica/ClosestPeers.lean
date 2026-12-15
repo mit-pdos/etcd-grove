@@ -42,7 +42,7 @@ theorem replica.Replica.UpdatePreferredPeerOrder.wp_proof :
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   have hNz : sint.Z (W64 (N : Int)) = N := by
     simp only [W64, sint.Z]; rw [BitVec.toInt_ofInt]
     exact Int.bmod_eq_of_le (by omega) (by omega)
@@ -245,9 +245,7 @@ theorem replica.Replica.UpdatePreferredPeerOrder.wp_proof :
           · exact hin2 x hx
           · left; exact hqQ
     · obtain ⟨h0, h1, hal2, hg0, hgN, hall2, hgme, hin2⟩ := Hk2
-      icases Hmu with ⟨%γHmu, #Hmu⟩
-      wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-      · iexact Hmu
+      wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
       try wp_auto
       wp_apply sync.Mutex.wp_Unlock $$ [Hlocked HR]
       · iframe Hmu Hlocked
@@ -301,7 +299,7 @@ theorem replica.Replica.ComputeClosestPeers.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   obtain ⟨hpws, hme0, hmeN, hN7⟩ := Hlens
   iclear Hplain Htbl HtOk HPC Hpcbag HCfg HRPC HSd HLR HPW Hpws HCW
   wp_auto
@@ -320,7 +318,6 @@ theorem replica.Replica.ComputeClosestPeers.wp_proof
       · wp_for_post
         iframe; iexists _; iframe; ipureintro
         have : sint.Z (iv + W32 1) = sint.Z iv + 1 := cp_add1_w32 iv Hiv (by omega)
-        icases Hmu with ⟨%γHmu, #Hmu⟩
         omega
       · wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
         · iexact Hmu
@@ -391,9 +388,7 @@ theorem replica.Replica.ComputeClosestPeers.wp_proof
     · ipureintro; have := cp_Nz N hN7; omega
     rw [cp_Nn N hN7]
     try wp_auto
-    icases Hmu with ⟨%γHmu, #Hmu⟩
-    wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-    · iexact Hmu
+    wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
     iunfold replica.lockInv at HR
     icases HR with ⟨%alive, %lats, Hal, Hlat, %Hl, Hpw, Hcw⟩
     try wp_auto

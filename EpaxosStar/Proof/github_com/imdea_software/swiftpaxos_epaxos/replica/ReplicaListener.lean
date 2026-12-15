@@ -143,6 +143,7 @@ theorem replica.Replica.replicaListener.spec_holds
     wp_if_destruct
     · exfalso
       simp only [goose_wp_simp_extra, goose_wp_simp] at Hif
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
     iunfold fwLockInv at HR
     icases HR with ⟨Hcore, HRext⟩
@@ -183,6 +184,7 @@ theorem replica.Replica.replicaListener.spec_holds
     | ok ei =>
     wp_auto
     wp_for_post
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
     iunfold fwLockInv at HR
     icases HR with ⟨Hcore, HRext⟩
@@ -301,6 +303,7 @@ theorem replica.Replica.replicaListener.spec_holds
     wp_auto
     have hj5 : j < nR := by have := Hj.1; have := HL.1; ep_n; unfold nRep at *; omega
     have hjz : sint.Z (W64 (j : Int)) = (j : Int) := by word
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
     iunfold fwLockInv at HR
     icases HR with ⟨Hcore, HRext⟩

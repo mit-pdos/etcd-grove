@@ -188,8 +188,7 @@ theorem Join.wp_proof
       iframe Htok
       ileft; ipureintro; intro h; cases h
     icases Hmu with ⟨%γHmu, #Hmu⟩
-    wp_apply (wp_Lock _ _ _) $$ [] as ⟨Hlocked, Hinv⟩
-    · iexact Hmu
+    wp_apply (wp_Lock _ _ _) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
     iunfold vnLockInv at Hinv
     icases Hinv with ⟨%succS, %fingS, %olds, %fings, %lastf, %pred, %stab, %tmr, %started,
       Hsf, Hss, Hff, Hfs, Hlf, Hpred, Hstab, Htmr, Hγ, %Hp, Hsopt, Hfopt, Hpopt⟩
@@ -198,7 +197,7 @@ theorem Join.wp_proof
     obtain ⟨Hol, Hfl, Hlf0, Hlf1, -, Hold⟩ := Hp
     have Holdn := eq_replicate_null Hol (Hold rfl)
     subst Holdn
-    wp_auto
+    try wp_auto
     ihave HJ : (∃ (j k : w64) (x : Loc), "i" ∷ i_ptr ↦ j ∗ "idx" ∷ idx_ptr ↦ k ∗ "s" ∷ s_ptr ↦ x ∗
         "Hss" ∷ succS ↦* succFill news (sint.nat j) ∗
         "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z ss.len⌝ : IProp GF) $$ [i idx s Hss]
@@ -270,7 +269,7 @@ theorem Join.wp_proof
       ipureintro; word
     wp_for HK
     wp_if_destruct
-    · simp only [Hk.1, Hif, and_self, ↓reduceIte]
+    · simp only [Hk.1, Hif, _root_.and_self, ↓reduceIte]
       list_elem lvs (sint.nat k) as lv
       wp_apply wp_load_slice_index vsl (sint.Z k) lvs _ lv Hk.1 $$ [] with -
       · iframe Hvs; ipureintro; exact Hlv_lookup

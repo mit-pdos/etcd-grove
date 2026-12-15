@@ -46,6 +46,7 @@ theorem Tracer.reportRole.wp_proof (wp_evRole : evRole.spec (GF := GF))
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
+  icases Hrl with ⟨%γHrl, #Hrl⟩
   wp_apply wp_Lock _ rm (roleInv t tc) as ⟨Hown, Hinv⟩
   · iexact Hrl
   iunfold roleInv at Hinv

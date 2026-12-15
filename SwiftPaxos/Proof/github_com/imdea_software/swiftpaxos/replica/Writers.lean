@@ -206,17 +206,15 @@ theorem replica.Replica.ReplyBeacon.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
-  icases Hmu with ⟨%γHmu, #Hmu⟩
-  wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-  · iexact Hmu
+  wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold replica.lockInv at HR
   icases HR with ⟨%alive, %lats, Hal, Hlat, %Hl, Hpw, Hcw⟩
   ihave %Hpwl := ownSlice_len _ _ _ $$ Hpws
   iStructNamed Hg
-  wp_auto
+  try wp_auto
   have hi : sint.Z (W64 (sint.Z rid)) = rid.toInt := by
     have : sint.Z rid = rid.toInt := rfl
     rw [this]; word
@@ -289,16 +287,14 @@ theorem replica.Replica.SendBeacon.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
-  icases Hmu with ⟨%γHmu, #Hmu⟩
-  wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-  · iexact Hmu
+  wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold replica.lockInv at HR
   icases HR with ⟨%alive, %lats, Hal, Hlat, %Hl, Hpw, Hcw⟩
   ihave %Hpwl := ownSlice_len _ _ _ $$ Hpws
-  wp_auto
+  try wp_auto
   have hi : sint.Z (W64 (sint.Z rid)) = rid.toInt := by
     have : sint.Z rid = rid.toInt := rfl
     rw [this]; word
@@ -385,16 +381,14 @@ theorem replica.Replica.SendMsg.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
-  icases Hmu with ⟨%γHmu, #Hmu⟩
-  wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-  · iexact Hmu
+  wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold replica.lockInv at HR
   icases HR with ⟨%alive, %lats, Hal, Hlat, %Hl, Hpw, Hcw⟩
   ihave %Hpwl := ownSlice_len _ _ _ $$ Hpws
-  wp_auto
+  try wp_auto
   have hi : sint.Z (W64 (sint.Z peerId)) = peerId.toInt := by
     have : sint.Z peerId = peerId.toInt := rfl
     rw [this]; word
@@ -477,12 +471,10 @@ theorem replica.Replica.SendClientMsg.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
-  icases Hmu with ⟨%γHmu, #Hmu⟩
-  wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-  · iexact Hmu
+  wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold replica.lockInv at HR
   icases HR with ⟨%alive, %lats, Hal, Hlat, %Hl, Hpw, Hcw⟩
   iunfold replica.clientWrs at Hcw
@@ -584,16 +576,14 @@ theorem replica.Replica.SendMsgP.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
-  icases Hmu with ⟨%γHmu, #Hmu⟩
-  wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-  · iexact Hmu
+  wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold replica.lockInv at HR
   icases HR with ⟨%alive, %lats, Hal, Hlat, %Hl, Hpw, Hcw⟩
   ihave %Hpwl := ownSlice_len _ _ _ $$ Hpws
-  wp_auto
+  try wp_auto
   have hi : sint.Z (W64 (sint.Z peerId)) = peerId.toInt := by
     have : sint.Z peerId = peerId.toInt := rfl
     rw [this]; word
@@ -648,12 +638,10 @@ theorem replica.Replica.SendClientMsgP.wp_proof
   iunfold replica.isReplica at Hr
   icases Hr with ⟨%lg, %cfgp, %tbl, %pc, %fr, %nid, %ents, %γpc, %pwsl, %alsl, %latsl,
     %pws, %cwm, #Hlg, #Hquiet, #HN, #HId, #HCfg, #Hplain, #HRPC, #Htbl, #HtOk, #HPC, #Hpcbag,
-    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, #Hmu⟩
+    #HSd, #HLR, #HDt, #HPW, #Hpws, #HAl, #HLat, #HCW, %Hlens, %γHmu, #Hmu⟩
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
-  icases Hmu with ⟨%γHmu, #Hmu⟩
-  wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-  · iexact Hmu
+  wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold replica.lockInv at HR
   icases HR with ⟨%alive, %lats, Hal, Hlat, %Hl, Hpw, Hcw⟩
   iunfold replica.clientWrs at Hcw

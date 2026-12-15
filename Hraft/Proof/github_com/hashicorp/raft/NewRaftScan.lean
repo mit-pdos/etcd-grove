@@ -296,6 +296,7 @@ theorem getLastSnapshot_release (r : Loc) (li lt si st : w64) (Φ : val → IPro
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"getLastSnapshot")]
   wp_call
   wp_auto
+  icases HlastLock with ⟨%γHlastLock, #HlastLock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HlastLock] as ⟨Hlocked, HR⟩
   iunfold lastLockInv at HR
   icases HR with ⟨%li0, %lt0, %si0, %st0, HlI, HlT, HsI, HsT, Hgll', #Hsn, Hb⟩

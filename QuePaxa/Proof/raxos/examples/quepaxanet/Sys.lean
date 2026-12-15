@@ -190,7 +190,7 @@ theorem wp_deliver (γ : QNames) (c : Nat) (s : Loc) (frm : w64) (p : Loc) (b : 
     {{ RET #(); True }} := by
   wp_start as ⟨#Hsys, Hrep, #Hans⟩
   iunfold isSysL at Hsys
-  icases Hsys with ⟨%rs, %rls, %Hc, #Hf, #Hmu, -, -⟩
+  icases Hsys with ⟨%rs, %rls, %Hc, #Hf, ⟨%γHmu, #Hmu⟩, -, -⟩
   iunfold sysFields at Hf
   icases Hf with ⟨-, -, -, #Hck, -, -⟩
   wp_auto

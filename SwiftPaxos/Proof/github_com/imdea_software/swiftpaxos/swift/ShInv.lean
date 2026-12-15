@@ -29,6 +29,7 @@ public import SwiftPaxos.GeneratedProof.github_com.imdea_software.swiftpaxos.hoo
 public import Perennial.Proof.sync.Base
 public import Perennial.Proof.sync.PoolDefs
 public import Perennial.Ghost.GhostMap
+public import Perennial.Golang.Theory.Unsafe
 
 @[expose] public section
 
@@ -147,11 +148,11 @@ theorem swift.isLock_own_false (γ : _root_.Perennial.internal.sync.LockNames) (
   iNamed Hm
   iinv Hinv with Hi Hclose
   icases Hi with ⟨%v', %c, %tr, >Hq, -⟩
-  icases typedPointsto_w32_frac_valid _ _ _ _ _ $$ Hq Hp with %Hbad
-  exfalso
-  have h : ((1 : Qp) : Rat) + (1 : Qp) ≤ 1 := Hbad
-  simp at h
-  grind
+  iexfalso
+  iapply typedPointsto_own_false (V := w32) (n := 4) (by decide) _ v _ _
+  isplitl [Hp]
+  · iexact Hp
+  · iexact Hq
 
 /-- **A mutex's cell is never owned whole** (its `mu` is a lock's: `isLock_own_false`). PORT:
 Perennial's `sync.Mutex` is now a struct whose field `mu` is the lock. -/

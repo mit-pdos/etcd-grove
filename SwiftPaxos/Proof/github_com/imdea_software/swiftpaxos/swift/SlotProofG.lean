@@ -119,6 +119,7 @@ theorem swift.Replica.handleMsg.slotSpecG.wp_proof (γ0 : sp.Names) (γc γm : G
   iunfold swift.descRest at Hrest
   icases Hrest with ⟨%pd, %hs0, %sqn, %df, Hpd, Hsqn, Hhs0, Hdf, Hpdok⟩
   wp_auto
+  icases HhL with ⟨%γHhL, #HhL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HhL] as ⟨Hlk, HH⟩
   iunfold swift.historyLInv at HH
   icases HH with ⟨%cs, Hcs, %Hcsl⟩
@@ -173,6 +174,7 @@ theorem swift.Replica.handleMsg.slotSpecG.wp_proof (γ0 : sp.Names) (γc γm : G
     imodintro
     iframe Hlk Hloan Hseqf Ha Hn3 Hrest
   -- `!desc.seq`: true; T16b inside `cntL`
+  icases HcntL with ⟨%γHcntL, #HcntL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HcntL] as ⟨Hlk, HC⟩
   iunfold swift.cntLInvR at HC
   icases HC with ⟨%n, %c, %T, Hsn, Hrc, HG⟩

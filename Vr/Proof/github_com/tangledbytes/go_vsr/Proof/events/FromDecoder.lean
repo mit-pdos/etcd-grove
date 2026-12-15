@@ -66,7 +66,7 @@ theorem events.wp_getFrameDecoder :
   iunfold events.frameDecoderSet at Hfs
   icases Hfs with ⟨%γh, #Hst, #Hlb⟩
   iunfold events.hookState at Hst
-  icases Hst with ⟨%mu, #Hmu, #Hlock⟩
+  icases Hst with ⟨%mu, #Hmu, %γlk, #Hlock⟩
   wp_auto
   wp_apply sync.Mutex.wp_Lock _ mu (events.hookLockInvFull γh) $$ [$Hlock] as ⟨Hown, Hinv⟩
   iunfold events.hookLockInvFull at Hinv

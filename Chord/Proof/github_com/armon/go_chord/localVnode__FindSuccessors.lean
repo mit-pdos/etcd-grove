@@ -74,8 +74,7 @@ theorem localVnode.FindSuccessors.wp_proofS
   icases Hsh2 with ⟨%lt, %t, #Hsat⟩
   (try wp_auto)
   icases Hmu with ⟨%γHmu, #Hmu⟩
-  wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [] as ⟨Hlk, Hinv⟩
-  · iframe Hmu
+  wp_apply wp_Lock _ _ (vnLockInv (GF := GF) ok lv γ) $$ [$Hmu] as ⟨Hlk, Hinv⟩
   iunfold vnLockInv at Hinv
   icases Hinv with ⟨%succS, %fingS, %succs, %fings, %lastf, %pred, %stab, %tmr, %started,
     Hsf, Hss, Hff, Hfs, Hlf, Hpr, Hst, Htm, Hg2, %Hinvp, #Hsp, #Hfp, #Hpp⟩

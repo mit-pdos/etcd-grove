@@ -526,6 +526,7 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
       all_goals try itrivial
       · -- `r.Stats.M["conflicted"]++` under `r.M`
         ihave #Hlock := isReplicaFw_lock _ _ _ _ _ _ $$ Hfw
+        icases Hlock with ⟨%γHlock, #Hlock⟩
         wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HR⟩
         unfold fwLockInv
         icases HR with ⟨Hcore, Hext⟩
@@ -695,6 +696,7 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
           -- `r.Stats.M["slow"]++` under `r.M` (`allCommitted` is `true`: no `weird`)
           ihave #Hlock := isReplicaFw_lock _ _ _ _ _ _ $$ Hfw
           try wp_auto
+          icases Hlock with ⟨%γHlock, #Hlock⟩
           wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HR⟩
           unfold fwLockInv
           icases HR with ⟨Hcore, Hext⟩
@@ -847,6 +849,7 @@ theorem wp_handlePreAcceptReply (hS : replica.Replica.SendMsg.spec (GF := GF))
           iintro ⟨Hins, Hrest, Hf, Hpd, Hob⟩
           ihave #Hlock := isReplicaFw_lock _ _ _ _ _ _ $$ Hfw
           try wp_auto
+          icases Hlock with ⟨%γHlock, #Hlock⟩
           wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HR⟩
           unfold fwLockInv
           icases HR with ⟨Hcore, Hext⟩

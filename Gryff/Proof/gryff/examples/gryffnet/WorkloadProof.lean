@@ -470,7 +470,7 @@ theorem wp_gens_next (g : Loc) (c : w64) :
     {{ (x : In), RET #(inV x); True }} := by
   wp_start as #Hg
   iunfold gensOk at Hg
-  icases Hg with ⟨%mu, %nsl, #Hmu, #Hn, #Hlk⟩
+  icases Hg with ⟨%mu, %nsl, #Hmu, #Hn, %γlk, #Hlk⟩
   wp_auto
   wp_apply sync.Mutex.wp_Lock $$ [$Hlk] as ⟨Hlocked, ⟨%ns, Hns⟩⟩
   ihave %Hl := ownSlice_len _ _ _ $$ Hns
@@ -597,7 +597,7 @@ theorem wp_Op [Perennial.gryff.model.GrN] [GryffCfg] (wp_op : op.spec (GF := GF)
   iunfold clientTok at Htok
   icases Htok with ⟨#Hst, #Hpkg, #Hinv, #Hlis⟩
   iunfold sysTok at Hst
-  icases Hst with ⟨%sp, %mu, %cl, %Hsys, #Hfix, #Hlk⟩
+  icases Hst with ⟨%sp, %mu, %cl, %Hsys, #Hfix, %γlk, #Hlk⟩
   subst Hsys
   ihave #Hfix' := Hfix
   iunfold sysFixed at Hfix'

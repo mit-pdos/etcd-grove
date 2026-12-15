@@ -196,10 +196,12 @@ def isTraceSink (s : Loc) (sc : SinkCtx GF) : IProp GF :=
 instance isTraceSink_persistent (s : Loc) (sc : SinkCtx GF) : Persistent (isTraceSink (GF := GF) s sc) := by
   unfold isTraceSink; infer_instance
 
-/-- **The sink's lock held** (`Begin` to `End`), at sequence number `r`. -/
-def sinkHeld (s : Loc) (r : Nat) : IProp GF :=
-  iprop(∃ mu : Loc, s.[github_com.hashicorp.raft.examples.antithesis.tracer.Sink, go!"mu"] ↦□ mu ∗
-    sync.ownMutex mu ∗ s.[github_com.hashicorp.raft.examples.antithesis.tracer.Sink, go!"seq"] ↦ W64 r ∗
+/-- **The sink's lock held** (`Begin` to `End`), at sequence number `r` (with the lock's `isMutex`,
+whose ghost names the held lock is at). -/
+def sinkHeld (s : Loc) (sc : SinkCtx GF) (r : Nat) : IProp GF :=
+  iprop(∃ (mu : Loc) (γm : internal.sync.LockNames),
+    s.[github_com.hashicorp.raft.examples.antithesis.tracer.Sink, go!"mu"] ↦□ mu ∗
+    sync.isMutex γm mu (sinkInv s sc) ∗ sync.ownMutex γm mu ∗ s.[github_com.hashicorp.raft.examples.antithesis.tracer.Sink, go!"seq"] ↦ W64 r ∗
     ⌜r < 2 ^ 64⌝)
 
 /-- **A report's step** (its caller's part, at the sink's state `r`): from the report state `R r` and

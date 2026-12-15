@@ -455,6 +455,7 @@ theorem swift.Replica.stopDescs.wp_specD
   wp_if_destruct
   · -- no descriptor signalled: read `routineCount`
     try wp_auto
+    icases HcntL with ⟨%γHcntL, #HcntL⟩
     wp_apply sync.Mutex.wp_Lock $$ [$HcntL] as ⟨Hclk, HC⟩
     iunfold swift.cntLInvR at HC
     icases HC with ⟨%sq, %rc0, %T0, Hsq, Hrc0, HcG⟩

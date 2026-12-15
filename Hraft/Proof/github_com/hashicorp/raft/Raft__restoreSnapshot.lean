@@ -181,6 +181,7 @@ theorem github_com.hashicorp.raft.Raft.restoreSnapshot.wp_proof
     rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"setLastSnapshot")]
     wp_call
     wp_auto
+    icases Hll with ⟨%γHll, #Hll⟩
     wp_apply (sync.Mutex.wp_Lock _ _ (lastLockInv r γ rc i)) $$ [$Hll] as ⟨Hown, HL⟩
     iunfold lastLockInv at HL
     icases HL with ⟨%li1, %lt1, %si1, %st1, Hx, Hy, Hsi, Hst, Hg', #Hsn0, Hb⟩

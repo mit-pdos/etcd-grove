@@ -44,6 +44,7 @@ theorem Sink.Emit.wp_proof (wp_emit : Sink.emit.spec (GF := GF))
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   try wp_auto
+  icases Hlk with ⟨%γHlk, #Hlk⟩
   wp_apply wp_Lock _ mu (sinkInv s sc) as ⟨Hown, Hinv⟩
   · iexact Hlk
   iunfold sinkInv at Hinv

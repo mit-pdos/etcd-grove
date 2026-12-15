@@ -107,8 +107,7 @@ theorem Sys.returned.wp_proof (γ : SwiftNames netDistGF) (c : Nat) (s : Loc) :
   icases Hs with ⟨%conf, %v, -, -, -, -, -, #Hmu, -⟩
   wp_auto
   icases Hmu with ⟨%γHmu, #Hmu⟩
-  wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-  · iexact Hmu
+  wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   icases HR with ⟨%d, Hd⟩
   wp_auto
   wp_apply sync.Mutex.wp_Unlock $$ [Hlocked Hd]
@@ -281,11 +280,10 @@ theorem op.wp_proof (γ : SwiftNames netDistGF) (γk : GName) (c : Nat)
   icases Hs' with ⟨%conf, %v, -, -, -, -, -, -, #Hopmu, -⟩
   wp_auto
   icases Hopmu with ⟨%γHopmu, #Hopmu⟩
-  wp_apply sync.Mutex.wp_Lock $$ [] as ⟨Hlocked, HR⟩
-  · iexact Hopmu
+  wp_apply sync.Mutex.wp_Lock $$ [$Hopmu] as ⟨Hlocked, HR⟩
   iunfold opInv at HR
   icases HR with ⟨%j, Hops, %Hj, Hst⟩
-  wp_auto
+  try wp_auto
   wp_apply op1.wp_proof γ γk c wp_connect wp_Write wp_Read s i Ψ j $$ [$Hops $Hst $Hupd]
     as %o ⟨HI, Ho⟩
   · iframe #; ipureintro; exact Hj

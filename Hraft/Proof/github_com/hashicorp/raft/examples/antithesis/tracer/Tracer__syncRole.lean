@@ -73,6 +73,7 @@ theorem Tracer.syncRole.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF
   · exfalso
     first | exact Hrnn Hif | exact Hif Hrnn | exact Hrnn (of_decide_eq_true Hif) | exact Hrnn (by simpa using Hif)
   (try wp_auto)
+  icases Hrl with ⟨%γHrl, #Hrl⟩
   wp_apply wp_Lock _ rm (roleInv t tc) as ⟨Hown, Hinv⟩
   · iexact Hrl
   (try wp_auto)

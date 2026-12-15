@@ -5219,7 +5219,7 @@ SPECIAL[_Z]['pre'][_i:_i] = [
     '  try wp_auto',
     '  iStructNamed «$r0»',
     '  imod sync.init_Mutex iprop(True) ⊤ («$r0_ptr».[_root_.Perennial.go_uber_org.zap.sinkRegistry, go!"mu"])',
-    '    $$ mu [] with #Hmu',
+    '    $$ mu [] with ⟨%γHmu, #Hmu⟩',
     '  · inext; itrivial',
     '  try wp_auto',
     '  wp_method_call',
