@@ -357,13 +357,13 @@ only them (`SetDowngradeInfo`, `cluster`). -/
 -- (k0, (a′), 2026-12-12) the lenses at the cluster's lock's URL map `U`, any (`clusterBeOnU`, `srvObjsOn`'s): the rows
 -- keep the lock's `U` (the version slot's share given back at its own lock)
 def clusterApplyOk (c : Loc) : IProp GF :=
-  iprop(□ ∀ (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
+  iprop(□ ∀ (secured : Bool) (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
       (RO : apply.RestM → IProp GF) (RW : IProp GF) (U : w64 → Option (List GoString))
       (Pr : GMap GoString backend.BktData → IProp GF),
     backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
     (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗
-    roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
+    roLens RO (fun r => iprop(srvRestOwnAt secured M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
     rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOnU c d.be U) -∗
     -- (I-L; D67 lead 24) the write right's saves update `Pr` (`True` at `Pr := True`, vacuous at `RW := False`)
     □ (RW -∗ RW ∗ □ ∀ (S : GoString → Prop) (bk bk' : GMap GoString backend.BktData), backend.rbUpdS Pr S bk bk') -∗
@@ -381,13 +381,13 @@ and `bootOkR`'s trusted clause `Hisc`, the rows `isClusterRest` keeps: `SetVersi
 `ClusterLaws.lean`); its wand takes the two cluster buckets in the backend's table (the savers' `UnsafePut`s)
 and the `versionChanged` field nil or a notifier (`SetVersion`'s `Notify`). -/
 def clusterApplyRest (c : Loc) : IProp GF :=
-  iprop(⌜c ≠ null⌝ ∗ □ ∀ (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
+  iprop(⌜c ≠ null⌝ ∗ □ ∀ (secured : Bool) (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
       (RO : apply.RestM → IProp GF) (RW : IProp GF) (U : w64 → Option (List GoString))
       (Pr : GMap GoString backend.BktData → IProp GF),
     backend.isBackend d.γB d.P W Pk d.be Pr -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.clusterBI⌝ -∗
     (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n ∗ (⌜n = null⌝ ∨ isNotifier n)) -∗
-    roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
+    roLens RO (fun r => iprop(srvRestOwnAt secured M d.γB c r ∗ clusterBeOnU c d.be U)) -∗
     rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOnU c d.be U) -∗
     -- (I-L; D67 lead 24) the write right's saves update `Pr` (`True` at `Pr := True`, vacuous at `RW := False`)
     □ (RW -∗ RW ∗ □ ∀ (S : GoString → Prop) (bk bk' : GMap GoString backend.BktData), backend.rbUpdS Pr S bk bk') -∗
@@ -535,7 +535,7 @@ def srvSnapRO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
       -- (prove-ps2-members, 2026-11-22) and the membership's buckets, which the cluster's `SetBackend`
       -- takes (`bootOk`'s, the user's approval of 2026-11-22)
       (d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI) ∧
-      E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))) ∧
+      srvRestShape E d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))) ∧
       -- (#30, 2026-11-22) `OpenSnapshotBackend`'s receipt bound (`backend.New`'s, `2 ^ 60`); it
       -- implies the `wbInit - 6` the walk's write-token stock needs
       receiptBound GF ≤ 2 ^ 60 ∧
@@ -634,7 +634,7 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
     (γt : GName) (d d' : mvcc.KBReal) (al ast lp cl : Loc)
     (hb : beSucc γ E γ' E') (hkb : E.BkTie = srvBkTie d) (hkb' : E'.BkTie = srvBkTie d')
     (hP : d'.P = d.P)
-    (hRO : E'.RO = srvRestOwnH E'.authMode d'.γB cl (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)))) :
+    (hRO : srvRestShape E' d'.γB cl (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)))) :
     srvSnapRO s ci E γr γt ∗ srvAlarmStoreAddr s ↦□ al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
       srvLessorAddr s ↦□ lease.lessorIface lp ∗ srvClusterAddr s ↦□ cl ⊢
     srvSnapRO s ci E' γr γt := by
@@ -824,7 +824,7 @@ def srvSnapApplied (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E
   iprop(∃ (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (E' : apply.AEnv GF) (b' : GoInterface)
       (st' : ApplyState) (d' : mvcc.KBReal) (x' : apply.ApplyKV) (cs' : Loc) (L : List w64),
     ⌜beSucc γ E γ' E' ∧ E'.BkTie = srvBkTie d' ∧ d'.P = d.P ∧
-      E'.RO = srvRestOwnH E'.authMode d'.γB cl (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot))) ∧
+      srvRestShape E' d'.γB cl (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot))) ∧
       loopOkL γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
       x'.log = kvModel γr.kv A' ∧ x'.crev = crevOf γr.kv A' ∧
       x'.chain = apply.alarmChain E.authOn false false ∧

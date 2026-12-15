@@ -1345,7 +1345,7 @@ def srvEnvOk (s : Loc) (γk : KVNames) (γ : ApplyNames) (ci : Loc) (E : apply.A
       -- With a crash writer, the session lends its read to the hook.
       ((E.PrB = (fun _ _ => iprop(True)) → γk.au = true → γ.rd = false ∧ E.adminGate) ∧
         (E.adminGate → E.PrB = (fun _ _ => iprop(True))))) ∧
-    ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = iprop(False) ∧
+    ∃ (γB : backend.BNames) (H : IProp GF), srvRestShape E γB cl H ∧ E.RW = iprop(False) ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
         H = srvObjsOn al st lp cl B.be (membership.memUrls (memBoot γr.boot)) ∧ B.P.has mvcc.membersBI ∧ srvLpFix s γk E
 

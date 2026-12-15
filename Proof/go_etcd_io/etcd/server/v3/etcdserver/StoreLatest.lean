@@ -769,20 +769,24 @@ theorem rwLens_authBeOn (γB : backend.BNames) (al stl lp cl bel : Loc) {U : w64
 
 /-- **The server's rest resource lends the store's half on its backend** (E3n): of
 `srvRestOwnH`'s objects (`srvObjsOn`), as the server builds `E.RO`. -/
-theorem roLends_authBeOn (M : auth.AuthMode) (γB : backend.BNames) (c al stl lp cl bel : Loc) {U : w64 → Option (List GoString)} :
-    ⊢ roLendsAuthBe (GF := GF) (srvRestOwnH M γB c (srvObjsOn al stl lp cl bel U)) stl bel := by
+theorem roLends_authBeOnAt (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (c al stl lp cl bel : Loc) {U : w64 → Option (List GoString)} :
+    ⊢ roLendsAuthBe (GF := GF) (srvRestOwnAtH secured M γB c (srvObjsOn al stl lp cl bel U)) stl bel := by
   iunfold roLendsAuthBe
   iintro !> %r HRO
-  iunfold srvRestOwnH at HRO
+  iunfold srvRestOwnAtH at HRO
   icases HRO with ⟨Hr, Hobj⟩
   iunfold srvObjsOn at Hobj
   icases Hobj with ⟨Hal, Hau, Hle, Hcl⟩
   iframe Hau
   iintro Hau
-  iunfold srvRestOwnH
+  iunfold srvRestOwnAtH
   iframe Hr
   iunfold srvObjsOn
   iframe Hal Hau Hle Hcl
+
+theorem roLends_authBeOn (M : auth.AuthMode) (γB : backend.BNames) (c al stl lp cl bel : Loc) {U : w64 → Option (List GoString)} :
+    ⊢ roLendsAuthBe (GF := GF) (srvRestOwnH M γB c (srvObjsOn al stl lp cl bel U)) stl bel :=
+  roLends_authBeOnAt (U := U) false M γB c al stl lp cl bel
 
 /-- **The authority with the tie and the admin steps' resource lend the latest-state resource
 with the write token** (the auth-on snapshot plan's Prove step, 2026-11-03): `auth.ownFuT_lend`'s

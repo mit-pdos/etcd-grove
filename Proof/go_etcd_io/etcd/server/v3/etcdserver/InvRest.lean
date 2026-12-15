@@ -902,6 +902,16 @@ def srvRestOwnAtH (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (c
 theorem srvRestOwnAtH_false (M : auth.AuthMode) (γB : backend.BNames) (c : Loc) (H : IProp GF) :
     srvRestOwnAtH false M γB c H = srvRestOwnH M γB c H := rfl
 
+/-- The server's rest predicate records which client owns the lease
+bucket. A backend with an ordinary writer always has the raw client. -/
+def srvRestShape (E : apply.AEnv GF) (γB : backend.BNames) (cl : Loc) (H : IProp GF) : Prop :=
+  ∃ secured : Bool, E.RO = srvRestOwnAtH secured E.authMode γB cl H ∧
+    (E.PrB = (fun _ _ => iprop(True)) → secured = false)
+
+theorem srvRestShape_raw {E : apply.AEnv GF} {γB : backend.BNames} {cl : Loc} {H : IProp GF}
+    (h : E.RO = srvRestOwnH E.authMode γB cl H) : srvRestShape E γB cl H :=
+  ⟨false, h, fun _ => rfl⟩
+
 /-- **The server's `AEnv.RW` with its objects' backend parts `H`** (S7c). -/
 def srvRestRWH (γB : backend.BNames) (H : IProp GF) : IProp GF := iprop(srvRestRW γB ∗ H)
 
