@@ -58,6 +58,7 @@ axiom opaqueInitsOk :
         defaultVersionedKubernetesFeatureGates.init] : List val),
     {{ (True : IProp GF) }} (App (Val v) (Val #())) {{ RET #(); True }}
 
+include sem in
 /-- **The trust boundary: `k8s_io.client_go.features`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`TrustedCode/k8s_io/client_go/features.lean`: `features.go`'s, the env-var gates over the feature table stored in `featureGates`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).

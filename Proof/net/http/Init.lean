@@ -42,6 +42,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+include sem in
 /-- **The trust boundary: `net.http`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`TrustedCode/net/http.lean`: `http2.go`: `http2.LocalAddrContextKey = LocalAddrContextKey; http2.NoBody = NoBody`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
@@ -61,6 +62,7 @@ theorem init_0_implOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `net.http`'s `init` (`init.«1»`) returns.** Its body is the
 `opaque` `init.«1».impl` (`TrustedCode/net/http.lean`: `servemux121.go`: `if httpmuxgo121.Value() == "1" { use121 = true; httpmuxgo121.IncNonDefault() }`, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«1»_unfold`).

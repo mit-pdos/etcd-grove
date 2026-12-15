@@ -52,6 +52,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `MdToMetadataProto`'s initializer returns.** Its body is the
 `opaque` `MdToMetadataProto.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `MdToMetadataProto = mdToMetadataProto`, `binarylog_testutil.go`, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). It stores a top-level function value (a test-only export) into the variable:
@@ -70,6 +71,7 @@ theorem MdToMetadataProto_initOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `AddrToProto`'s initializer returns.** Its body is the
 `opaque` `AddrToProto.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `AddrToProto = addrToProto`, `binarylog_testutil.go`, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). It stores a top-level function value (a test-only export) into the variable:
@@ -88,6 +90,7 @@ theorem AddrToProto_initOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `longMethodConfigRegexp`'s initializer returns.** Its body is the
 `opaque` `longMethodConfigRegexp.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `longMethodConfigRegexp = regexp.MustCompile(longMethodConfigRegexpStr)`, `env_config.go`, the constant `` ^([\w./]+)/((?:\w+)|[*])(.+)?$ ``, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). `MustCompile` panics only if its pattern does not compile, and this constant
@@ -109,6 +112,7 @@ theorem longMethodConfigRegexp_initOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `headerConfigRegexp`'s initializer returns.** Its body is the
 `opaque` `headerConfigRegexp.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `headerConfigRegexp = regexp.MustCompile(headerConfigRegexpStr)`, `env_config.go`, the constant `` ^{h(?::(\d+))?}$ ``, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). `MustCompile` panics only if its pattern does not compile, and this constant
@@ -130,6 +134,7 @@ theorem headerConfigRegexp_initOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `messageConfigRegexp`'s initializer returns.** Its body is the
 `opaque` `messageConfigRegexp.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `messageConfigRegexp = regexp.MustCompile(messageConfigRegexpStr)`, `env_config.go`, the constant `` ^{m(?::(\d+))?}$ ``, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). `MustCompile` panics only if its pattern does not compile, and this constant
@@ -151,6 +156,7 @@ theorem messageConfigRegexp_initOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `headerMessageConfigRegexp`'s initializer returns.** Its body is the
 `opaque` `headerMessageConfigRegexp.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `headerMessageConfigRegexp = regexp.MustCompile(headerMessageConfigRegexpStr)`, `env_config.go`, the constant `` ^{h(?::(\d+))?;m(?::(\d+))?}$ ``, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). `MustCompile` panics only if its pattern does not compile, and this constant
@@ -172,6 +178,7 @@ theorem headerMessageConfigRegexp_initOk_witness :
   iapply HΦ
   itrivial
 
+include sem in
 /-- **The trust boundary: `google_golang_org.grpc.internal.binarylog`'s variable `DefaultSink`'s initializer returns.** Its body is the
 `opaque` `DefaultSink.init` (`TrustedCode/google_golang_org/grpc/internal/binarylog.lean`: `DefaultSink Sink = &noopSink{}`, `sink.go`, untranslated), an uninterpreted constant the same in every
 semantics instance, which `initialize'` calls directly (no function-table entry). It allocates an empty struct and stores the interface value into the variable: it

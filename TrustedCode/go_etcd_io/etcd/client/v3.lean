@@ -44,7 +44,7 @@ FuncUnfold init.«0» [] init.«0».impl`), and the one claim made about it is t
 read this constant as `λ: <>, #()` and it is the theorem `init_0_implOk_witness` (same file). Until
 2026-12-15 the init was names-only and the axiom `initFuncsOk` was about `@! init.«0»`, the table entry
 of whatever instance, which an instance binding it to a non-returning body refuted (etcd-grove#94). -/
-opaque init.«0».impl : val
+opaque init.«0».impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

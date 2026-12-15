@@ -8,16 +8,16 @@
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/(Link|Results)\.lean$
 axiom context.WithValue.wp_proof 13373486472089185988
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
-axiom prometheus.GaugeVec.WithLabelValues.implOk 7790226485679538843
-axiom prometheus.HistogramVec.WithLabelValues.implOk 16544337400080449927
-axiom prometheus.histogram.Observe.implOk 15999510379505035312
+axiom prometheus.GaugeVec.WithLabelValues.implOk 6946806530935110958
+axiom prometheus.HistogramVec.WithLabelValues.implOk 15188985095694314941
+axiom prometheus.histogram.Observe.implOk 6546286413456723588
 axiom proto.Marshal.wp_proof 456025481542121744
 axiom proto.Size.wp_proof 14803234291184421461
 axiom proto.Unmarshal.wp_proof 13348587000803964113
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom semver.NewVersion.wp_proof 5021943431836690282
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 1422340926684114950
+axiom storage.NewBackendQuota.wp_proof 6950427744719167160
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom txn.WarnOfExpensiveRequest.wp_proof 7070828876125111136
 axiom txn.WarnOfFailedRequest.wp_proof 6276582228448449861

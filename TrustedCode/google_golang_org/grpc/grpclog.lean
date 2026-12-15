@@ -34,7 +34,7 @@ read this constant as `λ: <>, #()` and it is the theorem `init_0_implOk_witness
 2026-12-15 the init was names-only and the axiom `initFuncsOk` was about `@! init.«0»`, the table entry
 of whatever instance, which an instance binding it to a non-returning body refuted
 (vasnesterov/etcd-grove `Audit/NoGoSemantics.lean`, `no_go_semantics_grpclog`). -/
-opaque init.«0».impl : val
+opaque init.«0».impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

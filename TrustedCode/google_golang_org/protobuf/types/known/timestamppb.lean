@@ -34,7 +34,7 @@ claim made about it is the trust-boundary axiom `init_0_implOk`
 `init_0_implOk_witness` reads this constant as `λ: <>, #()`. Translated (types only) for the type `Timestamp`
 of prometheus `counter`'s field `createdTs`, so that `counter`'s struct and methods translate (#94 N1,
 2026-12-15). -/
-opaque init.«0».impl : val
+opaque init.«0».impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end
