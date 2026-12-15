@@ -422,7 +422,7 @@ theorem NewServer.wp_proofRCoreGuarded
     (h51 : lease.lessor.Detach.spec (GF := GF) (hG := hG))
     (h52 : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
     (h53 : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (h54 : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (h54 : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
     (h55 : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (h56 : lease.Lease.TTL.spec (GF := GF) (hG := hG))
     (h57 : lease.lessor.Promote.spec (GF := GF) (hG := hG))
@@ -477,7 +477,7 @@ theorem NewServer.wp_proofRCoreGuarded
     -- (leases T3, 2026-10-25) the backend's delete, for the lessor's in the store's contract
     (h94 : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
     -- (the lease-revoke plan, 2026-10-31) the lessor's `Revoke`, for `isApplyLessor`'s clause
-    (h95 : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (h95 : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
     -- (2026-11-01, J8a-5) the alarm store's `Get` with no alarm, for the uber-applier's construction
     (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     -- (R-D1, 2026-11-04) the error paths' `b.Close()` (until then `bootOk`'s `#Hclose`)
@@ -2291,6 +2291,12 @@ theorem NewServer.wp_proofRCoreGuarded
     Hγl (by rw [HρRaft]) hrowMode hprLive (by intro _ id; rw [appliedTableM_true, HρRaft]; rfl)
     $$ [$Hlown $Hlrvk $Hlrdinv $HAr] with
       ⟨Hlown, Hlhandles, HdomGate, Htag, #HmemberTag⟩
+  ihave #Hjournal : srvJournal Eactive ρ.rd $$ []
+  · iunfold srvJournal; iintro !> %hm
+    ihave Hmt := HmemberTag $$ %(show m = .revocable by rwa [← lease.bootCfg_lm Hlbc])
+    iunfold etcd_dist.server.memberTag at Hmt
+    icases Hmt with ⟨%hp,#Hmon⟩
+    iframe Hmon; ipureintro; exact Or.inl hp.1
   ihave #Hapl := snap_isApplyLessorLegacy Eactive (U := membership.memUrls (memBoot γ.boot)) h49 h50 h51 h52 h53 h54 h55 h56 h95 M alst astl lp bc.cl'
       ({ d with cm := true } : mvcc.KBReal) γm (mvcc.api.mvccW d.gx)
       (batchLockInv γA (TMr γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) hook Hhknn HlP (etcd_dist.Skel.srvPrI ρ.rd γ.boot.length γA.ph.ls)
@@ -3006,6 +3012,7 @@ theorem NewServer.wp_proofRCoreGuarded
   · -- `#Hkvi` (`srvKVInvsU`'s, as the component's; m5a: at `.on γa`, as `NewServer`'s on arm)
     iapply (srvKVInvsM_C (GF := GF) (.on γa) s _ ρ.rd).1
     simp only [srvKVInvsU, srvKVInvs, kvInv, kvCertInv]
+    iframe Hjournal
     isplit
     · iframe Hkci Hsrl Hkvinv Htie
       isplitr

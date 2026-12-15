@@ -42,11 +42,11 @@ theorem incomingReleaseKV (hj : mvccBackend_join.law (GF := GF))
       inv shareN (srvShare E.γ d E.γl) ∗ srvShareQ E.γ d ∗ apply.ltHalf E L₀ ={⊤}=∗
       apply.envAus E C' ∗ mvccOpen E.γ ∗ mvccBackend E.γ 1 (etcdStorage d) (E.Pk d) ∗
       srvApi.wStQ E.γs (1 : Qp).half.half.half x.log x.crev ∗ apply.cmpRight true E x.crev ∗
-      E.RD ∗ apply.ltHalf E Lr ∗ apply.ltHalf E Lr ∗ apply.domainGate E ∗
+      E.RD ∗ apply.ltHalf E Lr ∗ apply.ltHalf E Lr ∗
       (∃ up : Loc, ⌜ua = interface.mkOk (go.GoType.PointerType apply.uberApplier.ty) #up⌝ ∗
         apply.uberOwn E C up x.chain) ∗
       (∃ L : List w64, ⌜E.lg = true → L = L₀⌝ ∗ txn.leasesKnown L (mvcc.stateAfter x.log) ∗
-        lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter x.log)) none) ∗
+        lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter x.log)) none ∗ apply.domainGateAt E L) ∗
       (∃ γt : srvApi.WTNames, ⌜E.Wt = srvApi.winTok γt⌝ ∗
         srvApi.winTieInv (srvApi.kvNx γr) Fr (mvccLeases E.γ) E.γs γt ∗ srvApi.winTok γt none) := by
   intro C C' Fr
@@ -82,12 +82,12 @@ theorem incomingReleaseKV (hj : mvccBackend_join.law (GF := GF))
   iunfold srvApi.winTieRes at Htie
   icases Htie with ⟨%γt,%hwt,#Hinv,-⟩
   imodintro
-  iframe Haus Ho Hmv Hcr HRD Hl1 Hl2 Hdom
+  iframe Haus Ho Hmv Hcr HRD Hl1 Hl2
   isplitl [Hw]; · rw [← hq]; iexact Hw
   isplitl [Hup]
   · iexists up; iframe Hup; ipureintro; exact hup
-  isplitl [Hu]
-  · iexists L; iframe Hknown
+  isplitl [Hu Hdom]
+  · iexists L; iframe Hknown Hdom
     isplitr; · ipureintro; exact heq
     rw [← hwin]; iexact Hu
   iexists γt
@@ -132,7 +132,7 @@ theorem incomingApplyKV (Hp : mvcc.api.persistent.law (GF := GF))
       mvccBackend E.γ TimerSlot.callerShare (etcdStorage d) (batchLockInv α T) ∗
       token γL ∗ backend.plHookRO d.γB g ∗
       lease.leaseOwn (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) ∗
-      lease.lessorRdOf (mvccLeases E.γ) ∗ lease.leaseHandles (mvccLeases E.γ) L ∗ apply.ltHalf E L ∗ apply.domainGate E ∗
+      lease.lessorRdOf (mvccLeases E.γ) ∗ lease.leaseHandles (mvccLeases E.γ) L ∗ apply.ltHalf E L ∗ apply.domainGateAt E L ∗
       (∃ rd : GoFunc, lease.rdOwn (mvccLeases E.γ) rd ∗ mvccDeleter rd E.γ) ∗ E.RD ∗
       srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
@@ -153,53 +153,15 @@ theorem incomingApplyKV (Hp : mvcc.api.persistent.law (GF := GF))
     $$ [Hmv Hbe Hg Hpool Hrt Hlv Hread Hub Hreturn Htimer] with ⟨Hmv,-,HB⟩
   · simp only [E',snapE_γ,snapE_γbe,snapE_γlv]
     iframe Hmv Hbe Hg Hro Hpool Hrt Hlv Hread Hub Hreturn Htimer
-  ihave Hdom : apply.domainGate E' $$ [Hdom]
-  · iunfold apply.domainGate at Hdom
-    iunfold apply.domainGate
-    iintro %h
-    have hr : apply.rawDomain E := by
-      rcases h with h|h
-      · exact Or.inl h
-      exact absurd (congrFun h d) hpr
-    ihave Hd := Hdom $$ %hr
-    iExactEq Hd; rfl
+  have hr : apply.rawDomain E' → apply.rawDomain E := by
+    rintro (h|h)
+    · exact Or.inl h
+    exact absurd (congrFun h d) hpr
+  ihave Hdom := domainGateAt_cast E E' L rfl rfl hr $$ Hdom
   iapply snap_applyKV_at (γL := γL) (γA := α) (lw := ρ.lw) B C s γ ci E ρ γr π P d g up opts
     w RD al ast lp cl x A L (kvAuth γr.kv A) hxl hnl hEw Pr TM true
   iframe Hup Hown Hua Hst Hwt HmO Htok HB Hhk Hlo Hlr Hrv Hlt Hdom Hrd HRD Hrev Hauth Hw Hwok HRD0
   isplitl [Hcmp]; · iExactEq Hcmp; rfl
   iExactEq Hmv; rfl
-
-/-- A snapshot can replace all leases. The writer moves to the incoming
-prefix and the lessor publishes its new domain during Recover. -/
-theorem incomingDomain (E : apply.AEnv GF) (r : ReadNames) (A B : List EntryModel)
-    (L T : List w64) (hp : A <+: B)
-    (he : E.lpRow ≠ none → ∀ id, id ∈ (appliedTableM r B).ids ↔ id ∈ T) :
-    srvTag E r A ∗ srvRLogLb r.raft B ∗ apply.domainGate E ∗ lease.leaseHandles (mvccLeases E.γ) L ⊢
-    ∃ D, lease.domainIn D (mvccLeases E.γ) L T True ∗
-      (lease.domainOut D (mvccLeases E.γ) T -∗ lease.leaseHandles (mvccLeases E.γ) T ∗
-        apply.domainGate E ∗ srvTag E r B) := by
-  iintro ⟨Ht,#HB,Hg,Hh⟩
-  ihave Ht := srvTag_mono E r _ _ hp $$ Ht
-  by_cases h : E.lpRow = none
-  · iexists none
-    rw [lease.domainIn_none,lease.domainOut_none]
-    iunfold lease.leaseRevokers
-    iunfold apply.domainGate at Hg
-    ihave Hd := Hg $$ %(Or.inl h)
-    iframe Hh Hd
-    iintro ⟨Hh,Hd⟩
-    iframe Hh Ht
-    iunfold apply.domainGate; iintro -; iexact Hd
-  iunfold srvTag at Ht
-  iunfold srvTag
-  rw [ite_eq_left (Option.isSome_iff_ne_none.mpr h)]
-  icases Ht with ⟨Hw,#Hrd⟩
-  iexists some (leaseTags.writer (GF := GF) (mvccLeases E.γ) r B)
-  simp only [lease.domainIn,lease.domainOut,lease.domainPre,lease.domainPost,
-    Option.getD_some,ite_eq_left trivial]
-  iframe Hh
-  isplitl [Hw]
-  · iapply leaseTags.write _ _ _ _ (he h); iframe Hw HB
-  iintro ⟨Hh,Hw⟩; iframe Hh Hg Hw Hrd
 
 end Perennial.EtcdGrove.etcd_dist.Skel

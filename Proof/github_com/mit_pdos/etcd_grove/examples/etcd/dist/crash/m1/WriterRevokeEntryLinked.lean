@@ -566,7 +566,7 @@ theorem EtcdServer.wp_applyEntryRevokeCrBootOpt (γil : GName) (qo : Option Qp) 
             exact congrArg Prod.fst (ilModel_revoke γr k0 A m rq lid Htyp hdata hdec hr hlid hv
               (Hxch.symm.trans Hch) (by rw [hpreE, List.nil_append]; exact hrs)
               (by rw [hpreE, List.nil_append, ← hSm']; exact hyes) hmem)
-          iapply srvTag_plan E γr (A ++ [m]) _ _ _ _ (fun h => (HEo.2.2.1.2.2.2.1.1 h).1) ?_
+          iapply srvTag_plan E γr (A ++ [m]) _ _ _ _ _ ?_
           · intro _ hmem id
             change id ∈ (appliedTableM γr (A ++ [m])).ids ↔ _
             rw [hnew hmem]

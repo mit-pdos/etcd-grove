@@ -314,7 +314,7 @@ theorem NewServer.wp_proofFreshGuarded
     (h51 : lease.lessor.Detach.spec (GF := etcdDistGF) (hG := hG))
     (h52 : lease.lessor.SetRangeDeleter.spec (GF := etcdDistGF) (hG := hG))
     (h53 : lease.lessor.Lookup.spec (GF := etcdDistGF) (hG := hG))
-    (h54 : lease.lessor.Grant.spec (GF := etcdDistGF) (hG := hG))
+    (h54 : lease.lessor.Grant.specDomain (GF := etcdDistGF) (hG := hG))
     (h55 : lease.lessor.Checkpoint.spec (GF := etcdDistGF) (hG := hG))
     (h56 : lease.Lease.TTL.spec (GF := etcdDistGF) (hG := hG))
     (h57 : lease.lessor.Promote.spec (GF := etcdDistGF) (hG := hG))
@@ -369,7 +369,7 @@ theorem NewServer.wp_proofFreshGuarded
     -- (leases T3, 2026-10-25) the backend's delete, for the lessor's in the store's contract
     (h94 : backend.batchTxBuffered.UnsafeDelete.spec (GF := etcdDistGF) (hG := hG))
     -- (the lease-revoke plan, 2026-10-31) the lessor's `Revoke`, for `isApplyLessor`'s clause
-    (h95 : lease.lessor.Revoke.spec (GF := etcdDistGF) (hG := hG))
+    (h95 : lease.lessor.Revoke.specDomain (GF := etcdDistGF) (hG := hG))
     -- (2026-11-01, J8a-5) the alarm store's `Get` with no alarm, for the uber-applier's construction
     (hAG : v3alarm.AlarmStore.Get.spec (GF := etcdDistGF) (hG := hG))
     -- (R-D1, 2026-11-04) the error paths' `b.Close()` (until then `bootOk`'s `#Hclose`)
@@ -2403,6 +2403,12 @@ theorem NewServer.wp_proofFreshGuarded
     Hγl (by rw [HρRaft]) hrowMode hprLive (fun _ _ => Iff.rfl)
     $$ [$Hlown $Hlrvk $Hlrdinv $Hrlb] with
       ⟨Hlown, Hlhandles, HdomGate, Htag, #HmemberTag⟩
+  ihave #Hjournal : srvJournal Eguard ρ.rd $$ []
+  · iunfold srvJournal; iintro !> %hm
+    ihave Hmt := HmemberTag $$ %(show m = .revocable by rwa [← lease.bootCfg_lm Hlbc])
+    iunfold etcd_dist.server.memberTag at Hmt
+    icases Hmt with ⟨%hp,#Hmon⟩
+    iframe Hmon; ipureintro; exact Or.inl hp.1
   ihave #Hapl := snap_isApplyLessorLegacy Eguard (U := membership.memUrls (memBoot γ.boot)) h49 h50 h51 h52 h53 h54 h55 h56 h95 M alst astl lp bc.cl'
       ({ d with cm := true } : mvcc.KBReal) γm (mvcc.api.mvccW d.gx)
       (PkMV) hook Hhknn HlP (srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)
@@ -3122,6 +3128,7 @@ theorem NewServer.wp_proofFreshGuarded
   isplitr
   · iapply (srvKVInvsM_C (GF := etcdDistGF) (.on γa) s _ ρ.rd).1
     simp only [srvKVInvsU, srvKVInvs, kvInv, kvCertInv]
+    iframe Hjournal
     isplit
     · iframe Hkci Hsrl Hkvinv Htie
       isplitr

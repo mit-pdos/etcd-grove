@@ -282,7 +282,7 @@ theorem NewServer.wp_proofRCoreSel
     (h51 : lease.lessor.Detach.spec (GF := GF) (hG := hG))
     (h52 : lease.lessor.SetRangeDeleter.spec (GF := GF) (hG := hG))
     (h53 : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
-    (h54 : lease.lessor.Grant.spec (GF := GF) (hG := hG))
+    (h54 : lease.lessor.Grant.specDomain (GF := GF) (hG := hG))
     (h55 : lease.lessor.Checkpoint.spec (GF := GF) (hG := hG))
     (h56 : lease.Lease.TTL.spec (GF := GF) (hG := hG))
     (h57 : lease.lessor.Promote.spec (GF := GF) (hG := hG))
@@ -337,7 +337,7 @@ theorem NewServer.wp_proofRCoreSel
     -- (leases T3, 2026-10-25) the backend's delete, for the lessor's in the store's contract
     (h94 : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
     -- (the lease-revoke plan, 2026-10-31) the lessor's `Revoke`, for `isApplyLessor`'s clause
-    (h95 : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (h95 : lease.lessor.Revoke.specDomain (GF := GF) (hG := hG))
     -- (2026-11-01, J8a-5) the alarm store's `Get` with no alarm, for the uber-applier's construction
     (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     -- (R-D1, 2026-11-04) the error paths' `b.Close()` (until then `bootOk`'s `#Hclose`)
@@ -2831,7 +2831,10 @@ theorem NewServer.wp_proofRCoreSel
       isplitr
       · iexact HwTie
       iexact Hlrdinv
-    · iapply srvUberOn_of_kit hKit
+    · isplit; rotate_left
+      · iunfold srvJournal; iintro !> %hm
+        simp [KVNames.lg_eq, hm] at Hlg
+      iapply srvUberOn_of_kit hKit
       iPkgInit
   isplitr
   · ipureintro
