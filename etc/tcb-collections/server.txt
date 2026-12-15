@@ -24,12 +24,12 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/(Link|Results)\.lean$
-axiom EtcdServer.leaseTimeToLive.wp_proof 12233184118073406802
-axiom EtcdServer.monitorClusterVersions.wp_proof 17687034217395338347
-axiom EtcdServer.monitorStorageVersion.wp_proof 5226093540755695825
-axiom EtcdServer.rangeStream.wp_proof 5054662250681675025
+axiom EtcdServer.leaseTimeToLive.implOk 12233184118073406802
+axiom EtcdServer.monitorClusterVersions.implOk 17687034217395338347
+axiom EtcdServer.monitorStorageVersion.implOk 5226093540755695825
+axiom EtcdServer.rangeStream.implOk 5054662250681675025
 axiom NewLoggableTxnRequest.wp_proof 5808058595387938442
-axiom NewRaftLoggerZap.wp_proof 979192242203182539
+axiom NewRaftLoggerZap.implOk 979192242203182539
 axiom RangeRequest.String.wp_proof 1657697191162851352
 axiom auth.authStore.AuthInfoFromTLS.wp_proof 6653188054867985576
 axiom auth.newTokenProviderJWT.wp_proof 8449172776977568782
