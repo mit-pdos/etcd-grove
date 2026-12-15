@@ -10,8 +10,8 @@ Lean-first (no Rocq counterpart).
 * hashKV (`levelTok 0 ∗ mvccReaders E.γ 1`): level 0, and the store token of the gRPC run pool's item (level 3,
   `threadPool.borrowL`), the item's other two parts kept under the later the borrow gives
   (`etcdhttp.peerLend_hkv`; `mvccReaders` is timeless by mvcc's `persistent.law`);
-* downgrade (`srvReadReader s γr`), version (`srvBemuReader s ∗ mvccReaders E.γ 1`): **only under a later**
-  (`etcdhttp.peerLend_dgL`, `etcdhttp.peerLend_verL`, at `▷ X`). The run pool's item is not timeless (the two
+* downgrade (`srvReadReader s γr`), version (a backend reader, live flag share and level 0 token): **only under a later**
+  (`etcdhttp.peerLend_dgL`, `etcdhttp.peerLend_verLive`, at `▷ X`). The run pool's item is not timeless (the two
   reader slots are `sync.ownRWMutex`, which holds the lock's invariant), `borrowL` gives `▷ R`, and nothing in a
   request's `handlerFor` contract (no later credit, unlike grpc's run contract, which has `£ 1`) strips it
   before the route's handler runs. So these two routes are lent at `▷ X`, and their route specs are stated at the
@@ -194,6 +194,37 @@ theorem etcdhttp.peerLend_leaseL (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s 
   ihave HI : iprop(▷ (mvcc.api.mvccReaders E.γ 1 ∗ srvReadReader s γr ∗ srvBemuReader s)) $$ [Hm Hrd Hbe]
   · inext; iframe
   imod etcdhttp.giveBackL_later srvRunN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp Hl HI] with H3
+  · iframe; iframe #
+  imodintro
+  iframe HR
+  iapply (etcdhttp.threadTok_levels0123 (GF := GF) HT).2
+  iframe
+
+/-- **The version route's need, under a later** (`/version` Stage C): a named `bemu` reader slot and
+a share of the server's live flag `E.γlv = false` from `srvVerPool` (borrowed at level 3), paired
+with `levelTok 0` (for `backend.rdPool`). -/
+theorem etcdhttp.peerLend_verLive (HT : 4 ≤ threadBound GF) (Rs : IProp GF) (s : Loc) (E : apply.AEnv GF) :
+    srvVerPool s E ⊢
+      http.rsLends iprop(Rs ∗ threadTok)
+        iprop(▷ (srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false ∗ levelTok 0)) := by
+  iintro #Hp
+  iunfold srvVerPool at Hp
+  icases Hp with ⟨%γ, #Hp⟩
+  unfold http.rsLends
+  iintro !> ⟨HR, Ht⟩
+  icases (etcdhttp.threadTok_levels0123 (GF := GF) HT).1 $$ Ht with ⟨H0, H1, H2, H3, H4⟩
+  imod threadPool.borrowL srvVerN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp H3] with ⟨HI, Hl⟩
+  · iframe; iframe #
+  imodintro
+  isplitl [HI H0]
+  · inext
+    icases HI with ⟨Hbe, Hlv⟩
+    iframe Hbe Hlv H0
+  iintro Hv
+  icases Hv with ⟨Hbe, Hlv, >H0⟩
+  ihave HI : iprop(▷ (srvBemuReaderAt s E.γbe E.γlv ∗ dghostVar E.γlv (DFrac.own lvPoolShare) false)) $$ [Hbe Hlv]
+  · inext; iframe Hbe Hlv
+  imod etcdhttp.giveBackL_later srvVerN 3 γ _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hp Hl HI] with H3
   · iframe; iframe #
   imodintro
   iframe HR

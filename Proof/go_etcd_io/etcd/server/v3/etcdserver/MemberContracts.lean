@@ -113,8 +113,9 @@ number of times: answering the caller's `Qfw` and an error `errors.Is` and `togR
 peer handler, `etcdhttp/peer.go`, is not translated): that check is the caller's `Qfw`. (lease 7(b) Phase A,
 2026-12-09, coordinator-E #84 7554219644) At a plain peer URL (`types.plainPeerURL`: `http://` and a host:port, no
 path), as `PromoteMember` passes the leader's (`waitLeader`): the request's path is then
-`/members/promote/<id>`, never `/leases/internal`, whose names-only `POST`s must carry a time-to-live request
-(`http.namesOnlyReq`; `promoteMemberHTTP` sends an empty body). -/
+`/members/promote/<id>`. (peer-exclusion, 2026-12-12) `http.namesOnlyReq` excludes `/members/promote/`, so
+`promoteHTTPOk` is never instantiated by any names-only axiom (`ClusterServer.MemberPromote` is not in the
+served KV/Lease/Auth RPC set). -/
 def promoteHTTPOk (id : w64) (Qfw : GoSlice → GoInterface → IProp GF) : IProp GF :=
   iprop(□ ∀ (cctx : GoInterfaceOk) (url : GoString) (rt : GoInterface),
     {{ ⌜types.plainPeerURL url⌝ }}

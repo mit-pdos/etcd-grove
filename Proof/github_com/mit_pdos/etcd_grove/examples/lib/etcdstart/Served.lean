@@ -198,7 +198,7 @@ theorem kvServeStocks_pools (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Em 
     kvServeStocks (GF := GF) s E γr ⊢ |={Em}=> srvRunPool s E γr ∗ srvRevokeBuilt s E := by
   iintro H
   unfold kvServeStocks
-  imod (srvRunPool_init s E γr Em) $$ H with ⟨#Hrp, #Hb⟩
+  imod (srvRunPool_init s E γr Em) $$ H with ⟨#Hrp, -, #Hb⟩
   imodintro
   iframe #
 

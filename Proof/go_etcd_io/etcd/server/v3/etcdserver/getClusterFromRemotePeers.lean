@@ -171,7 +171,7 @@ theorem getClusterFromRemotePeers.wp_proof
     wp_auto
     ihave #Hpa := Hprotos $$ %a %(List.mem_of_getElem? hx)
     wp_apply (hGet H «$r0_ptr» rt ti tmo cr a go!"/members" Hrt Hti hhost rfl
-      (by unfold http.urlPathPlain; decide)) $$ [] as %resp %err Hg
+      (by unfold http.urlPathPlain; decide) (by decide)) $$ [] as %resp %err Hg
     · iframe #
     icases Hg with (⟨%Herr, #HerrS⟩ | ⟨%Hnil, %γk, %st, %rd, #Hra, #Hrw, Hrr, #Hrc⟩)
     · -- `Get` failed: `continue`

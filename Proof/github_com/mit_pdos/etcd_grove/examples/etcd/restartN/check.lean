@@ -207,7 +207,7 @@ theorem check.wp_proof
   clear Ha
   -- the read call's resources (`srvRdCall`)
   iunfold srvServeStock at Hstk
-  icases Hstk with ⟨#Hb, Hpool⟩
+  icases Hstk with ⟨#Hb, Hpool, -⟩
   have h1p : 1 ≤ srvRevokePoolN := by unfold srvRevokePoolN backend.rdPoolN; omega
   icases bigSepL_replicate_one _ h1p $$ Hpool with ⟨⟨Hmr, -⟩, -⟩
   icases bigSepL_replicate_one _ etcdstart.one_le_memberReadN $$ Hrds with ⟨Hrr, -⟩

@@ -40,7 +40,7 @@ theorem Serve_dist.specAtOffActive_holds (lm : lease.Mode) (hm : lm ≠ .none) :
   have Hcg := Hcg.basic
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   iunfold server.memberUpAt at Hm
-  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, -, #Hrev, -, #HreqM, #HrdM, Hauth, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
     Hpc, #Hlr, -, #Hcca⟩
   have hn : Γ.kv.lm ≠ .none := by rw [hlmN]; exact hm
   simp only [Bool.cond_false, Bool.cond_true, hn, ↓reduceIte, serveLink]

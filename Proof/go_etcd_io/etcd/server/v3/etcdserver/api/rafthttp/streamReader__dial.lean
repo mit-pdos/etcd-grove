@@ -427,7 +427,7 @@ theorem rafthttp.streamReader.dial.wp_proof
     ihave #Hpr : ((raftHttpNet Rh).proto u.Host').req
         ⟨go!"GET", u.Host', streamPath ty lid, hs, []⟩ γk $$ []
     · simp only [raftHttpNet]
-      iapply raftProto_req_of_stream _ _ _ rfl
+      iapply raftProto_req_of_stream _ _ _ rfl (streamPfx_streamPath ty lid)
       iunfold streamReq
       iexists (γw, ty, lid)
       iframe #

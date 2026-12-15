@@ -90,6 +90,10 @@ theorem mvccApi_watchableStore_HashStorage_wp_api : watchableStore.HashStorage.s
   watchableStore.HashStorage.wp_api
     mvcc.hashStorage.wp_Store (fun h => mvcc.hashStorage.HashByRev.wp_proof h)
 
+theorem mvccApi_hashByRev_law_holds [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
+    hashByRev.law (GF := GF) :=
+  hashByRev.law_of mvcc.store.wp_hashByRev
+
 theorem mvccApi_metricsTxnWrite_End_wp_api : metricsTxnWrite.End.spec (GF := GF) :=
   metricsTxnWrite.End.wp_api
     mvcc.metricsTxnWrite.wp_End

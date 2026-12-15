@@ -36,8 +36,8 @@ theorem etcdhttp.versionHandler.wp_proof
     (hStr : semver.Version.String.spec (GF := GF) (hG := hG))
     (hServe : etcdhttp.serveVersion.spec (GF := GF) (hG := hG)) :
     etcdhttp.versionHandler.spec (GF := GF) (hG := hG) := by
-  intro H a sp Hproto
-  wp_start as #Hsrv
+  intro H a sp lg γbe γlv rv Hproto
+  wp_start as ⟨#Hsrv, #Hlga, #Hlgz⟩
   iapply wp_fupd
   wp_auto
   imod (typedPointsto_dfractional _ _).dfractional_persist (DFrac.own 1) $$ fn with #fn
@@ -52,9 +52,10 @@ theorem etcdhttp.versionHandler.wp_proof
   unfold http.handlerFnFor
   iintro !> %wi %r %R %γk %rd #HR %Hroute #Hreq Htk Hbody Hw Hhd %Hfl HRs
   have Hpath : R.path = etcdhttp.verPath := etcdhttp.verPath_of_muxRoute pats R Hroute.2
-  -- the reader slot comes under a later: the call's first step strips it
+  -- the live-bemu resource comes under a later: the call's first step strips it
   wp_auto_lc 1
-  imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 HRs with HRs
+  iunfold etcdhttp.verReqRes at HRs
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 HRs with ⟨Hbr, Hlv, Htok0⟩
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   ihave #Psemver : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
@@ -64,7 +65,8 @@ theorem etcdhttp.versionHandler.wp_proof
     simp only [membership.rcVerTok]
     itrivial
   try wp_auto
-  wp_apply hSV sp $$ [$HRs] as %sv ⟨HRs, Hsv⟩
+  wp_apply (hSV sp lg γbe γlv rv) $$ [$Hbr $Hlv $Htok0] as %sv ⟨Hbr, Hlv, Htok0, Hsv⟩
+  · iframe #
   try wp_auto
   icases Hcv with (%Hcn | ⟨%Hcn, %x, #Hx⟩) <;> icases Hsv with (%Hsn | ⟨%Hsn, %y, #Hy⟩)
   all_goals
@@ -79,8 +81,8 @@ theorem etcdhttp.versionHandler.wp_proof
     wp_apply (hServe H a wi r R γk rd _ _ Hproto Hpath) $$ [$Hw $Hhd] as Hres
     · iframe #
     try wp_auto
-    isplitl [HRs]
-    · inext; iexact HRs
+    isplitl [Hbr Hlv Htok0]
+    · iunfold etcdhttp.verReqRes; inext; iframe Hbr Hlv Htok0
     unfold http.handlerDone
     ileft
     icases Hres with (⟨-, %w', Hw⟩ | ⟨-, %k, Hw⟩) <;> iexists _, _ <;> iexact Hw
