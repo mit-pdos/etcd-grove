@@ -9,3 +9,4 @@ roots ^Proof/go_etcd_io/bbolt/(Link|Results)\.lean$
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
 axiom strings.ToLower.wp_proof 16457426576493060671
+opaque Perennial.os.Getpagesize.impl

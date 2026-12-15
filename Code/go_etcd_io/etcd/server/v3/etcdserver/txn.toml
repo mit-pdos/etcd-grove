@@ -45,5 +45,10 @@ imports = ["!*", "bytes", "context", "fmt", "math", "reflect", "sort", "strings"
   "go.etcd.io/etcd/pkg/v3/traceutil", "go.etcd.io/etcd/server/v3/etcdserver/errors",
   "go.etcd.io/etcd/server/v3/lease", "go.etcd.io/etcd/server/v3/storage/mvcc"]
 
+# (etcd-grove#94 N8, 2026-12-15) `WarnOfExpensiveRequest`, `WarnOfFailedRequest` trusted: an `opaque` body (TrustedCode/go_etcd_io/etcd/server/v3/etcdserver/txn.lean), the same
+# in every semantics instance, to which the `Assumptions` pin the table entry; the one claim made about
+# it is its trust-boundary axiom `<X>.implOk`, with a model witness `<X>.implOk_witness`
+# (notes/axiom-review/pinN8-small.md). Until then names-only, the axiom over the table entry.
+trusted = ["WarnOfExpensiveRequest", "WarnOfFailedRequest"]
 # translate the definitions of all type declarations goose supports
 translate_types = true

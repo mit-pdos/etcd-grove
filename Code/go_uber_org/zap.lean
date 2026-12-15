@@ -17,6 +17,7 @@ public import Perennial.Code.strings
 public import Code.go_uber_org.zap.internal.bufferpool
 public import Code.net.url
 public import Perennial.Golang.Defn
+public import TrustedCode.go_uber_org.zap
 
 @[expose] public section
 
@@ -3202,6 +3203,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Uint32_unfold : FuncUnfold Uint32 [] Uint32.impl
   Stringer_unfold : FuncUnfold Stringer [] Stringer.impl
   Time_unfold : FuncUnfold Time [] Time.impl
+  Stack_unfold : FuncUnfold Stack [] Stack.impl
   Duration_unfold : FuncUnfold Duration [] Duration.impl
   NewAtomicLevel_unfold : FuncUnfold NewAtomicLevel [] NewAtomicLevel.impl
   NewAtomicLevelAt_unfold : FuncUnfold NewAtomicLevelAt [] NewAtomicLevelAt.impl
@@ -3285,6 +3287,7 @@ attribute [instance] Assumptions.objects_instance
   Assumptions.Uint32_unfold
   Assumptions.Stringer_unfold
   Assumptions.Time_unfold
+  Assumptions.Stack_unfold
   Assumptions.Duration_unfold
   Assumptions.NewAtomicLevel_unfold
   Assumptions.NewAtomicLevelAt_unfold

@@ -8,3 +8,4 @@
 #   etc/tcb-report.py --collection etc/tcb-collections/remote-counter.txt --check    against the lines below
 #   etc/tcb-report.py --collection etc/tcb-collections/remote-counter.txt --check --update
 roots ^Net/Proof/github_com/mit_pdos/etcd_grove/examples/lib/remote/
+opaque Perennial.os.Getpagesize.impl

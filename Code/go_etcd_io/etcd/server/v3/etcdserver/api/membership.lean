@@ -22,6 +22,7 @@ public import Perennial.Code.errors
 public import Net.Code.models_lab.jsoncodec
 public import Code.path
 public import Perennial.Golang.Defn
+public import TrustedCode.go_etcd_io.etcd.server.v3.etcdserver.api.membership
 
 @[expose] public section
 
@@ -8230,6 +8231,7 @@ class RaftCluster.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   ptr_SetID_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"SetID" RaftCluster.SetID.impl
   ptr_SetVersion_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"SetVersion" RaftCluster.SetVersion.impl
   ptr_SetVersionChangedNotifier_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"SetVersionChangedNotifier" RaftCluster.SetVersionChangedNotifier.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"String" RaftCluster.String.impl
   ptr_Unlock_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"Unlock" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef RaftCluster.ty go!"Mutex"))) (Var "$r"))))
   ptr_UnsafeLoad_unfold : MethodUnfold (go.GoType.PointerType RaftCluster.ty) go!"UnsafeLoad" RaftCluster.UnsafeLoad.impl
@@ -8285,6 +8287,7 @@ attribute [instance] RaftCluster.TypeAssumptions.type_repr
   RaftCluster.TypeAssumptions.ptr_SetID_unfold
   RaftCluster.TypeAssumptions.ptr_SetVersion_unfold
   RaftCluster.TypeAssumptions.ptr_SetVersionChangedNotifier_unfold
+  RaftCluster.TypeAssumptions.ptr_String_unfold
   RaftCluster.TypeAssumptions.ptr_Unlock_unfold
   RaftCluster.TypeAssumptions.ptr_UnsafeLoad_unfold
   RaftCluster.TypeAssumptions.ptr_UpdateAttributes_unfold

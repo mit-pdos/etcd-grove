@@ -1222,6 +1222,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Marshal_unfold : FuncUnfold Marshal [] Marshal.impl
   modelEmptyBytes_unfold : FuncUnfold modelEmptyBytes [] modelEmptyBytes.impl
   growcap_unfold : FuncUnfold growcap [] growcap.impl
+  Equal_unfold : FuncUnfold Equal [] Equal.impl
   Merge_unfold : FuncUnfold Merge [] Merge.impl
   Clone_unfold : FuncUnfold Clone [] Clone.impl
   CloneOf_unfold : ∀ («M#tp» : go.GoType), FuncUnfold CloneOf [«M#tp»] (CloneOf.impl «M#tp»)
@@ -1247,6 +1248,7 @@ attribute [instance] Assumptions.UnmarshalOptions_instance
   Assumptions.Marshal_unfold
   Assumptions.modelEmptyBytes_unfold
   Assumptions.growcap_unfold
+  Assumptions.Equal_unfold
   Assumptions.Merge_unfold
   Assumptions.Clone_unfold
   Assumptions.CloneOf_unfold

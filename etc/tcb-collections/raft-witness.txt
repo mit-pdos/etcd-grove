@@ -16,14 +16,16 @@
 # axiom; no `sorry`.
 roots ^RaftWitness/Proof/go_etcd_io/raft/v3/(Link|Results)\.lean$
 roots ^RaftWitness/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvwitness/(Link|Results)\.lean$
-axiom DescribeConfChange.wp_proof 16116971110493574196
-axiom proto.CloneConfState.wp_proof 14753020030362695327
-axiom proto.CloneEntry.wp_proof 8723330976710885838
-axiom proto.CloneSnapshot.wp_proof 13620089425972206788
-axiom proto.MarshalConfChange.wp_proof 10515069328260256369
-axiom proto.SizeEntry.wp_proof 240416500820915641
-axiom proto.UnmarshalConfChange.wp_proof 15085249672659666451
-axiom proto.UnmarshalConfChangeV2.wp_proof 3262762592791499554
+axiom DescribeConfChange.wp_proof 8881202182467643077
+axiom proto.CloneConfState.wp_proof 4443839744808450624
+axiom proto.CloneEntry.wp_proof 13903905801130825745
+axiom proto.CloneSnapshot.wp_proof 12141037425136660343
+axiom proto.MarshalConfChange.wp_proof 9244427096829307574
+axiom proto.SizeEntry.wp_proof 15778099554473201218
+axiom proto.UnmarshalConfChange.wp_proof 5715373840300231828
+axiom proto.UnmarshalConfChangeV2.wp_proof 8082470137376819329
+opaque Perennial.google_golang_org.protobuf.proto.Equal.impl
+opaque Perennial.os.Getpagesize.impl
 opaque ccDecodeV1
 opaque ccDecodeV2
 opaque pbUnmarshalLeft

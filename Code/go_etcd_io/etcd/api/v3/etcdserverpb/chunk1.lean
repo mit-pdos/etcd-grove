@@ -784,6 +784,7 @@ class RangeRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   ptr_PbModelSelf_unfold : MethodUnfold (go.GoType.PointerType RangeRequest.ty) go!"PbModelSelf" RangeRequest.PbModelSelf.impl
   ptr_PbModelSize_unfold : MethodUnfold (go.GoType.PointerType RangeRequest.ty) go!"PbModelSize" RangeRequest.PbModelSize.impl
   ptr_PbModelUnmarshal_unfold : MethodUnfold (go.GoType.PointerType RangeRequest.ty) go!"PbModelUnmarshal" RangeRequest.PbModelUnmarshal.impl
+  ptr_String_unfold : MethodUnfold (go.GoType.PointerType RangeRequest.ty) go!"String" RangeRequest.String.impl
 
 attribute [instance] RangeRequest.TypeAssumptions.type_repr
   RangeRequest.TypeAssumptions.underlying
@@ -839,6 +840,7 @@ attribute [instance] RangeRequest.TypeAssumptions.type_repr
   RangeRequest.TypeAssumptions.ptr_PbModelSelf_unfold
   RangeRequest.TypeAssumptions.ptr_PbModelSize_unfold
   RangeRequest.TypeAssumptions.ptr_PbModelUnmarshal_unfold
+  RangeRequest.TypeAssumptions.ptr_String_unfold
 
 class RangeResponse.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying RangeResponse.underlying RangeResponse

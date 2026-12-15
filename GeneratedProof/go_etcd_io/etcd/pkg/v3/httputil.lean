@@ -2,6 +2,7 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import ManualProof.go_etcd_io.etcd.pkg.v3.httputil
 public import Perennial.GeneratedProof.io
 public import GeneratedProof.net.http
 public import Perennial.Golang.Theory
