@@ -57914,6 +57914,14 @@ rules out its reappearance in an ordered later listing. The revocable server sup
 and a proved server bridge (#89 7736452605, evidence 7737111266). E approved the 20 changed deep fingerprints after independent review
 (#89 7741968937). See #89 7741659936 for the individual rows, 7741809087 for the client's
 choice of the ordered grant contract and 7742024484 for prefix separation at issuance.
+
+E confirmed the same changes after the etcdserver initializer update (#89 7745091865).
+After #94 T1, six more gRPC contracts reach the reviewed metadata change through the
+new assumptions. E approved all 26 rows and the pin baseline change (#89 7745971526).
+The deleted time.Until axiom loses its entry. The prefix generator gains a dynamic
+Error entry through the auth package initialization precondition. In the RPC error
+contract, Is takes a description whose proof mentions Error. Neither the generator
+nor its model calls that method.
 ### 2026-12-15, #94 7740193200 (ruling (a), also 7729877262), zeldovich-proving-2, etcdserver's `init.0` consumes its 19 metrics' registration rights
 
 Spec: `Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk` (trust-boundary axiom, the names-only `init.«0»` of `metrics.go`), and etcdserver's `wp_initialize'_res` (generated, `etc/gen-init.py`) with the `regQs` of every package whose import closure holds etcdserver.

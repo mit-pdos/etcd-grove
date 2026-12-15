@@ -215,6 +215,7 @@ unpinned auth.newTokenProviderJWT.wp_proof go.etcd.io/etcd/server/v3/auth.newTok
 dyn auth.newTokenProviderJWT.wp_proof .Error
 unpinned auth.redactToken.wp_proof go.etcd.io/etcd/server/v3/auth.redactToken
 dyn auth.redactToken.wp_proof .Error
+dyn auth.tokenSimple.genTokenPrefix.implOk .Error
 unpinned backend.newBoltLoggerZap.wp_proof go.etcd.io/etcd/server/v3/storage/backend.newBoltLoggerZap
 dyn backend.newBoltLoggerZap.wp_proof .?
 unpinned bcrypt.CompareHashAndPassword.wp_proof golang.org/x/crypto/bcrypt.CompareHashAndPassword
@@ -915,7 +916,6 @@ unpinned kmetrics.HistogramVec.WithContext.wp_proof *k8s.io/component-base/metri
 unpinned labels.LabelSelectorAsSelector.wp_proof k8s.io/apimachinery/pkg/apis/meta/v1.LabelSelectorAsSelector
 dyn labels.LabelSelectorAsSelector.wp_proof .Empty
 dyn labels.LabelSelectorAsSelector.wp_proof .Matches
-unpinned lease.leasesNoExpiryUntil.wp_proof time.Until
 unpinned leasehttp.ClientDo.wp_proof *net/http.Client.Do
 dyn leasehttp.ClientDo.wp_proof .Error
 dyn leasehttp.ClientDo.wp_proof .Is
