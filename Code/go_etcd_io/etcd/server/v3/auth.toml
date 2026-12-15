@@ -46,15 +46,12 @@ translate = ["!*",
   "ErrRoleNotGranted", "ErrPermissionNotGranted", "ErrInvalidAuthMgmt",
   # The token binding (the auth plan's S5, 2026-10-24): `Authenticate` (its token from the
   # provider's `assign`) and the error variables it returns; the no-op provider (`nop.go`);
-  # `CheckPassword` stays names only (bcrypt), as do the simple and JWT providers.
+  # `CheckPassword` stays names only (bcrypt), as does the JWT provider.
   "authStore.Authenticate", "ErrAuthFailed", "ErrAuthNotEnabled",
   "tokenNop.enable", "tokenNop.disable", "tokenNop.invalidateUser", "tokenNop.genTokenPrefix",
   "tokenNop.info", "tokenNop.assign",
-  # The simple token provider (the auth plan's S5b, 2026-10-24): its methods with bodies, the TTL
-  # keeper's map helpers and the TTL default `enable` reads; names only: `isValidSimpleToken`
-  # (`strconv.ParseUint`, which Perennial does not translate), the keeper's `run` and `stop` (a
-  # `time.Ticker`, `Time.After`, the channel protocol between them), `genTokenPrefix`
-  # (`crypto/rand`, `math/big`) and `redactToken` (`crypto/sha256`, the panic branch).
+  # Simple token methods and TTL keeper helpers. The prefix generator uses
+  # its own trusted implementation and contract under #89.
   "newTokenProviderSimple", "tokenSimple.info", "tokenSimple.assign",
   "tokenSimple.assignSimpleTokenToUser", "tokenSimple.invalidateUser", "tokenSimple.enable",
   "tokenSimple.disable", "simpleTokenTTLKeeper.addSimpleToken",
@@ -86,8 +83,7 @@ translate = ["!*",
   "authStore.CheckPassword",
   # (authkv's Main, 2026-10-30) the cost getter the Auth service's `UserAdd` calls
   "authStore.BcryptCost",
-  # (C1's A4, 2026-10-29) the store's token prefix, the provider's `genTokenPrefix` (the simple
-  # provider's stays names only: `crypto/rand`, `math/big`, the trust boundary)
+  # Store delegation to the token provider.
   "authStore.GenTokenPrefix",
   # (R2b-3c part 2, 2026-11-04) the store's `Close`, which the server's `Cleanup` calls (the
   # provider's `disable`, as `AuthDisable`)
@@ -95,10 +91,7 @@ translate = ["!*",
   # (revoke-open pass 2, 2026-11-06) the root context the server's lease revocation runs under
   # (`s.authStore.WithRoot(s.ctx)`); proved in the auth-off case only, its `IsAuthEnabled` branch
   "authStore.WithRoot",
-  # (prove-authcrypto, 2026-11-21) the simple provider's `genTokenPrefix` with its body, over
-  # Perennial's `crypto/rand.Int` (its trusted model) and `math/big`'s `NewInt`/`Int64`, and the
-  # constants it reads; until then names only (the trust boundary)
-  "tokenSimple.genTokenPrefix", "letters", "defaultSimpleTokenLength",
+  "letters", "defaultSimpleTokenLength",
   # (prove-authcrypto, 2026-11-21) the password's selection with its body: bcrypt's
   # `GenerateFromPassword` (the trust boundary) or base64's `StdEncoding.DecodeString` (proved,
   # `Proof/encoding/base64/`); until then names only
@@ -111,3 +104,6 @@ imports = ["!*", "bytes", "context", "crypto/rand", "math/big", "encoding/base64
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
+
+# #89, #94. Pin this method to its modelled opaque body.
+trusted = ["tokenSimple.genTokenPrefix"]

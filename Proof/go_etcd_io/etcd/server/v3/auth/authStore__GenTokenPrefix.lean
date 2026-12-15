@@ -34,9 +34,9 @@ theorem auth.authStore.GenTokenPrefix.wp_proof :
   icases Htpok with ⟨%Atp, %ti, %Hti, -, -, -, -, -, #HGtp⟩
   subst Hti
   (try wp_auto)
-  wp_apply HGtp as %s %err %Herr
+  wp_apply HGtp as %s %err Herr
   (try wp_auto)
-  iapply HΦ; ipureintro; exact Herr
+  iapply HΦ; iexact Herr
 
 end proof
 
