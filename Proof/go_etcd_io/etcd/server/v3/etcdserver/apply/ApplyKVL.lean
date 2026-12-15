@@ -51,13 +51,13 @@ for a dispatched and applied request, its outcome decided at the latest state fo
 `kvOwnPre` in place of `kvOwn ∗ storeWT ∗ cPre`, the floor `kvLogLb`, the thread's token in and
 back with a reader token of the backend.) (Lease timing S5 stage B, ledger 2026-12-07) `Apply.spec`'s claim half and
 lease-primary resource. -/
-abbrev apply.uberApplier.Apply.kvSpecL : Prop :=
+abbrev apply.uberApplier.Apply.kvSpecL (tracked : Bool := false) : Prop :=
   ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : go_etcd_io.etcd.server.v3.etcdserver.apply.ApplierOptions)
     (x : apply.ApplyKV) (r : Loc) (rq : apply.IRRModel) (skip v3 : Bool) (F : mvcc.Log)
     (Pre Q Post : IProp GF) (rs : apply.RestM) (ci : apply.Chain)
     (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (T : List w64) (cl : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
-      apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPre v3 E Ch x.chain rq x.log T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T) Pre Q Post cl apply.bkRd ∗
+      apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E Ch p x.chain ∗ apply.kvOwnPreRev tracked v3 E Ch x.chain rq x.log T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T) Pre Q Post cl apply.bkRd ∗
       apply.certPreVW v3 E x.chain rq x.log (fun oc => And (Not (apply.claimSkips cl rq v3))
         (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T oc)) ∗
       ⌜apply.rqOk E.lm x.log rq ∧ apply.dispatchOk E.authOn rq⌝ ∗
@@ -67,8 +67,9 @@ abbrev apply.uberApplier.Apply.kvSpecL : Prop :=
       E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
       apply.ltHalf E T ∗ apply.revokeOwn E rq ∗
       (∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
-        apply.applierKVL E Ch (apply.baseChain E.authOn) ci base L) ∗ L hs ∗
-      ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true⌝ ∗
+        apply.applierKVL E Ch (apply.baseChain E.authOn) ci base L tracked) ∗ L hs ∗
+      ⌜x.chain = apply.baseChain E.authOn ∧ apply.authKVKind (apply.dispatchKind rq) = true ∧
+        apply.revokeGate tracked v3 E rq cl⌝ ∗
       apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"Apply")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ apply.revokeOwn E rq ∗
@@ -96,12 +97,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-- **With no alarm set the current applier's KV triples are the base applier's**: its shape
 (`uberShape`) at the base chain makes it the base applier. -/
-theorem apply.applierKVL_cur (E : apply.AEnv GF) {Ch : apply.KChan GF} (p : Loc) (a : GoInterface) (ci : apply.Chain)
+theorem apply.applierKVL_curAt (tracked : Bool) (E : apply.AEnv GF) {Ch : apply.KChan GF} (p : Loc) (a : GoInterface) (ci : apply.Chain)
     (L : List auth.AuthState → IProp GF) :
     apply.uberShape E p (apply.baseChain E.authOn) a ∗
       (∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
-        apply.applierKVL E Ch (apply.baseChain E.authOn) ci base L) ⊢
-      apply.applierKVL E Ch (apply.baseChain E.authOn) ci a L := by
+        apply.applierKVL E Ch (apply.baseChain E.authOn) ci base L tracked) ⊢
+      apply.applierKVL E Ch (apply.baseChain E.authOn) ci a L tracked := by
   iintro ⟨#Hsh, %base, #Hb, #Hkv⟩
   iunfold apply.uberShape at Hsh
   icases Hsh with ⟨%base', %ns, %cr, %Hc, #Hb', #Has⟩
@@ -117,22 +118,30 @@ theorem apply.applierKVL_cur (E : apply.AEnv GF) {Ch : apply.KChan GF} (p : Loc)
   subst Ha1 Ha
   iexact Hkv
 
-theorem apply.uberApplier.Apply.wp_kvL
-    (hD : apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG)) :
-    apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) := by
+theorem apply.applierKVL_cur (E : apply.AEnv GF) {Ch : apply.KChan GF} (p : Loc) (a : GoInterface) (ci : apply.Chain)
+    (L : List auth.AuthState → IProp GF) :
+    apply.uberShape E p (apply.baseChain E.authOn) a ∗
+      (∃ base : GoInterface, structFieldRef uberApplier go!"applyV3base" p ↦□ base ∗
+        apply.applierKVL E Ch (apply.baseChain E.authOn) ci base L) ⊢
+      apply.applierKVL E Ch (apply.baseChain E.authOn) ci a L :=
+  apply.applierKVL_curAt false E p a ci L
+
+theorem apply.uberApplier.Apply.wp_kvLAt (tracked : Bool)
+    (hD : apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG) tracked) :
+    apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) tracked := by
   intro E Ch p opts x r rq skip v3 F Pre Q Post rs ci L hs T cl
   wp_start as ⟨#Hu, #Hw, Hown, Hkv, #Hcp, %Hok, %Hwin, %Hskip, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, #Hbase, HL, %Hx, Hcl, Hlr⟩
   -- the chain's `Apply` takes the applier's view of the request (`irrWrapperIs`); `dispatch` the full one (`Hw`)
   ihave #Hww := apply.irrWrapperFullIs_weak _ _ _ $$ Hw
-  obtain ⟨Hch, Hkk⟩ := Hx
+  obtain ⟨Hch, Hkk, Hraw⟩ := Hx
   iunfold apply.uberOwn at Hown
   icases Hown with ⟨%a, Ha, #HsW, %HcE, #Hsh⟩
   ihave #Hs := apply.applierSpecW_at _ _ _ $$ HsW
   ihave #Hsh' : apply.uberShape E p (apply.baseChain E.authOn) a $$ []
   · rw [← Hch]; iexact Hsh
-  ihave #HKV : apply.applierKVL E Ch x.chain ci a L $$ []
+  ihave #HKV : apply.applierKVL E Ch x.chain ci a L tracked $$ []
   · rw [Hch]
-    iapply apply.applierKVL_cur
+    iapply apply.applierKVL_curAt tracked
     iframe Hsh' Hbase
   ihave #Hs' := Hs
   iunfold apply.applierSpec at Hs'
@@ -145,7 +154,7 @@ theorem apply.uberApplier.Apply.wp_kvL
   wp_apply HApply $$ %r %rq %skip %v3
       %(methods (go.GoType.PointerType uberApplier.ty) go!"dispatch" #p)
       %(iprop(structFieldRef uberApplier go!"applyV3" p ↦ (GoInterface.ok ai) ∗
-        apply.kvOwnPre v3 E Ch x.chain rq x.log T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T) Pre Q Post cl apply.bkRd ∗ apply.applyTok E ∗ E.FS ∗
+        apply.kvOwnPreRev tracked v3 E Ch x.chain rq x.log T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) ci rq x.log T) Pre Q Post cl apply.bkRd ∗ apply.applyTok E ∗ E.FS ∗
         (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗ apply.ltHalf E T ∗
         apply.revokeOwn E rq ∗ L hs ∗ apply.claimHalf E cl ∗ apply.lrOwn E))
       %(fun ar => iprop(apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ E.FS ∗ apply.revokeOwn E rq ∗
@@ -165,14 +174,14 @@ theorem apply.uberApplier.Apply.wp_kvL
       [Ha Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr] as %ar Hpost
   · iframe Hww Ha Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr
     isplitr
-    · iapply apply.rdLend_kvOwnPre
+    · iapply apply.rdLend_kvOwnPreRev
     imodintro
     iintro %Φ' ⟨Hres, Ha, Hkv, Htt, HFS, HSp, HRO, HLt, Hrv, HL, Hcl, Hlr⟩ HΦ'
     iapply (hD E Ch p opts x.chain (.ok ai) r rq skip v3 x.log F Pre Q Post rs (apply.principalOf rq) ci L hs T cl)
       $$ [Hres Ha Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr]
     · iframe #
       iframe Hres Ha Hkv Htt HFS HSp HRO HLt Hrv HL Hcl Hlr
-      ipureintro; exact ⟨Hok, Hwin, HcE, Hkk⟩
+      ipureintro; exact ⟨Hok, Hwin, HcE, Hkk, Hraw⟩
     inext
     iintro %ar ⟨Hcl, Hlr, Htt, Hrt, Hres, HFS, Hrv, Hra, HB⟩
     iapply HΦ'
@@ -222,7 +231,7 @@ theorem apply.uberApplier.Apply.wp_kvL
   · iunfold apply.rejectResultIs at Hrej
     icases Hrej with ⟨%Harn, %v, Hv, %Hvf, #HeI⟩
     ipersist Hv
-    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn v3 E _ _ _ x.log _ Pre Q Post $$ Hkv
+    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPreRev_kvOwn tracked v3 E _ _ _ x.log _ Pre Q Post $$ Hkv
     imodintro
     iapply HΦ
     rw [apply.claimNext_other (apply.not_leasePrimary_admin Hok.1 Hna)]
@@ -263,6 +272,11 @@ theorem apply.uberApplier.Apply.wp_kvL
     ipureintro
     intro o' b ho'
     cases ho'
+
+theorem apply.uberApplier.Apply.wp_kvL
+    (hD : apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG)) :
+    apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) :=
+  apply.uberApplier.Apply.wp_kvLAt false hD
 
 end proof
 

@@ -1036,7 +1036,7 @@ theorem mvcc.NewStore.wp_proofR
   have hR' := hRestore «$r0_ptr» γ (GoInterface.ok bi) (lease.lessorIface lp) ti lg' (1 : Qp).half P
       (mvcc.hookFn γ) iprop(mvcc.storeRT γ ∗ mvcc.restoreRegM d) (mvcc.storeWT γ)
       (mvcc.storeW «$r0_ptr» γ) (mvcc.kbWi γ.kb) iprop(True) (mvcc.kbRecs γ.kb γ.bucket r)
-      (mvcc.storeCmp γ) (mvcc.storePutOk γ) (mvcc.storeRb γ) (mvcc.storeBt γ)
+      (mvcc.storeCmp γ) (mvcc.storePutOk γ) (mvcc.storeRb γ) (mvcc.storeBtWith γ)
       (mvcc.kbMWv γ.kb γ.bucket) (mvcc.kbSR γ.kb) (mvcc.kbSRh γ.kb) (mvcc.storeOpen γ) (DFrac.own 1)
       (DFrac.own 1) R
       (mvcc.nsRevP0 «$r0_ptr») (mvcc.nsRevP «$r0_ptr» r) (mvcc.nsRevK «$r0_ptr» r)

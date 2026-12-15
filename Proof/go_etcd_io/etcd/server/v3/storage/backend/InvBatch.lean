@@ -488,15 +488,16 @@ theorem batchGhost_step_rb (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     (hK : ∀ m, m ≠ n → st'.tk m = st.tk m)
     (k c : Bool) (hOc : ∀ m, m ≠ n → st'.cw m = st.cw m) (hcw : k = false → st'.cw n = st.cw n)
     (hcwT : k = true → st.tk n = .idle ∨ st.cw n = true → st'.tk n = .idle ∨ st'.cw n = true)
-    (hkc : k = true → c = true) (hOk : ∀ d, okValSt P d st → okValSt P d st' := by okv_tac) :
-    ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ rbPut γ P n st.S k ={⊤}=∗
-      batchGhost γ P st' c ∗ rbPut γ P n st'.S k := by
+    (hkc : k = true → c = true) (hOk : ∀ d, okValSt P d st → okValSt P d st' := by okv_tac)
+    (secured : Bool := false) :
+    ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ rbPutCell secured γ P n st.S k ={⊤}=∗
+      batchGhost γ P st' c ∗ rbPutCell secured γ P n st'.S k := by
   unfold batchGhost batchGhostAt trkSide trkHalf
   iintro #Hbr' ⟨Hv, Hrest⟩ Hc
   ihave Hv := batchViewQ_mono γ P hC hR hDl $$ Hv
   icases Hrest with ⟨%n0, %w, %u, Hr, Ha, Hm, Hu, Ho, ⟨⟨Hk, Hb⟩, Hrr⟩, Hfk, -, %Hok⟩
-  imod rbWrite γ P st st' n k c hC hR (by rw [hc]) hBT hB
-    (fun m hm => ⟨hK m hm, hO m hm, hOc m hm⟩) hcw hcwT hkc ⊤ (by solve_ndisj) $$ [$Hb $Hc $Hrr] with ⟨Hb, Hc, Hrr⟩
+  imod rbWriteCell secured γ P st st' n k c hC hR (by rw [hc]) hBT hB
+    (fun m hm => ⟨hK m hm, hO m hm, hOc m hm⟩) hcw hcwT hkc $$ [$Hb $Hc $Hrr] with ⟨Hb, Hc, Hrr⟩
   rw [hC, hR, hS]
   ihave Hfk := fkHalf_mono γ P hF hV hD hOk $$ Hfk
   imodintro
@@ -562,16 +563,17 @@ theorem batchGhost_step_dl (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     (hK : ∀ m, m ≠ n → st'.tk m = st.tk m)
     (k c : Bool) (hOc : ∀ m, m ≠ n → st'.cw m = st.cw m) (hcw : k = false → st'.cw n = st.cw n)
     (hcwT : k = true → st.tk n = .idle ∨ st.cw n = true → st'.tk n = .idle ∨ st'.cw n = true)
-    (hkc : k = true → c = true) (hOk : ∀ d, okValSt P d st → okValSt P d st' := by okv_tac) :
-    ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ rbPut γ P n st.S k -∗ dlPut γ P n ={⊤}=∗
-      batchGhost γ P st' c ∗ rbPut γ P n st'.S k ∗ dlPut γ P n := by
+    (hkc : k = true → c = true) (hOk : ∀ d, okValSt P d st → okValSt P d st' := by okv_tac)
+    (secured : Bool := false) :
+    ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ rbPutCell secured γ P n st.S k -∗ dlPut γ P n ={⊤}=∗
+      batchGhost γ P st' c ∗ rbPutCell secured γ P n st'.S k ∗ dlPut γ P n := by
   cases hsb : P.SB n
   · unfold dlPut
     rw [hsb]
     simp only [Bool.false_eq_true, ↓reduceIte]
     iintro #Hbr' Hg Hr -
     imod batchGhost_step_rb γ P hC hR hc hp hW n hS hB hF hV hBT hO (hD hsb) hT hDl hK k c hOc hcw hcwT hkc
-      hOk $$ Hbr' Hg Hr
+      hOk secured $$ Hbr' Hg Hr
       with ⟨Hg, Hr⟩
     imodintro
     iframe Hg Hr
@@ -585,8 +587,8 @@ theorem batchGhost_step_dl (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     iframe Hdp Hv
     unfold trkSide trkHalf
     icases Hk with ⟨⟨Hk, Hb⟩, Hrr⟩
-    imod rbWrite γ P st st' n k c hC hR (by rw [hc]) hBT hB
-      (fun m hm => ⟨hK m hm, hO m hm, hOc m hm⟩) hcw hcwT hkc ⊤ (by solve_ndisj) $$ [$Hb $Hrp $Hrr] with ⟨Hb, Hrp, Hrr⟩
+    imod rbWriteCell secured γ P st st' n k c hC hR (by rw [hc]) hBT hB
+      (fun m hm => ⟨hK m hm, hO m hm, hOc m hm⟩) hcw hcwT hkc $$ [$Hb $Hrp $Hrr] with ⟨Hb, Hrp, Hrr⟩
     rw [hC, hR, hS]
     imodintro
     iframe Hrp
@@ -617,16 +619,17 @@ theorem batchGhost_step_put (γ : BNames) (P : BParams) {st st' : BSess} (hC : s
     (kc c : Bool) (hOc : ∀ m, m ≠ n → st'.cw m = st.cw m) (hcw : kc = false → st'.cw n = st.cw n)
     (hcwT : kc = true → st.tk n = .idle ∨ st.cw n = true → st'.tk n = .idle ∨ st'.cw n = true)
     (hkc : kc = true → c = true)
-    (hOk : P.ok n k = false → ∀ d, okValSt P d st → okValSt P d st' := by okv_tac) :
-    ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ hkPut γ P n k st.S -∗ rbPut γ P n st.S kc -∗
+    (hOk : P.ok n k = false → ∀ d, okValSt P d st → okValSt P d st' := by okv_tac)
+    (secured : Bool := false) :
+    ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ hkPut γ P n k st.S -∗ rbPutCell secured γ P n st.S kc -∗
       fkPut γ n k ={⊤}=∗
-      batchGhost γ P st' c ∗ hkPut γ P n k st'.S ∗ rbPut γ P n st'.S kc ∗ fkPut γ n k := by
+      batchGhost γ P st' c ∗ hkPut γ P n k st'.S ∗ rbPutCell secured γ P n st'.S kc ∗ fkPut γ n k := by
   unfold batchGhost batchGhostAt trkSide trkHalf
   iintro #Hbr' ⟨Hv, Hrest⟩ Hhp Hrp Hfp
   ihave Hv := batchViewQ_mono γ P hC hR hDl $$ Hv
   icases Hrest with ⟨%n0, %w, %u, Hr, Ha, Hm, Hu, Ho, ⟨⟨Hk, Hb⟩, Hrr⟩, Hfk, -, %Hok⟩
-  imod rbWrite γ P st st' n kc c hC hR (by rw [hc]) hBT hB
-    (fun m hm => ⟨hK m hm, hO m hm, hOc m hm⟩) hcw hcwT hkc ⊤ (by solve_ndisj) $$ [$Hb $Hrp $Hrr] with ⟨Hb, Hrp, Hrr⟩
+  imod rbWriteCell secured γ P st st' n kc c hC hR (by rw [hc]) hBT hB
+    (fun m hm => ⟨hK m hm, hO m hm, hOc m hm⟩) hcw hcwT hkc $$ [$Hb $Hrp $Hrr] with ⟨Hb, Hrp, Hrr⟩
   rw [hC, hR]
   icases (hkPut_split γ P n k st.S).1 $$ Hhp with ⟨Hhp, Hop⟩
   imod fkHalf_put γ P (st := st) (st' := st') n k hF hFk hV hD hOk $$ Hfk Hfp Hop with ⟨Hfk, Hfp, Hop⟩
@@ -993,6 +996,49 @@ theorem hookBL_of_triple (γ : BNames) (P : BParams) (b : Loc) (Pk Pre Q : IProp
   iintro HQ
   iapply HΦ
   iframe
+
+/-- The protected client still pins the physical contents under the batch lock. -/
+theorem batchLocked_rbCell (secured : Bool) (γ : BNames) (P : BParams) (b : Loc) (st : BSess)
+    (n : GoString) (r : Data) :
+    batchLocked (GF := GF) γ P b st ∗ rbCell secured γ n r ⊢
+      batchLocked γ P b st ∗ rbCell secured γ n r ∗ ⌜∀ m, m = n → (rbData P st.S).lookup m = r.lookup m⌝ := by
+  iintro ⟨Hl, Hc⟩
+  ihave %he : ⌜(rbData P st.S).lookup n = r.lookup n⌝ $$ [Hl Hc]
+  · iapply rbCell_batchLocked_agree secured γ P b st n r $$ [$Hl $Hc]
+  iframe Hl Hc
+  ipureintro; rintro m rfl; exact he
+
+/-- The tracked client may reserve half of its part for the physical update. -/
+abbrev batchTxBuffered.UnsafePut.specCell (secured : Bool) : Prop :=
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo) (key value : GoSlice) (kb vb : GoString),
+  P.has bi → 0 < kb.length → kb.length ≤ maxKeySize →
+  sint.Z st.pend + 1 < 2 ^ 58 →
+  (P.SB bi.name = true → (∀ kc vc, (bktOf st.C bi.name).lookup kc = some vc → strLt kc kb) ∧
+    st.dl.lookup (bi.name, kb) = none ∧ P.KV kb) →
+  (fkKey bi.name kb → P.FV vb) → (P.hk bi.name kb = true → P.HV kb vb) →
+  (P.hk bi.name kb = true → P.ok bi.name kb = false → st.cnt.hw = true) →
+  ∀ (c k : Bool) {_hkc : k ≤ c},
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗ bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗ key ↦*□ kb ∗ value ↦*□ vb ∗ hkPut γ P bi.name kb st.S ∗ rbPutCell secured γ P bi.name st.S k ∗ fkPut γ bi.name kb }}
+    (App (App (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"UnsafePut")) (Val #bk)) (Val #key)) (Val #value))
+  {{ RET #(); batchLocked γ P b (st.put bi kb vb false k) c ∗ hkPut γ P bi.name kb (st.put bi kb vb false k).S ∗
+      rbPutCell secured γ P bi.name (st.put bi kb vb false k).S k ∗ fkPut γ bi.name kb }}
+
+/-- The tracked client may reserve half of its part for the physical update. -/
+abbrev batchTxBuffered.UnsafeDelete.specCell (secured : Bool) : Prop :=
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (Pr : GMap GoString BktData → IProp GF) (b : Loc) (t : Loc) (st : BSess)
+    (bk : GoInterface) (bi : BucketInfo) (key : GoSlice) (kb : GoString) (dk : DFrac) (own : Bool),
+  P.has bi → sint.Z st.pend + 1 < 2 ^ 58 → P.hk bi.name kb = false → ¬ fkKey bi.name kb →
+  (P.SB bi.name = true → (sData P st.S).lookup (bi.name, kb) ≠ none →
+    (vData P (st.C, st.R)).lookup (bi.name, kb) ≠ none) →
+  ∀ (c k : Bool) {_hkc : k ≤ c},
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b Pr ∗
+      bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗
+      (if own then key ↦*{dk} kb else txBytes st.tx γ.db key kb) ∗
+      rbPutCell secured γ P bi.name st.S k ∗ dlPut γ P bi.name }}
+    (App (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"UnsafeDelete")) (Val #bk)) (Val #key))
+  {{ RET #(); batchLocked γ P b (st.del bi kb k) c ∗
+      (if own then key ↦*{dk} kb else txBytes st.tx γ.db key kb) ∗ rbPutCell secured γ P bi.name (st.del bi kb k).S k ∗
+      dlPut γ P bi.name }}
 
 end preds
 

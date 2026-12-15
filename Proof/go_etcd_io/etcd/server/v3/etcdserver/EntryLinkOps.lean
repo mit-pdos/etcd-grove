@@ -45,7 +45,7 @@ structure EntryLinkOps
     inv applyN (consInv (GF := GF) γ TRow.triv (links γr k0 γw)) ⊢ srvLatePub γw γr E -∗
       srvRaftLogInv γr.raft -∗ srvRLogLb γr.raft (A ++ [m]) -∗ applyThreadOpt γ qo s ={⊤}=∗ applyThreadOpt γ qo { s with p := i }
   close : ∀ (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
-    (γw : GName) (E : apply.AEnv GF) (k0 : Nat)
+    (γw : GName) (E : apply.AEnv GF) (k0 : Nat) (secured : Bool)
     (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
     (hpre : st.pending = false ∧ m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
@@ -66,10 +66,10 @@ structure EntryLinkOps
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       (bucketPred γr k0 γ.ph.ls) membership.clusterBkts bk bk'
 
 end Perennial.EtcdGrove

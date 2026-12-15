@@ -157,7 +157,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (hp : uint.Z st.p ≤ uint.Z sv.Metadata'.Index')
     (hLR : lease.lessor.Recover.spec (GF := GF) (hG := hG))
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A : List EntryModel)
-    (hRO : E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
+    (hRO : srvRestShape E d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))))
     -- (P6.2, 2026-11-03, F9) a mode the server runs in, in place of `hoff`; `Recover` with auth on
     (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true)
     (hRecOn : E.authOn = true → authRecoverOn.spec (GF := GF) (hG := hG))
@@ -279,7 +279,8 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
     (hHks : snapHooksLaw (GF := GF) (hG := hG) γr.raft.raft.cl CIP TMn := by exact snapHooksLaw_default _)
     (hRl : snapReloadLaw (GF := GF) γr.raft.raft.cl CIP RtC ρ.lw γr E := by exact snapReloadLaw_default _ _ _ _ _)
     (hCr : snapCreateLaw (GF := GF) γr.raft.raft.cl TMn := by exact snapCreateLaw_default _)
-    (hIn : SrvStore.installTM.law (GF := GF) S γr.raft.raft.cl TMn := by exact SrvStore.installTM_default _ _) :
+    (hIn : SrvStore.installTM.law (GF := GF) S γr.raft.raft.cl TMn := by exact SrvStore.installTM_default _ _)
+    (hPlain : PrOld = (fun _ => iprop(True)) := by rfl) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) cw ∗ E.LE cw) ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
@@ -696,10 +697,11 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   · iunfold apply.bkRT; iframe Hrt2 HnOm
   -- the old backend's objects, from the rest resource
   -- (the lease-grant stage, 2.9; the lease-expiry plan's X2) a cluster that grants none
+  obtain ⟨secured, hRO, -⟩ := hRO
   rw [hRO]
-  iunfold srvRestOwnH at HRS
+  iunfold srvRestOwnAtH at HRS
   icases HRS with ⟨HoRO, HoObj⟩
-  iunfold srvRestOwn at HoRO
+  iunfold srvRestOwnAt at HoRO
   -- (P6.2) the old backend's buckets: nothing uses them after the install
   icases HoRO with ⟨-, -, HoMem, -⟩
   iunfold srvObjsOn at HoObj
@@ -760,15 +762,24 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   iunfold isServerM at HsrvW
   icases HsrvW with ⟨-, -, -, ⟨%vW, HfW⟩, -⟩
   iunfold srvFieldsAtM at HfW
-  icases HfW with ⟨-, -, -, -, -, %HenvW, -⟩
+  icases HfW with ⟨-, -, -, -, -, %HenvW, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HbhW, -⟩
+  ihave %hPrW := srvBeHooked_prB $$ HbhW
+  rw [hPlain] at hPrW
   have hwin : E.win = none := HenvW.2.2.1.1
   iunfold apply.leasesLive at HlLive
   icases HlLive with ⟨%Ll, #HlK, HlUser, HlLt, HlWt⟩
   rw [hwin]
   -- (S2–S4, Probe 4) the two halves of the live set agree, and move to the records' ids
+  iunfold apply.liveHalf at HlLt
+  icases HlLt with ⟨HlLt, Hdom⟩
   imod ltHalf_agree_upd E Ll L0 Lr $$ HlLt HL0 with ⟨%HLeq, HLt1, HLt2⟩
   iunfold lease.lessorUserW at HlUser
   icases HlUser with ⟨HlOwn, HlRd, HlRv⟩
+  -- The ordinary restore call uses the uninstalled backend's domain right.
+  iunfold apply.domainGate at Hdom
+  ihave Hdom := Hdom $$ %(Or.inr hPrW)
+  ihave HlRv : lease.leaseRevokers (mvcc.api.mvccLeases E.γ) Ll $$ [HlRv Hdom]
+  · iunfold lease.leaseRevokers; iframe HlRv Hdom
   -- the store invariant and the store's handle (`isServer`'s `srvKVInvsOff`)
   ihave #Hsrv3 := Hsrv
   iunfold isServerM at Hsrv3
@@ -815,9 +826,9 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   -- (#90 r36, ledger 2026-12-09 r36) with the apply thread's half of the lessor's epoch (`E.LE`, the server's
   -- `srvLessorEpoch`, `srvEnvOk`'s `srvLpFix`), lent: the epoch ends (`epochEnded`), what `Recover` takes
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hfixE⟩ := HenvW.2.2.2
-  ihave Hle : srvLessorEpoch (GF := GF) s ρ.kv (mvcc.api.mvccLeases E.γ) cw $$ [Hle]
+  ihave Hle : srvLessorEpochAt (GF := GF) (srvRowOf E.lpRow) s ρ.kv (mvcc.api.mvccLeases E.γ) cw $$ [Hle]
   · rw [← hfixE.le]; iexact Hle
-  iunfold srvLessorEpoch at Hle
+  iunfold srvLessorEpochAt at Hle
   icases Hle with ⟨%lE, %εE, #HlE, HepE, #HpoolE, %HεE, HrvE⟩
   ihave %HlEq := typedPointsto_agree_wand _ _ _ _ _ $$ HlE Hlpf
   subst HlEq
@@ -939,7 +950,7 @@ theorem applySnapshot_walkCrash [mvccSem : go_etcd_io.etcd.server.v3.storage.mvc
   -- (#90 r36) the epoch half back into `E.LE`
   ihave Hle : E.LE (srvClaimM γr A') $$ [HehE HrvE]
   · rw [hfixE.le]
-    iunfold srvLessorEpoch
+    iunfold srvLessorEpochAt
     iexists lease.lessorIface lp, εE
     iframe Hlpf HpoolE
     isplitl [HehE]

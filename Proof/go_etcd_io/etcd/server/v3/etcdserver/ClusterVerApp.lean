@@ -37,10 +37,11 @@ theorem roVerApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl 
     (hE : srvEnvOk s γk γ ci E cl γr0 lw) (r : apply.RestM) :
     E.RO r ⊢ ∃ γcv bv, membership.rcVerAppAt cl γcv bv ∗ (∀ b', membership.rcVerAppAt cl γcv b' -∗ E.RO r) := by
   obtain ⟨-, -, -, γB, H, hRO, -, B, al, st, lp, -, -, hH, -⟩ := hE
+  obtain ⟨secured, hRO, -⟩ := hRO
   rw [hRO]
   subst hH
   iintro H
-  iunfold srvRestOwnH at H
+  iunfold srvRestOwnAtH at H
   icases H with ⟨Hown, Hobj⟩
   iunfold srvObjsOn at Hobj
   icases Hobj with ⟨Hal, Hau, Hle, Hcl⟩
@@ -52,7 +53,7 @@ theorem roVerApp {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl 
   iintro %b' Hva
   iunfold membership.rcVerAppAt at Hva
   icases Hva with ⟨-, Hg⟩
-  iunfold srvRestOwnH
+  iunfold srvRestOwnAtH
   iframe Hown
   iunfold srvObjsOn
   iframe Hal Hau Hle

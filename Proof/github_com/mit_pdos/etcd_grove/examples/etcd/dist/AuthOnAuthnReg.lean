@@ -3,7 +3,7 @@
 **`Authenticate`'s registration at an auth-on view's endpoints** (#92 authd, 2026-12-10): what `clientv3.New.spec`'s
 `clientAuthPre` asks of the endpoints (`EtcdGrove.authTokReg`), from `membersAt`. Each endpoint's member registers
 `etcdSvcOn`'s entry `etcdAuthenticateSpecV Γ mid`; every member's entry is met by one plain spec, whose reply is a
-token the requested log binds to the request's user (the entry's success continuation, `tokLogD Γ.kv.rlog t m.1`),
+token the requested log binds to the request's user (the entry's success continuation, `tokCmtV Γ.cl t m.1`),
 and whose errors claim nothing (`GrpcSpec.md`'s `□ ∀ d, Ψe d`). The member's own facts (`Γ.au mid`'s
 `passwordOkV`, `enabledVerdict`) are dropped, so one registration serves every endpoint and no member needs naming.
 -/
@@ -39,7 +39,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **`Authenticate` at the view's log binding** (a plain spec): a reply's token is bound by the requested log to the
 request's user. -/
 def authnLogSpec (Γ : DistView) : GrpcSpec (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
-  fun m Φ => iprop(∀ t, tokLogD Γ.kv.rlog t m.1 -∗ Φ t)
+  fun m Φ => iprop(∀ t, tokCmtV Γ.cl t m.1 -∗ Φ t)
 
 /-- `etcdSvcOn`'s `Authenticate` entry. -/
 theorem etcdSvcOn_authn (Γ : DistView) (mid : w64) :
@@ -71,7 +71,7 @@ theorem isGrpcRpc_authn_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView)
 /-- **`Authenticate` gives `u`'s tokens meeting `Q`** at the endpoints of an auth-on view (`EtcdGrove.authTokReg`,
 `clientv3.New.spec`'s `clientAuthPre`), for any `Q` the log's binding of a token to `u` gives persistently. -/
 theorem authTokReg_of_members [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth = true) (eps : List GoString)
-    (u pw : GoString) (Q : GoString → IProp GF) (hQ : ∀ t, tokLogD (GF := GF) Γ.kv.rlog t u ⊢ □ Q t) :
+    (u pw : GoString) (Q : GoString → IProp GF) (hQ : ∀ t, tokCmtV (GF := GF) Γ.cl t u ⊢ □ Q t) :
     membersAt (Gg := hG.goose_globalGS) eps Γ ⊢ EtcdGrove.authTokReg eps u pw Q := by
   iintro #Hms
   unfold EtcdGrove.authTokReg

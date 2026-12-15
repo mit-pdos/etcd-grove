@@ -649,7 +649,7 @@ theorem kvOpAuM_of_au1 (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AEnv
   iintro H
   imod srvReqLogLb_nil (GF := GF) ρ.raft with #H0
   imodintro
-  unfold v3rpc.kvOpAuM
+  iapply v3rpc.kvOpAuM_intro
   iexists []
   iframe H0
   unfold kvOpAu1
@@ -660,7 +660,9 @@ theorem kvOpAuM_of_on (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : Re
     (tok : Option GoString) (op : KVOp) (Q : KVState → IProp GF) :
     v3rpc.kvOpAuOn (GF := GF) T E ρ tok op Q ⊢ v3rpc.kvOpAuM true T E ρ tok op Q := by
   unfold v3rpc.kvOpAuOn v3rpc.kvOpAuM
-  iintro ⟨%L₀, #HL₀, Hau⟩
+  iintro ⟨%G, Hconv, %L₀, #HL₀, Hau⟩
+  iexists G
+  iframe Hconv
   iexists L₀
   iframe HL₀
   iapply (kvAu1G_mono ρ.kv _ _ _ Q (fun σ => by iintro H; iapply H; ipureintro; first | rfl | trivial)) $$ Hau
@@ -1104,12 +1106,14 @@ def clientOpAuOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
   iprop(∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
     kvAu1G ρ.kv (kvOpStep op) (clientGrant T E ρ conn om op L₀) Q)
 
-/-- A client's update is one at the token of each of its attempts. -/
-theorem clientOpAuOn_attempt (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
+/-- Specialize the update to an attempt before choosing a header conversion.
+LeaseGrant uses the same conversion for every ID the server could assign. -/
+theorem clientOpAuOn_attempt_grant (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
     (om : GrpcMd) (md : GrpcMd) (op : KVOp) (Q : KVState → IProp GF) :
     clientAttemptMd conn om md ⊢ clientOpAuOn (GF := GF) T E ρ conn om op Q -∗
-      v3rpc.kvOpAuOn T E ρ (auth.mdTokenOf md) op Q := by
-  unfold clientOpAuOn v3rpc.kvOpAuOn
+      ∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
+        kvAu1G ρ.kv (kvOpStep op) (v3rpc.opGrantT T E ρ (auth.mdTokenOf md) op L₀) Q := by
+  unfold clientOpAuOn
   iintro #Hmd ⟨%L₀, #H0, Hau⟩
   iexists L₀
   iframe H0
@@ -1123,6 +1127,15 @@ theorem clientOpAuOn_attempt (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (
   iapply (kvAu1G_mono_with ρ.kv (kvOpStep op) (clientGrant T E ρ conn om op L₀)
     (v3rpc.opGrantT T E ρ (auth.mdTokenOf md) op L₀) Q (clientAttemptMd conn om md) h) $$ [Hmd Hau]
   iframe Hmd Hau
+
+/-- A client's update is one at the token of each of its attempts. -/
+theorem clientOpAuOn_attempt (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
+    (om : GrpcMd) (md : GrpcMd) (op : KVOp) (Q : KVState → IProp GF) :
+    clientAttemptMd conn om md ⊢ clientOpAuOn (GF := GF) T E ρ conn om op Q -∗
+      v3rpc.kvOpAuOn T E ρ (auth.mdTokenOf md) op Q := by
+  iintro #Hmd Hau
+  iapply v3rpc.kvOpAuOn_intro
+  iapply clientOpAuOn_attempt_grant T E ρ conn om md op Q $$ Hmd Hau
 
 /-- An update not told the grant is one (at the empty lower bound). -/
 theorem clientOpAuOn_of_au1 (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)

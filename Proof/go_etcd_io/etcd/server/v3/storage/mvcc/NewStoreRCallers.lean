@@ -84,7 +84,7 @@ theorem backendC_newStoreR_pre
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
-      backend.dlInit d.γB ∗ backend.fkV d.γB true ⊢ |==> (
+      backend.dlInit d.γB ∗ backend.fkV d.γB true ∗ prStamp d.gx (fun _ => iprop(True)) ⊢ |==> (
       (∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
         mvcc.storeSessT b s γ Pk) ∗
       (∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
@@ -94,13 +94,14 @@ theorem backendC_newStoreR_pre
           (kbNoCmpF γ.kb γ.bucket)) ∗
       mvcc.restoreRegM d ∗ kbNoDelOff (some d)) := by
   intro b
-  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, Hdl, #Hfv⟩
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, Hdl, #Hfv, #Hstamp⟩
   cases hc : d.cm with
   | true =>
-    ihave #HU := rbUpdAll_true (GF := GF)
+    ihave #HU0 := rbUpdAll_true (GF := GF)
+    ihave #HU := rbUpdAll_for d.γB _ $$ HU0
     ihave #Hsess := storeSessT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi
-      $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hfv $HU]
+      $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hfv $HU $Hstamp]
     ihave #Hcr := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe d hP Pk γb
       CmpRecs.empty (by simp [recsSign, CmpRecs.empty]) $$ [$Hpkg $Hsch $Hb $Hsz]
     imodintro
@@ -113,7 +114,7 @@ theorem backendC_newStoreR_pre
       rw [← hγ.2.2]
       iapply storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
         hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γ.idx
-        $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $HFix $Hfv $HU]
+        $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $HFix $Hfv $HU $Hstamp]
       ipureintro; exact ⟨hγ.1, hγ.2.1, rfl⟩
     isplitl []
     · iintro %γ %hγ

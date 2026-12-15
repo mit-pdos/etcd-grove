@@ -49,7 +49,7 @@ theorem clientHistAu_attempt (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (
     (om : GrpcMd) (md : GrpcMd) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
     clientAttemptMd conn om md ⊢ clientHistAu (GF := GF) T E ρ conn om rq Q -∗
       v3rpc.authHistAuT T E ρ (auth.mdTokenOf md) rq Q := by
-  unfold clientHistAu v3rpc.authHistAuT
+  unfold clientHistAu
   have h : ∀ hm, clientAttemptMd conn om md ∗ v3rpc.hdrBoundT T E.authMode (auth.mdTokenOf md) hm ⊢
       iprop(∃ md, clientAttemptMd conn om md ∗ v3rpc.hdrBoundT T E.authMode (auth.mdTokenOf md) hm) := by
     intro hm
@@ -57,6 +57,7 @@ theorem clientHistAu_attempt (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (
     iexists md
     iframe Hb Hmd
   iintro #Hmd H
+  iapply v3rpc.authHistAuT_intro
   iapply (histAu_mono_with _ _ _ _ _ _ (clientAttemptMd conn om md) h) $$ [Hmd H]
   iframe Hmd H
 

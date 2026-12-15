@@ -48,7 +48,7 @@ theorem Serve_dist.spec_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOn (
   · wp_start_folded as Hpre
     icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
     obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp
-    have h6' : ρ.rd.kv.hist = Γ.kv.hist := by
+    have h6' : ρ.rd.kv.hist = Γ.kv.hist ∧ Γ.cl = some ρ.rd.raft.raft.cl := by
       rcases h6 with h | h
       · exact absurd h (by decide)
       · exact h

@@ -162,8 +162,8 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · iframe Hrest Hdd
   ihave %hon : ⌜C.E.authMode.isOn = true⌝ $$ [Hsrv0]
   · iunfold isServerC at Hsrv0
-    icases Hsrv0 with ⟨-, -, -, -, -, -, -, %h⟩
-    ipureintro; exact h.2
+    icases Hsrv0 with ⟨-, -, -, -, -, -, -, -, %h, -⟩
+    ipureintro; exact h
   cases K with
   | off =>
     exfalso
@@ -209,7 +209,7 @@ theorem stop_cleanup_crash (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave #Hacl := authCloser_of_inv hAC stl R (.on γa) $$ HaInv
   -- the snapshot path's resources at the crash tag `some i0`
   rw [srvSnapOwnL.eq_2, srvSnapResL.eq_2]
-  icases Hso with ⟨-, Hsr⟩
+  icases Hso with ⟨-, -, Hsr⟩
   icases Hsr with ⟨%i0, %J, %d2, %al2, %dd2, %hd2, #Hsch, Hhalf, -, #Hdd2, Hpath, -, HTk⟩
   have hd2' : d2 = d := srvBkTie_inj d2 d (hd2.symm.trans hBT)
   subst d2

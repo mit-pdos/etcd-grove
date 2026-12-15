@@ -671,6 +671,62 @@ theorem kvStOn_merged (γk : KVNames) (L : List EntryModel) :
     kvStateOf (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.1
       (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (claimMask γk.c0 L)).2.2 = kvModelSt γk L := rfl
 
+/-- Lease-primary proposals for nonzero members originate in a successful
+read of the member as leader. This certificate survives log replay. -/
+def primaryStamp (cl : Cluster) (rq : apply.IRRModel) : IProp GF :=
+  if apply.dispatchKind rq = .leasePrimary then
+    match rq.leasePrimary with
+    | some id => if id = W64 0 then iprop(True) else enteredByCluster cl id
+    | none => iprop(True)
+  else iprop(True)
+
+instance (cl : Cluster) (rq : apply.IRRModel) :
+    Persistent (primaryStamp (GF := GF) cl rq) := by
+  unfold primaryStamp; split <;> repeat' first | infer_instance | split
+
+instance (cl : Cluster) (rq : apply.IRRModel) :
+    Timeless (primaryStamp (GF := GF) cl rq) := by
+  unfold primaryStamp; split <;> repeat' first | infer_instance | split
+
+theorem primaryStamp_other (cl : Cluster) (rq : apply.IRRModel)
+    (h : apply.dispatchKind rq ≠ .leasePrimary) :
+    ⊢ primaryStamp (GF := GF) cl rq := by
+  unfold primaryStamp; rw [if_neg h]; itrivial
+
+def entryLead (cl : Cluster) (e : EntryModel) : IProp GF :=
+  if e.typ = W32 0 then
+    match apply.irrDecode e.data with
+    | some rq => primaryStamp cl rq
+    | none => iprop(True)
+  else iprop(True)
+
+instance (cl : Cluster) (e : EntryModel) :
+    Persistent (entryLead (GF := GF) cl e) := by
+  unfold entryLead; split <;> repeat' first | infer_instance | split
+
+instance (cl : Cluster) (e : EntryModel) :
+    Timeless (entryLead (GF := GF) cl e) := by
+  unfold entryLead; split <;> repeat' first | infer_instance | split
+
+theorem entryLead_data (cl : Cluster) (e : EntryModel) (d : List w8) (rq : apply.IRRModel)
+    (hed : e.data = d) (hdec : apply.irrDecode d = some rq) :
+    primaryStamp (GF := GF) cl rq ⊢ entryLead cl e := by
+  iintro H
+  unfold entryLead
+  split
+  · rw [hed, hdec]; iexact H
+  · itrivial
+
+theorem entryLead_conf (cl : Cluster) (L : List EntryModel) (h : ∀ m ∈ L, m.typ ≠ W32 0) :
+    ⊢ ([∗list] m ∈ L, entryLead (GF := GF) cl m) := by
+  induction L with
+  | nil => iapply BigSepL.bigSepL_nil.2; iempintro
+  | cons m L ih =>
+    iapply BigSepL.bigSepL_cons.2
+    isplitr
+    · unfold entryLead; rw [if_neg (h m (by simp))]; itrivial
+    · iapply ih (fun e he => h e (List.mem_cons_of_mem _ he))
+
 /-- **The workload facts of the committed log** (no-mode N3 m5a: the auth-on body, `logShapeOn`, with
 FIT (A)'s workload pin): every entry of a good shape, its id claimed; and (FIT (A) step 2, #81) the
 cluster's workload pin `kvWlIs γk wl`, the start log and every entry within it (`kvWlOk`), `none`
@@ -678,7 +734,7 @@ in a deployment that may enable auth (Q5 pass 1's D1: the auth-on clients' unres
 def kvWork (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) : IProp GF :=
   iprop(⌜logShapeOn γk.lm L ∧ ccLogOk cfg L ∧ logPutsOk L ∧ mvcc.LogPutsLe etcdKeyMax γk.log0 ∧
       attrLogOk cfg.cfg L⌝ ∗
-    ([∗list] m ∈ L, entryClaim γk.ids m) ∗
+    (([∗list] m ∈ L, entryClaim γk.ids m) ∗ ([∗list] m ∈ L, entryLead cfg.cl m)) ∗
     ∃ wl : Option KVWl, kvWlIs γk wl ∗ ⌜kvWlOk wl γk.log0 L ∧ (γk.au = true → wl = none)⌝)
 
 instance kvWorkOn_persistent (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) :
@@ -994,8 +1050,9 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
       exact ⟨fun m hm => by simp at hm, fun m hm => by simp at hm, fun m hm => by simp at hm, hlk,
         fun m hm => by simp at hm⟩
     isplitr
-    · iapply BigSepL.bigSepL_nil.2
-      iempintro
+    · isplitr
+      · iapply BigSepL.bigSepL_nil.2; iempintro
+      · iapply BigSepL.bigSepL_nil.2; iempintro
     · iexists wl; iframe Hpin; ipureintro; exact hwl
   isplitl [Hd]
   · iunfold kvGrantDepM
@@ -1443,29 +1500,25 @@ theorem kvInv_clockTieX (γ : ServerRaftNames) (γk : KVNames) :
   icases Hlt with ⟨-, -, #Hck⟩
   iexact Hck
 
-/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **The spend as a capability** (`claimSpend`): `kvInv_spend` at
-`⊤`, boxed, for a claim `c` of member `mid` among a committed prefix's claims, in a revocable deployment. What the
-producer of the server's claim evidence (`srvLPEv`) carries to `leasePromote`, which cannot name `kvInv`. (#90 pg43,
-S7c; design `notes/lease-promise-ghost-s78.md` §1.1 (c), ledger "2026-12-11 pg41 (S7c)" on the record, ruling 2 of
-coordinator-E #84 7602833783) **With the claim's promotion record**, made in the same step while the promote token is
-held (`kvMainN` and `promoN` open together; a record of the claim would carry its `eo` owner, `eoInvK_unspent`): the
-record's committed prefix `P` (a lower bound of raft's committed log) and requested one `Pc`, tied by `srvEqv`, its
-real time the latest registration's (`realTimeLbK_maxL`, so every registration not listing the claim precedes it),
-and the clock mirror (`leaseTimeInvK`'s, in a revocable deployment). -/
-theorem kvInv_claimSpendRec (γ : ServerRaftNames) (γk : KVNames) (P Pc : List EntryModel) (c : Nat) (mid j : w64)
+/-- Spend the claim and publish its promotion record under a caller's mask.
+The caller can keep the member's crash invariant open while advancing its
+spender row and recording the supporting durable index. -/
+theorem kvInv_claimSpendRecAt (E : CoPset) (HkvM : (↑kvMainN : CoPset) ⊆ E \ ↑promoN) (HpT : (↑promoN : CoPset) ⊆ E)
+    (γ : ServerRaftNames) (γk : KVNames) (P Pc : List EntryModel) (c : Nat) (mid j : w64)
     (hlm : γk.lm = .revocable) (hx : (c, mid, j) ∈ claimsOf γk Pc) (hc : uint.nat (kvClaim γk Pc) = c)
     (heq : srvEqv γ P Pc) :
-    ⊢ kvInv (GF := GF) γ γk -∗ monoListLbOwn γk.rlog Pc -∗ srvRLogLb γ P -∗ claimSpend γk mid c := by
+    ⊢ kvInv (GF := GF) γ γk -∗ monoListLbOwn γk.rlog Pc -∗ srvRLogLb γ P -∗
+      (∀ (γa γl : GName) (f : Nat), ⌜f < c⌝ -∗ spRow γk mid γa f ={E}=∗
+        spRow γk mid γa c ∗ c ↪[γk.lt.eo]□ (some γl : Option GName) ∗
+        ∃ (k : w64) (τp : Rat), ⌜uint.nat k = c⌝ ∗ promoRecK γk k τp γl ∗ realTimeLbK γk τp ∗
+          leasetiming.clockTieX γk) := by
   iintro #Hinv #Hlb #HP
-  iunfold claimSpend
-  imodintro
   iintro %γa %γl %f %hf Hrow
   iunfold kvInv at Hinv
   icases Hinv with ⟨#Hinv, -, #Hlt, -⟩
   iunfold leaseTimeInvK at Hlt
   icases Hlt with ⟨-, #Hpr, #Hck⟩
   ihave #Hx := Hck $$ %hlm
-  have HpT : (↑promoN : CoPset) ⊆ ⊤ := fun _ _ => CoPset.mem_full
   iinv Hpr with Hi Hclose2
   iunfold promoInvK at Hi
   icases Hi with ⟨%R, %G, >HR, >HG, Hm, Hg, >%hinv⟩
@@ -1477,8 +1530,6 @@ theorem kvInv_claimSpendRec (γ : ServerRaftNames) (γk : KVNames) (P Pc : List 
     BigSepL.bigSepL_timeless (fun _ => by unfold realTimeLbK realTimeLbG; infer_instance)
   imod Hm with #Hm
   imod Hg with #Hg
-  have HkvM : (↑kvMainN : CoPset) ⊆ ⊤ \ ↑promoN := fun x hx =>
-    (mask_ndot_ne' nroot "server_kv" "lease_promo" (by decide)) x (kvMainN_sub x hx)
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HGd, Heo, Hgs⟩
   have hr : γk.rlog = γ.raft.log := Hok.2.2.2.2.2.2.1
@@ -1534,6 +1585,26 @@ theorem kvInv_claimSpendRec (γ : ServerRaftNames) (γk : KVNames) (P Pc : List 
     iunfold promoRecK
     iexact Hk
 
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **The spend as a capability** (`claimSpend`): `kvInv_spend` at
+`⊤`, boxed, for a claim `c` of member `mid` among a committed prefix's claims, in a revocable deployment. What the
+producer of the server's claim evidence (`srvLPEv`) carries to `leasePromote`, which cannot name `kvInv`. (#90 pg43,
+S7c; design `notes/lease-promise-ghost-s78.md` §1.1 (c), ledger "2026-12-11 pg41 (S7c)" on the record, ruling 2 of
+coordinator-E #84 7602833783) **With the claim's promotion record**, made in the same step while the promote token is
+held (`kvMainN` and `promoN` open together; a record of the claim would carry its `eo` owner, `eoInvK_unspent`): the
+record's committed prefix `P` (a lower bound of raft's committed log) and requested one `Pc`, tied by `srvEqv`, its
+real time the latest registration's (`realTimeLbK_maxL`, so every registration not listing the claim precedes it),
+and the clock mirror (`leaseTimeInvK`'s, in a revocable deployment). -/
+theorem kvInv_claimSpendRec (γ : ServerRaftNames) (γk : KVNames) (P Pc : List EntryModel) (c : Nat) (mid j : w64)
+    (hlm : γk.lm = .revocable) (hx : (c, mid, j) ∈ claimsOf γk Pc) (hc : uint.nat (kvClaim γk Pc) = c)
+    (heq : srvEqv γ P Pc) :
+    ⊢ kvInv (GF := GF) γ γk -∗ monoListLbOwn γk.rlog Pc -∗ srvRLogLb γ P -∗ claimSpend γk mid c := by
+  iintro #Hinv #Hlb #HP
+  iunfold claimSpend
+  imodintro
+  have hk : (↑kvMainN : CoPset) ⊆ ⊤ \ ↑promoN := fun x hx =>
+    (mask_ndot_ne' nroot "server_kv" "lease_promo" (by decide)) x (kvMainN_sub x hx)
+  iapply kvInv_claimSpendRecAt ⊤ hk (fun _ _ => CoPset.mem_full) γ γk P Pc c mid j hlm hx hc heq $$ Hinv Hlb HP
+
 /-- A log whose requested entries end with `x` splits at the entry that is `x`. -/
 theorem opsOf_split_last (x : LogEntry) (os : List LogEntry) (L : List EntryModel)
     (h : opsOf (L.map EntryModel.toLE) = os ++ [x]) :
@@ -1563,6 +1634,40 @@ theorem opsOf_split_last (x : LogEntry) (os : List LogEntry) (L : List EntryMode
     · rw [h1, List.append_nil] at h
       obtain ⟨P, e, R, hL, he, hP⟩ := ih h
       exact ⟨P, e, R ++ [n], by rw [hL]; simp, he, hP⟩
+
+open Iris.ProofMode in
+/-- The decoded lease-primary operation in a committed prefix carries the
+originating election evidence, even when the prefix contains fillers. -/
+theorem kv_primary_entered (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (rq : apply.IRRModel) (mid : w64) (hm : m ∈ A)
+    (hdec : apply.irrDecode m.data = some rq) (hk : apply.dispatchKind rq = .leasePrimary)
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (hid : rq.leasePrimary = some mid) (hnz : mid ≠ W64 0) :
+    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+      enteredByCluster γ.raft.cl mid := by
+  iintro #Hinv #Hr #HA
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG, Heo⟩
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN L A $$ Hr HL HA with ⟨HL, %Hp⟩
+  imod Hclose $$ [HL Hσ Hh HG Heo] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG Heo; ipureintro; exact Hok
+  imodintro
+  have hmf : ¬ m.toLE.isFiller := fun h => hd h.1
+  have hmv : ¬ m.toLE.isEmptyV2 := fun h => hd h.1
+  have hop : m.toLE ∈ opsOf (A.map EntryModel.toLE) := by
+    simp [opsOf, hmf, hmv, List.mem_map_of_mem hm]
+  obtain ⟨e, he, heq⟩ := List.mem_map.mp (Hp.2.2.subset hop)
+  have het : e.typ = W32 0 := (congrArg LogEntry.type heq).trans ht
+  have hed : e.data = m.data := congrArg LogEntry.data heq
+  obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp he
+  iunfold kvWork at Hw
+  icases Hw with ⟨-, ⟨-, #Hleads⟩, -⟩
+  ihave #He := BigSepL.bigSepL_lookup (Φ := fun _ e => entryLead (GF := GF) γ.raft.cl e) hi $$ Hleads
+  rw [← show entryLead (GF := GF) γ.raft.cl e = enteredByCluster γ.raft.cl mid from by
+    simp only [entryLead, het, hed, hdec, ↓reduceIte, primaryStamp, hk, hid, hnz]]
+  iexact He
 
 open Iris.ProofMode in
 /-- (S5c of the promise ghost, ledger 2026-12-10 pg19, L1) **The claim's prefix at the KV invariant**: for a committed

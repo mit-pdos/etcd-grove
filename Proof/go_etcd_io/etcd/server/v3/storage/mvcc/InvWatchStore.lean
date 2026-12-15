@@ -2272,7 +2272,9 @@ theorem isWatchTxnWrite_bt (tw s st : Loc) (γ : WsNames) (trace : Loc) (ilog : 
     iframe
     iframe #
     ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
-  iexists bt; iexact HbtB
+  iunfold storeBtWith at HbtB
+  icases HbtB with ⟨#Hbt, -⟩
+  iexists bt; iexact Hbt
 
 /-- **The range deleter `rd`** of the watchable store `s` (inner store `st`, names `γ`;
 persistent; leases T3, L2d (iii), 2026-10-25): `newWatchableStore` gives the lessor the closure

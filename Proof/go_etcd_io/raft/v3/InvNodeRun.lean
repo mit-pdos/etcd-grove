@@ -235,7 +235,7 @@ theorem ownRawNodeReady_lead (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
   iunfold ownRawNodeReady
   iexists s, cf, fp, ds, rnv, sv, hprev
   simp only [named]
-  iframe Hrn Hghost Hsdrf Hout Hsoft Hhard Hsteps Hsteps_cap Hcommitted Hstrecs Hrdsoft Hrdhard
+  iframe Hrn Hghost Hsdrf Hout Hsoft Hhard Hsteps Hsteps_cap Hcommitted Hstrecs Hrdself Hrdsoft Hrdhard
     Hrdrs Hce Hce_cap Hents Hrdz Hsloc Hhist Hledger Hdur Hmsgl Hsrcs Hmsnap Hrdlead Hrntr Hdd
   isplitl
   · iunfold ownRaftPhysReady
@@ -2599,6 +2599,7 @@ its read states `readStatesPts`, no snapshot `nil`.) (D22 S-d4, 2026-10-21) A sn
 `unst` raised (`ownRawNodeReady_abandon_keep`), so none once the node is idle. -/
 def staleOk (γ : NodeNames) (rd : Ready) (rs : RNState) : IProp GF :=
   iprop(∃ (ce es : List EntryM) (k : Nat) (hrd : HardStateM),
+    readySelf γ.raft γ.id rd.SoftState' ∗
     (⌜rd.SoftState' = null⌝ ∨ ∃ v : SoftState, rd.SoftState' ↦□ v) ∗
     hsOptC rd.HardState' hrd ∗
     -- (D22 S-b) its witness, as `readyWithoutAccept` computed it
@@ -2859,7 +2860,8 @@ theorem runHead_mid_busy (γ : NodeNames) (id : w64) (nv : node) (ac rc : GoChan
 
 /-- Abandoning a fresh `Ready` (keeping it armed, `ownRawNodeReady_abandon_keep`), or
 leaving the idle node: back to `runHead`. -/
-theorem runMid_head (γ : NodeNames) (id : w64) (nv : node) (ac rc : GoChan) (rd : Ready) :
+theorem runMid_head (γ : NodeNames) (id : w64) (nv : node) (ac rc : GoChan) (rd : Ready)
+    (Hgid : γ.id = id) :
     ⊢ runMid (GF := GF) γ id nv ac rc rd -∗ runHead γ id nv ac rc rd := by
   iintro H
   unfold runMid
@@ -2900,6 +2902,9 @@ theorem runMid_head (γ : NodeNames) (id : w64) (nv : node) (ac rc : GoChan) (rd
     ihave #Hhsw' := hsWit_mono γ.raft _ _ _ Hsz.2 $$ Hhsw
     replace Hsz := Hsz.1
     ihave %Hshape := ownSlice_shape _ _ _ $$ Hmsgs
+    ihave #Hrdself : readySelf γ.raft γ.id rd.SoftState' $$ [Hrn]
+    · rw [Hgid]
+      iapply ownRawNodeReady_self γ.raft nv.rn' id rs rd ce es ms false L $$ Hrn
     icases ownRawNodeReady_abandon_keep γ.raft nv.rn' id rs rd ce es ms L Hsteps Hunp
       $$ Hmsgs Hmsgs_cap Hown Hrn with
       ⟨Hce_cap, #Hrdsoft, %n, %u, %c, %hb, ⟨%hrd1, #Hrdh1, -, %Hhb⟩, %Hnuc, Hrn⟩
@@ -2926,7 +2931,7 @@ theorem runMid_head (γ : NodeNames) (id : w64) (nv : node) (ac rc : GoChan) (rd
     ihave #HentsR := entsROz_entsRO _ _ _ $$ Hents
     unfold staleOk
     iexists ce, es, ms.length, hrd0
-    iframe Hrdsoft Hrdh0 Hhsw' Hce Hce_cap Hcommitted HentsR Hrsts
+    iframe Hrdself Hrdsoft Hrdh0 Hhsw' Hce Hce_cap Hcommitted HentsR Hrsts
     ipureintro
     refine ⟨fun h => Hnuc.2.2.1 ?_, Hnuc.2.1, by simpa using Hshape, Hnuc.1, Hnuc.2.2.2.1, Hhb,
       Hnuc.2.2.2.2.1⟩

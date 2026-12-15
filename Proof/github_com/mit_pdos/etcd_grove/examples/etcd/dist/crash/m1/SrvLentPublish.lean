@@ -52,7 +52,7 @@ theorem writer_read_applied (Hp : mvcc.api.persistent.law (GF := GF))
   iunfold wStQ at Hws
   icases Hws with ⟨Hl, Hc2⟩
   iunfold srvRest at Hrest
-  icases Hrest with ⟨Hrb, Hch⟩
+  icases Hrest with ⟨Hrb, Hch, Htag⟩
   iunfold apply.claimHalf at Hch
   icases Hch with ⟨Hcl, H38, Hok, Hle⟩
   -- the apply thread's ⅜ of the claim-key ghost (`claimHalf`), at the batch lock's names
@@ -80,8 +80,8 @@ theorem writer_read_applied (Hp : mvcc.api.persistent.law (GF := GF))
   · iapply Hclose $$ %c Hub [Hl Hc2] Hkb [Hop Hcr]
     · iunfold wStQ; rw [hlog]; iframe Hl Hc2
     · iunfold apply.cmpOwn; iunfold apply.cmpRight; rw [hx.2]; iframe Hop Hcr
-  isplitl [Hrb Hcl H38 Hok Hle]
-  · iunfold srvRest; iframe Hrb
+  isplitl [Hrb Hcl H38 Hok Hle Htag]
+  · iunfold srvRest; iframe Hrb Htag
     iunfold apply.claimHalf; iframe Hcl Hok Hle
     rw [hck, hpre, List.nil_append]; iexact H38
   isplitl [Hbe]

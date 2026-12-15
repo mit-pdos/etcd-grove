@@ -72,7 +72,7 @@ theorem srvRestRpMB_lg_false (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List 
 the rows `srvRestRpB` at the backend's log `A₀`, with the apply thread's half of the claim ghost at `A₀`'s claim
 (`kvClaim` after the raft prefix; the replayed entries apply nothing to the backend, so the claim stays). -/
 def srvRestRp (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) : IProp GF :=
-  iprop(srvRestRpB E γr A₀ r ∗ apply.claimHalf E (kvClaim γr.kv (γr.raft.pre ++ A₀)))
+  iprop(srvRestRpB E γr A₀ r ∗ apply.claimHalf E (kvClaim γr.kv (γr.raft.pre ++ A₀)) ∗ srvTag E γr A₀)
 
 /-- **The image after Go's log `G` inside the window** (R2d' A4): the rest model of the
 backend's log `A₀` (`cluster.Recover`'s members, `bootstrap.go:255-273` at the pin `673da07c8`),

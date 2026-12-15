@@ -1,6 +1,7 @@
 /- A restart ticket keeps the recovered writer through the first take.
    The live server chooses the mutable ticket at publication. -/
 module
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseSpender
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.RestartTicketsLinked
 
 @[expose] public section
@@ -37,6 +38,21 @@ open WalKeepR
 attribute [local instance] Perennial.EtcdGrove.Skel.Model.walAbs_countable
 
 open Iris.Std Fs backend storage
+
+/-- A successful restart open already carries the positive WAL witness.
+Keep it for lease promotions even if the writer is subsequently replaced. -/
+theorem memberRestart_floorNz (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF)
+    (γw γd γf : GName) (γA : ApplyNames) (ρw : GName)
+    (γB : BNames) (i0 : Fs.Ino) (h : WalH etcdDistGF) (σ : StorContents) (Hs : WalHist)
+    (idx : w64) (A : List EntryModel) (D : backend.Data) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    let K := memberRestartSeam c d bl i π a L γw γd γf γA ρw
+    K.Qb γB i0 h σ Hs idx A D ⊢ K.Qb γB i0 h σ Hs idx A D ∗ floorNz γf := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro K
+  simp only [K, memberRestartSeam, seamQb, memberSelectedRestartQd, selectedRestartQd]
+  iintro ⟨Hidx, #Hlog, Hw, ⟨Hact, Hrd, #Hnz, Hrest⟩, Hmem, Hdir⟩
+  iframe Hidx Hlog Hw Hact Hrd Hnz Hrest Hmem Hdir
 
 /-- A take keeps the same retirement name, compacted log bound, and restart guard. -/
 def memberRestartStore (L : GooseLocalGS etcdDistGF) (γd γf : GName) (γA : ApplyNames)
@@ -114,15 +130,20 @@ theorem memberRestart_take (L : GooseLocalGS etcdDistGF) (γd γf : GName)
 
 /-- I-W. Sync gives the receipt at the current backend. Raise the floor
 under the data invariant while retaining the writer at the same owner. -/
-theorem memberRestart_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
+theorem memberRestart_floorT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
     (δ : ApplyNames) (ρw : GName) (s0 : Loc) (c0 : Nat)
     (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
       IProp etcdDistGF)
     (TMfh : Cluster → ApplyNames → TMFam etcdDistGF := fun cl _ => TMf cl) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvLent.rmOptTH TMf TMfh (some ((memberRestartSeam c d bl i π a L γw γd γf δ ρw).modeAt s0 c0)) := by
+    let M := (memberRestartSeam c d bl i π a L γw γd γf δ ρw).modeAt s0 c0
+    ∀ (s : Loc) (E : apply.AEnv etcdDistGF) (γA : ApplyNames) (cl : Cluster) (idx ai : w64),
+      uint.Z ai ≤ uint.Z idx →
+      ⊢ srvRmSup E ai M.Rm (srvSnapResL (some M) s E γA cl idx (TMf cl) (TMfh cl))
+        (fun n => iprop(floorMem (memberDataNU c d bl i).γr γf ∗ monoNatLbOwn γf (uint.nat n))) M.Cb M.Hn := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro s E γA cl idx ai hle
+  intro M s E γA cl idx ai hle
+  unfold M
   iunfold srvRmSup
   have hn : ((memberRestartSeam c d bl i π a L γw γd γf δ ρw).modeAt s0 c0).Hn =
       floorNz (GF := etcdDistGF) γf := rfl
@@ -146,7 +167,8 @@ theorem memberRestart_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdD
   -- Update the running half at this owner and retain the same writer.
   ihave #Hs2 := Hs
   iunfold dataStoreB at Hs2
-  icases Hs2 with ⟨#Hinv, -, -⟩
+  icases Hs2 with ⟨#Hinv, -, -, #Hfi⟩
+  ihave #Hmember := floorInvB_current (memberDataNU c d bl i).γr (memberDataNU c d bl i).γsd γd γf $$ Hfi
   ihave Hacc := inv_nc_acc (P := dataRepB (memberDataNU c d bl i) sameImage L g γd γf (seamLbStar c d i L γf))
     (Q := token g.γt) (E := ⊤) (N := dataBN) (by simp) $$ Hinv
   imod Hacc $$ Hnc with ⟨Hnc, >Hi, Hclose⟩
@@ -173,9 +195,7 @@ theorem memberRestart_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdD
     exact ⟨hx.1, hx.2.1, by have hu := hx.2.2; have := uint_nat_eq idx; have := uint_nat_eq ai; omega⟩
   isplitr
   · iintro !>
-    ihave Hsd : bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf ai $$ []
-    · unfold bkImage.srvSnapSd; iright; iexact Hf
-    iExactEq Hsd; rfl
+    iframe Hmember Hf
   iintro !> HCb %j %hj
   ihave #HWb : seamLbStar c d i L γf (uint.nat ai) $$ [HCb]
   · iExactEq HCb; rfl
@@ -187,6 +207,27 @@ theorem memberRestart_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdD
   have := uint_nat_eq j
   have := uint_nat_eq ai
   omega
+
+theorem memberRestart_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
+    (δ : ApplyNames) (ρw : GName) (s0 : Loc) (c0 : Nat)
+    (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
+      IProp etcdDistGF)
+    (TMfh : Cluster → ApplyNames → TMFam etcdDistGF := fun cl _ => TMf cl) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    SrvLent.rmOptTH TMf TMfh (some ((memberRestartSeam c d bl i π a L γw γd γf δ ρw).modeAt s0 c0)) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro s E γA cl idx ai hle
+  ihave #Hrm := memberRestart_floorT c d bl i π a L γw γd γf δ ρw s0 c0 TMf TMfh s E γA cl idx ai hle
+  iunfold srvRmSup at Hrm
+  iunfold srvRmSup
+  iintro !> #Hsync Hn Hres Hnc
+  imod Hrm $$ Hsync Hn Hres Hnc with ⟨Hnc, Hres, #Hcap, #Hsup⟩
+  imodintro; iframe Hnc Hres Hsup
+  iintro !>
+  icases Hcap with ⟨-, #Hf⟩
+  ihave Hsd : bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf ai $$ []
+  · unfold bkImage.srvSnapSd; iright; iexact Hf
+  iExactEq Hsd; rfl
 
 theorem memberRestart_rm (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
     (δ : ApplyNames) (ρw : GName) (s0 : Loc) (c0 : Nat) :

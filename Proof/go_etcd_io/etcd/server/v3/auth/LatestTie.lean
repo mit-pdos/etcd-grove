@@ -595,7 +595,7 @@ abbrev auth.authStore.Authenticate.specTB : Prop :=
     (hs : List AuthState) (Pre : IProp GF) (ctx : GoInterface) (username password : GoString)
     (b0 : Bool) (sc0 : AuthState) (be : AuthBackend),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      enabledRd st M ∗ authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ Pre ∗ authnCtx M ctx }}
+      enabledRd st M ∗ authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ Pre ∗ authnCtx M ctx username }}
     (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"Authenticate"))
       (Val #ctx)) (Val #username)) (Val #password))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); Pre ∗ enabledRd st M ∗

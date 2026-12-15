@@ -7,16 +7,16 @@ and "AO2 group 4a").
 bound by the log instead of by the member's issue record (`principalBindV`: `hdrBindV` without its empty-user arm, as
 `principalBound` is `hdrBoundT` without it). It is what the dist lease axioms' `leaseCheckD` is in the client's terms:
 `leaseCheckD_of_V` turns its binding into `P = some info.Username'` at an attempt's token fact (`principal_of_bindV`,
-`userOk_of_bindV`'s argument without its empty-user case). The member side is `leaseCheckV_M` (`principalBindV_of_T`,
-`hdrBindV_of_T`'s argument: the TLS arm refuted, the token bound by R1).
+`userOk_of_bindV`'s argument without its empty-user case). On a reply, `leaseCheckV_M` uses
+`principalBindV_of_T` to rule out TLS and bind each positive-index token using `R1Upd`.
 
 **`Lease/LeaseLeases`** (`etcdLeaseLeasesSpecVOn Γ mid`): the member's `client.etcdLeaseLeasesSpecMdW` at the view's
-names (the auth mode `.on (Γ.au mid)`, the lessor `Γ.ls mid`), its check `leaseCheckV`. Both directions:
+names (the auth mode `.on (Γ.au mid)`), its check `leaseCheckV`, the reply's content `True`. Both directions:
 
-- `etcdLeaseLeasesSpecVOn_M` (server): under `memberWV`, a member whose auth mode is `.on (Γ.au mid)` and whose lessor
-  is `Γ.ls mid` meets its own spec (`etcd_leaseLeasesHandlerOk`'s) from the entry's caller. No hypothesis beyond R1
-  (`memberWV`'s).
-- `etcdLeaseLeasesSpecVOn_D` (client): `Lease_LeasesOn_dist`'s premises (`authPubLbM n₀`, `lessorLb m₀`) and an attempt's
+- `etcdLeaseLeasesSpecVOn_M` (server): under `memberWV`, a member whose auth mode is `.on (Γ.au mid)` meets its own spec
+  (`etcd_leaseLeasesHandlerOk`'s) from the entry's caller, at any lessor `γl` given the member's own lower bound of it
+  (#84 7728922654, 2026-12-15: the entry names no lessor; until then at `γl = Γ.ls mid`, with the caller's bound).
+- `etcdLeaseLeasesSpecVOn_D` (client): `Lease_LeasesOn_dist`'s premise (`authPubLbM n₀`) and an attempt's
   token fact give the entry's precondition; its reply gives the axiom's post (`leasesPostD`).
 
 **`Lease/LeaseTimeToLive`** (`etcdLeaseTTLSpecVOn Γ mid`, #84 part 2 TTL, 2026-12-07): the same for
@@ -58,79 +58,77 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-! ## The lease check: both directions -/
 
-/-- **A member's principal binding gives the view's** (`hdrBindV_of_T`'s argument). -/
-theorem principalBindV_of_T (T : IProp GF) (γa : auth.AuthNames) (γl : GName) (tok : Option GoString)
+/-- The reply update binds the member's principal at the view's committed log. -/
+theorem principalBindV_of_T (T : IProp GF) (γa : auth.AuthNames) (cl : Option Cluster) (tok : Option GoString)
     (u : GoString) :
-    (□ (T -∗ False) ∗ R1At γa γl) ∗
+    (□ (T -∗ False) ∗ R1Upd γa cl) ∗
         ((∃ token : GoString, ⌜tok = some token⌝ ∗ auth.tokOk (.on γa) token u) ∨ T) ⊢
-      principalBindV γl tok u := by
-  unfold principalBindV R1At
+      |={⊤}=> principalBindV cl tok u := by
+  unfold principalBindV R1Upd
   simp only [auth.tokOk]
   iintro ⟨⟨#HT, #HR⟩, (⟨%tk, %ht, #Hk⟩ | HTt)⟩
-  · iexists tk
-    isplitl []
-    · ipureintro; exact ht
-    ihave %Hsh := auth.tokIssued_shape γa tk u $$ Hk
+  · ihave %Hsh := auth.tokIssued_shape γa tk u $$ Hk
     by_cases hpos : auth.tokIdxPos tk
-    · iright
-      iapply HR $$ Hk
-      ipureintro; exact hpos
-    · ileft; ipureintro; exact ⟨Hsh, hpos⟩
+    · imod HR $$ %⊤ %tk %u %CoPset.subseteq_top Hk %hpos with #Hc
+      imodintro; iexists tk
+      isplitr
+      · ipureintro; exact ht
+      iright; iexact Hc
+    imodintro; iexists tk
+    isplitr
+    · ipureintro; exact ht
+    ileft; ipureintro; exact ⟨Hsh, hpos⟩
   · iexfalso; iapply HT $$ HTt
 
 /-- **A member's passed lease check gives the view's**, at a member whose auth mode is `.on γa`. -/
 theorem leaseCheckV_M (T : IProp GF) (E : apply.AEnv GF) (γa : auth.AuthNames) (hM : E.authMode = .on γa)
-    (γl : GName) (tok : Option GoString) (n : Nat) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) :
-    (□ (T -∗ False) ∗ R1At γa γl) ∗ leaseCheckFrom T E tok n K ⊢ leaseCheckV γa γl tok n K := by
+    (cl : Option Cluster) (tok : Option GoString) (n : Nat) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) :
+    (□ (T -∗ False) ∗ R1Upd γa cl) ∗ leaseCheckFrom T E tok n K ⊢
+      |={⊤}=> leaseCheckV γa cl tok n K := by
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [hM]; rfl
   unfold leaseCheckFrom leaseCheckV adminVerdictFrom
   rw [hM]
   iintro ⟨#HW, (H | ⟨%info, #Hb, Hk⟩)⟩
-  · ileft; iexact H
-  · iright
-    iexists info
-    isplitr [Hk]
-    · iapply (principalBindV_of_T T γa γl tok info.Username')
-      iframe HW
-      ihave Hpb := Hb $$ %hon
-      iunfold principalBound at Hpb
-      iexact Hpb
-    · iexact Hk
+  · imodintro; ileft; iexact H
+  ihave Hpb := Hb $$ %hon
+  iunfold principalBound at Hpb
+  imod principalBindV_of_T T γa cl tok info.Username' $$ [$HW $Hpb] with #Hbind
+  imodintro; iright; iexists info; iframe Hbind Hk
 
 /-- **An attempt's token fact fixes a bound principal's user** (`userOk_of_bindV`'s argument; no empty user here). -/
-theorem principal_of_bindV (γl : GName) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
+theorem principal_of_bindV (cl : Option Cluster) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
     (tok : Option GoString) (u : GoString) :
-    tokAttV (GF := GF) γl P om tok ∗ principalBindV γl tok u ⊢ (⌜P = some u⌝ : IProp GF) := by
+    tokAttV (GF := GF) cl P om tok ∗ principalBindV cl tok u ⊢ (⌜P = some u⌝ : IProp GF) := by
   unfold tokAttV principalBindV userTokP
   iintro ⟨Ha, ⟨%tk, %htk, Hb⟩⟩
   icases Ha with (⟨%t, %ht, %u', %hPu, #HL⟩ | %ht)
-  · ihave %Hs := tokShape_of_tokLogD γl t u' $$ HL
+  · ihave %Hs := tokShape_of_tokCmtV cl t u' $$ HL
     rw [auth.tokShape_trimBearer t Hs, htk] at ht
     obtain rfl := Option.some.inj ht
     icases Hb with (%Hn | #Hb)
-    · ihave %Hp := tokIdxPos_of_tokLogD γl tk u' $$ HL
+    · ihave %Hp := tokIdxPos_of_tokCmtV cl tk u' $$ HL
       exact absurd Hp Hn.2
-    · ihave %Heq := tokLogD_agree γl tk u u' $$ [Hb HL]
+    · ihave %Heq := tokCmtV_agree cl tk u u' $$ [Hb HL]
       · iframe Hb HL
       ipureintro; rw [Heq]; exact hPu
   · rw [htk] at ht
     obtain ⟨-, hns⟩ := mdTokenOf_outTokOk P om ho tk ht.symm
     icases Hb with (%Hn | #Hb)
     · exact absurd Hn.1 hns
-    · ihave %Hs := tokShape_of_tokLogD γl tk u $$ Hb
+    · ihave %Hs := tokShape_of_tokCmtV cl tk u $$ Hb
       exact absurd Hs hns
 
 /-- **The view's lease check is `authd`'s** (`leaseCheckD`), at an attempt's token fact. -/
-theorem leaseCheckD_of_V (γa : auth.AuthNames) (γl : GName) (P : Option GoString) (om : GrpcMd)
+theorem leaseCheckD_of_V (γa : auth.AuthNames) (cl : Option Cluster) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (tok : Option GoString) (n : Nat)
     (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) :
-    tokAttV γl P om tok ∗ leaseCheckV γa γl tok n K ⊢ leaseCheckD γa P n K := by
+    tokAttV cl P om tok ∗ leaseCheckV γa cl tok n K ⊢ leaseCheckD γa P n K := by
   unfold leaseCheckV leaseCheckD
   iintro ⟨#Ha, (H | ⟨%info, #Hb, Hk⟩)⟩
   · ileft; iexact H
   · iright
     iexists info
-    ihave %Hp := principal_of_bindV γl P om ho tok info.Username' $$ [Ha Hb]
+    ihave %Hp := principal_of_bindV cl P om ho tok info.Username' $$ [Ha Hb]
     · iframe Ha Hb
     isplitr
     · ipureintro; exact Hp
@@ -140,99 +138,102 @@ theorem leaseCheckD_of_V (γa : auth.AuthNames) (γl : GName) (P : Option GoStri
 
 -- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
+/-- **A view check passes with any content dropped** (#84 7728922654: the lease entries' replies carry `True`). -/
+theorem leaseCheckV_true (γa : auth.AuthNames) (cl : Option Cluster) (tok : Option GoString) (n : Nat)
+    (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) :
+    leaseCheckV (GF := GF) γa cl tok n K ⊢ leaseCheckV γa cl tok n (fun _ => iprop(True)) := by
+  unfold leaseCheckV
+  iintro (H | ⟨%info, Hb, Hk⟩)
+  · ileft; iexact H
+  · iright
+    iexists info
+    iframe Hb
+    icases Hk with (Ha | -)
+    · ileft; iexact Ha
+    · iright; itrivial
+
 /-- **Server side of `LeaseLeases`**: a caller of the entry meets the member's spec, at a member whose auth mode is
-`.on (Γ.au mid)` and whose lessor is `Γ.ls mid`. -/
+`.on (Γ.au mid)`, at any lessor `γl` of which the member has a lower bound (since #84 7728922654, 2026-12-15, the entry
+names no lessor: the member's own bound replaces the caller's, `lease.lessorLb_get`). -/
 theorem etcdLeaseLeasesSpecVOn_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl : GName) (Γ : DistView)
-    (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hl : γl = Γ.ls mid) :
-    ∀ md u Φ Ψe, memberWV T Γ mid ∗ etcdLeaseLeasesSpecVOn Γ mid md u Φ Ψe ⊢
-      etcdLeaseLeasesSpecMdW T E γl md u Φ Ψe := by
+    (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (m : Nat) :
+    ∀ md u Φ Ψe, memberWV T Γ mid ∗ lease.lessorLb γl m ∗ etcdLeaseLeasesSpecVOn Γ mid md u Φ Ψe ⊢
+      etcdLeaseLeasesSpecMdW T E γl md u (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
   intro md u Φ Ψe
-  subst hl
   unfold etcdLeaseLeasesSpecVOn etcdLeaseLeasesSpecMdW
   rw [hM]
-  iintro ⟨#HM, #HΨe, %n, %m, #Hn, #Hm, Hk⟩
+  iintro ⟨#HM, #Hm, #HΨe, %n, #Hn, Hk⟩
   isplitr
   · iexact HΨe
   iexists n, m
   iframe Hn Hm
   iintro %r %Hnd ⟨%i, %hi, #Hids, Hc⟩
-  iapply Hk $$ %r %Hnd
-  iexists i
-  iframe Hids
-  isplitr
-  · ipureintro; exact hi
-  iapply (leaseCheckV_M T E (Γ.au mid) hM Γ.kv.rlog _ n _)
-  iframe HM Hc
+  imod leaseCheckV_M T E (Γ.au mid) hM Γ.cl _ n _ $$ [$HM $Hc] with Hc
+  imodintro; iapply Hk $$ %r %Hnd
+  iapply leaseCheckV_true $$ Hc
 
 /-- **The `authd` leases post at member `mid`** (`Lease_LeasesOn_dist`'s, at the reply's model). -/
-def leasesPostD (Γ : DistView) (mid : w64) (P : Option GoString) (n₀ m₀ : Nat) (r : LeaseLeasesRespM) :
+def leasesPostD (Γ : DistView) (mid : w64) (P : Option GoString) (n₀ : Nat) (_r : LeaseLeasesRespM) :
     IProp GF :=
-  iprop(∃ j n : Nat, ⌜m₀ ≤ j ∧ n₀ ≤ n⌝ ∗ lease.leaseIdsAt (Γ.ls mid) j r.ids ∗
-    auth.authPubLbM (.on (Γ.au mid)) n ∗
-    leaseCheckD (Γ.au mid) P n
-      (fun info => iprop([∗list] id ∈ r.ids,
-        leaseKeysVerdictFrom (.on (Γ.au mid)) n info (Γ.ls mid) j id .read)))
+  iprop(∃ n : Nat, ⌜n₀ ≤ n⌝ ∗ auth.authPubLbM (.on (Γ.au mid)) n ∗
+    leaseCheckD (Γ.au mid) P n (fun _ => iprop(True)))
 
 /-- **Client side of `LeaseLeases`**: `Lease_LeasesOn_dist`'s premises and an attempt's token fact give the entry's
 precondition at member `mid`; its reply gives the axiom's post there. -/
 theorem etcdLeaseLeasesSpecVOn_D (Γ : DistView) (mid : w64) (P : Option GoString) (om : GrpcMd)
-    (ho : outTokOk P om) (md : GrpcMd) (n₀ m₀ : Nat) (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ∗
-        lease.lessorLb (Γ.ls mid) m₀ ⊢
-      etcdLeaseLeasesSpecVOn Γ mid md () (leasesPostD Γ mid P n₀ m₀) Ψe := by
+    (ho : outTokOk P om) (md : GrpcMd) (n₀ : Nat) (Ψe : GoString → IProp GF) :
+    (□ ∀ d, Ψe d) ∗ tokAttV Γ.cl P om (auth.mdTokenOf md) ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ⊢
+      etcdLeaseLeasesSpecVOn Γ mid md () (leasesPostD Γ mid P n₀) Ψe := by
   unfold etcdLeaseLeasesSpecVOn
-  iintro ⟨#HΨe, #Ha, #Hn, #Hm⟩
+  iintro ⟨#HΨe, #Ha, #Hn⟩
   isplitr
   · iexact HΨe
-  iexists n₀, m₀
-  iframe Hn Hm
-  iintro %r %Hnd ⟨%i, %hi, #Hids, Hc⟩
+  iexists n₀
+  iframe Hn
+  iintro %r %Hnd Hc
   unfold leasesPostD
-  iexists i, n₀
-  iframe Hids Hn
+  iexists n₀
+  iframe Hn
   isplitr
-  · ipureintro; exact ⟨hi, Nat.le_refl _⟩
-  iapply (leaseCheckD_of_V (Γ.au mid) Γ.kv.rlog P om ho _ n₀ _)
+  · ipureintro; exact Nat.le_refl _
+  iapply (leaseCheckD_of_V (Γ.au mid) Γ.cl P om ho _ n₀ _)
   iframe Ha Hc
 
 /-! ## `Lease/LeaseTimeToLive` (#84 part 2 TTL, 2026-12-07) -/
 
 /-- **Server side of `LeaseTimeToLive`**: a caller of the entry meets the member's spec, at a member whose auth mode is
-`.on (Γ.au mid)` and whose lessor is `Γ.ls mid`, at any TTL row `R` (the entry drops its fact). -/
+`.on (Γ.au mid)`, at any TTL row `R` (the entry drops its fact) and any lessor `γl` of which the member has a lower
+bound (as `etcdLeaseLeasesSpecVOn_M`). -/
 theorem etcdLeaseTTLSpecVOn_M (T R : IProp GF) [Persistent T] (E : apply.AEnv GF) (γl : GName) (Γ : DistView)
-    (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (hl : γl = Γ.ls mid) :
-    ∀ md req Φ Ψe, memberWV T Γ mid ∗ etcdLeaseTTLSpecVOn Γ mid md req Φ Ψe ⊢
-      etcdLeaseTTLSpecMdW T R E γl md req Φ Ψe := by
+    (mid : w64) (hM : E.authMode = .on (Γ.au mid)) (m : Nat) :
+    ∀ md req Φ Ψe, memberWV T Γ mid ∗ lease.lessorLb γl m ∗ etcdLeaseTTLSpecVOn Γ mid md req Φ Ψe ⊢
+      etcdLeaseTTLSpecMdW T R E γl md req (fun r => iprop(|={⊤}=> Φ r)) Ψe := by
   intro md req Φ Ψe
-  subst hl
   obtain ⟨id, b⟩ := req
   unfold etcdLeaseTTLSpecVOn etcdLeaseTTLSpecMdW
   rw [hM]
-  iintro ⟨#HM, #HΨe, %n, %m, #Hn, #Hm, Hk⟩
+  iintro ⟨#HM, #Hm, #HΨe, %n, #Hn, Hk⟩
   isplitr
   · iexact HΨe
   iexists n, m
   iframe Hn Hm
   iintro %r %Hid - Hc Hkv
-  iapply Hk $$ %r %Hid [Hc] [Hkv]
-  · iapply (leaseCheckV_M T E (Γ.au mid) hM Γ.kv.rlog _ n _)
-    iframe HM Hc
-  · cases b
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      itrivial
-    · simp only [↓reduceIte]
-      iapply (leaseCheckV_M T E (Γ.au mid) hM Γ.kv.rlog _ n _)
-      iframe HM Hkv
+  imod leaseCheckV_M T E (Γ.au mid) hM Γ.cl _ n _ $$ [$HM $Hc] with Hc
+  ihave Hc := leaseCheckV_true _ _ _ _ _ $$ Hc
+  cases b
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    imodintro; iapply Hk $$ %r %Hid Hc Hkv
+  · simp only [↓reduceIte]
+    imod leaseCheckV_M T E (Γ.au mid) hM Γ.cl _ n _ $$ [$HM $Hkv] with Hkv
+    imodintro; iapply Hk $$ %r %Hid Hc Hkv
 
 /-- **The `authd` TTL post at member `mid`** (`Lease_TimeToLiveOn_dist`'s, at the reply's model and the request
 `(id, keys)`: `keys` is the options' `leaseKeysFold gs false`). -/
-def ttlPostD (Γ : DistView) (mid : w64) (P : Option GoString) (n₀ m₀ : Nat) (req : w64 × Bool)
+def ttlPostD (Γ : DistView) (mid : w64) (P : Option GoString) (n₀ : Nat) (req : w64 × Bool)
     (r : LeaseTTLRespM) : IProp GF :=
-  iprop(⌜r.id = req.1⌝ ∗ ∃ n j : Nat, ⌜n₀ ≤ n ∧ m₀ ≤ j⌝ ∗ auth.authPubLbM (.on (Γ.au mid)) n ∗
-    lease.lessorLb (Γ.ls mid) j ∗
+  iprop(⌜r.id = req.1⌝ ∗ ∃ n : Nat, ⌜n₀ ≤ n⌝ ∗ auth.authPubLbM (.on (Γ.au mid)) n ∗
     leaseCheckD (Γ.au mid) P n
-      (fun info => if req.2 then leaseKeysVerdictFrom (.on (Γ.au mid)) n info (Γ.ls mid) j req.1 .read
-        else iprop(⌜P = some info.Username'⌝)) ∗
+      (fun info => if req.2 then iprop(True) else iprop(⌜P = some info.Username'⌝)) ∗
     (if req.2 then leaseCheckD (Γ.au mid) P n
         (fun info => [∗list] k ∈ r.keys,
           auth.permVerdictFrom (.on (Γ.au mid)) n info k [] .read GoInterface.nil)
@@ -241,24 +242,23 @@ def ttlPostD (Γ : DistView) (mid : w64) (P : Option GoString) (n₀ m₀ : Nat)
 /-- **Client side of `LeaseTimeToLive`**: `Lease_TimeToLiveOn_dist`'s premises and an attempt's token fact give the
 entry's precondition at member `mid`; its reply gives the axiom's post there (`ttlPostD`). -/
 theorem etcdLeaseTTLSpecVOn_D (Γ : DistView) (mid : w64) (P : Option GoString) (om : GrpcMd)
-    (ho : outTokOk P om) (md : GrpcMd) (n₀ m₀ : Nat) (req : w64 × Bool) (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ∗
-        lease.lessorLb (Γ.ls mid) m₀ ⊢
-      etcdLeaseTTLSpecVOn Γ mid md req (ttlPostD Γ mid P n₀ m₀ req) Ψe := by
+    (ho : outTokOk P om) (md : GrpcMd) (n₀ : Nat) (req : w64 × Bool) (Ψe : GoString → IProp GF) :
+    (□ ∀ d, Ψe d) ∗ tokAttV Γ.cl P om (auth.mdTokenOf md) ∗ auth.authPubLbM (.on (Γ.au mid)) n₀ ⊢
+      etcdLeaseTTLSpecVOn Γ mid md req (ttlPostD Γ mid P n₀ req) Ψe := by
   obtain ⟨id, b⟩ := req
   unfold etcdLeaseTTLSpecVOn ttlPostD
-  iintro ⟨#HΨe, #Ha, #Hn, #Hm⟩
+  iintro ⟨#HΨe, #Ha, #Hn⟩
   isplitr
   · iexact HΨe
-  iexists n₀, m₀
-  iframe Hn Hm
+  iexists n₀
+  iframe Hn
   iintro %r %Hid Hc Hkv
   isplitr
   · ipureintro; exact Hid
-  iexists n₀, m₀
-  iframe Hn Hm
+  iexists n₀
+  iframe Hn
   isplitr
-  · ipureintro; exact ⟨Nat.le_refl _, Nat.le_refl _⟩
+  · ipureintro; exact Nat.le_refl _
   cases b
   · simp only [Bool.false_eq_true, ↓reduceIte]
     isplitl [Hc]
@@ -268,7 +268,7 @@ theorem etcdLeaseTTLSpecVOn_D (Γ : DistView) (mid : w64) (P : Option GoString) 
       · ileft; iexact H
       · iright
         iexists info
-        ihave %Hp := principal_of_bindV Γ.kv.rlog P om ho _ info.Username' $$ [Ha Hb]
+        ihave %Hp := principal_of_bindV Γ.cl P om ho _ info.Username' $$ [Ha Hb]
         · iframe Ha Hb
         isplitr
         · ipureintro; exact Hp
@@ -276,9 +276,9 @@ theorem etcdLeaseTTLSpecVOn_D (Γ : DistView) (mid : w64) (P : Option GoString) 
     · itrivial
   · simp only [↓reduceIte]
     isplitl [Hc]
-    · iapply (leaseCheckD_of_V (Γ.au mid) Γ.kv.rlog P om ho _ n₀ _)
+    · iapply (leaseCheckD_of_V (Γ.au mid) Γ.cl P om ho _ n₀ _)
       iframe Ha Hc
-    · iapply (leaseCheckD_of_V (Γ.au mid) Γ.kv.rlog P om ho _ n₀ _)
+    · iapply (leaseCheckD_of_V (Γ.au mid) Γ.cl P om ho _ n₀ _)
       iframe Ha Hkv
 
 end lease

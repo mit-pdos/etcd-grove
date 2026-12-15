@@ -216,8 +216,10 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   imod (token_alloc (GF := GF)) with ⟨%γL, HtkL⟩
   imod srvShare_alloc Hp E.γ d' γL _ $$ HmB with ⟨HmB, HrQL, #HshL⟩
   -- step 2: the server's view
+  ihave #Hrr := srvRevokeReg_plain (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))
+      ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL) d' rfl
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
-    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk (CIP := CIP) (HkS := HkS) (TMo := TMo) (TMn := TMn) $$ []
+    (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hlp hk (CIP := CIP) (HkS := HkS) (TMo := TMo) (TMn := TMn) $$ []
   · iframe #
     iapply srvHookLock_plain
     iexact HB
@@ -250,6 +252,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   icases Hs5 with ⟨-, -, -, ⟨%v5, Hf5⟩, -⟩
   iunfold srvFieldsAtM at Hf5
   icases Hf5 with ⟨-, -, -, -, -, %Henv5, -⟩
+  have hRow := (Henv5.2.2.1.2.2.2.1.1 rfl).1
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hfix5⟩ := Henv5
   ihave #HnewBe := backend.isBackendS_isBackend _ _ _ _ _ _ _ $$ HB
   ihave #HnewAl := snap_isAlarmStore (U := membership.memUrls (memBoot γr.raft.raft.boot))
@@ -260,11 +263,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ (fun _ => iprop(True)) TMn hfix5
     (srvLink γr.raft.raft ρ.lw) (lkMoveK_srvLink (snapγ γ π0 d'.γB) γr.raft.raft ρ.lw) (CIP := CIP) (HkS := HkS) (TMs := TMo) $$ []
   · iframe #
-    isplitr
-    · iapply isAlarmStore_noRW _ _ _ _ (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot))))
-      iexact HnewAl
-    · iintro !> %id %r %r' -
-      iapply backend.rbUpdS_true
+    iapply isAlarmStore_noRW _ _ _ _ (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot))))
+    iexact HnewAl
   -- step 4: the applier state
   -- (P6.2) the new applier at `E'`, and the auth part of the row there, by the mode (`kvAuthM_snap`)
   -- (the claim tie's ghost) the lease-primary applier's context at the new environment, from the server's view
@@ -330,7 +330,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   ihave HRest := snap_srvRest (γL := γL) E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))) ci g d'.γB d' γr al ast lp
     cl _ memI A' rfl f hbkG hmem hcatch hf
     $$ [Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HEv]
-  · iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv
+  · simp only [srvRestPart, Bool.false_eq_true, ↓reduceIte]
+    iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv
   -- (the claim tie's ghost) the rows with the apply thread's half of the claim ghost (`snapE` keeps `γcl`)
   -- (claim tie step 4) the new backend's claim ghost's apply-thread half, at the claim the walk loaded
   have hA3 : claimOfP d.P D = srvClaimM γr A' := by
@@ -341,6 +342,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
       ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL) γr k0 A' $$ [HRest Hclh HckN HokN Hle]
   · iunfold srvRestM
     iframe HRest
+    isplitr []; rotate_left
+    · iapply srvTag_none; exact hRow
     iapply (apply.claimHalf_split _ _).2
     isplitl [Hclh]
     · iExactEq Hclh
@@ -368,7 +371,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     snapSt (snapγ γ π0 d'.γB) sv.Metadata'.Index', d', x', spc, L
   isplitr
   · ipureintro
-    refine ⟨by apply snapE_beSucc, rfl, hP', rfl, snapSt_loopOk γ π0 d'.γB _ _ hm0,
+    refine ⟨by apply snapE_beSucc, rfl, hP', ⟨false, rfl, fun _ => rfl⟩, snapSt_loopOk γ π0 d'.γB _ _ hm0,
       snapSt_ciEff γ π0 d'.γB _ _ hm0, Hx'.1, Hx'.2.2, Hx'.2.1, hcov, rfl⟩
   iunfold epConfState
   simp only [snapE_authMode]

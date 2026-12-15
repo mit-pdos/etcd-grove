@@ -61,9 +61,9 @@ theorem isServerM_clockTieX (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI 
 /-- **Step 3: the new applier's options' contracts** at `E' = snapE …` (persistent).
 
 The logger, raft and clock projections use the old server. The restored lease, auth and
-cluster contracts use the new backend at its installed predicate. The caller supplies the
-lease-bucket update under a grant and the alarm contract with no write right. -/
-theorem snap_backendOptsOk {γL : GName}
+cluster contracts use the new backend at its installed predicate. Lease grants through
+the installed writer get their update from the grant call itself. -/
+theorem snap_backendOptsOk [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] {γL : GName}
     (hGL : lease.lessor.GetLease.spec (GF := GF) (hG := hG))
     (hAt : lease.lessor.Attach.spec (GF := GF) (hG := hG))
     (hDt : lease.lessor.Detach.spec (GF := GF) (hG := hG))
@@ -94,16 +94,17 @@ theorem snap_backendOptsOk {γL : GName}
       opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s)
     (PrNew : GMap GoString backend.BktData → IProp GF)
     -- (D1, 2026-12-14) the new generation's batch-lock data family (default `metaTMR`)
-    (TMn : TMFam GF)
+    (TMn : TMFam GF) {secured : Bool}
     (hfix : srvLpFix s ρ.kv (snapE E (snapγ γ π0 γB) (TMn (futPhys π0 γB) γB P iprop(True) (fun _ => iprop(True))) ci d' g γB al ast lp cl
-      d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew))
+      d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured))
     (Lk : TLink GF) (hMove : lkMoveK (snapγ γ π0 γB) Lk iprop(True))
     (PrOld : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
     -- (D1, 2026-12-14) the server's CI predicate, hook predicate and batch-lock data family (`isServerM`'s)
     (CIP : GName → GName → w64 → w64 → w64 → IProp GF := srvCIP γr.raft.raft.cl)
     (HkS : ApplyNames → Loc → Cluster → (MetaCI → IProp GF) → GName → val → IProp GF := hookSpec)
     [hHkP : ∀ γ ci cl TM lw f, Persistent (HkS γ ci cl TM lw f)]
-    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs) :
+    (TMs : TMFam GF := @metaTMR _ _ _ _ _ γr.raft.raft.cl) (TMh : ApplyNames → TMFam GF := fun _ => TMs)
+    (hsec : PrNew = (fun _ => iprop(True)) → secured = false := by intro; rfl) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := PrOld) (CIP := CIP) (HkS := HkS) (TMs := TMs) (TMh := TMh) ∗ srvLgAddr s ↦□ lg ∗
       isServerCI s (snapγ γ π0 γB) ci γr.raft.raft.cl TRow.triv Lk CIP ∗
@@ -112,8 +113,6 @@ theorem snap_backendOptsOk {γL : GName}
       □ mvcc.api.isMvcc E.kv E.γ ∗ apply.envAus E Ch ∗
       apply.isAlarmStore al (fun _ => batchLockInv (snapγ γ π0 γB)
         (TMn (futPhys π0 γB) γB P iprop(True) (fun _ => iprop(True)))) g (srvBkTie d') iprop(False) ∗
-      □ (∀ (id : w64) (r r' : GMap GoString backend.BktData),
-        lease.leaseGranted (mvcc.api.mvccLeases E.γ) id -∗ backend.rbUpdS PrNew (· = go!"lease") r r') ∗
       authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
       lease.lessorCfg lp ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ∗
       lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗
@@ -121,11 +120,11 @@ theorem snap_backendOptsOk {γL : GName}
       lease.lF go!"minLeaseTTL" lp ↦□ ρ.kv.lt.mt ∗
       -- (#90 S8c, ledger pg70 reading 2) the lessor's TTL pin, for `leLend`'s TTL conjunct
       lease.lessorTtlPin (mvcc.api.mvccLeases E.γ) (srvWlt ρ.kv) ⊢
-    apply.backendOptsOk (snapE E (snapγ γ π0 γB) (TMn (futPhys π0 γB) γB P iprop(True) (fun _ => iprop(True))) ci d' g γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) Ch
+    apply.backendOptsOk (snapE E (snapγ γ π0 γB) (TMn (futPhys π0 γB) γB P iprop(True) (fun _ => iprop(True))) ci d' g γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured) Ch
       opts' := by
   subst hγB
   obtain ⟨Hu1, Hu2, Hu3, Hu4, Hu5, Hu6, Hu7, Hu8, Hu9⟩ := hopts
-  iintro ⟨#Hpkg, #HS, #Hlg, #HCI, #HB, #Hhook, #HisM, #Haus, #HalA, #Hupd, #HauA, #HleA, #HclA, #Hlcfg,
+  iintro ⟨#Hpkg, #HS, #Hlg, #HCI, #HB, #Hhook, #HisM, #Haus, #HalA, #HauA, #HleA, #HclA, #Hlcfg,
     #Hvcn, #Hlinv, #Hmtc, #HtPin⟩
   iunfold apply.backendOptsOk
   simp only [snapE, apply.AEnv.onBe]
@@ -142,17 +141,27 @@ theorem snap_backendOptsOk {γL : GName}
     iexact Haus
   isplitr
   · have hmt : E.mt = ρ.kv.lt.mt := srvLpFix.mt hfix
-    rw [hmt]
-    iapply snap_isApplyLessorP (U := membership.memUrls (memBoot γr.raft.raft.boot)) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv _ al ast lp cl d' E.γ W _ g
-      hgnn hlp PrNew
-    iframe Hpkg HleA Hlcfg Hmtc Hlinv Hupd HB Hhook
+    isimp only [← hmt] at Hmtc
+    let En := snapE E (snapγ γ π0 d'.γB)
+      (TMn (futPhys π0 d'.γB) d'.γB P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl
+      d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew secured
+    have hro : En.PrB = (fun _ _ => iprop(True)) → En.RO =
+        srvRestOwnH E.authMode d'.γB cl (srvObjsOn al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot))) := by
+      intro he
+      have hs := hsec (congrFun he d')
+      unfold En
+      rw [hs]; rfl
+    ihave #Hless := snap_isApplyLessorLegacy En (mt := E.mt) (U := membership.memUrls (memBoot γr.raft.raft.boot)) hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv
+      E.authMode al ast lp cl d' E.γ W _ g hgnn hlp PrNew hro $$ [$Hpkg $HleA $Hlcfg $Hmtc $Hlinv $HB $Hhook]
+    isimp only [En, snapE, apply.AEnv.onBe] at Hless
+    iexact Hless
   isplitr
   · iapply snap_isAuthStoreNoRW E.authMode ast E.RD d' W _ g hgnn PrNew
     iframe HauA HB Hhook
   isplitr
   · iexact HalA
   isplitr
-  · iapply snap_isClusterP (U := membership.memUrls (memBoot γr.raft.raft.boot)) E.authMode al ast lp cl d' W _ PrNew g hgnn hclb
+  · iapply snap_isClusterP (U := membership.memUrls (memBoot γr.raft.raft.boot)) E.authMode al ast lp cl d' W _ PrNew g hgnn hclb secured
     iframe HclA HB Hhook Hvcn
   isplitr
   · iapply snap_isRaftStatus hMID hLead hTerm s γ ci TM E ρ γr Lk PrOld CIP HkS TMs TMh $$ [$Hpkg $HS]

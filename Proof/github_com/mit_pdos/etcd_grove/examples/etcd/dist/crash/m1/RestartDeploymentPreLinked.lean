@@ -57,7 +57,7 @@ theorem restartWalk_deploymentPreH
     (CU : Robust.WalAbs → w64 → Prop)
     (CR : StorContents → StorContents → Robust.WalAbs → Robust.WalAbs → Prop)
     (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
-    (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl)
+    {lm : lease.Mode} (Hd : d.WellFormed) (hs : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (r : GName) (ρo : ReqNames) (γw γd γf : GName)
     (hcfg : restartWalkCfg c.γ (memberIdD d i) cfg U)
@@ -82,7 +82,7 @@ theorem restartWalk_deploymentPreH
         Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R W WOc BR CR MR CU cfg γ),
     let K := KSwalk R W DM PrR Qo Qs Sd Hn cfg γ (memberIdD d i) L γw γd γf
     isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      etcdstart.memberRestartFacts γ ρo (memberIdD d i) ∗ memberReceipt R (atCtx L) γw γd ⊢
+      etcdstart.memberRestartFacts γ ρo (memberIdD d i) (au := d.cfg.auth) (lm := lm) ∗ memberReceipt R (atCtx L) γw γd ⊢
       bootContractRCQPreH K F cfg U γ (memberIdD d i) (2 ^ 48 - 1) (dirD d) ρo c.γ.boot.length
         (fun γA ρw => KSwalk R W (fun L => { (DM L) with Qd := QdAt ρw γA }) PrR Qo Qs Sd Hn
           cfg γ (memberIdD d i) L γw γd γf) := by
@@ -134,7 +134,7 @@ theorem restartWalk_deploymentPreH
     change 2 ^ 48 - 1 + 7 + bootWB ≤ backend.wbInit; decide
   exact restartWalk_adapterPreH R W DM WOc CU CR cfg U γ (memberIdD d i) ρo (2 ^ 48 - 1) (dirD d) (distPs d)
     γw γd γf Hvs Hvsb Hp0 Hpid Hid HidOk Hdir Hcok Hfnc Hns Hwd Hlen HN
-    PrR Qo Qs Sd Hn L hL F Hbnd hC hFinPr (by exact True.intro) QdAt H hCU
+    PrR Qo Qs Sd Hn L hL F d.cfg.auth lm Hbnd hC hFinPr (by exact True.intro) QdAt H hCU
 
 end law4SelRt
 end Perennial.EtcdGrove.etcd_dist.Skel

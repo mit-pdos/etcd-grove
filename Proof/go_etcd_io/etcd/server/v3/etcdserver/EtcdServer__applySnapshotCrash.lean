@@ -138,7 +138,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
     -- (the claim tie's ghost, ledger 2026-12-07) the rows of the replay arm, and the apply thread's half of the
     -- claim ghost (at the backend's log's claim), lent to the walk's `loadLeaseClaim`
     iunfold srvRestRpM at HRS
-    icases HRS with ⟨HRS, Hclh⟩
+    icases HRS with ⟨HRS, Hclh, -⟩
     ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
     -- (claim tie step 4) the old backend's claim-key half goes with it
     icases Hclh with ⟨Hclh, -, -, Hle⟩
@@ -147,11 +147,6 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
     ihave %hon := isServerM_isOn s γ ci TM E ρ γr (links γr k0 ρ.lw) (CIP := CIPc γr.raft.raft.cl) (HkS := HkS) (TMs := TMt γr.raft.raft.cl tag0) $$ Hsrv
     -- (the lease-expiry plan's S2–S4, 2026-11-05) a cluster that grants leases restores the image's
     -- records (`Recover` at the lessor's mode, the records `imageLeasesAt_recs`)
-    ihave #HleaseUpd : □ (∀ (_ls : GName) (id : w64) (r r' : GMap GoString backend.BktData),
-        lease.leaseGranted (mvcc.api.mvccLeases E.γ) id -∗
-          backend.rbUpdS (GF := GF) (fun _ => iprop(True)) (· = go!"lease") r r') $$ []
-    · iintro !> %_ %id %r %r' -
-      iapply backend.rbUpdS_true
     cases hlgE : E.lg
     case true =>
       -- (auth-lease S3a, Draft rev 5 §5) either auth mode, at the mode's table (`appliedTableM

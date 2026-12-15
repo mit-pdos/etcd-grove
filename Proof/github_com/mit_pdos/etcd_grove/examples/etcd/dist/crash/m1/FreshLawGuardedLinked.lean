@@ -58,10 +58,14 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     (hsd : ∀ L γw γd γf, (a.seams L γw γd γf).Sd =
       (letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩;
         bkImage.srvSnapSd (GF := etcdDistGF) (memberDataNU c d bl i).γsd γf))
-    (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
+    (Hd : d.WellFormed)
+    (hcret : c.γk.cret = cretOf d)
     (hb : receiptBound etcdDistGF ≤ etcdSteps) (Henv : EtcdEnv d)
-    (hSO : Robust.MemberDiskI.StartOk c d bl) (Hfips : crypto.fips140.GodebugFips140Off) :
-    newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i := by
+    {lm : lease.Mode} (hlm : lmOf d = lm)
+    (hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
+    (hprefix : c.γk.lm = .revocable → idPfxOf (W16 (uint.Z (memberIdD d i))) ∈ c.γk.gps)
+    (hSO : Robust.MemberDiskI.StartOk c d bl d.cfg.auth lm) (Hfips : crypto.fips140.GodebugFips140Off) :
+    newServerFresh.law (ImgR.IB (memberGuarded c d bl i π a)) c d bl i lm d.cfg.auth := by
   let R := member c d bl i (pinInputs a)
   let im := image c d bl
   let pB : BackendPU etcdDistGF := ⟨(memberClD c d bl).γ.cl, 2^48 - 1⟩
@@ -100,6 +104,8 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   obtain ⟨hiss, hwn, hfs, hgen, hc0, hch, hlog, hvs, hklg, hpo, hns, hcau, hlt⟩ := Hcok
   simp only [ImgR.IB, ImgR.I, codeI]
   iintro Hcode
+  ihave ⟨Hcode, Hsp⟩ := spenderRun_split _ ⟨c.γ, [], W64 0⟩ c.γk (memberIdD d i) (c.fr (memberIdD d i))
+    lm hklg $$ Hcode
   ihave Hfresh : codeFresh R ⟨fl, lctx, nh, gs, th, cr⟩ $$ [Hcode]
   · iExactEq Hcode; rfl
   iunfold codeFresh at Hfresh
@@ -125,6 +131,11 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   have Hrb48 : receiptBound etcdDistGF ≤ 2 ^ 48 := ReceiptBoundLe.receiptBound_le
   have Htb : threadBound etcdDistGF ≤ 2 ^ 28 := by rw [h3]; unfold etcdThreads; omega
   obtain ⟨Hidnd, -⟩ := Hd.idsNodup
+  have hidnz : memberIdD d i ≠ W64 0 := by
+    intro he
+    apply Hd.idsNodup.2
+    rw [← he, memberIdD, ids_getD d i m hm]
+    exact List.mem_of_getElem? (ids_getElem? d i m hm)
   have hidm' : memberIdD d i = memberId (go!"http://" ++ m.peer) d.token := ids_getD d i m hm
   have Hdirm : go!"http://" ++ m.peer ∈ dirD d (memberIdD d i) := by
     rw [hidm', dirD_self d Hidnd i m hm]; simp
@@ -138,7 +149,6 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   have hCfgOk := hCfg m cl lg cluster pu cu
     (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) hm
   rw [← Hcfgeq] at hCfgOk
-  rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ Hcls.1] at Hcfgeq
   have hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' := by
     rw [Hcfgeq]; unfold memberCfg; exact srvWalDirOf_lit _
   subst Hcfgeq
@@ -162,12 +172,14 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   · rw [hfs]; iexact Hkf0
   ihave #H0k : idNoZero c.γk.ids $$ []
   · iunfold idNoZero; rw [hiss]; iexact H00
-  imod (srvMemberBoot_allocK (GF := etcdDistGF) { c.γ with reg := γr } c.cnt c.γk (memberIdD d i) cok slog inc
-    (fun h => by rw [hklg] at h; cases h) hpo) $$ Hkvr Hclk Hpik Hkfk H0k Hkey [Hwt0]
+  imod (srvMemberBoot_allocK_hist (GF := etcdDistGF) { c.γ with reg := γr } c.cnt c.γk (memberIdD d i) cok slog inc
+    hprefix hpo) $$ Hkvr Hclk Hpik Hkfk H0k Hkey [Hwt0]
     with ⟨%ρ, %Hρ, #Hkvρ, Hrdn, Hlw, Hmem⟩
   · rw [hwn]; iexact Hwt0
+  obtain ⟨Hρ, hhist⟩ := Hρ
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hrl', hcr', hklg', hwn', hfs', hinc',
     hgen', hcg, hau'⟩ := Hρ
+  imod server.kvInv_startLog ⟨{ c.γ with reg := γr }, [], W64 0⟩ c.γk $$ Hkvr with %hrlog
   icases idutil.idMember_elim ρ.ids slog _ srvFloorFacts $$ Hmem with ⟨%-, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hsh, Hwt⟩
   -- raft's names, the cluster's rows at them
   have hγ : ρ.rd.raft.raft = { c.γ with reg := γr } := by rw [hraft]
@@ -210,9 +222,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   have hblen : bl.length = d.ids.length := by rw [Hbf.boot.1, Hbgo.perm.length_eq]
   have Hbl : (LogEntry.toEntries bl 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen, ids_length]; omega
-  have Hret : d.cfg.retention = W64 0 := by
-    have h := Hcls.2.2
-    word
+  have Hcmp := bootCfg_of_kvCongr Hd hcret hcg
   have HrbN : receiptBound etcdDistGF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
   have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
   have HU8 : ∀ k, (M.lookup k).isSome → utf8Valid k := by
@@ -225,15 +235,16 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     ⟨rfl, rfl, fun n => by rw [Hdom n, peerOf_names, ← gms_names], rfl⟩
   obtain ⟨Hidr, HU⟩ := Hbgo.go (gmOf m) (memberIdD d i) (by rw [hidm']; exact gms_zip_mem d i m hm)
   obtain ⟨hplain, hps, hctxs, hdir, hid, hnp, hune, hiok, -, -, -, -⟩ := HU _ Hurls
-  have hidG : bootGo.id (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+  have hidG : bootGo.id (memberCfg (configOf d m cl) lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ = memberIdD d i := by
     unfold bootGo.id; exact hid
   have hvsγ : ({ c.γ with reg := γr } : SrvRaft).vs = distPs d := hvs
   have hγboot : ({ c.γ with reg := γr } : SrvRaft).boot = LogEntry.toEntries bl 0 := Hγb.1
   have hbootlog : BootLog (distPs d) (distCtxs d) bl := Hbf.boot
-  have hlmρ : ρ.rd.kv.lm = .none := hklg'.trans hklg
-  have hslg : lease.runCfg (GF := etcdDistGF) ρ.rd.kv.lm .none := by rw [hlmρ]; exact lease.runCfg_none
+  have hlmρ : ρ.rd.kv.lm = lm := hklg'.trans hklg
+  have hbootLease : lease.bootCfg (GF := etcdDistGF) ρ.rd.kv.lm lm ρ.rd.kv.au := by
+    exact leaseBootCfg_at (GF := etcdDistGF) Hd hexp hlm hlmρ (hau'.trans hcau) h3
   ihave #Hsls' : [∗map] n ↦ sl ∈ M, sl ↦*□ iuOf (gmsD d) n $$ []
   · rw [← iuP_peerOf]; iexact Hsls
   ihave #Hcci : context.isClosedchanInit (GF := etcdDistGF) $$ []
@@ -258,13 +269,13 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     iintro %pid %a %ha
     iapply (peerFactAt c.net c.γ d pid a ha.2.2)
     iexact Hpaf
-  have htok : (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+  have htok : (memberCfg (configOf d m cl) lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)).InitialClusterToken'
       = d.token := rfl
-  ihave #Hbnet : ∃ H : http.HttpNet etcdDistGF, bootNetOk H (memberCfg { configOf d m cl with Auth' := false } lg
+  ihave #Hbnet : ∃ H : http.HttpNet etcdDistGF, bootNetOk H (memberCfg (configOf d m cl) lg
       cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ $$ []
-  · iapply (bootNetOk_of_bootRTOk { c.γ with reg := γr } (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
+  · iapply (bootNetOk_of_bootRTOk { c.γ with reg := γr } (memberCfg (configOf d m cl) lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
         (⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ : BootURLs) (by rw [htok, hps]; exact hvsγ))
     rw [hidG, htok, hdir]
     iunfold bootRTOk
@@ -272,9 +283,14 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     isplitr
     · iexact Hpeers
     iexact Hnp
-  -- (#90 pg13) at the mode `none` no registration right (as `CompFirst.compCodeRows_first`)
-  ihave Hspn := spWand_vac (GF := etcdDistGF) (γk := ρ.rd.kv) (memberIdD d i) (ρ.rd.kv.lm = .revocable)
-    (by rw [hlmρ]; exact fun h => nomatch h)
+  ihave Hsp0 := spenderRun_open (γ := c.γ) ρ (memberIdD d i) (memberDataNU c d bl i).γr γr hcg hraft $$ [Hsp]
+  · iExactEq Hsp; rfl
+  iapply wp_notCrashed_acc _ _ rfl
+  try imodintro
+  iintro Hnc
+  imod fresh_spender_at c d bl i a ⟨fl, lctx, nh, gs, th, cr⟩ γds ρ.rd.raft ρ.rd.kv (memberIdD d i)
+    $$ [$Hds $Hsp0] Hnc with ⟨Hnc, Hds, Hspn⟩
+  imodintro; iframe Hnc
   -- Use the same pinned member for the node lend and the constructor.
   have hLend := facadeI_codeRLend_at c d bl i im pB (W64 0) X R ⟨fl, lctx, nh, gs, th, cr⟩ rfl
   have hNS := Perennial.EtcdGrove.NewServer.wp_proofFreshGuarded (G := G) (π := π)
@@ -324,14 +340,14 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact
     raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds wp_clusterRestLaw membership.RaftCluster.wp_MembersMem
     bootstrappedServer.wp_CloseTag hLend
-  have HbFok : bootFreshOk (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+  have HbFok : bootFreshOk (memberCfg (configOf d m cl) lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := γr } := by
     refine ⟨by unfold bootGo.idRaftOk; rw [hidG]; exact Hidr, hune, hplain, Hfips, by rw [htok]; exact hiok,
       by rw [htok, hps]; exact hvsγ, ⟨bl, by rw [htok, hps, hctxs]; exact hbootlog, hγboot⟩, hwd⟩
   have Hmem0 : memBoot ({ c.γ with reg := γr } : SrvRaft).boot = bootGo.memMap
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
-      (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+      (memberCfg (configOf d m cl) lg cluster pu cu
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)).InitialClusterToken' := by
     rw [hγboot, htok]
     exact memBoot_bootLog _ _ bl hplain hnp (by rw [hps, hctxs]; exact hbootlog)
@@ -348,7 +364,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     · rw [hvsγ]; iexact Hnb0
     iExactEq Hvac
     rw [hClId.1, hClId.2]
-  ihave #Hro : bootCfgRO (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+  ihave #Hro : bootCfgRO (memberCfg (configOf d m cl) lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ $$ []
   · iunfold bootCfgRO
@@ -363,25 +379,24 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     ipureintro; exact fun _ => etcd_dist.advOk_iuOf (by assumption) m (by first | assumption | exact List.mem_of_getElem? (by assumption))
   ihave #HrowsBox : iprop(□ R.rows ⟨fl, lctx, nh, gs, th, cr⟩) $$ []
   · imodintro; iexact Hrows
-  iapply (hNS (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
+  iapply (hNS (memberCfg (configOf d m cl) lg cluster pu cu (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
       ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { c.γ with reg := γr } (memberIdD d i)
       (distCtxs d) ρ (env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
-      (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) γsd .none γl γa
+      (fun _ => srvFloorFacts slog) (memberNet (hG := hG) c.net (dirD d) c.γ) (dirD d) γsd lm γl γa
       γw γds γc γmt γma γh γp γcl γst γil x dd0
       (memberSdL (G := G) γsd ⟨fl, lctx, nh, gs, th, cr⟩ γf) γf rfl
-      hraft rfl (by show c.γ.rule = _; exact Hγb.2) (fun h => absurd h hns)
-      (by rw [hc0', hc0]) (by rw [hch', hch]) (by rw [hlog', hlog]) (hau'.trans hcau)
-      (by simp [hlmρ])
+      hidnz hraft rfl (by show c.γ.rule = _; exact Hγb.2) (fun h => absurd h hns)
+      (by rw [hc0', hc0]) (by rw [hch', hch]) (by rw [hlog', hlog])
       (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
       (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-      v3rpc.maxTxnOpsOk_default (v3compactor.bootCfg_off _ _ _ Hret) rfl Htb Hrb48 HrbN
+      v3rpc.maxTxnOpsOk_default Hcmp rfl Htb Hrb48 HrbN
       (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl) hpfx rfl ⟨fgp, Hfgp, rfl⟩
       Hdok (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdirm) (etcdURLsFit_httpURL m.peer Hpf)
       (etcdURLsFit_httpURL m.client Hcfit) (raftNode.bootCfg_of _ rfl) (lease.minTTLCfg_of _ rfl rfl rfl (etcdstart.memberLtOk_of_kvCongr hcg hlt).1
         (etcdstart.memberLtOk_of_kvCongr hcg hlt).2) (by rw [hvsγ]; exact Hbc)
       (memberCfg_tokenOk _ _ _ _ _ _)
-      (lease.bootCfg_of_run hslg (fun h => absurd ((hau'.trans hcau).symm.trans h) Bool.false_ne_true))
+      hbootLease
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl rfl) ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩
       HwbN hClId.1 hClId.2 hCfgOk (hDn _) HbFok hidG.symm (by rw [htok]; exact hctxs.symm)
       (by rw [htok]; exact hdir.symm) Hmem0)
@@ -438,7 +453,7 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   iintro !> %srv %err Hres
   icases Hres with (⟨%Hse, Htok⟩ | ⟨%Herr, Htok, %gBoot, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %i0, %h,
-    %p, %HE, #Hil, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, Hslots, Hli, Hcca, #Hauth, Hkeep⟩)
+    %p, %HE, #Hil, HQo, HQs, Hstk, Hwb, Hbg, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, Hslots, Hli, Htag, Hcca, #Hauth, #HtokReg, Hkeep⟩)
   · iapply HΦ'
     ileft
     iframe Htok
@@ -450,7 +465,9 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
   iframe Htok
   iexists ρ, env₀ γmv ⟨gst, gcr, slog, gnl⟩ rev (srvApi.kvNx ρ.rd), γl
   isplitr
-  · ipureintro; exact ⟨hcg, trivial⟩
+  · ipureintro; exact ⟨server.kvServeCongr.of_hist d.cfg.auth ρ (c.view d.cfg.auth) hcg hhist
+      (by rw [hraft]; rfl) (by rw [hraft]; exact hrlog) (by rw [hraft, hc0', hc0]; exact Int.le_refl _)
+      (by rw [hraft]; rfl), trivial⟩
   simp only [Robust.MemberDiskI.built, builtI, memberGuarded_built]
   iunfold builtPinned
   ileft
@@ -469,16 +486,16 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
       iexact Hfgc
     iExactEq Hmw; rfl
   iunfold builtRFFreshPinned
-  iexists γw, γds, γf, (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
+  iexists γw, γds, γf, (memberCfg (configOf d m cl) lg cluster pu cu
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)),
     γa, gBoot, γA, ci, TM, E, γrn, b, γk, τ, i0, h, γil, p
   isplitr
   · ipureintro
-    refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨hlmρ, hau'.trans hcau⟩⟩
+    refine ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, ?_, ⟨trivial, hau'.trans hcau⟩⟩
     rw [HE.2.2.2.2]
     exact ⟨⟨γr, hγ⟩, hRows'⟩
-  iframe Hil Hauth Hoff
-  iframe Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Hcca
+  iframe Hil Hauth HtokReg Hoff
+  iframe Hstk Hwb Hserve Hsv Hrc Hnm Htokp Hslots Hli Htag Hcca
   isplitl [HQo]
   · iExactEq HQo; rfl
   isplitl [HQs]
@@ -492,15 +509,58 @@ theorem newServerFresh_law_guarded [π : NetProtoGS] (a : Inputs)
 
 end X04
 
-/-- The deployment's concrete inputs instantiate both WAL equations. -/
-theorem Stage1.freshGuarded (d : Deployment) : Stage1.FreshGuarded d := by
-  intro π bl c i h
-  obtain ⟨Hd, Hcls, hb, Henv, hSO, Hfips⟩ := h
-  exact X04.newServerFresh_law_guarded c d bl i (Stage1.inputs Stage1.seamsX π bl c d i)
-    (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl) Hd Hcls hb Henv hSO Hfips
-
 end member
 attribute [local instance] GooseGlobalGS.gooseInvGS
+
+/-- The two boot paths and all client machines, parameterized by the RPC
+server proof for the deployment's auth mode. -/
+theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode)
+    (hServe : ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions],
+      letI := etcdNetExtsCrashInterpD4b
+      ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
+        Serve_dist.specAtMode (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) au lm) :
+    EtcdBootCAt (fun d => d.cfg.auth = au ∧ lmOf d = lm) := by
+  intro _ _ _ _ _ _ _ _ _ d Hd Hcls σs σc σn Hp Hfips Hmux G hb
+  have he : EtcdEnv d := by
+    obtain ⟨_, _, h, _⟩ := Hp
+    exact h
+  have hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry := by
+    obtain ⟨_, _, _, h, _⟩ := Hp
+    exact h
+  refine etcdBootCMode_R_retention d Hd Hcls.2 σs σc σn Hp Hfips Hmux hb
+    (fun π boot c i => ImgR.IB (Stage1.realRGuarded (G := G) d π boot c i))
+    ?_ ?_
+  · intro π bl c i hcret hprefix hs
+    let a := Stage1.inputs Stage1.seamsX π bl c d i
+    apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
+    exact X04.hypsGuarded c d bl i a Hd hcret hb he Hcls.2 hexp hprefix hs
+      (X04.newServerFresh_law_guarded c d bl i a (fun _ _ _ _ => rfl)
+        (fun _ _ _ _ => rfl) Hd hcret hb he Hcls.2 hexp hprefix hs Hfips)
+  · intro π L
+    rw [Hcls.1]
+    exact hServe L
+
+theorem etcdBootCNone_of_serve (au : Bool)
+    (hServe : ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions],
+      letI := etcdNetExtsCrashInterpD4b
+      ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
+        Serve_dist.specAtNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) au) :
+    EtcdBootCAt (fun d => d.cfg.auth = au ∧ lmOf d = .none) := by
+  exact etcdBootCMode_of_serve au .none hServe
+
+/-- Both startup paths accept the deployment's configured compactor. -/
+theorem etcdBootCOff_retention : EtcdBootCAt (fun d => d.cfg.auth = false ∧ lmOf d = .none) := by
+  apply etcdBootCNone_of_serve false
+  intro _ _ _ _ _ _ _ _ _ G π L
+  exact Serve_dist.offNone_of_canon (hG := ⟨G, atCtx L⟩) (Stage1.hServe L)
 
 /-- Stage 1 boot for the deployed member, with both startup paths supplied. -/
 theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -527,7 +587,7 @@ theorem etcdBootCOff_real [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  exact etcdBootCOff_guardedOf d (by intro G; exact Stage1.freshGuarded (G := G) d) Hd Hcls σs σc σn Hp Hfips Hmux
+  exact etcdBootCOff_retention d Hd ⟨Hcls.1, Hcls.2.1⟩ σs σc σn Hp Hfips Hmux
 
 end Perennial.EtcdGrove.etcd_dist.Skel
 end

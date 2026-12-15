@@ -631,7 +631,7 @@ theorem setup_reply_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn :
     obtain ⟨hLs, hLr, hl, he, hr⟩ := Hd
     rw [admStates_getLastD] at hl he hr
     iunfold pubAfterM at Hpub
-    icases Hpub with ⟨%e, #HLe, %He, #Hpa⟩
+    icases Hpub with ⟨%e, #HLe, %He, #Hpa, -⟩
     ihave %Hidx := srvRLogLb_idx ρ.raft (L ++ [e]) $$ HLe
     have hv := srvIdxOkW_above _ _ _ Hidx hc0 e (by simp)
     have hsnoc := srvAuthAtLog_snoc_adm ρ.kv L e _ He.1 He.2.1 He.2.2 hv (by rfl)

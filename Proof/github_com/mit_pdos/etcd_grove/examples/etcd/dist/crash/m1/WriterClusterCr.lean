@@ -16,22 +16,24 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
   {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
   [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- The caller retains the unbump witness, so the link still owns its eighth.
-A rest-bucket write advances the batch index while preserving that eighth. -/
-theorem crCloseIdQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+/-- A physical write supplies the new lower bound of the rest image.
+A revoke can also change the KV log. The channel reports either a bump
+or an unchanged KV image, which suffices to close the writer link. -/
+theorem closeRestWrittenCrQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
     (k0 : Nat) (γil : GName)
     (A : List EntryModel) (m : EntryModel) (hp : s.pending = true) (hk : uint.Z s.k = uint.Z s.p + 1)
     (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z s.k)
-    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
     (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A)
     (hrev : crevOf γr.kv (A ++ [m]) = crevOf γr.kv A) :
     inv applyN (consInv (GF := GF) γ TRow.triv (crLink γr γw k0 γil)) ⊢ srvLatePub γw γr E -∗
       srvRLogLb γr.raft (A ++ [m]) -∗ monoNatLbOwn γ.ph.ls (A ++ [m]).length -∗
-      unbumpWit γw -∗ batchWrites γw γ.ph.q γ.ph.m0.1 -∗ applyThreadQ γ q s ={⊤}=∗
+      ((unbumpWit γw ∗ ⌜kvModel γr.kv (A ++ [m]) = kvModel γr.kv A⌝) ∨ bumpWit γw) -∗
+      batchWrites γw γ.ph.q γ.ph.m0.1 -∗ applyThreadQ γ q s ={⊤}=∗
       applyThreadQ γ q { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend ∗
         (unbumpWit γw ∗ batchWrites γw γ.ph.q γ.ph.m0.1) := by
-  have hstep : (iprop(unbumpWit γw ∗ batchWrites γw γ.ph.q γ.ph.m0.1 ∗
-      srvLatePub γw γr E ∗ srvRLogLb γr.raft (A ++ [m]) ∗ monoNatLbOwn γ.ph.ls (A ++ [m]).length)) ∗
+  have hstep : (iprop(((unbumpWit γw ∗ ⌜kvModel γr.kv (A ++ [m]) = kvModel γr.kv A⌝) ∨ bumpWit γw) ∗
+      batchWrites γw γ.ph.q γ.ph.m0.1 ∗ srvLatePub γw γr E ∗
+      srvRLogLb γr.raft (A ++ [m]) ∗ monoNatLbOwn γ.ph.ls (A ++ [m]).length)) ∗
       consLk γ (crLink γr γw k0 γil) s ⊢ |==> ((unbumpWit γw ∗ batchWrites γw γ.ph.q γ.ph.m0.1) ∗
         consLk γ (crLink γr γw k0 γil) ⟨s.k,s.k,s.k,false⟩) := by
     iintro ⟨⟨Hu, Hbw, #HP, #HB, #Hlb⟩, HL⟩
@@ -39,7 +41,21 @@ theorem crCloseIdQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames)
     iunfold srvLatePub at Hp
     icases Hp with ⟨%nm, #Hp, -⟩
     ihave #HA := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append _ _) $$ HB
-    icases revExtract γ γr γw k0 γil s nm A hp (by omega) $$ [$Hp $HA $HL] with ⟨HL, Hw, (Hcr | ⟨-, Hu'⟩)⟩
+    icases revExtract γ γr γw k0 γil s nm A hp (by omega) $$ [$Hp $HA $HL] with ⟨HL, Hw, Hr⟩
+    icases writerLink_opened γ γr γw k0 γil s nm $$ [$Hp $HL] with ⟨HL, Hil⟩
+    ihave Hstep : iprop(|==> (unbumpWit γw ∗ consLk γ (srvLink γr.raft.raft γw) ⟨s.k,s.k,s.k,false⟩))
+        $$ [Hu HL]
+    · icases Hu with (⟨Hu, %hid⟩ | Hbm)
+      · iapply lkStep_srvLink_closeId γ γr.raft.raft γw _ s hk
+          (fun nm => closeIdR_of_pub γw γr E A m s.k hlen hid nm)
+          (lpAdv_id γw γ.ph γr E A m (uint.Z s.k) hlen.symm hcl)
+        iframe Hu HP HB HL
+      imod (lkStep_srvLink_doneBumped γ γr.raft.raft γw s hk hp _
+          (lpAdv_id γw γ.ph γr E A m (uint.Z s.k) hlen.symm hcl)) $$ [Hbm HL] with ⟨⟨Hu, -⟩, HL⟩
+      · iframe Hbm HP HB HL
+      imodintro; iframe Hu HL
+    imod Hstep with ⟨Hu, HL⟩
+    icases Hr with (Hcr | ⟨-, Hu'⟩)
     rotate_left
     · iexfalso
       iunfold unbumpWit at Hu Hu'
@@ -50,11 +66,6 @@ theorem crCloseIdQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames)
       have h := Option.some_inj.mp heq.2
       subst n'
       iapply token_exclusive n.γu $$ Hu Hu'
-    icases writerLink_opened γ γr γw k0 γil s nm $$ [$Hp $HL] with ⟨HL, Hil⟩
-    imod lkStep_srvLink_closeId γ γr.raft.raft γw _ s hk
-      (fun nm => closeIdR_of_pub γw γr E A m s.k hlen hid nm)
-      (lpAdv_id γw γ.ph γr E A m (uint.Z s.k) hlen.symm hcl) $$ [Hu HL] with ⟨Hu, HL⟩
-    · iframe Hu HP HB HL
     have hc : uint.Z γr.raft.ai0 + (A ++ [m]).length = uint.Z s.k := by simp; omega
     ihave #Hreach : ilReach γr (uint.Z s.k) $$ []
     · iunfold ilReach
@@ -75,6 +86,25 @@ theorem crCloseIdQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames)
   · imodintro; itrivial
   iapply (writes_doneRQ (Rw := TRow.triv) γ q s hp _ _ _ hstep) $$ Hinv Ht [Hu Hbw] Hst
   iframe Hu Hbw Hp Hlb Hn
+
+/-- The caller retains the unbump witness, so the link still owns its eighth.
+A rest-bucket write advances the batch index while preserving that eighth. -/
+theorem crCloseIdQ (q : Qp) (γ : ApplyNames) (s : ApplyState) (γr : ReadNames) (γw : GName) (E : apply.AEnv GF)
+    (k0 : Nat) (γil : GName)
+    (A : List EntryModel) (m : EntryModel) (hp : s.pending = true) (hk : uint.Z s.k = uint.Z s.p + 1)
+    (hlen : uint.Z γr.raft.ai0 + A.length + 1 = uint.Z s.k)
+    (hid : kvModel γr.kv (A ++ [m]) = kvModel γr.kv A)
+    (hcl : kvClaim γr.kv (A ++ [m]) = kvClaim γr.kv A)
+    (hrev : crevOf γr.kv (A ++ [m]) = crevOf γr.kv A) :
+    inv applyN (consInv (GF := GF) γ TRow.triv (crLink γr γw k0 γil)) ⊢ srvLatePub γw γr E -∗
+      srvRLogLb γr.raft (A ++ [m]) -∗ monoNatLbOwn γ.ph.ls (A ++ [m]).length -∗
+      unbumpWit γw -∗ batchWrites γw γ.ph.q γ.ph.m0.1 -∗ applyThreadQ γ q s ={⊤}=∗
+      applyThreadQ γ q { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend ∗
+        (unbumpWit γw ∗ batchWrites γw γ.ph.q γ.ph.m0.1) := by
+  iintro #Hinv #Hp #Hlb #Hn Hu Hbw Hst
+  iapply closeRestWrittenCrQ q γ s γr γw E k0 γil A m hp hk hlen hcl hrev
+    $$ Hinv Hp Hlb Hn [Hu] Hbw Hst
+  ileft; iframe Hu; ipureintro; exact hid
 
 /-- The lock can lend the last-write share independently of the other hook resources. -/
 theorem withWrites_access (γ : ApplyNames) (lw : GName) (TM : MetaCI → IProp GF) (mm : MetaCI) :

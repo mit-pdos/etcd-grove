@@ -153,3 +153,5 @@ These results were taken on the VM at `e655019199`, the entries' commit.
 | `tcb-report --check` | trust base matches `etc/tcb-baseline.txt`: 383 axioms, 0 `sorry` (unchanged) |
 | `axiom-tok --check` (a fresh Lean run) | ok, 366 Prop axioms walked: 319 pass, 47 by an entry or pair |
 | `axiom-tok --selftest --reuse-raw` | 0 failures; `real-pass EtcdServer.leaseTimeToLive.wp_proof` is ok again |
+
+**Coverage update (2026-12-15, [#84](https://github.com/mit-pdos/etcd-grove/issues/84#issuecomment-7731721914)).** Since `storeTxnWriteIsDue`, the `revokeClause` walks for `NewPeerHandler_dist` and `Serve_dist` stop at `batchTxSpecG`. The `leaseTimeToLive` and `rangeStream` walks stop at its lock, read and unlock helpers. The r40 rule-3 findings for `Locked`, `Rd`, `U` and `Dep` remain unresolved beyond that depth.

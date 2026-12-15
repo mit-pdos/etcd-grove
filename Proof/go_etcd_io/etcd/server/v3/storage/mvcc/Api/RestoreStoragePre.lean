@@ -80,7 +80,7 @@ theorem storagePre_views
   iunfold mvccStorageForPre at Hfor
   icases Hfor with ⟨%Hf, #Hrc, #Hb, #Hrp, #Hsz, Hv1, Hcv2, Hcl2, Ho, Hd1, Hx1, #Hvr,
     Hdl, Hsr, Hrs, Hrg, Hw1, Hw2, #Hsup, Hopen⟩
-  icases Hb with ⟨%PrB, #Hb, #HU⟩
+  icases Hb with ⟨%PrB, #Hb, #HU, #Hstamp⟩
   obtain ⟨hP, hcm, himg, hlp⟩ := Hf
   obtain ⟨r, hkim, hrc, hru, -⟩ := snap.imageOk_keyImageM himg
   have hkim' := hkim
@@ -173,7 +173,7 @@ theorem storagePre_views
   · iintro %γi
     iapply storeSessT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi (Pr := PrB)
-    iframe Hbpkg Hsch Hb Hrp Hsz1 Hfv HU
+    iframe Hbpkg Hsch Hb Hrp Hsz1 Hfv HU Hstamp
   isplitr
   · iintro %γi %s %γ %hγ
     have hfx : restoreFixM (GF := GF) bk γ = storeDlReg bk.γB γi := by
@@ -182,7 +182,7 @@ theorem storagePre_views
     iintro Hfix
     ihave HbkTR := storeBackendTR_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi r hsign PrB
-      $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfix $Hfv $HU]
+      $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfix $Hfv $HU $Hstamp]
     iapply HbkTR $$ %s %γ; ipureintro; exact hγ
   isplitr
   · iintro %γi %γ %hγ

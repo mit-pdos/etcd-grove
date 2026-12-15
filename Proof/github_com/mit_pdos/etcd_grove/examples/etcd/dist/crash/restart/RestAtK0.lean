@@ -36,19 +36,33 @@ theorem restModelAt_bk_of (c0 : w64) (b : List EntryM) (k : Nat) (L : List Entry
   · exact restModelAt_bk_conf _ _ _ _ h
 
 open backend in
+def restartKit (secured : Bool) (M : auth.AuthMode) (γB : BNames) (r : Data) : IProp GF :=
+  if secured then iprop(rbOwnIn γB (fun n => kitSet M n ∧ n ≠ mvcc.leaseName) r ∗
+    rbCell true γB mvcc.leaseName r)
+  else rbOwnIn γB (kitSet M) r
+
+open backend in
+theorem restartKit_rest (secured : Bool) (M : auth.AuthMode) (γB : BNames) (r : Data) :
+    restartKit (GF := GF) secured M γB r ⊢
+      rbOwnIn γB membership.clusterBkts r ∗ srvRestPart secured M γB r := by
+  cases secured with
+  | false => exact rbOwnIn_kit_rest M γB r
+  | true => exact rbOwnIn_kit_rest_protected M γB r
+
+open backend in
 /-- (I-R; `srvRestM_restart` at any `k0`) **The apply thread's rest buckets at a restart from the recovered prefix**:
 as `srvRestM_restart`, with the cluster's members at the recovered prefix's model (`restModelAt c0 boot k0 A`) and the
 image's buckets (`bkRestAtNAL`, stated at the full boot's model) carried over when the start is past the boot log or
 the log holds conf entries only (`restModelAt_bk_of`). -/
-theorem srvRestM_restartAt (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (D : Data)
+theorem srvRestM_restartAtFor (secured : Bool) (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (D : Data)
     (d : mvcc.KBReal) (M : auth.AuthMode) (cl : Loc) (H : IProp GF)
     (c0 : w64) (boot : List EntryM)
-    (hRO : E.RO = srvRestOwnH M d.γB cl H) (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = c0)
+    (hRO : E.RO = srvRestOwnAtH secured M d.γB cl H) (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = c0)
     (hboot : γr.raft.raft.boot = boot)
     (hk : boot.length ≤ k0 ∨ ∀ m ∈ A, m.typ ≠ W32 0)
     (HbkR : bkRestAtNAL E.mt (appliedTableM γr A) γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A) D)
     (hng : E.lg = false → (appliedTableM γr A).ids = []) :
-    rbOwnIn d.γB (kitSet M)
+    restartKit secured M d.γB
         (((((((rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)).insert go!"auth"
           authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅)) ∗
       membership.clusterMem cl (restModelAt c0 boot k0 A).mem ∗ H ∗
@@ -78,16 +92,16 @@ theorem srvRestM_restartAt (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A :
   iframe HL HG HQ
   isplitl [Hrb Hmem HH]
   · rw [hRO]
-    unfold srvRestOwnH srvRestOwn
+    unfold srvRestOwnAtH srvRestOwnAt
     iframe HH
-    icases rbOwnIn_kit_rest M d.γB _ $$ Hrb with ⟨Hc, Hp⟩
+    icases restartKit_rest secured M d.γB _ $$ Hrb with ⟨Hc, Hp⟩
     rw [apply.restLeasesWith_mem]
     iframe Hmem
     have hbk := restartBk_eqNA d D c0 (boot.take k0) A f (appliedTableM γr A).ids hb'
     isplitl [Hc]
     · iapply (rbOwnIn_congr d.γB _ _ _ (fun n _ => hbk n)).1 $$ Hc
     isplitl [Hp]
-    · iapply (rbPart_congr d.γB _ _ _ (fun n _ => hbk n)).1 $$ Hp
+    · iapply (srvRestPart_congr secured M d.γB _ _ (fun n _ => hbk n)).1 $$ Hp
     ipureintro
     exact ⟨restModel_memIdOk' _ _ _,
       restPresent_restLeasesWith _ _ _ (restPresent_restModel _ _ _)⟩
@@ -95,6 +109,23 @@ theorem srvRestM_restartAt (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A :
   iexists U
   iframe HU
   ipureintro; exact HU
+
+open backend in
+theorem srvRestM_restartAt (E : apply.AEnv GF) (γr : ReadNames) {k0 : Nat} (A : List EntryModel) (D : Data)
+    (d : mvcc.KBReal) (M : auth.AuthMode) (cl : Loc) (H : IProp GF)
+    (c0 : w64) (boot : List EntryM)
+    (hRO : E.RO = srvRestOwnH M d.γB cl H) (hpre : γr.raft.pre = []) (hc0 : γr.kv.c0 = c0)
+    (hboot : γr.raft.raft.boot = boot)
+    (hk : boot.length ≤ k0 ∨ ∀ m ∈ A, m.typ ≠ W32 0)
+    (HbkR : bkRestAtNAL E.mt (appliedTableM γr A) γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A) D)
+    (hng : E.lg = false → (appliedTableM γr A).ids = []) :
+    rbOwnIn d.γB (kitSet M)
+        (((((((rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)).insert go!"auth"
+          authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅).insert go!"alarm" ∅)) ∗
+      membership.clusterMem cl (restModelAt c0 boot k0 A).mem ∗ H ∗
+      apply.ltHalf E (appliedTableM γr A).ids ∗ srvGrantIf E ∗ srvReqsIf E (appliedTableM γr A) ∗
+      (∃ U : List w64, apply.everOwn E U ∗ ⌜srvEverOk E A U⌝) ⊢ srvRestMB E γr k0 A :=
+  srvRestM_restartAtFor false E γr A D d M cl H c0 boot hRO hpre hc0 hboot hk HbkR hng
 
 end lemmas
 

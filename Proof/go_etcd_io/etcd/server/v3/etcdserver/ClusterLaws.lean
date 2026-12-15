@@ -131,10 +131,10 @@ theorem clusterApplyOk_of
   iunfold clusterApplyOk
   iunfold clusterApplyRest at Hrest
   icases Hrest with ⟨%hnn, #Hrest⟩
-  iintro !> %M %d %W %Pk %f %RO %RW %U %Pr HB Hf Hfn Hhas ⟨%n, #Hvc⟩ HRO HRW HRWU
+  iintro !> %secured %M %d %W %Pk %f %RO %RW %U %Pr HB Hf Hfn Hhas ⟨%n, #Hvc⟩ HRO HRW HRWU
   ihave %Heq := typedPointsto_agree_wand _ _ _ _ _ $$ Hvc0 Hvc
   subst Heq
-  ihave #Hr := Hrest $$ %M %d %W %Pk %f %RO %RW %U %Pr HB Hf Hfn Hhas [] HRO HRW HRWU
+  ihave #Hr := Hrest $$ %secured %M %d %W %Pk %f %RO %RW %U %Pr HB Hf Hfn Hhas [] HRO HRW HRWU
   · iexists n0; iframe #
   iapply isCluster_of hV hID c cid hnn (Pr := fun _ => Pr)
   iframe #
@@ -146,16 +146,16 @@ theorem restSet_not_cluster [GooseExts] (M : auth.AuthMode) (n : GoString) (h : 
 
 /-- **`srvRestOwn` at new contents `r'`**: the cluster's buckets idle at `r'.bk` (a saver's post), the other
 buckets as they were (`r'.bk` agrees with `r.bk` off the cluster's), the members `r'.mem`. -/
-theorem srvRestOwn_put (M : auth.AuthMode) (γB : backend.BNames) (c : Loc) (r r' : apply.RestM)
+theorem srvRestOwn_put (secured : Bool) (M : auth.AuthMode) (γB : backend.BNames) (c : Loc) (r r' : apply.RestM)
     (hbk : ∀ n, ¬ membership.clusterBkts n → r.bk.lookup n = r'.bk.lookup n)
     (hid : memIdOk r'.mem) (hp : restPresent r'.bk) :
-    backend.rbOwnIn (GF := GF) γB membership.clusterBkts r'.bk ∗ backend.rbPart γB (restSet M) r.bk ∗
-      membership.clusterMem c r'.mem ⊢ srvRestOwn M γB c r' := by
+    backend.rbOwnIn (GF := GF) γB membership.clusterBkts r'.bk ∗ srvRestPart secured M γB r.bk ∗
+      membership.clusterMem c r'.mem ⊢ srvRestOwnAt secured M γB c r' := by
   iintro ⟨Hown, Hpart, Hmem⟩
-  iunfold srvRestOwn
+  iunfold srvRestOwnAt
   iframe Hown Hmem
   isplitl [Hpart]
-  · iapply (backend.rbPart_congr (GF := GF) γB (restSet M) r.bk r'.bk
+  · iapply (srvRestPart_congr (GF := GF) secured M γB r.bk r'.bk
       (fun n hn => hbk n (restSet_not_cluster M n hn))).1 $$ Hpart
   ipureintro; exact ⟨hid, hp⟩
 
@@ -182,7 +182,7 @@ theorem clusterApplyRest_of
   iunfold clusterApplyRest
   isplitr
   · ipureintro; exact hnn
-  iintro !> %M %kb %W %Pk %f %RO %RW %U %Pr #HB #Hf %Hfn %Hhas ⟨%n, #Hvc, #Hnot⟩ #HRO #HRW #HRWU
+  iintro !> %secured %M %kb %W %Pk %f %RO %RW %U %Pr #HB #Hf %Hfn %Hhas ⟨%n, #Hvc, #Hnot⟩ #HRO #HRW #HRWU
   iunfold apply.isClusterRest
   isplitr
   · -- `SetVersion`
@@ -192,7 +192,7 @@ theorem clusterApplyRest_of
     subst B
     iunfold roLens at HRO
     ihave ⟨⟨Hown, Hcb⟩, Hback⟩ := HRO $$ %r HROr
-    iunfold srvRestOwn at Hown
+    iunfold srvRestOwnAt at Hown
     icases Hown with ⟨HrbC, HrbO, Hmem, %Hok⟩
     iunfold clusterBeOnU at Hcb
     icases Hcb with ⟨Hbf, %γcv, %b0, #HcvU, Hgv⟩
@@ -231,7 +231,7 @@ theorem clusterApplyRest_of
       · iunfold srvBkTie; ipureintro; rfl
       iapply Hback
       simp only [apply.restSetVersion, Bool.false_eq_true, ↓reduceIte]
-      iunfold srvRestOwn
+      iunfold srvRestOwnAt
       iframe HrbC HrbO Hmem
       isplitr
       · ipureintro; exact Hok
@@ -290,7 +290,7 @@ theorem clusterApplyRest_of
           rw [GMap.lookup_insert_ne _ _ (fun h => hm (by subst h; exact Or.inr rfl))]
         have hid : memIdOk (apply.restSetVersion true s r).mem := by
           simp only [apply.restSetVersion, ↓reduceIte, apply.RestM.putIn_mem]; exact Hok.1
-        iapply srvRestOwn_put M kb.γB c r _ hbk hid (restPresent_restSetVersion true s r Hok.2)
+        iapply srvRestOwn_put secured M kb.γB c r _ hbk hid (restPresent_restSetVersion true s r Hok.2)
         iframe HrbO
         simp only [apply.restSetVersion, ↓reduceIte, apply.RestM.putIn_bk, apply.RestM.putIn_mem, hnorm]
         iframe
@@ -305,7 +305,7 @@ theorem clusterApplyRest_of
     subst B
     iunfold roLens at HRO
     ihave ⟨⟨Hown, Hcb⟩, Hback⟩ := HRO $$ %r HROr
-    iunfold srvRestOwn at Hown
+    iunfold srvRestOwnAt at Hown
     icases Hown with ⟨HrbC, HrbO, Hmem, %Hok⟩
     iunfold clusterBeOnU at Hcb
     icases Hcb with ⟨Hbf, Happ⟩
@@ -350,7 +350,7 @@ theorem clusterApplyRest_of
       rw [hra]
       iunfold clusterBeOnU
       isplitl [HrbC HrbO Hmem]
-      · iunfold srvRestOwn
+      · iunfold srvRestOwnAt
         iframe HrbC HrbO Hmem
         ipureintro; exact ⟨hid', Hok.2⟩
       iframe Happ
@@ -407,7 +407,7 @@ theorem clusterApplyRest_of
           intro m hm
           simp only [apply.RestM.putIn_bk, apply.bkPut]
           rw [GMap.lookup_insert_ne _ _ (fun h => hm (by subst h; exact Or.inl (Or.inl rfl)))]
-        iapply srvRestOwn_put M kb.γB c r _ hbk hid' (restPresent_putIn _ _ _ _ Hok.2)
+        iapply srvRestOwn_put secured M kb.γB c r _ hbk hid' (restPresent_putIn _ _ _ _ Hok.2)
         iframe HrbO
         simp only [apply.RestM.putIn_bk, apply.RestM.putIn_mem]
         subst hmmid

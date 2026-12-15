@@ -42,6 +42,8 @@ theorem backend.batchTxBuffered.UnsafeCreateBucket.wp_proofG
   subst Heq
   icases batchGhostAt_bufRc γ P st false c $$ Hg with ⟨Hg, #Hbr⟩
   ihave #Hbr' := bufRc_congr (st := st) (st' := (st.create bi)) rfl rfl $$ Hbr
+  ihave Hrbp : rbPutCell false γ P bi.name st.S k $$ [Hrbp]
+  · iExactEq Hrbp; rfl
   imod batchGhost_step_rb γ P (st := st) (st' := (st.create bi)) rfl rfl rfl
     (pend_succ_nat Hwf Hp) (fun i => by simp [BSess.del, BSess.create, BSess.delBucket])
     bi.name (hkData_create st bi)
@@ -55,6 +57,8 @@ theorem backend.batchTxBuffered.UnsafeCreateBucket.wp_proofG
   unfold btW
   icases Hw with ⟨Htxf, Hpend, Hwtx⟩
   iapply HΦ
+  iunfold rbPutCell at Hrbp
+  simp only [Bool.false_eq_true, ↓reduceIte]
   iframe Hrbp
   iexists t, db
   iframe Ht' Hown
@@ -82,6 +86,8 @@ theorem backend.batchTxBuffered.UnsafeCreateBucket.wp_proof
   subst Heq
   icases batchGhostAt_bufRc γ P st false c $$ Hg with ⟨Hg, #Hbr⟩
   ihave #Hbr' := bufRc_congr (st := st) (st' := (st.create bi)) rfl rfl $$ Hbr
+  ihave Hrbp : rbPutCell false γ P bi.name st.S k $$ [Hrbp]
+  · iExactEq Hrbp; rfl
   imod batchGhost_step_rb γ P (st := st) (st' := (st.create bi)) rfl rfl rfl
     (pend_succ_nat Hwf Hp) (fun i => by simp [BSess.del, BSess.create, BSess.delBucket])
     bi.name (hkData_create st bi)
@@ -95,6 +101,8 @@ theorem backend.batchTxBuffered.UnsafeCreateBucket.wp_proof
   unfold btW
   icases Hw with ⟨Htxf, Hpend, Hwtx⟩
   iapply HΦ
+  iunfold rbPutCell at Hrbp
+  simp only [Bool.false_eq_true, ↓reduceIte]
   iframe Hrbp
   iexists t, db
   iframe Ht' Hown

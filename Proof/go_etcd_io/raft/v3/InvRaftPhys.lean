@@ -1591,7 +1591,7 @@ private def ownRaftPhysG (T : tracker.ProgressTracker → Trk → IProp GF)
   "%Hlq" ∷ ⌜LqOk s.gh.lq msgs msgsAA⌝ ∗
   -- (2026-11-30, #66 tier 2, T2 stage 2: F2) a leader stepping as one leads itself (`HldOk`): what
   -- makes `PrvalsOk`'s exemption `v = s.lead` the node itself
-  "%Hhld" ∷ ⌜HldOk id s⌝ ∗
+  "%Hhld" ∷ ⌜HldOk id s ∧ (s.role = .preCandidate → s.lead ≠ id)⌝ ∗
   -- (2026-12-01, #66 T2 (A): F2) each peer of a leader stepping as one, but itself, recorded or within
   -- its storage-backed floor (`prAkW`)
   "#Hf2" ∷ prAkW s ∗
@@ -1715,7 +1715,7 @@ theorem ownRaftPhysCV_intro (c : CfgM) (V : GSet w64) (r : Loc) (id : w64) (s : 
     LogNsOk s →
     XfOk id s (msgs ++ msgsAA) →
     LqOk s.gh.lq msgs msgsAA →
-    HldOk id s →
+    HldOk id s ∧ (s.role = .preCandidate → s.lead ≠ id) →
     ⊢ raftOwn (GF := GF) r rv -∗
       isLogger lok -∗
       ownTrackerC c rv.trk' ⟨s.votes, s.progress, s.prvals⟩ -∗
@@ -1795,7 +1795,7 @@ theorem ownRaftPhysCVW_intro (c : CfgM) (V : GSet w64) (r : Loc) (id : w64) (s :
     LogNsOk s →
     XfOk id s (msgs ++ msgsAA) →
     LqOk s.gh.lq msgs msgsAA →
-    HldOk id s →
+    HldOk id s ∧ (s.role = .preCandidate → s.lead ≠ id) →
     ⊢ raftOwn (GF := GF) r rv -∗
       isLogger lok -∗
       ownTrackerC c rv.trk' ⟨s.votes, s.progress, s.prvals⟩ -∗
@@ -2210,7 +2210,18 @@ theorem ownRaftPhysC_hld (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NSt
   iintro H
   iNamed_physC H
   isplitr
-  · ipureintro; exact Hhld
+  · ipureintro; exact Hhld.1
+  resealC c s
+
+/-- Pre-candidates cannot name themselves in a SoftState. The protocol projection
+clears this field, so the fact must be read from the physical representation. -/
+theorem ownRaftPhysC_preLead (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
+      ⌜s.role = .preCandidate → s.lead ≠ id⌝ ∗ ownRaftPhysCV c V r id s := by
+  iintro H
+  iNamed_physC H
+  isplitr
+  · ipureintro; exact Hhld.2
   resealC c s
 
 /-- Only a voter (of either half) is out of the follower role. -/
@@ -2861,7 +2872,8 @@ theorem raft.wp_store_VoteC (r : Loc) (id : w64) (s : NState) (v : w64) :
 
 theorem raft.wp_store_leadC (r : Loc) (id : w64) (s : NState) (v : w64)
     -- (2026-11-30, T2 stage 2) not at a leader stepping as one (`HldOk`, `PrAkOk` read `lead`)
-    (Hhl : s.role = .leader → s.stepfn = stepFuncOf .leader → False) :
+    (Hhl : s.role = .leader → s.stepfn = stepFuncOf .leader → False)
+    (Hother : id ≠ W64 0 → v ≠ id := by intro h; exact Ne.symm h) :
     {{ ownRaftPhysCV (GF := GF) c V r id s }}
       (App (Val (GoInstruction (GoStore go.uint64))) (Val (PairV #(r.[raft, go!"lead"]) #v)))
     {{ RET #(); ownRaftPhysCV c V r id { s with lead := v } }} := by
@@ -2869,7 +2881,8 @@ theorem raft.wp_store_leadC (r : Loc) (id : w64) (s : NState) (v : w64)
   iNamed_physC H
   wp_apply wp_store_access _ rv.lead' v _ _ (raftOwn_access_store_lead _ _ _) $$ Hr as Hr
   ihave #Hf2 := prAkW_vacuous (GF := GF) { s with lead := v } Hhl
-  have Hhld : HldOk id { s with lead := v } := fun hl hf => (Hhl hl hf).elim
+  have Hhld : HldOk id { s with lead := v } ∧ (s.role = .preCandidate → v ≠ id) :=
+    ⟨fun hl hf => (Hhl hl hf).elim, fun _ => Hother Hid_nz⟩
   iapply HΦ; resealC c { s with lead := v }
 
 /-- Stated at `stateW64 ro`, so the caller names the role; the Go code stores the
@@ -2878,6 +2891,7 @@ computation. -/
 theorem raft.wp_store_stateC (r : Loc) (id : w64) (s : NState) (ro : PRole)
     (Hro : ro ≠ .follower → ro ≠ .leader → id ∈ V)
     (Hpc : ro = .preCandidate → s.prevote = true := by intro h; cases h)
+    (HpcLead : id ≠ W64 0 → ro = .preCandidate → s.lead ≠ id := by intro _ h; cases h)
     (Hpr : ro = .leader → ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p ∧ PrActOk s v p := by
       intro h; cases h)
     -- (raft-final, 2026-10-29, U7) a leader or candidate past term `0` (`XfOk`'s last clause)
@@ -2912,7 +2926,61 @@ theorem raft.wp_store_stateC (r : Loc) (id : w64) (s : NState) (ro : PRole)
   iapply HΦ
   try (ihave #Hf2 := prAkW_congr (GF := GF) s { s with role := ro } rfl rfl rfl rfl rfl rfl rfl rfl $$ Hf2)
   iapply ownRaftPhysCV_intro c _ _ _ { s with role := ro } _ msgs msgsAA lok
-    (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) Hvoter' Hpr Hnsl (Hxf.role Hrt Hrt0) Hlq Hhs
+    (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) Hvoter' Hpr Hnsl (Hxf.role Hrt Hrt0) Hlq ⟨Hhs, HpcLead Hid_nz⟩
+    $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert Hf2
+
+/-- Between storing the new leader and storing the new role, the old role
+need not agree with the new leader. Close the physical predicate after both writes. -/
+def rolePending (r : Loc) (ro : PRole) (P : IProp GF) : IProp GF :=
+  iprop(∃ rv : raft, raftOwn r rv ∗ (raftOwn r { rv with state' := stateW64 ro } -∗ P))
+
+theorem raft.wp_store_rolePending (r : Loc) (ro : PRole) (P : IProp GF) :
+    {{ rolePending r ro P }}
+      (App (Val (GoInstruction (GoStore StateType.ty)))
+        (Val (PairV #(r.[raft, go!"state"]) #(stateW64 ro))))
+    {{ RET #(); P }} := by
+  iintro %Φ H HΦ
+  iunfold rolePending at H
+  icases H with ⟨%rv, Hr, Hback⟩
+  wp_apply wp_store_access _ rv.state' (stateW64 ro) _ _ (raftOwn_access_store_state _ _ _) $$ Hr as Hr
+  iapply HΦ
+  iapply Hback $$ Hr
+
+theorem raft.wp_store_leadRoleC (r : Loc) (id : w64) (s : NState) (lead : w64) (ro : PRole)
+    (Hro : ro ≠ .follower → ro ≠ .leader → id ∈ V)
+    (Hpc : ro ≠ .preCandidate := by decide)
+    (Hpr : ro = .leader → ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p ∧
+      PrActOk { s with lead := lead } v p := by intro h; cases h)
+    (Hrt : (ro = .leader ∨ ro = .candidate) → s.term ≠ W64 0 := by
+      intro h; rcases h with h | h <;> cases h)
+    (Hrt0 : (ro = .leader ∨ ro = .candidate) → uint.Z s.gh.sn.t0 < uint.Z s.term := by
+      intro h; rcases h with h | h <;> cases h)
+    (Hhs : ro = .leader → s.stepfn = stepFuncOf .leader → lead = id := by intro h; cases h)
+    (Hpa : ro = .leader → s.stepfn = stepFuncOf .leader → ∀ v p, s.prvals !! v = some p →
+      v ≠ lead → PrAk 0 { s with lead := lead } v p := by intro h; cases h) :
+    {{ ownRaftPhysCV (GF := GF) c V r id s }}
+      (App (Val (GoInstruction (GoStore go.uint64))) (Val (PairV #(r.[raft, go!"lead"]) #lead)))
+    {{ RET #(); rolePending r ro (ownRaftPhysCV c V r id { s with lead := lead, role := ro }) }} := by
+  iintro %Φ H HΦ
+  iNamed_physC H
+  wp_apply wp_store_access _ rv.lead' lead _ _ (raftOwn_access_store_lead _ _ _) $$ Hr as Hr
+  iapply HΦ
+  unfold rolePending
+  iexists { rv with lead' := lead }
+  iframe Hr
+  iintro Hr
+  have Hvoter' : ({ s with role := ro, lead := lead } : NState).role ≠ .follower →
+      ({ s with role := ro, lead := lead } : NState).role ≠ .leader → id ∈ V := Hro
+  have Hpv' : rv.preVote' = ({ s with role := ro, lead := lead } : NState).prevote ∧
+      (({ s with role := ro, lead := lead } : NState).role = .preCandidate →
+        ({ s with role := ro, lead := lead } : NState).prevote = true) := ⟨Hprevote.1, fun h => (Hpc h).elim⟩
+  ihave #Hf2 : prAkW (GF := GF) { s with role := ro, lead := lead } $$ []
+  · unfold prAkW
+    iintro !> %v %p %Hg
+    obtain ⟨h1, h2, h3, h4⟩ := Hg
+    iapply prAkV_of_pure { s with role := ro, lead := lead } v p (Hpa h1 h2 v p h3 h4)
+  iapply ownRaftPhysCV_intro c _ _ _ { s with role := ro, lead := lead } _ msgs msgsAA lok
+    (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) Hvoter' Hpr Hnsl (Hxf.role Hrt Hrt0) Hlq ⟨Hhs, fun h => (Hpc h).elim⟩
     $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert Hf2
 
 theorem raft.wp_store_stepC (r : Loc) (id : w64) (s : NState) (f : GoFunc)
@@ -2925,7 +2993,8 @@ theorem raft.wp_store_stepC (r : Loc) (id : w64) (s : NState) (f : GoFunc)
   iNamed_physC H
   wp_apply wp_store_access _ rv.step' f _ _ (raftOwn_access_store_step _ _ _) $$ Hr as Hr
   ihave #Hf2 := prAkW_vacuous (GF := GF) { s with stepfn := f } Hhf
-  have Hhld : HldOk id { s with stepfn := f } := fun hl hf => (Hhf hl hf).elim
+  have Hhld : HldOk id { s with stepfn := f } ∧ (s.role = .preCandidate → s.lead ≠ id) :=
+    ⟨fun hl hf => (Hhf hl hf).elim, Hhld.2⟩
   iapply HΦ; resealC c { s with stepfn := f }
 
 /-- `r.tick = f`, for one of the two tick functions: `r.tick` is set from now on. -/
@@ -4217,7 +4286,7 @@ theorem ownRaftPhys_intro_trk (r : Loc) (id : w64) (s : NState) (rv : raft)
     LogNsOk s →
     XfOk id s (msgs ++ msgsAA) →
     LqOk s.gh.lq msgs msgsAA →
-    HldOk id s →
+    HldOk id s ∧ (s.role = .preCandidate → s.lead ≠ id) →
     ⊢ raftOwn (GF := GF) r rv -∗
       isLogger lok -∗
       ownRaftLog rv.raftLog' s.logst -∗

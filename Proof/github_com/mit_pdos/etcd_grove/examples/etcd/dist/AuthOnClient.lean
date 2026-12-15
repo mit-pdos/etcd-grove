@@ -7,7 +7,7 @@
 
 * **The attempts' tokens** (C1, `userTokAt`): `userClientAt`/`authClientAt`/`leaseUserAt` give the client's stub over
   a connection `conn` whose attempts carry a token the log binds to the principal, or the context's own
-  (`attemptTokOk conn (authon.userTokP Γ.kv.rlog (principalOf cfg))`; `userClientAt_conn`, `authClientAt_conn`,
+  (`attemptTokOk conn (authon.userTokP Γ.cl (principalOf cfg))`; `userClientAt_conn`, `authClientAt_conn`,
   `leaseUserAt_conn`).
 * **The token fact at an attempt** (`tokAttV_of_attempt`): `attemptTokOk_elim` at the binding (timeless,
   `userTokP_timeless`), in any update whose mask holds the connection's namespace. A registration admits only a
@@ -116,21 +116,27 @@ theorem grpcConnN_kvAuM : (↑grpcConnN : CoPset) ⊆ (⊤ \ ↑srvRaftN) \ ↑k
 instance tokLogD_timeless (γl : GName) (t u : GoString) : Timeless (tokLogD (GF := GF) γl t u) := by
   unfold tokLogD; infer_instance
 
-instance userTokP_timeless (γl : GName) (P : Option GoString) (t : GoString) :
-    Timeless (userTokP (GF := GF) γl P t) := by
+instance tokCmtD_timeless (c : Cluster) (t u : GoString) : Timeless (tokCmtD (GF := GF) c t u) := by
+  unfold tokCmtD; infer_instance
+
+instance tokCmtV_timeless (cl : Option Cluster) (t u : GoString) : Timeless (tokCmtV (GF := GF) cl t u) := by
+  unfold tokCmtV; infer_instance
+
+instance userTokP_timeless (cl : Option Cluster) (P : Option GoString) (t : GoString) :
+    Timeless (userTokP (GF := GF) cl P t) := by
   unfold userTokP; infer_instance
 
 /-- `userTokAt` is `clientTokAt` at `userTokP`. -/
 theorem userTokAt_eq (cl : Loc) (eps : List GoString) (Γ : DistView) (cfg : go_etcd_io.etcd.client.v3.Config) :
-    userTokAt (GF := GF) cl eps Γ cfg = clientTokAt cl eps (userTokP Γ.kv.rlog (principalOf cfg)) := rfl
+    userTokAt (GF := GF) cl eps Γ cfg = clientTokAt cl eps (userTokP Γ.cl (principalOf cfg)) := rfl
 
 /-- **An attempt's token fact** (`tokAttV`), in any update holding the connection's namespace. -/
-theorem tokAttV_of_attempt (conn : Loc) (γl : GName) (P : Option GoString) (om md : GrpcMd) (E : CoPset)
+theorem tokAttV_of_attempt (conn : Loc) (cl : Option Cluster) (P : Option GoString) (om md : GrpcMd) (E : CoPset)
     (hE : (↑grpcConnN : CoPset) ⊆ E) :
-    attemptTokOk conn (userTokP (GF := GF) γl P) ∗ clientAttemptMd conn om md ⊢
-      |={E}=> tokAttV γl P om (auth.mdTokenOf md) := by
+    attemptTokOk conn (userTokP (GF := GF) cl P) ∗ clientAttemptMd conn om md ⊢
+      |={E}=> tokAttV cl P om (auth.mdTokenOf md) := by
   iintro ⟨#Ht, #Hmd⟩
-  ihave Hc0 := attemptTokOk_elim conn (userTokP γl P) E hE om md $$ Ht Hmd
+  ihave Hc0 := attemptTokOk_elim conn (userTokP cl P) E hE om md $$ Ht Hmd
   imod Hc0 with Hc
   imodintro
   unfold tokAttV
@@ -150,7 +156,7 @@ instance authClientAt_persistent [π : NetProtoGS] (cl ap : Loc) (eps : List GoS
 theorem userClientAt_conn [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (cfg : go_etcd_io.etcd.client.v3.Config) :
     userClientAt cl api eps V Γ cfg ⊢
-      ∃ conn : Loc, kvObjAtC api conn eps ∗ attemptTokOk conn (userTokP Γ.kv.rlog (principalOf cfg)) ∗
+      ∃ conn : Loc, kvObjAtC api conn eps ∗ attemptTokOk conn (userTokP Γ.cl (principalOf cfg)) ∗
         membersAt (Gg := hG.goose_globalGS) eps Γ := by
   iintro #H
   iunfold userClientAt at H
@@ -169,8 +175,8 @@ theorem userClientAt_conn [π : NetProtoGS] (cl api : Loc) (eps : List GoString)
   isplit
   · iexact Hobj
   isplit
-  · have he : attemptTokOk (GF := GF) conn (userTokP Γ.kv.rlog (principalOf cfg)) =
-        attemptTokOk conn (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u)) := rfl
+  · have he : attemptTokOk (GF := GF) conn (userTokP Γ.cl (principalOf cfg)) =
+        attemptTokOk conn (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokCmtV Γ.cl t u)) := rfl
     rw [he]
     iexact Hat
   iexact Hms
@@ -179,7 +185,7 @@ theorem userClientAt_conn [π : NetProtoGS] (cl api : Loc) (eps : List GoString)
 theorem authClientAt_conn [π : NetProtoGS] (cl ap : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (cfg : go_etcd_io.etcd.client.v3.Config) :
     authClientAt cl ap eps V Γ cfg ⊢
-      ∃ conn : Loc, authObjAtC ap conn eps ∗ attemptTokOk conn (userTokP Γ.kv.rlog (principalOf cfg)) ∗
+      ∃ conn : Loc, authObjAtC ap conn eps ∗ attemptTokOk conn (userTokP Γ.cl (principalOf cfg)) ∗
         membersAt (Gg := hG.goose_globalGS) eps Γ := by
   iintro #H
   iunfold authClientAt at H
@@ -196,8 +202,8 @@ theorem authClientAt_conn [π : NetProtoGS] (cl ap : Loc) (eps : List GoString) 
   isplit
   · iexact Hobj
   isplit
-  · have he : attemptTokOk (GF := GF) conn (userTokP Γ.kv.rlog (principalOf cfg)) =
-        attemptTokOk conn (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u)) := rfl
+  · have he : attemptTokOk (GF := GF) conn (userTokP Γ.cl (principalOf cfg)) =
+        attemptTokOk conn (fun t => iprop(∃ u, ⌜principalOf cfg = some u⌝ ∗ tokCmtV Γ.cl t u)) := rfl
     rw [he]
     iexact Hat
   iexact Hms
@@ -294,23 +300,23 @@ instance writeAuD_persistent (γk : KVNames) (P : Option GoString) (op : KVOp) (
 /-! ## The writes' entries at an attempt, the token fact taken in the update -/
 
 /-- An attempt of a connection whose attempts carry the principal's tokens (persistent): `tokAttV`'s source. -/
-def attTokV (conn : Loc) (γl : GName) (P : Option GoString) (om md : GrpcMd) : IProp GF :=
-  iprop(attemptTokOk conn (userTokP (GF := GF) γl P) ∗ clientAttemptMd conn om md)
+def attTokV (conn : Loc) (cl : Option Cluster) (P : Option GoString) (om md : GrpcMd) : IProp GF :=
+  iprop(attemptTokOk conn (userTokP (GF := GF) cl P) ∗ clientAttemptMd conn om md)
 
-instance attTokV_persistent (conn : Loc) (γl : GName) (P : Option GoString) (om md : GrpcMd) :
-    Persistent (attTokV (GF := GF) conn γl P om md) := by
+instance attTokV_persistent (conn : Loc) (cl : Option Cluster) (P : Option GoString) (om md : GrpcMd) :
+    Persistent (attTokV (GF := GF) conn cl P om md) := by
   unfold attTokV; infer_instance
 
 /-- **`kvAu1G_of_D` at an attempt** (`kvAu1G_stash_upd`: the token fact taken each time the update is opened). -/
 theorem kvAu1G_of_Datt (Γ : DistView) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
     (conn : Loc) (md : GrpcMd) (f : KVState → KVState) (rq : apply.IRRModel) (L₀ : List EntryModel)
     (Q : KVState → IProp GF) :
-    attTokV (GF := GF) conn Γ.kv.rlog P om md ∗
+    attTokV (GF := GF) conn Γ.cl P om md ∗
         kvAu1G Γ.kv f (writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq L₀) Q ⊢
-      kvAu1G Γ.kv f (writeGrantG Γ.kv (hdrBindV Γ.kv.rlog (auth.mdTokenOf md)) rq L₀)
+      kvAu1G Γ.kv f (writeGrantG Γ.kv (hdrBindV Γ.cl (auth.mdTokenOf md)) rq L₀)
         (fun σ => iprop(Q σ ∗ writeGrantG Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq L₀ σ)) :=
-  kvAu1G_stash_upd Γ.kv f _ _ Q _ _ (tokAttV Γ.kv.rlog P om (auth.mdTokenOf md))
-    (by unfold attTokV; exact tokAttV_of_attempt conn Γ.kv.rlog P om md _ grpcConnN_kvAuM)
+  kvAu1G_stash_upd Γ.kv f _ _ Q _ _ (tokAttV Γ.cl P om (auth.mdTokenOf md))
+    (by unfold attTokV; exact tokAttV_of_attempt conn Γ.cl P om md _ grpcConnN_kvAuM)
     (fun σ => grantD_of_V Γ P om ho (auth.mdTokenOf md) rq L₀ σ)
 
 /-- **`etcdPutSpecVOn_D` at an attempt**: the token fact from the attempt (`attTokV`), not given. -/
@@ -318,7 +324,7 @@ theorem etcdPutSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
     (md : GrpcMd) (o : OpFull) (L₀ : List EntryModel) (Q : KVState → IProp GF) (Ψe : GoString → IProp GF)
     (hl : o.leaseID = W64 0 ∨ Γ.kv.lm = .revocable) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.kv.rlog P om md ∗ srvReqLogLb γR L₀ ∗
+    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         writeAuD Γ.kv P (.put o) L₀ Q ⊢
       etcdPutSpecVOn Γ md o (fun m => writePostD eps Γ γR P (irrPut o) L₀ Q
         (fun σ => m.hdr.revision = W64 ((σ.rev + 1 : Nat) : Int) ∧ kvRevFits (σ.rev + 1) ∧ kvLogOk σ)) Ψe := by
@@ -353,7 +359,7 @@ theorem etcdPutSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (
 theorem etcdDeleteSpecVOn_Datt [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om) (conn : Loc)
     (md : GrpcMd) (o : OpFull) (L₀ : List EntryModel) (Q : KVState → IProp GF) (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.kv.rlog P om md ∗ srvReqLogLb γR L₀ ∗
+    (□ ∀ d, Ψe d) ∗ attTokV conn Γ.cl P om md ∗ srvReqLogLb γR L₀ ∗
         writeAuD Γ.kv P (.deleteRange o) L₀ Q ⊢
       etcdDeleteSpecVOn Γ md o (fun m => writePostD eps Γ γR P (irrDeleteRange o) L₀ Q
         (fun σ => m.deleted = W64 ((rangeIn σ.kvs o).length : Int) ∧

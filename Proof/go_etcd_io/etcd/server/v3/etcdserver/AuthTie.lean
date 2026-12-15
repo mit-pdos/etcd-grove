@@ -429,10 +429,10 @@ theorem capRel_ord (ad : apply.AdminReq) (sa st' : auth.AuthState)
       · cases hR
 
 /-- **An admitted step of the request is the model's** (`adminStateR`). -/
-theorem capRel_adminStateR (rq : apply.IRRModel) (ad : apply.AdminReq) (sa st' : auth.AuthState)
+theorem capRel_outState (rq : apply.IRRModel) (ad : apply.AdminReq) (sa : auth.AuthState) (o : auth.Outcome)
     (had : apply.adminReqOf rq = some ad)
     (hok : auth.adminOk sa (some (auth.authInfoM (apply.principalOf rq))))
-    (hR : ad.capRel sa (.next st')) : adminStateR rq sa st' := by
+    (hR : ad.capRel sa o) : adminStateR rq sa (outState sa o) := by
   unfold adminStateR
   rw [if_pos hok]
   unfold apply.adminReqOf at had
@@ -444,28 +444,28 @@ theorem capRel_adminStateR (rq : apply.IRRModel) (ad : apply.AdminReq) (sa st' :
     | some mm =>
       simp only [hm, Option.map_some, Option.some.injEq] at had
       subst had
-      exact Or.inr ⟨.next st', hR, rfl⟩
+      exact Or.inr ⟨o, hR, rfl⟩
   · cases hm : rq.authRoleAdd with
     | none => simp [hm] at had
     | some n =>
       simp only [hm, Option.map_some, Option.some.injEq] at had
       subst had
-      exact ⟨.next st', hR, rfl⟩
+      exact ⟨o, hR, rfl⟩
   · cases hm : rq.authUserGrantRole with
     | none => simp [hm] at had
     | some ur =>
       simp only [hm, Option.map_some, Option.some.injEq] at had
       subst had
-      exact ⟨.next st', hR, rfl⟩
+      exact ⟨o, hR, rfl⟩
   · cases hm : rq.authRoleGrantPermission with
     | none => simp [hm] at had
     | some nw =>
       simp only [hm, Option.map_some, Option.some.injEq] at had
       subst had
-      exact ⟨.next st', hR, rfl⟩
+      exact ⟨o, hR, rfl⟩
   · simp only [Option.some.injEq] at had
     subst had
-    exact ⟨.next st', hR, rfl⟩
+    exact ⟨o, hR, rfl⟩
   · cases hm : rq.authenticate with
     | none => simp [hm] at had
     | some am =>
@@ -474,38 +474,45 @@ theorem capRel_adminStateR (rq : apply.IRRModel) (ad : apply.AdminReq) (sa st' :
       exact hR.elim
   · simp only [Option.some.injEq] at had
     subst had
-    exact ⟨.next st', hR, rfl⟩
+    exact ⟨o, hR, rfl⟩
   · cases hm : rq.authUserDelete with
     | none => simp [hm] at had
     | some n =>
       simp only [hm, Option.map_some, Option.some.injEq] at had
       subst had
-      exact ⟨.next st', hR, rfl⟩
+      exact ⟨o, hR, rfl⟩
   · cases hm : rq.authUserChangePassword with
     | none => simp [hm] at had
     | some mm =>
       simp only [hm, Option.map_some, Option.some.injEq] at had
       subst had
-      exact ⟨.next st', hR, rfl⟩
+      exact ⟨o, hR, rfl⟩
   · cases hm : rq.authUserRevokeRole with
     | none => simp [hm] at had
     | some nr =>
       simp only [hm, Option.map_some, Option.some.injEq] at had
       subst had
-      exact ⟨.next st', hR, rfl⟩
+      exact ⟨o, hR, rfl⟩
   · cases hm : rq.authRoleDelete with
     | none => simp [hm] at had
     | some ro =>
       simp only [hm, Option.map_some, Option.some.injEq] at had
       subst had
-      exact ⟨.next st', hR, rfl⟩
+      exact ⟨o, hR, rfl⟩
   · cases hm : rq.authRoleRevokePermission with
     | none => simp [hm] at had
     | some x =>
       simp only [hm, Option.map_some, Option.some.injEq] at had
       subst had
-      exact ⟨.next st', hR, rfl⟩
+      exact ⟨o, hR, rfl⟩
   · cases had
+
+/-- **A successful step of the request is the model's** (`adminStateR`). -/
+theorem capRel_adminStateR (rq : apply.IRRModel) (ad : apply.AdminReq) (sa st' : auth.AuthState)
+    (had : apply.adminReqOf rq = some ad)
+    (hok : auth.adminOk sa (some (auth.authInfoM (apply.principalOf rq))))
+    (hR : ad.capRel sa (.next st')) : adminStateR rq sa st' :=
+  capRel_outState rq ad sa (.next st') had hok hR
 
 /-- An `Authenticate` request model's admin request is of its kind. -/
 theorem adminReqOf_authn (rq : apply.IRRModel) (n p : GoString)

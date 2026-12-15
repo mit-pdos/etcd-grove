@@ -11,7 +11,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leasePrimaryLoop
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__confirmLeaseClaim
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__claimLeasePrimary
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__isLeader
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeadCall
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__LeaseLocalAckWindow
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorLemmas
@@ -50,7 +50,7 @@ set_option hygiene false in
 /-- Else: `claimLeasePrimary` at the leader; then again. -/
 local macro "tail_claim" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply (hL s id) $$ [] as %b -
+  wp_apply (hL ρ.raft.raft.cl s id) $$ [] as %b #Hseen
   · iframe #
   cases b
   · (try wp_auto)
@@ -58,8 +58,10 @@ local macro "tail_claim" : tactic => `(tactic| (
     (try unfold named)
     iframe
   · (try wp_auto)
-    wp_apply (hCl s E ρ γr) $$ [Hltr HRD Hlgr] as ⟨Hltr, HRD, Hlgr⟩
+    wp_apply (hCl s E ρ γr id) $$ [Hltr HRD Hlgr] as ⟨Hltr, HRD, Hlgr⟩
     · iframe #; iframe Hltr HRD Hlgr
+      iintro !> %hn
+      iapply Hseen; ipureintro; exact ⟨rfl, hn⟩
     (try wp_auto)
     wp_for_post
     (try unfold named)
@@ -79,7 +81,7 @@ theorem EtcdServer.leasePrimaryLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk
     (hW : config.ServerConfig.LeaseLocalAckWindow.spec (GF := GF) (hG := hG))
     (hCf : EtcdServer.confirmLeaseClaim.spec (GF := GF) (hG := hG))
     (hCl : EtcdServer.claimLeasePrimary.spec (GF := GF) (hG := hG))
-    (hL : EtcdServer.isLeader.spec (GF := GF) (hG := hG)) :
+    (hL : EtcdServer.isLeader.specAt (GF := GF) (hG := hG)) :
     EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr id
   wp_start as ⟨#Hq, #Hr, #Hmid, #Hlead, Hrrd, Hltr, HRD, #Hidc, Hlgr, Htt⟩

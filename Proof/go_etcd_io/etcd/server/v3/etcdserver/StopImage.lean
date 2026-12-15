@@ -155,7 +155,7 @@ protocol at the apply thread's state `st` (`freezeY`, the stop's commit stored `
 and its halves of the tracked buckets at the rest model's, what `Close` returned of the stopped lock
 at `D` (at any client resource `W`) holds the consistent index `ai`, some term and the rest buckets
 of the applied log (`bkRestAtM`, `mergedImgM`'s). -/
-theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : ReadNames) (ai : w64)
+theorem stop_obs (secured : Bool) (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : ReadNames) (ai : w64)
     (A : List EntryModel) (d : mvcc.KBReal) (f : w64 → w64) (st : ApplyState) (W : IProp GF)
     (D : backend.Data) (hcK : ciKeys d.P) (hRB : ∀ n ∈ restBuckets, d.P.RB n = true)
     (hci : ciEff γA st.k = ai) (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f ∧ leaseTTLsMt E.mt (appliedTableM γr A) f) (c : w64)
@@ -167,7 +167,7 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
       backend.rbOwnIn d.γB membership.clusterBkts
         (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
-      backend.rbPart d.γB (restSet E.authMode)
+      srvRestPart secured E.authMode d.γB
         (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
       backend.bStopView d.γB d.P W (batchLockInv γA (TMs γA.ph d.γB d.P iprop(True) (fun _ => iprop(True)))) D ∗
@@ -188,7 +188,11 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
   icases Hsv with ⟨-, HPk, -, Hhk, Hr, -, -⟩
   ihave HPk := batchLockInv_stopObs cl TMs hproj γA d.γB d.P $$ HPk
   ihave Hnone := backend.rbPart_none (GF := GF) d.γB (∅ : GMap GoString backend.BktData)
-  icases snapObsAR cl γA d.γB d.P hcK st (restSet E.authMode)
+  icases srvRestPart_agree secured E.authMode d.γB _ (backend.rbData d.P D) $$ [$Hrn $Hr] with ⟨-, Hr, %Hrest⟩
+  ihave Hrn := backend.rbPart_none (GF := GF) d.γB
+    (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
+      (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk
+  icases snapObsAR cl γA d.γB d.P hcK st (fun _ => False)
     (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk (fun _ => False) ∅
     (backend.hkData d.P D) (backend.rbData d.P D) c qo $$ [HY Hrc Hrn Hnone Hck] HPk Hhk Hr
@@ -206,7 +210,8 @@ theorem stop_obs (cl : Cluster) (γA : ApplyNames) (E : apply.AEnv GF) (γr : Re
   have hmt : metaTermOf D = t := metaTermOf_of_metaIs (m := (ai, t)) ⟨hci', htk'⟩
   isplitr
   · ipureintro
-    exact ⟨hci', ⟨t, htk'⟩, bkRestAtM_of_obs E γr A d f D hRB hrbD hfb hmtE, by
+    exact ⟨hci', ⟨t, htk'⟩, bkRestAtM_of_obs E γr A d f D hRB
+      (fun n h => h.elim (fun hc => hrbD n (Or.inl hc)) (fun hr => (Hrest n hr).symm)) hfb hmtE, by
       rw [← claimOfP_KB d D]; exact hclD⟩
   rw [hmt, ← hci]
   iexact Hpr

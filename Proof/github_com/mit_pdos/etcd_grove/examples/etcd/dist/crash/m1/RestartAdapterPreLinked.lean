@@ -43,7 +43,7 @@ theorem restartWalk_adapterPreH [inj : go.BasicIntoValInj]
     (Qs : GooseLocalGS GF → GName → GName → GName → Fs.Ino → WalH GF → IProp GF)
     (Sd : GooseLocalGS GF → GName → w64 → IProp GF)
     (Hn : GooseLocalGS GF → GName → IProp GF)
-    (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx) (F : IProp GF) :
+    (L : GooseLocalGS GF) (hL : L.goose_go_local_context = lctx) (F : IProp GF) (au : Bool) (lm : lease.Mode) :
     letI : GooseLocalGS GF := atCtx L
     letI hG : HeapGS HasLC.hasLC GF := ⟨G, atCtx L⟩
     letI : MemStorReg GF := ⟨γ.reg⟩
@@ -55,7 +55,7 @@ theorem restartWalk_adapterPreH [inj : go.BasicIntoValInj]
         Robust.mrReadTx.law BR MR → Robust.bcsBuild.law BR → walCatchUpCU.spec R W WOc BR CR MR CU cfg γ),
     let K := KSwalk R W DM PrR Qo Qs Sd Hn cfg γ id L γw γd γf
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      etcdstart.memberRestartFacts γ ρo id ∗ memberReceipt R (atCtx L) γw γd ⊢
+      etcdstart.memberRestartFacts γ ρo id (au := au) (lm := lm) ∗ memberReceipt R (atCtx L) γw γd ⊢
       bootContractRCQPreH K F cfg U γ id N dir ρo γ.boot.length
         (fun γA ρw => KSwalk R W (fun L => { (DM L) with Qd := QdAt ρw γA }) PrR Qo Qs Sd Hn
           cfg γ id L γw γd γf) := by
@@ -111,7 +111,8 @@ theorem restartWalk_adapterPreH [inj : go.BasicIntoValInj]
   rw [restartNames_kvClaim HrN] at hclaim
   ihave HmvOld : mvcc.api.mvccImage D (kvModel ρo.rd.kv A) (crevOf ρo.rd.kv A) u $$ [Hmv]
   · rw [← restartNames_kvModel HrN, ← restartNames_crevOf HrN]; iexact Hmv
-  imod restartWalk_member_image γ ρo id i A D himg $$ [$Hrf $Hlb] with %hi
+  -- (#92 auth-on recovery) the image's auth buckets at the recovered state, whatever the deployment's auth setting
+  have hi := imageRestAtOn_iff_G.1 himg
   imodintro
   iapply HΦ
   iframe HF Htok

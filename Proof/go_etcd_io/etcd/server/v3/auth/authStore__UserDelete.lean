@@ -4,7 +4,7 @@ Proof of the spec of the same name (the auth plan's S4, 2026-10-24). Lean-first 
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__UserDelete
-public import Proof.go_etcd_io.etcd.server.v3.auth.LatestTie
+public import Proof.go_etcd_io.etcd.server.v3.auth.AdminBatch
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCache
 public import Spec.go_uber_org.zap.Strings
 public import Spec.go_uber_org.zap.Logger__Error
@@ -33,16 +33,24 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-theorem auth.authStore.UserDelete.wp_tieB
-    (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
+/-- UserDelete uses the same locked operations with either kind of close. -/
+theorem auth.authStore.UserDelete.wp_batch
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
     (h_Strings : zap.Strings.spec (GF := GF) (hG := hG))
     (h_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
-    auth.authStore.UserDelete.specTB (GF := GF) (hG := hG) := by
-  intro st R M P f T Wb hs Pre Q Post r name en sc0 be BL
-  wp_start as ⟨#Hinv, #Hr, Hown, HWR, Hw1, Hw2, Htpa, Hcs, %Hok, #Hcap⟩
+  ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (T Wb Start X : IProp GF) (Close : AuthState → IProp GF)
+    (hs : List AuthState) (Pre Post : IProp GF) (r : Loc) (name : GoString) (b0 : Bool) (sc0 : AuthState) (be : AuthBackend),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗ userDeleteReqIs r name ∗ authOwn M hs ∗ authWRxU st M T b0 sc0 be ∗ Wb ∗ Wb ∗ tpAdmin st M ∗ adminBatchAt be M T Wb Pre Start X Post Close ∗
+      Pre ∗ Start ∗ finishStep M hs (stepOf (userDeleteF b0 name)) Close ∗
+      ⌜∀ en : Bool, stepOk M hs (stepOf (userDeleteF en name))⌝ ∗
+      capNextM M hs (stepOf (userDeleteF b0 name)) }}
+    (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"UserDelete")) (Val #r))
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); ∃ (b : Bool) (sc : AuthState), tpAdmin st M ∗ (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ authWRxU st M T b sc be ∗
+      respOk etcdserverpb.AuthUserDeleteResponse resp err ∗ ∃ en : Bool, ⌜en = b0⌝ ∗ enabledVerdict M en ∗ adminOutP M hs (stepOf (userDeleteF en name)) noExtra err (tieStep M hs b0 sc0 b sc) }} := by
+  intro st R M T Wb Start X Close hs Pre Post r name en sc0 be
+  wp_start as ⟨#Hinv, #Hr, Hown, HWR, Hw1, Hw2, Htpa, Hbatch, Hpre, Hstart, Hfinish, %Hok, #Hcap⟩
   have HMon : M.isOn = true := by
     first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   icases authErrVar_of_init .userNotFound $$ Hpkg with ⟨%eUNF, #HeUNF⟩
@@ -59,13 +67,13 @@ theorem auth.authStore.UserDelete.wp_tieB
   subst Htpi
   iunfold userDeleteReqIs at Hr
   icases Hr with ⟨%Hrnn, #HN⟩
-  iunfold authWRxB at HWR
+  iunfold authWRxU at HWR
   icases HWR with ⟨⟨Hbe, #Hbeok⟩, HT, Hen, #Hev, Hca, #Hcsn⟩
   ihave Hen := flagAt_F _ _ _ HMon $$ Hen
   icases Hen with ⟨Hen, HenQ⟩
-  ihave #Hbeok' := Hbeok
-  iunfold authWBackendOk at Hbeok'
-  icases Hbeok' with ⟨%bi, %Hbi, #HBatch, #HFC, -⟩
+  iunfold adminBatchAt at Hbatch
+  icases Hbatch with ⟨%bi, %Hbi, #HBatch⟩
+  iunfold finishStep at Hfinish
   subst Hbi
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -102,10 +110,10 @@ theorem auth.authStore.UserDelete.wp_tieB
     isplitl [HA]
 
     · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
-    isplitl [Hcs]
-    · iapply csContract_noWriteF P f Pre Q Post (by nofun) $$ Hcs
+    isplitl [Hpre]
+    · iright; iframe Hpre; ipureintro; nofun
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxU; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     isplitr
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -131,18 +139,17 @@ theorem auth.authStore.UserDelete.wp_tieB
   have hnr : ¬ (en = true ∧ name = rootRole) := Hif
   clear Hif
   wp_apply HBatch as %tx Htx
-  iunfold authBatchTxOk at Htx
-  icases Htx with ⟨%ti, %Hti, %Lk, %Sw, #HLk⟩
+  icases Htx with ⟨%ti, %Hti, %Lk, %Sw, #HLock, Hops, Hcommit, #HUnlock⟩
   subst Hti
-  ihave #HLk' := HLk
-  iunfold authBatchTxLk at HLk'
-  icases HLk' with ⟨#HLock, #HRd, -, #HDelU, -, -, -, -, #HUnlock, -, -⟩
+  iunfold adminCommit at Hcommit
+  iunfold authReal.batchOps at Hops
+  icases Hops with ⟨#HRd, -, #HDelU, -, -, -, -, -, -⟩
   (try wp_auto)
   wp_bind (App (Val #(methods ti.ty go!"Lock" ti.v)) (Val #()))
-  iapply HLock $$ %hs %Pre %Q %Post [$Hcs $HT $Hown]
+  iapply HLock $$ %hs [$Hpre $Hstart $HT $Hown]
   inext
   iintro ⟨%st0, HL, Hsw, Hown, %Hl0⟩
-  ihave #HRd' := HRd $$ %Post
+  ihave #HRd' := HRd $$ %X
   iunfold authReaderOk at HRd'
   icases HRd' with ⟨#HUG, -, -, -, -⟩
   wp_take_receipt as Hrc
@@ -155,7 +162,10 @@ theorem auth.authStore.UserDelete.wp_tieB
   wp_if_destruct
   · -- no such user
     ihave %Hnone := userOut_null st0 name $$ Hu
-    wp_apply HUnlock $$ %st0 %Post %hs [$HL $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
+    have hout : (stepOf (userDeleteF en name)) st0 (.err .userNotFound) := by
+      simp [stepOf, userDeleteF, hnr, Hnone]
+    ihave Hclose := Hfinish $$ %st0 %(.err .userNotFound) %st0 %(⟨Hl0, hout, Hl0⟩)
+    wp_apply HUnlock $$ %st0 %hs [$HL $Hclose $Hsw $Hown $Hw1 $Hw2] as ⟨HPost, HT, Hown⟩
     · ipureintro; exact Hl0
     (try wp_auto)
     iapply HΦ
@@ -167,7 +177,7 @@ theorem auth.authStore.UserDelete.wp_tieB
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxU; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     isplitr
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -183,8 +193,7 @@ theorem auth.authStore.UserDelete.wp_tieB
     · ipureintro; exact tieStep_same _ _ _ _
     isplitr
     · ipureintro
-      refine ⟨Hl0, ?_⟩
-      simp [stepOf, userDeleteF, hnr, Hnone]
+      exact ⟨Hl0, hout⟩
     simp only [outRes, authErrOf, AuthErr.var]
     iframe Hown
     iexists eUNF; iframe HeUNF; ipureintro; rfl
@@ -193,7 +202,7 @@ theorem auth.authStore.UserDelete.wp_tieB
   ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
   have Hstep := (stepOk_at (Hok en) st0 Hl0)
   wp_bind (App (Val #(methods ti.ty go!"UnsafeDeleteUser" ti.v)) (Val #name))
-  iapply HDelU $$ %st0 %Post %name %AuthSess.init [$HL $Hrc $Hsw]
+  iapply HDelU $$ %st0 %X %name %AuthSess.init [$HL $Hrc $Hsw]
   · ipureintro; decide
   inext
   iintro ⟨HL, Hsw⟩
@@ -205,11 +214,9 @@ theorem auth.authStore.UserDelete.wp_tieB
   ihave #Hcap1 := Hcap
   ihave #Hcn := capNextM_step M hs (userDeleteF en name) st0 (bump (delUser st0 name)) Hl0
     (by rw [hstep]; try simp_all) $$ Hcap1
-  wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (delUser st0 name) Post hs st0 BL (fun _ _ => iprop(True)))
-    $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
-  · isplitr
-    · iapply saveRevRb_true
-    ipureintro
+  wp_apply Hcommit $$ %st %R %(delUser st0 name) %hs %st0 [$Hpkg $Hinv $HL $Hown $Hcn]
+    as ⟨%rev, %Hrev, HL, Hown⟩
+  · ipureintro
     refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_delUser _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
     intro hM; exact absurd hM (by simp [HMon])
   have Hl1 := histLast_after M hs (delUser st0 name) rev (fun h => absurd h (by simp [HMon])) Hrev
@@ -218,7 +225,7 @@ theorem auth.authStore.UserDelete.wp_tieB
   wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
     (Val #(GoInterface.ok ti)))
   icases (authOwnF_split _ _).1 $$ Hown with ⟨Hown, HshR⟩
-  iapply (h_refresh st R M ti (fun x => Lk x Post) ({ delUser st0 name with revision := rev } : AuthState) (hs ++ [bump (delUser st0 name)]))
+  iapply (h_refresh st R M ti (fun x => Lk x X) ({ delUser st0 name with revision := rev } : AuthState) (hs ++ [bump (delUser st0 name)]))
     $$ [HL Hca Hown]
   · iframe Hpkg Hinv
     isplitl [Hca]
@@ -266,7 +273,9 @@ theorem auth.authStore.UserDelete.wp_tieB
   simp only [TypedPointsto.typedPointstoDef]
   iNamed Hresp
   (try wp_auto)
-  wp_apply HUnlock $$ %_ %Post %(hs ++ [bump (delUser st0 name)]) [HL $Hsw $Hown $Hw1 $Hw2]
+  ihave Hclose := Hfinish $$ %st0 %(.next (bump (delUser st0 name)))
+    %({ (delUser st0 name) with revision := rev } : AuthState) %(⟨Hl0, hstep.symm, Hl1⟩)
+  wp_apply HUnlock $$ %_ %(hs ++ [bump (delUser st0 name)]) [HL $Hclose $Hsw $Hown $Hw1 $Hw2]
     as ⟨HPost, HT, Hown⟩
   · isplitl [HL]
     · iExactEq HL
@@ -282,7 +291,7 @@ theorem auth.authStore.UserDelete.wp_tieB
   isplitl [HPost]
   · ileft; iexact HPost
   isplitl [Hbe HT Hen HenQ Hca]
-  · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hsnap; iframe Hbe Hbeok
+  · iunfold authWRxU; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hsnap; iframe Hbe Hbeok
   isplitl [Header state sizeCache unknownFields]
   · iunfold respOk; isplitr
     · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩
@@ -304,6 +313,28 @@ theorem auth.authStore.UserDelete.wp_tieB
     all_goals rfl
   · ipureintro; trivial
 
+theorem auth.authStore.UserDelete.wp_tieB
+    (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
+    (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
+    (h_String : zap.String.spec (GF := GF) (hG := hG))
+    (h_Strings : zap.Strings.spec (GF := GF) (hG := hG))
+    (h_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
+    (h_Info : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
+    auth.authStore.UserDelete.specTB (GF := GF) (hG := hG) := by
+  intro st R M P f T Wb hs Pre Q Post r name en sc0 be BL
+  iintro %Φ ⟨#Hpkg, #Hinv, #Hr, Hown, HWR, Hw1, Hw2, Htpa, Hcs, %Hok, #Hcap⟩ HΦ
+  icases ordinaryBatch true (fun _ => h_commitRevision) st be M P f T Wb Pre Q Post BL hs (stepOf (userDeleteF en name)) en sc0
+    $$ [$HWR $Hcs] with ⟨HWR, HB, Hpre, Hstart, Hfinish, -, Hback⟩
+  iapply (auth.authStore.UserDelete.wp_batch h_refresh h_String h_Strings h_Error h_Info
+    st R M T Wb (ordinaryStart P f Pre Q Post BL) Post (fun _ => iprop(True))
+    hs Pre Post r name en sc0 be)
+    $$ %Φ [$Hpkg $Hinv $Hr $Hown $HWR $Hw1 $Hw2 $Htpa $HB $Hpre $Hstart $Hfinish $Hcap]
+  · ipureintro; exact Hok
+  iintro !> %resp %err ⟨%b, %sc, Htpa, HPP, HWR, Hresp⟩
+  iapply HΦ
+  iexists b, sc
+  iframe Htpa HPP Hresp
+  iapply Hback $$ %b %sc HWR
 
 theorem auth.authStore.UserDelete.wp_tie
     (h_commitRevision : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))

@@ -551,7 +551,7 @@ theorem EtcdServer.wp_startCrRestart_saved [ExtSemantics clockExt] [ClockSemOk] 
     (δ : ApplyNames)
     (IrB : Option Nat → backend.BNames → IProp GF) (QB : Option Nat → backend.BNames → w64 → IProp GF)
     (tag0 : Option Nat)
-    (hmono : SrvLent.monoOpt (some L))
+    (hmono : SrvLent.monoOpt (some L)) (hpri : PrimaryLaw L)
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptT (fun cl => crRestartTMt lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
     (hAS : ∀ tag : Option Nat, EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) (some L) (selCrLink γil)
@@ -567,7 +567,7 @@ theorem EtcdServer.wp_startCrRestart_saved [ExtSemantics clockExt] [ClockSemOk] 
     (SnapshotRow.guarded p backend.backend.wp_Snapshot) tag0
     (savedMirK gBoot) (fun cl j rt => srvRtCert cl j rt) (restartBootSeed gBoot)
     (crRestartMSt gBoot γr lw γil k0 (restartBootSeed gBoot))
-    hmono hrm hQ hAS
+    hmono hpri hrm hQ hAS
     (fun γ γn rtm n => savedMirK_kit gBoot γ γn rtm n)
     (fun γn old r m n => savedMirK_next gBoot γn old r m n)
     (runRtCLaw_saved gBoot)
@@ -583,7 +583,7 @@ theorem EtcdServer.wp_startCrRestartH_saved [ExtSemantics clockExt] [ClockSemOk]
     (δ : ApplyNames)
     (IrB : Option Nat → backend.BNames → IProp GF) (QB : Option Nat → backend.BNames → w64 → IProp GF)
     (tag0 : Option Nat)
-    (hmono : SrvLent.monoOpt (some L))
+    (hmono : SrvLent.monoOpt (some L)) (hpri : PrimaryLaw L)
     (hrm : ∀ tag : Option Nat, SrvLent.rmOptTH (fun cl => crRestartTMt lw IrB QB cl tag)
       (fun cl => crRestartTMht lw IrB QB cl tag) (some L))
     (hQ : ∀ tag γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB tag γ a ==∗ QB tag γ b))
@@ -600,7 +600,7 @@ theorem EtcdServer.wp_startCrRestartH_saved [ExtSemantics clockExt] [ClockSemOk]
   EtcdServer.wp_startCrRestartH γil gBoot lw p hSnap qo L δ IrB QB tag0
     (savedMirK gBoot) (fun cl j rt => srvRtCert cl j rt) (restartBootSeed gBoot)
     (crRestartMSt gBoot γr lw γil k0 (restartBootSeed gBoot))
-    hmono hrm hQ hAS
+    hmono hpri hrm hQ hAS
     (fun γ γn rtm n => savedMirK_kit gBoot γ γn rtm n)
     (fun γn old r m n => savedMirK_next gBoot γn old r m n)
     (runRtCLaw_saved gBoot)

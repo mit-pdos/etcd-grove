@@ -2887,7 +2887,8 @@ def readyRest (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready) (st : NodeD
         uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit ≤
           (fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).length⌝ ∗
       isCommittedLogLb γ (strip ((fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).take
-        (uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit)))))
+        (uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit)))) ∗
+    □ (⌜0 < γ.raft.reBoot.length ∧ ∃ role, ss = some (id, role)⌝ -∗ enteredPositive γ.raft id))
 
 
 
@@ -4830,7 +4831,16 @@ theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id
   -- (2026-11-12, trace-check implementation step 1) the claim, at the node's names
   ihave Hcl := readyToksClaim_of_elem n γ N γn ms Hnok $$ Htab Hel
   iunfold readyCut at Hcut
-  icases Hcut with ⟨%x, %S', %W, %ss, Hdx, Hbw, Hpend, %HS', #HtS', #Hss, #Hmw, #Hlead, #Hmss, #Hsrcs, #Hobs, %Hrf, %Hdtv, #Hlw⟩
+  icases Hcut with ⟨%x, %S', %W, %ss, Hdx, Hbw, Hpend, %HS', #HtS', #Hss, #Hself, #Hmw, #Hlead, #Hmss, #Hsrcs, #Hobs, %Hrf, %Hdtv, #Hlw⟩
+  ihave #Hself' : iprop(□ (⌜0 < γ.raft.reBoot.length ∧ ∃ role, ss = some (γn.id, role)⌝ -∗
+      enteredPositive γ.raft γn.id)) $$ []
+  · iintro !> %hg
+    obtain ⟨hb, role, he⟩ := hg
+    subst ss
+    rw [← Hγr] at hb ⊢
+    iunfold readySelf at Hself
+    iapply Hself $$ %role Hss
+    ipureintro; exact List.ne_nil_of_length_pos hb
   ihave #HsrcsN : snapSources γ n γn.id p'.Term' ms (dlvAfter ds ce L).length (L.map (fun l => l.snap.Metadata'.Index')) $$ []
   · unfold snapSources; iexists γn; iframe Htab; rw [← Hγr]; iframe Hsrcs Hobs
   ihave #Hmss' : iprop([∗list] q ∈ ms, snapToOk γ.raft γn.id q.st) $$ []
@@ -4919,7 +4929,7 @@ theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id
     · iexists sts; iframe Hsts Hrs
     isplitl [Hes Hout Hmsgs Hmo Hhs]
     · unfold readyRest
-      iframe HesO Hmsgs Hmo Hhs Hss Hmss'
+      iframe HesO Hmsgs Hmo Hhs Hss Hmss' Hself'
       isplitr
       · ipureintro
         refine ⟨Lx, HLx.1, HLx.2.1, ?_, by rw [← Hγr]; omega⟩
@@ -5061,7 +5071,7 @@ theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id
     · iexists sts; iframe Hsts Hrs
     isplitl [Hes Hmsgs Hmo Hhs Hsnap Hrng]
     · unfold readyRest
-      iframe HesO Hmsgs Hmo Hhs Hss Hmss'
+      iframe HesO Hmsgs Hmo Hhs Hss Hmss' Hself'
       isplitr
       · ipureintro
         refine ⟨Lx, HLx.1, HLx.2.1, ?_, by rw [← Hγr]; omega⟩

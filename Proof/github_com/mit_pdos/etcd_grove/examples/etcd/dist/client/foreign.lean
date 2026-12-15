@@ -73,8 +73,8 @@ theorem foreign.wp_proof
     (wp_TimeToLive : Lease_TimeToLiveOn_dist.spec (GF := GF) (hG := hG))
     (wp_Leases : Lease_LeasesOn_dist.spec (GF := GF) (hG := hG)) :
     foreign.spec (GF := GF) (hG := hG) := by
-  intro π _ _ _ cl who addr id forbidden V Γ mid cfg γR L₀ n₀ m₀ Qr R Hau Hls Hauth Hrev HγR hP hAs
-  wp_start as ⟨Hlt, #Hu, #Hat, #HL0, #Hn0, #Hm0, HR, #HQr, #HnoR, #HnoT⟩
+  intro π _ _ _ cl who addr id forbidden V Γ mid cfg γR L₀ n₀ Qr R Hau Hls Hauth Hrev HγR hP hAs
+  wp_start as ⟨Hlt, #Hu, #Hat, #HL0, #Hn0, HR, #HQr, #HnoR, #HnoT⟩
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   ihave ⟨%lp, #Hlu⟩ := leaseUserAt_of_userCli cl addr V cfg Γ mid $$ [Hu Hat]
@@ -115,14 +115,14 @@ theorem foreign.wp_proof
   ihave #Hopts := leaseOptsAt_one_d (GF := GF) _ f (fun _ => true) $$ [Hslo Hf]
   · iframe #
   (try wp_auto)
-  wp_apply (wp_TimeToLive cl lp addr V Γ mid cfg n₀ m₀ ci cd (reqMd who) id _ [fun _ => true] Hau Hls Hauth
+  wp_apply (wp_TimeToLive cl lp addr V Γ mid cfg n₀ ci cd (reqMd who) id _ [fun _ => true] Hau Hls Hauth
       Hrev hout) $$ [$Hlt] as %r %err ⟨Hlt, Hr⟩
   · iframe #
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)
   have hk : leaseKeysFold [fun _ => true] false = true := rfl
-  icases Hr with (⟨%Herr, -, %n, %j, %Hnj, -, -, -, Hkeys⟩ | %Herr)
+  icases Hr with (⟨%Herr, -, %n, %Hnj, -, -, Hkeys⟩ | %Herr)
   · subst Herr
     try isimp only [hk, ↓reduceIte] at Hkeys
     icases Hkeys with ⟨%ks, %kbs, %kss, #Hksf, #Hks, #Hkbs, Hckk⟩
@@ -158,7 +158,7 @@ theorem foreign.wp_proof
             auth.permVerdictFrom (GF := GF) (.on (Γ.au mid)) n info k' [] .read GoInterface.nil) hkv $$ Hl
           rw [← Hif]
           iexact H
-        imod HnoT $$ %n %Hnj.1 Hc HR with ⟨⟩
+        imod HnoT $$ %n %Hnj Hc HR with ⟨⟩
       · (try wp_auto)
         wp_for_post
         iframe
@@ -171,7 +171,7 @@ theorem foreign.wp_proof
       wp_apply (wp_reqCtx who hAs) as %c %cancel ⟨#Hcancel, %ci, %cd, %Hc, #Hctx, #Hce, #Hout⟩
       subst Hc
       (try wp_auto)
-      wp_apply (wp_Leases cl lp addr V Γ mid cfg n₀ m₀ ci cd (reqMd who) Hau Hls Hauth Hrev hout)
+      wp_apply (wp_Leases cl lp addr V Γ mid cfg n₀ ci cd (reqMd who) Hau Hls Hauth Hrev hout)
           $$ [$Hlt] as %r %err ⟨Hlt, -⟩
       · iframe #
       (try wp_auto)
@@ -186,7 +186,7 @@ theorem foreign.wp_proof
   wp_apply (wp_reqCtx who hAs) as %c %cancel ⟨#Hcancel, %ci, %cd, %Hc, #Hctx, #Hce, #Hout⟩
   subst Hc
   (try wp_auto)
-  wp_apply (wp_Leases cl lp addr V Γ mid cfg n₀ m₀ ci cd (reqMd who) Hau Hls Hauth Hrev hout)
+  wp_apply (wp_Leases cl lp addr V Γ mid cfg n₀ ci cd (reqMd who) Hau Hls Hauth Hrev hout)
       $$ [$Hlt] as %r %err ⟨Hlt, -⟩
   · iframe #
   (try wp_auto)

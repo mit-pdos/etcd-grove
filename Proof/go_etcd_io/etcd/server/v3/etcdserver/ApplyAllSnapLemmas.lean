@@ -130,7 +130,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     (hch : γr.kv.ch0 = apply.alarmChain true false false) (hlog0 : γr.kv.log0 = [[], []])
     (hai : uint.Z ai = uint.Z γr.raft.ai0 + A.length) (hi : uint.Z ai < uint.Z i)
     (hboot : (γ.boot.length : Int) ≤ uint.Z i)
-    (hRO : E.RO = srvRestOwnH E.authMode d.γB cl H)
+    (hRO : srvRestShape E d.γB cl H)
     (r0 : apply.RestM) (k0 : Nat)
     -- (B6′, 2026-12-04: until then the ids only) the image's members the model's, by id and peer URLs; (k0, ledger
     -- 2026-12-12) at the apply thread's start index `k0` (`restModelAt`)
@@ -211,10 +211,11 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   imod kv_log_verOkOn γr.raft γr.kv A' $$ HkI HrI HA' with %Hver
   imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HA' with %Hpl
   -- the cluster's in-memory members, from the rest resource
+  obtain ⟨secured, hRO, -⟩ := hRO
   rw [hRO]
-  iunfold srvRestOwnH at Hrest
+  iunfold srvRestOwnAtH at Hrest
   icases Hrest with ⟨Hro, HH⟩
-  iunfold srvRestOwn at Hro
+  iunfold srvRestOwnAt at Hro
   icases Hro with ⟨Hrb, Hrn, Hmem, %Hmi⟩
   ihave #HA'' : srvRLogLb γr.raft (γr.raft.pre ++ A') $$ []
   · rw [hpre0, List.nil_append]; iexact HA'
@@ -282,9 +283,9 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     isplitr
     · ipureintro; exact Hf0
     rw [hRO]
-    iunfold srvRestOwnH
+    iunfold srvRestOwnAtH
     iframe HH
-    iunfold srvRestOwn
+    iunfold srvRestOwnAt
     iframe Hrb Hrn Hmem
     ipureintro; exact Hmi
   iexists A', u
@@ -342,7 +343,7 @@ theorem srvSnapDir_of_RO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm
   iunfold srvSnapRO at Hro
   icases Hro with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d, %Hp,
     #HL, #Hzl, #HD, #HF, #HFg, #Hvo, #HQ, #HW, #HSs, #HSi, #HH, #HHi, #HSt, #HM, #Hinv,
-    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hsws⟩
+    -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hsws⟩
   iunfold srvSnapDir
   iexists stp, ss, config.snapDirOf cfg.DataDir', γd, srvImageM γr.raft.raft, snapRmM γm
   iframe HSt HSi Hinv Hsws

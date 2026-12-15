@@ -85,13 +85,13 @@ registered (`idKeyFactAt`), from which the claims' invariant gives its prefix go
 `idKeyFact_pfxOk`), what a new incarnation's key needs (`idIncarnation_alloc`). What
 `BuildServer.specRestart` takes beside the image; a driver keeps it from the cluster's allocation
 (`memberBoot_restartFacts`). -/
-def memberRestartFacts (γ : SrvRaft) (ρ : ReqNames) (id : w64) (lt : LeaseTimeNames := {}) : IProp GF :=
+def memberRestartFacts (γ : SrvRaft) (ρ : ReqNames) (id : w64) (lt : LeaseTimeNames := {}) (au : Bool := false) (lm : lease.Mode := .none) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧ ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧
-      lease.runCfg (GF := GF) ρ.rd.kv.lm .none ∧
-      -- (no-mode N3 m5a) the deployment's auth setting off (`memberBoot`'s)
-      ρ.rd.kv.au = false ∧
+      lease.runCfg (GF := GF) ρ.rd.kv.lm lm ∧
+      -- Preserve the deployment auth setting through each restart.
+      ρ.rd.kv.au = au ∧
       -- (#90 pg3) the lease timing constants `lt`'s (`memberBoot`'s)
       memberLtOk ρ lt⌝ ∗
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode (`RestartNode`'s)
@@ -102,8 +102,8 @@ def memberRestartFacts (γ : SrvRaft) (ρ : ReqNames) (id : w64) (lt : LeaseTime
     srvPropMint ρ.rd.raft ρ.ids ∗ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗ kvInv ρ.rd.raft ρ.rd.kv ∗
     ∃ x : GName, idKeyFactAt ρ.ids.fs ρ.ids.key x)
 
-instance memberRestartFacts_persistent (γ : SrvRaft) (ρ : ReqNames) (id : w64) (lt : LeaseTimeNames) :
-    Persistent (memberRestartFacts (GF := GF) γ ρ id lt) := by
+instance memberRestartFacts_persistent (γ : SrvRaft) (ρ : ReqNames) (id : w64) (lt : LeaseTimeNames) (au : Bool) (lm : lease.Mode) :
+    Persistent (memberRestartFacts (GF := GF) γ ρ id lt au lm) := by
   unfold memberRestartFacts; infer_instance
 
 end defs
@@ -160,14 +160,14 @@ the lease mode `none`; since the `cmp` removal's A2, 2026-12-06, the stand-in's 
 stand-in environment `E₀` but the image and the restart-only rows: `memberBoot`'s, without the
 node's boot token, the storage registry and the snapshot directory (the image holds them). -/
 def memberRestartBoot (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
-    (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) (lt : LeaseTimeNames := {}) : IProp GF :=
+    (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) (lt : LeaseTimeNames := {}) (au : Bool := false) (lm : lease.Mode := .none) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧ ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧
       Φs ρ.ids.pfx = srvFloorFact E₀ ∧
-      E₀.Nx = srvApi.kvNx ρ.rd ∧ lease.runCfg (GF := GF) ρ.rd.kv.lm .none ∧
-      -- (no-mode N3 m5a) the deployment's auth setting off
-      ρ.rd.kv.au = false ∧
+      E₀.Nx = srvApi.kvNx ρ.rd ∧ lease.runCfg (GF := GF) ρ.rd.kv.lm lm ∧
+      -- Preserve the deployment auth setting through each restart.
+      ρ.rd.kv.au = au ∧
       -- (#90 pg3) the lease timing constants `lt`'s (`memberBoot`'s)
       memberLtOk ρ lt⌝ ∗
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode (`RestartNode`'s)
@@ -250,11 +250,11 @@ store's names (`newServerNames_alloc`), the key's facts at its store index. The 
 carry over (`srvPropMint_congr`, `kvInv_congr`). (B4 S8, 2026-12-04) The new names keep the prefixes' map `gen`
 (the generation slot's `idPfxInv` at the cluster's). At any mask `E` holding the identifier cluster's invariant
 (P4-20; `idKeyFact_pfxOk` and `idIncarnation_alloc` open it). -/
-theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRaft) (ρ : ReqNames)
-    (id : w64) (E : CoPset := ⊤) (HE : ↑idClusterN ⊆ E := by simp) (lt : LeaseTimeNames := {}) :
-    ⊢ memberRestartFacts (GF := GF) γ ρ id lt ={E}=∗
+theorem memberRestartFacts_alloc_hist (hne : mvcc.api.names_nonempty.law) (γ : SrvRaft) (ρ : ReqNames)
+    (id : w64) (E : CoPset := ⊤) (HE : ↑idClusterN ⊆ E := by simp) (lt : LeaseTimeNames := {}) (au : Bool := false) (lm : lease.Mode := .none) :
+    ⊢ memberRestartFacts (GF := GF) γ ρ id lt au lm ={E}=∗
       ∃ (ρ' : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF),
-        ⌜restartNames ρ ρ' ∧ ρ'.ids.gen = ρ.ids.gen⌝ ∗ memberRestartBoot γ ρ' E₀ Φs id lt := by
+        ⌜restartNames ρ ρ' ∧ ρ'.ids.gen = ρ.ids.gen ∧ ρ'.rd.kv.hist = ρ.rd.kv.hist⌝ ∗ memberRestartBoot γ ρ' E₀ Φs id lt au lm := by
   iintro #Hf
   iunfold memberRestartFacts at Hf
   icases Hf with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hnz, #Hpm, #Hrc, #Hkv, %x, #Hkf⟩
@@ -280,7 +280,7 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
     env₀ γm γs rev (srvApi.kvNx (restartReqNames ρ γlw cursor γa γc γn γl γp cok γhi γsl γpd inc).rd),
     (fun _ => srvFloorFacts γs.slog)
   isplitr
-  · ipureintro; exact ⟨hR, rfl⟩
+  · ipureintro; exact ⟨hR, rfl, rfl⟩
   iunfold memberRestartBoot
   obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17⟩ := hR.2.1.symm
   rw [kvInvOn_congr _ _ _ ⟨c1, c2, c3, c4, c5, c6, rfl, c9, c10, c12, c8, c7, rfl, c11, c13, c14, c15, c16, c17⟩, hR.1,
@@ -306,6 +306,20 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
     iexact Hn
   iunfold srvLateFresh
   iexact Hlw
+
+open Iris.ProofMode in
+/-- Restart without retaining the equality of history names. -/
+theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRaft) (ρ : ReqNames)
+    (id : w64) (E : CoPset := ⊤) (HE : ↑idClusterN ⊆ E := by simp) (lt : LeaseTimeNames := {}) (au : Bool := false) (lm : lease.Mode := .none) :
+    ⊢ memberRestartFacts (GF := GF) γ ρ id lt au lm ={E}=∗
+      ∃ (ρ' : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF),
+        ⌜restartNames ρ ρ' ∧ ρ'.ids.gen = ρ.ids.gen⌝ ∗ memberRestartBoot γ ρ' E₀ Φs id lt au lm := by
+  iintro #H
+  imod memberRestartFacts_alloc_hist hne γ ρ id E HE lt au lm $$ H with ⟨%ρ', %E₀, %Φs, %h, Hb⟩
+  imodintro
+  iexists ρ', E₀, Φs
+  iframe Hb
+  ipureintro; exact ⟨h.1, h.2.1⟩
 
 end restartAlloc
 

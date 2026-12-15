@@ -3,7 +3,7 @@ Proof of the spec of the same name. Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.newQuotaApplierV3
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.QuotaShape
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WriteLemmas
 public import Spec.go_etcd_io.etcd.server.v3.storage.NewBackendQuota
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.quotaApplierV3__Put
@@ -31,12 +31,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
-theorem apply.newQuotaApplierV3.wp_proof
+theorem apply.newQuotaApplierV3.wp_withQuota
     (hNBQ : storage.NewBackendQuota.spec (GF := GF) (hG := hG))
     (hPut : apply.quotaApplierV3.Put.spec (GF := GF) (hG := hG))
     (hTxn : apply.quotaApplierV3.Txn.spec (GF := GF) (hG := hG))
     (hLG : apply.quotaApplierV3.LeaseGrant.spec (GF := GF) (hG := hG)) :
-    apply.newQuotaApplierV3.spec (GF := GF) (hG := hG) := by
+    apply.newQuotaApplierV3.specWithQuota (GF := GF) (hG := hG) := by
   intro lg cfg be base Hbuq
   wp_start as ⟨#Hlg, #HB⟩
   wp_auto
@@ -48,7 +48,13 @@ theorem apply.newQuotaApplierV3.wp_proof
   wp_auto
   iapply HΦ
   isplitr
-  · iexists p; iframe applierV3; ipureintro; rfl
+  · iexists p
+    isplitr
+    · ipureintro; rfl
+    iunfold apply.quotaIs
+    iframe applierV3
+    iexists _
+    iframe q Hq
   iintro !> %E %Ch %c #Hbase
   ihave #Hb := Hbase
   iunfold apply.applierSpec at Hb
@@ -389,6 +395,24 @@ theorem apply.newQuotaApplierV3.wp_proof
       · iexact Hc
       · iexact Hans
     iapply apply.chainRes_quota_in c p (.ok bi) info $$ applierV3 Hres
+
+theorem apply.newQuotaApplierV3.wp_proof
+    (hNBQ : storage.NewBackendQuota.spec (GF := GF) (hG := hG))
+    (hPut : apply.quotaApplierV3.Put.spec (GF := GF) (hG := hG))
+    (hTxn : apply.quotaApplierV3.Txn.spec (GF := GF) (hG := hG))
+    (hLG : apply.quotaApplierV3.LeaseGrant.spec (GF := GF) (hG := hG)) :
+    apply.newQuotaApplierV3.spec (GF := GF) (hG := hG) := by
+  intro lg cfg be base Hbuq
+  iintro %Φ ⟨#Hpkg, #Hlg, #HB⟩ HΦ
+  wp_apply (apply.newQuotaApplierV3.wp_withQuota hNBQ hPut hTxn hLG lg cfg be base Hbuq)
+    $$ [$Hlg $HB] as %a ⟨⟨%p, %Hp, #Hq⟩, #Hspec⟩
+  iapply HΦ
+  iframe Hspec
+  iunfold apply.quotaIs at Hq
+  icases Hq with ⟨#Happ, -⟩
+  iexists p
+  iframe Happ
+  ipureintro; exact Hp
 
 end proof
 

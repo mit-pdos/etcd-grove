@@ -50,10 +50,9 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     EtcdServer.claimLeasePrimary.spec (GF := GF) (hG := hG) := by
-  intro s E ρ γr
-  wp_start as ⟨#Hq, #Hr, Hltr, HRD, #Hidc, Hlgr⟩
+  intro s E ρ γr id
+  wp_start as ⟨#Hq, #Hr, #Hid, #Hseen, Hltr, HRD, #Hidc, Hlgr⟩
   ihave ⟨%et, %tm, #Het, #Htm⟩ := isServerReqM_cfgTicks _ _ _ _ $$ Hq
-  ihave ⟨%id, #Hid⟩ := isServerReqM_memberID _ _ _ _ $$ Hq
   ihave #Hr' := Hr
   iunfold isServerReadM at Hr'
   icases Hr' with ⟨%v, #Hw⟩
@@ -133,6 +132,13 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
   let rq : apply.IRRModel := { apply.irrEmpty with leasePrimary := some id }
   have Hk : apply.dispatchKind rq = .leasePrimary := by
     simp [rq, apply.dispatchKind, apply.irrEmpty]
+  ihave #Hstamp : primaryStamp ρ.raft.raft.cl rq $$ []
+  · unfold primaryStamp
+    rw [if_pos Hk, show rq.leasePrimary = some id from rfl]
+    dsimp only
+    split
+    · itrivial
+    · next hn => iapply Hseen; ipureintro; exact hn
   have hprim : primaryPropOk rq :=
     ⟨Hk, by simp [rq, apply.needAdminPermission, apply.irrEmpty],
       by simp [rq, apply.noSideEffect, apply.irrEmpty]⟩
@@ -167,9 +173,11 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
     as %resp %err ⟨Hltr, HRD, -⟩
   · iframe # Hltr HRD Hc
     isplitr
-    · cases hon : ρ.kv.au
+    · iapply reqPropOkMC_intro
+      cases hon : ρ.kv.au
       · iunfold reqPropOkM
         try dsimp only
+        iframe Hstamp
         isplitl
         rotate_left
         · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hk]; intro hk; cases hk)
@@ -181,6 +189,7 @@ theorem EtcdServer.claimLeasePrimary.wp_proof [ExtSemantics clockExt] [ClockSemO
         ipureintro; rfl
       · iunfold reqPropOkM
         try dsimp only
+        iframe Hstamp
         isplitl
         rotate_left
         · ipureintro; exact attrIdOk_of_kind _ rq (by rw [Hk]; intro hk; cases hk)

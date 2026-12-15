@@ -370,20 +370,26 @@ theorem fresh_alarm_obs (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
         (pendingOut ρ x.2.2.2) gic gout γt Hk -∗
       srvRLogLb ⟨c.γ, [], W64 0⟩ [] -∗
       authApplyResPre (.on γa) stl (auth.bump auth.bootState) d RD -∗ freshRestCold gr -∗
+      rbCell true d.γB mvcc.leaseName restBootBk -∗
       alarmSyncObs d.γB d.P (mvcc.api.mvccW d.gx)
         (batchLockInv γA (freshRtMeta cl none lw γA.ph d.γB d.P Ir (fun _ => iprop(True)))) (freshRestPr γr k0 γA.ph.ls lw gr) d.be q
-        (kitSet (.on γa)) restBootBk
+        (fun n => kitSet (.on γa) n ∧ n ≠ mvcc.leaseName) restBootBk
         iprop(authApplyResPre (.on γa) stl (auth.bump auth.bootState) d RD ∗
-          ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 x false (some ρ)) ∗ bootClosed g.γb ∗ freshRestHot gr) := by
+          ghostVar g.γv (1 : Qp).half (BornPh.running none none 0 x false (some ρ)) ∗ bootClosed g.γb ∗ freshRestHot gr ∗
+          rbCell true d.γB mvcc.leaseName restBootBk) := by
   letI : GooseLocalGS GF := atCtxD L
   letI : HeapGS HasLC.hasLC GF := ⟨G, atCtxD L⟩
-  iintro #HDS Hv #Hlb2 #Hci #HL Hauth Hcold
+  iintro #HDS Hv #Hlb2 #Hci #HL Hauth Hcold Hlease
   iunfold alarmSyncObs
   iintro Hrb
   iunfold batchSyncObs
   iintro %st %t %db %hfin Hph Hg HW HPk HPr Ho Hnc
-  imod batchGhostAt_read_boot_freshRt L γa stl d RD st cl lw γA Ir hci hp $$ Hg HPk Hauth Hrb with
+  have hread := batchGhostAt_read_boot_freshRt true L γa stl d RD st cl lw γA Ir hci hp
+  simp only [↓reduceIte] at hread
+  imod hread $$ Hg HPk Hauth [Hrb Hlease] with
     ⟨Hg, HPk, Hauth, Hrb, %h⟩
+  · iframe Hrb Hlease
+  icases Hrb with ⟨Hrb, Hlease⟩
   obtain ⟨hm, hr, ha⟩ := h
   imod freshRest_activate_actual γr k0 γA.ph.ls lw gr d.P st.S hp hpre hr ha
     $$ [$Hcold $HPr] with ⟨#Hhot,HPr⟩
@@ -398,7 +404,7 @@ theorem fresh_alarm_obs (c : DataNU) (img : GooseLocalGS GF → w64 → backend.
       Pkh x.2.1 x.2.2.1 gic gout γt Hk (freshRestPr γr k0 γA.ph.ls lw gr) q st.tx st.C γr.kv hfresh hpin hm hr ha
       $$ HDS Hv Hlb2 Hhot Hci Ho Hnc Hwtx HL with ⟨Hv, Ho, Hnc, Hwtx, #Hcl⟩
   imodintro
-  iframe Hg HW HPk HPr Ho Hnc Hrb Hauth Hv Hcl Hhot
+  iframe Hg HW HPk HPr Ho Hnc Hrb Hauth Hv Hcl Hhot Hlease
   iunfold batchPhys
   iexists hk
   iframe Htxf Hpend Hdel Hwb Hhkf Hhk Hdb Htxdb Hmu

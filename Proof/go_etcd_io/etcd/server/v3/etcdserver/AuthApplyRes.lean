@@ -5,7 +5,7 @@ of the auth plan"). Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRequest
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.TokIssuer
 public import Proof.go_etcd_io.etcd.server.v3.auth.Fuel
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Proof.go_etcd_io.etcd.server.v3.auth.TieRes
@@ -84,16 +84,16 @@ tokens are of an index below one at most `k` (`auth.freshBelow`), so that an `Au
 which issues `<prefix>.<k>` with the consistent index `k` before it, can mint its right; nothing
 in the other modes. Carried beside the apply thread's state at `k = ciEff γ st.k`, which only
 grows. -/
-def srvTokRights (E : apply.AEnv GF) (k : w64) : IProp GF :=
+def srvTokRights (r : ServerRaftNames) (E : apply.AEnv GF) (k : w64) : IProp GF :=
   match E.authMode with
-  | .on γa => iprop(∃ n : Int, auth.freshBelow γa.fresh n ∗ ⌜n ≤ uint.Z k⌝)
+  | .on γa => iprop(∃ n : Int, tokIssuer r γa.tok n ∗ ⌜n ≤ uint.Z k⌝)
   | _ => iprop(True)
 
 /-- **The rights' empty authority** in the mode `M` (A1): with auth on, `NewTokenProvider`'s, which
 the store's construction hands to the server's (`authApplyResPre`); `True` in the other modes. -/
 def authFreshInit (M : auth.AuthMode) : IProp GF :=
   match M with
-  | .on γa => iprop(ghostMapAuth γa.fresh 1 (∅ : GMap GoString Unit))
+  | .on γa => iprop(ghostMapAuth γa.tok 1 (∅ : GMap GoString GoString))
   | _ => iprop(True)
 
 end defs
@@ -129,8 +129,8 @@ theorem srvAuthApplyRes_of_At (s : Loc) (E : apply.AEnv GF) (st : auth.AuthState
   iapply authApplyRes_of_At $$ H
 
 open Iris.ProofMode in
-theorem srvTokRights_mono (E : apply.AEnv GF) (k k' : w64) (h : uint.Z k ≤ uint.Z k') :
-    srvTokRights (GF := GF) E k ⊢ srvTokRights E k' := by
+theorem srvTokRights_mono (r : ServerRaftNames) (E : apply.AEnv GF) (k k' : w64) (h : uint.Z k ≤ uint.Z k') :
+    srvTokRights (GF := GF) r E k ⊢ srvTokRights r E k' := by
   unfold srvTokRights
   split
   · iintro ⟨%n, H, %Hn⟩
@@ -139,8 +139,8 @@ theorem srvTokRights_mono (E : apply.AEnv GF) (k k' : w64) (h : uint.Z k ≤ uin
     ipureintro; omega
   · iintro H; iexact H
 
-theorem srvTokRights_congr (E E' : apply.AEnv GF) (k : w64) (h : E.authMode = E'.authMode) :
-    srvTokRights (GF := GF) E k ⊢ srvTokRights E' k := by
+theorem srvTokRights_congr (r : ServerRaftNames) (E E' : apply.AEnv GF) (k : w64) (h : E.authMode = E'.authMode) :
+    srvTokRights (GF := GF) r E k ⊢ srvTokRights r E' k := by
   unfold srvTokRights
   rw [h]
 
@@ -149,19 +149,19 @@ open Iris.ProofMode in
 entry that issues nothing) or, with auth on, after the right to the token `<pre>.<x>` is minted
 (an `Authenticate` entry: `x` is the consistent index it reads); the two alternatives of one
 resource (`∧`). -/
-theorem srvTokRights_next (E : apply.AEnv GF) (x k : w64) (h : uint.Z x < uint.Z k) :
-    srvTokRights (GF := GF) E x ⊢ srvTokRights E k ∧
-      ∀ (γa : auth.AuthNames) (pre : GoString), ⌜E.authMode = .on γa⌝ -∗
-        |==> (srvTokRights E k ∗ auth.tokFresh γa (auth.simpleTok pre x)) := by
+theorem srvTokRights_next (r : ServerRaftNames) (E : apply.AEnv GF) (x k : w64) (h : uint.Z x < uint.Z k) :
+    srvTokRights (GF := GF) r E x ⊢ srvTokRights r E k ∧
+      ∀ (γa : auth.AuthNames) (pre user : GoString), ⌜E.authMode = .on γa⌝ -∗
+        tokOrigin r (auth.simpleTok pre x) user ={⊤}=∗ (srvTokRights r E k ∗ auth.tokFresh γa (auth.simpleTok pre x) user) := by
   iintro H
   isplit
-  · iapply srvTokRights_mono E x k (Int.le_of_lt h) $$ H
-  iintro %γa %pre %hM
+  · iapply srvTokRights_mono r E x k (Int.le_of_lt h) $$ H
+  iintro %γa %pre %user %hM #Ho
   unfold srvTokRights
   rw [hM]
   simp only
   icases H with ⟨%n, Hf, %hn⟩
-  imod auth.freshBelow_mint γa.fresh n x pre hn $$ Hf with ⟨Hf, Ht⟩
+  imod tokIssuer_mint r γa.tok n x pre user hn $$ [$Hf $Ho] with ⟨Hf, Ht⟩
   imodintro
   isplitl [Hf]
   · iexists (uint.Z x + 1)
@@ -172,14 +172,14 @@ theorem srvTokRights_next (E : apply.AEnv GF) (x k : w64) (h : uint.Z x < uint.Z
 
 open Iris.ProofMode in
 /-- The rights at the boot, of the provider's empty authority. -/
-theorem srvTokRights_init (E : apply.AEnv GF) (k : w64) :
-    authFreshInit (GF := GF) E.authMode ⊢ srvTokRights E k := by
+theorem srvTokRights_init (r : ServerRaftNames) (E : apply.AEnv GF) (k : w64) :
+    authFreshInit (GF := GF) E.authMode ⊢ srvTokRights r E k := by
   unfold authFreshInit srvTokRights
   split
   · iintro H
     iexists 0
     isplitl [H]
-    · iapply auth.freshBelow_init $$ H
+    · iunfold tokIssuer; ileft; iapply auth.freshBelow_init $$ H
     · ipureintro; word
   · iintro -; itrivial
 

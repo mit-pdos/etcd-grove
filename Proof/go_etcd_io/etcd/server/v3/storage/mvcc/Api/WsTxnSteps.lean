@@ -55,15 +55,15 @@ theorem slotYc_slotY (γ : StoreNames) (L : Log) (c : Int) : slotYc (GF := GF) �
 
 /-- **The writer's slot out of a transaction's core, at the transaction's compaction revision**
 (the slot's half of `wcr` agrees with `s.mu`'s, the transaction's `muHeld`); any slot back. -/
-theorem storeTxnWriteCore_takeYc (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
+theorem storeTxnWriteCore_takeYcDue (D : Option (IProp GF)) (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
     (pend : List Change) (chs : GoSlice) (ps : List Loc) (sealed : Bool) (crev : Int)
     (Z : IProp GF) (ld : Bool) :
-    storeTxnWriteCore (GF := GF) tw s γ trace ilog pend chs ps sealed crev Z ld ⊢
+    storeTxnWriteCoreDue (GF := GF) D tw s γ trace ilog pend chs ps sealed crev Z ld ⊢
       slotYc γ ilog crev ∗ ∀ Y : IProp GF, Y -∗
-        storeTxnWriteCoreY tw s γ trace ilog pend chs ps sealed crev Z ld Y := by
-  rw [storeTxnWriteCore_Y]
+        storeTxnWriteCoreYDue D tw s γ trace ilog pend chs ps sealed crev Z ld Y := by
+  rw [storeTxnWriteCore_YDue]
   iintro H
-  iunfold storeTxnWriteCoreY at H
+  iunfold storeTxnWriteCoreYDue at H
   iNamed H
   iunfold slotY at HY
   icases HY with ⟨%cy, HYa, HYp, HYr, HYw⟩
@@ -72,27 +72,35 @@ theorem storeTxnWriteCore_takeYc (tw s : Loc) (γ : StoreNames) (trace : Loc) (i
   isplitl [HYa HYp HYr HYw]
   · iunfold slotYc; iframe HYa HYp HYr HYw
   iintro %Y' HY'
-  iunfold storeTxnWriteCoreY
+  iunfold storeTxnWriteCoreYDue
   iexists ti, bt, Locked, ntok, Pw, fw, Dep
   simp only [named]
   iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY' Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
   ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
 
+theorem storeTxnWriteCore_takeYc (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
+    (pend : List Change) (chs : GoSlice) (ps : List Loc) (sealed : Bool) (crev : Int)
+    (Z : IProp GF) (ld : Bool) :
+    storeTxnWriteCore (GF := GF) tw s γ trace ilog pend chs ps sealed crev Z ld ⊢
+      slotYc γ ilog crev ∗ ∀ Y : IProp GF, Y -∗
+        storeTxnWriteCoreY tw s γ trace ilog pend chs ps sealed crev Z ld Y :=
+  storeTxnWriteCore_takeYcDue none tw s γ trace ilog pend chs ps sealed crev Z ld
+
 /-- A write transaction leaves room for its revision (its token is counted by the budget). -/
-theorem storeTxnWriteCore_room (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
+theorem storeTxnWriteCore_roomDue (D : Option (IProp GF)) (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
     (pend : List Change) (chs : GoSlice) (ps : List Loc) (b : Bool) (crev : Int) (Z : IProp GF)
     (ld : Bool) :
-    storeTxnWriteCore (GF := GF) tw s γ trace ilog pend chs ps b crev Z ld ⊢
-      storeTxnWriteCore tw s γ trace ilog pend chs ps b crev Z ld ∗ ⌜ilog.length + 4 ≤ 2 ^ 63⌝ := by
-  rw [storeTxnWriteCore_Y]
+    storeTxnWriteCoreDue (GF := GF) D tw s γ trace ilog pend chs ps b crev Z ld ⊢
+      storeTxnWriteCoreDue D tw s γ trace ilog pend chs ps b crev Z ld ∗ ⌜ilog.length + 4 ≤ 2 ^ 63⌝ := by
+  rw [storeTxnWriteCore_YDue]
   iintro H
-  iunfold storeTxnWriteCoreY at H
+  iunfold storeTxnWriteCoreYDue at H
   iNamed H
   unfold revToken
   icombine Htoks Htok gives %Hle
   isplitl
-  · iunfold storeTxnWriteCoreY
+  · iunfold storeTxnWriteCoreYDue
     iexists ti, bt, Locked, ntok, Pw, fw, Dep
     simp only [named]
     unfold revToken
@@ -100,6 +108,13 @@ theorem storeTxnWriteCore_room (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilo
     iframe #
     ipureintro; exact ⟨Hbudget, Hps, Hne, Hsh, Htrnn, Hcrev⟩
   ipureintro; omega
+
+theorem storeTxnWriteCore_room (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log)
+    (pend : List Change) (chs : GoSlice) (ps : List Loc) (b : Bool) (crev : Int) (Z : IProp GF)
+    (ld : Bool) :
+    storeTxnWriteCore (GF := GF) tw s γ trace ilog pend chs ps b crev Z ld ⊢
+      storeTxnWriteCore tw s γ trace ilog pend chs ps b crev Z ld ∗ ⌜ilog.length + 4 ≤ 2 ^ 63⌝ :=
+  storeTxnWriteCore_roomDue none tw s γ trace ilog pend chs ps b crev Z ld
 
 end defs
 
@@ -135,6 +150,15 @@ theorem wsEndCbY_cons_iff (γ : WsNames) (ilog : Log) (pend : List Change) (h : 
 
 /-- **`isWatchTxnWrite` with its trace part `Tr`** (as `isTxnWriteT`; the API's transaction holds
 none, `Tr := True`). -/
+abbrev isWatchTxnWriteTDue (D : Option (IProp GF)) (tw s st : Loc) (γ : WsNames) (trace : Loc) (ilog : Log) (pend : List Change)
+    (puts deletes putSize : w64) (crev : Int) (ld : Bool) (Tr : IProp GF) : IProp GF :=
+  iprop(∃ mw : Loc,
+    "#Htw" ∷ tw ↦□ ({ TxnWrite' := interface.mkOk (go.GoType.PointerType metricsTxnWrite.ty) #mw,
+                      s' := s } : watchableStoreTxnWrite) ∗
+    "#Hws" ∷ isWatchableStore s st γ ∗
+    "Htx" ∷ isTxnWriteTDue D mw st γ.st trace ilog pend puts deletes putSize crev iprop(True) ld Tr ∗
+    "#Hcert" ∷ idxCert γ.st.idx ilog)
+
 def isWatchTxnWriteT (tw s st : Loc) (γ : WsNames) (trace : Loc) (ilog : Log) (pend : List Change)
     (puts deletes putSize : w64) (crev : Int) (ld : Bool) (Tr : IProp GF) : IProp GF :=
   iprop(∃ mw : Loc,

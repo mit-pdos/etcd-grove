@@ -2734,6 +2734,11 @@ theorem EtcdServer.wp_ApplyLeasePrimary [ExtSemantics clockExt] [ClockSemOk] [Ha
     EtcdServer.ApplyLeasePrimary.spec (GF := GF) (hG := hG) :=
   EtcdServer.ApplyLeasePrimary.wp_proof EtcdServer.wp_Backend backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply schema.wp_UnsafeReadLeasePrimaryClaim backend.batchTxBuffered.wp_UnsafeRange schema.wp_UnsafeUpdateLeasePrimaryClaim backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket EtcdServer.wp_MemberID EtcdServer.wp_leasePromote EtcdServer.wp_leaseDemote binary.bigEndian.wp_Uint64 backend.backend.wp_ForceCommit
 
+theorem EtcdServer.wp_ApplyLeasePrimaryAt [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (recorded : Bool) (row : LeaseSpenderRow GF) (hr : recorded = false → row = spRow) :
+    EtcdServer.ApplyLeasePrimary.specAt (GF := GF) (hG := hG) recorded row :=
+  EtcdServer.ApplyLeasePrimary.wp_proofAt recorded row hr EtcdServer.wp_Backend backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply schema.wp_UnsafeReadLeasePrimaryClaim backend.batchTxBuffered.wp_UnsafeRange schema.wp_UnsafeUpdateLeasePrimaryClaim backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket EtcdServer.wp_MemberID (EtcdServer.leasePromote.wp_proofAt recorded config.ServerConfig.wp_LeasePromoteExtensionOrDefault EtcdServer.wp_kickLeasePrimary) EtcdServer.wp_leaseDemote binary.bigEndian.wp_Uint64 backend.backend.wp_ForceCommit
+
 theorem EtcdServer.wp_ApplyWait :
     EtcdServer.ApplyWait.spec (GF := GF) (hG := hG) :=
   EtcdServer.ApplyWait.wp_proof
@@ -3092,7 +3097,7 @@ theorem EtcdServer.wp_MendPeer :
 
 theorem EtcdServer.wp_NewUberApplier [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.NewUberApplier.spec (GF := GF) (hG := hG) :=
-  EtcdServer.NewUberApplier.wp_proof EtcdServer.wp_KV apply.wp_NewUberApplier EtcdServer.wp_ApplyLeasePrimary EtcdServer.wp_LeaseClaimCurrent
+  EtcdServer.NewUberApplier.wp_proof EtcdServer.wp_KV apply.wp_NewUberApplier EtcdServer.wp_ApplyLeasePrimaryAt EtcdServer.wp_LeaseClaimCurrent
 
 theorem EtcdServer.wp_NextRequestID :
     EtcdServer.NextRequestID.spec (GF := GF) (hG := hG) :=
@@ -4008,7 +4013,7 @@ theorem EtcdServer.wp_claimLeasePrimary [ExtSemantics clockExt] [ClockSemOk] [Ha
 
 theorem EtcdServer.wp_leasePrimaryLoop [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     EtcdServer.leasePrimaryLoop.spec (GF := GF) (hG := hG) :=
-  EtcdServer.leasePrimaryLoop.wp_proof config.ServerConfig.wp_LeaseLocalAckWindow EtcdServer.wp_confirmLeaseClaim EtcdServer.wp_claimLeasePrimary EtcdServer.wp_isLeader
+  EtcdServer.leasePrimaryLoop.wp_proof config.ServerConfig.wp_LeaseLocalAckWindow EtcdServer.wp_confirmLeaseClaim EtcdServer.wp_claimLeasePrimary (EtcdServer.isLeader.wp_proofAt EtcdServer.wp_MemberID (EtcdServer.Lead.wp_proofAt EtcdServer.getLead.wp_proofAt))
 
 theorem EtcdServer.wp_Start [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.Start.spec (GF := GF) (hG := hG) :=

@@ -213,7 +213,10 @@ theorem wp_authRecoverM_chan (Ch : apply.KChan GF)
     -- (2026-11-03) the store's `Recover` with auth on only (the mode off's path rests on no glue)
     (hRecOn : E.authOn = true → authRecoverOn.spec (GF := GF) (hG := hG))
     (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
-    (hgate : γr.kv.au = true → Pr = fun _ => iprop(True) := by intro; rfl) :
+    (hgate : E.adminGate → Pr = fun _ => iprop(True) := by intro; rfl)
+    (S K : GoString → Prop)
+    (hsplit : backend.rbOwnIn (GF := GF) dn.γB S r ⊢
+      backend.rbOwnIn dn.γB auth.authBkts r ∗ backend.rbOwnIn dn.γB K r) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
         srvAtomicsM s E γr ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
         snapAuthResM E.authMode s ast E.RD γr A' ∗ srvRLogLb γr.raft A' ∗
@@ -221,17 +224,17 @@ theorem wp_authRecoverM_chan (Ch : apply.KChan GF)
         ablOn abl dn.be lg ∗ backend.isBackend dn.γB dn.P W Pk dn.be Pr ∗
         backend.plHookRO dn.γB f ∗
         backend.bOpen dn.γB (1 : Qp).half ∗ backend.bkRPool dn.γB dn.P dn.be ∗ threadTok ∗
-        backend.rbOwnIn dn.γB (fun _ => True) r ∗ authRdSlots dn ∗
+        backend.rbOwnIn dn.γB S r ∗ authRdSlots dn ∗
         backend.bOpen d.γB (srvOpenQ E.authMode) }}
       (App (Val (ast @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty @!!
         go!"Recover")) (Val #(authBkIface abl)))
     {{ RET #(); authBeOn ast dn.be ∗ backend.bOpen dn.γB (srvOpenQ E.authMode) ∗
         backend.bkRPool dn.γB dn.P dn.be ∗ threadTok ∗
-        backend.rbOwnIn dn.γB (snapKeepS E.authMode) r ∗ backend.bOpen d.γB (1 : Qp).half ∗
+        backend.rbOwnIn dn.γB K r ∗ backend.bOpen d.γB (1 : Qp).half ∗
         snapAuthRowM E.authMode s E Ch ua ast γr A' dn Pk f }} := by
   iintro %Φ ⟨#Hpkg, #Hat, #Hauf, HauR, #HA', Hbe, Hkv, #Habl, #HB, #Hhk, HnO, HnPl, HthT, HnRB, Hsl,
     HoO⟩ HΦ
-  icases (backend.rbOwnIn_split_compl (GF := GF) dn.γB auth.authBkts r).1 $$ HnRB
+  icases hsplit $$ HnRB
     with ⟨HnRA, HnRB⟩
   cases hM : E.authMode with
   | any => exact absurd hM hany
@@ -270,7 +273,7 @@ theorem wp_authRecoverM_chan (Ch : apply.KChan GF)
     simp only [srvKVInvsU]
     icases Hkvi with ⟨#Hkvi, -⟩
     iunfold srvKVInvs at Hkvi
-    icases Hkvi with ⟨#HkI, -, #HrI, #Htie, -, -, -, -, -, %hadmin⟩
+    icases Hkvi with ⟨#HkI, -, #HrI, #Htie, -⟩
     imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HA' with %Hpl
     -- the new backend's half: the apply thread's quarter and the realization's
     icases (backend.bOpen_add (GF := GF) dn.γB (1 : Qp).half.half (1 : Qp).half.half).1 $$ [HnO]
@@ -278,7 +281,7 @@ theorem wp_authRecoverM_chan (Ch : apply.KChan GF)
     · rw [Qp.half_add_half]; iexact HnO
     iapply wp_fupd
     iapply (hRecOn (by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]) ast abl lg d dn W Pk Pk0 f E.f r γa R E.RD E γr A A'
-      (kvAuth γr.kv A) E.adminGate Pr (fun hg => hgate (hadmin.mp hg)) hM) $$ %_ [Hbe Hrow HnRA Hsl HnOa]
+      (kvAuth γr.kv A) E.adminGate Pr hgate hM) $$ %_ [Hbe Hrow HnRA Hsl HnOa]
     · iframe Hbe Hrow HnRA Hsl; iframe #
       isplitr
       · ipureintro; exact HRD
@@ -303,8 +306,6 @@ theorem wp_authRecoverM_chan (Ch : apply.KChan GF)
     iapply HΦ
     simp only [srvOpenQ, snapAuthRowM]
     iframe Hbe HnO HnPl HthT HoO2 Hub Hrow
-    iapply (backend.rbOwnIn_set (GF := GF) dn.γB (snapKeepS (.on γa)) (fun n => ¬ auth.authBkts n) r
-      (fun _ => Iff.rfl)).2
     iexact HnRB
 
 /-- Specialize recovery to the ordinary server channel. -/
@@ -318,7 +319,7 @@ theorem wp_authRecoverM
     -- (2026-11-03) the store's `Recover` with auth on only (the mode off's path rests on no glue)
     (hRecOn : E.authOn = true → authRecoverOn.spec (GF := GF) (hG := hG))
     (Pr : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
-    (hgate : γr.kv.au = true → Pr = fun _ => iprop(True) := by intro; rfl) :
+    (hgate : E.adminGate → Pr = fun _ => iprop(True) := by intro; rfl) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
         srvAtomicsM s E γr ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
         snapAuthResM E.authMode s ast E.RD γr A' ∗ srvRLogLb γr.raft A' ∗
@@ -334,8 +335,12 @@ theorem wp_authRecoverM
         backend.bkRPool dn.γB dn.P dn.be ∗ threadTok ∗
         backend.rbOwnIn dn.γB (snapKeepS E.authMode) r ∗ backend.bOpen d.γB (1 : Qp).half ∗
         snapAuthRowM E.authMode s E (srvApi.srvChan γA lw) ua ast γr A' dn Pk f }} := by
-  exact wp_authRecoverM_chan (srvApi.srvChan γA lw) s ast abl lg E γr ua A A' d dn W Pk f r
-    hkb hany hon hr hAA' hhas hlg hf hRecOn Pr hgate
+  refine wp_authRecoverM_chan (srvApi.srvChan γA lw) s ast abl lg E γr ua A A' d dn W Pk f r
+    hkb hany hon hr hAA' hhas hlg hf hRecOn Pr hgate (fun _ => True) (snapKeepS E.authMode) ?_
+  cases hM : E.authMode with
+  | any => exact absurd hM hany
+  | offN γo => simp [hM, auth.AuthMode.isOn] at hon
+  | on γa => exact (backend.rbOwnIn_split_compl dn.γB auth.authBkts r).1
 
 end lemmas
 

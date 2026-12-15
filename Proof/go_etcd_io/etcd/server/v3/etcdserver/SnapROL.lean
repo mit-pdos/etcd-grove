@@ -54,7 +54,7 @@ def srvSnapROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : R
       -- (prove-ps2-members, 2026-11-22) and the membership's buckets, which the cluster's `SetBackend`
       -- takes (`bootOk`'s, the user's approval of 2026-11-22)
       (d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI ∧ d.P.has mvcc.clusterBI) ∧
-      E.RO = srvRestOwnH E.authMode d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))) ∧
+      srvRestShape E d.γB cl (srvObjsOn al ast lp cl d.be (membership.memUrls (memBoot γr.raft.raft.boot))) ∧
       -- (#30, 2026-11-22) `OpenSnapshotBackend`'s receipt bound (`backend.New`'s, `2 ^ 60`); it
       -- implies the `wbInit - 6` the walk's write-token stock needs
       receiptBound GF ≤ 2 ^ 60 ∧
@@ -132,6 +132,7 @@ def srvSnapROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : R
     (∃ lgc : Loc, membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc) ∗
     -- (wal-link L3, 2026-11-19: until then `storage.storageSnap stp ss` in the pure part) the storage over
     -- the snapshotter `ss`, as the WAL contract's
+    (□ (⌜E.lm ≠ .none⌝ -∗ srvRevokeReg E d)) ∗
     (∃ h : WalH GF, isWalStorage (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.storage.ty) #stp) h ss))
 

@@ -108,11 +108,11 @@ theorem bootFromParts (γr : ReadNames) (k0 : Nat) (A : List EntryModel) (E : ap
     rcases hn with (rfl | rfl | rfl) <;> unfold membership.clusterBkts membership.memberBkts <;> decide
 
 /-- I-L. Observe the unchanged bucket slices against the actual map before unlocking. -/
-theorem observeRest (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel)
+theorem observeRest (secured : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel)
     (γa : auth.AuthNames) (hm : E.authMode = .on γa) (d : mvcc.KBReal) (hb : E.BkTie = srvBkTie d)
     (r v : GMap GoString backend.BktData) :
-    srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) r ∗ backend.rbOwn d.γB v ⊢
-    |={⊤}=> srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) r ∗ backend.rbOwn d.γB v ∗
+    srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB r ∗ backend.rbOwn d.γB v ⊢
+    |={⊤}=> srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB r ∗ backend.rbOwn d.γB v ∗
       ⌜(∀ n, restSet E.authMode n → v.lookup n = r.lookup n) ∧ authBucketsAt (kvAuth γr.kv A) v⌝ := by
   iintro ⟨Ha, Hr, Hv⟩
   ihave HL := srvAuthApplyResB_lend s E (kvAuth γr.kv A) γa hm (srvAuthAtLog_rev_pos γr.kv A) $$ Ha
@@ -120,18 +120,17 @@ theorem observeRest (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (A : List En
   imod HL $$ %d %hb with ⟨%RL, HRL, #Hlook, Hback⟩
   icases Hlook $$ %v HRL Hv with ⟨%h, HRL, Hv⟩
   imod Hback $$ HRL with Ha
-  iunfold backend.rbOwn at Hv
-  icases backend.rbPart_agree d.γB (fun _ => True) (restSet E.authMode) v r $$ [$Hv $Hr] with ⟨Hv, Hr, %hr⟩
+  icases srvRestPart_agree secured E.authMode d.γB r v $$ [$Hr $Hv] with ⟨Hr, Hv, %hr⟩
   imodintro
   iframe Ha Hr
   isplitl [Hv]
-  · iunfold backend.rbOwn; iexact Hv
+  · iexact Hv
   ipureintro
   obtain ⟨r', h1, h2⟩ := h
-  exact ⟨fun n hn => hr n trivial hn, authBucketsAt_congr _ _ r' h2 h1⟩
+  exact ⟨fun n hn => (hr n hn).symm, authBucketsAt_congr _ _ r' h2 h1⟩
 
 /-- I-L. Close the physical member write, then close both links at the same index. -/
-theorem writerEntry_close (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
+theorem writerEntry_close (secured : Bool) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
     (γw : GName) (E : apply.AEnv GF) (k0 : Nat) (γil : GName)
     (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
@@ -151,15 +150,15 @@ theorem writerEntry_close (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : Re
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThread γ { st with k := m.index, pending := true } ∗
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       iprop(applyThread γ ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       (srvPr γr k0 γ.ph.ls) membership.clusterBkts bk bk' := by
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
   iunfold backend.rbCloseS
   iintro %v0 %v1 %h0 %h1 %hoff ⟨Hhd, Hst, Happ, Hrtm, Hbe, Hl, Hu, Ha, Hr⟩ Hpr Hv
-  imod observeRest s E γr A γa hm d hb bk v1 $$ [$Ha $Hr $Hv] with ⟨Ha, Hr, Hv, %hobs⟩
+  imod observeRest secured s E γr A γa hm d hb bk v1 $$ [$Ha $Hr $Hv] with ⟨Ha, Hr, Hv, %hobs⟩
   have hboot := bootFromParts γr k0 A E γa hm f v0 v1 (hbk ▸ h0) hoff (hbk ▸ hobs.1) hobs.2
   have hw := restImg_member_step γr k0 A m cm ht hd v0 v1
     (fun n hn => (h1 n hn).trans (hbk' n hn)) hoff (fun ha hp _ _ => hboot ha hp)
@@ -198,8 +197,8 @@ theorem writerEntryOps (γil : GName) :
     iintro #Hinv #Hp - #Hlb Hst
     iapply skip_done_writer γ s i γr γw E k0 γil A m hp hi hlt hlen hid (batchMeta_nonNormal γr.kv A m ht) (ilModel_rejected γr k0 A m cm ht hd hc)
       $$ Hinv Hp Hlb Hst
-  close γ TM γr γw E k0 A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' _ _ :=
-    writerEntry_close γ TM γr γw E k0 γil A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk'
+  close γ TM γr γw E k0 secured A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' _ _ :=
+    writerEntry_close secured γ TM γr γw E k0 γil A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk'
 
 /-- I-L. The installed writer's entry operations pinned at `γr.raft.raft.boot.length`, transporting the loop's
 arbitrary `k0` via `restModelAt_bk_inv` on the committed prefixes `A` and `A ++ [m]`. -/
@@ -218,7 +217,7 @@ theorem writerEntryOpsBoot (γil : GName) :
     rw [hbk] at hc
     iapply skip_done_writer γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid (batchMeta_nonNormal γr.kv A m ht)
       (ilModel_rejected γr γr.raft.raft.boot.length A m cm ht hd hc) $$ Hinv Hp Hlb Hst
-  close γ TM γr γw E k0 A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hc0 _ := by
+  close γ TM γr γw E k0 secured A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hc0 _ := by
     iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
     ihave #HlbA := srvRLogLb_mono γr.raft A (A ++ [m]) (List.prefix_append A [m]) $$ Hlb
     ihave %hbk1 := restModelAt_bk_inv γr k0 A hc0 $$ [$Hlog $HlbA]
@@ -235,7 +234,7 @@ theorem writerEntryOpsBoot (γil : GName) :
     have hbk'B : ∀ n, membership.clusterBkts n → bk'.lookup n =
         (restModelAt γr.kv.c0 γr.raft.raft.boot γr.raft.raft.boot.length (γr.raft.pre ++ (A ++ [m]))).bk.lookup n :=
       fun n hn => (hbk' n hn).trans (by rw [hAm])
-    iapply writerEntry_close γ TM γr γw E γr.raft.raft.boot.length γil A m st ci b rt hlen hpre hid cm ht hd
+    iapply writerEntry_close secured γ TM γr γw E γr.raft.raft.boot.length γil A m st ci b rt hlen hpre hid cm ht hd
       s γa hm d hb f bk bk' hbkB hbk'B $$ [$Hinv $Hp $Hlog $Hlb]
 
 end Perennial.EtcdGrove.etcd_dist.Skel

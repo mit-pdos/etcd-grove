@@ -26,9 +26,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions]
 
-theorem backend.batchTxBuffered.UnsafeDelete.wp_proof
+theorem backend.batchTxBuffered.UnsafeDelete.wp_proofCell (secured : Bool)
     (hBT : backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG)) :
-    backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG) := by
+    backend.batchTxBuffered.UnsafeDelete.specCell (GF := GF) (hG := hG) secured := by
   intro γ P W Pk Pr b t st bk bi key kb dk own Hhas Hp Hhk Hfk Hsb c k Hkc
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, Hkey, Hrbp, Hdlp⟩
   icases isBackend_bt γ P W Pk b t Pr $$ [Hb Ht] with
@@ -42,7 +42,7 @@ theorem backend.batchTxBuffered.UnsafeDelete.wp_proof
   wp_auto
   icases batchGhostAt_bufRc γ P st false c $$ Hg with ⟨Hg, #Hbr⟩
   ihave #Hbr' := bufRc_congr (st := st) (st' := (st.del bi kb k)) rfl rfl $$ Hbr
-  imod batchGhost_step_dl γ P (st := st) (st' := (st.del bi kb k)) rfl rfl rfl
+  imod batchGhost_step_dl (secured := secured) γ P (st := st) (st' := (st.del bi kb k)) rfl rfl rfl
     (pend_succ_nat Hwf Hp) (fun i => by simp [BSess.del, BSess.create, BSess.delBucket])
     bi.name (hkData_del st bi kb Hhk)
     (rbData_del_other st bi kb) (fkOkG_del Hfk) (fkVals_del Hfk) (fun _ => ⟨bi.id, Hhas⟩)
@@ -74,6 +74,11 @@ theorem backend.batchTxBuffered.UnsafeDelete.wp_proof
     iframe #
   · ipureintro
     exact sessWf_del Hwf Hp Hhk
+
+theorem backend.batchTxBuffered.UnsafeDelete.wp_proof
+    (hBT : backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG)) :
+    backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG) :=
+  backend.batchTxBuffered.UnsafeDelete.wp_proofCell false hBT
 
 end proof
 

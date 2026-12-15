@@ -3,6 +3,8 @@ Proof of the spec of the same name. Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.EndDue
+
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStoreTxnWrite__End
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.metricsTxnWrite__Changes
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.metricsTxnWrite__End
@@ -95,15 +97,15 @@ theorem mvcc.syncedBelow_of (γ : mvcc.WsNames) (σ : mvcc.WsState) (hok : mvcc.
 log's authority: the lock's quarter at the notified log, the transaction's index writer's half at
 its log; 2026-11-06, until then the sole writer's half of the notified log), and the synced
 watchers are delivered at most up to it (before the seal). -/
-theorem mvcc.body_pin (s stw st : Loc) (γ : mvcc.WsNames) (σ : mvcc.WsState) (ilog : mvcc.Log)
+theorem mvcc.body_pinDue (D : Option (IProp GF)) (s stw st : Loc) (γ : mvcc.WsNames) (σ : mvcc.WsState) (ilog : mvcc.Log)
     (pend : List mvcc.Change) (chs : GoSlice) (ps : List Loc) (crev : Int) (ld : Bool) :
     mvcc.watchStoreBody (GF := GF) s γ 1 σ ∗
-      mvcc.storeTxnWriteCore stw st γ.st trace ilog pend chs ps false crev (ld := ld) ⊢
+      mvcc.storeTxnWriteCoreDue D stw st γ.st trace ilog pend chs ps false crev (ld := ld) ⊢
       ⌜σ.Lmu = ilog ∧ σ.syncedBelow ilog.length⌝ := by
   iintro ⟨Hb, Hc⟩
   iunfold mvcc.watchStoreBody at Hb
   iNamed Hb
-  iunfold mvcc.storeTxnWriteCore at Hc
+  iunfold mvcc.storeTxnWriteCoreDue at Hc
   iNamed Hc
   simp only [mvcc.idxWriterB_false]
   iunfold mvcc.idxWriter at Hw
@@ -112,6 +114,13 @@ theorem mvcc.body_pin (s stw st : Loc) (γ : mvcc.WsNames) (σ : mvcc.WsState) (
   ihave %Hbel := mvcc.syncedBelow_of γ σ Hok ilog pend $$ [$Hmem $Hauth]
   ipureintro
   exact ⟨Hl.symm, Hbel⟩
+
+theorem mvcc.body_pin (s stw st : Loc) (γ : mvcc.WsNames) (σ : mvcc.WsState) (ilog : mvcc.Log)
+    (pend : List mvcc.Change) (chs : GoSlice) (ps : List Loc) (crev : Int) (ld : Bool) :
+    mvcc.watchStoreBody (GF := GF) s γ 1 σ ∗
+      mvcc.storeTxnWriteCore stw st γ.st trace ilog pend chs ps false crev (ld := ld) ⊢
+      ⌜σ.Lmu = ilog ∧ σ.syncedBelow ilog.length⌝ :=
+  mvcc.body_pinDue none s stw st γ σ ilog pend chs ps crev ld
 
 /-- **The notified log catches up with the commit** (unit W-K: around it): the lock's outer
 quarter of the committed log's authority at the notified log, lent to the commit
@@ -147,27 +156,27 @@ theorem mvcc.body_commit (s : Loc) (γ : mvcc.WsNames) (σ : mvcc.WsState) :
   ipureintro
   exact { Hok with synced_d := fun w γw ed h1 h2 h3 => hab w γw ed h1 h2 h3 }
 
-theorem mvcc.watchableStoreTxnWrite.End.wp_proof
-    (hCh : mvcc.metricsTxnWrite.Changes.spec (GF := GF) (hG := hG))
-    (hEnd : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG))
-    (hRev : mvcc.storeTxnWrite.Rev.spec (GF := GF) (hG := hG))
+theorem mvcc.watchableStoreTxnWrite.End.wp_proofDue (D : Option (IProp GF))
+    (hCh : mvcc.metricsTxnWrite.Changes.specDue (GF := GF) (hG := hG) D)
+    (hEnd : mvcc.metricsTxnWrite.End.specDue (GF := GF) (hG := hG) D)
+    (hRev : mvcc.storeTxnWrite.Rev.specDue (GF := GF) (hG := hG) D)
     (hNotify : mvcc.watchableStore.notify.spec (GF := GF) (hG := hG)) :
-    mvcc.watchableStoreTxnWrite.End.spec (GF := GF) (hG := hG) := by
+    mvcc.watchableStoreTxnWrite.End.specDue (GF := GF) (hG := hG) D := by
   intro trace tw s st γ ilog pend puts deletes putSize P crev ld G R Tr Zu
   wp_start as ⟨Hw, #Hhook, HPh, #HokN, HG, #HFG, Hcb⟩
-  iunfold mvcc.isWatchTxnWriteT at Hw
+  iunfold mvcc.isWatchTxnWriteTDue at Hw
   iNamed Hw
   iStructNamed Htw
   (try wp_auto)
   rw [method_unfold (t := go.GoType.PointerType watchableStoreTxnWrite.ty) (m := go!"Changes")]; wp_call
   (try wp_auto)
   wp_apply (hCh trace mw st γ.st ilog pend puts deletes putSize crev iprop(True) ld Tr) $$ [$Htx] as %chs %ps ⟨Hchs, Hkvs, %Hps, Hcore⟩
-  iunfold mvcc.isTxnWriteCoreY at Hcore
+  iunfold mvcc.isTxnWriteCoreYDue at Hcore
   icases Hcore with ⟨%stw, %ranges, Hmw, Hcore, Htrc⟩
-  ihave Hcore : mvcc.storeTxnWriteCore stw st γ.st trace ilog pend chs ps false crev iprop(True) ld $$ [Hcore]
-  · rw [mvcc.storeTxnWriteCore_Y]; iexact Hcore
+  ihave Hcore : mvcc.storeTxnWriteCoreDue D stw st γ.st trace ilog pend chs ps false crev iprop(True) ld $$ [Hcore]
+  · rw [mvcc.storeTxnWriteCore_YDue]; iexact Hcore
   ihave %Hlen := ownSlice_len _ _ _ $$ Hchs
-  icases mvcc.storeTxnWriteCore_room _ _ _ _ _ _ _ _ _ _ _ _ $$ Hcore with ⟨Hcore, %Hroom⟩
+  icases mvcc.storeTxnWriteCore_roomDue D _ _ _ _ _ _ _ _ _ _ _ _ $$ Hcore with ⟨Hcore, %Hroom⟩
   (try wp_auto)
   have hpend : pend = [] ↔ chs.len = W64 0 := by
     constructor
@@ -183,18 +192,18 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
     have hnil : pend = [] := hpend.2 Hif
     subst hnil
     (try wp_auto)
-    icases mvcc.storeTxnWriteCore_takeYc _ _ _ _ _ _ _ _ _ _ _ _ $$ Hcore with ⟨HYc, Hcore⟩
-    ihave Hte : mvcc.isTxnEndY mw st γ.st trace (.write ilog [] puts deletes putSize) crev iprop(True)
+    icases mvcc.storeTxnWriteCore_takeYcDue D _ _ _ _ _ _ _ _ _ _ _ _ $$ Hcore with ⟨HYc, Hcore⟩
+    ihave Hte : mvcc.isTxnEndYDue D mw st γ.st trace (.write ilog [] puts deletes putSize) crev iprop(True)
         (mvcc.slotYc γ.st ilog crev) Tr $$ [Hmw Hcore HYc Htrc]
-    · simp only [mvcc.isTxnEndY]; iexists chs, ps, false, ld
-      iunfold mvcc.isTxnWriteCoreY; iexists stw, ranges; iframe Hmw Htrc
+    · simp only [mvcc.isTxnEndYDue]; iexists chs, ps, false, ld
+      iunfold mvcc.isTxnWriteCoreYDue; iexists stw, ranges; iframe Hmw Htrc
       iapply Hcore; iexact HYc
     ihave Hcb := (mvcc.wsEndCbY_nil_iff γ ilog crev R).1 $$ Hcb
     wp_apply (hEnd trace mw st γ.st (.write ilog [] puts deletes putSize) crev iprop(True)
         (mvcc.slotYc γ.st ilog crev) G R Tr Zu) $$ [$Hte HPh HG Hcb]
       as ⟨Hrd, -, Hpost, Htrc, HX⟩
     · isplitl [HPh]
-      · simp only [mvcc.txnEndPreH]; iexists P; iframe Hhook HPh; rw [mvcc.logQPre_nil]
+      · simp only [mvcc.txnEndPreHDue]; iexists P; iframe Hhook HPh; rw [mvcc.logQPre_nil]
         isplitl
         · iunfold mvcc.certOkNext; ileft; ipureintro; rfl
         itrivial
@@ -214,7 +223,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
   rw [method_unfold (t := go.GoType.PointerType metricsTxnWrite.ty) (m := go!"Rev")]; wp_call
   (try wp_auto)
   wp_apply (hRev trace stw st γ.st ilog pend chs ps false crev iprop(True) ld) $$ [$Hcore] as Hcore
-  icases mvcc.storeTxnWriteCore_wf _ _ _ _ _ _ _ _ (ld := ld) $$ Hcore with ⟨Hcore, %Hwfc⟩
+  icases mvcc.storeTxnWriteCore_wfDue D _ _ _ _ _ _ _ _ (ld := ld) $$ Hcore with ⟨Hcore, %Hwfc⟩
   (try wp_auto)
   wp_apply wp_slice_make2 (V := Loc) chs.len $$ [] as %esl ⟨Hesl, Hecap⟩
   · ipureintro; exact Hlen.2
@@ -444,11 +453,11 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
   iunfold mvcc.watchStoreInv at HP
   icases HP with ⟨%σ, HP, Hrel, Hwsf, %HsetR⟩
   obtain ⟨Hset, Hsrb, Hurst⟩ := HsetR
-  icases persistent_entails_right (mvcc.body_pin s stw st γ σ ilog pend chs ps crev ld) $$
+  icases persistent_entails_right (mvcc.body_pinDue D s stw st γ σ ilog pend chs ps crev ld) $$
     [$HP $Hcore] with ⟨%Hpin, HP, Hcore⟩
   obtain ⟨hLmu, hbel⟩ := Hpin
   -- the seal: the revision's history lower bound, before the watchers get its events
-  imod mvcc.storeTxnWriteCore_seal stw st γ.st ilog pend chs ps hne crev iprop(True) ld $$ Hcore
+  imod mvcc.storeTxnWriteCore_sealDue D stw st γ.st ilog pend chs ps hne crev iprop(True) ld $$ Hcore
     with ⟨Hcore, #Hsl⟩
   -- the caller's certificate of the log after (unit W-M3): the events carry it
   ihave #Hok : mvcc.certOk γ.st (ilog ++ [pend]) $$ []
@@ -462,7 +471,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
   -- the caller's notify step, with the writer's slot and the lock's: the revision notified before
   -- its events go out (a lower bound of the API's notified log at the revision)
   ihave Hcb := (mvcc.wsEndCbY_cons_iff γ ilog pend hne crev R).1 $$ Hcb
-  icases mvcc.storeTxnWriteCore_takeYc _ _ _ _ _ _ _ _ _ _ _ _ $$ Hcore with ⟨HY, Hcore⟩
+  icases mvcc.storeTxnWriteCore_takeYcDue D _ _ _ _ _ _ _ _ _ _ _ _ $$ Hcore with ⟨HY, Hcore⟩
   ihave Hslot : mvcc.wsSlot γ 1 ilog $$ [Hslot]
   · rw [← hLmu]; iexact Hslot
   imod Hcb $$ Hsl [HY Hslot] with ⟨#HnlN, %Y, HYn, Hcb⟩
@@ -480,10 +489,10 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
   obtain ⟨hLmu', hab, hbel', hvic', hMeq, hWuEq, hSTEq⟩ := Hσ'
   have hLL : σ.Lmu.length = σ'.Lmu.length := by rw [hLmu, hLmu']
   (try wp_auto)
-  ihave Hte : mvcc.isTxnEndY mw st γ.st trace (.write ilog pend puts deletes putSize) crev iprop(True)
+  ihave Hte : mvcc.isTxnEndYDue D mw st γ.st trace (.write ilog pend puts deletes putSize) crev iprop(True)
       Y Tr $$ [Hmw Hcore Htrc]
-  · simp only [mvcc.isTxnEndY]; iexists chs, ps, true, ld
-    iunfold mvcc.isTxnWriteCoreY; iexists stw, ranges; iframe Hmw Hcore Htrc
+  · simp only [mvcc.isTxnEndYDue]; iexists chs, ps, true, ld
+    iunfold mvcc.isTxnWriteCoreYDue; iexists stw, ranges; iframe Hmw Hcore Htrc
   -- the lock's outer quarter of the committed log's authority, lent to the commit (unit W-K)
   icases mvcc.body_commit s γ σ' $$ HP with ⟨Hq, Hcommit⟩
   wp_apply (hEnd trace mw st γ.st (.write ilog pend puts deletes putSize) crev iprop(True) Y G
@@ -491,7 +500,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
       $$ [$Hte HPh Hq HG Hcb]
     as ⟨Hrd, -, Hpost, Htrc, HX⟩
   · isplitl [HPh Hq]
-    · simp only [mvcc.txnEndPreH]; iexists P; iframe Hhook HokN
+    · simp only [mvcc.txnEndPreHDue]; iexists P; iframe Hhook HokN
       isplitl [HPh]
       · -- ((S)) the caller's update on the step's `R`, the lock's slot kept
         iintro ⟨Hs, HR⟩
@@ -542,6 +551,14 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
   (try wp_auto)
   iapply HΦ
   iframe Hrd Hc Htrc HG HZu
+
+theorem mvcc.watchableStoreTxnWrite.End.wp_proof
+    (hCh : mvcc.metricsTxnWrite.Changes.spec (GF := GF) (hG := hG))
+    (hEnd : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG))
+    (hRev : mvcc.storeTxnWrite.Rev.spec (GF := GF) (hG := hG))
+    (hNotify : mvcc.watchableStore.notify.spec (GF := GF) (hG := hG)) :
+    mvcc.watchableStoreTxnWrite.End.spec (GF := GF) (hG := hG) :=
+  mvcc.watchableStoreTxnWrite.End.wp_proofDue none hCh hEnd hRev hNotify
 
 end proof
 

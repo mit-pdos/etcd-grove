@@ -941,7 +941,7 @@ def readyCut (γ : NodeNames) (rd : Ready) (d ce es : List EntryM) (ms : List QM
     pendBatch γ.raft γ.id γ.gen S' W ∗ ⌜S' = readyDurable x.1 p' L es⌝ ∗
     -- (2026-11-01, stage II(g), approved fix B) the budget covers the entered term (`raftState`'s)
     termLB γ.bud S'.term ∗
-    softStateIs rd.SoftState' ss ∗
+    softStateIs rd.SoftState' ss ∗ readySelf γ.raft γ.id rd.SoftState' ∗
     ([∗list] q ∈ ms, □ (durFrags γ.raft γ.id W -∗ releasedRaftMsg γ.raft γ.id q.st)) ∗
     □ (⌜roleAfter x.2 ss = StateLeader⌝ -∗ [∗list] q ∈ ms, releasedRaftMsg γ.raft γ.id q.st) ∗
     -- (restart S7.3, 2026-11-14) the messages' `MsgSnap` facts, outright (`snapToOk`)

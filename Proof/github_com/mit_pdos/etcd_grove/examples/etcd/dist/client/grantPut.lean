@@ -89,7 +89,7 @@ theorem grantPut.wp_proof
   (try wp_auto)
   wp_apply Hgcancel
   (try wp_auto)
-  icases Hg with (⟨%Hgerr, %mg, #Hgid, -, %Hid, ⟨%gi, %gl, Hlv, -⟩, HQgid, -⟩ | %Hgfail)
+  icases Hg with (⟨%Hgerr, %mg, #Hgid, -, %Hid, HQgid, -⟩ | %Hgfail)
   rotate_left
   · cases gerr with
     | nil => exact absurd rfl Hgfail.1
@@ -144,9 +144,7 @@ theorem grantPut.wp_proof
     isplitl []
     · ipureintro; exact ⟨rfl, Hid⟩
     iframe HR' Hck
-    isplitl [HQp]
-    · iexists σ; iexact HQp
-    iexists gi, gl; iexact Hlv
+    iexists σ; iexact HQp
   · cases perr with
     | nil => exact absurd rfl Hperr.1
     | ok ei =>

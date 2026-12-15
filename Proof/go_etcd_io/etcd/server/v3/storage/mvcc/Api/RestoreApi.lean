@@ -136,7 +136,7 @@ private theorem restore_of_storage
   iunfold mvccStorageFor at Hfor
   icases Hfor with ⟨%bk, %D, %Hf, #Hrc, #Hb, #Hrp, #Hsz, Hv, Hdl, Hfk, Hsr, Hrs, Hrg, -, -, #Hsup,
     Hopen⟩
-  icases Hb with ⟨%PrB, #Hb, #HU⟩
+  icases Hb with ⟨%PrB, #Hb, #HU, #Hstamp⟩
   obtain ⟨hB, hP, hcm, himg, hlp⟩ := Hf
   subst hB
   obtain ⟨r, hkim, hrc, hru, -⟩ := snap.imageOk_keyImageM himg
@@ -177,7 +177,7 @@ private theorem restore_of_storage
     iintro Hfix
     ihave HbkTR := storeBackendTR_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk' γ.bucket
-      (γ.withPhys p).idx r hsign PrB $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfix $Hfv $HU]
+      (γ.withPhys p).idx r hsign PrB $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfix $Hfv $HU $Hstamp]
     iapply HbkTR $$ %s %(γ.withPhys p)
     ipureintro; exact ⟨hp.1, hp.2, rfl⟩
   isplitr

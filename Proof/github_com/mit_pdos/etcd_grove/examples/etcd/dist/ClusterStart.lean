@@ -91,12 +91,11 @@ def ClusterNames.frNone : w64 → GName := fun _ => 0
 /-- The constant auth names of the starts that allocate none (`DistView.ofKV`'s). -/
 def ClusterNames.auNone : w64 → EtcdGrove.auth.AuthNames := fun _ => ⟨0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0⟩
 
-/-- **The cluster's view** (`DistView`, O1 option B): its KV names, its members' lessor names `c.ls` and auth
-names `c.au`, and the auth mode `on` (off by default: the start of an auth-off cluster, every member's
-`memberUp`; #50 F7 S2: `on = true` for an auth-on cluster). At `lsNone`/`auNone` and auth off it is
-`DistView.ofKV c.γk`. -/
+/-- The cluster view records the KV names, each member's lessor and auth names,
+and the configured auth mode. Both modes carry the committed log name `some c.γ.cl`.
+The KV-only view `DistView.ofKV` leaves that field empty. -/
 def ClusterNames.view [GooseExts] (c : ClusterNames) (on : Bool := false) : DistView :=
-  ⟨c.γk, c.ls, on, c.au, fun _ _ => 0, fun _ _ => 0⟩
+  ⟨c.γk, c.ls, on, c.au, fun _ _ => 0, fun _ _ => 0, some c.γ.cl⟩
 
 /-- **The start's names are distinct per member** (over all of `w64`): what the lease contracts and the proposed
 `Serve_dist`'s guarded premise need of `Γ.ls` and `Γ.au`. -/

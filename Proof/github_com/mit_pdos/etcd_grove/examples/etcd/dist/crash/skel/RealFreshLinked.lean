@@ -143,7 +143,7 @@ theorem freshKeep_walCrash
       iprop(memberRowsD c d bl i ∗ rnDurInvK γn (memberIdD d i) νk h ∗ isCluster γn.cl srvClusterN ∗
         (∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝) ∗
         (□ ∀ j, walLbF (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j -∗ rnCommitLb νk.γc j) ∗
-        (□ (floorNz γf -∗ walHandedNz νk.ν)) ∗
+        (□ (floorNz γf -∗ walHandedNz νk.ν ∨ rnCommitLb νk.γc 1)) ∗
         raftLendInv γn (memberIdD d i) γB γK (WalU.walUnlentU (GF := etcdDistGF))
           (WalU.walLentR (memberWalLoc (memberNameD d i)))
           (fun γw γf νk => WalU.freshRecU (GF := etcdDistGF) γw (memberDataNU c d bl i).γsd γf νk)
@@ -218,8 +218,10 @@ theorem freshKeep_walCrash
   · imodintro
     iintro Hn
     rw [← hcl]
-    iapply Hhn
-    iapply Hnz $$ Hn
+    icases Hnz $$ Hn with (Hhanded | Hcommit)
+    · iapply Hhn $$ Hhanded
+    ihave %hb := Hbounds $$ %1 Hcommit
+    ipureintro; exact hb.2 (by decide)
   isplitl [Hrest' Hfa]
   · ihave Hrest' := WalKeepR.walRestWM_of_R L' (memberWalLoc (memberNameD d i)) γn.cl (qfM c d bl i L)
       (c.tornF (memberIdD d i)) w2 $$ [Hrest' Hfa]
@@ -307,7 +309,7 @@ theorem walHandover
   iexists iprop(memberRowsD c d bl i ∗ rnDurInvK γn (memberIdD d i) νk wh ∗ isCluster γn.cl srvClusterN ∗
         (∃ γw md, walHandedK νk γw md ∗ ⌜νk.rk = 0⌝) ∗
         (□ ∀ j, walLbF (hG := ⟨G, atCtx L⟩) (P := skelP) walOf γf j -∗ rnCommitLb νk.γc j) ∗
-        (□ (floorNz γf -∗ walHandedNz νk.ν)) ∗
+        (□ (floorNz γf -∗ walHandedNz νk.ν ∨ rnCommitLb νk.γc 1)) ∗
         raftLendInv γn (memberIdD d i) γB γK (WalU.walUnlentU (GF := etcdDistGF))
           (WalU.walLentR (memberWalLoc (memberNameD d i)))
           (fun γw γf νk => WalU.freshRecU (GF := etcdDistGF) γw (memberDataNU c d bl i).γsd γf νk)

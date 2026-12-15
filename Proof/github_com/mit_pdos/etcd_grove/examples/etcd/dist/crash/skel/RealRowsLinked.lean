@@ -359,11 +359,11 @@ theorem specs (h : StoreLaws (member c d bl i a)) : (member c d bl i a).Specs wh
 variable [π : NetProtoGS]
 /-- I-F, I-W. A fresh start and its early crashes leave no saved cut, so
 the saved WAL condition holds immediately at every resulting directory. -/
-theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound etcdDistGF ≤ etcdSteps)
+theorem freshCfg (Hd : d.WellFormed) (hb : receiptBound etcdDistGF ≤ etcdSteps)
     (h : StoreLaws (member c d bl i a))
     -- (WAL lead 63) the U/R crash cores' retired floor at the crashed WAL's evidence (`crashCoreUF.law`, `crashCoreRF.law`)
-    (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
-    FreshSpecs (member c d bl i a) c d bl i where
+    (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) (lm : lease.Mode := .none) :
+    FreshSpecs (member c d bl i a) c d bl i lm where
   rowsP := facade_rowsP (parts c d bl i a) c d bl i
   relFresh := fun _ => Iff.rfl
   nrBlank := by
@@ -382,14 +382,14 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
   first := by
     intro L m σ hL hm hs
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    have hf := facade_firstT (parts c d bl i a) c d bl i Hd ha (RD0U (memberDataNU c d bl i))
+    have hf := facade_firstT (parts c d bl i a) c d bl i Hd (RD0U (memberDataNU c d bl i))
       (facade_files_split d i Hd hb (memberDataNU c d bl i) rfl (memberWalLoc (memberNameD d i)) ⟨rfl, rfl⟩)
-      (initialDirectory c d bl i a) L m σ hL hm hs
+      (initialDirectory c d bl i a) lm L m σ hL hm hs
     simp only [ImgR.bootOnly, ImgR.ofParts, member] at hf ⊢
     iintro Hs Hf
-    imod hf $$ Hs Hf with ⟨H1, H2, ⟨-, Hw⟩, Hd, H3, H4, Hfa⟩
+    imod hf $$ Hs Hf with ⟨H1, Hn, H2, ⟨-, Hw⟩, Hd, H3, H4, Hfa⟩
     imodintro
-    iframe H1 H2 Hd H3 H4
+    iframe H1 Hn H2 Hd H3 H4
     isplitl [Hw Hfa]
     · iapply WalKeepR.walRestWM_of_unsaved _ _ _ _ WalAbs.none (fun h => h) $$ [Hw Hfa]
       isplitl [Hw]
@@ -580,6 +580,13 @@ theorem fresh (Hd : d.WellFormed) (ha : d.cfg.auth = false) (hb : receiptBound e
     isplitl [Hrs]
     · iExactEq Hrs; simp only [memberDataNU]
     · iExactEq Hvac; simp only [memberDataNU]
+
+/-- Specialization retained for the original auth-off boot proofs. -/
+theorem fresh (Hd : d.WellFormed) (_ha : d.cfg.auth = false) (hb : receiptBound etcdDistGF ≤ etcdSteps)
+    (h : StoreLaws (member c d bl i a))
+    (hcU : crashCoreUF.law (GF := etcdDistGF)) (hcR : crashCoreRF.law (GF := etcdDistGF)) :
+    FreshSpecs (member c d bl i a) c d bl i :=
+  freshCfg c d bl i a Hd hb h hcU hcR
 
 include sem in
 /-- I-F, I-W, I-B. W41/D39/D40 (hole #9): combined WAL + born data store allocation at the actual member. -/
@@ -779,6 +786,7 @@ theorem create
 carried by that member. -/
 theorem start : Robust.MemberDiskI.start.law (ImgR.IB (member c d bl i a)) c d bl i := by
   intro L γm ds lg _ _ _ hrb
+  apply etcd_dist.server.MainLogger.startBAt_of_off (hG := ⟨G, atCtx L⟩)
   exact start_of_E (member c d bl i a) a.seams (by intros; rfl) L γm ds lg _ _ hrb
 
 /-- I-F, I-B, I-S. D28: `ImgR.Specs.restTransferD` at this member on `RestDBw`. -/

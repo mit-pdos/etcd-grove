@@ -195,14 +195,18 @@ theorem mvccBackend_isBackend.law_holds : mvccBackend_isBackend.law (GF := GF) :
 right to register (`lateReg`) and the batch lock's late-bound resource (`lateW`'s unset branch). -/
 theorem mvccW_alloc.law_holds : mvccW_alloc.law (GF := GF) := by
   iintro
-  imod dghostVar_alloc (GF := GF) (none : Option (Loc × StoreNames)) with ⟨%gx, H⟩
+  imod saved_pred_alloc (GF := GF) (fun _ : backend.Data => iprop(True)) (DFrac.own 1)
+    DFrac.valid_own_one with ⟨%g, Hslot⟩
+  imod dghostVar_alloc_strong (GF := GF) (none : Option (Loc × StoreNames)) _
+    (prSlot_infinite g) with ⟨%gx, %Hg, H⟩
   rw [dfrac_own_half_half 1]
   icases (dghostVar_split (GF := GF) gx (none : Option (Loc × StoreNames)) (DFrac.own (1 : Qp).half)
     (DFrac.own (1 : Qp).half)) $$ H with ⟨H1, H2⟩
   imodintro
   iexists gx
   unfold mvccWReg mvccW lateReg lateW
-  iframe H1
+  rw [Hg, ← dfrac_own_half_half 1]
+  iframe H1 Hslot
   ileft; iexact H2
 
 /-- **`backendRest_open.law`** (the tester's migration, 2026-11-06, G1): `backendRest` is its parts. -/

@@ -263,7 +263,7 @@ theorem txnWinOps (w : Option lease.LWin) (rq : IRRModel) (t : TxnModel) (log : 
 theorem kvOwnAt_of_split (E : AEnv GF) (log : mvcc.Log) (B : mvcc.KBReal) (cr : Int) (L : List w64) :
     (srvApi.wStQ E.γs E.stq log cr ∗ E.Wt E.win) ∗ E.BkTie B ∗ mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗
       txn.leasesKnown L (mvcc.stateAfter log) ∗
-      lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win ∗ ltHalf E L ∗
+      lease.lessorUserW (mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) E.win ∗ liveHalf E L ∗
       E.RD ⊢ kvOwnAt E log L := by
   iintro ⟨⟨Hw, HWt⟩, Htie, Hbk, Htk, Hhk, Hk, Hu, Hlt, Hrd⟩
   iunfold kvOwnAt
@@ -630,7 +630,7 @@ theorem mPreAt_ltHalf (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface
     {X : Outcome → Prop} (Pre Q Post : IProp GF) :
     mPreAt E Ch c a info rq log L X Pre Q Post ∗ ltHalf E T ⊢
       ⌜E.lg = true → L = T⌝ ∗ mPreAt E Ch c a info rq log L X Pre Q Post ∗ ltHalf E T := by
-  unfold mPreAt leasesLiveAt ltHalf
+  unfold mPreAt leasesLiveAt liveHalf ltHalf
   cases h : E.lg
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iintro ⟨H, -⟩
@@ -639,9 +639,9 @@ theorem mPreAt_ltHalf (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterface
     iframe H
     try itrivial
   · simp only [↓reduceIte]
-    iintro ⟨⟨Hw, ⟨Hk, Hu, Hlt, HWt⟩, Hrd, Hres, Hb⟩, HT⟩
+    iintro ⟨⟨Hw, ⟨Hk, Hu, ⟨Hlt,Hg⟩, HWt⟩, Hrd, Hres, Hb⟩, HT⟩
     icombine Hlt HT gives %H
-    iframe Hw Hk Hu Hlt HWt Hrd Hres Hb HT
+    iframe Hw Hk Hu Hlt Hg HWt Hrd Hres Hb HT
     ipureintro; intro _; exact H.2
 
 /-- **`mPreK` at the caller's live set** (d6 round (B) B2, Finding 10, PROVISIONAL): `mPreK`'s text with the KV writer's
@@ -680,7 +680,8 @@ theorem mPreKL_at_ltHalf (E : AEnv GF) (Ch : KChan GF) (c : Chain) (a : GoInterf
   iunfold leasesLive at Hll
   icases Hll with ⟨%L, Hk, Hu, Hlt, HWt⟩
   ihave %HL : ⌜E.lg = true → L = T0⌝ $$ [Hlt HT]
-  · unfold ltHalf
+  · iunfold liveHalf at Hlt; icases Hlt with ⟨Hlt,-⟩
+    unfold ltHalf
     cases h : E.lg
     · ipureintro; intro h'; cases h'
     · simp only [↓reduceIte]

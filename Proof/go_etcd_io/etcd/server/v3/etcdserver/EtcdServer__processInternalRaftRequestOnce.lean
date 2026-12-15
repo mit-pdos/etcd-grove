@@ -5,6 +5,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PublishFloor
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__processInternalRaftRequestOnce
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getAppliedIndex
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getCommittedIndex
@@ -249,13 +250,12 @@ local macro "piro_tail" : tactic => `(tactic| (
       iexists ρ.wait, γh.takenName
       iframe Hwn Hregd
     -- (step 5) with auth on, the stamped header's binding, which the write's grant carries
-    ihave #Hgb : □ (⌜on = true⌝ → hdrBoundM true s E tok
+    ihave #Hgb : □ (⌜on = true⌝ → stampedHeaderBound s E tok
         ⟨id, hv.Username', hv.AuthRevision'⟩) $$ []
     · iintro !> %hon; subst hon; iexact Hhb
-    imod kv_prop_au_M on ρ.raft ρ.kv bs (hdrBoundM true s E tok) rq rq'
+    imod kv_prop_au_for floor on ρ.raft ρ.kv bs (stampedHeaderBound s E tok) rq rq'
       ⟨id, hv.Username', hv.AuthRevision'⟩ Qh
-      (Hbsne (by simp [apply.withHeader])) Hdec Hwire Hk id γf Hidrq ⊤
-      CoPset.subseteq_top CoPset.subseteq_top CoPset.subseteq_top HauOn
+      (Hbsne (by simp [apply.withHeader])) Hdec Hwire Hk id γf Hidrq HauOn
       $$ Hclog Hkci HrLog Hclaim Hireg Hgb Hok with ⟨Hau, #Hqi⟩
     rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Propose")]
     -- (2026-10-27) a later credit for the node API's `Propose` (its registry's invariant)
@@ -365,7 +365,7 @@ local macro "piro_tail" : tactic => `(tactic| (
             subst Hx
             wp_auto_lc 3
             iunfold entryWitOn at HeW
-            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA⟩
+            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA, #HleasePub⟩
             obtain ⟨hlk, het, hdecw, hidw, hlbw, hclw⟩ := Hew
             have hidd : idw = id := by rw [Hidrq] at hidw; cases hidw; rfl
             subst hidd
@@ -396,7 +396,16 @@ local macro "piro_tail" : tactic => `(tactic| (
             iframe HLt HQr Hhb
             isplitl [Hri]
             rotate_left
-            · unfold pubAfterM; itrivial
+            · -- The committed entry is also needed by lease clients with auth off.
+              have htk : Lw.take mw ++ [ew] = Lw.take (mw + 1) := by
+                rw [List.take_succ, hlk]; rfl
+              unfold pubAfterM
+              iexists ew
+              isplitr
+              · rw [htk]; iapply srvRLogLb_mono ρ.raft _ _ (List.take_prefix _ _) $$ HLw
+              isplitr
+              · ipureintro; exact ⟨het, by rw [Hdd]; exact Hbsne (by simp [apply.withHeader]), hdecw⟩
+              rw [htk]; iexact HleasePub
             iunfold resultIsWOn at Hri
             icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, Hr7, #Hr8, %Hr9, Hg, Hv⟩
             iunfold resPostM
@@ -424,7 +433,7 @@ local macro "piro_tail" : tactic => `(tactic| (
             subst Hx
             wp_auto_lc 3
             iunfold entryWitOn at HeW
-            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA⟩
+            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA, #HleasePub⟩
             obtain ⟨hlk, het, hdecw, hidw, hlbw, hclw⟩ := Hew
             have hidd : idw = id := by rw [Hidrq] at hidw; cases hidw; rfl
             subst hidd
@@ -464,7 +473,8 @@ local macro "piro_tail" : tactic => `(tactic| (
               · rw [htk]; iapply srvRLogLb_mono ρ.raft _ _ (List.take_prefix _ _) $$ HLw
               isplitr
               · ipureintro; exact ⟨het, by rw [Hdd]; exact Hbsne (by simp [apply.withHeader]), hdecw⟩
-              rw [htk, ← kvAuth_unmasked]; unfold kvAuth; iexact HpA
+              rw [htk]; iframe HleasePub
+              rw [← kvAuth_unmasked]; unfold kvAuth; iexact HpA
             iunfold resultIsWOn at Hri
             icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, Hr7, #Hr8, %Hr9, Hg, Hv⟩
             iunfold resPostM
@@ -554,7 +564,8 @@ local macro "piro_tail" : tactic => `(tactic| (
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
-theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
+/-- Retain the requested-log bound when the caller supplies the publishing permission. -/
+theorem EtcdServer.processInternalRaftRequestOnce.wp_floor (floor : Bool)
     (hAI : EtcdServer.getAppliedIndex.spec (GF := GF) (hG := hG))
     (hCI : EtcdServer.getCommittedIndex.spec (GF := GF) (hG := hG))
     (hFE : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
@@ -570,7 +581,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
     (hFB : strconv.FormatBool.spec (GF := GF) (hG := hG))
     (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hWL : prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG)) :
-    EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG) := by
+    EtcdServer.processInternalRaftRequestOnce.specFloor (GF := GF) (hG := hG) floor := by
   intro s E ρ ctx cd tok p rq Qh F Hid0 Hdpt
   -- the proof is over the mode as a variable `on` (it cases on it at the handoff's receipt)
   have hPE := hPE s E ρ
@@ -766,6 +777,25 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
       simp only [Bool.false_eq_true, ↓reduceIte]
       itrivial
     iapply (authNA_errVar rq go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) eTMR) $$ Pauth Perr HeTMR
+
+theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
+    (hAI : EtcdServer.getAppliedIndex.spec (GF := GF) (hG := hG))
+    (hCI : EtcdServer.getCommittedIndex.spec (GF := GF) (hG := hG))
+    (hFE : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
+    (hEx : exceedsRequestLimit.spec (GF := GF) (hG := hG))
+    (hNext : idutil.Generator.Next.spec (GF := GF) (hG := hG))
+    (hAuth : EtcdServer.AuthInfoFromCtx.spec (GF := GF) (hG := hG))
+    (hRT : getRequestType.spec (GF := GF) (hG := hG))
+    (hM : proto.MarshalIRR.spec (GF := GF) (hG := hG))
+    (hTO : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
+    (hSp : trace.SpanFromContext.spec (GF := GF) (hG := hG))
+    (hPE : EtcdServer.parseProposeCtxErr.spec (GF := GF) (hG := hG))
+    (hED : context.ErrDone.spec (GF := GF) (hG := hG))
+    (hFB : strconv.FormatBool.spec (GF := GF) (hG := hG))
+    (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG))
+    (hWL : prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG)) :
+    EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG) := by
+  exact EtcdServer.processInternalRaftRequestOnce.wp_floor false hAI hCI hFE hEx hNext hAuth hRT hM hTO hSp hPE hED hFB hSec hWL
 
 end proof
 

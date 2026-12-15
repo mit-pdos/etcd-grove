@@ -5,7 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.newApplierV3
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.newApplierV3Backend
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.newQuotaApplierV3
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.QuotaShape
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.newAuthApplierV3
 
 @[expose] public section
@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.newApplierV3.wp_proof
     (hB : apply.newApplierV3Backend.spec (GF := GF) (hG := hG))
-    (hQ : apply.newQuotaApplierV3.spec (GF := GF) (hG := hG))
+    (hQ : apply.newQuotaApplierV3.specWithQuota (GF := GF) (hG := hG))
     (hA : apply.newAuthApplierV3.spec (GF := GF) (hG := hG)) :
     apply.newApplierV3.spec (GF := GF) (hG := hG) := by
   intro opts Hbuq
@@ -46,6 +46,9 @@ theorem apply.newApplierV3.wp_proof
     iexists p, pq, pb
     subst Hpb Hpq
     iframe Hpaf Hpqf Hpbo
+    iunfold apply.quotaIs at Hpqf
+    icases Hpqf with ⟨#Happ, -⟩
+    iframe Happ
     ipureintro; rfl
   isplitr
   · iintro !> %E %Ch #Hopts

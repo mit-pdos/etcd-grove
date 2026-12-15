@@ -53,7 +53,7 @@ def mvccStorageForPre (bk : KBReal) (Pk : IProp GF) (L : Log) (c : Int) (u : Boo
   iprop(⌜bridgeParams bk.P ∧ bk.cm = true ∧ snap.imageOk D L c u ∧ leaseParams bk.P⌝ ∗
     ⧖ (logCh L) ∗
     □ (∃ Pr : GMap GoString backend.BktData → IProp GF,
-      backend.isBackend bk.γB bk.P (lateW bk.gx) Pk bk.be Pr ∗ rbUpdAll Pr) ∗
+      backend.isBackend bk.γB bk.P (lateW bk.gx) Pk bk.be Pr ∗ rbUpdAllFor bk.γB Pr ∗ prStamp bk.gx Pr) ∗
     □ backend.rdPool bk.γB bk.P bk.be ∗
     □ (∀ γ b', keySized γ bk.P b') ∗
     backend.bViewC bk.γB (1 : Qp).half (backend.sData bk.P D) true ∗
@@ -189,7 +189,7 @@ theorem newStore_of_storage
   iunfold mvccStorageFor at Hfor
   icases Hfor with ⟨%bk, %D, %Hf, #Hrc, #Hb, #Hrp, #Hsz, Hv, Hdl, Hfk, Hsr, Hrs, Hrg, Hw1, Hw2, #Hsup,
     Hopen⟩
-  icases Hb with ⟨%PrB, #Hb, #HU⟩
+  icases Hb with ⟨%PrB, #Hb, #HU, #Hstamp⟩
   obtain ⟨hB, hP, hcm, himg, hlp⟩ := Hf
   subst hB
   obtain ⟨r, hkim, hrc, hru, -⟩ := snap.imageOk_keyImageM himg
@@ -214,7 +214,7 @@ theorem newStore_of_storage
     $$ [$Hbpkg $Hsch $Hb $Hsz1]
   ihave #Hsess := storeSessT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi (Pr := PrB)
-    $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfv $HU]
+    $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfv $HU $Hstamp]
   ihave Hrts := imgRdToks bk.γB bk.P bk.be nReaders $$ [Hrs Hopen]
   · iframe Hrs Hopen
   rw [show (storageVal bk : GoInterface) = interface.mkOk
@@ -233,7 +233,7 @@ theorem newStore_of_storage
     iintro Hfix
     ihave HbkTR := storeBackendTR_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi r hsign PrB
-      $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfix $Hfv $HU]
+      $$ [$Hbpkg $Hsch $Hb $Hrp $Hsz1 $Hfix $Hfv $HU $Hstamp]
     iapply HbkTR $$ %s %γ
     ipureintro; exact hγ
   isplitr
