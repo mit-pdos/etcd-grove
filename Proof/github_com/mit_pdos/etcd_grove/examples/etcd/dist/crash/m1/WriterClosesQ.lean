@@ -163,7 +163,7 @@ def WriterPr.ordinary : WriterPr GF where
   restore _ _ _ _ _ _ := by iintro ⟨-, H⟩; iexact H
 
 /-- `writerEntry_close` at any fraction `q`. -/
-theorem writerEntry_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
+theorem writerEntry_closeQ (secured : Bool) (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
     (γw : GName) (E : apply.AEnv GF) (k0 : Nat) (γil : GName)
     (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
@@ -184,15 +184,15 @@ theorem writerEntry_closeQ (q : Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF)
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadQ γ q { st with k := m.index, pending := true } ∗
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       iprop(applyThreadQ γ q ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       (W.P γr k0 γ.ph.ls) membership.clusterBkts bk bk' := by
   iintro ⟨#Hinv, #Hp, #Hlog, #Hlb⟩
   iunfold backend.rbCloseS
   iintro %v0 %v1 %h0 %h1 %hoff ⟨Hhd, Hst, Happ, Hrtm, Hbe, Hl, Hu, Ha, Hr⟩ Hpr Hv
-  imod observeRest s E γr A γa hm d hb bk v1 $$ [$Ha $Hr $Hv] with ⟨Ha, Hr, Hv, %hobs⟩
+  imod observeRest secured s E γr A γa hm d hb bk v1 $$ [$Ha $Hr $Hv] with ⟨Ha, Hr, Hv, %hobs⟩
   have hboot := bootFromParts γr k0 A E γa hm f v0 v1 (hbk ▸ h0) hoff (hbk ▸ hobs.1) hobs.2
   have hw := restImg_member_step γr k0 A m cm ht hd v0 v1
     (fun n hn => (h1 n hn).trans (hbk' n hn)) hoff (fun ha hp _ _ => hboot ha hp)
@@ -339,7 +339,7 @@ theorem hookClose_writer_unchangedOpt (k0 : Nat) (γil : GName) (qo : Option Qp)
   exact hookClose_writer_unchangedQ k0 γil (qo.getD (1 : Qp).half) γ TM γr γw E A m st ci b rt hlen hpre hiI hid hcl
 
 /-- `writerEntry_close` at `applyThreadOpt γ qo` (`writerEntry_closeQ` at `qo.getD (1/2)`). -/
-theorem writerEntry_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
+theorem writerEntry_closeOpt (secured : Bool) (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)
     (γw : GName) (E : apply.AEnv GF) (k0 : Nat) (γil : GName)
     (A : List EntryModel) (m : EntryModel) (st : ApplyState) (ci : Loc) (b : GoInterface) (rt : w64)
     (hlen : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1)
@@ -360,13 +360,13 @@ theorem writerEntry_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI →
     backend.rbCloseS d.γB (batchLockInv γ TM)
       iprop(hookDone γ TM ∗ applyThreadOpt γ qo { st with k := m.index, pending := true } ∗
         ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       iprop(applyThreadOpt γ qo ⟨m.index, m.index, m.index, false⟩ ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
         applyBackend γ ci b ∗ lendRead γw false ∗ unbumpWit γw ∗
-        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ backend.rbPart d.γB (restSet E.authMode) bk)
+        srvAuthApplyResB s E (kvAuth γr.kv A) ∗ srvRestPart secured E.authMode d.γB bk)
       (W.P γr k0 γ.ph.ls) membership.clusterBkts bk bk' := by
   simp only [applyThreadOpt_eq_Q]
-  exact writerEntry_closeQ (qo.getD (1 : Qp).half) γ TM γr γw E k0 γil A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' W
+  exact writerEntry_closeQ secured (qo.getD (1 : Qp).half) γ TM γr γw E k0 γil A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' W
 
 /-- `writerCluster_close` at `applyThreadOpt γ qo` (`writerCluster_closeQ` at `qo.getD (1/2)`). -/
 theorem writerCluster_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI → IProp GF) (γr : ReadNames)

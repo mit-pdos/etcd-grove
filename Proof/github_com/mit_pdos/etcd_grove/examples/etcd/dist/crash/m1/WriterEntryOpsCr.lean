@@ -53,8 +53,8 @@ theorem writerEntryOpsCrBootOpt (γil : GName) (qo : Option Qp) (W : WriterPr GF
     iapply skip_done_crOpt qo γ s i γr γw E γr.raft.raft.boot.length γil A m hp hi hlt hlen hid
       (batchMeta_nonNormal γr.kv A m ht) (ilModel_rejected γr γr.raft.raft.boot.length A m cm ht hd hc)
       $$ Hinv Hp Hlb Hst
-  close γ TM γr γw E k0 A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hc0 hTM :=
-    writerEntryCr_closeBootOpt qo γ TM γr γw E k0 γil A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk'
+  close γ TM γr γw E k0 secured A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk' hbk hbk' hc0 hTM :=
+    writerEntryCr_closeBootOpt secured qo γ TM γr γw E k0 γil A m st ci b rt hlen hpre hid cm ht hd s γa hm d hb f bk bk'
       hbk hbk' hc0 (hTM rfl) W
 
 end Perennial.EtcdGrove.etcd_dist.Skel

@@ -6,6 +6,7 @@ Its `v3 = false` case, the replayed `AddNode`, is R2d'a's (swap batch 1, 2026-11
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__applyConfChange
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRO
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__ValidateConfigurationChange
@@ -277,9 +278,9 @@ local macro "fail_tail" : tactic => `(tactic| (
     ipureintro; exact ⟨by simpa using hv, rfl⟩
   try simp only [↓reduceIte]
   isplitl [Hmb Hcv Hnc Hcm Hal Hau Hle Hbef Hva]
-  · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOnU
+  · iunfold srvRestOwnAtH; iunfold srvObjsOn; iunfold clusterBeOnU
     isplitl [Hmb Hcv Hnc Hcm]
-    · iunfold srvRestOwn
+    · iunfold srvRestOwnAt
       isplitl [Hmb Hcv]
       · iapply (clusterBkts_split d.γB rs.bk).2
         isplitl [Hmb]
@@ -350,14 +351,14 @@ local macro "succ_tail" : tactic => `(tactic| (
   ihave #HbeSave : membership.beSaveOk
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
       («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m)
-      iprop(Pre ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk ∗ (backend.rbCloseS d.γB (E.Pk d) iprop(Q ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) iprop(Post ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) PrW membership.clusterBkts rs.bk
+      iprop(Pre ∗ srvRestPart secured E.authMode d.γB rs.bk ∗ (backend.rbCloseS d.γB (E.Pk d) iprop(Q ∗ srvRestPart secured E.authMode d.γB rs.bk) iprop(Post ∗ srvRestPart secured E.authMode d.γB rs.bk) PrW membership.clusterBkts rs.bk
           (apply.bkPut rs.bk go!"members" (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) ∗ apply.bkWT d ∗ apply.bkRT d ∗
         backend.rbPart d.γB membership.clusterBkts rs.bk)
-      iprop(Post ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk ∗ apply.bkRT d ∗ backend.rbOwnIn d.γB membership.clusterBkts (apply.bkPut rs.bk go!"members"
+      iprop(Post ∗ srvRestPart secured E.authMode d.γB rs.bk ∗ apply.bkRT d ∗ backend.rbOwnIn d.γB membership.clusterBkts (apply.bkPut rs.bk go!"members"
         (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) $$ []
   · iunfold membership.beSaveOk
     iintro !> %Φ' !> ⟨⟨Hp, Hnc, Hu, Hw, Ht, Hb⟩, Hmm⟩ HΦ'
-    wp_apply (hSave.2 mbl lgm d (E.Pk d) E.f iprop(Pre ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) iprop(Q ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) iprop(Post ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W PrW (Or.inl (Or.inl rfl)) Hmem Hmbt)
+    wp_apply (hSave.2 mbl lgm d (E.Pk d) E.f iprop(Pre ∗ srvRestPart secured E.authMode d.γB rs.bk) iprop(Q ∗ srvRestPart secured E.authMode d.γB rs.bk) iprop(Post ∗ srvRestPart secured E.authMode d.γB rs.bk) membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W PrW (Or.inl (Or.inl rfl)) Hmem Hmbt)
       $$ [Hp Hnc Hu Hw Ht Hb Hmm] as ⟨⟨Hpo, Hnc⟩, Ht, Hb, Hmm⟩
     · iframe #; iframe
       isplitr
@@ -388,10 +389,10 @@ local macro "succ_tail" : tactic => `(tactic| (
   ihave Hrb := backend.rbOwnIn_part (GF := GF) _ _ _ $$ Hrb
   wp_apply (hAdd cl (membership.rcStatic U) rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) true lgc cid
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-    iprop(Pre ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk ∗ (backend.rbCloseS d.γB (E.Pk d) iprop(Q ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) iprop(Post ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) PrW membership.clusterBkts rs.bk
+    iprop(Pre ∗ srvRestPart secured E.authMode d.γB rs.bk ∗ (backend.rbCloseS d.γB (E.Pk d) iprop(Q ∗ srvRestPart secured E.authMode d.γB rs.bk) iprop(Post ∗ srvRestPart secured E.authMode d.γB rs.bk) PrW membership.clusterBkts rs.bk
           (apply.bkPut rs.bk go!"members" (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) ∗ apply.bkWT d ∗ apply.bkRT d ∗
       backend.rbPart d.γB membership.clusterBkts rs.bk)
-    iprop(Post ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk ∗ apply.bkRT d ∗ backend.rbOwnIn d.γB membership.clusterBkts (apply.bkPut rs.bk go!"members"
+    iprop(Post ∗ srvRestPart secured E.authMode d.γB rs.bk ∗ apply.bkRT d ∗ backend.rbOwnIn d.γB membership.clusterBkts (apply.bkPut rs.bk go!"members"
       (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m))))
     U (rcStatic_insert _ _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0) (fun _ => hU.2))
     $$ [Hcm Hm Hbef Hpre Hnc Hupd Hwt Hrt Hrb]
@@ -458,14 +459,14 @@ local macro "succ_tail" : tactic => `(tactic| (
       iframe Hcsok
       ipureintro; exact Hcsm
     isplitl [Hrb Hnc Hcm Hal Hau Hle Hbef Hva]
-    · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOnU
+    · iunfold srvRestOwnAtH; iunfold srvObjsOn; iunfold clusterBeOnU
       isplitl [Hrb Hnc Hcm]
-      · iunfold srvRestOwn
+      · iunfold srvRestOwnAt
         simp only [apply.RestM.putIn_bk]
         isplitl [Hrb]
         · iexact Hrb
         isplitl [Hnc]
-        · iapply (backend.rbPart_congr (GF := GF) d.γB _ rs.bk _
+        · iapply (srvRestPart_congr (GF := GF) secured E.authMode d.γB rs.bk _
             (fun n hn => bkPut_members_off rs.bk _ _ n (restSet_ncl _ n hn))).1 $$ Hnc
         isplitl [Hcm]
         · iexact Hcm
@@ -540,14 +541,14 @@ local macro "succ_tail" : tactic => `(tactic| (
       iframe Hcsok
       ipureintro; exact Hcsm
     isplitl [Hrb Hnc Hcm Hal Hau Hle Hbef Hva]
-    · iunfold srvRestOwnH; iunfold srvObjsOn; iunfold clusterBeOnU
+    · iunfold srvRestOwnAtH; iunfold srvObjsOn; iunfold clusterBeOnU
       isplitl [Hrb Hnc Hcm]
-      · iunfold srvRestOwn
+      · iunfold srvRestOwnAt
         simp only [apply.RestM.putIn_bk]
         isplitl [Hrb]
         · iexact Hrb
         isplitl [Hnc]
-        · iapply (backend.rbPart_congr (GF := GF) d.γB _ rs.bk _
+        · iapply (srvRestPart_congr (GF := GF) secured E.authMode d.γB rs.bk _
             (fun n hn => bkPut_members_off rs.bk _ _ n (restSet_ncl _ n hn))).1 $$ Hnc
         isplitl [Hcm]
         · iexact Hcm
@@ -595,7 +596,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     (hBool : zap.Bool.spec (GF := GF) (hG := hG))
     (hZErr : zap.Error.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyConfChange.spec (GF := GF) (hG := hG) := by
-  intro PrW s cc ep m cs v3 ci ua E Ch γs Pre Q Post Adv i t γB cl rs d al st lp dv ds vw k mb e
+  intro secured PrW s cc ep m cs v3 ci ua E Ch γs Pre Q Post Adv i t γB cl rs d al st lp dv ds vw k mb e
     lg bh ix lgh tl lid prs lgc cid k0 A U Hok Hnp HRO Hpeer Hloc Hsz HUrlc Hcfg Hv3p
   cases v3
   · -- (R2d'a, swap batch 1) a replayed `AddNode`: `applyConfChange(cc, ep, false)`
@@ -613,8 +614,8 @@ theorem EtcdServer.applyConfChange.wp_proof
     wp_apply hLogger $$ [Hlr] as ⟨-, Hlr⟩
     · iframe Hlg; iframe #; iframe
     rw [HRO]
-    iunfold srvRestOwnH at HRS
-    iunfold srvRestOwn at HRS
+    iunfold srvRestOwnAtH at HRS
+    iunfold srvRestOwnAt at HRS
     iunfold srvObjsOn at HRS
     iunfold clusterBeOnU at HRS
     iunfold clusterBeField at HRS
@@ -706,7 +707,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       · iunfold epConfState; iframe Hcsf Hcsok
       isplitl [Hlive]
       · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
-      iunfold srvRestOwnH; iunfold srvRestOwn; iunfold srvObjsOn; iunfold clusterBeOnU
+      iunfold srvRestOwnAtH; iunfold srvRestOwnAt; iunfold srvObjsOn; iunfold clusterBeOnU
       iframe Hcb Hnc Hcm Hal Hau Hle
       isplitr
       · ipureintro; exact Hmi
@@ -756,7 +757,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       · iunfold epConfState; iframe Hcsf Hcsok
       isplitl [Hlive]
       · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
-      iunfold srvRestOwnH; iunfold srvRestOwn; iunfold srvObjsOn; iunfold clusterBeOnU
+      iunfold srvRestOwnAtH; iunfold srvRestOwnAt; iunfold srvObjsOn; iunfold clusterBeOnU
       iframe Hcb Hnc Hcm Hal Hau Hle
       isplitr
       · ipureintro; exact Hmi
@@ -787,7 +788,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       · iunfold epConfState; iframe Hcsf Hcsok
       isplitl [Hlive]
       · iframe Hrc; iexists γn, c, ps; iframe Hlive; ipureintro; exact ⟨Hcl', Hmd, Hdk⟩
-      iunfold srvRestOwnH; iunfold srvRestOwn; iunfold srvObjsOn; iunfold clusterBeOnU
+      iunfold srvRestOwnAtH; iunfold srvRestOwnAt; iunfold srvObjsOn; iunfold clusterBeOnU
       iframe Hcb Hnc Hcm Hal Hau Hle
       isplitr
       · ipureintro; exact Hmi
@@ -817,8 +818,8 @@ theorem EtcdServer.applyConfChange.wp_proof
   -- the rest buckets, the members and the cluster's backend field
   subst HγB
   rw [HRO]
-  iunfold srvRestOwnH at HRS
-  iunfold srvRestOwn at HRS
+  iunfold srvRestOwnAtH at HRS
+  iunfold srvRestOwnAt at HRS
   iunfold srvObjsOn at HRS
   iunfold clusterBeOnU at HRS
   iunfold clusterBeField at HRS

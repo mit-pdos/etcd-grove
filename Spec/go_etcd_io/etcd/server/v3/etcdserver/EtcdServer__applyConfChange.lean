@@ -95,7 +95,7 @@ known peer: `AddPeer_known`). It returns `removed = false`, writes no backend bu
 memory (`E.RO rs` back, `ccRest false` being the identity), and keeps `ep.confState` and the
 transport's peers; it takes none of the `v3` case's resources but those. -/
 abbrev EtcdServer.applyConfChange.spec : Prop :=
-  ∀ (PrW : GMap GoString backend.BktData → IProp GF),
+  ∀ (secured : Bool) (PrW : GMap GoString backend.BktData → IProp GF),
   ∀ (s cc ep : Loc) (m : ConfChangeM) (cs : Loc) (v3 : Bool) (ci : Loc) (ua : GoInterface)
     (E : apply.AEnv GF) (Ch : apply.KChan GF) (γs : ServerRaftNames) (Pre Q Post Adv : IProp GF) (i t : w64)
     (γB : backend.BNames) (cl : Loc) (rs : apply.RestM) (d : mvcc.KBReal) (al st lp : Loc)
@@ -112,7 +112,7 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
   -- caller's rest model holds voters only, `ccValidOn_restModel_promote`), so the validated branch
   -- never reaches `PromoteMember(id, true)`
   (v3 = true → membership.ccIsPromote m.context = true → membership.ccValidOn rs.bk m = false) →
-  E.RO = srvRestOwnH E.authMode γB cl (srvObjsOn al st lp cl d.be U) →
+  E.RO = srvRestOwnAtH secured E.authMode γB cl (srvObjsOn al st lp cl d.be U) →
   -- (2026-12-12, member-start lead 10) a replayed `AddNode`'s node a peer unless the local member (`AddPeer` of a known
   -- id); with `v3` nothing (an invalid change returns before `AddPeer`, a valid one adds its node, known or new)
   (v3 = false → m.type = W32 0 → m.nodeId ≠ lid → m.nodeId ∈ prs) →
@@ -154,7 +154,7 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
         backend.plHookRO d.γB E.f ∗ ⌜E.f ≠ func.nil⌝ ∗
         -- (I-R; D67 layer 4b, lead 9) at the batch lock holder's lent read, the one the member save lends
         mvcc.api.hookRun (E.Pk d) E.f Pre Q (backend.rtHeldBL d.γB d.P d.be) ∗
-        (⌜membership.ccValidOn rs.bk m = true⌝ -∗ backend.rbCloseS d.γB (E.Pk d) iprop(Q ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) iprop(Post ∗ backend.rbPart d.γB (restSet E.authMode) rs.bk) PrW membership.clusterBkts rs.bk
+        (⌜membership.ccValidOn rs.bk m = true⌝ -∗ backend.rbCloseS d.γB (E.Pk d) iprop(Q ∗ srvRestPart secured E.authMode d.γB rs.bk) iprop(Post ∗ srvRestPart secured E.authMode d.γB rs.bk) PrW membership.clusterBkts rs.bk
           (apply.bkPut rs.bk go!"members" (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) ∗
         (Pre -∗ ciApplying ci i t ∗ (ciApplying ci i t -∗ Pre)) ∗
         (Pre -∗ ⌜membership.ccValidOn rs.bk m = false⌝ -∗
