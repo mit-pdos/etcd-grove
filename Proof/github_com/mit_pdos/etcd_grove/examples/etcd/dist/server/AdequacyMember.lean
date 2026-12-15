@@ -19,8 +19,9 @@ axiom until 2026-12-03 and since a theorem over the protobuf model, #37 S3d). Ea
 here only, as its spec is a hypothesis of the proof that uses it.
 
 Each member receives the shared revocation updates required by authenticated expiry.
-The deployment excludes monotone leases. The URLs in the well-formed deployment at the
+The deployment excludes monotone leases.
 Go URL values follow from the well-formed deployment and pinned boot facts (`BootGoD.of_wf`).
+-/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ExpiryLinked
 
