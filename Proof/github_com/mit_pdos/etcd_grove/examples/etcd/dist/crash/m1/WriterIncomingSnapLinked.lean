@@ -120,8 +120,6 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
       srvAlarmStoreAddr s ↦□ al ∗ isAlarmStore al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
       srvClusterAddr s ↦□ cl ∗ membership.isRaftCluster cl ∗ srvKVAddr s ↦□ E.kv ∗
       srvWTPool E γp ∗ srvGrantIf E ∗
-      □ (∀ (ls : GName) (id : w64) (r r' : GMap GoString backend.BktData),
-        lease.leaseGranted (mvcc.api.mvccLeases E.γ) id -∗ backend.rbUpdS (srvPrI γr γr.raft.raft.boot.length ls) (· = go!"lease") r r') ∗
       incomingWalkPost s ep sv γ ci E ρ γr d D A' x cfg.DataDir' hk S γn t c idm lp al ast cl memI
         quota wad Lr recs U reqOf fresh γr.raft.raft.boot.length γil gBoot p Ir Q ∗
       (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) ⊢
@@ -130,7 +128,7 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
   intro Lk CIP q HkS tag TMn TMnh Chan
   have hTMc := incomingTM_claimLaw (GF := GF) fresh γr.raft.raft.cl tag ρ.lw Ir Q
   iintro ⟨#Hpkg, #Hsrv, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn, #Hlinv, #Hlpf, #Half,
-    #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, #HleaseUpd, Hw, ⟨Hclh, Hle⟩⟩
+    #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, Hw, ⟨Hclh, Hle⟩⟩
   subst hLr
   iunfold incomingWalkPost at Hw
   icases Hw with ⟨%d', %π0, %g, %up', %opts', %L, %spc, %w0, %RD0, %lg, %ua, %isN, %J',
@@ -197,10 +195,7 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
     ⟨ho1, ho2, ho3, ho4, ho5, ho6, ho7, ho11, ho12⟩ PrNew TMn hfix5
     Lk (crMoveK α ρ.lw γr γr.raft.raft.boot.length γil) (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) CIP HkS TMo TMoh $$ []
   · iframe #
-    isplitr
-    · iapply snap_isAlarmStoreNoRW hAG al hann $$ [$HalPkg $HisAl]
-    · iintro !> %id %r %r' #Hgr
-      iapply HleaseUpd $$ %((futPhys π0 d'.γB).ls) %id %r %r' Hgr
+    iapply snap_isAlarmStoreNoRW hAG al hann $$ [$HalPkg $HisAl]
   ihave #Hlp' : srvLpCtx s ρ.kv (snapγ γ π0 d'.γB) ci γr.raft.raft.cl
       (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True))) ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew) $$ []
   · ihave #Hs4 := Hsrv'
@@ -331,8 +326,9 @@ set_option synthInstance.maxHeartbeats 400000
 set_option maxHeartbeats 6000000
 variable (L : GooseLocalGS etcdDistGF)
 
-/-- The selected no-grant snapshot arm for applyAll. The old row is supplied
-by the caller. The received index determines both rows of the new writer. -/
+/-- Restore the selected member's incoming lease records and pin both rows of
+the new writer at the received index. Movements of live leases use the prefix
+of the committed log and the lessor's record of ids it has already seen. -/
 theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
     letI : GooseLocalGS etcdDistGF := atCtx L
@@ -415,6 +411,7 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     (A' : List EntryModel) (u : Bool)
     (hxA : x.log = kvModel γr.kv A ∧ x.crev = crevOf γr.kv A)
     (hst : imageStOk (kvModel γr.kv A') (crevOf γr.kv A'))
+    (hnl : snapImageLeasesOk E γr A')
     (hbr : mvcc.bridgeParams d.P)
     (hlp : mvcc.leaseParams d.P)
     (γp : WTNames)
@@ -458,7 +455,8 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     (hns : ¬ clusterNoSnap γr.raft.raft.cl)
     (rt : w64) (hrt : rt ≠ W64 0)
     (hc0 : γr.kv.c0 = W64 0) (hch : γr.kv.ch0 = apply.alarmChain true false false)
-    (hlog0 : γr.kv.log0 = [[], []]) (hlg : γr.kv.lg = false)
+    (hlog0 : γr.kv.log0 = [[], []])
+    (hopen : incomingStorageOpenOk (GF := etcdDistGF) γr γr.raft.raft.boot.length)
     (reg : GName) (hr : γr.raft.raft = { (memberDataNU cn dep bl i).γ with reg := reg })
     (hγ : γ = δ.withPh γ.ph),
     let S := memberPinStore cn dep bl i L γd γf owner δ ic p
@@ -499,7 +497,6 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
        applyThreadQ γ (1 : Qp).half.half st ∗ applyBackend γ ci b ∗
        srvApplyKVM s E ρ.wait γ ρ.lw x (kvAuth γr.kv A) (be s E ρ.lw) (Chan γ ρ.lw) ∗ srvRestRpM E γr A r0 ∗
        srvRLogLb γr.raft A' ∗
-       lease.lessorGuard (mvccLeases E.γ) (srvGrantGuard γr.kv.lg γr.kv.au) ∗
        lease.lessorInv lp (mvccLeases E.γ) ∗ srvLessorAddr s ↦□ lease.lessorIface lp ∗
        lease.lessorModeIs (mvccLeases E.γ) (decide (E.lm = .mono)) ∗
        srvKVAddr s ↦□ E.kv ∗
@@ -541,28 +538,18 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe Hp hsh hWA hj hLR hSTP hCIg hNAB hNAuB hNMB
     hClose hCRec hRAP hAP hMID hMem hNUA hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hLead hTerm hFS hAG hRec
     hTODO hrbw TMo TMoh Own Cb Hn s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi hcsz d D lgh hkb
-    hdbo hsop hP hmmap hdd tI hmeta st b hle hp al ast lp cl x A r0 hRO A' u hxA hst hbr hlp γp stp
+    hdbo hsop hP hmmap hdd tI hmeta st b hle hp al ast lp cl x A r0 hRO A' u hxA hst hnl hbr hlp γp stp
     i0 J hSdd hCb hHn hnf halarm halbi hmbP hmemb memI himg hurl hmsz hvoters γn t c rs dir ps idm
     hdir hdok hps hlid msi cs0 fg quota wad hbuq hAA' hiA hcl hA' hcatch hleaseI hpre0 hstart hlmk hany
-    hauthI γnc γw q hns rt hrt hc0 hch hlog0 hlg reg hr hγ S Lk CIP HkS IrIn QIn TMn TMnh Chan be
+    hauthI γnc γw q hns rt hrt hc0 hch hlog0 hopen reg hr hγ S Lk CIP HkS IrIn QIn TMn TMnh Chan be
   iintro %Φ Hpre HΦ
-  icases Hpre with ⟨#Hpkg, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, Htk, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, HSH, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, #HAlb, #HgrantGuard, #Hlinv, #Hlpf, #Hlrev, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, Hboot, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HauR, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn⟩
+  icases Hpre with ⟨#Hpkg, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, Htk, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, HSH, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, #HAlb, #Hlinv, #Hlpf, #Hlrev, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, Hboot, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HauR, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn⟩
   iunfold srvRestRpM at HRS
   icases HRS with ⟨HRS, Hclh⟩
   ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
   icases Hclh with ⟨Hclh, -, -, Hle⟩
   icombine Hclh Hle as Hclh
   ihave %hon := isServerM_isOn s γ ci TM E ρ γr Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) CIP HkS TMo TMoh $$ Hsrv
-  have hlgE : E.lg = false := by unfold apply.AEnv.lg; rw [hlmk]; exact hlg
-  ihave #HleaseUpd : □ (∀ (ls : GName) (id : w64) (r r' : GMap GoString backend.BktData),
-      lease.leaseGranted (mvcc.api.mvccLeases E.γ) id -∗
-        backend.rbUpdS (srvPrI γr γr.raft.raft.boot.length ls) (· = go!"lease") r r') $$ []
-  · iintro !> %ls %id %r %r' #Hgr
-    isimp only [hlg] at HgrantGuard
-    iapply rbUpdS_of_granted_noGrant (mvcc.api.mvccLeases E.γ) γr.kv.au id
-      (srvPrI γr γr.raft.raft.boot.length ls) (· = go!"lease") r r' $$ [$HgrantGuard $Hgr]
-  have Hlg0 := hlgE
-  have hlm0 : γr.kv.lm = .none := by rw [← hlmk]; exact apply.AEnv.lm_of_lg_false hlgE
   ihave #Hsrv4 := Hsrv
   iunfold isServerM at Hsrv4
   icases Hsrv4 with ⟨-, -, -, ⟨%v, Hf⟩, #Hat4, -, -, -⟩
@@ -575,98 +562,192 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   have hgate : ¬ E.adminGate := fun hg => hne (hPr.symm.trans (henv.2.2.1.2.2.2.2 hg))
   iunfold srvAtomicsM at Hat4
   icases Hat4 with ⟨-, -, #HkM⟩
-  ihave Hnil : |={⊤}=> ⌜(appliedTable γr A').ids = [] ∧ (appliedTableM γr A').ids = [] ∧
-      mvcc.LogNoLease (kvModel γr.kv A')⌝ $$ []
-  · ihave #HkO := HkM
-    iunfold srvKVInvsU at HkO
-    icases HkO with ⟨#HkO, -⟩
-    iunfold srvKVInvs at HkO
-    icases HkO with ⟨#HkI, -, #HrI, -⟩
-    imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HAlb with %Hpl
-    imod (kvInvOn_log0 γr.raft γr.kv) $$ HkI with %Hl0
-    imodintro; ipureintro
-    refine ⟨?_, ?_, ?_⟩
-    · unfold appliedTable
-      rw [hpre0, List.nil_append, kvTableOf_plainOn _ _ _
-        (claimMaskFrom_forall (hlm0 ▸ Hpl) (fun _ _ _ hd => absurd rfl hd))]; rfl
-    · rw [appliedTableM_true, hpre0, List.nil_append, kvLeasesOn_none _ A' (hlm0 ▸ Hpl)]; rfl
-    · unfold kvModel kvFold claimMask
-      exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) _
-        (claimMaskFrom_forall (hlm0 ▸ Hpl) (fun _ _ _ hd => absurd rfl hd)) Hl0).1
-  imod Hnil with %Hnil3
-  obtain ⟨hTnil, hTnilM, hnl⟩ := Hnil3
-  have hleaseI : imageLeasesAt γr d.P D A' := by
-    obtain ⟨f, hf, hb⟩ := hleaseI
-    refine ⟨f, ?_, ?_⟩
-    · exact ⟨leaseTTLsGeReq_of_ids_nil hTnil f, leaseTTLsMt_of_ids_nil hTnil f⟩
-    · rw [hb, hTnilM, hTnil]
-  have hlease : ((backend.rbData d.P D).lookup go!"lease").getD ∅ = ∅ :=
-    imageLeasesAt_nil hTnil hleaseI
-  ihave #Hlrev2 : lease.lessorRevocable (mvcc.api.mvccLeases E.γ) $$ []
-  · have heq : lease.lessorModeIs (GF := etcdDistGF) (mvcc.api.mvccLeases E.γ) (decide (E.lm = .mono)) =
-        lease.lessorRevocable (mvcc.api.mvccLeases E.γ) := by
-      rw [apply.AEnv.lm_of_lg_false hlgE]; rfl
-    rw [← heq]; iexact Hlrev
-  ihave HRS : E.RO r0 $$ [HRS]
-  · rw [← srvRestRpB_false E γr A r0 Hlg0, ← srvRestRpMB_lg_false E γr A r0 Hlg0]; iexact HRS
-  have hbe0 : backend.bktEnts (((backend.rbData d.P D).lookup go!"lease").getD ∅) =
-      ([] : List (w64 × w64 × w64)).map lease.leaseRecEnc := by
-    rw [hlease]
-    exact List.eq_nil_of_length_eq_zero ((mvcc.bktEnts_length ∅).trans GMap.map_size_empty)
-  have hids : srvIds E (appliedTableM γr A').ids = [] := by simp [srvIds, hlgE]
-  have hLr : ([] : List w64) = srvIds E (appliedTableM γr A').ids := hids.symm
-  have hnlE : ∀ (k : GoString) (id : w64), mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))
-      !! ⟨k⟩ = some id → id ∈ ([] : List w64) := by
-    intro k id h
-    rw [mvcc.leaseItemsOf_zero _ (mvcc.stateAfter_leaseZero _ hnl)] at h; simp at h
-  have hUok : srvEverOk E A' (([] : List w64) ++ ([] : List (w64 × w64 × w64)).map (·.1)) :=
-    ⟨fun _ => rfl, fun _ u hu => by simp at hu⟩
-  have hbkG : ∀ n, membership.clusterBkts n ∨ restSet E.authMode n →
-      (apply.restLeasesWith (fun _ => 0) (srvIds E (appliedTableM γr A').ids)
-        (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))).bk.lookup n =
-      (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]>
-        (backend.rbData d.P D))).lookup n := by
-    intro n hn
-    rw [hids, apply.restLeasesWith_nil, hlease]
-    exact snapRestImgM_bk E.authMode γr d.P D A' hany hon hA'.1 n hn
-  ihave #HWltR0 : □ (∀ (γl : GName) (id tr : w64),
-      ⌜(id, tr) ∈ ([] : List (w64 × w64 × w64)).map (fun x => (x.1, x.2.1))⌝ -∗
+  ihave #HkO := HkM
+  iunfold srvKVInvsU at HkO
+  icases HkO with ⟨#HkO, -⟩
+  iunfold srvKVInvs at HkO
+  icases HkO with ⟨#HkI, -, #HrI, -⟩
+  imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HAlb with %Hpl
+  imod kv_grantLog_nodup_on γr.raft γr.kv A' $$ HkI HrI HAlb with %Hnd
+  rw [← hlmk] at Hpl Hnd
+  unfold imageLeasesAtM at hleaseI
+  ihave ⟨%f0, %_, HRO, HL0, #HGI, #HRq, HEv⟩ := srvRestRpMB_open E γr A r0 $$ HRS
+  ihave ⟨%U, HEvU, %HUok⟩ := srvEver_open E A $$ HEv
+  have hnT' := appliedTableM_nodup γr A'
+  obtain ⟨recs, hbe, hperm', hrem0, hge, hrecB, hrecT⟩ :=
+    imageLeasesAtT_recs hnT' hleaseI
+  -- When the log grants no leases, the table and the records are both empty.
+  have hnone : E.lg = false → (appliedTableM γr A').ids = [] := by
+    intro h
+    rw [appliedTableM_true, hpre0, List.nil_append,
+      kvLeasesOn_none _ A' (apply.AEnv.lm_of_lg_false h ▸ Hpl)]
+    rfl
+  have hlgf : E.lg = false → recs = [] ∧ decide (E.lm = .mono) = false := by
+    intro h
+    have hp := hperm'.length_eq
+    rw [hnone h, List.length_map, List.length_nil] at hp
+    exact ⟨List.eq_nil_of_length_eq_zero hp, by rw [apply.AEnv.lm_of_lg_false h]; rfl⟩
+  have hids : srvIds E (appliedTableM γr A').ids = (appliedTableM γr A').ids := by
+    cases h : E.lg
+    · simp [srvIds, h, hnone h]
+    · simp [srvIds, h]
+  have hlive : ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))
+      !! ⟨k⟩ = some id → id ∈ srvIds E (appliedTableM γr A').ids := by
+    rw [hids]; exact hnl
+  have hmlg : decide (E.lm = .mono) = true → E.lg = true := by
+    intro hm
+    cases h : E.lg
+    · rw [(hlgf h).2] at hm; cases hm
+    · rfl
+  have hseen : ∀ u ∈ U, E.lg = true := by
+    intro u hu
+    cases h : E.lg
+    · rw [HUok.1 h] at hu; cases hu
+    · rfl
+  have hsI : E.lg = true → ∀ X : List w64, srvIds E X = X :=
+    fun h X => by simp [srvIds, h]
+  -- Replay the TTL pin at the image's log and the installed lessor's minimum.
+  ihave %hργ : ⌜ρ.rd = γr⌝ $$ []
+  · ihave #HsrvR := Hsrv
+    iunfold isServerM at HsrvR
+    icases HsrvR with ⟨%h, -⟩
+    ipureintro; exact h
+  imod restart_ttlPin γr A' hpre0 γr.kv.lt.mt rfl recs hperm' hrecT $$ HkI HrI HAlb with #HWltRg
+  ihave #HWltR : □ (∀ (γl : GName) (id tr : w64), ⌜(id, tr) ∈ recs.map (fun x => (x.1, x.2.1))⌝ -∗
       srvWlt ρ.kv γl id (sint.Z (lease.grantTTL ρ.kv.lt.mt tr))) $$ []
-  · iintro !> %_ %_ %_ %hm
-    exfalso; simp at hm
+  · imodintro; iExactEq HWltRg; subst hργ; rfl
+  obtain ⟨f, hfT, hfb⟩ := hleaseI
+  have hmodes (hlgE : E.lg = true) : E.lm = .mono ∨ E.lm = .revocable := by
+    have hc := hlgE
+    rw [apply.AEnv.lg_eq] at hc
+    revert hc
+    cases E.lm
+    · intro hc; simp at hc
+    · intro _; exact Or.inl rfl
+    · intro _; exact Or.inr rfl
+  -- Monotone logs retain every old live id. With revocation, distinct grant
+  -- ids prevent a restored id from changing its request across the prefix.
+  have hUq : (decide (E.lm = .mono) = true → ∀ u ∈ U, u ∈ srvIds E (appliedTableM γr A).ids) →
+      ∀ x ∈ recs, x.1 ∈ U → ∃ q ∈ appliedTableM γr A, q.1 = x.1 ∧
+        q.2 = tableReq (appliedTableM γr A') x.1 := by
+    intro hmU x hx hxU
+    have hxT' : x.1 ∈ (appliedTableM γr A').ids := hperm'.mem_iff.1 (List.mem_map.2 ⟨x, hx, rfl⟩)
+    obtain ⟨q, hq, hq1⟩ := List.mem_map.1 hxT'
+    refine ⟨q, ?_, hq1, ?_⟩
+    · rcases hmodes (hseen x.1 hxU) with hm | hm
+      · have hxT : x.1 ∈ (appliedTableM γr A).ids := by
+          have := hmU (by simp [hm]) x.1 hxU; rwa [hsI (hseen x.1 hxU)] at this
+        obtain ⟨q0, hq0, hq01⟩ := List.mem_map.1 hxT
+        have hq0' := appliedTableM_mono_mem γr hAA' (hm ▸ Hpl) q0 hq0
+        have heq := table_eq_of_id hnT' hq0' hq (hq01.trans hq1.symm)
+        rw [← heq]; exact hq0
+      · exact appliedTableM_rev_mem γr hAA' (Hnd hm) q
+          (by rw [hq1]; exact HUok.2 hm x.1 hxU) hq
+    · rw [← hq1, tableReq_of_mem hnT' hq]
+  have hrmono : decide (E.lm = .mono) = true →
+      ∀ id ∈ srvIds E (appliedTableM γr A).ids, id ∈ recs.map (·.1) := by
+    intro hm id hid
+    rw [hsI (hmlg hm)] at hid
+    exact hperm'.mem_iff.2 (appliedTableM_mono_sub γr hAA' ((of_decide_eq_true hm) ▸ Hpl) id hid)
+  have hrUL : decide (E.lm = .mono) = false →
+      ∀ id ∈ recs.map (·.1), id ∈ U → id ∈ srvIds E (appliedTableM γr A).ids := by
+    intro hm id hid hU
+    rw [hsI (hseen id hU)]
+    have hr : E.lm = .revocable := by
+      rcases hmodes (hseen id hU) with h | h
+      · simp [h] at hm
+      · exact h
+    exact appliedTableM_granted_live γr hAA' (Hnd hr) id (HUok.2 hr id hU) (hperm'.mem_iff.1 hid)
+  have hreq : ∀ x ∈ recs, sint.Z (tableReq (appliedTableM γr A') x.1) ≤ sint.Z x.2.1 := by
+    intro x hx
+    obtain ⟨q, hq, hq1⟩ := List.mem_map.1 (hperm'.mem_iff.1 (List.mem_map.2 ⟨x, hx, rfl⟩))
+    rw [← hq1, tableReq_of_mem hnT' hq]
+    exact hge x hx q hq hq1
+  have hperm : (srvIds E (appliedTableM γr A').ids).Perm (recs.map (·.1)) := by
+    rw [hids]; exact hperm'.symm
+  -- the walk's lessor premises
+  ihave #HRqs : □ (⌜decide (E.lm = .mono) = true → ∀ u ∈ U, u ∈ srvIds E (appliedTableM γr A).ids⌝ -∗
+      [∗list] x ∈ recs, ⌜x.1 ∉ U⌝ ∨
+        lease.leaseReqIs (mvcc.api.mvccLeases E.γ) x.1 (tableReq (appliedTableM γr A') x.1)) $$ []
+  · cases h : E.lg
+    · rw [(hlgf h).1]
+      iintro !> -; iapply BigSepL.bigSepL_nil; iempintro
+    ihave #HRq2 : srvReqs E (appliedTableM γr A) $$ []
+    · iunfold srvReqsIf at HRq; isimp only [h, ↓reduceIte] at HRq; iexact HRq
+    iunfold srvReqs at HRq2
+    iintro !> %hmU
+    have key : □ (∀ p : w64 × w64, ⌜p ∈ appliedTableM γr A⌝ -∗
+        lease.leaseReqIs (mvcc.api.mvccLeases E.γ) p.1 p.2) ⊢
+        [∗list] x ∈ recs, (⌜x.1 ∉ U⌝ ∨
+          lease.leaseReqIs (GF := etcdDistGF) (mvcc.api.mvccLeases E.γ) x.1 (tableReq (appliedTableM γr A') x.1)) := by
+      apply BigSepL.bigSepL_intro
+      intro k x hk
+      refine intuitionistically_elim.trans ?_
+      iintro #H
+      by_cases hxU : x.1 ∈ U
+      · obtain ⟨q, hq, hq1, hq2⟩ := hUq hmU x (List.mem_of_getElem? hk) hxU
+        iright
+        rw [← hq2, ← hq1]
+        iapply H; ipureintro; exact hq
+      · ileft; ipureintro; exact hxU
+    iapply key
+    iexact HRq2
+  ihave #HGrs : □ ([∗list] id ∈ recs.map (·.1), lease.leaseGranted (mvcc.api.mvccLeases E.γ) id) $$ []
+  · cases h : E.lg
+    · rw [(hlgf h).1]
+      simp only [List.map_nil]
+      iintro !>; iapply BigSepL.bigSepL_nil; iempintro
+    ihave #HGr : srvGrantable E $$ []
+    · iunfold srvGrantIf at HGI; isimp only [h, ↓reduceIte] at HGI; iexact HGI
+    iunfold srvGrantable at HGr
+    icases HGr with ⟨#HGall, -⟩
+    iintro !>
+    have key : □ (∀ id : w64, lease.leaseGranted (GF := etcdDistGF) (mvcc.api.mvccLeases E.γ) id) ⊢
+        [∗list] id ∈ recs.map (·.1), lease.leaseGranted (mvcc.api.mvccLeases E.γ) id := by
+      apply BigSepL.bigSepL_intro
+      intro k x hk
+      refine intuitionistically_elim.trans ?_
+      iintro #H; iapply H
+    iapply key; iexact HGall
   iapply wp_fupd
   iapply (applySnapshot_walkPinned L fresh cn dep bl i γd γf p γil gBoot owner δ ic γr.raft.raft.boot.length hSnap Hr
     hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe
     Hp hsh hWA hj s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi d D lgh hkb hdbo hsop hP
     hmmap hdd tI hmeta st b hle hp hLR al ast lp cl x A hRO hany hon (fun _ => authRecoverOn_glue hRec)
-    false [] [] (fun _ => 0) [] []
-    hbe0 (fun h => by cases h) (by simp) (fun h => by cases h) (by simp) List.Perm.nil (by simp) (by simp)
-    (fun _ => ⟨rfl, rfl⟩) r0 u hxA hbr hstart hSTP hCIg γp hrbw stp i0 J hSdd hnf hNAB halarm
-    halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst hnlE hNMB hmemb hClose hCRec memI himg hA'.2 hurl
+    (decide (E.lm = .mono)) recs U (tableReq (appliedTableM γr A'))
+    (srvIds E (appliedTableM γr A').ids) (srvIds E (appliedTableM γr A).ids)
+    hbe hrmono hrUL hmlg hreq hperm hrem0 hrecB hlgf
+    (apply.restLeasesWith f0 (srvIds E (appliedTableM γr A).ids) r0) u hxA hbr hstart hSTP hCIg γp hrbw stp i0 J hSdd hnf hNAB halarm
+    halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst hlive hNMB hmemb hClose hCRec memI himg hA'.2 hurl
     hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad
     hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt _ hcl rfl (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) TMo TMoh
-    hc0 hch hlog0 hlg hgate reg hr hγ hCb hHn)
-    $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
+    hc0 hch hlog0 hopen hgate reg hr hγ hCb hHn)
+    $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
   · iframe #
-    iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRS HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
-    rw [apply.ltHalf_false E [] hlgE, apply.everOwn_false E [] hlgE]
-    simp only [List.map_nil]
-    try (isplitr; · first | iexact HrtC | (iintro !>; iexact HrtC))
-    isplitr; · itrivial
-    isplitr; · itrivial
-    isplitr; · iintro !> -; iapply BigSepL.bigSepL_nil; iempintro
-    iintro !>; iapply BigSepL.bigSepL_nil; iempintro
+    iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
+    all_goals first | iexact HrtC | (iintro !>; iexact HrtC)
   iintro !> ⟨Hw, Hrcv, Htk, Hboot, HwT, Hrtm, Hclh⟩
+  have hUok' : srvEverOk E A' (U ++ recs.map (·.1)) := by
+    refine ⟨fun h => (by rw [HUok.1 h, (hlgf h).1]; rfl), fun hr u hu => ?_⟩
+    rcases List.mem_append.1 hu with h | h
+    · exact srvGrantLog_prefix hAA' u (HUok.2 hr u h)
+    · exact appliedTableM_ids_granted γr hpre0 A' u (hperm'.mem_iff.1 h)
+  have hbkG := snap_bkG E.authMode γr d.P D A' hany hon hA'.1 f (srvIds E (appliedTableM γr A').ids)
+    (by rw [hids]; exact hfb)
+  have hreqT : E.lg = true → ∀ p ∈ appliedTableM γr A', ∃ x ∈ recs, x.1 = p.1 ∧
+      tableReq (appliedTableM γr A') x.1 = p.2 := by
+    intro _ p hp
+    obtain ⟨x, hx, hx1⟩ := List.mem_map.1 (hperm'.mem_iff.2 (List.mem_map.2 ⟨p, hp, rfl⟩))
+    exact ⟨x, hx, hx1, by rw [hx1, tableReq_of_mem hnT' hp]⟩
+  ihave %hmtE := isServerM_mt s γ ci TM E ρ γr Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) CIP HkS TMo TMoh $$ Hsrv
   ihave Hpost := (srvSnapApplied_of_incoming (k0 := k0) fresh hAG hGL hAt hDt hSRD hLk hGrant hCk hTTL
       hRv hMID hLead hTerm hFS hCIg Hp hSnap s ep sv hcsz γ ci TM E ρ γr cfg hk d D ⟨hP.2.2.1, hP.2.2.2⟩
       hmbP.1 hmbP.2.2 al ast lp cl x A hlp γp S memI γn t c idm quota wad A' hxA.1 hAA'
-      (fun k id h => by rw [hids]; exact hnlE k id h) hA'.2 hcatch hany hon hcl
-      [] [] [] (fun _ => 0) (fun _ => 0) hLr hUok hbkG
-      (fun h => by rw [hlgE] at h; cases h) (fun h => by rw [hlgE] at h; cases h)
+      hlive hA'.2 hcatch hany hon hcl (srvIds E (appliedTableM γr A').ids) recs U
+      (tableReq (appliedTableM γr A')) f rfl hUok' hbkG (fun _ => by rw [hmtE]; exact hfT) hreqT
       p γil gBoot TMo TMoh IrIn QIn) $$ [Hw Hclh]
   · iframe #
     iframe Hw Hclh
-    unfold srvGrantIf; rw [hlgE]; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
   imod Hpost
   imodintro
   iapply HΦ

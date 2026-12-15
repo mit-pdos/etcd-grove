@@ -429,7 +429,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
     hTODO hrb TMo TMoh Mpin.Own Mpin.Cb Mpin.Hn s ep ap sn sv γ ci TM E ρ γr ai at0 sd0 nc
       { cfg with SnapshotCount' := sc, SnapshotCatchUpEntries' := scu } ss hk hai hcsz d D lgh hkb
       hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega) (by omega)
-      al ast lp cl x A r0 hRO A' u HxA Hif.hst
+      al ast lp cl x A r0 hRO A' u HxA Hif.hst Hif.nolease
       hbr hlp γp stp
       i0 J HddS' hCb hHn hnf Hif.halarm
       halbi hmbP Hif.hmemb _ Hif.himg hurlI hmszI Hvot γN tl c prs γN.dir ps' _ rfl Hdk0.net hiffI Hcl sm0 cs
@@ -441,7 +441,8 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
       (by first | exact Hif.hA' | (rw [hon]; exact Hif.hA')) hcatch (by first | exact Hif.hlease | (rw [hon]; exact Hif.hlease)) (by rw [hraft]) (by rw [hraft]) Hmo hany
       (by rw [hM]; exact ⟨⟨halbi.2.1, halbi.2.2.1, halbi.2.2.2⟩, Hif.hauthI,
         by have := Hif.len; omega⟩)
-      γnc γn q hns (rtMax rtm rt) hrtP hc0 hch hlog0 hlg reg hrPin hγPin
+      γnc γn q hns (rtMax rtm rt) hrtP hc0 hch hlog0
+      (fun ls => srvPrI_rbUpdAll_noGrant γr _ ls (by rw [hraft]) hlg) reg hrPin hγPin
   ihave #HsrvG := Hsrv
   iunfold isServerM at HsrvG
   icases HsrvG with ⟨-, #HsciG, -, -⟩

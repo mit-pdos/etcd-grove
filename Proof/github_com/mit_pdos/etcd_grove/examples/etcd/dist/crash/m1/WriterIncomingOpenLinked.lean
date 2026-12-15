@@ -66,6 +66,12 @@ theorem incomingTicket_at (γ : ApplyNames) (π : ApplyPhys) (n : mvcc.KBReal) (
     incomingTicket (GF := GF) γ π {n with be := b, γB := δ} D γs γr lw s γm ρ n.γB =
       incomingTicket γ π n D γs γr lw s γm ρ n.γB := rfl
 
+/-- The update required by the MVCC storage constructor at the installed writer.
+Only this step of the incoming snapshot needs the unrestricted lease update. -/
+abbrev incomingStorageOpenOk (γr : ReadNames) (k0 : Nat) : Prop :=
+  ∀ ls, kvInv (GF := GF) γr.raft γr.kv ∗ srvRaftLogInv γr.raft ⊢
+    mvcc.rbUpdAll (srvPrI γr k0 ls)
+
 /-- The successful open branch of applySnapshot, through SetBackend. The
 two reader slots are for apply and the storage monitor. The remaining
 write tokens are for lease, hook, cluster and alarm recovery. -/
@@ -86,7 +92,7 @@ theorem wp_ci_installOpened
     (loc : Loc) (δ : BNames) (γp : Perennial.EtcdGrove.WTNames)
     (hT : threadBound GF ≤ rdPoolN) (hrbw : receiptBound GF ≤ 2 ^ 60)
     (hP : mvcc.bridgeParams n.P) (hlp : mvcc.leaseParams n.P) (hcm : n.cm = true)
-    (hpre : γr.raft.pre = []) (hlg : γr.kv.lg = false) :
+    (hopen : incomingStorageOpenOk (GF := GF) γr k0) :
     let M := ((⊤ ∖ ↑ciN) ∖ ↑dataBN) ∖ ↑cmtN
     let π' := futPhys π n.γB
     let q := (1 : Qp).half.half
@@ -173,7 +179,7 @@ theorem wp_ci_installOpened
   icases toks_take n.γB.wb _ 1 (by unfold wbInit; omega) $$ Hwb with ⟨Hwb,Hw2⟩
   imod srvWTStock_alloc γp.cnt n (wbInit - 6 - 1 - 1) (by unfold wbInit; omega) ⊤ $$ Hwb with #Hs
   ihave #Hsup := wbSupply_of_stock E γp n $$ [$HWP $Hs]
-  ihave #HU := srvPrI_rbUpdAll_noGrant γr k0 π.ls hpre hlg $$ [$Hkv $Hlog]
+  ihave #HU := hopen π.ls $$ [$Hkv $Hlog]
   imod Hopen $$ %(kvModel γr.kv A) %(crevOf γr.kv A) %u [Hstock Hdl Hsr HwReg Hw1 Hw2 Hos]
     with ⟨Hfor,Hrt1,Hrt2⟩
   · rw [etcdStorage_rest]

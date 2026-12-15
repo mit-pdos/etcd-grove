@@ -281,7 +281,8 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     -- The old backend retains its own lock predicate through the swap.
     (TMo : TMFam etcdDistGF) (TMoh : ApplyNames → TMFam etcdDistGF)
     (hc0 : γr.kv.c0 = W64 0) (hch : γr.kv.ch0 = apply.alarmChain true false false)
-    (hlog0 : γr.kv.log0 = [[], []]) (hlg : γr.kv.lg = false) (hgate : ¬ E.adminGate)
+    (hlog0 : γr.kv.log0 = [[], []])
+    (hopen : incomingStorageOpenOk (GF := etcdDistGF) γr k0) (hgate : ¬ E.adminGate)
     (reg : GName) (hr : γr.raft.raft = { (memberDataNU cn dep bl i).γ with reg := reg })
     (hγ : γ = δ.withPh γ.ph)
     (hCb : Cb = (memberPinStore cn dep bl i L γd γf owner δ ic p).Cb)
@@ -389,7 +390,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     hstart hSTP hCIg γp hrbw stp i0 J hSdd hnf hNAB halarm halbi hmbP hlpw hNAuB A' hauthI hAA' hiA hst
     hnl hNMB hmemb hClose hCRec memI himg hmem hurl hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm
     hdir hdok hps hlid hNUA msi cs0 fg quota wad hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt cw hcl hcwA
-    PrOld TMo TMoh hc0 hch hlog0 hlg hgate reg hr hγ hCb hHn S Lk CIP HkS IrIn QIn TMn
+    PrOld TMo TMoh hc0 hch hlog0 hopen hgate reg hr hγ hCb hHn S Lk CIP HkS IrIn QIn TMn
   subst Hn
   wp_start as ⟨⟨Hclh, Hle⟩, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, ⟨%js, %isrc, HSsrc⟩, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #HlMtW, #HWltR, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, %Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA'⟩
   ihave #Hsrv' := Hsrv
@@ -681,7 +682,7 @@ theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
       γr ρ.lw k0 γil d' D hmeta rfl rfl
       ⟨by simp [s', ciEff, π', π0], by simp [s', ciEff, π', π0]⟩ (by simpa [π', π0] using hle)
       hstart rfl rfl p ρ0 ρIn (S.Tk γB iN J sv.Metadata'.Index') RIn (config.backendPathOf cfg.DataDir')
-      TMin PkhIn Qo iN bm hbm hret d.be d.γB γp Htb0 hrbw hbr' hlpw hcm' hpre hlg)
+      TMin PkhIn Qo iN bm hbm hret d.be d.γB γp Htb0 hrbw hbr' hlpw hcm' hopen)
     $$ [Hown Hrtm Hnew Hls' Hlast Hbo Hpin0 HwReg Hoo Hst Hout] as
       ⟨Hcur, #Hreg', Hown, Hrtm, HTk, ⟨Hnm, #HRmF⟩, Hpin, #HshO, HrQ, Hback, Hswap, HnCk, HmB',
        #HnBS, #HnSC, HnTok, HnOk, #Hhv0, HnH, HnRB, HnRA, HnPl, HnOh, HnOB, HrtA, HrtM, #HnS, Hnwb,
