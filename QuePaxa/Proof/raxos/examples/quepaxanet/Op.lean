@@ -173,7 +173,7 @@ theorem wp_Op (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
   wp_start as ⟨#Hsys, HU⟩
   ihave HU := slotUpd_opUpd γ i Ψ $$ HU
   iunfold isSysL at Hsys
-  icases Hsys with ⟨%rs, %rls, %Hcl, #Hf, #Hmu, #Hreps, #Hsh⟩
+  icases Hsys with ⟨%rs, %rls, %Hcl, #Hf, ⟨%γHmu, #Hmu⟩, #Hreps, #Hsh⟩
   obtain ⟨hc, hrl⟩ := Hcl
   ihave #Hsh2 := Hsh
   iunfold sharedRes at Hsh2

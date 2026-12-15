@@ -120,7 +120,7 @@ def swift.rcvrRes [SwCfg] (r : Loc) (γc γm : GName) : IProp netDistGF :=
     swift.anyInv r ∗
     swift.fld r go!"qs" ↦□ qs ∗ replica.quorum.isQS qs N ∗
     swift.fld r go!"recover" ↦□ rc ∗ isChanBag γrc rc (swift.recoverOk r) ∗
-    sync.isMutex (swift.fld r go!"ballotL") (swift.ballotLInv r))
+    (∃ γm, sync.isMutex γm (swift.fld r go!"ballotL") (swift.ballotLInv r)))
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in

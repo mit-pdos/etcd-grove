@@ -38,7 +38,8 @@ theorem rafthttp.streamReader.stop.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   (try wp_auto)
-  wp_apply sync.Mutex.wp_Lock _ (srLockInv cr) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (srLockInv cr) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   (try wp_auto)
   iunfold context.cancelSpec at Hcancel
   wp_apply Hcancel

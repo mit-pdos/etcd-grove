@@ -163,7 +163,7 @@ abbrev counterState (γ : GName) (s : w64) : IProp GF := ghostVar γ (1 : Qp).ha
 
 /-- The counter `c` (persistent; see the file header). -/
 def isCounter (γ : GName) (c : Loc) : IProp GF :=
-  iprop(sync.isMutex (muAddr c) (counterR γ c))
+  iprop(∃ γm, sync.isMutex γm (muAddr c) (counterR γ c))
 
 instance isCounter_persistent (γ : GName) (c : Loc) : Persistent (isCounter (GF := GF) γ c) := by
   unfold isCounter; infer_instance

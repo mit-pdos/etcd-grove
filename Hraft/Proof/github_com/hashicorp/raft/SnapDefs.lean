@@ -32,7 +32,7 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 (read-only) and its byte count under its mutex. -/
 def countingReaderIs (cr : Loc) (rd : GoInterface) : IProp GF :=
   iprop(cr.[countingReader, go!"reader"] ↦□ rd ∗
-    sync.isMutex (cr.[countingReader, go!"mu"]) (∃ n : w64, cr.[countingReader, go!"bytes"] ↦ n))
+    (∃ γm, sync.isMutex γm (cr.[countingReader, go!"mu"]) (∃ n : w64, cr.[countingReader, go!"bytes"] ↦ n)))
 
 instance countingReaderIs_persistent cr rd : Persistent (countingReaderIs (GF := GF) cr rd) := by
   unfold countingReaderIs; infer_instance

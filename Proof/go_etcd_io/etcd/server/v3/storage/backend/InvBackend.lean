@@ -51,6 +51,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DlLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.TrkModel
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.CrashLaws
 public import Perennial.Ghost.GhostVar
+public import Proof.sync.MutexNames
 public import Perennial.Ghost.GhostMap
 public import Perennial.Ghost.DGhostVar
 public import Perennial.Ghost.MonoNat
@@ -173,6 +174,10 @@ structure BNames where
   (`rtPhB`), and half the
   client's (`hkcOwn`), which a commit moves through the client's law (`hkcLaw`) -/
   hkc : GName
+  /-- The batch lock's names (`muOf t`: `sync.isMutex γ.mu`, `sync.ownMutex γ.mu`; the `sync.Mutex`
+  port, 2026-12-15): allocated with the others (`sync.mutexFresh`), the mutex initialized at them
+  (`sync.init_Mutex_at`) -/
+  mu : internal.sync.LockNames
 
 /-- The write-back tokens a new backend provides: the batch lock's budget bounds the read
 buffer's version plus the tokens out below `2 ^ 62` (`bgOk`; the version starts at 0). -/
@@ -1613,7 +1618,7 @@ def batchFree (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc)
 /-- The batch lock held, in state `st` (its transaction `t`, its database `db`). -/
 def batchLockedAt (γ : BNames) (P : BParams) (b t db : Loc) (st : BSess) (c : Bool := false) :
     IProp GF :=
-  iprop(sync.ownMutex (muOf t) ∗ batchPhys γ P b t db st ∗ batchGhost γ P st c ∗ ⌜sessWf P st⌝)
+  iprop(sync.ownMutex γ.mu (muOf t) ∗ batchPhys γ P b t db st ∗ batchGhost γ P st c ∗ ⌜sessWf P st⌝)
 
 /-- The batch lock held by the client, in state `st`. (A1.4 of `auth-schema-srv`, 2026-11-17) In the
 mode `c`: the client-facing `false` (every spec's `batchLocked γ P b st`), no claimed writes outside the
@@ -3239,10 +3244,10 @@ def isBackendX (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (C : IPro
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗
     rtmuOf (baseOf rt) ↦□ tm ∗ hooksSpec γ P Pk b t h ∗
-    sync.isMutex (muOf t) (batchFree γ P W Pk b t) ∗
+    sync.isMutex γ.mu (muOf t) (batchFree γ P W Pk b t) ∗
     sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
-    sync.isMutex (cmuOf b) (cacheRes γ P b) ∗ cacheInv γ ∗ metricsInv b ∗
+    (∃ γm, sync.isMutex γm (cmuOf b) (cacheRes γ P b)) ∗ cacheInv γ ∗ metricsInv b ∗
     sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
     isDB db γ.db ∗ ⌜P.Wf⌝ ∗
     -- (2026-11-04, R2b-3c) the database and its file
@@ -3277,10 +3282,10 @@ def isBackendXH (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (Pr : GM
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗
     rtmuOf (baseOf rt) ↦□ tm ∗ hooksSpecH γ P Pk Pkh Sv b t h Pr Hk ∗ □ (Sv -∗ Pkh -∗ Pk) ∗
-    sync.isMutex (muOf t) (batchFree γ P W Pk b t Pr) ∗
+    sync.isMutex γ.mu (muOf t) (batchFree γ P W Pk b t Pr) ∗
     sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
-    sync.isMutex (cmuOf b) (cacheRes γ P b) ∗ cacheInv γ ∗ metricsInv b ∗
+    (∃ γm, sync.isMutex γm (cmuOf b) (cacheRes γ P b)) ∗ cacheInv γ ∗ metricsInv b ∗
     sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
     isDB db γ.db ∗ ⌜P.Wf⌝ ∗
     (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
@@ -3316,10 +3321,10 @@ def isBackendS (γ : BNames) (P : BParams) (W Pk Pkh Sv : IProp GF) (b : Loc)
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗
     rtmuOf (baseOf rt) ↦□ tm ∗ hooksSpecH γ P Pk Pkh Sv b t h Pr Hk ∗ □ (Sv -∗ Pkh -∗ Pk) ∗
-    sync.isMutex (muOf t) (batchFree γ P W Pk b t Pr) ∗
+    sync.isMutex γ.mu (muOf t) (batchFree γ P W Pk b t Pr) ∗
     sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
-    sync.isMutex (cmuOf b) (cacheRes γ P b) ∗ cacheInv γ ∗ metricsInv b ∗
+    (∃ γm, sync.isMutex γm (cmuOf b) (cacheRes γ P b)) ∗ cacheInv γ ∗ metricsInv b ∗
     sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
     isDB db γ.db ∗ ⌜P.Wf⌝ ∗
     (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗

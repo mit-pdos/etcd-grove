@@ -46,7 +46,8 @@ theorem history.now.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := h
   unfold isHist
   icases Hi with ⟨%Hrb, #Hround, #Hmu, #Hinv, #Hclk⟩
   wp_take_receipt as Hr
-  wp_apply wp_Lock (hMu h) (histR h γr) $$ [] as ⟨Hlocked, HR⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply wp_Lock _ (hMu h) (histR h γr) $$ [] as ⟨Hlocked, HR⟩
   · iframe Hmu; (try iPkgInit)
   unfold histR
   icases HR with ⟨%c, %sl, %ops, %abs, Hcl, Hops, #Hsl, Hcap, Hrc, Habs, Hl⟩
@@ -64,7 +65,7 @@ theorem history.now.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := h
     with ⟨Hw, Hl, Hcl, Hops, #Hlb, %Hlt2⟩
   imodintro
   rw [Qp.half_add_half]
-  wp_apply wp_Unlock (hMu h) (histR h γr) $$ [Hlocked Hcl Hops Hcap Hrc Habs Hl]
+  wp_apply wp_Unlock _ (hMu h) (histR h γr) $$ [Hlocked Hcl Hops Hcap Hrc Habs Hl]
   · iframe Hlocked
     (try iPkgInit)
     unfold histR
@@ -86,7 +87,7 @@ theorem history.now.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := h
     isplitr
     · iexact Hround
     isplitr
-    · iexact Hmu
+    · iexists _; iexact Hmu
     iframe Hinv Hclk
   iframe Hlb
   ipureintro

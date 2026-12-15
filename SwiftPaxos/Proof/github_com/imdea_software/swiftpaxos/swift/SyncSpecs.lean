@@ -168,9 +168,9 @@ def swift.syncCtx (γ : sp.Names) (N r : Nat) (n : swift.SyncN) (rp : Loc) : IPr
   iprop(∃ dm : GoSlice, swift.fld rp go!"delivered" ↦□ dm ∗
     github_com.orcaman.concurrent_map.isCMapV dm n.γdl swift.deliveredR ∗
     inv swift.delivN (swift.delivInv γ N r n.γdl n.γx n.γxp n.γxm n.γa n.γxe n.γrm n.str) ∗
-    sync.isMutex (swift.fld rp go!"execL") (swift.execLInvE γ n.γx n.γxe n.γxm n.γxu N r rp) ∗
-    sync.isMutex (swift.fld rp go!"acceptL") (swift.acceptInv γ r rp n.γa) ∗
-    sync.isMutex (swift.fld rp go!"ballotL") (swift.ballotLInv rp) ∗
+    (∃ γm, sync.isMutex γm (swift.fld rp go!"execL") (swift.execLInvE γ n.γx n.γxe n.γxm n.γxu N r rp)) ∗
+    (∃ γm, sync.isMutex γm (swift.fld rp go!"acceptL") (swift.acceptInv γ r rp n.γa)) ∗
+    (∃ γm, sync.isMutex γm (swift.fld rp go!"ballotL") (swift.ballotLInv rp)) ∗
     swift.anyInv rp ∗ globalAddr swift.SyncHook ↦□ func.nil ∗
     swift.fld rp go!"fixedMajority" ↦□ true ∗
     (∃ qs : Loc, swift.fld rp go!"qs" ↦□ qs ∗ replica.quorum.isQS qs N) ∗
@@ -178,9 +178,9 @@ def swift.syncCtx (γ : sp.Names) (N r : Nat) (n : swift.SyncN) (rp : Loc) : IPr
       ⌜sint.Z hsl.len = 10010001⌝ ∗ swift.fld rp go!"Replica" ↦□ rr ∗
       replica.fld rr go!"Shutdown" ↦□ false) ∗
     (∃ (dmc : GoSlice) (d : w64),
-      sync.isMutex (swift.fld rp go!"cntL") (swift.cntLInvR rp dmc n.γdl n.γn d)) ∗
+      (∃ γm, sync.isMutex γm (swift.fld rp go!"cntL") (swift.cntLInvR rp dmc n.γdl n.γn d))) ∗
     ⌜n.N = N⌝ ∗
-    sync.isMutex (swift.fld rp go!"cntL") (swift.cntLInvR rp n.dm n.γdl n.γn n.d) ∗
+    (∃ γm, sync.isMutex γm (swift.fld rp go!"cntL") (swift.cntLInvR rp n.dm n.γdl n.γn n.d)) ∗
     swift.descPoolCtx (swift.descDFA n.γsh) rp ∗
     -- round 27 (D24): the descriptors' spawn context (`descDSCtx`'s)
     inv swift.shN (swift.shInv n.γsh) ∗ globalAddr swift.MaxDescRoutines ↦□ n.d ∗

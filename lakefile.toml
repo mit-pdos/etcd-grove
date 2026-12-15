@@ -24,7 +24,7 @@ weakLeanArgs = ["-j4", "-Dweak.goose.wp.fvAnnot=false"]
 [[require]]
 name = "perennial"
 git = "https://github.com/mit-pdos/perennial"
-rev = "f90eafd53ba12618c189fb98e4fffed6d66cc2d9"
+rev = "884eceeb287bb42ed8b1289d2f580cae6d6ce579"
 
 # Everything here, laid out by kind and then by Go package path:
 #   Code/<pkg>, GeneratedProof/<pkg>  the Goose translations of raft and of etcd's

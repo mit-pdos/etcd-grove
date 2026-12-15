@@ -418,7 +418,7 @@ def isReplica (γr : RKVNames) (γp : RepNames) (r : Loc) (id : w64) (n st : Loc
     "%Hstor" ∷ ⌜γp.node.stor = kvStorIface st⌝ ∗
     -- (2026-10-19, D21 M2r) out of raft's no-snapshot mode (`KVCC`): leader transfer on
     "%Hns" ∷ ⌜γp.node.raft.reNoSnap = false⌝ ∗
-    "#Hmu" ∷ sync.isMutex (r.[RKV, go!"mu"]) (lockInv γr γp id r) ∗
+    "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (r.[RKV, go!"mu"]) (lockInv γr γp id r)) ∗
     "#Hinv" ∷ rkvInv γr)
 
 set_option synthInstance.maxHeartbeats 400000 in

@@ -35,6 +35,7 @@ theorem Consensus.SlotStats.wp_proof : Consensus.SlotStats.spec (GF := GF) := fu
   unfold consStatsRO
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hs with ⟨%γHs, #Hs⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hs] as ⟨Hlocked, Hinv⟩
   unfold statInv
   icases Hinv with ⟨%a, %b, %d, %e, Ha, Hb, Hd, He⟩

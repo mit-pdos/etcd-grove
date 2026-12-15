@@ -277,7 +277,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iexists a.ext, a.semOk, a.has, a.R, jd, nh
         iframe Hosi Hsh Habv Hdp Hdcp Hdn1 Hdl
         ipureintro; exact ⟨hd.2.2.1, hd.2.2.2.1⟩
-    · iexists (WalH.mk a inferInstance default ⟨default, default, 0⟩ [] default : WalH GF), false
+    · iexists (WalH.mk a inferInstance default ⟨default, default, 0, default⟩ [] default : WalH GF), false
       isplitr
       · ipureintro; rfl
       isplitr
@@ -364,7 +364,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iexists a.ext, a.semOk, a.has, a.R, jd, nh
         iframe Hosi Hsh Habv Hdp Hdcp Hdn1 Hdl
         ipureintro; exact ⟨hd.2.2.1, hd.2.2.2.1⟩
-    · iexists (WalH.mk a inferInstance default ⟨default, default, 0⟩ [] default : WalH GF), true
+    · iexists (WalH.mk a inferInstance default ⟨default, default, 0, default⟩ [] default : WalH GF), true
       isplitr
       · ipureintro; rfl
       isplitr
@@ -453,7 +453,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         iexists a.ext, a.semOk, a.has, a.R, jd, nh
         iframe Hosi Hsh Habv Hdp Hdcp Hdn1 Hdl
         ipureintro; exact ⟨hd.2.2.1, hd.2.2.2.1⟩
-    · iexists (WalH.mk a inferInstance default ⟨default, default, 0⟩ [] default : WalH GF), false
+    · iexists (WalH.mk a inferInstance default ⟨default, default, 0, default⟩ [] default : WalH GF), false
       isplitr
       · ipureintro; rfl
       isplitr

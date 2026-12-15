@@ -27,7 +27,7 @@ variable [π : NetProtoGS]
 abbrev conn.hijacked.spec : Prop :=
   ∀ (c : Loc) (γh : GName) (b : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-      sync.isMutex (structFieldRef net.http.conn go!"mu" c) (connMuInv c γh) ∗
+      (∃ γm, sync.isMutex γm (structFieldRef net.http.conn go!"mu" c) (connMuInv c γh)) ∗
       ghostVar γh (1 : Qp).half b }}
     (App (Val (c @!! go.GoType.PointerType net.http.conn.ty @!! go!"hijacked")) (Val #()))
   {{ RET #b; ghostVar γh (1 : Qp).half b }}

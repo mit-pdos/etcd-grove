@@ -64,8 +64,8 @@ theorem StartCompactorPerEndpoint.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Lock _ registryInv) $$ [] as ⟨Hlocked, HR⟩
-  · iframe #
+  icases Hreg with ⟨%γHreg, #Hreg⟩
+  wp_apply (sync.Mutex.wp_Lock _ _ registryInv) $$ [$Hreg] as ⟨Hlocked, HR⟩
   iunfold registryInv at HR
   icases HR with ⟨%mref, %m, Hmp, Hm, Hents⟩
   (try wp_auto)
@@ -148,7 +148,7 @@ theorem StartCompactorPerEndpoint.wp_proof
         itrivial
       (try wp_auto)
       wp_for_post
-      wp_apply (sync.Mutex.wp_Unlock _ registryInv) $$ [Hlocked Hmp Hm Hents]
+      wp_apply (sync.Mutex.wp_Unlock _ _ registryInv) $$ [Hlocked Hmp Hm Hents]
       · iframe #
         iframe Hlocked
         inext
@@ -176,7 +176,7 @@ theorem StartCompactorPerEndpoint.wp_proof
       (try wp_auto)
       wp_apply wp_with_defer as %defer2 defer2
       (try wp_auto)
-      wp_apply (sync.Mutex.wp_Lock _ registryInv) $$ [] as ⟨Hlocked2, HR2⟩
+      wp_apply (sync.Mutex.wp_Lock _ _ registryInv) $$ [] as ⟨Hlocked2, HR2⟩
       · iframe #
       iunfold registryInv at HR2
       icases HR2 with ⟨%mref2, %m2, Hmp2, Hm2, Hents2⟩
@@ -214,7 +214,7 @@ theorem StartCompactorPerEndpoint.wp_proof
         · iapply (BigSepM.bigSepM_subseteq LawfulPartialMap.delete_subset_self) $$ Hents2
         ipureintro; constructor <;> word
       · (try wp_auto)
-        wp_apply (sync.Mutex.wp_Unlock _ registryInv) $$ [Hlocked2 Hmp2 Hm2 Hents2]
+        wp_apply (sync.Mutex.wp_Unlock _ _ registryInv) $$ [Hlocked2 Hmp2 Hm2 Hents2]
         · iframe #
           iframe Hlocked2
           inext
@@ -268,7 +268,7 @@ theorem StartCompactorPerEndpoint.wp_proof
         iapply (BigSepM.bigSepM_subseteq LawfulPartialMap.delete_subset_self) $$ Hents
       ipureintro; constructor <;> word
     · (try wp_auto)
-      wp_apply (sync.Mutex.wp_Unlock _ registryInv) $$ [Hlocked Hmp Hm Hents]
+      wp_apply (sync.Mutex.wp_Unlock _ _ registryInv) $$ [Hlocked Hmp Hm Hents]
       · iframe #
         iframe Hlocked
         inext

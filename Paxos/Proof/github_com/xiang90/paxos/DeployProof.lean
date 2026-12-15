@@ -455,7 +455,7 @@ def decisionInv (Γ : Names) (dp : Loc) : IProp GF :=
 
 /-- A learner's decision (persistent). -/
 def is_decision (Γ : Names) (dp : Loc) : IProp GF :=
-  iprop(∃ mu : Loc, dp.[decision, go!"mu"] ↦□ mu ∗ sync.isMutex mu (decisionInv Γ dp))
+  iprop(∃ mu : Loc, dp.[decision, go!"mu"] ↦□ mu ∗ (∃ γm, sync.isMutex γm mu (decisionInv Γ dp)))
 
 instance is_decision_persistent (Γ : Names) (dp : Loc) :
     Persistent (is_decision (GF := GF) Γ dp) := by
@@ -470,6 +470,7 @@ theorem wp_decision_set (Γ : Names) (dp : Loc) (v : GoString) :
   unfold is_decision
   icases Hd with ⟨%mu, #Hmu, #Hlock⟩
   wp_auto
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HR⟩
   unfold decisionInv
   icases HR with ⟨%v0, %k, %n, Hval, Hknown, Hch0, -⟩
@@ -491,6 +492,7 @@ theorem wp_decision_get (Γ : Names) (dp : Loc) :
   unfold is_decision
   icases Hd with ⟨%mu, #Hmu, #Hlock⟩
   wp_auto
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HR⟩
   unfold decisionInv
   icases HR with ⟨%v0, %k, %n, Hval, Hknown, Hch0, Hif⟩
@@ -751,6 +753,7 @@ theorem NetCluster.Propose.wp_proof
   wp_method_call
   wp_call
   wp_auto
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HR⟩
   unfold clusterLock
   icases HR with ⟨%used, Husl, %Hlen, Htoks⟩

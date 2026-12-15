@@ -36,7 +36,7 @@ abbrev Replica.applyOp.spec : Prop :=
     (e : LogEntry) (dsl : GoSlice),
   e.type = W32 0 → ((ap.length : Int) + 1 < 2 ^ 61) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvraft ∗
-      sync.isMutex (r.[KReplica, go!"mu"]) (lockInv γ id r) ∗
+      (∃ γm, sync.isMutex γm (r.[KReplica, go!"mu"]) (lockInv γ id r)) ∗
       repOwn γ r ap idx csp m mA A ∗ dsl ↦*□ e.data ∗
       isCommittedLogLb γ.r.cluster (ap ++ [e]) }}
     (App (Val (r @!! go.GoType.PointerType kReplicaTy @!! go!"applyOp")) (Val #dsl))

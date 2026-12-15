@@ -64,6 +64,7 @@ theorem Recorder.record.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
+  icases Hrec with ⟨%γHrec, #Hrec⟩
   wp_apply wp_Lock $$ [$Hsync $Hrec] as ⟨Hlocked, Hinv⟩
   iunfold recLockInv at Hinv
   icases Hinv with ⟨%sl, %evs, Hevs, #Hrep, Hcap, Ha, Hrs⟩
@@ -84,7 +85,7 @@ theorem Recorder.record.wp_proof
   imod record_commit γr evs ev Q (by
       unfold Stream.Fits
       simpa [List.map_append, List.sum_append] using Hfit) $$ Ha Hau with ⟨Ha, HQ⟩
-  wp_apply wp_Unlock _ (recLockInv γr r) $$ [$Hsync $Hrec $Hlocked Hevs Ha Hsl' Hcap Hrs]
+  wp_apply wp_Unlock _ _ (recLockInv γr r) $$ [$Hsync $Hrec $Hlocked Hevs Ha Hsl' Hcap Hrs]
   · iunfold recLockInv
     iexists sl', evs ++ [ev]
     rw [List.map_append, List.sum_append, List.map_singleton, List.sum_singleton]

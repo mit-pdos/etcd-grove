@@ -313,7 +313,7 @@ place of `wdbOK`, and the writer's `fbTok` for the store's writer state `ws` (wi
 def wtxEnd' (fr : Bool) (K : BC) (tx : Loc) (r : TxReg) (X : WX) (ws : WSt) (w : WDb) :
     IProp GF :=
   iprop(K.full ∗ (wtxW K tx r false X ∨ wtxLost K tx r false X) ∗
-    wdbLive K.B K.db K.p K.sp K.t0 tx ws w ∗ sync.ownMutex K.db.[DB, go!"rwlock"] ∗
+    wdbLive K.B K.db K.p K.sp K.t0 tx ws w ∗ sync.ownMutex K.B.rwl K.db.[DB, go!"rwlock"] ∗
     ghostVar K.B.cls (1 : Qp).half false ∗
     (∃ c : TxViewC, ghostVar r.n.v 1 (c, TxX.wr X)) ∗
     ghostVar K.B.st (1 : Qp).half.half (treeData w.C, w.C.txid) ∗

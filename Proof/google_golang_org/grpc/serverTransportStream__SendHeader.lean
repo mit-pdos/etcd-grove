@@ -53,6 +53,7 @@ theorem grpc.serverTransportStream.SendHeader.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold srvHdrLk at HR
   icases HR with ⟨%hs, Hhd, Htr, Hhs⟩

@@ -56,19 +56,29 @@ theorem wp_NewCond_nn (m : GoInterfaceOk) :
   iframe #
   done
 
+/-- `cr.mu` held: the mutex's ownership, with the `isMutex` of the same ghost name (`crIs`'s is
+existential in it), which `wp_cr_unlock` gives back. -/
+def crLocked (cr : Loc) (γ : CrNames) (cn : Nat) (P : Proto GF) (hs : List w8)
+    (Z : Nat → IProp GF) : IProp GF :=
+  iprop(∃ γm, sync.isMutex γm (structFieldRef net.http.connReader go!"mu" cr) (crInv cr γ cn P hs Z) ∗
+    sync.ownMutex γm (structFieldRef net.http.connReader go!"mu" cr))
+
 /-- `cr.lock()`: the mutex held, the condition variable made. -/
 theorem wp_cr_lock (cr : Loc) (γ : CrNames) (cn : Nat) (P : Proto GF) (hs : List w8)
     (Z : Nat → IProp GF) :
     {{ crIs cr γ cn P hs Z }}
       (App (Val (cr @!! go.GoType.PointerType net.http.connReader.ty @!! go!"lock")) (Val #()))
-    {{ RET #(); sync.ownMutex (structFieldRef net.http.connReader go!"mu" cr) ∗
+    {{ RET #(); crLocked cr γ cn P hs Z ∗
         (∃ cv, crCond cr cv) ∗ crPh cr γ cn P hs Z }} := by
   wp_start as #Hcr
   iapply wp_fupd
   iunfold crIs at Hcr
   icases Hcr with ⟨#Hsync, #Hmu⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hown, Hinv⟩
+  ihave Hown : crLocked cr γ cn P hs Z $$ [Hown]
+  · iunfold crLocked; iexists γHmu; iframe Hmu Hown
   iunfold crInv at Hinv
   icases Hinv with ⟨(Hc | ⟨%cv, #Hc⟩), Hph⟩
   · wp_auto
@@ -97,13 +107,15 @@ theorem wp_cr_lock (cr : Loc) (γ : CrNames) (cn : Nat) (P : Proto GF) (hs : Lis
 /-- `cr.unlock()`. -/
 theorem wp_cr_unlock (cr : Loc) (γ : CrNames) (cn : Nat) (P : Proto GF) (hs : List w8)
     (Z : Nat → IProp GF) (cv : Loc) :
-    {{ crIs cr γ cn P hs Z ∗ sync.ownMutex (structFieldRef net.http.connReader go!"mu" cr) ∗
+    {{ crIs cr γ cn P hs Z ∗ crLocked cr γ cn P hs Z ∗
         crCond cr cv ∗ ▷ crPh cr γ cn P hs Z }}
       (App (Val (cr @!! go.GoType.PointerType net.http.connReader.ty @!! go!"unlock")) (Val #()))
     {{ RET #(); True }} := by
   wp_start as ⟨#Hcr, Hown, #Hc, Hph⟩
   iunfold crIs at Hcr
-  icases Hcr with ⟨#Hsync, #Hmu⟩
+  icases Hcr with ⟨#Hsync, -⟩
+  iunfold crLocked at Hown
+  icases Hown with ⟨%γm, #Hmu, Hown⟩
   wp_auto
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hown Hph]
   · inext
@@ -120,6 +132,7 @@ theorem wp_closeNotify (w : Loc) :
   unfold respNotify
   wp_start as #Hn
   wp_apply wp_with_defer as %defer defer
+  icases Hn with ⟨%γHn, #Hn⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hn] as ⟨Hown, %t, Ht, Hch⟩
   cases t
   · wp_auto

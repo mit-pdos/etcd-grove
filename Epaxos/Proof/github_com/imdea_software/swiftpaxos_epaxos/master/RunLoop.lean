@@ -141,6 +141,7 @@ theorem Master.run.wp_proof (hP : dlog.Logger.Printf.spec (GF := GF))
   · unfold rpcReady; iintro; icases Hready with ⟨#H, -⟩; iexact H
   wp_auto
   wp_for
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   icases (masterLockInv_iff γ m).1 $$ Hinv with ⟨%ks, %nl, %al, %pl, %ldsl, %alsl, %latsl, %ld, %alv, %lat, %fi, %Hks, Hlists, #Hldf, Hld, #Half, Halv, #Hlatf, Hlat, Hfi⟩
   obtain ⟨hnd, hsub, hnlc, halc, hplc, hldl, halvl, hlatl⟩ := Hks

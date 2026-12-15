@@ -37,6 +37,7 @@ theorem Slot.RecvBCMsgsMajV.wp_proof : Slot.RecvBCMsgsMajV.spec (GF := GF) :=
   wp_call
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hm with ⟨%γHm, #Hm⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hm] as ⟨Hlocked, Hinv⟩
   iNamed Hinv
   ihave HΦ : |={⊤}=> (ghostVar γ (1 : Qp).half st ∗

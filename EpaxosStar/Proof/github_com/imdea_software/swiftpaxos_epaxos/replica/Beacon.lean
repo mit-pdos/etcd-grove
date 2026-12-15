@@ -121,6 +121,7 @@ theorem replica.Replica.ReplyBeacon.specI_holds (hPrintf : dlog.Logger.Printf.sp
   wp_call
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold fwLockInv at HR
   icases HR with ⟨Hcore, HRext⟩
@@ -282,6 +283,7 @@ theorem replica.Replica.SendBeacon.spec_holds (hPrintf : dlog.Logger.Printf.spec
   wp_call
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold fwLockInv at HR
   icases HR with ⟨Hcore, HRext⟩

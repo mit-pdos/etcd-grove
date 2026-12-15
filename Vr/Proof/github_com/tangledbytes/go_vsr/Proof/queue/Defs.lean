@@ -60,7 +60,7 @@ def queue.isQueueDef {V : Type} [TypedPointsto (GF := GF) V] (q : Loc)
     (P : V → IProp GF) : IProp GF :=
   iprop(∃ mu : Loc,
     "#Hmu" ∷ q.[queue.Queue V, go!"mu"] ↦□ mu ∗
-    "#Hlock" ∷ sync.isMutex mu (queue.lockInv q P))
+    "*" ∷ (∃ γHlock, "#Hlock" ∷ sync.isMutex γHlock mu (queue.lockInv q P)))
 
 instance queue.isQueueDef_persistent {V : Type} [TypedPointsto (GF := GF) V] (q : Loc)
     (P : V → IProp GF) : Persistent (queue.isQueueDef q P) := by

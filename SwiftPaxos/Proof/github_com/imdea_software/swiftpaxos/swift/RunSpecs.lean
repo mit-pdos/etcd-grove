@@ -57,7 +57,7 @@ def swift.runCtx (γ : sp.Names) (γc γm γl γw γv : GName) (rp : Loc) (N r k
     swift.fld rp go!"delivered" ↦□ dm ∗
     github_com.orcaman.concurrent_map.isCMap dm swift.deliveredR ∗
     swift.readerBorrow dm swift.deliveredR ∗
-    sync.isMutex (swift.fld rp go!"cntL") (swift.cntLInv rp))
+    (∃ γm, sync.isMutex γm (swift.fld rp go!"cntL") (swift.cntLInv rp)))
 
 set_option synthInstance.maxSize 4096 in
 set_option synthInstance.maxHeartbeats 1000000 in
@@ -97,7 +97,7 @@ def swift.descR (_γd : GName) : GoString → GoInterface → IProp netDistGF :=
   fun _ v => iprop(∃ d : Loc,
     ⌜v = interface.mkOk (go.GoType.PointerType swift.commandDesc.ty) #d⌝ ∗
     -- round 46 (D60, O1-a): the entry's `successorsL` mutex (an existing entry's, for `depSpecR`)
-    sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d))
+    (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)))
 
 /-- The run loop's share of the descriptors' machinery (see the file header). -/
 def swift.descRun (γd : GName) (rp : Loc) : IProp netDistGF :=

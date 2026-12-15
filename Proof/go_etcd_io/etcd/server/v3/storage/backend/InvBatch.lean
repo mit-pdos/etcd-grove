@@ -52,7 +52,7 @@ theorem isBackend_bt (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc)
         bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
         bF go!"batchLimit" b ↦□ P.limit ∗ bF go!"hooks" b ↦□ h ∗ hooksSpecH γ P Pk Pkh Sv b t h Pr Hk ∗
         □ (Sv -∗ Pkh -∗ Pk) ∗
-        sync.isMutex (muOf t) (batchFree γ P W Pk b t Pr) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
+        sync.isMutex γ.mu (muOf t) (batchFree γ P W Pk b t Pr) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
   iintro ⟨#Hb, #Ht⟩
   unfold isBackend isBackendXH
   icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, %Pkh, %Sv, %HkC, #Ht', #-, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-, #Hhs, #Hgb, #Hm, #-, #-, #-, #-, #-, #-, #Hdb, %HP, -⟩
@@ -84,7 +84,7 @@ theorem isBackend_b (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
     isBackend γ P W Pk b Pr ⊢
       ∃ (t rt db lg : Loc), bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
         bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ metricsInv b ∗ beOf t ↦□ b ∗
-        sync.isMutex (muOf t) (batchFree γ P W Pk b t Pr) ∗
+        sync.isMutex γ.mu (muOf t) (batchFree γ P W Pk b t Pr) ∗
         sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
         sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
         isDB db γ.db ∗ cacheInv γ ∗ ⌜P.Wf⌝ := by
@@ -955,7 +955,7 @@ def batchGhostW (γ : BNames) (P : BParams) (st : BSess) (win : Bool) (c : Bool 
 claimed session's `Unlock` commits in mode `true`, its claimed deletes recorded). -/
 def batchLockedW (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (win : Bool) (c : Bool := false) :
     IProp GF :=
-  iprop(∃ (t db : Loc), bF go!"batchTx" b ↦□ t ∗ sync.ownMutex (muOf t) ∗
+  iprop(∃ (t db : Loc), bF go!"batchTx" b ↦□ t ∗ sync.ownMutex γ.mu (muOf t) ∗
     batchPhys γ P b t db st ∗ batchGhostW γ P st win c ∗ ⌜sessWf P st⌝)
 
 theorem batchLocked_W (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (c : Bool := false) :

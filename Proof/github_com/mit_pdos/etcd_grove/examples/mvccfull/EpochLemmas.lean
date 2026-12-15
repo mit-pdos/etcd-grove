@@ -114,7 +114,7 @@ theorem smu_alloc (T : Strm) :
         sF go!"order" T.s ↦ (slice.nil : GoSlice) ∗ sF go!"eventless" T.s ↦ W64 0 ∗
         ghostMapAuth T.σs.reg (1 : Qp).half (∅ : GMap w64 Reg) ∗
         ghostVar T.σs.rcv (1 : Qp).half ([] : List WResp) ⊢
-      |={⊤}=> sync.isMutex (GF := GF) (sF go!"mu" T.s) (smuInv T) := by
+      |={⊤}=> (∃ γm, sync.isMutex γm (GF := GF) (sF go!"mu" T.s) (smuInv T)) := by
   iintro ⟨Hmu, Hwm, Hord, Hevl, Hreg, Hrcv⟩
   imod monoListLbOwn_nil (GF := GF) T.ep.γh.l (A := HRev) with #Hlb
   iapply sync.init_Mutex (smuInv (GF := GF) T) ⊤ (sF go!"mu" T.s) $$ Hmu

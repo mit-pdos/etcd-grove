@@ -91,7 +91,7 @@ def masterReg (γ : GryffNames GF) (m : Loc) : IProp GF :=
   iprop(∃ lk : Loc,
     "#HN" ∷ structFieldRef src.masterlib.Master go!"N" m ↦□ (W64 (model.nR : Int)) ∗
     "#Hlk" ∷ structFieldRef src.masterlib.Master go!"lock" m ↦□ lk ∗
-    "#Hmu" ∷ sync.isMutex lk (masterLockInv γ.deploy m) ∗
+    "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu lk (masterLockInv γ.deploy m)) ∗
     "#Hdep" ∷ inv deployN (deployInv γ.deploy γ.proto) ∗
     "#Hg" ∷ gryffInv2 γ.proto)
 

@@ -46,7 +46,7 @@ theorem Once.wp_Do_own (o : Loc) (P Q : IProp GF) (f : GoFunc) :
   ihave Hd : sync.atomic.ownBool (GF := GF) (structFieldRef sync.Once go!"done" o) (DFrac.own 1) false $$ [done]
   · simp only [sync.atomic.ownBool_unseal, sync.atomic.ownBoolDef]
     rw [← hz]; iexact done
-  imod sync.init_Mutex iprop(True) ⊤ (structFieldRef sync.Once go!"m" o) $$ m [] with #Hm
+  imod sync.init_Mutex iprop(True) ⊤ (structFieldRef sync.Once go!"m" o) $$ m [] with ⟨%γm, #Hm⟩
   · inext; itrivial
   ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
@@ -96,7 +96,7 @@ theorem Once.wp_Do_own (o : Loc) (P Q : IProp GF) (f : GoFunc) :
   imod Hmask with _
   imodintro
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ iprop(True) $$ [$Hsync $Hm $Hlk]
+  wp_apply sync.Mutex.wp_Unlock _ _ iprop(True) $$ [$Hsync $Hm $Hlk]
   iapply HΦ $$ HQ
 
 end once

@@ -34,8 +34,8 @@ variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.A
 theorem walHandleIn_lockFacts (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
     (h : WalHS) (tm : Fs.OsMeta → List Fs.ByteG → Prop := TailMeta) :
     ⊢ walHandleIn (W := W) P Mr w dir h tm -∗ walHandleIn (W := W) P Mr w dir h tm ∗
-      (sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
-        (BI.pure True : IProp GF) ∗ isPkgInit (PROP := IProp GF) pkg_id.sync ∗
+      ((∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
+        (BI.pure True : IProp GF)) ∗ isPkgInit (PROP := IProp GF) pkg_id.sync ∗
         globalAddr go_etcd_io.etcd.server.v3.storage.wal.SegmentSizeBytes ↦□ (W64 64000000)) := by
   iintro Hh
   iunfold walHandleIn at Hh

@@ -104,7 +104,7 @@ theorem isBackendS_rest :
   isplitr
   · iapply hooksSpecH_rest γ P Pk Pkh Sv b Pr Pr' Hk t h $$ H9 Hto Hfrom
   isplitr
-  · iapply sync.isMutex_convert $$ H11
+  · iapply sync.isMutex_convert_at $$ H11
     · unfold batchFree
       iintro !> (⟨%st,%db',B,C,D,Hw,Hpk,Hr⟩ | H)
       · ileft; iexists st, db'; iframe B C D Hw Hpk

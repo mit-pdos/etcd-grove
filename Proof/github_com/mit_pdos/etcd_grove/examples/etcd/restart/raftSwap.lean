@@ -57,7 +57,8 @@ theorem raftSwap.ServeHTTP.wp_proof
   wp_apply wp_with_defer as %defer Hdefer
   (try wp_auto)
   -- `sw.mu.Lock()`
-  wp_apply (lc := 1) (wp_Lock mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
+  icases Hlock with ⟨%γHlock, #Hlock⟩
+  wp_apply (lc := 1) (wp_Lock _ mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
   iunfold swLock at Hinv
   icases Hinv with ⟨%h, %busy, %c, %b, %τ, Hhf, Hbusy, Hcur, Hh⟩
   -- `h := sw.h`; `if h == nil`
@@ -66,7 +67,7 @@ theorem raftSwap.ServeHTTP.wp_proof
   · -- closed: `sw.mu.Unlock()`, `w.WriteHeader(503)`, no handler called
     subst Hnil
     wp_auto
-    wp_apply (wp_Unlock mu (swLock sw γS γn a)) $$ [Hown Hhf Hbusy Hcur]
+    wp_apply (wp_Unlock _ mu (swLock sw γS γn a)) $$ [Hown Hhf Hbusy Hcur]
     · iframe; iframe #
       inext
       iunfold swLock
@@ -99,7 +100,7 @@ theorem raftSwap.ServeHTTP.wp_proof
   imod sw_enter γS γn c b τ $$ [Hcur Htok Hlc1] with ⟨Hcur, Hcp, Hrc⟩
   · iframe; iframe #
   -- `sw.mu.Unlock()`
-  wp_apply (wp_Unlock mu (swLock sw γS γn a)) $$ [Hown Hhf Hbusy Hcur]
+  wp_apply (wp_Unlock _ mu (swLock sw γS γn a)) $$ [Hown Hhf Hbusy Hcur]
   · iframe; iframe #
     inext
     iunfold swLock
@@ -173,13 +174,14 @@ theorem raftSwap.leave.wp_proof
   · iPkgInit
   wp_auto
   -- `sw.mu.Lock()`
-  wp_apply (wp_Lock mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
+  icases Hlock with ⟨%γHlock, #Hlock⟩
+  wp_apply (wp_Lock _ mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
   iunfold swLock at Hinv
   icases Hinv with ⟨%h, %busy, %c, %b, %τ, Hhf, Hbusy, Hcur, #Hh⟩
   -- `sw.busy--`
   wp_auto
   -- `sw.mu.Unlock()`
-  wp_apply (wp_Unlock mu (swLock sw γS γn a)) $$ [Hown Hhf Hbusy Hcur]
+  wp_apply (wp_Unlock _ mu (swLock sw γS γn a)) $$ [Hown Hhf Hbusy Hcur]
   · iframe; iframe #
     inext
     iunfold swLock
@@ -202,7 +204,8 @@ theorem raftSwap.close.wp_proof
   · iPkgInit
   wp_auto
   -- `sw.mu.Lock()`
-  wp_apply (wp_Lock mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
+  icases Hlock with ⟨%γHlock, #Hlock⟩
+  wp_apply (wp_Lock _ mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
   iunfold swLock at Hinv
   icases Hinv with ⟨%h, %busy, %c, %b, %τ, Hhf, Hbusy, Hcur, -⟩
   -- `sw.h = nil`
@@ -218,21 +221,21 @@ theorem raftSwap.close.wp_proof
   icases Hl with ⟨%h', %busy', %c', %b', %τ', Hhf, Hbusy, Hcur, Hh⟩
   wp_auto
   wp_if_destruct
-  · wp_apply (wp_Unlock mu (swLock sw γS γn a)) $$ [Hown Hhf Hbusy Hcur Hh]
+  · wp_apply (wp_Unlock _ mu (swLock sw γS γn a)) $$ [Hown Hhf Hbusy Hcur Hh]
     · iframe; iframe #
       inext
       iunfold swLock
       iexists h', busy', c', b', τ'
       iframe
     wp_apply time.wp_Sleep
-    wp_apply (wp_Lock mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hl⟩
+    wp_apply (wp_Lock _ mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hl⟩
     wp_for_post
     iframe
   · split
     rotate_left
     · exfalso; cases hb : decide (busy' = 0#64) <;> simp_all
     (try wp_auto)
-    wp_apply (wp_Unlock mu (swLock sw γS γn a)) $$ [Hown Hhf Hbusy Hcur Hh]
+    wp_apply (wp_Unlock _ mu (swLock sw γS γn a)) $$ [Hown Hhf Hbusy Hcur Hh]
     · iframe; iframe #
       inext
       iunfold swLock
@@ -254,7 +257,8 @@ theorem raftSwap.set.wp_proof
   · iPkgInit
   wp_auto
   -- `sw.mu.Lock()`
-  wp_apply (wp_Lock mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
+  icases Hlock with ⟨%γHlock, #Hlock⟩
+  wp_apply (wp_Lock _ mu (swLock sw γS γn a)) $$ [$Hlock] as ⟨Hown, Hinv⟩
   iunfold swLock at Hinv
   icases Hinv with ⟨%h0, %busy, %c, %b, %τ0, Hhf, Hbusy, Hcur, -⟩
   -- the new incarnation installed
@@ -265,7 +269,7 @@ theorem raftSwap.set.wp_proof
   -- `sw.h = h`
   wp_auto
   -- `sw.mu.Unlock()`
-  wp_apply (wp_Unlock mu (swLock sw γS γn a)) $$ [Hown Hhf Hbusy Hcur]
+  wp_apply (wp_Unlock _ mu (swLock sw γS γn a)) $$ [Hown Hhf Hbusy Hcur]
   · iframe; iframe #
     inext
     iunfold swLock

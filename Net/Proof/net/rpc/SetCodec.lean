@@ -33,7 +33,8 @@ theorem SetCodec.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
   intro C c
   wp_start as ⟨#Hmu, Hunset, #Hc, %Hcnn⟩
   wp_auto
-  wp_apply wp_Lock _ _ $$ [$Hpkg $Hmu] as ⟨Hown, Hinv⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply wp_Lock _ _ _ $$ [$Hpkg $Hmu] as ⟨Hown, Hinv⟩
   unfold codecInv codecUnset
   icases Hinv with ⟨%c0, Hhalf⟩
   icases typedPointsto_half_combine _ _ _ 1 $$ [$Hhalf $Hunset] with ⟨%Heq, Hfull⟩
@@ -41,7 +42,7 @@ theorem SetCodec.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
   wp_auto
   icases (typedPointsto_half_split _ c 1).1 $$ Hfull with ⟨Hh1, Hh2⟩
   imod (typedPointsto_dfractional (GF := GF) _ c).dfractional_persist _ $$ Hh2 with #Hkeep
-  wp_apply wp_Unlock (globalAddr net.rpc.codecMu)
+  wp_apply wp_Unlock _ (globalAddr net.rpc.codecMu)
       iprop(∃ c : Loc, typedPointsto (globalAddr net.rpc.codec) c (DFrac.own (1 : Qp).half))
       $$ [$Hpkg $Hmu $Hown Hh1]
   · iexists c; iexact Hh1

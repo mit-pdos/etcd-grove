@@ -203,6 +203,7 @@ theorem replica.Replica.serveConnDial.spec_holds
       have hid0 : idv = W32 0 := by
         rw [Hk.2.2, proposeBytes_zeros c' i first Hp (by omega), hl4]; decide
       subst hid0
+      icases Hmu with ⟨%γHmu, #Hmu⟩
       wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
       rw [show decide (uint.Z (W32 (id : Int)) < uint.Z (W32 0)) = false by
         simp only [decide_eq_false_iff_not]; word]
@@ -233,6 +234,7 @@ theorem replica.Replica.serveConnDial.spec_holds
           (List.take_of_length_le (by rw [encId_length]; omega)).symm]
         exact leAcc_encId d 4 (by have := Hd.2; simp only [nRep] at this; omega) (by omega) (by omega)
       subst hid
+      icases Hmu with ⟨%γHmu, #Hmu⟩
       wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
       unfold wfOwnX wfOwn
       icases Hwf with ⟨Hwf, %Hlens⟩

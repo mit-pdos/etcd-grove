@@ -50,6 +50,7 @@ theorem replicaBtl_holds (hP : dlog.Logger.Println.spec (GF := GF)) (γ : EpName
   ihave ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, %HLn⟩ := fwRO_fields _ _ _ _ _ $$ Hro
   have hi : i < nR := by have := HLn.1; have := HLn.2; ep_n; simp only [nRep, nR] at *; omega
   wp_auto
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
   unfold instLockInv
   icases HL with ⟨⟨%σ, Hrep, Hfrag, Hidle⟩, Hstack⟩

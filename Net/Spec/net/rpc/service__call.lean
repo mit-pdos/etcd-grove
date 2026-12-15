@@ -34,7 +34,7 @@ abbrev service.call.spec : Prop :=
     (cn : Nat) (la ra : GoInterface) (sending wg mt req : Loc) (rqv : net.rpc.Request)
     (argv replyv : GoInterface) (k : Nat) (Φ : List w8 → GoString → IProp GF),
   {{ isServerAny s γs ∗ srvEnv ∗ codecSet C ∗ srvCodecAt sc t cn a la ra ∗
-      sync.isMutex sending (srvSendInv W a cn sc) ∗ req ↦ rqv ∗ ⌜rqv.Seq' = W64 k ∧ wg ≠ null⌝ ∗
+      (∃ γm, sync.isMutex γm sending (srvSendInv W a cn sc)) ∗ req ↦ rqv ∗ ⌜rqv.Seq' = W64 k ∧ wg ≠ null⌝ ∗
       ansPend W a cn k rqv.ServiceMethod' Φ ∗ callReady C svc mt argv replyv Φ ∗
       sync.tokJoin.ownDone srvWgN iprop(False) wg iprop(True) }}
     (App (App (App (App (App (App (App (App

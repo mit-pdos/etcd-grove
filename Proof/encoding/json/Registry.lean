@@ -102,7 +102,7 @@ called with it, and the model's `codec` is never written again (a second `SetCod
 the registry's mutex, which `getCodec` locks (#24 J2: J1's form had only the points-to). -/
 def codecSetWith (fm fu : GoFunc) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-    sync.isMutex (globalAddr encoding.json.codecMu) codecInv ∗
+    (∃ γm, sync.isMutex γm (globalAddr encoding.json.codecMu) codecInv) ∗
     ∃ c : Loc, ⌜c ≠ null⌝ ∗ globalAddr encoding.json.codec ↦□ c ∗ codecFnsWith fm fu c)
 
 instance codecSetWith_persistent fm fu : Persistent (codecSetWith (GF := GF) fm fu) := by

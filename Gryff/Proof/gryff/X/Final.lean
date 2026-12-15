@@ -301,12 +301,13 @@ theorem LA_lockedAt (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r
 /-- The executor's handle at `GF`, from `isExec`. -/
 theorem isExec_toG (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isExec γ ρ k r h ⊢
-      ∃ (gR mtx ex : Loc) (p : ProphId), (execLaws γ ρ k r h p).isExecG gR mtx ex := by
+      ∃ (gR mtx ex : Loc) (p : ProphId) (γm : internal.sync.LockNames),
+        (execLaws γ ρ k r h p).isExecG gR mtx ex γm := by
   iintro ⟨#Hpkg, #HX⟩
   icases (isExec_open ..).1 $$ HX with ⟨%gR, %mtx, %ex, %p, #HrR, #Hh, #Hm, #Hp, -, #HR, #Hex,
-    #Hexr, #HId, #HN, #HSd, #Hlock, #Heo, #Hrec, #Hinv, #Hpreds⟩
+    #Hexr, #HId, #HN, #HSd, ⟨%γm, #Hlock⟩, #Heo, #Hrec, #Hinv, #Hpreds⟩
   ihave #Hdlog := dlog_of_gryff $$ Hpkg
-  iexists gR, mtx, ex, p
+  iexists gR, mtx, ex, p, γm
   iapply (ExecLaws.isExecG_open ..).2
   rw [eoChanP_eq, recoverChanP_eq, bagAt_eq, bagAt_eq] at *
   rw [show (execLaws γ ρ k r h p).LI = replicaLockInv γ ρ k r p from rfl,
@@ -351,23 +352,24 @@ theorem isExec_toG (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r 
 /-- **`Replica2/Results.lean`'s `strongconnect.wp`** (from `wp_sc`; `scFacts2` is `SCF` since
 H-X-2 (a)). -/
 theorem strongconnect_wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r h ex mtx : Loc)
-    (p : ProphId) (t : List Ev) (xs : XS) (S : List replica.Node) (idx : Nat)
+    (γm : internal.sync.LockNames) (p : ProphId) (t : List Ev) (xs : XS) (S : List replica.Node) (idx : Nat)
     (Gs : List replica.Node) (vn : replica.Node) (v idxp : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ isExec γ ρ k r h ∗
         h.[src.gryff.EPaxosRMWHandler, go!"exec"] ↦□ ex ∗ r.[src.gryff.Replica, go!"mtx"] ↦□ mtx ∗
-        globalAddr src.gryff.traceProph ↦□ p ∗ sync.ownMutex mtx ∗ lockedAt γ ρ k r p t xs ∗
+        globalAddr src.gryff.traceProph ↦□ p ∗ sync.isMutex γm mtx (replicaLockInv γ ρ k r p) ∗
+        sync.ownMutex γm mtx ∗ lockedAt γ ρ k r p t xs ∗
         execPriv2 ρ h xs S ∗ idxp ↦ W64 (idx : Int) ∗ ghostMapElem ρ.ptrs vn DFrac.discard v ∗
         ⌜TInv (model.depR (pure.stOf k t)) (xs.toT S idx) Gs ∧ vn ∉ xs.1 ∧ xs.numF vn = 0 ∧
           (model.committedCopy (pure.stOf k t) vn).isSome ∧ scFacts2 (pure.stOf k t) xs S idx⌝ }}
       (App (App (Val (ex @!! go.GoType.PointerType src.gryff.Exec.ty @!! go!"strongconnect"))
         (Val #v)) (Val #idxp))
     {{ RET #true; ∃ (t' : List Ev) (xs' : XS) (S' : List replica.Node) (idx' : Nat),
-        sync.ownMutex mtx ∗ lockedAt γ ρ k r p t' xs' ∗ execPriv2 ρ h xs' S' ∗
+        sync.ownMutex γm mtx ∗ lockedAt γ ρ k r p t' xs' ∗ execPriv2 ρ h xs' S' ∗
         idxp ↦ W64 (idx' : Int) ∗
         ⌜t <+: t' ∧ Post (model.depR (pure.stOf k t')) (xs.toT S idx) Gs vn (xs'.toT S' idx') ∧
           scFacts2 (pure.stOf k t') xs' S' idx'⌝ }} := by
-  iintro %Φ ⟨#Hpkg, #HX, #Hex, #Hm, #Hp, Hown, HL, Hpriv, Hidx, #Hv, %Hpre⟩ HΦ
-  ihave ⟨%gR, %mtx', %ex', %p', #HG⟩ := isExec_toG γ ρ k r h $$ [Hpkg HX]
+  iintro %Φ ⟨#Hpkg, #HX, #Hex, #Hm, #Hp, #HmI, Hown, HL, Hpriv, Hidx, #Hv, %Hpre⟩ HΦ
+  ihave ⟨%gR, %mtx', %ex', %p', %γm', #HG⟩ := isExec_toG γ ρ k r h $$ [Hpkg HX]
   · isplitr
     · iexact Hpkg
     · iexact HX
@@ -376,15 +378,19 @@ theorem strongconnect_wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] 
   icombine Hp Hp' gives %e2
   icombine Hex Hex' gives %e3
   subst e1 e2 e3
+  ihave #HG2 := ExecLaws.isExecG_swap (execLaws γ ρ k r h p) gR mtx ex γm' γm $$ []
+  · isplitr
+    · iexact HG
+    · rw [show (execLaws γ ρ k r h p).LI = replicaLockInv γ ρ k r p from rfl]; iexact HmI
   ihave HLA := lockedAt_LA γ ρ k r h p t xs $$ [HL]
   · isplitr
     · iexact Hh
     · iexact HL
   rw [execPriv2_eq]
-  wp_apply wp_sc (execLaws γ ρ k r h p) gR mtx ex t xs S idx Gs vn v idxp
+  wp_apply wp_sc (execLaws γ ρ k r h p) gR mtx ex γm t xs S idx Gs vn v idxp
     $$ [Hown HLA Hpriv Hidx]
   · isplitr
-    · iexact HG
+    · iexact HG2
     isplitl [Hown]
     · iexact Hown
     isplitl [HLA]
@@ -418,12 +424,12 @@ theorem executeCommands_wp [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt
   ihave #HrSd : r.[src.gryff.Replica, go!"Shutdown"] ↦□ false $$ [HX]
   · icases (isExec_open ..).1 $$ HX with ⟨%gR, %mtx, %ex, %p, -, -, -, -, #HSd, -⟩
     iexact HSd
-  ihave ⟨%gR, %mtx, %ex, %p, #HG⟩ := isExec_toG γ ρ k r h $$ [Hpkg HX]
+  ihave ⟨%gR, %mtx, %ex, %p, %γm, #HG⟩ := isExec_toG γ ρ k r h $$ [Hpkg HX]
   · isplitr
     · iexact Hpkg
     · iexact HX
   rw [execPriv2_eq]
-  wp_apply wp_executeCommands (execLaws γ ρ k r h p) gR mtx ex xs $$ [Hpriv]
+  wp_apply wp_executeCommands (execLaws γ ρ k r h p) gR mtx ex γm xs $$ [Hpriv]
   · isplitr
     · iexact HG
     isplitr

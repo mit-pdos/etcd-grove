@@ -129,8 +129,9 @@ theorem ExecLaws.LA_open (L : ExecLaws (GF := GF) k ρ r h p) (t : List Ev) (xs 
       ghostVar ρ.xs (1 : Qp).half xs ∗ L.PO t [] ∗ L.Bt := .rfl
 
 /-- The executor's handle (`isExec`, with the handler `h`, the mutex `mtx`, the `Exec` at `ex`,
-the generic replica `gR`), the persistent facts of the laws, and `dlog` off. -/
-def ExecLaws.isExecG (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) : IProp GF :=
+the generic replica `gR`; `γm` the mutex's ghost names), the persistent facts of the laws, and `dlog` off. -/
+def ExecLaws.isExecG (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
+    (γm : internal.sync.LockNames) : IProp GF :=
   iprop(r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
     r.[src.gryff.Replica, go!"rmwHandler"] ↦□ handlerIface h ∗
     r.[src.gryff.Replica, go!"mtx"] ↦□ mtx ∗ globalAddr src.gryff.traceProph ↦□ p ∗
@@ -139,19 +140,20 @@ def ExecLaws.isExecG (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) : IP
     gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
     gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 model.nR ∗
     gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
-    sync.isMutex mtx L.LI ∗
+    sync.isMutex γm mtx L.LI ∗
     bagAtG (t := go.GoType.PointerType src.gryff.ExecuteOverwrite.ty) ρ src.gryff.EPaxosRMWHandler h
       go!"executeOverwriteChan" "executeOverwrite" (eoChanPG L.Tok) ∗
     bagAtG (t := go.GoType.PointerType src.gryff.instanceId.ty) ρ src.gryff.EPaxosRMWHandler h
       go!"instancesToRecover" "recover" (recoverChanPG ρ) ∗
     L.Inv ∗ globalAddr src.dlog.DLOG ↦□ false)
 
-instance ExecLaws.isExecG_pers (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) :
-    Persistent (L.isExecG gR mtx ex) := by
+instance ExecLaws.isExecG_pers (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
+    (γm : internal.sync.LockNames) : Persistent (L.isExecG gR mtx ex γm) := by
   unfold ExecLaws.isExecG bagAtG; infer_instance
 
-theorem ExecLaws.isExecG_open (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) :
-    L.isExecG gR mtx ex ⊣⊢ r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
+theorem ExecLaws.isExecG_open (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
+    (γm : internal.sync.LockNames) :
+    L.isExecG gR mtx ex γm ⊣⊢ r.[src.gryff.Replica, go!"Replica"] ↦□ gR ∗
     r.[src.gryff.Replica, go!"rmwHandler"] ↦□ handlerIface h ∗
     r.[src.gryff.Replica, go!"mtx"] ↦□ mtx ∗ globalAddr src.gryff.traceProph ↦□ p ∗
     h.[src.gryff.EPaxosRMWHandler, go!"R"] ↦□ r ∗
@@ -159,13 +161,23 @@ theorem ExecLaws.isExecG_open (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : 
     gR.[src.genericsmr.Replica, go!"Id"] ↦□ rid32 k ∗
     gR.[src.genericsmr.Replica, go!"N"] ↦□ W64 model.nR ∗
     gR.[src.genericsmr.Replica, go!"Shutdown"] ↦□ false ∗
-    sync.isMutex mtx L.LI ∗
+    sync.isMutex γm mtx L.LI ∗
     bagAtG (t := go.GoType.PointerType src.gryff.ExecuteOverwrite.ty) ρ src.gryff.EPaxosRMWHandler h
       go!"executeOverwriteChan" "executeOverwrite" (eoChanPG L.Tok) ∗
     bagAtG (t := go.GoType.PointerType src.gryff.instanceId.ty) ρ src.gryff.EPaxosRMWHandler h
       go!"instancesToRecover" "recover" (recoverChanPG ρ) ∗
     L.Inv ∗ globalAddr src.dlog.DLOG ↦□ false :=
   .rfl
+
+/-- The executor's handle with another `isMutex` of its mutex (its ghost names `γm'`). -/
+theorem ExecLaws.isExecG_swap (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
+    (γm γm' : internal.sync.LockNames) :
+    L.isExecG gR mtx ex γm ∗ sync.isMutex γm' mtx L.LI ⊢ L.isExecG gR mtx ex γm' := by
+  iintro ⟨#HG, #Hm'⟩
+  icases (L.isExecG_open ..).1 $$ HG with ⟨#H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, -,
+    #H12, #H13, #H14, #H15⟩
+  iapply (L.isExecG_open ..).2
+  iframe #
 
 end
 

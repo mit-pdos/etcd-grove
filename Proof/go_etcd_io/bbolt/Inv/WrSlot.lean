@@ -24,6 +24,7 @@ module
 
 public import Proof.go_etcd_io.bbolt.Inv.Txs
 public import Proof.go_etcd_io.bbolt.Inv.Wr
+public import Proof.sync.MutexNames
 
 @[expose] public section
 
@@ -752,22 +753,23 @@ theorem wr_sync_end (hE : ↑(wrN N) ⊆ E) (ok : Bool) (w : WDb)
 (`Open` gives `boltWr γ 1 false`), the token, `wq` whole. -/
 def openWr (B : BNs) : IProp GF :=
   iprop(own B.wr (●F 1 : WrA) ∗ own B.wr (◯F{1} 1 : WrA) ∗ ghostVar B.wtk 1 () ∗
-    ghostVar B.wq 1 (((1 : Qp), 0, 0) : Qp × Nat × Nat))
+    ghostVar B.wq 1 (((1 : Qp), 0, 0) : Qp × Nat × Nat) ∗ sync.mutexFresh B.rwl)
 
 /-- **`Open`'s writer phase**: the slot made, idle at `1`; the token (for `rwlock`'s resource) and
 the whole writer right, unsynced. -/
 theorem wr_slot_init (w : WDb) (hw : wdbOK w) :
     openWr (GF := GF) B ∗ db.[DB, go!"rwtx"] ↦{DFrac.own (1 : Qp).half} (null : Loc) ∗
       wdbOwn B db p sp t0 w ⊢
-    |={E}=> inv (wrN N) (wrSlot B db p sp t0) ∗ ghostVar B.wtk 1 () ∗ boltWrDef B 1 false := by
+    |={E}=> inv (wrN N) (wrSlot B db p sp t0) ∗ ghostVar B.wtk 1 () ∗ boltWrDef B 1 false ∗
+      sync.mutexFresh B.rwl := by
   unfold openWr
-  iintro ⟨⟨Ha, Hf, Htk, Hq⟩, Hrw, Hw⟩
+  iintro ⟨⟨Ha, Hf, Htk, Hq, Hmf⟩, Hrw, Hw⟩
   imod inv_alloc (wrN N) E (wrSlot (GF := GF) B db p sp t0) $$ [Ha Hq Hrw Hw] with #Hinv
   · inext; unfold wrSlot; iexists 1; iframe Ha; ileft; unfold wrIdle; iexists w; iframe Hw Hrw
     isplitl [Hq]
     · iexists _; iexact Hq
     · ipureintro; exact ⟨hw, fun h => absurd h (by omega)⟩
-  imodintro; iframe Hinv Htk
+  imodintro; iframe Hinv Htk Hmf
   unfold boltWrDef; iexists 1; iframe; ipureintro; intro h; cases h
 
 end lemmas

@@ -55,7 +55,7 @@ def srvMuInv (s : Loc) : IProp GF :=
 def srvConst (s : Loc) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.time ∗ isPkgInit (PROP := IProp GF) pkg_id.sync ∗
     isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
-    sync.isMutex (structFieldRef net.http.Server go!"mu" s) (srvMuInv s) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef net.http.Server go!"mu" s) (srvMuInv s)) ∗
     structFieldRef net.http.Server go!"ConnState" s ↦□ (func.nil : GoFunc))
 
 instance srvConst_persistent (s : Loc) : Persistent (srvConst (GF := GF) s) := by
@@ -126,7 +126,7 @@ def hjPre (N : HjNames) (P Q : Proto GF) (hs : List w8) (Z : Nat → IProp GF) :
     structFieldRef net.http.response go!"wroteHeader" N.w ↦ false ∗
     structFieldRef net.http.response go!"conn" N.w ↦□ N.c ∗
     structFieldRef net.http.response go!"w" N.w ↦ N.ww ∗ EtcdGrove.bufio.rawWriter N.ww 2048 ∗
-    sync.isMutex (structFieldRef net.http.conn go!"mu" N.c) (connMuInv N.c N.γh) ∗
+    (∃ γm, sync.isMutex γm (structFieldRef net.http.conn go!"mu" N.c) (connMuInv N.c N.γh)) ∗
     ghostVar N.γh (1 : Qp).half false ∗
     structFieldRef net.http.conn go!"r" N.c ↦□ N.cr ∗
     structFieldRef net.http.conn go!"rwc" N.c ↦□

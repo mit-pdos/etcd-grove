@@ -34,14 +34,15 @@ theorem udpNet.forgetAck.wp_proof :
   icases Hu with ⟨%c, %s, %a, %am, %A, #Hid, #Hc, #Hconn, #Ha, #Ham, #HA, #Haddrs, #Hboot, #Hinv,
     #Hmu⟩
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold udpNetLockInv at HL
   icases HL with ⟨%sq, %km, %K, Hsq, Hctr, Hkm, HK, HKs⟩
   try wp_auto
   wp_apply (wp_mapDelete (K := w64) (V := Loc) km K seq go.uint64
     (go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ackWait.ty)) $$ HK as HK
   try wp_auto
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs]
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs]
   · inext
     iunfold udpNetLockInv
     iexists sq, km, _

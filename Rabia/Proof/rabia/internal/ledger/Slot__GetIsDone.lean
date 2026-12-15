@@ -35,6 +35,7 @@ theorem Slot.GetIsDone.wp_proof : Slot.GetIsDone.spec (GF := GF) := fun s γ q =
   wp_method_call
   wp_call
   wp_auto
+  icases Hm with ⟨%γHm, #Hm⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hm] as ⟨Hlocked, Hinv⟩
   iNamed Hinv
   iNamed Hf

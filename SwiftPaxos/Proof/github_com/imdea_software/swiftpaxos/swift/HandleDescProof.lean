@@ -148,6 +148,7 @@ theorem swift.Replica.handleDesc.wp_proofT (γ0 : sp.Names) (γc γm : GName) (x
     iapply fupd_wp
     imod Hfin $$ Hlc2 Hlc3 Hlc4 Ha Hsc Hm Hel with ⟨Hel, %j, Hnj, Hrdj⟩
     imodintro
+    icases HcntL with ⟨%γHcntL, #HcntL⟩
     wp_apply sync.Mutex.wp_Lock $$ [$HcntL] as ⟨Hlk, HC⟩
     iunfold swift.cntLInvR at HC
     icases HC with ⟨%n, %c, %T, Hsn, Hrc, HG⟩

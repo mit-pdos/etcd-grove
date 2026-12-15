@@ -69,9 +69,9 @@ theorem metaPtr_join (ptr : Loc) (dq : DFrac) (mh mt : Bool) (mp mn mtl : GoStri
   iframe
 
 /-- `Unlock` in wand form (for the macros below). -/
-theorem wp_Unlock' (m : Loc) (R : IProp GF) :
-    ⊢ ∀ Φ : val → IProp GF, isPkgInit (PROP := IProp GF) pkg_id.sync -∗ sync.isMutex m R -∗
-      sync.ownMutex m -∗ ▷ R -∗ Φ #() -∗
+theorem wp_Unlock' (γ : internal.sync.LockNames) (m : Loc) (R : IProp GF) :
+    ⊢ ∀ Φ : val → IProp GF, isPkgInit (PROP := IProp GF) pkg_id.sync -∗ sync.isMutex γ m R -∗
+      sync.ownMutex γ m -∗ ▷ R -∗ Φ #() -∗
       WP (App (Val (m @!! go.GoType.PointerType sync.Mutex.ty @!! go!"Unlock")) (Val #())) {{ Φ }} := by
   iintro %Φ #Hpkg #Hm Hl HR HΦ
   wp_apply sync.Mutex.wp_Unlock $$ [$Hm $Hl $HR]
@@ -324,6 +324,7 @@ theorem wp_update (HL : Laws (GF := GF)) (Hsend : sendCommitToPrev.spec (GF := G
   ihave Hok := argOks1 _ $$ [HmL]
   · iapply argOk_meta $$ HmL
   wp_log_ok [interface.mkOk (go.GoType.PointerType transport.NodeMeta.ty) #ptr]
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] with ⟨Hlocked, Hlk⟩
   iunfold lockInv at Hlk
   icases Hlk with ⟨%h, %t, %nbrs, %lat, %S, Hls, Hrole⟩

@@ -5,6 +5,7 @@ public import Code.net.url
 public import Perennial.Code.time
 public import Code.net.textproto
 public import Perennial.Golang.Defn
+public import TrustedCode.net.http
 
 @[expose] public section
 
@@ -7007,6 +7008,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   tlsHandshakeTimeoutError_instance : tlsHandshakeTimeoutError.TypeAssumptions
   fakeLocker_instance : fakeLocker.TypeAssumptions
   connLRU_instance : connLRU.TypeAssumptions
+  «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
+  «init.1_unfold» : FuncUnfold init.«1» [] init.«1».impl
   NotFound_unfold : FuncUnfold NotFound [] NotFound.impl
   StatusText_unfold : FuncUnfold StatusText [] StatusText.impl
   import_url_Assumption : _root_.Perennial.net.url.Assumptions
@@ -7152,6 +7155,8 @@ attribute [instance] Assumptions.Client_instance
   Assumptions.tlsHandshakeTimeoutError_instance
   Assumptions.fakeLocker_instance
   Assumptions.connLRU_instance
+  Assumptions.«init.0_unfold»
+  Assumptions.«init.1_unfold»
   Assumptions.NotFound_unfold
   Assumptions.StatusText_unfold
   Assumptions.import_url_Assumption

@@ -722,6 +722,7 @@ theorem swift.Replica.handleNewLeader.wp_proofN (rp : Loc) (γ : sp.Names) (γc 
   · iframe
   wp_auto
   icases (typedPointsto_half_split _ _ (1 : Iris.Qp)).1 $$ Hstat with ⟨Hstat, Hst2⟩
+  icases HbaL with ⟨%γHbaL, #HbaL⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HbaL] as ⟨Hblk, HB⟩
   iunfold swift.ballotLInv at HB
   icases HB with ⟨%bq, HBq, -⟩

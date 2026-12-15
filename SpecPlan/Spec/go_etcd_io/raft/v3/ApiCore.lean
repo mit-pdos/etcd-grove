@@ -736,11 +736,11 @@ def raft_init.spec : Prop :=
       defaultLoggerOk l1 ∗
       typedPointsto (globalAddr go_etcd_io.raft.v3.discardLogger) l2 DFrac.discard ∗
       defaultLoggerOk l2 ∗
-      sync.isMutex (globalAddr go_etcd_io.raft.v3.raftLoggerMu)
+      (∃ γm, sync.isMutex γm (globalAddr go_etcd_io.raft.v3.raftLoggerMu)
         iprop(∃ lg : GoInterface,
-          typedPointsto (globalAddr go_etcd_io.raft.v3.raftLogger) lg (DFrac.own 1) ∗ loggerOk lg) ∗
+          typedPointsto (globalAddr go_etcd_io.raft.v3.raftLogger) lg (DFrac.own 1) ∗ loggerOk lg)) ∗
       typedPointsto (globalAddr go_etcd_io.raft.v3.globalRand) lr DFrac.discard ∗
-      sync.isMutex (structFieldRef go_etcd_io.raft.v3.lockedRand go!"mu" lr) iprop(True) ∗
+      (∃ γm, sync.isMutex γm (structFieldRef go_etcd_io.raft.v3.lockedRand go!"mu" lr) iprop(True)) ∗
       typedPointsto (globalAddr go_etcd_io.raft.v3.emptyState) pe DFrac.discard ∗
       hardStatePts pe DFrac.discard HardState.empty ∗
       typedPointsto (globalAddr go_etcd_io.raft.v3.stmap) (⟨names⟩ : GoArray GoString 4)

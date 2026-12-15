@@ -13,8 +13,8 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots \bclient\.(client_lessor_isEtcdLease|client_new_isEtcdLeaseClient)$
 axiom context.WithValue.wp_proof 13744561784143388721
-axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
-axiom grpc.ClientConn.NewStream.wp_proof 1958976752750640885
+axiom grpc.ClientConn.Invoke.wp_proof 11313218164365564223
+axiom grpc.ClientConn.NewStream.wp_proof 10389337116753465891
 axiom pbLeaseGrantRequestT_reg 15030233785281608849
 axiom pbLeaseGrantResponseT_reg 542167341946238475
 axiom pbLeaseKeepAliveRequestT_reg 10725650881423363490
@@ -24,6 +24,8 @@ axiom pbLeaseRevokeResponseT_reg 2519472764874470208
 axiom strings.ToLower.wp_proof 16457426576493060671
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.net.http.init.«0».impl
+opaque Perennial.net.http.init.«1».impl
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcReqModelOf

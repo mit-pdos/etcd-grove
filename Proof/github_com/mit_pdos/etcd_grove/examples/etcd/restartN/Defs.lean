@@ -120,7 +120,7 @@ global invariant, at `http.Serve`'s slot count. -/
 def swapOk (sw : Loc) (γS : SwNames) (γn : NetNames GF) (a : GoString) : IProp GF :=
   iprop(⌜γS.n = http.httpProcSlots⌝ ∗ ∃ mu : Loc,
     structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.restartN.raftSwap go!"mu" sw ↦□ mu ∗
-    sync.isMutex mu (swLock sw γS γn a) ∗ swGInv γS)
+    (∃ γm, sync.isMutex γm mu (swLock sw γS γn a)) ∗ swGInv γS)
 
 instance swapOk_persistent (sw : Loc) (γS : SwNames) (γn : NetNames GF) (a : GoString) :
     Persistent (swapOk sw γS γn a) := by

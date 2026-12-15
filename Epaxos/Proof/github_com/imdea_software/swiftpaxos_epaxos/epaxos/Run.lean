@@ -168,6 +168,7 @@ theorem wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : rep
     inext
     iintro %g Hg
     wp_auto
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply (lc := 1) sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
     unfold instLockInv
     icases HL with ⟨Hls, Hstack⟩
@@ -214,6 +215,7 @@ theorem wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : rep
     obtain ⟨hk, rfl, hwf, hd, hne⟩ := Hm
     simp only [MsgKind.ty]
     wp_auto
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply (lc := 2) sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
     unfold instLockInv
     icases HL with ⟨Hls, Hstack⟩
@@ -238,6 +240,7 @@ theorem wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : rep
     obtain ⟨hk, rfl, hwf, hd, hne⟩ := Hm
     simp only [MsgKind.ty]
     wp_auto
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply (lc := 2) sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
     unfold instLockInv
     icases HL with ⟨Hls, Hstack⟩
@@ -262,6 +265,7 @@ theorem wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : rep
     obtain ⟨hk, rfl, hwf, hd, hne⟩ := Hm
     simp only [MsgKind.ty]
     wp_auto
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply (lc := 2) sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
     unfold instLockInv
     icases HL with ⟨Hls, Hstack⟩
@@ -286,6 +290,7 @@ theorem wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : rep
     obtain ⟨hk, rfl, hwf, hd, hne⟩ := Hm
     simp only [MsgKind.ty]
     wp_auto
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply (lc := 2) sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
     unfold instLockInv
     icases HL with ⟨Hls, Hstack⟩
@@ -310,6 +315,7 @@ theorem wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : rep
     obtain ⟨hk, rfl, hwf, hd, hne⟩ := Hm
     simp only [MsgKind.ty]
     wp_auto
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply (lc := 2) sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
     unfold instLockInv
     icases HL with ⟨Hls, Hstack⟩
@@ -334,6 +340,7 @@ theorem wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : rep
     obtain ⟨hk, rfl, hwf, hd, hne⟩ := Hm
     simp only [MsgKind.ty]
     wp_auto
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply (lc := 2) sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
     unfold instLockInv
     icases HL with ⟨Hls, Hstack⟩
@@ -358,6 +365,7 @@ theorem wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : rep
     obtain ⟨hk, rfl, hwf, hd, hne⟩ := Hm
     simp only [MsgKind.ty]
     wp_auto
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply (lc := 2) sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
     unfold instLockInv
     icases HL with ⟨Hls, Hstack⟩
@@ -382,6 +390,7 @@ theorem wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : rep
     obtain ⟨hk, rfl, hwf, hd, hne⟩ := Hm
     simp only [MsgKind.ty]
     wp_auto
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply (lc := 2) sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
     unfold instLockInv
     icases HL with ⟨Hls, Hstack⟩
@@ -406,6 +415,7 @@ theorem wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : rep
     obtain ⟨hk, rfl, hwf, hd, hne⟩ := Hm
     simp only [MsgKind.ty]
     wp_auto
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply (lc := 2) sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
     unfold instLockInv
     icases HL with ⟨Hls, Hstack⟩
@@ -461,6 +471,7 @@ theorem wp_run [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (hCP : rep
     unfold recoverReq
     icases Hv with ⟨%q, %k, %nb, Hiid, #Hlb, %Hqk⟩
     wp_auto
+    icases Hlock with ⟨%γHlock, #Hlock⟩
     wp_apply (lc := 2) sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HL⟩
     unfold instLockInv
     icases HL with ⟨Hls, Hstack⟩

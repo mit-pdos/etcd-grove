@@ -40,7 +40,7 @@ theorem np_sharedNet (γ : QNames) (k : Nat) (pr rm wm bmm cm rt rp1 cb0 : Loc) 
       pr.[Proxy, go!"outgoingClientWriters"] ↦□ wm -∗
       pr.[Proxy, go!"clientWritersMutex"] ↦ zero_val sync.Mutex -∗ wm ↦$ (∅ : GMap w64 Loc) -∗
       pr.[Proxy, go!"buffioWriterMutexes"] ↦□ bmm -∗ bmm ↦$□ BM -∗
-      ([∗map] p ↦ mu ∈ BM, sync.isMutex mu (peerR (GF := GF) γ k (cOf p) (γw p))) -∗
+      ([∗map] p ↦ mu ∈ BM, (∃ γm, sync.isMutex γm mu (peerR (GF := GF) γ k (cOf p) (γw p)))) -∗
       pr.[Proxy, go!"clientAddrList"] ↦□ cm -∗ cm ↦$□ CM -∗
       pr.[Proxy, go!"rpcTable"] ↦□ rt -∗ rt ↦$□ RT -∗
       rp1 ↦□ (raxos.common.RPCPair.mk (W8 1)

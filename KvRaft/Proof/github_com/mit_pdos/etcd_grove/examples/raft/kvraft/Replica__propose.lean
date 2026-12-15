@@ -82,7 +82,7 @@ theorem Replica.propose.wp_proof
   imod start_handoff ch (fun v => iprop(waitP γ d v ∗ ⌜(v.length : Int) + 9 < 2 ^ 63⌝)) iprop(True) iprop(False) γc $$ Hch Hoc
     with ⟨%γh, %Hγh, #Hho, Hprod, Hcons⟩
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iNamed HL
   iNamed Hrep
   try wp_auto
@@ -91,7 +91,7 @@ theorem Replica.propose.wp_proof
   | some v =>
     simp only [Option.isSome_some, _root_.decide_true]
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked HmW HW Hwaiters HmR HRd Hreads HmA HA
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked HmW HW Hwaiters HmR HRd Hreads HmA HA
       Hcs Hidx HmK HK]
     · inext
       unfold lockInv
@@ -120,7 +120,7 @@ theorem Replica.propose.wp_proof
     · unfold waiterOk
       iexists γh
       iframe Hho Hprod
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked HmW HW Hwaiters HmR HRd Hreads HmA HA
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked HmW HW Hwaiters HmR HRd Hreads HmA HA
       Hcs Hidx HmK HK]
     · inext
       unfold lockInv
@@ -210,7 +210,7 @@ theorem Replica.propose.wp_proof
         try wp_auto
         wp_apply Hcancel
         try wp_auto
-        wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+        wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
         iNamed HL
         try wp_auto
         wp_apply wp_map_lookup1 go.string (go.GoType.ChannelType go.ChanDir.sendrecv go.string)
@@ -226,7 +226,7 @@ theorem Replica.propose.wp_proof
           | generalize W = W'
         all_goals
           try wp_auto
-          wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hrep HmW HW Hwaiters HmR HRd Hreads]
+          wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hrep HmW HW Hwaiters HmR HRd Hreads]
           · inext
             unfold lockInv
             iexists mW, W', mR, Rd

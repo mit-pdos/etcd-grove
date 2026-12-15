@@ -5,8 +5,8 @@
 #
 # Names only for now: the package's initialization, its variables' initializers (the gate holder
 # `featureGates`, the known-feature table `defaultVersionedKubernetesFeatureGates`, a map literal of
-# `version.MustParse` calls, `internalPackages`) and the `init` that installs the env-var gates over
-# the table. Translated, its `Init.lean` (etc/gen-init.py) needs hand-written steps (the `init` calls
+# `version.MustParse` calls, `internalPackages`), and trusted (below): the `init` that installs the
+# env-var gates over the table. Translated, its `Init.lean` (etc/gen-init.py) needs hand-written steps (the `init` calls
 # `naming.GetNameFromCallsite` and ranges over the table) and a fact (what `featureGates` holds),
 # which is proof work: the variables then hold what `opaqueInitsOk` says nothing about.
 # (`!_`: the `var _ I = &T{}` interface assertions, compile-time only, names only: translated, each
@@ -16,6 +16,14 @@ translate = ["*", "!_", "!init.*", "!featureGates", "!defaultVersionedKubernetes
 imports = ["*"]
 
 translate_types = true
+
+# (etcd-grove#94, 2026-12-15: names-only axioms vs `go.Semantics` instances) its `init`
+# (`features.go`: the env-var gates over the table stored in `featureGates`) trusted, its model an
+# `opaque` body independent of the semantics instance (TrustedCode/k8s_io/client_go/features.lean), so
+# that goose's `Assumptions` pin the function table to it (`init.«0»_unfold`) and the trust-boundary
+# axiom is about that body (`init_0_implOk`, Proof/k8s_io/client_go/features/Init.lean), not about the
+# table entry `@! init.«0»`, which every instance was free to bind (until then names-only, `initFuncsOk`).
+trusted = ["init.0"]
 
 # --- skipped package variables (mit-pdos/etcd-grove#23) ---
 # Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22

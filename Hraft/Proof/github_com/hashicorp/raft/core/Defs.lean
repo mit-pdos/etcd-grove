@@ -961,7 +961,7 @@ def verifyReg (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (sv : Snap) (L : 
     llogPre γ T L ∗ respWit γ i T sv ∗ (∃ n0 : Nat, len0Is γ T n0 ∗ ⌜n0 < L.length⌝) ∗
     ⌜L.length = sv.llen T ∧ 1 ≤ uint.nat q ∧ (cfgOfC γ.cv L).length < 2 * uint.nat q ∧
       uint.nat q < 2 ^ 63⌝ ∗
-    sync.isMutex (v.[verifyFuture, go!"voteLock"]) (voteInv γ rc i T sv L vch v))
+    (∃ γm, sync.isMutex γm (v.[verifyFuture, go!"voteLock"]) (voteInv γ rc i T sv L vch v)))
 
 /-- (stage 2) **A voted verify future** as `vote` sends it back on `verifyCh` (once: it carries the
 back token): registered (`T`, `sv` through `vregIs`; the leader's witness, so a leader of a later term
@@ -2466,7 +2466,7 @@ instance raftCellsCore_persistent r γ rc i : Persistent (raftCellsCore (GF := G
 
 /-- `isRaft`'s locks and routines group. -/
 def raftLocks (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(sync.isMutex (r.[Raft, go!"raftState"].[raftState, go!"lastLock"]) (lastLockInv r γ rc i) ∗
+  iprop((∃ γm, sync.isMutex γm (r.[Raft, go!"raftState"].[raftState, go!"lastLock"]) (lastLockInv r γ rc i)) ∗
     rwLock leaderLockN (r.[Raft, go!"leaderLock"]) (leaderLockP r) ∗
     rwLock lastContactLockN (r.[Raft, go!"lastContactLock"]) (lastContactP r) ∗
     rwLock observersLockN (r.[Raft, go!"observersLock"]) (observersP γ rc i r) ∗
@@ -2588,7 +2588,7 @@ arm), and its lock. -/
 def isCommitmentG (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (cm : Loc) (γcm : GName) : IProp GF :=
   iprop((∃ (si : w64) (n0 : Nat), cm.[commitment, go!"startIndex"] ↦□ si ∗ len0Is γ T n0 ∗
       ⌜uint.nat si = n0 + 1⌝) ∗
-    sync.isMutex (cm.[commitment, go!"Mutex"]) (commitInv γ rc i T cm γcm))
+    (∃ γm, sync.isMutex γm (cm.[commitment, go!"Mutex"]) (commitInv γ rc i T cm γcm)))
 
 instance isCommitmentG_persistent γ rc i T cm γcm : Persistent (isCommitmentG (GF := GF) γ rc i T cm γcm) := by
   unfold isCommitmentG; infer_instance
@@ -2719,9 +2719,9 @@ def replShared (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (j : S
     rwLock replContactLockN (s.[followerReplication, go!"lastContactLock"])
       (fun q => iprop(∃ t : time.Time, s.[followerReplication, go!"lastContact"] ↦{DFrac.own q} t)) ∗
     (∃ vch : Loc, r.[Raft, go!"verifyCh"] ↦□ vch ∗
-      sync.isMutex (s.[followerReplication, go!"notifyLock"])
+      (∃ γm, sync.isMutex γm (s.[followerReplication, go!"notifyLock"])
         iprop(∃ (m : GoMap) (M : GMap Loc Unit), s.[followerReplication, go!"notify"] ↦ m ∗ m ↦$ M ∗
-          [∗map] v ↦ _u ∈ M, notifyEntry γ rc i T vch j v)))
+          [∗map] v ↦ _u ∈ M, notifyEntry γ rc i T vch j v))))
 
 /-- The stop channel of `s` with its names (persistent; the closer is the main goroutine,
 `stopCloser`; receivers need nothing more). -/

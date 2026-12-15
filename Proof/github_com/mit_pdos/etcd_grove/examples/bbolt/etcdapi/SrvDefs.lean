@@ -148,7 +148,7 @@ def snapRes (R : Fs.Roots) (dir : GoString) (j : Fs.Ino) (γs : GName) : IProp G
 def srvSnapAt (s : Loc) (sn : SrvNames) (R : Fs.Roots) (dir : GoString) (j : Fs.Ino) (γs : GName) :
     IProp GF :=
   iprop(sDir s ↦□ dir ∗ Fs.osInv ∗ Fs.osSharedInv R ∗ keyInv sn R dir γs ∗
-    sync.isMutex (sSnapMu s) (snapRes R dir j γs))
+    (∃ γm, sync.isMutex γm (sSnapMu s) (snapRes R dir j γs)))
 
 /-- **The server `s`'s snapshot side** (persistent): its snapshot context, at some generation. -/
 def srvSnap (s : Loc) : IProp GF :=

@@ -95,7 +95,7 @@ def swift.ownCtx (γ : sp.Names) (γc γm : GName) (x : swift.RunX) (rp : Loc) (
     IProp netDistGF :=
   iprop(swift.descDSCtx rp x ∗ swift.proposeCtxB (x.dc γ γc γm rp) ∗
     (∃ hsl : GoSlice, swift.fld rp go!"history" ↦□ hsl ∗
-      sync.isMutex (swift.fld rp go!"historyL") (swift.historyLInv hsl)) ∗
+      (∃ γm, sync.isMutex γm (swift.fld rp go!"historyL") (swift.historyLInv hsl))) ∗
     -- round 46 (D60, O1-b): the epoch's reply channel object, for a created goroutine's `goPre`
     swift.RCh γ γc γm rp g.ev.rcp g.ev.bw ∗
     ⌜swift.mpOk x γ γc γm rp g ∧ swift.sqOk γ (x.DR γ g.ev.b) (swift.sqE g) g.mp ∧

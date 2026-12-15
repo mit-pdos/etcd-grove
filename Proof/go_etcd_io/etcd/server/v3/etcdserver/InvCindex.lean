@@ -236,8 +236,8 @@ def ciLockInv (ci : Loc) : IProp GF :=
 
 /-- `ci` is a consistent index with ghost names `γ` (persistent). -/
 def isCI (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF) : IProp GF :=
-  iprop(inv ciN (ciInv ci γ) ∗ sync.isMutex (ciMutexAddr ci) (ciLockInv ci) ∗
-    sync.isMutex (ciPairMuAddr ci) (ciPairInv ci γ P))
+  iprop(inv ciN (ciInv ci γ) ∗ (∃ γm, sync.isMutex γm (ciMutexAddr ci) (ciLockInv ci)) ∗
+    (∃ γm, sync.isMutex γm (ciPairMuAddr ci) (ciPairInv ci γ P)))
 
 instance isCI_persistent (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF) :
     Persistent (isCI (GF := GF) ci γ P) := by

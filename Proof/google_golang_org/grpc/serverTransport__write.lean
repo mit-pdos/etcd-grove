@@ -65,6 +65,7 @@ theorem grpc.serverTransport.write.wp_proof
   ihave ⟨%edl, #Hed⟩ := internal.poll.errDeadlineExceeded_of_pkgInit $$ Hpoll
   ihave #Hsys := _root_.Perennial.net.connAt_errnoOk _ _ _ _ _ _ $$ Hca
   (try wp_auto)
+  icases Hwmu with ⟨%γHwmu, #Hwmu⟩
   wp_apply wp_Lock $$ [$Hwmu] as ⟨Hlk, HR⟩
   iunfold srvWireLk at HR
   icases HR with ⟨%W, %dn, Hsend, Hdn, Hwire⟩

@@ -17,6 +17,23 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### A `sync.Mutex` at names chosen before it is initialized; a frame through a named existential (2026-12-15, the `sync.Mutex` port)
+
+- **Gap.** Since Perennial `b2c4e69a6` (`sync.Mutex` verified, ghost-name-indexed `isMutex γ m R`/`ownMutex γ m`),
+  `sync.init_Mutex` allocates the mutex's names itself (`… ={E}=∗ ∃ γ, isMutex γ m R`). An object whose names
+  record is fixed before its mutex is initialized, and whose invariants hold the lock token across operations
+  (bbolt's `rwlock`, names `BNs.rwl`; the backend's batch lock, `BNames.mu`), cannot record the names the
+  mutex will get. Also: `iframe` does not instantiate an existential under `named` (`"*" ∷ (∃ γ, …)`, the form
+  the port gives a mutex's named conjunct), so a concrete `isMutex γ …` does not frame into it.
+- **Needed by.** bbolt's `Open`, the backend's `newBackend` (`NewAlloc.lean`); the named conjuncts everywhere.
+- **Workaround here.** `Proof/sync/MutexNames.lean`: `sync.mutexFresh γ`/`mutexFresh_alloc` (the four ghost cells
+  `init_lock` allocates), `sync.init_Mutex_at γ R E m`, `isMutex_convert(_at)` (the same lock with an equivalent
+  resource), proved over Perennial's `internal/sync` definitions. For framing: repack with
+  `ihave #H := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ H`.
+- **Proposed change.** Add `init_lock_at`/`init_Mutex_at` (names given) and `isMutex_convert` to Perennial's
+  `internal/sync`/`sync` Base; make `iFrame` see through `named` for existentials (a `Frame` instance for
+  `named s (∃ x, Φ x)`). Status: not proposed yet.
+
 ### `net` and `net/netip` with their bodies: retires `netutil.normalizeHost.wp_proof` (2026-12-12, m1-adv, coordinator-E #92)
 
 - **Gap.** Perennial translates neither `net` (`SplitHostPort`, `ParseIP`, `IP.To4`, `IP.String`) nor `net/netip`

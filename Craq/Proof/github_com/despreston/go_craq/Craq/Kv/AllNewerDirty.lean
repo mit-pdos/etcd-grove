@@ -71,6 +71,7 @@ theorem wp_AllNewerDirty (p : Loc) (γs : GName) (mp : Loc) (req : GMap GoString
   wp_method_call
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hi⟩
   unfold lockInv
   icases Hi with ⟨%m, %S0, Hm, Hγ, %Hnone, Hmap⟩

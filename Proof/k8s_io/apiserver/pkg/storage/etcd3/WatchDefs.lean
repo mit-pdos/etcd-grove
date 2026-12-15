@@ -1064,8 +1064,8 @@ def blockLoggerOk (l : Loc) : IProp GF :=
     structFieldRef k8s_io.apiserver.pkg.storage.etcd3.blockLogger go!"groupResource" l ↦□ gr ∗
     structFieldRef k8s_io.apiserver.pkg.storage.etcd3.blockLogger go!"clock" l ↦□
       GoInterface.ok ck ∗ clockNowOk ck ∗
-    sync.isMutex (structFieldRef k8s_io.apiserver.pkg.storage.etcd3.blockLogger go!"mu" l)
-      (blockLoggerInv l))
+    (∃ γm, sync.isMutex γm (structFieldRef k8s_io.apiserver.pkg.storage.etcd3.blockLogger go!"mu" l)
+      (blockLoggerInv l)))
 
 instance blockLoggerOk_persistent (l : Loc) : Persistent (blockLoggerOk (GF := GF) l) := by
   unfold blockLoggerOk; infer_instance

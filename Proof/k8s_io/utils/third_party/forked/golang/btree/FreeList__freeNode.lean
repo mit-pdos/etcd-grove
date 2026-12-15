@@ -24,6 +24,7 @@ theorem FreeList.freeNode.wp_proof : FreeList.freeNode.spec (GF := GF) (hG := hG
   wp_start as ⟨#Hfl, Hn⟩
   wp_auto
   unfold isFreeList
+  icases Hfl with ⟨%γHfl, #Hfl⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hfl] as ⟨Hlocked, HR⟩
   unfold freeListInv
   icases HR with ⟨%sl, %ns, Hfield, Hsl, Hcap, Hns⟩

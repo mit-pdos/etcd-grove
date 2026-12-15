@@ -44,13 +44,13 @@ theorem Typed.Get.wp_proof
   · iPkgInit
   iNamed Hq
   ihave #HL := isCond_L _ _ $$ Hcv
-  ihave #Hlocker := sync.Mutex_is_Locker L.mu (qLockInv (K := K) q L γ) $$ Hsync Hmu
+  ihave #Hlocker := sync.Mutex_is_Locker _ L.mu (qLockInv (K := K) q L γ) $$ Hsync Hmu
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HI⟩
   (try wp_auto)
-  ihave HI : (sync.ownMutex L.mu ∗ qLockInv (K := K) q L γ : IProp GF) $$ [Hlocked HI]
+  ihave HI : (sync.ownMutex γHmu L.mu ∗ qLockInv (K := K) q L γ : IProp GF) $$ [Hlocked HI]
   · iframe
   wp_for HI
   icases HI with ⟨Hlocked, HI⟩
@@ -67,7 +67,7 @@ theorem Typed.Get.wp_proof
       simp only [Bool.not_false, decide_true, ↓reduceIte]
       wp_auto
       wp_apply sync.Cond.wp_Wait L.cond (interface.mk (go.GoType.PointerType sync.Mutex.ty) #L.mu)
-          (iprop(sync.ownMutex L.mu ∗ qLockInv (K := K) q L γ))
+          (iprop(sync.ownMutex γHmu L.mu ∗ qLockInv (K := K) q L γ))
         $$ [Hlocked Hfifo_i Hdirty_i Hproc_i Hsd_i Hdrain_i Hauth_i Hsdg_i] as HI
       · isplitr
         · iexact Hcv

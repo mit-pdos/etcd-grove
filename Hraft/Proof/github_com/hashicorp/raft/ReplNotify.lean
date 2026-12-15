@@ -46,7 +46,7 @@ def notifyInv (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (vch : Loc) (j : 
 theorem replShared_notify (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (j : SID)
     (s : Loc) :
     replShared (GF := GF) r γ rc i T j s ⊢ ∃ vch : Loc, r.[Raft, go!"verifyCh"] ↦□ vch ∗
-      sync.isMutex (s.[followerReplication, go!"notifyLock"]) (notifyInv γ rc i T vch j s) := by
+      (∃ γm, sync.isMutex γm (s.[followerReplication, go!"notifyLock"]) (notifyInv γ rc i T vch j s)) := by
   unfold replShared notifyInv
   iintro ⟨%cm, %stopCh, %trig, %notif, %sd, %tde, %γs, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, ⟨%vch, #Hv, #Hm⟩⟩

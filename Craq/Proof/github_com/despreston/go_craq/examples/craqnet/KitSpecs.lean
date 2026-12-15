@@ -59,7 +59,7 @@ def cfgOf [craq_dist.DeployCfg] (cfg : Cfg GF) : Prop :=
 
 /-- A machine's codec registry at its initial state (net/rpc's initialization's; open point). -/
 def codecFresh : IProp GF :=
-  iprop(sync.isMutex (globalAddr net.rpc.codecMu) net.rpc.codecInv ∗ net.rpc.codecUnset)
+  iprop((∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) net.rpc.codecInv) ∗ net.rpc.codecUnset)
 
 /-- `Register()`: the kit's codec registered. -/
 theorem wp_Register (wp_SetCodec : net.rpc.SetCodec.spec (GF := GF) (hG := hG)) :

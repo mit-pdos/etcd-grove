@@ -52,6 +52,7 @@ theorem wp_backfillLatest (HL : Laws (GF := GF)) (cfg : Cfg GF) (n : Loc) (a : G
   wp_auto
   wp_apply (wp_with_defer) as %defer Hdefer
   wp_apply (wp_store_AllCommitted_inv HL cfg a γs e) $$ [$Hstore $Hinv] as %sl %S0 %L0 Hsl #Hcov %HL0
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] with ⟨Hlocked, Hlk⟩
   unfold lockInv
   icases Hlk with ⟨%h, %t, %nbrs, %lat, %S, Hls, Hrole⟩

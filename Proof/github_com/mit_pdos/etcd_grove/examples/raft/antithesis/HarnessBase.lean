@@ -324,7 +324,7 @@ def recLockInv (γr : GName) (r : Loc) : IProp GF :=
 
 /-- **The recorder at `r`, recording the stream `γr`** (persistent). -/
 def isRecorder (γr : GName) (r : Loc) : IProp GF :=
-  iprop(sync.isMutex (r.[H.Recorder, go!"mu"]) (recLockInv γr r))
+  iprop(∃ γm, sync.isMutex γm (r.[H.Recorder, go!"mu"]) (recLockInv γr r))
 
 instance isRecorder_persistent (γr : GName) (r : Loc) : Persistent (isRecorder (GF := GF) γr r) := by
   unfold isRecorder; infer_instance

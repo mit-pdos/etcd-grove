@@ -787,7 +787,7 @@ the snapshot without the lock) and the application's `Snapshot` take. -/
 def memSnapTok (ms : Loc) (γs : MemStorNames) (σ : StorState) : IProp GF :=
   iprop(
   "#Hinit" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
-  "#Hmu" ∷ sync.isMutex (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs) ∗
+  "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs)) ∗
   "#Hsinv" ∷ inv memSnapN (memSnapInv ms γs) ∗
   "Hak" ∷ memKey γs.ak ∗
   "Hsv" ∷ ghostVar γs.sn memQ (snapPart σ) ∗
@@ -822,7 +822,7 @@ v3.7 retarget (stage R3) it owns the storage's snapshot (`memSnapOwn`); since D1
 def ownMemoryStorage (ms : Loc) (γs : MemStorNames) (σ : StorState) : IProp GF :=
   iprop(
   "#Hinit" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
-  "#Hmu" ∷ sync.isMutex (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs) ∗
+  "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs)) ∗
   "Hview" ∷ memView γs σ ∗
   "Hsn" ∷ memSnapShare ms γs ∗
   "%Hbounded" ∷ ⌜uint.Z σ.prev.index' + (σ.ents.length : Int) < 2^61⌝)
@@ -838,7 +838,7 @@ pointer, `nil` or to a read-only hard state (`hsOpt`), and the snapshot is `ownM
 def memStorMeta (ms : Loc) (γs : MemStorNames) (hs : HardStateM) : IProp GF :=
   iprop(∃ (n : w64) (hp : Loc),
   "#Hinit" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
-  "#Hmu" ∷ sync.isMutex (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs) ∗
+  "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs)) ∗
   "HhardState" ∷ ms.[MemoryStorage, go!"hardState"] ↦{DFrac.own (1 : Qp).half} hp ∗
   "#Hhs" ∷ hsOpt hp hs ∗
   "Hcs_initialState" ∷
@@ -851,7 +851,7 @@ def memAppendTok (ms : Loc) (γs : MemStorNames) (σ : StorState) (p : List Entr
     IProp GF :=
   iprop(
   "#Hinit" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
-  "#Hmu" ∷ sync.isMutex (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs) ∗
+  "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs)) ∗
   ∃ (H D : List StorState),
   "Hdone" ∷ monoListAuthOwn γs.done (1 : Qp).half D ∗
   "Hhist" ∷ monoListAuthOwn γs.hist (1 : Qp).half (H ++ [storAbsorb { σ with pend := p }]) ∗
@@ -877,7 +877,7 @@ which it keeps (the history from `done`'s `D` on only raised the floor). What `C
 def memFloorTok (ms : Loc) (γs : MemStorNames) (x : w64) : IProp GF :=
   iprop(
   "#Hinit" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
-  "#Hmu" ∷ sync.isMutex (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs) ∗
+  "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu (ms.[MemoryStorage, go!"Mutex"]) (memstorageInv ms γs)) ∗
   ∃ (D L : List StorState),
     "#Hdlb" ∷ monoListLbOwn γs.done D ∗
     "#Hhlb" ∷ monoListLbOwn γs.hist L ∗

@@ -280,7 +280,7 @@ after `New`) over its mutex, and the mutex with its lock invariant; and the exec
 shorter than `2^64` steps (`receiptBound GF ≤ 2^64`), so the count of writes does not wrap. -/
 def isServer (γ : GName) (s : Loc) : IProp GF :=
   iprop(∃ (γr : GName) (c : Loc), ⌜receiptBound GF ≤ 2 ^ 64⌝ ∗ condAddr s ↦□ c ∗ sync.isCond c (muLocker s) ∗
-    sync.isMutex (muAddr s) (logkvcompactR γ γr s))
+    (∃ γm, sync.isMutex γm (muAddr s) (logkvcompactR γ γr s)))
 
 instance isServer_persistent (γ : GName) (s : Loc) : Persistent (isServer (GF := GF) γ s) := by
   unfold isServer; infer_instance

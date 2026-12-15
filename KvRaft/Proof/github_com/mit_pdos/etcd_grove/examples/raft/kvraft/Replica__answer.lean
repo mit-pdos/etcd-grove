@@ -51,7 +51,7 @@ theorem Replica.answer.wp_proof (wp_decodeReadCtx : decodeReadCtx.spec (GF := GF
   iunfold repOwn at Hown
   iNamed Hown
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
   iNamed HR
   try wp_auto
   ihave %Hpslen := ownSlice_len $$ Hpsl
@@ -177,7 +177,7 @@ theorem Replica.answer.wp_proof (wp_decodeReadCtx : decodeReadCtx.spec (GF := GF
           iframe
           ipureintro; exact ⟨by word, by word⟩
   · try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hrep HmW HW Hwaiters HmR HRd Hreads]
+    wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hrep HmW HW Hwaiters HmR HRd Hreads]
     · inext
       unfold lockInv
       iexists mW, W, mR, Rd'

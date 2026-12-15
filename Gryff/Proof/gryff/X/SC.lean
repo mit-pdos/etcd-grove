@@ -78,14 +78,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] 
 variable {k : Fin model.nR} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 
 /-- The search's resources with the lock held (stage 1's `scState`). -/
-def ExecLaws.St (L : ExecLaws (GF := GF) k ρ r h p) (mtx idxp : Loc) (t : List Ev) (xs : XS)
-    (S : List Node) (idx : Nat) : IProp GF :=
-  iprop(sync.ownMutex mtx ∗ L.LA t xs ∗ execPrivG ρ h xs S ∗ idxp ↦ W64 (idx : Int))
+def ExecLaws.St (L : ExecLaws (GF := GF) k ρ r h p) (γm : internal.sync.LockNames) (mtx idxp : Loc)
+    (t : List Ev) (xs : XS) (S : List Node) (idx : Nat) : IProp GF :=
+  iprop(sync.ownMutex γm mtx ∗ L.LA t xs ∗ execPrivG ρ h xs S ∗ idxp ↦ W64 (idx : Int))
 
-theorem ExecLaws.St_open (L : ExecLaws (GF := GF) k ρ r h p) (mtx idxp : Loc) (t : List Ev)
-    (xs : XS) (S : List Node) (idx : Nat) :
-    L.St mtx idxp t xs S idx ⊣⊢
-      sync.ownMutex mtx ∗ L.LA t xs ∗ execPrivG ρ h xs S ∗ idxp ↦ W64 (idx : Int) := .rfl
+theorem ExecLaws.St_open (L : ExecLaws (GF := GF) k ρ r h p) (γm : internal.sync.LockNames)
+    (mtx idxp : Loc) (t : List Ev) (xs : XS) (S : List Node) (idx : Nat) :
+    L.St γm mtx idxp t xs S idx ⊣⊢
+      sync.ownMutex γm mtx ∗ L.LA t xs ∗ execPrivG ρ h xs S ∗ idxp ↦ W64 (idx : Int) := .rfl
 
 end
 
@@ -125,17 +125,18 @@ macro "close_st" : tactic => `(tactic| (
 
 set_option maxHeartbeats 8000000 in
 /-- `strongconnect(v, index)` (generic `GF`, internal: with `SCF`). -/
-theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List Ev) (xs : XS)
+theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc)
+    (γm : internal.sync.LockNames) (t : List Ev) (xs : XS)
     (S : List Node) (idx : Nat) (G : List Node) (vn : Node) (v idxp : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex ∗
-        sync.ownMutex mtx ∗ L.LA t xs ∗ execPrivG ρ h xs S ∗ idxp ↦ W64 (idx : Int) ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex γm ∗
+        sync.ownMutex γm mtx ∗ L.LA t xs ∗ execPrivG ρ h xs S ∗ idxp ↦ W64 (idx : Int) ∗
         ghostMapElem ρ.ptrs vn DFrac.discard v ∗
         ⌜TInv (depR (stOf k t)) (xs.toT S idx) G ∧ vn ∉ xs.1 ∧ xs.numF vn = 0 ∧
           (committedCopy (stOf k t) vn).isSome ∧ SCF (stOf k t) xs S idx⌝ }}
       (App (App (Val (ex @!! go.GoType.PointerType src.gryff.Exec.ty @!! go!"strongconnect"))
         (Val #v)) (Val #idxp))
     {{ RET #true; ∃ (t' : List Ev) (xs' : XS) (S' : List Node) (idx' : Nat),
-        sync.ownMutex mtx ∗ L.LA t' xs' ∗ execPrivG ρ h xs' S' ∗ idxp ↦ W64 (idx' : Int) ∗
+        sync.ownMutex γm mtx ∗ L.LA t' xs' ∗ execPrivG ρ h xs' S' ∗ idxp ↦ W64 (idx' : Int) ∗
         ⌜t <+: t' ∧ Post (depR (stOf k t')) (xs.toT S idx) G vn (xs'.toT S' idx') ∧
           SCF (stOf k t') xs' S' idx'⌝ }} := by
   iintro %Φ Hpre HΦ
@@ -277,7 +278,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
       · exact List.mem_append_right _ hu
   ihave HI : (∃ (q : w32) (tc : List Ev) (xsc : XS) (Sc : List Node) (idxc : Nat),
       "q" ∷ q_ptr ↦ q ∗
-      "St" ∷ L.St mtx idxp tc xsc Sc idxc ∗
+      "St" ∷ L.St γm mtx idxp tc xsc Sc idxc ∗
       "%HL" ∷ ⌜0 ≤ sint.Z q ∧ sint.Z q ≤ model.nR ∧
         LInv (depR (stOf k tc)) (xs.toT S idx) G vn (fun w => 0 ≤ w.1 ∧ w.1 < sint.Z q)
           (xsc.toT Sc idxc) ∧
@@ -404,7 +405,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
       rw [hdv]; exact (Hdeps.1 vn cv hav).1 _ (by omega)
     ihave HJ : (∃ (i : w32) (tc' : List Ev) (xsc' : XS) (Sc' : List Node) (idxc' : Nat),
         "i" ∷ i_ptr ↦ i ∗
-        "St" ∷ L.St mtx idxp tc' xsc' Sc' idxc' ∗
+        "St" ∷ L.St γm mtx idxp tc' xsc' Sc' idxc' ∗
         "%HJ" ∷ ⌜sint.Z eq + 1 ≤ sint.Z i ∧ (sint.Z i ≤ sint.Z d + 1 ∨ sint.Z i = sint.Z eq + 1) ∧
           LInv (depR (stOf k tc')) (xs.toT S idx) G vn
             (fun w => (0 ≤ w.1 ∧ w.1 < sint.Z q) ∨ (w.1 = sint.Z q ∧ w.2 < sint.Z i))
@@ -450,11 +451,11 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
       have hil : 0 ≤ sint.Z (W64 (sint.Z i)) ∧ sint.Z (W64 (sint.Z i)) < sint.Z sq.len := by
         rw [hiw, hsqlen]; omega
       -- wait until instance `(q, i)` and the commands are there
-      ihave HW : (∃ tw, "St" ∷ L.St mtx idxp tw xsc' Sc' idxc' ∗
+      ihave HW : (∃ tw, "St" ∷ L.St γm mtx idxp tw xsc' Sc' idxc' ∗
           "%HW" ∷ ⌜tc' <+: tw ∧ Stable (stOf k tc') (stOf k tw)⌝ : IProp GF) $$ [St]
       · iexists tc'; iframe; ipureintro; exact ⟨List.prefix_refl _, Stable.refl _⟩
       wp_for HW
-      wp_join (Q := fun bv => iprop(∃ b : Bool, ⌜bv = #b⌝ ∗ L.St mtx idxp tw xsc' Sc' idxc' ∗
+      wp_join (Q := fun bv => iprop(∃ b : Bool, ⌜bv = #b⌝ ∗ L.St γm mtx idxp tw xsc' Sc' idxc' ∗
           i_ptr ↦ i ∗ q_ptr ↦ q ∗ e_ptr ↦ ex ∗ v_ptr ↦ v ∗
           ⌜b = false → ((stOf k tw).inst q i).isSome⌝)) at (if: _ then _ else _) with [St i q e v]
       · open_st
@@ -580,7 +581,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
             obtain ⟨c, iv, hc, hf, he⟩ := Hst
             have hcs : c.status = model.St.EXECUTED := by rw [← hf.2.1, ← he]; rfl
             exact hf.2.2.2.2.2.2.2.2.2.2.2.2.1 hcs
-          ihave St : L.St mtx idxp tw xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
+          ihave St : L.St γm mtx idxp tw xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
               Hcu' Hcrtv' HM' HMe' Hrows' Hinsts' Hmono' Hconfs' Hconf' Hpm' Hrst']
           · close_st
           wp_for_post
@@ -599,10 +600,10 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
               have : w = (sint.Z q, sint.Z i) := Prod.ext hd1 heqi
               rw [this]; exact hwX
         · -- not executed: wait until it is committed
-          ihave St : L.St mtx idxp tw xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
+          ihave St : L.St γm mtx idxp tw xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
               Hcu' Hcrtv' HM' HMe' Hrows' Hinsts' Hmono' Hconfs' Hconf' Hpm' Hrst']
           · close_st
-          ihave HW2 : (∃ tw2, "St" ∷ L.St mtx idxp tw2 xsc' Sc' idxc' ∗
+          ihave HW2 : (∃ tw2, "St" ∷ L.St γm mtx idxp tw2 xsc' Sc' idxc' ∗
               "%HW2" ∷ ⌜tc' <+: tw2 ∧ Stable (stOf k tc') (stOf k tw2) ∧
                 ((stOf k tw2).inst q i).isSome⌝ : IProp GF) $$ [St]
           · iexists tw; iframe; ipureintro; exact ⟨hJt.trans HW.1 |>.trans (List.prefix_refl _) |> fun _ => HW.1, HW.2, hsome⟩
@@ -632,7 +633,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
             as %st2 ⟨Hinsts', %Hst2⟩
           ihave Hrows' := Hrows' $$ [Hrow]
           · iapply (rowOwn_open ..).2; iexists ptrs; iframe; ipureintro; exact Hrowf
-          ihave St : L.St mtx idxp tw2 xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
+          ihave St : L.St γm mtx idxp tw2 xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
               Hcu' Hcrtv' HM' HMe' Hrows' Hinsts' Hmono' Hconfs' Hconf' Hpm' Hrst']
           · close_st
           by_cases hst4 : st2 = W8 4
@@ -688,7 +689,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
               as %wx ⟨Hinsts', %Hwx⟩
             have hwnum : sint.Z wx = xsc'.numF (sint.Z q, sint.Z i) := by
               obtain ⟨c3, iv3, hc3, hf3, he3⟩ := Hwx; rw [he3]; exact hf3.2.2.2.2.2.2.2.2.2.2.1
-            ihave St : L.St mtx idxp tw2 xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
+            ihave St : L.St γm mtx idxp tw2 xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
                 Hcu' Hcrtv' HM' HMe' Hrows' Hinsts' Hmono' Hconfs' Hconf' Hpm' Hrst']
             · close_st
             have hvw : vn ≠ (sint.Z q, sint.Z i) ∨ True := .inr trivial
@@ -699,7 +700,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
                 omega
               icases (L.St_open ..).1 $$ St with ⟨Hown, HLA, Hpriv, Hidx⟩
               imod L.LA_lb tw2 xsc' $$ HLA with ⟨HLA, #HTLb2⟩
-              ihave #Hfix' : L.isExecG gR mtx ex $$ []
+              ihave #Hfix' : L.isExecG gR mtx ex γm $$ []
               · iapply (L.isExecG_open ..).2; iframe #
               wp_method_call
               wp_apply IH $$ [Hown HLA Hpriv Hidx]
@@ -1010,7 +1011,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
             iintro %_ ⟨-, -⟩
             wp_auto
             wp_apply wp_dlog_Printf $$ [$Hdlog]
-            ihave St : L.St mtx idxp tw2 xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
+            ihave St : L.St γm mtx idxp tw2 xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
                 Hcu' Hcrtv' HM' HMe' Hrows' Hinsts' Hmono' Hconfs' Hconf' Hpm' Hrst']
             · close_st
             icases (L.St_open ..).1 $$ St with ⟨Hown, HLA, Hpriv, Hidx⟩
@@ -1081,7 +1082,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
         iintro %_ ⟨-, -⟩
         wp_auto
         wp_apply wp_dlog_Printf $$ [$Hdlog]
-        ihave St : L.St mtx idxp tw xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
+        ihave St : L.St γm mtx idxp tw xsc' Sc' idxc' $$ [Hown Hidx Hpriv HTH HPr HRs Hxs1 HPO HBt
             Hcu' Hcrtv' HM' HMe' Hrows' Hinsts' Hmono' Hconfs' Hconf' Hpm' Hrst']
         · close_st
         icases (L.St_open ..).1 $$ St with ⟨Hown, HLA, Hpriv, Hidx⟩
@@ -1203,7 +1204,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
       wp_auto
       -- the component's members, executed in turn
       ihave HR : (∃ (j : w64) (tj : List Ev) (wv : Loc),
-          "i" ∷ i_ptr ↦ j ∗ "w" ∷ w_ptr ↦ wv ∗ "Hown" ∷ sync.ownMutex mtx ∗
+          "i" ∷ i_ptr ↦ j ∗ "w" ∷ w_ptr ↦ wv ∗ "Hown" ∷ sync.ownMutex γm mtx ∗
           "HLA" ∷ L.LA tj (xsJ xsc Ls (sint.nat j)) ∗
           "Hxs" ∷ ghostVar ρ.xs (1 : Qp).half (xsJ xsc Ls (sint.nat j)) ∗
           "Hsuf" ∷ slice.slice s2 Loc s.len s2.len ↦* ptrs' ∗
@@ -1256,7 +1257,7 @@ theorem wp_sc [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] (L : ExecLa
           ptrs' _ pw HJ.1 $$ [$Hsuf] as Hsuf
         · ipureintro; exact hpw
         -- wait for the commands (`w.Cmds == nil`: the lock is released meanwhile)
-        ihave HW : (∃ tw, "Hown" ∷ sync.ownMutex mtx ∗ "HLA" ∷ L.LA tw (xsJ xsc Ls (sint.nat j)) ∗
+        ihave HW : (∃ tw, "Hown" ∷ sync.ownMutex γm mtx ∗ "HLA" ∷ L.LA tw (xsJ xsc Ls (sint.nat j)) ∗
             "%HW" ∷ ⌜tc <+: tw ∧ Stable (stOf k tc) (stOf k tw)⌝ : IProp GF) $$ [Hown HLA]
         · iexists tj; iframe; ipureintro; exact ⟨HJ.2.2.1, HJ.2.2.2⟩
         wp_for HW

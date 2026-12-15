@@ -82,8 +82,8 @@ theorem stepIdx.wp_proof (wp_step : step.spec (GF := GF) (hG := hG))
   · iexact Hm
   iunfold memoOwn at Hm'
   icases Hm' with ⟨#Hsync, #Hmu⟩
-  wp_apply (sync.Mutex.wp_Lock _ (wmemoInv memo)) $$ [] as ⟨Hlocked, HR⟩
-  · iframe #
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply (sync.Mutex.wp_Lock _ _ (wmemoInv memo)) $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold wmemoInv at HR
   icases HR with ⟨%mm, %M, Hmf, HM, #HE⟩
   try wp_auto
@@ -110,7 +110,7 @@ theorem stepIdx.wp_proof (wp_step : step.spec (GF := GF) (hG := hG))
     subst hv
     simp only [Option.getD_some, Option.isSome_some]
     try wp_auto
-    wp_apply (sync.Mutex.wp_Unlock _ (wmemoInv memo)) $$ [Hlocked Hmf HM]
+    wp_apply (sync.Mutex.wp_Unlock _ _ (wmemoInv memo)) $$ [Hlocked Hmf HM]
     · iframe #
       iframe Hlocked
       inext
@@ -124,7 +124,7 @@ theorem stepIdx.wp_proof (wp_step : step.spec (GF := GF) (hG := hG))
     -- a miss: `watchOkIdx`'s verdict, stored
     simp only [Option.getD_none, Option.isSome_none]
     try wp_auto
-    wp_apply (sync.Mutex.wp_Unlock _ (wmemoInv memo)) $$ [Hlocked Hmf HM]
+    wp_apply (sync.Mutex.wp_Unlock _ _ (wmemoInv memo)) $$ [Hlocked Hmf HM]
     · iframe #
       iframe Hlocked
       inext
@@ -136,7 +136,7 @@ theorem stepIdx.wp_proof (wp_step : step.spec (GF := GF) (hG := hG))
     wp_apply wp_watchOkIdx x y c g hlen hrv hmin $$ []
     · iframe #
     try wp_auto
-    wp_apply (sync.Mutex.wp_Lock _ (wmemoInv memo)) $$ [] as ⟨Hlocked, HR⟩
+    wp_apply (sync.Mutex.wp_Lock _ _ (wmemoInv memo)) $$ [] as ⟨Hlocked, HR⟩
     · iframe #
     iunfold wmemoInv at HR
     icases HR with ⟨%mm2, %M2, Hmf, HM, #HE2⟩
@@ -160,7 +160,7 @@ theorem stepIdx.wp_proof (wp_step : step.spec (GF := GF) (hG := hG))
     ihave #HE3 := wentries_insert (GF := GF) M2
       ({ hist' := c.hist', in' := x, evs' := y.WEvents', fail' := y.WFailed' } : wkey)
       (watchOkL x y g.st) $$ Hent HE2
-    wp_apply (sync.Mutex.wp_Unlock _ (wmemoInv memo)) $$ [Hlocked Hmf HM]
+    wp_apply (sync.Mutex.wp_Unlock _ _ (wmemoInv memo)) $$ [Hlocked Hmf HM]
     · iframe #
       iframe Hlocked
       inext

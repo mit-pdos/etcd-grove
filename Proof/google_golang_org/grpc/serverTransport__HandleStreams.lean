@@ -320,6 +320,7 @@ theorem grpc.serverTransport.HandleStreams.wp_proof
       | false => rfl
       | true => exact absurd (hb rfl) (by simp [closeFrame])
     subst hbf
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
     iunfold srvStateLk at HR
     icases HR with ⟨%st, Hst, HE⟩
@@ -398,6 +399,7 @@ theorem grpc.serverTransport.HandleStreams.wp_proof
     icases callHeadIs_agree Svc sc.cn (hfPairs hs) (hfPairs hs) κ κ' ent ent' $$ [Hh'] with %hag
     · iframe Hhead Hh'
     obtain ⟨-, rfl, rfl⟩ := hag
+    icases Hmu with ⟨%γHmu, #Hmu⟩
     wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, HR⟩
     iunfold srvStateLk at HR
     icases HR with ⟨%st, Hst, HE⟩

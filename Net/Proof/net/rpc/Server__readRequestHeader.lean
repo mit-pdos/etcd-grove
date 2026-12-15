@@ -283,7 +283,8 @@ theorem Server.readRequestHeader.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF :=
     icases Hs2 with ⟨%o, #Hs2⟩
     iunfold isServerO at Hs2
     icases Hs2 with ⟨-, #Hmu, -, -⟩
-    wp_apply wp_Lock _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
+    icases Hmu with ⟨%γHmu, #Hmu⟩
+    wp_apply wp_Lock _ _ _ $$ [$Hsync $Hmu] as ⟨Hown, Hinv⟩
     iunfold svcMapInvO at Hinv
     icases Hinv with ⟨%smp, %M3, Hsm, HM3, Hγ, Ho⟩
     wp_auto
@@ -292,7 +293,7 @@ theorem Server.readRequestHeader.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF :=
     ihave %Hlk := ghost_map_lookup $$ Hγ Hel
     rw [show M3 !! svc = some sv from Hlk]
     simp only [Option.isSome_some, _root_.decide_true, Option.getD_some]
-    wp_apply wp_Unlock _ (svcMapInvO γs o s) $$ [$Hsync $Hmu $Hown Hsm HM3 Hγ Ho]
+    wp_apply wp_Unlock _ _ (svcMapInvO γs o s) $$ [$Hsync $Hmu $Hown Hsm HM3 Hγ Ho]
     · iunfold svcMapInvO
       iexists smp, _
       iframe Hsm HM3 Hγ Ho

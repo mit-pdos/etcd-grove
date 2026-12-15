@@ -74,6 +74,7 @@ theorem grpc.clientTransportStream.handleRSTStream.wp_proof
   icases Hs with ⟨%γc, %addrs, %ics, %dopts, %Ok, #Hcc, #Hconn, #Hctxf, #Hmeth, #Hmax, #Hrecv,
     #Hhch, #Hdch, #Hca, #Hcis, #Hq, #Hcore, #Hbh, #Hbd, #Hwmu, #Hmu⟩
   iunfold cliStateMu at Hmu
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   iunfold cliCtxOk at Hctx
   icases Hctx with ⟨%hci, #Hci⟩
   (try wp_auto)

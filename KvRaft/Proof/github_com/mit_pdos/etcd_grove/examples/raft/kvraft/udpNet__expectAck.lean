@@ -44,7 +44,8 @@ theorem udpNet.expectAck.wp_proof :
   ipersist to
   ipersist done
   try wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HL⟩
   iunfold udpNetLockInv at HL
   icases HL with ⟨%sq, %km, %K, Hsq, Hctr, Hkm, HK, HKs⟩
   try wp_auto
@@ -54,7 +55,7 @@ theorem udpNet.expectAck.wp_proof :
   · iunfold ackWaitOwn
     iexists to, ch, γch
     iframe to done Hpend
-  wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs Hw]
+  wp_apply sync.Mutex.wp_Unlock _ _ _ $$ [$Hmu $Hlocked Hsq Hctr Hkm HK HKs Hw]
   · inext
     iunfold udpNetLockInv
     iexists sq, km, _

@@ -26,7 +26,7 @@ open github_com.hashicorp.raft.examples.antithesis (ReportV encReport reportOwn)
 /-- `s.End()`: releases the lock `Begin` kept, with the report state at its sequence number. -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Sink.End.spec : Prop :=
   ∀ (s : Loc) (sc : SinkCtx GF) (r : Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTraceSink s sc ∗ sinkHeld s r ∗ sc.R r }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTraceSink s sc ∗ sinkHeld s sc r ∗ sc.R r }}
     (App (Val (s @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.Sink.ty @!! go!"End")) (Val #()))
   {{ RET #(); True }}
 

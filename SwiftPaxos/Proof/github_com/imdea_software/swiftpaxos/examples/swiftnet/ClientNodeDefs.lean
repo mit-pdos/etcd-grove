@@ -108,9 +108,9 @@ def isSysL (γ : SwiftNames netDistGF) (c : Nat) (s : Loc) : IProp netDistGF :=
   iprop(∃ (cf : Conf) (v : examples.swiftnet.Deployment),
     s.[examples.swiftnet.Sys, go!"d"] ↦□ v ∗ swiftpaxos_dist.deployRepr v SwCfg.cfgD ∗
     s.[examples.swiftnet.Sys, go!"conf"] ↦□ confV cf ∗ conf.is γ cf ∗ ⌜cf.n = nReplicas⌝ ∗
-    sync.isMutex (s.[examples.swiftnet.Sys, go!"mu"])
-      (∃ d : w64, s.[examples.swiftnet.Sys, go!"done"] ↦ d) ∗
-    sync.isMutex (s.[examples.swiftnet.Sys, go!"opMu"]) (opInv γ s c) ∗
+    (∃ γm, sync.isMutex γm (s.[examples.swiftnet.Sys, go!"mu"])
+      (∃ d : w64, s.[examples.swiftnet.Sys, go!"done"] ↦ d)) ∗
+    (∃ γm, sync.isMutex γm (s.[examples.swiftnet.Sys, go!"opMu"]) (opInv γ s c)) ∗
     nodeEnv γ ∗ client.nodeGhostOk γ.sp (sp.PNode.cl c) ∗ sp.allPredsReg γ.sp γ.conf)
 
 instance isSysL_persistent (γ : SwiftNames netDistGF) c s : Persistent (isSysL γ c s) := by
@@ -131,7 +131,7 @@ instance cliBoot_persistent : Persistent (cliBoot (hG := hG)) := by
 /-- net/rpc's codec state as its initialization leaves it, before the program's `Register()`
 (exclusive: a boot resource of the machine). -/
 def codecFresh : IProp netDistGF :=
-  iprop(sync.isMutex (globalAddr net.rpc.codecMu) net.rpc.codecInv ∗ net.rpc.codecUnset)
+  iprop((∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) net.rpc.codecInv) ∗ net.rpc.codecUnset)
 
 end defs
 

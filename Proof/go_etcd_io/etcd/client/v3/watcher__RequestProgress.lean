@@ -60,6 +60,7 @@ theorem watcher.RequestProgress.wp_proof
   · iframe #
   generalize hck : streamKeyOf om = ckey
   irename ctx => Hctxp
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   iunfold watcherMu at HR
   icases HR with ⟨%m, Hst, HM⟩

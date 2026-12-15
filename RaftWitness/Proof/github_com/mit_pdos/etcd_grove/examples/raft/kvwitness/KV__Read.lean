@@ -50,7 +50,7 @@ theorem KV.Read.wp_proof
   iunfold kvLb at Hlb
   icases Hlb with ⟨%l0, %ods0, #Hl0, #Hods0, %HL0⟩
   wp_auto
-  wp_apply sync.Mutex.wp_Lock _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
+  wp_apply sync.Mutex.wp_Lock _ _ _ $$ [$Hmu] as ⟨Hlocked, HR⟩
   iNamed HR
   wp_auto
   wp_if_destruct
@@ -80,7 +80,7 @@ theorem KV.Read.wp_proof
     | some ch' => have := HRdom _ _ h; word
   wp_auto
   wp_apply wp_mapInsert go.uint64 mR Rd (ns + W64 1) ch $$ [$HRd] as HRd
-  wp_apply sync.Mutex.wp_Unlock _ _
+  wp_apply sync.Mutex.wp_Unlock _ _ _
     $$ [$Hmu $Hlocked Hns HmW HW Hseq Hwaiters HmR HRd Hreads Hprod]
   · inext
     unfold lockInv

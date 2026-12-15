@@ -34,6 +34,7 @@ theorem ready.waitForState.wp_proof : ready.waitForState.spec (GF := GF) (hG := 
   wp_for HI
   icases HI with ⟨#Hlb1, %Hle1⟩
   unfold isReady
+  icases Hr with ⟨%γHr, #Hr⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hr] as ⟨Hlocked, Hinv⟩
   unfold readyLockInv
   iNamed Hinv

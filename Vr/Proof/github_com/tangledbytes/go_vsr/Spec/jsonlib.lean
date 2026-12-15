@@ -163,7 +163,7 @@ instance codecSet_persistent : Persistent (codecSet (GF := GF)) := by
 `codecMu`'s mutex (its invariant half of `codec`'s points-to) and the other half at `nil`
 (exclusive: a machine's boot resource, `RegisterJSON()`'s precondition). -/
 def codecFresh : IProp GF :=
-  iprop(sync.isMutex (globalAddr encoding.json.codecMu) codecInv ∗ codecUnset)
+  iprop((∃ γm, sync.isMutex γm (globalAddr encoding.json.codecMu) codecInv) ∗ codecUnset)
 
 /-- The 14 named types whose JSON methods jsongen generated into their own packages
 (`etc/dsv/vr.py`'s `jsonmodel_roots`): `events`' `Event` and its eleven payloads, `vsrwire.Frame`,

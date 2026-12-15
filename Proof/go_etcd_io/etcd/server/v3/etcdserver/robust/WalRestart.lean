@@ -134,7 +134,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- The handle's key type (`walHKey`). -/
-abbrev WalHKeyT := Loc × (GName × GName × Nat) × List w8 × GName
+abbrev WalHKeyT := Loc × (GName × GName × Nat × (GName × GName × GName × GName)) × List w8 × GName
 
 /-- **The restart's handle not chosen yet**, a half (code's; the store's arms and the run's keep slot hold a quarter
 each, `walHdlQ`: S0 reshape R3). -/

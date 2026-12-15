@@ -211,8 +211,8 @@ def isUdpNet (F : KvFacts GF) (γu : UdpNames) (u : Loc) (id boot : w64) : IProp
     ([∗map] _pid ↦ p ∈ A, isUdpPeerAddr F γu p) ∗
     u.[github_com.mit_pdos.etcd_grove.examples.raft.kvraft.udpNet, go!"boot"] ↦□ boot ∗
     udpMsgInv γu ∗
-    sync.isMutex (u.[github_com.mit_pdos.etcd_grove.examples.raft.kvraft.udpNet, go!"mu"])
-      (udpNetLockInv γu u id boot))
+    (∃ γm, sync.isMutex γm (u.[github_com.mit_pdos.etcd_grove.examples.raft.kvraft.udpNet, go!"mu"])
+      (udpNetLockInv γu u id boot)))
 
 instance isUdpNet_persistent F γu u id boot : Persistent (isUdpNet (GF := GF) F γu u id boot) := by
   unfold isUdpNet; infer_instance

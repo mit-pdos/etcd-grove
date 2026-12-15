@@ -624,7 +624,7 @@ def swift.descRestH (γ : sp.Names) (sN : swift.StN) (γsh : GName) (b : Nat) (K
   iprop(∃ (q : Qp) (ph sn : w64) (c : sp.Cmd) (vs dep hs pd sb : GoSlice) (p ap wa : Loc)
       (sl : Bool) (df : GoFunc),
     ghostMapElem γsh d (DFrac.own 1) q ∗
-    sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d) ∗
+    (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)) ∗
     typedPointsto (swift.dfld d go!"phase") ph (DFrac.own (1 : Qp).half) ∗
     swift.dfld d go!"cmd" ↦ state.Command.mk c.op c.key vs ∗ vs ↦*□ c.val ∗ ⌜c.op ≠ W8 3⌝ ∗
     typedPointsto (swift.dfld d go!"dep") dep (DFrac.own (1 : Qp).half) ∗
@@ -650,7 +650,7 @@ def swift.descRestT (γ : sp.Names) (sn : swift.StN) (γsh : GName) (b : Nat) (d
   iprop(∃ (q : Qp) (ph sq : w64) (c : sp.Cmd) (vs dsl hs pd sb : GoSlice) (ap wa : Loc)
       (sl : Bool) (df : GoFunc) (D : List swift.CommandId),
     ghostMapElem γsh d (DFrac.own 1) q ∗
-    sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d) ∗
+    (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)) ∗
     swift.dfld d go!"phase" ↦ ph ∗
     swift.dfld d go!"cmd" ↦ state.Command.mk c.op c.key vs ∗ vs ↦*□ c.val ∗ ⌜c.op ≠ W8 3⌝ ∗
     swift.dfld d go!"dep" ↦ dsl ∗ dsl ↦*□ D ∗ swift.dfld d go!"hs" ↦ hs ∗
@@ -753,7 +753,7 @@ theorem swift.descRestT_raw (γ : sp.Names) (sn : swift.StN) (γsh : GName) (b :
     (ph sq : w64) (c : sp.Cmd) (vs hs sb : GoSlice) (ap wa : Loc) (sl : Bool) (df : GoFunc)
     (hop : c.op ≠ W8 3) :
     ghostMapElem γsh d (DFrac.own 1) q ∗
-      sync.isMutex (swift.dfld d go!"successorsL") (swift.succInv d) ∗
+      (∃ γm, sync.isMutex γm (swift.dfld d go!"successorsL") (swift.succInv d)) ∗
       swift.dfld d go!"phase" ↦ ph ∗
       swift.dfld d go!"cmd" ↦ state.Command.mk c.op c.key vs ∗ vs ↦*□ c.val ∗
       swift.dfld d go!"dep" ↦ slice.nil ∗ swift.dfld d go!"hs" ↦ hs ∗

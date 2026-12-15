@@ -161,7 +161,7 @@ theorem newProxy_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     fun c hc => Hi.2.2 c (by word)
   ihave HI : (∃ (i : w64) (M : GMap w64 Loc) (γw : w64 → GName), "i" ∷ i_ptr ↦ i ∗
       "Hbmm" ∷ bmm ↦$ M ∗
-      "#HM" ∷ ([∗map] p ↦ mu ∈ M, sync.isMutex mu (peerR γ k (cOf p) (γw p))) ∗
+      "#HM" ∷ ([∗map] p ↦ mu ∈ M, (∃ γm, sync.isMutex γm mu (peerR γ k (cOf p) (γw p)))) ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ nC ∧
         (∀ c : Nat, c < sint.nat i → (M !! W64 (21 + c)).isSome) ∧
         (∀ p, (M !! p).isSome → ∃ c : Nat, c < sint.nat i ∧ p = W64 (21 + c))⌝ : IProp GF)
@@ -215,7 +215,7 @@ theorem newProxy_proof [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
         rw [show cOf (W64 (21 + ((sint.nat i : Nat) : Int))) = sint.nat i from by
           have := cOf_peer (sint.nat i) Hi6; push_cast at this ⊢; exact this]
         iexact Hmux
-      iapply (BigSepM.bigSepM_mono (Φ := fun p mu => sync.isMutex (GF := GF) mu (peerR γ k (cOf p) (γw p))) ?_) $$ HM
+      iapply (BigSepM.bigSepM_mono (Φ := fun p mu => (∃ γm, sync.isMutex γm (GF := GF) mu (peerR γ k (cOf p) (γw p)))) ?_) $$ HM
       intro p mu hp
       obtain ⟨c, hc, he⟩ := Hi.2.2.2 p (by rw [show M !! p = some mu from hp]; rfl)
       subst he

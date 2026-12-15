@@ -75,8 +75,8 @@ def statValB (k : GoString) (v : GoInterface) : IProp GF :=
 /-- `statsOk`'s body: a `*stats.StatsMap`, its mutex guarding its map. -/
 def statsOkB (st : Loc) : IProp GF :=
   iprop(□ ∃ sm : src.stats.StatsMap, st ↦□ sm ∗
-    sync.isMutex sm.mtx' iprop(∃ M : GMap GoString GoInterface, sm.stats' ↦$ M ∗
-      [∗map] k ↦ v ∈ M, statValB k v))
+    (∃ γm, sync.isMutex γm sm.mtx' iprop(∃ M : GMap GoString GoInterface, sm.stats' ↦$ M ∗
+      [∗map] k ↦ v ∈ M, statValB k v)))
 
 /-- The namespace of the client writers' escrow (`genericOk`). -/
 def escrowN : Namespace := ndot nroot "gryff_client_writers"

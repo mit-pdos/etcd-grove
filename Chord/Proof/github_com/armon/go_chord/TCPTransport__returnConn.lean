@@ -58,6 +58,7 @@ theorem TCPTransport.returnConn.wp_proof [ExtSemantics clockExt] [ClockSemOk] [H
   (try wp_auto)
   wp_apply (wp_Now _) $$ [Hclk] as %now -
   · iframe Hclk
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock $$ [Hmu] as ⟨Hlk, Hpool⟩
   · iframe Hmu
   (try wp_auto)

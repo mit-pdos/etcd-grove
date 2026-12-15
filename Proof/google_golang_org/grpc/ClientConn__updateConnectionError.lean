@@ -40,6 +40,7 @@ theorem grpc.ClientConn.updateConnectionError.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   (try wp_auto)
+  icases Hlce with ⟨%γHlce, #Hlce⟩
   wp_apply wp_Lock $$ [$Hlce] as ⟨Hlk, HR⟩
   icases HR with ⟨%e, He⟩
   (try wp_auto)

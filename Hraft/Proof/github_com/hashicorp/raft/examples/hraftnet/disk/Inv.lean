@@ -212,7 +212,7 @@ def isDisk (g : DiskGen) (d : Loc) (Wl : LogOp → IProp GF) (Ws : StableOp → 
     IProp GF :=
   iprop(∃ mu : Loc,
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.disk ∗
-    d.[Disk, go!"mu"] ↦□ mu ∗ sync.isMutex mu (diskLockInv g d) ∗ d.[Disk, go!"file"] ↦□ g.f.name ∗
+    d.[Disk, go!"mu"] ↦□ mu ∗ (∃ γm, sync.isMutex γm mu (diskLockInv g d)) ∗ d.[Disk, go!"file"] ↦□ g.f.name ∗
     diskInv g Wl Ws Wf ∗ DurFs.durInv g.γd g.f ∗ Fs.osInv ∗ Fs.osSharedInv g.R ∗ ⌜g.f.Ok⌝)
 
 instance isDisk_persistent g d Wl Ws Wf : Persistent (isDisk (GF := GF) g d Wl Ws Wf) := by

@@ -38,6 +38,7 @@ theorem Recorder.Events.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
+  icases Hrec with ⟨%γHrec, #Hrec⟩
   wp_apply wp_Lock $$ [$Hsync $Hrec] as ⟨Hlocked, Hinv⟩
   iunfold recLockInv at Hinv
   icases Hinv with ⟨%sl, %evs', Hevs, #Hrep, Hcap, Ha, Hrs⟩
@@ -59,7 +60,7 @@ theorem Recorder.Events.wp_proof
   rw [hps]
   imod ownSlice_persist $$ Hout with #Hout
   try wp_auto
-  wp_apply wp_Unlock _ (recLockInv γr r) $$ [$Hsync $Hrec $Hlocked Hevs Ha Hcap Hrs]
+  wp_apply wp_Unlock _ _ (recLockInv γr r) $$ [$Hsync $Hrec $Hlocked Hevs Ha Hcap Hrs]
   · iunfold recLockInv
     iexists sl, evs
     iframe

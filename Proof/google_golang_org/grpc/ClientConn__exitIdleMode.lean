@@ -131,6 +131,7 @@ theorem grpc.ClientConn.exitIdleMode.wp_proof
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   try wp_auto
+  icases HidleMu with ⟨%γHidleMu, #HidleMu⟩
   wp_apply wp_Lock $$ [$HidleMu] as ⟨HidleLk, HI⟩
   iunfold connIdleInv at HI
   icases HI with ⟨%rw0, Hw0, HIarm⟩
@@ -363,6 +364,7 @@ theorem grpc.ClientConn.exitIdleMode.wp_proofCore
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   try wp_auto
+  icases HidleMu with ⟨%γHidleMu, #HidleMu⟩
   wp_apply wp_Lock $$ [$HidleMu] as ⟨HidleLk, HI⟩
   iunfold connIdleInv at HI
   icases HI with ⟨%rw0, Hw0, HIarm⟩

@@ -217,7 +217,7 @@ def snapsLockInv (g : SnapGen) (s : Loc) : IProp GF :=
 def isSnaps (g : SnapGen) (s : Loc) (Qc : SnapshotMeta → List w8 → IProp GF) (Wf : IProp GF) : IProp GF :=
   iprop(∃ mu : Loc,
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.disk ∗
-    s.[Snaps, go!"mu"] ↦□ mu ∗ sync.isMutex mu (snapsLockInv g s) ∗ s.[Snaps, go!"file"] ↦□ g.f.name ∗
+    s.[Snaps, go!"mu"] ↦□ mu ∗ (∃ γm, sync.isMutex γm mu (snapsLockInv g s)) ∗ s.[Snaps, go!"file"] ↦□ g.f.name ∗
     snapsInv g Qc Wf ∗ DurFs.durInv g.γd g.f ∗ Fs.osInv ∗ Fs.osSharedInv g.R ∗ ⌜g.f.Ok⌝)
 
 instance isSnaps_persistent g s Qc Wf : Persistent (isSnaps (GF := GF) g s Qc Wf) := by

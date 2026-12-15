@@ -286,7 +286,7 @@ theorem boot_facts {E : CoPset} (hE : ↑gprotN ⊆ E) (s : SState) (lat : SnapL
 before `isRaft`): the pin discarded at `none` (`raftCells`' slot). -/
 theorem getLastSnapshot_release (r : Loc) (li lt si st : w64) (Φ : val → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-      sync.isMutex (r.[Raft, go!"raftState"].[raftState, go!"lastLock"]) (lastLockInv r γ rc i) ∗
+      (∃ γm, sync.isMutex γm (r.[Raft, go!"raftState"].[raftState, go!"lastLock"]) (lastLockInv r γ rc i)) ∗
       dghostVar rc.names.llb (DFrac.own (1 : Qp).half) (some (li, lt, si, st)) ∗
       (dghostVar rc.names.llb DFrac.discard (none : Option (w64 × w64 × w64 × w64)) -∗ Φ (PairV #si #st)) ⊢
     WP (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"getLastSnapshot")) (Val #())) {{ Φ }} := by
@@ -296,6 +296,7 @@ theorem getLastSnapshot_release (r : Loc) (li lt si st : w64) (Φ : val → IPro
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType raftState.ty) (m := go!"getLastSnapshot")]
   wp_call
   wp_auto
+  icases HlastLock with ⟨%γHlastLock, #HlastLock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$HlastLock] as ⟨Hlocked, HR⟩
   iunfold lastLockInv at HR
   icases HR with ⟨%li0, %lt0, %si0, %st0, HlI, HlT, HsI, HsT, Hgll', #Hsn, Hb⟩

@@ -35,7 +35,8 @@ theorem rafthttp.streamWriter.writec.wp_proof :
   · iPkgInit
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  wp_apply sync.Mutex.wp_Lock _ (swLockInv Rh ty lid pid cw) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
+  icases Hmu with ⟨%γHmu, #Hmu⟩
+  wp_apply sync.Mutex.wp_Lock _ _ (swLockInv Rh ty lid pid cw) $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   iunfold swLockInv at Hinv
   icases Hinv with ⟨%mc, %γm, %wk, %cl, Hmc, Hwk, Hcl, #Hbag⟩
   wp_auto

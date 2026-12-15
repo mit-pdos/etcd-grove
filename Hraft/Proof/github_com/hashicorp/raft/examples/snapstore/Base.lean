@@ -127,7 +127,7 @@ def storeLocked (st : Loc) (γ : GName) : IProp GF :=
 /-- **The store** `st` (persistent): its mutex guards `storeLocked` (the latest snapshot, half of the
 ghost variable `γ`); `eof`: `io.EOF`'s value. -/
 def isStore (st : Loc) (γ : GName) (eof : GoInterface) : IProp GF :=
-  iprop(∃ mu : Loc, "#mu" ∷ st.[Store, go!"mu"] ↦□ mu ∗ "#Hmu" ∷ sync.isMutex mu (storeLocked st γ) ∗
+  iprop(∃ mu : Loc, "#mu" ∷ st.[Store, go!"mu"] ↦□ mu ∗ "*" ∷ (∃ γHmu, "#Hmu" ∷ sync.isMutex γHmu mu (storeLocked st γ)) ∗
     "#Heof" ∷ globalAddr io.EOF ↦□ eof)
 
 instance isStore_persistent st γ eof : Persistent (isStore (GF := GF) st γ eof) := by

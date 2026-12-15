@@ -201,7 +201,7 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
   · unfold BC.core; iexact Hcore
   unfold isBoltCoreP
-  icases Hcore' with ⟨#Hdbl, #Ht0, %Ht0, #Hpkg, #Hos, #Hfix, #Hml, #Hmm, #Hsl, #Hpi, #Hti, -⟩
+  icases Hcore' with ⟨#Hdbl, #Ht0, %Ht0, #Hpkg, #Hos, #Hfix, ⟨%γHml, #Hml⟩, #Hmm, #Hsl, #Hpi, #Hti, -⟩
   icases BC.core_bfile K $$ Hcore with ⟨#Hci, %hns⟩
   iunfold dbFixed at Hfix
   icases Hfix with ⟨#Hps, #Hsp, ⟨%lg, #Hlg, #Hlgok⟩, -, -, -, ⟨%ns, #Hns⟩, -⟩
@@ -321,7 +321,7 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     ihave HR := metaR_synced K.B K.db K.p C'.txid $$ [HR]
     · iframe HR Hsy'
     wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
+    wp_apply sync.Mutex.wp_Unlock _ _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
     · iexact HR
     try wp_auto
     wp_apply hInc K tx r sm q (W64 1) $$ [Hst] as %_n Hst
@@ -419,7 +419,7 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     have hj : j = 0 ∨ j = 4096 := hj01
     simp only [fmtErrorOkOrNil]
     wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
+    wp_apply sync.Mutex.wp_Unlock _ _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
     · iexact HR
     ihave %Hpos2 := ownSlice_ptr_pos _ _ _
       (show metaBuf mv ≠ [] from List.ne_nil_of_length_pos (by rw [metaBuf_length]; decide)) $$ Hsl
@@ -484,7 +484,7 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     cases ns with
     | true =>
       wp_auto
-      wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
+      wp_apply sync.Mutex.wp_Unlock _ _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
       · iexact HR
       try wp_auto
       wp_apply hInc K tx r sm q (W64 1) $$ [Hst] as %_n Hst
@@ -509,7 +509,7 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
       icases Hr with (%He | ⟨%He, #Hfe⟩)
       · subst He
         wp_auto
-        wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
+        wp_apply sync.Mutex.wp_Unlock _ _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
         · iexact HR
         try wp_auto
         wp_apply hInc K tx r sm q (W64 1) $$ [Hst] as %_n Hst
@@ -536,7 +536,7 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
         unfold goosLinux at hgoos
         unfold goarchAmd64 at hgoarch
         wp_auto
-        wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
+        wp_apply sync.Mutex.wp_Unlock _ _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
         · iexact HR
         try wp_auto
         try rw [hgoos, hgoarch]

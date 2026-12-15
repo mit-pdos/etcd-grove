@@ -41,7 +41,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 holds them: the `rwlock`, the closed flag's half, the database side `w` on `X`'s view with the
 page tokens and `w`'s facts. -/
 def dbkXcl (K : BC) (tx : Loc) (r : TxReg) (X : WX) : IProp GF :=
-  iprop(sync.ownMutex K.db.[DB, go!"rwlock"] ∗ ghostVar K.B.cls (1 : Qp).half false ∗
+  iprop(sync.ownMutex K.B.rwl K.db.[DB, go!"rwlock"] ∗ ghostVar K.B.cls (1 : Qp).half false ∗
     ∃ (w : WDb) (extra : GMap Nat Unit), wdbW K tx X.v w ∗ txShape r.n.pg X extra ∗
       ⌜flViewU X w.fl ∧ metaCopyOK X.t.mv w.C ∧ treeOK w.C⌝)
 
@@ -58,7 +58,7 @@ theorem dbk_open (K : BC) (tx : Loc) (r : TxReg) (X : WX) (c : TxViewC) :
   ihave #Hcore' : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
   · unfold BC.core; iexact Hkc
   unfold isBoltCoreP
-  icases Hcore' with ⟨#Hdbl, #Ht0, %Ht0, -, #Hos, #Hfix, #Hml, #Hmm, #Hsl, #Hpi, #Hti, -⟩
+  icases Hcore' with ⟨#Hdbl, #Ht0, %Ht0, -, #Hos, #Hfix, ⟨%γHml, #Hml⟩, #Hmm, #Hsl, #Hpi, #Hti, -⟩
   imod txExcl_take K.B K.N K.p K.sp K.t0 ⊤ CoPset.subseteq_top tx r $$ [Hti Hreg Hstok] with Hx
   · iframe; iframe #
   imodintro
@@ -97,7 +97,7 @@ theorem dbk_close (K : BC) (tx : Loc) (r : TxReg) (c c' : TxViewC) (X X' : WX) (
       wrFacts X' ∧ wrCurFacts T' X')
     (hx : flViewU X' w'.fl ∧ metaCopyOK X'.t.mv w'.C ∧ treeOK w'.C) :
     K.full (GF := GF) ∗ viewOf r X'.v ∗ ghostVar r.n.v 1 (c, TxX.wr X) ∗ wtxW K tx r false X' ∗
-        sync.ownMutex K.db.[DB, go!"rwlock"] ∗ ghostVar K.B.cls (1 : Qp).half false ∗
+        sync.ownMutex K.B.rwl K.db.[DB, go!"rwlock"] ∗ ghostVar K.B.cls (1 : Qp).half false ∗
         wdbW K tx X'.v w' ∗ txShape r.n.pg X' extra ∗ ghostVar K.B.st (1 : Qp).half.half (T'.base, X'.v.txid) ⊢
       |={⊤}=> boltTxDef K.B K.N tx 1 T' := by
   iintro ⟨#Hb, #Hvf, Hv, Hw, Hrwl, Hcls, Hwdb, Hshape, Hst⟩

@@ -37,6 +37,7 @@ theorem watcher.closeStream.wp_proof : watcher.closeStream.spec (GF := GF) (hG :
     #Hreqc, #Hrespc, #Hdonec, #Herrc, #Hclosingc, #Hglg, #HisCtx, #Hcspec, #Hbreq, #Hberr, #Hbcl,
     #Hbdone, -⟩
   wp_auto
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, HR⟩
   wp_apply wp_broadcast_chan_close G.donec G.γdone (closeErrPub G.wgs) $$ [$Hdc] as -
   · iframe #

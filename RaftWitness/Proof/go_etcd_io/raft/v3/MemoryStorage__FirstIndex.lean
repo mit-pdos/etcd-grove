@@ -83,6 +83,7 @@ theorem MemoryStorage.FirstIndex.wp_proof
       iexact Hcutlb
   unfold ownMemoryStorage
   iframe # ∗
+  ihave #Hmu := Iris.BI.exists_intro (Ψ := fun γ => sync.isMutex γ _ _) _ $$ Hmu; iframe Hmu
   ipureintro
   exact Hbounded
 

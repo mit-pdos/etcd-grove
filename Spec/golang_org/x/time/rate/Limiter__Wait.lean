@@ -39,7 +39,7 @@ def rate.limiterFields (rl : Loc) : IProp GF :=
 /-- `rate.limiterOk`'s fact, raw: `rl`'s mutex guards its fields (prove-smalllibs, 2026-11-20:
 until then opaque; `NewLimiter` is proved over the real code). -/
 def rate.limiterRaw (rl : Loc) : IProp GF :=
-  _root_.Perennial.sync.isMutex (rl.[golang_org.x.time.rate.Limiter, go!"mu"]) (rate.limiterFields rl)
+  (∃ γm, _root_.Perennial.sync.isMutex γm (rl.[golang_org.x.time.rate.Limiter, go!"mu"]) (rate.limiterFields rl))
 
 /-- **`rl` is a rate limiter** (persistent): what `rate.NewLimiter` returns. A `Limiter` is safe
 for concurrent use (its methods take its own mutex). -/

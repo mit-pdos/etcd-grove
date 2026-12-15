@@ -98,7 +98,7 @@ def is_cluster (Γ : Names) (addrs : List GoString) (c : w64) (cl : Loc) : IProp
     cl.[NetCluster, go!"node"] ↦□ nd ∗ cl.[NetCluster, go!"acceptors"] ↦□ asl ∗
     cl.[NetCluster, go!"mu"] ↦□ mu ∗ cl.[NetCluster, go!"used"] ↦□ usl ∗
     asl ↦*□ accIds ∗ isPaxos Γ ∗ is_node nd (msgOK Γ) (agentMap addrs) (clientIds c) ∗
-    sync.isMutex mu (clusterLock Γ c usl))
+    (∃ γm, sync.isMutex γm mu (clusterLock Γ c usl)))
 
 instance is_cluster_persistent (Γ : Names) addrs (c : w64) (cl : Loc) :
     Persistent (is_cluster (GF := GF) Γ addrs c cl) := by

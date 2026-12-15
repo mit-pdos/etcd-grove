@@ -33,6 +33,7 @@ theorem consistentIndex.SetRaftTerm.wp_proof :
   unfold isCI
   icases Hci with ⟨-, -, #Hpmu⟩
   (try wp_auto)
+  icases Hpmu with ⟨%γHpmu, #Hpmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hpmu] as ⟨Hlocked, HL⟩
   iunfold ciPairInv at HL
   icases HL with ⟨%kl, %tl, %rtl, Hpk, Hterm, Hrtf, Hrtg, #HP, -⟩

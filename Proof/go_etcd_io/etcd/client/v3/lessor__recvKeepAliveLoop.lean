@@ -170,6 +170,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
               (try wp_auto)
               wp_for_post
               (try wp_auto)
+              icases Hmu with ⟨%γHmu, #Hmu⟩
               wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
               iunfold lessorInv at Hinv
               icases Hinv with ⟨%mref, %mm, %stv, %scf, %e, Hkas, Hm, HM, Hstf, Hscf, #Hscok, Herrf, Hreg⟩
@@ -282,6 +283,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
               (try wp_auto)
               wp_for_post
               (try wp_auto)
+              icases Hmu with ⟨%γHmu, #Hmu⟩
               wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
               iunfold lessorInv at Hinv
               icases Hinv with ⟨%mref, %mm, %stv, %scf, %e, Hkas, Hm, HM, Hstf, Hscf, #Hscok, Herrf, Hreg⟩
@@ -354,6 +356,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
           wp_for_post
           wp_for_post
           (try wp_auto)
+          icases Hmu with ⟨%γHmu, #Hmu⟩
           wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
           iunfold lessorInv at Hinv
           icases Hinv with ⟨%mref, %mm, %stv, %scf, %e, Hkas, Hm, HM, Hstf, Hscf, #Hscok, Herrf, Hreg⟩
@@ -486,6 +489,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
               (try wp_auto)
               wp_for_post
               (try wp_auto)
+              icases Hmu with ⟨%γHmu, #Hmu⟩
               wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
               iunfold lessorInv at Hinv
               icases Hinv with ⟨%mref, %mm, %stv, %scf, %e, Hkas, Hm, HM, Hstf, Hscf, #Hscok, Herrf, Hreg⟩
@@ -598,6 +602,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
               (try wp_auto)
               wp_for_post
               (try wp_auto)
+              icases Hmu with ⟨%γHmu, #Hmu⟩
               wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
               iunfold lessorInv at Hinv
               icases Hinv with ⟨%mref, %mm, %stv, %scf, %e, Hkas, Hm, HM, Hstf, Hscf, #Hscok, Herrf, Hreg⟩
@@ -670,6 +675,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
           wp_for_post
           wp_for_post
           (try wp_auto)
+          icases Hmu with ⟨%γHmu, #Hmu⟩
           wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
           iunfold lessorInv at Hinv
           icases Hinv with ⟨%mref, %mm, %stv, %scf, %e, Hkas, Hm, HM, Hstf, Hscf, #Hscok, Herrf, Hreg⟩
@@ -797,6 +803,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
           (try wp_auto)
           wp_for_post
           (try wp_auto)
+          icases Hmu with ⟨%γHmu, #Hmu⟩
           wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
           iunfold lessorInv at Hinv
           icases Hinv with ⟨%mref, %mm, %stv, %scf, %e, Hkas, Hm, HM, Hstf, Hscf, #Hscok, Herrf, Hreg⟩
@@ -868,6 +875,7 @@ theorem lessor.recvKeepAliveLoop.wp_proof [ExtSemantics clockExt] [ClockSemOk] [
       · (try wp_auto)
         wp_for_post
         (try wp_auto)
+        icases Hmu with ⟨%γHmu, #Hmu⟩
         wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
         iunfold lessorInv at Hinv
         icases Hinv with ⟨%mref, %mm, %stv, %scf, %e, Hkas, Hm, HM, Hstf, Hscf, #Hscok, Herrf, Hreg⟩

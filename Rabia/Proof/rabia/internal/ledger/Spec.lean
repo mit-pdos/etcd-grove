@@ -267,7 +267,7 @@ def slotInv (s : Loc) (γ : GName) : IProp GF :=
 queue `q` and term 0 (read-only). Persistent. -/
 def isSlot (s : Loc) (γ : GName) (q : GoChan) : IProp GF :=
   iprop(structFieldRef Slot go!"Queue" s ↦□ q ∗ structFieldRef Slot go!"Term" s ↦□ (W32 0) ∗
-    sync.isMutex (structFieldRef Slot go!"Lock" s) (slotInv s γ))
+    (∃ γm, sync.isMutex γm (structFieldRef Slot go!"Lock" s) (slotInv s γ)))
 
 instance isSlot_persistent (s : Loc) (γ : GName) (q : GoChan) :
     Persistent (isSlot (GF := GF) s γ q) := by

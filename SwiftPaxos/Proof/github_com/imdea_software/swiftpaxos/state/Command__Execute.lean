@@ -33,6 +33,7 @@ theorem state.Command.Execute.wp_proof (wp_NIL : state.NIL.spec (GF := GF))
   icases Hst with ⟨%mu, %tm, %es, Hst, #Hmu, Htm, #Hvals⟩
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply wp_Lock $$ [$Hmu] as ⟨Hlocked, -⟩
   ihave %Hcn := typedPointsto_not_null _ _ _ $$ Hc
   ihave %Hstn := typedPointsto_not_null _ _ _ $$ Hst

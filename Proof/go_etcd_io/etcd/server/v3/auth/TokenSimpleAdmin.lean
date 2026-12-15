@@ -72,7 +72,7 @@ def keeperRun (k p : Loc) (γt γf γk : GName) : IProp GF :=
     kpF go!"stopc" k ↦□ sc ∗ kpF go!"donec" k ↦□ dc ∗ kpF go!"deleteTokenFunc" k ↦□ df ∗
     kpF go!"mu" k ↦□ tsF go!"simpleTokensMu" p ∗
     isChanBag γs sc (fun _ : Unit => iprop(True)) ∗ ownBroadcastChan dc γd iprop(True) .Pending ∗
-    sync.isMutex (tsF go!"simpleTokensMu" p) (simpleLk p γt γf γk) ∗
+    (∃ γm, sync.isMutex γm (tsF go!"simpleTokensMu" p) (simpleLk p γt γf γk)) ∗
     ghostMapElem γk k DFrac.discard () ∗ delfOk p γt γf df)
 
 /-- **The hypothesis on the keeper's goroutine** (`simpleTokenTTLKeeper.run`; not an axiom): from
@@ -178,6 +178,7 @@ theorem tokenSimple_disable (p : Loc) (γt γf : GName) :
   iunfold simpleAdmin at Had
   icases Had with ⟨%ka, Hka, #Hkst⟩
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HI⟩
   iunfold simpleLk at HI
   icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩
@@ -230,6 +231,7 @@ theorem tokenSimple_invalidateUser (p : Loc) (γt γf : GName) (user : GoString)
     iapply HΦ
     iunfold simpleAdmin; iexists _; iframe Hka; ileft; ipureintro; rfl
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HI⟩
   iunfold simpleLk at HI
   icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩
@@ -335,6 +337,7 @@ theorem tokenSimple_enable (hRun : RunSpec (GF := GF) (hG := hG))
   wp_bind (App (Val wrapDefer) _)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  icases Hmu with ⟨%γHmu, #Hmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlk, HI⟩
   iunfold simpleLk at HI
   icases HI with ⟨%mp, %m, %k, %ks, %ttl, %S, Hmp, Hm, Hbig, Hauth, Hk, %Hkks, HKa, Hks, Httl, %Httlpos⟩

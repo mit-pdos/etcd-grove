@@ -308,6 +308,7 @@ theorem swift.Replica.handleMsg.wp_proofSync (RC : Loc → w32 → IProp netDist
       ipureintro; exact ⟨by word, by word⟩
     icases Hdd with (%Hnull | #HdL)
     · exact absurd Hnull Hif
+    icases HdL with ⟨%γHdL, #HdL⟩
     wp_apply sync.Mutex.wp_Lock $$ [$HdL] as ⟨HdLk, HS⟩
     iunfold swift.succInv at HS
     icases HS with ⟨%ssl, %sl0, Hsucc, Hssl, Hsslcap⟩

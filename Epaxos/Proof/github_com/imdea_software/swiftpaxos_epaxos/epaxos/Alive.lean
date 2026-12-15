@@ -40,6 +40,7 @@ theorem wp_alive (γ : EpNames) (i : Nat) (r rr : Loc) (L : List GoString) (p : 
   ihave ⟨-, -, -, -, -, -, -, -, -, -, -, -, #HAl, %HLn⟩ := fwRO_fields _ _ _ _ _ $$ Hro
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
+  icases Hlock with ⟨%γHlock, #Hlock⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hlock] as ⟨Hlocked, HR⟩
   unfold fwLockInv
   icases HR with ⟨Hcore, Hext⟩

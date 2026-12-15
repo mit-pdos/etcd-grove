@@ -42,6 +42,7 @@ theorem consistentIndex.UnsafeSave.wp_proof
   icases Hci with ⟨#Hinv, -, #Hpmu⟩
   (try wp_auto)
   -- the pair mutex: the term and raft term fields, the index's second mirror and the predicate
+  icases Hpmu with ⟨%γHpmu, #Hpmu⟩
   wp_apply sync.Mutex.wp_Lock $$ [$Hpmu] as ⟨Hlocked, HL⟩
   iunfold ciPairInv at HL
   icases HL with ⟨%kl, %tl, %rtl, Hpk, Hterm, Hrtf, Hrtg, #HP, #HrsP⟩

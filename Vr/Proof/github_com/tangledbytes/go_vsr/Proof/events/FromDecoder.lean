@@ -66,15 +66,15 @@ theorem events.wp_getFrameDecoder :
   iunfold events.frameDecoderSet at Hfs
   icases Hfs with ⟨%γh, #Hst, #Hlb⟩
   iunfold events.hookState at Hst
-  icases Hst with ⟨%mu, #Hmu, #Hlock⟩
+  icases Hst with ⟨%mu, #Hmu, %γlk, #Hlock⟩
   wp_auto
-  wp_apply sync.Mutex.wp_Lock mu (events.hookLockInvFull γh) $$ [$Hlock] as ⟨Hown, Hinv⟩
+  wp_apply sync.Mutex.wp_Lock _ mu (events.hookLockInvFull γh) $$ [$Hlock] as ⟨Hown, Hinv⟩
   iunfold events.hookLockInvFull at Hinv
   icases Hinv with ⟨%f, Hf, (⟨%Hnil, Ha⟩ | ⟨%Hk, Ha⟩)⟩
   · ihave %Hv := mono_list_auth_lb_valid γh _ _ _ $$ Ha Hlb
     exact absurd Hv.2 (by simp)
   wp_auto
-  wp_apply sync.Mutex.wp_Unlock mu (events.hookLockInvFull γh) $$ [$Hlock $Hown Hf Ha]
+  wp_apply sync.Mutex.wp_Unlock _ mu (events.hookLockInvFull γh) $$ [$Hlock $Hown Hf Ha]
   · inext
     iunfold events.hookLockInvFull
     iexists f

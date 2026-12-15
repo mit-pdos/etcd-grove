@@ -43,6 +43,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.Disk.GetUint64.wp_proof
   try wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   try wp_auto
+  icases Hisl with ⟨%γHisl, #Hisl⟩
   wp_apply (lc := 2) wp_Lock $$ [$Hisl] as ⟨Hlocked, HR⟩
   iunfold diskLockInv at HR
   icases HR with ⟨%I, %stg, %qc, Hmem, Hrec, %HIok, Hdh, Hcp⟩

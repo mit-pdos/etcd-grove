@@ -105,7 +105,7 @@ def is_sys [ρ : _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.re
   iprop(⌜ρ.bud (cliAddr c) = some 24⌝ ∗ ∃ (t mu : Loc) (e : ClNames) (cf : RCfg),
     structFieldRef Sys go!"t" l ↦□ t ∗ structFieldRef Sys go!"mu" l ↦□ mu ∗
     clientChans γ c e t ∗ shared γ ∗ cfgIs γ.rab cf ∗ confRO cf ∗
-    sync.isMutex mu (clientAt γ c l e))
+    (∃ γm, sync.isMutex γm mu (clientAt γ c l e)))
 
 instance is_sys_persistent [_root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS] (γ : Names) (c : Nat) (l : Loc) :
     Persistent (is_sys (GF := GF) γ c l) := by

@@ -15,6 +15,8 @@ module
 public import Spec.go_etcd_io.bbolt.Data
 public import Perennial.Proof.ProofPrelude
 public import Perennial.GooseLang.Countable
+public import Perennial.Proof.internal.sync.Base
+public import Proof.sync.MutexNames
 
 @[expose] public section
 
@@ -40,6 +42,7 @@ structure CsG where
 instance CsG.countable : Pos.Countable CsG :=
   countableOfLeftInverse (fun g : CsG => (g.cv, g.hs, g.sy)) (fun p => ⟨p.1, p.2.1, p.2.2⟩)
     (fun _ => rfl)
+
 
 /-- **The decoded ghost names of a database** (design §3.1; the shares are the design's):
 - `st`: `ghostVar Data`, the committed data (½ client, ¼ `metaR`, ¼ `rwR`/the writer);
@@ -85,7 +88,10 @@ instance CsG.countable : Pos.Countable CsG :=
 - `wtk`: `ghostVar Unit`, the writer token: whole in `rwlock`'s resource while the writer side is
   idle, in the slot while a writer holds it or the database is closed;
 - `wq`: `ghostVar Qp`, the live writer's share (½ the slot, ½ `beginRWTx` until it registers the
-  transaction, then whole in the slot).
+  transaction, then whole in the slot);
+- `rwl`: `rwlock`'s names (`sync.isMutex B.rwl`, `sync.ownMutex B.rwl`; four entries of the list,
+  allocated with the others, `sync.mutexFresh`, and the mutex initialized at them, `sync.init_Mutex_at`,
+  2026-12-15).
 
 Not a name: `lvl`, the readers' level (B10, #88: `BoltName.lvl`, which `Open` takes from its
 caller): the pool lends a reader slot for a `levelTok lvl` (`isThreadPoolL`). -/
@@ -117,6 +123,7 @@ structure BNs where
   wr : GName
   wtk : GName
   wq : GName
+  rwl : internal.sync.LockNames
   lvl : Nat
   deriving Inhabited
 
@@ -129,12 +136,14 @@ def bnsOf (gs : List GName) (l : Nat) : BNs :=
    gs.getD 12 default, gs.getD 13 default, gs.getD 14 default, gs.getD 15 default,
    gs.getD 16 default, gs.getD 17 default, gs.getD 18 default, gs.getD 19 default,
    gs.getD 20 default, gs.getD 21 default, gs.getD 22 default, gs.getD 23 default,
-   gs.getD 24 default, gs.getD 25 default, gs.getD 26 default, l⟩
+   gs.getD 24 default, gs.getD 25 default, gs.getD 26 default,
+   ⟨gs.getD 27 default, gs.getD 28 default, gs.getD 29 default, gs.getD 30 default⟩, l⟩
 
 /-- The list of names `Open` returns (`⟨mkGs B, N, B.lvl⟩` is the database's `BoltName`). -/
 def mkGs (B : BNs) : List GName :=
   [B.st, B.bq, B.cur, B.fl, B.rds, B.fltx, B.mtok, B.map, B.out, B.mlk, B.wv, B.txs, B.dbl,
-    B.cls, B.t0, B.pool, B.mln, B.byt, B.fpb, B.opn, B.spr, B.nf, B.clo, B.cn, B.wr, B.wtk, B.wq]
+    B.cls, B.t0, B.pool, B.mln, B.byt, B.fpb, B.opn, B.spr, B.nf, B.clo, B.cn, B.wr, B.wtk, B.wq,
+    B.rwl.lk, B.rwl.wk, B.rwl.tr, B.rwl.sema]
 
 /-- `bnsOf`'s level is its argument. -/
 @[simp] theorem bnsOf_lvl (gs : List GName) (l : Nat) : (bnsOf gs l).lvl = l := rfl

@@ -265,7 +265,7 @@ is `r` for good, and its lock `mu` has the invariant `vnLockInv` with the ghost 
 def vnLocalG (ok : VnodeV → Prop) (r lv : Loc) (γ : GName) : IProp GF :=
   iprop(vnodePtr ok (lv.[localVnode, go!"Vnode"]) ∗
     lv.[localVnode, go!"ring"] ↦□ r ∗
-    sync.isMutex (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ))
+    (∃ γm, sync.isMutex γm (lv.[localVnode, go!"mu"]) (vnLockInv ok lv γ)))
 
 instance vnLocalG_persistent (ok : VnodeV → Prop) (r lv : Loc) (γ : GName) :
     Persistent (vnLocalG (GF := GF) ok r lv γ) := by
@@ -344,7 +344,7 @@ wire. What `call` and the RPCs need; they never read `local`. -/
     t.[TCPTransport, go!"sock"] ↦□ sock ∗ t.[TCPTransport, go!"timeout"] ↦□ tmo ∗
     t.[TCPTransport, go!"maxIdle"] ↦□ maxIdle ∗
     inv tcpShutN iprop(∃ x : w32, t.[TCPTransport, go!"shutdown"] ↦ x) ∗
-    sync.isMutex (t.[TCPTransport, go!"poolLock"]) (poolInv ok t) ∗
+    (∃ γm, sync.isMutex γm (t.[TCPTransport, go!"poolLock"]) (poolInv ok t)) ∗
     chordNet (Gg := hG.goose_globalGS) ok ∗ ⌜okSmall ok⌝)
 
 instance isTCPOut_persistent (ok : VnodeV → Prop) (t : Loc) :
@@ -390,7 +390,7 @@ def isRingSharedAt (ok : VnodeV → Prop) (r lt t : Loc) : IProp GF :=
   iprop(∃ (cfg : Loc) (cv : github_com.armon.go_chord.Config),
     r.[Ring, go!"config"] ↦□ cfg ∗ cfg ↦□ cv ∗ ⌜cfgOk cv ∧ cv.hashBits' = W64 160⌝ ∗
     r.[Ring, go!"transport"] ↦□ interface.mkOk (go.GoType.PointerType LocalTransport.ty) #lt ∗
-    sync.isMutex (r.[Ring, go!"mu"]) (ringMuInv r) ∗ isLocalTr ok r lt t)
+    (∃ γm, sync.isMutex γm (r.[Ring, go!"mu"]) (ringMuInv r)) ∗ isLocalTr ok r lt t)
 
 instance isRingSharedAt_persistent (ok : VnodeV → Prop) (r lt t : Loc) :
     Persistent (isRingSharedAt (GF := GF) ok r lt t) := by

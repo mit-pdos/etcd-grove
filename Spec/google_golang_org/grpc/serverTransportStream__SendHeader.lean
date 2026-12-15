@@ -33,8 +33,8 @@ abbrev grpc.serverTransportStream.SendHeader.spec : Prop :=
     (csub : GoString) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (dq : DFrac) (Q : SrvFrame → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ srvStreamH s ∗
-      sync.isMutex (structFieldRef google_golang_org.grpc.serverTransportStream go!"hdrMu" s)
-        (srvHdrLk s) ∗
+      (∃ γm, sync.isMutex γm (structFieldRef google_golang_org.grpc.serverTransportStream go!"hdrMu" s)
+        (srvHdrLk s)) ∗
       structFieldRef google_golang_org.grpc.serverTransportStream go!"st" s ↦{dq} t ∗
       srvTransIs t Svc Ps sc γ ∗
       structFieldRef google_golang_org.grpc.serverTransportStream go!"contentSubtype" s ↦{dq} csub ∗

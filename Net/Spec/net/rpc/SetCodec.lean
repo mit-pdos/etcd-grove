@@ -26,7 +26,7 @@ variable [package_sem' : net.rpc.Assumptions]
 abbrev SetCodec.spec : Prop :=
   ∀ (C : CodecSpec GF) (c : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗
-      sync.isMutex (globalAddr net.rpc.codecMu) (codecInv (GF := GF)) ∗ codecUnset ∗
+      (∃ γm, sync.isMutex γm (globalAddr net.rpc.codecMu) (codecInv (GF := GF))) ∗ codecUnset ∗
       codecIs C c ∗ ⌜c ≠ null⌝ }}
     (App (Val (@! net.rpc.SetCodec)) (Val #c))
   {{ RET #(); codecSet C }}

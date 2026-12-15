@@ -447,7 +447,7 @@ theorem alarmEmpty_beOn (a be : Loc) : alarmEmpty (GF := GF) a be ⊢ alarmBeOn 
 
 /-- `a` is an alarm store (persistent): its mutex, with the lock invariant. -/
 def isAlarmStore (a : Loc) : IProp GF :=
-  iprop(sync.isMutex (alarmMuAddr a) (alarmLockInv a))
+  iprop(∃ γm, sync.isMutex γm (alarmMuAddr a) (alarmLockInv a))
 
 instance isAlarmStore_persistent (a : Loc) : Persistent (isAlarmStore (GF := GF) a) := by
   unfold isAlarmStore; infer_instance
