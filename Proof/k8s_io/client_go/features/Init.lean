@@ -3,9 +3,11 @@ Package initialization of `k8s_io.client_go.features`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
 Its fact is `True`. Its initializer initializes its imports, runs the untranslated
-initializers of its variables (`X.init`, axioms of the translation), which the
-trust-boundary axiom `opaqueInitsOk` says run without panicking, and its untranslated
-`init` functions, which the trust-boundary axiom `initFuncsOk` says return.
+initializers of its variables (`X.init`, axioms of the translation), which the trust-boundary axiom
+`opaqueInitsOk` says run without panicking, and its trusted `init` (`features.go`: the env-var gates over
+the feature table, stored in `featureGates`), whose model is an `opaque` body, `init.«0».impl`
+(`TrustedCode/k8s_io/client_go/features.lean`), which the trust-boundary axiom `init_0_implOk` says
+returns (etcd-grove#94, 2026-12-15; until then names-only, the trust-boundary axiom `initFuncsOk`).
 -/
 module
 
@@ -56,15 +58,27 @@ axiom opaqueInitsOk :
         defaultVersionedKubernetesFeatureGates.init] : List val),
     {{ (True : IProp GF) }} (App (Val v) (Val #())) {{ RET #(); True }}
 
-/-- **The trust boundary: `k8s_io.client_go.features`'s untranslated `init` functions return.** Goose
-names a package's `func init()`s `init.<k>`, as gc does, and translates them names-only
-here, so the model does not unfold them (`@! init.<k>`: the semantics' `functions`, which
-the package's `Assumptions` do not constrain for them). Go runs them at program start, and
-etcd starts, so each returns without panicking. A fact about the Go code, as the axioms of
-other names-only functions (`EtcdGrove.prometheus.MustRegister.wp_proof`). -/
-axiom initFuncsOk :
-    ∀ f ∈ ([init.«0»] : List GoString),
-    {{ (True : IProp GF) }} (App (Val (@! f)) (Val #())) {{ RET #(); True }}
+/-- **The trust boundary: `k8s_io.client_go.features`'s `init` (`init.«0»`) returns.** Its body is the
+`opaque` `init.«0».impl` (`TrustedCode/k8s_io/client_go/features.lean`: `features.go`'s, the env-var gates over the feature table stored in `featureGates`, untranslated), an uninterpreted constant the same in every
+semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
+Go runs it at program start, and Kubernetes starts, so it returns without panicking: it copies the
+feature table (map loops, no index), names its call site (`naming.GetNameFromCallsite`, `runtime.Callers`),
+and makes the first `Store` into `featureGates`' fresh `atomic.Value` (a non-nil `*featureGatesWrapper`, so
+neither of `Store`'s panics). What it writes is reachable only from the names-only `featureGates`, of which
+no proof owns anything (what `FeatureGates()` answers is the premise `features.gateIs`). The axiom mentions no table entry, so no instance can refute it by binding `init.«0»` to another
+body (as vasnesterov/etcd-grove `Audit/NoGoSemantics.lean` refuted `initFuncsOk`, its form until
+2026-12-15, etcd-grove#94); `init_0_implOk_witness` is its model. -/
+axiom init_0_implOk :
+    {{ (True : IProp GF) }} (App (Val init.«0».impl) (Val #())) {{ RET #(); True }}
+
+/-- **`init_0_implOk` has a model.** The same triple, of the witness body `λ: <>, #()` in place
+of the `opaque` `init.«0».impl`, holds in every instance: interpreting the opaque as the witness
+turns the axiom into this theorem. -/
+theorem init_0_implOk_witness :
+    {{ (True : IProp GF) }} (App (Val (λ: <>, #() : val)) (Val #())) {{ RET #(); True }} := by
+  wp_start
+  iapply HΦ
+  itrivial
 
 end k8s_io.client_go.features
 end opaqueInits
@@ -107,7 +121,9 @@ theorem wp_initialize'_lb [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
   wp_apply (opaqueInitsOk internalPackages.init (by mem_tac))
   wp_apply (opaqueInitsOk featureGates.init (by mem_tac))
   wp_apply (opaqueInitsOk defaultVersionedKubernetesFeatureGates.init (by mem_tac))
-  wp_apply (initFuncsOk init.«0» (by mem_tac))
+  -- the trusted init.«0»: its `Assumptions` field unfolds it to its opaque body, of axiom `init_0_implOk`
+  wp_func_call
+  wp_apply init_0_implOk
   iframe Hown
   is_pkg_init_finish
 

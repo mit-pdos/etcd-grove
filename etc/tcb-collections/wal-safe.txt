@@ -12,7 +12,15 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/TopLevelRobustness\.lean$
-axiom Perennial.runtime.initFuncsOk 1977400571805749543
+axiom Perennial.runtime.init_0_implOk 12988533992991919253
+axiom Perennial.runtime.init_1_implOk 2199744767097696870
+axiom Perennial.runtime.init_2_implOk 11007551638308378591
+axiom Perennial.runtime.init_3_implOk 2572242091369612865
+axiom Perennial.runtime.init_4_implOk 5499501069409963400
+axiom Perennial.runtime.init_5_implOk 5373674988745054825
+axiom Perennial.runtime.init_6_implOk 706120392563945126
+axiom Perennial.runtime.init_7_implOk 16742976902888979974
+axiom Perennial.runtime.init_8_implOk 6263247269750456361
 axiom fmt.ErrorfStrs.wp_proof 17440813791844089820
 axiom fmt.SscanfWalName.wp_proof 5762560274492784988
 axiom prometheus.NewGauge.wp_proof 13353710112871038048

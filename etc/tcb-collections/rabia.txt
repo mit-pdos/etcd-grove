@@ -28,4 +28,12 @@ axiom Perennial.github_com.rs.zerolog.Event.Int.wp_proof 10073675106886161721
 axiom Perennial.github_com.rs.zerolog.Event.Msg.wp_proof 3226395387872939714
 axiom Perennial.github_com.rs.zerolog.Event.Uint32.wp_proof 16570172153775983933
 axiom Perennial.os.signal.Notify.wp_proofQuietSigs 7636812126118280910
-axiom Perennial.runtime.initFuncsOk 1977400571805749543
+axiom Perennial.runtime.init_0_implOk 12988533992991919253
+axiom Perennial.runtime.init_1_implOk 2199744767097696870
+axiom Perennial.runtime.init_2_implOk 11007551638308378591
+axiom Perennial.runtime.init_3_implOk 2572242091369612865
+axiom Perennial.runtime.init_4_implOk 5499501069409963400
+axiom Perennial.runtime.init_5_implOk 5373674988745054825
+axiom Perennial.runtime.init_6_implOk 706120392563945126
+axiom Perennial.runtime.init_7_implOk 16742976902888979974
+axiom Perennial.runtime.init_8_implOk 6263247269750456361

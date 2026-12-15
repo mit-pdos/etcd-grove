@@ -5487,6 +5487,33 @@ opaque_initfn_cfg(SPECIAL['k8s_io.apimachinery.pkg.apis.«meta».v1'], 'k8s_io.a
     '''Go runs it at program start, and Kubernetes starts, so it returns without panicking: it registers fixed
 types and conversion functions into the fresh `scheme` (skipped: no Lean name, so no verified code reads
 it), the same registrations at every start.''')
+# (#94, 2026-12-15) client-go's `features` and `util/consistencydetector`: each `init` trusted, an `opaque`
+# body pinned by goose's `Assumptions`: the axiom about the body, with its witness (until then
+# names-only, `initFuncsOk`)
+SPECIAL['k8s_io.client_go.features'] = opaque_initfn_cfg(dict(doc='''Its fact is `True`. Its initializer initializes its imports, runs the untranslated
+initializers of its variables (`X.init`, axioms of the translation), which the trust-boundary axiom
+`opaqueInitsOk` says run without panicking, and its trusted `init` (`features.go`: the env-var gates over
+the feature table, stored in `featureGates`), whose model is an `opaque` body, `init.«0».impl`
+(`TrustedCode/k8s_io/client_go/features.lean`), which the trust-boundary axiom `init_0_implOk` says
+returns (etcd-grove#94, 2026-12-15; until then names-only, the trust-boundary axiom `initFuncsOk`).'''),
+    'k8s_io.client_go.features',
+    '`features.go`\'s, the env-var gates over the feature table stored in `featureGates`',
+    '''Go runs it at program start, and Kubernetes starts, so it returns without panicking: it copies the
+feature table (map loops, no index), names its call site (`naming.GetNameFromCallsite`, `runtime.Callers`),
+and makes the first `Store` into `featureGates`' fresh `atomic.Value` (a non-nil `*featureGatesWrapper`, so
+neither of `Store`'s panics). What it writes is reachable only from the names-only `featureGates`, of which
+no proof owns anything (what `FeatureGates()` answers is the premise `features.gateIs`).''')
+SPECIAL['k8s_io.client_go.util.consistencydetector'] = opaque_initfn_cfg(dict(doc='''Its fact is `True`. Its initializer initializes its imports and runs its trusted `init`
+(`data_consistency_detector.go`: `KUBE_WATCHLIST_INCONSISTENCY_DETECTOR` parsed into
+`dataConsistencyDetectionForWatchListEnabled`), whose model is an `opaque` body, `init.«0».impl`
+(`TrustedCode/k8s_io/client_go/util/consistencydetector.lean`), which the trust-boundary axiom
+`init_0_implOk` says returns (etcd-grove#94, 2026-12-15; until then names-only, the trust-boundary axiom
+`initFuncsOk`). It has no initialized variable.'''),
+    'k8s_io.client_go.util.consistencydetector',
+    '`data_consistency_detector.go`\'s, an environment variable parsed into a skipped variable',
+    '''Go runs it at program start, and Kubernetes starts, so it returns without panicking: `os.Getenv` and
+`strconv.ParseBool` (its error discarded) cannot panic, and it writes only
+`dataConsistencyDetectionForWatchListEnabled`, goose-skipped (no Lean name, so no verified code reads it).''')
 # (prove-k8s3, 2026-11-21) grpclog's `internal`, imported (types only) so that grpclog's `LoggerV2`
 # is its interface: its variables' initializers, translated.
 # (#81 D6, 2026-12-02) its fact: the logger variables `LoggerV2Impl` and `DepthLoggerV2Impl` as hook cells

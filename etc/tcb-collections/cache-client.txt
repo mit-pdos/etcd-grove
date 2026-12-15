@@ -15,8 +15,8 @@ axiom addrClaim 10817172934494456732
 axiom context.WithCancelValCtx.wp_proof 5487953390384989526
 axiom context.WithValue.wp_proof 13744561784143388721
 axiom go_humanize.Bytes.wp_proof 14568878074299951299
-axiom grpc.ClientConn.Invoke.wp_proof 16850812393244008285
-axiom grpc.ClientConn.NewStream.wp_proof 1958976752750640885
+axiom grpc.ClientConn.Invoke.wp_proof 11313218164365564223
+axiom grpc.ClientConn.NewStream.wp_proof 10389337116753465891
 axiom grpcProtoCodec 16319175714384247652
 axiom grpcSrvAtLis 1169965414712807519
 axiom pbCompactionRequestT_reg 15088682823916518653
@@ -40,7 +40,7 @@ axiom proto.Unmarshal.wp_proof 2059461344003298597
 axiom rand.Int63n.wp_proof 6826114086289734999
 axiom reflect.DeepEqual.wp_proof_pgidSet 3133743626654489589
 axiom sort.SliceIsSorted.wp_proof 13181045195787828696
-axiom storage.NewBackendQuota.wp_proof 12557270742821896633
+axiom storage.NewBackendQuota.wp_proof 17056930465358272381
 axiom streamKeyFromCtx.wp_proof 6256187275587751740
 axiom strings.ToLower.wp_proof 16457426576493060671
 axiom traceutil.Tracer.Start.wp_proof 18211994942021592826
@@ -49,6 +49,8 @@ axiom v3rpc.pbWatchResponseT_reg 16868547714882690416
 axiom zap.Stack.wp_proof 17341584060487746617
 opaque Perennial.go_etcd_io.etcd.client.v3.init.«0».impl
 opaque Perennial.google_golang_org.grpc.grpclog.init.«0».impl
+opaque Perennial.net.http.init.«0».impl
+opaque Perennial.net.http.init.«1».impl
 opaque apply.backendUnderQuota
 opaque auth.roleEncode
 opaque auth.userEncode
