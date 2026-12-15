@@ -17,6 +17,89 @@ namespace Perennial.EtcdGrove.etcd_dist.Skel
 open Iris Iris.BI Iris.ProofMode Iris.Std Fs backend storage
   go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.server.v3.etcdserver.cindex go_etcd_io.raft.v3
 
+namespace X04
+section incomingMode
+open _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
+variable [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] [HasExt reflectExt] [HasExt idIssueExt]
+set_option maxHeartbeats 1800000
+
+abbrev incomingTM (fresh : Bool) (cl : Cluster) (tag : Option Nat) (lw : GName)
+    (Ir : BNames → IProp GF) (Q : BNames → w64 → IProp GF) : TMFam GF :=
+  if fresh then freshClaimRow cl tag lw Ir Q else rtClaimRow cl tag lw Ir Q
+
+abbrev incomingMeta (fresh : Bool) (cl : Cluster) (tag : Option Nat) (lw : GName) : TMFam GF :=
+  if fresh then freshRtMeta cl tag lw else rtMeta cl tag
+
+abbrev incomingCIP (fresh : Bool) (g lw : GName) (cl : Cluster) :=
+  if fresh then ciSavedFreshAt (GF := GF) g lw cl else ciSavedAt g cl
+
+abbrev incomingTrip (fresh : Bool) (lw : GName) :=
+  if fresh then freshCITriple (GF := GF) lw else srvCITriple
+
+theorem incomingCreate_mode (fresh : Bool) (cl : Cluster) (lw : GName) (γr : ReadNames) (E : apply.AEnv GF)
+    (γA : ApplyNames) (π0 : ApplyPhys) (P : BParams) (D : Data) (W : IProp GF) (Lk : TLink GF)
+    (IrB : BNames → IProp GF) (QB : BNames → w64 → IProp GF)
+    (Pr : GMap GoString BktData → IProp GF)
+    (hMS : bootstrapBackend.metaSnap.lawAt_TM (GF := GF) true) (hrd : γA.rd = true)
+    (hm : metaIs D π0.m0) (hr : metaRaftTermOf D = π0.rk0) (hP : ciKeys P)
+    (hc : P.hk go_etcd_io.etcd.server.v3.storage.schema.metaName
+      go_etcd_io.etcd.server.v3.storage.schema.leasePrimaryClaimKeyBytes = true)
+    (hrs : π0.rs = γA.ci.rs) :
+    srvLatePub lw γr E ⊢ incomingCreate cl lw γA π0 P D W Lk IrB QB Pr
+      (incomingTM fresh cl (some (uint.nat π0.m0.1)) lw IrB QB) := by
+  cases fresh
+  · iintro -
+    ihave Hcr := incomingCreate_rt cl lw γA π0 P D W Lk IrB QB Pr hMS hrd hm hr hP hrs
+    iExactEq Hcr; rfl
+  · exact incomingCreate_fresh cl lw γr E γA π0 P D W Lk IrB QB Pr hMS hrd hm hr hP hc hrs
+
+theorem incomingTM_access (fresh : Bool) (cl : Cluster) (r : Option Nat) (lw : GName) (IrB : BNames → IProp GF)
+    (QB : BNames → w64 → IProp GF) (γ : ApplyNames) (γB : BNames) (P : BParams) (Ir : IProp GF)
+    (Q : w64 → IProp GF) (mm : MetaCI) :
+    incomingTM fresh cl r lw IrB QB γ.ph γB P Ir Q mm ⊢
+      batchWrites lw γ.ph.q γ.ph.m0.1 ∗
+        (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ incomingTM fresh cl r lw IrB QB γ.ph γB P Ir Q mm) := by
+  cases fresh
+  · exact rtClaimRow_access cl r lw IrB QB γ γB P Ir Q mm
+  · exact freshClaimRow_access cl r lw IrB QB γ γB P Ir Q mm
+
+theorem wp_compactionPostLock_mode (fresh : Bool) (g : GName) (q : Qp)
+    (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
+    (γr : ReadNames) (lw : GName) (k0 : Nat) (γil : GName)
+    (hTM : ∀ mm, TM mm ⊢ batchWrites lw γ.ph.q γ.ph.m0.1 ∗ (batchWrites lw γ.ph.q γ.ph.m0.1 -∗ TM mm)) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerCI s γ ci cl TRow.triv (crLink γr lw k0 γil) (incomingCIP fresh g lw cl) }}
+      (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getTxPostLockInsideApplyHook"))
+        (Val #()))
+    {{ (fn : GoFunc), RET #fn; ⌜fn ≠ func.nil⌝ ∗ crHookAt (incomingTrip fresh lw) q γ ci cl TM lw #fn }} := by
+  cases fresh
+  · exact EtcdServer.wp_compactionPostLock g q s γ ci cl TM γr lw k0 γil hTM
+  · exact EtcdServer.wp_compactionPostLockFresh g q s γ ci cl TM γr lw k0 γil hTM
+
+theorem incomingCIP_reload (fresh : Bool) (g lw : GName) (cl : Cluster)
+    (greg gdn : GName) (j tI rt : w64) (hrt : rt ≠ W64 0) (γr : ReadNames) (E : apply.AEnv GF) :
+    □ srvCIPair (GF := GF) cl j tI ∗ srvRtCert cl j rt ∗ srvLatePub lw γr E ⊢
+      incomingCIP fresh g lw cl greg gdn j tI rt := by
+  cases fresh
+  · iintro ⟨#Hp, #Hrt, -⟩
+    ihave Hsaved := ciSaved_reload g cl greg gdn j tI rt hrt $$ [$Hp $Hrt]
+    iExactEq Hsaved; rfl
+  · simp only [incomingCIP, ↓reduceIte]
+    iintro ⟨#Hp, #Hrt, #Hpub⟩
+    iunfold ciSavedFreshAt
+    isplitr
+    · iapply (ciSaved_reload g cl greg gdn j tI rt hrt); iframe Hp Hrt
+    iright; iapply srvLatePub_latePublished lw γr E $$ Hpub
+
+end incomingMode
+end X04
+
 section memberPin
 open Iris.ProgramLogic Robustness Net etcdstart github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
@@ -45,7 +128,7 @@ variable (L : GooseLocalGS etcdDistGF)
 /-- Install an incoming snapshot with the selected member's store. The timer
 and apply thread share the pin across the backend swap. The registry belongs
 to this boot, while the image and crash obligation use the cluster names. -/
-theorem applySnapshot_walkPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem applySnapshot_walkPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -205,11 +288,11 @@ theorem applySnapshot_walkPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
     (hHn : Hn = floorNz γf),
     let S := memberPinStore cn dep bl i L γd γf owner δ ic p
     let Lk := crLink (GF := etcdDistGF) γr ρ.lw k0 γil
-    let CIP := ciSavedAt (GF := etcdDistGF) gBoot γr.raft.raft.cl
-    let HkS := crHookAt (GF := etcdDistGF) srvCITriple (1 : Qp).half.half
+    let CIP := incomingCIP (GF := etcdDistGF) fresh gBoot ρ.lw γr.raft.raft.cl
+    let HkS := crHookAt (GF := etcdDistGF) (incomingTrip fresh ρ.lw) (1 : Qp).half.half
     let IrIn := fun _ : backend.BNames => (iprop(True) : IProp etcdDistGF)
     let QIn := fun (_ : backend.BNames) (_ : w64) => (iprop(True) : IProp etcdDistGF)
-    let TMn := rtClaimRow γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')) ρ.lw IrIn QIn
+    let TMn := incomingTM fresh γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')) ρ.lw IrIn QIn
     {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) cw ∗ E.LE cw) ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
@@ -295,7 +378,7 @@ theorem applySnapshot_walkPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
         (Val #ap))
     {{ RET #(); incomingWalkPost s ep sv γ ci E ρ γr d D A' x cfg.DataDir' hk S γn t c idm lp al ast cl memI
-        quota wad Lr recs U reqOf false k0 γil gBoot p IrIn QIn ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q Own Cb Hn ∗
+        quota wad Lr recs U reqOf fresh k0 γil gBoot p IrIn QIn ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q Own Cb Hn ∗
         ciRaftTerm γ.ci rt ∗ (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) }} := by
   letI : GooseLocalGS etcdDistGF := atCtx L
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -443,18 +526,18 @@ theorem applySnapshot_walkPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
   let tagIn := some (uint.nat sv.Metadata'.Index')
   let WIn := fun _ : backend.BNames => mvcc.api.mvccW (GF := etcdDistGF) gx'
   let GIn := fun (_ : backend.BNames) (_ : backend.Data) => (iprop(True) : IProp etcdDistGF)
-  let TMin := rtClaimRow γr.raft.raft.cl tagIn ρ.lw IrIn QIn
+  let TMin := incomingTM fresh γr.raft.raft.cl tagIn ρ.lw IrIn QIn
   let PrNew := srvPrI (GF := etcdDistGF) γr k0 π0.ls
   let PrIn := fun _ : backend.BNames => PrNew
   let PkIn := incomingPk γ π0 d.P TMin
-  let PkhIn := incomingHeld (rtMeta γr.raft.raft.cl tagIn) γ π0 d.P ρ.lw IrIn QIn
+  let PkhIn := incomingHeld (incomingMeta fresh γr.raft.raft.cl tagIn ρ.lw) γ π0 d.P ρ.lw IrIn QIn
   let HkIn := incomingCert (GF := etcdDistGF) γr k0 γ π0 d.P
   let KIn := snapOpenKR_TM TMin γ π0 d.P D IrIn QIn PrIn
   have hMS : bootstrapBackend.metaSnap.lawAt_TM (GF := etcdDistGF) true :=
     bootstrapBackend.metaSnap_rdTrue_TM hRTx hrRL hrRU hrUR
       (backend.readTx.UnsafeRange.wp_proofBL backend.baseReadTx.wp_UnsafeRange) hID hName hSafe
-  ihave Hcreate := incomingCreate_rt γr.raft.raft.cl ρ.lw γ π0 d.P D (mvcc.api.mvccW gx')
-    Lk IrIn QIn PrNew hMS hrdIn hmeta rfl hP.2.2.1 rfl
+  ihave Hcreate := incomingCreate_mode fresh γr.raft.raft.cl ρ.lw γr E γ π0 d.P D (mvcc.api.mvccW gx')
+    Lk IrIn QIn PrNew hMS hrdIn hmeta rfl hP.2.2.1 (KBReal_claimHk d) rfl $$ HpubIn
   ihave #Hspkg : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
   · iPkgInit
   ihave #Hbpkg : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
@@ -462,7 +545,7 @@ theorem applySnapshot_walkPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
   ihave #Hschpkg : isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
   ihave #HtpS := isServerM_termPos srvTermPos_of_cluster_holds s γ ci TM E ρ γr Lk PrOld (CIP := CIP) (HkS := HkS) (TMs := TMo) (TMh := TMoh) $$ Hsrv
-  ihave #Hhooks := incomingHooks false gBoot hOn hSave hPut hBUR hID hName hSafe
+  ihave #Hhooks := incomingHooks fresh gBoot hOn hSave hPut hBUR hID hName hSafe
     γ π0 ci d.P (mvcc.api.mvccW gx') hk lgh hP.2.2.1 hP.2.2.2 (KBReal_claimHk d)
     γr k0 ρ.lw γil IrIn QIn (by intro _; iintro !> %a %b %_ -; imodintro; itrivial)
     $$ []
@@ -513,7 +596,7 @@ theorem applySnapshot_walkPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
   let JIn := incomingTicket (GF := etcdDistGF) γ π0 n0 D E.γs γr ρ.lw s' E.γ ρIn
   icases Hvoff with %hvIn
   icases incomingOpenReady Hp Hr cfg (storage.hooksIface hk) E.kv E.γ γr true nmIn hbase hnmIn.2.1
-      false k0 ρ.lw γil γ π0 n0 D hmeta IrIn QIn CR γcIn gD.γb ρIn gic gout γtIn hraft hpin
+      fresh k0 ρ.lw γil γ π0 n0 D hmeta IrIn QIn CR γcIn gD.γb ρIn gic gout γtIn hraft hpin
       ⟨hdbo, hmmap, hP.1, hP.2.1, hdd⟩ hvIn hP.2.2.1 hbr (KBReal_claimHk d) (schema.kb_RB d)
       s' rfl (by rw [metaIdx_of_metaIs hmeta]; exact hjpos)
     $$ [Hcreate] [Hpkg] [HpairI] [Hinv] [Hpd0] [Hmt0] [Hck0] [HlateW] [] [] [Hq0] [HimgIn] [HlogIn] [HkvIn] [HlsOpen] [Hcfgl] [Hfg] [Hhooks] [HbootIn] [HstoreFor] [HlateIn] with ⟨Hlast, HopenPre⟩
@@ -543,7 +626,7 @@ theorem applySnapshot_walkPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
   wp_apply hOSB GIn cfg ss sn smp hk DFrac.discard DFrac.discard sv.Metadata' smo d.P D
       WIn PkIn PkhIn (fun a => iprop(KIn a ∗ JIn a)) d.γB.db iprop(True) (1 : Qp).half (some (1 : Qp).half) js
       (fun i' => iprop(⌜i' = isrc⌝)) srvRowShare (some srvRowShare) J
-      (fun _ => bm) Qu Qo Qr PrIn HkIn (incomingHeld_release false γr.raft.raft.cl tagIn γ π0 d.P ρ.lw IrIn QIn)
+      (fun _ => bm) Qu Qo Qr PrIn HkIn (incomingHeld_release fresh γr.raft.raft.cl tagIn γ π0 d.P ρ.lw IrIn QIn)
       hdd hsmo.1 Robust.srvRowShare_fracRest Robust.srvRowShare_fracRest
       $$ [HSsrc Hpath HopenPre Hren Hnf Hlc123]
     as %be %err ⟨-, -, Hres⟩
@@ -987,9 +1070,9 @@ theorem applySnapshot_walkPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
     isplitr; · iexact HiNew
     iExactEq Hend; rfl
   let TMhook := TMn π' d'.γB d.P iprop(True) (fun _ => iprop(True))
-  wp_apply EtcdServer.wp_compactionPostLock gBoot (1 : Qp).half.half s (γ.withPh π') ci
+  wp_apply wp_compactionPostLock_mode fresh gBoot (1 : Qp).half.half s (γ.withPh π') ci
       γr.raft.raft.cl TMhook γr ρ.lw k0 γil
-      (rtClaimRow_access γr.raft.raft.cl tagIn ρ.lw IrIn QIn (γ.withPh π') d'.γB d.P
+      (incomingTM_access fresh γr.raft.raft.cl tagIn ρ.lw IrIn QIn (γ.withPh π') d'.γB d.P
         iprop(True) (fun _ => iprop(True)))
       $$ [HCI'] as %g ⟨%Hgnn, #HhkS⟩
   · iExactEq HCI'; rfl
@@ -1011,9 +1094,9 @@ theorem applySnapshot_walkPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
     isplitl [Hab']; · iexact Hab'
     isplitl [Hrtm]; · iExactEq Hrtm; rfl
     iright; imodintro
-    iapply (ciSaved_reload gBoot γr.raft.raft.cl γ.reg γ.dn sv.Metadata'.Index' tI rt hrt)
+    iapply (incomingCIP_reload fresh gBoot ρ.lw γr.raft.raft.cl γ.reg γ.dn sv.Metadata'.Index' tI rt hrt γr E)
     isplitr; · imodintro; iexact HcpI
-    iexact HrtC
+    iframe HrtC HpubIn
   wp_apply hU64 as %fl5 -
   wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [fl5]
   isplitr
@@ -1101,7 +1184,7 @@ theorem applySnapshot_walkPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
   icases (backend.rbClaimToks_split d'.γB d.P (· = go!"alarm") authBkts (fun n h1 h2 => by
       subst h1; simp [authBkts, auth.authBkts] at h2)).1 $$ HnTok with ⟨HnTokA, HnTok⟩
   let PrClose := srvPrI (GF := etcdDistGF) γr k0 π0.ls
-  let TMclose := rtClaimRow (GF := etcdDistGF) γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))
+  let TMclose := incomingTM (GF := etcdDistGF) fresh γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))
     ρ.lw (fun _ => iprop(True)) (fun _ _ => iprop(True))
   let PkClose := incomingPk γ π0 d.P TMclose d'.γB
   isimp only [hP'] at HnPl

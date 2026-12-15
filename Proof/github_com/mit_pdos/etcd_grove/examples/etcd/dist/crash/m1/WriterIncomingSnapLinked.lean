@@ -25,10 +25,30 @@ variable [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 
+section guard
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+
+theorem incomingTM_claimLaw (fresh : Bool) (cl : Cluster) (tag : Option Nat) (lw : GName)
+    (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF) :
+    tmClaimLaw (GF := GF) (incomingTM fresh cl tag lw Ir Q)
+      (if fresh then latePublished lw else iprop(True)) := by
+  cases fresh
+  · exact rtClaimRow_claimLaw cl tag lw Ir Q
+  · exact freshClaimRow_claimLaw cl tag lw Ir Q
+
+theorem incomingTM_guard (fresh : Bool) (lw : GName) (γr : ReadNames) (E : apply.AEnv GF) :
+    srvLatePub lw γr E ⊢ □ (if fresh then latePublished lw else iprop(True)) := by
+  cases fresh
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    iintro -; imodintro; itrivial
+  · exact srvLatePub_latePublished_box lw γr E
+
+end guard
+
 /-- Publish the restored server with the same held writer at both the live
 hook and the stop channels. The timer and lending rights go into the guarded
 backend through incomingApplyKV. -/
-theorem srvSnapApplied_of_incoming [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
     (hAG : v3alarm.AlarmStore.Get.spec (GF := GF) (hG := hG))
     (hGL : lease.lessor.GetLease.spec (GF := GF) (hG := hG))
@@ -83,12 +103,12 @@ theorem srvSnapApplied_of_incoming [bkSem : go_etcd_io.etcd.server.v3.storage.ba
     (p γil gBoot : GName) (TMo : TMFam GF) (TMoh : ApplyNames → TMFam GF)
     (Ir : backend.BNames → IProp GF) (Q : backend.BNames → w64 → IProp GF) :
     let Lk := crLink (GF := GF) γr ρ.lw γr.raft.raft.boot.length γil
-    let CIP := ciSavedAt (GF := GF) gBoot γr.raft.raft.cl
+    let CIP := incomingCIP (GF := GF) fresh gBoot ρ.lw γr.raft.raft.cl
     let q := (1 : Qp).half.half
-    let HkS := crHookAt (GF := GF) srvCITriple q
+    let HkS := crHookAt (GF := GF) (incomingTrip fresh ρ.lw) q
     let tag := some (uint.nat sv.Metadata'.Index')
-    let TMn := rtClaimRow γr.raft.raft.cl tag ρ.lw Ir Q
-    let TMnh := heldClaimRow (rtMeta γr.raft.raft.cl tag) ρ.lw Ir Q
+    let TMn := incomingTM fresh γr.raft.raft.cl tag ρ.lw Ir Q
+    let TMnh := heldClaimRow (incomingMeta fresh γr.raft.raft.cl tag ρ.lw) ρ.lw Ir Q
     let Chan := fun (α : ApplyNames) (lw : GName) => {srvApi.srvChan (GF := GF) α lw with loan := true}
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM s γ ci TM E ρ γr (Lk := Lk) (PrW := srvPrI γr γr.raft.raft.boot.length γ.ph.ls) (CIP := CIP) (HkS := HkS) (TMs := TMo) (TMh := TMoh) ∗
@@ -103,18 +123,16 @@ theorem srvSnapApplied_of_incoming [bkSem : go_etcd_io.etcd.server.v3.storage.ba
       □ (∀ (ls : GName) (id : w64) (r r' : GMap GoString backend.BktData),
         lease.leaseGranted (mvcc.api.mvccLeases E.γ) id -∗ backend.rbUpdS (srvPrI γr γr.raft.raft.boot.length ls) (· = go!"lease") r r') ∗
       incomingWalkPost s ep sv γ ci E ρ γr d D A' x cfg.DataDir' hk S γn t c idm lp al ast cl memI
-        quota wad Lr recs U reqOf false γr.raft.raft.boot.length γil gBoot p Ir Q ∗
+        quota wad Lr recs U reqOf fresh γr.raft.raft.boot.length γil gBoot p Ir Q ∗
       (dghostVar E.γcl (DFrac.own (1 : Qp).half.half) (srvClaimM γr A') ∗ E.LE (srvClaimM γr A')) ⊢
     |={⊤}=> srvSnapAppliedCrash s ep sv γ ci E ρ γr k0 d A' cfg.DataDir' S γn t c idm lp al ast cl
       Lk (some q) (fun r _ ls => srvPrI r r.raft.raft.boot.length ls) CIP HkS TMn (SnapshotRow.guarded p hSnap).be Chan TMnh := by
   intro Lk CIP q HkS tag TMn TMnh Chan
-  have hTMc : tmClaimLaw (GF := GF) TMn :=
-    rtClaimRow_claimLaw γr.raft.raft.cl tag ρ.lw Ir Q
+  have hTMc := incomingTM_claimLaw (GF := GF) fresh γr.raft.raft.cl tag ρ.lw Ir Q
   iintro ⟨#Hpkg, #Hsrv, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn, #Hlinv, #Hlpf, #Half,
     #HisAl, #Haustf, #Hclf, #Hirc, #Hkvf, #HWP, #HGI, #HleaseUpd, Hw, ⟨Hclh, Hle⟩⟩
   subst hLr
   iunfold incomingWalkPost at Hw
-  isimp only [Bool.false_eq_true, ↓reduceIte] at Hw
   icases Hw with ⟨%d', %π0, %g, %up', %opts', %L, %spc, %w0, %RD0, %lg, %ua, %isN, %J',
     %Hpure, #HBS, #Hfreeze, #HhkAt', #HbhF', #HSC, #HCI', #HhkS, #Hreg, #Hro', #Hwa, #Hlga, Hwok,
     #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, HlhW, HubW, Hret, Htimer, HLtk, Haub, Hclb, Hleb, Hlo, Hlrd,
@@ -125,7 +143,7 @@ theorem srvSnapApplied_of_incoming [bkSem : go_etcd_io.etcd.server.v3.storage.ba
     Hpure
   ihave #Hsrv3 := Hsrv
   iunfold isServerM at Hsrv3
-  icases Hsrv3 with ⟨-, -, -, -, #Hat3, -⟩
+  icases Hsrv3 with ⟨-, -, #Hpub, -, #Hat3, -⟩
   iunfold srvAtomicsM at Hat3
   icases Hat3 with ⟨-, -, #Hkvi⟩
   ihave ⟨#HkS, -⟩ := srvKVInvsM_kvStoreInvW s E γr $$ Hkvi
@@ -136,7 +154,7 @@ theorem srvSnapApplied_of_incoming [bkSem : go_etcd_io.etcd.server.v3.storage.ba
   let PrNew := srvPrI (GF := GF) γr γr.raft.raft.boot.length (futPhys π0 d'.γB).ls
   let α := snapγ γ π0 d'.γB
   let Pk := incomingPk γ π0 d.P TMn d'.γB
-  let Pkh := incomingHeld (rtMeta γr.raft.raft.cl tag) γ π0 d.P ρ.lw Ir Q d'.γB
+  let Pkh := incomingHeld (incomingMeta fresh γr.raft.raft.cl tag ρ.lw) γ π0 d.P ρ.lw Ir Q d'.γB
   ihave #HCIi := HCI'
   iunfold isServerCI at HCIi
   icases HCIi with ⟨-, -, #HinvN, -⟩
@@ -145,7 +163,7 @@ theorem srvSnapApplied_of_incoming [bkSem : go_etcd_io.etcd.server.v3.storage.ba
       (incomingCert γr γr.raft.raft.boot.length γ π0 d.P d'.γB) Pkh
     isplitr; · iExactEq HBS; rfl
     isplitr; · iExactEq Hfreeze; rfl
-    ihave #Hcv := freezeHeld false γr.raft.raft.cl tag α γr ρ.lw γr.raft.raft.boot.length γil Ir Q d'.γB d.P $$ HinvN
+    ihave #Hcv := freezeHeld fresh γr.raft.raft.cl tag α γr ρ.lw γr.raft.raft.boot.length γil Ir Q d'.γB d.P $$ HinvN
     iunfold srvHeldConv; iintro !>; iExactEq Hcv; rfl
   ihave #Hsrv' := snap_isServer (γL := γL) E.authOn s γ ci TM E ρ γr π0 d.P d' g al ast lp cl hP' hbP hgnn
     (by rw [hP']; exact hP.1) (by rw [hP']; exact hP.2) (by rw [hP']; exact hmbd) hk Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) PrNew CIP HkS TMo TMn TMoh TMnh $$ []
@@ -190,7 +208,8 @@ theorem srvSnapApplied_of_incoming [bkSem : go_etcd_io.etcd.server.v3.storage.ba
     iunfold srvAtomicsM at Hatm4
     icases Hatm4 with ⟨#Hainv4, -, -⟩
     iunfold srvLpCtx
-    ihave #Hbh4A := srvBeHookedAny_ofTM (TMh := TMnh) hTMc $$ Hbh4
+    ihave Hguard := incomingTM_guard fresh ρ.lw γr E $$ Hpub
+    ihave #Hbh4A := srvBeHookedAny_ofTMR (TMh := TMnh) hTMc $$ [$Hguard $Hbh4]
     iframe Hpkg Hbh4A
     isplitr
     · ipureintro
@@ -311,7 +330,7 @@ variable (L : GooseLocalGS etcdDistGF)
 
 /-- The selected no-grant snapshot arm for applyAll. The old row is supplied
 by the caller. The received index determines both rows of the new writer. -/
-theorem applySnapshot_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -441,12 +460,12 @@ theorem applySnapshot_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
     (hγ : γ = δ.withPh γ.ph),
     let S := memberPinStore cn dep bl i L γd γf owner δ ic p
     let Lk := crLink (GF := etcdDistGF) γr ρ.lw γr.raft.raft.boot.length γil
-    let CIP := ciSavedAt (GF := etcdDistGF) gBoot γr.raft.raft.cl
-    let HkS := crHookAt (GF := etcdDistGF) srvCITriple (1 : Qp).half.half
+    let CIP := incomingCIP (GF := etcdDistGF) fresh gBoot ρ.lw γr.raft.raft.cl
+    let HkS := crHookAt (GF := etcdDistGF) (incomingTrip fresh ρ.lw) (1 : Qp).half.half
     let IrIn := fun _ : backend.BNames => (iprop(True) : IProp etcdDistGF)
     let QIn := fun (_ : backend.BNames) (_ : w64) => (iprop(True) : IProp etcdDistGF)
-    let TMn := rtClaimRow γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')) ρ.lw IrIn QIn
-    let TMnh := heldClaimRow (rtMeta γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index'))) ρ.lw IrIn QIn
+    let TMn := incomingTM fresh γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')) ρ.lw IrIn QIn
+    let TMnh := heldClaimRow (incomingMeta fresh γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')) ρ.lw) ρ.lw IrIn QIn
     let Chan := fun (α : ApplyNames) (lw : GName) => {srvApi.srvChan (GF := etcdDistGF) α lw with loan := true}
     let be := (SnapshotRow.guarded p hSnap).be
     {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
@@ -606,7 +625,7 @@ theorem applySnapshot_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
   · iintro !> %_ %_ %_ %hm
     exfalso; simp at hm
   iapply wp_fupd
-  iapply (applySnapshot_walkPinned L cn dep bl i γd γf p γil gBoot owner δ ic γr.raft.raft.boot.length hSnap Hr
+  iapply (applySnapshot_walkPinned L fresh cn dep bl i γd γf p γil gBoot owner δ ic γr.raft.raft.boot.length hSnap Hr
     hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe
     Hp hsh hWA hj s ep ap sn sv γ ci TM E ρ γr ai at0 dsi nc cfg ss hk hi d D lgh hkb hdbo hsop hP
     hmmap hdd tI hmeta st b hle hp hLR al ast lp cl x A hRO hany hon (fun _ => authRecoverOn_glue hRec)
@@ -628,7 +647,7 @@ theorem applySnapshot_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mv
     isplitr; · iintro !> -; iapply BigSepL.bigSepL_nil; iempintro
     iintro !>; iapply BigSepL.bigSepL_nil; iempintro
   iintro !> ⟨Hw, Hrcv, Htk, Hboot, HwT, Hrtm, Hclh⟩
-  ihave Hpost := (srvSnapApplied_of_incoming (k0 := k0) hAG hGL hAt hDt hSRD hLk hGrant hCk hTTL
+  ihave Hpost := (srvSnapApplied_of_incoming (k0 := k0) fresh hAG hGL hAt hDt hSRD hLk hGrant hCk hTTL
       hRv hMID hLead hTerm hFS hCIg Hp hSnap s ep sv hcsz γ ci TM E ρ γr cfg hk d D ⟨hP.2.2.1, hP.2.2.2⟩
       hmbP.1 hmbP.2.2 al ast lp cl x A hlp γp S memI γn t c idm quota wad A' hxA.1 hAA'
       (fun k id h => by rw [hids]; exact hnlE k id h) hA'.2 hcatch hany hon hcl

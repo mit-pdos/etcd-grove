@@ -57752,3 +57752,9 @@ Dispatch893 matches dispatch851 on all 49,564 specification dependencies. None o
 The fresh writer must keep enough evidence to finish publication after storage initialization. Carry the installed phase, the storage continuation, and the writer share through backend open. Derive the callback with freshPhase_bootCommit. Let the selected recovery record retain a stronger stage predicate together with a proof that it implies kbStageB at each pair of images. Consumers use the projection and the original selected open proof instantiates it with the identity. The nonselected recovery record is unchanged.
 
 Checked in isolation before editing the tracked modules. Dispatch915 (before) and dispatch914 (after) have identical lists of 49,564 dependencies of `etcd_robust.spec`. No dependency from the 191 project axioms to recSlotB or the changed fresh helper statements was found. The outer proof has the same axiom list in both checks.
+
+### 2026-12-14, #92, zeldovich-codex-1, fresh and restart snapshot jobs
+
+The restart walk carried the saved CI and the held writer, while a fresh member also needs its publication witness. Parameterize the internal snapshot proofs by the startup mode and take the witness from the current server. Keep the concrete restart job's statement, supply the fresh job to the fresh run proof and specialize public Start. Only proof helpers inside the four linked modules change signature. No external specification changes.
+
+Dispatch935 matches the 49,564 dependencies in dispatch915. None of the 191 project axioms depends on the five changed helper proofs or either constructed-server consumer. Both concrete startup paths were checked with the shared walk.

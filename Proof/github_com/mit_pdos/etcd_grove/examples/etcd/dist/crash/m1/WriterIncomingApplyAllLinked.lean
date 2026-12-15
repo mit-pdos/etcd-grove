@@ -12,6 +12,44 @@ namespace Perennial.EtcdGrove.etcd_dist.Skel
 open Iris Iris.BI Iris.ProofMode Iris.Std Fs backend storage
   go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.server.v3.etcdserver.cindex go_etcd_io.raft.v3
 
+namespace X04
+section laws
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [storage_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
+
+theorem incomingCIP_srvCIP (fresh : Bool) (g lw : GName) (cl : Cluster)
+    (greg gdn : GName) (k tm rt : w64) :
+    incomingCIP (GF := GF) fresh g lw cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
+  cases fresh
+  · simp only [incomingCIP, Bool.false_eq_true, ↓reduceIte]
+    iunfold ciSavedAt
+    iintro ⟨Hcip, -⟩
+    iexact Hcip
+  · exact ciSavedFreshAt_srvCIP g lw cl greg gdn k tm rt
+
+theorem incomingTM_obs (fresh : Bool) (cl : Cluster) (r : Option Nat) (lw : GName)
+    (IrB : BNames → IProp GF) (QB : BNames → w64 → IProp GF) :
+    tmObsLaw (GF := GF) cl (incomingTM fresh cl r lw IrB QB) := by
+  cases fresh
+  · exact rtClaimRow_obs cl r lw IrB QB
+  · exact freshClaimRow_obs cl r lw IrB QB
+
+theorem incomingTM_freezeH (fresh : Bool) (cl : Cluster) (r : Option Nat) (lw g : GName)
+    (IrB : BNames → IProp GF) (QB : BNames → w64 → IProp GF)
+    (hQ : ∀ γ, ⊢ iprop(□ ∀ (a b : w64), ⌜uint.Z a ≤ uint.Z b⌝ -∗ QB γ a ==∗ QB γ b)) :
+    tmFreezeLawH (GF := GF) (hG := hG) cl (incomingTM fresh cl r lw IrB QB) (incomingCIP fresh g lw cl)
+      (heldClaimRow (incomingMeta fresh cl r lw) lw IrB QB) := by
+  cases fresh
+  · exact rtClaimRow_freezeH cl r lw g IrB QB hQ
+  · exact freshClaimRow_freezeH cl r lw g IrB QB hQ
+
+end laws
+end X04
+
 section memberPin
 open Iris.ProgramLogic Robustness Net etcdstart github_com.mit_pdos.etcd_grove.examples.etcd.dist
 
@@ -41,7 +79,7 @@ open Perennial.EtcdGrove.Robust
 set_option maxHeartbeats 12000000 in
 /-- Applying a snapshot at a pinned member. The preceding generation may
 have a different metadata family from that of the new writer. -/
-theorem applyAll_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions] :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -145,12 +183,12 @@ theorem applyAll_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
     let links := fun (r : ReadNames) (_ : Nat) lw => crLink (GF := etcdDistGF) r lw r.raft.raft.boot.length γil
     let prsW := fun (r : ReadNames) (_ : Nat) ls => srvPrI (GF := etcdDistGF) r r.raft.raft.boot.length ls
     let qo := some (1 : Qp).half.half
-    let CIPc := ciSavedAt (GF := etcdDistGF) gBoot
-    let HkS := crHookAt (GF := etcdDistGF) srvCITriple (1 : Qp).half.half
+    let CIPc := incomingCIP (GF := etcdDistGF) fresh gBoot ρ.lw
+    let HkS := crHookAt (GF := etcdDistGF) (incomingTrip fresh ρ.lw) (1 : Qp).half.half
     let IrIn := fun _ : backend.BNames => (iprop(True) : IProp etcdDistGF)
     let QIn := fun (_ : backend.BNames) (_ : w64) => (iprop(True) : IProp etcdDistGF)
-    let TMt := fun cl tag => rtClaimRow cl tag ρ.lw IrIn QIn
-    let TMht := fun cl tag => heldClaimRow (rtMeta cl tag) ρ.lw IrIn QIn
+    let TMt := fun cl tag => incomingTM fresh cl tag ρ.lw IrIn QIn
+    let TMht := fun cl tag => heldClaimRow (incomingMeta fresh cl tag ρ.lw) ρ.lw IrIn QIn
     let Chan := fun (α : ApplyNames) (lw : GName) => {srvApi.srvChan (GF := etcdDistGF) α lw with loan := true}
     let row := SnapshotRow.guarded p hSnap
     {{ isPkgInit (PROP := IProp etcdDistGF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -219,15 +257,11 @@ theorem applyAll_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
     sa ag r0 rtm hlg hau reg hrPin hγPin hMem hcI hrtP hany hag hgi hi61 hboot hAL hcia hpg hpeers hraft hc0 hch hlog0 hγn hnI hbase hns
     links prsW qo CIPc HkS IrIn QIn TMt TMht Chan row
   have hCP : ∀ cl greg gdn k tm rt, CIPc cl greg gdn k tm rt ⊢ srvCIP cl greg gdn k tm rt := by
-    intro cl greg gdn k tm rt
-    unfold CIPc
-    iunfold ciSavedAt
-    iintro ⟨Hcip, -⟩
-    iexact Hcip
+    exact incomingCIP_srvCIP fresh gBoot ρ.lw
   have hOb : ∀ cl tag, tmObsLaw (GF := etcdDistGF) cl (TMt cl tag) :=
-    fun cl tag => rtClaimRow_obs cl tag ρ.lw IrIn QIn
+    fun cl tag => incomingTM_obs fresh cl tag ρ.lw IrIn QIn
   have hFz : ∀ cl tag, tmFreezeLawH (GF := etcdDistGF) cl (TMt cl tag) (CIPc cl) (TMht cl tag) :=
-    fun cl tag => rtClaimRow_freezeH cl tag ρ.lw gBoot IrIn QIn (fun _ => metaTMR_Q_true)
+    fun cl tag => incomingTM_freezeH fresh cl tag ρ.lw gBoot IrIn QIn (fun _ => metaTMR_Q_true)
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
   obtain ⟨S, ⟨hEq, htake, hinst⟩, hic⟩ := hLA s γr nid γn.commit0 hMem
   obtain ⟨ic, rfl⟩ := hinst
@@ -389,7 +423,7 @@ theorem applyAll_snapPinned [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
   icases Hgr with ⟨HgrW, HthT⟩
   have hposS : 0 < uint.Z sv.Metadata'.Index' := by have := hai; word
   imod snap_csIdCount γr.raft sv hposS hi61 hsz20 hboot $$ Hrli Hcert with %hcsz
-  have hS := applySnapshot_snapPinned L cn dep bl i γdPin γf p γil gBoot owner δ ic k0 hSnap Hr hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR
+  have hS := applySnapshot_snapPinned L fresh cn dep bl i γdPin γf p γil gBoot owner δ ic k0 hSnap Hr hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR
     hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe Hp hsh hWA hj hLR hSTP hCIg hNAB hNAuB hNMB
     hClose hCRec hRAP hAP hMID hMembers hNUA hGL hAt hDt hSRD hLk hGrant hCk hTTL hRv hLead hTerm hFS hAG hRec
     hTODO hrb TMo TMoh Mpin.Own Mpin.Cb Mpin.Hn s ep ap sn sv γ ci TM E ρ γr ai at0 sd0 nc
