@@ -35,31 +35,8 @@ variable [go_etcd_io.etcd.client.v3.Assumptions]
 
 variable [_root_.Perennial.net.Assumptions]
 
-/-- What the authenticated table needs from the running member. -/
-abbrev Serve_dist.RegisteredOn : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
-    (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (mid : w64) (Γ : DistView) (γn : NetNames GF)
-    (gs : Loc) (lis : GoInterface) (cid mid' : w64) (R : v3rpc.WSrv GF) (γa : auth.AuthNames)
-    (hau : ρ.kv.au = true) (hM : E.authMode = .on γa)
-    (hk : kvCongr ρ.rd.kv Γ.kv) (hh : ρ.rd.kv.hist = Γ.kv.hist) (hr : ρ.raft.raft.log = Γ.kv.rlog)
-    (hc : uint.Z ρ.kv.c0 ≤ uint.Z ρ.raft.ai0)
-    (HL : srvLevels (GF := GF)) (Hms : v3rpc.ServerMethodSets) (hlp : leasePeersOk),
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
-      srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ srvServeFacts s E cfg ∗
-      server.memberLeaseReady s E ρ.rd Γ.kv.lm ∗ srvAuthStoreOn s E.authMode E.RD ∗
-      stableHist (Γ.au mid) Γ.kv ∗ floorLive (Γ.au mid) Γ.kv γa ∗
-      □ (srvTLSId s -∗ False) ∗ R1Upd γa Γ.cl ∗
-      etcdstart.srvPeerCtl γn s mid ∗
-      etcdstart.grpcUpMAt ρ.kv.au s E ρ ρ.rd none gs lis a cid mid' R ⊢ |={⊤}=>
-    ∃ (c : GrpcSrvCfg GF) (svcs : List GoString),
-      grpcSrvNew gs c.ics c.sics svcs c.regs c.sregs ∗ netListenerOpen lis a ∗ ⌜grpcSrvNodup c⌝ ∗
-      grpcServes (etcdSvcOn (GF := GF) Γ mid) c.ics c.sics c.regs c.sregs
-
-theorem Serve_dist.specAtOn_of_registered (lm : lease.Mode)
-    (reg : Serve_dist.RegisteredOn (GF := GF) (hG := hG)) :
+/-- The member's token registry and current lessor discharge authenticated service registration. -/
+theorem Serve_dist.specAtOn_live (lm : lease.Mode) :
     Serve_dist.specAtMode (GF := GF) (hG := hG) true lm := by
   have wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG) :=
     etcdstart.Serve.wp_proofAt etcdstart.grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server
@@ -100,7 +77,7 @@ theorem Serve_dist.specAtOn_of_registered (lm : lease.Mode)
     isplitr
     · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
-    imod reg s a {ρ with wait := γw} E cfg mid Γ γn gs lis cid mid' R γa Hau HEa hkv hh hr.symm hc
+    imod Serve_dist.servesOnAt s a {ρ with wait := γw} E cfg mid Γ γn gs lis cid mid' R γa Hau HEa hkv hh hr.symm hc
         HL Hms hlp $$ [Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hpc Hup; iframe #
     imodintro
