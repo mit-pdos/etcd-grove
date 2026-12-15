@@ -28,9 +28,10 @@ calls `lg.Panic` while the earlier token is still present. For independent unifo
 probability of a match per pair is `52⁻¹⁶`, approximately `2⁻⁹¹·²`. Across n draws the
 union bound is `n(n−1)/(2·52¹⁶)`, capped at one.
 
-[The proposed assumption](https://github.com/mit-pdos/etcd-grove/issues/89#issuecomment-7735246926)
-at `tokenSimple.genTokenPrefix` gives an exclusive right to a never-before-issued prefix on
-success. Keeping the complete history also excludes collisions after expiry of earlier tokens.
+[The approved assumption](https://github.com/mit-pdos/etcd-grove/issues/89#issuecomment-7735246926)
+at `tokenSimple.genTokenPrefix` assumes crypto/rand never repeats a prefix this source has issued before
+(52⁻¹⁶ ≈ 2⁻⁹¹ per pair). Each successful call gives an exclusive right to its prefix. Keeping
+the complete history also excludes collisions after expiry of earlier tokens.
 The model reports an error when a successful fresh choice is unavailable. The two Go callers
 already handle errors. `authStore.WithRoot` logs and returns its input context
 (`server/auth/store.go:1181–1216`), and `EtcdServer.Authenticate` propagates the error
