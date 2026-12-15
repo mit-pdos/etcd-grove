@@ -66,7 +66,7 @@ That axiom has a model: read this constant as `init_0_implOk_model` (the 19 regi
 and it is the theorem `init_0_implOk_witness`. Until 2026-12-15 the init was names-only and the axiom
 `initFuncsOk` was about `@! init.«0»` with a `{True}` pre, which consumed no right (etcd-grove#94; audit
 B1, #39). -/
-opaque init.«0».impl : val
+opaque init.«0».impl [GooseExts] [GoGlobalContext] : val
 
 /-- `etcdserver`'s second `init` (etcd `edc800c6f262`, `raft.go:55`):
 
@@ -130,27 +130,27 @@ claim made about each is its trust-boundary axiom `X.implOk`
 /-- `zap_raft.go:39` (etcd fork `8b012706e4ed`) `func NewRaftLoggerZap(lg *zap.Logger) raft.Logger`:
 `skipCallerLg := lg.WithOptions(zap.AddCallerSkip(1)); return &zapRaftLogger{lg: skipCallerLg, sugar:
 skipCallerLg.Sugar()}`. Claim: `NewRaftLoggerZap.implOk`. -/
-opaque NewRaftLoggerZap.impl : val
+opaque NewRaftLoggerZap.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `server.go:2273-2293` `func (s *EtcdServer) monitorClusterVersions()`: until `s.stopping`, on each
 first commit of a term or `monitorVersionInterval`, the leader runs `serverversion.NewMonitor(lg,
 NewServerVersionAdapter(s)).UpdateClusterVersionIfNeeded()`. Claim: `EtcdServer.monitorClusterVersions.implOk`. -/
-opaque EtcdServer.monitorClusterVersions.impl : val
+opaque EtcdServer.monitorClusterVersions.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `server.go:2296-2309` `func (s *EtcdServer) monitorStorageVersion()`: until `s.stopping`, on each
 `monitorVersionInterval` or cluster version change, `monitor.UpdateStorageVersionIfNeeded()`. Claim:
 `EtcdServer.monitorStorageVersion.implOk`. -/
-opaque EtcdServer.monitorStorageVersion.impl : val
+opaque EtcdServer.monitorStorageVersion.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `v3_server.go:198-274` `func (s *EtcdServer) rangeStream(ctx context.Context, r *pb.RangeRequest, rs
 pb.KV_RangeStreamServer) error`: the range in pages (`adjustChunkLimit`), each sent by `rs.Send`. Claim:
 `EtcdServer.rangeStream.implOk`. -/
-opaque EtcdServer.rangeStream.impl : val
+opaque EtcdServer.rangeStream.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `v3_server.go:637-667` `func (s *EtcdServer) leaseTimeToLive(ctx context.Context, r
 *pb.LeaseTimeToLiveRequest) (*pb.LeaseTimeToLiveResponse, error)`: the leader's lessor answers; a follower
 forwards to the leader over HTTP (`leasehttp.TimeToLiveHTTP`). Claim: `EtcdServer.leaseTimeToLive.implOk`. -/
-opaque EtcdServer.leaseTimeToLive.impl : val
+opaque EtcdServer.leaseTimeToLive.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

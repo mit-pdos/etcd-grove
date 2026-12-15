@@ -23,7 +23,7 @@ variable [GooseExts] [GoGlobalContext]
 `x` and `y` by reflection (`Equal`'s rules under `opts`) and returns a report of the differences,
 `""` when equal. Goose `trusted`: an `opaque` body, the same in every semantics instance. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim made about it is its trust-boundary axiom
 `cmp.Diff.implOk_eventRefs` (`Proof/github_com/google/go_cmp/cmp/Diff.lean`). -/
-opaque Diff.impl : val
+opaque Diff.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

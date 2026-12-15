@@ -25,13 +25,13 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 model; the claim made about each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/component_base/tracing/ImplOk.lean`). -/
 
 /-- component-base `cd2c1afd246a` `tracing/tracing.go:33-44` `func Start(ctx context.Context, name string, attributes ...attribute.KeyValue) (context.Context, *Span)`: the otel span `trace.SpanFromContext(ctx).TracerProvider().Tracer(instrumentationScope).Start(ctx, name, ...)`, the utiltrace span `utiltrace.FromContext(ctx).Nest(name, ...)`, and `utiltrace.ContextWithTrace(ctx, utilSpan), &Span{otelSpan, utilSpan}`. Claim: `Start.implOk`. -/
-opaque Start.impl : val
+opaque Start.impl [GooseExts] [GoGlobalContext] : val
 
 /-- component-base `cd2c1afd246a` `tracing/tracing.go:56-61` `func (s *Span) AddEvent(name string, attributes ...attribute.KeyValue)`: `s.otelSpan.AddEvent(...)`, and `s.utilSpan.Step(...)` if `utilSpan` is non-nil. Claim: `Span.AddEvent.implOk`. -/
-opaque Span.AddEvent.impl : val
+opaque Span.AddEvent.impl [GooseExts] [GoGlobalContext] : val
 
 /-- component-base `cd2c1afd246a` `tracing/tracing.go:64-69` `func (s *Span) End(logThreshold time.Duration)`: `s.otelSpan.End()`, and `s.utilSpan.LogIfLong(logThreshold)` if `utilSpan` is non-nil. Claim: `Span.End.implOk`. -/
-opaque Span.End.impl : val
+opaque Span.End.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

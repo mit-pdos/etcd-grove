@@ -24,7 +24,7 @@ variable [GooseExts] [GoGlobalContext]
 enables it in the runtime (`watchSignalLoopOnce` starts the loop). Goose `trusted`: an `opaque`
 body, the same in every semantics instance. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim made about it is its trust-boundary axiom `os.signal.Notify.implOkQuietSigs`/`implOkUsr1Sigs`
 (`Proof/os/signal/Notify.lean`). -/
-opaque Notify.impl : val
+opaque Notify.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

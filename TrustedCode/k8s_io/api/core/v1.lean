@@ -26,13 +26,13 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/api/core/v1/ImplOk.lean`). -/
 
 /-- `register.go:32` (api `067c983ccbc3`) `func Resource(resource string) schema.GroupResource`: `SchemeGroupVersion.WithResource(resource).GroupResource()`, a struct value. Claim: `Resource.implOk`. -/
-opaque Resource.impl : val
+opaque Resource.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `zz_generated.deepcopy.go:2789` (api `067c983ccbc3`) `func (in *Node) DeepCopyObject() runtime.Object`: `in.DeepCopy()` (a fresh deep copy), as a `runtime.Object`. Claim: `Node.DeepCopyObject.implOk`. -/
-opaque Node.DeepCopyObject.impl : val
+opaque Node.DeepCopyObject.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `zz_generated.deepcopy.go:3965` (api `067c983ccbc3`) `func (in *Pod) DeepCopyObject() runtime.Object`: `in.DeepCopy()` (a fresh deep copy), as a `runtime.Object`. Claim: `Pod.DeepCopyObject.implOk`. -/
-opaque Pod.DeepCopyObject.impl : val
+opaque Pod.DeepCopyObject.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

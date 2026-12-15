@@ -31,23 +31,23 @@ variable [GooseExts] [GoGlobalContext]
 the options to a local `serverMetricsConfig`, makes the four counter vectors (`prometheus.NewCounterVec`)
 and, if `config.enableHistogram`, the histogram vector (`prometheus.NewHistogramVec`, default buckets), and
 returns `&ServerMetrics{…}`. Claim: `NewServerMetrics.implOk`. -/
-opaque NewServerMetrics.impl : val
+opaque NewServerMetrics.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `server_metrics.go:111-118` `func (m *ServerMetrics) InitializeMetrics(server
 reflection.ServiceInfoProvider)`: for each method of `server.GetServiceInfo()`, `preRegisterMethod`
 (`:121-147`) creates the method's label values in each vector (`GetMetricWithLabelValues`, no increment).
 Claim: `ServerMetrics.InitializeMetrics.implOk`. -/
-opaque ServerMetrics.InitializeMetrics.impl : val
+opaque ServerMetrics.InitializeMetrics.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `server_metrics.go:150-155` `func (m *ServerMetrics) UnaryServerInterceptor(opts ...Option)
 grpc.UnaryServerInterceptor`: `interceptors.UnaryServerInterceptor(&reportable{opts, m})` (go-grpc-middleware
 v2.3.4 `interceptors/server.go`). Claim: `ServerMetrics.UnaryServerInterceptor.implOk`. -/
-opaque ServerMetrics.UnaryServerInterceptor.impl : val
+opaque ServerMetrics.UnaryServerInterceptor.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `server_metrics.go:158-163` `func (m *ServerMetrics) StreamServerInterceptor(opts ...Option)
 grpc.StreamServerInterceptor`: `interceptors.StreamServerInterceptor(&reportable{opts, m})`
 (go-grpc-middleware v2.3.4 `interceptors/server.go`). Claim: `ServerMetrics.StreamServerInterceptor.implOk`. -/
-opaque ServerMetrics.StreamServerInterceptor.impl : val
+opaque ServerMetrics.StreamServerInterceptor.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

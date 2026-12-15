@@ -26,7 +26,7 @@ Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no
 
 **An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
 trust-boundary axiom `zap.Stack.implOk`, which has a model witness `zap.Stack.implOk_witness` (in the axiom's file). -/
-opaque Stack.impl : val
+opaque Stack.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

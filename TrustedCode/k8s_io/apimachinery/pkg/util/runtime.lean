@@ -26,7 +26,7 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/apimachinery/pkg/util/runtime/ImplOk.lean`). -/
 
 /-- `runtime.go:90` (apimachinery `0b7d352f711c`) `func HandleCrashWithLogger(logger klog.Logger, additionalHandlers ...func(context.Context, interface{}))`: `recover()`; with a panic in flight, the handlers and (`ReallyCrash`) a re-panic. Claim: `HandleCrashWithLogger.implOk`. -/
-opaque HandleCrashWithLogger.impl : val
+opaque HandleCrashWithLogger.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

@@ -26,7 +26,7 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/apiserver/pkg/storage/feature/ImplOk.lean`). -/
 
 /-- `feature_support_checker.go:113` (apiserver `9c4ec15b8038`) `func (f *defaultFeatureSupportChecker) CheckClient(ctx context.Context, c client, feature storage.Feature)`: for `RequestWatchProgress`, `f.checkClient(ctx, c)` (under `f.lock`, a goroutine per endpoint not yet checked, polling its `Status`); otherwise `runtime.HandleError`. Claim: `defaultFeatureSupportChecker.CheckClient.implOk`. -/
-opaque defaultFeatureSupportChecker.CheckClient.impl : val
+opaque defaultFeatureSupportChecker.CheckClient.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

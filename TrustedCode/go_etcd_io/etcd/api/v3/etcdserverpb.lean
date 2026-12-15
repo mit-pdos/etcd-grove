@@ -174,7 +174,7 @@ Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no
 
 **An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
 trust-boundary axiom `RangeRequest.String.implOk`, which has a model witness `RangeRequest.String.implOk_witness` (in the axiom's file). -/
-opaque RangeRequest.String.impl : val
+opaque RangeRequest.String.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

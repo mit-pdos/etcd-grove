@@ -26,7 +26,7 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/apimachinery/pkg/conversion/ImplOk.lean`). -/
 
 /-- `helper.go:27` (apimachinery `0b7d352f711c`) `func EnforcePtr(obj interface{}) (reflect.Value, error)`: `reflect.ValueOf(obj)`, an error unless of kind `Pointer` and not nil, else `v.Elem()`. Claim: `EnforcePtr.implOk`. -/
-opaque EnforcePtr.impl : val
+opaque EnforcePtr.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

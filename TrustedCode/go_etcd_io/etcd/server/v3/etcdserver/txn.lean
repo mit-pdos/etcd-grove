@@ -26,13 +26,13 @@ Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no
 
 **An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
 trust-boundary axiom `txn.WarnOfExpensiveRequest.implOk`, which has a model witness `txn.WarnOfExpensiveRequest.implOk_witness` (in the axiom's file). -/
-opaque WarnOfExpensiveRequest.impl : val
+opaque WarnOfExpensiveRequest.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `server/etcdserver/txn/util.go:40` (the fork's pin) `func WarnOfFailedRequest(lg, now, reqStringer, respMsg, err)`: `isNil(respMsg)`, `proto.Size(respMsg)` if not nil, then `lg.Warn("failed to apply request", ...)` with `reqStringer.String()`.
 
 **An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
 trust-boundary axiom `txn.WarnOfFailedRequest.implOk`, which has a model witness `txn.WarnOfFailedRequest.implOk_witness` (in the axiom's file). -/
-opaque WarnOfFailedRequest.impl : val
+opaque WarnOfFailedRequest.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

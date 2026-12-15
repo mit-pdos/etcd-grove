@@ -357,7 +357,7 @@ Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no
 
 **An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
 trust-boundary axiom `raftpb.ConfState.String.implOk`, which has a model witness `raftpb.ConfState.String.implOk_witness` (in the axiom's file). -/
-opaque ConfState.String.impl : val
+opaque ConfState.String.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

@@ -25,7 +25,7 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 model; the claim made about each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/utils/trace/ImplOk.lean`). -/
 
 /-- k8s.io/utils `be93311217bd` `trace/trace.go:207-212` `func (t *Trace) LogIfLong(threshold time.Duration)`: under `t.lock`, `t.threshold = &threshold`; then `t.Log()`. Claim: `Trace.LogIfLong.implOk`. -/
-opaque Trace.LogIfLong.impl : val
+opaque Trace.LogIfLong.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

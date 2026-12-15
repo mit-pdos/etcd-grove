@@ -38,7 +38,7 @@ Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no
 
 **An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
 trust-boundary axiom `go_humanize.Bytes.implOk`, which has a model witness `go_humanize.Bytes.implOk_witness` (in the axiom's file). -/
-opaque Bytes.impl : val
+opaque Bytes.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

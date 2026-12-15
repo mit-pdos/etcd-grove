@@ -26,10 +26,10 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/apimachinery/pkg/api/meta/ImplOk.lean`). -/
 
 /-- `help.go:80` (apimachinery `0b7d352f711c`) `func GetItemsPtr(list runtime.Object) (interface{}, error)`: by reflection (`conversion.EnforcePtr`, `FieldByName("Items")`), a pointer to the list's `Items` field. Claim: `GetItemsPtr.implOk`. -/
-opaque GetItemsPtr.impl : val
+opaque GetItemsPtr.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `help.go:294` (apimachinery `0b7d352f711c`) `func SetList(list runtime.Object, objects []runtime.Object) error`: by reflection, `Items` set to a fresh slice holding the objects (each assigned or converted). Claim: `SetList.implOk`. -/
-opaque SetList.impl : val
+opaque SetList.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

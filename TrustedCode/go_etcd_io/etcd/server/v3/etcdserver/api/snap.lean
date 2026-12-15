@@ -31,29 +31,29 @@ variable [GooseExts] [GoGlobalContext]
 /-- `db.go:127-136` `func fsyncSnapDir(dir string) error`: `fileutil.OpenDir(dir)`, then
 `fileutil.Fsync` of it (deferred `Close`). `snap.New` stores it in the snapshotter's `fsyncDir` field,
 which `SaveDBFrom` calls on the directory. No claim (no axiom names it). -/
-opaque fsyncSnapDir.impl : val
+opaque fsyncSnapDir.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `message.go:41-48` `func NewMessage(rs *raftpb.Message, rc io.ReadCloser, rcSize int64) *Message`:
 `&Message{Message: rs, ReadCloser: ioutil.NewExactReadCloser(rc, rcSize), TotalSize:
 int64(proto.Size(rs)) + rcSize, closeC: make(chan bool, 1)}`. Claim: `snap.NewMessage.implOk`. -/
-opaque NewMessage.impl : val
+opaque NewMessage.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `db.go:102-119` `func (s *Snapshotter) DBFilePath(id uint64) (string, error)`: `fileutil.ReadDir(s.dir)`
 (its error returned), then `s.dbFilePath(id)` (`filepath.Join(s.dir, fmt.Sprintf("%016x.snap.db", id))`)
 if `fileutil.Exist` of it, else `ErrNoDBSnapshot` after a warning. Claim:
 `snap.Snapshotter.DBFilePath.implOk`. -/
-opaque Snapshotter.DBFilePath.impl : val
+opaque Snapshotter.DBFilePath.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `snapshotter.go:45-72` `func (s *Snapshotter) ReleaseSnapDBs(snap *raftpb.Snapshot) error`: lists
 `s.dir` (its errors returned) and removes each `.snap.db` entry whose hexadecimal prefix parses below
 `snap.Metadata.GetIndex()`, a failed removal logged. Claim: `snap.Snapshotter.ReleaseSnapDBs.implOk`. -/
-opaque Snapshotter.ReleaseSnapDBs.impl : val
+opaque Snapshotter.ReleaseSnapDBs.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `db.go:39-98` `func (s *Snapshotter) SaveDBFrom(r io.Reader, id uint64) (int64, error)`: copies `r` into
 `os.CreateTemp(s.dir, "tmp")`, fsyncs it, `os.Link`s it to `s.dbFilePath(id)` (an existing file kept),
 removes the temporary name and syncs the directory (`s.fsyncDir(s.dir)`). Claim:
 `snap.Snapshotter.SaveDBFrom.implOk`. -/
-opaque Snapshotter.SaveDBFrom.impl : val
+opaque Snapshotter.SaveDBFrom.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

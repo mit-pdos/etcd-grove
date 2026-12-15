@@ -39,19 +39,19 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 model; the claim made about each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/klog/v2/ImplOk.lean`). -/
 
 /-- klog v2.140.0 `contextual.go:177-185` `func Background() Logger`: `logging.logger.Logger` if a contextual logger was set, else `klogLogger`. Claim: `Background.implOk`. -/
-opaque Background.impl : val
+opaque Background.impl [GooseExts] [GoGlobalContext] : val
 
 /-- klog v2.140.0 `klog.go:1641-1643` `func Errorf(format string, args ...interface{})`: `logging.printf(severity.ErrorLog, logging.logger, logging.filter, format, args...)`. Claim: `Errorf.implOk`. -/
-opaque Errorf.impl : val
+opaque Errorf.impl [GooseExts] [GoGlobalContext] : val
 
 /-- klog v2.140.0 `klog.go:1496-1500` `func (v Verbose) InfoS(msg string, keysAndValues ...interface{})`: if `v.enabled`, `logging.infoS(v.logger, logging.filter, 0, msg, keysAndValues...)`. Claim: `Verbose.InfoS.implOk`. -/
-opaque Verbose.InfoS.impl : val
+opaque Verbose.InfoS.impl [GooseExts] [GoGlobalContext] : val
 
 /-- klog v2.140.0 `klog.go:1480-1484` `func (v Verbose) Infof(format string, args ...interface{})`: if `v.enabled`, `logging.printf(severity.InfoLog, v.logger, logging.filter, format, args...)`. Claim: `Verbose.Infof.implOk`. -/
-opaque Verbose.Infof.impl : val
+opaque Verbose.Infof.impl [GooseExts] [GoGlobalContext] : val
 
 /-- klog v2.140.0 `klog.go:1605-1607` `func Warningf(format string, args ...interface{})`: `logging.printf(severity.WarningLog, logging.logger, logging.filter, format, args...)`. Claim: `Warningf.implOk`. -/
-opaque Warningf.impl : val
+opaque Warningf.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

@@ -30,7 +30,7 @@ FuncUnfold init.«0» [] init.«0».impl`), and the one claim made about it is t
 and it is the theorem `init_0_implOk_witness` (same file). Until 2026-12-15 the package's whole
 initializer was the trust-boundary axiom `wp_initialize'`, whose conclusion named the table entry
 `@! init.«0»` of whatever instance (pin gate, etcd-grove#94). -/
-opaque init.«0».impl : val
+opaque init.«0».impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

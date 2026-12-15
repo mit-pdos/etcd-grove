@@ -26,7 +26,7 @@ Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no
 
 **An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
 trust-boundary axiom `bcrypt.CompareHashAndPassword.implOk`, which has a model witness `bcrypt.CompareHashAndPassword.implOk_witness` (in the axiom's file). -/
-opaque CompareHashAndPassword.impl : val
+opaque CompareHashAndPassword.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

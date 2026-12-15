@@ -26,7 +26,7 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/apimachinery/pkg/util/wait/ImplOk.lean`). -/
 
 /-- `wait.go:92` (apimachinery `0b7d352f711c`) `func Jitter(duration time.Duration, maxFactor float64) time.Duration`: `duration + time.Duration(jitterRand()*maxFactor*float64(duration))` (`maxFactor` 1.0 if not positive). Claim: `Jitter.implOk`. -/
-opaque Jitter.impl : val
+opaque Jitter.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

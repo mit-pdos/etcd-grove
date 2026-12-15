@@ -237,7 +237,7 @@ Each is an `opaque` body, the same in every `go.Semantics` instance (it takes no
 
 **An `opaque` body, not a model.** Nothing here says what it does; the claim made about it is the
 trust-boundary axiom `os.Getpagesize.implOk`, which has a model witness `os.Getpagesize.implOk_witness` (in the axiom's file). -/
-opaque Getpagesize.impl : val
+opaque Getpagesize.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end os

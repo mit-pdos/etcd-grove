@@ -31,13 +31,13 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 model; the claim made about each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/component_base/metrics/ImplOk.lean`). -/
 
 /-- component-base `cd2c1afd246a` `metrics/histogram.go:264-269` `func (v *HistogramVec) WithContext(ctx context.Context) *HistogramVecWithContext`: `&HistogramVecWithContext{ctx: ctx, HistogramVec: v}`. Claim: `HistogramVec.WithContext.implOk`. -/
-opaque HistogramVec.WithContext.impl : val
+opaque HistogramVec.WithContext.impl [GooseExts] [GoGlobalContext] : val
 
 /-- component-base `cd2c1afd246a` `metrics/histogram.go:297-302` `func (vc *HistogramVecWithContext) WithLabelValues(lvs ...string) *exemplarHistogramVec`: `&exemplarHistogramVec{HistogramVecWithContext: vc, observer: vc.HistogramVec.WithLabelValues(lvs...)}`. Claim: `HistogramVecWithContext.WithLabelValues.implOk`. -/
-opaque HistogramVecWithContext.WithLabelValues.impl : val
+opaque HistogramVecWithContext.WithLabelValues.impl [GooseExts] [GoGlobalContext] : val
 
 /-- component-base `cd2c1afd246a` `metrics/histogram.go:277-294` `func (h *exemplarHistogramVec) Observe(v float64)`: `withExemplar(v)`: an exemplar observation with the context's span's trace and span IDs if the observer is a `prometheus.ExemplarObserver` and the span context is valid and sampled, else `h.observer.Observe(v)`. Claim: `exemplarHistogramVec.Observe.implOk`. -/
-opaque exemplarHistogramVec.Observe.impl : val
+opaque exemplarHistogramVec.Observe.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

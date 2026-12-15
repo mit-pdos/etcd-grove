@@ -33,7 +33,7 @@ FuncUnfold init.«0» [] init.«0».impl`), and the one claim made about it is t
 and it is the theorem `init_0_implOk_witness` (same file). Until 2026-12-15 the package's whole
 initializer was the trust-boundary axiom `wp_initialize'`, whose conclusion named the table entry
 `@! init.«0»` of whatever instance (pin gate, etcd-grove#94). -/
-opaque init.«0».impl : val
+opaque init.«0».impl [GooseExts] [GoGlobalContext] : val
 
 /-- `timestamp_gogo.go:47`'s `init` (gc's `init.1`): `RegisterType((*timestamp)(nil),
 "gogo.protobuf.proto.timestamp")` (as `init.0`). Not translated.
@@ -46,7 +46,7 @@ FuncUnfold init.«1» [] init.«1».impl`), and the one claim made about it is t
 and it is the theorem `init_1_implOk_witness` (same file). Until 2026-12-15 the package's whole
 initializer was the trust-boundary axiom `wp_initialize'`, whose conclusion named the table entry
 `@! init.«1»` of whatever instance (pin gate, etcd-grove#94). -/
-opaque init.«1».impl : val
+opaque init.«1».impl [GooseExts] [GoGlobalContext] : val
 
 /-- `wrappers_gogo.go:103`'s `init` (gc's `init.2`): nine `RegisterType` calls of the package's wrapper
 types (`"gogo.protobuf.proto.DoubleValue"`, ...), as `init.0`. Not translated.
@@ -59,7 +59,7 @@ FuncUnfold init.«2» [] init.«2».impl`), and the one claim made about it is t
 and it is the theorem `init_2_implOk_witness` (same file). Until 2026-12-15 the package's whole
 initializer was the trust-boundary axiom `wp_initialize'`, whose conclusion named the table entry
 `@! init.«2»` of whatever instance (pin gate, etcd-grove#94). -/
-opaque init.«2».impl : val
+opaque init.«2».impl [GooseExts] [GoGlobalContext] : val
 
 /-! Each is goose `trusted`: an `opaque` body, the same in every semantics instance, to which the
 package's `Assumptions` pin the table entry (`FuncUnfold`). **Not models**: the claim made about each
@@ -69,18 +69,18 @@ is its trust-boundary axiom `X.implOk` (`Rabia/Proof/github_com/gogo/protobuf/pr
 unusedNameMap map[int32]string, valueMap map[string]int32)`: panics if `typeName` is in
 `enumValueMaps` (or `enumStringMaps`), else stores both maps under it. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim made about it is its trust-boundary axiom
 `github_com.gogo.protobuf.proto.RegisterEnum.implOkMsgType`. -/
-opaque RegisterEnum.impl : val
+opaque RegisterEnum.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `proto/properties.go:605` (gogo/protobuf v1.3.2) `func RegisterFile(filename string,
 fileDescriptor []byte)`: `protoFiles[filename] = fileDescriptor`. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim made about it is its trust-boundary axiom
 `github_com.gogo.protobuf.proto.RegisterFile.implOk`. -/
-opaque RegisterFile.impl : val
+opaque RegisterFile.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `proto/properties.go:545` (gogo/protobuf v1.3.2) `func RegisterType(x Message, name string)`: logs
 and returns on a duplicate `name`; else stores a typed nil (or `reflect.Zero` of `x`'s type, which
 panics on a nil `x`) in `protoTypedNils` and `name` in `revProtoTypes`. **An `opaque` body, not a model**: pinned by its `_unfold` field of the `Assumptions`; the claim made about it is its trust-boundary axiom
 `github_com.gogo.protobuf.proto.RegisterType.implOk`. -/
-opaque RegisterType.impl : val
+opaque RegisterType.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

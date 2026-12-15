@@ -25,25 +25,25 @@ Each is goose `trusted`: an `opaque` body, the same in every semantics instance,
 model; the claim made about each is its trust-boundary axiom `X.implOk` (`Proof/k8s_io/apiserver/pkg/storage/etcd3/metrics/ImplOk.lean`). -/
 
 /-- apiserver fork `upamanyus/kubernetes` `ef23adaea1b3` (the `replace` of `examples/k8s/etcd3/go.mod`), `pkg/storage/etcd3/metrics/metrics.go`:394-398 `func NewEtcdMetricsTracker(groupResource schema.GroupResource) *EtcdMetricsTracker`: `&EtcdMetricsTracker{Get: NewOperationLatencyTracker("get", groupResource)}`, the tracker (`metrics.go:370-378`) holding `etcdRequestLatency`'s and `etcdRequestCounts`' `WithLabelValues(verb, group, resource)`. Claim: `NewEtcdMetricsTracker.implOk`. -/
-opaque NewEtcdMetricsTracker.impl : val
+opaque NewEtcdMetricsTracker.impl [GooseExts] [GoGlobalContext] : val
 
 /-- apiserver fork `upamanyus/kubernetes` `ef23adaea1b3` (the `replace` of `examples/k8s/etcd3/go.mod`), `pkg/storage/etcd3/metrics/metrics.go`:380-386 `func (t *OperationLatencyTracker) Record(err error, startTime time.Time)`: `t.latency.Observe(sinceInSeconds(startTime))`, `t.requests.Inc()`, and on a non-nil `err` `etcdRequestErrorCounts.WithLabelValues(..., errorReason(err)).Inc()`. Claim: `OperationLatencyTracker.Record.implOk`. -/
-opaque OperationLatencyTracker.Record.impl : val
+opaque OperationLatencyTracker.Record.impl [GooseExts] [GoGlobalContext] : val
 
 /-- apiserver fork `upamanyus/kubernetes` `ef23adaea1b3` (the `replace` of `examples/k8s/etcd3/go.mod`), `pkg/storage/etcd3/metrics/metrics.go`:260-263 `func RecordEtcdBookmark(groupResource schema.GroupResource)`: `etcdBookmarkCounts` and `etcdBookmarkTotal` `.WithLabelValues(group, resource).Inc()`. Claim: `RecordEtcdBookmark.implOk`. -/
-opaque RecordEtcdBookmark.impl : val
+opaque RecordEtcdBookmark.impl [GooseExts] [GoGlobalContext] : val
 
 /-- apiserver fork `upamanyus/kubernetes` `ef23adaea1b3` (the `replace` of `examples/k8s/etcd3/go.mod`), `pkg/storage/etcd3/metrics/metrics.go`:255-257 `func RecordEtcdEvent(groupResource schema.GroupResource)`: `etcdEventsReceivedCounts.WithLabelValues(group, resource).Inc()`. Claim: `RecordEtcdEvent.implOk`. -/
-opaque RecordEtcdEvent.impl : val
+opaque RecordEtcdEvent.impl [GooseExts] [GoGlobalContext] : val
 
 /-- apiserver fork `upamanyus/kubernetes` `ef23adaea1b3` (the `replace` of `examples/k8s/etcd3/go.mod`), `pkg/storage/etcd3/metrics/metrics.go`:217-223 `func RecordEtcdRequest(verb string, groupResource schema.GroupResource, err error, startTime time.Time)`: the latency observed and the request counted at `(verb, group, resource)`, and on a non-nil `err` the error counted with `errorReason(err)`. Claim: `RecordEtcdRequest.implOk`. -/
-opaque RecordEtcdRequest.impl : val
+opaque RecordEtcdRequest.impl [GooseExts] [GoGlobalContext] : val
 
 /-- apiserver fork `upamanyus/kubernetes` `ef23adaea1b3` (the `replace` of `examples/k8s/etcd3/go.mod`), `pkg/storage/etcd3/metrics/metrics.go`:246-252 `func RecordListLatency(groupResource schema.GroupResource, streamed bool, startTime time.Time)`: `listLatency.WithLabelValues(streamed, group, resource).Observe(sinceInSeconds(startTime))`. Claim: `RecordListLatency.implOk`. -/
-opaque RecordListLatency.impl : val
+opaque RecordListLatency.impl [GooseExts] [GoGlobalContext] : val
 
 /-- apiserver fork `upamanyus/kubernetes` `ef23adaea1b3` (the `replace` of `examples/k8s/etcd3/go.mod`), `pkg/storage/etcd3/metrics/metrics.go`:297-299 `func RecordStorageListMetrics(groupResource schema.GroupResource, index string, numFetched, numEvald, numReturned int)`: `storagemetrics.RecordStorageListMetrics(groupResource, StorageBackendEtcd, index, ...)`. Claim: `RecordStorageListMetrics.implOk`. -/
-opaque RecordStorageListMetrics.impl : val
+opaque RecordStorageListMetrics.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end

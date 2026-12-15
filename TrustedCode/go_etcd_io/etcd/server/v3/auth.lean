@@ -38,7 +38,7 @@ func redactToken(token string) string {
 Not translated: `encoding/hex` is not in Perennial (`crypto/sha256.Sum256` is, as a trusted
 primitive). **An `opaque` body, not a model**: the claim made about it is the trust-boundary axiom
 `redactToken.implOk` (it returns some string). -/
-opaque redactToken.impl : val
+opaque redactToken.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `jwt.go:127-177` (etcd fork `8b012706e4ed`) `func newTokenProviderJWT(lg *zap.Logger, optMap
 map[string]string) (*tokenJWT, error)`: a nil `lg` replaced by `zap.NewNop()`; the options parsed
@@ -48,7 +48,7 @@ about; the key loaded (`opts.Key()`: golang-jwt's PEM parsers), its error return
 `*tokenJWT`, `verifyOnly` set when the key is a public key of the signing method's kind. Not
 translated (`crypto`, `golang-jwt`). **An `opaque` body, not a model**: the claim made about it is
 the trust-boundary axiom `newTokenProviderJWT.implOk`. -/
-opaque newTokenProviderJWT.impl : val
+opaque newTokenProviderJWT.impl [GooseExts] [GoGlobalContext] : val
 
 /-- `store.go:1031-1076` (etcd fork `8b012706e4ed`) `func (as *authStore) AuthInfoFromTLS(ctx
 context.Context) (ai *AuthInfo)`: `peer.FromContext(ctx)`; no peer, or a nil `AuthInfo`, gives `nil`;
@@ -58,7 +58,7 @@ otherwise, for the first verified chain with a certificate, a fresh `AuthInfo` o
 `grpcgateway-accept` (logged); `ai` returned. Not translated (`credentials.TLSInfo` and the x509
 chains are axiomatized types). **An `opaque` body, not a model**: the claim made about it is the
 trust-boundary axiom `authStore.AuthInfoFromTLS.implOk`. -/
-opaque authStore.AuthInfoFromTLS.impl : val
+opaque authStore.AuthInfoFromTLS.impl [GooseExts] [GoGlobalContext] : val
 
 end code
 end
