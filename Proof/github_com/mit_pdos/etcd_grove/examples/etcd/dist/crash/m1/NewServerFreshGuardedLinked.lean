@@ -2415,18 +2415,10 @@ theorem NewServer.wp_proofFreshGuarded
   ihave #Hlmt : lease.lF go!"minLeaseTTL" lp ↦□ ρ.rd.kv.lt.mt $$ []
   · rw [← Hmteq]
     first | iexact Hlmt0 | (iExactEq Hlmt0 <;> rfl)
-  -- (I-L; G1, D67 lead 21) `Grant`'s put right at the installed `Pr`: the cluster grants no lease (`Hlg`)
-  ihave #Hgl : □ (∀ (id : w64) (r r' : GMap GoString backend.BktData),
-      lease.leaseGranted (mvcc.api.mvccLeases γm) id -∗
-        backend.rbUpdS (srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) (· = go!"lease") r r') $$ []
-  · iintro !> %id %r %r' #Hgr
-    ihave #Hgd : lease.lessorGuard (mvcc.api.mvccLeases γm) (srvGrantGuard false ρ.rd.kv.au) $$ []
-    · rw [Hγl, ← Hlg]; iexact Hlgd
-    iapply rbUpdS_of_granted_noGrant (mvcc.api.mvccLeases γm) ρ.rd.kv.au id $$ [$Hgd $Hgr]
-  ihave #Hapl := snap_isApplyLessorP (U := membership.memUrls (memBoot γ.boot)) h49 h50 h51 h52 h53 h54 h55 h56 h95 M alst astl lp bc.cl'
+  ihave #Hapl := snap_isApplyLessorInstalled (U := membership.memUrls (memBoot γ.boot)) h49 h50 h51 h52 h53 h54 h55 h56 h95 M alst astl lp bc.cl'
       ({ d with cm := true } : mvcc.KBReal) γm (mvcc.api.mvccW d.gx)
       (PkMV) hook Hhknn HlP (srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls)
-    $$ [$Hpkg $Hlbe $Hlcfg $Hlmt $HlinvM $Hgl $HBs $Hhooks]
+    $$ [$Hpkg $Hlbe $Hlcfg $Hlmt $HlinvM $HBs $Hhooks]
   ihave #Hast0 := snap_isAuthStoreNoRW M astl RD ({ d with cm := true } : mvcc.KBReal)
       (mvcc.api.mvccW d.gx) (PkMV) hook Hhknn
       (srvPrI ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) $$ [$HisAuth $HBs $Hhooks]

@@ -238,8 +238,8 @@ the laws are asked only at names that have them. (F8, C3) And the bootstrap log'
 protocol-level premise the caller already holds: `clusterStartDCC_R` takes it, and A's `BootPremises` gives it), which
 `NewServer`'s step reads at the law's `boot` (`bootstrap`'s first-start contract's log, the crash contract's deployment
 facts `crashLawFacts_dist`). -/
-def MemberDiskI.StartOk (c : ClusterNames) (d : Deployment) (boot : List LogEntry) : Prop :=
-  memberClOk (memberClD c d boot) ∧ (c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot) ∧
+def MemberDiskI.StartOk (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (au : Bool := false) : Prop :=
+  memberClOk (memberClD c d boot) au ∧ (c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot) ∧
     BootFacts d boot
 
 /-- **The interface's laws for member `i` before `Start`** of a deployment `d` at the start's names `c` and bootstrap

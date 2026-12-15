@@ -43,8 +43,8 @@ theorem restart_prefix (L : GooseLocalGS etcdDistGF) (γd γf : GName) :
 registry at the same names as the two store handles. Only the incarnation's
 persistent key fact is needed here. The server allocates its own running
 incarnation in memberRestartFacts_alloc. -/
-theorem restart_identity (L : GooseLocalGS etcdDistGF) (x : DiskImage) (E : CoPset)
-    (hs : Robust.MemberDiskI.StartOk c d bl) (HE : (↑idClusterN : CoPset) ⊆ E)
+theorem restart_identity {au : Bool} (L : GooseLocalGS etcdDistGF) (x : DiskImage) (E : CoPset)
+    (hs : Robust.MemberDiskI.StartOk c d bl au) (HE : (↑idClusterN : CoPset) ⊆ E)
     (hpok : idPfxOk (idPfxOf (W16 (uint.Z (memberIdD d i))))) :
     letI : GooseLocalGS etcdDistGF := atCtx L
     letI hG : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
@@ -52,7 +52,7 @@ theorem restart_identity (L : GooseLocalGS etcdDistGF) (x : DiskImage) (E : CoPs
     etcdstart.clusterFacts c.γ c.γk c.issued c.cnt c.wn c.fs c.gen ∗ codeImg R L (.image x) ⊢
       |={E}=> ∃ (γw γd γf r : GName) (ρ : ReqNames),
         ⌜kvCongr ρ.rd.kv c.γk ∧ ρ.ids.gen = c.γk.ids.gen⌝ ∗
-        memberRestartFacts { c.γ with reg := r } ρ (memberIdD d i) ∗
+        memberRestartFacts { c.γ with reg := r } ρ (memberIdD d i) (au := au) ∗
         (letI : MemStorReg etcdDistGF := ⟨r⟩; memStorRegAuth (∅ : GMap Loc MemStorNamesRec)) ∗
         R.CodeW L γw γf ∗ R.CodeD L γd γf ∗ R.CodeR L γw (.image x) ∗ memberReceipt R L γw γd := by
   letI : GooseLocalGS etcdDistGF := atCtx L
