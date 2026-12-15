@@ -138,7 +138,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapCrash
     -- (the claim tie's ghost, ledger 2026-12-07) the rows of the replay arm, and the apply thread's half of the
     -- claim ghost (at the backend's log's claim), lent to the walk's `loadLeaseClaim`
     iunfold srvRestRpM at HRS
-    icases HRS with ⟨HRS, Hclh⟩
+    icases HRS with ⟨HRS, Hclh, -⟩
     ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
     -- (claim tie step 4) the old backend's claim-key half goes with it
     icases Hclh with ⟨Hclh, -, -, Hle⟩

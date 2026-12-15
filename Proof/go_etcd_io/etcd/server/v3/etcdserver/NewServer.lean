@@ -2882,7 +2882,9 @@ theorem NewServer.wp_proofGAtA_keeps
         iunfold srvRest
         isplitr [HclA Hck HokO Hleh Hspw]
         rotate_left
-        · iapply (apply.claimHalf_split _ _).2
+        · isplitr []; rotate_left
+          · iapply srvTag_none; rfl
+          iapply (apply.claimHalf_split _ _).2
           -- (claim tie step 4) and the backend's claim-key ghost's half, at no claim (`bootOk`'s `Hck`)
           isplitl [HclA]
           · iExactEq HclA
@@ -3244,11 +3246,16 @@ theorem NewServer.wp_proofGAtA_keeps
   iunfold lease.lessorUserW
   simp only
   rw [Hγl]
+  iunfold lease.leaseRevokers at Hlrvk
+  icases Hlrvk with ⟨Hlrvk, Hdom⟩
   iframe Hlrd2 Hlrvk
   isplitl [Hlown]
   · iexact Hlown
   isplitr [HWt]; rotate_left
   · iexact HWt
+  iunfold apply.liveHalf
+  isplitr [Hdom]; rotate_left
+  · iunfold apply.domainGate; iintro -; iExactEq Hdom; simp [Hγl]
   iunfold apply.ltHalf
   simp only [apply.AEnv.lg_eq, KVNames.lg_fold]
   cases ρ.rd.kv.lg

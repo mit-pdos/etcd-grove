@@ -821,7 +821,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   have hRB : ∀ n ∈ restBuckets, d.P.RB n = true := fun n hn => by
     simp [mvcc.KBReal.P, hn]
   iunfold srvRestRpM at HRs
-  icases HRs with ⟨HRs, Hclh⟩
+  icases HRs with ⟨HRs, Hclh, -⟩
   -- (claim tie step 4, A3) the apply thread's half of the backend's claim ghost, for the stop's observation
   ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
   icases Hclh with ⟨-, Hck, -⟩

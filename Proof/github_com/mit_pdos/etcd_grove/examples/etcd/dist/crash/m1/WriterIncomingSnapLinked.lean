@@ -134,7 +134,7 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
   icases Hw with ⟨%d', %π0, %g, %up', %opts', %L, %spc, %w0, %RD0, %lg, %ua, %isN, %J',
     %Hpure, #Hstamp, #HBS, #Hfreeze, #HhkAt', #HbhF', #HSC, #HCI', #HhkS, #Hreg, #Hro', #Hwa, #Hlga, Hwok,
     #HplRO, Hat, Hab, Hgv, Hbmr, HlvF, Hbea, HlhW, HubW, Hret, Htimer, HLtk, Haub, Hclb, Hleb, Hlo, Hlrd,
-    Hlrv, HLt1, HLt2, HEv, #HRqs, Hrdat, #Haus, Hrt, Hrb, Hrn, Hcm, Hbo, Hpl', HmO, HmB, HwSt,
+    Hlrv, Hdom, Htag, HLt1, HLt2, HEv, #HRqs, Hrdat, #Haus, Hrt, Hrb, Hrn, Hcm, Hbo, Hpl', HmO, HmB, HwSt,
     HcrO, HWtn, Htl, Hlgr, Hai, Hatt, Hds, Hms, Hcsa, Hcso, Hpath, #Hbf, Halb, HRD2, Hube, Hua, Hra,
     Hauar, HckN, HokN, HRD0⟩
   obtain ⟨hP', hbP, hcm', hm0, hbr', hcov, hgnn, ho1, ho2, ho3, ho4, ho5, ho6, ho7, -, -, -, ho11, ho12⟩ :=
@@ -225,11 +225,11 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
     rw [hxA]; exact (kvModel_prefix γr.kv A A' hAA').length_le
   ihave HKV' := incomingApplyKV Hp p hSnap γL s γ ci E ρ γr π0 d.P d' g up' opts' w0 RD0
       al ast lp cl ua x A' (srvIds E (appliedTableM γr A').ids) hxl hnl
-      ⟨HenvA.2.2.1.1, HenvA.2.2.1.2.1⟩ hany hon ⟨ho4, ho5⟩ PrNew TMn
-      $$ [Hube Hua HwSt HcrO HWtn HmO HmB HtkL HlhW HubW Hret Htimer Hlo Hlrd Hlrv HLt1 Hrdat HRD2
+      ⟨HenvA.2.2.1.1, HenvA.2.2.1.2.1⟩ hany hon ⟨ho4, ho5⟩ PrNew TMn hNew
+      $$ [Hube Hua HwSt HcrO HWtn HmO HmB HtkL HlhW HubW Hret Htimer Hlo Hlrd Hlrv HLt1 Hdom Hrdat HRD2
           Hbea Hgv Hpl' Hrt HlvF Hra Hauar Hwok HRD0]
   · iframe Hbo' Hlp' Haustf Hlpf HplRO Hro' Hwa
-    iframe Hube Hua HwSt HcrO HWtn HmO HmB HtkL HlhW HubW Hret Htimer Hlo Hlrd Hlrv HLt1 Hrdat HRD2
+    iframe Hube Hua HwSt HcrO HWtn HmO HmB HtkL HlhW HubW Hret Htimer Hlo Hlrd Hlrv HLt1 Hdom Hrdat HRD2
       Hbea Hgv Hpl' Hrt HlvF Hra Hauar Hwok HRD0
   imod HKV' with ⟨%x', %Hx', HKV'⟩
   ihave #HRqT : srvReqsIf E (appliedTableM γr A') $$ []
@@ -258,9 +258,11 @@ theorem srvSnapApplied_of_incoming (fresh : Bool) [bkSem : go_etcd_io.etcd.serve
   ihave HckN : dghostVar (GF := GF) π0.ck (DFrac.own apply.claimFrac38) (srvClaimM γr A') $$ [HckN]
   · rw [← hA3]; iexact HckN
   ihave HRest : srvRestM (snapE E (snapγ γ π0 d'.γB) (TMn (futPhys π0 d'.γB) d'.γB d.P iprop(True) (fun _ => iprop(True)))
-      ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew true) γr k0 A' $$ [HRest Hclh HckN HokN Hle]
+      ci d' g d'.γB al ast lp cl d'.be (membership.memUrls (memBoot γr.raft.raft.boot)) γL PrNew true) γr k0 A' $$ [HRest Hclh HckN HokN Hle Htag]
   · iunfold srvRestM
     iframe HRest
+    isplitr [Htag]; rotate_left
+    · iExactEq Htag; rfl
     iapply (apply.claimHalf_split _ _).2
     isplitl [Hclh]
     · iExactEq Hclh
@@ -367,7 +369,7 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     (Hp : mvcc.api.persistent.law (GF := etcdDistGF)) (hsh : mvcc.api.shapes.law (GF := etcdDistGF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := etcdDistGF))
     (hj : mvcc.api.mvccBackend_join.law (GF := etcdDistGF))
-    (hLR : lease.lessor.Recover.spec (GF := etcdDistGF) (hG := hG))
+    (hLR : ∀ D, lease.lessor.Recover.specDomain (GF := etcdDistGF) (hG := hG) D)
     (hSTP : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := etcdDistGF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := etcdDistGF) (hG := hG))
     (hNAB : schema.NewAlarmBackend.spec (GF := etcdDistGF) (hG := hG))
@@ -551,14 +553,14 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
   iintro %Φ Hpre HΦ
   icases Hpre with ⟨#Hpkg, Hrtm, #HcpI, #HrtC, #Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, Htk, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, HLT, HSH, #Hsdinv, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, #HAlb, #Hlinv, #Hlpf, #Hlrev, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Hcidc, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, Hboot, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HauR, #HalA, #HauA, #HleA, #HclA, #Hlcfg, #Hmtc, #Hrcn⟩
   iunfold srvRestRpM at HRS
-  icases HRS with ⟨HRS, Hclh⟩
+  icases HRS with ⟨HRS, Hclh, Htag⟩
   ihave Hclh := (apply.claimHalf_split _ _).1 $$ Hclh
   icases Hclh with ⟨Hclh, -, -, Hle⟩
   icombine Hclh Hle as Hclh
   ihave %hon := isServerM_isOn s γ ci TM E ρ γr Lk (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) CIP HkS TMo TMoh $$ Hsrv
   ihave #Hsrv4 := Hsrv
   iunfold isServerM at Hsrv4
-  icases Hsrv4 with ⟨-, -, -, ⟨%v, Hf⟩, #Hat4, -, -, -⟩
+  icases Hsrv4 with ⟨%hrdTag, -, -, ⟨%v, Hf⟩, #Hat4, -, -, -⟩
   -- The installed writer rules out the per-write admin contract, even
   -- when the deployment permits auth operations through a session.
   iunfold srvFieldsAtM at Hf
@@ -715,6 +717,13 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
       refine intuitionistically_elim.trans ?_
       iintro #H; iapply H
     iapply key; iexact HGall
+  have ht : E.lpRow ≠ none → ∀ id, id ∈ (appliedTableM γr A').ids ↔
+      id ∈ srvIds E (appliedTableM γr A').ids := by
+    intro h id
+    have hm : ρ.kv.lm = .revocable := by
+      exact Classical.byContradiction (fun hn => h (henv.2.2.1.2.2.2.1.2 hn))
+    rw [ReqNames.kv, hrdTag, ← hlmk] at hm
+    rw [srvIds_lg E _ (apply.AEnv.lg_true_of_lm (by rw [hm]; decide))]
   iapply wp_fupd
   iapply (applySnapshot_walkPinned L fresh cn dep bl i γd γf p γil gBoot owner δ ic γr.raft.raft.boot.length hSnap Hr
     hIES hLg hInfo hLLC hLD hRTx hrRL hrRU hrUR hU64 hGI hGT hOSB hOn hSave hPut hBUR hID hName hSafe
@@ -724,13 +733,13 @@ theorem applySnapshot_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.serve
     (srvIds E (appliedTableM γr A').ids) (srvIds E (appliedTableM γr A).ids)
     hbe hrmono hrUL hmlg hreq hperm hrem0 hrecB hlgf
     (apply.restLeasesWith f0 (srvIds E (appliedTableM γr A).ids) r0) u hxA hbr hstart hSTP hCIg γp hrbw stp i0 J hSdd hnf hNAB halarm
-    halbi hmbP hlp hNAuB A' hauthI hAA' hiA hst hlive hNMB hmemb hClose hCRec memI himg hA'.2 hurl
+    halbi hmbP hlp hNAuB A' hauthI hAA' ht hiA hst hlive hNMB hmemb hClose hCRec memI himg hA'.2 hurl
     hmsz hvoters hRAP hAP hMID hMem γn t c rs dir ps idm hdir hdok hps hlid hNUA msi cs0 fg quota wad
     hbuq γnc γw q Own Cb Hn hAG hTODO hns rt hrt _ hcl rfl (srvPrI γr γr.raft.raft.boot.length γ.ph.ls) TMo TMoh
     hc0 hch hlog0 hgate reg hr hγ hCb hHn)
-    $$ [Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
+    $$ [Hclh Htag Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR]
   · iframe #
-    iframe Hclh Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
+    iframe Hclh Htag Hrtm Hrcv HwT Hai Hat Hdsi Hlr Hbr HLT HSH Hpath Hst Hab HKV HRO HL0 HEvU HCp Htlive Hmsi Hcs0 Hboot HoOh Htk HauR
     all_goals first | iexact HrtC | (iintro !>; iexact HrtC)
   iintro !> ⟨Hw, Hrcv, Htk, Hboot, HwT, Hrtm, Hclh⟩
   have hUok' : srvEverOk E A' (U ++ recs.map (·.1)) := by
