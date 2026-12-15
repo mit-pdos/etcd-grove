@@ -1929,10 +1929,10 @@ theorem srv_auth_tp_on [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : 
     schema.authReadTx.wp_UnsafeGetAllUsers schema.authBackend.wp_CreateAuthBuckets
     backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket
 
-/-- **`srv_auth_tp_on` at the lock's `Pr`** (D67 lead 22; ledger 2026-12-13): the kit `authStoreKitP`, whose
-`NewAuthStore` triple holds at any `Pr` its writes keep (`authKitWin`). -/
-theorem srv_auth_tp_onP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : authSrvTPBuiltP (GF := GF) (hG := hG) :=
-  authSrvTPAtP_on auth.wp_NewTokenProviderAt zap.Logger.wp_Debug zap.String.wp_proof
+/-- **`srv_auth_tp_on` at a restart's history** (#92 auth-on recovery, 2026-12-14): the kit `authStoreKitH`, at
+the lock's `Pr` (`authKitWin`) and the history the store starts at; `srv_auth_tp_onP` derived. -/
+theorem srv_auth_tp_onH [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : authSrvTPBuiltH (GF := GF) (hG := hG) :=
+  authSrvTPAtH_on auth.wp_NewTokenProviderAt zap.Logger.wp_Debug zap.String.wp_proof
     auth.tokenSimple.wp_genTokenPrefix
     zap.Logger.wp_Warn zap.Int'.wp_proof auth.authStore.wp_Revision auth.authStore.wp_commitRevision
     auth.authStore.wp_setupMetricsReporter auth.authStore.wp_refreshRangePermCache
@@ -1991,6 +1991,12 @@ theorem srv_auth_tp_onP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] :
     schema.authReadTx.wp_UnsafeReadAuthEnabled schema.authReadTx.wp_UnsafeReadAuthRevision
     schema.authReadTx.wp_UnsafeGetAllUsers schema.authBackend.wp_CreateAuthBuckets
     backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket
+
+/-- **`srv_auth_tp_on` at the lock's `Pr`** (D67 lead 22; ledger 2026-12-13): the kit `authStoreKitP`, whose
+`NewAuthStore` triple holds at any `Pr` its writes keep (`authKitWin`); `srv_auth_tp_onH` at the first start's
+history (`authSrvTPAtP_of_H`). -/
+theorem srv_auth_tp_onP [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt] : authSrvTPBuiltP (GF := GF) (hG := hG) :=
+  authSrvTPAtP_of_H true srv_auth_tp_onH
 
 /-- (m5a) **The uber-applier's kit with auth on** (`uberKitM`), as `server_new_auth_on` and the restart's
 linking (`wp_NewServerR`, `wp_NewServerRAt`) take it. -/
