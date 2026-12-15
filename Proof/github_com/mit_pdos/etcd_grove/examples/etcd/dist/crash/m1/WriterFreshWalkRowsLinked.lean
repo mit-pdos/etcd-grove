@@ -90,7 +90,7 @@ def freshWalkData (c : DataNU) (img : GooseLocalGS GF → w64 → Data → IProp
       freshWalkRows c img eqD p L γd bkl lw γl gr γr γs k0 Ir cfg WLb fin
     openCertU := fun _ => iprop(True)
     openLinkU := fun Lk γr k0 => iprop(
-      ⌜Lk = freshWalkLink L lw γl gr γr k0 ∧ γr.raft = ⟨c.γ, [], W64 0⟩ ∧ kvPin c.γ γr.kv⌝ ∗
+      ⌜Lk = freshWalkLink L lw γl gr γr k0 ∧ γr.raft = ⟨{ c.γ with reg := γr.raft.raft.reg }, [], W64 0⟩ ∧ kvPin c.γ γr.kv⌝ ∗
       srvRaftLogInv γr.raft ∗ srvRLogLb γr.raft [])
     openLinkU_persistent := by intros; infer_instance }
 
@@ -117,8 +117,16 @@ theorem dataU.bootstrapBackend_freshWalk
   obtain ⟨rfl, hpin⟩ := hl
   isimp only [freshWalkLink] at HLB
   icases HLB with ⟨HLB, Hcold, Hlw⟩
-  iapply (dataU.bootstrapBackend_freshWriter c img eqD p L cfg hdd hcl htrans hwb hdbo hT hR WLb
-    γd ss Q lw γl gr γr γs k0 Ir) $$ [Hpkg Hzap Hcfg Hfg Hev Hlc HUS Hsn HLB Hcold Hlw HIr HAU]
+  let C := { c with γ := { c.γ with reg := γr.raft.raft.reg } }
+  have hUS : isDataStoreUB C img eqD L γd WLb = isDataStoreUB c img eqD L γd WLb := rfl
+  have hO : isDataStoreOB C img eqD L γd WLb = isDataStoreOB c img eqD L γd WLb := rfl
+  have hSn : snapUB (G := G) C L γd ss = snapUB c L γd ss := rfl
+  have hRows : ∀ bkl, freshOuterRows C img eqD p L γd bkl lw γl gr γr γs k0 Ir cfg WLb =
+      freshOuterRows c img eqD p L γd bkl lw γl gr γr γs k0 Ir cfg WLb := fun _ => rfl
+  have h := dataU.bootstrapBackend_freshWriter C img eqD p L cfg hdd hcl htrans hwb hdbo hT hR WLb
+    γd ss Q lw γl gr γr γs k0 Ir
+  simp only [hUS, hO, hSn, hRows] at h
+  iapply h $$ [Hpkg Hzap Hcfg Hfg Hev Hlc HUS Hsn HLB Hcold Hlw HIr HAU]
   · iframe Hpkg Hzap Hcfg Hfg Hev Htp Hlc HUS Hsn Hlog Hlb Hcold Hlw HLB HIr HAU
     ipureintro; exact hpin
   inext
