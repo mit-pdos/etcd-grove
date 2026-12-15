@@ -1443,29 +1443,25 @@ theorem kvInv_clockTieX (γ : ServerRaftNames) (γk : KVNames) :
   icases Hlt with ⟨-, -, #Hck⟩
   iexact Hck
 
-/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **The spend as a capability** (`claimSpend`): `kvInv_spend` at
-`⊤`, boxed, for a claim `c` of member `mid` among a committed prefix's claims, in a revocable deployment. What the
-producer of the server's claim evidence (`srvLPEv`) carries to `leasePromote`, which cannot name `kvInv`. (#90 pg43,
-S7c; design `notes/lease-promise-ghost-s78.md` §1.1 (c), ledger "2026-12-11 pg41 (S7c)" on the record, ruling 2 of
-coordinator-E #84 7602833783) **With the claim's promotion record**, made in the same step while the promote token is
-held (`kvMainN` and `promoN` open together; a record of the claim would carry its `eo` owner, `eoInvK_unspent`): the
-record's committed prefix `P` (a lower bound of raft's committed log) and requested one `Pc`, tied by `srvEqv`, its
-real time the latest registration's (`realTimeLbK_maxL`, so every registration not listing the claim precedes it),
-and the clock mirror (`leaseTimeInvK`'s, in a revocable deployment). -/
-theorem kvInv_claimSpendRec (γ : ServerRaftNames) (γk : KVNames) (P Pc : List EntryModel) (c : Nat) (mid j : w64)
+/-- Spend the claim and publish its promotion record under a caller's mask.
+The caller can keep the member's crash invariant open while advancing its
+spender row and recording the supporting durable index. -/
+theorem kvInv_claimSpendRecAt (E : CoPset) (HkvM : (↑kvMainN : CoPset) ⊆ E \ ↑promoN) (HpT : (↑promoN : CoPset) ⊆ E)
+    (γ : ServerRaftNames) (γk : KVNames) (P Pc : List EntryModel) (c : Nat) (mid j : w64)
     (hlm : γk.lm = .revocable) (hx : (c, mid, j) ∈ claimsOf γk Pc) (hc : uint.nat (kvClaim γk Pc) = c)
     (heq : srvEqv γ P Pc) :
-    ⊢ kvInv (GF := GF) γ γk -∗ monoListLbOwn γk.rlog Pc -∗ srvRLogLb γ P -∗ claimSpend γk mid c := by
+    ⊢ kvInv (GF := GF) γ γk -∗ monoListLbOwn γk.rlog Pc -∗ srvRLogLb γ P -∗
+      (∀ (γa γl : GName) (f : Nat), ⌜f < c⌝ -∗ spRow γk mid γa f ={E}=∗
+        spRow γk mid γa c ∗ c ↪[γk.lt.eo]□ (some γl : Option GName) ∗
+        ∃ (k : w64) (τp : Rat), ⌜uint.nat k = c⌝ ∗ promoRecK γk k τp γl ∗ realTimeLbK γk τp ∗
+          leasetiming.clockTieX γk) := by
   iintro #Hinv #Hlb #HP
-  iunfold claimSpend
-  imodintro
   iintro %γa %γl %f %hf Hrow
   iunfold kvInv at Hinv
   icases Hinv with ⟨#Hinv, -, #Hlt, -⟩
   iunfold leaseTimeInvK at Hlt
   icases Hlt with ⟨-, #Hpr, #Hck⟩
   ihave #Hx := Hck $$ %hlm
-  have HpT : (↑promoN : CoPset) ⊆ ⊤ := fun _ _ => CoPset.mem_full
   iinv Hpr with Hi Hclose2
   iunfold promoInvK at Hi
   icases Hi with ⟨%R, %G, >HR, >HG, Hm, Hg, >%hinv⟩
@@ -1477,8 +1473,6 @@ theorem kvInv_claimSpendRec (γ : ServerRaftNames) (γk : KVNames) (P Pc : List 
     BigSepL.bigSepL_timeless (fun _ => by unfold realTimeLbK realTimeLbG; infer_instance)
   imod Hm with #Hm
   imod Hg with #Hg
-  have HkvM : (↑kvMainN : CoPset) ⊆ ⊤ \ ↑promoN := fun x hx =>
-    (mask_ndot_ne' nroot "server_kv" "lease_promo" (by decide)) x (kvMainN_sub x hx)
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HGd, Heo, Hgs⟩
   have hr : γk.rlog = γ.raft.log := Hok.2.2.2.2.2.2.1
@@ -1533,6 +1527,26 @@ theorem kvInv_claimSpendRec (γ : ServerRaftNames) (γk : KVNames) (P Pc : List 
     · ipureintro; exact hk
     iunfold promoRecK
     iexact Hk
+
+/-- (S5c of the promise ghost, ledger 2026-12-10 pg19) **The spend as a capability** (`claimSpend`): `kvInv_spend` at
+`⊤`, boxed, for a claim `c` of member `mid` among a committed prefix's claims, in a revocable deployment. What the
+producer of the server's claim evidence (`srvLPEv`) carries to `leasePromote`, which cannot name `kvInv`. (#90 pg43,
+S7c; design `notes/lease-promise-ghost-s78.md` §1.1 (c), ledger "2026-12-11 pg41 (S7c)" on the record, ruling 2 of
+coordinator-E #84 7602833783) **With the claim's promotion record**, made in the same step while the promote token is
+held (`kvMainN` and `promoN` open together; a record of the claim would carry its `eo` owner, `eoInvK_unspent`): the
+record's committed prefix `P` (a lower bound of raft's committed log) and requested one `Pc`, tied by `srvEqv`, its
+real time the latest registration's (`realTimeLbK_maxL`, so every registration not listing the claim precedes it),
+and the clock mirror (`leaseTimeInvK`'s, in a revocable deployment). -/
+theorem kvInv_claimSpendRec (γ : ServerRaftNames) (γk : KVNames) (P Pc : List EntryModel) (c : Nat) (mid j : w64)
+    (hlm : γk.lm = .revocable) (hx : (c, mid, j) ∈ claimsOf γk Pc) (hc : uint.nat (kvClaim γk Pc) = c)
+    (heq : srvEqv γ P Pc) :
+    ⊢ kvInv (GF := GF) γ γk -∗ monoListLbOwn γk.rlog Pc -∗ srvRLogLb γ P -∗ claimSpend γk mid c := by
+  iintro #Hinv #Hlb #HP
+  iunfold claimSpend
+  imodintro
+  have hk : (↑kvMainN : CoPset) ⊆ ⊤ \ ↑promoN := fun x hx =>
+    (mask_ndot_ne' nroot "server_kv" "lease_promo" (by decide)) x (kvMainN_sub x hx)
+  iapply kvInv_claimSpendRecAt ⊤ hk (fun _ _ => CoPset.mem_full) γ γk P Pc c mid j hlm hx hc heq $$ Hinv Hlb HP
 
 /-- A log whose requested entries end with `x` splits at the entry that is `x`. -/
 theorem opsOf_split_last (x : LogEntry) (os : List LogEntry) (L : List EntryModel)
