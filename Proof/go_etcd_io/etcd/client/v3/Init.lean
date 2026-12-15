@@ -79,6 +79,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+include sem in
 /-- **The trust boundary: `go_etcd_io.etcd.client.v3`'s `init` (`init.«0»`) returns.** Its body is the
 `opaque` `init.«0».impl` (`TrustedCode/go_etcd_io/etcd/client/v3.lean`: with `ETCD_CLIENT_DEBUG` set, `grpclog.SetLoggerV2` of a zap logger, untranslated), an uninterpreted constant the same in every
 semantics instance, to which the package's `Assumptions` pin the function table (`init.«0»_unfold`).
