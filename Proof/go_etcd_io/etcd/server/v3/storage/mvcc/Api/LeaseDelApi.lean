@@ -523,7 +523,7 @@ abbrev leaseSession_delete.lawAt (secured : Bool) : Prop :=
     (hP : bridgeParams d.P) (hlp : leaseParams d.P),
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-    backend.isBackend d.γB d.P (lateW d.gx) P d.be Pr ∗ backend.bF go!"batchTx" d.be ↦□ t ∗
+    backend.isBackend d.γB d.P (mvccW d.gx) P d.be Pr ∗ backend.bF go!"batchTx" d.be ↦□ t ∗
     leaseSession γ tw trace σ pend d t P Pr ∗ mvccBackend γ q (etcdStorage d) P ∗
     globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ b ∗ key ↦*{dq} k ∗
     backend.rbCell secured d.γB leaseName r ∗
@@ -553,6 +553,7 @@ theorem leaseSession_delete.lawAt_holds (secured : Bool)
     leaseSession_delete.lawAt (GF := GF) secured := by
   intro γ tw trace σ pend q d t P Pr b key k dq r Φ hP hlp
   iintro ⟨#Hpkg, #Hsch, #Hbe, #Ht, Hses, HB, #HL, Hkey, Hrb, HΦ⟩
+  iunfold mvccW at Hbe
   iunfold leaseSession at Hses
   icases Hses with ⟨%mw, %s, %p, %puts, %deletes, %putSize, Hlocked, Hrest⟩
   iapply leaseDelete_open secured hDel hUL hID hName hSafe d t P Pr hP hlp (pendPuts σ.log pend)
