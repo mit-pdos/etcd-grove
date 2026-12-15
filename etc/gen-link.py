@@ -811,12 +811,8 @@ PKG_ASMS["--etcdapi"] = "[π : Net.NetProtoGS] [package_sem_net : net.Assumption
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
 # (m1-adv, 2026-12-11) `netutil.stringsToURLs`' `url.Parse` (`=_root_.Perennial.net.url.Parse.wp`)
 EXTRA_IMPORTS["--server"] += ["Proof.net.url.Results"]
-# (S5 stage A, 2026-12-06; S2 swap, §12) the atomic clock reads (S2's, with the interim drift law) and the
-# trust boundary of `leasesNoExpiry`, which the lease's `refresh` and `Remaining` take (`=` callees;
-# `notes/lease-timing-s5.md` §11-§12)
-for _m in ["--server"]:
-    EXTRA_IMPORTS.setdefault(_m, []).extend(["Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim",
-                                              "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"])
+# The lessor reads time through the linked clock primitives.
+EXTRA_IMPORTS["--server"] += ["Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim"]
 # (S5 stage B, 2026-12-06) `math/bits.Mul64` (Perennial's, an `=` callee) and `Div64` (proved here, 2026-12-07:
 # until then an interim axiom), which `ServerConfig.LeaseLocalAckWindow` takes (`notes/perennial-changes.md`)
 EXTRA_IMPORTS["--server"] += ["Perennial.Proof.math.bits.Link", "Proof.math.bits.Div64Linked"]
@@ -1054,8 +1050,7 @@ EXTRA_IMPORTS["--mvccfull"] = ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api
                                # (P3, 2026-11-24) `absent`'s `errors.Is` (an `=` callee)
                                "Proof.errors.IsPathErrnoNotExist",
                                # (S5 stage A, 2026-12-06) as `--server`'s
-                               "Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim",
-                               "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"]
+                               "Proof.time.ClockAtomicLinked", "Proof.time.AddMonoInterim"]
 EXTRA_VARS["--mvccfull"] = ("variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]\n"
                             "variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]\n")
 # (prom-registry, route (b), 2026-11-22) prometheus's `Register` is proved over the real registry's
