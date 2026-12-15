@@ -3,6 +3,7 @@ the snapshot ticket. Only installation can replace its generation. -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.WriterPinnedLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.m1.LeaseSpender
 
 @[expose] public section
 
@@ -34,16 +35,21 @@ variable (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat)
 
 /-- I-W. Sync gives the receipt at the current backend. Raise the floor
 under the data invariant without changing the pinned generation or its writer. -/
-theorem memberPinned_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
+theorem memberPinned_floorT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
     (δ : ApplyNames) (p : GName) (s0 : Loc) (c0 : Nat)
     -- (ledger "Amendment D1 item 6") at any batch-lock family: the sync reads only the stop channels' tag
     (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
       IProp etcdDistGF)
     (TMfh : Cluster → ApplyNames → TMFam etcdDistGF := fun cl _ => TMf cl) :
     letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-    SrvLent.rmOptTH TMf TMfh (some ((memberPinnedSeam c d bl i π a L γw γd γf δ p).modeAt s0 c0)) := by
+    let M := (memberPinnedSeam c d bl i π a L γw γd γf δ p).modeAt s0 c0
+    ∀ (s : Loc) (E : apply.AEnv etcdDistGF) (γA : ApplyNames) (cl : Cluster) (idx ai : w64),
+      uint.Z ai ≤ uint.Z idx →
+      ⊢ srvRmSup E ai M.Rm (srvSnapResL (some M) s E γA cl idx (TMf cl) (TMfh cl))
+        (fun n => iprop(floorMem (memberDataNU c d bl i).γr γf ∗ monoNatLbOwn γf (uint.nat n))) M.Cb M.Hn := by
   letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
-  intro s E γA cl idx ai hle
+  intro M s E γA cl idx ai hle
+  unfold M
   iunfold srvRmSup
   have hn : ((memberPinnedSeam c d bl i π a L γw γd γf δ p).modeAt s0 c0).Hn =
       floorNz (GF := etcdDistGF) γf := rfl
@@ -68,7 +74,8 @@ theorem memberPinned_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDi
   -- Update the running half at this owner and retain the same writer.
   ihave #Hs2 := Hs
   iunfold dataStoreB at Hs2
-  icases Hs2 with ⟨#Hinv, -, -⟩
+  icases Hs2 with ⟨#Hinv, -, -, #Hfi⟩
+  ihave #Hmember := floorInvB_current (memberDataNU c d bl i).γr (memberDataNU c d bl i).γsd γd γf $$ Hfi
   ihave Hacc := inv_nc_acc (P := dataRepB (memberDataNU c d bl i) sameImage L g γd γf (seamLbStar c d i L γf))
     (Q := token g.γt) (E := ⊤) (N := dataBN) (by simp) $$ Hinv
   imod Hacc $$ Hnc with ⟨Hnc, >Hi, Hclose⟩
@@ -97,9 +104,7 @@ theorem memberPinned_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDi
     exact ⟨hx.1, hx.2.1, by have hu := hx.2.2; have := uint_nat_eq idx; have := uint_nat_eq ai; omega⟩
   isplitr
   · iintro !>
-    ihave Hsd : bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf ai $$ []
-    · unfold bkImage.srvSnapSd; iright; iexact Hf
-    iExactEq Hsd; rfl
+    iframe Hmember Hf
   iintro !> HCb %j %hj
   ihave #HWb : seamLbStar c d i L γf (uint.nat ai) $$ [HCb]
   · iExactEq HCb; rfl
@@ -111,6 +116,54 @@ theorem memberPinned_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDi
   have := uint_nat_eq j
   have := uint_nat_eq ai
   omega
+
+/-- A claim consumes the database bound, without issuing a snapshot receipt. -/
+theorem memberPinned_primary (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
+    (δ : ApplyNames) (p : GName) (s0 : Loc) (c0 : Nat)
+    -- (ledger "Amendment D1 item 6") at any batch-lock family: the sync reads only the stop channels' tag
+    (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
+      IProp etcdDistGF)
+    (TMfh : Cluster → ApplyNames → TMFam etcdDistGF := fun cl _ => TMf cl) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    let M := (memberPinnedSeam c d bl i π a L γw γd γf δ p).modeAt s0 c0
+    ∀ (s : Loc) (E : apply.AEnv etcdDistGF) (γA : ApplyNames) (cl : Cluster) (ai : w64) (Rest : IProp etcdDistGF),
+      let T := srvSnapResL (some M) s E γA cl ai (TMf cl) (TMfh cl)
+      floorNz γf ⊢ srvKVSyncedAt E ai -∗ (Rest ∗ T) -∗ |NC={⊤}=> (Rest ∗ T) ∗
+        ∃ cap : GName, floorMem (memberDataNU c d bl i).γr cap ∗ monoNatLbOwn cap (uint.nat ai) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro M s E γA cl ai Rest T
+  iintro #Hnz #Hsync ⟨HR, HT⟩ Hnc
+  ihave #Hrm := memberPinned_floorT c d bl i π a L γw γd γf δ p s0 c0 TMf TMfh s E γA cl ai ai (Int.le_refl _)
+  iunfold srvRmSup at Hrm
+  ihave Hn : M.Hn $$ []
+  · iExactEq Hnz; rfl
+  imod Hrm $$ Hsync Hn HT Hnc with ⟨Hnc, HT, #Hcap, -⟩
+  imodintro; iframe Hnc HR
+  isplitl [HT]
+  · iexact HT
+  iexists γf; iexact Hcap
+
+theorem memberPinned_rmT (π : NetProtoGS) (a : Inputs) (L : GooseLocalGS etcdDistGF) (γw γd γf : GName)
+    (δ : ApplyNames) (p : GName) (s0 : Loc) (c0 : Nat)
+    -- (ledger "Amendment D1 item 6") at any batch-lock family: the sync reads only the stop channels' tag
+    (TMf : Cluster → ApplyPhys → BNames → BParams → IProp etcdDistGF → (w64 → IProp etcdDistGF) → MetaCI →
+      IProp etcdDistGF)
+    (TMfh : Cluster → ApplyNames → TMFam etcdDistGF := fun cl _ => TMf cl) :
+    letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+    SrvLent.rmOptTH TMf TMfh (some ((memberPinnedSeam c d bl i π a L γw γd γf δ p).modeAt s0 c0)) := by
+  letI : HeapGS .hasLC etcdDistGF := ⟨G, atCtx L⟩
+  intro s E γA cl idx ai hle
+  ihave #Hrm := memberPinned_floorT c d bl i π a L γw γd γf δ p s0 c0 TMf TMfh s E γA cl idx ai hle
+  iunfold srvRmSup at Hrm
+  iunfold srvRmSup
+  iintro !> #Hsync Hn Hres Hnc
+  imod Hrm $$ Hsync Hn Hres Hnc with ⟨Hnc, Hres, #Hcap, #Hsup⟩
+  imodintro; iframe Hnc Hres Hsup
+  iintro !>
+  icases Hcap with ⟨-, #Hf⟩
+  ihave Hsd : bkImage.srvSnapSd (memberDataNU c d bl i).γsd γf ai $$ []
+  · unfold bkImage.srvSnapSd; iright; iexact Hf
+  iExactEq Hsd; rfl
 
 end X04
 end memberSel

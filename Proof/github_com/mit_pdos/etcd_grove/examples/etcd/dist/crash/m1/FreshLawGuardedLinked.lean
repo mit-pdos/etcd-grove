@@ -499,6 +499,37 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- The two boot paths and all client machines, parameterized by the RPC
 server proof for the deployment's auth mode. -/
+theorem etcdBootCMode_of_serve (au : Bool) (lm : lease.Mode) (hnr : lm ≠ .revocable)
+    (hServe : ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
+    [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions],
+      letI := etcdNetExtsCrashInterpD4b
+      ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
+        Serve_dist.specAtMode (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) au lm) :
+    EtcdBootCAt (fun d => d.cfg.auth = au ∧ lmOf d = lm) := by
+  intro _ _ _ _ _ _ _ _ _ d Hd Hcls σs σc σn Hp Hfips Hmux G hb
+  have he : EtcdEnv d := by
+    obtain ⟨_, _, h, _⟩ := Hp
+    exact h
+  have hexp : lm = .mono → lease.leasesNoExpiry := by
+    rw [← Hcls.2]
+    obtain ⟨_, _, _, h, _⟩ := Hp
+    exact lmOf_mono_noExpiry h
+  refine etcdBootCMode_R_retention d Hd Hcls.2 hnr σs σc σn Hp Hfips Hmux hb
+    (fun π boot c i => ImgR.IB (Stage1.realRGuarded (G := G) d π boot c i))
+    ?_ ?_
+  · intro π bl c i hcret hs
+    let a := Stage1.inputs Stage1.seamsX π bl c d i
+    apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
+    exact X04.hypsGuarded c d bl i a Hd hcret hb he hnr hexp hs
+      (X04.newServerFresh_law_guarded c d bl i a (fun _ _ _ _ => rfl)
+        (fun _ _ _ _ => rfl) Hd hcret hb he hnr hexp hs Hfips)
+  · intro π L
+    rw [Hcls.1]
+    exact hServe L
+
 theorem etcdBootCNone_of_serve (au : Bool)
     (hServe : ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
@@ -509,22 +540,7 @@ theorem etcdBootCNone_of_serve (au : Bool)
       ∀ [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (L : GooseLocalGS etcdDistGF),
         Serve_dist.specAtNone (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) au) :
     EtcdBootCAt (fun d => d.cfg.auth = au ∧ lmOf d = .none) := by
-  intro _ _ _ _ _ _ _ _ _ d Hd Hcls σs σc σn Hp Hfips Hmux G hb
-  have he : EtcdEnv d := by
-    obtain ⟨_, _, h, _⟩ := Hp
-    exact h
-  refine etcdBootCNone_R_retention d Hd Hcls.2 σs σc σn Hp Hfips Hmux hb
-    (fun π boot c i => ImgR.IB (Stage1.realRGuarded (G := G) d π boot c i))
-    ?_ ?_
-  · intro π bl c i hcret hs
-    let a := Stage1.inputs Stage1.seamsX π bl c d i
-    apply laws_imgR (Stage1.realRGuarded (G := G) d π bl c i) c d bl i
-    exact X04.hypsGuarded c d bl i a Hd hcret hb he (by decide) (by intro h; cases h) hs
-      (X04.newServerFresh_law_guarded c d bl i a (fun _ _ _ _ => rfl)
-        (fun _ _ _ _ => rfl) Hd hcret hb he (by decide) (by intro h; cases h) hs Hfips)
-  · intro π L
-    rw [Hcls.1]
-    exact hServe L
+  exact etcdBootCMode_of_serve au .none (by decide) hServe
 
 /-- Both startup paths accept the deployment's configured compactor. -/
 theorem etcdBootCOff_retention : EtcdBootCAt (fun d => d.cfg.auth = false ∧ lmOf d = .none) := by

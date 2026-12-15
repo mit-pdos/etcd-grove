@@ -128,7 +128,7 @@ theorem wp_ci_installOpened
           ⌜uint.nat (metaIdx D) = A.length ∧ imageStOk (kvModel γr.kv A) (crevOf γr.kv A) ∧
             claimOfP n.P D = kvClaim γr.kv A⌝ ∗ mvccImage D (kvModel γr.kv A) (crevOf γr.kv A) u ∗
           (rbProtected n.γB mvcc.leaseName ∗ apply.bkRT n ∗ apply.bkRT n ={⊤}=∗
-            mvccStorageForPre n (Pk n.γB) (kvModel γr.kv A) (crevOf γr.kv A) u D ∗
+            mvcc.prStamp n.gx (Pr n.γB) ∗ mvccStorageForPre n (Pk n.γB) (kvModel γr.kv A) (crevOf γr.kv A) u D ∗
             apply.bkRT n ∗ apply.bkRT n) ∗
           incomingState incomingN g (incomingShares γ π n D E.γs γr A lw s')
             (incomingPermission E.γ n ρ) ∗ ghostVar g (1 : Qp).half IncomingPhase.installed) -∗ Φ #()) -∗
@@ -143,7 +143,7 @@ theorem wp_ci_installOpened
   · iintro !> %S; itrivial
   icases Hrelease $$ Hall with ⟨#HBS,#Hsc⟩
   ihave #HB := isBackendS_isBackend _ _ _ _ _ _ _ (Pr n.γB) $$ HBS
-  icases etcdStorage_openM.reserve_preFor n (Pk n.γB) D (Pr n.γB) hP hlp hcm $$ [$Hv $Hfk]
+  icases etcdStorage_openM.reserve_preForStamped n (Pk n.γB) D (Pr n.γB) hP hlp hcm $$ [$Hv $Hfk]
     with ⟨Hw,Hopen⟩
   iunfold mvcc.preNewImageWit at Hw
   icases Hw with ⟨Hv,Hd,Hf⟩
@@ -198,12 +198,12 @@ theorem wp_ci_installOpened
       iframe Hstock Hrt1 Hrt2
     ihave #HU := mvcc.rbProtected_for n.γB (Pr n.γB) $$ Hprot
     imod Hopen $$ %(kvModel γr.kv A) %(crevOf γr.kv A) %u [Hstock Hdl Hsr HwReg Hw1 Hw2 Hos]
-      with ⟨Hfor,Hrt1,Hrt2⟩
+      with ⟨#Hstamp,Hfor,Hrt1,Hrt2⟩
     · rw [etcdStorage_rest]
       iframe Hsz Hmv HB Hpool Hstock Hdl Hsr HwReg HU Hsup Hos
       iunfold wbTok; iframe Hw1 Hw2
     imodintro
-    iframe Hfor
+    iframe Hstamp Hfor
     iunfold apply.bkRT
     iframe Hrt1 Hrt2 Hoa Hom
   iExactEq Hstate; rfl

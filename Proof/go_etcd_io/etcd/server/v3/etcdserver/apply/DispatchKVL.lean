@@ -23,7 +23,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.DispatchLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthApplyLatestTxn
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthApplyLatestRevoke
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RevokeEntry
 
 @[expose] public section
 
@@ -143,7 +143,7 @@ variable [sem : go.Semantics]
 history, `authOutL` of the auth applier's inner chain `ci`). (Strict M1, 2026-11-06: as the auth
 applier's `X.specL`, the thread's token in and back, the floors `kvLogLb`.) -/
 def applierKVL (E : AEnv GF) (Ch : apply.KChan GF) (c ci : Chain) (a : GoInterface)
-    (L : List auth.AuthState → IProp GF) : IProp GF :=
+    (L : List auth.AuthState → IProp GF) (tracked : Bool := false) : IProp GF :=
   iprop(∃ ai : GoInterfaceOk, ⌜a = GoInterface.ok ai⌝ ∗
     □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log F : mvcc.Log) (Pre Q Post : IProp GF)
         (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (hs : List auth.AuthState),
@@ -197,7 +197,7 @@ def applierKVL (E : AEnv GF) (Ch : apply.KChan GF) (c ci : Chain) (a : GoInterfa
     □ (∀ (r : Loc) (rq : IRRModel) (id : w64) (log : mvcc.Log) (T : List w64) (rs : RestM)
         (Pre Q Post : IProp GF) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
         (hs : List auth.AuthState),
-      {{ revokePreW E Ch c (.ok ai) info r rq id log T rs Pre Q Post
+      {{ revokePreWAt tracked E Ch c (.ok ai) info r rq id log T rs Pre Q Post
             (authOutLL E.authMode hs (auth.authInfoM info) ci rq log []
               (mvcc.leaseItemsOf (mvcc.stateAfter log)) [id]) ∗
           L hs ∗ apply.applyTok E }}
@@ -210,7 +210,7 @@ def applierKVL (E : AEnv GF) (Ch : apply.KChan GF) (c ci : Chain) (a : GoInterfa
               (mvcc.leaseItemsOf (mvcc.stateAfter log)) [id]) (revokeNoEff rq T rs) }}))
 
 instance applierKVL_persistent (E : AEnv GF) (Ch : apply.KChan GF) (c ci : Chain) (a : GoInterface)
-    (L : List auth.AuthState → IProp GF) : Persistent (applierKVL E Ch c ci a L) := by
+    (L : List auth.AuthState → IProp GF) (tracked : Bool) : Persistent (applierKVL E Ch c ci a L tracked) := by
   unfold applierKVL; infer_instance
 
 end defs
@@ -253,7 +253,7 @@ shape of the checked permissions, Go's verdict being exact for every request); b
 applied, the outcome decided at the latest state (`kvOutL`). (Strict M1, 2026-11-06: over
 `dispatch.spec`'s restated resources, `kvOwnPre` in place of `kvOwn ∗ storeWT ∗ cPre`, the floor
 `kvLogLb`, the thread's token in and back with a reader token of the backend.) -/
-abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
+abbrev apply.uberApplier.dispatch.kvSpecL (tracked : Bool := false) : Prop :=
   ∀ (E : apply.AEnv GF) (Ch : apply.KChan GF) (p : Loc) (opts : ApplierOptions) (c : apply.Chain) (a : GoInterface)
     (r : Loc) (rq : IRRModel) (skip v3 : Bool) (log F : mvcc.Log) (Pre Q Post : IProp GF)
     (rs : apply.RestM) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (ci : apply.Chain)
@@ -261,7 +261,7 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E Ch p opts ∗
       apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E Ch c a ∗
-      apply.kvOwnPre v3 E Ch c rq log T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T) Pre Q Post cl apply.bkRd ∗
+      apply.kvOwnPreRev tracked v3 E Ch c rq log T (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T) Pre Q Post cl apply.bkRd ∗
       apply.certPreVW v3 E c rq log (fun oc => And (Not (apply.claimSkips cl rq v3))
         (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T oc)) ∗
       ⌜apply.rqOk E.lm log rq ∧ apply.dispatchOk E.authOn rq⌝ ∗
@@ -269,10 +269,9 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
         (E.lg = false → E.win = none)⌝ ∗ ⌜c.authOn = E.authOn⌝ ∗
       srvApi.kvLogLb E.γs F ∗ apply.applyTok E ∗ E.FS ∗ (if v3 then apply.ciSplit E Pre else iprop(True)) ∗ E.RO rs ∗
       apply.ltHalf E T ∗ apply.revokeOwn E rq ∗
-      apply.applierKVL E Ch c ci a L ∗ L hs ∗
+      apply.applierKVL E Ch c ci a L tracked ∗ L hs ∗
       ⌜apply.authKVKind (apply.dispatchKind rq) = true ∧
-        (v3 = true → apply.dispatchKind rq = .leaseRevoke → ¬ apply.claimSkips cl rq v3 →
-          E.PrB = fun _ _ => iprop(True))⌝ ∗ apply.claimHalf E cl ∗ apply.lrOwn E }}
+        apply.revokeGate tracked v3 E rq cl⌝ ∗ apply.claimHalf E cl ∗ apply.lrOwn E }}
     (App (App (Val (p @!! go.GoType.PointerType uberApplier.ty @!! go!"dispatch")) (Val #r)) (Val #v3))
   {{ (ar : Loc), RET #ar; apply.claimHalf E (apply.claimNext cl rq v3) ∗ apply.lrOwn E ∗ apply.applyTok E ∗ apply.bkRTOf E ∗ apply.chainResAny c a ∗
       E.FS ∗ apply.revokeOwn E rq ∗ apply.revokeAnsR E rq ar ∗
@@ -365,6 +364,8 @@ theorem apply.applierKVL_auth
     iapply (hRev E Ch ci inner p r rq id log T rs Pre Q Post info L hs) $$ [Hpre HL Htt] HΦ'
     iframe Hpre HL Htt
     iframe #
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    iexact Hin
 
 set_option hygiene false in
 /-- Persist the result struct `ar` (all stores done) and split it into its fields (read-only
@@ -580,13 +581,13 @@ local macro "join_ar" : tactic => `(tactic| (
 set_option linter.unusedVariables false in
 set_option maxHeartbeats 10000000 in
 /-- **`dispatch` on a KV request, the verdict at the latest state** (see the file header). -/
-theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+theorem apply.uberApplier.dispatch.wp_kvLAt (tracked : Bool) [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
     (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hASO : txn.ApplySecObserve.spec (GF := GF) (hG := hG))
     (hWER : txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG))
     (hWFR : txn.WarnOfFailedRequest.spec (GF := GF) (hG := hG))
     (hWL : apply.warnLend.law (GF := GF) (hG := hG)) :
-    apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG) := by
+    apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG) tracked := by
   intro E Ch p opts c a r rq skip v3 log F Pre Q Post rs info ci L hh T cl
   wp_start as ⟨#Hu, #Hw, Hres, Ha, #Hs, Hkv, #Hcp, %Hok, %Hwin, %HcE, #HF, Htt, HFS, HSp, HRO, HLt, Hrv, #HKV, HL, %Hx, Hcl, Hlr⟩
   imod machineClockLb_min with #Hmclk
@@ -725,7 +726,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     rw [apply.claimNext_false]
     iframe Hcl Hlr
     iframe HFS Hrv
-    ihave ⟨Hkv, Hrt, Hc⟩ := apply.kvOwnPre_kvOwn false E _ _ _ log _ Pre Q Post $$ Hkv
+    ihave ⟨Hkv, Hrt, Hc⟩ := apply.kvOwnPreRev_kvOwn tracked false E _ _ _ log _ Pre Q Post $$ Hkv
     ihave Hres := apply.chainResAny_of _ _ _ $$ Hres
     iframe Htt Hrt Hres
     isplitl []
@@ -787,7 +788,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     have hk : dispatchKind rq = .range := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, hs]
     have hok := Hok.1
     simp only [rqOk, hk] at hok
-    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E _ _ _ log _ Pre Q Post $$ Hkv
+    ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPreRev_kvOwn tracked true E _ _ _ log _ Pre Q Post $$ Hkv
     wp_apply HRangeL $$ %lRa %rq %x %log %info %hh [Hkv Hres HL Htt] as %resp %trace %err ⟨Hpost, HL, Htrc, Htt⟩
     · isplitl [Hkv Hres]
       · iunfold apply.rangePre
@@ -822,6 +823,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
     have hok := Hok.1
     simp only [rqOk, hk] at hok
+    ihave Hkv := apply.kvOwnPreRev_other tracked E _ c rq log T Pre Q Post Hraw (by rw [hk]; decide) $$ Hkv
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave ⟨%Lm, %HLm, Hmp, HLt⟩ := apply.mPreKL_at_ltHalf E _ c _ info _ log T Pre Q Post $$ [$Hmp $HLt]
     ihave Hmp := apply.mPreAt_monoX _ _ _ _ _ _ _ _
@@ -864,6 +866,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     ihave #Hcp := apply.certPreW_unguard E c rq log _ hns $$ Hcp
     have hok := Hok.1
     simp only [rqOk, hk] at hok
+    ihave Hkv := apply.kvOwnPreRev_other tracked E _ c rq log T Pre Q Post Hraw (by rw [hk]; decide) $$ Hkv
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
     ihave Hmp := apply.mPreK_monoX _ _ _ _ _ _ _
@@ -913,6 +916,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       | none => rw [h'] at h; cases h
       | some tw => exact ⟨tw, rfl⟩
     ihave #HRW := apply.optReqIs_some _ _ _ _ htw $$ HTxW
+    ihave Hkv := apply.kvOwnPreRev_other tracked E _ c rq log T Pre Q Post Hraw (by rw [hk]; decide) $$ Hkv
     ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
     ihave ⟨%Lm, %HLm, Hmp, HLt⟩ := apply.mPreKL_at_ltHalf E _ c _ info _ log T Pre Q Post $$ [$Hmp $HLt]
     ihave Hmp := apply.mPreAt_monoX _ _ _ _ _ _ _ _
@@ -996,7 +1000,7 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
         -- `kvOutLCl`'s, ledger 2026-12-08)
         have hne : rq.leaseRevokeClaim ≠ cl := fun h => by simp [h] at hb
         have hsk : apply.claimSkips cl rq true := ⟨rfl, hk, hcl, hne⟩
-        ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E _ _ _ log _ Pre Q Post $$ Hkv
+        ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPreRev_kvOwn tracked true E _ _ _ log _ Pre Q Post $$ Hkv
         icases apply.applyErrVars_notPrimary $$ Hev with ⟨%eP, #HeP, #HeI⟩
         wp_auto
         join_ar
@@ -1069,29 +1073,19 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
       have hd : decide (rq.leaseRevokeClaim = W64 0) = true := decide_eq_true hc0
       simp only [hd, Bool.not_true]
     all_goals
-      ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPre_mPreK E _ c _ info _ log _ Pre Q Post (by rw [hk]; decide) (by rw [hk]; decide) $$ [$Hkv $Hres]
-      ihave Hmp := apply.mPreKL_mPreK _ _ _ _ _ _ _ _ _ _ _ _ (by rw [hk]; decide) (by rw [hk]; decide) $$ Hmp
-      ihave Hmp := apply.mPreK_monoX _ _ _ _ _ _ _
-        (X' := apply.authOutLL E.authMode hh (auth.authInfoM info) ci rq log []
-          (mvcc.leaseItemsOf (mvcc.stateAfter log)) [x]) Pre Q Post
-        (fun oc _ hx => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hx⟩, fun _ =>
-          apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hmp
+      ihave ⟨Hmp, Hrt⟩ := apply.kvOwnPreRev_revokePreWAt tracked E _ c _ info lLR rq x log T
+        (apply.restAfter rq true rs) Pre Q Post cl
+        (apply.authOutLL E.authMode hh (auth.authInfoM info) ci rq log []
+          (mvcc.leaseItemsOf (mvcc.stateAfter log)) [x])
+        hs hk hok Hraw hns
+        (fun oc hx => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hx⟩, fun _ =>
+          apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩)
+        (fun ⟨oc, hX, hne⟩ => hwL T hns (fun _ => rfl)
+          ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩)
+        $$ [$Hkv $Hres $Hcp $HR $Hrdat $Hrev $HLt $HRO]
       wp_auto
       wp_apply HRevL $$ %lLR %rq %x %log %T %(apply.restAfter rq true rs) %Pre %Q %Post %info %hh
-        [Hmp HL Htt Hrdat HLt HRO] as %resp %err ⟨Htt, HL, Hpost⟩
-      · iframe HL Htt
-        iunfold apply.revokePreW
-        isplitr
-        · ipureintro; exact ⟨hs, hk, hok.2.1, hok.2.2⟩
-        ihave #HcpK := apply.certPreW_mono E c rq log _ _
-          (fun oc h => ⟨by simp only [apply.kvOutL, hk]; exact ⟨x, hs, h⟩, fun _ =>
-            apply.leaseExactL_other T rq log oc (by rw [hk]; decide) (by rw [hk]; decide)⟩) $$ Hcp
-        iframe HR HcpK Hmp
-        iunfold apply.revokeRes
-        iframe
-        iframe #
-        ipureintro
-        exact ⟨⟨hok.1, Hraw rfl hk hns⟩, fun ⟨oc, hX, hne⟩ => hwL T hns (fun _ => rfl) ⟨oc, by simp only [apply.kvOutL, hk]; exact ⟨x, hs, hX⟩, hne⟩⟩
+        [$Hmp $HL $Htt] as %resp %err ⟨Htt, HL, Hpost⟩
       iunfold apply.kvPostFL at Hpost
       icases Hpost with ⟨%oc, %Hst0, ⟨Hans, HRa⟩, Hkv, Hres, HPP, #Hcls, -⟩
       ihave Hkv := apply.kvOwn_of_atP E _ _ $$ Hkv
@@ -1335,6 +1329,15 @@ theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [
     iexists a', c', o
     iframe
 
+
+theorem apply.uberApplier.dispatch.wp_kvL [ExtSemantics clockExt] [ClockSemOk] [HasExt clockExt]
+    (hIs : errors.Is.spec (GF := GF) (hG := hG))
+    (hASO : txn.ApplySecObserve.spec (GF := GF) (hG := hG))
+    (hWER : txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG))
+    (hWFR : txn.WarnOfFailedRequest.spec (GF := GF) (hG := hG))
+    (hWL : apply.warnLend.law (GF := GF) (hG := hG)) :
+    apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG) :=
+  apply.uberApplier.dispatch.wp_kvLAt false hIs hASO hWER hWFR hWL
 
 end proof
 

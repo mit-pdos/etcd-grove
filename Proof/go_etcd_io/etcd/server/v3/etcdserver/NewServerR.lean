@@ -2427,7 +2427,8 @@ theorem NewServer.wp_proofRG
       isplitr
       · ipureintro
         refine ⟨trivial, Hdisk.1, Hmmap, Hbuq, ?_, Hdirps.1, Hdisk.2, HbP,
-          Hci0, HhP, HPwf, HPlim, HlP, ⟨HalB, HauB, HauUB, HauRB⟩, ⟨HmB, HmrB, HcB⟩, by rw [HρRaft], by omega, Hddl,
+          Hci0, HhP, HPwf, HPlim, HlP, ⟨HalB, HauB, HauUB, HauRB⟩, ⟨HmB, HmrB, HcB⟩,
+          by rw [HρRaft]; exact ⟨false, rfl, fun _ => rfl⟩, by omega, Hddl,
           Hbco.2.2.2.2.2.2.1⟩
         rw [HρRaft, Hid]; exact Hsloc
       isplitr
@@ -2448,6 +2449,10 @@ theorem NewServer.wp_proofRG
       · iframe kv HisKV
       -- (J8a-3) the configuration's rebuild
       iframe HcfgRb
+      isplitr
+      · iintro !> _
+        iunfold srvRevokeReg
+        ileft; ipureintro; rfl
       -- (wal-link L3) the storage over the snapshotter, the WAL contract's (`NodeStart`'s)
       iexists γrn.wal.h
       rw [← Hrnss]
@@ -2812,7 +2817,7 @@ theorem NewServer.wp_proofRG
     rw [show ρ.rd.raft.raft = γ by rw [HρRaft]]
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl,
-      ⟨fun _ ha => ⟨by simpa [ha] using HγB.2.2.2.2, ha⟩, fun _ => rfl⟩⟩, d.γB, _, rfl, rfl,
+      ⟨fun _ ha => ⟨by simpa [ha] using HγB.2.2.2.2, ha⟩, fun _ => rfl⟩⟩, d.γB, _, ⟨false, rfl, fun _ => rfl⟩, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   · -- `#Hreqb`
@@ -2851,9 +2856,11 @@ theorem NewServer.wp_proofRG
       kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws }
     unfold srvReadBuilt
     dsimp only
-    iframe kv HisKV firstCommitInTerm Hast Hapl Hti WarningApplyDurationS lessor authStore lg
+    iframe kv HisKV firstCommitInTerm Hast Hti WarningApplyDurationS lessor authStore lg
     isplitr
     · ipureintro; rfl
+    isplitr
+    · iapply isApplyLessor_legacy; iExactEq Hapl; rfl
     isplitr
     · iexact Hzlg
     iexists kvModel ρ.rd.kv A
@@ -3087,7 +3094,7 @@ theorem NewServer.wp_proofRG
         isplitr
         · iexact Haus
         isplitr
-        · iexact Hapl
+        · iapply isApplyLessor_legacy; iExactEq Hapl; rfl
         isplitr
         · iexact Hast
         isplitr

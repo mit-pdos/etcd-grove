@@ -338,20 +338,19 @@ theorem rangePostL_rangePost (E : AEnv GF) (c : Chain) (a : GoInterface)
   iexists oc; iframe HR; ipureintro; exact H.1
 
 /-- `auth_reject_kvPostF` with the outcome's property. -/
-theorem auth_reject_kvPostFL {BL : Loc → backend.RView → IProp GF} (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc)
+theorem auth_reject_kvPostFL_pre (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc)
     (inner : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel)
     (log F : mvcc.Log) (R : Outcome → IProp GF)
-    (P Pre Q Post : IProp GF) (X : Outcome → Prop) (hk : authChecks (dispatchKind rq) = true)
+    (Pre Post : IProp GF) (X : Outcome → Prop) (hk : authChecks (dispatchKind rq) = true)
     (hm : authMayReject on rq) (hX : X (.rejected .auth))
     (N : Outcome → Prop := fun _ => True) (hN : N (.rejected .auth) := by trivial) :
     structFieldRef authApplierV3 go!"applierV3" p ↦□ inner ⊢
       R (.rejected .auth) -∗ kvOwn E log -∗
       structFieldRef authApplierV3 go!"authInfo" p ↦ info -∗
-      chainResAny c inner -∗ srvApi.csContractA P E.f Pre Q Post BL -∗
+      chainResAny c inner -∗ Pre -∗
       kvPostFL E (.auth on c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info rq
         log F R Pre Post X N := by
-  iintro #Happ HR Hkv Hinfo Hres Hcs
-  ihave HPre := csContract_pre _ _ _ _ _ $$ Hcs
+  iintro #Happ HR Hkv Hinfo Hres HPre
   ihave Hkv := kvOwn_rejected E log rq .auth (by decide) $$ Hkv
   iunfold kvPostFL
   iexists (.rejected .auth)
@@ -367,6 +366,24 @@ theorem auth_reject_kvPostFL {BL : Loc → backend.RView → IProp GF} (E : AEnv
   isplitl []
   · iapply chainClass_auth_rejected
   · iapply chainLeaseClass_auth_rejected
+
+/-- `auth_reject_kvPostF` with the outcome's property. -/
+theorem auth_reject_kvPostFL {BL : Loc → backend.RView → IProp GF} (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc)
+    (inner : GoInterface) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (rq : IRRModel)
+    (log F : mvcc.Log) (R : Outcome → IProp GF)
+    (P Pre Q Post : IProp GF) (X : Outcome → Prop) (hk : authChecks (dispatchKind rq) = true)
+    (hm : authMayReject on rq) (hX : X (.rejected .auth))
+    (N : Outcome → Prop := fun _ => True) (hN : N (.rejected .auth) := by trivial) :
+    structFieldRef authApplierV3 go!"applierV3" p ↦□ inner ⊢
+      R (.rejected .auth) -∗ kvOwn E log -∗
+      structFieldRef authApplierV3 go!"authInfo" p ↦ info -∗
+      chainResAny c inner -∗ srvApi.csContractA P E.f Pre Q Post BL -∗
+      kvPostFL E (.auth on c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info rq
+        log F R Pre Post X N := by
+  iintro #Happ HR Hkv Hinfo Hres Hcs
+  ihave HPre := csContract_pre _ _ _ _ _ $$ Hcs
+  iapply auth_reject_kvPostFL_pre E on c p inner info rq log F R Pre Post X hk hm hX N hN
+    $$ Happ HR Hkv Hinfo Hres HPre
 
 /-- `auth_pass_kvPostF` with the outcome's property, of every inner outcome. -/
 theorem auth_pass_kvPostFL (E : AEnv GF) (on : Bool) (c : Chain) (p : Loc)

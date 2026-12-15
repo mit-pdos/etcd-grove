@@ -433,7 +433,9 @@ the owner's resource at `w`, the window dropping the lease's items, the end unde
 `csContractA`, the end update taking the hook's `Q` and giving the batch lock's invariant back with `Y`
 (`… -∗ Q -∗ auEnd γ σ₀ dels (|={⊤}=> Pk B ∗ Y)`), no `Post`: the caller closes inside the end, after the commit. -/
 def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
-    (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) : IProp GF :=
+    (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
+    (Close : mvcc.KBReal → GoString → IProp GF → IProp GF → IProp GF :=
+      fun _ _ P Y => iprop(|={⊤}=> P ∗ Y)) : IProp GF :=
   iprop(□ (∀ (id : w64) (σ₀ : MvccState) (L : List w64) (rs : RestM) (q : Qp) (B : mvcc.KBReal)
       (Pre Q Y : IProp GF) (w : Option lease.LWin),
     {{ mvcc.api.mvccReaders γ 1 ∗
@@ -445,7 +447,8 @@ def revokeClause (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IPro
         (if decide (id ∈ L) then
           auBegin γ σ₀ iprop(lease.winWit (mvccLeases γ) w (mvcc.leaseItemsOf (mvcc.stateAfter
               (mvcc.commitLog σ₀.log (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id)))) -∗
-            Q -∗ auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id) iprop(|={⊤}=> Pk B ∗ Y))
+            Q -∗ auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id)
+              (Close B (u64Le id).reverse (Pk B) Y))
         else iprop(True)) ∗
         lease.leaseOwnW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log)) w ∗
         ⌜lease.winDrops w (mvcc.leaseItemsOf (mvcc.stateAfter σ₀.log))
@@ -544,8 +547,9 @@ def isApplyLessor (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBRea
       {{ (err : GoInterface), RET #err; (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗ RW ∗ applyErrIs err }}))
 
 instance revokeClause_persistent (le : GoInterfaceOk) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF)
-    (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) :
-    Persistent (revokeClause le γ Pk f BT RO) := by
+    (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
+    (Close : mvcc.KBReal → GoString → IProp GF → IProp GF → IProp GF) :
+    Persistent (revokeClause le γ Pk f BT RO Close) := by
   unfold revokeClause; infer_instance
 
 instance isApplyLessor_persistent (le : GoInterface) (γ : MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF)

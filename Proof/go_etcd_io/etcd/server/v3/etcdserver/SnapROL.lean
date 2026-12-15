@@ -132,6 +132,7 @@ def srvSnapROL (Rm : w64 → IProp GF) (s ci : Loc) (E : apply.AEnv GF) (γr : R
     (∃ lgc : Loc, membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc) ∗
     -- (wal-link L3, 2026-11-19: until then `storage.storageSnap stp ss` in the pure part) the storage over
     -- the snapshotter `ss`, as the WAL contract's
+    (□ (⌜E.lm ≠ .none⌝ -∗ srvRevokeReg E d)) ∗
     (∃ h : WalH GF, isWalStorage (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.storage.ty) #stp) h ss))
 

@@ -2404,7 +2404,8 @@ theorem NewServer.wp_proofFreshCore
       isplitr
       · ipureintro
         refine ⟨trivial, Hdisk.1, Hmmap, Hbuq, ?_, Hdirps.1, Hdisk.2, HbP,
-          Hci0, HhP, HPwf, HPlim, HlP, ⟨HalB, HauB, HauUB, HauRB⟩, ⟨HmB, HmrB, HcB⟩, by rw [HρRaft], by omega,
+          Hci0, HhP, HPwf, HPlim, HlP, ⟨HalB, HauB, HauUB, HauRB⟩, ⟨HmB, HmrB, HcB⟩,
+          by rw [HρRaft]; exact ⟨false, rfl, fun _ => rfl⟩, by omega,
           by have := Hbcf.2.2.2.1; omega, Hbco.2.2.2.2.2.2.1⟩
         rw [HρRaft, Hid]; exact Hsloc
       isplitr
@@ -2425,6 +2426,11 @@ theorem NewServer.wp_proofFreshCore
       · iframe kv HisKV
       -- (J8a-3) the configuration's rebuild
       iframe HcfgRb
+      isplitr
+      · iintro !> %hgrant
+        have hnr : ρ.rd.kv.lm ≠ .none := hgrant
+        have hfalse : ρ.rd.kv.lg = true := by rw [KVNames.lg_eq, decide_eq_true hnr]
+        exact False.elim (Bool.false_ne_true (Hlg.symm.trans hfalse))
       -- (wal-link L3) the storage over the snapshotter, the WAL contract's (`NodeStart`'s)
       iexists γrn.wal.h
       rw [← Hrnss]
@@ -2839,7 +2845,7 @@ theorem NewServer.wp_proofFreshCore
     iframe Hhks
     iframe #
     ipureintro; exact ⟨⟨rfl, rfl, Hhknn⟩, rfl, rfl, ⟨rfl, rfl, rfl,
-      ⟨fun _ h => by simp [Hau] at h, fun h => by simp [Hau] at h⟩⟩, d.γB, _, rfl, rfl,
+      ⟨fun _ h => by simp [Hau] at h, fun h => by simp [Hau] at h⟩⟩, d.γB, _, ⟨false, rfl, fun _ => rfl⟩, rfl,
       ({ d with cm := true } : mvcc.KBReal), alst, astl, lp, rfl, rfl, rfl, HmB, rfl⟩
   isplitr
   · -- `#Hreqb`
@@ -2876,7 +2882,9 @@ theorem NewServer.wp_proofFreshCore
     iexists ⟨null, GoInterface.nil, lease.lessorIface lp, ast, cfg.Logger', cfg.WarningApplyDuration',
       GoInterface.nil, null, fcn, null⟩
     unfold srvReadBuiltNK
-    iframe firstCommitInTerm Hast Hapl Hti WarningApplyDurationS lessor authStore lg
+    iframe firstCommitInTerm Hast Hti WarningApplyDurationS lessor authStore lg
+    isplitr
+    · iapply isApplyLessor_legacy; iExactEq Hapl; rfl
     isplitr
     · iexact Hzlg
     iexists [[], []]
@@ -3332,7 +3340,7 @@ theorem NewServer.wp_proofFreshCore
     isplitr
     · iexact Haus
     isplitr
-    · iexact Hapl
+    · iapply isApplyLessor_legacy; iExactEq Hapl; rfl
     isplitr
     · iexact Hast
     isplitr
@@ -3340,7 +3348,7 @@ theorem NewServer.wp_proofFreshCore
       iapply snap_isAlarmStoreNoRW hAG alst Halnn $$ [$Hv3apkg $HalS]
     isplitr
     · -- (I-L; D67 lead 24) the cluster's rows at the backend's `srvPr` (`E.PrB`), the write right unissued
-      iapply snap_isClusterP (U := membership.memUrls (memBoot γ.boot)) M alst astl lp bc.cl' ({ d with cm := true } : mvcc.KBReal)
+      iapply snap_isClusterPRaw (U := membership.memUrls (memBoot γ.boot)) M alst astl lp bc.cl' ({ d with cm := true } : mvcc.KBReal)
         (mvcc.api.mvccW d.gx) (batchLockInv γA (TMs γ.cl ρ.lw γA.ph d.γB d.P iprop(True) (fun _ => iprop(True))))
         (srvPr ρ.rd ρ.rd.raft.raft.boot.length γA.ph.ls) hook Hhknn ⟨HmB, HcB⟩
       iframe Hisc HBs Hhooks

@@ -135,7 +135,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icases Hro' with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d,
     %Hp, #Hcflg, #Hcfzl, #Hcfdd, #Hcffg, #Hfg, #Hvoff, #Hcfq, #Hcfw, #Hssf, #Hssi, #Hhkf, #Hhk, #Hstp, #Hidm,
     #Hdinv, #Half, #Hauf, #Hlpf, #Hclf, #Hal, #HalOk, #HauOk, #HauR, #HauSK, #HlpOk, #HlpCfg, #HlpMt, #Hrc,
-    #HclOk, #Hvc, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, #Hsws⟩
+    #HclOk, #Hvc, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, -, #Hsws⟩
   obtain ⟨hkb, hdbo, hmm, hbuq, hsl, hdirps, hsop, hbr, hci, hhk, hwf, hlim, hlp,
     halbi, hmbP, hRO, hrb, hdd, -⟩ := Hp
   -- (auth-lease S3a §5) the lessor's mode the KV names' (`Hmo`), any lease mode
@@ -440,9 +440,13 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       iframe Htlive
       ipureintro; rw [hcatch]; exact ⟨Hcl, hmdI, hdkI k0 A'⟩
     ipureintro; exact ⟨hcov, hmo⟩
+  ihave #HsaSite := Hsrv1
+  iunfold isServerM at HsaSite
+  icases HsaSite with ⟨-, -, -, -, -, -, -, -, -, #HnewSite⟩
+  ihave #HnewReg := srvLeaseSite_revokeReg s E' d' hkb' $$ HnewSite
   ihave #Hro1 := srvSnapRO_succ s ci γr γt d d' al ast lp cl hbs hkb hkb' hP'
-    hRO' $$ [Hro Half Hauf Hlpf Hclf]
-  · iframe Hro Half Hauf Hlpf Hclf
+    hRO' $$ [HnewReg Hro Half Hauf Hlpf Hclf]
+  · iframe HnewReg Hro Half Hauf Hlpf Hclf
   ihave Hso' : srvSnapOwn s ci E' γr γ' sv.Metadata'.Index' (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))
       $$ [Hγt Hstopc Hbo Hpath]
   · iunfold srvSnapOwn

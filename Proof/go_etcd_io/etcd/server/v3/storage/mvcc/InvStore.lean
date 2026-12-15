@@ -1922,19 +1922,19 @@ def isBatchTxG (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT :
     (PutOk : Bucket → Puts → GoString → GoString → Prop) (Del : GoString → IProp GF)
     (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF) (HF : val → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
-    (Bt : GoInterfaceOk → IProp GF := fun _ => iprop(True)) (MW : backend.FkVals → backend.VData → IProp GF)
+    (Bt : GoInterfaceOk → (mvcc.Puts → IProp GF) → IProp GF := fun _ _ => iprop(True)) (MW : backend.FkVals → backend.VData → IProp GF)
     (HN : DFrac → IProp GF := fun _ => iprop(False))
     (RbU : GMap GoString backend.BktData → GoString → IProp GF := fun _ _ => iprop(True))
     (BL : Loc → backend.RView → IProp GF := fun _ _ => iprop(True)) :
     IProp GF :=
   iprop(∃ (Locked : Puts → IProp GF) (LockedO : Nat → IProp GF),
     batchTxSpecG bt View RT WT PutOk Del W Dep Cmp Locked P HF Rb MW HN RbU BL ∗
-      batchTxInitSpec bt RT WT W Wi Dep LockedO P ∗ □ Bt bt)
+      batchTxInitSpec bt RT WT W Wi Dep LockedO P ∗ □ Bt bt Locked)
 
 instance isBatchTxG_persistent (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF)
     (RT WT : IProp GF) (PutOk : Bucket → Puts → GoString → GoString → Prop)
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF) (HF : val → IProp GF)
-    (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF)
+    (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → (mvcc.Puts → IProp GF) → IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF)
     (RbU : GMap GoString backend.BktData → GoString → IProp GF) (BL : Loc → backend.RView → IProp GF) :
     Persistent (isBatchTxG bt View RT WT PutOk Del W Wi Dep Cmp P HF Rb Bt MW HN RbU BL) := by
   unfold isBatchTxG; infer_instance
@@ -2031,7 +2031,7 @@ def isKeyBackendG (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT N
     (Req : IProp GF → (backend.Data → IProp GF) → IProp GF := fun X Y => iprop(□ (X -∗ ∀ D, Y D)))
     (Syn : backend.Data → IProp GF := fun _ => iprop(True))
     (Rb : GMap GoString backend.BktData → IProp GF := fun _ => iprop(True))
-    (Bt : GoInterfaceOk → IProp GF := fun _ => iprop(True))
+    (Bt : GoInterfaceOk → (mvcc.Puts → IProp GF) → IProp GF := fun _ _ => iprop(True))
     (SR SRh : IProp GF := iprop(True)) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF := fun _ => iprop(False))
     (RO : IProp GF := iprop(True))
     (RbU : GMap GoString backend.BktData → GoString → IProp GF := fun _ _ => iprop(True))
@@ -2072,7 +2072,7 @@ instance isKeyBackendG_persistent {RO : IProp GF} (b : GoInterface) (View : Qp �
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF) (HF : val → IProp GF)
     (Req : IProp GF → (backend.Data → IProp GF) → IProp GF) (Syn : backend.Data → IProp GF)
     (Rb : GMap GoString backend.BktData → IProp GF)
-    (Bt : GoInterfaceOk → IProp GF) (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF)
+    (Bt : GoInterfaceOk → (mvcc.Puts → IProp GF) → IProp GF) (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF)
     (RbU : GMap GoString backend.BktData → GoString → IProp GF) (BL : Loc → backend.RView → IProp GF) :
     Persistent (isKeyBackendG b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO RbU BL) := by
   unfold isKeyBackendG; infer_instance
@@ -2081,7 +2081,7 @@ instance isKeyBackendG_persistent {RO : IProp GF} (b : GoInterface) (View : Qp �
 theorem isBatchTxG_noNil (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT : IProp GF)
     (PutOk : Bucket → Puts → GoString → GoString → Prop) (Del : GoString → IProp GF)
     (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF) (HF : val → IProp GF)
-    (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
+    (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → (mvcc.Puts → IProp GF) → IProp GF)
     (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF)
     (RbU : GMap GoString backend.BktData → GoString → IProp GF := fun _ _ => iprop(True))
     {BL : Loc → backend.RView → IProp GF} :
@@ -2102,7 +2102,7 @@ theorem isKeyBackendG_noNil {RO : IProp GF} (b : GoInterface) (View : Qp → Buc
     (Del : GoString → IProp GF) (W Wi Dep : IProp GF) (Cmp : Prop) (P : IProp GF)
     (HF : val → IProp GF) (Req : IProp GF → (backend.Data → IProp GF) → IProp GF)
     (Syn : backend.Data → IProp GF)
-    (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → IProp GF)
+    (Rb : GMap GoString backend.BktData → IProp GF) (Bt : GoInterfaceOk → (mvcc.Puts → IProp GF) → IProp GF)
     (SR SRh : IProp GF) (MW : backend.FkVals → backend.VData → IProp GF) (HN : DFrac → IProp GF)
     (RbU : GMap GoString backend.BktData → GoString → IProp GF := fun _ _ => iprop(True))
     {BL : Loc → backend.RView → IProp GF} :
@@ -2148,7 +2148,7 @@ theorem batchTxSpecG_unlend {bt : GoInterfaceOk} {View : Qp → Bucket → IProp
 theorem isBatchTxG_unlend {bt : GoInterfaceOk} {View : Qp → Bucket → IProp GF} {RT WT : IProp GF}
     {PutOk : Bucket → Puts → GoString → GoString → Prop} {Del : GoString → IProp GF}
     {W Wi Dep : IProp GF} {Cmp : Prop} {P : IProp GF} {HF : val → IProp GF}
-    {Rb : GMap GoString backend.BktData → IProp GF} {Bt : GoInterfaceOk → IProp GF}
+    {Rb : GMap GoString backend.BktData → IProp GF} {Bt : GoInterfaceOk → (mvcc.Puts → IProp GF) → IProp GF}
     {MW : backend.FkVals → backend.VData → IProp GF} {HN : DFrac → IProp GF}
     {RbU : GMap GoString backend.BktData → GoString → IProp GF} {BL : Loc → backend.RView → IProp GF} :
     isBatchTxG (GF := GF) bt View RT WT PutOk Del W Wi Dep Cmp P HF Rb Bt MW HN RbU BL ⊢
@@ -2167,7 +2167,7 @@ theorem isKeyBackendG_unlend {RO : IProp GF} {b : GoInterface} {View : Qp → Bu
     {Del : GoString → IProp GF} {W Wi Dep : IProp GF} {Cmp : Prop} {P : IProp GF}
     {HF : val → IProp GF} {Req : IProp GF → (backend.Data → IProp GF) → IProp GF}
     {Syn : backend.Data → IProp GF}
-    {Rb : GMap GoString backend.BktData → IProp GF} {Bt : GoInterfaceOk → IProp GF}
+    {Rb : GMap GoString backend.BktData → IProp GF} {Bt : GoInterfaceOk → (mvcc.Puts → IProp GF) → IProp GF}
     {SR SRh : IProp GF} {MW : backend.FkVals → backend.VData → IProp GF} {HN : DFrac → IProp GF}
     {RbU : GMap GoString backend.BktData → GoString → IProp GF} {BL : Loc → backend.RView → IProp GF} :
     isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF Req Syn Rb Bt SR SRh MW HN RO RbU BL ⊢
@@ -2645,7 +2645,7 @@ callers that ask nothing of a commit take. -/
 theorem isKeyBackendG_wand {RO : IProp GF} {b : GoInterface} {View : Qp → Bucket → IProp GF} {RT WT NC : IProp GF}
     {PutOk : Bucket → Puts → GoString → GoString → Prop} {Del : GoString → IProp GF}
     {W Wi Dep : IProp GF} {Cmp : Prop} {P : IProp GF} {HF : val → IProp GF} {γ : StoreNames}
-    {Rb : GMap GoString backend.BktData → IProp GF} {Bt : GoInterfaceOk → IProp GF}
+    {Rb : GMap GoString backend.BktData → IProp GF} {Bt : GoInterfaceOk → (mvcc.Puts → IProp GF) → IProp GF}
     {SR SRh : IProp GF} {MW : backend.FkVals → backend.VData → IProp GF} {HN : DFrac → IProp GF}
     {BL : Loc → backend.RView → IProp GF} :
     isKeyBackendG (GF := GF) b View RT WT NC PutOk Del W Wi Dep Cmp P HF (storeReq γ) (storeSyn γ) Rb Bt
@@ -2740,6 +2740,106 @@ instance kbBt_persistent (kb : Option KBReal) (bt : GoInterfaceOk) :
 
 /-- The store's batch transaction is its backend's (`kbBt`). -/
 abbrev storeBt (γ : StoreNames) : GoInterfaceOk → IProp GF := kbBt γ.kb
+
+section batch
+open backend
+
+/-- A session holding the puts `l` in the `Key` bucket: no delete pending, the write buffer's
+`Key` bucket the puts, one more pending operation a put at most (from the free lock's), at most
+`2^56` puts, out of the hook's window. -/
+def sessPuts (P : BParams) (st : BSess) (l : Puts) : Prop :=
+  st.ndel = W64 0 ∧ sint.Z st.pend < sint.Z P.limit + l.length ∧
+    (bkOf st.W.bks (W64 1) = l ∧ l.length ≤ 2 ^ 56 ∧ st.cnt.hw = false)
+
+/-- The batch lock held in a session holding the puts `l`, with a write-back's budget. (D11 (b) step (ii),
+ledger R-bk 52690ef39e) With the client's view-indexed `Pr` at the session's start: the puts are to `Key`, an
+untracked bucket, so the tracked view `rbData P st.S` is the start's (`rbData_put_other`): the written set,
+derived from the puts and the deletes, has no tracked bucket. -/
+def bkLockedAt (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (l : Puts)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(batchLocked γ P b st ∗ wbTok γ ∗ ⌜sessPuts P st l⌝ ∗ Pr (rbData P st.S))
+
+/-- The batch lock held with the puts `l`. -/
+def bkLocked (γ : BNames) (P : BParams) (b : Loc) (l : Puts)
+    (Pr : GMap GoString BktData → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(∃ st : BSess, bkLockedAt γ P b st l Pr)
+
+end batch
+
+/-- Registration names encode a second, fresh name, for the batch predicate.
+This keeps the store registration usable while the predicate is fixed. -/
+def prSlotCode (g k : GName) := (Pos.Countable.encode (g, k)).toNat
+
+open Classical in
+def prSlot (gx : GName) : GName :=
+  if h : ∃ g k, gx = prSlotCode g k then Classical.choose h else 0
+
+theorem prSlot_code (g k : GName) : prSlot (prSlotCode g k) = g := by
+  have he : ∃ g' k', prSlotCode g k = prSlotCode g' k' := ⟨g, k, rfl⟩
+  unfold prSlot
+  rw [dite_eq_left_of_eq_true (eq_true he)]
+  obtain ⟨l, hl⟩ := Classical.choose_spec he
+  have h : (g, k) = (Classical.choose he, l) := Pos.encode_inj (Pos.Pos_toNat_inj hl)
+  exact (congrArg Prod.fst h).symm
+
+theorem prSlot_infinite (g : GName) : PredInfinite (fun gx => prSlot gx = g) := by
+  intro xs
+  refine Classical.byContradiction fun hne => ?_
+  have hsub : ((List.range (xs.length + 1)).map (prSlotCode g)) ⊆ xs := by
+    intro y hy
+    obtain ⟨k, -, rfl⟩ := List.mem_map.1 hy
+    exact Classical.byContradiction fun hn => hne ⟨_, prSlot_code g k, hn⟩
+  have hnd : ((List.range (xs.length + 1)).map (prSlotCode g)).Nodup := by
+    unfold List.Nodup
+    rw [List.pairwise_map]
+    apply List.nodup_range.imp
+    intro a b hab e
+    have h : (g, a) = (g, b) := Pos.encode_inj (Pos.Pos_toNat_inj e)
+    exact hab (congrArg Prod.snd h)
+  have := List.Nodup.length_le_of_subset hnd hsub
+  simp at this
+  omega
+
+/-- The batch predicate of a compacting backend, fixed when storage opens. -/
+def prStamp (gx : GName) (Pr : backend.Data → IProp GF) : IProp GF :=
+  iprop(∃ P : backend.Data → IProp GF, savedPredOwn (prSlot gx) DFrac.discard P ∗
+    (□ ∀ v : backend.Data, P v -∗ Pr v) ∗ (□ ∀ v : backend.Data, Pr v -∗ P v))
+
+instance prStamp_persistent (gx : GName) (Pr : backend.Data → IProp GF) :
+    Persistent (prStamp gx Pr) := by unfold prStamp; infer_instance
+
+/-- A compacting store may return the actual held batch to its client.
+The registration authenticates the predicate existentially hidden in the
+contract. The caller still needs the linear transaction and the cell. -/
+def lockAt (d : KBReal) : (Puts → IProp GF) → IProp GF :=
+  if d.cm then fun Locked => iprop(∃ Pr : backend.Data → IProp GF,
+    prStamp d.gx Pr ∗ ⌜Locked = fun l => bkLocked d.γB d.P d.be l Pr⌝)
+  else fun _ => iprop(True)
+
+def bkBtWith (b : Loc) (Op : (Puts → IProp GF) → IProp GF := fun _ => iprop(True))
+    (bt : GoInterfaceOk) (Locked : Puts → IProp GF) : IProp GF :=
+  iprop(bkBt b bt ∗ Op Locked)
+
+def storeBtWith (γ : StoreNames) (bt : GoInterfaceOk) (Locked : Puts → IProp GF) : IProp GF :=
+  iprop(storeBt γ bt ∗ (match γ.kb with
+    | some d => lockAt d Locked
+    | none => iprop(True)))
+
+instance lockAt_persistent (d : KBReal) (Locked : Puts → IProp GF) :
+    Persistent (lockAt d Locked) := by
+  unfold lockAt; split <;> infer_instance
+
+instance storeBtWith_persistent (γ : StoreNames) (bt : GoInterfaceOk) (Locked : Puts → IProp GF) :
+    Persistent (storeBtWith γ bt Locked) := by
+  unfold storeBtWith; cases γ.kb <;> simp only <;> infer_instance
+
+omit package_sem in
+theorem storeBtWith_some {γ : StoreNames} {d : KBReal} (h : γ.kb = some d) :
+    storeBtWith (GF := GF) γ = bkBtWith d.be (lockAt d) := by
+  funext bt Locked
+  unfold storeBtWith storeBt kbBt
+  rw [h]
+  rfl
 
 /-- The pending puts are at most the pending changes. -/
 theorem pendPuts_length_le (ilog : Log) (pend : List Change) :
@@ -4223,11 +4323,11 @@ theorem isKeyBackendG_cmpOn (b : GoInterface) (s : Loc) (γ : StoreNames) (Dep P
     (HF : val → IProp GF) (h : storeCmp γ) :
     isKeyBackendG (GF := GF) b (bucketView γ) (storeRT γ) (storeWT γ) iprop(False)
       (storePutOk γ) (delKey γ)
-      (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) P HF (storeReq γ) (storeSyn γ) (storeRb γ) (storeBt γ)
+      (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) P HF (storeReq γ) (storeSyn γ) (storeRb γ) (storeBtWith γ)
       (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ) (BL := kbBL γ.kb) ⊢
     isKeyBackendG b (bucketView γ) (storeRT γ) (storeWT γ) iprop(False)
       (storePutOk γ) (delKey γ)
-      (storeW s γ) (kbWi γ.kb) Dep True P HF (storeReq γ) (storeSyn γ) (storeRb γ) (storeBt γ)
+      (storeW s γ) (kbWi γ.kb) Dep True P HF (storeReq γ) (storeSyn γ) (storeRb γ) (storeBtWith γ)
       (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ) (BL := kbBL γ.kb) := by
   rw [eq_true h]
 
@@ -5022,7 +5122,7 @@ def physOk (s : Loc) (γ : StoreNames) (o : StoreObjs) : IProp GF :=
     "#Hhook" ∷ hookP γ Ph ∗
     "#Hbk" ∷ isKeyBackendG o.b (bucketView γ) (storeRT γ) (storeWT γ) iprop(False)
       (storePutOk γ) (delKey γ)
-      (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) Ph (hookFn γ) (storeReq γ) (storeSyn γ) (storeRb γ) (storeBt γ)
+      (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) Ph (hookFn γ) (storeReq γ) (storeSyn γ) (storeRb γ) (storeBtWith γ)
       (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ) (BL := kbBL γ.kb) ∗
     "#Hdep" ∷ □ Dep ∗
     "#Hti" ∷ isTreeIndex o.ti γ.idx ∗
@@ -5715,7 +5815,7 @@ with some deposit witness. -/
 def storeBackend (b : GoInterface) (s : Loc) (γ : StoreNames) (P : IProp GF) : IProp GF :=
   iprop(∃ Dep : IProp GF, isKeyBackendG b (bucketView γ) (storeRT γ) (storeWT γ)
     (kbNoCmpF γ.kb γ.bucket) (storePutOk γ)
-    (delKey γ) (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) P (hookFn γ) (storeReq γ) (storeSyn γ) (storeRb γ) (storeBt γ)
+    (delKey γ) (storeW s γ) (kbWi γ.kb) Dep (storeCmp γ) P (hookFn γ) (storeReq γ) (storeSyn γ) (storeRb γ) (storeBtWith γ)
     (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ) (BL := kbBL γ.kb))
 
 instance storeBackend_persistent (b : GoInterface) (s : Loc) (γ : StoreNames) (P : IProp GF) :
@@ -5730,7 +5830,7 @@ backend's batch transaction, so it has no witness of its own. -/
 def storeBackendT (b : GoInterface) (s : Loc) (γ : StoreNames) (P : IProp GF) : IProp GF :=
   isKeyBackendG b (bucketView γ) (storeRT γ) (storeWT γ) (kbNoCmpF γ.kb γ.bucket) (storePutOk γ)
     (delKey γ) (storeW s γ)
-    (kbWi γ.kb) iprop(True) (storeCmp γ) P (hookFn γ) (storeReq γ) (storeSyn γ) (storeRb γ) (storeBt γ)
+    (kbWi γ.kb) iprop(True) (storeCmp γ) P (hookFn γ) (storeReq γ) (storeSyn γ) (storeRb γ) (storeBtWith γ)
     (kbSR γ.kb) (kbSRh γ.kb) (kbMWv γ.kb γ.bucket) (kbHookNilAt γ.kb) (storeOpen γ) (BL := kbBL γ.kb)
 
 instance storeBackendT_persistent (b : GoInterface) (s : Loc) (γ : StoreNames) (P : IProp GF) :
@@ -6405,7 +6505,7 @@ abbrev storeTxnWriteIsDue (D : Option (IProp GF)) (tw s : Loc) (γ : StoreNames)
     "#Hhook" ∷ hookP γ Pw ∗
     "#Hbt" ∷ batchTxSpecG bt (bucketView γ) (storeRT γ) (storeWT γ) (storePutOk γ) (delKey γ)
       (storeW s γ) Dep (storeCmp γ) Locked Pw (hookFn γ) (storeRb γ) (kbMWv γ.kb γ.bucket) (BL := kbBL γ.kb) ∗
-    "#HbtB" ∷ storeBt γ bt ∗
+    "#HbtB" ∷ storeBtWith γ bt Locked ∗
     "#Hreg" ∷ storeRegd s γ ∗
     "Hrt" ∷ storeRT γ ∗
     "Hlocked" ∷ lockDue D (lockedIs ld bt (bucketView γ) (storeW s γ) Pw Locked (pendPuts ilog pend)) ∗
@@ -6458,7 +6558,7 @@ abbrev storeTxnWriteCoreDue (D : Option (IProp GF)) (tw s : Loc) (γ : StoreName
     "#Hhook" ∷ hookP γ Pw ∗
     "#Hbt" ∷ batchTxSpecG bt (bucketView γ) (storeRT γ) (storeWT γ) (storePutOk γ) (delKey γ)
       (storeW s γ) Dep (storeCmp γ) Locked Pw (hookFn γ) (storeRb γ) (kbMWv γ.kb γ.bucket) (BL := kbBL γ.kb) ∗
-    "#HbtB" ∷ storeBt γ bt ∗
+    "#HbtB" ∷ storeBtWith γ bt Locked ∗
     "#Hreg" ∷ storeRegd s γ ∗
     "Hrt" ∷ storeRT γ ∗
     "Hlocked" ∷ lockDue D (lockedIs ld bt (bucketView γ) (storeW s γ) Pw Locked (pendPuts ilog pend)) ∗
@@ -6583,7 +6683,9 @@ theorem storeTxnWriteIs_leaseDel (tw s : Loc) (γ : StoreNames) (ilog : Log) (pe
   iNamed Htw
   iexists bt
   isplitr
-  · iexact HbtB
+  · iunfold storeBtWith at HbtB
+    icases HbtB with ⟨#Hptr, -⟩
+    iexact Hptr
   iintro %b %key %k %dq %r %Φ #HL Hkey Hrb HΦ
   ihave #Hbt0 : batchTxSpecG bt (bucketView γ) (storeRT γ) (storeWT γ) (storePutOk γ) (delKey γ)
       (storeW s γ) Dep (storeCmp γ) Locked Pw (hookFn γ) (storeRb γ) (kbMWv γ.kb γ.bucket) (BL := kbBL γ.kb) $$ []

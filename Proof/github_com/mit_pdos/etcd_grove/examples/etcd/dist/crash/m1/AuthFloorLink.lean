@@ -26,15 +26,17 @@ theorem floorIdx_eq (k : KVNames) (L M : List EntryModel) (i : Nat)
 variable [sem : go.Semantics] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [go_etcd_io.raft.v3.Assumptions]
 
-theorem memberLocal_lookup (k : KVNames) (E : apply.AEnv GF) (r : ReadNames) (γa : auth.AuthNames)
+theorem memberLocal_lookup_mask (k : KVNames) (E : apply.AEnv GF) (r : ReadNames) (γa : auth.AuthNames)
     (hM : E.authMode = .on γa) (hc : uint.Z r.kv.c0 ≤ uint.Z r.raft.ai0)
-    (hk : kvCongr r.kv k) (hr : r.raft.raft.log = k.rlog) (i : Nat) (st : auth.AuthState) :
+    (hk : kvCongr r.kv k) (hr : r.raft.raft.log = k.rlog) (i : Nat) (st : auth.AuthState)
+    (E' : CoPset) (hE : authTieReadMask ⊆ E') :
     srvRaftLogInv r.raft ∗ authHistTie E r ∗ auth.authStateAt γa i st ⊢
-      |={⊤}=> ∃ L, monoListLbOwn k.rlog L ∗ ⌜(srvHist k L)[i]? = some st⌝ := by
+      |={E'}=> ∃ L, monoListLbOwn k.rlog L ∗ ⌜(srvHist k L)[i]? = some st⌝ := by
+  obtain ⟨hE0, -, -, hE3, hE4⟩ := authTieReadMask_sub E' hE
   unfold authHistTie
   rw [hM]
   iintro ⟨#Hrl, ⟨⟨%stl, %R, #Hinv⟩, #Htinv⟩, #Hi⟩
-  imod auth.authStateAt_capped stl R γa i st ⊤ (fun _ _ => CoPset.mem_full) $$ [Hinv Hi]
+  imod auth.authStateAt_capped stl R γa i st E' hE4 $$ [Hinv Hi]
     with ⟨%C, #HC, %hC⟩
   · iframe Hinv Hi
   iinv Htinv with Hti Hclose
@@ -42,7 +44,7 @@ theorem memberLocal_lookup (k : KVNames) (E : apply.AEnv GF) (r : ReadNames) (γ
   ihave %hp := capAuth_lb_prefixW γa _ C $$ Hcap HC
   imod Hclose $$ [Hcap] with -
   · inext; iexists A; iframe HA; iexact Hcap
-  imod srvReqLogLb_of_rlogLb r.raft ⊤ (fun _ _ => CoPset.mem_full) A $$ Hrl HA
+  imod srvReqLogLb_of_rlogLb r.raft E' hE0 A $$ Hrl HA
     with ⟨%L, #HL, %heq⟩
   imodintro; iexists L
   isplitr
@@ -52,18 +54,27 @@ theorem memberLocal_lookup (k : KVNames) (E : apply.AEnv GF) (r : ReadNames) (γ
   rw [← admStates_kvCongr hk L, ← admStates_eqv r.raft r.kv A L heq hc]
   exact prefix_getElem?_some hp hC
 
+theorem memberLocal_lookup (k : KVNames) (E : apply.AEnv GF) (r : ReadNames) (γa : auth.AuthNames)
+    (hM : E.authMode = .on γa) (hc : uint.Z r.kv.c0 ≤ uint.Z r.raft.ai0)
+    (hk : kvCongr r.kv k) (hr : r.raft.raft.log = k.rlog) (i : Nat) (st : auth.AuthState) :
+    srvRaftLogInv r.raft ∗ authHistTie E r ∗ auth.authStateAt γa i st ⊢
+      |={⊤}=> ∃ L, monoListLbOwn k.rlog L ∗ ⌜(srvHist k L)[i]? = some st⌝ :=
+  memberLocal_lookup_mask k E r γa hM hc hk hr i st ⊤ (fun _ _ => CoPset.mem_full)
+
 /-- A verdict in this store gives a verdict at the same history position for
 the client, including when the store has since been replaced. -/
-theorem stableHist_transfer (γ : auth.AuthNames) (k : KVNames) (E : apply.AEnv GF)
+theorem stableHist_transfer_mask (γ : auth.AuthNames) (k : KVNames) (E : apply.AEnv GF)
     (r : ReadNames) (γa : auth.AuthNames) (hM : E.authMode = .on γa)
     (hc : uint.Z r.kv.c0 ≤ uint.Z r.raft.ai0)
-    (hk : kvCongr r.kv k) (hr : r.raft.raft.log = k.rlog) (i : Nat) (st : auth.AuthState) :
+    (hk : kvCongr r.kv k) (hr : r.raft.raft.log = k.rlog) (i : Nat) (st : auth.AuthState)
+    (E' : CoPset) (hE : authTieReadMask ⊆ E') :
     stableHist γ k ∗ srvRaftLogInv r.raft ∗ authHistTie E r ∗ auth.authStateAt γa i st ⊢
-      |={⊤}=> auth.authStateAt γ i st := by
+      |={E'}=> auth.authStateAt γ i st := by
+  have hE3 := (authTieReadMask_sub E' hE).2.2.2.1
   iintro ⟨#Hs, #Hrl, #Htie, #Hi⟩
-  imod memberLocal_lookup k E r γa hM hc hk hr i st $$ [Hrl Htie Hi] with ⟨%L, #HL, %hL⟩
+  imod memberLocal_lookup_mask k E r γa hM hc hk hr i st E' hE $$ [Hrl Htie Hi] with ⟨%L, #HL, %hL⟩
   · iframe Hrl Htie Hi
-  imod stableHist_extend γ k L ⊤ (fun _ _ => CoPset.mem_full) $$ [Hs HL] with #Hh
+  imod stableHist_extend γ k L E' hE3 $$ [Hs HL] with #Hh
   · iframe Hs HL
   ihave %hp := auth.authStateAt_permKeysOk γa i st $$ Hi
   imodintro
@@ -71,6 +82,14 @@ theorem stableHist_transfer (γ : auth.AuthNames) (k : KVNames) (E : apply.AEnv 
   isplitr
   · iapply monoListIdxOwn_get i st hL $$ Hh
   ipureintro; exact hp
+
+theorem stableHist_transfer (γ : auth.AuthNames) (k : KVNames) (E : apply.AEnv GF)
+    (r : ReadNames) (γa : auth.AuthNames) (hM : E.authMode = .on γa)
+    (hc : uint.Z r.kv.c0 ≤ uint.Z r.raft.ai0)
+    (hk : kvCongr r.kv k) (hr : r.raft.raft.log = k.rlog) (i : Nat) (st : auth.AuthState) :
+    stableHist γ k ∗ srvRaftLogInv r.raft ∗ authHistTie E r ∗ auth.authStateAt γa i st ⊢
+      |={⊤}=> auth.authStateAt γ i st :=
+  stableHist_transfer_mask γ k E r γa hM hc hk hr i st ⊤ (fun _ _ => CoPset.mem_full)
 
 /-- Activate the generation using the result of its actual ReadyNotify. -/
 theorem memberFloor_ready (γ : auth.AuthNames) (k : KVNames) (E : apply.AEnv GF)
@@ -96,10 +115,12 @@ theorem memberFloor_ready (γ : auth.AuthNames) (k : KVNames) (E : apply.AEnv GF
   iapply memberFloor_start γ k H L γa hHL
   iframe Hs Hnc Hlb
 
-theorem memberLocal_published (E : apply.AEnv GF) (r : ReadNames) (γa : auth.AuthNames)
-    (hM : E.authMode = .on γa) (i : Nat) :
+theorem memberLocal_published_mask (E : apply.AEnv GF) (r : ReadNames) (γa : auth.AuthNames)
+    (hM : E.authMode = .on γa) (i : Nat)
+    (E' : CoPset) (hE : authTieReadMask ⊆ E') :
     authHistTie E r ∗ auth.authPubLb γa i ⊢
-      |={⊤}=> ∃ (p : Nat) (st : auth.AuthState), ⌜i ≤ p⌝ ∗ auth.authPubLb γa p ∗ auth.authStateAt γa p st := by
+      |={E'}=> ∃ (p : Nat) (st : auth.AuthState), ⌜i ≤ p⌝ ∗ auth.authPubLb γa p ∗ auth.authStateAt γa p st := by
+  have hE4 := (authTieReadMask_sub E' hE).2.2.2.2
   unfold authHistTie
   rw [hM]
   iintro ⟨⟨⟨%stl, %R, #Hinv⟩, -⟩, #Hi⟩
@@ -119,29 +140,37 @@ theorem memberLocal_published (E : apply.AEnv GF) (r : ReadNames) (γa : auth.Au
     iexists st; iexact Hst
   imodintro; iexists p, st; iframe Hlb Hst; ipureintro; exact hle
 
+theorem memberLocal_published (E : apply.AEnv GF) (r : ReadNames) (γa : auth.AuthNames)
+    (hM : E.authMode = .on γa) (i : Nat) :
+    authHistTie E r ∗ auth.authPubLb γa i ⊢
+      |={⊤}=> ∃ (p : Nat) (st : auth.AuthState), ⌜i ≤ p⌝ ∗ auth.authPubLb γa p ∗ auth.authStateAt γa p st :=
+  memberLocal_published_mask E r γa hM i ⊤ (fun _ _ => CoPset.mem_full)
+
 
 /-- Transfer a read's bound to the stable counter. The store's revision
 invariant supplies a published state at least as recent as the read.
 Its position identifies the log prefix to retain for the next restart. -/
-theorem memberFloor_publish (γ : auth.AuthNames) (k : KVNames) (E : apply.AEnv GF)
+theorem memberFloor_publish_mask (γ : auth.AuthNames) (k : KVNames) (E : apply.AEnv GF)
     (r : ReadNames) (γa : auth.AuthNames) (hM : E.authMode = .on γa)
     (hc : uint.Z r.kv.c0 ≤ uint.Z r.raft.ai0)
-    (hk : kvCongr r.kv k) (hr : r.raft.raft.log = k.rlog) (i : Nat) :
+    (hk : kvCongr r.kv k) (hr : r.raft.raft.log = k.rlog) (i : Nat)
+    (E' : CoPset) (hE : authTieReadMask ⊆ E') :
     floorLive γ k γa ∗ notCrashed ∗ srvRaftLogInv r.raft ∗ authHistTie E r ∗ auth.authPubLb γa i ⊢
-      |={⊤}=> notCrashed ∗ auth.authPubLb γ i := by
+      |={E'}=> notCrashed ∗ auth.authPubLb γ i := by
+  have hE3 := (authTieReadMask_sub E' hE).2.2.2.1
   iintro ⟨#Hlive, Hnc, #Hrl, #Htie, #Hlb⟩
   by_cases hi : i = 0
   · subst i
     imod monoNatLbOwn_0 (GF := GF) γ.pub with #Hlb'
     imodintro; iframe Hnc; iunfold auth.authPubLb; iexact Hlb'
-  imod memberLocal_published E r γa hM i $$ [Htie Hlb] with ⟨%p, %st, %hle, #Hp, #Hst⟩
+  imod memberLocal_published_mask E r γa hM i E' hE $$ [Htie Hlb] with ⟨%p, %st, %hle, #Hp, #Hst⟩
   · iframe Htie Hlb
-  imod memberLocal_lookup k E r γa hM hc hk hr p st $$ [Hrl Htie Hst] with ⟨%M, #HM, %hidx⟩
+  imod memberLocal_lookup_mask k E r γa hM hc hk hr p st E' hE $$ [Hrl Htie Hst] with ⟨%M, #HM, %hidx⟩
   · iframe Hrl Htie Hst
   obtain ⟨L, hLM, hL⟩ := srvHist_idx_prefix k M p st hidx (by omega)
   have hlen := (List.getElem?_eq_some_iff.mp hidx).1
   have h : floorIdx k L = p := by unfold floorIdx; rw [hL, List.length_take]; omega
-  imod memberFloor_read γ k γa L $$ [Hnc] with ⟨Hnc, #Hbound⟩
+  imod memberFloor_read_mask γ k γa L E' hE3 $$ [Hnc] with ⟨Hnc, #Hbound⟩
   · iframe Hlive Hnc
     isplitr
     · iapply monoListLbOwn_le _ hLM $$ HM
@@ -149,5 +178,13 @@ theorem memberFloor_publish (γ : auth.AuthNames) (k : KVNames) (E : apply.AEnv 
   rw [h]
   imodintro; iframe Hnc
   iapply auth.authPubLb_le γ i hle $$ Hbound
+
+theorem memberFloor_publish (γ : auth.AuthNames) (k : KVNames) (E : apply.AEnv GF)
+    (r : ReadNames) (γa : auth.AuthNames) (hM : E.authMode = .on γa)
+    (hc : uint.Z r.kv.c0 ≤ uint.Z r.raft.ai0)
+    (hk : kvCongr r.kv k) (hr : r.raft.raft.log = k.rlog) (i : Nat) :
+    floorLive γ k γa ∗ notCrashed ∗ srvRaftLogInv r.raft ∗ authHistTie E r ∗ auth.authPubLb γa i ⊢
+      |={⊤}=> notCrashed ∗ auth.authPubLb γ i :=
+  memberFloor_publish_mask γ k E r γa hM hc hk hr i ⊤ (fun _ _ => CoPset.mem_full)
 
 end Perennial.EtcdGrove.etcd_dist.authon

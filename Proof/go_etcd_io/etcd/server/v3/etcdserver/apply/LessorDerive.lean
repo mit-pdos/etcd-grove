@@ -20,7 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.LessorContract
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Grant
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Checkpoint
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__TTL
-public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Revoke
+public import Proof.go_etcd_io.etcd.server.v3.lease.RevokeAt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeModel
 
 @[expose] public section
@@ -161,17 +161,19 @@ merge, 2026-11-06: over mvcc's API, at the backend `B` the tie `BT` names, in pl
 parameters' `leaseParams`) and the lessor's half of `le.b` on `B`, given back at any buckets agreeing
 with the model's off `lease` (and keeping `lease` present). The server's is `SnapRO`'s
 `srvRestOwnH_lens_revoke` at its tie `srvBkTie d`. -/
-def revokeLens (lp : Loc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) : IProp GF :=
+def revokeLens (lp : Loc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
+    (Own : mvcc.KBReal → backend.Data → IProp GF := fun B => backend.rbPart B.γB (· = mvcc.leaseName)) : IProp GF :=
   iprop(□ ∀ (B : mvcc.KBReal) (rs : RestM), BT B -∗ RO rs -∗
-    BT B ∗ backend.rbPart B.γB (· = mvcc.leaseName) rs.bk ∗ ⌜mvcc.leaseParams B.P⌝ ∗
+    BT B ∗ Own B rs.bk ∗ ⌜mvcc.leaseParams B.P⌝ ∗
       lease.lessorBeOn lp B.be ∗
       (∀ bk, ⌜∀ n, n ≠ mvcc.leaseName → bk.lookup n = rs.bk.lookup n⌝ -∗
         ⌜(rs.bk.lookup mvcc.leaseName).isSome → (bk.lookup mvcc.leaseName).isSome⌝ -∗
-        backend.rbPart B.γB (· = mvcc.leaseName) bk ∗ lease.lessorBeOn lp B.be -∗
+        Own B bk ∗ lease.lessorBeOn lp B.be -∗
         RO { rs with bk := bk }))
 
-instance revokeLens_persistent (lp : Loc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) :
-    Persistent (revokeLens lp BT RO) := by
+instance revokeLens_persistent (lp : Loc) (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF)
+    (Own : mvcc.KBReal → backend.Data → IProp GF) :
+    Persistent (revokeLens lp BT RO Own) := by
   unfold revokeLens; infer_instance
 
 /-- **The Revoke clause of the real lessor** (the lease-revoke plan's D3; the mvcc merge,
@@ -179,14 +181,17 @@ instance revokeLens_persistent (lp : Loc) (BT : mvcc.KBReal → IProp GF) (RO : 
 mvccDeleter` in place of `lean`'s `lease.rdAt`, the store's name `γ` in place of its location and
 internal names): the lessor `lp` (its invariant at the store's lessor names `mvccLeases γ`) and the
 rest resource's lens (`revokeLens`). The state's size premise is the clause's own (passed on). -/
-theorem revokeClause_of_lessorInv (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+theorem revokeClause_of_lessorInvAt
+    (Own : mvcc.KBReal → mvcc.KBReal → IProp GF → backend.Data → IProp GF)
+    (Close : mvcc.KBReal → GoString → IProp GF → IProp GF → IProp GF)
+    (hRv : ∀ d, lease.lessor.Revoke.specAt (Own d) (Close d))
     (lp : Loc) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      lease.lessorInv lp (mvccLeases γ) ∗ revokeLens lp BT RO ⊢
+      lease.lessorInv lp (mvccLeases γ) ∗ revokeLens lp BT RO (fun B => Own B B (Pk B)) ⊢
       revokeClause ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty, #lp⟩ γ Pk f BT
-        RO := by
+        RO Close := by
   iintro ⟨#Hpkg, #Hmpkg, #Hinv, #Hlens⟩
   iunfold revokeClause
   iintro !> %id %σ₀ %L %rs %q %B %Pre %Q %Y %w %Φ !>
@@ -194,7 +199,7 @@ theorem revokeClause_of_lessorInv (hRv : lease.lessor.Revoke.spec (GF := GF) (hG
   iunfold revokeLens at Hlens
   icases Hlens $$ %B %rs HBT HRO with ⟨HBT, Hrb, %hlp, Hbe, Hcl⟩
   -- ((R-a), 2026-12-08) the clause is the lessor spec's (S) shape: passed through
-  iapply (hRv lp γ id rd q B (Pk B) f σ₀ L rs.bk Pre Q Y w) $$
+  iapply (hRv B lp γ id rd q B (Pk B) f σ₀ L rs.bk Pre Q Y w) $$
     [Hmr Hro Hbk HPre Htr Hau Hown Hrvk Hrb Hbe]
   · iframe Hmr Hro Hbk HPre Htr Hau Hown Hrvk Hrb Hbe Hpkg Hmpkg Hinv Hrev Hdel Hhook
     ipureintro; exact ⟨Hpure, hlp, Hwd⟩
@@ -240,6 +245,18 @@ theorem revokeClause_of_lessorInv (hRv : lease.lessor.Revoke.spec (GF := GF) (hG
     iapply Hcl $$ %(mvcc.rbDel rs.bk mvcc.leaseName (u64Le id).reverse)
       %(fun n hn => by unfold mvcc.rbDel; rw [GMap.lookup_insert_ne _ _ (Ne.symm hn)])
       %(fun _ => by simp [mvcc.rbDel]) [$Hrb $Hbe]
+
+theorem revokeClause_of_lessorInv (hRv : lease.lessor.Revoke.spec (GF := GF) (hG := hG))
+    (lp : Loc) (γ : MvccName) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
+    (BT : mvcc.KBReal → IProp GF) (RO : RestM → IProp GF) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+      lease.lessorInv lp (mvccLeases γ) ∗ revokeLens lp BT RO ⊢
+      revokeClause ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.lease.lessor.ty, #lp⟩ γ Pk f BT
+        RO :=
+  revokeClause_of_lessorInvAt
+    (fun _ B _ => backend.rbPart B.γB (· = mvcc.leaseName))
+    (fun _ _ P Y => iprop(|={⊤}=> P ∗ Y)) (fun _ => hRv) lp γ Pk f BT RO
 
 /-- **The apply package's lessor contract, of the real lessor** at `lp` (the mvcc merge,
 2026-11-06: over mvcc's API, at the store's name `γ`, the batch lock `Pk B` of the backend `B` the

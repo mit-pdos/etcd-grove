@@ -470,7 +470,7 @@ compaction mode, `keySized`), and the payment rights. -/
     -- (I-B; D67 lead 14, G1) at the batch lock's installed `Pr`, whatever it is
     -- (I-B, I-L; D67 lead 15, G1) at the batch lock's installed `Pr`, with raw deletes preserving it or the lease part protected
     □ (∃ Pr : GMap GoString backend.BktData → IProp GF,
-      backend.isBackend bk.γB bk.P (lateW bk.gx) Pk bk.be Pr ∗ rbUpdAllFor bk.γB Pr) ∗
+      backend.isBackend bk.γB bk.P (lateW bk.gx) Pk bk.be Pr ∗ rbUpdAllFor bk.γB Pr ∗ prStamp bk.gx Pr) ∗
     □ backend.rdPool bk.γB bk.P bk.be ∗
     □ (∀ γ b', keySized γ bk.P b') ∗
     backend.bViewC bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗

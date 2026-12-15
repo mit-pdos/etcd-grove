@@ -592,7 +592,7 @@ theorem bornRest_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
     · iintro !> %k Hl; iapply HrmF $$ %f %d %(fun D0 hD0 => by rw [hdb] at hD0; cases hD0; exact hf.1) %k Hl
     by_cases h2 : ∀ j ∈ A2, j ≤ uint.nat (metaIdx D) ∨ ∃ D', d.snaps.lookup j = some D'
     · -- (I-S; WAL lead 36) the floor retired beside the data the crash keeps
-      imod floorRet_freezeNz ⊤ γf g.γrc WLb f d d pw hrc (fun j hj => .inr (.inl ⟨D, hdb, by have := hf.1; omega⟩))
+      imod floorRet_freezeNz ⊤ γf g.γrc WLb f d d pw hrc (fun j hj => .inr ⟨D, hdb, by have := hf.1; omega⟩)
           (fun j hj => ⟨.inr (.inr hj), fun _ => .inr hj⟩) $$ [Ha Hrow] with #HFR
       · iframe Ha Hrow Hpw Hnz
       imod restDBwP_crash Q L L' V' c img eqD hn (bornWin v n) noWin (v ≠ none ∧ n = 0)
@@ -978,7 +978,7 @@ theorem bornRun_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
   -- images held, a dropped one at most `Dl`'s index (at most `D'`'s)
   have hlDn : uint.nat (metaIdx Dl) ≤ uint.nat (metaIdx Dn) := hI.2.2
   imod floorRet_freezeNz ⊤ γf g.γrc WLb f d (daRest { d with snaps := snapsKeep (S Dl) d.snaps } Dl D') pw hrc
-      (fun j hj => .inr (.inl ⟨D', by simp [daRest], by omega⟩))
+      (fun j hj => .inr ⟨D', by simp [daRest], by omega⟩)
       (fun j hj => by
         by_cases hSj : S Dl j
         · have h' : (daRest { d with snaps := snapsKeep (S Dl) d.snaps } Dl D').snaps !! j ≠ none := by
@@ -1633,7 +1633,7 @@ theorem bornROpen_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
     rcases hD' with rfl | rfl <;> omega
   -- (I-S; WAL lead 36) the floor retired beside the data the crash leaves (its images kept)
   imod floorRet_freezeNz ⊤ γf g.γrc WLb f d (daRest d Dl D') pw hrc
-      (fun j hj => .inr (.inl ⟨D', hdb', by omega⟩))
+      (fun j hj => .inr ⟨D', hdb', by omega⟩)
       (fun j hj =>
         have h' : (daRest d Dl D').snaps !! j ≠ none := by simpa [daRest] using hj
         ⟨.inr (.inr h'), fun _ => .inr h'⟩) $$ [Ha Hrow] with #HFR
@@ -1918,7 +1918,7 @@ theorem bornRen_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     -- image's), the renamed index at most the image's (`MOk`'s received-image bound), the other images held
     have hjDf : j ≤ uint.nat (metaIdx Df) := hM.2.1 j (dataOf Df) (by simp [hsj])
     imod floorRet_freezeNz ⊤ γf g.γrc WLb f d (daRestRen d j Df) pw hrc
-        (fun j' hj' => .inr (.inl ⟨Df, rfl, by have := hfl.2; omega⟩))
+        (fun j' hj' => .inr ⟨Df, rfl, by have := hfl.2; omega⟩)
         (fun j' hj' => by
           by_cases hjj : j = j'
           · subst hjj
@@ -1962,7 +1962,7 @@ theorem bornRen_crashN (Q : OsState → OsState → Prop) (L L' : GooseLocalGS G
     subst k' Ds i0 Dn r'
     -- (I-S; WAL lead 36) the floor retired beside the data without the rename (its backend and images kept)
     imod floorRet_freezeNz ⊤ γf g.γrc WLb f d { d with ren := none } pw hrc
-        (fun j' hj' => .inr (.inl ⟨_, hdb, by have := hfl.2; omega⟩))
+        (fun j' hj' => .inr ⟨_, hdb, by have := hfl.2; omega⟩)
         (fun j' hj' => ⟨.inr (.inr hj'), fun _ => .inr hj'⟩) $$ [Ha Hrow] with #HFR
     · iframe Ha Hrow Hpw Hnz
     imodintro
@@ -2785,7 +2785,7 @@ theorem dataStoreB_crashCoreN (Q : OsState → OsState → Prop) (L L' : GooseLo
         -- `pw`, the non-return witness at `True`
         icases Hsy with (%hsy | #Hn')
         · imod floorRet_freezeAt ⊤ γf g.γrc W f d d' pw (gnAtB_rcAtF hgn)
-              (fun j hj => .inr (.inl ⟨D, hdb, by omega⟩)) (fun _ => hpw hsy)
+              (fun j hj => .inr ⟨D, hdb, by omega⟩) (fun _ => hpw hsy)
               (fun j hj => ⟨(hsD j hj).elim (fun h => .inr (.inl ⟨D, hdb, h⟩)) (fun h => .inr (.inr h)),
                 fun hn => absurd (hpw hsy) hn⟩)
             $$ [Ha Hrow] with #HFR
@@ -2801,7 +2801,7 @@ theorem dataStoreB_crashCoreN (Q : OsState → OsState → Prop) (L L' : GooseLo
             iexact Hwl
           ileft; iexact HFR
         · imod floorRet_freezeAtT ⊤ γf g.γrc W f d d' (gnAtB_rcAtF hgn)
-              (fun j hj => .inr (.inl ⟨D, hdb, by omega⟩))
+              (fun j hj => .inr ⟨D, hdb, by omega⟩)
               (fun j hj => by
                 rcases hsD j hj with h | h
                 · exact .inr (.inl ⟨D, hdb, h⟩)

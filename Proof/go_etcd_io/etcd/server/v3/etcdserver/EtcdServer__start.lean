@@ -101,11 +101,11 @@ theorem srvSnapROM_leaseSite (lent : Option (SrvLent GF)) (s ci : Loc)
   iunfold srvSnapROL at H
   icases H with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d,
     %Hp, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hlpf, -, -, -, -, -, -, -, #Hcfg, #Hmt,
-    -, -, -, -, #Hinv, -⟩
+    -, -, -, -, #Hinv, -, -, -, -, #HregNew, -⟩
   obtain ⟨htie, -, -, -, -, -, -, -, -, -, -, -, hlp, -, -, hRO, -⟩ := Hp
   iunfold srvLeaseSite
   iexists d, al, ast, lp, cl, (membership.memUrls (memBoot γr.raft.raft.boot))
-  iframe Hlpf Hcfg Hmt Hinv
+  iframe Hlpf Hcfg Hmt Hinv HregNew
   ipureintro; exact ⟨htie, hlp, hRO⟩
 
 set_option maxHeartbeats 0 in

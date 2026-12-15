@@ -67,12 +67,12 @@ theorem storeSessT_of_backendC
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend d.γB d.P (lateW d.gx) Pk d.be Pr ∗ backend.rdPool d.γB d.P d.be ∗ keySized d.γB d.P d.be ∗
-        fkV d.γB true ∗ rbUpdAllFor d.γB Pr ⊢
+        fkV d.γB true ∗ rbUpdAllFor d.γB Pr ∗ prStamp d.gx Pr ⊢
       ∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
         mvcc.storeSessT
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be) s γ Pk := by
-  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, #Hfv, #HU⟩ %s %γ %hγ
+  iintro ⟨#Hpkg, #Hsch, #Hb, #Hrp, #Hsz, #Hfv, #HU, #Hstamp⟩ %s %γ %hγ
   obtain ⟨-, hk, hi⟩ := hγ
   have hv : bucketView (GF := GF) γ = bkView d.γB := by
     funext q m; unfold bucketView kbView; rw [hk]
@@ -92,8 +92,7 @@ theorem storeSessT_of_backendC
     unfold storeSyn kbSyn; rw [hk]
   have hrb : storeRb (GF := GF) γ = fun r => iprop(rbPart d.γB (· = leaseName) r ∗ ⌜leaseParams d.P⌝) := by
     unfold storeRb kbRb; rw [hk]
-  have hbt : storeBt (GF := GF) γ = bkBt d.be := by
-    unfold storeBt kbBt; rw [hk]
+  have hbt := storeBtWith_some (GF := GF) hk
   have hsr : kbSR (GF := GF) γ.kb = srSlot d.be := by unfold kbSR; rw [hk]
   have hsrh : kbSRh (GF := GF) γ.kb = srHeld d.be := by unfold kbSRh; rw [hk]
   have hmw : kbMWv (GF := GF) γ.kb γ.bucket = bkMW d.γB := by unfold kbMWv; rw [hk]
@@ -109,9 +108,11 @@ theorem storeSessT_of_backendC
   rw [hv, hrt, hwt, hpo, hw, hhf, hrq, hsy, hrb, hbt, hsr, hsrh, hmw, hnc, hwi, hhn, hro, hbl]
   iapply isKeyBackendG_of_backendCI hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hrRLB hrRUB
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe (storeCmp γ) (fun _ => hLSR) (fun _ => hUSR)
-    (fun _ => hUP) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be (Pr := Pr)
+    (fun _ => hUP) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be (Pr := Pr) (Op := lockAt d)
     $$ [$Hpkg $Hsch $Hb $Hrp $Hsz $Hfv]
-  iapply rbUpdAllFor_open $$ HU
+  isplitr
+  · iapply rbUpdAllFor_open $$ HU
+  iapply lockAt_bkLocked $$ Hstamp
 
 end sess
 

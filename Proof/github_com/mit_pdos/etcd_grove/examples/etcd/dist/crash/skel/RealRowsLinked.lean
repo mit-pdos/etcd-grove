@@ -387,9 +387,9 @@ theorem freshCfg (Hd : d.WellFormed) (hb : receiptBound etcdDistGF ≤ etcdSteps
       (initialDirectory c d bl i a) lm L m σ hL hm hs
     simp only [ImgR.bootOnly, ImgR.ofParts, member] at hf ⊢
     iintro Hs Hf
-    imod hf $$ Hs Hf with ⟨H1, H2, ⟨-, Hw⟩, Hd, H3, H4, Hfa⟩
+    imod hf $$ Hs Hf with ⟨H1, Hn, H2, ⟨-, Hw⟩, Hd, H3, H4, Hfa⟩
     imodintro
-    iframe H1 H2 Hd H3 H4
+    iframe H1 Hn H2 Hd H3 H4
     isplitl [Hw Hfa]
     · iapply WalKeepR.walRestWM_of_unsaved _ _ _ _ WalAbs.none (fun h => h) $$ [Hw Hfa]
       isplitl [Hw]

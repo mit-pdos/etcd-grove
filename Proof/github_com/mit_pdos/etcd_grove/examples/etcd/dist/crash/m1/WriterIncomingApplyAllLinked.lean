@@ -309,7 +309,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
   icases Hro' with ⟨%cfg, %ss, %hk, %lgh, %stp, %γd, %idm, %al, %ast, %lp, %cl, %ps, %dir, %d,
     %Hp, #Hcflg, #Hcfzl, #Hcfdd, #Hcffg, #Hfg, #Hvoff, #Hcfq, #Hcfw, #Hssf, #Hssi, #Hhkf, #Hhk, #Hstp, #Hidm,
     #Hdinv, #Half, #Hauf, #Hlpf, #Hclf, #Hal, #HalOk, #HauOk, #HauR, #HauSK, #HlpOk, #HlpCfg, #HlpMt, #Hrc,
-    #HclOk, #Hvc, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, #Hsws⟩
+    #HclOk, #Hvc, #Hks, #HlpI, #HlpM, ⟨#Hkvaddr, #Hkvm⟩, #Hcfg, #Hclgz, -, #Hsws⟩
   obtain ⟨hkb, hdbo, hmm, hbuq, hsl, hdirps, hsop, hbr, hci, hhk, hwf, hlim, hlp,
     halbi, hmbP, hRO, hrb, hdd, hnf⟩ := Hp
   icases HlpM with ⟨%Hmo, #HlpM, #HgrantGuard⟩
@@ -511,7 +511,7 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
   (try wp_auto)
   ihave #Hsrv1' := Hsrv1
   iunfold isServerM at Hsrv1'
-  icases Hsrv1' with ⟨-, -, -, -, #Hatm1, -, -⟩
+  icases Hsrv1' with ⟨-, -, -, -, #Hatm1, -, -, -, -, #HnewSite⟩
   iunfold srvAtomicsM at Hatm1
   icases Hatm1 with ⟨#Hainv1, -, #HkiM1⟩
   ihave #Hkvi1 := srvKVInvsM_true s E' γr $$ HkiM1
@@ -583,9 +583,10 @@ theorem applyAll_snapPinned (fresh : Bool) [mvccSem : go_etcd_io.etcd.server.v3.
       iframe Htlive
       ipureintro; rw [hcatch]; exact ⟨Hcl, hmdI, hdkI k0 A'⟩
     ipureintro; exact ⟨hcov, hmo⟩
+  ihave #HnewReg := srvLeaseSite_revokeReg s E' d' hkb' $$ HnewSite
   ihave #Hro1 := srvSnapROL_succ Mpin.Rm s ci γr d d' al ast lp cl hbs hkb hkb' hP'
-    hRO' $$ [Hro0 Half Hauf Hlpf Hclf]
-  · iframe Hro0 Half Hauf Hlpf Hclf
+    hRO' $$ [HnewReg Hro0 Half Hauf Hlpf Hclf]
+  · iframe HnewReg Hro0 Half Hauf Hlpf Hclf
   ihave Hso' : srvSnapROL Mpin.Rm s ci E' γr ∗ (∃ (i J : Fs.Ino) (d : mvcc.KBReal) (al : Loc) (dd : GoString),
       ⌜E'.BkTie = srvBkTie d⌝ ∗
       srvStopChansM (some i) γr.raft.raft.cl γ' d (TMt γr.raft.raft.cl (some (uint.nat sv.Metadata'.Index')))

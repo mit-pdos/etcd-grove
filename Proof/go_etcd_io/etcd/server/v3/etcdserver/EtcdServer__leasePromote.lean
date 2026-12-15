@@ -6,7 +6,7 @@ B, #90, 2026-12-06; the first slice, safety): under `leasePrimaryMu`, the lessor
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__leasePromote
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePromoteCall
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__kickLeasePrimary
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__LeasePromoteExtensionOrDefault
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeasePrimaryOps
@@ -32,10 +32,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem EtcdServer.leasePromote.wp_proof
+theorem EtcdServer.leasePromote.wp_proofAt (recorded : Bool)
     (hD : config.ServerConfig.LeasePromoteExtensionOrDefault.spec (GF := GF) (hG := hG))
     (hK : EtcdServer.kickLeasePrimary.spec (GF := GF) (hG := hG)) :
-    EtcdServer.leasePromote.spec (GF := GF) (hG := hG) := by
+    EtcdServer.leasePromote.specAt (GF := GF) (hG := hG) recorded := by
   intro s γk γcl lg on l index γl ε q L mid γa f
   wp_start as ⟨#Hci, #Hcf, #Hlf, #Hlok, Htk, Hep, %Hn0, #Hpool, HLL, #Hev, Hrow⟩
   -- (S5c of the promise ghost, ledger 2026-12-10 pg19) in a revocable deployment, the spend first: the claim's spend
@@ -47,17 +47,18 @@ theorem EtcdServer.leasePromote.wp_proof
   -- (S7c, ruling #84 7602833783 (1)) and `Promote`'s bound `X`: the record's time `τp`, which real time has reached
   -- (`reachedBy_of_lbK`), in a revocable deployment; `0` otherwise
   ihave Hsp : iprop(|={⊤}=> ∃ X : Rat, (lease.reachedBy (GF := GF) X ∨ ⌜X ≤ 0⌝) ∗
-      (⌜γk.lm = .revocable⌝ -∗ spRow (GF := GF) γk mid γa (uint.nat index) ∗
+      (⌜γk.lm = .revocable⌝ -∗ promoteOutput (GF := GF) recorded γk mid γa (uint.nat index) ∗
         uint.nat index ↪[γk.lt.eo]□ (some γl : Option GName) ∗ promoRecK γk index X γl) ∗
       □ (∀ id : w64, ⌜id ∈ L⌝ -∗ srvWlp (GF := GF) γk γl id (uint.nat index)) ∗
       (⌜¬ γk.lm = .revocable⌝ ∨ promoRecK γk index X γl)) $$ [Hrow]
   · by_cases hlm : γk.lm = .revocable
-    · ihave ⟨-, Hr, %hf⟩ := Hrow $$ %hlm
+    · ihave ⟨-, Hr⟩ := Hrow $$ %hlm
       iunfold srvLPEv at Hev
       rw [if_pos hlm]
       icases Hev with ⟨-, #Hcs, %Pc, #HPc, %HP⟩
-      iunfold claimSpend at Hcs
-      imod Hcs $$ %γa %γl %f %hf Hr with ⟨Hr, #He, %k, %τp, %hk, #Hpr, #Hlb, #Htie⟩
+      imod promoteInput_spend recorded γk mid γa γl f (uint.nat index) $$ [$Hcs $Hr] with ⟨Hr, Hreceipt⟩
+      iunfold promoteReceipt at Hreceipt
+      icases Hreceipt with ⟨#He, %k, %τp, %hk, #Hpr, #Hlb, #Htie⟩
       have hki : k = index := by word
       subst k
       imod (reachedBy_of_lbK γk ⊤ (fun _ _ => CoPset.mem_full) τp) $$ Htie Hlb with #Hrb
@@ -172,6 +173,12 @@ theorem EtcdServer.leasePromote.wp_proof
   iexists X
   iframe Hpr
   iexact Hrec
+
+theorem EtcdServer.leasePromote.wp_proof
+    (hD : config.ServerConfig.LeasePromoteExtensionOrDefault.spec (GF := GF) (hG := hG))
+    (hK : EtcdServer.kickLeasePrimary.spec (GF := GF) (hG := hG)) :
+    EtcdServer.leasePromote.spec (GF := GF) (hG := hG) :=
+  EtcdServer.leasePromote.wp_proofAt false hD hK
 
 end proof
 

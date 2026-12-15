@@ -69,6 +69,7 @@ theorem laws_imgR [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     {au : Bool} {lm : lease.Mode} (h : ImgR.Hyps R c d bl i au lm) : Robust.MemberDiskI.Laws (ImgR.IB R) c d bl i au lm := by
   exact {
     first := imgR_first R c d bl i h.fr
+    firstNames := fun _ => imgR_first_names R c d bl i h.fr
     boot := imgR_boot R h.specs (memberClD c d bl) (memberIdD d i) h.rel (imgR_bootFresh R c d bl i h.fr)
     crash := imgR_crash R h.specs h.cmp etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1)
       (imgR_freshCrash R c d bl i h.fr (imgR_runCrash_law R h.specs h.cmp etcdCQ (fun _ _ h => h.2)))

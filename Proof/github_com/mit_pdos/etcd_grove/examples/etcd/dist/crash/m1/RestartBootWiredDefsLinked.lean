@@ -98,7 +98,7 @@ def mvccPreOpenWand (bk : mvcc.KBReal) (Pk : IProp GF) (D : Data) (L : mvcc.Log)
     rdStock bk.γB bk.P bk.be ∗ dlInit bk.γB ∗ srSlot bk.be ∗
     mvcc.api.mvccWReg bk.gx ∗ mvcc.rbUpdAllFor bk.γB Pr ∗ wbTok bk.γB ∗ wbTok bk.γB ∗
     □ (⧗ 1 ={⊤}=∗ wbTok bk.γB) ∗ mvcc.api.storageRest (mvcc.api.etcdStorage bk) ={⊤}=∗
-    mvcc.api.mvccStorageForPre bk Pk L c u D ∗ rdTok bk.γB bk.P bk.be ∗ rdTok bk.γB bk.P bk.be)
+    mvcc.prStamp bk.gx Pr ∗ mvcc.api.mvccStorageForPre bk Pk L c u D ∗ rdTok bk.γB bk.P bk.be ∗ rdTok bk.γB bk.P bk.be)
 
 /-- Live Interval 2 restart gate bundle carried across `bootstrap(cfg)` into `NewServer(cfg)` after
 immediate Interval 1A release: holds `restartOpenGateInv` (Arm 3, Stage 0), `restartLendInv`,
@@ -274,7 +274,7 @@ theorem boot_storageRMP_of_poolPreH
       □ (∀ E : apply.AEnv GF, ⌜E.γbe = γbe⌝ -∗ srvWTPool E γp) ∗ srvWTAt γp.cnt (W64 0) ∗
       dghostVar γp.reg (DFrac.own 1) (none : Option GName) ∗ srvWTStockInv γp.cnt bk ∗
       (mvcc.rbUpdAllFor bk.γB Pr ={⊤}=∗
-        mvcc.api.mvccStorageForPre bk (Pk bk.γB) L c u D ∗ apply.bkRT bk ∗ apply.bkRT bk) ∗
+        mvcc.prStamp bk.gx Pr ∗ mvcc.api.mvccStorageForPre bk (Pk bk.γB) L c u D ∗ apply.bkRT bk ∗ apply.bkRT bk) ∗
       isBackendS bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) (Pkh bk.γB) iprop(True) bk.be Pr Hk ∗
       isStopChansM bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be t Pr ∗
       plHook bk.γB func.nil ∗ rbOwn bk.γB (rbData bk.P D) ∗
@@ -325,13 +325,13 @@ theorem boot_storageRMP_of_poolPreH
   iintro #HU
   iunfold mvccPreOpenWand at HopenW
   imod HopenW $$ [Hsz Him HnB HnPool HnRT HnDl HnSr Hreg HU Hwa Hwb Hsup Hos]
-    with ⟨Hsto, HrtA, HrtX⟩
+    with ⟨#HprReg, Hsto, HrtA, HrtX⟩
   · rw [mvcc.api.etcdStorage_rest]
     iframe Hsz Him HnB HnPool HnRT HnDl HnSr Hreg HU Hsup Hos
     unfold wbTok
     iframe Hwa Hwb
   imodintro
-  iunfold apply.bkRT; iframe Hsto HrtA HoA HrtX HoX
+  iunfold apply.bkRT; iframe HprReg Hsto HrtA HoA HrtX HoX
 
 /-- I-L, I-B. Discharge `restartBootSeed gBoot γA γrn` directly from `Hit : uint.nat γA.m0.1 = 0 ∨ γrn.t0 ≠ W64 0`
 (from WAL catch-up), `monoNatLbOwn gBoot 0`, `bootSeal gBoot γA.m0.1`, `uint.nat γA.m0.1 = γrn.a0.length`,

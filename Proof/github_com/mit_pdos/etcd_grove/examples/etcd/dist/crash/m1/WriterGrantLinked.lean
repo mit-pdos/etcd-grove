@@ -87,7 +87,7 @@ theorem srvGrantClose_of_server (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Met
   iunfold isServerM at Hs
   icases Hs with ⟨-, -, -, ⟨%fv, #Hf⟩, -, -, -, -, -, #Hsite⟩
   iunfold srvLeaseSite at Hsite
-  icases Hsite with ⟨%d, %al, %ast, %lp, %cl, %u, %hsite, #Hl, #Hinv, #Hcfg, #Hmt⟩
+  icases Hsite with ⟨%d, %al, %ast, %lp, %cl, %u, %hsite, #Hl, #Hinv, #Hcfg, #Hmt, -⟩
   obtain ⟨htie, hlp, secured, hro, -⟩ := hsite
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, %hp, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh, -⟩

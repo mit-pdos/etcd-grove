@@ -25,7 +25,7 @@ theorem revoke_empty_log (γk : KVNames) (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (id : w64) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hk : apply.revokeKindOk rq)
     (hid : rq.leaseRevoke = some id) (hv : uint.Z γk.c0 < uint.Z m.index)
-    (hch : γk.ch0 = apply.alarmChain γk.au false false) (hne : id ≠ W64 0)
+    {authOn : Bool} (hch : γk.ch0 = apply.alarmChain authOn false false) (hne : id ≠ W64 0)
     (hdels : mvcc.leaseDels (mvcc.stateAfter (kvModel γk A)) id = []) :
     kvModel γk (A ++ [m]) = kvModel γk A := by
   have hnil : revokeChanges (mvcc.stateAfter (kvModel γk A)) id = [] := by
@@ -40,7 +40,7 @@ theorem revoke_empty_log (γk : KVNames) (A : List EntryModel) (m : EntryModel)
     simp only [kvEntry, ht, hd, hdec, ↓reduceIte, decide_eq_true hv, dispatchLog, hk.1,
       apply.preV3Kind, apply.storeKind, Bool.false_eq_true]
     rw [hch]
-    cases γk.au <;> simp [apply.alarmChain, apply.baseChain, chainLog, hb]
+    cases authOn <;> simp [apply.alarmChain, apply.baseChain, chainLog, hb]
   unfold kvModel at he ⊢
   rw [kvFold_snoc_mask]
   split
@@ -64,7 +64,7 @@ theorem writerRevokeCr_closeOpt (qo : Option Qp) (γ : ApplyNames) (TM : MetaCI 
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hk : apply.revokeKindOk rq)
     (id : w64) (hid : rq.leaseRevoke = some id) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
-    (hch : γr.kv.ch0 = apply.alarmChain γr.kv.au false false)
+    {authOn : Bool} (hch : γr.kv.ch0 = apply.alarmChain authOn false false)
     (hs : ¬ revokeSkipped γr.kv.c0 (kvClaim γr.kv (γr.raft.pre ++ A)) m)
     (hgr : let s := kvFold γr.kv (γr.raft.pre ++ A)
            kvGrantedL s.1 (mvcc.leaseItemsOf (mvcc.stateAfter s.2.1)) rq)

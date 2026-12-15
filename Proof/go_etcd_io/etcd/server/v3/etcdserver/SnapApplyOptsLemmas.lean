@@ -253,6 +253,15 @@ theorem snap_isClusterP (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBRe
   · iapply rwLens_false
   · iintro !> H; iexfalso; iexact H
 
+theorem snap_isClusterPRaw (M : auth.AuthMode) (al ast lp cl : Loc) (d' : mvcc.KBReal) (W Pk : IProp GF)
+    {U : w64 → Option (List GoString)} (Pr : GMap GoString backend.BktData → IProp GF)
+    (g : GoFunc) (hgnn : g ≠ func.nil) (hclb : d'.P.has mvcc.membersBI ∧ d'.P.has mvcc.clusterBI) :
+    clusterApplyOk cl ∗ backend.isBackend d'.γB d'.P W Pk d'.be Pr ∗
+      backend.plHookRO d'.γB g ∗ (∃ n : Loc, membership.rcVersionChangedAddr cl ↦□ n) ⊢
+    apply.isCluster cl (fun _ => Pk) g (srvBkTie d')
+      (srvRestOwnH M d'.γB cl (srvObjsOn al ast lp cl d'.be U)) iprop(False) (fun _ => Pr) :=
+  snap_isClusterP (U := U) M al ast lp cl d' W Pk Pr g hgnn hclb false
+
 /-- **The server's write right lends the lessor's checkpoint its put right** (`apply.isApplyLessor_of_lessorInv`'s
 `RW` premise): the lessor's half of `le.b` and the `Lease` bucket's part of the write right's
 buckets, given back at any buckets keeping `lease` present (the write right's buckets stay present,
@@ -532,6 +541,35 @@ theorem snap_isApplyLessorP [go_etcd_io.etcd.server.v3.storage.backend.Assumptio
 
 /-! (I-R; G1, D67 lead 21, codex-1 #92 7682774174) **The stores' contracts at the unissued write right** (`RW := False`,
 the server's `srvEnvOk`): each clause that takes `RW` is vacuous, the others do not name it. -/
+
+/-- An ordinary constructor can keep its original lessor contract.
+At an installed backend the ordinary lease writes are unavailable, and
+reads and checkpoint still have the same contracts. -/
+theorem isApplyLessor_legacy (E : apply.AEnv GF) (le : GoInterface) (γ : mvcc.api.MvccName)
+    (mt : w64) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
+    (RW : IProp GF) :
+    apply.isApplyLessor le γ mt Pk f BT E.RO RW ⊢
+      apply.isApplyLessor le γ mt Pk f BT E.legacyRO RW := by
+  by_cases h : E.PrB = (fun _ _ => iprop(True))
+  · rw [E.legacyRO_eq h]
+  rw [E.legacyRO_installed h]
+  iintro #H
+  iunfold apply.isApplyLessor at H
+  icases H with ⟨#Htxn, %li, %Hli, -, -, #Hck⟩
+  iunfold apply.isApplyLessor
+  iframe Htxn
+  iexists li
+  iframe Hck
+  isplitr
+  · ipureintro; exact Hli
+  isplitr
+  · iintro !> %id %ttl %L %I %B %rs %Pre %Q %Post %U %w %ε %τ %Φ !>
+      ⟨-, -, -, -, -, -, -, -, Hf, -⟩ -
+    iexfalso; iexact Hf
+  iunfold apply.revokeClause
+  iintro !> %id %σ %L %rs %q %B %Pre %Q %Y %w %Φ !>
+    ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, Hf⟩ -
+  iexfalso; iexact Hf
 
 theorem isApplyLessor_noRW (le : GoInterface) (γ : mvcc.api.MvccName) (mt : w64) (Pk : mvcc.KBReal → IProp GF)
     (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : apply.RestM → IProp GF) (RW : IProp GF) :

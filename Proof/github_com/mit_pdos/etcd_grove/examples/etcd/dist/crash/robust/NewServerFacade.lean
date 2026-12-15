@@ -118,6 +118,19 @@ abbrev MemberDiskI.first.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go
       ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗
       memberPcRD I c d boot i L
 
+/-- The first generation also returns the original address's store names. -/
+abbrev MemberDiskI.firstNames.law [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [go_etcd_io.etcd.client.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+    [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
+    (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (boot : List LogEntry) (i : Nat) (lm : lease.Mode := .none) : Prop :=
+  ∀ (L : GooseLocalGS etcdDistGF) (m : Member) (σ : state),
+    L.goose_go_local_context = lctx → d.members[i]? = some m → ServerStart m σ →
+    ⊢ memberShareD c lm d (distPs d) (distCtxs d) boot i -∗
+      Net.fsStartResG L (extLocal Fs.fsExt σ.world) -∗
+      ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗
+      memberNamesShare (c.ls (memberIdD d i)) (c.au (memberIdD d i)) ∗ memberPcRD I c d boot i L
+
 /-- **(4) newServer**: in generation `L` (at the statement's Go context, its thread bound `etcdThreads`, `ETCD_VERIFY`
 off), from the dist server package's initialization, the logger, member `i`'s configuration `cv`, its address facts,
 the cluster's facts and the boot program's side `code γm L ds`, the `NewServer` step of `MainLogger`'s run at keep mode
@@ -268,6 +281,13 @@ structure MemberDiskI.Laws [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS]
     (I : MemberDiskI etcdDistGF) (c : ClusterNames) (d : Deployment) (bl : List LogEntry) (i : Nat) (au : Bool := false) (lm : lease.Mode := .none) : Prop
     extends MemberDiskI.LawsB I c d bl i lm where
+  /-- Server generations allocate their own local stores. The original names
+  belong to the client-visible histories and survive every generation. -/
+  firstNames : (au = true ∨ lm ≠ .none) → MemberDiskI.firstNames.law I c d bl i lm := by
+    intro h
+    rcases h with h | h
+    · cases h
+    exact (h rfl).elim
   start : MemberDiskI.start.law I c d bl i au lm := by exact MemberDiskI.start_of_none _ _ _ _ _ rfl
 
 end laws

@@ -5,6 +5,8 @@ through to the client's rest.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.PrStamp
+
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackendM
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackendM
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackend
@@ -34,6 +36,41 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 A snapshot may need its announcement before the storage opens. The caller
 keeps the named hook, stop channels, tracked buckets and auth readers.
 The existential backend handle accepts a distinct post-hook resource. -/
+theorem etcdStorage_openM.of_partsForStamped (bk : KBReal) (Pk : IProp GF)
+    (D : backend.Data) (L : Log) (c : Int) (u : Bool)
+    (Pr : GMap GoString backend.BktData → IProp GF)
+    (hP : bridgeParams bk.P) (hlp : leaseParams bk.P) (hcm : bk.cm = true) :
+    □ (∀ γ b', keySized (GF := GF) γ bk.P b') ∗ mvccImage D L c u ∗
+      backend.isBackend bk.γB bk.P (mvccW bk.gx) Pk bk.be Pr ∗ backend.rdPool bk.γB bk.P bk.be ∗
+      backend.bViewC bk.γB 1 (backend.vData bk.P (D, ⟨∅, W64 0⟩)) true ∗
+      backend.rdStock bk.γB bk.P bk.be ∗ backend.dlInit bk.γB ∗ backend.fkCl bk.γB bk.P D ∗
+      backend.srSlot bk.be ∗ mvccWReg bk.gx ∗ mvcc.rbUpdAllFor bk.γB Pr ∗
+      backend.wbTok bk.γB ∗ backend.wbTok bk.γB ∗ □ (⧗ 1 ={⊤}=∗ backend.wbTok bk.γB) ∗
+      storageRest (etcdStorage bk) ={⊤}=∗
+      prStamp bk.gx Pr ∗ mvccStorageFor (etcdStorage bk) Pk L c u ∗
+      backend.rdTok bk.γB bk.P bk.be ∗ backend.rdTok bk.γB bk.P bk.be := by
+  rw [etcdStorage_rest]
+  iintro ⟨#Hsz, Himg, #HnB, #HnPool, HnV, HnRT, HnDl, HnFk, HnSr, Hreg, #HU, Hw1, Hw2, #Hsup, Hops⟩
+  iunfold mvccImage at Himg
+  icases Himg with ⟨#Hrc, %Himg⟩
+  iunfold backend.rdStock at HnRT
+  icases rep_sub _ 2 backend.rdStockN (by rw [backend.rdStockN_val]; omega) $$ HnRT with ⟨HnRT, Hrt2⟩
+  simp only [List.replicate]
+  icases BigSepL.bigSepL_cons.1 $$ Hrt2 with ⟨Hrt1, Hrt2⟩
+  icases BigSepL.bigSepL_cons.1 $$ Hrt2 with ⟨Hrt2, -⟩
+  imod mvccWReg_fix bk.gx Pr $$ Hreg with ⟨Hreg, #Hstamp⟩
+  imodintro
+  iframe Hstamp Hrt1 Hrt2
+  iunfold mvccStorageFor
+  iexists bk, D
+  isplitr
+  · ipureintro; exact ⟨rfl, hP, hcm, Himg, hlp⟩
+  iunfold mvccW at HnB
+  iframe Hrc
+  isplitr
+  · iexists Pr; iframe HnB HU Hstamp
+  iframe HnPool Hsz HnV HnDl HnFk HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
+
 theorem etcdStorage_openM.of_partsFor (bk : KBReal) (Pk : IProp GF)
     (D : backend.Data) (L : Log) (c : Int) (u : Bool)
     (Pr : GMap GoString backend.BktData → IProp GF)
@@ -47,27 +84,9 @@ theorem etcdStorage_openM.of_partsFor (bk : KBReal) (Pk : IProp GF)
       storageRest (etcdStorage bk) ={⊤}=∗
       mvccStorageFor (etcdStorage bk) Pk L c u ∗
       backend.rdTok bk.γB bk.P bk.be ∗ backend.rdTok bk.γB bk.P bk.be := by
-  rw [etcdStorage_rest]
-  iintro ⟨#Hsz, Himg, #HnB, #HnPool, HnV, HnRT, HnDl, HnFk, HnSr, Hreg, #HU, Hw1, Hw2, #Hsup, Hops⟩
-  iunfold mvccImage at Himg
-  icases Himg with ⟨#Hrc, %Himg⟩
-  iunfold backend.rdStock at HnRT
-  icases rep_sub _ 2 backend.rdStockN (by rw [backend.rdStockN_val]; omega) $$ HnRT with ⟨HnRT, Hrt2⟩
-  simp only [List.replicate]
-  icases BigSepL.bigSepL_cons.1 $$ Hrt2 with ⟨Hrt1, Hrt2⟩
-  icases BigSepL.bigSepL_cons.1 $$ Hrt2 with ⟨Hrt2, -⟩
-  imodintro
-  iframe Hrt1 Hrt2
-  iunfold mvccStorageFor
-  iexists bk, D
-  isplitr
-  · ipureintro; exact ⟨rfl, hP, hcm, Himg, hlp⟩
-  iunfold mvccW at HnB
-  iunfold mvccWReg at Hreg
-  iframe Hrc
-  isplitr
-  · iexists Pr; iframe HnB HU
-  iframe HnPool Hsz HnV HnDl HnFk HnSr HnRT Hreg Hw1 Hw2 Hsup Hops
+  iintro H
+  imod etcdStorage_openM.of_partsForStamped bk Pk D L c u Pr hP hlp hcm $$ H with ⟨-, Hout⟩
+  imodintro; iexact Hout
 
 theorem etcdStorage_openM.of_parts (bk : KBReal) (Pk : IProp GF)
     (D : backend.Data) (L : Log) (c : Int) (u : Bool)

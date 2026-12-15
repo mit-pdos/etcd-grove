@@ -19,6 +19,7 @@ are derived.
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeReg
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVApplyOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthApplyRes
@@ -277,11 +278,19 @@ def srvLeaseSite (s : Loc) (E : apply.AEnv GF) : IProp GF :=
       srvRestShape E d.γB cl (srvObjsOn al ast lp cl d.be u)⌝ ∗
     srvLessorAddr s ↦□ lease.lessorIface lp ∗
     lease.lessorInv lp (mvcc.api.mvccLeases E.γ) ∗ lease.lessorCfg lp ∗
-    lease.lF go!"minLeaseTTL" lp ↦□ E.mt)
+    lease.lF go!"minLeaseTTL" lp ↦□ E.mt ∗
+    □ (⌜E.lm ≠ .none⌝ -∗ srvRevokeReg E d))
 
 instance srvLeaseSite_persistent (s : Loc) (E : apply.AEnv GF) :
     Persistent (srvLeaseSite (GF := GF) s E) := by
   unfold srvLeaseSite; infer_instance
+
+theorem srvLeaseSite_revokeReg (s : Loc) (E : apply.AEnv GF) (d : mvcc.KBReal)
+    (hb : E.BkTie = srvBkTie d) : srvLeaseSite s E ⊢ □ (⌜E.lm ≠ .none⌝ -∗ srvRevokeReg E d) := by
+  iunfold srvLeaseSite
+  iintro ⟨%dn, %al, %ast, %lp, %cl, %u, %hn, -, -, -, -, #Hreg⟩
+  obtain rfl := srvBkTie_inj dn d (hn.1.symm.trans hb)
+  iexact Hreg
 
 /-- **The apply thread's view of the server in the mode `on`** (`isServer` at `false`): the
 fields with the wait in the mode (`srvFieldsAtM`) and the atomics in the mode (`srvAtomicsM`). -/

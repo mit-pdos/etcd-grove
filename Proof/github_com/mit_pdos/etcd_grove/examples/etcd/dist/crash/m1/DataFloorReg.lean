@@ -50,6 +50,9 @@ instance memberQF_persistent (γr γs γf : GName) (x : w64) : Persistent (membe
 
 theorem floorConv_refl (γs γc : GName) : ⊢ floorConv (GF := GF) γs γc γc := by
   iunfold floorConv
+  isplitr
+  · iintro !> %j - #Hlb
+    imodintro; iexact Hlb
   imodintro
   iintro %x Hx
   imodintro
@@ -73,7 +76,13 @@ theorem floorConv_trans (γs γa γb γc : GName) :
     floorConv (GF := GF) γs γa γb ∗ floorConv γs γb γc ⊢ floorConv γs γa γc := by
   iintro ⟨#Hab, #Hbc⟩
   iunfold floorConv at Hab Hbc
+  icases Hab with ⟨#HabL, #Hab⟩
+  icases Hbc with ⟨#HbcL, #Hbc⟩
   iunfold floorConv
+  isplitr
+  · iintro !> %j %hj #Ha
+    imod HabL $$ %j %hj Ha with #Hb
+    iapply HbcL $$ %j %hj Hb
   imodintro
   iintro %x Hx
   imod Hab $$ %x Hx with Hs
@@ -97,6 +106,12 @@ theorem floorConv_ret (γs γp γn : GName) (d : DA) (pw : Prop) :
       floorConv γs γp γn := by
   iintro ⟨#Hr, #Hn, #Hlb⟩
   iunfold floorConv
+  isplitr
+  · iintro !> %j %hj #HL
+    imod floorRet_db ↑floorRetN (fun _ h => h) γp d pw j $$ [$Hr $HL] with %h
+    obtain ⟨D, hD, hle⟩ := h.1.resolve_left (Nat.ne_of_gt hj)
+    ihave #Hl := Hlb $$ %D %(h.2 hj) %hD
+    imodintro; iapply monoNatLbOwn_le j hle $$ Hl
   imodintro
   iintro %x Hx
   imod floorRet_convert ↑floorRetN (fun _ h => h) γs γp γn d pw x $$ [Hx] with (#Hs | %hD)
@@ -200,6 +215,27 @@ theorem floorReg_open (E : CoPset) (γr γs γp γn : GName) :
         iframe Hco Hpn
     · iunfold floorMem; iexact Hm
 
+/-- A bound earned by any generation of the member applies to the database
+at rest, even after crashes during a subsequent restart. -/
+theorem floorReg_db (E : CoPset) (hE : ↑floorRetN ⊆ E) (γr γs γc γo : GName) (d : DA) (pw : Prop) (j : Nat) :
+    floorReg (GF := GF) γr γs γc ∗ floorRet γc d pw ∗ floorMem γr γo ∗ monoNatLbOwn γo j ⊢
+      |={E}=> floorReg γr γs γc ∗ ⌜floorDB d j⌝ := by
+  iintro ⟨Hg, #Hr, #Hm, #HL⟩
+  by_cases hz : j = 0
+  · imodintro; iframe Hg; ipureintro; exact .inl hz
+  iunfold floorReg at Hg
+  icases Hg with ⟨%S, Ha, %hc, #Hs⟩
+  iunfold floorMem at Hm
+  ihave %ho := ghost_map_lookup $$ Ha Hm
+  ihave ⟨-, #Hco⟩ := Hs $$ %γo %ho
+  iunfold floorConv at Hco
+  icases Hco with ⟨#Hconv, -⟩
+  imod fupd_mask_mono hE $$ (Hconv $$ %j %(Nat.pos_of_ne_zero hz) HL) with #Hc
+  imod floorRet_db E hE γc d pw j $$ [$Hr $Hc] with %h
+  imodintro; isplitl
+  · iunfold floorReg; iexists S; iframe Ha Hs; ipureintro; exact hc
+  · ipureintro; exact h.1
+
 /-- (I-S) **Consumer**: a certificate at a registered floor is one at the registry's current floor. -/
 theorem floorReg_use (E : CoPset) (hE : ↑floorRetN ⊆ E) (γr γs γc γo : GName) (x : w64) :
     floorReg (GF := GF) γr γs γc ∗ floorMem γr γo ∗ bkImage.srvSnapSd γs γo x ⊢
@@ -211,6 +247,7 @@ theorem floorReg_use (E : CoPset) (hE : ↑floorRetN ⊆ E) (γr γs γc γo : G
   ihave %ho := ghost_map_lookup $$ Ha Hm
   ihave ⟨-, #Hco⟩ := Hs $$ %γo %ho
   iunfold floorConv at Hco
+  icases Hco with ⟨-, #Hco⟩
   imod fupd_mask_mono hE $$ (Hco $$ %x Hx) with #Hc
   imodintro
   iframe Hc
@@ -378,6 +415,7 @@ theorem floorInvB_scanK (E : CoPset) (hE : ↑floorRegN ⊆ E) (hE' : ↑floorRe
     · inext; iexact Ha
     ihave ⟨-, #Hco⟩ := Hs $$ %γf %ho
     iunfold floorConv at Hco
+    icases Hco with ⟨-, #Hco⟩
     imod fupd_mask_mono hE' $$ (Hco $$ %x Hx) with #Hc
     imodintro
     ileft; iexact Hc

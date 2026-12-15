@@ -8,6 +8,8 @@ triple, run at the caller's end update; the lessor's half as before.)
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.lease.RevokeAt
+
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Revoke
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Keys
 public import Spec.sort.StringSlice__Sort
@@ -40,15 +42,41 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-theorem lease.lessor.Revoke.wp_proof
+/-- A delete spends the transaction's open batch and leaves only its End
+contract. The cell and the final callback depend on the installed backend. -/
+abbrev lease.lessor.Revoke.deleteAt (Own : mvcc.KBReal → IProp GF → backend.Data → IProp GF)
+    (Close : GoString → IProp GF → IProp GF → IProp GF) : Prop :=
+  ∀ (tw : GoInterfaceOk) γ trace σ pend (q : Qp) (bk : mvcc.KBReal) (Pk : IProp GF) (t : Loc)
+    (b : GoInterface) (key : GoSlice) (k : GoString) (dq : DFrac)
+    (r : GMap GoString backend.BktData) (Φ : val → IProp GF),
+  £ 1 ∗ mvccTxn (GF := GF) (GoInterface.ok tw) γ trace (.write σ pend) ∗ mvccBackend γ q (etcdStorage bk) Pk ∗
+    backend.bF go!"batchTx" bk.be ↦□ t ∗
+    globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ b ∗ key ↦*{dq} k ∗
+    Own bk Pk r ∗
+    ▷ (mvccBackend γ q (etcdStorage bk) Pk -∗ key ↦*{dq} k -∗ Own bk Pk (mvcc.rbDel r mvcc.leaseName k) -∗
+        (∀ (Q Z : IProp GF) (Ψ : val → IProp GF),
+          isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
+              mvccBackend γ q (etcdStorage bk) Pk ∗ (Q -∗ Close k Pk Z) ∗
+              AU <{ ∃∃ (σ1 : MvccState), mvccState γ σ1 }> @ ⊤ \ ↑mvccN, ∅
+                <{ ⌜σ1 = σ⌝ ∗ mvccState γ (σ1.notify pend) ∗ ⧖ (mvcc.logCh (σ1.log ++ [pend])), COMM
+                    AU <{ ∃∃ (σ2 : MvccState), mvccState γ σ2 }> @ ⊤ \ ↑mvccN, ∅
+                      <{ ⌜σ2 = σ.notify pend⌝ ∗ mvccState γ σ2.commitPending, COMM Q }> }> -∗
+            ▷ (mvccReaders γ 1 ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ Z -∗ Ψ #()) -∗
+            WP (App (Val #(methods tw.ty go!"End" tw.v)) (Val #())) {{ Ψ }}) -∗ Φ #()) ⊢
+  WP (App (App (Val #(methods (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"UnsafeDelete" #t))
+      (Val #b)) (Val #key)) {{ Φ }}
+
+theorem lease.lessor.Revoke.wp_proofAt (Own : mvcc.KBReal → IProp GF → backend.Data → IProp GF)
+    (Close : GoString → IProp GF → IProp GF → IProp GF)
     (hKeys : lease.Lease.Keys.spec (GF := GF) (hG := hG))
     (hSort : sort.StringSlice.Sort.spec (GF := GF) (hG := hG))
     (hUDL : schema.UnsafeDeleteLease.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
     (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
     (hisB : mvcc.api.mvccBackend_isBackend.law (GF := GF) (hG := hG))
-    (hLD : mvcc.api.mvccTxn_leaseDelete.law (GF := GF) (hG := hG)) :
-    lease.lessor.Revoke.spec (GF := GF) (hG := hG) := by
+    (hLD : lease.lessor.Revoke.deleteAt Own Close) :
+    lease.lessor.Revoke.specAt Own Close := by
   intro lp γ id rd q B P f σ₀ L r Pre Q Y w
   dsimp only
   wp_start as ⟨#Hinv, #Hrev, Hrdr, Hro, Hrd, Hbk, #Hhook, HPre, Htr, %Hlen, Hau, Hown, Hrvk, Hrb, %Hlpar,
@@ -158,14 +186,14 @@ theorem lease.lessor.Revoke.wp_proof
     ihave Hau : srvApi.auBegin γ σ₀
         iprop(winWit (mvccLeases γ) w (mvcc.leaseItemsOf (mvcc.stateAfter (mvcc.commitLog σ₀.log
           (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id)))) -∗
-          Q -∗ srvApi.auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id) iprop(|={⊤}=> P ∗ Y)) $$ [Hau]
+          Q -∗ srvApi.auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id) (Close (u64Le id).reverse P Y)) $$ [Hau]
     · simp only [hidL, decide_true, ↓reduceIte]; iexact Hau
     iunfold srvApi.auBegin at Hau
     wp_apply Hrdt $$ %q %B %P %Pre %Q %f
         %(fun σ => iprop(⌜σ = σ₀⌝ ∗
           (winWit (mvccLeases γ) w (mvcc.leaseItemsOf (mvcc.stateAfter (mvcc.commitLog σ₀.log
             (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id)))) -∗
-          Q -∗ srvApi.auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id) iprop(|={⊤}=> P ∗ Y))))
+          Q -∗ srvApi.auEnd γ σ₀ (mvcc.leaseDels (mvcc.stateAfter σ₀.log) id) (Close (u64Le id).reverse P Y))))
         [$Hrdr $Hbk $Hhook $HPre $Htr $Hau] as %tw ⟨Hbk, ⟨%trace, %σ, Htx, %Hσ, Hend⟩, HQ⟩
     subst σ
     (try wp_auto)
@@ -386,7 +414,7 @@ theorem lease.lessor.Revoke.wp_proof
       ihave ⟨#HisB, Hbk⟩ := (persistent_entails_right (hisB γ q B P)) $$ Hbk
       icases HisB with ⟨%PrB, #HisB⟩
       (try wp_auto)
-      wp_apply (hBT B.γB B.P (mvccW B.gx) P PrB B.be) $$ [$HisB] as %t #Hfld
+      wp_apply (lc := 1) (hBT B.γB B.P (mvccW B.gx) P PrB B.be) $$ [$HisB] as %t #Hfld
       (try wp_auto)
       -- `schema.UnsafeDeleteLease(tx, &leasepb.Lease{ID: l.ID})`: the record's delete inside the
       -- write transaction (`mvccTxn_leaseDelete.law`), which leaves it able only to end
@@ -397,13 +425,13 @@ theorem lease.lessor.Revoke.wp_proof
       icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%bL, #HLeaseG, -⟩, -⟩
       wp_apply (hUDL ⟨go.GoType.PointerType
           go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty, #t⟩ «$a1_ptr» (DFrac.own 1) _ bL
-          iprop(mvccTxn (interface.mkOk tyX vX) γ trace (.write σ₀ (ks'.map mvcc.Change.del)) ∗
-            mvccBackend γ q B P ∗ backend.rbPart B.γB (· = mvcc.leaseName) r)
+          iprop(£ 1 ∗ mvccTxn (interface.mkOk tyX vX) γ trace (.write σ₀ (ks'.map mvcc.Change.del)) ∗
+            mvccBackend γ q B P ∗ Own B P r)
           iprop(mvccBackend γ q B P ∗
-            backend.rbPart B.γB (· = mvcc.leaseName) (mvcc.rbDel r mvcc.leaseName (u64Le id).reverse) ∗
+            Own B P (mvcc.rbDel r mvcc.leaseName (u64Le id).reverse) ∗
             (∀ (Q' Z' : IProp GF) (Ψ : val → IProp GF),
               isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-                  mvccBackend γ q B P ∗ (Q' -∗ |={⊤}=> P ∗ Z') ∗
+                  mvccBackend γ q B P ∗ (Q' -∗ Close (u64Le id).reverse P Z') ∗
                   AU <{ ∃∃ (σ1 : MvccState), mvccState γ σ1 }> @ ⊤ \ ↑mvccN, ∅
                     <{ ⌜σ1 = σ₀⌝ ∗ mvccState γ (σ1.notify (ks'.map mvcc.Change.del)) ∗
                         ⧖ (mvcc.logCh (σ1.log ++ [ks'.map mvcc.Change.del])), COMM
@@ -412,11 +440,11 @@ theorem lease.lessor.Revoke.wp_proof
                               mvccState γ σ2.commitPending, COMM Q' }> }> -∗
                 ▷ (mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ Z' -∗ Ψ #()) -∗
                 WP (App (Val #(methods tyX go!"End" vX)) (Val #())) {{ Ψ }})))
-        $$ [$«$a1» $Htx $Hbk $Hrb] as ⟨-, Hbk, Hrb, HEnd⟩
+        $$ [$«$a1» $Hlc1 $Htx $Hbk $Hrb] as ⟨-, Hbk, Hrb, HEnd⟩
       · iframe HLeaseG
-        iintro !> %key %Φ' !> ⟨#Hkey, Htx, Hbk, Hrb⟩ HΦ'
-        iapply (hLD ⟨tyX, vX⟩ γ trace σ₀ _ q B P t bL key _ DFrac.discard (· = mvcc.leaseName) r Φ' rfl)
-        iframe Htx Hbk Hfld HLeaseG Hkey Hrb
+        iintro !> %key %Φ' !> ⟨#Hkey, Hlc, Htx, Hbk, Hrb⟩ HΦ'
+        iapply (hLD ⟨tyX, vX⟩ γ trace σ₀ _ q B P t bL key _ DFrac.discard r Φ')
+        iframe Hlc Htx Hbk Hfld HLeaseG Hkey Hrb
         inext
         iintro Hbk - Hrb HEnd
         iapply HΦ'
@@ -430,9 +458,9 @@ theorem lease.lessor.Revoke.wp_proof
       rw [hD]
       iunfold srvApi.auEnd at Hend
       -- ((O5), (S)) the batch lock's invariant from the commit's result: the identity update
-      ihave HP : iprop((|={⊤}=> P ∗ Y) -∗ |={⊤}=> P ∗ Y) $$ []
+      ihave HP : iprop(Close (u64Le id).reverse P Y -∗ Close (u64Le id).reverse P Y) $$ []
       · iintro H; iexact H
-      wp_apply HEnd $$ %(iprop(|={⊤}=> P ∗ Y)) %Y [$Hmpkg $Hbk $HP $Hend] as ⟨Hrdr, Hbk, HY⟩
+      wp_apply HEnd $$ %(Close (u64Le id).reverse P Y) %Y [$Hmpkg $Hbk $HP $Hend] as ⟨Hrdr, Hbk, HY⟩
       -- `leaseRevoked.Inc()`
       iunfold counterSpec at Hcrvs
       icases Hcrvs with #Hcrvs
@@ -552,6 +580,22 @@ theorem lease.lessor.Revoke.wp_proof
       by_cases hx : id = x
       · subst hx; simp
       · simp [hx, Ne.symm hx]
+
+theorem lease.lessor.Revoke.wp_proof
+    (hKeys : lease.Lease.Keys.spec (GF := GF) (hG := hG))
+    (hSort : sort.StringSlice.Sort.spec (GF := GF) (hG := hG))
+    (hUDL : schema.UnsafeDeleteLease.spec (GF := GF) (hG := hG))
+    (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
+    (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
+    (hisB : mvcc.api.mvccBackend_isBackend.law (GF := GF) (hG := hG))
+    (hLD : mvcc.api.mvccTxn_leaseDelete.law (GF := GF) (hG := hG)) :
+    lease.lessor.Revoke.spec (GF := GF) (hG := hG) := by
+  apply lease.lessor.Revoke.wp_proofAt
+    (fun B _ r => backend.rbPart B.γB (· = mvcc.leaseName) r)
+    (fun _ P Y => iprop(|={⊤}=> P ∗ Y)) hKeys hSort hUDL hBT hsh hisB
+  intro tw γ trace σ pend q bk Pk t b key k dq r Φ
+  iintro ⟨-, H⟩
+  iapply hLD tw γ trace σ pend q bk Pk t b key k dq (· = mvcc.leaseName) r Φ rfl $$ H
 
 end proof
 
